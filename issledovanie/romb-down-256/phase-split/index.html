@@ -79,6 +79,17 @@ output{display:block;min-height:52px}
  #trace{font-size:13px}
  #experiment .demo-nav{justify-content:center}
 }
+#cells[data-depth="2"] .cluster,#cells[data-depth="3"] .cluster{
+ grid-template-areas:"q1 . q2" ". base ." "q3 . q4";row-gap:3px
+}
+#cells.around:not([data-depth="1"]) .family{position:relative}
+#cells.around:not([data-depth="1"]) .family .name{
+ position:absolute;left:25%;width:50%;top:8%;margin:0
+}
+#cells[data-depth="3"] .leaves{gap:.34cqw .6cqw}
+@media(max-width:850px){
+ #cells.around:not([data-depth="1"]) .family .name{font-size:clamp(9px,2.6cqw,12px)}
+}
 </style>
 </head>
 <body>

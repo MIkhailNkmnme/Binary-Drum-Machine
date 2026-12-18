@@ -21,6 +21,16 @@ const root=process.argv[2] || require('node:url').pathToFileURL(process.cwd()+'/
           if(families.length!==4)throw Error('Expected 4 parents');
           for(const node of grid.querySelectorAll('.cluster,.leaves')){
             const parent=[...node.children].find(el=>el.classList.contains('tile'));
+            if(node.classList.contains('cluster')){
+              const p=parent.getBoundingClientRect();
+              const parts=[...node.querySelectorAll('.child')];
+              if(parts.length!==4)throw Error('Expected four subphases');
+              parts.forEach((part,j)=>{
+                const b=part.getBoundingClientRect();
+                if(j<2?b.bottom>p.top:b.top<p.bottom)throw Error('Wrong row');
+                if(j%2?b.left<p.right:b.right>p.left)throw Error('Wrong column');
+              });
+            }
             const ids=el=>[...el.querySelectorAll('button')].map(b=>+b.textContent).sort((a,b)=>a-b);
             const children=[...node.children].filter(el=>el!==parent).flatMap(el=>ids(el.classList.contains('tile')?el:el.querySelector('.tile'))).sort((a,b)=>a-b);
             assertSame(ids(parent),children);
