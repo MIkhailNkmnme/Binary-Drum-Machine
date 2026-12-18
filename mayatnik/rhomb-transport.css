@@ -856,6 +856,13 @@
     #rhomb-pendulum .romb-compact-transport :is(#romb-brand-frame-marker,#romb-brand-actual-frame-marker) {
       background:var(--frame-ink); filter:none;
     }
+    /* Two solid one-pixel stripes, from the tip of the frame triangle upward. */
+    #rhomb-pendulum .romb-compact-transport #romb-brand-frame-marker {
+      z-index:4; box-sizing:border-box; border-left:1px solid #000; background:#fff;
+    }
+    .romb-compact-transport #romb-brand-frame-grip::before {
+      content:""; position:absolute; bottom:100%; left:calc(50% - 1px); width:2px; height:100%;
+    }
     .romb-compact-transport .romb-strobe-standard { --line:#536a70; --cyan:#a6bcac; }
     .romb-compact-transport .romb-strobe-standard :is(.romb-strobe-frequency > label, .romb-transport-diamond, .romb-strobe-divider)::after { background:#15232c; }
     .romb-compact-transport #romb-hub-brand-anchor .romb-wave-row-steps > button { --romb-wing-ink:#89879b; }

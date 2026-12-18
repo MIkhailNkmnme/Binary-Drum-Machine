@@ -18691,10 +18691,14 @@
       ? Math.min(innerHeight,dock.bottom) : lowerEnd;
     const diameter = Math.max(0, Math.min(192 + (playEnd - lowerEnd), playEnd - lowerTop,
       2 * (axis - left), 2 * (right - axis)));
+    // Keep the artwork beside the transport. The hit area can reach the frame
+    // even when the space below the main field is taller than the artwork.
+    const playTop = sideWorkspace ? playEnd - diameter : lowerTop;
+    const playCenter = playEnd - diameter / 2;
     const zones = {
       back:[left, top, axis, sideEnd],
       forward:[axis, top, right, sideEnd],
-      play:[axis - diameter / 2, playEnd - diameter, axis + diameter / 2, playEnd]
+      play:[axis - diameter / 2, playTop, axis + diameter / 2, playEnd]
     };
     draftZoomBounds = sideWorkspace ? null : {left:from, right:to, top:field.top, bottom:field.bottom};
     fieldActions.hidden = false;
@@ -18712,24 +18716,29 @@
         ? Math.min(128, band * .8, width * .48, width - diameter / 2)
         : Math.min(168, width * .75, height * .8));
       let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
-      if (side) {
-        // The outer strip opens into a full step zone beside the play diamond.
-        // Preserve the full hit area while leaving a visual gap along the play diamond.
+      if (!side) {
+        style += `;--romb-play-center:${playCenter-y}px;--romb-play-diameter:${diameter}px`;
+      } else {
+        // On the main field cut the frame out of each entire half, including
+        // space above the field. Keep the free editors' side strips for panning.
         const back = side === "back", outer = back ? 0 : width, mid = axis - x;
-        const strip = Math.min(width, (right - left) * .2);
+        const strip = sideWorkspace ? Math.min(width, (right - left) * .2) : width;
         const inner = back ? strip : width - strip;
-        const endY = playEnd - y, bend = endY - diameter;
+        const endY = playEnd - y, bend = playTop - y;
         const tip = mid + (back ? -1 : 1) * diameter / 2;
         const l = clamp(from - x, Math.min(inner,outer), Math.max(inner,outer));
         const r = clamp(to - x, Math.min(inner,outer), Math.max(inner,outer));
-        const t = clamp(field.top - y, 0, bend), b = clamp(lowerTop - y, 0, bend);
+        const limit = !diameter && !sideWorkspace ? height : bend;
+        const t = clamp(field.top - y, 0, limit), b = clamp(field.bottom - y, 0, limit);
         const cut = `polygon(evenodd,${outer}px 0,${inner}px 0,${inner}px ${bend}px,
           ${mid}px ${bend}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,
           ${mid}px 100%,${outer}px 100%,${outer}px 0,
           ${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px)`;
+        // Meet at the axis, leaving the 4px visual gap only around Play.
         const gap = (back ? -1 : 1) * 4 * Math.SQRT2;
-        const shade = `polygon(${outer}px 0,${mid+gap}px 0,${mid+gap}px ${bend}px,
-          ${tip+gap}px ${endY-diameter/2}px,${mid+gap}px ${endY}px,${mid+gap}px 100%,${outer}px 100%)`;
+        const shade = diameter ? `polygon(${outer}px 0,${mid}px 0,${mid}px ${Math.max(0,bend-4)}px,
+          ${mid+gap}px ${bend}px,${tip+gap}px ${playCenter-y}px,${mid+gap}px ${endY}px,
+          ${mid}px 100%,${outer}px 100%)` : "none";
         const iconX = side === "back" ? tip - size : tip;
         const iconY = endY - (diameter + size) / 2;
         style += `;--romb-side-clip:${cut};--romb-shade-clip:${shade};--romb-arrow-x:${iconX}px;--romb-side-icon-y:${iconY}px`;

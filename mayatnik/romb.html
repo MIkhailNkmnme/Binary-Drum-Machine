@@ -84,7 +84,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=22"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="rhomb-transport.js?v=638"></script>
+  <script defer src="rhomb-transport.js?v=639"></script>
   <script defer src="rhomb-ink-lab.js?v=633"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=605"></script>
@@ -96,7 +96,7 @@
   <script defer src="rhomb-field-stack.js?v=633"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=638"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=639"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1279,7 +1279,12 @@
       mask:var(--romb-field-action-glyph) var(--romb-arrow-x) var(--romb-side-icon-y) /
         var(--romb-field-action-size) var(--romb-field-action-size) no-repeat;
     }
-    .romb-field-action[data-romb-field-action="play"], .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
+    .romb-field-action[data-romb-field-action="play"] {
+      clip-path:polygon(50% 0,100% var(--romb-play-center),50% 100%,0 var(--romb-play-center));
+    }
+    .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
+      top:calc(var(--romb-zone-top) + var(--romb-zone-height) - var(--romb-play-diameter));
+      height:var(--romb-play-diameter);
       clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
     }
     #rhomb-pendulum:has(:is(#romb-play:enabled,[data-romb-field-action="play"][aria-disabled="false"]):active) #romb-play {
@@ -3255,7 +3260,7 @@
       --c:#a8bac9; --cyan:var(--c);
     }
   </style>
-  <link rel="stylesheet" href="rhomb-transport.css?v=638">
+  <link rel="stylesheet" href="rhomb-transport.css?v=639">
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -4839,7 +4844,7 @@
           <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
         </svg>
         <div id="romb-measure-tip" aria-hidden="true" hidden></div>
-        <div id="romb-field-actions" role="group" aria-label="Управление кадрами под полем" hidden>
+        <div id="romb-field-actions" role="group" aria-label="Управление кадрами вокруг поля" hidden>
           <div class="romb-field-action-zone" data-lower-zone="back">
             <button type="button" class="romb-field-action" data-romb-field-action="back" aria-label="Шаг назад"></button>
             <span class="romb-field-shade" aria-hidden="true"></span>
