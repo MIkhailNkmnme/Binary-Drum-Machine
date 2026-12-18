@@ -1,6 +1,6 @@
 # Полный ход и 32 треугольника · N = 512
 
-[Скачать MP4 · 5,24 ГБ · 43:41,36](https://media.1001100.online/pages-media/5559c67c779579d5e036646c475ee1df6abd7e7ad4823665425a6ac2b9cbd1bd/Zerkalius-N512-32-triangles.mp4)
+[Смотреть на YouTube](https://youtu.be/qXV6bjXN6nI) · [Скачать MP4 · 5,24 ГБ · 43:41,36](https://media.1001100.online/pages-media/5559c67c779579d5e036646c475ee1df6abd7e7ad4823665425a6ac2b9cbd1bd/Zerkalius-N512-32-triangles.mp4)
 
 Слева идёт [фильм в две высоты](https://1001100.online/issledovanie/romb-down-256/n512/). Справа каждые 0,2 секунды меняется квадрат, собранный из 32 треугольников. Пример в [конструкторе на снимке № 66](https://1001100.online/issledovanie/romb-down-256/n512/?assembly=triangles&shot=66&solve=1).
 
