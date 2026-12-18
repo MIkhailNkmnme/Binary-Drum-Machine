@@ -8,7 +8,7 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent))
 import api
 CHANNEL='UClRqXH-ow5WtTR8WXqZwE6w'
-NAME='Zerkalius-xnor-1024-2560-4K.mov'
+NAME='Zerkalius-five-1024-2560-4K.mov'
 
 def main():
     folder=Path(sys.argv[1]).resolve()

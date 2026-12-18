@@ -9,7 +9,8 @@
 <nav><a href="../Zerkalius-issledovanie.html#zero-pair-paint">← Исследования</a><a href="./">01 / Другой маятник</a></nav>
 <header><div class="kicker">РомбоМаятник &nbsp; / &nbsp; N = 512 &nbsp; / &nbsp; Кадр 160</div>
 <h1>Чёткая раскраска <em>обычного XOR</em></h1>
-<p class="lead">Все <strong>126 506 единиц</strong> остаются на своих местах. Два правила освобождают 45 402 клетки с нулями. Через просветы виден фон, а чёрная окантовка становится тоньше.</p></header>
+<p class="lead">Все <strong>126 506 единиц</strong> остаются на своих местах. Два правила освобождают 45 402 клетки с нулями. Через просветы виден фон, а чёрная окантовка становится тоньше.</p>
+<a class="launch" href="#film">▶ Фильм 4К · N = 1 024 · 13:39</a></header>
 <section class="viewer" aria-label="Сравнение раскраски кадра 160">
 <div class="tools"><div class="switch" id="paints">
 <button data-id="both160" aria-pressed="true">Оба правила</button><button data-id="plain160">Обычный XOR</button>
@@ -24,6 +25,15 @@
 <tr data-row="erase160"><th>0 на 0 → ∅</th><td>55 816</td><td>340 431</td><td>7 564</td></tr>
 <tr data-row="both160" class="chosen"><th>Оба правила</th><td>39 902</td><td>356 345</td><td>3 948</td></tr>
 </tbody></table></div>
+</section>
+<section class="film" id="film">
+<h2>Чёткая раскраска · 1 024 строки</h2>
+<div class="viewer">
+<video controls playsinline preload="none" poster="frames/paint320.png" aria-label="Обычный XOR с обоими правилами пустоты" src="https://media.1001100.online/pages-media/6bcecfcb8f6a8c468e1823794b255fe3b5c4dac1df2b14a779e3eb345df81cb0/Zerkalius-paint-1024-4096-4K.mp4"></video>
+<div class="caption"><span>Кадры 2–8 192 · шаг 2 · 5 кадров/с</span><span>4096 × 2160 · без звука</span></div>
+<div class="tools"><a class="launch" href="https://media.1001100.online/pages-media/6bcecfcb8f6a8c468e1823794b255fe3b5c4dac1df2b14a779e3eb345df81cb0/Zerkalius-paint-1024-4096-4K.mp4">Открыть MP4 ↗</a><a href="https://media.1001100.online/pages-media/2ea0c2241a2552cca0a85c61e5076b6fb56610d15c27e06c1c595fa8036fc06c/Zerkalius-paint-1024-4096-4K.mov">MOV без потерь · 1,81 ГБ</a></div>
+</div>
+<p>В фильме включены оба правила пустоты, «По сторонам» и «Соседи». Поле рассчитано заново при N = 1 024. Сравнение и таблицы на этой странице относятся к исходной сцене N = 512. В <a href="../../mayatnik/romb-2.html?v=603">Маятнике</a> она находится в «Заготовки → Раскраска → Чёткий XOR».</p>
 </section>
 <article>
 <h2>Что стало чётче</h2>

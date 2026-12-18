@@ -13,7 +13,7 @@ client=boto3.client('s3',endpoint_url=os.environ['ZERKALIUS_R2_ENDPOINT'],region
     config=Config(connect_timeout=25,read_timeout=180,retries={'max_attempts':5},
                   request_checksum_calculation='when_required',response_checksum_validation='when_required'))
 def publish(name,extension):
-    count=2560 if name=='xnor' else 4096
+    count=2560 if name in ('xnor','five') else 4096
     file=Path(sys.argv[1])/f'Zerkalius-{name}-1024-{count}-4K.{extension}'
     props=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(file)]))['streams']
     v=props[0]
@@ -53,7 +53,7 @@ def publish(name,extension):
 try:
     for spec in sys.argv[2:]:
         name,ext=spec.split('.')
-        if name not in ('one','paint','xnor') or ext not in ('mp4','mov'):raise ValueError('Unsupported film')
+        if name not in ('one','paint','five') or ext not in ('mp4','mov'):raise ValueError('Unsupported film')
         publish(name,ext)
 except Exception as e:
     print(type(e).__name__,e.response['Error']['Code'] if isinstance(e,ClientError) else

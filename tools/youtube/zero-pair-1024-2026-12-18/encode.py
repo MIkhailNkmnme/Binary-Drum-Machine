@@ -8,7 +8,7 @@ import numpy as np
 out=Path(sys.argv[1]).resolve()
 name=sys.argv[2]
 fps=int(sys.argv[3])
-W,H,N=2047,1023,2560 if name=='xnor' else 4096
+W,H,N=2047,1023,2560 if name in ('xnor','five') else 4096
 base=out/f'Zerkalius-{name}-1024-{N}-4K'
 palette=bytes.fromhex('0a2e3c 21627e e1f2ec d44e4e ffe184 000000')
 def chunk(kind,data):
@@ -42,6 +42,7 @@ def xnor_frame(i):
         y,x=divmod(lane,2)
         cells[y*512:y*512+512,x*1024:x*1024+1024]=pixels
     cells[cells>>24==0]=0xff3c2e0a
+    if name=='five':return compose(i,cells)
     # Generate an exact frame palette, including colours introduced on later frames.
     colors=np.unique(cells)
     if len(colors)>=256:raise ValueError('Too many colours')
@@ -56,6 +57,35 @@ def xnor_frame(i):
         Image.frombytes('RGBA',(2048,1024),cells.tobytes()).save(out/f'xnor-{70+i}.png')
     return head[:33]+chunk(b'PLTE',pal)+chunk(b'IDAT',zlib.compress(data,2))+end
 
+if name=='five':
+    import ctypes
+    original=ctypes.CDLL(str(out/'original.dll')).original
+    original.argtypes=[ctypes.c_char_p,ctypes.c_void_p]
+    original.restype=None
+
+def compose(i,cells):
+    p=out/'xnor4'/f'{70+i}.z'
+    for tick in range(1200):
+        if p.exists():break
+        time.sleep(1)
+    bits=p.read_bytes()
+    if len(bits)!=W*H:raise ValueError('Missing original field')
+    full=np.empty((H,W),np.uint8)
+    original(bits,full.ctypes.data)
+    colors=np.unique(cells)
+    if len(colors)>246:raise ValueError('Too many phase colours')
+    pal=palette+bytes.fromhex('191d1e ff8c80 e60000 1b3842')+colors.astype('<u4').view('u1').reshape(-1,4)[:,:3].tobytes()
+    phases=10+np.searchsorted(colors,cells).astype('u1')
+    data=np.zeros((2160,4097),np.uint8)
+    data[32:1055,1025:3072]=full
+    data[1079:1591,1025:3073]=phases[:512]
+    data[1615:2127,1025:3073]=phases[512:]
+    if i in (0,255,1023,2047,2559):
+        poster=Image.frombytes('P',(4096,2160),data[:,1:].tobytes())
+        poster.putpalette(pal)
+        poster.save(out/f'five-{70+i}.png')
+    return head[:33]+chunk(b'PLTE',pal)+chunk(b'IDAT',zlib.compress(data,2))+end
+
 def run(cmd,target,produce=False):
     partial=target.with_suffix('.partial'+target.suffix)
     with subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-n',*cmd,
@@ -64,7 +94,7 @@ def run(cmd,target,produce=False):
         if produce:
             with ThreadPoolExecutor(4) as pool:
                 for first in range(0,N,32):
-                    for png in pool.map(xnor_frame if name=='xnor' else frame,range(first,first+32)):
+                    for png in pool.map(xnor_frame if name in ('xnor','five') else frame,range(first,first+32)):
                         proc.stdin.write(png)
                     if (first+32)%256==0:print(name,first+32,flush=True)
             proc.stdin.close()
@@ -72,7 +102,7 @@ def run(cmd,target,produce=False):
     partial.rename(target)
 
 mov=base.with_suffix('.mov')
-if not mov.exists() and name=='xnor':
+if not mov.exists() and name in ('xnor','five'):
     run(['-f','image2pipe','-framerate',str(fps),'-c:v','png','-i','pipe:0','-c:v','copy'],mov,True)
 elif not mov.exists():
     with (out/(name+'.idx')).open('rb') as stream, mmap.mmap(stream.fileno(),0,access=mmap.ACCESS_READ) as raw:

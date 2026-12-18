@@ -36,8 +36,21 @@ function createModel(runtime){
   const noop=()=>{};
     stop=fit=fitCoin=syncTransport=syncEdgeButtons=announcePosition=redraw=configureCycle=save=updateCheckpointBudget=noop;
     restore(scene.settings);reset({...scene,frame:0,animatrix:undefined,routes:scene.routes.map(entries=>new Map(entries))});checkpointLimit=0;
-    bookEnabled=false;phaseCycleEnabled=false;phaseFactor=2;halfPhaseLayout="free";
+    bookEnabled=false;phaseCycleEnabled=false;phaseFactor=lane===4?0:2;halfPhaseLayout="free";
     syncPalette(getComputedStyle(root));
+    if(lane===4){
+      const {W,H}=field,packed=Buffer.alloc(W*H);
+      return {W,H,width:W,height:H,render(target){
+        while(frame<target) advanceFrame();
+        for(let i=0;i<packed.length;i++)packed[i]=field.val[i]+1;
+        // First apex wins if waves overlap. Keep the underlying bit for flood fills.
+        for(let j=(apexWave?.length||0)-1;j>=0;j--){
+          const wave=apexWave[j];
+          for(const i of wave.cells)packed[i]=(packed[i]&3)|((wave.color+1)<<2);
+        }
+        return packed;
+      }};
+    }
     const sample=phaseSampleWindow(2),{width,height}=sample;
     const canvas=document.createElement('canvas');
     const tile={canvas,ctx:canvas.getContext('2d'),dx:lane%2,dy:lane>>1};
@@ -64,7 +77,7 @@ for(let frame=70;frame<=2629;frame++){
   const pixels=job.render(frame);
   const filename=path.join(dir,frame+'.z');
   if(!fs.existsSync(filename)){
-    fs.writeFileSync(filename+'.tmp',deflateSync(pixels,{level:1}));
+    fs.writeFileSync(filename+'.tmp',process.argv[3]==='4'?pixels:deflateSync(pixels,{level:1}));
     fs.renameSync(filename+'.tmp',filename);
   }
   if(frame===70 || (frame-69)%64===0)console.log(frame,new Date().toISOString());
