@@ -258,6 +258,7 @@ window.RhombFieldStack=(()=>{
     }
     const known={
       zeroPairEmpty:["romb-zero-empty","0 на 0 → ∅"],
+      zeroPairOne:["romb-zero-one","0 на 0 → 1"],
       zeroVoidEmpty:["romb-zero-void","0 на ∅ → ∅"],
       zeroFrontOne:["romb-zero-front","1 спереди"],
       zeroNeedsOne:["romb-zero-push","1 сзади"],
@@ -443,6 +444,9 @@ window.RhombFieldStack=(()=>{
       for (const row of rows) {
         const previous=keyOf(row.scene);
         mergeChanges(row.scene,from,to);
+        // На другой строке могло быть выбрано противоположное правило.
+        if (to.settings.zeroPairOne && !from.settings.zeroPairOne) row.scene.settings.zeroPairEmpty=false;
+        if (to.settings.zeroPairEmpty && !from.settings.zeroPairEmpty) row.scene.settings.zeroPairOne=false;
         if (row.revision && keyOf(row.scene)!==previous) openRow(row);
       }
     }
@@ -457,7 +461,7 @@ window.RhombFieldStack=(()=>{
       pane.tabIndex=-1;
       pane.dataset.rombStackPane="";
       pane.onload=()=>openRow(row);
-      pane.src="romb-2.html?player=stack&v=600";
+      pane.src="romb-2.html?player=stack&v=601";
       tile.append(pane,mark);
       row.remove=removeButton(tile,row);
       stack.append(tile);

@@ -48,9 +48,10 @@ const MAYATNIK = (() => {
       return rear && ((!wrap && (back<0 || back>=W)) || before[row+(back+2*W)%W]!==1);
     };
   }
-  function accumulateBit(old, contribution, mode = false, zeroPairEmpty = false, blocked = null, i = 0, zeroVoidEmpty = false) {
+  function accumulateBit(old, contribution, mode = false, zeroPairEmpty = false, blocked = null, i = 0, zeroVoidEmpty = false, zeroPairOne = false) {
     if (contribution === 0 && blocked && blocked(i)) return old;
     // Сравниваем именно записанный бит с поступившим вкладом. Пустота имеет значение −1.
+    if (zeroPairOne && old === 0 && contribution === 0) return 1;
     if (contribution === 0 && ((zeroPairEmpty && old === 0) || (zeroVoidEmpty && old === -1))) return -1;
     if (!mode || mode === "xor") return Number(old === 1) ^ contribution;
     if (mode === "xnor") return old < 0 ? contribution : 1 ^ old ^ contribution;
@@ -58,12 +59,12 @@ const MAYATNIK = (() => {
     return (old < 0 ? 1 : old) & contribution;
   }
   // CoreBuilder(startCell, buildDown=True, buildUp=False) — вершина в строке 0, глубина D строк
-  function cone(f, a, D, lastAt, stamp, mark, markValue, mode = false, zeroPairEmpty = false, blocked = null, zeroVoidEmpty = false) {
-    for (const row of coneRows(f, a, D, lastAt, stamp, mark, markValue, mode, zeroPairEmpty, blocked, zeroVoidEmpty)) { /* полный проход */ }
+  function cone(f, a, D, lastAt, stamp, mark, markValue, mode = false, zeroPairEmpty = false, blocked = null, zeroVoidEmpty = false, zeroPairOne = false) {
+    for (const row of coneRows(f, a, D, lastAt, stamp, mark, markValue, mode, zeroPairEmpty, blocked, zeroVoidEmpty, zeroPairOne)) { /* полный проход */ }
   }
   // Тот же проход можно остановить после каждой строки. Между шагами
   // временная единица родительской вершины не остаётся в видимом поле.
-  function* coneRows(f, a, D, lastAt, stamp, mark, markValue, mode = false, zeroPairEmpty = false, blocked = null, zeroVoidEmpty = false) {
+  function* coneRows(f, a, D, lastAt, stamp, mark, markValue, mode = false, zeroPairEmpty = false, blocked = null, zeroVoidEmpty = false, zeroPairOne = false) {
     const { W, H, val } = f;
     if (a < 0 || a >= W) return;
     if (val[a] === -1) { val[a] = 1; if (lastAt) lastAt[a] = stamp; }
@@ -80,7 +81,7 @@ const MAYATNIK = (() => {
       for (; c <= end && c < W; c += 2) {
         const L = c > 0 ? val[up + c - 1] : 0, R = c + 1 < W ? val[up + c + 1] : 0;
         const i = row + c, old = val[i];
-        const nv = accumulateBit(old, (L === 1) ^ (R === 1), mode, zeroPairEmpty, blocked, i, zeroVoidEmpty);
+        const nv = accumulateBit(old, (L === 1) ^ (R === 1), mode, zeroPairEmpty, blocked, i, zeroVoidEmpty, zeroPairOne);
         if (lastAt && nv !== old) lastAt[i] = stamp;
         if (mark) mark[i] = markValue;
         val[i] = nv;

@@ -7,7 +7,7 @@ window.RhombFieldAnalysis=(()=>{
     const value=format(100*count/total);
     return (count && value==="0"?"< 0,001":count<total && value==="100"?"> 99,999":value)+" %";
   }
-  const flags=[["zeroPairEmpty","0 на 0 → ∅"],["zeroVoidEmpty","0 на ∅ → ∅"],
+  const flags=[["zeroPairEmpty","0 на 0 → ∅"],["zeroPairOne","0 на 0 → 1"],["zeroVoidEmpty","0 на ∅ → ∅"],
     ["zeroFrontOne","1 спереди"],["zeroNeedsOne","1 сзади"]];
   // Индекс — пара значений в порядке ∅, 0, 1. Отличия при уменьшении
   // перекрывают совпадения, чтобы на карте оставались даже одиночные точки.
@@ -67,7 +67,7 @@ window.RhombFieldAnalysis=(()=>{
   function explanation(a,b,r) {
     const s=a.settings,t=b.settings;
     const gate=s.zeroFrontOne!==t.zeroFrontOne || s.zeroNeedsOne!==t.zeroNeedsOne;
-    if (!r.diff && gate && [s,t].every(o=>o.buildMode==="xor" && o.zeroVoidEmpty && !o.zeroPairEmpty))
+    if (!r.diff && gate && [s,t].every(o=>o.buildMode==="xor" && o.zeroVoidEmpty && !o.zeroPairEmpty && !o.zeroPairOne))
       return "При XOR входящий 0 сохраняет записанный бит. С правилом «0 на ∅ → ∅» он сохраняет и пустоту. Поэтому проверка единицы спереди или сзади здесь не меняет результат.";
     if (!r.diff) return "Все сопоставленные клетки совпадают. Цвета, масштаб и поворот экрана в расчёт не входят.";
     if (!r.ones) return "Единицы совпадают. Разница только между нулём и пустотой. При одинаковом цвете их не видно.";

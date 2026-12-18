@@ -475,7 +475,7 @@
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerGridMirrorBottom: false, cornerGridBottomFirst: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
-    zeroBottomTip: false, alternateXor: false, buildMode: "xor", zeroPairEmpty:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false,
+    zeroBottomTip: false, alternateXor: false, buildMode: "xor", zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false,
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
@@ -853,6 +853,7 @@
     let anchor=pair;
     for (const [key,id,text,title] of [
       ["zeroPairEmpty","romb-zero-empty","0 на 0 → ∅","Если в записанный ноль приходит ноль, оставить пустую клетку"],
+      ["zeroPairOne","romb-zero-one","0 на 0 → 1","На кадре 1 оставить только единицы и пустоты. Если в записанный ноль приходит ноль, записать единицу"],
       ["zeroVoidEmpty","romb-zero-void","0 на ∅ → ∅","Если в пустую клетку приходит ноль, оставить её пустой"],
       ["zeroFrontOne","romb-zero-front","1 спереди","Ноль ходит только с единицей впереди в той же строке. Две включённые проверки требуют единиц с обеих сторон."],
       ["zeroNeedsOne","romb-zero-push","1 сзади","Ноль ходит только с единицей сзади в той же строке. Иначе он остаётся и не передаёт вклад."]
@@ -1487,7 +1488,8 @@
     options.fillBetweenVertical = saved.fillBetweenVertical !== false;
     options.fillBetweenHorizontal = saved.fillBetweenHorizontal !== false;
     options.zeroVoidEmpty = draftTwo && saved.zeroVoidEmpty === true;
-    options.zeroPairEmpty = draftTwo && saved.zeroPairEmpty === true;
+    options.zeroPairOne = draftTwo && saved.zeroPairOne === true;
+    options.zeroPairEmpty = draftTwo && !options.zeroPairOne && saved.zeroPairEmpty === true;
     // Настройки по умолчанию и старые ссылки 0.584–0.586 не включают пульт.
     cancelStroke();
     steering=false;
@@ -2216,7 +2218,8 @@
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
       ...(verticalParts() ? [verticalCut, verticalPace] : []),
       options.triangleOnly, options.triangleSide, options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
-      ...(options.zeroPairEmpty ? ["00-empty"] : []), ...(options.zeroVoidEmpty ? ["0-void"] : []), ...(options.zeroNeedsOne ? ["zero-push"] : []), ...(options.zeroFrontOne ? ["zero-front"] : []),
+      ...(options.zeroPairEmpty ? ["00-empty"] : []), ...(options.zeroPairOne ? ["00-one"] : []),
+      ...(options.zeroVoidEmpty ? ["0-void"] : []), ...(options.zeroNeedsOne ? ["zero-push"] : []), ...(options.zeroFrontOne ? ["zero-front"] : []),
       options.vertexRoute, options.vertexAntistep, options.vertexBothSides,
       options.fractalUpper, options.fractalLevel, options.fractalDownMode, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : []),
       ...(options.lowerLeftTurn && canTurnLowerLeft() ? ["turn-lower-left"] : []),
@@ -2734,7 +2737,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (manualTurns.length || options.zeroPairEmpty || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (manualTurns.length || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         options.reflectedLowerInverse || options.middleRowMode !== "single" || alternatesDirection() || usesVertexRoute() ||
         [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
@@ -3226,7 +3229,7 @@
     return options.zeroVoidEmpty && old===-1 && bit===0 ? -1 : bit;
   }
   function addBit(old,bit,mode,gate,i) {
-    return MAYATNIK.accumulateBit(old,bit,mode,options.zeroPairEmpty,gate,i,options.zeroVoidEmpty);
+    return MAYATNIK.accumulateBit(old,bit,mode,options.zeroPairEmpty,gate,i,options.zeroVoidEmpty,options.zeroPairOne);
   }
   function motionGate(f, dx, lowerDx=dx, split=f.val.length, wrap=false) {
     if (!options.zeroNeedsOne && !options.zeroFrontOne) return null;
@@ -3583,7 +3586,7 @@
     else {
       const upperField = H === rows ? field : {W, H: depth, val: val.subarray(upperTop * W, (upperTop + depth) * W)};
       MAYATNIK.cone(upperField, upperColumn, depth, null, undefined, null, undefined, mode, options.zeroPairEmpty,
-        gate && upperField!==field ? i=>gate(i+upperTop*W) : gate, options.zeroVoidEmpty);
+        gate && upperField!==field ? i=>gate(i+upperTop*W) : gate, options.zeroVoidEmpty, options.zeroPairOne);
     }
     if (triangleOnly) return;
 
@@ -3851,6 +3854,14 @@
       if (inkLab?.active) inkLab.begin(field,frame);
       advanceBits();
       if (inkLab?.active) inkLab.finish(field);
+      // Первая фигура задаёт исходное поле для движения, анализа и снимков.
+      if (frame===1 && options.zeroPairOne) {
+        const {val,ink}=field;
+        for (let i=0;i<val.length;i++) if (val[i]===0) {
+          val[i]=-1;
+          if (ink) ink[i]=0;
+        }
+      }
       if (options.apexPaint) advanceApexPaint();
       if (options.voidLevels) field.voidLevels = window.MayatnikRhombAreaFill.voidLevels(field, field.voidLevels);
     } finally {
@@ -3956,7 +3967,7 @@
         middleRowMode:singleMiddleRow ? (options.middleRowMode==="solid" ? "solid" : "single") : "duplicate"};
       const draw = rowVertexRoute() ? drawRowVertices : from===3 ? drawUpwardPass : drawPass;
       draw(tile,d,d,d,options.buildMode,0,0,settings,from,motionGate(tile,dx));
-    },corners,offsets,initialApexSeeds,fieldRowOrigin(),options.zeroPairEmpty,options.zeroNeedsOne || options.zeroFrontOne,options.zeroVoidEmpty);
+    },corners,offsets,initialApexSeeds,fieldRowOrigin(),options.zeroPairEmpty,options.zeroNeedsOne || options.zeroFrontOne,options.zeroVoidEmpty,options.zeroPairOne);
     column = pass.column;
     firstPaintedRow = Math.min(firstPaintedRow,pass.first);
     endPaintedRow = Math.max(endPaintedRow,pass.last);
@@ -4051,7 +4062,7 @@
 
   function advanceFractal() {
     if (frame === 0) {
-      MAYATNIK.cone(field, depth - 1, depth, null, undefined, null, undefined, options.buildMode,options.zeroPairEmpty,null,options.zeroVoidEmpty);
+      MAYATNIK.cone(field, depth - 1, depth, null, undefined, null, undefined, options.buildMode,options.zeroPairEmpty,null,options.zeroVoidEmpty,options.zeroPairOne);
       firstPaintedRow = 0;
       endPaintedRow = depth;
     } else {
@@ -4088,7 +4099,8 @@
         const x = Number(a === 1), y = Number(b === 1);
         const incoming = rule === "xnor" ? 1 ^ x ^ y : rule === "or" ? x | y : rule === "and" ? x & y : x ^ y;
         const old=val[offset+col];
-        val[offset+col]=options.zeroPairEmpty && incoming===0 && old===0 ? -1 : copyBit(old,incoming);
+        val[offset+col]=incoming===0 && old===0 && (options.zeroPairEmpty || options.zeroPairOne)
+          ? addBit(old,incoming,rule) : copyBit(old,incoming);
       }
     }
     firstPaintedRow = 0;
@@ -4959,6 +4971,8 @@
     handLoop=null;
     if (toggleZero) {
       options[toggleZero]=!options[toggleZero];
+      if (toggleZero==="zeroPairOne" && options.zeroPairOne) options.zeroPairEmpty=false;
+      if (toggleZero==="zeroPairEmpty" && options.zeroPairEmpty) options.zeroPairOne=false;
       phasePreviews?.clear();
     }
     const target = seekTarget ?? frame;
@@ -8744,7 +8758,7 @@
     const {singleMiddleRow, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, buildMode} = options;
     const lowerLeftTurn = options.lowerLeftTurn && canTurnLowerLeft();
     const vertexRoute = rowVertexRoute() ? options.vertexRoute : "ordinary";
-    const key = [side, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, options.zeroPairEmpty, options.zeroVoidEmpty, buildMode, lowerLeftTurn, vertexRoute].join("/");
+    const key = [side, lowerPairXor, reflectedLowerInverse, middleRowMode, zeroBottomTip, options.zeroPairEmpty, options.zeroPairOne, options.zeroVoidEmpty, buildMode, lowerLeftTurn, vertexRoute].join("/");
     if (squareSeedCache?.key === key) return squareSeedCache;
     const source = MAYATNIK.field(side, rhombRows(), "empty");
     const draw = rowVertexRoute() ? drawRowVertices : drawPass;
@@ -12823,7 +12837,7 @@
     const unavailable = {orbitStart:"—", orbitEnd:"—", orbitPeriod:"—", orbitReturn:"—"};
     if (!draftTwo || !data || wave || !field || fieldError || builder?.active || selectedAssembly || rowVertexRoute() ||
         fractalActive() || isVertical() || splitAxis("x") || openFieldWidth || openFieldHeight ||
-        manualTurns.length || options.zeroPairEmpty || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || inkLab?.active || sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || options.voidLevels || alternatesDirection() ||
+        manualTurns.length || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || inkLab?.active || sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || options.voidLevels || alternatesDirection() ||
         options.buildMode !== "xor" || triangleSide() !== "both" ||
         (!options.triangleOnly && (!options.singleMiddleRow || !options.lowerPairXor || options.lowerLeftTurn ||
           options.reflectedLowerInverse || options.middleRowMode !== "single" || options.zeroBottomTip)) ||
@@ -15015,7 +15029,7 @@
   }
 
   function knownGifCycle(wrap, reverse, bounce = currentBounce(), insideBounce = currentInsideBounce()) {
-    if (manualTurns.length || options.zeroPairEmpty || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || builder?.active || selectedAssembly === "four" || bounce || insideBounce) return null;
+    if (manualTurns.length || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || builder?.active || selectedAssembly === "four" || bounce || insideBounce) return null;
     // Reversing at contact turns both branches before either reaches a side.
     if (!fractalActive() && !options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor &&
         !options.reflectedLowerInverse && options.middleRowMode === "single" && !options.zeroBottomTip &&
@@ -15817,7 +15831,7 @@
 
   function validateFrameSettings(settings) {
     // Validate old buffers against their saved geometry before replaying them.
-    if (settings) settings = {zeroPairEmpty:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, triangleLevels:false, triangleOnes:false, voidLevels:false,
+    if (settings) settings = {zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, triangleLevels:false, triangleOnes:false, voidLevels:false,
       lowerLeftTurn: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerGridMirrorBottom:false, cornerGridBottomFirst:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
