@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Два треугольника и XOR · Исследования Зеркалиуса</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#e5f0f5;--muted:#bad0da;--a:#7ee3d7;--b:#ffd082;--line:#26434f}
+body{margin:0;background:#08141e;color:var(--ink);font:17px/1.55 system-ui,sans-serif}
+main{max-width:1340px;margin:auto;padding:20px 22px 60px}
+nav,.tools,.info,.tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav,.info,.tools{justify-content:space-between}
+nav,.tools,.info,h2,figcaption,button{font:600 16px/1.5 Consolas,monospace}
+nav{font-size:14px;border-bottom:1px solid var(--line);padding-bottom:16px}
+a{color:var(--a);text-underline-offset:4px}
+h1{font-size:clamp(30px,4vw,46px);letter-spacing:-.04em;line-height:1.15;margin:24px 0 12px}
+p{max-width:82ch;color:var(--muted);margin:12px 0 18px}
+button{background:#234052;color:var(--ink);border:0;clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,12px 100%,0 50%);padding:7px 19px;cursor:pointer;font-size:15px}
+button[aria-pressed=true],button:hover,button:focus-visible{background:var(--a);color:#061820}
+.tools{margin:20px 0 12px}
+#compare{padding:16px 0 0;background:#08141e}
+.plots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+figure{text-align:center;margin:0;min-width:0}
+figure+figure{border-left:1px solid var(--line)}
+h2{margin:0;font-size:clamp(18px,2vw,24px);color:var(--ink)}
+svg{display:block;margin:5px auto;max-width:430px;width:100%;height:auto;touch-action:manipulation}
+svg text{font:700 22px Consolas,monospace;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+svg g{cursor:pointer;outline:none}
+svg g:focus-visible>*:first-child,svg g:hover>*:first-child{stroke:white;stroke-width:2.5}
+figcaption{color:var(--muted);font-size:clamp(13px,1.35vw,17px)}
+.info{margin:18px 0 0;border-block:1px solid var(--line);padding:15px 8px;color:var(--b)}
+#inspect{color:var(--a)}
+strong{color:var(--ink)}
+details{margin-top:24px}
+summary{color:var(--a);cursor:pointer;font-weight:600}
+@media(max-width:780px){main{padding:14px}.plots{grid-template-columns:1fr 1fr}figure:first-child{grid-column:1/-1;margin-bottom:22px}figure:first-child svg{width:min(78%,325px)}figure:nth-child(2){border:none}.tools{gap:14px}.tabs{gap:3px}button{padding:7px 12px;font-size:13px}.info{font-size:14px}h2{font-size:16px}}
+</style>
+<main>
+<nav><a href="../../Zerkalius-issledovanie.html#diamond-xor">← Исследования Зеркалиуса</a><a href="../phase-split/">Разборка фаз ↗</a></nav>
+<h1>Два треугольника и XOR</h1>
+<p>Делим каждый квадрат по обеим диагоналям. Два треугольника по разные стороны общей грани образуют ромб. Каждый несёт значение своего квадрата. За границей фигуры стоит ∅.</p>
+<div class="tools"><div class="tabs"><button data-key="five">5 бит</button><button data-key="diamond">Ромб 5</button><button data-key="square">Квадрат 5</button></div><div class="tabs"><button id="invert">0 ↔ 1</button><button id="reset">Сброс</button></div></div>
+<div id="compare">
+<div class="plots">
+<figure><h2>Исходные биты</h2><svg id="source" aria-label="Изменяемое исходное поле"></svg><figcaption id="initial"></figcaption></figure>
+<figure><h2>А　∅ + 0 → 0</h2><svg id="keep" aria-label="Ноль сохраняется"></svg><figcaption id="statA"></figcaption></figure>
+<figure><h2>Б　∅ + 0 → ∅</h2><svg id="drop" aria-label="Ноль уходит в пустоту"></svg><figcaption id="statB"></figcaption></figure>
+</div>
+<div class="info"><span id="diff"></span><span id="inspect" aria-live="polite"></span></div>
+</div>
+<p>Нажимайте на исходные клетки для смены <strong>0 → 1 → ∅ → 0</strong>. Выберите ромб справа, чтобы увидеть два исходных треугольника. Жёлтым отмечены различия. Пунктиром показано, где осталась пустота.</p>
+<p id="check"></p>
+<details open><summary>Почему меняются только нули</summary>
+<p>У двух занятых клеток действует XOR. Разные биты дают 1, одинаковые дают 0. В обоих вариантах ∅ + 1 даёт 1, а ∅ + ∅ остаётся пустотой. Разница возможна только на общей стороне нуля и пустоты, в том числе у внутренних отверстий.</p>
+<p>У ромба высотой 5 на границе 8 клеток, внутри ещё 5. Для полного совпадения на выходе все 8 граничных битов должны быть единицами. Пять внутренних битов можно выбрать как угодно. Поэтому совпадают ровно 2⁵ = 32 заполнения из 2¹³ = 8 192. Здесь исходная форма фиксирована, без отверстий.</p>
+<p>На выходе считаем целые ромбы. Каждый занимает половину площади исходной клетки. Правило А может заполнить и наружную половину ромба на краю. Это отдельная операция с битами. Она меняет сетку и количество занятых клеток.</p>
+</details>
+<details><summary>Можно ли восстановить исходник?</summary>
+<p>Если известны занятые места исходной сетки, идём по каждой строке слева направо. За левой границей считаем значение равным 0. Меняем его на противоположное при каждом ромбе со значением 1. На пустом исходном месте начинаем отсчёт заново с 0. Для восстановления достаточно ромбов на вертикальных гранях.</p>
+<p>Если расположение пустот неизвестно, однозначности нет. Окружённый четырьмя нулями центральный ноль в варианте А можно убрать без изменения результата. В варианте Б бесследно исчезает отдельный ноль в пустоте.</p>
+</details>
+<p><a href="example.png" download>Скачать исходный пример в PNG ↓</a></p>
+</main>
+<script src="grid.js"></script>
+<script>
+const {empty,read,grid,recover}=diamondXor;
+const $=id=>document.getElementById(id);
+let key='diamond',rows,selected;
+function reset(){
+  rows=read(key);
+  selected=null;
+  document.querySelectorAll('[data-key]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.key===key));
+  draw();
+}
+const color=v=>v===1?'#79e1d5':v===0?'#1a3d50':'#08141e';
+const ink=v=>v===1?'#07121c':'#dceef5';
+const group=(id,title,body)=>'<g id="'+id+'" tabindex="0" role="button" aria-label="'+title+'"><title>'+title+'</title>'+body+'</g>';
+const label=(x,y,t,fill)=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'">'+t+'</text>';
+function draw(){
+  const edges=grid(rows), active=edges.filter(e=>e.keep!==empty), n=rows.length;
+  const diff=active.filter(e=>e.keep!==e.drop);
+  const edge=active.find(e=>e===edges[selected])||diff[0]||active[0];
+  selected=edges.indexOf(edge);
+  const size=60*n+84;
+  for(const id of ['source','keep','drop']) $(id).setAttribute('viewBox','-72 -72 '+size+' '+size);
+  const diamond=e=>'M'+e.x*30+' '+(e.y*30-30)+'l30 30 -30 30 -30 -30Z';
+  let s='';
+  rows.forEach((row,j)=>row.forEach((v,i)=>{
+    const x=i*60,y=j*60;
+    s+=group('c'+(j*n+i),'Клетка ('+i+', '+j+') · '+v,
+      '<rect x="'+(x-30)+'" y="'+(y-30)+'" width="60" height="60" fill="'+color(v)+'" stroke="'+(v===empty?'#203544':'#08141e')+'" stroke-width="2"/>'+
+      (v===empty?'':'<path d="M'+(x-30)+' '+(y-30)+'l60 60m0 -60l-60 60" stroke="'+(v===1?'#398782':'#396075')+'" fill="none"/>')+
+      label(x,y,v,v===empty?'#446171':ink(v)));
+  }));
+  if(edge){
+    s+='<path pointer-events="none" d="'+diamond(edge)+'" fill="#ffcd7526" stroke="#ffb340" stroke-width="3"/>';
+    const dx=edge.x%2?1:0,dy=1-dx;
+    for(const sign of [-1,1]){
+      const x=(edge.x+sign*dx)*30,y=(edge.y+sign*dy)*30,v=sign<0?edge.a:edge.b;
+      s+='<circle pointer-events="none" cx="'+x+'" cy="'+y+'" r="13" fill="'+color(v)+'"/>'+label(x,y,v,v===empty?'#ffce79':ink(v));
+    }
+  }
+  $('source').innerHTML=s;
+  for(const mode of ['keep','drop']){
+    const sorted=active.slice().sort((a,b)=>Number(a.keep!==a.drop)-Number(b.keep!==b.drop));
+    let out='';
+    for(const e of sorted){
+      const v=e[mode], changed=e.keep!==e.drop, id=mode[0]+edges.indexOf(e);
+      out+=group(id,e.a+' + '+e.b+' → '+v,'<path d="'+diamond(e)+'" fill="'+(changed&&v===0?'#554326':color(v))+'" stroke="'+(changed?'#ffce79':'#08141e')+'" stroke-width="2" '+(v===empty?'stroke-dasharray="4 4"':'')+'/>'+label(e.x*30,e.y*30,v,changed?'#ffdb90':ink(v)));
+    }
+    if(edge)out+='<path pointer-events="none" d="'+diamond(edge)+'" fill="none" stroke="#fff" stroke-width="3"/>';
+    $(mode).innerHTML=out;
+    const count=v=>active.filter(e=>e[mode]===v).length;
+    $(mode==='keep'?'statA':'statB').textContent='1 × '+count(1)+'　0 × '+count(0)+'　Всего '+(count(1)+count(0));
+  }
+  const bits=rows.flat();
+  $('initial').textContent='1 × '+bits.filter(v=>v===1).length+'　0 × '+bits.filter(v=>v===0).length+'　Всего '+bits.filter(v=>v!==empty).length;
+  $('diff').textContent='Различий '+diff.length+' из '+active.length+'　·　Единицы совпадают';
+  $('inspect').textContent=edge?edge.a+' + '+edge.b+'　→　А '+edge.keep+'　·　Б '+edge.drop:'Поле пусто';
+  const mask=rows.map(row=>row.map(v=>v!==empty));
+  const exact=['keep','drop'].every(m=>JSON.stringify(recover(edges,mask,m))===JSON.stringify(rows));
+  $('check').textContent=exact?'Обратная проверка с известными границами и пустотами прошла для обоих вариантов. Расхождений 0.':'Ошибка при восстановлении.';
+}
+function activate(e){
+  const g=e.target.closest('g');
+  if(!g)return;
+  const i=Number(g.id.slice(1));
+  if(g.id[0]==='c'){
+    const n=rows.length,r=rows[Math.floor(i/n)],v=r[i%n];
+    r[i%n]=v===0?1:v===1?empty:0;
+  }else selected=i;
+  draw();
+  if(e.type==='keydown')$(g.id)?.focus();
+}
+for(const id of ['source','keep','drop']){
+  $(id).onclick=activate;
+  $(id).onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activate(e)}};
+}
+document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{key=b.dataset.key;reset()});
+$('reset').onclick=reset;
+$('invert').onclick=()=>{rows=rows.map(row=>row.map(v=>v===empty?v:1-v));draw()};
+reset();
+</script></html>
