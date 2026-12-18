@@ -1249,7 +1249,7 @@
     // Phase positions are always source cells. Only the view can be reduced.
     let pixelsPerCell = 1, overview = false, lastWidth = 0, lastHeight = 0;
     let pan = null, edgeFrame = 0, zoomAnchor;
-    let positions = null, active = 0, snapshot, raster, pending = 0, drag;
+    let positions = null, active = 0, snapshot, raster, pending = 0, drag, compactTree=true;
 
     const picked = new Set();
     const marquee = sides && document.createElement("div");
@@ -1478,8 +1478,9 @@
         muted.fill(0);
       }
       const tree=value.treeMask;
+      if (tree && positions && !compactTree && oldTreeLayout(positions,value.width,value.height)) compactTree=true;
       root.toggleAttribute("data-phase-tree",!!tree);
-      grid.title=tree ? "Вернуть оригинал в центр и разложить фазы по веткам" : "Отцепить и разложить фазы сеткой";
+      grid.title=tree ? "Плотно собрать фазы вокруг оригинала · зазор около 2 пикселей" : "Отцепить и разложить фазы сеткой";
       grid.setAttribute("aria-label",grid.title);
       const factor=Math.sqrt(count), choices=[];
       for (const [i,handle] of handles.entries()) {
@@ -1633,7 +1634,8 @@
     function remember(before = capture(), source = sourcePosition) {
       disableAuto();
       if (undo.length >= 80) undo.shift();
-      undo.push({positions:before, source, motions, links, muted:muted.slice()});
+      undo.push({positions:before, source, motions, links, muted:muted.slice(), compactTree});
+      if (snapshot?.treeMask) compactTree=false;
       redo.length = 0;
     }
     function commit() {
@@ -1644,8 +1646,9 @@
     function travel(from,to) {
       if (!from.length || !snapshot) return;
       disableAuto();
-      to.push({positions:capture(), source:sourcePosition, motions, links, muted:muted.slice()});
+      to.push({positions:capture(), source:sourcePosition, motions, links, muted:muted.slice(),compactTree});
       const previous = from.pop();
+      compactTree=previous.compactTree;
       load(previous.positions);
       muted.set(previous.muted);
       sourcePosition = previous.source;
@@ -1656,11 +1659,19 @@
       if (!picked.size) centre();
       commit();
     }
+    function diamondBox(i,p) {
+      if (!snapshot.treeMask) return tileBox(i,p);
+      const {centers,radii}=snapshot.envelope??=treeEnvelope();
+      const [cx,cy]=orientation[i]&4 ? [centers[i][1],centers[i][0]] : centers[i];
+      const r=radii[Math.log2(snapshot.tiles[i].factor)];
+      const x=p[0]+cx+.5,y=p[1]+cy+.5;
+      return [x-r,y-r,x+r,y+r];
+    }
     function fitPhases(recenter) {
       const w = viewport.clientWidth, h = viewport.clientHeight;
       if (!w || !h) return;
       const {width,height,ratio,cellSize} = snapshot;
-      const boxes=snapshot.indices.map(i=>tileBox(i,positions[i]));
+      const boxes=snapshot.indices.map(i=>diamondBox(i,positions[i]));
       const left=Math.min(...boxes.map(b=>b[0])), right=Math.max(...boxes.map(b=>b[2]));
       const top=Math.min(...boxes.map(b=>b[1])), bottom=Math.max(...boxes.map(b=>b[3]));
       const pad = Math.min(margin, w / 6, h / 6);
@@ -2045,7 +2056,7 @@
         sourcePosition = [Math.round(x + width / 2 - anchor[0]), Math.round(y + height / 2 - anchor[1])];
       }
       const target = sides ? positionAt(active) : positions[active];
-      if (snapshot.treeMask && !overlap) { orientation.fill(0); muted.fill(0); }
+      if (snapshot.treeMask && !overlap) { compactTree=true; orientation.fill(0); muted.fill(0); }
       const points = initialLayout(snapshot);
       if (sides) {
         const span = Math.max(...points.map(([x],i) => x+tileSize(i)[0])) - Math.min(...points.map(([x]) => x));
@@ -2058,36 +2069,95 @@
       centre();
       commit();
     }
-    // The first pair of low bits selects the first child. Each subsequent
-    // pair selects a quadrant relative to that child's own centre.
-    function treeLayout(gap) {
-      const tiles=snapshot.tiles, points=[];
-      const extents=[];
-      for (const f of [8,4,2,1]) {
-        const w=Math.ceil(snapshot.width/f), h=Math.ceil(snapshot.height/f);
-        const branch=extents[f*2];
-        extents[f]=[w,h].map((v,k)=>v+(branch ? 2*(branch[k]+gap) : 0));
-      }
-      function place(i,x,y) {
-        const {factor:f,dx,dy}=tiles[i], w=Math.ceil(snapshot.width/f),h=Math.ceil(snapshot.height/f);
-        points[i]=[x,y];
-        if (f===8) return;
-        const n=2*f, [bw,bh]=extents[n];
-        for (let q=0;q<4;q++) {
-          const right=q&1, down=q&2;
-          const j=(n*n-1)/3+(dy+(down?f:0))*n+dx+(right?f:0);
-          const cw=Math.ceil(snapshot.width/n),ch=Math.ceil(snapshot.height/n);
-          place(j,x+(right ? w+gap : -bw-gap)+(bw-cw)/2,
-            y+(down ? h+gap : -bh-gap)+(bh-ch)/2);
+    // In (x+y,x-y) coordinates the diagonals of each cell form the
+    // sides of a square. Measure occupied cells, including zeros, never
+    // the transparent padding of the source rectangle.
+    // Upgrade only untouched layouts from 0.627–0.628. A hand-placed tile
+    // or a rotation keeps the saved arrangement intact.
+    function oldTreeLayout(points,width,height) {
+      if (points.some(p=>p.length!==2)) return false;
+      for(let i=0;i<85;i++) {
+        const f=i<1 ? 1 : i<5 ? 2 : i<21 ? 4 : 8, id=i-(f*f-1)/3;
+        for(const [axis,length] of [width,height].entries()) {
+          const residue=axis ? Math.floor(id/f) : id%f;
+          let start=0;
+          for(let s=1;s<f;s*=2) {
+            let offset=margin;
+            for(let k=8;k>2*s;k/=2) offset=2*offset+Math.ceil(length/k);
+            start+=(residue&s) ? Math.ceil(length/s)+offset : -Math.ceil(length/(s*2))-offset;
+          }
+          if(points[i][axis]!==start)return false;
         }
       }
-      place(0,0,0);
+      return true;
+    }
+    function treeEnvelope() {
+      const radii=[0,0,0,0], centers=[];
+      for (const t of snapshot.tiles) {
+        const x0=(t.width-1)/2, y0=(t.height-1)/2;
+        centers.push([x0,y0]);
+        if (!(snapshot.treeMask&t.factor)) continue;
+        let radius=0;
+        for(let y=0;y<t.height;y++) {
+          const start=y*t.pitch;
+          let a=0,b=t.width-1;
+          while(a<=b && !t.freeCells[start+a] && !t.words[start+a]) a++;
+          if(a>b)continue;
+          while(b>a && !t.freeCells[start+b] && !t.words[start+b]) b--;
+          radius=Math.max(radius,Math.abs(y-y0)+Math.max(x0-a,b-x0)+1);
+        }
+        const level=Math.log2(t.factor);
+        radii[level]=Math.max(radii[level],radius);
+      }
+      const r=Math.max(1,...radii.map((size,i)=>size*2**i));
+      return {centers,radii:radii.map((size,i)=>size||Math.ceil(r/2**i))};
+    }
+    function treeLayout() {
+      const {centers,radii}=snapshot.envelope??=treeEnvelope(),[rootR,half,quarter,eighth]=radii;
+      const points=[], [x0,y0]=centers[0];
+      const span=Math.max(80,Math.min(viewport.clientWidth-100,viewport.clientHeight-86));
+      let g=2;
+      for(let n=0;n<4;n++){
+        const scale=Math.min(snapshot.cellSize/snapshot.ratio,span/(4*rootR+12*g));
+        g=Math.ceil(2*Math.SQRT2/scale);
+      }
+      const d=2*eighth+g;
+      const arm=2*quarter+g/2;
+      const core=Math.max(rootR,half+2*quarter+g);
+      const reach=core+g+arm, flank=half+g+quarter;
+      function put(f,x,y,u,v) {
+        const i=(f*f-1)/3+y*f+x,[cx,cy]=centers[i];
+        // Snap the displacement to the source lattice, without resampling any bit.
+        points[i]=[Math.round(x0-cx+(u+v)/2),Math.round(y0-cy+(u-v)/2)];
+      }
+      put(1,0,0,0,0);
+      // Four half-size diamonds lie on the faces of the original.
+      // Their quarters flank them. Neighbouring branches share the corners.
+      for(let q=0;q<4;q++){
+        const x=q&1,y=q>>1;
+        const a=x+y-1,b=x-y;
+        const place=(f,dx,dy,s,t)=>put(f,x+2*dx,y+2*dy,a*s-b*t,b*s+a*t);
+        place(2,0,0,rootR+g+half,0);
+        for(let side=0;side<2;side++)for(let j=0;j<2;j++){
+          const sign=side ? 1 : -1;
+          place(4,j,side,reach+(2*j-1)*(quarter+g/2),sign*flank);
+          for(let m=0;m<4;m++) {
+            const start=core+g+eighth;
+            place(8,j+2*(m&1),side+2*(m>>1),start+(side ? j+2 : m)*d,sign*(start+(side ? m : j)*d));
+          }
+        }
+      }
       return points;
     }
     function turn(dir) {
       if (!multiple || !snapshot || !positions || drag || pan) return;
       remember();
       const state=orientation[active];
+      if (snapshot.treeMask) {
+        const [w,h]=tileSize(active), delta=Math.trunc((w-h)/2);
+        positions[active][0]+=delta;
+        positions[active][1]-=delta;
+      }
       orientation[active]=((state&4)|((state&1)<<1)|((state&2)>>1)) ^ (dir>0 ? 5 : 6);
       muted[active]=0;
       if (overview) fitPhases(false);
@@ -2096,7 +2166,7 @@
     function initialLayout({width,height,ratio,cellSize}) {
       if (options.initialLayout) return options.initialLayout(width,height);
       const gap = Math.max(margin,Math.ceil(18 * ratio / cellSize));
-      if (snapshot.treeMask) return treeLayout(gap);
+      if (snapshot.treeMask) return treeLayout();
       const count=snapshot.count, columns=Math.sqrt(count);
       return Array.from({length:count},(_,i) =>
         [gap+(i%columns)*(width+gap),gap+Math.floor(i/columns)*(height+gap)]);
@@ -2442,6 +2512,12 @@
     function render() {
       if (root.hidden || !snapshot) return;
       const {width, height, ratio, tiles, palette, highlights, mode} = snapshot;
+      if (snapshot.treeMask && compactTree && !drag && !pan &&
+          (!snapshot.packed || viewport.clientWidth!==lastWidth || viewport.clientHeight!==lastHeight)) {
+        snapshot.packed=true;
+        positions=treeLayout();
+        if (overview) fitPhases(true);
+      }
       if (!positions) positions = initialLayout(snapshot);
       const w = viewport.clientWidth, h = viewport.clientHeight;
       if (!sides && !drag && !pan && (w !== lastWidth || h !== lastHeight)) {
@@ -2531,6 +2607,13 @@
         if (multiple) handle.toggleAttribute("data-compact",!!snapshot.treeMask && tileW*zoom<32);
         handle.style.width = tileW * zoom + "px";
         handle.style.height = tileH * zoom + "px";
+        if (snapshot.treeMask) {
+          const [l,t,r,b]=diamondBox(i,points[i]);
+          handle.style.left=(l*pixelsPerCell-originX)/ratio+"px";
+          handle.style.top=(t*pixelsPerCell-originY)/ratio+"px";
+          handle.style.width=(r-l)*zoom+"px";
+          handle.style.height=(b-t)*zoom+"px";
+        }
         if (sides && snapshot.indices.includes(i)) {
           const [x0,y0,x1,y1]=tileBox(i,[0,0]);
           centers[i]={x:left+(x0+x1)*zoom/2,y:top+(y0+y1)*zoom/2,rx:(x1-x0)*zoom/2,ry:(y1-y0)*zoom/2,
@@ -2553,10 +2636,10 @@
         surface.style.setProperty("--romb-free-grid-size", gridSize + "px");
         surface.style.backgroundPosition = (-originX / ratio % gridSize) + "px " + (-originY / ratio % gridSize) + "px";
       }
-      if (!snapshot.playing) paintInteraction(points,zoom,originX/ratio,originY/ratio,w,h);
+      if (!snapshot.playing && (!snapshot.treeMask || drag)) paintInteraction(points,zoom,originX/ratio,originY/ratio,w,h);
       if (options.onFieldView) {
         const rect = viewport.getBoundingClientRect();
-        const areas = sides ? sideAreas() : snapshot.indices.map(i=>tileBox(i,points[i]));
+        const areas = sides ? sideAreas() : snapshot.indices.map(i=>diamondBox(i,points[i]));
         const occupied = areas.length ? {
           left:rect.left + Math.min(...areas.map(area => area[0])) * zoom - originX / ratio,
           top:rect.top + Math.min(...areas.map(area => area[1])) * zoom - originY / ratio,
@@ -3034,9 +3117,10 @@
       showCell, focusTile, clear, wheelZone, toggleAuto, turn,
       get auto() { return auto; },
       capture,
+      captureLayout() { return positions?.length===85 && compactTree ? null : capture(); },
       captureLevels() {
         if (!multiple || !levels.size) return;
-        return Object.fromEntries([...levels].filter(([n])=>n!==positions?.length)
+        return Object.fromEntries([...levels].filter(([n])=>n!==positions?.length && !(n===85 && compactTree))
           .map(([n,{points,links,showLinks}])=>[n,{points,mask:links|(showLinks?64:0)}]));
       },
       captureLinks() { return (links | (showLinks ? 64 : 0)) || undefined; },
@@ -3056,6 +3140,7 @@
         const valid = validPositions(value,sides,multiple);
         if (multiple) {
           levels.clear();
+          compactTree=!(valid && value.length===85) && !savedLevels?.[85];
           active=0;
           for (const n of [4,16,64,85]) {
             const item=savedLevels?.[n];

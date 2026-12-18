@@ -43,15 +43,23 @@ require("./browser.cjs")(async({page,errors,tap,settle})=>{
   const original=await points(), base=await image();
   assert.equal(original.length,85);
   assert.ok(original.every(p=>p.every(Number.isSafeInteger)));
-  const checkLayout=await nodes.evaluateAll(els=>{
-    const map=new Map(els.map(e=>[e.dataset.phasePath,e.getBoundingClientRect()]));
-    return [...map].every(([path,r])=>{
-      if(!path)return Math.abs(r.x+r.width/2-innerWidth/2)<1;
-      const p=map.get(path.slice(0,-1)), pos=Number(path.at(-1));
-      return (pos%2 ? r.right<p.left : r.left>p.right) && (pos>2 ? r.top>p.bottom : r.bottom<p.top);
-    });
-  });
-  assert.ok(checkLayout);
+  const gapReport=await page.evaluate(()=>{
+  const els=[...document.querySelectorAll('#romb-free-phases .romb-free-phase-handle:not([hidden])')];
+  const boxes=els.map(e=>e.getBoundingClientRect()),nearest=[];
+  for(const [i,r] of boxes.entries()) {
+    const gaps=[];
+    for(const [j,s] of boxes.entries()) if(i!==j) {
+      const dx=(r.x+r.width/2)-(s.x+s.width/2),dy=(r.y+r.height/2)-(s.y+s.height/2);
+      gaps.push((Math.abs(dx)+Math.abs(dy)-(r.width+s.width)/2)/Math.SQRT2);
+    }
+    nearest.push(Math.min(...gaps));
+  }
+  return [Math.min(...nearest),Math.max(...nearest),nearest[0],boxes[0].x+boxes[0].width/2-innerWidth/2];
+});console.log('gaps',gapReport);
+  assert.ok(gapReport[0]>0 && gapReport[1]<4 && Math.abs(gapReport[3])<1);
+  const coords=await nodes.evaluateAll(els=>els.slice(0,5).map(e=>{const b=e.getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2];}));
+  for(let i=0;i<4;i++)for(let k=0;k<2;k++)
+    assert.equal(coords[i+1][k]>coords[0][k],!!(i&(1<<k)));
   await turn(1);
   assert.equal((await points())[0][2],5);
   assert.ok(await image()!==base);

@@ -1771,7 +1771,7 @@
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode, strobeScope,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
-      halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(), freePhaseLinks:freeHalfPhases?.captureLinks(),
+      halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.captureLayout(), freePhaseLinks:freeHalfPhases?.captureLinks(),
       freePhaseLevels:freeHalfPhases?.captureLevels(), phaseTree, treeLevels,
       ...(separateHalfPhases ? {phaseRecolor, phaseTableEnd:phaseTableLimit?.valueAsNumber,
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
