@@ -18871,7 +18871,10 @@
       if (zone.hidden) continue;
       const side = zone.dataset.lowerZone;
       const band = lowerEnd - lowerTop;
-      const size = Math.round(Math.min(side ? 128 : 168, width * (side ? .48 : .75), (side ? band : height) * .8));
+      // Size and position the two masks independently of the clickable halves.
+      const size = Math.round(side
+        ? Math.min(128, band * .8, width * .48, width - diameter / 2)
+        : Math.min(168, width * .75, height * .8));
       let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
       if (side) {
         // Cut the field and Play out of both the hit area and the hover background.
@@ -18883,7 +18886,9 @@
         const cut = `polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,
           ${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px,0 0,
           ${mid}px ${endY-diameter}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,${mid}px ${endY-diameter}px)`;
-        style += `;--romb-side-clip:${cut};--romb-side-icon-y:${lowerEnd - y - (band + size) / 2}px`;
+        const iconX = side === "back" ? tip - size : tip;
+        const iconY = endY - (diameter + size) / 2;
+        style += `;--romb-side-clip:${cut};--romb-arrow-x:${iconX}px;--romb-side-icon-y:${iconY}px`;
       }
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
