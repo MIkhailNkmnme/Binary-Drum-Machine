@@ -39,6 +39,7 @@ const path=require('node:path');
     assert.equal(await target("preview").isVisible(),false);
     assert.equal(await page.locator("#romb-phase-previews").isVisible(),false);
     await count(4);
+    assert.ok((await handles.first().locator("span").boundingBox()).y>=24,"First label is below the toolbar");
     const saved=new Map();
     const layoutAt=async()=>{const list=await boxes();return list.map(([x,y,w,h])=>[x-list[0][0],y-list[0][1],w,h]);};
     for(const n of [4,16,64]){
