@@ -252,18 +252,20 @@
   function phaseContact(a,b,position,raw,tolerance) {
     let best;
     for (const k of [0,1]) {
-      const t=1-k, A=a.profiles[k], B=b.profiles[k], n=A.lo.length;
+      const t=1-k, A=a.profiles[k], B=b.profiles[k], n=A.lo.length, m=B.lo.length;
       const base=raw[t]-position[t];
       const radius=Math.min(24,Math.ceil(tolerance));
-      for (let d=Math.max(1-n,Math.round(base)-radius);d<=Math.min(n-1,Math.round(base)+radius);d++) {
+      // Each level has its own size. Only compare 0 <= i < n and 0 <= i+d < m.
+      for (let d=Math.max(1-n,Math.round(base)-radius);d<=Math.min(m-1,Math.round(base)+radius);d++) {
         if (Math.abs(d-base)>(best?.distance??tolerance)) continue;
         let before=Infinity, after=-Infinity;
-        for (let i=Math.max(0,-d);i<Math.min(n,n-d);i++) {
+        for (let i=Math.max(0,-d);i<Math.min(n,m-d);i++) {
           if (A.hi[i]<0 || B.hi[i+d]<0) continue;
           before=Math.min(before,B.lo[i+d]-A.hi[i]-1);
           after=Math.max(after,B.hi[i+d]-A.lo[i]+1);
         }
         for (const shift of [before,after]) {
+          if (!Number.isFinite(shift)) continue;
           const distance=Math.hypot(shift+position[k]-raw[k],d-base);
           if (distance>tolerance || (best && distance>=best.distance)) continue;
           const point=position.slice();
@@ -2872,6 +2874,8 @@
       });
       handle.addEventListener("pointermove", event => {
         if (drag?.pointer !== event.pointerId || drag.index !== index) return;
+        // Tiny pointer jitter during selection must not start snapping or edge scrolling.
+        if (!sides && !drag.delta && !event.altKey && Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<3) return;
         drag.pointerX = event.clientX;
         drag.pointerY = event.clientY;
         drag.free=event.altKey;
@@ -2879,6 +2883,8 @@
       });
       handle.addEventListener("lostpointercapture", event => {
         if (drag?.pointer !== event.pointerId || drag.index !== index) return;
+        if (edgeFrame) cancelAnimationFrame(edgeFrame);
+        edgeFrame = 0;
         const {before,group,delta} = drag;
         if (sides && delta) translate(before,group,delta);
         drag = null;
@@ -2991,6 +2997,9 @@
         if (Math.hypot(dx,dy) <= 6) return;
         pan.moved = true;
         pan.action.setAttribute("data-field-action-dragged", "");
+      } else if (snapshot.phaseZoom && !pan.moved) {
+        if (Math.hypot(dx,dy) < 3) return;
+        pan.moved = true;
       }
       if (pan.box) { sweep(event); return; }
       overview = false;
