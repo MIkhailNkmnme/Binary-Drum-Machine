@@ -15,8 +15,8 @@ function foldZoom(plane,wrap,picture,nav,read,background,getGuides) {
   let fit=1,unit=1,dx=0,dy=0,w=0,h=0,x=0,y=0,drag=null;
   const clamp=(a,b)=>Math.max(-b,Math.min(b,a));
   function digits() {
-    const guides=getGuides();
-    labels.hidden=unit<12 && !guides;
+    const guides=getGuides(),map=!!plane.closest('.phase-map');
+    labels.hidden=(map || unit<12) && !guides;
     if(labels.hidden) return;
     const W=plane.clientWidth,H=plane.clientHeight,ratio=window.devicePixelRatio||1;
     if(labels.width!==Math.round(W*ratio)) labels.width=Math.round(W*ratio);
@@ -24,7 +24,7 @@ function foldZoom(plane,wrap,picture,nav,read,background,getGuides) {
     ctx.setTransform(ratio,0,0,ratio,0,0);
     ctx.clearRect(0,0,W,H);
     if(guides) guides(ctx,x,y,unit,W,H);
-    if(unit<12)return;
+    if(map || unit<12)return;
     ctx.font='bold '+Math.floor(unit*.78)+'px monospace';
     ctx.textAlign='center';ctx.textBaseline='middle';
     const pixels=read(),empty=background();

@@ -167,10 +167,19 @@ function phaseSplitViewer({panel,wrap,picture,side,save,sync,render,show,digits}
       '\n'+(high===1?'В каждой непустой фазе 1 бит':'Битов в непустой фазе '+fmt(low)+(low===high?'':'–'+fmt(high)));
     detail();
   }
+  let drawnAxis=null;
   function draw() {
     const {size,image}=model;
     if(picture.width!==size || picture.height!==size) picture.width=picture.height=size;
-    picture.getContext('2d').putImageData(image,0,0);
+    if(panel.closest('dialog').classList.contains('phase-map')){
+      if(drawnAxis!==model.x){
+        phaseMapView.blocks(picture,size,size,model.x,model.y,model.data);
+        drawnAxis=model.x;
+      }
+    } else {
+      drawnAxis=null;
+      picture.getContext('2d').putImageData(image,0,0);
+    }
     digits();
   }
   function adjust(value) {tick=value;position();render();}
@@ -187,9 +196,10 @@ function phaseSplitViewer({panel,wrap,picture,side,save,sync,render,show,digits}
     configure(name,'both',0);show('split');
   }
   function guides(ctx,left,top,unit,W,H) {
-    if(!model || $('twoLines').getAttribute('aria-pressed')!=='true')return;
+    const map=!!panel.closest('.phase-map');
+    if(!model || (!map && $('twoLines').getAttribute('aria-pressed')!=='true'))return;
     const {size,x,y}=model;
-    ctx.beginPath();ctx.strokeStyle='rgba(255,208,121,.82)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.strokeStyle=map?'#081019':'rgba(255,208,121,.82)';ctx.lineWidth=1;
     for(const [axis,horiz] of [[x,true],[y,false]]) {
       if(Math.max(1,Math.floor(size/axis.stride))*unit<7)continue;
       for(const cut of axis.cuts) {

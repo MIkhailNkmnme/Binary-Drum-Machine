@@ -134,6 +134,23 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
       belts?'square-rings':mode==='fold-square'?'square':'raw');
   };
   const camera=foldZoom(plane,wrap,picture,nav,()=>extension?.data??output,()=>extension?.background,()=>splitting()?split.guides:null);
+  const mapButton=$('phaseMap');
+  let mapRequested=false,mapped=null;
+  const mapOn=()=>dialog.classList.contains('phase-map');
+  const mapKey=document.createElement('div');
+  mapKey.className='map-key';
+  mapKey.innerHTML='<span>Основа</span><span>I</span><span>II</span><span>III</span><span>IV</span> <small>Оттенок показывает подфазу</small>';
+  nav.after(mapKey);
+  function updateMap(pair) {
+    const allowed=pair || splitting() || !!extension?.tiles?.length;
+    mapButton.hidden=!allowed;
+    const enabled=allowed && mapRequested;
+    dialog.classList.toggle('phase-map',enabled);
+    active('phaseMap',enabled);
+    $('twoLines').disabled=enabled;
+    mapped=null;
+  }
+  mapButton.onclick=()=>{mapRequested=!mapRequested;sync();};
   const rawHint=document.createElement('div');
   rawHint.className='raw-hint';
   rawHint.textContent='В центре исходный снимок. Фазы примыкают к его наклонным сторонам. Колесо — масштаб, двойной щелчок — пуск или пауза.';
@@ -473,6 +490,13 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
   function render() {
     if(panel.hidden) return;
     if(dirty) plan();
+    if(mapOn() && extension?.tiles) {
+      if(mapped!==extension) {
+        phaseMapView.rings(picture,extension,side,grid && !repeat());
+        mapped=extension;
+      }
+      return;
+    }
     if(extension?.diamond) {paintDiamond(extension);camera.digits();return;}
     squares.forEach(({side:s,data},k)=>{
       const target=colors.subarray(k?n*n:0,k?total:n*n);
@@ -500,6 +524,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     extensionControls();
     const previous=extension;
     extension=geometry();
+    updateMap(pair);
     if(extension!==previous) {
       borders.removeAttribute('d');
       if(extension?.tiles) {
@@ -522,7 +547,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     });
     dialog.querySelector('.two-head strong').textContent=(pair?'Два квадрата':splitting()?'Разборка ↔ Сборка':repeat()?'Фазы от фаз':isDiamond()?'Фазы ромба':square?'Квадрат':'Общий ромб')+' · N='+2*n;
     resize();render();
-    if(pair) squares.forEach(f=>f.resize());
+    if(pair) squares.forEach(f=>{f.render();f.resize();});
   }
   function show(next) {
     mode=next;
@@ -530,6 +555,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     dialog.scrollTop=0;
   }
   function configure(params) {
+    mapRequested=params.get('map')==='1';
     const angles=params.get('turns'),mask=Number(params.get('flips'));
     if(/^[0-3]{2}$/.test(angles)) turns=angles.split('').map(Number);
     if(Number.isInteger(mask) && mask>=0 && mask<16) flips=mask;
@@ -546,7 +572,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
       wingStep=params.get('repeat')==='4'?2:4;
       mode='fold-repeat';
     }
-    if(params.has('split')) {
+    if(mode!=='two' && params.has('split')) {
       split.configure(params.get('split'),params.get('axis'),Number(params.get('step')),params.get('wave'));
       mode='split';
     }
@@ -573,7 +599,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     else if(extension?.tiles) inspectTile(i,j);
   };
   preview.forEach((_,k)=>$('foldTurn'+k).onclick=()=>{turns[k]=(turns[k]+1)%4;sync();});
-  $('foldReset').onclick=()=>{$('gridAngle').value='0';turns=[0,0];flips=sides=0;level=3;eight=half=swapped=tree=phased=rawSource=grid=false;sync();camera.reset();};
+  $('foldReset').onclick=()=>{mapRequested=false;$('gridAngle').value='0';turns=[0,0];flips=sides=0;level=3;eight=half=swapped=tree=phased=rawSource=grid=false;sync();camera.reset();};
   $('foldPNG').onclick=()=>save(picture,extension?.diamond?'diamond-phases'+(sides?level:0)+'-s'+sides:mode+'-'+(eight?8:4)+(mode==='fold-square'?(half?'-180':'-mirror'):'')+'-r'+turns.join('')+'-f'+flips+(swapped?'-swap':'')+(extension?'-s'+sides+(tree?'-tree'+level:phased?(rawSource?'-grid':'-phases')+level+(extension.angle?'-turn'+extension.angle:''):''):''));
   new ResizeObserver(resize).observe(plane);
   return {show,render,resize,fit,configure,redrawGuides:camera.digits};

@@ -164,6 +164,13 @@ output{display:block;min-height:52px}
 <tbody><tr><td>1</td><td>4</td><td>12</td><td>12</td></tr><tr><td>2</td><td>16</td><td>80</td><td>36</td></tr><tr><td>3</td><td>64</td><td>208</td><td>176</td></tr><tr><td>4</td><td>256</td><td>464</td><td>400</td></tr></tbody></table></div>
 <p>В «Фазах от фаз» новым источником служит весь квадрат 1 659 × 1 659, включая пояса. Центр остаётся видимым. Его 2 752 281 клетка распределяется между боковыми панелями по одной копии каждой. При шаге 2 получаются две фазы слева и две справа, при шаге 4 — по восемь. Выбор палитры не меняет адреса.</p>
 <div class="links"><a href="../n512/?assembly=fold-square&amp;shot=6&amp;phases=raw&amp;levels=4">Пояса ромба ↗</a><a href="../n512/?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;phases=1&amp;levels=4&amp;repeat=4">4 боковые фазы ↗</a><a href="../n512/?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;phases=1&amp;levels=4&amp;repeat=16">16 боковых фаз ↗</a></div>
+<div class="duo" id="map">
+<div><h3>Карта фаз</h3>
+<p>Нажмите «Карта фаз» рядом с «Границами». Тёмно-синий центр показывает основу. Вокруг неё фазы I, II, III и IV отмечены бирюзовым, жёлтым, голубым и розовым. Следующие деления меняют оттенок. Одинаковый адрес на одном уровне даёт один цвет во всех повторах.</p>
+<p>Наведите указатель на фрагмент или коснитесь его, чтобы прочитать адрес. Кнопка «PNG» сохранит карту. Повторное нажатие «Карта фаз» вернёт рисунок.</p>
+<div class="links"><a href="../n512/?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;phases=grid&amp;levels=4&amp;angle=-45&amp;map=1">Квадрат ↗</a><a href="../n512/?assembly=fold-square&amp;shot=42&amp;phases=raw&amp;levels=4&amp;map=1">Ромб ↗</a></div></div>
+<figure><img src="map.png" width="643" height="643" loading="lazy" alt="Тёмный центр и четыре пояса фаз с цветными заливками и границами"><figcaption>4 + 16 + 64 + 256 = 340 фаз · 624 фрагмента с повторами</figcaption></figure>
+</div>
 </section>
 <section id="turn45">
 <div class="tag">05 Б　/　РОМБ В СЕТКЕ</div>
@@ -204,7 +211,7 @@ output{display:block;min-height:52px}
 </section>
 <nav><a href="../n512/#split">N = 512 · плеер</a><a href="../#split">N = 256 · плеер</a><a href="#">Наверх ↑</a></nav>
 </main>
-<script src="../phase-split.js?v=1"></script>
+<script src="../phase-split.js?v=2"></script>
 <script>
 const get=id=>document.getElementById(id);
 function put(id,size,data) {

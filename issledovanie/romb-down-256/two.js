@@ -25,6 +25,7 @@
       <button id="twoReset">Сброс фаз</button>
       <button id="foldSwap" title="Поменять левый и правый секторы поворотом на 180°. Верх и низ остаются на месте">Лево ↔ Право</button>
       <button id="twoLines" aria-pressed="true">Границы</button>
+      <button id="phaseMap" aria-pressed="false" title="Скрыть узор и показать границы и цвета фаз">Карта фаз</button>
     </div>
     <div class="two-fields"></div>
     <div class="two-foot">
@@ -39,7 +40,7 @@
   function save(c,tag) {
     const a=document.createElement('a');
     a.href=c.toDataURL();
-    a.download='romb-'+frame+'-'+tag+'.png';
+    a.download='romb-'+frame+'-'+tag+(dialog.classList.contains('phase-map') && tag!=='restored'?'-map':'')+'.png';
     a.click();
   }
   function put(c,w,h,data) {
@@ -150,12 +151,18 @@
       out.textContent=tag+'X '+(u+v+k)+' · Y '+(n-1+v-u)+' · '+((word&0x808080)?1:0)+' · #'+rgb;
     }
     function render() {
-      const display=new Uint32Array(w*h);
-      for(let j=0;j<h;j++) {
-        const base=(y+step*rows.indices[j])*side+x;
-        for(let i=0;i<w;i++) display[j*w+i]=data[base+step*cols.indices[i]];
+      if(dialog.classList.contains('phase-map')){
+        const stride=step<<level;
+        phaseMapView.blocks(img,w,h,{order:cols.indices.map(i=>x+i*step),stride,count:cols.starts.length},
+          {order:rows.indices.map(j=>y+j*step),stride,count:rows.starts.length});
+      } else {
+        const display=new Uint32Array(w*h);
+        for(let j=0;j<h;j++) {
+          const base=(y+step*rows.indices[j])*side+x;
+          for(let i=0;i<w;i++) display[j*w+i]=data[base+step*cols.indices[i]];
+        }
+        put(img,w,h,display);
       }
-      put(img,w,h,display);
       readout();
     }
     function update() {layout();render();}
@@ -240,7 +247,7 @@
     frame=start+size*Number(slider.value);
     $('twoShot').textContent=$('where').textContent;
     $('twoRange').value=slider.value;
-    for(const f of squares) f.render();
+    if(!dialog.classList.contains('folding'))for(const f of squares) f.render();
     fold.render();
   }
   function sheet() {
@@ -284,12 +291,13 @@
   $('twoOriginal').onclick=()=>save(proof,'restored');
   $('twoPair').onclick=()=>save(sheet(),'two');
   $('twoReset').onclick=()=>squares.forEach(f=>f.reset());
-  $('twoLines').onclick=()=>{
+  function toggleLines(){
     lines=!lines;
     $('twoLines').setAttribute('aria-pressed',String(lines));
     squares.forEach(f=>f.update());
     fold.redrawGuides();
-  };
+  }
+  $('twoLines').onclick=toggleLines;
   $('twoRange').max=shots;
   $('twoRange').oninput=e=>{
     play(false);
@@ -320,8 +328,8 @@
   const assembled=directMode==='fold' || directMode==='fold-square';
   let fitOnce=assembled && params.get('fit')==='1';
   if(assembled && params.get('cut')==='8') $('foldEight').click();
-  if(assembled) fold.configure(params);
-  if((directMode==='fold-square' && !params.has('split')) || (assembled && params.get('lines')==='0')) $('twoLines').click();
+  if(pending) fold.configure(params);
+  if((directMode==='fold-square' && !params.has('split')) || (assembled && params.get('lines')==='0')) toggleLines();
   for(const [id,mode] of [['openTwo','two'],['openFold','fold'],['openFoldSquare','fold-square']]) {
     $(id).onclick=()=>{fold.show(mode);open();};
   }
