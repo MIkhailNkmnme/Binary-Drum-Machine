@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.043. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.044. */
 (() => {
   "use strict";
 
@@ -1181,7 +1181,20 @@
       window.MayatnikRhombGroups?.mount([...tools.children], "romb-side-editor-groups", {tabGrid:true, flowTabs:true});
     }
     for (const [name,button] of Object.entries(actions)) button.dataset.phaseAction = name;
-    const sideLabels = [];
+    const sideLabels = [], sideSwitches = [];
+    // Only the active transform enters the saved drawing. Keep the previous
+    // orientation for a second click and for the editor's undo history.
+    const muted = new Uint8Array(coordinates.length);
+    const transformNames = ["","отражение слева направо","отражение сверху вниз","поворот на 180°",
+      "отражение по диагонали","поворот на 90°","поворот на 270°","отражение по другой диагонали"];
+    function switchOrientation(i,event) {
+      event.stopPropagation();
+      if (!positions?.[i] || !snapshot?.indices.includes(i) || drag || pan || motionDrag || sourceDrag) return;
+      if (!orientation[i] && !muted[i]) return;
+      remember();
+      [orientation[i],muted[i]]=[muted[i],orientation[i]];
+      commit();
+    }
     const handles = coordinates.map((label,i) => {
       const handle = document.createElement("button");
       handle.className = "romb-free-phase-handle";
@@ -1199,9 +1212,14 @@
           <polygon points="50,0 100,50 50,100 0,50" vector-effect="non-scaling-stroke"/>
         </svg>`;
         name.className = "romb-side-rhomb-number";
-        name.setAttribute("aria-hidden", "true");
+        name.append(document.createTextNode(String(i+1)));
         name.style.setProperty("--side-color",options.colors[i % 4]);
-        name.textContent = String(i+1);
+        const toggle=diamond(name,"","",event=>switchOrientation(i,event));
+        toggle.classList.add("side-orientation");
+        toggle.dataset.sideOrientation=String(i);
+        toggle.hidden=true;
+        for (const type of ["pointerdown","dblclick","keydown"]) toggle.addEventListener(type,event=>event.stopPropagation());
+        sideSwitches.push(toggle);
         name.hidden = true;
         sideLabels.push(name);
         surface.append(name);
@@ -1264,6 +1282,7 @@
       remember();
       for (const {i,next,base} of changes) {
         orientation[i]=next;
+        muted[i]=0;
         positions[i]=base;
       }
       commit();
@@ -1449,6 +1468,7 @@
         cuts=orientation.slice(0,20).map(f=>(f&4 ? 2 : 1)*(f&1 ? -1 : 1));
         positions=positions.concat(positions.map(p=>p.slice()));
         orientation.copyWithin(20,0,20);
+        muted.copyWithin(20,0,20);
         motions=motions.slice(0,20).concat(motions.slice(0,20));
         links=0;
         showLinks=false;
@@ -1481,6 +1501,7 @@
         positions=positions.concat(positions.slice(0,4).map(([x,y])=>[
           between(x+dx,-motionLimit,motionLimit),between(y+dy,-motionLimit,motionLimit)]));
         orientation.copyWithin(start,0,4);
+        muted.copyWithin(start,0,4);
         motions=motions.map((m,i)=>i>=start && i<start+4 ? motions[i-start] : m);
       }
     }
@@ -1520,6 +1541,7 @@
       const origin=center(layout.map(p=>[p.x,p.y]));
       for (const {slot,x,y,flip} of layout) {
         orientation[slot]=flip;
+        muted[slot]=0;
         positions[slot]=baseAt(slot,[x+autoCenter[0]-origin[0],y+autoCenter[1]-origin[1]]);
       }
       links=0;
@@ -1540,7 +1562,7 @@
     function remember(before = capture(), source = sourcePosition) {
       disableAuto();
       if (undo.length >= 80) undo.shift();
-      undo.push({positions:before, source, motions, links});
+      undo.push({positions:before, source, motions, links, muted:muted.slice()});
       redo.length = 0;
     }
     function commit() {
@@ -1551,9 +1573,10 @@
     function travel(from,to) {
       if (!from.length || !snapshot) return;
       disableAuto();
-      to.push({positions:capture(), source:sourcePosition, motions, links});
+      to.push({positions:capture(), source:sourcePosition, motions, links, muted:muted.slice()});
       const previous = from.pop();
       load(previous.positions);
+      muted.set(previous.muted);
       sourcePosition = previous.source;
       motions = previous.motions;
       links = previous.links;
@@ -2063,25 +2086,37 @@
         occupied.push([box.left-field.left+box.width/2,box.top-field.top+box.height/2,box.width/2,box.height/2]);
       }
       for (const [i, label] of sideLabels.entries()) {
-        const mark=orientationMarks[orientation[i]], group=snapshot.equalGroups?.[i%20];
+        const state=orientation[i], icon=state || muted[i], mark=orientationMarks[state], group=snapshot.equalGroups?.[i%20];
         const same=!!group?.others.length;
         const number=snapshot.frameNumbers?.[Math.floor((i%20)/4)];
         const tagged=number!=null && snapshot.showTiles;
         const suffix=same ? " = "+group.others.join(",") : "";
-        const details=(tagged ? "№ " : "")+pieceNumber(i)+suffix+(mark ? " "+mark[0] : "");
+        const details=(tagged ? "№ " : "")+pieceNumber(i)+suffix;
         const heading=tagged ? "Кадр "+number : "";
         const caption=tagged ? heading+"\n"+details : details;
-        const halfHeight=tagged ? 16 : group ? 9 : 7;
-        const halfWidth=tagged || group ? 5+Math.ceil(Math.max(heading.length,details.length)*3.5) :
-          (mark ? 16 : 9)+(i>=9 ? 4 : 0)+(cuts ? 4 : 0);
+        const halfHeight=tagged ? 16 : icon ? 14 : group ? 9 : 7;
+        const halfWidth=(tagged || group ? 5+Math.ceil(Math.max(heading.length,details.length)*3.5) :
+          9+(i>=9 ? 4 : 0)+(cuts ? 4 : 0))+(icon ? 14 : 0);
         label.toggleAttribute("data-side-frame",tagged);
+        const toggle=sideSwitches[i];
+        toggle.hidden=!icon;
+        label.toggleAttribute("data-orientation",!!icon);
+        if (icon) {
+          const title=(state ? "Отключить " : "Вернуть ")+transformNames[icon]+" · № "+pieceNumber(i)+(tagged ? " · "+heading : "");
+          if (toggle.getAttribute("aria-label")!==title) {
+            toggle.title=title;
+            toggle.setAttribute("aria-label",title);
+            toggle.setAttribute("aria-pressed",String(!!state));
+            toggle.lastChild.data=orientationMarks[icon][0];
+          }
+        }
         for (const node of [handles[i],label]) {
           node.toggleAttribute("data-side-equal",same);
           node.toggleAttribute("data-side-compared",!!group);
           if (group) node.style.setProperty("--equal-color",group.color);
           else node.style.removeProperty("--equal-color");
         }
-        if (label.textContent !== caption) label.textContent = caption;
+        if (label.firstChild.data !== caption) label.firstChild.data = caption;
         label.toggleAttribute("data-reflected", !!mark);
         const handleLabel = (cuts ? "Переместить треугольник "+pieceNumber(i)+" из " : "Переместить ромб из ") + coordinates[i] + (mark ? ", " + mark[1] : "") +
           (tagged ? ". "+heading+", ромб "+(i%20+1) : "")+
@@ -2888,6 +2923,7 @@
         const valid = validPositions(value,sides);
         undo.length = redo.length = 0;
         load(valid ? value : null);
+        muted.fill(0);
         const mask = Number.isInteger(savedLinks) && savedLinks >= 0 && savedLinks < 128 ? savedLinks : 0;
         links = valid ? mask & 63 : 0;
         showLinks = !!(mask & 64);

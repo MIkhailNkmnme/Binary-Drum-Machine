@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.622</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.623</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=021"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=043"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=044"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
   <script defer src="mayatnik-side-phase-board.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
@@ -95,7 +95,7 @@
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
   <script defer src="rhomb-field-stack.js?v=605"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=622"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=623"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2392,7 +2392,29 @@
       width:18px; height:14px; background:#0b1821; color:var(--side-color);
       text-align:center; font:11px/14px monospace; pointer-events:none;
     }
-    .romb-side-rhomb-number[data-reflected] { width:32px; }
+    #romb-free-sides .romb-free-phase-surface > .romb-side-rhomb-number[data-orientation] {
+      box-sizing:content-box; width:max-content; height:auto; min-height:26px;
+      padding:0 28px 0 4px; line-height:26px;
+    }
+    #romb-free-sides .romb-free-phase-surface > .romb-side-rhomb-number[data-orientation][data-side-frame] {
+      padding-block:1px; line-height:14px;
+    }
+    #romb-free-sides .romb-side-rhomb-number .side-orientation {
+      position:absolute; top:50%; right:1px; transform:translateY(-50%); --romb-mode-size:26px;
+      width:26px; height:26px; border:0; padding:0; font:600 15px/1 system-ui;
+      pointer-events:auto; touch-action:manipulation; color:#96a9b6; --romb-view-face:#0b1721;
+    }
+    #romb-free-sides .side-orientation[aria-pressed=false]::after {
+      content:""; position:absolute; top:12px; left:4px; width:18px; height:2px;
+      background:#ff947a; box-shadow:0 0 1px #05151e; transform:rotate(-45deg); pointer-events:none;
+    }
+    #romb-free-sides .side-orientation[hidden] { display:none; }
+    #romb-free-sides .romb-side-rhomb-number .side-orientation[aria-pressed=true] {
+      color:#81ffef; --romb-view-face:#13313e;
+    }
+    #romb-free-sides .romb-side-rhomb-number .side-orientation:is(:hover,:focus-visible) {
+      color:#ffe278; --romb-view-face:#193e50;
+    }
     #romb-free-sides .romb-free-phase-handle[data-side-compared] svg > polygon {
       stroke:var(--equal-color);
     }
@@ -3173,7 +3195,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.622</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.623</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
