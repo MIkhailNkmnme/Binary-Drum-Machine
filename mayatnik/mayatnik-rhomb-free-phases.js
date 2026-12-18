@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.032. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.034. */
 (() => {
   "use strict";
 
@@ -87,10 +87,10 @@
     return best;
   }
 
-  function sideVertexSegments(positions, shape) {
+  function sideVertexSegments(positions, shapeAt) {
     const axes = [new Map(), new Map()];
     for (const [index, position] of positions.entries()) {
-      for (const [x, y] of shape) {
+      for (const [x, y] of shapeAt(index)) {
         const point = [position[0] + x, position[1] + y];
         for (const [axis, lines] of axes.entries()) {
           const coordinate = point[axis], along = point[1-axis];
@@ -136,9 +136,9 @@
     return [[edge.from[0]+x,edge.from[1]+y],[edge.to[0]+x,edge.to[1]+y]];
   }
 
-  function sideEdgeSegments(positions, edges) {
+  function sideEdgeSegments(positions, shapeAt) {
     const axes = new Map();
-    for (const [index,position] of positions.entries()) for (const edge of edges) {
+    for (const [index,position] of positions.entries()) for (const edge of sideEdges(shapeAt(index))) {
       const key = edge.step.join(",") + ":" + sideEdgeAxis(edge,position);
       const [from,to] = sideEdgeEndpoints(edge,position);
       const line = axes.get(key);
@@ -321,21 +321,28 @@
     }
   }
 
-  function sideGap(a,b,width,height) {
-    const dx=Math.abs(a[0]-b[0]), dy=Math.abs(a[1]-b[1]);
-    return Math.max(dx-width,dx+dy-height);
+  // A double middle row adds a second centre cell. With a quarter turn
+  // that extra cell is to the right instead of below the first centre.
+  function sideGap(a,b,width,height,first=0,second=0) {
+    const d=height-width;
+    const ax=first&4?d:0, bx=second&4?d:0;
+    const dx=Math.max(0,b[0]-a[0]-ax,a[0]-b[0]-bx);
+    const dy=Math.max(0,b[1]-a[1]-(d-ax),a[1]-b[1]-(d-bx));
+    return dx+dy-width;
   }
 
   // Draw shared cell edges only, skipping any cells covered by a third tile.
-  function sideSeams(points,width,height,first,last,segment) {
+  function sideSeams(points,width,height,first,last,segment,orientation) {
     const r=(width-1)/2;
-    function span([x,y],row) {
-      const radius=Math.min(r,row-y,y+height-1-row);
-      return radius<0 ? null : [x+r-radius,x+r+radius];
+    const extra=new Map(points.map((point,i)=>[point,orientation[i]&4?height-width:0]));
+    function span(point,row) {
+      const [x,y]=point, dx=extra.get(point);
+      const radius=Math.min(r,row-y,y+height-1-row-dx);
+      return radius<0 ? null : [x+r-radius,x+r+radius+dx];
     }
     for (let i=0;i<points.length;i++) for (let j=i+1;j<points.length;j++) {
       const a=points[i], b=points[j];
-      if (sideGap(a,b,width,height)!==0) continue;
+      if (sideGap(a,b,width,height,orientation[i],orientation[j])!==0) continue;
       const others=points.filter((_,k)=>k!==i && k!==j);
       const covered=(x,y)=>others.some(p=>{
         const s=span(p,y);
@@ -388,9 +395,9 @@
     return {add,paint};
   }
 
-  function validPositions(value) {
+  function validPositions(value, sides=false) {
     return Array.isArray(value) && value.length === 4 && value.every(point => Array.isArray(point) &&
-      (point.length === 2 || point.length === 3 && Number.isInteger(point[2]) && point[2] >= 0 && point[2] <= 3) &&
+      (point.length === 2 || point.length === 3 && Number.isInteger(point[2]) && point[2] >= 0 && point[2] <= (sides ? 7 : 3)) &&
       Number.isSafeInteger(point[0]) && Number.isSafeInteger(point[1]));
   }
 
@@ -690,7 +697,18 @@
       return grid;
     }
     const orientation = [0,0,0,0];
-    const orientationMarks = [null, ["↔","отражён слева направо"], ["↕","отражён сверху вниз"], ["↻","повёрнут на 180°"]];
+    // Bit 4 transposes the source before reflections in screen coordinates.
+    // Old positions 0–3 keep their meaning, including the old half turn.
+    const orientationMarks = [null, ["↔","отражён слева направо"], ["↕","отражён сверху вниз"], ["↻","повёрнут на 180°"],
+      ["⤡","отражён по диагонали"], ["↷","повёрнут на 90°"], ["↶","повёрнут на 270°"], ["⤢","отражён по другой диагонали"]];
+    function tileSize(i) {
+      return orientation[i]&4 ? [snapshot.height,snapshot.width] : [snapshot.width,snapshot.height];
+    }
+    function tileShape(i) {
+      if (!(orientation[i]&4) || snapshot.width===snapshot.height) return snapshot.shape;
+      const [w,h]=tileSize(i);
+      return [[w/2,0],[w,h/2],[w/2,h],[0,h/2]];
+    }
     if (!sides && menu) {
       group("Вид фаз","layout","☷",options.layout);
       options.mountGroups?.(group, diamond);
@@ -708,12 +726,15 @@
     const transforms = [
       [2,"↕","Отразить сверху вниз"],
       [1,"↔","Отразить слева направо"],
-      [3,"180°","Повернуть на 180°"]
+      sides ? [3,"90°","Повернуть на 90° по часовой стрелке"] : [3,"180°","Повернуть на 180°"]
     ].map(([mask,symbol,title]) => {
       const button = diamond(flip,symbol,title,() => {
         if (!positions || !snapshot) return;
         remember();
-        orientation[active] ^= mask;
+        const state=orientation[active];
+        orientation[active] = sides && mask===3
+          ? ((state&4) | ((state&1)<<1) | ((state&2)>>1)) ^ 5
+          : state ^ mask;
         commit();
       });
       button.dataset.phaseTransform = mask;
@@ -779,22 +800,21 @@
       return [[width/2,.5],[width-.5,mid],[width/2,height-.5],[.5,mid]];
     }
     function currentPairs(points) {
-      const {width,height,count,shape} = snapshot;
+      const {width,height,count} = snapshot;
       const shapes = sides ? null : phaseShapes();
-      const polygons = points.slice(0,count).map((_,i)=>sides ? shape : shapes[i].polygon);
+      const polygons = points.slice(0,count).map((_,i)=>sides ? tileShape(i) : shapes[i].polygon);
       const fields = polygons.map((polygon,i)=>geometry(polygon,points[i]));
-      const sideTips = sideBitTips(width,height);
       return pairs.map(([a,b],k) => {
         if (b >= count) return null;
         const pinned = !!(links & (1 << k));
         const labels = new Set(), marks = [];
         const empty = shapes && (shapes[a].empty || shapes[b].empty);
         if (!empty) {
-          if (sides ? sideGap(points[a],points[b],width,height)===0
+          if (sides ? sideGap(points[a],points[b],width,height,orientation[a],orientation[b])===0
               : phaseContact(shapes[a],shapes[b],points[b],points[a],0)) labels.add("стык");
           for (const [i,j] of [[a,b],[b,a]]) {
             const moving = shapes?.[i], target = shapes?.[j];
-            const hit = triangleSnap(moving?.bitTips ?? sideTips,points[i],
+            const hit = triangleSnap(moving?.bitTips ?? sideBitTips(...tileSize(i)),points[i],
               [triangleTarget(j,points[j],target)],0);
             if (hit) { labels.add("треугольник"); marks.push(hit.mark); }
             const match = sideSnapMatch(polygons[i],points[i],[fields[j]]);
@@ -816,7 +836,7 @@
           }
         }
         const overlap = !empty && !labels.has("стык") && (sides
-          ? sideGap(points[a],points[b],width,height)<0
+          ? sideGap(points[a],points[b],width,height,orientation[a],orientation[b])<0
           : phaseOverlap(shapes[a],shapes[b],points[a],points[b]));
         return {a,b,pinned,marks,labels:[...labels],empty:!!empty,overlap};
       });
@@ -900,9 +920,9 @@
         handle.setAttribute("aria-label", handle.title);
         handle.dataset.sourceHalf = i % 2 ? "right" : "left";
         handle.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <polygon class="romb-side-half-left" points="50,0 0,50 50,100"/>
+          <g><polygon class="romb-side-half-left" points="50,0 0,50 50,100"/>
           <polygon class="romb-side-half-right" points="50,0 100,50 50,100"/>
-          <path class="romb-side-half-axis" d="M50 1v98" vector-effect="non-scaling-stroke"/>
+          <path class="romb-side-half-axis" d="M50 1v98" vector-effect="non-scaling-stroke"/></g>
           <polygon points="50,0 100,50 50,100 0,50" vector-effect="non-scaling-stroke"/>
         </svg>`;
         name.className = "romb-side-rhomb-number";
@@ -940,7 +960,8 @@
       next.disabled = !redo.length;
       for (const button of transforms) {
         const mask = Number(button.dataset.phaseTransform);
-        button.setAttribute("aria-pressed", String((orientation[index] & mask) === mask));
+        const state=orientation[index];
+        button.setAttribute("aria-pressed", String(sides && mask===3 ? !!(state&4) || state===3 : (state & mask) === mask));
       }
       for (let i = 0; i < handles.length; i++) {
         const pressed = String(i === active);
@@ -1119,8 +1140,11 @@
       place(1, top, bottom, h - bottomPad);
     }
     function sideAreas() {
-      const {count,width,height,source} = snapshot;
-      const areas = shownPositions(undefined,true).slice(0,count).map(([x,y]) => [x,y,x+width,y+height]);
+      const {count,source} = snapshot;
+      const areas = shownPositions(undefined,true).slice(0,count).map(([x,y],i) => {
+        const [w,h]=tileSize(i);
+        return [x,y,x+w,y+h];
+      });
       if (snapshot.paired && areas.length) {
         const span = Math.max(...areas.map(a=>a[2])) - Math.min(...areas.map(a=>a[0]));
         for (const a of areas) a[0]-=span;
@@ -1157,12 +1181,12 @@
     }
     // Work in cells, so zoom and device pixel ratio affect only the capture distance.
     function placeSide(raw,index,free,vectorOrigin=null) {
-      const {width,height,count,shape,ratio}=snapshot;
-      const center=[width/2,height/2], tolerance=Math.min(9*ratio/pixelsPerCell,Math.max(1,width/6));
+      const {width,height,count,ratio}=snapshot, shape=tileShape(index);
+      const center=tileSize(index).map(n=>n/2), tolerance=Math.min(9*ratio/pixelsPerCell,Math.max(1,width/6));
       const result={point:raw.map(Math.round),lines:[],vertexLinks:[],match:null,mark:null};
       if (!magnet || free) return result;
       const targets=[], triangleTargets=[], axes=[null,null];
-      const gesture = drag ?? motionDrag, edges = snapshot.sideEdges ??= sideEdges(shape);
+      const gesture = drag ?? motionDrag, edges = sideEdges(shape);
       let contact,slant,landmark,edgeSnap;
       function align(p,id,tips) {
         for (let k=0;k<2;k++) {
@@ -1175,7 +1199,7 @@
         }
       }
       function alignVertices(position, targetIndex) {
-        for (const source of shape) for (const [x, y] of shape) {
+        for (const source of shape) for (const [x, y] of tileShape(targetIndex)) {
           const target = [position[0] + x, position[1] + y];
           for (let axis = 0; axis < 2; axis++) {
             const aligned = target[axis] - source[axis];
@@ -1191,9 +1215,10 @@
         }
       }
       function alignEdges(position, targetIndex) {
-        for (const moving of edges) for (const fixed of edges) {
+        const targetEdges=sideEdges(tileShape(targetIndex));
+        for (const moving of edges) for (const fixed of targetEdges) {
           const [dx,dy] = fixed.step;
-          if (moving.step[1] !== dy) continue;
+          if (moving.step[1] !== dy || moving.step[0] !== dx) continue;
           // Parallel edges of identical rhombs share an integer X shift.
           const start = [position[0]+(fixed.offset-moving.offset)/dy,position[1]];
           if (!Number.isInteger(start[0])) continue;
@@ -1237,7 +1262,7 @@
       for (let i=0;i<count;i++) {
         if (i===index || drag?.group.has(i)) continue;
         const p=positionAt(i);
-        targets.push({...geometry(shape,p),index:i});
+        targets.push({...geometry(tileShape(i),p),index:i});
         if (snapshot.triangleField && gesture) triangleTargets.push(triangleTarget(i,p));
         align(p,i,true);
         alignVertices(p,i);
@@ -1245,8 +1270,10 @@
         attract(p,i,marks);
         // Nearest lattice point on the outside of the other diamond.
         const dx=raw[0]-p[0],dy=raw[1]-p[1];
-        const x=between(Math.round((Math.abs(dx)-Math.abs(dy)+height)/2),0,width);
-        const y=x===width ? Math.min(height-width,Math.round(Math.abs(dy))) : height-x;
+        const extraX=tileSize(dx<0?index:i)[0]-width,extraY=tileSize(dy<0?index:i)[1]-width;
+        const along=between(Math.round((Math.abs(dx)-extraX-Math.abs(dy)+extraY+width)/2),0,width);
+        const x=along===0 ? Math.min(extraX,Math.round(Math.abs(dx))) : extraX+along;
+        const y=along===width ? Math.min(extraY,Math.round(Math.abs(dy))) : extraY+width-along;
         const point=[p[0]+(dx<0?-x:x),p[1]+(dy<0?-y:y)];
         const d=Math.hypot(point[0]-raw[0],point[1]-raw[1]);
         if (d<=tolerance && (!contact || d<contact.d)) contact={d,point,index:i,origin:p};
@@ -1259,7 +1286,7 @@
         alignMotion(base,-motion.y,motion.x,"ось хода");
       }
       const axisPoint=raw.map((v,k)=>Math.round(v+(axes[k]?.d??0)));
-      const bitTips = sideBitTips(width,height);
+      const bitTips = sideBitTips(...tileSize(index));
       const triangle = triangleSnap(bitTips, raw, triangleTargets, tolerance);
       if (edgeSnap && edgeSnap.distance < Math.min(contact?.d ?? Infinity, landmark?.d ?? Infinity,
           triangle?.distance ?? Infinity, slant?.d ?? Infinity) &&
@@ -1281,7 +1308,7 @@
           if (delta>(k?height:width)) continue;
           const q=axisPoint.slice();
           q[other]=p[other]+(raw[other]<p[other]?-1:1)*Math.min(other?height:width,height-delta);
-          if (sideGap(p,q,width,height)===0 && Math.hypot(q[0]-raw[0],q[1]-raw[1])<=tolerance) {
+          if (sideGap(p,q,width,height,orientation[contact.index],orientation[index])===0 && Math.hypot(q[0]-raw[0],q[1]-raw[1])<=tolerance) {
             contact.point=q; break;
           }
         }
@@ -1381,7 +1408,7 @@
 
     function keepMotionInView(index) {
       const [left,top] = positionAt(index);
-      const {width,height,ratio} = snapshot;
+      const {ratio} = snapshot, [width,height]=tileSize(index);
       const [first,last] = sideLimits() ?? [0, viewport.clientHeight * ratio / pixelsPerCell];
       const visibleWidth = viewport.clientWidth * ratio / pixelsPerCell;
       if (left + width <= camera[0] || left >= camera[0] + visibleWidth)
@@ -1428,7 +1455,7 @@
       const points = shownPositions();
       for (const [axis,size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
         const values = points.slice(0,snapshot.count).map(p => p[axis]);
-        const ends = values.map(value => value + (axis ? height : width));
+        const ends = values.map((value,i) => value + tileSize(i)[axis]);
         if (!axis && snapshot.paired && values.length) values.push(2*Math.min(...values)-Math.max(...ends));
         if (snapshot.source && sourcePosition) {
           values.push(sourcePosition[axis]);
@@ -1443,7 +1470,7 @@
       remember();
       links = 0;
       if (overlap && snapshot.source) {
-        const [x,y] = positionAt(active), {source,width,height} = snapshot;
+        const [x,y] = positionAt(active), {source} = snapshot, [width,height]=tileSize(active);
         const anchor = source.anchors[active] ?? [source.width / 2, source.height / 2];
         sourcePosition = [Math.round(x + width / 2 - anchor[0]), Math.round(y + height / 2 - anchor[1])];
       }
@@ -1493,7 +1520,7 @@
     }
 
     function paintSideMeasurements(points, zoom, originX, originY) {
-      const {count,width,height,shape,ratio} = snapshot;
+      const {count,ratio} = snapshot;
       measureText.hidden = !schematic || active >= count;
       if (measureText.hidden) {
         measureGuide.removeAttribute("d");
@@ -1502,8 +1529,8 @@
       }
       const project = ([x,y]) => [x*zoom - originX/ratio, y*zoom - originY/ratio].join(" ");
       const positions = points.slice(0,count);
-      const edges = snapshot.sideEdges ??= sideEdges(shape);
-      const segments = [...sideVertexSegments(positions,shape),...sideEdgeSegments(positions,edges)];
+      const [width,height]=tileSize(active);
+      const segments = [...sideVertexSegments(positions,tileShape),...sideEdgeSegments(positions,tileShape)];
       const guides = segments.map(([from,to]) => "M" + project(from) + "L" + project(to)).join("");
       if (vertexGuides.getAttribute("d") !== guides) vertexGuides.setAttribute("d", guides);
       const [baseX,baseY] = points[active];
@@ -1586,7 +1613,7 @@
         if (px>=-zoom && px<=w+zoom && py>=-zoom && py<=h+zoom)
           edges+="M"+px+" "+py+(tx===x ? "v" : "h")+zoom;
       }
-      if (sides) sideSeams(layout,width,height,-Infinity,Infinity,segment);
+      if (sides) sideSeams(layout,width,height,-Infinity,Infinity,segment,orientation);
       else phaseSeams(shapes,layout,segment,mark);
       markers.paint(mark);
       paintLinks(points,project,path,circle);
@@ -1680,9 +1707,10 @@
       const points = shownPositions(undefined,true);
       const [x,y] = points[active];
       const scaleLabel = pixelsPerCell < snapshot.cellSize ? " · обзор " + Math.round(100 * pixelsPerCell / snapshot.cellSize) + "%" : "";
-      const position = "X " + x + "  Y " + y + " · " + width + " × " + height + scaleLabel;
+      const [activeW,activeH]=tileSize(active);
+      const position = "X " + x + "  Y " + y + " · " + activeW + " × " + activeH + scaleLabel;
       const badge = orientationMarks[orientation[active]];
-      const line = sides ? (badge?.[0] ?? " ")+" X"+String(x).padStart(7)+" Y"+String(y).padStart(7)+" "+width+"×"+height
+      const line = sides ? (badge?.[0] ?? " ")+" X"+String(x).padStart(7)+" Y"+String(y).padStart(7)+" "+activeW+"×"+activeH
         : (menu ? "#" : "⠿  #") + (active+1) + " " + coordinates[active] + " · " + position;
       if (sides && info.title!==position) info.title=position;
       if (info.textContent !== line) info.textContent = line;
@@ -1723,9 +1751,17 @@
         const left = (x * pixelsPerCell - originX) / ratio, top = (y * pixelsPerCell - originY) / ratio;
         handle.style.left = left + "px";
         handle.style.top = top + "px";
-        handle.style.width = width * zoom + "px";
-        handle.style.height = height * zoom + "px";
-        if (sides && i < snapshot.count) centers.push({x:left+width*zoom/2, y:top+height*zoom/2});
+        const [tileW,tileH]=tileSize(i);
+        if (sides && handle.dataset.orientation!==String(orientation[i])) {
+          const state=orientation[i], sx=state&1?-1:1, sy=state&2?-1:1;
+          const matrix=state&4?[0,sy,sx,0]:[sx,0,0,sy];
+          handle.firstElementChild.firstElementChild.setAttribute("transform",
+            "matrix("+[...matrix,sx<0?100:0,sy<0?100:0].join(" ")+")");
+          handle.dataset.orientation=String(state);
+        }
+        handle.style.width = tileW * zoom + "px";
+        handle.style.height = tileH * zoom + "px";
+        if (sides && i < snapshot.count) centers.push({x:left+tileW*zoom/2, y:top+tileH*zoom/2});
       }
       if (sides) {
         if (!snapshot.playing) placeSideLabels(centers, width*zoom/2, height*zoom/2, w, h);
@@ -1873,8 +1909,10 @@
       overview = false;
       pixelsPerCell = snapshot.cellSize;
       const [left, top] = sides ? positionAt(index) : positions[index];
-      if (orientation[index] & 1) x = snapshot.width - x;
-      if (orientation[index] & 2) y = snapshot.height - y;
+      const [w,h]=tileSize(index);
+      if (orientation[index] & 4) [x,y]=[y,x];
+      if (orientation[index] & 1) x = w - x;
+      if (orientation[index] & 2) y = h - y;
       camera[0] = left + x - viewport.clientWidth * snapshot.ratio / (2 * snapshot.cellSize);
       camera[1] = top + y - viewport.clientHeight * snapshot.ratio / (2 * snapshot.cellSize);
       schedule();
@@ -2145,7 +2183,7 @@
         change();
       },
       restore(value, source, savedMotions, diagram = false, savedLinks = 0) {
-        const valid = validPositions(value);
+        const valid = validPositions(value,sides);
         undo.length = redo.length = 0;
         load(valid ? value : null);
         const mask = Number.isInteger(savedLinks) && savedLinks >= 0 && savedLinks < 128 ? savedLinks : 0;

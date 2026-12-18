@@ -1431,7 +1431,7 @@
     freeSideBlend = ["xor","and","xnor"].includes(saved.freeSideBlend) ? saved.freeSideBlend : "xor";
     if (sideEditor) {
       const points = saved.freeSidePositions;
-      sideEditor.restore(window.MayatnikRhombFreePhases.validPositions(points) &&
+      sideEditor.restore(window.MayatnikRhombFreePhases.validPositions(points,true) &&
         points.every(([x,y]) => Math.max(Math.abs(x), Math.abs(y)) <= maxFrame) ? points : null,
         saved.freeSideSourcePosition, saved.freeSideMotions, saved.freeSideSchematic, saved.freeSideLinks);
     }
@@ -7691,11 +7691,11 @@
     const points = (sideEditor.capture() ?? sidePairs(w,h)).slice(0,count);
     const motions = sideEditor.captureMotions();
     // Reserve the entire path so the phase origins don't move between frames.
-    const areas = points.map(([x,y], i) => {
+    const areas = points.map(([x,y,flip=0], i) => {
       const m = motions?.[i];
       const moving = m && m.mode !== "stop" && m.mode !== "shift";
       const dx = moving ? m.x : 0, dy = moving ? m.y : 0;
-      return [x + Math.min(0,dx), y + Math.min(0,dy), x + w + Math.max(0,dx), y + h + Math.max(0,dy)];
+      return [x + Math.min(0,dx), y + Math.min(0,dy), x + (flip&4?h:w) + Math.max(0,dx), y + (flip&4?w:h) + Math.max(0,dy)];
     });
     if (pairingSides()) {
       const span=Math.max(...areas.map(a=>a[2]))-Math.min(...areas.map(a=>a[0]));
@@ -9513,10 +9513,12 @@
     return sideLabels.map((_,i) => [(i%2)*(width+24), Math.floor(i/2)*(height+24)]);
   }
 
-  function sideTriangleField(source, side, reversed, rows, radius) {
+  function sideTriangleField(source, side, flip, rows, radius) {
     const {W,H,val} = field;
     const foldX = foldsPassHorizontally(), foldY = narrowVertical();
-    return {W:2*radius+1,H:rows,bitAt(column,row) {
+    const across=!!(flip&4), reversed=!!(flip&(across?1:2));
+    return {W:across?rows:2*radius+1,H:across?2*radius+1:rows,bitAt(column,row) {
+      if (across) [column,row]=[row,column];
       const distance = Math.abs(column-radius);
       if (distance > Math.min(row,rows-1-row)) return -1;
       const local = reversed ? rows-1-row : row;
@@ -9548,7 +9550,7 @@
       shape:[[width/2,0],[width,rows/2],[width/2,rows],[0,rows/2]],
       triangleField:(index, flip) => sideFrameVisible() &&
         sideTriangleField(sources[Math.floor(index/2)], index%2 ? 1 : -1,
-          Boolean(flip & 2), rows, radius),
+          flip, rows, radius),
       draw(element, positions, left, top, sourceOrigin, schematic) {
         const previous = [paintScene.packed, screenDifference, paintScene.plainSample, strobeRendering];
         try {
@@ -9572,7 +9574,8 @@
           raster.digits = digits && !sideRecolor;
           if (sideRecolor) {
             let scene = null;
-            const areas = positions.slice(0, 2 * sources.length).map(([x,y]) => [x,y,x+width,y+rows]);
+            const areas = positions.slice(0, 2 * sources.length).map(([x,y,flip=0]) =>
+              [x,y,x+(flip&4?rows:width),y+(flip&4?width:rows)]);
             if (placement.stride) for(const area of areas) area[0]-=placement.stride;
             if (sourceOrigin) {
               const {worldX:x, worldY:y} = sourceOrigin;
@@ -9746,14 +9749,15 @@
     if (!points.length) return {width,height,tiles:[]};
     const xs = points.map(p=>p[0]), ys = points.map(p=>p[1]);
     // The editor has an independent camera. The assembled result starts at its first occupied bounding box.
-    const span = width + Math.max(...xs) - Math.min(...xs);
+    const span = Math.max(...points.map(([x,,flip=0])=>x+(flip&4?height:width))) - Math.min(...xs);
+    const extent = Math.max(...points.map(([,y,flip=0])=>y+(flip&4?width:height))) - Math.min(...ys);
     const stride = pairingSides() ? span : 0;
     const left = normalize ? Math.min(...xs) - stride : 0, top = normalize ? Math.min(...ys) : 0;
     const tiles = points.map(([x,y,flip=0],i) => [
       x-left+radius, y-top, i%2 ? 1 : -1, sources[Math.floor(i/2)],
-      {mirrored:!!(flip & 2),turned:false}
+      {across:!!(flip & 4),mirrored:!!(flip & (flip&4 ? 1 : 2)),turned:false}
     ]);
-    return {width:span+stride, stride, height:height+Math.max(...ys)-Math.min(...ys), tiles, blend:freeSideBlend};
+    return {width:span+stride, stride, height:extent, tiles, blend:freeSideBlend};
   }
 
   function sideAssemblyPlacement(sources) {
@@ -9821,7 +9825,9 @@
   function paintSideAssemblyPixels({pixels, width, height, digits}, side, scale, x, y, paint, sourcePair, transform, mixed, values = field.val) {
     const screenSample = plainScreenSample(scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     if (!sourcePair || !sideFrameVisible()) return;
-    // Each tile is already symmetric left to right, so only the vertical flip changes its samples.
+    // Each side is symmetric across its original column axis. For quarter
+    // turns the source rows run along screen X, with the first row at right for 90°.
+    const across = !!transform?.across;
     const reverseRows = transform && transform.mirrored !== transform.turned;
     const rows = rhombRows(), {W, H} = field, val = values;
     const emptyMatches = !renderingPhaseSource && activeWaveBlock ? sequenceSearch?.emptyMarks(field, paintFrame()) : null;
@@ -9836,14 +9842,17 @@
     const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
     paintPriorities.set(pixels, priority);
     priority.fill(0);
-    const left = Math.max(0, Math.floor(x - (depth - 1) * scale));
-    const right = Math.min(width, Math.ceil(x + depth * scale));
-    const top = Math.max(0, Math.floor(y));
-    const bottom = Math.min(height, Math.ceil(y + rows * scale));
+    const inset = Math.floor((rows-1)/2);
+    const axis = across ? y + inset * scale : x;
+    const start = across ? x - inset * scale : y;
+    const left = Math.max(0, Math.floor(axis - inset * scale));
+    const right = Math.min(across ? height : width, Math.ceil(axis + (inset+1) * scale));
+    const top = Math.max(0, Math.floor(start));
+    const bottom = Math.min(across ? width : height, Math.ceil(start + rows * scale));
     const parity = renderedRowParity();
     const lines = paint.sideRows?.get(sourcePair);
-    for (let py = top; py < bottom; py++) {
-      const nearest = Math.floor((py + sampleY - y) / scale);
+    for (let v = top; v < bottom; v++) {
+      const nearest = Math.floor((v + (across ? sampleX : sampleY) - start) / scale);
       if (nearest < 0 || nearest >= rows) continue;
       const localRow = lines ? lines[nearest] ?? -1 : sampleVisibleRow(nearest, 0, rows, scale, parity);
       if (localRow < 0) continue;
@@ -9853,9 +9862,10 @@
       const worldRow = point.top + sourceRow;
       const row = foldRows ? MayatnikEdgeFlow.mapColumn(worldRow, H, !routeWrapY) : worldRow;
       if (row < 0 || row >= H) continue;
-      for (let px = left; px < right; px++) {
-        const offset = Math.floor((px + sampleX - x) / scale), distance = Math.abs(offset);
+      for (let u = left; u < right; u++) {
+        const offset = Math.floor((u + (across ? sampleY : sampleX) - axis) / scale), distance = Math.abs(offset);
         if (distance > radius) continue;
+        const px = across ? v : u, py = across ? u : v;
         const source = point.center + side * distance;
         let column = foldColumns ? MayatnikEdgeFlow.mapColumn(source, W, !routeWrap) : source;
         if (column < 0 || column >= W) continue;
@@ -9901,8 +9911,10 @@
           pixels[index] = strobeRendering && strobePaint ? ink ^ 0x00ffffff : ink;
         }
         else paintAssemblyCell(pixels, priority, index, row, column, bit, paint);
-        if (glyphPixel) paintWaveDigitPixel(pixels, index, px, py, x + (offset + .5) * scale,
-          y + (localRow + .5) * scale, glyphPixel, bit);
+        if (glyphPixel) {
+          const a = axis + (offset + .5) * scale, b = start + (localRow + .5) * scale;
+          paintWaveDigitPixel(pixels, index, px, py, across ? b : a, across ? a : b, glyphPixel, bit);
+        }
       }
     }
   }
