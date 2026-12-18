@@ -1076,14 +1076,8 @@
   let zoomMode = "fixed";
   let fieldBackground = "default";
   let showOverview = !separateHalfPhases, overviewImage, overviewWords, overviewSamples;
-  const railStatisticsButton = byId("romb-statistics-toggle");
-  const statisticsEdge = draftTwo && mainTab ? byId("romb-statistics-edge") : null;
-  const statisticsButton = statisticsEdge ? statisticsEdge.querySelector("button") : railStatisticsButton;
-  if (statisticsEdge) {
-    railStatisticsButton.hidden = true;
-    railStatisticsButton.removeAttribute("id");
-    statisticsButton.id = "romb-statistics-toggle";
-  }
+  const libraryButton = draftTwo && mainTab ? byId("romb-library-open") : null;
+  const statisticsButton = byId("romb-statistics-toggle");
   const statisticsPanel = byId("romb-statistics");
   const statisticsShareButton = byId("romb-statistics-share");
   const statisticsColors = byId("romb-statistics-colors");
@@ -19592,7 +19586,6 @@
     });
     window.addEventListener("resize", positionStatisticsPanel);
     window.addEventListener("scroll", positionStatisticsPanel, {passive:true, capture:true});
-    statisticsEdge?.addEventListener("romb-edge-position", positionStatisticsPanel);
   }
   canvas.addEventListener("pointerenter", paintScrollSide);
   canvas.addEventListener("pointermove", paintScrollSide);
@@ -21793,15 +21786,53 @@
     return open;
   }
 
+  function mountViewLibrary(menu, panel) {
+    // Keep the panel outside the scrollable group. Only the launcher moves.
+    menu.querySelector("summary").hidden = true;
+    libraryButton.hidden = false;
+    statisticsButton.className = "gz-hx";
+    statisticsButton.setAttribute("aria-haspopup","dialog");
+    const name = document.createElement("span");
+    name.className = "gz-nm";
+    name.textContent = "Сведения";
+    statisticsButton.replaceChildren(name);
+    panel.querySelector("h2").after(statisticsButton);
+
+    function position() {
+      if (!menu.open) return;
+      const anchor = libraryButton.getBoundingClientRect();
+      const {width, height} = panel.getBoundingClientRect();
+      if (!width || !anchor.width) return;
+      const left = anchor.left >= width + 6 ? anchor.left - width - 2 : anchor.right + 2;
+      panel.style.left = clamp(left,4,Math.max(4,innerWidth-width-4)) + "px";
+      panel.style.top = clamp(anchor.top,8,Math.max(8,innerHeight-height-8)) + "px";
+    }
+    menu.addEventListener("toggle", () => {
+      libraryButton.setAttribute("aria-expanded",String(menu.open));
+      position();
+    });
+    new ResizeObserver(position).observe(panel);
+    window.addEventListener("resize",position);
+    window.addEventListener("scroll",event => {
+      if (!(event.target instanceof Node && panel.contains(event.target))) position();
+    },{capture:true,passive:true});
+    byId("romb-controls").addEventListener("romb-tab-layout",position);
+    libraryButton.addEventListener("keydown",event => {
+      if (event.key !== "Escape" || !menu.open || menu.hasAttribute("data-romb-menu-pinned")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      menu.open = false;
+    });
+  }
+
   function mountLibraryShortcuts(menu) {
-    const trigger = menu.querySelector(":scope > summary");
     const cluster = byId("romb-library-shortcuts");
     fieldBoard.append(cluster);
     cluster.hidden = false;
     cluster.setAttribute("aria-label", "Ссылка на построение");
     function position() {
-      const rect = trigger.getBoundingClientRect();
-      const top = rect.height ? rect.top - 48 : parseFloat(cluster.style.top) || 4;
+      const rect = menu.getBoundingClientRect();
+      const top = rect.top - 48;
       cluster.style.top = clamp(top, 4, Math.max(4, innerHeight - 48)) + "px";
     }
     new MutationObserver(position).observe(menu, {attributes:true, attributeFilter:["style"]});
@@ -21909,7 +21940,10 @@
       menu.className = "romb-search-tab";
       mountTopTab(menu.querySelector("summary"),"search","Поиск",menu);
     } else search.append(sequence, byId("romb-axis-search-controls"));
-    if (libraryShareButton) mountLibraryShortcuts(library.parentElement);
+    if (libraryButton) {
+      mountViewLibrary(library.parentElement, library);
+      byId("romb-view-group").querySelector(".romb-view-buttons").setAttribute("aria-label","Масштаб и Дзен");
+    }
 
     const presets = draftTwo ? byId("romb-side-presets") : null;
     if (presets && presetGallery) {
@@ -21930,7 +21964,7 @@
         if (Array.isArray(saved)) savedPins = saved;
       } catch { /* Optional preferences. */ }
       for (const menu of menus) {
-        const summary = menu.querySelector(":scope > summary");
+        const summary = menu === library.parentElement ? libraryButton : menu.querySelector(":scope > summary");
         const name = summary.getAttribute("aria-label");
         const menuGroup = menu.getAttribute("name");
         function setPinned(pinned, persist = true) {
@@ -21960,6 +21994,9 @@
           } else if (menu.hasAttribute("data-romb-menu-pinned")) {
             event.preventDefault();
             setPinned(false);
+          } else if (summary === libraryButton) {
+            menu.open = !menu.open;
+            if (menu.open && event.detail === 0) statisticsButton.focus({preventScroll:true});
           }
         });
         summary.addEventListener("dblclick", event => {
@@ -22006,11 +22043,13 @@
         event.preventDefault();
         event.stopPropagation();
         menu.open = false;
-        menu.querySelector("summary").focus({preventScroll: true});
+        const trigger = libraryButton && menu === library.parentElement ? libraryButton : menu.querySelector("summary");
+        trigger.focus({preventScroll:true});
       });
     }
     syncVideoMode();
     sideControls.hidden = false;
+    if (libraryShareButton) mountLibraryShortcuts(library.parentElement);
   }
 
   function mountDraftTips() {
@@ -23036,6 +23075,7 @@
       if (presetGallery?.active) return;
       const path = event.composedPath();
       for (const menu of sideMenus) {
+        if (menu.id === "romb-side-library" && libraryButton && path.includes(libraryButton)) continue;
         if (menu.open && !menu.hasAttribute("data-romb-menu-pinned") && !path.includes(menu)) menu.open = false;
       }
       if (showStatistics && statisticsPanel && !statisticsPanel.hidden &&
