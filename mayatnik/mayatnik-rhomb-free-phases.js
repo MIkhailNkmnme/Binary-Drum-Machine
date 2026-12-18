@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.034. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.035. */
 (() => {
   "use strict";
 
@@ -396,7 +396,7 @@
   }
 
   function validPositions(value, sides=false) {
-    return Array.isArray(value) && value.length === 4 && value.every(point => Array.isArray(point) &&
+    return Array.isArray(value) && (value.length === 4 || (sides && value.length === 8)) && value.every(point => Array.isArray(point) &&
       (point.length === 2 || point.length === 3 && Number.isInteger(point[2]) && point[2] >= 0 && point[2] <= (sides ? 7 : 3)) &&
       Number.isSafeInteger(point[0]) && Number.isSafeInteger(point[1]));
   }
@@ -589,8 +589,11 @@
       tools.className = "phase-tools";
       desk.append(tools);
     }
-    const coordinates = options.labels ?? ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
+    // Slots 0–3 are the current frame, 4–7 the preceding one. Keep the
+    // indices stable even when only one of the two sources is available.
     const sides = !!options.labels;
+    const coordinates = sides ? options.labels.concat(options.labels.map(label => label + " предыдущего кадра"))
+      : ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
     let sourceHandle, sourcePosition, sourceDrag, axes, routes, routeBounds, routeArrow, diagramOrder;
     let schemeButton, measureGuide, vertexGuides, measureText, seam, seamPoints, snapLines, vectorLine;
     const edgePoints=[];
@@ -644,7 +647,8 @@
       vectorLine=overlay("vector");
     } else axes=overlay("phase-axes");
     snapLines=overlay("snap-lines");
-    for (const color of options.colors ?? ["#70ecff","#ffce78","#bd9aff","#ff9898"]) {
+    const colors = options.colors ?? ["#70ecff","#ffce78","#bd9aff","#ff9898"];
+    for (const color of sides ? colors.concat(colors) : colors) {
       const dots=overlay("edge-points");
       dots.style.fill=color;
       edgePoints.push(dots);
@@ -696,7 +700,7 @@
       el.append(grid);
       return grid;
     }
-    const orientation = [0,0,0,0];
+    const orientation = coordinates.map(() => 0);
     // Bit 4 transposes the source before reflections in screen coordinates.
     // Old positions 0–3 keep their meaning, including the old half turn.
     const orientationMarks = [null, ["↔","отражён слева направо"], ["↕","отражён сверху вниз"], ["↻","повёрнут на 180°"],
@@ -916,7 +920,7 @@
       handle.title = (sides ? "Переместить ромб из " : "Переместить фазу ") + label;
       const name = document.createElement("span");
       if (sides) {
-        handle.style.setProperty("--side-color",options.colors[i]);
+        handle.style.setProperty("--side-color",options.colors[i % 4]);
         handle.setAttribute("aria-label", handle.title);
         handle.dataset.sourceHalf = i % 2 ? "right" : "left";
         handle.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -927,7 +931,7 @@
         </svg>`;
         name.className = "romb-side-rhomb-number";
         name.setAttribute("aria-hidden", "true");
-        name.style.setProperty("--side-color",options.colors[i]);
+        name.style.setProperty("--side-color",options.colors[i % 4]);
         name.textContent = String(i+1);
         name.hidden = true;
         sideLabels.push(name);
@@ -1007,7 +1011,7 @@
       return together ? new Set(positions.keys()) : linkedGroup(index);
     }
     function chooseMotion(mode) {
-      if (!snapshot || !positions || active >= snapshot.count || drag || motionDrag) return;
+      if (!snapshot || !positions || !snapshot.indices.includes(active) || drag || motionDrag) return;
       const old=motions[active] ?? defaultMotion;
       if (mode===old.mode) return;
       remember();
@@ -1092,7 +1096,17 @@
     }
     function load(value) {
       positions = value?.map(point => point.slice(0,2)) ?? null;
-      orientation.forEach((_,i) => { orientation[i] = value?.[i][2] ?? 0; });
+      orientation.forEach((_,i) => { orientation[i] = value?.[i]?.[2] ?? 0; });
+    }
+    // Expand a four-slot scene only once. After this point the previous
+    // frame has its own bases, transformations and motion settings.
+    function ensurePrevious() {
+      if (!snapshot.previousCount || positions.length !== 4) return;
+      const current = shownPositions().slice(0,snapshot.count);
+      const span = Math.max(...current.map(([x],i) => x + tileSize(i)[0])) - Math.min(...current.map(([x]) => x));
+      positions = positions.concat(positions.map(([x,y]) => [Math.max(-motionLimit,x-span),y]));
+      orientation.copyWithin(4,0,4);
+      motions = motions.slice(0,4).concat(motions.slice(0,4));
     }
     function remember(before = capture(), source = sourcePosition) {
       if (undo.length >= 80) undo.shift();
@@ -1112,6 +1126,7 @@
       sourcePosition = previous.source;
       motions = previous.motions;
       links = previous.links;
+      if (sides) ensurePrevious();
       motionControls?.sync?.(motions[active] ?? defaultMotion);
       centre();
       commit();
@@ -1140,15 +1155,12 @@
       place(1, top, bottom, h - bottomPad);
     }
     function sideAreas() {
-      const {count,source} = snapshot;
-      const areas = shownPositions(undefined,true).slice(0,count).map(([x,y],i) => {
-        const [w,h]=tileSize(i);
+      const {indices,source} = snapshot;
+      const points = shownPositions(undefined,true);
+      const areas = indices.map(i => {
+        const [x,y] = points[i], [w,h] = tileSize(i);
         return [x,y,x+w,y+h];
       });
-      if (snapshot.paired && areas.length) {
-        const span = Math.max(...areas.map(a=>a[2])) - Math.min(...areas.map(a=>a[0]));
-        for (const a of areas) a[0]-=span;
-      }
       if (source && sourcePosition) {
         const [x,y] = sourcePosition;
         areas.push([x,y,x+source.width,y+source.height]);
@@ -1181,7 +1193,7 @@
     }
     // Work in cells, so zoom and device pixel ratio affect only the capture distance.
     function placeSide(raw,index,free,vectorOrigin=null) {
-      const {width,height,count,ratio}=snapshot, shape=tileShape(index);
+      const {width,height,indices,ratio}=snapshot, shape=tileShape(index);
       const center=tileSize(index).map(n=>n/2), tolerance=Math.min(9*ratio/pixelsPerCell,Math.max(1,width/6));
       const result={point:raw.map(Math.round),lines:[],vertexLinks:[],match:null,mark:null};
       if (!magnet || free) return result;
@@ -1259,7 +1271,7 @@
       const [top,bottom]=sideWindow(), my=Math.round((bottom-top)/4);
       attract(fieldCenter.map((v,k)=>v-center[k]),-1,[[0,0],[mx,0],[-mx,0],[0,my],[0,-my]]);
       const marks=[[0,0],...tips.slice(1).map(t=>t.map(n=>Math.sign(n)*Math.round(Math.abs(n)/2))),...tips.slice(1)];
-      for (let i=0;i<count;i++) {
+      for (const i of indices) {
         if (i===index || drag?.group.has(i)) continue;
         const p=positionAt(i);
         targets.push({...geometry(tileShape(i),p),index:i});
@@ -1454,9 +1466,8 @@
       const {width,height,ratio,cellSize} = snapshot;
       const points = shownPositions();
       for (const [axis,size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
-        const values = points.slice(0,snapshot.count).map(p => p[axis]);
-        const ends = values.map((value,i) => value + tileSize(i)[axis]);
-        if (!axis && snapshot.paired && values.length) values.push(2*Math.min(...values)-Math.max(...ends));
+        const values = snapshot.indices.map(i => points[i][axis]);
+        const ends = snapshot.indices.map(i => points[i][axis] + tileSize(i)[axis]);
         if (snapshot.source && sourcePosition) {
           values.push(sourcePosition[axis]);
           ends.push(sourcePosition[axis] + (axis ? snapshot.source.height : snapshot.source.width));
@@ -1471,12 +1482,18 @@
       links = 0;
       if (overlap && snapshot.source) {
         const [x,y] = positionAt(active), {source} = snapshot, [width,height]=tileSize(active);
-        const anchor = source.anchors[active] ?? [source.width / 2, source.height / 2];
+        const anchor = source.anchors[active % 4] ?? [source.width / 2, source.height / 2];
         sourcePosition = [Math.round(x + width / 2 - anchor[0]), Math.round(y + height / 2 - anchor[1])];
       }
       const target = sides ? positionAt(active) : positions[active];
-      const points = overlap ? positions.map(() => target.slice()) : initialLayout(snapshot);
-      positions = sides ? points.map((point,index) => baseAt(index, point)) : points;
+      const points = initialLayout(snapshot);
+      if (sides) {
+        if (positions.length === 8) {
+          const span = Math.max(...points.map(([x],i) => x+tileSize(i)[0])) - Math.min(...points.map(([x]) => x));
+          points.push(...points.map(([x,y]) => [x-span,y]));
+        }
+        positions = positions.map((p,i) => snapshot.indices.includes(i) ? baseAt(i, overlap ? target : points[i]) : p);
+      } else positions = overlap ? positions.map(() => target.slice()) : points;
       centre();
       commit();
     }
@@ -1520,17 +1537,17 @@
     }
 
     function paintSideMeasurements(points, zoom, originX, originY) {
-      const {count,ratio} = snapshot;
-      measureText.hidden = !schematic || active >= count;
+      const {indices,ratio} = snapshot;
+      measureText.hidden = !schematic || !indices.includes(active);
       if (measureText.hidden) {
         measureGuide.removeAttribute("d");
         vertexGuides.removeAttribute("d");
         return;
       }
       const project = ([x,y]) => [x*zoom - originX/ratio, y*zoom - originY/ratio].join(" ");
-      const positions = points.slice(0,count);
+      const positions = indices.map(i => points[i]), shape = i => tileShape(indices[i]);
       const [width,height]=tileSize(active);
-      const segments = [...sideVertexSegments(positions,tileShape),...sideEdgeSegments(positions,tileShape)];
+      const segments = [...sideVertexSegments(positions,shape),...sideEdgeSegments(positions,shape)];
       const guides = segments.map(([from,to]) => "M" + project(from) + "L" + project(to)).join("");
       if (vertexGuides.getAttribute("d") !== guides) vertexGuides.setAttribute("d", guides);
       const [baseX,baseY] = points[active];
@@ -1539,7 +1556,7 @@
       const path = "M" + (x-hx) + " " + y + "H" + (x+hx) + "M" + x + " " + (y-hy) + "V" + (y+hy);
       const lines = ["Ромб " + (active+1) + " · " + width + " × " + height + " кл."];
       const signed = value => (value > 0 ? "+" + value : String(value)).padStart(8);
-      for (let i = 0; i < count; i++) {
+      for (const i of indices) {
         if (i === active) continue;
         const [otherX,otherY] = points[i];
         lines.push((active+1) + "→" + (i+1) + "  ΔX" + signed(otherX-baseX) + "  ΔY" + signed(otherY-baseY));
@@ -1568,10 +1585,10 @@
         const [x,y]=project(guide.mark);
         lines+="M"+x+" "+(y-7)+"l7 7 -7 7 -7 -7Z";
       }
-      const layout=points.slice(0,count);
+      const layout=points.slice();
       const shapes=sides ? null : phaseShapes();
       if (!sides) path(axes,magnet ? "M0 "+h/2+"H"+w+"M"+w/2+" 0V"+h : "");
-      if (motionDrag?.preview && active<count) layout[active]=motionDrag.preview.point;
+      if (motionDrag?.preview && snapshot.indices.includes(active)) layout[active]=motionDrag.preview.point;
       for (const {axis,source,target} of guide?.vertexLinks ?? []) {
         const origin = layout[drag?.index ?? active];
         if (!origin) continue;
@@ -1597,7 +1614,7 @@
             const length=Math.hypot(a[0]-b[0],a[1]-b[1])*zoom;
             if (length>=6) marks+=circle(...project([x+(a[0]+b[0])/2,y+(a[1]+b[1])/2]),Math.min(2.5,length/4));
           }
-        } else if (i<count) {
+        } else if (snapshot.indices.includes(i)) {
           const [x,y]=center(points[i]), r=Math.min(2.5,width*zoom/10);
           for (const u of [-1,1]) for (const v of [-1,1])
             marks+=circle(x+u*width*zoom/4,y+v*height*zoom/4,r);
@@ -1613,14 +1630,15 @@
         if (px>=-zoom && px<=w+zoom && py>=-zoom && py<=h+zoom)
           edges+="M"+px+" "+py+(tx===x ? "v" : "h")+zoom;
       }
-      if (sides) sideSeams(layout,width,height,-Infinity,Infinity,segment,orientation);
+      if (sides) sideSeams(snapshot.indices.map(i => layout[i]),width,height,-Infinity,Infinity,segment,
+        snapshot.indices.map(i => orientation[i]));
       else phaseSeams(shapes,layout,segment,mark);
       markers.paint(mark);
       paintLinks(points,project,path,circle);
       path(seam,edges); path(seamPoints,dots);
       if (!sides) return;
       const motion=motionDrag?.value ?? motions[active];
-      const editing=active<count && sideMotionRuns(motion) && !drag && !sourceDrag;
+      const editing=snapshot.indices.includes(active) && sideMotionRuns(motion) && !drag && !sourceDrag;
       endGrip.hidden=stepGrip.hidden=!editing;
       vectorLabel.hidden=!editing && !drag?.point;
       if (editing) {
@@ -1662,7 +1680,7 @@
       root.toggleAttribute("data-side-skipped", snapshot.showTiles === false);
       diagramOrder.hidden = !schematic || !count;
       if (schematic && count) {
-        const order = "Порядок " + points.slice(0,count).map((_,i) => i+1).join("→") +
+        const order = "Порядок " + snapshot.indices.map(i => i+1).join("→") +
           (odd ? " · нечётный шаг" : " · чётный шаг");
         if (diagramOrder.textContent !== order) diagramOrder.textContent = order;
       }
@@ -1671,7 +1689,7 @@
       if (!schematic || !count) return;
       const index = previewIndex ?? active, motion = motions[index];
       let bounds = "", arrow = "";
-      if (sideMotionRuns(motion) && index < count) {
+      if (sideMotionRuns(motion) && snapshot.indices.includes(index)) {
         const center = ([x,y]) => [(x + width/2)*zoom - originX/ratio, (y + height/2)*zoom - originY/ratio];
         const [baseX,baseY] = positions[index], [x0,y0] = center(positions[index]);
         const [x1,y1] = center([baseX + motion.x, baseY + motion.y]);
@@ -1685,7 +1703,7 @@
           const reach = Math.max(18,Math.min(52,length)), tipX = x + reach*dx, tipY = y + reach*dy;
           arrow = `M${x} ${y}L${tipX} ${tipY}m${-8*dx+4*dy} ${-8*dy-4*dx}l${8*dx-4*dy} ${8*dy+4*dx}l${-8*dx-4*dy} ${-8*dy+4*dx}`;
         }
-        routes.style.color = options.colors[index];
+        routes.style.color = options.colors[index % 4];
       }
       routeBounds.setAttribute("d", bounds);
       routeArrow.setAttribute("d", arrow);
@@ -1719,7 +1737,7 @@
         if (snapshot.source) sourcePosition ??= [Math.round(camera[0] + w * .3 / zoom - snapshot.source.width / 2),
           Math.round(camera[1] + h * .5 / zoom - snapshot.source.height / 2)];
         if (!drag && !sourceDrag && !motionDrag) {
-          if (!pan && snapshot.at !== followMotionFrame && active < snapshot.count &&
+          if (!pan && snapshot.at !== followMotionFrame && snapshot.indices.includes(active) &&
               sideMotionRuns(motions[active])) keepMotionInView(active);
           limitSideCamera();
         }
@@ -1761,7 +1779,7 @@
         }
         handle.style.width = tileW * zoom + "px";
         handle.style.height = tileH * zoom + "px";
-        if (sides && i < snapshot.count) centers.push({x:left+tileW*zoom/2, y:top+tileH*zoom/2});
+        if (sides && snapshot.indices.includes(i)) centers[i] = {x:left+tileW*zoom/2, y:top+tileH*zoom/2};
       }
       if (sides) {
         if (!snapshot.playing) placeSideLabels(centers, width*zoom/2, height*zoom/2, w, h);
@@ -2133,20 +2151,28 @@
         const previousScale = snapshot && snapshot.cellSize / snapshot.ratio;
         const resize = snapshot && previousScale !== cellSize / value.ratio;
         const count = value.count ?? handles.length;
+        const previousCount = sides && value.paired && count ? value.previousCount ?? 0 : 0;
+        const indices = Array.from({length:count},(_,i) => i);
+        for (let i=0;i<previousCount;i++) indices.push(4+i);
+        const previousChanged = snapshot && snapshot.previousCount !== previousCount;
         const reframe = !snapshot || snapshot.paired !== value.paired || snapshot.count !== count || snapshot.ratio !== value.ratio ||
           snapshot.width !== value.width || snapshot.height !== value.height;
         if (!snapshot && resizeObserver) resizeObserver.observe(viewport);
-        snapshot = {...value, cellSize, count};
+        snapshot = {...value, cellSize, count, previousCount, indices};
         root.toggleAttribute("data-phase-running",!!value.playing);
         if (sides) {
           schemeButton.disabled=!!value.playing;
           if (value.playing) diagramOrder.hidden=true;
         }
         if (sides) pixelsPerCell = cellSize;
-        if (sides && (reframe || resize)) {
-          for (let i = 0; i < handles.length; i++) handles[i].hidden = i >= count;
-          if (active >= count) select(0);
+        if (sides && (reframe || resize || previousChanged)) {
+          for (let i = 0; i < handles.length; i++) handles[i].hidden = !indices.includes(i);
+          if (!indices.includes(active)) select(0);
           positions ??= initialLayout(snapshot);
+          ensurePrevious();
+        }
+        // Passing frame 1 during playback must not reset a manually panned camera.
+        if (sides && (reframe || resize || (previousChanged && !value.playing))) {
           // At high magnification the gap between four diamonds can occupy the entire viewport.
           if (zoomAnchor && !reframe) {
             const shift = 1 / previousScale - value.ratio / cellSize;
@@ -2175,7 +2201,7 @@
       captureLinks() { return (links | (showLinks ? 64 : 0)) || undefined; },
       captureFrame(at) { return capture(shownPositions(at)); },
       captureSource() { return sourcePosition?.slice(); },
-      captureMotions() { return motions.some(Boolean) ? motions : undefined; },
+      captureMotions() { return motions.some(Boolean) ? motions.slice(0,positions?.length ?? 4) : undefined; },
       get schematic() { return schematic; },
       onPlaybackStart() {
         if (!schematic || root.hidden || !sides) return;

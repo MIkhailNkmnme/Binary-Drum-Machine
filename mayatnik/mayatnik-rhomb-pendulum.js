@@ -7688,16 +7688,19 @@
     const count = 2 * sideAssemblySources().length;
     if (!count) return null;
     const h = rhombRows(), w = 2 * Math.floor((h - 1) / 2) + 1;
-    const points = (sideEditor.capture() ?? sidePairs(w,h)).slice(0,count);
+    const layout = sideEditor.capture() ?? sidePairs(w,h);
+    const independent = pairingSides() && layout.length === 8;
+    const slots = layout.map((_,i) => i).filter(i => i < count || (independent && i >= 4 && i < 4+count));
+    const points = slots.map(i => layout[i]);
     const motions = sideEditor.captureMotions();
     // Reserve the entire path so the phase origins don't move between frames.
     const areas = points.map(([x,y,flip=0], i) => {
-      const m = motions?.[i];
+      const m = motions?.[slots[i]];
       const moving = m && m.mode !== "stop" && m.mode !== "shift";
       const dx = moving ? m.x : 0, dy = moving ? m.y : 0;
       return [x + Math.min(0,dx), y + Math.min(0,dy), x + (flip&4?h:w) + Math.max(0,dx), y + (flip&4?w:h) + Math.max(0,dy)];
     });
-    if (pairingSides()) {
+    if (pairingSides() && !independent) {
       const span=Math.max(...areas.map(a=>a[2]))-Math.min(...areas.map(a=>a[0]));
       for (const area of areas) area[0]-=span;
     }
@@ -9500,7 +9503,7 @@
 
   function paintSideOriginFrames(raster, scale, sources, target) {
     const preview = sideOriginMap?.preview;
-    const hoveredSource = preview == null ? -1 : Math.floor(preview / 2);
+    const hoveredSource = preview == null ? -1 : Math.floor((preview % 4) / 2);
     for (const [index, source] of sources.entries()) {
       if (index !== hoveredSource) paintSideSourceFrames(raster, scale, source, sideColors.slice(2*index,2*index+2), null, target);
     }
@@ -9513,8 +9516,8 @@
     return sideLabels.map((_,i) => [(i%2)*(width+24), Math.floor(i/2)*(height+24)]);
   }
 
-  function sideTriangleField(source, side, flip, rows, radius) {
-    const {W,H,val} = field;
+  function sideTriangleField(source, side, flip, rows, radius, val = field.val) {
+    const {W,H} = field;
     const foldX = foldsPassHorizontally(), foldY = narrowVertical();
     const across=!!(flip&4), reversed=!!(flip&(across?1:2));
     return {W:across?rows:2*radius+1,H:across?2*radius+1:rows,bitAt(column,row) {
@@ -9546,11 +9549,13 @@
     };
     const packed = paintScene.packed, difference = screenDifference, sample = paintScene.plainSample;
     const width = 2 * radius + 1;
-    sideEditor.paint({width, paired:pairingSides(), height:rows, ratio, cellSize:scale, count:2 * sources.length, source, at:sideAssemblyStep(), showTiles:sideFrameVisible(), playing,
+    const prior = pairingSides() && sideBefore();
+    sideEditor.paint({width, paired:pairingSides(), previousCount:prior ? 2 * prior.sources.length : 0,
+      height:rows, ratio, cellSize:scale, count:2 * sources.length, source, at:sideAssemblyStep(), showTiles:sideFrameVisible(), playing,
       shape:[[width/2,0],[width,rows/2],[width/2,rows],[0,rows/2]],
       triangleField:(index, flip) => sideFrameVisible() &&
-        sideTriangleField(sources[Math.floor(index/2)], index%2 ? 1 : -1,
-          flip, rows, radius),
+        sideTriangleField((index < 4 ? sources : prior.sources)[Math.floor((index%4)/2)], index%2 ? 1 : -1,
+          flip, rows, radius, index < 4 ? field.val : prior.bits),
       draw(element, positions, left, top, sourceOrigin, schematic) {
         const previous = [paintScene.packed, screenDifference, paintScene.plainSample, strobeRendering];
         try {
@@ -9574,9 +9579,7 @@
           raster.digits = digits && !sideRecolor;
           if (sideRecolor) {
             let scene = null;
-            const areas = positions.slice(0, 2 * sources.length).map(([x,y,flip=0]) =>
-              [x,y,x+(flip&4?rows:width),y+(flip&4?width:rows)]);
-            if (placement.stride) for(const area of areas) area[0]-=placement.stride;
+            const areas = placement.areas.slice();
             if (sourceOrigin) {
               const {worldX:x, worldY:y} = sourceOrigin;
               areas.push([x,y,x + source.width,y + source.height]);
@@ -9745,19 +9748,31 @@
 
   function freeSidePlacement(sources, positions, normalize) {
     const height = rhombRows(), radius = Math.floor((height-1)/2), width = 2*radius+1;
-    const points = (positions ?? sidePairs(width,height)).slice(0,2*sources.length);
-    if (!points.length) return {width,height,tiles:[]};
-    const xs = points.map(p=>p[0]), ys = points.map(p=>p[1]);
-    // The editor has an independent camera. The assembled result starts at its first occupied bounding box.
-    const span = Math.max(...points.map(([x,,flip=0])=>x+(flip&4?height:width))) - Math.min(...xs);
-    const extent = Math.max(...points.map(([,y,flip=0])=>y+(flip&4?width:height))) - Math.min(...ys);
-    const stride = pairingSides() ? span : 0;
-    const left = normalize ? Math.min(...xs) - stride : 0, top = normalize ? Math.min(...ys) : 0;
-    const tiles = points.map(([x,y,flip=0],i) => [
-      x-left+radius, y-top, i%2 ? 1 : -1, sources[Math.floor(i/2)],
+    const current = (positions ?? sidePairs(width,height)).slice(0,2*sources.length);
+    if (!current.length) return {width,height,tiles:[],areas:[]};
+    const box = ([x,y,flip=0]) => [x,y,x+(flip&4?height:width),y+(flip&4?width:height)];
+    const areas = current.map(box);
+    const prior = pairingSides() && sideBefore();
+    let previous = [], stride = 0;
+    if (pairingSides()) {
+      if (positions?.length === 8) {
+        previous = positions.slice(4,4 + 2*(prior ? prior.sources.length : sources.length));
+      } else {
+        // The standalone player and old scenes supply one layout for both frames.
+        stride = Math.max(...areas.map(a=>a[2])) - Math.min(...areas.map(a=>a[0]));
+        previous = current.map(([x,y,flip]) => [x-stride,y,flip]);
+      }
+      areas.push(...previous.map(box));
+    }
+    const minX = Math.min(...areas.map(a=>a[0])), minY = Math.min(...areas.map(a=>a[1]));
+    const left = normalize ? minX : 0, top = normalize ? minY : 0;
+    const place = (points, inputs) => points.map(([x,y,flip=0],i) => [
+      x-left+radius, y-top, i%2 ? 1 : -1, inputs[Math.floor(i/2)],
       {across:!!(flip & 4),mirrored:!!(flip & (flip&4 ? 1 : 2)),turned:false}
     ]);
-    return {width:span+stride, stride, height:extent, tiles, blend:freeSideBlend};
+    return {width:Math.max(...areas.map(a=>a[2]))-minX, height:Math.max(...areas.map(a=>a[3]))-minY,
+      areas, stride, tiles:place(current,sources), previousTiles:prior ? place(previous,prior.sources) : [],
+      blend:freeSideBlend};
   }
 
   function sideAssemblyPlacement(sources) {
@@ -9784,9 +9799,9 @@
     return {width:2 * radius + 1 + right, height:Math.max(1, sources.length) * (pairHeight + 2) - 2, tiles};
   }
 
-  function paintSideAssemblyPlacement(raster, x, y, scale, paint, {tiles,blend,stride}, sourceBits, resultBits, recolor) {
+  function paintSideAssemblyPlacement(raster, x, y, scale, paint, {tiles,blend,previousTiles}, sourceBits, resultBits, recolor) {
     let mixed;
-    const prior = stride && sideBefore();
+    const prior = previousTiles?.length && sideBefore();
     if (blend) {
       raster.coverage ??= new Uint8Array(raster.pixels.length);
       if (sourceBits) {
@@ -9795,11 +9810,9 @@
       mixed = {bits:raster.coverage, mode:blend, result:resultBits, recolor};
     }
     if (prior) {
-      const sources = [...new Set(tiles.map(tile=>tile[3]))];
-      for (const [center, top, side, source, transform] of tiles) {
-        const before = prior.sources[sources.indexOf(source)];
-        if (before) paintSideAssemblyPixels(raster, side, scale, x + (center-stride) * scale, y + top * scale,
-          paint, before, transform, mixed, prior.bits);
+      for (const [center, top, side, source, transform] of previousTiles) {
+        paintSideAssemblyPixels(raster, side, scale, x + center * scale, y + top * scale,
+          paint, source, transform, mixed, prior.bits);
       }
     }
     for (const [center, top, side, source, transform] of tiles) {
@@ -11983,7 +11996,8 @@
     const sources = sideAssemblySources();
     if (!sideFrameVisible() || !sources.length) return [];
     if (part.kind === "side") return [{points:outlinePolygon({center:depth - 1, top:0}), side:Number(part.side > 0)}];
-    const tiles = sideAssemblyLayout !== "column" ? sideAssemblyPlacement(sources).tiles
+    const placement = sideAssemblyLayout !== "column" && sideAssemblyPlacement(sources);
+    const tiles = placement ? [...(placement.previousTiles ?? []), ...placement.tiles]
       : sources.flatMap((_, index) => [[depth - 1, index * (rhombRows() + 2), -1],
         [3 * depth, index * (rhombRows() + 2), 1]]);
     return tiles.map(([center, top, side]) => ({points:outlinePolygon({center, top}), side:Number(side > 0)}));
@@ -14209,12 +14223,12 @@
     const diagram = reflection.firstElementChild;
     const [sourceHalf, resultHalf] = diagram.querySelectorAll("g");
     const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
-    const name = index => (index + 1) + " из " + sideLabels[index];
+    const name = index => (index + 1) + " из " + sideLabels[index % 4] + (index >= 4 ? " предыдущего кадра" : "");
     function describe() {
       const index = preview ?? selected, right = index % 2 === 1;
       text(description, count ? name(index) : "");
-      description.style.color = sideColors[index];
-      reflection.style.color = sideColors[index];
+      description.style.color = sideColors[index % 4];
+      reflection.style.color = sideColors[index % 4];
       sourceHalf.setAttribute("transform", right ? "translate(52 0) scale(-1 1)" : "");
       resultHalf.setAttribute("transform", right ? "translate(160 0) scale(-1 1)" : "translate(108 0)");
       diagram.setAttribute("aria-label", right ? "Отразить правую половину влево через вертикальную ось"
@@ -14223,17 +14237,17 @@
     function select(index) {
       selected = index;
       for (const [i, button] of buttons.entries()) {
-        const pressed = String(i === index);
+        const pressed = String(i === index % 4);
         if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
       }
       describe();
     }
     function syncPreview() {
       const index = hovered ?? fieldHover ?? focused;
-      const next = index !== null && index < count ? index : null;
+      const next = index !== null && index % 4 < count ? index : null;
       if (preview === next) return;
       preview = next;
-      for (const [i, button] of buttons.entries()) button.toggleAttribute("data-origin-preview", i === preview);
+      for (const [i, button] of buttons.entries()) button.toggleAttribute("data-origin-preview", preview !== null && i === preview % 4);
       describe();
       sideEditor?.highlightTile(preview);
       redraw();
@@ -14295,15 +14309,15 @@
         if (count !== nextCount) {
           count = nextCount;
           if (hovered !== null && hovered >= count) hovered = null;
-          if (fieldHover !== null && fieldHover >= count) fieldHover = null;
+          if (fieldHover !== null && fieldHover % 4 >= count) fieldHover = null;
           if (focused !== null && focused >= count) focused = null;
           syncPreview();
           for (const [index, pair] of pairs.entries()) pair.hidden = index * 2 >= count;
           reflection.hidden = !count;
-          select(selected < count ? selected : 0);
+          select(selected % 4 < count ? selected : 0);
         }
         map.toggleAttribute("data-side-skipped", !visible);
-        text(parity, pairingSides() && visible ? (frame > 1 ? "Слева " + (frame-1) + " · справа " + frame : "Кадр 1") : sideStepLabel() + (visible ? " · достройка из текущей половины" : " · только схема"));
+        text(parity, pairingSides() && visible ? (frame > 1 ? "Кадры " + (frame-1) + " и " + frame : "Кадр 1") : sideStepLabel() + (visible ? " · достройка из текущей половины" : " · только схема"));
       }
     };
   }
@@ -14317,7 +14331,7 @@
         ["all", "Все", "на каждом кадре"],
         ["even", "Чёт", "только на чётных кадрах"],
         ["odd", "Нечёт", "только на нечётных кадрах"],
-        ["pair", "Пара", "предыдущего кадра слева, текущего справа"]
+        ["pair", "Пара", "двух кадров. Каждый ромб можно перемещать отдельно"]
       ]) {
         const button = editor.diamond(sideFrames, label, "Показывать достройки " + description, () => {
           if (mode === sideFrameMode || liveRecorder?.active) return;
