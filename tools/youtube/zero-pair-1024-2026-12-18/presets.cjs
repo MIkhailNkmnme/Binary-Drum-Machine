@@ -3,11 +3,21 @@ const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node
 const root=path.resolve(__dirname,'../../..'),site=path.join(root,'mayatnik');
 const read=p=>fs.readFileSync(p,'utf8').replace(/\r/g,'');
 const sha=v=>createHash('sha256').update(v).digest('hex');
-const square=process.argv[2]==='square-26';
+const square=process.argv[2]==='square-26',overlap=process.argv[2]==='sides-overlap-308';
 const subdir=square?'square-26':process.argv[2]?'wrap-256':'';
-const src=path.join(root,'issledovanie/zero-pair-one',subdir);
+const relative=overlap?'tools/mayatnik-journal/sides-overlap-308':'issledovanie/zero-pair-one'+(subdir?'/'+subdir:'');
+const src=path.join(root,relative);
+// Reuse the side renderer alone. No square construction or changes to its data.
+function renderSides(){
+  const model=read(path.join(root,'issledovanie/zero-pair-one/square-26/build.cjs'));
+  const source=model.slice(0,model.indexOf('const {render,close,createCanvas,ImageData}=createModel();'));
+  const engine=new Function('require','__dirname',source+'return createModel();')(require('module').createRequire(path.join(src,'scene.json')),src);
+  try{return engine.render(JSON.parse(read(path.join(src,'scene.json'))).frame);}
+  finally{engine.close();}
+}
+const shot=overlap?renderSides():null;
 const raw=square?path.join(src,'frame.bin'):process.argv[2];
-const {W,H,run,move,area}=square?{W:255,H:637,area:255*637}:raw?{W:1023,H:255,area:1023*255}:require(path.join(src,'calculate.cjs'));
+const {W,H,run,move,area}=shot?{W:shot.width,H:shot.height,area:shot.bits.length}:square?{W:255,H:637,area:255*637}:raw?{W:1023,H:255,area:1023*255}:require(path.join(src,'calculate.cjs'));
 const helper=read(path.join(root,'tools/mayatnik-journal/preset-previews/build.cjs'));
 const {choosePhase,sourceAxes}=new Function('SIZE',helper.slice(helper.indexOf('function metrics('),helper.indexOf('async function build('))+'return {choosePhase,sourceAxes};')(128);
 const entries={},cards=[];
@@ -17,13 +27,17 @@ const runtime=process.env.VIDEO_RUNTIME||path.join(process.env.LOCALAPPDATA,'Zer
 const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[runtime]}));
 async function card(id,sceneFile,image,name,shortName,description){
   const scene=JSON.parse(read(path.join(src,sceneFile)));
-  const rel='issledovanie/zero-pair-one/'+(subdir?subdir+'/':'')+sceneFile;
-  cards.push({id,theme:square?'motion':'color',name,shortName,description,source:'https://1001100.online/'+rel,
+  const rel=relative+'/'+sceneFile;
+  cards.push({id,theme:square||overlap?'motion':'color',name,shortName,description,source:'https://1001100.online/'+rel,
     scene,restoreView:true,provenance:{kind:'direct',sourceFiles:[{path:rel,sha256:sha(read(path.join(src,sceneFile)))}],overrides:{}}});
-  const m=raw?{bits:new Int8Array(fs.readFileSync(raw))}:run(scene.settings),b=[1,-1].map(direction=>({column:511,direction}));
+  const m=shot||(raw?{bits:new Int8Array(fs.readFileSync(raw))}:run(scene.settings)),b=[1,-1].map(direction=>({column:511,direction}));
   if(!raw)for(let t=1;t<=scene.frame;t++){const branch=b[(t-1)&1];move(branch,t-1);m.advance(branch.column,t);}
   const ctx=createCanvas(W,H).getContext('2d');
-  ctx.drawImage(await loadImage(path.join(src,raw?'':'frames',image+'.png')),0,0);
+  if(shot){
+    const frame=ctx.createImageData(W,H);
+    frame.data.set(new Uint8ClampedArray(shot.pixels.buffer));
+    ctx.putImageData(frame,0,0);
+  }else ctx.drawImage(await loadImage(path.join(src,raw?'':'frames',image+'.png')),0,0);
   const rgba=ctx.getImageData(0,0,W,H).data, pixels=new Uint32Array(rgba.buffer);
   let left=W,top=H,right=-1,bottom=-1;
   for(let i=0;i<area;i++){
@@ -54,7 +68,9 @@ async function card(id,sceneFile,image,name,shortName,description){
   manifest.presets[id]=entry;
 }
 (async()=>{
-  if(square){
+  if(overlap){
+    await card('sides-overlap-308','scene.json',null,'СтороныЧерёд · наложение 308','Наложение 308','Кадр 308. N = 256. Второй и третий ромбы совмещены. Третий и четвёртый отражены сверху вниз. XOR, шаг 1.');
+  }else if(square){
     await card('sides-square-26','scene.json','frame','СтороныЧерёд · к квадрату','К квадрату','Кадр 26. N = 256. Четыре ромба по вертикали, XOR, шаг 2. Исходная сборка для квадрата 892 × 892.');
   }else if(raw){
     await card('zero-pair-wrap-42839','scene.json','frame','Возврат рисунка · период 1 538','Цикл 1 538','Кадр 42 839. N = 256. Перескок, 0 на 0 → 1, шаг 2. Через 450 ходов рисунок повторяется в обратном проходе.');
@@ -68,6 +84,6 @@ async function card(id,sceneFile,image,name,shortName,description){
     const f=path.join(site,file),s=read(f);
     if(!s.includes(cards[0].id))fs.writeFileSync(f,s.replace(from,to).replace(anchor,anchor+'\n'+JSON.stringify(data,null,2).slice(2,-2)+','));
   }
-  prepend('mayatnik-rhomb-video-presets.js','window.MayatnikRhombVideoPresets = [',cards,square?'v0.025':raw?'v0.024':'v0.023 · 2026-12-17',square?'v0.026':raw?'v0.025':'v0.024 · 2026-12-18');
-  prepend('mayatnik-rhomb-preset-previews.js','  const entries = {',entries,square?'v0.018':raw?'v0.017':'v0.016',square?'v0.019':raw?'v0.018':'v0.017');
+  prepend('mayatnik-rhomb-video-presets.js','window.MayatnikRhombVideoPresets = [',cards,overlap?'v0.026':square?'v0.025':raw?'v0.024':'v0.023 · 2026-12-17',overlap?'v0.027':square?'v0.026':raw?'v0.025':'v0.024 · 2026-12-18');
+  prepend('mayatnik-rhomb-preset-previews.js','  const entries = {',entries,overlap?'v0.019':square?'v0.018':raw?'v0.017':'v0.016',overlap?'v0.020':square?'v0.019':raw?'v0.018':'v0.017');
 })();
