@@ -207,6 +207,7 @@
     return {data,side,render,reset,update,resize,img};
   }
   squares.push(field(0),field(1));
+  const fold=createTriangleFold(dialog,squares,n,put,save);
   const proof=$('twoOriginal').querySelector('canvas');
   function unpack() {
     src.clearRect(0,0,size,size);
@@ -237,6 +238,7 @@
     $('twoShot').textContent=$('where').textContent;
     $('twoRange').value=slider.value;
     for(const f of squares) f.render();
+    fold.render();
   }
   function sheet() {
     const [a,b]=squares.map(s=>s.img);
@@ -270,7 +272,9 @@
     pending=false;
     dialog.showModal();
     unpack();
+    if(fitOnce) {fitOnce=false;fold.fit();}
     for(const f of squares) f.resize();
+    fold.resize();
   }
   $('twoClose').onclick=()=>dialog.close();
   dialog.onclose=()=>play(false);
@@ -306,8 +310,16 @@
     }
   };
   const params=new URLSearchParams(location.search);
-  let pending=params.get('assembly')==='two';
-  $('openTwo').onclick=open;
+  const directMode=params.get('assembly');
+  let pending=['two','fold','fold-square'].includes(directMode);
+  fold.show(pending?directMode:'two');
+  const assembled=directMode==='fold' || directMode==='fold-square';
+  let fitOnce=assembled && params.get('fit')==='1';
+  if(assembled && params.get('cut')==='8') $('foldEight').click();
+  if(directMode==='fold-square') $('twoLines').click();
+  for(const [id,mode] of [['openTwo','two'],['openFold','fold'],['openFoldSquare','fold-square']]) {
+    $(id).onclick=()=>{fold.show(mode);open();};
+  }
   original.addEventListener('load',()=>{
     waiting=false;
     $('twoPrev').disabled=$('twoNext').disabled=false;

@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/n512/">
 <link rel="stylesheet" href="../study.css?v=3">
 <link rel="stylesheet" href="../assembly.css?v=6">
-<link rel="stylesheet" href="../two.css?v=1">
+<link rel="stylesheet" href="../two.css?v=2">
 </head>
 <body class="color" data-first-frame="767" data-height="511" data-shots="256" data-deltas='{"768":430,"769":2820,"66301":101250,"131835":0}'>
 <main>
@@ -21,7 +21,7 @@
   <p>Внизу закреплена рамка 511 × 511 клеток. Над ней виден такой же участок пройденного пути. На каждом шаге верхняя строка рамки уходит в след и больше не меняется.</p>
   <p class="muted">Цвет единицы зависит от двух соседей в строке. Без соседних единиц она коралловая, с одной — бирюзовая, с двумя — золотая.</p>
   <div class="legend"><span><i></i>Единица</span><span><i></i>Ноль</span><span><i></i>Пустота</span></div>
-  <div class="links"><a href="#frames">Видео и все кадры</a><a href="#phases">16 фаз</a><a href="#two">Два квадрата</a><a href="#assembly">Сборка фаз</a><a href="#shots">Снимки ромбов</a></div>
+  <div class="links"><a href="#frames">Видео и все кадры</a><a href="#phases">16 фаз</a><a href="#two">Два квадрата</a><a href="#fold">Общий ромб</a><a href="#assembly">Сборка фаз</a><a href="#shots">Снимки ромбов</a></div>
   <p class="muted">Кадры 767 и 131&#8239;835 совпадают в обеих половинах. В фильме 131&#8239;068 кадров без дублирования последнего совпадения.</p>
  </div>
  <figure class="viewer">
@@ -90,6 +90,11 @@
   <p class="muted">Откройте выбранный снимок, чтобы делить каждый квадрат на фазы до одного бита и проверять обратную сборку ромба.</p>
   <div class="choices"><button id="openTwo">Два квадрата</button><a href="?assembly=two&amp;shot=116">Снимок № 116 ↗</a><a href="two.gif" download>GIF ↓</a></div>
  </div>
+ <div id="fold">
+  <h3>Общий ромб и квадрат</h3>
+  <p>Разрежьте каждый из двух квадратов по одной или обеим диагоналям. В общем ромбе каждая клетка встречается один раз. Для полного квадрата заполните углы отражениями или поверните треугольники на 180°. «Подобрать» проверяет 256 раскладок и выбирает ту, где на двух центральных осях больше соседних клеток одного цвета. При воспроизведении раскладка сохраняется.</p>
+  <div class="choices"><button id="openFold">Общий ромб</button><button id="openFoldSquare">Квадрат</button><a href="?assembly=fold-square&amp;shot=116&amp;cut=8&amp;fit=1">Снимок № 116 · 4 + 4 ↗</a></div>
+ </div>
  <div id="assembly">
   <h3>Сборка фаз</h3>
   <div class="choices"><button id="openSquare" disabled>Автоквадрат</button><button id="openFree" disabled>Вручную</button><button id="openTriangles" disabled>32 треуг.</button><button id="open128" disabled>128 треуг.</button><button id="open168" disabled>168 треуг.</button><button id="openFour" disabled>4 квадрата</button></div>
@@ -147,5 +152,6 @@
 <script src="../triangles.js?v=3"></script>
 <script src="../four.js?v=1"></script>
 <script src="../assembly.js?v=7"></script>
-<script src="../two.js?v=1"></script>
+<script src="../fold.js?v=1"></script>
+<script src="../two.js?v=2"></script>
 </body></html>
