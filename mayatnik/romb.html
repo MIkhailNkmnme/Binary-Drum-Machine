@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=633"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=636"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=637"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1286,8 +1286,13 @@
       --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M29 16h14v68H29z M57 16h14v68H57z'/%3E%3C/svg%3E");
     }
     .romb-field-action-zone[data-lower-zone] > * { clip-path:var(--romb-side-clip); }
+    @media (hover:hover) {
+      .romb-field-action-zone[data-lower-zone] .romb-field-action:hover { background:rgb(0 0 0 / 34%); }
+    }
+    .romb-field-action-zone[data-lower-zone] .romb-field-action:focus-visible { background:rgb(0 0 0 / 34%); }
+    .romb-field-action-zone[data-lower-zone] .romb-field-action:active { background:rgb(0 0 0 / 48%); }
     .romb-field-action-zone[data-lower-zone] .romb-field-shade {
-      z-index:1; background:#7194a0;
+      z-index:3; background:#7194a0;
       -webkit-mask:var(--romb-field-action-glyph) var(--romb-arrow-x) var(--romb-side-icon-y) /
         var(--romb-field-action-size) var(--romb-field-action-size) no-repeat;
       mask:var(--romb-field-action-glyph) var(--romb-arrow-x) var(--romb-side-icon-y) /

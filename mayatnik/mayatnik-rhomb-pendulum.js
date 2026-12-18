@@ -18877,15 +18877,20 @@
         : Math.min(168, width * .75, height * .8));
       let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
       if (side) {
-        // Cut the field and Play out of both the hit area and the hover background.
-        // Even-odd contours also work when a panned field lies entirely on one side.
-        const l = clamp(from - x, 0, width), r = clamp(to - x, 0, width);
-        const t = clamp(field.top - y, 0, height), b = clamp(lowerTop - y, 0, height);
-        const mid = axis - x, endY = playEnd - y;
-        const tip = mid + (side === "back" ? -1 : 1) * diameter / 2;
-        const cut = `polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,
-          ${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px,0 0,
-          ${mid}px ${endY-diameter}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,${mid}px ${endY-diameter}px)`;
+        // The outer strip opens into a full step zone beside the play diamond.
+        // Use the same contour for hit testing and hover, excluding any panned artwork.
+        const back = side === "back", outer = back ? 0 : width, mid = axis - x;
+        const strip = Math.min(width, (right - left) * .2);
+        const inner = back ? strip : width - strip;
+        const endY = playEnd - y, bend = endY - diameter;
+        const tip = mid + (back ? -1 : 1) * diameter / 2;
+        const l = clamp(from - x, Math.min(inner,outer), Math.max(inner,outer));
+        const r = clamp(to - x, Math.min(inner,outer), Math.max(inner,outer));
+        const t = clamp(field.top - y, 0, bend), b = clamp(lowerTop - y, 0, bend);
+        const cut = `polygon(evenodd,${outer}px 0,${inner}px 0,${inner}px ${bend}px,
+          ${mid}px ${bend}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,
+          ${mid}px 100%,${outer}px 100%,${outer}px 0,
+          ${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px)`;
         const iconX = side === "back" ? tip - size : tip;
         const iconY = endY - (diameter + size) / 2;
         style += `;--romb-side-clip:${cut};--romb-arrow-x:${iconX}px;--romb-side-icon-y:${iconY}px`;
