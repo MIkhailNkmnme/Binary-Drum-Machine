@@ -58,6 +58,20 @@
       /* The shared lettering normally offsets descenders for a vertically centered line. */
       transform:none!important;
     }
+    /* Scale only the pixel lettering, leaving the full frame track and hit area. */
+    .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label svg {
+      shape-rendering:geometricPrecision;
+    }
+    @media (min-width:641px) {
+      .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label svg {
+        width:auto!important; height:10.5px!important;
+      }
+      .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label[data-direction="back"] svg {
+        height:13.5px!important;
+      }
+      .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label { padding-bottom:2px; }
+      .romb-compact-transport #romb-hub-brand-anchor #romb-hub-brand-right .romb-brand-label > span { padding-bottom:3px; }
+    }
     .romb-draft-two #romb-hub-brand-anchor .romb-brand-label::before {
       content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
       background:var(--romb-brand-surface); clip-path:var(--romb-brand-shape);
@@ -525,6 +539,21 @@
       position:absolute; display:block; z-index:2; margin:0; padding:0; min-width:0;
       pointer-events:none; container-type:normal; overflow:visible;
     }
+    /* A disabled step at either endpoint still leaves the track draggable. */
+    .romb-compact-transport #romb-frame-control.romb-brand-frame-scrubber {
+      z-index:0; pointer-events:auto; touch-action:none; cursor:ew-resize;
+    }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label { z-index:1; touch-action:none; }
+    .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-label, #romb-play, .romb-wave-row-steps button):disabled { pointer-events:none; }
+    .romb-compact-transport #romb-hub-brand-anchor :is(#romb-play, .romb-wave-row-steps button) { touch-action:none; }
+    @media (hover:hover) {
+      .romb-compact-transport #romb-hub-brand-anchor:has(:is(.romb-brand-label,#romb-play,.romb-wave-row-steps,#romb-brand-frame-grip,#romb-frame-control):hover) #romb-frame-control {
+        background:rgb(134 177 184 / 12%); box-shadow:0 0 0 1px rgb(134 177 184 / 36%);
+      }
+    }
+    #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-frame-control.romb-brand-frame-scrubber[data-scrubbing] {
+      background:rgb(134 177 184 / 22%); box-shadow:0 0 0 1px #72989e;
+    }
     .romb-draft-two .romb-brand-frame-scrubber::before {
       content:""; position:absolute; pointer-events:none; bottom:0; height:100%;
       left:var(--frame-gap-left,0px); width:var(--frame-gap-width,0px);
@@ -811,6 +840,35 @@
       }
     }
     .romb-shared-transport .romb-filled-arrow:not(#romb-play) .romb-diamond-outlines { stroke:#77ed91; }
+
+    /* The draft has its own flat palette. Other hosts share this stylesheet. */
+    #romb-hub-watermark.romb-compact-transport {
+      --wave-player-line:#837f98; --wave-player-light:#c1bcd1; --wave-player-surface:#242333;
+      --text:#becbd0; --frame-ink:#b7bda9; --speed-ink:#94baa6;
+    }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label::before { content:none; }
+    .romb-compact-transport .romb-brand-label svg > path { fill:#bac8d0; }
+    .romb-compact-transport #romb-frame-control::before { background:rgb(167 193 184 / 20%); }
+    .romb-compact-transport :is(.romb-frame-progress,.romb-speed-progress) { background:none; }
+    .romb-compact-transport #romb-hub-brand-anchor #romb-brand-target-frame::before { background:currentColor; }
+    .romb-compact-transport #romb-brand-target-frame { color:var(--frame-ink); }
+    .romb-compact-transport #romb-brand-actual-frame { color:var(--speed-ink); }
+    #rhomb-pendulum .romb-compact-transport :is(#romb-brand-frame-marker,#romb-brand-actual-frame-marker) {
+      background:var(--frame-ink); filter:none;
+    }
+    .romb-compact-transport .romb-strobe-standard { --line:#536a70; --cyan:#a6bcac; }
+    .romb-compact-transport .romb-strobe-standard :is(.romb-strobe-frequency > label, .romb-transport-diamond, .romb-strobe-divider)::after { background:#15232c; }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-wave-row-steps > button { --romb-wing-ink:#89879b; }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-wave-row-steps > button:enabled:is(:hover,:focus-visible) { --romb-wing-ink:#b8b7c6; }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-diamond-count > label { background:#aaa88a; }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-diamond-count:focus-within > label { background:#d3d1b7; }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-diamond-count { --romb-wing-ink:#9c9d85; }
+    .romb-compact-transport #romb-step-size { color:#cecdbb; }
+    .romb-compact-transport #romb-hub-brand-anchor #romb-speed-value { color:var(--speed-ink); }
+    .romb-speed-unlimited .romb-compact-transport #romb-hub-brand-anchor #romb-speed-value { color:#c09eb3; }
+    .romb-compact-transport .romb-frame-speed .value-control { --cyan:var(--speed-ink); --slider-zone-fill:rgb(148 186 166 / 22%); }
+    .romb-compact-transport #romb-reset { --line:#9c7174; --cyan:#cca4a4; color:#bd9292; }
+    .romb-compact-transport #romb-reset .romb-diamond-outlines { stroke:currentColor; }
 
 /* The embedded scene and the wallpaper page have their own menus.
    Leave their content interactive on either side of the fixed player. */

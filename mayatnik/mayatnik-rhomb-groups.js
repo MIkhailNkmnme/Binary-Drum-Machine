@@ -291,13 +291,13 @@
       const title = desktop?.querySelector(":scope > .romb-draft-name");
       if (title) slots[0].push({top:0, end:Math.ceil(title.getBoundingClientRect().height)});
       const sideFocus = desktop?.closest("[data-side-focus]");
-      if (sideFocus) {
-        // The caption extends beyond the nominal first track. Leave its exit
-        // controls and the movable map accessible when other groups disappear.
+      if (sideFocus || (autoEdges && desktop)) {
+        // Only columns beneath the caption or a top tab need extra space.
         const box=grid.getBoundingClientRect();
         const pitch=columns>1 ? (available-trackWidth)/(columns-1) : trackWidth;
         const obstacles=[title?.querySelector(".romb-draft-caption"),
-          ...sideFocus.querySelectorAll("#romb-side-source,.romb-side-scheme,.romb-side-map-panel")];
+          ...document.querySelectorAll("#rhomb-pendulum .romb-top-tab"),
+          ...(sideFocus?.querySelectorAll("#romb-side-source,.romb-side-scheme,.romb-side-map-panel") ?? [])];
         for (const node of obstacles) {
           const rect=node?.getBoundingClientRect();
           if (!rect?.width || rect.bottom<=box.top) continue;
@@ -415,6 +415,7 @@
     function queueLayout() {
       if (!layoutFrame) layoutFrame = requestAnimationFrame(compact);
     }
+    if (autoEdges) grid.addEventListener("romb-top-tabs-moved",queueLayout);
     const sizes = new ResizeObserver(queueLayout);
     sizes.observe(grid);
     for (const group of byGroup.keys()) sizes.observe(group);

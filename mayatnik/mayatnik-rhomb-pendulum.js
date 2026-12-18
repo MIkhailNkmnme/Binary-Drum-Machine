@@ -974,13 +974,9 @@
   const fieldTurn = draftTwo && (mainTab || ringComparisonPane)
     ? window.MayatnikRhombViewTurn?.mount({root, board:fieldBoard, stage:fieldStage, canvas,
       getTurns:() => fieldQuarterTurns}) : null;
-  let loupeViewport;
-  const loupeButton = byId("romb-loupe");
-  const loupe = draftTwo && mainTab && loupeButton
-    ? window.MayatnikRhombLoupe?.mount({stage:fieldStage, fieldCanvas:canvas, button:loupeButton, sample:sampleLoupe, orientation:fieldTurn})
-    : null;
   const hasFieldAxisA = Boolean(fieldAxisAButton && mainTab);
   const separateHalfPhases = draftTwo && mainTab;
+  if (separateHalfPhases) overviewButton?.remove();
   const phasePreviewRoot = byId("romb-phase-previews");
   const phaseOriginalButton = phasePreviewRoot?.querySelector("[data-phase-original-size]");
   const gifOrderDetails = byId("romb-gif-phase-order");
@@ -1067,7 +1063,7 @@
   }
   let zoomMode = "fixed";
   let fieldBackground = "default";
-  let showOverview = true, overviewImage, overviewWords, overviewSamples;
+  let showOverview = !separateHalfPhases, overviewImage, overviewWords, overviewSamples;
   const railStatisticsButton = byId("romb-statistics-toggle");
   const statisticsEdge = draftTwo && mainTab ? byId("romb-statistics-edge") : null;
   const statisticsButton = statisticsEdge ? statisticsEdge.querySelector("button") : railStatisticsButton;
@@ -1732,7 +1728,7 @@
     fieldQuarterTurns = draftTwo && [1, 2, 3].includes(saved.fieldQuarterTurns) ? saved.fieldQuarterTurns : 0;
     fieldBackground = saved.fieldBackground === "white" || saved.fieldBackground === "black"
       ? saved.fieldBackground : "default";
-    showOverview = saved.showOverview !== false;
+    showOverview = !separateHalfPhases && saved.showOverview !== false;
     showStatistics = !fieldReadout && (saved.showStatistics === true || saved.showFrameInfo === true);
     options.showFrameInfo = showStatistics;
     showBitCenters = draftTwo && saved.showBitCenters === true;
@@ -7059,9 +7055,6 @@
       const regionShade = !renderingPhaseSource && (cellEdges || contourFillEnabled())
         ? contourRegionShade(raster, scale, false, viewport) : null;
       const paint = renderingPhaseSource ? {} : preparedPaint ?? prepareCellPaint(marks, regionShade);
-      if (loupeViewport && !activeWaveBlock && output === words && !regionShade && screenHoleFocus === null) {
-        loupeViewport.paint = paint;
-      }
       if (screenHoleFocus !== null && paint.holeInk) {
         const maskKey = activeWaveBlock ? output : output.buffer;
         let mask = holeFocusMasks.get(maskKey);
@@ -7854,7 +7847,6 @@
     cycleTile.dy = id >> 1;
     tileBuffer(cycleTile, width, height, 1);
     paintSampledTiles([cycleTile], {factor:2, left:left * 2, top:top * 2, width, height});
-    if (loupeViewport) loupeViewport.phase = {image:cycleTile.image, x:screenX + left * scale, y:screenY + top * scale};
     context.imageSmoothingEnabled = false;
     context.drawImage(cycleTile.canvas, screenX + left * scale, screenY + top * scale, width * scale, height * scale);
   }
@@ -8943,112 +8935,16 @@
     strobeRendering = !screenDifference && strobeActive() && strobe.inverted;
     screenHoleFocus = options.colorHoleCounts ? holeColorFocus : null;
     try {
-      loupeViewport = null;
       if (builder?.active) builder.clearCamera();
       fieldTurn?.begin();
       paintScene();
       fieldTurn?.finish();
-      loupe?.refresh();
       if (separateHalfPhases) syncHalfPhaseRulerSpace();
     } finally {
       strobeRendering = false;
       screenHoleFocus = null;
       screenDifference = null;
     }
-  }
-
-  function loupeImageRegion(image, left, top, width, height) {
-    if (!left && !top && width === image.width && height === image.height) return image;
-    const result = new ImageData(width, height);
-    const from = Math.max(0, left), end = Math.min(image.width, left + width);
-    if (end > from) for (let y = Math.max(0, top); y < Math.min(image.height, top + height); y++) {
-      const source = (y * image.width + from) * 4, dest = ((y - top) * width + from - left) * 4;
-      result.data.set(image.data.subarray(source, source + 4 * (end - from)), dest);
-    }
-    return result;
-  }
-
-  function sampleLoupe({clientX, clientY, columns, rows}) {
-    const camera = loupeViewport;
-    if (!camera || !Number.isSafeInteger(columns) || !Number.isSafeInteger(rows) || columns < 1 || rows < 1) return null;
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height || clientX < rect.left || clientX >= rect.right ||
-        clientY < rect.top || clientY >= rect.bottom) return null;
-    const px = (clientX - rect.left) * canvas.width / rect.width;
-    const py = (clientY - rect.top) * canvas.height / rect.height;
-    const screen = fieldTurn?.screenPoint({x:clientX,y:clientY}) ?? {x:clientX,y:clientY};
-    const copy = document.elementFromPoint(screen.x, screen.y)?.closest(".romb-corner-copy")?.querySelector("canvas");
-    if (copy && fieldStage.contains(copy)) {
-      const raw = copy.getBoundingClientRect();
-      const box = fieldTurn?.active ? fieldTurn.logicalBox(raw) : raw;
-      if (box.width && box.height && clientX >= box.left && clientX < box.right && clientY >= box.top && clientY < box.bottom) {
-        const inverted = copy.classList.contains("romb-corner-inverted");
-        const col = Math.floor((clientX - box.left) * copy.width / box.width), row = Math.floor((clientY - box.top) * copy.height / box.height);
-        const image = copy.getContext("2d").getImageData((inverted ? copy.width - 1 - col : col) - Math.floor(columns / 2),
-          (inverted ? copy.height - 1 - row : row) - Math.floor(rows / 2), columns, rows);
-        if (inverted) new Uint32Array(image.data.buffer).reverse();
-        return image;
-      }
-    }
-    if (camera.plainSample) {
-      return context.getImageData(Math.floor(px) - Math.floor(columns / 2), Math.floor(py) - Math.floor(rows / 2), columns, rows);
-    }
-    if (camera.phase) {
-      const {image, x, y} = camera.phase;
-      return loupeImageRegion(image, Math.floor((px - x) / camera.scale) - Math.floor(columns / 2),
-        Math.floor((py - y) / camera.scale) - Math.floor(rows / 2), columns, rows);
-    }
-    if (camera.composite || camera.phaseBoxes?.some(box =>
-      px >= box.x && px < box.x + box.width && py >= box.y && py < box.y + box.height)) {
-      // A folded page or an isolated assembly can put several source cells on one screen pixel.
-      return context.getImageData(Math.floor(px) - Math.floor(columns / 2), Math.floor(py) - Math.floor(rows / 2), columns, rows);
-    }
-    if (camera.field !== field || camera.frame !== frame || camera.wavePass !== (fieldWave?.values ? fieldWave.pass : null)) return null;
-    const gx = (px - camera.x) / camera.scale, gy = (py - camera.y) / camera.scale;
-    const diagonal = options.square && camera.wavePass === null;
-    const firstX = diagonal ? gx - columns / 2 : Math.floor(gx) - Math.floor(columns / 2);
-    const firstY = diagonal ? gy - rows / 2 : Math.floor(gy) - Math.floor(rows / 2);
-    const cached = camera.patch;
-    if (cached && Number.isInteger(firstX - cached.left) && Number.isInteger(firstY - cached.top) && firstX >= cached.left && firstY >= cached.top &&
-        firstX + columns <= cached.left + cached.image.width && firstY + rows <= cached.top + cached.image.height) {
-      return loupeImageRegion(cached.image, firstX - cached.left, firstY - cached.top, columns, rows);
-    }
-    // Keep a small native border so moving the pointer does not repaint every block for each mouse pixel.
-    const border = 16, left = firstX - border, top = firstY - border;
-    const width = columns + 2 * border, height = rows + 2 * border;
-    const image = new ImageData(width, height), output = new Uint32Array(image.data.buffer);
-    const samples = createFlatSamples(width);
-    const priorStrobe = strobeRendering, priorDifference = screenDifference, priorFocus = screenHoleFocus;
-    const previousSource = renderingPhaseSource;
-    try {
-      renderingPhaseSource = camera.baseBits;
-      strobeRendering = camera.strobe;
-      screenDifference = camera.difference;
-      screenHoleFocus = camera.holeFocus;
-      if (camera.wavePass !== null) {
-        for (const item of camera.waveItems ?? []) {
-          if (item.left >= left + width || item.left + item.width <= left) continue;
-          const first = Math.max(0, Math.ceil(item.top - top)), end = Math.min(height, Math.ceil(item.top + item.height - top));
-          if (first >= end) continue;
-          const target = output.subarray(first * width, end * width);
-          paintWaveBlockPixels(item.block, camera.wavePass, item.parts, {
-            x:item.left - item.bounds.left - left, y:item.top - item.bounds.top - top - first,
-            scale:1, width, height:end - first
-          }, target, samples, 1, true);
-        }
-      } else {
-        const raster = fieldRaster(-left, -top, 1, camera.bounds), marks = livePatternMarks();
-        paintFieldColors(raster, 1, width, height, marks, output, samples, camera.paint);
-        paintScopedStrobe(raster, -left, -top, 1, width, height, marks, output);
-      }
-    } finally {
-      renderingPhaseSource = previousSource;
-      strobeRendering = priorStrobe;
-      screenDifference = priorDifference;
-      screenHoleFocus = priorFocus;
-    }
-    camera.patch = {left, top, image};
-    return loupeImageRegion(image, border, border, columns, rows);
   }
 
   function screenInk(ink, painted, bit = 0) {
@@ -10880,11 +10776,7 @@
                 data:new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.byteLength)});
             }
             if (!nativeCells && options.cornerPhases && !selectedAssembly) {
-              const boxes = composeCornerPhases(pixels, local, marks);
-              if (loupeViewport && screenTop !== undefined) {
-                loupeViewport.phaseBoxes ??= [];
-                for (const box of boxes) if (box.width && box.height) loupeViewport.phaseBoxes.push({...box, x:left + box.x, y:screenTop + top + box.y});
-              }
+              composeCornerPhases(pixels, local, marks);
             }
           }
           if (clipped) for (let row = 0; row < h; row++) {
@@ -11147,7 +11039,6 @@
     const {items} = layout;
     const showPhases = halfPhaseMode() && items.length > 0;
     renderingPhaseSource = showPhases;
-    if (loupeViewport) loupeViewport.waveItems = items;
     words.fill(0);
     for (const item of items) {
       const {block, bounds} = item;
@@ -11551,12 +11442,6 @@
       const styles = getComputedStyle(root);
       syncPalette(styles);
       const raster = wave ? {x, y, bounds} : fieldRaster(x, y, scale, bounds);
-      if (loupe) {
-        loupeViewport = {x, y, scale, bounds, field, frame, wavePass:wave ? fieldWave.pass : null,
-          strobe:strobeRendering, difference:screenDifference, holeFocus:screenHoleFocus,
-          baseBits:halfPhases && !cycling, plainSample:!!plainScreenSample(scale),
-          composite:!wave && (!!raster.selection || !!raster.unfold || cycling || isolated || four || rhombCopiesActive() || fullPhaseLayout() || wholeStudy || wholePair || cornersStudy)};
-      }
       positionTransport(raster, scale, rect, w, h, wholeStudy || cycling);
       if (fieldActions) {
         const showActions = hasMainField && !builder?.editing && !zen && !view.gifCrop.enabled;
@@ -15467,14 +15352,9 @@
     });
   }
 
-  let syncScaleRing;
   function syncScaleModeCluster() {
     const cluster = byId("romb-scale-mode-cluster");
     if (!cluster || !exactZoomButton) return;
-    if (separateHalfPhases) {
-      syncScaleRing?.();
-      return;
-    }
     const expanded = !cluster.hidden;
     exactZoomButton.querySelector("span").textContent = expanded ? "1/1" : "М";
     exactZoomButton.setAttribute("aria-expanded", String(expanded));
@@ -15484,32 +15364,62 @@
     exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
   }
 
-  function mountPhaseTab(button) {
-    const key = "romb-phase-tab-position";
-    button.className = "romb-phase-tab";
-    button.dataset.userLabel = "";
-    button.textContent = "Фазы";
-    button.title = "Фазы · открыть или вернуться к 1/1. Перетащите вдоль верхнего края";
-    button.setAttribute("aria-label","Фазы");
-    button.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight");
-    root.append(button);
+  const topTabs = [];
+  function placeTopTabs() {
+    const width = document.documentElement.clientWidth;
+    const phase = topTabs.find(tab => tab.name === "phase");
+    const phaseWidth = phase?.button.offsetWidth || 66;
+    const compact = width <= 640;
+    const phaseLeft = compact ? width - phaseWidth * 2 - 55 : Math.max(306,Math.round((width-phaseWidth)*.4));
+    // Keep neighbours visible at the edges without overwriting their saved positions.
+    for (const tab of topTabs) {
+      tab.width = tab.button.offsetWidth;
+      const offset = tab.name === "presets" ? -tab.width-3 : tab.name === "search" ? phaseWidth+3 : 0;
+      tab.left = tab.position === null ? phaseLeft+offset : Math.round(tab.position*(width-tab.width));
+    }
+    const ordered = topTabs.slice().sort((a,b) => a.left-b.left);
+    let edge = compact ? Math.max(0,Math.min(203,width-230)) : 0;
+    for (const tab of ordered) {
+      tab.left = Math.max(edge,tab.left);
+      edge = tab.left + tab.width + 3;
+    }
+    edge = compact ? width-52 : width;
+    for (const tab of ordered.reverse()) {
+      tab.left = Math.min(edge-tab.width,tab.left);
+      tab.button.style.left = tab.left+"px";
+      edge = tab.left-3;
+    }
+    byId("romb-controls")?.dispatchEvent(new Event("romb-top-tabs-moved"));
+  }
 
-    // Store the fraction of the usable width so the entire tab stays on screen.
-    let position = innerWidth <= 640 ? .78 : .4;
+  function mountTopTab(button,name,label,container=button) {
+    const key = "romb-"+name+"-tab-position";
+    button.className = "romb-top-tab";
+    button.dataset.userLabel = "";
+    button.textContent = label;
+    button.title = label+" · Перетащите вдоль верхнего края";
+    button.setAttribute("aria-label",label);
+    button.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight");
+    root.append(container);
+    const tab = {button,name,position:null};
     try {
       const saved = parseFloat(localStorage.getItem(key));
-      if (Number.isFinite(saved)) position = clamp(saved,0,1);
+      if (Number.isFinite(saved)) tab.position = clamp(saved,0,1);
     } catch {}
-    const travel = () => Math.max(1,document.documentElement.clientWidth-button.offsetWidth);
-    const place = () => { button.style.left = Math.round(position*travel())+"px"; };
+    if (!topTabs.length) window.addEventListener("resize",placeTopTabs);
+    topTabs.push(tab);
+    const move = left => {
+      tab.position = clamp(left/Math.max(1,document.documentElement.clientWidth-tab.width),0,1);
+      placeTopTabs();
+    };
     const savePosition = () => {
-      try { localStorage.setItem(key,String(position)); } catch {}
+      try { localStorage.setItem(key,String(tab.position)); } catch {}
     };
     let drag = null, moved = false;
     button.addEventListener("pointerdown", event => {
       if (event.button!==0 || !event.isPrimary || drag) return;
       moved = false;
-      drag = {id:event.pointerId, x:event.clientX, start:position};
+      drag = {id:event.pointerId, x:event.clientX, start:tab.left};
       button.setPointerCapture(event.pointerId);
     });
     button.addEventListener("pointermove", event => {
@@ -15517,8 +15427,7 @@
       const dx = event.clientX-drag.x;
       if (!moved && Math.abs(dx)<4) return;
       moved = true;
-      position = clamp(drag.start+dx/travel(),0,1);
-      place();
+      move(drag.start+dx);
     });
     button.addEventListener("lostpointercapture", event => {
       if (event.pointerId!==drag?.id) return;
@@ -15529,8 +15438,7 @@
       if (!event.altKey || !["ArrowLeft","ArrowRight"].includes(event.key)) return;
       event.preventDefault();
       event.stopPropagation();
-      position = clamp(position + (event.key==="ArrowLeft" ? -12 : 12)/travel(),0,1);
-      place();
+      move(tab.left + (event.key==="ArrowLeft" ? -12 : 12));
       savePosition();
     });
     button.addEventListener("click", event => {
@@ -15538,35 +15446,38 @@
       if (!event.isTrusted) return;
       const dragged = moved && event.detail>0;
       moved = false;
-      if (!dragged && button.getAttribute("aria-pressed")!=="true") return;
-      event.stopImmediatePropagation();
-      if (!dragged) exactZoomButton.click();
+      if (dragged) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      } else if (name==="phase" && button.getAttribute("aria-pressed")==="true") {
+        event.stopImmediatePropagation();
+        restoreExactScale();
+      }
     }, {capture:true});
-    window.addEventListener("resize",place);
-    place();
+    placeTopTabs();
   }
 
   function mountScaleModeCluster() {
     if (byId("romb-scale-mode-cluster") || !exactZoomButton) return;
+    if (separateHalfPhases) {
+      fixedExactZoomButton.remove();
+      plainZoomButton.remove();
+      mountTopTab(reducedZoomButton,"phase","Фазы");
+      exactZoomButton.title = "Запретить уменьшение ниже 1/1. Увеличение доступно";
+      exactZoomButton.setAttribute("aria-label","Минимальный масштаб 1/1");
+      return;
+    }
     const cluster = document.createElement("div");
     cluster.id = "romb-scale-mode-cluster";
     cluster.className = "romb-scale-mode-cluster";
     cluster.setAttribute("role", "group");
-    cluster.setAttribute("aria-label", separateHalfPhases ? "Режимы масштаба 1/1 и −" : "Четыре режима масштаба");
+    cluster.setAttribute("aria-label", "Четыре режима масштаба");
     cluster.hidden = true;
-    const buttons = separateHalfPhases ? [exactZoomButton, plainZoomButton] : [exactZoomButton, reducedZoomButton, plainZoomButton];
-    if (separateHalfPhases) {
-      cluster.dataset.phaseMenu = "";
-      fixedExactZoomButton.remove();
-      mountPhaseTab(reducedZoomButton);
-      plainZoomButton.querySelector("span").textContent = "−";
-      exactZoomButton.title = "Установить 1/1. Увеличение доступно, минимальный масштаб 1/1";
-      exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
-    } else buttons.push(fixedExactZoomButton);
+    const buttons = [exactZoomButton, reducedZoomButton, plainZoomButton, fixedExactZoomButton];
     cluster.append(...buttons.slice(1));
     fieldBoard.append(cluster);
-    let center = exactZoomButton;
-    if (!separateHalfPhases) center.setAttribute("aria-controls", cluster.id);
+    const center = exactZoomButton;
+    center.setAttribute("aria-controls", cluster.id);
     let closeTimer, touchOpening = false;
     const position = () => {
       if (cluster.hidden) return;
@@ -15590,71 +15501,6 @@
       cluster.style.left = rect.left - 48 + "px";
       cluster.style.top = rect.top - 24 + "px";
     };
-    if (separateHalfPhases) {
-      const modes = ["fixed", "plain"];
-      const rotations = new Map();
-      // Keep the actual selected button in the rail so keyboard commands,
-      // saved scenes and pointer clicks all use the same mode and position.
-      syncScaleRing = () => {
-        const index = Math.max(0, modes.indexOf(zoomMode));
-        const selected = buttons[index];
-        const changed = selected !== center;
-        const focused = changed && buttons.includes(document.activeElement);
-        const animate = changed && !cluster.hidden && typeof center.animate === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const before = animate && buttons.map(button => button.getBoundingClientRect());
-        if (changed) {
-          const previous = center;
-          center = selected;
-          previous.replaceWith(center);
-          cluster.append(previous);
-        }
-        for (const [i,button] of buttons.entries()) {
-          const active = button === center;
-          button.setAttribute("aria-pressed", String(modes[i] === zoomMode));
-          if (active) {
-            delete button.dataset.scaleSlot;
-            button.setAttribute("aria-expanded", String(!cluster.hidden));
-            button.setAttribute("aria-description", "Нажмите для следующего режима масштаба");
-          } else {
-            button.dataset.scaleSlot = "top";
-            button.removeAttribute("aria-expanded");
-            button.removeAttribute("aria-description");
-          }
-        }
-        if (changed) position();
-        if (focused && !cluster.hidden) center.focus({preventScroll:true});
-        if (before && !cluster.hidden) {
-          // Move only the artwork. The hit targets stay at their new slots.
-          buttons.forEach((button,i) => {
-            const from = before[i], to = button.getBoundingClientRect();
-            if (!from.width || !to.width) return;
-            rotations.get(button)?.cancel();
-            const ghost = button.cloneNode(true);
-            ghost.removeAttribute("id");
-            ghost.removeAttribute("data-scale-slot");
-            ghost.setAttribute("aria-hidden","true");
-            ghost.inert = true;
-            ghost.classList.add("romb-scale-ghost");
-            ghost.style.left = to.left + "px";
-            ghost.style.top = to.top + "px";
-            fieldBoard.append(ghost);
-            const dx = from.left-to.left, dy = from.top-to.top;
-            const timing = {duration:155,easing:"ease-out"};
-            const motion = ghost.animate([
-              {transform:"translate("+dx+"px,"+dy+"px)"},
-              {transform:"translate("+(dx/2+(dx ? 4 : -7))+"px,"+(dy/2)+"px)"},
-              {transform:"translate(0,0)"}
-            ], timing);
-            button.animate([{opacity:0},{opacity:0}],timing);
-            rotations.set(button, motion);
-            motion.onfinish = motion.oncancel = () => {
-              ghost.remove();
-              if (rotations.get(button) === motion) rotations.delete(button);
-            };
-          });
-        }
-      };
-    }
     const open = () => {
       clearTimeout(closeTimer);
       cluster.hidden = false;
@@ -15673,33 +15519,23 @@
             !cluster.contains(document.activeElement) && document.activeElement !== center) close();
       }, 180);
     };
-    for (const element of separateHalfPhases ? [...buttons, cluster] : [center, cluster]) {
+    for (const element of [center, cluster]) {
       element.addEventListener("pointerenter", event => { if (event.pointerType !== "touch") open(); });
       element.addEventListener("pointerleave", deferClose);
       element.addEventListener("focusin", open);
       element.addEventListener("focusout", deferClose);
     }
-    if (separateHalfPhases) {
-      for (const button of buttons) button.addEventListener("click", event => {
-        if (fieldStack?.active || !event.isTrusted || button !== center || zoomMode === "compare") return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        open();
-        buttons[(buttons.indexOf(center)+1)%buttons.length].click();
-      }, {capture:true});
-    } else {
-      center.addEventListener("pointerdown", event => {
-        touchOpening = event.pointerType === "touch" && cluster.hidden;
-        if (touchOpening) open();
-      });
-      center.addEventListener("click", event => {
-        if (!event.isTrusted || (!touchOpening && !cluster.hidden)) return;
-        touchOpening = false;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        open();
-      }, {capture:true});
-    }
+    center.addEventListener("pointerdown", event => {
+      touchOpening = event.pointerType === "touch" && cluster.hidden;
+      if (touchOpening) open();
+    });
+    center.addEventListener("click", event => {
+      if (!event.isTrusted || (!touchOpening && !cluster.hidden)) return;
+      touchOpening = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      open();
+    }, {capture:true});
     for (const button of buttons) button.addEventListener("keydown", event => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -18878,7 +18714,7 @@
       let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
       if (side) {
         // The outer strip opens into a full step zone beside the play diamond.
-        // Use the same contour for hit testing and hover, excluding any panned artwork.
+        // Preserve the full hit area while leaving a visual gap along the play diamond.
         const back = side === "back", outer = back ? 0 : width, mid = axis - x;
         const strip = Math.min(width, (right - left) * .2);
         const inner = back ? strip : width - strip;
@@ -18891,9 +18727,12 @@
           ${mid}px ${bend}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,
           ${mid}px 100%,${outer}px 100%,${outer}px 0,
           ${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px)`;
+        const gap = (back ? -1 : 1) * 4 * Math.SQRT2;
+        const shade = `polygon(${outer}px 0,${mid+gap}px 0,${mid+gap}px ${bend}px,
+          ${tip+gap}px ${endY-diameter/2}px,${mid+gap}px ${endY}px,${mid+gap}px 100%,${outer}px 100%)`;
         const iconX = side === "back" ? tip - size : tip;
         const iconY = endY - (diameter + size) / 2;
-        style += `;--romb-side-clip:${cut};--romb-arrow-x:${iconX}px;--romb-side-icon-y:${iconY}px`;
+        style += `;--romb-side-clip:${cut};--romb-shade-clip:${shade};--romb-arrow-x:${iconX}px;--romb-side-icon-y:${iconY}px`;
       }
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
@@ -19142,7 +18981,7 @@
       event.preventDefault();
       if (event.key === "0") { if (element===canvas && compactPhaseView()) freeHalfPhases.fitPhases(); else fitView(); }
       else if (event.key === "1") {
-        if (mainView && exactZoomButton) exactZoomButton.click();
+        if (mainView && exactZoomButton) restoreExactScale();
         else zoomTo(1);
       }
       else zoomBy(event.key === "+" || event.key === "=" ? 1.3 : 1 / 1.3);
@@ -19717,11 +19556,11 @@
     if (sideScrollWithoutZoom()) return;
     if (event.target.closest("input, select, textarea") || !["+", "=", "-", "−", "0", "1"].includes(event.key)) return;
     event.preventDefault();
-    if (event.key === "1") exactZoomButton?.click();
+    if (event.key === "1") restoreExactScale();
     else if (event.key === "0") { if (compactPhaseView()) freeHalfPhases.fitPhases(); else { fit(); redraw(); } }
     else zoomBy(event.key === "+" || event.key === "=" ? 2 : 0.5);
   });
-  mountOverviewNavigation();
+  if (!separateHalfPhases) mountOverviewNavigation();
   if (statisticsPanel && statisticsButton) {
     mountStatisticsScrolling();
     mountFieldReadout();
@@ -19972,13 +19811,23 @@
     save();
     redraw();
   });
-  exactZoomButton?.addEventListener("click", () => {
+  function restoreExactScale() {
     if (fieldStack?.active) return fieldStack.camera.zoom(1,0,0,true);
     samplePhaseFactor = 0;
     if (separateHalfPhases) leaveBook();
     setFieldZoomMode("fixed");
     zoomTo(1);
     view.scale = 1;
+    syncEdgeButtons();
+    save();
+    redraw();
+  }
+  exactZoomButton?.addEventListener("click", () => {
+    if (!separateHalfPhases || zoomMode === "compare" || fieldStack?.active) return restoreExactScale();
+    const scale = selectedFieldScale(projectedBounds());
+    const enable = zoomMode !== "fixed";
+    setFieldZoomMode(enable ? "fixed" : "plain");
+    if (enable && scale < 1) zoomTo(1);
     syncEdgeButtons();
     save();
     redraw();
@@ -22010,14 +21859,21 @@
     recordingGroup.setAttribute("aria-label", "Запись видео");
     sequence.querySelector(".romb-group-title").textContent = "Последовательности";
     library.append(recordingGroup, exportGroup, frameLibraryControls);
-    if (draftTwo && sequenceSearch) sequenceSearch.mountWindow(search.parentElement);
-    else search.append(sequence, byId("romb-axis-search-controls"));
+    if (draftTwo && sequenceSearch) {
+      const menu = search.parentElement;
+      // Leave the vertical drag handler on the old side-grid trigger.
+      menu.querySelector("summary").replaceWith(document.createElement("summary"));
+      sequenceSearch.mountWindow(menu);
+      menu.className = "romb-search-tab";
+      mountTopTab(menu.querySelector("summary"),"search","Поиск",menu);
+    } else search.append(sequence, byId("romb-axis-search-controls"));
     if (libraryShareButton) mountLibraryShortcuts(library.parentElement);
 
     const presets = draftTwo ? byId("romb-side-presets") : null;
     if (presets && presetGallery) {
       byId("romb-video-presets")?.remove();
       presets.hidden = false;
+      mountTopTab(presets,"presets","Заготовки");
       presets.addEventListener("click", () => presetGallery.open(presets));
     }
     const menuKey = draftTwo ? "romb-draft-two-side-menu" : "romb-side-menu";
@@ -22152,10 +22008,7 @@
       if (!current?.hasAttribute("title")) return;
       current.dataset.hubTip = current.title;
       current.removeAttribute("title");
-      box.textContent = separateHalfPhases && current.hasAttribute("aria-expanded") &&
-        [exactZoomButton,plainZoomButton].includes(current)
-        ? "Сейчас " + current.querySelector("span").textContent + " · Нажмите для переключения между 1/1 и уменьшением поля"
-        : current.dataset.hubTip;
+      box.textContent = current.dataset.hubTip;
     }
 
     function dismiss() {

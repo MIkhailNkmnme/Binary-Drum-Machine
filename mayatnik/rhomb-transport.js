@@ -482,31 +482,57 @@ window.RhombTransport = (() => {
         grip.setAttribute("aria-hidden", "true");
         grip.hidden = frameSlider.disabled;
         targetFrame.append(grip);
-        let drag;
-        targetFrame.addEventListener("pointerdown", event => {
-          if (event.button || drag || frameSlider.disabled) return;
+        // The frame scale in draft two spans the lettering and Play. A tap
+        // still belongs to its original button until horizontal motion starts.
+        const surface = handset ? brandAnchor : targetFrame;
+        let drag, skipClick = false;
+        function engageFrame() {
+          drag.active = true;
+          frameControl.toggleAttribute("data-scrubbing",true);
+          frameSlider.focus({preventScroll:true});
+        }
+        surface.addEventListener("pointerdown", event => {
+          if (event.button || !event.isPrimary || drag) return;
+          skipClick = false;
+          const source = event.target.closest("#romb-brand-target-frame, .romb-brand-label, #romb-play, .romb-wave-row-steps button, #romb-frame-control");
+          if (!source || frameSlider.disabled) return;
           const travel = frameSlider.getBoundingClientRect().width - hubSliderThumbWidth;
           if (travel <= 0) return;
-          event.preventDefault();
-          drag = {id:event.pointerId, x:event.clientX, value:frameSlider.valueAsNumber,
-            scale:(Number(frameSlider.max)-Number(frameSlider.min))/travel};
-          targetFrame.setPointerCapture(event.pointerId);
-          frameSlider.focus({preventScroll:true});
+          drag = {id:event.pointerId, source, x:event.clientX, value:frameSlider.valueAsNumber,
+            scale:(Number(frameSlider.max)-Number(frameSlider.min))/travel, active:false};
+          source.setPointerCapture(event.pointerId);
+          if (source === targetFrame) {
+            event.preventDefault();
+            engageFrame();
+          }
         });
         const moveFrame = event => {
-          if (event.pointerId !== drag?.id) return;
-          const next = Math.round(drag.value + (event.clientX-drag.x)*drag.scale);
+          if (event.pointerId !== drag?.id || frameSlider.disabled) return;
+          const dx = event.clientX - drag.x;
+          if (!drag.active) {
+            if (Math.abs(dx) < 4) return;
+            engageFrame();
+          }
+          const next = clamp(Math.round(drag.value + dx*drag.scale),Number(frameSlider.min),Number(frameSlider.max));
           if (next === frameSlider.valueAsNumber) return;
           frameSlider.valueAsNumber = next;
           frameSlider.dispatchEvent(new Event("input",{bubbles:true}));
         };
-        targetFrame.addEventListener("pointermove", moveFrame);
-        targetFrame.addEventListener("pointerup", moveFrame);
-        targetFrame.addEventListener("lostpointercapture", event => {
-          if (event.pointerId !== drag?.id) return;
+        surface.addEventListener("pointermove", moveFrame);
+        surface.addEventListener("pointerup", moveFrame);
+        surface.addEventListener("lostpointercapture", event => {
+          if (event.pointerId !== drag?.id || event.target !== drag.source) return;
+          skipClick = drag.active;
           drag = null;
-          frameSlider.dispatchEvent(new Event("change",{bubbles:true}));
+          frameControl.removeAttribute("data-scrubbing");
+          if (skipClick) frameSlider.dispatchEvent(new Event("change",{bubbles:true}));
         });
+        if (handset) surface.addEventListener("click", event => {
+          if (!skipClick || !event.detail) return;
+          skipClick = false;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        },true);
       }
       brandAnchor.append(targetFrame, actualFrame);
       const ns = "http://www.w3.org/2000/svg";
