@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.039. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.040. */
 (() => {
   "use strict";
 
@@ -1819,8 +1819,78 @@
       return handles.map((_,i) => [gap + (i%2)*(width+gap), gap + Math.floor(i/2)*(height+gap)]);
     }
 
-    function placeSideLabels(centers, width, height) {
-      const halfHeight = snapshot.showTiles ? 16 : 7, gap = 4, occupied = [];
+    // Use CSS pixels throughout: labels keep their size when the field zooms.
+    function outsideLabel(c, centers, occupied, hw, hh, width, top, bottom) {
+      const {x,y,rx,ry}=c, left=hw+3, right=width-left;
+      const minY=top+hh+2, maxY=bottom-hh-2;
+      if (right<left || maxY<minY) return;
+      let best, cost=Infinity;
+      function tryAt(px,py) {
+        px=between(px,left,right);
+        py=between(py,minY,maxY);
+        const dx=px-x, dy=py-y, length=Math.hypot(dx,dy);
+        if (!length || length>=cost) return;
+        if (occupied.some(([a,b,w])=>Math.abs(a-px)<hw+w+4 && Math.abs(b-py)<2*hh+3)) return;
+        if (centers.some(p=>{
+          const u=Math.max(0,Math.abs(px-p.x)-hw-3), v=Math.max(0,Math.abs(py-p.y)-hh-3);
+          return p.triangle ? u<=p.rx && v<=p.ry : u/p.rx+v/p.ry<=1;
+        })) return;
+        // Intersect the ray with the diamond (or the actual split polygon).
+        let t=1/(Math.abs(dx)/rx+Math.abs(dy)/ry);
+        if (c.triangle) {
+          t=1;
+          for (let k=0;k<3;k++) {
+            const [a,b]=c.triangle[k], [u,v]=c.triangle[(k+1)%3];
+            const det=dx*(v-b)-dy*(u-a);
+            if (!det) continue;
+            const along=((a-x)*(v-b)-(b-y)*(u-a))/det;
+            const edge=((a-x)*dy-(b-y)*dx)/det;
+            if (edge>=0 && edge<=1 && along>=0) t=Math.min(t,along);
+          }
+        }
+        const end=1-1/Math.max(Math.abs(dx)/hw,Math.abs(dy)/hh);
+        if ((end-t)*length<5) return;
+        const ax=x+t*dx, ay=y+t*dy;
+        if (ax<0 || ax>width || ay<top || ay>bottom) return;
+        // Prefer a short straight path through the gaps between figures.
+        let score=length+.35*Math.min(Math.abs(dx),Math.abs(dy));
+        for (let d=t+4/length;d<end && score<cost;d+=6/length) {
+          const u=x+d*dx, v=y+d*dy;
+          if (occupied.some(([a,b,w])=>Math.abs(a-u)<w+2 && Math.abs(b-v)<hh+2)) score+=120;
+          if (centers.some(p=>p!==c && Math.abs(u-p.x)/p.rx+Math.abs(v-p.y)/p.ry<1)) score+=20;
+        }
+        if (score<cost) {
+          best=[px,py,ax-px,ay-py,(end-t)*length];
+          cost=score;
+        }
+      }
+      const stepX=2*hw+6, stepY=2*hh+5;
+      for (let layer=0;layer<6;layer++) {
+        const vx=rx+hw+12+layer*stepX, vy=ry+hh+12+layer*stepY;
+        if (Math.min(vx,vy)>=cost) break;
+        for (const sign of [-1,1]) {
+          tryAt(x,y+sign*vy);
+          tryAt(x+sign*vx,y);
+        }
+        for (const shift of [-.5,.5,-1,1,-2,2]) for (const sign of [-1,1]) {
+          tryAt(x+shift*stepX,y+sign*vy);
+          tryAt(x+sign*vx,y+shift*stepY);
+        }
+      }
+      // Dense views can fill every nearby lane. Check the remaining
+      // gaps beside already placed labels before dropping a callout.
+      if (!best) {
+        for (const [px,py,w] of occupied) for (const sign of [-1,1]) {
+          tryAt(px+sign*(w+hw+5),py);
+          tryAt(px,py+sign*stepY);
+        }
+        for (const px of [left,right]) for (const py of [minY,maxY]) tryAt(px,py);
+      }
+      return best;
+    }
+
+    function placeSideLabels(centers, width, top, bottom) {
+      const halfHeight = snapshot.showTiles ? 16 : 7, occupied = [];
       for (const [i, label] of sideLabels.entries()) {
         const mark=orientationMarks[orientation[i]], group=snapshot.equalGroups?.[i%20];
         const same=!!group?.others.length;
@@ -1848,30 +1918,31 @@
         if (handles[i].getAttribute("aria-label") !== handleLabel) handles[i].setAttribute("aria-label", handleLabel);
         const center = centers[i];
         let spot;
-        if (center && center.x + center.rx > 0 && center.x - center.rx < width && center.y + center.ry > 0 && center.y - center.ry < height) {
-          const {x,y,rx,ry} = center;
-          const edgeX = rx + halfWidth + gap, edgeY = ry + halfHeight + gap;
-          const candidates = [[x,y-edgeY],[x+edgeX,y],[x-edgeX,y],[x,y+edgeY]];
-          // Dense assemblies can leave no free exterior label positions.
-          if (tagged) {
-            const inside=[[x,y],[x,y-34],[x,y+34],[x,y-68],[x,y+68]];
-            spot=inside.find(([px,py])=>Math.abs(py-y)<ry && px>=halfWidth && px<=width-halfWidth &&
-              py>=halfHeight && py<=height-halfHeight && !occupied.some(([a,b,w])=>Math.abs(a-px)<halfWidth+w && Math.abs(b-py)<2*halfHeight));
+        if (center && center.rx>0 && center.ry>0) {
+          const {x,y,rx,ry}=center;
+          if (x+rx>0 && x-rx<width && y+ry>top && y-ry<bottom) {
+            // Leave a margin of artwork around an interior label.
+            const fits=tagged && halfWidth/rx+halfHeight/ry<=.83;
+            if (fits && x>=halfWidth && x<=width-halfWidth && y>=top+halfHeight && y<=bottom-halfHeight &&
+              !occupied.some(([a,b,w])=>Math.abs(a-x)<halfWidth+w+4 && Math.abs(b-y)<2*halfHeight+3))
+              spot=[x,y];
+            else spot=outsideLabel(center,centers,occupied,halfWidth,halfHeight,width,top,bottom);
           }
-          spot ??= candidates.find(([px,py]) => px >= halfWidth && px <= width - halfWidth &&
-            py >= halfHeight && py <= height - halfHeight && !occupied.some(([a,b,otherHalfWidth]) =>
-              Math.abs(a-px) < halfWidth + otherHalfWidth && Math.abs(b-py) < 2 * halfHeight) &&
-            !centers.some(({x,y,rx,ry}) => {
-              const dx = Math.max(0, Math.abs(px-x) - halfWidth - 2);
-              const dy = Math.max(0, Math.abs(py-y) - halfHeight - 2);
-              return dx / rx + dy / ry <= 1;
-            }));
+        }
+        const leader=spot?.length===5;
+        label.toggleAttribute("data-side-leader",leader);
+        if (leader) {
+          const [,,dx,dy,distance]=spot;
+          label.style.setProperty("--tip-x",dx+"px");
+          label.style.setProperty("--tip-y",dy+"px");
+          label.style.setProperty("--tip-angle",Math.atan2(-dy,-dx)+"rad");
+          label.style.setProperty("--tip-length",distance+"px");
         }
         label.hidden = !spot;
         if (spot) {
           label.style.left = spot[0] + "px";
           label.style.top = spot[1] + "px";
-          occupied.push([...spot,halfWidth]);
+          occupied.push([spot[0],spot[1],halfWidth]);
         }
       }
     }
@@ -2081,6 +2152,7 @@
       if (sides && info.title!==position) info.title=position;
       if (info.textContent !== line) info.textContent = line;
       const zoom = pixelsPerCell / ratio;
+      let labelTop=0, labelBottom=h;
       if (sides) {
         if (snapshot.source) sourcePosition ??= [Math.round(camera[0] + w * .3 / zoom - snapshot.source.width / 2),
           Math.round(camera[1] + h * .5 / zoom - snapshot.source.height / 2)];
@@ -2092,6 +2164,8 @@
         followMotionFrame = snapshot.at;
         const [axisX,axisY] = sideAxisCenter();
         const [first,last]=sideWindow();
+        labelTop=first*zoom;
+        labelBottom=last*zoom;
         root.style.setProperty("--romb-side-axis-x","50%");
         axes.style.setProperty("--romb-side-axis-y",(first+last)*zoom/2+"px");
         const match = drag?.match ?? motionDrag?.preview?.match;
@@ -2133,12 +2207,13 @@
         handle.style.height = tileH * zoom + "px";
         if (sides && snapshot.indices.includes(i)) {
           const [x0,y0,x1,y1]=tileBox(i,[0,0]);
-          centers[i]={x:left+(x0+x1)*zoom/2,y:top+(y0+y1)*zoom/2,rx:(x1-x0)*zoom/2,ry:(y1-y0)*zoom/2};
+          centers[i]={x:left+(x0+x1)*zoom/2,y:top+(y0+y1)*zoom/2,rx:(x1-x0)*zoom/2,ry:(y1-y0)*zoom/2,
+            triangle:cuts ? tileShape(i).map(([a,b])=>[left+a*zoom,top+b*zoom]) : null};
         }
       }
       if (sides) {
         root.toggleAttribute("data-side-split",!!cuts);
-        if (!snapshot.playing || snapshot.counts.length>1) placeSideLabels(centers, w, h);
+        if (!snapshot.playing || snapshot.counts.length>1) placeSideLabels(centers, w, labelTop, labelBottom);
         else for (const label of sideLabels) label.hidden=true;
         const showGrid = zoom >= 5;
         axes.toggleAttribute("data-bit-grid", showGrid);

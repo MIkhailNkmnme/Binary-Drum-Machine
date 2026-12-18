@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.614</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.615</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=021"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=039"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=040"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -93,7 +93,7 @@
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
   <script defer src="rhomb-field-stack.js?v=605"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=614"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=615"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2404,6 +2404,20 @@
     #romb-free-sides .romb-side-rhomb-number[data-side-equal] {
       color:#07151e; background:var(--equal-color); font-weight:700;
     }
+    #romb-free-sides .romb-side-rhomb-number[data-side-leader] { overflow:visible; }
+    #romb-free-sides .romb-side-rhomb-number[data-side-leader]::before,
+    #romb-free-sides .romb-side-rhomb-number[data-side-leader]::after {
+      content:""; position:absolute; pointer-events:none;
+      left:calc(50% + var(--tip-x)); top:calc(50% + var(--tip-y));
+      background:var(--equal-color,var(--side-color)); box-shadow:0 0 0 1px #03141dc9;
+    }
+    #romb-free-sides .romb-side-rhomb-number[data-side-leader]::before {
+      width:var(--tip-length); height:1.5px; margin-top:-.75px;
+      transform-origin:0 50%; transform:rotate(var(--tip-angle));
+    }
+    #romb-free-sides .romb-side-rhomb-number[data-side-leader]::after {
+      width:5px; height:5px; border-radius:50%; transform:translate(-50%,-50%);
+    }
     .romb-zen #romb-board[data-assembly-stack] { overflow:auto; }
     .romb-zen #romb-board[data-assembly-stack] #romb-comparison { max-height: 36dvh; }
     .romb-side-phases .romb-samples { overflow: visible; }
@@ -3135,7 +3149,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.614</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.615</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
