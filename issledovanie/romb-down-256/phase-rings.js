@@ -68,3 +68,90 @@ function phaseRings(side, sides, depth) {
   }
   return {w,h,l,t,index,tiles,rings,data:new Uint32Array(w*h)};
 }
+
+// U=x-y+m, V=x+y-m. The diamond is a square in these coordinates,
+// containing just the lattice points where U and V have equal parity.
+function diamondRings(side,sides,depth) {
+  const m=(side-1)/2,rings=[];
+  let left=0,top=0,width=side,height=side;
+  for(let level=1;level<=depth;level++) {
+    const step=1<<level,span=(side+1)/step;
+    const groups=()=>Array.from({length:8},()=>[]);
+    const phases=groups();
+    const type=(du,dv,u,v)=>Number(du<span)+2*Number(dv<span)+4*((u-v)&1);
+    for(let b=0;b<step;b++) for(let a=0;a<step;a++) {
+      const u=Math.ceil((-m-a+b)/step),v=Math.ceil((m-a-b)/step);
+      const du=Math.floor((m-a+b)/step)-u+1,dv=Math.floor((3*m-a-b)/step)-v+1;
+      const path=Array.from({length:level},(_,i)=>['I','II','III','IV'][((a>>i)&1)+2*((b>>i)&1)]).join('·');
+      phases[type(du,dv,u,v)].push({a,b,path,u,v,du,dv});
+    }
+    // Try short and long strips. Both the dimensions AND the starting
+    // parity must match: translating by half a pixel would lose samples.
+    function axis(start,length,low,high,rows,short,layout) {
+      const bands=[],count=Math.ceil(length/span),d=count*span-length;
+      const first=Math.floor((count-d)*layout/2);
+      let at=start;
+      for(let i=0;i<count;i++) {
+        const narrow=layout===3 ? i<d*2 && i%2===0 : i>=first && i<first+d;
+        const len=span-Number(narrow);
+        bands.push({at,len,outer:false});at+=len;
+      }
+      // Layout 3 spreads the two short strips to alternate parity.
+      const strip=(i,j)=>span-Number(short===3 ? i===0 || i===Math.floor(rows/2) : j<short);
+      for(let i=0;i<rows;i++) {
+        if(low) {
+          const len=strip(i,i*(high?2:1));
+          start-=len;bands.push({at:start,len,outer:true});
+        }
+        if(high) {
+          const len=strip(i,low?2*i+1:i);
+          bands.push({at,len,outer:true});at+=len;
+        }
+      }
+      return {start,length:at-start,bands};
+    }
+    let cols,rows,slots;
+    const nx=(sides&1)+((sides>>2)&1),ny=((sides>>1)&1)+((sides>>3)&1);
+    search:for(let r=1;r<=2*step+4;r++) {
+      for(let su=0;su<=Math.min(3,r*nx);su++) for(let sv=0;sv<=Math.min(3,r*ny);sv++) for(let shift=0;shift<16;shift++) {
+        cols=axis(left,width,sides&1,sides&4,r,su,shift%4);
+        rows=axis(top,height,sides&2,sides&8,r,sv,Math.floor(shift/4));
+        slots=groups();
+        for(const y of rows.bands) for(const x of cols.bands) {
+          if(!x.outer && !y.outer) continue;
+          slots[type(x.len,y.len,x.at,y.at)].push({U:x.at,V:y.at,du:x.len,dv:y.len});
+        }
+        if(phases.every((group,i)=>slots[i].length>=group.length)) break search;
+      }
+      if(r===2*step+4) throw Error('Не хватает места для фаз ромба '+step);
+    }
+    left=cols.start;top=rows.start;width=cols.length;height=rows.length;
+    const tiles=[];
+    slots.forEach((group,i)=>group.forEach((box,j)=>{
+      // At step 2 only square phases exist. Trim one diagonal of a
+      // repeated full-size phase for mixed (span × span-1) slots only.
+      const trim=!phases[i].length,list=trim?phases[i&4]:phases[i];
+      const part=list[j%list.length];
+      tiles.push({...part,...box,trim,step,level});
+    }));
+    rings.push({step,tiles});
+  }
+  const right=left+width-1,bottom=top+height-1;
+  const l=-Math.ceil((left+top)/2),t=-m-Math.ceil((top-right)/2);
+  const w=l+1+Math.floor((right+bottom)/2),h=t+1+m+Math.floor((bottom-left)/2);
+  const index=new Int32Array(w*h).fill(-1),tiles=rings.flatMap(r=>r.tiles);
+  function at(U,V) {return (t+m+(V-U)/2)*w+l+(U+V)/2;}
+  for(let y=0;y<side;y++) {
+    const r=Math.min(y,side-y-1);
+    for(let x=m-r;x<=m+r;x++) index[(t+y)*w+l+x]=y*side+x;
+  }
+  for(const tile of tiles) {
+    const {U,V,u,v,du,dv,step,a,b}=tile;
+    for(let j=0;j<dv;j++) for(let i=(U-V-j)&1;i<du;i+=2) {
+      const x=a+step*((u+i+v+j)/2),y=b+step*((v+j-u-i)/2);
+      index[at(U+i,V+j)]=y*side+x;
+    }
+    tile.pathD='M'+(l+(U+V)/2)+' '+(t+m+(V-U)/2+0.5)+'l'+du/2+' '+(-du/2)+' '+dv/2+' '+dv/2+' '+(-du/2)+' '+du/2+'Z';
+  }
+  return {w,h,l,t,index,tiles,rings,at,left,top,right,bottom,diamond:true,data:new Uint32Array(w*h)};
+}

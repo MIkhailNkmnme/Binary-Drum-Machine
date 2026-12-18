@@ -43,7 +43,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
         <button id="foldFit" title="Перебрать 256 вариантов поворота и отражения на этом снимке">Подобрать</button>
         <span id="foldScore" title="Совпадения цвета соседних клеток вдоль двух внутренних осей ромба"></span>
       </div>
-      <div class="fold-hint">Нажмите на четверть рисунка для отражения. Нажмите на исходный квадрат для поворота на 90°.</div>
+      <div class="fold-hint">Колесо — масштаб до цифр. Тяните рисунок мышью. Двойной щелчок — пуск или пауза. Отражение — кнопками со стрелками.</div>
       <div class="choices">
         <button id="foldReset">Сброс</button>
         <button id="foldPNG">PNG ↓</button>
@@ -75,6 +75,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     <select id="ringSource" aria-label="Источник фаз">
       <option value="square">Из квадрата</option>
       <option value="raw">Из ромба</option>
+      <option value="grid">Ромб в сетке</option>
     </select>
     <span id="extendScore" title="Совпадение цвета на двух сторонах каждого стыка"></span>`;
   const info=document.createElement('div');
@@ -85,22 +86,42 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
   gridLines.classList.add('ring-grid');
   const borders=document.createElementNS(gridLines.namespaceURI,'path');
   gridLines.append(borders);
-  wrap.append(gridLines);
+  const outline=document.createElementNS(gridLines.namespaceURI,'path');
+  const focus=gridLines.cloneNode(false);
+  focus.classList.replace('ring-grid','phase-focus');
+  focus.append(outline);
+  wrap.append(gridLines,focus);
   const highlight=document.createElement('i');
   highlight.className='ring-highlight';highlight.hidden=true;
   wrap.append(highlight);
   nav.after(bar,info);
   const levels=Math.log2(n);
   for(let i=1;i<=levels;i++) $('extendLevel').add(new Option('Ур. '+i,i));
-  let sides=0,tree=false,level=3,extension=null,phased=false,rawSource=false;
+  let sides=0,tree=false,level=3,extension=null,phased=false,rawSource=false,grid=false;
+  const diagonal=['↙','↖','↗','↘'];
+  const isDiamond=()=>mode==='fold-square' && phased && rawSource && !grid;
+  const camera=foldZoom(plane,wrap,picture,nav,()=>extension?.data??output);
+  const rawHint=document.createElement('div');
+  rawHint.className='raw-hint';
+  rawHint.textContent='В центре исходный снимок. Фазы примыкают к его наклонным сторонам. Колесо — масштаб, двойной щелчок — пуск или пауза.';
+  panel.querySelector('.fold-controls').prepend(rawHint);
   function extensionControls() {
+    const diamond=isDiamond();
+    dialog.classList.toggle('raw-diamond',diamond);
+    for(let i=0;i<4;i++) {
+      const btn=$('extend'+i);
+      btn.textContent=diamond?diagonal[i]:['←','↑','→','↓'][i];
+      btn.title=diamond?['Слева снизу','Слева сверху','Справа сверху','Справа снизу'][i]:directions[i];
+      btn.setAttribute('aria-label',btn.title);
+    }
     bar.hidden=mode!=='fold-square';
     for(let i=0;i<4;i++) active('extend'+i,!!(sides&(1<<i)));
     active('extendAll',sides===15);
     active('extendHalf',!tree&&!phased);
     active('extendPhases',phased);
     $('ringSource').hidden=bar.hidden || !phased;
-    $('ringSource').value=rawSource?'raw':'square';
+    $('ringSource').value=rawSource?(grid?'grid':'raw'):'square';
+    outline.removeAttribute('d');
     info.hidden=bar.hidden || !phased || !sides;
     highlight.hidden=true;
     const max=phased?4:levels;
@@ -120,11 +141,17 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
   $('extendHalf').onclick=()=>{phased=tree=false;if(!sides)sides=4;sync();};
   $('extendTree').onclick=()=>{phased=false;tree=true;if(!sides)sides=15;sync();};
   $('extendPhases').onclick=()=>{tree=false;phased=true;if(!sides)sides=15;level=Math.min(4,level);sync();};
-  $('ringSource').onchange=e=>{rawSource=e.target.value==='raw';sync();};
+  $('ringSource').onchange=e=>{grid=e.target.value==='grid';rawSource=grid || e.target.value==='raw';sync();};
   $('extendLevel').onchange=e=>{level=Number(e.target.value);sync();};
 
   function geometry() {
-    if(mode!=='fold-square' || !sides) return null;
+    if(mode!=='fold-square') return null;
+    if(isDiamond()) {
+      const key='diamond/'+sides+'/'+level;
+      if(extension?.key===key) return extension;
+      return {...diamondRings(side,sides,sides?level:0),key};
+    }
+    if(!sides) return null;
     if(phased) {
       const key='phases/'+sides+'/'+level;
       if(extension?.key===key) return extension;
@@ -160,11 +187,21 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
   }
 
   function describeRing() {
+    outline.removeAttribute('d');
     highlight.hidden=true;
     $('ringDetail').textContent='Наведите на фрагмент или коснитесь его, чтобы узнать фазу.';
   }
   function inspectTile(x,y) {
     const e=extension;
+    if(e.diamond) {
+      const u=x-e.l-y+e.t+m,v=x-e.l+y-e.t-m;
+      const tile=e.tiles.find(a=>u>=a.U && u<a.U+a.du && v>=a.V && v<a.V+a.dv);
+      if(!tile) {describeRing();return false;}
+      $('ringDetail').textContent=tile.step**2+(tile.step===2?' фазы · ':' фаз · ')+tile.path+' · шаг '+tile.step+
+        ' · начало ('+tile.a+', '+tile.b+')'+(tile.trim?' · повтор без одной диагонали':'');
+      outline.setAttribute('d',tile.pathD);
+      return true;
+    }
     const tile=e.tiles.find(a=>x>=a.x && x<a.x+a.w && y>=a.y && y<a.y+a.h);
     if(!tile) {describeRing();return false;}
     $('ringDetail').textContent=tile.step**2+(tile.step===2?' фазы · ':' фаз · ')+tile.path+' · '+tile.w+' × '+tile.h+
@@ -207,6 +244,33 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     }
     $('ringSummary').textContent='Из '+fmt(count)+' пар · цвет / бит · Фазы '+fmt(phaseColors)+' / '+fmt(phaseBits)+
       ' · Фрактал '+fmt(copyColors)+' / '+fmt(copyBits)+(empty?' · пусто '+fmt(empty):'');
+  }
+
+  function paintDiamond(e) {
+    const pixels=readShot();
+    if(!pixels) return;
+    for(let i=0;i<e.index.length;i++) e.data[i]=e.index[i]<0?0:pixels[e.index[i]];
+    put(picture,e.w,e.h,e.data);
+    // Every non-corner cell on the outside touches two centre cells.
+    let colors=0,bits=0,count=0;
+    const scores=[];
+    for(let k=0;k<4;k++) if(sides&(1<<k)) {
+      const edge=k<2?0:side-1,outer=k<2?-1:side;
+      const cell=(a,b)=>e.data[k%2?e.at(b,a):e.at(a,b)];
+      let same=0;
+      for(let j=1;j<side;j+=2) {
+        const p=cell(outer,j);
+        for(const offset of [-1,1]) {
+          const q=cell(edge,j+offset);
+          same+=Number(p===q);
+          bits+=Number(!!(p&0x808080)===!!(q&0x808080));
+          count++;
+        }
+      }
+      scores.push(diagonal[k]+same);colors+=same;
+    }
+    $('extendScore').textContent=sides?'Стык '+scores.join(' · ')+' из '+(side-1):'Исходный ромб';
+    $('ringSummary').textContent='Стык с центром · '+fmt(count)+' пар · цвет '+fmt(colors)+' · бит '+fmt(bits);
   }
 
   function paintExpansion() {
@@ -301,6 +365,12 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
   }
   $('foldFit').onclick=fit;
   function plan() {
+    if(extension?.diamond) {
+      const e=extension;
+      $('foldCount').textContent=e.w+' × '+e.h+' · Исходный ромб'+(sides?'\nФазы '+e.rings.map(r=>r.step**2).join(' → ')+
+        '\n'+fmt(e.tiles.length)+' фрагментов с повторами':'');
+      describeRing();dirty=false;return;
+    }
     refs.fill(-1);
     const used=new Uint8Array(total);
     let unique=0,copies=0;
@@ -340,15 +410,13 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
   function resize() {
     if(!dialog.open || panel.hidden) return;
     const {w,h,l,t}=extension??{w:side,h:side,l:0,t:0};
-    const scale=Math.min(plane.clientWidth/w,plane.clientHeight/h);
-    const unit=scale<1?scale:Math.floor(scale);
-    wrap.style.width=w*unit+'px';
-    wrap.style.height=h*unit+'px';
-    Object.assign(wrap.querySelector('svg').style,{left:l*unit+'px',top:t*unit+'px',width:side*unit+'px',height:side*unit+'px'});
+    camera.resize(w,h);
+    Object.assign(wrap.querySelector('svg').style,{left:100*l/w+'%',top:100*t/h+'%',width:100*side/w+'%',height:100*side/h+'%'});
   }
   function render() {
     if(panel.hidden) return;
     if(dirty) plan();
+    if(extension?.diamond) {paintDiamond(extension);camera.digits();return;}
     squares.forEach(({side:s,data},k)=>{
       const target=colors.subarray(k?n*n:0,k?total:n*n);
       if(!turns[k]) target.set(data);
@@ -358,7 +426,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
       put(preview[k],s,s,target);
     });
     for(let i=0;i<refs.length;i++) output[i]=refs[i]<0?0:colors[refs[i]];
-    paintExpansion();
+    paintExpansion();camera.digits();
     $('foldScore').textContent='Оси '+axes((x,y)=>output[y*side+x])+' / '+2*(side-2);
   }
   function sync() {
@@ -372,7 +440,8 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
       borders.removeAttribute('d');
       if(extension?.tiles) {
         gridLines.setAttribute('viewBox','0 0 '+extension.w+' '+extension.h);
-        borders.setAttribute('d',extension.tiles.map(a=>'M'+a.x+' '+a.y+'h'+a.w+'v'+a.h+'h-'+a.w+'Z').join(''));
+        focus.setAttribute('viewBox',gridLines.getAttribute('viewBox'));
+        borders.setAttribute('d',extension.tiles.map(a=>a.pathD||'M'+a.x+' '+a.y+'h'+a.w+'v'+a.h+'h-'+a.w+'Z').join(''));
       }
     }
     dialog.classList.toggle('folding',!pair);
@@ -387,7 +456,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
       const s=n-k;
       $('foldTurn'+k).querySelector('span').textContent=s+' × '+s+' ↻ '+angle*90+'°';
     });
-    dialog.querySelector('.two-head strong').textContent=(pair?'Два квадрата':square?'Квадрат':'Общий ромб')+' · N='+2*n;
+    dialog.querySelector('.two-head strong').textContent=(pair?'Два квадрата':isDiamond()?'Фазы ромба':square?'Квадрат':'Общий ромб')+' · N='+2*n;
     resize();render();
     if(pair) squares.forEach(f=>f.resize());
   }
@@ -403,7 +472,8 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     swapped=params.get('swap')==='1';
     const maskSides=Number(params.get('sides'));
     if(Number.isInteger(maskSides) && maskSides>=0 && maskSides<=15) sides=maskSides;
-    rawSource=params.get('phases')==='raw';
+    grid=params.get('phases')==='grid';
+    rawSource=grid || params.get('phases')==='raw';
     phased=rawSource || params.get('phases')==='1';
     if(phased && !params.has('sides')) sides=15;
     tree=!phased && params.get('tree')==='1';
@@ -426,15 +496,11 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     const b=picture.getBoundingClientRect();
     const i=Math.min(picture.width-1,Math.floor((e.clientX-b.left)*picture.width/b.width));
     const j=Math.min(picture.height-1,Math.floor((e.clientY-b.top)*picture.height/b.height));
-    if(extension?.tiles && inspectTile(i,j)) return;
-    const p=extension?extension.index[j*extension.w+i]:j*side+i;
-    const x=p%side,y=Math.floor(p/side);
-    if(mode==='fold' && Math.abs(x-m)+Math.abs(y-m)>m) return;
-    flip(swappedSide(x,y)?quarter(2*m-x,2*m-y):quarter(x,y));
+    if(extension?.tiles) inspectTile(i,j);
   };
   preview.forEach((_,k)=>$('foldTurn'+k).onclick=()=>{turns[k]=(turns[k]+1)%4;sync();});
-  $('foldReset').onclick=()=>{turns=[0,0];flips=sides=0;level=3;eight=half=swapped=tree=phased=rawSource=false;sync();};
-  $('foldPNG').onclick=()=>save(picture,mode+'-'+(eight?8:4)+(mode==='fold-square'?(half?'-180':'-mirror'):'')+'-r'+turns.join('')+'-f'+flips+(swapped?'-swap':'')+(extension?'-s'+sides+(tree?'-tree'+level:phased?(rawSource?'-raw':'-phases')+level:''):''));
+  $('foldReset').onclick=()=>{turns=[0,0];flips=sides=0;level=3;eight=half=swapped=tree=phased=rawSource=grid=false;sync();camera.reset();};
+  $('foldPNG').onclick=()=>save(picture,extension?.diamond?'diamond-phases'+(sides?level:0)+'-s'+sides:mode+'-'+(eight?8:4)+(mode==='fold-square'?(half?'-180':'-mirror'):'')+'-r'+turns.join('')+'-f'+flips+(swapped?'-swap':'')+(extension?'-s'+sides+(tree?'-tree'+level:phased?(rawSource?'-grid':'-phases')+level:''):''));
   new ResizeObserver(resize).observe(plane);
   return {show,render,resize,fit,configure};
 }

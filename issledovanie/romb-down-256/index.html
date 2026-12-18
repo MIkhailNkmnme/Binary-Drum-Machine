@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/">
 <link rel="stylesheet" href="study.css?v=3">
 <link rel="stylesheet" href="assembly.css?v=6">
-<link rel="stylesheet" href="two.css?v=5">
+<link rel="stylesheet" href="two.css?v=6">
 </head>
 <body data-first-frame="751" data-height="255" data-shots="64" data-deltas='{"752":24,"753":96,"8942":18484,"17133":0}'>
 <main>
@@ -95,11 +95,12 @@
   <div class="choices"><button id="openFold">Общий ромб</button><button id="openFoldSquare">Квадрат</button><a href="?assembly=fold-square&amp;shot=34&amp;cut=8&amp;fit=1">Снимок № 34 · 4 + 4 ↗</a></div>
  </div>
  <div id="phaseRings">
-  <h3>Фазы вокруг квадрата</h3>
-  <p>В центре остаётся собранный квадрат. Выберите «Фазы» и источник. «Из квадрата» продолжает готовую сборку. «Из ромба» берёт клетки исходного снимка с пустыми углами.</p>
+  <h3>Фазы вокруг квадрата и ромба</h3>
+  <p>«Из ромба» помещает в центр исходный снимок. Его фазы примыкают к четырём наклонным сторонам. «Ромб в сетке» возвращает прежнюю раскладку с пустыми углами. «Из квадрата» продолжает собранный квадрат.</p>
   <div class="links"><a href="?assembly=fold-square&amp;shot=34&amp;flips=9&amp;swap=1&amp;phases=1&amp;levels=4">№34 · Из квадрата ↗</a>
    <a href="?assembly=fold-square&amp;shot=34&amp;flips=9&amp;swap=1&amp;phases=raw&amp;levels=4">№34 · Из ромба ↗</a></div>
-  <p class="muted">Первый пояс берёт каждую вторую строку и каждый второй столбец. Четыре возможных сдвига дают четыре фазы. Дальше шаг равен 4, 8 и 16, получаются 16, 64 и 256 фаз. В каждом поясе есть все фазы своего уровня. Оставшиеся места заполняют их повторы. Включите «Границы» и коснитесь фрагмента, чтобы узнать его размер, шаг и начало выборки.</p>
+  <p class="muted">Первый пояс берёт каждую вторую строку и каждый второй столбец. Четыре возможных сдвига дают четыре фазы. Дальше шаг равен 4, 8 и 16, получаются 16, 64 и 256 фаз. В каждом поясе есть все фазы своего уровня. Оставшиеся места заполняют их повторы. При сборке ромбом у части повторов первого уровня убрана одна крайняя диагональ. Все исходные фазы показаны целиком хотя бы один раз. Включите «Границы» и коснитесь фрагмента, чтобы узнать его шаг и начало выборки.</p>
+  <p>Крутите колесо над рисунком, чтобы приблизить его до отдельных нулей и единиц. Потяните мышью для перемещения. «Вписать» вернёт общий вид. Двойной щелчок запускает и останавливает показ. Отражение четвертей доступно только кнопками со стрелками.</p>
  </div>
  <div id="assembly">
   <h3>Сборка фаз</h3>
@@ -242,7 +243,8 @@
 <script src="triangles.js?v=3"></script>
 <script src="four.js?v=1"></script>
 <script src="assembly.js?v=7"></script>
-<script src="phase-rings.js?v=1"></script>
-<script src="fold.js?v=4"></script>
+<script src="phase-rings.js?v=2"></script>
+<script src="fold-zoom.js?v=1"></script>
+<script src="fold.js?v=5"></script>
 <script src="two.js?v=4"></script>
 </body></html>

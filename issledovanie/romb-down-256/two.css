@@ -152,3 +152,28 @@ body:has(#twoViewer[open]){overflow:hidden}
 #phaseRings th,#phaseRings td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line)}
 #phaseRings th{color:var(--mint)}
 #phaseRings :is(th,td):first-child{text-align:left}
+
+.fold-plane{overflow:hidden;user-select:none;touch-action:manipulation}
+.fold-plane.zoomed{touch-action:none}
+.fold-picture,.fold-picture canvas{cursor:crosshair}
+.zoomed .fold-picture canvas{cursor:grab}
+.zoomed:active .fold-picture canvas{cursor:grabbing}
+.fold-digits{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.fold-picture svg{filter:none}
+#twoViewer .fold-picture .phase-focus{display:block;stroke:#fff}
+.phase-focus path{stroke-width:2px}
+#twoViewer:not(.folding) .fold-zoom,
+#twoViewer:not(.raw-diamond) .raw-hint,
+#twoViewer.raw-diamond .fold-controls>:not(.raw-hint,#foldCount,:has(#foldPNG)),
+#twoViewer.raw-diamond #foldSwap,
+#twoViewer.raw-diamond .fold-picture>svg:first-of-type{display:none}
+.raw-hint{color:var(--muted);line-height:1.55}
+#twoViewer .fold-zoom button{width:42px;flex:none;font-size:18px}
+#twoViewer .fold-zoom #foldHome{width:145px;font-size:13px}
+#twoViewer .fold-zoom{margin-left:12px;gap:2px}
+@media(max-width:760px){
+ #twoViewer .fold-nav:has(.fold-zoom){flex-wrap:wrap}
+ #twoViewer .fold-zoom{width:100%;margin:0}
+ #twoViewer:not(.folding) .fold-nav{flex-wrap:nowrap}
+ .raw-hint{text-align:center;font-size:12px}
+}
