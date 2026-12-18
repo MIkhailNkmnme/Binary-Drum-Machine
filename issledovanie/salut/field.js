@@ -4,13 +4,13 @@ window.SalutField = (() => {
   const N = 64,
     period = 2 * (N - 1),
     cache = new Map();
-  // Only an explicit return to frame zero replays the solo ascent.
+  const isStream = state => !!(state.collision || state.everyStep);
   function lastFrame(state, at = 0) {
-    if (state.collision) return Math.max(1, Math.ceil(at / 256)) * 256;
+    if (isStream(state)) return Math.max(1, Math.ceil(at / 256)) * 256;
     return period + (state.duet ? N - 1 : 0);
   }
   function wrap(at, state) {
-    if (state.collision) return at;
+    if (isStream(state)) return at;
     const start = state.duet ? N : 1;
     return at > lastFrame(state) ? start + ((at - start) % period) : at;
   }
@@ -150,16 +150,16 @@ window.SalutField = (() => {
     return cache.get(key);
   }
   function frame(at, state) {
-    if (state.collision) return SalutWaves.frame(at, state, sequence({ ...state, duet: false }));
+    if (isStream(state)) return SalutWaves.frame(at, state, sequence({ ...state, duet: false }));
     return sequence(state)[at];
   }
   function levels(at, state) {
-    if (state.collision) return frame(at, state).levels;
+    if (isStream(state)) return frame(at, state).levels;
     for (let i = 0; i <= at; i++) {
       const f = frame(i, state);
       f.levels ??= MayatnikRhombAreaFill.voidLevels(f, i ? frame(i - 1, state).levels : undefined);
     }
     return frame(at, state).levels;
   }
-  return { N, period, lastFrame, wrap, frame, levels };
+  return { N, period, isStream, lastFrame, wrap, frame, levels };
 })();

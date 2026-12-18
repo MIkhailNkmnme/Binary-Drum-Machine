@@ -98,6 +98,43 @@ for (const interval of [1, 16, 64]) {
     }
   }
 }
+// Each step launches a front at the base, including during the first ascent.
+// A full pass includes the two turning rows once, hence 64 up and 62 back.
+for (const layout of [{ lattice: true }, { lattice: false }, { lattice: false, centered: true }]) {
+  for (const collision of ["", "cancel", "split"]) {
+    const state = { ...layout, everyStep: true, collision, interval: 32 };
+    const zero = SalutField.frame(0, state);
+    assert.equal(zero.launches, 0);
+    assert.equal(zero.val.filter(b => b === 1).length, 729);
+    let bounced = false;
+    for (let at = 1; at <= 320; at++) {
+      const f = SalutField.frame(at, state);
+      assert.equal(f.launches, at);
+      assert.equal(f.rows.length, Math.min(at, 126));
+      assert.equal(f.rising, Math.min(at, 64));
+      assert.equal(f.rows.at(-1), 63);
+      f.rows.forEach((row, k) => assert.equal(row, Math.abs(64 - (f.rows.length - k))));
+      if (!collision) {
+        assert.equal(f.meetings.length, 0);
+        assert.equal(f.rayCount, 0);
+        assert.equal(f.hits.at(-1), 64);
+      }
+      if (layout.lattice) {
+        if (at === 2 && collision) assert.ok(f.meetings.length);
+        if (f.bounces.length) bounced = true;
+        for (let i = 0; i < f.val.length; i++) {
+          if (f.val[i] >= 0 && Math.abs(i % f.W - 63) > Math.floor(i / f.W))
+            assert.fail("outside triangle on continuous launch at " + [collision, at, i]);
+        }
+      }
+    }
+    if (layout.lattice) assert.equal(bounced, collision === "split");
+    const rewind = SalutField.frame(65, state);
+    assert.equal(SalutField.frame(512, state).launches, 512);
+    assert.deepEqual(SalutField.frame(65, state), rewind);
+    assert.equal(SalutField.frame(1, state).rows.length, 1);
+  }
+}
 const crowded = SalutField.frame(256, { ...split, lattice: true, interval: 1 });
 assert.equal(crowded.rows.length, 126);
 assert.equal(crowded.launches, 193);

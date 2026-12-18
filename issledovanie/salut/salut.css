@@ -209,3 +209,5 @@ body{overflow:hidden;--cyan:#65d8e1;--text:#e1f2ec;--line:#526370;--gz-bg:#101a2
  @media(max-width:332px){.mix-track{grid-template-columns:120px 1fr}.mix-count{display:none}}
  #rhomb-pendulum #mixer button{min-height:30px}
 }
+#romb-controls #every-step .gz-nm{font-size:11px}
+#playerRhomb #romb-brand-frame-grip{bottom:0;width:100%}

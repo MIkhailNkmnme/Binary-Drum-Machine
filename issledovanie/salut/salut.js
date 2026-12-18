@@ -86,6 +86,7 @@
   const defaults = {
     ...SalutSound.defaults,
     duet: false,
+    everyStep: false,
     collision: "",
     interval: 16,
     lattice: true,
@@ -199,12 +200,16 @@
   bind(
     $("duet"),
     () => {
-      state.duet = state.collision ? true : !state.duet;
+      state.duet = SalutField.isStream(state) ? true : !state.duet;
+      state.everyStep = false;
       state.collision = "";
       pinned = null;
     },
-    () => state.duet && !state.collision,
+    () => state.duet && !SalutField.isStream(state),
   );
+  toggle($("every-step"), "everyStep", () => {
+    pinned = null;
+  });
   for (const mode of ["cancel", "split"]) {
     bind(
       $(mode + "-waves"),
@@ -226,7 +231,7 @@
   };
   syncers.push(() => {
     interval.value = state.interval;
-    $("launch-settings").hidden = !state.collision;
+    $("launch-settings").hidden = !state.collision || state.everyStep;
     R("vertex-meeting").title = state.collision
       ? "Отметить клетки столкновений"
       : "Показать место встречи двух волн";
@@ -278,7 +283,7 @@
           state.fixed = false;
         }
       }
-      if (k === "meeting" && state.meeting && !state.collision) state.duet = true;
+      if (k === "meeting" && state.meeting && !SalutField.isStream(state)) state.duet = true;
     });
   bind(
     "turn-field",
@@ -534,7 +539,9 @@
     const rising = at < SalutField.N || at >= SalutField.period + 1;
     const stages =
       f.stream && at
-        ? "Волн " + f.rows.length + "  ·  Встреч " + f.meetings.length
+        ? state.everyStep
+          ? "↑ " + f.rising + "  ↓ " + (f.rows.length - f.rising) + (state.collision ? "  ·  Встреч " + f.meetings.length : "")
+          : "Волн " + f.rows.length + "  ·  Встреч " + f.meetings.length
         : at
           ? f.rows.map((row, wave) => ((wave ? !rising : rising) ? "↑ " : "↓ ") + (row + 1)).join("  ·  ")
           : "Треугольник";
@@ -568,6 +575,8 @@
         ? [
             "Запусков   " + f.launches,
             "Волн       " + f.rows.length,
+            "Вверх      " + f.rising,
+            "Вниз       " + (f.rows.length - f.rising),
             "Встреч     " + f.meetings.length,
             "Диагонали  " + f.rayCount,
           ]

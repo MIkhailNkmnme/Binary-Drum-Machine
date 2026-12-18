@@ -40,13 +40,16 @@ window.SalutSound = (() => {
     if (track === "waves") {
       // Preserve the three original partials and their envelope.
       const decay = Math.max(0.04, Math.min(0.36, delay * 0.0016));
+      // Cancelled rows have no voice. In a continuous launch they would
+      // otherwise divide one surviving tone by the entire wave count.
+      const voices = f.everyStep ? f.hits.filter(Boolean).length : f.rows.length;
       f.rows.forEach((row, k) => {
         if (f.stream && !f.hits[k]) return;
         const pitch = 110 * 2 ** (2 * (f.H - 1 - row) / (f.H - 1));
         const density = f.hits[k] / (centered || f.stream ? f.W : Math.ceil(f.W / f.rows.length));
-        tone(pitch, 0.035 / f.rows.length, decay);
-        tone(2 * pitch, 0.018 * density / f.rows.length, decay);
-        tone(3 * pitch, 0.008 / f.rows.length, decay);
+        tone(pitch, 0.035 / voices, decay);
+        tone(2 * pitch, 0.018 * density / voices, decay);
+        tone(3 * pitch, 0.008 / voices, decay);
       });
       return;
     }
@@ -104,7 +107,9 @@ window.SalutSound = (() => {
         }
       }
       note.textContent = state.collision === "split" && state.lattice
-        ? "Столкновения и отскоки слышны после первого подъёма."
+        ? state.everyStep
+          ? "Новая волна на каждом шаге. Первые столкновения на шаге 2."
+          : "Столкновения и отскоки слышны после первого подъёма."
         : "Для столкновений включите «1 + 1 → 0» или «Диагонали». Для отскоков нужны «Диагонали» и «Пустоты».";
     }
     async function start() {

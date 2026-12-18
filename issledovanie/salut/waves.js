@@ -5,7 +5,8 @@ window.SalutWaves = (() => {
   const HISTORY = 320;
   let current;
 
-  function create(solo, interval, split, centered, levels) {
+  function create(solo, interval, collision, centered, levels, everyStep = false) {
+    const split = collision === "split";
     const { W, H } = solo[0];
     const period = solo.length - 1;
     const size = W * H;
@@ -35,24 +36,25 @@ window.SalutWaves = (() => {
       rays = [];
       history.clear();
       previous = levels ? MayatnikRhombAreaFill.voidLevels(solo[0]) : null;
-      history.set(0, { ...solo[0], levels: previous, stream: true, meetings: [], bounces: [], rayCount: 0, launches });
+      history.set(0, { ...solo[0], levels: previous, stream: true, rising: 0, meetings: [], bounces: [], rayCount: 0, launches });
     }
     reset();
 
     function advance() {
       tick++;
       waves = waves.filter((w) => tick - w.start < period);
-      if (tick === 1 || (tick > H && (tick - H - 1) % interval === 0)) {
+      if (everyStep || tick === 1 || (tick > H && (tick - H - 1) % interval === 0)) {
         waves.push({ id: launches++, start: tick, lost: new Uint8Array(W) });
       }
       const sources = waves.map((w) => solo[tick - w.start + 1]);
       const rows = sources.map((f) => f.rows[0]);
+      const rising = sources.reduce((n, f) => n + Number(f.at <= H), 0);
       const val = masks[H - Math.min(...rows)].slice();
       const waveOf = new Uint8Array(size);
       const meetings = [], bounces = [];
       const slots = new Map();
       const exits = [];
-      const hits = rows.map(() => 0);
+      const hits = sources.map(f => collision ? 0 : f.hits[0]);
       function remove(bit) {
         // In the compact centred construction the next row creates new
         // bits. In the column construction the same bit moves or waits.
@@ -62,7 +64,9 @@ window.SalutWaves = (() => {
         const { i } = bit;
         val[i] = 0;
         const other = slots.get(i);
-        if (!other) {
+        // Without a collision rule, overlaid bits survive independently.
+        // The most recent launch determines the colour of a shared cell.
+        if (!other || !collision) {
           slots.set(i, bit);
         } else if (other.id !== bit.id) {
           slots.delete(i);
@@ -122,7 +126,7 @@ window.SalutWaves = (() => {
           continue;
         }
         const source = sources[bit.k];
-        if (Math.floor(i / W) === rows[bit.k]) hits[bit.k]++;
+        if (collision && Math.floor(i / W) === rows[bit.k]) hits[bit.k]++;
         if (source.center?.index === i) centers.push(source.center);
       }
       const f = {
@@ -135,6 +139,8 @@ window.SalutWaves = (() => {
         waveOf,
         centers,
         stream: true,
+        everyStep,
+        rising,
         meetings,
         bounces,
         launches,
@@ -147,7 +153,8 @@ window.SalutWaves = (() => {
     return {
       solo,
       interval,
-      split,
+      collision,
+      everyStep,
       levels,
       frame(n) {
         if (n <= tick && !history.has(n)) reset();
@@ -159,20 +166,21 @@ window.SalutWaves = (() => {
 
   function frame(n, state, solo) {
     const interval = Math.max(1, Math.min(64, Math.round(state.interval) || 16));
-    const split = state.collision === "split";
+    const everyStep = !!state.everyStep;
     if (
       current?.solo !== solo ||
       current.interval !== interval ||
-      current.split !== split ||
+      current.collision !== state.collision ||
+      current.everyStep !== everyStep ||
       current.levels !== state.levels
     ) {
-      current = create(solo, interval, split, state.centered, state.levels);
+      current = create(solo, interval, state.collision, state.centered, state.levels, everyStep);
     }
     return current.frame(n);
   }
   // The mixer can audition real events without rewinding the live stream.
   function examples(solo) {
-    const sample = create(solo, 16, true, false, false);
+    const sample = create(solo, 16, "split", false, false);
     const frames = { waves: solo[1] };
     for (let at = solo[0].H + 1; at <= solo.length; at++) {
       const f = sample.frame(at);

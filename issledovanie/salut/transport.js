@@ -75,7 +75,7 @@ window.mountSalutTransport = function ({ root, state, save, render, subframes })
   }
   den.parentElement.title = "Число показанных кадров на заданное число смен";
   function pair(n) {
-    if (state.collision) return [at, at + n];
+    if (SalutField.isStream(state)) return [at, at + n];
     return at === last ? [Math.max(0, at - n), at] : [at, Math.min(last, at + n)];
   }
   function stepAdjacent() {
@@ -177,9 +177,9 @@ window.mountSalutTransport = function ({ root, state, save, render, subframes })
   new ResizeObserver(syncSpeed).observe(speed);
   function sync() {
     // Keep the range stable while scrubbing backwards through a stream.
-    const limit = SalutField.lastFrame(state, state.collision && at ? Math.max(last, at) : at);
+    const limit = SalutField.lastFrame(state, SalutField.isStream(state) && at ? Math.max(last, at) : at);
     if (last !== limit) {
-      const expanding = state.collision && at > last;
+      const expanding = SalutField.isStream(state) && at > last;
       last = limit;
       slider.max = last;
       at = SalutField.wrap(at, state);
@@ -188,7 +188,7 @@ window.mountSalutTransport = function ({ root, state, save, render, subframes })
       save();
     }
     slider.value = at;
-    slider.setAttribute("aria-valuetext", "Кадр " + at + (state.collision ? "" : " из " + last));
+    slider.setAttribute("aria-valuetext", "Кадр " + at + (SalutField.isStream(state) ? "" : " из " + last));
     const x = track.offsetLeft + ui.sliderThumbX(slider.clientWidth, (100 * at) / last);
     present(x, x);
     if (document.activeElement !== input) input.value = state.step;
@@ -234,7 +234,7 @@ window.mountSalutTransport = function ({ root, state, save, render, subframes })
     manualPair = null;
     sub = 0;
     const before = at;
-    at = Math.max(0, state.collision ? n : Math.min(last, n));
+    at = Math.max(0, SalutField.isStream(state) ? n : Math.min(last, n));
     refresh(at !== before);
   }
   function step(dir) {
