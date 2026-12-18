@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.041. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.042. */
 (() => {
   "use strict";
 
@@ -1896,7 +1896,7 @@
     }
 
     // Use CSS pixels throughout: labels keep their size when the field zooms.
-    function outsideLabel(c, centers, occupied, hw, hh, width, top, bottom) {
+    function outsideLabel(c, centers, occupied, hw, hh, width, top, bottom, gap) {
       const {x,y,rx,ry}=c, left=hw+3, right=width-left;
       const minY=top+hh+2, maxY=bottom-hh-2;
       if (right<left || maxY<minY) return;
@@ -1906,10 +1906,12 @@
         py=between(py,minY,maxY);
         const dx=px-x, dy=py-y, length=Math.hypot(dx,dy);
         if (!length || length>=cost) return;
-        if (occupied.some(([a,b,w])=>Math.abs(a-px)<hw+w+4 && Math.abs(b-py)<2*hh+3)) return;
+        if (occupied.some(([a,b,w,h])=>Math.abs(a-px)<hw+w+4 && Math.abs(b-py)<hh+h+3)) return;
         if (centers.some(p=>{
-          const u=Math.max(0,Math.abs(px-p.x)-hw-3), v=Math.max(0,Math.abs(py-p.y)-hh-3);
-          return p.triangle ? u<=p.rx && v<=p.ry : u/p.rx+v/p.ry<=1;
+          const u=Math.max(0,Math.abs(px-p.x)-hw-gap), v=Math.max(0,Math.abs(py-p.y)-hh-gap);
+          if (u>p.rx || v>p.ry) return false;
+          return p.triangle ? intersectsBox(p.triangle,px-hw-gap,py-hh-gap,px+hw+gap,py+hh+gap)
+            : u/p.rx+v/p.ry<=1;
         })) return;
         // Intersect the ray with the diamond (or the actual split polygon).
         let t=1/(Math.abs(dx)/rx+Math.abs(dy)/ry);
@@ -1929,20 +1931,31 @@
         const ax=x+t*dx, ay=y+t*dy;
         if (ax<0 || ax>width || ay<top || ay>bottom) return;
         // Prefer a short straight path through the gaps between figures.
-        let score=length+.35*Math.min(Math.abs(dx),Math.abs(dy));
-        for (let d=t+4/length;d<end && score<cost;d+=6/length) {
+        const score=length+.35*Math.min(Math.abs(dx),Math.abs(dy));
+        if (score>=cost) return;
+        for (let d=t+3/length;d<end;d+=4/length) {
           const u=x+d*dx, v=y+d*dy;
-          if (occupied.some(([a,b,w])=>Math.abs(a-u)<w+2 && Math.abs(b-v)<hh+2)) score+=120;
-          if (centers.some(p=>p!==c && Math.abs(u-p.x)/p.rx+Math.abs(v-p.y)/p.ry<1)) score+=20;
+          if (occupied.some(([a,b,w,h])=>Math.abs(a-u)<w+2 && Math.abs(b-v)<h+2)) return;
+          if (centers.some(p=>{
+            if (p===c || Math.abs(u-p.x)>p.rx+2 || Math.abs(v-p.y)>p.ry+2) return false;
+            return p.triangle ? intersectsBox(p.triangle,u-2,v-2,u+2,v+2)
+              : Math.abs(u-p.x)/p.rx+Math.abs(v-p.y)/p.ry<1;
+          })) return;
         }
-        if (score<cost) {
-          best=[px,py,ax-px,ay-py,(end-t)*length];
-          cost=score;
+        best=[px,py,ax-px,ay-py,(end-t)*length];
+        cost=score;
+      }
+      // Try the sloping edges as well as the tips. The tips of large
+      // diamonds can all lie outside the viewport at high zoom.
+      const clear=gap+9;
+      for (const sx of [-1,1]) for (const sy of [-1,1]) {
+        for (const t of [.5,.25,.75,.125,.875]) {
+          tryAt(x+sx*(t*rx+hw+clear), y+sy*((1-t)*ry+hh+clear));
         }
       }
       const stepX=2*hw+6, stepY=2*hh+5;
       for (let layer=0;layer<6;layer++) {
-        const vx=rx+hw+12+layer*stepX, vy=ry+hh+12+layer*stepY;
+        const vx=rx+hw+clear+layer*stepX, vy=ry+hh+clear+layer*stepY;
         if (Math.min(vx,vy)>=cost) break;
         for (const sign of [-1,1]) {
           tryAt(x,y+sign*vy);
@@ -1965,8 +1978,17 @@
       return best;
     }
 
-    function placeSideLabels(centers, width, top, bottom) {
-      const halfHeight = snapshot.showTiles ? 16 : 7, occupied = [];
+    function placeSideLabels(centers, width, top, bottom, zoom, originX, originY) {
+      // Leave room for the square cells projecting past a diagonal edge.
+      const gap=3+zoom/2, occupied=[];
+      if (snapshot.source && sourcePosition) {
+        const w=snapshot.source.width*zoom/2, h=snapshot.source.height*zoom/2;
+        occupied.push([sourcePosition[0]*zoom-originX+w,sourcePosition[1]*zoom-originY+h,w,h]);
+      }
+      if (panel && !panel.hidden) {
+        const box=panel.getBoundingClientRect(), field=surface.getBoundingClientRect();
+        occupied.push([box.left-field.left+box.width/2,box.top-field.top+box.height/2,box.width/2,box.height/2]);
+      }
       for (const [i, label] of sideLabels.entries()) {
         const mark=orientationMarks[orientation[i]], group=snapshot.equalGroups?.[i%20];
         const same=!!group?.others.length;
@@ -1976,7 +1998,8 @@
         const details=(tagged ? "№ " : "")+pieceNumber(i)+suffix+(mark ? " "+mark[0] : "");
         const heading=tagged ? "Кадр "+number : "";
         const caption=tagged ? heading+"\n"+details : details;
-        const halfWidth=tagged ? 5+Math.ceil(Math.max(heading.length,details.length)*3.5) :
+        const halfHeight=tagged ? 16 : group ? 9 : 7;
+        const halfWidth=tagged || group ? 5+Math.ceil(Math.max(heading.length,details.length)*3.5) :
           (mark ? 16 : 9)+(i>=9 ? 4 : 0)+(cuts ? 4 : 0);
         label.toggleAttribute("data-side-frame",tagged);
         for (const node of [handles[i],label]) {
@@ -1997,15 +2020,10 @@
         if (center && center.rx>0 && center.ry>0) {
           const {x,y,rx,ry}=center;
           if (x+rx>0 && x-rx<width && y+ry>top && y-ry<bottom) {
-            // Leave a margin of artwork around an interior label.
-            const fits=tagged && halfWidth/rx+halfHeight/ry<=.83;
-            if (fits && x>=halfWidth && x<=width-halfWidth && y>=top+halfHeight && y<=bottom-halfHeight &&
-              !occupied.some(([a,b,w])=>Math.abs(a-x)<halfWidth+w+4 && Math.abs(b-y)<2*halfHeight+3))
-              spot=[x,y];
-            else spot=outsideLabel(center,centers,occupied,halfWidth,halfHeight,width,top,bottom);
+            spot=outsideLabel(center,centers,occupied,halfWidth,halfHeight,width,top,bottom,gap);
           }
         }
-        const leader=spot?.length===5;
+        const leader=!!spot;
         label.toggleAttribute("data-side-leader",leader);
         if (leader) {
           const [,,dx,dy,distance]=spot;
@@ -2018,7 +2036,7 @@
         if (spot) {
           label.style.left = spot[0] + "px";
           label.style.top = spot[1] + "px";
-          occupied.push([spot[0],spot[1],halfWidth]);
+          occupied.push([spot[0],spot[1],halfWidth,halfHeight]);
         }
       }
     }
@@ -2290,7 +2308,7 @@
       }
       if (sides) {
         root.toggleAttribute("data-side-split",!!cuts);
-        if (!snapshot.playing || snapshot.counts.length>1) placeSideLabels(centers, w, labelTop, labelBottom);
+        if (!snapshot.playing || snapshot.counts.length>1) placeSideLabels(centers, w, labelTop, labelBottom, zoom, originX/ratio, originY/ratio);
         else for (const label of sideLabels) label.hidden=true;
         const showGrid = zoom >= 5;
         axes.toggleAttribute("data-bit-grid", showGrid);
