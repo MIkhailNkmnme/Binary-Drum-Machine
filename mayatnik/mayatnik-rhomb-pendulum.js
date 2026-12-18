@@ -18697,7 +18697,11 @@
       2 * (axis - left), 2 * (right - axis)));
     // Keep the artwork beside the transport. The hit area can reach the frame
     // even when the space below the main field is taller than the artwork.
-    const playTop = sideWorkspace ? playEnd - diameter : lowerTop;
+    // A short gap under phases used to leave just the tip between the step zones.
+    // Reserve the width of the transport button all the way to the lowest phase.
+    const phases = sideWorkspace && fieldActions.parentElement === phaseActionViewport;
+    const cap = phases ? Math.min(dock.width,diameter) / 2 : 0;
+    const playTop = sideWorkspace && !phases ? playEnd - diameter : lowerTop;
     const playCenter = playEnd - diameter / 2;
     const zones = {
       back:[left, top, axis, sideEnd],
@@ -18721,7 +18725,7 @@
         : Math.min(168, width * .75, height * .8));
       let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
       if (!side) {
-        style += `;--romb-play-center:${playCenter-y}px;--romb-play-diameter:${diameter}px`;
+        style += `;--romb-play-center:${playCenter-y}px;--romb-play-diameter:${diameter}px;--romb-play-cap:${cap}px`;
       } else {
         // On the main field cut the frame out of each entire half, including
         // space above the field. Keep the free editors' side strips for panning.
@@ -18735,7 +18739,7 @@
         const limit = !diameter && !sideWorkspace ? height : bend;
         const t = clamp(field.top - y, 0, limit), b = clamp(field.bottom - y, 0, limit);
         const cut = `polygon(evenodd,${outer}px 0,${inner}px 0,${inner}px ${bend}px,
-          ${mid}px ${bend}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,
+          ${mid+(back ? -cap : cap)}px ${bend}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,
           ${mid}px 100%,${outer}px 100%,${outer}px 0,
           ${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px)`;
         // Meet at the axis, leaving the 4px visual gap only around Play.
@@ -19674,6 +19678,8 @@
 
   play.addEventListener("click", togglePlay);
   if (draftTwo) document.addEventListener("dblclick", event => {
+    // Playback buttons inside the phase scroller handle their own double-clicks.
+    if (event.target.closest("[data-romb-field-action]")) return;
     const target = event.target.closest("canvas, .romb-free-phase-handle, .romb-free-phase-scroll, .romb-phase-choice, .romb-phase-viewport");
     if (!target || !target.closest("#romb-board, #romb-phase-viewer") && target !== combinedCanvas) return;
     if (target.closest("#romb-overview, .romb-zen-watermark, #romb-hub-watermark")) return;

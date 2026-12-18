@@ -96,7 +96,7 @@
   <script defer src="rhomb-field-stack.js?v=633"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=644"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=645"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1280,7 +1280,8 @@
         var(--romb-field-action-size) var(--romb-field-action-size) no-repeat;
     }
     .romb-field-action[data-romb-field-action="play"] {
-      clip-path:polygon(50% 0,100% var(--romb-play-center),50% 100%,0 var(--romb-play-center));
+      clip-path:polygon(calc(50% - var(--romb-play-cap,0px)) 0,calc(50% + var(--romb-play-cap,0px)) 0,
+        100% var(--romb-play-center),50% 100%,0 var(--romb-play-center));
     }
     .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
       top:calc(var(--romb-zone-top) + var(--romb-zone-height) - var(--romb-play-diameter));
@@ -1289,6 +1290,10 @@
     }
     #rhomb-pendulum:has(:is(#romb-play:enabled,[data-romb-field-action="play"][aria-disabled="false"]):active) #romb-play {
       filter:brightness(1.3);
+    }
+    /* Even an enlarged step triangle must leave the Play diamond clickable. */
+    .romb-draft-two #romb-board[data-phase-field] .romb-play-cell .romb-wave-row-steps {
+      clip-path:polygon(0 0,25% 0,25% 50%,50% 100%,75% 50%,75% 0,100% 0,100% 100%,0 100%);
     }
     .romb-zen #romb-field-actions { display:none; }
     #romb-field-axis { position:fixed; inset:0; width:100vw; height:100dvh; z-index:1; pointer-events:none; }
@@ -3275,7 +3280,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=388">Инструкция</a>
+      <a href="romb-instruction.html?v=389">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
