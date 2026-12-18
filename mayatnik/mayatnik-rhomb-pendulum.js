@@ -21810,7 +21810,11 @@
     libraryShareButton.addEventListener("click", createShareLink);
   }
 
-  function mountViewMarks() {
+  function mountViewControls() {
+    const scaleLabel = exactZoomButton.querySelector("span");
+    scaleLabel.className = "gz-nm";
+    exactZoomButton.className = "gz-hx";
+    exactZoomButton.replaceChildren(scaleLabel);
     const shortcuts = byId("romb-bit-mark-shortcuts");
     for (const [button, label] of [[bitCentersButton,"Метки"], [bitGridButton,"Сетка"]]) {
       const icon = button.querySelector("span");
@@ -21824,7 +21828,7 @@
     }
     bitGridButton.disabled = !showBitCenters;
     bitGridButton.title = "Включите квадратные метки, чтобы показать сетку с шагом в четверть клетки от 16/1";
-    fieldAxisAButton.after(bitCentersButton, bitGridButton);
+    fieldAxisAButton.after(exactZoomButton, bitCentersButton, bitGridButton);
     shortcuts.remove();
   }
 
@@ -22620,7 +22624,7 @@
         }).observe(overlay);
         mobileDraft.addEventListener("change", placeDraftControls);
       } else fieldBoard.prepend(overlay);
-      if (autoBitDigits) mountViewMarks();
+      if (autoBitDigits) mountViewControls();
       else if (bitCentersButton) mountBitCenterShortcut();
       mountDraftTips();
     }
