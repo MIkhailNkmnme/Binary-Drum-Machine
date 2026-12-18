@@ -84,6 +84,7 @@
   R("corner-tips-down").title = "Повернуть две угловые фазы вершинами вниз";
   R("phase-grid").title = "Разложить четыре выборки поля в сетку 2 × 2";
   const defaults = {
+    ...SalutSound.defaults,
     duet: false,
     collision: "",
     interval: 16,
@@ -551,7 +552,7 @@
     if (R("statistics").open) statistics(f);
     canvas.setAttribute("aria-label", $("position").textContent);
     draw();
-    if (moved && audioOn) chime(f);
+    if (moved) mixer.step(f);
   }
   function statistics(f) {
     const count = [0, 0, 0];
@@ -879,49 +880,7 @@
   };
   $("about").onclick = () => modal($("help"));
 
-  let audio,
-    audioOn = false;
-  function chime(f) {
-    if (!audioOn || !f.at || document.hidden) return;
-    const now = audio.currentTime;
-    const decay = Math.max(0.04, Math.min(0.36, RhombTransport.delayAt(state.speed) * 0.0016));
-    f.rows.forEach((row, k) => {
-      if (f.stream && !f.hits[k]) return;
-      const pitch = 110 * 2 ** ((2 * (63 - row)) / 63);
-      const density = f.hits[k] / (state.centered || f.stream ? f.W : Math.ceil(f.W / f.rows.length));
-      for (const [multiple, volume] of [
-        [1, 0.035],
-        [2, 0.018 * density],
-        [3, 0.008],
-      ]) {
-        if (!volume) continue;
-        const osc = audio.createOscillator(),
-          gain = audio.createGain();
-        osc.frequency.value = pitch * multiple;
-        gain.gain.setValueAtTime(0, now);
-        gain.gain.linearRampToValueAtTime(volume / f.rows.length, now + 0.006);
-        gain.gain.exponentialRampToValueAtTime(0.00001, now + decay);
-        osc.connect(gain).connect(audio.destination);
-        osc.start(now);
-        osc.stop(now + decay);
-        osc.onended = () => {
-          osc.disconnect();
-          gain.disconnect();
-        };
-      }
-    });
-  }
-  $("sound").onclick = async () => {
-    try {
-      audio ??= new AudioContext();
-      await audio.resume();
-      audioOn = !audioOn;
-      press($("sound"), audioOn);
-      chime(SalutField.frame(transport.frame, state));
-    } catch {
-      $("sound").title = "Звук недоступен в этом браузере";
-    }
-  };
+  const mixer = SalutSound.mount({ state, save, press, player: () => transport });
   transport = mountSalutTransport({
     root,
     state,

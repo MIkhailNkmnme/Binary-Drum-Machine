@@ -37,6 +37,7 @@ for (const [step, x, y, rx, ry] of [
 ]) {
   const f = SalutWaves.frame(step, split, solo);
   assert.equal(f.rayCount, 2);
+  assert.deepEqual(f.bounces, step === 10 ? [index(2, 2)] : step === 12 ? [index(8, 6)] : []);
   assert.equal(f.val[index(x, y)], 1);
   assert.equal(f.val[index(rx, ry)], 1);
   assert.equal(f.val.filter(b => b === 1).length, 2);

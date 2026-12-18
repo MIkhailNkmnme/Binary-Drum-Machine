@@ -106,7 +106,7 @@ async function checkScale(page, dpr) {
         await test.close();
       }
     }
-    for (const suite of ["waves", "transport", "view", "field"]) {
+    for (const suite of ["sound", "waves", "transport", "view", "field"]) {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
       let errors = [];
       page.on("pageerror", (e) => {
@@ -122,7 +122,10 @@ async function checkScale(page, dpr) {
       const click = async (id) => page.locator(id).first().click();
       await page.goto(dest, { timeout: 30000 });
       await page.waitForTimeout(240);
-      if (suite === "waves") {
+      if (suite === "sound") {
+        await require("./sound.cjs")(page);
+        assert.deepEqual(errors, []);
+      } else if (suite === "waves") {
         const slider = page.locator("#romb-frame-slider");
         const go = (n) =>
           slider.evaluate((input, at) => {

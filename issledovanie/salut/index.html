@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1119">
-<title>Салют · Зеркалиус v0.011</title>
+<title>Салют · Зеркалиус v0.012</title>
 <link rel="icon" href="preview.svg?v=3" type="image/svg+xml">
 <link rel="stylesheet" href="../../_js/grozd.css">
 <link rel="stylesheet" href="../../_js/hub-rhomb-ui.css?v=002">
@@ -22,12 +22,13 @@
 <script defer src="../../mayatnik/mayatnik-rhomb-loupe.js?v=003"></script>
 <script defer src="../../mayatnik/rhomb-transport.js?v=8"></script>
 <script defer src="rhomb-ui.js?v=4"></script>
-<script defer src="waves.js?v=11"></script>
+<script defer src="waves.js?v=12"></script>
 <script defer src="field.js?v=11"></script>
 <script defer src="transport.js?v=8"></script>
 <script defer src="view.js?v=9"></script>
-<script defer src="salut.js?v=9"></script>
-<link id="sceneStyles" rel="stylesheet" href="salut.css?v=8">
+<script defer src="sound.js?v=12"></script>
+<script defer src="salut.js?v=12"></script>
+<link id="sceneStyles" rel="stylesheet" href="salut.css?v=12">
 </head>
 <body data-mi-scope="mayatnik">
 <div id="playerRhomb">
@@ -40,7 +41,7 @@
 <div id="menu">
   <h1 class="romb-draft-name">
     <a class="romb-draft-hub" href="../../index.html" title="Открыть Хаб" aria-label="Хаб"><span>⌂</span></a>
-    <button class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Салют <small>0.011</small></span></button>
+    <button class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Салют <small>0.012</small></span></button>
   </h1>
   <button id="collapse" class="gz-hx" aria-label="Группы" title="Показать или скрыть группы"><span>☰</span></button>
   <div id="romb-controls" class="romb-controls">
@@ -58,12 +59,28 @@
       <label class="gz-hx" title="Цвет встречной волны"><span class="gz-ic">≈</span><span class="gz-nm">Цвет 2</span><input type="color" id="other" aria-label="Цвет второй волны"></label>
       <button class="gz-hx" id="fit" title="Вписать всё поле в окно"><span class="gz-ic">⛶</span><span class="gz-nm">Вписать</span></button>
       <button class="gz-hx" id="sound" title="Звук из битов"><span class="gz-ic">♫</span><span class="gz-nm">Звук</span></button>
+      <button class="gz-hx" id="open-mixer" aria-haspopup="dialog" aria-controls="mixer" title="Настроить громкость волн, столкновений и отскоков"><span class="gz-ic">≋</span><span class="gz-nm">Микшер</span></button>
       <button class="gz-hx" id="expand" title="Полный экран · F"><span class="gz-ic">⛶</span><span class="gz-nm">Экран</span></button>
       <button class="gz-hx" id="about" title="Как устроен Салют"><span class="gz-ic">?</span><span class="gz-nm">Справка</span></button>
       <a class="gz-hx" href="../../player.html" title="Обратно в плеер"><span class="gz-ic">‹</span><span class="gz-nm">Плеер</span></a>
     </div>
   </div>
 </div>
+<dialog id="mixer" data-user-label aria-labelledby="mixer-title">
+  <form method="dialog"><button class="gz-hx" aria-label="Закрыть микшер"><span>×</span></button></form>
+  <h2 id="mixer-title">Микшер <span id="mix-frame"></span></h2>
+  <div class="mix-actions">
+    <button class="gz-hx" id="mix-power"><span>♫ Звук</span></button>
+    <button class="gz-hx" id="mix-play"><span>▶ Пуск</span></button>
+  </div>
+  <div id="mix-tracks"></div>
+  <div class="mix-actions">
+    <button class="gz-hx" id="mix-all" title="Включить все три дорожки"><span>Все три</span></button>
+    <button class="gz-hx" id="mix-reset" title="Вернуть исходное звучание волн"><span>↺ Исходный</span></button>
+  </div>
+  <p>Нажмите название дорожки для включения. «Соло» оставляет одну дорожку, «Проба» даёт послушать её на паузе.</p>
+  <p id="mix-note" role="status"></p>
+</dialog>
 <dialog id="help" aria-labelledby="title">
   <form method="dialog"><button class="gz-hx" aria-label="Закрыть">×</button></form>
   <h2 id="title">Салют Серпинского</h2>
@@ -76,6 +93,7 @@
   <p>«1 + 1 → 0» и «Диагонали» включают непрерывный запуск волн. Первая поднимается одна. Вторая стартует на шаге 65. Дальше новая волна идёт каждые 16 шагов. Поле «Через» меняет этот интервал. Повторное нажатие выбранной кнопки возвращает предыдущий режим.</p>
   <p>В одной клетке две единицы разных волн гасят друг друга. В режиме «Диагонали» по сторонам от встречи рождаются единицы, только если там есть пустоты внутри треугольника. Левая идёт влево вверх, правая вправо вниз. От наклонных сторон и основания треугольника они отскакивают внутрь. На месте встречи остаётся 0. Ноль занимает клетку, даже если слит с фоном.</p>
   <p>Число волн и встреч видно над полем. Счётчик сбрасывается на шаге 0. В статистике видны общее число запусков и количество единиц на диагоналях.</p>
+  <p>«Звук» включает озвучку. В «Микшере» можно отдельно слушать волны, столкновения и отскоки. Для всех трёх дорожек включите «Пустоты» и «Диагонали». Столкновения начинаются после первого подъёма. «Исходный» возвращает звук волн.</p>
   <p>Пуск и пауза — центральный ромб или пробел. Стрелки листают на заданный шаг. Потяните номер кадра над надписью для перемотки. Жёлтый ромб меняет размер шага, ползунок рядом — скорость. Два соседних кадра можно чередовать вручную или автоматически. Сброс возвращает шаг 0. В конце шкалы скорости сначала включается ход в темпе экрана. Ещё одна протяжка вправо включает четыре шага за кадр экрана.</p>
   <p>Молния меняет фазу стробоскопа и открывает выбор каналов. ЧБ меняет базовые цвета, Цвет инвертирует раскраску. Авто переключает их с заданной частотой по кадрам. По умолчанию стробоскоп выключен.</p>
   <p>Колесо меняет масштаб. Перетаскивание двигает поле. Двойной щелчок запускает или останавливает движение. L — лупа, F — полный экран, H — спрятать панели, Esc — выйти. Нажатие на чистое поле возвращает кнопки.</p>

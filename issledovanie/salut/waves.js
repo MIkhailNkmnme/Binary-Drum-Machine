@@ -35,7 +35,7 @@ window.SalutWaves = (() => {
       rays = [];
       history.clear();
       previous = levels ? MayatnikRhombAreaFill.voidLevels(solo[0]) : null;
-      history.set(0, { ...solo[0], levels: previous, stream: true, meetings: [], rayCount: 0, launches });
+      history.set(0, { ...solo[0], levels: previous, stream: true, meetings: [], bounces: [], rayCount: 0, launches });
     }
     reset();
 
@@ -49,7 +49,7 @@ window.SalutWaves = (() => {
       const rows = sources.map((f) => f.rows[0]);
       const val = masks[H - Math.min(...rows)].slice();
       const waveOf = new Uint8Array(size);
-      const meetings = [];
+      const meetings = [], bounces = [];
       const slots = new Map();
       const exits = [];
       const hits = rows.map(() => 0);
@@ -86,11 +86,14 @@ window.SalutWaves = (() => {
           y = Math.floor(bit.i / W);
         // Bounce off the base first. At a sloping side an incoming
         // diagonal reverses back into the triangle on this same tick.
+        const dx = bit.dx, dy = bit.dy;
         if (y + bit.dy >= H) bit.dy = -1;
         if (!inside(x + bit.dx, y + bit.dy)) {
           bit.dx *= -1;
           if (y < H - 1) bit.dy = 1;
         }
+        // A corner can turn both axes but is still one impact.
+        if (dx !== bit.dx || dy !== bit.dy) bounces.push(bit.i);
         bit.i += bit.dy * W + bit.dx;
         enter(bit);
       }
@@ -133,6 +136,7 @@ window.SalutWaves = (() => {
         centers,
         stream: true,
         meetings,
+        bounces,
         launches,
         rayCount: rays.length,
       };
@@ -166,5 +170,17 @@ window.SalutWaves = (() => {
     }
     return current.frame(n);
   }
-  return { frame };
+  // The mixer can audition real events without rewinding the live stream.
+  function examples(solo) {
+    const sample = create(solo, 16, true, false, false);
+    const frames = { waves: solo[1] };
+    for (let at = solo[0].H + 1; at <= solo.length; at++) {
+      const f = sample.frame(at);
+      if (f.meetings.length) frames.meetings ??= f;
+      if (f.bounces.length) frames.bounces ??= f;
+      if (frames.bounces && frames.meetings) break;
+    }
+    return frames;
+  }
+  return { frame, examples };
 })();
