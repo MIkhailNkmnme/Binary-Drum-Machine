@@ -440,7 +440,8 @@ window.RhombTransport = (() => {
         handset.append(button);
       }
     } else brandRight.append(loopMenu);
-    brandRight.append(byId("romb-reset"), frameLabel);
+    (handset ? brandLeft : brandRight).append(byId("romb-reset"));
+    brandRight.append(frameLabel);
     if (branded) brandLeft.append(mountStrobeShortcuts());
     brandLeft.append(frameControl, brandName);
     brandAnchor.append(brandLeft, playCell, brandRight);
