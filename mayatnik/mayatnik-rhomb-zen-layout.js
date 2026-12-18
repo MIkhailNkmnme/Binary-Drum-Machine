@@ -41,6 +41,15 @@
     function syncLayout() {
       if (grid.hidden || drag?.active) return;
       const box = geometry();
+      // Старые координаты заданы от левого верхнего угла обычного окна.
+      // Привязываем крайние группы к ближайшему краю до первого входа в Дзен.
+      if (groupsOnly && !inFlow() && !positions.edgeAnchors && box.width && box.height) {
+        for (const [id,cells] of Object.entries(positions)) {
+          if (id.startsWith("group-") && Array.isArray(cells) && cells.length===2 && cells.every(Number.isInteger))
+            positions[id]=anchored(cells,box);
+        }
+        positions.edgeAnchors=true;
+      }
       for (const [id, element] of items) {
         if (inFlow()) {
           if (element.classList.contains(positioned)) element.classList.remove(positioned);
@@ -177,11 +186,26 @@
       return cells;
     }
 
+    function gridCounts(box) {
+      const last=gridCell(Infinity,Infinity,box,{width:box.cellWidth,height:box.cellHeight});
+      return last.map(index=>index+1);
+    }
+    function anchored(cells,box) {
+      if (!groupsOnly) return cells;
+      const counts=gridCounts(box);
+      return cells.map((cell,axis)=>{
+        const n=counts[axis];
+        return cell>=n/2 && cell<n && n-cell<=(axis ? 5 : 6) ? cell-n : cell;
+      });
+    }
     function restore(element, id, box) {
       const cells = positions[id];
       if (!Array.isArray(cells) || cells.length !== 2 || !cells.every(Number.isInteger)) return;
       const rect = itemRect(element);
-      if (rect.width && rect.height) position(element, ...cells, box, rect);
+      if (!rect.width || !rect.height) return;
+      const counts=groupsOnly && gridCounts(box);
+      const target=groupsOnly ? cells.map((cell,i)=>cell<0 ? counts[i]+cell : cell) : cells;
+      position(element, ...target, box, rect);
     }
 
     function findHandle(target) {
@@ -298,7 +322,7 @@
           const target=drag.target;
           target.element.removeAttribute("data-romb-dock-target");
           if (target.anchor) {
-            positions[target.id]=target.anchor;
+            positions[target.id]=anchored(target.anchor,drag.box);
             observer.observe(target.element);
           }
         }
@@ -309,7 +333,7 @@
       delete grid.dataset.dragging;
       if (grid.hasPointerCapture(pointer)) grid.releasePointerCapture(pointer);
       if (commit) {
-        positions[id] = cells;
+        positions[id] = anchored(cells,geometry());
         observer.observe(element);
         save();
       } else if (positions[id]) restore(element, id, geometry());
@@ -418,7 +442,7 @@
         const col = Math.round((rect.left - box.left) / box.column);
         const row = Math.round((rect.top + (draftControls?.scrollTop || 0) - box.top) / box.row);
         lift(element);
-        positions[id] = position(element, col + dx, row + dy, box, rect);
+        positions[id] = anchored(position(element, col + dx, row + dy, box, rect),box);
         observer.observe(element);
       }
       event.preventDefault();

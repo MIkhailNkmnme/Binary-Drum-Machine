@@ -53,8 +53,8 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=600"></script>
-  <script defer src="mayatnik-rhomb-zen-layout.js?v=103"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=602"></script>
+  <script defer src="mayatnik-rhomb-zen-layout.js?v=602"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
@@ -93,7 +93,7 @@
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
   <script defer src="rhomb-field-stack.js?v=601"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=601"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=602"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -231,11 +231,13 @@
     .romb-draft-reload:focus-visible { outline:1px solid #c3eaf0; outline-offset:-1px; }
     .romb-draft-caption { display:flex; flex:none; align-items:baseline; gap:4px; pointer-events:none; }
     .romb-draft-name small { color:#ffd166; font:600 13px/1.1 Consolas,monospace; }
-    #rhomb-pendulum:not(.romb-zen) .romb-draft-controls > #romb-controls {
+    #rhomb-pendulum .romb-draft-controls > #romb-controls {
       box-sizing:border-box; width:100%; height:100%; margin:0; padding:0;
       justify-content:space-between; overflow:auto;
     }
     .romb-draft-controls > #romb-controls > [data-romb-group] { pointer-events:auto; }
+    .romb-draft-controls[hidden] { display:none!important; }
+    .romb-draft-two .romb-zen-grid > :is(.romb-zen-motion,.romb-zen-display):empty { display:none; }
     .romb-draft-controls .romb-tab-grid { align-content:start; }
     .romb-draft-controls [data-romb-dock-target] { filter:drop-shadow(0 2px 1px #aaff71); }
     .romb-draft-two :is(#romb-controls :is(button, summary), .hubRombGrid :is(.hubRgCell, .hubRgStub)) { touch-action:var(--romb-touch-drag, none); }
@@ -386,6 +388,9 @@
         position:absolute !important;top:100%;left:0;width:120px;max-height:calc(100dvh - 100px)
       }
       #romb-board[data-romb-stack] .romb-draft-controls .romb-control-group:is(:hover,:has(:focus-visible, [open])) {z-index:45}
+      #romb-board:is([data-romb-stack],[data-manual-film]) .romb-draft-controls:not([data-romb-draft-flow]) .romb-control-group[data-romb-draft-open-up] > .romb-group-panel {
+        top:auto; bottom:100%;
+      }
     }
     #romb-variant-dialog {
       box-sizing: border-box; width: calc(100% - 24px); height: calc(100% - 24px);

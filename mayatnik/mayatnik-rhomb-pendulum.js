@@ -1199,7 +1199,7 @@
   let nextPaintAt = 0;
   let dirty = false;
   let fieldError = "";
-  let zen = false, leaveZen;
+  let zen = false, leaveZen, placeDraftControls;
   let delay = 115;
 
   function stepCount() {
@@ -18525,6 +18525,9 @@
     function place(holder, ...elements) {
       for (const element of elements) {
         if (!element) continue;
+        // В Черновике 2 обычная сетка остаётся на доске и в полноэкранном
+        // режиме. Те же заголовки управляют раскрытием, стыками и позицией.
+        if (normalGrid?.contains(element) && element.hasAttribute("data-romb-group")) continue;
         const marker = document.createComment("romb-zen-home");
         element.before(marker);
         placements.push({element, holder, marker});
@@ -18560,13 +18563,14 @@
         ? Math.max(0,-comparison.getBoundingClientRect().top) : null;
       layout?.cancel();
       normalLayout?.cancel();
-      normalGrid?.toggleAttribute("hidden", active);
+      normalGrid?.toggleAttribute("hidden", next === 2);
       mode = next;
       zen = active;
       delete fieldStage.dataset.scrollSide;
       root.classList.toggle("romb-zen", active);
       root.classList.toggle("romb-zen-controls", next === 1);
       document.documentElement.classList.toggle("romb-zen-open", active);
+      if (mobileDraft?.matches && active !== wasActive) placeDraftControls?.();
       if (next === 2) {
         for (const picker of root.querySelectorAll(".romb-side-panel .romb-route-picker[open]")) picker.open = false;
       }
@@ -21833,14 +21837,14 @@
         fieldJump.textContent = "Поле";
         fieldJump.addEventListener("click", () => fieldBoard.scrollIntoView({block:"start", behavior:"instant"}));
         title.after(fieldJump);
-        function placeDraftControls() {
-          const inFlow = mobileDraft.matches;
+        placeDraftControls = () => {
+          const inFlow = mobileDraft.matches && !zen;
           overlay.toggleAttribute("data-romb-draft-flow", inFlow);
           root.classList.toggle("romb-draft-mobile", inFlow);
           if (inFlow) fieldBoard.before(overlay);
           else fieldBoard.prepend(overlay);
           redraw();
-        }
+        };
         placeDraftControls();
         mobileDraft.addEventListener("change", placeDraftControls);
       } else fieldBoard.prepend(overlay);

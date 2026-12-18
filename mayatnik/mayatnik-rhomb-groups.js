@@ -1,8 +1,20 @@
 (() => {
   "use strict";
-  /* Group layout v0.102. */
+  /* Group layout v0.602. */
 
   const layoutVersion = 3;
+  // Черновик 2. Столбец, строка заголовка, раскрытие. Отрицательные
+  // координаты отсчитываются от правого и нижнего краёв окна.
+  const draftHome = new Map([
+    ["paint", [0, 1, true]], ["edge", [1, 1, true]],
+    ["thinning", [-6, 0, false]], ["horizontal", [-5, 0, true]],
+    ["vertical", [-4, 0, true]], ["pendulum-route", [-3, 0, true]],
+    ["size", [-2, 0, true]], ["assemblies", [-1, 0, true]],
+    ["boundaries", [0, -1, false]], ["view", [-3, -1, true]],
+    ["animatrix", [-2, -1, true]], ["book", [-1, -1, false]],
+    ["fractal", [-1, -2, false]], ["axis-search", [-1, -3, false]],
+    ["simple-ink", [-1, -4, false]], ["pigment", [-1, -5, false]]
+  ]);
   const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
 
   function mount(groups, key, {tabGrid = false, startCollapsed = false, reorderTabs = true, flowTabs = false} = {}) {
@@ -28,15 +40,16 @@
       order.splice(order.indexOf("thinning"), 1);
       order.splice(order.indexOf("view") + 1, 0, "thinning");
     }
-    // Keep the standalone layout migration that initially opens every group.
-    if (!startCollapsed && stored?.version !== layoutVersion) {
+    const draft = key === "romb-groups-draft-two" && tabGrid;
+    // Сохранённые изменения владельца важнее начальной раскладки.
+    if (!draft && !startCollapsed && stored?.version !== layoutVersion) {
       shut.clear();
       for (const id of byId.keys()) pinned.add(id);
     }
     for (const id of byId.keys()) {
       if (savedOrder.has(id)) continue;
       pinned.add(id);
-      if (startCollapsed) shut.add(id);
+      if (startCollapsed || (draft && !draftHome.get(id)?.[2])) shut.add(id);
     }
     let active = byId.has(stored?.active) ? stored.active : null;
     let dragged;
@@ -211,13 +224,13 @@
 
     if (grid) {
       const byGroup = new Map(entries.map(entry => [entry.group, entry]));
-      if (!flowTabs) mountPackedTabs(grid, byGroup, reorderTabs);
+      if (!flowTabs) mountPackedTabs(grid, byGroup, reorderTabs, draft);
       if (reorderTabs) bindTabReordering(grid, byGroup, moveToTab);
     }
     sync();
   }
 
-  function mountPackedTabs(grid, byGroup, reorderTabs) {
+  function mountPackedTabs(grid, byGroup, reorderTabs, draft) {
     let layoutFrame = 0;
     function compact() {
       layoutFrame = 0;
@@ -230,6 +243,8 @@
       const columns = Math.max(1, Math.floor((available + gap) / (trackWidth + gap)));
       grid.style.gridTemplateColumns = `repeat(${columns}, ${trackWidth}px)`;
       const desktop = grid.closest(".romb-draft-controls:not([data-romb-draft-flow])");
+      const useHome = draft && desktop && columns >= 8;
+      const floating = desktop?.closest("[data-romb-stack],[data-manual-film]");
       const slots = Array.from({length:columns}, () => []);
       const title = desktop?.querySelector(":scope > .romb-draft-name");
       if (title) slots[0].push({top:0, end:Math.ceil(title.getBoundingClientRect().height)});
@@ -282,7 +297,8 @@
         const height = Math.ceil(group.getBoundingClientRect().height);
         if (!height) continue;
         const manual = !!desktop && group.classList.contains("romb-draft-positioned");
-        visible.push({group, height, manual});
+        const home = useHome && !manual && draftHome.get(group.dataset.rombGroup);
+        visible.push({group, height, manual, home});
       }
       // A docked column occupies one interval. Its children keep their own
       // saved anchors for layouts where the upper group is hidden.
@@ -306,17 +322,30 @@
         }
         columnsToPlace.push({...first,stack,height});
       }
-      columnsToPlace.sort((a,b)=>Number(b.manual)-Number(a.manual));
-      for (const {group, height, manual, stack} of columnsToPlace) {
+      const priority = item => item.manual ? 2 : item.home ? 1 : 0;
+      columnsToPlace.sort((a,b)=>priority(b)-priority(a));
+      for (const {group, height, manual, home, stack} of columnsToPlace) {
         let column = 0, top;
-        if (manual) {
-          column = Math.min(columns - 1, Number(group.dataset.rombDraftColumn));
+        if (manual || home) {
+          const col = manual ? Number(group.dataset.rombDraftColumn) : home[0];
+          column = col < 0 ? columns + col : Math.min(columns - 1, col);
           const header = group.querySelector(".zgh-head").offsetHeight;
-          const anchor = Number(group.dataset.rombDraftTop);
-          const up = stack.length===1 && anchor + height > grid.clientHeight && anchor > (grid.clientHeight - header) / 2;
+          const anchor = manual ? Number(group.dataset.rombDraftTop)
+            : (home[1] < 0 ? grid.clientHeight : 0) + home[1]*header;
+          const up = stack.length===1 && (home ? home[1]<0 :
+            (floating || anchor + height > grid.clientHeight) && anchor > (grid.clientHeight - header) / 2);
           group.toggleAttribute("data-romb-draft-open-up", up);
           const desired = stack.length>1 ? Math.min(anchor,Math.max(0,grid.clientHeight-height)) : anchor;
-          top = freeTop(column, up ? Math.max(0, anchor + header - height) : desired, height);
+          const start = Math.max(0, up ? anchor + header - height : desired);
+          top = freeTop(column, start, height);
+          // На низком экране занимаем ближайшую свободную колонку у того же края.
+          if (home && top + height > grid.clientHeight) {
+            const step = col < 0 ? -1 : 1;
+            for (let c=column+step; c>=0 && c<columns; c+=step) {
+              const y = freeTop(c,start,height);
+              if (y+height <= grid.clientHeight) { column=c; top=y; break; }
+            }
+          }
         } else {
           group.removeAttribute("data-romb-draft-open-up");
           top = freeTop(0, 0, height);
