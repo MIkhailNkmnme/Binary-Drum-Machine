@@ -1,71 +1,6 @@
 /* Дополнительные поля РомбоМаятника 2. Ведущий пульт один. */
 window.RhombFieldStack=(()=>{
   "use strict";
-  function draggable(toggle,pad) {
-    const box=document.createElement("div");
-    box.id="romb-handset";
-    box.style.cssText="display:grid;width:120px;gap:2px;touch-action:none;user-select:none;cursor:grab";
-    toggle.before(box);
-    box.append(toggle,pad);
-    let drag, moved=false;
-    const place=(x,y)=>{
-      const rect=box.getBoundingClientRect();
-      box.style.left=Math.max(0,Math.min(x,innerWidth-rect.width))+"px";
-      box.style.top=Math.max(0,Math.min(y,innerHeight-rect.height))+"px";
-    };
-    function dock() {
-      if (!box.hasAttribute("popover")) return;
-      if (box.matches(":popover-open")) box.hidePopover();
-      box.removeAttribute("popover");
-      for (const name of ["position","inset","left","top","margin","padding","border","background","box-shadow","color"])
-        box.style.removeProperty(name);
-    }
-    box.addEventListener("pointerdown",e=>{
-      moved=false;
-      if (e.button!==0 || !e.isPrimary || pad.hidden || e.target.closest("input,select,label")) return;
-      const r=box.getBoundingClientRect();
-      drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left,top:r.top};
-      e.stopPropagation();
-    },true);
-    document.addEventListener("pointermove",e=>{
-      if (!drag || drag.id!==e.pointerId) return;
-      const x=e.clientX-drag.x,y=e.clientY-drag.y;
-      if (!moved && Math.hypot(x,y)<5) return;
-      if (!moved) {
-        moved=true;
-        if (!box.hasAttribute("popover")) {
-          box.setAttribute("popover","manual");
-          Object.assign(box.style,{position:"fixed",inset:"auto",margin:"0",padding:"0",border:"0",
-            background:"#0a111a",boxShadow:"0 0 0 3px #0a111a,0 5px 20px #0009",color:"#d9efff"});
-          box.showPopover();
-        }
-        box.setPointerCapture(e.pointerId);
-        box.style.cursor="grabbing";
-      }
-      e.preventDefault();
-      e.stopPropagation();
-      place(drag.left+x,drag.top+y);
-    },true);
-    const finish=e=>{
-      if (!drag || (e.pointerId!==undefined && e.pointerId!==drag.id)) return;
-      drag=null;
-      box.style.cursor="grab";
-    };
-    document.addEventListener("pointerup",finish,true);
-    document.addEventListener("pointercancel",finish,true);
-    window.addEventListener("blur",finish);
-    box.addEventListener("click",e=>{
-      if (moved && e.detail) { e.stopImmediatePropagation();e.preventDefault();moved=false; }
-    },true);
-    window.addEventListener("resize",()=>{
-      if (box.matches(":popover-open")) {
-        const r=box.getBoundingClientRect();
-        place(r.left,r.top);
-      }
-    });
-    new MutationObserver(()=>{if (pad.hidden) dock();}).observe(pad,{attributes:true,attributeFilter:["hidden"]});
-  }
-
   // Кадр, камера, пуск и шаг общие. Их изменение не создаёт вариант.
   const transport=new Set(["step","speed","showOverview","showStatistics","gifRange","gifCrop",
     "coinGifCrop","gifFullCycle","videoGuides","axisSearch","sequenceSearch","contourPaletteOpen",
@@ -520,5 +455,5 @@ window.RhombFieldStack=(()=>{
     return {sync,changed,camera,get active(){return rows.length>0;},
       waiting:()=>rows.some(r=>!r.error && (!r.player || r.player.state.busy || r.player.state.target!=null))};
   }
-  return {draggable,mount};
+  return {mount};
 })();

@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.632</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.633</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="../_js/hub-romb-grid.css?v=272">
   <script defer src="../_js/hub-romb-grid.js?v=339" data-draft-two></script>
   <script defer src="../_js/hub-button-text.js?v=504"></script>
-  <script defer src="mayatnik-core.js?v=1111"></script>
+  <script defer src="mayatnik-core.js?v=1112"></script>
   <script defer src="mayatnik-edge-flow.js"></script>
   <script defer src="mayatnik-rhomb-four.js?v=2"></script>
   <script defer src="mayatnik-gif.js?v=077"></script>
@@ -48,12 +48,12 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=030"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=031"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=014"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=604"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=633"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=602"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
@@ -61,7 +61,7 @@
   <script defer src="mayatnik-rhomb-frame-library.js?v=005"></script>
   <script defer src="mayatnik-rhomb-link-library.js?v=001"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-four-pendulums.js?v=006"></script>
+  <script defer src="mayatnik-rhomb-four-pendulums.js?v=007"></script>
   <script defer src="mayatnik-rhomb-video-presets.js?v=027"></script>
   <script defer src="mayatnik-rhomb-preset-previews.js?v=020"></script>
   <script defer src="mayatnik-animatrix-xoroorius.js?v=965"></script>
@@ -83,10 +83,10 @@
   <script defer src="mayatnik-rhomb-view-turn.js?v=002"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
-  <script defer src="mayatnik-rhomb-builder.js?v=21"></script>
+  <script defer src="mayatnik-rhomb-builder.js?v=22"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
   <script defer src="rhomb-transport.js?v=1"></script>
-  <script defer src="rhomb-ink-lab.js?v=589"></script>
+  <script defer src="rhomb-ink-lab.js?v=633"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=605"></script>
   <link rel="stylesheet" href="rhomb-field-stack.css?v=600">
@@ -94,10 +94,10 @@
   <script defer src="rhomb-manual-film.js?v=597"></script>
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
-  <script defer src="rhomb-field-stack.js?v=605"></script>
+  <script defer src="rhomb-field-stack.js?v=633"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=632"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=633"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -380,7 +380,8 @@
     #romb-board > .romb-stack-remove:not([hidden]) {
       top:calc(var(--stack-head,0px) + var(--stack-top) + var(--stack-row)/2);
     }
-    #romb-handset:popover-open {visibility:visible!important;pointer-events:auto}
+    [data-romb-group="manual"] .zgh-head .zgh-title {font-size:10px!important;letter-spacing:0}
+    #romb-handset {display:grid; width:120px; gap:2px; user-select:none}
     #romb-handset button:disabled {pointer-events:none}
     #romb-handset:has(#romb-manual-record[aria-pressed="true"]) #romb-manual-record {color:#ffc269}
     @media (hover:hover) {
@@ -1363,10 +1364,38 @@
     #romb-sequence-journal-list {
       font-size:11px; line-height:1.35; overflow-wrap:anywhere;
     }
-    #romb-sequence-journal-list:has(tbody > tr:nth-child(161)) {
-      max-height:calc(161 * (1.35em + 2px)); overflow:auto; scrollbar-width:none;
+    .romb-search-popup body, .romb-search-popup #rhomb-pendulum {
+      display:block; margin:0; padding:0; height:100vh; height:100dvh; overflow:hidden; background:#0b1923; color:#e1f2ec;
     }
-    #romb-sequence-journal-list::-webkit-scrollbar { display:none; }
+    #romb-search-fallback {
+      position:fixed; inset:0; margin:auto; padding:0; z-index:100;
+      width:min(960px,96vw); height:min(720px,94dvh); max-height:none; max-width:none;
+      background:#0b1923; border:1px solid #526979; color:var(--text); box-shadow:0 8px 30px #0009;
+    }
+    #romb-search-window {
+      box-sizing:border-box; height:100%; display:grid; grid-template-columns:144px minmax(0,1fr);
+      grid-template-rows:minmax(0,1fr); gap:6px; padding:6px; --gz-w:120px; --gz-h:24px; --gz-n:12px;
+    }
+    #romb-search-window #romb-sequence-controls {
+      display:flex; flex-direction:column; flex-wrap:nowrap; align-items:center; align-content:normal;
+      padding:4px; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain;
+    }
+    #romb-search-window #romb-sequence-controls > * { flex:none; }
+    #romb-search-window #romb-sequence-controls::before, #romb-search-window .romb-group-title { display:none; }
+    #romb-search-window #romb-sequence-status { width:120px; margin-block:6px; }
+    #romb-search-window #romb-sequence-journal {
+      display:flex; flex-direction:column; width:100%; margin:0; min-height:0; padding:8px;
+    }
+    #romb-search-window #romb-sequence-journal-list {
+      overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; min-height:0; flex:1;
+    }
+    @media (max-width:560px) {
+      #romb-search-window { grid-template-columns:100%; grid-template-rows:minmax(0,40%) minmax(0,1fr); }
+      #romb-search-window #romb-sequence-controls {
+        flex-flow:row wrap; justify-content:center; align-content:start; gap:2px 6px;
+      }
+      #romb-search-window #romb-sequence-status { width:100%; }
+    }
     #romb-sequence-journal :is(th, td, td a, #romb-sequence-journal-summary, #romb-sequence-journal-status) {
       font-family:Consolas,"Cascadia Mono","Courier New",monospace!important;
       font-variant-numeric:tabular-nums; font-variant-ligatures:none;
@@ -1374,7 +1403,7 @@
     #romb-sequence-journal-list table { width:100%; border-collapse:separate; border-spacing:0; }
     #romb-sequence-journal-list :is(th,td) { padding:1px 4px; border:0; text-align:left; vertical-align:top; }
     #romb-sequence-journal-list th { color:#d8beb0; background:#251d19; white-space:nowrap; }
-    #romb-sequence-journal-list:has(tbody > tr:nth-child(161)) th { position:sticky; top:0; }
+    #romb-sequence-journal-list th { position:sticky; top:0; }
     #romb-sequence-journal-list td:is(:first-child,:nth-child(3)) { white-space:nowrap; }
     #romb-sequence-journal-list td:nth-child(2) { width:100%; }
     #romb-sequence-journal-list td:nth-child(4) { min-width:9ch; }
@@ -2256,13 +2285,13 @@
       width:100%; min-width:0; max-width:100%;
     }
     #romb-board[data-phase-editor] #romb-free-phases { width:100%; min-width:0; }
-    #romb-free-phases { position:relative; padding-top:24px; }
+    #romb-free-phases { position:relative; }
     #romb-free-phases .romb-free-phase-scroll {
-      position:relative; height:calc(100dvh - var(--romb-bottom-space,42px) - 24px); border:0;
+      position:relative; height:100vh; height:100dvh; border:0;
     }
     #romb-free-phases .romb-free-phase-surface { background:none; }
     #romb-free-phases .phase-desk {
-      position:absolute; bottom:8px; left:8px; margin:0; pointer-events:none; cursor:default;
+      position:absolute; bottom:calc(var(--romb-bottom-space,42px) + 8px); left:8px; margin:0; pointer-events:none; cursor:default;
       max-width:calc(100% - 16px); font:11px/16px monospace;
     }
     /* Only the artwork is drawn into the canvas. All other surface children are editing guides. */
@@ -3272,7 +3301,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.632</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.633</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
