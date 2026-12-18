@@ -9,13 +9,24 @@ const root=process.argv[2] || require('node:url').pathToFileURL(process.cwd()+'/
   await page.goto(new URL('issledovanie/romb-down-256/phase-split/index.html#experiment',root).href,{waitUntil:'domcontentloaded'});
   const q=id=>page.locator('#'+id);
   await page.locator('#steps tr').first().waitFor();
-  assert.match(await q('trace').innerText(),/№10 .*III · II · I/);
+  assert.match(await q('trace').innerText(),/№10 .*III · II$/);
   for(const width of [1500,390]) {
     await page.setViewportSize({width,height:920});
     for(let k=0;k<=3;k++) {
       await q('stages').locator('button').nth(k).click();
       const stats=await page.evaluate(k=>{
         const grid=document.querySelector('#cells'),tiles=grid.querySelectorAll('.tile'),box=grid.getBoundingClientRect();
+        if(k>=2) {
+          const families=grid.querySelectorAll('.family');
+          if(families.length!==4)throw Error('Expected 4 parents');
+          for(const node of grid.querySelectorAll('.cluster,.leaves')){
+            const parent=[...node.children].find(el=>el.classList.contains('tile'));
+            const ids=el=>[...el.querySelectorAll('button')].map(b=>+b.textContent).sort((a,b)=>a-b);
+            const children=[...node.children].filter(el=>el!==parent).flatMap(el=>ids(el.classList.contains('tile')?el:el.querySelector('.tile'))).sort((a,b)=>a-b);
+            assertSame(ids(parent),children);
+          }
+          function assertSame(a,b){if(a.join()!=b.join())throw Error('Child belongs to different parent');}
+        }
         const hits=new Array(64).fill(0),occupied=new Set();
         for(const tile of tiles){
           const level=Number(tile.dataset.level),n=8>>level,stride=1<<level;

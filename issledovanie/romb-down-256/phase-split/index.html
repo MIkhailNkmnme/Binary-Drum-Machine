@@ -41,23 +41,39 @@ output{display:block;min-height:52px}
 #experiment h2{margin-bottom:18px}
 #experiment .demo-line{margin:14px 0;font:600 14px/1.5 monospace;color:var(--dim)}
 #trace{min-height:0}
-#cells{display:grid;margin:0 auto;grid-template-columns:repeat(24,1fr);grid-template-rows:repeat(12,1fr);aspect-ratio:2;container-type:inline-size}
-#cells .tile{display:grid;grid-column:var(--x)/span var(--n);grid-row:var(--y)/span var(--n);grid-template-columns:repeat(var(--n),1fr);grid-template-rows:repeat(var(--n),1fr);gap:1px;min-width:0;min-height:0;margin:.55cqw}
-#cells .tile[data-level="3"]{margin:.28cqw}
-#cells .tile[data-level="0"]{outline:1px solid #bbd3de;outline-offset:3px;margin:.78cqw}
-#cells .tile.route:not([data-level="3"]){outline:2px solid var(--b);outline-offset:2px}
-#cells:not(.around){display:grid;grid-template:1fr/1fr;max-width:400px;aspect-ratio:1}
-#cells:not(.around) .tile{grid-area:1/1;gap:2px}
-#cells:not(.around) button{font-size:clamp(12px,4cqw,17px)}
+#cells{display:grid;margin:0 auto;container-type:inline-size}
+#cells.around{grid-template-columns:1fr .94fr 1fr;grid-template-areas:"q1 base q2" "q3 base q4";gap:18px 26px;align-items:center}
+#cells .tile{display:grid;grid-template-columns:repeat(var(--n),1fr);grid-template-rows:repeat(var(--n),1fr);gap:1px;aspect-ratio:1;min-width:0;width:100%}
+#cells .base{grid-area:base;min-width:0}
+#cells .family{min-width:0;background:#0c1d29;border:1px solid #284151;padding:1.25cqw}
+#cells .family:has(.chosen){border-color:var(--b)}
+#cells .name{font:600 14px/1.3 monospace;color:var(--tone,var(--ink));margin-bottom:1.2cqw;text-align:center}
+#cells .cluster{display:grid;grid-template-columns:1fr 2.14fr 1fr;grid-template-areas:"q1 base q2" "q3 base q4";align-items:center;gap:1.3cqw}
+#cells .cluster>.tile{grid-area:base}
+#cells .child{min-width:0}
+#cells .leaves{display:grid;grid-template-columns:1fr 1fr;gap:.5cqw .72cqw;align-items:center}
+#cells .leaves>.tile[data-level="2"]{grid-area:2/1/3/3;margin-block:.4cqw}
+#cells .tile[data-level="0"]{outline:1px solid #bbd3de;outline-offset:4px}
+#cells .tile.route:not([data-level="3"]){outline:2px solid var(--b);outline-offset:3px}
+#cells:not(.around){max-width:400px}
+#cells:not(.around) .tile{gap:2px}
 #cells button{padding:0;min-width:0;min-height:0;font-size:clamp(11px,1.47cqw,16px);line-height:1;color:#09212b}
+#cells:not(.around) button{font-size:clamp(12px,4cqw,17px)}
 #cells button.chosen{box-shadow:inset 0 0 0 2px var(--b);background:#101e2c!important;color:white}
 #cells button:is(:focus-visible,:hover){outline:2px solid white;outline-offset:-3px}
+#cells[data-depth="1"] .cluster{display:block;width:70%;margin:auto}
+#cells[data-depth="1"].around{grid-template-columns:1fr 1.6fr 1fr;max-width:900px}
+#cells[data-depth="3"] .tile[data-level="3"] button{font-size:clamp(10px,1.18cqw,13px)}
 #experiment .explainer{margin-top:19px}
-@media(max-width:680px){
- #cells.around{grid-template-columns:repeat(12,1fr);grid-template-rows:repeat(24,1fr);aspect-ratio:1/2}
- #cells.around .tile{grid-column:var(--px)/span var(--n);grid-row:var(--py)/span var(--n);margin:1cqw}
- #cells.around .tile[data-level="3"]{margin:.38cqw}
- #cells.around button{font-size:clamp(10px,3.15cqw,15px)}
+@media(max-width:850px){
+ #cells.around,#cells[data-depth="1"].around{grid-template-columns:1fr 1fr;grid-template-areas:"q1 q2" "base base" "q3 q4";gap:16px 10px;max-width:600px}
+ #cells .base{width:64%;max-width:330px;justify-self:center}
+ #cells .family{padding:1.6cqw}
+ #cells .cluster{gap:2cqw}
+ #cells .name{font-size:12px;margin-bottom:2.2cqw}
+ #cells.around button{font-size:clamp(10px,3.1cqw,16px)}
+ #cells[data-depth="3"] .tile[data-level="3"] button{font-size:clamp(8px,2.15cqw,12px)}
+ #cells .tile.route:not([data-level="3"]){outline-width:1px;outline-offset:2px}
  #experiment .tools button{padding:7px 9px;font-size:13px}
  #experiment .demo-line{font-size:12px}
  #trace{font-size:13px}
@@ -110,7 +126,7 @@ output{display:block;min-height:52px}
 </div>
 <div class="demo-line"><output id="trace" aria-live="polite"></output><span id="address"></span></div>
 <div id="cells" aria-label="Поле 8 на 8 и его фазы"></div>
-<p class="explainer">Выберите любой номер. В режиме «Вокруг поля» центр остаётся на месте. Как в квадратных окнах Плеера, сначала добавляются четыре фазы по бокам, затем шестнадцать сверху и снизу и ещё 64 по внешним краям. На узком экране первый ряд фаз расположен сверху и снизу. Цвет показывает первую фазу, а золотая рамка отмечает путь выбранной клетки. Каждый следующий уровень делит предыдущую сетку на четыре. Из 8 × 8 получаются четыре сетки 4 × 4, затем шестнадцать 2 × 2 и наконец 64 отдельные клетки.</p>
+<p class="explainer">Выберите любой номер. В режиме «Вокруг поля» центр остаётся на месте. Вокруг основы стоят фазы I–IV. У каждой фазы свои четыре подфазы по углам. При выборе «64 бита» вокруг каждой подфазы видны четыре отдельные клетки. Цвет показывает первую фазу, а золотая рамка отмечает путь выбранной клетки. Каждый следующий уровень делит предыдущую сетку на четыре. Из 8 × 8 получаются четыре сетки 4 × 4, затем шестнадцать 2 × 2 и наконец 64 отдельные клетки.</p>
 <p>В режиме «Внутри поля» меняются места клеток. Сначала идут столбцы 0, 2, 4, 6, затем 1, 3, 5, 7. Точно так же делятся строки. Следующий шаг выполняется <b>внутри каждой полученной части</b>.</p>
 <p>Получаем I — чётный x и чётный y, II — нечётный x и чётный y, III — чётный x и нечётный y, IV — оба нечётные. При двух делениях порядок остатков по каждой оси равен 0, 2, 1, 3. Первым проверяется младший бит координаты.</p>
 <p>При шаге выборки s фаза (a, b) содержит точки <code>x = a + s·i</code>, <code>y = b + s·j</code>. Остатки a и b определяют фазу, целые частные i и j — место в ней. Например, для (5, 6) при s = 4 получаем фазу (1, 2) и место (1, 1). Обратно получаем (1 + 4·1, 2 + 4·1) = (5, 6).</p>
@@ -169,17 +185,9 @@ function put(id,size,data) {
 }
 const board=splitLayout(8,'square'),numbers=Uint32Array.from({length:64},(_,i)=>i+1);
 const phaseColors=['#70dacf','#ffcc7e','#a0baf4','#e198b7'],roman=['I','II','III','IV'];
-let chosen=10,depth=3,around=true;
+let chosen=10,depth=2,around=true;
 function phasePath(x,y,level){
   return Array.from({length:level},(_,i)=>roman[((x>>i)&1)+2*((y>>i)&1)]).join(' · ');
-}
-// Square-window layout from the Player. u,v follow the phase tree,
-// with low source bits first. In portrait swap axes only for placement.
-function slot(level,u,v){
-  if(!level)return [8,2];
-  if(level===1)return [u?16:4,2+4*v];
-  if(level===2)return [4+4*u+2*(v%2),v<2?0:10];
-  return [(u<4?0:20)+u%4,2+v];
 }
 function selectNumber(id){
   chosen=id;
@@ -196,30 +204,55 @@ function selectNumber(id){
     '№'+id+' · ('+x+', '+y+') → ('+(pos%8)+', '+(pos>>3)+')';
   get('address').textContent='Смещение ('+x%s+', '+y%s+') · внутри ('+Math.floor(x/s)+', '+Math.floor(y/s)+')';
 }
+// A branch belongs to its parent at every depth. The first choice is
+// the low bit of x and y, then the next bit inside that same branch.
+function family(parent,phase,kind) {
+  const box=document.createElement('div');
+  box.className=kind;
+  if(phase>=0) box.style.gridArea='q'+(phase+1);
+  parent.append(box);return box;
+}
+function tile(parent,x0,y0,k,inside=false) {
+  const n=inside?8:8>>k,step=1<<k;
+  const block=family(parent,-1,'tile');
+  block.dataset.level=k;
+  block.style.setProperty('--n',n);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const id=inside?board.data[j*8+i]-1:(y0+j*step)*8+x0+i*step;
+    const button=document.createElement('button');
+    button.dataset.id=id;button.textContent=id;
+    button.title='№'+id+' · '+(phasePath(id%8,id>>3,k)||'Исходное поле')+' · ('+i+', '+j+')';
+    button.setAttribute('aria-label',button.title);
+    button.style.background=phaseColors[(id&1)+2*((id>>3)&1)];
+    button.onclick=()=>selectNumber(id);
+    block.append(button);
+  }
+}
 function draw(level){
   depth=level;
   const grid=get('cells');
   grid.replaceChildren();
   grid.classList.toggle('around',around && level>0);
-  for(let k=around?0:level;k<=level;k++){
-    board.position(2*k);board.paint(numbers);
-    const groups=around?2**k:1,n=8/groups;
-    for(let v=0;v<groups;v++)for(let u=0;u<groups;u++){
-      const [x,y]=slot(k,u,v),[py,px]=slot(k,v,u);
-      const tile=document.createElement('div');
-      tile.className='tile';tile.dataset.level=k;
-      tile.style.cssText='--n:'+n+';--x:'+(x+1)+';--y:'+(y+1)+';--px:'+(px+1)+';--py:'+(py+1);
-      for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-        const id=board.data[(v*n+j)*8+u*n+i]-1;
-        const button=document.createElement('button');
-        button.dataset.id=id;button.textContent=id;
-        button.title='№'+id+' · '+(phasePath(id%8,id>>3,k)||'Исходное поле')+' · ('+i+', '+j+')';
-        button.setAttribute('aria-label',button.title);
-        button.style.background=phaseColors[(id&1)+2*((id>>3)&1)];
-        button.onclick=()=>selectNumber(id);
-        tile.append(button);
+  grid.dataset.depth=level;
+  board.position(2*level);board.paint(numbers);
+  if(!around || !level)tile(grid,0,0,level,true);
+  else {
+    const base=family(grid,-1,'base');
+    family(base,-1,'name').textContent='Основа · 8 × 8';
+    tile(base,0,0,0);
+    for(let p=0;p<4;p++){
+      const group=family(grid,p,'family');
+      group.style.setProperty('--tone',phaseColors[p]);
+      family(group,-1,'name').textContent='Фаза '+roman[p]+' · 4 × 4';
+      const cluster=family(group,-1,'cluster'),x=p&1,y=p>>1;
+      tile(cluster,x,y,1);
+      if(level<2)continue;
+      for(let q=0;q<4;q++) {
+        const child=family(cluster,q,level===3?'child leaves':'child');
+        const u=x+2*(q&1),v=y+2*(q>>1);
+        tile(child,u,v,2);
+        if(level===3)for(let r=0;r<4;r++)tile(child,u+4*(r&1),v+4*(r>>1),3);
       }
-      grid.append(tile);
     }
   }
   get('around').setAttribute('aria-pressed',around);
@@ -227,7 +260,7 @@ function draw(level){
   Array.from(get('stages').children).forEach((el,i)=>el.setAttribute('aria-pressed',i===level));
   selectNumber(chosen);
 }
-get('around').onclick=()=>{around=true;draw(depth||3);};
+get('around').onclick=()=>{around=true;draw(depth||2);};
 get('inside').onclick=()=>{around=false;draw(depth);};
 ['Целиком','4 фазы','16 фаз','64 бита'].forEach((name,i)=>{
   const b=document.createElement('button');b.textContent=name;b.onclick=()=>draw(i);get('stages').append(b);
