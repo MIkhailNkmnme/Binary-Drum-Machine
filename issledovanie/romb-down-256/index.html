@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/">
 <link rel="stylesheet" href="study.css?v=3">
 <link rel="stylesheet" href="assembly.css?v=6">
-<link rel="stylesheet" href="two.css?v=6">
+<link rel="stylesheet" href="two.css?v=7">
 </head>
 <body data-first-frame="751" data-height="255" data-shots="64" data-deltas='{"752":24,"753":96,"8942":18484,"17133":0}'>
 <main>
@@ -93,6 +93,12 @@
   <h3>Общий ромб и квадрат</h3>
   <p>Разрежьте каждый из двух квадратов по одной или обеим диагоналям. В общем ромбе каждая клетка встречается один раз. Для полного квадрата заполните углы отражениями или поверните треугольники на 180°. «Подобрать» проверяет 256 раскладок и выбирает ту, где на двух центральных осях больше соседних клеток одного цвета. При воспроизведении раскладка сохраняется.</p>
   <div class="choices"><button id="openFold">Общий ромб</button><button id="openFoldSquare">Квадрат</button><a href="?assembly=fold-square&amp;shot=34&amp;cut=8&amp;fit=1">Снимок № 34 · 4 + 4 ↗</a></div>
+ </div>
+ <div id="phaseSquare">
+  <h3>Фазы от фаз</h3>
+  <p>В центре весь квадрат 827 × 827 с четырьмя поясами. Для четырёх боковых фаз берём каждую вторую строку и колонку, для шестнадцати — каждую четвёртую. Каждая клетка центра встречается на боковых панелях ровно один раз.</p>
+  <div class="links"><a href="?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;phases=1&amp;levels=4&amp;repeat=4">№6 · 4 фазы ↗</a><a href="?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;phases=1&amp;levels=4&amp;repeat=16">№6 · 16 фаз ↗</a></div>
+  <p class="muted">Выберите «Фазы от фаз» над рисунком, чтобы разделить свою сборку. Повороты и отражения задаются в «Квадрате». У боковых фаз можно менять палитру всей композиции. PNG сохраняет её целиком в размере 1920 × 1080.</p>
  </div>
  <div id="phaseRings">
   <h3>Фазы вокруг квадрата и ромба</h3>
@@ -243,8 +249,8 @@
 <script src="triangles.js?v=3"></script>
 <script src="four.js?v=1"></script>
 <script src="assembly.js?v=7"></script>
-<script src="phase-rings.js?v=2"></script>
-<script src="fold-zoom.js?v=1"></script>
-<script src="fold.js?v=5"></script>
+<script src="phase-rings.js?v=3"></script>
+<script src="fold-zoom.js?v=2"></script>
+<script src="fold.js?v=6"></script>
 <script src="two.js?v=4"></script>
 </body></html>

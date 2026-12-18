@@ -155,3 +155,59 @@ function diamondRings(side,sides,depth) {
   }
   return {w,h,l,t,index,tiles,rings,at,left,top,right,bottom,diamond:true,data:new Uint32Array(w*h)};
 }
+
+// Split the finished square, including every ring. Every source pixel is
+// placed once in the centre and once on a wing. Only the gutters are blank.
+function phaseSquare(side,depth,step) {
+  const core=phaseRings(side,15,depth);
+  const w=side===511?3840:1920,h=w*9/16;
+  const gap=w/480,gutter=6*gap;
+  const x0=Math.floor((w-core.w)/2),y0=Math.floor((h-core.h)/2);
+  const order=step===2?[0,1]:[0,2,1,3];
+  const length=a=>Math.ceil((core.w-a)/step);
+  const left=x0-gutter-order.slice(0,step/2).reduce((s,a)=>s+length(a),0)-gap*(step/2-1);
+  const wings=[];
+  let y=Math.floor((h-core.h-gap*(step-1))/2);
+  const roman=['I','II','III','IV'];
+  for(const b of order) {
+    let x=left;
+    for(const [col,a] of order.entries()) {
+      if(col===step/2) x=x0+core.w+gutter;
+      const path=roman[(a&1)+2*(b&1)]+(step===4?'·'+roman[(a>>1)+2*(b>>1)]:'');
+      wings.push({x,y,w:length(a),h:length(b),a,b,step,path,wing:true});
+      x+=length(a)+gap;
+    }
+    y+=length(b)+gap;
+  }
+  const tiles=wings.concat(core.tiles.map(tile=>({...tile,x:tile.x+x0,y:tile.y+y0})));
+  const data=new Uint32Array(w*h);
+  const image=new ImageData(new Uint8ClampedArray(data.buffer),w,h);
+  return {w,h,l:x0+core.l,t:y0+core.t,x0,y0,core,tiles,wings,data,image,step};
+}
+
+// Colours of the N=512 indexed PNGs and their violet equivalents in the
+// sixteen-phase print. Palette changes never affect the bit or its position.
+function paintPhaseSquare(e,source,violet) {
+  const {w,x0,y0,core,wings,data,step}=e;
+  e.background=violet?0xff160609:0xff130b04;
+  data.fill(e.background);
+  for(let i=0;i<core.index.length;i++) {
+    let p=source[core.index[i]];
+    if(violet) {
+      switch(p) {
+        case 0xff5d7dff:p=0xffff689a;break;
+        case 0xffe0df44:p=0xffc55bf0;break;
+        case 0xff7ad7ff:p=0xffbfabff;break;
+        default:p=p&0x808080?0xffc55bf0:0xff210a10;
+      }
+    }
+    core.data[i]=p;
+  }
+  for(let j=0;j<core.h;j++) {
+    data.set(core.data.subarray(j*core.w,(j+1)*core.w),(y0+j)*w+x0);
+  }
+  for(const tile of wings) for(let j=0;j<tile.h;j++) {
+    const out=(tile.y+j)*w+tile.x,src=(tile.b+j*step)*core.w+tile.a;
+    for(let i=0;i<tile.w;i++) data[out+i]=core.data[src+i*step];
+  }
+}

@@ -177,3 +177,18 @@ body:has(#twoViewer[open]){overflow:hidden}
  #twoViewer:not(.folding) .fold-nav{flex-wrap:nowrap}
  .raw-hint{text-align:center;font-size:12px}
 }
+
+#twoViewer .fold-wings[hidden],#twoViewer.phase-square .fold-controls{display:none}
+#twoViewer.phase-square .fold-panel{grid-template-columns:minmax(0,1fr);min-height:250px}
+#twoViewer .fold-wings button{width:96px}
+#twoViewer .fold-wings #wingSave{width:84px;background:#225b61}
+#wingPalette{background:#122433;color:var(--ink);font:13px monospace;padding:6px;border:1px solid var(--line)}
+#twoViewer.phase-square .fold-plane{background:#040b13}
+@media(max-width:760px) and (orientation:portrait){
+ #twoViewer.phase-square .fold-panel{flex:1}
+ #twoViewer.phase-square .fold-plane{height:auto;flex:1}
+ #twoViewer .fold-nav>button{font-size:clamp(10px,2.8vw,12px);padding:0 2px}
+ #twoViewer .fold-wings{gap:3px}
+ #twoViewer .fold-wings button,#twoViewer .fold-wings #wingSave{width:auto;padding:0 8px}
+ #wingPalette{font-size:12px;padding:5px}
+}

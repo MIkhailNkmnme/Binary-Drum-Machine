@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/n512/">
 <link rel="stylesheet" href="../study.css?v=3">
 <link rel="stylesheet" href="../assembly.css?v=6">
-<link rel="stylesheet" href="../two.css?v=6">
+<link rel="stylesheet" href="../two.css?v=7">
 </head>
 <body class="color" data-first-frame="767" data-height="511" data-shots="256" data-deltas='{"768":430,"769":2820,"66301":101250,"131835":0}'>
 <main>
@@ -98,6 +98,12 @@
   <div class="choices"><a href="?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;sides=4">№42 · Половина справа ↗</a><a href="?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;sides=15&amp;tree=1">№42 · Фрактал ↗</a><a href="?assembly=fold-square&amp;shot=256&amp;flips=9&amp;swap=1&amp;sides=15">№256 · Четыре стороны ↗</a></div>
   <p class="muted">При прямом повторе на №42 совпадают цвета в 346 из 511 строк и 479 из 511 столбцов. На №256 получилось 482 и 509. Это лучшая сумма среди 256 снимков при том же разрезе, отражениях и обмене боковых частей. Проверка сравнивает соседние клетки по цвету. Продолжение наклонных линий она не оценивает.</p>
  </div>
+ <div id="phaseSquare">
+  <h3>Фазы от фаз</h3>
+  <p>В центре весь квадрат 1659 × 1659 с четырьмя поясами. Для четырёх боковых фаз берём каждую вторую строку и колонку, для шестнадцати — каждую четвёртую. Каждая клетка центра встречается на боковых панелях ровно один раз.</p>
+  <div class="links"><a href="?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;phases=1&amp;levels=4&amp;repeat=4">№6 · 4 фазы ↗</a><a href="?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;phases=1&amp;levels=4&amp;repeat=16">№6 · 16 фаз ↗</a></div>
+  <p class="muted">Выберите «Фазы от фаз» над рисунком, чтобы разделить свою сборку. Повороты и отражения задаются в «Квадрате». У боковых фаз можно менять палитру всей композиции. PNG сохраняет её целиком в размере 3840 × 2160.</p>
+ </div>
  <div id="phaseRings">
   <h3>Фазы вокруг квадрата и ромба</h3>
   <p>«Из ромба» помещает в центр исходный снимок. Его фазы примыкают к четырём наклонным сторонам. «Ромб в сетке» возвращает прежнюю раскладку с пустыми углами. «Из квадрата» продолжает собранный квадрат.</p>
@@ -172,8 +178,8 @@
 <script src="../triangles.js?v=3"></script>
 <script src="../four.js?v=1"></script>
 <script src="../assembly.js?v=7"></script>
-<script src="../phase-rings.js?v=2"></script>
-<script src="../fold-zoom.js?v=1"></script>
-<script src="../fold.js?v=5"></script>
+<script src="../phase-rings.js?v=3"></script>
+<script src="../fold-zoom.js?v=2"></script>
+<script src="../fold.js?v=6"></script>
 <script src="../two.js?v=4"></script>
 </body></html>

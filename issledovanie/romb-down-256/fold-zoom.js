@@ -1,6 +1,6 @@
 // Keep the exported canvas at its original resolution. Only the visible
 // cells need a text overlay, even at 48 CSS pixels per cell.
-function foldZoom(plane,wrap,picture,nav,read) {
+function foldZoom(plane,wrap,picture,nav,read,background) {
   const tools=document.createElement('div');
   tools.className='fold-zoom choices';
   tools.innerHTML=`<button id="foldLess" aria-label="Отдалить">−</button>
@@ -24,12 +24,12 @@ function foldZoom(plane,wrap,picture,nav,read) {
     ctx.clearRect(0,0,W,H);
     ctx.font='bold '+Math.floor(unit*.78)+'px monospace';
     ctx.textAlign='center';ctx.textBaseline='middle';
-    const pixels=read();
+    const pixels=read(),empty=background();
     const endY=Math.min(h,Math.ceil((H-y)/unit)),endX=Math.min(w,Math.ceil((W-x)/unit));
     for(let j=Math.max(0,Math.floor(-y/unit));j<endY;j++) {
       for(let i=Math.max(0,Math.floor(-x/unit));i<endX;i++) {
         const word=pixels[j*w+i];
-        if(!word) continue;
+        if(!word || word===empty) continue;
         const bit=word&0x808080;
         ctx.fillStyle=bit?'#031019':'#c4e6f3';
         ctx.fillText(bit?'1':'0',x+(i+.5)*unit,y+(j+.5)*unit+.5);
