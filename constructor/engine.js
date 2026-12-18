@@ -1,6 +1,6 @@
 /* Состояние каждого слоя хранится до смешивания и раскраски. */
 'use strict';
-importScripts('../mayatnik/mayatnik-core.js?v=1107');
+importScripts('../mayatnik/mayatnik-core.js?v=1111');
 
 let spec, W, H, cursor, fields, masks, planes;
 const checkpoints = new Map();
@@ -9,9 +9,24 @@ const frames = new Map();
 function configure(project) {
   spec = project;
   H = spec.n;
-  W = 2 * H - 1;
+  W = 2 * H - Number(!spec.layers.some(l=>l.salut));
   cursor = 0;
-  fields = spec.layers.map(()=>H>=128 ? packed() : MAYATNIK.field(W,H,'empty'));
+  fields = spec.layers.map(l=>{
+    const f=H>=128 ? packed() : MAYATNIK.field(W,H,'empty');
+    if (!l.salut) return f;
+    if (!f.pitch) MAYATNIK.seedSalut(f);
+    else {
+      const seed=MAYATNIK.field(W,H,'empty');
+      MAYATNIK.seedSalut(seed);
+      for (let i=0;i<seed.val.length;i++) {
+        if (seed.val[i]<0) continue;
+        const j=i>>5, mask=1<<(i&31); // W = 2N кратна 32 при N >= 128.
+        f.val[j+f.val.length/2]|=mask;
+        if (seed.val[i]) f.val[j]|=mask;
+      }
+    }
+    return f;
+  });
   planes = [new Uint32Array(Math.ceil(W/32)),new Uint32Array(Math.ceil(W/32))];
   masks = [new Uint8Array(W), new Uint8Array(W)];
   checkpoints.clear();
@@ -70,6 +85,9 @@ function packed() {
 function buildPacked(f,l,anchor,depth) {
   const {pitch,val} = f, occupied = val.length/2;
   const {seed,rule,mode} = l;
+  // Как в coneRows, занятый ноль вершины подменяем единицей лишь на время хода.
+  const keepZero=l.salut && seed==='1' && rule===90 && depth>1 &&
+    (val[occupied+(anchor>>5)] & ~val[anchor>>5] & (1<<(anchor&31)));
   const edge = 0xffffffff >>> (pitch*32-W);
   let [prev,next] = planes;
   prev.fill(0);
@@ -113,6 +131,7 @@ function buildPacked(f,l,anchor,depth) {
     }
     [prev,next] = [next,prev];
   }
+  if (keepZero) val[anchor>>5]&=~keepZero;
 }
 function raster(f) {
   if (!f.pitch) return f.val.slice();

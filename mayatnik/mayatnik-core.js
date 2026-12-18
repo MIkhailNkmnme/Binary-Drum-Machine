@@ -32,6 +32,19 @@ const MAYATNIK = (() => {
   }
   // В конусе одной вершины XOR даёт нечётность коэффициента C(row, column).
   const seedConeBit = (row, column) => Number((row & column) === column);
+  // «Салют», кадр 0. Две отдельные клетки на каждый бит треугольника.
+  // По бокам остаются пустоты. Ось идёт между половинами вершины.
+  function seedSalut({W,H,val}, rows=H, top=0) {
+    if (2*rows>W || top<0 || top+rows>H) throw new RangeError("Не помещается треугольник Салюта");
+    for (let y=0;y<rows;y++) {
+      let i=(top+y)*W+Math.floor(W/2)-1-y;
+      for (let x=0;x<=y;x++) {
+        const bit=seedConeBit(y,x);
+        val[i++]=bit;
+        val[i++]=1-bit;
+      }
+    }
+  }
   // Вклад в x переносит ноль из x−dx. Проверка выполняется по снимку до хода,
   // чтобы записанная раньше в этой же строке единица не подтолкнула следующий ноль.
   function zeroGate(val, W, dx, lowerDx=dx, split=val.length, wrap=false, rear=true, front=false) {
@@ -174,6 +187,6 @@ const MAYATNIK = (() => {
     for (let j = 0; j < k; j++) { const o = offset(mode, j); if (o < lo) lo = o; if (o > hi) hi = o; }
     return [lo, hi];
   }
-  return { field, seedGapDirection, fillSeedGaps, seedConeBit, zeroGate, accumulateBit, cone, conePair, coneRows, conePairRows, offset, geometry, tint, tintPair, span };
+  return { field, seedGapDirection, fillSeedGaps, seedConeBit, seedSalut, zeroGate, accumulateBit, cone, conePair, coneRows, conePairRows, offset, geometry, tint, tintPair, span };
 })();
 if (typeof module !== 'undefined') module.exports = MAYATNIK;

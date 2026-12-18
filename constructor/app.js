@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const key = 'zerkalius.bitfield.v1';
+const salutDemo = new URLSearchParams(location.search).get('salut')==='1';
+const key = 'zerkalius.bitfield.v1'+(salutDemo?'.salut':'');
 const palettes = [
   ['#080f16','#1a3542','#8fffea','#38a6ec'],
   ['#120e18','#432039','#ffe39b','#fa516a'],
@@ -26,7 +27,8 @@ const names = {
   flip:['↑ Сверху','↓ Снизу'], growth:['Сразу','1','2','4','8','16'],
   contact:['Смешать','Нижний','Стереть','0+0 → П'], blend:['XOR','Поверх','OR','AND','XNOR']
 };
-const width = (p = project) => 2*p.n - 1;
+const width = (p = project) => Phases.width(p);
+const firstFrame = (p = project) => Phases.hasSalut(p) ? 0 : 1;
 // Конец отрезка воспроизведения и положение ползунка независимы.
 // В открытых режимах шкала расширяется по мере продвижения.
 let research=null, cycle=null, searchKey='', scanState='idle', scaleEnd=0;
@@ -78,13 +80,13 @@ function displayLimits() {
   $('last').disabled=line().open;
   $('lengthInfo').textContent=end==null ?
     (project.duration==='forever' ? '∞ · '+width()+' ходов за проход' : 'До первого точного повтора') :
-    'Кадры 1 — '+end+' · ширина '+width();
+    'Кадры '+firstFrame()+' — '+end+' · ширина '+width();
   $('findCycle').disabled=!!research;
   $('cancelCycle').disabled=!research;
   $('cycleInfo').hidden=!cycle;
   if (!cycle) return;
   $('cycleStart').textContent=cycle.start;
-  $('cyclePrefix').textContent=cycle.start-1;
+  $('cyclePrefix').textContent=cycle.start-firstFrame();
   $('cyclePeriod').textContent=cycle.period;
   $('cyclePasses').textContent=passLabel(cycle.period);
   $('cycleInitial').textContent=cycle.initial?'Да':'Нет';
@@ -108,8 +110,8 @@ function startResearch() {
   hits.clear();
   scaleEnd=0;
   scanState='search';
-  $('searchInfo').textContent='Расчёт с кадра 1…';
-  const task=research=new Worker('cycle.js?v=8');
+  $('searchInfo').textContent='Расчёт с кадра '+firstFrame()+'…';
+  const task=research=new Worker('cycle.js?v=9');
   task.onerror=()=>{if (research===task) failResearch('Ошибка расчёта цикла');};
   task.onmessage=({data})=>{
     if (task!==research) return;
@@ -183,7 +185,7 @@ function readProject(text) {
   check([1,2,4,8,16,32,64].includes(p.time.period) && int(p.time.offset,1,p.time.period));
   p.marks ??= [];
   p.onlyMarks ??= false;
-  check(Array.isArray(p.marks) && p.marks.every((t,i)=>int(t,1,Phases.maxT) && (!i || t>p.marks[i-1])));
+  check(Array.isArray(p.marks) && p.marks.every((t,i)=>int(t,firstFrame(p),Phases.maxT) && (!i || t>p.marks[i-1])));
   check(typeof p.onlyMarks==='boolean' && (!p.onlyMarks || (!p.finals && p.time.period===1 && p.marks.includes(p.t))));
   check(Number.isInteger(p.t) && Phases.timeline(p).snap(p.t)===p.t);
   const v = p.view;
@@ -192,6 +194,7 @@ function readProject(text) {
   check(['field','single','grid','overlay','xor'].includes(v.mode));
   check(colors(p.colors) && p.layers.filter(l=>!l.phase).length<=4);
   for (const [i,l] of p.layers.entries()) {
+    check(l.salut===undefined || typeof l.salut==='boolean');
     l.contact ??= 'mix';
     if (l.barrier!==undefined) check(l.barrier && int(l.barrier.id,0,i-1) && ['stop','bounce'].includes(l.barrier.mode));
     for (const k of ['contact','path','rule','mode','growth','hold','flip','blend']) check(options[k].includes(l[k]));
@@ -207,7 +210,7 @@ function readProject(text) {
     }
     if (!l.phase) continue;
     const s = l.phase;
-    check(path(s.path) && (s.path.length || s.snap || s.group) && int(s.t,1,Phases.maxT));
+    check(path(s.path) && (s.path.length || s.snap || s.group) && int(s.t,0,Phases.maxT));
     if (s.romb) check(s.snap && int(s.romb.frame,0,Phases.maxT) && typeof s.romb.link==='string' &&
       (!s.romb.link || s.romb.link.startsWith('#romb=')));
     if (s.drawn) check(s.drawn===true && !s.path.length && s.snap);
@@ -233,6 +236,7 @@ function message(text, transient = true) {
 try {
   const saved = localStorage.getItem(key);
   if (saved) project = readProject(saved);
+  else if (salutDemo) {project.layers[0].salut=true;project.t=0;project.digits=true;}
 } catch { message('Не удалось восстановить проект из браузера'); }
 function save() {
   const value = JSON.stringify(project);
@@ -279,14 +283,14 @@ let signature = '';
 function configure() {
   // Индексы деталей не влияют на историю исходных генераторов.
   const settings = {n:project.n,layers:project.layers.filter(l=>!l.phase).map(
-    ({seed,rule,mode,growth,path,hold,shift})=>({seed,rule,mode,growth,path,hold,shift}))};
+    ({seed,rule,mode,growth,path,hold,shift,salut})=>({seed,rule,mode,growth,path,hold,shift,salut}))};
   const next = JSON.stringify(settings);
   invalidate();
   if (signature===next && worker) return;
   signature = next;
   worker?.terminate();
   cache.clear();
-  worker = new Worker('engine.js?v=3');
+  worker = new Worker('engine.js?v=4');
   worker.onerror = () => { signature = ''; stop(); message('Ошибка расчёта поля',false); };
   worker.onmessage = ({data:{t,frames}}) => {
     cache.set(t,{frames});
@@ -413,7 +417,7 @@ function render(data) {
     put($('field'),v.mode==='overlay' ? overlay(a,b) : image(pic));
   }
   display = multi ? null : pic;
-  const title = main ? '2N − 1' : v.mode==='grid' ? (4**v.depth)+' фаз' :
+  const title = main ? (firstFrame() ? '2N − 1' : '2N') : v.mode==='grid' ? (4**v.depth)+' фаз' :
     v.mode==='single' ? Phases.name(samplePath(v.a)) : v.mode==='overlay' ? 'А + Б' :
     v.mode==='xor' ? 'А XOR Б' : (v.source<0 ? 'Поле' : 'Слой '+(1+v.source));
   $('size').textContent = title+' · '+pic.w+' × '+pic.h;
@@ -440,7 +444,10 @@ function render(data) {
   if (layer().phase) $('detail').textContent = 'Слой '+(project.active+1)+' · '+part.w+' × '+part.h+' · '+layer().turn*90+'°';
   // Сначала обновляем подписи, на узком экране они могут занять вторую строку.
   layoutBoard();
-  if (digitFitPending && !multi && valid) fitDigits();
+  if (digitFitPending && !multi && valid) {
+    if (project.t===0) digitFitPending=false;
+    else fitDigits();
+  }
 }
 function markFrames(...frames) {
   project.marks=[...new Set([...project.marks,...frames])].sort((a,b)=>a-b);
@@ -524,9 +531,9 @@ function refresh() {
   }
   const total=open ? Math.min(available,scaleEnd) : available;
 
-  $('size').textContent = w + ' × ' + n + '   ·   2N − 1';
+  $('size').textContent = w + ' × ' + n + (firstFrame() ? '   ·   2N − 1' : '   ·   2N');
   $('now').textContent = 'Кадр ' + t + ' / ' + (end ?? (project.duration==='forever' ? '∞' : '…'));
-  $('progress').textContent = 'Проход ' + Math.ceil(t/w) + '   ·   ' + ((t-1)%w+1) + ' / ' + w;
+  $('progress').textContent = t===0 ? 'Кадр 0 · Салют 10/01' : 'Проход ' + Math.ceil(t/w) + '   ·   ' + ((t-1)%w+1) + ' / ' + w;
   const l = layer();
   if(l.route) {
     const [dx,dy]=Phases.travel(l,t,project),plan=Phases.motionPlan(project,l);
@@ -534,7 +541,7 @@ function refresh() {
     $('routeStatus').textContent=label+' · X '+dx+' · Y '+dy+' · '+(plan.period ?
       plan.period*l.hold+' ход.' : 'стоп '+(1+plan.length*l.hold));
   }
-  $('detail').textContent = 'Слой ' + (1+project.active) + '   ·   ' + (l.growth ? Math.min(n,t*l.growth) : n) +
+  $('detail').textContent = t===0 ? (l.salut ? 'Исходный треугольник · '+n+' строк' : 'До первого хода') : 'Слой ' + (1+project.active) + '   ·   ' + (l.growth ? Math.min(n,t*l.growth) : n) +
     ' строк   ·   ' + (l.path === 'still' ? 'стоит' : 'позиция ' + (1+Math.floor((t-1)/l.hold)%w));
   $('seek').max = total;
   $('seek').value = pos;
@@ -656,6 +663,7 @@ function edit(fn,rebuild = true) {
   historyStack.push(JSON.stringify(project));
   if (historyStack.length > 40) historyStack.shift();
   fn();
+  if (firstFrame() && project.marks[0]===0) project.marks.shift();
   syncResearch();
   normalizeTime();
   if (rebuild) configure();
@@ -716,7 +724,8 @@ function sync() {
     $(b.dataset.tab).hidden = !on;
     selected(b,on);
   }
-  $('preset').value = '';
+  $('preset').value = l.salut && !l.phase ? 'salut' : '';
+  $('preset').title = $('preset').selectedOptions[0]?.title || '';
   $('seed').maxLength = width();
   $('seed').value = l.seed;
   $('bits').replaceChildren(...[...l.seed].map((bit,i) => {
@@ -773,7 +782,7 @@ $('shift').onchange = e => edit(() => {
 });
 for (const [id,values] of Object.entries(options)) $(id).onchange = e => {
   const value = values[e.target.selectedIndex];
-  if (id === 'n' && project.layers.some(l => l.seed.length > 2*value-1)) {
+  if (id === 'n' && project.layers.some(l => l.seed.length > 2*value-firstFrame())) {
     $(id).value = project.n;
     return message('Исходная строка длиннее нового поля');
   }
@@ -794,11 +803,18 @@ $('preset').onchange = e => {
   if (!preset) return;
   edit(() => {
     const base = source();
+    if (preset === 'salut') {
+      base.salut=true;
+      project.finals=project.onlyMarks=false;
+      project.time=Phases.temporal();
+      project.digits=true;
+    }
     if (preset === 'lace') Object.assign(base,{rule:150,seed:'1...1'});
     if (preset === 'chaos') base.rule = 30;
     project.layers = [base];
     if (preset === 'mirror') project.layers.push({...source(),flip:true,path:'pendR'});
     project.active = 0;
+    project.cycles=Math.min(project.cycles,limitPasses(project));
     project.t = line().first;
     project.view = Phases.view(); project.paint = -1; resetCamera();
   });
@@ -842,7 +858,7 @@ $('toggle').onclick = toggle;
 $('seek').oninput = e => jump(line().at(Number(e.target.value)));
 $('frame').onchange = e => {
   const t=e.target.valueAsNumber;
-  if (Number.isSafeInteger(t) && t>0) {
+  if (Number.isSafeInteger(t) && t>=firstFrame()) {
     if (project.onlyMarks && !project.marks.includes(t)) cycleFrame(Math.min(t,maxFrame(project) ?? Phases.maxT));
     else jump(t);
   }
@@ -1103,7 +1119,8 @@ function layoutBoard() {
   if (canvas.hidden) return;
   const ratio = Math.min(2,window.devicePixelRatio || 1);
   canvas.width = Math.round(W*ratio); canvas.height = Math.round(H*ratio);
-  if (cell<8) return;
+  const tiny = cell<8 && Phases.hasSalut(project) && !display.pair;
+  if (cell<(tiny?6:8)) return;
   const ctx = canvas.getContext('2d');
   ctx.scale(ratio,ratio);
   ctx.font = 'bold '+Math.floor(Math.min(36,cell*.74))+'px monospace';
@@ -1120,7 +1137,15 @@ function layoutBoard() {
         const [a,b] = display.pair.map(src=>c<src.w && r<src.h ? src.bits[r*src.w+c] : -1);
         if (a>=0 && b>=0 && a!==b) label = a+'/'+b;
       }
-      ctx.fillText(label,x+(c+.5)*cell,y+(r+.52)*cell,cell*.93);
+      if (tiny) {
+        const left=Math.round(x+(c+.5)*cell-1.5),top=Math.round(y+(r+.5)*cell-2.5);
+        ctx.fillRect(left+Number(!!bits[i]),top,1,5);
+        if (!bits[i]) {
+          ctx.fillRect(left+2,top,1,5);
+          ctx.fillRect(left+1,top,1,1);
+          ctx.fillRect(left+1,top+4,1,1);
+        }
+      } else ctx.fillText(label,x+(c+.5)*cell,y+(r+.52)*cell,cell*.93);
     }
   }
 }
@@ -1135,7 +1160,7 @@ function magnify(value,px=0,py=0) {
     panY = py+(panY-py)*zoomBase*zoom/before;
   }
   layoutBoard();
-  if (project.digits && cell<8) message('Увеличьте поле для показа цифр');
+  if (project.digits && cell<(Phases.hasSalut(project) && !display?.pair ? 6 : 8)) message('Увеличьте поле для показа цифр');
 }
 function fitDigits() {
   digitFitPending = project.digits && !(display?.w && display.h);
@@ -1203,7 +1228,7 @@ $('duration').onchange=()=>{
   edit(()=>{
     project.duration=mode;
     scaleEnd=0;
-    if (mode==='repeat') {project.onlyMarks=false; project.t=1;}
+    if (mode==='repeat') {project.onlyMarks=false; project.t=firstFrame();}
   },false);
 };
 $('cycles').onchange=()=>{

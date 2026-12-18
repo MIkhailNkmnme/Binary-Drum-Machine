@@ -257,6 +257,7 @@ window.RhombFieldStack=(()=>{
       return b;
     }
     const known={
+      salutSeed:["romb-salut-seed","Салют 10/01"],
       zeroPairEmpty:["romb-zero-empty","0 на 0 → ∅"],
       zeroPairOne:["romb-zero-one","0 на 0 → 1"],
       zeroVoidEmpty:["romb-zero-void","0 на ∅ → ∅"],
@@ -461,7 +462,7 @@ window.RhombFieldStack=(()=>{
       pane.tabIndex=-1;
       pane.dataset.rombStackPane="";
       pane.onload=()=>openRow(row);
-      pane.src="romb-2.html?player=stack&v=601";
+      pane.src="romb-2.html?player=stack&v=604";
       tile.append(pane,mark);
       row.remove=removeButton(tile,row);
       stack.append(tile);

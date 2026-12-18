@@ -475,11 +475,12 @@
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerGridMirrorBottom: false, cornerGridBottomFirst: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
-    zeroBottomTip: false, alternateXor: false, buildMode: "xor", zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false,
+    zeroBottomTip: false, alternateXor: false, buildMode: "xor", salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false,
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
-  const storageKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
+  const salutDemo = draftTwo && query.get("salut")==="1" && window.parent===window;
+  const storageKey = salutDemo ? "zerk_mayatnik_rhomb_draft_two.salut" : draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
   const reloadKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
   // Only the dedicated same-origin player needs the full second-draft renderer.
   // Hub layers, comparison panes and the wallpaper engine retain their own modes.
@@ -852,6 +853,7 @@
     const pair=byId("romb-build-xor").parentElement;
     let anchor=pair;
     for (const [key,id,text,title] of [
+      ["salutSeed","romb-salut-seed","Салют 10/01","Кадр 0. Вершина 10, единицы дают 10, нули дают 01. Дальше действует выбранное правило маятника."],
       ["zeroPairEmpty","romb-zero-empty","0 на 0 → ∅","Если в записанный ноль приходит ноль, оставить пустую клетку"],
       ["zeroPairOne","romb-zero-one","0 на 0 → 1","На кадре 1 оставить только единицы и пустоты. Если в записанный ноль приходит ноль, записать единицу"],
       ["zeroVoidEmpty","romb-zero-void","0 на ∅ → ∅","Если в пустую клетку приходит ноль, оставить её пустой"],
@@ -1488,6 +1490,7 @@
     options.fillBetweenVertical = saved.fillBetweenVertical !== false;
     options.fillBetweenHorizontal = saved.fillBetweenHorizontal !== false;
     options.zeroVoidEmpty = draftTwo && saved.zeroVoidEmpty === true;
+    options.salutSeed = draftTwo && saved.salutSeed === true;
     options.zeroPairOne = draftTwo && saved.zeroPairOne === true;
     options.zeroPairEmpty = draftTwo && !options.zeroPairOne && saved.zeroPairEmpty === true;
     // Настройки по умолчанию и старые ссылки 0.584–0.586 не включают пульт.
@@ -2218,7 +2221,7 @@
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
       ...(verticalParts() ? [verticalCut, verticalPace] : []),
       options.triangleOnly, options.triangleSide, options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
-      ...(options.zeroPairEmpty ? ["00-empty"] : []), ...(options.zeroPairOne ? ["00-one"] : []),
+      ...(options.salutSeed ? ["salut"] : []), ...(options.zeroPairEmpty ? ["00-empty"] : []), ...(options.zeroPairOne ? ["00-one"] : []),
       ...(options.zeroVoidEmpty ? ["0-void"] : []), ...(options.zeroNeedsOne ? ["zero-push"] : []), ...(options.zeroFrontOne ? ["zero-front"] : []),
       options.vertexRoute, options.vertexAntistep, options.vertexBothSides,
       options.fractalUpper, options.fractalLevel, options.fractalDownMode, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : []),
@@ -2291,7 +2294,7 @@
     return measureField({
       rows, widthChoice: axis === "x" ? choice : width.value, heightChoice: axis === "y" ? choice : heightFactor?.value,
       widthFraction: axis === "x" ? fraction : fractions.x, heightFraction: axis === "y" ? fraction : fractions.y,
-      widthSubtractOne: subtractOne,
+      widthSubtractOne: subtractOne, salutSeed:options.salutSeed,
       extraRows:builder?.extraRows || 0,
       horizontal: isHorizontal() || usesVertexRoute(), vertical: isVertical() || usesVertexRoute(), rhombHeight: rhombRows(rows / 2)
     });
@@ -2300,7 +2303,7 @@
   function maxBuilderHeight(columns) {
     return Math.min(maxFrame,Math.floor(MayatnikEdgeFlow.MAX_CELLS / columns));
   }
-  function measureField({rows, widthChoice, heightChoice, widthFraction, heightFraction, widthSubtractOne, horizontal, vertical, rhombHeight, extraRows}) {
+  function measureField({rows, widthChoice, heightChoice, widthFraction, heightFraction, widthSubtractOne, horizontal, vertical, rhombHeight, extraRows, salutSeed}) {
     const widthFactor = Number(widthChoice) || 2;
     const openWidth = horizontal && widthChoice === "unlimited";
     const openHeight = vertical && heightChoice === "unlimited";
@@ -2310,8 +2313,9 @@
       : fieldLength(rows, widthFactor, presetWidthSubtractsOne(widthChoice, widthSubtractOne));
     const requestedHeight = customHeight ? fractionLength(rows, heightFraction)
       : fieldLength(rows, heightMultiplier);
-    const rawColumns = horizontal ? requestedWidth : rows - 1;
-    const rawHeight = vertical ? requestedHeight : rhombHeight;
+    // A full base of paired bits needs one more column than the ordinary cone.
+    const rawColumns = Math.max(salutSeed ? rows : 0, horizontal ? requestedWidth : rows - 1);
+    const rawHeight = Math.max(salutSeed ? rows/2 : 0, vertical ? requestedHeight : rhombHeight);
     const cells = MayatnikEdgeFlow.MAX_CELLS;
     const widthLimit = clamp(Math.floor(cells / Math.max(1, rawHeight)), 1, maxFrame);
     const heightLimit = clamp(Math.floor(cells / Math.max(1, rawColumns)),
@@ -2351,7 +2355,7 @@
     differenceAnchor = null;
     halfPhaseFocus = null;
     const initialScale = keepScale || (mainTab && selectedAssembly)
-      ? view.scale : inline || hubFour || variantPane ? null : 1;
+      ? view.scale : inline || hubFour || variantPane || options.salutSeed ? null : 1;
     sequenceSearch?.resetErasures();
     if (shared?.animatrix) sequenceSearch?.restoreManyErasures(shared);
     clearVertexFlash();
@@ -2395,7 +2399,7 @@
       return;
     }
     configureCycle();
-    initializeRun();
+    initializeRun(!savedRun);
     if (savedRun) {
       restoreCheckpoint(shared.frame, {...savedRun, width: field.W, height: field.H, bits: field.val});
       differenceAnchor = frame;
@@ -2417,7 +2421,7 @@
       pendingAnimatrix = fieldWave ? shared.animatrix ?? null : null;
       return;
     }
-    advanceFrame();
+    if (!options.salutSeed) advanceFrame();
     syncTransport();
     syncEdgeButtons();
     announcePosition();
@@ -2609,7 +2613,7 @@
     return verticalFirst() + Math.floor((verticalPositions() - 1) / 2);
   }
 
-  function initializeRun() {
+  function initializeRun(seed=true) {
     inkLab?.reset(field);
     sideHistory.delete(field);
     rowLayout = null;
@@ -2627,6 +2631,12 @@
     initializeMotion();
     const centerX = horizontalCenter();
     const centerY = verticalCenter();
+    if (seed && options.salutSeed) {
+      const top=clamp(centerY,0,field.H-depth);
+      MAYATNIK.seedSalut(field,depth,top);
+      firstPaintedRow=top;
+      endPaintedRow=top+depth;
+    }
     jointPoints = [{center: centerX, top: centerY}, {center: centerX, top: centerY}];
     spiral = {x: 0, y: 0, leg: 0, walked: 0, length: 1};
     routeWrapY = verticalRouteChanges.get(0);
@@ -2737,7 +2747,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (manualTurns.length || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (manualTurns.length || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         options.reflectedLowerInverse || options.middleRowMode !== "single" || alternatesDirection() || usesVertexRoute() ||
         [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
@@ -4971,6 +4981,11 @@
     handLoop=null;
     if (toggleZero) {
       options[toggleZero]=!options[toggleZero];
+      if (toggleZero==="salutSeed") {
+        reset();
+        save();
+        return;
+      }
       if (toggleZero==="zeroPairOne" && options.zeroPairOne) options.zeroPairEmpty=false;
       if (toggleZero==="zeroPairEmpty" && options.zeroPairEmpty) options.zeroPairOne=false;
       phasePreviews?.clear();
@@ -5645,6 +5660,10 @@
       : Math.min(across, Math.round((page ? innerHeight : screen.height) * dpr) /
         (turn && fieldTurn.odd ? bounds.right - bounds.left : bounds.bottom - bounds.top));
     if (available <= 0) return 1;
+    if (salutDemo && options.salutSeed && page) {
+      const fit=Math.min(across*.85,(innerHeight-145)*dpr/(bounds.bottom-bounds.top));
+      if (fit>=1) return Math.floor(fit);
+    }
     const scale = available >= 1 ? Math.floor(available) : 1 / Math.ceil(1 / available);
     // Fit the adjacent columns together in auto zoom. A selected pixel lock still applies.
     if (!separateHalfPhases && camera === view && zoomMode === "fixed" && fieldWave?.values && waveUnfoldsSideways()) return scale;
@@ -12837,7 +12856,7 @@
     const unavailable = {orbitStart:"—", orbitEnd:"—", orbitPeriod:"—", orbitReturn:"—"};
     if (!draftTwo || !data || wave || !field || fieldError || builder?.active || selectedAssembly || rowVertexRoute() ||
         fractalActive() || isVertical() || splitAxis("x") || openFieldWidth || openFieldHeight ||
-        manualTurns.length || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || inkLab?.active || sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || options.voidLevels || alternatesDirection() ||
+        manualTurns.length || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || inkLab?.active || sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || options.voidLevels || alternatesDirection() ||
         options.buildMode !== "xor" || triangleSide() !== "both" ||
         (!options.triangleOnly && (!options.singleMiddleRow || !options.lowerPairXor || options.lowerLeftTurn ||
           options.reflectedLowerInverse || options.middleRowMode !== "single" || options.zeroBottomTip)) ||
@@ -15029,7 +15048,7 @@
   }
 
   function knownGifCycle(wrap, reverse, bounce = currentBounce(), insideBounce = currentInsideBounce()) {
-    if (manualTurns.length || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || builder?.active || selectedAssembly === "four" || bounce || insideBounce) return null;
+    if (manualTurns.length || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || builder?.active || selectedAssembly === "four" || bounce || insideBounce) return null;
     // Reversing at contact turns both branches before either reaches a side.
     if (!fractalActive() && !options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor &&
         !options.reflectedLowerInverse && options.middleRowMode === "single" && !options.zeroBottomTip &&
@@ -15831,7 +15850,7 @@
 
   function validateFrameSettings(settings) {
     // Validate old buffers against their saved geometry before replaying them.
-    if (settings) settings = {zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, triangleLevels:false, triangleOnes:false, voidLevels:false,
+    if (settings) settings = {salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, triangleLevels:false, triangleOnes:false, voidLevels:false,
       lowerLeftTurn: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerGridMirrorBottom:false, cornerGridBottomFirst:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
     if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
@@ -15859,7 +15878,7 @@
     const dimensions = measureField({
       rows: settings.rows, widthChoice: settings.factor, heightChoice: settings.heightFactor,
       widthFraction: settings.widthFraction, heightFraction: settings.heightFraction,
-      widthSubtractOne: settings.widthSubtractOne,
+      widthSubtractOne: settings.widthSubtractOne, salutSeed:settings.salutSeed,
       extraRows:settings.rhombBuilder?.extraRows || (!fractal && !vertex && settings.verticalMotion==="off" && validTurns(settings.manualTurns)?turnPadding(settings.manualTurns):0),
       horizontal: vertex || (!fractal && settings.horizontalMotion !== "off"),
       vertical: vertex || (!fractal && settings.verticalMotion !== "off"),
@@ -20917,7 +20936,8 @@
     if (!sharedScene && !variantPane && !scenePlayer) {
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey)) ??
-          {rows: Number(localStorage.getItem("zerk_mayatnik_rhomb_depth")) * 2};
+          (salutDemo ? {rows:128, factor:1, widthSubtractOne:false, triangleOnly:true, salutSeed:true, showBitDigits:true, showOverview:false}
+            : {rows: Number(localStorage.getItem("zerk_mayatnik_rhomb_depth")) * 2});
         restore({...saved, lowerPairXor: saved.lowerPairXor ?? (pairwiseLowerByDefault || saved.zeroBottomTip === true)});
       } catch { /* Use default preferences. */ }
     }
@@ -21864,8 +21884,8 @@
       applyPatternSettings();
     });
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
-    const groupsKey = scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
-    if (!ringComparisonPane) window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, reorderTabs:!draftTwo});
+    const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
+    if (!ringComparisonPane) window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, startCollapsed:salutDemo, reorderTabs:!draftTwo});
     bookGroup?.querySelector(".zgh-title")?.setAttribute("data-user-label", "");
     placeGifCount(gifCountLabel);
     if (variantPane) {

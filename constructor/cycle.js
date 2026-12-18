@@ -1,6 +1,6 @@
 'use strict';
 // Отдельный поток. Матрицы и правила хода те же, что при воспроизведении.
-importScripts('engine.js?v=3','phases.js?v=8');
+importScripts('engine.js?v=4','phases.js?v=9');
 let project, motion, grown, lastReport=0;
 function setup(p) {
   project=p;
@@ -13,7 +13,7 @@ function setup(p) {
       throw new Error('Общий период маршрутов превышает предел точной нумерации');
   };
   motion=1;
-  grown=1;
+  grown=Phases.hasSalut(p)?0:1;
   for (const l of p.layers) {
     if (l.path!=='still') include(W*l.hold);
     if (l.route) {
@@ -66,7 +66,7 @@ function verify(a,b) {
 }
 function findCycle() {
   // Алгоритм Брента. Достаточно двух полей и исходного кадра.
-  advance(false);
+  if (!Phases.hasSalut(project)) advance(false);
   const first=state();
   let anchor=state(), hare=state(), power=1, period=0;
   report('search',1,true);
@@ -95,7 +95,7 @@ function findCycle() {
   }
   // Включая живые фазы, снимки, скрытые и перекрытые части.
   if (!verify(a,b)) throw new Error('Состояния производных слоёв различаются');
-  return {start:a.t,repeat:b.t,period,initial:a.t===1};
+  return {start:a.t,repeat:b.t,period,initial:a.t===first.t};
 }
 
 // Проверка визуальных симметрий не влияет на подтверждение цикла.
@@ -155,13 +155,14 @@ function findViews(end) {
   const direct=project.layers.length===1 && !layer.phase && !layer.route && !layer.flip &&
     !layer.turn && !layer.mirror && layer.visible;
   const stop=end;
-  for (let from=1;from<=stop;from+=block) {
+  const start=Phases.hasSalut(project)?0:1;
+  for (let from=start;from<=stop;from+=block) {
     setup(project);
     const index=new Map();
     const links=new Uint32Array(block);
     report('views',1,true,from);
-    for (let t=1;t<=stop;t++) {
-      advance();
+    for (let t=start;t<=stop;t++) {
+      if (t) advance();
       if (!(t%8)) report('views',t,false,from);
       if (t<from) continue;
       let now=direct ? (fields[0].pitch ? null : fields[0].val) : picture();

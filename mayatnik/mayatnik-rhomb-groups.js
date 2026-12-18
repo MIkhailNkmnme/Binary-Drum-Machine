@@ -40,7 +40,7 @@
       order.splice(order.indexOf("thinning"), 1);
       order.splice(order.indexOf("view") + 1, 0, "thinning");
     }
-    const draft = key === "romb-groups-draft-two" && tabGrid;
+    const draft = (key === "romb-groups-draft-two" || key === "romb-groups-salut") && tabGrid;
     // Сохранённые изменения владельца важнее начальной раскладки.
     if (!draft && !startCollapsed && stored?.version !== layoutVersion) {
       shut.clear();

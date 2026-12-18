@@ -7,10 +7,12 @@ const Phases = (() => {
   const temporal = () => ({period:1, offset:1});
   // Оставляем место для округления до следующей временной фазы.
   const maxT = Number.MAX_SAFE_INTEGER - 65536;
+  const hasSalut = p => !!p.layers?.some(l=>!l.phase && l.salut);
+  const width = p => 2*p.n-Number(!hasSalut(p));
   function timeline(p,end) {
-    const unit = p.finals ? 2*p.n-1 : 1;
+    const unit = p.finals ? width(p) : 1;
     const open = p.duration!=='fixed' && end==null;
-    const bound = end ?? (open ? maxT : (2*p.n-1)*p.cycles);
+    const bound = end ?? (open ? maxT : (width(p))*p.cycles);
     // Опорные кадры используют абсолютные номера, в том числе на открытой шкале.
     if (p.onlyMarks && p.marks?.length && p.marks[0]<=bound) {
       const marks=p.marks;
@@ -32,8 +34,10 @@ const Phases = (() => {
     const total = Math.max(1,Math.floor(bound/unit));
     const period = Math.min(p.time.period,2 ** Math.floor(Math.log2(total)));
     const offset = Math.min(p.time.offset,period);
-    const first = unit*offset, step = period*unit;
-    const count = 1 + Math.floor((total-offset)/period);
+    // Стартовый кадр доступен в полной ленте, концы проходов остаются кратны ширине.
+    const zero = unit===1 && period===1 && hasSalut(p);
+    const first = zero ? 0 : unit*offset, step = period*unit;
+    const count = Number(zero) + 1 + Math.floor((total-offset)/period);
     const last = first + (count-1)*step;
     return {open,period,offset,unit,step,first,last,count,
       at:i=>first+(i-1)*step,position:t=>(t-first)/step+1,
@@ -159,7 +163,7 @@ const Phases = (() => {
     if (!rigid(wall) || wall.route) return plan;
     if (collisions.has(l)) return collisions.get(l);
     // Контакт вычисляем по исходным битам двух деталей до смешивания краски.
-    const w=2*p.n-1, h=p.n;
+    const w=width(p), h=p.n;
     function place(item) {
       const part=transformed(unpack(item.phase.snap),item,0);
       part.x=Math.floor((w-part.w)/2)+item.x;
@@ -198,7 +202,7 @@ const Phases = (() => {
     return result;
   }
   function travel(l,t,p) {
-    return l.route ? motionPlan(p,l).at(Math.floor((t-1)/l.hold)) : [0,0];
+    return l.route ? motionPlan(p,l).at(Math.floor(Math.max(0,t-1)/l.hold)) : [0,0];
   }
   // Цвет кодируется как 0xRRGGBB. Пустоту определяет только массив битов.
   function palette(colors) {
@@ -272,7 +276,7 @@ const Phases = (() => {
     return hits;
   }
   function assemble(project,frames,t) {
-    const n = project.n, w = 2*n-1;
+    const n = project.n, w = width(project);
     const pieces = [], main = field(w,n);
     const layers = project.layers;
     const stack = ids => {
@@ -288,7 +292,7 @@ const Phases = (() => {
           src=s.snap ? unpack(s.snap) : sample(s.ids ? stack(s.ids) : pieces[s.source],s.path);
           src=extend(src,l,t,n);
         }
-        const k = Math.floor((t-1)/l.hold)%w;
+        const k = Math.floor(Math.max(0,t-1)/l.hold)%w;
         dx = l.path==='right' ? k-n+1 : l.path==='left' ? n-1-k : MAYATNIK.offset(l.path,k);
       } else src = {w,h:n,bits:frames[i]};
       const part = src ? transformed(src,l,i,project) : snapshotPart(l,i,project);
@@ -309,5 +313,5 @@ const Phases = (() => {
     merge(out,{...b,x:0,y:0},mode,'mix',paintMix);
     return out;
   }
-  return {routePlan,travel,rigid,motionPlan,clearContacts,limit,maxT,view,temporal,timeline,pathFor,name,grid,sample,snapshot,assemble,compare};
+  return {hasSalut,width,routePlan,travel,rigid,motionPlan,clearContacts,limit,maxT,view,temporal,timeline,pathFor,name,grid,sample,snapshot,assemble,compare};
 })();

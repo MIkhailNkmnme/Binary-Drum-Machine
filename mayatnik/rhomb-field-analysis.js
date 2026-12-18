@@ -7,7 +7,7 @@ window.RhombFieldAnalysis=(()=>{
     const value=format(100*count/total);
     return (count && value==="0"?"< 0,001":count<total && value==="100"?"> 99,999":value)+" %";
   }
-  const flags=[["zeroPairEmpty","0 на 0 → ∅"],["zeroPairOne","0 на 0 → 1"],["zeroVoidEmpty","0 на ∅ → ∅"],
+  const flags=[["salutSeed","Салют 10/01"],["zeroPairEmpty","0 на 0 → ∅"],["zeroPairOne","0 на 0 → 1"],["zeroVoidEmpty","0 на ∅ → ∅"],
     ["zeroFrontOne","1 спереди"],["zeroNeedsOne","1 сзади"]];
   // Индекс — пара значений в порядке ∅, 0, 1. Отличия при уменьшении
   // перекрывают совпадения, чтобы на карте оставались даже одиночные точки.
