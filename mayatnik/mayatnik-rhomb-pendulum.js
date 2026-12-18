@@ -533,16 +533,18 @@
     steeringPad.style.display=active?"grid":"none";
     if (!active) { cancelStroke(); manualFilm?.off(); return; }
     manualRoute?.sync();
+    bitPad?.sync(handLoop,frame);
     moveButtons[4].disabled=!manualTurns.length;
     wholeButton.setAttribute("aria-pressed",String(wholeSource));
     guideButton.setAttribute("aria-pressed",String(triangleGuides));
-    loopButton.setAttribute("aria-pressed",String(!!handLoop));
-    loopButton.firstChild.textContent=handLoop ? "● "+(handLoop.last-handLoop.first)+" · ▶" : "Запись";
+    const recordingLoop=handLoop && !handLoop.bits;
+    loopButton.setAttribute("aria-pressed",String(!!recordingLoop));
+    loopButton.firstChild.textContent=recordingLoop ? "● "+(handLoop.last-handLoop.first)+" · ▶" : "Запись";
     const point=sourceRhombs(false)[0];
     steeringPosition.textContent=point ? "X "+(point.center-horizontalCenter())+" · Y "+(point.top-verticalCenter()) : "";
   }
   function validTurns(list) {
-    return Array.isArray(list) && list.every((p,i)=>Array.isArray(p) && (p.length===4 || (p.length===5 && p[4]===1)) &&
+    return Array.isArray(list) && list.every((p,i)=>Array.isArray(p) && (p.length===4 || (p.length===5 && (p[4]===1 || p[4]===2))) &&
       p.every(Number.isSafeInteger) && p[0]>=1 && p[0]<=maxFrame && (!i || list[i-1][0]<p[0]) &&
       Math.abs(p[1])<=maxFrame && Math.abs(p[2])<=maxFrame && Math.abs(p[3])<=1);
   }
@@ -567,9 +569,30 @@
     return mainTab && !scenePlayer && manualField() && !bottomTriangleActive() && field && !fieldWave?.values &&
       !fieldResize && !recording && !liveRecorder?.active && frame<maxFrame;
   }
-  let handLoop=null, loopButton;
+  let handLoop=null, loopButton, bitPad;
+  function setBitLoop(bits) {
+    stop();
+    cancelStroke();
+    // Keep the played prefix. Replacing a pattern starts a new column 1
+    // here, without changing the path that led to this frame.
+    if (manualTurns.at(-1)?.[0]>frame) manualTurns=manualTurns.filter(p=>p[0]<=frame);
+    for (const t of checkpoints.keys()) if (t>frame) checkpoints.delete(t);
+    handLoop=bits ? {first:frame,last:frame,bits} : null;
+    phasePreviews?.clear();
+    sequenceSearch?.invalidate();
+    configureCycle();
+    syncTransport();
+    redraw();
+  }
+  function stepBitLoop(rows) {
+    if (!steering || !canSteer()) return;
+    if (!handLoop?.bits) setBitLoop(rows);
+    stepForward();
+  }
+
   function beginHandLoop() {
     stop();
+    if (handLoop?.bits) setBitLoop(null);
     if (handLoop) handLoop=null;
     else handLoop={first:frame,last:frame};
     syncTransport();
@@ -579,6 +602,13 @@
   function extendHandLoop() {
     if (!manualField() || privateRunDepth) return;
     const {first,last}=handLoop;
+    if (handLoop.bits) {
+      if (frame>=first && !(manualTurns.at(-1)?.[0]>frame)) {
+        const [dx,dy]=window.RhombManualBits.motion(handLoop,frame);
+        appendManualStep(dx,dy);
+      }
+      return;
+    }
     if (frame===first && handLoop.x===undefined) {
       const point=sourceRhombs(false)[0] ?? {center:column,top:verticalCenter()};
       handLoop.x=point.center-horizontalCenter();
@@ -597,7 +627,7 @@
     manualTurns.push(turn);
   }
   function manualLoopReady() {
-    return steering && handLoop && handLoop.last>handLoop.first && canSteer();
+    return steering && handLoop && (handLoop.bits || handLoop.last>handLoop.first) && canSteer();
   }
   function resizeForReplay(w,h) {
     if (w===field.W && h===field.H) return;
@@ -633,11 +663,15 @@
     const from=sourceRhombs(false)[0] ?? {center:column,top:verticalCenter()};
     const x=from.center+dx, y=from.top+dy;
     const turn=[frame+1,x-horizontalCenter(),y-verticalCenter(),dx];
-    if (wholeSource) turn.push(1);
-    expandForTurn(turn);
+    // Marker 2 is a rest. Replaying it must not stamp the same XOR twice.
+    if (!dx && !dy) turn.push(2);
+    else {
+      if (wholeSource) turn.push(1);
+      expandForTurn(turn);
+    }
     if (manualTurns.at(-1)?.[0]>frame) manualTurns=manualTurns.filter(p=>p[0]<=frame);
     manualTurns.push(turn);
-    if (handLoop) {
+    if (handLoop && !handLoop.bits) {
       if (frame<handLoop.first || frame>handLoop.last) handLoop={first:frame,last:frame};
       if (frame===handLoop.first) {
         handLoop.x=turn[1]-dx;
@@ -648,6 +682,7 @@
   }
   function steer(dx,dy) {
     if (!steering || !canSteer() || manualSegment) return;
+    if (handLoop?.bits) setBitLoop(null);
     stop();
     const count=manualRoute.count(dx,dy);
     if (!count || count>maxFrame-frame) return;
@@ -672,7 +707,7 @@
   function clearTurns() {
     manualRoute?.restore(null);
     handLoop=null;
-    if (!manualTurns.length) return;
+    if (!manualTurns.length) {syncTransport();return;}
     if (!manualField() || fieldWave?.values || !field) {
       manualTurns=[];
       syncSteering();
@@ -843,7 +878,12 @@
     const rec=document.createElement("span");
     rec.className="gz-nm";rec.dataset.userLabel="";rec.textContent="Запись";loopButton.append(rec);
     loopButton.onclick=beginHandLoop;
-    pad.append(steeringPosition,wholeButton,loopButton,hint);
+    pad.append(steeringPosition);
+    bitPad=window.RhombManualBits.mount(pad,{
+      toggle:rows=>setBitLoop(handLoop?.bits ? null : rows),
+      edit:setBitLoop, step:stepBitLoop
+    });
+    pad.append(wholeButton,loopButton,hint);
     manualFilm=window.RhombManualFilm.mount({pad,hint,stop,redraw:()=>{
       manualRoute?.sync();
       redraw();
@@ -2389,7 +2429,10 @@
       wholeSource=whole;
       triangleGuides=shared.manual.guides!==false;
       steering=!scenePlayer && mainTab;
-      if (loop) handLoop={first:loop.first,last:loop.last};
+      if (loop) {
+        handLoop={first:loop.first,last:loop.last,bits:loop.bits};
+        if (loop.bits) bitPad?.restore(loop.bits);
+      }
     }
     phasePreviews?.clear();
     pinnedRows = pendingRowPin = null;
@@ -2797,7 +2840,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (manualTurns.length || options.bottomTriangle || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (handLoop?.bits || manualTurns.length || options.bottomTriangle || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         options.reflectedLowerInverse || options.middleRowMode !== "single" || alternatesDirection() || usesVertexRoute() ||
         [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
@@ -3972,6 +4015,12 @@
   }
 
   function advancePass(keepSide = true) {
+    // Consume one clock column without writing cells or advancing paint waves.
+    const rest=manualTurns.length && manualField() && turnAt(frame+1);
+    if (rest && rest[0]===frame+1 && rest[4]===2) {
+      frame++;
+      return;
+    }
     if (keepSide && sideDepth() && frame > 0) {
       const old = sideBefore();
       // Keep the most recent passes and recycle the oldest bit plane.
@@ -5050,7 +5099,7 @@
     if (!pending && !playing && frame>0) rememberAdjacentFrame();
     const period=cycle?.period || 0;
     const position=stepPosition()+(period ? cycle.lap*period : 0);
-    const target=clamp(position+direction*stepCount(),0,maxFrame);
+    const target=clamp(position+direction*(handLoop?.bits ? 1 : stepCount()),0,maxFrame);
     const lap=period ? Math.max(0,Math.floor((target-cycle.start)/period)) : 0;
     seek(target-period*lap,lap);
     finishStepBeforePainting = pending !== 0;
@@ -5060,7 +5109,7 @@
   function stepForward() {
     if (fieldWave?.values) return fieldWave.seek(Math.min(maxFrame, (fieldWave.target ?? fieldWave.transportFrame) + stepCount()));
     if (deferStepForSearch(stepForward)) return;
-    if (draftTwo && mainTab && !frameSequenceActive()) return stepBy(1);
+    if (draftTwo && mainTab && (handLoop?.bits || !frameSequenceActive())) return stepBy(1);
     if (frameSequenceActive()) {
       if (pending) return;
       stop();
@@ -5086,7 +5135,7 @@
   function stepBack() {
     if (fieldWave?.values) return fieldWave.seek(Math.max(0, (fieldWave.target ?? fieldWave.transportFrame) - stepCount()));
     if (deferStepForSearch(stepBack)) return;
-    if (draftTwo && mainTab && !frameSequenceActive()) return stepBy(-1);
+    if (draftTwo && mainTab && (handLoop?.bits || !frameSequenceActive())) return stepBy(-1);
     const cycling = frameSequenceActive();
     if (cycling) {
       if (pending) return;
@@ -16039,6 +16088,7 @@
       if (handLoop) {
         const {first,last}=handLoop;
         scene.manual.loop={first,last};
+        if (handLoop.bits) scene.manual.loop.bits=handLoop.bits;
         // Автоматические повторения восстанавливаются по номеру кадра.
         if (last>first) scene.manual.turns=manualTurns.filter(t=>t[0]<=last);
       }
@@ -16235,6 +16285,7 @@
       if (!validTurns(turns) || typeof whole!=="boolean" || scene.animatrix ||
           (loop!==undefined && (!Number.isSafeInteger(loop?.first) || !Number.isSafeInteger(loop.last) ||
             loop.first<0 || loop.first>loop.last || loop.last>maxFrame ||
+            (loop.bits!==undefined && (loop.first!==loop.last || !window.RhombManualBits.valid(loop.bits))) ||
             (loop.last>loop.first && !turns.some(t=>t[0]===loop.last))))) {
         throw Error("В ссылке повреждён путь ручного хода.");
       }
@@ -17508,7 +17559,7 @@
       play.setAttribute("aria-label", moving ? "Пауза" : "Пуск");
       play.title = moving ? "Пауза" : "Пуск";
     }
-    const noMotion = bookHoldsFrame() || !canAdvanceFrames();
+    const noMotion = !handLoop?.bits && (bookHoldsFrame() || !canAdvanceFrames());
     const resizing = !!fieldResize;
     if (widthMinusOneButton) widthMinusOneButton.disabled = resizing;
     const loopButton = byId("romb-adjacent-loop");
@@ -17525,7 +17576,7 @@
     const firstStep = (seekTarget ?? frame) === 0 && !(cycling && (subframe > 0 || noMotion || cycle?.lap > 0));
     stepButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) >= maxFrame : resizing || (noMotion && !cycling) || lastStep;
     backButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) === 0 : resizing || firstStep;
-    const manualStep=steering && canSteer();
+    const manualStep=steering && !handLoop?.bits && canSteer();
     if (playSteps) {
       const label = wave ? "Построчный шаг Аниматрицы" : "Шаг Маятника";
       if (playSteps.getAttribute("aria-label") !== label) playSteps.setAttribute("aria-label",label);
@@ -19509,7 +19560,9 @@
     button.addEventListener("click", event => {
       if (event.detail && (button.hasAttribute("data-field-action-dragged") ||
           (press && Math.hypot(event.clientX - press[0], event.clientY - press[1]) > 6))) return;
-      if (source!==play && steering && canSteer()) {
+      if (source!==play && handLoop?.bits) {
+        if (event.detail<2) source.click();
+      } else if (source!==play && steering && canSteer()) {
         clearTimeout(stepTimer);
         steer(source===backButton?-1:1,0);
       } else if (source === play || !event.detail) {
@@ -21413,7 +21466,7 @@
       byId, draftTwo:modernTransport || draftTwo, modern:modernTransport, mountLibraryMarkerJump,
       stepRow(direction, source) {
         if (fieldWave?.values) fieldWave.stepRow(direction);
-        else if (steering && canSteer()) steer(direction,0);
+        else if (steering && !handLoop?.bits && canSteer()) steer(direction,0);
         else source.click();
       },
       addPhase: mainTab ? playCell => {
