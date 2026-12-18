@@ -192,3 +192,41 @@ body:has(#twoViewer[open]){overflow:hidden}
  #twoViewer .fold-wings button,#twoViewer .fold-wings #wingSave{width:auto;padding:0 8px}
  #wingPalette{font-size:12px;padding:5px}
 }
+
+#twoViewer .split-tools[hidden],#twoViewer.splitting .fold-controls,
+#twoViewer.splitting .fold-picture svg,#twoViewer.splitting #foldSwap{display:none}
+#twoViewer .fold-nav #foldSplit{width:174px}
+.split-tools{display:flex;flex-direction:column;gap:9px;justify-content:center;border-left:1px solid var(--line);padding-left:15px;color:var(--muted);font:13px/1.45 monospace}
+.split-tools label,.split-track b,#splitStats{color:var(--mint)}
+.split-tools select{font:14px monospace;color:var(--ink);background:#122433;border:1px solid var(--line);padding:7px;min-width:0}
+#twoViewer .split-tools .choices>*{width:calc(50% - 4px);text-align:center}
+.split-track{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px}
+.split-tools input{accent-color:var(--mint);width:100%;margin:0}
+#splitPoint,#splitStats{white-space:pre-line;padding-top:8px;border-top:1px solid var(--line)}
+#splitPoint{min-height:64px;color:var(--gold)}
+.split-point{position:absolute;transform:translate(-50%,-50%);width:14px;height:14px;border:2px solid white;border-radius:50%;box-shadow:0 0 0 2px #07151e,inset 0 0 0 1px #07151e;pointer-events:none;z-index:2}
+#twoViewer:not(.folding) .fold-nav,.fold-nav{flex-wrap:wrap}
+@media(max-width:760px) and (orientation:portrait){
+ #twoViewer .fold-nav>button,#twoViewer .fold-nav #foldSplit{flex:1 1 28%;min-width:0;font-size:11px}
+ #twoViewer .fold-nav #foldSplit{flex-basis:48%}
+ .split-tools{border:none;padding:0;gap:6px}
+ .split-tools .choices{flex-wrap:nowrap}
+ #twoViewer .split-tools .choices>*{flex:1}
+ .splitting .fold-plane{height:min(90vw,42dvh)}
+}
+
+.phase-wave{border-top:1px solid var(--line);padding-top:8px}
+.phase-wave .wave-row{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#twoViewer .wave-row button{font:12px monospace;background:#244253;color:var(--ink);padding:6px 8px}
+#waveRange{margin:6px 0}
+#waveLabel{font-size:12px}
+#twoViewer.splitting .fold-panel{min-height:545px}
+@media(max-height:770px) and (min-width:761px){
+ .split-tools{gap:6px}
+ #twoViewer.splitting .fold-panel{min-height:485px}
+}
+@media(max-width:760px) and (orientation:portrait){
+ #twoViewer.splitting .fold-panel{min-height:0}
+ #twoViewer .fold-nav #foldSplit{flex-basis:49%}
+ #twoViewer.splitting .fold-plane{position:sticky;top:0;z-index:3;flex:none;height:min(90vw,40dvh)}
+}

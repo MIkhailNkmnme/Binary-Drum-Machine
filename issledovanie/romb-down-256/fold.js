@@ -8,6 +8,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     <button id="foldPair">Два квадрата</button>
     <button id="foldDiamond">Общий ромб</button>
     <button id="foldSquare">Квадрат</button>
+    <button id="foldSplit">Разборка ↔ Сборка</button>
     <button id="foldRepeat" title="Разделить весь квадрат вместе с поясами на боковые фазы">Фазы от фаз</button>`;
   const panel=document.createElement('div');
   panel.className='fold-panel';
@@ -120,13 +121,24 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
   let sides=0,tree=false,level=3,extension=null,phased=false,rawSource=false,grid=false;
   const diagonal=['↙','↖','↗','↘'];
   const isDiamond=()=>mode==='fold-square' && phased && rawSource && !grid;
-  const camera=foldZoom(plane,wrap,picture,nav,()=>extension?.data??output,()=>extension?.background);
+  const splitting=()=>mode==='split';
+  const split=phaseSplitViewer({panel,wrap,picture,side,save,sync,render,show,digits:()=>camera.digits()});
+  $('foldSplit').onclick=()=>{
+    if(splitting())return;
+    const belts=mode==='fold-square' && phased && sides;
+    split.open(repeat()?'square-rings':mode==='fold'?'fold':isDiamond()?(sides?'diamond-rings':'raw'):
+      belts?'square-rings':mode==='fold-square'?'square':'raw');
+  };
+  const camera=foldZoom(plane,wrap,picture,nav,()=>extension?.data??output,()=>extension?.background,()=>splitting()?split.guides:null);
   const rawHint=document.createElement('div');
   rawHint.className='raw-hint';
   rawHint.textContent='В центре исходный снимок. Фазы примыкают к его наклонным сторонам. Колесо — масштаб, двойной щелчок — пуск или пауза.';
   panel.querySelector('.fold-controls').prepend(rawHint);
   function extensionControls() {
     const diamond=isDiamond();
+    split.visible(splitting());
+    dialog.classList.toggle('splitting',splitting());
+    active('foldSplit',splitting());
     dialog.classList.toggle('raw-diamond',diamond);
     for(let i=0;i<4;i++) {
       const btn=$('extend'+i);
@@ -169,6 +181,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
   $('extendLevel').onchange=e=>{level=Number(e.target.value);sync();};
 
   function geometry() {
+    if(splitting())return split.geometry();
     if(repeat()) {
       const key='repeat/'+wingStep;
       if(extension?.key===key) return extension;
@@ -413,7 +426,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     }
     // Complete the outer triangles from the finished diamond. The shared
     // hypotenuses stay in place even when the corners turn through 180°.
-    if(mode==='fold-square' || repeat()) {
+    if(mode==='fold-square' || repeat() || (splitting() && split.isSquare())) {
       for(let y=0;y<side;y++) for(let x=0;x<side;x++) {
         if(refs[y*side+x]>=0) continue;
         const a=Math.abs(x-m),b=Math.abs(y-m);
@@ -461,13 +474,14 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
       put(preview[k],s,s,target);
     });
     for(let i=0;i<refs.length;i++) output[i]=refs[i]<0?0:colors[refs[i]];
-    if(extension?.core) {
+    if(splitting()) split.paint(readShot(),output);
+    else if(extension?.core) {
       const e=extension;
       paintPhaseSquare(e,output,violet());
       if(picture.width!==e.w || picture.height!==e.h) {picture.width=e.w;picture.height=e.h;}
       picture.getContext('2d').putImageData(e.image,0,0);
     } else paintExpansion();
-    camera.digits();
+    if(!splitting())camera.digits();
     $('foldScore').textContent='Оси '+axes((x,y)=>output[y*side+x])+' / '+2*(side-2);
   }
   function sync() {
@@ -497,7 +511,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
       const s=n-k;
       $('foldTurn'+k).querySelector('span').textContent=s+' × '+s+' ↻ '+angle*90+'°';
     });
-    dialog.querySelector('.two-head strong').textContent=(pair?'Два квадрата':repeat()?'Фазы от фаз':isDiamond()?'Фазы ромба':square?'Квадрат':'Общий ромб')+' · N='+2*n;
+    dialog.querySelector('.two-head strong').textContent=(pair?'Два квадрата':splitting()?'Разборка ↔ Сборка':repeat()?'Фазы от фаз':isDiamond()?'Фазы ромба':square?'Квадрат':'Общий ромб')+' · N='+2*n;
     resize();render();
     if(pair) squares.forEach(f=>f.resize());
   }
@@ -522,6 +536,10 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
       wingStep=params.get('repeat')==='4'?2:4;
       mode='fold-repeat';
     }
+    if(params.has('split')) {
+      split.configure(params.get('split'),params.get('axis'),Number(params.get('step')),params.get('wave'));
+      mode='split';
+    }
     const rows=Number(params.get('levels'));
     if(Number.isInteger(rows) && rows>=1 && rows<=(phased?4:levels)) level=rows;
     sync();
@@ -541,11 +559,12 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     const b=picture.getBoundingClientRect();
     const i=Math.min(picture.width-1,Math.floor((e.clientX-b.left)*picture.width/b.width));
     const j=Math.min(picture.height-1,Math.floor((e.clientY-b.top)*picture.height/b.height));
-    if(extension?.tiles) inspectTile(i,j);
+    if(splitting())split.inspect(i,j);
+    else if(extension?.tiles) inspectTile(i,j);
   };
   preview.forEach((_,k)=>$('foldTurn'+k).onclick=()=>{turns[k]=(turns[k]+1)%4;sync();});
   $('foldReset').onclick=()=>{turns=[0,0];flips=sides=0;level=3;eight=half=swapped=tree=phased=rawSource=grid=false;sync();camera.reset();};
   $('foldPNG').onclick=()=>save(picture,extension?.diamond?'diamond-phases'+(sides?level:0)+'-s'+sides:mode+'-'+(eight?8:4)+(mode==='fold-square'?(half?'-180':'-mirror'):'')+'-r'+turns.join('')+'-f'+flips+(swapped?'-swap':'')+(extension?'-s'+sides+(tree?'-tree'+level:phased?(rawSource?'-grid':'-phases')+level:''):''));
   new ResizeObserver(resize).observe(plane);
-  return {show,render,resize,fit,configure};
+  return {show,render,resize,fit,configure,redrawGuides:camera.digits};
 }

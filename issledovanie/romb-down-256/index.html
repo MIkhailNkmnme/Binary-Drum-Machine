@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/">
 <link rel="stylesheet" href="study.css?v=3">
 <link rel="stylesheet" href="assembly.css?v=6">
-<link rel="stylesheet" href="two.css?v=7">
+<link rel="stylesheet" href="two.css?v=8">
 </head>
 <body data-first-frame="751" data-height="255" data-shots="64" data-deltas='{"752":24,"753":96,"8942":18484,"17133":0}'>
 <main>
@@ -20,7 +20,7 @@
   <p class="lead">На каждом ходу ромб опускается на одну клетку. Если двигаться вместе с ним, рисунок вернётся в точности через 16&#8239;382 шага.</p>
   <p>Внизу закреплена рамка 255 × 255 клеток. Над ней виден такой же участок пройденного пути. На каждом шаге верхняя строка рамки уходит в след и больше не меняется.</p>
   <div class="legend"><span><i></i>Единица</span><span><i></i>Ноль</span><span><i></i>Пустота</span></div>
-  <div class="links"><a href="double.mp4" download>Скачать видео ↓</a><a href="#frames">Все кадры</a><a href="#phases">16 фаз</a><a href="#two">Два квадрата</a><a href="#fold">Общий ромб</a><a href="#phaseRings">Пояса фаз</a><a href="#assembly">Сборка фаз</a><a href="#shots">Снимки ромбов</a></div>
+  <div class="links"><a href="double.mp4" download>Скачать видео ↓</a><a href="#frames">Все кадры</a><a href="#phases">16 фаз</a><a href="#two">Два квадрата</a><a href="#fold">Общий ромб</a><a href="#split">Разборка ↔ Сборка</a><a href="#phaseRings">Пояса фаз</a><a href="#assembly">Сборка фаз</a><a href="#shots">Снимки ромбов</a></div>
   <p><a href="https://youtu.be/UlN4Eg3rUBQ">Смотреть на YouTube · 5:40</a> — полный цикл и затем <a href="https://youtu.be/UlN4Eg3rUBQ?t=328">64 ромба</a> по 0,2 секунды. <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/romb-down-256-64-2026-12-18/Zerkalius-256-16382-64.mp4">Скачать обе части одним файлом ↓</a></p>
   <p class="muted">Один цикл от кадра 751 до 17&#8239;132 включительно. В следующем кадре обе половины возвращаются к началу видео.</p>
  </div>
@@ -93,6 +93,11 @@
   <h3>Общий ромб и квадрат</h3>
   <p>Разрежьте каждый из двух квадратов по одной или обеим диагоналям. В общем ромбе каждая клетка встречается один раз. Для полного квадрата заполните углы отражениями или поверните треугольники на 180°. «Подобрать» проверяет 256 раскладок и выбирает ту, где на двух центральных осях больше соседних клеток одного цвета. При воспроизведении раскладка сохраняется.</p>
   <div class="choices"><button id="openFold">Общий ромб</button><button id="openFoldSquare">Квадрат</button><a href="?assembly=fold-square&amp;shot=34&amp;cut=8&amp;fit=1">Снимок № 34 · 4 + 4 ↗</a></div>
+ </div>
+ <div id="split">
+  <h3>Разборка ↔ Сборка</h3>
+  <p>Выберите клетку и пройдите от целого рисунка до отдельных битов. На каждом шаге можно отделять чётные строки и столбцы вместе или по очереди. Сборка возвращает клетки на прежние места. Кнопки «Из центра» и «К центру» запускают волну цвета.</p>
+  <div class="links"><a href="?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;split=raw&amp;step=2">Ромб ↗</a><a href="?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;split=square&amp;step=2">Квадрат ↗</a><a href="?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;split=small&amp;axis=one">Фаза (7, 7) ↗</a><a href="phase-split/">Как устроены фазы ↗</a></div>
  </div>
  <div id="phaseSquare">
   <h3>Фазы от фаз</h3>
@@ -250,7 +255,9 @@
 <script src="four.js?v=1"></script>
 <script src="assembly.js?v=7"></script>
 <script src="phase-rings.js?v=3"></script>
-<script src="fold-zoom.js?v=2"></script>
-<script src="fold.js?v=6"></script>
-<script src="two.js?v=4"></script>
+<script src="fold-zoom.js?v=3"></script>
+<script src="phase-wave.js?v=1"></script>
+<script src="phase-split.js?v=1"></script>
+<script src="fold.js?v=7"></script>
+<script src="two.js?v=5"></script>
 </body></html>

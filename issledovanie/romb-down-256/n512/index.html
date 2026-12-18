@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/n512/">
 <link rel="stylesheet" href="../study.css?v=3">
 <link rel="stylesheet" href="../assembly.css?v=6">
-<link rel="stylesheet" href="../two.css?v=7">
+<link rel="stylesheet" href="../two.css?v=8">
 </head>
 <body class="color" data-first-frame="767" data-height="511" data-shots="256" data-deltas='{"768":430,"769":2820,"66301":101250,"131835":0}'>
 <main>
@@ -21,7 +21,7 @@
   <p>Внизу закреплена рамка 511 × 511 клеток. Над ней виден такой же участок пройденного пути. На каждом шаге верхняя строка рамки уходит в след и больше не меняется.</p>
   <p class="muted">Цвет единицы зависит от двух соседей в строке. Без соседних единиц она коралловая, с одной — бирюзовая, с двумя — золотая.</p>
   <div class="legend"><span><i></i>Единица</span><span><i></i>Ноль</span><span><i></i>Пустота</span></div>
-  <div class="links"><a href="#frames">Видео и все кадры</a><a href="#phases">16 фаз</a><a href="#two">Два квадрата</a><a href="#fold">Общий ромб</a><a href="#phaseRings">Пояса фаз</a><a href="#assembly">Сборка фаз</a><a href="#shots">Снимки ромбов</a></div>
+  <div class="links"><a href="#frames">Видео и все кадры</a><a href="#phases">16 фаз</a><a href="#two">Два квадрата</a><a href="#fold">Общий ромб</a><a href="#split">Разборка ↔ Сборка</a><a href="#phaseRings">Пояса фаз</a><a href="#assembly">Сборка фаз</a><a href="#shots">Снимки ромбов</a></div>
   <p class="muted">Кадры 767 и 131&#8239;835 совпадают в обеих половинах. В фильме 131&#8239;068 кадров без дублирования последнего совпадения.</p>
  </div>
  <figure class="viewer">
@@ -97,6 +97,11 @@
   <p>На снимке №42 можно проверить, как рисунок продолжается за границами квадрата. Стрелки добавляют стороны. «Половины» повторяют противоположные края, «Фрактал» строит ряды уменьшенных копий. Счётчик показывает совпадения цвета по обе стороны шва.</p>
   <div class="choices"><a href="?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;sides=4">№42 · Половина справа ↗</a><a href="?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;sides=15&amp;tree=1">№42 · Фрактал ↗</a><a href="?assembly=fold-square&amp;shot=256&amp;flips=9&amp;swap=1&amp;sides=15">№256 · Четыре стороны ↗</a></div>
   <p class="muted">При прямом повторе на №42 совпадают цвета в 346 из 511 строк и 479 из 511 столбцов. На №256 получилось 482 и 509. Это лучшая сумма среди 256 снимков при том же разрезе, отражениях и обмене боковых частей. Проверка сравнивает соседние клетки по цвету. Продолжение наклонных линий она не оценивает.</p>
+ </div>
+ <div id="split">
+  <h3>Разборка ↔ Сборка</h3>
+  <p>Выберите клетку и пройдите от целого рисунка до отдельных битов. На каждом шаге можно отделять чётные строки и столбцы вместе или по очереди. Сборка возвращает клетки на прежние места. Кнопки «Из центра» и «К центру» запускают волну цвета.</p>
+  <div class="links"><a href="?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;split=raw&amp;step=2">Ромб ↗</a><a href="?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;split=square&amp;step=2">Квадрат ↗</a><a href="?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;split=small&amp;axis=one">Фаза (7, 7) ↗</a><a href="../phase-split/">Как устроены фазы ↗</a></div>
  </div>
  <div id="phaseSquare">
   <h3>Фазы от фаз</h3>
@@ -179,7 +184,9 @@
 <script src="../four.js?v=1"></script>
 <script src="../assembly.js?v=7"></script>
 <script src="../phase-rings.js?v=3"></script>
-<script src="../fold-zoom.js?v=2"></script>
-<script src="../fold.js?v=6"></script>
-<script src="../two.js?v=4"></script>
+<script src="../fold-zoom.js?v=3"></script>
+<script src="../phase-wave.js?v=1"></script>
+<script src="../phase-split.js?v=1"></script>
+<script src="../fold.js?v=7"></script>
+<script src="../two.js?v=5"></script>
 </body></html>

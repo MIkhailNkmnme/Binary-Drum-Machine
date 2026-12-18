@@ -288,6 +288,7 @@
     lines=!lines;
     $('twoLines').setAttribute('aria-pressed',String(lines));
     squares.forEach(f=>f.update());
+    fold.redrawGuides();
   };
   $('twoRange').max=shots;
   $('twoRange').oninput=e=>{
@@ -320,7 +321,7 @@
   let fitOnce=assembled && params.get('fit')==='1';
   if(assembled && params.get('cut')==='8') $('foldEight').click();
   if(assembled) fold.configure(params);
-  if(directMode==='fold-square' || (assembled && params.get('lines')==='0')) $('twoLines').click();
+  if((directMode==='fold-square' && !params.has('split')) || (assembled && params.get('lines')==='0')) $('twoLines').click();
   for(const [id,mode] of [['openTwo','two'],['openFold','fold'],['openFoldSquare','fold-square']]) {
     $(id).onclick=()=>{fold.show(mode);open();};
   }

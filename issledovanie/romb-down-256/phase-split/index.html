@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>От ромба до одного бита и обратно · Исследования Зеркалиуса</title>
+<meta name="description" content="РомбоМаятник 2. Как из одного снимка получаются два квадрата, четыре пояса, фазы от фаз и обратимая перестановка отдельных битов.">
+<style>
+:root{color-scheme:dark;--ink:#e2edf4;--a:#83e4d8;--b:#ffcb78;--line:#244350;--dim:#a7c1ce}
+*{box-sizing:border-box}
+body{margin:0;background:#08141e;color:var(--ink);font:17px/1.6 system-ui,sans-serif}
+main{width:min(1060px,92%);margin:auto;padding-bottom:55px}
+nav,.links,.tools{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+nav{justify-content:space-between;padding:20px 0;border-bottom:1px solid var(--line)}
+nav,.tag,a,button,output,figcaption,code{font:600 14px/1.55 monospace}
+a,.tag{color:var(--a);text-underline-offset:4px}
+a:hover,output,.gold{color:var(--b)}
+header,.duo{display:grid;grid-template-columns:1.25fr 1fr;gap:clamp(16px,4vw,60px);align-items:center}
+header,section{border-bottom:1px solid var(--line);padding:42px 0}
+h1,h2{line-height:1.09;letter-spacing:-.035em;margin:12px 0 24px;text-wrap:balance}
+h1{font-size:clamp(37px,5.2vw,65px)}h2{font-size:clamp(28px,4vw,43px)}
+p,li{max-width:84ch;color:#c2d6e0}
+li{margin:10px 0}ol{padding-left:24px}
+b{color:var(--ink)}code{color:var(--b);font-size:16px}figure{margin:0;text-align:center}
+figcaption{margin-top:10px;color:var(--dim)}img,canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+header img{width:min(390px,100%);margin:auto}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:17px;margin:28px 0}
+.scroller{overflow:auto;margin:24px 0}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;font-size:16px;white-space:nowrap}
+th,td{padding:9px 15px;border-bottom:1px solid var(--line);text-align:right}
+th{color:var(--a)}:is(th,td):first-child{text-align:left;padding-left:0}
+#cells{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;aspect-ratio:1}
+button{background:#203e50;color:var(--ink);cursor:pointer;border:1px solid transparent;padding:7px 14px}
+button:hover{border-color:#fff}button[aria-pressed=true]{background:var(--a);color:#071620}
+#cells button{padding:0;font-size:clamp(11px,1.5vw,16px);color:#09212b}
+#cells button.chosen{box-shadow:inset 0 0 0 3px #fff;background:#132533!important;color:white}
+.tools{gap:6px;margin:18px 0}
+output{display:block;min-height:52px}
+#mini{width:min(330px,100%);margin:auto}
+@media(max-width:720px){header,.duo{grid-template-columns:1fr}header,section{padding:28px 0}body{font-size:16px}header img{width:72%}.cols{gap:8px}.cols figcaption{font-size:11px}.scroller{font-size:14px}#cells{max-width:400px;margin:auto}}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="../../Zerkalius-issledovanie.html#phase-split">← Все исследования</a><a href="../n512/#split">Плеер N = 512 ↗</a></nav>
+<header>
+<div><div class="tag">РОМБОМАЯТНИК 2　/　18.12.2026</div>
+<h1>От ромба до одного бита и обратно</h1>
+<p>Возьмём один снимок. Сначала выясним, откуда в нём берутся квадраты. Затем разделим маленький ромб на 480 отдельных битов и вернём каждый на своё место.</p>
+<div class="links"><a href="#experiment">Опыт на 8 × 8 ↓</a><a href="#small">Ромб 30 × 30 ↓</a><a href="#wave">Волна цвета ↓</a></div>
+</div>
+<figure><img id="original" width="511" height="511" src="../n512/shots/romb-00006-f3833.png" alt="Исходный цветной ромб N=512"><figcaption>Снимок №6 · кадр 3 833 · 130 561 бит</figcaption></figure>
+</header>
+<section>
+<div class="tag">01　/　ИСХОДНЫЕ КЛЕТКИ</div>
+<h2>Из одного ромба получаются два квадрата</h2>
+<p>Маятник движется вниз. При N = 512 высота рамки равна 511 клеткам. Начиная с кадра 767 снимаем по ромбу через каждые 511 ходов. Шестой снимок соответствует кадру 767 + 6 × 511 = 3 833. Все рисунки ниже можно изучать, оставаясь на этом кадре.</p>
+<p>Начало координат находится слева вверху. Внутри ромба <code>|x − 255| + |y − 255| ≤ 255</code>. Цветная клетка хранит единицу, тёмная — ноль. За границей ромба пусто. У пустоты нет значения бита.</p>
+<div class="cols">
+<figure><canvas id="even"></canvas><figcaption>Квадрат А<br>256 × 256</figcaption></figure>
+<figure><canvas id="odd"></canvas><figcaption>Квадрат Б<br>255 × 255</figcaption></figure>
+<figure><canvas id="restored"></canvas><figcaption>Обратная сборка<br><span id="proof"></span></figcaption></figure>
+</div>
+<p>Пронумеруем диагонали <code>U = x − y + 255</code> и <code>V = x + y − 255</code>. Они всегда одной чётности. Если обе чётные, клетка идёт в А, если нечётные — в Б. Внутри квадрата её координаты равны целым частям U/2 и V/2.</p>
+<p>Для обратного хода берём координаты <code>(u, v)</code> внутри квадрата. В исходном ромбе получим <code>x = u + v + k</code> и <code>y = 255 + v − u</code>, где k равен 0 для А и 1 для Б. Обе части вместе содержат 65 536 + 65 025 = <b>130 561 клетку</b>. Выше проверено восстановление самого снимка, включая пустые углы.</p>
+<div class="links"><a href="../n512/?assembly=two&amp;shot=6">Открыть два квадрата ↗</a><a href="../n512/?assembly=fold-square&amp;shot=6&amp;split=raw">Разобрать исходный ромб ↗</a></div>
+</section>
+<section>
+<div class="tag">02　/　РАЗРЕЗ И ОТРАЖЕНИЯ</div>
+<h2>Откуда берётся заполненный квадрат</h2>
+<ol>
+<li><b>Общий ромб.</b> Разрезаем А и Б по диагоналям. В режиме «2 + 2» получаются четыре треугольника, в «4 + 4» — восемь. Из них складываем новый ромб. Оси и диагонали учитываются ровно один раз. Каждая исходная клетка занимает одно место.</li>
+<li><b>Повороты.</b> В примере выбрано «4 + 4». Оба квадрата без начального поворота. У верхней левой и нижней левой четвертей меняем местами локальные координаты. Затем обмениваем боковые секторы поворотом на 180°. Верхний и нижний секторы остаются на месте.</li>
+<li><b>Углы.</b> Отражаем треугольники через наклонные стороны общего ромба. Четыре угла добавляют 130 560 копий. Полный квадрат содержит 511 × 511 = <b>261 121 клетку</b>. Вместо отражения можно выбрать поворот углов на 180°.</li>
+</ol>
+<p>Чтобы вернуться от полного квадрата к исходному снимку, сначала убирают копии в углах, затем обращают обмен секторов, отражения и перестановку треугольников. Кнопка «Собрать» в режиме разборки возвращает именно ту фигуру, с которой началась разборка.</p>
+<div class="links"><a href="../n512/?assembly=fold&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1">Общий ромб ↗</a><a href="../n512/?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1">Квадрат ↗</a></div>
+</section>
+<section id="experiment">
+<div class="tag">03　/　ИНТЕРАКТИВНЫЙ ПРИМЕР</div>
+<h2>Как найти клетку после разборки</h2>
+<div class="duo"><div>
+<p>Здесь номера от 0 до 63 отмечают исходные места клеток. Выберите любой номер, затем меняйте уровень. Цвет отмечает одну из первых четырёх фаз.</p>
+<div class="tools" id="stages"></div><output id="trace" aria-live="polite"></output>
+<p>На одном шаге сначала идут столбцы 0, 2, 4, 6, затем 1, 3, 5, 7. Точно так же делятся строки. Следующий шаг выполняется <b>внутри каждой полученной части</b>.</p>
+</div><div id="cells" aria-label="Перестановка 64 клеток"></div></div>
+<p>Получаем I — чётный x и чётный y, II — нечётный x и чётный y, III — чётный x и нечётный y, IV — оба нечётные. При двух делениях порядок остатков по каждой оси равен 0, 2, 1, 3. Первым проверяется младший бит координаты.</p>
+<p>При шаге выборки s фаза (a, b) содержит точки <code>x = a + s·i</code>, <code>y = b + s·j</code>. Остатки a и b определяют фазу, целые частные i и j — место в ней. Например, для (5, 6) при s = 4 получаем фазу (1, 2) и место (1, 1). Обратно получаем (1 + 4·1, 2 + 4·1) = (5, 6).</p>
+<h3>Как работает обратный шаг</h3>
+<p>Берём две соседние части одного родителя. Первую клетку чётной части ставим на место 0, первую нечётной — на место 1. Вторые ставим на места 2 и 3. Если длина нечётная, в конце останется одна чётная клетка. Например, <code>0 2 4 | 1 3 → 0 1 2 3 4</code>. В режиме по одной оси при разборке чередуются столбцы и строки. При сборке сначала отменяется последний сделанный шаг.</p>
+</section>
+<section id="small">
+<div class="tag">04　/　ОТДЕЛЬНАЯ ФАЗА</div>
+<h2>Как из 511 × 511 получается 30 × 30</h2>
+<div class="duo"><div><p>После четырёх делений по обеим осям шаг выборки равен 16. В фазе <b>IV · IV · IV · I</b> оба остатка равны 7. На исходном снимке берём координаты 7, 23, 39, …, 503. Это 32 позиции по каждой оси.</p>
+<p>Первая и последняя строки и столбцы выборки целиком пусты. Отбрасываем только эту внешнюю рамку. Остаётся 30 × 30 мест, из них 480 заняты битами и 420 пусты. Для местных координат (i, j) исходная точка равна (23 + 16·i, 23 + 16·j).</p></div>
+<figure><canvas id="mini"></canvas><figcaption id="miniTitle"></figcaption><div class="tools" style="justify-content:center"><button id="back">← Собрать</button><button id="forward">Разобрать →</button></div></figure></div>
+<p>Нажмите номер шага в таблице, чтобы открыть его в плеере. Каждый шаг делит по одной оси. Сначала отделяются чётные столбцы, затем чётные строки. В таблице подсчитаны и адреса без единой занятой клетки. Ноль внутри ромба тоже считается битом.</p>
+<div class="scroller"><table><thead><tr><th>Шаг</th><th>Выборка X × Y</th><th>Адресов</th><th>Непустых</th><th>Битов в непустой фазе</th></tr></thead><tbody id="steps"></tbody></table></div>
+<p>На шаге 8 уже есть 32 одиночных бита и 224 пары. Шаг 9 разделяет горизонтальные пары. На шаге 10 остаются 480 одиночных битов и 544 пустых адреса. Часть пустых адресов лежит за пределами поля 30 × 30, поскольку 32 × 32 = 1 024. Всего таких адресов за рамкой 124, ещё 420 соответствуют пустотам внутри рамки. Возвращаемся теми же шагами и получаем прежние 480 битов.</p>
+<div class="links"><a href="../n512/?assembly=fold-square&amp;shot=6&amp;split=small&amp;axis=one">Разобрать маленький ромб ↗</a><a href="../n512/?assembly=fold-square&amp;shot=6&amp;split=small&amp;step=5">Начать с одиночных битов ↗</a></div>
+</section>
+<section>
+<div class="tag">05　/　ПОЯСА И ПОВТОРНАЯ ВЫБОРКА</div>
+<h2>Почему на рисунке больше ромбов, чем фаз</h2>
+<p>В режиме «Фазы» сохраняем центр. Для каждого пояса берём клетки центра с отдельным шагом. При шаге 2 есть 4 фазы, при 4 — 16, при 8 — 64, при 16 — 256. В каждом поясе все его фазы встречаются целиком хотя бы раз. Свободные места заполняются повторами.</p>
+<p>Ромбы стыкуем по наклонным сторонам в координатах U, V. Проверяем размеры и чётность начала каждой части. На первом уровне у некоторых повторов укорачиваем край на одну диагональ. В квадрате стыкуем прямоугольные части по строкам и столбцам. Сначала подбираем полосы нужной ширины и высоты. Если всех разных фаз ещё нет, добавляем полосы. Когда мест хватает, распределяем фазы подходящего размера по порядку и повторяем с начала. Стыковка без дыр не гарантирует совпадения цвета соседей.</p>
+<div class="scroller"><table><thead><tr><th>Пояс N = 512</th><th>Разных фаз</th><th>Фрагментов вокруг ромба</th><th>Вокруг квадрата</th></tr></thead>
+<tbody><tr><td>1</td><td>4</td><td>12</td><td>12</td></tr><tr><td>2</td><td>16</td><td>80</td><td>36</td></tr><tr><td>3</td><td>64</td><td>208</td><td>176</td></tr><tr><td>4</td><td>256</td><td>464</td><td>400</td></tr></tbody></table></div>
+<p>В «Фазах от фаз» новым источником служит весь квадрат 1 659 × 1 659, включая пояса. Центр остаётся видимым. Его 2 752 281 клетка распределяется между боковыми панелями по одной копии каждой. При шаге 2 получаются две фазы слева и две справа, при шаге 4 — по восемь. Выбор палитры не меняет адреса.</p>
+<div class="links"><a href="../n512/?assembly=fold-square&amp;shot=6&amp;phases=raw&amp;levels=4">Пояса ромба ↗</a><a href="../n512/?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;phases=1&amp;levels=4&amp;repeat=4">4 боковые фазы ↗</a><a href="../n512/?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;phases=1&amp;levels=4&amp;repeat=16">16 боковых фаз ↗</a></div>
+</section>
+<section>
+<div class="tag">06　/　ПРЕДЕЛ ДЕЛЕНИЯ</div>
+<h2>Сколько шагов до одного бита</h2>
+<p>В режиме «Разборка ↔ Сборка» все клетки только меняют места. По каждой оси удваиваем шаг выборки, пока он не достигнет размера поля или не превысит его. В последнем разбиении по каждому адресу остаётся максимум один бит. Из-за пустот и нечётной длины некоторые фазы становятся одиночными раньше. Последний шаг может менять только границы между битами.</p>
+<div class="scroller"><table><thead><tr><th>Источник N = 512</th><th>Габарит</th><th>Битов</th><th>По двум осям</th><th>По одной</th></tr></thead><tbody>
+<tr><td><a href="../n512/?assembly=fold-square&amp;shot=6&amp;split=small">Фаза (7, 7)</a></td><td>30 × 30</td><td>480</td><td>5</td><td>10</td></tr>
+<tr><td><a href="../n512/?assembly=fold-square&amp;shot=6&amp;split=raw&amp;step=4">Исходный ромб</a></td><td>511 × 511</td><td>130 561</td><td>9</td><td>18</td></tr>
+<tr><td><a href="../n512/?assembly=fold-square&amp;shot=6&amp;split=square&amp;cut=8&amp;flips=9&amp;swap=1">Квадрат</a></td><td>511 × 511</td><td>261 121</td><td>9</td><td>18</td></tr>
+<tr><td><a href="../n512/?assembly=fold-square&amp;shot=6&amp;split=diamond-rings">Ромб с поясами</a></td><td>1 915 × 1 915</td><td>1 834 570</td><td>11</td><td>22</td></tr>
+<tr><td><a href="../n512/?assembly=fold-square&amp;shot=6&amp;split=square-rings&amp;cut=8&amp;flips=9&amp;swap=1">Квадрат с поясами</a></td><td>1 659 × 1 659</td><td>2 752 281</td><td>11</td><td>22</td></tr>
+</tbody></table></div>
+<p>Для <a href="../?assembly=fold-square&amp;shot=6&amp;split=raw">N = 256</a> исходная ширина 255, два квадрата имеют стороны 128 и 127. Всего в ромбе 32 513 битов. До одиночных битов нужно 8 делений по двум осям или 16 по одной.</p>
+</section>
+<section id="wave">
+<div class="tag">07　/　ПРОБА РАСКРАСКИ</div>
+<h2>От центрального бита к краям и обратно</h2>
+<p>Волна проходит одно расстояние за шаг. Из центра (c, d) до клетки (x, y) нужно <code>|x − c| + |y − d|</code> перемещений по горизонтали и вертикали. Это расстояние на исходной сетке. Пустоты остаются пустыми. Цвет зависит от расстояния, а яркость отделяет единицу от нуля.</p>
+<p>У фигуры с чётной шириной берём правую нижнюю из четырёх центральных клеток. При движении наружу сначала окрашивается один бит. При движении внутрь начинают самые дальние клетки. У квадрата это углы, у исходного ромба — весь наклонный край. Разобрав окрашенную фигуру, можно проследить, как цвет разносится по фазам.</p>
+<div class="links"><a href="../n512/?assembly=fold-square&amp;shot=6&amp;split=raw&amp;wave=out">Ромб · наружу ↗</a><a href="../n512/?assembly=fold-square&amp;shot=6&amp;split=square&amp;cut=8&amp;flips=9&amp;swap=1&amp;wave=in">Квадрат · внутрь ↗</a></div>
+</section>
+<nav><a href="../n512/#split">N = 512 · плеер</a><a href="../#split">N = 256 · плеер</a><a href="#">Наверх ↑</a></nav>
+</main>
+<script src="../phase-split.js?v=1"></script>
+<script>
+const get=id=>document.getElementById(id);
+function put(id,size,data) {
+  const c=get(id);c.width=c.height=size;
+  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data.buffer),size,size),0,0);
+}
+const board=splitLayout(8,'square'),numbers=Uint32Array.from({length:64},(_,i)=>i+1);
+let chosen=53;
+function draw(level) {
+  board.position(2*level);board.paint(numbers);
+  get('cells').replaceChildren();
+  board.data.forEach((word,pos)=>{
+    const id=word-1,x=id%8,y=id>>3,s=2**level;
+    const button=document.createElement('button');
+    button.textContent=id;
+    button.style.background=['#70dacf','#ffcc7e','#a0baf4','#e198b7'][(x&1)+2*(y&1)];
+    button.onclick=()=>{chosen=id;draw(level);get('cells').children[pos].focus({preventScroll:true});};
+    if(id===chosen) {
+      button.className='chosen';
+      get('trace').textContent='№'+id+' · ('+x+', '+y+') → ('+(pos%8)+', '+(pos>>3)+') · фаза ('+x%s+', '+y%s+') · внутри ('+Math.floor(x/s)+', '+Math.floor(y/s)+')';
+    }
+    get('cells').append(button);
+  });
+  Array.from(get('stages').children).forEach((el,i)=>el.setAttribute('aria-pressed',i===level));
+}
+['Целиком','4 фазы','16 фаз','64 бита'].forEach((name,i)=>{
+  const b=document.createElement('button');b.textContent=name;b.onclick=()=>draw(i);get('stages').append(b);
+});
+draw(2);
+async function loadShot() {
+  const photo=get('original');await photo.decode();
+  const c=document.createElement('canvas');c.width=c.height=511;
+  const ctx=c.getContext('2d');ctx.drawImage(photo,0,0);
+  const raw=new Uint32Array(ctx.getImageData(0,0,511,511).data.buffer);
+  const restored=new Uint32Array(raw.length);
+  for(const k of [0,1]) {
+    const s=256-k,square=new Uint32Array(s*s);
+    for(let v=0;v<s;v++)for(let u=0;u<s;u++)square[v*s+u]=raw[(255+v-u)*511+u+v+k];
+    put(k?'odd':'even',s,square);
+    for(let y=0;y<511;y++)for(let x=0;x<511;x++){
+      const a=x-y+255,b=x+y-255;
+      if(a>=0 && b>=0 && a<=510 && b<=510 && (a&1)===k)restored[y*511+x]=square[(b>>1)*s+(a>>1)];
+    }
+  }
+  put('restored',511,restored);
+  get('proof').textContent='Различий '+raw.reduce((n,p,i)=>n+Number(p!==restored[i]),0);
+  const e=splitLayout(511,'small');
+  for(let t=0;t<=10;t++){
+    e.position(t);e.paint(raw);
+    const row=get('steps').insertRow(),s=e.stats;
+    const stepLink=document.createElement('a');stepLink.textContent=t;stepLink.href='../n512/?assembly=fold-square&shot=6&split=small&axis=one&step='+t;
+    row.insertCell().append(stepLink);
+    for(const val of [e.x.stride+' × '+e.y.stride,s.total,s.filled,s.low===s.high?s.high:s.low+'–'+s.high])row.insertCell().textContent=val;
+  }
+  function preview(t) {
+    e.position(t);e.paint(raw);put('mini',30,e.data);
+    get('miniTitle').textContent='Шаг '+t+' / 10 · непустых фаз '+e.stats.filled;
+    get('back').disabled=t===0;get('forward').disabled=t===10;
+    Array.from(get('steps').rows).forEach((r,i)=>r.classList.toggle('gold',i===t));
+  }
+  get('back').onclick=()=>preview(e.tick-1);
+  get('forward').onclick=()=>preview(e.tick+1);
+  preview(0);
+}
+loadShot();
+</script>
+</body>
+</html>
