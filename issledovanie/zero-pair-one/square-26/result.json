@@ -1,0 +1,139 @@
+{
+  "axes": [
+    127,
+    254,
+    382,
+    509
+  ],
+  "tiles": [
+    [
+      127,
+      0,
+      -1,
+      {
+        "upper": {
+          "center": 242,
+          "top": 0
+        },
+        "lower": {
+          "center": 242,
+          "top": 0
+        }
+      },
+      {
+        "across": false,
+        "mirrored": false,
+        "turned": false
+      }
+    ],
+    [
+      127,
+      127,
+      1,
+      {
+        "upper": {
+          "center": 242,
+          "top": 0
+        },
+        "lower": {
+          "center": 242,
+          "top": 0
+        }
+      },
+      {
+        "across": false,
+        "mirrored": false,
+        "turned": false
+      }
+    ],
+    [
+      127,
+      255,
+      -1,
+      {
+        "upper": {
+          "center": 267,
+          "top": 0
+        },
+        "lower": {
+          "center": 267,
+          "top": 0
+        }
+      },
+      {
+        "across": false,
+        "mirrored": true,
+        "turned": false
+      }
+    ],
+    [
+      127,
+      382,
+      1,
+      {
+        "upper": {
+          "center": 267,
+          "top": 0
+        },
+        "lower": {
+          "center": 267,
+          "top": 0
+        }
+      },
+      {
+        "across": false,
+        "mirrored": true,
+        "turned": false
+      }
+    ]
+  ],
+  "source": 105603,
+  "common": 40577,
+  "diff": 16664,
+  "changed": 8332,
+  "zeroOne": 14100,
+  "retained": 105603,
+  "sourceMirrorBits": 0,
+  "sourceMirrorColors": 9738,
+  "sideCounts": [
+    105603,
+    105603,
+    105603,
+    105603
+  ],
+  "layout": {
+    "one": 71450,
+    "zero": 30349,
+    "empty": 303970,
+    "quarterBits": 141872,
+    "quarterColor": 144992
+  },
+  "strip": {
+    "one": 267798,
+    "zero": 123789,
+    "empty": 14182,
+    "quarterBits": 188216,
+    "quarterColor": 238784
+  },
+  "symmetric": {
+    "one": 268472,
+    "zero": 121241,
+    "empty": 16056,
+    "quarterBits": 0,
+    "quarterColor": 0
+  },
+  "outline": {
+    "one": 285800,
+    "zero": 121396,
+    "empty": 388468,
+    "quarterBits": 0,
+    "quarterColor": 0
+  },
+  "ring": {
+    "one": 562832,
+    "zero": 203312,
+    "empty": 29520,
+    "quarterBits": 0,
+    "quarterColor": 0
+  }
+}

@@ -10,7 +10,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
 input[type=range]{width:100%;margin:0;accent-color:var(--mint);cursor:ew-resize}
 .track{position:relative;margin:5px 18px 0}
 #mirror{background:linear-gradient(to right,#345462 13.78%,#78e3ce 13.78% 48.9%,#345462 48.9% 50.65%,#ffca75 50.65% 85.77%,#345462 85.77%);height:5px;border-radius:3px}
-.trace{overflow-x:auto}
+.viewer.trace{display:block;overflow-x:auto}
 td:first-child,th:first-child{text-align:left}
 #count{font-size:15px;color:var(--muted)}
 #label{font-size:19px}
@@ -45,7 +45,7 @@ td:first-child,th:first-child{text-align:left}
 <article>
 <h2>Два возвращения одного рисунка</h2>
 <p>У всех трёх кадров совпадают все 260 865 клеток. Разница видна уже через один ход. Сравните число единиц в последнем столбце таблицы.</p>
-<div class="trace"><table><thead><tr><th>Кадр</th><th>Ходов</th><th>При шаге 2</th><th>Единиц через ход</th></tr></thead>
+<div class="viewer trace"><table><thead><tr><th>Кадр</th><th>Ходов</th><th>При шаге 2</th><th>Единиц через ход</th></tr></thead>
 <tbody><tr><td>42 839</td><td>0</td><td>0</td><td>191 792</td></tr>
 <tr class="gold"><td>43 289</td><td>450</td><td>225</td><td>192 682</td></tr>
 <tr><td>44 377</td><td>1 538</td><td>769</td><td>191 792</td></tr></tbody></table></div>

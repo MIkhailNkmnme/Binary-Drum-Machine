@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>СтороныЧерёд · четыре ромба в квадрате · Зеркалиус</title>
+<link rel="stylesheet" href="../study.css">
+<style>
+main{max-width:1170px}
+header{padding-block:32px 28px}
+h1{font-size:clamp(33px,5vw,56px)}
+#work{display:grid;grid-template-columns:minmax(0,892px) 1fr}
+#picture{aspect-ratio:1;background:#082732;min-width:0;display:grid;place-items:center}
+#picture>*{grid-area:1/1}
+canvas{width:100%;height:auto;image-rendering:pixelated}
+aside{background:var(--panel);padding:18px;min-width:245px;border-left:1px solid var(--edge)}
+aside .switch{gap:6px}
+aside button{padding:8px 10px}
+aside p{font-size:15px;line-height:1.48;margin:10px 0 16px}
+aside small{display:block;margin-bottom:9px}
+#stack{display:grid;gap:6px}
+#stack button{text-align:left}
+#number{color:var(--gold);display:block;font-size:23px}
+input{width:100%;accent-color:var(--mint);margin:14px 0}
+#balance{display:block;font-size:14px;color:var(--mint);padding:12px 0;border-block:1px solid var(--edge);margin-bottom:14px}
+#mark{margin-top:8px}
+#note{margin:10px 0 0;font-size:14px}
+article{max-width:960px;margin:auto}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+figure img{background:#082732}
+figcaption{margin-top:9px}
+@media(max-width:900px){#work{display:flex;flex-direction:column}aside{border:0}#stack{display:flex;flex-wrap:wrap}.compare{grid-template-columns:1fr}#picture{width:100%}aside p{margin-bottom:10px}}
+</style>
+<script defer src="geometry.js"></script><script defer src="viewer.js"></script>
+</head>
+<body>
+<main>
+<nav><a href="../../Zerkalius-issledovanie.html#square-26">← Исследования</a><a href="../wrap-256/">Цикл 1 538 ↗</a></nav>
+<header>
+<div class="kicker">СтороныЧерёд · N = 256 · XOR · 18 декабря 2026</div>
+<h1>Четыре ромба <em>в квадрате</em></h1>
+<p class="lead">Поставим по одной копии исходной сборки на каждую сторону. Так получается квадрат <strong>892 × 892</strong>. При повороте на 90° совпадают все биты, пустоты и цвета.</p>
+</header>
+<section class="viewer" id="work" aria-label="Достройка по кадрам">
+<div id="picture"><img id="poster" src="ring.png" width="892" height="892" alt="Квадрат из четырёх копий исходной вертикальной сборки"><canvas hidden id="canvas" aria-label="Результат достройки"></canvas></div>
+<aside>
+<small>Способ построения</small>
+<div id="stack">
+<button data-mode="layout">1 · Исходная сборка</button>
+<button data-mode="outline">2 · Четыре стороны</button>
+<button data-mode="ring" aria-pressed="true">3 · Квадрат 892</button>
+<button data-mode="strip">637 · Сохранить исходник</button>
+<button data-mode="symmetric">637 · Симметрия</button>
+<button data-mode="delta">637 · Карта отличий</button>
+</div>
+<p id="desc">Каждая сторона переходит в следующую при повороте на 90°. Промежутки заполняются отражением от граней.</p>
+<output id="balance">562 832 единицы · 203 312 нулей · 29 520 пустот</output>
+<strong id="number">Кадр 26</strong>
+<input id="slider" type="range" min="2" max="256" step="2" value="26" aria-label="Чётные кадры" disabled>
+<div class="switch"><button id="prev" aria-label="Назад на два хода">←</button><button id="play">Пуск</button><button id="next" aria-label="Вперёд на два хода">→</button><button id="png">PNG</button></div>
+<div class="switch" id="mark"><button data-t="26">26 · Ссылка</button><button data-t="136">136 · Стык</button></div>
+<p id="note">Загружаю 128 кадров…</p>
+<a id="launch" href="scene.json">Исходная сцена ↗</a>
+</aside></section>
+<article>
+<h2>Как устроена сторона</h2>
+<p>На кадре 26 стоят четыре ромба по 255 × 255 клеток. Их верхние вершины находятся на строках 0, 127, 255 и 382, если вести отсчёт от первой вершины. В пересечениях действует XOR. Вся цепочка занимает <strong>255 × 637</strong> клеток. Внутри контура 71 450 единиц, 30 349 нулей и 3 804 пустоты.</p>
+<p>При отражении сверху вниз все биты совпали. Раскраска различается в 9 738 клетках. Поэтому каждую сторону переносим вместе с её цветами.</p>
+<div class="compare">
+<figure><a href="outline.png"><img src="outline.png" loading="lazy" alt="Сборки по четырём сторонам без достройки"></a><figcaption>Четыре копии повёрнуты на 0°, 90°, 180° и 270°. На каждой стороне сохранены все 105 603 клетки исходного контура.</figcaption></figure>
+<figure><a href="ring.png"><img src="ring.png" loading="lazy" alt="Достройка от граней внутрь и к углам"></a><figcaption>Квадрат 892 × 892. Чтобы рассмотреть отдельные клетки, откройте PNG в исходном размере.</figcaption></figure>
+</div>
+<h2>Почему 892</h2>
+<p>У нижнего и верхнего ромба радиус 127 клеток. В углу две соседние цепочки должны соприкоснуться гранями. Для этого между центрами крайних ромбов нужно 127 + 1 + 127 = 255 шагов по горизонтали и вертикали суммарно. Оставляем на концах стороны 127 и 128 строк. Вместе с самой цепочкой получаем <strong>127 + 637 + 128 = 892</strong>.</p>
+<p>Разделим квадрат диагоналями на четыре сектора. В каждом выберем ближайший по длине стороны центр ромба. Для клетки вне контура отражаем её координаты относительно наклонных граней, пока она не попадёт внутрь ромба. Копируем бит и его цвет. Пустота остаётся пустотой. На повороте проверены все 795 664 позиции.</p>
+<h2>Можно ли уменьшить квадрат до 637?</h2>
+<p>Да. Если оставить цепочку в центре и достроить её в стороны, сохраняются все 105 603 исходные позиции. Но при наложении повёрнутой цепочки на исходную из 40 577 общих клеток в <strong>16 664</strong> значения не совпадают.</p>
+<div class="compare">
+<figure><a href="strip.png"><img src="strip.png" loading="lazy" alt="Исходная сборка с отражениями по краям"></a><figcaption>Сохранён исходный столбец. Поворот всего квадрата меняет рисунок.</figcaption></figure>
+<figure><a href="symmetric.png"><img src="symmetric.png" loading="lazy" alt="Симметричная достройка через диагонали"></a><figcaption>Для симметрии выбираем один образец на группу отражений и поворотов. На кадре 26 изменены 8 332 клетки исходного контура.</figcaption></figure>
+</div>
+<p>На <a href="delta.png">карте отличий</a> золотым отмечены 14 100 несовпадений между нулём и единицей, бирюзовым — 2 564 между битом и пустотой. Поскольку противоположные клетки исходной цепочки совпадают, каждое расхождение учитывается с обеих сторон. Для точной симметрии в центре придётся изменить как минимум половину из 16 664 позиций. Компактный вариант достигает этого минимума.</p>
+<h2>Какой кадр стыкуется лучше?</h2>
+<p>Среди 128 чётных кадров от 2 до 256 лучше всего подходит <strong>кадр 136</strong>. В пересечении остаются 752 расхождения, или 1,85 %. Выберите «Карта отличий» и переключитесь между 26 и 136. В большом квадрате конфликтов нет на каждом из этих кадров, так как четыре цепочки занимают разные секторы.</p>
+<p>Плеер показывает чётные кадры с шагом 2. После 256-го он возвращается к началу выборки. Период движения для этой сцены здесь не определялся.</p>
+</article>
+<footer><div><a href="frame.png">Оригинал 255 × 637</a><a href="scene.json">Сцена</a><a href="frames.csv" download>128 кадров · CSV</a><a href="result.json">Измерения</a></div>
+<div><a href="build.cjs">Расчёт поля</a><a href="geometry.js">Отражения</a><a href="square.cjs">Достройка</a></div></footer>
+</main></body></html>
