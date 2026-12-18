@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Янтарный XNOR · 2 048 строк и четыре фазы · Зеркалиус</title>
+<meta name="description" content="Ромбовый Маятник в 4К. Оригинал в центре, четыре фазы в углах. Фильм, кадры без потерь и настройки маятника.">
+<meta property="og:image" content="https://1001100.online/issledovanie/zero-pair-one/xnor-2048/film-342.png">
+<link rel="stylesheet" href="../study.css">
+<style>
+:root{--gold:#ffd148;--mint:#77dbbc}
+body{background:radial-gradient(ellipse 95% 790px at 50% 20%,#0b3948,transparent),#071920}
+main{max-width:1280px}
+header{padding-block:clamp(24px,3vw,42px)}
+h1{margin-bottom:12px}
+.lead{max-width:85ch}
+video{display:block;width:100%;aspect-ratio:256/135;background:#0b202b}
+.tools{justify-content:flex-start;gap:14px}
+.tools small{margin-left:auto}
+article{max-width:1024px;margin:auto}
+.pair figcaption{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.pair button{font-variant-numeric:tabular-nums}
+.pair a.plate:hover{outline:1px solid var(--gold);border-radius:8px}
+@media(max-width:740px){.tools small{margin:0;width:100%}}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="../../Zerkalius-issledovanie.html">← Исследования</a><a href="../xnor.html">Первый фильм · 1 024 строки ↗</a></nav>
+<header>
+<div class="kicker">Ромбовый Маятник &nbsp; / &nbsp; 2 048 строк &nbsp; / &nbsp; 4К</div>
+<h1><em>Янтарный XNOR</em> и четыре фазы</h1>
+<p class="lead">Следите за жёлтым треугольником внизу центрального ромба. В каждом углу тот же ход маятника даёт свой узор. Когда фигуры сходятся, оригинал проходит поверх фаз.</p>
+</header>
+<section class="viewer" aria-label="Фильм">
+<video id="film" controls playsinline preload="none" poster="film-342.png" aria-label="Янтарный XNOR и четыре фазы" src="https://media.1001100.online/pages-media/b1397d08685346222c0ab007cd5b2a3be165a3e8b4d087c78d4991d3be134bd0/Zerkalius-amber-2048-2560-4K.mp4"></video>
+<div class="tools">
+<a class="launch" href="https://media.1001100.online/pages-media/b1397d08685346222c0ab007cd5b2a3be165a3e8b4d087c78d4991d3be134bd0/Zerkalius-amber-2048-2560-4K.mp4">Открыть MP4 · 1,38 ГБ ↗</a>
+<a href="https://media.1001100.online/pages-media/4b7f484429ea170a020fc27336a2de6f92bc8bb6bb3db9d12b11b9ac050cc036/Zerkalius-amber-2048-2560-4K.mov">MOV без потерь · 1,67 ГБ</a>
+<small>8 мин 32 с &nbsp; / &nbsp; 5 кадров/с &nbsp; / &nbsp; без звука</small>
+</div>
+</section>
+<article>
+<h2>Где встречаются фигуры</h2>
+<p>На кадре 342 оригинал и фазы делят всего 116 пикселей. К кадру 512 они перекрываются уже в 68 749 точках. Нажмите на время, чтобы перейти к этому месту фильма, или на сам рисунок, чтобы открыть PNG в полном размере.</p>
+<div class="pair">
+<figure>
+<a class="plate" href="film-165.png"><img loading="lazy" src="film-165.png" width="4096" height="2160" alt="Оригинал и четыре фазы XNOR, кадр 165"></a>
+<figcaption><a href="film-165.png">Кадр 165 · PNG 4К ↗</a><button type="button" data-frame="165" hidden>▶ 0:19</button></figcaption>
+</figure>
+<figure>
+<a class="plate" href="film-329.png"><img loading="lazy" src="film-329.png" width="4096" height="2160" alt="Оригинал и четыре фазы XNOR, кадр 329"></a>
+<figcaption><a href="film-329.png">Кадр 329 · PNG 4К ↗</a><button type="button" data-frame="329" hidden>▶ 0:51,8</button></figcaption>
+</figure>
+<figure>
+<a class="plate" href="film-342.png"><img loading="lazy" src="film-342.png" width="4096" height="2160" alt="Оригинал и четыре фазы XNOR, кадр 342"></a>
+<figcaption><a href="film-342.png">Кадр 342 · PNG 4К ↗</a><button type="button" data-frame="342" hidden>▶ 0:54,4</button></figcaption>
+</figure>
+<figure>
+<a class="plate" href="film-512.png"><img loading="lazy" src="film-512.png" width="4096" height="2160" alt="Оригинал и четыре фазы XNOR, кадр 512"></a>
+<figcaption><a href="film-512.png">Кадр 512 · PNG 4К ↗</a><button type="button" data-frame="512" hidden>▶ 1:28,4</button></figcaption>
+</figure>
+</div>
+<h2>Как устроена раскраска</h2>
+<p>Верхняя левая фаза берёт каждую вторую клетку каждой второй строки. Справа выборка сдвинута на столбец, снизу на строку, а справа внизу сразу на то и другое. Маятник отдельно ищет цветные области в каждой из четырёх выборок.</p>
+<p>В режиме «Только углы» области соединяются по диагонали. Два уровня зеркальных переходов выделены оттенками розового. Включены «Только цвет», «Соседи» и четыре цвета. Палитра и настройки восстановлены по снимку маятника на 1 024 строки.</p>
+<p>Фильм идёт от кадра 70 до 2 629 с шагом 1 в режиме «Вместе · 2 подряд». В мастере 4 096 × 2 160 одна клетка занимает один пиксель. Для точного сравнения цветов открывайте PNG или MOV. В MP4 цвет сжат.</p>
+<p>Сохранённая сцена открывает центральное поле на кадре 329. Четыре угловые фазы добавлены при сборке фильма.</p>
+<a class="launch" id="scene" hidden>Открыть кадр 329 в Маятнике ↗</a>
+<a href="amber.json" download>Скачать настройки</a>
+</article>
+<footer><a href="./">Подобрать цвета на кадре 256</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/tools/youtube/zero-pair-1024-2026-12-18">Расчёт и сборка ↗</a></footer>
+</main>
+<script>
+const film=document.getElementById('film');
+for(const button of document.querySelectorAll('[data-frame]')){
+  button.hidden=false;
+  button.addEventListener('click',()=>{
+    film.currentTime=(Number(button.dataset.frame)-70)/5;
+    film.scrollIntoView({block:'center'});
+    film.play().catch(()=>film.focus());
+  });
+}
+const scene=document.getElementById('scene');
+fetch('amber.json').then(r=>{
+  if(!r.ok)throw Error();
+  return r.text();
+}).then(text=>{
+  const token=btoa(String.fromCharCode(...new TextEncoder().encode(text.trim())))
+    .replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  scene.href='../../../mayatnik/romb-2.html#romb='+token;
+  scene.hidden=false;
+}).catch(()=>{});
+</script>
+</body>
+</html>
