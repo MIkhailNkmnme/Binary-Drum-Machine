@@ -58,6 +58,98 @@ function createTriangleFold(dialog,squares,n,put,save) {
   let mode='two',eight=false,half=false,swapped=false,flips=0,turns=[0,0],dirty=true;
   const active=(id,on)=>$(id).setAttribute('aria-pressed',String(on));
 
+  // Directions are independent: left, top, right, bottom. Ordinary copies
+  // exclude the centre line. Fractal bands use nearest source cells only.
+  const directions=['Влево','Вверх','Вправо','Вниз'];
+  const bar=document.createElement('div');
+  bar.className='fold-extend choices';
+  bar.innerHTML=`
+    <div class="choices">${['←','↑','→','↓'].map((arrow,k)=>`<button id="extend${k}" title="${directions[k]}" aria-label="${directions[k]}">${arrow}</button>`).join('')}
+      <button id="extendAll" title="Включить или убрать все четыре стороны">Все</button></div>
+    <div class="choices">
+      <button id="extendHalf" title="Приставить противоположные половины без средней оси">Половины</button>
+      <button id="extendTree" title="Ряды уменьшенных копий исходного квадрата">Фрактал</button>
+      <select id="extendLevel" aria-label="Уровни фрактала" title="Число рядов уменьшенных копий"></select>
+    </div>
+    <span id="extendScore" title="Совпадение цвета на двух сторонах каждого стыка"></span>`;
+  nav.after(bar);
+  const levels=Math.log2(n);
+  for(let i=1;i<=levels;i++) $('extendLevel').add(new Option('Ур. '+i,i));
+  let sides=0,tree=false,level=3,extension=null;
+  function extensionControls() {
+    bar.hidden=mode!=='fold-square';
+    for(let i=0;i<4;i++) active('extend'+i,!!(sides&(1<<i)));
+    active('extendAll',sides===15);
+    active('extendHalf',!tree);
+    active('extendTree',tree);
+    $('extendLevel').value=level;
+    $('extendLevel').disabled=!tree;
+  }
+  for(let i=0;i<4;i++) $('extend'+i).onclick=()=>{sides^=1<<i;sync();};
+  $('extendAll').onclick=()=>{sides=sides===15?0:15;sync();};
+  $('extendHalf').onclick=()=>{tree=false;if(!sides)sides=4;sync();};
+  $('extendTree').onclick=()=>{tree=true;if(!sides)sides=15;sync();};
+  $('extendLevel').onchange=e=>{level=Number(e.target.value);sync();};
+
+  function geometry() {
+    if(mode!=='fold-square' || !sides) return null;
+    const d=tree ? side+1-((side+1)>>level) : m;
+    const l=sides&1?d:0,t=sides&2?d:0;
+    const w=side+l+(sides&4?d:0), h=side+t+(sides&8?d:0);
+    const key=[sides,tree,level].join('/');
+    if(extension?.key===key) return extension;
+    const index=new Uint32Array(w*h);
+    // Reuse the coordinate map for playback. The axis of the central
+    // square is never shifted, even when the number of bands changes.
+    const tiles=[];
+    if(tree) for(let i=1;i<=level;i++) {
+      const len=(side+1)>>i;
+      const coords=Uint16Array.from({length:len},(_,v)=>Math.round(v*(side-1)/(len-1)));
+      tiles.push({len,coords,end:side+1-len});
+    }
+    for(let y=-t,p=0;y<h-t;y++) for(let x=-l;x<w-l;x++,p++) {
+      const dist=Math.max(-x,-y,x-side+1,y-side+1);
+      if(dist<=0) index[p]=y*side+x;
+      else if(!tree) index[p]=((y+side)%side)*side+(x+side)%side;
+      else {
+        let a=0;
+        while(dist>tiles[a].end) a++;
+        const {len,coords}=tiles[a];
+        const u=x>=side?x-side:x,v=y>=side?y-side:y;
+        index[p]=coords[(v+side+1)%len]*side+coords[(u+side+1)%len];
+      }
+    }
+    return {l,t,w,h,index,key,data:new Uint32Array(w*h)};
+  }
+
+  function paintExpansion() {
+    const e=extension;
+    if(e) {
+      for(let i=0;i<e.index.length;i++) e.data[i]=output[e.index[i]];
+      put(picture,e.w,e.h,e.data);
+    } else put(picture,side,side,output);
+    if(mode!=='fold-square') return;
+    const scores=[];
+    if(e && tree) {
+      const first=e.t*e.w+e.l,last=first+(side-1)*(e.w+1);
+      const edges=[[first,e.w,-1],[first,1,-e.w],[last,-e.w,1],[last,-1,e.w]];
+      for(let k=0;k<4;k++) if(sides&(1<<k)) {
+        const [a,step,off]=edges[k];
+        let same=0;
+        for(let i=0,p=a;i<side;i++,p+=step) same+=Number(e.data[p]===e.data[p+off]);
+        scores.push(['←','↑','→','↓'][k]+same);
+      }
+    } else {
+      let h=0,v=0;
+      for(let i=0;i<side;i++) {
+        h+=Number(output[i*side]===output[i*side+side-1]);
+        v+=Number(output[i]===output[(side-1)*side+i]);
+      }
+      scores.push('↔ '+h,'↕ '+v);
+    }
+    $('extendScore').textContent=(e&&tree?'Стык ':'Края ')+scores.join(' · ')+' из '+side;
+  }
+
   // The centre row belongs to the top and the centre column to the left.
   // Thus the four triangle legs have lengths n, n-1, n-2 and n-1.
   // Local coordinates u,v measure distances from the right angle.
@@ -143,15 +235,18 @@ function createTriangleFold(dialog,squares,n,put,save) {
         copies++;
       }
     }
-    $('foldCount').textContent=side+' × '+side+' · '+(eight?8:4)+(eight?' треугольников':' треугольника')+'\n'+
-      fmt(unique)+' исходных клеток'+(copies?'\n+ '+fmt(copies)+' копий в углах':' · без копий');
+    $('foldCount').textContent=(extension?.w??side)+' × '+(extension?.h??side)+' · '+(eight?8:4)+(eight?' треугольников':' треугольника')+'\n'+
+      fmt(unique)+' исходных клеток'+(copies?'\n+ '+fmt((extension?extension.w*extension.h:side*side)-unique)+' копий':' · без копий');
     dirty=false;
   }
   function resize() {
     if(!dialog.open || panel.hidden) return;
-    const limit=Math.min(plane.clientWidth,plane.clientHeight);
-    const width=limit<side?limit:side*Math.floor(limit/side);
-    wrap.style.width=wrap.style.height=width+'px';
+    const {w,h,l,t}=extension??{w:side,h:side,l:0,t:0};
+    const scale=Math.min(plane.clientWidth/w,plane.clientHeight/h);
+    const unit=scale<1?scale:Math.floor(scale);
+    wrap.style.width=w*unit+'px';
+    wrap.style.height=h*unit+'px';
+    Object.assign(wrap.querySelector('svg').style,{left:l*unit+'px',top:t*unit+'px',width:side*unit+'px',height:side*unit+'px'});
   }
   function render() {
     if(panel.hidden) return;
@@ -165,13 +260,15 @@ function createTriangleFold(dialog,squares,n,put,save) {
       put(preview[k],s,s,target);
     });
     for(let i=0;i<refs.length;i++) output[i]=refs[i]<0?0:colors[refs[i]];
-    put(picture,side,side,output);
+    paintExpansion();
     $('foldScore').textContent='Оси '+axes((x,y)=>output[y*side+x])+' / '+2*(side-2);
   }
   function sync() {
     dirty=true;
     const pair=mode==='two',square=mode==='fold-square';
     panel.hidden=pair;
+    extensionControls();
+    extension=geometry();
     dialog.classList.toggle('folding',!pair);
     dialog.classList.toggle('fold-eight',eight);
     dialog.classList.toggle('fold-swapped',swapped);
@@ -198,6 +295,11 @@ function createTriangleFold(dialog,squares,n,put,save) {
     if(/^[0-3]{2}$/.test(angles)) turns=angles.split('').map(Number);
     if(Number.isInteger(mask) && mask>=0 && mask<16) flips=mask;
     swapped=params.get('swap')==='1';
+    const maskSides=Number(params.get('sides'));
+    if(Number.isInteger(maskSides) && maskSides>=0 && maskSides<=15) sides=maskSides;
+    tree=params.get('tree')==='1';
+    const rows=Number(params.get('levels'));
+    if(Number.isInteger(rows) && rows>=1 && rows<=levels) level=rows;
     sync();
   }
   $('foldSwap').onclick=()=>{swapped=!swapped;sync();};
@@ -213,13 +315,16 @@ function createTriangleFold(dialog,squares,n,put,save) {
   for(let q=0;q<4;q++) $('foldFlip'+q).onclick=()=>flip(q);
   picture.onclick=e=>{
     const b=picture.getBoundingClientRect();
-    const x=Math.floor((e.clientX-b.left)*side/b.width),y=Math.floor((e.clientY-b.top)*side/b.height);
+    const i=Math.min(picture.width-1,Math.floor((e.clientX-b.left)*picture.width/b.width));
+    const j=Math.min(picture.height-1,Math.floor((e.clientY-b.top)*picture.height/b.height));
+    const p=extension?extension.index[j*extension.w+i]:j*side+i;
+    const x=p%side,y=Math.floor(p/side);
     if(mode==='fold' && Math.abs(x-m)+Math.abs(y-m)>m) return;
     flip(swappedSide(x,y)?quarter(2*m-x,2*m-y):quarter(x,y));
   };
   preview.forEach((_,k)=>$('foldTurn'+k).onclick=()=>{turns[k]=(turns[k]+1)%4;sync();});
-  $('foldReset').onclick=()=>{turns=[0,0];flips=0;eight=half=swapped=false;sync();};
-  $('foldPNG').onclick=()=>save(picture,mode+'-'+(eight?8:4)+(mode==='fold-square'?(half?'-180':'-mirror'):'')+'-r'+turns.join('')+'-f'+flips+(swapped?'-swap':''));
+  $('foldReset').onclick=()=>{turns=[0,0];flips=sides=0;level=3;eight=half=swapped=tree=false;sync();};
+  $('foldPNG').onclick=()=>save(picture,mode+'-'+(eight?8:4)+(mode==='fold-square'?(half?'-180':'-mirror'):'')+'-r'+turns.join('')+'-f'+flips+(swapped?'-swap':'')+(extension?'-s'+sides+(tree?'-tree'+level:''):''));
   new ResizeObserver(resize).observe(plane);
   return {show,render,resize,fit,configure};
 }

@@ -111,3 +111,22 @@ body:has(#twoViewer[open]){overflow:hidden}
  .fold-hint,#foldCount{font-size:12px;line-height:1.35}
  #foldCount{min-height:58px}
 }
+
+#twoViewer .fold-extend[hidden]{display:none}
+#twoViewer .fold-extend{gap:8px 18px}
+#twoViewer .fold-extend button{width:95px}
+#twoViewer .fold-extend>div:first-child button{width:46px;font-size:17px}
+#twoViewer .fold-extend #extendAll{width:62px;font-size:13px}
+#extendScore{color:var(--mint);font-size:13px;text-align:center}
+#extendLevel{font:13px monospace;background:#122433;border:1px solid var(--line);padding:6px;color:var(--ink)}
+#twoViewer:has(.fold-extend:not([hidden])) .fold-plane{min-height:320px}
+#twoViewer:has(.fold-extend:not([hidden])) .fold-controls{gap:6px}
+@media(min-width:761px) and (max-height:810px){
+ #twoViewer:has(.fold-extend:not([hidden])) .fold-sources button{width:88px;font-size:10px}
+ #twoViewer:has(.fold-extend:not([hidden])) .fold-controls{gap:4px}
+}
+@media(max-width:760px){
+ #twoViewer .fold-extend{gap:4px}
+ #twoViewer .fold-extend button{padding:0 7px;height:29px}
+ #twoViewer .fold-extend>div:first-child button{width:42px}
+}
