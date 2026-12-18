@@ -35,4 +35,24 @@ if(!collisions){
   const canvas=createCanvas(W,H);
   canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(screen.buffer),W,H),0,0);
   fs.writeFileSync(path.join(dir,'XNOR-2048-center-'+frame+'.png'),canvas.toBuffer('image/png'));
+  if(frame===256 && process.argv[4]==='palette'){
+    const dest=path.resolve(__dirname,'../../../issledovanie/zero-pair-one/xnor-2048');
+    const slots=new Map(palette.map((color,i)=>[color,i]));
+    const indices=Buffer.alloc(screen.length);
+    for(let i=0;i<indices.length;i++){
+      const slot=slots.get(screen[i]);
+      if(slot===undefined)throw Error('Unknown colour '+screen[i]);
+      indices[i]=slot;
+    }
+    fs.writeFileSync(path.join(dest,'layers.bin'),require('node:zlib').gzipSync(indices,{level:9}));
+    const alt=require(path.join(dest,'colors.js')).copper.map(c=>parseInt('ff'+c.slice(4)+c.slice(2,4)+c.slice(0,2),16));
+    for(let i=0;i<indices.length;i++)screen[i]=alt[indices[i]];
+    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(screen.buffer),W,H),0,0);
+    fs.writeFileSync(path.join(dest,'copper.png'),canvas.toBuffer('image/png'));
+    const scene=require('./scene-xnor.json');
+    scene.settings.rows=2048;
+    scene.frame=frame;
+    scene.cameras[0]={x:2047.5,y:1023.5,scale:1};
+    fs.writeFileSync(path.join(dest,'scene.json'),JSON.stringify(scene)+'\n');
+  }
 }
