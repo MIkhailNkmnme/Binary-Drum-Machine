@@ -8546,7 +8546,8 @@
     if (fieldError) throw Error(fieldError);
     if (pending || fieldResize || pendingSharedView || pendingAnimatrix || fieldWave?.busy || fieldWave?.computing) return null;
     const source=fieldWave?.source || field;
-    return {frame:stackFrame(),w:source.W,h:source.H,bits:source.val,settings:options};
+    return {frame:stackFrame(),w:source.W,h:source.H,bits:source.val,settings:options,
+      contour:fieldWave?.source ? null : statisticsContourRows};
   }
   function stackFrame() {
     return fieldWave?.values ? fieldWave.transportFrame : sideAssemblyStep();

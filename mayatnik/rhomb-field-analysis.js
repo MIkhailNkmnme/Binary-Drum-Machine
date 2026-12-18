@@ -2,6 +2,11 @@
 window.RhombFieldAnalysis=(()=>{
   "use strict";
   const format=n=>n.toLocaleString("ru-RU");
+  function percent(count,total) {
+    if (!total) return "—";
+    const value=format(100*count/total);
+    return (count && value==="0"?"< 0,001":count<total && value==="100"?"> 99,999":value)+" %";
+  }
   const flags=[["zeroPairEmpty","0 на 0 → ∅"],["zeroVoidEmpty","0 на ∅ → ∅"],
     ["zeroFrontOne","1 спереди"],["zeroNeedsOne","1 сзади"]];
   // Индекс — пара значений в порядке ∅, 0, 1. Отличия при уменьшении
@@ -68,6 +73,68 @@ window.RhombFieldAnalysis=(()=>{
     if (!r.ones) return "Единицы совпадают. Разница только между нулём и пустотой. При одинаковом цвете их не видно.";
     return "В "+format(r.ones)+" клетках единица есть только в одном из полей. Приглушённым цветом показаны совпадения.";
   }
+  // Считаем по собственным размерам поля, даже если у пары сравнивается только центр.
+  function balance({bits,w,h,contour},inside) {
+    let one=0,zero=0,cells=0;
+    function count(start,end) {
+      cells+=end-start;
+      for (let i=start;i<end;i++) {
+        if (bits[i]===1) one++;
+        else if (bits[i]===0) zero++;
+      }
+    }
+    if (!inside) count(0,w*h);
+    else for (const [row,ranges] of contour()) {
+      // Отражённые участки могут перекрываться. Каждую клетку учитываем один раз.
+      let next=0;
+      ranges.sort((a,b)=>a[0]-b[0]);
+      for (const [left,right] of ranges) {
+        if (right<next) continue;
+        count(row*w+Math.max(left,next),row*w+right+1);
+        next=right+1;
+      }
+    }
+    return {one,zero,empty:cells-one-zero,cells};
+  }
+  function balancePanel(fields) {
+    const panel=el("section","analysis-balance"), head=el("div","balance-head");
+    const table=el("table"), header=table.createTHead().insertRow();
+    const labels=["1 · Единицы","0 · Нули","∅ · Пустоты"];
+    for (const label of ["Поле",...labels,"1 − 0"]) {
+      const th=el("th","",label);
+      th.scope="col";
+      header.append(th);
+    }
+    const body=table.createTBody(), cache=new Map();
+    const full=button("Считать все клетки каждого поля","Всё поле",()=>show(false));
+    const shape=button("Считать только клетки внутри контура фигуры","Контур",()=>show(true));
+    head.append(el("strong","","Баланс клеток"));
+    if (fields.every(f=>f.contour)) head.append(full,shape);
+    else head.append(el("span","","Всё поле"));
+    panel.append(head,table);
+    function show(inside) {
+      full.setAttribute("aria-pressed",String(!inside));
+      shape.setAttribute("aria-pressed",String(inside));
+      table.setAttribute("aria-label",inside?"Баланс внутри контура":"Баланс по всей площади каждого поля");
+      if (!cache.has(inside)) cache.set(inside,fields.map(f=>balance(f,inside)));
+      body.replaceChildren();
+      cache.get(inside).forEach(({one,zero,empty,cells},i)=>{
+        const row=body.insertRow(), name=el("th","","Поле "+(i+1));
+        name.scope="row";
+        name.append(el("small","",format(cells)+" кл."));
+        row.append(name);
+        for (const [index,n] of [one,zero,empty].entries()) {
+          const cell=row.insertCell();
+          cell.dataset.label=labels[index];
+          cell.append(el("b","",format(n)),el("small","",percent(n,cells)));
+        }
+        const diff=one-zero;
+        row.insertCell().textContent=(diff>0?"+":diff<0?"−":"")+format(Math.abs(diff));
+      });
+    }
+    show(false);
+    return panel;
+  }
   function render(body,fields,frame) {
     const choices=el("div","analysis-pairs"), detail=el("div","analysis-detail");
     const limit=Math.max(120,Math.min(960,body.clientWidth-12));
@@ -87,14 +154,12 @@ window.RhombFieldAnalysis=(()=>{
         el("span","",[s.buildMode.toUpperCase(),...flags.filter(([k])=>s[k]).map(([,name])=>name)].join(" · ")));
       info.append(line);
     });
-    body.replaceChildren(choices,detail,info);
+    body.replaceChildren(balancePanel(fields),choices,detail,info);
     function show(pair) {
       const {i,j,r,note}=pair;
       for (const p of pairs) p.tab.setAttribute("aria-pressed",String(p===pair));
-      const pct=(100*r.diff/r.cells).toLocaleString("ru-RU",{maximumFractionDigits:3});
-      const percent=r.diff && pct==="0"?"< 0,001":pct;
       const total=el("div","analysis-total",r.diff ?
-        "Различаются "+format(r.diff)+" из "+format(r.cells)+" · "+percent+" %" :
+        "Различаются "+format(r.diff)+" из "+format(r.cells)+" · "+percent(r.diff,r.cells) :
         (r.cropped?"Общая область совпадает":"Поля совпадают")+" · "+format(r.cells)+" клеток");
       const canvas=el("canvas");
       canvas.setAttribute("aria-label","Карта отличий полей "+(i+1)+" и "+(j+1)+", кадр "+frame);
@@ -149,7 +214,7 @@ window.RhombFieldAnalysis=(()=>{
       }
       raf=requestAnimationFrame(check);
     }
-    const text="Сравнить клетки всех полей на одном кадре";
+    const text="Баланс единиц, нулей и пустот по каждому полю и сравнение пар на одном кадре";
     const menu=button(text,"Анализ",open), quick=button(text,"Анализ",open);
     menu.id="romb-stack-analysis";
     quick.id="romb-stack-quick";

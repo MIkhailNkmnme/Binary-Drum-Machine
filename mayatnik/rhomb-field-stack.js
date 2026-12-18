@@ -458,7 +458,7 @@ window.RhombFieldStack=(()=>{
       pane.tabIndex=-1;
       pane.dataset.rombStackPane="";
       pane.onload=()=>openRow(row);
-      pane.src="romb-2.html?player=stack&v=598";
+      pane.src="romb-2.html?player=stack&v=599";
       tile.append(pane,mark);
       row.remove=removeButton(tile,row);
       stack.append(tile);

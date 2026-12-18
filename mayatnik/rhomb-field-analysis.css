@@ -30,6 +30,19 @@
 }
 #romb-analysis button:is([aria-pressed=true],:active,:focus-visible)::before,#romb-board #romb-stack-quick:active::before {inset:2px}
 #romb-analysis .analysis-head button {width:42px;max-width:42px;height:30px;font-size:22px}
+#romb-analysis .analysis-balance {margin-bottom:16px}
+#romb-analysis .balance-head {display:flex;align-items:center;gap:4px}
+#romb-analysis .balance-head strong {margin-right:auto;color:#e6faff;font-size:16px}
+#romb-analysis .balance-head button {width:100px;height:26px;font-size:13px}
+#romb-analysis .analysis-balance table {width:100%;border-collapse:collapse;table-layout:fixed}
+#romb-analysis .analysis-balance :is(th,td) {padding:5px 3px;text-align:right;vertical-align:middle}
+#romb-analysis .analysis-balance th:first-child {text-align:left}
+#romb-analysis .analysis-balance tbody tr {border-top:1px solid #294450}
+#romb-analysis .analysis-balance small {display:block;font-size:12px;font-weight:400;color:#abc7d4}
+#romb-analysis .analysis-balance tr > :nth-child(2) {color:#ffcf7d}
+#romb-analysis .analysis-balance tr > :nth-child(3) {color:#76e7df}
+#romb-analysis .analysis-balance tr > :nth-child(4) {color:#e3b4d6}
+#romb-analysis .analysis-balance tr > :last-child {font-weight:600}
 #romb-analysis .analysis-pairs {display:flex;gap:6px}
 #romb-analysis .analysis-pairs button {flex:1;height:42px;gap:14px}
 #romb-analysis .analysis-pairs .gz-nm {font:16px monospace}
@@ -59,4 +72,20 @@
   #romb-analysis .analysis-legend b {grid-column:1/-1}
   #romb-analysis .analysis-settings div {grid-template-columns:60px 1fr;gap:2px}
   #romb-analysis .analysis-settings span:last-child {grid-column:1/-1}
+}
+@media(max-width:540px) {
+  #romb-analysis .balance-head strong {font-size:14px}
+  #romb-analysis .balance-head button {width:78px;font-size:12px}
+  #romb-analysis .analysis-balance table {display:block;font-size:12px}
+  #romb-analysis .analysis-balance small {font-size:11px}
+  #romb-analysis .analysis-balance :is(th,td) {padding:4px 1px;overflow-wrap:anywhere}
+  #romb-analysis .analysis-balance tr {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #romb-analysis .analysis-balance thead {display:none}
+  #romb-analysis .analysis-balance tbody {display:block}
+  #romb-analysis .analysis-balance tr > th {grid-column:1/3}
+  #romb-analysis .analysis-balance th small {display:inline;margin-left:8px}
+  #romb-analysis .analysis-balance tr > :last-child {grid-row:1;grid-column:3}
+  #romb-analysis .analysis-balance tr > :last-child::before {content:"1 − 0   ";color:#abc7d4}
+  #romb-analysis .analysis-balance td[data-label]::before {display:block;content:attr(data-label)}
+  #romb-analysis .analysis-balance td:not(:last-child) {text-align:center}
 }
