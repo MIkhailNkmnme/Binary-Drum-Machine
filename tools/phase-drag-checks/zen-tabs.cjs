@@ -12,7 +12,13 @@ require("./browser.cjs")(async({page,errors,settle})=>{
     assert.deepEqual(hits,[visible,visible,visible]);
   }
   await checkTabs(true);
-  const normal=await phase.evaluate(b=>getComputedStyle(b).backgroundColor);
+  const tabStyle=b=>[getComputedStyle(b).backgroundColor,getComputedStyle(b,"::after").backgroundColor];
+  const [normal,idle]=await phase.evaluate(tabStyle);
+  assert.match(normal,/rgba/);
+  assert.equal(await control("side-presets").textContent(),"Згтвки");
+  assert.equal(await control("side-presets").getAttribute("aria-label"),"Заготовки");
+  const sizes=await tabs.evaluateAll(bs=>bs.map(b=>[b.offsetWidth,b.offsetHeight].join("x")));
+  assert.equal(new Set(sizes).size,1);
   await press(control("zen"));
   await page.waitForFunction(()=>document.fullscreenElement?.id==="romb-board");
   await settle();
@@ -21,7 +27,10 @@ require("./browser.cjs")(async({page,errors,settle})=>{
   await press(page.locator(".romb-presets-close"));
   await press(phase);
   assert.equal(await phase.getAttribute("aria-pressed"),"true");
-  assert.notEqual(await phase.evaluate(b=>getComputedStyle(b).backgroundColor),normal);
+  await page.mouse.move(2,150);
+  const [active,outline]=await phase.evaluate(tabStyle);
+  assert.equal(active,normal);
+  assert.notEqual(outline,idle);
   await checkTabs(true);
   await press(control("side-search").locator("summary"));
   await press(page.locator('[data-sequence-option="mask01"]'));

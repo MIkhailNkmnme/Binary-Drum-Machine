@@ -15512,7 +15512,7 @@
     const key = "romb-"+name+"-tab-position";
     button.className = "romb-top-tab";
     button.dataset.userLabel = "";
-    button.textContent = label;
+    button.textContent = name==="presets" ? "Згтвки" : label;
     button.title = label+" · Перетащите вдоль верхнего края";
     button.setAttribute("aria-label",label);
     button.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight");
