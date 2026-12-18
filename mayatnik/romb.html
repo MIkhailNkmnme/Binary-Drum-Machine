@@ -95,7 +95,7 @@
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
   <script defer src="rhomb-field-stack.js?v=605"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=620"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=621"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -554,7 +554,7 @@
     .romb-side-command-grid > #romb-side-split { grid-area:5/3/7/5; font:12px/1 system-ui; }
     #romb-free-sides[data-side-split] .romb-side-rhomb-number { width:max-content; padding:0 3px; white-space:nowrap; }
     #romb-free-sides[data-side-split] .romb-free-phase-handle svg > g { visibility:hidden; display:none; }
-    #romb-free-sides[data-side-split] .romb-free-phase-handle svg > polygon { stroke-width:2px; }
+    #romb-free-sides .romb-free-phase-handle svg > polygon { stroke-width:1px; }
     #romb-free-sides[data-side-split][data-side-schematic] .romb-free-phase-handle svg > polygon {
       fill:var(--side-color); fill-opacity:.14;
     }
@@ -562,10 +562,12 @@
     #romb-side-frames > #romb-side-frames-five { grid-area:5/3/7/5; }
     #romb-side-frames > #romb-side-auto { grid-area:6/2/8/4; }
     #romb-side-frames > #romb-side-equals { grid-area:7/1/9/3; }
+    #romb-side-frames > #romb-side-borders { grid-area:7/3/9/5; }
     #romb-side-equal-count {
-      grid-area:7/3/9/5; place-self:end center; padding-bottom:5px;
+      grid-area:9/1/10/-1; place-self:center;
       font:600 12px/18px monospace; color:#45ffe1; white-space:nowrap;
     }
+    #romb-side-frames:has(#romb-side-equal-count:not([hidden])) > #romb-side-matches { grid-row:10/11; }
     #romb-side-matches {
       grid-area:9/1/10/-1; justify-self:center; white-space:nowrap;
       font:11px/20px monospace; color:#70f4ed;
@@ -2374,8 +2376,8 @@
       stroke:var(--equal-color);
     }
     #romb-free-sides .romb-free-phase-handle[data-side-equal] svg { opacity:1; }
-    #romb-free-sides .romb-free-phase-handle[data-side-equal] svg > polygon {
-      stroke-width:4px; filter:drop-shadow(0 0 1px #00131b);
+    #romb-free-sides[data-hide-borders] .romb-side-motion-route :is(.romb-side-edge-points,.romb-side-seam,.romb-side-seam-points) {
+      display:none;
     }
     #romb-free-sides .romb-side-rhomb-number[data-side-compared] {
       width:max-content; height:16px; padding:0 4px; font:600 11px/16px monospace;
@@ -2398,8 +2400,10 @@
     }
     #romb-free-sides .romb-free-phase-handle[data-picked] svg { opacity:1; }
     #romb-free-sides .romb-free-phase-handle[data-picked] svg > polygon {
-      stroke:#ffdf77; stroke-width:6px; stroke-dasharray:7 4; fill:#ffda66; fill-opacity:.12;
+      stroke:#ffdf77; stroke-width:1px; stroke-dasharray:7 4; fill:#ffda66; fill-opacity:.12;
     }
+    #romb-free-sides[data-hide-borders] .romb-free-phase-handle svg > polygon,
+    #romb-free-sides[data-hide-borders] .romb-free-phase-handle svg > g > polygon { stroke:none; }
     #romb-free-sides .romb-side-rhomb-number[data-picked] {
       outline:2px solid #ffdf77; outline-offset:1px;
     }

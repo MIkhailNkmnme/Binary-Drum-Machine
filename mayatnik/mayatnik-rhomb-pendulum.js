@@ -55,6 +55,11 @@
   let sideFrameMode = draftTwo ? "all" : "odd";
   let sideSlotOrder = null;
   let sideEquals = null, sideEqualsButton, sideEqualsCount;
+  let sideBorders = true, sideBordersButton;
+  function syncSideBorders() {
+    sideEditorPanel?.toggleAttribute("data-hide-borders",!sideBorders);
+    sideBordersButton?.setAttribute("aria-pressed",String(sideBorders));
+  }
   const showSideEquals = () => sideEquals ?? (sideFrameMode === "five");
   const phaseBoardButton = draftTwo ? byId("romb-side-phase-board") : null;
   const phaseMarkButton = draftTwo ? byId("romb-side-phase-mark") : null;
@@ -1447,6 +1452,8 @@
       savedSlots.every(i=>Number.isInteger(i) && i>=0 && i<savedSlots.length) &&
       new Set(savedSlots).size===savedSlots.length ? savedSlots.slice() : null;
     sideEquals = typeof saved.sideEquals === "boolean" ? saved.sideEquals : null;
+    sideBorders = !draftTwo || saved.sideBorders !== false;
+    syncSideBorders();
     freeSideBlend = ["xor","and","xnor"].includes(saved.freeSideBlend) ? saved.freeSideBlend : "xor";
     if (sideEditor) {
       const points = saved.freeSidePositions;
@@ -1711,7 +1718,7 @@
       ...(draftTwo && mainTab ? {fieldUnfold:{...fieldUnfold}, rowFill, boardVisibility, boardPrevious, trimColumns, trimCount, columnParity, columnAction} : {}),
       fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
-      ...(draftTwo ? {sideFrameMode,sideSlotOrder:sideDepth() ? Array.from({length:sideDepth()+1},(_,i)=>sideSlot(i+1)) : undefined,sideEquals:sideEquals ?? undefined} : {}),
+      ...(draftTwo ? {sideFrameMode,sideSlotOrder:sideDepth() ? Array.from({length:sideDepth()+1},(_,i)=>sideSlot(i+1)) : undefined,sideEquals:sideEquals ?? undefined,sideBorders} : {}),
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
       ...(sideEditor ? {freeSideBlend, sideRecolor, freeSidePositions:sideEditor.capture(),
         freeSideSourcePosition:sideEditor.captureSource(), freeSideMotions:sideEditor.captureMotions(),
@@ -14650,6 +14657,15 @@
       sideEqualsCount.title="Сколько ромбов имеют совпадение в своём кадре / всего ромбов";
       sideEqualsCount.setAttribute("aria-label",sideEqualsCount.title);
       sideFrames.append(sideEqualsCount);
+      sideBordersButton=editor.diamond(sideFrames,"Грани","Показать или скрыть границы ромбов и треугольников, точки на гранях и стыки. Подписи остаются",()=>{
+        if (liveRecorder?.active) return;
+        sideBorders=!sideBorders;
+        syncSideBorders();
+        save();
+      });
+      sideBordersButton.id="romb-side-borders";
+      sideBordersButton.setAttribute("aria-controls","romb-free-sides");
+      syncSideBorders();
     }
     sideOriginMap = mountSideOriginMap(byId("romb-side-origin"));
     sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); }, {
