@@ -90,6 +90,25 @@ output{display:block;min-height:52px}
 @media(max-width:850px){
  #cells.around:not([data-depth="1"]) .family .name{font-size:clamp(9px,2.6cqw,12px)}
 }
+
+.turn-bar,.turn-bar label,.turn-bar [role=group]{display:flex;align-items:center;gap:6px}
+.turn-bar{justify-content:space-between;flex-wrap:wrap;margin:18px 0;font:600 14px monospace}
+#turnPick{background:#132936;border:1px solid var(--line);color:var(--ink);padding:9px;font:inherit;max-width:65vw}
+.turn-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1.6vw,20px)}
+.turn-row figure{position:relative;min-width:0}
+.turn-row canvas{background:#152c39;outline:1px solid #426070;aspect-ratio:1}
+#turnParts figcaption{margin:0 0 10px;color:var(--a)}
+#turnBoards canvas{cursor:crosshair;image-rendering:auto}
+#turnBoards i{position:absolute;outline:2px solid var(--b);box-shadow:0 0 0 3px #051321;pointer-events:none}
+#turnCells{color:var(--b);font:600 14px/1.55 monospace;margin:12px 0 28px}
+#turnFallback{max-width:450px;margin:auto}
+@media(max-width:650px){
+ #turnParts figcaption{font-size:clamp(10px,2.5vw,13px);line-height:1.28;min-height:2.6em;display:grid;align-items:center;margin-bottom:5px}
+ #turnCells{font-size:12px}
+ .turn-bar{gap:10px;font-size:13px}
+ .turn-bar button{padding:5px 12px}
+ #turnBoards i{outline-width:1px;box-shadow:0 0 0 2px #051321}
+}
 </style>
 </head>
 <body>
@@ -103,10 +122,12 @@ output{display:block;min-height:52px}
 </div>
 <figure><img id="original" width="511" height="511" src="../n512/shots/romb-00006-f3833.png" alt="Исходный цветной ромб N=512"><figcaption>Снимок №6 · кадр 3 833 · 130 561 бит</figcaption></figure>
 </header>
-<section>
+<section id="source">
 <div class="tag">01　/　ИСХОДНЫЕ КЛЕТКИ</div>
 <h2>Из одного ромба получаются два квадрата</h2>
-<p>Маятник движется вниз. При N = 512 высота рамки равна 511 клеткам. Начиная с кадра 767 снимаем по ромбу через каждые 511 ходов. Шестой снимок соответствует кадру 767 + 6 × 511 = 3 833. Все рисунки ниже можно изучать, оставаясь на этом кадре.</p>
+<figure><a href="rhomb-511.png"><img src="rhomb-511.png" width="4544" height="3072" style="image-rendering:auto" alt="Ромб из 130 561 квадратного бита. Высота и ширина посередине равны 511 клеткам. Справа увеличены боковой и верхний углы."></a><figcaption><a href="rhomb-511.png" download>Скачать PNG</a> · <a href="rhomb-511.svg" download>Скачать SVG</a></figcaption></figure>
+<p>Сверху в строках 1, 3, 5, …, 511 бит. Дальше идём вниз от 509 до 1. Среднюю строку считаем один раз. Пустые углы рамки в сумму не входят.</p>
+<p>Маятник движется вниз. Начиная с кадра 767 снимаем по ромбу через каждые 511 ходов. Шестой снимок соответствует кадру 767 + 6 × 511 = 3 833. Все рисунки ниже можно изучать, оставаясь на этом кадре.</p>
 <p>Начало координат находится слева вверху. Внутри ромба <code>|x − 255| + |y − 255| ≤ 255</code>. Цветная клетка хранит единицу, тёмная — ноль. За границей ромба пусто. У пустоты нет значения бита.</p>
 <div class="cols">
 <figure><canvas id="even"></canvas><figcaption>Квадрат А<br>256 × 256</figcaption></figure>
@@ -187,12 +208,29 @@ output{display:block;min-height:52px}
 </section>
 <section id="turn45">
 <div class="tag">05 Б　/　РОМБ В СЕТКЕ</div>
-<h2>Что даёт поворот на 45°</h2>
-<div class="duo"><div>
-<p>На снимке №42 оставляем квадрат 511 × 511 в центре. Вокруг него размещаем 624 фрагмента из фаз исходного ромба, включая повторы. В прямоугольной сетке их углы пусты. Из 2 044 соседних пар вдоль центра только в восьми есть клетка снаружи.</p>
-<p>Поворачиваем каждый малый ромб отдельно и увеличиваем примерно в √2 раза. Для поворота по часовой используем <code>(i − j, i + j)</code>, против часовой — <code>(i + j, j − i)</code>. Сдвигаем результат в окно своей фазы и учитываем разницу в одну клетку на краях.</p>
+<h2>От ромба к квадрату — поворот на 45° и увеличение</h2>
+<p>Снимок №42 · кадр 22 229. Сравните один и тот же фрагмент в трёх одинаковых рамках. Сначала меняется только угол, затем рисунок увеличивается до границ рамки.</p>
+<div id="turnDemo" hidden>
+<div class="turn-bar">
+ <label>Фаза <select id="turnPick" aria-label="Выбрать фазу"></select></label>
+ <div role="group" aria-label="Направление поворота"><button id="turnLeft" aria-pressed="true">↺ 45°</button><button id="turnRight" aria-pressed="false">↻ 45°</button></div>
 </div>
-<figure><a href="../n512/?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;phases=grid&amp;levels=4&amp;angle=-45"><img src="turn45.png" width="875" height="876" loading="lazy" alt="Снимок №42, фазы в сетке после поворота против часовой стрелки"></a><figcaption>№42 · против часовой стрелки на 45°</figcaption></figure></div>
+<div class="turn-row" id="turnParts">
+ <figure><figcaption>1 · Как было</figcaption><canvas id="partBefore" aria-label="Исходный ромб в рамке"></canvas></figure>
+ <figure><figcaption id="turnHeading">2 · Поворот ↺ 45°</figcaption><canvas id="partTurn" aria-label="Тот же ромб после поворота без увеличения"></canvas></figure>
+ <figure><figcaption>3 · Увеличение в √2 раза</figcaption><canvas id="partAfter" aria-label="Увеличенная фаза до краёв рамки"></canvas></figure>
+</div>
+<p id="turnCells" aria-live="polite"></p>
+<h3>Вся сборка в том же порядке</h3>
+<p>В центре остаётся квадрат 511 × 511. Вокруг него поворачиваем каждый из 624 фрагментов отдельно. Нажмите на любой из них в нижнем ряду, чтобы рассмотреть его выше.</p>
+<div class="turn-row" id="turnBoards">
+ <figure><canvas id="gridBefore" aria-label="Сетка до поворота"></canvas><i></i></figure>
+ <figure><canvas id="gridTurn" aria-label="Сетка после поворота без увеличения"></canvas><i></i></figure>
+ <figure><canvas id="gridAfter" aria-label="Сетка с заполненными углами"></canvas><i></i></figure>
+</div>
+</div>
+<figure id="turnFallback"><img src="turn45.png" width="875" height="876" loading="lazy" alt="Фазы после поворота и увеличения"><figcaption>Снимок №42 · результат поворота против часовой стрелки и увеличения</figcaption></figure>
+<p>Средний рисунок показывает поворот без изменения масштаба. В плеере поворот и увеличение выполняются вместе по исходным координатам. Для поворота по часовой стрелке используем <code>(i − j, i + j)</code>, против часовой — <code>(i + j, j − i)</code>. В обоих случаях расстояния увеличиваются примерно в 1,414 раза. На краях подгоняем результат к целому числу клеток.</p>
 <p>Сумма и разность координат имеют одинаковую чётность. Поэтому в новой сетке остаются промежутки через клетку. Сначала размещаем все 1 248 056 клеток фрагментов. Ещё 1 243 104 места заполняем копиями ближайших клеток той же фазы, сохраняя цвета. С учётом 261 121 клетки центра получаем полный квадрат 1 659 × 1 659.</p>
 <div class="scroller"><table><thead><tr><th>Открыть №42</th><th>Совпало по цвету</th><th>По биту</th><th>Пусто</th></tr></thead>
 <tbody>
@@ -225,6 +263,8 @@ output{display:block;min-height:52px}
 <nav><a href="../n512/#split">N = 512 · плеер</a><a href="../#split">N = 256 · плеер</a><a href="#">Наверх ↑</a></nav>
 </main>
 <script src="../phase-split.js?v=2"></script>
+<script defer src="../phase-rings.js?v=5"></script>
+<script defer src="turn-stages.js?v=1"></script>
 <script>
 const get=id=>document.getElementById(id);
 function put(id,size,data) {
