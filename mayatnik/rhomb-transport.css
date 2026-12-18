@@ -678,6 +678,17 @@
     .romb-draft-two #romb-hub-brand-anchor #romb-speed-value > span {
       position:relative; top:1px; padding-inline:1px; background:#0b141c; pointer-events:auto;
     }
+    .romb-compact-transport #romb-hub-brand-anchor #romb-speed-value { top:100%; }
+    .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value)::before,
+    .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value)::after {
+      clip-path:polygon(50% 0,100% 100%,0 100%);
+    }
+    .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value)::after {
+      top:2px; bottom:1px;
+    }
+    .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) > span {
+      position:absolute; inset:auto auto 1px 50%; transform:translateX(-50%); line-height:14px;
+    }
     .romb-draft-two .romb-speed-unlimited #romb-hub-brand-anchor #romb-speed-value { color:#ff76cd; }
     #romb-frame-target-value[hidden] { display:none; }
     .romb-shared-transport .romb-filled-arrow { font-size:0!important; }

@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.634</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.635</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -85,7 +85,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=22"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="rhomb-transport.js?v=634"></script>
+  <script defer src="rhomb-transport.js?v=635"></script>
   <script defer src="rhomb-ink-lab.js?v=633"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=605"></script>
@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=633"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=634"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=635"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1306,7 +1306,14 @@
     }
     .romb-field-action[data-romb-field-action="play"] { z-index:4; }
     .romb-field-action[data-romb-field-action="play"] + .romb-field-shade { z-index:3; background:rgb(116 202 218 / 23%); }
+    #rhomb-pendulum:has(#romb-play:is(:hover,:focus-visible)) [data-romb-field-action="play"] + .romb-field-shade,
     .romb-field-action[data-romb-field-action="play"]:is(:hover,:focus-visible) + .romb-field-shade { background:rgb(116 202 218 / 40%); }
+    #rhomb-pendulum:has(:is(#romb-play:enabled,[data-romb-field-action="play"][aria-disabled="false"]):active) [data-romb-field-action="play"] + .romb-field-shade {
+      background:rgb(116 202 218 / 60%);
+    }
+    #rhomb-pendulum:has(:is(#romb-play:enabled,[data-romb-field-action="play"][aria-disabled="false"]):active) #romb-play {
+      filter:brightness(1.9) drop-shadow(0 0 5px #68efff);
+    }
     @keyframes romb-field-play-blink {
       0%, 100% { opacity:1; }
       50% { opacity:.42; }
@@ -1904,6 +1911,16 @@
     }
     .romb-view-buttons::-webkit-scrollbar { display:none; }
     .romb-view-modes:has(> #romb-side-presets:not([hidden])) .romb-view-buttons { max-height:calc(100dvh - 112px); }
+    #romb-reduced-zoom.romb-phase-tab {
+      position:fixed; top:env(safe-area-inset-top,0px); z-index:62;
+      display:flex; align-items:flex-start; justify-content:center; box-sizing:border-box;
+      width:66px; height:33px; margin:0; padding:2px 0 0; border:0;
+      clip-path:polygon(0 0,100% 0,50% 100%); background:#a04b79; color:#fff;
+      font:11px/13px monospace; cursor:ew-resize; touch-action:none; user-select:none;
+    }
+    #romb-reduced-zoom.romb-phase-tab:is(:hover,:focus-visible) {background:#c65c91}
+    #romb-reduced-zoom.romb-phase-tab:is([aria-pressed="true"],:active) {background:#74dfe4;color:#102333}
+    #rhomb-pendulum.romb-zen.romb-zen-controls > .romb-phase-tab {visibility:visible}
     .romb-scale-mode-cluster {
       --romb-mode-size:44px;
       position:fixed; width:92px; height:92px; z-index:14; pointer-events:none;
@@ -1918,11 +1935,10 @@
     .romb-scale-mode-cluster > #romb-plain-zoom { left:0; top:24px; }
     .romb-scale-mode-cluster > #romb-fixed-exact-zoom { left:24px; top:48px; }
     .romb-draft-two #romb-scale-mode-cluster[data-phase-menu] > [data-scale-slot="top"] { left:24px; top:0; }
-    .romb-draft-two #romb-scale-mode-cluster[data-phase-menu] > [data-scale-slot="bottom"] { left:24px; top:48px; }
     .romb-draft-two button.romb-scale-ghost { position:fixed; --romb-mode-size:44px; pointer-events:none; z-index:32; }
     .romb-draft-two #romb-plain-zoom span { font:600 18px/1 system-ui; }
-    .romb-draft-two :is(#romb-reduced-zoom, .romb-scale-ghost) span { font:600 13px/1 system-ui; }
-    .romb-draft-two #romb-scale-mode-cluster[data-phase-menu]::before { clip-path:polygon(50% 0,74% 24%,50% 50%,74% 76%,50% 100%,26% 76%,26% 24%); }
+    .romb-draft-two .romb-scale-ghost span { font:600 13px/1 system-ui; }
+    .romb-draft-two #romb-scale-mode-cluster[data-phase-menu]::before { clip-path:polygon(50% 0,74% 24%,50% 50%,26% 24%); }
     .romb-draft-two #romb-scale-mode-cluster[data-phase-menu] > [data-scale-slot]::after { right:20px; }
     /* Where squares overlap, the visible diamonds take priority over the empty corners. */
     .romb-draft-two .romb-scale-mode-cluster > .romb-view-mode { z-index:auto; isolation:auto; pointer-events:none; }
@@ -3268,7 +3284,7 @@
       --c:#a8bac9; --cyan:var(--c);
     }
   </style>
-  <link rel="stylesheet" href="rhomb-transport.css?v=634">
+  <link rel="stylesheet" href="rhomb-transport.css?v=635">
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -3304,7 +3320,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.634</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.635</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

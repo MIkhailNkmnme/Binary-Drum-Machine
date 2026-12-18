@@ -15484,19 +15484,81 @@
     exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
   }
 
+  function mountPhaseTab(button) {
+    const key = "romb-phase-tab-position";
+    button.className = "romb-phase-tab";
+    button.dataset.userLabel = "";
+    button.textContent = "Фазы";
+    button.title = "Фазы · открыть или вернуться к 1/1. Перетащите вдоль верхнего края";
+    button.setAttribute("aria-label","Фазы");
+    button.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight");
+    root.append(button);
+
+    // Store the fraction of the usable width so the entire tab stays on screen.
+    let position = innerWidth <= 640 ? .78 : .4;
+    try {
+      const saved = parseFloat(localStorage.getItem(key));
+      if (Number.isFinite(saved)) position = clamp(saved,0,1);
+    } catch {}
+    const travel = () => Math.max(1,document.documentElement.clientWidth-button.offsetWidth);
+    const place = () => { button.style.left = Math.round(position*travel())+"px"; };
+    const savePosition = () => {
+      try { localStorage.setItem(key,String(position)); } catch {}
+    };
+    let drag = null, moved = false;
+    button.addEventListener("pointerdown", event => {
+      if (event.button!==0 || !event.isPrimary || drag) return;
+      moved = false;
+      drag = {id:event.pointerId, x:event.clientX, start:position};
+      button.setPointerCapture(event.pointerId);
+    });
+    button.addEventListener("pointermove", event => {
+      if (event.pointerId!==drag?.id) return;
+      const dx = event.clientX-drag.x;
+      if (!moved && Math.abs(dx)<4) return;
+      moved = true;
+      position = clamp(drag.start+dx/travel(),0,1);
+      place();
+    });
+    button.addEventListener("lostpointercapture", event => {
+      if (event.pointerId!==drag?.id) return;
+      if (moved) savePosition();
+      drag = null;
+    });
+    button.addEventListener("keydown", event => {
+      if (!event.altKey || !["ArrowLeft","ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      position = clamp(position + (event.key==="ArrowLeft" ? -12 : 12)/travel(),0,1);
+      place();
+      savePosition();
+    });
+    button.addEventListener("click", event => {
+      // Programmatic clicks from the builder always request the phase view.
+      if (!event.isTrusted) return;
+      const dragged = moved && event.detail>0;
+      moved = false;
+      if (!dragged && button.getAttribute("aria-pressed")!=="true") return;
+      event.stopImmediatePropagation();
+      if (!dragged) exactZoomButton.click();
+    }, {capture:true});
+    window.addEventListener("resize",place);
+    place();
+  }
+
   function mountScaleModeCluster() {
     if (byId("romb-scale-mode-cluster") || !exactZoomButton) return;
     const cluster = document.createElement("div");
     cluster.id = "romb-scale-mode-cluster";
     cluster.className = "romb-scale-mode-cluster";
     cluster.setAttribute("role", "group");
-    cluster.setAttribute("aria-label", separateHalfPhases ? "Режимы масштаба: 1/1, <1 и −" : "Четыре режима масштаба");
+    cluster.setAttribute("aria-label", separateHalfPhases ? "Режимы масштаба 1/1 и −" : "Четыре режима масштаба");
     cluster.hidden = true;
-    const buttons = [exactZoomButton, reducedZoomButton, plainZoomButton];
+    const buttons = separateHalfPhases ? [exactZoomButton, plainZoomButton] : [exactZoomButton, reducedZoomButton, plainZoomButton];
     if (separateHalfPhases) {
       cluster.dataset.phaseMenu = "";
       fixedExactZoomButton.remove();
-      reducedZoomButton.querySelector("span").textContent = "<1";
+      mountPhaseTab(reducedZoomButton);
       plainZoomButton.querySelector("span").textContent = "−";
       exactZoomButton.title = "Установить 1/1. Увеличение доступно, минимальный масштаб 1/1";
       exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
@@ -15529,7 +15591,7 @@
       cluster.style.top = rect.top - 24 + "px";
     };
     if (separateHalfPhases) {
-      const modes = ["fixed", "compare", "plain"];
+      const modes = ["fixed", "plain"];
       const rotations = new Map();
       // Keep the actual selected button in the rail so keyboard commands,
       // saved scenes and pointer clicks all use the same mode and position.
@@ -15548,13 +15610,13 @@
         }
         for (const [i,button] of buttons.entries()) {
           const active = button === center;
-          button.setAttribute("aria-pressed", String(active));
+          button.setAttribute("aria-pressed", String(modes[i] === zoomMode));
           if (active) {
             delete button.dataset.scaleSlot;
             button.setAttribute("aria-expanded", String(!cluster.hidden));
             button.setAttribute("aria-description", "Нажмите для следующего режима масштаба");
           } else {
-            button.dataset.scaleSlot = i === (index+1)%3 ? "top" : "bottom";
+            button.dataset.scaleSlot = "top";
             button.removeAttribute("aria-expanded");
             button.removeAttribute("aria-description");
           }
@@ -15562,7 +15624,7 @@
         if (changed) position();
         if (focused && !cluster.hidden) center.focus({preventScroll:true});
         if (before && !cluster.hidden) {
-          // Move only the artwork. The three hit targets stay at their new slots.
+          // Move only the artwork. The hit targets stay at their new slots.
           buttons.forEach((button,i) => {
             const from = before[i], to = button.getBoundingClientRect();
             if (!from.width || !to.width) return;
@@ -15619,11 +15681,11 @@
     }
     if (separateHalfPhases) {
       for (const button of buttons) button.addEventListener("click", event => {
-        if (fieldStack?.active || !event.isTrusted || button !== center) return;
+        if (fieldStack?.active || !event.isTrusted || button !== center || zoomMode === "compare") return;
         event.preventDefault();
         event.stopImmediatePropagation();
         open();
-        buttons[(buttons.indexOf(center)+1)%3].click();
+        buttons[(buttons.indexOf(center)+1)%buttons.length].click();
       }, {capture:true});
     } else {
       center.addEventListener("pointerdown", event => {
@@ -18787,12 +18849,16 @@
     const from = clamp(field.left, left, right), to = clamp(field.right, left, right);
     const lowerTop = clamp(Math.min(field.bottom, physical.bottom), top, lowerEnd);
     const axis = dock?.width ? dock.left + dock.width / 2 : (left + right) / 2;
-    const diameter = Math.max(0, Math.min(192, lowerEnd - lowerTop,
+    // Extend the existing play diamond down behind the transport. Its top
+    // stays outside the field and the small controls keep pointer priority.
+    const playEnd = dock?.height && lowerEnd === dockTop && lowerTop < lowerEnd
+      ? Math.min(innerHeight,dock.bottom) : lowerEnd;
+    const diameter = Math.max(0, Math.min(192 + (playEnd - lowerEnd), playEnd - lowerTop,
       2 * (axis - left), 2 * (right - axis)));
     const zones = {
       back:[left, top, axis, sideEnd],
       forward:[axis, top, right, sideEnd],
-      play:[axis - diameter / 2, lowerEnd - diameter, axis + diameter / 2, lowerEnd]
+      play:[axis - diameter / 2, playEnd - diameter, axis + diameter / 2, playEnd]
     };
     draftZoomBounds = sideWorkspace ? null : {left:from, right:to, top:field.top, bottom:field.bottom};
     fieldActions.hidden = false;
@@ -18805,19 +18871,19 @@
       if (zone.hidden) continue;
       const side = zone.dataset.lowerZone;
       const band = lowerEnd - lowerTop;
-      const size = Math.round(Math.min(128, width * (side ? .48 : .75), (side ? band : height) * .8));
+      const size = Math.round(Math.min(side ? 128 : 168, width * (side ? .48 : .75), (side ? band : height) * .8));
       let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
       if (side) {
         // Cut the field and Play out of both the hit area and the hover background.
         // Even-odd contours also work when a panned field lies entirely on one side.
         const l = clamp(from - x, 0, width), r = clamp(to - x, 0, width);
         const t = clamp(field.top - y, 0, height), b = clamp(lowerTop - y, 0, height);
-        const mid = axis - x, endY = lowerEnd - y;
+        const mid = axis - x, endY = playEnd - y;
         const tip = mid + (side === "back" ? -1 : 1) * diameter / 2;
         const cut = `polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,
           ${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px,0 0,
           ${mid}px ${endY-diameter}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,${mid}px ${endY-diameter}px)`;
-        style += `;--romb-side-clip:${cut};--romb-side-icon-y:${endY - (band + size) / 2}px`;
+        style += `;--romb-side-clip:${cut};--romb-side-icon-y:${lowerEnd - y - (band + size) / 2}px`;
       }
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
@@ -22077,8 +22143,8 @@
       current.dataset.hubTip = current.title;
       current.removeAttribute("title");
       box.textContent = separateHalfPhases && current.hasAttribute("aria-expanded") &&
-        [exactZoomButton,reducedZoomButton,plainZoomButton].includes(current)
-        ? "Сейчас " + current.querySelector("span").textContent + " · Нажмите для перехода по кругу 1/1 → <1 → − → 1/1"
+        [exactZoomButton,plainZoomButton].includes(current)
+        ? "Сейчас " + current.querySelector("span").textContent + " · Нажмите для переключения между 1/1 и уменьшением поля"
         : current.dataset.hubTip;
     }
 
@@ -22104,7 +22170,7 @@
       }
       const button = current.getBoundingClientRect();
       const region = current.closest("#romb-scale-mode-cluster, #romb-view-group, .romb-control-group, .romb-side-menu, .hubRombGrid, #romb-hub-brand-anchor");
-      const scaleCluster = current.hasAttribute("aria-expanded") && [exactZoomButton, reducedZoomButton, plainZoomButton].includes(current) ? byId("romb-scale-mode-cluster") : null;
+      const scaleCluster = current.hasAttribute("aria-expanded") && [exactZoomButton, plainZoomButton].includes(current) ? byId("romb-scale-mode-cluster") : null;
       const panel = region?.querySelector(":scope > .romb-side-panel, :scope > .romb-group-panel");
       const rail = current.closest("#romb-view-group, #romb-scale-mode-cluster");
       const rects = [button, ...[region, scaleCluster, panel].filter(element => element?.getClientRects().length)

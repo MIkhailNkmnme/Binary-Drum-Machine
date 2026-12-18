@@ -539,6 +539,16 @@ window.RhombTransport = (() => {
         const overPlay = x + 1 > playBounds.left && x - 1 < playBounds.right;
         return playBounds.height * (overPlay ? 2 : 1);
       }
+      const phaseSelector = playCell.querySelector(".romb-plain-phase");
+      function pointerBase(x, top) {
+        if (!handset) return top + (draftTwo ? 0 : -3);
+        // Keep the handle on the baseline, lifting it only to clear Play.
+        const distance = Math.abs(x-(playBounds.left+playBounds.right)/2);
+        const clearance = (playBounds.right-playBounds.left + playBounds.labelWidth)/2;
+        const selectorHeight = phaseSelector && !phaseSelector.hidden ? playBounds.height + 1 : 0;
+        const lift = clamp((clearance + 10 - distance)/12,0,1);
+        return playBounds.bottom - (playBounds.height + selectorHeight) * lift;
+      }
       updateBrandFramePresentation = (x, actualX = x) => {
         const {actual,target} = getFrames();
         const targetValue = formatter.format(target ?? actual), actualValue = formatter.format(actual);
@@ -562,23 +572,23 @@ window.RhombTransport = (() => {
         marker.style.height = height + "px";
         const actualHeight = frameMarkerHeight(actualX);
         const actualTop = playBounds.bottom - actualHeight;
+        const targetBase = pointerBase(x, markerTop), actualBase = pointerBase(actualX, actualTop);
         const labelSpacing = draftTwo ? playBounds.labelHeight + 2 : 18;
         let labelLift = 0;
-        if (!actualFrame.hidden && Math.abs(actualTop - markerTop) < labelSpacing) {
+        if (!actualFrame.hidden && Math.abs(actualBase - targetBase) < labelSpacing) {
           const minDistance = draftTwo ? (actualFrame.offsetWidth + targetFrame.offsetWidth) / 2
             : (actualValue.length + targetValue.length) * 4 + 12;
           if (Math.abs(actualX - x) < minDistance) labelLift = labelSpacing;
         }
-        const tipOffset = draftTwo ? 0 : -3;
         actualMarker.style.left = actualX - 1 + "px";
         actualMarker.style.top = actualTop - labelLift + "px";
         actualMarker.style.height = actualHeight + labelLift + "px";
         targetFrame.style.left = x + "px";
-        targetFrame.style.top = markerTop + tipOffset + "px";
+        targetFrame.style.top = targetBase + "px";
         actualFrame.style.left = actualX + "px";
-        actualFrame.style.top = actualTop + tipOffset - labelLift + "px";
+        actualFrame.style.top = actualBase - labelLift + "px";
         if (draftTwo) {
-          targetFrame.style.setProperty("--romb-stem-height", height + "px");
+          if (!handset) targetFrame.style.setProperty("--romb-stem-height", height + "px");
         } else {
           frameControl.style.setProperty("--brand-thumb-height", height + 8 + "px");
           frameControl.style.setProperty("--brand-thumb-margin", markerTop - playBounds.trackTop - 4 + "px");
@@ -608,7 +618,7 @@ window.RhombTransport = (() => {
         frameControl.style.width = Math.max(name.right, domain.right) - start + "px";
         frameControl.style.height = Math.max(name.bottom, domain.bottom, playRect.bottom) - top + "px";
         playBounds = {trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
-          bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,
+          bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, labelWidth:targetFrame.offsetWidth, trackTop:top-anchor.top,
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
         frameControl.style.setProperty("--brand-track-height", playRect.height + "px");
         for (const entry of textMasks) {
