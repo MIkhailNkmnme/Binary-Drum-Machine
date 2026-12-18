@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="../study.css?v=3">
 <link rel="stylesheet" href="../assembly.css?v=6">
 <link rel="stylesheet" href="../two.css?v=13">
+<link rel="stylesheet" href="../../../_js/grozd.css">
+<link rel="stylesheet" href="ticks.css?v=1">
 </head>
 <body class="color" data-first-frame="767" data-height="511" data-shots="256" data-deltas='{"768":430,"769":2820,"66301":101250,"131835":0}'>
 <main>
@@ -21,7 +23,7 @@
   <p>Внизу закреплена рамка 511 × 511 клеток. Над ней виден такой же участок пройденного пути. На каждом шаге верхняя строка рамки уходит в след и больше не меняется.</p>
   <p class="muted">Цвет единицы зависит от двух соседей в строке. Без соседних единиц она коралловая, с одной — бирюзовая, с двумя — золотая.</p>
   <div class="legend"><span><i></i>Единица</span><span><i></i>Ноль</span><span><i></i>Пустота</span></div>
-  <div class="links"><a href="#frames">Видео и все кадры</a><a href="#phases">16 фаз</a><a href="#two">Два квадрата</a><a href="#fold">Общий ромб</a><a href="#split">Разборка ↔ Сборка</a><a href="#phaseRings">Пояса фаз</a><a href="#assembly">Сборка фаз</a><a href="#shots">Снимки ромбов</a></div>
+  <div class="links"><a href="#ticks">17 бит времени</a><a href="#frames">Видео и все кадры</a><a href="#phases">16 фаз</a><a href="#two">Два квадрата</a><a href="#fold">Общий ромб</a><a href="#split">Разборка ↔ Сборка</a><a href="#phaseRings">Пояса фаз</a><a href="#assembly">Сборка фаз</a><a href="#shots">Снимки ромбов</a></div>
   <p class="muted">Кадры 767 и 131&#8239;835 совпадают в обеих половинах. В фильме 131&#8239;068 кадров без дублирования последнего совпадения.</p>
  </div>
  <figure class="viewer">
@@ -32,6 +34,42 @@
   <figcaption><b id="frame">Кадр 767</b><span>50 кадр/с · 43 мин 41 с</span></figcaption>
  </figure>
 </header>
+<section id="ticks" aria-labelledby="tickTitle">
+ <div class="tag">Верхнее окно　/　511 × 511　/　131&#8239;068 тактов</div>
+ <h2 id="tickTitle">17 бит времени</h2>
+ <div class="tick-layout">
+  <figure>
+   <div class="tick-field">
+    <canvas id="tickImage" width="511" height="511" aria-label="Ромб верхнего окна"></canvas>
+    <span id="tickLoading" role="status">Загружаю след…</span>
+   </div>
+   <div id="tickBits" role="group" aria-label="Адрес в двоичной записи, старший разряд слева"></div>
+   <div id="tickHint" role="status">Нажмите на 0 или 1 для перехода</div>
+  </figure>
+  <div class="tick-panel">
+   <div id="tickShot"></div>
+   <div id="tickFrame"></div>
+   <label for="tickIndex">Такт <input id="tickIndex" type="number" value="3066" min="0" max="131067" step="1" required> из 0…131&#8239;067</label>
+   <div class="tick-controls">
+    <button id="tickPrev" title="Предыдущий такт (←)" aria-label="Предыдущий такт"><span>◀ −1</span></button>
+    <button id="tickPlay" title="Пуск или пауза" aria-label="Пуск или пауза" aria-pressed="false"><span>▶</span></button>
+    <button id="tickNext" title="Следующий такт (→)" aria-label="Следующий такт"><span>+1 ▶</span></button>
+    <select id="tickSpeed" aria-label="Тактов в секунду">
+     <option value="1">1 такт/с</option><option value="5" selected>5 тактов/с</option><option value="10">10 тактов/с</option><option value="25">25 тактов/с</option>
+    </select>
+   </div>
+   <div id="tickChange"></div>
+   <p>Нажмите на бит под ромбом. Крайний справа сдвигает время на 1 такт, крайний слева — на 65&#8239;536. Смена 0 на 1 ведёт вперёд, 1 на 0 — назад.</p>
+   <p class="muted">Такт 0 соответствует кадру 767. В конце цикла пульт возвращается к началу. Четыре адреса от 131&#8239;068 до 131&#8239;071 свободны. Переходы на них заблокированы.</p>
+   <div class="tick-links">
+    <button id="tickFirst" title="Начало цикла"><span>↺ 0</span></button>
+    <button id="tickExample" title="Вернуться к снимку № 6"><span>№ 6</span></button>
+    <button id="tickSave" title="Скачать этот ромб в исходном размере"><span>PNG ↓</span></button>
+   </div>
+   <a id="tickLink" href="?tick=3066#ticks">Ссылка на этот такт ↗</a>
+  </div>
+ </div>
+</section>
 <section id="compare">
  <div class="tag">01　/　Проверка</div>
  <h2>Когда рисунок возвращается</h2>
@@ -79,7 +117,7 @@
  <p class="muted">Нажмите на ромб вокруг оригинала, чтобы рассмотреть фазу отдельно и сохранить её в PNG.</p>
  <div class="rail" id="rail"></div>
  <div class="inspect"><img src="shots/romb-00001-f1278.png" width="511" height="511" id="photo" alt="Выбранный ромб">
- <div><b id="where" aria-live="polite">Снимок 1 · кадр 1&#8239;278</b><input id="photoIndex" type="range" min="1" max="256" value="1" aria-label="Номер снимка"><a id="save" download href="shots/romb-00001-f1278.png">Скачать этот PNG ↓</a></div></div>
+ <div><b id="where" aria-live="polite">Снимок 1 · кадр 1&#8239;278</b><input id="photoIndex" type="range" min="1" max="256" value="1" aria-label="Номер снимка"><a id="save" download href="shots/romb-00001-f1278.png">Скачать этот PNG ↓</a>　<a href="#ticks" id="tickFromShot">Открыть в 17 битах ↑</a></div></div>
  <div id="two">
   <h3>Два квадрата из одного ромба</h3>
   <p>Разложим клетки по диагоналям в шахматном порядке. Получаются два квадрата без пробелов. В каждой клетке один исходный бит со своим цветом.</p>
@@ -194,4 +232,5 @@
 <script src="../phase-split.js?v=2"></script>
 <script src="../fold.js?v=11"></script>
 <script src="../two.js?v=6"></script>
+<script src="ticks.js?v=1"></script>
 </body></html>
