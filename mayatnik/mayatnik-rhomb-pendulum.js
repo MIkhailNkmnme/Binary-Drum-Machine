@@ -1421,7 +1421,7 @@
     selectedAssembly = !inline && !hubScene && !hubFour && (!variantPane || ringComparisonPane) && assemblyButtons.some(([id, button]) =>
       button && id === assembly && (id !== "four" || fourPendulums)) ? assembly : "";
     // Older side scenes always omitted the even steps. Keep their original timing.
-    sideFrameMode = draftTwo && ["all", "pair", "even", "odd"].includes(saved.sideFrameMode)
+    sideFrameMode = draftTwo && ["all", "pair", "triple", "even", "odd"].includes(saved.sideFrameMode)
       ? saved.sideFrameMode : draftTwo && assembly !== "sides" ? "all" : "odd";
     showAssemblyOnly = saved.showAssemblyOnly === true;
     sideAssemblyLayout = sideEditor ? "free" :
@@ -1433,7 +1433,7 @@
       const points = saved.freeSidePositions;
       sideEditor.restore(window.MayatnikRhombFreePhases.validPositions(points,true) &&
         points.every(([x,y]) => Math.max(Math.abs(x), Math.abs(y)) <= maxFrame) ? points : null,
-        saved.freeSideSourcePosition, saved.freeSideMotions, saved.freeSideSchematic, saved.freeSideLinks);
+        saved.freeSideSourcePosition, saved.freeSideMotions, saved.freeSideSchematic, saved.freeSideLinks, saved.freeSideAuto);
     }
     const tileOrder = saved.sideTileOrder;
     sideTileOrder = Array.isArray(tileOrder) && tileOrder.length === 4 && tileOrder.every(index => defaultSideTileOrder.includes(index))
@@ -1696,7 +1696,7 @@
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
       ...(sideEditor ? {freeSideBlend, sideRecolor, freeSidePositions:sideEditor.capture(),
         freeSideSourcePosition:sideEditor.captureSource(), freeSideMotions:sideEditor.captureMotions(),
-        freeSideSchematic:sideEditor.schematic, freeSideLinks:sideEditor.captureLinks()} : {}),
+        freeSideSchematic:sideEditor.schematic, freeSideLinks:sideEditor.captureLinks(), freeSideAuto:sideEditor.auto || undefined} : {}),
       sideTileTransforms:sideTileTransforms.map(tile => ({...tile})), showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode, strobeScope,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
@@ -1920,6 +1920,7 @@
           const source = JSON.parse(JSON.stringify(preset.scene));
           const settings = merge(JSON.parse(JSON.stringify(videoPresetDefaults)), source.settings);
           if (!Object.hasOwn(source.settings, "sideFrameMode")) delete settings.sideFrameMode;
+          if (!Object.hasOwn(source.settings, "freeSideAuto")) delete settings.freeSideAuto;
           if (!source.settings.rhombBuilder) delete settings.rhombBuilder;
           else if (onField) settings.rhombBuilder.projectId = preset.id;
           else delete settings.rhombBuilder.projectId;
@@ -2812,7 +2813,9 @@
     cycle.period = elapsed;
     cycle.lap++;
     checkpoints.delete(frame);
+    const prior = sideBefore();
     frame = cycle.start;
+    if (prior) prior.at = frame;
     if (seekTarget !== null) seekTarget = cycle.start + (seekTarget - cycle.start) % elapsed;
     announcePosition();
   }
@@ -2844,8 +2847,9 @@
       if (sideFrames) {
         sideFrames.hidden = selectedAssembly !== "sides";
         for (const button of sideFrames.children) {
+          if (button.tagName !== "BUTTON") continue;
           button.disabled = recordingLive;
-          button.setAttribute("aria-pressed", String(button.dataset.sideFrame === sideFrameMode));
+          if (button.dataset.sideFrame) button.setAttribute("aria-pressed", String(button.dataset.sideFrame === sideFrameMode));
         }
       }
       if (assemblyOnlyButton) {
@@ -3871,12 +3875,20 @@
   // The preceding pass has its own axes. Capture them before advancing the
   // field, independently of the display step and the last frame on screen.
   const sideHistory = new WeakMap();
-  function pairingSides() {
-    return selectedAssembly === "sides" && sideFrameMode === "pair";
+  function sideDepth() {
+    return selectedAssembly !== "sides" ? 0 : sideFrameMode === "triple" ? 2 : sideFrameMode === "pair" ? 1 : 0;
   }
-  function sideBefore() {
+  function sideBefore(age = 1) {
     const prior = field && sideHistory.get(field);
-    return prior?.at === frame ? prior : null;
+    if (prior?.at !== frame) return null;
+    return age === 1 ? prior : prior.earlier ?? null;
+  }
+  function sideLookback(target) {
+    const depth = Math.min(sideDepth(), Math.max(0,target-1));
+    if (!depth || (frame === target && sideBefore(depth))) return 0;
+    // One forward step can reuse the current field and its previous pass.
+    if (depth === 2 && target === frame+1 && sideBefore()) return 1;
+    return depth;
   }
   // Each pass sees the current lower tips as one base. Row k has one fewer
   // cell than row k-1. Alternating the inset rounds half-cell centres evenly.
@@ -3910,11 +3922,14 @@
   }
 
   function advancePass(keepSide = true) {
-    if (keepSide && pairingSides() && frame > 0) {
-      const old = sideHistory.get(field);
-      const bits = old?.bits.length === field.val.length ? old.bits : new Int8Array(field.val.length);
+    if (keepSide && sideDepth() && frame > 0) {
+      const old = sideBefore();
+      // Rotate at most two buffers. Never retain the entire chain of past fields.
+      const earlier = sideDepth() === 2 && old ? {bits:old.bits,sources:old.sources} : null;
+      const spare = earlier ? old.earlier : old;
+      const bits = spare?.bits.length === field.val.length ? spare.bits : new Int8Array(field.val.length);
       bits.set(field.val);
-      sideHistory.set(field,{at:frame+1,bits,sources:sideAssemblySources()});
+      sideHistory.set(field,{at:frame+1,bits,sources:sideAssemblySources(),...(earlier ? {earlier} : {})});
     } else sideHistory.delete(field);
     initialApexSeeds = options.apexPaint && !apexWave ? new Set() : null;
     try {
@@ -4928,10 +4943,10 @@
     if (cycle) cycle.lap = lap;
     // A checkpoint at the target does not contain the preceding frame.
     const keepAnchor = target === frame && target === differenceAnchor;
-    const needPrevious = (pairingSides() && target > 1 && (frame !== target || !sideBefore())) ||
-      (frameDifferenceEnabled() || needsPreviousRows()) && target > 0 && !keepAnchor &&
+    const needDifference = (frameDifferenceEnabled() || needsPreviousRows()) && target > 0 && !keepAnchor &&
       (frame !== target || !recordedFrameDifference());
-    const latest = needPrevious ? target - 1 : target;
+    const needPrevious = Math.max(sideLookback(target), Number(needDifference));
+    const latest = target - needPrevious;
     const current = frame <= latest ? frame : 0;
     const checkpoint = findCheckpoint(latest, current);
     const start = checkpoint?.at ?? current;
@@ -7689,8 +7704,8 @@
     if (!count) return null;
     const h = rhombRows(), w = 2 * Math.floor((h - 1) / 2) + 1;
     const layout = sideEditor.capture() ?? sidePairs(w,h);
-    const independent = pairingSides() && layout.length === 8;
-    const slots = layout.map((_,i) => i).filter(i => i < count || (independent && i >= 4 && i < 4+count));
+    const depth = sideDepth();
+    const slots = layout.map((_,i) => i).filter(i => i%4 < count && i < 4*(depth+1));
     const points = slots.map(i => layout[i]);
     const motions = sideEditor.captureMotions();
     // Reserve the entire path so the phase origins don't move between frames.
@@ -7700,9 +7715,10 @@
       const dx = moving ? m.x : 0, dy = moving ? m.y : 0;
       return [x + Math.min(0,dx), y + Math.min(0,dy), x + (flip&4?h:w) + Math.max(0,dx), y + (flip&4?w:h) + Math.max(0,dy)];
     });
-    if (pairingSides() && !independent) {
-      const span=Math.max(...areas.map(a=>a[2]))-Math.min(...areas.map(a=>a[0]));
-      for (const area of areas) area[0]-=span;
+    const missing = depth + 1 - layout.length/4;
+    if (missing > 0) {
+      const span=Math.max(...areas.slice(0,count).map(a=>a[2]))-Math.min(...areas.slice(0,count).map(a=>a[0]));
+      for (const area of areas) area[0]-=span*missing;
     }
     const origin = showSideSource && sideEditor.captureSource();
     const bounds = origin && projectedBounds();
@@ -9549,13 +9565,17 @@
     };
     const packed = paintScene.packed, difference = screenDifference, sample = paintScene.plainSample;
     const width = 2 * radius + 1;
-    const prior = pairingSides() && sideBefore();
-    sideEditor.paint({width, paired:pairingSides(), previousCount:prior ? 2 * prior.sources.length : 0,
+    const passes = [{sources,bits:field.val}];
+    for (let age=1;age<=sideDepth();age++) passes.push(sideBefore(age));
+    sideEditor.paint({width, counts:passes.map(pass => pass ? 2*pass.sources.length : 0),
+      ready:!pending && !liveRecorder?.active,
       height:rows, ratio, cellSize:scale, count:2 * sources.length, source, at:sideAssemblyStep(), showTiles:sideFrameVisible(), playing,
       shape:[[width/2,0],[width,rows/2],[width/2,rows],[0,rows/2]],
-      triangleField:(index, flip) => sideFrameVisible() &&
-        sideTriangleField((index < 4 ? sources : prior.sources)[Math.floor((index%4)/2)], index%2 ? 1 : -1,
-          flip, rows, radius, index < 4 ? field.val : prior.bits),
+      triangleField(index, flip) {
+        const pass = passes[Math.floor(index/4)];
+        return sideFrameVisible() && pass && sideTriangleField(pass.sources[Math.floor((index%4)/2)],
+          index%2 ? 1 : -1, flip, rows, radius, pass.bits);
+      },
       draw(element, positions, left, top, sourceOrigin, schematic) {
         const previous = [paintScene.packed, screenDifference, paintScene.plainSample, strobeRendering];
         try {
@@ -9752,17 +9772,20 @@
     if (!current.length) return {width,height,tiles:[],areas:[]};
     const box = ([x,y,flip=0]) => [x,y,x+(flip&4?height:width),y+(flip&4?width:height)];
     const areas = current.map(box);
-    const prior = pairingSides() && sideBefore();
-    let previous = [], stride = 0;
-    if (pairingSides()) {
-      if (positions?.length === 8) {
-        previous = positions.slice(4,4 + 2*(prior ? prior.sources.length : sources.length));
+    const history = [];
+    let stride = 0;
+    for (let age=1;age<=sideDepth();age++) {
+      const prior = sideBefore(age), start = age*4;
+      let previous;
+      if (positions?.length > start) {
+        previous = positions.slice(start,start+2*(prior ? prior.sources.length : sources.length));
       } else {
-        // The standalone player and old scenes supply one layout for both frames.
-        stride = Math.max(...areas.map(a=>a[2])) - Math.min(...areas.map(a=>a[0]));
-        previous = current.map(([x,y,flip]) => [x-stride,y,flip]);
+        // Legacy four-slot layouts and the standalone pair player.
+        stride = Math.max(...areas.slice(0,current.length).map(a=>a[2])) - Math.min(...current.map(p=>p[0]));
+        previous = current.map(([x,y,flip]) => [x-age*stride,y,flip]);
       }
       areas.push(...previous.map(box));
+      if (prior) history.unshift({previous,prior});
     }
     const minX = Math.min(...areas.map(a=>a[0])), minY = Math.min(...areas.map(a=>a[1]));
     const left = normalize ? minX : 0, top = normalize ? minY : 0;
@@ -9771,7 +9794,8 @@
       {across:!!(flip & 4),mirrored:!!(flip & (flip&4 ? 1 : 2)),turned:false}
     ]);
     return {width:Math.max(...areas.map(a=>a[2]))-minX, height:Math.max(...areas.map(a=>a[3]))-minY,
-      areas, stride, tiles:place(current,sources), previousTiles:prior ? place(previous,prior.sources) : [],
+      areas, stride, tiles:place(current,sources), previousTiles:history.flatMap(({previous,prior}) =>
+        place(previous,prior.sources).map(tile => [...tile,prior.bits])),
       blend:freeSideBlend};
   }
 
@@ -9801,7 +9825,6 @@
 
   function paintSideAssemblyPlacement(raster, x, y, scale, paint, {tiles,blend,previousTiles}, sourceBits, resultBits, recolor) {
     let mixed;
-    const prior = previousTiles?.length && sideBefore();
     if (blend) {
       raster.coverage ??= new Uint8Array(raster.pixels.length);
       if (sourceBits) {
@@ -9809,11 +9832,9 @@
       } else raster.coverage.fill(0);
       mixed = {bits:raster.coverage, mode:blend, result:resultBits, recolor};
     }
-    if (prior) {
-      for (const [center, top, side, source, transform] of previousTiles) {
-        paintSideAssemblyPixels(raster, side, scale, x + center * scale, y + top * scale,
-          paint, source, transform, mixed, prior.bits);
-      }
+    for (const [center, top, side, source, transform, bits] of previousTiles ?? []) {
+      paintSideAssemblyPixels(raster, side, scale, x + center * scale, y + top * scale,
+        paint, source, transform, mixed, bits);
     }
     for (const [center, top, side, source, transform] of tiles) {
       paintSideAssemblyPixels(raster, side, scale, x + center * scale, y + top * scale, paint, source, transform, mixed);
@@ -9827,7 +9848,7 @@
   // Filter only the mirrored pieces. The original field and tile motion always advance.
   function sideFrameVisible() {
     const at = sideAssemblyStep();
-    return at > 0 && (sideFrameMode === "all" || sideFrameMode === "pair" || at % 2 === Number(sideFrameMode === "odd"));
+    return at > 0 && (sideFrameMode === "all" || sideDepth() > 0 || at % 2 === Number(sideFrameMode === "odd"));
   }
 
   function sideStepLabel() {
@@ -14223,7 +14244,8 @@
     const diagram = reflection.firstElementChild;
     const [sourceHalf, resultHalf] = diagram.querySelectorAll("g");
     const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
-    const name = index => (index + 1) + " из " + sideLabels[index % 4] + (index >= 4 ? " предыдущего кадра" : "");
+    const name = index => (index + 1) + " из " + sideLabels[index % 4] +
+      (index >= 8 ? " два кадра назад" : index >= 4 ? " предыдущего кадра" : "");
     function describe() {
       const index = preview ?? selected, right = index % 2 === 1;
       text(description, count ? name(index) : "");
@@ -14317,7 +14339,10 @@
           select(selected % 4 < count ? selected : 0);
         }
         map.toggleAttribute("data-side-skipped", !visible);
-        text(parity, pairingSides() && visible ? (frame > 1 ? "Кадры " + (frame-1) + " и " + frame : "Кадр 1") : sideStepLabel() + (visible ? " · достройка из текущей половины" : " · только схема"));
+        const steps = [sideAssemblyStep()];
+        for (let age=1;age<=sideDepth();age++) if (sideBefore(age)) steps.unshift(sideAssemblyStep()-age);
+        text(parity, sideDepth() && visible ? (steps.length === 1 ? "Кадр " : "Кадры ") + steps.join(" · ")
+          : sideStepLabel() + (visible ? " · достройка из текущей половины" : " · только схема"));
       }
     };
   }
@@ -14326,18 +14351,22 @@
     const editor = window.MayatnikRhombFreePhases;
     if (!draftTwo || !mainTab || !sideWorkbench || !editor) return;
     const menu = !variantPane && !inline && !hubScene && !hubFour ? byId("romb-controls") : null;
+    let autoButton, autoResult;
     if (sideFrames) {
       for (const [mode, label, description] of [
         ["all", "Все", "на каждом кадре"],
         ["even", "Чёт", "только на чётных кадрах"],
         ["odd", "Нечёт", "только на нечётных кадрах"],
-        ["pair", "Пара", "двух кадров. Каждый ромб можно перемещать отдельно"]
+        ["pair", "Пара", "двух кадров. Каждый ромб можно перемещать отдельно"],
+        ["triple", "Три", "трёх кадров подряд. 1–4 текущий, 5–8 предыдущий, 9–12 два кадра назад"]
       ]) {
         const button = editor.diamond(sideFrames, label, "Показывать достройки " + description, () => {
           if (mode === sideFrameMode || liveRecorder?.active) return;
           sideFrameMode = mode;
-          if (mode === "pair" && frame > 1 && !sideBefore()) seek(frame, undefined, true);
-          if (mode !== "pair") sideHistory.delete(field);
+          const target = seekTarget ?? frame;
+          if (mode === "triple" && target < 3) seek(3, undefined, true);
+          else if (sideLookback(target)) seek(target, undefined, true);
+          if (!sideDepth()) sideHistory.delete(field);
           syncEdgeButtons();
           save();
           redraw();
@@ -14345,10 +14374,26 @@
         button.dataset.sideFrame = mode;
         button.id = "romb-side-frames-" + mode;
       }
+      autoButton = editor.diamond(sideFrames, "Авто", "Подбирать стыки по битам на гранях при каждом шаге. Снимает закрепления. Перемещение вручную отключает подбор, отмена возвращает раскладку", () => {
+        if (!liveRecorder?.active) sideEditor.toggleAuto();
+      });
+      autoButton.id = "romb-side-auto";
+      autoResult = document.createElement("output");
+      autoResult.id = "romb-side-matches";
+      autoResult.hidden = true;
+      autoResult.title = "Совпавшие биты среди соседних непустых клеток вдоль стыков";
+      sideFrames.append(autoResult);
     }
     sideOriginMap = mountSideOriginMap(byId("romb-side-origin"));
     sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); }, {
       labels:sideLabels, colors:sideColors, initialLayout:sidePairs,
+      onAuto(enabled, result) {
+        autoButton?.setAttribute("aria-pressed",String(enabled));
+        if (autoResult) {
+          autoResult.hidden = !enabled;
+          if (autoResult.textContent !== result) autoResult.textContent = result;
+        }
+      },
       onSelect:sideOriginMap.select, onHover:sideOriginMap.previewFromField,
       onFieldView(rect, occupied) {
         if (!fieldActions || fieldActions.parentElement !== sideActionViewport) return;
@@ -16441,8 +16486,9 @@
       reversalChanges: new Map(wholeCycle ? [[0, currentReverse()]] : reversalChanges),
       bounceChanges: new Map(wholeCycle ? [[0, currentBounce()]] : bounceChanges),
       insideBounceChanges: new Map(wholeCycle ? [[0, currentInsideBounce()]] : insideBounceChanges)};
-    const useLive = !wholeCycle && !replayInkAfterWave && live.frame <= first;
-    const checkpoint = wholeCycle || replayInkAfterWave ? null : findCheckpoint(first, useLive ? live.frame : 0);
+    const start = wholeCycle ? 0 : Math.max(0,first-sideDepth());
+    const useLive = !wholeCycle && !replayInkAfterWave && live.frame <= start;
+    const checkpoint = wholeCycle || replayInkAfterWave ? null : findCheckpoint(start, useLive ? live.frame : 0);
     withGifRun(job, () => {
       if (checkpoint) restoreCheckpoint(checkpoint.at, checkpoint.saved);
       else if (useLive) restoreCheckpoint(live.frame, {...live, bits: live.field.val, width: live.field.W, height: live.field.H});
@@ -21921,6 +21967,7 @@
             save();
             return;
           }
+          if (!wave && sideDepth() && !needsRhomb && sideLookback(frame)) seek(frame, undefined, true);
           if (showAssemblyOnly) resetAssemblyView();
           else if (selectedAssembly && !wave) fit(null);
           save();

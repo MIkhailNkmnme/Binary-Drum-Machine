@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.035. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.036. */
 (() => {
   "use strict";
 
@@ -395,8 +395,96 @@
     return {add,paint};
   }
 
+  // Search a compact diagonal grid. Each reflected side is symmetric about
+  // one axis, so four orientations cover all distinct bit patterns.
+  function fitSideBits({indices,width,height,triangleField}) {
+    const n = indices.length, columns = Math.max(1,Math.round(Math.sqrt(n)));
+    if (n < 2) return null;
+    const d = height-width, step = Math.ceil(height/2), drop = height-step;
+    const variants = [0,2,5,6].flatMap(flip => indices.map((slot,i) =>
+      ({slot,mask:1<<i,flip,extra:flip&4 ? d : 0,field:triangleField(slot,flip)})));
+    if (variants.some(v => !v.field)) return null;
+    const size = variants.length, half = 2*n;
+    // Compare actual pairs of cells that share a horizontal or vertical
+    // unit edge. Empty cells never count as matching zeroes.
+    function pop(x) {
+      x -= (x>>>1)&0x55555555;
+      x = (x&0x33333333)+((x>>>2)&0x33333333);
+      return (((x+(x>>>4))&0x0f0f0f0f)*0x01010101)>>>24;
+    }
+    function profile(field, cells) {
+      const words = new Uint32Array(Math.ceil(cells.length/32)), known = new Uint32Array(words.length);
+      for (let k=0;k<cells.length;k++) {
+        const [x,y]=cells[k], bit=field.bitAt(x,y);
+        if (bit !== 0 && bit !== 1) continue;
+        known[k>>>5] |= 1<<(k&31);
+        if (bit) words[k>>>5] |= 1<<(k&31);
+      }
+      return {known,words};
+    }
+    function contacts(right) {
+      const scores = new Int32Array(size*size), totals = new Uint32Array(size*size);
+      for (const a of [0,half]) for (const b of [0,half]) {
+        // A double middle row needs one extra column after a quarter turn.
+        // Keep each down-right row on one axis so all four neighbours fit.
+        if (right && d && a!==b) continue;
+        const dx=(right ? step : -drop)+variants[a].extra-variants[b].extra;
+        const dy=right ? drop : step;
+        const first=[],second=[];
+        sideSeams([[0,0],[dx,dy]],width,height,-Infinity,Infinity,(x,y,tx) => {
+          const vertical=x===tx;
+          first.push([x-Number(vertical && right),y-Number(!vertical)]);
+          second.push([x-dx-Number(vertical && !right),y-dy]);
+        },[variants[a].flip,variants[b].flip]);
+        const inputs=variants.slice(a,a+half).map(v => profile(v.field,first));
+        const outputs=variants.slice(b,b+half).map(v => profile(v.field,second));
+        for (let i=0;i<half;i++) for (let j=0;j<half;j++) {
+          const p=inputs[i], q=outputs[j];
+          let total=0, wrong=0;
+          for (let k=0;k<p.known.length;k++) {
+            const known=p.known[k]&q.known[k];
+            total+=pop(known);
+            wrong+=pop((p.words[k]^q.words[k])&known);
+          }
+          const key=(a+i)*size+b+j;
+          scores[key]=total-2*wrong;
+          totals[key]=total;
+        }
+      }
+      return {scores,totals};
+    }
+    const right=contacts(true), down=contacts(false);
+    // Keep multiple competing arrangements instead of fixing the first
+    // good seam. Each extension scores both already occupied neighbours.
+    let beam=[{order:[],used:0,score:0,total:0}];
+    for (let k=0;k<n;k++) {
+      const next=[];
+      for (const state of beam) {
+        const left=k%columns ? state.order[k-1] : -1;
+        const above=k>=columns ? state.order[k-columns] : -1;
+        for (let i=0;i<size;i++) {
+          const v=variants[i];
+          if (state.used&v.mask || (left>=0 && v.extra!==variants[left].extra)) continue;
+          const l=left*size+i, t=above*size+i;
+          const score=state.score+(left>=0 ? right.scores[l] : 0)+(above>=0 ? down.scores[t] : 0);
+          const total=state.total+(left>=0 ? right.totals[l] : 0)+(above>=0 ? down.totals[t] : 0);
+          next.push({parent:state.order,i,used:state.used|v.mask,score,total});
+        }
+      }
+      next.sort((a,b)=>b.score-a.score || b.total-a.total);
+      beam=next.slice(0,96).map(({parent,i,used,score,total}) => ({order:parent.concat(i),used,score,total}));
+    }
+    const best=beam[0];
+    if (!best?.total) return null;
+    const layout=best.order.map((i,k) => {
+      const {slot,flip,extra}=variants[i], u=k%columns, v=Math.floor(k/columns);
+      return {slot,flip,x:u*step-v*drop-extra,y:u*drop+v*step};
+    });
+    return {layout,matched:(best.total+best.score)/2,total:best.total};
+  }
+
   function validPositions(value, sides=false) {
-    return Array.isArray(value) && (value.length === 4 || (sides && value.length === 8)) && value.every(point => Array.isArray(point) &&
+    return Array.isArray(value) && (value.length === 4 || (sides && (value.length === 8 || value.length === 12))) && value.every(point => Array.isArray(point) &&
       (point.length === 2 || point.length === 3 && Number.isInteger(point[2]) && point[2] >= 0 && point[2] <= (sides ? 7 : 3)) &&
       Number.isSafeInteger(point[0]) && Number.isSafeInteger(point[1]));
   }
@@ -589,11 +677,10 @@
       tools.className = "phase-tools";
       desk.append(tools);
     }
-    // Slots 0–3 are the current frame, 4–7 the preceding one. Keep the
-    // indices stable even when only one of the two sources is available.
+    // Keep four slots per frame even when only one source is present.
     const sides = !!options.labels;
-    const coordinates = sides ? options.labels.concat(options.labels.map(label => label + " предыдущего кадра"))
-      : ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
+    const coordinates = sides ? [""," предыдущего кадра"," два кадра назад"].flatMap(
+      suffix => options.labels.map(label => label+suffix)) : ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
     let sourceHandle, sourcePosition, sourceDrag, axes, routes, routeBounds, routeArrow, diagramOrder;
     let schemeButton, measureGuide, vertexGuides, measureText, seam, seamPoints, snapLines, vectorLine;
     const edgePoints=[];
@@ -648,7 +735,7 @@
     } else axes=overlay("phase-axes");
     snapLines=overlay("snap-lines");
     const colors = options.colors ?? ["#70ecff","#ffce78","#bd9aff","#ff9898"];
-    for (const color of sides ? colors.concat(colors) : colors) {
+    for (const color of sides ? colors.concat(colors,colors) : colors) {
       const dots=overlay("edge-points");
       dots.style.fill=color;
       edgePoints.push(dots);
@@ -1098,17 +1185,71 @@
       positions = value?.map(point => point.slice(0,2)) ?? null;
       orientation.forEach((_,i) => { orientation[i] = value?.[i]?.[2] ?? 0; });
     }
-    // Expand a four-slot scene only once. After this point the previous
-    // frame has its own bases, transformations and motion settings.
+    // Expand only missing frames. Switching between modes never loses a
+    // hand-built pair or replaces a saved third group.
     function ensurePrevious() {
-      if (!snapshot.previousCount || positions.length !== 4) return;
-      const current = shownPositions().slice(0,snapshot.count);
-      const span = Math.max(...current.map(([x],i) => x + tileSize(i)[0])) - Math.min(...current.map(([x]) => x));
-      positions = positions.concat(positions.map(([x,y]) => [Math.max(-motionLimit,x-span),y]));
-      orientation.copyWithin(4,0,4);
-      motions = motions.slice(0,4).concat(motions.slice(0,4));
+      if (!snapshot.count) return;
+      for (let start=positions.length; start<snapshot.counts.length*4; start+=4) {
+        if (!snapshot.counts.slice(start/4).some(Boolean)) break;
+        const points=shownPositions(), current=points.slice(0,snapshot.count);
+        const used=snapshot.indices.filter(i=>i<start);
+        const left=Math.min(...used.map(i=>points[i][0]));
+        const right=Math.max(...current.map(([x],i)=>x+tileSize(i)[0]));
+        const shift=left-right-(start===8 ? 12 : 0);
+        positions=positions.concat(positions.slice(0,4).map(([x,y])=>[Math.max(-motionLimit,x+shift),y]));
+        orientation.copyWithin(start,0,4);
+        motions=motions.map((m,i)=>i>=start && i<start+4 ? motions[i-start] : m);
+      }
+    }
+    let auto=false, lastFit=null, autoCenter=null;
+    function disableAuto() {
+      if (!auto) return;
+      auto=false;
+      lastFit=autoCenter=null;
+      options.onAuto?.(false,"");
+    }
+    function applyAuto() {
+      if (!auto || !snapshot || !positions || drag || motionDrag || sourceDrag) return;
+      const {at,indices,width,height,counts,ready,showTiles}=snapshot;
+      if (!ready || !showTiles || !indices.length) {
+        options.onAuto?.(true,"Жду кадр");
+        lastFit=null;
+        return;
+      }
+      const key=[at,width,height,...counts].join("/");
+      if (lastFit===key) return;
+      lastFit=key;
+      const result=fitSideBits(snapshot);
+      if (!result) {
+        options.onAuto?.(true,"Нет стыков");
+        return;
+      }
+      const {layout,matched,total}=result;
+      const center = points => [0,1].map(axis => Math.round((Math.min(...points.map(p=>p[axis]))+
+        Math.max(...points.map(p=>p[axis])))/2));
+      autoCenter ??= center(indices.map(i=>positionAt(i)));
+      const origin=center(layout.map(p=>[p.x,p.y]));
+      for (const {slot,x,y,flip} of layout) {
+        orientation[slot]=flip;
+        positions[slot]=baseAt(slot,[x+autoCenter[0]-origin[0],y+autoCenter[1]-origin[1]]);
+      }
+      links=0;
+      select(active);
+      options.onAuto?.(true,matched+" / "+total);
+    }
+    function toggleAuto() {
+      if (auto) disableAuto();
+      else {
+        if (!sides || !positions || !snapshot || drag || sourceDrag || motionDrag) return;
+        remember();
+        auto=true;
+        applyAuto();
+        centre();
+      }
+      commit();
     }
     function remember(before = capture(), source = sourcePosition) {
+      disableAuto();
       if (undo.length >= 80) undo.shift();
       undo.push({positions:before, source, motions, links});
       redo.length = 0;
@@ -1120,6 +1261,7 @@
     }
     function travel(from,to) {
       if (!from.length || !snapshot) return;
+      disableAuto();
       to.push({positions:capture(), source:sourcePosition, motions, links});
       const previous = from.pop();
       load(previous.positions);
@@ -1488,10 +1630,9 @@
       const target = sides ? positionAt(active) : positions[active];
       const points = initialLayout(snapshot);
       if (sides) {
-        if (positions.length === 8) {
-          const span = Math.max(...points.map(([x],i) => x+tileSize(i)[0])) - Math.min(...points.map(([x]) => x));
-          points.push(...points.map(([x,y]) => [x-span,y]));
-        }
+        const span = Math.max(...points.map(([x],i) => x+tileSize(i)[0])) - Math.min(...points.map(([x]) => x));
+        for (let age=1; age*4<positions.length; age++)
+          points.push(...points.slice(0,4).map(([x,y]) => [x-age*span,y]));
         positions = positions.map((p,i) => snapshot.indices.includes(i) ? baseAt(i, overlap ? target : points[i]) : p);
       } else positions = overlap ? positions.map(() => target.slice()) : points;
       centre();
@@ -1506,7 +1647,7 @@
     function placeSideLabels(centers, rx, ry, width, height) {
       const halfHeight = 7, gap = 4, occupied = [];
       for (const [i, label] of sideLabels.entries()) {
-        const mark = orientationMarks[orientation[i]], halfWidth = mark ? 16 : 9;
+        const mark = orientationMarks[orientation[i]], halfWidth = (mark ? 16 : 9) + (i>=9 ? 4 : 0);
         const caption = String(i+1) + (mark ? " " + mark[0] : "");
         if (label.textContent !== caption) label.textContent = caption;
         label.toggleAttribute("data-reflected", !!mark);
@@ -2128,6 +2269,7 @@
         handles[previousDrag.index].releasePointerCapture(previousDrag.pointer);
       }
       snapshot = raster = null;
+      lastFit=null;
       previewIndex = null;
       followMotionFrame = undefined;
       for (const label of sideLabels) label.hidden = true;
@@ -2151,14 +2293,13 @@
         const previousScale = snapshot && snapshot.cellSize / snapshot.ratio;
         const resize = snapshot && previousScale !== cellSize / value.ratio;
         const count = value.count ?? handles.length;
-        const previousCount = sides && value.paired && count ? value.previousCount ?? 0 : 0;
-        const indices = Array.from({length:count},(_,i) => i);
-        for (let i=0;i<previousCount;i++) indices.push(4+i);
-        const previousChanged = snapshot && snapshot.previousCount !== previousCount;
-        const reframe = !snapshot || snapshot.paired !== value.paired || snapshot.count !== count || snapshot.ratio !== value.ratio ||
+        const counts = sides && count && value.counts ? value.counts : [count];
+        const indices = counts.flatMap((length,age) => Array.from({length},(_,i) => 4*age+i));
+        const previousChanged = snapshot && snapshot.counts.some((n,i) => counts[i] !== n);
+        const reframe = !snapshot || snapshot.counts.length !== counts.length || snapshot.count !== count || snapshot.ratio !== value.ratio ||
           snapshot.width !== value.width || snapshot.height !== value.height;
         if (!snapshot && resizeObserver) resizeObserver.observe(viewport);
-        snapshot = {...value, cellSize, count, previousCount, indices};
+        snapshot = {...value, cellSize, count, counts, indices};
         root.toggleAttribute("data-phase-running",!!value.playing);
         if (sides) {
           schemeButton.disabled=!!value.playing;
@@ -2171,6 +2312,7 @@
           positions ??= initialLayout(snapshot);
           ensurePrevious();
         }
+        if (sides) applyAuto();
         // Passing frame 1 during playback must not reset a manually panned camera.
         if (sides && (reframe || resize || (previousChanged && !value.playing))) {
           // At high magnification the gap between four diamonds can occupy the entire viewport.
@@ -2196,7 +2338,8 @@
         previewIndex = index;
         for (const [i, handle] of handles.entries()) handle.toggleAttribute("data-origin-preview", i === index);
       },
-      showCell, focusTile, clear, wheelZone,
+      showCell, focusTile, clear, wheelZone, toggleAuto,
+      get auto() { return auto; },
       capture,
       captureLinks() { return (links | (showLinks ? 64 : 0)) || undefined; },
       captureFrame(at) { return capture(shownPositions(at)); },
@@ -2208,7 +2351,10 @@
         setSchematic(false);
         change();
       },
-      restore(value, source, savedMotions, diagram = false, savedLinks = 0) {
+      restore(value, source, savedMotions, diagram = false, savedLinks = 0, savedAuto = false) {
+        auto=sides && savedAuto===true;
+        lastFit=autoCenter=null;
+        options.onAuto?.(auto,auto ? "Жду кадр" : "");
         const valid = validPositions(value,sides);
         undo.length = redo.length = 0;
         load(valid ? value : null);
