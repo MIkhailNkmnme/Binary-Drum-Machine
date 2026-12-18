@@ -203,7 +203,9 @@
     const cells=tile.freeCells;
     function cellAt(x,y) {
       if (x<0 || y<0 || x>=width || y>=height) return 0;
-      return cells[(flip&2 ? height-1-y : y)*width+(flip&1 ? width-1-x : x)];
+      const u=flip&1 ? width-1-x : x, v=flip&2 ? height-1-y : y;
+      const pitch=tile.pitch ?? (flip&4 ? height : width);
+      return cells[flip&4 ? u*pitch+v : v*pitch+u];
     }
     const has = (x,y) => !!cellAt(x,y);
     const bitAt = (x,y) => (cellAt(x,y) & 3) - 1;
@@ -553,13 +555,13 @@
   }
 
   function validPositions(value, sides=false, multiple=false) {
-    if (!Array.isArray(value) || !(sides ? [4,8,12,16,20,40] : multiple ? [4,16,64] : [4]).includes(value.length)) return false;
+    if (!Array.isArray(value) || !(sides ? [4,8,12,16,20,40] : multiple ? [4,16,64,85] : [4]).includes(value.length)) return false;
     const split = value.length === 40;
     return value.every((point,i) => Array.isArray(point) &&
       Number.isSafeInteger(point[0]) && Number.isSafeInteger(point[1]) &&
       (split ? point.length === 4 && [-2,-1,1,2].includes(point[3]) && point[3] === value[i%20][3]
         : point.length === 2 || point.length === 3) &&
-      (point.length === 2 || Number.isInteger(point[2]) && point[2] >= 0 && point[2] <= (sides ? 7 : 3)));
+      (point.length === 2 || Number.isInteger(point[2]) && point[2] >= 0 && point[2] <= (sides || multiple ? 7 : 3)));
   }
 
 
@@ -779,7 +781,7 @@
     const labels = sides ? Array.from({length:5},()=>options.labels).flat() : ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
     const multiple=!sides && !!options.multiple;
     const coordinates = sides ? labels.concat(labels) : multiple
-      ? Array.from({length:64},(_,i)=>labels[i] ?? "") : labels;
+      ? Array.from({length:85},(_,i)=>labels[i] ?? "") : labels;
     let cuts = null;
     let sourceHandle, sourcePosition, sourceDrag, axes, routes, routeBounds, routeArrow, diagramOrder;
     let schemeButton, measureGuide, vertexGuides, measureText, seam, seamPoints, snapLines, vectorLine;
@@ -893,7 +895,8 @@
     const orientationMarks = [null, ["↔","отражён слева направо"], ["↕","отражён сверху вниз"], ["↻","повёрнут на 180°"],
       ["⤡","отражён по диагонали"], ["↷","повёрнут на 90°"], ["↶","повёрнут на 270°"], ["⤢","отражён по другой диагонали"]];
     function tileSize(i) {
-      return orientation[i]&4 ? [snapshot.height,snapshot.width] : [snapshot.width,snapshot.height];
+      const {width,height}=snapshot.treeMask ? snapshot.tiles[i] : snapshot;
+      return orientation[i]&4 ? [height,width] : [width,height];
     }
     function tileShape(i) {
       const [w,h]=tileSize(i);
@@ -1078,7 +1081,8 @@
     function triangleTarget(i,origin,shape) {
       const cache = snapshot.triangleIndexes ??= [];
       if (cache[i]?.flip !== orientation[i]) {
-        const bits = {W:snapshot.width,H:snapshot.height,bitAt:shape.bitAt};
+        const [W,H]=tileSize(i);
+        const bits = {W,H,bitAt:shape.bitAt};
         cache[i] = {flip:orientation[i], nearest:bits && window.MayatnikRhombAreaFill?.triangleVertexIndex(bits)};
       }
       return {index:i,origin,nearest:cache[i].nearest};
@@ -1458,7 +1462,7 @@
     // Positions and reflections are local to their own sampling lattice.
     // A depth switch must never turn a 2×2 layout into a partial 8×8 one.
     const levels = new Map();
-    function setPhaseCount(count) {
+    function setPhaseCount(count,value) {
       let view;
       if (positions && positions.length !== count) {
         levels.set(positions.length,{points:capture(),links,showLinks,active,
@@ -1473,22 +1477,40 @@
         undo.length=redo.length=0;
         muted.fill(0);
       }
-      const factor=Math.sqrt(count);
+      const tree=value.treeMask;
+      root.toggleAttribute("data-phase-tree",!!tree);
+      grid.title=tree ? "Вернуть оригинал в центр и разложить фазы по веткам" : "Отцепить и разложить фазы сеткой";
+      grid.setAttribute("aria-label",grid.title);
+      const factor=Math.sqrt(count), choices=[];
       for (const [i,handle] of handles.entries()) {
-        handle.hidden=i>=count;
-        if (i>=count) continue;
-        const label="("+(i%factor)+", "+Math.floor(i/factor)+")";
+        const tile=value.tiles[i];
+        handle.hidden=i>=count || !!(tree && !(tree&tile.factor));
+        if (handle.hidden) continue;
+        let label="("+(i%factor)+", "+Math.floor(i/factor)+")", short=count===4 ? label : "#"+(i+1);
+        if (tree) {
+          const {dx,dy,factor:f}=tile, parts=[];
+          for (let s=1;s<f;s*=2) parts.push(1+Number(!!(dx&s))+2*Number(!!(dy&s)));
+          short=parts.join("·") || "Ориг";
+          label=parts.length ? "Фаза "+short+" · "+(tile.id+1)+" из "+f*f : "Оригинал";
+          handle.dataset.phaseLevel=f;
+          handle.dataset.phasePath=parts.join("");
+        } else {
+          delete handle.dataset.phaseLevel;
+          delete handle.dataset.phasePath;
+        }
         coordinates[i]=label;
-        handle.title="Переместить фазу №"+(i+1)+" · "+label;
-        handle.firstChild.textContent=count===4 ? label : "#"+(i+1);
+        handle.title=tree ? label : "Переместить фазу №"+(i+1)+" · "+label;
+        handle.setAttribute("aria-label",handle.title);
+        handle.firstChild.textContent=short;
+        choices.push(new Option(tree ? short : "#"+(i+1)+" · "+label,i));
       }
       // The link inspector encodes the six pairs of the four-phase layout.
       linkButton.hidden=count!==4;
       inspector.hidden=count!==4 || !showLinks;
       layers.hidden=count!==4;
       phaseNumber.hidden=count===4;
-      phaseNumber.replaceChildren(...coordinates.slice(0,count).map((label,i)=>new Option("#"+(i+1)+" · "+label,i)));
-      if (active>=count) active=0;
+      phaseNumber.replaceChildren(...choices);
+      if (active>=count || handles[active].hidden) active=Number(choices[0].value);
       select(active);
       return view;
     }
@@ -1638,23 +1660,24 @@
       const w = viewport.clientWidth, h = viewport.clientHeight;
       if (!w || !h) return;
       const {width,height,ratio,cellSize} = snapshot;
-      const xs = positions.map(p => p[0]), ys = positions.map(p => p[1]);
-      const left = Math.min(...xs), right = Math.max(...xs) + width;
-      const top = Math.min(...ys), bottom = Math.max(...ys) + height;
+      const boxes=snapshot.indices.map(i=>tileBox(i,positions[i]));
+      const left=Math.min(...boxes.map(b=>b[0])), right=Math.max(...boxes.map(b=>b[2]));
+      const top=Math.min(...boxes.map(b=>b[1])), bottom=Math.max(...boxes.map(b=>b[3]));
       const pad = Math.min(margin, w / 6, h / 6);
+      const sidePad=snapshot.treeMask ? Math.max(pad,Math.min(60,w/8)) : pad;
       const bar = parseFloat(root.closest("#romb-board")?.style.getPropertyValue("--romb-bottom-space")) || 42;
       const bottomPad = Math.max(pad, Math.min(h / 4, bar + 6));
-      const fit = Math.min(cellSize, (w - 2 * pad) * ratio / (right - left),
+      const fit = Math.min(cellSize, (w - 2 * sidePad) * ratio / (right - left),
         (h - pad - bottomPad) * ratio / (bottom - top));
       // Keep the pointer scale stable during a gesture. On release move only
       // the edges that would hide a phase, including its coordinate label.
       pixelsPerCell = recenter ? fit : Math.min(pixelsPerCell, fit);
       const cellsPerPx = ratio / pixelsPerCell;
       function place(axis, low, high, end) {
-        const min = high - end * cellsPerPx, max = low - pad * cellsPerPx;
+        const min = high - end * cellsPerPx, max = low - (axis ? pad : sidePad) * cellsPerPx;
         camera[axis] = recenter ? (min + max) / 2 : Math.max(min, Math.min(camera[axis], max));
       }
-      place(0, left, right, w - pad);
+      place(0, left, right, w - sidePad);
       place(1, top, bottom, h - bottomPad);
     }
     function sideAreas() {
@@ -1889,7 +1912,7 @@
       const {tiles,width,height}=snapshot;
       const cache=snapshot.shapes??=[];
       return tiles.map((tile,i)=>{
-        if (cache[i]?.flip!==orientation[i]) cache[i]=phaseShape(tile,width,height,orientation[i]);
+        if (cache[i]?.flip!==orientation[i]) cache[i]=phaseShape(tile,...tileSize(i),orientation[i]);
         return cache[i];
       });
     }
@@ -1923,7 +1946,7 @@
       const center=phaseFieldCenter(), mx=viewport.clientWidth/(4*zoom), my=viewport.clientHeight/(4*zoom);
       attract(center,[center,...[[mx,0],[-mx,0],[0,my],[0,-my]].map(d=>d.map((v,k)=>center[k]+v))]);
       for (let i=0;i<shapes.length && !all && !moving.empty;i++) {
-        if (drag.group.has(i) || shapes[i].empty) continue;
+        if (handles[i].hidden || drag.group.has(i) || shapes[i].empty) continue;
         const shape=shapes[i], p=positions[i], target=geometry(shape.polygon,p);
         targets.push(target);
         if (drag) triangleTargets.push(triangleTarget(i,p,shape));
@@ -2022,6 +2045,7 @@
         sourcePosition = [Math.round(x + width / 2 - anchor[0]), Math.round(y + height / 2 - anchor[1])];
       }
       const target = sides ? positionAt(active) : positions[active];
+      if (snapshot.treeMask && !overlap) { orientation.fill(0); muted.fill(0); }
       const points = initialLayout(snapshot);
       if (sides) {
         const span = Math.max(...points.map(([x],i) => x+tileSize(i)[0])) - Math.min(...points.map(([x]) => x));
@@ -2034,9 +2058,45 @@
       centre();
       commit();
     }
+    // The first pair of low bits selects the first child. Each subsequent
+    // pair selects a quadrant relative to that child's own centre.
+    function treeLayout(gap) {
+      const tiles=snapshot.tiles, points=[];
+      const extents=[];
+      for (const f of [8,4,2,1]) {
+        const w=Math.ceil(snapshot.width/f), h=Math.ceil(snapshot.height/f);
+        const branch=extents[f*2];
+        extents[f]=[w,h].map((v,k)=>v+(branch ? 2*(branch[k]+gap) : 0));
+      }
+      function place(i,x,y) {
+        const {factor:f,dx,dy}=tiles[i], w=Math.ceil(snapshot.width/f),h=Math.ceil(snapshot.height/f);
+        points[i]=[x,y];
+        if (f===8) return;
+        const n=2*f, [bw,bh]=extents[n];
+        for (let q=0;q<4;q++) {
+          const right=q&1, down=q&2;
+          const j=(n*n-1)/3+(dy+(down?f:0))*n+dx+(right?f:0);
+          const cw=Math.ceil(snapshot.width/n),ch=Math.ceil(snapshot.height/n);
+          place(j,x+(right ? w+gap : -bw-gap)+(bw-cw)/2,
+            y+(down ? h+gap : -bh-gap)+(bh-ch)/2);
+        }
+      }
+      place(0,0,0);
+      return points;
+    }
+    function turn(dir) {
+      if (!multiple || !snapshot || !positions || drag || pan) return;
+      remember();
+      const state=orientation[active];
+      orientation[active]=((state&4)|((state&1)<<1)|((state&2)>>1)) ^ (dir>0 ? 5 : 6);
+      muted[active]=0;
+      if (overview) fitPhases(false);
+      commit();
+    }
     function initialLayout({width,height,ratio,cellSize}) {
       if (options.initialLayout) return options.initialLayout(width,height);
       const gap = Math.max(margin,Math.ceil(18 * ratio / cellSize));
+      if (snapshot.treeMask) return treeLayout(gap);
       const count=snapshot.count, columns=Math.sqrt(count);
       return Array.from({length:count},(_,i) =>
         [gap+(i%columns)*(width+gap),gap+Math.floor(i/columns)*(height+gap)]);
@@ -2276,7 +2336,7 @@
       const circle=(x,y,r)=>"M"+(x-r)+" "+y+"a"+r+" "+r+" 0 1 0 "+2*r+" 0a"+r+" "+r+" 0 1 0 "+(-2*r)+" 0Z";
       for (const [i,dots] of edgePoints.entries()) {
         let marks="";
-        if (shapes && i<count) {
+        if (shapes && i<count && !handles[i].hidden) {
           const [x,y]=points[i];
           for (const [a,b] of shapes[i].edges) {
             const length=Math.hypot(a[0]-b[0],a[1]-b[1])*zoom;
@@ -2298,7 +2358,8 @@
         if (px>=-zoom && px<=w+zoom && py>=-zoom && py<=h+zoom)
           edges+="M"+px+" "+py+(tx===x ? "v" : "h")+zoom;
       }
-      if (!sides) phaseSeams(shapes,layout,segment,mark);
+      if (snapshot.treeMask) phaseSeams(snapshot.indices.map(i=>shapes[i]),snapshot.indices.map(i=>layout[i]),segment,mark);
+      else if (!sides) phaseSeams(shapes,layout,segment,mark);
       else if (cuts) phaseSeams(snapshot.indices.map(i=>sideOutline(i)),snapshot.indices.map(i=>layout[i]),segment,mark);
       else sideSeams(snapshot.indices.map(i => layout[i]),width,height,-Infinity,Infinity,segment,
         snapshot.indices.map(i => orientation[i]));
@@ -2399,6 +2460,7 @@
       const badge = orientationMarks[orientation[active]];
       const line = picked.size ? "Выбрано " + picked.size + " · X " + x + "  Y " + y
         : sides ? (badge?.[0] ?? " ")+" X"+String(x).padStart(7)+" Y"+String(y).padStart(7)+" "+activeW+"×"+activeH
+        : snapshot.treeMask ? coordinates[active]+" · "+position+(snapshot.windowed ? " · окно" : "")
         : (menu ? "#" : "⠿  #") + (active+1) + " " + coordinates[active] + " · " + position;
       if (sides && info.title!==position) info.title=position;
       if (info.textContent !== line) info.textContent = line;
@@ -2439,7 +2501,7 @@
       const stepped=sides && zoom>=bitGridZoom;
       if (sides) root.toggleAttribute("data-side-steps",stepped);
       for (let i = 0; i < points.length; i++) {
-        if (sides && !snapshot.indices.includes(i)) continue;
+        if ((sides || snapshot.treeMask) && !snapshot.indices.includes(i)) continue;
         const [x, y] = points[i];
         const handle = handles[i];
         const left = (x * pixelsPerCell - originX) / ratio, top = (y * pixelsPerCell - originY) / ratio;
@@ -2466,6 +2528,7 @@
           }
           handle.dataset.orientation=stateKey;
         }
+        if (multiple) handle.toggleAttribute("data-compact",!!snapshot.treeMask && tileW*zoom<32);
         handle.style.width = tileW * zoom + "px";
         handle.style.height = tileH * zoom + "px";
         if (sides && snapshot.indices.includes(i)) {
@@ -2493,7 +2556,7 @@
       if (!snapshot.playing) paintInteraction(points,zoom,originX/ratio,originY/ratio,w,h);
       if (options.onFieldView) {
         const rect = viewport.getBoundingClientRect();
-        const areas = sides ? sideAreas() : points.map(([x,y])=>[x,y,x+width,y+height]);
+        const areas = sides ? sideAreas() : snapshot.indices.map(i=>tileBox(i,points[i]));
         const occupied = areas.length ? {
           left:rect.left + Math.min(...areas.map(area => area[0])) * zoom - originX / ratio,
           top:rect.top + Math.min(...areas.map(area => area[1])) * zoom - originY / ratio,
@@ -2546,7 +2609,8 @@
       const inks = [words, oneInks], inputMask = [16, 32], overlap = 64;
       words.fill(0);
       cells.fill(0);
-      for (let i = 0; i < tiles.length; i++) {
+      for (const i of snapshot.indices) {
+        const [width,height]=tileSize(i), transpose=orientation[i]&4;
         const [x,y] = positions[i];
         const source = tiles[i], flipX = orientation[i] & 1, flipY = orientation[i] & 2;
         let left = 0, endX = viewWidth;
@@ -2557,11 +2621,12 @@
           const sourceRow = rows[row] - y;
           if (sourceRow < 0) continue;
           if (sourceRow >= height) break;
-          const src = (flipY ? height - 1 - sourceRow : sourceRow) * width;
+          const v=flipY ? height-1-sourceRow : sourceRow;
           const dst = row * viewWidth;
           for (let col = left; col < endX; col++) {
             const sourceCol = columns[col] - x;
-            const sourceIndex = src + (flipX ? width - 1 - sourceCol : sourceCol);
+            const u=flipX ? width-1-sourceCol : sourceCol;
+            const sourceIndex = transpose ? u*(source.pitch??height)+v : v*(source.pitch??width)+u;
             const cell = source.freeCells[sourceIndex];
             const at = dst + col;
             const ink = source.words[sourceIndex];
@@ -2612,7 +2677,10 @@
       if (!snapshot || (sides ? !snapshot.indices.includes(index) : index>=snapshot.count)) return;
       hand = false;
       if (overview) { select(index); schedule(); }
-      else showCell(index, snapshot.width / 2, snapshot.height / 2);
+      else {
+        const tile=snapshot.treeMask ? snapshot.tiles[index] : snapshot;
+        showCell(index,tile.width/2,tile.height/2);
+      }
     }
 
     function showCell(index, x, y) {
@@ -2648,7 +2716,7 @@
       if (overview) fitPhases(false);
       else for (const [axis, size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
         const point = sides ? positionAt(index) : positions[index];
-        const center = point[axis] + (axis ? snapshot.height : snapshot.width) / 2;
+        const center = point[axis] + tileSize(index)[axis] / 2;
         if (center < camera[axis] || center > camera[axis] + size / zoom) camera[axis] = center - size / (2 * zoom);
       }
       schedule();
@@ -2907,12 +2975,13 @@
         const previousScale = snapshot && snapshot.cellSize / snapshot.ratio;
         const resize = snapshot && previousScale !== cellSize / value.ratio;
         const count = value.count ?? (multiple ? value.tiles.length : handles.length);
-        const view=multiple && snapshot?.count!==count && setPhaseCount(count);
+        const view=multiple && (snapshot?.count!==count || snapshot?.treeMask!==value.treeMask) && setPhaseCount(count,value);
         const counts = sides && count && value.counts ? value.counts : [count];
         const indices = sides ? snapshot?.indices ?? [] : Array.from({length:count},(_,i)=>i);
+        if (value.treeMask) for (let i=count-1;i>=0;i--) if (handles[i].hidden) indices.splice(i,1);
         const previousChanged = snapshot && (snapshot.counts.length !== counts.length ||
           snapshot.counts.some((n,i) => counts[i] !== n));
-        const reframe = !snapshot || (!sides && snapshot.count !== count) || snapshot.ratio !== value.ratio ||
+        const reframe = !snapshot || snapshot.treeMask!==value.treeMask || (!sides && snapshot.count !== count) || snapshot.ratio !== value.ratio ||
           snapshot.width !== value.width || snapshot.height !== value.height;
         if (!snapshot && resizeObserver) resizeObserver.observe(viewport);
         if (sides && reframe) sideProfiles.clear();
@@ -2947,7 +3016,10 @@
           ({lastWidth,lastHeight,pixelsPerCell,overview}=view);
         } else if (reframe) {
           lastWidth = lastHeight = 0;
-        } else if (resize && positions) showCell(active, value.width / 2, value.height / 2);
+        } else if (resize && positions) {
+          const tile=value.treeMask ? value.tiles[active] : value;
+          showCell(active,tile.width/2,tile.height/2);
+        }
         zoomAnchor = null;
         render();
       },
@@ -2959,7 +3031,7 @@
         previewIndex = index;
         for (const [i, handle] of handles.entries()) handle.toggleAttribute("data-origin-preview", i === index);
       },
-      showCell, focusTile, clear, wheelZone, toggleAuto,
+      showCell, focusTile, clear, wheelZone, toggleAuto, turn,
       get auto() { return auto; },
       capture,
       captureLevels() {
@@ -2985,7 +3057,7 @@
         if (multiple) {
           levels.clear();
           active=0;
-          for (const n of [4,16,64]) {
+          for (const n of [4,16,64,85]) {
             const item=savedLevels?.[n];
             if (item?.points?.length===n && validPositions(item.points,false,true)) {
               const mask=n===4 && Number.isInteger(item.mask) ? item.mask : 0;

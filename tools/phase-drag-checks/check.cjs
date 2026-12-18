@@ -38,6 +38,7 @@ const path=require('node:path');
     assert.equal(await target("gif").isVisible(),false);
     assert.equal(await target("preview").isVisible(),false);
     assert.equal(await page.locator("#romb-phase-previews").isVisible(),false);
+    await tap("phases-tree");
     await count(4);
     assert.ok((await handles.first().locator("span").boundingBox()).y>=24,"First label is below the toolbar");
     const saved=new Map();

@@ -200,6 +200,7 @@
   const phaseOptions = [];
   let phaseMenuGroups = [], phaseMove, phaseExportOpen=false;
   const phaseCounts=new Map();
+  let phaseTree=draftTwo, treeLevels=15, treeToggle, treeOriginal, treeControls;
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
   let samplePhaseFactor = 0;
   const plainPhaseIndices = new Map();
@@ -1676,6 +1677,8 @@
     }
     halfPhaseLayout = ["column", "grid", "free", "manual"].includes(saved.halfPhaseLayout) ? saved.halfPhaseLayout
       : saved.halfPhasesAroundCenter === true ? "grid" : "column";
+    phaseTree=draftTwo && (saved.phaseTree===true || (saved.phaseTree==null && halfPhaseLayout==="column" && !saved.freePhasePositions));
+    treeLevels=Number.isInteger(saved.treeLevels) && saved.treeLevels>0 && saved.treeLevels<=15 ? saved.treeLevels : 15;
     if (halfPhaseLayout === "free" && !freeHalfPhases) halfPhaseLayout = "column";
     bookControls?.restore(saved.rhombBook?.settings);
     beforeBookView = null;
@@ -1769,7 +1772,7 @@
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(), freePhaseLinks:freeHalfPhases?.captureLinks(),
-      freePhaseLevels:freeHalfPhases?.captureLevels(),
+      freePhaseLevels:freeHalfPhases?.captureLevels(), phaseTree, treeLevels,
       ...(separateHalfPhases ? {phaseRecolor, phaseTableEnd:phaseTableLimit?.valueAsNumber,
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor, plainPhaseIndices:Object.fromEntries(plainPhaseIndices)} : {}),
@@ -5800,6 +5803,10 @@
     if (!source || !multiplePhaseView()) return null;
     const free = halfPhaseLayout === "free";
     const factor = phaseViewFactor(wave);
+    if (treeActive()) {
+      if (visibleTreeLevels()===1) return null;
+      placement=placement?.slice(phaseBase(factor),phaseBase(factor)+factor*factor);
+    }
     const origin = [fieldColumns(source.W).origin % factor, fieldRowOrigin(source.H) % factor];
     const ids = halfPhaseLayout === "manual" ? manualPhaseOrder(factor) : null;
     const flips = free ? placement?.map(point => point[2] ?? 0) : undefined;
@@ -7899,7 +7906,7 @@
   function updatePhasePreviews(sample) {
     if (!phasePreviews) return;
     const {factor, left, top, width, height} = sample;
-    const shown = phaseTiles, first = shown[0].dy * factor + shown[0].dx, scratch = {};
+    const shown = treeActive() ? [] : phaseTiles, first = shown.length ? shown[0].dy * factor + shown[0].dx : 0, scratch = {};
     const difference = screenDifference;
     phasePreviews.update({
       layout:[sample.sides ? "sides" : "field", halfPhaseLayout, factor].join("/"),
@@ -8015,14 +8022,78 @@
     return enlarged ? factor : 1;
   }
 
+  // Slots are fixed even when a generation is hidden. At stride f the low
+  // bits of (dx,dy) identify the parent and the new high bits pick its quadrant.
+  let treeTiles;
+  const phaseBase=f=>(f*f-1)/3;
+  function treeActive() {
+    return phaseTree && halfPhaseLayout==="free" && !fieldWave?.values && !activeWaveBlock;
+  }
+  function visibleTreeLevels() {
+    const max=maxNestedPhaseFactor();
+    return treeLevels & (max>=8 ? 15 : max>=4 ? 7 : 3) || 1;
+  }
+  function treeFrame() {
+    const sample=phaseSampleWindow(1), {sides}=sample;
+    const {W,H}=sides ?? field;
+    // All generations use the same half-open source window. Keep the normal
+    // preview memory bound on very large open fields.
+    if (W*H<=4194304) Object.assign(sample,{left:0,top:0,width:W,height:H});
+    else {
+      sample.left-=sample.left%8;
+      sample.top-=sample.top%8;
+    }
+    const {width,height}=sample;
+    if (treeTiles?.[0].width!==width || treeTiles[0].height!==height) treeTiles=[];
+    const mask=visibleTreeLevels();
+    let palette;
+    for (const f of [1,2,4,8]) {
+      const w=Math.ceil(width/f),h=Math.ceil(height/f), start=phaseBase(f);
+      const group=[];
+      for (let i=0;i<f*f;i++) {
+        const dx=i%f,dy=Math.floor(i/f);
+        const tile=treeTiles[start+i]??={dx,dy,width:w,height:h,factor:f,id:i,
+          words:new Uint32Array(w*h),freeCells:new Uint8Array(w*h)};
+        const ox=sides ? dx : (dx+fieldColumns().origin)%f;
+        const oy=sides ? dy : (dy+fieldRowOrigin())%f;
+        tile.pitch=w;
+        tile.width=Math.ceil((width-ox)/f);
+        tile.height=Math.ceil((height-oy)/f);
+        group.push(tile);
+      }
+      if (!(mask&f)) continue;
+      palette=paintSampledTiles(group,{...sample,factor:f,width:w,height:h},true);
+    }
+    return {tiles:treeTiles,palette,width,height,treeMask:mask,windowed:width<W || height<H};
+  }
+  function changeTree(level) {
+    if (fieldWave?.values || !field) return;
+    if (!treeActive()) {
+      phaseTree=true;
+      treeLevels=15;
+    } else if (!level) phaseTree=false;
+    else if (visibleTreeLevels()!==level) treeLevels^=level;
+    if (halfPhaseLayout!=="free") {
+      halfPhaseLayoutSelect.value="free";
+      halfPhaseLayoutSelect.dispatchEvent(new Event("change"));
+    } else {
+      halfPhaseFocus=null;
+      save();
+      redraw();
+    }
+  }
+
   function paintHalfPhases(ratio) {
     const free = halfPhaseLayout === "free";
     const factor = phaseViewFactor(!!activeWaveBlock);
     const sample = phaseSampleWindow(factor);
     const {width, height, left, top, column, row} = sample;
     phaseList.style.setProperty("--romb-grid-columns", Math.min(8, factor));
-    sampleTiles(factor, width, height, ratio, false);
-    const palette = paintSampledTiles(phaseTiles, sample, free);
+    const tree=treeActive() ? treeFrame() : null;
+    if (!tree) treeTiles=null;
+    if (!tree) sampleTiles(factor, width, height, ratio, false);
+    else phaseWindow=null;
+    const palette = tree ? tree.palette : paintSampledTiles(phaseTiles, sample, free);
     const cellSize = phaseCellSize(factor);
     if (!free) for (const tile of phaseTiles) {
       tile.canvas.style.width = width * cellSize / ratio + "px";
@@ -8035,14 +8106,14 @@
     if (phaseWindow) layoutPhaseWindow(width, height, cellSize, ratio);
     if (free) freeHalfPhases.paint({width, height, ratio, fitAfterPlacement:!!sample.sides, playing:fieldWave?.values ? fieldWave.moving : playing,
       tiles:activeWaveBlock ? phaseTiles.map(tile => ({...tile, words:tile.words.slice(), freeCells:tile.freeCells.slice()})) : phaseTiles,
-      palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize});
+      palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize, ...tree});
     if (!activeWaveBlock && !fieldWave?.values && separateHalfPhases && phaseDepthGroup) {
       phaseDepthGroup.hidden = false;
       phaseDepthGroup.removeAttribute("data-wave");
       syncPhaseOrder();
       syncPhaseDepth(factor);
-      phaseDouble.disabled = factor >= maxNestedPhaseFactor();
-      phaseShallower.disabled = factor === 2;
+      phaseDouble.disabled = tree ? ![2,4,8].some(f=>!(tree.treeMask&f) && f<=maxNestedPhaseFactor()) : factor >= maxNestedPhaseFactor();
+      phaseShallower.disabled = tree ? !(tree.treeMask & (tree.treeMask-1)) : factor === 2;
       const sourceName = sample.sides ? "СтороныЧерёд · " : "";
       const emptyStep = sample.sides && !sample.sides.origin && !sideFrameVisible();
       const label = sourceName + "1/" + factor + " · " + formatter.format(factor * factor) +
@@ -8052,7 +8123,8 @@
     }
     if (scrollToHalfPhases) {
       scrollToHalfPhases = false;
-      const tile = phaseTiles.find(item => item.dy * factor + item.dx === halfPhaseFocus?.index);
+      const tile = tree ? (halfPhaseFocus && tree.tiles[phaseBase(factor)+halfPhaseFocus.index])
+        : phaseTiles.find(item => item.dy * factor + item.dx === halfPhaseFocus?.index);
       requestAnimationFrame(() => {
         if (!multiplePhaseView()) return;
         if (!tile) {
@@ -8063,7 +8135,7 @@
         const x = Math.floor((column - left) / factor) + 0.5;
         const y = Math.floor((row - top) / factor) + 0.5;
         if (halfPhaseLayout === "free") {
-          freeHalfPhases.showCell(tile.dy * factor + tile.dx, x, y);
+          freeHalfPhases.showCell((tree ? phaseBase(factor) : 0)+tile.dy * factor + tile.dx, x, y);
           freePhasePanel.scrollIntoView({block: "start", inline: "nearest"});
           return;
         }
@@ -8163,13 +8235,22 @@
   function phaseViewFactor(wave) {
     const free=halfPhaseLayout==="free";
     if (wave) return free ? 2 : Math.max(2,samplePhaseFactor);
+    if (treeActive()) return [8,4,2].find(f=>visibleTreeLevels()&f) ?? 2;
     return Math.min(nestedPhaseFactor,maxNestedPhaseFactor(),free ? 8 : Infinity);
   }
   function syncPhaseDepth(factor,wave=false) {
     const max=wave ? 2 : maxNestedPhaseFactor();
+    const tree=!wave && treeActive(), mask=tree ? visibleTreeLevels() : 0;
+    if (treeControls) {
+      treeControls.hidden=wave;
+      treeToggle.setAttribute("aria-pressed",String(tree));
+      treeOriginal.setAttribute("aria-pressed",String(!!(mask&1)));
+      treeOriginal.disabled=mask===1;
+      for (const b of treeControls.querySelectorAll("[data-phase-turn]")) b.disabled=halfPhaseLayout!=="free";
+    }
     for (const [size,button] of phaseCounts) {
-      button.disabled=wave || size>max;
-      button.setAttribute("aria-pressed",String(factor===size));
+      button.disabled=wave || size>max || mask===size;
+      button.setAttribute("aria-pressed",String(tree ? !!(mask&size) : factor===size));
     }
     if (phaseMove) phaseMove.setAttribute("aria-pressed",String(halfPhaseLayout==="free"));
   }
@@ -8189,6 +8270,13 @@
   }
   function changePhaseDepth(direction) {
     if (!halfPhaseMode() || !field || fieldWave?.values) return;
+    if (treeActive()) {
+      const mask=visibleTreeLevels();
+      const next=direction>0 ? [2,4,8].find(f=>!(mask&f) && f<=maxNestedPhaseFactor()) :
+        [8,4,2].find(f=>mask&f);
+      if (next) changeTree(next);
+      return;
+    }
     setPhaseDepth(phaseViewFactor(false)*(direction>0 ? 2 : .5));
   }
   phaseDouble?.addEventListener("click", () => changePhaseDepth(1));
@@ -16251,7 +16339,7 @@
     }
     const code = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     if (code.length > shareCodeLimit) throw Error("История движения слишком велика для ссылки.");
-    const publicPage = scene.manual || scene.animatrix || scene.settings.rhombBuilder || scene.settings.freeSideLinks || scene.settings.freePhaseLinks ? "romb-2.html" : "romb.html";
+    const publicPage = scene.manual || scene.animatrix || scene.settings.rhombBuilder || scene.settings.freeSideLinks || scene.settings.freePhaseLinks || scene.settings.phaseTree ? "romb-2.html" : "romb.html";
     const base = !inline && ["http:", "https:"].includes(location.protocol)
       ? location.origin + (tabletCompat ? location.pathname.replace(/romb-2-tablet\.html$/, "romb-2.html") : location.pathname)
       : "https://1001100.online/mayatnik/" + publicPage;
@@ -19895,7 +19983,7 @@
       for (const factor of [2,4,8]) {
         const n=factor*factor;
         const button=diamond(quick,String(n),n+" "+(n===16 ? "фаз" : "фазы")+" · сетка "+factor+" × "+factor,
-          ()=>setPhaseDepth(factor));
+          ()=>treeActive() ? changeTree(factor) : setPhaseDepth(factor));
         button.id="romb-phases-"+n;
         phaseCounts.set(factor,button);
       }
@@ -19904,6 +19992,21 @@
         halfPhaseLayoutSelect.dispatchEvent(new Event("change"));
       });
       phaseMove.id="romb-phases-move";
+      if (draftTwo) {
+        treeControls=document.createElement("div");
+        treeControls.className="romb-side-command-grid";
+        treeControls.id="romb-phase-tree-tools";
+        depth.before(treeControls);
+        treeToggle=diamond(treeControls,"Все","Оригинал и три уровня вместе · повторно один уровень",()=>changeTree(0));
+        treeToggle.id="romb-phases-tree";
+        treeOriginal=diamond(treeControls,"Ориг","Показать или скрыть оригинал в общей раскладке",()=>changeTree(1));
+        treeOriginal.id="romb-phases-original";
+        for (const dir of [-1,1]) {
+          const b=diamond(treeControls,dir<0 ? "↶" : "↷","Повернуть выбранный оригинал или фазу на 90° "+(dir<0 ? "против часовой стрелки" : "по часовой стрелке"),
+            ()=>freeHalfPhases.turn(dir));
+          b.dataset.phaseTurn=dir;
+        }
+      }
       move(depth, phaseDouble, "+");
       move(depth, phaseShallower, "−");
       move(depth, phaseRecolorButton, "Цвет");
