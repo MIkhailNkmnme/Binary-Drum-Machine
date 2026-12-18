@@ -58,14 +58,39 @@ ambiguous('keep',0);ambiguous('drop',E);
   const q=id=>page.locator('#'+id);
   const check=async()=>{
     assert.match(await q('check').innerText(),/Расхождений 0/);
+    const contours=await page.evaluate(()=>{
+      const expected=grid(rows).filter(e=>(e.a===empty)!==(e.b===empty)).length;
+      const tris=[...document.querySelectorAll('#source polygon')];
+      const fill=document.getElementById('fillExtras').getAttribute('aria-pressed')==='true'?'rgb(243, 170, 78)':'none';
+      return [expected,tris.length,tris.every(t=>getComputedStyle(t).fill===fill&&t.points.length===3),
+        document.querySelectorAll('#source rect[fill="none"]').length,rows.flat().filter(v=>v===empty).length];
+    });
+    assert.equal(contours[0],contours[1]);assert(contours[2]);assert.equal(contours[3],contours[4]);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   };
   await check();
   assert.match(await q('diff').innerText(),/11 из 36/);
   assert.equal(await page.locator('#keep g').count(),36);
-  if(process.argv[2]==='--capture')await q('compare').screenshot({path:root+'example.png'});
+  assert.equal(await page.locator('#source polygon').count(),20);
+  assert.equal(await page.locator('#source .contours text').count(),13);
+  assert.equal(await page.locator('#source .vacancy[stroke-dasharray]').count(),16);
+  assert.equal(await page.locator('#drop g path[stroke-dasharray]').count(),11);
+  assert.equal(await q('fillExtras').getAttribute('aria-pressed'),'true');
+  await q('fillExtras').click();await check();
+  assert.equal(await q('fillExtras').getAttribute('aria-pressed'),'false');
+  await q('fillExtras').click();await check();
+  if(process.argv[2]==='--capture'){
+    await q('compare').screenshot({path:root+'example.png'});
+    const style=await page.addStyleTag({content:'html,body,#compare{background:transparent!important;color-scheme:light}#source .contours>path{display:none}#source{width:768px;max-width:none;margin:0;position:fixed;top:0;left:0}body *:not(:has(#source),#source,#source *){visibility:hidden}'});
+    await q('source').screenshot({path:root+'filled.png',omitBackground:true});
+    await q('fillExtras').evaluate(b=>b.click());
+    await q('source').screenshot({path:root+'outline.png',omitBackground:true});
+    await q('fillExtras').evaluate(b=>b.click());
+    await style.evaluate(t=>t.remove());
+  }
   await q('k2').click();assert.match(await q('inspect').innerText(),/А 1/);
   await q('c12').click();await check();
+  assert.equal(await page.locator('#source polygon').count(),24);
   await q('c12').press('Enter');await check();
   await q('invert').click();await check();
   await q('reset').click();await check();

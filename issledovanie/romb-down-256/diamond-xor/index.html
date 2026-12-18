@@ -26,7 +26,10 @@ h2{margin:0;font-size:clamp(18px,2vw,24px);color:var(--ink)}
 svg{display:block;margin:5px auto;max-width:430px;width:100%;height:auto;touch-action:manipulation}
 svg text{font:700 22px Consolas,monospace;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 svg g{cursor:pointer;outline:none}
-svg g:focus-visible>*:first-child,svg g:hover>*:first-child{stroke:white;stroke-width:2.5}
+svg g[role=button]:focus-visible>*:first-child,svg g[role=button]:hover>*:first-child{stroke:white;stroke-width:2.5}
+#extraCount{display:block;color:var(--b);font-size:14px}
+#source.filled .contours polygon{fill:#f3aa4e;stroke:#583b21;stroke-width:1.5}
+#fillExtras[aria-pressed=true]{background:#f3aa4e;color:#08141e}
 figcaption{color:var(--muted);font-size:clamp(13px,1.35vw,17px)}
 .info{margin:18px 0 0;border-block:1px solid var(--line);padding:15px 8px;color:var(--b)}
 #inspect{color:var(--a)}
@@ -39,16 +42,18 @@ summary{color:var(--a);cursor:pointer;font-weight:600}
 <nav><a href="../../Zerkalius-issledovanie.html#diamond-xor">← Исследования Зеркалиуса</a><a href="../phase-split/">Разборка фаз ↗</a></nav>
 <h1>Два треугольника и XOR</h1>
 <p>Делим каждый квадрат по обеим диагоналям. Два треугольника по разные стороны общей грани образуют ромб. Каждый несёт значение своего квадрата. За границей фигуры стоит ∅.</p>
-<div class="tools"><div class="tabs"><button data-key="five">5 бит</button><button data-key="diamond">Ромб 5</button><button data-key="square">Квадрат 5</button></div><div class="tabs"><button id="invert">0 ↔ 1</button><button id="reset">Сброс</button></div></div>
+<div class="tools"><div class="tabs"><button data-key="five">5 бит</button><button data-key="diamond">Ромб 5</button><button data-key="square">Квадрат 5</button></div><div class="tabs"><button id="fillExtras" aria-pressed="true" title="Показать дополнения с заливкой или только контуром">Заливка</button><button id="invert">0 ↔ 1</button><button id="reset">Сброс</button></div></div>
 <div id="compare">
 <div class="plots">
-<figure><h2>Исходные биты</h2><svg id="source" aria-label="Изменяемое исходное поле"></svg><figcaption id="initial"></figcaption></figure>
+<figure><h2>Исходные биты</h2><svg id="source" class="filled" aria-label="Изменяемое исходное поле"></svg><figcaption><span id="initial"></span><span id="extraCount"></span></figcaption></figure>
 <figure><h2>А　∅ + 0 → 0</h2><svg id="keep" aria-label="Ноль сохраняется"></svg><figcaption id="statA"></figcaption></figure>
 <figure><h2>Б　∅ + 0 → ∅</h2><svg id="drop" aria-label="Ноль уходит в пустоту"></svg><figcaption id="statB"></figcaption></figure>
 </div>
 <div class="info"><span id="diff"></span><span id="inspect" aria-live="polite"></span></div>
 </div>
-<p>Нажимайте на исходные клетки для смены <strong>0 → 1 → ∅ → 0</strong>. Выберите ромб справа, чтобы увидеть два исходных треугольника. Жёлтым отмечены различия. Пунктиром показано, где осталась пустота.</p>
+<p>Золотая заливка показывает добавленные треугольники. Пунктир сохраняет границы исходных квадратов ∅ и их пустых частей. У края поля показаны также внешние пустые квадраты, от которых взята четверть. Кнопка «Заливка» переключает фон и контуры дополнений.</p>
+<p>В результатах А и Б золотым выделены различия. В Б пунктиром обведены ромбы, которые исчезли при замене правила.</p>
+<p>Нажимайте на исходные клетки для смены <strong>0 → 1 → ∅ → 0</strong>. Пустые места внутри исходной рамки тоже доступны. Выберите ромб справа, чтобы увидеть его границы во всех трёх рисунках.</p>
 <p id="check"></p>
 <details open><summary>Почему меняются только нули</summary>
 <p>У двух занятых клеток действует XOR. Разные биты дают 1, одинаковые дают 0. В обоих вариантах ∅ + 1 даёт 1, а ∅ + ∅ остаётся пустотой. Разница возможна только на общей стороне нуля и пустоты, в том числе у внутренних отверстий.</p>
@@ -59,7 +64,7 @@ summary{color:var(--a);cursor:pointer;font-weight:600}
 <p>Если известны занятые места исходной сетки, идём по каждой строке слева направо. За левой границей считаем значение равным 0. Меняем его на противоположное при каждом ромбе со значением 1. На пустом исходном месте начинаем отсчёт заново с 0. Для восстановления достаточно ромбов на вертикальных гранях.</p>
 <p>Если расположение пустот неизвестно, однозначности нет. Окружённый четырьмя нулями центральный ноль в варианте А можно убрать без изменения результата. В варианте Б бесследно исчезает отдельный ноль в пустоте.</p>
 </details>
-<p><a href="example.png" download>Скачать исходный пример в PNG ↓</a></p>
+<p>Скачать пример　<a href="filled.png" download>С заливкой ↓</a>　<a href="outline.png" download>Только контуры дополнений ↓</a>　<a href="example.png" download>Сравнение ↓</a></p>
 </main>
 <script src="grid.js"></script>
 <script>
@@ -84,23 +89,40 @@ function draw(){
   const size=60*n+84;
   for(const id of ['source','keep','drop']) $(id).setAttribute('viewBox','-72 -72 '+size+' '+size);
   const diamond=e=>'M'+e.x*30+' '+(e.y*30-30)+'l30 30 -30 30 -30 -30Z';
-  let s='';
+  const additions=active.filter(e=>e.a===empty||e.b===empty);
+  const pad=102;
+  $('source').setAttribute('viewBox',[-pad,-pad,60*(n-1)+2*pad,60*(n-1)+2*pad].join(' '));
+  const vacancies=new Map();
+  const markEmpty=(x,y)=>vacancies.set(x+','+y,[x,y]);
+  let cells='',labels='',outlines='';
   rows.forEach((row,j)=>row.forEach((v,i)=>{
-    const x=i*60,y=j*60;
-    s+=group('c'+(j*n+i),'Клетка ('+i+', '+j+') · '+v,
-      '<rect x="'+(x-30)+'" y="'+(y-30)+'" width="60" height="60" fill="'+color(v)+'" stroke="'+(v===empty?'#203544':'#08141e')+'" stroke-width="2"/>'+
-      (v===empty?'':'<path d="M'+(x-30)+' '+(y-30)+'l60 60m0 -60l-60 60" stroke="'+(v===1?'#398782':'#396075')+'" fill="none"/>')+
-      label(x,y,v,v===empty?'#446171':ink(v)));
+    const x=i*60,y=j*60,blank=v===empty;
+    if(blank)markEmpty(x,y);
+    cells+=group('c'+(j*n+i),'Клетка ('+i+', '+j+') · '+v,
+      '<rect x="'+(x-30)+'" y="'+(y-30)+'" width="60" height="60" pointer-events="all" fill="'+(blank?'none':color(v))+'" stroke="'+(blank?'none':'#08141e')+'" stroke-width="2"/>'+
+      (blank?'':'<path d="M'+(x-30)+' '+(y-30)+'l60 60m0 -60l-60 60" stroke="'+(v===1?'#287872':'#527b91')+'" stroke-width="1.5" fill="none"/>'));
+    if(!blank)labels+='<text x="'+x+'" y="'+y+'" fill="'+ink(v)+'" stroke="'+color(v)+'" stroke-width="4" paint-order="stroke">'+v+'</text>';
   }));
-  if(edge){
-    s+='<path pointer-events="none" d="'+diamond(edge)+'" fill="#ffcd7526" stroke="#ffb340" stroke-width="3"/>';
-    const dx=edge.x%2?1:0,dy=1-dx;
-    for(const sign of [-1,1]){
-      const x=(edge.x+sign*dx)*30,y=(edge.y+sign*dy)*30,v=sign<0?edge.a:edge.b;
-      s+='<circle pointer-events="none" cx="'+x+'" cy="'+y+'" r="13" fill="'+color(v)+'"/>'+label(x,y,v,v===empty?'#ffce79':ink(v));
+  for(const e of additions){
+    // The shared side is the base. The third vertex lies at the empty cell's centre.
+    const x=e.x*30,y=e.y*30,sign=e.a===empty?-1:1;
+    const dx=e.x%2?30:0,dy=30-dx;
+    markEmpty(x+sign*dx,y+sign*dy);
+    const points=[[x-dy,y-dx],[x+sign*dx,y+sign*dy],[x+dy,y+dx]];
+    outlines+='<polygon points="'+points.join(' ')+'" fill="none" stroke="#ffc76a" stroke-width="1.8" stroke-linejoin="round"/>';
+  }
+  const highlight=edge?'<path d="'+diamond(edge)+'" fill="none" stroke="#fff" stroke-width="2.5"/>':'';
+  let dashed='';
+  for(const [x,y] of vacancies.values()){
+    dashed+='<path class="vacancy" d="M'+(x-30)+' '+(y-30)+'h60v60h-60Z" stroke="#7993a1" stroke-dasharray="6 4" stroke-width="1.4" fill="none"/>';
+    dashed+='<path d="M'+(x-30)+' '+(y-30)+'l60 60m0 -60l-60 60" stroke="#526c7b" stroke-dasharray="3 4" fill="none"/>';
+    if(x<0||y<0||x>60*(n-1)||y>60*(n-1)){
+      const ox=x<0?-19:x>60*(n-1)?19:0,oy=y<0?-19:y>60*(n-1)?19:0;
+      dashed+='<text x="'+(x+ox)+'" y="'+(y+oy)+'" style="font-size:14px" fill="#a1bdcb">∅</text>';
     }
   }
-  $('source').innerHTML=s;
+  $('source').innerHTML='<g pointer-events="none" class="empty-grid">'+dashed+'</g>'+cells+'<g pointer-events="none" class="contours">'+outlines+highlight+labels+'</g>';
+  $('extraCount').textContent='Дополнительных треугольников '+additions.length;
   for(const mode of ['keep','drop']){
     const sorted=active.slice().sort((a,b)=>Number(a.keep!==a.drop)-Number(b.keep!==b.drop));
     let out='';
@@ -108,7 +130,7 @@ function draw(){
       const v=e[mode], changed=e.keep!==e.drop, id=mode[0]+edges.indexOf(e);
       out+=group(id,e.a+' + '+e.b+' → '+v,'<path d="'+diamond(e)+'" fill="'+(changed&&v===0?'#554326':color(v))+'" stroke="'+(changed?'#ffce79':'#08141e')+'" stroke-width="2" '+(v===empty?'stroke-dasharray="4 4"':'')+'/>'+label(e.x*30,e.y*30,v,changed?'#ffdb90':ink(v)));
     }
-    if(edge)out+='<path pointer-events="none" d="'+diamond(edge)+'" fill="none" stroke="#fff" stroke-width="3"/>';
+    if(edge)out+='<path pointer-events="none" d="'+diamond(edge)+'" fill="none" stroke="#fff" stroke-width="3" '+(edge[mode]===empty?'stroke-dasharray="4 4"':'')+'/>';
     $(mode).innerHTML=out;
     const count=v=>active.filter(e=>e[mode]===v).length;
     $(mode==='keep'?'statA':'statB').textContent='1 × '+count(1)+'　0 × '+count(0)+'　Всего '+(count(1)+count(0));
@@ -137,6 +159,7 @@ for(const id of ['source','keep','drop']){
   $(id).onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activate(e)}};
 }
 document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{key=b.dataset.key;reset()});
+$('fillExtras').onclick=()=>{const on=$('source').classList.toggle('filled');$('fillExtras').setAttribute('aria-pressed',String(on))};
 $('reset').onclick=reset;
 $('invert').onclick=()=>{rows=rows.map(row=>row.map(v=>v===empty?v:1-v));draw()};
 reset();
