@@ -211,3 +211,6 @@ body{overflow:hidden;--cyan:#65d8e1;--text:#e1f2ec;--line:#526370;--gz-bg:#101a2
 }
 #romb-controls #every-step .gz-nm{font-size:11px}
 #playerRhomb #romb-brand-frame-grip{bottom:0;width:100%}
+#romb-controls #share-play .gz-nm{font-size:11px}
+#play-url{display:block;box-sizing:border-box;width:100%;padding:8px;margin:6px 0 12px;background:#08131d;border:1px solid #527d91;color:var(--text);font:14px monospace}
+#play-open{color:var(--cyan)}

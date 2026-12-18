@@ -137,11 +137,52 @@
   };
   const state = { ...defaults },
     key = "zerk.salut.4";
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) || localStorage.getItem("zerk.salut.display")) || {};
-    for (const k of Object.keys(defaults)) if (typeof saved[k] === typeof defaults[k]) state[k] = saved[k];
-  } catch {}
+  // Shared runs start from the scene defaults, independent of this browser's last run.
+  const query = new URLSearchParams(location.search);
+  const linked = query.get("play") === "1";
+  function readSettings() {
+    const options = {
+      collision: ["cancel", "split"],
+      background: ["default", "black", "white"],
+      columns: ["all", "even", "odd", "leftEven", "leftOdd"],
+      columnAction: ["hide", "pack", "copy", "previous"],
+      fill: ["down", "previous"],
+      direction: ["up", "down", "triangleUp", "left", "right"],
+      layout: ["corners", "grid", "cycle", "rhombs", "xor", "xnor", "sample"],
+    };
+    const limits = {
+      interval: [1, 64], speed: [0, 117], step: [1, 256], trimCount: [1, 31], turn: [0, 3],
+      wavesLevel: [0, 100], meetingsLevel: [0, 100], bouncesLevel: [0, 100],
+    };
+    for (const [name, initial] of Object.entries(defaults)) {
+      const raw = query.get(name);
+      if (!raw) continue;
+      if (typeof initial === "boolean") {
+        if (raw === "1" || raw === "0") state[name] = raw === "1";
+      } else if (options[name]?.includes(raw)) state[name] = raw;
+      else if (["one", "other", "zeroColor"].includes(name)) {
+        if (/^[0-9a-f]{6}$/i.test(raw)) state[name] = "#" + raw;
+      } else if (name === "stride") {
+        if ([2, 4, 8, 16].includes(+raw)) state.stride = +raw;
+      } else if (limits[name]) {
+        const [min, max] = limits[name];
+        if (Number.isInteger(+raw) && +raw >= min && +raw <= max) state[name] = +raw;
+      }
+    }
+    if (state.centered) state.lattice = false;
+    if (!state.evenRow && !state.oddRow) state.oddRow = true;
+    if (!state.evenBoard && !state.oddBoard) state.oddBoard = true;
+    state.step = Math.min(state.step, SalutField.lastFrame(state));
+  }
+  if (linked) readSettings();
+  else {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || localStorage.getItem("zerk.salut.display")) || {};
+      for (const k of Object.keys(defaults)) if (typeof saved[k] === typeof defaults[k]) state[k] = saved[k];
+    } catch {}
+  }
   const save = () => {
+    if (linked) return;
     try {
       localStorage.setItem(key, JSON.stringify(state));
     } catch {}
@@ -161,6 +202,12 @@
     zoom = state.fixed ? 1 : null,
     panX = 0,
     panY = 0;
+  if (linked) {
+    const pitch = Number(query.get("zoom"));
+    if (Number.isInteger(pitch) && pitch >= 1 && pitch <= 128) zoom = pitch;
+    panX = Number(query.get("x")) || 0;
+    panY = Number(query.get("y")) || 0;
+  }
   let phaseCount = 1,
     cell = 1,
     left = 0,
@@ -476,7 +523,39 @@
   HubButtonText.observe(document);
   $("collapse").onclick = () => $("menu").classList.toggle("open");
   root.querySelector(".romb-draft-reload").onclick = () => location.reload();
+  function playbackLink() {
+    const url = new URL(location.pathname, location.href);
+    const params = url.searchParams;
+    params.set("play", "1");
+    for (const [name, initial] of Object.entries(defaults)) {
+      const value = state[name];
+      if (value === initial) continue;
+      params.set(name, typeof value === "boolean" ? Number(value) : String(value).replace(/^#/, ""));
+    }
+    if (zoom !== null) params.set("zoom", zoom);
+    if (panX) params.set("x", Math.round(panX));
+    if (panY) params.set("y", Math.round(panY));
+    return url.href;
+  }
+  const shareButton = $("share-play"), caption = shareButton.querySelector(".gz-nm");
+  let feedback;
+  shareButton.onclick = async () => {
+    const url = playbackLink();
+    try {
+      await navigator.clipboard.writeText(url);
+      caption.textContent = "Скопировано";
+      clearTimeout(feedback);
+      feedback = setTimeout(() => { caption.textContent = "Ссылка"; }, 1800);
+    } catch {
+      const field = $("play-url");
+      field.value = url;
+      $("play-open").href = url;
+      $("play-link").showModal();
+      field.select();
+    }
+  };
   R("settings-reset").onclick = () => {
+    if (linked) return location.replace("?play=1");
     Object.assign(state, defaults);
     pinned = null;
     fit();
@@ -935,5 +1014,6 @@
   window.addEventListener("resize", resize);
   resize();
   update();
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) transport.run(2400);
+  if (linked) transport.run(RhombTransport.delayAt(state.speed));
+  else if (!matchMedia("(prefers-reduced-motion: reduce)").matches) transport.run(2400);
 })();

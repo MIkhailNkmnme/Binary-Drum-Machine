@@ -106,7 +106,7 @@ async function checkScale(page, dpr) {
         await test.close();
       }
     }
-    for (const suite of ["sound", "waves", "transport", "view", "field"]) {
+    for (const suite of ["share", "sound", "waves", "transport", "view", "field"]) {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
       let errors = [];
       page.on("pageerror", (e) => {
@@ -122,7 +122,59 @@ async function checkScale(page, dpr) {
       const click = async (id) => page.locator(id).first().click();
       await page.goto(dest, { timeout: 30000 });
       await page.waitForTimeout(240);
-      if (suite === "sound") {
+      if (suite === "share") {
+        const open = async url => {
+          await page.goto(url, { timeout: 30000 });
+          await page.waitForFunction(() => +document.getElementById("romb-frame-slider").value > 1);
+          assert.equal(await page.locator("#romb-play").getAttribute("aria-pressed"), "true");
+          assert.equal(await page.locator("#every-step").getAttribute("aria-pressed"), "true");
+        };
+        const stored = () => page.evaluate(() => localStorage.getItem("zerk.salut.4"));
+        await click("#duet");
+        const old = await stored();
+        const url = new URL(dest);
+        url.search = "?play=1&everyStep=1";
+        await open(url.href);
+        assert.equal(await page.locator("#duet").getAttribute("aria-pressed"), "false");
+        assert.equal(await stored(), old);
+        await click("#split-waves");
+        await click("#blend");
+        await click("#romb-zoom-in");
+        const pitch = await page.locator("#romb-zoom-readout").textContent();
+        await page.locator("#romb-bit-one").evaluate(el => {
+          el.value = "#ff8899";
+          el.dispatchEvent(new Event("input"));
+        });
+        await page.locator("#romb-speed").fill("56");
+        await click("#open-mixer");
+        await click("#mix-all");
+        await page.locator("#mix-bounces input").fill("42");
+        await page.keyboard.press("Escape");
+        // Test the clipboard path without writing to the machine clipboard.
+        await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+          configurable: true, value: { writeText: async value => { window.copied = value; } },
+        }));
+        await click("#share-play");
+        const shared = await page.evaluate(() => window.copied);
+        assert.equal(new URL(shared).searchParams.get("collision"), "split");
+        await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+        await click("#share-play");
+        assert.equal(await page.locator("#play-url").inputValue(), shared);
+        assert.equal(await page.locator("#play-open").getAttribute("href"), shared);
+        await page.keyboard.press("Escape");
+        await open(shared);
+        assert.equal(await page.locator("#sound").getAttribute("aria-pressed"), "false");
+        assert.equal(await page.locator("#blend").getAttribute("aria-pressed"), "true");
+        assert.equal(await page.locator("#split-waves").getAttribute("aria-pressed"), "true");
+        assert.equal(await page.locator("#romb-bit-one").inputValue(), "#ff8899");
+        assert.equal(await page.locator("#romb-speed").inputValue(), "56");
+        assert.equal(await page.locator("#romb-zoom-readout").textContent(), pitch);
+        await click("#open-mixer");
+        assert.equal(await page.locator("#mix-bounces input").inputValue(), "42");
+        assert.equal(await page.locator("#mix-meetings .mix-toggle").getAttribute("aria-pressed"), "true");
+        assert.equal(await stored(), old);
+        assert.deepEqual(errors, []);
+      } else if (suite === "sound") {
         await require("./sound.cjs")(page);
         assert.deepEqual(errors, []);
       } else if (suite === "waves") {
