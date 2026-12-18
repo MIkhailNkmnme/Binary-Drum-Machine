@@ -5803,9 +5803,12 @@
     if (!source || !multiplePhaseView()) return null;
     const free = halfPhaseLayout === "free";
     const factor = phaseViewFactor(wave);
-    if (treeActive()) {
-      if (visibleTreeLevels()===1) return null;
-      placement=placement?.slice(phaseBase(factor),phaseBase(factor)+factor*factor);
+    if (!wave && treeActive()) {
+      const mask=visibleTreeLevels();
+      return {levels:[1,2,4,8].filter(f=>mask&f).map(f=>({
+        factor:f,origin:[fieldColumns(source.W).origin%f,fieldRowOrigin(source.H)%f],
+        flips:Array.from({length:f*f},(_,i)=>placement?.length===85 ? placement[phaseBase(f)+i][2]??0 : 0)
+      }))};
     }
     const origin = [fieldColumns(source.W).origin % factor, fieldRowOrigin(source.H) % factor];
     const ids = halfPhaseLayout === "manual" ? manualPhaseOrder(factor) : null;
@@ -5815,7 +5818,7 @@
 
   function focusSampledHit(column, row, phase, factor, block) {
     const index = phase[1] * factor + phase[0];
-    halfPhaseFocus = {column, row, index, block};
+    halfPhaseFocus = {column, row, index, block, factor};
     phaseFactor = factor;
     phasePage.value = String(Math.floor(index / phasePageSize) + 1);
     scrollToHalfPhases = true;
@@ -7751,8 +7754,8 @@
               continue;
             }
             const matchedZero = bit < 0 && emptyMatches?.has(index);
-            const matched = (bit >= 0 || matchedZero) && sequenceSearch?.has(source, atFrame, index, true);
-            const selected = matched && sequenceSearch.selected(index, source);
+            const matched = (bit >= 0 || matchedZero) && sequenceSearch?.has(source, atFrame, index, true, factor);
+            const selected = matched && sequenceSearch.selected(index, source, factor);
             if (free) tile.freeCells[at] = (matchedZero ? 1 : bit + 1) | (matched ? 4 : 0) | (selected ? 8 : 0);
             if (matched) {
               tile.words[at] = screenInk(sequenceInks[(matchedZero ? 0 : bit) + (selected ? 2 : 0)], true);
@@ -8064,7 +8067,7 @@
       if (!(mask&f)) continue;
       palette=paintSampledTiles(group,{...sample,factor:f,width:w,height:h},true);
     }
-    return {tiles:treeTiles,palette,width,height,treeMask:mask,windowed:width<W || height<H};
+    return {tiles:treeTiles,palette,width,height,left:sample.left,top:sample.top,treeMask:mask,windowed:width<W || height<H};
   }
   function changeTree(level) {
     if (fieldWave?.values || !field) return;
@@ -8123,7 +8126,8 @@
     }
     if (scrollToHalfPhases) {
       scrollToHalfPhases = false;
-      const tile = tree ? (halfPhaseFocus && tree.tiles[phaseBase(factor)+halfPhaseFocus.index])
+      const hitFactor=tree ? halfPhaseFocus?.factor ?? factor : factor;
+      const tile = tree ? (halfPhaseFocus && tree.tiles[phaseBase(hitFactor)+halfPhaseFocus.index])
         : phaseTiles.find(item => item.dy * factor + item.dx === halfPhaseFocus?.index);
       requestAnimationFrame(() => {
         if (!multiplePhaseView()) return;
@@ -8132,10 +8136,10 @@
           start.scrollIntoView({block:"start", inline:"nearest", behavior:"instant"});
           return;
         }
-        const x = Math.floor((column - left) / factor) + 0.5;
-        const y = Math.floor((row - top) / factor) + 0.5;
+        const x = Math.floor((column - (tree ? tree.left : left)) / hitFactor) + 0.5;
+        const y = Math.floor((row - (tree ? tree.top : top)) / hitFactor) + 0.5;
         if (halfPhaseLayout === "free") {
-          freeHalfPhases.showCell((tree ? phaseBase(factor) : 0)+tile.dy * factor + tile.dx, x, y);
+          freeHalfPhases.showCell((tree ? phaseBase(hitFactor) : 0)+tile.dy * hitFactor + tile.dx, x, y);
           freePhasePanel.scrollIntoView({block: "start", inline: "nearest"});
           return;
         }

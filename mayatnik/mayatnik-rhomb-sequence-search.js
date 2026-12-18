@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.029. */
+/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.030. */
 (() => {
   "use strict";
 
@@ -45,15 +45,19 @@
     };
 
     function scan({width: columns, height: rows, step = 1, left = 0, top = 0, flip = 0}, skip, onProgress) {
+      const transpose=!!(flip&4);
+      if (transpose) [columns,rows]=[rows,columns];
       const stride = Math.ceil(columns / 32);
       const bits = new Uint32Array(stride * rows), present = new Uint32Array(bits.length);
       for (let r = 0; r < rows; r++) {
-        const row = top + ((flip & 2) ? rows - 1 - r : r) * step, offset = row * width;
+        const v=((flip & 2) ? rows-1-r : r)*step;
+        const offset=(top+v)*width;
         const allEmptyReadAsZero = byBlock || (byRow && !values.subarray(offset, offset + width).includes(0));
-        const zeroParity = parity?.[row] ?? -1;
         for (let c = 0; c < columns; c++) {
-          const column = left + ((flip & 1) ? columns - 1 - c : c) * step;
-          const bit = values[offset + column];
+          const u=((flip & 1) ? columns-1-c : c)*step;
+          const column=left+(transpose ? v : u), row=top+(transpose ? u : v);
+          const zeroParity=parity?.[row] ?? -1;
+          const bit = values[row*width + column];
           if (bit < 0 && !allEmptyReadAsZero && (column & 1) !== zeroParity) continue;
           const at = r * stride + (c >>> 5), mask = 1 << (c & 31);
           present[at] |= mask;
@@ -63,11 +67,11 @@
       const result = MayatnikLargeSearch.search({width: columns, height: rows, stride, bits, present}, {...options, skip}, onProgress);
       for (const hit of result.found) {
         const cells = cellsOf(hit);
-        if (step !== 1 || top) {
+        if (step !== 1 || top || left || flip) {
           hit.cells = cells.map(cell => {
             const r = Math.floor(cell / columns), c = cell % columns;
-            const y = top + ((flip & 2) ? rows - 1 - r : r) * step;
-            const x = left + ((flip & 1) ? columns - 1 - c : c) * step;
+            const v=((flip&2) ? rows-1-r : r)*step, u=((flip&1) ? columns-1-c : c)*step;
+            const x=left+(transpose ? v : u), y=top+(transpose ? u : v);
             return y * width + x;
           });
         }
@@ -88,25 +92,31 @@
       return result;
     }
     const found = [];
-    const {factor = 2, origin = phaseOrigin, ids, flips} = phaseOrigin;
-    const count = ids ? ids.length : factor * factor;
-    const mod = value => ((value % factor) + factor) % factor;
-    for (let index = 0; index < count; index++) {
-      const id = ids ? ids[index] : index;
-      const dx = id % factor, dy = Math.floor(id / factor);
-      const left = mod(dx + origin[0]), top = firstRow + mod(dy + origin[1] - firstRow);
-      const columns = Math.ceil((width - left) / factor), rows = Math.ceil((endRow - top) / factor);
-      if (columns <= 0 || rows <= 0) continue;
-      const skippedRows = phaseSkip?.[id] ?? skip;
-      const result = scan({width:columns, height:rows, step:factor, left, top, flip:flips?.[id] ?? 0}, skippedRows, progress && (event => {
-        if (event.phase === "search") progress({...event, done:index + event.done / Math.max(1, event.total), total:count});
-      }));
-      for (const hit of result.found) {
-        hit.phase = [dx, dy];
-        hit.phaseFactor = factor;
-        found.push(hit);
+    const scopes=phaseOrigin.levels ?? [phaseOrigin];
+    const total=scopes.reduce((n,s)=>n+(s.ids?.length ?? (s.factor ?? 2)**2),0);
+    let index=-1;
+    for (const scope of scopes) {
+      const {factor=2,origin=scope,ids,flips}=scope;
+      const mod=value=>((value%factor)+factor)%factor;
+      for (let slot=0;slot<(ids?.length ?? factor*factor);slot++) {
+        index++;
+        const id=ids ? ids[slot] : slot;
+        const dx = id % factor, dy = Math.floor(id / factor);
+        const left = mod(dx + origin[0]), top = firstRow + mod(dy + origin[1] - firstRow);
+        const columns = Math.ceil((width - left) / factor), rows = Math.ceil((endRow - top) / factor);
+        if (columns <= 0 || rows <= 0) continue;
+        const skippedRows = phaseSkip?.[factor+"/"+id] ?? skip;
+        const result = scan({width:columns, height:rows, step:factor, left, top, flip:flips?.[id] ?? 0}, skippedRows, progress && (event => {
+          if (event.phase === "search") progress({...event, done:index + event.done / Math.max(1, event.total), total});
+        }));
+        for (const hit of result.found) {
+          hit.phase = [dx, dy];
+          hit.phaseFactor = factor;
+          if (phaseOrigin.levels) hit.tree=true;
+          found.push(hit);
+        }
+        if (onlyRow !== undefined && found.length) return {found,computedParity};
       }
-      if (onlyRow !== undefined && found.length) break;
     }
     return {found: found.sort((a, b) => a.i - b.i), computedParity};
   }
@@ -216,6 +226,7 @@
     let erasures = new Map();
     let eraseRun = null;
     const matched = new Set(), selected = new Set();
+    const matchedLevels=new Map(), selectedLevels=new Map();
     const matchedMany = new Map(), selectedMany = new Map(), emptyMany = new Map();
     let manyValues = new WeakMap();
     let chosen = null, focusPending = false, searchableCount = 0, awaitingPaint = false;
@@ -236,6 +247,7 @@
     const eraseKey = (at, block = 0, dataset = many?.dataset) => dataset === undefined ? at : dataset + "/" + at + "/" + block;
 
     function phaseCount(scope) {
+      if (scope?.levels) return scope.levels.reduce((n,level)=>n+phaseCount(level),0);
       return scope ? scope.ids?.length ?? (scope.factor ?? 2) ** 2 : 1;
     }
     function searchCapacity() {
@@ -244,14 +256,14 @@
     }
     function resultKey(hit, block = 0) {
       const base = hitKey(hit.i, block);
-      return !eraseRun && hit.phase ? base + "/" + hit.phase.join(",") : base;
+      return !eraseRun && hit.phase ? base + "/" + (hit.phaseFactor ?? 2) + "/" + hit.phase.join(",") : base;
     }
     function phaseSkips(blockHits) {
       const skip = {};
       for (const hit of blockHits) {
         if (!hit.phase) continue;
         const id = hit.phase[1] * (hit.phaseFactor ?? 2) + hit.phase[0];
-        (skip[id] ??= []).push(hit.i);
+        (skip[(hit.phaseFactor ?? 2)+"/"+id] ??= []).push(hit.i);
       }
       return skip;
     }
@@ -401,7 +413,7 @@
         const phase = many ? many.phaseOrigins?.[0] : host.phaseOrigin?.();
         const factor = phase?.factor ?? 2;
         const count = phase?.ids?.length ?? factor * factor;
-        const scope = (many ? "Блоков: " + many.blocks.length + ". " : "") + (phase ?
+        const scope = phase?.levels ? "Поиск · "+phase.levels.map(s=>s.factor===1 ? "оригинал" : s.factor**2).join(" + ")+" · всего "+phaseCount(phase)+". " : (many ? "Блоков: " + many.blocks.length + ". " : "") + (phase ?
           `Поиск 1/${factor} · фаз: ${count}. ` : many ? "Поиск по всему полю. " : "");
         const useEmptyMode = many && !eraseRun && (settings.emptyMode !== "row" || settings.mode === "row");
         setText(scopeLabel, scope + (useEmptyMode ? emptyModes[settings.emptyMode] : "0 и 1 подряд; пустоты пропускаются"));
@@ -463,6 +475,7 @@
       searchableCount = searchCapacity();
       resetJournal(sourceRows);
       found.clear(); hitsByFrame.clear(); checked.clear();
+      matchedLevels.clear(); selectedLevels.clear();
       matched.clear(); selected.clear(); chosen = null; focusPending = false;
       matchedMany.clear(); selectedMany.clear(); emptyMany.clear();
       list.replaceChildren();
@@ -524,6 +537,7 @@
     }
 
     function refreshMarks() {
+      matchedLevels.clear(); selectedLevels.clear();
       matched.clear();
       selected.clear();
       matchedMany.clear(); selectedMany.clear(); emptyMany.clear();
@@ -534,8 +548,17 @@
           if (!source) continue;
           markWaveCells(source, currentCells(hit), hit, hit === chosen);
         } else {
-          for (const cell of currentCells(hit)) matched.add(cell);
-          if (hit === chosen) for (const cell of currentCells(hit)) selected.add(cell);
+          // A source cell belongs to exactly one tile per level. Never leak
+          // highlights across levels which happen to share that source cell.
+          const factor=hit.phaseFactor;
+          if (hit.tree && !matchedLevels.has(factor)) matchedLevels.set(factor,new Set());
+          const marks=hit.tree ? matchedLevels.get(factor) : matched;
+          const cells=currentCells(hit);
+          for (const cell of cells) marks.add(cell);
+          if (hit === chosen) {
+            if (hit.tree) selectedLevels.set(factor,new Set(cells));
+            else for (const cell of cells) selected.add(cell);
+          }
         }
       }
     }
@@ -567,9 +590,12 @@
       row.className = "romb-sequence-hit";
       button.type = "button"; button.className = "gz-hx";
       button.setAttribute("aria-pressed", "false");
-      const phase = hit.phase ? "#" + (hit.phase[1] * (hit.phaseFactor ?? 2) + hit.phase[0] + 1) + " (" + hit.phase.join(",") + "), 1/" + (hit.phaseFactor ?? 2) : "";
+      const path=[];
+      if (hit.tree) for (let f=1;f<hit.phaseFactor;f*=2)
+        path.push(1+Number(!!(hit.phase[0]&f))+2*Number(!!(hit.phase[1]&f)));
+      const phase = hit.tree ? (path.join("·") || "Оригинал") : hit.phase ? "#" + (hit.phase[1] * (hit.phaseFactor ?? 2) + hit.phase[0] + 1) + " (" + hit.phase.join(",") + "), 1/" + (hit.phaseFactor ?? 2) : "";
       const at = (hit.wave ? "Блок " + (hit.block + 1) + " · исходник " + hit.sourceFrame + " · проход " + hit.frame :
-        "Кадр " + hit.frame + (hit.lap ? ", круг " + (hit.lap + 1) : "")) + (phase ? " · Фаза " + phase : "");
+        "Кадр " + hit.frame + (hit.lap ? ", круг " + (hit.lap + 1) : "")) + (phase ? (hit.phaseFactor===1 ? " · " : " · Фаза ") + phase : "");
       const flags = hit.variantFlags ?? {};
       const mask = hit.positionMask ?? flags.positionMask;
       const methods = [flags.inverse && "Инверс", flags.reverse && "Реверс", flags.half && "Полуинверсия"].filter(Boolean);
@@ -1129,17 +1155,17 @@
         }
         queue();
       },
-      has(source, atFrame, cell, inPhase = false) {
+      has(source, atFrame, cell, inPhase = false, factor) {
         if (many) return phaseSearch===inPhase && searching() && frame===atFrame &&
           manyValues.get(source)===source.val && matchedMany.get(source)?.has(cell) === true;
-        return phaseSearch === inPhase && searching() && owner === source && frame === atFrame && matched.has(cell);
+        return phaseSearch === inPhase && searching() && owner === source && frame === atFrame && (matchedLevels.size ? !!matchedLevels.get(factor)?.has(cell) : matched.has(cell));
       },
       emptyMarks(source, atFrame, inPhase = false) {
         if (many && phaseSearch === inPhase && searching() && frame === atFrame && manyValues.get(source) === source.val) {
           return emptyMany.get(source);
         }
       },
-      selected: (cell,source) => many ? selectedMany.get(source)?.has(cell) === true : selected.has(cell),
+      selected: (cell,source,factor) => many ? selectedMany.get(source)?.has(cell) === true : selectedLevels.size ? !!selectedLevels.get(factor)?.has(cell) : selected.has(cell),
       invalidate, restart, syncTarget
     };
     return api;
