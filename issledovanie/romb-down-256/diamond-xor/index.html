@@ -93,7 +93,7 @@ function draw(){
   const pad=102;
   $('source').setAttribute('viewBox',[-pad,-pad,60*(n-1)+2*pad,60*(n-1)+2*pad].join(' '));
   const vacancies=new Map();
-  const markEmpty=(x,y)=>vacancies.set(x+','+y,[x,y]);
+  const markEmpty=(x,y,used=false)=>vacancies.set(x+','+y,[x,y,used]);
   let cells='',labels='',outlines='';
   rows.forEach((row,j)=>row.forEach((v,i)=>{
     const x=i*60,y=j*60,blank=v===empty;
@@ -107,15 +107,15 @@ function draw(){
     // The shared side is the base. The third vertex lies at the empty cell's centre.
     const x=e.x*30,y=e.y*30,sign=e.a===empty?-1:1;
     const dx=e.x%2?30:0,dy=30-dx;
-    markEmpty(x+sign*dx,y+sign*dy);
+    markEmpty(x+sign*dx,y+sign*dy,true);
     const points=[[x-dy,y-dx],[x+sign*dx,y+sign*dy],[x+dy,y+dx]];
     outlines+='<polygon points="'+points.join(' ')+'" fill="none" stroke="#ffc76a" stroke-width="1.8" stroke-linejoin="round"/>';
   }
   const highlight=edge?'<path d="'+diamond(edge)+'" fill="none" stroke="#fff" stroke-width="2.5"/>':'';
   let dashed='';
-  for(const [x,y] of vacancies.values()){
-    dashed+='<path class="vacancy" d="M'+(x-30)+' '+(y-30)+'h60v60h-60Z" stroke="#7993a1" stroke-dasharray="6 4" stroke-width="1.4" fill="none"/>';
-    dashed+='<path d="M'+(x-30)+' '+(y-30)+'l60 60m0 -60l-60 60" stroke="#526c7b" stroke-dasharray="3 4" fill="none"/>';
+  for(const [x,y,used] of vacancies.values()){
+    dashed+='<path class="vacancy'+(used?'':' unused')+'" d="M'+(x-30)+' '+(y-30)+'h60v60h-60Z" stroke="#7993a1" stroke-dasharray="6 4" stroke-width="'+(used?1.4:0.7)+'" fill="none"/>';
+    dashed+='<path d="M'+(x-30)+' '+(y-30)+'l60 60m0 -60l-60 60" stroke="#526c7b" stroke-width="'+(used?1:0.5)+'" stroke-dasharray="3 4" fill="none"/>';
     if(x<0||y<0||x>60*(n-1)||y>60*(n-1)){
       const ox=x<0?-19:x>60*(n-1)?19:0,oy=y<0?-19:y>60*(n-1)?19:0;
       dashed+='<text x="'+(x+ox)+'" y="'+(y+oy)+'" style="font-size:14px" fill="#a1bdcb">∅</text>';
