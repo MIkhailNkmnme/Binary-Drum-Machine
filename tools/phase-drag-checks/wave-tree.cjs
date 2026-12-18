@@ -85,8 +85,11 @@ run(async({page,errors,settle,tap})=>{
   console.log("OK mobile touch 390x844");
   const share=page.locator("#romb-library-share");
   assert.equal(await share.textContent(),"S");
-  const btn=await share.boundingBox(),reset=await page.locator("#romb-reset").boundingBox();
-  assert.ok(btn.x+btn.width<=reset.x && btn.y>page.viewportSize().height-60);
+  const btn=await share.boundingBox(),search=await page.locator("#romb-side-search summary").boundingBox();
+  assert.equal(btn.y,search.y);
+  assert.equal(btn.height,search.height);
+  assert.equal(btn.width,search.width);
+  assert.ok(btn.x>=search.x+search.width && btn.x+btn.width<=page.viewportSize().width);
   await press("phases-16");
   const [download]=await Promise.all([page.waitForEvent("download"),share.click()]);
   const url=fs.readFileSync(await download.path(),"utf8").trim();

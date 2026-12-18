@@ -15480,21 +15480,23 @@
     exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
   }
 
-  const topTabs = [];
+  const topTabs = [], topTabOrder = ["presets","phase","search","share"];
   function placeTopTabs() {
     const width = document.documentElement.clientWidth;
     const phase = topTabs.find(tab => tab.name === "phase");
     const phaseWidth = phase?.button.offsetWidth || 66;
     const compact = width <= 640;
-    const phaseLeft = compact ? width - phaseWidth * 2 - 55 : Math.max(306,Math.round((width-phaseWidth)*.4));
+    const pitch = phaseWidth + 3;
+    const rowWidth = pitch * topTabOrder.length - 3;
+    const phaseLeft = compact ? width - 52 - rowWidth + pitch : Math.max(306,Math.round((width-phaseWidth)*.4));
     // Keep neighbours visible at the edges without overwriting their saved positions.
     for (const tab of topTabs) {
       tab.width = tab.button.offsetWidth;
-      const offset = tab.name === "presets" ? -tab.width-3 : tab.name === "search" ? phaseWidth+3 : 0;
+      const offset = (topTabOrder.indexOf(tab.name)-topTabOrder.indexOf("phase"))*pitch;
       tab.left = tab.position === null ? phaseLeft+offset : Math.round(tab.position*(width-tab.width));
     }
     const ordered = topTabs.slice().sort((a,b) => a.left-b.left);
-    let edge = compact ? Math.max(0,Math.min(203,width-230)) : 0;
+    let edge = compact ? Math.max(0,Math.min(203,width-52-rowWidth)) : 0;
     for (const tab of ordered) {
       tab.left = Math.max(edge,tab.left);
       edge = tab.left + tab.width + 3;
@@ -15508,12 +15510,12 @@
     byId("romb-controls")?.dispatchEvent(new Event("romb-top-tabs-moved"));
   }
 
-  function mountTopTab(button,name,label,container=button) {
+  function mountTopTab(button,name,label,container=button,caption=label) {
     const key = "romb-"+name+"-tab-position";
     button.className = "romb-top-tab";
     button.dataset.userLabel = "";
-    button.textContent = name==="presets" ? "Згтвки" : label;
-    button.title = label+" · Перетащите вдоль верхнего края";
+    button.textContent = caption;
+    button.title = (name==="share" ? button.title : label)+" · Перетащите вдоль верхнего края";
     button.setAttribute("aria-label",label);
     button.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight");
     root.append(container);
@@ -16883,7 +16885,7 @@
       showShareStatus(message, url);
       if (fromLibraryShortcut) {
         announcement.textContent = message;
-        const label = libraryShareButton.lastElementChild;
+        const label = libraryShareButton;
         label.textContent = badge==="TXT" ? "↓" : badge;
         clearTimeout(libraryShareFeedbackTimer);
         libraryShareFeedbackTimer = setTimeout(() => { label.textContent = "S"; }, 2000);
@@ -21952,8 +21954,8 @@
   }
 
   function mountLibraryShortcut() {
-    byId("romb-reset").before(libraryShareButton);
     libraryShareButton.hidden=false;
+    mountTopTab(libraryShareButton,"share",libraryShareButton.getAttribute("aria-label"),libraryShareButton,"S");
     libraryShareButton.addEventListener("click", createShareLink);
   }
 
@@ -22065,7 +22067,7 @@
     if (presets && presetGallery) {
       byId("romb-video-presets")?.remove();
       presets.hidden = false;
-      mountTopTab(presets,"presets","Заготовки");
+      mountTopTab(presets,"presets","Заготовки",presets,"Згтвки");
       presets.addEventListener("click", () => presetGallery.open(presets));
     }
     const menuKey = draftTwo ? "romb-draft-two-side-menu" : "romb-side-menu";
