@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Аниматрица · Проход 192 · Наложение копии</title>
+<link rel="stylesheet" href="style.css">
+<nav><a href="../Zerkalius-issledovanie.html#animatrix-192">← Исследования</a><a href="#source">Как устроен рисунок</a></nav>
+<header>
+  <div class="tag">АНИМАТРИЦА CODE　 /　 N = 512　 /　 КАДР 256</div>
+  <h1>Проход 192 <span>·</span> Наложение копии</h1>
+  <p>Потяните рисунок, чтобы сдвинуть копию. Стрелки клавиатуры сдвигают её на одну клетку.</p>
+</header>
+<main>
+  <section class="plate">
+    <div class="bar"><span>1 023 × 1 022</span><output id="cursor"></output><button id="zoom" aria-pressed="false">1:1</button></div>
+    <div id="stage"><canvas width="1023" height="1022" tabindex="0" aria-label="Сдвиг копии мышью, пальцем или стрелками"></canvas></div>
+    <div class="legend"><span class="both">Обе единицы</span><span class="first">Только оригинал</span><span class="second">Только копия</span></div>
+  </section>
+  <aside>
+    <h2>Сдвиг копии</h2>
+    <div class="axis"><label for="x">X</label><button data-x="-1" aria-label="Влево">←</button><input type="number" id="x" min="-1022" max="1022" value="0"><button data-x="1" aria-label="Вправо">→</button></div>
+    <div class="axis"><label for="y">Y</label><button data-y="-1" aria-label="Вверх">↑</button><input type="number" id="y" min="-1021" max="1021" value="0"><button data-y="1" aria-label="Вниз">↓</button></div>
+    <div class="presets"><button data-dy="64">↓ 64</button><button data-dy="256">↓ 256</button><button data-dy="511">↓ 511</button><button id="reset">Сброс</button></div>
+    <div class="modes"><button data-mode="all" aria-pressed="true">Наложение</button><button data-mode="xor" aria-pressed="false">XOR</button><button data-mode="and" aria-pressed="false">AND</button></div>
+    <p id="hint"></p>
+    <h2>Общая область</h2>
+    <dl>
+      <div><dt>Всего клеток</dt><dd id="area"></dd></div>
+      <div><dt class="both">Две единицы</dt><dd id="pair"></dd></div>
+      <div><dt>Обе пусты</dt><dd id="empty"></dd></div>
+      <div><dt class="first">Только оригинал</dt><dd id="orig"></dd></div>
+      <div><dt class="second">Только копия</dt><dd id="copy"></dd></div>
+      <div class="total"><dt>Различий</dt><dd id="diff"></dd></div>
+    </dl>
+    <output id="verdict" aria-live="polite"></output>
+    <div class="links"><a id="scene">Открыть исходную сцену ↗</a><a id="phases">Двигать четыре фазы ↗</a><a href="field.png" download="animatrix-192.png">Скачать полный PNG ↓</a></div>
+  </aside>
+</main>
+<section id="source">
+  <h2>Где меняется рисунок</h2>
+  <p>Верхние 511 строк — результат прохода 192 на кадре 256 Ромба‑2. Ниже идёт впрямление вниз. В каждом столбце первая единица поднята к началу нижней части, остальные клетки следуют за ней с сохранением промежутков.</p>
+  <p>Нажмите <button data-dy="511">↓ 511</button> для сравнения двух частей. В общей области совпадут 96 974 пары единиц и 306 271 пара пустот. Различаются 119 508 клеток. Полной инверсии нет. Для неё в каждой паре должна быть ровно одна единица.</p>
+  <p>В обеих частях по 156 728 единиц. Нулевых битов нет. Для XOR и AND здесь сравниваем присутствие единицы. Тёмный фон означает пустоту. При сдвиге за границей общей области обе фигуры показаны приглушённо и в подсчёт не входят.</p>
+  <h2>Координаты и фазы</h2>
+  <p>Начало в левом верхнем углу. X идёт вправо от 0 до 1 022, Y вниз от 0 до 1 021. Центр всего поля находится в точке (511, 510½). Ось симметрии светлого рисунка проходит между столбцами 510 и 511. Крайний правый столбец пуст.</p>
+  <p>Ссылка «Двигать четыре фазы» открывает конструктор Аниматрицы. Там можно тянуть каждую фазу исходного блока отдельно. В Ромбе‑2 этот режим открывается через «Фазы» → «Видъ фазъ» → ✥. В режиме «По экрану» положение фаз фиксировано.</p>
+  <footer>Зеркалиус　 /　 19.12.2026　 /　 <a href="scene.txt">Исходная ссылка</a></footer>
+</section>
+<script src="compare.js"></script>
+</html>

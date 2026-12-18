@@ -1,0 +1,57 @@
+const {chromium}=require("playwright-core");
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:800}});
+    const errors=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    page.setDefaultTimeout(8000);
+    const base=process.env.STUDY_URL||"http://127.0.0.1:18652/issledovanie/animatrix-192/";
+    await page.goto(base+"?dy=511");
+    await page.waitForSelector("#phases[href]");
+    const fromDisk=fs.readFileSync(path.join(__dirname,"../../issledovanie/animatrix-192/scene.txt"),"utf8").trim();
+    assert.equal(await page.locator("#scene").getAttribute("href"),fromDisk);
+    const expect=async (id,n)=>page.waitForFunction(([id,n])=>Number(document.getElementById(id).textContent.replace(/\s/g,""))===n,[id,n]);
+    const click=q=>page.locator(q).first().click();
+    await expect("diff",119508);await expect("pair",96974);await expect("area",522753);
+    const pixels=()=>page.locator("canvas").evaluate(c=>{
+      const rgba=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+      let count=0;for(let i=3;i<rgba.length;i+=4)count+=Number(rgba[i]===255);
+      return count;
+    });
+    await click('[data-mode="xor"]');assert.equal(await pixels(),119508);
+    await click('[data-mode="and"]');assert.equal(await pixels(),96974);
+    await click("#reset");await expect("diff",0);assert.equal(await pixels(),313456);
+    await click("#zoom");assert.equal(await page.locator("canvas").evaluate(c=>c.offsetWidth),1023);
+    await click("#zoom");
+    const drag=async (x,y)=>{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+52,y+41,{steps:6});await page.mouse.up();};
+    const box=await page.locator("canvas").boundingBox();
+    await drag(box.x+200,box.y+200);
+    await page.waitForFunction(()=>+document.querySelector("#x").value>0&&+document.querySelector("#y").value>0);
+    await click("#reset");await page.keyboard.press("ArrowRight");await expect("diff",127020);
+    await page.setViewportSize({width:390,height:844});
+    await click('[data-dy="64"]');await expect("diff",421586);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+    console.log("OK: scene, full field, XOR, AND, drag, keyboard, presets, mobile width");
+    await page.setViewportSize({width:1280,height:800});
+    const url=new URL(await page.locator("#phases").getAttribute("href"));
+    if(base.includes("127.0.0.1"))await page.goto(new URL(url.pathname+url.hash,base).href);
+    else await click("#phases");
+    const handles=page.locator("#romb-wave-phase-list .romb-free-phase-handle");
+    const first=handles.first();
+    await first.waitFor({timeout:65000});
+    await page.waitForTimeout(650);
+    assert.equal(await handles.count(),4);
+    const pos=()=>handles.evaluateAll(els=>els.map(e=>[e.style.left,e.style.top].join()));
+    const before=await pos();
+    const r=await first.boundingBox();
+    assert.ok(r.y>0&&r.y+r.height/2<800,"phase must be on screen");
+    await drag(r.x+r.width/2,r.y+r.height/2);
+    await page.waitForTimeout(400);
+    const moved=await pos();
+    assert.notEqual(before[0],moved[0]);assert.deepEqual(before.slice(1),moved.slice(1));
+    assert.deepEqual(errors,[]);
+    console.log("OK: free phases on wave pass 192, one moves, three stay fixed");
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
