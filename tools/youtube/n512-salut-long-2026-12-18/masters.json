@@ -1,0 +1,17 @@
+[
+  {
+    "name": "ABC.wav",
+    "bytes": 147456102,
+    "sha256": "a50a4078b6f283cd4c7da9a6466eaea2e6ba76b3af952d0938d15b603083c1fd"
+  },
+  {
+    "name": "N512-lime-ABC-4K.mov",
+    "bytes": 3071768443,
+    "sha256": "cfcfe57999a1b93726e537bf333263ee80ce6ec73e363de8aba6fff427adbc9d"
+  },
+  {
+    "name": "N512-ember-ABC-4K.mov",
+    "bytes": 3071768443,
+    "sha256": "f0671c563f817fa8277154d963917aee3aa139b7722b913489fb7f7d4ae720c1"
+  }
+]

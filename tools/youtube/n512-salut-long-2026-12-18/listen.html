@@ -1,0 +1,67 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>N512 · Салют · Сравнение ритма</title>
+<style>
+*{box-sizing:border-box}body{color:#e1ecfc;background:#040912;margin:0;font:15px system-ui,sans-serif}
+main{width:min(96vw,1024px);margin:auto;padding:3vh 0}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+h1{font-size:clamp(18px,3vw,26px);font-weight:600;margin:0}small,output{font:14px monospace;color:#a9bace}em{color:#b9f68b;font-style:normal}
+canvas{display:block;width:100%;max-height:61vh;object-fit:contain;margin:auto;cursor:pointer}nav{justify-content:center;margin:16px 0}
+button{width:120px;height:32px;clip-path:polygon(11px 0,calc(100% - 11px) 0,100% 50%,calc(100% - 11px) 100%,11px 100%,0 50%);border:0;color:#d4e2ee;background:linear-gradient(#334256,#142330 60%,#2a3c50);cursor:pointer;font:600 13px monospace}
+button:hover,button:focus-visible{background:#476687}button[aria-pressed=true]{background:#b5f483;color:#041521}button:disabled{opacity:.45}
+progress{width:100%;height:4px;accent-color:#b5f483;display:block;margin-bottom:12px}
+p{margin:8px auto;line-height:1.5;text-align:center;color:#c3d4df;max-width:720px}b{color:#b5f483}
+</style><main>
+<header><h1><em>N512</em> &nbsp; Салют · три ритма</h1><small>4 + 16 фаз &nbsp; / &nbsp; 5 снимков в секунду</small></header>
+<canvas width="960" height="540" title="Пуск или пауза"></canvas>
+<progress max="64" value="0"></progress>
+<footer><output id="shot">Снимок 96</output><small>Без инверсии</small><output id="time">0,0 / 12,8 с</output></footer>
+<nav><button disabled id="play" title="Воспроизведение или пауза · пробел">Загрузка</button>
+<button data-mix="0" aria-pressed="true" title="Изменения битов · 1">A · Биты</button>
+<button data-mix="1" aria-pressed="false" title="Биты, волны и столкновения Салюта · 2">B · Волны</button>
+<button data-mix="2" aria-pressed="false" title="Четыре фазы со сдвигом на 50 миллисекунд и столкновения · 3">C · Фазы</button></nav>
+<p id="caption"></p><p><small>Пробел — пуск и пауза. Клавиши 1, 2, 3 переключают звук на том же снимке. Фрагмент повторяется.</small></p>
+</main><script>
+const $=s=>document.querySelector(s),play=$('#play'),caption=$('#caption'),ctx=$('canvas').getContext('2d');
+const tracks=Array.from(document.querySelectorAll('[data-mix]'));
+const notes=['Удар в начале снимка. Чем больше битов изменилось, тем он сильнее.',
+'К изменению битов добавлены волны и столкновения «Салюта».',
+'Слышны изменения четырёх фаз по очереди через 50 мс и столкновения «Салюта».'];
+const clock=new AudioContext({sampleRate:48000});
+const pics=PICTURE_DATA.map(data=>{const pic=new Image();pic.src='data:image/webp;base64,'+data;return pic});
+const audio=SOUND_DATA.map(data=>clock.decodeAudioData(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer));
+let selected=0,gains=[],start=null,prev=-1,ready=false;
+function choose(i){
+ selected=i;caption.textContent=notes[i];
+ tracks.forEach((b,k)=>{b.setAttribute('aria-pressed',String(i===k));if(gains[k])gains[k].gain.setTargetAtTime(i===k?1:0,clock.currentTime,.003)});
+}
+tracks.forEach((b,k)=>b.onclick=()=>choose(k));choose(0);
+function draw(){
+ const t=start===null?0:Math.max(0,clock.currentTime-start)%12.8, i=Math.min(63,Math.floor(t*5));
+ if(prev!==i){ctx.drawImage(pics[i],0,0);$('#shot').textContent='Снимок '+(96+i);prev=i}
+ $('progress').value=t*5;$('#time').textContent=t.toFixed(1).replace('.',',')+' / 12,8 с';
+ if(clock.state==='running'&&start!==null)requestAnimationFrame(draw);
+}
+async function toggle(){
+ if(!ready)return;
+ if(start!==null&&clock.state==='running'){await clock.suspend();play.textContent='▶ Пуск';return}
+ await clock.resume();
+ if(start===null){
+   start=clock.currentTime+.05;
+   sounds.forEach((buffer,k)=>{
+     const s=clock.createBufferSource(),g=clock.createGain();s.buffer=buffer;s.loop=true;
+     g.gain.value=k===selected?1:0;gains.push(g);s.connect(g).connect(clock.destination);s.start(start);
+   });
+ }
+ play.textContent='Ⅱ Пауза';draw();
+}
+let sounds;
+Promise.all([Promise.all(audio),Promise.all(pics.map(p=>p.decode()))]).then(([buffers])=>{
+ sounds=buffers;ready=true;draw();play.disabled=false;play.textContent='▶ Пуск';
+}).catch(()=>caption.textContent='Не удалось открыть пробы. Откройте файл в Chrome.');
+play.onclick=toggle;$('canvas').onclick=toggle;
+document.addEventListener('keydown',e=>{
+ if(e.repeat)return;
+ if(e.code==='Space'){e.preventDefault();toggle()}
+ if(['1','2','3'].includes(e.key))choose(+e.key-1);
+});
+</script></html>
