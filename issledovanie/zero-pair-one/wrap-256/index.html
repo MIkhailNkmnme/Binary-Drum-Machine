@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Возврат через 450 ходов и цикл из 1 538 · Зеркалиус</title>
+<link rel="stylesheet" href="../study.css">
+<style>
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+input[type=range]{width:100%;margin:0;accent-color:var(--mint);cursor:ew-resize}
+.track{position:relative;margin:5px 18px 0}
+#mirror{background:linear-gradient(to right,#345462 13.78%,#78e3ce 13.78% 48.9%,#345462 48.9% 50.65%,#ffca75 50.65% 85.77%,#345462 85.77%);height:5px;border-radius:3px}
+.trace{overflow-x:auto}
+td:first-child,th:first-child{text-align:left}
+#count{font-size:15px;color:var(--muted)}
+#label{font-size:19px}
+#hint{padding:0 18px 12px;margin:0}
+#focus{max-width:540px;border:1px solid var(--edge)}
+#detail{scroll-margin-top:12px}
+</style>
+<script defer src="../../../mayatnik/mayatnik-cell-area.js?v=658"></script>
+<script defer src="../../../mayatnik/mayatnik-rhomb-pattern-colors.js?v=024"></script>
+<script defer src="cycle.js?v=1"></script>
+</head>
+<body><main>
+<nav><a href="../../Zerkalius-issledovanie.html#wrap-256">← Исследования</a><a href="../">Правило «0 на 0 → 1»</a></nav>
+<header>
+<div class="kicker">Ромбовый Маятник · N = 256 · Перескок · 18 декабря 2026</div>
+<h1>Рисунок вернулся.<br>А куда идёт <em>маятник?</em></h1>
+<p class="lead">Кадр 42 839 возвращается через <strong>450 ходов</strong>. Следующий ход ведёт назад по рисункам. Чтобы вернулись и клетки, и направление прохода, нужно <strong>1 538 ходов</strong>.</p>
+<a class="launch" id="launch" hidden>Открыть исходную сцену в Маятнике ↗</a>
+</header>
+<section class="viewer" aria-label="Просмотр цикла">
+<div class="tools"><div class="switch"><button data-t="42839">42 839 · исходный</button><button data-t="43289">+450 · рисунок</button><button data-t="44377">+1 538 · цикл</button></div>
+<div class="switch"><button id="whole" aria-pressed="true">Целиком</button><button id="grid" aria-pressed="false">4 фазы</button></div></div>
+<div class="caption"><strong id="label">Кадр 42 839</strong><span id="count">192 237 единиц · 26 670 нулей · 41 958 пустот</span></div>
+<img src="frame.png" width="1023" height="255" alt="Рисунок на кадре 42 839" id="poster">
+<canvas hidden id="field" width="1023" height="255" aria-label="Поле текущего кадра"></canvas>
+<div class="track"><input id="slider" type="range" min="0" max="1537" value="540" aria-label="Положение в цикле"><div id="mirror"></div></div>
+<div class="tools"><div class="switch"><button id="prev" aria-label="Назад">←</button><button id="play">Пуск</button><button id="next" aria-label="Вперёд">→</button>
+<select id="step" aria-label="Шаг"><option value="2">Шаг 2</option><option value="1">Шаг 1</option></select></div>
+<button data-t="19229">Начало · 19 229</button><button id="pair">Парный кадр</button></div>
+<p id="hint">Загружаю начало периода…</p>
+</section>
+<article>
+<h2>Два возвращения одного рисунка</h2>
+<p>У всех трёх кадров совпадают все 260 865 клеток. Разница видна уже через один ход. Сравните число единиц в последнем столбце таблицы.</p>
+<div class="trace"><table><thead><tr><th>Кадр</th><th>Ходов</th><th>При шаге 2</th><th>Единиц через ход</th></tr></thead>
+<tbody><tr><td>42 839</td><td>0</td><td>0</td><td>191 792</td></tr>
+<tr class="gold"><td>43 289</td><td>450</td><td>225</td><td>192 682</td></tr>
+<tr><td>44 377</td><td>1 538</td><td>769</td><td>191 792</td></tr></tbody></table></div>
+<p>В одном периоде <strong>998 разных матриц</strong>. Из них 540 встречаются дважды. Бирюзовый отрезок на шкале проходит от кадра 19 441 до 19 980. Золотой, с 20 008 по 20 547, повторяет эти матрицы в обратном порядке. Для любой такой пары сумма номеров в первом периоде равна 39 988. Между отрезками остаются 27 кадров.</p>
+<p>Кадр из ссылки занимает то же место, что 19 769 в первом периоде. Его пара — 20 219. Прибавим к каждому 15 полных периодов и получим 42 839 и 43 289. Кнопка «Парный кадр» переключает между двумя проходами.</p>
+<h2 id="detail">Последняя клетка перед циклом</h2>
+<p>На кадрах 19 228 и 20 766 отличается только 129-я клетка последней строки. Ниже показан увеличенный фрагмент вокруг неё. Слева первый проход, справа тот же участок через 1 538 ходов.</p>
+<canvas id="focus" width="67" height="9" aria-label="Сравнение нижнего края вокруг столбца 129"></canvas>
+<div class="switch"><button id="before" aria-pressed="true">19 228 · 1 и 0</button><button id="after" aria-pressed="false">19 229 · совпали</button></div>
+<p>Следующая вершина приходит именно в этот столбец. На кадрах 19 229 и 20 767 совпадают и матрицы, и очередь ветвей. С этого момента каждый следующий ход повторяется. Первый полный период занимает кадры <strong>19 229–20 766</strong>.</p>
+<h2>Откуда берётся 1 538</h2>
+<p>Ширина поля равна 4 × 256 − 1 = 1 023. По краям нужно оставить по 127 столбцов для ромба. Вершине доступны 769 мест. Две ветви ходят по очереди, при «Перескоке» каждая обходит все 769 мест. Положение обеих ветвей вместе с очередью впервые возвращается через 2 × 769 ходов.</p>
+<p>Для проверки с пустого кадра запущены два расчёта со сдвигом на один период. На каждом ходу до совпадения сравнивались значения ∅, 0 и 1 во всех клетках. Отдельно исходные функции Маятника воспроизвели контрольные матрицы и пары внутри цикла. У рисунка тоже нет меньшего общего периода — в каждом обороте встречаются кадры без пары.</p>
+</article>
+<footer><div><a href="scene.json">Сцена</a><a href="trace.csv" download>Баланс и разница · CSV</a><a href="repeats.csv" download>540 пар · CSV</a><a href="matrices.json">Матрицы · SHA-256</a></div>
+<div><a href="cycle.cpp">Расчёт C++</a><a href="audit.cjs">Расчёт движком</a></div></footer>
+</main></body></html>

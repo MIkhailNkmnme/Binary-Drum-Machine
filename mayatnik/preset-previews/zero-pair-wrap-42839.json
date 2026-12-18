@@ -1,0 +1,155 @@
+{
+  "id": "zero-pair-wrap-42839",
+  "file": "zero-pair-wrap-42839.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 8,
+    "dx": 7,
+    "dy": 6,
+    "width": 127,
+    "height": 32,
+    "pixelScale": 1,
+    "originalSampleSize": {
+      "width": 127,
+      "height": 32
+    },
+    "emptyBorderCrop": {
+      "left": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0
+    },
+    "firstSourcePixel": {
+      "x": 7,
+      "y": 6
+    },
+    "padding": {
+      "left": 0,
+      "top": 48,
+      "right": 1,
+      "bottom": 48
+    }
+  },
+  "frame": 42839,
+  "openingFrame": 42839,
+  "source": {
+    "id": "zero-pair-wrap-42839",
+    "width": 1023,
+    "height": 255,
+    "fieldWidth": 1023,
+    "fieldHeight": 255,
+    "frame": 42839,
+    "openingFrame": 42839,
+    "bounds": {
+      "left": 0,
+      "top": 0,
+      "right": 1023,
+      "bottom": 255
+    },
+    "occupiedBounds": {
+      "left": 0,
+      "top": 0,
+      "right": 1022,
+      "bottom": 254
+    },
+    "sceneSha256": "1ef4be9ddba51c048c0d306486ef33c1c140546485a81397511af167966fda4e",
+    "rgbaSha256": "6c8a07db67825ee0b807bc2f21c2fdc40feaa7ed48e4c6ba24d518bc84f520ab",
+    "bitsSha256": "82ecd0ab8f927d0598c723c7cb38eafd1ae4c20ec6daf68ffd2dcc5fbb9d6571"
+  },
+  "axis": [],
+  "symmetryProof": {
+    "basis": "source bits",
+    "congruent": {
+      "vertical": true,
+      "horizontal": false
+    },
+    "bitAxes": [],
+    "occupiedAxes": [],
+    "rgba": {
+      "occupied": 3438,
+      "changes": 1521,
+      "vertical": {
+        "mismatchedPairs": 116,
+        "activePairs": 1711
+      },
+      "horizontal": {
+        "mismatchedPairs": 640,
+        "activePairs": 1792
+      }
+    },
+    "occupied": {
+      "occupied": 3438,
+      "changes": 269,
+      "vertical": {
+        "mismatchedPairs": 16,
+        "activePairs": 1711
+      },
+      "horizontal": {
+        "mismatchedPairs": 146,
+        "activePairs": 1792
+      }
+    },
+    "bits": {
+      "occupied": 3438,
+      "changes": 1417,
+      "vertical": {
+        "mismatchedPairs": 84,
+        "activePairs": 1711
+      },
+      "horizontal": {
+        "mismatchedPairs": 541,
+        "activePairs": 1792
+      }
+    },
+    "original": {
+      "rgba": {
+        "vertical": {
+          "mismatchedPairs": 8702,
+          "pairs": 130305
+        },
+        "horizontal": {
+          "mismatchedPairs": 42276,
+          "pairs": 129921
+        }
+      },
+      "occupied": {
+        "vertical": {
+          "mismatchedPairs": 714,
+          "pairs": 130305
+        },
+        "horizontal": {
+          "mismatchedPairs": 9442,
+          "pairs": 129921
+        }
+      },
+      "bits": {
+        "vertical": {
+          "mismatchedPairs": 7098,
+          "pairs": 130305
+        },
+        "horizontal": {
+          "mismatchedPairs": 33712,
+          "pairs": 129921
+        }
+      }
+    }
+  },
+  "selection": {
+    "candidates": 64,
+    "eligible": 64,
+    "maxOccupied": 3464,
+    "maxChanges": 1580,
+    "minimumOccupiedFraction": 0.75,
+    "minimumChangeFraction": 0.2,
+    "preservedSourceAxes": [],
+    "ranking": "preserve congruence of exact source axes if present; exact bits first, otherwise exact occupied mask; minimum bit mismatch when available else occupied-mask mismatch; occupied mismatch; RGBA mismatch; maximum changes; maximum occupied"
+  },
+  "verification": {
+    "exactSourceSamples": 4064,
+    "pngSha256": "22f1d8d809b984b389074901b6d72982349b5de4d5892c8eb5bd80336cbe2519",
+    "bytes": 1352
+  }
+}

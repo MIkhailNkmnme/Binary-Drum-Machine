@@ -3,8 +3,9 @@ const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node
 const root=path.resolve(__dirname,'../../..'),site=path.join(root,'mayatnik');
 const read=p=>fs.readFileSync(p,'utf8').replace(/\r/g,'');
 const sha=v=>createHash('sha256').update(v).digest('hex');
-const src=path.join(root,'issledovanie/zero-pair-one');
-const {W,H,run,move,area}=require(path.join(src,'calculate.cjs'));
+const cycle=process.argv[2];
+const src=path.join(root,'issledovanie/zero-pair-one',cycle?'wrap-256':'');
+const {W,H,run,move,area}=cycle?{W:1023,H:255,area:1023*255}:require(path.join(src,'calculate.cjs'));
 const helper=read(path.join(root,'tools/mayatnik-journal/preset-previews/build.cjs'));
 const {choosePhase,sourceAxes}=new Function('SIZE',helper.slice(helper.indexOf('function metrics('),helper.indexOf('async function build('))+'return {choosePhase,sourceAxes};')(128);
 const entries={},cards=[];
@@ -14,13 +15,13 @@ const runtime=process.env.VIDEO_RUNTIME||path.join(process.env.LOCALAPPDATA,'Zer
 const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[runtime]}));
 async function card(id,sceneFile,image,name,shortName,description){
   const scene=JSON.parse(read(path.join(src,sceneFile)));
-  const rel='issledovanie/zero-pair-one/'+sceneFile;
+  const rel='issledovanie/zero-pair-one/'+(cycle?'wrap-256/':'')+sceneFile;
   cards.push({id,theme:'color',name,shortName,description,source:'https://1001100.online/'+rel,
     scene,restoreView:true,provenance:{kind:'direct',sourceFiles:[{path:rel,sha256:sha(read(path.join(src,sceneFile)))}],overrides:{}}});
-  const m=run(scene.settings),b=[1,-1].map(direction=>({column:511,direction}));
-  for(let t=1;t<=scene.frame;t++){const branch=b[(t-1)&1];move(branch,t-1);m.advance(branch.column,t);}
+  const m=cycle?{bits:new Int8Array(fs.readFileSync(cycle))}:run(scene.settings),b=[1,-1].map(direction=>({column:511,direction}));
+  if(!cycle)for(let t=1;t<=scene.frame;t++){const branch=b[(t-1)&1];move(branch,t-1);m.advance(branch.column,t);}
   const ctx=createCanvas(W,H).getContext('2d');
-  ctx.drawImage(await loadImage(path.join(src,'frames',image+'.png')),0,0);
+  ctx.drawImage(await loadImage(path.join(src,cycle?'':'frames',image+'.png')),0,0);
   const rgba=ctx.getImageData(0,0,W,H).data, pixels=new Uint32Array(rgba.buffer);
   let left=W,top=H,right=-1,bottom=-1;
   for(let i=0;i<area;i++){
@@ -51,14 +52,18 @@ async function card(id,sceneFile,image,name,shortName,description){
   manifest.presets[id]=entry;
 }
 (async()=>{
+  if(cycle){
+    await card('zero-pair-wrap-42839','scene.json','frame','Возврат рисунка · период 1 538','Цикл 1 538','Кадр 42 839. N = 256. Перескок, 0 на 0 → 1, шаг 2. Через 450 ходов рисунок повторяется в обратном проходе.');
+  }else{
   await card('zero-pair-one-358','scene.json','new358','Другой маятник · 0 на 0 → 1','0 на 0 → 1','Кадр 358. N = 512. Нулевой вклад в ноль даёт единицу. Стороны и углы, Соседи, шаг 2.');
   await card('zero-pair-empty-160','scene160.json','both160','Чёткая раскраска · обычный XOR','Чёткий XOR','Кадр 160. N = 512. Оба правила пустоты, По сторонам, Соседи, шаг 2.');
+  }
   manifest.count=Object.keys(manifest.presets).length;
   fs.writeFileSync(file,JSON.stringify(manifest)+'\n');
   function prepend(file,anchor,data,from,to){
     const f=path.join(site,file),s=read(f);
     if(!s.includes(cards[0].id))fs.writeFileSync(f,s.replace(from,to).replace(anchor,anchor+'\n'+JSON.stringify(data,null,2).slice(2,-2)+','));
   }
-  prepend('mayatnik-rhomb-video-presets.js','window.MayatnikRhombVideoPresets = [',cards,'v0.023 · 2026-12-17','v0.024 · 2026-12-18');
-  prepend('mayatnik-rhomb-preset-previews.js','  const entries = {',entries,'v0.016','v0.017');
+  prepend('mayatnik-rhomb-video-presets.js','window.MayatnikRhombVideoPresets = [',cards,cycle?'v0.024':'v0.023 · 2026-12-17',cycle?'v0.025':'v0.024 · 2026-12-18');
+  prepend('mayatnik-rhomb-preset-previews.js','  const entries = {',entries,cycle?'v0.017':'v0.016',cycle?'v0.018':'v0.017');
 })();

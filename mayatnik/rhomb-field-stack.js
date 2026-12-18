@@ -269,6 +269,7 @@ window.RhombFieldStack=(()=>{
       factor:["romb-width","Ширина"],
       heightFactor:["romb-height","Высота"],
       widthSubtractOne:["romb-width-minus-one","Ширина −1"],
+      bottomTriangle:["romb-bottom-triangle","▽ Вниз"],
       horizontalMotion:["romb-horizontal-motion","Горизонталь"],
       verticalMotion:["romb-vertical-motion","Вертикаль"],
       rows:["romb-size","Строки"]

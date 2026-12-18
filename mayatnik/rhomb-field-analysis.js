@@ -8,14 +8,15 @@ window.RhombFieldAnalysis=(()=>{
     return (count && value==="0"?"< 0,001":count<total && value==="100"?"> 99,999":value)+" %";
   }
   const flags=[["salutSeed","Салют 10/01"],["zeroPairEmpty","0 на 0 → ∅"],["zeroPairOne","0 на 0 → 1"],["zeroVoidEmpty","0 на ∅ → ∅"],
-    ["zeroFrontOne","1 спереди"],["zeroNeedsOne","1 сзади"]];
+    ["zeroFrontOne","1 спереди"],["zeroNeedsOne","1 сзади"],["bottomTriangle","▽ Вниз"]];
   // Индекс — пара значений в порядке ∅, 0, 1. Отличия при уменьшении
   // перекрывают совпадения, чтобы на карте оставались даже одиночные точки.
   const types=[0,3,4,3,1,5,4,5,2];
   const colors=["#071219","#162f3d","#335467","#ee82bd","#59edde","#ffbf54"];
   function compare(a,b,limit=960,maxHeight=limit/2) {
-    const w=Math.min(a.w,b.w), h=Math.min(a.h,b.h);
-    const start=f=>Math.floor((f.h-h)/2)*f.w+Math.floor((f.w-w)/2);
+    const top=!!(a.bottomBase || b.bottomBase);
+    const w=Math.min(a.w,b.w), h=top?Math.max(a.h,b.h):Math.min(a.h,b.h);
+    const start=f=>(top?0:Math.floor((f.h-h)/2))*f.w+Math.floor((f.w-w)/2);
     const startA=start(a), startB=start(b), cells=w*h;
     const scale=Math.min(1,limit/w,maxHeight/h);
     const width=Math.max(1,Math.round(w*scale)), height=Math.max(1,Math.round(h*scale));
@@ -26,7 +27,7 @@ window.RhombFieldAnalysis=(()=>{
       const row=Math.floor(y*height/h)*width;
       let ai=startA+y*a.w, bi=startB+y*b.w;
       for (let x=0;x<w;x++,ai++,bi++) {
-        const code=3*(a.bits[ai]+1)+b.bits[bi]+1;
+        const code=3*(y<a.h?a.bits[ai]+1:0)+(y<b.h?b.bits[bi]+1:0);
         counts[code]++;
         const i=row+columns[x];
         if (types[code]>map[i]) map[i]=types[code];
@@ -34,7 +35,7 @@ window.RhombFieldAnalysis=(()=>{
     }
     const diff=cells-counts[0]-counts[4]-counts[8];
     return {w,h,width,height,map,counts,cells,diff,ones:diff-counts[1]-counts[3],
-      cropped:a.w!==b.w || a.h!==b.h};
+      top,cropped:a.w!==b.w || (!top && a.h!==b.h)};
   }
   function el(tag,cls,text) {
     const node=document.createElement(tag);
@@ -175,7 +176,9 @@ window.RhombFieldAnalysis=(()=>{
       }
       detail.replaceChildren(total,el("p","analysis-note",note),canvas,
         el("div","analysis-order","Клетки поля "+(i+1)+" → поля "+(j+1)),legend);
-      if (r.cropped) detail.prepend(el("p","analysis-warning","Размеры разные. Сравнён общий центр "+r.w+" × "+r.h+". Края вне него не учтены."));
+      if (r.top && (r.cropped || fields[i].h!==fields[j].h)) detail.prepend(el("p","analysis-warning",
+        "Поля совмещены по верхней строке. Недостающие снизу клетки считаются пустыми."+(r.cropped?" Сравнены центральные "+r.w+" столбцов.":"")));
+      else if (r.cropped) detail.prepend(el("p","analysis-warning","Размеры разные. Сравнён общий центр "+r.w+" × "+r.h+". Края вне него не учтены."));
     }
     show(pairs[0]);
   }
