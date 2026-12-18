@@ -248,7 +248,7 @@
         }
         const box=upper.getBoundingClientRect();
         const lower=panels.find(node=>{
-          if (visited.has(node) || !node.classList.contains(positioned) || parentOf(node)) return false;
+          if (visited.has(node) || node.hasAttribute("data-romb-auto-under") || !node.classList.contains(positioned) || parentOf(node)) return false;
           const r=node.getBoundingClientRect();
           return r.width && Math.abs(r.left-box.left)<2 && Math.abs(r.top-box.bottom)<=5;
         });

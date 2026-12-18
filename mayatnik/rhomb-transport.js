@@ -426,7 +426,21 @@ window.RhombTransport = (() => {
       stepMinus.title = stepMinus.getAttribute("aria-label");
       stepPlus.title = stepPlus.getAttribute("aria-label");
     }
-    brandRight.append(brandDomain, stepCounter, footerSpeed, loopMenu, byId("romb-reset"), frameLabel);
+    brandRight.append(brandDomain, stepCounter, footerSpeed);
+    const handset = byId("romb-handset");
+    if (handset) {
+      // Keep the two frame controls accessible without a hover menu on the transport.
+      footer.classList.add("romb-compact-transport");
+      for (const button of [...loopMenu.children]) {
+        button.className = "gz-hx";
+        const label = document.createElement("span");
+        label.className = "gz-nm";
+        label.textContent = button.id === "romb-adjacent-loop" ? "Туда-сюда" : "Два кадра";
+        button.replaceChildren(label);
+        handset.append(button);
+      }
+    } else brandRight.append(loopMenu);
+    brandRight.append(byId("romb-reset"), frameLabel);
     if (branded) brandLeft.append(mountStrobeShortcuts());
     brandLeft.append(frameControl, brandName);
     brandAnchor.append(brandLeft, playCell, brandRight);

@@ -540,7 +540,7 @@
   const moveButtons=[];
   let steering=false, steeringButton, steeringPad, steeringPosition;
   const heldArrows=new Set();
-  let chordTimer=null;
+  let chordTimer=null, litArrow=null, arrowFade=null;
   function syncSteering() {
     if (!steeringButton) return;
     const available=canSteer(), active=steering && available;
@@ -5751,16 +5751,14 @@
 
   function syncPlainPhaseButton(factor) {
     if (!plainPhaseButton) return;
-    plainPhaseButton.hidden = zoomMode !== "plain" || frameSequenceActive();
+    plainPhaseButton.hidden = factor < 2;
     if (plainPhaseButton.hidden) return;
     const index = plainPhaseIndices.get(factor) ?? 0;
     if (plainPhaseButton.dataset.factor === String(factor) && plainPhaseButton.dataset.index === String(index)) return;
     plainPhaseButton.dataset.factor = String(factor);
     plainPhaseButton.dataset.index = String(index);
-    plainPhaseButton.disabled = factor < 2;
     plainPhaseButton.textContent = index < 999 ? String(index + 1) : "↻";
-    plainPhaseButton.title = factor < 2 ? "Для переключения фаз уменьшите масштаб ниже 1/1"
-      : `Фаза ${index + 1} из ${formatter.format(factor * factor)}. Показать следующую фазу выборки 1/${factor}`;
+    plainPhaseButton.title = `Фаза ${index + 1} из ${formatter.format(factor * factor)}. Показать следующую фазу выборки 1/${factor}`;
     plainPhaseButton.setAttribute("aria-label", plainPhaseButton.title);
   }
 
@@ -19795,17 +19793,34 @@
     clearTimeout(chordTimer);
     chordTimer=null;
     heldArrows.clear();
+    lightArrow(null);
+  }
+  function lightArrow(button) {
+    clearTimeout(arrowFade);
+    if (litArrow===button) return;
+    litArrow?.removeAttribute("data-key-down");
+    litArrow=button;
+    litArrow?.setAttribute("data-key-down","");
+  }
+  function strokeDirection() {
+    const dx=Number(heldArrows.has("ArrowRight"))-Number(heldArrows.has("ArrowLeft"));
+    const dy=Number(heldArrows.has("ArrowDown"))-Number(heldArrows.has("ArrowUp"));
+    return [dx,dy];
+  }
+  function highlightStroke() {
+    const [dx,dy]=strokeDirection();
+    lightArrow(dx || dy ? moveButtons[4+dx+3*dy] : null);
   }
   function performStroke() {
     clearTimeout(chordTimer);
     chordTimer=null;
-    const dx=Number(heldArrows.has("ArrowRight"))-Number(heldArrows.has("ArrowLeft"));
-    const dy=Number(heldArrows.has("ArrowDown"))-Number(heldArrows.has("ArrowUp"));
+    const [dx,dy]=strokeDirection();
     if (dx || dy) steer(dx,dy);
   }
   function arrowStroke(key,repeat) {
     if (repeat && !heldArrows.has(key)) return;
     heldArrows.add(key);
+    highlightStroke();
     if (repeat || heldArrows.size>1) performStroke();
     else chordTimer=setTimeout(performStroke,55);
   }
@@ -19814,6 +19829,8 @@
     if (!heldArrows.has(e.key)) return;
     if (chordTimer!==null) performStroke();
     heldArrows.delete(e.key);
+    if (heldArrows.size) highlightStroke();
+    else arrowFade=setTimeout(()=>lightArrow(null),100);
   });
   backButton.addEventListener("click", () => stepBack());
   stepButton.addEventListener("click", () => stepForward());
@@ -19837,7 +19854,7 @@
       return;
     }
 
-    if (steering && canSteer() && !document.querySelector("dialog[open]") && /^Arrow(Left|Right|Up|Down)$/.test(event.key)) {
+    if (steering && canSteer() && !document.querySelector("dialog[open]:not(#romb-level-table)") && /^Arrow(Left|Right|Up|Down)$/.test(event.key)) {
       event.preventDefault();
       arrowStroke(event.key,event.repeat);
     } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
