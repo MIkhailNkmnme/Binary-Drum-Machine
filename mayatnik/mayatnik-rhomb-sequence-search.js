@@ -495,6 +495,8 @@
         if (popup && !popup.closed) { popup.focus(); return; }
         if (fallback.open) { fallback.close(); return; }
         menu.open = true;
+        // Opening a new browser window can force the board out of fullscreen.
+        if (root.classList.contains("romb-zen")) { fallback.show(); return; }
         const child = window.open("", "_blank", "popup,resizable=yes,scrollbars=yes,width=960,height=720");
         if (!child) { fallback.show(); return; }
         popup = child;

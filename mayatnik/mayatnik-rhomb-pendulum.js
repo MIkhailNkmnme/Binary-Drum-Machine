@@ -15407,7 +15407,7 @@
     button.setAttribute("aria-label",label);
     button.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight");
     root.append(container);
-    const tab = {button,name,position:null};
+    const tab = {button,container,name,position:null};
     try {
       const saved = parseFloat(localStorage.getItem(key));
       if (Number.isFinite(saved)) tab.position = clamp(saved,0,1);
@@ -19173,7 +19173,8 @@
       }
     }
 
-    place(board, byId("romb-view-group"));
+    // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
+    place(board, byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
@@ -19858,7 +19859,7 @@
       leaveBook();
       phaseExportOpen=false;
       phaseCycleEnabled = false;
-      if (zen) leaveZen?.();
+      if (zen && !reducedZoomButton.classList.contains("romb-top-tab")) leaveZen?.();
       if (fieldWave?.values) {
         showWaveOriginal = true;
         samplePhaseFactor = Math.max(2, samplePhaseFactor);
