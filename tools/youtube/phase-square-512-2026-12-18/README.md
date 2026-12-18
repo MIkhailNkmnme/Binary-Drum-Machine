@@ -2,8 +2,8 @@
 
 | Фильм | Смотреть | Скачать без потерь | Снимок № 6 |
 | --- | --- | --- | --- |
-| Бирюза и золото · 4 фазы | [@MikhailNikname](https://www.youtube.com/@MikhailNikname) | [MOV · 309 МБ](https://media.1001100.online/pages-media/c3f273aee4353c7f21147a01a7629695189e197721b793bde81b760fe86a1701/Zerkalius-N512-4-Salut-4K.mov) | [4K](full-4.png) |
-| Фиолетовый и розовый · 16 фаз | [@BinaryDrumMachineZerkalius](https://www.youtube.com/@BinaryDrumMachineZerkalius) | [MOV · 338 МБ](https://media.1001100.online/pages-media/a9c93aa9877fdbd9119bb09adb2136bca41d1297981d4aa1808637ee8795f4e7/Zerkalius-N512-16-Salut-4K.mov) | [4K](full-16.png) |
+| Бирюза и золото · 4 фазы | [@MikhailNikname](https://youtu.be/SZGrRKL9s7A) | [MOV · 309 МБ](https://media.1001100.online/pages-media/c3f273aee4353c7f21147a01a7629695189e197721b793bde81b760fe86a1701/Zerkalius-N512-4-Salut-4K.mov) | [4K](full-4.png) |
+| Фиолетовый и розовый · 16 фаз | [@BinaryDrumMachineZerkalius](https://youtu.be/yNWHceo3QoY) | [MOV · 338 МБ](https://media.1001100.online/pages-media/a9c93aa9877fdbd9119bb09adb2136bca41d1297981d4aa1808637ee8795f4e7/Zerkalius-N512-16-Salut-4K.mov) | [4K](full-16.png) |
 
 [Квадрат в конструкторе](https://1001100.online/issledovanie/romb-down-256/n512/?assembly=fold-square&shot=6&cut=8&flips=9&swap=1&phases=1&levels=4&sides=15&lines=0) · [Настройки звука](https://1001100.online/issledovanie/salut/?play=1&meetingsOn=1&meetingsLevel=100&bouncesOn=1&bouncesLevel=100&collision=cancel&interval=10&lattice=0&centered=1&previousLattice=1&zeroColor=121b26&one=6e9185&speed=32&axis=1)
 
@@ -43,4 +43,4 @@
 
 Оба фильма длятся 51,2 секунды. Каждый содержит 256 снимков при 5 снимках/с. Скрипт создаёт по два файла на фильм. В MOV с суффиксом RGB видеопоток без сжатия, RGB24. Размер каждого такого файла 6 384 852 284 байта. В мастер-файлах для скачивания и YouTube те же кадры упакованы в PNG без потерь. Везде одинаковое стерео PCM 24 бита, 48 кГц. Метаданные получены через ffprobe. Просмотр и прослушивание оставлены автору.
 
-[Файл 4 фаз](master-4.json) · [Файл 16 фаз](master-16.json)
+[Файл 4 фаз](master-4.json) · [Файл 16 фаз](master-16.json) · [YouTube 4](youtube-4.json) · [YouTube 16](youtube-16.json)
