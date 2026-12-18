@@ -1421,7 +1421,7 @@
     selectedAssembly = !inline && !hubScene && !hubFour && (!variantPane || ringComparisonPane) && assemblyButtons.some(([id, button]) =>
       button && id === assembly && (id !== "four" || fourPendulums)) ? assembly : "";
     // Older side scenes always omitted the even steps. Keep their original timing.
-    sideFrameMode = draftTwo && ["all", "pair", "triple", "even", "odd"].includes(saved.sideFrameMode)
+    sideFrameMode = draftTwo && ["all", "pair", "triple", "five", "even", "odd"].includes(saved.sideFrameMode)
       ? saved.sideFrameMode : draftTwo && assembly !== "sides" ? "all" : "odd";
     showAssemblyOnly = saved.showAssemblyOnly === true;
     sideAssemblyLayout = sideEditor ? "free" :
@@ -3876,18 +3876,20 @@
   // field, independently of the display step and the last frame on screen.
   const sideHistory = new WeakMap();
   function sideDepth() {
-    return selectedAssembly !== "sides" ? 0 : sideFrameMode === "triple" ? 2 : sideFrameMode === "pair" ? 1 : 0;
+    if (selectedAssembly !== "sides") return 0;
+    return sideFrameMode === "five" ? 4 : sideFrameMode === "triple" ? 2 : sideFrameMode === "pair" ? 1 : 0;
   }
   function sideBefore(age = 1) {
     const prior = field && sideHistory.get(field);
     if (prior?.at !== frame) return null;
-    return age === 1 ? prior : prior.earlier ?? null;
+    return age === 1 ? prior : prior.older?.[age-2] ?? null;
   }
   function sideLookback(target) {
     const depth = Math.min(sideDepth(), Math.max(0,target-1));
     if (!depth || (frame === target && sideBefore(depth))) return 0;
-    // One forward step can reuse the current field and its previous pass.
-    if (depth === 2 && target === frame+1 && sideBefore()) return 1;
+    // A short advance reuses consecutive passes already in the window.
+    const steps = target-frame;
+    if (steps>0 && steps<depth && sideBefore(depth-steps)) return steps;
     return depth;
   }
   // Each pass sees the current lower tips as one base. Row k has one fewer
@@ -3924,12 +3926,14 @@
   function advancePass(keepSide = true) {
     if (keepSide && sideDepth() && frame > 0) {
       const old = sideBefore();
-      // Rotate at most two buffers. Never retain the entire chain of past fields.
-      const earlier = sideDepth() === 2 && old ? {bits:old.bits,sources:old.sources} : null;
-      const spare = earlier ? old.earlier : old;
+      // Keep the most recent passes and recycle the oldest bit plane.
+      // Each entry owns only one plane, never a reference to the whole history.
+      const older = old ? [{bits:old.bits,sources:old.sources},...(old.older ?? [])] : [];
+      const limit = sideDepth()-1, spare = older[limit];
+      if (older.length > limit) older.length = limit;
       const bits = spare?.bits.length === field.val.length ? spare.bits : new Int8Array(field.val.length);
       bits.set(field.val);
-      sideHistory.set(field,{at:frame+1,bits,sources:sideAssemblySources(),...(earlier ? {earlier} : {})});
+      sideHistory.set(field,{at:frame+1,bits,sources:sideAssemblySources(),...(older.length ? {older} : {})});
     } else sideHistory.delete(field);
     initialApexSeeds = options.apexPaint && !apexWave ? new Set() : null;
     try {
@@ -7705,7 +7709,7 @@
     const h = rhombRows(), w = 2 * Math.floor((h - 1) / 2) + 1;
     const layout = sideEditor.capture() ?? sidePairs(w,h);
     const depth = sideDepth();
-    const slots = layout.map((_,i) => i).filter(i => i%4 < count && i < 4*(depth+1));
+    const slots = layout.map((_,i) => i).filter(i => i%4 < count && i%20 < 4*(depth+1));
     const points = slots.map(i => layout[i]);
     const motions = sideEditor.captureMotions();
     // Reserve the entire path so the phase origins don't move between frames.
@@ -7713,7 +7717,8 @@
       const m = motions?.[slots[i]];
       const moving = m && m.mode !== "stop" && m.mode !== "shift";
       const dx = moving ? m.x : 0, dy = moving ? m.y : 0;
-      return [x + Math.min(0,dx), y + Math.min(0,dy), x + (flip&4?h:w) + Math.max(0,dx), y + (flip&4?w:h) + Math.max(0,dy)];
+      const [left,top,right,bottom]=sideTileBox(points[i],slots[i]>=20,w,h);
+      return [left+Math.min(0,dx),top+Math.min(0,dy),right+Math.max(0,dx),bottom+Math.max(0,dy)];
     });
     const missing = depth + 1 - layout.length/4;
     if (missing > 0) {
@@ -9766,11 +9771,26 @@
     }
   }
 
+  function sideTileBox([x,y,flip=0,code],second,width,height) {
+    const box=[x,y,x+(flip&4?height:width),y+(flip&4?width:height)];
+    if (code) {
+      const cut=window.MayatnikRhombFreePhases.sideCut(code,second,flip,width,height);
+      box[cut.axis+(cut.low ? 2 : 0)]=box[cut.axis]+cut.limit;
+    }
+    return box;
+  }
+
   function freeSidePlacement(sources, positions, normalize) {
     const height = rhombRows(), radius = Math.floor((height-1)/2), width = 2*radius+1;
-    const current = (positions ?? sidePairs(width,height)).slice(0,2*sources.length);
+    const layout=positions ?? sidePairs(width,height);
+    const split=layout.length===40;
+    function group(start,count) {
+      const first=layout.slice(start,start+count);
+      return split ? first.concat(layout.slice(20+start,20+start+count)) : first;
+    }
+    const current = group(0,2*sources.length);
     if (!current.length) return {width,height,tiles:[],areas:[]};
-    const box = ([x,y,flip=0]) => [x,y,x+(flip&4?height:width),y+(flip&4?width:height)];
+    const box = (p,i,list) => sideTileBox(p,split && i>=list.length/2,width,height);
     const areas = current.map(box);
     const history = [];
     let stride = 0;
@@ -9778,7 +9798,7 @@
       const prior = sideBefore(age), start = age*4;
       let previous;
       if (positions?.length > start) {
-        previous = positions.slice(start,start+2*(prior ? prior.sources.length : sources.length));
+        previous = group(start,2*(prior ? prior.sources.length : sources.length));
       } else {
         // Legacy four-slot layouts and the standalone pair player.
         stride = Math.max(...areas.slice(0,current.length).map(a=>a[2])) - Math.min(...current.map(p=>p[0]));
@@ -9789,10 +9809,13 @@
     }
     const minX = Math.min(...areas.map(a=>a[0])), minY = Math.min(...areas.map(a=>a[1]));
     const left = normalize ? minX : 0, top = normalize ? minY : 0;
-    const place = (points, inputs) => points.map(([x,y,flip=0],i) => [
-      x-left+radius, y-top, i%2 ? 1 : -1, inputs[Math.floor(i/2)],
-      {across:!!(flip & 4),mirrored:!!(flip & (flip&4 ? 1 : 2)),turned:false}
-    ]);
+    const place = (points, inputs) => points.map(([x,y,flip=0,code],i) => {
+      const second=split && i>=points.length/2;
+      const slot=second ? i-points.length/2 : i;
+      const cut=code ? window.MayatnikRhombFreePhases.sideCut(code,second,flip,width,height) : null;
+      return [x-left+radius,y-top,slot%2 ? 1 : -1,inputs[Math.floor(slot/2)],
+        {across:!!(flip&4),mirrored:!!(flip & (flip&4 ? 1 : 2)),turned:false,cut}];
+    });
     return {width:Math.max(...areas.map(a=>a[2]))-minX, height:Math.max(...areas.map(a=>a[3]))-minY,
       areas, stride, tiles:place(current,sources), previousTiles:history.flatMap(({previous,prior}) =>
         place(previous,prior.sources).map(tile => [...tile,prior.bits])),
@@ -9863,6 +9886,8 @@
     // turns the source rows run along screen X, with the first row at right for 90°.
     const across = !!transform?.across;
     const reverseRows = transform && transform.mirrored !== transform.turned;
+    const cut=transform?.cut;
+    const cutRows=cut && cut.axis!==Number(across);
     const rows = rhombRows(), {W, H} = field, val = values;
     const emptyMatches = !renderingPhaseSource && activeWaveBlock ? sequenceSearch?.emptyMarks(field, paintFrame()) : null;
     const {origin} = paint;
@@ -9888,6 +9913,7 @@
     for (let v = top; v < bottom; v++) {
       const nearest = Math.floor((v + (across ? sampleX : sampleY) - start) / scale);
       if (nearest < 0 || nearest >= rows) continue;
+      if (cutRows && ((nearest<cut.limit)!==cut.low)) continue;
       const localRow = lines ? lines[nearest] ?? -1 : sampleVisibleRow(nearest, 0, rows, scale, parity);
       if (localRow < 0) continue;
       const sourceRow = reverseRows ? rows - 1 - localRow : localRow;
@@ -9899,6 +9925,7 @@
       for (let u = left; u < right; u++) {
         const offset = Math.floor((u + (across ? sampleY : sampleX) - axis) / scale), distance = Math.abs(offset);
         if (distance > radius) continue;
+        if (cut && !cutRows && ((offset+inset<cut.limit)!==cut.low)) continue;
         const px = across ? v : u, py = across ? u : v;
         const source = point.center + side * distance;
         let column = foldColumns ? MayatnikEdgeFlow.mapColumn(source, W, !routeWrap) : source;
@@ -14245,7 +14272,7 @@
     const [sourceHalf, resultHalf] = diagram.querySelectorAll("g");
     const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
     const name = index => (index + 1) + " из " + sideLabels[index % 4] +
-      (index >= 8 ? " два кадра назад" : index >= 4 ? " предыдущего кадра" : "");
+      [""," предыдущего кадра"," два кадра назад"," три кадра назад"," четыре кадра назад"][Math.floor(index/4)];
     function describe() {
       const index = preview ?? selected, right = index % 2 === 1;
       text(description, count ? name(index) : "");
@@ -14358,13 +14385,14 @@
         ["even", "Чёт", "только на чётных кадрах"],
         ["odd", "Нечёт", "только на нечётных кадрах"],
         ["pair", "Пара", "двух кадров. Каждый ромб можно перемещать отдельно"],
-        ["triple", "Три", "трёх кадров подряд. 1–4 текущий, 5–8 предыдущий, 9–12 два кадра назад"]
+        ["triple", "Три", "трёх кадров подряд. 1–4 текущий, 5–8 предыдущий, 9–12 два кадра назад"],
+        ["five", "Пять", "пяти кадров подряд. 1–4 текущий, 5–8, 9–12, 13–16 и 17–20 предыдущие по порядку"]
       ]) {
         const button = editor.diamond(sideFrames, label, "Показывать достройки " + description, () => {
           if (mode === sideFrameMode || liveRecorder?.active) return;
           sideFrameMode = mode;
           const target = seekTarget ?? frame;
-          if (mode === "triple" && target < 3) seek(3, undefined, true);
+          if (sideDepth() >= 2 && target <= sideDepth()) seek(sideDepth()+1, undefined, true);
           else if (sideLookback(target)) seek(target, undefined, true);
           if (!sideDepth()) sideHistory.delete(field);
           syncEdgeButtons();

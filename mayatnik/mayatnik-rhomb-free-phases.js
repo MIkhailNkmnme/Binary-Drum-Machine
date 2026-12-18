@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.036. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.037. */
 (() => {
   "use strict";
 
@@ -287,6 +287,7 @@
       const [ax,ay]=points[i], [bx,by]=points[j];
       const A=shapes[i].profiles[0], B=shapes[j].profiles[0];
       const first=Math.max(ay,by-1), last=Math.min(ay+A.lo.length,by+B.lo.length+1);
+      if (first>=last || ax>bx+shapes[j].profiles[1].lo.length || bx>ax+shapes[i].profiles[1].lo.length) continue;
       const edges=[], corners=[];
       const clear=(x,y)=>!points.some((_,k)=>k!==i && k!==j && occupied(k,x,y));
       let overlap=false;
@@ -483,10 +484,78 @@
     return {layout,matched:(best.total+best.score)/2,total:best.total};
   }
 
+  // A signed source axis survives later rotations. The first half owns an
+  // odd middle column, so recombining in XOR uses every cell exactly once.
+  function sideCut(code, second, flip, width, height) {
+    if (!code) return null;
+    const axis = Number(Math.abs(code)===2) ^ Number(!!(flip&4));
+    const low = !((code<0) ^ second ^ !!(flip & (1<<axis)));
+    const length = Math.abs(code)===1 ? width : height;
+    const limit = (low !== second ? Math.ceil : Math.floor)(length/2);
+    return {axis,low,limit};
+  }
+
+  // Match the straight cuts first, then score the diagonal contacts of
+  // the resulting pairs. This keeps the outer search at 20 slots or less.
+  function fitTriangles(snapshot, cuts) {
+    const {width,height,triangleField}=snapshot, indices=snapshot.indices.filter(i=>i<20);
+    const join = (flip,base) => flip ^ ((flip&4) ? ((base&1)<<1)|((base&2)>>1) : base);
+    function edge(i,second,reverse) {
+      const code=cuts[i], vertical=Math.abs(code)===1;
+      const base=(code<0 ? (vertical ? 1 : 2) : 0) ^ (reverse ? (vertical ? 2 : 1) : 0);
+      const bits=triangleField(i,base), fixed=Math.ceil((vertical?width:height)/2)-1+Number(second);
+      const line=new Int8Array(vertical ? height : width);
+      for (let k=0;k<line.length;k++) line[k]=vertical ? bits.bitAt(fixed,k) : bits.bitAt(k,fixed);
+      return {slot:i+(second?20:0),base,line,vertical};
+    }
+    const left=indices.map(i=>edge(i,false,false));
+    const right=indices.flatMap(i=>[edge(i,true,false),edge(i,true,true)]);
+    const choices=[];
+    for (const a of left) for (const b of right) {
+      if (a.vertical!==b.vertical) continue;
+      let total=0, matched=0;
+      for (let k=0;k<a.line.length;k++) {
+        if (a.line[k]<0 || b.line[k]<0) continue;
+        total++;
+        if (a.line[k]===b.line[k]) matched++;
+      }
+      choices.push({a,b,total,matched,score:2*matched-total});
+    }
+    choices.sort((a,b)=>b.score-a.score || b.total-a.total);
+    const pairs=new Map(), used=new Set();
+    let matched=0,total=0;
+    for (const item of choices) {
+      if (pairs.has(item.a.slot) || used.has(item.b.slot)) continue;
+      pairs.set(item.a.slot,item);
+      used.add(item.b.slot);
+      matched+=item.matched;
+      total+=item.total;
+    }
+    const fit=fitSideBits({indices,width,height,triangleField(index,flip) {
+      const {a,b}=pairs.get(index), first=join(flip,a.base);
+      const part=sideCut(cuts[index],false,first,width,height);
+      const l=triangleField(index,first), r=triangleField(b.slot-20,join(flip,b.base));
+      return {bitAt(x,y) {
+        const first=((part.axis ? y : x)<part.limit)===part.low;
+        return (first ? l : r).bitAt(x,y);
+      }};
+    }});
+    if (!fit) return null;
+    const layout=fit.layout.flatMap(({slot,flip,x,y})=>{
+      const {a,b}=pairs.get(slot);
+      return [a,b].map(piece=>({slot:piece.slot,flip:join(flip,piece.base),x,y}));
+    });
+    return {layout,matched:matched+fit.matched,total:total+fit.total};
+  }
+
   function validPositions(value, sides=false) {
-    return Array.isArray(value) && (value.length === 4 || (sides && (value.length === 8 || value.length === 12))) && value.every(point => Array.isArray(point) &&
-      (point.length === 2 || point.length === 3 && Number.isInteger(point[2]) && point[2] >= 0 && point[2] <= (sides ? 7 : 3)) &&
-      Number.isSafeInteger(point[0]) && Number.isSafeInteger(point[1]));
+    if (!Array.isArray(value) || !(sides ? [4,8,12,16,20,40] : [4]).includes(value.length)) return false;
+    const split = value.length === 40;
+    return value.every((point,i) => Array.isArray(point) &&
+      Number.isSafeInteger(point[0]) && Number.isSafeInteger(point[1]) &&
+      (split ? point.length === 4 && [-2,-1,1,2].includes(point[3]) && point[3] === value[i%20][3]
+        : point.length === 2 || point.length === 3) &&
+      (point.length === 2 || Number.isInteger(point[2]) && point[2] >= 0 && point[2] <= (sides ? 7 : 3)));
   }
 
 
@@ -679,8 +748,10 @@
     }
     // Keep four slots per frame even when only one source is present.
     const sides = !!options.labels;
-    const coordinates = sides ? [""," предыдущего кадра"," два кадра назад"].flatMap(
+    const labels = sides ? [""," предыдущего кадра"," два кадра назад"," три кадра назад"," четыре кадра назад"].flatMap(
       suffix => options.labels.map(label => label+suffix)) : ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
+    const coordinates = sides ? labels.concat(labels) : labels;
+    let cuts = null;
     let sourceHandle, sourcePosition, sourceDrag, axes, routes, routeBounds, routeArrow, diagramOrder;
     let schemeButton, measureGuide, vertexGuides, measureText, seam, seamPoints, snapLines, vectorLine;
     const edgePoints=[];
@@ -735,7 +806,7 @@
     } else axes=overlay("phase-axes");
     snapLines=overlay("snap-lines");
     const colors = options.colors ?? ["#70ecff","#ffce78","#bd9aff","#ff9898"];
-    for (const color of sides ? colors.concat(colors,colors) : colors) {
+    for (const color of coordinates.map((_,i)=>colors[i%4])) {
       const dots=overlay("edge-points");
       dots.style.fill=color;
       edgePoints.push(dots);
@@ -796,9 +867,45 @@
       return orientation[i]&4 ? [snapshot.height,snapshot.width] : [snapshot.width,snapshot.height];
     }
     function tileShape(i) {
-      if (!(orientation[i]&4) || snapshot.width===snapshot.height) return snapshot.shape;
       const [w,h]=tileSize(i);
-      return [[w/2,0],[w,h/2],[w/2,h],[0,h/2]];
+      if (!cuts) return orientation[i]&4 ? [[w/2,0],[w,h/2],[w/2,h],[0,h/2]] : snapshot.shape;
+      const {axis,low,limit}=sideCut(cuts[i%20],i>=20,orientation[i],snapshot.width,snapshot.height);
+      return axis ? [[0,limit],[w/2,low?0:h],[w,limit]] : [[limit,0],[low?0:w,h/2],[limit,h]];
+    }
+    function tileBox(i,[x,y]) {
+      const [w,h]=tileSize(i), box=[x,y,x+w,y+h];
+      if (cuts) {
+        const {axis,low,limit}=sideCut(cuts[i%20],i>=20,orientation[i],snapshot.width,snapshot.height);
+        box[axis+(low?2:0)]=box[axis]+limit;
+      }
+      return box;
+    }
+    // Row and column spans depend only on the cut and the outer diamond.
+    // They are shared by equal orientations, independently of the bit pattern.
+    function halfOutline(i) {
+      const {width,height}=snapshot, size=tileSize(i);
+      const {axis,low,limit}=sideCut(cuts[i%20],i>=20,orientation[i],width,height);
+      const cache=snapshot.outlines ??= new Map();
+      const key=[size[0],axis,low,limit].join("/");
+      if (cache.has(key)) return cache.get(key);
+      const profiles=[0,1].map(k=>{
+        const lo=new Int32Array(height),hi=new Int32Array(height).fill(-1);
+        for (let q=0;q<size[1-k];q++) {
+          if (axis!==k && ((q<limit)!==low)) continue;
+          const inset=Math.max(0,Math.floor(width/2)-Math.min(q,size[1-k]-1-q));
+          const a=axis===k && !low ? Math.max(inset,limit) : inset;
+          const b=axis===k && low ? Math.min(size[k]-1-inset,limit-1) : size[k]-1-inset;
+          if (a<=b) { lo[q]=a; hi[q]=b; }
+        }
+        return {lo,hi};
+      });
+      const {lo,hi}=profiles[0];
+      const outline={profiles,has:(x,y)=>x>=lo[y] && x<=hi[y]};
+      cache.set(key,outline);
+      return outline;
+    }
+    function pieceNumber(i) {
+      return cuts ? String(i%20+1)+(i<20 ? "Л" : "П") : String(i+1);
     }
     if (!sides && menu) {
       group("Вид фаз","layout","☷",options.layout);
@@ -833,7 +940,9 @@
     });
     let magnet = true, together = false, hand = false;
     const undo = [], redo = [];
-    const snapButton = diamond(flip,"⊙","Привязка к осям, граням и вершинам, включая перевёрнутые треугольники. Alt временно отключает магнит",() => {magnet = !magnet; select(active); schedule();});
+    const snapHelp = sides ? "Привязка к граням, осям, центрам, вершинам и серединам граней"
+      : "Привязка к осям, граням и вершинам, включая перевёрнутые треугольники";
+    const snapButton = diamond(flip,"⊙",snapHelp+". Alt временно отключает магнит",() => {magnet = !magnet; select(active); schedule();});
     // The four slots have six possible undirected links. Bit 6 remembers the open inspector.
     const pairs = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
     let links = 0, showLinks = false;
@@ -873,22 +982,24 @@
       inspector.append(row);
       return {row,button,note};
     });
+    const splitButton = sides && diamond(flip,"◀▶",
+      "Разделить каждый ромб по вертикали на два треугольника. Снимает закрепления и отключает Авто. Повтор собирает ромбы на месте левых частей",toggleSplit);
+    if (splitButton) {
+      splitButton.id="romb-side-split";
+      splitButton.classList.add("small");
+      splitButton.setAttribute("aria-pressed","false");
+    }
     const fixedLines = overlay("fixed-lines");
     const pairLines = overlay("pair-lines");
 
-    // Use the same bit tips and triangle index for dragging and for restored scenes.
+    // Only the phase editor inspects internal bit patterns for magnets.
     function triangleTarget(i,origin,shape) {
       const cache = snapshot.triangleIndexes ??= [];
       if (cache[i]?.flip !== orientation[i]) {
-        const bits = sides ? snapshot.triangleField?.(i,orientation[i])
-          : {W:snapshot.width,H:snapshot.height,bitAt:shape.bitAt};
+        const bits = {W:snapshot.width,H:snapshot.height,bitAt:shape.bitAt};
         cache[i] = {flip:orientation[i], nearest:bits && window.MayatnikRhombAreaFill?.triangleVertexIndex(bits)};
       }
       return {index:i,origin,nearest:cache[i].nearest};
-    }
-    function sideBitTips(width,height) {
-      const mid = Math.floor((height-1)/2) + .5;
-      return [[width/2,.5],[width-.5,mid],[width/2,height-.5],[.5,mid]];
     }
     function currentPairs(points) {
       const {width,height,count} = snapshot;
@@ -905,8 +1016,7 @@
               : phaseContact(shapes[a],shapes[b],points[b],points[a],0)) labels.add("стык");
           for (const [i,j] of [[a,b],[b,a]]) {
             const moving = shapes?.[i], target = shapes?.[j];
-            const hit = triangleSnap(moving?.bitTips ?? sideBitTips(...tileSize(i)),points[i],
-              [triangleTarget(j,points[j],target)],0);
+            const hit = !sides && triangleSnap(moving.bitTips,points[i],[triangleTarget(j,points[j],target)],0);
             if (hit) { labels.add("треугольник"); marks.push(hit.mark); }
             const match = sideSnapMatch(polygons[i],points[i],[fields[j]]);
             if (match?.priority > 1) labels.add(match.label);
@@ -934,8 +1044,8 @@
     }
     function paintLinks(points,project,path,circle) {
       let locked = "", available = "";
-      inspector.hidden = !showLinks;
-      if (showLinks) currentPairs(points).forEach((pair,k) => {
+      inspector.hidden = !showLinks || !!cuts;
+      if (showLinks && !cuts) currentPairs(points).forEach((pair,k) => {
         const {row,button,note} = linkRows[k];
         row.hidden = !pair;
         if (!pair) return;
@@ -1039,7 +1149,11 @@
     function select(index) {
       if (index !== active) motionControls?.sync?.(motions[index] ?? defaultMotion);
       active = index;
-      options.onSelect?.(index);
+      options.onSelect?.(index%20);
+      if (splitButton) {
+        splitButton.setAttribute("aria-pressed",String(!!cuts));
+        linkButton.disabled=!!cuts;
+      }
       viewport.classList.toggle("move-together", together && !hand);
       viewport.classList.toggle("is-panning", hand);
       linkButton.setAttribute("aria-expanded",String(showLinks));
@@ -1179,24 +1293,61 @@
     },{passive:false});
 
     function capture(points = positions) {
-      return points?.map((p,i) => orientation[i] ? [...p,orientation[i]] : [...p]) ?? null;
+      return points?.map((p,i) => cuts ? [p[0],p[1],orientation[i],cuts[i%20]]
+        : orientation[i] ? [p[0],p[1],orientation[i]] : p.slice(0,2)) ?? null;
     }
     function load(value) {
+      cuts = sides && value?.length===40 ? value.slice(0,20).map(p=>p[3]) : null;
       positions = value?.map(point => point.slice(0,2)) ?? null;
       orientation.forEach((_,i) => { orientation[i] = value?.[i]?.[2] ?? 0; });
     }
+    function refreshSlots() {
+      const visible=snapshot.counts.flatMap((length,age)=>Array.from({length},(_,i)=>4*age+i));
+      snapshot.indices=cuts ? visible.concat(visible.map(i=>i+20)) : visible;
+      for (let i=0;i<handles.length;i++) handles[i].hidden=!snapshot.indices.includes(i);
+      if (!snapshot.indices.includes(active)) select(snapshot.indices.includes(active%20) ? active%20 : 0);
+    }
+    function toggleSplit() {
+      if (!snapshot?.count || !positions || drag || sourceDrag || motionDrag) return;
+      remember();
+      if (cuts) {
+        positions=positions.slice(0,20);
+        motions=motions.map((m,i)=>i<20 ? m : null);
+        cuts=null;
+      } else {
+        // Reserve the same slot numbers when changing the frame window later.
+        const counts=Array(5).fill(snapshot.count);
+        ensurePrevious(counts,counts.flatMap((n,k)=>Array.from({length:n},(_,i)=>4*k+i)));
+        cuts=orientation.slice(0,20).map(f=>(f&4 ? 2 : 1)*(f&1 ? -1 : 1));
+        positions=positions.concat(positions.map(p=>p.slice()));
+        orientation.copyWithin(20,0,20);
+        motions=motions.slice(0,20).concat(motions.slice(0,20));
+        links=0;
+        showLinks=false;
+      }
+      refreshSlots();
+      commit();
+    }
     // Expand only missing frames. Switching between modes never loses a
     // hand-built pair or replaces a saved third group.
-    function ensurePrevious() {
+    function ensurePrevious(counts=snapshot.counts,indices=snapshot.indices) {
       if (!snapshot.count) return;
-      for (let start=positions.length; start<snapshot.counts.length*4; start+=4) {
-        if (!snapshot.counts.slice(start/4).some(Boolean)) break;
+      for (let start=positions.length; start<counts.length*4; start+=4) {
+        if (!counts.slice(start/4).some(Boolean)) break;
         const points=shownPositions(), current=points.slice(0,snapshot.count);
-        const used=snapshot.indices.filter(i=>i<start);
+        const used=indices.filter(i=>i<start);
+        // Start a second row for the two oldest groups, without moving the first three.
         const left=Math.min(...used.map(i=>points[i][0]));
         const right=Math.max(...current.map(([x],i)=>x+tileSize(i)[0]));
-        const shift=left-right-(start===8 ? 12 : 0);
-        positions=positions.concat(positions.slice(0,4).map(([x,y])=>[Math.max(-motionLimit,x+shift),y]));
+        let dx=left-right-(start>=8 ? 12 : 0), dy=0;
+        if (start>=12) {
+          const upper=used.filter(i=>i<12), lower=used.filter(i=>i>=12);
+          const bottom=Math.max(...upper.map(i=>points[i][1]+tileSize(i)[1]));
+          dy=bottom+12-Math.min(...current.map(p=>p[1]));
+          dx=lower.length ? Math.min(...lower.map(i=>points[i][0]))-right-12 : 0;
+        }
+        positions=positions.concat(positions.slice(0,4).map(([x,y])=>[
+          between(x+dx,-motionLimit,motionLimit),between(y+dy,-motionLimit,motionLimit)]));
         orientation.copyWithin(start,0,4);
         motions=motions.map((m,i)=>i>=start && i<start+4 ? motions[i-start] : m);
       }
@@ -1219,7 +1370,7 @@
       const key=[at,width,height,...counts].join("/");
       if (lastFit===key) return;
       lastFit=key;
-      const result=fitSideBits(snapshot);
+      const result=cuts ? fitTriangles(snapshot,cuts) : fitSideBits(snapshot);
       if (!result) {
         options.onAuto?.(true,"Нет стыков");
         return;
@@ -1268,7 +1419,7 @@
       sourcePosition = previous.source;
       motions = previous.motions;
       links = previous.links;
-      if (sides) ensurePrevious();
+      if (sides) { refreshSlots(); ensurePrevious(); }
       motionControls?.sync?.(motions[active] ?? defaultMotion);
       centre();
       commit();
@@ -1299,10 +1450,7 @@
     function sideAreas() {
       const {indices,source} = snapshot;
       const points = shownPositions(undefined,true);
-      const areas = indices.map(i => {
-        const [x,y] = points[i], [w,h] = tileSize(i);
-        return [x,y,x+w,y+h];
-      });
+      const areas = indices.map(i => tileBox(i,points[i]));
       if (source && sourcePosition) {
         const [x,y] = sourcePosition;
         areas.push([x,y,x+source.width,y+source.height]);
@@ -1339,8 +1487,31 @@
       const center=tileSize(index).map(n=>n/2), tolerance=Math.min(9*ratio/pixelsPerCell,Math.max(1,width/6));
       const result={point:raw.map(Math.round),lines:[],vertexLinks:[],match:null,mark:null};
       if (!magnet || free) return result;
-      const targets=[], triangleTargets=[], axes=[null,null];
-      const gesture = drag ?? motionDrag, edges = sideEdges(shape);
+      if (cuts) {
+        const targets = indices.filter(i=>i!==index && !drag?.group.has(i))
+          .map(i=>({...geometry(tileShape(i),positionAt(i)),index:i}));
+        targets.push({axes:sideAxisCenter(),index:-1,anchors:[],edges:[]});
+        let joint;
+        const box=tileBox(index,raw), moving=halfOutline(index);
+        for (const {index:i} of targets) {
+          if (i<0) continue;
+          const p=positionAt(i), other=tileBox(i,p);
+          if (box[2]+tolerance<other[0] || box[0]-tolerance>other[2] ||
+              box[3]+tolerance<other[1] || box[1]-tolerance>other[3]) continue;
+          const touch=phaseContact(moving,halfOutline(i),p,raw,joint?.distance ?? tolerance);
+          if (touch && (!joint || touch.distance<joint.distance)) joint={...touch,index:i};
+        }
+        if (joint) {
+          result.point=joint.point;
+          result.match={index:joint.index,label:"стык треугольников"};
+          return result;
+        }
+        result.point=snap(shape,raw,targets,tolerance,true);
+        result.match=sideSnapMatch(shape,result.point,targets);
+        result.mark=result.match?.mark;
+        return result;
+      }
+      const targets=[], axes=[null,null], edges = sideEdges(shape);
       let contact,slant,landmark,edgeSnap;
       function align(p,id,tips) {
         for (let k=0;k<2;k++) {
@@ -1417,7 +1588,6 @@
         if (i===index || drag?.group.has(i)) continue;
         const p=positionAt(i);
         targets.push({...geometry(tileShape(i),p),index:i});
-        if (snapshot.triangleField && gesture) triangleTargets.push(triangleTarget(i,p));
         align(p,i,true);
         alignVertices(p,i);
         alignEdges(p,i);
@@ -1440,17 +1610,11 @@
         alignMotion(base,-motion.y,motion.x,"ось хода");
       }
       const axisPoint=raw.map((v,k)=>Math.round(v+(axes[k]?.d??0)));
-      const bitTips = sideBitTips(...tileSize(index));
-      const triangle = triangleSnap(bitTips, raw, triangleTargets, tolerance);
       if (edgeSnap && edgeSnap.distance < Math.min(contact?.d ?? Infinity, landmark?.d ?? Infinity,
-          triangle?.distance ?? Infinity, slant?.d ?? Infinity) &&
+          slant?.d ?? Infinity) &&
           axes.every(axis=>!axis || edgeSnap.distance < Math.abs(axis.d))) {
         result.point = edgeSnap.point;
         result.match = {index:edgeSnap.index,label:"общая линия граней"};
-      } else if (triangle && triangle.distance <= Math.min(contact?.d ?? Infinity, landmark?.d ?? Infinity)) {
-        result.point = triangle.point;
-        result.mark = triangle.mark;
-        result.match = {index:triangle.index,label:"вершина перевёрнутого треугольника"};
       } else if (landmark && (!contact || (landmark.d<contact.d && !landmark.tip))) {
         result.point=landmark.point;
         result.mark=landmark.mark;
@@ -1608,8 +1772,8 @@
       const {width,height,ratio,cellSize} = snapshot;
       const points = shownPositions();
       for (const [axis,size] of [viewport.clientWidth, viewport.clientHeight].entries()) {
-        const values = snapshot.indices.map(i => points[i][axis]);
-        const ends = snapshot.indices.map(i => points[i][axis] + tileSize(i)[axis]);
+        const values = snapshot.indices.map(i => tileBox(i,points[i])[axis]);
+        const ends = snapshot.indices.map(i => tileBox(i,points[i])[axis+2]);
         if (snapshot.source && sourcePosition) {
           values.push(sourcePosition[axis]);
           ends.push(sourcePosition[axis] + (axis ? snapshot.source.height : snapshot.source.width));
@@ -1631,8 +1795,10 @@
       const points = initialLayout(snapshot);
       if (sides) {
         const span = Math.max(...points.map(([x],i) => x+tileSize(i)[0])) - Math.min(...points.map(([x]) => x));
-        for (let age=1; age*4<positions.length; age++)
-          points.push(...points.slice(0,4).map(([x,y]) => [x-age*span,y]));
+        const rows = Math.max(...points.map(([x,y],i)=>y+tileSize(i)[1])) + 12;
+        for (let age=1; age*4<Math.min(positions.length,20); age++)
+          points.push(...points.slice(0,4).map(([x,y]) => [x-(age%3)*span,y+Math.floor(age/3)*rows]));
+        if (cuts) points.push(...points.map(([x,y])=>[x+24,y]));
         positions = positions.map((p,i) => snapshot.indices.includes(i) ? baseAt(i, overlap ? target : points[i]) : p);
       } else positions = overlap ? positions.map(() => target.slice()) : points;
       centre();
@@ -1644,25 +1810,26 @@
       return handles.map((_,i) => [gap + (i%2)*(width+gap), gap + Math.floor(i/2)*(height+gap)]);
     }
 
-    function placeSideLabels(centers, rx, ry, width, height) {
+    function placeSideLabels(centers, width, height) {
       const halfHeight = 7, gap = 4, occupied = [];
       for (const [i, label] of sideLabels.entries()) {
-        const mark = orientationMarks[orientation[i]], halfWidth = (mark ? 16 : 9) + (i>=9 ? 4 : 0);
-        const caption = String(i+1) + (mark ? " " + mark[0] : "");
+        const mark = orientationMarks[orientation[i]], halfWidth = (mark ? 16 : 9) + (i>=9 ? 4 : 0) + (cuts ? 4 : 0);
+        const caption = pieceNumber(i) + (mark ? " " + mark[0] : "");
         if (label.textContent !== caption) label.textContent = caption;
         label.toggleAttribute("data-reflected", !!mark);
-        const handleLabel = "Переместить ромб из " + coordinates[i] + (mark ? ", " + mark[1] : "");
+        const handleLabel = (cuts ? "Переместить треугольник "+pieceNumber(i)+" из " : "Переместить ромб из ") + coordinates[i] + (mark ? ", " + mark[1] : "");
+        if (handles[i].title !== handleLabel) handles[i].title = handleLabel;
         if (handles[i].getAttribute("aria-label") !== handleLabel) handles[i].setAttribute("aria-label", handleLabel);
         const center = centers[i];
         let spot;
-        if (center && center.x + rx > 0 && center.x - rx < width && center.y + ry > 0 && center.y - ry < height) {
-          const {x,y} = center;
+        if (center && center.x + center.rx > 0 && center.x - center.rx < width && center.y + center.ry > 0 && center.y - center.ry < height) {
+          const {x,y,rx,ry} = center;
           const edgeX = rx + halfWidth + gap, edgeY = ry + halfHeight + gap;
           const candidates = [[x,y-edgeY],[x+edgeX,y],[x-edgeX,y],[x,y+edgeY]];
           spot = candidates.find(([px,py]) => px >= halfWidth && px <= width - halfWidth &&
             py >= halfHeight && py <= height - halfHeight && !occupied.some(([a,b,otherHalfWidth]) =>
               Math.abs(a-px) < halfWidth + otherHalfWidth && Math.abs(b-py) < 2 * halfHeight) &&
-            !centers.some(({x,y}) => {
+            !centers.some(({x,y,rx,ry}) => {
               const dx = Math.max(0, Math.abs(px-x) - halfWidth - 2);
               const dy = Math.max(0, Math.abs(py-y) - halfHeight - 2);
               return dx / rx + dy / ry <= 1;
@@ -1687,20 +1854,22 @@
       }
       const project = ([x,y]) => [x*zoom - originX/ratio, y*zoom - originY/ratio].join(" ");
       const positions = indices.map(i => points[i]), shape = i => tileShape(indices[i]);
-      const [width,height]=tileSize(active);
+      const [x0,y0,x1,y1]=tileBox(active,points[active]);
+      const width=x1-x0,height=y1-y0;
       const segments = [...sideVertexSegments(positions,shape),...sideEdgeSegments(positions,shape)];
       const guides = segments.map(([from,to]) => "M" + project(from) + "L" + project(to)).join("");
       if (vertexGuides.getAttribute("d") !== guides) vertexGuides.setAttribute("d", guides);
-      const [baseX,baseY] = points[active];
+      const baseX=(x0+x1)/2,baseY=(y0+y1)/2;
       const center = ([x,y]) => [(x + width/2)*zoom - originX/ratio, (y + height/2)*zoom - originY/ratio];
-      const [x,y] = center(points[active]), hx = width*zoom/2, hy = height*zoom/2;
+      const [x,y] = center([x0,y0]), hx = width*zoom/2, hy = height*zoom/2;
       const path = "M" + (x-hx) + " " + y + "H" + (x+hx) + "M" + x + " " + (y-hy) + "V" + (y+hy);
-      const lines = ["Ромб " + (active+1) + " · " + width + " × " + height + " кл."];
+      const lines = [(cuts ? "Треугольник " : "Ромб ") + pieceNumber(active) + " · " + width + " × " + height + " кл."];
       const signed = value => (value > 0 ? "+" + value : String(value)).padStart(8);
       for (const i of indices) {
         if (i === active) continue;
-        const [otherX,otherY] = points[i];
-        lines.push((active+1) + "→" + (i+1) + "  ΔX" + signed(otherX-baseX) + "  ΔY" + signed(otherY-baseY));
+        const [l,t,r,b] = tileBox(i,points[i]);
+        const otherX=(l+r)/2,otherY=(t+b)/2;
+        lines.push(pieceNumber(active) + "→" + pieceNumber(i) + "  ΔX" + signed(otherX-baseX) + "  ΔY" + signed(otherY-baseY));
       }
       const text = lines.join("\n");
       if (measureText.textContent !== text) measureText.textContent = text;
@@ -1755,6 +1924,9 @@
             const length=Math.hypot(a[0]-b[0],a[1]-b[1])*zoom;
             if (length>=6) marks+=circle(...project([x+(a[0]+b[0])/2,y+(a[1]+b[1])/2]),Math.min(2.5,length/4));
           }
+        } else if (cuts && snapshot.indices.includes(i)) {
+          for (const [a,b] of geometry(tileShape(i),points[i]).edges)
+            marks+=circle(...project([(a[0]+b[0])/2,(a[1]+b[1])/2]),2.5);
         } else if (snapshot.indices.includes(i)) {
           const [x,y]=center(points[i]), r=Math.min(2.5,width*zoom/10);
           for (const u of [-1,1]) for (const v of [-1,1])
@@ -1771,9 +1943,10 @@
         if (px>=-zoom && px<=w+zoom && py>=-zoom && py<=h+zoom)
           edges+="M"+px+" "+py+(tx===x ? "v" : "h")+zoom;
       }
-      if (sides) sideSeams(snapshot.indices.map(i => layout[i]),width,height,-Infinity,Infinity,segment,
+      if (!sides) phaseSeams(shapes,layout,segment,mark);
+      else if (cuts) phaseSeams(snapshot.indices.map(halfOutline),snapshot.indices.map(i=>layout[i]),segment,mark);
+      else sideSeams(snapshot.indices.map(i => layout[i]),width,height,-Infinity,Infinity,segment,
         snapshot.indices.map(i => orientation[i]));
-      else phaseSeams(shapes,layout,segment,mark);
       markers.paint(mark);
       paintLinks(points,project,path,circle);
       path(seam,edges); path(seamPoints,dots);
@@ -1821,7 +1994,7 @@
       root.toggleAttribute("data-side-skipped", snapshot.showTiles === false);
       diagramOrder.hidden = !schematic || !count;
       if (schematic && count) {
-        const order = "Порядок " + snapshot.indices.map(i => i+1).join("→") +
+        const order = "Порядок " + snapshot.indices.map(pieceNumber).join("→") +
           (odd ? " · нечётный шаг" : " · чётный шаг");
         if (diagramOrder.textContent !== order) diagramOrder.textContent = order;
       }
@@ -1864,9 +2037,9 @@
       if (!w || !h) return;
       constrainDesk?.();
       const points = shownPositions(undefined,true);
-      const [x,y] = points[active];
+      const [x,y,right,bottom]=tileBox(active,points[active]);
       const scaleLabel = pixelsPerCell < snapshot.cellSize ? " · обзор " + Math.round(100 * pixelsPerCell / snapshot.cellSize) + "%" : "";
-      const [activeW,activeH]=tileSize(active);
+      const activeW=right-x,activeH=bottom-y;
       const position = "X " + x + "  Y " + y + " · " + activeW + " × " + activeH + scaleLabel;
       const badge = orientationMarks[orientation[active]];
       const line = sides ? (badge?.[0] ?? " ")+" X"+String(x).padStart(7)+" Y"+String(y).padStart(7)+" "+activeW+"×"+activeH
@@ -1893,8 +2066,8 @@
         axes.toggleAttribute("data-snap-y", !!match && dragY + height / 2 === axisY);
         snapNote.hidden = !match;
         if (match) {
-          const target = match.index < 0 ? "поле" : match.index===active ? "ход" : "№" + (match.index + 1);
-          const text = "№" + (active + 1) + " ↔ " + target + " · " + match.label;
+          const target = match.index < 0 ? "поле" : match.index===active ? "ход" : "№" + pieceNumber(match.index);
+          const text = "№" + pieceNumber(active) + " ↔ " + target + " · " + match.label;
           if (snapNote.textContent !== text) snapNote.textContent = text;
         }
         for (const [index,handle] of handles.entries()) {
@@ -1911,19 +2084,27 @@
         handle.style.left = left + "px";
         handle.style.top = top + "px";
         const [tileW,tileH]=tileSize(i);
-        if (sides && handle.dataset.orientation!==String(orientation[i])) {
+        const stateKey=cuts ? orientation[i]+"/"+cuts[i%20]+"/"+width+"/"+height : String(orientation[i]);
+        if (sides && handle.dataset.orientation!==stateKey) {
           const state=orientation[i], sx=state&1?-1:1, sy=state&2?-1:1;
           const matrix=state&4?[0,sy,sx,0]:[sx,0,0,sy];
           handle.firstElementChild.firstElementChild.setAttribute("transform",
             "matrix("+[...matrix,sx<0?100:0,sy<0?100:0].join(" ")+")");
-          handle.dataset.orientation=String(state);
+          const polygon=tileShape(i).map(([x,y])=>[100*x/tileW,100*y/tileH]);
+          handle.style.clipPath=cuts ? "polygon("+polygon.map(([x,y])=>x+"% "+y+"%").join(",")+")" : "";
+          handle.firstElementChild.lastElementChild.setAttribute("points",polygon.map(p=>p.join(",")).join(" "));
+          handle.dataset.orientation=stateKey;
         }
         handle.style.width = tileW * zoom + "px";
         handle.style.height = tileH * zoom + "px";
-        if (sides && snapshot.indices.includes(i)) centers[i] = {x:left+tileW*zoom/2, y:top+tileH*zoom/2};
+        if (sides && snapshot.indices.includes(i)) {
+          const [x0,y0,x1,y1]=tileBox(i,[0,0]);
+          centers[i]={x:left+(x0+x1)*zoom/2,y:top+(y0+y1)*zoom/2,rx:(x1-x0)*zoom/2,ry:(y1-y0)*zoom/2};
+        }
       }
       if (sides) {
-        if (!snapshot.playing) placeSideLabels(centers, width*zoom/2, height*zoom/2, w, h);
+        root.toggleAttribute("data-side-split",!!cuts);
+        if (!snapshot.playing) placeSideLabels(centers, w, h);
         const showGrid = zoom >= 5;
         axes.toggleAttribute("data-bit-grid", showGrid);
         if (showGrid) {
@@ -2110,7 +2291,7 @@
           const half = event.clientX < rect.left + rect.width / 2 ? "left" : "right";
           if (handle.dataset.hoverHalf === half) return;
           handle.dataset.hoverHalf = half;
-          options.onHover?.(index);
+          options.onHover?.(index%20);
         };
         handle.addEventListener("pointerenter", markHalf);
         handle.addEventListener("pointermove", markHalf);
@@ -2294,7 +2475,7 @@
         const resize = snapshot && previousScale !== cellSize / value.ratio;
         const count = value.count ?? handles.length;
         const counts = sides && count && value.counts ? value.counts : [count];
-        const indices = counts.flatMap((length,age) => Array.from({length},(_,i) => 4*age+i));
+        const indices = sides ? snapshot?.indices ?? [] : Array.from({length:count},(_,i)=>i);
         const previousChanged = snapshot && snapshot.counts.some((n,i) => counts[i] !== n);
         const reframe = !snapshot || snapshot.counts.length !== counts.length || snapshot.count !== count || snapshot.ratio !== value.ratio ||
           snapshot.width !== value.width || snapshot.height !== value.height;
@@ -2307,8 +2488,7 @@
         }
         if (sides) pixelsPerCell = cellSize;
         if (sides && (reframe || resize || previousChanged)) {
-          for (let i = 0; i < handles.length; i++) handles[i].hidden = !indices.includes(i);
-          if (!indices.includes(active)) select(0);
+          refreshSlots();
           positions ??= initialLayout(snapshot);
           ensurePrevious();
         }
@@ -2382,5 +2562,5 @@
     };
   }
 
-  window.MayatnikRhombFreePhases = {mount, validPositions, diamond, seamMarkers};
+  window.MayatnikRhombFreePhases = {mount, validPositions, diamond, seamMarkers, sideCut};
 })();

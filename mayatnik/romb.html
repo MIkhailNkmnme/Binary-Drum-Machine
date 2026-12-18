@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=021"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=036"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=037"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -93,7 +93,7 @@
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
   <script defer src="rhomb-field-stack.js?v=605"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=610"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=611"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -549,10 +549,18 @@
     .romb-fractal-group { --romb-group-color: #78d9c7; }
     #romb-side-frames[hidden] { display:none!important; }
     #romb-side-frames { --diamond-heading:15px; }
+    .romb-side-command-grid > #romb-side-split { grid-area:5/3/7/5; font:12px/1 system-ui; }
+    #romb-free-sides[data-side-split] .romb-side-rhomb-number { width:max-content; padding:0 3px; white-space:nowrap; }
+    #romb-free-sides[data-side-split] .romb-free-phase-handle svg > g { visibility:hidden; display:none; }
+    #romb-free-sides[data-side-split] .romb-free-phase-handle svg > polygon { stroke-width:2px; }
+    #romb-free-sides[data-side-split][data-side-schematic] .romb-free-phase-handle svg > polygon {
+      fill:var(--side-color); fill-opacity:.14;
+    }
     #romb-side-frames > #romb-side-frames-triple { grid-area:5/1/7/3; }
-    #romb-side-frames > #romb-side-auto { grid-area:5/3/7/5; }
+    #romb-side-frames > #romb-side-frames-five { grid-area:5/3/7/5; }
+    #romb-side-frames > #romb-side-auto { grid-area:6/2/8/4; }
     #romb-side-matches {
-      grid-area:7/1/8/-1; justify-self:center; white-space:nowrap;
+      grid-area:8/1/9/-1; justify-self:center; white-space:nowrap;
       font:11px/20px monospace; color:#70f4ed;
     }
     #romb-side-frames::before {
