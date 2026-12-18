@@ -38,7 +38,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
     const url=new URL(await page.locator("#phases").getAttribute("href"));
     if(base.includes("127.0.0.1"))await page.goto(new URL(url.pathname+url.hash,base).href);
     else await click("#phases");
-    const handles=page.locator("#romb-wave-phase-list .romb-free-phase-handle");
+    const handles=page.locator('#romb-free-phases .romb-free-phase-handle[data-phase-level="2"]:visible');
     const first=handles.first();
     await first.waitFor({timeout:65000});
     await page.waitForTimeout(650);

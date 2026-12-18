@@ -109,8 +109,8 @@ async function init(){
   const code=url.hash.slice(6).replaceAll("-","+").replaceAll("_","/");
   const scene=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(code),s=>s.charCodeAt(0))));
   $("scene").href=url.href;
-  Object.assign(scene.settings,{allowReducedZoom:true,halfPhaseLayout:"free",phaseEditing:true,samplePhaseFactor:2});
-  scene.scrollTop=1600;
+  Object.assign(scene.settings,{allowReducedZoom:true,halfPhaseLayout:"free",phaseEditing:true,waveLevels:3,samplePhaseFactor:2});
+  scene.scrollTop=0;
   url.hash="romb="+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(scene))))
     .replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
   $("phases").href=url.href;

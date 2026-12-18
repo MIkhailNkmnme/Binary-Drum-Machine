@@ -1489,9 +1489,10 @@
         muted.fill(0);
       }
       const tree=value.treeMask;
-      if (tree && positions && !compactTree && oldTreeLayout(positions,value.width,value.height)) compactTree=true;
+      if (tree && !value.waveTree && positions && !compactTree && oldTreeLayout(positions,value.width,value.height)) compactTree=true;
       root.toggleAttribute("data-phase-tree",!!tree);
-      grid.title=tree ? "Плотно собрать фазы вокруг оригинала · зазор около 2 пикселей" : "Отцепить и разложить фазы сеткой";
+      root.toggleAttribute("data-wave-tree",!!value.waveTree);
+      grid.title=value.waveTree ? "Разложить фазы по углам с зазором в 1 пиксель" : tree ? "Плотно собрать фазы вокруг оригинала · зазор около 2 пикселей" : "Отцепить и разложить фазы сеткой";
       grid.setAttribute("aria-label",grid.title);
       const factor=Math.sqrt(count), choices=[];
       for (const [i,handle] of handles.entries()) {
@@ -1671,7 +1672,7 @@
       commit();
     }
     function diamondBox(i,p) {
-      if (!snapshot.treeMask) return tileBox(i,p);
+      if (!snapshot.treeMask || snapshot.waveTree) return tileBox(i,p);
       const {centers,radii}=snapshot.envelope??=treeEnvelope();
       const [cx,cy]=orientation[i]&4 ? [centers[i][1],centers[i][0]] : centers[i];
       const r=radii[Math.log2(snapshot.tiles[i].factor)];
@@ -1949,6 +1950,27 @@
     function placePhase(raw,index,free,all) {
       const result={point:raw.map(Math.round),lines:[],mark:null};
       if (!magnet || free) return result;
+      if (snapshot.waveTree) {
+        // A rectangular phase can have an entirely empty edge. Snap the
+        // rectangle, not the first nonempty bit, and leave one cell clear.
+        if (all) return result;
+        const box=tileBox(index,result.point);
+        const nearest=[Infinity,Infinity];
+        const tolerance=Math.min(4,Math.floor(5*snapshot.ratio/pixelsPerCell));
+        for (const i of snapshot.indices) {
+          if (drag.group.has(i)) continue;
+          const other=tileBox(i,positions[i]);
+          for (const k of [0,1]) {
+            const j=1-k;
+            if (box[j]>other[j+2]+1 || other[j]>box[j+2]+1) continue;
+            for (const d of [other[k]-1-box[k+2],other[k+2]+1-box[k]]) {
+              if (Math.abs(d)<=tolerance && Math.abs(d)<Math.abs(nearest[k])) nearest[k]=d;
+            }
+          }
+        }
+        for (const k of [0,1]) if (Number.isFinite(nearest[k])) result.point[k]+=nearest[k];
+        return result;
+      }
       const shapes=phaseShapes(), moving=shapes[index], axes=[null,null], targets=[], triangleTargets=[];
       const zoom=pixelsPerCell/snapshot.ratio;
       const tolerance=Math.min(9/zoom,Math.max(1,Math.min(snapshot.width,snapshot.height)/6));
@@ -2126,7 +2148,44 @@
       const r=Math.max(1,...radii.map((size,i)=>size*2**i));
       return {centers,radii:radii.map((size,i)=>size||Math.ceil(r/2**i))};
     }
+    // Phase path bits are little-endian. Each corner contains the four
+    // descendants of the previous level. Use real widths for odd sources.
+    function waveTreeLayout() {
+      const {tiles,width,height,treeMask}=snapshot, points=[[0,0]];
+      const group=(f,x,y)=>{
+        const n=f/2, base=(f*f-1)/3, at=(a,b)=>base+(y+2*b)*f+x+2*a;
+        const rowHeights=Array.from({length:n},(_,b)=>tiles[at(0,b)].height);
+        const h=rowHeights.reduce((s,v)=>s+v,0)+n-1;
+        return {f,h,place(edge,top) {
+          for (let b=0;b<n;b++) {
+            let u=edge;
+            for (let a=0;a<n;a++) {
+              const i=at(a,b), w=tiles[i].width;
+              points[i]=[x ? u : u-w,top];
+              u+=(x ? 1 : -1)*(w+1);
+            }
+            top+=rowHeights[b]+1;
+          }
+        }};
+      };
+      for (const x of [0,1]) for (const y of [0,1]) {
+        const groups=[2,4,8].map(f=>group(f,x,y));
+        const visible=groups.filter(g=>treeMask&g.f);
+        // Anchor each stack to a corner. If it exceeds half of the centre,
+        // extend it outwards so opposite stacks never meet.
+        const span=visible.reduce((s,g)=>s+g.h+1,-1);
+        const split=Math.floor(height/2);
+        let v=y ? Math.max(split+1,height-span) : Math.min(split,span);
+        for (const g of [...visible.reverse(),...groups.filter(g=>!(treeMask&g.f))]) {
+          g.place(x ? width+1 : -1,y ? v : v-g.h);
+          v+=(y ? 1 : -1)*(g.h+1);
+        }
+      }
+      return points;
+    }
+
     function treeLayout() {
+      if (snapshot.waveTree) return waveTreeLayout();
       const {centers,radii}=snapshot.envelope??=treeEnvelope(),[rootR,half,quarter,eighth]=radii;
       const points=[], [x0,y0]=centers[0];
       const span=Math.max(80,Math.min(viewport.clientWidth-100,viewport.clientHeight-86));
@@ -2658,7 +2717,7 @@
         surface.style.setProperty("--romb-free-grid-size", gridSize + "px");
         surface.style.backgroundPosition = (-originX / ratio % gridSize) + "px " + (-originY / ratio % gridSize) + "px";
       }
-      if (!snapshot.playing && (!snapshot.treeMask || drag)) paintInteraction(points,zoom,originX/ratio,originY/ratio,w,h);
+      if (!snapshot.playing && !snapshot.waveTree && (!snapshot.treeMask || drag)) paintInteraction(points,zoom,originX/ratio,originY/ratio,w,h);
       if (options.onFieldView) {
         const rect = viewport.getBoundingClientRect();
         const areas = sides ? sideAreas() : snapshot.indices.map(i=>diamondBox(i,points[i]));
