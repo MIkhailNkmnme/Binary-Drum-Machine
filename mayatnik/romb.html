@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=021"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=037"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=038"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -93,7 +93,7 @@
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
   <script defer src="rhomb-field-stack.js?v=605"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=611"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=612"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -559,8 +559,13 @@
     #romb-side-frames > #romb-side-frames-triple { grid-area:5/1/7/3; }
     #romb-side-frames > #romb-side-frames-five { grid-area:5/3/7/5; }
     #romb-side-frames > #romb-side-auto { grid-area:6/2/8/4; }
+    #romb-side-frames > #romb-side-equals { grid-area:7/1/9/3; }
+    #romb-side-equal-count {
+      grid-area:7/3/9/5; place-self:end center; padding-bottom:5px;
+      font:600 12px/18px monospace; color:#45ffe1; white-space:nowrap;
+    }
     #romb-side-matches {
-      grid-area:8/1/9/-1; justify-self:center; white-space:nowrap;
+      grid-area:9/1/10/-1; justify-self:center; white-space:nowrap;
       font:11px/20px monospace; color:#70f4ed;
     }
     #romb-side-frames::before {
@@ -2363,6 +2368,20 @@
       text-align:center; font:11px/14px monospace; pointer-events:none;
     }
     .romb-side-rhomb-number[data-reflected] { width:32px; }
+    #romb-free-sides .romb-free-phase-handle[data-side-compared] svg > polygon {
+      stroke:var(--equal-color);
+    }
+    #romb-free-sides .romb-free-phase-handle[data-side-equal] svg { opacity:1; }
+    #romb-free-sides .romb-free-phase-handle[data-side-equal] svg > polygon {
+      stroke-width:4px; filter:drop-shadow(0 0 1px #00131b);
+    }
+    #romb-free-sides .romb-side-rhomb-number[data-side-compared] {
+      width:max-content; height:16px; padding:0 4px; font:600 11px/16px monospace;
+      color:var(--equal-color); background:#081722; white-space:nowrap; outline:1px solid #07151e;
+    }
+    #romb-free-sides .romb-side-rhomb-number[data-side-equal] {
+      color:#07151e; background:var(--equal-color); font-weight:700;
+    }
     .romb-zen #romb-board[data-assembly-stack] { overflow:auto; }
     .romb-zen #romb-board[data-assembly-stack] #romb-comparison { max-height: 36dvh; }
     .romb-side-phases .romb-samples { overflow: visible; }

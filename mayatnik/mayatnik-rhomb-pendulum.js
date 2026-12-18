@@ -53,6 +53,8 @@
   const assemblyOnlyButton = byId("romb-assembly-only");
   const sideFrames = draftTwo ? byId("romb-side-frames") : null;
   let sideFrameMode = draftTwo ? "all" : "odd";
+  let sideEquals = null, sideEqualsButton, sideEqualsCount;
+  const showSideEquals = () => sideEquals ?? (sideFrameMode === "five");
   const sideGroupsButton = draftTwo ? byId("romb-side-all-groups") : null;
   const workspace = draftTwo ? byId("romb-workspace") : null;
   const workspaceName = byId("romb-workspace-name"), mainGroupsButton = byId("romb-main-groups");
@@ -1428,6 +1430,7 @@
       sideLayouts.includes(saved.sideAssemblyLayout) ? saved.sideAssemblyLayout : "column";
     showSideSource = false;
     sideRecolor = saved.sideRecolor === true;
+    sideEquals = typeof saved.sideEquals === "boolean" ? saved.sideEquals : null;
     freeSideBlend = ["xor","and","xnor"].includes(saved.freeSideBlend) ? saved.freeSideBlend : "xor";
     if (sideEditor) {
       const points = saved.freeSidePositions;
@@ -1692,7 +1695,7 @@
       ...(draftTwo && mainTab ? {fieldUnfold:{...fieldUnfold}, rowFill, boardVisibility, boardPrevious, trimColumns, trimCount, columnParity, columnAction} : {}),
       fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
-      ...(draftTwo ? {sideFrameMode} : {}),
+      ...(draftTwo ? {sideFrameMode,sideEquals:sideEquals ?? undefined} : {}),
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
       ...(sideEditor ? {freeSideBlend, sideRecolor, freeSidePositions:sideEditor.capture(),
         freeSideSourcePosition:sideEditor.captureSource(), freeSideMotions:sideEditor.captureMotions(),
@@ -2846,6 +2849,7 @@
       }
       if (sideFrames) {
         sideFrames.hidden = selectedAssembly !== "sides";
+        sideEqualsButton?.setAttribute("aria-pressed",String(showSideEquals()));
         for (const button of sideFrames.children) {
           if (button.tagName !== "BUTTON") continue;
           button.disabled = recordingLive;
@@ -9554,6 +9558,40 @@
     }};
   }
 
+  // A side rhombus mirrors its own half. Compare that half with its axis,
+  // before layout, rotation, palette changes or reduction of overlapping tiles.
+  function sideEqualGroups(passes, rows, radius, at) {
+    function identical(a,b) {
+      let populated=false;
+      for (let y=0;y<rows;y++) {
+        const end=radius+Math.min(radius,y,rows-1-y);
+        for (let x=radius;x<=end;x++) {
+          const bit=a.bitAt(x,y);
+          if (bit!==b.bitAt(x,y)) return false;
+          if (bit>=0) populated=true;
+        }
+      }
+      return populated;
+    }
+    const result=[];
+    passes.forEach((pass,age)=>{
+      if (!pass) return;
+      const groups=[];
+      for (let i=0;i<2*pass.sources.length;i++) {
+        const tile=sideTriangleField(pass.sources[i>>1],i%2 ? 1 : -1,0,rows,radius,pass.bits);
+        let group=groups.find(g=>identical(g.tile,tile));
+        if (!group) groups.push(group={tile,slots:[]});
+        group.slots.push(age*4+i);
+      }
+      let pair=0;
+      for (const {slots} of groups) {
+        const color=slots.length===1 ? "#c1cbd5" : pair++ ? "#ff87df" : "#45ffe1";
+        for (const i of slots) result[i]={at:at-age,color,others:slots.filter(j=>j!==i).map(j=>j+1)};
+      }
+    });
+    return result;
+  }
+
   function paintSideEditor(ratio, scale, marks, strobePhase, paint, rows, radius, sources) {
     const bounds = showSideSource ? projectedBounds() : null;
     const source = bounds && {
@@ -9572,7 +9610,17 @@
     const width = 2 * radius + 1;
     const passes = [{sources,bits:field.val}];
     for (let age=1;age<=sideDepth();age++) passes.push(sideBefore(age));
-    sideEditor.paint({width, counts:passes.map(pass => pass ? 2*pass.sources.length : 0),
+    const at=sideAssemblyStep();
+    const equalGroups=showSideEquals() && sideFrameVisible() && !playing && !pending && !liveRecorder?.active
+      ? sideEqualGroups(passes,rows,radius,at) : null;
+    if (sideEqualsCount) {
+      sideEqualsCount.hidden=!equalGroups;
+      if (equalGroups) {
+        const text=equalGroups.filter(g=>g.others.length).length+"/"+equalGroups.filter(Boolean).length;
+        if (sideEqualsCount.textContent!==text) sideEqualsCount.textContent=text;
+      }
+    }
+    sideEditor.paint({width, equalGroups, counts:passes.map(pass => pass ? 2*pass.sources.length : 0),
       ready:!pending && !liveRecorder?.active,
       height:rows, ratio, cellSize:scale, count:2 * sources.length, source, at:sideAssemblyStep(), showTiles:sideFrameVisible(), playing,
       shape:[[width/2,0],[width,rows/2],[width/2,rows],[0,rows/2]],
@@ -14411,6 +14459,21 @@
       autoResult.hidden = true;
       autoResult.title = "Совпавшие биты среди соседних непустых клеток вдоль стыков";
       sideFrames.append(autoResult);
+      sideEqualsButton = editor.diamond(sideFrames, "=", "На паузе подсветить одинаковые ромбы внутри каждого кадра. Сравнение исходных битов до поворотов и наложения. Серый — без пары", () => {
+        if (liveRecorder?.active) return;
+        sideEquals=!showSideEquals();
+        sideEqualsButton.setAttribute("aria-pressed",String(sideEquals));
+        save();
+        redraw();
+      });
+      sideEqualsButton.id="romb-side-equals";
+      sideEqualsButton.setAttribute("aria-pressed",String(showSideEquals()));
+      sideEqualsCount=document.createElement("output");
+      sideEqualsCount.id="romb-side-equal-count";
+      sideEqualsCount.hidden=true;
+      sideEqualsCount.title="Сколько ромбов имеют совпадение в своём кадре / всего ромбов";
+      sideEqualsCount.setAttribute("aria-label",sideEqualsCount.title);
+      sideFrames.append(sideEqualsCount);
     }
     sideOriginMap = mountSideOriginMap(byId("romb-side-origin"));
     sideEditor = editor.mount(sideEditorPanel, () => { save(); redraw(); }, {

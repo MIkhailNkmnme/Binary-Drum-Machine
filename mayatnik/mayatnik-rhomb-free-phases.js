@@ -1813,11 +1813,21 @@
     function placeSideLabels(centers, width, height) {
       const halfHeight = 7, gap = 4, occupied = [];
       for (const [i, label] of sideLabels.entries()) {
-        const mark = orientationMarks[orientation[i]], halfWidth = (mark ? 16 : 9) + (i>=9 ? 4 : 0) + (cuts ? 4 : 0);
-        const caption = pieceNumber(i) + (mark ? " " + mark[0] : "");
+        const mark=orientationMarks[orientation[i]], group=snapshot.equalGroups?.[i%20];
+        const same=!!group?.others.length;
+        const suffix=same ? "="+group.others.join("=") : "";
+        const caption=(group ? group.at+" · " : "")+pieceNumber(i)+suffix+(mark ? " "+mark[0] : "");
+        const halfWidth=group ? 5+Math.ceil(caption.length*3.5) : (mark ? 16 : 9)+(i>=9 ? 4 : 0)+(cuts ? 4 : 0);
+        for (const node of [handles[i],label]) {
+          node.toggleAttribute("data-side-equal",same);
+          node.toggleAttribute("data-side-compared",!!group);
+          if (group) node.style.setProperty("--equal-color",group.color);
+          else node.style.removeProperty("--equal-color");
+        }
         if (label.textContent !== caption) label.textContent = caption;
         label.toggleAttribute("data-reflected", !!mark);
-        const handleLabel = (cuts ? "Переместить треугольник "+pieceNumber(i)+" из " : "Переместить ромб из ") + coordinates[i] + (mark ? ", " + mark[1] : "");
+        const handleLabel = (cuts ? "Переместить треугольник "+pieceNumber(i)+" из " : "Переместить ромб из ") + coordinates[i] + (mark ? ", " + mark[1] : "") +
+          (group ? ". Кадр "+group.at+", ромб "+(i%20+1)+(same ? " совпадает с № "+group.others.join(", ") : " без пары") : "");
         if (handles[i].title !== handleLabel) handles[i].title = handleLabel;
         if (handles[i].getAttribute("aria-label") !== handleLabel) handles[i].setAttribute("aria-label", handleLabel);
         const center = centers[i];
@@ -1826,7 +1836,13 @@
           const {x,y,rx,ry} = center;
           const edgeX = rx + halfWidth + gap, edgeY = ry + halfHeight + gap;
           const candidates = [[x,y-edgeY],[x+edgeX,y],[x-edgeX,y],[x,y+edgeY]];
-          spot = candidates.find(([px,py]) => px >= halfWidth && px <= width - halfWidth &&
+          // Dense assemblies can leave no free exterior label positions.
+          if (group) {
+            const inside=[[x,y],[x,y-18],[x,y+18],[x,y-36],[x,y+36]];
+            spot=inside.find(([px,py])=>Math.abs(py-y)<ry && px>=halfWidth && px<=width-halfWidth &&
+              py>=9 && py<=height-9 && !occupied.some(([a,b,w])=>Math.abs(a-px)<halfWidth+w && Math.abs(b-py)<18));
+          }
+          spot ??= candidates.find(([px,py]) => px >= halfWidth && px <= width - halfWidth &&
             py >= halfHeight && py <= height - halfHeight && !occupied.some(([a,b,otherHalfWidth]) =>
               Math.abs(a-px) < halfWidth + otherHalfWidth && Math.abs(b-py) < 2 * halfHeight) &&
             !centers.some(({x,y,rx,ry}) => {
@@ -1864,6 +1880,8 @@
       const [x,y] = center([x0,y0]), hx = width*zoom/2, hy = height*zoom/2;
       const path = "M" + (x-hx) + " " + y + "H" + (x+hx) + "M" + x + " " + (y-hy) + "V" + (y+hy);
       const lines = [(cuts ? "Треугольник " : "Ромб ") + pieceNumber(active) + " · " + width + " × " + height + " кл."];
+      const equal=snapshot.equalGroups?.[active%20];
+      if (equal) lines.push("Кадр "+equal.at+" · "+(equal.others.length ? "совпадает с № "+equal.others.join(", ") : "без пары"));
       const signed = value => (value > 0 ? "+" + value : String(value)).padStart(8);
       for (const i of indices) {
         if (i === active) continue;
