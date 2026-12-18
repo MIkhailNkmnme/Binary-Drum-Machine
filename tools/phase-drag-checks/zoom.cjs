@@ -10,7 +10,7 @@ require("./browser.cjs")(async({page,errors,tap,settle})=>{
     await page.mouse.wheel(0,dy);
     await page.waitForFunction(n=>testEditor.phaseScale===n,n);
     await settle();
-    assert.equal(await page.locator("#romb-zoom-readout").textContent(),n+"/1");
+    assert.equal(await page.locator("#romb-zoom-readout").textContent(),String(n));
   };
   const start=await points();
   assert.equal(start.length,85);
@@ -63,12 +63,12 @@ require("./browser.cjs")(async({page,errors,tap,settle})=>{
   const readout=()=>page.locator("#romb-zoom-readout").textContent();
   for(let n=2;n<=11;n++){
     await page.locator("#romb-zoom-in").click();await settle();
-    assert.equal(await readout(),Math.min(10,n)+"/1");
+    assert.equal(await readout(),String(Math.min(10,n)));
     assert.equal(await digits(field),n>=8,"field digits at "+n);
   }
   await page.mouse.move(cx,cy);
   await page.mouse.wheel(0,-120);await page.waitForTimeout(160);
-  assert.equal(await readout(),"10/1");
+  assert.equal(await readout(),"10");
   await click("bit-centers");
   const marks=await field.evaluate(c=>c.toDataURL());
   await click("bit-grid");

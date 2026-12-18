@@ -35,7 +35,7 @@ require("./browser.cjs")(async({page,errors,settle})=>{
     }
     await touch(control("zoom-in"));assert.equal(await scale(),2);
     await touch(control("zoom-in"));assert.equal(await scale(),3);
-    assert.equal(await control("zoom-readout").textContent(),"3/1");
+    assert.equal(await control("zoom-readout").textContent(),"3");
     if (width===390) {
       for(let n=4;n<=11;n++){
         await touch(control("zoom-in"));

@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=649"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=656"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=657"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1753,7 +1753,30 @@
       white-space:nowrap; pointer-events:none; user-select:none;
     }
     #romb-zoom-readout[data-reduced="true"] { top:calc(100% + 4px); bottom:auto; color:#ff7272; }
-    .romb-draft-two #romb-zoom-readout { right:var(--romb-rail-recess); }
+    /* Hit areas follow the sloping edges. Keep the Zen button's own box intact. */
+    .romb-draft-two #romb-view-group .romb-zoom-rail {
+      position:relative; flex:none; overflow:visible; pointer-events:none; align-self:flex-end;
+      --zoom-gap:12px;
+      --outer-gap:calc(var(--romb-mode-size) / 2);
+    }
+    .romb-zoom-rail :is(#romb-zoom-in,#romb-zoom-out)::after {
+      content:""; position:absolute; inset:calc(-1 * var(--above)) 0 calc(-1 * var(--below));
+      pointer-events:auto;
+      clip-path:polygon(50% var(--above),calc(50% + var(--above)) 0,100% 0,
+        100% 100%,calc(50% + var(--below)) 100%,50% calc(100% - var(--below)));
+    }
+    .romb-zoom-rail #romb-zoom-in { --above:var(--outer-gap); --below:var(--zoom-gap); }
+    .romb-zoom-rail #romb-zoom-out { --above:var(--zoom-gap); --below:var(--outer-gap); }
+    .romb-draft-two .romb-zoom-rail #romb-zoom-readout {
+      position:absolute; right:0; bottom:calc(100% + 2px); top:auto;
+      min-width:0; width:100%; padding:0; background:transparent;
+      font:700 13px/16px monospace; text-shadow:0 1px 2px #000,0 0 3px #000;
+    }
+    .romb-draft-two .romb-zoom-rail #romb-zoom-readout[data-reduced="true"] {
+      top:calc(100% + 2px); bottom:auto;
+    }
+    .romb-draft-two .romb-zoom-rail #romb-zoom-readout[data-long] { font-size:10px; }
+    .romb-zoom-rail:has(#romb-zoom-readout[data-reduced="true"]) ~ #romb-workspace { margin-top:18px; }
     .romb-draft-two #rhomb-pendulum[data-workspace] #romb-view-group {
       max-height:calc(100dvh - 104px - env(safe-area-inset-bottom,0px));
     }
@@ -1777,13 +1800,9 @@
       right:env(safe-area-inset-right,0px);
       --romb-rail-recess:0px;
     }
-    .romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) #romb-zoom-readout {
-      top:auto; bottom:calc(100% + 4px);
-    }
     .romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) #romb-side-controls #romb-side-search[data-edge-menu] {
       top:max(var(--romb-edge-menu-top), 64px + env(safe-area-inset-top,0px));
     }
-    .romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) .romb-view-buttons :is(#romb-zoom-in,#romb-zoom-out) { order:-1; }
     @media (max-height:540px) {
       .romb-draft-two #rhomb-pendulum.romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) #romb-view-group {
         top:var(--rail-edge)!important;
@@ -1791,17 +1810,18 @@
         display:grid; grid-template-columns:56px 44px; grid-template-rows:auto auto minmax(0,1fr);
         justify-items:center;
       }
-      .romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) #romb-view-group > #romb-zoom-readout {
-        position:static; grid-column:1;
+      .romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) #romb-view-group #romb-workspace {
+        grid-area:1 / 1 / 4 / 2; margin-top:0;
       }
       .romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) #romb-view-group .romb-view-buttons {
-        grid-area:1 / 2 / 4 / 3; min-height:0;
+        grid-area:1 / 2 / 4 / 3; min-height:0; align-self:start;
       }
       .romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) #romb-workspace { align-items:center; }
     }
-    @media (max-height:350px) {
+    @media (max-height:365px) {
+      .romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) #romb-view-group #romb-zen { margin-block:0; }
       .romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) #romb-view-group .romb-view-buttons {
-        --romb-mode-size:39px; gap:0;
+        --romb-mode-size:39px; --zoom-gap:0px; gap:0;
       }
     }
     #romb-main-groups { font-size:17px; }
@@ -3298,7 +3318,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=394">Инструкция</a>
+      <a href="romb-instruction.html?v=395">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

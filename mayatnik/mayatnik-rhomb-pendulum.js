@@ -6086,7 +6086,13 @@
     syncWorkspace(scale, factor);
     const readout = byId("romb-zoom-readout");
     if (readout) {
-      if (readout.textContent !== shownScaleLabel) readout.textContent = shownScaleLabel;
+      const label = draftTwo ? shownScaleLabel.replace(/^1\/(\d+)$|^(\d+)\/1$/, "$1$2") : shownScaleLabel;
+      if (readout.textContent !== label) readout.textContent = label;
+      if (draftTwo) {
+        readout.toggleAttribute("data-long",label.length>2);
+        const description="Масштаб "+shownScaleLabel;
+        if (readout.getAttribute("aria-label")!==description) readout.setAttribute("aria-label",description);
+      }
       const reduced = String(scale < 1);
       if (readout.dataset.reduced !== reduced) readout.dataset.reduced = reduced;
     }
@@ -21961,6 +21967,9 @@
 
   function mountViewControls() {
     byId("romb-zen").querySelector("span").textContent = "Д";
+    const rail=byId("romb-zen").closest(".romb-view-buttons");
+    rail.classList.add("romb-zoom-rail");
+    rail.append(byId("romb-zoom-readout"));
     const exactLabel = exactZoomButton.querySelector("span");
     exactLabel.className = "gz-nm";
     exactZoomButton.className = "gz-hx";

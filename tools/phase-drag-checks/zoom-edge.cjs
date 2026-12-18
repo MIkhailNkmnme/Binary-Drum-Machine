@@ -1,0 +1,43 @@
+const assert = require("node:assert/strict");
+require("./browser.cjs")(async ({page,errors,tap,settle})=>{
+  const control = id=>page.locator("#romb-"+id);
+  const label = control("zoom-readout");
+  async function checkLabel(reduced) {
+    const tip=await control(reduced?"zoom-out":"zoom-in").boundingBox();
+    const box=await label.boundingBox();
+    assert.equal(box.x+box.width/2,tip.x+tip.width/2);
+    assert.equal(reduced ? box.y-tip.y-tip.height : tip.y-box.y-box.height,2);
+    assert.equal(await label.getAttribute("data-reduced"),String(reduced));
+  }
+  async function hit(x,y,id) {
+    const button=await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.closest("button")?.id,[x,y]);
+    assert.equal(button,"romb-"+id);
+  }
+  const right=page.viewportSize().width-2;
+  const zen=await control("zen").boundingBox();
+  for(const y of [zen.y+1,zen.y+zen.height/2,zen.y+zen.height-1]) await hit(right,y,"zen");
+  for(const [id,expected] of [["zoom-in",2],["zoom-in",3],["zoom-out",2],["zoom-out",1]]) {
+    const b=await control(id).boundingBox();
+    const y=expected===2 ? b.y-6 : b.y+b.height+6;
+    await hit(right,y,id);
+    const left=await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.closest("button")?.id,[b.x+4,y]);
+    assert.notEqual(left,"romb-"+id);
+    await page.mouse.click(right,y);await settle();
+    assert.equal(await label.textContent(),String(expected));
+    await checkLabel(false);
+  }
+  for(const [width,height] of [[1280,800],[390,844],[568,320]]) {
+    await page.setViewportSize({width,height});await page.waitForTimeout(300);
+    await tap("phases-fit");await settle();
+    assert.match(await label.textContent(),/^\d+%$/);
+    await checkLabel(true);
+    const up=await control("zoom-in").boundingBox();
+    const middle=await control("zen").boundingBox();
+    const down=await control("zoom-out").boundingBox();
+    assert.ok(up.y+up.height<=middle.y && middle.y+middle.height<=down.y);
+    await page.mouse.click(up.x+up.width/2,up.y+up.height/2);await settle();
+    await checkLabel(false);
+  }
+  assert.deepEqual(errors,[]);
+  console.log("OK: edge triangles, unchanged Zen target, scale at upper and lower tips");
+},{viewport:{width:1280,height:800}});
