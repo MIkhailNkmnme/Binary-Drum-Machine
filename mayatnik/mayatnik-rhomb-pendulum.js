@@ -198,7 +198,8 @@
   const phaseRecolorButton = byId("romb-phase-recolor");
   const phaseTableLimit = byId("romb-phase-table-limit")?.querySelector("input");
   const phaseOptions = [];
-  let phaseMenuGroups = [];
+  let phaseMenuGroups = [], phaseMove, phaseExportOpen=false;
+  const phaseCounts=new Map();
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
   let samplePhaseFactor = 0;
   const plainPhaseIndices = new Map();
@@ -1689,7 +1690,7 @@
     freePhaseBlend = ["xor", "and", "xnor"].includes(saved.freePhaseBlend) ? saved.freePhaseBlend : "xor";
     halfPhaseLayoutSelect.value = halfPhaseLayout;
     freePhaseBlendSelect.value = freePhaseBlend;
-    freeHalfPhases?.restore(saved.freePhasePositions, null, null, false, saved.freePhaseLinks);
+    freeHalfPhases?.restore(saved.freePhasePositions, null, null, false, saved.freePhaseLinks, false, saved.freePhaseLevels);
     halfPhaseFocus = null;
     samplePhaseFactor = Number.isSafeInteger(saved.samplePhaseFactor) && saved.samplePhaseFactor >= 2 && saved.samplePhaseFactor <= 64
       ? saved.samplePhaseFactor : 0;
@@ -1768,6 +1769,7 @@
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.capture(), freePhaseLinks:freeHalfPhases?.captureLinks(),
+      freePhaseLevels:freeHalfPhases?.captureLevels(),
       ...(separateHalfPhases ? {phaseRecolor, phaseTableEnd:phaseTableLimit?.valueAsNumber,
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor, plainPhaseIndices:Object.fromEntries(plainPhaseIndices)} : {}),
@@ -5759,7 +5761,7 @@
     phaseCycleButton.disabled = !!selectedAssembly || !!fieldWave?.values;
     phaseCycleButton.setAttribute("aria-pressed", String(active));
     phaseCycleButton.setAttribute("aria-expanded", String(Boolean(active || besidePreviews)));
-    phaseOrderPanel.hidden = (!active && !besidePreviews) || (!!fieldWave?.values && halfPhaseLayout !== "manual");
+    phaseOrderPanel.hidden = !active && (!besidePreviews || halfPhaseLayout !== "manual");
     if (phaseOrderPanel.hidden) return;
     const manual = halfPhaseLayout === "manual";
     const factor = fieldWave?.values ? Math.max(2, samplePhaseFactor) : field ? Math.min(nestedPhaseFactor, maxNestedPhaseFactor()) : 2;
@@ -5797,7 +5799,7 @@
   function phaseSearchScope(source, wave = false, placement = null) {
     if (!source || !multiplePhaseView()) return null;
     const free = halfPhaseLayout === "free";
-    const factor = free ? 2 : wave ? Math.max(2, samplePhaseFactor) : Math.min(nestedPhaseFactor, maxNestedPhaseFactor());
+    const factor = phaseViewFactor(wave);
     const origin = [fieldColumns(source.W).origin % factor, fieldRowOrigin(source.H) % factor];
     const ids = halfPhaseLayout === "manual" ? manualPhaseOrder(factor) : null;
     const flips = free ? placement?.map(point => point[2] ?? 0) : undefined;
@@ -5987,8 +5989,7 @@
   }
 
   function updateZoomReadout(scale) {
-    const factor = !multiplePhaseView() ? 0 : halfPhaseLayout === "free" ? 2 :
-      fieldWave?.values ? Math.max(2, samplePhaseFactor) : Math.min(nestedPhaseFactor, maxNestedPhaseFactor());
+    const factor = multiplePhaseView() ? phaseViewFactor(!!fieldWave?.values) : 0;
     if (factor && draftTwo && fieldBoard.hasAttribute("data-phase-field") && phasePreviews) {
       scale = phaseCellSize(factor) / factor;
     }
@@ -8016,7 +8017,7 @@
 
   function paintHalfPhases(ratio) {
     const free = halfPhaseLayout === "free";
-    const factor = free ? 2 : activeWaveBlock ? Math.max(2, samplePhaseFactor) : Math.min(nestedPhaseFactor, maxNestedPhaseFactor());
+    const factor = phaseViewFactor(!!activeWaveBlock);
     const sample = phaseSampleWindow(factor);
     const {width, height, left, top, column, row} = sample;
     phaseList.style.setProperty("--romb-grid-columns", Math.min(8, factor));
@@ -8039,6 +8040,7 @@
       phaseDepthGroup.hidden = false;
       phaseDepthGroup.removeAttribute("data-wave");
       syncPhaseOrder();
+      syncPhaseDepth(factor);
       phaseDouble.disabled = factor >= maxNestedPhaseFactor();
       phaseShallower.disabled = factor === 2;
       const sourceName = sample.sides ? "СтороныЧерёд · " : "";
@@ -8061,7 +8063,7 @@
         const x = Math.floor((column - left) / factor) + 0.5;
         const y = Math.floor((row - top) / factor) + 0.5;
         if (halfPhaseLayout === "free") {
-          freeHalfPhases.showCell(tile.dy * 2 + tile.dx, x, y);
+          freeHalfPhases.showCell(tile.dy * factor + tile.dx, x, y);
           freePhasePanel.scrollIntoView({block: "start", inline: "nearest"});
           return;
         }
@@ -8158,17 +8160,36 @@
   }
   window.addEventListener("scroll", followPhaseScroll, {passive:true});
   comparison?.addEventListener("scroll", followPhaseScroll, {passive:true});
-  function changePhaseDepth(direction) {
+  function phaseViewFactor(wave) {
+    const free=halfPhaseLayout==="free";
+    if (wave) return free ? 2 : Math.max(2,samplePhaseFactor);
+    return Math.min(nestedPhaseFactor,maxNestedPhaseFactor(),free ? 8 : Infinity);
+  }
+  function syncPhaseDepth(factor,wave=false) {
+    const max=wave ? 2 : maxNestedPhaseFactor();
+    for (const [size,button] of phaseCounts) {
+      button.disabled=wave || size>max;
+      button.setAttribute("aria-pressed",String(factor===size));
+    }
+    if (phaseMove) phaseMove.setAttribute("aria-pressed",String(halfPhaseLayout==="free"));
+  }
+  function setPhaseDepth(next) {
     if (!halfPhaseMode() || !field || fieldWave?.values) return;
-    const factor = halfPhaseLayout === "free" ? 2 : Math.min(nestedPhaseFactor, maxNestedPhaseFactor());
-    nestedPhaseFactor = clamp(direction > 0 ? factor * 2 : factor / 2, 2, maxNestedPhaseFactor());
-    if (halfPhaseLayout === "free") {
-      halfPhaseLayout = halfPhaseLayoutSelect.value = "grid";
+    nestedPhaseFactor = clamp(next,2,maxNestedPhaseFactor());
+    halfPhaseFocus=null;
+    phasePage.value="1";
+    scrollToHalfPhases=true;
+    if (halfPhaseLayout==="free" && nestedPhaseFactor>8) {
+      halfPhaseLayoutSelect.value="grid";
       halfPhaseLayoutSelect.dispatchEvent(new Event("change"));
     } else {
       save();
       redraw();
     }
+  }
+  function changePhaseDepth(direction) {
+    if (!halfPhaseMode() || !field || fieldWave?.values) return;
+    setPhaseDepth(phaseViewFactor(false)*(direction>0 ? 2 : .5));
   }
   phaseDouble?.addEventListener("click", () => changePhaseDepth(1));
   phaseShallower?.addEventListener("click", () => changePhaseDepth(-1));
@@ -10926,6 +10947,7 @@
     updateWavePhasePreviews(items, factor);
     phaseDepthGroup.hidden = false;
     phaseDepthGroup.toggleAttribute("data-wave", true);
+    syncPhaseDepth(factor,true);
     phaseDouble.disabled = phaseShallower.disabled = true;
     syncPhaseOrder();
     return true;
@@ -11202,8 +11224,11 @@
       fieldBoard.toggleAttribute("data-phase-list",phaseListView);
       fieldBoard.toggleAttribute("data-phase-field",phaseField);
       fieldBoard.toggleAttribute("data-phase-editor",phaseField && free);
+      if (!halfPhases) phaseExportOpen=false;
+      fieldBoard.toggleAttribute("data-phase-export",phaseExportOpen);
       for (const group of phaseMenuGroups) {
-        const visible=["layout","depth","preview","gif"].includes(group.dataset.rombPhaseMenu) ? halfPhases
+        const visible=["preview","gif"].includes(group.dataset.rombPhaseMenu) ? halfPhases && phaseExportOpen
+          : ["layout","depth"].includes(group.dataset.rombPhaseMenu) ? halfPhases
           : group.dataset.rombPhaseMenu==="blend" ? free : phaseField && free;
         if (!visible && !group.hidden) for (const picker of group.querySelectorAll("details[open]")) picker.open=false;
         if (group.hidden===visible) group.hidden=!visible;
@@ -19682,6 +19707,7 @@
     if (fieldStack?.active) return fieldStack.camera.zoom(.5,0,0,true);
     if (separateHalfPhases) {
       leaveBook();
+      phaseExportOpen=false;
       phaseCycleEnabled = false;
       if (zen) leaveZen?.();
       if (fieldWave?.values) {
@@ -19690,7 +19716,7 @@
         syncWaveUnfoldButtons();
       } else samplePhaseFactor = 0;
       if (halfPhaseLayout === "column") {
-        halfPhaseLayout = halfPhaseLayoutSelect.value = "grid";
+        halfPhaseLayout = halfPhaseLayoutSelect.value = draftTwo && freeHalfPhases && !fieldWave?.values && nestedPhaseFactor<=8 ? "free" : "grid";
         halfPhaseLayoutSelect.dispatchEvent(new Event("change"));
       }
       setFieldZoomMode("compare");
@@ -19717,6 +19743,7 @@
       if (!halfPhaseMode() || zen) reducedZoomButton.click();
       phasePanel.open = true;
       scrollToHalfPhases = false;
+      phaseExportOpen = true;
       revealGifOrder = true;
       redraw();
     });
@@ -19860,7 +19887,23 @@
       // Keep the controls bound by the preview player, including the native select.
       const find = selector => phasePreviewRoot.querySelector(selector);
       const move = (grid, node, symbol) => diamond(grid, symbol, node.title || node.getAttribute("aria-label"), null, node);
-      const depth = group("Глубина","depth","±");
+      const depth = group("Фазы 4·16·64","depth","±");
+      const quick = document.createElement("div");
+      quick.className = "romb-side-command-grid";
+      quick.id = "romb-phase-quick";
+      depth.before(quick);
+      for (const factor of [2,4,8]) {
+        const n=factor*factor;
+        const button=diamond(quick,String(n),n+" "+(n===16 ? "фаз" : "фазы")+" · сетка "+factor+" × "+factor,
+          ()=>setPhaseDepth(factor));
+        button.id="romb-phases-"+n;
+        phaseCounts.set(factor,button);
+      }
+      phaseMove=diamond(quick,"✥","Перемещать фазы по клеткам · повторно вернуться к сетке",()=>{
+        halfPhaseLayoutSelect.value=halfPhaseLayout==="free" ? "grid" : "free";
+        halfPhaseLayoutSelect.dispatchEvent(new Event("change"));
+      });
+      phaseMove.id="romb-phases-move";
       move(depth, phaseDouble, "+");
       move(depth, phaseShallower, "−");
       move(depth, phaseRecolorButton, "Цвет");
@@ -19927,7 +19970,7 @@
       byId("romb-phase-preview-controls").hidden = true;
     }
     freeHalfPhases = window.MayatnikRhombFreePhases?.mount(freePhasePanel, () => { save(); redraw(); },
-      {menu:phaseMenu, layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
+      {menu:phaseMenu, multiple:true, layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
         onFieldView(rect,occupied) {
           if (fieldActions?.parentElement!==phaseActionViewport) return;
           positionFieldActions(rect,!zen && !view.gifCrop.enabled ? occupied : null,null,true);
@@ -19948,8 +19991,8 @@
       for (const [value, symbol, name, title] of [
         ["column","☷","Столбец","Фазы одна под другой"],
         ["grid","⊞","По экрану","Сетка на компьютере, столбец на телефоне"],
-        ["free","✥","Конструктор","Свободно двигать и накладывать четыре фазы 1/2"],
-        ["manual","№","Вручную","Выбрать порядок фаз для анимации и GIF"]
+        ["free","✥","Конструктор","Перемещать и накладывать 4, 16 или 64 фазы"],
+        ["manual","№","Вручную","Выбрать порядок фаз"]
       ]) phaseChoice(halfPhaseLayoutPicker, halfPhaseLayoutSelect, value, symbol, name, title);
       for (const option of freePhaseBlendSelect.options) {
         phaseChoice(freePhaseBlendPicker, freePhaseBlendSelect, option.value, option.text, "", "Наложение " + option.text);
@@ -19960,6 +20003,7 @@
     }
     halfPhaseLayoutSelect.addEventListener("change", () => {
       halfPhaseLayout = halfPhaseLayoutSelect.value;
+      if (halfPhaseLayout==="free" && !fieldWave?.values) nestedPhaseFactor=Math.min(8,nestedPhaseFactor);
       phasePanel.scrollLeft = 0;
       comparison.scrollTop = comparison.scrollLeft = 0;
       if (halfPhaseMode() && !fieldWave?.values) {

@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.624</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.625</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=021"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=044"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=045"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
   <script defer src="mayatnik-side-phase-board.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=605"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=624"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=625"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1571,6 +1571,19 @@
     .romb-phase-choice:is(:hover,:focus-visible,[aria-pressed="true"]) > span::before { background:var(--cyan); }
     .romb-phase-choice[aria-pressed="true"] > span { color:var(--cyan); }
     .romb-half-phases #romb-phase-list canvas { display:block; max-width:none; max-height:none; image-rendering:pixelated; }
+    .romb-draft-two #romb-board:not([data-phase-export]) #romb-phase-previews,
+    #romb-free-phases .romb-free-phase-handle[hidden] { display:none!important; }
+    #romb-free-phase-number {
+      box-sizing:border-box; width:114px; height:24px; margin:2px auto; text-align:center;
+      background:#0c1b27; color:#b7e7ee; border:1px solid #416879; font:12px monospace;
+    }
+    #romb-phase-quick { margin-bottom:3px; }
+    #romb-board[data-phase-field] .romb-draft-caption {
+      width:100%; flex-direction:column; align-items:center; gap:0; font:700 11px/12px Consolas,monospace;
+    }
+    #romb-board[data-phase-field] .romb-draft-caption small { font:600 10px/11px Consolas,monospace; }
+    #romb-board[data-phase-editor] #romb-phase-depth { display:none; }
+    #romb-board[data-phase-editor]:not([data-phase-export]) #romb-overview:not([hidden]) { display:none!important; }
     #romb-phase-previews { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin:10px auto; max-width:1050px; }
     #romb-phase-previews[hidden], #romb-phase-depth[hidden], #romb-lower-left-turn[hidden] { display:none!important; }
     #romb-phase-depth { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:2px; margin:8px auto; }
@@ -3181,7 +3194,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=383">Инструкция</a>
+      <a href="romb-instruction.html?v=384">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3197,7 +3210,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.624</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.625</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -4915,7 +4928,7 @@
             <div class="phase-desk"></div>
             <div class="romb-free-phase-scroll" tabindex="0" aria-label="Прокручиваемое поле свободной раскладки фаз">
               <div class="romb-free-phase-surface">
-                <canvas role="img" aria-label="Результат побитового наложения четырёх фаз"></canvas>
+                <canvas role="img" aria-label="Результат побитового наложения фаз"></canvas>
               </div>
             </div>
           </div>

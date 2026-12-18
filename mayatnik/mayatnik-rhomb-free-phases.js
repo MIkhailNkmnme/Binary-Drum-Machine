@@ -552,8 +552,8 @@
     return {layout,matched:matched+fit.matched,total:total+fit.total};
   }
 
-  function validPositions(value, sides=false) {
-    if (!Array.isArray(value) || !(sides ? [4,8,12,16,20,40] : [4]).includes(value.length)) return false;
+  function validPositions(value, sides=false, multiple=false) {
+    if (!Array.isArray(value) || !(sides ? [4,8,12,16,20,40] : multiple ? [4,16,64] : [4]).includes(value.length)) return false;
     const split = value.length === 40;
     return value.every((point,i) => Array.isArray(point) &&
       Number.isSafeInteger(point[0]) && Number.isSafeInteger(point[1]) &&
@@ -777,7 +777,9 @@
     // Keep four slots per frame even when only one source is present.
     const sides = !!options.labels;
     const labels = sides ? Array.from({length:5},()=>options.labels).flat() : ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
-    const coordinates = sides ? labels.concat(labels) : labels;
+    const multiple=!sides && !!options.multiple;
+    const coordinates = sides ? labels.concat(labels) : multiple
+      ? Array.from({length:64},(_,i)=>labels[i] ?? "") : labels;
     let cuts = null;
     let sourceHandle, sourcePosition, sourceDrag, axes, routes, routeBounds, routeArrow, diagramOrder;
     let schemeButton, measureGuide, vertexGuides, measureText, seam, seamPoints, snapLines, vectorLine;
@@ -992,11 +994,19 @@
     const motionGroup = sides && group("Сдвиги","side-motion","↔");
     if (motionGroup) motionGroup.classList.add("romb-side-motion-group");
     const motionControls = motionGroup && sideMotionControls(motionGroup,chooseMotion);
-    const choices = layers ? coordinates.map((label,i) => {
+    const choices = layers ? labels.map((label,i) => {
       const button = diamond(layers, String(i+1), "Выбрать и показать фазу " + label, () => focusTile(i));
       button.dataset.freePhaseChoice = i;
       return button;
     }) : [];
+    const phaseNumber=multiple && document.createElement("select");
+    if (phaseNumber) {
+      phaseNumber.id="romb-free-phase-number";
+      phaseNumber.setAttribute("aria-label","Выбрать и показать фазу по номеру");
+      phaseNumber.onchange=()=>focusTile(Number(phaseNumber.value));
+      phaseNumber.hidden=true;
+      layers.after(phaseNumber);
+    }
     const transforms = [
       [2,"↕","Отразить сверху вниз"],
       [1,"↔","Отразить слева направо"],
@@ -1145,7 +1155,7 @@
       path(fixedLines,locked);
       path(pairLines,available);
     }
-    const grid = diamond(layout,"⊞",sides ? "Отцепить и разложить ромбы парами" : "Отцепить и разложить фазы сеткой 2×2",() => arrange(false));
+    const grid = diamond(layout,"⊞",sides ? "Отцепить и разложить ромбы парами" : "Отцепить и разложить фазы сеткой",() => arrange(false));
     const back = diamond(layout,"↶","Отменить изменение раскладки",() => travel(undo,redo));
     const next = diamond(layout,"↷","Повторить изменение раскладки",() => travel(redo,undo));
     const stack = diamond(layout,"▣",sides ? "Отцепить и совместить все ромбы с выбранным" : "Отцепить и совместить все фазы с выбранной",() => arrange(true));
@@ -1164,9 +1174,9 @@
         label.append(caption);
         return button;
       }
-      actions.all = mode("⧉","Двигать четыре фазы вместе","Вместе",() => {together = !together; hand = false; select(active);});
+      actions.all = mode("⧉","Двигать все фазы вместе","Вместе",() => {together = !together; hand = false; select(active);});
       actions.pan = mode("✥","Двигать поле за любую область","Поле",() => {hand = !hand; select(active);});
-      actions.center = mode("⌖","Показать все четыре фазы с отступами","Центр",() => centre());
+      actions.center = mode("⌖","Показать все фазы с отступами","Центр",() => centre());
       const arrows = menu ? group("На клетку","arrows","↕") : document.createElement("div");
       if (!menu) {
         arrows.className = "phase-arrows";
@@ -1225,6 +1235,7 @@
         surface.append(name);
       } else {
         name.textContent = label;
+        if (multiple) handle.hidden=i>=4;
         handle.append(name);
       }
       surface.append(handle);
@@ -1291,6 +1302,7 @@
       if (picked.size && !picked.has(index)) markPicked([]);
       if (index !== active) motionControls?.sync?.(motions[index] ?? defaultMotion);
       active = index;
+      if (phaseNumber) phaseNumber.value=String(index);
       options.onSelect?.(index%20);
       if (splitButton) {
         splitButton.setAttribute("aria-pressed",String(!!cuts));
@@ -1442,6 +1454,43 @@
       cuts = sides && value?.length===40 ? value.slice(0,20).map(p=>p[3]) : null;
       positions = value?.map(point => point.slice(0,2)) ?? null;
       orientation.forEach((_,i) => { orientation[i] = value?.[i]?.[2] ?? 0; });
+    }
+    // Positions and reflections are local to their own sampling lattice.
+    // A depth switch must never turn a 2×2 layout into a partial 8×8 one.
+    const levels = new Map();
+    function setPhaseCount(count) {
+      let view;
+      if (positions && positions.length !== count) {
+        levels.set(positions.length,{points:capture(),links,showLinks,active,
+          view:snapshot && {width:snapshot.width,height:snapshot.height,ratio:snapshot.ratio,cellSize:snapshot.cellSize,
+            camera:camera.slice(),lastWidth,lastHeight,pixelsPerCell,overview}});
+        const saved=levels.get(count);
+        load(saved?.points);
+        view=saved?.view;
+        links=saved?.links ?? 0;
+        showLinks=saved?.showLinks ?? false;
+        active=saved?.active ?? 0;
+        undo.length=redo.length=0;
+        muted.fill(0);
+      }
+      const factor=Math.sqrt(count);
+      for (const [i,handle] of handles.entries()) {
+        handle.hidden=i>=count;
+        if (i>=count) continue;
+        const label="("+(i%factor)+", "+Math.floor(i/factor)+")";
+        coordinates[i]=label;
+        handle.title="Переместить фазу №"+(i+1)+" · "+label;
+        handle.firstChild.textContent=count===4 ? label : "#"+(i+1);
+      }
+      // The link inspector encodes the six pairs of the four-phase layout.
+      linkButton.hidden=count!==4;
+      inspector.hidden=count!==4 || !showLinks;
+      layers.hidden=count!==4;
+      phaseNumber.hidden=count===4;
+      phaseNumber.replaceChildren(...coordinates.slice(0,count).map((label,i)=>new Option("#"+(i+1)+" · "+label,i)));
+      if (active>=count) active=0;
+      select(active);
+      return view;
     }
     function refreshSlots() {
       const visible=snapshot.counts.flatMap((length,age)=>Array.from({length},(_,i)=>4*age+i));
@@ -1988,7 +2037,9 @@
     function initialLayout({width,height,ratio,cellSize}) {
       if (options.initialLayout) return options.initialLayout(width,height);
       const gap = Math.max(margin,Math.ceil(18 * ratio / cellSize));
-      return handles.map((_,i) => [gap + (i%2)*(width+gap), gap + Math.floor(i/2)*(height+gap)]);
+      const count=snapshot.count, columns=Math.sqrt(count);
+      return Array.from({length:count},(_,i) =>
+        [gap+(i%columns)*(width+gap),gap+Math.floor(i/columns)*(height+gap)]);
     }
 
     // Use CSS pixels throughout: labels keep their size when the field zooms.
@@ -2855,7 +2906,8 @@
         }
         const previousScale = snapshot && snapshot.cellSize / snapshot.ratio;
         const resize = snapshot && previousScale !== cellSize / value.ratio;
-        const count = value.count ?? handles.length;
+        const count = value.count ?? (multiple ? value.tiles.length : handles.length);
+        const view=multiple && snapshot?.count!==count && setPhaseCount(count);
         const counts = sides && count && value.counts ? value.counts : [count];
         const indices = sides ? snapshot?.indices ?? [] : Array.from({length:count},(_,i)=>i);
         const previousChanged = snapshot && (snapshot.counts.length !== counts.length ||
@@ -2889,6 +2941,10 @@
               value.height * cellSize > viewport.clientHeight * value.ratio)) {
             showCell(active, value.width / 2, value.height / 2);
           } else centre();
+        } else if (view && view.width===value.width && view.height===value.height &&
+            view.ratio===value.ratio && view.cellSize===cellSize) {
+          [camera[0],camera[1]]=view.camera;
+          ({lastWidth,lastHeight,pixelsPerCell,overview}=view);
         } else if (reframe) {
           lastWidth = lastHeight = 0;
         } else if (resize && positions) showCell(active, value.width / 2, value.height / 2);
@@ -2906,6 +2962,11 @@
       showCell, focusTile, clear, wheelZone, toggleAuto,
       get auto() { return auto; },
       capture,
+      captureLevels() {
+        if (!multiple || !levels.size) return;
+        return Object.fromEntries([...levels].filter(([n])=>n!==positions?.length)
+          .map(([n,{points,links,showLinks}])=>[n,{points,mask:links|(showLinks?64:0)}]));
+      },
       captureLinks() { return (links | (showLinks ? 64 : 0)) || undefined; },
       captureFrame(at) { return capture(shownPositions(at)); },
       captureSource() { return sourcePosition?.slice(); },
@@ -2916,15 +2977,26 @@
         setSchematic(false);
         change();
       },
-      restore(value, source, savedMotions, diagram = false, savedLinks = 0, savedAuto = false) {
+      restore(value, source, savedMotions, diagram = false, savedLinks = 0, savedAuto = false, savedLevels = null) {
         auto=sides && savedAuto===true;
         lastFit=autoCenter=null;
         options.onAuto?.(auto,auto ? "Жду кадр" : "");
-        const valid = validPositions(value,sides);
+        const valid = validPositions(value,sides,multiple);
+        if (multiple) {
+          levels.clear();
+          active=0;
+          for (const n of [4,16,64]) {
+            const item=savedLevels?.[n];
+            if (item?.points?.length===n && validPositions(item.points,false,true)) {
+              const mask=n===4 && Number.isInteger(item.mask) ? item.mask : 0;
+              levels.set(n,{points:item.points,links:mask&63,showLinks:!!(mask&64)});
+            }
+          }
+        }
         undo.length = redo.length = 0;
         load(valid ? value : null);
         muted.fill(0);
-        const mask = Number.isInteger(savedLinks) && savedLinks >= 0 && savedLinks < 128 ? savedLinks : 0;
+        const mask = (!multiple || value?.length===4) && Number.isInteger(savedLinks) && savedLinks >= 0 && savedLinks < 128 ? savedLinks : 0;
         links = valid ? mask & 63 : 0;
         showLinks = !!(mask & 64);
         inspector.hidden = !showLinks;
