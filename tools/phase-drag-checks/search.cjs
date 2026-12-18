@@ -41,6 +41,7 @@ require("./browser.cjs")(async({page,errors,tap,settle})=>{
     const selected=await page.evaluate(()=>testFrame.tiles.filter(t=>t.freeCells.some(v=>v&8)).map(t=>t.factor));
     assert.deepEqual(selected,[2**path.length]);
   }
+  await tap("phases-move");await settle();
   await page.locator('[data-phase-turn="1"]').evaluate(e=>e.click());await settle();await complete(85);
   for(const [id,capacity] of [["original",84],[4,80],[16,64],["original",65],[64,1],[4,5],[16,21],[64,85]]){
     await tap("phases-"+id);await settle();await complete(capacity);

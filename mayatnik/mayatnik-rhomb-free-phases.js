@@ -1180,7 +1180,7 @@
       }
       actions.all = mode("⧉","Двигать все фазы вместе","Вместе",() => {together = !together; hand = false; select(active);});
       actions.pan = mode("✥","Двигать поле за любую область","Поле",() => {hand = !hand; select(active);});
-      actions.center = mode("⌖","Показать все фазы с отступами","Центр",() => centre());
+      actions.center = mode("⌖","Показать все фазы с отступами","Центр",() => snapshot?.phaseZoom ? phaseOverview() : centre());
       const arrows = menu ? group("На клетку","arrows","↕") : document.createElement("div");
       if (!menu) {
         arrows.className = "phase-arrows";
@@ -1248,6 +1248,15 @@
     const margin = 24, camera = [0,0];
     // Phase positions are always source cells. Only the view can be reduced.
     let pixelsPerCell = 1, overview = false, lastWidth = 0, lastHeight = 0;
+    // Native scale is the default. Only the explicit overview may shrink cells.
+    let fitRequested=false;
+    function phaseOverview(fit=true) {
+      fitRequested=fit;
+      if (snapshot?.phaseZoom) {
+        snapshot.packed=false;
+        centre();
+      }
+    }
     let pan = null, edgeFrame = 0, zoomAnchor;
     let positions = null, active = 0, snapshot, raster, pending = 0, drag, compactTree=true;
 
@@ -1682,7 +1691,10 @@
         (h - pad - bottomPad) * ratio / (bottom - top));
       // Keep the pointer scale stable during a gesture. On release move only
       // the edges that would hide a phase, including its coordinate label.
-      pixelsPerCell = recenter ? fit : Math.min(pixelsPerCell, fit);
+      if (snapshot.phaseZoom && !fitRequested) {
+        if (!recenter) return;
+        pixelsPerCell=1;
+      } else pixelsPerCell = recenter ? fit : Math.min(pixelsPerCell, fit);
       const cellsPerPx = ratio / pixelsPerCell;
       function place(axis, low, high, end) {
         const min = high - end * cellsPerPx, max = low - (axis ? pad : sidePad) * cellsPerPx;
@@ -2118,7 +2130,8 @@
       const span=Math.max(80,Math.min(viewport.clientWidth-100,viewport.clientHeight-86));
       let g=2;
       for(let n=0;n<4;n++){
-        const scale=Math.min(snapshot.cellSize/snapshot.ratio,span/(4*rootR+12*g));
+        const scale=snapshot.phaseZoom && !fitRequested ? 1/snapshot.ratio :
+          Math.min(snapshot.cellSize/snapshot.ratio,span/(4*rootR+12*g));
         g=Math.ceil(2*Math.SQRT2/scale);
       }
       const d=2*eighth+g;
@@ -2527,6 +2540,7 @@
         fitPhases(true);
       }
       if (!w || !h) return;
+      if (snapshot.phaseZoom) options.onScale?.();
       constrainDesk?.();
       const points = shownPositions(undefined,true);
       const [x,y,right,bottom]=tileBox(active,points[active]);
@@ -2744,6 +2758,8 @@
         else if (cell & inputMask[bit]) words[at] = inks[bit][at];
         else words[at] = words[at] || oneInks[at] ? palette[bit] : 0;
       }
+      if (snapshot.phaseZoom && pixelsPerCell>=3 && snapshot.digits)
+        snapshot.digits(words,cells,viewWidth,viewHeight,pixelsPerCell,originX,originY,mode==="xnor");
       context.putImageData(raster.image, 0, 0);
     }
 
@@ -2770,14 +2786,14 @@
       if (!positions || !snapshot) return;
       select(index);
       overview = false;
-      pixelsPerCell = snapshot.cellSize;
+      pixelsPerCell = snapshot.phaseZoom ? Math.max(1,pixelsPerCell) : snapshot.cellSize;
       const [left, top] = sides ? positionAt(index) : positions[index];
       const [w,h]=tileSize(index);
       if (orientation[index] & 4) [x,y]=[y,x];
       if (orientation[index] & 1) x = w - x;
       if (orientation[index] & 2) y = h - y;
-      camera[0] = left + x - viewport.clientWidth * snapshot.ratio / (2 * snapshot.cellSize);
-      camera[1] = top + y - viewport.clientHeight * snapshot.ratio / (2 * snapshot.cellSize);
+      camera[0] = left + x - viewport.clientWidth * snapshot.ratio / (2 * pixelsPerCell);
+      camera[1] = top + y - viewport.clientHeight * snapshot.ratio / (2 * pixelsPerCell);
       schedule();
     }
 
@@ -2829,7 +2845,7 @@
       handle.addEventListener("keydown", event => moveFromKey(event, index));
       handle.addEventListener("focus", () => select(index));
       handle.addEventListener("pointerdown", event => {
-        if (event.button !== 0 || !positions || drag || motionDrag || sourceDrag || hand || pan || !snapshot) return;
+        if (event.button !== 0 || !positions || drag || motionDrag || sourceDrag || hand || pan || !snapshot || snapshot.viewOnly) return;
         event.preventDefault();
         if (sides && (event.ctrlKey || event.metaKey)) {
           event.stopPropagation();
@@ -2994,8 +3010,38 @@
     }
     for (const type of ["pointerup","pointercancel","lostpointercapture"]) viewport.addEventListener(type,finishPan);
     if (sides) viewport.addEventListener("pointerleave", () => { delete viewport.dataset.scrollSide; });
+    let phaseWheel=0;
+    function zoomPhases(direction,clientX,clientY) {
+      if (!snapshot?.phaseZoom || !direction || drag || pan) return false;
+      const current=pixelsPerCell;
+      const next=current<1 ? 1 : Math.max(1,Math.min(32,current+direction));
+      if (next===current) return false;
+      const box=viewport.getBoundingClientRect();
+      const anchor=[clientX==null ? box.width/2 : clientX-box.left,
+        clientY==null ? box.height/2 : clientY-box.top];
+      for (const axis of [0,1]) {
+        const pixel=anchor[axis]*snapshot.ratio;
+        camera[axis]=(Math.round(camera[axis]*current)+pixel)/current-pixel/next;
+      }
+      pixelsPerCell=next;
+      overview=false;
+      schedule();
+      return true;
+    }
     viewport.addEventListener("wheel", event => {
       if (!snapshot) return;
+      if (snapshot.phaseZoom) {
+        event.preventDefault();
+        event.stopPropagation();
+        const delta=event.deltaY*(event.deltaMode===1 ? 16 : event.deltaMode===2 ? viewport.clientHeight : 1);
+        if (Math.sign(delta)!==Math.sign(phaseWheel)) phaseWheel=0;
+        phaseWheel+=delta;
+        if (Math.abs(phaseWheel)>=24 || event.deltaMode) {
+          zoomPhases(-Math.sign(phaseWheel),event.clientX,event.clientY);
+          phaseWheel=0;
+        }
+        return;
+      }
       if (pan?.box) { event.preventDefault(); event.stopPropagation(); return; }
       if (sides) {
         // Leave wheel events inside the frame for the main pixel zoom.
@@ -3070,6 +3116,10 @@
         if (sides && reframe) sideProfiles.clear();
         snapshot = {...value, cellSize, count, counts, indices};
         root.toggleAttribute("data-phase-running",!!value.playing);
+        if (multiple) {
+          root.toggleAttribute("data-phase-view",!!value.viewOnly);
+          surface.toggleAttribute("inert",!!value.viewOnly);
+        }
         if (sides) {
           schemeButton.disabled=!!value.playing;
           if (value.playing) diagramOrder.hidden=true;
@@ -3115,6 +3165,8 @@
         for (const [i, handle] of handles.entries()) handle.toggleAttribute("data-origin-preview", i === index);
       },
       showCell, focusTile, clear, wheelZone, toggleAuto, turn,
+      zoomPhases, fitPhases:phaseOverview,
+      get phaseScale() { return pixelsPerCell; },
       get auto() { return auto; },
       capture,
       captureLayout() { return positions?.length===85 && compactTree ? null : capture(); },
@@ -3137,6 +3189,7 @@
         auto=sides && savedAuto===true;
         lastFit=autoCenter=null;
         options.onAuto?.(auto,auto ? "Жду кадр" : "");
+        fitRequested=false;
         const valid = validPositions(value,sides,multiple);
         if (multiple) {
           levels.clear();

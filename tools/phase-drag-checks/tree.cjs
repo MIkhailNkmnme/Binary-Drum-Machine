@@ -40,6 +40,8 @@ require("./browser.cjs")(async({page,errors,tap,settle})=>{
   console.log("Zero differences, including empty cells",await checkBits());
   await tap("step");await settle();
   console.log("After step",await checkBits());
+  await tap("phases-move");await settle();
+  await tap("phases-fit");await settle();
   const original=await points(), base=await image();
   assert.equal(original.length,85);
   assert.ok(original.every(p=>p.every(Number.isSafeInteger)));

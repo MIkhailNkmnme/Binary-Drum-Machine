@@ -201,6 +201,22 @@
   let phaseMenuGroups = [], phaseMove, phaseExportOpen=false;
   const phaseCounts=new Map();
   let phaseTree=draftTwo, treeLevels=15, treeToggle, treeOriginal, treeControls;
+  let phaseEditing=false, phaseFitButton;
+  function compactPhaseView() {
+    return draftTwo && halfPhaseLayout==="free" && !fieldWave?.values && halfPhaseMode();
+  }
+  function togglePhaseEditor() {
+    if (!draftTwo || fieldWave?.values || halfPhaseLayout!=="free") {
+      phaseEditing=true;
+      halfPhaseLayoutSelect.value=halfPhaseLayout==="free" ? "grid" : "free";
+      halfPhaseLayoutSelect.dispatchEvent(new Event("change"));
+      return;
+    }
+    phaseEditing=!phaseEditing;
+    syncEdgeButtons();
+    save();
+    redraw();
+  }
   let phaseFactor = 0, phaseKey = "", phaseTiles = [], averageTile;
   let samplePhaseFactor = 0;
   const plainPhaseIndices = new Map();
@@ -1677,6 +1693,7 @@
     }
     halfPhaseLayout = ["column", "grid", "free", "manual"].includes(saved.halfPhaseLayout) ? saved.halfPhaseLayout
       : saved.halfPhasesAroundCenter === true ? "grid" : "column";
+    phaseEditing=saved.phaseEditing===true;
     phaseTree=draftTwo && (saved.phaseTree===true || (saved.phaseTree==null && halfPhaseLayout==="column" && !saved.freePhasePositions));
     treeLevels=Number.isInteger(saved.treeLevels) && saved.treeLevels>0 && saved.treeLevels<=15 ? saved.treeLevels : 15;
     if (halfPhaseLayout === "free" && !freeHalfPhases) halfPhaseLayout = "column";
@@ -1772,7 +1789,7 @@
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       halfPhaseLayout, freePhaseBlend, freePhasePositions: freeHalfPhases?.captureLayout(), freePhaseLinks:freeHalfPhases?.captureLinks(),
-      freePhaseLevels:freeHalfPhases?.captureLevels(), phaseTree, treeLevels,
+      freePhaseLevels:freeHalfPhases?.captureLevels(), phaseTree, treeLevels, phaseEditing,
       ...(separateHalfPhases ? {phaseRecolor, phaseTableEnd:phaseTableLimit?.valueAsNumber,
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor, plainPhaseIndices:Object.fromEntries(plainPhaseIndices)} : {}),
@@ -5940,14 +5957,15 @@
     let id = "", lines, description, editor = false;
     if (factor) {
       const free = halfPhaseLayout === "free";
-      const layout = free ? "Конструктор фаз" : halfPhaseLayout === "manual" ? "Вручную"
+      const editing=free && (!compactPhaseView() || phaseEditing);
+      const layout = free ? (editing ? "Конструктор фаз" : "Просмотр") : halfPhaseLayout === "manual" ? "Вручную"
         : useHalfPhaseGrid() ? "Сетка" : "Столбец";
-      id = free ? "phase-editor" : "phases";
-      editor = free;
+      id = editing ? "phase-editor" : "phases";
+      editor = editing;
       const at = "1/" + factor;
       const blend = free ? freePhaseBlend.toUpperCase() : "";
       const from = wave ? "Аниматр." : sides ? "Стороны" : motion ? "Ход" : "";
-      lines = [from, free ? "Констр." : "Фазы", free ? "фаз" : layout, at + (blend ? " " + blend : "")];
+      lines = [from, editing ? "Констр." : "Фазы", editing ? "фаз" : layout, at + (blend ? " " + blend : "")];
       description = [source, free ? layout : "Фазы · " + layout, "выборка " + at, blend].filter(Boolean).join(" → ");
     } else if (sides) {
       id = "sides";
@@ -6001,9 +6019,9 @@
   function updateZoomReadout(scale) {
     const factor = multiplePhaseView() ? phaseViewFactor(!!fieldWave?.values) : 0;
     if (factor && draftTwo && fieldBoard.hasAttribute("data-phase-field") && phasePreviews) {
-      scale = phaseCellSize(factor) / factor;
+      scale = compactPhaseView() ? freeHalfPhases?.phaseScale ?? 1 : phaseCellSize(factor) / factor;
     }
-    shownScaleLabel = scaleLabel(scale);
+    shownScaleLabel = factor && compactPhaseView() && scale<1 ? Math.round(100*scale)+"%" : scaleLabel(scale);
     syncWorkspace(scale, factor);
     const readout = byId("romb-zoom-readout");
     if (readout) {
@@ -8109,7 +8127,9 @@
     if (phaseWindow) layoutPhaseWindow(width, height, cellSize, ratio);
     if (free) freeHalfPhases.paint({width, height, ratio, fitAfterPlacement:!!sample.sides, playing:fieldWave?.values ? fieldWave.moving : playing,
       tiles:activeWaveBlock ? phaseTiles.map(tile => ({...tile, words:tile.words.slice(), freeCells:tile.freeCells.slice()})) : phaseTiles,
-      palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize, ...tree});
+      palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize, ...tree,
+      viewOnly:compactPhaseView() && !phaseEditing,
+      phaseZoom:compactPhaseView(), digits:showBitDigits ? drawPhaseDigits : null});
     if (!activeWaveBlock && !fieldWave?.values && separateHalfPhases && phaseDepthGroup) {
       phaseDepthGroup.hidden = false;
       phaseDepthGroup.removeAttribute("data-wave");
@@ -8250,13 +8270,13 @@
       treeToggle.setAttribute("aria-pressed",String(tree));
       treeOriginal.setAttribute("aria-pressed",String(!!(mask&1)));
       treeOriginal.disabled=mask===1;
-      for (const b of treeControls.querySelectorAll("[data-phase-turn]")) b.disabled=halfPhaseLayout!=="free";
+      for (const b of treeControls.querySelectorAll("[data-phase-turn]")) b.disabled=halfPhaseLayout!=="free" || !phaseEditing;
     }
     for (const [size,button] of phaseCounts) {
       button.disabled=wave || size>max || mask===size;
       button.setAttribute("aria-pressed",String(tree ? !!(mask&size) : factor===size));
     }
-    if (phaseMove) phaseMove.setAttribute("aria-pressed",String(halfPhaseLayout==="free"));
+    if (phaseMove) phaseMove.setAttribute("aria-pressed",String(halfPhaseLayout==="free" && (!compactPhaseView() || phaseEditing)));
   }
   function setPhaseDepth(next) {
     if (!halfPhaseMode() || !field || fieldWave?.values) return;
@@ -11303,6 +11323,7 @@
       }
       const free = halfPhases && halfPhaseLayout === "free";
       const phaseField = halfPhases && !wave && !frameSequenceActive();
+      const editing=free && (!compactPhaseView() || phaseEditing);
       if (halfPhases && phaseRecolorButton?.getAttribute("aria-pressed") !== String(phaseRecolor))
         phaseRecolorButton?.setAttribute("aria-pressed",String(phaseRecolor));
       const phaseListView = phaseField && !free;
@@ -11321,19 +11342,21 @@
       for (const group of phaseMenuGroups) {
         const visible=["preview","gif"].includes(group.dataset.rombPhaseMenu) ? halfPhases && phaseExportOpen
           : ["layout","depth"].includes(group.dataset.rombPhaseMenu) ? halfPhases
-          : group.dataset.rombPhaseMenu==="blend" ? free : phaseField && free;
+          : group.dataset.rombPhaseMenu==="blend" ? editing : phaseField && editing;
         if (!visible && !group.hidden) for (const picker of group.querySelectorAll("details[open]")) picker.open=false;
         if (group.hidden===visible) group.hidden=!visible;
       }
       halfPhaseLayoutPicker.hidden = !halfPhases;
-      freePhaseBlendPicker.hidden = freePhasePanel.hidden = !free;
+      if (phaseFitButton) phaseFitButton.hidden=!compactPhaseView();
+      freePhaseBlendPicker.hidden = !editing;
+      freePhasePanel.hidden = !free;
       phaseList.hidden = free;
       const manual = halfPhases && halfPhaseLayout === "manual";
       if (manualPhaseHint) manualPhaseHint.hidden = !manual;
       phaseList.classList.toggle("romb-half-phase-grid", halfPhases && useHalfPhaseGrid());
       if (halfPhases) {
         for (const {button,select,value} of phaseOptions) {
-          const pressed = String(select.value === value);
+          const pressed = String(select.value === value && (value!=="free" || editing));
           if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed",pressed);
         }
       }
@@ -12968,6 +12991,36 @@
     pixels[index] = brightness < 128000 ? lightDigit : darkDigit;
   }
 
+  const tinyPhaseDigits = [
+    [[2,5,2],[2,2,2]],
+    [[2,5,5,2],[2,6,2,2]]
+  ];
+  // Draw on the composited cells so overlaps, phase turns and highlighted
+  // results get the same upright glyphs. The viewport can clip edge cells.
+  function drawPhaseDigits(words,cells,w,h,scale,ox,oy,xnor) {
+    const glyphs=tinyPhaseDigits[scale-3] ?? digitRows;
+    const unit=Math.max(1,Math.floor(scale/7)), rows=glyphs[0].length;
+    const dx=Math.floor((scale-3*unit)/2),dy=Math.floor((scale-rows*unit)/2);
+    for (let y=Math.floor(oy/scale)*scale-oy;y<h;y+=scale) {
+      for (let x=Math.floor(ox/scale)*scale-ox;x<w;x+=scale) {
+        const first=Math.max(y,0)*w+Math.max(x,0), cell=cells[first], ink=words[first];
+        if (!cell || !(ink>>>24)) continue;
+        const bit=((cell&3)-1) ^ (xnor && (cell&64) ? 1 : 0);
+        const glyph=glyphs[bit];
+        const color=299*(ink&255)+587*((ink>>>8)&255)+114*((ink>>>16)&255)<128000 ? lightDigit : darkDigit;
+        for (let r=0;r<rows*unit;r++) {
+          const py=y+dy+r;
+          if (py<0 || py>=h) continue;
+          const mask=glyph[Math.floor(r/unit)];
+          for (let c=0;c<3*unit;c++) {
+            const px=x+dx+c;
+            if (px>=0 && px<w && (mask&(4>>Math.floor(c/unit)))) words[py*w+px]=color;
+          }
+        }
+      }
+    }
+  }
+
   function paintFieldBitMarks(raster, scale, target = pixels) {
     if (!renderingPhaseSource && !activeWaveBlock && screenDifference?.field === field) return;
     const visible = visibleFieldCells(raster, scale, target);
@@ -14200,11 +14253,13 @@
     let zoom = scaleLabel(scale);
     if (comparisonScale) {
       const factor = Math.round(1 / comparisonScale), block = phaseCellSize(factor);
-      zoom = "фазы 1/" + factor + " · пиксель " + block + "×" + block;
+      zoom = compactPhaseView() ? "фазы · " + shownScaleLabel : "фазы 1/" + factor + " · пиксель " + block + "×" + block;
     }
     const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
-    const marksNote = !fillOnly && (showBitDigits || showBitCenters) && scale < digitMinScale
-      ? (showBitCenters ? "метки" : "цифры") + " от " + scaleLabel(digitMinScale) : "";
+    const phaseDigits=compactPhaseView() && showBitDigits;
+    const minDigits=phaseDigits ? 3 : digitMinScale;
+    const marksNote = !fillOnly && (showBitDigits || showBitCenters) && (phaseDigits ? freeHalfPhases.phaseScale : scale) < minDigits
+      ? (showBitCenters ? "метки" : "цифры") + " от " + scaleLabel(minDigits) : "";
     const suffix = contact + (!four && options.square ? " · квадрат" : "") +
       (options.buildMode === "xor" && !four ? "" : " · " + options.buildMode.toUpperCase()) +
       (!fillOnly && (showBitContours || (showCellContours && cellContourBits)) && scale < contourMinScale ? " · граница от " + scaleLabel(contourMinScale) : "") +
@@ -18843,6 +18898,7 @@
 
     function zoomBy(factor, px = 0, py = 0, anchorPointer = false) {
       if (element===canvas && fieldStack?.active) return fieldStack.camera.zoom(factor,px,py);
+      if (element===canvas && compactPhaseView()) return freeHalfPhases.zoomPhases(Math.sign(factor-1));
       // The source canvas is hidden here. Use the same two scales as the
       // sample controls, without changing sampling depth or the field camera.
       if (element === canvas && draftTwo && fieldBoard.hasAttribute("data-phase-field") &&
@@ -18877,6 +18933,7 @@
 
     let wheelDistance = 0;
     function wheelZoom(event) {
+      if (compactPhaseView() && phaseActionViewport.contains(event.target)) return;
       const ctrlZoom = draftTwo && event.ctrlKey;
       const sideEditorViewport = event.currentTarget === sideEditorPanel;
       if (mainView && !sideEditorViewport && sideScrollWithoutZoom() &&
@@ -18971,7 +19028,7 @@
       if (!["+", "=", "-", "−", "0", "1"].includes(event.key)) return;
       if (mainView && sideScrollWithoutZoom()) return;
       event.preventDefault();
-      if (event.key === "0") fitView();
+      if (event.key === "0") { if (element===canvas && compactPhaseView()) freeHalfPhases.fitPhases(); else fitView(); }
       else if (event.key === "1") {
         if (mainView && exactZoomButton) exactZoomButton.click();
         else zoomTo(1);
@@ -19549,7 +19606,7 @@
     if (event.target.closest("input, select, textarea") || !["+", "=", "-", "−", "0", "1"].includes(event.key)) return;
     event.preventDefault();
     if (event.key === "1") exactZoomButton?.click();
-    else if (event.key === "0") { fit(); redraw(); }
+    else if (event.key === "0") { if (compactPhaseView()) freeHalfPhases.fitPhases(); else { fit(); redraw(); } }
     else zoomBy(event.key === "+" || event.key === "=" ? 2 : 0.5);
   });
   mountOverviewNavigation();
@@ -19807,7 +19864,15 @@
         samplePhaseFactor = Math.max(2, samplePhaseFactor);
         syncWaveUnfoldButtons();
       } else samplePhaseFactor = 0;
-      if (halfPhaseLayout === "column") {
+      if (draftTwo && !fieldWave?.values && freeHalfPhases) {
+        phaseEditing=false;
+        if (halfPhaseLayout==="column" || halfPhaseLayout==="grid") {
+          phaseTree=true;
+          treeLevels=15;
+          halfPhaseLayout=halfPhaseLayoutSelect.value="free";
+        }
+        if (halfPhaseLayout==="free") freeHalfPhases.fitPhases(false);
+      } else if (halfPhaseLayout === "column") {
         halfPhaseLayout = halfPhaseLayoutSelect.value = draftTwo && freeHalfPhases && !fieldWave?.values && nestedPhaseFactor<=8 ? "free" : "grid";
         halfPhaseLayoutSelect.dispatchEvent(new Event("change"));
       }
@@ -19991,12 +20056,17 @@
         button.id="romb-phases-"+n;
         phaseCounts.set(factor,button);
       }
-      phaseMove=diamond(quick,"✥","Перемещать фазы по клеткам · повторно вернуться к сетке",()=>{
-        halfPhaseLayoutSelect.value=halfPhaseLayout==="free" ? "grid" : "free";
-        halfPhaseLayoutSelect.dispatchEvent(new Event("change"));
-      });
+      phaseMove=diamond(quick,"✥",draftTwo ? "Конструктор фаз · повторно выйти в просмотр с сохранением раскладки" : "Перемещение фаз · повторно вернуться к сетке",togglePhaseEditor);
       phaseMove.id="romb-phases-move";
       if (draftTwo) {
+        phaseFitButton=document.createElement("button");
+        phaseFitButton.id="romb-phases-fit";
+        phaseFitButton.className="gz-hx";
+        phaseFitButton.type="button";
+        phaseFitButton.title="Вписать все видимые фазы в окно";
+        phaseFitButton.innerHTML='<span class="gz-ic" aria-hidden="true">⌖</span><span class="gz-nm">Вписать</span>';
+        phaseFitButton.addEventListener("click",()=>freeHalfPhases.fitPhases());
+        halfPhaseLayoutPicker.after(phaseFitButton);
         treeControls=document.createElement("div");
         treeControls.className="romb-side-command-grid";
         treeControls.id="romb-phase-tree-tools";
@@ -20077,7 +20147,7 @@
       byId("romb-phase-preview-controls").hidden = true;
     }
     freeHalfPhases = window.MayatnikRhombFreePhases?.mount(freePhasePanel, () => { save(); redraw(); },
-      {menu:phaseMenu, multiple:true, layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
+      {menu:phaseMenu, multiple:true, onScale:()=>updateZoomReadout(1), layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
         onFieldView(rect,occupied) {
           if (fieldActions?.parentElement!==phaseActionViewport) return;
           positionFieldActions(rect,!zen && !view.gifCrop.enabled ? occupied : null,null,true);
@@ -20087,6 +20157,10 @@
     const diamond = window.MayatnikRhombFreePhases?.diamond;
     function phaseChoice(parent, select, value, symbol, name, title) {
       const choose = () => {
+        if (draftTwo && select===halfPhaseLayoutSelect && value==="free" && !fieldWave?.values) {
+          togglePhaseEditor();
+          return;
+        }
         select.value = value;
         select.dispatchEvent(new Event("change"));
       };
@@ -20098,7 +20172,7 @@
       for (const [value, symbol, name, title] of [
         ["column","☷","Столбец","Фазы одна под другой"],
         ["grid","⊞","По экрану","Сетка на компьютере, столбец на телефоне"],
-        ["free","✥","Конструктор","Перемещать и накладывать 4, 16 или 64 фазы"],
+        ["free","✥","Конструктор","Изменить раскладку · повторно выйти в просмотр"],
         ["manual","№","Вручную","Выбрать порядок фаз"]
       ]) phaseChoice(halfPhaseLayoutPicker, halfPhaseLayoutSelect, value, symbol, name, title);
       for (const option of freePhaseBlendSelect.options) {
@@ -20161,7 +20235,7 @@
   bitDigitsButton?.addEventListener("click", () => {
     // A saved scene can have digits enabled while zoomed out. The first
     // click in that state should reveal the digits on the selected rhomb.
-    const sideZoom = constructorSideView() && !sideEditorPanel.hidden &&
+    const sideZoom = !compactPhaseView() && constructorSideView() && !sideEditorPanel.hidden &&
       zoomMode !== "locked" && selectedFieldScale(projectedBounds()) < digitMinScale;
     showBitDigits = sideZoom || !showBitDigits;
     if (showBitDigits) showBitCenters = false;
