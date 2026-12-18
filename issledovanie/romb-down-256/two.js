@@ -208,12 +208,14 @@
     return {data,side,render,reset,update,resize,img};
   }
   squares.push(field(0),field(1));
-  const fold=createTriangleFold(dialog,squares,n,put,save);
+  let shotPixels;
+  const fold=createTriangleFold(dialog,squares,n,put,save,()=>shotPixels);
   const proof=$('twoOriginal').querySelector('canvas');
   function unpack() {
     src.clearRect(0,0,size,size);
     src.drawImage(original,0,0);
     const input=new Uint32Array(src.getImageData(0,0,size,size).data.buffer);
+    shotPixels=input;
     const rebuilt=new Uint32Array(input.length);
     for(const [k,{side,data}] of squares.entries()) {
       for(let v=0;v<side;v++) for(let u=0;u<side;u++) {

@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/n512/">
 <link rel="stylesheet" href="../study.css?v=3">
 <link rel="stylesheet" href="../assembly.css?v=6">
-<link rel="stylesheet" href="../two.css?v=4">
+<link rel="stylesheet" href="../two.css?v=5">
 </head>
 <body class="color" data-first-frame="767" data-height="511" data-shots="256" data-deltas='{"768":430,"769":2820,"66301":101250,"131835":0}'>
 <main>
@@ -21,7 +21,7 @@
   <p>Внизу закреплена рамка 511 × 511 клеток. Над ней виден такой же участок пройденного пути. На каждом шаге верхняя строка рамки уходит в след и больше не меняется.</p>
   <p class="muted">Цвет единицы зависит от двух соседей в строке. Без соседних единиц она коралловая, с одной — бирюзовая, с двумя — золотая.</p>
   <div class="legend"><span><i></i>Единица</span><span><i></i>Ноль</span><span><i></i>Пустота</span></div>
-  <div class="links"><a href="#frames">Видео и все кадры</a><a href="#phases">16 фаз</a><a href="#two">Два квадрата</a><a href="#fold">Общий ромб</a><a href="#assembly">Сборка фаз</a><a href="#shots">Снимки ромбов</a></div>
+  <div class="links"><a href="#frames">Видео и все кадры</a><a href="#phases">16 фаз</a><a href="#two">Два квадрата</a><a href="#fold">Общий ромб</a><a href="#phaseRings">Пояса фаз</a><a href="#assembly">Сборка фаз</a><a href="#shots">Снимки ромбов</a></div>
   <p class="muted">Кадры 767 и 131&#8239;835 совпадают в обеих половинах. В фильме 131&#8239;068 кадров без дублирования последнего совпадения.</p>
  </div>
  <figure class="viewer">
@@ -98,6 +98,22 @@
   <div class="choices"><a href="?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;sides=4">№42 · Половина справа ↗</a><a href="?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;sides=15&amp;tree=1">№42 · Фрактал ↗</a><a href="?assembly=fold-square&amp;shot=256&amp;flips=9&amp;swap=1&amp;sides=15">№256 · Четыре стороны ↗</a></div>
   <p class="muted">При прямом повторе на №42 совпадают цвета в 346 из 511 строк и 479 из 511 столбцов. На №256 получилось 482 и 509. Это лучшая сумма среди 256 снимков при том же разрезе, отражениях и обмене боковых частей. Проверка сравнивает соседние клетки по цвету. Продолжение наклонных линий она не оценивает.</p>
  </div>
+ <div id="phaseRings">
+  <h3>Фазы вокруг квадрата</h3>
+  <p>В центре остаётся собранный квадрат. Выберите «Фазы» и источник. «Из квадрата» продолжает готовую сборку. «Из ромба» берёт клетки исходного снимка с пустыми углами.</p>
+  <div class="links"><a href="?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;phases=1&amp;levels=4">№42 · Из квадрата ↗</a>
+   <a href="?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;phases=raw&amp;levels=4">№42 · Из ромба ↗</a></div>
+  <p class="muted">Первый пояс берёт каждую вторую строку и каждый второй столбец. Четыре возможных сдвига дают четыре фазы. Дальше шаг равен 4, 8 и 16, получаются 16, 64 и 256 фаз. В каждом поясе есть все фазы своего уровня. Оставшиеся места заполняют их повторы. Включите «Границы» и коснитесь фрагмента, чтобы узнать его размер, шаг и начало выборки.</p>
+
+  <h4>Как совпадают края на снимке №42</h4>
+  <p>У квадрата четыре стороны по 511 клеток. На каждой стороне сравниваем клетку центра с ближайшей клеткой снаружи. Цвет сравнивается точно, а при сравнении битов все три цвета единицы равнозначны. Пустота совпадения не даёт.</p>
+  <table><thead><tr><th>Снаружи</th><th>Совпал цвет</th><th>Совпал бит</th></tr></thead>
+  <tbody><tr><td>Фазы квадрата</td><td>834</td><td>1 085</td></tr>
+  <tr><td>Фрактал</td><td>836</td><td>1 097</td></tr></tbody></table>
+  <p>На 148 из 256 снимков фазы дали больше совпадений по цвету, на 105 меньше, на трёх результат одинаковый. В сумме разница составила 820 пар из 523 264. При этой раскладке самый большой выигрыш по цвету у снимка №206 — 798 против 744.</p>
+  <div class="links"><a href="?assembly=fold-square&amp;shot=206&amp;flips=9&amp;swap=1&amp;phases=1&amp;levels=1">№206 · Первый пояс ↗</a><a href="phase-edges.csv" download>Все 256 снимков · CSV ↓</a></div>
+  <p class="muted">Для всей серии взята одна раскладка. Разрез 2 + 2, повороты 0°, левый верх и левый низ отражены, боковые части поменяны местами, углы зеркальные. На счёт влияют только соседи из первого пояса. Продолжение наклонных линий и стыки между внешними поясами здесь не оцениваются.</p>
+ </div>
  <div id="assembly">
   <h3>Сборка фаз</h3>
   <div class="choices"><button id="openSquare" disabled>Автоквадрат</button><button id="openFree" disabled>Вручную</button><button id="openTriangles" disabled>32 треуг.</button><button id="open128" disabled>128 треуг.</button><button id="open168" disabled>168 треуг.</button><button id="openFour" disabled>4 квадрата</button></div>
@@ -155,6 +171,7 @@
 <script src="../triangles.js?v=3"></script>
 <script src="../four.js?v=1"></script>
 <script src="../assembly.js?v=7"></script>
-<script src="../fold.js?v=3"></script>
-<script src="../two.js?v=3"></script>
+<script src="../phase-rings.js?v=1"></script>
+<script src="../fold.js?v=4"></script>
+<script src="../two.js?v=4"></script>
 </body></html>

@@ -1,5 +1,5 @@
 // Reassemble the two parity squares using only integer coordinates.
-function createTriangleFold(dialog,squares,n,put,save) {
+function createTriangleFold(dialog,squares,n,put,save,readShot) {
   const m=n-1, side=2*m+1, total=n*n+m*m;
   const fields=dialog.querySelector('.two-fields');
   const nav=document.createElement('div');
@@ -69,30 +69,67 @@ function createTriangleFold(dialog,squares,n,put,save) {
     <div class="choices">
       <button id="extendHalf" title="Приставить противоположные половины без средней оси">Половины</button>
       <button id="extendTree" title="Ряды уменьшенных копий исходного квадрата">Фрактал</button>
+      <button id="extendPhases" title="Разложить клетки по остаткам координат без масштабирования">Фазы</button>
       <select id="extendLevel" aria-label="Уровни фрактала" title="Число рядов уменьшенных копий"></select>
     </div>
+    <select id="ringSource" aria-label="Источник фаз">
+      <option value="square">Из квадрата</option>
+      <option value="raw">Из ромба</option>
+    </select>
     <span id="extendScore" title="Совпадение цвета на двух сторонах каждого стыка"></span>`;
-  nav.after(bar);
+  const info=document.createElement('div');
+  info.id='ringInfo';
+  info.innerHTML='<span id="ringSummary"></span><span id="ringDetail"></span>';
+  const gridLines=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  gridLines.setAttribute('aria-hidden','true');
+  gridLines.classList.add('ring-grid');
+  const borders=document.createElementNS(gridLines.namespaceURI,'path');
+  gridLines.append(borders);
+  wrap.append(gridLines);
+  const highlight=document.createElement('i');
+  highlight.className='ring-highlight';highlight.hidden=true;
+  wrap.append(highlight);
+  nav.after(bar,info);
   const levels=Math.log2(n);
   for(let i=1;i<=levels;i++) $('extendLevel').add(new Option('Ур. '+i,i));
-  let sides=0,tree=false,level=3,extension=null;
+  let sides=0,tree=false,level=3,extension=null,phased=false,rawSource=false;
   function extensionControls() {
     bar.hidden=mode!=='fold-square';
     for(let i=0;i<4;i++) active('extend'+i,!!(sides&(1<<i)));
     active('extendAll',sides===15);
-    active('extendHalf',!tree);
+    active('extendHalf',!tree&&!phased);
+    active('extendPhases',phased);
+    $('ringSource').hidden=bar.hidden || !phased;
+    $('ringSource').value=rawSource?'raw':'square';
+    info.hidden=bar.hidden || !phased || !sides;
+    highlight.hidden=true;
+    const max=phased?4:levels;
+    const menu=$('extendLevel');
+    if(menu.options.length!==max) {
+      menu.replaceChildren();
+      for(let i=1;i<=max;i++) menu.add(new Option(phased?'До '+4**i:'Ур. '+i,i));
+    }
+    menu.setAttribute('aria-label',phased?'До какого числа фаз делить':'Уровни фрактала');
+    menu.title=phased?'Каждый уровень делит каждую предыдущую фазу на четыре':'Число рядов уменьшенных копий';
     active('extendTree',tree);
     $('extendLevel').value=level;
-    $('extendLevel').disabled=!tree;
+    $('extendLevel').disabled=!tree&&!phased;
   }
   for(let i=0;i<4;i++) $('extend'+i).onclick=()=>{sides^=1<<i;sync();};
   $('extendAll').onclick=()=>{sides=sides===15?0:15;sync();};
-  $('extendHalf').onclick=()=>{tree=false;if(!sides)sides=4;sync();};
-  $('extendTree').onclick=()=>{tree=true;if(!sides)sides=15;sync();};
+  $('extendHalf').onclick=()=>{phased=tree=false;if(!sides)sides=4;sync();};
+  $('extendTree').onclick=()=>{phased=false;tree=true;if(!sides)sides=15;sync();};
+  $('extendPhases').onclick=()=>{tree=false;phased=true;if(!sides)sides=15;level=Math.min(4,level);sync();};
+  $('ringSource').onchange=e=>{rawSource=e.target.value==='raw';sync();};
   $('extendLevel').onchange=e=>{level=Number(e.target.value);sync();};
 
   function geometry() {
     if(mode!=='fold-square' || !sides) return null;
+    if(phased) {
+      const key='phases/'+sides+'/'+level;
+      if(extension?.key===key) return extension;
+      return {...phaseRings(side,sides,level),key};
+    }
     const d=tree ? side+1-((side+1)>>level) : m;
     const l=sides&1?d:0,t=sides&2?d:0;
     const w=side+l+(sides&4?d:0), h=side+t+(sides&8?d:0);
@@ -122,15 +159,68 @@ function createTriangleFold(dialog,squares,n,put,save) {
     return {l,t,w,h,index,key,data:new Uint32Array(w*h)};
   }
 
+  function describeRing() {
+    highlight.hidden=true;
+    $('ringDetail').textContent='Наведите на фрагмент или коснитесь его, чтобы узнать фазу.';
+  }
+  function inspectTile(x,y) {
+    const e=extension;
+    const tile=e.tiles.find(a=>x>=a.x && x<a.x+a.w && y>=a.y && y<a.y+a.h);
+    if(!tile) {describeRing();return false;}
+    $('ringDetail').textContent=tile.step**2+(tile.step===2?' фазы · ':' фаз · ')+tile.path+' · '+tile.w+' × '+tile.h+
+      ' · шаг '+tile.step+' · начало ('+tile.a+', '+tile.b+')';
+    Object.assign(highlight.style,{left:100*tile.x/e.w+'%',top:100*tile.y/e.h+'%',
+      width:100*tile.w/e.w+'%',height:100*tile.h/e.h+'%'});
+    highlight.hidden=false;
+    return true;
+  }
+  picture.onpointermove=event=>{
+    if(!extension?.tiles || event.pointerType==='touch') return;
+    const box=picture.getBoundingClientRect();
+    inspectTile(Math.floor((event.clientX-box.left)*extension.w/box.width),
+      Math.floor((event.clientY-box.top)*extension.h/box.height));
+  };
+  picture.onpointerleave=event=>{
+    if(extension?.tiles && event.pointerType!=='touch') describeRing();
+  };
+  // Measure exactly the same neighbours as the first band of «Фрактал».
+  // Outside the source diamond there is no cell. Do not score it as zero.
+  function compareEdges(e) {
+    let count=0,copyBits=0,phaseBits=0,copyColors=0,phaseColors=0,empty=0;
+    const bit=p=>!!(p&0x808080);
+    function pair(i,j,k) {
+      const center=output[i],copy=output[j],phase=e.data[k];
+      count++;
+      copyColors+=Number(center===copy);
+      copyBits+=Number(bit(center)===bit(copy));
+      if(!phase) {empty++;return;}
+      phaseColors+=Number(center===phase);
+      phaseBits+=Number(bit(center)===bit(phase));
+    }
+    for(let i=0;i<side;i++) {
+      const j=Math.round(i%n*(side-1)/(n-1));
+      const row=(e.t+i)*e.w+e.l,col=e.t*e.w+e.l+i;
+      if(sides&1) pair(i*side,j*side+side-1,row-1);
+      if(sides&2) pair(i,(side-1)*side+j,col-e.w);
+      if(sides&4) pair(i*side+side-1,j*side,row+side);
+      if(sides&8) pair((side-1)*side+i,j,col+side*e.w);
+    }
+    $('ringSummary').textContent='Из '+fmt(count)+' пар · цвет / бит · Фазы '+fmt(phaseColors)+' / '+fmt(phaseBits)+
+      ' · Фрактал '+fmt(copyColors)+' / '+fmt(copyBits)+(empty?' · пусто '+fmt(empty):'');
+  }
+
   function paintExpansion() {
     const e=extension;
     if(e) {
-      for(let i=0;i<e.index.length;i++) e.data[i]=output[e.index[i]];
+      const pixels=phased && rawSource ? readShot()??output : output;
+      for(let i=0;i<e.index.length;i++) e.data[i]=pixels[e.index[i]];
+      if(pixels!==output) for(let y=0;y<side;y++)
+        e.data.set(output.subarray(y*side,(y+1)*side),(y+e.t)*e.w+e.l);
       put(picture,e.w,e.h,e.data);
     } else put(picture,side,side,output);
     if(mode!=='fold-square') return;
     const scores=[];
-    if(e && tree) {
+    if(e && (tree||phased)) {
       const first=e.t*e.w+e.l,last=first+(side-1)*(e.w+1);
       const edges=[[first,e.w,-1],[first,1,-e.w],[last,-e.w,1],[last,-1,e.w]];
       for(let k=0;k<4;k++) if(sides&(1<<k)) {
@@ -147,7 +237,8 @@ function createTriangleFold(dialog,squares,n,put,save) {
       }
       scores.push('↔ '+h,'↕ '+v);
     }
-    $('extendScore').textContent=(e&&tree?'Стык ':'Края ')+scores.join(' · ')+' из '+side;
+    if(e && phased) compareEdges(e);
+    $('extendScore').textContent=(e&&(tree||phased)?'Стык ':'Края ')+scores.join(' · ')+' из '+side;
   }
 
   // The centre row belongs to the top and the centre column to the left.
@@ -235,6 +326,13 @@ function createTriangleFold(dialog,squares,n,put,save) {
         copies++;
       }
     }
+    if(extension?.tiles) {
+      const path=extension.rings.map(r=>r.step**2).join(' → ');
+      $('foldCount').textContent=extension.w+' × '+extension.h+' · '+(rawSource?'Ромб':'Квадрат')+'\nФазы '+path+'\n'+fmt(extension.tiles.length)+' фрагментов с повторами';
+      describeRing();
+      dirty=false;
+      return;
+    }
     $('foldCount').textContent=(extension?.w??side)+' × '+(extension?.h??side)+' · '+(eight?8:4)+(eight?' треугольников':' треугольника')+'\n'+
       fmt(unique)+' исходных клеток'+(copies?'\n+ '+fmt((extension?extension.w*extension.h:side*side)-unique)+' копий':' · без копий');
     dirty=false;
@@ -268,7 +366,15 @@ function createTriangleFold(dialog,squares,n,put,save) {
     const pair=mode==='two',square=mode==='fold-square';
     panel.hidden=pair;
     extensionControls();
+    const previous=extension;
     extension=geometry();
+    if(extension!==previous) {
+      borders.removeAttribute('d');
+      if(extension?.tiles) {
+        gridLines.setAttribute('viewBox','0 0 '+extension.w+' '+extension.h);
+        borders.setAttribute('d',extension.tiles.map(a=>'M'+a.x+' '+a.y+'h'+a.w+'v'+a.h+'h-'+a.w+'Z').join(''));
+      }
+    }
     dialog.classList.toggle('folding',!pair);
     dialog.classList.toggle('fold-eight',eight);
     dialog.classList.toggle('fold-swapped',swapped);
@@ -297,9 +403,12 @@ function createTriangleFold(dialog,squares,n,put,save) {
     swapped=params.get('swap')==='1';
     const maskSides=Number(params.get('sides'));
     if(Number.isInteger(maskSides) && maskSides>=0 && maskSides<=15) sides=maskSides;
-    tree=params.get('tree')==='1';
+    rawSource=params.get('phases')==='raw';
+    phased=rawSource || params.get('phases')==='1';
+    if(phased && !params.has('sides')) sides=15;
+    tree=!phased && params.get('tree')==='1';
     const rows=Number(params.get('levels'));
-    if(Number.isInteger(rows) && rows>=1 && rows<=levels) level=rows;
+    if(Number.isInteger(rows) && rows>=1 && rows<=(phased?4:levels)) level=rows;
     sync();
   }
   $('foldSwap').onclick=()=>{swapped=!swapped;sync();};
@@ -317,14 +426,15 @@ function createTriangleFold(dialog,squares,n,put,save) {
     const b=picture.getBoundingClientRect();
     const i=Math.min(picture.width-1,Math.floor((e.clientX-b.left)*picture.width/b.width));
     const j=Math.min(picture.height-1,Math.floor((e.clientY-b.top)*picture.height/b.height));
+    if(extension?.tiles && inspectTile(i,j)) return;
     const p=extension?extension.index[j*extension.w+i]:j*side+i;
     const x=p%side,y=Math.floor(p/side);
     if(mode==='fold' && Math.abs(x-m)+Math.abs(y-m)>m) return;
     flip(swappedSide(x,y)?quarter(2*m-x,2*m-y):quarter(x,y));
   };
   preview.forEach((_,k)=>$('foldTurn'+k).onclick=()=>{turns[k]=(turns[k]+1)%4;sync();});
-  $('foldReset').onclick=()=>{turns=[0,0];flips=sides=0;level=3;eight=half=swapped=tree=false;sync();};
-  $('foldPNG').onclick=()=>save(picture,mode+'-'+(eight?8:4)+(mode==='fold-square'?(half?'-180':'-mirror'):'')+'-r'+turns.join('')+'-f'+flips+(swapped?'-swap':'')+(extension?'-s'+sides+(tree?'-tree'+level:''):''));
+  $('foldReset').onclick=()=>{turns=[0,0];flips=sides=0;level=3;eight=half=swapped=tree=phased=rawSource=false;sync();};
+  $('foldPNG').onclick=()=>save(picture,mode+'-'+(eight?8:4)+(mode==='fold-square'?(half?'-180':'-mirror'):'')+'-r'+turns.join('')+'-f'+flips+(swapped?'-swap':'')+(extension?'-s'+sides+(tree?'-tree'+level:phased?(rawSource?'-raw':'-phases')+level:''):''));
   new ResizeObserver(resize).observe(plane);
   return {show,render,resize,fit,configure};
 }
