@@ -4,7 +4,11 @@
 #include <vector>
 using namespace std;
 using Byte=unsigned char;
+#ifdef CENTER_2048
+constexpr int W=4095,H=2047,S=W+2,N=S*(H+2);
+#else
 constexpr int W=2047,H=1023,S=W+2,N=S*(H+2);
+#endif
 constexpr int delta[]={-1,1,S,-S};
 extern "C" __declspec(dllexport) void original(const Byte *in, Byte *out) {
     vector<Byte> g(N),marks(N);

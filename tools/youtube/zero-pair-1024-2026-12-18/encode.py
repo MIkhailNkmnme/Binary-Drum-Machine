@@ -2,7 +2,7 @@
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
-import sys, struct, subprocess, zlib, mmap, time
+import sys, struct, subprocess, zlib, mmap, time, json
 import numpy as np
 
 out=Path(sys.argv[1]).resolve()
@@ -59,6 +59,11 @@ def xnor_frame(i):
 
 if name=='five':
     import ctypes
+    settings=json.loads(Path(__file__).with_name('scene-xnor.json').read_text(encoding='utf-8'))['settings']
+    original_palette=bytes.fromhex(''.join(color[1:] for color in [
+        '#0a2e3c',*settings['bitPalette'],*settings['patternPalette'],settings['adjacentFillColor'],
+        settings['patternAxisColor'],settings['patternFourthColor'],
+        settings['apexPaintColor'],settings['apexPaintColorSecond']]))
     original=ctypes.CDLL(str(out/'original.dll')).original
     original.argtypes=[ctypes.c_char_p,ctypes.c_void_p]
     original.restype=None
@@ -74,7 +79,7 @@ def compose(i,cells):
     original(bits,full.ctypes.data)
     colors=np.unique(cells)
     if len(colors)>246:raise ValueError('Too many phase colours')
-    pal=palette+bytes.fromhex('191d1e ff8c80 e60000 1b3842')+colors.astype('<u4').view('u1').reshape(-1,4)[:,:3].tobytes()
+    pal=original_palette+colors.astype('<u4').view('u1').reshape(-1,4)[:,:3].tobytes()
     phases=10+np.searchsorted(colors,cells).astype('u1')
     data=np.zeros((2160,4097),np.uint8)
     data[32:1055,1025:3072]=full
