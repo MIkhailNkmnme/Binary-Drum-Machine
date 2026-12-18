@@ -644,6 +644,9 @@ window.RhombTransport = (() => {
         frameControl.style.top = top - anchor.top + "px";
         frameControl.style.width = Math.max(name.right, domain.right) - start + "px";
         frameControl.style.height = Math.max(name.bottom, domain.bottom, playRect.bottom) - top + "px";
+        // The mobile anchor has a border and the labels can be taller than Play.
+        const button=play.getBoundingClientRect();
+        frameControl.style.setProperty("--brand-guide-y", (button.top+button.height/2-frameControl.getBoundingClientRect().top)+"px");
         playBounds = {trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
           bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};

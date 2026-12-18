@@ -553,11 +553,11 @@
     .romb-compact-transport #romb-hub-brand-anchor :is(#romb-play, .romb-wave-row-steps button) { touch-action:none; }
     @media (hover:hover) {
       .romb-compact-transport #romb-hub-brand-anchor:has(:is(.romb-brand-label,#romb-play,.romb-wave-row-steps,#romb-brand-frame-grip,#romb-frame-control):hover) #romb-frame-control {
-        background:rgb(134 177 184 / 12%); box-shadow:0 0 0 1px rgb(134 177 184 / 36%);
+        --guide-left:0px; --guide-width:100%; --guide-ink:#86b1b8;
       }
     }
     #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-frame-control.romb-brand-frame-scrubber[data-scrubbing] {
-      background:rgb(134 177 184 / 22%); box-shadow:0 0 0 1px #72989e;
+      --guide-left:0px; --guide-width:100%; --guide-ink:#b7d9de;
     }
     .romb-draft-two .romb-brand-frame-scrubber::before {
       content:""; position:absolute; pointer-events:none; bottom:0; height:100%;
@@ -853,7 +853,12 @@
     }
     .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label::before { content:none; }
     .romb-compact-transport .romb-brand-label svg > path { fill:#bac8d0; }
-    .romb-compact-transport #romb-frame-control::before { background:rgb(167 193 184 / 20%); }
+    .romb-compact-transport #romb-frame-control::before {
+      top:var(--brand-guide-y,50%); bottom:auto; height:1px;
+      left:var(--guide-left,var(--frame-gap-left,0px));
+      width:var(--guide-width,var(--frame-gap-width,0px));
+      background:repeating-linear-gradient(to right,var(--guide-ink,#a7c1b8) 0 4px,transparent 4px 8px);
+    }
     .romb-compact-transport :is(.romb-frame-progress,.romb-speed-progress) { background:none; }
     .romb-compact-transport #romb-hub-brand-anchor #romb-brand-target-frame::before { background:currentColor; }
     .romb-compact-transport #romb-brand-target-frame { color:var(--frame-ink); }
