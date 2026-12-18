@@ -135,7 +135,6 @@
   const overviewCanvas = byId("romb-overview-canvas");
   const overviewWindow = byId("romb-overview-window");
   const overviewButton = byId("romb-overview-toggle");
-  const bitDigitsButton = byId("romb-bit-digits");
   const bitCentersButton = draftTwo ? byId("romb-bit-centers") : null;
   const bitGridButton = draftTwo ? byId("romb-bit-grid") : null;
   let openBitMarkShortcuts;
@@ -976,6 +975,9 @@
       getTurns:() => fieldQuarterTurns}) : null;
   const hasFieldAxisA = Boolean(fieldAxisAButton && mainTab);
   const separateHalfPhases = draftTwo && mainTab;
+  const autoBitDigits = draftTwo && mainTab;
+  const bitDigitsButton = autoBitDigits ? null : byId("romb-bit-digits");
+  if (autoBitDigits) byId("romb-bit-digits")?.remove();
   if (separateHalfPhases) overviewButton?.remove();
   const phasePreviewRoot = byId("romb-phase-previews");
   const phaseOriginalButton = phasePreviewRoot?.querySelector("[data-phase-original-size]");
@@ -1007,7 +1009,8 @@
   const maxFrame = MayatnikEdgeFlow.MAX_FRAME;
   const shareCodeLimit = 400000;
   const formatter = new Intl.NumberFormat("ru", {maximumFractionDigits: 2});
-  const digitMinScale = 8;
+  const bitCenterMinScale = 8;
+  const digitMinScale = autoBitDigits ? 3 : 8;
   const bitCenterHoleSide = 1 / 4;
   const bitGridMinScale = 4 / bitCenterHoleSide;
   const contourMinScale = 2;
@@ -1015,6 +1018,15 @@
     [0b111, 0b101, 0b101, 0b101, 0b111],
     [0b010, 0b110, 0b010, 0b010, 0b111]
   ];
+  const tinyDigitRows = [
+    [[2,5,2],[2,2,2]],
+    [[2,5,5,2],[2,6,2,2]]
+  ];
+  function digitLayout(scale) {
+    const glyphs = tinyDigitRows[Math.floor(scale)-3] ?? digitRows;
+    const unit = Math.max(1, Math.floor(scale / 7));
+    return {glyphs, unit, rows:glyphs[0].length};
+  }
   const [darkDigit, lightDigit, contourInk, secondContourInk] = new Uint32Array(new Uint8Array([
     7, 19, 30, 255, 255, 255, 255, 255, 255, 204, 100, 255, 119, 221, 255, 255
   ]).buffer);
@@ -1089,7 +1101,7 @@
   let holeColorFocus = null, screenHoleFocus = null;
   const holeFocusMasks = new WeakMap();
   const bitShareFormat = new Intl.NumberFormat("ru", {style:"percent", maximumFractionDigits:1});
-  let showBitDigits = false, showBitCenters = false, showBitGrid = false;
+  let showBitDigits = autoBitDigits, showBitCenters = false, showBitGrid = false;
   let showBitContours = false, showCellContours = false, showContourFill = false;
   let contourFillOnly = false, contourPaletteOpen = false, contourPaletteInks;
   let cellContourBits = 0b11, contourFillBits = 0b11, contourFillColors = 0b1111;
@@ -1732,7 +1744,7 @@
     showStatistics = !fieldReadout && (saved.showStatistics === true || saved.showFrameInfo === true);
     options.showFrameInfo = showStatistics;
     showBitCenters = draftTwo && saved.showBitCenters === true;
-    showBitDigits = !showBitCenters && saved.showBitDigits === true;
+    showBitDigits = autoBitDigits || (!showBitCenters && saved.showBitDigits === true);
     showBitGrid = draftTwo && saved.showBitGrid === true;
     showFieldAxisA = draftTwo && saved.showFieldAxisA === true;
     showDiagonalFill = saved.showDiagonalFill === true;
@@ -3121,8 +3133,10 @@
     fieldAxisAButton?.setAttribute("aria-pressed", String(showFieldAxisA));
     bitDigitsButton?.setAttribute("aria-pressed", String(showBitDigits));
     bitCentersButton?.setAttribute("aria-pressed", String(showBitCenters));
-    bitGridButton?.setAttribute("aria-pressed", String(showBitGrid));
-    if (bitGridButton && bitGridButton.hidden === showBitCenters) {
+    bitGridButton?.setAttribute("aria-pressed", String(showBitGrid && showBitCenters));
+    if (autoBitDigits && bitGridButton) {
+      bitGridButton.disabled = !showBitCenters;
+    } else if (bitGridButton && bitGridButton.hidden === showBitCenters) {
       bitGridButton.hidden = !showBitCenters;
       if (showBitCenters) openBitMarkShortcuts?.();
     }
@@ -9851,10 +9865,10 @@
             if (digits && scene.scale === 1) {
               // Very distant tiles use a viewport-sized bit plane. Its indices
               // are pixels, but the glyphs still belong to the world cell grid.
-              const glyph = Math.floor(scale / 7);
+              const glyph = digitLayout(scale);
               for (let py = 0; py < raster.height; py++) {
                 const cy = top + (Math.floor((py + .5 - top) / scale) + .5) * scale;
-                if (Math.abs(py - cy) > 3 * glyph) continue;
+                if (Math.abs(py - cy) > 3 * glyph.unit) continue;
                 for (let px = 0; px < raster.width; px++) {
                   const index = py * raster.width + px, bit = scene.bits[index];
                   if (bit < 0) continue;
@@ -10186,7 +10200,7 @@
     });
     const invert = Number(strobeRendering && strobeBits);
     const foldColumns = foldsPassHorizontally(), foldRows = narrowVertical();
-    const glyphPixel = digits ? Math.floor(scale / 7) : 0;
+    const layout = digits ? digitLayout(scale) : null;
     const priority = paintPriorities.get(pixels) ?? new Uint8Array(pixels.length);
     paintPriorities.set(pixels, priority);
     priority.fill(0);
@@ -10261,9 +10275,9 @@
           pixels[index] = strobeRendering && strobePaint ? ink ^ 0x00ffffff : ink;
         }
         else paintAssemblyCell(pixels, priority, index, row, column, bit, paint);
-        if (glyphPixel) {
+        if (layout) {
           const a = axis + (offset + .5) * scale, b = start + (localRow + .5) * scale;
-          paintWaveDigitPixel(pixels, index, px, py, across ? b : a, across ? a : b, glyphPixel, bit);
+          paintWaveDigitPixel(pixels, index, px, py, across ? b : a, across ? a : b, layout, bit);
         }
       }
     }
@@ -10675,7 +10689,7 @@
     const difference = !renderingPhaseSource && screenDifference?.field === field ? screenDifference : null;
     const paint = difference ? null : prepareAssemblyPaint(marks, !!part.unfold);
     const priority = difference ? null : new Uint8Array(pixels.length);
-    const glyphPixel = digits ? Math.floor(scale / 7) : 0;
+    const layout = digits ? digitLayout(scale) : null;
     const columns = Int32Array.from({length:right - left}, (_, index) =>
       clamp(Math.floor((left + index + sampleX - originX) / scale), 0, W - 1));
     const top = Math.max(0, Math.ceil(y - sampleY));
@@ -10707,8 +10721,8 @@
           paintDifferenceCell(pixels, index, row, column, bit, difference, beforeXor);
         } else paintAssemblyCell(pixels, priority, index, row, column, bit, paint);
         if (!part.unfold && !pixels[index]) pixels[index] = screenInk(colorWords[bit], false, bit);
-        if (glyphPixel) paintWaveDigitPixel(pixels, index, px, py, originX + (displayedColumn + .5) * scale,
-          y + (displayedRow + .5) * scale, glyphPixel, bit);
+        if (layout) paintWaveDigitPixel(pixels, index, px, py, originX + (displayedColumn + .5) * scale,
+          y + (displayedRow + .5) * scale, layout, bit);
       }
     }
   }
@@ -12900,25 +12914,20 @@
     context.restore();
   }
 
-  function paintWaveDigitPixel(pixels, index, x, y, centerX, centerY, glyphPixel, bit) {
+  function paintWaveDigitPixel(pixels, index, x, y, centerX, centerY, {unit:glyphPixel, glyphs, rows}, bit) {
     const column = Math.floor((x - Math.round(centerX - 1.5 * glyphPixel)) / glyphPixel);
-    const row = Math.floor((y - Math.round(centerY - 2.5 * glyphPixel)) / glyphPixel);
-    if (column < 0 || column > 2 || !(digitRows[bit][row] & (4 >> column))) return;
+    const row = Math.floor((y - Math.round(centerY - rows * glyphPixel / 2)) / glyphPixel);
+    if (column < 0 || column > 2 || !(glyphs[bit][row] & (4 >> column))) return;
     const ink = pixels[index];
     if (!(ink >>> 24)) return;
     const brightness = 299 * (ink & 255) + 587 * ((ink >>> 8) & 255) + 114 * ((ink >>> 16) & 255);
     pixels[index] = brightness < 128000 ? lightDigit : darkDigit;
   }
 
-  const tinyPhaseDigits = [
-    [[2,5,2],[2,2,2]],
-    [[2,5,5,2],[2,6,2,2]]
-  ];
   // Draw on the composited cells so overlaps, phase turns and highlighted
   // results get the same upright glyphs. The viewport can clip edge cells.
   function drawPhaseDigits(words,cells,w,h,scale,ox,oy,xnor) {
-    const glyphs=tinyPhaseDigits[scale-3] ?? digitRows;
-    const unit=Math.max(1,Math.floor(scale/7)), rows=glyphs[0].length;
+    const {glyphs, unit, rows} = digitLayout(scale);
     const dx=Math.floor((scale-3*unit)/2),dy=Math.floor((scale-rows*unit)/2);
     for (let y=Math.floor(oy/scale)*scale-oy;y<h;y+=scale) {
       for (let x=Math.floor(ox/scale)*scale-ox;x<w;x+=scale) {
@@ -12953,7 +12962,8 @@
     const {unfold} = raster;
     const parity = renderedRowParity(unfold ? 0 : fieldRowOrigin());
     const square = !unfold && options.square, diagonal = Math.SQRT1_2;
-    const glyphPixel = Math.floor(scale / 7);
+    const {unit:glyphPixel, glyphs, rows} = digitLayout(scale);
+    const centers = showBitCenters && scale >= bitCenterMinScale;
     const reach = scale * (square ? Math.SQRT2 : 1) / 4;
     const innerReach = scale * bitCenterHoleSide * (square ? Math.SQRT2 : 1) / 2;
 
@@ -12973,14 +12983,14 @@
         const centerX = x + scale * (square ? (column + row + 1) * diagonal : column + 0.5);
         const centerY = y + scale * (square ? (row - column) * diagonal : row + 0.5);
         let px = Math.floor(centerX), py = Math.floor(centerY);
-        if (showBitCenters) {
+        if (centers) {
           px = clamp(px, 0, width - 1);
           py = clamp(py, 0, height - 1);
         } else if (px < 0 || px >= width || py < 0 || py >= height) continue;
         if (holeFocusMask && !holeFocusMask[py * width + px]) continue;
         const sample = 4 * (py * width + px);
         if (!data[sample + 3]) continue;
-        if (showBitCenters) {
+        if (centers) {
           const ink = targetWords[py * width + px] ^ 0x00ffffff;
           const first = Math.max(0, Math.ceil(centerY - reach - 0.5));
           const end = Math.min(height, Math.ceil(centerY + reach - 0.5));
@@ -13007,9 +13017,9 @@
         }
         const brightness = 299 * data[sample] + 587 * data[sample + 1] + 114 * data[sample + 2];
         const ink = brightness < 128000 ? lightDigit : darkDigit;
-        const glyph = digitRows[bit];
+        const glyph = glyphs[bit];
         const glyphLeft = Math.round(centerX - 1.5 * glyphPixel);
-        const glyphTop = Math.round(centerY - 2.5 * glyphPixel);
+        const glyphTop = Math.round(centerY - rows * glyphPixel / 2);
         for (let line = 0; line < glyph.length; line++) {
           const y0 = Math.max(0, glyphTop + line * glyphPixel);
           const y1 = Math.min(height, glyphTop + (line + 1) * glyphPixel);
@@ -14175,10 +14185,10 @@
       zoom = compactPhaseView() ? "фазы · " + shownScaleLabel : "фазы 1/" + factor + " · пиксель " + block + "×" + block;
     }
     const prefix = "Кадр " + formatter.format(frame) + target + position + dimensions + " · ";
-    const phaseDigits=compactPhaseView() && showBitDigits;
-    const minDigits=phaseDigits ? 3 : digitMinScale;
-    const marksNote = !fillOnly && (showBitDigits || showBitCenters) && (phaseDigits ? freeHalfPhases.phaseScale : scale) < minDigits
-      ? (showBitCenters ? "метки" : "цифры") + " от " + scaleLabel(minDigits) : "";
+    const markHint = showBitCenters && !compactPhaseView();
+    const minDigits = markHint ? bitCenterMinScale : digitMinScale;
+    const marksNote = !fillOnly && (markHint || (!autoBitDigits && showBitDigits)) && scale < minDigits
+      ? (markHint ? "метки" : "цифры") + " от " + scaleLabel(minDigits) : "";
     const suffix = contact + (!four && options.square ? " · квадрат" : "") +
       (options.buildMode === "xor" && !four ? "" : " · " + options.buildMode.toUpperCase()) +
       (!fillOnly && (showBitContours || (showCellContours && cellContourBits)) && scale < contourMinScale ? " · граница от " + scaleLabel(contourMinScale) : "") +
@@ -20237,7 +20247,7 @@
   });
   bitCentersButton?.addEventListener("click", () => {
     showBitCenters = !showBitCenters;
-    if (showBitCenters) showBitDigits = false;
+    if (showBitCenters && !autoBitDigits) showBitDigits = false;
     syncEdgeButtons();
     save();
     redraw();
@@ -21800,6 +21810,24 @@
     libraryShareButton.addEventListener("click", createShareLink);
   }
 
+  function mountViewMarks() {
+    const shortcuts = byId("romb-bit-mark-shortcuts");
+    for (const [button, label] of [[bitCentersButton,"Метки"], [bitGridButton,"Сетка"]]) {
+      const icon = button.querySelector("span");
+      icon.className = "gz-ic";
+      const name = document.createElement("span");
+      name.className = "gz-nm";
+      name.textContent = label;
+      button.className = "gz-hx";
+      button.replaceChildren(icon, name);
+      button.hidden = false;
+    }
+    bitGridButton.disabled = !showBitCenters;
+    bitGridButton.title = "Включите квадратные метки, чтобы показать сетку с шагом в четверть клетки от 16/1";
+    fieldAxisAButton.after(bitCentersButton, bitGridButton);
+    shortcuts.remove();
+  }
+
   function mountBitCenterShortcut() {
     const rail = bitDigitsButton.closest(".romb-view-buttons");
     const cluster = byId("romb-bit-mark-shortcuts");
@@ -22592,7 +22620,8 @@
         }).observe(overlay);
         mobileDraft.addEventListener("change", placeDraftControls);
       } else fieldBoard.prepend(overlay);
-      if (bitCentersButton) mountBitCenterShortcut();
+      if (autoBitDigits) mountViewMarks();
+      else if (bitCentersButton) mountBitCenterShortcut();
       mountDraftTips();
     }
     if (!stackPane) inkLab?.mount(byId("romb-paint-group"),(paletteOnly=false)=>{
