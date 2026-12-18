@@ -71,6 +71,8 @@
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=021"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=040"></script>
+  <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
+  <script defer src="mayatnik-side-phase-board.js?v=001"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -93,7 +95,7 @@
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
   <script defer src="rhomb-field-stack.js?v=605"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=616"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=617"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -4436,6 +4438,14 @@
         </button>
         <div id="romb-side-frames" class="romb-side-command-grid" role="group" data-label="Кадры"
           aria-label="На каких кадрах показывать достройки СтороныЧерёд" hidden></div>
+        <button type="button" class="gz-hx" id="romb-side-phase-mark" hidden
+          title="Добавить текущий кадр к отмеченным для общего поля фаз" aria-label="Добавить текущий кадр к отмеченным">
+          <span class="gz-nm">+ Кадр</span><span class="gz-ic" data-user-label></span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-side-phase-board" hidden aria-haspopup="dialog"
+          title="Открыть подвижные фазы всех отмеченных кадров" aria-label="Фазы отмеченных кадров">
+          <span class="gz-nm">Фазы кадров</span>
+        </button>
         <button type="button" class="gz-hx" id="romb-side-all-groups" aria-pressed="false"
           aria-label="Показывать все группы кнопок в СтороныЧерёд"
           title="Показывать остальные группы кнопок в СтороныЧерёд. Повторное нажатие возвращает группы конструктора." hidden>
