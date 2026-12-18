@@ -32,6 +32,12 @@ button:disabled{opacity:.4;cursor:default}
 article .launch{margin:6px 16px 6px 0}
 img{display:block;width:100%;height:auto;image-rendering:pixelated}
 .plate{display:block;cursor:zoom-in;background:#06161e}
+header .launch{margin-top:20px}
+video{display:block;width:100%;background:#06161e;aspect-ratio:4096/2160}
+.film{scroll-margin-top:16px;margin:36px 0}
+.film h2{margin-top:0}
+.film .tools{justify-content:flex-start;gap:12px 20px}
+.film .caption{border-bottom:none;border-top:1px solid var(--edge)}
 .caption,figcaption{font-size:14px;color:var(--muted)}
 .caption{padding-block:10px;border-bottom:1px solid var(--edge)}
 i{display:inline-block;width:.9em;height:.9em;border-radius:2px;vertical-align:-.05em;background:#e1f2ec;box-shadow:0 0 0 1px #ffffff30}

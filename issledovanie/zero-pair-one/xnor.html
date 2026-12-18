@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Четыре фазы XNOR · Ромбовый Маятник · Зеркалиус</title>
+<link rel="stylesheet" href="study.css">
+</head>
+<body>
+<main>
+<nav><a href="../Zerkalius-issledovanie.html">← Исследования</a><a href="../../mayatnik/romb-2.html">Ромбовый Маятник ↗</a></nav>
+<header>
+<div class="kicker">Ромбовый Маятник &nbsp; / &nbsp; N = 1 024 &nbsp; / &nbsp; 4K</div>
+<h1>Четыре фазы <em>XNOR</em></h1>
+<p class="lead">Четыре окна показывают один и тот же момент. В каждом окне видна своя четверть клеток ромба. Ветви движутся вместе, а цветные области в каждом окне растут по-своему.</p>
+<a class="launch" id="original" hidden>Открыть сцену на кадре 70 ↗</a>
+</header>
+<section class="viewer" aria-label="Четыре фазы XNOR">
+<a href="frames/xnor325.png" class="plate"><img width="2048" height="1024" src="frames/xnor325.png" alt="Четыре фазы XNOR на кадре 325"></a>
+<div class="caption"><span>Кадр 325 · все четыре фазы</span><span>2048 × 1024 · PNG ↗</span></div>
+</section>
+<article>
+<h2>Как читать четыре окна</h2>
+<p>Начните с левого верхнего окна. В нём взята каждая вторая клетка каждой второй строки. Справа выборка сдвинута на один столбец, внизу — на одну строку. Нижнее правое окно смещено сразу в обоих направлениях. Все четыре фазы вместе покрывают исходное поле.</p>
+<p>В режиме XNOR одинаковые входные биты дают 1, разные — 0. Для раскраски каждой фазы Маятник заново определяет оси и ищет связанные по сторонам области. Включены «Соседи» и раскраска от вершин по предыдущему кадру.</p>
+<h2>Кадры 70–2 629</h2>
+<p>Режим «Вместе · 2 подряд». Один шаг маятника на кадр фильма, 5 кадров в секунду. За 8 минут 32 секунды сменяются 2 560 рисунков. Каждая клетка занимает квадрат 2 × 2 пикселя. Чтобы показать все клетки в ширине 4 096 пикселей, левую и правую фазы поставили вплотную. Между рядами сохранили просвет в 24 клетки.</p>
+</article>
+<footer><a href="./">0 на 0 → 1 · Другой маятник</a><a href="paint.html">Чёткая раскраска XOR</a>
+<div><a href="../../tools/youtube/zero-pair-1024-2026-12-18/scene-xnor.json">Сцена</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/tools/youtube/zero-pair-1024-2026-12-18">Расчёт и видео</a></div></footer>
+</main>
+<script>
+const link=document.getElementById('original');
+fetch('../../tools/youtube/zero-pair-1024-2026-12-18/scene-xnor.json').then(r=>{
+  if(!r.ok)throw Error();
+  return r.text();
+}).then(text=>{
+  const token=btoa(String.fromCharCode(...new TextEncoder().encode(text.trim())))
+    .replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  link.href='../../mayatnik/romb-2.html#romb='+token;
+  link.hidden=false;
+}).catch(()=>{link.textContent='Скачать настройки';link.href='../../tools/youtube/zero-pair-1024-2026-12-18/scene-xnor.json';link.hidden=false;});
+</script>
+</body>
+</html>

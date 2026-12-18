@@ -30,7 +30,7 @@ function paintStudy(scene,records){
     by('measure').textContent='1 · '+fmt(record.one)+'     /     0 · '+fmt(record.zero)+'     /     ∅ · '+fmt(record.empty);
     link('launch',{...scene,settings:{...scene.settings,zeroPairEmpty:['both160','erase160'].includes(id),
       zeroVoidEmpty:['both160','void160'].includes(id)}});
-    history.replaceState(null,'',id==='both160'?'paint.html':'?rule='+id);
+    history.replaceState(null,'',(id==='both160'?'paint.html':'?rule='+id)+location.hash);
   }
   for(const b of buttons)b.onclick=()=>show(b);
   show(buttons.find(b=>b.dataset.id===params.get('rule'))||buttons[0]);
@@ -85,7 +85,7 @@ function study(scene,data){
     mark(t);
     link('launch',mode==='b'?control:{...scene,frame:t});
     by('launch').textContent=mode==='d'?'С правилом ↗':'В Маятник ↗';
-    history.replaceState(null,'',t===scene.frame&&mode==='a'?location.pathname:'?t='+t+'&view='+mode);
+    history.replaceState(null,'',(t===scene.frame&&mode==='a'?location.pathname:'?t='+t+'&view='+mode)+location.hash);
   }
   link('control',{...scene,settings:{...scene.settings,zeroPairOne:false}});
   for(const b of controls)b.onclick=()=>{mode=b.dataset.mode;show();};
