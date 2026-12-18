@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>КвадроКольцо · наложение от нулевого кадра · Зеркалиус</title>
+<link rel="stylesheet" href="../../study.css">
+<style>
+main{max-width:1240px}header{padding:28px 0 24px}h1{font-size:clamp(34px,5vw,54px)}
+#display{display:grid;grid-template-columns:minmax(0,1fr) 315px}
+#scene{display:grid;align-content:center;gap:12px;padding:14px;background:#082732;min-width:0}
+#scene.trio{grid-template-columns:repeat(3,minmax(0,1fr))}
+figure{margin:0;min-width:0}figcaption{text-align:center;margin:4px 0 8px}
+canvas{width:100%;height:auto;display:block;image-rendering:pixelated}
+#scene canvas{cursor:zoom-in}
+aside{padding:18px;border-left:1px solid var(--edge)}
+aside small{display:block;margin-bottom:7px}
+aside .switch{gap:6px;margin-bottom:17px}
+button,select{padding:8px 10px}
+#num{font-size:24px;font-weight:700;color:var(--gold)}
+#range{width:100%;accent-color:var(--mint);margin:6px 0 13px}
+#place,#message{font-size:15px;line-height:1.45;min-height:2.9em;margin:8px 0 12px}
+#play{min-width:84px}
+#readings{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:16px 20px;border-top:1px solid var(--edge)}
+output{display:block;color:var(--mint);font-weight:600}
+article{max-width:980px;margin:auto}
+#cases{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
+#cases a{display:block;background:#082732}
+@media(min-width:950px){#display:has(.trio){grid-template-columns:1fr}#display:has(.trio) aside{display:grid;grid-template-columns:1fr 1fr;gap:28px;border-top:1px solid var(--edge)}}
+@media(max-width:949px){#display{display:flex;flex-direction:column}aside{border:0}#readings{grid-template-columns:1fr}#scene.trio{gap:4px;padding:6px}#scene.trio figcaption{font-size:12px}#cases{gap:6px}main{width:calc(100% - 24px)}}
+</style>
+<script defer src="../geometry.js"></script><script defer src="spin.js"></script><script defer src="player.js"></script>
+</head>
+<body><main>
+<nav><a href="../../../Zerkalius-issledovanie.html#quadro-pair">← Исследования</a><a href="../">Четыре ромба в квадрате ↗</a></nav>
+<header>
+<div class="kicker">СтороныЧерёд · N = 256 · Кадры 0–256</div>
+<h1>КвадроКольцо <em>от нуля</em></h1>
+<p class="lead">Поворачиваем цепочку из четырёх ромбов вокруг центра. Каждый ход оставляет след. Сравните, где встретятся чётный и нечётный кадры.</p>
+</header>
+<section class="viewer" aria-label="Покадровое наложение">
+<div id="display">
+<div id="scene"><img src="preview.png" alt="Три способа наложения на шагах 4, 8, 136"></div>
+<aside>
+<div>
+<output id="num">Кадр 0 / 256</output>
+<input id="range" type="range" min="0" max="256" value="0" aria-label="Кадр" disabled>
+<div class="switch"><button id="play" disabled>Пуск</button><button data-step="-1" aria-label="Назад на кадр">←</button><button data-step="1" aria-label="Вперёд на кадр">→</button><select id="speed" aria-label="Скорость"><option value="1">1 к/с</option><option value="2">2 к/с</option><option value="5" selected>5 к/с</option><option value="10">10 к/с</option></select></div>
+<div class="switch"><button data-jump="0">С нуля</button><button data-step="-4">−4</button><button data-step="4">+4</button><button data-jump="8">8</button></div>
+<div class="switch"><button data-jump="132">132</button><button data-jump="133">133</button><button data-jump="134">134</button><button data-jump="135">135</button><button data-jump="136">136</button></div>
+<small>Поворот на 90°</small>
+<div class="switch"><button data-mode="one">По кадру</button><button data-mode="pair">По паре</button><button data-mode="fixed">Без поворота пар</button><button data-mode="all">Все три</button></div>
+<p id="place">Загружаю исходные кадры…</p>
+</div><div>
+<small>Поле</small>
+<div class="switch"><button data-size="892">Кольцо 892</button><button data-size="637">Центр 637</button></div>
+<small>Наложение</small>
+<div class="switch"><button data-blend="over">Сверху</button><button data-blend="xor">XOR</button><button data-blend="turn">Один оборот</button></div>
+<p id="message"></p>
+<div class="switch"><button id="save">Скачать PNG</button><a id="link" href="?t=0">Ссылка на кадр</a></div>
+</div></aside></div>
+<div id="readings"><div><small>Угол кольца · до наложения</small><output id="contact">—</output></div><div><small>Через пару · та же сторона</small><output id="across">—</output></div></div>
+</section>
+<article>
+<h2>Что на что ложится</h2>
+<p>На кадре 0 все клетки пусты. Первый след появляется на ходе 1. В режиме <strong>«По кадру»</strong> кадр 1 ложится сверху, 2 справа, 3 снизу, 4 слева. Кадр 5 ложится поверх 1. В конце 34-го оборота сверху находится 133, справа 134, снизу 135, слева 136.</p>
+<p>В двух других режимах у каждого кадра есть копия на противоположной стороне. Первая пара 1–2 занимает все четыре стороны. <strong>«По паре»</strong> поворачивает оси с каждой новой парой. <strong>«Без поворота пар»</strong> оставляет нечётные кадры сверху и снизу, чётные слева и справа.</p>
+<p>Кольцо 892 сохраняет открытый центр. На поле 637 цепочки проходят через общий центр и пересекаются. При обычном наложении виден последний непустой бит с исходной окраской. XOR складывает биты по модулю два. В обоих случаях пустая клетка сохраняет предыдущую. «Один оборот» очищает поле перед новой группой из 4 кадров, 8 кадров или одной неподвижной пары соответственно.</p>
+<h2>Два вида контакта</h2>
+<p>Для угла берём две исходные цепочки на соседних сторонах кольца. Считаем 255 связей по горизонтали и вертикали вдоль одной наклонной грани. У пары <a href="?t=134">133–134</a> совпали 255 из 255 битов, у <a href="?t=136">135–136</a> совпали 237 из 255. В обоих случаях сравниваем исходники до наложения. Для поворота по кадру учитывается каждый ход, для парных режимов только законченная пара.</p>
+<p>«Через пару» здесь означает шаг в четыре кадра. Для 135 берём 131, для 136 берём 132. Сравниваем одинаковые позиции одной цепочки, где есть бит с обеих сторон. Пустоты не засчитываем как совпадения. Оба показателя относятся к исходным сторонам кольца 892, независимо от выбранного поля и способа наложения.</p>
+<a href="preview.png" class="launch">Три способа на ходах 4, 8 и 136 ↗</a>
+<h2>Две цепочки отдельно</h2>
+<p>Проба без накопления. Слева и справа чётный кадр, сверху и снизу нечётный. В квадрате 637 при споре на пересечении берём вертикальную цепочку в верхнем и нижнем секторах и на диагоналях, горизонтальную в остальных. Внешние промежутки достроены отражениями. Золото на карте показывает замену 0 ↔ 1, бирюза — бит рядом с пустотой в той же позиции двух исходников.</p>
+<div class="switch" id="pairs"></div>
+<div id="cases"></div><output id="diff"></output>
+</article>
+<footer><div><a href="../scene.json">Сцена</a><a href="pairs.json">Пять проб</a><a href="all.bin" download>Кадры 0–256</a><a href="colors.json">Палитра</a></div>
+<div><a href="encode.cjs">Получение кадров</a><a href="spin.js">Наложение</a><a href="preview.cjs">Сравнение</a><a href="build.cjs">Стыки</a></div></footer>
+</main></body></html>

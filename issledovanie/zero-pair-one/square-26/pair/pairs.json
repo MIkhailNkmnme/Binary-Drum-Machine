@@ -1,0 +1,57 @@
+[
+  {
+    "id": "133-134",
+    "even": 134,
+    "odd": 133,
+    "common": 40577,
+    "conflicts": 12421,
+    "bitBit": 7313,
+    "bitVoid": 5108,
+    "keptEven": 9509,
+    "keptOdd": 2912
+  },
+  {
+    "id": "134-135",
+    "even": 134,
+    "odd": 135,
+    "common": 40577,
+    "conflicts": 11467,
+    "bitBit": 6241,
+    "bitVoid": 5226,
+    "keptEven": 9481,
+    "keptOdd": 1986
+  },
+  {
+    "id": "135-136",
+    "even": 136,
+    "odd": 135,
+    "common": 40577,
+    "conflicts": 11391,
+    "bitBit": 6165,
+    "bitVoid": 5226,
+    "keptEven": 9497,
+    "keptOdd": 1894
+  },
+  {
+    "id": "136-137",
+    "even": 136,
+    "odd": 137,
+    "common": 40577,
+    "conflicts": 10529,
+    "bitBit": 5165,
+    "bitVoid": 5364,
+    "keptEven": 9164,
+    "keptOdd": 1365
+  },
+  {
+    "id": "137-138",
+    "even": 138,
+    "odd": 137,
+    "common": 40577,
+    "conflicts": 10743,
+    "bitBit": 5379,
+    "bitVoid": 5364,
+    "keptEven": 9338,
+    "keptOdd": 1405
+  }
+]

@@ -62,6 +62,8 @@ function createModel(){
   const result=new Function(...Object.keys(scope),"return (\n"+engine.slice(0,boundary)+adapter+"\n})());")(...Object.values(scope));
   return {render:result,close:()=>window.close(),createCanvas,ImageData};
 }
+module.exports=createModel;
+if (require.main!==module) return;
 const {render,close,createCanvas,ImageData}=createModel();
 
 function png(name,w,h,data){
