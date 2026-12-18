@@ -71,6 +71,15 @@
   const sideBlendGroup = byId("romb-side-blend");
   let sideMenuGroups = [];
   const sideColors = ["#86efff", "#ffd38c", "#c8afff", "#ff9ea0"];
+  // Four rhombi per slot allow at most two non-singleton groups.
+  // Keep the same colours when another slot enters or leaves the window.
+  const sideEqualColors = [
+    ["#45ffe1", "#ff87df"],
+    ["#ff993e", "#67cfff"],
+    ["#ffe443", "#809bff"],
+    ["#ff706b", "#fff4ce"],
+    ["#9af549", "#c290ff"]
+  ];
   const sideLabels = ["левой половины первого ромба", "правой половины первого ромба",
     "левой половины второго ромба", "правой половины второго ромба"];
   const sideBlendButtons = new Map();
@@ -9611,7 +9620,7 @@
       }
       let pair=0;
       for (const {slots} of groups) {
-        const color=slots.length===1 ? "#c1cbd5" : pair++ ? "#ff87df" : "#45ffe1";
+        const color=slots.length===1 ? "#c1cbd5" : sideEqualColors[slot][pair++];
         for (const i of slots) result[i]={at:frameNumbers[slot],color,others:slots.filter(j=>j!==i).map(j=>j+1)};
       }
     });
@@ -14506,7 +14515,7 @@
       autoResult.hidden = true;
       autoResult.title = "Совпавшие биты среди соседних непустых клеток вдоль стыков";
       sideFrames.append(autoResult);
-      sideEqualsButton = editor.diamond(sideFrames, "=", "На паузе подсветить одинаковые ромбы внутри каждого кадра. Сравнение исходных битов до поворотов и наложения. Серый — без пары", () => {
+      sideEqualsButton = editor.diamond(sideFrames, "=", "На паузе подсветить одинаковые ромбы внутри каждого кадра. Каждой группе свой цвет на всём поле. Серый — без пары. Сравнение исходных битов до поворотов и наложения", () => {
         if (liveRecorder?.active) return;
         sideEquals=!showSideEquals();
         sideEqualsButton.setAttribute("aria-pressed",String(sideEquals));
