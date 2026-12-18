@@ -15,6 +15,10 @@ function fixture() {
   const frames = Array.from({ length: 13 }, (_, at) => ({
     ...MAYATNIK.field(9, 7, "empty"), rows: [Math.abs(7 - at)], at,
   }));
+  for (let y = 0; y < 7; y++) {
+    const radius = Math.min(y, 4);
+    frames[0].val[index(4 - radius, y)] = frames[0].val[index(4 + radius, y)] = 1;
+  }
   for (const age of [1, 8]) frames[age].val[index(4, 3)] = 1;
   for (const age of [2, 9]) frames[age].val[index(4, 4)] = 1;
   return frames;
@@ -26,11 +30,15 @@ assert.equal(off.val[point], 0);
 assert.deepEqual(off.meetings, [point]);
 assert.equal(off.val.includes(1), false);
 assert.equal(SalutWaves.frame(9, cancel, solo).val.includes(1), false);
-for (const [step, x, y] of [[8, 3, 3], [9, 2, 2], [10, 1, 1], [11, 0, 0], [12, 1, 1]]) {
+// The left ray hits the slope. The right ray reaches the bottom corner.
+for (const [step, x, y, rx, ry] of [
+  [8, 3, 3, 5, 3], [9, 2, 2, 6, 4], [10, 3, 3, 7, 5],
+  [11, 4, 4, 8, 6], [12, 5, 5, 7, 5],
+]) {
   const f = SalutWaves.frame(step, split, solo);
   assert.equal(f.rayCount, 2);
   assert.equal(f.val[index(x, y)], 1);
-  assert.equal(f.val[index(8 - x, 6 - y)], 1);
+  assert.equal(f.val[index(rx, ry)], 1);
   assert.equal(f.val.filter(b => b === 1).length, 2);
   if (step === 8) assert.equal(f.val[point], 0);
 }
@@ -46,7 +54,7 @@ const crossing = fixture();
 crossing[2].val[index(2, 2)] = 1;
 const next = SalutWaves.frame(9, split, crossing);
 assert.equal(next.val[index(2, 2)], 0);
-assert.equal(next.val[index(1, 2)], 1);
+assert.equal(next.val[index(1, 2)], -1); // beyond the left edge
 assert.equal(next.val[index(3, 2)], 1);
 
 for (const layout of [{ lattice: true }, { lattice: false }, { lattice: false, centered: true }]) {
@@ -59,19 +67,34 @@ for (const layout of [{ lattice: true }, { lattice: false }, { lattice: false, c
     if (layout.lattice) {
       const apex = SalutField.frame(64, state);
       const x = (apex.W - 1) / 2;
-      assert.equal(apex.val[x], 1);
+      assert.equal(apex.val[x], -1);
+      assert.deepEqual(apex.hits, [0]);
       assert.equal(SalutField.frame(65, state).val[apex.W + x], -1);
       assert.equal(SalutField.frame(66, state).val[2 * apex.W + x], 0);
     }
     const a = SalutField.frame(125, state);
     assert.equal(a.rows.length, 5);
     assert.equal(a.launches, 5);
-    assert.equal(a.rayCount > 0, rule === split);
+    // Compact rows are occupied up to both edges. The background beyond
+    // them used to be treated as a free slot for a new diagonal.
+    assert.equal(a.rayCount > 0, rule === split && layout.lattice);
     const far = SalutField.frame(1024, state);
     assert.equal(far.launches, 61);
     assert.ok(far.rows.length > 2);
     assert.deepEqual(SalutField.frame(125, state), a);
     assert.deepEqual(SalutField.frame(1024, state), far);
+  }
+}
+// Check every written cell (including zeros left by collisions) against
+// the exact 127 by 64 triangle, even with overlapping launches.
+for (const interval of [1, 16, 64]) {
+  const state = { ...split, lattice: true, interval };
+  for (let at = 1; at <= 1024; at++) {
+    const { val, W } = SalutField.frame(at, state);
+    for (let i = 0; i < val.length; i++) {
+      if (val[i] >= 0 && Math.abs(i % W - 63) > Math.floor(i / W))
+        assert.fail("outside triangle at " + [interval, at, i]);
+    }
   }
 }
 const crowded = SalutField.frame(256, { ...split, lattice: true, interval: 1 });

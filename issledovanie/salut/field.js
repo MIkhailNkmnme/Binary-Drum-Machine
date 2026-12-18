@@ -67,6 +67,10 @@ window.SalutField = (() => {
         for (let k = 0; k <= r; k++) seed.val[r * W + first + k] = MAYATNIK.seedConeBit(r, k);
       }
     if (centered) return centeredFrames(seed, duet);
+    // The full preview includes the seed at the tip. The lattice has
+    // no bit below it to carry up the axis during a wave.
+    const source = lattice ? seed.val.slice() : seed.val;
+    if (lattice) source[N - 1] = -1;
     // In two-wave mode the reflected half follows the opposite clock.
     // Keep the apex on each wave's own parity on the compact field.
     const paths = [];
@@ -75,7 +79,7 @@ window.SalutField = (() => {
       const shift = duet && !lattice && r % 2 === 0 ? firstCol(r) & 1 : 0;
 
       for (let c = 0; c < W; c++) {
-        if (seed.val[r * W + c] === 1) {
+        if (source[r * W + c] === 1) {
           pos[c + shift] = r;
         }
       }
@@ -96,7 +100,7 @@ window.SalutField = (() => {
         const y = paths[row][src];
         for (let r = row; r < N; r++) {
           const shift = duet && !lattice && r % 2 === 0 ? firstCol(r) & 1 : 0;
-          if (src >= shift && seed.val[r * W + src - shift] >= 0) field.val[r * W + c] = 0;
+          if (src >= shift && source[r * W + src - shift] >= 0) field.val[r * W + c] = 0;
         }
         if (y !== -1) field.val[y * W + c] = 1;
         if (y === row) hits[wave]++;

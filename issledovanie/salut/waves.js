@@ -9,6 +9,15 @@ window.SalutWaves = (() => {
     const { W, H } = solo[0];
     const period = solo.length - 1;
     const size = W * H;
+    // Use the full triangle, including the holes between its edge bits.
+    // The currently lit rows shrink and expand independently of this wall.
+    const bounds = Array.from({ length: H }, (_, y) => {
+      const row = solo[0].val.subarray(y * W, (y + 1) * W);
+      return [row.findIndex((b) => b >= 0), row.findLastIndex((b) => b >= 0)];
+    });
+    function inside(x, y) {
+      return y >= 0 && y < H && x >= bounds[y][0] && x <= bounds[y][1];
+    }
     // A written zero is occupied. Only a true gap may receive a lateral bit.
     const masks = solo.slice(0, H + 1).map(({ val }) => val.map((b) => (b < 0 ? -1 : 0)));
     const cells = solo.map(({ val }) => {
@@ -75,8 +84,13 @@ window.SalutWaves = (() => {
       for (const bit of rays) {
         const x = bit.i % W,
           y = Math.floor(bit.i / W);
-        if (x + bit.dx < 0 || x + bit.dx >= W) bit.dx *= -1;
-        if (y + bit.dy < 0 || y + bit.dy >= H) bit.dy *= -1;
+        // Bounce off the base first. At a sloping side an incoming
+        // diagonal reverses back into the triangle on this same tick.
+        if (y + bit.dy >= H) bit.dy = -1;
+        if (!inside(x + bit.dx, y + bit.dy)) {
+          bit.dx *= -1;
+          if (y < H - 1) bit.dy = 1;
+        }
         bit.i += bit.dy * W + bit.dx;
         enter(bit);
       }
@@ -89,9 +103,9 @@ window.SalutWaves = (() => {
         const end = exits.length;
         while (begin < end) {
           const { i, left, right } = exits[begin++];
-          const x = i % W;
-          if (x > 0 && val[i - 1] === -1) newborn.push({ i: i - 1, id: left, dx: -1, dy: -1 });
-          if (x + 1 < W && val[i + 1] === -1) newborn.push({ i: i + 1, id: right, dx: 1, dy: 1 });
+          const x = i % W, y = Math.floor(i / W);
+          if (inside(x - 1, y) && val[i - 1] === -1) newborn.push({ i: i - 1, id: left, dx: -1, dy: -1 });
+          if (inside(x + 1, y) && val[i + 1] === -1) newborn.push({ i: i + 1, id: right, dx: 1, dy: 1 });
         }
         for (const bit of newborn) enter(bit);
       }

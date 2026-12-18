@@ -132,6 +132,20 @@ async function checkScale(page, dpr) {
         const checkPosition = async (pattern) =>
           assert.match(await page.locator("#position").textContent(), pattern);
         const bits = () => page.locator("#romb-field").evaluate((canvas) => canvas.toDataURL());
+        const tipAlpha = () => page.locator("#romb-field").evaluate((canvas) => {
+          const pitch = parseInt(document.getElementById("romb-zoom-readout").textContent);
+          const y = Math.round((canvas.height - 64 * pitch) / 2) + Math.floor(pitch / 2);
+          return canvas.getContext("2d").getImageData(Math.floor(canvas.width / 2), y, 1, 1).data[3];
+        });
+        assert.equal(await tipAlpha(), 255);
+        await go(64);
+        assert.equal(await tipAlpha(), 0);
+        await click("#duet");
+        await go(127);
+        assert.equal(await tipAlpha(), 0);
+        await click("#duet");
+        await go(0);
+        assert.equal(await tipAlpha(), 255);
         await click("#cancel-waves");
         await go(65);
         await checkPosition(/Волн 2.+Встреч 2.+65 \/ ∞/);
@@ -411,6 +425,10 @@ async function checkScale(page, dpr) {
                       if (b === 1) {
                         ones++;
                         if (lattice && y === start) totals[paired ? x % 2 : 0]++;
+                      }
+                      if (lattice && y === 0) {
+                        check(b === -1, "lattice tip must stay empty at frame " + n);
+                        continue;
                       }
                       if (x === cx) continue;
                       if (y < start) check(b === -1, "ahead of wave");
