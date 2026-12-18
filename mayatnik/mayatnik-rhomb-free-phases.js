@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.042. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.043. */
 (() => {
   "use strict";
 
@@ -28,10 +28,13 @@
     return [...chain(points), ...chain(points.reverse())];
   }
 
-  function geometry(polygon, origin) {
+  function geometry(polygon, origin, mids) {
     const vertices = polygon.map(([x,y]) => [x+origin[0], y+origin[1]]);
     const edges = vertices.map((a,i) => [a, vertices[(i+1)%vertices.length]]);
-    const anchors = edges.flatMap(([a,b]) => [a, [(a[0]+b[0])/2,(a[1]+b[1])/2]]);
+    const anchors = edges.flatMap(([a,b],j) => {
+      if (!mids) return [a, [(a[0]+b[0])/2,(a[1]+b[1])/2]];
+      return mids[j] ? [a,mids[j].map((v,k)=>v+origin[k])] : [];
+    });
     const axes = [0,1].map(axis => {
       const values = vertices.map(p => p[axis]);
       return (Math.min(...values) + Math.max(...values)) / 2;
@@ -39,8 +42,8 @@
     return {edges, anchors, axes};
   }
 
-  function snap(shape, position, targets, tolerance, preferCenter = false) {
-    const moving = geometry(shape, position);
+  function snap(shape, position, targets, tolerance, preferCenter = false, mids) {
+    const moving = geometry(shape, position, mids);
     let center, point, edge, bestCenter = tolerance, bestPoint = tolerance, bestEdge = tolerance;
     const axisShift = [0,0], bestAxis = [tolerance,tolerance];
     for (const other of targets) {
@@ -53,11 +56,12 @@
         const d = other.axes[axis] - moving.axes[axis];
         if (Math.abs(d) <= bestAxis[axis]) { bestAxis[axis] = Math.abs(d); axisShift[axis] = d; }
       }
-      for (const [x,y] of moving.anchors) {
+      for (const [j,[x,y]] of moving.anchors.entries()) {
         for (const [tx,ty] of other.anchors) {
           const d = Math.hypot(tx-x, ty-y);
           if (d <= bestPoint) { bestPoint = d; point = [tx-x,ty-y]; }
         }
+        if (mids && j%2) continue;
         for (const [[ax,ay],[bx,by]] of other.edges) {
           const dx = bx-ax, dy = by-ay;
           const t = ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy);
@@ -153,8 +157,8 @@
     return [...axes.values()].filter(line => line.shared).map(({from,to}) => [from,to]);
   }
 
-  function sideSnapMatch(shape, position, targets) {
-    const moving = geometry(shape, position);
+  function sideSnapMatch(shape, position, targets, mids) {
+    const moving = geometry(shape, position, mids);
     const near = (a,b) => Math.abs(a - b) < 1e-6;
     const samePoint = (a,b) => near(a[0],b[0]) && near(a[1],b[1]);
     function projected(a, b, p) {
@@ -182,7 +186,7 @@
             if (i % 2 && j % 2) offer(index, 5, "середина к середине грани",p);
             else if (i % 2 || j % 2) offer(index, 4, "вершина к середине грани",p);
             else offer(index, 3, "вершина к вершине",p);
-          } else {
+          } else if (!mids || !(i%2)) {
             const t = projected(a,b,p);
             if (t > 0 && t < 1) offer(index, 2, i % 2 ? "середина на грани" : "вершина на грани",p);
           }
@@ -905,16 +909,18 @@
     }
     // Row and column spans depend only on the cut and the outer diamond.
     // They are shared by equal orientations, independently of the bit pattern.
-    function halfOutline(i) {
-      const {width,height}=snapshot, size=tileSize(i);
-      const {axis,low,limit}=sideCut(cuts[i%20],i>=20,orientation[i],width,height);
-      const cache=snapshot.outlines ??= new Map();
+    const sideProfiles=new Map();
+    const bitGridZoom=5;
+    function sideOutline(i, source=false) {
+      const {width,height}=snapshot, size=source ? [width,height] : tileSize(i);
+      const cut=!source && cuts && sideCut(cuts[i%20],i>=20,orientation[i],width,height);
+      const {axis,low,limit}=cut || {axis:-1};
       const key=[size[0],axis,low,limit].join("/");
-      if (cache.has(key)) return cache.get(key);
+      if (sideProfiles.has(key)) return sideProfiles.get(key);
       const profiles=[0,1].map(k=>{
         const lo=new Int32Array(height),hi=new Int32Array(height).fill(-1);
         for (let q=0;q<size[1-k];q++) {
-          if (axis!==k && ((q<limit)!==low)) continue;
+          if (axis>=0 && axis!==k && ((q<limit)!==low)) continue;
           const inset=Math.max(0,Math.floor(width/2)-Math.min(q,size[1-k]-1-q));
           const a=axis===k && !low ? Math.max(inset,limit) : inset;
           const b=axis===k && low ? Math.min(size[k]-1-inset,limit-1) : size[k]-1-inset;
@@ -924,8 +930,55 @@
       });
       const {lo,hi}=profiles[0];
       const outline={profiles,has:(x,y)=>x>=lo[y] && x<=hi[y]};
-      cache.set(key,outline);
+      sideProfiles.set(key,outline);
       return outline;
+    }
+
+    // Pick an actual perimeter cell. Resolve ties symmetrically on opposite faces.
+    function sideMids(i) {
+      const outline=sideOutline(i);
+      if (outline.mids) return outline.mids;
+      const shape=tileShape(i), size=tileSize(i);
+      const center=[0,1].map(k=>shape.reduce((sum,p)=>sum+p[k],0)/shape.length);
+      return outline.mids=shape.map((a,j)=>{
+        const b=shape[(j+1)%shape.length], mid=a.map((v,k)=>(v+b[k])/2);
+        const k=a[1]===b[1] ? 1 : a[0]===b[0] ? 0 : Number(size[0]>size[1]);
+        const {lo,hi}=outline.profiles[k], edge=mid[k]<center[k] ? lo : hi;
+        let best=Infinity, tie=Infinity, cell=null;
+        for (let q=0;q<size[1-k];q++) {
+          if (hi[q]<0) continue;
+          const u=edge[q]+.5, v=q+.5;
+          const distance=(u-mid[k])**2+(v-mid[1-k])**2;
+          const inward=Math.abs(v-size[1-k]/2);
+          if (distance>best || (distance===best && inward>=tie)) continue;
+          best=distance;
+          tie=inward;
+          cell=k ? [v,u] : [u,v];
+        }
+        return cell;
+      });
+    }
+
+    // Walk the two sides of the occupied rows. Skip empty tips of cut pieces.
+    function stairPolygon(i, half=0) {
+      const outline=sideOutline(i,!!half);
+      const cache=outline.steps ??= {};
+      if (cache[half]!==undefined) return cache[half];
+      const [w,h]=half ? [snapshot.width,snapshot.height] : tileSize(i);
+      const {lo,hi}=outline.profiles[0], points=[];
+      for (const right of [true,false]) {
+        let previous;
+        for (let n=0;n<h;n++) {
+          const y=right ? n : h-1-n;
+          if (hi[y]<0) continue;
+          const x=right ? Math.min(hi[y]+1,half<0 ? w/2 : w) : Math.max(lo[y],half>0 ? w/2 : 0);
+          if (x!==previous) points.push([x,right ? y : y+1]);
+          else points.pop();
+          points.push([x,right ? y+1 : y]);
+          previous=x;
+        }
+      }
+      return cache[half]=points.map(([x,y])=>100*x/w+","+100*y/h).join(" ");
     }
     function pieceNumber(i) {
       return cuts ? String(i%20+1)+(i<20 ? "Л" : "П") : String(i+1);
@@ -1024,7 +1077,7 @@
       const {width,height,count} = snapshot;
       const shapes = sides ? null : phaseShapes();
       const polygons = points.slice(0,count).map((_,i)=>sides ? tileShape(i) : shapes[i].polygon);
-      const fields = polygons.map((polygon,i)=>geometry(polygon,points[i]));
+      const fields = polygons.map((polygon,i)=>geometry(polygon,points[i],sides ? sideMids(i) : undefined));
       return pairs.map(([a,b],k) => {
         if (b >= count) return null;
         const pinned = !!(links & (1 << k));
@@ -1037,7 +1090,7 @@
             const moving = shapes?.[i], target = shapes?.[j];
             const hit = !sides && triangleSnap(moving.bitTips,points[i],[triangleTarget(j,points[j],target)],0);
             if (hit) { labels.add("треугольник"); marks.push(hit.mark); }
-            const match = sideSnapMatch(polygons[i],points[i],[fields[j]]);
+            const match = sideSnapMatch(polygons[i],points[i],[fields[j]],sides ? sideMids(i) : undefined);
             if (match?.priority > 1) labels.add(match.label);
             if (match?.mark) marks.push(match.mark);
             const center = fields[j].axes;
@@ -1572,32 +1625,51 @@
       const center=tileSize(index).map(n=>n/2), tolerance=Math.min(9*ratio/pixelsPerCell,Math.max(1,width/6));
       const result={point:raw.map(Math.round),lines:[],vertexLinks:[],match:null,mark:null};
       if (!magnet || free) return result;
+      const mids=sideMids(index);
+      let landmark;
+      function alignMids(i,p) {
+        for (const a of mids) for (const b of sideMids(i)) {
+          if (!a || !b) continue;
+          const mark=[p[0]+b[0],p[1]+b[1]];
+          const point=[mark[0]-a[0],mark[1]-a[1]];
+          const d=Math.hypot(point[0]-raw[0],point[1]-raw[1]);
+          if (d<=tolerance && d<(landmark?.d ?? Infinity))
+            landmark={point,d,index:i,mark,label:"середина к середине грани"};
+        }
+      }
       if (cuts) {
         const targets = indices.filter(i=>i!==index && !drag?.group.has(i))
-          .map(i=>({...geometry(tileShape(i),positionAt(i)),index:i}));
+          .map(i=>({...geometry(tileShape(i),positionAt(i),sideMids(i)),index:i}));
         targets.push({axes:sideAxisCenter(),index:-1,anchors:[],edges:[]});
         let joint;
-        const box=tileBox(index,raw), moving=halfOutline(index);
+        const box=tileBox(index,raw), moving=sideOutline(index);
         for (const {index:i} of targets) {
           if (i<0) continue;
           const p=positionAt(i), other=tileBox(i,p);
           if (box[2]+tolerance<other[0] || box[0]-tolerance>other[2] ||
               box[3]+tolerance<other[1] || box[1]-tolerance>other[3]) continue;
-          const touch=phaseContact(moving,halfOutline(i),p,raw,joint?.distance ?? tolerance);
+          alignMids(i,p);
+          const touch=phaseContact(moving,sideOutline(i),p,raw,joint?.distance ?? tolerance);
           if (touch && (!joint || touch.distance<joint.distance)) joint={...touch,index:i};
+        }
+        if (landmark && (!joint || landmark.d<joint.distance)) {
+          result.point=landmark.point;
+          result.match={index:landmark.index,label:landmark.label};
+          result.mark=landmark.mark;
+          return result;
         }
         if (joint) {
           result.point=joint.point;
           result.match={index:joint.index,label:"стык треугольников"};
           return result;
         }
-        result.point=snap(shape,raw,targets,tolerance,true);
-        result.match=sideSnapMatch(shape,result.point,targets);
+        result.point=snap(shape,raw,targets,tolerance,true,mids);
+        result.match=sideSnapMatch(shape,result.point,targets,mids);
         result.mark=result.match?.mark;
         return result;
       }
       const targets=[], axes=[null,null], edges = sideEdges(shape);
-      let contact,slant,landmark,edgeSnap;
+      let contact,slant,edgeSnap;
       function align(p,id,tips) {
         for (let k=0;k<2;k++) {
           const span=k ? height : width;
@@ -1672,7 +1744,8 @@
       for (const i of indices) {
         if (i===index || drag?.group.has(i)) continue;
         const p=positionAt(i);
-        targets.push({...geometry(tileShape(i),p),index:i});
+        targets.push({...geometry(tileShape(i),p,sideMids(i)),index:i});
+        alignMids(i,p);
         align(p,i,true);
         alignVertices(p,i);
         alignEdges(p,i);
@@ -1722,7 +1795,7 @@
         result.lines.push({p:slant.origin.map((v,k)=>v+center[k]),u:slant.u});
         result.match={index,label:slant.label};
       } else if (axes.some(Boolean)) result.point=axisPoint;
-      else result.point=snap(shape,raw,targets,tolerance,true);
+      else result.point=snap(shape,raw,targets,tolerance,true,mids);
       for (let k=0;k<2;k++) {
         const axis=axes[k];
         if (!axis || result.point[k]!==axisPoint[k]) continue;
@@ -1736,7 +1809,7 @@
       }
       if (edgeSnap && sideEdgeAxis(edgeSnap.moving,result.point) === sideEdgeAxis(edgeSnap.fixed,edgeSnap.position))
         result.edgeLink = edgeSnap;
-      result.match??=sideSnapMatch(shape,result.point,targets);
+      result.match??=sideSnapMatch(shape,result.point,targets,mids);
       return result;
     }
 
@@ -2123,13 +2196,10 @@
             const length=Math.hypot(a[0]-b[0],a[1]-b[1])*zoom;
             if (length>=6) marks+=circle(...project([x+(a[0]+b[0])/2,y+(a[1]+b[1])/2]),Math.min(2.5,length/4));
           }
-        } else if (cuts && snapshot.indices.includes(i)) {
-          for (const [a,b] of geometry(tileShape(i),points[i]).edges)
-            marks+=circle(...project([(a[0]+b[0])/2,(a[1]+b[1])/2]),2.5);
-        } else if (snapshot.indices.includes(i)) {
-          const [x,y]=center(points[i]), r=Math.min(2.5,width*zoom/10);
-          for (const u of [-1,1]) for (const v of [-1,1])
-            marks+=circle(x+u*width*zoom/4,y+v*height*zoom/4,r);
+        } else if (sides && snapshot.indices.includes(i)) {
+          const [x,y]=points[i], r=Math.min(2.5,width*zoom/10);
+          for (const cell of sideMids(i)) if (cell)
+            marks+=circle(...project([x+cell[0],y+cell[1]]),r);
         }
         path(dots,marks);
       }
@@ -2143,7 +2213,7 @@
           edges+="M"+px+" "+py+(tx===x ? "v" : "h")+zoom;
       }
       if (!sides) phaseSeams(shapes,layout,segment,mark);
-      else if (cuts) phaseSeams(snapshot.indices.map(halfOutline),snapshot.indices.map(i=>layout[i]),segment,mark);
+      else if (cuts) phaseSeams(snapshot.indices.map(i=>sideOutline(i)),snapshot.indices.map(i=>layout[i]),segment,mark);
       else sideSeams(snapshot.indices.map(i => layout[i]),width,height,-Infinity,Infinity,segment,
         snapshot.indices.map(i => orientation[i]));
       markers.paint(mark);
@@ -2280,22 +2350,34 @@
       }
       const originX = Math.round(camera[0] * pixelsPerCell), originY = Math.round(camera[1] * pixelsPerCell);
       const centers = [];
+      const stepped=sides && zoom>=bitGridZoom;
+      if (sides) root.toggleAttribute("data-side-steps",stepped);
       for (let i = 0; i < points.length; i++) {
+        if (sides && !snapshot.indices.includes(i)) continue;
         const [x, y] = points[i];
         const handle = handles[i];
         const left = (x * pixelsPerCell - originX) / ratio, top = (y * pixelsPerCell - originY) / ratio;
         handle.style.left = left + "px";
         handle.style.top = top + "px";
         const [tileW,tileH]=tileSize(i);
-        const stateKey=cuts ? orientation[i]+"/"+cuts[i%20]+"/"+width+"/"+height : String(orientation[i]);
+        const stateKey=sides && [orientation[i],cuts?.[i%20],width,height,stepped].join("/");
         if (sides && handle.dataset.orientation!==stateKey) {
           const state=orientation[i], sx=state&1?-1:1, sy=state&2?-1:1;
           const matrix=state&4?[0,sy,sx,0]:[sx,0,0,sy];
-          handle.firstElementChild.firstElementChild.setAttribute("transform",
-            "matrix("+[...matrix,sx<0?100:0,sy<0?100:0].join(" ")+")");
-          const polygon=tileShape(i).map(([x,y])=>[100*x/tileW,100*y/tileH]);
-          handle.style.clipPath=cuts ? "polygon("+polygon.map(([x,y])=>x+"% "+y+"%").join(",")+")" : "";
-          handle.firstElementChild.lastElementChild.setAttribute("points",polygon.map(p=>p.join(",")).join(" "));
+          const svg=handle.firstElementChild, halves=svg.firstElementChild;
+          halves.setAttribute("transform","matrix("+[...matrix,sx<0?100:0,sy<0?100:0].join(" ")+")");
+          if (!cuts) {
+            halves.children[0].setAttribute("points",stepped ? stairPolygon(i,-1) : "50,0 0,50 50,100");
+            halves.children[1].setAttribute("points",stepped ? stairPolygon(i,1) : "50,0 100,50 50,100");
+          }
+          if (stepped) {
+            handle.style.clipPath="none";
+            svg.lastElementChild.setAttribute("points",stairPolygon(i));
+          } else {
+            const polygon=tileShape(i).map(([x,y])=>[100*x/tileW,100*y/tileH]);
+            handle.style.clipPath=cuts ? "polygon("+polygon.map(([x,y])=>x+"% "+y+"%").join(",")+")" : "";
+            svg.lastElementChild.setAttribute("points",polygon.map(p=>p.join(",")).join(" "));
+          }
           handle.dataset.orientation=stateKey;
         }
         handle.style.width = tileW * zoom + "px";
@@ -2310,9 +2392,8 @@
         root.toggleAttribute("data-side-split",!!cuts);
         if (!snapshot.playing || snapshot.counts.length>1) placeSideLabels(centers, w, labelTop, labelBottom, zoom, originX/ratio, originY/ratio);
         else for (const label of sideLabels) label.hidden=true;
-        const showGrid = zoom >= 5;
-        axes.toggleAttribute("data-bit-grid", showGrid);
-        if (showGrid) {
+        axes.toggleAttribute("data-bit-grid", stepped);
+        if (stepped) {
           axes.style.backgroundSize = zoom + "px " + zoom + "px";
           axes.style.backgroundPosition = (-originX / ratio % zoom) + "px " + (-originY / ratio % zoom) + "px";
         }
@@ -2617,6 +2698,15 @@
       const items=new Set(pan.keep);
       for (const i of snapshot.indices) {
         const [x,y]=positionAt(i);
+        if (zoom>=bitGridZoom) {
+          const {lo,hi}=sideOutline(i).profiles[0];
+          const x0=(left+ox)/zoom-x, y0=(top+oy)/zoom-y;
+          const end=Math.min(hi.length,y0+height/zoom);
+          for (let row=Math.max(0,Math.floor(y0));row<end;row++) {
+            if (hi[row]>=0 && hi[row]+1>x0 && lo[row]<x0+width/zoom) { items.add(i); break; }
+          }
+          continue;
+        }
         const polygon=tileShape(i).map(([u,v])=>[(u+x)*zoom-ox,(v+y)*zoom-oy]);
         if (intersectsBox(polygon,left,top,left+width,top+height)) items.add(i);
       }
@@ -2738,6 +2828,7 @@
         const reframe = !snapshot || (!sides && snapshot.count !== count) || snapshot.ratio !== value.ratio ||
           snapshot.width !== value.width || snapshot.height !== value.height;
         if (!snapshot && resizeObserver) resizeObserver.observe(viewport);
+        if (sides && reframe) sideProfiles.clear();
         snapshot = {...value, cellSize, count, counts, indices};
         root.toggleAttribute("data-phase-running",!!value.playing);
         if (sides) {

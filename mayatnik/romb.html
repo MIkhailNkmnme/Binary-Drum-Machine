@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=021"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=042"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=043"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
   <script defer src="mayatnik-side-phase-board.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
@@ -95,7 +95,7 @@
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
   <script defer src="rhomb-field-stack.js?v=605"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=621"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=622"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2339,6 +2339,12 @@
       opacity:1;
     }
     #romb-free-sides .romb-free-phase-handle svg { pointer-events:none; }
+    /* Only the stepped polygon, including its unpainted interior, catches the pointer. */
+    #romb-free-sides[data-side-steps] .romb-free-phase-handle { pointer-events:none; overflow:visible; }
+    #romb-free-sides[data-side-steps] .romb-free-phase-handle svg { overflow:visible; }
+    #romb-free-sides[data-side-steps] .romb-free-phase-handle svg > polygon {
+      pointer-events:fill; shape-rendering:crispEdges;
+    }
     #romb-free-sides .romb-side-half-left, #romb-free-sides .romb-side-half-right {
       visibility:hidden; fill:var(--side-color); fill-opacity:.07; stroke:none;
     }
