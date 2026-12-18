@@ -105,20 +105,30 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
   wings.innerHTML=`
     <button id="wing4" title="По две фазы слева и справа">4 фазы</button>
     <button id="wing16" title="По восемь фаз слева и справа">16 фаз</button>
+    <button id="wingBoth" title="Рядом с центром по две фазы, снаружи ещё по восемь">4 + 16</button>
     <select id="wingPalette" aria-label="Палитра фаз">
       <option value="auto">Как в видео</option>
       <option value="original">Исходная</option>
       <option value="violet">Фиолетовая</option>
     </select>
+    <button id="wingMono" aria-pressed="false" title="Обесцветить всю сборку. 0 — чёрный, 1 — белый">Ч/Б</button>
     <button id="wingSave">PNG ↓</button>`;
   nav.after(bar,wings,info);
-  let wingStep=2;
+  let wingStep='both',mono=false;
   const repeat=()=>mode==='fold-repeat';
   const violet=()=>$('wingPalette').value==='violet' || ($('wingPalette').value==='auto' && wingStep===4);
   $('wing4').onclick=()=>{wingStep=2;sync();};
   $('wing16').onclick=()=>{wingStep=4;sync();};
+  $('wingBoth').onclick=()=>{wingStep='both';sync();};
   $('wingPalette').onchange=render;
-  $('wingSave').onclick=()=>save(picture,'square-'+wingStep**2+(violet()?'-violet':'-original'));
+  function setMono(value) {
+    mono=value;
+    active('wingMono',mono);
+    $('wingPalette').disabled=mono;
+    $('wingMono').title=mono?'Вернуть выбранную палитру':'Обесцветить всю сборку. 0 — чёрный, 1 — белый';
+  }
+  $('wingMono').onclick=()=>{setMono(!mono);render();};
+  $('wingSave').onclick=()=>save(picture,'square-'+(wingStep==='both'?'4-16':wingStep**2)+(mono?'-bw':violet()?'-violet':'-original'));
   $('foldRepeat').onclick=()=>show('fold-repeat');
   const levels=Math.log2(n);
   for(let i=1;i<=levels;i++) $('extendLevel').add(new Option('Ур. '+i,i));
@@ -170,7 +180,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     dialog.classList.toggle('phase-square',repeat());
     wings.hidden=!repeat();
     active('foldRepeat',repeat());
-    active('wing4',wingStep===2);active('wing16',wingStep===4);
+    active('wing4',wingStep===2);active('wing16',wingStep===4);active('wingBoth',wingStep==='both');
     bar.hidden=mode!=='fold-square';
     for(let i=0;i<4;i++) active('extend'+i,!!(sides&(1<<i)));
     active('extendAll',sides===15);
@@ -465,7 +475,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     }
     if(extension?.core) {
       const e=extension;
-      $('ringSummary').textContent='Центр '+e.core.w+' × '+e.core.h+' · по '+(wingStep===2?'2 фазы':'8 фаз')+' с каждой стороны';
+      $('ringSummary').textContent='Центр '+e.core.w+' × '+e.core.h+' · по '+(wingStep==='both'?'2 + 8 фаз':wingStep===2?'2 фазы':'8 фаз')+' с каждой стороны';
       describeRing();
       dirty=false;return;
     }
@@ -510,7 +520,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     if(splitting()) split.paint(readShot(),output);
     else if(extension?.core) {
       const e=extension;
-      paintPhaseSquare(e,output,violet());
+      paintPhaseSquare(e,output,violet(),mono);
       if(picture.width!==e.w || picture.height!==e.h) {picture.width=e.w;picture.height=e.h;}
       picture.getContext('2d').putImageData(e.image,0,0);
     } else paintExpansion();
@@ -568,8 +578,9 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     phased=rawSource || params.get('phases')==='1';
     if(phased && !params.has('sides')) sides=15;
     tree=!phased && params.get('tree')==='1';
-    if(mode==='fold-square' && ['4','16'].includes(params.get('repeat'))) {
-      wingStep=params.get('repeat')==='4'?2:4;
+    if(mode==='fold-square' && ['4','16','both'].includes(params.get('repeat'))) {
+      wingStep=params.get('repeat')==='both'?'both':Math.sqrt(+params.get('repeat'));
+      setMono(params.get('mono')==='1');
       mode='fold-repeat';
     }
     if(mode!=='two' && params.has('split')) {

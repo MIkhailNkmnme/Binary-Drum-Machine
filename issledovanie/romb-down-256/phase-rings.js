@@ -156,28 +156,35 @@ function diamondRings(side,sides,depth) {
   return {w,h,l,t,index,tiles,rings,at,left,top,right,bottom,diamond:true,data:new Uint32Array(w*h)};
 }
 
-// Split the finished square, including every ring. Every source pixel is
-// placed once in the centre and once on a wing. Only the gutters are blank.
+// Split the finished square, including every ring. Each displayed level
+// samples the entire centre once. The four children of a phase occupy
+// a 2 × 2 block outside their parent, aligned with it vertically.
 function phaseSquare(side,depth,step) {
   const core=phaseRings(side,15,depth);
-  const w=side===511?3840:1920,h=w*9/16;
-  const gap=w/480,gutter=6*gap;
+  const both=step==='both',gap=side===511?8:4,gutter=6*gap;
+  const w=(both?648:480)*gap,h=(both?216:270)*gap;
   const x0=Math.floor((w-core.w)/2),y0=Math.floor((h-core.h)/2);
-  const order=step===2?[0,1]:[0,2,1,3];
-  const length=a=>Math.ceil((core.w-a)/step);
-  const left=x0-gutter-order.slice(0,step/2).reduce((s,a)=>s+length(a),0)-gap*(step/2-1);
-  const wings=[];
-  let y=Math.floor((h-core.h-gap*(step-1))/2);
-  const roman=['I','II','III','IV'];
-  for(const b of order) {
-    let x=left;
-    for(const [col,a] of order.entries()) {
-      if(col===step/2) x=x0+core.w+gutter;
-      const path=roman[(a&1)+2*(b&1)]+(step===4?'·'+roman[(a>>1)+2*(b>>1)]:'');
-      wings.push({x,y,w:length(a),h:length(b),a,b,step,path,wing:true});
-      x+=length(a)+gap;
+  const wings=[],roman=['I','II','III','IV'];
+  let left=x0-gutter,right=x0+core.w+gutter;
+  for(const stride of both?[2,4]:[step]) {
+    const order=stride===2?[0,1]:[0,2,1,3];
+    const length=a=>Math.ceil((core.w-a)/stride);
+    left-=order.slice(0,stride/2).reduce((s,a)=>s+length(a),0)+gap*(stride/2-1);
+    let y=Math.floor((h-core.h-gap*(stride-1))/2);
+    for(const b of order) {
+      let x=left;
+      for(const [col,a] of order.entries()) {
+        if(col===stride/2) x=right;
+        const path=roman[(a&1)+2*(b&1)]+(stride===4?'·'+roman[(a>>1)+2*(b>>1)]:'');
+        wings.push({x,y,w:length(a),h:length(b),a,b,step:stride,path,wing:true});
+        x+=length(a)+gap;
+      }
+      y+=length(b)+gap;
     }
-    y+=length(b)+gap;
+    if(both && stride===2) {
+      left-=3*gap;
+      right+=length(1)+3*gap;
+    }
   }
   const tiles=wings.concat(core.tiles.map(tile=>({...tile,x:tile.x+x0,y:tile.y+y0})));
   const data=new Uint32Array(w*h);
@@ -187,13 +194,14 @@ function phaseSquare(side,depth,step) {
 
 // Colours of the N=512 indexed PNGs and their violet equivalents in the
 // sixteen-phase print. Palette changes never affect the bit or its position.
-function paintPhaseSquare(e,source,violet) {
-  const {w,x0,y0,core,wings,data,step}=e;
-  e.background=violet?0xff160609:0xff130b04;
+function paintPhaseSquare(e,source,violet,mono=false) {
+  const {w,x0,y0,core,wings,data}=e;
+  e.background=violet && !mono?0xff160609:0xff130b04;
   data.fill(e.background);
   for(let i=0;i<core.index.length;i++) {
     let p=source[core.index[i]];
-    if(violet) {
+    if(mono) p=(p&0x808080)?0xffffffff:0xff000000;
+    else if(violet) {
       switch(p) {
         case 0xff5d7dff:p=0xffff689a;break;
         case 0xffe0df44:p=0xffc55bf0;break;
@@ -207,8 +215,8 @@ function paintPhaseSquare(e,source,violet) {
     data.set(core.data.subarray(j*core.w,(j+1)*core.w),(y0+j)*w+x0);
   }
   for(const tile of wings) for(let j=0;j<tile.h;j++) {
-    const out=(tile.y+j)*w+tile.x,src=(tile.b+j*step)*core.w+tile.a;
-    for(let i=0;i<tile.w;i++) data[out+i]=core.data[src+i*step];
+    const out=(tile.y+j)*w+tile.x,src=(tile.b+j*tile.step)*core.w+tile.a;
+    for(let i=0;i<tile.w;i++) data[out+i]=core.data[src+i*tile.step];
   }
 }
 

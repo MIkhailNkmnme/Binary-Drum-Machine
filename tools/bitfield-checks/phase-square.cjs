@@ -82,6 +82,48 @@ const root=process.argv[2] || require('node:url').pathToFileURL(process.cwd()+'/
    });
    console.log(width,mismatch);assert.deepEqual(mismatch,{bad:0,once:true});
  }
+ for(const small of [false,true]) {
+   const wide=small?2592:5184, picture=q('foldMap');
+   await open((small?url.replace('n512/',''):url)+'both');
+   assert.equal(await q('wingBoth').getAttribute('aria-pressed'),'true');
+   const test=async mono=>page.evaluate(mono=>{
+     const e=phaseSquare(original.naturalWidth,4,'both');
+     const c=$('foldMap'),ctx=c.getContext('2d');
+     const data=new Uint32Array(ctx.getImageData(0,0,c.width,c.height).data.buffer);
+     const seen=new Uint8Array(e.core.w*e.core.h);
+     const ink=new Set();
+     if(e.w!==c.width || e.h!==c.height)throw Error('Wrong canvas size');
+     for(const t of e.wings) {
+       if(t.step===4) {
+         const parent=e.wings.find(p=>p.path===t.path.split('·')[0]);
+         if(!(t.x<parent.x?t.x+t.w<parent.x:parent.x+parent.w<t.x) ||
+            t.y+t.h/2<parent.y || t.y+t.h/2>parent.y+parent.h) throw Error('Misplaced child');
+       }
+       for(let j=0;j<t.h;j++)for(let i=0;i<t.w;i++){
+         const x=t.a+i*t.step,y=t.b+j*t.step;
+         const p=data[(t.y+j)*e.w+t.x+i];
+         if(p!==data[(e.y0+y)*e.w+e.x0+x])throw Error('Incorrect sample');
+         if(mono)ink.add(p);
+         seen[y*e.core.w+x]+=t.step;
+       }
+     }
+     if(!seen.every(v=>v===6))throw Error('Missed cell');
+     return [e.w,e.h,e.wings.length,...Array.from(ink).sort()];
+   },mono);
+   assert.deepEqual(await test(false),[wide,wide/3,20]);
+   await click('wingMono');
+   assert.deepEqual(await test(true),[wide,wide/3,20,0xff000000,0xffffffff]);
+   const download=page.waitForEvent('download');await click('wingSave');
+   const file=await download;assert.match(file.suggestedFilename(),/4-16-bw/);
+   const png=fs.readFileSync(await file.path());
+   assert.equal(png.readUInt32BE(16),wide);assert.equal(png.readUInt32BE(20),wide/3);
+   await click('phaseMap');assert(!await q('wingMono').isVisible());
+   await click('phaseMap');assert.equal(await q('wingMono').getAttribute('aria-pressed'),'true');
+   await click('wingMono');assert(await q('wingPalette').isEnabled());
+   await click('wing4');assert.equal(await picture.evaluate(c=>c.width),small?1920:3840);
+   await click('wingBoth');assert.equal(await picture.evaluate(c=>c.width),wide);
+   console.log(wide,'4 + 16, monochrome, map and PNG OK');
+ }
  assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
