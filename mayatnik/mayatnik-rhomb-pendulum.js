@@ -1208,7 +1208,7 @@
   }
   let showFrameDifference = false, previousFrameBits, frameDifference, screenDifference, differenceAnchor = null;
   let replayInkAfterWave = false;
-  let fieldWave, waveExporter, wavePaintSource, wavePaintPass, activeWaveBlock, replayApexAfterWave = false;
+  let fieldWave, waveCopies, waveExporter, wavePaintSource, wavePaintPass, activeWaveBlock, replayApexAfterWave = false;
   const waveUnfoldPicker = byId("romb-wave-unfold-picker");
   const waveOriginalButton = byId("romb-wave-unfold-original");
   const waveFoldColumnsButton = draftTwo ? byId("romb-wave-fold-columns") : null;
@@ -11195,6 +11195,7 @@
           for (const tile of card.canvases) tile.canvas.width = tile.canvas.height = 1;
         }
       }
+      if (waveCopies) byId("romb-wave-copy").hidden=!wave || halfPhaseMode() || view.gifCrop.enabled;
       if (wavePhaseFactor) {
         wavePhaseFactor.hidden = !wave || !halfPhaseMode() || halfPhaseLayout === "free";
         const choice = wavePhaseFactor.querySelector("select"), value = String(Math.max(2, samplePhaseFactor));
@@ -11489,6 +11490,7 @@
           });
         }
         const camera = {x, y, scale, width:w, height:h};
+        waveCopies?.paint(context, renderingPhaseSource || view.gifCrop.enabled ? null : camera);
         paintWaveVertexLayers(context, camera, ratio, items);
         paintWaveLabels(items, camera, rect);
         paintWaveFieldEditor(items, camera, rect);
@@ -22913,6 +22915,23 @@
       halfPhaseFocus = null;
       save(); redraw();
     });
+    const copyFrameButton = byId("romb-wave-copy");
+    if (copyFrameButton && mainTab) {
+      waveCopies = window.MayatnikWaveCopies.mount({
+        board:fieldBoard, canvas, create:copyFrameButton, redraw,
+        capture(used) {
+          const blocks=fieldWave.displayBlocks, pass=fieldWave.pass;
+          if (!blocks.length) throw new Error("Дождитесь появления первого кадра.");
+          const {items, bounds}=waveFieldLayout(blocks,false,pass);
+          const left=Math.floor(bounds.left), top=Math.floor(bounds.top);
+          const count=(Math.ceil(bounds.right)-left)*(Math.ceil(bounds.bottom)-top);
+          if (used+count>32*1024*1024) throw new Error("Для новой копии не хватает места. Удалите ненужную копию.");
+          const image=renderWaveExport({blocks,pass},{full:false,bounds,layout:items});
+          if (fieldWave.moving) fieldWave.pause();
+          return {image,left,top,pass};
+        }
+      });
+    }
     fieldWave = window.MayatnikRhombAnimatrix?.mount(root, {
       inkLab,
       limit: maxFrame,
@@ -22940,6 +22959,10 @@
       setActive(active) {
         if (active && !returnCamera) returnCamera = {x:view.x, y:view.y, scale:view.scale, scroll:window.scrollY};
         root.toggleAttribute("data-romb-wave", active);
+        if (waveCopies) {
+          copyFrameButton.hidden=!active;
+          if (!active) waveCopies.clear();
+        }
         syncWaveUnfoldButtons();
         if (builder?.active) builder.sync();
         if (waveUnfoldPicker) {

@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.651</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.652</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -70,6 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=021"></script>
+  <script defer src="mayatnik-rhomb-wave-copies.js?v=001"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=051"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
   <script defer src="mayatnik-side-phase-board.js?v=002"></script>
@@ -96,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=649"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=651"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=652"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1191,6 +1192,24 @@
     }
     #romb-wave-labels > span {
       position:absolute; box-sizing:border-box; padding:2px 4px; background:#0e1116e8;
+    }
+    #romb-wave-copies {
+      --c:#ffbb68; --line:#526979;
+      position:fixed; z-index:14; left:max(48px,env(safe-area-inset-left,0px)); bottom:max(62px,env(safe-area-inset-bottom,0px));
+      display:grid; grid-template-columns:repeat(4,44px); gap:2px;
+      padding:6px; background:#0a1925ee; border:1px solid var(--line);
+      color:#d4e7ef; font:12px/1.3 monospace; pointer-events:auto;
+    }
+    #romb-wave-copies[hidden], #romb-wave-copy[hidden], .romb-zen:not(.romb-zen-controls) #romb-wave-copies { display:none!important; }
+    #romb-wave-copies output { grid-column:1/-1; white-space:pre; text-align:center; color:var(--c); cursor:move; touch-action:none; user-select:none; }
+    #romb-wave-copies button.gz-hx { min-width:0; width:100%; padding:0; justify-content:center; }
+    #romb-wave-copies .gz-nm { margin:0; }
+    #romb-wave-copies [data-copy-action="reset"] { grid-column:span 2; }
+    #romb-wave-copies [data-copy-action="delete"] { color:#ffac9a; }
+    #romb-field[data-copy-edit] { cursor:move; touch-action:none; }
+    @media(max-width:640px) {
+      #romb-wave-copies { left:6px; grid-template-columns:repeat(4,42px); }
+      #romb-wave-copies button.gz-hx { min-height:30px; }
     }
     #romb-wave-field-editor {
       --c:#78a8ec; --line:#465460;
@@ -3276,7 +3295,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=391">Инструкция</a>
+      <a href="romb-instruction.html?v=392">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3292,7 +3311,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.651</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.652</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -3800,6 +3819,10 @@
           <div id="romb-wave-source-controls" role="group" aria-label="Начальные кадры независимых блоков Аниматрицы" hidden>
             <div id="romb-wave-sources"></div>
           </div>
+          <button type="button" id="romb-wave-copy" class="gz-hx" data-user-label aria-pressed="false" hidden
+            aria-controls="romb-field romb-wave-copies" title="Копия всего текущего кадра с впрямлениями. Перетаскивайте по клеткам, поворачивайте и отражайте. Ещё одно нажатие создаёт новую копию.">
+            <span class="gz-ic" aria-hidden="true">⧉</span><span class="gz-nm">Копия кадра</span>
+          </button>
           <details class="romb-route-picker" id="romb-wave-unfold-picker" hidden>
             <summary class="gz-hx" id="romb-wave-unfold" data-user-label aria-controls="romb-wave-unfold-options"
               title="Выбрать направление, место и преобразования впрямлений">

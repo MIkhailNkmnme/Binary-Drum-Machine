@@ -1,0 +1,202 @@
+// Independent, full-resolution snapshots of the Animatrix. The generator never reads these layers.
+window.MayatnikWaveCopies = {
+  mount({board, canvas, create, capture, redraw}) {
+    const layers = [];
+    let index = -1, camera = null, drag = null, blockClick = false;
+    const panel = document.createElement("section");
+    panel.id = "romb-wave-copies";
+    panel.className = "romb-wave-controls";
+    panel.hidden = true;
+    panel.setAttribute("aria-label","Копии кадра Аниматрицы");
+    const readout = document.createElement("output");
+    readout.title = "Сдвиг в клетках. Потяните надпись, чтобы передвинуть пульт";
+    panel.append(readout);
+    board.append(panel);
+    const buttons = {};
+    function button(id,text,title,action) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "gz-hx";
+      b.dataset.copyAction = id;
+      b.title = title;
+      b.setAttribute("aria-label",title);
+      const label = document.createElement("span");
+      label.className = "gz-nm";
+      label.dataset.userLabel = "";
+      label.textContent = text;
+      b.append(label);
+      b.addEventListener("click",()=>{action();update();});
+      panel.append(b);
+      buttons[id]=b;
+    }
+    function transform(fn) {
+      const c=layers[index];
+      c.matrix=fn(...c.matrix).map(n=>n||0);
+    }
+    function move(dx,dy) {
+      const c=layers[index];
+      c.x+=dx; c.y+=dy;
+    }
+    function remove() {
+      const [c]=layers.splice(index,1);
+      if(c)c.image.width=c.image.height=0;
+      index=Math.min(index,layers.length-1);
+      drag=null;
+    }
+    function update() {
+      const c=layers[index];
+      create.setAttribute("aria-pressed",String(!!c));
+      panel.hidden=!c || !camera;
+      canvas.toggleAttribute("data-copy-edit",!panel.hidden);
+      if(c){
+        const swap=c.matrix[0]===0;
+        const w=swap?c.image.height:c.image.width, h=swap?c.image.width:c.image.height;
+        readout.textContent="№"+(index+1)+"/"+layers.length+" · "+c.pass+" · "+w+"×"+h+"\nX "+c.x+"   Y "+c.y;
+        buttons.prev.disabled=buttons.next.disabled=layers.length===1;
+        buttons.alpha.setAttribute("aria-pressed",String(c.alpha<1));
+        buttons.hide.setAttribute("aria-pressed",String(c.hidden));
+      }
+      redraw();
+    }
+    function add() {
+      try {
+        const used=layers.reduce((n,c)=>n+c.image.width*c.image.height,0);
+        const source=capture(used);
+        layers.push({...source,x:0,y:0,matrix:[1,0,0,1],alpha:.5,hidden:false});
+        index=layers.length-1;
+        update();
+        const rect=canvas.getBoundingClientRect();
+        if(rect.top>=innerHeight || rect.bottom<=0)board.scrollIntoView({block:"start",behavior:"instant"});
+      } catch(error) {
+        window.alert(error.message);
+      }
+    }
+    create.addEventListener("click",add);
+    button("prev","‹","Предыдущая копия",()=>index=(index+layers.length-1)%layers.length);
+    button("next","›","Следующая копия",()=>index=(index+1)%layers.length);
+    button("alpha","50%","Полупрозрачная копия или полная яркость",()=>{
+      const c=layers[index];c.alpha=c.alpha===1 ? .5 : 1;
+    });
+    button("hide","Скр.","Скрыть или показать выбранную копию",()=>{const c=layers[index];c.hidden=!c.hidden;});
+    button("ccw","↶","Повернуть влево на 90°",()=>transform((a,b,c,d)=>[b,-a,d,-c]));
+    button("cw","↷","Повернуть вправо на 90°",()=>transform((a,b,c,d)=>[-b,a,-d,c]));
+    button("flipX","↔","Отразить слева направо",()=>transform((a,b,c,d)=>[-a,b,-c,d]));
+    button("flipY","↕","Отразить сверху вниз",()=>transform((a,b,c,d)=>[a,-b,c,-d]));
+    button("left","←","Сдвинуть влево на клетку",()=>move(-1,0));
+    button("up","↑","Сдвинуть вверх на клетку",()=>move(0,-1));
+    button("down","↓","Сдвинуть вниз на клетку",()=>move(0,1));
+    button("right","→","Сдвинуть вправо на клетку",()=>move(1,0));
+    button("reset","Сброс","Вернуть выбранную копию на исходное место без поворотов",()=>{
+      Object.assign(layers[index],{x:0,y:0,matrix:[1,0,0,1],hidden:false});
+    });
+    button("add","+","Ещё одна копия текущего кадра",add);
+    button("delete","×","Удалить только выбранную копию",remove);
+
+    // Each matrix is a signed permutation. Its corners always land on cell boundaries.
+    function box(c) {
+      const [a,b,m,n]=c.matrix;
+      const w=c.image.width,h=c.image.height;
+      return {left:c.left+c.x,top:c.top+c.y,width:a?w:h,height:a?h:w,
+        ox:Math.max(0,-a*w-m*h),oy:Math.max(0,-b*w-n*h)};
+    }
+    function paint(ctx,view) {
+      camera=view;
+      const hidden=!view || !layers.length;
+      if(panel.hidden!==hidden){
+        panel.hidden=hidden;
+        canvas.toggleAttribute("data-copy-edit",!hidden);
+      }
+      if(hidden){ drag=null; return; }
+      ctx.save();
+      ctx.imageSmoothingEnabled=false;
+      for(const c of layers){
+        if(c.hidden)continue;
+        const r=box(c), s=view.scale;
+        const x=Math.round(view.x+r.left*s), y=Math.round(view.y+r.top*s);
+        const [a,b,m,n]=c.matrix;
+        ctx.setTransform(a*s,b*s,m*s,n*s,x+r.ox*s,y+r.oy*s);
+        ctx.globalAlpha=c.alpha;
+        ctx.drawImage(c.image,0,0);
+      }
+      const c=layers[index];
+      if(!c.hidden){
+        const r=box(c), s=view.scale;
+        ctx.resetTransform();
+        ctx.globalAlpha=1;
+        ctx.lineWidth=devicePixelRatio||1;
+        ctx.strokeStyle="#ffbb68";
+        ctx.setLineDash([5*ctx.lineWidth,4*ctx.lineWidth]);
+        ctx.strokeRect(Math.round(view.x+r.left*s),Math.round(view.y+r.top*s),r.width*s,r.height*s);
+      }
+      ctx.restore();
+    }
+    function point(event) {
+      const r=canvas.getBoundingClientRect();
+      return [(event.clientX-r.left)*camera.width/r.width,(event.clientY-r.top)*camera.height/r.height];
+    }
+    canvas.addEventListener("pointerdown",event=>{
+      blockClick=false;
+      if(!camera||index<0||drag||event.button!==0||!event.isPrimary||event.altKey)return;
+      const [px,py]=point(event),x=(px-camera.x)/camera.scale,y=(py-camera.y)/camera.scale;
+      // Prefer the selected frame even in its empty regions. The arrows switch coincident layers.
+      for(let k=0;k<layers.length;k++){
+        const i=(index-k+layers.length)%layers.length,c=layers[i],r=box(c);
+        if(c.hidden||x<r.left||y<r.top||x>=r.left+r.width||y>=r.top+r.height)continue;
+        index=i;
+        drag={id:event.pointerId,c,px,py,x:c.x,y:c.y,scale:camera.scale};
+        blockClick=true;
+        event.preventDefault();event.stopImmediatePropagation();
+        canvas.setPointerCapture(event.pointerId);
+        canvas.focus({preventScroll:true});
+        update();return;
+      }
+    },true);
+    canvas.addEventListener("pointermove",event=>{
+      if(!camera||event.pointerId!==drag?.id)return;
+      event.stopImmediatePropagation();
+      const [px,py]=point(event);
+      drag.c.x=drag.x+Math.round((px-drag.px)/drag.scale);
+      drag.c.y=drag.y+Math.round((py-drag.py)/drag.scale);
+      update();
+    },true);
+    for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,event=>{
+      if(event.pointerId!==drag?.id)return;
+      drag=null;
+      event.stopImmediatePropagation();
+    },true);
+    canvas.addEventListener("click",event=>{
+      if(!blockClick)return;
+      blockClick=false;
+      event.preventDefault();event.stopImmediatePropagation();
+    },true);
+    panel.addEventListener("keydown",keys);
+    canvas.addEventListener("keydown",keys,true);
+    function keys(event) {
+      if(panel.hidden||event.altKey||event.ctrlKey||event.metaKey)return;
+      const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+      if(!d)return;
+      event.preventDefault();event.stopImmediatePropagation();move(...d);update();
+    }
+    let grip;
+    readout.onpointerdown=e=>{
+      if(e.button!==0)return;
+      const r=panel.getBoundingClientRect();
+      grip={x:e.clientX-r.left,y:e.clientY-r.top};
+      readout.setPointerCapture(e.pointerId);
+    };
+    readout.onpointermove=e=>{
+      if(!grip||!readout.hasPointerCapture(e.pointerId))return;
+      panel.style.left=Math.max(0,Math.min(innerWidth-panel.offsetWidth,e.clientX-grip.x))+"px";
+      panel.style.top=Math.max(0,Math.min(innerHeight-panel.offsetHeight,e.clientY-grip.y))+"px";
+      panel.style.bottom="auto";
+    };
+    window.addEventListener("resize",()=>{
+      if(panel.style.top){panel.style.top="";panel.style.left="";panel.style.bottom="";}
+    });
+    return {paint,clear(){
+      while(layers.length)remove();
+      camera=null;blockClick=false;
+      panel.hidden=true;create.setAttribute("aria-pressed","false");canvas.removeAttribute("data-copy-edit");
+    }};
+  }
+};
