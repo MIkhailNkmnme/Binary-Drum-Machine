@@ -27,7 +27,7 @@ require("./browser.cjs")(async({page,errors,settle})=>{
     const start=await points();
     assert.equal(start.length,85);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
-    for(const id of ["zoom-in","zoom-out","bit-digits","main-groups","side-presets","side-search"]){
+    for(const id of ["zoom-in","zoom-out","main-groups","side-presets","reduced-zoom"]){
       assert.ok(await control(id).evaluate(e=>{
         const b=e.getBoundingClientRect();
         return e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
@@ -36,10 +36,12 @@ require("./browser.cjs")(async({page,errors,settle})=>{
     await touch(control("zoom-in"));assert.equal(await scale(),2);
     await touch(control("zoom-in"));assert.equal(await scale(),3);
     assert.equal(await control("zoom-readout").textContent(),"3/1");
-    const before=await image();
-    await touch(control("bit-digits"));assert.ok(before!==await image(),"show digits");
-    await touch(control("bit-digits"));assert.ok(before===await image(),"hide digits");
     if (width===390) {
+      for(let n=4;n<=11;n++){
+        await touch(control("zoom-in"));
+        assert.equal(await scale(),Math.min(n,10));
+      }
+      for(let n=9;n>=3;n--) await touch(control("zoom-out"));
       await page.setViewportSize({width:height,height:width});await page.waitForTimeout(350);
       assert.equal(await scale(),3);
       await page.setViewportSize({width,height});await page.waitForTimeout(350);

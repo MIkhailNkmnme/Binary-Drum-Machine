@@ -1689,7 +1689,7 @@
       const sidePad=snapshot.treeMask ? Math.max(pad,Math.min(60,w/8)) : pad;
       const bar = parseFloat(root.closest("#romb-board")?.style.getPropertyValue("--romb-bottom-space")) || 42;
       const bottomPad = Math.max(pad, Math.min(h / 4, bar + 6));
-      const fit = Math.min(cellSize, (w - 2 * sidePad) * ratio / (right - left),
+      const fit = Math.min(cellSize, snapshot.maxPixelScale ?? Infinity, (w - 2 * sidePad) * ratio / (right - left),
         (h - pad - bottomPad) * ratio / (bottom - top));
       // Keep the pointer scale stable during a gesture. On release move only
       // the edges that would hide a phase, including its coordinate label.
@@ -2766,7 +2766,7 @@
         else if (cell & inputMask[bit]) words[at] = inks[bit][at];
         else words[at] = words[at] || oneInks[at] ? palette[bit] : 0;
       }
-      if (snapshot.phaseZoom && pixelsPerCell>=3 && snapshot.digits)
+      if (snapshot.phaseZoom && pixelsPerCell>=snapshot.digitMinScale && snapshot.digits)
         snapshot.digits(words,cells,viewWidth,viewHeight,pixelsPerCell,originX,originY,mode==="xnor");
       context.putImageData(raster.image, 0, 0);
     }
@@ -3029,7 +3029,7 @@
     function zoomPhases(direction,clientX,clientY) {
       if (!snapshot?.phaseZoom || !direction || drag || pan) return false;
       const current=pixelsPerCell;
-      const next=current<1 ? 1 : Math.max(1,Math.min(32,current+direction));
+      const next=current<1 ? 1 : Math.max(1,Math.min(snapshot.maxPixelScale,current+direction));
       if (next===current) return false;
       const box=viewport.getBoundingClientRect();
       const anchor=[clientX==null ? box.width/2 : clientX-box.left,

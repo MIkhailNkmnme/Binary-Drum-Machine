@@ -31,7 +31,7 @@ window.RhombFieldStack=(()=>{
     return target;
   }
   // Один физический масштаб и одно смещение от центра у всех вариантов.
-  function commonCamera(board,rows,active,scale,apply) {
+  function commonCamera(board,rows,active,scale,apply,maxPixelScale) {
     let camera=null, wheel=0, drag;
     function broadcast(next) {
       camera=next;
@@ -42,7 +42,7 @@ window.RhombFieldStack=(()=>{
       const old=camera?.scale ?? scale();
       const level=old>=1 ? old : 2-Math.round(1/old);
       const step=level+(factor>1?1:-1);
-      const next=exact ? factor : step>=1 ? Math.min(64,step) : 1/Math.min(8192,2-step);
+      const next=Math.min(maxPixelScale,exact ? factor : step>=1 ? step : 1/Math.min(8192,2-step));
       if (old===next && camera) return false;
       const shift=(devicePixelRatio||1)*(1/old-1/next);
       broadcast({scale:next,x:(camera?.x||0)+px*shift,y:(camera?.y||0)+py*shift});
@@ -87,7 +87,7 @@ window.RhombFieldStack=(()=>{
     board.addEventListener("lostpointercapture",e=>{if (drag?.id===e.pointerId) drag=null;});
     return {zoom,pan,fit:fit.onclick,get current(){return camera;}};
   }
-  function mount({anchor,board,read,position,move,refresh,pause,adopt,inspect,pauseForAnalysis,applyCamera,scale}) {
+  function mount({anchor,board,read,position,move,refresh,pause,adopt,inspect,pauseForAnalysis,applyCamera,scale,maxPixelScale=64}) {
     const toggle=document.createElement("button");
     toggle.id="romb-stack-toggle";
     toggle.type="button";
@@ -130,7 +130,7 @@ window.RhombFieldStack=(()=>{
     updateAnalysis(1);
     // Порядок полей на экране не зависит от того, какое открыто для правки.
     let live=0, editing=false, all=false, adopting=false;
-    const camera=commonCamera(board,rows,active,scale,applyCamera);
+    const camera=commonCamera(board,rows,active,scale,applyCamera,maxPixelScale);
     const pins=new Map();
     const strip=document.createElement("div");
     strip.id="romb-stack-tools";

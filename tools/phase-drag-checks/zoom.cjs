@@ -19,19 +19,22 @@ require("./browser.cjs")(async({page,errors,tap,settle})=>{
   const box=await canvas.boundingBox(),cx=box.x+box.width/2,cy=box.y+box.height/2;
   await page.mouse.move(cx+32,cy);
   await wheel(110,1);
-  const one=await image();
-  await click("bit-digits");
-  assert.ok(one===await image());
-  await wheel(-110,2);
-  const two=await image();
-  await click("bit-digits");
-  assert.ok(two===await image());
-  await wheel(-110,3);
-  const three=await image();
-  await click("bit-digits");
-  assert.ok(three!==await image(),"3:1 reveals glyphs");
-  await click("bit-digits");
-  assert.ok(three===await image());
+  // The default palette does not contain either glyph ink.
+  const digits=target=>target.evaluate(c=>{
+    const p=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+    for(let i=0;i<p.length;i+=4)
+      if (p[i+3]===255 && ((p[i]===7 && p[i+1]===19 && p[i+2]===30) ||
+          (p[i]===255 && p[i+1]===255 && p[i+2]===255))) return true;
+    return false;
+  });
+  for(let n=2;n<=10;n++){
+    await wheel(-110,n);
+    assert.equal(await digits(canvas),n>=8,"phase digits at "+n);
+  }
+  await wheel(-110,10);
+  await click("zoom-in");assert.equal(await scale(),10);
+  for(let n=9;n>=3;n--)await wheel(110,n);
+  assert.equal(await digits(canvas),false);
   await click("phases-move");
   assert.ok(await panel.evaluate(e=>!e.hasAttribute("data-phase-view")));
   await page.mouse.move(cx,cy);
@@ -55,5 +58,21 @@ require("./browser.cjs")(async({page,errors,tap,settle})=>{
   await settle();assert.equal(await scale(),1);
   assert.deepEqual(await points(),moved);
   assert.deepEqual(errors,[]);
-  console.log("OK: viewer, zoom 1/2/3, digits, edit, exit, pan, fit, reload");
+  await page.locator("#romb-reduced-zoom").click();await settle();
+  const field=page.locator("#romb-field");
+  const readout=()=>page.locator("#romb-zoom-readout").textContent();
+  for(let n=2;n<=11;n++){
+    await page.locator("#romb-zoom-in").click();await settle();
+    assert.equal(await readout(),Math.min(10,n)+"/1");
+    assert.equal(await digits(field),n>=8,"field digits at "+n);
+  }
+  await page.mouse.move(cx,cy);
+  await page.mouse.wheel(0,-120);await page.waitForTimeout(160);
+  assert.equal(await readout(),"10/1");
+  await click("bit-centers");
+  const marks=await field.evaluate(c=>c.toDataURL());
+  await click("bit-grid");
+  assert.ok(marks!==await field.evaluate(c=>c.toDataURL()),"grid at maximum scale");
+  assert.deepEqual(errors,[]);
+  console.log("OK: 8/1 digits, 10/1 limit, grid, edit, exit, pan, fit, reload");
 });

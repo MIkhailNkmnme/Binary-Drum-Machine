@@ -1010,9 +1010,10 @@
   const shareCodeLimit = 400000;
   const formatter = new Intl.NumberFormat("ru", {maximumFractionDigits: 2});
   const bitCenterMinScale = 8;
-  const digitMinScale = autoBitDigits ? 3 : 8;
+  const digitMinScale = 8;
+  const maxPixelScale = draftTwo && mainTab ? 10 : Infinity;
   const bitCenterHoleSide = 1 / 4;
-  const bitGridMinScale = 4 / bitCenterHoleSide;
+  const bitGridMinScale = Math.min(maxPixelScale, 4 / bitCenterHoleSide);
   const contourMinScale = 2;
   const digitRows = [
     [0b111, 0b101, 0b101, 0b101, 0b111],
@@ -5717,6 +5718,7 @@
   }
 
   function limitPixelScale(scale, camera) {
+    if (camera === view && scale !== null) scale = Math.min(scale, maxPixelScale);
     if (camera === view && bookEnabled && frameSequenceActive()) return scale;
     // Lock the physical raster even when fitting, restoring a scene or framing video.
     if (camera === view && zoomMode === "locked") return 1;
@@ -5933,11 +5935,11 @@
 
   function selectedFieldScale(bounds, rect) {
     if (stackPane || fieldStack?.active) {
-      if (stackCamera) return stackCamera.scale;
+      if (stackCamera) return Math.min(stackCamera.scale,maxPixelScale);
       const box=fieldStage.getBoundingClientRect();
       const w=bounds.right-bounds.left, h=bounds.bottom-bounds.top;
       const scale=Math.min(box.width/Math.max(1,w),box.height/Math.max(1,h))*(devicePixelRatio||1);
-      return scale>=1 ? Math.floor(scale) : 1/Math.ceil(1/Math.max(0.001,scale));
+      return scale>=1 ? Math.min(maxPixelScale,Math.floor(scale)) : 1/Math.ceil(1/Math.max(0.001,scale));
     }
     const scale = view.scale !== null ? limitPixelScale(view.scale, view)
       : fittedPixelScale(phaseList ? fieldFitRect() : rect ?? canvas.getBoundingClientRect(), view, bounds);
@@ -8160,7 +8162,7 @@
       tiles:activeWaveBlock ? phaseTiles.map(tile => ({...tile, words:tile.words.slice(), freeCells:tile.freeCells.slice()})) : phaseTiles,
       palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize, ...tree,
       viewOnly:compactPhaseView() && !phaseEditing,
-      phaseZoom:compactPhaseView(), digits:showBitDigits ? drawPhaseDigits : null});
+      phaseZoom:compactPhaseView(), maxPixelScale, digitMinScale, digits:showBitDigits ? drawPhaseDigits : null});
     if (!activeWaveBlock && !fieldWave?.values && separateHalfPhases && phaseDepthGroup) {
       phaseDepthGroup.hidden = false;
       phaseDepthGroup.removeAttribute("data-wave");
@@ -21849,10 +21851,10 @@
 
   function mountViewControls() {
     byId("romb-zen").querySelector("span").textContent = "Д";
-    const scaleLabel = exactZoomButton.querySelector("span");
-    scaleLabel.className = "gz-nm";
+    const exactLabel = exactZoomButton.querySelector("span");
+    exactLabel.className = "gz-nm";
     exactZoomButton.className = "gz-hx";
-    exactZoomButton.replaceChildren(scaleLabel);
+    exactZoomButton.replaceChildren(exactLabel);
     const shortcuts = byId("romb-bit-mark-shortcuts");
     for (const [button, label] of [[bitCentersButton,"Метки"], [bitGridButton,"Сетка"]]) {
       const icon = button.querySelector("span");
@@ -21865,7 +21867,7 @@
       button.hidden = false;
     }
     bitGridButton.disabled = !showBitCenters;
-    bitGridButton.title = "Включите квадратные метки, чтобы показать сетку с шагом в четверть клетки от 16/1";
+    bitGridButton.title = "Включите квадратные метки, чтобы показать сетку с шагом в четверть клетки от " + scaleLabel(bitGridMinScale);
     fieldAxisAButton.after(exactZoomButton, bitCentersButton, bitGridButton);
     shortcuts.remove();
   }
@@ -23098,7 +23100,7 @@
       anchor:byId("romb-compare-variants"),board:fieldBoard,
       read:()=>JSON.parse(JSON.stringify({...capturePathScene(),ink:inkLab?.capture()})),
       position:stackFrame,inspect:inspectStackFrame,
-      applyCamera:applyStackCamera,scale:()=>selectedFieldScale(projectedBounds()),
+      applyCamera:applyStackCamera,scale:()=>selectedFieldScale(projectedBounds()),maxPixelScale,
       pauseForAnalysis:()=>{
         if (fieldWave?.values) return fieldWave.pause();
         if (!pending) return stop();
