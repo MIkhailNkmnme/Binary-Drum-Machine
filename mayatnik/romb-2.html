@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.625</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.626</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -2194,9 +2194,9 @@
       width:100%; min-width:0; max-width:100%;
     }
     #romb-board[data-phase-editor] #romb-free-phases { width:100%; min-width:0; }
-    #romb-free-phases { position:relative; }
+    #romb-free-phases { position:relative; padding-top:24px; }
     #romb-free-phases .romb-free-phase-scroll {
-      position:relative; height:calc(100dvh - var(--romb-bottom-space,42px)); border:0;
+      position:relative; height:calc(100dvh - var(--romb-bottom-space,42px) - 24px); border:0;
     }
     #romb-free-phases .romb-free-phase-surface { background:none; }
     #romb-free-phases .phase-desk {
@@ -3210,7 +3210,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.625</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.626</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
