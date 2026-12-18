@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.615</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.616</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -71,6 +71,8 @@
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=021"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=040"></script>
+  <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
+  <script defer src="mayatnik-side-phase-board.js?v=001"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -93,7 +95,7 @@
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
   <script defer src="rhomb-field-stack.js?v=605"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=615"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=616"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -3149,7 +3151,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.615</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.616</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -4430,6 +4432,14 @@
         </button>
         <div id="romb-side-frames" class="romb-side-command-grid" role="group" data-label="Кадры"
           aria-label="На каких кадрах показывать достройки СтороныЧерёд" hidden></div>
+        <button type="button" class="gz-hx" id="romb-side-phase-mark" hidden
+          title="Добавить текущий кадр к отмеченным для общего поля фаз" aria-label="Добавить текущий кадр к отмеченным">
+          <span class="gz-nm">+ Кадр</span><span class="gz-ic" data-user-label></span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-side-phase-board" hidden aria-haspopup="dialog"
+          title="Открыть подвижные фазы всех отмеченных кадров" aria-label="Фазы отмеченных кадров">
+          <span class="gz-nm">Фазы кадров</span>
+        </button>
         <button type="button" class="gz-hx" id="romb-side-all-groups" aria-pressed="false"
           aria-label="Показывать все группы кнопок в СтороныЧерёд"
           title="Показывать остальные группы кнопок в СтороныЧерёд. Повторное нажатие возвращает группы конструктора." hidden>

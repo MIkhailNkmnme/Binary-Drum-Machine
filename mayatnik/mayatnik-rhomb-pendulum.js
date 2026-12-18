@@ -56,6 +56,8 @@
   let sideSlotOrder = null;
   let sideEquals = null, sideEqualsButton, sideEqualsCount;
   const showSideEquals = () => sideEquals ?? (sideFrameMode === "five");
+  const phaseBoardButton = draftTwo ? byId("romb-side-phase-board") : null;
+  const phaseMarkButton = draftTwo ? byId("romb-side-phase-mark") : null;
   const sideGroupsButton = draftTwo ? byId("romb-side-all-groups") : null;
   const workspace = draftTwo ? byId("romb-workspace") : null;
   const workspaceName = byId("romb-workspace-name"), mainGroupsButton = byId("romb-main-groups");
@@ -8970,6 +8972,10 @@
     const sideFocus = constructorSideView();
     root.toggleAttribute("data-side-focus",sideFocus);
     if (sideGroupsButton?.hidden === sideFocus) sideGroupsButton.hidden = !sideFocus;
+    for (const button of [phaseMarkButton,phaseBoardButton]) if (button) {
+      button.hidden=!sideFocus;
+      button.disabled=!!liveRecorder?.active;
+    }
     const sideCanSave = sideFocus && !!presetGallery;
     if (sidePresetButton?.hidden === sideCanSave) sidePresetButton.hidden = !sideCanSave;
     const tools = sides && !!sideEditor;
@@ -9755,7 +9761,7 @@
   let sidePhaseRaster;
   function paintSidePhaseTiles(tiles, sample, free) {
     const {factor,width,height,left,top,sides} = sample;
-    const placement = freeSidePlacement(sideAssemblySources(),sideEditor.captureFrame(sideAssemblyStep()),false);
+    const placement = sample.placement ?? freeSidePlacement(sideAssemblySources(),sideEditor.captureFrame(sideAssemblyStep()),false);
     placement.blend = sides.blend;
     const palette = [screenInk(colorWords[0],false,0),screenInk(colorWords[1],false,1)];
     const oldSample = paintScene.plainSample, oldDifference = screenDifference;
@@ -14474,6 +14480,46 @@
     };
   }
 
+  // One private run for all marks. Only the four source diamonds of the
+  // requested pass participate, before transforms and overlapping history.
+  async function collectSidePhaseBoard(numbers,factor,job,accept) {
+    if (!field || !constructorSideView() || liveRecorder?.active)
+      throw Error("Откройте СтороныЧерёд и остановите запись.");
+    if (numbers.at(-1)>maxFrame) throw Error("Последний доступный кадр — "+maxFrame);
+    const order=nestedPhaseOrder(factor), first=numbers[0];
+    prepareGifRun(job,first);
+    let bytes=0;
+    for (const target of numbers) {
+      checkGifJob(job);
+      await advanceGif(job,target,false);
+      checkGifJob(job);
+      withGifRun(job,()=>{
+        const originalMode=sideFrameMode;
+        try {
+          sideFrameMode="all";
+          renderRhombs=sourceRhombs();
+          const sources=sideAssemblySources(), H=rhombRows(), radius=Math.floor((H-1)/2), W=2*radius+1;
+          const width=Math.ceil(W/factor), height=Math.ceil(H/factor);
+          if (!sources.length) throw Error("Нет исходных ромбов на кадре "+target);
+          const sides={x:0,y:0,W,H,blend:freeSideBlend,recolor:sideRecolor};
+          for (let index=0;index<2*sources.length;index++) {
+            bytes+=4*width*height*order.length;
+            if (bytes>192*1024*1024 || width*factor>16384 || height*factor>16384)
+              throw Error("Для этих фаз не хватает памяти. Выберите меньше кадров или уменьшите размер поля.");
+            const placement={tiles:[[radius,0,index%2?1:-1,sources[index>>1],{}]],blend:freeSideBlend};
+            const tiles=Array.from({length:order.length},(_,i)=>{
+              const id=order.at(i);
+              return {dx:id%factor,dy:Math.floor(id/factor),words:new Uint32Array(width*height)};
+            });
+            paintSampledTiles(tiles,{width,height,factor,left:0,top:0,sides,placement},false,true);
+            accept({frame:target,index,tiles,width,height});
+          }
+        } finally {sideFrameMode=originalMode;}
+      });
+      await yieldAssembly();
+    }
+  }
+
   function mountSideWorkbench() {
     const editor = window.MayatnikRhombFreePhases;
     if (!draftTwo || !mainTab || !sideWorkbench || !editor) return;
@@ -14550,6 +14596,11 @@
       menu, sourceControl:sideSourceButton
     });
     sideAssemblyLayout = "free";
+    if (phaseBoardButton && phaseMarkButton) window.MayatnikSidePhaseBoard?.mount({
+      open:phaseBoardButton, mark:phaseMarkButton, pause:pauseForPicker,
+      current:()=>frame, limit:()=>maxFrame, collect:collectSidePhaseBoard,
+      capacity:()=>Math.max(1,Math.floor((192*1024*1024)/(16*Math.max(32,rhombRows()+3)**2)))
+    });
     sideSourceButton.addEventListener("click", () => {
       showSideSource = !showSideSource;
       redraw();

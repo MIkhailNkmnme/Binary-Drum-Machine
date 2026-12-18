@@ -1,0 +1,49 @@
+/* Work surface for marked passes. Only the controls live above the canvas. */
+#romb-marked-phases {
+  --c:#81e8de;--gz-bg:#101f2e;--gz-w:120px;--gz-h:24px;--gz-n:12px;
+  box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;
+  margin:0;padding:0;border:none;background:#081722;color:#dcecf3;
+  font:14px/1.4 system-ui,sans-serif;overflow:hidden;color-scheme:dark;
+}
+#romb-marked-phases[open]{display:flex;flex-direction:column}
+#romb-marked-phases::backdrop{background:#071521}
+#romb-marked-phases :is(header,footer,.sp-tools){
+  box-sizing:border-box;display:flex;align-items:center;flex-wrap:wrap;
+  gap:6px 10px;padding:7px 12px;border-bottom:1px solid #264653;
+}
+#romb-marked-phases header{background:#102633;padding-block:10px}
+#romb-marked-phases strong{font-size:16px}
+#romb-marked-phases strong span,#sp-info{color:var(--c)}
+#sp-status{margin-inline:auto;color:#ffd08a;font-size:13px}
+#sp-status[data-error]{color:#ffa39f}
+#romb-marked-phases button.gz-hx{
+  width:var(--gz-w);height:var(--gz-h);justify-content:center;flex:none;
+  padding-inline:10px;color:#dcecf3;
+  font:600 12px/1 system-ui,sans-serif;
+}
+#romb-marked-phases button.gz-hx::before{background:linear-gradient(#213747,#0b1622 58%,#182d3e)}
+#romb-marked-phases button.gz-hx:is(:hover,:focus-visible,[aria-pressed=true]){
+  color:var(--c);background:var(--c);
+}
+#romb-marked-phases button.gz-hx[aria-pressed=true]::before{inset:2px}
+#romb-marked-phases button.gz-hx:disabled{opacity:.42;cursor:default}
+#romb-marked-phases label{display:flex;align-items:center;gap:8px;color:#acc7d1}
+#sp-frames label{flex:1 1 280px}
+#romb-marked-phases :is(select,input){
+  margin:0;min-width:100px;height:27px;padding:1px 8px;box-sizing:border-box;
+  border:1px solid #42697c;background:#0a1c28;color:#ecf7ff;font:14px/1.25 monospace;
+}
+#sp-input{flex:1}
+#romb-marked-phases :is(select,input):focus{outline:1px solid var(--c)}
+#romb-marked-phases .sp-stage{min-height:0;flex:1;position:relative;overflow:hidden;background-color:#092936;
+  background-image:radial-gradient(circle,#4b7e8d5e .7px,transparent 1px);background-size:20px 20px}
+#romb-marked-phases canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
+#romb-marked-phases footer{border-top:1px solid #264653;border-bottom:0;justify-content:space-between;min-height:34px;font:12px/1.4 monospace;color:#a9c1cd}
+@media(max-width:800px),(max-height:560px){
+  #romb-marked-phases .sp-tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;gap:4px;padding:5px}
+  #romb-marked-phases .sp-tools label{flex:none}
+  #romb-marked-phases header{padding:5px 7px;gap:5px;justify-content:space-between}
+  #sp-status{order:3;width:100%;font-size:12px}
+  #sp-input{width:155px}
+  #romb-marked-phases footer span{display:none}
+}
