@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>0 на 0 → 1 · Другой маятник · Зеркалиус</title>
+<link rel="stylesheet" href="study.css">
+<script defer src="study.js"></script>
+</head>
+<body>
+<main>
+<nav><a href="../Zerkalius-issledovanie.html#zero-pair-one">← Исследования</a><a href="paint.html">02 / Чёткая раскраска →</a></nav>
+<header><div class="kicker">РомбоМаятник &nbsp; / &nbsp; N = 512 &nbsp; / &nbsp; 18.12.2026</div>
+<h1><em>0 на 0 → 1</em> &nbsp;Другой маятник</h1>
+<p class="lead">До кадра 4 поля совпадают. На пятом кадре 138 встреч двух нулей меняют построение следующих строк. К концу кадра отличаются уже <strong>9 062 клетки</strong>.</p></header>
+<section class="viewer" aria-label="Сравнение двух маятников">
+<div class="tools"><div class="switch" id="modes">
+<button data-mode="a" aria-pressed="true">0 на 0 → 1</button><button data-mode="b">Без правила</button><button data-mode="d">Различия</button>
+</div><a class="launch" id="launch" hidden>В Маятник ↗</a></div>
+<a class="plate" id="large" href="frames/a358.png" target="_blank" title="Открыть PNG в исходном размере"><img id="field" src="frames/a358.png" width="1023" height="511" alt="Маятник с новым правилом, кадр 358"></a>
+<div class="caption"><span id="legend"><i></i>1 &nbsp; <i class="blue"></i>0 &nbsp; <i class="dark"></i>∅</span><span>1023 × 511 · PNG ↗</span></div>
+<div class="tools timeline">
+<button id="prev" aria-label="Предыдущий снимок">←</button><select id="frames" aria-label="Выбрать кадр"><option>Кадр 358</option></select>
+<button id="next" aria-label="Следующий снимок">→</button>
+<div class="jump"><button data-t="5">Первое отличие</button><button data-t="358">Исходный кадр</button></div></div>
+<p id="measure" aria-live="polite">Кадр 358 · 101 964 отличия из 522 753 клеток</p>
+<div class="scroll"><table><thead><tr><th>Правило</th><th>1</th><th>0</th><th>Пустоты</th></tr></thead>
+<tbody id="balance"><tr><th>Включено</th><td>253 486</td><td>39 512</td><td>229 755</td></tr>
+<tr><th>Выключено</th><td>196 510</td><td>98 172</td><td>228 071</td></tr></tbody></table></div>
+</section>
+<article>
+<h2>Что произошло в клетке (508, 7)</h2>
+<p>Координаты считаем с нуля от левого верхнего угла. На кадре 3 впервые записались нули. На кадре 4 в клетке (508, 7) уже стоит 0. Когда на кадре 5 очередь доходит до неё, слева сверху пусто, справа сверху — ноль. Ни один из родителей не даёт единицы. Их XOR даёт входящий 0.</p>
+<div class="trace">
+<div><small>До записи</small><b>0 на 0</b><span>Клетка (508, 7)</span></div>
+<div><small>С правилом</small><b>1</b><span>Ниже в (507, 8) &nbsp; 1 ⊕ 1 → ∅</span></div>
+<div><small>Без правила</small><b>0</b><span>Ниже в (507, 8) &nbsp; 1 ⊕ 0 → 1</span></div>
+</div>
+<p>В обоих опытах действует <strong>0 на ∅ → ∅</strong>. Поэтому в следующей строке нулевой вклад оставляет пустоту. Правило успевает изменить много строк за один проход, ещё до следующего движения вершины.</p>
+<h2>Внутри заполненной области получается NAND</h2>
+<p>Маятник по-прежнему складывает двух родителей по XOR. Другая операция возникает при записи результата в уже занятую клетку. Для четырёх пар «старый бит, входящий бит» единица теперь получается во всех случаях, кроме пары 1 и 1.</p>
+<table class="truth"><thead><tr><th>Запись</th><th>0, 0</th><th>0, 1</th><th>1, 0</th><th>1, 1</th></tr></thead>
+<tbody><tr><th>XOR</th><td>0</td><td>1</td><td>1</td><td>0</td></tr><tr><th>Новое правило</th><td class="gold">1</td><td>1</td><td>1</td><td>0</td></tr></tbody></table>
+<p>Пустота остаётся третьим состоянием. В пустой клетке входящая единица записывается, входящий ноль пропускается. Кадр 0 пустой. На кадре 1 в каждом поле 6 561 единица и ни одного нуля.</p>
+<h2>Как расходятся поля</h2>
+<figure class="plot"><svg id="chart" viewBox="0 0 1000 215" role="img" aria-label="Количество отличающихся клеток на каждом кадре от 0 до 2049"></svg><figcaption>По горизонтали — кадр. По вертикали — число различных клеток. Золотая метка соответствует выбранному снимку.</figcaption></figure>
+<p>В присланной сцене на кадре <strong>358</strong> различаются 101 964 клетки, или 19,505 % всего поля. В 96 620 местах 0 и 1 поменялись местами. Ещё в 3 132 местах единица отличается от пустоты, в 2 212 — ноль от пустоты. В новом поле на <strong>56 976 единиц больше</strong>.</p>
+<p>К кадру 2 049 обе ветви вернулись в центр с исходными направлениями. В новом поле уже 335 575 единиц, тогда как на кадре 1 их было 6 561. Повтор движения вершин сам по себе не означает повтор рисунка. Период поля здесь не установлен.</p>
+<h2>Кадр 358 с исходной раскраской</h2>
+<p>«Стороны + углы», включены «Соседи». В сравнении выше показаны исходные значения клеток до раскраски.</p>
+<div class="pair"><figure><a href="frames/new358.png"><img src="frames/new358.png" alt="Цветной кадр 358 с новым правилом" loading="lazy"></a><figcaption>0 на 0 → 1</figcaption></figure><figure><a href="frames/void358.png"><img src="frames/void358.png" alt="Цветной кадр 358 без нового правила" loading="lazy"></a><figcaption>Без правила</figcaption></figure></div>
+<p><a class="launch" id="original" hidden>Открыть исходную сцену ↗</a> <a id="control" hidden>Открыть сравнение без правила ↗</a></p>
+<p>Расчёт охватывает все кадры от 0 до 2 049, включая промежуточные при шаге плеера 2. Сохранены 24 пары снимков. Выбран горизонтальный маятник с общей средней строкой и попарным XOR в нижней половине. Меняется только переключатель «0 на 0 → 1».</p>
+</article>
+<footer><a href="paint.html">Следующий опыт · Чёткая раскраска →</a>
+<div><a href="scene.json">Сцена</a><a href="frames.csv">Все кадры CSV</a><a href="data.json">Данные</a><a href="calculate.cjs">Расчёт</a><a href="README.md">Методика</a></div></footer>
+</main></body></html>

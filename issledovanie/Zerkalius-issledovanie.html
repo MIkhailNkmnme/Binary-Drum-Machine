@@ -1,3 +1,4 @@
+<!-- v0.203 · Другой маятник и чёткая раскраска обычного XOR. -->
 <!-- v0.202 · Даты и картинки новых публикаций, ссылки на Битмультфильмы и Борт-журнал в подвале. -->
 <!-- v0.201 · Расчёт периода обоев XOR. -->
 <!-- v0.200 · Плеер обоев XOR. -->
@@ -127,7 +128,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.202</title>
+<title>Zerkalius Исследования · v0.203</title>
 <style>
   :root{ --bg:#12141a; --panel:#1a1d26; --line:#2b3040; --fg:#d8dce6; --dim:#7d8598;
     --up:#7cd4ff; --dn:#ffcf6b; --mem:#ff5d5d; --pink:#ff8a8a; --gold:#ffcc00; }
@@ -305,6 +306,8 @@
 <section class="novoe" id="recent" aria-labelledby="recent-title">
   <div><h2 class="sub nv-h" id="recent-title">Новые публикации</h2>
   <ol>
+    <li><span class="nv-title"><a href="zero-pair-one/paint.html"><img class="nv-thumb" src="zero-pair-one/frames/both160.png" width="60" height="39" loading="lazy" decoding="async" alt="">Чёткая раскраска обычного маятника · кадр 160</a></span> <time datetime="2026-12-18">18.12.2026</time></li>
+    <li><span class="nv-title"><a href="zero-pair-one/"><img class="nv-thumb" src="zero-pair-one/preview.png" width="60" height="39" loading="lazy" decoding="async" alt="">0 на 0 → 1 · другой маятник</a></span> <time datetime="2026-12-18">18.12.2026</time></li>
     <li><span class="nv-title"><a href="romb-down-256/n512/"><img class="nv-thumb" src="romb-down-256/n512/preview.png" width="60" height="39" loading="lazy" decoding="async" alt="">131 068 ходов вниз · цветной цикл N = 512</a></span> <time datetime="2026-12-18">18.12.2026</time></li>
     <li><span class="nv-title"><a href="romb-down-256/"><img class="nv-thumb" src="romb-down-256/preview.png" width="60" height="39" loading="lazy" decoding="async" alt="">16 382 хода вниз · полный цикл РомбоМаятника</a></span> <time datetime="2026-12-18">18.12.2026</time></li>
     <li><span class="nv-title"><a href="romb-68/"><img class="nv-thumb" src="romb-68/thumb.png" width="60" height="39" loading="lazy" decoding="async" alt="">РомбоМаятник · что меняет стробоскоп ЧБ</a></span> <time datetime="2026-12-17">17.12.2026</time></li>
@@ -357,7 +360,7 @@
 <nav id="toc" aria-labelledby="toc-title">
 <div class="toc-heading">
   <h2 class="toc-h" id="toc-title">Оглавление</h2>
-  <p class="sub">Обновлено <time datetime="2026-12-07">07.12.2026</time></p>
+  <p class="sub">Обновлено <time datetime="2026-12-18">18.12.2026</time></p>
 </div>
 <div class="publication-groups">
   <section>
@@ -379,6 +382,8 @@
   <a href="../rezultaty/Zerkalius-rezultaty.html#rhomb-vertical-xor">Обе части в Битмультфильмах</a>.
 </li>
     <li id="romb-planar-turns"><b><a href="romb-planar-turns/">Плоские развороты ромба · кадр 262</a></b> <time datetime="2026-12-11">11.12.2026</time>. Разворот вокруг центра, обмен катетов и передача края. Выбранный опыт переносит левую половину средней строки на вертикаль и строит XOR влево. Есть исходная сцена и пример на четырёх битах.</li>
+    <li id="zero-pair-paint"><b><a href="zero-pair-one/paint.html">Чёткая раскраска обычного маятника</a></b> <time datetime="2026-12-18">18.12.2026</time>. На кадре 160 два правила пустоты убирают 45 402 нуля. Все 126 506 единиц остаются на месте. Сравнение четырёх вариантов.</li>
+    <li id="zero-pair-one"><b><a href="zero-pair-one/">0 на 0 → 1 · другой маятник</a></b> <time datetime="2026-12-18">18.12.2026</time>. На кадре 5 первые 138 встреч нулей меняют 9 062 клетки. Карта отличий, баланс и график до кадра 2 049.</li>
     <li id="romb-down-512"><b><a href="romb-down-256/n512/">131 068 ходов вниз · N = 512</a></b> <time datetime="2026-12-18">18.12.2026</time>. Окраска по соседям в строке. Одинаковая маска различий через полцикла и 256 снимков ромбов.</li>
     <li id="romb-down-256"><b><a href="romb-down-256/">16 382 хода вниз · N = 256</a></b> <time datetime="2026-12-18">18.12.2026</time>. Движущаяся рамка, её след и точное совпадение всех клеток. Видео в две высоты, две GIF и 64 снимка ромбов без перекрытия.</li>
     <li id="romb-68"><b><a href="romb-68/">Что меняет стробоскоп ЧБ · кадры 68–706</a></b> <time datetime="2026-12-17">17.12.2026</time>. Три первых прохода XOR, семь правил раскраски и две фазы кадра 68. Карта различий показывает, какие клетки меняют оттенок каждые 0,75 секунды.</li>

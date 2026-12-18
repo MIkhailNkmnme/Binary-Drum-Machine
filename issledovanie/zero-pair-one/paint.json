@@ -1,0 +1,132 @@
+[
+  {
+    "id": "plain160",
+    "one": 126506,
+    "zero": 85304,
+    "empty": 310943,
+    "tones": [
+      310943,
+      66398,
+      71572,
+      4638,
+      49958,
+      19244
+    ],
+    "sha": "a9c99b4bddb4db03381995ef61c4bcfa8c4a0888eccb315e165ef9b2adc57517",
+    "changedOnes": 0,
+    "changedEmpty": 0
+  },
+  {
+    "id": "void160",
+    "one": 126506,
+    "zero": 80172,
+    "empty": 316075,
+    "tones": [
+      316075,
+      65938,
+      71628,
+      3780,
+      49958,
+      15374
+    ],
+    "sha": "33dc33a21af48115c267dea4c22e10e091f4cb83133204c4dff55f54b9011ace",
+    "changedOnes": 0,
+    "changedEmpty": 5132
+  },
+  {
+    "id": "void358",
+    "one": 196510,
+    "zero": 98172,
+    "empty": 228071,
+    "tones": [
+      228071,
+      0,
+      8,
+      96642,
+      195060,
+      2972
+    ],
+    "sha": "1be130b974c061c1419e0500f71b5930bc6501a2734e8663dbc7334929467fe7"
+  },
+  {
+    "id": "erase160",
+    "one": 126506,
+    "zero": 55816,
+    "empty": 340431,
+    "tones": [
+      340431,
+      48512,
+      75610,
+      678,
+      49958,
+      7564
+    ],
+    "sha": "f781b6fb0764b8e09cecc76580c8a87532f2ec60531f041ef7ec87bbe6b81e5c",
+    "changedOnes": 0,
+    "changedEmpty": 29488
+  },
+  {
+    "id": "corners160",
+    "one": 126506,
+    "zero": 39902,
+    "empty": 356345,
+    "tones": [
+      356345,
+      54,
+      1228,
+      750,
+      125236,
+      39140
+    ],
+    "sha": "6a834be04dd0e4d9a27be2d2b8e36810e97b0b84d234cbf8f4e7c2f2748f099f"
+  },
+  {
+    "id": "both160",
+    "one": 126506,
+    "zero": 39902,
+    "empty": 356345,
+    "tones": [
+      356345,
+      36180,
+      75978,
+      344,
+      49958,
+      3948
+    ],
+    "sha": "6a834be04dd0e4d9a27be2d2b8e36810e97b0b84d234cbf8f4e7c2f2748f099f",
+    "changedOnes": 0,
+    "changedEmpty": 45402
+  },
+  {
+    "id": "new160",
+    "one": 174412,
+    "zero": 32152,
+    "empty": 316189,
+    "tones": [
+      316189,
+      21126,
+      62244,
+      1858,
+      108032,
+      13304
+    ],
+    "sha": "576dcc5842aefb91dfd8660b13b81291442e2aca5f1143b31d1fe7af9dcac096",
+    "changedOnes": 82302,
+    "changedEmpty": 4134
+  },
+  {
+    "id": "new358",
+    "one": 253486,
+    "zero": 39512,
+    "empty": 229755,
+    "tones": [
+      229755,
+      26,
+      286,
+      22174,
+      251914,
+      18598
+    ],
+    "sha": "df27df2de9315c2298a4f707b8df29138987e42126ca193b529b95ed4f02955e"
+  }
+]

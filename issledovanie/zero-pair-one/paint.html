@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Чёткая раскраска · Обычный маятник · Зеркалиус</title>
+<link rel="stylesheet" href="study.css"><script defer src="study.js"></script>
+</head>
+<body data-page="paint"><main>
+<nav><a href="../Zerkalius-issledovanie.html#zero-pair-paint">← Исследования</a><a href="./">01 / Другой маятник</a></nav>
+<header><div class="kicker">РомбоМаятник &nbsp; / &nbsp; N = 512 &nbsp; / &nbsp; Кадр 160</div>
+<h1>Чёткая раскраска <em>обычного XOR</em></h1>
+<p class="lead">Все <strong>126 506 единиц</strong> остаются на своих местах. Два правила освобождают 45 402 клетки с нулями. Через просветы виден фон, а чёрная окантовка становится тоньше.</p></header>
+<section class="viewer" aria-label="Сравнение раскраски кадра 160">
+<div class="tools"><div class="switch" id="paints">
+<button data-id="both160" aria-pressed="true">Оба правила</button><button data-id="plain160">Обычный XOR</button>
+<button data-id="void160">0 на ∅ → ∅</button><button data-id="erase160">0 на 0 → ∅</button></div><a id="launch" class="launch" hidden>В Маятник ↗</a></div>
+<a id="large" class="plate" href="frames/both160.png" target="_blank" title="Открыть PNG в исходном размере"><img id="field" width="1023" height="511" src="frames/both160.png" alt="Оба правила пустоты, кадр 160"></a>
+<div class="caption"><span><i></i>1 &nbsp; <i class="blue"></i>0 &nbsp; <i class="yellow"></i>Цвет 1 &nbsp; <i class="red"></i>Цвет 0 &nbsp; <i class="black"></i>Соседи</span><span>1023 × 511 · PNG ↗</span></div>
+<p id="measure" aria-live="polite">126 506 единиц · 39 902 нуля · 356 345 пустот</p>
+<div class="scroll"><table><thead><tr><th>Правила пустоты</th><th>Нули</th><th>Пустоты</th><th>Чёрные</th></tr></thead>
+<tbody id="paint-table">
+<tr data-row="plain160"><th>Выключены</th><td>85 304</td><td>310 943</td><td>19 244</td></tr>
+<tr data-row="void160"><th>0 на ∅ → ∅</th><td>80 172</td><td>316 075</td><td>15 374</td></tr>
+<tr data-row="erase160"><th>0 на 0 → ∅</th><td>55 816</td><td>340 431</td><td>7 564</td></tr>
+<tr data-row="both160" class="chosen"><th>Оба правила</th><td>39 902</td><td>356 345</td><td>3 948</td></tr>
+</tbody></table></div>
+</section>
+<article>
+<h2>Что стало чётче</h2>
+<p>Верхние жёлтые области занимают ровно <strong>49 958 клеток</strong> во всех четырёх вариантах. Совпадает и их положение. По сравнению с обычным XOR исчезает 53,22 % записанных нулей. Чёрная заливка «Соседи» сокращается почти в пять раз. Красных клеток остаётся 344 вместо 4 638.</p>
+<p>В общей сложности меняется цвет 54 082 клеток, включая переходы в фон. Слово «чётче» описывает впечатление от этого кадра. Числа показывают, что именно в нём изменилось.</p>
+<h2>Почему сохраняются единицы</h2>
+<p>Для расчёта следующей строки родитель даёт 1, только если в нём записана единица. И ноль, и пустота дают вклад 0. Поэтому в этом опыте замена записанного нуля пустотой сохраняет XOR родителей. При записи входящей единицы и пустота, и ноль переходят в 1.</p>
+<p>На кадре 160 у всех четырёх вариантов совпадают координаты каждой единицы. А вот <a href="./">«0 на 0 → 1»</a> уже меняет сами биты. С этой кнопкой и «0 на ∅ → ∅» на <a href="frames/new160.png">том же кадре</a> 174 412 единиц.</p>
+<h2>«По сторонам» или «Стороны + углы»</h2>
+<p>Здесь взята одна и та же матрица с обоими правилами пустоты. Подключение диагональных соседей расширяет жёлтую заливку с 49 958 до 125 236 клеток. Это отдельный эффект способа раскраски.</p>
+<div class="pair">
+<figure><a href="frames/both160.png"><img src="frames/both160.png" alt="По сторонам" loading="lazy"></a><figcaption>По сторонам · как на снимке</figcaption></figure>
+<figure><a href="frames/corners160.png"><img src="frames/corners160.png" alt="Стороны и углы" loading="lazy"></a><figcaption>Стороны + углы</figcaption></figure>
+</div>
+<h2>Как восстановлена сцена</h2>
+<p>Поле на <a href="reference.png">снимке владельца</a> начинается в точке (347, 32), масштаб — один пиксель на клетку. По известным цветам битов найден кадр 160. Затем по раскраске определён режим «По сторонам» с включёнными «Соседями».</p>
+<p>Из видимой части поля выбраны пиксели пяти цветов палитры. В расчёте совпали все 144 400. Градиент фона и направляющие в выборку не входят. Правая часть поля за краем снимка восстановлена расчётом. Остальные настройки взяты из первой ссылки. Снимок не определяет их однозначно.</p>
+<p><a id="original" class="launch" hidden>Открыть восстановленный кадр 160 ↗</a></p>
+</article>
+<footer><a href="./">← Первый опыт · 0 на 0 → 1</a>
+<div><a href="scene160.json">Сцена</a><a href="paint.json">Баланс</a><a href="measurement.json">Измерения</a><a href="paint.cjs">Раскраска</a><a href="README.md">Методика</a></div></footer>
+</main></body></html>
