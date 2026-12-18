@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.037. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.039. */
 (() => {
   "use strict";
 
@@ -748,8 +748,7 @@
     }
     // Keep four slots per frame even when only one source is present.
     const sides = !!options.labels;
-    const labels = sides ? [""," предыдущего кадра"," два кадра назад"," три кадра назад"," четыре кадра назад"].flatMap(
-      suffix => options.labels.map(label => label+suffix)) : ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
+    const labels = sides ? Array.from({length:5},()=>options.labels).flat() : ["(0, 0)", "(1, 0)", "(0, 1)", "(1, 1)"];
     const coordinates = sides ? labels.concat(labels) : labels;
     let cuts = null;
     let sourceHandle, sourcePosition, sourceDrag, axes, routes, routeBounds, routeArrow, diagramOrder;
@@ -1305,7 +1304,7 @@
       const visible=snapshot.counts.flatMap((length,age)=>Array.from({length},(_,i)=>4*age+i));
       snapshot.indices=cuts ? visible.concat(visible.map(i=>i+20)) : visible;
       for (let i=0;i<handles.length;i++) handles[i].hidden=!snapshot.indices.includes(i);
-      if (!snapshot.indices.includes(active)) select(snapshot.indices.includes(active%20) ? active%20 : 0);
+      if (!snapshot.indices.includes(active)) select(snapshot.indices.includes(active%20) ? active%20 : (visible[0] ?? 0));
     }
     function toggleSplit() {
       if (!snapshot?.count || !positions || drag || sourceDrag || motionDrag) return;
@@ -1317,7 +1316,7 @@
       } else {
         // Reserve the same slot numbers when changing the frame window later.
         const counts=Array(5).fill(snapshot.count);
-        ensurePrevious(counts,counts.flatMap((n,k)=>Array.from({length:n},(_,i)=>4*k+i)));
+        ensurePrevious(counts);
         cuts=orientation.slice(0,20).map(f=>(f&4 ? 2 : 1)*(f&1 ? -1 : 1));
         positions=positions.concat(positions.map(p=>p.slice()));
         orientation.copyWithin(20,0,20);
@@ -1330,16 +1329,20 @@
     }
     // Expand only missing frames. Switching between modes never loses a
     // hand-built pair or replaces a saved third group.
-    function ensurePrevious(counts=snapshot.counts,indices=snapshot.indices) {
+    function ensurePrevious(counts=snapshot.counts) {
       if (!snapshot.count) return;
       for (let start=positions.length; start<counts.length*4; start+=4) {
         if (!counts.slice(start/4).some(Boolean)) break;
         const points=shownPositions(), current=points.slice(0,snapshot.count);
-        const used=indices.filter(i=>i<start);
-        // Start a second row for the two oldest groups, without moving the first three.
+        // Previously allocated slots can be hidden when seeking backwards.
+        // Keep their space reserved even if the first visible group is later.
+        const used=points.map((_,i)=>i).filter(i=>i<start && i%4<snapshot.count);
+        // Put the third group on the right, then start a second row.
+        // Do not recenter the first group as the window fills.
         const left=Math.min(...used.map(i=>points[i][0]));
         const right=Math.max(...current.map(([x],i)=>x+tileSize(i)[0]));
-        let dx=left-right-(start>=8 ? 12 : 0), dy=0;
+        let dx=left-right, dy=0;
+        if (start===8) dx=Math.max(...used.map(i=>points[i][0]+tileSize(i)[0]))+12-Math.min(...current.map(p=>p[0]));
         if (start>=12) {
           const upper=used.filter(i=>i<12), lower=used.filter(i=>i>=12);
           const bottom=Math.max(...upper.map(i=>points[i][1]+tileSize(i)[1]));
@@ -1362,6 +1365,12 @@
     function applyAuto() {
       if (!auto || !snapshot || !positions || drag || motionDrag || sourceDrag) return;
       const {at,indices,width,height,counts,ready,showTiles}=snapshot;
+      // A multi-frame fit is explicit. Never reshuffle retained passes, even
+      // when a seek temporarily hides their side history.
+      if (counts.length>1 && lastFit!==null) {
+        if (lastFit!==[at,width,height,...counts].join("/")) disableAuto();
+        return;
+      }
       if (!ready || !showTiles || !indices.length) {
         options.onAuto?.(true,"Жду кадр");
         lastFit=null;
@@ -1811,13 +1820,19 @@
     }
 
     function placeSideLabels(centers, width, height) {
-      const halfHeight = 7, gap = 4, occupied = [];
+      const halfHeight = snapshot.showTiles ? 16 : 7, gap = 4, occupied = [];
       for (const [i, label] of sideLabels.entries()) {
         const mark=orientationMarks[orientation[i]], group=snapshot.equalGroups?.[i%20];
         const same=!!group?.others.length;
-        const suffix=same ? "="+group.others.join("=") : "";
-        const caption=(group ? group.at+" · " : "")+pieceNumber(i)+suffix+(mark ? " "+mark[0] : "");
-        const halfWidth=group ? 5+Math.ceil(caption.length*3.5) : (mark ? 16 : 9)+(i>=9 ? 4 : 0)+(cuts ? 4 : 0);
+        const number=snapshot.frameNumbers?.[Math.floor((i%20)/4)];
+        const tagged=number!=null && snapshot.showTiles;
+        const suffix=same ? " = "+group.others.join(",") : "";
+        const details=(tagged ? "№ " : "")+pieceNumber(i)+suffix+(mark ? " "+mark[0] : "");
+        const heading=tagged ? "Кадр "+number : "";
+        const caption=tagged ? heading+"\n"+details : details;
+        const halfWidth=tagged ? 5+Math.ceil(Math.max(heading.length,details.length)*3.5) :
+          (mark ? 16 : 9)+(i>=9 ? 4 : 0)+(cuts ? 4 : 0);
+        label.toggleAttribute("data-side-frame",tagged);
         for (const node of [handles[i],label]) {
           node.toggleAttribute("data-side-equal",same);
           node.toggleAttribute("data-side-compared",!!group);
@@ -1827,7 +1842,8 @@
         if (label.textContent !== caption) label.textContent = caption;
         label.toggleAttribute("data-reflected", !!mark);
         const handleLabel = (cuts ? "Переместить треугольник "+pieceNumber(i)+" из " : "Переместить ромб из ") + coordinates[i] + (mark ? ", " + mark[1] : "") +
-          (group ? ". Кадр "+group.at+", ромб "+(i%20+1)+(same ? " совпадает с № "+group.others.join(", ") : " без пары") : "");
+          (tagged ? ". "+heading+", ромб "+(i%20+1) : "")+
+          (group ? (same ? " совпадает с № "+group.others.join(", ") : " без пары") : "");
         if (handles[i].title !== handleLabel) handles[i].title = handleLabel;
         if (handles[i].getAttribute("aria-label") !== handleLabel) handles[i].setAttribute("aria-label", handleLabel);
         const center = centers[i];
@@ -1837,10 +1853,10 @@
           const edgeX = rx + halfWidth + gap, edgeY = ry + halfHeight + gap;
           const candidates = [[x,y-edgeY],[x+edgeX,y],[x-edgeX,y],[x,y+edgeY]];
           // Dense assemblies can leave no free exterior label positions.
-          if (group) {
-            const inside=[[x,y],[x,y-18],[x,y+18],[x,y-36],[x,y+36]];
+          if (tagged) {
+            const inside=[[x,y],[x,y-34],[x,y+34],[x,y-68],[x,y+68]];
             spot=inside.find(([px,py])=>Math.abs(py-y)<ry && px>=halfWidth && px<=width-halfWidth &&
-              py>=9 && py<=height-9 && !occupied.some(([a,b,w])=>Math.abs(a-px)<halfWidth+w && Math.abs(b-py)<18));
+              py>=halfHeight && py<=height-halfHeight && !occupied.some(([a,b,w])=>Math.abs(a-px)<halfWidth+w && Math.abs(b-py)<2*halfHeight));
           }
           spot ??= candidates.find(([px,py]) => px >= halfWidth && px <= width - halfWidth &&
             py >= halfHeight && py <= height - halfHeight && !occupied.some(([a,b,otherHalfWidth]) =>
@@ -2069,9 +2085,9 @@
         if (snapshot.source) sourcePosition ??= [Math.round(camera[0] + w * .3 / zoom - snapshot.source.width / 2),
           Math.round(camera[1] + h * .5 / zoom - snapshot.source.height / 2)];
         if (!drag && !sourceDrag && !motionDrag) {
-          if (!pan && snapshot.at !== followMotionFrame && snapshot.indices.includes(active) &&
-              sideMotionRuns(motions[active])) keepMotionInView(active);
-          limitSideCamera();
+          if (!pan && snapshot.counts.length===1 && snapshot.at !== followMotionFrame && snapshot.indices.includes(active) &&
+              sideMotionRuns(motions[active]) && (motions[active].x || motions[active].y)) keepMotionInView(active);
+          if (snapshot.counts.length===1) limitSideCamera();
         }
         followMotionFrame = snapshot.at;
         const [axisX,axisY] = sideAxisCenter();
@@ -2122,7 +2138,8 @@
       }
       if (sides) {
         root.toggleAttribute("data-side-split",!!cuts);
-        if (!snapshot.playing) placeSideLabels(centers, w, h);
+        if (!snapshot.playing || snapshot.counts.length>1) placeSideLabels(centers, w, h);
+        else for (const label of sideLabels) label.hidden=true;
         const showGrid = zoom >= 5;
         axes.toggleAttribute("data-bit-grid", showGrid);
         if (showGrid) {
@@ -2255,7 +2272,7 @@
     });
 
     function focusTile(index) {
-      if (!snapshot || index >= snapshot.count) return;
+      if (!snapshot || (sides ? !snapshot.indices.includes(index) : index>=snapshot.count)) return;
       hand = false;
       if (overview) { select(index); schedule(); }
       else showCell(index, snapshot.width / 2, snapshot.height / 2);
@@ -2429,6 +2446,7 @@
       const scale = snapshot.ratio / pixelsPerCell;
       camera[0] = pan.start[0] - dx*scale;
       camera[1] = pan.start[1] - dy*scale;
+      if (sides) limitSideCamera();
       schedule();
     });
     viewport.addEventListener("lostpointercapture", event => { if (pan?.pointer === event.pointerId) pan = null; });
@@ -2494,8 +2512,9 @@
         const count = value.count ?? handles.length;
         const counts = sides && count && value.counts ? value.counts : [count];
         const indices = sides ? snapshot?.indices ?? [] : Array.from({length:count},(_,i)=>i);
-        const previousChanged = snapshot && snapshot.counts.some((n,i) => counts[i] !== n);
-        const reframe = !snapshot || snapshot.counts.length !== counts.length || snapshot.count !== count || snapshot.ratio !== value.ratio ||
+        const previousChanged = snapshot && (snapshot.counts.length !== counts.length ||
+          snapshot.counts.some((n,i) => counts[i] !== n));
+        const reframe = !snapshot || (!sides && snapshot.count !== count) || snapshot.ratio !== value.ratio ||
           snapshot.width !== value.width || snapshot.height !== value.height;
         if (!snapshot && resizeObserver) resizeObserver.observe(viewport);
         snapshot = {...value, cellSize, count, counts, indices};
@@ -2511,8 +2530,9 @@
           ensurePrevious();
         }
         if (sides) applyAuto();
-        // Passing frame 1 during playback must not reset a manually panned camera.
-        if (sides && (reframe || resize || (previousChanged && !value.playing))) {
+        // Changing the number of visible passes only changes the handles.
+        // Keep the same world origin on single steps, playback and reverse seeks.
+        if (sides && (reframe || resize)) {
           // At high magnification the gap between four diamonds can occupy the entire viewport.
           if (zoomAnchor && !reframe) {
             const shift = 1 / previousScale - value.ratio / cellSize;

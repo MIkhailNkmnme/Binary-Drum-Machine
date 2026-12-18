@@ -53,6 +53,7 @@
   const assemblyOnlyButton = byId("romb-assembly-only");
   const sideFrames = draftTwo ? byId("romb-side-frames") : null;
   let sideFrameMode = draftTwo ? "all" : "odd";
+  let sideSlotOrder = null;
   let sideEquals = null, sideEqualsButton, sideEqualsCount;
   const showSideEquals = () => sideEquals ?? (sideFrameMode === "five");
   const sideGroupsButton = draftTwo ? byId("romb-side-all-groups") : null;
@@ -1430,13 +1431,17 @@
       sideLayouts.includes(saved.sideAssemblyLayout) ? saved.sideAssemblyLayout : "column";
     showSideSource = false;
     sideRecolor = saved.sideRecolor === true;
+    const savedSlots=saved.sideSlotOrder;
+    sideSlotOrder=Array.isArray(savedSlots) && [2,3,5].includes(savedSlots.length) &&
+      savedSlots.every(i=>Number.isInteger(i) && i>=0 && i<savedSlots.length) &&
+      new Set(savedSlots).size===savedSlots.length ? savedSlots.slice() : null;
     sideEquals = typeof saved.sideEquals === "boolean" ? saved.sideEquals : null;
     freeSideBlend = ["xor","and","xnor"].includes(saved.freeSideBlend) ? saved.freeSideBlend : "xor";
     if (sideEditor) {
       const points = saved.freeSidePositions;
       sideEditor.restore(window.MayatnikRhombFreePhases.validPositions(points,true) &&
         points.every(([x,y]) => Math.max(Math.abs(x), Math.abs(y)) <= maxFrame) ? points : null,
-        saved.freeSideSourcePosition, saved.freeSideMotions, saved.freeSideSchematic, saved.freeSideLinks, saved.freeSideAuto);
+        saved.freeSideSourcePosition, saved.freeSideMotions, saved.freeSideSchematic, saved.freeSideLinks, !sideDepth() && saved.freeSideAuto);
     }
     const tileOrder = saved.sideTileOrder;
     sideTileOrder = Array.isArray(tileOrder) && tileOrder.length === 4 && tileOrder.every(index => defaultSideTileOrder.includes(index))
@@ -1695,11 +1700,11 @@
       ...(draftTwo && mainTab ? {fieldUnfold:{...fieldUnfold}, rowFill, boardVisibility, boardPrevious, trimColumns, trimCount, columnParity, columnAction} : {}),
       fractalLowerRate: {...fractalLowerRate},
       fractalMirrorMode, fractalMirrorRule,
-      ...(draftTwo ? {sideFrameMode,sideEquals:sideEquals ?? undefined} : {}),
+      ...(draftTwo ? {sideFrameMode,sideSlotOrder:sideDepth() ? Array.from({length:sideDepth()+1},(_,i)=>sideSlot(i+1)) : undefined,sideEquals:sideEquals ?? undefined} : {}),
       selectedAssembly, showAssemblyOnly, sideAssemblyLayout, sideTileOrder:[...sideTileOrder],
       ...(sideEditor ? {freeSideBlend, sideRecolor, freeSidePositions:sideEditor.capture(),
         freeSideSourcePosition:sideEditor.captureSource(), freeSideMotions:sideEditor.captureMotions(),
-        freeSideSchematic:sideEditor.schematic, freeSideLinks:sideEditor.captureLinks(), freeSideAuto:sideEditor.auto || undefined} : {}),
+        freeSideSchematic:sideEditor.schematic, freeSideLinks:sideEditor.captureLinks(), freeSideAuto:(!sideDepth() && sideEditor.auto) || undefined} : {}),
       sideTileTransforms:sideTileTransforms.map(tile => ({...tile})), showFourFrames, centerPieces: {...centerPieces}, centerExtended, centerLevel, centerCorners, centerSeamColors, showCenterFrames,
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode, strobeScope,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
@@ -2421,6 +2426,10 @@
       return;
     }
     configureCycle();
+    // Older links store current-to-oldest positions. Bind those positions
+    // once, at the saved frame, before the seek rebuilds its history.
+    if (shared?.settings?.freeSidePositions && !sideSlotOrder && sideDepth())
+      sideSlotOrder=sideOrderAt(shared.frame+(shared.lap||0)*(cycle?.period||0),sideDepth()+1);
     initializeRun(!savedRun);
     if (savedRun) {
       restoreCheckpoint(shared.frame, {...savedRun, width: field.W, height: field.H, bits: field.val});
@@ -3882,6 +3891,23 @@
   function sideDepth() {
     if (selectedAssembly !== "sides") return 0;
     return sideFrameMode === "five" ? 4 : sideFrameMode === "triple" ? 2 : sideFrameMode === "pair" ? 1 : 0;
+  }
+  // Each residue keeps its physical group of four slots, including both
+  // halves after a split. Only the oldest group is reused when stepping.
+  function sideOrderAt(at,n,previous=null) {
+    const order=new Array(n), available=new Set(Array.from({length:n},(_,i)=>i));
+    for (let age=0;age<Math.min(n,at);age++) {
+      const t=at-1-age;
+      const slot=previous ? previous[t%previous.length] : age;
+      if (available.delete(slot)) order[t%n]=slot;
+    }
+    const rest=available.values();
+    for (let i=0;i<n;i++) if (order[i]===undefined) order[i]=rest.next().value;
+    return order;
+  }
+  function sideSlot(at) {
+    const n=sideDepth()+1, i=((at-1)%n+n)%n;
+    return sideSlotOrder?.length===n ? sideSlotOrder[i] : i;
   }
   function sideBefore(age = 1) {
     const prior = field && sideHistory.get(field);
@@ -7736,7 +7762,7 @@
     const x = Math.min(...areas.map(a=>a[0])), y = Math.min(...areas.map(a=>a[1]));
     return {x,y, W:Math.max(...areas.map(a=>a[2]))-x, H:Math.max(...areas.map(a=>a[3]))-y,
       origin,bounds, blend:freeSideBlend, recolor:sideRecolor,
-      key:JSON.stringify([points,motions,origin,freeSideBlend,sideRecolor,sideFrameMode])};
+      key:JSON.stringify([points,motions,origin,freeSideBlend,sideRecolor,sideFrameMode,sideSlotOrder])};
   }
 
   function maxNestedPhaseFactor() {
@@ -9560,7 +9586,7 @@
 
   // A side rhombus mirrors its own half. Compare that half with its axis,
   // before layout, rotation, palette changes or reduction of overlapping tiles.
-  function sideEqualGroups(passes, rows, radius, at) {
+  function sideEqualGroups(passes, rows, radius, frameNumbers) {
     function identical(a,b) {
       let populated=false;
       for (let y=0;y<rows;y++) {
@@ -9574,19 +9600,19 @@
       return populated;
     }
     const result=[];
-    passes.forEach((pass,age)=>{
+    passes.forEach((pass,slot)=>{
       if (!pass) return;
       const groups=[];
       for (let i=0;i<2*pass.sources.length;i++) {
         const tile=sideTriangleField(pass.sources[i>>1],i%2 ? 1 : -1,0,rows,radius,pass.bits);
         let group=groups.find(g=>identical(g.tile,tile));
         if (!group) groups.push(group={tile,slots:[]});
-        group.slots.push(age*4+i);
+        group.slots.push(slot*4+i);
       }
       let pair=0;
       for (const {slots} of groups) {
         const color=slots.length===1 ? "#c1cbd5" : pair++ ? "#ff87df" : "#45ffe1";
-        for (const i of slots) result[i]={at:at-age,color,others:slots.filter(j=>j!==i).map(j=>j+1)};
+        for (const i of slots) result[i]={at:frameNumbers[slot],color,others:slots.filter(j=>j!==i).map(j=>j+1)};
       }
     });
     return result;
@@ -9608,11 +9634,17 @@
     };
     const packed = paintScene.packed, difference = screenDifference, sample = paintScene.plainSample;
     const width = 2 * radius + 1;
-    const passes = [{sources,bits:field.val}];
-    for (let age=1;age<=sideDepth();age++) passes.push(sideBefore(age));
-    const at=sideAssemblyStep();
+    const at=sideAssemblyStep(), passes=Array(sideDepth()+1).fill(null);
+    const frameNumbers=Array(passes.length).fill(null);
+    for (let age=0;age<passes.length;age++) {
+      const pass=age ? sideBefore(age) : {sources,bits:field.val};
+      if (!pass) continue;
+      const slot=sideSlot((at||1)-age);
+      passes[slot]=pass;
+      frameNumbers[slot]=at-age;
+    }
     const equalGroups=showSideEquals() && sideFrameVisible() && !playing && !pending && !liveRecorder?.active
-      ? sideEqualGroups(passes,rows,radius,at) : null;
+      ? sideEqualGroups(passes,rows,radius,frameNumbers) : null;
     if (sideEqualsCount) {
       sideEqualsCount.hidden=!equalGroups;
       if (equalGroups) {
@@ -9620,9 +9652,9 @@
         if (sideEqualsCount.textContent!==text) sideEqualsCount.textContent=text;
       }
     }
-    sideEditor.paint({width, equalGroups, counts:passes.map(pass => pass ? 2*pass.sources.length : 0),
+    sideEditor.paint({width, equalGroups, frameNumbers, counts:passes.map(pass => pass ? 2*pass.sources.length : 0),
       ready:!pending && !liveRecorder?.active,
-      height:rows, ratio, cellSize:scale, count:2 * sources.length, source, at:sideAssemblyStep(), showTiles:sideFrameVisible(), playing,
+      height:rows, ratio, cellSize:scale, count:2 * sources.length, source, at, showTiles:sideFrameVisible(), playing,
       shape:[[width/2,0],[width,rows/2],[width/2,rows],[0,rows/2]],
       triangleField(index, flip) {
         const pass = passes[Math.floor(index/4)];
@@ -9836,14 +9868,17 @@
       const first=layout.slice(start,start+count);
       return split ? first.concat(layout.slice(20+start,20+start+count)) : first;
     }
-    const current = group(0,2*sources.length);
+    const at=sideAssemblyStep()||1;
+    // The standalone player supplies only one group and its own history offset.
+    const useSlots=sideEditor && layout.length>4*sideSlot(at);
+    const current = group(useSlots ? 4*sideSlot(at) : 0,2*sources.length);
     if (!current.length) return {width,height,tiles:[],areas:[]};
     const box = (p,i,list) => sideTileBox(p,split && i>=list.length/2,width,height);
     const areas = current.map(box);
     const history = [];
     let stride = 0;
     for (let age=1;age<=sideDepth();age++) {
-      const prior = sideBefore(age), start = age*4;
+      const prior = sideBefore(age), start = 4*(useSlots ? sideSlot(at-age) : age);
       let previous;
       if (positions?.length > start) {
         previous = group(start,2*(prior ? prior.sources.length : sources.length));
@@ -14319,8 +14354,14 @@
     const diagram = reflection.firstElementChild;
     const [sourceHalf, resultHalf] = diagram.querySelectorAll("g");
     const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
-    const name = index => (index + 1) + " из " + sideLabels[index % 4] +
-      [""," предыдущего кадра"," два кадра назад"," три кадра назад"," четыре кадра назад"][Math.floor(index/4)];
+    let mapFrame=0;
+    const name = index => {
+      const at=mapFrame;
+      if (!at) return (index+1)+" из "+sideLabels[index%4];
+      let age=0;
+      while (age<=sideDepth() && sideSlot(at-age)!==Math.floor(index/4)) age++;
+      return (index+1)+" из "+sideLabels[index%4]+(age<=sideDepth() && at>age ? " · кадр "+(at-age) : "");
+    };
     function describe() {
       const index = preview ?? selected, right = index % 2 === 1;
       text(description, count ? name(index) : "");
@@ -14414,6 +14455,8 @@
           select(selected % 4 < count ? selected : 0);
         }
         map.toggleAttribute("data-side-skipped", !visible);
+        mapFrame=sideAssemblyStep();
+        describe();
         const steps = [sideAssemblyStep()];
         for (let age=1;age<=sideDepth();age++) if (sideBefore(age)) steps.unshift(sideAssemblyStep()-age);
         text(parity, sideDepth() && visible ? (steps.length === 1 ? "Кадр " : "Кадры ") + steps.join(" · ")
@@ -14433,15 +14476,19 @@
         ["even", "Чёт", "только на чётных кадрах"],
         ["odd", "Нечёт", "только на нечётных кадрах"],
         ["pair", "Пара", "двух кадров. Каждый ромб можно перемещать отдельно"],
-        ["triple", "Три", "трёх кадров подряд. 1–4 текущий, 5–8 предыдущий, 9–12 два кадра назад"],
-        ["five", "Пять", "пяти кадров подряд. 1–4 текущий, 5–8, 9–12, 13–16 и 17–20 предыдущие по порядку"]
+        ["triple", "Три", "трёх кадров подряд. Новый кадр занимает место старейшего"],
+        ["five", "Пять", "пяти кадров подряд. Новый кадр занимает место старейшего"]
       ]) {
         const button = editor.diamond(sideFrames, label, "Показывать достройки " + description, () => {
           if (mode === sideFrameMode || liveRecorder?.active) return;
+          const oldCount=sideDepth()+1;
+          const previous=sideSlotOrder?.length===oldCount ? sideSlotOrder :
+            Array.from({length:oldCount},(_,i)=>i);
           sideFrameMode = mode;
           const target = seekTarget ?? frame;
-          if (sideDepth() >= 2 && target <= sideDepth()) seek(sideDepth()+1, undefined, true);
-          else if (sideLookback(target)) seek(target, undefined, true);
+          sideSlotOrder=sideDepth() ? sideOrderAt(seekTarget ?? sideAssemblyStep(),sideDepth()+1,previous) : null;
+          // Fill the history up to this frame without skipping early passes.
+          if (sideLookback(target)) seek(target, undefined, true);
           if (!sideDepth()) sideHistory.delete(field);
           syncEdgeButtons();
           save();
@@ -14450,7 +14497,7 @@
         button.dataset.sideFrame = mode;
         button.id = "romb-side-frames-" + mode;
       }
-      autoButton = editor.diamond(sideFrames, "Авто", "Подбирать стыки по битам на гранях при каждом шаге. Снимает закрепления. Перемещение вручную отключает подбор, отмена возвращает раскладку", () => {
+      autoButton = editor.diamond(sideFrames, "Авто", "Подобрать стыки по битам. В режимах Пара, Три и Пять раскладка сохраняется при шаге. Снимает закрепления, отмена возвращает раскладку", () => {
         if (!liveRecorder?.active) sideEditor.toggleAuto();
       });
       autoButton.id = "romb-side-auto";
