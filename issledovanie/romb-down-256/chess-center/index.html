@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Шахматный ромб · Что говорит центр · Зеркалиус</title>
+<meta name="description" content="Как из строки единиц и пустот вырастает ромб. Изменяйте кратность в одной клетке или в паре и сравнивайте центр с чётностью всего поля.">
+<link rel="canonical" href="https://1001100.online/issledovanie/romb-down-256/chess-center/">
+<link rel="stylesheet" href="../../../_js/grozd.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<nav><a href="../../Zerkalius-issledovanie.html#chess-center">← Исследования Зеркалиуса</a><a href="#experiment">Изменить ромб ↓</a><a href="#proof">Почему так ↓</a></nav>
+<header>
+<div class="tag">ЗЕРКАЛИУС　 /　 18.12.2026　 /　 ОПЫТ 01</div>
+<h1>Что говорит центр ромба</h1>
+<p class="intro">Начнём со строки, в которой между соседними единицами ровно одна пустота. Пусть <b>m</b> — число единиц в этой строке. Продолжим шахматку вверх и вниз, укорачивая каждый новый ряд на две клетки.</p>
+</header>
+<section id="comparison" aria-label="Два случая">
+<div class="compare">
+<figure><h2>3 единицы в строке</h2><canvas id="odd" width="480" height="406" aria-label="В строке три единицы, в ромбе девять. В центре единица."></canvas>
+<figcaption>9 единиц · 4 пустоты</figcaption><strong>В центре 1　·　итог 1</strong></figure>
+<figure><h2>4 единицы в строке</h2><canvas id="even" width="480" height="406" aria-label="В строке четыре единицы, в ромбе шестнадцать. В центре пустота."></canvas>
+<figcaption>16 единиц · 9 пустот</figcaption><strong>В центре ∅　·　итог 0</strong></figure>
+</div>
+<p class="key"><span><i>1</i> нечётное число единиц</span><span><i class="zero">0</i> положительное чётное</span><span><i class="void">∅</i> единиц нет</span></p>
+</section>
+<p class="note">Справа центр пуст, а итог равен <b>0</b>. В самой клетке ничего нет. Во всём ромбе есть 16 единиц, и все они разбиваются на пары.</p>
+<section id="experiment">
+<div class="tag">01　 /　 ИНТЕРАКТИВНЫЙ ОПЫТ</div>
+<h2>Измените одну клетку или пару</h2>
+<p>Выберите размер. Нажатие внутри ромба добавляет единицу, даже если в клетке уже есть одна. Для вычитания выберите «−1». Число внутри клетки можно переключить с видимого бита на кратность.</p>
+<div class="lab">
+<div class="stage">
+<div id="viewport"><canvas id="board" tabindex="0" role="application" aria-label="Изменение ромба. Стрелки выбирают клетку, пробел или Enter изменяет кратность."></canvas></div>
+<div class="read" id="cell"></div>
+<div id="detail" hidden>
+<canvas id="zoom" width="196" height="196" aria-label="Семь на семь клеток вокруг выбранной точки"></canvas>
+<p class="help">Увеличение 7 × 7. Наведите указатель или выберите клетку стрелками. Пробел меняет её кратность. На телефоне можно прокручивать поле и выбрать «Осмотр» для касаний без правки.</p>
+</div>
+</div>
+<div class="controls">
+<div class="meta"><label for="size">Размер m</label><input id="size" type="number" min="1" max="256" step="1" value="4" required><span id="extent"></span></div>
+<input id="slide" type="range" min="1" max="256" step="1" value="4" aria-label="Размер m">
+<div class="keys" id="presets"><button data-size="3" title="Ромб высотой 5"><span>m = 3</span></button><button data-size="4" title="Ромб высотой 7"><span>m = 4</span></button><button data-size="256" title="Ромб высотой 511"><span>m = 256</span></button></div>
+<div class="options">
+<label>За один ход <select id="pair"><option value="one">Одна клетка</option><option value="both">Пара ↻ 180°</option></select></label>
+<label>Изменение <select id="action"><option value="1">+1</option><option value="-1">−1</option><option value="0">Осмотр</option></select></label>
+<label>В клетках <select id="mode"><option value="bit">Бит</option><option value="count">Кратность</option></select></label>
+</div>
+<div class="keys">
+<button id="undo" title="Отменить последний ход" aria-label="Отменить последний ход"><span>↶</span></button>
+<button id="reset" title="Вернуть исходную шахматку этого размера" aria-label="Вернуть исходную шахматку этого размера"><span>↺</span></button>
+<button id="save" title="Скачать рисунок в PNG"><span>PNG ↓</span></button>
+</div>
+<p class="help">↶ Отменить ход　 ↺ Начать заново<br>Кратность показывает, сколько единиц лежит в клетке. При смене размера строится новая шахматка. В парном режиме центр меняется один раз.</p>
+<div class="report" aria-live="polite">
+<div id="tally"></div>
+<div id="result"></div>
+<div id="pairs"></div>
+<p id="explain"></p>
+</div>
+</div>
+</div>
+<p class="hint">Попробуйте при m = 4 нажать верхнюю вершину. Там появится 0, потому что теперь в клетке две единицы. Центр останется пустым. Затем нажмите нижнюю вершину и посмотрите, что стало с чётностью.</p>
+</section>
+<section id="proof">
+<div class="tag">02　 /　 ТОЧНЫЙ ПОДСЧЁТ</div>
+<h2>Почему хватает центра</h2>
+<p>Нумеруем строки и столбцы с нуля от левого верхнего угла. Сторона рамки равна <b>2m − 1</b>. Центр находится в клетке (m − 1, m − 1). Внутри ромба сумма расстояний до центра по горизонтали и вертикали не превышает m − 1. Всё за границей исключаем из подсчёта.</p>
+<p>В каждой строке начинаем и заканчиваем единицей. Выше и ниже середины встречаются ряды с 1, 2, …, m − 1 единицами. В середине их m. Пустот в каждом ряду на одну меньше.</p>
+<div class="math">Единиц　 m + 2 × (1 + … + (m − 1)) = m²<br>Пустот　 (m − 1)²<br>Всего　　m² + (m − 1)²</div>
+<p>Есть и другой способ. Повернём рисунок на 180° вокруг центра. У каждой клетки, кроме центральной, есть напарница на том же расстоянии с противоположной стороны. В исходной шахматке обе содержат одинаковое число единиц. Вместе они дают чётную сумму. Остаётся проверить только центр.</p>
+<p>Для изменённого рисунка сравниваем чётности внутри каждой пары. Пара из 0 и ∅ тоже даёт чётную сумму. Каждая пара с разной чётностью меняет ответ на противоположный. Если таких пар чётное число, чётность центра и всей фигуры совпадает. Если нечётное — расходится.</p>
+<h3>Проверка на 511 × 511</h3>
+<p>Здесь m = 256. Получаем <b>65 536 единиц</b> и <b>65 025 пустот</b> внутри ромба. Из 130 561 места образуются 65 280 пар и одна центральная пустота. Сумма единиц положительна и чётна, итоговый бит равен 0.</p>
+<p>Мы задали эту шахматку сами. В <a href="../five-phases/#large">реальном снимке маятника</a> на обеих решётках встречаются и нули, и единицы. Схема показывает геометрию и чётность. Для определения хода во времени нужно знать правило движения.</p>
+</section>
+<footer><a href="#comparison">К двум ромбам ↑</a><a href="../diamond-xor/">Два треугольника и XOR →</a></footer>
+</main>
+<script src="center.js"></script>
+</body>
+</html>

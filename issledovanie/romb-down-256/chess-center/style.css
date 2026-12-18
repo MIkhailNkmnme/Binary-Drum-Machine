@@ -1,0 +1,62 @@
+:root{color-scheme:dark;--bg:#08141e;--fg:#e7f2f8;--green:#7ce0d3;--gold:#ffce7b;--line:#294555;--soft:#abc3cf}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:18px/1.55 system-ui,sans-serif;margin:0}
+main{width:min(1160px,92vw);margin:auto}
+nav,footer,.key,.keys,.meta,.options label{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px;justify-content:space-between}
+nav,footer{padding:18px 0;border-bottom:1px solid var(--line)}
+a,nav,.tag,figcaption,strong,.key,.controls,.read,.math{font:600 16px/1.5 Consolas,monospace}
+a,.tag,.read{color:var(--green);text-underline-offset:4px}
+a:hover,strong,b,.math,#result{color:var(--gold)}
+header{padding:36px 0 26px}
+h1,h2,h3{line-height:1.12;letter-spacing:-.035em;text-wrap:balance;margin:10px 0 18px}
+h1{font-size:clamp(36px,5vw,60px)}
+h2{font-size:clamp(28px,3.4vw,42px)}
+h3{font-size:26px;margin-top:34px}
+p{color:#c3d5df;max-width:87ch;margin:14px 0}
+.intro{font-size:clamp(17px,2vw,21px);max-width:90ch;margin-bottom:0}
+#comparison,.stage{background:#061019}
+#comparison{border-block:1px solid var(--line);padding-top:24px}
+.compare,.lab{display:grid;grid-template-columns:1fr 1fr}
+figure{text-align:center;margin:0;min-width:0}
+figure+figure{border-left:1px solid var(--line)}
+figure h2{font-size:clamp(21px,2.1vw,26px);margin:0 0 8px}
+canvas{display:block;margin:auto;max-width:100%;height:auto}
+figcaption,.help,.key,#pairs{color:var(--soft)}
+strong{display:block;margin-top:4px;font-size:19px}
+.key{justify-content:center;margin:22px auto 0;padding:15px;border-top:1px solid var(--line)}
+.key i{display:inline-grid;place-items:center;background:var(--green);font-style:normal;color:var(--bg);width:26px;height:26px}
+.key .zero{background:#b6a0fb}
+.key .void{background:#132c3c;color:var(--soft);border:1px solid #456478}
+.note{margin:22px auto 40px;max-width:77ch}
+#experiment,#proof{border-block-start:1px solid var(--line);padding:38px 0;scroll-margin-top:10px}
+.lab{grid-template-columns:minmax(0,1fr) minmax(380px,41%);gap:3%;margin-top:24px}
+.stage{align-self:start;padding:16px 0 0}
+#viewport{overflow:auto;max-height:560px}
+#viewport.dense #board{max-width:none}
+.lab>*{min-width:0}
+#detail:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:12px;border-top:1px solid var(--line)}
+#detail p{flex:1 0 130px;font:14px/1.5 Consolas,monospace;margin:0}
+.read{text-align:center;min-height:42px;padding:10px 4px;font-size:14px}
+#board{cursor:crosshair;touch-action:manipulation;image-rendering:pixelated}
+#board:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.controls{--gz-w:120px;--gz-h:24px;--gz-n:12px;--gz-bg:#122432;--c:var(--green);align-self:center}
+.keys{justify-content:flex-start;gap:6px}
+.gz-hx{width:var(--gz-w);justify-content:center;font-size:15px}
+.gz-hx:disabled{opacity:.45;cursor:default}
+.gz-hx.gz-on{color:var(--green)}
+.gz-hx:active::before{background:#04060b}
+.meta{color:var(--gold);gap:10px}
+input,select{font:inherit;color:var(--fg);accent-color:var(--green);background:#142731;border:1px solid #476275;padding:3px 8px}
+#size{width:82px}
+#slide{width:100%;margin:16px 0}
+.options{margin:20px 0}
+.options label{margin:7px 0;gap:6px}
+select{width:163px}
+.help{font-size:14px;font-weight:400}
+.report{border-top:1px solid var(--line);padding-top:16px}
+#result{font-size:20px;margin:6px 0}
+#explain{color:var(--green);margin:8px 0 0}
+.hint,.math{border-left:2px solid var(--gold);padding:8px 20px;margin:24px 0}
+footer{border-top:1px solid var(--line);padding-bottom:32px}
+@media(max-width:880px){.lab{display:flex;flex-direction:column;gap:20px}.controls,.stage{width:100%}.stage{padding-top:12px}.controls{max-width:570px}#board{max-width:min(100%,55vh)}}
+@media(max-width:600px){.compare{grid-template-columns:1fr;gap:24px}figure+figure{border-left:0;border-top:1px solid var(--line);padding-top:24px}.key{align-items:flex-start;flex-direction:column}.key,nav a,.tag,.controls,.math{font-size:14px}body{font-size:16px}.math{padding:8px}.keys{justify-content:center}header{padding:24px 0}.options label{gap:2px}select{max-width:53%}}
