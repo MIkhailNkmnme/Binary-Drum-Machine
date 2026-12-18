@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="466" viewBox="0 0 1140 466">
+<title>Три наружных треугольника у верхней единицы</title>
+<defs>
+<pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse">
+<rect width="10" height="10" fill="#4c381f"/><path d="M-1 1L1 -1M0 10L10 0M9 11L11 9" stroke="#976736" stroke-width="2"/>
+</pattern>
+<g id="top"><rect x="-66" y="-66" width="132" height="132" fill="#7be3d6"/>
+<path d="M-66 -66L66 66M-66 66L66 -66" stroke="#0a2634" stroke-width="3"/></g>
+<path id="dia" d="M0 0L-66 -66L0 -132L66 -66Z" fill="#7be3d6" stroke="#08141e" stroke-width="3"/>
+</defs>
+<rect width="1140" height="466" fill="#08141e"/>
+<g font-family="Segoe UI,Arial,sans-serif" font-weight="600" text-anchor="middle" fill="#e6f3f7">
+<path d="M380 28V437M760 28V437" stroke="#254451"/>
+<g font-size="24"><text x="190" y="43">Верхняя клетка</text><text x="570" y="43">Три внешние половины</text><text x="950" y="43">После XOR</text></g>
+<g transform="translate(190 212)">
+<rect x="-66" y="-66" width="132" height="132" fill="#7be3d6"/>
+<path fill="#1a3d50" stroke="#456574" d="M-66 68H66V143H-66Z"/>
+<g font-size="36"><text y="12" fill="#08141e">1</text><text y="119">0</text></g>
+<g font-size="28" fill="#ffcf80"><text y="-91">∅</text><text x="-107" y="10">∅</text><text x="107" y="10">∅</text></g>
+</g>
+<g transform="translate(570 212)" font-size="26">
+<path fill="url(#hatch)" stroke="#ffcf80" stroke-width="2" d="M-66 -66L0 -132L66 -66ZM66 -66L132 0L66 66ZM-66 -66L-132 0L-66 66Z"/>
+<path d="M-66 66H66L0 132Z" fill="#1a3d50" stroke="#557489" stroke-width="2"/>
+<use href="#top"/>
+<g fill="#08141e"><text y="-33">1</text><text x="-42" y="9">1</text><text x="42" y="9">1</text><text y="52">1</text></g>
+<g fill="#ffda91"><text y="-81">∅</text><text x="-89" y="9">∅</text><text x="89" y="9">∅</text></g>
+<text y="103">0</text>
+</g>
+<g transform="translate(950 212)">
+<use href="#dia"/><use href="#dia" transform="rotate(90)"/><use href="#dia" transform="rotate(180)"/><use href="#dia" transform="rotate(270)"/>
+<g font-size="32" fill="#08141e"><text y="-55">1</text><text x="-66" y="11">1</text><text x="66" y="11">1</text><text y="77">1</text></g>
+</g>
+<g font-size="19" fill="#bbced9"><text x="190" y="401">Сверху и по бокам пусто.</text><text x="190" y="430">Под единицей стоит ноль.</text>
+<text x="570" y="401" fill="#ffcf80">Штриховкой отмечена пустота</text><text x="570" y="430" fill="#ffcf80">за границей исходной фигуры.</text>
+<text x="950" y="401">Сверху и по бокам 1 + ∅ = 1</text><text x="950" y="430">Снизу 1 + 0 = 1</text></g>
+</g>
+</svg>
