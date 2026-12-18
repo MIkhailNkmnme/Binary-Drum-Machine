@@ -36,7 +36,12 @@
 #romb-stack-tools #romb-stack-all {margin:0;width:94px;white-space:nowrap}
 #romb-stack-tools #romb-stack-all:active::before {inset:3px}
 @media (hover:hover) {
-  #romb-board[data-romb-stack] .romb-group-panel button.romb-stack-pin {visibility:visible}
+  /* Вся группа находится выше кнопок строк, включая «Все поля». */
+  #romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow]) {z-index:8}
+  #romb-board[data-romb-stack] .romb-draft-controls .romb-control-group[data-romb-stack-open] {z-index:44}
+  #romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow]) .romb-control-group:not(:hover,[data-romb-stack-open],:has(:focus-visible, [open])) > .romb-group-panel {
+    visibility:hidden;
+  }
 }
 @media (max-width:700px) {
   .romb-stack-tools {left:4px;width:102px;max-height:calc(var(--stack-row)/2 - 14px)}

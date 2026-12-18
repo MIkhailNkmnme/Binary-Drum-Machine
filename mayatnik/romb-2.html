@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=001"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.599</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.600</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -53,7 +53,7 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=103"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=600"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=103"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
@@ -87,13 +87,13 @@
   <script defer src="rhomb-ink-lab.js?v=589"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=599"></script>
-  <link rel="stylesheet" href="rhomb-field-stack.css?v=598">
+  <link rel="stylesheet" href="rhomb-field-stack.css?v=600">
   <link rel="stylesheet" href="rhomb-manual-film.css?v=597">
   <script defer src="rhomb-manual-film.js?v=597"></script>
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
-  <script defer src="rhomb-field-stack.js?v=599"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=599"></script>
+  <script defer src="rhomb-field-stack.js?v=600"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=600"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -386,9 +386,6 @@
         position:absolute !important;top:100%;left:0;width:120px;max-height:calc(100dvh - 100px)
       }
       #romb-board[data-romb-stack] .romb-draft-controls .romb-control-group:is(:hover,:has(:focus-visible, [open])) {z-index:45}
-      #romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow]) .romb-control-group:not(:hover,:has(:focus-visible, [open])) > .romb-group-panel {
-        visibility:hidden;
-      }
     }
     #romb-variant-dialog {
       box-sizing: border-box; width: calc(100% - 24px); height: calc(100% - 24px);
@@ -3093,7 +3090,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.599</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.600</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

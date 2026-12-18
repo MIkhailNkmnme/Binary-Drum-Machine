@@ -286,7 +286,6 @@ window.RhombFieldStack=(()=>{
           pins.set(key,{caption:caption || node.getAttribute("aria-label") || "",node});
         }
       }
-      for (const pin of pins.values()) for (const node of pin.group || [pin.node]) node.classList.add("romb-stack-pin");
     }
     function renderTools() {
       strip.hidden=!rows.length;
@@ -390,7 +389,7 @@ window.RhombFieldStack=(()=>{
       board.style.setProperty("--live-slot",live);
       if (count===1) {
         camera.fit();
-        document.querySelectorAll(".romb-stack-pin").forEach(b=>b.classList.remove("romb-stack-pin"));
+        board.querySelectorAll("[data-romb-stack-open]").forEach(group=>group.removeAttribute("data-romb-stack-open"));
         pins.clear();
       }
       renderTools();
@@ -458,7 +457,7 @@ window.RhombFieldStack=(()=>{
       pane.tabIndex=-1;
       pane.dataset.rombStackPane="";
       pane.onload=()=>openRow(row);
-      pane.src="romb-2.html?player=stack&v=599";
+      pane.src="romb-2.html?player=stack&v=600";
       tile.append(pane,mark);
       row.remove=removeButton(tile,row);
       stack.append(tile);

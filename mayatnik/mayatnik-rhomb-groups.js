@@ -84,8 +84,20 @@
       save();
     }
 
-    function toggle(entry) {
+    function toggle(entry, closeOnly = false) {
       const {id, body} = entry;
+      // В сравнении наведение даёт временный просмотр. Щелчок оставляет
+      // всю панель открытой без изменения раскладки остальных групп.
+      if (grid?.closest("#romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow])") &&
+          matchMedia("(hover:hover)").matches) {
+        if (closeOnly || entry.group.hasAttribute("data-romb-stack-open")) {
+          entry.group.removeAttribute("data-romb-stack-open");
+        } else {
+          for (const {group} of entries) group.removeAttribute("data-romb-stack-open");
+          entry.group.setAttribute("data-romb-stack-open", "");
+          if (!body.hidden) return;
+        }
+      }
       if (body.hidden && entry.group.dataset.rombExclusive === "true") {
         active = id;
         for (const other of entries) {
@@ -167,7 +179,7 @@
         if (event.key !== "Escape" || event.defaultPrevented || body.hidden ||
             event.target.closest(".romb-route-picker[open]")) return;
         event.preventDefault();
-        toggle(entry);
+        toggle(entry, true);
         view.head.focus({preventScroll: true});
       });
       if (tabGrid) return entry;
