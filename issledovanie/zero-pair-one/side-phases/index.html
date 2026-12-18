@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>СтороныЧерёд · кадры 0–32 и фазы · Зеркалиус</title>
+<link rel="stylesheet" href="../study.css">
+<link rel="stylesheet" href="atlas.css">
+<script defer src="atlas.js"></script>
+</head>
+<body><main>
+<nav><a href="../../Zerkalius-issledovanie.html#side-phases">← Исследования</a><a href="../square-26/pair/">КвадроКольцо ↗</a></nav>
+<header><div class="kicker">Ромбовый Маятник · N = 128 · XOR · 18 декабря 2026</div>
+<h1>СтороныЧерёд <em>по фазам</em></h1>
+<p class="lead">Выберите кадр и ромб. Ниже появятся фазы выбранного рисунка. Для всей сборки нажмите «Пять».</p></header>
+<section class="viewer" aria-label="Рисунки по кадрам">
+<div class="tools">
+<div class="switch"><button id="prev" aria-label="Предыдущий кадр">←</button><strong id="number">Кадр 11</strong><button id="next" aria-label="Следующий кадр">→</button></div>
+<input type="range" id="seek" min="0" max="32" value="11" aria-label="Номер кадра">
+<div class="switch"><button data-go="0">0</button><button data-go="11">11</button><button data-go="32">32</button><button id="play">Пуск</button></div>
+</div>
+<div id="rail" aria-label="Лента всех 33 кадров"></div>
+<div id="desk">
+<div id="source">
+<div class="caption"><strong id="subject">Пять · кадры 7–11</strong><a id="open" href="../../../mayatnik/romb-2.html?v=615">В Маятник ↗</a></div>
+<div id="picture"><img id="poster" src="preview.png" alt="Кадр 11, вся сборка из двадцати ромбов" width="1048" height="505">
+<canvas id="art" hidden aria-label="Выбранный рисунок" tabindex="0" role="button" title="Увеличить рисунок"></canvas>
+<span id="blank" hidden>Кадр 0 · поле пусто</span></div>
+<div class="caption"><span id="stats" role="status">Загружаю данные…</span><div class="switch"><button id="large">Увеличить</button><button id="png">PNG</button></div></div>
+</div>
+<aside>
+<button id="full" aria-pressed="true">Пять · вся сборка</button>
+<div class="rowhead"><span>Кадр</span><span>Ромбы по отдельности</span></div>
+<div id="pieces"></div>
+</aside></div>
+</section>
+<section id="selection" aria-label="Разбиение на фазы">
+<div class="tools"><h2 id="phaseTitle">Фазы</h2><div class="switch"><button data-factor="2">2 × 2 · 4 фазы</button><button data-factor="4" aria-pressed="true">4 × 4 · 16 фаз</button></div></div>
+<div class="caption"><span id="note">Нажмите на любую фазу, чтобы увеличить её.</span><a id="permalink" href="?t=11">Ссылка на выбор</a></div>
+<div id="phases"></div>
+</section>
+<article>
+<h2>Как читать разбиение</h2>
+<p>На каждом ходе «СтороныЧерёд» строит четыре ромба. В «Пять» остаются текущий кадр и до четырёх предыдущих. На ходе 6 первая четвёрка уступает место шестой. Номер на кнопке обозначает место ромба, номер слева от ряда указывает кадр, из которого он взят.</p>
+<p>В общей сборке действуют положения, движение и наложение XOR из ссылки. Поле <strong>1 048 × 505</strong> включает весь путь ромба № 8. Фазы берутся от левого верхнего угла этого поля после наложения. У отдельного ромба свой отсчёт от угла квадрата <strong>127 × 127</strong>, до наложения на соседей.</p>
+<p>В сетке 2 × 2 берём каждую вторую строку и колонку, в сетке 4 × 4 — каждую четвёртую. Координаты под фазой показывают сдвиг по горизонтали и вертикали от нуля. Порядок вложенный, как в Маятнике. Каждая из четырёх фаз первого уровня даёт четыре фазы второго. Цвета пересчитаны для каждой выборки. Неполные края остаются прозрачными.</p>
+</article>
+<footer><div><a href="scene.json">Сцена</a><a href="index.json">Координаты и числа битов</a><a href="preview.png">Сборка 11 · PNG</a></div>
+<div><a href="build.cjs">Расчёт</a><a href="../square-26/build.cjs">Подключение Маятника</a></div></footer>
+</main>
+<dialog id="zoom"><div class="tools"><strong id="zoomTitle"></strong><div class="switch"><button id="zoomPng">PNG</button><button id="close">Закрыть ×</button></div></div><canvas id="zoomArt"></canvas></dialog>
+</body></html>

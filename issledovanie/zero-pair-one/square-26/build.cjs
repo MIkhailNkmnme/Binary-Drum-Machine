@@ -9,7 +9,7 @@ function moduleAt(file){
   new Function("module","exports","require",source(file))(m,m.exports,createRequire(path.join(root,file)));
   return m.exports;
 }
-function createModel(){
+function createModel(input=scene, initialize=null){
   const local=createRequire(path.join(runtime,"package.json"));
   const {JSDOM,VirtualConsole}=local("jsdom"), {createCanvas,ImageData,Path2D}=local("@napi-rs/canvas");
   const html=source("mayatnik/romb-2.html");
@@ -31,7 +31,7 @@ function createModel(){
     new Function("window",source("mayatnik/mayatnik-"+name+".js"))(window);
   const cssColors=Object.fromEntries(Array.from(html.matchAll(/(--romb-[\w-]+):\s*(#[0-9a-f]{6})/gi),([,key,value])=>[key,value]));
   const noop=()=>{};
-  const scope={cancelStroke:noop,RhombTransport:window.RhombTransport,window,document,ImageData,Path2D,URLSearchParams,URL,scene,matchMedia:()=>({matches:false,addEventListener:noop}),
+  const scope={cancelStroke:noop,RhombTransport:window.RhombTransport,window,document,ImageData,Path2D,URLSearchParams,URL,scene:input,matchMedia:()=>({matches:false,addEventListener:noop}),
     MAYATNIK:moduleAt("mayatnik/mayatnik-core.js"),MayatnikEdgeFlow:moduleAt("mayatnik/mayatnik-edge-flow.js"),
     location:window.location,localStorage:window.localStorage,sessionStorage:window.sessionStorage,
     getComputedStyle:element=>({getPropertyValue:name=>element.style.getPropertyValue(name)||cssColors[name]||""}),
@@ -49,6 +49,7 @@ function createModel(){
     checkpointLimit=0;
     syncPalette(getComputedStyle(root));
 
+    ${initialize ? "return ("+initialize.toString()+")();" : ""}
     return target=>{
     while(frame<target)advancePass();
     const layout=freeSidePlacement(sideAssemblySources(),scene.settings.freeSidePositions,true);
