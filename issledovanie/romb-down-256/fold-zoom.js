@@ -1,6 +1,6 @@
 // Keep the exported canvas at its original resolution. Only the visible
 // cells need a text overlay, even at 48 CSS pixels per cell.
-function foldZoom(plane,wrap,picture,nav,read,background,getGuides) {
+function foldZoom(plane,wrap,picture,nav,read,background,getGuides,slide,positionStrip) {
   const tools=document.createElement('div');
   tools.className='fold-zoom choices';
   tools.innerHTML=`<button id="foldLess" aria-label="Отдалить">−</button>
@@ -50,6 +50,7 @@ function foldZoom(plane,wrap,picture,nav,read,background,getGuides) {
     $('foldHome').textContent=unit===fit?'Вписать':'Вписать · '+Math.round(unit*100)+'%';
     $('foldLess').disabled=unit===fit;
     $('foldMore').disabled=unit>=48;
+    if(plane.classList.contains("with-strip"))positionStrip();
     digits();
   }
   function zoom(sign,clientX,clientY) {
@@ -62,6 +63,10 @@ function foldZoom(plane,wrap,picture,nav,read,background,getGuides) {
     layout();
   }
   plane.addEventListener('wheel',event=>{
+    const horizontal=event.shiftKey || Math.abs(event.deltaX)>Math.abs(event.deltaY);
+    if(horizontal && !event.ctrlKey && slide(event.deltaX || event.deltaY)){
+      event.preventDefault();return;
+    }
     if(!event.deltaY) return;
     event.preventDefault();
     zoom(-Math.sign(event.deltaY),event.clientX,event.clientY);
@@ -71,7 +76,7 @@ function foldZoom(plane,wrap,picture,nav,read,background,getGuides) {
   $('foldHome').onclick=()=>zoom(0);
   plane.ondblclick=event=>{event.preventDefault();$('twoPlay').click();};
   plane.onpointerdown=event=>{
-    if(event.button!==0 || unit<=fit || !event.isPrimary) return;
+    if(event.button!==0 || (unit<=fit && !plane.classList.contains("with-strip")) || !event.isPrimary) return;
     drag={id:event.pointerId,x:event.clientX,y:event.clientY,dx,dy};
   };
   plane.onpointermove=event=>{
@@ -80,6 +85,9 @@ function foldZoom(plane,wrap,picture,nav,read,background,getGuides) {
     if(!plane.hasPointerCapture(drag.id)) {
       if(Math.abs(mx)+Math.abs(my)<4)return;
       plane.setPointerCapture(drag.id);
+    }
+    if(unit<=fit && slide(-mx)){
+      drag.x=event.clientX;drag.y=event.clientY;return;
     }
     dx=drag.dx+mx;dy=drag.dy+my;
     layout();
@@ -95,5 +103,5 @@ function foldZoom(plane,wrap,picture,nav,read,background,getGuides) {
     unit=reset?fit:Math.max(unit,fit);
     layout();
   }
-  return {resize,digits,reset:()=>zoom(0)};
+  return {resize,digits,get scale(){return unit;},reset:()=>zoom(0)};
 }

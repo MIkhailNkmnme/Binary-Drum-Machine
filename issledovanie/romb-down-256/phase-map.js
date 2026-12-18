@@ -13,7 +13,7 @@ const phaseMapView=(()=>{
     const u=a>>1,v=b>>1;
     const shade=((u*5+v*3)%n+.5)/n;
     const tint=((u*2+v*3)%n+.5)/n-.5;
-    const level=1-.105*depth+.52*(shade-.5);
+    const level=1-.105*Math.min(depth,3)+.52*(shade-.5);
     const channel=(base,offset)=>Math.min(255,Math.max(0,Math.round(base*level+tint*offset)));
     return (0xff000000|channel(blue,45)<<16|channel(g,-24)<<8|channel(r,32))>>>0;
   }
@@ -55,6 +55,7 @@ const phaseMapView=(()=>{
       }
     }
     frame(c,w,h,pixels);
+    return pixels;
   }
   // The two-square and reversible views both store a permutation on each axis.
   function blocks(c,w,h,x,y,mask=null) {
@@ -73,5 +74,5 @@ const phaseMapView=(()=>{
     }
     frame(c,w,h,pixels);
   }
-  return {rings,blocks};
+  return {rings,blocks,color};
 })();

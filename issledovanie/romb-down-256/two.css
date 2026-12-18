@@ -252,3 +252,13 @@ body:has(#twoViewer[open]){overflow:hidden}
 #twoViewer.phase-map #phaseMap{background:var(--mint);color:var(--bg)}
 #twoViewer.phase-map:has(#phaseMap) .fold-picture svg.ring-grid{display:block;stroke:#081019;opacity:1}
 #twoViewer.phase-map .ring-grid path{stroke-width:1px;shape-rendering:geometricPrecision}
+#twoViewer.phase-map.phase-square #ringSummary{display:inline}
+#twoViewer .phase-scroll[hidden]{display:none}
+#twoViewer .phase-scroll{flex-wrap:nowrap;padding:0 4px}
+#twoViewer .phase-scroll button{width:50px;font-size:18px;flex:none}
+#twoViewer .phase-scroll #phaseCenter{width:84px;font-size:13px}
+#phaseScroll{min-width:0;flex:1;accent-color:var(--mint);cursor:ew-resize}
+.fold-plane.with-strip{touch-action:none}
+.with-strip #foldMap{cursor:grab}
+.with-strip:active #foldMap{cursor:grabbing}
+@media(max-width:760px){#twoViewer .phase-scroll button{width:42px}#twoViewer .phase-scroll #phaseCenter{width:66px}}

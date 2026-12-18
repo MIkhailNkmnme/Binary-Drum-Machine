@@ -128,7 +128,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     $('wingMono').title=mono?'Вернуть выбранную палитру':'Обесцветить всю сборку. 0 — чёрный, 1 — белый';
   }
   $('wingMono').onclick=()=>{setMono(!mono);render();};
-  $('wingSave').onclick=()=>save(picture,'square-'+(wingStep==='both'?'4-16':wingStep**2)+(mono?'-bw':violet()?'-violet':'-original'));
+  $('wingSave').onclick=()=>save(picture,'square-'+(wingStep==='both'?'4-16':wingStep**2)+(extension?.strip?.offset?'-x'+extension.strip.offset:'')+(mono?'-bw':violet()?'-violet':'-original'));
   $('foldRepeat').onclick=()=>show('fold-repeat');
   const levels=Math.log2(n);
   for(let i=1;i<=levels;i++) $('extendLevel').add(new Option('Ур. '+i,i));
@@ -143,7 +143,57 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     split.open(repeat()?'square-rings':mode==='fold'?'fold':isDiamond()?(sides?'diamond-rings':'raw'):
       belts?'square-rings':mode==='fold-square'?'square':'raw');
   };
-  const camera=foldZoom(plane,wrap,picture,nav,()=>extension?.data??output,()=>extension?.background,()=>splitting()?split.guides:null);
+  const camera=foldZoom(plane,wrap,picture,nav,()=>extension?.strip?.pixels??extension?.data??output,()=>extension?.background,()=>splitting()?split.guides:null,slide,positionStrip);
+  const scroll=document.createElement('div');
+  scroll.className='choices phase-scroll';
+  scroll.hidden=true;
+  scroll.innerHTML=`
+    <button id="phaseLeft" title="К соседнему уровню слева" aria-label="Предыдущая полоса фаз">←</button>
+    <input id="phaseScroll" type="range" aria-label="Прокрутка боковых фаз" value="0">
+    <button id="phaseRight" title="К соседнему уровню справа" aria-label="Следующая полоса фаз">→</button>
+    <button id="phaseCenter">Центр</button>`;
+  panel.after(scroll);
+  const range=$('phaseScroll'),farLines=borders.cloneNode(false);
+  gridLines.append(farLines);
+  let mapPixels=null;
+  function positionStrip() {
+    const e=extension,s=e?.strip;
+    scroll.hidden=!s;
+    plane.classList.toggle('with-strip',!!s);
+    const shift=s?.offset||0;
+    wrap.querySelector('svg').style.marginLeft=shift?(-100*shift/e.w)+'%':'';
+    borders.setAttribute('transform','translate('+(-shift)+' 0)');
+    farLines.setAttribute('transform',borders.getAttribute('transform'));
+    farLines.setAttribute('d',s?s.lines(camera.scale):'');
+    if(!s)return;
+    range.min=s.min;range.max=s.max;range.value=shift;
+    $('phaseLeft').disabled=shift===s.min;
+    $('phaseRight').disabled=shift===s.max;
+    $('phaseCenter').disabled=shift===0 && !plane.classList.contains('zoomed');
+    const last=s.current();
+    const size=last?Math.ceil(e.core.w/last.step):0;
+    const detail=last?(shift<0?'Слева':'Справа')+' · Фаз '+fmt(Math.min(last.step,e.core.w)**2)+' · '+(size===1?'1 бит':
+      Math.floor(e.core.w/last.step)+'–'+size+' клеток'):'Центр '+e.core.w+' × '+e.core.h+' · по 2 + 8 фаз с каждой стороны';
+    range.setAttribute('aria-valuetext',detail);
+    $('ringSummary').textContent=detail;
+  }
+  function scrollToOffset(value,dir=0) {
+    const s=extension?.strip;
+    if(!s)return;
+    if(dir)s.advance(dir);else s.move(value);
+    s.draw(picture,mapOn()?mapPixels:null);
+    describeRing();positionStrip();camera.digits();
+  }
+  range.oninput=()=>scrollToOffset(+range.value);
+  $('phaseLeft').onclick=()=>scrollToOffset(0,-1);
+  $('phaseRight').onclick=()=>scrollToOffset(0,1);
+  $('phaseCenter').onclick=()=>{camera.reset();scrollToOffset(0);};
+  function slide(dx) {
+    const s=extension?.strip;
+    if(!s)return false;
+    scrollToOffset(s.offset+dx/camera.scale);
+    return true;
+  }
   const mapButton=$('phaseMap');
   let mapRequested=false,mapped=null;
   const mapOn=()=>dialog.classList.contains('phase-map');
@@ -158,7 +208,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     dialog.classList.toggle('phase-map',enabled);
     active('phaseMap',enabled);
     $('twoLines').disabled=enabled;
-    mapped=null;
+    mapped=mapPixels=null;
   }
   mapButton.onclick=()=>{mapRequested=!mapRequested;sync();};
   const rawHint=document.createElement('div');
@@ -218,7 +268,9 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     if(repeat()) {
       const key='repeat/'+wingStep;
       if(extension?.key===key) return extension;
-      return {...phaseSquare(side,4,wingStep),key};
+      const e=phaseSquare(side,4,wingStep);
+      if(wingStep==='both') e.strip=phaseStrip(e);
+      return Object.assign(e,{key});
     }
     if(mode!=='fold-square') return null;
     if(isDiamond()) {
@@ -266,7 +318,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
   function describeRing() {
     outline.removeAttribute('d');
     highlight.hidden=true;
-    $('ringDetail').textContent='Наведите на фрагмент или коснитесь его, чтобы узнать фазу.';
+    $('ringDetail').textContent=extension?.strip?'Тяните вбок до одного бита · Shift + колесо для прокрутки':'Наведите на фрагмент или коснитесь его, чтобы узнать фазу.';
   }
   function inspectTile(x,y) {
     const e=extension;
@@ -279,11 +331,13 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
       outline.setAttribute('d',tile.pathD);
       return true;
     }
-    const tile=e.tiles.find(a=>x>=a.x && x<a.x+a.w && y>=a.y && y<a.y+a.h);
+    const shift=e.strip?.offset||0;
+    x+=shift;
+    const tile=e.strip?.locate(x,y)??e.tiles.find(a=>x>=a.x && x<a.x+a.w && y>=a.y && y<a.y+a.h);
     if(!tile) {describeRing();return false;}
-    $('ringDetail').textContent=(tile.wing?'Весь квадрат · ':e.core?'Пояс · ':'')+tile.step**2+(tile.step===2?' фазы · ':' фаз · ')+tile.path+' · '+tile.w+' × '+tile.h+
+    $('ringDetail').textContent=(tile.wing?'Весь квадрат · ':e.core?'Пояс · ':'')+fmt(tile.wing?Math.min(tile.step,e.core.w)**2:tile.step**2)+(tile.step===2?' фазы · ':tile.wing && tile.step>e.core.w?' фаза · ':' фаз · ')+tile.path+' · '+tile.w+' × '+tile.h+
       ' · шаг '+tile.step+' · начало ('+tile.a+', '+tile.b+')';
-    Object.assign(highlight.style,{left:100*tile.x/e.w+'%',top:100*tile.y/e.h+'%',
+    Object.assign(highlight.style,{left:100*(tile.x-shift)/e.w+'%',top:100*tile.y/e.h+'%',
       width:100*tile.w/e.w+'%',height:100*tile.h/e.h+'%'});
     highlight.hidden=false;
     return true;
@@ -476,6 +530,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     if(extension?.core) {
       const e=extension;
       $('ringSummary').textContent='Центр '+e.core.w+' × '+e.core.h+' · по '+(wingStep==='both'?'2 + 8 фаз':wingStep===2?'2 фазы':'8 фаз')+' с каждой стороны';
+      if(e.strip)positionStrip();
       describeRing();
       dirty=false;return;
     }
@@ -502,7 +557,8 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     if(dirty) plan();
     if(mapOn() && extension?.tiles) {
       if(mapped!==extension) {
-        phaseMapView.rings(picture,extension,side,grid && !repeat());
+        mapPixels=phaseMapView.rings(picture,extension,side,grid && !repeat());
+        if(extension.strip?.offset)extension.strip.draw(picture,mapPixels);
         mapped=extension;
       }
       return;
@@ -522,7 +578,8 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
       const e=extension;
       paintPhaseSquare(e,output,violet(),mono);
       if(picture.width!==e.w || picture.height!==e.h) {picture.width=e.w;picture.height=e.h;}
-      picture.getContext('2d').putImageData(e.image,0,0);
+      if(e.strip)e.strip.draw(picture,null);
+      else picture.getContext('2d').putImageData(e.image,0,0);
     } else paintExpansion();
     if(!splitting())camera.digits();
     $('foldScore').textContent='Оси '+axes((x,y)=>output[y*side+x])+' / '+2*(side-2);
@@ -535,6 +592,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     const previous=extension;
     extension=geometry();
     updateMap(pair);
+    positionStrip();
     if(extension!==previous) {
       borders.removeAttribute('d');
       if(extension?.tiles) {
