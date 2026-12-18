@@ -67,6 +67,7 @@ body:has(#twoViewer[open]){overflow:hidden}
 
 #twoViewer .fold-nav{gap:5px}
 #twoViewer .fold-nav button{width:135px}
+#twoViewer:not(.folding) #foldSwap,
 #twoViewer.folding :is(.two-fields,.two-foot,#twoReset),
 #twoViewer .fold-panel[hidden]{display:none}
 .fold-panel{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:16px;flex:1;min-height:515px}
@@ -75,7 +76,7 @@ body:has(#twoViewer[open]){overflow:hidden}
 .fold-picture canvas,.fold-picture svg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 .fold-picture svg{pointer-events:none;fill:none;stroke:var(--gold);filter:drop-shadow(0 0 1px #051222)}
 .fold-picture path{vector-effect:non-scaling-stroke;stroke-width:1.25px}
-#twoViewer:not(.fold-eight) #foldCross,#twoViewer:has(#twoLines[aria-pressed=false]) .fold-picture svg{display:none}
+#twoViewer:not(.fold-eight):not(.fold-swapped) #foldCross,#twoViewer:has(#twoLines[aria-pressed=false]) .fold-picture svg{display:none}
 .fold-controls{border-left:1px solid var(--line);padding-left:16px;display:flex;flex-direction:column;justify-content:center;gap:8px}
 .fold-label{text-align:center;color:var(--gold)}
 .fold-sources{display:flex;gap:10px;justify-content:center}
@@ -90,6 +91,8 @@ body:has(#twoViewer[open]){overflow:hidden}
 #twoViewer .fold-controls #foldPNG{background:#225b61}
 @media(max-width:760px) and (orientation:portrait){
  #twoViewer .fold-nav{flex-wrap:nowrap;gap:1px}
+ #twoViewer.folding #twoRange{flex:1 1 45%}
+ #twoViewer.folding #foldSwap{order:2}
  #twoViewer .fold-nav button{font-size:12px;padding:0 4px;flex:1;width:auto}
  .fold-panel{display:flex;flex-direction:column;gap:10px;flex:none}
  .fold-plane{height:calc(100vw - 20px)}

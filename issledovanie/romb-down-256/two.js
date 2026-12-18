@@ -23,6 +23,7 @@
       <button id="twoRate" title="Скорость показа">5 снимков/с</button>
       <input id="twoRange" aria-label="Номер снимка" type="range" min="1" max="${shots}">
       <button id="twoReset">Сброс фаз</button>
+      <button id="foldSwap" title="Поменять левый и правый секторы поворотом на 180°. Верх и низ остаются на месте">Лево ↔ Право</button>
       <button id="twoLines" aria-pressed="true">Границы</button>
     </div>
     <div class="two-fields"></div>
@@ -316,7 +317,8 @@
   const assembled=directMode==='fold' || directMode==='fold-square';
   let fitOnce=assembled && params.get('fit')==='1';
   if(assembled && params.get('cut')==='8') $('foldEight').click();
-  if(directMode==='fold-square') $('twoLines').click();
+  if(assembled) fold.configure(params);
+  if(directMode==='fold-square' || (assembled && params.get('lines')==='0')) $('twoLines').click();
   for(const [id,mode] of [['openTwo','two'],['openFold','fold'],['openFoldSquare','fold-square']]) {
     $(id).onclick=()=>{fold.show(mode);open();};
   }

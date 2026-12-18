@@ -55,7 +55,7 @@ function createTriangleFold(dialog,squares,n,put,save) {
   const preview=squares.map((_,i)=>$('foldTurn'+i).querySelector('canvas'));
   const colors=new Uint32Array(total),output=new Uint32Array(side*side);
   const refs=new Int32Array(side*side);
-  let mode='two',eight=false,half=false,flips=0,turns=[0,0],dirty=true;
+  let mode='two',eight=false,half=false,swapped=false,flips=0,turns=[0,0],dirty=true;
   const active=(id,on)=>$(id).setAttribute('aria-pressed',String(on));
 
   // The centre row belongs to the top and the centre column to the left.
@@ -75,6 +75,16 @@ function createTriangleFold(dialog,squares,n,put,save) {
     return (k?n*n:0)+v*(last+1)+u;
   }
   function quarter(x,y) {return y<=m?(x<=m?0:1):(x<=m?3:2);}
+  // The shared diagonals stay with the top and bottom sectors. This
+  // half-turn is its own inverse, so a second swap restores every cell.
+  function swappedSide(x,y) {
+    return swapped && Math.abs(x-m)>Math.abs(y-m);
+  }
+  function sourceAt(x,y) {
+    if(swappedSide(x,y)) {x=2*m-x;y=2*m-y;}
+    const dx=x-m,dy=y-m;
+    return source(quarter(x,y),dx>0?dx-1:-dx,dy>0?dy-1:-dy);
+  }
   // Compare adjacent colours across the two internal axes of the diamond.
   // Only the edges inside the original diamond participate in the search.
   function axes(sample) {
@@ -91,8 +101,7 @@ function createTriangleFold(dialog,squares,n,put,save) {
   }
   function fit() {
     const sample=(x,y)=>{
-      const dx=x-m,dy=y-m;
-      const index=source(quarter(x,y),dx>0?dx-1:-dx,dy>0?dy-1:-dy);
+      const index=sourceAt(x,y);
       const k=Number(index>=n*n),offset=k?index-n*n:index,s=n-k;
       return squares[k].data[rotateIndex(s,offset%s,Math.floor(offset/s),turns[k])];
     };
@@ -115,7 +124,7 @@ function createTriangleFold(dialog,squares,n,put,save) {
     for(let y=0;y<side;y++) for(let x=0;x<side;x++) {
       const dx=x-m,dy=y-m;
       if(Math.abs(dx)+Math.abs(dy)>m) continue;
-      const index=source(quarter(x,y),dx>0?dx-1:-dx,dy>0?dy-1:-dy);
+      const index=sourceAt(x,y);
       if(index<0 || index>=total || used[index]) throw Error('Повтор клетки ромба');
       used[index]=1;unique++;
       refs[y*side+x]=index;
@@ -165,6 +174,8 @@ function createTriangleFold(dialog,squares,n,put,save) {
     panel.hidden=pair;
     dialog.classList.toggle('folding',!pair);
     dialog.classList.toggle('fold-eight',eight);
+    dialog.classList.toggle('fold-swapped',swapped);
+    active('foldSwap',swapped);
     active('foldPair',pair);active('foldDiamond',mode==='fold');active('foldSquare',square);
     active('foldFour',!eight);active('foldEight',eight);
     active('foldMirror',square&&!half);active('foldHalf',square&&half);
@@ -182,6 +193,14 @@ function createTriangleFold(dialog,squares,n,put,save) {
     sync();
     dialog.scrollTop=0;
   }
+  function configure(params) {
+    const angles=params.get('turns'),mask=Number(params.get('flips'));
+    if(/^[0-3]{2}$/.test(angles)) turns=angles.split('').map(Number);
+    if(Number.isInteger(mask) && mask>=0 && mask<16) flips=mask;
+    swapped=params.get('swap')==='1';
+    sync();
+  }
+  $('foldSwap').onclick=()=>{swapped=!swapped;sync();};
   $('foldPair').onclick=()=>show('two');
   $('foldDiamond').onclick=()=>show('fold');
   $('foldSquare').onclick=()=>show('fold-square');
@@ -196,11 +215,11 @@ function createTriangleFold(dialog,squares,n,put,save) {
     const b=picture.getBoundingClientRect();
     const x=Math.floor((e.clientX-b.left)*side/b.width),y=Math.floor((e.clientY-b.top)*side/b.height);
     if(mode==='fold' && Math.abs(x-m)+Math.abs(y-m)>m) return;
-    flip(quarter(x,y));
+    flip(swappedSide(x,y)?quarter(2*m-x,2*m-y):quarter(x,y));
   };
   preview.forEach((_,k)=>$('foldTurn'+k).onclick=()=>{turns[k]=(turns[k]+1)%4;sync();});
-  $('foldReset').onclick=()=>{turns=[0,0];flips=0;eight=half=false;sync();};
-  $('foldPNG').onclick=()=>save(picture,mode+'-'+(eight?8:4)+(mode==='fold-square'?(half?'-180':'-mirror'):'')+'-r'+turns.join('')+'-f'+flips);
+  $('foldReset').onclick=()=>{turns=[0,0];flips=0;eight=half=swapped=false;sync();};
+  $('foldPNG').onclick=()=>save(picture,mode+'-'+(eight?8:4)+(mode==='fold-square'?(half?'-180':'-mirror'):'')+'-r'+turns.join('')+'-f'+flips+(swapped?'-swap':''));
   new ResizeObserver(resize).observe(plane);
-  return {show,render,resize,fit};
+  return {show,render,resize,fit,configure};
 }
