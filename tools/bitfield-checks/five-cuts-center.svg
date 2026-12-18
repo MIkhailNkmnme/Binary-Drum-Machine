@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="480" viewBox="0 0 1120 480" role="img" aria-labelledby="title">
+<title id="title">Один и тот же ромб из пяти битов</title>
+<rect width="100%" height="100%" fill="#08141e"/>
+<g font-family="Segoe UI,Arial,sans-serif" font-weight="600" text-anchor="middle">
+<path d="M560 25V401" stroke="#2d4856"/>
+<text x="280" y="42" font-size="28" fill="#e5f0f7">Центр на четыре квадрата</text>
+<g transform="translate(280 144)">
+<rect x="-50" y="-50" width="100" height="100" fill="#79dfd4"/>
+<path d="M-50 0H50" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-50" y="-50" width="100" height="100" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(180 244)">
+<rect x="-50" y="-50" width="100" height="100" fill="#79dfd4"/>
+<path d="M0 -50V50" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-50" y="-50" width="100" height="100" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(280 244)">
+<rect x="-50" y="-50" width="100" height="100" fill="#ffcc79"/>
+<path d="M0 -50V50M-50 0H50" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-50" y="-50" width="100" height="100" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(380 244)">
+<rect x="-50" y="-50" width="100" height="100" fill="#79dfd4"/>
+<path d="M0 -50V50" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-50" y="-50" width="100" height="100" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(280 344)">
+<rect x="-50" y="-50" width="100" height="100" fill="#79dfd4"/>
+<path d="M-50 0H50" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-50" y="-50" width="100" height="100" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<text x="280" y="74" font-size="19" fill="#a8bfce">5 бит  ·  4 четверти и 8 половин</text>
+<text x="840" y="42" font-size="28" fill="#e5f0f7">Центр по диагоналям</text>
+<g transform="translate(840 144)">
+<rect x="-50" y="-50" width="100" height="100" fill="#79dfd4"/>
+<path d="M-50 0H50" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-50" y="-50" width="100" height="100" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(740 244)">
+<rect x="-50" y="-50" width="100" height="100" fill="#79dfd4"/>
+<path d="M0 -50V50" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-50" y="-50" width="100" height="100" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(840 244)">
+<rect x="-50" y="-50" width="100" height="100" fill="#ffcc79"/>
+<path d="M-50 -50L50 50M-50 50L50 -50" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-50" y="-50" width="100" height="100" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(940 244)">
+<rect x="-50" y="-50" width="100" height="100" fill="#79dfd4"/>
+<path d="M0 -50V50" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-50" y="-50" width="100" height="100" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(840 344)">
+<rect x="-50" y="-50" width="100" height="100" fill="#79dfd4"/>
+<path d="M-50 0H50" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-50" y="-50" width="100" height="100" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<text x="840" y="74" font-size="19" fill="#a8bfce">5 бит  ·  4 четверти и 8 половин</text>
+<path d="M36 417H1084" stroke="#2d4856"/>
+<text x="560" y="456" font-size="20" fill="#c3d7e2">Слева и справа режем вертикально, сверху и снизу — горизонтально.</text>
+</g></svg>

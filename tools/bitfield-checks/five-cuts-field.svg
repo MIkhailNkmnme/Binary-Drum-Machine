@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="616" viewBox="0 0 1120 616" role="img" aria-labelledby="title">
+<title id="title">Квадрат и ромб высотой пять клеток</title>
+<rect width="100%" height="100%" fill="#08141e"/>
+<g font-family="Segoe UI,Arial,sans-serif" font-weight="600" text-anchor="middle">
+<path d="M560 25V537" stroke="#2d4856"/>
+<text x="280" y="42" font-size="28" fill="#e5f0f7">Квадрат 5 × 5</text>
+<g transform="translate(108 139)">
+<rect x="-43" y="-43" width="86" height="86" fill="#aba7f4"/>
+<path d="M-43 -43L43 43" stroke="#0a3341" stroke-width="3"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(194 139)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M-43 0H43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(280 139)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M-43 0H43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(366 139)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M-43 0H43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(452 139)">
+<rect x="-43" y="-43" width="86" height="86" fill="#aba7f4"/>
+<path d="M-43 43L43 -43" stroke="#0a3341" stroke-width="3"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(108 225)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M0 -43V43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(194 225)">
+<rect x="-43" y="-43" width="86" height="86" fill="#aba7f4"/>
+<path d="M-43 -43L43 43" stroke="#0a3341" stroke-width="3"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(280 225)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M-43 0H43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(366 225)">
+<rect x="-43" y="-43" width="86" height="86" fill="#aba7f4"/>
+<path d="M-43 43L43 -43" stroke="#0a3341" stroke-width="3"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(452 225)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M0 -43V43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(108 311)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M0 -43V43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(194 311)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M0 -43V43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(280 311)">
+<rect x="-43" y="-43" width="86" height="86" fill="#ffcc79"/>
+<path d="M-43 -43L43 43M-43 43L43 -43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(366 311)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M0 -43V43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(452 311)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M0 -43V43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(108 397)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M0 -43V43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(194 397)">
+<rect x="-43" y="-43" width="86" height="86" fill="#aba7f4"/>
+<path d="M-43 43L43 -43" stroke="#0a3341" stroke-width="3"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(280 397)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M-43 0H43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(366 397)">
+<rect x="-43" y="-43" width="86" height="86" fill="#aba7f4"/>
+<path d="M-43 -43L43 43" stroke="#0a3341" stroke-width="3"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(452 397)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M0 -43V43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(108 483)">
+<rect x="-43" y="-43" width="86" height="86" fill="#aba7f4"/>
+<path d="M-43 43L43 -43" stroke="#0a3341" stroke-width="3"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(194 483)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M-43 0H43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(280 483)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M-43 0H43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(366 483)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M-43 0H43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(452 483)">
+<rect x="-43" y="-43" width="86" height="86" fill="#aba7f4"/>
+<path d="M-43 -43L43 43" stroke="#0a3341" stroke-width="3"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<text x="280" y="74" font-size="19" fill="#a8bfce">25 бит  ·  8 по диагоналям</text>
+<text x="840" y="42" font-size="28" fill="#e5f0f7">Ромб высотой 5</text>
+<g transform="translate(840 139)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M-43 0H43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(754 225)">
+<rect x="-43" y="-43" width="86" height="86" fill="#aba7f4"/>
+<path d="M-43 -43L43 43" stroke="#0a3341" stroke-width="3"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(840 225)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M-43 0H43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(926 225)">
+<rect x="-43" y="-43" width="86" height="86" fill="#aba7f4"/>
+<path d="M-43 43L43 -43" stroke="#0a3341" stroke-width="3"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(668 311)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M0 -43V43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(754 311)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M0 -43V43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(840 311)">
+<rect x="-43" y="-43" width="86" height="86" fill="#ffcc79"/>
+<path d="M-43 -43L43 43M-43 43L43 -43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(926 311)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M0 -43V43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(1012 311)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M0 -43V43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(754 397)">
+<rect x="-43" y="-43" width="86" height="86" fill="#aba7f4"/>
+<path d="M-43 43L43 -43" stroke="#0a3341" stroke-width="3"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(840 397)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M-43 0H43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(926 397)">
+<rect x="-43" y="-43" width="86" height="86" fill="#aba7f4"/>
+<path d="M-43 -43L43 43" stroke="#0a3341" stroke-width="3"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<g transform="translate(840 483)">
+<rect x="-43" y="-43" width="86" height="86" fill="#79dfd4"/>
+<path d="M-43 0H43" stroke="#0a3341" stroke-width="3" fill="none"/>
+<rect x="-43" y="-43" width="86" height="86" stroke="#08141e" stroke-width="6" fill="none"/></g>
+<text x="840" y="74" font-size="19" fill="#a8bfce">13 бит  ·  4 по диагоналям</text>
+<path d="M36 553H1084" stroke="#2d4856"/>
+<text x="560" y="592" font-size="20" fill="#c3d7e2">Вариант с продолжением диагоналей центра. Каждая фиолетовая клетка даёт два треугольника.</text>
+</g></svg>
