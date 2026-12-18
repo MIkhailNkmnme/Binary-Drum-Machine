@@ -1,9 +1,9 @@
 const {chromium}=require("playwright-core");
 const path=require('node:path');
-module.exports=async function run(check){
+module.exports=async function run(check,{scene,...options}={}){
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH});
   try {
-    const page=await browser.newPage({viewport:{width:1560,height:940},reducedMotion:'reduce'});
+    const page=await browser.newPage({viewport:{width:1560,height:940},reducedMotion:'reduce',...options});
     const errors=[];
     page.on('pageerror',e=>{console.log(e.stack);errors.push(e.message)});
     const dest=process.env.ROMB_URL || require("node:url").pathToFileURL(path.resolve("mayatnik/romb-2.html")).href;
@@ -29,9 +29,11 @@ module.exports=async function run(check){
         }
       });
     });
-    await page.goto(dest,{timeout:30000});
+    const hash=scene?'#romb='+Buffer.from(JSON.stringify(scene)).toString('base64url'):'';
+    await page.goto(dest+hash,{timeout:30000});
     await page.waitForSelector("#romb-reduced-zoom",{state:"attached"});
-    await tap("reduced-zoom");await settle();await page.waitForTimeout(200);
+    if (!scene) await tap("reduced-zoom");
+    await settle();await page.waitForTimeout(200);
     await check({page,errors,tap,settle});
   } catch(error) {
     console.error(error);

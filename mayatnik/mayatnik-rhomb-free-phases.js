@@ -2534,10 +2534,16 @@
       if (!positions) positions = initialLayout(snapshot);
       const w = viewport.clientWidth, h = viewport.clientHeight;
       if (!sides && !drag && !pan && (w !== lastWidth || h !== lastHeight)) {
+        if (snapshot.phaseZoom && !overview && lastWidth && lastHeight && w && h) {
+          // Keep the same centre cell and manual scale when the phone rotates.
+          camera[0] += (lastWidth-w)*ratio/(2*pixelsPerCell);
+          camera[1] += (lastHeight-h)*ratio/(2*pixelsPerCell);
+        } else {
+          overview = true;
+          fitPhases(true);
+        }
         lastWidth = w;
         lastHeight = h;
-        overview = true;
-        fitPhases(true);
       }
       if (!w || !h) return;
       if (snapshot.phaseZoom) options.onScale?.();
@@ -3024,6 +3030,7 @@
         camera[axis]=(Math.round(camera[axis]*current)+pixel)/current-pixel/next;
       }
       pixelsPerCell=next;
+      fitRequested=false;
       overview=false;
       schedule();
       return true;
