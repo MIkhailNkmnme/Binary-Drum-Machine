@@ -1,0 +1,14 @@
+{
+  "url": "https://media.1001100.online/pages-media/a9c93aa9877fdbd9119bb09adb2136bca41d1297981d4aa1808637ee8795f4e7/Zerkalius-N512-16-Salut-4K.mov",
+  "bytes": 337867952,
+  "sha256": "a9c93aa9877fdbd9119bb09adb2136bca41d1297981d4aa1808637ee8795f4e7",
+  "codec": "png",
+  "width": 3840,
+  "height": 2160,
+  "frames": 256,
+  "fps": 5,
+  "duration": 51.2,
+  "audio": "pcm_s24le",
+  "channels": 2,
+  "rate": 48000
+}
