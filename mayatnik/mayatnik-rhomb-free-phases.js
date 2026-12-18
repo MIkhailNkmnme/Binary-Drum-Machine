@@ -1,4 +1,4 @@
-/* Shared placement editor for half-scale phases and mirrored sides, v0.040. */
+/* Shared placement editor for half-scale phases and mirrored sides, v0.041. */
 (() => {
   "use strict";
 
@@ -718,6 +718,30 @@
     return constrain;
   }
 
+  // Rotate the occupied boxes as one rigid shape on the cell lattice.
+  // Differencing the two half sizes makes four turns exact even for odd spans.
+  function groupOrigins(boxes,mask) {
+    const left=Math.min(...boxes.map(b=>b[0])), top=Math.min(...boxes.map(b=>b[1]));
+    const right=Math.max(...boxes.map(b=>b[2])), bottom=Math.max(...boxes.map(b=>b[3]));
+    const shift=Math.floor((right-left)/2)-Math.floor((bottom-top)/2);
+    return boxes.map(([x,y,r,b])=>mask===3 ? [left+shift+bottom-b,top-shift+x-left]
+      : mask===1 ? [left+right-r,y] : [x,top+bottom-b]);
+  }
+
+  // Separating axes of an axis-aligned rectangle and a convex piece.
+  function intersectsBox(polygon,left,top,right,bottom) {
+    const axes=[[1,0],[0,1]];
+    polygon.forEach(([x,y],j)=>{
+      const [u,v]=polygon[(j+1)%polygon.length];
+      if (x!==u || y!==v) axes.push([v-y,x-u]);
+    });
+    return axes.every(([dx,dy])=>{
+      const p=polygon.map(([x,y])=>x*dx+y*dy);
+      const a=left*dx, b=right*dx, c=top*dy, d=bottom*dy;
+      return Math.min(...p)<Math.max(a,b)+Math.max(c,d) && Math.max(...p)>Math.min(a,b)+Math.min(c,d);
+    });
+  }
+
   function mount(root, change, options = {}) {
     const viewport = root.querySelector(".romb-free-phase-scroll");
     const surface = viewport.firstElementChild;
@@ -926,13 +950,8 @@
       sides ? [3,"90°","Повернуть на 90° по часовой стрелке"] : [3,"180°","Повернуть на 180°"]
     ].map(([mask,symbol,title]) => {
       const button = diamond(flip,symbol,title,() => {
-        if (!positions || !snapshot) return;
-        remember();
-        const state=orientation[active];
-        orientation[active] = sides && mask===3
-          ? ((state&4) | ((state&1)<<1) | ((state&2)>>1)) ^ 5
-          : state ^ mask;
-        commit();
+        if (!positions || !snapshot || drag || pan || motionDrag || sourceDrag) return;
+        transformPicked(mask);
       });
       button.dataset.phaseTransform = mask;
       return button;
@@ -975,6 +994,7 @@
         if (!snapshot || drag || motionDrag || b >= snapshot.count || button.disabled) return;
         remember();
         links ^= 1 << k;
+        if (picked.size) markPicked([...picked]);
         commit();
       });
       row.append((a+1)+" ↔ "+(b+1),note);
@@ -1145,7 +1165,58 @@
     let pan = null, edgeFrame = 0, zoomAnchor;
     let positions = null, active = 0, snapshot, raster, pending = 0, drag;
 
+    const picked = new Set();
+    const marquee = sides && document.createElement("div");
+    if (sides) {
+      marquee.className="romb-side-marquee";
+      marquee.hidden=true;
+      marquee.setAttribute("aria-hidden","true");
+      surface.append(marquee);
+    }
+    function markPicked(items) {
+      picked.clear();
+      for (const i of items) for (const j of linkedGroup(i)) {
+        if (snapshot.indices.includes(j)) picked.add(j);
+      }
+      for (const [i,handle] of handles.entries()) {
+        handle.toggleAttribute("data-picked",picked.has(i));
+        sideLabels[i].toggleAttribute("data-picked",picked.has(i));
+      }
+    }
+    function choosePicked(index=active) {
+      if (picked.size && !picked.has(index)) index=picked.values().next().value;
+      select(index);
+      schedule();
+    }
+    function transformPicked(mask) {
+      const ids=picked.size ? [...picked] : [active];
+      const origins=ids.length>1 ? groupOrigins(ids.map(i=>tileBox(i,positionAt(i))),mask) : null;
+      const changes=[];
+      for (const [j,i] of ids.entries()) {
+        const state=orientation[i];
+        const next=sides && mask===3 ? ((state&4) | ((state&1)<<1) | ((state&2)>>1)) ^ 5 : state ^ mask;
+        let base=positions[i];
+        if (origins) {
+          // A cut piece keeps the full source's origin, even after reflection.
+          orientation[i]=next;
+          const [x,y]=tileBox(i,[0,0]);
+          orientation[i]=state;
+          const target=[origins[j][0]-x,origins[j][1]-y];
+          base=baseAt(i,target);
+          const offset=sideMotionOffset(motions[i],snapshot.at);
+          if (base.some((v,k)=>v+offset[k]!==target[k])) return;
+        }
+        changes.push({i,next,base});
+      }
+      remember();
+      for (const {i,next,base} of changes) {
+        orientation[i]=next;
+        positions[i]=base;
+      }
+      commit();
+    }
     function select(index) {
+      if (picked.size && !picked.has(index)) markPicked([]);
       if (index !== active) motionControls?.sync?.(motions[index] ?? defaultMotion);
       active = index;
       options.onSelect?.(index%20);
@@ -1168,7 +1239,7 @@
         button.setAttribute("aria-pressed", String(sides && mask===3 ? !!(state&4) || state===3 : (state & mask) === mask));
       }
       for (let i = 0; i < handles.length; i++) {
-        const pressed = String(i === active);
+        const pressed = String(i === active || picked.has(i));
         handles[i].setAttribute("aria-pressed", pressed);
         choices[i]?.setAttribute("aria-pressed", pressed);
       }
@@ -1208,7 +1279,7 @@
       positions = before.map(([x,y],i) => group.has(i) ? [x+delta[0],y+delta[1]] : [x,y]);
     }
     function movingGroup(index) {
-      return together ? new Set(positions.keys()) : linkedGroup(index);
+      return picked.has(index) ? new Set(picked) : together ? new Set(positions.keys()) : linkedGroup(index);
     }
     function chooseMotion(mode) {
       if (!snapshot || !positions || !snapshot.indices.includes(active) || drag || motionDrag) return;
@@ -1304,11 +1375,16 @@
       const visible=snapshot.counts.flatMap((length,age)=>Array.from({length},(_,i)=>4*age+i));
       snapshot.indices=cuts ? visible.concat(visible.map(i=>i+20)) : visible;
       for (let i=0;i<handles.length;i++) handles[i].hidden=!snapshot.indices.includes(i);
+      if (picked.size) {
+        markPicked([...picked].filter(i=>snapshot.indices.includes(i)));
+        if (picked.size && !picked.has(active)) select(picked.values().next().value);
+      }
       if (!snapshot.indices.includes(active)) select(snapshot.indices.includes(active%20) ? active%20 : (visible[0] ?? 0));
     }
     function toggleSplit() {
       if (!snapshot?.count || !positions || drag || sourceDrag || motionDrag) return;
       remember();
+      markPicked([]);
       if (cuts) {
         positions=positions.slice(0,20);
         motions=motions.map((m,i)=>i<20 ? m : null);
@@ -1430,7 +1506,7 @@
       links = previous.links;
       if (sides) { refreshSlots(); ensurePrevious(); }
       motionControls?.sync?.(motions[active] ?? defaultMotion);
-      centre();
+      if (!picked.size) centre();
       commit();
     }
     function fitPhases(recenter) {
@@ -2147,7 +2223,8 @@
       const activeW=right-x,activeH=bottom-y;
       const position = "X " + x + "  Y " + y + " · " + activeW + " × " + activeH + scaleLabel;
       const badge = orientationMarks[orientation[active]];
-      const line = sides ? (badge?.[0] ?? " ")+" X"+String(x).padStart(7)+" Y"+String(y).padStart(7)+" "+activeW+"×"+activeH
+      const line = picked.size ? "Выбрано " + picked.size + " · X " + x + "  Y " + y
+        : sides ? (badge?.[0] ?? " ")+" X"+String(x).padStart(7)+" Y"+String(y).padStart(7)+" "+activeW+"×"+activeH
         : (menu ? "#" : "⠿  #") + (active+1) + " " + coordinates[active] + " · " + position;
       if (sides && info.title!==position) info.title=position;
       if (info.textContent !== line) info.textContent = line;
@@ -2418,6 +2495,16 @@
       handle.addEventListener("pointerdown", event => {
         if (event.button !== 0 || !positions || drag || motionDrag || sourceDrag || hand || pan || !snapshot) return;
         event.preventDefault();
+        if (sides && (event.ctrlKey || event.metaKey)) {
+          event.stopPropagation();
+          const next=new Set(picked.size ? picked : [active]);
+          if (next.has(index)) for (const i of linkedGroup(index)) next.delete(i);
+          else next.add(index);
+          markPicked(next);
+          choosePicked(index);
+          if (picked.size) handles[active].focus({preventScroll:true});
+          return;
+        }
         select(index);
         handle.focus({preventScroll: true});
         handle.setPointerCapture(event.pointerId);
@@ -2499,13 +2586,34 @@
         commit();
       });
     }
+    function sweep(event) {
+      const rect=surface.getBoundingClientRect();
+      const left=Math.min(pan.x,event.clientX)-rect.left, top=Math.min(pan.y,event.clientY)-rect.top;
+      const width=Math.abs(event.clientX-pan.x), height=Math.abs(event.clientY-pan.y);
+      if (!pan.moved && Math.hypot(width,height)<=4) return;
+      pan.moved=true;
+      marquee.hidden=false;
+      Object.assign(marquee.style,{left:left+"px",top:top+"px",width:width+"px",height:height+"px"});
+      const zoom=pixelsPerCell/snapshot.ratio;
+      const [ox,oy]=camera.map(n=>Math.round(n*pixelsPerCell)/snapshot.ratio);
+      const items=new Set(pan.keep);
+      for (const i of snapshot.indices) {
+        const [x,y]=positionAt(i);
+        const polygon=tileShape(i).map(([u,v])=>[(u+x)*zoom-ox,(v+y)*zoom-oy]);
+        if (intersectsBox(polygon,left,top,left+width,top+height)) items.add(i);
+      }
+      markPicked(items);
+      marquee.textContent=String(picked.size);
+    }
     viewport.addEventListener("pointerdown", event => {
-      if (!snapshot || drag || motionDrag || sourceDrag || pan || event.button !== 0) return;
+      if (!snapshot || drag || motionDrag || sourceDrag || pan || (event.button !== 0 && !(sides && event.button===1))) return;
       const action = options.onFieldView && event.target.closest("[data-romb-field-action]");
       if (action?.dataset.rombFieldAction === "play") return;
-      // The side zones can also pan when dragged. Keep an ordinary tap on the button.
-      if (!action) event.preventDefault();
-      pan = {pointer:event.pointerId, x:event.clientX, y:event.clientY, start:camera.slice(), action};
+      // A short click in an outside zone still steps through frames.
+      if (!action || event.button===1) event.preventDefault();
+      const box=sides && event.button===0 && !event.altKey && !hand && !snapshot.playing && !!positions;
+      const keep=box && (event.ctrlKey || event.metaKey) ? [...picked] : [];
+      pan = {pointer:event.pointerId, x:event.clientX, y:event.clientY, start:camera.slice(), action, box, keep, before:[...picked]};
       (action || viewport).setPointerCapture(event.pointerId);
     });
     viewport.addEventListener("pointermove", event => {
@@ -2517,6 +2625,7 @@
         pan.moved = true;
         pan.action.setAttribute("data-field-action-dragged", "");
       }
+      if (pan.box) { sweep(event); return; }
       overview = false;
       const scale = snapshot.ratio / pixelsPerCell;
       camera[0] = pan.start[0] - dx*scale;
@@ -2524,10 +2633,25 @@
       if (sides) limitSideCamera();
       schedule();
     });
-    viewport.addEventListener("lostpointercapture", event => { if (pan?.pointer === event.pointerId) pan = null; });
+    function finishPan(event) {
+      if (pan?.pointer!==event.pointerId) return;
+      const state=pan;
+      pan=null;
+      if (!state.box) return;
+      marquee.hidden=true;
+      if (event.type!=="pointerup") markPicked(state.before);
+      else if (!state.moved) {
+        if (state.action && state.before.length) state.action.setAttribute("data-field-action-dragged","");
+        markPicked(state.keep);
+      }
+      choosePicked();
+      if (picked.size && state.moved) handles[active].focus({preventScroll:true});
+    }
+    for (const type of ["pointerup","pointercancel","lostpointercapture"]) viewport.addEventListener(type,finishPan);
     if (sides) viewport.addEventListener("pointerleave", () => { delete viewport.dataset.scrollSide; });
     viewport.addEventListener("wheel", event => {
       if (!snapshot) return;
+      if (pan?.box) { event.preventDefault(); event.stopPropagation(); return; }
       if (sides) {
         // Leave wheel events inside the frame for the main pixel zoom.
         if (wheelZone(event.clientX,event.clientY) === "inside") return;
@@ -2550,6 +2674,10 @@
       if (edgeFrame) cancelAnimationFrame(edgeFrame);
       edgeFrame = 0;
       const previousDrag = drag;
+      if (sides) {
+        marquee.hidden=true;
+        markPicked([]);
+      }
       drag = null;
       pan = null;
       if (sourceDrag) {
@@ -2675,5 +2803,5 @@
     };
   }
 
-  window.MayatnikRhombFreePhases = {mount, validPositions, diamond, seamMarkers, sideCut};
+  window.MayatnikRhombFreePhases = {mount, validPositions, diamond, seamMarkers, sideCut, groupOrigins};
 })();

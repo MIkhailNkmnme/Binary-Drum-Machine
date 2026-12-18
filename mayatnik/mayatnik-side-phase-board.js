@@ -42,7 +42,7 @@
         <label>Найти <select id="sp-focus" aria-label="Показать один кадр крупно"><option value="">Все</option></select></label>
       </div>
       <div class="sp-stage"><canvas tabindex="0" aria-label="Перетащите фазу или перемещайте её стрелками. Колесо меняет масштаб."></canvas></div>
-      <footer><output id="sp-info"></output><span>Колесо — масштаб · Пустое место — сдвиг поля · Shift — весь ромб</span></footer>`;
+      <footer><output id="sp-info"></output><span>Рамка — выделить · Ctrl — добавить или убрать · Alt — сдвиг поля · Колесо — масштаб</span></footer>`;
     document.body.append(modal);
     const get=id=>modal.querySelector("#sp-"+id);
     const input=get("input"),status=get("status"),info=get("info"),focus=get("focus"),scope=get("scope");
@@ -54,7 +54,7 @@
     let factor=prefs.factor===4?4:2, saved=prefs.layout||{};
     let tiles=[],groups=[],selection=null,hover=null,task=null,drag=null,pinch=null,raf=0;
     let W=0,H=0,ratio=1,scale=1,x0=0,y0=0,layoutKey="";
-    const pointers=new Map(),undo=[],redo=[];
+    const pointers=new Map(),undo=[],redo=[],picked=new Set();
     if(["frame","rhomb","tile"].includes(prefs.scope))scope.value=prefs.scope;
     scope.onchange=()=>save();
     const counts=api.mark.querySelector(".gz-ic")||api.mark.appendChild(document.createElement("span"));
@@ -86,7 +86,7 @@
     const add=button("frames","+ Кадр","Добавить текущий кадр",()=>addCurrent(true));
     button("frames","0–32","Выбрать кадры с 0 по 32",()=>{input.value="0–32";build(factor);});
     button("frames","Очистить","Снять все отметки",()=>{
-      cancel();marked=[];tiles=[];groups=[];selection=hover=drag=null;undo.length=redo.length=0;
+      cancel();marked=[];tiles=[];groups=[];selection=hover=drag=null;picked.clear();undo.length=redo.length=0;
       input.value="";focus.options.length=1;save();say("Введите номера кадров.");draw();input.focus();
     });
     const four=button("frames","4 фазы","Показать все отмеченные кадры с 4 фазами на ромб",()=>build(2));
@@ -94,8 +94,8 @@
     button("frames","Показать","Разложить фазы отмеченных кадров на одном поле",()=>build(factor));
     button("edit","Всё поле","Уместить все фазы в окне",()=>{focus.value="";fit(tiles);});
     button("edit","Масштаб 1:1","Одна клетка на физический пиксель",()=>zoom(1/ratio,W/2,H/2));
-    button("edit","↻ 90°","Повернуть выбранную фазу по часовой стрелке",()=>modify(t=>t.turn=(t.turn+1)%4));
-    button("edit","↔ Зеркало","Отразить выбранную фазу",()=>modify(t=>t.flip=!t.flip));
+    button("edit","↻ 90°","Повернуть выделение по часовой стрелке",()=>modify(3));
+    button("edit","↔ Зеркало","Отразить выделение слева направо",()=>modify(1));
     const back=button("edit","↶ Отмена","Отменить перемещение или поворот",()=>travel(undo,redo));
     const forward=button("edit","↷ Повтор","Повторить изменение",()=>travel(redo,undo));
     button("edit","Разложить","Вернуть фазы на исходные места",()=>{
@@ -131,9 +131,25 @@
       for(const {t,x,y,turn,flip} of step)Object.assign(t,{x,y,turn,flip});
       persist();draw();
     }
-    function modify(action){
+    function modify(mask){
       if(!selection||drag)return;
-      remember([selection]);action(selection);persist();draw();canvas.focus();
+      const list=picked.size ? [...picked] : [selection];
+      const boxes=list.map(t=>{
+        const [w,h]=dimensions(t);
+        return [t.x,t.y,t.x+w,t.y+h];
+      });
+      const origins=window.MayatnikRhombFreePhases.groupOrigins(boxes,mask);
+      remember(list);
+      list.forEach((t,i)=>{
+        [t.x,t.y]=origins[i];
+        if(mask===3)t.turn=(t.turn+1)%4;
+        else {
+          // Painting applies a local flip before the screen rotation.
+          t.turn=(4-t.turn)%4;
+          t.flip=!t.flip;
+        }
+      });
+      persist();draw();canvas.focus();
     }
     async function build(nextFactor){
       cancel();endDrag();pinch=null;pointers.clear();
@@ -159,7 +175,7 @@
           if(!index)say("Расчёт · кадр "+frame+" из "+ids.at(-1));
         });
         if(job.cancelled)return;
-        endDrag();marked=ids;factor=f;input.value=ranges(ids);tiles=[];groups=[];selection=hover=null;
+        endDrag();marked=ids;factor=f;input.value=ranges(ids);tiles=[];groups=[];selection=hover=null;picked.clear();
         undo.length=redo.length=0;focus.options.length=1;
         const sw=Math.max(...parts.map(p=>p.width)),sh=Math.max(...parts.map(p=>p.height));
         const cell=Math.max(sw,sh), gap=Math.max(2,Math.round(cell*.12)), band=Math.max(6,Math.ceil(cell*.52));
@@ -220,12 +236,13 @@
     function paintTile(t){
       const [w,h]=dimensions(t),x=x0+t.x*scale,y=y0+t.y*scale,a=w*scale,b=h*scale;
       if(x>W||y>H||x+a<0||y+b<0)return;
-      const chosen=t===selection||t===hover;
+      const chosen=picked.has(t)||t===selection||t===hover;
       ctx.save();
       ctx.translate(x+a/2,y+b/2);ctx.rotate(t.turn*Math.PI/2);
       ctx.scale(t.flip?-scale:scale,scale);
       ctx.drawImage(t.atlas,t.sx,t.sy,t.w,t.h,-t.w/2,-t.h/2,t.w,t.h);
       ctx.restore();
+      if(picked.has(t)){ctx.fillStyle="#ffda661f";ctx.fillRect(x,y,a,b);}
       ctx.strokeStyle=chosen?"#fff0a5":t.group.color;
       ctx.globalAlpha=chosen?1:.42;ctx.lineWidth=chosen?2:1;
       ctx.strokeRect(x,y,a,b);ctx.globalAlpha=1;
@@ -255,8 +272,14 @@
           ctx.fillStyle="#091924eb";ctx.fillRect(x-1,y-12,ctx.measureText(text).width+4,15);
           ctx.fillStyle=g.color;ctx.fillText(text,x,y);
         }
+        if(drag?.rect){
+          ctx.save();
+          ctx.fillStyle="#64deff22";ctx.strokeStyle="#87e9ff";ctx.lineWidth=1;
+          ctx.fillRect(...drag.rect);ctx.strokeRect(...drag.rect);
+          ctx.restore();
+        }
         const t=hover||selection;
-        info.textContent=(t?"Кадр "+t.group.frame+" · ромб "+(t.group.index+1)+" · фаза "+(t.i+1)+
+        info.textContent=(picked.size?"Выбрано "+picked.size+" · ":"")+(t?"Кадр "+t.group.frame+" · ромб "+(t.group.index+1)+" · фаза "+(t.i+1)+
           " ("+t.dx+", "+t.dy+") · X "+t.x+" · Y "+t.y+" · ":"")+Math.round(scale*ratio*100)+" %";
       });
     }
@@ -273,12 +296,29 @@
       return null;
     }
     function moving(t,shift){
+      if(picked.has(t))return [...picked];
       if(scope.value==="frame")return tiles.filter(p=>p.group.frame===t.group.frame);
       return shift||scope.value==="rhomb"?t.group.tiles:[t];
     }
-    function endDrag(){
+    function endDrag(accept=false){
       if(drag?.moved&&drag.items)persist();
-      drag=null;canvas.style.cursor="grab";
+      if(drag?.box){
+        if(!accept){picked.clear();for(const t of drag.before)picked.add(t);}
+        selection=accept ? picked.values().next().value||null : drag.previous;
+      }
+      drag=null;canvas.style.cursor="grab";draw();
+    }
+    function sweep([x,y]){
+      const [u,v]=drag.p;
+      const left=Math.min(u,x),top=Math.min(v,y),right=Math.max(u,x),bottom=Math.max(v,y);
+      drag.rect=[left,top,right-left,bottom-top];
+      picked.clear();
+      if(drag.add)for(const t of drag.before)picked.add(t);
+      for(const t of tiles){
+        const [w,h]=dimensions(t);
+        const a=x0+t.x*scale,b=y0+t.y*scale;
+        if(a<right&&a+w*scale>left&&b<bottom&&b+h*scale>top)picked.add(t);
+      }
     }
     canvas.addEventListener("pointerdown",e=>{
       if(e.button!==0&&e.button!==1)return;
@@ -290,10 +330,27 @@
         pinch={x:(a+u)/2,y:(b+v)/2,d:Math.max(1,Math.hypot(u-a,v-b)),scale,x0,y0};
         return;
       }
-      const t=e.button===1||e.altKey?null:hit(p);selection=t;hover=null;
-      if(t){tiles.splice(tiles.indexOf(t),1);tiles.push(t);}
-      drag={pointer:e.pointerId,p,x0,y0,items:t?moving(t,e.shiftKey).map(coords):null};
-      canvas.style.cursor="grabbing";draw();
+      const pan=e.button===1||e.altKey,add=e.ctrlKey||e.metaKey;
+      const t=pan?null:hit(p);
+      hover=null;
+      if(t&&add){
+        if(!picked.size&&selection)picked.add(selection);
+        if(picked.has(t))picked.delete(t);else picked.add(t);
+        selection=picked.has(t)?t:picked.values().next().value||null;
+        draw();return;
+      }
+      const box=!pan&&!t;
+      drag={pointer:e.pointerId,p,x0,y0,box,add,previous:selection,before:box?[...picked]:null};
+      if(t){
+        if(!picked.has(t))picked.clear();
+        selection=t;
+        tiles.splice(tiles.indexOf(t),1);tiles.push(t);
+        drag.items=moving(t,e.shiftKey).map(coords);
+      }else if(box){
+        if(!add)picked.clear();
+        selection=null;
+      }
+      canvas.style.cursor=box?"crosshair":"grabbing";draw();
     });
     canvas.addEventListener("pointermove",e=>{
       const p=locate(e);
@@ -310,7 +367,9 @@
       }
       if(e.pointerId!==drag.pointer)return;
       const dx=p[0]-drag.p[0],dy=p[1]-drag.p[1];
-      if(drag.items){
+      if(drag.box){
+        if(drag.rect||Math.hypot(dx,dy)>4)sweep(p);
+      }else if(drag.items){
         const mx=Math.round(dx/scale),my=Math.round(dy/scale);
         if(!drag.moved&&(mx||my)){remember(drag.items.map(c=>c.t));drag.moved=true;}
         for(const {t,x,y} of drag.items){t.x=x+mx;t.y=y+my;}
@@ -320,7 +379,7 @@
     for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,e=>{
       pointers.delete(e.pointerId);
       if(pointers.size<2)pinch=null;
-      if(drag?.pointer===e.pointerId)endDrag();
+      if(drag?.pointer===e.pointerId)endDrag(type==="pointerup");
     });
     canvas.addEventListener("pointerleave",()=>{hover=null;draw();});
     canvas.addEventListener("wheel",e=>{
@@ -341,11 +400,12 @@
         persist();draw();
       }
     });
+    scope.onchange=()=>{picked.clear();draw();};
     focus.onchange=()=>fit(focus.value===""?tiles:tiles.filter(t=>t.group.frame===Number(focus.value)));
     new ResizeObserver(()=>{if(modal.open)size();}).observe(stage);
     modal.onclose=()=>{
       cancel();endDrag();pinch=null;pointers.clear();
-      undo.length=redo.length=0;selection=hover=null;tiles=[];groups=[];
+      undo.length=redo.length=0;selection=hover=null;picked.clear();tiles=[];groups=[];
       ctx.clearRect(0,0,W,H);
     };
     api.mark.addEventListener("click",()=>addCurrent(false));

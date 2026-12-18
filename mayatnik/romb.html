@@ -70,9 +70,9 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=021"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=040"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=041"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
-  <script defer src="mayatnik-side-phase-board.js?v=001"></script>
+  <script defer src="mayatnik-side-phase-board.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
   <script defer src="mayatnik-rhomb-book.js?v=004"></script>
   <script defer src="mayatnik-rhomb-book-controls.js?v=003"></script>
@@ -95,7 +95,7 @@
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
   <script defer src="rhomb-field-stack.js?v=605"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=617"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=618"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2390,6 +2390,18 @@
     }
     #romb-free-sides .romb-side-rhomb-number[data-side-equal] {
       color:#07151e; background:var(--equal-color); font-weight:700;
+    }
+    #romb-free-sides .romb-side-marquee {
+      position:absolute; z-index:8; pointer-events:none; box-sizing:border-box;
+      border:1px solid #87e9ff; background:#64deff22; color:#fff;
+      font:bold 13px/20px monospace; text-indent:5px; text-shadow:0 1px 3px #000;
+    }
+    #romb-free-sides .romb-free-phase-handle[data-picked] svg { opacity:1; }
+    #romb-free-sides .romb-free-phase-handle[data-picked] svg > polygon {
+      stroke:#ffdf77; stroke-width:6px; stroke-dasharray:7 4; fill:#ffda66; fill-opacity:.12;
+    }
+    #romb-free-sides .romb-side-rhomb-number[data-picked] {
+      outline:2px solid #ffdf77; outline-offset:1px;
     }
     #romb-free-sides .romb-side-rhomb-number[data-side-leader] { overflow:visible; }
     #romb-free-sides .romb-side-rhomb-number[data-side-leader]::before,
@@ -4804,7 +4816,7 @@
       </section>
       <section id="romb-side-workbench" aria-label="Достройки из половин ромбов" hidden>
         <div id="romb-free-sides" class="phase-editor" hidden>
-          <div class="romb-free-phase-scroll" tabindex="0" aria-label="Поле конструктора достроек">
+          <div class="romb-free-phase-scroll" tabindex="0" aria-label="Поле конструктора достроек. Потяните за фон для выделения. Alt с протяжкой сдвигает поле.">
             <div class="romb-free-phase-surface">
               <canvas role="img" aria-label="Подвижные зеркальные достройки"></canvas>
             </div>
