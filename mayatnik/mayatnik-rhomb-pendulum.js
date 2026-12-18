@@ -9837,15 +9837,89 @@
     return result;
   }
 
+  // Walk horizontal runs of occupied cells after blending. Both bit values
+  // belong to the shape. A corner contact joins runs on neighbouring rows.
+  function forEachSideColorGroup(raster, bits, W, H, draw) {
+    if (raster.pendingBits?.length !== bits.length) raster.pendingBits = new Int8Array(bits.length);
+    const pending = raster.pendingBits, spans = [];
+    pending.set(bits);
+    let next = 0, first = true;
+    while (next < bits.length) {
+      if (pending[next] < 0) { next++; continue; }
+      const top = Math.floor(next / W);
+      let left = W, right = 0, bottom = top;
+      spans.length = 0;
+      function scan(row, start, end) {
+        const base = row * W;
+        for (let col = start; col < end; col++) {
+          if (pending[base + col] < 0) continue;
+          let a = col;
+          while (a > 0 && pending[base + a - 1] >= 0) a--;
+          while (col < W && pending[base + col] >= 0) col++;
+          pending.fill(-1, base + a, base + col);
+          spans.push(row, a, col);
+          left = Math.min(left, a);
+          right = Math.max(right, col);
+          bottom = Math.max(bottom, row + 1);
+        }
+      }
+      scan(top, next % W, next % W + 1);
+      for (let i = 0; i < spans.length; i += 3) {
+        const row = spans[i], a = Math.max(0, spans[i+1]-1), b = Math.min(W, spans[i+2]+1);
+        if (row > top) scan(row-1, a, b);
+        if (row+1 < H) scan(row+1, a, b);
+      }
+      // Most assembled scenes are one group. Keep the original, full-size
+      // painting path when there are no other runs to mask out.
+      while (next < bits.length && pending[next] < 0) next++;
+      const whole = first && next === bits.length && top === 0 && left === 0 && right === W && bottom === H;
+      draw(left, top, right, bottom, whole ? null : spans);
+      first = false;
+    }
+  }
+
   function paintSideCompositionColors(raster, {bits, W, H, x, y, scale}) {
-    let firstCell = 0;
-    while (firstCell < bits.length && bits[firstCell] < 0) firstCell++;
-    if (firstCell === bits.length) { raster.pixels.fill(0); return; }
-    const first = Math.floor(firstCell / W);
-    let last = bits.length - 1;
-    while (bits[last] < 0) last--;
-    const end = 1 + Math.floor(last / W);
-    const local = {W, H, val:bits, phaseRaster:true};
+    raster.pixels.fill(0);
+    forEachSideColorGroup(raster, bits, W, H, (left, top, right, bottom, spans) => {
+      if (!spans) {
+        const val = paintBitPlanes.get(raster.pixels) === bits ? bits.slice() : bits;
+        paintSideColorRegion(raster, {W,H,val,phaseRaster:true}, x, y, scale);
+        return;
+      }
+      const px = Math.max(0, Math.floor(x + left*scale)), py = Math.max(0, Math.floor(y + top*scale));
+      const width = Math.min(raster.width, Math.ceil(x + right*scale)) - px;
+      const height = Math.min(raster.height, Math.ceil(y + bottom*scale)) - py;
+      if (width <= 0 || height <= 0) return;
+
+      // Bounding boxes can overlap even for disconnected rhombs. Only copy
+      // this group's spans, keeping the original bits intact for phase export.
+      const w = right-left, h = bottom-top;
+      if (raster.groupBits?.length !== w*h) raster.groupBits = new Int8Array(w*h);
+      const val = raster.groupBits.fill(-1);
+      for (let i = 0; i < spans.length; i += 3) {
+        const row = spans[i], a = spans[i+1], b = spans[i+2];
+        val.set(bits.subarray(row*W+a, row*W+b), (row-top)*w+a-left);
+      }
+      // Each call to paintFieldColors clears its target. Render only the
+      // visible rectangle, then composite without erasing previous groups.
+      if (raster.groupImage?.width !== width || raster.groupImage.height !== height) {
+        const image = new ImageData(width, height);
+        raster.groupImage = {width, height, image, pixels:new Uint32Array(image.data.buffer)};
+      }
+      const group = raster.groupImage;
+      paintSideColorRegion(group, {W:w, H:h, val, phaseRaster:true}, x + left*scale-px, y + top*scale-py, scale);
+      for (let row = 0; row < height; row++) {
+        const offset = (py+row)*raster.width+px;
+        for (let col = 0; col < width; col++) {
+          const pixel = group.pixels[row*width+col];
+          if (pixel) raster.pixels[offset+col] = pixel;
+        }
+      }
+    });
+  }
+
+  function paintSideColorRegion(raster, local, x, y, scale) {
+    const {W,H} = local;
     const previous = [options.square, options.markRepeats, rowVisibility, hiddenCheckerBits,
       paintScene.packed, screenDifference];
     try {
@@ -9855,7 +9929,7 @@
       paintScene.packed = screenDifference = null;
       raster.samples ??= createFlatSamples(raster.width, true);
       const bounds = {left:0, top:0, right:W, bottom:H};
-      paintLocalField(local, first, end, paint => {
+      paintLocalField(local, 0, H, paint => {
         paintFieldColors({x,y,bounds}, scale, raster.width, raster.height, paint.marks,
           raster.pixels, raster.samples, paint);
         if (showBitDigits && scale >= digitMinScale && !onlyContourCells())
@@ -14617,7 +14691,7 @@
       });
       sideBlendButtons.set(blend,button);
     }
-    sideRecolorButton = editor.diamond(blendCommands,"Цвет","Раскрасить заново по битам результата",() => {
+    sideRecolorButton = editor.diamond(blendCommands,"Цвет","Раскрасить заново по битам результата отдельно для каждой группы соприкасающихся ромбов",() => {
       sideRecolor = !sideRecolor;
       save();
       redraw();
