@@ -62,5 +62,21 @@ require("./browser.cjs")(async({page,errors,settle})=>{
     await touch(control("zoom-in"));assert.equal(await scale(),1);
     console.log("OK",width,height);
   }
+  for (const [width,height] of [[390,844],[844,390]]) {
+    await page.setViewportSize({width,height});
+    await page.reload({timeout:30000});
+    await page.waitForSelector("#romb-free-phases[data-phase-view]");
+    await touch(menu("depth"));await touch(control("phases-move"));await touch(menu("depth"));
+    await page.waitForTimeout(250);
+    const before=await points();
+    const b=await control("free-phases").locator("canvas").first().boundingBox();
+    await drag(b.x+b.width/2,b.y+b.height/2);
+    const moved=await points();
+    assert.notDeepEqual(moved,before,"drag after collapsing the toolbar");
+    await touch(menu("depth"));await touch(control("phases-move"));await touch(menu("depth"));
+    assert.ok(await view());
+    assert.deepEqual(await points(),moved);
+    console.log("OK drag and exit",width,height);
+  }
   assert.deepEqual(errors,[]);
 },{scene,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3});

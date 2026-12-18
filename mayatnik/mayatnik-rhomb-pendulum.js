@@ -22592,6 +22592,11 @@
           redraw();
         };
         placeDraftControls();
+        // Collapsing a phone menu moves the board without resizing its canvas.
+        // Recut the fixed playback zones so touches reach the phase handles.
+        new ResizeObserver(() => {
+          if (mobileDraft.matches && !zen && compactPhaseView()) redraw();
+        }).observe(overlay);
         mobileDraft.addEventListener("change", placeDraftControls);
       } else fieldBoard.prepend(overlay);
       if (bitCentersButton) mountBitCenterShortcut();
