@@ -372,8 +372,9 @@ async function checkScale(page, dpr) {
                   );
                 }
                 const wave = n >= 127 ? 1 : 0;
-                const cx = n < 64 ? -1 : lattice ? 63 : centered || !paired || wave ? 31 : 32;
-                if (n >= 64) {
+                const cx = n < 64 || lattice ? -1 : centered || !paired || wave ? 31 : 32;
+                if (lattice) check(!f.center, "unexpected lattice centre " + n);
+                if (cx >= 0) {
                   const cy = n < 127 ? n - 64 : n - 127;
                   const i = cy * W + cx;
                   check(
@@ -407,7 +408,10 @@ async function checkScale(page, dpr) {
                         }
                       }
                     } else {
-                      if (b === 1) ones++;
+                      if (b === 1) {
+                        ones++;
+                        if (lattice && y === start) totals[paired ? x % 2 : 0]++;
+                      }
                       if (x === cx) continue;
                       if (y < start) check(b === -1, "ahead of wave");
                       if (lattice || !paired) {
@@ -419,7 +423,7 @@ async function checkScale(page, dpr) {
                   }
                   if (!centered) check(lattice ? ones <= 1 : ones === 1, "column " + x + " frame " + n);
                 }
-                if (centered)
+                if (centered || lattice)
                   check(
                     totals.every((v, k) => f.hits[k] === v),
                     "row hits",

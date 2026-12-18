@@ -56,6 +56,13 @@ for (const layout of [{ lattice: true }, { lattice: false }, { lattice: false, c
     for (let at = 0; at <= 64; at++) {
       assert.deepEqual(SalutField.frame(at, state).val, SalutField.frame(at, ordinary).val);
     }
+    if (layout.lattice) {
+      const apex = SalutField.frame(64, state);
+      const x = (apex.W - 1) / 2;
+      assert.equal(apex.val[x], 1);
+      assert.equal(SalutField.frame(65, state).val[apex.W + x], -1);
+      assert.equal(SalutField.frame(66, state).val[2 * apex.W + x], 0);
+    }
     const a = SalutField.frame(125, state);
     assert.equal(a.rows.length, 5);
     assert.equal(a.launches, 5);

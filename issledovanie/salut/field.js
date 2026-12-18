@@ -105,12 +105,12 @@ window.SalutField = (() => {
     }
     return result;
   }
-  // The apex belongs to the returning wave, even on a row whose middle
-  // would normally be a gap or zero. Do not move a second bit into its lane.
-  function descend(f, state) {
+  // Only the compact layouts carry the apex down the middle.
+  // In the native cone the axis follows the same paths as every column.
+  function descendCompact(f, state) {
     const wave = f.at > period ? 1 : 0;
     const row = f.rows[wave];
-    const x = state.lattice ? N - 1 : N / 2 - 1 + Number(!state.centered && state.duet && !wave);
+    const x = N / 2 - 1 + Number(!state.centered && state.duet && !wave);
     const index = row * f.W + x;
     if (!state.centered) {
       for (let i = x; i < f.val.length; i += f.W) {
@@ -138,7 +138,9 @@ window.SalutField = (() => {
           frames[i] = { W, H, val, rows, hits, at: i };
         }
       }
-      for (let i = N; i < frames.length; i++) descend(frames[i], state);
+      if (!state.lattice) {
+        for (let i = N; i < frames.length; i++) descendCompact(frames[i], state);
+      }
       cache.set(key, frames);
     }
     return cache.get(key);
