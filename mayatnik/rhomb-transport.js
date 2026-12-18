@@ -426,7 +426,21 @@ window.RhombTransport = (() => {
       stepMinus.title = stepMinus.getAttribute("aria-label");
       stepPlus.title = stepPlus.getAttribute("aria-label");
     }
-    brandRight.append(brandDomain, stepCounter, footerSpeed, loopMenu, byId("romb-reset"), frameLabel);
+    brandRight.append(brandDomain, stepCounter, footerSpeed);
+    const handset = byId("romb-handset");
+    if (handset) {
+      // Keep the two frame controls accessible without a hover menu on the transport.
+      footer.classList.add("romb-compact-transport");
+      for (const button of [...loopMenu.children]) {
+        button.className = "gz-hx";
+        const label = document.createElement("span");
+        label.className = "gz-nm";
+        label.textContent = button.id === "romb-adjacent-loop" ? "Туда-сюда" : "Два кадра";
+        button.replaceChildren(label);
+        handset.append(button);
+      }
+    } else brandRight.append(loopMenu);
+    brandRight.append(byId("romb-reset"), frameLabel);
     if (branded) brandLeft.append(mountStrobeShortcuts());
     brandLeft.append(frameControl, brandName);
     brandAnchor.append(brandLeft, playCell, brandRight);
@@ -468,31 +482,63 @@ window.RhombTransport = (() => {
         grip.setAttribute("aria-hidden", "true");
         grip.hidden = frameSlider.disabled;
         targetFrame.append(grip);
-        let drag;
-        targetFrame.addEventListener("pointerdown", event => {
-          if (event.button || drag || frameSlider.disabled) return;
+        // The frame scale in draft two spans the lettering and Play. A tap
+        // still belongs to its original button until horizontal motion starts.
+        const surface = handset ? brandAnchor : targetFrame;
+        let drag, skipClick = false;
+        function engageFrame() {
+          drag.active = true;
+          frameControl.toggleAttribute("data-scrubbing",true);
+          frameSlider.focus({preventScroll:true});
+        }
+        surface.addEventListener("pointerdown", event => {
+          if (event.button || !event.isPrimary || drag) return;
+          skipClick = false;
+          const source = event.target.closest("#romb-brand-target-frame, .romb-brand-label, #romb-play, .romb-wave-row-steps button, #romb-frame-control");
+          if (!source || frameSlider.disabled) return;
           const travel = frameSlider.getBoundingClientRect().width - hubSliderThumbWidth;
           if (travel <= 0) return;
-          event.preventDefault();
-          drag = {id:event.pointerId, x:event.clientX, value:frameSlider.valueAsNumber,
-            scale:(Number(frameSlider.max)-Number(frameSlider.min))/travel};
-          targetFrame.setPointerCapture(event.pointerId);
-          frameSlider.focus({preventScroll:true});
+          drag = {id:event.pointerId, source, x:event.clientX, value:frameSlider.valueAsNumber,
+            scale:(Number(frameSlider.max)-Number(frameSlider.min))/travel, active:false};
+          source.setPointerCapture(event.pointerId);
+          // A tap where the handle crosses Play must still reach Play.
+          if (source === targetFrame && handset && document.elementsFromPoint(event.clientX,event.clientY).includes(play)) return;
+          if (source === targetFrame) {
+            event.preventDefault();
+            engageFrame();
+          }
         });
         const moveFrame = event => {
-          if (event.pointerId !== drag?.id) return;
-          const next = Math.round(drag.value + (event.clientX-drag.x)*drag.scale);
+          if (event.pointerId !== drag?.id || frameSlider.disabled) return;
+          const dx = event.clientX - drag.x;
+          if (!drag.active) {
+            if (Math.abs(dx) < 4) return;
+            engageFrame();
+          }
+          const next = clamp(Math.round(drag.value + dx*drag.scale),Number(frameSlider.min),Number(frameSlider.max));
           if (next === frameSlider.valueAsNumber) return;
           frameSlider.valueAsNumber = next;
           frameSlider.dispatchEvent(new Event("input",{bubbles:true}));
         };
-        targetFrame.addEventListener("pointermove", moveFrame);
-        targetFrame.addEventListener("pointerup", moveFrame);
-        targetFrame.addEventListener("lostpointercapture", event => {
-          if (event.pointerId !== drag?.id) return;
+        surface.addEventListener("pointermove", moveFrame);
+        surface.addEventListener("pointerup", moveFrame);
+        surface.addEventListener("lostpointercapture", event => {
+          if (event.pointerId !== drag?.id || event.target !== drag.source) return;
+          skipClick = drag.active;
           drag = null;
-          frameSlider.dispatchEvent(new Event("change",{bubbles:true}));
+          frameControl.removeAttribute("data-scrubbing");
+          if (skipClick) frameSlider.dispatchEvent(new Event("change",{bubbles:true}));
         });
+        if (handset) surface.addEventListener("click", event => {
+          if (!event.detail) return;
+          if (!skipClick) {
+            if (targetFrame.contains(event.target) && document.elementsFromPoint(event.clientX,event.clientY).includes(play)) play.click();
+            return;
+          }
+          skipClick = false;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        },true);
       }
       brandAnchor.append(targetFrame, actualFrame);
       const ns = "http://www.w3.org/2000/svg";
@@ -517,6 +563,7 @@ window.RhombTransport = (() => {
       }).filter(Boolean);
       let playBounds;
       function frameMarkerHeight(x) {
+        if (handset) return playBounds.labelHeight;
         if (draftTwo) {
           // Lift the pointer continuously over the central Play diamond.
           const distance = Math.abs(x-(playBounds.left+playBounds.right)/2);
@@ -524,6 +571,9 @@ window.RhombTransport = (() => {
         }
         const overPlay = x + 1 > playBounds.left && x - 1 < playBounds.right;
         return playBounds.height * (overPlay ? 2 : 1);
+      }
+      function pointerBase(top) {
+        return handset ? playBounds.bottom : top - (draftTwo ? 0 : 3);
       }
       updateBrandFramePresentation = (x, actualX = x) => {
         const {actual,target} = getFrames();
@@ -544,27 +594,27 @@ window.RhombTransport = (() => {
         const height = frameMarkerHeight(x);
         const markerTop = playBounds.bottom - height, y = markerTop + height / 2;
         marker.style.left = x - 1 + "px";
-        marker.style.top = markerTop + "px";
+        marker.style.top = (handset ? markerTop - height : markerTop) + "px";
         marker.style.height = height + "px";
         const actualHeight = frameMarkerHeight(actualX);
         const actualTop = playBounds.bottom - actualHeight;
+        const targetBase = pointerBase(markerTop), actualBase = pointerBase(actualTop);
         const labelSpacing = draftTwo ? playBounds.labelHeight + 2 : 18;
         let labelLift = 0;
-        if (!actualFrame.hidden && Math.abs(actualTop - markerTop) < labelSpacing) {
+        if (!actualFrame.hidden && Math.abs(actualBase - targetBase) < labelSpacing) {
           const minDistance = draftTwo ? (actualFrame.offsetWidth + targetFrame.offsetWidth) / 2
             : (actualValue.length + targetValue.length) * 4 + 12;
-          if (Math.abs(actualX - x) < minDistance) labelLift = labelSpacing;
+          if (Math.abs(actualX - x) < minDistance) labelLift = labelSpacing + (handset ? height : 0);
         }
-        const tipOffset = draftTwo ? 0 : -3;
         actualMarker.style.left = actualX - 1 + "px";
         actualMarker.style.top = actualTop - labelLift + "px";
         actualMarker.style.height = actualHeight + labelLift + "px";
         targetFrame.style.left = x + "px";
-        targetFrame.style.top = markerTop + tipOffset + "px";
+        targetFrame.style.top = targetBase + "px";
         actualFrame.style.left = actualX + "px";
-        actualFrame.style.top = actualTop + tipOffset - labelLift + "px";
+        actualFrame.style.top = actualBase - labelLift + "px";
         if (draftTwo) {
-          targetFrame.style.setProperty("--romb-stem-height", height + "px");
+          if (!handset) targetFrame.style.setProperty("--romb-stem-height", height + "px");
         } else {
           frameControl.style.setProperty("--brand-thumb-height", height + 8 + "px");
           frameControl.style.setProperty("--brand-thumb-margin", markerTop - playBounds.trackTop - 4 + "px");

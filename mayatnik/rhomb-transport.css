@@ -58,6 +58,20 @@
       /* The shared lettering normally offsets descenders for a vertically centered line. */
       transform:none!important;
     }
+    /* Scale only the pixel lettering, leaving the full frame track and hit area. */
+    .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label svg {
+      shape-rendering:geometricPrecision;
+    }
+    @media (min-width:641px) {
+      .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label svg {
+        width:auto!important; height:10.5px!important;
+      }
+      .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label[data-direction="back"] svg {
+        height:13.5px!important;
+      }
+      .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label { padding-bottom:2px; }
+      .romb-compact-transport #romb-hub-brand-anchor #romb-hub-brand-right .romb-brand-label > span { padding-bottom:3px; }
+    }
     .romb-draft-two #romb-hub-brand-anchor .romb-brand-label::before {
       content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
       background:var(--romb-brand-surface); clip-path:var(--romb-brand-shape);
@@ -143,6 +157,12 @@
     @media (min-width:901px) and (max-width:960px) {
       :is(.romb-draft-two #rhomb-pendulum, #rhomb-pendulum .romb-hub-player) #romb-hub-brand-right > .romb-frame-speed { flex-basis:88px; width:88px; }
     }
+    @media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
+      #rhomb-pendulum .romb-standalone-transport.romb-compact-transport #romb-hub-brand-anchor {
+        grid-template-areas:"name name play site site site" "strobe strobe strobe strobe strobe strobe"
+                            "step speed speed speed speed reset" "info info info info info info";
+      }
+    }
     .romb-draft-mobile .romb-standalone-transport #romb-hub-brand-anchor {
       --romb-mobile-slot:clamp(26px,7.5vw,34px);
       --romb-play-size:clamp(26px,8.2vw,36px);
@@ -156,6 +176,9 @@
         minmax(0,1fr) minmax(34px,.9fr) var(--romb-mobile-slot) var(--romb-mobile-slot) 24px;
       grid-template-areas:"strobe step name play site speed adjacent reset groups";
       border:1px solid #314858; border-radius:5px; background:#0b131cee;
+    }
+    #rhomb-pendulum.romb-draft-mobile .romb-standalone-transport.romb-compact-transport #romb-hub-brand-anchor {
+      grid-template-areas:"strobe step name play site speed speed reset groups";
     }
     .romb-draft-mobile .romb-standalone-transport :is(#romb-hub-brand-left,#romb-hub-brand-right) { display:contents; }
     .romb-draft-mobile .romb-standalone-transport #romb-hub-brand-anchor .romb-brand-label {
@@ -338,10 +361,10 @@
     .romb-strobe-auto-block:has(> button[aria-pressed="false"]) button[aria-pressed="false"] {
       --strobe-face:var(--gz-bg); --strobe-ink:var(--text);
     }
-    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts .romb-transport-diamond, .romb-strobe-frequency.romb-transport-diamond, .romb-strobe-group .romb-strobe-selection .gz-half) {
+    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts:not(.romb-strobe-standard) .romb-transport-diamond, .romb-strobe-frequency.romb-transport-diamond, .romb-strobe-group .romb-strobe-selection .gz-half) {
       color:var(--strobe-ink);
     }
-    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts .romb-transport-diamond, .romb-strobe-frequency.romb-transport-diamond)::after {
+    #rhomb-pendulum[data-romb-strobe-active] :is(.romb-strobe-shortcuts:not(.romb-strobe-standard) .romb-transport-diamond, .romb-strobe-frequency.romb-transport-diamond)::after {
       background:var(--strobe-face);
     }
     #rhomb-pendulum[data-romb-strobe-active] .romb-strobe-group .romb-strobe-selection .gz-half::before {
@@ -516,6 +539,21 @@
       position:absolute; display:block; z-index:2; margin:0; padding:0; min-width:0;
       pointer-events:none; container-type:normal; overflow:visible;
     }
+    /* A disabled step at either endpoint still leaves the track draggable. */
+    .romb-compact-transport #romb-frame-control.romb-brand-frame-scrubber {
+      z-index:0; pointer-events:auto; touch-action:none; cursor:ew-resize;
+    }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label { z-index:1; touch-action:none; }
+    .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-label, #romb-play, .romb-wave-row-steps button):disabled { pointer-events:none; }
+    .romb-compact-transport #romb-hub-brand-anchor :is(#romb-play, .romb-wave-row-steps button) { touch-action:none; }
+    @media (hover:hover) {
+      .romb-compact-transport #romb-hub-brand-anchor:has(:is(.romb-brand-label,#romb-play,.romb-wave-row-steps,#romb-brand-frame-grip,#romb-frame-control):hover) #romb-frame-control {
+        background:rgb(134 177 184 / 12%); box-shadow:0 0 0 1px rgb(134 177 184 / 36%);
+      }
+    }
+    #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-frame-control.romb-brand-frame-scrubber[data-scrubbing] {
+      background:rgb(134 177 184 / 22%); box-shadow:0 0 0 1px #72989e;
+    }
     .romb-draft-two .romb-brand-frame-scrubber::before {
       content:""; position:absolute; pointer-events:none; bottom:0; height:100%;
       left:var(--frame-gap-left,0px); width:var(--frame-gap-width,0px);
@@ -669,6 +707,17 @@
     .romb-draft-two #romb-hub-brand-anchor #romb-speed-value > span {
       position:relative; top:1px; padding-inline:1px; background:#0b141c; pointer-events:auto;
     }
+    .romb-compact-transport #romb-hub-brand-anchor #romb-speed-value { top:100%; }
+    .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value)::before,
+    .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value)::after {
+      clip-path:polygon(50% 0,100% 100%,0 100%);
+    }
+    .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value)::after {
+      top:2px; bottom:1px;
+    }
+    .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) > span {
+      position:absolute; inset:auto auto 1px 50%; transform:translateX(-50%); line-height:14px;
+    }
     .romb-draft-two .romb-speed-unlimited #romb-hub-brand-anchor #romb-speed-value { color:#ff76cd; }
     #romb-frame-target-value[hidden] { display:none; }
     .romb-shared-transport .romb-filled-arrow { font-size:0!important; }
@@ -791,6 +840,42 @@
       }
     }
     .romb-shared-transport .romb-filled-arrow:not(#romb-play) .romb-diamond-outlines { stroke:#77ed91; }
+
+    /* The draft has its own flat palette. Other hosts share this stylesheet. */
+    #romb-hub-watermark.romb-compact-transport {
+      --wave-player-line:#837f98; --wave-player-light:#c1bcd1; --wave-player-surface:#242333;
+      --text:#becbd0; --frame-ink:#b7bda9; --speed-ink:#94baa6;
+    }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label::before { content:none; }
+    .romb-compact-transport .romb-brand-label svg > path { fill:#bac8d0; }
+    .romb-compact-transport #romb-frame-control::before { background:rgb(167 193 184 / 20%); }
+    .romb-compact-transport :is(.romb-frame-progress,.romb-speed-progress) { background:none; }
+    .romb-compact-transport #romb-hub-brand-anchor #romb-brand-target-frame::before { background:currentColor; }
+    .romb-compact-transport #romb-brand-target-frame { color:var(--frame-ink); }
+    .romb-compact-transport #romb-brand-actual-frame { color:var(--speed-ink); }
+    #rhomb-pendulum .romb-compact-transport :is(#romb-brand-frame-marker,#romb-brand-actual-frame-marker) {
+      background:var(--frame-ink); filter:none;
+    }
+    /* Two solid one-pixel stripes, from the tip of the frame triangle upward. */
+    #rhomb-pendulum .romb-compact-transport #romb-brand-frame-marker {
+      z-index:4; box-sizing:border-box; border-left:1px solid #000; background:#fff;
+    }
+    .romb-compact-transport #romb-brand-frame-grip::before {
+      content:""; position:absolute; bottom:100%; left:calc(50% - 1px); width:2px; height:100%;
+    }
+    .romb-compact-transport .romb-strobe-standard { --line:#536a70; --cyan:#a6bcac; }
+    .romb-compact-transport .romb-strobe-standard :is(.romb-strobe-frequency > label, .romb-transport-diamond, .romb-strobe-divider)::after { background:#15232c; }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-wave-row-steps > button { --romb-wing-ink:#89879b; }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-wave-row-steps > button:enabled:is(:hover,:focus-visible) { --romb-wing-ink:#b8b7c6; }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-diamond-count > label { background:#aaa88a; }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-diamond-count:focus-within > label { background:#d3d1b7; }
+    .romb-compact-transport #romb-hub-brand-anchor .romb-diamond-count { --romb-wing-ink:#9c9d85; }
+    .romb-compact-transport #romb-step-size { color:#cecdbb; }
+    .romb-compact-transport #romb-hub-brand-anchor #romb-speed-value { color:var(--speed-ink); }
+    .romb-speed-unlimited .romb-compact-transport #romb-hub-brand-anchor #romb-speed-value { color:#c09eb3; }
+    .romb-compact-transport .romb-frame-speed .value-control { --cyan:var(--speed-ink); --slider-zone-fill:rgb(148 186 166 / 22%); }
+    .romb-compact-transport #romb-reset { --line:#9c7174; --cyan:#cca4a4; color:#bd9292; }
+    .romb-compact-transport #romb-reset .romb-diamond-outlines { stroke:currentColor; }
 
 /* The embedded scene and the wallpaper page have their own menus.
    Leave their content interactive on either side of the fixed player. */

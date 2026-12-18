@@ -52,7 +52,7 @@
     }
   }
 
-  function advance(field, frame, draw) {
+  function advance(field, frame, draw, counts=null) {
     const radius = radiusOf(field);
     if (frame === 0) {
       seed(field, radius);
@@ -84,7 +84,8 @@
         let target = row * pass.W + left - firstColumn;
         for (let col = left; col <= right; col++, index += stride, target++) pass.val[target] = val[index];
       }
-      draw(pass, stamp + 1);
+      pass.counts = counts && new Uint32Array(pass.val.length);
+      draw(pass, stamp + 1, pass.counts);
     }
 
     // A pass may cross an internal seam. Only the outside edges of the whole field clip it.
@@ -101,12 +102,15 @@
         const start = left + ((left - first) & 1);
         let index = rowAddress(W, direction, along, start);
         let source = row * pass.W + start - firstColumn;
-        for (let col = start; col <= right; col += 2, index += 2 * stride, source += 2) val[index] = pass.val[source];
+        for (let col = start; col <= right; col += 2, index += 2 * stride, source += 2) {
+          val[index] = pass.val[source];
+          if (counts) counts[index] += pass.counts[source];
+        }
       }
     }
   }
 
-  function paint(output, field, geometry, palette, separated, visibleParity = -1, hidesCell = null) {
+  function paint(output, field, geometry, palette, separated, visibleParity = -1, hidesCell = null, ink = null) {
     const {width, height, x, y, scale} = geometry;
     const {radius, offset, center, span} = layout(field, separated);
     const fieldCenter = 2 * radius;
@@ -133,7 +137,7 @@
         const sourceRow = fieldCenter + row - dy * gap, sourceColumn = fieldCenter + col - dx * gap;
         const bit = field.val[sourceRow * field.W + sourceColumn];
         if (hidesCell?.(sourceRow, sourceColumn, bit, field)) continue;
-        output[py * width + px] = bit < 0 ? 0xff000000 : palette[bit];
+        output[py * width + px] = bit < 0 ? 0xff000000 : ink ? ink(field,sourceRow * field.W + sourceColumn) : palette[bit];
       }
     }
   }

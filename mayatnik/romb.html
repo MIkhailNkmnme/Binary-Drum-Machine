@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="../_js/hub-romb-grid.css?v=272">
   <script defer src="../_js/hub-romb-grid.js?v=339" data-draft-two></script>
   <script defer src="../_js/hub-button-text.js?v=504"></script>
-  <script defer src="mayatnik-core.js?v=1111"></script>
+  <script defer src="mayatnik-core.js?v=1112"></script>
   <script defer src="mayatnik-edge-flow.js"></script>
   <script defer src="mayatnik-rhomb-four.js?v=2"></script>
   <script defer src="mayatnik-gif.js?v=077"></script>
@@ -48,20 +48,20 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=030"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=031"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=014"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=604"></script>
-  <script defer src="mayatnik-rhomb-zen-layout.js?v=602"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=638"></script>
+  <script defer src="mayatnik-rhomb-zen-layout.js?v=634"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
   <script defer src="mayatnik-rhomb-frame-library.js?v=005"></script>
   <script defer src="mayatnik-rhomb-link-library.js?v=001"></script>
   <script defer src="mayatnik-rhomb-triangle-pair.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-four-pendulums.js?v=006"></script>
+  <script defer src="mayatnik-rhomb-four-pendulums.js?v=007"></script>
   <script defer src="mayatnik-rhomb-video-presets.js?v=027"></script>
   <script defer src="mayatnik-rhomb-preset-previews.js?v=020"></script>
   <script defer src="mayatnik-animatrix-xoroorius.js?v=965"></script>
@@ -81,12 +81,11 @@
   <script defer src="mayatnik-rhomb-phase-table.js?v=002"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-loupe.js?v=003"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
-  <script defer src="mayatnik-rhomb-builder.js?v=21"></script>
+  <script defer src="mayatnik-rhomb-builder.js?v=22"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="rhomb-transport.js?v=1"></script>
-  <script defer src="rhomb-ink-lab.js?v=589"></script>
+  <script defer src="rhomb-transport.js?v=639"></script>
+  <script defer src="rhomb-ink-lab.js?v=633"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=605"></script>
   <link rel="stylesheet" href="rhomb-field-stack.css?v=600">
@@ -94,10 +93,10 @@
   <script defer src="rhomb-manual-film.js?v=597"></script>
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
-  <script defer src="rhomb-field-stack.js?v=605"></script>
+  <script defer src="rhomb-field-stack.js?v=633"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=632"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=644"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -122,33 +121,12 @@
     /* The draft controls and frame transport become visible after mounting. */
     .romb-draft-two #rhomb-pendulum > #romb-controls,
     .romb-draft-two #rhomb-pendulum > #romb-frame-control:not(.romb-shared-transport),
-    .romb-draft-two #rhomb-pendulum > :is(nav, header, details, .legend, #romb-cycle-note),
+    .romb-draft-two #rhomb-pendulum > :is(nav, header, details:not(.romb-search-tab), .legend, #romb-cycle-note),
     .romb-draft-two [data-romb-animatrix], html:not(.romb-draft-two) #romb-side-presets,
     .romb-draft-two .romb-zen-watermark,
     html:not(.romb-draft-two) #romb-wave-controls,
     :is(#romb-reflected-lower-inverse, #romb-middle-row-duplicate, #romb-middle-row-solid)[hidden],
     #romb-wave-status[hidden], #romb-wave-unfold-picker[hidden] { display:none; }
-    html:not(.romb-draft-two) #romb-loupe { display:none; }
-    .romb-field-loupe {
-      position:absolute; z-index:12; box-sizing:content-box; pointer-events:none;
-      padding:0; border:0; outline:1px solid #9ed9eb; background:#0b1620;
-      box-shadow:0 0 0 2px #10212d;
-    }
-    :is(.romb-field-loupe,.romb-loupe-crosshair)[hidden] { display:none!important; }
-    .romb-loupe-crosshair {
-      position:absolute; z-index:13; width:19px; height:19px;
-      transform:translate(-50%,-50%); pointer-events:none;
-    }
-    .romb-loupe-crosshair::before, .romb-loupe-crosshair::after {
-      content:""; position:absolute; background:#fff; box-shadow:0 0 0 1px #050a10;
-    }
-    .romb-loupe-crosshair::before { inset:9px 0; }
-    .romb-loupe-crosshair::after { inset:0 9px; }
-    #romb-field[data-romb-loupe-pointer]:not(:active) { cursor:none!important; }
-    .romb-field-loupe > canvas {
-      display:block; width:100%!important; height:100%!important; min-width:0!important; min-height:0!important;
-      image-rendering:pixelated; pointer-events:none;
-    }
     .romb-draft-two #romb-compare-ring:not([hidden]) {
       --romb-mode-size:32px; position:fixed; z-index:34; font:17px/1 system-ui,sans-serif;
     }
@@ -252,7 +230,7 @@
     }
     .romb-draft-two #romb-zoom-help { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
     html:not(.romb-draft-two) #rhomb-pendulum[data-romb-wave] #romb-side-controls,
-    #rhomb-pendulum[data-romb-wave] #romb-side-controls > :not(#romb-side-library, #romb-side-search, #romb-statistics-edge),
+    #rhomb-pendulum[data-romb-wave] #romb-side-controls > :not(#romb-side-library, #romb-side-search),
     #rhomb-pendulum[data-romb-wave] :is(#romb-overview,
       .romb-library-marks, .romb-library-jump, .romb-cycle-risks, .romb-cycle-values) { display:none; }
     /* Compact monospace editor; the textarea and highlight layer share exact text metrics. */
@@ -380,7 +358,11 @@
     #romb-board > .romb-stack-remove:not([hidden]) {
       top:calc(var(--stack-head,0px) + var(--stack-top) + var(--stack-row)/2);
     }
-    #romb-handset:popover-open {visibility:visible!important;pointer-events:auto}
+    [data-romb-group="manual"] .zgh-head .zgh-title {font-size:10px!important;letter-spacing:0}
+    #romb-handset {display:grid; width:120px; gap:2px; user-select:none}
+    #romb-manual-pad button[data-key-down] {background:#87edff!important}
+    #romb-manual-pad button[data-key-down]::before {inset:2px!important;background:#165f83!important}
+    #romb-manual-pad button[data-key-down] .gz-nm {color:#fff!important}
     #romb-handset button:disabled {pointer-events:none}
     #romb-handset:has(#romb-manual-record[aria-pressed="true"]) #romb-manual-record {color:#ffc269}
     @media (hover:hover) {
@@ -1255,19 +1237,17 @@
     #rhomb-pendulum:has([data-romb-field-action="back"]:is(:hover,:focus-visible)) .romb-brand-label[data-direction="back"],
     #rhomb-pendulum:has([data-romb-field-action="forward"]:is(:hover,:focus-visible)) .romb-brand-label[data-direction="forward"] { filter:brightness(1.4); }
     #rhomb-pendulum:has([data-romb-field-action="play"]:is(:hover,:focus-visible)) #romb-play {
-      filter:brightness(1.65) drop-shadow(0 0 5px #68efff);
+      filter:brightness(1.15);
     }
     #rhomb-pendulum:has([data-romb-field-action="play"]:is(:hover,:focus-visible)) #romb-play :is(.romb-arrow-fill,.romb-pause-mark) {
-      fill:#42fff2;
+      fill:#b2cacf;
     }
     .romb-field-shade {
-      z-index:0; background:#0004; pointer-events:none;
+      z-index:3; background:rgb(116 202 218 / 15%); pointer-events:none;
       mask-image:linear-gradient(#000,#000), var(--romb-field-action-glyph);
       mask-size:100% 100%, var(--romb-field-action-size) var(--romb-field-action-size);
       mask-position:center; mask-repeat:no-repeat; mask-composite:exclude;
     }
-    .romb-field-action:is(:hover,:focus-visible) + .romb-field-shade { background:#0006; }
-    .romb-field-action:active:not([aria-disabled="true"]) + .romb-field-shade { background:#0008; }
     .romb-field-action:focus-visible { outline:1px solid #8deaff; outline-offset:-1px; }
     .romb-field-action[data-romb-field-action="back"] + .romb-field-shade {
       --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M60 12 22 50 60 88 M80 12 42 50 80 88' fill='none' stroke='black' stroke-width='6'/%3E%3C/svg%3E");
@@ -1282,35 +1262,33 @@
       --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M29 16h14v68H29z M57 16h14v68H57z'/%3E%3C/svg%3E");
     }
     .romb-field-action-zone[data-lower-zone] > * { clip-path:var(--romb-side-clip); }
+    .romb-field-action::before {
+      content:""; position:absolute; inset:0; pointer-events:none;
+      clip-path:var(--romb-shade-clip,none);
+    }
+    @media (hover:hover) {
+      .romb-field-action:hover::before,
+      #rhomb-pendulum:has(#romb-play:hover) [data-romb-field-action="play"]::before { background:rgb(0 0 0 / 27%); }
+    }
+    .romb-field-action:focus-visible::before { background:rgb(0 0 0 / 27%); }
+    .romb-field-action:active:not([aria-disabled="true"])::before,
+    #rhomb-pendulum:has(#romb-play:enabled:active) [data-romb-field-action="play"]::before { background:rgb(0 0 0 / 40%); }
     .romb-field-action-zone[data-lower-zone] .romb-field-shade {
-      z-index:1; background:#7194a0;
       -webkit-mask:var(--romb-field-action-glyph) var(--romb-arrow-x) var(--romb-side-icon-y) /
         var(--romb-field-action-size) var(--romb-field-action-size) no-repeat;
       mask:var(--romb-field-action-glyph) var(--romb-arrow-x) var(--romb-side-icon-y) /
         var(--romb-field-action-size) var(--romb-field-action-size) no-repeat;
     }
-    .romb-field-action-zone[data-lower-zone="back"] { --romb-arrow-x:34%; }
-    .romb-field-action-zone[data-lower-zone="forward"] { --romb-arrow-x:66%; }
-    .romb-field-action-zone[data-lower-zone] .romb-field-action:is(:hover,:focus-visible) + .romb-field-shade {
-      background:#9dd9e4;
+    .romb-field-action[data-romb-field-action="play"] {
+      clip-path:polygon(50% 0,100% var(--romb-play-center),50% 100%,0 var(--romb-play-center));
     }
-    .romb-field-action-zone[data-lower-zone] .romb-field-action:active + .romb-field-shade {
-      background:#c0f8ff;
-    }
-    .romb-field-action[data-romb-field-action="play"], .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
+    .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
+      top:calc(var(--romb-zone-top) + var(--romb-zone-height) - var(--romb-play-diameter));
+      height:var(--romb-play-diameter);
       clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
     }
-    .romb-field-action[data-romb-field-action="play"] { z-index:4; }
-    .romb-field-action[data-romb-field-action="play"] + .romb-field-shade { z-index:3; background:rgb(116 202 218 / 23%); }
-    .romb-field-action[data-romb-field-action="play"]:is(:hover,:focus-visible) + .romb-field-shade { background:rgb(116 202 218 / 40%); }
-    @keyframes romb-field-play-blink {
-      0%, 100% { opacity:1; }
-      50% { opacity:.42; }
-    }
-    @media (prefers-reduced-motion:no-preference) {
-      .romb-field-action[data-romb-field-action="play"][aria-pressed="true"] + .romb-field-shade {
-        animation:romb-field-play-blink 1.2s steps(1,end) infinite;
-      }
+    #rhomb-pendulum:has(:is(#romb-play:enabled,[data-romb-field-action="play"][aria-disabled="false"]):active) #romb-play {
+      filter:brightness(1.3);
     }
     .romb-zen #romb-field-actions { display:none; }
     #romb-field-axis { position:fixed; inset:0; width:100vw; height:100dvh; z-index:1; pointer-events:none; }
@@ -1363,10 +1341,38 @@
     #romb-sequence-journal-list {
       font-size:11px; line-height:1.35; overflow-wrap:anywhere;
     }
-    #romb-sequence-journal-list:has(tbody > tr:nth-child(161)) {
-      max-height:calc(161 * (1.35em + 2px)); overflow:auto; scrollbar-width:none;
+    .romb-search-popup body, .romb-search-popup #rhomb-pendulum {
+      display:block; margin:0; padding:0; height:100vh; height:100dvh; overflow:hidden; background:#0b1923; color:#e1f2ec;
     }
-    #romb-sequence-journal-list::-webkit-scrollbar { display:none; }
+    #romb-search-fallback {
+      position:fixed; inset:0; margin:auto; padding:0; z-index:100;
+      width:min(960px,96vw); height:min(720px,94dvh); max-height:none; max-width:none;
+      background:#0b1923; border:1px solid #526979; color:var(--text); box-shadow:0 8px 30px #0009;
+    }
+    #romb-search-window {
+      box-sizing:border-box; height:100%; display:grid; grid-template-columns:144px minmax(0,1fr);
+      grid-template-rows:minmax(0,1fr); gap:6px; padding:6px; --gz-w:120px; --gz-h:24px; --gz-n:12px;
+    }
+    #romb-search-window #romb-sequence-controls {
+      display:flex; flex-direction:column; flex-wrap:nowrap; align-items:center; align-content:normal;
+      padding:4px; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain;
+    }
+    #romb-search-window #romb-sequence-controls > * { flex:none; }
+    #romb-search-window #romb-sequence-controls::before, #romb-search-window .romb-group-title { display:none; }
+    #romb-search-window #romb-sequence-status { width:120px; margin-block:6px; }
+    #romb-search-window #romb-sequence-journal {
+      display:flex; flex-direction:column; width:100%; margin:0; min-height:0; padding:8px;
+    }
+    #romb-search-window #romb-sequence-journal-list {
+      overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; min-height:0; flex:1;
+    }
+    @media (max-width:560px) {
+      #romb-search-window { grid-template-columns:100%; grid-template-rows:minmax(0,40%) minmax(0,1fr); }
+      #romb-search-window #romb-sequence-controls {
+        flex-flow:row wrap; justify-content:center; align-content:start; gap:2px 6px;
+      }
+      #romb-search-window #romb-sequence-status { width:100%; }
+    }
     #romb-sequence-journal :is(th, td, td a, #romb-sequence-journal-summary, #romb-sequence-journal-status) {
       font-family:Consolas,"Cascadia Mono","Courier New",monospace!important;
       font-variant-numeric:tabular-nums; font-variant-ligatures:none;
@@ -1374,7 +1380,7 @@
     #romb-sequence-journal-list table { width:100%; border-collapse:separate; border-spacing:0; }
     #romb-sequence-journal-list :is(th,td) { padding:1px 4px; border:0; text-align:left; vertical-align:top; }
     #romb-sequence-journal-list th { color:#d8beb0; background:#251d19; white-space:nowrap; }
-    #romb-sequence-journal-list:has(tbody > tr:nth-child(161)) th { position:sticky; top:0; }
+    #romb-sequence-journal-list th { position:sticky; top:0; }
     #romb-sequence-journal-list td:is(:first-child,:nth-child(3)) { white-space:nowrap; }
     #romb-sequence-journal-list td:nth-child(2) { width:100%; }
     #romb-sequence-journal-list td:nth-child(4) { min-width:9ch; }
@@ -1753,7 +1759,7 @@
     .romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) #romb-side-controls #romb-side-search[data-edge-menu] {
       top:max(var(--romb-edge-menu-top), 64px + env(safe-area-inset-top,0px));
     }
-    .romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) .romb-view-buttons :is(#romb-zoom-in,#romb-zoom-out,#romb-bit-digits) { order:-1; }
+    .romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) .romb-view-buttons :is(#romb-zoom-in,#romb-zoom-out) { order:-1; }
     @media (max-height:540px) {
       .romb-draft-two #rhomb-pendulum.romb-draft-mobile:is([data-workspace="phases"],[data-workspace="phase-editor"]) #romb-view-group {
         top:var(--rail-edge)!important;
@@ -1861,8 +1867,10 @@
     }
     #romb-zoom-in { color:#73b7ff; }
     #romb-zoom-out { color:#ff7777; }
+    .romb-draft-two #romb-zoom-out { color:#ff9b50; }
+    .romb-draft-two .romb-view-buttons > #romb-zen { margin-block:8px; font-size:14px; }
     #romb-bit-mark-shortcuts { --romb-mode-size:44px; position:fixed; z-index:14; display:flex; flex-direction:row-reverse; gap:2px; }
-    #romb-bit-grid { font-size:15px; }
+    #romb-bit-mark-shortcuts #romb-bit-grid { font-size:15px; }
     #romb-bit-mark-shortcuts[hidden], #romb-bit-grid[hidden],
     .romb-zen:not(.romb-zen-controls) #romb-bit-mark-shortcuts { display:none; }
     .romb-zen .romb-view-modes { z-index:8; }
@@ -1871,7 +1879,32 @@
       overflow-y:auto; overflow-x:hidden; scrollbar-width:none; pointer-events:auto;
     }
     .romb-view-buttons::-webkit-scrollbar { display:none; }
-    .romb-view-modes:has(> #romb-side-presets:not([hidden])) .romb-view-buttons { max-height:calc(100dvh - 112px); }
+    #romb-side-search.romb-search-tab {display:contents}
+    #rhomb-pendulum .romb-top-tab {
+      position:fixed; top:env(safe-area-inset-top,0px); z-index:62;
+      display:flex; align-items:flex-start; justify-content:center; box-sizing:border-box;
+      width:66px; height:33px; margin:0; padding:2px 0 0; border:0; list-style:none;
+      clip-path:polygon(0 0,100% 0,50% 100%); background:#745742; color:#f5eeee;
+      font:11px/13px monospace; cursor:ew-resize; touch-action:none; user-select:none;
+    }
+    #rhomb-pendulum #romb-side-presets.romb-top-tab {width:100px}
+    #rhomb-pendulum #romb-reduced-zoom.romb-top-tab {background:#814664}
+    #rhomb-pendulum .romb-top-tab:is(:hover,:focus-visible) {filter:brightness(1.25)}
+    #rhomb-pendulum :is(.romb-top-tab:is([aria-pressed="true"],[aria-expanded="true"],:active),.romb-search-tab[open] > .romb-top-tab) {background:#87bdc4;color:#102333}
+    #rhomb-pendulum.romb-zen.romb-zen-controls .romb-top-tab {visibility:visible}
+    @media (max-width:640px) {
+      #rhomb-pendulum .romb-top-tab {width:48px;height:26px;font:9px/10px monospace}
+      #rhomb-pendulum #romb-side-presets.romb-top-tab {width:76px}
+    }
+    @media (max-width:430px) {
+      .romb-draft-two .romb-draft-caption {transform-origin:left center; transform:scale(.74)}
+    }
+    @media (max-width:385px) {
+      .romb-draft-two .romb-draft-caption {transform:scale(.60)}
+    }
+    @media (max-width:359px) {
+      .romb-draft-two .romb-draft-caption {font-size:0;transform:none;gap:0}
+    }
     .romb-scale-mode-cluster {
       --romb-mode-size:44px;
       position:fixed; width:92px; height:92px; z-index:14; pointer-events:none;
@@ -1885,13 +1918,6 @@
     .romb-scale-mode-cluster > #romb-reduced-zoom { left:24px; top:0; }
     .romb-scale-mode-cluster > #romb-plain-zoom { left:0; top:24px; }
     .romb-scale-mode-cluster > #romb-fixed-exact-zoom { left:24px; top:48px; }
-    .romb-draft-two #romb-scale-mode-cluster[data-phase-menu] > [data-scale-slot="top"] { left:24px; top:0; }
-    .romb-draft-two #romb-scale-mode-cluster[data-phase-menu] > [data-scale-slot="bottom"] { left:24px; top:48px; }
-    .romb-draft-two button.romb-scale-ghost { position:fixed; --romb-mode-size:44px; pointer-events:none; z-index:32; }
-    .romb-draft-two #romb-plain-zoom span { font:600 18px/1 system-ui; }
-    .romb-draft-two :is(#romb-reduced-zoom, .romb-scale-ghost) span { font:600 13px/1 system-ui; }
-    .romb-draft-two #romb-scale-mode-cluster[data-phase-menu]::before { clip-path:polygon(50% 0,74% 24%,50% 50%,74% 76%,50% 100%,26% 76%,26% 24%); }
-    .romb-draft-two #romb-scale-mode-cluster[data-phase-menu] > [data-scale-slot]::after { right:20px; }
     /* Where squares overlap, the visible diamonds take priority over the empty corners. */
     .romb-draft-two .romb-scale-mode-cluster > .romb-view-mode { z-index:auto; isolation:auto; pointer-events:none; }
     .romb-draft-two .romb-scale-mode-cluster > .romb-view-mode::before { z-index:2; pointer-events:auto; }
@@ -1934,7 +1960,7 @@
       width:44px; height:44px; padding-inline-end:13px; box-sizing:border-box;
       color:var(--side-accent); font:700 20px/1 system-ui,sans-serif; cursor:pointer;
     }
-    #romb-side-search > summary {
+    #romb-side-search.romb-side-menu > summary {
       --side-triangle: polygon(calc(100% - 1px) 1px, calc(100% - 1px) calc(100% - 1px), 0 50%);
       padding-inline:13px 0;
     }
@@ -1952,24 +1978,11 @@
       color:var(--text); background:#101923; border:1px solid var(--side-accent);
     }
     #romb-side-search .romb-side-panel { left:auto; right:calc(100% + 2px); }
-    .romb-draft-two #romb-side-presets:not([hidden]) {
-      display:grid; place-items:center; color:#ffae70; font-size:15px;
-      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
-      transform:translateX(calc(-1 * var(--romb-rail-recess, 0px)));
+    #romb-side-library > summary[hidden], #romb-library-open[hidden] { display:none!important; }
+    .romb-draft-two #romb-side-library > #romb-library-side-panel {
+      position:fixed; max-height:calc(100dvh - 16px); scrollbar-width:none;
     }
-    #romb-side-presets[aria-expanded="true"] .romb-view-inner { visibility:visible; }
-    #romb-statistics-edge:not([data-edge-menu]) { display:none; }
-    #romb-statistics-edge > button {
-      position:relative; isolation:isolate; display:grid; place-items:center; border:0;
-      color:var(--side-accent); background:transparent; font:700 15px/1 system-ui,sans-serif; cursor:pointer;
-    }
-    #romb-statistics-edge > button > svg {
-      position:absolute; inset:0 calc(-1 * var(--edge-diamond-half)) 0 auto;
-      width:var(--edge-diamond-size); height:var(--edge-diamond-size);
-      fill:none; stroke:currentColor;
-      visibility:hidden; pointer-events:none;
-    }
-    #romb-statistics-edge > button[aria-pressed="true"] > svg { visibility:visible; }
+    #romb-library-side-panel > #romb-statistics-toggle { margin-bottom:4px; }
     #romb-side-controls .romb-side-menu[data-edge-menu] {
       --edge-diamond-size:48px;
       --edge-diamond-half:calc(var(--edge-diamond-size) / 2);
@@ -2242,13 +2255,13 @@
       width:100%; min-width:0; max-width:100%;
     }
     #romb-board[data-phase-editor] #romb-free-phases { width:100%; min-width:0; }
-    #romb-free-phases { position:relative; padding-top:24px; }
+    #romb-free-phases { position:relative; }
     #romb-free-phases .romb-free-phase-scroll {
-      position:relative; height:calc(100dvh - var(--romb-bottom-space,42px) - 24px); border:0;
+      position:relative; height:100vh; height:100dvh; border:0;
     }
     #romb-free-phases .romb-free-phase-surface { background:none; }
     #romb-free-phases .phase-desk {
-      position:absolute; bottom:8px; left:8px; margin:0; pointer-events:none; cursor:default;
+      position:absolute; bottom:calc(var(--romb-bottom-space,42px) + 8px); left:8px; margin:0; pointer-events:none; cursor:default;
       max-width:calc(100% - 16px); font:11px/16px monospace;
     }
     /* Only the artwork is drawn into the canvas. All other surface children are editing guides. */
@@ -3242,7 +3255,7 @@
       --c:#a8bac9; --cyan:var(--c);
     }
   </style>
-  <link rel="stylesheet" href="rhomb-transport.css?v=1">
+  <link rel="stylesheet" href="rhomb-transport.css?v=639">
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -3995,6 +4008,8 @@
         </div>
         <button type="button" id="romb-field-axis-a" class="gz-hx" data-user-label aria-pressed="false" aria-controls="romb-field-axis" hidden
           title="Заменить вертикальный пунктир осью А между клетками. На нечётном шаге ось сохраняет положение чётного шага"><span class="gz-ic" aria-hidden="true">│</span><span class="gz-nm">Ось А</span></button>
+        <button type="button" class="gz-hx" id="romb-library-open" aria-label="Библиотека" title="Библиотека"
+          aria-expanded="false" aria-controls="romb-library-side-panel" hidden><span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">Библиотека</span></button>
         <button type="button" class="gz-hx" id="romb-turn-field" hidden aria-pressed="false" aria-controls="romb-field"
           title="Повернуть всё поле на 90° по часовой стрелке. Текущий угол 0°." aria-label="Повернуть всё поле на 90° по часовой стрелке. Текущий угол 0°.">
           <span class="gz-ic" aria-hidden="true">↻</span><span class="gz-nm">Поворот</span><span data-field-angle data-user-label>0°</span>
@@ -4666,8 +4681,6 @@
         title="Фиксировать 1/1: один бит на один физический пиксель. Повторное нажатие снимает фиксацию."><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">Фиксъ</span></button>
       <button type="button" class="romb-view-mode" id="romb-overview-toggle" aria-pressed="true" aria-controls="romb-overview"
         title="Миникарта · показать или скрыть уменьшенную копию всего поля" aria-label="Миникарта всего поля"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">▥</span></button>
-      <button type="button" class="romb-view-mode" id="romb-loupe" aria-pressed="false" aria-keyshortcuts="L Escape" aria-controls="romb-field"
-        aria-label="Лупа" title="Лупа с перекрестием. L — открыть, Esc — закрыть"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">⌕</span></button>
       <button type="button" class="romb-view-mode" id="romb-bit-digits" aria-pressed="false" aria-controls="romb-field"
         title="Показывать 1 и 0 · в раскладке фаз от 3/1, в обычном поле от 8/1" aria-label="Цифры 1 и 0 на битах"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">1/0</span></button>
       <button type="button" class="romb-view-mode" id="romb-statistics-toggle" aria-pressed="false" aria-controls="romb-statistics"
@@ -4786,10 +4799,6 @@
           <summary aria-label="Поиск" aria-controls="romb-search-side-panel" title="Поиск"><span aria-hidden="true">⌕</span></summary>
           <div class="romb-side-panel" id="romb-search-side-panel"><h2>Поиск</h2></div>
         </details>
-        <div id="romb-statistics-edge" class="romb-side-menu">
-          <button type="button" aria-pressed="false" aria-controls="romb-statistics"
-            title="Открыть единый ромб со сведениями о кадре и статистикой битов" aria-label="Сведения и статистика кадра"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame-inner"/></svg><span aria-hidden="true">?</span></button>
-        </div>
       </div>
       <div class="romb-assembly-field" id="romb-assembly-left" hidden>
         <canvas id="romb-assembly-left-canvas" tabindex="0" role="img" aria-label="Ромб из левой половины" aria-describedby="romb-zoom-help"></canvas>
@@ -4828,7 +4837,7 @@
           <g><path/><path class="romb-measure-extension"/><text/></g><g><path/><path class="romb-measure-extension"/><text/></g>
         </svg>
         <div id="romb-measure-tip" aria-hidden="true" hidden></div>
-        <div id="romb-field-actions" role="group" aria-label="Управление кадрами под полем" hidden>
+        <div id="romb-field-actions" role="group" aria-label="Управление кадрами вокруг поля" hidden>
           <div class="romb-field-action-zone" data-lower-zone="back">
             <button type="button" class="romb-field-action" data-romb-field-action="back" aria-label="Шаг назад"></button>
             <span class="romb-field-shade" aria-hidden="true"></span>
@@ -5142,7 +5151,7 @@
       </div>
     </div>
     <noscript><p>Для построения поля нужен JavaScript.</p></noscript>
-    <p id="romb-zoom-help" class="hint"><span id="romb-legacy-phase-help">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. В режиме «&lt;1/1» при уменьшении видны только фазы: один отсчёт — один физический пиксель, без уменьшения самих фаз. Кнопка «1×1» увеличивает пиксели целыми квадратами 2×2, 3×3 и далее; повтор возвращает натуральный размер. Прокручивайте сетку, если фазы не помещаются; Ctrl с колесом меняет шаг выборки. Отдельный режим «−» уменьшает само поле и показывает масштаб красным.</span><span id="romb-half-phase-help" hidden>Двойной щелчок по полю ставит плеер на паузу или продолжает воспроизведение. На двух нижних образцах он переключает их общий плеер. Кнопка «&lt;1» сразу открывает минимум четыре фазы. В Ромбе 2 просмотр открывается с 1:1. Колесо меняет масштаб, мышь перемещает поле. Кнопка «Вид фаз → Вписать» показывает всю раскладку. При включённой кнопке «1/0» цифры видны с 3:1. Кнопка «1/1» разрешает увеличение от 1/1, а «−» уменьшает одно поле. В группе «Вид фаз» выберите «Столбец», «По экрану», «Конструктор» или «Вручную». Кнопка ✥ включает и выключает редактирование без смены раскладки. В конструкторе двигайте фазы по отдельности или вместе. Стрелки сдвигают на одну клетку. В группе «Фигура» кнопка ⛓ показывает магниты. Нажмите ⊙ у совпавшей пары для совместного переноса или ⛓ для отцепления. Alt отключает притяжение при переносе. Для пересечений можно выбрать XOR, AND или XNOR. Поиск проверяет все включённые уровни. В режиме «Вручную» он проверяет только отмеченные фазы.</span> Режимы масштаба, миниатюра, цифры 1/0 и общая кнопка сведений «?» находятся справа, под «−». Координаты фаз отсчитываются от нуля. В Черновике 2 колесо над обычным полем меняет масштаб. В «СтороныЧерёд» используйте для масштаба кнопки на правой панели или Ctrl с колесом над полем. Колесо само по себе прокручивает страницу или перемещает обзор конструктора. За боковыми границами поля колесо прокручивает страницу. В первой версии полоса над центром пуска служит для прокрутки без изменения масштаба. В Черновике 2 обычное поле и исходник «СтороныЧерёд» можно тянуть мышью в любую сторону даже при 1/1. «СтороныЧерёд» открывает конструктор достроек. На обычном поле с клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
+    <p id="romb-zoom-help" class="hint"><span id="romb-legacy-phase-help">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. В режиме «&lt;1/1» при уменьшении видны только фазы: один отсчёт — один физический пиксель, без уменьшения самих фаз. Кнопка «1×1» увеличивает пиксели целыми квадратами 2×2, 3×3 и далее; повтор возвращает натуральный размер. Прокручивайте сетку, если фазы не помещаются; Ctrl с колесом меняет шаг выборки. Отдельный режим «−» уменьшает само поле и показывает масштаб красным.</span><span id="romb-half-phase-help" hidden>Двойной щелчок по полю ставит плеер на паузу или продолжает воспроизведение. На двух нижних образцах он переключает их общий плеер. Верхняя кнопка «Фазы» открывает поле фаз. В Ромбе 2 просмотр открывается с 1:1. Колесо меняет масштаб, мышь перемещает поле. Кнопка «Вид фаз → Вписать» показывает всю раскладку. При масштабе 3/1 и крупнее цифры 1 и 0 появляются автоматически. В группе «Вид» кнопка «1/1» запрещает уменьшение ниже 1/1 и разрешает увеличение. Там же можно заменить цифры квадратными метками от 8/1 и включить сетку от 16/1. Чтобы открыть сведения о постройке, выберите «Вид → Библиотека → Сведения». В группе «Вид фаз» выберите «Столбец», «По экрану», «Конструктор» или «Вручную». Кнопка ✥ включает и выключает редактирование без смены раскладки. В конструкторе двигайте фазы по отдельности или вместе. Стрелки сдвигают на одну клетку. В группе «Фигура» кнопка ⛓ показывает магниты. Нажмите ⊙ у совпавшей пары для совместного переноса или ⛓ для отцепления. Alt отключает притяжение при переносе. Для пересечений можно выбрать XOR, AND или XNOR. Поиск проверяет все включённые уровни. В режиме «Вручную» он проверяет только отмеченные фазы.</span> Кнопки масштаба «+» и «−» находятся справа. Координаты фаз отсчитываются от нуля. В Черновике 2 колесо над обычным полем меняет масштаб. В «СтороныЧерёд» используйте для масштаба кнопки на правой панели или Ctrl с колесом над полем. Колесо само по себе прокручивает страницу или перемещает обзор конструктора. За боковыми границами поля колесо прокручивает страницу. В первой версии полоса над центром пуска служит для прокрутки без изменения масштаба. В Черновике 2 обычное поле и исходник «СтороныЧерёд» можно тянуть мышью в любую сторону даже при 1/1. «СтороныЧерёд» открывает конструктор достроек. На обычном поле с клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
     <div class="legend" aria-label="Цвета поля">
       <span><i class="one" aria-hidden="true"></i>1</span>
       <span><i class="zero" aria-hidden="true"></i>0</span>

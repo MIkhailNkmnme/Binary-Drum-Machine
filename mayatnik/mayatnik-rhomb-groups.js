@@ -1,12 +1,12 @@
 (() => {
   "use strict";
-  /* Group layout v0.602. */
+  /* Group layout v0.634. */
 
   const layoutVersion = 3;
   // Черновик 2. Столбец, строка заголовка, раскрытие. Отрицательные
   // координаты отсчитываются от правого и нижнего краёв окна.
   const draftHome = new Map([
-    ["paint", [0, 1, true]], ["edge", [1, 1, true]],
+    ["paint", [0, 1, true]], ["edge", [1, 1, true]], ["manual", [2, 1, false]],
     ["thinning", [-6, 0, false]], ["horizontal", [-5, 0, true]],
     ["vertical", [-4, 0, true]], ["pendulum-route", [-3, 0, true]],
     ["size", [-2, 0, true]], ["assemblies", [-1, 0, true]],
@@ -224,13 +224,55 @@
 
     if (grid) {
       const byGroup = new Map(entries.map(entry => [entry.group, entry]));
-      if (!flowTabs) mountPackedTabs(grid, byGroup, reorderTabs, draft);
+      if (!flowTabs) mountPackedTabs(grid, byGroup, reorderTabs, draft, key === "romb-groups-draft-two");
       if (reorderTabs) bindTabReordering(grid, byGroup, moveToTab);
     }
     sync();
   }
 
-  function mountPackedTabs(grid, byGroup, reorderTabs, draft) {
+  // Rebuild from the saved anchors each time. A folded heading borrows
+  // its inward neighbour without creating a permanent drag-and-drop link.
+  function packEdges(items, columns, maxHeight, byGroup) {
+    const sides = [new Map(), new Map()];
+    for (const item of items) {
+      const {group, manual, home} = item;
+      if (!manual && !home) continue;
+      const header = byGroup.get(group).view.head.offsetHeight;
+      const y = manual ? Number(group.dataset.rombDraftTop) : home[1] * header;
+      if (y < 0 || y > header) continue;
+      const col = manual ? Number(group.dataset.rombDraftColumn) : home[0];
+      const right = manual ? col >= columns / 2 : col < 0;
+      const index = col < 0 ? columns + col : col;
+      const side = sides[Number(right)];
+      // Manually placed groups come first if two anchors coincide.
+      if (!side.has(index)) side.set(index, {item, y});
+    }
+    for (const [side, direction] of [[sides[0],1], [sides[1],-1]]) {
+      let previous, target, above;
+      for (const [column, {item, y}] of [...side].sort(([a],[b])=>direction*(a-b))) {
+        if (column !== previous + direction) {
+          target = column;
+          above = null;
+        }
+        previous = column;
+        if (above && above.y + above.height + item.height <= maxHeight) {
+          item.borrowed = true;
+          item.stack[0].temporaryChild = true;
+          above.stack.push(...item.stack);
+          above.height += item.height;
+        } else {
+          item.target = target;
+          target += direction;
+          item.y = y;
+          above = item;
+        }
+        const last = item.stack[item.stack.length-1];
+        if (!byGroup.get(last.group).body.hidden) above = null;
+      }
+    }
+  }
+
+  function mountPackedTabs(grid, byGroup, reorderTabs, draft, autoEdges) {
     let layoutFrame = 0;
     function compact() {
       layoutFrame = 0;
@@ -249,13 +291,13 @@
       const title = desktop?.querySelector(":scope > .romb-draft-name");
       if (title) slots[0].push({top:0, end:Math.ceil(title.getBoundingClientRect().height)});
       const sideFocus = desktop?.closest("[data-side-focus]");
-      if (sideFocus) {
-        // The caption extends beyond the nominal first track. Leave its exit
-        // controls and the movable map accessible when other groups disappear.
+      if (sideFocus || (autoEdges && desktop)) {
+        // Only columns beneath the caption or a top tab need extra space.
         const box=grid.getBoundingClientRect();
         const pitch=columns>1 ? (available-trackWidth)/(columns-1) : trackWidth;
         const obstacles=[title?.querySelector(".romb-draft-caption"),
-          ...sideFocus.querySelectorAll("#romb-side-source,.romb-side-scheme,.romb-side-map-panel")];
+          ...document.querySelectorAll("#rhomb-pendulum .romb-top-tab"),
+          ...(sideFocus?.querySelectorAll("#romb-side-source,.romb-side-scheme,.romb-side-map-panel") ?? [])];
         for (const node of obstacles) {
           const rect=node?.getBoundingClientRect();
           if (!rect?.width || rect.bottom<=box.top) continue;
@@ -324,11 +366,15 @@
       }
       const priority = item => item.manual ? 2 : item.home ? 1 : 0;
       columnsToPlace.sort((a,b)=>priority(b)-priority(a));
-      for (const {group, height, manual, home, stack} of columnsToPlace) {
+      if (autoEdges && useHome && !floating && !sideFocus && !desktop.hasAttribute("data-dragging")) {
+        packEdges(columnsToPlace, columns, grid.clientHeight, byGroup);
+      }
+      for (const {group, height, manual, home, stack, target, borrowed} of columnsToPlace) {
+        if (borrowed) continue;
         let column = 0, top;
         if (manual || home) {
           const col = manual ? Number(group.dataset.rombDraftColumn) : home[0];
-          column = col < 0 ? columns + col : Math.min(columns - 1, col);
+          column = target ?? (col < 0 ? columns + col : Math.min(columns - 1, col));
           const header = group.querySelector(".zgh-head").offsetHeight;
           const anchor = manual ? Number(group.dataset.rombDraftTop)
             : (home[1] < 0 ? grid.clientHeight : 0) + home[1]*header;
@@ -358,6 +404,7 @@
         slots[column].sort((a, b) => a.top - b.top);
         for (const item of stack) {
           if (item.group!==group) item.group.removeAttribute("data-romb-draft-open-up");
+          item.group.toggleAttribute("data-romb-auto-under", !!item.temporaryChild);
           item.group.style.gridColumn = String(column + 1);
           item.group.style.gridRow = `${top + 1} / span ${item.height}`;
           top+=item.height;
@@ -368,11 +415,13 @@
     function queueLayout() {
       if (!layoutFrame) layoutFrame = requestAnimationFrame(compact);
     }
+    if (autoEdges) grid.addEventListener("romb-top-tabs-moved",queueLayout);
     const sizes = new ResizeObserver(queueLayout);
     sizes.observe(grid);
     for (const group of byGroup.keys()) sizes.observe(group);
     const changes = new MutationObserver(queueLayout);
     changes.observe(grid, {childList:true});
+    if (autoEdges && grid.parentElement) changes.observe(grid.parentElement, {attributeFilter:["data-dragging"]});
     if (!reorderTabs) {
       for (const group of byGroup.keys()) changes.observe(group, {attributeFilter:["class","data-romb-draft-column","data-romb-draft-top","data-romb-draft-under","hidden"]});
     }
