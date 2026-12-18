@@ -106,7 +106,7 @@ async function checkScale(page, dpr) {
         await test.close();
       }
     }
-    for (const suite of ["share", "sound", "waves", "transport", "view", "field"]) {
+    for (const suite of ["shapes", "share", "sound", "waves", "transport", "view", "field"]) {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
       let errors = [];
       page.on("pageerror", (e) => {
@@ -173,6 +173,48 @@ async function checkScale(page, dpr) {
         assert.equal(await page.locator("#mix-bounces input").inputValue(), "42");
         assert.equal(await page.locator("#mix-meetings .mix-toggle").getAttribute("aria-pressed"), "true");
         assert.equal(await stored(), old);
+        assert.deepEqual(errors, []);
+      } else if (suite === "shapes") {
+        const height = page.locator("#height-rows");
+        await click("#rhomb");
+        for (const n of [8, 16, 32, 64, 128]) {
+          await height.selectOption(String(n));
+          const size = 2*n - 1;
+          assert.match(await page.locator("#position").textContent(), new RegExp(size+" × "+size+"  ·  Ромб"));
+          const valid = await page.evaluate(n => {
+            const state = {lattice:true, rhomb:true};
+            if (SalutField.lastFrame(state) !== 2*n-2) return false;
+            for (const at of [0, 1, n, n+1, 2*n-2]) {
+              const {W,H,val} = SalutField.display(at, state);
+              for (let row=0; row<n; row++) for (let x=0; x<W; x++)
+                if (val[row*W+x] !== val[(H-row-1)*W+x]) return false;
+              if (at === 1 && val.filter(b=>b===1).length !== n) return false;
+            }
+            return true;
+          }, n);
+          assert.ok(valid, "mirrored rows and single base at " + n);
+          await height.blur();
+          await page.keyboard.press("End");
+          assert.equal(await page.locator("#romb-frame-slider").inputValue(),String(n));
+        }
+        await height.selectOption("32");
+        await click("#every-step");
+        await click("#split-waves");
+        await page.reload();
+        assert.equal(await height.inputValue(),"32");
+        assert.equal(await page.locator("#rhomb").getAttribute("aria-pressed"),"true");
+        await page.evaluate(()=>Object.defineProperty(navigator,"clipboard",{
+          configurable:true, value:{writeText:async value=>{window.copied=value;}},
+        }));
+        await click("#share-play");
+        const shared = await page.evaluate(()=>window.copied);
+        assert.equal(new URL(shared).searchParams.get("height"), "32");
+        assert.equal(new URL(shared).searchParams.get("rhomb"), "1");
+        await page.goto(shared);
+        await page.waitForFunction(()=>+document.getElementById("romb-frame-slider").value>=2);
+        assert.match(await page.locator("#position").textContent(), /63 × 63.*↑/);
+        await click("#rhomb");
+        assert.match(await page.locator("#position").textContent(), /63 × 32/);
         assert.deepEqual(errors, []);
       } else if (suite === "sound") {
         await require("./sound.cjs")(page);

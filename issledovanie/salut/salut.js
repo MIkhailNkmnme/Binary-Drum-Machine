@@ -85,6 +85,8 @@
   R("phase-grid").title = "Разложить четыре выборки поля в сетку 2 × 2";
   const defaults = {
     ...SalutSound.defaults,
+    height: 64,
+    rhomb: false,
     duet: false,
     everyStep: false,
     collision: "",
@@ -151,7 +153,7 @@
       layout: ["corners", "grid", "cycle", "rhombs", "xor", "xnor", "sample"],
     };
     const limits = {
-      interval: [1, 64], speed: [0, 117], step: [1, 256], trimCount: [1, 31], turn: [0, 3],
+      interval: [1, 64], speed: [0, 117], step: [1, 256], trimCount: [1, 63], turn: [0, 3],
       wavesLevel: [0, 100], meetingsLevel: [0, 100], bouncesLevel: [0, 100],
     };
     for (const [name, initial] of Object.entries(defaults)) {
@@ -162,6 +164,8 @@
       } else if (options[name]?.includes(raw)) state[name] = raw;
       else if (["one", "other", "zeroColor"].includes(name)) {
         if (/^[0-9a-f]{6}$/i.test(raw)) state[name] = "#" + raw;
+      } else if (name === "height") {
+        if (SalutField.heights.includes(+raw)) state.height = +raw;
       } else if (name === "stride") {
         if ([2, 4, 8, 16].includes(+raw)) state.stride = +raw;
       } else if (limits[name]) {
@@ -244,6 +248,32 @@
     zoom = null;
     state.fixed = false;
   }
+  const heightRows = $("height-rows");
+  for (const rows of SalutField.heights) heightRows.add(new Option(rows, rows));
+  function setHeight(rows) {
+    state.height = SalutField.configure(rows);
+    state.trimCount = Math.min(state.trimCount, state.height / 2 - 1);
+    state.step = Math.min(state.step, SalutField.lastFrame(state));
+    R("trim-count").max = state.height / 2 - 1;
+  }
+  setHeight(state.height);
+  heightRows.onchange = () => {
+    const running = transport.playing;
+    setHeight(+heightRows.value);
+    pinned = null;
+    fit();
+    transport.seek(0);
+    update();
+    if (running) transport.run(RhombTransport.delayAt(state.speed));
+  };
+  toggle($("rhomb"), "rhomb", () => {
+    pinned = null;
+    fit();
+  });
+  syncers.push(() => {
+    heightRows.value = state.height;
+    $("rhomb").querySelector(".gz-nm").textContent = "Ромб " + (2 * state.height - 1);
+  });
   bind(
     $("duet"),
     () => {
@@ -426,11 +456,11 @@
   });
   bind(
     "row-pin",
-    () => (pinned = pinned ? null : SalutField.frame(Math.max(0, transport.frame - 1), state)),
+    () => (pinned = pinned ? null : SalutField.display(Math.max(0, transport.frame - 1), state)),
     () => pinned,
   );
   R("trim-count").onchange = () => {
-    state.trimCount = Math.min(31, Math.max(1, Math.round(+R("trim-count").value) || 1));
+    state.trimCount = Math.min(state.height / 2 - 1, Math.max(1, Math.round(+R("trim-count").value) || 1));
     state.trim = true;
     update();
   };
@@ -557,6 +587,7 @@
   R("settings-reset").onclick = () => {
     if (linked) return location.replace("?play=1");
     Object.assign(state, defaults);
+    setHeight(state.height);
     pinned = null;
     fit();
     save();
@@ -567,10 +598,12 @@
   };
 
   function render(at, sub, strobe, moved) {
-    const f = SalutField.frame(at, state),
-      old = pinned || SalutField.frame(Math.max(0, at - 1), state);
+    const f = SalutField.display(at, state),
+      old = pinned || SalutField.display(Math.max(0, at - 1), state);
     const levels = state.levels ? SalutField.levels(at, state) : null;
-    rowShifts = state.centered && !state.layout ? centeredOffsets : null;
+    if (state.centered && !state.layout) {
+      if (rowShifts?.length !== f.H) rowShifts = Float32Array.from({ length: f.H }, (_, r) => (r % 2 ? 0 : 0.5));
+    } else rowShifts = null;
     raw = SalutView.project(f, old, state, levels, strobe);
     const view = SalutView.layout(raw, state, sub);
     phaseCount = view.phases || 1;
@@ -582,12 +615,12 @@
       for (const center of f.centers || [f.center]) {
         if (!center?.seam) continue;
         const { x, row } = center;
-        const far = f.W - 1;
+        const far = f.W - 1, bottom = f.H - 1;
         const point = (c) =>
           [
             [c, row],
-            [far - row, c],
-            [far - c, far - row],
+            [bottom - row, c],
+            [far - c, bottom - row],
             [row, far - c],
           ][state.turn];
         const [cx, cy] = point(x),
@@ -602,7 +635,7 @@
       }
     }
     if (state.flash && at) {
-      const prior = SalutField.frame(at - 1, state);
+      const prior = SalutField.display(at - 1, state);
       const projected = SalutView.project(prior, prior, state, null, strobe);
       previousBits = SalutView.rotate(SalutView.layout(projected, state, sub), state.turn).bits;
     }
@@ -623,7 +656,7 @@
           : "Волн " + f.rows.length + "  ·  Встреч " + f.meetings.length
         : at
           ? f.rows.map((row, wave) => ((wave ? !rising : rising) ? "↑ " : "↓ ") + (row + 1)).join("  ·  ")
-          : "Треугольник";
+          : state.rhomb ? "Ромб" : "Треугольник";
     $("position").textContent =
       "Салют  ·  " +
       f.W +
@@ -638,7 +671,7 @@
     if (R("statistics").open) statistics(f);
     canvas.setAttribute("aria-label", $("position").textContent);
     draw();
-    if (moved) mixer.step(f);
+    if (moved) mixer.step(SalutField.frame(at, state));
   }
   function statistics(f) {
     const count = [0, 0, 0];
@@ -664,7 +697,6 @@
   }
   // A row keeps the same coordinates as in frame zero, including when
   // only one wave has reached it or the user has hidden all zeros.
-  const centeredOffsets = Float32Array.from({ length: SalutField.N }, (_, r) => (r % 2 ? 0 : 0.5));
   function rowOffset(line, size) {
     if (!rowShifts || line < 0 || line >= rowShifts.length) return 0;
     const reversed = state.turn === 1 || state.turn === 2;
@@ -716,7 +748,7 @@
     const at = transport.frame;
     actions.querySelector('[data-romb-field-action="back"]').disabled = at === 0;
     press(fieldPlay, transport.playing);
-    const f = SalutField.frame(at, state);
+    const f = SalutField.display(at, state);
     if (
       bits &&
       ((cell >= 8 && (state.digits || state.centers)) || (cell >= 16 && state.grid) || state.flash)
@@ -792,12 +824,15 @@
       }
       const meet = state.meeting && !f.stream && f.rows.length === 2 && Math.abs(f.rows[0] - f.rows[1]) <= 1;
       if (state.outline || meet)
-        f.rows.forEach((r, k) => {
-          const t = state.turn >= 2 ? 63 - r : r;
+        f.rows.forEach((row, k) => {
+          const lines = state.rhomb && row !== state.height - 1 ? [row, f.H - 1 - row] : [row];
           ctx.strokeStyle = meet ? "#ff4040" : k ? state.other : "#6cdffd";
           ctx.setLineDash(meet ? [] : [4, 3]);
-          if (state.turn % 2) ctx.strokeRect(left + (W - 1 - t) * cell + 0.5, top + 0.5, cell, H * cell);
-          else ctx.strokeRect(left + 0.5, top + t * cell + 0.5, W * cell, cell);
+          for (const r of lines) {
+            const t = state.turn >= 2 ? f.H - 1 - r : r;
+            if (state.turn % 2) ctx.strokeRect(left + (W - 1 - t) * cell + 0.5, top + 0.5, cell, H * cell);
+            else ctx.strokeRect(left + 0.5, top + t * cell + 0.5, W * cell, cell);
+          }
           ctx.setLineDash([]);
         });
     }
@@ -963,7 +998,7 @@
     };
   }
   R("statistics-toggle").onclick = () => {
-    statistics(SalutField.frame(transport.frame, state));
+    statistics(SalutField.display(transport.frame, state));
     modal(R("statistics"));
   };
   $("about").onclick = () => modal($("help"));
@@ -998,7 +1033,7 @@
     if (e.target.matches("input[type=range]") && !["Home", "End"].includes(e.key)) return;
     if (e.key === "Home" || e.key === "End") {
       e.preventDefault();
-      transport.seek(e.key === "Home" ? 0 : 64);
+      transport.seek(e.key === "Home" ? 0 : SalutField.N);
     }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();

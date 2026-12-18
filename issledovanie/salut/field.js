@@ -1,8 +1,8 @@
 // A frame is a MAYATNIK field. Empty (-1) is never a written zero.
 window.SalutField = (() => {
   "use strict";
-  const N = 64,
-    period = 2 * (N - 1),
+  let N = 64, period = 2 * (N - 1);
+  const heights = [8, 16, 32, 64, 128],
     cache = new Map();
   const isStream = state => !!(state.collision || state.everyStep);
   function lastFrame(state, at = 0) {
@@ -136,7 +136,7 @@ window.SalutField = (() => {
         const solo = sequence({ ...state, duet: false });
         for (let i = 1; i < N; i++) {
           // Store the second half of the steady loop before replacing
-          // frames 1..63. Keep the history of void levels independent.
+          // the initial ascent. Keep the history of void levels independent.
           frames.push({ ...frames[i], at: period + i });
           const { W, H, val, rows, hits } = solo[i];
           frames[i] = { W, H, val, rows, hits, at: i };
@@ -154,6 +154,10 @@ window.SalutField = (() => {
     return sequence(state)[at];
   }
   function levels(at, state) {
+    if (state.rhomb) {
+      const f = display(at, state);
+      return f.mirrorLevels ??= reflect(levels(at, { ...state, rhomb: false }), f.W);
+    }
     if (isStream(state)) return frame(at, state).levels;
     for (let i = 0; i <= at; i++) {
       const f = frame(i, state);
@@ -161,5 +165,45 @@ window.SalutField = (() => {
     }
     return frame(at, state).levels;
   }
-  return { N, period, isStream, lastFrame, wrap, frame, levels };
+  // A rhomb consists of two synchronized passes sharing their widest row.
+  // Project before view filters, so a filter or rotation can address either half.
+  function reflect(values, W) {
+    const out = new values.constructor(2 * values.length - W);
+    out.set(values);
+    for (let i = 0; i < values.length - W; i += W)
+      out.set(values.subarray(i, i + W), out.length - W - i);
+    return out;
+  }
+  const mirrored = new WeakMap();
+  function display(at, state) {
+    const f = frame(at, state);
+    if (!state.rhomb) return f;
+    if (mirrored.has(f)) return mirrored.get(f);
+    const { W, H } = f;
+    const opposite = (row) => 2 * (H - 1) - row;
+    const otherIndex = (i) => opposite(Math.floor(i / W)) * W + (i % W);
+    const both = (events) => events?.flatMap(i => i < (H - 1) * W ? [i, otherIndex(i)] : [i]);
+    const centers = f.centers || (f.center ? [f.center] : []);
+    const result = {
+      ...f, H: 2 * H - 1, val: reflect(f.val, W),
+      waveOf: f.waveOf && reflect(f.waveOf, W),
+      meetings: both(f.meetings), bounces: both(f.bounces),
+      centers: centers.concat(centers.filter(c => c.row < H - 1).map(c =>
+        ({ ...c, row: opposite(c.row), index: otherIndex(c.index) }))),
+    };
+    if (f.center && result.waveOf) result.waveOf[otherIndex(f.center.index)] = f.center.wave;
+    mirrored.set(f, result);
+    return result;
+  }
+  function configure(rows) {
+    if (!heights.includes(rows)) rows = 64;
+    if (N !== rows) {
+      N = rows;
+      period = 2 * (N - 1);
+      cache.clear();
+    }
+    return N;
+  }
+  return { get N() { return N; }, get period() { return period; }, heights, configure,
+    isStream, lastFrame, wrap, frame, display, levels };
 })();

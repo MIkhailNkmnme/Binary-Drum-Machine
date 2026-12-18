@@ -221,7 +221,7 @@ window.SalutSound = (() => {
           note.textContent = name + " · громкость 0%. Поднимите ползунок для пробы.";
           return;
         }
-        if (!examples) {
+        if (examples?.waves.H !== SalutField.N) {
           const field = { lattice: true, duet: false };
           const frames = Array.from({ length: SalutField.period + 1 }, (_, i) => SalutField.frame(i, field));
           examples = SalutWaves.examples(frames);
