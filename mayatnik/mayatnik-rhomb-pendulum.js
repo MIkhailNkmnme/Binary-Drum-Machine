@@ -21811,6 +21811,7 @@
   }
 
   function mountViewControls() {
+    byId("romb-zen").querySelector("span").textContent = "Д";
     const scaleLabel = exactZoomButton.querySelector("span");
     scaleLabel.className = "gz-nm";
     exactZoomButton.className = "gz-hx";
