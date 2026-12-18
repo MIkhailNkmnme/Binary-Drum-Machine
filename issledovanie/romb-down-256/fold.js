@@ -79,6 +79,10 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
       <option value="raw">Из ромба</option>
       <option value="grid">Ромб в сетке</option>
     </select>
+    <select id="gridAngle" aria-label="Поворот каждого ромба в сетке">
+      <option value="0">Без поворота</option><option value="45">↻ 45° до углов</option>
+      <option value="-45">↺ 45° до углов</option>
+    </select>
     <span id="extendScore" title="Совпадение цвета на двух сторонах каждого стыка"></span>`;
   const info=document.createElement('div');
   info.id='ringInfo';
@@ -156,6 +160,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     active('extendHalf',!tree&&!phased);
     active('extendPhases',phased);
     $('ringSource').hidden=bar.hidden || !phased;
+    $('gridAngle').hidden=bar.hidden || !phased || !grid;
     $('ringSource').value=rawSource?(grid?'grid':'raw'):'square';
     outline.removeAttribute('d');
     info.hidden=!repeat() && (bar.hidden || !phased || !sides);
@@ -177,6 +182,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
   $('extendHalf').onclick=()=>{phased=tree=false;if(!sides)sides=4;sync();};
   $('extendTree').onclick=()=>{phased=false;tree=true;if(!sides)sides=15;sync();};
   $('extendPhases').onclick=()=>{tree=false;phased=true;if(!sides)sides=15;level=Math.min(4,level);sync();};
+  $('gridAngle').onchange=sync;
   $('ringSource').onchange=e=>{grid=e.target.value==='grid';rawSource=grid || e.target.value==='raw';sync();};
   $('extendLevel').onchange=e=>{level=Number(e.target.value);sync();};
 
@@ -195,9 +201,11 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     }
     if(!sides) return null;
     if(phased) {
-      const key='phases/'+sides+'/'+level;
+      const angle=grid?Number($('gridAngle').value):0;
+      const key='phases/'+sides+'/'+level+'/'+angle;
       if(extension?.key===key) return extension;
-      return {...phaseRings(side,sides,level),key};
+      const rings=phaseRings(side,sides,level);
+      return {...(angle?turnPhaseGrid(rings,side,angle):rings),key};
     }
     const d=tree ? side+1-((side+1)>>level) : m;
     const l=sides&1?d:0,t=sides&2?d:0;
@@ -447,6 +455,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     if(extension?.tiles) {
       const path=extension.rings.map(r=>r.step**2).join(' → ');
       $('foldCount').textContent=extension.w+' × '+extension.h+' · '+(rawSource?'Ромб':'Квадрат')+'\nФазы '+path+'\n'+fmt(extension.tiles.length)+' фрагментов с повторами';
+      if(extension.angle)$('foldCount').textContent+='\n'+extension.angle+'° · '+fmt(extension.copies)+' копий при повороте';
       describeRing();
       dirty=false;
       return;
@@ -527,6 +536,7 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     swapped=params.get('swap')==='1';
     const maskSides=Number(params.get('sides'));
     if(Number.isInteger(maskSides) && maskSides>=0 && maskSides<=15) sides=maskSides;
+    $('gridAngle').value=['45','-45'].includes(params.get('angle'))?params.get('angle'):'0';
     grid=params.get('phases')==='grid';
     rawSource=grid || params.get('phases')==='raw';
     phased=rawSource || params.get('phases')==='1';
@@ -563,8 +573,8 @@ function createTriangleFold(dialog,squares,n,put,save,readShot) {
     else if(extension?.tiles) inspectTile(i,j);
   };
   preview.forEach((_,k)=>$('foldTurn'+k).onclick=()=>{turns[k]=(turns[k]+1)%4;sync();});
-  $('foldReset').onclick=()=>{turns=[0,0];flips=sides=0;level=3;eight=half=swapped=tree=phased=rawSource=grid=false;sync();camera.reset();};
-  $('foldPNG').onclick=()=>save(picture,extension?.diamond?'diamond-phases'+(sides?level:0)+'-s'+sides:mode+'-'+(eight?8:4)+(mode==='fold-square'?(half?'-180':'-mirror'):'')+'-r'+turns.join('')+'-f'+flips+(swapped?'-swap':'')+(extension?'-s'+sides+(tree?'-tree'+level:phased?(rawSource?'-grid':'-phases')+level:''):''));
+  $('foldReset').onclick=()=>{$('gridAngle').value='0';turns=[0,0];flips=sides=0;level=3;eight=half=swapped=tree=phased=rawSource=grid=false;sync();camera.reset();};
+  $('foldPNG').onclick=()=>save(picture,extension?.diamond?'diamond-phases'+(sides?level:0)+'-s'+sides:mode+'-'+(eight?8:4)+(mode==='fold-square'?(half?'-180':'-mirror'):'')+'-r'+turns.join('')+'-f'+flips+(swapped?'-swap':'')+(extension?'-s'+sides+(tree?'-tree'+level:phased?(rawSource?'-grid':'-phases')+level+(extension.angle?'-turn'+extension.angle:''):''):''));
   new ResizeObserver(resize).observe(plane);
   return {show,render,resize,fit,configure,redrawGuides:camera.digits};
 }

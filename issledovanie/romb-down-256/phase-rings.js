@@ -211,3 +211,49 @@ function paintPhaseSquare(e,source,violet) {
     for(let i=0;i<tile.w;i++) data[out+i]=core.data[src+i*step];
   }
 }
+
+// Rotate a phase about its own bounds. In screen coordinates, clockwise
+// 45° and a scale of sqrt(2) send (i,j) to (i-j,i+j). Their parities match.
+// Place the real samples first and only then fill the missing checkerboard.
+function turnPhaseGrid(e,side,angle) {
+  const m=side>>1,clockwise=angle===45;
+  let originals=0,copies=0;
+  const project=(p,from,to)=>Math.round(p*(to-1)/(from-1));
+  for(const {x,y,w,h,a,b,step} of e.tiles) {
+    const u0=Math.ceil((-m-a+b)/step),u1=Math.floor((m-a+b)/step);
+    const v0=Math.ceil((m-a-b)/step),v1=Math.floor((3*m-a-b)/step);
+    const du=u1-u0+1,dv=v1-v0+1;
+    const cols=clockwise?du:dv,rows=clockwise?dv:du;
+    // A source span can exceed its slot by one. Adjacent rows/columns
+    // interleave without collisions because their parities are opposite.
+    const placed=new Int32Array(w*h).fill(-1);
+    function source(i,j) {
+      const u=clockwise?u0+i:u1-j,v=clockwise?v0+j:v0+i;
+      return (b+step*((v-u)/2))*side+a+step*((v+u)/2);
+    }
+    for(let j=0;j<rows;j++) {
+      const row=project(j,rows,h)*w;
+      for(let i=((clockwise?u0:u1)+v0+j)&1;i<cols;i+=2) {
+        const p=row+project(i,cols,w);
+        if(placed[p]>=0)throw Error('При повороте совпали две клетки');
+        placed[p]=source(i,j);
+        originals++;
+      }
+    }
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++) {
+      let ref=placed[j*w+i];
+      if(ref<0) {
+        let col=project(i,w,cols),row=project(j,h,rows);
+        if(((clockwise?u0:u1)+v0+col+row)&1) {
+          // Nearest occupied sample. Resolve ties along the screen row.
+          const ex=i*(cols-1)/(w-1)-col,ey=j*(rows-1)/(h-1)-row;
+          if(Math.abs(ey)>Math.abs(ex)) row+=ey>0?1:-1;
+          else col+=ex>0 || col===0?1:-1;
+        }
+        ref=source(col,row);copies++;
+      }
+      e.index[(y+j)*e.w+x+i]=ref;
+    }
+  }
+  return {...e,originals,copies,angle};
+}

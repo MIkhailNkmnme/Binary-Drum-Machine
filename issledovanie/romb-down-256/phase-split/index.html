@@ -165,6 +165,23 @@ output{display:block;min-height:52px}
 <p>В «Фазах от фаз» новым источником служит весь квадрат 1 659 × 1 659, включая пояса. Центр остаётся видимым. Его 2 752 281 клетка распределяется между боковыми панелями по одной копии каждой. При шаге 2 получаются две фазы слева и две справа, при шаге 4 — по восемь. Выбор палитры не меняет адреса.</p>
 <div class="links"><a href="../n512/?assembly=fold-square&amp;shot=6&amp;phases=raw&amp;levels=4">Пояса ромба ↗</a><a href="../n512/?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;phases=1&amp;levels=4&amp;repeat=4">4 боковые фазы ↗</a><a href="../n512/?assembly=fold-square&amp;shot=6&amp;cut=8&amp;flips=9&amp;swap=1&amp;phases=1&amp;levels=4&amp;repeat=16">16 боковых фаз ↗</a></div>
 </section>
+<section id="turn45">
+<div class="tag">05 Б　/　РОМБ В СЕТКЕ</div>
+<h2>Что даёт поворот на 45°</h2>
+<div class="duo"><div>
+<p>На снимке №42 оставляем квадрат 511 × 511 в центре. Вокруг него размещаем 624 фрагмента из фаз исходного ромба, включая повторы. В прямоугольной сетке их углы пусты. Из 2 044 соседних пар вдоль центра только в восьми есть клетка снаружи.</p>
+<p>Поворачиваем каждый малый ромб отдельно и увеличиваем примерно в √2 раза. Для поворота по часовой используем <code>(i − j, i + j)</code>, против часовой — <code>(i + j, j − i)</code>. Сдвигаем результат в окно своей фазы и учитываем разницу в одну клетку на краях.</p>
+</div>
+<figure><a href="../n512/?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;phases=grid&amp;levels=4&amp;angle=-45"><img src="turn45.png" width="875" height="876" loading="lazy" alt="Снимок №42, фазы в сетке после поворота против часовой стрелки"></a><figcaption>№42 · против часовой стрелки на 45°</figcaption></figure></div>
+<p>Сумма и разность координат имеют одинаковую чётность. Поэтому в новой сетке остаются промежутки через клетку. Сначала размещаем все 1 248 056 клеток фрагментов. Ещё 1 243 104 места заполняем копиями ближайших клеток той же фазы, сохраняя цвета. С учётом 261 121 клетки центра получаем полный квадрат 1 659 × 1 659.</p>
+<div class="scroller"><table><thead><tr><th>Открыть №42</th><th>Совпало по цвету</th><th>По биту</th><th>Пусто</th></tr></thead>
+<tbody>
+<tr><td><a href="../n512/?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;phases=grid&amp;levels=4">Без поворота</a></td><td>0</td><td>1</td><td>2 036</td></tr>
+<tr><td><a href="../n512/?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;phases=grid&amp;levels=4&amp;angle=45">↻ 45°</a></td><td>938</td><td>1 142</td><td>0</td></tr>
+<tr><td><a href="../n512/?assembly=fold-square&amp;shot=42&amp;flips=9&amp;swap=1&amp;phases=grid&amp;levels=4&amp;angle=-45">↺ 45°</a></td><td>1 015</td><td>1 233</td><td>0</td></tr>
+</tbody></table></div>
+<p>На этом снимке лучше совпали цвета при повороте против часовой стрелки. Сравнение учитывает лишь соседей на границе центрального квадрата. Оно не проверяет продолжение линий между всеми остальными фрагментами.</p>
+</section>
 <section>
 <div class="tag">06　/　ПРЕДЕЛ ДЕЛЕНИЯ</div>
 <h2>Сколько шагов до одного бита</h2>
