@@ -150,10 +150,35 @@ require("./browser.cjs")(async({page,errors,settle})=>{
       assert.deepEqual(await download('1'),all.filter(row=>number(row)===last));
     }
     assert.deepEqual(await swatches(ones),initial);
-    await highlight('fresh').click();
+    const oldZero=table.locator('[data-old=oldZero] select'),oldOne=table.locator('[data-old=oldOne] select');
+    const field=page.locator('#romb-field');
+    const snapshot=()=>field.evaluateHandle(c=>new Uint32Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer));
+    const changed=await snapshot();
+    await oldZero.selectOption('gray');
+    await oldOne.selectOption('rainbow');
+    assert.equal(await highlight('old').getAttribute('aria-pressed'),'true');
+    assert.equal(await shown(),fresh);
+    assert.equal(await zero.inputValue(),'ice');
+    assert.equal(await one.inputValue(),'fire');
     await only.click();
     assert.equal(await alpha.inputValue(),'40');
     await alpha.evaluate(e=>{e.value=100;e.dispatchEvent(new Event('input',{bubbles:true}));});
+    assert.equal(await shown(),visible);
+    const combined=await snapshot();
+    await highlight('old').click();
+    await highlight('fresh').click();
+    // Compare each old cell to the ordinary palettes, keeping changed pixels intact.
+    await zeroPalette('gray').click();
+    await table.locator('[data-palette=rainbow]').click();
+    await settle();
+    assert.equal(await field.evaluate((c,{combined,changed})=>{
+      const base=new Uint32Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer);
+      return base.findIndex((pixel,i)=>combined[i] !== (changed[i] || pixel));
+    },{combined,changed}),-1);
+    await combined.dispose();
+    await changed.dispose();
+    await zeroPalette('solid').click();
+    await table.locator('[data-palette=classic]').click();
     await checkPixels();
   }
   await table.locator('.level-zero-color').fill('#125678');
@@ -196,6 +221,10 @@ require("./browser.cjs")(async({page,errors,settle})=>{
   assert.equal(await swatch.inputValue(),'#ffc033');
   target.once("dialog",d=>d.accept('Проба'));
   await table.locator('.level-save').click();
+  await table.locator('[data-tint=old]').fill('#132435');
+  assert.deepEqual(await swatches(table.locator('[data-old] input')),['#132435','#132435']);
+  assert.deepEqual(await swatches(table.locator('[data-old] select')),['solid','solid']);
+  assert.deepEqual(await swatches(table.locator('[data-fresh] select')),['ice','fire']);
   await table.locator('[data-fresh=freshZero] input').fill('#123abc');
   assert.equal(await table.locator('[data-fresh=freshZero] select').inputValue(),'solid');
   await table.locator('.level-steady button').click();
@@ -210,6 +239,8 @@ require("./browser.cjs")(async({page,errors,settle})=>{
   assert.equal((await saved()).zeroBrightness,25);
   assert.equal((await saved()).freshZeroPalette,'ice');
   assert.equal((await saved()).freshOnePalette,'fire');
+  assert.equal((await saved()).oldZeroPalette,'gray');
+  assert.equal((await saved()).oldOnePalette,'rainbow');
   assert.equal((await saved()).steadyOpacity,100);
   await checkPixels();
   assert.equal(await swatch.inputValue(),'#ffc033');

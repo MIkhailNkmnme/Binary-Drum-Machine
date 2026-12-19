@@ -124,6 +124,8 @@
     }
     return result;
   }
+  // Two adjacent entries per group, indexed by the displayed bit.
+  const ageKeys=['freshZero','freshOne','oldZero','oldOne'];
   function colorSettings(saved) {
     const ranges=Array.isArray(saved?.hiddenLevels) ? saved.hiddenLevels : [];
     const hiddenLevels=mergeRanges(ranges.filter(r=>Array.isArray(r) && r.length===2 &&
@@ -145,15 +147,16 @@
     const ageRule=saved?.ageRule==='incoming'?'incoming':'flip';
     const steadyOpacity=Number.isInteger(saved?.steadyOpacity) && saved.steadyOpacity>=0 && saved.steadyOpacity<=100 ? saved.steadyOpacity : 100;
     const freshColor=/^#[0-9a-f]{6}$/i.test(saved?.freshColor)?saved.freshColor:'#ffbd47';
-    const freshSettings={};
-    for (const key of ['freshZero','freshOne']) {
-      const color=saved?.[key+'Color'], palette=saved?.[key+'Palette'];
-      freshSettings[key+'Color']=/^#[0-9a-f]{6}$/i.test(color) ? color : freshColor;
-      freshSettings[key+'Palette']=Object.hasOwn(palettes,palette) ? palette : 'solid';
-    }
     const oldColor=/^#[0-9a-f]{6}$/i.test(saved?.oldColor)?saved.oldColor:'#38d8ff';
+    const ageSettings={};
+    for (const key of ageKeys) {
+      const color=saved?.[key+'Color'], palette=saved?.[key+'Palette'];
+      const fallback=key.startsWith('old') ? oldColor : freshColor;
+      ageSettings[key+'Color']=/^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
+      ageSettings[key+'Palette']=Object.hasOwn(palettes,palette) ? palette : 'solid';
+    }
     return {levelPalette,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
-      fresh,old,ageOnly,ageRule,steadyOpacity,freshColor,oldColor,...freshSettings};
+      fresh,old,ageOnly,ageRule,steadyOpacity,freshColor,oldColor,...ageSettings};
   }
 
   function settings(saved={}) {
@@ -216,10 +219,12 @@
       if (!pair) {
         const hidden=o.hiddenLevels.some(([a,b])=>n>=a && n<=b);
         const oneColor=colorAt(n);
-        const freshZero=o.freshZeroPalette==='solid' ? o.freshZeroColor : paletteColor(o.freshZeroPalette,n);
-        const freshOne=o.freshOnePalette==='solid' ? o.freshOneColor : paletteColor(o.freshOnePalette,n);
-        pair=hidden ? [0,0,0,0,0] : [zeroAt(n,oneColor),oneColor,freshOne,o.oldColor,freshZero]
-          .map(value=>(0xff000000|fromHex(value))>>>0);
+        const colors=[zeroAt(n,oneColor),oneColor];
+        for (const key of ageKeys) {
+          const palette=o[key+'Palette'];
+          colors.push(palette==='solid' ? o[key+'Color'] : paletteColor(palette,n));
+        }
+        pair=colors.map(value=>hidden ? 0 : (0xff000000|fromHex(value))>>>0);
         levelInks.set(n,pair);
       }
       return pair[bit];
@@ -596,7 +601,7 @@
             <div><button type="button" data-user-label data-age="fresh" title="Подсветить изменения последнего шага по выбранному правилу">Сейчас</button>
               <input type="color" data-tint="fresh" aria-label="Один цвет для всех изменившихся битов" title="Задать общий цвет изменившихся нулей и единиц"></div>
             <div><button type="button" data-user-label data-age="old" title="Подсветить остальные непустые ячейки">Давние</button>
-              <input type="color" data-tint="old" aria-label="Цвет давних битов"></div>
+              <input type="color" data-tint="old" aria-label="Один цвет для всех давних битов" title="Задать общий цвет давних нулей и единиц"></div>
             <button type="button" data-user-label data-rule="flip" title="Только переходы 0 → 1 и 1 → 0 за последний шаг">0 ↔ 1</button>
             <button type="button" data-user-label data-rule="incoming" title="В ячейку на последнем шаге пришла хотя бы одна единица">Пришла 1</button>
             <button type="button" data-user-label data-age="ageOnly" title="Скрыть всё, кроме подсвеченных битов">Только</button>
@@ -605,6 +610,11 @@
             <b>Изменились</b>
             <div data-fresh="freshZero"><span>0</span></div>
             <div data-fresh="freshOne"><span>1</span></div>
+          </section>
+          <section class="level-changed level-older" aria-label="Цвета давних битов">
+            <b>Давние</b>
+            <div data-old="oldZero"><span>0</span></div>
+            <div data-old="oldOne"><span>1</span></div>
           </section>
           <div class="level-steady">
             <label>Давние <input type="range" min="0" max="100" step="1" aria-label="Видимость неизменившихся битов в процентах"><span></span></label>
@@ -676,7 +686,8 @@
         #romb-level-table .level-tools :is(form,.level-saved){margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px}
         #romb-level-table .level-changed{margin:0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 14px;
           background:#0e1116;border-block:1px solid #477a72;padding:4px 0;color:#83d9bc;font-size:12px}
-        #romb-level-table .level-changed b{font-weight:400}
+        #romb-level-table .level-older{color:#93cbe4;border-color:#446a80}
+        #romb-level-table .level-changed b{font-weight:400;width:100px;text-align:center}
         #romb-level-table .level-changed div{display:flex;align-items:center;gap:4px;color:#76cfef}
         #romb-level-table .level-changed div:last-child{color:#ffcf7d}
         #romb-level-table .level-changed input{height:20px}
@@ -883,17 +894,19 @@
         button.style.setProperty('--swatches',strip);
         zeroButton(key,name,'Палитра для всех нулей').style.setProperty('--swatches',strip);
       }
-      const freshControls=Array.from(tools.querySelectorAll('[data-fresh]'),group=>{
-        const key=group.dataset.fresh, bit=group.textContent;
-        const swatch=el('input',{type:'color',title:'Один цвет для изменившихся '+bit});
-        const select=el('select',{title:'Палитра изменившихся '+bit+' по уровням'});
+      const ageControls=Array.from(tools.querySelectorAll('[data-fresh],[data-old]'),group=>{
+        const age=group.dataset.old ? 'old' : 'fresh';
+        const key=group.dataset[age], bit=group.textContent;
+        const name=(age==='old' ? 'давних ' : 'изменившихся ')+bit;
+        const swatch=el('input',{type:'color',title:'Один цвет для '+name});
+        const select=el('select',{title:'Палитра '+name+' по уровням'});
         for (const control of [swatch,select]) control.setAttribute('aria-label',control.title);
         select.add(new Option('Один цвет','solid'));
         for (const [value,[name]] of Object.entries(palettes)) select.add(new Option(name,value));
         group.append(swatch,select);
         function activate(palette) {
           o[key+'Palette']=palette;
-          o.fresh=true;
+          o[age]=true;
           levelInks.clear();
           saveColors();
         }
@@ -902,7 +915,7 @@
           o[key+'Color']=swatch.value;
           activate('solid');
         };
-        return {key,swatch,select};
+        return {age,key,swatch,select};
       });
       const steady=tools.querySelector('.level-steady');
       const opacity=steady.querySelector('input'),changesOnly=steady.querySelector('button');
@@ -939,7 +952,8 @@
         const key=input.dataset.tint;
         input.oninput=()=>{
           o[key+'Color']=input.value;
-          if (key==='fresh') for (const item of freshControls) {
+          for (const item of ageControls) {
+            if (item.age!==key) continue;
             o[item.key+'Color']=input.value;
             o[item.key+'Palette']='solid';
           }
@@ -1032,7 +1046,7 @@
         toggle.setAttribute('aria-pressed',String(five));
         quantity.max=number+1;
         range.querySelector('span').textContent=kind==='Проход' ? 'Проходов' : 'Кадров';
-        for (const {key,swatch,select} of freshControls) {
+        for (const {key,swatch,select} of ageControls) {
           if (swatch.value!==o[key+'Color']) swatch.value=o[key+'Color'];
           if (swatch.dataset.paletteKey!==o[key+'Palette']) {
             swatch.dataset.paletteKey=o[key+'Palette'];
@@ -1302,7 +1316,8 @@
           if (v===undefined || f.val[k]<0) return 0;
           const isNew=changed(f,k);
           if (hiddenByStep(isNew)) return 0;
-          const ink=levelWord(v,isNew && o.fresh ? (f.val[k] ? 2 : 4) : !isNew && o.old ? 3 : f.val[k]);
+          const offset=isNew && o.fresh ? 2 : !isNew && o.old ? 4 : 0;
+          const ink=levelWord(v,offset+f.val[k]);
           if (!ink || isNew || o.steadyOpacity===100) return ink;
           return ((ink&0xffffff)|(Math.round(o.steadyOpacity*255/100)<<24))>>>0;
         }
