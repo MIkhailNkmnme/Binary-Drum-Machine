@@ -121,7 +121,7 @@
   }
 
   // Index zero is a written zero without any incoming ones, never an empty cell.
-  const levelPalette=['#40546a','#ffffff','#f3b639','#3478ff','#ef5975','#3bd4bb','#ae80ff','#e8ec57','#ff8941'];
+  const levelPalette=['#000000','#ffffff','#f3b639','#3478ff','#ef5975','#3bd4bb','#ae80ff','#e8ec57','#ff8941'];
   function autoColor(n) {
     if (n<levelPalette.length) return levelPalette[n];
     const h=(137*n)%360;
@@ -449,23 +449,26 @@
       table.setAttribute('aria-label','Уровни единиц');
       table.innerHTML=`
         <div class="level-head"><strong>Уровни 1</strong><output></output></div>
-        <p>Уровень — число единиц, пришедших в ячейку. В столбцах 0 и 1 учтены только занятые ячейки.</p>
-        <div class="level-scroll"><table><thead><tr><th>Уровень</th><th>0</th><th>1</th><th>Цвет</th><th>Авто</th></tr></thead><tbody></tbody></table></div>
+        <p>№ — число пришедших единиц. Пустые ячейки не учитываются.</p>
+        <div class="level-scroll"><table><thead><tr><th aria-label="Уровень">№</th><th>0</th><th>1</th><th>Цвет</th><th>Авто</th></tr></thead><tbody></tbody></table></div>
         <div class="level-actions"></div>`;
       css.textContent+=`
         #romb-simple-ink [hidden]{display:none!important}
         #romb-level-table{position:fixed;inset:calc(38px + env(safe-area-inset-top,0px)) 8px auto auto;margin:0;padding:6px;z-index:100;
-          box-sizing:border-box;width:min(316px,calc(100vw - 16px));max-height:calc(100dvh - 84px - env(safe-area-inset-top,0px));color:#d6efff;
+          box-sizing:border-box;width:min(268px,calc(100vw - 16px));max-height:calc(100dvh - 84px - env(safe-area-inset-top,0px));color:#d6efff;
           background:#0c1923;border:1px solid #476773;font:13px/1.35 system-ui,sans-serif;box-shadow:0 8px 28px #0008}
         #romb-level-table[open]{display:flex;flex-direction:column;gap:4px}
         .romb-zen:not(.romb-zen-controls) #romb-level-table[open]{display:none}
         #romb-level-table .level-head,#romb-level-table .level-actions{display:flex;justify-content:space-between;align-items:center;gap:2px}
+        #romb-level-table .level-head{cursor:grab;user-select:none;touch-action:none}
+        #romb-level-table .level-head:active{cursor:grabbing}
         #romb-level-table strong{color:#8de6e3;font-size:14px}
         #romb-level-table p{margin:0;color:#a6bdcb;font:12px/14px system-ui,sans-serif}
         #romb-level-table .level-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
         #romb-level-table table{width:100%;border-spacing:0;font:12px/16px monospace}
         #romb-level-table :is(td,th){text-align:right;padding:1px 3px;border-bottom:1px solid #213846}
         #romb-level-table th{position:sticky;top:0;background:#162e3c;color:#a5d9e7}
+        #romb-level-table th:first-child{width:3ch}
         #romb-level-table :is(td,th):nth-child(n+4){text-align:center}
         #romb-level-table input{box-sizing:border-box;display:block;margin:0 auto;width:16px;height:16px;cursor:pointer}
         #romb-level-table input[type=color]{width:32px;border:0;background:transparent;padding:0}
@@ -476,6 +479,28 @@
         #romb-level-table .gz-hx{width:120px;height:24px;justify-content:center}
         #romb-level-table .gz-hx::before{background:#172435}
       `;
+      const handle=table.querySelector('.level-head');
+      let drag=null;
+      function placeTable(x,y) {
+        const rect=table.getBoundingClientRect();
+        if (!rect.width) return;
+        table.style.right='auto';
+        table.style.left=Math.max(0,Math.min(x??rect.left,innerWidth-rect.width))+'px';
+        table.style.top=Math.max(0,Math.min(y??rect.top,innerHeight-rect.height))+'px';
+      }
+      handle.onpointerdown=e=>{
+        if (e.button!==0 || drag) return;
+        const rect=table.getBoundingClientRect();
+        handle.setPointerCapture(e.pointerId);
+        drag={id:e.pointerId,x:e.clientX-rect.left,y:e.clientY-rect.top};
+      };
+      handle.onpointermove=e=>{
+        if (drag?.id===e.pointerId) placeTable(e.clientX-drag.x,e.clientY-drag.y);
+      };
+      handle.onlostpointercapture=e=>{if (drag?.id===e.pointerId) drag=null;};
+      const keepVisible=()=>{if (table.style.left && table.open) placeTable();};
+      window.addEventListener('resize',keepVisible);
+      new ResizeObserver(keepVisible).observe(table);
       const tbody=table.querySelector('tbody');
       const lines=new Map();
       function setColor(n,value) {
@@ -527,9 +552,10 @@
           if (row!==next) tbody.insertBefore(row,next);
           next=row.nextElementSibling;
           const counts=bins.get(n);
-          zero.textContent=counts?.[0]??0;
-          one.textContent=counts?.[1]??0;
-          if (color.value!==colorAt(n)) color.value=colorAt(n);
+          zero.textContent=counts?.[0] || '—';
+          one.textContent=counts?.[1] || '—';
+          const swatch=counts?.[0] && !counts[1] ? o.colors[n] ?? levelPalette[0] : colorAt(n);
+          if (color.value!==swatch) color.value=swatch;
           auto.checked=!Object.hasOwn(o.colors,n);
         }
       };
@@ -579,7 +605,8 @@
       ink(f,k) {
         const v=f.ink?.[k];
         if (o.mode==='levels') {
-          if (v===undefined) return 0;
+          if (v===undefined || f.val[k]<0) return 0;
+          if (f.val[k]===0 && !Object.hasOwn(o.colors,v)) return 0xff000000;
           if (!levelInks.has(v)) levelInks.set(v,(0xff000000|fromHex(colorAt(v)))>>>0);
           return levelInks.get(v);
         }
