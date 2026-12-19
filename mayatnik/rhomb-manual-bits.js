@@ -3,7 +3,7 @@ window.RhombManualBits=(()=>{
   "use strict";
   const valid=rows=>Array.isArray(rows) && rows.length===4 &&
     rows.every(row=>typeof row==="string" && /^[01]{8}$/.test(row));
-  const column=(loop,frame)=>Math.max(0,frame-loop.first)%8;
+  const column=(loop,frame)=>Math.max(0,frame-(loop.bitStart??loop.first))%8;
   function motion(loop,frame) {
     const i=column(loop,frame);
     const [up,right,down,left]=loop.bits;

@@ -615,9 +615,11 @@
     moveButtons[4].disabled=!manualTurns.length;
     wholeButton.setAttribute("aria-pressed",String(wholeSource));
     guideButton.setAttribute("aria-pressed",String(triangleGuides));
-    const recordingLoop=handLoop && !handLoop.bits;
-    loopButton.setAttribute("aria-pressed",String(!!recordingLoop));
-    loopButton.firstChild.textContent=recordingLoop ? "● "+(handLoop.last-handLoop.first)+" · ▶" : "Запись";
+    const capturing=!!handLoop?.recording;
+    loopButton.disabled=!!manualSegment?.finishLoop;
+    loopButton.setAttribute("aria-pressed",String(capturing));
+    loopButton.setAttribute("aria-label",capturing ? "Завершить запись и повторять ходы по кругу" : "Начать запись ручных ходов");
+    loopButton.firstChild.textContent=capturing ? "● "+(handLoop.last-handLoop.first) : "Запись";
     const point=sourceRhombs(false)[0];
     steeringPosition.textContent=point ? "X "+(point.center-horizontalCenter())+" · Y "+(point.top-verticalCenter()) : "";
   }
@@ -647,7 +649,7 @@
     return mainTab && !scenePlayer && manualField() && !bottomTriangleActive() && field && !fieldWave?.values &&
       !fieldResize && !recording && !liveRecorder?.active && frame<maxFrame;
   }
-  let handLoop=null, loopButton, bitPad;
+  let handLoop=null, loopButton, manualPlay, bitPad;
   function setBitLoop(bits) {
     stop();
     cancelStroke();
@@ -655,7 +657,11 @@
     // here, without changing the path that led to this frame.
     if (manualTurns.at(-1)?.[0]>frame) manualTurns=manualTurns.filter(p=>p[0]<=frame);
     for (const t of checkpoints.keys()) if (t>frame) checkpoints.delete(t);
-    handLoop=bits ? {first:frame,last:frame,bits} : null;
+    if (handLoop?.recording) {
+      // The input clock can restart without losing the already recorded moves.
+      handLoop.bits=bits;
+      handLoop.bitStart=frame;
+    } else handLoop=bits ? {first:frame,last:frame,bits} : null;
     phasePreviews?.clear();
     sequenceSearch?.invalidate();
     configureCycle();
@@ -665,15 +671,36 @@
   function stepBitLoop(rows) {
     if (!steering || !canSteer()) return;
     if (!handLoop?.bits) setBitLoop(rows);
-    stepForward();
+    if (handLoop.recording) {
+      const [dx,dy]=window.RhombManualBits.motion(handLoop,frame);
+      steer(dx,dy,true);
+    } else stepForward();
   }
 
-  function beginHandLoop() {
+  function toggleHandRecording() {
+    if (handLoop?.recording && chordTimer!==null) performStroke();
+    cancelStroke();
+    if (handLoop?.recording && manualSegment) {
+      // Include the whole precise move even if the second click comes mid-segment.
+      manualSegment.finishLoop=true;
+      syncSteering();
+      return;
+    }
     stop();
-    if (handLoop?.bits) setBitLoop(null);
-    if (handLoop) handLoop=null;
-    else handLoop={first:frame,last:frame};
+    if (handLoop?.recording) {
+      finishHandRecording();
+      return;
+    }
+    const bits=handLoop?.bits, bitStart=handLoop?.first;
+    handLoop={first:frame,last:frame,recording:true,bits,bitStart};
     syncTransport();
+  }
+  function finishHandRecording() {
+    const {first,last,x,y}=handLoop;
+    // The recorded turns already contain rests and the whole-source flag per step.
+    handLoop=last>first ? {first,last,x,y} : null;
+    syncTransport();
+    if (manualLoopReady()) togglePlay();
   }
   // Повторяем записанные смещения. Положение и накопленные биты продолжают
   // меняться, даже если в записи всего одна стрелка.
@@ -687,6 +714,7 @@
       }
       return;
     }
+    if (handLoop.recording) return;
     if (frame===first && handLoop.x===undefined) {
       const point=sourceRhombs(false)[0] ?? {center:column,top:verticalCenter()};
       handLoop.x=point.center-horizontalCenter();
@@ -705,7 +733,7 @@
     manualTurns.push(turn);
   }
   function manualLoopReady() {
-    return steering && handLoop && (handLoop.bits || handLoop.last>handLoop.first) && canSteer();
+    return steering && handLoop && (handLoop.bits || (!handLoop.recording && handLoop.last>handLoop.first)) && canSteer();
   }
   function resizeForReplay(w,h) {
     if (w===field.W && h===field.H) return;
@@ -749,8 +777,8 @@
     }
     if (manualTurns.at(-1)?.[0]>frame) manualTurns=manualTurns.filter(p=>p[0]<=frame);
     manualTurns.push(turn);
-    if (handLoop && !handLoop.bits) {
-      if (frame<handLoop.first || frame>handLoop.last) handLoop={first:frame,last:frame};
+    if (handLoop?.recording) {
+      if (frame<handLoop.first || frame>handLoop.last) handLoop.first=frame;
       if (frame===handLoop.first) {
         handLoop.x=turn[1]-dx;
         handLoop.y=turn[2]-dy;
@@ -758,12 +786,13 @@
       handLoop.last=frame+1;
     }
   }
-  function steer(dx,dy) {
+  function steer(dx,dy,bitStep=false) {
     if (!steering || !canSteer() || manualSegment) return;
-    if (handLoop?.bits) setBitLoop(null);
-    stop();
-    const count=manualRoute.count(dx,dy);
+    const count=bitStep ? 1 : manualRoute.count(dx,dy);
     if (!count || count>maxFrame-frame) return;
+    if (!bitStep && handLoop?.bits) setBitLoop(null);
+    if (handLoop && !handLoop.recording) handLoop=null;
+    stop();
     try { appendManualStep(dx,dy); }
     catch(error) {
       if (!(error instanceof RangeError)) throw error;
@@ -948,20 +977,23 @@
       stop();wholeSource=!wholeSource;
       syncSteering();
     };
-    loopButton=document.createElement("button");
-    loopButton.id="romb-manual-record";loopButton.className="gz-hx";loopButton.type="button";
-    loopButton.style.gridColumn="1 / -1";
-    loopButton.title="Запишите стрелки и нажмите ▶. Движение продолжится с последней позиции. Одна ↓ повторяется вниз на каждом кадре. Чтобы завершить запись, нажмите эту кнопку ещё раз.";
-    loopButton.setAttribute("aria-label","Запись ручных ходов для повтора по кругу");
-    const rec=document.createElement("span");
-    rec.className="gz-nm";rec.dataset.userLabel="";rec.textContent="Запись";loopButton.append(rec);
-    loopButton.onclick=beginHandLoop;
+    const loopControls=document.createElement("div");
+    loopControls.className="gz-hx gz-pair gz-split romb-step-pair";
+    loopControls.style.gridColumn="1 / -1";
+    loopControls.setAttribute("role","group");
+    loopControls.setAttribute("aria-label","Запись и воспроизведение ручных ходов");
+    loopControls.innerHTML='<button id="romb-manual-record" type="button" class="gz-half gz-h0"><span class="gz-nm" data-user-label>Запись</span></button>'+
+      '<button id="romb-manual-play" type="button" class="gz-half gz-h1"><span class="gz-nm" data-user-label>Плей</span></button>';
+    [loopButton,manualPlay]=loopControls.children;
+    loopButton.title="Записать ходы. Повторное нажатие запускает запись по кругу с текущей позиции.";
+    loopButton.onclick=toggleHandRecording;
+    manualPlay.onclick=()=>play.click();
     pad.append(steeringPosition);
     bitPad=window.RhombManualBits.mount(pad,{
       toggle:rows=>setBitLoop(handLoop?.bits ? null : rows),
       edit:setBitLoop, step:stepBitLoop
     });
-    pad.append(wholeButton,loopButton,hint);
+    pad.append(wholeButton,loopControls,hint);
     manualFilm=window.RhombManualFilm.mount({pad,hint,stop,redraw:()=>{
       manualRoute?.sync();
       redraw();
@@ -2577,7 +2609,7 @@
       triangleGuides=shared.manual.guides!==false;
       steering=!scenePlayer && mainTab;
       if (loop) {
-        handLoop={first:loop.first,last:loop.last,bits:loop.bits};
+        handLoop={first:loop.first,last:loop.last,bits:loop.bits,recording:!loop.bits && loop.first===loop.last};
         if (loop.bits) bitPad?.restore(loop.bits);
       }
     }
@@ -16599,7 +16631,7 @@
       if (handLoop) {
         const {first,last}=handLoop;
         scene.manual.loop={first,last};
-        if (handLoop.bits) scene.manual.loop.bits=handLoop.bits;
+        if (handLoop.bits && !handLoop.recording) scene.manual.loop.bits=handLoop.bits;
         // Автоматические повторения восстанавливаются по номеру кадра.
         if (last>first) scene.manual.turns=manualTurns.filter(t=>t[0]<=last);
       }
@@ -18107,7 +18139,14 @@
       zone.disabled = blocked || (hubZen && zone.classList.contains("romb-brand-label"));
     }
     play.disabled = wave ? wave.suspended || (!moving && wave.transportFrame >= maxFrame) : resizing || (noMotion && !cycling) || (!moving && (hubFour && playDirection < 0 ? firstStep : lastStep));
-    if (steering && handLoop) play.disabled=!playing && !manualLoopReady();
+    if (steering && handLoop) play.disabled=!playing && !manualSegment && !manualLoopReady();
+    if (manualPlay) {
+      manualPlay.disabled=play.disabled;
+      manualPlay.setAttribute("aria-pressed",String(moving));
+      const label=moving ? "Пауза" : "Плей";
+      manualPlay.setAttribute("aria-label",label);
+      if (manualPlay.firstChild.textContent!==label) manualPlay.firstChild.textContent=label;
+    }
     for (const button of fieldActionButtons) {
       const source = fieldActionSources[button.dataset.rombFieldAction];
       button.setAttribute("aria-disabled", String(source.disabled && (source===play || !manualStep)));
@@ -18330,7 +18369,11 @@
             if (manualSegment) appendManualStep(manualSegment.dx,manualSegment.dy);
             advanceFrame();
             pending--;
-            if (!pending) manualSegment=null;
+            if (!pending && manualSegment) {
+              const finish=manualSegment.finishLoop;
+              manualSegment=null;
+              if (finish && handLoop?.recording) finishHandRecording();
+            }
           } catch (error) {
             if (!(error instanceof RangeError) || !(openFieldWidth || openFieldHeight || manualTurns.length)) throw error;
             fieldError = error.message;
