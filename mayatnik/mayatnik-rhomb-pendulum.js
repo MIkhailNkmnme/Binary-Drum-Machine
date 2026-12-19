@@ -19091,6 +19091,7 @@
         canPanDraftField() && element.classList.contains("romb-zoomed");
     }
     if (mainDraft) {
+      element.addEventListener("blur", () => element.removeAttribute("data-pan-focus"));
       window.addEventListener("pointerdown", event => {
         if (drag || event.button !== 0 || !event.isPrimary ||
             (event.target !== canvas && !onFieldBackground(event.target))) resetLift();
@@ -19319,6 +19320,7 @@
       if (!scrollBuilder && !element.classList.contains("romb-zoomed")) return;
       if (!action && element === canvas && canPanDraftField()) {
         event.preventDefault();
+        if (mainDraft) element.setAttribute("data-pan-focus", "");
         element.focus({preventScroll:true});
       }
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -20112,8 +20114,11 @@
   stepButton.addEventListener("click", () => stepForward());
   document.addEventListener("keydown", event => {
     const target = event.target;
+    const stepKey = draftTwo && mainTab && !scenePlayer && !builder?.editing &&
+      (event.key === "ArrowUp" || event.key === "ArrowDown") && !target.closest?.("dialog");
     const frameKey = target===frameSlider && (
       (steering && canSteer() && event.key.startsWith("Arrow")) ||
+      stepKey ||
       (draftTwo && mainTab && (event.key==="ArrowLeft" || event.key==="ArrowRight"))
     );
     if (assemblyFormat || variantDialog?.open || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
@@ -20133,6 +20138,9 @@
     if (steering && canSteer() && !document.querySelector("dialog[open]:not(#romb-level-table)") && /^Arrow(Left|Right|Up|Down)$/.test(event.key)) {
       event.preventDefault();
       arrowStroke(event.key,event.repeat);
+    } else if (stepKey) {
+      event.preventDefault();
+      (event.key === "ArrowUp" ? stepPlus : stepMinus).click();
     } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
       (event.key === "ArrowLeft" ? backButton : stepButton).click();
