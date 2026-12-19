@@ -87,18 +87,7 @@ window.RhombFieldStack=(()=>{
     board.addEventListener("lostpointercapture",e=>{if (drag?.id===e.pointerId) drag=null;});
     return {zoom,pan,fit:fit.onclick,get current(){return camera;}};
   }
-  function mount({anchor,board,read,position,move,refresh,pause,adopt,inspect,pauseForAnalysis,applyCamera,scale,maxPixelScale=64}) {
-    const toggle=document.createElement("button");
-    toggle.id="romb-stack-toggle";
-    toggle.type="button";
-    toggle.className="gz-hx";
-    toggle.title="При изменении параметра добавить поле снизу. До трёх полей с общим плеером. Выключить — оставить выбранное поле.";
-    toggle.setAttribute("aria-label","Сравнивать до трёх полей по вертикали");
-    toggle.setAttribute("aria-pressed","false");
-    const caption=document.createElement("span");
-    caption.className="gz-nm";caption.dataset.userLabel="";
-    toggle.append(caption);
-    anchor.after(toggle);
+  function mount({toggle,board,read,position,move,refresh,pause,adopt,inspect,pauseForAnalysis,applyCamera,scale,maxPixelScale=64}) {
     const stack=document.createElement("div");
     stack.id="romb-stack";
     stack.hidden=true;
@@ -305,7 +294,8 @@ window.RhombFieldStack=(()=>{
     const removeActive=removeButton(board,null);
     removeActive.hidden=true;
     function label() {
-      caption.textContent=armed ? "Поля "+(rows.length+1)+"/3" : "+ Поле";
+      toggle.textContent=armed ? (rows.length+1)+"/3" : "+ Поле";
+      toggle.setAttribute("aria-label",armed ? "Полей "+(rows.length+1)+" из 3. Оставить выбранное поле" : "Добавить поле для сравнения");
       toggle.setAttribute("aria-pressed",String(armed));
       activeLabel.textContent="Поле "+(live+1)+" · Кадр "+wanted;
     }

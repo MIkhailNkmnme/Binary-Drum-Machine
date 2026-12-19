@@ -85,7 +85,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=22"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="rhomb-transport.js?v=662"></script>
+  <script defer src="rhomb-transport.js?v=668"></script>
   <script defer src="rhomb-ink-lab.js?v=633"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=605"></script>
@@ -94,10 +94,10 @@
   <script defer src="rhomb-manual-film.js?v=597"></script>
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
   <script defer src="rhomb-manual-route.js?v=597"></script>
-  <script defer src="rhomb-field-stack.js?v=649"></script>
+  <script defer src="rhomb-field-stack.js?v=668"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=667"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=668"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1981,6 +1981,14 @@
       clip-path:polygon(0 0,100% 0,50% 100%); background:var(--tab-fill); color:#7e909a;
       font:11px/13px monospace; cursor:pointer; touch-action:none; user-select:none;
     }
+    #rhomb-pendulum #romb-builder.romb-top-tab {--tab-edge:#c2a4ff; --tab-fill:rgb(113 79 170 / 27%)}
+    #rhomb-pendulum #romb-stack-toggle.romb-top-tab {--tab-edge:#dfdc87; --tab-fill:rgb(145 134 52 / 27%)}
+    #rhomb-pendulum:has(#romb-builder.romb-top-tab) #romb-builder-tools:not(.rb-menu) {
+      top:calc(env(safe-area-inset-top,0px) + 36px);
+    }
+    #rhomb-pendulum:has(#romb-builder.romb-top-tab) #romb-builder-tools.rb-compact {
+      top:calc(env(safe-area-inset-top,0px) + 36px)!important;
+    }
     #rhomb-pendulum #romb-reduced-zoom.romb-top-tab {--tab-edge:#f09aca; --tab-fill:rgb(163 57 118 / 27%)}
     #rhomb-pendulum .romb-search-tab > .romb-top-tab {--tab-edge:#75dfbc; --tab-fill:rgb(26 132 103 / 27%)}
     #rhomb-pendulum #romb-library-share.romb-top-tab {--tab-edge:#84cfff; --tab-fill:rgb(46 116 178 / 27%)}
@@ -1988,14 +1996,14 @@
     #rhomb-pendulum .romb-compact-transport #romb-reset {
       align-self:end;
       position:relative; display:flex; align-items:flex-end; justify-content:center; box-sizing:border-box;
-      width:66px; height:33px; flex:none; margin:0; padding:0 0 3px; border:0;
+      width:66px; height:var(--romb-play-size); flex:none; margin:0; padding:0 0 3px; border:0;
       clip-path:polygon(50% 0,100% 100%,0 100%); background:rgb(170 65 65 / 46%); color:#ffece7;
       font:18px/18px system-ui,sans-serif; cursor:pointer;
     }
     #rhomb-pendulum .romb-compact-transport #romb-reset:is(:hover,:focus-visible) {filter:brightness(1.25)}
     #rhomb-pendulum .romb-compact-transport #romb-reset:active {filter:brightness(1.6)}
     #rhomb-pendulum.romb-draft-mobile .romb-compact-transport #romb-reset {
-      width:var(--romb-mobile-slot); height:var(--romb-mobile-slot); font:14px/14px system-ui,sans-serif;
+      width:var(--romb-mobile-slot); height:var(--romb-play-size); font:14px/14px system-ui,sans-serif;
     }
     #rhomb-pendulum .romb-top-tab::after {
       content:""; position:absolute; inset:0; pointer-events:none; background:var(--tab-edge);
@@ -2011,17 +2019,21 @@
     @media (max-width:640px) {
       #rhomb-pendulum .romb-top-tab {width:54px;height:27px;font:9px/10px monospace}
     }
-    @media (max-width:487px) {
-      .romb-draft-two .romb-draft-caption {transform-origin:left center; transform:scale(.74)}
+    @media (max-width:544px) {
+      .romb-draft-two .romb-draft-caption {transform-origin:left center; transform:scale(.60)}
     }
-    @media (max-width:442px) {
-      .romb-draft-two .romb-draft-caption {transform:scale(.60)}
-    }
-    @media (max-width:339px) {
-      #rhomb-pendulum .romb-top-tab {width:48px;height:24px;font:8px/9px monospace}
-    }
-    @media (max-width:416px) {
+    @media (max-width:494px) {
       .romb-draft-two .romb-draft-caption {font-size:0;transform:none;gap:0}
+    }
+    @media (max-width:450px) {
+      #rhomb-pendulum .romb-top-tab {width:46px;height:23px;font:8px/9px monospace;padding-top:2px}
+    }
+    @media (max-width:404px) {
+      #rhomb-pendulum .romb-top-tab {width:min(42px,calc((100vw - 126px) / 6));height:21px;font:8px/9px monospace}
+    }
+    @media (max-width:359px) {
+      .romb-draft-two .romb-draft-caption small {font-size:8px}
+      #rhomb-pendulum .romb-top-tab {width:min(40px,calc((100vw - 116px) / 6));height:20px;font:7px/8px monospace}
     }
     .romb-scale-mode-cluster {
       --romb-mode-size:44px;
@@ -3367,7 +3379,7 @@
       --c:#a8bac9; --cyan:var(--c);
     }
   </style>
-  <link rel="stylesheet" href="rhomb-transport.css?v=666">
+  <link rel="stylesheet" href="rhomb-transport.css?v=668">
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -3387,7 +3399,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=401">Инструкция</a>
+      <a href="romb-instruction.html?v=402">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

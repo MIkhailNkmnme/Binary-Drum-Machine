@@ -578,8 +578,7 @@ window.RhombTransport = (() => {
       function pointerBase(top) {
         return handset ? playBounds.bottom : top - (draftTwo ? 0 : 3);
       }
-      updateBrandFramePresentation = (x, actualX = x) => {
-        const {actual,target} = getFrames();
+      updateBrandFramePresentation = (x, actualX = x, {actual,target} = getFrames()) => {
         const targetValue = formatter.format(target ?? actual), actualValue = formatter.format(actual);
         if (targetText.textContent !== targetValue) targetText.textContent = targetValue;
         if (actualText.textContent !== actualValue) actualText.textContent = actualValue;
@@ -607,21 +606,14 @@ window.RhombTransport = (() => {
         if (!actualFrame.hidden && Math.abs(actualBase - targetBase) < labelSpacing) {
           const minDistance = draftTwo ? (actualFrame.offsetWidth + targetFrame.offsetWidth) / 2
             : (actualValue.length + targetValue.length) * 4 + 12;
-          if (Math.abs(actualX - x) < minDistance) labelLift = labelSpacing + (handset ? height : 0);
-        }
-        // In the compact player the calculated frame points up to the guide.
-        // Lift the draggable target instead when the two numbers meet.
-        const targetLift = handset && labelLift ? labelSpacing : 0;
-        if (handset) {
-          labelLift = 0;
-          marker.style.top = markerTop - height - targetLift + "px";
-          targetFrame.style.setProperty("--romb-stem-height", targetLift + "px");
+          // Keep the grabbed triangle on its baseline. Only the computed frame moves up.
+          if (Math.abs(actualX - x) < minDistance) labelLift = labelSpacing;
         }
         actualMarker.style.left = actualX - 1 + "px";
-        actualMarker.style.top = (handset ? playBounds.guide - actualHeight : actualTop - labelLift) + "px";
-        actualMarker.style.height = actualHeight + labelLift + "px";
+        actualMarker.style.top = (handset ? actualTop - actualHeight : actualTop) - labelLift + "px";
+        actualMarker.style.height = actualHeight + (handset ? 0 : labelLift) + "px";
         targetFrame.style.left = x + "px";
-        targetFrame.style.top = targetBase - targetLift + "px";
+        targetFrame.style.top = targetBase + "px";
         actualFrame.style.left = actualX + "px";
         actualFrame.style.top = actualBase - labelLift + "px";
         if (draftTwo) {
@@ -659,9 +651,7 @@ window.RhombTransport = (() => {
         frameControl.style.setProperty("--brand-guide-y", (button.top+button.height/2-frameControl.getBoundingClientRect().top)+"px");
         playBounds = {trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
           bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,
-          guide:button.top + button.height / 2 - anchor.top - brandAnchor.clientTop,
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
-        if (handset) actualFrame.style.height = (playBounds.bottom - playBounds.guide) + "px";
         frameControl.style.setProperty("--brand-track-height", playRect.height + "px");
         for (const entry of textMasks) {
           const rect = entry.svg.getBoundingClientRect();

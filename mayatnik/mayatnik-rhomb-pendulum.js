@@ -14195,6 +14195,15 @@
     }
   }
 
+  // Move the two pointers independently of rendering the field and its statistics.
+  function showSeekProgress(actual, target) {
+    if (!updateBrandFramePresentation) return;
+    const start = Number(frameSlider.min), span = Math.max(1, Number(frameSlider.max) - start);
+    const width = frameSlider.clientWidth, left = frameControl.offsetLeft;
+    const x = value => left + sliderThumbX(width, 100 * clamp((value - start) / span, 0, 1));
+    updateBrandFramePresentation(x(target), x(actual), {actual, target});
+  }
+
   function syncFrameSlider() {
     if (libraryRestoring) return;
     const wave = fieldWave?.values ? fieldWave : null;
@@ -15549,7 +15558,7 @@
     exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
   }
 
-  const topTabs = [], topTabOrder = ["presets","phase","search","share"];
+  const topTabs = [], topTabOrder = ["search","presets","share","phase","builder","stack"];
   function placeTopTabs() {
     const width = document.documentElement.clientWidth;
     const phase = topTabs.find(tab => tab.name === "phase");
@@ -15557,7 +15566,9 @@
     const compact = width <= 640;
     const pitch = phaseWidth + 3;
     const rowWidth = pitch * topTabOrder.length - 3;
-    const phaseLeft = compact ? width - 52 - rowWidth + pitch : Math.max(306,Math.round((width-phaseWidth)*.4));
+    const phaseOffset = topTabOrder.indexOf("phase") * pitch;
+    const phaseLeft = compact ? width - 52 - rowWidth + phaseOffset
+      : Math.max(203 + phaseOffset, Math.round((width-phaseWidth)*.4));
     // Keep neighbours visible at the edges without overwriting their saved positions.
     for (const tab of topTabs) {
       tab.width = tab.button.offsetWidth;
@@ -15589,7 +15600,7 @@
     button.className = "romb-top-tab";
     button.dataset.userLabel = "";
     button.textContent = caption;
-    button.title = (name==="share" ? button.title : label)+" · Перетащите вдоль верхнего края";
+    button.title = (name==="phase" ? label : button.title || label)+" · Перетащите вдоль верхнего края";
     button.setAttribute("aria-label",label);
     button.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight");
     root.append(container);
@@ -15598,6 +15609,14 @@
       const saved = parseFloat(localStorage.getItem(key));
       if (Number.isFinite(saved)) tab.position = clamp(saved,0,1);
     } catch {}
+    // Start next to the saved phase tab, then let each triangle move independently.
+    if (tab.position === null && (name === "builder" || name === "stack")) {
+      const phase = topTabs.find(item => item.name === "phase");
+      if (phase?.position != null) {
+        const step = (phase.width + 3) / Math.max(1, document.documentElement.clientWidth - phase.width);
+        tab.position = clamp(phase.position + (name === "builder" ? 1 : 2) * step, 0, 1);
+      }
+    }
     if (!topTabs.length) window.addEventListener("resize",placeTopTabs);
     topTabs.push(tab);
     const move = left => {
@@ -15655,6 +15674,16 @@
       fixedExactZoomButton.remove();
       plainZoomButton.remove();
       mountTopTab(reducedZoomButton,"phase","Фазы");
+      if (!scenePlayer) {
+        byId("romb-compare-variants")?.remove();
+        const editor = byId("romb-builder");
+        if (builder && editor) mountTopTab(editor,"builder","Конструктор",editor,"Констр");
+        const stack = document.createElement("button");
+        stack.id = "romb-stack-toggle";
+        stack.type = "button";
+        stack.title = "При изменении параметра добавить поле снизу. До трёх полей с общим плеером. Выключить — оставить выбранное поле.";
+        mountTopTab(stack,"stack","Добавить поле для сравнения",stack,"+ Поле");
+      }
       exactZoomButton.dataset.userLabel = "";
       exactZoomButton.querySelector("span").textContent = "М";
       syncReducedZoomButton();
@@ -18160,6 +18189,7 @@
     const waitingForStep = pending && (playing || finishStepBeforePainting || manualAdjacentBase !== null);
     // The picker commits on release; an open panel must not defer that repaint.
     const shouldPaint = !fieldResize && !pendingAnimatrix && dirty && !preparingHubScene && !waitingForStep;
+    if (!shouldPaint && draftTwo && mainTab && pending && seekTarget !== null) showSeekProgress(frame, seekTarget);
     if (shouldPaint) {
       dirty = false;
       paint();
@@ -21268,6 +21298,7 @@
   });
   frameSlider.addEventListener("input", () => {
     const target = frameSlider.valueAsNumber;
+    if (draftTwo && mainTab) showSeekProgress(fieldWave?.values ? fieldWave.transportFrame : frame, target);
     if (fieldWave?.values) return fieldWave.seek(target);
     if (draftTwo && target === 0 && sequenceSearch) {
       if (erasureOrigin) discardCheckpointsFrom(erasureOrigin.at);
@@ -23343,7 +23374,7 @@
   reset(referenceFrame ? undefined : sharedScene);
   if (draftTwo && mainTab && !scenePlayer) {
     fieldStack=window.RhombFieldStack.mount({
-      anchor:byId("romb-compare-variants"),board:fieldBoard,
+      toggle:byId("romb-stack-toggle"),board:fieldBoard,
       read:()=>JSON.parse(JSON.stringify({...capturePathScene(),ink:inkLab?.capture()})),
       position:stackFrame,inspect:inspectStackFrame,
       applyCamera:applyStackCamera,scale:()=>selectedFieldScale(projectedBounds()),maxPixelScale,
