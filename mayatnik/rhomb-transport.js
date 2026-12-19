@@ -648,7 +648,15 @@ window.RhombTransport = (() => {
         frameControl.style.height = Math.max(name.bottom, domain.bottom, playRect.bottom) - top + "px";
         // The mobile anchor has a border and the labels can be taller than Play.
         const button=play.getBoundingClientRect();
-        frameControl.style.setProperty("--brand-guide-y", (button.top+button.height/2-frameControl.getBoundingClientRect().top)+"px");
+        const guideY = button.top + button.height / 2;
+        frameControl.style.setProperty("--brand-guide-y", (guideY-frameControl.getBoundingClientRect().top)+"px");
+        if (handset && draftTwo) {
+          // On wide screens the two wings extend beyond the fixed centre anchor.
+          const left = brandLeft.getBoundingClientRect(), right = brandRight.getBoundingClientRect();
+          brandAnchor.style.setProperty("--panel-guide", (guideY-anchor.top-brandAnchor.clientTop)+"px");
+          brandAnchor.style.setProperty("--panel-left", (left.width ? Math.min(0,left.left-anchor.left) : 0)+"px");
+          brandAnchor.style.setProperty("--panel-right", (right.width ? Math.min(0,anchor.right-right.right) : 0)+"px");
+        }
         playBounds = {trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
           bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
@@ -662,6 +670,7 @@ window.RhombTransport = (() => {
       };
       const brandResize = new ResizeObserver(positionBrandScrubber);
       for (const element of [brandName, brandDomain, brandAnchor, play]) brandResize.observe(element);
+      if (handset && draftTwo) for (const wing of [brandLeft, brandRight]) brandResize.observe(wing);
       window.addEventListener("resize", positionBrandScrubber);
       document.addEventListener("fullscreenchange", positionBrandScrubber);
       requestAnimationFrame(positionBrandScrubber);

@@ -724,6 +724,13 @@
     .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value)::before {
       clip-path:polygon(50% 0,100% 100%,0 100%);
     }
+    /* Keep the original grab area and the full length of both stems. */
+    .romb-draft-two .romb-compact-transport #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-actual-frame)::before {
+      top:50%;
+    }
+    .romb-draft-two .romb-compact-transport :is(#romb-brand-frame-marker,#romb-brand-actual-frame-marker) {
+      translate:0 50%;
+    }
     .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value)::after {
       content:none;
     }
@@ -861,6 +868,11 @@
     }
     #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
       bottom:env(safe-area-inset-bottom,0px);
+    }
+    .romb-draft-two #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor::before {
+      content:""; position:absolute; z-index:-1; pointer-events:none;
+      inset:var(--panel-guide,50%) var(--panel-right,0px) 0 var(--panel-left,0px);
+      background:rgb(4 13 21 / 82%);
     }
     #rhomb-pendulum.romb-draft-mobile .romb-standalone-transport.romb-compact-transport #romb-hub-brand-anchor {
       padding-bottom:0; border:0; border-radius:0; align-items:end;
