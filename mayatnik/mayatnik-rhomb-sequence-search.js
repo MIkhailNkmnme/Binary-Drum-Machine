@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.033. */
+/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.034. */
 (() => {
   "use strict";
 
@@ -32,7 +32,7 @@
     const [firstRow, endRow] = emptyAsZero ? visibleRows : [0, height];
     const alreadyFound = new Set(skip);
     const vsets = (settings.rows || ZZ_INITIAL_ROWS).map((word, i) => {
-      if (settings.excluded?.[i] === "1" || (onlyRow !== undefined && i !== onlyRow) || alreadyFound.has(i)) return [];
+      if ((onlyRow !== undefined && i !== onlyRow) || alreadyFound.has(i)) return [];
       // The eraser visits every row, including a one-bit row with no suffix.
       const query = settings.skipFirstBit && (onlyRow === undefined || word.length > 1) ? word.slice(1) : word;
       if (!query) return [];
@@ -249,12 +249,7 @@
     const progressText = () => (eraseRun ? "Очищено " : "Найдено ") + foundCount() + " из " + searchableCount + " за заход";
     const searchState = () => eraseRun ? "Строка " + (eraseRun.next + 1) : "Поиск";
     const pauseHost = () => many ? host.pauseWave?.() : host.pause();
-    const included = index => settings.excluded?.[index] !== "1";
-    const rowCount = () => rows().filter((word, i) => included(i) && (word.length > 1 || !settings.skipFirstBit)).length;
-    function nextIncluded(index) {
-      while (!included(index)) index++;
-      return index;
-    }
+    const rowCount = () => rows().filter(word => word.length - (settings.skipFirstBit ? 1 : 0) >= 1).length;
     const hitKey = (index, block = 0) => many ? many.dataset + "/" + block + "/" + index : index;
     const eraseKey = (at, block = 0, dataset = many?.dataset) => dataset === undefined ? at : dataset + "/" + at + "/" + block;
 
@@ -264,7 +259,7 @@
     }
     function searchCapacity() {
       const scopes = many ? many.phaseOrigins ?? many.blocks.map(() => null) : [host.phaseOrigin?.()];
-      if (eraseRun) return rows().filter((_, i) => included(i)).length * scopes.length;
+      if (eraseRun) return rows().length * scopes.length;
       if (phaseSearch) return scopes.some(scope => phaseCount(scope) > 0) ? rowCount() : 0;
       return rowCount() * scopes.length;
     }
@@ -379,16 +374,6 @@
       }
     }
 
-    const selectAll = journal && byId("journal-all");
-    function setSelection(excluded) {
-      const top = journalList.scrollTop;
-      if (excluded.includes("1")) settings.excluded = excluded;
-      else delete settings.excluded;
-      changeSearchSetting();
-      journalList.scrollTop = top;
-    }
-    selectAll?.addEventListener("change", () => setSelection(selectAll.checked ? "" : "1".repeat(rows().length)));
-
     function resetJournal(sourceRows) {
       if (!journalRows) return;
       if (journalSource === sourceRows) {
@@ -412,16 +397,7 @@
           expand.addEventListener("click", () => {
             expand.setAttribute("aria-expanded", String(entry.toggleAttribute("data-expanded")));
           });
-          const check = document.createElement("input");
-          check.type = "checkbox";
-          check.setAttribute("aria-label", "Искать строку " + (index + 1));
-          check.checked = included(index);
-          check.addEventListener("change", () => {
-            const bits = (settings.excluded || "0".repeat(rows().length)).split("");
-            bits[index] = check.checked ? "0" : "1";
-            setSelection(bits.join(""));
-          });
-          entry.insertCell().append(check, expand);
+          entry.insertCell().append(expand);
           const edit = document.createElement("button");
           edit.type = "button";
           edit.textContent = word;
@@ -433,13 +409,6 @@
         });
         journalRows.replaceChildren(entries);
         journalSource = sourceRows;
-      }
-      const excluded = settings.excluded || "";
-      selectAll.checked = !excluded;
-      selectAll.indeterminate = excluded.includes("0");
-      if (journalList.dataset.excluded !== excluded) {
-        Array.from(journalRows.rows).forEach((entry, i) => { entry.cells[0].firstChild.checked = included(i); });
-        journalList.dataset.excluded = excluded;
       }
       journalList.scrollTop = 0;
     }
@@ -620,7 +589,7 @@
     function restart(from = host.currentFrame()) {
       invalidate();
       const sourceRows = rows();
-      if (eraseRun) eraseRun = {through: from - 1, next: nextIncluded(0)};
+      if (eraseRun) eraseRun = {through: from - 1, next: 0};
       searchableCount = searchCapacity();
       resetJournal(sourceRows);
       found.clear(); hitsByFrame.clear(); checked.clear();
@@ -672,7 +641,7 @@
     }
 
     function needsErasure(atFrame) {
-      return eraseRun && atFrame > eraseRun.through && eraseRun.next < rows().length && !erasures.has(atFrame);
+      return eraseRun && atFrame > eraseRun.through && eraseRun.next < searchableCount && !erasures.has(atFrame);
     }
 
     function markWaveCells(source, cells, hit, isSelected) {
@@ -849,7 +818,7 @@
           host.erasureChanged(atFrame, erasures.size === 0);
           erasures.set(atFrame, hit);
           replayErasure(owner, atFrame);
-          run.next = nextIncluded(run.next + 1);
+          run.next++;
           break;
         }
       }
@@ -946,7 +915,7 @@
         const index=blockIndex++, block=context.blocks[index], source=block.source;
         let onlyRow=run ? nextByBlock[index] || 0 : undefined;
         if(run) {
-          while(!included(onlyRow) || found.has(hitKey(onlyRow,index)))onlyRow++;
+          while(found.has(hitKey(onlyRow,index)))onlyRow++;
           nextByBlock[index]=onlyRow;
         }
         if (run && onlyRow>=rows().length) { next(); return; }
@@ -991,7 +960,7 @@
             if(run) {
               const cells=cellsInField(hit,source);
               pendingErasures.push({index,hit,cells});
-              nextByBlock[index]=nextIncluded(onlyRow+1);
+              nextByBlock[index]=onlyRow+1;
               break;
             }
           }
@@ -1153,14 +1122,17 @@
     byId("apply").addEventListener("click", () => {
       try {
         const edited = parseRows(text.value);
-        if (edited.length !== rows().length) delete settings.excluded;
+        if (journal && edited.length === rows().length && edited.every((word, i) => word === rows()[i])) {
+          editor.close();
+          return;
+        }
         settings.rows = edited;
         editor.close();
         changeSearchSetting();
       }
       catch (failure) { error.textContent = failure.message; }
     });
-    byId("initial").addEventListener("click", () => { settings.rows = null; delete settings.excluded; editor.close(); changeSearchSetting(); });
+    byId("initial").addEventListener("click", () => { settings.rows = null; editor.close(); changeSearchSetting(); });
     byId("cancel").addEventListener("click", () => editor.close());
     window.addEventListener("pagehide", invalidate);
     restart();
@@ -1216,11 +1188,7 @@
           if (Array.isArray(saved.rows)) try { settings.rows = parseRows(saved.rows.join("\n")); } catch { /* Use the initial sequence for invalid old settings. */ }
         }
         settings.skipSpaces=settings.dense=true;
-        if (journal) {
-          settings.everyFrame = true;
-          if (typeof saved?.excluded === "string" && saved.excluded.length === rows().length &&
-              /^[01]+$/.test(saved.excluded) && saved.excluded.includes("1")) settings.excluded = saved.excluded;
-        }
+        if (journal) settings.everyFrame = true;
         if (draftTwo && !readingModes.some(key => settings[key])) settings.unmasked = true;
         restart();
       },

@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.694</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.695</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -48,7 +48,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=033"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=034"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=014"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=673"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=694"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=695"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1479,11 +1479,10 @@
     #romb-sequence-journal-list table { table-layout:fixed; width:100%; min-width:36ch; border-collapse:separate; border-spacing:0; }
     #romb-sequence-journal-list :is(th,td) { padding:0 2px; border:0; text-align:left; vertical-align:top; line-height:16px; }
     #romb-sequence-journal-list th { position:sticky; top:0; background:#251d19; color:#d8beb0; white-space:nowrap; z-index:1; }
-    #romb-sequence-journal-list th:first-child { width:8ch; }
+    #romb-sequence-journal-list th:first-child { width:6ch; }
     #romb-sequence-journal-list th:nth-child(3) { width:11ch; }
     #romb-sequence-journal-list th:nth-child(4) { width:4ch; }
     #romb-sequence-journal-list th:nth-child(5) { width:5ch; }
-    #romb-sequence-journal-list input { width:12px; height:12px; margin:0 3px 0 0; vertical-align:middle; accent-color:#e4a362; cursor:pointer; }
     #romb-sequence-journal-list button { background:transparent; border:0; padding:0; font:inherit; color:inherit; cursor:pointer; text-align:left; vertical-align:top; }
     #romb-sequence-journal-list td:first-child button::after { content:"▸"; color:#bd967c; }
     #romb-sequence-journal-list tr[data-expanded] td:first-child button::after { content:"▾"; }
@@ -1491,7 +1490,6 @@
     #romb-sequence-journal-list tr:not([data-expanded]) :is(td:nth-child(2) button,td>div) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     #romb-sequence-journal-list tr:not([data-expanded]) td>div~div { display:none; }
     #romb-sequence-journal-list tr[data-multiple]:not([data-expanded]) td:nth-child(3) div:first-child::before { content:"+"; }
-    #romb-sequence-journal-list tr:has(input:not(:checked)) td:nth-child(2) { color:#ad9689; }
     #romb-sequence-journal-list tr:hover td { background:#ffffff0a; }
     #romb-sequence-journal-list tr[data-found] { color:#ffdf3a; background:#493610; }
     #romb-sequence-journal-list a { color:inherit; text-decoration:none; }
@@ -3576,7 +3574,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=428">Инструкция</a>
+      <a href="romb-instruction.html?v=429">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3592,7 +3590,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.694</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.695</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -5402,7 +5400,7 @@
       <div id="romb-sequence-journal-list" tabindex="0" role="region" aria-label="Исходные строки поиска">
         <table aria-labelledby="romb-sequence-journal-title">
           <thead><tr>
-            <th scope="col" title="Длина в битах. Нажмите на число для раскрытия"><input type="checkbox" id="romb-sequence-journal-all" aria-label="Искать все строки" checked>Биты</th>
+            <th scope="col" title="Длина в битах. Нажмите на число для раскрытия">Биты</th>
             <th scope="col" title="Нажмите на биты для правки">Строка</th>
             <th scope="col" title="Кадр или блок и проход, направление">Кадр ↗</th>
             <th scope="col" title="Прямой, инверсия, реверс, полуинверсия">Мет.</th>
