@@ -15558,7 +15558,7 @@
     exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
   }
 
-  const topTabs = [], topTabOrder = ["search","presets","share","phase","builder","stack"];
+  const topTabs = [], topTabOrder = ["search","presets","share","phase","builder","stack","levels"];
   function placeTopTabs() {
     const width = document.documentElement.clientWidth;
     const phase = topTabs.find(tab => tab.name === "phase");
@@ -15600,6 +15600,7 @@
     button.className = "romb-top-tab";
     button.dataset.userLabel = "";
     button.dataset.rombTab = name;
+    button.style.setProperty("--tab-root-two", String(Math.SQRT2));
     button.removeAttribute("title");
     if (["share","search","presets"].includes(name)) {
       const symbol = document.createElement("span");
@@ -15616,11 +15617,11 @@
       if (Number.isFinite(saved)) tab.position = clamp(saved,0,1);
     } catch {}
     // Start next to the saved phase tab, then let each triangle move independently.
-    if (tab.position === null && (name === "builder" || name === "stack")) {
+    if (tab.position === null && ["builder","stack","levels"].includes(name)) {
       const phase = topTabs.find(item => item.name === "phase");
       if (phase?.position != null) {
         const step = (phase.width + 3) / Math.max(1, document.documentElement.clientWidth - phase.width);
-        tab.position = clamp(phase.position + (name === "builder" ? 1 : 2) * step, 0, 1);
+        tab.position = clamp(phase.position + (topTabOrder.indexOf(name) - topTabOrder.indexOf("phase")) * step, 0, 1);
       }
     }
     if (!topTabs.length) window.addEventListener("resize",placeTopTabs);
@@ -15689,6 +15690,12 @@
         stack.type = "button";
         stack.setAttribute("aria-description","При изменении параметра добавить поле снизу. До трёх полей с общим плеером.");
         mountTopTab(stack,"stack","Добавить поле для сравнения",stack,"+ Поле");
+        if (inkLab) {
+          const levels = document.createElement("button");
+          levels.id = "romb-one-levels";
+          levels.type = "button";
+          mountTopTab(levels,"levels","Уровни 1 и таблица цветов",levels,"Ур. 1");
+        }
       }
       exactZoomButton.dataset.userLabel = "";
       exactZoomButton.querySelector("span").textContent = "М";
@@ -19448,7 +19455,7 @@
     }
 
     // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
-    place(board, waveLabels, phaseTabGrid, byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
+    place(board, waveLabels, phaseTabGrid, byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
@@ -22995,7 +23002,7 @@
         fieldWave.rebuild();
       } else replayApexPaint();
       applyPatternSettings();
-    });
+    }, byId("romb-one-levels"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
     if (!ringComparisonPane) window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, startCollapsed:salutDemo, reorderTabs:!draftTwo});

@@ -308,7 +308,7 @@
       };
     }
 
-    function mount(anchor,change) {
+    function mount(anchor,change,levels) {
       const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
       const box=el('div',{id:'romb-ink-lab',className:'romb-control-group'});
       box.dataset.rombGroup='pigment';
@@ -410,7 +410,6 @@
         const enabled=o.mode==='levels';
         body.hidden=o.mode==='off' || enabled;
         levels.setAttribute('aria-pressed',String(enabled));
-        showTable.hidden=!enabled;
         if (!enabled && table.open) table.close();
         preview();
       }
@@ -445,40 +444,35 @@
         b.append(el('span',{className:'gz-nm',textContent:short(text)}));
         return b;
       }
-      const levels=command('Уровни 1','Считать поступившие единицы отдельно в каждой ячейке и раскрасить по их числу и 0, и 1');
-      levels.id='romb-one-levels';
       let previousMode='off';
-      levels.onclick=()=>{
-        if (o.mode!=='levels') previousMode=o.mode;
-        update({...o,mode:o.mode==='levels'?previousMode:'levels'});
-      };
-      const showTable=command('Таблица','Число ячеек каждого уровня и настройка цветов');
-      showTable.id='romb-level-colors';
-      simple.insertBefore(levels,label.nextSibling);
-      levels.after(showTable);
       table=el('dialog',{id:'romb-level-table',className:'romb-paint-group'});
       table.setAttribute('aria-label','Уровни единиц');
       table.innerHTML=`
         <div class="level-head"><strong>Уровни 1</strong><output></output></div>
-        <p>Уровень — сколько единиц пришло в ячейку. Столбцы 0 и 1 показывают число ячеек с этим битом. Пустоты исключены.</p>
+        <p>Уровень — число единиц, пришедших в ячейку. В столбцах 0 и 1 учтены только занятые ячейки.</p>
         <div class="level-scroll"><table><thead><tr><th>Уровень</th><th>0</th><th>1</th><th>Цвет</th><th>Авто</th></tr></thead><tbody></tbody></table></div>
         <div class="level-actions"></div>`;
       css.textContent+=`
         #romb-simple-ink [hidden]{display:none!important}
-        #romb-level-table{position:fixed;inset:6vh 12px auto auto;margin:0;padding:12px;z-index:100;
-          box-sizing:border-box;width:min(414px,calc(100vw - 24px));max-height:86vh;color:#d6efff;
+        #romb-level-table{position:fixed;inset:calc(38px + env(safe-area-inset-top,0px)) 8px auto auto;margin:0;padding:6px;z-index:100;
+          box-sizing:border-box;width:min(316px,calc(100vw - 16px));max-height:calc(100dvh - 84px - env(safe-area-inset-top,0px));color:#d6efff;
           background:#0c1923;border:1px solid #476773;font:13px/1.35 system-ui,sans-serif;box-shadow:0 8px 28px #0008}
-        #romb-level-table[open]{display:flex;flex-direction:column;gap:8px}
+        #romb-level-table[open]{display:flex;flex-direction:column;gap:4px}
+        .romb-zen:not(.romb-zen-controls) #romb-level-table[open]{display:none}
         #romb-level-table .level-head,#romb-level-table .level-actions{display:flex;justify-content:space-between;align-items:center;gap:2px}
-        #romb-level-table strong{color:#8de6e3;font-size:16px}
-        #romb-level-table p{margin:0;color:#a6bdcb;font:12px/1.35 system-ui,sans-serif}
+        #romb-level-table strong{color:#8de6e3;font-size:14px}
+        #romb-level-table p{margin:0;color:#a6bdcb;font:12px/14px system-ui,sans-serif}
         #romb-level-table .level-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-        #romb-level-table table{width:100%;border-spacing:0;font:13px/1.3 monospace}
-        #romb-level-table :is(td,th){text-align:right;padding:3px 5px;border-bottom:1px solid #213846}
+        #romb-level-table table{width:100%;border-spacing:0;font:12px/16px monospace}
+        #romb-level-table :is(td,th){text-align:right;padding:1px 3px;border-bottom:1px solid #213846}
         #romb-level-table th{position:sticky;top:0;background:#162e3c;color:#a5d9e7}
         #romb-level-table :is(td,th):nth-child(n+4){text-align:center}
-        #romb-level-table input{width:42px;height:24px;vertical-align:middle;cursor:pointer}
-        #romb-level-table input[type=color]{border:0;background:transparent;padding:0}
+        #romb-level-table input{box-sizing:border-box;display:block;margin:0 auto;width:16px;height:16px;cursor:pointer}
+        #romb-level-table input[type=color]{width:32px;border:0;background:transparent;padding:0}
+        #romb-level-table input[type=color]::-webkit-color-swatch-wrapper{padding:1px 0}
+        @media(pointer:coarse){
+          #romb-level-table input{width:22px;height:22px}
+        }
         #romb-level-table .gz-hx{width:120px;height:24px;justify-content:center}
         #romb-level-table .gz-hx::before{background:#172435}
       `;
@@ -545,15 +539,23 @@
       close.onclick=()=>table.close();
       table.querySelector('.level-actions').append(resetColors,close);
       anchor.closest('main').append(table);
-      showTable.setAttribute('aria-controls',table.id);
-      showTable.setAttribute('aria-expanded','false');
-      showTable.onclick=()=>{
-        if (table.open) {table.close();return;}
+      levels.setAttribute('aria-controls',table.id);
+      levels.setAttribute('aria-haspopup','dialog');
+      levels.setAttribute('aria-expanded','false');
+      levels.onclick=()=>{
+        if (table.open) {
+          update({...o,mode:previousMode});
+          return;
+        }
         table.show();
-        showTable.setAttribute('aria-expanded','true');
-        change(true);
+        levels.setAttribute('aria-expanded','true');
+        if (o.mode==='levels') change(true);
+        else {
+          previousMode=o.mode;
+          update({...o,mode:'levels'});
+        }
       };
-      table.onclose=()=>showTable.setAttribute('aria-expanded','false');
+      table.onclose=()=>levels.setAttribute('aria-expanded',String(table.open));
       table.onkeydown=e=>{if (e.key==='Escape') {e.stopPropagation();table.close();}};
       anchor.after(box,simple);
       render();
