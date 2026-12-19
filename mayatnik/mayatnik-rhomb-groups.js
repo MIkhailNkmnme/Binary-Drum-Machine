@@ -305,11 +305,13 @@
             const x=box.left+i*pitch;
             if (x+trackWidth>rect.left && x<rect.right) {
               const end=Math.ceil(rect.bottom-box.top+grid.scrollTop);
-              slots[i].push({top:0,end});
+              const edge=node.dataset.tabEdge;
+              const top=edge && edge!=="top" ? Math.max(0,Math.floor(rect.top-box.top+grid.scrollTop)) : 0;
+              slots[i].push({top,end});
             }
           }
         }
-        for (const slot of slots) slot.sort((a,b)=>a.end-b.end);
+        for (const slot of slots) slot.sort((a,b)=>a.top-b.top);
       }
 
       // Find the nearest start that fits the entire panel between occupied intervals.
@@ -321,7 +323,7 @@
             const top = Math.max(start, Math.min(desired, slot.top - height));
             if (Math.abs(top - desired) < Math.abs(best - desired)) best = top;
           }
-          start = slot.end;
+          start = Math.max(start,slot.end);
         }
         const tail = Math.max(desired, start);
         return Math.abs(tail - desired) < Math.abs(best - desired) ? tail : best;

@@ -15177,6 +15177,17 @@
       list.style.maxWidth = avoidRail ? `${innerWidth - 2 * edge}px` : "";
       const anchor = summary.getBoundingClientRect();
       if (picker.classList.contains("romb-size-tab")) {
+        const dock=summary.dataset.tabEdge;
+        if(dock && dock!=="top"){
+          const half=Math.min(33,innerHeight*.07);
+          list.style.setProperty("--half",half+"px");
+          list.style.maxHeight=Math.max(0,(dock==="bottom"?anchor.top:innerHeight)-6)+"px";
+          list.removeAttribute("data-start-right");
+          const pos=dockTabPanel(summary,list.offsetWidth,list.offsetHeight);
+          list.style.left=pos.x+"px";
+          list.style.top=pos.y+"px";
+          return;
+        }
         // Keep one edge flush with the tab, including after dragging it to the left edge.
         const preferred = Math.max(24, Math.min(anchor.height, innerHeight * .07));
         const startRight = anchor.left < preferred;
@@ -16194,38 +16205,57 @@
   }
 
   const topTabs = [], topTabOrder = ["search","presets","share","phase","manual","builder","stack","levels","size"];
+  const tabEdges=["top","right","bottom","left"];
+  const sideEdge=edge=>edge==="left" || edge==="right";
+  function dockTabPanel(button,width,height) {
+    const box=button.getBoundingClientRect(), edge=button.dataset.tabEdge;
+    const x=edge==="left"?box.right+2:edge==="right"?box.left-width-2:box.left+(box.width-width)/2;
+    const y=edge==="top"?box.bottom+2:edge==="bottom"?box.top-height-2:box.top+(box.height-height)/2;
+    return {x:clamp(x,0,Math.max(0,document.documentElement.clientWidth-width)),
+      y:clamp(y,0,Math.max(0,innerHeight-height))};
+  }
   function placeTopTabs() {
-    const width = document.documentElement.clientWidth;
-    const phase = topTabs.find(tab => tab.name === "phase");
-    const phaseWidth = phase?.button.offsetWidth || 66;
-    const compact = width <= 640;
-    const pitch = phaseWidth + 3;
-    const rowWidth = pitch * topTabOrder.length - 3;
-    const phaseOffset = topTabOrder.indexOf("phase") * pitch;
-    const phaseLeft = compact ? width - 52 - rowWidth + phaseOffset
-      : Math.max(203 + phaseOffset, Math.round((width-phaseWidth)*.4));
-    // Keep neighbours visible at the edges without overwriting their saved positions.
-    for (const tab of topTabs) {
-      tab.width = tab.button.offsetWidth;
-      const offset = (topTabOrder.indexOf(tab.name)-topTabOrder.indexOf("phase"))*pitch;
-      tab.left = tab.position === null ? phaseLeft+offset : Math.round(tab.position*(width-tab.width));
+    const width=document.documentElement.clientWidth, compact=width<=640;
+    const phase=topTabs.find(t=>t.name==="phase");
+    const zoomBox=root.querySelector("#romb-view-group .romb-zoom-rail")?.getBoundingClientRect();
+    for(const edge of tabEdges){
+      const tabs=topTabs.filter(t=>t.edge===edge);
+      if(!tabs.length)continue;
+      const side=sideEdge(edge), length=side?innerHeight:width;
+      const pad=side?Math.min(40,length/6):0;
+      const end=length-pad-(compact && edge==="top"?52:0);
+      const limit=Math.max(1,Math.floor((end-pad+3)/tabs.length)-3);
+      for(const {button} of tabs){
+        button.dataset.tabEdge=edge;
+        button.style.setProperty("--tab-limit",limit+"px");
+      }
+      const pitch=(side?tabs[0].button.offsetHeight:tabs[0].button.offsetWidth)+3;
+      const rowWidth=pitch*topTabOrder.length-3, phaseOffset=topTabOrder.indexOf("phase")*pitch;
+      const phaseLeft=compact ? end-rowWidth+phaseOffset : Math.max(203+phaseOffset,Math.round((width-pitch+3)*.4));
+      for(const t of tabs) {
+        t.width=side?t.button.offsetHeight:t.button.offsetWidth;
+        const offset=topTabOrder.indexOf(t.name)*pitch-phaseOffset;
+        t.left=t.position===null ? phaseLeft+offset : Math.round(t.position*(length-t.width));
+      }
+      tabs.sort((a,b)=>a.left-b.left);
+      let cursor=edge==="top" && compact ? clamp(end-rowWidth,0,203) : pad;
+      for(const t of tabs){t.left=Math.max(cursor,t.left);cursor=t.left+t.width+3}
+      cursor=end;
+      for(const t of tabs.reverse()){
+        t.left=Math.min(cursor-t.width,t.left);
+        t.button.style.setProperty("--tab-at",t.left+"px");
+        const atZoom=edge==="right" && zoomBox?.width && zoomBox.top<t.left+t.width && zoomBox.bottom>t.left;
+        const atPlayer=edge==="bottom" && Math.abs(t.left+t.width/2-width/2)<390+t.width/2;
+        const inset=atZoom?Math.max(0,width-zoomBox.left+4):atPlayer?35:0;
+        t.button.style.setProperty("--tab-inset",inset+"px");
+        cursor=t.left-3;
+      }
     }
-    const ordered = topTabs.slice().sort((a,b) => a.left-b.left);
-    let edge = compact ? Math.max(0,Math.min(203,width-52-rowWidth)) : 0;
-    for (const tab of ordered) {
-      tab.left = Math.max(edge,tab.left);
-      edge = tab.left + tab.width + 3;
-    }
-    edge = compact ? width-52 : width;
-    for (const tab of ordered.reverse()) {
-      tab.left = Math.min(edge-tab.width,tab.left);
-      tab.button.style.left = tab.left+"px";
-      edge = tab.left-3;
-    }
-    if (phaseTabGrid && phase) {
-      const center = phase.left + phase.width / 2;
-      phaseTabGrid.style.left = clamp(center,45,width-45)+"px";
-      phaseTabGrid.style.top = (phase.button.getBoundingClientRect().bottom + 2)+"px";
+    if(phaseTabGrid && phase){
+      const w=phaseTabGrid.offsetWidth||90,h=phaseTabGrid.offsetHeight||90;
+      const pos=dockTabPanel(phase.button,w,h);
+      phaseTabGrid.style.left=(pos.x+w/2)+"px";
+      phaseTabGrid.style.top=pos.y+"px";
     }
     byId("romb-controls")?.dispatchEvent(new Event("romb-top-tabs-moved"));
   }
@@ -16244,54 +16274,76 @@
       button.replaceChildren(symbol);
     } else button.textContent = caption;
     button.setAttribute("aria-label",label);
-    button.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight");
+    button.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown");
     root.append(container);
-    const tab = {button,container,name,position:null};
+    const tab = {button,container,name,position:null,edge:"top"};
     try {
       const saved = parseFloat(localStorage.getItem(key));
-      if (Number.isFinite(saved)) tab.position = clamp(saved,0,1);
+      if (Number.isFinite(saved)) {
+        tab.position=clamp(saved,0,1);
+        const edge=localStorage.getItem(key+"-edge");
+        if(tabEdges.includes(edge))tab.edge=edge;
+      }
     } catch {}
     // Start next to the saved phase tab, then let each triangle move independently.
     if (tab.position === null && ["manual","builder","stack","levels","size"].includes(name)) {
       const phase = topTabs.find(item => item.name === "phase");
-      if (phase?.position != null) {
+      if (phase?.position != null && phase.edge==="top") {
         const step = (phase.width + 3) / Math.max(1, document.documentElement.clientWidth - phase.width);
         tab.position = clamp(phase.position + (topTabOrder.indexOf(name) - topTabOrder.indexOf("phase")) * step, 0, 1);
       }
     }
     if (!topTabs.length) window.addEventListener("resize",placeTopTabs);
     topTabs.push(tab);
-    const move = left => {
-      tab.position = clamp(left/Math.max(1,document.documentElement.clientWidth-tab.width),0,1);
+    const move=(edge,start)=>{
+      tab.edge=edge;
+      const length=sideEdge(edge)?innerHeight:document.documentElement.clientWidth;
+      tab.position=clamp(start/Math.max(1,length-tab.width),0,1);
       placeTopTabs();
     };
-    const savePosition = () => {
-      try { localStorage.setItem(key,String(tab.position)); } catch {}
+    const savePosition=()=>{
+      try {
+        localStorage.setItem(key,String(tab.position));
+        localStorage.setItem(key+"-edge",tab.edge);
+      } catch {}
     };
-    let drag = null, moved = false;
-    button.addEventListener("pointerdown", event => {
-      if (event.button!==0 || !event.isPrimary || drag) return;
-      moved = false;
-      drag = {id:event.pointerId, x:event.clientX, start:tab.left};
+    let drag=null,moved=false;
+    button.addEventListener("pointerdown",event=>{
+      if(event.button!==0 || !event.isPrimary || drag)return;
+      moved=false;
+      drag={id:event.pointerId,x:event.clientX,y:event.clientY,start:tab.left,edge:tab.edge,position:tab.position};
       button.setPointerCapture(event.pointerId);
     });
-    button.addEventListener("pointermove", event => {
-      if (event.pointerId!==drag?.id) return;
-      const dx = event.clientX-drag.x;
-      if (!moved && Math.abs(dx)<4) return;
-      moved = true;
-      move(drag.start+dx);
+    button.addEventListener("pointermove",event=>{
+      if(event.pointerId!==drag?.id)return;
+      const x=event.clientX,y=event.clientY,dx=x-drag.x,dy=y-drag.y;
+      if(!moved && Math.hypot(dx,dy)<4)return;
+      moved=true;
+      const distance={left:x,right:document.documentElement.clientWidth-x,top:y,bottom:innerHeight-y};
+      // Keep the chosen edge at a corner until the pointer clears it.
+      const nearest=tabEdges.reduce((a,b)=>distance[b]<distance[a]?b:a);
+      const edge=distance[nearest]+10<distance[tab.edge]?nearest:tab.edge;
+      const side=sideEdge(edge);
+      move(edge,edge===drag.edge?drag.start+(side?dy:dx):(side?y:x)-tab.width/2);
     });
-    button.addEventListener("lostpointercapture", event => {
-      if (event.pointerId!==drag?.id) return;
-      if (moved) savePosition();
-      drag = null;
+    button.addEventListener("pointercancel",event=>{
+      if(event.pointerId!==drag?.id)return;
+      tab.edge=drag.edge;tab.position=drag.position;drag=null;moved=false;placeTopTabs();
     });
-    button.addEventListener("keydown", event => {
-      if (!event.altKey || !["ArrowLeft","ArrowRight"].includes(event.key)) return;
+    button.addEventListener("lostpointercapture",event=>{
+      if(event.pointerId!==drag?.id)return;
+      if(moved)savePosition();
+      drag=null;
+    });
+    button.addEventListener("keydown",event=>{
+      const direction={ArrowUp:"top",ArrowDown:"bottom",ArrowLeft:"left",ArrowRight:"right"}[event.key];
+      if(!event.altKey || !direction)return;
       event.preventDefault();
       event.stopPropagation();
-      move(tab.left + (event.key==="ArrowLeft" ? -12 : 12));
+      if(sideEdge(direction)!==sideEdge(tab.edge))
+        move(tab.edge,tab.left+(["left","top"].includes(direction)?-12:12));
+      else if(direction!==tab.edge)move(direction,tab.left);
+      else return;
       savePosition();
     });
     button.addEventListener("click", event => {
@@ -16324,10 +16376,12 @@
     function position() {
       if (group.hidden) return;
       const box=button.getBoundingClientRect();
-      const width=group.offsetWidth;
-      group.style.left=clamp(Math.round(box.left+(box.width-width)/2),0,
-        Math.max(0,document.documentElement.clientWidth-width))+"px";
-      group.style.setProperty("--manual-top",Math.ceil(box.bottom+2)+"px");
+      const edge=button.dataset.tabEdge;
+      const avail=edge==="bottom"?box.top:edge==="top"?innerHeight-box.bottom:innerHeight;
+      group.style.maxHeight=Math.max(0,avail-6)+"px";
+      const pos=dockTabPanel(button,group.offsetWidth,group.offsetHeight);
+      group.style.left=pos.x+"px";
+      group.style.setProperty("--manual-top",pos.y+"px");
     }
     function expand(open,remember=true) {
       group.hidden=!open;
@@ -16347,6 +16401,7 @@
       }
     } catch {}
     expand(open,false);
+    new ResizeObserver(position).observe(group);
     byId("romb-controls").addEventListener("romb-top-tabs-moved",position);
     button.addEventListener("click",()=>expand(group.hidden));
     function escape(event) {
@@ -20201,7 +20256,7 @@
     }
 
     // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
-    place(board, waveLabels, phaseTabGrid, byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
+    place(board, waveLabels, phaseTabGrid, byId("romb-manual-menu"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,

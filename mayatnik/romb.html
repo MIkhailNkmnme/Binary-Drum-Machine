@@ -53,7 +53,7 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=638"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=713"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=634"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
@@ -101,7 +101,7 @@
   <link rel="stylesheet" href="rhomb-phase-history.css?v=706">
   <script defer src="rhomb-phase-fit.js?v=706"></script>
   <script defer src="rhomb-phase-history.js?v=706"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=712"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=713"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2228,6 +2228,42 @@
       #rhomb-pendulum :is(#romb-builder,#romb-stack-toggle,#romb-one-levels).romb-top-tab {
         white-space:nowrap; letter-spacing:-.3px;
       }
+    }
+    #rhomb-pendulum .romb-top-tab[data-tab-edge] {
+      --tab-size:min(var(--tab-width),var(--tab-limit,66px));
+      width:var(--tab-size); height:calc(var(--tab-size) / 2); left:var(--tab-at,0px);
+    }
+    #rhomb-pendulum .romb-top-tab[data-tab-edge="bottom"] {
+      top:auto; bottom:calc(var(--tab-inset,0px) + env(safe-area-inset-bottom,0px));
+      align-items:flex-end; padding:0 0 3px;
+      clip-path:polygon(0 100%,50% 0,100% 100%);
+    }
+    #rhomb-pendulum .romb-top-tab[data-tab-edge="bottom"]::after { transform:scaleY(-1); }
+    .romb-top-tab[data-tab-edge="bottom"] .romb-tab-symbol {top:auto;bottom:0;transform:translateX(-50%) rotate(180deg)}
+    [data-romb-tab="levels"][data-tab-edge="bottom"] .romb-tab-symbol {bottom:14%;transform:translateX(-50%) rotate(45deg)}
+    #rhomb-pendulum .romb-top-tab:is([data-tab-edge="left"],[data-tab-edge="right"]) {
+      width:calc(var(--tab-size) / 2); height:var(--tab-size); top:var(--tab-at);
+      padding:0 2px; align-items:center; font-size:min(12px,calc(var(--tab-size) * .21));
+    }
+    #rhomb-pendulum .romb-top-tab[data-tab-edge="left"] {
+      left:env(safe-area-inset-left,0px); justify-content:flex-start; clip-path:polygon(0 0,100% 50%,0 100%);
+    }
+    #rhomb-pendulum .romb-top-tab[data-tab-edge="right"] {
+      left:auto; right:calc(var(--tab-inset,0px) + env(safe-area-inset-right,0px)); justify-content:flex-end; clip-path:polygon(100% 0,100% 100%,0 50%);
+    }
+    #rhomb-pendulum .romb-top-tab:is([data-tab-edge="left"],[data-tab-edge="right"])::after {
+      clip-path:polygon(0 0,0 var(--tab-tip),calc(100% - var(--tab-tip)) 50%,0 calc(100% - var(--tab-tip)),0 100%,100% 50%);
+    }
+    #rhomb-pendulum [data-tab-edge="right"].romb-top-tab::after {transform:scaleX(-1)}
+    .romb-top-tab[data-tab-edge="left"] .romb-tab-symbol {left:0;top:50%;transform:translateY(-50%) rotate(-90deg)}
+    .romb-top-tab[data-tab-edge="right"] .romb-tab-symbol {left:auto;right:0;top:50%;transform:translateY(-50%) rotate(90deg)}
+    .romb-top-tab:is([data-tab-edge="left"],[data-tab-edge="right"]) .romb-tab-symbol {--square:calc(var(--tab-size)/3)}
+    [data-romb-tab="levels"]:is([data-tab-edge="left"],[data-tab-edge="right"]) .romb-tab-symbol {
+      width:calc(var(--tab-size) * .3);left:50%;right:auto;transform:translate(-50%,-50%) rotate(45deg)
+    }
+    [data-romb-tab="builder"]:is([data-tab-edge="left"],[data-tab-edge="right"])::before {width:65%}
+    #rhomb-pendulum .romb-size-tab .romb-top-tab:is([data-tab-edge="right"],[data-tab-edge="left"]) {
+      font-size:calc(var(--tab-size) * .15);padding:0 1px;
     }
     .romb-scale-mode-cluster {
       --romb-mode-size:44px;
