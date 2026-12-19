@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.700</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.701</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -97,7 +97,8 @@
   <script defer src="rhomb-field-stack.js?v=673"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=699"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=700"></script>
+  <script defer src="rhomb-cell-sound.js?v=701"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=701"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -3559,6 +3560,19 @@
     }
   </style>
   <link rel="stylesheet" href="rhomb-transport.css?v=687">
+  <style>
+    #romb-sound-panel:not([hidden]) { display:grid;gap:2px;width:100%;min-width:0 }
+    #romb-sound-panel[hidden] {display:none!important}
+    #romb-sound-panel .gz-hx { margin:0; min-width:0 }
+    #romb-sound-panel label.gz-hx {display:flex;justify-content:center;align-items:center;gap:5px}
+    #romb-sound-panel input[type=number] {min-width:0;width:65%;height:17px;padding:0 2px;color:#d2f4fa;background:#09141e;border:0;text-align:center;font:12px monospace}
+    #romb-sound-panel label > span {position:relative;z-index:1;color:#a2e1db}
+    #romb-sound-panel #romb-sound-volume {width:68%!important;height:15px!important;accent-color:#85d6dc;appearance:auto!important;position:relative;z-index:1;background:transparent}
+    #romb-sound-panel #romb-sound-octave {position:absolute;display:block!important;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:3;background:#162331;padding:0 3px}
+    #romb-sound-panel input[type=number] {position:relative;z-index:1}
+    #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
+    #romb-sound-note {line-height:19px!important}
+  </style>
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -3594,7 +3608,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.700</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.701</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -4321,6 +4335,24 @@
         </div>
         <button type="button" id="romb-field-axis-a" class="gz-hx" data-user-label aria-pressed="false" aria-controls="romb-field-axis" hidden
           title="Показать ось А между клетками. На нечётном шаге ось сохраняет положение чётного шага"><span class="gz-ic" aria-hidden="true">│</span><span class="gz-nm">Ось А</span></button>
+        <button type="button" class="gz-hx" id="romb-sound-toggle" aria-label="Звук из битов" hidden
+          title="Звук из битов. При воспроизведении частоту задают появления единицы в одной и той же клетке исходного поля."
+          aria-pressed="false" aria-expanded="false" aria-controls="romb-sound-panel"><span class="gz-ic" aria-hidden="true">♫</span><span class="gz-nm">Звук</span></button>
+        <div id="romb-sound-panel" hidden role="group" aria-label="Звук из битов">
+          <div class="gz-hx gz-pair gz-split romb-pattern-pair" role="group" aria-label="Количество клеток">
+            <button type="button" class="gz-half gz-h0" id="romb-sound-one" aria-label="Одна клетка" title="Слушать только выбранную клетку" aria-pressed="false">1</button>
+            <button type="button" class="gz-half gz-h1" id="romb-sound-five" aria-label="До пяти клеток" title="Добавить четыре точки по осям" aria-pressed="true">5</button>
+          </div>
+          <label class="gz-hx" title="Столбец исходного поля, нумерация слева с нуля"><span>X</span><input id="romb-sound-x" type="number" min="0" step="1" aria-label="Столбец звука"></label>
+          <label class="gz-hx" title="Строка исходного поля, нумерация сверху с нуля"><span>Y</span><input id="romb-sound-y" type="number" min="0" step="1" aria-label="Строка звука"></label>
+          <div class="gz-hx gz-pair gz-split romb-pattern-pair" role="group" aria-label="Сдвиг в октавах">
+            <button type="button" class="gz-half gz-h0" id="romb-sound-less" title="На октаву ниже" aria-label="На октаву ниже">−</button>
+            <output id="romb-sound-octave" title="Сдвиг на целое число октав">+7</output>
+            <button type="button" class="gz-half gz-h1" id="romb-sound-more" title="На октаву выше" aria-label="На октаву выше">+</button>
+          </div>
+          <label class="gz-hx" title="Громкость"><span>♪</span><input type="range" id="romb-sound-volume" min="0" max="100" value="45" aria-label="Громкость звука"></label>
+          <output id="romb-sound-note" aria-live="off" title="Интервал в кадрах и частота выбранной клетки">—</output>
+        </div>
         <button type="button" class="gz-hx" id="romb-library-open" aria-label="Библиотека" title="Библиотека"
           aria-expanded="false" aria-controls="romb-library-side-panel" hidden><span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">Библиотека</span></button>
         <button type="button" class="gz-hx" id="romb-turn-field" hidden aria-pressed="false" aria-controls="romb-field"

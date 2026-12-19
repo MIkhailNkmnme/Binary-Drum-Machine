@@ -1209,6 +1209,7 @@
   let coinFrameInfo, recording;
   let liveRecorder;
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
+  let cellSound;
   let field, depth, frame, column, branches, routeWrap;
   let builder, beforeBuilder, builderCamera;
   function toggleBuilderPhases() {
@@ -5232,6 +5233,7 @@
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
+    if (cellSound?.enabled) cellSound.clear();
     if (pendingRowPin !== target) pendingRowPin = null;
     if (!keepPlayback) phasePreviews?.clear();
     subframe = 0;
@@ -18221,6 +18223,10 @@
   function setPlaying(active) {
     if (active === playing) return;
     playing = active;
+    if (cellSound?.enabled) {
+      if (active) cellSound.begin();
+      else cellSound.pause();
+    }
     if (!draftTwo) return;
     // A pause can arrive without a new frame. Redraw the editing overlay
     // without changing the saved guide or axis preferences.
@@ -18300,9 +18306,13 @@
     frameRequest = 0;
     // Hold ongoing playback and previous seeks while the pointer owns the
     // timeline. The slider's change event resumes even after a cancelled drag.
-    if (frameControl.hasAttribute("data-scrubbing")) return;
+    if (frameControl.hasAttribute("data-scrubbing")) {
+      if (cellSound?.enabled) cellSound.clear();
+      return;
+    }
     restorePendingAnimatrix();
     if (fieldWave?.values && !fieldWave.suspended) {
+      if (cellSound?.enabled) cellSound.pause();
       updateStrobe(now);
       if (fieldWave.advance(now, delay, stepCount())) {
         syncTransport();
@@ -18426,6 +18436,9 @@
     if (shouldPaint) {
       dirty = false;
       paint();
+      // Only the live transport commits sound. Repaints, seeks and private exports are silent.
+      if (cellSound?.enabled && playing && !pending && seekTarget === null && !fieldWave?.values)
+        cellSound.sample(field,frame,now);
       if (hubActive && resumeHubScene && !pending && frame > 0) {
         resumeHubScene = false;
         if (!playing) togglePlay();
@@ -23245,6 +23258,10 @@
       frameControl.querySelector(".romb-frame-row").append(loopMenu);
     }
     splitPaintGroups(byId("romb-controls"));
+    if (draftTwo && mainTab && window.RhombCellSound && byId("romb-sound-toggle")) {
+      cellSound = window.RhombCellSound.mount(() => field);
+      byId("romb-sound-toggle").hidden = false;
+    }
     if (draftTwo && mainTab) mountThinningGroup();
     mountPatternColorPickers(byId("romb-controls"));
     if (mainTab) mountSideMenus();
