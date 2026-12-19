@@ -1947,6 +1947,9 @@
     }
     phaseFullSize = saved.phaseFullSize === true;
     phaseRecolor = saved.phaseRecolor !== false;
+    phaseLayers=Number.isInteger(saved.phaseLayers)?clamp(saved.phaseLayers,0,5):0;
+    phaseLayerMode=Object.hasOwn(phaseLayerNames,saved.phaseLayerMode)?saved.phaseLayerMode:"fade";
+    syncLayers();
     phaseZeroTrail = separateHalfPhases && saved.phaseZeroTrail===true;
     for (const button of trailButtons) button.setAttribute("aria-pressed",String(phaseZeroTrail));
     if (separateHalfPhases && phaseTableLimit) {
@@ -2075,7 +2078,7 @@
       freePhaseLinks:regular?.links,
       freePhaseLevels:regular?.levels, phaseTree, treeLevels, phaseEditing, phaseDefault,
       waveLevels, wavePhasePositions:waveEditorActive ? activePhases.points : parkedPhases?.points,
-      ...(separateHalfPhases ? {phaseHistory:phaseHistory?.capture(), phaseRecolor, phaseZeroTrail, phaseTableEnd:phaseTableLimit?.valueAsNumber,
+      ...(separateHalfPhases ? {phaseHistory:phaseHistory?.capture(), phaseRecolor, phaseZeroTrail, phaseLayers, phaseLayerMode, phaseTableEnd:phaseTableLimit?.valueAsNumber,
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor, plainPhaseIndices:Object.fromEntries(plainPhaseIndices)} : {}),
       ...(bookControls ? {rhombBook:{enabled:bookEnabled, offset:bookOffset, settings:bookControls.capture()}} : {}),
@@ -2765,6 +2768,7 @@
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, wallpaper = false} = {}) {
     guideStrip=guidePast=null;
+    layerMemory=null;
     phaseHistory?.reset();
     manualFilm?.off();
     inkLab?.clearHistory();
@@ -5420,6 +5424,7 @@
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
     guideStrip=guidePast=null;
     if (cellSound?.enabled) cellSound.clear();
+    layerMemory=null;
     phaseHistory?.reset();
     if (pendingRowPin !== target) pendingRowPin = null;
     if (!keepPlayback) phasePreviews?.clear();
@@ -8529,6 +8534,107 @@
     fill();
   }
 
+  // One bit per previous pass at each source coordinate. The same coordinates
+  // feed all lattices, including the original. Never store 85 separate films.
+  const phaseLayerNames={fade:"След",xor:"XOR",or:"ИЛИ"};
+  let phaseLayers=0,phaseLayerMode="fade",layerControls,layerMemory;
+  function syncLayers(){
+    if(!layerControls)return;
+    const {range,label,mode}=layerControls;
+    range.value=phaseLayers;
+    label.textContent=phaseLayers;
+    mode.querySelector(".gz-nm").textContent="Слой · "+phaseLayerNames[phaseLayerMode];
+    mode.setAttribute("aria-pressed",String(phaseLayers>0));
+    mode.title=({fade:"Затухающий след единиц",xor:"XOR текущего и предыдущих кадров",or:"ИЛИ текущего и предыдущих кадров"})[phaseLayerMode]+" · нажмите для смены режима";
+    mode.setAttribute("aria-label",mode.title);
+  }
+  function mountLayers(parent) {
+    const mode=document.createElement("button"), box=document.createElement("label");
+    mode.type="button";
+    mode.className=box.className="gz-hx";
+    mode.id="romb-phase-layer-mode";
+    mode.innerHTML='<span class="gz-nm" data-user-label></span>';
+    box.id="romb-phase-layers";
+    box.title="Предыдущие кадры на оригинале и фазах · 0 выключает наложение";
+    box.innerHTML='<span>−</span><input type="range" min="0" max="5" step="1" aria-label="Количество предыдущих кадров для наложения"><output></output>';
+    const range=box.querySelector("input");
+    layerControls={box,mode,range,label:box.querySelector("output")};
+    mode.onclick=()=>{
+      const modes=Object.keys(phaseLayerNames);
+      phaseLayerMode=modes[(modes.indexOf(phaseLayerMode)+1)%modes.length];
+      syncLayers();save();redraw();
+    };
+    range.oninput=()=>{phaseLayers=range.valueAsNumber;syncLayers();redraw()};
+    range.onchange=save;
+    parent.append(mode,box);
+    syncLayers();
+  }
+
+  function phaseLayerFrame(tree) {
+    if (!phaseLayers || frame<1 || privateRunDepth || seekTarget!==null) {
+      layerMemory=null;
+      return tree;
+    }
+    const {width,height,left,top}=tree, sides=sidePhaseBounds();
+    const ox=sides?0:fieldColumns().origin,oy=sides?0:fieldRowOrigin();
+    const key=[width,height,left,top,ox,oy,sides?.key,statisticsPaintRevision,colorKey,phaseZeroTrail,phaseLayers].join("/");
+    const first=Math.max(0,frame-phaseLayers), size=width*height;
+    let m=layerMemory;
+    if(!m || m.key!==key || m.field!==field || m.start>first || m.next>frame || m.next<first) {
+      m=layerMemory={key,field,start:first,next:first,reader:historyReader(first),
+        valid:new Uint8Array(size),ones:new Uint8Array(size),color:new Uint32Array(size),
+        scratch:{dx:0,dy:0,words:new Uint32Array(size),freeCells:new Uint8Array(size)}};
+    }
+    const mask=(1<<phaseLayers)-1, deadline=performance.now()+12;
+    while(m.next<frame) {
+      const ready=m.reader.read(m.next,deadline,()=>{
+        const sample={width,height,left,top,sides,factor:1};
+        paintSampledTiles([m.scratch],sample,true);
+        const {freeCells,words}=m.scratch;
+        for(let i=0;i<size;i++){
+          const cell=freeCells[i]&3;
+          m.valid[i]=((m.valid[i]<<1)|Number(cell>0))&mask;
+          m.ones[i]=((m.ones[i]<<1)|Number(cell===2))&mask;
+          if(cell===2)m.color[i]=words[i];
+        }
+      });
+      if(ready)m.next++;
+      if(!ready || (m.next<frame && performance.now()>=deadline)){redraw();return tree}
+    }
+    const fade=phaseLayerMode==="fade",xor=phaseLayerMode==="xor";
+    for(const tile of tree.tiles){
+      const {factor:f,pitch,words,freeCells}=tile;
+      if(!(tree.treeMask&f))continue;
+      const x0=(tile.dx+ox)%f,y0=(tile.dy+oy)%f;
+      for(let r=0;r<tile.height;r++){
+        let i=(y0+r*f)*width+x0;
+        for(let j=r*pitch,end=j+tile.width;j<end;j++,i+=f){
+          const cell=freeCells[j]&3,past=m.ones[i];
+          if(!m.valid[i] || (freeCells[j]&4))continue;
+          if(fade) {
+            if(cell===2 || !past)continue;
+            const age=32-Math.clz32(past&-past), ink=m.color[i], bg=words[j];
+            const alpha=(7-age)/10;
+            if(!bg)words[j]=(ink&0xffffff)|(Math.round((ink>>>24)*alpha)<<24);
+            else {
+              let color=0xff000000;
+              for(let k=0;k<24;k+=8)color|=Math.round(((ink>>>k)&255)*alpha+((bg>>>k)&255)*(1-alpha))<<k;
+              words[j]=color;
+            }
+          } else {
+            let bit=Number(cell===2);
+            if(xor){let tmp=past;while(tmp){bit^=1;tmp&=tmp-1}}
+            else if(past)bit=1;
+            if(cell===bit+1)continue;
+            freeCells[j]=bit+1;
+            words[j]=bit ? m.color[i] : tree.palette[0];
+          }
+        }
+      }
+    }
+    return tree;
+  }
+
   function mountZeroTrail(parent) {
     if (!parent || !separateHalfPhases) return;
     const button=document.createElement("button");
@@ -8640,7 +8746,7 @@
       }
       return;
     }
-    const tree=treeActive() ? treeFrame() : null;
+    const tree=treeActive() ? phaseLayerFrame(treeFrame()) : null;
     if (!tree) treeTiles=null;
     if (!tree) sampleTiles(factor, width, height, ratio, false);
     else phaseWindow=null;
@@ -11872,6 +11978,11 @@
       halfPhaseLayoutPicker.hidden = !halfPhases;
       phaseHistory?.available(phaseField && !wave);
       if (!historyVisible()) phaseHistory?.hide();
+      if(layerControls){
+        const visible=phaseField && treeActive() && !historyVisible();
+        layerControls.mode.hidden=layerControls.box.hidden=!visible;
+        if(!visible)layerMemory=null;
+      }
       if (phaseFitButton) phaseFitButton.hidden=!compactPhaseView() || historyVisible();
       freePhaseBlendPicker.hidden = !editing;
       freePhasePanel.hidden = !free || historyVisible();
@@ -21072,6 +21183,7 @@
             change() { save(); redraw(); },
             seek(at) { seek(at); }
           });
+          mountLayers(halfPhaseLayoutPicker.parentElement);
           mountZeroTrail(halfPhaseLayoutPicker.parentElement);
         }
         treeControls=document.createElement("div");
