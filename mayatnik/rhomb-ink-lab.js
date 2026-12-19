@@ -107,6 +107,8 @@
 
   const palettes={
     classic:['Исходная'],
+    bw:['Ч/Б','#000000','#ffffff','#ffffff','#000000'],
+    gray:['Серые','#202020','#454545','#6a6a6a','#909090','#b5b5b5','#dadada','#fafafa'],
     ice:['Лёд','#7ffbff','#3dadf5','#8276fb','#b7dafa','#43cfbc','#4678dc'],
     fire:['Огонь','#fff29b','#ffc04b','#ff8333','#ec4641','#b72466','#ff9383'],
     rainbow:['Радуга','#ff5252','#ff9c34','#ffe14d','#54da76','#49d7ec','#527dff','#be76f4']
@@ -127,12 +129,18 @@
     const hiddenLevels=mergeRanges(ranges.filter(r=>Array.isArray(r) && r.length===2 &&
       r.every(Number.isInteger) && r[0]>=0 && r[0]<=r[1] && r[1]<=lastLevel));
     const levelPalette=Object.hasOwn(palettes,saved?.levelPalette) ? saved.levelPalette : 'classic';
-    const colors={};
-    for (const [n,color] of Object.entries(saved?.colors || {})) {
-      if (/^(0|[1-9][0-9]*)$/.test(n) && +n<=lastLevel && /^#[0-9a-f]{6}$/i.test(color))
-        colors[n]=color;
-    }
-    return {levelPalette,hiddenLevels,colors};
+    const readColors=values=>Object.fromEntries(Object.entries(values || {}).filter(([n,color])=>
+      /^(0|[1-9][0-9]*)$/.test(n) && +n<=lastLevel && typeof color==='string' && /^#[0-9a-f]{6}$/i.test(color)));
+    const colors=readColors(saved?.colors);
+    // Old presets used one palette and manual swatch for both bits.
+    const legacy=saved?.zeroPalette===undefined;
+    const zeroPalette=legacy && levelPalette!=='classic' ? levelPalette :
+      saved?.zeroPalette==='linked' || Object.hasOwn(palettes,saved?.zeroPalette) ? saved.zeroPalette : 'solid';
+    const zeroColors=legacy ? {...colors} : readColors(saved.zeroColors);
+    const zeroColor=typeof saved?.zeroColor==='string' && /^#[0-9a-f]{6}$/i.test(saved.zeroColor) ? saved.zeroColor : '#000000';
+    const zeroBrightness=Number.isInteger(saved?.zeroBrightness) && saved.zeroBrightness>=1 && saved.zeroBrightness<=99
+      ? saved.zeroBrightness : 50;
+    return {levelPalette,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness};
   }
 
   function settings(saved={}) {
@@ -176,16 +184,29 @@
       recent.clear();
       current=null;
     }
-    function colorAt(n) {
-      const palette=palettes[o.levelPalette];
-      return o.colors[n] ?? (palette.length===1 ? autoColor(n) : palette[1+n%(palette.length-1)]);
+    function paletteColor(key,n) {
+      const palette=palettes[key];
+      return key==='classic' ? autoColor(n) : palette[1+n%(palette.length-1)];
     }
-    function levelWord(n) {
-      if (!levelInks.has(n)) {
-        const hidden=o.hiddenLevels.some(([a,b])=>n>=a && n<=b);
-        levelInks.set(n,hidden ? 0 : (0xff000000|fromHex(colorAt(n)))>>>0);
+    function colorAt(n) {
+      return o.colors[n] ?? paletteColor(o.levelPalette,n);
+    }
+    function zeroAt(n,oneColor) {
+      if (o.zeroPalette==='linked') {
+        return oneColor.replace(/[0-9a-f]{2}/gi,part=>
+          Math.round(parseInt(part,16)*o.zeroBrightness/100).toString(16).padStart(2,'0'));
       }
-      return levelInks.get(n);
+      return o.zeroColors[n] ?? (o.zeroPalette==='solid' ? o.zeroColor : paletteColor(o.zeroPalette,n));
+    }
+    function levelWord(n,bit=1) {
+      let pair=levelInks.get(n);
+      if (!pair) {
+        const hidden=o.hiddenLevels.some(([a,b])=>n>=a && n<=b);
+        const oneColor=colorAt(n);
+        pair=hidden ? [0,0] : [zeroAt(n,oneColor),oneColor].map(value=>(0xff000000|fromHex(value))>>>0);
+        levelInks.set(n,pair);
+      }
+      return pair[bit];
     }
     function visibleRange(a,b,show) {
       if (show) {
@@ -514,7 +535,14 @@
           <output role="status" aria-live="polite"></output>
         </form>
         <div class="level-tools">
-          <div class="level-palettes"></div>
+          <div class="level-palettes" role="group" aria-label="Палитра единиц"><b class="level-one-label">1</b></div>
+          <div class="level-zeros" role="group" aria-label="Цвет всех нулей">
+            <b class="level-zero-label">0</b>
+            <input type="color" class="level-zero-color" aria-label="Один цвет для всех нулей" title="Один цвет для всех нулей">
+          </div>
+          <label class="level-brightness" hidden>Яркость 0
+            <input type="range" min="1" max="99" step="1" aria-label="Яркость нуля в процентах от единицы"><span></span>
+          </label>
           <form class="level-filter">
             <span>Уровни</span>
             <input type="number" min="0" max="4294967295" placeholder="От" aria-label="От уровня включительно">
@@ -525,7 +553,7 @@
           <div class="level-saved"></div>
         </div>
         <div class="level-scroll" tabindex="0" aria-label="Уровни текущего кадра">
-          <table><thead><tr><th rowspan="2" aria-label="Уровень">№</th><th rowspan="2">Цвет</th><th rowspan="2"><button type="button" class="level-auto" aria-label="Вернуть автоматические цвета всех уровней">Авто</button></th><th rowspan="2" title="Показывать уровень на поле">Вкл</th></tr><tr></tr></thead><tbody></tbody></table>
+          <table><thead><tr><th rowspan="2" aria-label="Уровень">№</th><th rowspan="2" title="Цвет нуля и единицы">0 · 1</th><th rowspan="2"><button type="button" class="level-auto" aria-label="Вернуть автоматические цвета всех уровней">Авто</button></th><th rowspan="2" title="Показывать уровень на поле">Вкл</th></tr><tr></tr></thead><tbody></tbody></table>
         </div>`;
       css.textContent+=`
         #romb-simple-ink [hidden]{display:none!important}
@@ -568,13 +596,25 @@
         #romb-level-table .level-range input::placeholder{color:#aed2db}
         #romb-level-table .level-range button{width:76px;height:24px}
         #romb-level-table .level-range output{color:#8de6e3}
+        #romb-level-table .level-range .level-save{width:auto;padding:0 8px;margin-left:auto}
         #romb-level-table .level-five{width:90px;height:22px}
         #romb-level-table :is(.level-tools,.level-range){flex:none}
         #romb-level-table .level-tools{display:grid;gap:3px;margin:0 0 3px}
         #romb-level-table .level-tools :is(form,div){margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:3px;font-size:12px}
         #romb-level-table .level-tools button{height:24px;width:auto;padding:0 8px}
-        #romb-level-table .level-tools .level-palettes button{flex:1 0 auto}
-        #romb-level-table .level-palettes [data-palette]{border-bottom:3px solid transparent;border-image:var(--swatches) 1}
+        #romb-level-table .level-tools :is(.level-palettes,.level-zeros) button{flex:1 0 auto;padding:0 6px}
+        #romb-level-table .level-zero-label{color:#76cfef}
+        #romb-level-table .level-one-label{color:#ffcf7d}
+        #romb-level-table .level-tools b{width:16px;text-align:center}
+        #romb-level-table .level-zero-color{height:22px;width:28px;margin:0}
+        #romb-level-table .level-brightness:not([hidden]){display:flex;align-items:center;gap:6px;font-size:12px;color:#8de6e3}
+        #romb-level-table .level-brightness input{width:100px;flex:1;height:20px;accent-color:#62d4df;
+          background:linear-gradient(#45828a,#45828a) center / 100% 2px no-repeat!important}
+        #romb-level-table .level-brightness span{width:4ch;text-align:right}
+        #romb-level-table .level-swatches{display:flex;gap:2px}
+        #romb-level-table .level-swatches input{width:15px;flex:1}
+        #romb-level-table .level-swatches input:disabled{opacity:1;cursor:default}
+        #romb-level-table :is([data-palette],[data-zero-palette]){border-bottom:3px solid transparent;border-image:var(--swatches) 1}
         #romb-level-table button[aria-pressed=true]{background:#17465a;box-shadow:inset 0 0 0 2px #72e6eb;color:#fff}
         #romb-level-table .level-filter input{display:inline-block;font:inherit;margin:0;width:62px;height:24px;background:#081820;border:1px solid #416675;color:#fff;cursor:text;text-align:center}
         #romb-level-table .level-filter input::placeholder{color:#aed2db}
@@ -618,9 +658,9 @@
       const scroller=table.querySelector('.level-scroll');
       const tools=table.querySelector('.level-tools');
       const lines=new Map();
-      function setColor(n,value) {
-        if (value) o.colors[n]=value;
-        else delete o.colors[n];
+      function setColor(n,colors,value) {
+        if (value) colors[n]=value;
+        else delete colors[n];
         levelInks.delete(n);
         saveColors();
       }
@@ -632,17 +672,27 @@
       function addLevel(n) {
         const row=el('tr');
         row.insertCell().textContent=n;
-        const color=el('input',{type:'color',title:'Цвет уровня '+n});
+        const pair=el('div',{className:'level-swatches'});
+        const zero=el('input',{type:'color',className:'level-zero',title:'Цвет нуля уровня '+n});
+        const color=el('input',{type:'color',className:'level-one',title:'Цвет единицы уровня '+n});
+        for (const swatch of [zero,color]) swatch.setAttribute('aria-label',swatch.title);
+        pair.append(zero,color);
+        row.insertCell().append(pair);
         const auto=el('input',{type:'checkbox',title:'Автоматический цвет уровня '+n});
         const enabled=el('input',{type:'checkbox',className:'level-on',title:'Показывать уровень '+n});
-        for (const input of [color,auto,enabled]) {
+        for (const input of [auto,enabled]) {
           input.setAttribute('aria-label',input.title);
           row.insertCell().append(input);
         }
-        color.oninput=()=>{auto.checked=false;setColor(n,color.value);};
-        auto.onchange=()=>setColor(n,auto.checked?null:color.value);
+        zero.oninput=()=>setColor(n,o.zeroColors,zero.value);
+        color.oninput=()=>setColor(n,o.colors,color.value);
+        auto.onchange=()=>{
+          if (auto.checked) delete o.zeroColors[n];
+          else if (!zero.disabled) o.zeroColors[n]=zero.value;
+          setColor(n,o.colors,auto.checked?null:color.value);
+        };
         enabled.onchange=()=>{visibleRange(n,n,enabled.checked);saveColors();};
-        const entry={row,color,auto,enabled};
+        const entry={row,zero,color,auto,enabled};
         lines.set(n,entry);
         return entry;
       }
@@ -677,6 +727,27 @@
         parent.append(button);
         return button;
       }
+      const zeros=tools.querySelector('.level-zeros'), picker=zeros.querySelector('input');
+      const brightness=tools.querySelector('.level-brightness'), slider=brightness.querySelector('input');
+      function selectZeros(key) {
+        o.zeroPalette=key;
+        o.zeroColors={};
+        levelInks.clear();
+        saveColors();
+      }
+      picker.oninput=()=>{o.zeroColor=picker.value;selectZeros('solid');};
+      slider.oninput=()=>{
+        o.zeroBrightness=slider.valueAsNumber;
+        levelInks.clear();
+        saveColors();
+      };
+      function zeroButton(key,label,title) {
+        const b=paletteButton(zeros,label,title,()=>selectZeros(key));
+        b.dataset.zeroPalette=key;
+        return b;
+      }
+      zeroButton('solid','Один','Применить выбранный цвет ко всем нулям');
+      zeroButton('linked','0 от 1','Цвет единицы своего уровня с уменьшенной яркостью');
       for (const [key,[name,...colors]] of Object.entries(palettes)) {
         const button=paletteButton(presets,name,'Палитра для уровней с галочкой «Авто»',()=>{
           o.levelPalette=key;
@@ -684,7 +755,9 @@
           saveColors();
         });
         button.dataset.palette=key;
-        button.style.setProperty('--swatches','linear-gradient(90deg,'+(colors.length?colors:levelPalette).join(',')+')');
+        const strip='linear-gradient(90deg,'+(colors.length?colors:levelPalette).join(',')+')';
+        button.style.setProperty('--swatches',strip);
+        zeroButton(key,name,'Палитра для всех нулей').style.setProperty('--swatches',strip);
       }
       filter.oninput=()=>to.setCustomValidity('');
       filter.onsubmit=e=>{
@@ -728,12 +801,14 @@
           saved.append(group);
         }
       }
-      paletteButton(presets,'+ Сохранить','Сохранить палитру, ручные цвета и скрытые уровни',()=>{
+      const savePalette=paletteButton(range,'+ Сохранить','Сохранить цвета нулей и единиц, яркость и скрытые уровни',()=>{
         const win=presets.ownerDocument.defaultView, list=presetsInBrowser();
         const name=win.prompt('Название расцветки','Схема '+(list.length+1))?.trim();
         if (!name || (list.some(p=>p.name===name) && !win.confirm('Заменить «'+name+'»?'))) return;
         writePresets([...list.filter(p=>p.name!==name),{name,...colorSettings(o)}]);
       });
+      savePalette.className='level-save';
+      range.insertBefore(savePalette,status);
       renderPresets();
       const toggle=table.querySelector('.level-five'), wait=table.querySelector('.level-wait');
       // Retain counts only. The underlying bit planes are reused by the player.
@@ -755,7 +830,13 @@
         range.querySelector('span').textContent=kind==='Проход' ? 'Проходов' : 'Кадров';
         for (const b of presets.querySelectorAll('[data-palette]'))
           b.setAttribute('aria-pressed',String(b.dataset.palette===o.levelPalette));
-        const visible=new Set(Object.keys(o.colors).map(Number));
+        for (const b of zeros.querySelectorAll('[data-zero-palette]'))
+          b.setAttribute('aria-pressed',String(b.dataset.zeroPalette===o.zeroPalette));
+        if (picker.value!==o.zeroColor) picker.value=o.zeroColor;
+        brightness.hidden=o.zeroPalette!=='linked';
+        slider.value=o.zeroBrightness;
+        brightness.querySelector('span').textContent=o.zeroBrightness+'%';
+        const visible=new Set([...Object.keys(o.colors),...Object.keys(o.zeroColors)].map(Number));
         while (frames.cells.length>4+columns) {
           frames.deleteCell(-1); bits.deleteCell(-1); bits.deleteCell(-1);
         }
@@ -771,20 +852,20 @@
         for (const [n,entry] of lines) if (!visible.has(n)) {entry.row.remove();lines.delete(n);}
         let next=tbody.firstElementChild;
         for (const n of [...visible].sort((a,b)=>a-b)) {
-          const {row,color,auto,enabled}=lines.get(n)??addLevel(n);
+          const {row,zero,color,auto,enabled}=lines.get(n)??addLevel(n);
           if (row!==next) tbody.insertBefore(row,next);
           next=row.nextElementSibling;
           while (row.cells.length>4+2*columns) row.deleteCell(-1);
-          let latest;
           for (let i=0;i<columns;i++) {
             const bins=recent.get(number-i), counts=bins?.get(n);
-            latest??=counts;
             showCount(row,4+2*i,0,bins ? counts?.[0] : '…');
             showCount(row,5+2*i,1,bins ? counts?.[1] : '…');
           }
-          const swatch=o.levelPalette==='classic' && latest?.[0] && !latest[1] ? o.colors[n] ?? levelPalette[0] : colorAt(n);
+          const swatch=colorAt(n), zeroSwatch=zeroAt(n,swatch);
           if (color.value!==swatch) color.value=swatch;
-          auto.checked=!Object.hasOwn(o.colors,n);
+          if (zero.value!==zeroSwatch) zero.value=zeroSwatch;
+          zero.disabled=o.zeroPalette==='linked';
+          auto.checked=!Object.hasOwn(o.colors,n) && !Object.hasOwn(o.zeroColors,n);
           enabled.checked=levelWord(n)!==0;
           row.toggleAttribute('data-muted',!enabled.checked);
         }
@@ -874,7 +955,7 @@
       };
       range.addEventListener('input',()=>{status.textContent='';});
       table.addEventListener('close',()=>{stopHistory();exportJob?.abort();});
-      table.querySelector('.level-auto').onclick=()=>{o.colors={};levelInks.clear();saveColors();};
+      table.querySelector('.level-auto').onclick=()=>{o.colors={};o.zeroColors={};levelInks.clear();saveColors();};
       // Leave the fallback dialog in the board so fullscreen layout changes
       // never pull the live rows and controls out of their own window.
       function parkTable() {
@@ -939,12 +1020,13 @@
       tableButton.setAttribute('aria-haspopup','dialog');
       syncTableButton();
       levels.setAttribute('aria-description','Включить или выключить окраску. Ромб рядом открывает таблицу.');
+      function enableLevels() {
+        previousMode=o.mode;
+        update({...o,mode:'levels'});
+      }
       levels.onclick=()=>{
         if (o.mode==='levels') update({...o,mode:previousMode});
-        else {
-          previousMode=o.mode;
-          update({...o,mode:'levels'});
-        }
+        else enableLevels();
       };
       tableButton.onclick=()=>{
         if (isOpen()) { closeTable(); return; }
@@ -952,7 +1034,7 @@
         openTable();
         syncTableButton();
         if (o.mode==='levels') change(true);
-        else levels.click();
+        else enableLevels();
       };
       table.onclose=syncTableButton;
       table.onkeydown=escape;
@@ -984,9 +1066,7 @@
         const v=f.ink?.[k];
         if (o.mode==='levels') {
           if (v===undefined || f.val[k]<0) return 0;
-          const word=levelWord(v);
-          if (word && f.val[k]===0 && o.levelPalette==='classic' && !Object.hasOwn(o.colors,v)) return 0xff000000;
-          return word;
+          return levelWord(v,f.val[k]);
         }
         return painted(v)?(0xff000000|(v&RGB))>>>0:0;
       }};
