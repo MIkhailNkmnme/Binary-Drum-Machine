@@ -38,7 +38,7 @@ function engine(scene){
     };`)(field,s,core,edge,depth,span,height);
  return {field,advance};
 }
-module.exports={engine,color,original,soundScene};
+module.exports={engine,color,original,soundScene,extract};
 const recorder=require('./sound.cjs');
 const out=path.resolve(process.env.OUT||__dirname+'/../../../outputs/pendulum-812');
 const {once}=require('node:events');

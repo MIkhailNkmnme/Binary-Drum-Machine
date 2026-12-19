@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Маятник 3D · Зеркалиус</title>
+<meta name="theme-color" content="#090e16">
+<style>
+/* grozd */
+:root{color-scheme:dark;--mint:#72efdc;--edge:#233844;--muted:#91a9b6;--paper:#0b141e;--gz-h:32px;--gz-n:13px;--gz-bg:#101d28;--c:#63818e;--mono:ui-monospace,"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box}body{margin:0;background:#080f18;color:#e6f2f5;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+header,footer{position:relative;z-index:2;padding:14px clamp(14px,2.4vw,42px);background:var(--paper)}
+header,.row,.tools,.group,nav,.brand{display:flex;align-items:center;gap:10px}header{justify-content:space-between;border-bottom:1px solid var(--edge)}
+.brand svg{width:35px;height:35px}h1{font-size:19px;letter-spacing:-.65px;white-space:nowrap;font-weight:650;margin:0}h1 b{color:var(--mint);font:17px var(--mono)}
+button,input{accent-color:var(--mint);font:inherit}button{color:inherit;touch-action:manipulation}
+.gz-hx{font-size:13px;justify-content:center;padding:0 16px}
+.gz-hx.gz-hx[aria-pressed=true]{background:var(--mint);color:#a6fff2}
+.gz-hx[aria-pressed=true]::before{background:#15343c}
+.gz-hx:hover{color:white;background:#b7e8ff}.gz-hx:focus-visible{background:#fff}
+.gz-hx:disabled{opacity:.4;cursor:default}nav,.group{gap:3px}
+.icon{width:43px;font:18px var(--mono);padding:0}
+#space{position:relative;min-height:0;flex:1;background:radial-gradient(ellipse at center,#102330 0,#070f19 68%,#060b12)}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+canvas:active{cursor:grabbing}canvas:focus-visible{outline:1px solid var(--mint);outline-offset:-2px}
+.info,.meta,.legend,.camera{position:absolute;pointer-events:none;text-shadow:0 1px 3px #000;left:clamp(15px,2.5vw,42px)}
+.info,.meta{top:20px}.meta,.camera{left:auto;right:clamp(15px,2.5vw,42px);text-align:right}
+.small,dt{font:11px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+#mode-title{font-size:clamp(19px,1.8vw,28px);letter-spacing:-.8px;font-weight:520;margin:3px 0 5px}
+#dims,.legend,.camera,output{font:12px/1.6 var(--mono);color:var(--muted)}
+dl{padding:0;margin:0;line-height:1}dd{font:500 18px var(--mono);margin:4px 0 14px;font-variant-numeric:tabular-nums}
+#peak,#tally{color:var(--mint)}
+.legend,.camera{bottom:16px}.legend{display:flex;align-items:center;gap:8px}
+.swatch{display:inline-block;height:9px;width:9px;transform:rotate(45deg);background:#7091a2}
+.swatch.one{background:var(--mint)}
+#calculating{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 20px;font:13px var(--mono);background:#0a1524ed;border:1px solid var(--edge);color:var(--mint);pointer-events:none;white-space:nowrap}
+#hint{position:absolute;pointer-events:none;background:#0b1823ec;border:1px solid #58818c;padding:8px 13px;white-space:pre;font:12px/1.6 var(--mono);color:#d5fff8;box-shadow:0 5px 15px #0006}
+#phase{margin-top:12px;pointer-events:auto;flex-wrap:wrap}
+[hidden]{display:none!important}footer{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;border-top:1px solid var(--edge);padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.row{gap:16px}.row>input[type=range]{flex:1;width:0;min-width:25px}
+#play{--c:var(--mint);color:var(--mint);min-width:79px}
+#frame{background:#0a111b;border:1px solid #344956;color:#ebfaff;text-align:center;width:56px;height:30px;font:15px var(--mono);border-radius:3px;appearance:textfield}
+#frame::-webkit-inner-spin-button{appearance:none}.frame-box{display:flex;gap:7px;align-items:center;white-space:nowrap;font:13px var(--mono);color:var(--muted)}
+input[type=range]{height:18px;cursor:pointer;margin:0}
+#at{appearance:none;background:linear-gradient(to right,var(--mint) 0 var(--progress),#29404d var(--progress) 100%) no-repeat center/100% 4px}
+#at::-webkit-slider-thumb{appearance:none;background:#befff5;width:12px;height:12px;transform:rotate(45deg);border:1px solid #0f3038}
+.tools{justify-content:space-between;gap:12px}
+.tools label{display:flex;gap:10px;align-items:center;font-size:13px;color:#b3c8d3}
+.tools .gz-hx{--gz-h:27px;font-size:12px}
+select{font:13px var(--mono);color:#c2d9e1;border:1px solid #324552;background:#101e2a;height:30px;padding:0 7px;border-radius:3px}
+a{color:var(--mint);text-underline-offset:4px;text-decoration-color:#3f847e}
+a:hover{color:white}
+#lift{width:min(16vw,210px)}#lift-value{width:40px;color:var(--mint)}#guide{color:var(--muted);font-size:12px}
+dialog{background:#0d1a25;color:inherit;width:min(560px,92vw);padding:25px;border:1px solid #375666;border-radius:7px;line-height:1.55}
+dialog h2{margin:0}dialog::backdrop{background:#010610b8}dialog p{color:#bed0da}dialog strong{color:#e5f7ff}
+@media(max-width:1080px){header{flex-wrap:wrap;padding:8px 15px}nav{order:3;width:100%;justify-content:center}.info,.meta{top:12px}#guide{display:none}.brand svg{width:26px;height:26px}}
+@media(max-width:670px){
+:root{--gz-h:29px;--gz-n:9px}
+body{font-size:12px}header{gap:7px;padding:7px 10px}h1{font-size:16px}
+nav{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
+nav button{grid-column:span 2}nav button:nth-child(-n+2){grid-column:span 3}
+#phase{max-width:calc(100vw - 113px);margin-top:6px}
+nav .gz-hx{padding:0 7px;font-size:12px}
+.icon{width:34px}.tools,.row{gap:7px;flex-wrap:wrap}
+#guide,.camera,#download,.frame-box>span{display:none}
+footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
+#frame{width:41px;font-size:13px}#play{min-width:47px;padding:0 9px}#speed{padding:0 2px;font-size:11px}
+#phase .gz-hx,.tools .gz-hx{padding:0 10px;font-size:11px}
+.info{left:13px}.meta{right:13px}#mode-title{font-size:17px}.legend{bottom:8px;left:13px;font-size:10px}
+.small,dt{font-size:9px}dd{font-size:13px;margin:3px 0 7px}#dims{font-size:10px}#lift{width:21vw}.tools label{font-size:11px;gap:6px}
+.tools a{display:none}.row{flex-wrap:nowrap}.tools .group,.row .group{flex-shrink:0}#phase .gz-hx{padding:0 10px;font-size:10px}
+}
+@media(max-width:370px){.row,.group,.tools{gap:2px}.icon{width:31px}#lift{width:17vw}.brand svg{display:none}}
+@media(max-height:510px){header{flex-wrap:nowrap}nav{order:0;width:auto}header{gap:4px}nav button{min-width:0}.brand,#guide,.legend,.camera,.tools a,.meta{display:none}footer{gap:4px;padding:5px 12px}#mode-title,#dims,.small{display:none}#phase{margin:0}nav .gz-hx{font-size:11px;padding:0 10px}}
+@media(max-height:510px) and (max-width:670px){nav{flex:1}nav .gz-hx{font-size:10px;padding:0 6px}}
+@media(max-height:510px) and (min-width:555px){nav{display:flex;justify-content:center}nav button{flex:none}}
+@media(max-width:345px){#speed{width:50px}.row .icon{width:27px}#play{font-size:11px}}
+</style>
+</head>
+<body>
+<main id="app">
+<header>
+<div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="#76efdc" stroke-width="1.5" aria-hidden="true"><path d="M20 2 38 20 20 38 2 20Z M20 2 12 20 20 38 28 20Z M2 20H38"/><path d="M20 2 12 20 2 20Z M20 38 28 20 38 20Z" fill="#76efdc" opacity=".5"/></svg><h1>Маятник <b>3D</b></h1></div>
+<nav aria-label="Построение">
+<button class="gz-hx" data-mode="field" title="Исходное поле с достройкой вниз"><span>Исходник</span></button>
+<button class="gz-hx" data-mode="fold" title="Сложить низ в четыре угла"><span>Углы и XOR</span></button>
+<button class="gz-hx" data-mode="bi" title="Четыре ромба на гранях двух пирамид"><span>Бирамида</span></button>
+<button class="gz-hx" data-mode="tips" title="Четыре фазы с общей верхней вершиной"><span>Вершина</span></button>
+<button class="gz-hx" data-mode="tetra" title="Четыре фазы на вершинах тетраэдра"><span>Тетраэдр</span></button>
+</nav>
+<div class="group"><button class="gz-hx icon" id="spin" aria-label="Автовращение" title="Автовращение"><span>⟳</span></button>
+<button class="gz-hx icon" id="reset" aria-label="Вернуть исходный ракурс" title="Вернуть ракурс и масштаб"><span>⌖</span></button>
+<button class="gz-hx icon" id="help" aria-label="Как читать рельеф" title="О расчёте и управлении"><span>?</span></button></div>
+</header>
+<div id="space">
+<canvas id="canvas" aria-label="Трёхмерный Маятник. Перетащите для поворота, колесо меняет масштаб" tabindex="0"></canvas>
+<div class="info"><div class="small">N 128　/　Уровни 1</div><h2 id="mode-title">Углы и XOR</h2><div id="dims"></div>
+<div class="group" id="phase" hidden><button class="gz-hx" data-layer="all" title="Все клетки исходного поля по чётности X и Y"><span>Все биты</span></button><button class="gz-hx" data-layer="xor" title="Четыре фазы XOR"><span>XOR</span></button><button class="gz-hx" data-layer="centres" title="Четыре фазы центров"><span>V · Центры</span></button></div></div>
+<dl class="meta"><dt>Единицы</dt><dd id="tally">—</dd><dt>Нули</dt><dd id="zeros">—</dd><dt>Макс. высота</dt><dd id="peak">—</dd></dl>
+<div class="legend"><i class="swatch one"></i>1 · цвет уровня　<i class="swatch"></i>0 · серый</div>
+<div class="camera" id="camera"></div><div id="hint" hidden></div><div id="calculating" hidden>Расчёт кадра</div>
+</div>
+<footer>
+<div class="row"><div class="group">
+<button class="gz-hx icon" id="prev" aria-label="Предыдущий кадр" title="Предыдущий кадр (←)"><span>‹</span></button>
+<button class="gz-hx" id="play" title="Пуск и пауза (пробел)"><span>▶ Пуск</span></button>
+<button class="gz-hx icon" id="next" aria-label="Следующий кадр" title="Следующий кадр (→)"><span>›</span></button></div>
+<input id="at" type="range" min="1" max="812" value="812" aria-label="Перемотка">
+<div class="frame-box"><input type="number" min="1" max="812" id="frame" value="812" aria-label="Кадр"><span>/ 812</span></div>
+<select id="speed" aria-label="Скорость в кадрах за секунду"><option value="1">1 к/с</option><option value="2">2 к/с</option><option value="4">4 к/с</option><option value="8" selected>8 к/с</option><option value="16">16 к/с</option></select></div>
+<div class="tools">
+<label>Высота <input type="range" id="lift" min="0" max="200" value="100"><output id="lift-value">100%</output></label>
+<div class="group"><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
+<span id="guide">Поворот мышью · Колесо для масштаба · Щелчок по клетке</span>
+<a href="3d.html" download="Маятник-3D.html" id="download">Скачать HTML</a>
+<a href="https://1001100.online/issledovanie/pendulum-812/#fold-film">К фильму ↗</a>
+</div>
+</footer>
+</main>
+<dialog id="manual">
+<h2>Как читать рельеф</h2>
+<p><strong>Один столбик — одна клетка.</strong> С каждым приходом единицы высота растёт на один уровень. В паре 1 ⊕ 1 результат равен нулю. Ноль показан серым и сохраняет накопленную высоту. Пустота остаётся прозрачной. В нижней достройке бит переписывается на каждом шаге.</p>
+<p><strong>Углы и XOR.</strong> Значения с нижнего треугольника переходят вместе с цветом и высотой в свободные углы. Лишние клетки идут рядами под прямоугольником. Обратная связь выключена.</p>
+<p><strong>Четыре фазы исходника.</strong> «Все биты» распределяет каждую клетку по чётности X и Y. «Центры V» берут только центры диагональной сетки. В обоих случаях высота переносится из исходника. В XOR берутся четыре соседа каждой клетки, высота растёт при каждом изменении их общей чётности. Бирамида складывает фазы по диагонали, общая вершина сводит их концами, тетраэдр разводит по четырём вершинам.</p>
+<p>Перетаскивайте для поворота. Масштаб меняется колесом или двумя пальцами. Щёлкните по клетке, чтобы увидеть её уровень. Пробел управляет пуском, ← и → меняют кадр. Кнопка ⌖ возвращает начальный вид.</p>
+<form method="dialog"><button class="gz-hx"><span>Закрыть</span></button></form>
+</dialog>
+<script>/* player */</script>
+</body>
+</html>

@@ -31,6 +31,7 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mint);font-weight:5
 <nav><a href="../Zerkalius-issledovanie.html#recent">← Исследования</a><span>ЗЕРКАЛИУС　·　19.12.2026</span></nav>
 <h1>Три фильма Маятника</h1>
 <p>В первом фильме звучат клетки на шести горизонталях. Во втором слышна одна клетка в центре. В третьем звучат четыре угла и строки под ними. Каждый кадр длится ровно ⅛ секунды. Цвет единицы показывает, сколько единиц уже пришло в эту клетку.</p>
+<div class="links"><a href="3d.html?mode=fold&amp;frame=812">Открыть Маятник 3D</a><a href="3d.html?mode=bi&amp;layer=all&amp;frame=812">Четыре фазы в Бирамиде</a><a href="3d.html" download="Маятник-3D.html">Скачать автономный HTML</a></div>
 <main>
 <article id="down" data-key="down-812" data-video="ib5fdsxsXug">
 <small>01　/　1–812　·　101,5 с　·　511 × 511</small>
@@ -56,7 +57,7 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mint);font-weight:5
 <small>03　/　1–812　·　101,5 с　·　511 × 256</small>
 <h2>Углы и XOR · Свёрнутый низ</h2>
 <div class="film"><a href="https://youtu.be/nO4_riajmNg"><img src="fold-812.png" alt="Четыре заполненных угла и оставшиеся строки поля на кадре 812"><span>▶ Смотреть здесь</span></a></div>
-<div class="links"><a href="https://youtu.be/nO4_riajmNg">YouTube · Binary Drum Machine ↗</a><a id="fold-player" href="#fold">Открыть в Ромбе‑2</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/fold-812-2026-12-19/fold-812.mov">MOV 1∶1</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/fold-812-2026-12-19/fold-812.mp4">MP4</a></div>
+<div class="links"><a href="https://youtu.be/nO4_riajmNg">YouTube · Binary Drum Machine ↗</a><a id="fold-3d" href="3d.html?mode=fold&amp;frame=812">Этот кадр в 3D</a><a id="fold-player" href="#fold">Открыть в Ромбе‑2</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/fold-812-2026-12-19/fold-812.mov">MOV 1∶1</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/fold-812-2026-12-19/fold-812.mp4">MP4</a></div>
 <p>Взяли те же 812 шагов, что в первом фильме. Углы впервые заполняются на кадре <b>128</b>. Под полем остаются 64 клетки. К кадру <b>385</b> их уже 65 856. Проведите ползунком через эти два момента и сравните числа. На всех кадрах сохранилось количество единиц и нулей.</p>
 <label>Клетки в углах и под полем <input type="range" min="1" max="812" value="128"></label><output></output>
 <p>Звук возникает в 91 точке свёрнутого поля. По 10 точек в каждом углу и ещё 51 точка внизу. За 812 кадров они дали 4 971 звук на 35 частотах. Биты в углах следуют за кадром. Их влияние на следующий ход отключено.</p>
@@ -109,6 +110,7 @@ for(const card of document.querySelectorAll('article')){
  fetch(card.dataset.key+'-frames.csv').then(r=>r.text()).then(s=>{
   const rows=s.trim().split('\n').slice(1).map(r=>r.split(',').map(Number));
   input.oninput=()=>{const [f,o,z,e,h,b,corners,rest]=rows[+input.value-Number(input.min)];
+   if(card.id==='fold-film')document.getElementById('fold-3d').href='3d.html?mode=fold&frame='+f;
    out.value='Кадр '+f+' · 1 × '+o+' · 0 × '+z+' · пусто '+e+' · высота '+h+(card.id==='down'?' · вниз '+b:card.id==='fold-film'?' · в углах '+corners+' · снизу '+rest:'');
   };input.oninput();
  });
