@@ -594,7 +594,7 @@
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerGridMirrorBottom: false, cornerGridBottomFirst: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
-    zeroBottomTip: false, alternateXor: false, buildMode: "xor", bottomTriangle:false, salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, emptyStart:false,
+    zeroBottomTip: false, alternateXor: false, buildMode: "xor", bottomTriangle:false, foldMode:"off", foldHold:-1, foldFrom:-1, salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, emptyStart:false,
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
@@ -1845,6 +1845,9 @@
     options.fillBetweenHorizontal = saved.fillBetweenHorizontal !== false;
     options.zeroVoidEmpty = draftTwo && saved.zeroVoidEmpty === true;
     options.bottomTriangle = saved.bottomTriangle === true;
+    options.foldMode = draftTwo && ["plain","xor"].includes(saved.foldMode) ? saved.foldMode : "off";
+    for (const key of ["foldHold","foldFrom"]) options[key] = options.foldMode!=="off" &&
+      Number.isSafeInteger(saved[key]) && saved[key]>=0 && saved[key]<=maxFrame ? saved[key] : -1;
     options.salutSeed = draftTwo && saved.salutSeed === true;
     options.zeroPairOne = draftTwo && saved.zeroPairOne === true;
     options.zeroPairEmpty = draftTwo && !options.zeroPairOne && saved.zeroPairEmpty === true;
@@ -2561,6 +2564,47 @@
     return options.bottomTriangle && bottomTriangleAvailable();
   }
 
+  function foldAvailable() {
+    // During painting the folded view can be exactly rhombRows() high.
+    // Use the same capacity check as measureField, independent of that view.
+    return draftTwo && mainTab && window.RhombBottomFold && bottomTriangleActive() &&
+      !options.triangleOnly && !legacyHorizontalEdges && !openFieldWidth && field && !narrowHorizontal() &&
+      !fieldWave?.values && !steering && depth>1 && maxBuilderHeight(field.W)>rhombRows();
+  }
+
+  function foldedBottom() {
+    if (options.foldMode==="off" || !foldAvailable()) return null;
+    return window.RhombBottomFold.project(field,rhombRows(),depth-1,frame,
+      options.buildMode==="xor" ? options.foldMode : "plain",options.foldHold);
+  }
+
+  function syncFoldButtons() {
+    const toggle=byId("romb-fold");
+    if (!draftTwo || !mainTab || !toggle) return;
+    const enabled=!!foldAvailable(), active=enabled && options.foldMode!=="off";
+    const lock=!!recording || !!liveRecorder?.active || !!fieldResize;
+    const xor=options.foldMode==="xor" && options.buildMode==="xor";
+    const held=options.foldHold>=0, feeds=options.foldFrom>=0;
+    toggle.hidden=false;
+    toggle.disabled=!enabled || lock;
+    toggle.title=enabled ? "Заполнять четыре наружных угла. Остаток сохраняется под полем." :
+      "Включите «Вниз» для целого ромба с горизонтальным ходом и фиксированной шириной.";
+    toggle.setAttribute("aria-pressed",String(active));
+    const detail=(id,pressed,text,title,disabled=false)=>{
+      const b=byId("romb-fold-"+id);
+      b.hidden=!active;
+      b.disabled=!active || lock || disabled;
+      b.setAttribute("aria-pressed",String(pressed));b.title=title;
+      if (text && b.firstElementChild.textContent!==text) b.firstElementChild.textContent=text;
+    };
+    detail("xor",xor,xor?"Сборка XOR":"По строкам",
+      options.buildMode!=="xor"?"Для перестройки выберите XOR.":"Без перестройки — по очереди в углы. XOR — четыре треугольника и восстановление двух рядов на поле 2N−1.",options.buildMode!=="xor");
+    detail("hold",held,held?"Фикс. "+options.foldHold:"Каждый кадр",
+      held?"Вернуть обновление углов на каждом кадре":"Зафиксировать углы этого кадра. Новые значения останутся под полем.",!held && !frame);
+    detail("input",feeds,null,feeds?"Вернуться к исходному расчёту и пересчитать пройденные кадры":"Считать биты углов соседями со следующего шага. Выключение вернёт исходный ход.");
+    byId("romb-fold-count").hidden=!active;
+  }
+
   function canAdvanceFrames() {
     return builder?.active || selectedAssembly === "four" || fractalActive() || isHorizontal() || isVertical() || usesVertexRoute();
   }
@@ -3058,6 +3102,7 @@
   }
 
   function initializeRun(seed=true) {
+    window.RhombBottomFold?.reset(field);
     inkLab?.reset(field);
     field.phaseZeroAge=null;
     sideHistory.delete(field);
@@ -3651,6 +3696,7 @@
     if (verticalWrapButton) verticalWrapButton.disabled = !isVertical() || openFieldHeight;
     const openWidth = openFieldWidth;
     edgeButtons.wrap.disabled = !isHorizontal() || openWidth;
+    syncFoldButtons();
     const down = byId("romb-bottom-triangle");
     if (down) {
       down.disabled = !bottomTriangleAvailable() || steering || !!recording || !!liveRecorder?.active || !!fieldResize;
@@ -4420,7 +4466,9 @@
       const baseRows = bottomTriangleActive() ? rhombRows() : 0;
       const previousEnd = Math.max(baseRows, endPaintedRow);
       if (inkLab?.active) inkLab.begin(field,frame);
-      advanceBits();
+      const input=baseRows && options.foldFrom>=0 && frame>=options.foldFrom && foldedBottom();
+      if (input) window.RhombBottomFold.withCorners(field,input,advanceBits);
+      else advanceBits();
       if (inkLab?.active) inkLab.finish(field);
       if (frame===1 && options.zeroPairOne) clearStartZeros();
       if (baseRows && field.H > baseRows) buildBottomTriangle(baseRows, previousEnd);
@@ -4428,6 +4476,7 @@
       agePhaseZeros();
       if (options.apexPaint) advanceApexPaint();
       if (options.voidLevels) field.voidLevels = window.MayatnikRhombAreaFill.voidLevels(field, field.voidLevels);
+      if (baseRows && frame===options.foldHold) foldedBottom();
     } finally {
       initialApexSeeds = null;
     }
@@ -5446,7 +5495,8 @@
     const needPrevious = Math.max(sideLookback(target), Number(needDifference));
     const latest = target - needPrevious;
     const current = frame <= latest ? frame : 0;
-    const checkpoint = findCheckpoint(latest, current);
+    const replayPin=options.foldMode!=="off" && options.foldHold>0 && frame<options.foldHold && latest>=options.foldHold;
+    const checkpoint = findCheckpoint(replayPin ? options.foldHold-1 : latest, current);
     const start = checkpoint?.at ?? current;
     const retreat = hubFour && target < frame && frame - target < target - start;
     if (target !== frame || needPrevious) frameDifference = differenceAnchor = null;
@@ -11855,6 +11905,7 @@
   }
 
   function paintScene() {
+    let nativeField=null, nativeEnd=0;
     const previousRows = paintScene.packed;
     const previousSource = renderingPhaseSource;
     renderingPhaseSource = false;
@@ -11896,6 +11947,23 @@
       syncRhombCopyButton();
       const four = selectedAssembly === "four";
       if (!wave && hasSequenceField() && !pending) sequenceSearch?.update(field, frame, playing, cycle?.lap ?? 0);
+      if (!wave && options.foldMode!=="off" && !privateRunDepth) {
+        const fold=foldedBottom();
+        const note=byId("romb-fold-count");
+        if (fold) {
+          // The search, levels, sound and saved run keep the physical field.
+          // The drawing pass gets a separate view, including bits and their ink.
+          nativeField=field;nativeEnd=endPaintedRow;
+          field=fold.view;endPaintedRow=fold.rows;
+          if (note) {
+            const text="◩ "+fold.filled+" · ↓ "+fold.rest+(fold.recovered?"\nXOR "+fold.recovered:"");
+            if (note.textContent!==text) note.textContent=text;
+            note.title="Кадр "+frame+". В углах "+fold.filled+", под полем "+fold.rest+", восстанавливается через XOR "+fold.recovered+".";
+          }
+        } else if (note) { note.textContent="◩ 0 · ↓ 0";note.title="Нет достроенных строк"; }
+        const hold=byId("romb-fold-hold");
+        if (hold && !hold.hidden && options.foldHold<0) hold.disabled=!frame || !!recording || !!liveRecorder?.active || !!fieldResize;
+      }
       if (hubFour) {
         hubRenderer?.render(field, branches[1].column, branches[0].column, hubAxes && frame > 0, hubVertical);
         const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
@@ -12346,6 +12414,7 @@
         builder.paint(context,frame,{x:raster.x,y:raster.y,scale,ratio,square:options.square,originX:fieldColumns().origin,playing});
       }
     } finally {
+      if (nativeField) {field=nativeField;endPaintedRow=nativeEnd}
       renderingPhaseSource = previousSource;
       paintScene.plainSample = previousSample;
       paintScene.packed = previousRows;
@@ -22653,10 +22722,35 @@
       rebuildForParameters();
     });
   }
+  for (const action of ["","-xor","-hold","-input"]) byId("romb-fold"+action)?.addEventListener("click",()=>{
+    if (!foldAvailable()) return;
+    const oldFrom=options.foldFrom,target=seekTarget??frame;
+    if (!action) {
+      options.foldMode=options.foldMode==="off" ? "plain" : "off";
+      options.foldFrom=options.foldHold=-1;
+    } else if (action==="-xor") {
+      options.foldMode=options.foldMode==="xor" ? "plain" : "xor";
+      if (options.foldHold>=0) options.foldHold=frame || -1;
+    } else if (action==="-hold") {
+      options.foldHold=options.foldHold<0 ? frame : -1;
+    } else options.foldFrom=oldFrom<0 ? frame : -1;
+    // Feeding the next pass does not change the capture, even if we have
+    // moved forward several frames since pinning the corners.
+    if (action!=="-input") window.RhombBottomFold.reset(field);
+    discardCheckpointsFrom(1);
+    if (oldFrom>=0 && frame>oldFrom) {
+      // Switching the input rule invalidates the entire dependent suffix.
+      seek(0);
+      seek(target);
+    } else if (options.foldHold===frame) foldedBottom();
+    patternMarks=null;
+    syncEdgeButtons();save();redraw();
+  });
   byId("romb-bottom-triangle")?.addEventListener("click", () => {
     if (!bottomTriangleAvailable() || steering) return;
     const target = seekTarget ?? frame;
     options.bottomTriangle = !options.bottomTriangle;
+    if (!options.bottomTriangle) {options.foldMode="off";options.foldHold=options.foldFrom=-1;}
     save();
     const scene = captureShareScene();
     if (scene.animatrix) {

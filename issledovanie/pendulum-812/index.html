@@ -21,6 +21,9 @@ input{display:block;width:100%;accent-color:var(--mint);margin:15px 0}
 label{display:block;font-size:14px;color:#b1c4cf;padding-top:15px}
 footer,section{border-top:1px solid #3b5363;padding-top:20px;margin-top:36px}
 section{max-width:80ch}b{color:#fff}.film span:hover{border-color:white}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:clamp(13px,2vw,16px)}
+th,td{padding:9px 4px;text-align:right;border-bottom:1px solid #304859}
+th:first-child,td:first-child{text-align:left}th{color:var(--mint);font-weight:500}
 @media(max-width:790px){main{grid-template-columns:1fr}body{max-width:640px}h1{margin-top:27px}}
 </style></head>
 <body>
@@ -53,12 +56,33 @@ section{max-width:80ch}b{color:#fff}.film span:hover{border-color:white}
 <h2>От бита к звуку</h2>
 <p>Считаем интервал Δ между двумя переходами в единицу на одном и том же месте. При скорости 8 кадров/с и подъёме на семь октав частота равна <b>1 024 / Δ Гц</b>. Звук синтезирован с нуля. Панораму даёт координата X. В первой записи долгие тоны после одного интервала плавно затихают до одной восьмой амплитуды.</p>
 <p>Оба фильма идут по одному вычисленному кадру за шаг. В исходной настройке 812 плеер выводит каждый второй шаг. В фильм включены и промежуточные кадры. Поиск выключен. В обоих фильмах применена палитра «Уровни 1» с чёрными нулями. В MOV один бит занимает один пиксель. Для YouTube клетки увеличены целым множителем.</p>
-<p>Для сравнения <a href="../down-fold-128/">опыт со складыванием в четыре угла</a> использует другое поле шириной 255 клеток.</p>
+</section>
+<section id="fold">
+<h2>Углы и XOR на кадре 812</h2>
+<p>Попробуйте оба размера в «Ромбе‑2». В группе «Горизонталь» под кнопкой «Вниз» включите «Углы и XOR». «По строкам» переносит биты в свободные углы по очереди. «Сборка XOR» раскладывает четыре треугольника. Белые участки сверху остаются на месте.</p>
+<div class="links"><a id="fold-wide" href="../../mayatnik/romb-2.html">Собрать 511 × 511</a><a id="fold-square" href="../../mayatnik/romb-2.html">Собрать 255 × 255</a><a href="../down-fold-128/?mode=xor">Разобрать по строкам</a></div>
+<p>На широком поле в углы входят 8 064 клетки, ещё 65 856 остаются под прямоугольником. На поле 255 × 255 у достройки остаются всего 192 клетки. Их значения можно получить по XOR из предыдущих строк, поэтому в режиме «Сборка XOR» всё помещается в 255 × 127.</p>
+<p>Нажмите «Каждый кадр», чтобы закрепить углы. Изменившиеся значения появятся снизу. «В расчёт» позволяет следующему ходу использовать биты углов, когда он до них дойдёт. При отключении Маятник пересчитает исходный ход.</p>
+<h3>Когда изменится рисунок</h3>
+<p>Включили «В расчёт» на кадре 812 в режиме «Сборка XOR», оставили обновление углов на каждом кадре. Сравнили все клетки исходного поля с обычным ходом до переноса в углы.</p>
+<table aria-label="Первое расхождение при включении углов в расчёт">
+<thead><tr><th>Поле</th><th>Первый кадр<br>с отличием</th><th>Изменилось<br>клеток</th><th>После<br>отключения</th></tr></thead>
+<tbody><tr><td>511 × 511</td><td>1 150</td><td>2 130</td><td>0</td></tr>
+<tr><td>255 × 255</td><td>894</td><td>2 125</td><td>0</td></tr></tbody>
+</table>
+<p>В последнем столбце указано, сколько различий осталось после отключения «В расчёт» на том же кадре. В обоих случаях исходный ход полностью восстановился.</p>
 </section>
 <footer><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/pendulum-812-2026-12-19">Скачать оба фильма</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/issledovanie/pendulum-812">Расчёт и исходники</a><a href="../Zerkalius-issledovanie.html">Исследования</a></footer>
 <script>
-fetch('scene.json').then(r=>r.arrayBuffer()).then(buffer=>{
- document.getElementById('scene').href='../../mayatnik/romb-2.html#romb='+btoa(String.fromCharCode(...new Uint8Array(buffer))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+fetch('scene.json').then(r=>r.json()).then(scene=>{
+ const href=()=> '../../mayatnik/romb-2.html#romb='+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(scene)))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+ document.getElementById('scene').href=href();
+ scene.settings.foldMode='xor';
+ scene.cameras[0]={x:255.5,y:128,scale:2};
+ document.getElementById('fold-wide').href=href();
+ scene.settings.factor=2;
+ scene.cameras[0]={x:127.5,y:63.5,scale:3};
+ document.getElementById('fold-square').href=href();
 });
 for(const card of document.querySelectorAll('article')){
  const link=card.querySelector('.film a');

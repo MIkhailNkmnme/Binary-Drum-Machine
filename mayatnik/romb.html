@@ -101,7 +101,8 @@
   <link rel="stylesheet" href="rhomb-phase-history.css?v=706">
   <script defer src="rhomb-phase-fit.js?v=706"></script>
   <script defer src="rhomb-phase-history.js?v=706"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=713"></script>
+  <script defer src="rhomb-bottom-fold.js?v=714"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=714"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -128,6 +129,8 @@
     .romb-animatrix-bar input[type="range"] { flex:1 1 120px; min-width:0; }
     .romb-animatrix-bar input[type="number"] { width:5ch; color:inherit; background:var(--gz-bg); border:1px solid var(--line); }
     #romb-animatrix-cycle[hidden] { display:none; }
+    [data-down-fold][hidden], html:not(.romb-draft-two) [data-down-fold] {display:none!important}
+    #romb-fold-count {font:10px/14px monospace;color:#a6d8de;display:block;max-width:116px;text-align:center;white-space:pre-line;overflow-wrap:anywhere}
     #romb-animatrix-canvas { display:block; width:min(100%, 771px, 105dvh); height:auto; margin:8px auto; image-rendering:pixelated; }
     .romb-animatrix-legend { display:flex; flex-wrap:wrap; gap:4px 14px; margin:6px 0; }
     .romb-animatrix-legend :nth-child(1) { color:#73deec; }
@@ -4810,6 +4813,19 @@
           title="От последней строки строить один треугольник вершиной вниз. За каждый ход добавляется один ряд из соседних пар.">
           <span class="gz-ic" aria-hidden="true">▽</span><span class="gz-nm" data-user-label>Вниз</span>
         </button>
+        <button type="button" class="gz-hx" id="romb-fold" data-down-fold hidden aria-pressed="false" aria-label="Углы и XOR" title="Перенести достройку в четыре пустых угла">
+          <span class="gz-nm" data-user-label>Углы и XOR</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-fold-xor" data-down-fold hidden aria-pressed="false" aria-label="Перестройка по XOR">
+          <span class="gz-nm" data-user-label>По строкам</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-fold-hold" data-down-fold hidden aria-pressed="false" aria-label="Зафиксировать углы">
+          <span class="gz-nm" data-user-label>Каждый кадр</span>
+        </button>
+        <button type="button" class="gz-hx" id="romb-fold-input" data-down-fold hidden aria-pressed="false" aria-label="Использовать углы в расчёте следующего кадра">
+          <span class="gz-nm">В расчёт</span>
+        </button>
+        <output id="romb-fold-count" data-down-fold hidden aria-live="off"></output>
       </div>
       <div class="romb-control-group romb-motion-group romb-vertical-group" data-romb-group="vertical" role="group" aria-label="Движение по вертикали">
         <div class="romb-group-title" data-icon="↕">Вертикаль</div>
