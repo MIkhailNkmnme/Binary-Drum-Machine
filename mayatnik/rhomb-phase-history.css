@@ -56,7 +56,6 @@
   padding-top:6px;height:calc(100dvh - var(--ph-offset,148px) - var(--romb-bottom-space,42px) - 20px);
 }
 
-#rhomb-pendulum:not(.romb-draft-mobile):has([data-romb-phase-menu="depth"]:not([hidden],[data-romb-draft-open-up]) .zgh-head[aria-expanded="true"]) #romb-phase-history:not([hidden]) {padding-top:216px}
 #romb-phase-history .ph-foot {align-items:center}
 #romb-phase-history .ph-jumps {display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap}
 #romb-phase-history .ph-jumps button.gz-hx {min-width:0!important;width:62px!important;flex:0 0 62px!important;margin:0;justify-content:center;padding:0 6px}
@@ -67,4 +66,34 @@
 }
 @media(max-width:540px) {
   #romb-phase-history .ph-foot > span:first-child {display:none}
+  #romb-phase-history .ph-jumps {flex:1}
+  #romb-phase-history .ph-jumps button.gz-hx {flex:1 1 0!important;max-width:62px;padding-inline:2px}
 }
+#romb-phase-history .ph-levels:not([hidden]) {display:flex;gap:1px}
+#romb-phase-history .ph-levels .gz-hx {
+  flex:0 0 48px!important;width:48px!important;min-width:0!important;margin:0;justify-content:center;padding:0 4px;
+}
+#romb-phase-history .ph-assembly {
+  position:absolute;top:0;height:100%;display:grid;place-items:center;
+  box-shadow:inset -1px 0 #285862;background:#163a3e44;
+}
+#romb-phase-history .ph-assembly button {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:zoom-in;
+  padding:0;width:100%;height:100%;border:0;background:transparent;color:#9fe5d5;font:11px monospace;
+}
+#romb-phase-history .ph-assembly button:hover {background:#26546166}
+#romb-phase-history .ph-row .ph-assembly canvas {position:static;transform:none}
+#romb-fit-details {
+  background:#081d27;color:#c5eef0;border:1px solid #438289;color-scheme:dark;
+  padding:12px;max-width:94vw;max-height:92dvh;font:13px/1.5 monospace;box-sizing:border-box;
+}
+#romb-fit-details[open] {display:flex;flex-direction:column;gap:10px}
+#romb-fit-details::backdrop {background:#020a10db}
+#romb-fit-details header {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#romb-fit-details header b {margin-right:auto}
+#romb-fit-details header button span {position:relative;z-index:1}
+#romb-fit-details p {margin:0;max-width:64ch}
+#romb-fit-details > div {overflow:auto;min-height:0}
+#romb-fit-details canvas {display:block;image-rendering:pixelated;max-width:none;margin:auto}
+#rhomb-pendulum:not(.romb-draft-mobile):has([data-romb-phase-menu="layout"]:not([hidden],[data-romb-draft-open-up]) .zgh-head[aria-expanded="true"]) #romb-phase-history:not([hidden]) {padding-top:186px}
+#rhomb-pendulum:not(.romb-draft-mobile):has([data-romb-phase-menu="depth"]:not([hidden],[data-romb-draft-open-up]) .zgh-head[aria-expanded="true"]) #romb-phase-history:not([hidden]) {padding-top:216px}

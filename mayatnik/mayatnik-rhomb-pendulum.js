@@ -8361,7 +8361,8 @@
         holeColorFocus,left,top,sides?.key].join("/"),
       reader:historyReader,
       paint(tiles) {
-        for (const f of factors) {
+        let palette;
+        for (const f of new Set(tiles.map(tile=>tile.factor))) {
           const group = tiles.filter(tile => tile.factor === f);
           if (!group.length) continue;
           for (const tile of group) {
@@ -8370,8 +8371,9 @@
             tile.width = Math.ceil((width-ox)/f);
             tile.height = Math.ceil((height-oy)/f);
           }
-          paintSampledTiles(group, {...sample, factor:f, width:Math.ceil(width/f), height:Math.ceil(height/f)}, true);
+          palette=paintSampledTiles(group, {...sample, factor:f, width:Math.ceil(width/f), height:Math.ceil(height/f)}, true);
         }
+        return palette;
       }
     });
   }
