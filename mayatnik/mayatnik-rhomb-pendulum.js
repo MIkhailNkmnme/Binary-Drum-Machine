@@ -12104,7 +12104,7 @@
     axisSearchCount.textContent = `Найдено: ${formatter.format(count)} · ${items.length} блоков`;
   }
 
-  function paintWaveField(raster, scale, width, height, ratio, layout) {
+  function paintWaveField(raster, scale, width, height, ratio, layout, cells) {
     syncWaveFoldColumnsButton(layout);
     const {items} = layout;
     const showPhases = halfPhaseMode() && items.length > 0;
@@ -12118,7 +12118,7 @@
       const output = words.subarray(top * width, bottom * width);
       paintWaveBlockPixels(block, fieldWave.pass, item.parts, {width, height:bottom - top, scale,
         x:raster.x + (item.left - bounds.left) * scale,
-        y:raster.y + (item.top - bounds.top) * scale - top}, output, flatSamples, ratio, false, top);
+        y:raster.y + (item.top - bounds.top) * scale - top}, output, flatSamples, ratio, false, top, cells?.subarray(top*width,bottom*width));
     }
     // The existing phase panel follows the block selected by the source toggle
     // (or the first one). Its four native phases are never stitched across sources.
@@ -12577,7 +12577,14 @@
         combinedView.hidden = true;
         hideCornerCopies();
         if (!waveVertexStates.size) clearVertexFlash();
-        const items = paintWaveField(raster, scale, w, h, ratio, waveLayout);
+        const copyBits = !halfPhases && !view.gifCrop.enabled && waveCopies?.hasLogic ? new Uint8Array(w*h) : null;
+        const items = paintWaveField(raster, scale, w, h, ratio, waveLayout, copyBits);
+        if (copyBits) {
+          waveCopies.compose(words,copyBits,{x,y,width:w,height:h,scale},
+            [screenInk(colorWords[0],false,0),screenInk(colorWords[1],false,1)],plainScreenSample(scale));
+          if (showBitDigits && scale>=digitMinScale && Number.isInteger(scale) && !onlyContourCells())
+            drawPhaseDigits(words,copyBits,w,h,scale,-x,-y,false);
+        }
         renderingPhaseSource = halfPhases && items.length > 0;
         context.putImageData(pixels, 0, 0);
         const showAxes = !renderingPhaseSource && options.searchAxes;
@@ -18353,7 +18360,7 @@
     return new Uint8ClampedArray(output.buffer);
   }
 
-  function renderWaveExport(result, {scale = 1, full = true, bounds:crop = null, layout = null} = {}) {
+  function renderWaveExport(result, {scale = 1, full = true, bounds:crop = null, layout = null, cells = null} = {}) {
     const previousSample = paintScene.plainSample;
     paintScene.plainSample = null;
     try {
@@ -18373,7 +18380,7 @@
       try {
         // File frames use deterministic pass parity, never the wall-clock strobe.
         strobeRendering = false; screenHoleFocus = null;
-        const data = waveExportPixels(result, {width, height, x:-left * scale, y:-top * scale, scale}, full, layout);
+        const data = waveExportPixels(result, {width, height, x:-left * scale, y:-top * scale, scale}, full, layout, cells);
         context.putImageData(new ImageData(data, width, height), 0, 0);
       } finally { strobeRendering = savedStrobe; screenHoleFocus = savedFocus; }
       return target;
@@ -24983,9 +24990,10 @@
           const left=Math.floor(bounds.left), top=Math.floor(bounds.top);
           const count=(Math.ceil(bounds.right)-left)*(Math.ceil(bounds.bottom)-top);
           if (used+count>32*1024*1024) throw new Error("Для новой копии не хватает места. Удалите ненужную копию.");
-          const image=renderWaveExport({blocks,pass},{full:false,bounds,layout:items});
+          const cells=new Uint8Array(count);
+          const image=renderWaveExport({blocks,pass},{full:false,bounds,layout:items,cells});
           if (fieldWave.moving) fieldWave.pause();
-          return {image,left,top,pass};
+          return {image,cells,left,top,pass};
         }
       });
     }

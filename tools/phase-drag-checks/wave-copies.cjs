@@ -26,11 +26,73 @@ const base=process.env.ROMB_URL||require("node:url").pathToFileURL(path.resolve(
         await page.waitForTimeout(250);
         assert.match(await read(),/X 75   Y 117/);
         await press(control("cw"));assert.match(await read(),/1022×1023/);
-        await press(control("flipX"));await press(control("delete"));
+        await press(control("flipX"));
+        await press(control("duplicate"));
+        await press(control("xor"));
+        assert.equal(await control("xor").getAttribute("aria-pressed"),"true");
+        await press(control("and"));
+        assert.equal(await control("and").getAttribute("aria-pressed"),"true");
+        await press(control("delete"));
+        await press(control("delete"));
         assert.equal(await panel.isVisible(),false);
       }else{
         const image=()=>el("field").evaluate(c=>c.toDataURL());
         const start=await image();
+        // At the same offset XOR cancels every one, AND keeps the original ones.
+        const ones=()=>el("field").evaluate(c=>{
+          const data=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+          return new Uint32Array(data.buffer).reduce((n,v)=>n+Number((v&255)>160 && (v>>>8&255)>160 && (v>>>16&255)>160),0);
+        });
+        const before=await ones();
+        assert.ok(before>1000);
+        await press(control("xor"));
+        assert.equal(await ones(),0);
+        assert.equal(await control("alpha").isDisabled(),true);
+        await press(control("and"));
+        assert.equal(await control("xor").getAttribute("aria-pressed"),"false");
+        assert.equal(await ones(),before);
+        await press(control("and"));
+        assert.equal(await image(),start);
+        await press(control("cw"));
+        await press(control("right"));
+        await press(control("duplicate"));
+        assert.match(await read(),/№2\/2 · 192 · 1022×1023\nX 1   Y 0/);
+        await press(control("down"));
+        await press(control("prev"));
+        assert.match(await read(),/X 1   Y 0/);
+        await press(control("delete"));
+        assert.match(await read(),/X 1   Y 1/);
+        await press(control("reset"));
+        assert.equal(await image(),start);
+        // A 3×2 bit plane covers zeros, ones and holes independently of colours.
+        const cases=await page.evaluate(()=>{
+          const board=document.createElement("div"),canvas=document.createElement("canvas");
+          const create=document.createElement("button"),image=document.createElement("canvas");
+          board.append(canvas);
+          image.width=3;image.height=2;
+          const cells=Uint8Array.of(1,2,0,1,2,2);
+          const copies=window.MayatnikWaveCopies.mount({board,canvas,create,redraw(){},
+            capture:()=>({cells,image,pass:0,left:0,top:0})});
+          create.click();
+          const toggle=id=>board.querySelector('[data-copy-action="'+id+'"]').click();
+          function apply(width,height,base){
+            const out=Uint8Array.from(base);
+            copies.compose(new Uint32Array(out.length),out,{x:0,y:0,width,height,scale:1},[0,1]);
+            return [...out];
+          }
+          const base=[1,1,2,2,2,0];
+          toggle("xor");
+          const xor=apply(3,2,base);
+          toggle("and");
+          const and=apply(3,2,base);
+          toggle("cw");
+          const turn=apply(2,3,[0,0,0,0,0,0]);
+          toggle("flipY");
+          const mirror=apply(2,3,[0,0,0,0,0,0]);
+          copies.clear();
+          return {xor,and,turn,mirror};
+        });
+        assert.deepEqual(cases,{xor:[1,2,2,2,1,2],and:[1,1,2,1,2,2],turn:[1,1,2,2,2,0],mirror:[2,0,2,2,1,1]});
         await press(control("cw"));assert.match(await read(),/1022×1023/);
         assert.ok(await image()!==start);
         await press(control("ccw"));assert.ok(await image()===start);

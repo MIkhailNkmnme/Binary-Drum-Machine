@@ -70,7 +70,7 @@
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=023"></script>
-  <script defer src="mayatnik-rhomb-wave-copies.js?v=001"></script>
+  <script defer src="mayatnik-rhomb-wave-copies.js?v=002"></script>
   <script defer src="rhomb-phase-overlay.js?v=719"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=725"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
@@ -107,7 +107,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=722"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=741"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=742"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1302,7 +1302,7 @@
     #romb-wave-copies output { grid-column:1/-1; white-space:pre; text-align:center; color:var(--c); cursor:move; touch-action:none; user-select:none; }
     #romb-wave-copies button.gz-hx { min-width:0; width:100%; padding:0; justify-content:center; }
     #romb-wave-copies .gz-nm { margin:0; }
-    #romb-wave-copies [data-copy-action="reset"] { grid-column:span 2; }
+    #romb-wave-copies :is([data-copy-action="reset"],[data-copy-action="duplicate"]) { grid-column:span 2; }
     #romb-wave-copies [data-copy-action="delete"] { color:#ffac9a; }
     #romb-field[data-copy-edit] { cursor:move; touch-action:none; }
     @media(max-width:640px) {
@@ -3750,7 +3750,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=452">Инструкция</a>
+      <a href="romb-instruction.html?v=453">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

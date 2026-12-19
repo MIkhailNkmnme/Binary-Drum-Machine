@@ -39,7 +39,7 @@ window.MayatnikWaveCopies = {
     }
     function remove() {
       const [c]=layers.splice(index,1);
-      if(c)c.image.width=c.image.height=0;
+      if(c && !layers.some(layer=>layer.image===c.image))c.image.width=c.image.height=0;
       index=Math.min(index,layers.length-1);
       drag=null;
     }
@@ -53,14 +53,18 @@ window.MayatnikWaveCopies = {
         const w=swap?c.image.height:c.image.width, h=swap?c.image.width:c.image.height;
         readout.textContent="№"+(index+1)+"/"+layers.length+" · "+c.pass+" · "+w+"×"+h+"\nX "+c.x+"   Y "+c.y;
         buttons.prev.disabled=buttons.next.disabled=layers.length===1;
-        buttons.alpha.setAttribute("aria-pressed",String(c.alpha<1));
+        buttons.alpha.disabled=!!c.logic;
+        buttons.alpha.setAttribute("aria-pressed",String(!c.logic && c.alpha<1));
+        for (const mode of ["xor","and"]) buttons[mode].setAttribute("aria-pressed",String(c.logic===mode));
         buttons.hide.setAttribute("aria-pressed",String(c.hidden));
       }
       redraw();
     }
     function add() {
       try {
-        const used=layers.reduce((n,c)=>n+c.image.width*c.image.height,0);
+        const images=new Set(layers.map(c=>c.image));
+        let used=0;
+        for (const image of images) used+=image.width*image.height;
         const source=capture(used);
         layers.push({...source,x:0,y:0,matrix:[1,0,0,1],alpha:.5,hidden:false});
         index=layers.length-1;
@@ -92,12 +96,55 @@ window.MayatnikWaveCopies = {
     button("add","+","Ещё одна копия текущего кадра",add);
     button("delete","×","Удалить только выбранную копию",remove);
 
+    for (const mode of ["xor","and"]) {
+      const title=mode==="xor" ? "XOR · единица, если биты различаются" : "AND · единица, если оба бита равны единице";
+      button(mode,mode.toUpperCase(),title+". Повторное нажатие вернёт обычную копию",()=>{
+        const c=layers[index];
+        c.logic=c.logic===mode ? null : mode;
+      });
+    }
+    button("duplicate","Дубль","Ещё одна копия выбранного снимка с тем же сдвигом, поворотом и режимом",()=>{
+      // Snapshots are immutable. Only the transform and display settings belong to a layer.
+      const c=layers[index];
+      layers.push({...c,matrix:c.matrix.slice(),hidden:false});
+      index=layers.length-1;
+    });
+
     // Each matrix is a signed permutation. Its corners always land on cell boundaries.
     function box(c) {
       const [a,b,m,n]=c.matrix;
       const w=c.image.width,h=c.image.height;
       return {left:c.left+c.x,top:c.top+c.y,width:a?w:h,height:a?h:w,
         ox:Math.max(0,-a*w-m*h),oy:Math.max(0,-b*w-n*h)};
+    }
+    // Cells use 0 for an empty position, 1 for bit zero and 2 for bit one.
+    // Invert each signed permutation at the sample point of the live raster.
+    function compose(pixels,cells,{x,y,width,height,scale},palette,sample) {
+      const sx=sample?.x ?? .5, sy=sample?.y ?? .5;
+      for(const c of layers) {
+        if(c.hidden || !c.logic)continue;
+        const r=box(c), [a,b,m,n]=c.matrix, stride=c.image.width;
+        const ox=x+r.left*scale, oy=y+r.top*scale;
+        const left=Math.max(0,Math.ceil(ox-sx)), right=Math.min(width,Math.ceil(ox+r.width*scale-sx));
+        const top=Math.max(0,Math.ceil(oy-sy)), bottom=Math.min(height,Math.ceil(oy+r.height*scale-sy));
+        if(left>=right || top>=bottom)continue;
+        const stepX=a+m*stride, stepY=b+n*stride;
+        const start=(stepX<0 ? (1-r.width)*stepX : 0)+(stepY<0 ? (1-r.height)*stepY : 0);
+        const columns=new Int32Array(right-left);
+        for(let px=left;px<right;px++)columns[px-left]=Math.floor((px+sx-ox)/scale)*stepX;
+        for(let py=top;py<bottom;py++) {
+          const row=start+Math.floor((py+sy-oy)/scale)*stepY;
+          let at=py*width+left;
+          for(let i=0;i<columns.length;i++,at++) {
+            const src=c.cells[row+columns[i]];
+            if(!src)continue;
+            const before=cells[at]-1, bit=src-1;
+            const result=before<0 ? bit : c.logic==="xor" ? before^bit : before&bit;
+            cells[at]=result+1;
+            pixels[at]=palette[result];
+          }
+        }
+      }
     }
     function paint(ctx,view) {
       camera=view;
@@ -110,7 +157,7 @@ window.MayatnikWaveCopies = {
       ctx.save();
       ctx.imageSmoothingEnabled=false;
       for(const c of layers){
-        if(c.hidden)continue;
+        if(c.hidden || c.logic)continue;
         const r=box(c), s=view.scale;
         const x=Math.round(view.x+r.left*s), y=Math.round(view.y+r.top*s);
         const [a,b,m,n]=c.matrix;
@@ -193,7 +240,9 @@ window.MayatnikWaveCopies = {
     window.addEventListener("resize",()=>{
       if(panel.style.top){panel.style.top="";panel.style.left="";panel.style.bottom="";}
     });
-    return {paint,clear(){
+    return {paint,compose,
+      get hasLogic(){return layers.some(c=>!c.hidden && c.logic);},
+      clear(){
       while(layers.length)remove();
       camera=null;blockClick=false;
       panel.hidden=true;create.setAttribute("aria-pressed","false");canvas.removeAttribute("data-copy-edit");
