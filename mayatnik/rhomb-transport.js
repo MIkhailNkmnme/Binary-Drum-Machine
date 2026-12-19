@@ -600,10 +600,11 @@ window.RhombTransport = (() => {
         marker.style.height = height + "px";
         const actualHeight = frameMarkerHeight(actualX);
         const actualTop = playBounds.bottom - actualHeight;
+        const onGuide = handset && draftTwo;
         const targetBase = pointerBase(markerTop), actualBase = pointerBase(actualTop);
         const labelSpacing = draftTwo ? playBounds.labelHeight + 2 : 18;
         let labelLift = 0;
-        if (!actualFrame.hidden && Math.abs(actualBase - targetBase) < labelSpacing) {
+        if (!onGuide && !actualFrame.hidden && Math.abs(actualBase - targetBase) < labelSpacing) {
           const minDistance = draftTwo ? (actualFrame.offsetWidth + targetFrame.offsetWidth) / 2
             : (actualValue.length + targetValue.length) * 4 + 12;
           // Keep the grabbed triangle on its baseline. Only the computed frame moves up.
@@ -615,7 +616,7 @@ window.RhombTransport = (() => {
         targetFrame.style.left = x + "px";
         targetFrame.style.top = targetBase + "px";
         actualFrame.style.left = actualX + "px";
-        actualFrame.style.top = actualBase - labelLift + "px";
+        actualFrame.style.top = onGuide ? "var(--panel-guide)" : actualBase - labelLift + "px";
         if (draftTwo) {
           if (!handset) targetFrame.style.setProperty("--romb-stem-height", height + "px");
         } else {

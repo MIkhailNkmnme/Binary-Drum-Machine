@@ -724,12 +724,19 @@
     .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value)::before {
       clip-path:polygon(50% 0,100% 100%,0 100%);
     }
-    /* Keep the original grab area and the full length of both stems. */
-    .romb-draft-two .romb-compact-transport #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-actual-frame)::before {
+    /* Keep the original grab area and stem length for the target. */
+    .romb-draft-two .romb-compact-transport #romb-hub-brand-anchor #romb-brand-target-frame::before {
       top:50%;
     }
-    .romb-draft-two .romb-compact-transport :is(#romb-brand-frame-marker,#romb-brand-actual-frame-marker) {
+    .romb-draft-two .romb-compact-transport #romb-brand-frame-marker {
       translate:0 50%;
+    }
+    .romb-draft-two .romb-compact-transport #romb-brand-actual-frame-marker { display:none; }
+    .romb-draft-two .romb-compact-transport #romb-hub-brand-anchor #romb-brand-actual-frame {
+      height:calc(var(--romb-play-size) / 2);
+    }
+    .romb-draft-two .romb-compact-transport #romb-hub-brand-anchor #romb-brand-actual-frame::before {
+      clip-path:polygon(0 0,100% 0,50% 100%);
     }
     .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value)::after {
       content:none;
@@ -737,6 +744,9 @@
     .romb-draft-two .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) > span {
       background:#080f15; padding-inline:3px;
       position:absolute; inset:auto auto 1px 50%; transform:translateX(-50%); line-height:14px;
+    }
+    .romb-draft-two .romb-compact-transport #romb-hub-brand-anchor #romb-brand-actual-frame > span {
+      top:0; bottom:auto;
     }
     .romb-draft-two .romb-speed-unlimited #romb-hub-brand-anchor #romb-speed-value { color:#ff76cd; }
     #romb-frame-target-value[hidden] { display:none; }
