@@ -216,9 +216,10 @@ window.RhombTransport = (() => {
     frameSlider.parentElement.append(targetFrame);
     const transport = play.closest(".romb-play-reset");
     transport.classList.remove("gz-hx", "gz-pair", "gz-split", "romb-step-pair");
+    const handset = byId("romb-handset");
     for (const button of [play, byId("romb-reset")]) {
       button.classList.remove("gz-half", "gz-h0", "gz-h1");
-      button.classList.add("romb-transport-diamond");
+      if (!handset || button === play) button.classList.add("romb-transport-diamond");
     }
     const playCell = document.createElement("div");
     playCell.className = "romb-play-cell";
@@ -244,6 +245,7 @@ window.RhombTransport = (() => {
     for (const button of [backButton, stepButton]) button.classList.add("romb-transport-diamond");
     stepMinus.textContent = ""; stepPlus.textContent = "";
     for (const button of [play, byId("romb-reset"), backButton, stepButton]) {
+      if (handset && button === byId("romb-reset")) continue;
       button.classList.add("romb-double-diamond");
       const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
       svg.setAttribute("viewBox", "0 0 36 36"); svg.setAttribute("preserveAspectRatio", "none");
