@@ -487,7 +487,7 @@
 
     // Move the live controls, dialogs and table together. The opener owns the
     // worker and the run, so closing or reopening the window never restarts it.
-    function mountWindow(menu, counter) {
+    function mountWindow(menu, counter, bindWindowTab) {
       tabCount=counter;
       syncTabCount();
       const trigger = menu.querySelector("summary");
@@ -548,9 +548,8 @@
       }
       close.onclick = () => popup ? popup.close() : fallback.close();
       fallback.addEventListener("close", () => { if (editor.open) editor.close(); menu.open = false; });
-      trigger.addEventListener("click", event => {
-        event.preventDefault();
-        if (popup && !popup.closed) { popup.focus(); return; }
+      trigger.setAttribute("aria-description","Двойной щелчок открывает или закрывает окно поиска.");
+      function openSearch() {
         if (fallback.open) { fallback.close(); return; }
         menu.open = true;
         // Opening a new browser window can force the board out of fullscreen.
@@ -587,6 +586,14 @@
         doc.addEventListener("paste", pasteRows);
         child.addEventListener("resize", () => fold());
         child.addEventListener("pagehide", park, {once:true});
+      }
+      // Open synchronously on the first click for popup permissions. Only
+      // postpone focusing an existing window so the second click reaches us.
+      const hasPopup=()=>popup && !popup.closed;
+      bindWindowTab(trigger,{
+        defer:hasPopup,
+        single:()=>hasPopup() ? popup.focus() : openSearch(),
+        double:handled=>{ if (!handled && hasPopup()) popup.close(); }
       });
       window.addEventListener("pagehide", () => popup?.close());
     }

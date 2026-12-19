@@ -389,7 +389,7 @@
       };
     }
 
-    function mount(anchor,change,levels,replayLevels,tableButton) {
+    function mount(anchor,change,levels,replayLevels,tableButton,bindWindowTab) {
       const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
       const box=el('div',{id:'romb-ink-lab',className:'romb-control-group'});
       box.dataset.rombGroup='pigment';
@@ -1030,7 +1030,7 @@
       }
       table.querySelector('.level-close').onclick=closeTable;
       document.addEventListener('click',e=>{
-        if (table.open && !table.contains(e.target) && !tableButton.contains(e.target)) table.close();
+        if (table.open && !table.contains(e.target) && !tableButton.contains(e.target) && !levels.contains(e.target)) table.close();
       },true);
       window.addEventListener('pagehide',closeTable);
       anchor.closest('main').append(table);
@@ -1043,23 +1043,26 @@
       tableButton.setAttribute('aria-controls',table.id);
       tableButton.setAttribute('aria-haspopup','dialog');
       syncTableButton();
-      levels.setAttribute('aria-description','Включить или выключить окраску. Ромб рядом открывает таблицу.');
+      levels.setAttribute('aria-description','Включить или выключить окраску. Двойной щелчок или ромб рядом открывает и закрывает таблицу.');
       function enableLevels() {
         previousMode=o.mode;
         update({...o,mode:'levels'});
       }
-      levels.onclick=()=>{
-        if (o.mode==='levels') update({...o,mode:previousMode});
-        else enableLevels();
-      };
-      tableButton.onclick=()=>{
+      function toggleTable() {
         if (isOpen()) { closeTable(); return; }
         clearHistory();
         openTable();
         syncTableButton();
         if (o.mode==='levels') change(true);
         else enableLevels();
-      };
+      }
+      const cancelTabClick=bindWindowTab(levels,{
+        // Disabling clears the level history. Wait until we know it's a single click.
+        defer:()=>o.mode==='levels',
+        single:()=>o.mode==='levels' ? update({...o,mode:previousMode}) : enableLevels(),
+        double:toggleTable
+      });
+      tableButton.onclick=()=>{ cancelTabClick(); toggleTable(); };
       table.onclose=syncTableButton;
       table.onkeydown=escape;
       anchor.after(box,simple);

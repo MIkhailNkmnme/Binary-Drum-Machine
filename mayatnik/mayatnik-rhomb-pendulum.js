@@ -1367,8 +1367,6 @@
       ["zeroPairEmpty","romb-zero-empty","0 на 0 → ∅","Если в записанный ноль приходит ноль, оставить пустую клетку"],
       ["zeroPairOne","romb-zero-one","0 на 0 → 1","На кадре 1 оставить только единицы и пустоты. Если в записанный ноль приходит ноль, записать единицу"],
       ["zeroVoidEmpty","romb-zero-void","0 на ∅ → ∅","Если в пустую клетку приходит ноль, оставить её пустой"],
-      ["zeroFrontOne","romb-zero-front","1 спереди","Ноль ходит только с единицей впереди в той же строке. Две включённые проверки требуют единиц с обеих сторон."],
-      ["zeroNeedsOne","romb-zero-push","1 сзади","Ноль ходит только с единицей сзади в той же строке. Иначе он остаётся и не передаёт вклад."],
       ["emptyStart","romb-empty-start","Старт без 0","Заменить нули исходной фигуры пустотами до следующего хода. Новые нули остаются в расчёте."]
     ]) {
       const b=document.createElement("button");
@@ -16642,6 +16640,38 @@
     },true);
   }
 
+  // Handle the second click here, after the tab's drag guard. Waiting for
+  // dblclick would run both single actions first. Touch taps can both have detail 1.
+  function bindWindowTab(button, {single, double, defer}) {
+    const interval=360;
+    let timer, first;
+    function cancel() {
+      clearTimeout(timer);
+      first=null;
+    }
+    button.addEventListener("click", event=>{
+      event.preventDefault();
+      const touch=event.pointerType==="touch" || recoveredTap===button;
+      const second=first && (touch ? first.touch : event.detail>1 && event.detail%2===0);
+      const pending=first?.deferred;
+      cancel();
+      if (second) {
+        double(!pending);
+        return;
+      }
+      if (pending) single();
+      if (!event.detail && !touch) { single(); return; }
+      first={touch,deferred:defer()};
+      timer=setTimeout(()=>{
+        const run=first.deferred;
+        first=null;
+        if (run) single();
+      },interval);
+      if (!first.deferred) single();
+    });
+    return cancel;
+  }
+
   function mountTopTab(button,name,label,container=button,caption=label) {
     const key = "romb-"+name+"-tab-position";
     button.className = "romb-top-tab";
@@ -16856,7 +16886,10 @@
             tableButton.style.left=pos.x+"px";
             tableButton.style.top=pos.y+"px";
           }
-          bindHoverShortcut(levels,tableButton,dockLevels,()=>tableButton.getAttribute("aria-expanded")==="true");
+          const tableOpen=()=>tableButton.getAttribute("aria-expanded")==="true";
+          const showTableButton=bindHoverShortcut(levels,tableButton,dockLevels,tableOpen);
+          new MutationObserver(()=>{ if (tableOpen()) showTableButton(); })
+            .observe(tableButton,{attributes:true,attributeFilter:["aria-expanded"]});
           byId("romb-controls").addEventListener("romb-top-tabs-moved",dockLevels);
         }
         const picker = root.querySelector('[data-romb-picker="romb-size"]');
@@ -23463,7 +23496,9 @@
         const saved = JSON.parse(localStorage.getItem(storageKey)) ??
           (salutDemo ? {rows:128, factor:1, widthSubtractOne:false, triangleOnly:true, salutSeed:true, showBitDigits:true, showOverview:false}
             : {rows: Number(localStorage.getItem("zerk_mayatnik_rhomb_depth")) * 2});
-        restore({...saved, lowerPairXor: saved.lowerPairXor ?? (pairwiseLowerByDefault || saved.zeroBottomTip === true)});
+        // Keep the retired zero gates only for explicitly loaded scenes.
+        restore({...saved, zeroFrontOne:false, zeroNeedsOne:false,
+          lowerPairXor: saved.lowerPairXor ?? (pairwiseLowerByDefault || saved.zeroBottomTip === true)});
       } catch { /* Use default preferences. */ }
     }
     if (separateHalfPhases && freeHalfPhases && zoomMode==="compare" && (!sharedScene || (reloadScene && !location.hash))) {
@@ -23748,7 +23783,7 @@
       count.hidden=true;
       count.setAttribute("aria-label","Найдено строк");
       count.setAttribute("aria-live","off");
-      sequenceSearch.mountWindow(menu,count);
+      sequenceSearch.mountWindow(menu,count,bindWindowTab);
       menu.className = "romb-search-tab";
       mountTopTab(trigger,"search","Поиск",menu);
       // Outside the details element so closing the journal leaves the count visible.
@@ -24547,7 +24582,7 @@
         fieldWave.rebuild();
       } else replayApexPaint();
       applyPatternSettings();
-    }, byId("romb-one-levels"), replayLevels, byId("romb-level-table-toggle"));
+    }, byId("romb-one-levels"), replayLevels, byId("romb-level-table-toggle"), bindWindowTab);
     mountZeroTrail(byId("romb-simple-ink"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";

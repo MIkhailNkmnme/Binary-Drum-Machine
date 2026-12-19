@@ -16,7 +16,7 @@ require("./browser.cjs")(async({page,errors,settle})=>{
   assert.equal(await diamond.isVisible(),false);
   for (const state of ["true","false","true"]) {
     await colors.click();
-    await settle();
+    await page.locator('#romb-one-levels[aria-pressed="'+state+'"]').waitFor();
     assert.equal(await pressed(),state);
     assert.equal(page.context().pages().length,1);
     assert.equal(await diamond.getAttribute("aria-expanded"),"false");
@@ -169,6 +169,7 @@ require("./browser.cjs")(async({page,errors,settle})=>{
   await diamond.waitFor({state:"hidden"});
   assert.equal(await pressed(),"true");
   await colors.click();
+  await page.locator('#romb-one-levels[aria-pressed="false"]').waitFor();
   assert.equal(await pressed(),"false");
   if (fallback) {
     // Opening from the diamond with colouring off must not trigger outside-click dismissal.
