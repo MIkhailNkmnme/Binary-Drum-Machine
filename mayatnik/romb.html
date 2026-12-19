@@ -71,7 +71,7 @@
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=023"></script>
   <script defer src="mayatnik-rhomb-wave-match.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-wave-copies.js?v=004"></script>
+  <script defer src="mayatnik-rhomb-wave-copies.js?v=005"></script>
   <script defer src="rhomb-phase-overlay.js?v=719"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=725"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=722"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=744"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=745"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1304,6 +1304,7 @@
     #romb-wave-copies button.gz-hx { min-width:0; width:100%; padding:0; justify-content:center; }
     #romb-wave-copies .gz-nm { margin:0; }
     #romb-wave-copies :is([data-copy-action="reset"],[data-copy-action="duplicate"],[data-copy-action="match"],[data-copy-action="back"],[data-copy-action="gaps"],[data-copy-action="fill"]) { grid-column:span 2; }
+    #romb-wave-copies [data-copy-action="four"] { grid-column:1/-1; }
     #romb-wave-copies .wave-gaps { grid-column:1/-1; white-space:pre-line; text-align:center; color:#ff95c4; font:11px/1.4 monospace; overflow-wrap:anywhere; }
     #romb-wave-copies .wave-gaps[hidden] { display:none!important; }
     #romb-wave-copies { max-height:calc(100dvh - 76px); overflow-y:auto; scrollbar-width:thin; }
@@ -3761,7 +3762,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=455">Инструкция</a>
+      <a href="romb-instruction.html?v=456">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

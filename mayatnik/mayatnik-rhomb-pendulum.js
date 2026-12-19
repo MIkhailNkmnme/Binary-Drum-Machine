@@ -600,8 +600,10 @@
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
   const salutDemo = draftTwo && query.get("salut")==="1" && window.parent===window;
   const soundDemo = draftTwo && window.parent===window && !location.hash && query.get("sound")==="3550";
-  const storageKey = soundDemo ? "zerk_mayatnik_rhomb_draft_two.sound3550" : salutDemo ? "zerk_mayatnik_rhomb_draft_two.salut" : draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
-  const reloadKey = soundDemo ? storageKey+".reload" : draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
+  const copyDemo = draftTwo && window.parent===window && !location.hash && query.get("copies")==="256-64";
+  let pendingFour=copyDemo;
+  const storageKey = copyDemo ? "zerk_mayatnik_rhomb_draft_two.copies256" : soundDemo ? "zerk_mayatnik_rhomb_draft_two.sound3550" : salutDemo ? "zerk_mayatnik_rhomb_draft_two.salut" : draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
+  const reloadKey = copyDemo || soundDemo ? storageKey+".reload" : draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
   // Only the dedicated same-origin player needs the full second-draft renderer.
   // Hub layers, comparison panes and the wallpaper engine retain their own modes.
   const stackPane=draftTwo && query.get("player")==="stack" && window.frameElement?.hasAttribute("data-romb-stack-pane");
@@ -19506,6 +19508,10 @@
       if (cellSound?.enabled) cellSound.pause();
       updateStrobe(now);
       if (fieldWave.advance(now, delay, stepCount())) {
+        if (pendingFour && !fieldWave.busy) {
+          pendingFour=false;
+          if (fieldWave.pass===64 && fieldWave.blocks[0]?.run.frame===256) waveCopies?.addFour();
+        }
         syncTransport();
         dirty = true;
       }
@@ -23650,8 +23656,20 @@
     });
   } else {
     forgetStoredTurns();
-    const reloadScene = mainTab && !scenePlayer && !soundDemo ? readReloadScene() : null;
-    if (soundDemo) {
+    const reloadScene = mainTab && !scenePlayer && !copyDemo && !soundDemo ? readReloadScene() : null;
+    if (copyDemo) {
+      // Generate the original with the normal pendulum and Code engines before taking a snapshot.
+      sharedScene=validateSharedScene({
+        version:2,frame:256,lap:0,routes:Array.from({length:5},()=>[[0,false]]),
+        settings:{rows:512,horizontalMotion:"pendulum",verticalMotion:"off",factor:2,heightFactor:2,
+          widthSubtractOne:true,fieldBackground:"black",triangleOnly:false,triangleSide:"both",
+          singleMiddleRow:true,lowerPairXor:true,middleRowMode:"single",buildMode:"xor",bottomTriangle:true,
+          showWaveOriginal:true,showWaveUnfold:false,waveUnfoldUp:false,waveUnfoldOpen:false,showOverview:false,bitPalette:["#21627e","#e1f2ec"]},
+        animatrix:{algorithm:"codeWave",mode:"mixed",rule:"xor",apexSeed:"source",pass:64,
+          sourceFrame:256,sourceLap:0,sources:[{frame:256,lap:0}],controlSource:null,direction:"down",wrapRows:false}
+      });
+      restore(sharedScene.settings);
+    } else if (soundDemo) {
       // Start before the first rising edge. Only the initial conditions are
       // stored here. The normal engine generates every bit and every interval.
       sharedScene=validateSharedScene({
@@ -24995,14 +25013,14 @@
           const cells=new Uint8Array(count);
           const image=renderWaveExport({blocks,pass},{full:false,bounds,layout:items,cells});
           if (!observe && fieldWave.moving) fieldWave.pause();
-          return {image,cells,left,top,pass};
+          return {image,cells,left,top,pass,sourceFrame:blocks.length===1?blocks[0].run.frame:null};
         }
       });
     }
     fieldWave = window.MayatnikRhombAnimatrix?.mount(root, {
       inkLab,
       limit: maxFrame,
-      persistPreferences:!ringComparisonPane,
+      persistPreferences:!ringComparisonPane && !copyDemo,
       position: () => ({frame, lap:cycle?.lap ?? 0}),
       sourceLap: destination => cycle && destination >= cycle.start ? cycle.lap : 0,
       prepareSources: prepareWaveSources,

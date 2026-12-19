@@ -55,6 +55,11 @@ window.MayatnikWaveCopies = {
         const swap=c.matrix[0]===0;
         const w=swap?c.image.height:c.image.width, h=swap?c.image.width:c.image.height;
         readout.textContent="№"+(index+1)+"/"+layers.length+" · "+c.pass+" · "+w+"×"+h+"\nX "+c.x+"   Y "+c.y;
+        if(c.group && Number.isInteger(c.sourceFrame))readout.textContent+="\nКадр "+c.sourceFrame+" · проход "+c.pass;
+        buttons.four.title=c.group?"Вернуть одну исходную копию и убрать остальные копии этой группы":"Разложить выбранный снимок с четырёх сторон";
+        buttons.four.setAttribute("aria-label",buttons.four.title);
+        buttons.four.setAttribute("aria-pressed",String(!!c.group));
+        buttons.four.firstElementChild.textContent=c.group?"В одну":"4 стороны";
         buttons.prev.disabled=buttons.next.disabled=layers.length===1;
         buttons.alpha.disabled=!!c.logic;
         buttons.alpha.setAttribute("aria-pressed",String(!c.logic && c.alpha<1));
@@ -63,7 +68,7 @@ window.MayatnikWaveCopies = {
       }
       redraw();
     }
-    function add() {
+    function add(four=false) {
       try {
         const images=new Set(layers.map(c=>c.image));
         let used=0;
@@ -71,6 +76,7 @@ window.MayatnikWaveCopies = {
         const source=capture(used);
         layers.push({...source,x:0,y:0,matrix:[1,0,0,1],alpha:.5,hidden:false});
         index=layers.length-1;
+        if(four){spread();gapsOn=true;}
         update();
         const rect=canvas.getBoundingClientRect();
         if(rect.top>=innerHeight || rect.bottom<=0)board.scrollIntoView({block:"start",behavior:"instant"});
@@ -78,7 +84,7 @@ window.MayatnikWaveCopies = {
         window.alert(error.message);
       }
     }
-    create.addEventListener("click",add);
+    create.addEventListener("click",()=>add());
     button("prev","‹","Предыдущая копия",()=>index=(index+layers.length-1)%layers.length);
     button("next","›","Следующая копия",()=>index=(index+1)%layers.length);
     button("alpha","50%","Полупрозрачная копия или полная яркость",()=>{
@@ -109,9 +115,35 @@ window.MayatnikWaveCopies = {
     button("duplicate","Дубль","Ещё одна копия выбранного снимка с тем же сдвигом, поворотом и режимом",()=>{
       // Snapshots are immutable. Only the transform and display settings belong to a layer.
       const c=layers[index];
-      layers.push({...c,matrix:c.matrix.slice(),hidden:false});
+      layers.push({...c,group:null,matrix:c.matrix.slice(),hidden:false});
       index=layers.length-1;
     });
+
+    // Take one frozen raster after the last sweep, never a composite of the layers.
+    // The four members share bits only. Transforms and blend modes stay independent.
+    function spread() {
+      const c=layers[index];
+      closeMatches();
+      gapUndo=null;
+      if(c.group){
+        const first=layers.findIndex(other=>other.group===c.group);
+        for(let i=layers.length-1;i>=0;i--)if(layers[i].group===c.group)layers.splice(i,1);
+        layers.splice(first,0,c.group.original);
+        index=first;
+        return;
+      }
+      const w=c.image.width,h=c.image.height;
+      const d=Math.floor(Math.min(w,h)/32), center=Math.floor((w-h)/2);
+      const group={original:c};
+      const sides=[
+        [0,-d,[1,0,0,-1]],
+        [0,d,[1,0,0,1]],
+        [center-d,-center,[0,-1,-1,0]],
+        [center+d,-center,[0,1,1,0]]
+      ];
+      layers.splice(index,1,...sides.map(([x,y,matrix])=>({...c,group,x,y,matrix,hidden:false})));
+    }
+    button("four","4 стороны","Разложить выбранный снимок с четырёх сторон",spread);
 
     // Compare the selected snapshot with each target separately, before blending.
     let match=null;
@@ -491,7 +523,7 @@ window.MayatnikWaveCopies = {
     window.addEventListener("resize",()=>{
       if(panel.style.top){panel.style.top="";panel.style.left="";panel.style.bottom="";}
     });
-    return {paint,compose,
+    return {paint,compose,addFour:()=>add(true),
       get gapsOn(){return gapsOn;},
       get hasLogic(){return layers.some(c=>!c.hidden && c.logic);},
       clear(){
