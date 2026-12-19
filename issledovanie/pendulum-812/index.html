@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Два хода Маятника · Ромб-2 · Зеркалиус</title>
+<title>Три фильма Маятника · Ромб-2 · Зеркалиус</title>
 <link rel="stylesheet" href="../../_js/grozd.css">
 <style>
 :root{color-scheme:dark;--mint:#77e1cf;--gz-h:24px;--gz-w:118px;--gz-n:12px;--c:var(--mint);--gz-bg:#101b27}
@@ -14,6 +14,7 @@ main{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,55px);margin:
 article{min-width:0;border-top:1px solid #3b5363;padding-top:22px;scroll-margin-top:10px}
 small,output{font:14px/1.5 monospace;color:#f0c17f;font-variant-numeric:tabular-nums}
 .film{position:relative;aspect-ratio:1;background:#000;display:grid;place-items:center}
+#fold-film{grid-column:1/-1}#fold-film .film{aspect-ratio:511/256}#fold-film p{max-width:88ch}
 .film>a,.film iframe{width:100%;height:100%;position:absolute;display:grid;place-items:center;border:0}
 img{width:100%;image-rendering:pixelated}.film span{position:absolute;left:12px;bottom:12px;background:#0f2534e8;color:#fff;font-size:15px;padding:8px 16px;border:1px solid #75d5c7}
 .links{font-size:14px;margin-top:15px}
@@ -28,8 +29,8 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mint);font-weight:5
 </style></head>
 <body>
 <nav><a href="../Zerkalius-issledovanie.html#recent">← Исследования</a><span>ЗЕРКАЛИУС　·　19.12.2026</span></nav>
-<h1>Два хода Маятника</h1>
-<p>В первом фильме звучат клетки на шести горизонталях. Во втором слышна одна клетка в центре. Каждый кадр длится ровно ⅛ секунды. Цвет единицы показывает, сколько единиц уже пришло в эту клетку.</p>
+<h1>Три фильма Маятника</h1>
+<p>В первом фильме звучат клетки на шести горизонталях. Во втором слышна одна клетка в центре. В третьем звучат четыре угла и строки под ними. Каждый кадр длится ровно ⅛ секунды. Цвет единицы показывает, сколько единиц уже пришло в эту клетку.</p>
 <main>
 <article id="down" data-key="down-812" data-video="ib5fdsxsXug">
 <small>01　/　1–812　·　101,5 с　·　511 × 511</small>
@@ -51,11 +52,21 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mint);font-weight:5
 <label>Число клеток по кадрам <input type="range" min="3548" max="4059" value="3558"></label><output></output>
 <div class="links"><a href="sound-3550-frames.csv">Кадры CSV</a><a href="sound-3550.csv">Частоты CSV</a><a href="sound-3550.json">Координаты</a></div>
 </article>
+<article id="fold-film" data-key="fold-812" data-video="nO4_riajmNg">
+<small>03　/　1–812　·　101,5 с　·　511 × 256</small>
+<h2>Углы и XOR · Свёрнутый низ</h2>
+<div class="film"><a href="https://youtu.be/nO4_riajmNg"><img src="fold-812.png" alt="Четыре заполненных угла и оставшиеся строки поля на кадре 812"><span>▶ Смотреть здесь</span></a></div>
+<div class="links"><a href="https://youtu.be/nO4_riajmNg">YouTube · Binary Drum Machine ↗</a><a id="fold-player" href="#fold">Открыть в Ромбе‑2</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/fold-812-2026-12-19/fold-812.mov">MOV 1∶1</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/fold-812-2026-12-19/fold-812.mp4">MP4</a></div>
+<p>Взяли те же 812 шагов, что в первом фильме. Углы впервые заполняются на кадре <b>128</b>. Под полем остаются 64 клетки. К кадру <b>385</b> их уже 65 856. Проведите ползунком через эти два момента и сравните числа. На всех кадрах сохранилось количество единиц и нулей.</p>
+<label>Клетки в углах и под полем <input type="range" min="1" max="812" value="128"></label><output></output>
+<p>Звук возникает в 91 точке свёрнутого поля. По 10 точек в каждом углу и ещё 51 точка внизу. За 812 кадров они дали 4 971 звук на 35 частотах. Биты в углах следуют за кадром. Их влияние на следующий ход отключено.</p>
+<div class="links"><a href="fold-812-frames.csv">Кадры CSV</a><a href="fold-812.csv">Частоты CSV</a><a href="fold-812.json">Координаты</a><a href="#down">Сравнить с первым фильмом ↑</a></div>
+</article>
 </main>
 <section>
 <h2>От бита к звуку</h2>
-<p>Считаем интервал Δ между двумя переходами в единицу на одном и том же месте. При скорости 8 кадров/с и подъёме на семь октав частота равна <b>1 024 / Δ Гц</b>. Звук синтезирован с нуля. Панораму даёт координата X. В первой записи долгие тоны после одного интервала плавно затихают до одной восьмой амплитуды.</p>
-<p>Оба фильма идут по одному вычисленному кадру за шаг. В исходной настройке 812 плеер выводит каждый второй шаг. В фильм включены и промежуточные кадры. Поиск выключен. В обоих фильмах применена палитра «Уровни 1» с чёрными нулями. В MOV один бит занимает один пиксель. Для YouTube клетки увеличены целым множителем.</p>
+<p>Считаем интервал Δ между двумя переходами в единицу на одном и том же месте. При скорости 8 кадров/с и подъёме на семь октав частота равна <b>1 024 / Δ Гц</b>. Звук синтезирован с нуля. Панораму даёт координата X. В первой и третьей записях долгие тоны после одного интервала плавно затихают до одной восьмой амплитуды.</p>
+<p>Все три фильма идут по одному вычисленному кадру за шаг. В исходной настройке 812 плеер выводит каждый второй шаг. В фильм включены и промежуточные кадры. Поиск выключен. Во всех трёх фильмах применена палитра «Уровни 1» с чёрными нулями. В MOV один бит занимает один пиксель. Для YouTube клетки увеличены целым множителем.</p>
 </section>
 <section id="fold">
 <h2>Углы и XOR на кадре 812</h2>
@@ -72,14 +83,14 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mint);font-weight:5
 </table>
 <p>В последнем столбце указано, сколько различий осталось после отключения «В расчёт» на том же кадре. В обоих случаях исходный ход полностью восстановился.</p>
 </section>
-<footer><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/pendulum-812-2026-12-19">Скачать оба фильма</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/issledovanie/pendulum-812">Расчёт и исходники</a><a href="../Zerkalius-issledovanie.html">Исследования</a></footer>
+<footer><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/pendulum-812-2026-12-19">Фильмы 1 и 2</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/fold-812-2026-12-19">Фильм 3</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/tree/main/issledovanie/pendulum-812">Расчёт и исходники</a><a href="../Zerkalius-issledovanie.html">Исследования</a></footer>
 <script>
 fetch('scene.json').then(r=>r.json()).then(scene=>{
  const href=()=> '../../mayatnik/romb-2.html#romb='+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(scene)))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
  document.getElementById('scene').href=href();
  scene.settings.foldMode='xor';
  scene.cameras[0]={x:255.5,y:128,scale:2};
- document.getElementById('fold-wide').href=href();
+ document.getElementById('fold-wide').href=document.getElementById('fold-player').href=href();
  scene.settings.factor=2;
  scene.cameras[0]={x:127.5,y:63.5,scale:3};
  document.getElementById('fold-square').href=href();
@@ -97,8 +108,8 @@ for(const card of document.querySelectorAll('article')){
  const input=card.querySelector('input'),out=card.querySelector('output');
  fetch(card.dataset.key+'-frames.csv').then(r=>r.text()).then(s=>{
   const rows=s.trim().split('\n').slice(1).map(r=>r.split(',').map(Number));
-  input.oninput=()=>{const [f,o,z,e,h,b]=rows[+input.value-Number(input.min)];
-   out.value='Кадр '+f+' · 1 × '+o+' · 0 × '+z+' · пусто '+e+' · высота '+h+(card.id==='down'?' · вниз '+b:'');
+  input.oninput=()=>{const [f,o,z,e,h,b,corners,rest]=rows[+input.value-Number(input.min)];
+   out.value='Кадр '+f+' · 1 × '+o+' · 0 × '+z+' · пусто '+e+' · высота '+h+(card.id==='down'?' · вниз '+b:card.id==='fold-film'?' · в углах '+corners+' · снизу '+rest:'');
   };input.oninput();
  });
 }
