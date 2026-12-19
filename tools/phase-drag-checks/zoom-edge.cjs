@@ -6,12 +6,22 @@ require("./browser.cjs")(async ({page,errors,tap,settle})=>{
     const tip=await control(reduced?"zoom-out":"zoom-in").boundingBox();
     const box=await label.boundingBox();
     assert.equal(box.x+box.width/2,tip.x+tip.width/2);
-    assert.equal(reduced ? box.y-tip.y-tip.height : tip.y-box.y-box.height,2);
+    assert.equal(reduced ? box.y-tip.y-tip.height : tip.y-box.y-box.height,8);
     assert.equal(await label.getAttribute("data-reduced"),String(reduced));
   }
   async function hit(x,y,id) {
     const button=await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.closest("button")?.id,[x,y]);
     assert.equal(button,"romb-"+id);
+  }
+  for (const id of ["zoom-in","zoom-out"]) {
+    const button=control(id);
+    const center=await button.locator(".romb-zoom-bars").evaluate(path=>{
+      const {x,y,width,height}=path.getBBox();
+      return [x+width/2,y+height/2,width,height];
+    });
+    assert.deepEqual(center,[22,22,14,id==="zoom-in"?14:0]);
+    assert.equal(await button.locator("use[href='#romb-view-frame']").count(),1);
+    assert.ok(await button.locator(".romb-zoom-wings").isVisible());
   }
   const right=page.viewportSize().width-2;
   const zen=await control("zen").boundingBox();

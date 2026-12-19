@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=649"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=657"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=658"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1765,18 +1765,25 @@
       clip-path:polygon(50% var(--above),calc(50% + var(--above)) 0,100% 0,
         100% 100%,calc(50% + var(--below)) 100%,50% calc(100% - var(--below)));
     }
+    .romb-zoom-wings { display:none; }
+    .romb-zoom-rail .romb-zoom-wings { display:inline; }
+    .romb-zoom-rail [data-romb-zoom] svg {
+      overflow:visible;
+      clip-path:inset(calc(-1 * var(--above)) 0 calc(-1 * var(--below)) 0);
+    }
+    .romb-zoom-bars { stroke-width:2; stroke-linecap:butt; }
     .romb-zoom-rail #romb-zoom-in { --above:var(--outer-gap); --below:var(--zoom-gap); }
     .romb-zoom-rail #romb-zoom-out { --above:var(--zoom-gap); --below:var(--outer-gap); }
     .romb-draft-two .romb-zoom-rail #romb-zoom-readout {
-      position:absolute; right:0; bottom:calc(100% + 2px); top:auto;
+      position:absolute; right:0; bottom:calc(100% + 8px); top:auto;
       min-width:0; width:100%; padding:0; background:transparent;
       font:700 13px/16px monospace; text-shadow:0 1px 2px #000,0 0 3px #000;
     }
     .romb-draft-two .romb-zoom-rail #romb-zoom-readout[data-reduced="true"] {
-      top:calc(100% + 2px); bottom:auto;
+      top:calc(100% + 8px); bottom:auto;
     }
     .romb-draft-two .romb-zoom-rail #romb-zoom-readout[data-long] { font-size:10px; }
-    .romb-zoom-rail:has(#romb-zoom-readout[data-reduced="true"]) ~ #romb-workspace { margin-top:18px; }
+    .romb-zoom-rail:has(#romb-zoom-readout[data-reduced="true"]) ~ #romb-workspace { margin-top:24px; }
     .romb-draft-two #rhomb-pendulum[data-workspace] #romb-view-group {
       max-height:calc(100dvh - 104px - env(safe-area-inset-bottom,0px));
     }
@@ -4708,16 +4715,32 @@
     <div id="romb-view-group" class="romb-view-modes" role="group" aria-label="Дзен и масштаб поля">
       <svg class="romb-view-frame-defs" aria-hidden="true"><defs>
         <path id="romb-view-frame" d="M22 1 43 22 22 43 1 22Z"/>
+        <g id="romb-zoom-extension">
+          <path d="M22 1 44 -21V23Z M22 43 44 65V21Z" stroke="none" fill="var(--romb-view-face)"/>
+          <path d="M22 1 44 -21 M22 43 44 65"/>
+        </g>
         <path id="romb-view-frame-inner" d="M22 5 39 22 22 39 5 22Z"/>
       </defs></svg>
       <output id="romb-zoom-readout" aria-live="off" aria-label="Текущий масштаб">1/1</output>
       <div class="romb-view-buttons" role="group" aria-label="Масштаб, Дзен и сведения">
       <button type="button" class="romb-view-mode" id="romb-zoom-in" data-romb-zoom="2" aria-controls="romb-field" aria-describedby="romb-zoom-readout"
-        title="Увеличить масштаб на один шаг" aria-label="Увеличить масштаб на один шаг"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">+</span></button>
+        title="Увеличить масштаб на один шаг" aria-label="Увеличить масштаб на один шаг">
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <use class="romb-zoom-wings" href="#romb-zoom-extension"/>
+          <use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/>
+          <path class="romb-zoom-bars" d="M15 22H29 M22 15V29"/>
+        </svg>
+      </button>
       <button type="button" class="romb-view-mode" id="romb-zen" aria-pressed="false" aria-controls="romb-board"
         title="Открыть Дзен с кнопками" aria-label="Режим Дзен" aria-description="Открыть Дзен с кнопками"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">Дзнъ</span></button>
       <button type="button" class="romb-view-mode" id="romb-zoom-out" data-romb-zoom="0.5" aria-controls="romb-field" aria-describedby="romb-zoom-readout"
-        title="Уменьшить масштаб на один шаг" aria-label="Уменьшить масштаб на один шаг"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">−</span></button>
+        title="Уменьшить масштаб на один шаг" aria-label="Уменьшить масштаб на один шаг">
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <use class="romb-zoom-wings" href="#romb-zoom-extension"/>
+          <use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/>
+          <path class="romb-zoom-bars" d="M15 22H29"/>
+        </svg>
+      </button>
       <button type="button" class="romb-view-mode" id="romb-exact" aria-pressed="true" aria-controls="romb-field"
         title="Установить масштаб 1/1 и включить ограничение уменьшения" aria-label="Масштаб один к одному"><svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true">1/1</span></button>
       <button type="button" class="romb-view-mode" id="romb-reduced-zoom" aria-pressed="false" aria-controls="romb-comparison"
