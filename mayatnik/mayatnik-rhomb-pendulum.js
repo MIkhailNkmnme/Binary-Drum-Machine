@@ -601,7 +601,7 @@
   const inkLab = draftTwo && mainTab && (!scenePlayer || stackPane) ? window.RhombInkLab?.create() : null;
   // Ручной ход заменяет один автоматический проход, обе координаты относятся
   // к одному кадру. Позиции сохраняются относительно середины поля.
-  let manualTurns=[],manualFilm,manualRoute,manualSegment,triangleGuides=true,guideButton;
+  let manualTurns=[],manualFilm,manualRoute,manualSegment,triangleGuides=true,guideButton,guideStrip;
   let wholeSource=false, wholeButton, stamping=false;
   const moveButtons=[];
   let steering=false, steeringButton, steeringPad, steeringPosition;
@@ -615,7 +615,7 @@
     steeringButton.setAttribute("aria-expanded",String(active));
     steeringPad.hidden=!active;
     steeringPad.style.display=active?"grid":"none";
-    if (!active) { cancelStroke(); manualFilm?.off(); return; }
+    if (!active) { guideStrip=null; cancelStroke(); manualFilm?.off(); return; }
     manualRoute?.sync();
     bitPad?.sync(handLoop,frame);
     moveButtons[4].disabled=!manualTurns.length;
@@ -711,7 +711,7 @@
   // Повторяем записанные смещения. Положение и накопленные биты продолжают
   // меняться, даже если в записи всего одна стрелка.
   function extendHandLoop() {
-    if (!manualField() || privateRunDepth) return;
+    if (!manualField()) return;
     const {first,last}=handLoop;
     if (handLoop.bits) {
       if (frame>=first && !(manualTurns.at(-1)?.[0]>frame)) {
@@ -763,6 +763,7 @@
     const dh=4*Math.ceil(Math.max(0,-y,y+rhombRows()-field.H)/2);
     if (!dw && !dh) return;
     growFieldToReach(null,null,field.H+dh,field.W+dw);
+    if (privateRunDepth) return;
     shiftManualCamera(dw,dh);
     updateCheckpointBudget();
     patternPainter=null;
@@ -796,6 +797,7 @@
     if (!steering || !canSteer() || manualSegment) return;
     const count=bitStep ? 1 : manualRoute.count(dx,dy);
     if (!count || count>maxFrame-frame) return;
+    guideStrip=null;
     if (!bitStep && handLoop?.bits) setBitLoop(null);
     if (handLoop && !handLoop.recording) handLoop=null;
     stop();
@@ -847,13 +849,70 @@
     const top=verticalCenter()+p.y-fieldRowOrigin();
     return projectBox(left,left+p.width,top+p.height,square,top);
   }
+  // На один такт вперёд двигается только копия. У неё свой путь, так как
+  // повтор записи и такты 4×8 сами дописывают ходы, в том числе остановки.
+  function guidePhotos(p,first,last,resolution) {
+    const sample=plainScreenSample(resolution);
+    const key=[statisticsPaintRevision,colorKey,strobeRendering,holeColorFocus,wholeSource,
+      p.width,p.height,resolution,sample?.x,sample?.y,manualSegment && frame+pending].join("/");
+    let strip=guideStrip;
+    if (!strip || strip.key!==key || strip.source!==manualTurns || strip.program!==handLoop ||
+        frame<strip.base || frame>strip.run.frame || first<strip.first) {
+      const run=structuredClone(runState());
+      areaFillPainter?.inherit(field,run.field,true);
+      guideStrip=strip={key,run,base:frame,first,source:manualTurns,program:handLoop,
+        turns:manualTurns.slice(),loop:handLoop && {...handLoop},photos:new Map()};
+    }
+    strip.base=frame;
+    strip.first=first;
+    for (const n of strip.photos.keys()) if (n<first) strip.photos.delete(n);
+    if (strip.run.frame>=last || strip.ended) return strip.photos;
+    const segmentEnd=manualSegment ? frame+pending : frame;
+    // На небольшом поле заполняем ряд сразу, чтобы при пуске дальние
+    // контуры не мигали. Тяжёлый расчёт продолжаем в следующей отрисовке.
+    const batchEnd=strip.run.frame+Math.min(12,Math.ceil(262144/strip.run.field.val.length));
+    const deadline=performance.now()+9;
+    const difference=screenDifference;
+    try {
+      manualTurns=strip.turns;
+      handLoop=strip.loop;
+      withGifRun(strip,()=>{
+        while (frame<last) {
+          if (frame<segmentEnd) appendManualStep(manualSegment.dx,manualSegment.dy);
+          if (handLoop) extendHandLoop();
+          if (frame && !canAdvanceFrames() && !(manualTurns.at(-1)?.[0]>frame)) {
+            strip.ended=true;
+            break;
+          }
+          const previous=field, bits=frameDifferenceEnabled() ? previous.val.slice() : null;
+          if (hasFieldAxisA && frame%2===0) fieldAxisAOffset=measureFieldAxisAOffset();
+          advancePass(false);
+          sequenceSearch?.replayErasure(field,frame);
+          if (frame>=first) {
+            screenDifference=bits ? {field,at:frame,bits,width:previous.W,height:previous.H,
+              dx:(field.W-previous.W)/2,dy:(field.H-previous.H)/2} : null;
+            strip.photos.set(frame,filmPhoto(filmPosition(),resolution));
+          }
+          if (frame<last && frame>=batchEnd && performance.now()>=deadline) {redraw();break;}
+        }
+      });
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      strip.ended=true;
+    } finally {
+      manualTurns=strip.source;
+      handLoop=strip.program;
+      screenDifference=difference;
+    }
+    return strip.photos;
+  }
   // Размечаем видимые участки, включая ещё пустые. В сетке ромба две
   // половины с общей или двойной средней строкой, в режиме треугольника одна.
   function drawTriangleGuides(ctx,x,y,scale,ratio,w,h) {
     const p=filmPosition();
-    if (!p || p.height*scale<3) return;
+    if (!p || p.height*scale<3) {guideStrip=null;return;}
     const anchor=manualFilm?.anchor || manualRoute?.origin;
-    const top=verticalCenter()+(anchor?.y ?? 0)-fieldRowOrigin();
+    const top=verticalCenter()+(anchor?.y ?? p.y)-fieldRowOrigin();
     const cx=horizontalCenter()+(anchor?.x ?? p.x)+.5-fieldColumns().origin;
     const project=(col,row)=>{
       if (options.square) return [x+(col+row)*scale*Math.SQRT1_2,y+(row-col)*scale*Math.SQRT1_2];
@@ -865,6 +924,17 @@
     const last=Math.floor((lastY/scale-top)/p.height);
     const current=verticalCenter()+p.y-fieldRowOrigin();
     const radius=p.width/2;
+    const activeIndex=Math.floor((current-top)/p.height);
+    const start=frame+Math.max(1,first-activeIndex);
+    const end=Math.min(frame+last-activeIndex,maxFrame);
+    let photos,resolution;
+    if (start<=end && seekTarget===null && !privateRunDepth &&
+        (options.square || (x+(cx+radius)*scale>0 && x+(cx-radius)*scale<w))) {
+      // Для крупного поля уменьшаем растры всей видимой ленты до 32 МиБ.
+      const bytes=(end-start+1)*p.width*p.height*4;
+      resolution=Math.min(1,scale,Math.sqrt(32*1024*1024/bytes));
+      photos=guidePhotos(p,start,end,resolution);
+    } else guideStrip=null;
     ctx.save();
     ctx.lineJoin="round";
     for (let i=first;i<=last;i++) {
@@ -881,6 +951,19 @@
         ctx.lineTo(...project(cx,at+p.height));
         ctx.lineTo(...project(cx+radius,middle));
       }
+      const image=photos?.get(frame+i-activeIndex);
+      if (image) {
+        // Пустые клетки снимка должны открывать фон, а не старый след хода.
+        ctx.save();
+        ctx.clip();
+        ctx.clearRect(0,0,w,h);
+        ctx.imageSmoothingEnabled=false;
+        ctx.translate(...project(cx-radius,at));
+        if (options.square) ctx.rotate(-Math.PI/4);
+        ctx.scale(scale/resolution,scale/resolution);
+        ctx.drawImage(image,0,0);
+        ctx.restore();
+      }
       ctx.setLineDash([]);
       ctx.lineWidth=3*ratio;
       ctx.strokeStyle="rgba(1,12,17,.77)";
@@ -890,14 +973,14 @@
       ctx.strokeStyle=active ? "#ffc269" : at>current ? "#77d5df" : "#7cf4e4";
       ctx.stroke();
     }
-    const at=top+Math.floor((current-top)/p.height)*p.height;
+    const at=top+activeIndex*p.height;
     if (at>=top+first*p.height && at<=top+last*p.height)
       window.RhombManualRoute.dimensions(ctx,{project,cx,at,n:depth,radius,
         middle:at+(upperTriangleOnly()?depth:p.height/2),scale,ratio,w,h});
     ctx.restore();
   }
-  function filmPhoto(p) {
-    const {width,height}=p;
+  function filmPhoto(p,resolution=1) {
+    const width=Math.ceil(p.width*resolution),height=Math.ceil(p.height*resolution);
     const bounds=filmBox(p,false);
     const target=document.createElement("canvas");
     target.width=width;target.height=height;
@@ -905,14 +988,17 @@
     if (!ctx) throw Error("Не удалось создать снимок");
     const square=options.square,previous=renderRhombs;
     try {
-      // Один пиксель на клетку исходной матрицы, без контуров пульта и поворота вида.
+      // Для PNG сохраняем один пиксель на клетку, без поворота и линий разметки.
       options.square=false;
       syncPalette(getComputedStyle(root));
       renderRhombs=sourceRhombs();
       const output=new Uint32Array(width*height);
-      paintFieldColors(fieldRaster(-bounds.left,-bounds.top,1,bounds),1,width,height,livePatternMarks(),output,createFlatSamples(width));
-      // Оставляем целый ромб в его собственных границах, без соседних оттисков.
-      for (let row=0;row<height;row++) {
+      const marks=privateRunDepth && (options.patternColors || options.searchAxes)
+        ? updatePatternMarks(createPatternPainter()) : livePatternMarks();
+      const raster=fieldRaster(-bounds.left*resolution,-bounds.top*resolution,resolution,bounds);
+      paintFieldColors(raster,resolution,width,height,marks,output,createFlatSamples(width,resolution<1 && !!marks));
+      // Уменьшенные снимки ленты обрезает сам контур на экране.
+      if (resolution===1) for (let row=0;row<height;row++) {
         const radius=upperTriangleOnly() ? row : Math.min(row,height-1-row);
         const inset=depth-1-radius;
         output.fill(0,row*width,row*width+inset);
@@ -1007,11 +1093,11 @@
     guideButton=document.createElement("button");
     guideButton.type="button";guideButton.id="romb-manual-guides";
     guideButton.className="gz-hx";guideButton.style.gridColumn="1 / -1";
-    guideButton.title="Показать границы целых треугольников на всю высоту окна. На снимках линий нет.";
+    guideButton.title="Текущий кадр в оранжевом контуре. Ниже идут следующие кадры по порядку, в том числе при пуске. На снимках ленты нет.";
     const guideName=document.createElement("span");
     guideName.className="gz-nm";guideName.dataset.userLabel="";
     guideName.textContent="△ Границы";guideButton.append(guideName);
-    guideButton.onclick=()=>{triangleGuides=!triangleGuides;syncSteering();redraw();};
+    guideButton.onclick=()=>{triangleGuides=!triangleGuides;guideStrip=null;syncSteering();redraw();};
     pad.insertBefore(guideButton,hint);
     manualRoute=window.RhombManualRoute.mount({pad,hint,arrows:moveButtons,redraw,
       showGuides:()=>{triangleGuides=true;guideButton.setAttribute("aria-pressed","true");},
@@ -2608,6 +2694,7 @@
   }
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, wallpaper = false} = {}) {
+    guideStrip=null;
     phaseHistory?.reset();
     manualFilm?.off();
     inkLab?.clearHistory();
@@ -4743,7 +4830,7 @@
   }
 
   function advanceFrame() {
-    if (handLoop) extendHandLoop();
+    if (handLoop && !privateRunDepth) extendHandLoop();
     patternMarks = null;
     const previous = field;
     let previousBits = null;
@@ -5261,6 +5348,7 @@
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
+    guideStrip=null;
     if (cellSound?.enabled) cellSound.clear();
     phaseHistory?.reset();
     if (pendingRowPin !== target) pendingRowPin = null;
@@ -22335,6 +22423,7 @@
     erasureModeChanged: configureCycle,
     clearErasureOrigin() { erasureOrigin = null; },
     erasureChanged(at, first) {
+      guideStrip=null;
       discardCheckpointsFrom(at);
       if (first) erasureOrigin = {at, ...captureMotionState(), apexWave, voidLevels:field.voidLevels, bits:field.val.slice(), width:field.W, height:field.H};
       patternMarks = null;
