@@ -12,7 +12,11 @@ function extract(name){
  return source.slice(from,end+4);
 }
 const lab=read('rhomb-ink-lab.js');
-const color=new Function(lab.slice(lab.indexOf('  const levelPalette='),lab.indexOf('  function create()'))+'\nreturn autoColor;')();
+// Match the palette array, not the selected palette name in colorSettings.
+const start=lab.indexOf('\n  const levelPalette=['),end=lab.indexOf('\n  function create()',start);
+if(start<0||end<0)throw Error('Не найдена палитра уровней');
+const paletteSource=lab.slice(start+1,end+1);
+const color=new Function(paletteSource+'\nreturn autoColor;')();
 const original=JSON.parse(fs.readFileSync(__dirname+'/scene.json','utf8'));
 const sceneText=source.split('if (soundDemo) {').at(-1).split('sharedScene=validateSharedScene(')[1].split(');')[0];
 const soundScene=new Function('return '+sceneText)();
@@ -38,7 +42,7 @@ function engine(scene){
     };`)(field,s,core,edge,depth,span,height);
  return {field,advance};
 }
-module.exports={engine,color,original,soundScene,extract};
+module.exports={engine,color,original,soundScene,extract,paletteSource};
 const recorder=require('./sound.cjs');
 const out=path.resolve(process.env.OUT||__dirname+'/../../../outputs/pendulum-812');
 const {once}=require('node:events');

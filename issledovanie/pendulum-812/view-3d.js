@@ -13,24 +13,29 @@ if(qs.get('from')==='romb'&&!live){
 }
 const canvas=$('canvas');
 let first=live?live.first:1;
-let source=live?"current":['rows','swing'].includes(qs.get('source'))?qs.get('source'):'original';
+let source=live?"current":qs.get('mode')==='sierpinski'?'rows':['rows','swing'].includes(qs.get('source'))?qs.get('source'):'original';
 let model=live||makePendulum(source),last=live?live.last:source==='rows'?64:812;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-const forms={field:live?live.name:'Исходное поле',fold:'Углы и XOR',bi:'Бирамида',tips:'Общая вершина',tetra:'Тетраэдр'};
-const storageKey=()=>standalone?'zerk.3d.main.'+source:bridge?'zerk.romb2.3d.v1'+(live?'':'.'+source):source==='original'?'zerk.3d.812.v1':'zerk.3d.812.'+source;
-let saved={};
-try{saved=JSON.parse(localStorage.getItem(storageKey()))||{}}catch{}
+const forms={field:live?live.name:'Исходное поле',fold:'Углы и XOR',bi:'Бирамида',tips:'Общая вершина',tetra:'Тетраэдр',sierpinski:'Серпинский'};
+const storageKey=(src=source)=>standalone?'zerk.3d.main.'+src:bridge?'zerk.romb2.3d.v1'+(src==='current'?'':'.'+src):src==='original'?'zerk.3d.812.v1':'zerk.3d.812.'+src;
+function preferences(src){
+ try{return JSON.parse(localStorage.getItem(storageKey(src)))||{}}catch{return {}}
+}
+const saved=preferences(source);
 const prefs=live?saved:{...saved,...Object.fromEntries(qs)},num=(v,d,a,b)=>Number.isFinite(+v)?clamp(+v,a,b):d;
 let mode=live?(live.fold?'fold':'field'):Object.hasOwn(forms,prefs.mode)?prefs.mode:'fold',
   layer=!live && ['centres','xor'].includes(prefs.layer)?prefs.layer:'all',
   zero=prefs.zero!=='0',loop=extended?standalone&&prefs.loop==='1':prefs.loop!=='0',playing=false,spin=false,zoom=1,yaw,tilt,
   lift=num(prefs.lift,100,0,Number.MAX_SAFE_INTEGER),target=live?live.at:Math.round(num(prefs.frame,last,first,standalone&&source!=='rows'?MayatnikEdgeFlow.MAX_FRAME:last)),scene=null;
+const pattern=()=>mode==='sierpinski';
+if(pattern()&&source!=='rows')mode='field';
 if(!live&&source!=='original'){
- if(!qs.has('frame'))target=1;
+ if(!qs.has('frame'))target=pattern()?64:1;
  if(prefs.zero===undefined)zero=false;
  if(!qs.has('layer'))layer=source==='rows'?'centres':'all';
 }
 let placement=prefs.placement==='vertices'?'vertices':'faces';
+let panX=0,panY=0,transparency=num(prefs.transparency??preferences('rows').transparency,35,0,100);
 const directions=[
  ['up','↑ Вверх','Все столбики вверх'],
  ['center','↕ По центру','Поровну вверх и вниз от плоскости поля'],
@@ -118,6 +123,7 @@ let used=0,redraw=true,pendingPick=null,clock=0,previous=0;
 let scaleY,lines=[],extent,place,peak=0,topLevel=0,bottomLevel=0,axis=1,spanX=1,spanY=1;
 function store(){
  const v={mode,layer,placement,frame:target,zero:zero?'1':'0',loop:loop?'1':'0',lift,speed:$('speed').value,direction:directions[direction][0]};
+ if(source==='rows')v.transparency=transparency;
  try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
  if(!bridge&&location.protocol!=='file:'){
    const url=new URL(location.href);
@@ -126,8 +132,9 @@ function store(){
  }
 }
 function resetCamera(){
- yaw={field:-.45,fold:-.35,bi:.44,tips:-.43,tetra:placement==='faces' ? Math.PI/3 : .29}[mode];
- tilt={field:.87,fold:.97,bi:.33,tips:.58,tetra:placement==='faces' ? -Math.asin(1/3) : .35}[mode];zoom=1;
+ panX=panY=0;
+ yaw={field:-.45,fold:-.35,bi:.44,tips:-.43,tetra:placement==='faces' ? Math.PI/3 : .29,sierpinski:.72}[mode];
+ tilt={field:.87,fold:.97,bi:.33,tips:.58,tetra:placement==='faces' ? -Math.asin(1/3) : .35,sierpinski:.48}[mode];zoom=1;
  if(!live&&source!=='original'&&mode==='field'){yaw=0;tilt=1.32}
  redraw=true;
 }
@@ -135,6 +142,25 @@ const indices=['I','II','III','IV'];
 // One orthonormal grid per face, with the grid centre at the face centroid.
 // Each edge is one display unit. The projection never changes cell coordinates.
 const faceOrder=[[0,1,2,3],[0,2,3,1],[0,3,1,2],[3,2,1,0]];
+// Unit edge, centroid at the origin. Each face starts at a distinct vertex.
+const altitude=Math.sqrt(2/3),radius=1/Math.sqrt(3);
+const vertices=[[0,3*altitude/4,0],[-.5,-altitude/4,radius/2],[.5,-altitude/4,radius/2],[0,-altitude/4,-radius]];
+const triangleFaces=[[0,1,2,3],[2,3,0,1],[1,0,3,2],[3,2,1,0]].map(order=>{
+ const [tip,L,R,opposite]=order.map(i=>vertices[i]);
+ return {points:[tip,L,R],normal:unit(mul(opposite,-1)),caption:mul(plus(tip,plus(L,R)),1/3)};
+});
+// For row r, c=0…r, X=(W−1)/2−r+2c. In edge coordinates
+// (r−c,c) is the apex of a triangle with side 1/H. No phase subdivision.
+function buildPattern(){
+ const {W,H,val}=scene,paths=['',''];
+ for(let row=0;row<H;row++)for(let c=0;c<=row;c++){
+   const bit=val[row*W+(W-1)/2-row+2*c];
+   if(bit>=0)paths[bit]+='M'+(row-c)+' '+c+'h1l-1 1Z';
+ }
+ $('ones-path').setAttribute('d',paths[1]);
+ $('zeros-path').setAttribute('d',zero?paths[0]:'');
+ faceMaps=triangleFaces;extent=.64;scaleY=0;
+}
 function tetraGrid(vertices,p,nx,ny){
  const [tip,L,R,opposite]=faceOrder[p].map(i=>vertices[i]);
  const base=mul(plus(L,R),.5),center=mul(plus(tip,plus(L,R)),1/3);
@@ -156,8 +182,7 @@ function geometry(){
  const edge=(a,b)=>lines.push(...a,...b), ring=points=>points.forEach((p,i)=>edge(p,points[(i+1)%points.length]));
  const plain=flat(), {W,H:rows}=scene;
  const U=[1,0,0],V=[0,0,1],T=[0,1,0],B=[0,-1,0],eq=[[-1,0,0],V,U,[0,0,-1]];
- const H=Math.sqrt(2/3),R=1/Math.sqrt(3);
- const vertices=[[0,.75*H,0],[-.5,-H/4,R/2],[.5,-H/4,R/2],[0,-H/4,-R]];
+ if(pattern()){buildPattern();return}
  scaleY=(plain ? .00085 : mode==='tetra' ? .00024 : .00058)*(live?812/Math.max(32,live.at,peak):source==='rows'?32:source==='swing'?812/Math.max(64,peak):812/Math.max(812,peak));
  extent=plain?1.08:mode==='tips'?1.78:mode==='bi'?1.16:placement==='faces'?.70:.97;
  if(mode==='tetra')for(let i=0;i<4;i++)for(let j=0;j<i;j++)edge(vertices[i],vertices[j]);
@@ -251,6 +276,7 @@ function gpu(){
  uniform float depthScale;
  uniform vec3 rightAxis,upAxis,eye;
  uniform vec2 fit;
+ uniform float shiftX;
  uniform float heightScale,offset;
  uniform bool pick,wire,centered;
  flat out vec3 ink;
@@ -275,7 +301,7 @@ function gpu(){
        ink=vec3(float(id&255),float((id>>8)&255),float(id>>16))/255.;
      }
    }
-   gl_Position=vec4(dot(p,rightAxis)*fit.x,(dot(p,upAxis)-offset)*fit.y,-dot(p,eye)*depthScale,1.);
+   gl_Position=vec4(dot(p,rightAxis)*fit.x+shiftX,(dot(p,upAxis)-offset)*fit.y,-dot(p,eye)*depthScale,1.);
  }`);
  shader(gl.FRAGMENT_SHADER,`#version 300 es
  precision highp float;
@@ -312,6 +338,7 @@ function gpu(){
      gl.viewport(0,0,w,h);
      gl.uniform3fv(uniform('rightAxis'),r);gl.uniform3fv(uniform('upAxis'),u);gl.uniform3fv(uniform('eye'),z);
      gl.uniform2f(uniform('fit'),2*k/w,2*k/h);gl.uniform1f(uniform('offset'),offset);
+     gl.uniform1f(uniform('shiftX'),2*c.shiftX/w);
      gl.uniform1f(uniform('heightScale'),unit);
      gl.uniform1f(uniform('depthScale'),1/(3+peak*unit));
      gl.uniform1i(uniform('centered'),direction===1?1:0);
@@ -341,7 +368,7 @@ function gpu(){
 // For systems without WebGL2, project the same columns into a depth buffer.
 function software(){
  const ctx=canvas.getContext('2d');let buf,depth,ids,px;
- function draw({w,h,k,r,u,z,offset,unit}){
+ function draw({w,h,k,r,u,z,offset,unit,shiftX}){
    if(!buf||w!==buf.width||h!==buf.height){
      buf=ctx.createImageData(w,h);depth=new Float32Array(w*h);ids=new Int32Array(w*h);px=new Uint32Array(buf.data.buffer);
    }
@@ -402,7 +429,7 @@ function software(){
      for(let i=0;i<8;i++){
        const a=i&1?1:-1,b=i&2?1:-1,c=base+((i&4)?level:0);
        const x=g[s]+g[s+3]*a+g[s+6]*b+g[s+9]*c,y=g[s+1]+g[s+4]*a+g[s+7]*b+g[s+10]*c,v=g[s+2]+g[s+5]*a+g[s+8]*b+g[s+11]*c;
-       X[i]=w/2+k*(r[0]*x+r[2]*v);Y[i]=h/2-k*(u[0]*x+u[1]*y+u[2]*v-offset);Z[i]=z[0]*x+z[1]*y+z[2]*v;
+       X[i]=w/2+shiftX+k*(r[0]*x+r[2]*v);Y[i]=h/2-k*(u[0]*x+u[1]*y+u[2]*v-offset);Z[i]=z[0]*x+z[1]*y+z[2]*v;
      }
      const du=Z[1]-Z[0],dv=Z[2]-Z[0],cos=mode==='bi'||mode==='tips'?.5:0;
      const a=du>cos*dv?1:0,b=dv>cos*du?2:0,t=Z[4]>=Z[0]?4:0;
@@ -413,7 +440,7 @@ function software(){
    ctx.strokeStyle='#72b2bc90';ctx.beginPath();
    for(let i=0;i<lines.length;i+=3){
      const p=lines.slice(i,i+3);
-     ctx[i%6?'lineTo':'moveTo'](w/2+dot(p,r)*k,h/2-(dot(p,u)-offset)*k);
+     ctx[i%6?'lineTo':'moveTo'](w/2+shiftX+dot(p,r)*k,h/2-(dot(p,u)-offset)*k);
    }
    ctx.stroke();
    if(pendingPick)describe(ids[pendingPick.y*w+pendingPick.x]);
@@ -422,7 +449,7 @@ function software(){
 }
 const renderer=gl?gpu():software(),nf=new Intl.NumberFormat('ru-RU');
 function update(){
- scene=activeModel().read(mode,layer);
+ scene=activeModel().read(pattern()?'field':mode,layer);
  if(live&&!flat())scene=liveGrid(scene,layer);
  const {val,ink,W,H}=scene;
  let ones=0,zeros=0;
@@ -437,38 +464,91 @@ function update(){
  }
  visible=ones+(zero?zeros:0);
  geometry();
- if(visible<=capacity)pack(0);
+ if(!pattern()&&visible<=capacity)pack(0);
  $('dims').textContent=flat()?W+' × '+H:live?'4 · '+scene.nx+' × '+scene.ny:'4 × '+W+' × '+H;
  $('tally').textContent=nf.format(ones);$('zeros').textContent=nf.format(zeros);$('peak').textContent=peak;
  $('mode-title').textContent=forms[mode];$('hint').hidden=true;
  if(source==='rows'&&!flat()&&layer==='all')$('camera').textContent='II и III · X + Y нечётно';
  else if(source==='rows'&&!flat()&&layer==='xor')$('camera').textContent='XOR = 0 · четыре соседа пусты';
  else $('camera').textContent=mode==='fold'?'В углах '+nf.format(scene.filled)+'　↓ '+nf.format(scene.rest):flat()?'X · Y · Уровень':layer==='xor'?'I–IV · XOR':layer==='all'?'I–IV · Все клетки':'I–IV · Центры V';
- renderer.update();redraw=true;
+ if(pattern()){
+   $('dims').textContent='4 грани · '+target+' / '+H+' строк';
+   $('peak').textContent=target;
+   $('camera').textContent='I–IV · Один треугольник на каждой грани';
+ }else renderer.update();
+ redraw=true;
 }
-function describe(i){
+function describe(i,face){
  const h=$('hint');h.hidden=true;
  const {W,val,ink}=scene;
  if(!Number.isInteger(i)||i<0||i>=val.length||val[i]<0)return;
  const x=i%W,y=Math.floor(i/W);
  const phase=live&&!flat()?scene.phase(x,y):Math.floor(y/scene.H);
- const name=flat()?'':'Фаза '+indices[phase]+'　';
+ const name=pattern()?'Грань '+indices[face]+'　':flat()?'':'Фаза '+indices[phase]+'　';
  const [lo,hi]=range(val[i],ink[i]);
- h.textContent=name+(flat()||live?'X '+x+'　Y '+y:'U '+x+'　V '+(y%scene.H))+
-   '\nБит '+val[i]+'　Уровень '+ink[i]+'\nОт '+nf.format(lo||0)+' до '+nf.format(hi);
+ h.textContent=name+(flat()||live||pattern()?'X '+x+'　Y '+y:'U '+x+'　V '+(y%scene.H))+
+   '\nБит '+val[i]+(pattern()?'　Строка '+(y+1):'　Уровень '+ink[i]+'\nОт '+nf.format(lo||0)+' до '+nf.format(hi));
  h.hidden=false;h.style.left=clamp(pendingPick.left+15,5,canvas.clientWidth-h.offsetWidth-5)+'px';
  h.style.top=clamp(pendingPick.top-55,5,canvas.clientHeight-h.offsetHeight-6)+'px';
 }
 const facetNodes=all('#facets g');
-function drawFaces({w,h,k,r,u,z,offset},q){
+const patterns=facetNodes.map(g=>['zeros','ones'].map(bit=>{
+ const use=document.createElementNS('http://www.w3.org/2000/svg','use');
+ use.setAttribute('href','#'+bit+'-path');
+ use.setAttribute('fill',bit==='ones'?'currentColor':'#8094a3');
+ g.insertBefore(use,g.lastElementChild);
+ return use;
+}));
+function drawPattern(project,z){
+ const {W,H}=scene;
+ // A convex shell has one rear and one front intersection per sightline.
+ // Paint the rear first, including its pattern. Pick the last visible bit.
+ const order=triangleFaces.map(({normal},i)=>({i,facing:dot(normal,z)})).sort((a,b)=>a.facing-b.facing);
+ const svg=$('facets');
+ let hit=-1,face;
+ order.forEach(({i,facing},slot)=>{
+   const g=facetNodes[i],{points,caption}=triangleFaces[i];
+   if(svg.children[slot+1]!==g)svg.insertBefore(g,svg.children[slot+1]);
+   g.style.display=facing===0?'none':'';
+   const xy=points.map(project),[[x,y],[lx,ly],[rx,ry]]=xy;
+   const a=(lx-x)/H,b=(ly-y)/H,c=(rx-x)/H,d=(ry-y)/H;
+   const polygon=g.firstElementChild,text=g.lastElementChild;
+   polygon.setAttribute('points',xy.map(p=>p.join(',')).join(' '));
+   const alpha=1-transparency/100;
+   polygon.style.fillOpacity=alpha;
+   polygon.style.strokeOpacity=facing>0?.85:.32;
+   for(const path of patterns[i]){
+     path.setAttribute('transform','matrix('+[a,b,c,d,x,y].join(' ')+')');
+     path.style.opacity=alpha;
+   }
+   const [tx,ty]=project(caption);
+   text.style.display=facing>.23?'':'none';
+   text.setAttribute('x',tx);text.setAttribute('y',ty);
+   const det=a*d-b*c;
+   if(!pendingPick||!det||transparency===100)return;
+   const dx=pendingPick.left-x,dy=pendingPick.top-y;
+   const l=(dx*d-dy*c)/det,r=(dy*a-dx*b)/det;
+   const col=Math.floor(r),row=Math.floor(l)+col;
+   if(l<0||r<0||l+r>H)return;
+   if(transparency===0)hit=-1;
+   if(row>=H||l+r>row+1)return;
+   const index=row*W+(W-1)/2-row+2*col;
+   if(scene.val[index]===1||zero&&scene.val[index]===0){hit=index;face=i}
+ });
+ if(pendingPick)describe(hit,face);
+}
+function drawFaces({w,h,k,r,u,z,offset,shiftX},cw,ch){
  const svg=$('facets');
  if(!faceMaps.length){svg.setAttribute('hidden','');return}
  svg.removeAttribute('hidden');
  // Share the canvas coordinate system, including while the viewport is resizing.
- svg.setAttribute('viewBox','0 0 '+w/q+' '+h/q);
- const project=p=>[(w/2+dot(p,r)*k)/q,(h/2-(dot(p,u)-offset)*k)/q];
+ svg.setAttribute('viewBox','0 0 '+cw+' '+ch);
+ const project=p=>[(w/2+shiftX+dot(p,r)*k)*cw/w,(h/2-(dot(p,u)-offset)*k)*ch/h];
+ if(pattern()){drawPattern(project,z);return}
  faceMaps.forEach(({normal,points,caption},i)=>{
    const g=facetNodes[i],facing=dot(normal,z);
+   g.firstElementChild.style.fillOpacity='';
+   g.firstElementChild.style.strokeOpacity='';
    g.style.display=facing>0?'':'none';
    if(facing<=0)return;
    const [x,y]=project(caption),text=g.lastElementChild;
@@ -491,7 +571,7 @@ function draw(){
  const panel=e=>e.offsetTop+e.offsetHeight;
  const above=mobile?Math.max(panel(document.querySelector('.info')),panel(document.querySelector('.meta')))+6:0;
  const legend=document.querySelector('.legend');
- const below=mobile?(legend.offsetHeight?ch-legend.offsetTop+5:8):0;
+ const below=mobile?ch-Math.min($('pan').offsetTop,legend.offsetHeight?legend.offsetTop:ch)+5:0;
  const pad=mobile?Math.min(ch-50,above+below):ch<355?10:60;
  let k=Math.min(w/(2.12*extent),(h-pad*q)/(2.05*extent));
  if(flat()){
@@ -499,8 +579,10 @@ function draw(){
    k=Math.min(.92*w/(2*(Math.abs(c)*w0+Math.abs(s)*d)),Math.max(60*q,h-pad*q)/(2.04*Math.abs(a)*(Math.abs(s)*w0+d*Math.abs(c))+Math.abs(b)*unit*(topLevel+bottomLevel)+.02));
  }
  const scale=Math.max(Number.EPSILON,k)*zoom;
- const camera={w,h,k:scale,r,u,z,offset:offset+(above-below)*q/(2*scale),unit};
- drawFaces(camera,q);renderer.draw(camera);redraw=false;pendingPick=null;
+ const camera={w,h,k:scale,r,u,z,offset:offset+((above-below)/2+panY)*h/(ch*scale),shiftX:panX*w/cw,unit};
+ drawFaces(camera,cw,ch);
+ if(!pattern())renderer.draw(camera);
+ redraw=false;pendingPick=null;
 }
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value))}
 function sync(){
@@ -509,7 +591,16 @@ function sync(){
  $('placement').hidden=mode!=='tetra';
  for(const b of all('[data-placement]'))b.setAttribute('aria-pressed',String(b.dataset.placement===placement));
  $('mode-title').textContent=forms[mode];
- $('phase').hidden=flat();pressed('spin',spin);pressed('zero',zero);pressed('loop',loop);
+ $('phase').hidden=flat()||pattern();pressed('spin',spin);pressed('zero',zero);pressed('loop',loop);
+ $('look').hidden=$('opacity-box').hidden=!pattern();
+ $('direction').hidden=document.querySelector('.height-control').hidden=pattern();
+ document.querySelector('.legend').hidden=pattern();
+ $('facets').classList.toggle('pattern',pattern());
+ canvas.style.opacity=pattern()?'0':'';
+ $('opacity').value=transparency;$('opacity-value').value=transparency+'%';
+ $('ones-label').textContent=pattern()?'1 на грани':'Единицы';
+ $('zeros-label').textContent=pattern()?'0 на грани':'Нули';
+ $('peak-label').textContent=pattern()?'Строки':'Макс. высота';
  const key=directions[direction], next=directions[(direction+1)%3];
  $('direction').dataset.direction=key[0];
  $('direction').firstElementChild.textContent=key[1];
@@ -567,10 +658,10 @@ function advanceView(now){
  if(redraw&&scene)draw();
  if(playing||spin||model.frame!==target)schedule();
 }
-let current;
-$('source').onchange=()=>{
+let current,previousSource;
+function selectSource(next,requestedMode){
  if(live)current={last,target,zero,layer,mode};
- source=$('source').value;
+ source=next;
  playing=false;
  live=source==='current'?bridge:null;
  first=live?live.first:1;
@@ -581,14 +672,59 @@ $('source').onchange=()=>{
  zero=source==='original';
  layer=source==='rows'?'centres':'all';
  if(live)({last,target,zero,layer,mode}=current);
+ else if(pattern())mode='field';
+ if(requestedMode)mode=requestedMode;
+ if(pattern()){target=last;zero=false;spin=false}
+ else if(previousSource?.source===source){
+   ({last,target,zero,layer}=previousSource);
+ }
+ if(!pattern())previousSource=null;
  scene=null;pendingPick=null;
  $('hint').hidden=true;
  showSource();resetCamera();sync();store();schedule();
-};
+}
+$('source').onchange=()=>selectSource($('source').value);
 for(const b of all('[data-mode]'))b.onclick=()=>{
  if(mode===b.dataset.mode)return;
+ if(b.dataset.mode==='sierpinski'){
+   previousSource={source,last,target,zero,layer};
+   selectSource('rows','sierpinski');return;
+ }
+ if(pattern()&&previousSource){selectSource(previousSource.source,b.dataset.mode);return}
  mode=b.dataset.mode;resetCamera();scene=null;sync();store();schedule();
 };
+all('#look button').forEach((button,i)=>button.onclick=()=>{
+ const [x,y,z]=triangleFaces[i].normal;
+ spin=false;panX=panY=0;
+ yaw=Math.atan2(x,z);tilt=Math.asin(y);
+ sync();cameraChange();
+});
+$('opacity').oninput=e=>{
+ transparency=+e.target.value;
+ $('opacity-value').value=transparency+'%';cameraChange();
+};
+$('opacity').onchange=store;
+function pan(dx,dy){
+ if(!dx&&!dy)panX=panY=0;
+ else{panX+=dx*24;panY+=dy*24}
+ pendingPick=null;cameraChange();
+}
+for(const button of all('[data-pan]')){
+ const delta=button.dataset.pan.split(',').map(Number);
+ let timer;
+ const stop=()=>clearTimeout(timer);
+ button.onpointerdown=e=>{
+   if(e.button!==0||!e.isPrimary)return;
+   button.setPointerCapture(e.pointerId);
+   pan(...delta);
+   if(delta.some(Boolean))timer=setTimeout(function repeat(){
+     pan(...delta);timer=setTimeout(repeat,75);
+   },350);
+ };
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=stop;
+ button.onclick=e=>{if(!e.detail)pan(...delta)};
+ window.addEventListener('blur',stop);
+}
 for(const b of all('[data-placement]'))b.onclick=()=>{
  if(placement===b.dataset.placement)return;
  placement=b.dataset.placement;resetCamera();scene=null;sync();store();schedule();
@@ -620,7 +756,9 @@ $('lift-value').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 window.addEventListener('keydown',e=>{
  if(bridge&&e.key==='Escape'&&!$('manual').open){e.preventDefault();bridge.close();return}
  if($('manual').open||/INPUT|SELECT/.test(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;
- if(e.key==='ArrowLeft')setFrame(target-1);
+ const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+ if(e.shiftKey&&move)pan(...move);
+ else if(e.key==='ArrowLeft')setFrame(target-1);
  else if(e.key==='ArrowRight')setFrame(target+1);
  else if(e.code==='Space'&&e.target.tagName!=='BUTTON')toggle();
  else return;

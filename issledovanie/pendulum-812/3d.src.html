@@ -124,6 +124,38 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  #mode-title{font-size:15px;margin:1px 0}
  #phase,#placement{margin-top:3px}
 }
+#pan{position:absolute;left:clamp(13px,2.5vw,42px);bottom:46px;gap:2px}
+#pan button,#look button{--gz-n:9px;width:42px;height:33px;padding:0;user-select:none;touch-action:none}
+#pan button{font:20px var(--mono);color:var(--mint)}
+#look{pointer-events:auto;gap:2px;margin-top:8px}
+#look button{color:var(--face);font:14px var(--mono)}
+#pan button:active,#look button:active{background:var(--mint)}
+#pan button:active::before,#look button:active::before{inset:3px}
+#opacity-box{display:flex;align-items:center;gap:7px;font:12px var(--mono);color:var(--muted)}
+#opacity-box output{min-width:4ch;color:var(--mint)}
+#opacity{width:min(18vw,200px)}
+#facets.pattern polygon{fill:#122331;fill:color-mix(in srgb,currentColor 10%,#08121e);stroke:currentColor;stroke-width:1}
+#facets.pattern text{font-weight:bold;paint-order:stroke;stroke:#08101a;stroke-width:3px}
+#facets:not(.pattern) use{display:none}
+@media(max-width:820px) and (orientation:portrait){
+ #pan{bottom:7px;left:50%;transform:translateX(-50%)}
+ .legend{display:none}
+}
+@media(max-width:670px),(max-height:510px) and (max-width:790px){
+ nav:not(.live) button,nav.live button{grid-column:span 2}
+ nav.live button:is([data-mode=field],[data-mode=bi]){grid-column:span 3}
+ nav .gz-hx{min-width:0;padding:0 5px;font-size:clamp(10px,3vw,12px)}
+ #look{margin-top:3px}
+ #look button,#pan button{width:38px;height:31px}
+ #opacity-box{flex:1;font-size:11px}
+ #opacity{flex:1;min-width:44px}
+}
+@media(max-height:510px){
+ #pan{bottom:6px;left:auto;right:10px;transform:none}
+}
+@media(min-width:791px) and (max-width:920px) and (max-height:510px){
+ nav .gz-hx{padding:0 8px;font-size:10px}
+}
 </style>
 </head>
 <body>
@@ -136,6 +168,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" data-mode="bi" title="Четыре ромба на гранях двух пирамид"><span>Бирамида</span></button>
 <button class="gz-hx" data-mode="tips" title="Четыре фазы с общей верхней вершиной"><span>Вершина</span></button>
 <button class="gz-hx" data-mode="tetra" title="Четыре фазы на гранях тетраэдра"><span>Тетраэдр</span></button>
+<button class="gz-hx" data-mode="sierpinski" title="Тетраэдр Серпинского · целый треугольник на каждой грани"><span>Серпинский</span></button>
 </nav>
 <div class="group"><button class="gz-hx" id="back" title="Вернуться в Ромб‑2 · Esc" aria-label="Вернуться в Ромб‑2" hidden><span>← Ромб‑2</span></button>
 <button class="gz-hx icon" id="spin" aria-label="Автовращение" title="Автовращение"><span>⟳</span></button>
@@ -144,6 +177,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </header>
 <div id="space">
 <svg id="facets" preserveAspectRatio="none" aria-hidden="true" hidden>
+<defs><path id="ones-path"/><path id="zeros-path"/></defs>
 <g color="#8be7d4"><polygon/><text>I</text></g>
 <g color="#91bffa"><polygon/><text>II</text></g>
 <g color="#e4b880"><polygon/><text>III</text></g>
@@ -161,8 +195,21 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <div class="group" id="placement" role="group" aria-label="Расположение фаз тетраэдра" hidden>
 <button class="gz-hx" data-placement="faces" title="По одной фазе на каждой грани"><span>Грани</span></button>
 <button class="gz-hx" data-placement="vertices" title="Четыре площадки у вершин"><span>Вершины</span></button>
+</div>
+<div class="group" id="look" role="group" aria-label="Посмотреть прямо на грань тетраэдра Серпинского" hidden>
+<button class="gz-hx" style="--face:#8be7d4" title="Смотреть прямо на грань I"><span>I</span></button>
+<button class="gz-hx" style="--face:#91bffa" title="Смотреть прямо на грань II"><span>II</span></button>
+<button class="gz-hx" style="--face:#e4b880" title="Смотреть прямо на грань III"><span>III</span></button>
+<button class="gz-hx" style="--face:#dfaae8" title="Смотреть прямо на основание IV"><span>IV</span></button>
 </div></div>
-<dl class="meta"><dt>Единицы</dt><dd id="tally">—</dd><dt>Нули</dt><dd id="zeros">—</dd><dt>Макс. высота</dt><dd id="peak">—</dd></dl>
+<dl class="meta"><dt id="ones-label">Единицы</dt><dd id="tally">—</dd><dt id="zeros-label">Нули</dt><dd id="zeros">—</dd><dt id="peak-label">Макс. высота</dt><dd id="peak">—</dd></dl>
+<div class="group" id="pan" role="group" aria-label="Сдвинуть весь вид в плоскости экрана">
+<button class="gz-hx" data-pan="-1,0" title="Сдвинуть вид влево · Shift + ←"><span>←</span></button>
+<button class="gz-hx" data-pan="0,-1" title="Сдвинуть вид вверх · Shift + ↑"><span>↑</span></button>
+<button class="gz-hx" data-pan="0,0" title="Вернуть в центр без изменения ракурса и масштаба"><span>◎</span></button>
+<button class="gz-hx" data-pan="0,1" title="Сдвинуть вид вниз · Shift + ↓"><span>↓</span></button>
+<button class="gz-hx" data-pan="1,0" title="Сдвинуть вид вправо · Shift + →"><span>→</span></button>
+</div>
 <div class="legend"><i class="swatch one"></i>1 · цвет уровня　<i class="swatch"></i>0 · серый</div>
 <div class="camera" id="camera"></div><div id="hint" hidden></div><div id="calculating" hidden>Расчёт кадра</div>
 </div>
@@ -175,6 +222,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <div class="frame-box"><input type="number" min="1" max="812" id="frame" value="812" aria-label="Кадр"><span>/ 812</span></div>
 <select id="speed" aria-label="Скорость в кадрах за секунду"><option value="1">1 к/с</option><option value="2">2 к/с</option><option value="4">4 к/с</option><option value="8" selected>8 к/с</option><option value="16">16 к/с</option></select></div>
 <div class="tools">
+<label id="opacity-box" hidden>Прозрачность <input id="opacity" type="range" min="0" max="100" value="35" aria-label="Прозрачность четырёх граней в процентах"><output for="opacity" id="opacity-value">35%</output></label>
 <button class="gz-hx" id="direction" title="Направление высоты" aria-label="Направление высоты"><span>↑ Вверх</span></button>
 <div class="height-control"><label for="lift">Высота</label><input type="range" id="lift" min="0" max="200" value="100"><input id="lift-value" type="number" min="0" step="any" value="100" aria-label="Высота в процентах" title="Введите высоту в процентах, например 500">%</div>
 <div class="group"><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
@@ -186,6 +234,8 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </main>
 <dialog id="manual">
 <h2>Как читать рельеф</h2>
+<p><strong>Серпинский на четырёх гранях.</strong> Верхняя кнопка «Серпинский» открывает 64 строки. Один и тот же треугольник занимает каждую грань целиком. Плеер показывает рост от четырёх вершин. Счётчики указаны для одной грани. Кнопки I–IV поворачивают соответствующую грань к вам. Ползунок меняет прозрачность рисунка и граней.</p>
+<p><strong>Сдвиг.</strong> Стрелки на экране или Shift со стрелками перемещают вид без поворота. Удерживайте стрелку для непрерывного движения. Кнопка ◎ возвращает фигуру в центр с текущим масштабом и углом.</p>
 <p id="extend-help" hidden><strong>Продолжение хода.</strong> С выключенным «Повтором» пуск и шаг вперёд продлевают шкалу Маятника. Можно сразу ввести номер кадра до 1 048 576. «Повтор» возвращает к началу шкалы. <span id="current-help">В списке слева выберите «Текущее поле» для возврата к своему построению.</span></p>
 <p><strong>Высота.</strong> Введите процент рядом с ползунком. При достижении правого края шкала расширится. Колесо и жест двумя пальцами меняют масштаб, кнопка ⌖ возвращает исходный ракурс.</p>
 <p id="triangle-help"><strong>Серпинский.</strong> В режиме «По строкам» кадр 1 даёт одну вершину, кадр 64 завершает треугольник. В режиме «Маятник» движение начинается с целого треугольника. Каждый ход строит треугольник по XOR на текущем поле без достройки снизу. Форма и ракурс выбираются отдельно.</p>
