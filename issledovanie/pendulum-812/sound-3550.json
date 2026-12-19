@@ -1,0 +1,23 @@
+{
+  "key": "sound-3550",
+  "W": 255,
+  "H": 127,
+  "first": 3548,
+  "last": 4059,
+  "still": 3558,
+  "fps": 8,
+  "seconds": 64,
+  "sound": {
+    "rate": 48000,
+    "shift": 7,
+    "gain": 1.0748023257980106,
+    "points": [
+      [
+        127,
+        63
+      ]
+    ],
+    "tones": 67,
+    "distinct": 10
+  }
+}
