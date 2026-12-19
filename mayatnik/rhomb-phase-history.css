@@ -95,5 +95,5 @@
 #romb-fit-details p {margin:0;max-width:64ch}
 #romb-fit-details > div {overflow:auto;min-height:0}
 #romb-fit-details canvas {display:block;image-rendering:pixelated;max-width:none;margin:auto}
-#rhomb-pendulum:not(.romb-draft-mobile):has([data-romb-phase-menu="layout"]:not([hidden],[data-romb-draft-open-up]) .zgh-head[aria-expanded="true"]) #romb-phase-history:not([hidden]) {padding-top:186px}
+#rhomb-pendulum:not(.romb-draft-mobile):has([data-romb-phase-menu="layout"]:not([hidden],[data-romb-draft-open-up]) .zgh-head[aria-expanded="true"]) #romb-phase-history:not([hidden]) {padding-top:212px}
 #rhomb-pendulum:not(.romb-draft-mobile):has([data-romb-phase-menu="depth"]:not([hidden],[data-romb-draft-open-up]) .zgh-head[aria-expanded="true"]) #romb-phase-history:not([hidden]) {padding-top:216px}

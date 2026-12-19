@@ -107,7 +107,8 @@ window.RhombPhaseHistory = (() => {
       const words=new Uint32Array(image.data.buffer);
       for (let i=0;i<words.length;i++) {
         const v=result.bits[i];
-        if (v) words[i]=mark && (v&4) ? (v===6 ? 0xff60d3ff : 0xffe1d254) : colors[(v&3)-1];
+        if (v) words[i]=mark && (v&4) ? (v===6 ? 0xff60d3ff : 0xffe1d254) :
+          result.zeroInk?.[i] || colors[(v&3)-1];
       }
       canvas.getContext("2d").putImageData(image,0,0);
     }
@@ -148,6 +149,19 @@ window.RhombPhaseHistory = (() => {
       fitter.start(block,sources,({result,error})=>{
         if (!result) {block.textContent=error || "Нет битов";return;}
         const {w,h,places,zeros,ones,skips}=result;
+        if (scene.gray) {
+          // Preserve the freshest zero at a shared position, in source cells.
+          const ink=result.zeroInk=new Uint32Array(w*h);
+          for (const place of places) {
+            const tile=tiles.find(t=>t.id===place.id);
+            for (let y=0;y<tile.height;y++) for (let x=0;x<tile.width;x++) {
+              const src=y*tile.pitch+x;
+              if ((tile.freeCells[src]&15)!==1) continue;
+              const dst=(place.y+y)*w+place.x+x;
+              ink[dst]=Math.max(ink[dst],tile.words[src]);
+            }
+          }
+        }
         const title="Кадр "+row.frame+" · "+places.length+" из "+count+" фаз";
         const detail="Общих клеток "+(zeros+ones)+" · 0/0 — "+zeros+" · 1/1 — "+ones+
           " · Без стыка добавлено "+skips+" · "+w+" × "+h;

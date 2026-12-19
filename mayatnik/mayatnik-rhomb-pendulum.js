@@ -195,6 +195,10 @@
   const assemblyPhaseSlots = leftPhaseColumn && rightPhaseColumn ? [leftPhaseColumn.firstElementChild,
     rightPhaseColumn.firstElementChild, leftPhaseColumn.lastElementChild, rightPhaseColumn.lastElementChild] : [];
   let phaseFullSize = false, phaseRecolor = true;
+  let phaseZeroTrail=false;
+  const trailButtons=[];
+  // Index 0 is an old zero. Indices 1…8 count consecutive zero frames.
+  const zeroGrays=[0,176,154,132,110,88,66,44,22].map(g=>(0xff000000+g*0x010101)>>>0);
   const phaseRecolorButton = byId("romb-phase-recolor");
   const phaseTableLimit = byId("romb-phase-table-limit")?.querySelector("input");
   const phaseOptions = [];
@@ -1788,6 +1792,8 @@
     }
     phaseFullSize = saved.phaseFullSize === true;
     phaseRecolor = saved.phaseRecolor !== false;
+    phaseZeroTrail = separateHalfPhases && saved.phaseZeroTrail===true;
+    for (const button of trailButtons) button.setAttribute("aria-pressed",String(phaseZeroTrail));
     if (separateHalfPhases && phaseTableLimit) {
       phaseTableLimit.value = clamp(Number.isSafeInteger(saved.phaseTableEnd) ? saved.phaseTableEnd : 64, 0, maxFrame);
     }
@@ -1912,7 +1918,7 @@
       freePhaseLinks:regular?.links,
       freePhaseLevels:regular?.levels, phaseTree, treeLevels, phaseEditing,
       waveLevels, wavePhasePositions:waveEditorActive ? activePhases.points : parkedPhases?.points,
-      ...(separateHalfPhases ? {phaseHistory:phaseHistory?.capture(), phaseRecolor, phaseTableEnd:phaseTableLimit?.valueAsNumber,
+      ...(separateHalfPhases ? {phaseHistory:phaseHistory?.capture(), phaseRecolor, phaseZeroTrail, phaseTableEnd:phaseTableLimit?.valueAsNumber,
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor, plainPhaseIndices:Object.fromEntries(plainPhaseIndices)} : {}),
       ...(bookControls ? {rhombBook:{enabled:bookEnabled, offset:bookOffset, settings:bookControls.capture()}} : {}),
@@ -2891,6 +2897,7 @@
 
   function initializeRun(seed=true) {
     inkLab?.reset(field);
+    field.phaseZeroAge=null;
     sideHistory.delete(field);
     rowLayout = null;
     holeCountPainter?.clear();
@@ -4221,11 +4228,18 @@
     }
   }
 
+  function agePhaseZeros() {
+    if (!phaseZeroTrail) return;
+    const bits=field.val, age=field.phaseZeroAge ??= new Uint8Array(bits.length);
+    for (let i=0;i<bits.length;i++) age[i]=bits[i]===0 ? Math.min(9,age[i]+1) : 0;
+  }
+
   function advancePass(keepSide = true) {
     // Consume one clock column without writing cells or advancing paint waves.
     const rest=manualTurns.length && manualField() && turnAt(frame+1);
     if (rest && rest[0]===frame+1 && rest[4]===2) {
       frame++;
+      agePhaseZeros();
       return;
     }
     if (keepSide && sideDepth() && frame > 0) {
@@ -4249,6 +4263,7 @@
       if (frame===1 && options.zeroPairOne) clearStartZeros();
       if (baseRows && field.H > baseRows) buildBottomTriangle(baseRows, previousEnd);
       if (frame===1 && options.emptyStart && !options.salutSeed) clearStartZeros();
+      agePhaseZeros();
       if (options.apexPaint) advanceApexPaint();
       if (options.voidLevels) field.voidLevels = window.MayatnikRhombAreaFill.voidLevels(field, field.voidLevels);
     } finally {
@@ -4607,7 +4622,7 @@
   }
 
   function updateCheckpointBudget() {
-    const bytes = field.val.length * ((options.voidLevels ? 2 : 1)+(inkLab?.bytes ?? 0)) +
+    const bytes = field.val.length * ((options.voidLevels ? 2 : 1)+(inkLab?.bytes ?? 0)+Number(phaseZeroTrail)) +
       (apexWave ?? []).reduce((bytes, wave) => bytes + (wave.cells.size + wave.front.size) * 32, 0);
     checkpointLimit = Math.min(12, Math.floor(96 * 1024 * 1024 / bytes));
     checkpointInterval = Math.max(16, Math.floor(field.W / (2 * Math.max(1, checkpointLimit))));
@@ -4662,6 +4677,7 @@
       throw error;
     }
     copyCenteredField(val, W, H, expanded);
+    copyZeroAges(field.phaseZeroAge,W,H,expanded);
     if (inkLab?.active) inkLab.restore(expanded,field,W,H,copyCenteredField);
     expanded.voidLevels = centeredVoidLevels(field.voidLevels, W, H, expanded);
     const x = (columns - W) / 2, y = extendDown ? 0 : (rows - H) / 2;
@@ -5193,6 +5209,13 @@
     return checkpoint;
   }
 
+  function copyZeroAges(age,w,h,target) {
+    target.phaseZeroAge=null;
+    if (!phaseZeroTrail || !age) return;
+    target.phaseZeroAge=new Uint8Array(target.val.length);
+    copyCenteredField(age,w,h,{W:target.W,H:target.H,val:target.phaseZeroAge});
+  }
+
   function restoreCheckpoint(at, checkpoint) {
     sideHistory.delete(field);
     rowLayout = null;
@@ -5206,6 +5229,7 @@
       ? checkpoint.fieldAxisAOffset : null;
     apexWave = options.apexPaint ? offsetApexWave(checkpoint.apexWave ?? null, checkpoint.width, x, y) : null;
     triangleLevelCache.delete(field);
+    copyZeroAges(checkpoint.phaseZeroAge ?? checkpoint.field?.phaseZeroAge,checkpoint.width,checkpoint.height,field);
     inkLab?.restore(field,checkpoint.ink ? checkpoint : checkpoint.field,checkpoint.width,checkpoint.height,copyCenteredField);
     field.voidLevels = centeredVoidLevels(checkpoint.voidLevels ?? checkpoint.field?.voidLevels, checkpoint.width, checkpoint.height, field);
     if (x || field.H !== checkpoint.height) {
@@ -5232,7 +5256,7 @@
   function rememberAdjacentFrame() {
     if (!checkpointLimit || checkpoints.has(frame)) return;
     if (checkpoints.size >= checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
-    checkpoints.set(frame, {...captureMotionState(), apexWave, ink:field.ink?.slice(), inkInput:field.inkInput?.slice(), voidLevels:field.voidLevels, bits: field.val.slice(), width: field.W, height: field.H});
+    checkpoints.set(frame, {...captureMotionState(), apexWave, ink:field.ink?.slice(), inkInput:field.inkInput?.slice(), phaseZeroAge:field.phaseZeroAge?.slice(), voidLevels:field.voidLevels, bits: field.val.slice(), width: field.W, height: field.H});
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
@@ -7933,10 +7957,11 @@
   }
   function drawSampledTiles(tiles, {factor, left, top, width, height}, free) {
     const source = field, {W, H, val} = source;
+    const gray=phaseZeroTrail && !activeWaveBlock && !fieldWave?.values;
     const originX = fieldColumns().origin % factor, originY = fieldRowOrigin() % factor;
     const parity = renderedRowParity(fieldRowOrigin()), atFrame = paintFrame();
     const difference = !free && screenDifference?.field === source ? screenDifference : null;
-    const colorize = !difference && phasePaintEnabled();
+    const colorize = !gray && !difference && phasePaintEnabled();
     const localColors = colorize && phaseRecolor;
     const selection = !difference && (fieldUnfold.enabled || trimColumns || columnParity !== "all" || (colorize && emptyFillEnabled())) ? fieldSelection() : null;
     // Inherit colors at the full-resolution coordinates. Preview frames use
@@ -7947,7 +7972,7 @@
         ? updatePatternMarks(createPatternPainter()) : livePatternMarks();
       inherited = prepareAssemblyPaint(marks,true,selection);
     }
-    const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
+    const palette = gray ? [zeroGrays[0],0xffffffff] : [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
     const emptyMatches = activeWaveBlock && sequenceSearch?.emptyMarks(source, atFrame, true);
     const priority = new Uint8Array(1), pixel = new Uint32Array(1);
     for (const tile of tiles) {
@@ -7976,6 +8001,9 @@
             if (free) tile.freeCells[at] = (matchedZero ? 1 : bit + 1) | (matched ? 4 : 0) | (selected ? 8 : 0);
             if (matched) {
               tile.words[at] = screenInk(sequenceInks[(matchedZero ? 0 : bit) + (selected ? 2 : 0)], true);
+            } else if (gray) {
+              if (bit===0) tile.words[at]=zeroGrays[source.phaseZeroAge?.[index]] ?? palette[0];
+              else if (bit===1) tile.words[at]=palette[1];
             } else if (paint) {
               pixel[0] = priority[0] = 0;
               if (bit >= 0) paintAssemblyCell(pixel, priority, 0, row, col, bit, paint);
@@ -8316,6 +8344,58 @@
     }
   }
 
+  function primeZeroTrail() {
+    if (!frame) return;
+    // Older checkpoints contain bits but no ages. Start a private pass at
+    // least nine frames back so no earlier zero can still be bright.
+    const live=field, reader=historyReader(Math.max(0,frame-9));
+    const age=live.phaseZeroAge=new Uint8Array(live.val.length);
+    checkpoints.clear();
+    updateCheckpointBudget();
+    function fill() {
+      if (!phaseZeroTrail || live!==field || live.phaseZeroAge!==age || reader.at()>frame) return;
+      const done=reader.read(frame,performance.now()+10,()=>{
+        if (field.phaseZeroAge) copyZeroAges(field.phaseZeroAge,field.W,field.H,live);
+      });
+      if (!done) return requestAnimationFrame(fill);
+      phaseHistory?.reset();
+      redraw();
+    }
+    fill();
+  }
+
+  function mountZeroTrail(parent) {
+    if (!parent || !separateHalfPhases) return;
+    const button=document.createElement("button");
+    button.type="button";
+    button.className="gz-hx";
+    button.dataset.phaseTrail="";
+    button.title="Чёрно-белые фазы и сборки · ноль светлеет при появлении и темнеет за 8 кадров";
+    button.setAttribute("aria-label",button.title);
+    button.setAttribute("aria-pressed",String(phaseZeroTrail));
+    button.innerHTML='<span class="gz-nm">ЧБ · След 0</span>';
+    button.onclick=()=>{
+      phaseZeroTrail=!phaseZeroTrail;
+      for (const item of trailButtons) item.setAttribute("aria-pressed",String(phaseZeroTrail));
+      phaseHistory?.reset();
+      phasePreviews?.clear();
+      if (field && !fieldWave?.values) {
+        if (phaseZeroTrail) {
+          pauseForPicker();
+          primeZeroTrail();
+        } else {
+          field.phaseZeroAge=null;
+          for (const saved of checkpoints.values()) delete saved.phaseZeroAge;
+          updateCheckpointBudget();
+        }
+      }
+      save();
+      redraw();
+    };
+    trailButtons.push(button);
+    parent.append(button);
+  }
+
   function historyVisible() {
     return phaseHistory?.enabled && compactPhaseView() && !phaseEditing && !fieldWave?.values;
   }
@@ -8355,9 +8435,9 @@
     const {W,H} = sides ?? field;
     const factors = treeActive() ? [1,2,4,8].filter(f => visibleTreeLevels() & f) : [factor];
     phaseHistory.update({
-      frame, ratio, width, height, factors, windowed:width<W || height<H,
+      frame, ratio, width, height, factors, windowed:width<W || height<H, gray:phaseZeroTrail && !sides,
       order:nestedPhaseOrder, orderKey:phaseOrder.join(""),
-      paintKey:[statisticsPaintRevision,colorKey,phaseRecolor,phaseStrobe(),strobeBits,strobePaint,
+      paintKey:[statisticsPaintRevision,colorKey,phaseRecolor,phaseZeroTrail,phaseStrobe(),strobeBits,strobePaint,
         holeColorFocus,left,top,sides?.key].join("/"),
       reader:historyReader,
       paint(tiles) {
@@ -8412,7 +8492,7 @@
     if (phaseWindow) layoutPhaseWindow(width, height, cellSize, ratio);
     if (free) freeHalfPhases.paint({width, height, ratio, fitAfterPlacement:!!sample.sides, playing:fieldWave?.values ? fieldWave.moving : playing,
       tiles:activeWaveBlock ? phaseTiles.map(tile => ({...tile, words:tile.words.slice(), freeCells:tile.freeCells.slice()})) : phaseTiles,
-      palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize, ...tree,
+      palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize, at:frame, gray:phaseZeroTrail && !sample.sides && !activeWaveBlock, ...tree,
       viewOnly:compactPhaseView() && !phaseEditing,
       phaseZoom:compactPhaseView(), maxPixelScale, digitMinScale, digits:showBitDigits ? drawPhaseDigits : null});
     if (!activeWaveBlock && !fieldWave?.values && separateHalfPhases && phaseDepthGroup) {
@@ -20767,6 +20847,7 @@
             change() { save(); redraw(); },
             seek(at) { seek(at); }
           });
+          mountZeroTrail(halfPhaseLayoutPicker.parentElement);
         }
         treeControls=document.createElement("div");
         treeControls.className="romb-side-command-grid";
@@ -20869,6 +20950,11 @@
     }
     freeHalfPhases = window.MayatnikRhombFreePhases?.mount(freePhasePanel, () => { save(); redraw(); },
       {menu:phaseMenu, multiple:true, onScale:()=>updateZoomReadout(1), layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
+        pause() { if (playing || pending) {stop();redraw();} },
+        setBlend:separateHalfPhases && (mode=>{
+          freePhaseBlend=freePhaseBlendSelect.value=mode;
+          syncEdgeButtons();
+        }),
         onFieldView(rect,occupied) {
           if (fieldActions?.parentElement!==phaseActionViewport) return;
           positionFieldActions(rect,!zen && !view.gifCrop.enabled ? occupied : null,null,true);
@@ -23424,6 +23510,7 @@
       } else replayApexPaint();
       applyPatternSettings();
     }, byId("romb-one-levels"));
+    mountZeroTrail(byId("romb-simple-ink"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
     if (!ringComparisonPane) window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, startCollapsed:salutDemo, reorderTabs:!draftTwo});

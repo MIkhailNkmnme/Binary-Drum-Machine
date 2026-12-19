@@ -28,7 +28,8 @@
     const W=r-l+1,H=b-t+1,bits=new Uint8Array(W*H);
     for (let y=0;y<H;y++) for (let x=0;x<W;x++)
       bits[y*W+x]=freeCells[(y+t)*pitch+x+l]&3;
-    return {w:W,h:H,bits,places:[{id:tile.id,x:-l,y:-t}]};
+    return {w:W,h:H,bits,places:[{id:tile.id,x:-l,y:-t}],
+      center:tile.anchor ? [w-2*l,h-2*t] : null};
   }
 
   // For each transverse offset, slide the moving part in from both sides.
@@ -40,9 +41,14 @@
     function offer(x,y,count) {
       const w=Math.max(a.w,x+b.w)-Math.min(0,x), h=Math.max(a.h,y+b.h)-Math.min(0,y);
       const area=w*h;
+      // Doubled coordinates keep half-cell centres exact. On the field,
+      // favour a balanced layout around the original for equal-length seams.
+      const radius=a.center ? Math.max(a.center[0]-2*x,2*(x+b.w)-a.center[0],
+        a.center[1]-2*y,2*(y+b.h)-a.center[1]) : 0;
       if (!best || count>best.count || count===best.count &&
-          (area<best.area || area===best.area && Math.abs(w-h)<Math.abs(best.w-best.h)))
-        best={x,y,w,h,area,count};
+          (radius<best.radius || radius===best.radius &&
+           (area<best.area || area===best.area && Math.abs(w-h)<Math.abs(best.w-best.h))))
+        best={x,y,w,h,area,count,radius};
     }
     for (let axis=0;axis<2;axis++) {
       const A=base[axis],B=next[axis],n=A.lo.length,m=B.lo.length;
@@ -57,12 +63,12 @@
           if (right>=high) {
             if (right>high) {high=right;plus=0;}
             const p=a.bits[i*ar+A.hi[i]*as], q=b.bits[j*br+B.lo[j]*bs];
-            plus=p===q ? plus+1 : -Infinity;
+            plus=p===q && !(p&4) ? plus+1 : -Infinity;
           }
           if (left<=low) {
             if (left<low) {low=left;minus=0;}
             const p=a.bits[i*ar+A.lo[i]*as], q=b.bits[j*br+B.hi[j]*bs];
-            minus=p===q ? minus+1 : -Infinity;
+            minus=p===q && !(p&4) ? minus+1 : -Infinity;
           }
         }
         if (plus>0) offer(axis?d:high,axis?high:d,plus);
@@ -86,27 +92,33 @@
       if (!v) continue;
       const i=(y+p.y-t)*p.w+x+p.x-l;
       if (bits[i]) {
-        if (bits[i]!==v) throw new Error("Конфликт битов при сборке");
+        if (bits[i]!==v || (v&4)) throw new Error("Конфликт битов при сборке");
         count++;
         bits[i]=v|4;
       } else bits[i]=v;
     }
     if (count!==p.count) throw new Error("Число общих клеток расходится с расчётом");
     const moved=(part,dx,dy)=>part.places.map(({id,x,y})=>({id,x:x+dx-l,y:y+dy-t}));
-    return {bits,w:p.w,h:p.h,places:moved(a,0,0).concat(moved(b,p.x,p.y))};
+    return {bits,w:p.w,h:p.h,places:moved(a,0,0).concat(moved(b,p.x,p.y)),
+      center:a.center && [a.center[0]-2*l,a.center[1]-2*t]};
   }
 
   function assemble(tiles) {
     // Deterministic phase order, no rotation, reflection, XOR or reuse of a seam.
-    let result=null, skips=0;
-    for (const tile of tiles) {
-      const b=part(tile);
-      if (!b) continue;
-      if (!result) { result=b;continue; }
-      const p=fit(result,b);
+    let skips=0;
+    function add(a,b) {
+      if (!b) return a;
+      if (!a) return b;
+      const p=fit(a,b);
       if (!p.count) skips++;
-      result=join(result,b,p);
+      return join(a,b,p);
     }
+    // A grouped join translates every member by exactly the same vector.
+    // Shared cells inside a group remain occupied and cannot be reused.
+    const groups=new Map();
+    for (const tile of tiles) groups.set(tile.group,add(groups.get(tile.group),part(tile)));
+    let result=null;
+    for (const group of groups.values()) result=add(result,group);
     if (!result) return null;
     let zeros=0,ones=0;
     for (const v of result.bits) {

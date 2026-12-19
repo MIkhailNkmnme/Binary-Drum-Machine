@@ -1166,6 +1166,33 @@
     const next = diamond(layout,"↷","Повторить изменение раскладки",() => travel(redo,undo));
     const stack = diamond(layout,"▣",sides ? "Отцепить и совместить все ромбы с выбранным" : "Отцепить и совместить все фазы с выбранной",() => arrange(true));
     const actions = {grid,back,next,stack,snap:snapButton,links:linkButton};
+    const fieldFit=!sides && multiple && menu && options.setBlend && window.RhombPhaseFit?.();
+    let fitTask, fitStatus, fitButtons, fitAt, fitView;
+    if (fieldFit) {
+      fitStatus=document.createElement("output");
+      fitStatus.className="romb-fit-status";
+      fitStatus.setAttribute("aria-live","polite");
+      fitButtons=["По одной","По уровням"].map((name,index)=>{
+        const button=document.createElement("button");
+        button.type="button";
+        button.className="gz-hx";
+        button.dataset.phaseFit=index ? "levels" : "single";
+        button.title=(index ? "Собрать каждый уровень отдельно и состыковать группы" :
+          "По очереди пристыковать видимые фазы к оригиналу")+
+          " · только 0/0 и 1/1 · наложение AND · отменить ↶";
+        button.innerHTML='<span class="gz-nm">'+name+'</span>';
+        button.onclick=()=>fitVisible(!!index);
+        layout.parentElement.append(button);
+        return button;
+      });
+      fitView=document.createElement("button");
+      fitView.type="button";
+      fitView.className="gz-hx";
+      fitView.title="Вписать всю раскладку в окно без изменения положений фаз";
+      fitView.innerHTML='<span class="gz-ic" aria-hidden="true">⌖</span><span class="gz-nm">Вписать</span>';
+      fitView.onclick=()=>phaseOverview();
+      layout.parentElement.append(fitView,fitStatus);
+    }
     if (!sides) {
       const row = menu ? group("Перенос","move","✥") : document.createElement("div");
       if (!menu) {
@@ -1645,6 +1672,7 @@
     }
     function remember(before = capture(), source = sourcePosition) {
       disableAuto();
+      resetFit();
       if (undo.length >= 80) undo.shift();
       undo.push({positions:before, source, motions, links, muted:muted.slice(), compactTree});
       if (snapshot?.treeMask) compactTree=false;
@@ -1658,8 +1686,14 @@
     function travel(from,to) {
       if (!from.length || !snapshot) return;
       disableAuto();
+      resetFit();
       to.push({positions:capture(), source:sourcePosition, motions, links, muted:muted.slice(),compactTree});
       const previous = from.pop();
+      if (previous.blend) {
+        to[to.length-1].blend=snapshot.mode;
+        to[to.length-1].fitNote=previous.fitNote;
+        options.setBlend(snapshot.mode=previous.blend);
+      }
       compactTree=previous.compactTree;
       load(previous.positions);
       muted.set(previous.muted);
@@ -1668,8 +1702,9 @@
       links = previous.links;
       if (sides) { refreshSlots(); ensurePrevious(); }
       motionControls?.sync?.(motions[active] ?? defaultMotion);
-      if (!picked.size) centre();
+      if (!picked.size && !previous.blend) centre();
       commit();
+      if (previous.fitNote && from===redo) fitStatus.textContent=previous.fitNote;
     }
     function diamondBox(i,p) {
       if (!snapshot.treeMask || snapshot.waveTree) return tileBox(i,p);
@@ -2081,6 +2116,69 @@
         if (values.length) camera[axis] = Math.round((Math.min(...values)+Math.max(...ends)-size*ratio/cellSize)/2);
       }
       schedule();
+    }
+    function resetFit() {
+      if (!fieldFit) return;
+      if (fitTask) fieldFit.cancel(fitTask);
+      fitTask=null;
+      fitStatus.textContent="";
+      syncFit();
+    }
+    function syncFit() {
+      if (!fieldFit) return;
+      const visible=!!snapshot?.treeMask && !snapshot.waveTree;
+      for (const b of fitButtons) {
+        b.hidden=!visible;
+        b.disabled=!!fitTask || !visible || snapshot.windowed || snapshot.indices.length<2;
+      }
+      fitStatus.hidden=!visible;
+      fitView.hidden=!visible;
+      if (visible && snapshot.windowed) fitStatus.textContent="Нужно полное поле";
+    }
+    // Read the same cells as the renderer, including the user's existing
+    // transpositions and reflections. Only translations are changed by fit.
+    function fitVisible(grouped) {
+      if (!snapshot || !positions || fitTask || drag || pan || snapshot.windowed) return;
+      options.pause();
+      const before=capture(), tiles=[];
+      for (const id of snapshot.indices) {
+        const {factor,pitch,freeCells}=snapshot.tiles[id], state=orientation[id];
+        const [width,height]=tileSize(id);
+        const cells=new Uint8Array(width*height);
+        for (let y=0;y<height;y++) for (let x=0;x<width;x++) {
+          const u=state&1 ? width-1-x : x, v=state&2 ? height-1-y : y;
+          cells[y*width+x]=freeCells[state&4 ? u*pitch+v : v*pitch+u]&3;
+        }
+        if (!cells.some(Boolean)) continue;
+        tiles.push({id,width,height,pitch:width,freeCells:cells,anchor:!tiles.length,group:grouped ? factor : 0});
+      }
+      if (tiles.length<2) {fitStatus.textContent="Нужны две непустые части";return;}
+      const task=fitTask={};
+      fitAt=snapshot.at;
+      fitStatus.textContent="Сборка…";
+      syncFit();
+      fieldFit.start(task,tiles,({result,error})=>{
+        if (task!==fitTask) return;
+        fitTask=null;
+        syncFit();
+        if (!snapshot || root.hidden || drag || snapshot.viewOnly || snapshot.at!==fitAt ||
+            JSON.stringify(before)!==JSON.stringify(capture())) {
+          fitStatus.textContent="Раскладка изменилась";
+          return;
+        }
+        if (!result) {fitStatus.textContent=error || "Нет битов";return;}
+        const {places,zeros,ones,skips}=result;
+        const anchor=places[0], [ax,ay]=positions[anchor.id];
+        remember(before);
+        undo[undo.length-1].blend=snapshot.mode;
+        options.setBlend(snapshot.mode="and");
+        links=0;
+        for (const {id,x,y} of places) positions[id]=[ax+x-anchor.x,ay+y-anchor.y];
+        commit();
+        fitStatus.textContent="Частей "+places.length+" · общих "+(zeros+ones)+
+          (skips ? " · без стыка "+skips : "")+" · AND";
+        undo[undo.length-1].fitNote=fitStatus.textContent;
+      });
     }
     function arrange(overlap) {
       if (!snapshot || !positions) return;
@@ -2812,7 +2910,8 @@
             }
             // Retain a locally painted colour for each possible result. A plain
             // or hidden sample cannot erase an overlapping painted sample.
-            if (ink && (!inks[bit][at] || ink !== palette[bit])) inks[bit][at] = ink;
+            if (snapshot.gray && bit===0) words[at]=Math.max(ink,words[at]);
+            else if (ink && (!inks[bit][at] || ink !== palette[bit])) inks[bit][at] = ink;
           }
         }
       }
@@ -3134,6 +3233,7 @@
     // Positions use source pixels, independent of display magnification. Drop
     // only paint buffers when an offscreen block is suspended.
     function clear() {
+      resetFit();
       if (motionDrag) finishVector({pointerId:motionDrag.id},false);
       if (pending) cancelAnimationFrame(pending);
       pending = 0;
@@ -3189,7 +3289,9 @@
           snapshot.width !== value.width || snapshot.height !== value.height;
         if (!snapshot && resizeObserver) resizeObserver.observe(viewport);
         if (sides && reframe) sideProfiles.clear();
+        if (fieldFit && (reframe || value.at!==fitAt || value.playing || value.viewOnly)) resetFit();
         snapshot = {...value, cellSize, count, counts, indices};
+        syncFit();
         root.toggleAttribute("data-phase-running",!!value.playing);
         if (multiple) {
           root.toggleAttribute("data-phase-view",!!value.viewOnly);

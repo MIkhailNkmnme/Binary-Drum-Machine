@@ -71,7 +71,7 @@
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=022"></script>
   <script defer src="mayatnik-rhomb-wave-copies.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=052"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=706"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
   <script defer src="mayatnik-side-phase-board.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
@@ -98,10 +98,10 @@
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=699"></script>
   <script defer src="rhomb-cell-sound.js?v=701"></script>
-  <link rel="stylesheet" href="rhomb-phase-history.css?v=703">
-  <script defer src="rhomb-phase-fit.js?v=703"></script>
-  <script defer src="rhomb-phase-history.js?v=703"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=705"></script>
+  <link rel="stylesheet" href="rhomb-phase-history.css?v=706">
+  <script defer src="rhomb-phase-fit.js?v=706"></script>
+  <script defer src="rhomb-phase-history.js?v=706"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=706"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2571,6 +2571,10 @@
       position:relative; height:100vh; height:100dvh; border:0;
     }
     #romb-free-phases .romb-free-phase-surface { background:none; }
+    [data-romb-phase-menu] .romb-fit-status:not(:empty) {
+      display:block; width:var(--gz-w,120px); box-sizing:border-box; padding:3px 5px;
+      color:#a5d9de; font:11px/15px monospace; overflow-wrap:anywhere;
+    }
     #romb-free-phases .phase-desk {
       position:absolute; bottom:calc(var(--romb-bottom-space,42px) + 8px); left:8px; margin:0; pointer-events:none; cursor:default;
       max-width:calc(100% - 16px); font:11px/16px monospace;
