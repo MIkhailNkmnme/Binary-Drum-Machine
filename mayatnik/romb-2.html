@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.692</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.693</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=673"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=692"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=693"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -769,6 +769,8 @@
     .romb-contour-filters [aria-pressed="false"] .romb-color-swatch { opacity: .5; }
     .romb-step-pair { --gz-r0: var(--line); --gz-r1: var(--line); cursor: default; }
     .romb-step-pair .gz-half { border: 0; text-shadow: none; }
+    .romb-checker-pair > button.gz-half { position:relative; isolation:isolate; padding:0; }
+    .romb-checker-pair > .gz-pm { white-space:nowrap; }
     .romb-step-pair .gz-half:enabled:hover,
     .romb-step-pair .gz-half:focus-visible,
     .romb-step-pair .gz-half:active { background:var(--romb-button-outline,var(--cyan)); }
@@ -3535,7 +3537,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=426">Инструкция</a>
+      <a href="romb-instruction.html?v=427">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3551,7 +3553,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.692</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.693</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -4269,11 +4271,12 @@
               aria-label="Сколько столбцов убрать с каждой стороны оси" aria-controls="romb-field">
           </label>
         </div>
-        <div class="gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Скрыть шахматки без касания по стороне">
-          <button type="button" class="gz-half gz-h0" data-romb-hide-checker="0" aria-pressed="false" aria-controls="romb-field"
-            aria-label="Скрыть шахматки 0" title="Скрыть нули, у которых нет соседнего нуля по стороне"><span class="gz-nm">Шахм. 0</span></button>
-          <button type="button" class="gz-half gz-h1" data-romb-hide-checker="1" aria-pressed="false" aria-controls="romb-field"
-            aria-label="Скрыть шахматки 1" title="Скрыть единицы, у которых нет соседней единицы по стороне"><span class="gz-nm">Шахм. 1</span></button>
+        <div class="gz-hx gz-pair romb-step-pair romb-checker-pair" role="group" aria-label="Скрыть шахматки без касания по стороне">
+          <button type="button" class="gz-half gz-h0" data-romb-hide-checker="1" aria-pressed="false" aria-controls="romb-field"
+            aria-label="Скрыть шахматки 1" title="Скрыть единицы, у которых нет соседней единицы по стороне">1</button>
+          <span class="gz-pm" data-user-label>Шахмт</span>
+          <button type="button" class="gz-half gz-h1" data-romb-hide-checker="0" aria-pressed="false" aria-controls="romb-field"
+            aria-label="Скрыть шахматки 0" title="Скрыть нули, у которых нет соседнего нуля по стороне">0</button>
         </div>
         <button type="button" id="romb-field-axis-a" class="gz-hx" data-user-label aria-pressed="false" aria-controls="romb-field-axis" hidden
           title="Заменить вертикальный пунктир осью А между клетками. На нечётном шаге ось сохраняет положение чётного шага"><span class="gz-ic" aria-hidden="true">│</span><span class="gz-nm">Ось А</span></button>
