@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=673"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=688"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=689"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1656,6 +1656,15 @@
     }
     #romb-phase-tabs[hidden] {display:none}
     #romb-phase-tabs > button {pointer-events:auto; touch-action:manipulation}
+    #romb-phase-tabs > button[aria-pressed="false"]:enabled:not(:hover,:focus-visible,:active) {
+      color:#607d8d;
+    }
+    #romb-phase-tabs > button[aria-pressed="false"]:enabled:not(:hover,:focus-visible,:active) > svg {
+      color:#d4efff;
+    }
+    /* The last visible level is selected even when it cannot be switched off. */
+    #romb-phase-tabs > button[aria-pressed="true"]:disabled {opacity:1; color:var(--romb-group-color)}
+    #romb-phase-tabs > button[aria-pressed="true"]:disabled > svg {color:#d4efff; opacity:.35}
     #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-phase-tabs {visibility:hidden}
     #romb-phase-quick, #romb-phase-tree-tools { margin-bottom:3px; }
     #rhomb-pendulum .romb-phase-extras { display:flex; justify-content:center; gap:2px; }
@@ -3511,7 +3520,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=422">Инструкция</a>
+      <a href="romb-instruction.html?v=423">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
