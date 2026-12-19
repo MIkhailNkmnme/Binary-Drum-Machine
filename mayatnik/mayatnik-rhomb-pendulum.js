@@ -20516,7 +20516,7 @@
     }
 
     // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
-    place(board, waveLabels, phaseTabGrid, byId("romb-level-table-toggle"), byId("romb-manual-menu"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
+    place(board, waveLabels, phaseTabGrid, byId("romb-level-table-toggle"), byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
@@ -23472,9 +23472,27 @@
       const menu = search.parentElement;
       // Leave the vertical drag handler on the old side-grid trigger.
       menu.querySelector("summary").replaceWith(document.createElement("summary"));
-      sequenceSearch.mountWindow(menu);
+      const trigger=menu.querySelector("summary");
+      const count=document.createElement("output");
+      count.id="romb-search-count";
+      count.hidden=true;
+      count.setAttribute("aria-label","Найдено строк");
+      count.setAttribute("aria-live","off");
+      sequenceSearch.mountWindow(menu,count);
       menu.className = "romb-search-tab";
-      mountTopTab(menu.querySelector("summary"),"search","Поиск",menu);
+      mountTopTab(trigger,"search","Поиск",menu);
+      // Outside the details element so closing the journal leaves the count visible.
+      menu.after(count);
+      function dockSearchCount() {
+        if (count.hidden) return;
+        const pos=dockTabPanel(trigger,count.offsetWidth,count.offsetHeight);
+        count.style.left=pos.x+"px";
+        count.style.top=pos.y+"px";
+      }
+      const observer=new ResizeObserver(dockSearchCount);
+      observer.observe(count);
+      observer.observe(trigger);
+      byId("romb-controls").addEventListener("romb-top-tabs-moved",dockSearchCount);
     } else search.append(sequence, byId("romb-axis-search-controls"));
     if (libraryButton) {
       mountViewLibrary(library.parentElement, library);

@@ -48,7 +48,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=034"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=035"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=014"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -104,7 +104,7 @@
   <script defer src="rhomb-phase-history.js?v=706"></script>
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=722"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=726"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=727"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2172,6 +2172,11 @@
       top:calc(env(safe-area-inset-top,0px) + 36px)!important;
     }
     #rhomb-pendulum #romb-reduced-zoom.romb-top-tab {--tab-edge:#f09aca; --tab-fill:rgb(163 57 118 / 27%)}
+    #romb-search-count {
+      position:fixed; z-index:63; pointer-events:none; user-select:none;
+      padding:0 3px; color:#8ff2cd; background:rgb(6 22 31 / 86%);
+      font:12px/15px "Zerk Teletype",monospace; font-variant-numeric:tabular-nums;
+    }
     #rhomb-pendulum .romb-search-tab > .romb-top-tab {--tab-edge:#75dfbc; --tab-fill:rgb(26 132 103 / 27%)}
     #rhomb-pendulum #romb-library-share.romb-top-tab {--tab-edge:#84cfff; --tab-fill:rgb(46 116 178 / 27%)}
     #rhomb-pendulum :is(.romb-top-tab:is([aria-pressed="true"],[aria-expanded="true"],:active,:focus-visible),.romb-search-tab[open] > .romb-top-tab) {color:#f5eeee}
@@ -2239,7 +2244,7 @@
       --tab-line:2px;
       --tab-ink:color-mix(in srgb,var(--tab-edge),white 30%);
     }
-    #rhomb-pendulum.romb-zen:not(.romb-zen-controls) :is(.romb-top-tab, #romb-level-table-toggle, #romb-search-fallback) {visibility:hidden}
+    #rhomb-pendulum.romb-zen:not(.romb-zen-controls) :is(.romb-top-tab, #romb-level-table-toggle, #romb-search-count, #romb-search-fallback) {visibility:hidden}
     @media (max-width:640px) {
       #rhomb-pendulum .romb-top-tab {--tab-width:min(54px,calc((100vw - 136px) / var(--tab-count,9)));font:9px/10px monospace}
     }
@@ -3732,7 +3737,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=437">Инструкция</a>
+      <a href="romb-instruction.html?v=438">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

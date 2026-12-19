@@ -453,7 +453,17 @@
       return readingModes.includes(key) && settings[key] && !readingModes.some(mode => mode !== key && settings[mode]);
     }
 
+    let tabCount;
+    function syncTabCount() {
+      if (!tabCount) return;
+      const enabled=settings.enabled && !eraseRun;
+      // Keep the last completed result while the next search is pending.
+      if (enabled && (tabCount.hidden || checked.size || found.size || !searchableCount))
+        setText(tabCount,String(foundCount()));
+      tabCount.hidden=!enabled;
+    }
     function sync() {
+      syncTabCount();
       toggle.setAttribute("aria-pressed", String(settings.enabled && !eraseRun));
       eraseButton?.setAttribute("aria-pressed", String(eraseRun !== null));
       again.title = eraseRun || erasures.size ? "Отменить все очистки и восстановить поле на текущем кадре" : againTitle;
@@ -477,7 +487,9 @@
 
     // Move the live controls, dialogs and table together. The opener owns the
     // worker and the run, so closing or reopening the window never restarts it.
-    function mountWindow(menu) {
+    function mountWindow(menu, counter) {
+      tabCount=counter;
+      syncTabCount();
       const trigger = menu.querySelector("summary");
       const fallback = document.createElement("dialog");
       fallback.id = "romb-search-fallback";
