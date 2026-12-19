@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Период рисунка и цветовые уровни единиц · Зеркалиус</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#07151e;color:#e6f2f4;font:16px/1.55 system-ui;max-width:1100px;padding:26px 4vw 70px}
+a,small,em{color:#71e2c6} h1,h2{line-height:1.15;letter-spacing:-.03em}h1{font-size:clamp(30px,5vw,54px);max-width:850px}h2{font-size:27px;margin-top:42px}p{max-width:78ch}
+b,th{color:#f3d997}nav,header,.pair,.tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav{justify-content:space-between}figure{margin:0;flex:1;min-width:min(100%,290px)}
+canvas{width:100%;image-rendering:pixelated;background:black;display:block}figcaption{padding:8px 0;color:#bdd6df}
+button,select,input{font:inherit;color:inherit;background:#112733;border:1px solid #345562;border-radius:4px;padding:5px 9px}button,select{cursor:pointer}button:hover,button.on{border-color:#71e2c6;color:#71e2c6}input[type=range]{width:100%;accent-color:#71e2c6;margin:12px 0}
+.wrap{overflow:auto;max-height:460px;border:1px solid #345562}table{min-width:100%;font:14px/1.4 monospace;border-spacing:0;text-align:right;font-variant-numeric:tabular-nums}td,th{white-space:nowrap;padding:5px 10px;border:1px solid #183443}th{background:#112733;position:sticky;top:0}td:first-child,th:first-child{position:sticky;left:0;background:#112733}th:first-child{z-index:1}td i{display:inline-block;width:24px;height:12px;vertical-align:middle;margin-left:10px;outline:1px solid #345562}
+td span{color:#88cede;display:inline-block;min-width:4ch;margin-right:1em}tbody tr:hover{background:#1b3745}output{display:block;color:#71e2c6;font-variant-numeric:tabular-nums;margin:8px 0}img{display:block;width:100%;max-width:740px}#matrix td:nth-child(3){color:#f3d997}#matrix tr.focus{background:#234452}
+</style>
+<nav><a href="../Zerkalius-issledovanie.html#recent">← Исследования</a><small>ЗЕРКАЛИУС · 19.12.2026</small></nav>
+<h1>Рисунок повторился. Что стало с цветом единиц?</h1>
+<p>У ромба N = 128, который движется по квадрату со стороной в два шага, биты и положение повторяются через <b>1024 хода</b>. Сравним кадры 970 и 1994. На обоих 353 единицы в одних и тех же местах. За один период у <b>349 единиц</b> изменился цвет. Четыре остались белыми.</p>
+<div class="pair"><figure><canvas id="a"></canvas><figcaption>970 · 77 уровней с единицами</figcaption></figure><figure><canvas id="b"></canvas><figcaption>1994 · 91 уровень с единицами</figcaption></figure></div>
+<p>Цвет зависит от числа единиц, поступивших в клетку за всё время. Два родителя со значением 1 дают по XOR ноль и ничего не прибавляют к счётчику. При попадании единицы на единицу появляется ноль, а счётчик увеличивается. Через период он изменился в 8573 из 8577 записанных клеток. Пустые клетки в таблицу не входят.</p>
+<h2>Цветовые уровни · N = 128</h2>
+<div class="tools"><select id="mode" aria-label="Маршрут"><option value="square">Квадрат 2 × 2</option><option value="pendulum">Обычный маятник</option><option value="whole">Квадрат · целиком</option></select>
+<label>Кадр <input id="frame" type="number" min="1" max="4096" value="226"></label>
+<button data-at="226">226</button><button data-at="970">970</button><button data-at="1024">1024</button><button data-at="1994">1994</button><button id="classic">Маятник · 3557</button></div>
+<input aria-label="Переход по кадрам" type="range" min="1" max="4096" id="seek" value="226">
+<canvas id="picture"></canvas><output id="stats"></output>
+<div class="tools"><button id="only" aria-pressed="false">Только уровни с единицами</button><button id="download">Скачать таблицу CSV</button></div>
+<p>Слева в каждом столбце указано число <span style="color:#88cede">нулей</span>, справа — единиц. Выберите строку, чтобы выделить на рисунке только её клетки. Повторный выбор вернёт все уровни.</p>
+<div class="wrap"><table id="levels"></table></div>
+<p>На кадре 226 на квадрате 2233 единицы в 45 уровнях. У обычного маятника на том же кадре 14 948 единиц в 33 уровнях. При стандартной раскраске нули чёрные. Начиная с уровня 9 автоматическая палитра повторяет оттенок через 360 уровней, поэтому номер уровня информативнее одного цвета.</p>
+<h2>Где кончается спуск</h2>
+<p>Высоту измеряем от верхней до нижней строки с единицами включительно. Для маршрута 970 с кадра 891 по 1023 включительно высота равна <b>3 + ⌊(1024 − кадр) / 2⌋</b>. На кадрах 969 и 970 это 30 строк, на 971 и 972 уже 29. Последний шаг особый. С 1023 на 1024 высота сразу падает с 3 до 2, остаются четыре белые единицы уровня 1. На кадре 1025 высота снова 64.</p>
+<img src="height.svg" alt="Высота на кадрах 891–1024 уменьшается с 69 строк до двух">
+<h2>Когда выполняется 8N</h2>
+<p>В таблице указан период в шагах, s означает длину стороны квадрата. Один обход занимает 4s шагов. При s = 2 и проверенных N, равных степеням двойки от 4 до 256, получился период 8N. Для N = 96 период 1024 вместо 768. У N = 128 при s = 6 требуется 256 обходов, при s = 7 хватает 128. Увеличение стороны может сократить период.</p>
+<div class="wrap"><table id="matrix"></table></div>
+<p>Расчёт для 136 сочетаний. Стороны проходятся вправо, вниз, влево, вверх. Первый кадр в начальном углу. Складываем по XOR с пересчётом строк сверху вниз, без переноса ромба целиком. После первого обхода заняты все достижимые клетки. На каждой следующей границе обхода сравниваем все значения и маску заполненности до первого точного возврата. Направление следующего шага тоже совпадает. Начальное пустое поле не входит в цикл. Таблица показывает результат перебора, общего доказательства для произвольных N и s нет.</p>
+<p>Во всех опытах N чётное, высота ромба H = N − 1, общая середина одна. Для квадрата исследуемая область по обеим осям [0, H+s), центр (H+s−1)/2, первая вершина (N/2−1, 0). В просмотре при s = 2 эта область смещена на (2, 2) в поле 131 × 131, как в сохранённом маршруте. Для обычного маятника поле 255 × 127 с центром (127, 63), ветви движутся по очереди. Во всех трёх примерах значения и счётчики на кадрах 970, 134 и 3557 сопоставлены с расчётом Ромба‑2 по каждой клетке.</p>
+<nav><a href="periods.csv">Все периоды CSV</a><a href="period.py">Расчёт на Python</a><a href="levels.js">Модель уровней</a><a href="../../mayatnik/romb-2.html">Ромб‑2 →</a></nav>
+<script src="levels.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+function paint(c,s,selection=null,detail=false) {
+  c.width=s.W;c.height=detail?36:s.H;
+  const ctx=c.getContext('2d');ctx.fillStyle='#000';ctx.fillRect(0,0,c.width,c.height);
+  for(let i=0;i<s.bits.length;i++){
+    const n=s.ink[i],bit=s.bits[i];
+    if(bit<0 || (selection===null ? !bit : n!==selection))continue;
+    ctx.fillStyle=bit?levelColor(n):'#88cede';ctx.fillRect(i%s.W,Math.floor(i/s.W),1,1);
+  }
+}
+let s=pendulum128('square'),cols=[],selection=null,only=false,csv;
+for(const [id,n] of [['a',970],['b',1994]]){while(s.at<n)s.advance();paint($(id),s,null,true);}
+function show(n) {
+  n=Math.max(1,Math.min(4096,Math.trunc(n)||1));
+  $('frame').value=$('seek').value=n;
+  s=pendulum128($('mode').value);cols=[];selection=null;
+  while(s.at<n){s.advance();if(s.at>n-5)cols.unshift(s.levels())}
+  const a=cols[0];
+  $('stats').textContent='Кадр '+n+' · '+a.ones+' единиц · '+a.one.filter(Boolean).length+' уровней с единицами · высота '+a.height+' · занято '+a.known;
+  paint($('picture'),s);table();
+}
+function table(){
+  let html='<thead><tr><th>Уровень</th>'+cols.map(c=>'<th>'+c.at+'<br>0　　1</th>').join('')+'</tr></thead><tbody>';
+  csv=[['Уровень','Цвет',...cols.flatMap(c=>[c.at+'_0',c.at+'_1'])]];
+  for(let i=0;i<=cols[0].max;i++) {
+    const one=cols.some(c=>c.one[i]);if(only&&!one||!one&&!cols.some(c=>c.zero[i]))continue;
+    const color=one?levelColor(i):'#000000';
+    csv.push([i,color,...cols.flatMap(c=>[c.zero[i]||0,c.one[i]||0])]);
+    html+='<tr><td><button data-level="'+i+'" class="'+(selection===i?'on':'')+'">'+i+'<i style="background:'+color+'"></i></button></td>'+
+      cols.map(c=>'<td><span>'+(c.zero[i]||'–')+'</span>'+(c.one[i]||'–')+'</td>').join('')+'</tr>';
+  }
+  $('levels').innerHTML=html+'</tbody>';
+}
+$('levels').onclick=e=>{const row=e.target.closest('tbody tr');if(!row)return;const n=+row.querySelector('button').dataset.level;selection=n===selection?null:n;paint($('picture'),s,selection);table()};
+$('only').onclick=function(){only=!only;this.setAttribute('aria-pressed',String(only));this.classList.toggle('on',only);selection=null;paint($('picture'),s);table()};
+$('download').onclick=()=>{const a=document.createElement('a');a.download=$('mode').value+'-'+s.at+'.csv';a.href=URL.createObjectURL(new Blob(['\ufeff'+csv.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('mode').onchange=()=>show(s.at);$('frame').onchange=e=>show(e.target.value);$('seek').oninput=e=>show(e.target.value);
+for(const b of document.querySelectorAll('[data-at]'))b.onclick=()=>show(b.dataset.at);
+$('classic').onclick=()=>{$('mode').value='pendulum';show(3557)};
+show(226);
+fetch('periods.csv').then(r=>r.text()).then(t=>{
+ const rows=new Map();
+ for(const line of t.trim().split('\n').slice(1)){const [n,h,side,len,laps,steps]=line.split(',').map(Number);if(!rows.has(n))rows.set(n,[n]);rows.get(n)[side]=steps}
+ $('matrix').innerHTML='<thead><tr><th>N</th>'+Array.from({length:8},(_,i)=>'<th>s = '+(i+1)+'</th>').join('')+'</tr></thead><tbody>'+[...rows.values()].map(r=>'<tr class="'+(r[0]===128?'focus':'')+'">'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody>';
+});
+</script>
+</html>
