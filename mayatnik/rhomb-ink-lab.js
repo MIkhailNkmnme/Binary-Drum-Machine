@@ -105,17 +105,43 @@
     return collision(o,incoming,target,raw,a,b,o.transfer==='both' && one(target)?b:0);
   }
 
+  const palettes={
+    classic:['Исходная'],
+    ice:['Лёд','#7ffbff','#3dadf5','#8276fb','#b7dafa','#43cfbc','#4678dc'],
+    fire:['Огонь','#fff29b','#ffc04b','#ff8333','#ec4641','#b72466','#ff9383'],
+    rainbow:['Радуга','#ff5252','#ff9c34','#ffe14d','#54da76','#49d7ec','#527dff','#be76f4']
+  };
+  // Inclusive intervals also cover levels that have not yet appeared on screen.
+  const lastLevel=0xffffffff;
+  function mergeRanges(list) {
+    const result=[];
+    for (const [a,b] of list.sort((x,y)=>x[0]-y[0])) {
+      const last=result.at(-1);
+      if (last && last[1]+1>=a) last[1]=Math.max(last[1],b);
+      else result.push([a,b]);
+    }
+    return result;
+  }
+  function colorSettings(saved) {
+    const ranges=Array.isArray(saved?.hiddenLevels) ? saved.hiddenLevels : [];
+    const hiddenLevels=mergeRanges(ranges.filter(r=>Array.isArray(r) && r.length===2 &&
+      r.every(Number.isInteger) && r[0]>=0 && r[0]<=r[1] && r[1]<=lastLevel));
+    const levelPalette=Object.hasOwn(palettes,saved?.levelPalette) ? saved.levelPalette : 'classic';
+    const colors={};
+    for (const [n,color] of Object.entries(saved?.colors || {})) {
+      if (/^(0|[1-9][0-9]*)$/.test(n) && +n<=lastLevel && /^#[0-9a-f]{6}$/i.test(color))
+        colors[n]=color;
+    }
+    return {levelPalette,hiddenLevels,colors};
+  }
+
   function settings(saved={}) {
     const o={...defaults};
     for (const [key,menu] of Object.entries(menus)) {
       if (menu.slice(1).some(pair=>pair[0]===saved?.[key])) o[key]=saved[key];
     }
     for (const k of ['a','b','c']) if (/^#[0-9a-f]{6}$/i.test(saved?.[k])) o[k]=saved[k];
-    o.colors={};
-    for (const [n,color] of Object.entries(saved?.colors || {})) {
-      if (/^(0|[1-9][0-9]*)$/.test(n) && Number.isSafeInteger(+n) && /^#[0-9a-f]{6}$/i.test(color))
-        o.colors[n]=color;
-    }
+    Object.assign(o,colorSettings(saved));
     o.red=fromHex(o.a); o.green=fromHex(o.b); o.blue=fromHex(o.c);
     return o;
   }
@@ -137,14 +163,42 @@
     let o=settings(), branch=0, at=0, drew=false, refreshControls;
     try { o=settings(JSON.parse(localStorage.getItem(storage))); } catch {}
     const levelInks=new Map();
-    let table, updateTable, current, exportJob;
-    let tableDirty=true;
+    let table, updateTable, current, exportJob, historyJob, rememberLevel;
+    let five=false;
+    const recent=new Map();
+    function stopHistory() {
+      historyJob?.abort();
+      historyJob=null;
+    }
     function clearHistory() {
       exportJob?.abort();
+      stopHistory();
+      recent.clear();
       current=null;
-      tableDirty=true;
     }
-    const colorAt=n=>o.colors[n] ?? autoColor(n);
+    function colorAt(n) {
+      const palette=palettes[o.levelPalette];
+      return o.colors[n] ?? (palette.length===1 ? autoColor(n) : palette[1+n%(palette.length-1)]);
+    }
+    function levelWord(n) {
+      if (!levelInks.has(n)) {
+        const hidden=o.hiddenLevels.some(([a,b])=>n>=a && n<=b);
+        levelInks.set(n,hidden ? 0 : (0xff000000|fromHex(colorAt(n)))>>>0);
+      }
+      return levelInks.get(n);
+    }
+    function visibleRange(a,b,show) {
+      if (show) {
+        o.hiddenLevels=o.hiddenLevels.flatMap(([lo,hi])=>{
+          if (lo>b || hi<a) return [[lo,hi]];
+          const parts=[];
+          if (lo<a) parts.push([lo,a-1]);
+          if (b<hi) parts.push([b+1,hi]);
+          return parts;
+        });
+      } else o.hiddenLevels=mergeRanges([...o.hiddenLevels,[a,b]]);
+      levelInks.clear();
+    }
     function seedLevels(f) {
       for (let i=0;i<f.val.length;i++) f.ink[i]=Number(f.val[i]===1);
     }
@@ -449,7 +503,9 @@
       table=el('dialog',{id:'romb-level-table',className:'romb-paint-group'});
       table.setAttribute('aria-label','Уровни единиц');
       table.innerHTML=`
-        <div class="level-head"><strong>Уровни 1</strong><output></output>
+        <div class="level-head"><strong>Уровни 1</strong>
+          <button type="button" class="level-five" data-user-label aria-pressed="false" title="Показать текущий и четыре предыдущих кадра">5 кадров</button>
+          <span class="level-wait" role="status"></span><output></output>
           <button type="button" class="level-close" aria-label="Закрыть таблицу уровней">×</button>
         </div>
         <form class="level-range">
@@ -457,13 +513,24 @@
           <button type="submit" data-user-label title="Скачать таблицу уровней в CSV">Скачать</button>
           <output role="status" aria-live="polite"></output>
         </form>
+        <div class="level-tools">
+          <div class="level-palettes"></div>
+          <form class="level-filter">
+            <span>Уровни</span>
+            <input type="number" min="0" max="4294967295" placeholder="От" aria-label="От уровня включительно">
+            <input type="number" min="0" max="4294967295" placeholder="До" aria-label="До уровня включительно">
+            <button type="submit" data-user-label title="Слить уровни с фоном. Пустые границы — все уровни">Без цвета</button>
+            <button type="submit" data-user-label value="show" title="Вернуть цвет в диапазоне. Пустые границы — все уровни">Вернуть</button>
+          </form>
+          <div class="level-saved"></div>
+        </div>
         <div class="level-scroll" tabindex="0" aria-label="Уровни текущего кадра">
-          <table><thead><tr><th rowspan="2" aria-label="Уровень">№</th><th rowspan="2">Цвет</th><th rowspan="2"><button type="button" class="level-auto" aria-label="Вернуть автоматические цвета всех уровней">Авто</button></th></tr><tr></tr></thead><tbody></tbody></table>
+          <table><thead><tr><th rowspan="2" aria-label="Уровень">№</th><th rowspan="2">Цвет</th><th rowspan="2"><button type="button" class="level-auto" aria-label="Вернуть автоматические цвета всех уровней">Авто</button></th><th rowspan="2" title="Показывать уровень на поле">Вкл</th></tr><tr></tr></thead><tbody></tbody></table>
         </div>`;
       css.textContent+=`
         #romb-simple-ink [hidden]{display:none!important}
         #romb-level-table{position:fixed;inset:calc(38px + env(safe-area-inset-top,0px)) 8px auto auto;margin:0;padding:3px;z-index:100;
-          box-sizing:border-box;width:min(252px,calc(100vw - 16px));max-height:calc(100dvh - 84px - env(safe-area-inset-top,0px));color:#d6efff;
+          box-sizing:border-box;width:min(472px,calc(100vw - 16px));max-height:calc(100dvh - 84px - env(safe-area-inset-top,0px));color:#d6efff;
           background:#0c1923;border:1px solid #476773;font:13px/1.35 system-ui,sans-serif;box-shadow:0 8px 28px #0008}
         #romb-level-table[open]{display:flex;flex-direction:column;gap:2px}
         .romb-zen:not(.romb-zen-controls) #romb-level-table[open]{display:none}
@@ -476,10 +543,11 @@
         #romb-level-table :is(td,th){box-sizing:border-box;text-align:right;padding:0 2px;white-space:nowrap;border-bottom:1px solid #1b313d}
         #romb-level-table thead{position:sticky;top:0;z-index:2;background:#162e3c;color:#b8d8df}
         #romb-level-table th{text-align:center}
-        #romb-level-table :is(th[rowspan],td:nth-child(-n+3)){position:sticky;z-index:1;background:#102330;text-align:center}
+        #romb-level-table :is(th[rowspan],td:nth-child(-n+4)){position:sticky;z-index:1;background:#102330;text-align:center}
         #romb-level-table :is(th[rowspan],td):nth-child(1){left:0;width:36px;min-width:36px}
         #romb-level-table :is(th[rowspan],td):nth-child(2){left:36px;width:36px;min-width:36px}
         #romb-level-table :is(th[rowspan],td):nth-child(3){left:72px;width:36px;min-width:36px}
+        #romb-level-table :is(th[rowspan],td):nth-child(4){left:108px;width:30px;min-width:30px}
         #romb-level-table th[colspan]{border-left:1px solid #486775}
         #romb-level-table :is(th,td).zero{color:#76cfef;border-left:1px solid #385866}
         #romb-level-table :is(th,td).one{color:#ffcf7d}
@@ -500,6 +568,24 @@
         #romb-level-table .level-range input::placeholder{color:#aed2db}
         #romb-level-table .level-range button{width:76px;height:24px}
         #romb-level-table .level-range output{color:#8de6e3}
+        #romb-level-table .level-five{width:90px;height:22px}
+        #romb-level-table :is(.level-tools,.level-range){flex:none}
+        #romb-level-table .level-tools{display:grid;gap:3px;margin:0 0 3px}
+        #romb-level-table .level-tools :is(form,div){margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:3px;font-size:12px}
+        #romb-level-table .level-tools button{height:24px;width:auto;padding:0 8px}
+        #romb-level-table .level-tools .level-palettes button{flex:1 0 auto}
+        #romb-level-table .level-palettes [data-palette]{border-bottom:3px solid transparent;border-image:var(--swatches) 1}
+        #romb-level-table button[aria-pressed=true]{background:#17465a;box-shadow:inset 0 0 0 2px #72e6eb;color:#fff}
+        #romb-level-table .level-filter input{display:inline-block;font:inherit;margin:0;width:62px;height:24px;background:#081820;border:1px solid #416675;color:#fff;cursor:text;text-align:center}
+        #romb-level-table .level-filter input::placeholder{color:#aed2db}
+        #romb-level-table .level-saved:empty{display:none}
+        #romb-level-table .level-saved{max-height:54px;overflow:auto}
+        #romb-level-table .level-saved span{display:flex}
+        #romb-level-table .level-saved button:last-child{color:#ffae94}
+        #romb-level-table tr[data-muted] :is(td:first-child,input[type=color]){opacity:.45}
+        #romb-level-table .level-on{accent-color:#52e7c9}
+        #romb-level-table .level-wait{color:#97dcd9}
+        #romb-level-table .level-wait:empty{display:none}
         #romb-level-table button:is(:hover,:focus-visible){background:#326177;color:white}
         #romb-level-table button:active{background:#498290}
       `;
@@ -530,6 +616,7 @@
       const [frames,bits]=table.querySelector('thead').rows;
       const captionOutput=table.querySelector('output');
       const scroller=table.querySelector('.level-scroll');
+      const tools=table.querySelector('.level-tools');
       const lines=new Map();
       function setColor(n,value) {
         if (value) o.colors[n]=value;
@@ -538,7 +625,7 @@
         saveColors();
       }
       function saveColors() {
-        tableDirty=true;
+        renderTable();
         try { localStorage.setItem(storage,JSON.stringify(o)); } catch {}
         change(true);
       }
@@ -547,13 +634,15 @@
         row.insertCell().textContent=n;
         const color=el('input',{type:'color',title:'Цвет уровня '+n});
         const auto=el('input',{type:'checkbox',title:'Автоматический цвет уровня '+n});
-        for (const input of [color,auto]) {
+        const enabled=el('input',{type:'checkbox',className:'level-on',title:'Показывать уровень '+n});
+        for (const input of [color,auto,enabled]) {
           input.setAttribute('aria-label',input.title);
           row.insertCell().append(input);
         }
         color.oninput=()=>{auto.checked=false;setColor(n,color.value);};
         auto.onchange=()=>setColor(n,auto.checked?null:color.value);
-        const entry={row,color,auto};
+        enabled.onchange=()=>{visibleRange(n,n,enabled.checked);saveColors();};
+        const entry={row,color,auto,enabled};
         lines.set(n,entry);
         return entry;
       }
@@ -580,36 +669,165 @@
       }
       const range=table.querySelector('.level-range'), quantity=range.querySelector('input');
       const download=range.querySelector('button'), status=range.querySelector('output');
-      frames.append(el('th',{colSpan:2,scope:'colgroup'}));
-      bits.append(el('th',{textContent:'0',className:'zero'}),el('th',{textContent:'1',className:'one'}));
+      const presets=tools.querySelector('.level-palettes'), saved=tools.querySelector('.level-saved');
+      const filter=tools.querySelector('.level-filter'), [from,to]=filter.querySelectorAll('input');
+      function paletteButton(parent,text,title,action) {
+        const button=el('button',{type:'button',textContent:text,title,onclick:action});
+        button.dataset.userLabel='';
+        parent.append(button);
+        return button;
+      }
+      for (const [key,[name,...colors]] of Object.entries(palettes)) {
+        const button=paletteButton(presets,name,'Палитра для уровней с галочкой «Авто»',()=>{
+          o.levelPalette=key;
+          levelInks.clear();
+          saveColors();
+        });
+        button.dataset.palette=key;
+        button.style.setProperty('--swatches','linear-gradient(90deg,'+(colors.length?colors:levelPalette).join(',')+')');
+      }
+      filter.oninput=()=>to.setCustomValidity('');
+      filter.onsubmit=e=>{
+        e.preventDefault();
+        const a=from.value==='' ? 0 : from.valueAsNumber, b=to.value==='' ? lastLevel : to.valueAsNumber;
+        if (a>b) {
+          to.setCustomValidity('Конец диапазона меньше начала');
+          to.reportValidity();
+          return;
+        }
+        visibleRange(a,b,e.submitter?.value==='show');
+        saveColors();
+      };
+      // Saved palettes belong to the browser, independently of the open scene.
+      const presetKey=storage+'.palettes';
+      function presetsInBrowser() {
+        try {
+          const list=JSON.parse(localStorage.getItem(presetKey));
+          if (Array.isArray(list)) return list.filter(p=>typeof p?.name==='string');
+        } catch {}
+        return [];
+      }
+      function writePresets(list) {
+        try { localStorage.setItem(presetKey,JSON.stringify(list)); }
+        catch { range.ownerDocument.defaultView.alert('Не удалось сохранить заготовку.');return; }
+        renderPresets();
+      }
+      function renderPresets() {
+        saved.replaceChildren();
+        for (const item of presetsInBrowser()) {
+          const group=el('span');
+          paletteButton(group,item.name,'Применить расцветку и скрытые уровни',()=>{
+            Object.assign(o,colorSettings(item));
+            levelInks.clear();
+            saveColors();
+          });
+          paletteButton(group,'×','Удалить '+item.name,()=>{
+            if (saved.ownerDocument.defaultView.confirm('Удалить заготовку «'+item.name+'»?'))
+              writePresets(presetsInBrowser().filter(p=>p.name!==item.name));
+          });
+          saved.append(group);
+        }
+      }
+      paletteButton(presets,'+ Сохранить','Сохранить палитру, ручные цвета и скрытые уровни',()=>{
+        const win=presets.ownerDocument.defaultView, list=presetsInBrowser();
+        const name=win.prompt('Название расцветки','Схема '+(list.length+1))?.trim();
+        if (!name || (list.some(p=>p.name===name) && !win.confirm('Заменить «'+name+'»?'))) return;
+        writePresets([...list.filter(p=>p.name!==name),{name,...colorSettings(o)}]);
+      });
+      renderPresets();
+      const toggle=table.querySelector('.level-five'), wait=table.querySelector('.level-wait');
+      // Retain counts only. The underlying bit planes are reused by the player.
+      function remember(number,bins) {
+        recent.set(number,bins);
+        for (const n of recent.keys()) if (n>number || n<number-4) recent.delete(n);
+      }
+      rememberLevel=(source,number)=>{
+        if (isOpen() && o.mode==='levels') remember(number,countLevels([source]));
+      };
+      function renderTable() {
+        if (!current) return;
+        const {kind,number}=current;
+        const columns=five ? Math.min(5,number+1) : 1;
+        captionOutput.textContent=kind+' '+number;
+        toggle.textContent=kind==='Проход' ? '5 проходов' : '5 кадров';
+        toggle.setAttribute('aria-pressed',String(five));
+        quantity.max=number+1;
+        range.querySelector('span').textContent=kind==='Проход' ? 'Проходов' : 'Кадров';
+        for (const b of presets.querySelectorAll('[data-palette]'))
+          b.setAttribute('aria-pressed',String(b.dataset.palette===o.levelPalette));
+        const visible=new Set(Object.keys(o.colors).map(Number));
+        while (frames.cells.length>4+columns) {
+          frames.deleteCell(-1); bits.deleteCell(-1); bits.deleteCell(-1);
+        }
+        for (let i=0;i<columns;i++) {
+          if (!frames.cells[4+i]) {
+            frames.append(el('th',{colSpan:2,scope:'colgroup'}));
+            bits.append(el('th',{textContent:'0',className:'zero'}),el('th',{textContent:'1',className:'one'}));
+          }
+          frames.cells[4+i].textContent=number-i;
+          const bins=recent.get(number-i);
+          if (bins) for (const n of bins.keys()) visible.add(n);
+        }
+        for (const [n,entry] of lines) if (!visible.has(n)) {entry.row.remove();lines.delete(n);}
+        let next=tbody.firstElementChild;
+        for (const n of [...visible].sort((a,b)=>a-b)) {
+          const {row,color,auto,enabled}=lines.get(n)??addLevel(n);
+          if (row!==next) tbody.insertBefore(row,next);
+          next=row.nextElementSibling;
+          while (row.cells.length>4+2*columns) row.deleteCell(-1);
+          let latest;
+          for (let i=0;i<columns;i++) {
+            const bins=recent.get(number-i), counts=bins?.get(n);
+            latest??=counts;
+            showCount(row,4+2*i,0,bins ? counts?.[0] : '…');
+            showCount(row,5+2*i,1,bins ? counts?.[1] : '…');
+          }
+          const swatch=o.levelPalette==='classic' && latest?.[0] && !latest[1] ? o.colors[n] ?? levelPalette[0] : colorAt(n);
+          if (color.value!==swatch) color.value=swatch;
+          auto.checked=!Object.hasOwn(o.colors,n);
+          enabled.checked=levelWord(n)!==0;
+          row.toggleAttribute('data-muted',!enabled.checked);
+        }
+      }
+      // Reconstruct missing frames after a jump without seeking the visible player.
+      function fillHistory() {
+        stopHistory();
+        wait.textContent='';
+        if (!five || !current || !current.number) return;
+        const {kind,number}=current, first=Math.max(0,number-4);
+        let missing=first;
+        while (missing<number && recent.has(missing)) missing++;
+        if (missing===number) return;
+        const job=historyJob=new AbortController();
+        const timer=setTimeout(async()=>{
+          wait.textContent='Расчёт…';
+          try {
+            await replayLevels(kind,missing,number,job.signal,(n,sources)=>{
+              if (!job.signal.aborted && !recent.has(n)) recent.set(n,countLevels(sources));
+            },true);
+            if (!job.signal.aborted) { wait.textContent='';renderTable(); }
+          } catch (error) {
+            if (!job.signal.aborted) wait.textContent=error.message;
+          }
+        },120);
+        job.signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
+      }
+      toggle.onclick=()=>{
+        five=!five;
+        renderTable();
+        fillHistory();
+        scroller.scrollLeft=0;
+      };
       updateTable=(sources,kind,number,revision)=>{
         if (!isOpen() || o.mode!=='levels') return;
         if (!current || current.kind!==kind || current.number!==number || current.revision!==revision) {
           exportJob?.abort();
+          if (current && (current.kind!==kind || current.number===number)) recent.clear();
           current={kind,number,revision,bins:countLevels(sources)};
-          tableDirty=true;
+          remember(number,current.bins);
           if (!exportJob) status.textContent='';
-        }
-        if (!tableDirty) return;
-        tableDirty=false;
-        captionOutput.textContent=kind+' '+number;
-        frames.cells[3].textContent=number;
-        quantity.max=number+1;
-        range.querySelector('span').textContent=kind==='Проход' ? 'Проходов' : 'Кадров';
-        const {bins}=current;
-        const visible=new Set([...Object.keys(o.colors).map(Number),...bins.keys()]);
-        for (const [n,entry] of lines) if (!visible.has(n)) {entry.row.remove();lines.delete(n);}
-        let next=tbody.firstElementChild;
-        for (const n of [...visible].sort((a,b)=>a-b)) {
-          const {row,color,auto}=lines.get(n)??addLevel(n);
-          if (row!==next) tbody.insertBefore(row,next);
-          next=row.nextElementSibling;
-          const counts=bins.get(n);
-          showCount(row,3,0,counts?.[0]);
-          showCount(row,4,1,counts?.[1]);
-          const swatch=counts?.[0] && !counts[1] ? o.colors[n] ?? levelPalette[0] : colorAt(n);
-          if (color.value!==swatch) color.value=swatch;
-          auto.checked=!Object.hasOwn(o.colors,n);
+          fillHistory();
+          renderTable();
         }
       };
       range.onsubmit=async event=>{
@@ -655,14 +873,15 @@
         }
       };
       range.addEventListener('input',()=>{status.textContent='';});
-      table.addEventListener('close',()=>exportJob?.abort());
+      table.addEventListener('close',()=>{stopHistory();exportJob?.abort();});
       table.querySelector('.level-auto').onclick=()=>{o.colors={};levelInks.clear();saveColors();};
       // Leave the fallback dialog in the board so fullscreen layout changes
       // never pull the live rows and controls out of their own window.
       function parkTable() {
         popup=null;
         exportJob?.abort();
-        table.append(handle,range,scroller);
+        stopHistory();
+        table.append(handle,range,tools,scroller);
         levels.setAttribute('aria-expanded','false');
       }
       function closeTable() {
@@ -679,7 +898,7 @@
         closeTable();
       }
       function openTable() {
-        const child=window.open('','_blank','popup,resizable=yes,scrollbars=yes,width=460,height=720');
+        const child=window.open('','_blank','popup,resizable=yes,scrollbars=yes,width=540,height=720');
         if (!child) { table.show(); return; }
         popup=child;
         const doc=child.document;
@@ -699,7 +918,7 @@
         const host=doc.createElement('main');
         host.id=table.id;
         doc.body.append(host);
-        host.append(handle,range,scroller);
+        host.append(handle,range,tools,scroller);
         doc.addEventListener('keydown',escape);
         child.addEventListener('pagehide',()=>{if (popup===child) parkTable();},{once:true});
         scroller.focus({preventScroll:true});
@@ -736,6 +955,7 @@
     return {mount,reset,restore,begin,pass,finish,join,waveStep,seedLevels,
       get levels(){return o.mode==='levels';},
       clearHistory,
+      rememberLevel:(...args)=>rememberLevel?.(...args),
       updateTable:(...args)=>updateTable?.(...args),
       capture:()=>({...o}),load:value=>{
         o=settings(value);
@@ -750,13 +970,16 @@
       get holdsInput(){return o.mode!=='off' && o.mode!=='levels' && o.clock==='pass';},
       get changesBits(){return o.mode==='bits';},
       get bytes(){return o.mode==='off'?0:o.mode==='levels'||o.clock==='row'?4:8;},
+      hides(f,k) {
+        return o.mode==='levels' && o.hiddenLevels.length>0 && f.ink && levelWord(f.ink[k])===0;
+      },
       ink(f,k) {
         const v=f.ink?.[k];
         if (o.mode==='levels') {
           if (v===undefined || f.val[k]<0) return 0;
-          if (f.val[k]===0 && !Object.hasOwn(o.colors,v)) return 0xff000000;
-          if (!levelInks.has(v)) levelInks.set(v,(0xff000000|fromHex(colorAt(v)))>>>0);
-          return levelInks.get(v);
+          const word=levelWord(v);
+          if (word && f.val[k]===0 && o.levelPalette==='classic' && !Object.hasOwn(o.colors,v)) return 0xff000000;
+          return word;
         }
         return painted(v)?(0xff000000|(v&RGB))>>>0:0;
       }};

@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.724</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.725</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -72,7 +72,7 @@
   <script defer src="mayatnik-rhomb-animatrix.js?v=023"></script>
   <script defer src="mayatnik-rhomb-wave-copies.js?v=001"></script>
   <script defer src="rhomb-phase-overlay.js?v=719"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=719"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=725"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
   <script defer src="mayatnik-side-phase-board.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
@@ -87,7 +87,7 @@
   <script defer src="mayatnik-rhomb-builder.js?v=687"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
   <script defer src="rhomb-transport.js?v=723"></script>
-  <script defer src="rhomb-ink-lab.js?v=724"></script>
+  <script defer src="rhomb-ink-lab.js?v=725"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=605"></script>
   <link rel="stylesheet" href="rhomb-field-stack.css?v=600">
@@ -104,7 +104,7 @@
   <script defer src="rhomb-phase-history.js?v=706"></script>
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=722"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=724"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=725"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1721,10 +1721,18 @@
       inset:calc(50% - 50% / sqrt(2)); transform:rotate(45deg); border-color:transparent;
     }
     #romb-free-phases[data-phase-tree] .romb-free-phase-handle:is(:hover,:focus-visible)::before { border-color:var(--branch-ink); }
-    #romb-free-phases[data-phase-tree] .romb-free-phase-handle span { display:none; }
-    #romb-free-phases[data-phase-tree] .romb-free-phase-handle:hover span {
-      display:block; top:50%; left:50%; transform:translate(-50%,-50%);
+    #romb-free-phases .phase-desk:empty {display:none}
+    #romb-free-phases .romb-phase-note {
+      position:absolute; z-index:3; pointer-events:none; white-space:nowrap; color:#98ebe9;
+      padding:2px 5px; background:#0b1821; font:11px/14px monospace;
     }
+    #romb-free-phases .romb-phase-note::before {content:"";position:absolute;background:currentColor}
+    #romb-free-phases .romb-phase-note:is([data-side=left],[data-side=right])::before {width:10px;height:1px;top:50%}
+    #romb-free-phases .romb-phase-note:is([data-side=top],[data-side=bottom])::before {width:1px;height:10px;left:50%}
+    #romb-free-phases .romb-phase-note[data-side=left]::before {left:100%}
+    #romb-free-phases .romb-phase-note[data-side=right]::before {right:100%}
+    #romb-free-phases .romb-phase-note[data-side=top]::before {top:100%}
+    #romb-free-phases .romb-phase-note[data-side=bottom]::before {bottom:100%}
     #romb-free-phases[data-phase-tree] .romb-free-phase-surface > svg { visibility:hidden; }
     #romb-phase-tabs {
       position:fixed; z-index:62; transform:translateX(-50%); margin:0; pointer-events:none;
@@ -1754,11 +1762,8 @@
     #romb-free-phases [data-phase-level="4"] { --branch-ink:#d5b7ff; }
     #romb-free-phases [data-phase-level="8"] { --branch-ink:#91c2d2; }
     #romb-free-phases [data-phase-level]:not([aria-pressed=true])::before { border-color:color-mix(in srgb,var(--branch-ink) 40%,transparent); }
-    #romb-free-phases [data-phase-level] span { color:var(--branch-ink); font:11px/13px Consolas,monospace; white-space:nowrap; }
-    #romb-free-phases [data-phase-level="8"]:not(:hover):not([aria-pressed=true]) span { font-size:10px; }
     #romb-free-phases [data-phase-level]:hover { z-index:2; }
     #romb-free-phases [data-phase-level]:hover::before { border-color:var(--branch-ink); }
-    #romb-free-phases [data-phase-level][data-compact]:not(:hover):not([aria-pressed=true]) span { display:none; }
     #romb-board[data-phase-field] .romb-draft-caption {
       width:100%; flex-direction:column; align-items:center; gap:0; font:700 11px/12px Consolas,monospace;
     }
@@ -3710,7 +3715,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=435">Инструкция</a>
+      <a href="romb-instruction.html?v=436">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

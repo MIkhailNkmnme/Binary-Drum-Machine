@@ -1244,7 +1244,7 @@
       const handle = document.createElement("button");
       handle.className = "romb-free-phase-handle";
       handle.type = "button";
-      handle.title = (sides ? "Переместить ромб из " : "Переместить фазу ") + label;
+      if (!multiple) handle.title = (sides ? "Переместить ромб из " : "Переместить фазу ") + label;
       const name = document.createElement("span");
       if (sides) {
         handle.style.setProperty("--side-color",options.colors[i % 4]);
@@ -1271,11 +1271,69 @@
       } else {
         name.textContent = label;
         if (multiple) handle.hidden=i>=4;
-        handle.append(name);
+        if (!multiple) handle.append(name);
       }
       surface.append(handle);
       return handle;
     });
+    // A single callout lives outside the clipped handles. Check its whole
+    // footprint, including the leader, against both written bits and paint.
+    let hoveredPhase=null;
+    function placePhaseNote() {
+      if (!multiple) return;
+      info.hidden=true;
+      if (!raster || !snapshot || snapshot.playing || snapshot.viewOnly || drag || pan) return;
+      const index=hoveredPhase ?? active, handle=handles[index];
+      if (!handle || handle.hidden) return;
+      const box=handle.getBoundingClientRect(), area=canvas.getBoundingClientRect();
+      if (!area.width || !area.height || !box.width || !box.height) return;
+      const left=Math.max(0,area.left), top=Math.max(0,area.top);
+      const right=Math.min(innerWidth,area.right), bottom=Math.min(innerHeight,area.bottom);
+      if (box.right<=left || box.left>=right || box.bottom<=top || box.top>=bottom) return;
+      const cx=(box.left+box.right)/2, cy=(box.top+box.bottom)/2;
+      const panels=[...document.querySelectorAll(
+        '#romb-controls > [data-romb-group], [data-romb-phase-menu], .romb-top-tab, #romb-phase-tabs, #romb-hub-brand-anchor, #romb-hub-brand-left, #romb-hub-brand-right, #romb-zoom-in, #romb-zoom-out, #romb-zen'
+      )].map(el=>el.getBoundingClientRect()).filter(r=>r.width && r.height);
+      const {width,height}=raster.image, sx=width/area.width, sy=height/area.height;
+      function free(l,t,r,b) {
+        if (l<left || r>right || t<top || b>bottom) return false;
+        if (panels.some(p=>p.left<r && p.right>l && p.top<b && p.bottom>t)) return false;
+        const x0=Math.floor((l-area.left)*sx), x1=Math.ceil((r-area.left)*sx);
+        const y0=Math.floor((t-area.top)*sy), y1=Math.ceil((b-area.top)*sy);
+        for (let y=y0;y<y1;y++) for (let k=y*width+x0,end=y*width+x1;k<end;k++)
+          if (raster.cells[k] || raster.words[k]) return false;
+        return true;
+      }
+      const text=hoveredPhase===null ? info.dataset.position : coordinates[index];
+      const rect=surface.getBoundingClientRect();
+      for (const caption of new Set([text,coordinates[index]])) {
+        info.textContent=caption;
+        info.hidden=false;
+        const w=info.offsetWidth, h=info.offsetHeight;
+        const gap=12, x=Math.round(cx-w/2), y=Math.round(cy-h/2);
+        for (const [side,l,t] of [
+          ['right',Math.ceil(box.right)+gap,y],['left',Math.floor(box.left)-gap-w,y],
+          ['top',x,Math.floor(box.top)-gap-h],['bottom',x,Math.ceil(box.bottom)+gap]
+        ]) {
+          if (!free(l-(side==='right'?gap:2),t-(side==='bottom'?gap:2),
+              l+w+(side==='left'?gap:2),t+h+(side==='top'?gap:2))) continue;
+          info.dataset.side=side;
+          info.style.left=(l-rect.left)+'px';
+          info.style.top=(t-rect.top)+'px';
+          return;
+        }
+        info.hidden=true;
+      }
+    }
+    if (multiple) {
+      info.className='romb-phase-note';
+      info.hidden=true;
+      surface.append(info);
+      handles.forEach((handle,i)=>{
+        handle.addEventListener('pointerenter',()=>{hoveredPhase=i;placePhaseNote();});
+        handle.addEventListener('pointerleave',()=>{hoveredPhase=null;placePhaseNote();});
+      });
+    }
     const margin = 24, camera = [0,0];
     // Phase positions are always source cells. Only the view can be reduced.
     let pixelsPerCell = 1, overview = false, lastWidth = 0, lastHeight = 0;
@@ -1541,9 +1599,7 @@
           delete handle.dataset.phasePath;
         }
         coordinates[i]=label;
-        handle.title=tree ? label : "Переместить фазу №"+(i+1)+" · "+label;
-        handle.setAttribute("aria-label",handle.title);
-        handle.firstChild.textContent=short;
+        handle.setAttribute("aria-label",tree ? label : "Переместить фазу №"+(i+1)+" · "+label);
         choices.push(new Option(tree ? short : "#"+(i+1)+" · "+label,i));
       }
       // The link inspector encodes the six pairs of the four-phase layout.
@@ -2726,7 +2782,8 @@
         : snapshot.treeMask ? coordinates[active]+" · "+position+(snapshot.windowed ? " · окно" : "")
         : (menu ? "#" : "⠿  #") + (active+1) + " " + coordinates[active] + " · " + position;
       if (sides && info.title!==position) info.title=position;
-      if (info.textContent !== line) info.textContent = line;
+      if (multiple) info.dataset.position=line;
+      else if (info.textContent !== line) info.textContent = line;
       const zoom = pixelsPerCell / ratio;
       let labelTop=0, labelBottom=h;
       if (sides) {
@@ -2938,6 +2995,7 @@
       phaseOverlay?.paint(snapshot,positions,orientation,tileSize,pixelsPerCell,originX,originY,canvas,raster);
       context.putImageData(raster.image, 0, 0);
       phaseOverlay?.outlines(context);
+      if (multiple) placePhaseNote();
     }
 
     function schedule() {
@@ -3270,6 +3328,7 @@
         handles[previousDrag.index].releasePointerCapture(previousDrag.pointer);
       }
       snapshot = raster = null;
+      if (multiple) { info.hidden=true;hoveredPhase=null; }
       phaseOverlay?.update(null);
       lastFit=null;
       previewIndex = null;

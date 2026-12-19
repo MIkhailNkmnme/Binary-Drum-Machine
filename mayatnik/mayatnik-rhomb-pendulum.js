@@ -5006,6 +5006,8 @@
     if (field !== previous || options.apexPaint) updateCheckpointBudget();
     // Ближайшие шаги назад при тяжёлом пересчёте остаются в общем бюджете снимков.
     const distance = seekTarget !== null ? seekTarget-frame : 0;
+    if (inkLab?.levels && !privateRunDepth && !fieldWave?.values && distance<5 && (distance>0 || pending>1 && pending<=5))
+      inkLab.rememberLevel(field,frame);
     const nearTarget = draftTwo && mainTab && !privateRunDepth && distance>0 &&
       distance<=Math.min(6,Math.floor(checkpointLimit/2))*stepCount() && distance%stepCount()===0;
     if (adjacentLoop || frame % checkpointInterval === 0 || nearTarget) rememberAdjacentFrame();
@@ -7007,6 +7009,10 @@
   function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk, levelInk, holeFocusMask, searchSelection}, live = true) {
     // Visibility and coloring do not change the operands sampled by XR2/XNR2.
     if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
+    if (live && inkLab?.hides(field,row*field.W+col)) {
+      putPaintPixel(output,priority,index,0,0);
+      return;
+    }
     if (renderingPhaseSource) {
       putPaintPixel(output, priority, index, screenInk(colorWords[bit], false, bit), baseBitRank);
       return;
@@ -11395,7 +11401,7 @@
           const beforeXor = Number(xor && difference.bits[referenceCell] === 1);
           paintDifferenceCell(pixels, index, row, column, bit, difference, beforeXor);
         } else paintAssemblyCell(pixels, priority, index, row, column, bit, paint);
-        if (!part.unfold && !pixels[index]) pixels[index] = screenInk(colorWords[bit], false, bit);
+        if (!part.unfold && !pixels[index] && !priority?.[index]) pixels[index] = screenInk(colorWords[bit], false, bit);
         if (layout) paintWaveDigitPixel(pixels, index, px, py, originX + (displayedColumn + .5) * scale,
           y + (displayedRow + .5) * scale, layout, bit);
       }
@@ -18037,14 +18043,16 @@
 
 
   // Count on an isolated run, leaving the live field at the selected frame.
-  async function replayLevels(kind, first, last, signal, collect) {
+  async function replayLevels(kind, first, last, signal, collect, preview=false) {
     const wave=kind==="Проход";
     if (wave!==!!fieldWave?.values || (wave ? fieldWave.pass : frame)!==last ||
         (wave ? fieldWave.busy || fieldWave.partial || fieldWave.rowPreview : seekTarget!==null)) {
       throw Error("Дождитесь окончания перемотки.");
     }
-    if (wave) fieldWave.pause();
-    else if (playing) stop();
+    if (!preview) {
+      if (wave) fieldWave.pause();
+      else if (playing) stop();
+    }
     const run=wave ? fieldWave.createExportRun({mode:"pass",scene:captureShareScene()})
       : reliefReplay(true);
     const yieldTask=()=>new Promise(resolve=>setTimeout(resolve,0));
