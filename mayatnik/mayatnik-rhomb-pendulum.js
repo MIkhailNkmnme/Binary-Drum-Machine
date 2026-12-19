@@ -19072,15 +19072,17 @@
       nextLift = false;
       if (drag) drag.atTop = drag.passTop = false;
     }
+    function onFieldBackground(target) {
+      return fieldActions?.parentElement === fieldStage && target.matches?.("[data-romb-field-action]") &&
+        canPanDraftField() && element.classList.contains("romb-zoomed");
+    }
     if (mainDraft) {
       window.addEventListener("pointerdown", event => {
-        if (drag || event.target !== canvas || event.button !== 0 || !event.isPrimary) resetLift();
+        if (drag || event.button !== 0 || !event.isPrimary ||
+            (event.target !== canvas && !onFieldBackground(event.target))) resetLift();
       }, true);
       for (const type of ["keydown", "wheel", "pointercancel", "resize", "blur"])
         window.addEventListener(type, resetLift, {capture:true, passive:true});
-      element.addEventListener("pointerup", event => {
-        if (drag?.id === event.pointerId) nextLift = !!drag.atTop;
-      });
     }
     function limitLift(delta, top) {
       // A field already scrolled past the edge must remain navigable.
@@ -19279,13 +19281,15 @@
       element.style.setProperty("--romb-crop-cursor",cursor);
     }
     element.addEventListener("pointerleave", () => { if (!drag) element.style.removeProperty("--romb-crop-cursor"); });
-    element.addEventListener("pointerdown", event => {
+    function startPan(event) {
       if (event.button !== 0 || drag) return;
+      const action = event.currentTarget !== element ? event.currentTarget : null;
+      if (action && !onFieldBackground(action)) return;
       const passTop = nextLift;
       nextLift = false;
       if (element === canvas && event.pointerType === "touch" && mobileDraft?.matches &&
           root.hasAttribute("data-romb-page-zoomed")) return;
-      if (canEditCrop() && camera.raster && !event.shiftKey) {
+      if (!action && canEditCrop() && camera.raster && !event.shiftKey) {
         const crop = startGifCropDrag(event, element, camera);
         if (crop) {
           event.preventDefault();
@@ -19299,17 +19303,22 @@
       const scrollBuilder=element===canvas && builder?.editing && event.pointerType==="touch" &&
         fieldBoard.classList.contains("romb-full-height");
       if (!scrollBuilder && !element.classList.contains("romb-zoomed")) return;
-      if (element === canvas && canPanDraftField()) {
+      if (!action && element === canvas && canPanDraftField()) {
         event.preventDefault();
         element.focus({preventScroll:true});
       }
-      element.setPointerCapture(event.pointerId);
+      event.currentTarget.setPointerCapture(event.pointerId);
       const limitTop = mainDraft && canPanDraftField() && !selectedAssembly && !fieldStack?.active;
-      drag = {id: event.pointerId, x: event.clientX, y: event.clientY, limitTop, passTop};
-    });
-    element.addEventListener("pointermove", event => {
-      updateCropCursor(event);
+      drag = {id: event.pointerId, x: event.clientX, y: event.clientY, limitTop, passTop, action};
+    }
+    function movePan(event) {
+      if (event.currentTarget === element) updateCropCursor(event);
       if (drag?.id !== event.pointerId) return;
+      if (drag.action && !drag.moved) {
+        if (Math.abs(event.clientY - drag.y) <= 6) return;
+        drag.moved = true;
+        drag.action.setAttribute("data-field-action-dragged", "");
+      }
       if (drag.crop) {
         if (!canEditCrop()) return;
         if (drag.crop.picture) {
@@ -19336,13 +19345,14 @@
       const box = bounds();
       const rect = element.getBoundingClientRect();
       const scale = scaleFor(rect, camera, box);
+      const dx = drag.action ? 0 : event.clientX - drag.x;
       if (element===canvas && fieldStack?.active) {
-        fieldStack.camera.pan(event.clientX-drag.x,event.clientY-drag.y);
+        fieldStack.camera.pan(dx,event.clientY-drag.y);
       } else if (element === canvas && fieldTurn?.active) {
-        fieldTurn.pan(camera,event.clientX-drag.x,event.clientY-drag.y,scale,
+        fieldTurn.pan(camera,dx,event.clientY-drag.y,scale,
           mainView && fieldBoard.classList.contains("romb-full-height"));
       } else {
-        camera.x -= (event.clientX - drag.x) / scale;
+        camera.x -= dx / scale;
         const panInside = element === canvas && canPanDraftField() && !fieldTopScrollSpace && !fieldBottomScrollSpace &&
           !fieldBoard.hasAttribute("data-assembly-stack") &&
           element.clientHeight > (box.bottom - box.top) * scale;
@@ -19369,13 +19379,21 @@
       drag.x = event.clientX;
       drag.y = event.clientY;
       redraw();
-    });
-    element.addEventListener("lostpointercapture", event => {
+    }
+    function endPan(event) {
       if (drag?.id !== event.pointerId) return;
       if (drag.crop?.changed) save();
       drag = null;
-      updateCropCursor(event);
-    });
+      if (event.currentTarget === element) updateCropCursor(event);
+    }
+    for (const surface of mainDraft ? [element, ...fieldActionButtons] : [element]) {
+      surface.addEventListener("pointerdown", startPan);
+      surface.addEventListener("pointermove", movePan);
+      if (mainDraft) surface.addEventListener("pointerup", event => {
+        if (drag?.id === event.pointerId) nextLift = !!drag.atTop;
+      });
+      surface.addEventListener("lostpointercapture", endPan);
+    }
     return {zoomTo, zoomBy, fitView};
   }
 

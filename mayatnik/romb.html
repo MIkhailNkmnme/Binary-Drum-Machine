@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=673"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=674"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=675"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1264,6 +1264,8 @@
       cursor:pointer; touch-action:var(--romb-touch-pan-y, pan-y);
     }
     #romb-field-actions .romb-field-action { cursor:pointer; }
+    #romb-field-stage[data-romb-field-actions] .romb-field-action { touch-action:var(--romb-touch-drag, none); }
+    #romb-field-stage .romb-field-action[data-field-action-dragged]:active { cursor:grabbing; }
     #rhomb-pendulum:has([data-romb-field-action="back"]:is(:hover,:focus-visible)) .romb-brand-label[data-direction="back"],
     #rhomb-pendulum:has([data-romb-field-action="forward"]:is(:hover,:focus-visible)) .romb-brand-label[data-direction="forward"] { filter:brightness(1.4); }
     #rhomb-pendulum:has([data-romb-field-action="play"]:is(:hover,:focus-visible)) #romb-play {
@@ -3441,7 +3443,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=408">Инструкция</a>
+      <a href="romb-instruction.html?v=409">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
