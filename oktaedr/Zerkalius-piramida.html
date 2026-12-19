@@ -1,11 +1,11 @@
-<!-- Zerkalius Пирамида — v0.105. Сверху одна, под ней три, под ними шесть, дальше десять… — пирамида из тетраэдров и октаэдров. -->
+<!-- Zerkalius Пирамида — v0.106. Сверху одна, под ней три, под ними шесть, дальше десять… — пирамида из тетраэдров и октаэдров. -->
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Пирамида — v0.105</title>
+<title>Zerkalius Пирамида — v0.106</title>
 <!--
   ═══ ПИРАМИДА (заведена 2026-09-29) ═══════════════════════════════════════════════════════════════
   Вопрос пользователя: «а можно ли вообще расположить единичные [тела] гранями друг к другу так: 1, 2, 3» → «верх, под ней 3,
@@ -536,14 +536,22 @@
     button{ padding:4px 7px; }
     .row > button{ padding:4px calc(var(--t) + 3px); }
   }
+  /* v0.106 · самостоятельное поле фаз, с сохранением текущей укладки */
+  #phaseViewer{box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;padding:0;margin:0;border:none;background:#070f16;color:var(--fg);overflow:hidden}
+  #phaseViewer[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+  #phaseViewer header{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 12px;border-bottom:1px solid var(--line)}
+  #phaseViewer iframe{width:100%;height:100%;border:none;display:block}
+  #pMain #bPhases,#phaseViewer #phaseClose{--gz-n:12px;--gz-h:24px;--gz-bg:#0c0f14;--c:var(--acc);width:120px;flex:none;align-self:center;justify-content:center;color:var(--acc);border-radius:0}
 </style>
+<link rel="stylesheet" href="../_js/grozd.css">
 </head>
 <body>
 <canvas id="cv"></canvas>
 <canvas id="ov"></canvas>
 <div id="panel"><div class="card" id="pMain">
-  <h1>ПИРАМИДА<span id="ver">v0.105</span><button id="bMin" title="Свернуть / развернуть панель">▾</button></h1>
+  <h1>ПИРАМИДА<span id="ver">v0.106</span><button id="bMin" title="Свернуть / развернуть панель">▾</button></h1>
   <div class="row"><button id="bTet" title="Укладка тетраэдров и октаэдров гранями — слои 1, 3, 6, 10…">▲◆<span class="t"> укладка</span></button><button id="bStar" title="Звезда бипирамид: ярус 2 — на двух остриях оси (остриё к острию), ярус 3 — на трёх вершинах пояса (пояс к поясу), дальше так же растёт от каждой новой">✶<span class="t"> звезда</span></button><button id="bBi" title="Би-три-рамиды: треугольные бипирамиды (два тетраэдра основанием к основанию), в каждом ярусе на одну больше — 1, 2, 3…">⧫<span class="t"> бипирамиды</span></button></div>
+  <button id="bPhases" class="gz-hx" title="Четыре фазы на вершинах тетраэдра" aria-label="4 фазы" aria-haspopup="dialog" aria-controls="phaseViewer"><span>◇ 4 фазы</span></button>
   <div class="sl">
   <div class="srow pr"><button class="sar" data-for="sL" data-d="-1" title="Меньше (удержание — повтор)">◂</button><div class="scol"><input type="range" class="spd" id="sL" min="1" max="32" step="1" value="4" data-zerk-arrowed="1"><span class="slab">Слоёв <b id="vL">4</b></span></div><button class="sar" data-for="sL" data-d="1" title="Больше — стрелкой до 64 (удержание — повтор)">▸</button></div>
   <div class="srow pr"><button class="sar" data-for="sX" data-d="-1" title="Меньше (удержание — повтор)">◂</button><div class="scol"><input type="range" class="spd" id="sX" min="0" max="100" step="1" value="35" data-zerk-arrowed="1"><span class="slab">Раздвинуть <b id="vX">0</b></span></div><button class="sar" data-for="sX" data-d="1" title="Больше (удержание — повтор)">▸</button></div>
@@ -582,7 +590,11 @@
   <div id="strobe"></div>
   <div id="count"></div>
 </div>
+<dialog id="phaseViewer" aria-label="Четыре фазы в объёме">
+  <header><span>ПИРАМИДА · 4 ФАЗЫ</span><button class="gz-hx" id="phaseClose" title="Вернуться к прежней укладке (Esc)" aria-label="Вернуться к пирамиде" autofocus><span>× Назадъ</span></button></header>
+</dialog>
 <script>
+const phaseViewer = document.getElementById("phaseViewer");
 const KINO = /[?&]kino\b/.test(location.search);   /* v0.101: только пирамида, без кнопок и без записи в память — для карточек */
 if (KINO) { document.body.classList.add("kino"); try { Storage.prototype.setItem = function(){}; } catch (e) {} }
 const cv = document.getElementById("cv"), ov = document.getElementById("ov"), o2 = ov.getContext("2d");
@@ -992,6 +1004,7 @@ function trailEnd(){
 function trailUi(){ const b = document.getElementById("bTrail"); if (!b) return; b.classList.toggle("on", trail > 0); b.textContent = trail ? "≋" + trail : "≋"; }
 function setTrail(t){ trail = Math.max(0, Math.min(TRAIL_A.length - 1, t | 0)); tReset = true; trailUi(); try { localStorage.setItem("piramida_trail", trail); } catch (e) {} }
 function frame(now){
+  if (phaseViewer.open) { requestAnimationFrame(frame); return; }
   if (tween) { const k = Math.min(1, (now - tween.t0) / 450), e = k * k * (3 - 2 * k);
     yaw = tween.y0 + tween.dy * e; pitch = tween.p0 + (tween.p1 - tween.p0) * e; if (k >= 1) tween = null; }
   else if (spin && !ptrs.size) yaw += 0.004 * spd;
@@ -1394,7 +1407,7 @@ function shapeSoon(){ if (shapeQ) return; shapeQ = true; requestAnimationFrame((
 { const ro2 = new ResizeObserver(() => placeLabels()); document.querySelectorAll(".srow").forEach(el => ro2.observe(el)); }
 { const ro = new ResizeObserver(shapeSoon); document.querySelectorAll(".row, #strobe, #panel").forEach(el => ro.observe(el)); }
 shapeSoon();
-addEventListener("keydown", e => { if (e.code === "Escape" && zen) { setZen(false); return; }
+addEventListener("keydown", e => { if (phaseViewer.open || (e.target === $("bPhases") && e.code === "Space")) return; if (e.code === "Escape" && zen) { setZen(false); return; }
   if ((e.ctrlKey || e.metaKey) && e.code === "KeyZ") { undo(); e.preventDefault(); return; } if (e.code === "Space") { spin = !spin; tween = null; ui(); e.preventDefault(); } });
 if (gl) { try { glInit(); } catch (err) { console.error(err); gl = null; } }
 { let had = false; try { had = !!(localStorage.getItem("piramida_free") || localStorage.getItem("piramida_views")); } catch (e) {} if (!had) rowLayout(); }   /* v0.091: первый заход — кнопки рядом над скоростью */
@@ -1432,6 +1445,48 @@ $("bLink").onclick = async () => {
 { const m = location.hash.match(/^#s=([A-Za-z0-9_-]+)/); if (m) { try {
     const b = m[1].replace(/-/g, "+").replace(/_/g, "/"), json = decodeURIComponent(escape(atob(b + "===".slice((b.length + 3) % 4))));
     applyState(JSON.parse(json)); } catch (e) { console.warn("Пирамида: ссылка не прочиталась", e); } } }
+</script>
+<script>
+// Общий расчёт и рельеф с исследованием. Состояние укладки и ссылка #s= остаются отдельными.
+if (!KINO) {
+  const isPhases = () => /^#phases(?:[?]|$)/.test(location.hash);
+  let previous = isPhases() ? "" : location.hash, viewer, lastQuery = "";
+  function setHash(hash) {
+    try { history.replaceState(history.state, "", location.pathname + location.search + hash); } catch {}
+  }
+  function showPhases(query) {
+    if (!isPhases()) previous = location.hash;
+    if (!phaseViewer.open) phaseViewer.showModal();
+    if (viewer && !query) { setHash("#phases?" + lastQuery); return; }
+    const params = new URLSearchParams(query);
+    if (!params.has("form")) params.set("form","tetra");
+    params.set("embed","1");
+    viewer?.remove();
+    viewer = document.createElement("iframe");
+    viewer.title = "Рельеф исходника и четырёх фаз";
+    viewer.src = "../issledovanie/phase-relief/index.html?" + params;
+    phaseViewer.append(viewer);
+  }
+  $("bPhases").onclick = () => showPhases("");
+  $("phaseClose").onclick = () => phaseViewer.close();
+  phaseViewer.onclose = () => {
+    if (isPhases()) setHash(previous);
+    $("bPhases").focus({preventScroll:true});
+  };
+  addEventListener("message", e => {
+    if (!phaseViewer.open || !viewer || e.source !== viewer.contentWindow || e.origin !== location.origin) return;
+    if (e.data?.type === "phase-relief" && typeof e.data.params === "string") {
+      lastQuery = new URLSearchParams(e.data.params).toString();
+      setHash("#phases?" + lastQuery);
+    }
+  });
+  function followHash() {
+    if (isPhases()) showPhases(location.hash.split("?")[1]);
+    else if (phaseViewer.open) phaseViewer.close();
+  }
+  addEventListener("hashchange", followHash);
+  followHash();
+}
 </script>
 <script src="../_js/hub-link.js?v=6"></script>
 <script src="../_js/recorder.js?v=099"></script>

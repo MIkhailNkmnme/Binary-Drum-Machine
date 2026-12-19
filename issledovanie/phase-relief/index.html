@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Четыре фазы в объёме · Зеркалиус</title>
+<meta name="description" content="Рельеф исходного поля, бирамида, общая вершина и тетраэдр. Сравнение единиц и истории клеток на кадрах 134, 970 и 3557.">
+<meta property="og:image" content="https://1001100.online/issledovanie/phase-relief/preview.png">
+<link rel="stylesheet" href="../../_js/grozd.css">
+<link rel="stylesheet" href="relief.css?v=1">
+<script>if(window.parent!==window && new URLSearchParams(location.search).has('embed'))document.documentElement.classList.add('embedded')</script>
+<script defer src="data.js?v=1"></script>
+<script defer src="relief.js?v=1"></script>
+<script defer src="../../_js/hub-button-text.js"></script>
+</head>
+<body>
+<main>
+<nav class="paper"><a href="../Zerkalius-issledovanie.html#recent">← Исследования</a><span>ЗЕРКАЛИУС &nbsp; / &nbsp; 19.12.2026</span></nav>
+<header class="paper">
+<h1>Четыре фазы в объёме</h1>
+<p>У трёх фаз кадра 134 одинаковая сумма уровней. В первой видны 245 единиц, во второй всего 3, в третьей 243. Поднимем каждую клетку на высоту её счётчика и посмотрим, что скрывают нули.</p>
+</header>
+<section id="z-four-views" aria-label="Объёмная модель">
+<div class="scene">
+  <div class="readout"><span id="scene-title"></span><span data-max></span></div>
+  <canvas role="img" aria-label="Рельеф фаз"></canvas>
+  <div data-info></div>
+</div>
+<aside>
+  <label class="choice">Построение и кадр
+    <select data-k="frame"><option value="134">134 · Целый ромб</option><option value="970">970 · Квадрат</option><option value="3557">3557 · Обычный маятник</option></select>
+  </label>
+  <div class="buttons" role="group" aria-label="Форма">
+    <button data-form="original" title="Объёмный исходник"><span>Исходник</span></button>
+    <button data-form="bi" title="Бирамида из четырёх ромбов"><span>Бирамида</span></button>
+    <button data-form="tips" title="Четыре ромба с общей верхней вершиной"><span>Вершинами</span></button>
+    <button data-form="tetra" title="По одной фазе в каждой вершине тетраэдра"><span>Тетраэдр</span></button>
+  </div>
+  <div class="buttons" data-sets role="group" aria-label="Слои">
+    <button data-layer="xor" title="Четыре XOR-фазы"><span>XOR</span></button>
+    <button data-layer="centres" title="Четыре слоя центров пятой фазы"><span>V · Центры</span></button>
+  </div>
+  <label class="choice">Высота
+    <select data-k="measure"><option value="cell">Уровень клетки</option><option value="row">Число единиц в строке</option></select>
+  </label>
+  <label>Рельеф <output data-amplitude></output><input type="range" min="0" max="180" step="5" data-k="amplitude"></label>
+  <label>Наклон <output data-angle></output><input type="range" min="-88" max="90" step="1" data-k="angle"></label>
+  <div class="buttons" role="group" aria-label="Поворот">
+    <button data-turn="-1" title="Повернуть влево на 90°"><span>↶ 90°</span></button>
+    <button data-turn="1" title="Повернуть вправо на 90°"><span>90° ↷</span></button>
+  </div>
+  <div class="legend"><i></i>1 · цвет уровня <i></i>0 · серый</div>
+  <a id="other-view" href="../../oktaedr/Zerkalius-piramida.html#phases">Открыть в «Пирамиде» ↗</a>
+</aside>
+<div class="values">
+  <table aria-label="Состав текущего поля" aria-live="polite">
+    <thead><tr><th>Слой</th><th>Единиц</th><th>Нулей</th><th>Пустых</th><th>Сумма уровней</th></tr></thead>
+    <tbody data-stats></tbody>
+  </table>
+</div>
+</section>
+<article class="paper">
+<h2>Почему во второй фазе остались три точки</h2>
+<p>На кадре 134 в XOR II есть 3 клетки уровня 17 и 243 клетки уровня 50. У остальных заполненных клеток уровень 0. Нечётный уровень даёт 1, чётный даёт 0. Поэтому треугольный узор из 243 клеток исчезает при показе одних единиц. В объёме он виден серым.</p>
+<p class="equation">3 × 17 + 243 × 50 = <b>12 201</b></p>
+<p>Сумма уровней у XOR I и XOR III тоже равна 12 201, а у XOR IV она составляет 12 441. Это совпадение для трёх фаз одного кадра. На кадре 970 все четыре суммы различны.</p>
+<h2>Две высоты</h2>
+<p><b>Уровень клетки.</b> В исходнике и центрах V счётчик растёт на единицу, когда в клетку приходит 1. Если два родителя одновременно дают 1 и 1, их XOR равен 0 и прибавки нет. В XOR-фазе уровень равен числу переключений результата XOR четырёх соседей с начала движения. До первого шага результат равен 0.</p>
+<p><b>Число единиц в строке.</b> У всех заполненных клеток строки одна высота, равная числу её текущих единиц. В исходнике берётся горизонтальная строка поля, в каждой фазе своя диагональ <code>u + v</code>. Положение регулятора «Рельеф» меняет только масштаб показа. Таблица всегда даёт исходные счётчики.</p>
+<h2>Как сложены ромбы</h2>
+<p>В «Бирамиде» каждый ромб согнут по среднему ряду. Его верх и низ занимают две соседние грани октаэдра. Средний ряд учитывается один раз. Если выбрать «Вершинами», все четыре верхние вершины останутся в одной точке, а нижние разойдутся. В «Тетраэдре» центры четырёх сеток лежат в его вершинах. Сетки параллельны, чтобы сравнивать рельефы в одном ракурсе.</p>
+<details>
+<summary>Координаты, пустоты и обратная сборка</summary>
+<p>Отсчёт идёт от нуля. На кадрах 134 и 970 обе оси исходника идут от 0 до 130, центр (65, 65). У кадра 3557 ось X идёт от 0 до 254, Y от 0 до 126, центр (127, 63). Значение −1 обозначает пустоту, 0 обозначает заполненную клетку без попаданий.</p>
+<p>Для радиусов R = 67 и 127 берём диагональные индексы i, j от 0 до R, центр каждой оси R/2. Координаты центра креста равны <code>x = cx + i − j</code>, <code>y = cy + i + j − R</code>. Четыре комбинации чётностей выделяют четыре сетки со стороной s = (R + 1)/2. Номер фазы равен 1 + ((i − s + 1) mod 2) + 2 · ((j − s + 1) mod 2). Внутри каждой сетки u = ⌊i/2⌋ и v = ⌊j/2⌋ идут от 0 до s − 1, центр каждой оси (s − 1)/2. Это 33/2 и 63/2 соответственно. При обходе вокруг общей вершины порядок фаз I, II, IV, III.</p>
+<p>Для восстановления нужны и XOR, и центры V, и маска заполнения. Четыре слоя XOR сами по себе не задают всю историю. Сборщик сверяет восстановленные биты и пустоты по координатам для каждого кадра. Число расхождений должно быть равно нулю.</p>
+</details>
+<footer><a href="../square-xor-period/">Период и цвета единиц</a><a href="../romb-down-256/five-phases/">Пятая фаза</a><a href="build.cjs" download>Исходник расчёта</a><a href="data.js" download>Данные кадров</a></footer>
+</article>
+</main>
+</body>
+</html>
