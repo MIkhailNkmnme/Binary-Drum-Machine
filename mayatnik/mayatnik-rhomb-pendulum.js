@@ -20420,6 +20420,34 @@
           if (height!==raster.height) raster={width,height,pixels:new Uint32Array(width*height)};
           assemblePlayer=compose;
         },
+        phaseFilmUrl(at,step,assembly) {
+          const settings={...playerSettings(Number(size.value)),step,allowReducedZoom:true,
+            fixedExactZoom:false,plainReducedZoom:false,halfPhaseLayout:"free",phaseEditing:false,
+            phaseTree:true,phaseDefault:true,treeLevels:15,phaseHistory:{enabled:true,back:2},
+            freePhasePositions:null,freePhaseLevels:null,showAssemblyOnly:false};
+          if(sideLayoutMode()){
+            // The phase editor stores four slots per frame, even for a pair.
+            const slots=points.map(p=>p.slice());
+            while(slots.length<4)slots.push([0,0]);
+            if(playerMode==="sides" && assembly) {
+              slots[1][1]=assembly.shift;
+              if(assembly.order.join("")!=="3124"){
+                // Each of the two source diamonds owns an upper and lower piece.
+                // Only the upper piece owns the middle row.
+                const split=Array.from({length:40},()=>[0,0,0,2]);
+                assembly.order.forEach((piece,slot)=>{
+                  const index=(piece-1)%2+(piece>2?20:0);
+                  const flip=Number((piece>2)!==!!(slot%2))*2;
+                  split[index]=[0,slot<2?0:assembly.shift,flip,2];
+                });
+                settings.freeSidePositions=split;
+              }else settings.freeSidePositions=slots;
+            }else settings.freeSidePositions=slots;
+            settings.freeSideAuto=false;
+            settings.showSideSource=false;
+          }
+          return sceneUrl({...scene,settings,frame:at,lap:0,phase:{factor:2,page:1}});
+        },
         get calculatedFrame() { return frame; },
         // Unmixed layers for the constructor. Keep both inputs at a crossing
         // so moving a diamond reveals the original cells under it.

@@ -2821,7 +2821,7 @@ function showLayout(){
 function paint(preview=false){
   if(!guide.hidden)guideSize();
   if(vertical?.active)return;
-  $("verticalOpen").disabled=$("layoutOpen").disabled=busy||!field;
+  $("openPhaseFilm").disabled=$("verticalOpen").disabled=$("layoutOpen").disabled=busy||!field;
   if(layoutEditor?.active){layoutEditor.refresh();return}
   checkpointUI?.queueAuto();
   updateStepTargets();
@@ -2841,7 +2841,7 @@ function lock(value){
   bottomTransport?.sync();
   $("assemblyEdit").inert=value;
   modeButtons.forEach(b=>b.disabled=value);
-  $("verticalOpen").disabled=$("layoutOpen").disabled=busy||!field;
+  $("openPhaseFilm").disabled=$("verticalOpen").disabled=$("layoutOpen").disabled=busy||!field;
   if($("layoutToggle"))$("layoutToggle").disabled=busy;
   schemeButton.disabled=bitsButton.disabled=edgesButton.disabled=cellGridButton.disabled=value;
   $("paletteBar").inert=value;
@@ -2979,7 +2979,7 @@ function configure(at){
   sourceCache=null;field=rawField=null;chain=[];selection=[];
   board=null;
   pictures.classList.add("changingModel");
-  $("verticalOpen").disabled=$("layoutOpen").disabled=true;
+  $("openPhaseFilm").disabled=$("verticalOpen").disabled=$("layoutOpen").disabled=true;
   if(film)film.previous=null;
   clearFilm();
   cx=cy=.5;sideFocus=null;setMode("1");
@@ -3972,6 +3972,14 @@ function bind(){
     if(layer){e.preventDefault();enlargeScheme(layer.dataset.phase)}
   });
   $("layoutOpen").onclick=openLayout;
+  $("openPhaseFilm").onclick=()=>{
+    if(!field||busy)return;
+    try {
+      stop();
+      const link=engine.phaseFilmUrl(current,step,sidesMode()?assembly.snapshot():null);
+      window.open(link,"_blank","noopener");
+    } catch(e) {message(e)}
+  };
   bindStage();
   bindFilm();
   bindSampling();
@@ -4401,6 +4409,6 @@ host.onload=async()=>{
   }catch(e){message(e)}
 };
 if(window.ZKOffline)host.srcdoc=window.ZKOffline.engine;
-else host.src="/mayatnik/romb-2.html?wallpaper=1093&v=579";
+else host.src="/mayatnik/romb-2.html?wallpaper=1093&v=712";
 document.body.append(host);
 })();

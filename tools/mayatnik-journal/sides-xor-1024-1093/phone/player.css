@@ -1344,3 +1344,5 @@ html:has(#verticalFilm[open]){overflow:hidden}
 #pictures.customLayout #layoutOutput:active{cursor:grabbing}
 #pictures.previewInverted #layoutOutput{filter:invert(1)}
 #pictures.customLayout #progress{z-index:2}
+
+#studio #openPhaseFilm{min-height:32px;color:var(--ice);padding:3px 10px;line-height:1.2;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%)}
