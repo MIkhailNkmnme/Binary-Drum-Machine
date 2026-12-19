@@ -537,14 +537,16 @@
           <output role="status" aria-live="polite"></output>
         </form>
         <div class="level-tools">
-          <div class="level-palettes" role="group" aria-label="Палитра единиц"><b class="level-one-label">1</b></div>
-          <div class="level-zeros" role="group" aria-label="Цвет всех нулей">
-            <b class="level-zero-label">0</b>
-            <input type="color" class="level-zero-color" aria-label="Один цвет для всех нулей" title="Один цвет для всех нулей">
+          <div class="level-groups">
+            <section class="level-zeros" aria-label="Палитра нулей">
+              <b>0 · Нули</b>
+              <input type="color" class="level-zero-color" aria-label="Один цвет для всех нулей" title="Один цвет для всех нулей">
+              <label class="level-brightness" hidden>Яркость
+                <input type="range" min="1" max="99" step="1" aria-label="Яркость нуля в процентах от единицы"><span></span>
+              </label>
+            </section>
+            <section class="level-palettes" aria-label="Палитра единиц"><b>1 · Единицы</b></section>
           </div>
-          <label class="level-brightness" hidden>Яркость 0
-            <input type="range" min="1" max="99" step="1" aria-label="Яркость нуля в процентах от единицы"><span></span>
-          </label>
           <form class="level-filter">
             <span>Уровни</span>
             <input type="number" min="0" max="4294967295" placeholder="От" aria-label="От уровня включительно">
@@ -560,7 +562,7 @@
       css.textContent+=`
         #romb-simple-ink [hidden]{display:none!important}
         #romb-level-table{position:fixed;inset:calc(78px + env(safe-area-inset-top,0px)) 8px auto auto;margin:0;padding:3px;z-index:100;
-          box-sizing:border-box;width:min(472px,calc(100vw - 16px));max-height:calc(100dvh - 84px - env(safe-area-inset-top,0px));color:#d6efff;
+          box-sizing:border-box;max-height:calc(100dvh - 84px - env(safe-area-inset-top,0px));color:#d6efff;
           background:#0c1923;border:1px solid #476773;font:13px/1.35 system-ui,sans-serif;box-shadow:0 8px 28px #0008}
         #romb-level-table[open]{display:flex;flex-direction:column;gap:2px}
         .romb-zen:not(.romb-zen-controls) #romb-level-table[open]{display:none}
@@ -576,8 +578,8 @@
         #romb-level-table :is(th[rowspan],td:nth-child(-n+4)){position:sticky;z-index:1;background:#102330;text-align:center}
         #romb-level-table :is(th[rowspan],td):nth-child(1){left:0;width:36px;min-width:36px}
         #romb-level-table :is(th[rowspan],td):nth-child(2){left:36px;width:36px;min-width:36px}
-        #romb-level-table :is(th[rowspan],td):nth-child(3){left:72px;width:36px;min-width:36px}
-        #romb-level-table :is(th[rowspan],td):nth-child(4){left:108px;width:30px;min-width:30px}
+        #romb-level-table :is(th[rowspan],td):nth-child(3){left:72px;width:44px;min-width:44px}
+        #romb-level-table :is(th[rowspan],td):nth-child(4){left:116px;width:30px;min-width:30px}
         #romb-level-table th[colspan]{border-left:1px solid #486775}
         #romb-level-table :is(th,td).zero{color:#76cfef;border-left:1px solid #385866}
         #romb-level-table :is(th,td).one{color:#ffcf7d}
@@ -588,39 +590,55 @@
         @media(pointer:coarse){
           #romb-level-table input{width:18px;height:18px}
         }
-        #romb-level-table button{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:0;margin:0;padding:0;
-          border:0;color:#bceef6;background:#203c49;font:inherit;cursor:pointer;clip-path:polygon(3px 0,calc(100% - 3px) 0,100% 50%,calc(100% - 3px) 100%,3px 100%,0 50%)}
-        #romb-level-table .level-close{width:17px;height:15px;font-size:15px;line-height:15px}
-        #romb-level-table .level-auto{height:21px}
+        #romb-level-table{--edge:#91e7ef;container-type:inline-size;width:min(540px,calc(100vw - 16px))}
+        #romb-level-table button{
+          --tip:12px;--line:1px;isolation:isolate;position:relative;display:block;box-sizing:border-box;
+          width:120px;height:24px;flex:none;margin:0;padding:0 var(--tip);overflow:hidden;text-overflow:ellipsis;
+          white-space:nowrap;border:0;color:#dfe6f5;background:#465460;font:12px/24px "Zerk Teletype",monospace;
+          cursor:pointer;clip-path:polygon(var(--tip) 0,calc(100% - var(--tip)) 0,100% 50%,calc(100% - var(--tip)) 100%,var(--tip) 100%,0 50%)}
+        #romb-level-table button::before{content:"";position:absolute;z-index:-1;inset:var(--line);clip-path:inherit;
+          background:radial-gradient(ellipse at 50% 50%,#10151e 0%,#17202c 42%,#344351 100%)}
+        #romb-level-table button:is(:hover,:focus-visible){background:var(--edge);color:white}
+        #romb-level-table button[aria-pressed=true]{--line:2px;background:var(--edge);color:white}
+        #romb-level-table button:active{--line:2px;background:white}
+        #romb-level-table :is(.level-close,.level-saved button:last-child){--tip:6px;width:28px;font-size:15px}
+        #romb-level-table .level-auto{--tip:4px;width:40px}
         #romb-level-table .level-range{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:2px 0;color:#a7ccda;font-size:12px}
         #romb-level-table .level-range label{display:flex;align-items:center;gap:4px}
         #romb-level-table .level-range input{width:7ch;min-width:68px;height:24px;background:#081820;color:#fff;border:1px solid #416675;text-align:center;cursor:text;font:inherit}
         #romb-level-table .level-range input::placeholder{color:#aed2db}
-        #romb-level-table .level-range button{width:76px;height:24px}
         #romb-level-table .level-range output{color:#8de6e3}
-        #romb-level-table .level-range .level-save{width:auto;padding:0 8px;margin-left:auto}
-        #romb-level-table .level-five{width:90px;height:22px}
-        #romb-level-table :is(.level-tools,.level-range){flex:none}
-        #romb-level-table .level-tools{display:grid;gap:3px;margin:0 0 3px}
-        #romb-level-table .level-tools :is(form,div){margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:3px;font-size:12px}
-        #romb-level-table .level-tools button{height:24px;width:auto;padding:0 8px}
-        #romb-level-table .level-tools :is(.level-palettes,.level-zeros) button{flex:1 0 auto;padding:0 6px}
-        #romb-level-table .level-zero-label{color:#76cfef}
-        #romb-level-table .level-one-label{color:#ffcf7d}
-        #romb-level-table .level-tools b{width:16px;text-align:center}
-        #romb-level-table .level-zero-color{height:22px;width:28px;margin:0}
-        #romb-level-table .level-brightness:not([hidden]){display:flex;align-items:center;gap:6px;font-size:12px;color:#8de6e3}
+        #romb-level-table .level-save{margin-left:auto}
+        #romb-level-table .level-tools{display:grid;gap:4px;flex:none;max-height:55dvh;overflow:auto;scrollbar-width:thin}
+        #romb-level-table .level-tools :is(form,.level-saved){margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px}
+        #romb-level-table .level-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
+        #romb-level-table .level-groups section{display:grid;grid-template-columns:repeat(2,120px);align-content:start;
+          justify-content:center;gap:2px 6px;position:relative;padding:2px 2px 6px;background:#0e1116;
+          border-block:1px solid var(--edge);clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px)}
+        #romb-level-table .level-zeros{--edge:#76cfef}
+        #romb-level-table .level-palettes{--edge:#ffcf7d}
+        #romb-level-table .level-groups b{grid-column:1/-1;text-align:center;font:12px/24px "Zerk Teletype",monospace;color:var(--edge)}
+        #romb-level-table .level-zero-color{position:absolute;top:4px;right:10px;height:20px;width:28px;margin:0}
+        #romb-level-table .level-brightness:not([hidden]){order:2;grid-column:1/-1;display:flex;align-items:center;gap:4px;font-size:12px;color:#8de6e3}
+        #romb-level-table [data-zero-palette]:is([data-zero-palette=solid],[data-zero-palette=linked]){order:1}
+        @container (max-width:505px) {
+          #romb-level-table .level-groups section{grid-template-columns:120px}
+          #romb-level-table .level-brightness:not([hidden]){flex-wrap:wrap;justify-content:center}
+          #romb-level-table .level-brightness input{min-width:70px}
+          #romb-level-table .level-zero-color{right:5px;width:18px}
+          #romb-level-table .level-filter span{display:none}
+        }
         #romb-level-table .level-brightness input{width:100px;flex:1;height:20px;accent-color:#62d4df;
           background:linear-gradient(#45828a,#45828a) center / 100% 2px no-repeat!important}
         #romb-level-table .level-brightness span{width:4ch;text-align:right}
         #romb-level-table .level-swatches{display:flex;gap:2px}
         #romb-level-table .level-swatches input{width:15px;flex:1}
         #romb-level-table .level-swatches input:disabled{opacity:1;cursor:default}
-        #romb-level-table :is([data-palette],[data-zero-palette]){border-bottom:3px solid transparent;border-image:var(--swatches) 1}
-        #romb-level-table button[aria-pressed=true]{background:#17465a;box-shadow:inset 0 0 0 2px #72e6eb;color:#fff}
+        #romb-level-table button[style*="--swatches"]::after{content:"";position:absolute;bottom:3px;left:16px;right:16px;
+          height:2px;background:var(--swatches);pointer-events:none}
         #romb-level-table .level-filter input{display:inline-block;font:inherit;margin:0;width:62px;height:24px;background:#081820;border:1px solid #416675;color:#fff;cursor:text;text-align:center}
         #romb-level-table .level-filter input::placeholder{color:#aed2db}
-        #romb-level-table .level-saved:empty{display:none}
+        #romb-level-table .level-tools .level-saved:empty{display:none}
         #romb-level-table .level-saved{max-height:54px;overflow:auto}
         #romb-level-table .level-saved span{display:flex}
         #romb-level-table .level-saved button:last-child{color:#ffae94}
@@ -628,8 +646,6 @@
         #romb-level-table .level-on{accent-color:#52e7c9}
         #romb-level-table .level-wait{color:#97dcd9}
         #romb-level-table .level-wait:empty{display:none}
-        #romb-level-table button:is(:hover,:focus-visible){background:#326177;color:white}
-        #romb-level-table button:active{background:#498290}
       `;
       const handle=table.querySelector('.level-head');
       let drag=null, popup=null;

@@ -24,6 +24,10 @@ require("./browser.cjs")(async({page,errors,settle})=>{
   if (fallback) await page.evaluate(()=>window.open=()=>null);
   const target=fallback ? (await open(),page) : (await Promise.all([page.waitForEvent("popup"),open()]))[0];
   const table=target.locator("#romb-level-table"), quantity=table.locator(".level-range input");
+  assert.equal(await table.locator(".level-zeros [data-zero-palette]").count(),8);
+  assert.equal(await table.locator(".level-palettes [data-palette]").count(),6);
+  assert.ok(await table.locator(".level-groups button").evaluateAll(buttons=>
+    buttons.every(b=>b.offsetWidth===120 && b.offsetHeight===24 && b.scrollWidth<=b.clientWidth)));
   const at=async n=>{
     await table.locator(".level-head").getByText(kind+" "+n,{exact:true}).waitFor({timeout:6000});
     await settle();
