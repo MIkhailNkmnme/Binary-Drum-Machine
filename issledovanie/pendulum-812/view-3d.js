@@ -485,13 +485,21 @@ function draw(){
  const s=Math.sin(yaw),c=Math.cos(yaw),a=Math.sin(tilt),b=Math.cos(tilt);
  const r=[c,0,-s],u=[-a*s,b,-a*c],z=[s*b,a,c*b];
  const unit=scaleY*lift/100,offset=flat()?b*unit*(topLevel-bottomLevel)/2:mode==='tips'?-b*.1:mode==='tetra'?b*(faceMaps.length ? .07 : .19):0;
- const pad=ch<355?10:cw<640&&ch>420?160:60;
+ // Reserve the actual controls and legend in portrait. Keep picking, labels
+ // and both renderers on the same projection after a rotation.
+ const mobile=cw<=820&&innerHeight>510&&innerHeight>innerWidth;
+ const panel=e=>e.offsetTop+e.offsetHeight;
+ const above=mobile?Math.max(panel(document.querySelector('.info')),panel(document.querySelector('.meta')))+6:0;
+ const legend=document.querySelector('.legend');
+ const below=mobile?(legend.offsetHeight?ch-legend.offsetTop+5:8):0;
+ const pad=mobile?Math.min(ch-50,above+below):ch<355?10:60;
  let k=Math.min(w/(2.12*extent),(h-pad*q)/(2.05*extent));
  if(flat()){
    const w0=spanX,d=spanY;
    k=Math.min(.92*w/(2*(Math.abs(c)*w0+Math.abs(s)*d)),Math.max(60*q,h-pad*q)/(2.04*Math.abs(a)*(Math.abs(s)*w0+d*Math.abs(c))+Math.abs(b)*unit*(topLevel+bottomLevel)+.02));
  }
- const camera={w,h,k:Math.max(Number.EPSILON,k)*zoom,r,u,z,offset,unit};
+ const scale=Math.max(Number.EPSILON,k)*zoom;
+ const camera={w,h,k:scale,r,u,z,offset:offset+(above-below)*q/(2*scale),unit};
  drawFaces(camera,q);renderer.draw(camera);redraw=false;pendingPick=null;
 }
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value))}
@@ -500,6 +508,7 @@ function sync(){
  for(const b of all('[data-layer]'))b.setAttribute('aria-pressed',String(b.dataset.layer===layer));
  $('placement').hidden=mode!=='tetra';
  for(const b of all('[data-placement]'))b.setAttribute('aria-pressed',String(b.dataset.placement===placement));
+ $('mode-title').textContent=forms[mode];
  $('phase').hidden=flat();pressed('spin',spin);pressed('zero',zero);pressed('loop',loop);
  const key=directions[direction], next=directions[(direction+1)%3];
  $('direction').dataset.direction=key[0];

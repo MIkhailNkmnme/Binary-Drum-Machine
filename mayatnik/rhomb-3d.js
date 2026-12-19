@@ -78,7 +78,7 @@
       ready(){close.remove();viewer.focus()},
       close(){dialog.close()}
     };
-    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=720";
+    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=722";
     dialog.addEventListener("close",()=>{
       dialog.remove();
       delete viewer.rhombView;

@@ -110,6 +110,20 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 @media(max-width:713px){nav.live button{grid-column:span 3}}
 #source{display:block;pointer-events:auto;max-width:calc(100vw - 126px);margin:0 0 6px;color:var(--mint);cursor:pointer}
 @media(max-width:520px),(max-height:510px){#source{height:26px;font-size:11px;padding:0 2px}}
+@media(max-width:670px) and (min-height:511px){
+ .info{max-width:calc(100vw - 110px)}
+ #phase{gap:2px}
+ #frame,#lift-value{font-size:16px}
+ #frame{width:max(41px,var(--frame-width,48px))}
+ #lift-value{width:60px}
+}
+@media(max-height:650px) and (max-width:480px) and (min-height:511px){
+ .info,.meta{top:6px}
+ #size,.legend{display:none}
+ #source{margin-bottom:2px}
+ #mode-title{font-size:15px;margin:1px 0}
+ #phase,#placement{margin-top:3px}
+}
 </style>
 </head>
 <body>
