@@ -78,7 +78,7 @@
       ready(){close.remove();viewer.focus()},
       close(){dialog.close()}
     };
-    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=747";
+    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=748";
     dialog.addEventListener("close",()=>{
       dialog.remove();
       delete viewer.rhombView;
@@ -93,9 +93,10 @@
   }
   // The parent owns the clock and the field. Only the renderer lives in the
   // frame, isolated from the main page's styles and pointer handlers.
-  function mount({stage,buttons,read,transport,openViewer,report}) {
+  function mount({stage,buttons,read,transport,openViewer,report,growth}) {
     let panel,viewer,refresh;
-    let requested=new URLSearchParams(location.search).get("view3d")==="1";
+    const view=new URLSearchParams(location.search).get("view3d");
+    let requested=view==="1"||view==="xor";
     function state(active){
       const label=active?"2D":"3D";
       stage.toggleAttribute("data-live-3d",active);
@@ -110,11 +111,13 @@
     function close(){
       if(!panel)return;
       refresh=null;
+      growth(0);
       panel.remove();
       panel=viewer=null;
       state(false);
     }
     function toggle(folded){
+      const startRows=requested&&view==="xor";
       requested=false;
       if(panel){close();return}
       const data=read(folded);
@@ -124,7 +127,7 @@
       const frame=viewer=document.createElement("iframe");
       frame.title="Маятник · рабочее поле 3D";
       frame.rhombView={
-        inline:true,first:0,last:Math.max(1,data.at),...data,
+        inline:true,startRows,first:0,last:Math.max(1,data.at),...data,
         get frame(){return this.at},
         read(){return this.field},
         seek(){return this.at},
@@ -134,7 +137,7 @@
           state(true);
           update();
         },
-        transport,close,
+        transport,close,growth,
         openViewer(){openViewer(buttons[0])}
       };
       frame.onload=()=>{
@@ -142,7 +145,7 @@
           close();report("Не удалось открыть поле 3D. Обновите страницу.");
         }
       };
-      frame.src="../issledovanie/pendulum-812/3d.html?from=romb&inline=1&v=747";
+      frame.src="../issledovanie/pendulum-812/3d.html?from=romb&inline=1&v=748";
       panel.append(frame);
       stage.append(panel);
       const rect=stage.getBoundingClientRect();

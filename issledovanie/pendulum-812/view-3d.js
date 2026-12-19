@@ -29,6 +29,8 @@ let mode=live?(live.fold?'fold':'field'):Object.hasOwn(forms,prefs.mode)?prefs.m
   zero=prefs.zero!=='0',loop=extended?standalone&&prefs.loop==='1':prefs.loop!=='0',playing=false,spin=false,zoom=1,yaw,tilt,
   lift=num(prefs.lift,100,0,Number.MAX_SAFE_INTEGER),target=live?live.at:Math.round(num(prefs.frame,last,first,standalone&&source!=='rows'?MayatnikEdgeFlow.MAX_FRAME:last)),scene=null;
 const pattern=()=>mode==='sierpinski';
+let growth=null,priorZero;
+const growingFaces=()=>pattern()&&!!growth;
 if(inline){
  mode=Object.hasOwn(forms,prefs.mode)&&prefs.mode!=='fold'?prefs.mode:'sierpinski';
  layer=['centres','xor'].includes(prefs.layer)?prefs.layer:'all';
@@ -95,16 +97,12 @@ if(inline){
  $('back').setAttribute('aria-label',$('back').title);
  $('examples').hidden=false;
  $('examples').onclick=bridge.openViewer;
- forms.sierpinski='4 грани';
- const four=document.querySelector('[data-mode=sierpinski]');
- four.firstElementChild.textContent=forms.sierpinski;
- four.title='Целый Маятник на каждой из четырёх граней';
+ document.querySelector('[data-mode=sierpinski]').title='Серпинский · целый Маятник на четырёх гранях или построчный XOR из одной вершины';
  document.querySelector('[data-layer=xor]').title='XOR четырёх соседей текущего кадра';
- for(const name of ['sierpinski','field','bi','tips','tetra']){
-   $('form-picker').add(new Option(forms[name],name));
- }
- $('form-picker').hidden=false;
- $('form-picker').onchange=e=>document.querySelector('[data-mode="'+e.target.value+'"]').click();
+ $('growth').hidden=false;
+ $('growth').onclick=()=>setGrowth(!growth);
+ $('row-count').onchange=()=>setGrowth(true);
+ $('seed').onclick=()=>bridge.growth(growth.rows.length);
  document.querySelector('.tools').append($('pan'));
 }
 if(standalone){
@@ -488,7 +486,35 @@ function frameXor({W,H,val}){
  }
  return {W,H,val:bits};
 }
+function setGrowth(active){
+ if(active){
+   const field=$('row-count');
+   const rows=field.valueAsNumber;
+   if(!Number.isInteger(rows)||rows<4||rows>256){
+     field.value=growth?growth.n+1:64;return;
+   }
+   if(!growth){priorZero=zero;zero=true}
+   growth=tetraRows(rows);
+   for(const row of growth.rows)for(const cell of row){
+     cell.point=[0,1,2].map(axis=>cell.weights.reduce((s,w,i)=>s+w*vertices[i][axis],0)/growth.n);
+   }
+ }else{
+   growth=null;zero=priorZero;
+ }
+ bridge.growth(growth?.rows.length??0);
+ scene=null;pendingPick=null;sync();schedule();
+}
 function update(){
+ if(growingFaces()){
+   scene=growth;
+   faceMaps=triangleFaces;extent=.64;scaleY=0;
+   const count=growth.n+1;
+   const part=target<=count?'Грани I–III · '+target+' / '+count:'Основание · '+(target-count)+' / '+(growth.rows.length-count);
+   $('dims').textContent=part+' · Кадр '+target+' / '+growth.rows.length;
+   $('live-faces').hidden=false;
+   $('hint').hidden=true;redraw=true;
+   return;
+ }
  scene=activeModel().read(pattern()?'field':mode,layer);
  if(inline&&layer==='xor'&&!flat()&&!pattern())scene=frameXor(scene);
  if(live&&!flat()&&!pattern())scene=liveGrid({...scene},layer);
@@ -661,6 +687,59 @@ function drawLiveFaces(project,z,w,h,cw,ch){
  ctx.putImageData(faceImage,0,0);
  if(pendingPick)describe(hit,face);
 }
+function drawGrowth(project,z,w,h,cw,ch,k){
+ const surface=$('live-faces'),ctx=surface.getContext('2d');
+ if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
+ ctx.setTransform(w/cw,0,0,h/ch,0,0);
+ ctx.clearRect(0,0,cw,ch);
+ const alpha=1-transparency/100,step=k*cw/w/growth.n;
+ const faces=triangleFaces.map(({normal,points},i)=>({
+   i,facing:dot(normal,z),xy:points.map(project),missing:faceOrder[i][3],
+   color:facetNodes[i].getAttribute('color'),groups:[[],[],[],[]]
+ })).sort((a,b)=>b.facing-a.facing);
+ // Each seam node is rendered once, on the most visible incident face.
+ for(let r=0;r<target;r++)for(const cell of growth.rows[r]){
+   if(!cell.bit&&!zero)continue;
+   const side=faces.find(f=>cell.weights[f.missing]===0);
+   side.groups[cell.bit+(r===target-1?2:0)].push(cell);
+ }
+ let hit=null;
+ for(const {i,xy,color,facing,groups} of faces.reverse()){
+   const g=facetNodes[i];
+   g.style.display='none';
+   ctx.beginPath();
+   xy.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));
+   ctx.closePath();
+   ctx.globalAlpha=alpha;ctx.fillStyle='#102333';ctx.fill();
+   ctx.globalAlpha=facing>0?.68:.26;ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();
+   ctx.globalAlpha=alpha;
+   groups.forEach((cells,group)=>{
+     const size=Math.max(.65,step*(group>=2?.44:.34));
+     ctx.fillStyle=['#526275',color,'#9eafbf','#fff5a6'][group];
+     ctx.beginPath();
+     for(const cell of cells){
+       const [x,y]=project(cell.point);
+       if(x<-size||x>cw+size||y<-size||y>ch+size)continue;
+       ctx.moveTo(x+size,y);ctx.arc(x,y,size,0,Math.PI*2);
+       if(pendingPick&&alpha&&Math.hypot(x-pendingPick.left,y-pendingPick.top)<=Math.max(4,size))hit=cell;
+     }
+     ctx.fill();
+   });
+ }
+ if(target===1){
+   const [x,y]=project(vertices[0]);
+   ctx.fillStyle='#fff5a6';ctx.font='bold 16px monospace';
+   ctx.fillText('1',x+Math.max(7,step/2),y+5);
+ }
+ ctx.globalAlpha=1;
+ if(pendingPick&&hit){
+   const tip=$('hint');
+   tip.textContent='A B C D · '+hit.weights.join(' ')+'\nБит '+hit.bit;
+   tip.hidden=false;
+   tip.style.left=clamp(pendingPick.left+10,3,cw-tip.offsetWidth-3)+'px';
+   tip.style.top=clamp(pendingPick.top-48,3,ch-tip.offsetHeight-3)+'px';
+ }
+}
 function drawFaces({w,h,k,r,u,z,offset,shiftX},cw,ch){
  const svg=$('facets');
  if(!faceMaps.length){svg.setAttribute('hidden','');return}
@@ -669,7 +748,8 @@ function drawFaces({w,h,k,r,u,z,offset,shiftX},cw,ch){
  svg.setAttribute('viewBox','0 0 '+cw+' '+ch);
  const project=p=>[(w/2+shiftX+dot(p,r)*k)*cw/w,(h/2-(dot(p,u)-offset)*k)*ch/h];
  if(pattern()){
-   if(inline)drawLiveFaces(project,z,w,h,cw,ch);
+   if(growingFaces())drawGrowth(project,z,w,h,cw,ch,k);
+   else if(inline)drawLiveFaces(project,z,w,h,cw,ch);
    else drawPattern(project,z);
    return;
  }
@@ -715,7 +795,9 @@ function draw(){
 }
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value))}
 function sync(){
- if(inline)$('form-picker').value=mode;
+ pressed('growth',growingFaces());
+ $('row-settings').hidden=!growingFaces();
+ document.documentElement.classList.toggle('low',growingFaces());
  for(const b of all('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  for(const b of all('[data-layer]'))b.setAttribute('aria-pressed',String(b.dataset.layer===layer));
  $('placement').hidden=mode!=='tetra';
@@ -816,6 +898,7 @@ function selectSource(next,requestedMode){
 $('source').onchange=()=>selectSource($('source').value);
 for(const b of all('[data-mode]'))b.onclick=()=>{
  if(mode===b.dataset.mode)return;
+ if(growth)setGrowth(false);
  if(!inline&&b.dataset.mode==='sierpinski'){
    previousSource={source,last,target,zero,layer};
    selectSource('rows','sierpinski');return;
@@ -823,7 +906,7 @@ for(const b of all('[data-mode]'))b.onclick=()=>{
  if(pattern()&&previousSource){selectSource(previousSource.source,b.dataset.mode);return}
  mode=b.dataset.mode;resetCamera();scene=null;sync();store();schedule();
 };
-all('#look button').forEach((button,i)=>button.onclick=()=>{
+all('#look button:not(#growth)').forEach((button,i)=>button.onclick=()=>{
  const [x,y,z]=triangleFaces[i].normal;
  spin=false;panX=panY=0;
  yaw=Math.atan2(x,z);tilt=Math.asin(y);
@@ -939,4 +1022,7 @@ if(inline)bridge.ready(()=>{
  schedule();
 });
 else if(bridge)bridge.ready();
+if(inline&&bridge.startRows){
+ mode='sierpinski';resetCamera();setGrowth(true);
+}
 })();

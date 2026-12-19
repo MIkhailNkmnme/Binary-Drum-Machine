@@ -414,14 +414,19 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 .on-field #space{background:transparent}
 .on-field #live-faces{position:absolute;inset:0;pointer-events:none}
 .on-field footer{padding-bottom:7px}
+.on-field #facets use{display:none}
+.on-field #look{flex-wrap:wrap}
+.on-field #look #growth{width:auto;--face:var(--mint);font-size:12px;padding:0 11px}
+#row-settings{display:flex;justify-content:center;gap:8px;align-items:center;pointer-events:auto;font:12px var(--mono);margin-top:3px}
+#row-settings input{width:58px;padding:3px;color:var(--mint);background:#101d28;border:1px solid #476773}
+.on-field #row-settings button{padding:0 10px;font:12px var(--mono)}
+.on-field.low #dims{display:block;font-size:11px}
+.on-field nav{width:auto;order:0}
 @media(max-width:1050px){
- .on-field nav{display:none}
- .on-field #form-picker{display:block;max-width:36vw;min-width:0}
+ .on-field nav .gz-hx{padding:0 9px;font-size:11px}
 }
-@media(min-width:1051px){.on-field #form-picker{display:none}}
 @media(max-width:740px){
  .on-field #app{--rail:32px;padding-top:30px}
- .on-field #form-picker{flex:1;padding:0;font-size:12px}
  .on-field header .icon{width:29px}
  .on-field #back{padding:0 9px}
  .on-field .tools .height-control{flex:1;min-width:110px}
@@ -430,6 +435,13 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  .on-field #direction{width:auto;min-width:0}
  .on-field .tools button{padding:0 8px;font-size:10px}
  .on-field #pan button{width:32px}
+}
+@media(max-width:530px){
+ .on-field nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;gap:2px}
+ .on-field nav .gz-hx{padding:0 4px;font-size:clamp(10px,2.9vw,12px);min-width:0}
+ .on-field nav.live button{grid-column:span 2}
+ .on-field nav.live button:is([data-mode=field],[data-mode=bi]){grid-column:span 3}
+ .on-field #look button{width:32px}
 }
 @media(max-height:460px){
  .on-field #app{padding-top:26px}
@@ -451,7 +463,6 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" data-mode="tetra" title="Четыре фазы на гранях тетраэдра"><span>Тетраэдр</span></button>
 <button class="gz-hx" data-mode="sierpinski" title="Тетраэдр Серпинского · целый треугольник на каждой грани"><span>Серпинский</span></button>
 </nav>
-<select id="form-picker" hidden aria-label="Форма Маятника в 3D"></select>
 <div class="group"><button class="gz-hx" id="back" title="Вернуться в Ромб‑2 · Esc" aria-label="Вернуться в Ромб‑2" hidden><span>← Ромб‑2</span></button>
 <button class="gz-hx icon" id="examples" title="Отдельное окно 3D · примеры и Серпинский" hidden><span>↗</span></button>
 <button class="gz-hx icon" id="spin" aria-label="Автовращение" title="Автовращение"><span>⟳</span></button>
@@ -485,6 +496,11 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" style="--face:#91bffa" title="Смотреть прямо на грань II"><span>II</span></button>
 <button class="gz-hx" style="--face:#e4b880" title="Смотреть прямо на грань III"><span>III</span></button>
 <button class="gz-hx" style="--face:#dfaae8" title="Смотреть прямо на основание IV"><span>IV</span></button>
+<button class="gz-hx" id="growth" title="Построчный XOR от одной верхней единицы вниз и внутрь основания. Повторное нажатие возвращает Маятник" aria-pressed="false" hidden><span>XOR ↓</span></button>
+</div>
+<div id="row-settings" hidden>
+<label>Строк <input id="row-count" type="number" min="4" max="256" value="64" step="1" title="Строк на боковой грани, включая вершину и нижнее ребро"></label>
+<button class="gz-hx" id="seed" title="Вернуть один начальный бит и первый кадр"><span>↤ 1</span></button>
 </div></div>
 <dl class="meta"><dt id="ones-label">Единицы</dt><dd id="tally">—</dd><dt id="zeros-label">Нули</dt><dd id="zeros">—</dd><dt id="peak-label">Макс. высота</dt><dd id="peak">—</dd></dl>
 <div class="group" id="pan" role="group" aria-label="Сдвинуть весь вид в плоскости экрана">
@@ -1274,6 +1290,49 @@ function liveGrid(field,layer){
    phase:(x,y)=>((u(x,y)+1)&1)+2*((v(x,y)+1)&1)};
 }
 
+// Surface of a tetrahedron. Integer barycentric coordinates A,B,C,D are
+// nonnegative, sum to n and have at least one zero. A is the single seed.
+// Each physical edge belongs to one row, even where two faces meet.
+function tetraRows(count){
+ const n=count-1,rows=[[{weights:[n,0,0,0],bit:1}]];
+ const base=new Map(),key=w=>w[1]*count+w[2];
+ for(let r=1;r<=n;r++){
+   const prev=rows[r-1],ring=[];
+   for(let s=0;s<3;s++)for(let j=0;j<r;j++){
+     const w=[n-r,0,0,0];
+     w[1+s]=r-j;w[1+(s+1)%3]=j;
+     const i=s*(r-1)+j;
+     // At a seam there is just one predecessor along the edge.
+     const bit=prev[i%prev.length].bit^(j?prev[i-1].bit:0);
+     const cell={weights:w,bit};
+     ring.push(cell);
+     if(r===n)base.set(key(w),cell);
+   }
+   rows.push(ring);
+ }
+ // The perimeter already exists. An inner ring is the set min(B,C,D)=d.
+ // Moving one unit out of a minimal coordinate reaches the preceding ring.
+ // At ties, combine four distinct neighbours, or six at the central point.
+ for(let d=1;3*d<=n;d++){
+   const ring=[],side=n-3*d;
+   for(let j=0;j<Math.max(1,3*side);j++){
+     const w=[0,d,d,d],s=side?Math.floor(j/side):0,k=side?j%side:0;
+     w[1+s]+=side-k;w[1+(s+1)%3]+=k;
+     let bit=0;
+     for(let a=1;a<=3;a++)if(w[a]===d){
+       for(let b=1;b<=3;b++)if(b!==a){
+         const p=w.slice();p[a]--;p[b]++;
+         bit^=base.get(key(p)).bit;
+       }
+     }
+     const cell={weights:w,bit};
+     ring.push(cell);base.set(key(w),cell);
+   }
+   rows.push(ring);
+ }
+ return {n,rows};
+}
+
 ;
 (()=>{
 'use strict';
@@ -1306,6 +1365,8 @@ let mode=live?(live.fold?'fold':'field'):Object.hasOwn(forms,prefs.mode)?prefs.m
   zero=prefs.zero!=='0',loop=extended?standalone&&prefs.loop==='1':prefs.loop!=='0',playing=false,spin=false,zoom=1,yaw,tilt,
   lift=num(prefs.lift,100,0,Number.MAX_SAFE_INTEGER),target=live?live.at:Math.round(num(prefs.frame,last,first,standalone&&source!=='rows'?MayatnikEdgeFlow.MAX_FRAME:last)),scene=null;
 const pattern=()=>mode==='sierpinski';
+let growth=null,priorZero;
+const growingFaces=()=>pattern()&&!!growth;
 if(inline){
  mode=Object.hasOwn(forms,prefs.mode)&&prefs.mode!=='fold'?prefs.mode:'sierpinski';
  layer=['centres','xor'].includes(prefs.layer)?prefs.layer:'all';
@@ -1372,16 +1433,12 @@ if(inline){
  $('back').setAttribute('aria-label',$('back').title);
  $('examples').hidden=false;
  $('examples').onclick=bridge.openViewer;
- forms.sierpinski='4 грани';
- const four=document.querySelector('[data-mode=sierpinski]');
- four.firstElementChild.textContent=forms.sierpinski;
- four.title='Целый Маятник на каждой из четырёх граней';
+ document.querySelector('[data-mode=sierpinski]').title='Серпинский · целый Маятник на четырёх гранях или построчный XOR из одной вершины';
  document.querySelector('[data-layer=xor]').title='XOR четырёх соседей текущего кадра';
- for(const name of ['sierpinski','field','bi','tips','tetra']){
-   $('form-picker').add(new Option(forms[name],name));
- }
- $('form-picker').hidden=false;
- $('form-picker').onchange=e=>document.querySelector('[data-mode="'+e.target.value+'"]').click();
+ $('growth').hidden=false;
+ $('growth').onclick=()=>setGrowth(!growth);
+ $('row-count').onchange=()=>setGrowth(true);
+ $('seed').onclick=()=>bridge.growth(growth.rows.length);
  document.querySelector('.tools').append($('pan'));
 }
 if(standalone){
@@ -1765,7 +1822,35 @@ function frameXor({W,H,val}){
  }
  return {W,H,val:bits};
 }
+function setGrowth(active){
+ if(active){
+   const field=$('row-count');
+   const rows=field.valueAsNumber;
+   if(!Number.isInteger(rows)||rows<4||rows>256){
+     field.value=growth?growth.n+1:64;return;
+   }
+   if(!growth){priorZero=zero;zero=true}
+   growth=tetraRows(rows);
+   for(const row of growth.rows)for(const cell of row){
+     cell.point=[0,1,2].map(axis=>cell.weights.reduce((s,w,i)=>s+w*vertices[i][axis],0)/growth.n);
+   }
+ }else{
+   growth=null;zero=priorZero;
+ }
+ bridge.growth(growth?.rows.length??0);
+ scene=null;pendingPick=null;sync();schedule();
+}
 function update(){
+ if(growingFaces()){
+   scene=growth;
+   faceMaps=triangleFaces;extent=.64;scaleY=0;
+   const count=growth.n+1;
+   const part=target<=count?'Грани I–III · '+target+' / '+count:'Основание · '+(target-count)+' / '+(growth.rows.length-count);
+   $('dims').textContent=part+' · Кадр '+target+' / '+growth.rows.length;
+   $('live-faces').hidden=false;
+   $('hint').hidden=true;redraw=true;
+   return;
+ }
  scene=activeModel().read(pattern()?'field':mode,layer);
  if(inline&&layer==='xor'&&!flat()&&!pattern())scene=frameXor(scene);
  if(live&&!flat()&&!pattern())scene=liveGrid({...scene},layer);
@@ -1938,6 +2023,59 @@ function drawLiveFaces(project,z,w,h,cw,ch){
  ctx.putImageData(faceImage,0,0);
  if(pendingPick)describe(hit,face);
 }
+function drawGrowth(project,z,w,h,cw,ch,k){
+ const surface=$('live-faces'),ctx=surface.getContext('2d');
+ if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
+ ctx.setTransform(w/cw,0,0,h/ch,0,0);
+ ctx.clearRect(0,0,cw,ch);
+ const alpha=1-transparency/100,step=k*cw/w/growth.n;
+ const faces=triangleFaces.map(({normal,points},i)=>({
+   i,facing:dot(normal,z),xy:points.map(project),missing:faceOrder[i][3],
+   color:facetNodes[i].getAttribute('color'),groups:[[],[],[],[]]
+ })).sort((a,b)=>b.facing-a.facing);
+ // Each seam node is rendered once, on the most visible incident face.
+ for(let r=0;r<target;r++)for(const cell of growth.rows[r]){
+   if(!cell.bit&&!zero)continue;
+   const side=faces.find(f=>cell.weights[f.missing]===0);
+   side.groups[cell.bit+(r===target-1?2:0)].push(cell);
+ }
+ let hit=null;
+ for(const {i,xy,color,facing,groups} of faces.reverse()){
+   const g=facetNodes[i];
+   g.style.display='none';
+   ctx.beginPath();
+   xy.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));
+   ctx.closePath();
+   ctx.globalAlpha=alpha;ctx.fillStyle='#102333';ctx.fill();
+   ctx.globalAlpha=facing>0?.68:.26;ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();
+   ctx.globalAlpha=alpha;
+   groups.forEach((cells,group)=>{
+     const size=Math.max(.65,step*(group>=2?.44:.34));
+     ctx.fillStyle=['#526275',color,'#9eafbf','#fff5a6'][group];
+     ctx.beginPath();
+     for(const cell of cells){
+       const [x,y]=project(cell.point);
+       if(x<-size||x>cw+size||y<-size||y>ch+size)continue;
+       ctx.moveTo(x+size,y);ctx.arc(x,y,size,0,Math.PI*2);
+       if(pendingPick&&alpha&&Math.hypot(x-pendingPick.left,y-pendingPick.top)<=Math.max(4,size))hit=cell;
+     }
+     ctx.fill();
+   });
+ }
+ if(target===1){
+   const [x,y]=project(vertices[0]);
+   ctx.fillStyle='#fff5a6';ctx.font='bold 16px monospace';
+   ctx.fillText('1',x+Math.max(7,step/2),y+5);
+ }
+ ctx.globalAlpha=1;
+ if(pendingPick&&hit){
+   const tip=$('hint');
+   tip.textContent='A B C D · '+hit.weights.join(' ')+'\nБит '+hit.bit;
+   tip.hidden=false;
+   tip.style.left=clamp(pendingPick.left+10,3,cw-tip.offsetWidth-3)+'px';
+   tip.style.top=clamp(pendingPick.top-48,3,ch-tip.offsetHeight-3)+'px';
+ }
+}
 function drawFaces({w,h,k,r,u,z,offset,shiftX},cw,ch){
  const svg=$('facets');
  if(!faceMaps.length){svg.setAttribute('hidden','');return}
@@ -1946,7 +2084,8 @@ function drawFaces({w,h,k,r,u,z,offset,shiftX},cw,ch){
  svg.setAttribute('viewBox','0 0 '+cw+' '+ch);
  const project=p=>[(w/2+shiftX+dot(p,r)*k)*cw/w,(h/2-(dot(p,u)-offset)*k)*ch/h];
  if(pattern()){
-   if(inline)drawLiveFaces(project,z,w,h,cw,ch);
+   if(growingFaces())drawGrowth(project,z,w,h,cw,ch,k);
+   else if(inline)drawLiveFaces(project,z,w,h,cw,ch);
    else drawPattern(project,z);
    return;
  }
@@ -1992,7 +2131,9 @@ function draw(){
 }
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value))}
 function sync(){
- if(inline)$('form-picker').value=mode;
+ pressed('growth',growingFaces());
+ $('row-settings').hidden=!growingFaces();
+ document.documentElement.classList.toggle('low',growingFaces());
  for(const b of all('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  for(const b of all('[data-layer]'))b.setAttribute('aria-pressed',String(b.dataset.layer===layer));
  $('placement').hidden=mode!=='tetra';
@@ -2093,6 +2234,7 @@ function selectSource(next,requestedMode){
 $('source').onchange=()=>selectSource($('source').value);
 for(const b of all('[data-mode]'))b.onclick=()=>{
  if(mode===b.dataset.mode)return;
+ if(growth)setGrowth(false);
  if(!inline&&b.dataset.mode==='sierpinski'){
    previousSource={source,last,target,zero,layer};
    selectSource('rows','sierpinski');return;
@@ -2100,7 +2242,7 @@ for(const b of all('[data-mode]'))b.onclick=()=>{
  if(pattern()&&previousSource){selectSource(previousSource.source,b.dataset.mode);return}
  mode=b.dataset.mode;resetCamera();scene=null;sync();store();schedule();
 };
-all('#look button').forEach((button,i)=>button.onclick=()=>{
+all('#look button:not(#growth)').forEach((button,i)=>button.onclick=()=>{
  const [x,y,z]=triangleFaces[i].normal;
  spin=false;panX=panY=0;
  yaw=Math.atan2(x,z);tilt=Math.asin(y);
@@ -2216,6 +2358,9 @@ if(inline)bridge.ready(()=>{
  schedule();
 });
 else if(bridge)bridge.ready();
+if(inline&&bridge.startRows){
+ mode='sierpinski';resetCamera();setGrowth(true);
+}
 })();
 
 ;

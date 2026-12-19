@@ -173,14 +173,19 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 .on-field #space{background:transparent}
 .on-field #live-faces{position:absolute;inset:0;pointer-events:none}
 .on-field footer{padding-bottom:7px}
+.on-field #facets use{display:none}
+.on-field #look{flex-wrap:wrap}
+.on-field #look #growth{width:auto;--face:var(--mint);font-size:12px;padding:0 11px}
+#row-settings{display:flex;justify-content:center;gap:8px;align-items:center;pointer-events:auto;font:12px var(--mono);margin-top:3px}
+#row-settings input{width:58px;padding:3px;color:var(--mint);background:#101d28;border:1px solid #476773}
+.on-field #row-settings button{padding:0 10px;font:12px var(--mono)}
+.on-field.low #dims{display:block;font-size:11px}
+.on-field nav{width:auto;order:0}
 @media(max-width:1050px){
- .on-field nav{display:none}
- .on-field #form-picker{display:block;max-width:36vw;min-width:0}
+ .on-field nav .gz-hx{padding:0 9px;font-size:11px}
 }
-@media(min-width:1051px){.on-field #form-picker{display:none}}
 @media(max-width:740px){
  .on-field #app{--rail:32px;padding-top:30px}
- .on-field #form-picker{flex:1;padding:0;font-size:12px}
  .on-field header .icon{width:29px}
  .on-field #back{padding:0 9px}
  .on-field .tools .height-control{flex:1;min-width:110px}
@@ -189,6 +194,13 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  .on-field #direction{width:auto;min-width:0}
  .on-field .tools button{padding:0 8px;font-size:10px}
  .on-field #pan button{width:32px}
+}
+@media(max-width:530px){
+ .on-field nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;gap:2px}
+ .on-field nav .gz-hx{padding:0 4px;font-size:clamp(10px,2.9vw,12px);min-width:0}
+ .on-field nav.live button{grid-column:span 2}
+ .on-field nav.live button:is([data-mode=field],[data-mode=bi]){grid-column:span 3}
+ .on-field #look button{width:32px}
 }
 @media(max-height:460px){
  .on-field #app{padding-top:26px}
@@ -210,7 +222,6 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" data-mode="tetra" title="Четыре фазы на гранях тетраэдра"><span>Тетраэдр</span></button>
 <button class="gz-hx" data-mode="sierpinski" title="Тетраэдр Серпинского · целый треугольник на каждой грани"><span>Серпинский</span></button>
 </nav>
-<select id="form-picker" hidden aria-label="Форма Маятника в 3D"></select>
 <div class="group"><button class="gz-hx" id="back" title="Вернуться в Ромб‑2 · Esc" aria-label="Вернуться в Ромб‑2" hidden><span>← Ромб‑2</span></button>
 <button class="gz-hx icon" id="examples" title="Отдельное окно 3D · примеры и Серпинский" hidden><span>↗</span></button>
 <button class="gz-hx icon" id="spin" aria-label="Автовращение" title="Автовращение"><span>⟳</span></button>
@@ -244,6 +255,11 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" style="--face:#91bffa" title="Смотреть прямо на грань II"><span>II</span></button>
 <button class="gz-hx" style="--face:#e4b880" title="Смотреть прямо на грань III"><span>III</span></button>
 <button class="gz-hx" style="--face:#dfaae8" title="Смотреть прямо на основание IV"><span>IV</span></button>
+<button class="gz-hx" id="growth" title="Построчный XOR от одной верхней единицы вниз и внутрь основания. Повторное нажатие возвращает Маятник" aria-pressed="false" hidden><span>XOR ↓</span></button>
+</div>
+<div id="row-settings" hidden>
+<label>Строк <input id="row-count" type="number" min="4" max="256" value="64" step="1" title="Строк на боковой грани, включая вершину и нижнее ребро"></label>
+<button class="gz-hx" id="seed" title="Вернуть один начальный бит и первый кадр"><span>↤ 1</span></button>
 </div></div>
 <dl class="meta"><dt id="ones-label">Единицы</dt><dd id="tally">—</dd><dt id="zeros-label">Нули</dt><dd id="zeros">—</dd><dt id="peak-label">Макс. высота</dt><dd id="peak">—</dd></dl>
 <div class="group" id="pan" role="group" aria-label="Сдвинуть весь вид в плоскости экрана">

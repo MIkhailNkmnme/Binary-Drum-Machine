@@ -159,3 +159,46 @@ function liveGrid(field,layer){
  return {...field,u,v,nx:(u(W-1,H-1)>>1)+1,ny:(v(0,H-1)>>1)+1,
    phase:(x,y)=>((u(x,y)+1)&1)+2*((v(x,y)+1)&1)};
 }
+
+// Surface of a tetrahedron. Integer barycentric coordinates A,B,C,D are
+// nonnegative, sum to n and have at least one zero. A is the single seed.
+// Each physical edge belongs to one row, even where two faces meet.
+function tetraRows(count){
+ const n=count-1,rows=[[{weights:[n,0,0,0],bit:1}]];
+ const base=new Map(),key=w=>w[1]*count+w[2];
+ for(let r=1;r<=n;r++){
+   const prev=rows[r-1],ring=[];
+   for(let s=0;s<3;s++)for(let j=0;j<r;j++){
+     const w=[n-r,0,0,0];
+     w[1+s]=r-j;w[1+(s+1)%3]=j;
+     const i=s*(r-1)+j;
+     // At a seam there is just one predecessor along the edge.
+     const bit=prev[i%prev.length].bit^(j?prev[i-1].bit:0);
+     const cell={weights:w,bit};
+     ring.push(cell);
+     if(r===n)base.set(key(w),cell);
+   }
+   rows.push(ring);
+ }
+ // The perimeter already exists. An inner ring is the set min(B,C,D)=d.
+ // Moving one unit out of a minimal coordinate reaches the preceding ring.
+ // At ties, combine four distinct neighbours, or six at the central point.
+ for(let d=1;3*d<=n;d++){
+   const ring=[],side=n-3*d;
+   for(let j=0;j<Math.max(1,3*side);j++){
+     const w=[0,d,d,d],s=side?Math.floor(j/side):0,k=side?j%side:0;
+     w[1+s]+=side-k;w[1+(s+1)%3]+=k;
+     let bit=0;
+     for(let a=1;a<=3;a++)if(w[a]===d){
+       for(let b=1;b<=3;b++)if(b!==a){
+         const p=w.slice();p[a]--;p[b]++;
+         bit^=base.get(key(p)).bit;
+       }
+     }
+     const cell={weights:w,bit};
+     ring.push(cell);base.set(key(w),cell);
+   }
+   rows.push(ring);
+ }
+ return {n,rows};
+}

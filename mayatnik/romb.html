@@ -106,14 +106,16 @@
   <script defer src="rhomb-phase-fit.js?v=706"></script>
   <script defer src="rhomb-phase-history.js?v=706"></script>
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
-  <script defer src="rhomb-3d.js?v=747"></script>
+  <script defer src="rhomb-3d.js?v=748"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=747"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=748"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
       font-style:normal; font-weight:400; font-display:swap;
     }
+    #romb-field-stage[data-xor-rows] #romb-step-size {visibility:hidden}
+    #romb-field-stage[data-xor-rows] .romb-step-count::after {content:"1";grid-area:2 / 1;place-self:center;color:#a2ffed;font:13px monospace;pointer-events:none}
     #romb-live-3d {position:absolute;inset:0;z-index:4;pointer-events:none;background:#080f18;visibility:hidden}
     #romb-live-3d iframe {display:block;position:sticky;top:0;width:100%;height:min(100%,calc(100dvh - var(--romb-bottom-space,42px)));border:0;pointer-events:auto}
     #romb-field-stage[data-live-3d] > #romb-live-3d {visibility:visible}
