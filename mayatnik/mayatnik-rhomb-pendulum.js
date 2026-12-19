@@ -6675,9 +6675,9 @@
       putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(searchCell, searchField) ? 2 : 0)], 0);
       return;
     }
-    const experiment=live && inkLab?.active && inkLab.ink(field,cell);
+    const experiment=live && inkLab?.active && screenLabInk(field,cell);
     if (experiment) {
-      putPaintPixel(output,priority,index,screenInk(experiment,true),0);
+      putPaintPixel(output,priority,index,experiment,0);
       return;
     }
     const triangleInk = live && (bit===0 || options.triangleOnes) && levelInk?.(cell);
@@ -9042,6 +9042,16 @@
     }
   }
 
+  function screenLabInk(source, cell) {
+    const ink = inkLab.ink(source,cell);
+    if (!ink || !strobeRendering) return ink;
+    // Level colours replace the base palette, including its black and white cells.
+    // When both channels are active, invert each pixel just once.
+    if (strobeBits && !strobePaint && inkLab.levels && (ink === 0xff000000 || ink === 0xffffffff))
+      return (ink ^ 0x00ffffff) >>> 0;
+    return screenInk(ink,true);
+  }
+
   function screenInk(ink, painted, bit = 0) {
     if (!strobeRendering) return ink;
     // In the phase view the two base swatches are the only colours on a
@@ -10402,7 +10412,7 @@
     const sample = plainScreenSample(geometry.scale), parity = renderedRowParity();
     const sampledGeometry = sample ? {...geometry, x:geometry.x + .5 - sample.x, y:geometry.y + .5 - sample.y} : geometry;
     fourPendulums.paint(raster.pixels, field, {...sampledGeometry, width:raster.width, height:raster.height},
-      palette, separated, sample ? -1 : parity, hiddenCheckerBits ? hidesCheckerCell : null, inkLab?.levels ? inkLab.ink : null);
+      palette, separated, sample ? -1 : parity, hiddenCheckerBits ? hidesCheckerCell : null, inkLab?.levels ? screenLabInk : null);
     if (sample && parity >= 0) for (let py = 0; py < raster.height; py++) {
       if ((Math.floor((py + sample.y - geometry.y) / geometry.scale) & 1) !== parity)
         raster.pixels.fill(0, py * raster.width, (py + 1) * raster.width);
@@ -22578,8 +22588,13 @@
   }
 
   function mountStrobeShortcuts() {
+    function selectDefaultChannel() {
+      if (strobeBits || strobePaint) return;
+      if (inkLab?.levels) strobePaint = true;
+      else strobeBits = true;
+    }
     function setMode(auto, manual = false) {
-      if (auto && !strobeBits && !strobePaint) strobeBits = true;
+      if (auto) selectDefaultChannel();
       strobeAuto = auto;
       strobeFrameMode = "off";
       resetStrobe();
@@ -22592,7 +22607,7 @@
     const shortcuts = RhombTransport.mountStrobe({
       root, byId, draftTwo:modernTransport,
       manual() {
-        if ((modernTransport || fieldWave?.values) && !strobeBits && !strobePaint) strobeBits = true;
+        if (modernTransport || fieldWave?.values) selectDefaultChannel();
         if (strobeBits || strobePaint) setMode(false, !(strobeAuto ? strobe.inverted : strobe.manual));
       },
       auto() { setMode(!(strobeAuto && (strobeBits || strobePaint))); }
