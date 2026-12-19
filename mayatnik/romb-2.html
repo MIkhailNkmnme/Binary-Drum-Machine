@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.693</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.694</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -48,7 +48,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=032"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=033"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=014"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=673"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=693"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=694"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -612,6 +612,20 @@
       background:#0b1119; color:var(--text,#dbe8ee);
     }
     #romb-presets-gallery[open] { display:grid; visibility:visible; grid-template-rows:auto minmax(0,1fr); gap:12px; }
+    #romb-presets-gallery[data-library] .romb-presets-header {
+      grid-column:1/-1; grid-template-columns:auto minmax(0,1fr) auto;
+    }
+    #romb-presets-gallery[data-library-open] { grid-template-columns:min(288px,42vw) minmax(0,1fr); }
+    #romb-presets-gallery #romb-library-side-panel {
+      --side-accent:#8ddbc5; position:static; width:100%; min-width:0; min-height:0; max-height:none; scrollbar-width:thin;
+    }
+    #romb-presets-gallery #romb-library-open[aria-expanded="true"] { color:#a9ffe6; background:#214136; }
+    @media (max-width:640px) {
+      #romb-presets-gallery[data-library-open] { grid-template-columns:minmax(0,1fr); }
+      #romb-presets-gallery[data-library-open] .romb-presets-choices { display:none; }
+      #romb-presets-gallery #romb-library-open { width:30px; padding:0; justify-content:center; }
+      #romb-presets-gallery #romb-library-open .gz-nm { display:none; }
+    }
     #romb-presets-gallery::backdrop { background:#0b1119; }
     #romb-presets-gallery-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
     .romb-presets-header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:4px 12px; }
@@ -889,6 +903,10 @@
     }
     .romb-motion-group > .gz-hx { align-self: end; }
     .romb-motion-group .romb-setting { min-width: 0; }
+    .romb-motion-options { display:grid; grid-template-columns:minmax(0,1fr); width:var(--gz-w,120px); gap:1px; }
+    .romb-motion-options button.gz-hx { min-width:0; width:100%; justify-content:center; padding:0 8px; }
+    .romb-motion-options .gz-nm { white-space:nowrap; }
+    .romb-motion-options button[aria-pressed="true"] { color:#fff; background:#20394d; }
     .romb-draft-two .romb-motion-halves-label { display:none; }
     html:not(.romb-draft-two) .romb-vertical-parts { display:none !important; }
     .romb-route-group { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: end; gap: 2px 12px; }
@@ -1431,7 +1449,7 @@
     #romb-search-window #romb-sequence-controls::before, #romb-search-window .romb-group-title { display:none; }
     #romb-search-window #romb-sequence-status { width:120px; margin-block:6px; }
     #romb-search-window #romb-sequence-journal {
-      display:flex; flex-direction:column; width:100%; margin:0; min-height:0; padding:8px;
+      display:flex; flex-direction:column; width:100%; margin:0; min-height:0; padding:4px;
     }
     #romb-search-window #romb-sequence-journal-list {
       overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; min-height:0; flex:1;
@@ -1447,13 +1465,34 @@
       font-family:var(--romb-font,Consolas,"Cascadia Mono","Courier New",monospace)!important;
       font-variant-numeric:tabular-nums; font-variant-ligatures:none;
     }
-    #romb-sequence-journal-list table { width:100%; border-collapse:separate; border-spacing:0; }
-    #romb-sequence-journal-list :is(th,td) { padding:1px 4px; border:0; text-align:left; vertical-align:top; }
-    #romb-sequence-journal-list th { color:#d8beb0; background:#251d19; white-space:nowrap; }
-    #romb-sequence-journal-list th { position:sticky; top:0; }
-    #romb-sequence-journal-list td:is(:first-child,:nth-child(3)) { white-space:nowrap; }
-    #romb-sequence-journal-list td:nth-child(2) { width:100%; }
-    #romb-sequence-journal-list td:nth-child(4) { min-width:9ch; }
+    #romb-sequence-journal .romb-sequence-findings-head { flex-wrap:nowrap; gap:6px; white-space:nowrap; margin-bottom:2px; }
+    #romb-sequence-journal-title { font-size:12px; }
+    #romb-sequence-journal-status { overflow:hidden; text-overflow:ellipsis; }
+    #romb-sequence-journal-edit { margin-left:auto; flex:none; color:#ffbf8d; background:#39291f; border:1px solid #855c42; padding:1px 6px; cursor:pointer; }
+    #romb-sequence-journal #romb-sequence-editor[open] {
+      display:flex; flex-direction:column; position:static; width:100%; padding:0; margin:0; flex:1; min-height:0;
+      background:inherit; border:0; color:inherit;
+    }
+    #romb-sequence-journal #romb-sequence-editor :is(h2,h2+p) { display:none; }
+    #romb-sequence-journal .romb-sequence-input { flex:1; min-height:50px; }
+    #romb-sequence-journal #romb-sequence-text { resize:none; height:100%; }
+    #romb-sequence-journal-list table { table-layout:fixed; width:100%; min-width:36ch; border-collapse:separate; border-spacing:0; }
+    #romb-sequence-journal-list :is(th,td) { padding:0 2px; border:0; text-align:left; vertical-align:top; line-height:16px; }
+    #romb-sequence-journal-list th { position:sticky; top:0; background:#251d19; color:#d8beb0; white-space:nowrap; z-index:1; }
+    #romb-sequence-journal-list th:first-child { width:8ch; }
+    #romb-sequence-journal-list th:nth-child(3) { width:11ch; }
+    #romb-sequence-journal-list th:nth-child(4) { width:4ch; }
+    #romb-sequence-journal-list th:nth-child(5) { width:5ch; }
+    #romb-sequence-journal-list input { width:12px; height:12px; margin:0 3px 0 0; vertical-align:middle; accent-color:#e4a362; cursor:pointer; }
+    #romb-sequence-journal-list button { background:transparent; border:0; padding:0; font:inherit; color:inherit; cursor:pointer; text-align:left; vertical-align:top; }
+    #romb-sequence-journal-list td:first-child button::after { content:"▸"; color:#bd967c; }
+    #romb-sequence-journal-list tr[data-expanded] td:first-child button::after { content:"▾"; }
+    #romb-sequence-journal-list td:nth-child(2) button { display:block; width:100%; cursor:text; overflow-wrap:anywhere; }
+    #romb-sequence-journal-list tr:not([data-expanded]) :is(td:nth-child(2) button,td>div) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #romb-sequence-journal-list tr:not([data-expanded]) td>div~div { display:none; }
+    #romb-sequence-journal-list tr[data-multiple]:not([data-expanded]) td:nth-child(3) div:first-child::before { content:"+"; }
+    #romb-sequence-journal-list tr:has(input:not(:checked)) td:nth-child(2) { color:#ad9689; }
+    #romb-sequence-journal-list tr:hover td { background:#ffffff0a; }
     #romb-sequence-journal-list tr[data-found] { color:#ffdf3a; background:#493610; }
     #romb-sequence-journal-list a { color:inherit; text-decoration:none; }
     #romb-sequence-journal-list a:hover { text-decoration:underline; }
@@ -3537,7 +3576,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=427">Инструкция</a>
+      <a href="romb-instruction.html?v=428">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3553,7 +3592,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.693</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.694</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -5354,14 +5393,21 @@
     </div>
     <section id="romb-sequence-journal" class="romb-sequence-journal" aria-labelledby="romb-sequence-journal-title" hidden>
       <div class="romb-sequence-findings-head">
-        <h2 id="romb-sequence-journal-title">Журнал поиска</h2>
+        <h2 id="romb-sequence-journal-title">Журнал</h2>
         <p id="romb-sequence-journal-summary">Находок нет</p>
         <span id="romb-sequence-journal-status"></span>
+        <button type="button" id="romb-sequence-journal-edit" title="Править строки или вставить список" aria-label="Править строки журнала" aria-controls="romb-sequence-editor">✎</button>
       </div>
       <p id="romb-sequence-journal-error" hidden></p>
       <div id="romb-sequence-journal-list" tabindex="0" role="region" aria-label="Исходные строки поиска">
         <table aria-labelledby="romb-sequence-journal-title">
-          <thead><tr><th scope="col" title="Полная длина строки списка">Биты</th><th scope="col">Строка</th><th scope="col">Кадр / проход</th><th scope="col">Метод</th><th scope="col">Маска</th></tr></thead>
+          <thead><tr>
+            <th scope="col" title="Длина в битах. Нажмите на число для раскрытия"><input type="checkbox" id="romb-sequence-journal-all" aria-label="Искать все строки" checked>Биты</th>
+            <th scope="col" title="Нажмите на биты для правки">Строка</th>
+            <th scope="col" title="Кадр или блок и проход, направление">Кадр ↗</th>
+            <th scope="col" title="Прямой, инверсия, реверс, полуинверсия">Мет.</th>
+            <th scope="col">Маска</th>
+          </tr></thead>
           <tbody id="romb-sequence-journal-rows"></tbody>
         </table>
       </div>

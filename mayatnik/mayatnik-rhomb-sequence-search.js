@@ -1,4 +1,4 @@
-/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.031. */
+/* Sequence search for the Rhomb Pendulum and Animatrix blocks, v0.033. */
 (() => {
   "use strict";
 
@@ -32,7 +32,7 @@
     const [firstRow, endRow] = emptyAsZero ? visibleRows : [0, height];
     const alreadyFound = new Set(skip);
     const vsets = (settings.rows || ZZ_INITIAL_ROWS).map((word, i) => {
-      if ((onlyRow !== undefined && i !== onlyRow) || alreadyFound.has(i)) return [];
+      if (settings.excluded?.[i] === "1" || (onlyRow !== undefined && i !== onlyRow) || alreadyFound.has(i)) return [];
       // The eraser visits every row, including a one-bit row with no suffix.
       const query = settings.skipFirstBit && (onlyRow === undefined || word.length > 1) ? word.slice(1) : word;
       if (!query) return [];
@@ -213,6 +213,10 @@
     const journalSummary = journal && byId("journal-summary"), journalStatus = journal && byId("journal-status");
     const journalError = journal && byId("journal-error");
     const editor = byId("editor"), text = byId("text"), highlight = byId("highlight"), error = byId("error");
+    if (journal) {
+      group.querySelector('[data-sequence-option="everyFrame"]').remove();
+      for (const button of [again, findings, sourceButton]) button.remove();
+    }
     const switches = [...group.querySelectorAll("[data-sequence-option]")];
     const draftTwo = document.documentElement.classList.contains("romb-draft-two");
     if (draftTwo) {
@@ -223,7 +227,7 @@
     }
     // Keep modal widths independent of the collapsed 120px group.
     root.append(dialog, editor);
-    let settings = {...defaults}, owner = null, frame = -1, lap = 0, moving = false, phaseSearch = false, phaseKey = "null";
+    let settings = {...defaults, everyFrame: Boolean(journal)}, owner = null, frame = -1, lap = 0, moving = false, phaseSearch = false, phaseKey = "null";
     let worker = null, timer = 0, revision = 0, active = false, attempted = "", failure = "";
     let found = new Map(), hitsByFrame = new Map(), checked = new Set();
     let erasures = new Map();
@@ -245,7 +249,12 @@
     const progressText = () => (eraseRun ? "Очищено " : "Найдено ") + foundCount() + " из " + searchableCount + " за заход";
     const searchState = () => eraseRun ? "Строка " + (eraseRun.next + 1) : "Поиск";
     const pauseHost = () => many ? host.pauseWave?.() : host.pause();
-    const rowCount = () => rows().filter(word => word.length - (settings.skipFirstBit ? 1 : 0) >= 1).length;
+    const included = index => settings.excluded?.[index] !== "1";
+    const rowCount = () => rows().filter((word, i) => included(i) && (word.length > 1 || !settings.skipFirstBit)).length;
+    function nextIncluded(index) {
+      while (!included(index)) index++;
+      return index;
+    }
     const hitKey = (index, block = 0) => many ? many.dataset + "/" + block + "/" + index : index;
     const eraseKey = (at, block = 0, dataset = many?.dataset) => dataset === undefined ? at : dataset + "/" + at + "/" + block;
 
@@ -255,7 +264,7 @@
     }
     function searchCapacity() {
       const scopes = many ? many.phaseOrigins ?? many.blocks.map(() => null) : [host.phaseOrigin?.()];
-      if (eraseRun) return rows().length * scopes.length;
+      if (eraseRun) return rows().filter((_, i) => included(i)).length * scopes.length;
       if (phaseSearch) return scopes.some(scope => phaseCount(scope) > 0) ? rowCount() : 0;
       return rowCount() * scopes.length;
     }
@@ -327,6 +336,9 @@
       }
       const changedPhases=JSON.stringify(many.phaseOrigins)!==JSON.stringify(context.phaseOrigins);
       const changedDataset=many.dataset!==dataset;
+      const rebuilt = journal && many.scene && (changedDataset ||
+        many.scene.animatrix?.rule !== context.scene?.animatrix?.rule ||
+        many.scene.animatrix?.apexSeed !== context.scene?.animatrix?.apexSeed);
       const same = !changedPhases && !changedDataset && many.generation === context.generation && frame === context.pass &&
         many.blocks.length === context.blocks.length && many.blocks.every((block,index) =>
           block.source === context.blocks[index].source && many.valueRefs[index] === context.blocks[index].source.val);
@@ -342,7 +354,7 @@
         manyValues=new WeakMap(many.blocks.map((block,index)=>[block.source,many.valueRefs[index]]));
         owner = many.blocks[0].source; frame = context.pass; lap = 0; phaseSearch = Boolean(context.phaseOrigins?.some(Boolean));
         searchableCount = searchCapacity();
-        if(changedPhases)restart(frame);
+        if (changedPhases || rebuilt) restart(frame);
         refreshMarks();
       }
       moving = isMoving;
@@ -361,8 +373,21 @@
 
     function setSummary(value) {
       setText(summary, value);
-      if (journalSummary) setText(journalSummary, value);
+      if (journalSummary) {
+        journalSummary.title = value;
+        setText(journalSummary, foundCount() + "/" + searchableCount);
+      }
     }
+
+    const selectAll = journal && byId("journal-all");
+    function setSelection(excluded) {
+      const top = journalList.scrollTop;
+      if (excluded.includes("1")) settings.excluded = excluded;
+      else delete settings.excluded;
+      changeSearchSetting();
+      journalList.scrollTop = top;
+    }
+    selectAll?.addEventListener("change", () => setSelection(selectAll.checked ? "" : "1".repeat(rows().length)));
 
     function resetJournal(sourceRows) {
       if (!journalRows) return;
@@ -370,20 +395,51 @@
         for (const hit of found.values()) {
           const index = hit.i;
           const entry = journalRows.rows[index];
-          const [, word, frameCell, method, mask] = entry.cells;
-          word.textContent = sourceRows[index];
+          const [,, frameCell, method, mask] = entry.cells;
+          entry.removeAttribute("data-multiple");
           frameCell.textContent = method.textContent = mask.textContent = "";
           entry.removeAttribute("data-found");
         }
       } else {
         const entries = document.createDocumentFragment();
-        for (const word of sourceRows) {
+        sourceRows.forEach((word, index) => {
           const entry = document.createElement("tr");
-          for (const value of [word.length, word, "", "", ""]) entry.insertCell().textContent = value;
+          const expand = document.createElement("button");
+          expand.type = "button";
+          expand.title = "Раскрыть или свернуть строку";
+          expand.textContent = word.length;
+          expand.setAttribute("aria-expanded", "false");
+          expand.addEventListener("click", () => {
+            expand.setAttribute("aria-expanded", String(entry.toggleAttribute("data-expanded")));
+          });
+          const check = document.createElement("input");
+          check.type = "checkbox";
+          check.setAttribute("aria-label", "Искать строку " + (index + 1));
+          check.checked = included(index);
+          check.addEventListener("change", () => {
+            const bits = (settings.excluded || "0".repeat(rows().length)).split("");
+            bits[index] = check.checked ? "0" : "1";
+            setSelection(bits.join(""));
+          });
+          entry.insertCell().append(check, expand);
+          const edit = document.createElement("button");
+          edit.type = "button";
+          edit.textContent = word;
+          edit.title = "Изменить строку " + (index + 1);
+          edit.addEventListener("click", () => editJournal(index));
+          entry.insertCell().append(edit);
+          for (let k = 0; k < 3; k++) entry.insertCell();
           entries.append(entry);
-        }
+        });
         journalRows.replaceChildren(entries);
         journalSource = sourceRows;
+      }
+      const excluded = settings.excluded || "";
+      selectAll.checked = !excluded;
+      selectAll.indeterminate = excluded.includes("0");
+      if (journalList.dataset.excluded !== excluded) {
+        Array.from(journalRows.rows).forEach((entry, i) => { entry.cells[0].firstChild.checked = included(i); });
+        journalList.dataset.excluded = excluded;
       }
       journalList.scrollTop = 0;
     }
@@ -465,7 +521,28 @@
       close.title = close.ariaLabel = "Закрыть окно поиска";
       close.innerHTML = '<span class="gz-nm">Закрыть</span>';
       group.append(close);
-      panel.append(group, journal, dialog, editor);
+      panel.append(group, journal, dialog);
+      journal.insertBefore(editor, journalList);
+      journal.querySelector("#romb-sequence-journal-edit").addEventListener("click", () => editor.open ? editor.close() : editJournal());
+      function pasteRows(event) {
+        if (event.defaultPrevented || editor.open || !event.clipboardData || event.target.closest?.("input,textarea")) return;
+        event.preventDefault();
+        editJournal(null, event.clipboardData.getData("text/plain"));
+      }
+      panel.addEventListener("paste", pasteRows);
+      editor.addEventListener("close", () => {
+        if (editor.open) return;
+        journalList.hidden = false;
+        journalList.focus({preventScroll:true});
+      });
+      editor.addEventListener("keydown", event => {
+        event.stopPropagation();
+        if (event.key === "Escape") { event.preventDefault(); editor.close(); }
+        if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+          event.preventDefault();
+          editor.querySelector("#romb-sequence-apply").click();
+        }
+      });
       journal.hidden = false;
       fallback.append(panel);
       root.append(fallback);
@@ -489,7 +566,7 @@
         popup = null;
       }
       close.onclick = () => popup ? popup.close() : fallback.close();
-      fallback.addEventListener("close", () => { menu.open = false; });
+      fallback.addEventListener("close", () => { if (editor.open) editor.close(); menu.open = false; });
       trigger.addEventListener("click", event => {
         event.preventDefault();
         if (popup && !popup.closed) { popup.focus(); return; }
@@ -526,6 +603,7 @@
         doc.body.append(main);
         main.append(panel);
         doc.addEventListener("pointerdown", fold);
+        doc.addEventListener("paste", pasteRows);
         child.addEventListener("resize", () => fold());
         child.addEventListener("pagehide", park, {once:true});
       });
@@ -542,7 +620,7 @@
     function restart(from = host.currentFrame()) {
       invalidate();
       const sourceRows = rows();
-      if (eraseRun) eraseRun = {through: from - 1, next: 0};
+      if (eraseRun) eraseRun = {through: from - 1, next: nextIncluded(0)};
       searchableCount = searchCapacity();
       resetJournal(sourceRows);
       found.clear(); hitsByFrame.clear(); checked.clear();
@@ -594,7 +672,7 @@
     }
 
     function needsErasure(atFrame) {
-      return eraseRun && atFrame > eraseRun.through && eraseRun.next < searchableCount && !erasures.has(atFrame);
+      return eraseRun && atFrame > eraseRun.through && eraseRun.next < rows().length && !erasures.has(atFrame);
     }
 
     function markWaveCells(source, cells, hit, isSelected) {
@@ -632,6 +710,24 @@
           }
         }
       }
+    }
+
+    function editJournal(index = null, value = rows().join("\n")) {
+      pauseHost();
+      host.change(false);
+      error.textContent = "";
+      text.value = value;
+      journalList.hidden = true;
+      editor.show();
+      highlightSource();
+      text.focus();
+      if (index === null) text.select();
+      else {
+        const start = rows().slice(0, index).reduce((n, word) => n + word.length + 1, 0);
+        text.setSelectionRange(start, start + rows()[index].length);
+        text.scrollTop = index * parseFloat(text.ownerDocument.defaultView.getComputedStyle(text).lineHeight) - text.clientHeight / 2;
+      }
+      syncHighlightScroll();
     }
 
     function syncHighlightScroll() {
@@ -711,29 +807,26 @@
       list.append(row);
       const entry = journalRows?.rows[hit.i];
       if (entry) {
-        const [, word, frameCell, method, maskCell] = entry.cells;
+        const [,, frameCell, method, maskCell] = entry.cells;
         const link = document.createElement("a");
         link.href = "#romb-field";
         link.title = button.title;
-        link.textContent = hit.wave ? "Блок " + (hit.block + 1) + " · " + hit.frame : word.textContent;
+        const positionLabel = (hit.wave ? "Б" + (hit.block + 1) + "·" : "") + hit.frame +
+          (phase ? "·" + phase : "") + (arrows[hit.dir] || "");
+        link.textContent = positionLabel;
         link.addEventListener("click", event => {
           event.preventDefault();
           goToHit();
         });
-        const methodText = methods.join(" · ") || "Прямой";
-        const maskText = [mask, flags.rowReverseMask && "Реверса"].filter(Boolean).join(" · ");
-        if (hit.wave || hit.phase) {
-          if (hit.phase) link.textContent = (hit.wave ? "Блок " + (hit.block + 1) + " · " : "") + hit.frame + " · " + phase;
-          for (const [cell, value] of [[frameCell, link], [method, methodText], [maskCell, maskText || "—"]]) {
-            const line = document.createElement("div");
-            line.append(value);
-            cell.append(line);
-          }
-        } else {
-          word.replaceChildren(link);
-          frameCell.textContent = phase ? hit.frame + " " + phase : hit.frame;
-          method.textContent = methodText;
-          maskCell.textContent = maskText;
+        const methodText = [flags.inverse && "И", flags.reverse && "Р", flags.half && "½"].filter(Boolean).join("") || "Пр";
+        const maskText = [mask, flags.rowReverseMask && "Р"].filter(Boolean).join("+") || "—";
+        if (frameCell.childElementCount) entry.setAttribute("data-multiple", "");
+        for (const [cell, value, hint] of [[frameCell, link, button.title], [method, methodText, methods.join(" · ") || "Прямой"],
+          [maskCell, maskText, [mask, flags.rowReverseMask && "Реверса"].filter(Boolean).join(" · ") || "Без маски"]]) {
+          const line = document.createElement("div");
+          line.title = hint;
+          line.append(value);
+          cell.append(line);
         }
         entry.setAttribute("data-found", "");
       }
@@ -756,7 +849,7 @@
           host.erasureChanged(atFrame, erasures.size === 0);
           erasures.set(atFrame, hit);
           replayErasure(owner, atFrame);
-          run.next++;
+          run.next = nextIncluded(run.next + 1);
           break;
         }
       }
@@ -853,7 +946,7 @@
         const index=blockIndex++, block=context.blocks[index], source=block.source;
         let onlyRow=run ? nextByBlock[index] || 0 : undefined;
         if(run) {
-          while(found.has(hitKey(onlyRow,index)))onlyRow++;
+          while(!included(onlyRow) || found.has(hitKey(onlyRow,index)))onlyRow++;
           nextByBlock[index]=onlyRow;
         }
         if (run && onlyRow>=rows().length) { next(); return; }
@@ -898,7 +991,7 @@
             if(run) {
               const cells=cellsInField(hit,source);
               pendingErasures.push({index,hit,cells});
-              nextByBlock[index]=onlyRow+1;
+              nextByBlock[index]=nextIncluded(onlyRow+1);
               break;
             }
           }
@@ -1058,10 +1151,16 @@
     text.addEventListener("input", highlightSource);
     text.addEventListener("scroll", syncHighlightScroll);
     byId("apply").addEventListener("click", () => {
-      try { settings.rows = parseRows(text.value); editor.close(); changeSearchSetting(); }
+      try {
+        const edited = parseRows(text.value);
+        if (edited.length !== rows().length) delete settings.excluded;
+        settings.rows = edited;
+        editor.close();
+        changeSearchSetting();
+      }
       catch (failure) { error.textContent = failure.message; }
     });
-    byId("initial").addEventListener("click", () => { settings.rows = null; editor.close(); changeSearchSetting(); });
+    byId("initial").addEventListener("click", () => { settings.rows = null; delete settings.excluded; editor.close(); changeSearchSetting(); });
     byId("cancel").addEventListener("click", () => editor.close());
     window.addEventListener("pagehide", invalidate);
     restart();
@@ -1117,12 +1216,21 @@
           if (Array.isArray(saved.rows)) try { settings.rows = parseRows(saved.rows.join("\n")); } catch { /* Use the initial sequence for invalid old settings. */ }
         }
         settings.skipSpaces=settings.dense=true;
+        if (journal) {
+          settings.everyFrame = true;
+          if (typeof saved?.excluded === "string" && saved.excluded.length === rows().length &&
+              /^[01]+$/.test(saved.excluded) && saved.excluded.includes("1")) settings.excluded = saved.excluded;
+        }
         if (draftTwo && !readingModes.some(key => settings[key])) settings.unmasked = true;
         restart();
       },
       waitsForFrames,
       altersField: () => many ? singleProfile.eraseRun !== null || singleProfile.erasures.size > 0 : eraseRun !== null || erasures.size > 0,
-      resetErasures(from = 1) { leaveMany(); erasures.clear(); host.clearErasureOrigin(); restart(from); },
+      resetErasures(from = 1) {
+        leaveMany();
+        if (journal) manyProfile = null;
+        erasures.clear(); host.clearErasureOrigin(); restart(from);
+      },
       discardErasuresAfter, replayErasure, blocksEraseStep,
       updateMany(context, isMoving = false) {
         if (!useMany(context,isMoving)) return;

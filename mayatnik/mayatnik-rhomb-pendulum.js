@@ -1979,7 +1979,8 @@
     status.hidden = true;
     header.append(tabs, close, status);
     gallery.append(title, header, panel);
-    document.body.append(gallery);
+    let galleryHome = document.body;
+    galleryHome.append(gallery);
     let opener, openerExpanded, applying = false, sidePresetDraft = null;
     const storage="zerk_romb_builder_presets_v1";
     const projects = byId("romb-builder-projects");
@@ -2004,7 +2005,7 @@
         const id=personal ? "builder" : tabOptions.find(t=>t.tab.getAttribute("aria-selected")==="true")?.id;
         selectTab(id);
       }
-      const host = document.fullscreenElement || document.body;
+      const host = document.fullscreenElement || galleryHome;
       if (gallery.parentNode !== host) host.append(gallery);
       gallery.showModal();
       document.body.classList.add("romb-presets-gallery-open");
@@ -2025,7 +2026,42 @@
       name.select();
     }
     function dismiss() { if (!applying) gallery.close(); }
-    presetGallery = {open, saveSide, get active() { return gallery.open; }};
+    function mountLibrary(library, toggle) {
+      // Keep the live controls under the app root for lookup and delegated events.
+      galleryHome = root;
+      galleryHome.append(gallery);
+      title.textContent = "Заготовки и библиотека";
+      gallery.setAttribute("data-library", "");
+      header.prepend(toggle);
+      gallery.insertBefore(library, panel);
+      const narrow = matchMedia("(max-width:640px)");
+      function showLibrary(visible) {
+        library.hidden = !visible;
+        toggle.setAttribute("aria-expanded", String(visible));
+        gallery.toggleAttribute("data-library-open", visible);
+        if (!visible) for (const picker of library.querySelectorAll("details[open]")) picker.open = false;
+      }
+      toggle.addEventListener("click", () => showLibrary(library.hidden));
+      narrow.addEventListener("change", () => showLibrary(!narrow.matches));
+      tabs.addEventListener("click", () => { if (narrow.matches) showLibrary(false); });
+      tabs.addEventListener("keydown", event => {
+        if (narrow.matches && ["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) showLibrary(false);
+      });
+      showLibrary(!narrow.matches);
+      // Commands that need the field or another modal must leave the gallery first.
+      library.addEventListener("click", event => {
+        if (event.target.closest("#romb-statistics-toggle,#romb-links-open,#romb-frame-library-load," +
+            "#romb-export-phase-order,#romb-gif-crop,#romb-record,#romb-record-video,#romb-record-live,#romb-record-exact,#romb-record-lossless," +
+            "#romb-live-inset,#romb-live-full,#romb-live-wide,#romb-live-hide,[data-video-format],[data-video-guide]")) {
+          dismiss();
+        }
+      },true);
+      gallery.addEventListener("close", () => {
+        if (narrow.matches) showLibrary(false);
+        for (const picker of library.querySelectorAll("details[open]")) picker.open = false;
+      });
+    }
+    presetGallery = {open, saveSide, mountLibrary, get active() { return gallery.open; }};
     close.addEventListener("click", dismiss);
     gallery.addEventListener("cancel", event => { if (applying) event.preventDefault(); });
     gallery.addEventListener("keydown", event => event.stopPropagation());
@@ -2036,10 +2072,10 @@
         name.value = "";
       }
       document.body.classList.remove("romb-presets-gallery-open");
-      if (gallery.parentNode !== document.body) document.body.append(gallery);
+      if (gallery.parentNode !== galleryHome) galleryHome.append(gallery);
       if (openerExpanded === null) opener?.removeAttribute("aria-expanded");
       else if (openerExpanded !== undefined) opener?.setAttribute("aria-expanded", openerExpanded);
-      if (opener?.isConnected) opener.focus({preventScroll:true});
+      if (opener?.isConnected && !document.querySelector("dialog[open]")) opener.focus({preventScroll:true});
     });
     const launcher = document.createElement("button");
     launcher.type = "button";
@@ -3390,7 +3426,7 @@
         toggle.setAttribute("aria-pressed", String(active));
       }
       if (fieldSizeSelects[key]) fieldSizeSelects[key].disabled = fractalActive();
-      select.disabled = both || fractalActive();
+      select.disabled = (both && !(draftTwo && mainTab)) || fractalActive();
       select.title = both ? "При двух включённых осях движение задаёт общий маршрут. Этот одноосевой вариант сохранён."
         : key === "x" ? "Горизонтальный ход половин или целого ромба" : "Вертикальный ход половин или целого ромба";
     }
@@ -14554,6 +14590,13 @@
       const {picker, summary, choices, select, title} = entry;
       const option = select.selectedOptions[0];
       if (!option) continue;
+      if (entry.motionList) {
+        for (const choice of choices) {
+          choice.disabled = select.disabled;
+          choice.setAttribute("aria-pressed", String(choice.value === option.value));
+        }
+        continue;
+      }
       if (select === width && entry.widthSubtractOne !== widthSubtractOne) {
         entry.widthSubtractOne = widthSubtractOne;
         for (const choice of choices) {
@@ -14748,7 +14791,8 @@
     const list = picker.querySelector(".romb-route-options");
     const axis = select === width ? "x" : select === heightFactor ? "y" : null;
     const form = axis && byId("romb-size-fraction")?.content.firstElementChild.cloneNode(true);
-    const position = mountPickerPopup(picker, summary, list, {fieldTarget: container === root ? fieldStage : combinedCanvas, pause});
+    const motionList = draftTwo && mainTab && (select === horizontalMotion || select === verticalMotion);
+    const position = motionList ? null : mountPickerPopup(picker, summary, list, {fieldTarget: container === root ? fieldStage : combinedCanvas, pause});
     const editFraction = form ? mountFractionEditor(picker, summary, form, axis, position) : null;
     const availableOptions = Array.from(select.options).filter(option =>
       !option.hasAttribute("data-custom-size") && (select!==colorPreset || option.value!=="") &&
@@ -14762,6 +14806,10 @@
       const label = document.createElement("span");
       label.className = "gz-nm";
       label.textContent = draftTwo && axis && option.value === "unlimited" ? "∞" : option.textContent;
+      if (motionList) {
+        label.textContent = {pendulum:"Маятник", sync:"Подряд", double:"2 подряд"}[option.value] || option.textContent;
+        label.setAttribute("data-user-label", "");
+      }
       if (label.textContent !== option.textContent) button.setAttribute("aria-label", option.textContent);
       button.append(label);
       if (editFraction && option.value === "fraction") button.setAttribute("aria-expanded", "false");
@@ -14770,8 +14818,13 @@
           editFraction(button);
           return;
         }
-        picker.open = false;
-        summary.focus({preventScroll: true});
+        if (motionList) {
+          if (select.value === button.value) return;
+          pause();
+        } else {
+          picker.open = false;
+          summary.focus({preventScroll: true});
+        }
         if (change) {
           change(button.value);
         } else if (select.value !== button.value) {
@@ -14802,7 +14855,20 @@
       list.replaceChildren(...rows);
     } else list.replaceChildren(...choices);
     if (form) list.append(form);
-    selectPickers.push({picker, summary, choices, select, title});
+    selectPickers.push({picker, summary, choices, select, title, motionList});
+    if (motionList) {
+      byId(select === horizontalMotion ? "romb-horizontal-enabled" : "romb-vertical-enabled")?.remove();
+      list.className = "romb-motion-options";
+      picker.replaceWith(list);
+      list.addEventListener("keydown", event => {
+        const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+        if (!step || select.disabled) return;
+        event.preventDefault();
+        event.stopPropagation();
+        choices[(choices.indexOf(event.target) + step + choices.length) % choices.length].focus();
+      });
+      return;
+    }
     summary.addEventListener("pointerdown", event => {
       if (event.button === 0 && !select.disabled) pause();
     }, true);
@@ -20279,7 +20345,11 @@
     }
   });
   byId("romb-reset").addEventListener("click", () => {
-    if (fieldWave?.values) return fieldWave.seek(0);
+    if (fieldWave?.values) {
+      fieldWave.seek(0);
+      if (draftTwo) { sequenceSearch?.restart(0); redraw(); }
+      return;
+    }
     cancelStroke();
     manualTurns=[];
     reset(undefined, {keepScale:true});
@@ -22276,7 +22346,6 @@
   }
 
   function mountViewLibrary(menu, panel) {
-    // Keep the panel outside the scrollable group. Only the launcher moves.
     menu.querySelector("summary").hidden = true;
     libraryButton.hidden = false;
     statisticsButton.className = "gz-hx";
@@ -22286,6 +22355,11 @@
     name.textContent = "Сведения";
     statisticsButton.replaceChildren(name);
     panel.querySelector("h2").after(statisticsButton);
+    if (presetGallery) {
+      presetGallery.mountLibrary(panel, libraryButton);
+      menu.remove();
+      return;
+    }
 
     function position() {
       if (!menu.open) return;
@@ -22429,7 +22503,7 @@
     if (presets && presetGallery) {
       byId("romb-video-presets")?.remove();
       presets.hidden = false;
-      mountTopTab(presets,"presets","Заготовки");
+      mountTopTab(presets,"presets","Заготовки и библиотека");
       presets.addEventListener("click", () => presetGallery.open(presets));
     }
     const menuKey = draftTwo ? "romb-draft-two-side-menu" : "romb-side-menu";
@@ -23561,8 +23635,8 @@
   }
   if (!hubFour) {
     document.addEventListener("pointerdown", event => {
-      if (presetGallery?.active) return;
       for (const picker of popupPickers) {
+        if (presetGallery?.active && !picker.closest("#romb-presets-gallery")) continue;
         const togglingWidth = event.target.closest?.("#romb-width-minus-one") && picker.dataset.rombPicker === "romb-width";
         if (picker.open && !picker.contains(event.target) && !togglingWidth) picker.open = false;
       }
