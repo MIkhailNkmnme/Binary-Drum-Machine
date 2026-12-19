@@ -18166,6 +18166,9 @@
 
   function tick(now) {
     frameRequest = 0;
+    // Hold ongoing playback and previous seeks while the pointer owns the
+    // timeline. The slider's change event resumes even after a cancelled drag.
+    if (frameControl.hasAttribute("data-scrubbing")) return;
     restorePendingAnimatrix();
     if (fieldWave?.values && !fieldWave.suspended) {
       updateStrobe(now);
@@ -21502,6 +21505,7 @@
       save();
     });
   });
+  frameSlider.addEventListener("change", schedule);
   frameSlider.addEventListener("input", () => {
     const target = frameSlider.valueAsNumber;
     if (draftTwo && mainTab) showSeekProgress(fieldWave?.values ? fieldWave.transportFrame : frame, target);
