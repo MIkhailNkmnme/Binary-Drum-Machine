@@ -2,26 +2,28 @@
 'use strict';
 const $=id=>document.getElementById(id),all=q=>Array.from(document.querySelectorAll(q));
 const qs=new URLSearchParams(location.search);
-const live=qs.get('from')==='romb' && window.frameElement?.rhombView;
+const bridge=qs.get('from')==='romb' && window.frameElement?.rhombView;
+let live=bridge;
 if(qs.get('from')==='romb'&&!live){
  $('calculating').hidden=false;
  $('calculating').textContent='Связь с полем потеряна. Откройте 3D из группы «Вид» Ромба‑2 на сайте.';
  return;
 }
-const canvas=$('canvas'),first=live?live.first:1;
-let source=!live&&['rows','swing'].includes(qs.get('source'))?qs.get('source'):'original';
+const canvas=$('canvas');
+let first=live?live.first:1;
+let source=live?"current":['rows','swing'].includes(qs.get('source'))?qs.get('source'):'original';
 let model=live||makePendulum(source),last=live?live.last:source==='rows'?64:812;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const forms={field:live?live.name:'Исходное поле',fold:'Углы и XOR',bi:'Бирамида',tips:'Общая вершина',tetra:'Тетраэдр'};
-const storageKey=()=>live?'zerk.romb2.3d.v1':source==='original'?'zerk.3d.812.v1':'zerk.3d.812.'+source;
+const storageKey=()=>bridge?'zerk.romb2.3d.v1'+(live?'':'.'+source):source==='original'?'zerk.3d.812.v1':'zerk.3d.812.'+source;
 let saved={};
 try{saved=JSON.parse(localStorage.getItem(storageKey()))||{}}catch{}
 const prefs=live?saved:{...saved,...Object.fromEntries(qs)},num=(v,d,a,b)=>Number.isFinite(+v)?clamp(+v,a,b):d;
 let mode=live?(live.fold?'fold':'field'):Object.hasOwn(forms,prefs.mode)?prefs.mode:'fold',
   layer=!live && ['centres','xor'].includes(prefs.layer)?prefs.layer:'all',
-  zero=prefs.zero!=='0',loop=prefs.loop!=='0',playing=false,spin=false,zoom=1,yaw,tilt,
-  lift=num(prefs.lift,100,0,200),target=live?live.at:Math.round(num(prefs.frame,last,first,last)),scene=null;
-if(source!=='original'){
+  zero=prefs.zero!=='0',loop=!bridge&&prefs.loop!=='0',playing=false,spin=false,zoom=1,yaw,tilt,
+  lift=num(prefs.lift,100,0,Number.MAX_SAFE_INTEGER),target=live?live.at:Math.round(num(prefs.frame,last,first,last)),scene=null;
+if(!live&&source!=='original'){
  if(!qs.has('frame'))target=1;
  if(prefs.zero===undefined)zero=false;
  if(!qs.has('layer'))layer=source==='rows'?'centres':'all';
@@ -38,39 +40,49 @@ function range(bit,height){
  if(direction===1)return [-height/2,height/2];
  return direction===2 && !bit ? [-height,0] : [0,height];
 }
+const foldText=$('fold-help').textContent;
+const maximum=()=>bridge&&source!=='rows'?Math.max(last,MayatnikEdgeFlow.MAX_FRAME):last;
+function timeline(){
+ $('at').min=$('frame').min=first;
+ $('at').max=last;$('frame').max=maximum();
+ $('frame').nextElementSibling.textContent='/ '+last+(maximum()>last?' +':'');
+ const digits=Math.max(3,String(last).length);
+ $('frame').style.setProperty('--frame-width',(18+digits*10)+'px');
+ $('frame').style.setProperty('--compact-frame',(12+digits*8)+'px');
+}
+function extend(n){
+ if(n<=last||last>=maximum())return;
+ last=Math.min(maximum(),Math.max(n,2*last));
+ timeline();
+}
 function showSource(){
- const triangle=source!=='original';
+ const triangle=source==='rows'||source==='swing',fold=live?live.fold:!triangle;
+ forms.field=live?live.name:'Исходное поле';
  $('source').value=source;
- $('size').textContent=triangle?'64 строки　/　XOR':'N 128　/　Уровни 1';
- $('film').hidden=triangle;
- document.querySelector('[data-mode="fold"]').hidden=$('fold-help').hidden=triangle;
- document.querySelector('nav').classList.toggle('live',triangle);
- document.querySelector('[data-mode="field"]').title=triangle?'Показать исходный треугольник':'Исходное поле с достройкой вниз';
- if(triangle&&mode==='fold')mode='field';
- $('frame').nextElementSibling.textContent='/ '+last;
- for(const e of [$('at'),$('frame')])e.max=last;
+ $('size').textContent=triangle?'64 строки　/　XOR':'N '+(live?live.n:128)+'　/　Уровни 1';
+ $('film').hidden=!!bridge||triangle;
+ document.querySelector('[data-mode="fold"]').hidden=$('fold-help').hidden=!fold;
+ $('fold-help').textContent=live?'Свёртка использует настройки группы «Горизонталь» в Ромбе‑2.':foldText;
+ document.querySelector('nav').classList.toggle('live',!fold);
+ document.querySelector('[data-mode="field"]').title=triangle?'Показать исходный треугольник':forms.field;
+ if(!fold&&mode==='fold')mode='field';
+ timeline();
 }
-if(!live)showSource();
-if(live){
- $('source').hidden=$('triangle-help').hidden=$('parity-help').hidden=true;
+if(bridge){
+ $('source').prepend(new Option('Текущее поле · Ромб‑2','current'));
  document.title='Ромб‑2 · Маятник 3D';
- $('size').textContent='N '+model.n+'　/　Уровни 1';
- $('download').hidden=$('film').hidden=$('research-layers').hidden=true;
+ $('download').hidden=true;
  $('back').hidden=false;
- $('back').onclick=()=>live.close();
- if(!live.fold){
-   document.querySelector('[data-mode="fold"]').hidden=$('fold-help').hidden=true;
-   document.querySelector('nav').classList.add('live');
- }else $('fold-help').textContent='Свёртка использует действующие настройки группы «Горизонталь» в Ромбе‑2.';
- $('frame').nextElementSibling.textContent='/ '+last;
- for(const e of [$('at'),$('frame')]){e.min=first;e.max=last}
- if(last>=1000){
-   $('frame').style.setProperty('--frame-width',(18+String(last).length*10)+'px');
-   $('frame').style.setProperty('--compact-frame',(12+String(last).length*8)+'px');
- }
+ $('back').onclick=()=>bridge.close();
+ $('extend-help').hidden=false;
 }
+showSource();
 $('speed').value=['1','2','4','8','16'].includes(prefs.speed)?prefs.speed:'8';
-$('lift').value=lift;
+function heightScale(){
+ if(lift>=+$('lift').max||lift<=100)$('lift').max=Math.max(200,2*lift);
+ $('lift').value=$('lift-value').value=lift;
+}
+heightScale();
 const colors=new Map();
 function colorAt(n){
  if(!colors.has(n)){
@@ -81,6 +93,11 @@ function colorAt(n){
 }
 const plus=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>k*v),sub=(a,b)=>plus(a,mul(b,-1)),
  unit=a=>mul(a,1/(Math.hypot(...a)||1)),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+let xorModel;
+function activeModel(){
+ if(live&&!flat()&&layer==='xor')return xorModel??=liveLayers(bridge.xorRun());
+ return model;
+}
 const flat=()=>mode==='field'||mode==='fold';
 // A bounded batch keeps the buffer size independent of the source dimensions.
 const capacity=262144,values=new Float32Array(capacity*4),sites=new Int32Array(capacity);
@@ -90,7 +107,7 @@ let scaleY,lines=[],extent,place,peak=0,topLevel=0,bottomLevel=0,axis=1,spanX=1,
 function store(){
  const v={mode,layer,placement,frame:target,zero:zero?'1':'0',loop:loop?'1':'0',lift,speed:$('speed').value,direction:directions[direction][0]};
  try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
- if(!live&&location.protocol!=='file:'){
+ if(!bridge&&location.protocol!=='file:'){
    const url=new URL(location.href);
    for(const [name,value] of Object.entries({...v,source}))url.searchParams.set(name,value);
    try{history.replaceState(null,'',url)}catch{}
@@ -129,7 +146,7 @@ function geometry(){
  const U=[1,0,0],V=[0,0,1],T=[0,1,0],B=[0,-1,0],eq=[[-1,0,0],V,U,[0,0,-1]];
  const H=Math.sqrt(2/3),R=1/Math.sqrt(3);
  const vertices=[[0,.75*H,0],[-.5,-H/4,R/2],[.5,-H/4,R/2],[0,-H/4,-R]];
- scaleY=(plain ? .00085 : mode==='tetra' ? .00024 : .00058)*(live?812/Math.max(32,live.at,peak):source==='rows'?32:source==='swing'?812/Math.max(64,peak):1);
+ scaleY=(plain ? .00085 : mode==='tetra' ? .00024 : .00058)*(live?812/Math.max(32,live.at,peak):source==='rows'?32:source==='swing'?812/Math.max(64,peak):812/Math.max(812,peak));
  extent=plain?1.08:mode==='tips'?1.78:mode==='bi'?1.16:placement==='faces'?.70:.97;
  if(mode==='tetra')for(let i=0;i<4;i++)for(let j=0;j<i;j++)edge(vertices[i],vertices[j]);
  if(plain){
@@ -147,7 +164,7 @@ function geometry(){
    return;
  }
  // Live grids need no padding arrays. Use the parity of the physical X,Y directly.
- const nx=live?Math.ceil(W/2):W,ny=live?Math.ceil(rows/2):rows,side=Math.max(nx,ny);
+ const nx=scene.nx??W,ny=scene.ny??rows,side=Math.max(nx,ny);
  const facets=[];
  for(let p=0;p<4;p++){
    if(mode==='tetra'&&placement==='faces'){
@@ -176,7 +193,7 @@ function geometry(){
  }
  place=(index,i)=>{
    const x=index%W,y=Math.floor(index/W);
-   if(live)facets[(x&1)+2*(y&1)](x>>1,y>>1,i);
+   if(live)facets[scene.phase(x,y)]((scene.u?scene.u(x,y):x)>>1,(scene.v?scene.v(x,y):y)>>1,i);
    else facets[Math.floor(y/rows)](x,y%rows,i);
  };
 }
@@ -194,7 +211,7 @@ function pack(from){
    if(b||live?.colors?.[t]){
      const color=colorAt(t);values[j]=color[0];values[j+1]=color[1];values[j+2]=color[2];
    }else{
-     const g=t===0?.095:.25+.18*(t/Math.max(1,live?peak:812));
+     const g=t===0?.095:.25+.18*(t/Math.max(1,Math.max(peak,live?1:812)));
      values[j]=g*.72;values[j+1]=g*.94;values[j+2]=g*1.15;
    }
  }
@@ -219,6 +236,7 @@ function gpu(){
  layout(location=2) in vec3 v;
  layout(location=3) in vec3 n;
  layout(location=4) in vec4 value;
+ uniform float depthScale;
  uniform vec3 rightAxis,upAxis,eye;
  uniform vec2 fit;
  uniform float heightScale,offset;
@@ -245,7 +263,7 @@ function gpu(){
        ink=vec3(float(id&255),float((id>>8)&255),float(id>>16))/255.;
      }
    }
-   gl_Position=vec4(dot(p,rightAxis)*fit.x,(dot(p,upAxis)-offset)*fit.y,-dot(p,eye)*.2,1.);
+   gl_Position=vec4(dot(p,rightAxis)*fit.x,(dot(p,upAxis)-offset)*fit.y,-dot(p,eye)*depthScale,1.);
  }`);
  shader(gl.FRAGMENT_SHADER,`#version 300 es
  precision highp float;
@@ -283,6 +301,7 @@ function gpu(){
      gl.uniform3fv(uniform('rightAxis'),r);gl.uniform3fv(uniform('upAxis'),u);gl.uniform3fv(uniform('eye'),z);
      gl.uniform2f(uniform('fit'),2*k/w,2*k/h);gl.uniform1f(uniform('offset'),offset);
      gl.uniform1f(uniform('heightScale'),unit);
+     gl.uniform1f(uniform('depthScale'),1/(3+peak*unit));
      gl.uniform1i(uniform('centered'),direction===1?1:0);
      function pass(pick){
        gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -391,7 +410,9 @@ function software(){
 }
 const renderer=gl?gpu():software(),nf=new Intl.NumberFormat('ru-RU');
 function update(){
- scene=model.read(mode,layer);const {val,ink,W,H}=scene;
+ scene=activeModel().read(mode,layer);
+ if(live&&!flat())scene=liveGrid(scene,layer);
+ const {val,ink,W,H}=scene;
  let ones=0,zeros=0;
  peak=topLevel=bottomLevel=0;
  for(let i=0;i<val.length;i++){
@@ -405,7 +426,7 @@ function update(){
  visible=ones+(zero?zeros:0);
  geometry();
  if(visible<=capacity)pack(0);
- $('dims').textContent=flat()?W+' × '+H:live?'4 · '+Math.ceil(W/2)+' × '+Math.ceil(H/2):'4 × '+W+' × '+H;
+ $('dims').textContent=flat()?W+' × '+H:live?'4 · '+scene.nx+' × '+scene.ny:'4 × '+W+' × '+H;
  $('tally').textContent=nf.format(ones);$('zeros').textContent=nf.format(zeros);$('peak').textContent=peak;
  $('mode-title').textContent=forms[mode];$('hint').hidden=true;
  if(source==='rows'&&!flat()&&layer==='all')$('camera').textContent='II и III · X + Y нечётно';
@@ -418,7 +439,7 @@ function describe(i){
  const {W,val,ink}=scene;
  if(!Number.isInteger(i)||i<0||i>=val.length||val[i]<0)return;
  const x=i%W,y=Math.floor(i/W);
- const phase=live?(x&1)+2*(y&1):Math.floor(y/scene.H);
+ const phase=live&&!flat()?scene.phase(x,y):Math.floor(y/scene.H);
  const name=flat()?'':'Фаза '+indices[phase]+'　';
  const [lo,hi]=range(val[i],ink[i]);
  h.textContent=name+(flat()||live?'X '+x+'　Y '+y:'U '+x+'　V '+(y%scene.H))+
@@ -456,9 +477,9 @@ function draw(){
  let k=Math.min(w/(2.12*extent),(h-pad*q)/(2.05*extent));
  if(flat()){
    const w0=spanX,d=spanY;
-   k=Math.min(.92*w/(2*(Math.abs(c)*w0+Math.abs(s)*d)),Math.max(60*q,h-pad*q)/(2.04*Math.abs(a)*(Math.abs(s)*w0+d*Math.abs(c))+b*unit*(topLevel+bottomLevel)+.02));
+   k=Math.min(.92*w/(2*(Math.abs(c)*w0+Math.abs(s)*d)),Math.max(60*q,h-pad*q)/(2.04*Math.abs(a)*(Math.abs(s)*w0+d*Math.abs(c))+Math.abs(b)*unit*(topLevel+bottomLevel)+.02));
  }
- const camera={w,h,k:Math.max(1,k)*zoom,r,u,z,offset,unit};
+ const camera={w,h,k:Math.max(Number.EPSILON,k)*zoom,r,u,z,offset,unit};
  drawFaces(camera,q);renderer.draw(camera);redraw=false;pendingPick=null;
 }
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value))}
@@ -467,26 +488,26 @@ function sync(){
  for(const b of all('[data-layer]'))b.setAttribute('aria-pressed',String(b.dataset.layer===layer));
  $('placement').hidden=mode!=='tetra';
  for(const b of all('[data-placement]'))b.setAttribute('aria-pressed',String(b.dataset.placement===placement));
- $('phase').hidden=flat()||!!live;pressed('spin',spin);pressed('zero',zero);pressed('loop',loop);
+ $('phase').hidden=flat();pressed('spin',spin);pressed('zero',zero);pressed('loop',loop);
  const key=directions[direction], next=directions[(direction+1)%3];
  $('direction').dataset.direction=key[0];
  $('direction').firstElementChild.textContent=key[1];
  $('direction').title=key[2]+' · Далее — '+next[2];
  $('direction').setAttribute('aria-label','Направление высоты · '+key[2]);
- $('lift-value').value=lift+'%';
+
  $('play').firstElementChild.textContent=playing?'Ⅱ Пауза':'▶ Пуск';
  $('play').setAttribute('aria-label',playing?'Пауза':'Пуск');
  $('at').value=target;$('at').style.setProperty('--progress',100*(target-first)/(last-first)+'%');
  if(document.activeElement!==$('frame'))$('frame').value=target;
- $('prev').disabled=target===first;$('next').disabled=target===last;
+ $('prev').disabled=target===first;$('next').disabled=target===maximum();
 }
 function setFrame(n,stop=true){
- target=Math.round(clamp(n||first,first,last));if(stop)playing=false;
+ target=Math.round(clamp(n||first,first,maximum()));extend(target);if(stop)playing=false;
  clock=performance.now();sync();store();schedule();
 }
 function toggle(){
  playing=!playing;
- if(playing&&target===last)target=first;
+ if(playing&&target===last&&(loop||last===maximum()))target=first;
  setFrame(target,false);
 }
 function cameraChange(){
@@ -507,8 +528,10 @@ function advanceView(now){
  scheduled=false;
  if(spin){$('hint').hidden=true;yaw+=clamp(now-previous,0,60)*.00034;redraw=true}
  previous=now;
+ const model=activeModel();
  const interval=1000/+$('speed').value;
  if(playing&&model.frame===target&&scene&&now-clock>=interval){
+   if(!loop)extend(target+1);
    if(target<last)target++;
    else if(loop)target=first;
    else{playing=false;store()}
@@ -523,15 +546,20 @@ function advanceView(now){
  if(redraw&&scene)draw();
  if(playing||spin||model.frame!==target)schedule();
 }
+let current;
 $('source').onchange=()=>{
- if(live)return;
+ if(live)current={last,target,zero,layer,mode};
  source=$('source').value;
  playing=false;
- model=makePendulum(source);
+ live=source==='current'?bridge:null;
+ first=live?live.first:1;
+ colors.clear();
+ model=live||makePendulum(source);
  last=source==='rows'?64:812;
  target=source==='original'?812:1;
  zero=source==='original';
  layer=source==='rows'?'centres':'all';
+ if(live)({last,target,zero,layer,mode}=current);
  scene=null;pendingPick=null;
  $('hint').hidden=true;
  showSource();resetCamera();sync();store();schedule();
@@ -561,9 +589,15 @@ $('at').oninput=e=>setFrame(+e.target.value);
 $('frame').onchange=e=>{setFrame(+e.target.value);e.target.value=target};
 $('frame').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 $('speed').onchange=()=>{clock=performance.now();store()};
-$('lift').oninput=e=>{lift=+e.target.value;$('lift-value').value=lift+'%';store();cameraChange()};
+$('lift').oninput=e=>{lift=+e.target.value;$('lift-value').value=lift;store();cameraChange()};
+$('lift').onchange=heightScale;
+$('lift-value').onchange=e=>{
+ lift=num(e.target.valueAsNumber,lift,0,Number.MAX_SAFE_INTEGER);
+ heightScale();store();cameraChange();
+};
+$('lift-value').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 window.addEventListener('keydown',e=>{
- if(live&&e.key==='Escape'&&!$('manual').open){e.preventDefault();live.close();return}
+ if(bridge&&e.key==='Escape'&&!$('manual').open){e.preventDefault();bridge.close();return}
  if($('manual').open||/INPUT|SELECT/.test(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.key==='ArrowLeft')setFrame(target-1);
  else if(e.key==='ArrowRight')setFrame(target+1);
@@ -571,6 +605,10 @@ window.addEventListener('keydown',e=>{
  else return;
  e.preventDefault();
 });
+function scaleZoom(factor){
+ const value=zoom*factor;
+ if(Math.fround(value)>0&&Number.isFinite(Math.fround(value)))zoom=value;
+}
 const touches=new Map();let start=null,dist=0;
 const gap=()=>{const [a,b]=Array.from(touches.values());return Math.hypot(a.x-b.x,a.y-b.y)};
 canvas.onpointerdown=e=>{
@@ -582,13 +620,13 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
  const p=touches.get(e.pointerId);if(!p)return;
  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
- if(touches.size===2){const d=gap();zoom=clamp(zoom*d/(dist||1),.3,8);dist=d}
+ if(touches.size===2){const d=gap();if(dist&&d)scaleZoom(d/dist);dist=d}
  else{if(start&&Math.hypot(p.x-start[0],p.y-start[1])<3)return;
-   start=null;yaw-=dx*.009;tilt=clamp(tilt+dy*.009,-1.55,1.55)}
+   start=null;yaw-=dx*.009;tilt+=dy*.009}
  spin=false;pressed('spin',false);cameraChange();
 };
 canvas.onpointerup=e=>{
- if(start&&touches.size===1&&scene&&model.frame===target){
+ if(start&&touches.size===1&&scene&&activeModel().frame===target){
    const left=clamp(e.offsetX,0,canvas.clientWidth-1),top=clamp(e.offsetY,0,canvas.clientHeight-1);
    pendingPick={left,top,x:Math.floor(left*canvas.width/canvas.clientWidth),y:Math.floor(top*canvas.height/canvas.clientHeight)};
    playing=spin=false;sync();cameraChange();
@@ -596,10 +634,10 @@ canvas.onpointerup=e=>{
  touches.delete(e.pointerId);start=null;
 };
 canvas.onlostpointercapture=e=>{touches.delete(e.pointerId);start=null};
-canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0012),.3,8);cameraChange()},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();scaleZoom(Math.exp(-e.deltaY*.0012));cameraChange()},{passive:false});
 new ResizeObserver(cameraChange).observe(canvas);
 window.addEventListener('pagehide',store);
 if(location.protocol==='file:')$('download').hidden=true;
 resetCamera();sync();schedule();
-if(live)live.ready();
+if(bridge)bridge.ready();
 })();

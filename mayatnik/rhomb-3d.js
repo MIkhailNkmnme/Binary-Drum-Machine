@@ -68,13 +68,17 @@
       n,at,first:0,last:Math.max(1,limit,at),fold,
       name:wave?"Аниматрица · "+((wave.sourceControl??0)+1):"Исходное поле",
       colors:inkLab?.capture().colors ?? {},
+      xorRun(){
+        const copy=wave?waveSource(config):replay();
+        return {seek:(target,budget)=>copy.seek(target,budget),read:()=>copy.read(false)};
+      },
       get frame(){return source.frame},
       seek:(target,budget)=>source.seek(target,budget),
       read:mode=>source.read(mode==="fold"),
       ready(){close.remove();viewer.focus()},
       close(){dialog.close()}
     };
-    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=715";
+    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=720";
     dialog.addEventListener("close",()=>{
       dialog.remove();
       delete viewer.rhombView;

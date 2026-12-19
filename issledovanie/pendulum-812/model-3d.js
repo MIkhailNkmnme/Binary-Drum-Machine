@@ -18,7 +18,7 @@ function makePendulum(source='original'){
  const radius=growing?63:triangle?287:351,cy=growing?63:triangle?31:159;
  // Как и в phase-relief, каждая фаза занимает свою пару чётностей.
  const S=(radius+1)/2,L=S*S,loc=new Int32Array(4*L).fill(-1);
- const xor=new Uint16Array(4*L), before=new Uint8Array(4*L);
+ const xor=new Uint32Array(4*L), before=new Uint8Array(4*L);
  for(let v=0;v<=radius;v++)for(let u=0;u<=radius;u++){
    const x=cx+u-v,y=cy+u+v-radius;
    if(x<0||x>=W||y<0||y>=H)continue;
@@ -34,10 +34,11 @@ function makePendulum(source='original'){
      xor[i]+=before[i]^bit;before[i]=bit;
    }
  }
- const cache=[];
+ const cache=new Map();
  function save(){
-   cache[frame>>6]={frame,endPaintedRow,val:val.slice(),ink:Uint16Array.from(ink),xor:xor.slice(),
-     branches:branches.map(b=>({...b}))};
+   if(cache.size>=17)cache.delete(Array.from(cache.keys())[1]);
+   cache.set(frame,{frame,endPaintedRow,val:val.slice(),ink:Uint32Array.from(ink),xor:xor.slice(),
+     branches:branches.map(b=>({...b}))});
  }
  function restore(p){
    frame=p.frame;endPaintedRow=p.endPaintedRow;
@@ -59,11 +60,12 @@ function makePendulum(source='original'){
    frame++;
    if(!triangle)buildBottomTriangle(height,Math.max(height,endPaintedRow));
    phases();
-   if(frame%64===0&&!cache[frame>>6])save();
+   if(frame%64===0&&!cache.has(frame))save();
  }
  save();
  function seek(n,budget=Infinity){
-   const p=cache[Math.min(n>>6,cache.length-1)];
+   let p=cache.get(0);
+   for(const point of cache.values())if(point.frame<=n&&point.frame>p.frame)p=point;
    if(n<frame||p.frame>frame)restore(p);
    const until=performance.now()+budget;
    while(frame<n){advance();if(performance.now()>=until)break}
@@ -82,7 +84,7 @@ function makePendulum(source='original'){
    // В общей рамке позиций без прообраза касаться нельзя.
    if(layer==='all'){
      const nx=Math.ceil(W/2),ny=Math.ceil(H/2);
-     const bits=new Int8Array(4*nx*ny).fill(-1),levels=new Uint16Array(bits.length);
+     const bits=new Int8Array(4*nx*ny).fill(-1),levels=new Uint32Array(bits.length);
      for(let y=0,k=0;y<H;y++)for(let x=0;x<W;x++,k++){
        const j=((x&1)+2*(y&1))*nx*ny+(y>>1)*nx+(x>>1);
        bits[j]=val[k];levels[j]=ink[k];
@@ -90,7 +92,7 @@ function makePendulum(source='original'){
      return {W:nx,H:ny,val:bits,ink:levels};
    }
    // В фазе XOR высоту даёт число смен выхода, в центрах V — счётчик исходной клетки.
-   const bit=new Int8Array(loc.length).fill(-1),levels=new Uint16Array(loc.length);
+   const bit=new Int8Array(loc.length).fill(-1),levels=new Uint32Array(loc.length);
    for(let i=0;i<loc.length;i++){
      const k=loc[i];if(k<0)continue;
      const x=k%W;
@@ -103,4 +105,57 @@ function makePendulum(source='original'){
    return {W:S,H:S,val:bit,ink:levels};
  }
  return {seek,read,get frame(){return frame}};
+}
+
+// Диагонали храним в координатах поля, без квадратной матрицы вокруг узких полос.
+function liveLayers(run){
+ let counted=-1,levels,width;
+ function seek(target,budget){
+   if(target<counted){counted=-1;levels=null}
+   const end=performance.now()+budget;
+   while(counted<target){
+     if(run.seek(counted+1,Math.max(1,end-performance.now()))!==counted+1)return counted;
+     const {W,H,val}=run.read('field');
+     if(!levels||W!==width||levels.length!==val.length){
+       const next=new Uint32Array(val.length);
+       if(levels){
+         const dx=(W>>1)-(width>>1),left=Math.max(0,-dx),right=Math.min(width,W-dx);
+         for(let y=0;y<Math.min(H,levels.length/width);y++)
+           next.set(levels.subarray(y*width+left,y*width+right),y*W+left+dx);
+       }
+       width=W;levels=next;
+     }
+     for(let y=0;y<H;y++)for(let x=((W>>1)^y)&1;x<W;x+=2){
+       const i=y*W+x;
+       const bit=(val[i-W]===1)^(val[i+W]===1)^(x>0&&val[i-1]===1)^(x<W-1&&val[i+1]===1);
+       levels[i]+=bit^(levels[i]&1);
+     }
+     counted++;
+     if(performance.now()>=end)break;
+   }
+   return counted;
+ }
+ function read(){
+   const {W,H,val}=run.read('field'),bits=new Int8Array(val.length).fill(-1);
+   for(let y=0;y<H;y++)for(let x=((W>>1)^y)&1;x<W;x+=2){
+     const i=y*W+x;
+     if(val[i]>=0||val[i-W]>=0||val[i+W]>=0||(x&&val[i-1]>=0)||(x<W-1&&val[i+1]>=0))
+       bits[i]=levels[i]&1;
+   }
+   return {W,H,val:bits,ink:levels};
+ }
+ return {seek,read,get frame(){return counted}};
+}
+function liveGrid(field,layer){
+ const {W,H}=field;
+ if(layer==='all')return {...field,nx:Math.ceil(W/2),ny:Math.ceil(H/2),phase:(x,y)=>(x&1)+2*(y&1)};
+ const parity=(W>>1)&1,right=W-1-(((W-1)^parity)&1);
+ const val=field.val;
+ if(layer==='centres'){
+   field.val=val.slice();
+   for(let y=0;y<H;y++)for(let x=1-((parity+y)&1);x<W;x+=2)field.val[y*W+x]=-1;
+ }
+ const u=(x,y)=>(x+y-parity)>>1,v=(x,y)=>(y-x+right)>>1;
+ return {...field,u,v,nx:(u(W-1,H-1)>>1)+1,ny:(v(0,H-1)>>1)+1,
+   phase:(x,y)=>((u(x,y)+1)&1)+2*((v(x,y)+1)&1)};
 }

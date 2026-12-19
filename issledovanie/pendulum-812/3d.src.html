@@ -50,12 +50,12 @@ input[type=range]{height:18px;cursor:pointer;margin:0}
 #at{appearance:none;background:linear-gradient(to right,var(--mint) 0 var(--progress),#29404d var(--progress) 100%) no-repeat center/100% 4px}
 #at::-webkit-slider-thumb{appearance:none;background:#befff5;width:12px;height:12px;transform:rotate(45deg);border:1px solid #0f3038}
 .tools{justify-content:space-between;gap:12px}
-.tools label{display:flex;gap:10px;align-items:center;font-size:13px;color:#b3c8d3}
+.tools .height-control{display:flex;gap:10px;align-items:center;font-size:13px;color:#b3c8d3}
 .tools .gz-hx{--gz-h:27px;font-size:12px}
 select{font:13px var(--mono);color:#c2d9e1;border:1px solid #324552;background:#101e2a;height:30px;padding:0 7px;border-radius:3px}
 a{color:var(--mint);text-underline-offset:4px;text-decoration-color:#3f847e}
 a:hover{color:white}
-#lift{width:min(16vw,210px)}#lift-value{width:40px;color:var(--mint)}#guide{color:var(--muted);font-size:12px}
+#lift{width:min(16vw,210px)}#lift-value{width:56px;min-width:0;padding:3px;text-align:right;font:13px var(--mono);color:var(--mint);background:#0a111b;border:1px solid #344956;border-radius:3px;appearance:textfield}#lift-value::-webkit-inner-spin-button{appearance:none}#lift{min-width:20px}#guide{color:var(--muted);font-size:12px}
 dialog{background:#0d1a25;color:inherit;width:min(560px,92vw);padding:25px;border:1px solid #375666;border-radius:7px;line-height:1.55}
 dialog h2{margin:0}dialog::backdrop{background:#010610b8}dialog p{color:#bed0da}dialog strong{color:#e5f7ff}
 @media(max-width:1080px){header{flex-wrap:wrap;padding:8px 15px}nav{order:3;width:100%;justify-content:center}.info,.meta{top:12px}#guide{display:none}.brand svg{width:26px;height:26px}}
@@ -72,7 +72,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 #frame{width:41px;font-size:13px}#play{min-width:47px;padding:0 9px}#speed{padding:0 2px;font-size:11px}
 #placement .gz-hx,#phase .gz-hx,.tools .gz-hx{padding:0 10px;font-size:11px}
 .info{left:13px}.meta{right:13px}#mode-title{font-size:17px}.legend{bottom:8px;left:13px;font-size:10px}
-.small,dt{font-size:9px}dd{font-size:13px;margin:3px 0 7px}#dims{font-size:10px}#lift{width:21vw}.tools label{font-size:11px;gap:6px}
+.small,dt{font-size:9px}dd{font-size:13px;margin:3px 0 7px}#dims{font-size:10px}#lift{width:21vw}.tools .height-control{font-size:11px;gap:6px}
 .tools a{display:none}.row{flex-wrap:nowrap}.tools .group,.row .group{flex-shrink:0}#phase .gz-hx{padding:0 10px;font-size:10px}
 }
 @media(max-width:370px){.row,.group,.tools{gap:2px}.icon{width:31px}#lift{width:17vw}.brand svg{display:none}}
@@ -92,7 +92,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  #back{font-size:11px;padding:0 10px}
 }
 @media(max-width:480px){
- .tools label{flex:1}
+ .tools .height-control{flex:1}
  .tools .group{width:100%;justify-content:center}
  .tools .group button{flex:1}
  #lift{flex:1;max-width:100%;width:60px}
@@ -104,7 +104,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  nav button{grid-column:span 2}
  nav button:nth-child(-n+2){grid-column:span 3}
  #back{padding:0 9px;font-size:11px}
- .tools label{flex:1}#lift{width:65px}
+ .tools .height-control{flex:1}#lift{width:65px}
 }
 @media(max-width:485px){.brand svg{display:none}.brand{gap:2px}h1{font-size:14px}.icon{width:30px}}
 @media(max-width:713px){nav.live button{grid-column:span 3}}
@@ -162,7 +162,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <select id="speed" aria-label="Скорость в кадрах за секунду"><option value="1">1 к/с</option><option value="2">2 к/с</option><option value="4">4 к/с</option><option value="8" selected>8 к/с</option><option value="16">16 к/с</option></select></div>
 <div class="tools">
 <button class="gz-hx" id="direction" title="Направление высоты" aria-label="Направление высоты"><span>↑ Вверх</span></button>
-<label>Высота <input type="range" id="lift" min="0" max="200" value="100"><output id="lift-value">100%</output></label>
+<div class="height-control"><label for="lift">Высота</label><input type="range" id="lift" min="0" max="200" value="100"><input id="lift-value" type="number" min="0" step="any" value="100" aria-label="Высота в процентах" title="Введите высоту в процентах, например 500">%</div>
 <div class="group"><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
 <span id="guide">Поворот мышью · Колесо для масштаба · Щелчок по клетке</span>
 <a href="3d.html" download="Маятник-3D.html" id="download">Скачать HTML</a>
@@ -172,6 +172,8 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </main>
 <dialog id="manual">
 <h2>Как читать рельеф</h2>
+<p id="extend-help" hidden><strong>Продолжение хода.</strong> С выключенным «Повтором» пуск и шаг вперёд продлевают шкалу Маятника. Можно сразу ввести номер кадра до 1 048 576. «Повтор» возвращает к началу шкалы. В списке слева выберите «Текущее поле» для возврата к своему построению.</p>
+<p><strong>Высота.</strong> Введите процент рядом с ползунком. При достижении правого края шкала расширится. Колесо и жест двумя пальцами меняют масштаб, кнопка ⌖ возвращает исходный ракурс.</p>
 <p id="triangle-help"><strong>Серпинский.</strong> В режиме «По строкам» кадр 1 даёт одну вершину, кадр 64 завершает треугольник. В режиме «Маятник» движение начинается с целого треугольника. Каждый ход строит треугольник по XOR на текущем поле без достройки снизу. Форма и ракурс выбираются отдельно.</p>
 <p id="parity-help"><strong>Разбор треугольника.</strong> При росте из одной вершины сумма X и Y нечётная. В «Все биты» заняты только фазы II и III. Для четырёх частей выберите «V · Центры». У этих центров четыре прямых соседа пусты, поэтому их XOR равен нулю. Включите «Нули», чтобы увидеть такие клетки.</p>
 <p><strong>Один столбик — одна клетка.</strong> С каждым приходом единицы высота растёт на один уровень. В паре 1 ⊕ 1 результат равен нулю. Ноль показан серым и сохраняет накопленную высоту. Пустота остаётся прозрачной. В нижней достройке бит переписывается на каждом шаге.</p>
