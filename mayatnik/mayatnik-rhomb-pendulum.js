@@ -21,6 +21,7 @@
   let fieldQuarterTurns = 0;
   const fieldBackgroundButtons = byId("romb-field-background").querySelectorAll("[data-romb-background]");
   const fieldStage = byId("romb-field-stage");
+  let liveRelief;
   const fieldAxis = draftTwo ? byId("romb-field-axis") : null;
   const fieldAxisPaths = fieldAxis?.querySelectorAll("path");
   const fieldAxisAButton = fieldAxis ? byId("romb-field-axis-a") : null;
@@ -12294,6 +12295,8 @@
         const hold=byId("romb-fold-hold");
         if (hold && !hold.hidden && options.foldHold<0) hold.disabled=!frame || !!recording || !!liveRecorder?.active || !!fieldResize;
       }
+      // Share the visible fold before the finally block restores the physical field.
+      if (!privateRunDepth) liveRelief?.update(!!nativeField);
       if (hubFour) {
         hubRenderer?.render(field, branches[1].column, branches[0].column, hubAxes && frame > 0, hubVertical);
         const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
@@ -21610,6 +21613,11 @@
     if (assemblyFormat || variantDialog?.open || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
         event.shiftKey || target.isContentEditable ||
         (!frameKey && target.closest?.("input, select, textarea, .romb-route-picker[open]"))) return;
+    if (event.key==="Escape" && fieldStage.hasAttribute("data-live-3d") && !document.querySelector("dialog[open]")) {
+      event.preventDefault();
+      liveRelief.close();
+      return;
+    }
     if (fieldWave?.values && event.key === "Escape") {
       event.preventDefault();
       fieldWave.close(true);
@@ -24678,14 +24686,34 @@
       open3D.hidden=false;
       const triangle3D=document.createElement("button");
       triangle3D.type="button";
-      triangle3D.setAttribute("aria-haspopup","dialog");
-      triangle3D.setAttribute("aria-expanded","false");
       topTabOrder.push("relief");
       mountTopTab(triangle3D,"relief","Открыть текущее построение в 3D",triangle3D,"3D");
-      triangle3D.title="Маятник 3D · Текущее поле";
-      open3D.addEventListener("click",showRelief);
-      triangle3D.addEventListener("click",showRelief);
-      function showRelief(event){
+      liveRelief=window.RhombRelief.mount({
+        stage:fieldStage,buttons:[open3D,triangle3D],report:showShareStatus,
+        openViewer:showRelief,
+        transport(key){
+          if(key==="ArrowLeft")stepBack();
+          else if(key==="ArrowRight")stepForward();
+          else if(key==="Space")togglePlay();
+        },
+        read(folded){
+          if(!field||fieldResize||libraryRestoring||fieldWave?.partial)return null;
+          const wave=fieldWave?.values ? fieldWave : null;
+          const block=wave?.displayBlocks?.[wave.sourceControl??0]?.source;
+          if(wave&&!block)return null;
+          const projection=folded===undefined&&!wave ? foldedBottom() : null;
+          const f=block??projection?.view??field;
+          const levels=inkLab?.levels&&f.ink;
+          return {
+            at:wave?.transportFrame??frame,n:Number(size.value),fold:false,
+            name:wave?"Аниматрица":folded||projection?"Углы и XOR":"Маятник",
+            field:{W:f.W,H:f.H,val:f.val,ink:levels||null,
+              margin:wave||folded||projection ? 0 : Math.max(0,(f.W-1)/2-(depth-1)),
+              color:inkLab?.active&&f.ink ? i=>inkLab.ink(f,i) : null}
+          };
+        }
+      });
+      function showRelief(button){
         if (!field || fieldResize || recording || liveRecorder?.active || fieldWave?.computing) {
           showShareStatus("Дождитесь окончания расчёта или записи.");
           return;
@@ -24694,7 +24722,7 @@
         if (wave) wave.pause();
         pauseForPicker();
         try {
-          window.RhombRelief.open(event.currentTarget,{
+          window.RhombRelief.open(button,{
             n:Number(size.value), at:wave?.transportFrame ?? frame, limit:Number(frameSlider.max),
             fold:!wave && options.foldMode!=="off" && foldAvailable(), wave,
             inkLab, replay:reliefReplay, close:()=>{syncTransport();redraw()}

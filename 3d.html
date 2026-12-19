@@ -397,6 +397,46 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 @media(min-width:791px) and (max-width:920px) and (max-height:510px){
  nav .gz-hx{padding:0 8px;font-size:10px}
 }
+/* The parent supplies its own menus, timeline and transport. */
+.on-field #app{--rail:132px;--gz-h:28px;--gz-n:10px;padding-top:36px}
+.on-field :is(.brand,.row,.meta,.legend,.camera,#guide,#source,#size,#mode-title,#loop,#help){display:none!important}
+.on-field header,.on-field footer{padding:4px var(--rail);background:transparent;border:0}
+.on-field header,.on-field .tools,.on-field nav{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}
+.on-field header{width:100%;align-items:center}
+.on-field header button,.on-field .tools button{padding:0 11px;font-size:12px}
+.on-field header .icon{width:34px;padding:0;font-size:17px}
+.on-field .info{left:50%;top:4px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2 * var(--rail));text-align:center}
+.on-field :is(#phase,#placement,#look){justify-content:center;margin:3px 0 0;max-width:100%}
+.on-field #pan{position:static;transform:none;justify-content:center;width:auto}
+.on-field #pan button{font-size:18px;padding:0;width:36px;height:29px}
+.on-field .tools .group{width:auto;flex:none}
+.on-field .tools .height-control,.on-field #opacity-box{flex:0 1 auto}
+.on-field #space{background:transparent}
+.on-field #live-faces{position:absolute;inset:0;pointer-events:none}
+.on-field footer{padding-bottom:7px}
+@media(max-width:1050px){
+ .on-field nav{display:none}
+ .on-field #form-picker{display:block;max-width:36vw;min-width:0}
+}
+@media(min-width:1051px){.on-field #form-picker{display:none}}
+@media(max-width:740px){
+ .on-field #app{--rail:32px;padding-top:30px}
+ .on-field #form-picker{flex:1;padding:0;font-size:12px}
+ .on-field header .icon{width:29px}
+ .on-field #back{padding:0 9px}
+ .on-field .tools .height-control{flex:1;min-width:110px}
+ .on-field #lift{flex:1;min-width:26px}
+ .on-field #lift-value{width:45px;font-size:12px}
+ .on-field #direction{width:auto;min-width:0}
+ .on-field .tools button{padding:0 8px;font-size:10px}
+ .on-field #pan button{width:32px}
+}
+@media(max-height:460px){
+ .on-field #app{padding-top:26px}
+ .on-field #dims{display:none}
+ .on-field footer,.on-field header{padding-block:1px}
+ .on-field .tools{gap:2px}
+}
 </style>
 </head>
 <body>
@@ -411,12 +451,15 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" data-mode="tetra" title="Четыре фазы на гранях тетраэдра"><span>Тетраэдр</span></button>
 <button class="gz-hx" data-mode="sierpinski" title="Тетраэдр Серпинского · целый треугольник на каждой грани"><span>Серпинский</span></button>
 </nav>
+<select id="form-picker" hidden aria-label="Форма Маятника в 3D"></select>
 <div class="group"><button class="gz-hx" id="back" title="Вернуться в Ромб‑2 · Esc" aria-label="Вернуться в Ромб‑2" hidden><span>← Ромб‑2</span></button>
+<button class="gz-hx icon" id="examples" title="Отдельное окно 3D · примеры и Серпинский" hidden><span>↗</span></button>
 <button class="gz-hx icon" id="spin" aria-label="Автовращение" title="Автовращение"><span>⟳</span></button>
 <button class="gz-hx icon" id="reset" aria-label="Вернуть исходный ракурс" title="Вернуть ракурс и масштаб"><span>⌖</span></button>
 <button class="gz-hx icon" id="help" aria-label="Как читать рельеф" title="О расчёте и управлении"><span>?</span></button></div>
 </header>
 <div id="space">
+<canvas id="live-faces" hidden aria-hidden="true"></canvas>
 <svg id="facets" preserveAspectRatio="none" aria-hidden="true" hidden>
 <defs><path id="ones-path"/><path id="zeros-path"/></defs>
 <g color="#8be7d4"><polygon/><text>I</text></g>
@@ -1237,6 +1280,7 @@ function liveGrid(field,layer){
 const $=id=>document.getElementById(id),all=q=>Array.from(document.querySelectorAll(q));
 const qs=new URLSearchParams(location.search);
 const bridge=qs.get('from')==='romb' && window.frameElement?.rhombView;
+const inline=!!bridge?.inline;
 const standalone=document.documentElement.hasAttribute('data-standalone');
 const extended=bridge||standalone;
 let live=bridge;
@@ -1251,7 +1295,7 @@ let source=live?"current":qs.get('mode')==='sierpinski'?'rows':['rows','swing'].
 let model=live||makePendulum(source),last=live?live.last:source==='rows'?64:812;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const forms={field:live?live.name:'Исходное поле',fold:'Углы и XOR',bi:'Бирамида',tips:'Общая вершина',tetra:'Тетраэдр',sierpinski:'Серпинский'};
-const storageKey=(src=source)=>standalone?'zerk.3d.main.'+src:bridge?'zerk.romb2.3d.v1'+(src==='current'?'':'.'+src):src==='original'?'zerk.3d.812.v1':'zerk.3d.812.'+src;
+const storageKey=(src=source)=>inline?'zerk.romb2.3d.field.v1':standalone?'zerk.3d.main.'+src:bridge?'zerk.romb2.3d.v1'+(src==='current'?'':'.'+src):src==='original'?'zerk.3d.812.v1':'zerk.3d.812.'+src;
 function preferences(src){
  try{return JSON.parse(localStorage.getItem(storageKey(src)))||{}}catch{return {}}
 }
@@ -1262,7 +1306,11 @@ let mode=live?(live.fold?'fold':'field'):Object.hasOwn(forms,prefs.mode)?prefs.m
   zero=prefs.zero!=='0',loop=extended?standalone&&prefs.loop==='1':prefs.loop!=='0',playing=false,spin=false,zoom=1,yaw,tilt,
   lift=num(prefs.lift,100,0,Number.MAX_SAFE_INTEGER),target=live?live.at:Math.round(num(prefs.frame,last,first,standalone&&source!=='rows'?MayatnikEdgeFlow.MAX_FRAME:last)),scene=null;
 const pattern=()=>mode==='sierpinski';
-if(pattern()&&source!=='rows')mode='field';
+if(inline){
+ mode=Object.hasOwn(forms,prefs.mode)&&prefs.mode!=='fold'?prefs.mode:'sierpinski';
+ layer=['centres','xor'].includes(prefs.layer)?prefs.layer:'all';
+ zero=prefs.zero==='1';
+}else if(pattern()&&source!=='rows')mode='field';
 if(!live&&source!=='original'){
  if(!qs.has('frame'))target=pattern()?64:1;
  if(prefs.zero===undefined)zero=false;
@@ -1317,6 +1365,25 @@ if(bridge){
  $('back').onclick=()=>bridge.close();
  $('extend-help').hidden=false;
 }
+if(inline){
+ document.documentElement.classList.add('on-field');
+ $('back').firstElementChild.textContent='2D';
+ $('back').title='Вернуть плоское поле · Esc';
+ $('back').setAttribute('aria-label',$('back').title);
+ $('examples').hidden=false;
+ $('examples').onclick=bridge.openViewer;
+ forms.sierpinski='4 грани';
+ const four=document.querySelector('[data-mode=sierpinski]');
+ four.firstElementChild.textContent=forms.sierpinski;
+ four.title='Целый Маятник на каждой из четырёх граней';
+ document.querySelector('[data-layer=xor]').title='XOR четырёх соседей текущего кадра';
+ for(const name of ['sierpinski','field','bi','tips','tetra']){
+   $('form-picker').add(new Option(forms[name],name));
+ }
+ $('form-picker').hidden=false;
+ $('form-picker').onchange=e=>document.querySelector('[data-mode="'+e.target.value+'"]').click();
+ document.querySelector('.tools').append($('pan'));
+}
 if(standalone){
  $('back').hidden=false;
  $('back').firstElementChild.textContent='← Хаб';
@@ -1346,7 +1413,7 @@ const plus=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>k*v),sub=(a,b)=>plus(
  unit=a=>mul(a,1/(Math.hypot(...a)||1)),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 let xorModel;
 function activeModel(){
- if(live&&!flat()&&layer==='xor')return xorModel??=liveLayers(bridge.xorRun());
+ if(!inline&&live&&!flat()&&layer==='xor')return xorModel??=liveLayers(bridge.xorRun());
  return model;
 }
 const flat=()=>mode==='field'||mode==='fold';
@@ -1357,7 +1424,7 @@ let used=0,redraw=true,pendingPick=null,clock=0,previous=0;
 let scaleY,lines=[],extent,place,peak=0,topLevel=0,bottomLevel=0,axis=1,spanX=1,spanY=1;
 function store(){
  const v={mode,layer,placement,frame:target,zero:zero?'1':'0',loop:loop?'1':'0',lift,speed:$('speed').value,direction:directions[direction][0]};
- if(source==='rows')v.transparency=transparency;
+ if(inline||source==='rows')v.transparency=transparency;
  try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
  if(!bridge&&location.protocol!=='file:'){
    const url=new URL(location.href);
@@ -1386,6 +1453,8 @@ const triangleFaces=[[0,1,2,3],[2,3,0,1],[1,0,3,2],[3,2,1,0]].map(order=>{
 // For row r, c=0…r, X=(W−1)/2−r+2c. In edge coordinates
 // (r−c,c) is the apex of a triangle with side 1/H. No phase subdivision.
 function buildPattern(){
+ faceMaps=triangleFaces;extent=.64;scaleY=0;
+ if(inline)return;
  const {W,H,val}=scene,paths=['',''];
  for(let row=0;row<H;row++)for(let c=0;c<=row;c++){
    const bit=val[row*W+(W-1)/2-row+2*c];
@@ -1393,7 +1462,6 @@ function buildPattern(){
  }
  $('ones-path').setAttribute('d',paths[1]);
  $('zeros-path').setAttribute('d',zero?paths[0]:'');
- faceMaps=triangleFaces;extent=.64;scaleY=0;
 }
 function tetraGrid(vertices,p,nx,ny){
  const [tip,L,R,opposite]=faceOrder[p].map(i=>vertices[i]);
@@ -1418,6 +1486,7 @@ function geometry(){
  const U=[1,0,0],V=[0,0,1],T=[0,1,0],B=[0,-1,0],eq=[[-1,0,0],V,U,[0,0,-1]];
  if(pattern()){buildPattern();return}
  scaleY=(plain ? .00085 : mode==='tetra' ? .00024 : .00058)*(live?812/Math.max(32,live.at,peak):source==='rows'?32:source==='swing'?812/Math.max(64,peak):812/Math.max(812,peak));
+ if(inline&&!scene.ink)scaleY=(plain?2:mode==='tetra'?.5:1)/Math.max(W,rows);
  extent=plain?1.08:mode==='tips'?1.78:mode==='bi'?1.16:placement==='faces'?.70:.97;
  if(mode==='tetra')for(let i=0;i<4;i++)for(let j=0;j<i;j++)edge(vertices[i],vertices[j]);
  if(plain){
@@ -1476,10 +1545,13 @@ function pack(from){
  let i=from;
  for(;i<val.length&&used<capacity;i++){
    const b=val[i];if(b<0||!b&&!zero)continue;
-   const t=ink[i],j=used*4;
+   const t=ink?.[i]??b,j=used*4;
    place(i,12*used);sites[used++]=i;
    values[j+3]=direction===2&&!b?-t:t;
-   if(b||live?.colors?.[t]){
+   const paint=scene.color?.(i);
+   if(paint){
+     values[j]=(paint&255)/255;values[j+1]=((paint>>8)&255)/255;values[j+2]=((paint>>16)&255)/255;
+   }else if(b||live?.colors?.[t]){
      const color=colorAt(t);values[j]=color[0];values[j+1]=color[1];values[j+2]=color[2];
    }else{
      const g=t===0?.095:.25+.18*(t/Math.max(1,Math.max(peak,live?1:812)));
@@ -1682,21 +1754,40 @@ function software(){
  return {update(){},draw};
 }
 const renderer=gl?gpu():software(),nf=new Intl.NumberFormat('ru-RU');
+// A frame supplied by the parent is already final. Take a spatial XOR only,
+// without replaying history or counting transitions between skipped frames.
+function frameXor({W,H,val}){
+ const bits=new Int8Array(val.length).fill(-1);
+ for(let y=0;y<H;y++)for(let x=((W>>1)^y)&1;x<W;x+=2){
+   const i=y*W+x;
+   const a=x?val[i-1]:-1,b=x<W-1?val[i+1]:-1,c=val[i-W],d=val[i+W];
+   if(val[i]>=0||a>=0||b>=0||c>=0||d>=0)bits[i]=(a===1)^(b===1)^(c===1)^(d===1);
+ }
+ return {W,H,val:bits};
+}
 function update(){
  scene=activeModel().read(pattern()?'field':mode,layer);
- if(live&&!flat())scene=liveGrid(scene,layer);
+ if(inline&&layer==='xor'&&!flat()&&!pattern())scene=frameXor(scene);
+ if(live&&!flat()&&!pattern())scene=liveGrid({...scene},layer);
  const {val,ink,W,H}=scene;
  let ones=0,zeros=0;
+ let margin=scene.margin??0;
  peak=topLevel=bottomLevel=0;
  for(let i=0;i<val.length;i++){
    const bit=val[i];if(bit<0)continue;
-   const t=ink[i];peak=Math.max(peak,t);
+   if(inline&&pattern()){
+     const x=i%W,y=Math.floor(i/W);
+     // Downward cells have both extreme corners on the upper edge.
+     margin=Math.max(margin,Math.abs(x-(W-1)/2)-y+((x^y^(W>>1))&1));
+   }
+   const t=ink?.[i]??bit;peak=Math.max(peak,t);
    if(bit)ones++;else{zeros++;if(!zero)continue}
    if(direction===1){topLevel=Math.max(topLevel,t/2);bottomLevel=topLevel}
    else if(direction===2&&!bit)bottomLevel=Math.max(bottomLevel,t);
    else topLevel=Math.max(topLevel,t);
  }
  visible=ones+(zero?zeros:0);
+ if(inline&&pattern())scene={...scene,margin};
  geometry();
  if(!pattern()&&visible<=capacity)pack(0);
  $('dims').textContent=flat()?W+' × '+H:live?'4 · '+scene.nx+' × '+scene.ny:'4 × '+W+' × '+H;
@@ -1710,6 +1801,11 @@ function update(){
    $('peak').textContent=target;
    $('camera').textContent='I–IV · Один треугольник на каждой грани';
  }else renderer.update();
+ if(inline){
+   const note=!visible ? zeros?' · Включите нули':' · Пусто · Шаг ▶' : scene.ink&&!pattern()?' · Уровни':'';
+   $('dims').textContent=live.name+' · '+target+' · '+W+' × '+H+note;
+   $('live-faces').hidden=!pattern();
+ }
  redraw=true;
 }
 function describe(i,face){
@@ -1717,11 +1813,11 @@ function describe(i,face){
  const {W,val,ink}=scene;
  if(!Number.isInteger(i)||i<0||i>=val.length||val[i]<0)return;
  const x=i%W,y=Math.floor(i/W);
- const phase=live&&!flat()?scene.phase(x,y):Math.floor(y/scene.H);
+ const phase=live&&!flat()&&!pattern()?scene.phase(x,y):Math.floor(y/scene.H);
  const name=pattern()?'Грань '+indices[face]+'　':flat()?'':'Фаза '+indices[phase]+'　';
- const [lo,hi]=range(val[i],ink[i]);
+ const level=ink?.[i]??val[i],[lo,hi]=range(val[i],level);
  h.textContent=name+(flat()||live||pattern()?'X '+x+'　Y '+y:'U '+x+'　V '+(y%scene.H))+
-   '\nБит '+val[i]+(pattern()?'　Строка '+(y+1):'　Уровень '+ink[i]+'\nОт '+nf.format(lo||0)+' до '+nf.format(hi));
+   '\nБит '+val[i]+(pattern()?'　Строка '+(y+1):'　Уровень '+level+'\nОт '+nf.format(lo||0)+' до '+nf.format(hi));
  h.hidden=false;h.style.left=clamp(pendingPick.left+15,5,canvas.clientWidth-h.offsetWidth-5)+'px';
  h.style.top=clamp(pendingPick.top-55,5,canvas.clientHeight-h.offsetHeight-6)+'px';
 }
@@ -1771,6 +1867,77 @@ function drawPattern(project,z){
  });
  if(pendingPick)describe(hit,face);
 }
+// One triangular cell per physical (x,y), including the other parity.
+// An upright cell has its tip at (x,y), a downward one at (x,y+1).
+// The two possible cells in a unit strip share a diagonal. Use the same
+// inverse map for rendering and picking, keeping the source arrays intact.
+function faceCell(l,r){
+ const {W,H,margin}=scene;
+ const x=r-l+(W-1)/2,y=r+l-margin,row=Math.floor(y),left=Math.floor(x);
+ if(row<0||row>=H)return -1;
+ const down=(left^row^(W>>1))&1;
+ const col=left+Number(x-left>(down?1-(y-row):y-row));
+ if(col<0||col>=W)return -1;
+ const index=row*W+col;
+ return scene.val[index]===1||zero&&scene.val[index]===0?index:-1;
+}
+let faceImage;
+function drawLiveFaces(project,z,w,h,cw,ch){
+ const surface=$('live-faces'),ctx=surface.getContext('2d');
+ if(surface.width!==w||surface.height!==h||!faceImage){
+   surface.width=w;surface.height=h;
+   faceImage=ctx.createImageData(w,h);
+ }
+ const pixels=faceImage.data;
+ for(let j=0;j<pixels.length;j+=4){
+   pixels[j]=8;pixels[j+1]=15;pixels[j+2]=24;pixels[j+3]=255;
+ }
+ const size=scene.margin+scene.H,alpha=1-transparency/100;
+ const order=triangleFaces.map(({normal},i)=>({i,facing:dot(normal,z)})).sort((a,b)=>a.facing-b.facing);
+ let hit=-1,face;
+ for(const {i,facing} of order){
+   const g=facetNodes[i],{points,caption}=triangleFaces[i];
+   const xy=points.map(project),polygon=g.firstElementChild,text=g.lastElementChild;
+   polygon.setAttribute('points',xy.map(p=>p.join(',')).join(' '));
+   polygon.style.fillOpacity=0;polygon.style.strokeOpacity=facing>0?.85:.32;
+   g.style.display=facing===0?'none':'';
+   text.style.display=facing>.23?'':'none';
+   const [tx,ty]=project(caption);
+   text.setAttribute('x',tx);text.setAttribute('y',ty);
+   const [[x,y],[lx,ly],[rx,ry]]=xy.map(([a,b])=>[a*w/cw,b*h/ch]);
+   const a=lx-x,b=ly-y,c=rx-x,d=ry-y,det=a*d-b*c;
+   if(!det||!alpha)continue;
+   const dl=d*size/det,dr=-b*size/det,el=-c*size/det,er=a*size/det;
+   if(pendingPick){
+     const dx=pendingPick.left*w/cw-x,dy=pendingPick.top*h/ch-y;
+     const l=dx*dl+dy*el,r=dx*dr+dy*er;
+     if(l>=0&&r>=0&&l+r<=size){
+       const index=faceCell(l,r);
+       if(index>=0||alpha===1){hit=index;face=i}
+     }
+   }
+   const tint=parseInt(g.getAttribute('color').slice(1),16);
+   const red=tint>>16,green=(tint>>8)&255,blue=tint&255;
+   const from=Math.max(0,Math.floor(Math.min(x,lx,rx))),to=Math.min(w,Math.ceil(Math.max(x,lx,rx)));
+   const top=Math.max(0,Math.floor(Math.min(y,ly,ry))),bottom=Math.min(h,Math.ceil(Math.max(y,ly,ry)));
+   for(let v=top;v<bottom;v++){
+     const l0=(v+.5-y)*el,r0=(v+.5-y)*er;
+     for(let u=from;u<to;u++){
+       const l=(u+.5-x)*dl+l0,r=(u+.5-x)*dr+r0;
+       if(l<0||r<0||l+r>size)continue;
+       const idx=faceCell(l,r),j=4*(v*w+u);
+       const ink=idx>=0&&scene.color?.(idx);
+       const light=idx<0?.12:scene.val[idx]?1:.35;
+       const R=ink?ink&255:red*light,G=ink?(ink>>8)&255:green*light,B=ink?(ink>>16)&255:blue*light;
+       pixels[j]+=(R-pixels[j])*alpha;
+       pixels[j+1]+=(G-pixels[j+1])*alpha;
+       pixels[j+2]+=(B-pixels[j+2])*alpha;
+     }
+   }
+ }
+ ctx.putImageData(faceImage,0,0);
+ if(pendingPick)describe(hit,face);
+}
 function drawFaces({w,h,k,r,u,z,offset,shiftX},cw,ch){
  const svg=$('facets');
  if(!faceMaps.length){svg.setAttribute('hidden','');return}
@@ -1778,7 +1945,11 @@ function drawFaces({w,h,k,r,u,z,offset,shiftX},cw,ch){
  // Share the canvas coordinate system, including while the viewport is resizing.
  svg.setAttribute('viewBox','0 0 '+cw+' '+ch);
  const project=p=>[(w/2+shiftX+dot(p,r)*k)*cw/w,(h/2-(dot(p,u)-offset)*k)*ch/h];
- if(pattern()){drawPattern(project,z);return}
+ if(pattern()){
+   if(inline)drawLiveFaces(project,z,w,h,cw,ch);
+   else drawPattern(project,z);
+   return;
+ }
  faceMaps.forEach(({normal,points,caption},i)=>{
    const g=facetNodes[i],facing=dot(normal,z);
    g.firstElementChild.style.fillOpacity='';
@@ -1793,7 +1964,8 @@ function drawFaces({w,h,k,r,u,z,offset,shiftX},cw,ch){
 }
 function draw(){
  const cw=canvas.clientWidth,ch=canvas.clientHeight;if(!cw||!ch)return;
- const q=Math.min(devicePixelRatio||1,2,Math.sqrt((gl?3300000:1050000)/(cw*ch)));
+ const pixelLimit=inline&&pattern()?1600000:gl?3300000:1050000;
+ const q=Math.min(devicePixelRatio||1,2,Math.sqrt(pixelLimit/(cw*ch)));
  const w=Math.round(cw*q),h=Math.round(ch*q);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  const s=Math.sin(yaw),c=Math.cos(yaw),a=Math.sin(tilt),b=Math.cos(tilt);
@@ -1801,11 +1973,11 @@ function draw(){
  const unit=scaleY*lift/100,offset=flat()?b*unit*(topLevel-bottomLevel)/2:mode==='tips'?-b*.1:mode==='tetra'?b*(faceMaps.length ? .07 : .19):0;
  // Reserve the actual controls and legend in portrait. Keep picking, labels
  // and both renderers on the same projection after a rotation.
- const mobile=cw<=820&&innerHeight>510&&innerHeight>innerWidth;
+ const mobile=inline||cw<=820&&innerHeight>510&&innerHeight>innerWidth;
  const panel=e=>e.offsetTop+e.offsetHeight;
  const above=mobile?Math.max(panel(document.querySelector('.info')),panel(document.querySelector('.meta')))+6:0;
  const legend=document.querySelector('.legend');
- const below=mobile?ch-Math.min($('pan').offsetTop,legend.offsetHeight?legend.offsetTop:ch)+5:0;
+ const below=inline?6:mobile?ch-Math.min($('pan').offsetTop,legend.offsetHeight?legend.offsetTop:ch)+5:0;
  const pad=mobile?Math.min(ch-50,above+below):ch<355?10:60;
  let k=Math.min(w/(2.12*extent),(h-pad*q)/(2.05*extent));
  if(flat()){
@@ -1820,6 +1992,7 @@ function draw(){
 }
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value))}
 function sync(){
+ if(inline)$('form-picker').value=mode;
  for(const b of all('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  for(const b of all('[data-layer]'))b.setAttribute('aria-pressed',String(b.dataset.layer===layer));
  $('placement').hidden=mode!=='tetra';
@@ -1920,7 +2093,7 @@ function selectSource(next,requestedMode){
 $('source').onchange=()=>selectSource($('source').value);
 for(const b of all('[data-mode]'))b.onclick=()=>{
  if(mode===b.dataset.mode)return;
- if(b.dataset.mode==='sierpinski'){
+ if(!inline&&b.dataset.mode==='sierpinski'){
    previousSource={source,last,target,zero,layer};
    selectSource('rows','sierpinski');return;
  }
@@ -1992,6 +2165,11 @@ window.addEventListener('keydown',e=>{
  if($('manual').open||/INPUT|SELECT/.test(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;
  const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
  if(e.shiftKey&&move)pan(...move);
+ else if(inline){
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight')bridge.transport(e.key);
+   else if(e.code==='Space'&&e.target.tagName!=='BUTTON'){if(!e.repeat)bridge.transport('Space')}
+   else return;
+ }
  else if(e.key==='ArrowLeft')setFrame(target-1);
  else if(e.key==='ArrowRight')setFrame(target+1);
  else if(e.code==='Space'&&e.target.tagName!=='BUTTON')toggle();
@@ -2032,7 +2210,12 @@ new ResizeObserver(cameraChange).observe(canvas);
 window.addEventListener('pagehide',store);
 if(location.protocol==='file:')$('download').hidden=true;
 resetCamera();sync();schedule();
-if(bridge)bridge.ready();
+if(inline)bridge.ready(()=>{
+ target=bridge.at;
+ scene=null;pendingPick=null;
+ schedule();
+});
+else if(bridge)bridge.ready();
 })();
 
 ;

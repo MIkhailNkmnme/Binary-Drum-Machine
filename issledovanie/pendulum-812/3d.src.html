@@ -156,6 +156,46 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 @media(min-width:791px) and (max-width:920px) and (max-height:510px){
  nav .gz-hx{padding:0 8px;font-size:10px}
 }
+/* The parent supplies its own menus, timeline and transport. */
+.on-field #app{--rail:132px;--gz-h:28px;--gz-n:10px;padding-top:36px}
+.on-field :is(.brand,.row,.meta,.legend,.camera,#guide,#source,#size,#mode-title,#loop,#help){display:none!important}
+.on-field header,.on-field footer{padding:4px var(--rail);background:transparent;border:0}
+.on-field header,.on-field .tools,.on-field nav{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}
+.on-field header{width:100%;align-items:center}
+.on-field header button,.on-field .tools button{padding:0 11px;font-size:12px}
+.on-field header .icon{width:34px;padding:0;font-size:17px}
+.on-field .info{left:50%;top:4px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2 * var(--rail));text-align:center}
+.on-field :is(#phase,#placement,#look){justify-content:center;margin:3px 0 0;max-width:100%}
+.on-field #pan{position:static;transform:none;justify-content:center;width:auto}
+.on-field #pan button{font-size:18px;padding:0;width:36px;height:29px}
+.on-field .tools .group{width:auto;flex:none}
+.on-field .tools .height-control,.on-field #opacity-box{flex:0 1 auto}
+.on-field #space{background:transparent}
+.on-field #live-faces{position:absolute;inset:0;pointer-events:none}
+.on-field footer{padding-bottom:7px}
+@media(max-width:1050px){
+ .on-field nav{display:none}
+ .on-field #form-picker{display:block;max-width:36vw;min-width:0}
+}
+@media(min-width:1051px){.on-field #form-picker{display:none}}
+@media(max-width:740px){
+ .on-field #app{--rail:32px;padding-top:30px}
+ .on-field #form-picker{flex:1;padding:0;font-size:12px}
+ .on-field header .icon{width:29px}
+ .on-field #back{padding:0 9px}
+ .on-field .tools .height-control{flex:1;min-width:110px}
+ .on-field #lift{flex:1;min-width:26px}
+ .on-field #lift-value{width:45px;font-size:12px}
+ .on-field #direction{width:auto;min-width:0}
+ .on-field .tools button{padding:0 8px;font-size:10px}
+ .on-field #pan button{width:32px}
+}
+@media(max-height:460px){
+ .on-field #app{padding-top:26px}
+ .on-field #dims{display:none}
+ .on-field footer,.on-field header{padding-block:1px}
+ .on-field .tools{gap:2px}
+}
 </style>
 </head>
 <body>
@@ -170,12 +210,15 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" data-mode="tetra" title="Четыре фазы на гранях тетраэдра"><span>Тетраэдр</span></button>
 <button class="gz-hx" data-mode="sierpinski" title="Тетраэдр Серпинского · целый треугольник на каждой грани"><span>Серпинский</span></button>
 </nav>
+<select id="form-picker" hidden aria-label="Форма Маятника в 3D"></select>
 <div class="group"><button class="gz-hx" id="back" title="Вернуться в Ромб‑2 · Esc" aria-label="Вернуться в Ромб‑2" hidden><span>← Ромб‑2</span></button>
+<button class="gz-hx icon" id="examples" title="Отдельное окно 3D · примеры и Серпинский" hidden><span>↗</span></button>
 <button class="gz-hx icon" id="spin" aria-label="Автовращение" title="Автовращение"><span>⟳</span></button>
 <button class="gz-hx icon" id="reset" aria-label="Вернуть исходный ракурс" title="Вернуть ракурс и масштаб"><span>⌖</span></button>
 <button class="gz-hx icon" id="help" aria-label="Как читать рельеф" title="О расчёте и управлении"><span>?</span></button></div>
 </header>
 <div id="space">
+<canvas id="live-faces" hidden aria-hidden="true"></canvas>
 <svg id="facets" preserveAspectRatio="none" aria-hidden="true" hidden>
 <defs><path id="ones-path"/><path id="zeros-path"/></defs>
 <g color="#8be7d4"><polygon/><text>I</text></g>

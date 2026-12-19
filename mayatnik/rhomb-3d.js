@@ -78,7 +78,7 @@
       ready(){close.remove();viewer.focus()},
       close(){dialog.close()}
     };
-    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=746";
+    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=747";
     dialog.addEventListener("close",()=>{
       dialog.remove();
       delete viewer.rhombView;
@@ -91,5 +91,74 @@
     button.setAttribute("aria-expanded","true");
     dialog.showModal();
   }
-  window.RhombRelief={open};
+  // The parent owns the clock and the field. Only the renderer lives in the
+  // frame, isolated from the main page's styles and pointer handlers.
+  function mount({stage,buttons,read,transport,openViewer,report}) {
+    let panel,viewer,refresh;
+    let requested=new URLSearchParams(location.search).get("view3d")==="1";
+    function state(active){
+      const label=active?"2D":"3D";
+      stage.toggleAttribute("data-live-3d",active);
+      for(const button of buttons){
+        const title=active?"Вернуть плоское поле Маятника":"Показать Маятник в 3D прямо на поле";
+        button.setAttribute("aria-pressed",String(active));
+        button.setAttribute("aria-label",label+" · "+title);
+        button.title=title;
+        (button.querySelector(".gz-nm")||button).textContent=label;
+      }
+    }
+    function close(){
+      if(!panel)return;
+      refresh=null;
+      panel.remove();
+      panel=viewer=null;
+      state(false);
+    }
+    function toggle(folded){
+      requested=false;
+      if(panel){close();return}
+      const data=read(folded);
+      if(!data){report("Дождитесь готового кадра Маятника.");return}
+      panel=document.createElement("div");
+      panel.id="romb-live-3d";
+      const frame=viewer=document.createElement("iframe");
+      frame.title="Маятник · рабочее поле 3D";
+      frame.rhombView={
+        inline:true,first:0,last:Math.max(1,data.at),...data,
+        get frame(){return this.at},
+        read(){return this.field},
+        seek(){return this.at},
+        ready(render){
+          if(frame!==viewer)return;
+          refresh=render;
+          state(true);
+          update();
+        },
+        transport,close,
+        openViewer(){openViewer(buttons[0])}
+      };
+      frame.onload=()=>{
+        if(frame===viewer&&!refresh){
+          close();report("Не удалось открыть поле 3D. Обновите страницу.");
+        }
+      };
+      frame.src="../issledovanie/pendulum-812/3d.html?from=romb&inline=1&v=747";
+      panel.append(frame);
+      stage.append(panel);
+      const rect=stage.getBoundingClientRect();
+      if(rect.top>0||rect.bottom<innerHeight-42)stage.scrollIntoView({block:"start"});
+    }
+    function update(folded){
+      if(requested&&read(folded)){toggle(folded);return}
+      if(!refresh)return;
+      const next=read(folded);
+      if(!next)return;
+      Object.assign(viewer.rhombView,next);
+      refresh();
+    }
+    buttons.forEach(button=>button.addEventListener("click",()=>toggle()));
+    state(false);
+    return {update,close};
+  }
+  window.RhombRelief={open,mount};
 })();
