@@ -13,7 +13,9 @@ require("./browser.cjs")(async({page,errors,settle})=>{
   }
   await checkTabs(true);
   const tabStyle=b=>[getComputedStyle(b).backgroundColor,getComputedStyle(b,"::after").backgroundColor];
+  const ink=b=>getComputedStyle(b).color;
   const [normal,idle]=await phase.evaluate(tabStyle);
+  assert.equal(await phase.evaluate(ink),"rgb(126, 144, 154)");
   const styles=await tabs.evaluateAll(bs=>bs.map(b=>{
     const edge=getComputedStyle(b,"::after");
     return [getComputedStyle(b).backgroundColor,edge.backgroundColor,edge.getPropertyValue("--tab-line")];
@@ -39,6 +41,7 @@ require("./browser.cjs")(async({page,errors,settle})=>{
   await page.mouse.move(2,150);
   const [active,outline]=await phase.evaluate(tabStyle);
   assert.equal(active,normal);
+  assert.equal(await phase.evaluate(ink),"rgb(245, 238, 238)");
   assert.notEqual(outline,idle);
   assert.equal(await phase.evaluate(b=>getComputedStyle(b,"::after").getPropertyValue("--tab-line")),"2px");
   await checkTabs(true);

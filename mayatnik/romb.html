@@ -1945,17 +1945,18 @@
     .romb-view-buttons::-webkit-scrollbar { display:none; }
     #romb-side-search.romb-search-tab {display:contents}
     #rhomb-pendulum .romb-top-tab {
-      --tab-edge:#f6b174; --tab-fill:rgb(165 92 42 / 46%);
+      --tab-edge:#f6b174; --tab-fill:rgb(165 92 42 / 27%);
       --tab-line:1px; --tab-cut:2.414px; --tab-tip:1.414px;
       position:fixed; top:env(safe-area-inset-top,0px); z-index:62;
       display:flex; align-items:flex-start; justify-content:center; box-sizing:border-box;
       width:66px; height:33px; margin:0; padding:3px 0 0; border:0; list-style:none;
-      clip-path:polygon(0 0,100% 0,50% 100%); background:var(--tab-fill); color:#f5eeee;
+      clip-path:polygon(0 0,100% 0,50% 100%); background:var(--tab-fill); color:#7e909a;
       font:11px/13px monospace; cursor:pointer; touch-action:none; user-select:none;
     }
-    #rhomb-pendulum #romb-reduced-zoom.romb-top-tab {--tab-edge:#f09aca; --tab-fill:rgb(163 57 118 / 46%)}
-    #rhomb-pendulum .romb-search-tab > .romb-top-tab {--tab-edge:#75dfbc; --tab-fill:rgb(26 132 103 / 46%)}
-    #rhomb-pendulum #romb-library-share.romb-top-tab {--tab-edge:#84cfff; --tab-fill:rgb(46 116 178 / 46%)}
+    #rhomb-pendulum #romb-reduced-zoom.romb-top-tab {--tab-edge:#f09aca; --tab-fill:rgb(163 57 118 / 27%)}
+    #rhomb-pendulum .romb-search-tab > .romb-top-tab {--tab-edge:#75dfbc; --tab-fill:rgb(26 132 103 / 27%)}
+    #rhomb-pendulum #romb-library-share.romb-top-tab {--tab-edge:#84cfff; --tab-fill:rgb(46 116 178 / 27%)}
+    #rhomb-pendulum :is(.romb-top-tab:is([aria-pressed="true"],[aria-expanded="true"],:active,:focus-visible),.romb-search-tab[open] > .romb-top-tab) {color:#f5eeee}
     #rhomb-pendulum .romb-compact-transport #romb-reset {
       --tab-edge:#ff9c96; --tab-fill:rgb(170 65 65 / 46%);
       --tab-line:1px; --tab-cut:2.414px; --tab-tip:1.414px;
