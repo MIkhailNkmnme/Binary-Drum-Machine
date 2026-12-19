@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=673"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=678"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=679"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1264,6 +1264,7 @@
       cursor:pointer; touch-action:var(--romb-touch-pan-y, pan-y);
     }
     #romb-field-actions .romb-field-action { cursor:pointer; }
+    #romb-field-actions .romb-field-action[data-wheel-zoom]:not(:active) { cursor:crosshair; }
     #romb-field-stage[data-romb-field-actions] .romb-field-action { touch-action:var(--romb-touch-drag, none); }
     #romb-field-stage .romb-field-action[data-field-action-dragged]:active { cursor:grabbing; }
     #rhomb-pendulum:has([data-romb-field-action="back"]:is(:hover,:focus-visible)) .romb-brand-label[data-direction="back"],
@@ -2034,7 +2035,7 @@
       content:""; box-sizing:border-box; width:70%; aspect-ratio:1; border:inherit; border-radius:50%;
     }
     [data-romb-tab="levels"] .romb-tab-symbol {
-      opacity:.6;
+      width:30%; top:14%; transform:translateX(-50%) rotate(45deg); opacity:.6;
       background:
         linear-gradient(to right,#ef5975 33.33%,#ff8941 33.33% 66.67%,#f3b639 66.67%) top / 100% 34% no-repeat,
         linear-gradient(to right,#ae80ff 33.33%,#fff 33.33% 66.67%,#e8ec57 66.67%) center / 100% 34% no-repeat,
@@ -3455,7 +3456,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=412">Инструкция</a>
+      <a href="romb-instruction.html?v=413">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

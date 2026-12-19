@@ -18923,12 +18923,11 @@
       return;
     }
     const from = clamp(field.left, left, right), to = clamp(field.right, left, right);
-    const lowerTop = clamp(Math.min(field.bottom, physical.bottom), top, lowerEnd);
     const axis = dock?.width ? dock.left + dock.width / 2 : (left + right) / 2;
-    // Extend the existing play diamond down behind the transport. Its top
-    // stays outside the field and the small controls keep pointer priority.
-    const playEnd = dock?.height && lowerEnd === dockTop && lowerTop < lowerEnd
+    // Keep the lower controls reachable even when the drawing fills the window.
+    const playEnd = dock?.height && lowerEnd === dockTop
       ? Math.min(innerHeight,dock.bottom) : lowerEnd;
+    const lowerTop = clamp(Math.min(field.bottom, physical.bottom, playEnd - 140), top, lowerEnd);
     const diameter = Math.max(0, Math.min(192 + (playEnd - lowerEnd), playEnd - lowerTop,
       2 * (axis - left), 2 * (right - axis)));
     // Keep the artwork beside the transport. The hit area can reach the frame
@@ -19045,6 +19044,11 @@
 
   function outsideDraftZoomHeight(y) {
     return draftZoomBounds && (y < draftZoomBounds.top || y >= draftZoomBounds.bottom);
+  }
+
+  function overDraftDrawing(point) {
+    return draftZoomBounds && point.x >= draftZoomBounds.left && point.x < draftZoomBounds.right &&
+      !outsideDraftZoomHeight(point.y);
   }
 
   function paintScrollSide(event) {
@@ -19183,9 +19187,9 @@
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
       const delta = event.deltaY * unit;
       const phaseArea = event.currentTarget === comparison;
-      const action = event.currentTarget.dataset.rombFieldAction;
       const overviewZoom = event.currentTarget === overviewMap && (ctrlZoom || !!fieldWave?.values);
       const screen = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
+      const action = event.currentTarget.dataset.rombFieldAction && !overDraftDrawing(screen);
       const side = element === canvas && !phaseArea && !action && !overviewZoom && !sideEditorViewport
         ? scrollSideAt(screen.x, event.currentTarget === canvas ? screen.y : undefined) : "";
       if (!ctrlZoom && side === "center") {
@@ -19309,13 +19313,14 @@
       }
       event.currentTarget.setPointerCapture(event.pointerId);
       const limitTop = mainDraft && canPanDraftField() && !selectedAssembly && !fieldStack?.active;
-      drag = {id: event.pointerId, x: event.clientX, y: event.clientY, limitTop, passTop, action};
+      const verticalOnly = action && !overDraftDrawing({x:event.clientX,y:event.clientY});
+      drag = {id: event.pointerId, x: event.clientX, y: event.clientY, limitTop, passTop, action, verticalOnly};
     }
     function movePan(event) {
       if (event.currentTarget === element) updateCropCursor(event);
       if (drag?.id !== event.pointerId) return;
       if (drag.action && !drag.moved) {
-        if (Math.abs(event.clientY - drag.y) <= 6) return;
+        if (Math.hypot(drag.verticalOnly ? 0 : event.clientX - drag.x, event.clientY - drag.y) <= 6) return;
         drag.moved = true;
         drag.action.setAttribute("data-field-action-dragged", "");
       }
@@ -19345,7 +19350,7 @@
       const box = bounds();
       const rect = element.getBoundingClientRect();
       const scale = scaleFor(rect, camera, box);
-      const dx = drag.action ? 0 : event.clientX - drag.x;
+      const dx = drag.verticalOnly ? 0 : event.clientX - drag.x;
       if (element===canvas && fieldStack?.active) {
         fieldStack.camera.pan(dx,event.clientY-drag.y);
       } else if (element === canvas && fieldTurn?.active) {
@@ -19895,6 +19900,13 @@
   }
   canvas.addEventListener("pointerenter", paintScrollSide);
   canvas.addEventListener("pointermove", paintScrollSide);
+  for (const button of fieldActionButtons) {
+    button.addEventListener("pointermove", event => {
+      const point = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
+      button.toggleAttribute("data-wheel-zoom", event.pointerType !== "touch" && overDraftDrawing(point) &&
+        !mobileDraft?.matches && !sideScrollWithoutZoom() && !liveFixedStudy());
+    });
+  }
   if (vertexMeasures) {
     // Track the lines without taking canvas and playback clicks away from the field.
     fieldStage.addEventListener("pointermove", event => {
