@@ -19053,6 +19053,30 @@
     const mainView = element === canvas || fieldCopy;
     const canEditCrop = () => !fieldCopy && canEditGifCrop(camera);
     let drag;
+    let nextLift = false;
+    const mainDraft = element === canvas && draftTwo && mainTab && !scenePlayer;
+    function resetLift() {
+      nextLift = false;
+      if (drag) drag.atTop = drag.passTop = false;
+    }
+    if (mainDraft) {
+      window.addEventListener("pointerdown", event => {
+        if (drag || event.target !== canvas || event.button !== 0 || !event.isPrimary) resetLift();
+      }, true);
+      for (const type of ["keydown", "wheel", "pointercancel", "resize", "blur"])
+        window.addEventListener(type, resetLift, {capture:true, passive:true});
+      element.addEventListener("pointerup", event => {
+        if (drag?.id === event.pointerId) nextLift = !!drag.atTop;
+      });
+    }
+    function limitLift(delta, top) {
+      // A field already scrolled past the edge must remain navigable.
+      if (delta <= 0 || drag.passTop || (top < 0 && !drag.atTop)) return delta;
+      if (delta < top) return delta;
+      drag.atTop = true;
+      drag.remainder = 0;
+      return Math.max(0, top);
+    }
     function releaseSamplePhase() {
       if (!mainView || !samplePhaseFactor || fieldWave?.values) return;
       camera.scale = 1 / samplePhaseFactor;
@@ -19244,6 +19268,8 @@
     element.addEventListener("pointerleave", () => { if (!drag) element.style.removeProperty("--romb-crop-cursor"); });
     element.addEventListener("pointerdown", event => {
       if (event.button !== 0 || drag) return;
+      const passTop = nextLift;
+      nextLift = false;
       if (element === canvas && event.pointerType === "touch" && mobileDraft?.matches &&
           root.hasAttribute("data-romb-page-zoomed")) return;
       if (canEditCrop() && camera.raster && !event.shiftKey) {
@@ -19265,7 +19291,8 @@
         element.focus({preventScroll:true});
       }
       element.setPointerCapture(event.pointerId);
-      drag = {id: event.pointerId, x: event.clientX, y: event.clientY};
+      const limitTop = mainDraft && canPanDraftField() && !selectedAssembly && !fieldStack?.active;
+      drag = {id: event.pointerId, x: event.clientX, y: event.clientY, limitTop, passTop};
     });
     element.addEventListener("pointermove", event => {
       updateCropCursor(event);
@@ -19294,7 +19321,8 @@
         return;
       }
       const box = bounds();
-      const scale = scaleFor(element.getBoundingClientRect(), camera, box);
+      const rect = element.getBoundingClientRect();
+      const scale = scaleFor(rect, camera, box);
       if (element===canvas && fieldStack?.active) {
         fieldStack.camera.pan(event.clientX-drag.x,event.clientY-drag.y);
       } else if (element === canvas && fieldTurn?.active) {
@@ -19305,12 +19333,25 @@
         const panInside = element === canvas && canPanDraftField() && !fieldTopScrollSpace && !fieldBottomScrollSpace &&
           !fieldBoard.hasAttribute("data-assembly-stack") &&
           element.clientHeight > (box.bottom - box.top) * scale;
+        let lift = drag.y - event.clientY;
+        if (drag.limitTop && lift < 0) resetLift();
         if (mainView && !panInside && fieldBoard.classList.contains("romb-full-height")) {
-          const delta = drag.y - event.clientY + (drag.remainder ?? 0);
-          const step = Math.round(delta);
+          const delta = lift + (drag.remainder ?? 0);
+          let step = Math.round(delta);
           drag.remainder = delta - step;
+          if (drag.limitTop && step > 0) {
+            const top = fieldStage.getBoundingClientRect().top + fieldTopScrollSpace +
+              (fullFieldBounds().top - box.top) * scale;
+            step = limitLift(step, top);
+          }
           window.scrollBy({top:step, behavior:"instant"});
-        } else camera.y -= (event.clientY - drag.y) / scale;
+        } else {
+          if (drag.limitTop && lift > 0) {
+            const center = rect.top + Math.max(rect.height, fieldCenterReferenceHeight) / 2;
+            lift = limitLift(lift, center + (fullFieldBounds().top - camera.y) * scale);
+          }
+          camera.y += lift / scale;
+        }
       }
       drag.x = event.clientX;
       drag.y = event.clientY;
