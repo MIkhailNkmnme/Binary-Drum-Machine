@@ -19400,14 +19400,13 @@
       }
       event.currentTarget.setPointerCapture(event.pointerId);
       const limitTop = mainDraft && canPanDraftField() && !selectedAssembly && !fieldStack?.active;
-      const verticalOnly = action && !overDraftDrawing({x:event.clientX,y:event.clientY});
-      drag = {id: event.pointerId, x: event.clientX, y: event.clientY, limitTop, passTop, action, verticalOnly};
+      drag = {id: event.pointerId, x: event.clientX, y: event.clientY, limitTop, passTop, action};
     }
     function movePan(event) {
       if (event.currentTarget === element) updateCropCursor(event);
       if (drag?.id !== event.pointerId) return;
       if (drag.action && !drag.moved) {
-        if (Math.hypot(drag.verticalOnly ? 0 : event.clientX - drag.x, event.clientY - drag.y) <= 6) return;
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 6) return;
         drag.moved = true;
         drag.action.setAttribute("data-field-action-dragged", "");
       }
@@ -19437,7 +19436,7 @@
       const box = bounds();
       const rect = element.getBoundingClientRect();
       const scale = scaleFor(rect, camera, box);
-      const dx = drag.verticalOnly ? 0 : event.clientX - drag.x;
+      const dx = event.clientX - drag.x;
       if (element===canvas && fieldStack?.active) {
         fieldStack.camera.pan(dx,event.clientY-drag.y);
       } else if (element === canvas && fieldTurn?.active) {
