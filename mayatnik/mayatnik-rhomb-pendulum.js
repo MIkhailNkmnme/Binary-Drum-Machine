@@ -16715,6 +16715,16 @@
     button.setAttribute("aria-controls",group.id);
     button.after(group);
     const key="romb-manual-tab-open";
+    const grip=document.createElement("div");
+    grip.id="romb-manual-grip";
+    grip.tabIndex=0;
+    grip.title="Перетащить весь пульт · Двойной щелчок возвращает к Р · Alt + стрелки для перемещения, Alt + Home для возврата";
+    grip.setAttribute("aria-label",grip.title);
+    grip.setAttribute("role","group");
+    group.prepend(grip);
+    const placement=window.MayatnikRhombZenLayout.mountFloating(
+      fieldBoard,group,grip,"romb-manual-position");
+    grip.addEventListener("dblclick",()=>{placement.reset();position();});
     function position() {
       if (group.hidden) return;
       const box=button.getBoundingClientRect();
@@ -16722,13 +16732,15 @@
       const avail=edge==="bottom"?box.top:edge==="top"?innerHeight-box.bottom:innerHeight;
       group.style.maxHeight=Math.max(0,avail-6)+"px";
       const pos=dockTabPanel(button,group.offsetWidth,group.offsetHeight);
-      group.style.left=pos.x+"px";
+      group.style.setProperty("--manual-left",pos.x+"px");
       group.style.setProperty("--manual-top",pos.y+"px");
+      placement.update();
     }
     function setOpen(open) {
       cancelStroke();
       stop();
       steering=open;
+      if (!open) placement.cancel();
       // Прекращаем запись и повторы, сохраняя все уже сделанные шаги.
       if (!open) {
         if (handLoop?.path?.length) {

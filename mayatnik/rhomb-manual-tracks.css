@@ -18,3 +18,18 @@
 #rhomb-pendulum #romb-manual-tracks input {box-sizing:border-box;min-width:0;width:0;flex:1;height:23px;text-align:center;color:#cffbfa;background:#101e2a;border:1px solid #3c586a;font:12px monospace;appearance:textfield}
 #romb-manual-tracks input::-webkit-inner-spin-button {appearance:none}
 #romb-manual-pad[data-tracks] :is(#romb-manual-bits,#romb-film-toggle,#romb-manual-guides) {display:none!important}
+
+#romb-manual-menu {left:var(--manual-left)}
+#rhomb-pendulum #romb-manual-menu[data-positioned] {
+  top:var(--romb-placement-top);left:var(--romb-placement-left);
+  max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;
+}
+#romb-manual-grip {
+  position:sticky;top:0;z-index:4;display:grid;place-items:center;width:100%;height:20px;
+  background:#0e1116;cursor:grab;touch-action:none;user-select:none;
+  clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 7px,100% 100%,0 100%,0 7px);
+}
+#romb-manual-grip::before {content:"";width:42px;height:3px;border-block:1px solid #80a6b9}
+#romb-manual-grip:is(:hover,:focus-visible)::before {border-color:#9ffaff}
+#romb-manual-grip:active {cursor:grabbing}
+@media (pointer:coarse) {#romb-manual-grip {height:28px}}

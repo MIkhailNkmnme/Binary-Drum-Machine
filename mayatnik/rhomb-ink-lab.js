@@ -397,6 +397,7 @@
       const heading=el('div',{className:'romb-group-title',textContent:'Краска'});
       heading.dataset.icon='◒';
       const css=el('style',{textContent:`
+        #romb-paint-group[inert]{opacity:.38;filter:grayscale(.75)}
         #romb-ink-lab{--ink-edge:#67dedb}
         #romb-ink-lab #romb-ink-reset{height:24px;min-height:24px;max-height:24px;flex:none}
         #romb-ink-lab .ink-list{display:flex;flex-direction:column;gap:2px;width:120px}
@@ -489,6 +490,7 @@
           s.setAttribute('aria-description',value);
         }
         const enabled=o.mode==='levels';
+        anchor.inert=enabled;
         body.hidden=o.mode==='off' || enabled;
         levels.setAttribute('aria-pressed',String(enabled));
         if (!enabled) clearHistory();
