@@ -15684,12 +15684,12 @@
       if (!scenePlayer) {
         byId("romb-compare-variants")?.remove();
         const editor = byId("romb-builder");
-        if (builder && editor) mountTopTab(editor,"builder","Конструктор",editor,"Констр");
+        if (builder && editor) mountTopTab(editor,"builder","Конструктор",editor,"");
         const stack = document.createElement("button");
         stack.id = "romb-stack-toggle";
         stack.type = "button";
         stack.setAttribute("aria-description","При изменении параметра добавить поле снизу. До трёх полей с общим плеером.");
-        mountTopTab(stack,"stack","Добавить поле для сравнения",stack,"+ Поле");
+        mountTopTab(stack,"stack","Добавить поле для сравнения",stack,"+П");
         if (inkLab) {
           const levels = document.createElement("button");
           levels.id = "romb-one-levels";

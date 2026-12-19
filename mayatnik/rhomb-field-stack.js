@@ -294,7 +294,7 @@ window.RhombFieldStack=(()=>{
     const removeActive=removeButton(board,null);
     removeActive.hidden=true;
     function label() {
-      toggle.textContent=armed ? (rows.length+1)+"/3" : "+ Поле";
+      toggle.textContent=armed ? (rows.length+1)+"/3" : "+П";
       toggle.setAttribute("aria-label",armed ? "Полей "+(rows.length+1)+" из 3. Оставить выбранное поле" : "Добавить поле для сравнения");
       toggle.setAttribute("aria-pressed",String(armed));
       activeLabel.textContent="Поле "+(live+1)+" · Кадр "+wanted;
