@@ -140,7 +140,13 @@
     const zeroColor=typeof saved?.zeroColor==='string' && /^#[0-9a-f]{6}$/i.test(saved.zeroColor) ? saved.zeroColor : '#000000';
     const zeroBrightness=Number.isInteger(saved?.zeroBrightness) && saved.zeroBrightness>=1 && saved.zeroBrightness<=99
       ? saved.zeroBrightness : 50;
-    return {levelPalette,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness};
+    const fresh=saved?.fresh===true, old=saved?.old===true;
+    const ageOnly=(fresh || old) && saved?.ageOnly===true;
+    const ageRule=saved?.ageRule==='incoming'?'incoming':'flip';
+    const freshColor=/^#[0-9a-f]{6}$/i.test(saved?.freshColor)?saved.freshColor:'#ffbd47';
+    const oldColor=/^#[0-9a-f]{6}$/i.test(saved?.oldColor)?saved.oldColor:'#38d8ff';
+    return {levelPalette,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
+      fresh,old,ageOnly,ageRule,freshColor,oldColor};
   }
 
   function settings(saved={}) {
@@ -203,7 +209,7 @@
       if (!pair) {
         const hidden=o.hiddenLevels.some(([a,b])=>n>=a && n<=b);
         const oneColor=colorAt(n);
-        pair=hidden ? [0,0] : [zeroAt(n,oneColor),oneColor].map(value=>(0xff000000|fromHex(value))>>>0);
+        pair=hidden ? [0,0,0,0] : [zeroAt(n,oneColor),oneColor,o.freshColor,o.oldColor].map(value=>(0xff000000|fromHex(value))>>>0);
         levelInks.set(n,pair);
       }
       return pair[bit];
@@ -220,26 +226,46 @@
       } else o.hiddenLevels=mergeRanges([...o.hiddenLevels,[a,b]]);
       levelInks.clear();
     }
+    // Keep both last-step flags in the checkpoint's spare ink plane.
+    // A new cell can receive a one, but it has no previous bit to flip.
+    function changeFlags(old,bit,incoming) {
+      return bit<0 ? 0 : Number(old>=0 && old!==bit) | (incoming ? 2 : 0);
+    }
+    function finishLevels({val,ink,inkInput}) {
+      for (let i=0;i<val.length;i++) {
+        const before=inkInput[i];
+        inkInput[i]=changeFlags((before&3)-1,val[i],ink[i]>(before>>>2));
+      }
+    }
+    function highlight(f,k) {
+      const mask=o.ageRule==='incoming'?2:1;
+      return (f.inkInput?.[k]&mask) ? (o.fresh?2:0) : (o.old?3:0);
+    }
     function seedLevels(f) {
       for (let i=0;i<f.val.length;i++) f.ink[i]=Number(f.val[i]===1);
     }
     function reset(f) {
       f.ink=o.mode==='off'?null:new Uint32Array(f.val.length);
-      f.inkInput=null;
+      f.inkInput=o.mode==='levels'?new Uint32Array(f.val.length):null;
     }
     function restore(f,saved,w,h,copy) {
       reset(f);
       if (!f.ink || !saved?.ink) return;
       copy(saved.ink,w,h,{W:f.W,H:f.H,val:f.ink});
       if (saved.inkInput) {
-        f.inkInput=new Uint32Array(f.val.length);
+        f.inkInput??=new Uint32Array(f.val.length);
         copy(saved.inkInput,w,h,{W:f.W,H:f.H,val:f.inkInput});
       }
     }
     function begin(f,t) {
       at=t; branch=0; drew=false;
       if (!f.ink) reset(f);
-      if (o.mode==='levels') return;
+      if (o.mode==='levels') {
+        // Save the original bit and level until all passes of this step finish.
+        const {inkInput,ink,val}=f;
+        for (let i=0;i<val.length;i++) inkInput[i]=(ink[i]<<2)+(val[i]+1);
+        return;
+      }
       if (o.clock==='frame' || (o.clock==='pass' && (!f.inkInput || t%f.W===0))) f.inkInput=f.ink.slice();
     }
     function tint(x,y) {
@@ -343,10 +369,15 @@
       const previous=prior?.ink;
       const opt=o;
       const current=source.ink=preview && previous ? previous.slice() : new Uint32Array(size);
-      if (opt.mode==='levels') return (i,input,old,bit)=>{
-        current[i]=rewind ? seed?.[i] ?? Number(bit===1) : (previous?.[i] ?? 0)+Number(input===1);
-        return bit;
-      };
+      if (opt.mode==='levels') {
+        const before=prior?.inkInput;
+        const age=source.inkInput=preview && before ? before.slice() : new Uint32Array(size);
+        return (i,input,old,bit)=>{
+          current[i]=rewind ? seed?.[i] ?? Number(bit===1) : (previous?.[i] ?? 0)+Number(input===1);
+          age[i]=rewind ? 0 : changeFlags(old,bit,input===1);
+          return bit;
+        };
+      }
       const offset=up ? W : -W;
       // При открытой границе первый проход не получает вход с обратного края.
       const held=opt.clock==='pass' && !rewind ?
@@ -547,6 +578,16 @@
             </section>
             <section class="level-palettes" aria-label="Палитра единиц"><b>1 · Единицы</b></section>
           </div>
+          <div class="level-visibility" role="group" aria-label="Заготовки видимости уровней"></div>
+          <div class="level-age" role="group" aria-label="Подсветка по времени изменения">
+            <div><button type="button" data-user-label data-age="fresh" title="Подсветить изменения последнего шага по выбранному правилу">Сейчас</button>
+              <input type="color" data-tint="fresh" aria-label="Цвет изменившихся битов"></div>
+            <div><button type="button" data-user-label data-age="old" title="Подсветить остальные непустые ячейки">Давние</button>
+              <input type="color" data-tint="old" aria-label="Цвет давних битов"></div>
+            <button type="button" data-user-label data-rule="flip" title="Только переходы 0 → 1 и 1 → 0 за последний шаг">0 ↔ 1</button>
+            <button type="button" data-user-label data-rule="incoming" title="В ячейку на последнем шаге пришла хотя бы одна единица">Пришла 1</button>
+            <button type="button" data-user-label data-age="ageOnly" title="Скрыть всё, кроме подсвеченных битов">Только</button>
+          </div>
           <form class="level-filter">
             <span>Уровни</span>
             <input type="number" min="0" max="4294967295" placeholder="От" aria-label="От уровня включительно">
@@ -611,6 +652,22 @@
         #romb-level-table .level-save{margin-left:auto}
         #romb-level-table .level-tools{display:grid;gap:4px;flex:none;max-height:55dvh;overflow:auto;scrollbar-width:thin}
         #romb-level-table .level-tools :is(form,.level-saved){margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px}
+        #romb-level-table .level-age{--edge:#83d9bc;font-size:12px;color:#c2e5db}
+        #romb-level-table .level-age div{display:flex;gap:2px;align-items:center;justify-content:center}
+        #romb-level-table .level-age div button{width:94px}
+        #romb-level-table .level-age input[type=color]{height:20px;margin:0}
+        #romb-level-table .level-age>button{width:90px;--tip:8px}
+        #romb-level-table .level-age [data-rule]{--edge:#ffce81}
+        #romb-level-table .level-age button:disabled{opacity:.45;cursor:default}
+        #romb-level-table .level-visibility{display:grid;grid-template-columns:repeat(4,120px);gap:2px 6px;justify-content:center}
+        #romb-level-table .level-age{display:flex;flex-wrap:wrap;gap:2px 4px;justify-content:center}
+        @container (max-width:529px) {
+          #romb-level-table .level-age>button{width:84px}
+        }
+        @container (max-width:505px) {
+          #romb-level-table .level-visibility{grid-template-columns:repeat(2,120px)}
+          #romb-level-table .level-age{max-width:300px;justify-self:center}
+        }
         #romb-level-table .level-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
         #romb-level-table .level-groups section{margin:0;display:grid;grid-template-columns:repeat(2,120px);align-content:start;
           justify-content:center;gap:2px 6px;position:relative;padding:2px 2px 6px;background:#0e1116;
@@ -783,6 +840,46 @@
         button.style.setProperty('--swatches',strip);
         zeroButton(key,name,'Палитра для всех нулей').style.setProperty('--swatches',strip);
       }
+      const ageTools=tools.querySelector('.level-age');
+      for (const button of ageTools.querySelectorAll('[data-rule]')) {
+        button.onclick=()=>{
+          o.ageRule=button.dataset.rule;
+          if (!o.fresh && !o.old) o.fresh=true;
+          saveColors();
+        };
+      }
+      for (const button of ageTools.querySelectorAll('[data-age]')) {
+        const key=button.dataset.age;
+        button.onclick=()=>{
+          o[key]=!o[key];
+          if (!o.fresh && !o.old) o.ageOnly=false;
+          saveColors();
+        };
+      }
+      for (const input of ageTools.querySelectorAll('[data-tint]')) {
+        const key=input.dataset.tint;
+        input.oninput=()=>{
+          o[key+'Color']=input.value;
+          o[key]=true;
+          levelInks.clear();
+          saveColors();
+        };
+      }
+      const visibility=tools.querySelector('.level-visibility');
+      for (const limit of [1,79,119,-1]) {
+        const label=limit<0?'Все':'Без 0–'+limit;
+        const hint=limit<0?'Показать все уровни':'Показать с уровня '+(limit+1)+'. Остальные слить с фоном';
+        const button=paletteButton(visibility,label,hint,()=>{
+          // Replace the previous mask, leaving all palettes and counts intact.
+          from.value=limit<0?'':'0';
+          to.value=limit<0?'':String(limit);
+          to.setCustomValidity('');
+          o.hiddenLevels=limit<0?[]:[[0,limit]];
+          levelInks.clear();
+          saveColors();
+        });
+        button.dataset.hideThrough=limit;
+      }
       filter.oninput=()=>to.setCustomValidity('');
       filter.onsubmit=e=>{
         e.preventDefault();
@@ -852,6 +949,20 @@
         toggle.setAttribute('aria-pressed',String(five));
         quantity.max=number+1;
         range.querySelector('span').textContent=kind==='Проход' ? 'Проходов' : 'Кадров';
+        for (const b of ageTools.querySelectorAll('[data-age]')) {
+          b.setAttribute('aria-pressed',String(o[b.dataset.age]));
+          b.disabled=b.dataset.age==='ageOnly' && !o.fresh && !o.old;
+        }
+        for (const input of ageTools.querySelectorAll('[data-tint]')) {
+          const color=o[input.dataset.tint+'Color'];
+          if(input.value!==color) input.value=color;
+        }
+        for (const b of ageTools.querySelectorAll('[data-rule]'))
+          b.setAttribute('aria-pressed',String(o.ageRule===b.dataset.rule));
+        const hidden=o.hiddenLevels;
+        const limit=!hidden.length ? -1 : hidden.length===1 && hidden[0][0]===0 ? hidden[0][1] : null;
+        for (const b of visibility.children)
+          b.setAttribute('aria-pressed',String(Number(b.dataset.hideThrough)===limit));
         for (const b of presets.querySelectorAll('[data-palette]'))
           b.setAttribute('aria-pressed',String(b.dataset.palette===o.levelPalette));
         for (const b of zeros.querySelectorAll('[data-zero-palette]'))
@@ -1068,7 +1179,7 @@
       anchor.after(box,simple);
       render();
     }
-    return {mount,reset,restore,begin,pass,finish,join,waveStep,seedLevels,
+    return {mount,reset,restore,begin,pass,finish,join,waveStep,seedLevels,finishLevels,
       get levels(){return o.mode==='levels';},
       clearHistory,
       rememberLevel:(...args)=>rememberLevel?.(...args),
@@ -1083,17 +1194,20 @@
         }
       },
       get active(){return o.mode!=='off';},
-      get holdsInput(){return o.mode!=='off' && o.mode!=='levels' && o.clock==='pass';},
+      get holdsInput(){return o.mode==='levels' || (o.mode!=='off' && o.clock==='pass');},
       get changesBits(){return o.mode==='bits';},
-      get bytes(){return o.mode==='off'?0:o.mode==='levels'||o.clock==='row'?4:8;},
+      get bytes(){return o.mode==='off'?0:o.mode==='levels'||o.clock!=='row'?8:4;},
       hides(f,k) {
-        return o.mode==='levels' && o.hiddenLevels.length>0 && f.ink && levelWord(f.ink[k])===0;
+        return o.mode==='levels' && f.ink && ((o.hiddenLevels.length>0 && levelWord(f.ink[k])===0) ||
+          (o.ageOnly && !highlight(f,k)));
       },
       ink(f,k) {
         const v=f.ink?.[k];
         if (o.mode==='levels') {
           if (v===undefined || f.val[k]<0) return 0;
-          return levelWord(v,f.val[k]);
+          const tint=(o.fresh || o.old) && highlight(f,k);
+          if (!tint && o.ageOnly) return 0;
+          return levelWord(v,tint || f.val[k]);
         }
         return painted(v)?(0xff000000|(v&RGB))>>>0:0;
       }};

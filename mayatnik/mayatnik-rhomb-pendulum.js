@@ -4668,6 +4668,7 @@
     const rest=manualTurns.length && manualField() && turnAt(frame+1);
     if (rest && rest[0]===frame+1 && rest[4]===2) {
       frame++;
+      if (inkLab?.levels) field.inkInput.fill(0);
       agePhaseZeros();
       return;
     }
@@ -4694,6 +4695,7 @@
       if (frame===1 && options.zeroPairOne) clearStartZeros();
       if (baseRows && field.H > baseRows) buildBottomTriangle(baseRows, previousEnd);
       if (frame===1 && options.emptyStart && !options.salutSeed) clearStartZeros();
+      if (inkLab?.levels) inkLab.finishLevels(field);
       agePhaseZeros();
       if (options.apexPaint) advanceApexPaint();
       if (options.voidLevels) field.voidLevels = window.MayatnikRhombAreaFill.voidLevels(field, field.voidLevels);
@@ -7657,6 +7659,7 @@
     if (cached && cached.levels === levels && cached.before === s.before?.val && cached.rowSource === s.rowSource?.val) return cached;
     const W = s.end - s.start, H = s.height, val = new Int8Array(W * H);
     const ink=inkLab?.active && field.ink ? new Uint32Array(val.length) : null;
+    const inkInput=inkLab?.levels && field.inkInput ? new Uint32Array(val.length) : null;
     const voidLevels = levels ? new Uint8Array(val.length) : null;
     const cursor = {...s};
     let first = H, end = 0;
@@ -7664,12 +7667,13 @@
       for (let col = s.start; col < s.end; col++, i++) {
         const bit = selectedFieldBit(cursor, row, col);
         if (ink && bit>=0) ink[i]=field.ink[cursor.row*field.W+cursor.col];
+        if (inkInput && bit>=0) inkInput[i]=field.inkInput[cursor.row*field.W+cursor.col];
         if (voidLevels && bit!==-2) voidLevels[i] = levels[cursor.row*field.W+cursor.col];
         val[i] = bit < 0 ? -1 : bit;
         if (bit >= 0) { first = Math.min(first, row); end = row + 1; }
       }
     }
-    return s.unfold.colors = {local:{W,H,val,voidLevels,ink,phaseRaster:true}, levels, first, end,
+    return s.unfold.colors = {local:{W,H,val,voidLevels,ink,inkInput,phaseRaster:true}, levels, first, end,
       before:s.before?.val, rowSource:s.rowSource?.val};
   }
 
@@ -8374,6 +8378,7 @@
     if (phaseBitBuffer.length < count) phaseBitBuffer = new Int8Array(count);
     const local = {W, H, val:phaseBitBuffer.subarray(0, count), phaseRaster:true};
     if (inkLab?.active && source.ink) local.ink=new Uint32Array(count);
+    if (inkLab?.levels && source.inkInput) local.inkInput=new Uint32Array(count);
     if (options.voidLevels && source.voidLevels) local.voidLevels = new Uint8Array(count);
     const atFrame = paintFrame();
     const key = [factor, offsetX, offsetY, W, H].join("/");
@@ -8390,7 +8395,11 @@
         const bit = x >= source.W || y >= source.H ? -1 : selection
           ? selectedFieldBit(selection, y, x - selection.origin) : source.val[y * source.W + x];
         local.val[row * W + col] = bit < 0 ? -1 : bit;
-        if (local.ink && bit>=0) local.ink[row*W+col]=source.ink[selection ? selection.row*source.W+selection.col : y*source.W+x];
+        if (local.ink && bit>=0) {
+          const cell=selection ? selection.row*source.W+selection.col : y*source.W+x;
+          local.ink[row*W+col]=source.ink[cell];
+          if (local.inkInput) local.inkInput[row*W+col]=source.inkInput[cell];
+        }
         if (local.voidLevels && x<source.W && y<source.H && bit!==-2) {
           const cell = selection ? selection.row*source.W+selection.col : y*source.W+x;
           local.voidLevels[row*W+col] = source.voidLevels[cell];
@@ -18603,7 +18612,7 @@
               checkBudget((buffers + 1) * field.val.length + 2 * apexBytes);
               const captured = {...runState(), ...captureMotionState(),
                 field:{W:field.W, H:field.H, val:field.val.slice(), voidLevels:field.voidLevels,
-                  ink:field.ink?.slice(),inkInput:inkLab?.holdsInput ? field.inkInput : null},
+                  ink:field.ink?.slice(),inkInput:inkLab?.holdsInput ? field.inkInput?.slice() : null},
                 apexWave, sourceLap:position.lap};
               captures[position.index] = captured;
               bytes += buffers * field.val.length + 2 * apexBytes;
@@ -23040,8 +23049,7 @@
   patternBasicButton.addEventListener("click", () => togglePatternMode(2));
   patternThirdButton.addEventListener("click", () => togglePatternMode(3));
   patternFourthButton.addEventListener("click", () => togglePatternMode(4));
-  function replayApexPaint() {
-    const target = seekTarget ?? frame;
+  function replayApexPaint(target=seekTarget ?? frame) {
     field.val.fill(-1);
     checkpoints.clear();
     initializeRun();
@@ -24734,12 +24742,18 @@
         applyPatternSettings();
         return;
       }
+      // stop() clears the seek target. Keep the requested frame if the table
+      // is opened while a large scene is still being reconstructed.
+      const target=seekTarget ?? frame;
       stop();
       if (fieldWave?.values) {
         replayInkAfterWave=true;
         checkpoints.clear();
         fieldWave.rebuild();
-      } else replayApexPaint();
+      } else {
+        replayApexPaint(target);
+        finishStepBeforePainting=pending!==0;
+      }
       applyPatternSettings();
     }, byId("romb-one-levels"), replayLevels, byId("romb-level-table-toggle"), bindWindowTab);
     mountZeroTrail(byId("romb-simple-ink"));

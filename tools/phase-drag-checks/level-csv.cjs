@@ -95,6 +95,32 @@ require("./browser.cjs")(async({page,errors,settle})=>{
     assert.deepEqual(actual,expected);
   }
   const initial=await swatches(ones);
+  const masks=table.locator('.level-visibility');
+  for (const n of [119,79,1,-1]) {
+    const button=masks.locator('[data-hide-through="'+n+'"]');
+    await button.click();
+    assert.equal(await button.getAttribute('aria-pressed'),'true');
+    assert.deepEqual(await on.evaluateAll(items=>items.map(e=>e.checked)),paired.map(r=>r[0]>n));
+    assert.deepEqual(await swatches(ones),initial);
+    await checkPixels();
+    if (n===1) {
+      await on.first().check();
+      assert.equal(await masks.locator('[aria-pressed=true]').count(),0);
+    }
+  }
+  const highlight=key=>table.locator('[data-age='+key+']');
+  for(const rule of ['flip','incoming']) {
+    await table.locator('[data-rule='+rule+']').click();
+    await highlight('ageOnly').click();
+    const fresh=await shown();
+    await highlight('old').click();
+    assert.equal(await shown(),visible);
+    await highlight('fresh').click();
+    assert.equal(await shown(),visible-fresh);
+    await highlight('old').click();
+    assert.equal(await shown(),visible);
+    assert.ok(await highlight('ageOnly').isDisabled());
+  }
   await table.locator('.level-zero-color').fill('#125678');
   assert.ok((await swatches(zeros)).every(c=>c==='#125678'));
   await checkPixels();
