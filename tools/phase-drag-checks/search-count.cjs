@@ -22,7 +22,10 @@ require("./browser.cjs")(async({page,errors,tap,settle})=>{
     await control("journal-edit").click();
     await control("text").fill(rows);
     await control("apply").click();
-    await journal.waitForFunction(()=>document.querySelector("#romb-sequence-status-percent").textContent==="100%");
+    // The previous query may still show 100% until the worker starts the next list.
+    await journal.waitForFunction(n=>
+      document.querySelector("#romb-sequence-status-count").textContent.endsWith("/"+n) &&
+      document.querySelector("#romb-sequence-status-percent").textContent==="100%",rows.split("\n").length);
     await count.waitFor();
     await settle();
     const [hits]= (await control("journal-summary").textContent()).split("/");
@@ -32,7 +35,7 @@ require("./browser.cjs")(async({page,errors,tap,settle})=>{
   await hidden();
   assert.equal(await fill("1".repeat(512)),"0");
   const last=await fill("11\n10\n01\n00\n111\n110\n101\n100\n011\n010\n001\n000\n"+"0".repeat(512));
-  assert.ok(+last>0);
+  assert.equal(last,"12");
   await journal.locator('button[title="Закрыть окно поиска"]').click();
   await settle();
   await count.waitFor();
