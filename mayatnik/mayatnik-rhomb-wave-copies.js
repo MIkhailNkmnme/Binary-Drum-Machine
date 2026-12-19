@@ -47,6 +47,7 @@ window.MayatnikWaveCopies = {
     function update() {
       const c=layers[index];
       create.setAttribute("aria-pressed",String(!!c));
+      syncGaps(c);
       syncMatches(c);
       panel.hidden=!c || !camera;
       canvas.toggleAttribute("data-copy-edit",!panel.hidden);
@@ -116,11 +117,121 @@ window.MayatnikWaveCopies = {
     let match=null;
     button("match","Авто X/Y","Подобрать сдвиги к оригиналу и к каждой видимой копии. Ещё раз — закрыть",()=>{
       if(match)closeMatches();
-      else startMatches();
+      else {
+        gapUndo=null;
+        if(gapJob?.auto)scheduleGaps(false);
+        startMatches();
+      }
     });
     button("back","Назад","Вернуть сдвиг до поиска",()=>{
       if(match)Object.assign(match.layer,match.before);
+      else if(gapUndo)Object.assign(gapUndo.layer,gapUndo.before);
     });
+    let gapsOn=false,gapUndo=null,gapJob=null,gapTimer=null,gapSource=null,gapOverlay=null,gapKey="",gapRevision;
+    const gapStatus=document.createElement("div");
+    gapStatus.className="wave-gaps";
+    gapStatus.hidden=true;
+    gapStatus.setAttribute("role","status");
+    button("gaps","Пустоты","Подсветить розовым места без 0 и 1 внутри двух или более видимых рамок",()=>{
+      if(gapsOn)stopGaps();
+      else gapsOn=true;
+    });
+    button("fill","Авто ∅","Сдвинуть выбранную копию для заполнения пустот пересечения. Повторно — прервать поиск",()=>{
+      if(gapJob?.auto) {
+        cancelGapJob();
+        gapKey="";
+      } else {
+        closeMatches();
+        gapsOn=true;
+        scheduleGaps(true);
+      }
+    });
+    panel.append(gapStatus);
+    function cancelGapJob() {
+      clearTimeout(gapTimer);
+      gapJob?.worker?.terminate();
+      gapJob=null;
+    }
+    function stopGaps() {
+      cancelGapJob();
+      gapsOn=false;
+      gapRevision=undefined;
+      gapKey="";
+      gapStatus.hidden=true;
+      gapOverlay=gapSource=gapUndo=null;
+      buttons.gaps.setAttribute("aria-pressed","false");
+      buttons.fill.setAttribute("aria-pressed","false");
+    }
+    function gapPosition() {
+      return layers.map(c=>c.hidden?"-":[c.x,c.y,...c.matrix].join(",")).join("/");
+    }
+    function syncGaps(c) {
+      if(!c)stopGaps();
+      if(gapUndo && (gapUndo.layer!==c || c.matrix!==gapUndo.matrix || c.hidden))gapUndo=null;
+      if(gapsOn && (gapKey!==gapPosition() || (gapJob?.auto && gapJob.selected!==c)))scheduleGaps(false);
+      buttons.fill.disabled=!c || c.hidden;
+      buttons.gaps.setAttribute("aria-pressed",String(gapsOn));
+      buttons.fill.setAttribute("aria-pressed",String(!!gapJob?.auto));
+    }
+    function scheduleGaps(auto) {
+      cancelGapJob();
+      gapKey=gapPosition();
+      gapOverlay=null;
+      gapStatus.hidden=false;
+      gapStatus.textContent=auto?"Подбор сдвига…":"Подсчёт…";
+      fitPanel();
+      const selected=layers[index],job=gapJob={auto,selected};
+      function finish(text) {
+        if(job!==gapJob)return;
+        cancelGapJob();
+        gapStatus.textContent=text;
+        buttons.fill.setAttribute("aria-pressed","false");
+        fitPanel();
+        redraw();
+      }
+      gapTimer=setTimeout(()=>{
+        if(job!==gapJob)return;
+        try {
+          if(!gapSource) {
+            const {image,cells,left,top}=capture(0,true);
+            gapSource={width:image.width,height:image.height,left,top,cells,matrix:[1,0,0,1]};
+            image.width=image.height=0;
+          }
+          const frames=[gapSource];
+          for(const c of layers)if(!c.hidden)frames.push({
+            width:c.image.width,height:c.image.height,left:c.left+c.x,top:c.top+c.y,
+            cells:c.cells,matrix:c.matrix,moving:c===selected
+          });
+          const worker=job.worker=window.createWaveMatchWorker();
+          worker.onerror=()=>finish("Не удалось подсчитать");
+          worker.onmessage=({data})=>{
+            if(job!==gapJob)return;
+            if(data.error)return finish(data.error);
+            const {width,height,left,top,count,total,move,cells}=data;
+            if(!total)return finish("Нет пересечения");
+            let text="Пустот "+count+" из "+total;
+            if(count) {
+              const image=document.createElement("canvas");
+              image.width=width;image.height=height;
+              const ctx=image.getContext("2d"),pixels=ctx.createImageData(width,height);
+              const ink=new Uint32Array(pixels.data.buffer);
+              for(let i=0;i<cells.length;i++)if(cells[i])ink[i]=0xe89832ff;
+              ctx.putImageData(pixels,0,0);
+              gapOverlay={image,left,top};
+            }
+            if(move) {
+              gapUndo={layer:selected,matrix:selected.matrix,before:{x:selected.x,y:selected.y}};
+              selected.x+=move.dx;selected.y+=move.dy;
+              gapKey=gapPosition();
+              text+="\nБыло "+data.before+" → "+move.remaining+" в прежней области";
+              update();
+            } else if(auto && count)text+="\n"+(data.warning||"Лучше не найдено");
+            finish(text);
+          };
+          worker.postMessage({frames,auto});
+        } catch(error){finish(error.message);}
+      },auto?0:45);
+    }
     const results=document.createElement("section"), targets=document.createElement("select");
     const progress=document.createElement("div"), choices=document.createElement("div");
     results.className="wave-match";
@@ -144,7 +255,8 @@ window.MayatnikWaveCopies = {
       buttons.match.disabled=!c||c.hidden;
       if(match && (c!==match.layer || c.hidden || c.matrix!==match.matrix))closeMatches();
       buttons.match.setAttribute("aria-pressed",String(!!match));
-      buttons.back.disabled=!match || (match.before.x===c.x && match.before.y===c.y);
+      const undo=match||gapUndo;
+      buttons.back.disabled=!undo || (undo.before.x===c.x && undo.before.y===c.y);
       for(const b of choices.children) {
         if(b.tagName==="BUTTON")b.setAttribute("aria-pressed",String(+b.dataset.x===c.x && +b.dataset.y===c.y));
       }
@@ -270,7 +382,14 @@ window.MayatnikWaveCopies = {
         }
       }
     }
-    function paint(ctx,view,sourceRevision) {
+    function paint(ctx,view,sourceRevision,layoutKey) {
+      if(gapsOn && gapRevision===undefined)gapRevision=layoutKey;
+      if(gapsOn && gapRevision!==layoutKey) {
+        gapRevision=layoutKey;
+        gapSource=gapUndo=null;
+        scheduleGaps(false);
+        syncMatches(layers[index]);
+      }
       revision=sourceRevision;
       if(match && (!view || match.revision!==revision))closeMatches();
       camera=view;
@@ -290,6 +409,12 @@ window.MayatnikWaveCopies = {
         ctx.setTransform(a*s,b*s,m*s,n*s,x+r.ox*s,y+r.oy*s);
         ctx.globalAlpha=c.alpha;
         ctx.drawImage(c.image,0,0);
+      }
+      if(gapsOn && gapOverlay) {
+        const {image,left,top}=gapOverlay;
+        ctx.resetTransform();ctx.globalAlpha=1;
+        ctx.drawImage(image,Math.round(view.x+left*view.scale),Math.round(view.y+top*view.scale),
+          image.width*view.scale,image.height*view.scale);
       }
       const c=layers[index];
       if(!c.hidden){
@@ -367,9 +492,10 @@ window.MayatnikWaveCopies = {
       if(panel.style.top){panel.style.top="";panel.style.left="";panel.style.bottom="";}
     });
     return {paint,compose,
+      get gapsOn(){return gapsOn;},
       get hasLogic(){return layers.some(c=>!c.hidden && c.logic);},
       clear(){
-      closeMatches();
+      closeMatches();stopGaps();
       while(layers.length)remove();
       camera=null;blockClick=false;
       panel.hidden=true;create.setAttribute("aria-pressed","false");canvas.removeAttribute("data-copy-edit");

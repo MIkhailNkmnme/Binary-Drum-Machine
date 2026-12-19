@@ -20,6 +20,9 @@ const base=process.env.ROMB_URL||require("node:url").pathToFileURL(path.resolve(
       await page.waitForTimeout(400);
       assert.match(await read(),/№1\/1 · 192 · 1023×1022\nX 0   Y 0/);
       if(mobile){
+        await press(control("gaps"));
+        await panel.locator(".wave-gaps").filter({hasText:/732050/}).waitFor({timeout:15000});
+        await press(control("gaps"));
         const client=await page.context().newCDPSession(page);
         const touch=(type,x,y)=>client.send("Input.dispatchTouchEvent",{type,touchPoints:x==null?[]:[{x,y,id:7}]});
         await touch("touchStart",210,475);await touch("touchMove",235,514);await touch("touchEnd");
@@ -45,6 +48,20 @@ const base=process.env.ROMB_URL||require("node:url").pathToFileURL(path.resolve(
       }else{
         const image=()=>el("field").evaluate(c=>c.toDataURL());
         const start=await image();
+        const gapStatus=panel.locator(".wave-gaps");
+        await press(control("fill"));
+        await gapStatus.filter({hasText:/732050/}).waitFor({timeout:30000});
+        assert.match(await gapStatus.textContent(),/467622/);
+        assert.match(await read(),/X 0   Y 64/);
+        await press(control("back"));
+        await gapStatus.filter({hasText:/732050 из 1045506/}).waitFor({timeout:15000});
+        assert.match(await read(),/X 0   Y 0/);
+        assert.notEqual(await image(),start);
+        await press(control("hide"));
+        await gapStatus.filter({hasText:"Нет пересечения"}).waitFor({timeout:15000});
+        await press(control("hide"));
+        await press(control("gaps"));
+        assert.equal(await image(),start);
         // At the same offset XOR cancels every one, AND keeps the original ones.
         const ones=()=>el("field").evaluate(c=>{
           const data=c.getContext("2d").getImageData(0,0,c.width,c.height).data;

@@ -12609,7 +12609,9 @@
           });
         }
         const camera = {x, y, scale, width:w, height:h};
-        waveCopies?.paint(context, renderingPhaseSource || view.gifCrop.enabled ? null : camera, fieldWave.revision);
+        const gapLayout=waveCopies?.gapsOn ? JSON.stringify([fieldWave.revision,fieldWave.rowPreview,items.map(item=>
+          item.parts.map(p=>[p.kind,p.left,p.top,p.width,p.height,p.upward,p.effects,p.unfoldKey]))]) : null;
+        waveCopies?.paint(context, renderingPhaseSource || view.gifCrop.enabled ? null : camera, fieldWave.revision,gapLayout);
         paintWaveVertexLayers(context, camera, ratio, items);
         if (!phaseField) paintWaveLabels(items, camera, rect, fitOriginal);
         paintWaveFieldEditor(items, camera, rect);
@@ -24983,7 +24985,7 @@
     if (copyFrameButton && mainTab) {
       waveCopies = window.MayatnikWaveCopies.mount({
         board:fieldBoard, canvas, create:copyFrameButton, redraw,
-        capture(used) {
+        capture(used,observe=false) {
           const blocks=fieldWave.displayBlocks, pass=fieldWave.pass;
           if (!blocks.length) throw new Error("Дождитесь появления первого кадра.");
           const {items, bounds}=waveFieldLayout(blocks,false,pass);
@@ -24992,7 +24994,7 @@
           if (used+count>32*1024*1024) throw new Error("Для новой копии не хватает места. Удалите ненужную копию.");
           const cells=new Uint8Array(count);
           const image=renderWaveExport({blocks,pass},{full:false,bounds,layout:items,cells});
-          if (fieldWave.moving) fieldWave.pause();
+          if (!observe && fieldWave.moving) fieldWave.pause();
           return {image,cells,left,top,pass};
         }
       });

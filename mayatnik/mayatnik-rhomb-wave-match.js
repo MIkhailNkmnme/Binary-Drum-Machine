@@ -57,7 +57,7 @@ function waveMatchEngine() {
     }
     return {zeros,ones,different};
   }
-  function search(a,b) {
+  function search(a,b,preferX=0,preferY=0) {
     // Padding the row to the sum of the two widths minus one prevents row wrap.
     const width=a.width+b.width-1, height=a.height+b.height-1;
     const n=2**Math.ceil(Math.log2(width*height));
@@ -85,7 +85,7 @@ function waveMatchEngine() {
       const score=Math.round(imag[i]/(2*n));
       if(score<=0 || (best.length===3 && score<best[2].score))continue;
       const dx=i%width-a.width+1,dy=Math.floor(i/width)-a.height+1;
-      const distance=dx*dx+dy*dy;
+      const distance=(dx-preferX)**2+(dy-preferY)**2;
       let at=0;
       while(at<best.length && (best[at].score>score ||
           (best[at].score===score && best[at].distance<=distance)))at++;
@@ -101,7 +101,74 @@ function waveMatchEngine() {
     }
     return best;
   }
-  return {orient,search};
+  function intersections(frames) {
+    // Only allocate the bounding box of pairwise intersections, even for distant copies.
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+    for(let i=0;i<frames.length;i++)for(let j=0;j<i;j++) {
+      const a=frames[i],b=frames[j];
+      const l=Math.max(a.left,b.left),t=Math.max(a.top,b.top);
+      const r=Math.min(a.left+a.width,b.left+b.width),d=Math.min(a.top+a.height,b.top+b.height);
+      if(l>=r || t>=d)continue;
+      left=Math.min(left,l);top=Math.min(top,t);right=Math.max(right,r);bottom=Math.max(bottom,d);
+    }
+    if(left===Infinity)return {left:0,top:0,width:0,height:0,cells:new Uint8Array(0),count:0,total:0};
+    const width=right-left,height=bottom-top;
+    if(width>32768 || height>32768 || width*height>32*1024*1024)throw new Error("Слишком большая область пересечений");
+    // Low two bits count covering rectangles (saturate at 2).
+    // Flags 4 and 8 mean a bit supplied by fixed frames and the moving frame respectively.
+    const cells=new Uint8Array(width*height);
+    for(const f of frames) {
+      const dx=f.left-left,dy=f.top-top,flag=f.moving?8:4;
+      const x0=Math.max(0,-dx),x1=Math.min(f.width,width-dx);
+      const end=Math.min(f.height,height-dy);
+      for(let y=Math.max(0,-dy);y<end;y++) {
+        let src=y*f.width+x0,dst=(y+dy)*width+dx+x0;
+        for(let x=x0;x<x1;x++,src++,dst++) {
+          if(!(cells[dst]&2))cells[dst]++;
+          if(f.cells[src])cells[dst]|=flag;
+        }
+      }
+    }
+    let count=0,total=0;
+    for(let i=0;i<cells.length;i++) {
+      if(cells[i]&2)total++;
+      if(cells[i]===2)count++;
+    }
+    return {left,top,width,height,cells,count,total};
+  }
+
+  function gaps(frames,auto) {
+    const initial=intersections(frames);
+    let area=initial,move=null,warning="";
+    if(auto && initial.count) {
+      const moving=frames.find(f=>f.moving);
+      // Keep the original overlap fixed. Uncovering a bit that only this layer
+      // supplied costs as much as filling a hole gains.
+      const target=initial.cells.map(v=>Number((v&6)===2));
+      const source=moving.cells.map(v=>Number(v!==0));
+      const x=moving.left-initial.left,y=moving.top-initial.top;
+      let supplied=0;
+      for(const v of initial.cells)if(v===10)supplied++;
+      try {
+        const candidates=search({...moving,cells:source},{...initial,cells:target},x,y);
+        for(const c of candidates) {
+          if(c.score<=supplied)break;
+          const dx=c.dx-x,dy=c.dy-y;
+          const next=intersections(frames.map(f=>f===moving?{...f,left:f.left+dx,top:f.top+dy}:f));
+          const remaining=initial.count+supplied-c.score;
+          if(!next.total || next.count>=initial.count || (!next.count && remaining))continue;
+          const cost=Math.max(next.count,remaining);
+          if(!move || cost<move.cost) {
+            move={dx,dy,cost,remaining};
+            area=next;
+          }
+        }
+      } catch(error){warning=error.message;}
+    }
+    for(let i=0;i<area.cells.length;i++)area.cells[i]=Number(area.cells[i]===2);
+    return {...area,move,warning,before:initial.count};
+  }
+  return {orient,search,intersections,gaps};
 }
 
 function waveMatchWorker() {
@@ -109,6 +176,12 @@ function waveMatchWorker() {
   let selected;
   self.onmessage=({data})=>{
     try {
+      if(data.frames) {
+        const frames=data.frames.map(f=>({...f,...engine.orient(f)}));
+        const result=engine.gaps(frames,data.auto);
+        self.postMessage(result,[result.cells.buffer]);
+        return;
+      }
       if(data.selected)selected=engine.orient(data.selected);
       const results=engine.search(selected,engine.orient(data.target));
       self.postMessage({results});
