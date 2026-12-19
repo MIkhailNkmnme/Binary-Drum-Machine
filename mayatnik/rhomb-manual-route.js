@@ -122,7 +122,7 @@ window.RhombManualRoute=(()=>{
     const width=2*n-1;
     ctx.save();
     ctx.setLineDash([]);
-    ctx.font="bold "+(12*ratio)+"px monospace";
+    ctx.font=document.documentElement.classList.contains("romb-draft-two") ? (12*ratio)+"px 'Zerk Teletype',monospace" : "bold "+(12*ratio)+"px monospace";
     ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.lineWidth=ratio;
     function badge(p,angle,text) {

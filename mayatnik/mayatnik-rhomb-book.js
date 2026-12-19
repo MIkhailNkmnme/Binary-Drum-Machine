@@ -277,7 +277,7 @@
       }
       const fontSize = Math.min(20, .78 * cell.caption * scale, .13 * cell.width * scale);
       if (fontSize < 1) return;
-      context.font = fontSize + "px sans-serif";
+      context.font = fontSize + (document.documentElement.classList.contains("romb-draft-two") ? "px 'Zerk Teletype',monospace" : "px sans-serif");
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.fillStyle = "#b2d3d9";

@@ -909,7 +909,7 @@
       ctx.save();
       ctx.setTransform(ratio,0,0,ratio,0,0);
       ctx.lineJoin="round"; ctx.lineCap="round";
-      ctx.font="bold 12px system-ui"; ctx.textBaseline="middle"; ctx.textAlign="center";
+      ctx.font=document.documentElement.classList.contains("romb-draft-two") ? "12px 'Zerk Teletype',monospace" : "bold 12px system-ui"; ctx.textBaseline="middle"; ctx.textAlign="center";
       function line(points,color,dash=[],width=1.5,halo=true) {
         ctx.beginPath(); ctx.setLineDash(dash);
         points.map(project).forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));

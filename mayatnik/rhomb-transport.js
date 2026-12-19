@@ -387,7 +387,7 @@ window.RhombTransport = (() => {
     const frameLabel=byId("romb-frame"), speed=byId("romb-speed"), play=byId("romb-play");
     const stepButton=byId("romb-step"), backButton=byId("romb-step-back");
     const stepSize=byId("romb-step-size"), stepMinus=byId("romb-step-minus"), stepPlus=byId("romb-step-plus");
-    let updateBrandFramePresentation;
+    let updateBrandFramePresentation, scrubPreview = null;
     const footer = document.createElement("div");
     footer.id = "romb-hub-watermark";
     footer.className = "romb-shared-transport";
@@ -489,6 +489,11 @@ window.RhombTransport = (() => {
         // the underlying control until horizontal motion starts.
         const surface = handset ? brandAnchor : targetFrame;
         let drag, skipClick = false;
+        function sendPendingFrame() {
+          drag.raf = 0;
+          frameSlider.valueAsNumber = drag.pending;
+          frameSlider.dispatchEvent(new Event("input",{bubbles:true}));
+        }
         function engageFrame() {
           drag.active = true;
           frameControl.toggleAttribute("data-scrubbing",true);
@@ -499,10 +504,13 @@ window.RhombTransport = (() => {
           skipClick = false;
           const source = event.target.closest("#romb-brand-target-frame, .romb-brand-label, #romb-play, .romb-wave-row-steps button, #romb-frame-control");
           if (!source || frameSlider.disabled) return;
-          const travel = frameSlider.getBoundingClientRect().width - hubSliderThumbWidth;
-          if (travel <= 0) return;
-          drag = {id:event.pointerId, source, x:event.clientX, value:frameSlider.valueAsNumber,
-            scale:(Number(frameSlider.max)-Number(frameSlider.min))/travel, active:false};
+          const travel = frameSlider.clientWidth - hubSliderThumbWidth;
+          const min = Number(frameSlider.min), max = Number(frameSlider.max);
+          if (travel <= 0 || min >= max) return;
+          const value = frameSlider.valueAsNumber;
+          drag = {id:event.pointerId, source, x:event.clientX, value, min, max, travel,
+            origin:frameControl.offsetLeft + hubSliderThumbHalf, scale:(max-min)/travel,
+            active:false, pending:value, raf:0};
           source.setPointerCapture(event.pointerId);
           if (source === targetFrame) {
             event.preventDefault();
@@ -516,19 +524,34 @@ window.RhombTransport = (() => {
             if (Math.abs(dx) < 4) return;
             engageFrame();
           }
-          const next = clamp(Math.round(drag.value + dx*drag.scale),Number(frameSlider.min),Number(frameSlider.max));
-          if (next === frameSlider.valueAsNumber) return;
-          frameSlider.valueAsNumber = next;
-          frameSlider.dispatchEvent(new Event("input",{bubbles:true}));
+          // Follow the pointer even between frame ticks. Only the expensive
+          // field seek is coalesced, and the last position is flushed on release.
+          const {origin,min,max,scale,travel,value} = drag;
+          const x = origin + clamp((value-min)/scale + dx,0,travel);
+          const target = clamp(Math.round(value + dx*scale),min,max);
+          const {actual} = getFrames();
+          scrubPreview = {x,target};
+          updateBrandFramePresentation(x,origin + clamp((actual-min)/scale,0,travel),{actual,target});
+          if (target === drag.pending) return;
+          drag.pending = target;
+          if (!drag.raf) drag.raf = requestAnimationFrame(sendPendingFrame);
         };
         surface.addEventListener("pointermove", moveFrame);
         surface.addEventListener("pointerup", moveFrame);
         surface.addEventListener("lostpointercapture", event => {
           if (event.pointerId !== drag?.id || event.target !== drag.source) return;
           skipClick = drag.active;
+          scrubPreview = null;
+          if (drag.raf) {
+            cancelAnimationFrame(drag.raf);
+            sendPendingFrame();
+          }
           drag = null;
           frameControl.removeAttribute("data-scrubbing");
-          if (skipClick) frameSlider.dispatchEvent(new Event("change",{bubbles:true}));
+          if (skipClick) {
+            syncFrameSlider();
+            frameSlider.dispatchEvent(new Event("change",{bubbles:true}));
+          }
         });
         if (handset) surface.addEventListener("click", event => {
           if (!event.detail) return;
@@ -574,6 +597,7 @@ window.RhombTransport = (() => {
         return handset ? playBounds.bottom : top - (draftTwo ? 0 : 3);
       }
       updateBrandFramePresentation = (x, actualX = x, {actual,target} = getFrames()) => {
+        if (scrubPreview) ({x,target} = scrubPreview);
         const targetValue = formatter.format(target ?? actual), actualValue = formatter.format(actual);
         if (targetText.textContent !== targetValue) targetText.textContent = targetValue;
         if (actualText.textContent !== actualValue) actualText.textContent = actualValue;

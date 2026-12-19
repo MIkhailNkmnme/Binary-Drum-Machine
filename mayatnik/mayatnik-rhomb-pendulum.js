@@ -4,6 +4,7 @@
 
   const root = document.getElementById("rhomb-pendulum");
   const draftTwo = document.documentElement.classList.contains("romb-draft-two");
+  const fieldFont = draftTwo ? "'Zerk Teletype',monospace" : "sans-serif";
   const tabletCompat = document.documentElement.classList.contains("romb-tablet-compat");
   const watermark = window.ZerkaliusWatermark;
   let watermarkHidden = false;
@@ -2531,6 +2532,7 @@
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, wallpaper = false} = {}) {
     manualFilm?.off();
+    inkLab?.clearHistory();
     manualRoute?.restore(shared?.manual?.origin);
     handLoop=null;
     if (shared?.manual && manualField()) {
@@ -5607,7 +5609,7 @@
     context.setLineDash([5 * ratio, 4 * ratio]);
     context.strokeRect(left, top, width, height);
     context.fillStyle = "#ffe900";
-    context.font = 14 * ratio + "px sans-serif";
+    context.font = 14 * ratio + "px " + fieldFont;
     context.shadowColor = "#000";
     context.shadowBlur = 3 * ratio;
     context.fillText("2", left + 5 * ratio, top + 18 * ratio);
@@ -5635,7 +5637,7 @@
 
   function paintVideoGuides(context, area, x, y, scale, ratio) {
     const cx = (area.left+area.right)/2, cy = (area.top+area.bottom)/2;
-    context.save(); context.font = 12*ratio + "px sans-serif"; context.textBaseline = "bottom";
+    context.save(); context.font = 12*ratio + "px " + fieldFont; context.textBaseline = "bottom";
     for (const format of videoFormats) {
       if (!videoGuides.has(format.id)) continue;
       const left = x+(cx-format.width/2)*scale, top = y+(cy-format.height/2)*scale;
@@ -5762,7 +5764,7 @@
     context.strokeRect(left, top, right - left, bottom - top);
     if (camera === view) {
       const label = (area.right - area.left) + " × " + (area.bottom - area.top) + " · видео 1/1";
-      context.font = 12 * ratio + "px sans-serif";
+      context.font = 12 * ratio + "px " + fieldFont;
       context.textBaseline = "top";
       const pad = 4 * ratio, labelWidth = context.measureText(label).width + 2 * pad;
       const labelX = clamp(left + pad, pad, Math.max(pad, element.width - labelWidth - pad));
@@ -11372,8 +11374,8 @@
         waveVertexStates.clear();
         cancelAnimationFrame(waveVertexRaf); waveVertexRaf = 0;
       }
-      if (inkLab?.tableOpen) inkLab.updateTable(wave ? fieldWave.blocks.map(block=>block.source) : [field],
-        wave ? "Проход " + fieldWave.pass : "Кадр " + frame);
+      if (inkLab?.levels) inkLab.updateTable(wave ? fieldWave.blocks.map(block=>block.source) : [field],
+        wave ? "Проход" : "Кадр", wave ? fieldWave.pass : frame, wave ? fieldWave.revision : (cycle?.lap ?? 0));
       if (wave) sequenceSearch?.updateMany(waveSearchContext(), fieldWave.moving);
       const phaseSourceLabel = byId("romb-wave-phase-source");
       if (phaseSourceLabel) phaseSourceLabel.hidden = !wave || !halfPhaseMode() || waveTreeActive();
@@ -18246,6 +18248,9 @@
             }
             stop();
           }
+        }
+        if (playing && seekTarget === null && inkLab?.levels) {
+          inkLab.rememberFrame([field], "Кадр", frame, cycle?.lap ?? 0);
         }
         if (!pending && unlimitedBatch && playing && frame !== boundary && performance.now() < deadline) {
           pending = repeatHand ? 1 : stepCount();

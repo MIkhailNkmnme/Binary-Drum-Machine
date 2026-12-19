@@ -137,7 +137,13 @@
     let o=settings(), branch=0, at=0, drew=false, refreshControls;
     try { o=settings(JSON.parse(localStorage.getItem(storage))); } catch {}
     const levelInks=new Map();
-    let table, updateTable;
+    let table, updateTable, rememberFrame;
+    const history=[];
+    let tableDirty=true;
+    function clearHistory() {
+      history.length=0;
+      tableDirty=true;
+    }
     const colorAt=n=>o.colors[n] ?? autoColor(n);
     function seedLevels(f) {
       for (let i=0;i<f.val.length;i++) f.ink[i]=Number(f.val[i]===1);
@@ -410,6 +416,7 @@
         const enabled=o.mode==='levels';
         body.hidden=o.mode==='off' || enabled;
         levels.setAttribute('aria-pressed',String(enabled));
+        if (!enabled) clearHistory();
         if (!enabled && table.open) table.close();
         preview();
       }
@@ -438,46 +445,52 @@
         b.append(chip,face);
         simple.append(b);
       }
-      function command(text,title) {
-        const b=el('button',{className:'gz-hx',type:'button',title});
-        b.setAttribute('aria-label',title);
-        b.append(el('span',{className:'gz-nm',textContent:short(text)}));
-        return b;
-      }
       let previousMode='off';
       table=el('dialog',{id:'romb-level-table',className:'romb-paint-group'});
       table.setAttribute('aria-label','Уровни единиц');
       table.innerHTML=`
-        <div class="level-head"><strong>Уровни 1</strong><output></output></div>
-        <p>№ — число пришедших единиц. Пустые ячейки не учитываются.</p>
-        <div class="level-scroll"><table><thead><tr><th aria-label="Уровень">№</th><th>0</th><th>1</th><th>Цвет</th><th>Авто</th></tr></thead><tbody></tbody></table></div>
-        <div class="level-actions"></div>`;
+        <div class="level-head"><strong>Уровни 1</strong><output></output>
+          <button type="button" class="level-close" aria-label="Закрыть таблицу уровней">×</button>
+        </div>
+        <div class="level-scroll" tabindex="0" aria-label="Последние 20 кадров по уровням">
+          <table><thead><tr><th rowspan="2" aria-label="Уровень">№</th><th rowspan="2">Цвет</th><th rowspan="2"><button type="button" class="level-auto" aria-label="Вернуть автоматические цвета всех уровней">Авто</button></th></tr><tr></tr></thead><tbody></tbody></table>
+        </div>`;
       css.textContent+=`
         #romb-simple-ink [hidden]{display:none!important}
-        #romb-level-table{position:fixed;inset:calc(38px + env(safe-area-inset-top,0px)) 8px auto auto;margin:0;padding:6px;z-index:100;
-          box-sizing:border-box;width:min(268px,calc(100vw - 16px));max-height:calc(100dvh - 84px - env(safe-area-inset-top,0px));color:#d6efff;
+        #romb-level-table{position:fixed;inset:calc(38px + env(safe-area-inset-top,0px)) 8px auto auto;margin:0;padding:3px;z-index:100;
+          box-sizing:border-box;width:min(252px,calc(100vw - 16px));max-height:calc(100dvh - 84px - env(safe-area-inset-top,0px));color:#d6efff;
           background:#0c1923;border:1px solid #476773;font:13px/1.35 system-ui,sans-serif;box-shadow:0 8px 28px #0008}
-        #romb-level-table[open]{display:flex;flex-direction:column;gap:4px}
+        #romb-level-table[open]{display:flex;flex-direction:column;gap:2px}
         .romb-zen:not(.romb-zen-controls) #romb-level-table[open]{display:none}
-        #romb-level-table .level-head,#romb-level-table .level-actions{display:flex;justify-content:space-between;align-items:center;gap:2px}
-        #romb-level-table .level-head{cursor:grab;user-select:none;touch-action:none}
+        #romb-level-table .level-head{display:flex;align-items:center;gap:5px;font:12px/15px system-ui,sans-serif;
+          cursor:grab;user-select:none;touch-action:none}
         #romb-level-table .level-head:active{cursor:grabbing}
-        #romb-level-table strong{color:#8de6e3;font-size:14px}
-        #romb-level-table p{margin:0;color:#a6bdcb;font:12px/14px system-ui,sans-serif}
-        #romb-level-table .level-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-        #romb-level-table table{width:100%;border-spacing:0;font:12px/16px monospace}
-        #romb-level-table :is(td,th){text-align:right;padding:1px 3px;border-bottom:1px solid #213846}
-        #romb-level-table th{position:sticky;top:0;background:#162e3c;color:#a5d9e7}
-        #romb-level-table th:first-child{width:3ch}
-        #romb-level-table :is(td,th):nth-child(n+4){text-align:center}
-        #romb-level-table input{box-sizing:border-box;display:block;margin:0 auto;width:16px;height:16px;cursor:pointer}
-        #romb-level-table input[type=color]{width:32px;border:0;background:transparent;padding:0}
+        #romb-level-table strong{color:#8de6e3;margin-right:auto}
+        #romb-level-table .level-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#578290 #0c1923}
+        #romb-level-table table{width:max-content;border-spacing:0;font:12px/13px monospace;font-variant-numeric:tabular-nums}
+        #romb-level-table :is(td,th){box-sizing:border-box;text-align:right;padding:0 2px;white-space:nowrap;border-bottom:1px solid #1b313d}
+        #romb-level-table thead{position:sticky;top:0;z-index:2;background:#162e3c;color:#b8d8df}
+        #romb-level-table th{text-align:center}
+        #romb-level-table :is(th[rowspan],td:nth-child(-n+3)){position:sticky;z-index:1;background:#102330;text-align:center}
+        #romb-level-table :is(th[rowspan],td):nth-child(1){left:0;width:36px;min-width:36px}
+        #romb-level-table :is(th[rowspan],td):nth-child(2){left:36px;width:36px;min-width:36px}
+        #romb-level-table :is(th[rowspan],td):nth-child(3){left:72px;width:36px;min-width:36px}
+        #romb-level-table th[colspan]{border-left:1px solid #486775}
+        #romb-level-table :is(th,td).zero{color:#76cfef;border-left:1px solid #385866}
+        #romb-level-table :is(th,td).one{color:#ffcf7d}
+        #romb-level-table :is(.zero,.one){min-width:4ch}
+        #romb-level-table input{box-sizing:border-box;display:block;margin:0 auto;width:12px;height:12px;cursor:pointer}
+        #romb-level-table input[type=color]{width:24px;border:0;background:transparent;padding:0}
         #romb-level-table input[type=color]::-webkit-color-swatch-wrapper{padding:1px 0}
         @media(pointer:coarse){
-          #romb-level-table input{width:22px;height:22px}
+          #romb-level-table input{width:18px;height:18px}
         }
-        #romb-level-table .gz-hx{width:120px;height:24px;justify-content:center}
-        #romb-level-table .gz-hx::before{background:#172435}
+        #romb-level-table button{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:0;margin:0;padding:0;
+          border:0;color:#bceef6;background:#203c49;font:inherit;cursor:pointer;clip-path:polygon(3px 0,calc(100% - 3px) 0,100% 50%,calc(100% - 3px) 100%,3px 100%,0 50%)}
+        #romb-level-table .level-close{width:17px;height:15px;font-size:15px;line-height:15px}
+        #romb-level-table .level-auto{height:21px}
+        #romb-level-table button:is(:hover,:focus-visible){background:#326177;color:white}
+        #romb-level-table button:active{background:#498290}
       `;
       const handle=table.querySelector('.level-head');
       let drag=null;
@@ -489,7 +502,7 @@
         table.style.top=Math.max(0,Math.min(y??rect.top,innerHeight-rect.height))+'px';
       }
       handle.onpointerdown=e=>{
-        if (e.button!==0 || drag) return;
+        if (e.button!==0 || drag || e.target.closest('button')) return;
         const rect=table.getBoundingClientRect();
         handle.setPointerCapture(e.pointerId);
         drag={id:e.pointerId,x:e.clientX-rect.left,y:e.clientY-rect.top};
@@ -502,6 +515,9 @@
       window.addEventListener('resize',keepVisible);
       new ResizeObserver(keepVisible).observe(table);
       const tbody=table.querySelector('tbody');
+      const [frames,bits]=table.querySelector('thead').rows;
+      const captionOutput=table.querySelector('output');
+      const scroller=table.querySelector('.level-scroll');
       const lines=new Map();
       function setColor(n,value) {
         if (value) o.colors[n]=value;
@@ -510,13 +526,13 @@
         saveColors();
       }
       function saveColors() {
+        tableDirty=true;
         try { localStorage.setItem(storage,JSON.stringify(o)); } catch {}
         change(true);
       }
       function addLevel(n) {
         const row=el('tr');
         row.insertCell().textContent=n;
-        const zero=row.insertCell(),one=row.insertCell();
         const color=el('input',{type:'color',title:'Цвет уровня '+n});
         const auto=el('input',{type:'checkbox',title:'Автоматический цвет уровня '+n});
         for (const input of [color,auto]) {
@@ -525,13 +541,11 @@
         }
         color.oninput=()=>{auto.checked=false;setColor(n,color.value);};
         auto.onchange=()=>setColor(n,auto.checked?null:color.value);
-        const entry={row,zero,one,color,auto};
+        const entry={row,color,auto};
         lines.set(n,entry);
         return entry;
       }
-      updateTable=(sources,caption)=>{
-        if (!table.open) return;
-        table.querySelector('output').textContent=caption;
+      function countLevels(sources) {
         const bins=new Map();
         for (const source of sources) {
           if (!source?.ink) continue;
@@ -544,26 +558,85 @@
             counts[val[i]]++;
           }
         }
-        const visible=new Set([...levelPalette.keys(),...bins.keys(),...Object.keys(o.colors).map(Number)]);
+        return bins;
+      }
+      function showCount(row,column,bit,value) {
+        const cell=row.cells[column] ?? row.insertCell();
+        const text=String(value || '—');
+        if (!cell.className) cell.className=bit?'one':'zero';
+        if (cell.textContent!==text) cell.textContent=text;
+      }
+      rememberFrame=(sources,kind,number,revision)=>{
+        if (o.mode!=='levels') return;
+        if (history.length && history[0].kind!==kind) clearHistory();
+        const last=history[0];
+        if (!last || last.number!==number || last.revision!==revision) {
+          // Retain counts only, never the field buffers. Repainting the same frame
+          // for zoom, strobe or a palette edit does not add a column.
+          const item={kind,number,revision,bins:countLevels(sources)};
+          if (last?.number===number) history[0]=item;
+          else history.unshift(item);
+          if (history.length>20) history.pop();
+          tableDirty=true;
+        }
+      };
+      let renderedFrame;
+      updateTable=(sources,kind,number,revision)=>{
+        rememberFrame(sources,kind,number,revision);
+        if (!table.open || !tableDirty) return;
+        tableDirty=false;
+        captionOutput.textContent=kind+' '+number;
+        while (frames.cells.length>3+history.length) {
+          frames.deleteCell(-1); bits.deleteCell(-1); bits.deleteCell(-1);
+        }
+        const visible=new Set(Object.keys(o.colors).map(Number));
+        for (const [i,item] of history.entries()) {
+          if (!frames.cells[i+3]) {
+            frames.append(el('th',{colSpan:2,scope:'colgroup'}));
+            bits.append(el('th',{textContent:'0',className:'zero'}),el('th',{textContent:'1',className:'one'}));
+          }
+          frames.cells[i+3].textContent=item.number;
+          for (const level of item.bins.keys()) visible.add(level);
+        }
         for (const [n,entry] of lines) if (!visible.has(n)) {entry.row.remove();lines.delete(n);}
+        // Reuse the oldest pair when only one new frame has arrived.
+        const shift=renderedFrame && history[1]===renderedFrame;
+        renderedFrame=history[0];
         let next=tbody.firstElementChild;
         for (const n of [...visible].sort((a,b)=>a-b)) {
-          const {row,zero,one,color,auto}=lines.get(n)??addLevel(n);
+          const {row,color,auto}=lines.get(n)??addLevel(n);
           if (row!==next) tbody.insertBefore(row,next);
           next=row.nextElementSibling;
-          const counts=bins.get(n);
-          zero.textContent=counts?.[0] || '—';
-          one.textContent=counts?.[1] || '—';
-          const swatch=counts?.[0] && !counts[1] ? o.colors[n] ?? levelPalette[0] : colorAt(n);
+          const shifted=shift && row.cells.length>3;
+          if (shifted) {
+            const recycle=row.cells.length===3+2*history.length;
+            for (let j=0;j<2;j++) {
+              if (recycle) row.insertBefore(row.lastElementChild,row.cells[3]);
+              else row.insertCell(3);
+            }
+          }
+          let latest;
+          for (const [i,item] of history.entries()) {
+            const counts=item.bins.get(n);
+            latest??=counts;
+            if (!shifted || !i) {
+              showCount(row,3+2*i,0,counts?.[0]);
+              showCount(row,4+2*i,1,counts?.[1]);
+            }
+            if (shifted && latest) break;
+          }
+          while (row.cells.length>3+2*history.length) row.deleteCell(-1);
+          const swatch=latest?.[0] && !latest[1] ? o.colors[n] ?? levelPalette[0] : colorAt(n);
           if (color.value!==swatch) color.value=swatch;
           auto.checked=!Object.hasOwn(o.colors,n);
         }
+        if (history.length===1) scroller.scrollLeft=0;
       };
-      const resetColors=command('Все авто','Вернуть автоматические цвета всех уровней');
-      resetColors.onclick=()=>{o.colors={};levelInks.clear();saveColors();};
-      const close=command('Закрыть','Закрыть таблицу уровней');
-      close.onclick=()=>table.close();
-      table.querySelector('.level-actions').append(resetColors,close);
+      table.querySelector('.level-auto').onclick=()=>{o.colors={};levelInks.clear();saveColors();};
+      table.querySelector('.level-close').onclick=()=>table.close();
+      document.addEventListener('click',e=>{
+        if (table.open && !table.contains(e.target) && !levels.contains(e.target)) table.close();
+      },true);
       anchor.closest('main').append(table);
       levels.setAttribute('aria-controls',table.id);
       levels.setAttribute('aria-haspopup','dialog');
@@ -573,6 +646,7 @@
           update({...o,mode:previousMode});
           return;
         }
+        tableDirty=true;
         table.show();
         levels.setAttribute('aria-expanded','true');
         if (o.mode==='levels') change(true);
@@ -588,10 +662,12 @@
     }
     return {mount,reset,restore,begin,pass,finish,join,waveStep,seedLevels,
       get levels(){return o.mode==='levels';},
-      get tableOpen(){return !!table?.open;},
-      updateTable:(sources,caption)=>updateTable?.(sources,caption),
+      clearHistory,
+      rememberFrame:(...args)=>rememberFrame?.(...args),
+      updateTable:(...args)=>updateTable?.(...args),
       capture:()=>({...o}),load:value=>{
         o=settings(value);
+        clearHistory();
         levelInks.clear();
         if (refreshControls) {
           refreshControls();
