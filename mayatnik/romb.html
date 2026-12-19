@@ -101,7 +101,7 @@
   <link rel="stylesheet" href="rhomb-phase-history.css?v=706">
   <script defer src="rhomb-phase-fit.js?v=706"></script>
   <script defer src="rhomb-phase-history.js?v=706"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=708"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=709"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -384,7 +384,15 @@
     #romb-board > .romb-stack-remove:not([hidden]) {
       top:calc(var(--stack-head,0px) + var(--stack-top) + var(--stack-row)/2);
     }
-    [data-romb-group="manual"] .zgh-head .zgh-title {font-size:10px!important;letter-spacing:0}
+    #romb-manual-menu {
+      --gz-w:120px; --gz-h:24px; --gz-n:12px; --gz-bg:#0e1116; --gz-txt:#dfe6f5;
+      position:fixed; top:var(--manual-top,35px); z-index:61;
+      max-height:calc(100dvh - var(--manual-top,35px) - env(safe-area-inset-bottom,0px) - 4px);
+      overflow:auto; overscroll-behavior:contain; scrollbar-width:none;
+      pointer-events:auto; font:12px/1.2 monospace;
+    }
+    #romb-manual-menu[hidden], #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-manual-menu {display:none}
+    #romb-manual-menu::-webkit-scrollbar {display:none}
     #romb-handset {display:grid; width:120px; gap:2px; user-select:none}
     #romb-manual-pad button[data-key-down] {background:#87edff!important}
     #romb-manual-pad button[data-key-down]::before {inset:2px!important;background:#165f83!important}
@@ -2112,11 +2120,15 @@
       --tab-line:1px; --tab-tip:calc(var(--tab-root-two) * var(--tab-line));
       position:fixed; top:env(safe-area-inset-top,0px); z-index:62;
       display:flex; align-items:flex-start; justify-content:center; box-sizing:border-box;
-      --tab-width:66px; width:var(--tab-width); height:calc(var(--tab-width) / 2); margin:0; padding:3px 0 0; border:0; list-style:none;
+      --tab-width:min(66px,calc((100vw - 227px) / 9)); width:var(--tab-width); height:calc(var(--tab-width) / 2); margin:0; padding:3px 0 0; border:0; list-style:none;
       clip-path:polygon(0 0,100% 0,50% 100%); background:var(--tab-fill); color:#7e909a;
       font:11px/13px monospace; cursor:pointer; touch-action:none; user-select:none;
     }
     #rhomb-pendulum #romb-builder.romb-top-tab {--tab-edge:#c2a4ff; --tab-fill:rgb(113 79 170 / 27%)}
+    #rhomb-pendulum #romb-manual-tab.romb-top-tab {
+      --tab-edge:#83b6f5; --tab-fill:rgb(58 112 170 / 27%);
+      font:700 calc(var(--tab-width) * .27)/1 monospace; color:var(--tab-ink,var(--tab-edge));
+    }
     #rhomb-pendulum #romb-one-levels.romb-top-tab {--tab-edge:#85e4e7; --tab-fill:rgb(47 145 154 / 27%)}
     #rhomb-pendulum:has(.romb-top-tab:is([aria-pressed="true"],[aria-expanded="true"],[data-feedback],:active),
       .romb-search-tab[open] > .romb-top-tab)
@@ -2199,7 +2211,7 @@
     }
     #rhomb-pendulum.romb-zen:not(.romb-zen-controls) :is(.romb-top-tab, #romb-search-fallback) {visibility:hidden}
     @media (max-width:640px) {
-      #rhomb-pendulum .romb-top-tab {--tab-width:min(54px,calc((100vw - 136px) / 8));font:9px/10px monospace}
+      #rhomb-pendulum .romb-top-tab {--tab-width:min(54px,calc((100vw - 136px) / 9));font:9px/10px monospace}
     }
     @media (max-width:630px) {
       .romb-draft-two .romb-draft-caption {transform-origin:left center; transform:scale(.60)}
@@ -2212,7 +2224,7 @@
     }
     @media (max-width:404px) {
       .romb-draft-two .romb-draft-caption small {font-size:8px}
-      #rhomb-pendulum .romb-top-tab {--tab-width:calc((100vw - 120px) / 8);font:7px/8px Arial,sans-serif;padding-top:1px}
+      #rhomb-pendulum .romb-top-tab {--tab-width:calc((100vw - 120px) / 9);font:7px/8px Arial,sans-serif;padding-top:1px}
       #rhomb-pendulum :is(#romb-builder,#romb-stack-toggle,#romb-one-levels).romb-top-tab {
         white-space:nowrap; letter-spacing:-.3px;
       }

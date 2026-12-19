@@ -601,7 +601,7 @@
   const inkLab = draftTwo && mainTab && (!scenePlayer || stackPane) ? window.RhombInkLab?.create() : null;
   // Ручной ход заменяет один автоматический проход, обе координаты относятся
   // к одному кадру. Позиции сохраняются относительно середины поля.
-  let manualTurns=[],manualFilm,manualRoute,manualSegment,triangleGuides=true,guideButton,guideStrip;
+  let manualTurns=[],manualFilm,manualRoute,manualSegment,triangleGuides=true,guideButton,guideStrip,guidePast;
   let wholeSource=false, wholeButton, stamping=false;
   const moveButtons=[];
   let steering=false, steeringButton, steeringPad, steeringPosition;
@@ -615,7 +615,7 @@
     steeringButton.setAttribute("aria-expanded",String(active));
     steeringPad.hidden=!active;
     steeringPad.style.display=active?"grid":"none";
-    if (!active) { guideStrip=null; cancelStroke(); manualFilm?.off(); return; }
+    if (!active) { guideStrip=guidePast=null; cancelStroke(); manualFilm?.off(); return; }
     manualRoute?.sync();
     bitPad?.sync(handLoop,frame);
     moveButtons[4].disabled=!manualTurns.length;
@@ -849,12 +849,56 @@
     const top=verticalCenter()+p.y-fieldRowOrigin();
     return projectBox(left,left+p.width,top+p.height,square,top);
   }
+  function guidePaintKey(p,resolution) {
+    const sample=plainScreenSample(resolution);
+    return [statisticsPaintRevision,colorKey,strobeRendering,holeColorFocus,
+      p.width,p.height,resolution,sample?.x,sample?.y].join("/");
+  }
+  // При движении текущий снимок уходит вверх. После перехода по ссылке,
+  // перемотки или пропуска шагов достраиваем только недостающие кадры.
+  function previousGuidePhotos(p,first,last,resolution) {
+    const key=guidePaintKey(p,resolution);
+    if (guidePast?.key!==key) guidePast={key,photos:new Map()};
+    const past=guidePast;
+    for (const n of past.photos.keys()) if (n<first || n>last+1) past.photos.delete(n);
+    if (last===frame-1 && !past.photos.has(frame)) {
+      past.photos.set(frame,filmPhoto(p,resolution));
+    }
+    const difference=screenDifference;
+    const deadline=performance.now()+8;
+    try {
+      let n=first;
+      while (n<=last) {
+        if (past.photos.has(n)) {n++;continue;}
+        const compare=n>0 && frameDifferenceEnabled();
+        const from=compare ? n-1 : n;
+        if (!past.reader || past.reader.at()>from) past.reader=historyReader(from);
+        let before;
+        if (compare && !past.reader.read(from,deadline,()=>{
+          before={bits:field.val.slice(),width:field.W,height:field.H};
+        })) break;
+        if (!past.reader.read(n,deadline,()=>{
+          screenDifference=before ? {...before,field,at:n,
+            dx:(field.W-before.width)/2,dy:(field.H-before.height)/2} : null;
+          past.photos.set(n,filmPhoto(filmPosition(),resolution));
+        })) break;
+        n++;
+        if (performance.now()>=deadline) break;
+      }
+      if (n<=last) redraw();
+      else past.reader=null;
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      past.reader=null;
+    } finally {
+      screenDifference=difference;
+    }
+    return past.photos;
+  }
   // На один такт вперёд двигается только копия. У неё свой путь, так как
   // повтор записи и такты 4×8 сами дописывают ходы, в том числе остановки.
   function guidePhotos(p,first,last,resolution) {
-    const sample=plainScreenSample(resolution);
-    const key=[statisticsPaintRevision,colorKey,strobeRendering,holeColorFocus,wholeSource,
-      p.width,p.height,resolution,sample?.x,sample?.y,manualSegment && frame+pending].join("/");
+    const key=[guidePaintKey(p,resolution),wholeSource,manualSegment && frame+pending].join("/");
     let strip=guideStrip;
     if (!strip || strip.key!==key || strip.source!==manualTurns || strip.program!==handLoop ||
         frame<strip.base || frame>strip.run.frame || first<strip.first) {
@@ -910,7 +954,7 @@
   // половины с общей или двойной средней строкой, в режиме треугольника одна.
   function drawTriangleGuides(ctx,x,y,scale,ratio,w,h) {
     const p=filmPosition();
-    if (!p || p.height*scale<3) {guideStrip=null;return;}
+    if (!p || p.height*scale<3) {guideStrip=guidePast=null;return;}
     const anchor=manualFilm?.anchor || manualRoute?.origin;
     const top=verticalCenter()+(anchor?.y ?? p.y)-fieldRowOrigin();
     const cx=horizontalCenter()+(anchor?.x ?? p.x)+.5-fieldColumns().origin;
@@ -925,16 +969,19 @@
     const current=verticalCenter()+p.y-fieldRowOrigin();
     const radius=p.width/2;
     const activeIndex=Math.floor((current-top)/p.height);
-    const start=frame+Math.max(1,first-activeIndex);
+    const start=Math.max(0,frame+first-activeIndex);
     const end=Math.min(frame+last-activeIndex,maxFrame);
-    let photos,resolution;
+    let past,photos,resolution;
     if (start<=end && seekTarget===null && !privateRunDepth &&
         (options.square || (x+(cx+radius)*scale>0 && x+(cx-radius)*scale<w))) {
       // Для крупного поля уменьшаем растры всей видимой ленты до 32 МиБ.
       const bytes=(end-start+1)*p.width*p.height*4;
       resolution=Math.min(1,scale,Math.sqrt(32*1024*1024/bytes));
-      photos=guidePhotos(p,start,end,resolution);
-    } else guideStrip=null;
+      if (start<frame) past=previousGuidePhotos(p,start,Math.min(frame-1,end),resolution);
+      else guidePast=null;
+      if (end>frame) photos=guidePhotos(p,Math.max(frame+1,start),end,resolution);
+      else guideStrip=null;
+    } else guideStrip=guidePast=null;
     ctx.save();
     ctx.lineJoin="round";
     for (let i=first;i<=last;i++) {
@@ -951,7 +998,7 @@
         ctx.lineTo(...project(cx,at+p.height));
         ctx.lineTo(...project(cx+radius,middle));
       }
-      const image=photos?.get(frame+i-activeIndex);
+      const image=(i<activeIndex ? past : photos)?.get(frame+i-activeIndex);
       if (image) {
         // Пустые клетки снимка должны открывать фон, а не старый след хода.
         ctx.save();
@@ -1008,7 +1055,7 @@
       return target;
     } finally {options.square=square;renderRhombs=previous;}
   }
-  function mountSteering(edge) {
+  function mountSteering() {
     const toggle=steeringButton=document.createElement("button");
     toggle.type="button";
     toggle.id="romb-manual-toggle";
@@ -1093,11 +1140,11 @@
     guideButton=document.createElement("button");
     guideButton.type="button";guideButton.id="romb-manual-guides";
     guideButton.className="gz-hx";guideButton.style.gridColumn="1 / -1";
-    guideButton.title="Текущий кадр в оранжевом контуре. Ниже идут следующие кадры по порядку, в том числе при пуске. На снимках ленты нет.";
+    guideButton.title="Текущий кадр в оранжевом контуре. Выше — предыдущие кадры, ниже — следующие. Лента движется при пуске и не попадает в снимки.";
     const guideName=document.createElement("span");
     guideName.className="gz-nm";guideName.dataset.userLabel="";
     guideName.textContent="△ Границы";guideButton.append(guideName);
-    guideButton.onclick=()=>{triangleGuides=!triangleGuides;guideStrip=null;syncSteering();redraw();};
+    guideButton.onclick=()=>{triangleGuides=!triangleGuides;guideStrip=guidePast=null;syncSteering();redraw();};
     pad.insertBefore(guideButton,hint);
     manualRoute=window.RhombManualRoute.mount({pad,hint,arrows:moveButtons,redraw,
       showGuides:()=>{triangleGuides=true;guideButton.setAttribute("aria-pressed","true");},
@@ -1107,19 +1154,23 @@
       }
     });
     const group = document.createElement("div");
-    group.className = "romb-control-group romb-edge-group";
+    group.id = "romb-manual-menu";
+    group.hidden = true;
+    group.className = "romb-control-group romb-edge-group romb-foldable";
     group.dataset.rombGroup = "manual";
     group.setAttribute("role","group");
     group.setAttribute("aria-label","Ручной ход");
-    const title = document.createElement("div");
-    title.className = "romb-group-title";
-    title.dataset.icon = "✥";
-    title.textContent = "Ручной ход";
+    const panel = document.createElement("div");
+    panel.className = "romb-group-panel";
+    const content = document.createElement("div");
+    content.className = "romb-group-content";
     const handset = document.createElement("div");
     handset.id = "romb-handset";
     handset.append(toggle,pad);
-    group.append(title,handset);
-    edge.after(group);
+    content.append(handset);
+    panel.append(content);
+    group.append(panel);
+    root.append(group);
   }
   const zeroButtons=new Map();
   if (draftTwo && mainTab && !scenePlayer) {
@@ -1143,7 +1194,7 @@
       zeroButtons.set(key,b);
       anchor.after(b);anchor=b;
     }
-    mountSteering(pair.closest("[data-romb-group]"));
+    mountSteering();
   }
   const modernTransport = (draftTwo && mainTab) || (hubScene && !hubTriangleFeed);
   const mobileDraft = draftTwo && mainTab
@@ -2694,7 +2745,7 @@
   }
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, wallpaper = false} = {}) {
-    guideStrip=null;
+    guideStrip=guidePast=null;
     phaseHistory?.reset();
     manualFilm?.off();
     inkLab?.clearHistory();
@@ -5348,7 +5399,7 @@
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
-    guideStrip=null;
+    guideStrip=guidePast=null;
     if (cellSound?.enabled) cellSound.clear();
     phaseHistory?.reset();
     if (pendingRowPin !== target) pendingRowPin = null;
@@ -15927,7 +15978,6 @@
     controls.querySelector("#romb-adjacent-fill-controls")?.remove();
     controls.querySelector("#romb-axis-search-controls")?.remove();
     controls.querySelector("#romb-sequence-controls")?.remove();
-    controls.querySelector('[data-romb-group="manual"]')?.remove();
     controls.querySelector("#romb-color-presets")?.remove();
     controls.querySelector("#romb-compare-variants")?.remove();
     controls.querySelector(".romb-zoom-group")?.remove();
@@ -16007,7 +16057,7 @@
     exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
   }
 
-  const topTabs = [], topTabOrder = ["search","presets","share","phase","builder","stack","levels","size"];
+  const topTabs = [], topTabOrder = ["search","presets","share","phase","manual","builder","stack","levels","size"];
   function placeTopTabs() {
     const width = document.documentElement.clientWidth;
     const phase = topTabs.find(tab => tab.name === "phase");
@@ -16066,7 +16116,7 @@
       if (Number.isFinite(saved)) tab.position = clamp(saved,0,1);
     } catch {}
     // Start next to the saved phase tab, then let each triangle move independently.
-    if (tab.position === null && ["builder","stack","levels","size"].includes(name)) {
+    if (tab.position === null && ["manual","builder","stack","levels","size"].includes(name)) {
       const phase = topTabs.find(item => item.name === "phase");
       if (phase?.position != null) {
         const step = (phase.width + 3) / Math.max(1, document.documentElement.clientWidth - phase.width);
@@ -16124,6 +16174,56 @@
     placeTopTabs();
   }
 
+  function mountManualTab() {
+    const group=byId("romb-manual-menu");
+    if (!group) return;
+    const button=document.createElement("button");
+    button.id="romb-manual-tab";
+    button.type="button";
+    mountTopTab(button,"manual","Ручной ход",button,"Р");
+    button.title="Ручной ход. Показать или свернуть группу кнопок";
+    button.setAttribute("aria-controls",group.id);
+    button.after(group);
+    const key="romb-manual-tab-open";
+    function position() {
+      if (group.hidden) return;
+      const box=button.getBoundingClientRect();
+      const width=group.offsetWidth;
+      group.style.left=clamp(Math.round(box.left+(box.width-width)/2),0,
+        Math.max(0,document.documentElement.clientWidth-width))+"px";
+      group.style.setProperty("--manual-top",Math.ceil(box.bottom+2)+"px");
+    }
+    function expand(open,remember=true) {
+      group.hidden=!open;
+      button.setAttribute("aria-expanded",String(open));
+      position();
+      if (remember) {
+        try { localStorage.setItem(key,String(open)); } catch {}
+      }
+    }
+    let open=false;
+    try {
+      const saved=localStorage.getItem(key);
+      if (saved!==null) open=saved==="true";
+      else {
+        const old=JSON.parse(localStorage.getItem(salutDemo ? "romb-groups-salut" : "romb-groups-draft-two"));
+        open=!!old?.order?.includes("manual") && !old.shut?.includes("manual");
+      }
+    } catch {}
+    expand(open,false);
+    byId("romb-controls").addEventListener("romb-top-tabs-moved",position);
+    button.addEventListener("click",()=>expand(group.hidden));
+    function escape(event) {
+      if (event.key!=="Escape" || event.defaultPrevented || group.hidden) return;
+      event.preventDefault();
+      event.stopPropagation();
+      expand(false);
+      button.focus({preventScroll:true});
+    }
+    button.addEventListener("keydown",escape);
+    group.addEventListener("keydown",escape);
+  }
+
   function mountScaleModeCluster() {
     if (byId("romb-scale-mode-cluster") || !exactZoomButton) return;
     if (separateHalfPhases) {
@@ -16131,6 +16231,7 @@
       plainZoomButton.remove();
       mountTopTab(reducedZoomButton,"phase","Фазы",reducedZoomButton,"Ф");
       if (!scenePlayer) {
+        mountManualTab();
         byId("romb-compare-variants")?.remove();
         const editor = byId("romb-builder");
         if (builder && editor) mountTopTab(editor,"builder","Конструктор",editor,"");
@@ -22423,7 +22524,7 @@
     erasureModeChanged: configureCycle,
     clearErasureOrigin() { erasureOrigin = null; },
     erasureChanged(at, first) {
-      guideStrip=null;
+      guideStrip=guidePast=null;
       discardCheckpointsFrom(at);
       if (first) erasureOrigin = {at, ...captureMotionState(), apexWave, voidLevels:field.voidLevels, bits:field.val.slice(), width:field.W, height:field.H};
       patternMarks = null;
