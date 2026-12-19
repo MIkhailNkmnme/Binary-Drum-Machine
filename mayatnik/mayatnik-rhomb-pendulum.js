@@ -594,7 +594,7 @@
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerGridMirrorBottom: false, cornerGridBottomFirst: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
-    zeroBottomTip: false, alternateXor: false, buildMode: "xor", bottomTriangle:false, foldMode:"off", foldHold:-1, foldFrom:-1, salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, emptyStart:false,
+    zeroBottomTip: false, alternateXor: false, buildMode: "xor", bottomTriangle:false, seedRow:"", seedTop:false, seedXnor:false, sideMode:"off", foldMode:"off", foldHold:-1, foldFrom:-1, salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, emptyStart:false,
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
@@ -615,6 +615,8 @@
   const scenePlayer = stackPane || draftTwo && query.get("player") === "universal" &&
     window.frameElement?.id === "universalStage";
   const mainTab = pairwiseLowerByDefault && (window.parent === window || scenePlayer) && !assemblyFormat;
+  const frameStrip=draftTwo && mainTab && !scenePlayer && window.RhombSideFrames?.create();
+  let sideBuffer=null, beforeStrip=null;
   const inkLab = draftTwo && mainTab && (!scenePlayer || stackPane) ? window.RhombInkLab?.create() : null;
   // Ручной ход заменяет один автоматический проход, обе координаты относятся
   // к одному кадру. Позиции сохраняются относительно середины поля.
@@ -2015,7 +2017,11 @@
     options.foldMode = draftTwo && ["plain","xor"].includes(saved.foldMode) ? saved.foldMode : "off";
     for (const key of ["foldHold","foldFrom"]) options[key] = options.foldMode!=="off" &&
       Number.isSafeInteger(saved[key]) && saved[key]>=0 && saved[key]<=maxFrame ? saved[key] : -1;
-    options.salutSeed = draftTwo && saved.salutSeed === true;
+    options.seedRow=frameStrip && typeof saved.seedRow==="string" && /^[01]{1,4096}$/.test(saved.seedRow) ? saved.seedRow : "";
+    options.seedTop=saved.seedTop===true;
+    options.seedXnor=saved.seedXnor===true;
+    options.sideMode=frameStrip && ["live","trail"].includes(saved.sideMode) ? saved.sideMode : "off";
+    options.salutSeed = draftTwo && !options.seedRow && saved.salutSeed === true;
     options.zeroPairOne = draftTwo && saved.zeroPairOne === true;
     options.zeroPairEmpty = draftTwo && !options.zeroPairOne && saved.zeroPairEmpty === true;
     // Настройки по умолчанию и старые ссылки 0.584–0.586 не включают пульт.
@@ -2980,6 +2986,10 @@
   }
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, keepFilm = false, wallpaper = false} = {}) {
+    if (frameStrip && !privateRunDepth) {
+      frameStrip.clear();
+      sideBuffer=beforeStrip=null;
+    }
     guideStrip=guidePast=null;
     layerMemory=null;
     phaseHistory?.reset();
@@ -3081,7 +3091,7 @@
       pendingAnimatrix = fieldWave ? shared.animatrix ?? null : null;
       return;
     }
-    if (!options.salutSeed) advanceFrame();
+    if (!options.salutSeed && !hasSeedRow()) advanceFrame();
     syncTransport();
     syncEdgeButtons();
     announcePosition();
@@ -3274,6 +3284,14 @@
     return verticalFirst() + Math.floor((verticalPositions() - 1) / 2);
   }
 
+  function seedRowLimit(fromTop=options.seedTop) {
+    return Math.min(Math.ceil(field.W/2),field.H,fromTop?depth:rhombRows());
+  }
+
+  function hasSeedRow() {
+    return options.seedRow.length>0 && options.seedRow.length<=seedRowLimit();
+  }
+
   function initializeRun(seed=true) {
     window.RhombBottomFold?.reset(field);
     inkLab?.reset(field);
@@ -3294,7 +3312,15 @@
     initializeMotion();
     const centerX = horizontalCenter();
     const centerY = verticalCenter();
-    if (seed && options.salutSeed) {
+    if (seed && hasSeedRow()) {
+      const baseWidth=options.seedTop?seedRowLimit():0;
+      const height=baseWidth?baseWidth-options.seedRow.length+1:options.seedRow.length;
+      const top=clamp(centerY,0,field.H-height);
+      window.RhombSideFrames.seed(field,options.seedRow,options.seedXnor,centerX,top,baseWidth);
+      firstPaintedRow=top;
+      endPaintedRow=top+height;
+      seedPassLevels();
+    } else if (seed && options.salutSeed) {
       const top=clamp(centerY,0,field.H-depth);
       MAYATNIK.seedSalut(field,depth,top);
       if (options.emptyStart) clearStartZeros();
@@ -3412,7 +3438,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (groupActive() || activeManualTip()!=="both" || handLoop?.bits || manualTurns.length || options.bottomTriangle || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (groupActive() || activeManualTip()!=="both" || handLoop?.bits || manualTurns.length || options.bottomTriangle || options.salutSeed || options.seedRow || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         options.reflectedLowerInverse || options.middleRowMode !== "single" || alternatesDirection() || usesVertexRoute() ||
         [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
@@ -5859,6 +5885,7 @@
     if (toggleZero) {
       options[toggleZero]=!options[toggleZero];
       if (toggleZero==="salutSeed") {
+        options.seedRow="";
         reset();
         save();
         return;
@@ -5994,7 +6021,23 @@
     return projectBox(start, end, rows - origin, options.square, -origin);
   }
 
+  function sideFrameKey() {
+    return (cycle?.lap||0)+"/"+frame;
+  }
+
+  function canShowSideFrames() {
+    return frameStrip && field && isHorizontal() && !fieldWave?.values && !multiplePhaseView() &&
+      !frameSequenceActive() && !rhombCopiesActive() && !isolatedAssembly() && selectedAssembly!=="four" &&
+      !manualFilm?.active && !privateRunDepth;
+  }
+
   function projectedBounds() {
+    const base=originalBounds();
+    if (options.sideMode==="off" || !base || !canShowSideFrames()) return base;
+    return frameStrip.expand(base,options.sideMode,sideFrameKey());
+  }
+
+  function originalBounds() {
     const packed = packedFieldRows();
     if (packed) return packed.bounds;
     if (frameSequenceActive() && field) {
@@ -6036,6 +6079,7 @@
 
   // Render from the allocated array while the viewport and crop keep stable coordinates.
   function fieldRaster(x, y, scale, bounds) {
+    bounds=bounds.base??bounds;
     const selection = fieldSelection();
     if (paintScene.packed?.source === field) {
       const {rows, unfold} = paintScene.packed;
@@ -7697,6 +7741,20 @@
         else paintEmptyFill(output, priority, index, s.row, s.col - s.origin, paint.emptyLayers, colorWords, sampleLine, sampleColumn);
       }
     }
+  }
+
+  // Sample the original at cell resolution, even if the camera clips it.
+  function sideFrameTile(base,marks) {
+    const left=Math.floor(base.left),top=Math.floor(base.top);
+    const width=Math.ceil(base.right)-left,height=Math.ceil(base.bottom)-top;
+    if (sideBuffer?.width!==width || sideBuffer.height!==height) {
+      sideBuffer={width,height,colors:new Uint32Array(width*height),samples:createFlatSamples(width)};
+    }
+    const {colors,samples}=sideBuffer;
+    const raster=fieldRaster(-left,-top,1,base);
+    paintFieldColors(raster,1,width,height,marks,colors,samples,undefined,true);
+    paintScopedStrobe(raster,-left,-top,1,width,height,marks,colors);
+    return {top,width,height,colors,bits:paintBitPlanes.get(colors)};
   }
 
   function paintFieldColors(raster, scale, width, height, marks, output, samples, preparedPaint, captureBits = false) {
@@ -12205,6 +12263,7 @@
         choice.value = value;
       }
       syncRhombCopyButton();
+      syncSideFrames();
       const four = selectedAssembly === "four";
       if (!wave && hasSequenceField() && !pending) sequenceSearch?.update(field, frame, playing, cycle?.lap ?? 0);
       if (!wave && options.foldMode!=="off" && !privateRunDepth) {
@@ -12623,6 +12682,15 @@
         paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
       }
       if (!fillOnly && (showBitDigits || (showBitCenters && !hideBuilderGuides)) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
+      if (bounds.base) {
+        const layout=!fillOnly && showBitDigits && scale>=digitMinScale && digitLayout(scale);
+        frameStrip.paint({base:bounds.base,mode:options.sideMode,key:sideFrameKey(),
+          capture:base=>sideFrameTile(base,marks),output:words,w,h,x,y,scale,
+          digit:layout && ((i,px,py,cx,cy,bit)=>paintWaveDigitPixel(words,i,px,py,cx,cy,layout,bit))});
+        const label=byId("romb-side-trail").firstElementChild;
+        const text=frameStrip.count?"След "+frameStrip.count:"След";
+        if (label.textContent!==text) label.textContent=text;
+      }
       context.putImageData(pixels, 0, 0);
       if (!fillOnly && !hideBuilderGuides) {
         if (!windowBox) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
@@ -14367,7 +14435,7 @@
     const unavailable = {orbitStart:"—", orbitEnd:"—", orbitPeriod:"—", orbitReturn:"—"};
     if (!draftTwo || !data || wave || !field || fieldError || builder?.active || selectedAssembly || rowVertexRoute() ||
         fractalActive() || isVertical() || splitAxis("x") || openFieldWidth || openFieldHeight ||
-        groupActive() || manualTurns.length || options.bottomTriangle || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || options.voidLevels || alternatesDirection() ||
+        groupActive() || manualTurns.length || options.bottomTriangle || options.salutSeed || options.seedRow || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || options.voidLevels || alternatesDirection() ||
         options.buildMode !== "xor" || triangleSide() !== "both" ||
         (!options.triangleOnly && (!options.singleMiddleRow || !options.lowerPairXor || options.lowerLeftTurn ||
           options.reflectedLowerInverse || options.middleRowMode !== "single" || options.zeroBottomTip)) ||
@@ -17064,7 +17132,7 @@
   }
 
   function knownGifCycle(wrap, reverse, bounce = currentBounce(), insideBounce = currentInsideBounce()) {
-    if (groupActive() || manualTurns.length || options.bottomTriangle || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || builder?.active || selectedAssembly === "four" || bounce || insideBounce) return null;
+    if (groupActive() || manualTurns.length || options.bottomTriangle || options.salutSeed || options.seedRow || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || builder?.active || selectedAssembly === "four" || bounce || insideBounce) return null;
     // Reversing at contact turns both branches before either reaches a side.
     if (!fractalActive() && !options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor &&
         !options.reflectedLowerInverse && options.middleRowMode === "single" && !options.zeroBottomTip &&
@@ -19467,7 +19535,7 @@
       // reverse playback and synchronized Hub layers retain their paint barriers.
       // У ручной записи один такт равен одной стрелке даже при большом шаге плеера.
       const repeatHand=playing && manualLoopReady();
-      const unlimitedBatch = (!handLoop || repeatHand) && !fieldStack?.active && speed.valueAsNumber === 117 && playing && !frameSequenceActive() && !continuingStep && !reversing && seekTarget === null &&
+      const unlimitedBatch = options.sideMode!=="trail" && (!handLoop || repeatHand) && !fieldStack?.active && speed.valueAsNumber === 117 && playing && !frameSequenceActive() && !continuingStep && !reversing && seekTarget === null &&
         !adjacentLoop && !queuedSearchStep && !sequenceSearch?.waitsForFrames() &&
         !recording && !liveRecorder?.active && !hubFour && !hubTriangleFeed &&
         !(hubScene && (hubLayers.triangle.enabled || hubLayers.compare.enabled));
@@ -23241,6 +23309,97 @@
     patternMarks=null;
     syncEdgeButtons();save();redraw();
   });
+  function syncSideFrames() {
+    if (!frameStrip) return;
+    const available=canShowSideFrames();
+    for (const mode of ["live","trail"]) {
+      const b=byId("romb-side-"+mode), active=options.sideMode===mode;
+      if (b.disabled!==(!available && !active)) b.disabled=!available && !active;
+      if (b.getAttribute("aria-pressed")!==String(active)) b.setAttribute("aria-pressed",String(active));
+    }
+    const open=byId("romb-seed-open");
+    const blocked=!field || !isHorizontal() || !!fieldWave?.values || !!builder?.active || !!steering || !!fieldResize || !!recording || !!liveRecorder?.active;
+    if (open.disabled!==blocked) open.disabled=blocked;
+    if (open.getAttribute("aria-pressed")!==String(!!options.seedRow)) open.setAttribute("aria-pressed",String(!!options.seedRow));
+  }
+
+  if (frameStrip) {
+    for (const mode of ["live","trail"]) {
+      const button=byId("romb-side-"+mode);
+      button.hidden=false;
+      button.onclick=()=>{
+        if (options.sideMode==="off") beforeStrip={x:view.x,y:view.y,scale:view.scale,zoomMode};
+        options.sideMode=options.sideMode===mode?"off":mode;
+        frameStrip.clear();
+        sideBuffer=null;
+        byId("romb-side-trail").firstElementChild.textContent="След";
+        // Keep the first pairs stationary when the trail grows beyond the viewport.
+        const bounds=projectedBounds();
+        if (bounds.base && zoomMode==="fixed" && (bounds.right-bounds.left)>fieldFitRect().width*(devicePixelRatio||1))
+          setFieldZoomMode("plain");
+        if (options.sideMode==="off" && beforeStrip && zoomMode!=="compare") {
+          const {zoomMode:previous,...camera}=beforeStrip;
+          setFieldZoomMode(previous);
+          Object.assign(view,camera);
+          beforeStrip=null;
+          updateViewBounds();
+        } else if (bounds.base) {
+          fit();
+          if (mode==="trail") view.scale=Math.min(1,selectedFieldScale(bounds));
+        }
+        syncSideFrames();
+        save();
+        redraw();
+      };
+    }
+    const dialog=byId("romb-seed-dialog"),input=byId("romb-seed-input"),info=byId("romb-seed-info");
+    const open=byId("romb-seed-open");
+    open.hidden=false;
+    let xnor=false,fromTop=false;
+    function preview() {
+      const bits=input.value.replace(/\s/g,""),limit=seedRowLimit(fromTop);
+      byId("romb-seed-base").setAttribute("aria-pressed",String(!fromTop));
+      byId("romb-seed-tip").setAttribute("aria-pressed",String(fromTop));
+      byId("romb-seed-hint").textContent=fromTop
+        ? "Верхняя строка. Рост вниз до "+limit+" бит. Крайние биты сохраняются."
+        : "Нижняя строка. Рост вверх до одного бита.";
+      const error=/[^01]/.test(bits)?"Только 0 и 1":bits.length>limit?"Не помещается. Увеличьте N или ширину поля.":"";
+      info.textContent=(error?error+" ":"")+bits.length+" / "+limit+" бит";
+      info.setAttribute("role",error?"alert":"status");
+      byId("romb-seed-show").disabled=byId("romb-seed-play").disabled=!!error || !bits;
+      byId("romb-seed-xor").setAttribute("aria-pressed",String(!xnor));
+      byId("romb-seed-xnor").setAttribute("aria-pressed",String(xnor));
+      return bits;
+    }
+    open.onclick=()=>{
+      input.value=options.seedRow;
+      fromTop=options.seedTop;
+      xnor=options.seedXnor;
+      preview();
+      dialog.showModal();
+      input.select();
+    };
+    input.oninput=preview;
+    byId("romb-seed-base").onclick=()=>{ fromTop=false;preview(); };
+    byId("romb-seed-tip").onclick=()=>{ fromTop=true;preview(); };
+    dialog.addEventListener("keydown",e=>e.stopPropagation());
+    byId("romb-seed-xor").onclick=()=>{ xnor=false;preview(); };
+    byId("romb-seed-xnor").onclick=()=>{ xnor=true;preview(); };
+    byId("romb-seed-close").onclick=()=>dialog.close();
+    function start(row,play) {
+      dialog.close();
+      options.seedRow=row;
+      options.seedTop=fromTop;
+      options.seedXnor=xnor;
+      options.salutSeed=false;
+      reset();
+      save();
+      if(play) beginPlayback(1);
+    }
+    byId("romb-seed-default").onclick=()=>start("",false);
+    byId("romb-seed-show").onclick=()=>start(preview(),false);
+    byId("romb-seed-play").onclick=()=>start(preview(),true);
+  }
   byId("romb-bottom-triangle")?.addEventListener("click", () => {
     if (!bottomTriangleAvailable() || steering) return;
     const target = seekTarget ?? frame;
