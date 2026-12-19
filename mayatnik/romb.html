@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=673"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=684"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=685"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2005,6 +2005,22 @@
     .romb-size-tab form button {width:26px; padding:0; background:#234332; cursor:pointer; color:#aeff90}
     .romb-size-tab form button:hover {background:#32664c}
     .romb-zen:not(.romb-zen-controls) .romb-size-tab .romb-route-options {display:none}
+    #rhomb-pendulum [data-romb-press] {
+      filter:brightness(1.5) drop-shadow(0 0 2px #68d9ff) !important;
+      outline:1px solid #a4edff !important; outline-offset:-1px;
+      --romb-wing-ink:#adf2ff !important; --romb-button-outline:#adf2ff !important;
+    }
+    #rhomb-pendulum .romb-top-tab[data-romb-press] {--tab-line:2px; --tab-ink:#b5f4ff; background:#28788daa}
+    #rhomb-pendulum .romb-compact-transport [data-romb-press] {
+      outline:none !important; filter:brightness(1.65) drop-shadow(0 0 3px #62e2ff) !important;
+    }
+    #rhomb-pendulum #romb-hub-brand-anchor .romb-brand-label[data-romb-press]::before {
+      content:""; background:#278997;
+    }
+    #rhomb-pendulum #romb-hub-brand-anchor [data-romb-press] .romb-diamond-outlines {stroke:#adf2ff}
+    #rhomb-pendulum #romb-hub-brand-anchor :is(#romb-reset,.romb-strobe-divider,.romb-transport-diamond)[data-romb-press] {
+      --line:#adf2ff; --cyan:#adf2ff;
+    }
     #rhomb-pendulum .romb-top-tab {
       --tab-edge:#f6b174; --tab-fill:rgb(165 92 42 / 27%);
       --tab-line:1px; --tab-tip:calc(var(--tab-root-two) * var(--tab-line));
@@ -3466,7 +3482,7 @@
       --c:#a8bac9; --cyan:var(--c);
     }
   </style>
-  <link rel="stylesheet" href="rhomb-transport.css?v=683">
+  <link rel="stylesheet" href="rhomb-transport.css?v=685">
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -3486,7 +3502,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=418">Инструкция</a>
+      <a href="romb-instruction.html?v=419">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

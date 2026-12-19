@@ -742,7 +742,7 @@
       content:none;
     }
     .romb-draft-two .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) > span {
-      background:#080f15; padding-inline:3px;
+      background:var(--frame-number-bg); padding-inline:3px;
       position:absolute; inset:auto auto 1px 50%; transform:translateX(-50%); line-height:14px;
     }
     .romb-draft-two .romb-compact-transport #romb-hub-brand-anchor #romb-brand-actual-frame > span {
@@ -874,7 +874,7 @@
     /* The draft has its own flat palette. Other hosts share this stylesheet. */
     #romb-hub-watermark.romb-compact-transport {
       --wave-player-line:#837f98; --wave-player-light:#c1bcd1; --wave-player-surface:#242333;
-      --text:#becbd0; --frame-ink:#fff2b8; --speed-ink:#acffce;
+      --text:#becbd0; --frame-ink:#fff2b8; --speed-ink:#acffce; --frame-number-bg:#080f15;
     }
     #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
       bottom:env(safe-area-inset-bottom,0px);
@@ -901,7 +901,10 @@
       background:rgb(67 232 134 / 24%);
     }
     .romb-compact-transport :is(.romb-frame-progress,.romb-speed-progress) { background:none; }
-    #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value)::before {
+    #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor .romb-brand-frame-value::before {
+      background:var(--frame-number-bg);
+    }
+    #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor #romb-speed-value::before {
       background:color-mix(in srgb,currentColor 28%,transparent);
     }
     .romb-compact-transport .romb-frame-speed .romb-slider-outline { visibility:hidden; }

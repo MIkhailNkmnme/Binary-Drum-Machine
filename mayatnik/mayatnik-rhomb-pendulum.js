@@ -20091,6 +20091,36 @@
     }
   }
 
+  if (draftTwo && mainTab) {
+    const pressed = new WeakMap();
+    function flash(control) {
+      if (!control) return;
+      clearTimeout(pressed.get(control));
+      control.setAttribute("data-romb-press","");
+      pressed.set(control,setTimeout(() => {
+        control.removeAttribute("data-romb-press");
+        pressed.delete(control);
+      },180));
+    }
+    function showPress(event) {
+      if (event.button > 0) return;
+      const control = event.target.closest?.("button,summary,[role=button],.romb-strobe-frequency label,.romb-diamond-count label");
+      if (!control || control.matches(":disabled,[aria-disabled=true],.romb-field-action")) return;
+      if (control === backButton || control === stepButton) {
+        const side = control === backButton ? "back" : "forward";
+        flash(root.querySelector('.romb-brand-label[data-direction="' + side + '"]'));
+      } else flash(control);
+    }
+    root.addEventListener("pointerdown",showPress,true);
+    root.addEventListener("click",showPress,true);
+    root.addEventListener("input",event => {
+      const input = event.target;
+      if (input === frameSlider) flash(byId("romb-brand-target-frame"));
+      else if (input === speed) flash(speedValue);
+      else if (input === stepSize) flash(input.closest(".romb-diamond-count")?.querySelector("label"));
+      else if (input === strobeNumeratorInput || input === strobeDenominatorInput) flash(input.closest("label"));
+    });
+  }
   play.addEventListener("click", togglePlay);
   if (draftTwo) document.addEventListener("dblclick", event => {
     // Playback buttons inside the phase scroller handle their own double-clicks.
@@ -20217,7 +20247,10 @@
     } else if (event.key === " ") {
       if (target.closest?.('button, summary, a[href], [role="button"]')) return;
       event.preventDefault();
-      if (!event.repeat) togglePlay();
+      if (!event.repeat) {
+        if (draftTwo && mainTab) play.click();
+        else togglePlay();
+      }
     } else if (zen && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       const rect = canvas.getBoundingClientRect();
       const bounds = projectedBounds();
