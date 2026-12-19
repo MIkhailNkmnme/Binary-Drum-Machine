@@ -11155,8 +11155,7 @@
     axisSearchCount.textContent = `Найдено: ${formatter.format(count)} · ${items.length} блоков`;
   }
 
-  function paintWaveField(raster, scale, width, height, ratio) {
-    const layout = waveFieldLayout();
+  function paintWaveField(raster, scale, width, height, ratio, layout) {
     syncWaveFoldColumnsButton(layout);
     const {items} = layout;
     const showPhases = halfPhaseMode() && items.length > 0;
@@ -11231,46 +11230,53 @@
     context.restore();
   }
 
-  function paintWaveLabels(items, {x, y, scale, width, height}, rect) {
+  function paintWaveLabels(items, {x, y, scale, width, height}, rect, fitted) {
     if (!waveLabels) return;
-    const stage = fieldStage.getBoundingClientRect();
-    const sx = rect.width / width, sy = rect.height / height;
-    waveLabels.style.inset = `${rect.top - stage.top}px auto auto ${rect.left - stage.left}px`;
-    waveLabels.style.width = rect.width + "px";
-    waveLabels.style.height = rect.height + "px";
-    const clip = fieldTurn?.active ? fieldTurn.visibleLogicalRect() :
-      {left:Math.max(0,rect.left),right:Math.min(innerWidth,rect.right),top:Math.max(0,rect.top),bottom:Math.min(innerHeight,rect.bottom)};
-    const minX = clip.left-rect.left, maxX = clip.right-rect.left;
-    const minY = clip.top-rect.top, maxY = clip.bottom-rect.top;
-    const showSizes = fieldFramesVisible();
-    const showUnfoldLabels = waveUnfoldPicker?.open && !waveUnfoldPicker.closest("[hidden]");
-    let count = 0;
+    // The caption belongs to the screen, even when the canvas is turned.
+    const axes = new Map();
+    const dock = fitted && play.getBoundingClientRect();
     for (const item of items) {
-      const {block, parts, bounds} = item;
-      let sizes;
-      for (const part of parts) {
-        if (!part.width || (part.kind !== "source" && !(part.kind === "unfold" && showUnfoldLabels))) continue;
-        const left = (x + (item.left - bounds.left + part.left) * scale) * sx;
-        const top = (y + (item.top - bounds.top + part.top) * scale) * sy;
-        const right = left + part.width * scale * sx, bottom = top + part.height * scale * sy;
-        if (right <= minX || left >= maxX || bottom <= minY || top >= maxY) continue;
-
-        const name = part.kind === "source" ? "Оригинал" : part.upward ? "Впрямление вверх" : "Впрямление вниз";
-        let text = name;
-        if (showSizes) {
-          sizes ??= wavePartBitSizes(block, fieldWave.pass);
-          const rows = part.kind === "source" ? sizes.sourceHeight : sizes.unfoldHeight;
-          const columns = part.foldColumns ? part.width : sizes.width;
-          text += ` · ${formatter.format(columns)} × ${formatter.format(rows)}`;
-        }
-        let label = waveLabels.children[count++];
-        if (!label) label = waveLabels.appendChild(document.createElement("span"));
-        if (label.textContent !== text) label.textContent = text;
-        const badgeLeft = Math.max(minX, Math.min(left, maxX - 86)) + 4;
-        label.style.left = badgeLeft + "px";
-        label.style.top = Math.max(minY + 2, top + 2) + "px";
-        label.style.maxWidth = Math.max(0, Math.min(maxX - 4 - badgeLeft, Math.max(82, right - badgeLeft - 4))) + "px";
+      const source = waveSourcePlacement(item);
+      if (!source) continue;
+      const {block} = item;
+      const box = (left, top, w, h) => fieldScreenRect(rect, x, y, width, height, scale,
+        {left, top, right:left + w, bottom:top + h});
+      const original = box(source.left, source.top, source.width, source.height);
+      const midpoint = (original.left + original.right) / 2;
+      const center = dock?.width && Math.abs(midpoint - dock.left - dock.width / 2) <= rect.width / width ?
+        dock.left + dock.width / 2 : midpoint;
+      if (center < 0 || center >= innerWidth || original.bottom <= 0 || original.top >= innerHeight) continue;
+      let top = original.top;
+      // A full-height source may start with empty rows. Stop at the first bit.
+      if (!options.square && !source.foldColumns && !fieldTurn?.active) {
+        const offset = Math.max(0, block.firstRow - fieldRowOrigin(block.source.H) - source.bounds.top);
+        top += offset * scale * rect.height / height;
       }
+      for (const part of item.parts) {
+        if (part.kind !== "unfold") continue;
+        const area = box(item.left - item.bounds.left + part.left, item.top - item.bounds.top + part.top,
+          part.width, part.height);
+        if (area.left <= center && center < area.right && area.bottom > 0) top = Math.min(top, area.top);
+      }
+      const column = Math.floor(center);
+      if (!axes.has(column) || top < axes.get(column).top) axes.set(column, {center, top, source, block});
+    }
+    let count = 0;
+    for (const {center, top, source, block} of axes.values()) {
+      let axis = waveLabels.children[count++];
+      if (!axis) {
+        axis = waveLabels.appendChild(document.createElement("div"));
+        axis.appendChild(document.createElement("span"));
+      }
+      let text = "Оригинал";
+      if (fieldFramesVisible()) {
+        const sizes = wavePartBitSizes(block, fieldWave.pass);
+        text += ` · ${formatter.format(source.foldColumns ? source.width : sizes.width)} × ${formatter.format(sizes.sourceHeight)}`;
+      }
+      if (axis.firstChild.textContent !== text) axis.firstChild.textContent = text;
+      axis.style.left = center + "px";
+      axis.style.height = Math.max(0, top) + "px";
+      axis.style.setProperty("--axis-tail", (dock?.width ? Math.max(0, dock.top - Math.max(0, top)) : 0) + "px");
     }
     while (waveLabels.children.length > count) waveLabels.lastElementChild.remove();
     waveLabels.hidden = count === 0;
@@ -11372,6 +11378,7 @@
       }
       const free = halfPhases && halfPhaseLayout === "free";
       const phaseField = halfPhases && (!wave || waveTreeActive()) && !frameSequenceActive();
+      if (waveLabels && (!wave || phaseField)) waveLabels.hidden = true;
       if (phaseField && free) switchPhaseField(waveTreeActive());
       const editing=free && (!compactPhaseView() || phaseEditing);
       if (halfPhases && phaseRecolorButton?.getAttribute("aria-pressed") !== String(phaseRecolor))
@@ -11546,9 +11553,22 @@
         viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5));
       if ((wholeStudy || rhombLayout) && fieldStage.dataset.scrollSide !== "center") delete fieldStage.dataset.scrollSide;
 
+      // Centre on the actual Play diamond, including shells with asymmetric gutters.
       const w = Math.max(1, Math.round(rect.width * ratio));
       const h = Math.max(1, Math.round(rect.height * ratio));
       const center = horizontalCenter() - fieldColumns().origin;
+      const waveLayout = wave ? waveFieldLayout() : null;
+      const fitOriginal = draftTwo && mainTab && (axes || (wave && !halfPhases)) &&
+        !windowBox && !stackCamera && !fieldTurn?.active && !builder?.editing && !view.gifCrop.enabled &&
+        !fixedVideoFormat() && viewWidth * scale <= w;
+      if (fitOriginal) {
+        const dock = play.getBoundingClientRect();
+        if (dock.width) {
+          const source = waveLayout?.items.length && waveSourcePlacement(waveLayout.items[0]);
+          const origin = source ? source.left + source.width / 2 : axes?.x;
+          if (origin != null) view.x = origin + (rect.left + rect.width / 2 - dock.left - dock.width / 2) * w / rect.width / scale;
+        }
+      }
       const x = Math.round(w / 2 - view.x * scale);
       const y = Math.round(h / 2 - view.y * scale + centerOffset * ratio);
       const grid = {x,y,scale,width:w,height:h,center,square:options.square};
@@ -11579,7 +11599,7 @@
         combinedView.hidden = true;
         hideCornerCopies();
         if (!waveVertexStates.size) clearVertexFlash();
-        const items = paintWaveField(raster, scale, w, h, ratio);
+        const items = paintWaveField(raster, scale, w, h, ratio, waveLayout);
         renderingPhaseSource = halfPhases && items.length > 0;
         context.putImageData(pixels, 0, 0);
         const showAxes = !renderingPhaseSource && options.searchAxes;
@@ -11606,7 +11626,7 @@
         const camera = {x, y, scale, width:w, height:h};
         waveCopies?.paint(context, renderingPhaseSource || view.gifCrop.enabled ? null : camera);
         paintWaveVertexLayers(context, camera, ratio, items);
-        paintWaveLabels(items, camera, rect);
+        if (!phaseField) paintWaveLabels(items, camera, rect, fitOriginal);
         paintWaveFieldEditor(items, camera, rect);
         view.raster = {x, y, scale};
         updateZoomReadout(scale);
@@ -18194,7 +18214,9 @@
     if (fieldTurn?.active) screenField = fieldTurn.logicalBox(screenField);
     const top = Math.max(clip.top, rect.top), bottom = Math.min(rect.bottom, clip.bottom);
     if (bottom <= top) { fieldAxis.setAttribute("hidden", ""); return; }
-    const at = row => rect.left + rect.width / width * (options.square
+    const centered = !fieldTurn?.active && !options.square && dock.width && screenField.right - screenField.left <= rect.width &&
+      Math.abs(rect.left + rect.width / width * (x + axes.column * scale) - dock.left - dock.width / 2) <= rect.width / width;
+    const at = row => centered ? dock.left + dock.width / 2 : rect.left + rect.width / width * (options.square
       ? x + (row - rect.top) * height / rect.height - y + Math.SQRT2 * axes.column * scale
       : x + axes.column * scale);
     const edgeTop = clamp(screenField.top, top, bottom), edgeBottom = clamp(screenField.bottom, top, bottom);
@@ -18204,7 +18226,7 @@
     const edgeLeft = clamp(screenField.left, left, right), edgeRight = clamp(screenField.right, left, right);
     const horizontal = (from, to) => horizon >= top && horizon <= bottom && from < to
       ? `M${from} ${horizon}H${to}` : "";
-    const paths = [segment(top, edgeTop) + segment(edgeBottom, bottom), segment(edgeTop, edgeBottom),
+    const paths = [segment(top, edgeTop) + segment(edgeBottom, centered ? dock.top : bottom), segment(edgeTop, edgeBottom),
       horizontal(left, edgeLeft) + horizontal(edgeRight, right), horizontal(edgeLeft, edgeRight)];
     paths.forEach((path, index) => {
       if (fieldTurn?.active) fieldAxisPaths[index].setAttribute("transform",fieldTurn.screenMatrix());
@@ -19294,7 +19316,7 @@
     }
 
     // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
-    place(board, byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
+    place(board, waveLabels, byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
@@ -19736,7 +19758,7 @@
     canvas.addEventListener(type, () => { delete fieldStage.dataset.scrollSide; });
   }
   window.addEventListener("scroll", () => {
-    if (fieldBoard.classList.contains("romb-full-height") || halfPhaseMode() || constructorSideView()) redraw();
+    if (fieldWave?.values || fieldBoard.classList.contains("romb-full-height") || halfPhaseMode() || constructorSideView()) redraw();
   }, {passive: true});
 
   root.querySelectorAll("[data-romb-zoom]").forEach(button => {

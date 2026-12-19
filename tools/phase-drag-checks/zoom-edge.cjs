@@ -28,7 +28,7 @@ require("./browser.cjs")(async ({page,errors,tap,settle})=>{
   for(const y of [zen.y+1,zen.y+zen.height/2,zen.y+zen.height-1]) await hit(right,y,"zen");
   for(const [id,expected] of [["zoom-in",2],["zoom-in",3],["zoom-out",2],["zoom-out",1]]) {
     const b=await control(id).boundingBox();
-    const y=expected===2 ? b.y-6 : b.y+b.height+6;
+    const y=expected===2 ? b.y-(id==="zoom-in"?6:1) : b.y+b.height+(id==="zoom-out"?6:1);
     await hit(right,y,id);
     const left=await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.closest("button")?.id,[b.x+4,y]);
     assert.notEqual(left,"romb-"+id);
@@ -44,7 +44,8 @@ require("./browser.cjs")(async ({page,errors,tap,settle})=>{
     const up=await control("zoom-in").boundingBox();
     const middle=await control("zen").boundingBox();
     const down=await control("zoom-out").boundingBox();
-    assert.ok(up.y+up.height<=middle.y && middle.y+middle.height<=down.y);
+    assert.equal(middle.y-up.y-up.height,2);
+    assert.equal(down.y-middle.y-middle.height,2);
     await page.mouse.click(up.x+up.width/2,up.y+up.height/2);await settle();
     await checkLabel(false);
   }

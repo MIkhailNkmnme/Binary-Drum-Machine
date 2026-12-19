@@ -14,6 +14,15 @@ require("./browser.cjs")(async({page,errors,settle})=>{
   await checkTabs(true);
   const tabStyle=b=>[getComputedStyle(b).backgroundColor,getComputedStyle(b,"::after").backgroundColor];
   const [normal,idle]=await phase.evaluate(tabStyle);
+  const styles=await tabs.evaluateAll(bs=>bs.map(b=>{
+    const edge=getComputedStyle(b,"::after");
+    return [getComputedStyle(b).backgroundColor,edge.backgroundColor,edge.getPropertyValue("--tab-line")];
+  }));
+  assert.equal(new Set(styles.map(row=>row[0])).size,4);
+  assert.equal(new Set(styles.map(row=>row[1])).size,4);
+  for(const [fill,line,width] of styles){
+    assert.match(fill,/^rgba/);assert.match(line,/^rgb\(/);assert.equal(width,"1px");
+  }
   assert.match(normal,/rgba/);
   assert.equal(await control("side-presets").textContent(),"Згтвки");
   assert.equal(await control("side-presets").getAttribute("aria-label"),"Заготовки");
@@ -31,6 +40,7 @@ require("./browser.cjs")(async({page,errors,settle})=>{
   const [active,outline]=await phase.evaluate(tabStyle);
   assert.equal(active,normal);
   assert.notEqual(outline,idle);
+  assert.equal(await phase.evaluate(b=>getComputedStyle(b,"::after").getPropertyValue("--tab-line")),"2px");
   await checkTabs(true);
   await press(control("side-search").locator("summary"));
   await press(page.locator('[data-sequence-option="mask01"]'));

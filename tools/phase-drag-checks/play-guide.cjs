@@ -22,6 +22,14 @@ require("./browser.cjs")(async({page,errors,settle})=>{
     await check();
     assert.ok(await control.evaluate(e=>e.hasAttribute("data-scrubbing")));
     await page.mouse.up();await settle();
+    const slider=page.locator("#romb-frame-slider");
+    await slider.evaluate(e=>{
+      e.value=String(Math.round(+e.max*(+e.value>+e.max/2 ? .1 : .9)));
+      e.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    const second=page.locator("#romb-brand-actual-frame");
+    await second.waitFor({state:"visible"});
+    assert.ok(Math.abs((await second.boundingBox()).y-y)<.1,"second tip meets the guide");
     console.log("OK",width,"×",height,"guide Y",y);
   }
   assert.deepEqual(errors,[]);

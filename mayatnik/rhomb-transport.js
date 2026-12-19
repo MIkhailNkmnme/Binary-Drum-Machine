@@ -607,11 +607,19 @@ window.RhombTransport = (() => {
             : (actualValue.length + targetValue.length) * 4 + 12;
           if (Math.abs(actualX - x) < minDistance) labelLift = labelSpacing + (handset ? height : 0);
         }
+        // In the compact player the calculated frame points up to the guide.
+        // Lift the draggable target instead when the two numbers meet.
+        const targetLift = handset && labelLift ? labelSpacing : 0;
+        if (handset) {
+          labelLift = 0;
+          marker.style.top = markerTop - height - targetLift + "px";
+          targetFrame.style.setProperty("--romb-stem-height", targetLift + "px");
+        }
         actualMarker.style.left = actualX - 1 + "px";
-        actualMarker.style.top = actualTop - labelLift + "px";
+        actualMarker.style.top = (handset ? playBounds.guide - actualHeight : actualTop - labelLift) + "px";
         actualMarker.style.height = actualHeight + labelLift + "px";
         targetFrame.style.left = x + "px";
-        targetFrame.style.top = targetBase + "px";
+        targetFrame.style.top = targetBase - targetLift + "px";
         actualFrame.style.left = actualX + "px";
         actualFrame.style.top = actualBase - labelLift + "px";
         if (draftTwo) {
@@ -649,7 +657,9 @@ window.RhombTransport = (() => {
         frameControl.style.setProperty("--brand-guide-y", (button.top+button.height/2-frameControl.getBoundingClientRect().top)+"px");
         playBounds = {trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
           bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,
+          guide:button.top + button.height / 2 - anchor.top - brandAnchor.clientTop,
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
+        if (handset) actualFrame.style.height = (playBounds.bottom - playBounds.guide) + "px";
         frameControl.style.setProperty("--brand-track-height", playRect.height + "px");
         for (const entry of textMasks) {
           const rect = entry.svg.getBoundingClientRect();
