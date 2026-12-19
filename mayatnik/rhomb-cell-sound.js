@@ -3,21 +3,27 @@
 window.RhombCellSound = (() => {
   "use strict";
 
-  function mount(getField) {
+  function mount(getField, demo=false) {
     const el = id => document.getElementById("romb-sound-" + id);
     const toggle = el("toggle"), panel = el("panel"), readout = el("note");
     const col = el("x"), row = el("y"), octave = el("octave"), volume = el("volume");
     const key = "romb-cell-sound-1";
     let suspendTimer;
-    let context, master, enabled = false, voices = [], lastFrame, lastTime;
+    let context, master, enabled = demo, voices = [], lastFrame, lastTime;
     let width, height, five = true, shift = 7;
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
     if (Number.isInteger(saved.shift)) shift = Math.max(0, Math.min(10, saved.shift));
     if (Number.isFinite(saved.volume)) volume.value = saved.volume;
-    five = saved.five !== false;
+    if (demo) {
+      shift=7;
+      five=false;
+      saved={};
+      toggle.title="Центральная клетка · нажмите Пуск для звучания";
+    } else five = saved.five !== false;
 
     function save() {
+      if (demo) return;
       try {
         localStorage.setItem(key, JSON.stringify({shift, five, volume:+volume.value,
           width, height, x:+col.value, y:+row.value}));
@@ -88,8 +94,8 @@ window.RhombCellSound = (() => {
       osc.start();
     }
 
-    function sample(field, frame, now) {
-      if (!enabled || !field || document.hidden || context.state !== "running") return;
+    function sample(field, frame, now, frameMs=0) {
+      if (!enabled || !field || document.hidden || context?.state !== "running") return;
       if (!voices.length || width !== field.W || height !== field.H || frame < lastFrame) {
         setup(field);
         lastFrame = frame; lastTime = now;
@@ -106,7 +112,7 @@ window.RhombCellSound = (() => {
           continue;
         }
         if (v.at !== undefined) {
-          const ms = now - v.at;
+          const ms = frameMs ? (frame-v.frame)*frameMs : now-v.at;
           const hz = 1000 * 2 ** shift / ms;
           tone(v,hz);
           if (v === voices[0]) {
@@ -145,17 +151,19 @@ window.RhombCellSound = (() => {
     }
     function resume() {
       clearTimeout(suspendTimer);
-      if (enabled && context.state !== "running") context.resume().catch(failure);
+      if (!enabled) return;
+      if (!context) {
+        context = new (window.AudioContext || window.webkitAudioContext)();
+        master = context.createGain();
+        master.connect(context.destination);
+        context.addEventListener("statechange", () => { if (context.state !== "running") clear(); });
+        sync();
+      }
+      if (context.state !== "running") context.resume().catch(failure);
     }
     toggle.addEventListener("click", () => {
       if (!enabled) {
         try {
-          if (!context) {
-            context = new (window.AudioContext || window.webkitAudioContext)();
-            master = context.createGain();
-            master.connect(context.destination);
-            context.addEventListener("statechange", () => { if (context.state !== "running") clear(); });
-          }
           enabled = true;
           toggle.title = "Выключить звук. Частота каждой клетки измеряется между двумя появлениями единицы.";
           resume();
@@ -165,7 +173,7 @@ window.RhombCellSound = (() => {
         enabled = false;
         toggle.title = "Звук из битов. Слушать появления единицы в одной или нескольких клетках.";
         clear();
-        suspendTimer = setTimeout(() => { if (!enabled) context.suspend().catch(() => {}); }, 40);
+        suspendTimer = setTimeout(() => { if (!enabled && context) context.suspend().catch(() => {}); }, 40);
       }
       sync();
     });
@@ -182,11 +190,11 @@ window.RhombCellSound = (() => {
     window.addEventListener("pagehide", () => clear());
     sync();
     function begin() {
-      resume();
+      try { resume(); } catch { failure(); return; }
       setup(getField());
     }
     function pause() { clear(true); }
-    return {sample, begin, clear, pause, get enabled() { return enabled; }};
+    return {sample, begin, clear, pause, prepare:()=>setup(getField()), get enabled() { return enabled; }};
   }
   return {mount};
 })();

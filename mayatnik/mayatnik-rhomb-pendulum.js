@@ -582,8 +582,9 @@
     fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
   const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
   const salutDemo = draftTwo && query.get("salut")==="1" && window.parent===window;
-  const storageKey = salutDemo ? "zerk_mayatnik_rhomb_draft_two.salut" : draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
-  const reloadKey = draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
+  const soundDemo = draftTwo && window.parent===window && !location.hash && query.get("sound")==="3550";
+  const storageKey = soundDemo ? "zerk_mayatnik_rhomb_draft_two.sound3550" : salutDemo ? "zerk_mayatnik_rhomb_draft_two.salut" : draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
+  const reloadKey = soundDemo ? storageKey+".reload" : draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
   // Only the dedicated same-origin player needs the full second-draft renderer.
   // Hub layers, comparison panes and the wallpaper engine retain their own modes.
   const stackPane=draftTwo && query.get("player")==="stack" && window.frameElement?.hasAttribute("data-romb-stack-pane");
@@ -1421,7 +1422,7 @@
     const speedStep = speed.valueAsNumber;
     const unlimited = speedStep === 117;
     root.classList.toggle("romb-speed-unlimited", unlimited);
-    delay = RhombTransport.delayAt(speedStep);
+    delay = soundDemo && speedStep===65 ? 1000/16 : RhombTransport.delayAt(speedStep);
     const delayText = delay + " миллисекунд между шагами";
     if (hubScene || mainTab) {
       const rate = unlimited ? "макс." : delay > 0 ? (1000 / delay).toLocaleString("ru-RU", {maximumFractionDigits: 1}) : "экран";
@@ -18568,7 +18569,9 @@
       if (!pending) {
         finishStepBeforePainting = false;
         seekTarget = null;
-        nextBatchAt = now + delay;
+        // Keep the example's frame clock independent of display refresh rounding.
+        nextBatchAt = soundDemo && playing && nextBatchAt>0 && now-nextBatchAt<delay
+          ? nextBatchAt+delay : now+delay;
       }
       if (frame === boundary && !adjacentLoop && !queuedSearchStep) {
         if (frameSequenceActive() && !reversing && subframe < lastSubframe()) {
@@ -18602,7 +18605,7 @@
       paint();
       // Only the live transport commits sound. Repaints, seeks and private exports are silent.
       if (cellSound?.enabled && playing && !pending && seekTarget === null && !fieldWave?.values)
-        cellSound.sample(field,frame,now);
+        cellSound.sample(field,frame,now,soundDemo && delay===1000/16 ? delay : 0);
       if (hubActive && resumeHubScene && !pending && frame > 0) {
         resumeHubScene = false;
         if (!playing) togglePlay();
@@ -22462,8 +22465,21 @@
     });
   } else {
     forgetStoredTurns();
-    const reloadScene = mainTab && !scenePlayer ? readReloadScene() : null;
-    if (reloadScene) {
+    const reloadScene = mainTab && !scenePlayer && !soundDemo ? readReloadScene() : null;
+    if (soundDemo) {
+      // Start before the first rising edge. Only the initial conditions are
+      // stored here. The normal engine generates every bit and every interval.
+      sharedScene=validateSharedScene({
+        version:2,frame:3548,lap:0,routes:Array.from({length:5},()=>[[0,false]]),
+        settings:{rows:128,factor:2,heightFactor:2,widthSubtractOne:true,
+          horizontalMotion:"pendulum",verticalMotion:"off",halves:{x:"together",y:"together"},
+          step:1,speed:65,combination:"off",jointRoute:"cw",buildMode:"xor",triangleSide:"both",
+          singleMiddleRow:true,middleRowMode:"single",lowerPairXor:true,fractalRhombs:true,fractalLevel:1,
+          bitPalette:["#21627e","#e1f2ec"],halfPhaseLayout:"free",phaseTree:true,treeLevels:15,
+          showFieldAxisA:false,showOverview:false,showStatistics:false,showFrameInfo:false}
+      });
+      restore(sharedScene.settings);
+    } else if (reloadScene) {
       sharedScene = reloadScene;
       restore(sharedScene.settings);
     } else sharedScene = loadShareScene();
@@ -23445,7 +23461,7 @@
     }
     splitPaintGroups(byId("romb-controls"));
     if (draftTwo && mainTab && window.RhombCellSound && byId("romb-sound-toggle")) {
-      cellSound = window.RhombCellSound.mount(() => field);
+      cellSound = window.RhombCellSound.mount(() => field,soundDemo);
       byId("romb-sound-toggle").hidden = false;
     }
     if (draftTwo && mainTab) mountThinningGroup();
@@ -23926,6 +23942,7 @@
   mountTogglePointerState();
   updateSpeed();
   reset(referenceFrame ? undefined : sharedScene);
+  if (soundDemo) cellSound?.prepare();
   if (draftTwo && mainTab && !scenePlayer) {
     fieldStack=window.RhombFieldStack.mount({
       toggle:byId("romb-stack-toggle"),board:fieldBoard,
