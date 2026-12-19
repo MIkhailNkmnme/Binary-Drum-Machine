@@ -1294,7 +1294,7 @@
     [loopButton,manualPlay]=loopControls.children;
     loopButton.title="Записать ходы. Повторное нажатие завершает запись. Плей запускает повтор по кругу.";
     loopButton.onclick=()=>toggleHandRecording();
-    manualPlay.onclick=()=>play.click();
+    manualPlay.onclick=togglePlay;
     pad.append(steeringPosition);
     bitPad=window.RhombManualBits.mount(pad,{
       toggle:rows=>setBitLoop(handLoop?.bits ? null : rows),
@@ -19166,12 +19166,15 @@
       sentHubPlaying = moving;
       window.parent.postMessage({type: "zerk-hub-rhomb-transport", playing: moving}, location.origin === "null" ? "*" : location.origin);
     }
-    play.setAttribute("aria-pressed", String(moving));
-    if (playIcon) playIcon.textContent = moving ? "⏸" : "▶";
-    if (playLabel) playLabel.textContent = moving ? "Пауза" : "Пуск";
+    const manualTransport = steering && !wave;
+    const lowerPlaying = !manualTransport && moving;
+    play.toggleAttribute("data-manual-locked",manualTransport);
+    play.setAttribute("aria-pressed", String(lowerPlaying));
+    if (playIcon) playIcon.textContent = lowerPlaying ? "⏸" : "▶";
+    if (playLabel) playLabel.textContent = lowerPlaying ? "Пауза" : "Пуск";
     if (hubScene || mainTab) {
-      play.setAttribute("aria-label", moving ? "Пауза" : "Пуск");
-      play.title = moving ? "Пауза" : "Пуск";
+      play.title = manualTransport ? "Пуск и пауза в пульте «Р». Потяните для перемотки" : moving ? "Пауза" : "Пуск";
+      play.setAttribute("aria-label",play.title);
     }
     const noMotion = !handLoop?.bits && (bookHoldsFrame() || !canAdvanceFrames());
     const resizing = !!fieldResize;
@@ -19195,10 +19198,10 @@
       const label = wave ? "Построчный шаг Аниматрицы" : "Шаг Маятника";
       if (playSteps.getAttribute("aria-label") !== label) playSteps.setAttribute("aria-label",label);
       for (const [direction, button, source] of playStepButtons) {
-        const title = manualStep ? (direction<0?"Сдвиг влево":"Сдвиг вправо") : (wave ? "Строка" : "Шаг") + (direction < 0 ? " назад" : " вперёд");
+        const title = (wave ? "Строка" : "Шаг") + (direction < 0 ? " назад" : " вперёд");
         if (button.getAttribute("aria-label") !== title) button.setAttribute("aria-label",title);
         button.disabled = wave ? !wave.canStepRow(direction) || Boolean(recording || liveRecorder?.active || fieldResize)
-          : !manualStep && source.disabled;
+          : source.disabled;
       }
     }
     const hubZen = document.documentElement.classList.contains("romb-hub-zen");
@@ -19206,11 +19209,12 @@
       const blocked = zone.dataset.direction === "back" ? backButton.disabled : stepButton.disabled;
       zone.disabled = blocked || (hubZen && zone.classList.contains("romb-brand-label"));
     }
-    play.disabled = wave ? wave.suspended || (!moving && wave.transportFrame >= maxFrame) : resizing || (noMotion && !cycling) || (!moving && (hubFour && playDirection < 0 ? firstStep : lastStep));
-    if (steering && handLoop) play.disabled=!playing && !manualSegment && !manualLoopReady() && !(handLoop.recording && handLoop.last>handLoop.first);
-    if (groupActive() && !wave) play.disabled=!playing && !groupReady();
+    let blocked = wave ? wave.suspended || (!moving && wave.transportFrame >= maxFrame) : resizing || (noMotion && !cycling) || (!moving && (hubFour && playDirection < 0 ? firstStep : lastStep));
+    if (manualTransport && handLoop) blocked=!playing && !manualSegment && !manualLoopReady() && !(handLoop.recording && handLoop.last>handLoop.first);
+    if (groupActive() && !wave) blocked=!playing && !groupReady();
+    play.disabled = manualTransport || blocked;
     if (manualPlay) {
-      manualPlay.disabled=play.disabled;
+      manualPlay.disabled=blocked;
       manualPlay.setAttribute("aria-pressed",String(moving));
       const label=moving ? "Пауза" : "Плей";
       manualPlay.setAttribute("aria-label",label);
@@ -23490,7 +23494,6 @@
       byId, draftTwo:modernTransport || draftTwo, modern:modernTransport, mountLibraryMarkerJump,
       stepRow(direction, source) {
         if (fieldWave?.values) fieldWave.stepRow(direction);
-        else if (steering && !handLoop?.bits && canSteer()) steer(direction,0);
         else source.click();
       },
       addPhase: mainTab ? playCell => {
