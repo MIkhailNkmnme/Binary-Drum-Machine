@@ -12,7 +12,7 @@ h1{font-size:clamp(23px,3vw,40px);line-height:1.14;letter-spacing:-.03em;margin:
 .bar{gap:4px;font:14px system-ui;background:#102934;padding:9px 5px}
 .gz-hx{width:120px;justify-content:center;font-size:13px}.gz-on{color:var(--c)}
 input{accent-color:var(--c);flex:1;min-width:110px}output{font:bold 19px monospace;color:#fcce76;margin:0 10px}
-main{display:grid;grid-template-columns:1fr 1fr 1.55fr 1.55fr;gap:1px;background:#26404c}
+main{display:grid;grid-template-columns:1fr 1fr 1.5fr 1.5fr 1fr;gap:1px;background:#26404c}
 section{text-align:center;background:#07141c;min-width:0;padding:8px 2px}
 section div{height:clamp(330px,58vh,920px);display:grid;place-items:center;grid-template:100% / 100%}
 canvas{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;cursor:zoom-in}
@@ -24,23 +24,66 @@ dialog{background:#07141c;border:1px solid #386474;padding:0;max-width:95vw;max-
 dialog::backdrop{background:#000c}dialog canvas{display:block;width:auto;height:auto;cursor:zoom-out}
 dialog .bar{position:sticky;top:0;left:0;width:fit-content;z-index:1}
 @media(max-width:760px){main{grid-template-columns:1fr 1fr}section div{height:34vh}.bar .gz-hx{width:105px}small{font-size:11px}th,td{padding:4px}header{font-size:12px}}
+
+[hidden]{display:none!important}
+input[type=number],select,input[type=text]{background:#07141c;color:#e1f2ec;border:1px solid #41616e;padding:4px;font:14px monospace;min-width:0}
+input[type=number]{width:86px}input[type=text]{min-width:150px}
+.bar label{display:flex;gap:6px;align-items:center;margin:0 4px}
+#layers,#chosen{display:flex;flex-wrap:wrap;gap:3px}#opacity{width:94px;min-width:50px}
+#status{font:13px/1.6 monospace;min-height:22px;color:#fcce76}
+#time{min-width:124px}#num{color:#fcce76;font-size:17px}
+#engine{background:#0a202a}.bar select{max-width:140px}
+@media(max-width:760px){section:last-child{grid-column:1/-1}input[type=number]{width:76px}}
 </style>
 <header><a href="../Zerkalius-issledovanie.html#recent">← Исследования</a><span>ЗЕРКАЛИУС　/　РОМБ‑2　/　19.12.2026</span></header>
 <h1>«Скейтборды» · Как держатся стыки фаз</h1>
+<div class="bar" id="engine">
+<button id="zero" title="Открыть расчёт с кадра 0">↺ С нуля</button>
+<label>Строк <input type="number" id="rows" min="1" max="8191" step="1" value="511" title="Высота поля в строках. Enter применяет размер"></label>
+<button id="resize" title="Пересчитать текущий кадр при новой высоте">Применить</button>
+<label>Шаг <select id="stride"><option value="1">Кадр</option><option value="half">Полупроход</option><option value="full">Проход</option></select></label>
+<label>× <input id="times" type="number" min="1" max="16384" value="1" required aria-label="Число шагов"></label>
+<span class="mint" id="delta"></span>
+<button id="archive" title="Открыть сохранённые кадры с исходной раскраской">8460–8491</button>
+<button id="connect" title="Подключить своё построение по ссылке Ромба‑2">Подключить</button>
+</div>
+<div class="bar" id="import" hidden>
+<input id="url" type="text" autocomplete="off" placeholder="Ссылка Ромба‑2 с #romb=" aria-label="Ссылка Ромба-2">
+<button id="load" title="Прочитать параметры ссылки и начать с нулевого кадра">Загрузить</button>
+<button id="preset" title="Вернуть исходное построение «Скейтбордов»">Исходное</button>
+</div>
 <div class="bar">
-<button id="play" title="Запустить или приостановить все четыре вида">▶ Пуск</button>
-<button id="prev" title="Предыдущий кадр">◀ −1</button>
-<output id="num"></output><input id="time" type="range" min="0" max="31" value="0" aria-label="Кадр от 8460 до 8491">
-<button id="next" title="Следующий кадр">+1 ▶</button>
-<button id="pin" title="Сохранить позиции фаз кадра 8460">Закрепить</button>
+<button id="play" title="Запустить или приостановить все виды">▶ Пуск</button>
+<button id="prev" title="На выбранный шаг назад">◀ Назад</button>
+<label>Кадр <input id="num" type="number" min="0" max="1048576" required value="0"></label>
+<input id="time" type="range" min="0" max="8491" value="0" aria-label="Перейти к кадру">
+<button id="next" title="На выбранный шаг вперёд">Вперёд ▶</button>
+<button id="pin" title="Закрепить позиции фаз текущего кадра. В архиве закрепляется кадр 8460">Закрепить</button>
 <button id="auto" title="Собирать фазы заново в каждом кадре">Автосборка</button>
 <button id="mark" title="Выделить совпадения. Конфликты видны всегда">Стыки</button>
 <button id="only" title="Скрыть одиночные биты и показать только общие клетки">Только стыки</button>
 </div>
+<div class="bar" id="layers">
+<label>Основа <select id="base"></select></label>
+<label>Слой <select id="layer"></select></label>
+<button id="add" title="Добавить выбранную фазу к основе">+ Слой</button>
+<button data-op="xor" title="Исключающее ИЛИ">XOR</button>
+<button data-op="and" title="Логическое И">AND</button>
+<button data-op="alpha" title="Смешать цвета в порядке выбора">Прозрачно</button>
+<label hidden>Непрозрачность <input type="range" id="opacity" min="0" max="100" value="50"><span id="percent"></span></label>
+<button id="clear" title="Снять все слои с основы">Снять все</button>
+<div id="chosen"></div>
+</div>
+<div id="status" role="status"></div>
 <main></main>
 <div class="legend"><span id="long" class="mint">● Совпадают все 32 кадра</span><span class="gold">● Совпадают сейчас</span><span class="bad">● Конфликт 0 и 1</span><span>Нажмите на поле для увеличения</span></div>
 <dialog><div class="bar"><button id="close" title="Закрыть увеличение">× Закрыть</button><span id="detail"></span></div><canvas></canvas></dialog>
 <article>
+<h2>Как запустить своё построение</h2>
+<p>«С нуля» останавливает плеер на кадре 0. Если он пуст, нажмите «Вперёд». Введите высоту в строках и нажмите «Применить». Для другого построения нажмите «Подключить», вставьте ссылку Ромба‑2 и нажмите «Загрузить». Ссылка читается в браузере. Аниматрица не поддерживается.</p>
+<p>Полупроход — от центра до края, проход — от края до края. В этом Маятнике две ветви движутся по очереди. На поле из 511 строк для треугольника высотой 64 строки расстояние между крайними положениями вершины равно 447. За 894 кадра одна ветвь проходит это расстояние. Шаг в полпрохода составляет 447 кадров. Это интервал времени, при нечётном расстоянии центр лежит между двумя положениями. Множитель меняет шаг стрелок и пуска.</p>
+<p>Справа показано наложение. Выберите основу, затем фазу и «+ Слой». Крестик снимает один слой. Размеры совмещаются по границам полей. Для каждой клетки основы берётся значение слоя в её центре. Пустые позиции пропускаются. XOR и AND работают с битами, прозрачность смешивает цвета. Это сравнение в масштабе основы, совпадение картинки не доказывает равенство сеток.</p>
+<p>В расчёте «Закрепить» сохраняет текущую раскладку при заполненных фазах. При смене высоты фазы собираются заново. Кнопка «8460–8491» возвращает архив с исходными цветами. Таблица ниже относится только к этому архиву.</p>
 <h2>Сохраняется ли «рейка»?</h2>
 <p>На кадре 8460 четыре длинные фазы идут зигзагом. Сверху вниз это фазы 4, 2, 1 и 3. Все девять общих клеток лежат на одной вертикали X = 63. Между тремя короткими стыками есть промежутки. На <a href="?frame=8482">кадре 8482</a> в закреплённой сборке впервые встречаются разные биты.</p>
 <p>На следующих уровнях нашлись длинные непрерывные отрезки. В сборке из 16 фаз один из них проходит по X = 278 от Y = 41 до 152, в сборке из 64 фаз — по X = 373 от Y = 220 до 276. В каждой из этих пар биты могут меняться, но на этих отрезках они равны во всех 32 кадрах.</p>
@@ -48,20 +91,23 @@ dialog .bar{position:sticky;top:0;left:0;width:fit-content;z-index:1}
 <tbody><tr><td>4</td><td>9</td><td>4</td><td>1</td></tr><tr><td>16</td><td>497</td><td>459</td><td>112</td></tr><tr><td>64</td><td>1351</td><td>1214</td><td>57</td></tr></tbody></table>
 <p>Четыре устойчивые точки связывают все четыре «скейтборда». На уровнях 16 и 64 есть устойчивые пары, но другие стыки расходятся уже на кадре 8461. Наблюдение ограничено кадрами 8460–8491.</p>
 <h2>Как читать сравнение</h2>
-<p>«Закрепить» оставляет каждую фазу на месте, найденном в кадре 8460. «Автосборка» заново ищет стыки в каждом кадре по правилу Ленты. Она может переместить фигуры. Под полями указано число совпадений и конфликтов. Оригинал сохраняет цвета Маятника. В сборках тёмно-синий означает 0, светлый — 1. Пустые места прозрачны.</p>
-<p>Отсчёт от верхнего левого угла каждого поля. В оригинале X от 0 до 126, Y от 0 до 510, центр (63, 255). Для шага f = 2, 4 или 8 клетка (x, y) попадает в фазу с номером 1 + (x mod f) + f × (y mod f) по адресу (⌊x/f⌋, ⌊y/f⌋). Каждое деление начинается с оригинала. Все 64 897 позиций, включая пустоты, сверены на каждом уровне каждого кадра. Расхождений при обратной адресации нет.</p>
+<p>В архиве «Закрепить» оставляет каждую фазу на месте, найденном в кадре 8460. «Автосборка» заново ищет стыки в каждом кадре по правилу Ленты. Она может переместить фигуры. Под полями указано число совпадений и конфликтов. В архиве оригинал сохраняет цвета Маятника. При расчёте и в сборках тёмно-синий означает 0, светлый — 1. Пустые места прозрачны.</p>
+<p>Отсчёт от верхнего левого угла каждого поля. В архивном оригинале X от 0 до 126, Y от 0 до 510, центр (63, 255). Для шага f = 2, 4 или 8 клетка (x, y) попадает в фазу с номером 1 + (x mod f) + f × (y mod f) по адресу (⌊x/f⌋, ⌊y/f⌋). Каждое деление начинается с оригинала. Все 64 897 позиций, включая пустоты, сверены на каждом уровне каждого кадра. Расхождений при обратной адресации нет.</p>
 <p>Чтобы увидеть линии на тёмном фоне, включите «Только стыки». Поля показаны в разных масштабах. При увеличении одна клетка занимает 3 × 3 пикселя. Нажмите на увеличенное поле, чтобы вернуться.</p>
-<a href="frames.js" download>Данные и раскладки</a> · <a href="build.cjs" download>Расчёт кадров</a> · <a href="../../mayatnik/rhomb-phase-fit.js">Алгоритм стыковки</a>
+<a href="scene.json" download>Параметры Маятника</a> · <a href="live.js" download>Расчёт с нуля</a> · <a href="frames.js" download>Данные и раскладки</a> · <a href="build.cjs" download>Расчёт кадров</a> · <a href="../../mayatnik/rhomb-phase-fit.js">Алгоритм стыковки</a>
 </article>
+<script src="../../mayatnik/rhomb-phase-fit.js?v=706"></script>
+<script src="live.js?v=1"></script>
+<script src="overlay.js?v=1"></script>
 <script src="frames.js"></script>
 <script>
 const $=id=>document.getElementById(id), frames=run.result,first=frames[0],dialog=document.querySelector('dialog');
-const views=['Оригинал','4 фазы','16 фаз','64 фазы'].map((title,i)=>{
+const views=['Оригинал','4 фазы','16 фаз','64 фазы','Наложение'].map((title,i)=>{
  const el=document.createElement('section');
  el.innerHTML='<b>'+title+'</b><div><canvas tabindex="0" role="button" aria-label="Увеличить поле '+title+'"></canvas></div><small></small>';
  document.querySelector('main').append(el);
  const canvas=el.querySelector('canvas');
- canvas.onclick=()=>{focusView=i;dialog.showModal();magnify()};
+ canvas.onclick=()=>{if(!current)return;focusView=i;dialog.showModal();magnify()};
  canvas.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();canvas.click()}};
  return {canvas,title,caption:el.querySelector('small')};
 });
@@ -69,13 +115,22 @@ for(const b of document.querySelectorAll('button')){
  b.className='gz-hx';b.setAttribute('aria-label',b.title);b.innerHTML='<span>'+b.textContent+'</span>';
 }
 const query=new URLSearchParams(location.search);
-let index=Math.max(0,frames.findIndex(r=>r.frame===Number(query.get('frame')))),fixed=query.get('mode')!=='auto',show=query.get('mark')!=='0',clock,focusView,only=query.get('only')==='1';
+const maxFrame=1048576;
+const limit=n=>Math.max(0,Math.min(maxFrame,Math.trunc(Number(n)||0)));
+const requested=limit(query.get('frame'));
+let archive=query.get('live')!=='1'&&requested>=8460&&requested<=8491;
+let fixed=archive&&query.get('mode')!=='auto',show=query.get('mark')!=='0',only=query.get('only')==='1';
+let current,pinned,focusView,clock,playing=false,busy=false,serial=0;
+const overlay=phaseComparison($('layers'),query,()=>{if(current){render();save()}});
+$('rows').value=Number(query.get('rows'))||511;
+if(['half','full'].includes(query.get('step')))$('stride').value=query.get('step');
+$('times').value=Math.max(1,Math.min(16384,limit(query.get('times'))||1));
 function combine(row,j,layout){
  const f=2<<j, {w,h,places}=layout, bits=new Uint8Array(w*h);
  for(const {id,x,y} of places){
-  for(let sy=Math.floor(id/f),dy=y;sy<run.h;sy+=f,dy++){
-   for(let sx=id%f,dx=x;sx<run.w;sx+=f,dx++){
-    const v=row.bits[sy*run.w+sx];
+  for(let sy=Math.floor(id/f),dy=y;sy<row.h;sy+=f,dy++){
+   for(let sx=id%f,dx=x;sx<row.w;sx+=f,dx++){
+    const v=row.bits[sy*row.w+sx];
     if(!v)continue;
     const pos=dy*w+dx;
     bits[pos]=!bits[pos]?v:bits[pos]===v?v+4:7;
@@ -86,6 +141,7 @@ function combine(row,j,layout){
 }
 const stable=first.levels.map(l=>new Uint8Array(l.w*l.h).fill(1));
 for(const row of frames){
+ row.w=run.w;row.h=run.h;
  const raw=atob(row.source);
  row.bits=Uint8Array.from({length:run.w*run.h},(_,i)=>(raw.charCodeAt(i>>2)>>(2*(i&3)))&3);
  row.img=new Image();row.img.src=row.image;
@@ -98,17 +154,27 @@ function pressed(id,value){
  $(id).setAttribute('aria-pressed',value);$(id).classList.toggle('gz-on',value);
 }
 function render(){
- const row=frames[index];
- $('time').value=index;$('num').textContent=row.frame;
- pressed('pin',fixed);pressed('auto',!fixed);pressed('mark',show);pressed('only',only);
- $('long').hidden=!fixed;
+ const row=current;
+ if(!row)return;
+ $('time').min=archive?8460:0;$('time').max=archive?8491:Math.max(8491,row.frame);
+ $('time').value=row.frame;$('num').value=row.frame;
+ pressed('pin',fixed);pressed('auto',!fixed);pressed('mark',show);pressed('only',only);pressed('archive',archive);
+ $('long').hidden=!archive||!fixed;
  views.forEach(({canvas,caption},i)=>{
+  if(i===4){overlay.draw(row,views[i]);return}
   const ctx=canvas.getContext('2d');
   if(!i){
-   canvas.width=run.w;canvas.height=run.h;
-   ctx.drawImage(row.img,0,0);caption.textContent=run.w+' × '+run.h;return;
+   canvas.width=row.w;canvas.height=row.h;
+   if(row.img)ctx.drawImage(row.img,0,0);
+   else{
+    const image=ctx.createImageData(row.w,row.h),pixels=new Uint32Array(image.data.buffer);
+    const colors=[0,0xff7e6221,0xffecf2e1];
+    for(let k=0;k<row.bits.length;k++)pixels[k]=colors[row.bits[k]];
+    ctx.putImageData(image,0,0);
+   }
+   caption.textContent=row.w+' × '+row.h;return;
   }
-  const j=i-1,layout=(fixed?first:row).levels[j],{w,h}=layout;
+  const j=i-1,layout=(fixed?(archive?first:pinned):row).levels[j],{w,h}=layout;
   const bits=combine(row,j,layout);
   canvas.width=w;canvas.height=h;
   const image=ctx.createImageData(w,h),pixels=new Uint32Array(image.data.buffer);
@@ -117,7 +183,7 @@ function render(){
    const v=bits[k];if(!v)continue;
    if(v===7){bad++;pixels[k]=0xff8661ff;continue}
    if(v>4)ok++;else if(only)continue;
-   pixels[k]=show&&v>4?(fixed&&stable[j][k]?0xffd1e665:0xff54cbff):v&1?0xff7e6221:0xffecf2e1;
+   pixels[k]=show&&v>4?(archive&&fixed&&stable[j][k]?0xffd1e665:0xff54cbff):v&1?0xff7e6221:0xffecf2e1;
   }
   ctx.putImageData(image,0,0);
   caption.innerHTML='<span class="gold">'+ok+' совп.</span> · <span class="bad">'+bad+' конфл.</span>';
@@ -128,35 +194,149 @@ function magnify(){
  const v=views[focusView],src=v.canvas,dst=dialog.querySelector('canvas');
  dst.width=src.width;dst.height=src.height;dst.style.width=3*src.width+'px';
  dst.getContext('2d').drawImage(src,0,0);
- $('detail').textContent=v.title+' · '+frames[index].frame+' · '+v.caption.textContent;
+ $('detail').textContent=v.title+' · '+current.frame+' · '+v.caption.textContent;
+}
+let rows=Number($('rows').value),target=requested;
+function stride(){
+ const unit=$('stride').value,n=Math.max(1,Math.min(16384,Math.floor(+$('times').value)||1));
+ const half=archive?447:current?.half;
+ const size=unit==='1'?1:half>0?half*(unit==='full'?2:1):0;
+ $('delta').textContent=size?'Δ '+size*n+' кадр.':'Выберите шаг в кадрах';
+ return size*n;
 }
 function save(){
- const q=new URLSearchParams({frame:frames[index].frame,mode:fixed?'fixed':'auto',mark:+show,only:+only});
+ if(!current||busy)return;
+ const q=new URLSearchParams({frame:current.frame,mode:fixed?'fixed':'auto',mark:+show,only:+only});
+ if(!archive){
+  q.set('live','1');
+  if(rows)q.set('rows',rows);
+  if(pinned)q.set('pin',pinned.frame);
+ }
+ q.set('step',$('stride').value);q.set('times',$('times').value);
+ overlay.save(q);
+ if(!archive&&skateEngine.custom)q.set('custom','1');
  history.replaceState(null,'','?'+q);
 }
 function play(on){
- clearInterval(clock);clock=on?setInterval(()=>{index=(index+1)%frames.length;render()},400):null;
+ clearTimeout(clock);playing=on;
  $('play').firstChild.textContent=on?'Ⅱ Пауза':'▶ Пуск';pressed('play',on);
  if(!on)save();
+ else if(!busy)clock=setTimeout(()=>step(1),400);
 }
-function seek(n){index=(n+frames.length)%frames.length;play(false);render()}
-$('time').oninput=e=>seek(+e.target.value);
-$('prev').onclick=()=>seek(index-1);$('next').onclick=()=>seek(index+1);
-$('play').onclick=()=>play(!clock);
-$('pin').onclick=()=>{fixed=true;render();save()};
-$('auto').onclick=()=>{fixed=false;render();save()};
+function showStatus(text){$('status').textContent=text}
+function report(e){
+ busy=false;playing=false;clearTimeout(clock);
+ $('play').firstChild.textContent='▶ Пуск';pressed('play',false);
+ if(current){target=current.frame;$('num').value=target;$('time').value=target}
+ showStatus(e.message);
+}
+function resetPin(){pinned=null;fixed=false}
+async function seek(n,useArchive=archive,restorePin=null){
+ const id=++serial;
+ clearTimeout(clock);skateEngine.cancel();
+ busy=true;target=limit(n);
+ const at=target;
+ showStatus('Расчёт кадра '+at+'…');
+ try{
+  let row;
+  if(useArchive){
+   row=frames[at-8460];
+   await row.img.decode();
+  }else{
+   const progress=t=>{if(id===serial)showStatus('Расчёт '+t+' / '+at+'…')};
+   if(restorePin!==null){
+    const ref=await skateEngine.read(restorePin,rows,null,progress);
+    if(id!==serial)return;
+    pinned=skateEngine.pin(ref);fixed=true;
+   }
+   row=await skateEngine.read(at,rows,pinned,progress);
+  }
+  if(id!==serial||!row)return;
+  if(!useArchive&&pinned&&(pinned.w!==row.w||pinned.h!==row.h))resetPin();
+  archive=useArchive;current=row;busy=false;
+  if(archive)$('rows').value=511;
+  else if(!rows)$('rows').placeholder=String(row.h);
+  render();stride();
+  showStatus((archive?'Архив 8460–8491':skateEngine.custom?'Своя ссылка · хранится только на этой странице':'Ромб‑2 · расчёт')+
+    (fixed?' · закреплён кадр '+(archive?8460:pinned.frame):' · автосборка')+
+    (at===0&&!row.bits.some(Boolean)?' · пустое поле, нажмите «Пуск»':''));
+  if(playing)play(true);else save();
+ }catch(e){if(id===serial)report(e)}
+}
+function step(sign){
+ const amount=stride();
+ if(!amount){play(false);return}
+ let n=target+sign*amount;
+ if(archive&&$('stride').value==='1')n=8460+((n-8460)%32+32)%32;
+ else if(archive){resetPin();rows=511}
+ if(n>maxFrame){n=maxFrame;play(false)}
+ seek(n,archive&&$('stride').value==='1');
+}
+function jump(n){
+ play(false);
+ const stay=archive&&n>=8460&&n<=8491;
+ if(archive&&!stay){resetPin();rows=511}
+ seek(n,stay);
+}
+function start(n){
+ play(false);resetPin();seek(n,false);
+}
+function apply(){
+ if(!$('rows').reportValidity())return;
+ rows=+$('rows').value;
+ start(target);
+}
+$('resize').onclick=apply;
+$('rows').onkeydown=e=>{if(e.key==='Enter')apply()};
+$('zero').onclick=()=>{
+ if(!$('rows').reportValidity())return;
+ rows=+$('rows').value;start(0);
+};
+$('archive').onclick=()=>{
+ play(false);skateEngine.defaults();pinned=null;fixed=true;rows=511;$('stride').value='1';$('times').value=1;
+ seek(8460,true);
+};
+$('connect').onclick=()=>{$('import').hidden=!$('import').hidden;if(!$('import').hidden)$('url').focus()};
+$('load').onclick=()=>{
+ try{skateEngine.load($('url').value);rows=0;$('rows').value='';$('rows').placeholder='Авто';start(0)}
+ catch(e){showStatus(e.message)}
+};
+$('preset').onclick=()=>{
+ skateEngine.defaults();rows=511;$('rows').value=rows;$('url').value='';start(0);
+};
+$('url').onkeydown=e=>{if(e.key==='Enter')$('load').click()};
+$('time').oninput=e=>{$('num').value=e.target.value;play(false)};
+$('time').onchange=e=>jump(+e.target.value);
+$('num').onfocus=()=>play(false);
+$('num').onchange=e=>{if(e.target.reportValidity())jump(+e.target.value)};
+$('num').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+$('prev').onclick=()=>{play(false);step(-1)};
+$('next').onclick=()=>{play(false);step(1)};
+$('play').onclick=()=>play(!playing);
+$('stride').onchange=$('times').onchange=()=>{stride();save()};
+$('pin').onclick=()=>{
+ if(!current||busy)return;
+ try{
+  if(!archive)pinned=skateEngine.pin(current);
+  fixed=true;render();save();showStatus('Закреплён кадр '+(archive?8460:pinned.frame));
+ }catch(e){showStatus(e.message)}
+};
+$('auto').onclick=()=>{
+ if(busy||!current)return;
+ resetPin();seek(current.frame);
+};
 $('mark').onclick=()=>{show=!show;if(!show)only=false;render();save()};
 $('only').onclick=()=>{only=!only;if(only)show=true;render();save()};
 $('close').onclick=dialog.querySelector('canvas').onclick=()=>dialog.close();
 document.onkeydown=e=>{
- if(e.target.matches('input,button'))return;
- if(e.key==='ArrowRight')seek(index+1);
- if(e.key==='ArrowLeft')seek(index-1);
- if(e.code==='Space'){e.preventDefault();play(!clock)}
+ if(e.target.matches('input,button,select'))return;
+ if(e.key==='ArrowRight')$('next').click();
+ if(e.key==='ArrowLeft')$('prev').click();
+ if(e.code==='Space'){e.preventDefault();play(!playing)}
 };
-Promise.all(frames.map(row=>row.img.decode())).then(()=>{
- render();if(!query.has('frame')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)play(true);
-});
+if(query.has('custom')){
+ $('import').hidden=false;showStatus('Вставьте исходную ссылку Ромба‑2. Свои ссылки не передаются в адресе.');
+}else seek(requested,archive,!archive&&query.has('pin')?limit(query.get('pin')):null);
 </script>
 <script src="../../_js/hub-button-text.js"></script>
 </html>
