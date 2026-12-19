@@ -289,6 +289,23 @@
   }
 
   const size = byId("romb-size");
+  const presetSizes = Array.from(size.options, option => Number(option.value));
+  function validSize(n) {
+    return presetSizes.includes(n) || (draftTwo && Number.isSafeInteger(n) && n >= 8 && n <= 4096);
+  }
+  function setSize(n) {
+    if (!validSize(n)) return;
+    if (!presetSizes.includes(n)) {
+      let custom = size.querySelector("[data-custom-size]");
+      if (!custom) {
+        custom = new Option();
+        custom.dataset.customSize = "";
+        size.add(custom);
+      }
+      custom.value = custom.textContent = String(n);
+    }
+    size.value = String(n);
+  }
   const width = byId("romb-width");
   const heightFactor = byId("romb-height");
   const widthMinusOneButton = draftTwo ? byId("romb-width-minus-one") : null;
@@ -1436,7 +1453,7 @@
     options.bounceInsideAtContact = saved.bounceInsideAtContact === true;
     if (hubScene) saved = {...hubVisualDefaults, ...saved};
     options.fractalUpper = options.fractalLower = false;
-    if (Array.from(size.options).some(option => Number(option.value) === saved.rows)) size.value = saved.rows;
+    setSize(saved.rows);
     if (fieldSizeOptions.includes(saved.factor)) width.value = saved.factor;
     widthSubtractOne = typeof saved.widthSubtractOne === "boolean" ? saved.widthSubtractOne
       : draftTwo ? saved.factor !== 1.5 : undefined;
@@ -2405,7 +2422,7 @@
   }
 
   function fieldLength(rows, factor, subtractOne = factor !== 1.5) {
-    return factor * rows - Number(subtractOne);
+    return Math.floor(factor * rows) - Number(subtractOne);
   }
 
   function presetWidthSubtractsOne(value, setting) {
@@ -2467,7 +2484,7 @@
       widthSubtractOne: subtractOne, salutSeed:options.salutSeed,
       bottomTriangle:bottomTriangleActive(), triangleOnly:options.triangleOnly,
       extraRows:builder?.extraRows || 0,
-      horizontal: isHorizontal() || usesVertexRoute(), vertical: isVertical() || usesVertexRoute(), rhombHeight: rhombRows(rows / 2)
+      horizontal: isHorizontal() || usesVertexRoute(), vertical: isVertical() || usesVertexRoute(), rhombHeight: rhombRows(Math.ceil(rows / 2))
     });
   }
 
@@ -2485,8 +2502,9 @@
     const requestedHeight = customHeight ? fractionLength(rows, heightFraction)
       : fieldLength(rows, heightMultiplier);
     // A full base of paired bits needs one more column than the ordinary cone.
-    const rawColumns = Math.max(salutSeed ? rows : 0, horizontal ? requestedWidth : rows - 1);
-    const rawHeight = Math.max(salutSeed ? rows/2 : 0, vertical ? requestedHeight : rhombHeight);
+    const radius = Math.ceil(rows / 2);
+    const rawColumns = Math.max(salutSeed ? 2 * radius : 0, horizontal ? requestedWidth : 2 * radius - 1);
+    const rawHeight = Math.max(salutSeed ? radius : 0, vertical ? requestedHeight : rhombHeight);
     const cells = MayatnikEdgeFlow.MAX_CELLS;
     const widthLimit = clamp(Math.floor(cells / Math.max(1, rawHeight)), 1, maxFrame);
     const heightLimit = clamp(Math.floor(cells / Math.max(1, rawColumns)),
@@ -2504,7 +2522,7 @@
     // Reserve only the possible span of the travelling bottom tips. The upper
     // field retains its original coordinates and the same horizontal route.
     if (bottomTriangle && horizontal && !vertical) {
-      const margin = triangleOnly || columns < rows || openWidth ? 0 : rows/2-1;
+      const margin = triangleOnly || columns < 2 * radius || openWidth ? 0 : radius-1;
       height += Math.max(0, Math.min(columns-1-2*margin, maxBuilderHeight(columns)-height));
     }
     const error = (horizontal && widthError) || (vertical && heightError) || "";
@@ -2562,7 +2580,7 @@
       field = MAYATNIK.field(columns, height, "empty");
       patternPainter = null;
     }
-    depth = rows / 2;
+    depth = Math.ceil(rows / 2);
     builder?.fit();
     routeChanges = shared?.routes[0] ?? new Map([[0, options.wrap]]);
     verticalRouteChanges = shared?.routes[1] ?? new Map([[0, options.wrapY]]);
@@ -2773,7 +2791,7 @@
   }
 
   function fractalTileHeight(radius, level = options.fractalLevel) {
-    return radius / 2 ** Math.min(level, 10, Math.floor(Math.log2(radius)));
+    return Math.floor(radius / 2 ** Math.min(level, 10, Math.floor(Math.log2(radius))));
   }
 
   function rhombRows(radius = depth) {
@@ -4344,7 +4362,7 @@
         positions[index++] = top;
         return;
       }
-      const half = height / 2;
+      const half = Math.floor(height / 2);
       // The inward edges of the two bottom children own the boundary cells.
       // The space strictly between them is an inverted cone of half - 1 rows.
       if (options.fractalLower && half > 1) gaps.push({center, top: top + half, height: half - 1});
@@ -4353,7 +4371,7 @@
       subdivide(center + half, top + half, half, remaining - 1);
     }
     subdivide(depth - 1, 0, depth, level);
-    fractalTiles = {depth, level, lower: options.fractalLower, height: depth / 2 ** level, positions, gaps};
+    fractalTiles = {depth, level, lower: options.fractalLower, height: fractalTileHeight(depth,level), positions, gaps};
     return fractalTiles;
   }
 
@@ -14560,7 +14578,7 @@
       entry.name = name;
       summary.querySelector(".gz-nm").textContent = select.hasAttribute("data-phase-preview-speed")
         ? option.value.replace(".",",") : picker.dataset.fixedLabel || ((hubScene && select === size ? "Поле · " : "") + label);
-      summary.title = name;
+      if (!summary.classList.contains("romb-top-tab")) summary.title = name;
       summary.setAttribute("aria-label", name);
       for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === option.value));
     }
@@ -14625,6 +14643,14 @@
       const edge = avoidRail ? Math.min(48, Math.floor(innerWidth / 5)) : 4;
       list.style.maxWidth = avoidRail ? `${innerWidth - 2 * edge}px` : "";
       const anchor = summary.getBoundingClientRect();
+      if (picker.classList.contains("romb-size-tab")) {
+        const top = anchor.bottom + 2;
+        list.style.top = top + "px";
+        list.style.maxHeight = Math.max(0,innerHeight - top - 4) + "px";
+        const width = list.getBoundingClientRect().width;
+        list.style.left = clamp(anchor.left + (anchor.width - width) / 2, 2, innerWidth - width - 2) + "px";
+        return;
+      }
       const column = (anchorPanel ?? summary.closest(".romb-group-panel"))?.getBoundingClientRect();
       if (column) {
         const width = list.getBoundingClientRect().width;
@@ -14668,6 +14694,9 @@
       position();
     });
     const reposition = () => { if (picker.open) position(); };
+    if (picker.classList.contains("romb-size-tab")) {
+      byId("romb-controls").addEventListener("romb-top-tabs-moved",reposition);
+    }
     window.addEventListener("resize", reposition);
     // On rotation the phone grid moves the anchor after the viewport resizes.
     if (mobileDraft) byId("romb-controls").addEventListener("romb-tab-layout", reposition);
@@ -14684,6 +14713,36 @@
     return position;
   }
 
+  function mountSizeDiamonds(picker,summary,list,choices) {
+    const grid = document.createElement("div");
+    grid.className = "romb-size-diamonds";
+    choices.forEach((button,index) => {
+      button.className = "romb-size-diamond";
+      button.removeAttribute("title");
+      button.style.gridArea = (index+1) + " / " + (index%2+1) + " / span 2 / span 2";
+      grid.append(button);
+    });
+    const form = document.createElement("form");
+    form.innerHTML = '<input type="number" inputmode="numeric" min="8" max="4096" step="1" required aria-label="Свой размер от 8 до 4096"><button type="submit" aria-label="Применить размер">✓</button>';
+    const input = form.querySelector("input");
+    picker.addEventListener("toggle", () => {
+      summary.setAttribute("aria-expanded", String(picker.open));
+      if (picker.open) input.value = size.value;
+    });
+    input.addEventListener("focus", () => input.select());
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const n = input.valueAsNumber;
+      if (!validSize(n) || size.disabled) return;
+      picker.open = false;
+      summary.focus({preventScroll:true});
+      if (n === Number(size.value)) return;
+      setSize(n);
+      size.dispatchEvent(new Event("change", {bubbles:true}));
+    });
+    list.replaceChildren(grid,form);
+  }
+
   function mountSelectPicker(container, selector, select, title, change, pause = pauseForPicker) {
     const picker = container.querySelector(selector);
     if (!picker || !select) return;
@@ -14694,7 +14753,7 @@
     const position = mountPickerPopup(picker, summary, list, {fieldTarget: container === root ? fieldStage : combinedCanvas, pause});
     const editFraction = form ? mountFractionEditor(picker, summary, form, axis, position) : null;
     const availableOptions = Array.from(select.options).filter(option =>
-      (select!==colorPreset || option.value!=="") &&
+      !option.hasAttribute("data-custom-size") && (select!==colorPreset || option.value!=="") &&
       (!(hubScene && select === size) || [1024,2048,4096].includes(Number(option.value))));
     const choices = availableOptions.map(option => {
       const button = document.createElement("button");
@@ -14724,7 +14783,9 @@
       });
       return button;
     });
-    if (draftTwo && !hubScene && (select === size || axis)) {
+    if (picker.classList.contains("romb-size-tab")) {
+      mountSizeDiamonds(picker,summary,list,choices);
+    } else if (draftTwo && !hubScene && (select === size || axis)) {
       const rows = [];
       for (let first = 0; first < choices.length;) {
         const buttons = choices.slice(first, first + (select === size && first === 0 ? 3 : 2));
@@ -14752,7 +14813,7 @@
       else pause();
     }, true);
     picker.addEventListener("keydown", event => {
-      if (event.target.closest(".romb-size-fraction")) return;
+      if (event.target.closest(".romb-size-fraction, .romb-size-tab form")) return;
       if (select.disabled) return;
       const direction = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
       if (!direction) return;
@@ -15568,7 +15629,7 @@
     exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
   }
 
-  const topTabs = [], topTabOrder = ["search","presets","share","phase","builder","stack","levels"];
+  const topTabs = [], topTabOrder = ["search","presets","share","phase","builder","stack","levels","size"];
   function placeTopTabs() {
     const width = document.documentElement.clientWidth;
     const phase = topTabs.find(tab => tab.name === "phase");
@@ -15627,7 +15688,7 @@
       if (Number.isFinite(saved)) tab.position = clamp(saved,0,1);
     } catch {}
     // Start next to the saved phase tab, then let each triangle move independently.
-    if (tab.position === null && ["builder","stack","levels"].includes(name)) {
+    if (tab.position === null && ["builder","stack","levels","size"].includes(name)) {
       const phase = topTabs.find(item => item.name === "phase");
       if (phase?.position != null) {
         const step = (phase.width + 3) / Math.max(1, document.documentElement.clientWidth - phase.width);
@@ -15706,6 +15767,14 @@
           levels.type = "button";
           mountTopTab(levels,"levels","Уровни 1 и таблица цветов");
         }
+        const picker = root.querySelector('[data-romb-picker="romb-size"]');
+        const summary = picker.querySelector("summary"), label = summary.querySelector(".gz-nm");
+        picker.classList.add("romb-size-tab");
+        size.parentElement.hidden = true;
+        mountTopTab(summary,"size","Размер поля",picker,"");
+        label.textContent = size.value;
+        summary.append(label);
+        summary.setAttribute("aria-expanded","false");
       }
       exactZoomButton.dataset.userLabel = "";
       exactZoomButton.querySelector("span").textContent = "М";
@@ -16676,7 +16745,7 @@
     // Validate old buffers against their saved geometry before replaying them.
     if (settings) settings = {bottomTriangle:false, salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, emptyStart:false, bounceAtContact: false, bounceInsideAtContact: false, singleMiddleRow: false, triangleLevels:false, triangleOnes:false, voidLevels:false,
       lowerLeftTurn: false, reflectedLowerInverse: false, fractalRhombs: false, fractalLower: false, fractalDownMode: "off", fractalLowerRate: {numerator:1, denominator:1}, adjacentFill: false, apexPaint: false, apexPaintPrevious: false, searchAxes:false, cornerPhases:false, cornerGrid:false, cornerGridMirrorBottom:false, cornerGridBottomFirst:false, cornerRhombs:false, cornerRhombBlend:"xor", cornerTipsDown:false, fillHoles:false, fillBetween:false, fillBetweenFour:false, fillBetweenVertical:true, fillBetweenHorizontal:true, colorHoleCounts:false, ...settings};
-    if (!settings || ![...size.options].some(option => Number(option.value) === settings.rows) ||
+    if (!settings || !validSize(settings.rows) ||
         !fieldSizeOptions.includes(settings.factor) || !fieldSizeOptions.includes(settings.heightFactor) ||
         !(settings.widthSubtractOne === undefined || typeof settings.widthSubtractOne === "boolean") ||
         !validFraction(settings.widthFraction) || !validFraction(settings.heightFraction) ||
@@ -16696,9 +16765,10 @@
     const fractal = settings.fractalUpper || settings.fractalLower || settings.fractalDownMode !== "off";
     const vertex = !fractal && settings.vertexRoute !== "ordinary";
     if (settings.selectedAssembly === "four" && fourPendulums) return fourPendulums.dimensions(settings.rows);
+    const radius = Math.ceil(settings.rows / 2);
     const rhombHeight = fractal
-      ? settings.rows / 2 + (settings.fractalRhombs ? fractalTileHeight(settings.rows / 2, settings.fractalLevel) : 0)
-      : settings.triangleOnly && settings.vertexRoute !== "cwRhomb" ? settings.rows / 2 : settings.rows - Number(settings.singleMiddleRow);
+      ? radius + (settings.fractalRhombs ? fractalTileHeight(radius, settings.fractalLevel) : 0)
+      : settings.triangleOnly && settings.vertexRoute !== "cwRhomb" ? radius : 2 * radius - Number(settings.singleMiddleRow);
     const dimensions = measureField({
       rows: settings.rows, widthChoice: settings.factor, heightChoice: settings.heightFactor,
       widthFraction: settings.widthFraction, heightFraction: settings.heightFraction,
@@ -23621,6 +23691,7 @@
   } else if (mainTab) window.addEventListener("pagehide", saveReloadScene);
   if (hubScene) syncFrameSlider();
   if (hubFour && window.parent === window) togglePlay();
+  if (draftTwo) requestAnimationFrame(() => root.setAttribute("data-controls-ready",""));
   const observer = new ResizeObserver(redraw);
   observer.observe(canvas);
   if (fieldTurn) observer.observe(fieldStage);
