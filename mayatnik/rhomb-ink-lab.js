@@ -143,10 +143,17 @@
     const fresh=saved?.fresh===true, old=saved?.old===true;
     const ageOnly=(fresh || old) && saved?.ageOnly===true;
     const ageRule=saved?.ageRule==='incoming'?'incoming':'flip';
+    const steadyOpacity=Number.isInteger(saved?.steadyOpacity) && saved.steadyOpacity>=0 && saved.steadyOpacity<=100 ? saved.steadyOpacity : 100;
     const freshColor=/^#[0-9a-f]{6}$/i.test(saved?.freshColor)?saved.freshColor:'#ffbd47';
+    const freshSettings={};
+    for (const key of ['freshZero','freshOne']) {
+      const color=saved?.[key+'Color'], palette=saved?.[key+'Palette'];
+      freshSettings[key+'Color']=/^#[0-9a-f]{6}$/i.test(color) ? color : freshColor;
+      freshSettings[key+'Palette']=Object.hasOwn(palettes,palette) ? palette : 'solid';
+    }
     const oldColor=/^#[0-9a-f]{6}$/i.test(saved?.oldColor)?saved.oldColor:'#38d8ff';
     return {levelPalette,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
-      fresh,old,ageOnly,ageRule,freshColor,oldColor};
+      fresh,old,ageOnly,ageRule,steadyOpacity,freshColor,oldColor,...freshSettings};
   }
 
   function settings(saved={}) {
@@ -209,7 +216,10 @@
       if (!pair) {
         const hidden=o.hiddenLevels.some(([a,b])=>n>=a && n<=b);
         const oneColor=colorAt(n);
-        pair=hidden ? [0,0,0,0] : [zeroAt(n,oneColor),oneColor,o.freshColor,o.oldColor].map(value=>(0xff000000|fromHex(value))>>>0);
+        const freshZero=o.freshZeroPalette==='solid' ? o.freshZeroColor : paletteColor(o.freshZeroPalette,n);
+        const freshOne=o.freshOnePalette==='solid' ? o.freshOneColor : paletteColor(o.freshOnePalette,n);
+        pair=hidden ? [0,0,0,0,0] : [zeroAt(n,oneColor),oneColor,freshOne,o.oldColor,freshZero]
+          .map(value=>(0xff000000|fromHex(value))>>>0);
         levelInks.set(n,pair);
       }
       return pair[bit];
@@ -237,9 +247,12 @@
         inkInput[i]=changeFlags((before&3)-1,val[i],ink[i]>(before>>>2));
       }
     }
-    function highlight(f,k) {
+    function changed(f,k) {
       const mask=o.ageRule==='incoming'?2:1;
-      return (f.inkInput?.[k]&mask) ? (o.fresh?2:0) : (o.old?3:0);
+      return !!(f.inkInput?.[k]&mask);
+    }
+    function hiddenByStep(isNew) {
+      return (!isNew && !o.steadyOpacity) || (o.ageOnly && !(isNew?o.fresh:o.old));
     }
     function seedLevels(f) {
       for (let i=0;i<f.val.length;i++) f.ink[i]=Number(f.val[i]===1);
@@ -581,12 +594,21 @@
           <div class="level-visibility" role="group" aria-label="Заготовки видимости уровней"></div>
           <div class="level-age" role="group" aria-label="Подсветка по времени изменения">
             <div><button type="button" data-user-label data-age="fresh" title="Подсветить изменения последнего шага по выбранному правилу">Сейчас</button>
-              <input type="color" data-tint="fresh" aria-label="Цвет изменившихся битов"></div>
+              <input type="color" data-tint="fresh" aria-label="Один цвет для всех изменившихся битов" title="Задать общий цвет изменившихся нулей и единиц"></div>
             <div><button type="button" data-user-label data-age="old" title="Подсветить остальные непустые ячейки">Давние</button>
               <input type="color" data-tint="old" aria-label="Цвет давних битов"></div>
             <button type="button" data-user-label data-rule="flip" title="Только переходы 0 → 1 и 1 → 0 за последний шаг">0 ↔ 1</button>
             <button type="button" data-user-label data-rule="incoming" title="В ячейку на последнем шаге пришла хотя бы одна единица">Пришла 1</button>
             <button type="button" data-user-label data-age="ageOnly" title="Скрыть всё, кроме подсвеченных битов">Только</button>
+          </div>
+          <section class="level-changed" aria-label="Цвета изменившихся битов">
+            <b>Изменились</b>
+            <div data-fresh="freshZero"><span>0</span></div>
+            <div data-fresh="freshOne"><span>1</span></div>
+          </section>
+          <div class="level-steady">
+            <label>Давние <input type="range" min="0" max="100" step="1" aria-label="Видимость неизменившихся битов в процентах"><span></span></label>
+            <button type="button" data-user-label title="Полностью скрыть неизменившиеся биты. Повторное нажатие вернёт видимость.">Только изменения</button>
           </div>
           <form class="level-filter">
             <span>Уровни</span>
@@ -652,6 +674,25 @@
         #romb-level-table .level-save{margin-left:auto}
         #romb-level-table .level-tools{display:grid;gap:4px;flex:none;max-height:55dvh;overflow:auto;scrollbar-width:thin}
         #romb-level-table .level-tools :is(form,.level-saved){margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px}
+        #romb-level-table .level-changed{margin:0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 14px;
+          background:#0e1116;border-block:1px solid #477a72;padding:4px 0;color:#83d9bc;font-size:12px}
+        #romb-level-table .level-changed b{font-weight:400}
+        #romb-level-table .level-changed div{display:flex;align-items:center;gap:4px;color:#76cfef}
+        #romb-level-table .level-changed div:last-child{color:#ffcf7d}
+        #romb-level-table .level-changed input{height:20px}
+        #romb-level-table .level-changed input.has-palette::-webkit-color-swatch{background:var(--swatches)!important}
+        #romb-level-table .level-changed input.has-palette::-moz-color-swatch{background:var(--swatches)!important}
+        #romb-level-table .level-changed select{width:110px;background:#101923;color:inherit;border:1px solid #486775;cursor:pointer;font:inherit;height:23px}
+        @container (max-width:445px) {
+          #romb-level-table .level-changed b{width:100%;text-align:center}
+          #romb-level-table .level-changed select{width:94px}
+        }
+        #romb-level-table .level-steady{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;--edge:#83d9bc}
+        #romb-level-table .level-steady label{display:flex;align-items:center;flex:1;min-width:166px;gap:4px;color:#a7ccda;font-size:12px}
+        #romb-level-table .level-steady span{width:4ch;text-align:right;color:#91e7ef}
+        #romb-level-table .level-steady input{height:20px;width:70px;min-width:0;flex:1;accent-color:#83d9bc;
+          background:linear-gradient(#45828a,#45828a) center / 100% 2px no-repeat!important}
+        #romb-level-table .level-steady button{width:168px}
         #romb-level-table .level-age{--edge:#83d9bc;font-size:12px;color:#c2e5db}
         #romb-level-table .level-age div{display:flex;gap:2px;align-items:center;justify-content:center}
         #romb-level-table .level-age div button{width:94px}
@@ -829,6 +870,7 @@
       }
       zeroButton('solid','Один','Применить выбранный цвет ко всем нулям');
       zeroButton('linked','0 от 1','Цвет единицы своего уровня с уменьшенной яркостью');
+      const strips={};
       for (const [key,[name,...colors]] of Object.entries(palettes)) {
         const button=paletteButton(presets,name,'Палитра для уровней с галочкой «Авто»',()=>{
           o.levelPalette=key;
@@ -837,9 +879,45 @@
         });
         button.dataset.palette=key;
         const strip='linear-gradient(90deg,'+(colors.length?colors:levelPalette).join(',')+')';
+        strips[key]=strip;
         button.style.setProperty('--swatches',strip);
         zeroButton(key,name,'Палитра для всех нулей').style.setProperty('--swatches',strip);
       }
+      const freshControls=Array.from(tools.querySelectorAll('[data-fresh]'),group=>{
+        const key=group.dataset.fresh, bit=group.textContent;
+        const swatch=el('input',{type:'color',title:'Один цвет для изменившихся '+bit});
+        const select=el('select',{title:'Палитра изменившихся '+bit+' по уровням'});
+        for (const control of [swatch,select]) control.setAttribute('aria-label',control.title);
+        select.add(new Option('Один цвет','solid'));
+        for (const [value,[name]] of Object.entries(palettes)) select.add(new Option(name,value));
+        group.append(swatch,select);
+        function activate(palette) {
+          o[key+'Palette']=palette;
+          o.fresh=true;
+          levelInks.clear();
+          saveColors();
+        }
+        select.onchange=()=>activate(select.value);
+        swatch.oninput=()=>{
+          o[key+'Color']=swatch.value;
+          activate('solid');
+        };
+        return {key,swatch,select};
+      });
+      const steady=tools.querySelector('.level-steady');
+      const opacity=steady.querySelector('input'),changesOnly=steady.querySelector('button');
+      let previousOpacity=100;
+      function setOpacity(value) {
+        o.steadyOpacity=value;
+        o.ageOnly=false;
+        saveColors();
+      }
+      opacity.oninput=()=>setOpacity(opacity.valueAsNumber);
+      opacity.onpointerdown=()=>{if (o.steadyOpacity) previousOpacity=o.steadyOpacity;};
+      changesOnly.onclick=()=>{
+        if (o.steadyOpacity) previousOpacity=o.steadyOpacity;
+        setOpacity(o.steadyOpacity ? 0 : previousOpacity);
+      };
       const ageTools=tools.querySelector('.level-age');
       for (const button of ageTools.querySelectorAll('[data-rule]')) {
         button.onclick=()=>{
@@ -852,6 +930,7 @@
         const key=button.dataset.age;
         button.onclick=()=>{
           o[key]=!o[key];
+          if (key==='ageOnly' && o.ageOnly && !o.steadyOpacity) o.steadyOpacity=previousOpacity;
           if (!o.fresh && !o.old) o.ageOnly=false;
           saveColors();
         };
@@ -860,6 +939,10 @@
         const key=input.dataset.tint;
         input.oninput=()=>{
           o[key+'Color']=input.value;
+          if (key==='fresh') for (const item of freshControls) {
+            o[item.key+'Color']=input.value;
+            o[item.key+'Palette']='solid';
+          }
           o[key]=true;
           levelInks.clear();
           saveColors();
@@ -949,6 +1032,18 @@
         toggle.setAttribute('aria-pressed',String(five));
         quantity.max=number+1;
         range.querySelector('span').textContent=kind==='Проход' ? 'Проходов' : 'Кадров';
+        for (const {key,swatch,select} of freshControls) {
+          if (swatch.value!==o[key+'Color']) swatch.value=o[key+'Color'];
+          if (swatch.dataset.paletteKey!==o[key+'Palette']) {
+            swatch.dataset.paletteKey=o[key+'Palette'];
+            select.value=o[key+'Palette'];
+            swatch.classList.toggle('has-palette',select.value!=='solid');
+            swatch.style.setProperty('--swatches',strips[select.value] || '');
+          }
+        }
+        opacity.value=o.steadyOpacity;
+        steady.querySelector('span').textContent=o.steadyOpacity+'%';
+        changesOnly.setAttribute('aria-pressed',String(o.steadyOpacity===0));
         for (const b of ageTools.querySelectorAll('[data-age]')) {
           b.setAttribute('aria-pressed',String(o[b.dataset.age]));
           b.disabled=b.dataset.age==='ageOnly' && !o.fresh && !o.old;
@@ -1199,15 +1294,17 @@
       get bytes(){return o.mode==='off'?0:o.mode==='levels'||o.clock!=='row'?8:4;},
       hides(f,k) {
         return o.mode==='levels' && f.ink && ((o.hiddenLevels.length>0 && levelWord(f.ink[k])===0) ||
-          (o.ageOnly && !highlight(f,k)));
+          ((o.ageOnly || !o.steadyOpacity) && hiddenByStep(changed(f,k))));
       },
       ink(f,k) {
         const v=f.ink?.[k];
         if (o.mode==='levels') {
           if (v===undefined || f.val[k]<0) return 0;
-          const tint=(o.fresh || o.old) && highlight(f,k);
-          if (!tint && o.ageOnly) return 0;
-          return levelWord(v,tint || f.val[k]);
+          const isNew=changed(f,k);
+          if (hiddenByStep(isNew)) return 0;
+          const ink=levelWord(v,isNew && o.fresh ? (f.val[k] ? 2 : 4) : !isNew && o.old ? 3 : f.val[k]);
+          if (!ink || isNew || o.steadyOpacity===100) return ink;
+          return ((ink&0xffffff)|(Math.round(o.steadyOpacity*255/100)<<24))>>>0;
         }
         return painted(v)?(0xff000000|(v&RGB))>>>0:0;
       }};

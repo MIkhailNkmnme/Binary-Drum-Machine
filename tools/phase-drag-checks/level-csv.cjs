@@ -120,6 +120,41 @@ require("./browser.cjs")(async({page,errors,settle})=>{
     await highlight('old').click();
     assert.equal(await shown(),visible);
     assert.ok(await highlight('ageOnly').isDisabled());
+    const alpha=table.locator('.level-steady input'), only=table.locator('.level-steady button');
+    await alpha.evaluate(e=>{e.value=40;e.dispatchEvent(new Event('input',{bubbles:true}));});
+    await settle();
+    const faint=await page.locator('#romb-field').evaluate(c=>{
+      const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      return new Uint32Array(data.buffer).reduce((n,v)=>n+Number((v>>>24)===102),0);
+    });
+    assert.equal(faint,visible-fresh);
+    await only.click();
+    assert.equal(await shown(),fresh);
+    assert.equal(await alpha.inputValue(),'0');
+    const zero=table.locator('[data-fresh=freshZero] select'),one=table.locator('[data-fresh=freshOne] select');
+    await zero.selectOption('ice');
+    await one.selectOption('fire');
+    assert.equal(await highlight('fresh').getAttribute('aria-pressed'),'true');
+    assert.equal(await shown(),fresh);
+    const colors=await page.locator('#romb-field').evaluate(c=>{
+      const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      const visible=new Set();
+      for(let k=0;k<data.length;k+=4) if(data[k+3]) visible.add(data[k]*65536+data[k+1]*256+data[k+2]);
+      return [...visible];
+    });
+    const ice=[0x7ffbff,0x3dadf5,0x8276fb,0xb7dafa,0x43cfbc,0x4678dc];
+    const fire=[0xfff29b,0xffc04b,0xff8333,0xec4641,0xb72466,0xff9383];
+    assert.ok(colors.every(color=>ice.includes(color)||fire.includes(color)));
+    if (!wave && rule==='flip') {
+      assert.ok(colors.some(color=>ice.includes(color)) && colors.some(color=>fire.includes(color)));
+      assert.deepEqual(await download('1'),all.filter(row=>number(row)===last));
+    }
+    assert.deepEqual(await swatches(ones),initial);
+    await highlight('fresh').click();
+    await only.click();
+    assert.equal(await alpha.inputValue(),'40');
+    await alpha.evaluate(e=>{e.value=100;e.dispatchEvent(new Event('input',{bubbles:true}));});
+    await checkPixels();
   }
   await table.locator('.level-zero-color').fill('#125678');
   assert.ok((await swatches(zeros)).every(c=>c==='#125678'));
@@ -161,6 +196,9 @@ require("./browser.cjs")(async({page,errors,settle})=>{
   assert.equal(await swatch.inputValue(),'#ffc033');
   target.once("dialog",d=>d.accept('Проба'));
   await table.locator('.level-save').click();
+  await table.locator('[data-fresh=freshZero] input').fill('#123abc');
+  assert.equal(await table.locator('[data-fresh=freshZero] select').inputValue(),'solid');
+  await table.locator('.level-steady button').click();
   await zeroPalette('solid').click();
   await table.locator('[data-palette=fire]').click();
   await filter.locator('button').last().click();
@@ -170,6 +208,9 @@ require("./browser.cjs")(async({page,errors,settle})=>{
   assert.equal((await saved()).levelPalette,'ice');
   assert.equal((await saved()).zeroPalette,'linked');
   assert.equal((await saved()).zeroBrightness,25);
+  assert.equal((await saved()).freshZeroPalette,'ice');
+  assert.equal((await saved()).freshOnePalette,'fire');
+  assert.equal((await saved()).steadyOpacity,100);
   await checkPixels();
   assert.equal(await swatch.inputValue(),'#ffc033');
   assert.deepEqual(await download(''),all);

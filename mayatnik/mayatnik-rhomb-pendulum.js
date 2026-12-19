@@ -14045,7 +14045,7 @@
     const ink = pixels[index];
     if (!(ink >>> 24)) return;
     const brightness = 299 * (ink & 255) + 587 * ((ink >>> 8) & 255) + 114 * ((ink >>> 16) & 255);
-    pixels[index] = brightness < 128000 ? lightDigit : darkDigit;
+    pixels[index] = (ink & 0xff000000) | ((brightness < 128000 ? lightDigit : darkDigit) & 0xffffff);
   }
 
   // Draw on the composited cells so overlaps, phase turns and highlighted
@@ -14059,7 +14059,8 @@
         if (!cell || !(ink>>>24)) continue;
         const bit=((cell&3)-1) ^ (xnor && (cell&64) ? 1 : 0);
         const glyph=glyphs[bit];
-        const color=299*(ink&255)+587*((ink>>>8)&255)+114*((ink>>>16)&255)<128000 ? lightDigit : darkDigit;
+        const glyphInk=299*(ink&255)+587*((ink>>>8)&255)+114*((ink>>>16)&255)<128000 ? lightDigit : darkDigit;
+        const color=(ink&0xff000000)|(glyphInk&0xffffff);
         for (let r=0;r<rows*unit;r++) {
           const py=y+dy+r;
           if (py<0 || py>=h) continue;
@@ -14140,7 +14141,7 @@
           continue;
         }
         const brightness = 299 * data[sample] + 587 * data[sample + 1] + 114 * data[sample + 2];
-        const ink = brightness < 128000 ? lightDigit : darkDigit;
+        const ink = (data[sample+3]<<24) | ((brightness < 128000 ? lightDigit : darkDigit)&0xffffff);
         const glyph = glyphs[bit];
         const glyphLeft = Math.round(centerX - 1.5 * glyphPixel);
         const glyphTop = Math.round(centerY - rows * glyphPixel / 2);
