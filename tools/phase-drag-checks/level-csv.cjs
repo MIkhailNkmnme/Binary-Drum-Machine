@@ -10,7 +10,17 @@ if (wave) {
   scene.animatrix.sources[0].frame=25;
 }
 require("./browser.cjs")(async({page,errors,settle})=>{
-  const open=()=>page.locator("#romb-one-levels").click();
+  const colors=page.locator("#romb-one-levels"), diamond=page.locator("#romb-level-table-toggle");
+  const pressed=()=>colors.getAttribute('aria-pressed');
+  const open=async()=>{await colors.hover();await diamond.click();};
+  assert.equal(await diamond.isVisible(),false);
+  for (const state of ["true","false","true"]) {
+    await colors.click();
+    await settle();
+    assert.equal(await pressed(),state);
+    assert.equal(page.context().pages().length,1);
+    assert.equal(await diamond.getAttribute("aria-expanded"),"false");
+  }
   if (fallback) await page.evaluate(()=>window.open=()=>null);
   const target=fallback ? (await open(),page) : (await Promise.all([page.waitForEvent("popup"),open()]))[0];
   const table=target.locator("#romb-level-table"), quantity=table.locator(".level-range input");
@@ -97,6 +107,12 @@ require("./browser.cjs")(async({page,errors,settle})=>{
   await quantity.fill("2");
   assert.equal(await quantity.evaluate(el=>el.checkValidity()),false);
   assert.deepEqual(await download(""),all.filter(row=>!number(row)));
+  assert.equal(await diamond.getAttribute('aria-expanded'),'true');
+  await diamond.click();
+  await diamond.waitFor({state:"hidden"});
+  assert.equal(await pressed(),"true");
+  await colors.click();
+  assert.equal(await pressed(),"false");
   assert.deepEqual(errors,[]);
   console.log("OK",kind,last,"→ 0, 5 columns, palettes, visibility, CSV, last 3, zero, bounds",fallback?"inline":"popup");
 },{scene});

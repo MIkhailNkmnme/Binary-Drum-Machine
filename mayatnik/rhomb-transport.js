@@ -433,14 +433,18 @@ window.RhombTransport = (() => {
     if (handset) {
       // Keep the two frame controls accessible without a hover menu on the transport.
       footer.classList.add("romb-compact-transport");
-      for (const button of [...loopMenu.children]) {
-        button.className = "gz-hx";
+      loopMenu.className = "gz-hx gz-pair gz-split romb-step-pair";
+      loopMenu.setAttribute("role","group");
+      loopMenu.setAttribute("aria-label","Переключение двух кадров");
+      for (const [i,button] of [...loopMenu.children].entries()) {
+        button.className = "gz-half gz-h"+i;
         const label = document.createElement("span");
         label.className = "gz-nm";
-        label.textContent = button.id === "romb-adjacent-loop" ? "Туда-сюда" : "Два кадра";
+        label.dataset.userLabel = "";
+        label.textContent = i ? "Туда-сюда" : "2 кадра";
         button.replaceChildren(label);
-        handset.append(button);
       }
+      handset.append(loopMenu);
     } else brandRight.append(loopMenu);
     (handset ? brandLeft : brandRight).append(byId("romb-reset"));
     brandRight.append(frameLabel);

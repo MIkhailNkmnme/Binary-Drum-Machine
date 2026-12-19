@@ -264,7 +264,7 @@
         }
       } else {
         let previousCenter=0,previousY=0;
-        for (let step=0;step<rows;step++) {
+        for (let step=0;step<(g.oneTip?d:rows);step++) {
           const r=up ? rows-1-step:step;
           const center=r<d?upper:lower, y=(r<d?top:bottom)+r;
           const bounds=band?.(r), radius=bounds?bounds.span:r<d?r:rows-1-r;
@@ -368,7 +368,7 @@
       };
     }
 
-    function mount(anchor,change,levels,replayLevels) {
+    function mount(anchor,change,levels,replayLevels,tableButton) {
       const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
       const box=el('div',{id:'romb-ink-lab',className:'romb-control-group'});
       box.dataset.rombGroup='pigment';
@@ -529,7 +529,7 @@
         </div>`;
       css.textContent+=`
         #romb-simple-ink [hidden]{display:none!important}
-        #romb-level-table{position:fixed;inset:calc(38px + env(safe-area-inset-top,0px)) 8px auto auto;margin:0;padding:3px;z-index:100;
+        #romb-level-table{position:fixed;inset:calc(78px + env(safe-area-inset-top,0px)) 8px auto auto;margin:0;padding:3px;z-index:100;
           box-sizing:border-box;width:min(472px,calc(100vw - 16px));max-height:calc(100dvh - 84px - env(safe-area-inset-top,0px));color:#d6efff;
           background:#0c1923;border:1px solid #476773;font:13px/1.35 system-ui,sans-serif;box-shadow:0 8px 28px #0008}
         #romb-level-table[open]{display:flex;flex-direction:column;gap:2px}
@@ -882,7 +882,7 @@
         exportJob?.abort();
         stopHistory();
         table.append(handle,range,tools,scroller);
-        levels.setAttribute('aria-expanded','false');
+        syncTableButton();
       }
       function closeTable() {
         if (popup) {
@@ -925,29 +925,36 @@
       }
       table.querySelector('.level-close').onclick=closeTable;
       document.addEventListener('click',e=>{
-        if (table.open && !table.contains(e.target) && !levels.contains(e.target)) table.close();
+        if (table.open && !table.contains(e.target) && !tableButton.contains(e.target)) table.close();
       },true);
       window.addEventListener('pagehide',closeTable);
       anchor.closest('main').append(table);
-      levels.setAttribute('aria-controls',table.id);
-      levels.setAttribute('aria-haspopup','dialog');
-      levels.setAttribute('aria-description','Открыть таблицу уровней в отдельном окне');
-      levels.setAttribute('aria-expanded','false');
+      function syncTableButton() {
+        const open=isOpen();
+        tableButton.setAttribute('aria-expanded',String(open));
+        tableButton.setAttribute('aria-pressed',String(open));
+        if (!open) tableButton.hidden=true;
+      }
+      tableButton.setAttribute('aria-controls',table.id);
+      tableButton.setAttribute('aria-haspopup','dialog');
+      syncTableButton();
+      levels.setAttribute('aria-description','Включить или выключить окраску. Ромб рядом открывает таблицу.');
       levels.onclick=()=>{
-        if (isOpen()) {
-          update({...o,mode:previousMode});
-          return;
-        }
-        clearHistory();
-        openTable();
-        levels.setAttribute('aria-expanded','true');
-        if (o.mode==='levels') change(true);
+        if (o.mode==='levels') update({...o,mode:previousMode});
         else {
           previousMode=o.mode;
           update({...o,mode:'levels'});
         }
       };
-      table.onclose=()=>levels.setAttribute('aria-expanded',String(isOpen()));
+      tableButton.onclick=()=>{
+        if (isOpen()) { closeTable(); return; }
+        clearHistory();
+        openTable();
+        syncTableButton();
+        if (o.mode==='levels') change(true);
+        else levels.click();
+      };
+      table.onclose=syncTableButton;
       table.onkeydown=escape;
       anchor.after(box,simple);
       render();

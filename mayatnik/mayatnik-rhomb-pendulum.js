@@ -619,23 +619,42 @@
   // Ручной ход заменяет один автоматический проход, обе координаты относятся
   // к одному кадру. Позиции сохраняются относительно середины поля.
   let manualTurns=[],manualFilm,manualRoute,manualSegment,triangleGuides=true,guideButton,guideStrip,guidePast;
+  let manualTip="both", tipControls;
+  function activeManualTip() {
+    return manualTip!=="both" && manualField() && !options.triangleOnly && !options.salutSeed && !bottomTriangleActive() ? manualTip : "both";
+  }
+  function selectManualTip(tip) {
+    if (!canSteer() || manualSegment || !steering) return;
+    const scene=capturePathScene();
+    if (!scene.manual) return;
+    // От первого прохода переигрываем те же ходы, включая паузы и штампы.
+    manualTip=manualTip==="both" ? (tip==="top"?"bottom":"top") : "both";
+    scene.manual.tip=manualTip;
+    scene.routes=scene.routes.map(entries=>new Map(entries));
+    scene.lap=0;
+    reset(scene,{keepScale:true,keepFilm:true});
+  }
   let wholeSource=false, wholeButton, stamping=false;
   const moveButtons=[];
-  let steering=false, steeringButton, steeringPad, steeringPosition;
+  let steering=false, steeringButton, steeringPad, steeringPosition, manualMenu;
   const heldArrows=new Set();
   let chordTimer=null, litArrow=null, arrowFade=null;
   function syncSteering() {
     if (!steeringButton) return;
     const available=canSteer(), active=steering && available;
-    steeringButton.disabled=!available && !steering;
+    steeringButton.disabled=!available && !steering && !fieldWave?.values;
     steeringButton.setAttribute("aria-pressed",String(steering));
-    steeringButton.setAttribute("aria-expanded",String(active));
-    steeringPad.hidden=!active;
-    steeringPad.style.display=active?"grid":"none";
+    steeringButton.setAttribute("aria-expanded",String(steering));
+    manualMenu.hidden=!steering;
+    steeringPad.inert=!available;
     if (!active) { guideStrip=guidePast=null; cancelStroke(); manualFilm?.off(); return; }
     manualRoute?.sync();
     bitPad?.sync(handLoop,frame);
-    moveButtons[4].disabled=!manualTurns.length;
+    moveButtons[4].disabled=!manualTurns.length && !handLoop;
+    for (const b of tipControls.children) {
+      b.disabled=!!manualSegment || !!options.triangleOnly || !!options.salutSeed;
+      b.setAttribute("aria-pressed",String(manualTip==="both" || manualTip===b.dataset.tip));
+    }
     wholeButton.setAttribute("aria-pressed",String(wholeSource));
     guideButton.setAttribute("aria-pressed",String(triangleGuides));
     const capturing=!!handLoop?.recording;
@@ -1073,33 +1092,12 @@
     } finally {options.square=square;renderRhombs=previous;}
   }
   function mountSteering() {
-    const toggle=steeringButton=document.createElement("button");
-    toggle.type="button";
-    toggle.id="romb-manual-toggle";
-    toggle.className="gz-hx";
-    toggle.title="Чтобы сохранить путь, нажмите «Ссылка» до выключения пульта. Выключение очищает ручные ходы.";
-    toggle.setAttribute("aria-controls","romb-manual-pad");
-    toggle.setAttribute("aria-pressed","false");
-    toggle.setAttribute("aria-expanded","false");
-    const caption=document.createElement("span");
-    caption.className="gz-nm"; caption.textContent="Ручной ход";
-    toggle.append(caption);
-    toggle.onclick=()=>{
-      if (!steering && !canSteer()) return;
-      cancelStroke();
-      steering=!steering;
-      if (!steering) {handLoop=null;manualRoute.restore(null);}
-      if (!steering && manualTurns.length) {
-        clearTurns();
-        return;
-      }
-      stop();
-      syncSteering();syncEdgeButtons();redraw();
-    };
+    steeringButton=document.createElement("button");
+    steeringButton.type="button";
+    steeringButton.id="romb-manual-tab";
     const pad=steeringPad=document.createElement("div");
     pad.id="romb-manual-pad";
-    pad.hidden=true;
-    pad.style.cssText="display:none;grid-template-columns:repeat(3,38px);gap:3px;width:120px";
+    pad.style.cssText="display:grid;grid-template-columns:repeat(3,38px);gap:3px;width:120px";
     pad.setAttribute("role","group");pad.setAttribute("aria-label","Ручной ход маятника");
     const labels=["Вверх и влево","Вверх","Вверх и вправо","Влево","Удалить ручные ходы и пересчитать кадр","Вправо","Вниз и влево","Вниз","Вниз и вправо"];
     Array.from("↖↑↗←↶→↙↓↘").forEach((icon,i)=>{
@@ -1122,7 +1120,7 @@
     const hint=document.createElement("small");
     hint.style.cssText="grid-column:1 / -1;text-align:center;color:#ffc269;font:11px/15px system-ui";
     hint.textContent="Сохранить → Ссылка";
-    hint.title=toggle.title;
+    hint.title="Ссылка сохраняет путь. Чтобы очистить ходы, нажмите ↶ между стрелками.";
     wholeButton=document.createElement("button");
     wholeButton.type="button";wholeButton.id="romb-manual-whole";
     wholeButton.className="gz-hx";wholeButton.style.gridColumn="1 / -1";
@@ -1154,6 +1152,21 @@
       manualRoute?.sync();
       redraw();
     },position:filmPosition,photo:filmPhoto,download:downloadFrameFile});
+    tipControls=document.createElement("div");
+    tipControls.className="gz-hx gz-pair gz-split romb-step-pair";
+    tipControls.style.gridColumn="1 / -1";
+    tipControls.setAttribute("role","group");
+    tipControls.setAttribute("aria-label","Вершины построения с первого кадра");
+    for (const [tip,label] of [["top","Верх"],["bottom","Низ"]]) {
+      const b=document.createElement("button");
+      b.type="button";b.id="romb-manual-"+tip;b.dataset.tip=tip;
+      b.className="gz-half gz-h"+tipControls.childElementCount;
+      b.title=label+" · выключить или вернуть вершину с начала пути";
+      b.innerHTML='<span class="gz-nm" data-user-label>'+label+'</span>';
+      b.onclick=()=>selectManualTip(tip);
+      tipControls.append(b);
+    }
+    pad.insertBefore(tipControls,hint);
     guideButton=document.createElement("button");
     guideButton.type="button";guideButton.id="romb-manual-guides";
     guideButton.className="gz-hx";guideButton.style.gridColumn="1 / -1";
@@ -1170,7 +1183,7 @@
         return p && {...p,anchor:manualFilm.anchor,left:maxFrame-frame,busy:!!manualSegment};
       }
     });
-    const group = document.createElement("div");
+    const group = manualMenu = document.createElement("div");
     group.id = "romb-manual-menu";
     group.hidden = true;
     group.className = "romb-control-group romb-edge-group romb-foldable";
@@ -1183,7 +1196,7 @@
     content.className = "romb-group-content";
     const handset = document.createElement("div");
     handset.id = "romb-handset";
-    handset.append(toggle,pad);
+    handset.append(pad);
     content.append(handset);
     panel.append(content);
     group.append(panel);
@@ -1856,6 +1869,7 @@
     steering=false;
     handLoop=null;
     wholeSource=false;
+    manualTip="both";
     manualTurns=[];
     options.emptyStart = draftTwo && saved.emptyStart === true;
     options.zeroFrontOne = draftTwo && saved.zeroFrontOne === true;
@@ -2687,7 +2701,7 @@
       horizontalMode(), verticalMotion.value,
       splitAxis("x"), splitAxis("y"), jointRoute?.value, legacyHorizontalEdges,
       ...(verticalParts() ? [verticalCut, verticalPace] : []),
-      options.triangleOnly, options.triangleSide, options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
+      ...(manualTip!=="both" ? [manualTip] : []), options.triangleOnly, options.triangleSide, options.singleMiddleRow, options.lowerPairXor, options.zeroBottomTip, options.alternateXor,
       ...(options.bottomTriangle ? ["bottom-triangle"] : []),
       ...(options.emptyStart ? ["empty-start"] : []), ...(options.salutSeed ? ["salut"] : []), ...(options.zeroPairEmpty ? ["00-empty"] : []), ...(options.zeroPairOne ? ["00-one"] : []),
       ...(options.zeroVoidEmpty ? ["0-void"] : []), ...(options.zeroNeedsOne ? ["zero-push"] : []), ...(options.zeroFrontOne ? ["zero-front"] : []),
@@ -2810,11 +2824,11 @@
     return {rows, columns, height, openWidth, openHeight, widthError, heightError, error};
   }
 
-  function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, wallpaper = false} = {}) {
+  function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, keepFilm = false, wallpaper = false} = {}) {
     guideStrip=guidePast=null;
     layerMemory=null;
     phaseHistory?.reset();
-    manualFilm?.off();
+    if (!keepFilm) manualFilm?.off();
     inkLab?.clearHistory();
     manualRoute?.restore(shared?.manual?.origin);
     handLoop=null;
@@ -2822,8 +2836,9 @@
       const {turns,whole,loop}=shared.manual;
       manualTurns=turns.slice();
       wholeSource=whole;
+      manualTip=shared.manual.tip || "both";
       triangleGuides=shared.manual.guides!==false;
-      steering=!scenePlayer && mainTab;
+      steering=!scenePlayer && mainTab && shared.manual.enabled!==false;
       if (loop) {
         handLoop={first:loop.first,last:loop.last,bits:loop.bits,recording:!loop.bits && loop.first===loop.last};
         if (loop.bits) bitPad?.restore(loop.bits);
@@ -3239,7 +3254,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (handLoop?.bits || manualTurns.length || options.bottomTriangle || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (activeManualTip()!=="both" || handLoop?.bits || manualTurns.length || options.bottomTriangle || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         options.reflectedLowerInverse || options.middleRowMode !== "single" || alternatesDirection() || usesVertexRoute() ||
         [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
@@ -3772,6 +3787,11 @@
   function buildPass(upperColumn, lowerColumn, mode, upperTop = 0, lowerTop = 0,
       corner = vertexCorner(options.vertexRoute, options.triangleOnly, frame), side = triangleSide(), dx=0, lowerDx=dx) {
     invalidateContourRegions();
+    const tip=activeManualTip(), oneTip=tip!=="both";
+    if (oneTip) {
+      if (tip==="bottom") { upperColumn=lowerColumn; upperTop=lowerTop; dx=lowerDx; corner=3; }
+      else { lowerColumn=upperColumn; lowerTop=upperTop; lowerDx=dx; corner=0; }
+    }
     const radius = depth - 1;
     const foldX = foldsPassHorizontally() && (Math.min(upperColumn, lowerColumn) < radius ||
       Math.max(upperColumn, lowerColumn) + radius >= field.W);
@@ -3782,8 +3802,8 @@
     firstPaintedRow = foldY ? 0 : Math.min(firstPaintedRow, top);
     endPaintedRow = foldY ? field.H : Math.max(endPaintedRow, bottom);
     const fromBottom = corner === 3 ||
-      (alternatesDirection() && frame % 2 === 1);
-    const draw = rowVertexRoute() ? drawRowVertices
+      (!oneTip && alternatesDirection() && frame % 2 === 1);
+    const draw = oneTip ? drawSingleTip : rowVertexRoute() ? drawRowVertices
       : options.triangleOnly && options.vertexRoute === "baseUp" ? drawBaseUpTriangle
       : fromBottom ? drawUpwardPass : drawPass;
     const blocked=motionGate(field,dx,lowerDx,(lowerTop+depth)*field.W,routeWrap);
@@ -3798,13 +3818,13 @@
       draw(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options, corner, gate, counts);
     }
     if (inkLab?.active && !inkLab.levels) inkLab.pass(field, {
-      depth,rows,skipped,upper:upperColumn,lower:lowerColumn,top:upperTop,bottom:lowerTop,side,corner,
+      depth,rows,skipped,oneTip,upper:upperColumn,lower:lowerColumn,top:upperTop,bottom:lowerTop,side,corner,
       up:fromBottom || (options.triangleOnly && options.vertexRoute==="baseUp"),
-      band:rowVertexRoute() ? r=>vertexRowBand(options.vertexRoute,depth,r) : null,
+      band:!oneTip && rowVertexRoute() ? r=>vertexRowBand(options.vertexRoute,depth,r) : null,
       mapX:foldX ? x=>MayatnikEdgeFlow.mapColumn(x,field.W,!routeWrap) : null,
       mapY:foldY ? y=>MayatnikEdgeFlow.mapColumn(y,field.H,!routeWrapY) : null
     });
-    if (initialApexSeeds && rowVertexRoute()) {
+    if (initialApexSeeds && !oneTip && rowVertexRoute()) {
       for (let r = 0; r < rows; r++) {
         const upper = r < depth, center = upper ? upperColumn : lowerColumn;
         const {distance} = vertexRowBand(options.vertexRoute, depth, r);
@@ -3935,7 +3955,8 @@
       for (let row = 0; row < rows; row++) {
         const upper = row < depth;
         const center = upper ? upperColumn : lowerColumn;
-        const band = rowVertexRoute() ? vertexRowBand(options.vertexRoute, depth, row) : null;
+        if (draw===drawSingleTip && (corner===3 ? row<rows-depth : row>=depth)) continue;
+        const band = draw!==drawSingleTip && rowVertexRoute() ? vertexRowBand(options.vertexRoute, depth, row) : null;
         const radius = band ? band.span : upper ? row : rows - 1 - row;
         const gap = band?.gap ?? 0;
         const step = !band && row === depth - 1 && options.middleRowMode === "solid" && !options.triangleOnly ? 1 : 2;
@@ -4059,14 +4080,19 @@
     }
   }
 
-  function drawUpwardPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions, _corner, gate, counts) {
+  function drawSingleTip(field,d,x,bx,mode,y,by,settings,corner,gate,counts) {
+    if (corner===3) drawUpwardPass(field,d,x,bx,mode,y,by,settings,corner,gate,counts,true);
+    else drawPass(field,d,x,bx,mode,y,by,{...settings,triangleOnly:true},0,gate,counts);
+  }
+
+  function drawUpwardPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions, _corner, gate, counts, bottomOnly=false) {
     const {singleMiddleRow, lowerPairXor, middleRowMode} = passOptions;
     const {W, val} = field;
     const lowerLast = depth - 1 - Number(singleMiddleRow);
     const bottomRow = (lowerTop + depth + lowerLast) * W;
     const apex = bottomRow + lowerColumn;
     if (val[apex] === -1) { val[apex] = 1; if (counts) counts[apex]++; }
-    for (let r = 1; r <= lowerLast; r++) {
+    for (let r = 1; r <= (bottomOnly ? depth-1 : lowerLast); r++) {
       const row = bottomRow - r * W;
       const left = lowerColumn - r;
       const right = Math.min(lowerColumn + r, W - 1);
@@ -4076,6 +4102,7 @@
       }
     }
 
+    if (bottomOnly) return;
     const lowerBase = (lowerTop + depth) * W;
     const upperBase = (upperTop + depth - 1) * W;
     const shift = lowerColumn - upperColumn;
@@ -16497,11 +16524,9 @@
   function mountManualTab() {
     const group=byId("romb-manual-menu");
     if (!group) return;
-    const button=document.createElement("button");
-    button.id="romb-manual-tab";
-    button.type="button";
+    const button=steeringButton;
     mountTopTab(button,"manual","Ручной ход",button,"Р");
-    button.title="Ручной ход. Показать или свернуть группу кнопок";
+    button.title="Ручной ход. Закрытие сохраняет путь. Очистить ходы — ↶ между стрелками.";
     button.setAttribute("aria-controls",group.id);
     button.after(group);
     const key="romb-manual-tab-open";
@@ -16515,32 +16540,29 @@
       group.style.left=pos.x+"px";
       group.style.setProperty("--manual-top",pos.y+"px");
     }
-    function expand(open,remember=true) {
-      group.hidden=!open;
-      button.setAttribute("aria-expanded",String(open));
+    function setOpen(open) {
+      cancelStroke();
+      stop();
+      steering=open;
+      // Прекращаем запись и повторы, сохраняя все уже сделанные шаги.
+      if (!open) handLoop=null;
+      try { localStorage.setItem(key,String(open)); } catch {}
+      syncTransport();
+      syncEdgeButtons();
       position();
-      if (remember) {
-        try { localStorage.setItem(key,String(open)); } catch {}
-      }
+      redraw();
     }
-    let open=false;
-    try {
-      const saved=localStorage.getItem(key);
-      if (saved!==null) open=saved==="true";
-      else {
-        const old=JSON.parse(localStorage.getItem(salutDemo ? "romb-groups-salut" : "romb-groups-draft-two"));
-        open=!!old?.order?.includes("manual") && !old.shut?.includes("manual");
-      }
-    } catch {}
-    expand(open,false);
+    if (!sharedScene) {
+      try { steering=localStorage.getItem(key)==="true"; } catch {}
+    }
     new ResizeObserver(position).observe(group);
     byId("romb-controls").addEventListener("romb-top-tabs-moved",position);
-    button.addEventListener("click",()=>expand(group.hidden));
+    button.addEventListener("click",()=>setOpen(!steering));
     function escape(event) {
       if (event.key!=="Escape" || event.defaultPrevented || group.hidden) return;
       event.preventDefault();
       event.stopPropagation();
-      expand(false);
+      setOpen(false);
       button.focus({preventScroll:true});
     }
     button.addEventListener("keydown",escape);
@@ -16567,7 +16589,23 @@
           const levels = document.createElement("button");
           levels.id = "romb-one-levels";
           levels.type = "button";
-          mountTopTab(levels,"levels","Уровни 1 и таблица цветов");
+          mountTopTab(levels,"levels","Раскраска по уровням единиц");
+          const tableButton=document.createElement("button");
+          tableButton.id="romb-level-table-toggle";
+          tableButton.type="button";
+          tableButton.hidden=true;
+          tableButton.title="Таблица уровней";
+          tableButton.textContent="▦";
+          tableButton.setAttribute("aria-label",tableButton.title);
+          levels.after(tableButton);
+          function dockLevels() {
+            if (tableButton.hidden) return;
+            const pos=dockTabPanel(levels,tableButton.offsetWidth,tableButton.offsetHeight);
+            tableButton.style.left=pos.x+"px";
+            tableButton.style.top=pos.y+"px";
+          }
+          bindHoverShortcut(levels,tableButton,dockLevels,()=>tableButton.getAttribute("aria-expanded")==="true");
+          byId("romb-controls").addEventListener("romb-top-tabs-moved",dockLevels);
         }
         const picker = root.querySelector('[data-romb-picker="romb-size"]');
         const summary = picker.querySelector("summary"), label = summary.querySelector(".gz-nm");
@@ -17304,8 +17342,8 @@
   // Храним ходы с номером кадра и смещением, без копии растущей матрицы.
   function capturePathScene() {
     const scene=captureShareScene();
-    if (manualField() && (manualTurns.length || handLoop) && !scene.animatrix) {
-      scene.manual={turns:manualTurns,whole:wholeSource,guides:triangleGuides};
+    if (manualField() && (steering || manualTurns.length || handLoop || manualTip!=="both") && !scene.animatrix) {
+      scene.manual={turns:manualTurns,whole:wholeSource,guides:triangleGuides,enabled:steering,tip:manualTip};
       if (manualRoute?.origin) scene.manual.origin=manualRoute.origin;
       if (handLoop) {
         const {first,last}=handLoop;
@@ -17504,7 +17542,9 @@
       const {turns,whole,loop,origin}=scene.manual || {};
       if (origin!==undefined && ![origin?.x,origin?.y].every(v=>Number.isSafeInteger(v) && Math.abs(v)<=maxFrame))
         throw Error("В ссылке повреждена привязка границ.");
-      if (!validTurns(turns) || typeof whole!=="boolean" || scene.animatrix ||
+      if ((scene.manual.tip!==undefined && !["both","top","bottom"].includes(scene.manual.tip)) ||
+          (scene.manual.enabled!==undefined && typeof scene.manual.enabled!=="boolean") ||
+          !validTurns(turns) || typeof whole!=="boolean" || scene.animatrix ||
           (loop!==undefined && (!Number.isSafeInteger(loop?.first) || !Number.isSafeInteger(loop.last) ||
             loop.first<0 || loop.first>loop.last || loop.last>maxFrame ||
             (loop.bits!==undefined && (loop.first!==loop.last || !window.RhombManualBits.valid(loop.bits))) ||
@@ -20476,7 +20516,7 @@
     }
 
     // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
-    place(board, waveLabels, phaseTabGrid, byId("romb-manual-menu"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
+    place(board, waveLabels, phaseTabGrid, byId("romb-level-table-toggle"), byId("romb-manual-menu"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
@@ -24219,7 +24259,7 @@
         fieldWave.rebuild();
       } else replayApexPaint();
       applyPatternSettings();
-    }, byId("romb-one-levels"), replayLevels);
+    }, byId("romb-one-levels"), replayLevels, byId("romb-level-table-toggle"));
     mountZeroTrail(byId("romb-simple-ink"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";

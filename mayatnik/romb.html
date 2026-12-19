@@ -86,8 +86,8 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=687"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="rhomb-transport.js?v=723"></script>
-  <script defer src="rhomb-ink-lab.js?v=725"></script>
+  <script defer src="rhomb-transport.js?v=726"></script>
+  <script defer src="rhomb-ink-lab.js?v=726"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=605"></script>
   <link rel="stylesheet" href="rhomb-field-stack.css?v=600">
@@ -104,7 +104,7 @@
   <script defer src="rhomb-phase-history.js?v=706"></script>
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=722"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=725"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=726"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -406,6 +406,8 @@
     #romb-manual-pad button[data-key-down] {background:#87edff!important}
     #romb-manual-pad button[data-key-down]::before {inset:2px!important;background:#165f83!important}
     #romb-manual-pad button[data-key-down] .gz-nm {color:#fff!important}
+    #rhomb-pendulum #romb-handset > .romb-step-pair .gz-nm {font-size:10px!important;letter-spacing:-.7px!important}
+    #rhomb-pendulum #romb-handset > .romb-step-pair button {padding-inline:3px!important}
     #romb-handset button:disabled {pointer-events:none}
     #romb-handset:has(#romb-manual-record[aria-pressed="true"]) #romb-manual-record {color:#ffc269}
     @media (hover:hover) {
@@ -2148,6 +2150,15 @@
       --tab-edge:#83b6f5; --tab-fill:rgb(58 112 170 / 27%);
       font:700 calc(var(--tab-width) * .27)/1 monospace; color:var(--tab-ink,var(--tab-edge));
     }
+    #rhomb-pendulum #romb-level-table-toggle {
+      position:fixed; z-index:101; width:40px; height:40px; margin:0; padding:0; border:0;
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); cursor:pointer; touch-action:manipulation;
+      background:#85e4e7; color:#b3f4ff; font:18px/40px system-ui;
+    }
+    #romb-level-table-toggle::before {
+      content:""; position:absolute; inset:1px; z-index:-1; background:#102431; clip-path:inherit;
+    }
+    #romb-level-table-toggle:is(:hover,:focus-visible,[aria-expanded="true"])::before {inset:3px;background:#18495b}
     #rhomb-pendulum #romb-one-levels.romb-top-tab {--tab-edge:#85e4e7; --tab-fill:rgb(47 145 154 / 27%)}
     #rhomb-pendulum:has(.romb-top-tab:is([aria-pressed="true"],[aria-expanded="true"],[data-feedback],:active),
       .romb-search-tab[open] > .romb-top-tab)
@@ -2228,7 +2239,7 @@
       --tab-line:2px;
       --tab-ink:color-mix(in srgb,var(--tab-edge),white 30%);
     }
-    #rhomb-pendulum.romb-zen:not(.romb-zen-controls) :is(.romb-top-tab, #romb-search-fallback) {visibility:hidden}
+    #rhomb-pendulum.romb-zen:not(.romb-zen-controls) :is(.romb-top-tab, #romb-level-table-toggle, #romb-search-fallback) {visibility:hidden}
     @media (max-width:640px) {
       #rhomb-pendulum .romb-top-tab {--tab-width:min(54px,calc((100vw - 136px) / var(--tab-count,9)));font:9px/10px monospace}
     }
@@ -3721,7 +3732,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=436">Инструкция</a>
+      <a href="romb-instruction.html?v=437">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
