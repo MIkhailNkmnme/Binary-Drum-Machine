@@ -200,7 +200,7 @@
   const phaseOptions = [];
   let phaseMenuGroups = [], phaseMove, phaseExportOpen=false;
   const phaseCounts=new Map();
-  let phaseTabGrid;
+  let phaseTabGrid, phaseHistory;
   let phaseTree=draftTwo, treeLevels=15, treeToggle, treeOriginal, treeControls;
   let phaseEditing=false, phaseFitButton;
   let waveLevels=15, waveEditorActive=false, parkedPhases=null;
@@ -247,6 +247,7 @@
     return draftTwo && halfPhaseLayout==="free" && halfPhaseMode();
   }
   function togglePhaseEditor() {
+    if (!fieldWave?.values) phaseHistory?.exit();
     if (!draftTwo || halfPhaseLayout!=="free") {
       phaseEditing=true;
       if (draftTwo) loadPhaseConstructor();
@@ -1805,6 +1806,7 @@
     halfPhaseLayout = ["column", "grid", "free", "manual"].includes(saved.halfPhaseLayout) ? saved.halfPhaseLayout
       : saved.halfPhasesAroundCenter === true ? "grid" : "column";
     phaseEditing=saved.phaseEditing===true;
+    phaseHistory?.restore(saved.phaseHistory);
     phaseTree=draftTwo && (saved.phaseTree===true || (saved.phaseTree==null && halfPhaseLayout==="column" && !saved.freePhasePositions));
     treeLevels=Number.isInteger(saved.treeLevels) && saved.treeLevels>0 && saved.treeLevels<=15 ? saved.treeLevels : 15;
     if (halfPhaseLayout === "free" && !freeHalfPhases) halfPhaseLayout = "column";
@@ -1910,7 +1912,7 @@
       freePhaseLinks:regular?.links,
       freePhaseLevels:regular?.levels, phaseTree, treeLevels, phaseEditing,
       waveLevels, wavePhasePositions:waveEditorActive ? activePhases.points : parkedPhases?.points,
-      ...(separateHalfPhases ? {phaseRecolor, phaseTableEnd:phaseTableLimit?.valueAsNumber,
+      ...(separateHalfPhases ? {phaseHistory:phaseHistory?.capture(), phaseRecolor, phaseTableEnd:phaseTableLimit?.valueAsNumber,
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor, plainPhaseIndices:Object.fromEntries(plainPhaseIndices)} : {}),
       ...(bookControls ? {rhombBook:{enabled:bookEnabled, offset:bookOffset, settings:bookControls.capture()}} : {}),
@@ -2599,6 +2601,7 @@
   }
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, wallpaper = false} = {}) {
+    phaseHistory?.reset();
     manualFilm?.off();
     inkLab?.clearHistory();
     manualRoute?.restore(shared?.manual?.origin);
@@ -5234,6 +5237,7 @@
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
     if (cellSound?.enabled) cellSound.clear();
+    phaseHistory?.reset();
     if (pendingRowPin !== target) pendingRowPin = null;
     if (!keepPlayback) phasePreviews?.clear();
     subframe = 0;
@@ -6150,7 +6154,7 @@
     if (factor) {
       const free = halfPhaseLayout === "free";
       const editing=free && (!compactPhaseView() || phaseEditing);
-      const layout = free ? (editing ? "Конструктор фаз" : "Просмотр") : halfPhaseLayout === "manual" ? "Вручную"
+      const layout = historyVisible() ? "Лента" : free ? (editing ? "Конструктор фаз" : "Просмотр") : halfPhaseLayout === "manual" ? "Вручную"
         : useHalfPhaseGrid() ? "Сетка" : "Столбец";
       id = editing ? "phase-editor" : "phases";
       editor = editing;
@@ -6211,7 +6215,7 @@
   function updateZoomReadout(scale) {
     const factor = multiplePhaseView() ? phaseViewFactor(!!fieldWave?.values) : 0;
     if (factor && draftTwo && fieldBoard.hasAttribute("data-phase-field") && phasePreviews) {
-      scale = compactPhaseView() ? freeHalfPhases?.phaseScale ?? 1 : phaseCellSize(factor) / factor;
+      scale = historyVisible() ? phaseHistory.scale : compactPhaseView() ? freeHalfPhases?.phaseScale ?? 1 : phaseCellSize(factor) / factor;
     }
     shownScaleLabel = factor && compactPhaseView() && scale<1 ? Math.round(100*scale)+"%" : scaleLabel(scale);
     syncWorkspace(scale, factor);
@@ -8121,7 +8125,7 @@
   function updatePhasePreviews(sample) {
     if (!phasePreviews) return;
     const {factor, left, top, width, height} = sample;
-    const shown = treeActive() ? [] : phaseTiles, first = shown.length ? shown[0].dy * factor + shown[0].dx : 0, scratch = {};
+    const shown = treeActive() || historyVisible() ? [] : phaseTiles, first = shown.length ? shown[0].dy * factor + shown[0].dx : 0, scratch = {};
     const difference = screenDifference;
     phasePreviews.update({
       layout:[sample.sides ? "sides" : "field", halfPhaseLayout, factor].join("/"),
@@ -8248,7 +8252,7 @@
     const max=maxNestedPhaseFactor();
     return treeLevels & (max>=8 ? 15 : max>=4 ? 7 : 3) || 1;
   }
-  function treeFrame(mask=visibleTreeLevels(), wave=false) {
+  function treeWindow(wave) {
     const sample=phaseSampleWindow(1);
     if (wave) sample.sides=null;
     const {sides}=sample;
@@ -8260,7 +8264,12 @@
       sample.left-=sample.left%8;
       sample.top-=sample.top%8;
     }
-    const {width,height}=sample;
+    return sample;
+  }
+  function treeFrame(mask=visibleTreeLevels(), wave=false) {
+    const sample=treeWindow(wave);
+    const {width,height,sides}=sample;
+    const {W,H}=sides ?? field;
     if (treeTiles?.[0].width!==width || treeTiles[0].height!==height) treeTiles=[];
     let palette;
     for (const f of [1,2,4,8]) {
@@ -8307,12 +8316,83 @@
     }
   }
 
+  function historyVisible() {
+    return phaseHistory?.enabled && compactPhaseView() && !phaseEditing && !fieldWave?.values;
+  }
+
+  // Replay only the missing visible rows, starting at the nearest checkpoint.
+  // The private run never owns transport, audio, search or the live clock.
+  function historyReader(first) {
+    const job = {};
+    function isolated(action) {
+      const collecting = collectingWaveSource;
+      collectingWaveSource = true;
+      try { return action(); }
+      finally { collectingWaveSource = collecting; }
+    }
+    isolated(() => prepareGifRun(job, first));
+    return {
+      at: () => job.run.frame,
+      read(target, deadline, draw) {
+        return isolated(() => withGifRun(job, () => {
+          while (frame < target) {
+            if (hasFieldAxisA && frame % 2 === 0) fieldAxisAOffset = measureFieldAxisAOffset();
+            advancePass();
+            sequenceSearch?.replayErasure(field,frame);
+            if (frame < target && performance.now() >= deadline) return false;
+          }
+          renderRhombs = sourceRhombs();
+          draw();
+          return true;
+        }));
+      }
+    };
+  }
+
+  function paintHistory(ratio, factor) {
+    const sample = treeWindow(false);
+    const {width,height,left,top,sides} = sample;
+    const {W,H} = sides ?? field;
+    const factors = treeActive() ? [1,2,4,8].filter(f => visibleTreeLevels() & f) : [factor];
+    phaseHistory.update({
+      frame, ratio, width, height, factors, windowed:width<W || height<H,
+      order:nestedPhaseOrder, orderKey:phaseOrder.join(""),
+      paintKey:[statisticsPaintRevision,colorKey,phaseRecolor,phaseStrobe(),strobeBits,strobePaint,
+        holeColorFocus,left,top,sides?.key].join("/"),
+      reader:historyReader,
+      paint(tiles) {
+        for (const f of factors) {
+          const group = tiles.filter(tile => tile.factor === f);
+          if (!group.length) continue;
+          for (const tile of group) {
+            const ox = sides ? tile.dx : (tile.dx + fieldColumns().origin) % f;
+            const oy = sides ? tile.dy : (tile.dy + fieldRowOrigin()) % f;
+            tile.width = Math.ceil((width-ox)/f);
+            tile.height = Math.ceil((height-oy)/f);
+          }
+          paintSampledTiles(group, {...sample, factor:f, width:Math.ceil(width/f), height:Math.ceil(height/f)}, true);
+        }
+      }
+    });
+  }
+
   function paintHalfPhases(ratio) {
     const free = halfPhaseLayout === "free";
     const factor = phaseViewFactor(!!activeWaveBlock);
     const sample = phaseSampleWindow(factor);
     const {width, height, left, top, column, row} = sample;
     phaseList.style.setProperty("--romb-grid-columns", Math.min(8, factor));
+    if (historyVisible()) {
+      phaseWindow=null;
+      scrollToHalfPhases=false;
+      syncPhaseOrder();
+      syncPhaseDepth(factor);
+      if (seekTarget===null) {
+        paintHistory(ratio,factor);
+        updatePhasePreviews(sample);
+      }
+      return;
+    }
     const tree=treeActive() ? treeFrame() : null;
     if (!tree) treeTiles=null;
     if (!tree) sampleTiles(factor, width, height, ratio, false);
@@ -11543,9 +11623,11 @@
         if (group.hidden===visible) group.hidden=!visible;
       }
       halfPhaseLayoutPicker.hidden = !halfPhases;
-      if (phaseFitButton) phaseFitButton.hidden=!compactPhaseView();
+      phaseHistory?.available(phaseField && !wave);
+      if (!historyVisible()) phaseHistory?.hide();
+      if (phaseFitButton) phaseFitButton.hidden=!compactPhaseView() || historyVisible();
       freePhaseBlendPicker.hidden = !editing;
-      freePhasePanel.hidden = !free;
+      freePhasePanel.hidden = !free || historyVisible();
       phaseList.hidden = free;
       const manual = halfPhases && halfPhaseLayout === "manual";
       if (manualPhaseHint) manualPhaseHint.hidden = !manual;
@@ -19368,6 +19450,7 @@
 
     function zoomBy(factor, px = 0, py = 0, anchorPointer = false) {
       if (element===canvas && fieldStack?.active) return fieldStack.camera.zoom(factor,px,py);
+      if (element===canvas && historyVisible()) return phaseHistory.zoom(Math.sign(factor-1));
       if (element===canvas && compactPhaseView()) return freeHalfPhases.zoomPhases(Math.sign(factor-1));
       // The source canvas is hidden here. Use the same two scales as the
       // sample controls, without changing sampling depth or the field camera.
@@ -19497,7 +19580,7 @@
       if (!["+", "=", "-", "−", "0", "1"].includes(event.key)) return;
       if (mainView && sideScrollWithoutZoom()) return;
       event.preventDefault();
-      if (event.key === "0") { if (element===canvas && compactPhaseView()) freeHalfPhases.fitPhases(); else fitView(); }
+      if (event.key === "0") { if (element===canvas && historyVisible()) phaseHistory.zoom(0); else if (element===canvas && compactPhaseView()) freeHalfPhases.fitPhases(); else fitView(); }
       else if (event.key === "1") {
         if (mainView && exactZoomButton) restoreExactScale();
         else zoomTo(1);
@@ -20111,7 +20194,7 @@
     if (event.target.closest("input, select, textarea") || !["+", "=", "-", "−", "0", "1"].includes(event.key)) return;
     event.preventDefault();
     if (event.key === "1") restoreExactScale();
-    else if (event.key === "0") { if (compactPhaseView()) freeHalfPhases.fitPhases(); else { fit(); redraw(); } }
+    else if (event.key === "0") { if (historyVisible()) phaseHistory.zoom(0); else if (compactPhaseView()) freeHalfPhases.fitPhases(); else { fit(); redraw(); } }
     else zoomBy(event.key === "+" || event.key === "=" ? 2 : 0.5);
   });
   if (!separateHalfPhases) mountOverviewNavigation();
@@ -20669,6 +20752,20 @@
         phaseFitButton.innerHTML='<span class="gz-ic" aria-hidden="true">⌖</span><span class="gz-nm">Вписать</span>';
         phaseFitButton.addEventListener("click",()=>freeHalfPhases.fitPhases());
         halfPhaseLayoutPicker.after(phaseFitButton);
+        if (separateHalfPhases && window.RhombPhaseHistory) {
+          phaseHistory=window.RhombPhaseHistory.mount({
+            menu:halfPhaseLayoutPicker, before:freePhasePanel, maxFrame,
+            enter() {
+              phaseEditing=false;
+              if (halfPhaseLayout!=="free") openCompactPhases(false);
+              halfPhaseFocus=null;
+              comparison.scrollTop=phasePanel.scrollLeft=0;
+              phasePreviews?.clear();
+            },
+            change() { save(); redraw(); },
+            seek(at) { seek(at); }
+          });
+        }
         treeControls=document.createElement("div");
         treeControls.className="romb-side-command-grid";
         treeControls.id="romb-phase-tree-tools";
@@ -20805,6 +20902,7 @@
       halfPhaseLayoutPicker.append(halfPhaseLayoutSelect);
     }
     halfPhaseLayoutSelect.addEventListener("change", () => {
+      phaseHistory?.exit();
       halfPhaseLayout = halfPhaseLayoutSelect.value;
       if (halfPhaseLayout==="free" && !fieldWave?.values) nestedPhaseFactor=Math.min(8,nestedPhaseFactor);
       phasePanel.scrollLeft = 0;
