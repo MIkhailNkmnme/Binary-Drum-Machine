@@ -11,8 +11,8 @@ require("./browser.cjs")(async({page,errors,settle})=>{
     const line=()=>reset.evaluate(e=>getComputedStyle(e,"::after").getPropertyValue("--tab-line"));
     assert.equal(await line(),"1px");
     assert.match(await reset.evaluate(e=>getComputedStyle(e).backgroundColor),/^rgba/);
-    assert.match(await reset.evaluate(e=>getComputedStyle(e).clipPath),/50% 100%/);
-    await page.mouse.move(r.x+r.width/2,r.y+r.height/3);
+    assert.match(await reset.evaluate(e=>getComputedStyle(e).clipPath),/50% 0px/);
+    await page.mouse.move(r.x+r.width/2,r.y+2*r.height/3);
     await page.mouse.down();
     assert.equal(await line(),"2px");
     await page.mouse.up();await settle();
