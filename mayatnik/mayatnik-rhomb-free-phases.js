@@ -1167,6 +1167,8 @@
     const stack = diamond(layout,"▣",sides ? "Отцепить и совместить все ромбы с выбранным" : "Отцепить и совместить все фазы с выбранной",() => arrange(true));
     const actions = {grid,back,next,stack,snap:snapButton,links:linkButton};
     const fieldFit=!sides && multiple && menu && options.setBlend && window.RhombPhaseFit?.();
+    const overlayAnchor=fieldFit && menu.querySelector("#romb-phases-fit");
+    const phaseOverlay=overlayAnchor ? window.RhombPhaseOverlay?.(overlayAnchor,schedule) : null;
     let fitTask, fitStatus, fitButtons, fitAt, fitView;
     if (fieldFit) {
       fitStatus=document.createElement("output");
@@ -2932,7 +2934,10 @@
       }
       if (snapshot.phaseZoom && pixelsPerCell>=snapshot.digitMinScale && snapshot.digits)
         snapshot.digits(words,cells,viewWidth,viewHeight,pixelsPerCell,originX,originY,mode==="xnor");
+      // The comparison uses its own pixel partitions, independent of the base digit grid.
+      phaseOverlay?.paint(snapshot,positions,orientation,tileSize,pixelsPerCell,originX,originY,canvas,raster);
       context.putImageData(raster.image, 0, 0);
+      phaseOverlay?.outlines(context);
     }
 
     function schedule() {
@@ -3177,7 +3182,11 @@
       if (pan?.pointer!==event.pointerId) return;
       const state=pan;
       pan=null;
-      if (!state.box) return;
+      if (!state.box) {
+        if (!state.moved && event.type==="pointerup" && phaseOverlay?.pick(event))
+          state.action?.setAttribute("data-field-action-dragged","");
+        return;
+      }
       marquee.hidden=true;
       if (event.type!=="pointerup") markPicked(state.before);
       else if (!state.moved) {
@@ -3261,6 +3270,7 @@
         handles[previousDrag.index].releasePointerCapture(previousDrag.pointer);
       }
       snapshot = raster = null;
+      phaseOverlay?.update(null);
       lastFit=null;
       previewIndex = null;
       followMotionFrame = undefined;
@@ -3297,6 +3307,7 @@
         if (sides && reframe) sideProfiles.clear();
         if (fieldFit && (reframe || value.at!==fitAt || value.playing || value.viewOnly)) resetFit();
         snapshot = {...value, cellSize, count, counts, indices};
+        phaseOverlay?.update(snapshot);
         syncFit();
         root.toggleAttribute("data-phase-running",!!value.playing);
         if (multiple) {
