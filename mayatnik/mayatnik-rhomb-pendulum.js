@@ -11820,8 +11820,7 @@
       if (!fillOnly && (showBitDigits || (showBitCenters && !hideBuilderGuides)) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
       context.putImageData(pixels, 0, 0);
       if (!fillOnly && !hideBuilderGuides) {
-        const axisAVisible = showFieldAxisA && fieldAxis && !fieldAxis.hidden;
-        if (!windowBox) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles, patternPainter, !axisAVisible);
+        if (!windowBox) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
         if (!wholePair && !wholeStudy && !rhombLayout) paintBitCenterGrid(context, raster, scale);
       }
       triangleViewport = {x, y, scale, width: w, height: h};
@@ -14033,6 +14032,9 @@
     }
     if (selectedAssembly === "four") return;
     const packed = paintScene.packed?.source===field ? paintScene.packed : null;
+    const foundAxes = !packed && !renderingPhaseSource && options.searchAxes ? painter?.foundAxes : null;
+    // Romb 2 keeps explicit search results, without automatic guides over the bits.
+    if (draftTwo && !foundAxes?.length) return;
     if (packed?.unfold) {
       const {left, right, bottom} = packed.bounds;
       context.save();
@@ -14052,16 +14054,22 @@
     }
     context.lineWidth = ratio;
     context.strokeStyle = styles.getPropertyValue("--romb-border").trim();
-    const rows = options.fractalUpper && fractalMirrorMode !== "off" ? depth + fractalTileHeight(depth) : H;
-    const frameRange = trimmedRange();
-    context.strokeRect(x + frameRange.start * scale, y, (frameRange.end - frameRange.start) * scale, rows * scale);
-    if(!packed && !renderingPhaseSource && options.searchAxes && painter?.foundAxes.length) {
+    if (!draftTwo) {
+      const rows = options.fractalUpper && fractalMirrorMode !== "off" ? depth + fractalTileHeight(depth) : H;
+      const frameRange = trimmedRange();
+      context.strokeRect(x + frameRange.start * scale, y, (frameRange.end - frameRange.start) * scale, rows * scale);
+    }
+    if (foundAxes?.length) {
       context.save();context.globalAlpha=.35;context.setLineDash([3*ratio,3*ratio]);context.beginPath();
-      for(const found of painter.foundAxes) {
+      for(const found of foundAxes) {
         context.moveTo(x+(start+found.x+.5)*scale,y+(found.y+.5)*scale);
         context.lineTo(x+(start+found.x+(found.length-1)*found.dx+.5)*scale,y+(found.y+(found.length-1)*found.dy+.5)*scale);
       }
       context.stroke();context.restore();
+    }
+    if (draftTwo) {
+      context.restore();
+      return;
     }
     if (frame && showRowGuides) {
       const guideAxes = !renderingPhaseSource && options.patternColors ? painter?.guideAxes : null;
@@ -18456,7 +18464,7 @@
     return axis ? Math.floor(axis.position) - middleBoundary : 0;
   }
 
-  // One projected intersection drives both the camera and the dotted guides.
+  // Keep the camera origin independent of whether the optional axis is drawn.
   function fieldAxesOrigin(bounds) {
     const [column, row] = fieldMeasureCenter(bounds);
     const reducedColumns = trimColumns || (columnParity !== "all" && columnAction === "pack");
@@ -18467,8 +18475,8 @@
   }
 
   function positionFieldAxes(rect, screenField, x, y, width, height, scale, axes) {
-    fieldAxis.toggleAttribute("hidden", !screenField);
-    if (!screenField) return;
+    fieldAxis.toggleAttribute("hidden", !showFieldAxisA || !screenField);
+    if (!showFieldAxisA || !screenField) return;
     const dock = play.getBoundingClientRect();
     const clip = fieldTurn?.active ? fieldTurn.visibleLogicalRect(dock.width ? dock.top : innerHeight) :
       {left:0,right:document.documentElement.clientWidth,top:0,bottom:Math.min(innerHeight,dock.width ? dock.top : innerHeight)};
@@ -18482,13 +18490,7 @@
       : x + axes.column * scale);
     const edgeTop = clamp(screenField.top, top, bottom), edgeBottom = clamp(screenField.bottom, top, bottom);
     const segment = (from, to) => from < to ? `M${at(from)} ${from}L${at(to)} ${to}` : "";
-    const horizon = rect.top + (y + axes.y * scale) * rect.height / height;
-    const left = Math.max(clip.left, rect.left), right = Math.min(rect.right, clip.right);
-    const edgeLeft = clamp(screenField.left, left, right), edgeRight = clamp(screenField.right, left, right);
-    const horizontal = (from, to) => horizon >= top && horizon <= bottom && from < to
-      ? `M${from} ${horizon}H${to}` : "";
-    const paths = [segment(top, edgeTop) + segment(edgeBottom, centered ? dock.top : bottom), segment(edgeTop, edgeBottom),
-      horizontal(left, edgeLeft) + horizontal(edgeRight, right), horizontal(edgeLeft, edgeRight)];
+    const paths = [segment(top, edgeTop) + segment(edgeBottom, centered ? dock.top : bottom), segment(edgeTop, edgeBottom)];
     paths.forEach((path, index) => {
       if (fieldTurn?.active) fieldAxisPaths[index].setAttribute("transform",fieldTurn.screenMatrix());
       else fieldAxisPaths[index].removeAttribute("transform");
