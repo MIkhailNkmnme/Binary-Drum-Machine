@@ -15602,7 +15602,7 @@
     button.dataset.rombTab = name;
     button.style.setProperty("--tab-root-two", String(Math.SQRT2));
     button.removeAttribute("title");
-    if (["share","search","presets"].includes(name)) {
+    if (["share","search","presets","levels"].includes(name)) {
       const symbol = document.createElement("span");
       symbol.className = "romb-tab-symbol";
       symbol.setAttribute("aria-hidden","true");
@@ -15694,7 +15694,7 @@
           const levels = document.createElement("button");
           levels.id = "romb-one-levels";
           levels.type = "button";
-          mountTopTab(levels,"levels","Уровни 1 и таблица цветов",levels,"Ур. 1");
+          mountTopTab(levels,"levels","Уровни 1 и таблица цветов");
         }
       }
       exactZoomButton.dataset.userLabel = "";

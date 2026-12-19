@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=673"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=675"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=676"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2020,7 +2020,7 @@
     }
     #rhomb-pendulum [data-romb-tab="stack"][aria-pressed="true"] {font-size:calc(var(--tab-width) * .22)}
     [data-romb-tab="builder"]::before {
-      content:""; width:40%; aspect-ratio:5/3; background:var(--tab-ink,var(--tab-edge)); pointer-events:none;
+      content:""; width:32%; aspect-ratio:5/3; transform:rotate(180deg); background:var(--tab-ink,var(--tab-edge)); pointer-events:none;
       clip-path:polygon(0 28%,12% 28%,12% 0,38% 0,38% 28%,62% 28%,62% 0,88% 0,88% 28%,100% 28%,100% 100%,0 100%);
     }
     /* The triangle has a 2:1 base-to-height ratio. Its inradius is h(√2 − 1). */
@@ -2035,6 +2035,14 @@
     .romb-tab-symbol::before {
       content:""; box-sizing:border-box; width:70%; aspect-ratio:1; border:inherit; border-radius:50%;
     }
+    [data-romb-tab="levels"] .romb-tab-symbol {
+      opacity:.6;
+      background:
+        linear-gradient(to right,#ef5975 33.33%,#ff8941 33.33% 66.67%,#f3b639 66.67%) top / 100% 34% no-repeat,
+        linear-gradient(to right,#ae80ff 33.33%,#fff 33.33% 66.67%,#e8ec57 66.67%) center / 100% 34% no-repeat,
+        linear-gradient(to right,#3478ff 33.33%,#38a5ef 33.33% 66.67%,#3bd4bb 66.67%) bottom / 100% 34% no-repeat;
+    }
+    [data-romb-tab="levels"] .romb-tab-symbol::before { content:none; }
     [data-romb-tab="presets"] .romb-tab-symbol::before {
       width:calc(100% / var(--tab-root-two)); border-radius:0; transform:rotate(45deg);
     }
@@ -3443,7 +3451,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=409">Инструкция</a>
+      <a href="romb-instruction.html?v=410">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
