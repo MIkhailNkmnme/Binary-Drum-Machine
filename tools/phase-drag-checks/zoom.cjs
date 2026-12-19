@@ -56,7 +56,10 @@ require("./browser.cjs")(async({page,errors,tap,settle})=>{
   await page.reload({timeout:30000});
   await page.waitForSelector("#romb-free-phases[data-phase-view]");
   await settle();assert.equal(await scale(),1);
-  assert.deepEqual(await points(),moved);
+  assert.deepEqual(await points(),start,"reopen starts compact");
+  await click("phases-move");
+  assert.deepEqual(await points(),moved,"constructor restores previous positions");
+  await click("phases-move");
   assert.deepEqual(errors,[]);
   await page.locator("#romb-reduced-zoom").click();await settle();
   const field=page.locator("#romb-field");

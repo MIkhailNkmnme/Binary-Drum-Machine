@@ -7,13 +7,16 @@ require("./browser.cjs")(async({page,errors,settle,tap})=>{
     assert.equal(t.y+t.height+2,b.y);
   };
   await align();
+  assert.equal(await page.locator("#romb-phase-quick").count(),0);
+  assert.deepEqual(await page.locator("#romb-phase-tree-tools button").allTextContents(),["Все","✥","↶","↷"]);
   assert.deepEqual(await grid.locator("button").allTextContents(),["4","16","64","1"]);
   async function toggle(i){
     const b=grid.locator("button").nth(i),origin=page.locator("#romb-phases-"+[4,16,64,"original"][i]);
     const old=await b.getAttribute("aria-pressed");
     await b.click();await settle();
     assert.notEqual(await b.getAttribute("aria-pressed"),old);
-    assert.equal(await b.getAttribute("aria-pressed"),await origin.getAttribute("aria-pressed"));
+    assert.equal(await origin.count(),1);
+    assert.equal(await b.getAttribute("id"),await origin.getAttribute("id"));
   }
   for (const i of [0,1,2])await toggle(i);
   assert.ok(await grid.locator("button").last().isDisabled());

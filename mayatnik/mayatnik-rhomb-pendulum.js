@@ -198,7 +198,7 @@
   const phaseTableLimit = byId("romb-phase-table-limit")?.querySelector("input");
   const phaseOptions = [];
   let phaseMenuGroups = [], phaseMove, phaseExportOpen=false;
-  const phaseCounts=new Map(), phaseShortcuts=new Map();
+  const phaseCounts=new Map();
   let phaseTabGrid;
   let phaseTree=draftTwo, treeLevels=15, treeToggle, treeOriginal, treeControls;
   let phaseEditing=false, phaseFitButton;
@@ -206,14 +206,37 @@
   function waveTreeActive() {
     return !!(draftTwo && fieldWave?.values && freeHalfPhases && halfPhaseLayout==="free" && halfPhaseMode());
   }
+  // Keep the saved constructor arrangement apart from a freshly packed view.
+  let pendingPhaseLayout = null;
   function phasePositions() {
-    return {points:freeHalfPhases?.captureLayout(), links:freeHalfPhases?.captureLinks(), levels:freeHalfPhases?.captureLevels()};
+    return pendingPhaseLayout ?? {points:freeHalfPhases?.captureLayout(), links:freeHalfPhases?.captureLinks(), levels:freeHalfPhases?.captureLevels()};
+  }
+  function openCompactPhases(wave) {
+    switchPhaseField(wave);
+    const layout=phasePositions();
+    pendingPhaseLayout=layout.points || layout.levels ? layout : null;
+    freeHalfPhases.clear();
+    freeHalfPhases.restore(null);
+    phaseEditing=false;
+    phaseTree=true;
+    halfPhaseLayout=halfPhaseLayoutSelect.value="free";
+    nestedPhaseFactor=Math.min(8,nestedPhaseFactor);
+    freeHalfPhases.fitPhases(wave);
+  }
+  function loadPhaseConstructor() {
+    if (!pendingPhaseLayout) return;
+    const {points,links,levels}=pendingPhaseLayout;
+    pendingPhaseLayout=null;
+    freeHalfPhases.clear();
+    freeHalfPhases.restore(points,null,null,false,links,false,levels);
+    freeHalfPhases.fitPhases(waveEditorActive);
   }
   // The pendulum and the Animatrix both have 85 tiles but different origins.
   function switchPhaseField(wave) {
     if (waveEditorActive===wave || !freeHalfPhases) return;
     const next=parkedPhases;
     parkedPhases=phasePositions();
+    pendingPhaseLayout=null;
     waveEditorActive=wave;
     freeHalfPhases.clear();
     freeHalfPhases.restore(next?.points,null,null,false,next?.links,false,next?.levels);
@@ -225,11 +248,13 @@
   function togglePhaseEditor() {
     if (!draftTwo || halfPhaseLayout!=="free") {
       phaseEditing=true;
+      if (draftTwo) loadPhaseConstructor();
       halfPhaseLayoutSelect.value=halfPhaseLayout==="free" ? "grid" : "free";
       halfPhaseLayoutSelect.dispatchEvent(new Event("change"));
       return;
     }
     phaseEditing=!phaseEditing;
+    if (phaseEditing) loadPhaseConstructor();
     syncEdgeButtons();
     save();
     redraw();
@@ -1747,6 +1772,7 @@
     halfPhaseLayoutSelect.value = halfPhaseLayout;
     freePhaseBlendSelect.value = freePhaseBlend;
     waveLevels=Number.isInteger(saved.waveLevels) && saved.waveLevels>0 && saved.waveLevels<=15 ? saved.waveLevels : 15;
+    pendingPhaseLayout=null;
     parkedPhases={points:saved.wavePhasePositions};
     waveEditorActive=false;
     freeHalfPhases?.clear();
@@ -1787,6 +1813,8 @@
 
   function currentSettings() {
     const heightChoice = heightFactor?.value || width.value;
+    const activePhases=phasePositions();
+    const regular=waveEditorActive ? parkedPhases : activePhases;
     return {
       ...(builder?.active ? {rhombBuilder:builder.capture()} : {}),
       rows: Number(size.value), factor: ["unlimited", "fraction"].includes(width.value) ? width.value : Number(width.value),
@@ -1828,10 +1856,10 @@
       strobeBits, strobePaint, strobeAuto, strobeNumerator, strobeDenominator, strobeFrameMode, strobeScope,
       combinedVertexRoute, triangleBeforeClockwiseRhomb,
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
-      halfPhaseLayout, freePhaseBlend, freePhasePositions: waveEditorActive ? parkedPhases?.points : freeHalfPhases?.captureLayout(),
-      freePhaseLinks:waveEditorActive ? parkedPhases?.links : freeHalfPhases?.captureLinks(),
-      freePhaseLevels:waveEditorActive ? parkedPhases?.levels : freeHalfPhases?.captureLevels(), phaseTree, treeLevels, phaseEditing,
-      waveLevels, wavePhasePositions:waveEditorActive ? freeHalfPhases?.captureLayout() : parkedPhases?.points,
+      halfPhaseLayout, freePhaseBlend, freePhasePositions:regular?.points,
+      freePhaseLinks:regular?.links,
+      freePhaseLevels:regular?.levels, phaseTree, treeLevels, phaseEditing,
+      waveLevels, wavePhasePositions:waveEditorActive ? activePhases.points : parkedPhases?.points,
       ...(separateHalfPhases ? {phaseRecolor, phaseTableEnd:phaseTableLimit?.valueAsNumber,
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor, plainPhaseIndices:Object.fromEntries(plainPhaseIndices)} : {}),
@@ -8358,16 +8386,12 @@
       treeToggle.setAttribute("aria-pressed",String(wave ? mask===15 : tree));
       treeToggle.title=wave ? "Все уровни · повторно только основное построение" : "Оригинал и три уровня вместе · повторно один уровень";
       treeOriginal.setAttribute("aria-pressed",String(!!(mask&1)));
-      treeOriginal.disabled=mask===1;
+      treeOriginal.disabled=mask===1 || (wave && !tree);
       for (const b of treeControls.querySelectorAll("[data-phase-turn]")) b.disabled=halfPhaseLayout!=="free" || !phaseEditing;
     }
     for (const [size,button] of phaseCounts) {
       button.disabled=(wave && !tree) || size>max || mask===size;
       button.setAttribute("aria-pressed",String(tree ? !!(mask&size) : factor===size));
-    }
-    for (const [control, shortcut] of phaseShortcuts) {
-      shortcut.disabled = control.disabled || (wave && !tree);
-      shortcut.setAttribute("aria-pressed", control.getAttribute("aria-pressed"));
     }
     if (phaseMove) phaseMove.setAttribute("aria-pressed",String(halfPhaseLayout==="free" && (!compactPhaseView() || phaseEditing)));
   }
@@ -9175,7 +9199,7 @@
     if (!editing && !halfPhaseMode()) showSideSource = false;
     fieldBoard.toggleAttribute("data-side-source-hidden", editing);
     if (fieldActions && sideActionViewport) {
-      const phaseWorkspace=phaseActionViewport && halfPhaseMode() && halfPhaseLayout==="free" && !fieldWave?.values;
+      const phaseWorkspace=phaseActionViewport && halfPhaseMode() && halfPhaseLayout==="free" && (!fieldWave?.values || waveTreeActive());
       const parent = phaseWorkspace ? phaseActionViewport : editing ? sideActionViewport : fieldStage;
       if (fieldActions.parentElement !== parent) {
         fieldActions.hidden = true;
@@ -18896,10 +18920,9 @@
       if (!side) {
         style += `;--romb-play-center:${playCenter-y}px;--romb-play-diameter:${diameter}px;--romb-play-cap:${cap}px`;
       } else {
-        // On the main field cut the frame out of each entire half, including
-        // space above the field. Keep the free editors' side strips for panning.
+        // Phase drags can pan through an action zone. Only the separate sides editor needs narrow strips.
         const back = side === "back", outer = back ? 0 : width, mid = axis - x;
-        const strip = sideWorkspace ? Math.min(width, (right - left) * .2) : width;
+        const strip = sideWorkspace && !phases ? Math.min(width, (right - left) * .2) : width;
         const inner = back ? strip : width - strip;
         const endY = playEnd - y, bend = playTop - y;
         const tip = mid + (back ? -1 : 1) * diameter / 2;
@@ -20048,19 +20071,8 @@
         samplePhaseFactor = Math.max(2, samplePhaseFactor);
         syncWaveUnfoldButtons();
       } else samplePhaseFactor = 0;
-      if (draftTwo && fieldWave?.values && freeHalfPhases) {
-        halfPhaseLayout=halfPhaseLayoutSelect.value="free";
-        phaseEditing=true;
-        switchPhaseField(true);
-        freeHalfPhases.fitPhases();
-      } else if (draftTwo && !fieldWave?.values && freeHalfPhases) {
-        phaseEditing=false;
-        if (halfPhaseLayout==="column" || halfPhaseLayout==="grid") {
-          phaseTree=true;
-          treeLevels=15;
-          halfPhaseLayout=halfPhaseLayoutSelect.value="free";
-        }
-        if (halfPhaseLayout==="free") freeHalfPhases.fitPhases(false);
+      if (freeHalfPhases) {
+        openCompactPhases(!!fieldWave?.values);
       } else if (halfPhaseLayout === "column") {
         halfPhaseLayout = halfPhaseLayoutSelect.value = draftTwo && freeHalfPhases && !fieldWave?.values && nestedPhaseFactor<=8 ? "free" : "grid";
         halfPhaseLayoutSelect.dispatchEvent(new Event("change"));
@@ -20262,20 +20274,18 @@
         depth.before(treeControls);
         treeToggle=diamond(treeControls,"Все","Оригинал и три уровня вместе · повторно один уровень",()=>changeTree(0));
         treeToggle.id="romb-phases-tree";
-        treeOriginal=diamond(treeControls,"Ориг","Показать или скрыть оригинал в общей раскладке",()=>changeTree(1));
+        treeOriginal=diamond(separateHalfPhases ? quick : treeControls,separateHalfPhases ? "1" : "Ориг","Показать или скрыть оригинал в общей раскладке",()=>changeTree(1));
         treeOriginal.id="romb-phases-original";
         if (separateHalfPhases) {
-          phaseTabGrid=document.createElement("div");
+          treeControls.append(phaseMove);
+          phaseTabGrid=quick;
           phaseTabGrid.id="romb-phase-tabs";
-          phaseTabGrid.className="romb-side-command-grid";
           phaseTabGrid.setAttribute("role","group");
           phaseTabGrid.setAttribute("aria-label","Уровни фаз");
           phaseTabGrid.hidden=true;
-          for (const [factor,control] of [...phaseCounts,[1,treeOriginal]]) {
-            const shortcut=diamond(phaseTabGrid,String(factor*factor),control.title,()=>control.click());
-            shortcut.dataset.userLabel="";
-            shortcut.setAttribute("aria-controls","romb-comparison");
-            phaseShortcuts.set(control,shortcut);
+          for (const control of phaseTabGrid.children) {
+            control.dataset.userLabel="";
+            control.setAttribute("aria-controls","romb-comparison");
           }
           root.append(phaseTabGrid);
           placeTopTabs();
@@ -20286,8 +20296,14 @@
           b.dataset.phaseTurn=dir;
         }
       }
-      move(depth, phaseDouble, "+");
-      move(depth, phaseShallower, "−");
+      if (separateHalfPhases) {
+        phaseDouble.remove();
+        phaseShallower.remove();
+        depth.classList.add("romb-phase-extras");
+      } else {
+        move(depth, phaseDouble, "+");
+        move(depth, phaseShallower, "−");
+      }
       move(depth, phaseRecolorButton, "Цвет");
       const limit = byId("romb-phase-table-limit");
       const last = phaseTableLimit;
@@ -21869,6 +21885,9 @@
             : {rows: Number(localStorage.getItem("zerk_mayatnik_rhomb_depth")) * 2});
         restore({...saved, lowerPairXor: saved.lowerPairXor ?? (pairwiseLowerByDefault || saved.zeroBottomTip === true)});
       } catch { /* Use default preferences. */ }
+    }
+    if (separateHalfPhases && freeHalfPhases && zoomMode==="compare" && (!sharedScene || (reloadScene && !location.hash))) {
+      openCompactPhases(!!reloadScene?.animatrix);
     }
     window.addEventListener("hashchange", () => {
       const scene = loadShareScene();

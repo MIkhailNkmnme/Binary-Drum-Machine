@@ -1,10 +1,12 @@
-/* Хаб и Ромб · сброс настроек v0.001 */
+/* Хаб и Ромб · сброс настроек v0.002 */
 (() => {
   'use strict';
   const pendingKey = 'zerk_settings_reset_request';
   const backupKey = 'zerk_settings_before_reset';
   const owns = key => key !== 'zerk_hub_pered_sbrosom' && (
     key.startsWith('zerk_hub_') || key.startsWith('zerk_mayatnik_rhomb') ||
+    key.startsWith('romb-draft-two-') || /^romb-(presets|phase|search|share)-tab-position$/.test(key) ||
+    ['romb-overview-position','romb-side-minimap-position','romb-wave-sources-v1','romb-presets-gallery-tab'].includes(key) ||
     key.startsWith('romb-groups-') || key === 'romb-zen-button-positions' || key === 'romb-sections-open' ||
     key.startsWith('grozd:hub') || key.startsWith('grozd-pan:hub'));
   function keys(storage) {
@@ -39,7 +41,12 @@
       url.search = ''; url.hash = '';
       if (version) url.searchParams.set('v', version);
       sessionStorage.setItem(pendingKey, JSON.stringify({url:url.href}));
-      location.replace(url.href);
+      // Dropping just #romb= is a same-document navigation. The reset must
+      // run on a new document, before any preferences or reload scene are read.
+      if (url.search === location.search) {
+        history.replaceState(null, '', url.href);
+        location.reload();
+      } else location.replace(url.href);
     } catch (error) {
       alert('Не удалось сбросить настройки: ' + error.message);
     }

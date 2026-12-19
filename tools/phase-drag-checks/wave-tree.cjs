@@ -43,7 +43,7 @@ run(async({page,errors,settle,tap})=>{
   assert.deepEqual(exact.result,[[522753,0],[522753,0],[522753,0]]);
   console.log("OK",exact);
   const toggle=async n=>{await page.locator("#romb-phases-"+n).click();await settle();};
-  if(!await page.locator("#romb-phases-4").isVisible()) await menu.click();
+  if(!await page.locator("#romb-phases-move").isVisible()) await menu.click();
   for(const [n,m] of [[16,11],[4,9],[64,1],[4,3],[16,7],[64,15]]){
     await toggle(n);assert.equal(await state(),m);
   }
