@@ -1,0 +1,150 @@
+[
+  {
+    "version": 2,
+    "frame": 256,
+    "lap": 0,
+    "routes": [
+      [
+        [
+          0,
+          false
+        ]
+      ],
+      [
+        [
+          0,
+          false
+        ]
+      ],
+      [
+        [
+          0,
+          false
+        ]
+      ],
+      [
+        [
+          0,
+          false
+        ]
+      ],
+      [
+        [
+          0,
+          false
+        ]
+      ]
+    ],
+    "settings": {
+      "rows": 512,
+      "horizontalMotion": "pendulum",
+      "verticalMotion": "off",
+      "factor": 2,
+      "heightFactor": 2,
+      "widthSubtractOne": true,
+      "fieldBackground": "black",
+      "triangleOnly": false,
+      "triangleSide": "both",
+      "singleMiddleRow": true,
+      "lowerPairXor": true,
+      "middleRowMode": "single",
+      "buildMode": "xor",
+      "bottomTriangle": true,
+      "showWaveOriginal": true,
+      "showWaveUnfold": false,
+      "waveUnfoldUp": false
+    },
+    "animatrix": {
+      "algorithm": "codeWave",
+      "mode": "mixed",
+      "rule": "xor",
+      "apexSeed": "source",
+      "pass": 64,
+      "sourceFrame": 256,
+      "sourceLap": 0,
+      "sources": [
+        {
+          "frame": 256,
+          "lap": 0
+        }
+      ],
+      "controlSource": null,
+      "direction": "down",
+      "wrapRows": false
+    }
+  },
+  {
+    "version": 2,
+    "frame": 719,
+    "lap": 0,
+    "routes": [
+      [
+        [
+          0,
+          false
+        ]
+      ],
+      [
+        [
+          0,
+          false
+        ]
+      ],
+      [
+        [
+          0,
+          false
+        ]
+      ],
+      [
+        [
+          0,
+          false
+        ]
+      ],
+      [
+        [
+          0,
+          false
+        ]
+      ]
+    ],
+    "settings": {
+      "rows": 512,
+      "horizontalMotion": "pendulum",
+      "verticalMotion": "off",
+      "factor": 2,
+      "heightFactor": 2,
+      "widthSubtractOne": true,
+      "fieldBackground": "black",
+      "triangleOnly": true,
+      "triangleSide": "both",
+      "singleMiddleRow": true,
+      "lowerPairXor": true,
+      "middleRowMode": "single",
+      "buildMode": "xor",
+      "bottomTriangle": true,
+      "showWaveOriginal": true,
+      "showWaveUnfold": false,
+      "waveUnfoldUp": false
+    },
+    "animatrix": {
+      "algorithm": "codeWave",
+      "mode": "mixed",
+      "rule": "xor",
+      "apexSeed": "source",
+      "pass": 0,
+      "sourceFrame": 719,
+      "sourceLap": 0,
+      "sources": [
+        {
+          "frame": 719,
+          "lap": 0
+        }
+      ],
+      "controlSource": null,
+      "direction": "down",
+      "wrapRows": false
+    }
+  }
+]

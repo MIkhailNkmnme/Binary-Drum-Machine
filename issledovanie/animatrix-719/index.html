@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Аниматрица · Четыре копии кадра 719</title>
+<link rel="stylesheet" href="../animatrix-192/style.css">
+<style>
+  :root{--pink:#ff539d;--mint:#7ee6c4}
+  body{max-width:1250px}
+  .plate{container-type:inline-size}
+  #stage{height:min(100cqw,68vh);grid-template-columns:100%;grid-template-rows:100%;justify-items:center}
+  #stage:not(.exact) canvas{max-width:100%;height:auto;width:min(68vh,100%);cursor:crosshair;touch-action:auto}
+  #stage.exact canvas{cursor:crosshair;touch-action:auto}
+  .bar{flex-wrap:wrap}
+  .legend{justify-content:space-between}
+  .legend output{color:var(--mint);font-size:16px}
+  .axis{grid-template-columns:1fr 1fr}
+  .row{display:grid;width:100%;grid-template-columns:24px 1fr 52px 52px;align-items:center;text-align:right;gap:4px;font:14px monospace;border-radius:3px}
+  .row strong{text-align:left;font:14px system-ui}
+  .row i{background:var(--swatch);color:#071820;text-align:center;line-height:22px;font-style:normal;font-weight:bold}
+  button.row[aria-pressed=true]{background:#102d3b;color:var(--ink);border-color:var(--swatch)}
+  button.row[aria-pressed=false]{opacity:.58}
+  button.row[aria-pressed=false] i{background:none;color:var(--swatch);outline:1px solid}
+  button.row{margin-bottom:6px}
+  #count{color:var(--mint);font-size:22px}
+  #count.open{color:var(--pink)}
+  .sources{display:flex;gap:12px;flex-wrap:wrap}
+  #description{color:var(--dim);font-size:14px;min-height:63px}
+  #stage.exact{display:block}
+  @media(max-width:820px){#stage{height:100cqw}#stage:not(.exact) canvas{width:100%}h1{font-size:25px}.bar{padding:6px}.legend{gap:4px;font-size:12px}.legend output{font-size:14px}#description{min-height:0}}
+</style>
+<nav><a href="../Zerkalius-issledovanie.html#animatrix-719">← Исследования</a><a href="#source">Как повторить</a></nav>
+<header>
+  <div class="tag">АНИМАТРИЦА　 /　 N = 512　 /　 КАДР 256　 /　 ПРОХОД 64</div>
+  <h1>Кадр 719 <span>·</span> Четыре копии без пустот</h1>
+</header>
+<main>
+  <section class="plate">
+    <div class="bar"><span>1 023 × 1 023</span><output id="cursor"></output><button id="zoom" aria-pressed="false">1:1</button></div>
+    <div id="stage"><canvas width="1023" height="1023" aria-label="Исходная область пересечения с выбранными копиями"></canvas></div>
+    <div class="legend"><span style="color:var(--pink)">Пустые клетки</span><output id="count" aria-live="polite">Расчёт…</output></div>
+  </section>
+  <aside>
+    <h2>Копии кадра 719</h2>
+    <div class="axis"><button id="none">Исходник</button><button id="all">Все четыре</button></div>
+    <div class="row" style="color:var(--dim)"><span>№</span><strong>Положение</strong><span>X</span><span>Y</span></div>
+    <div id="layers"></div>
+    <div class="modes"><button data-mode="layers" aria-pressed="true">Слои</button><button data-mode="xor" aria-pressed="false">XOR</button><button data-mode="and" aria-pressed="false">AND</button></div>
+    <p id="description"></p>
+    <dl>
+      <div><dt>Было пустот</dt><dd>701 477</dd></div>
+      <div><dt>Закрыто копиями</dt><dd id="filled">—</dd></div>
+      <div><dt>Клеток с битом</dt><dd id="occupied">—</dd></div>
+      <div><dt>Всего клеток</dt><dd>1 046 529</dd></div>
+    </dl>
+    <p>Нажмите «Исходник», затем включайте копии по одной. Розовым показаны места без 0 и 1.</p>
+    <button id="save">Скачать PNG 1:1</button>
+  </aside>
+</main>
+<section id="source">
+  <h2>Как повторить</h2>
+  <p>Основа — кадр 256, проход 64 Аниматрицы вниз по XOR. Второе поле — кадр 719 с нижним треугольником, проход 0. У него 1 023 столбца и 1 278 строк. Строка с индексом 255 заполнена от края до края.</p>
+  <p>В первой копии эта строка ложится вдоль верхнего края квадрата. Отражение сверху вниз кладёт её на нижний край. Повороты на 90° влево и вправо закрывают боковые края. Для каждой копии отсчёт сдвига начинается от совмещённых левых верхних углов рамок.</p>
+  <p>Проверяем один и тот же квадрат 1 023 × 1 023 при любом наборе слоёв. За его пределами выступает только по одной рамке с каждой стороны. С четырьмя копиями все 1 046 529 клеток содержат хотя бы один бит. Это подсчёт по данным полей, цвет на экране на него не влияет.</p>
+  <div class="sources"><a id="original">Открыть проход 64 в Ромбе‑2</a><a id="copy">Открыть кадр 719 в Ромбе‑2</a></div>
+</section>
+<script src="overlay.js"></script>
+</html>
