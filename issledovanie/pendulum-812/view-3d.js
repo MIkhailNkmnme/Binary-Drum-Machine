@@ -8,17 +8,24 @@ if(qs.get('from')==='romb'&&!live){
  $('calculating').textContent='Связь с полем потеряна. Откройте 3D из группы «Вид» Ромба‑2 на сайте.';
  return;
 }
-const canvas=$('canvas'),model=live||makePendulum(),first=live?live.first:1,last=live?live.last:812;
+const canvas=$('canvas'),first=live?live.first:1;
+let source=!live&&['rows','swing'].includes(qs.get('source'))?qs.get('source'):'original';
+let model=live||makePendulum(source),last=live?live.last:source==='rows'?64:812;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const forms={field:live?live.name:'Исходное поле',fold:'Углы и XOR',bi:'Бирамида',tips:'Общая вершина',tetra:'Тетраэдр'};
-const key=live?'zerk.romb2.3d.v1':'zerk.3d.812.v1';
+const storageKey=()=>live?'zerk.romb2.3d.v1':source==='original'?'zerk.3d.812.v1':'zerk.3d.812.'+source;
 let saved={};
-try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
+try{saved=JSON.parse(localStorage.getItem(storageKey()))||{}}catch{}
 const prefs=live?saved:{...saved,...Object.fromEntries(qs)},num=(v,d,a,b)=>Number.isFinite(+v)?clamp(+v,a,b):d;
 let mode=live?(live.fold?'fold':'field'):Object.hasOwn(forms,prefs.mode)?prefs.mode:'fold',
   layer=!live && ['centres','xor'].includes(prefs.layer)?prefs.layer:'all',
   zero=prefs.zero!=='0',loop=prefs.loop!=='0',playing=false,spin=false,zoom=1,yaw,tilt,
   lift=num(prefs.lift,100,0,200),target=live?live.at:Math.round(num(prefs.frame,last,first,last)),scene=null;
+if(source!=='original'){
+ if(!qs.has('frame'))target=1;
+ if(prefs.zero===undefined)zero=false;
+ if(!qs.has('layer'))layer=source==='rows'?'centres':'all';
+}
 let placement=prefs.placement==='vertices'?'vertices':'faces';
 const directions=[
  ['up','↑ Вверх','Все столбики вверх'],
@@ -31,7 +38,21 @@ function range(bit,height){
  if(direction===1)return [-height/2,height/2];
  return direction===2 && !bit ? [-height,0] : [0,height];
 }
+function showSource(){
+ const triangle=source!=='original';
+ $('source').value=source;
+ $('size').textContent=triangle?'64 строки　/　XOR':'N 128　/　Уровни 1';
+ $('film').hidden=triangle;
+ document.querySelector('[data-mode="fold"]').hidden=$('fold-help').hidden=triangle;
+ document.querySelector('nav').classList.toggle('live',triangle);
+ document.querySelector('[data-mode="field"]').title=triangle?'Показать исходный треугольник':'Исходное поле с достройкой вниз';
+ if(triangle&&mode==='fold')mode='field';
+ $('frame').nextElementSibling.textContent='/ '+last;
+ for(const e of [$('at'),$('frame')])e.max=last;
+}
+if(!live)showSource();
 if(live){
+ $('source').hidden=$('triangle-help').hidden=$('parity-help').hidden=true;
  document.title='Ромб‑2 · Маятник 3D';
  $('size').textContent='N '+model.n+'　/　Уровни 1';
  $('download').hidden=$('film').hidden=$('research-layers').hidden=true;
@@ -68,11 +89,17 @@ let used=0,redraw=true,pendingPick=null,clock=0,previous=0;
 let scaleY,lines=[],extent,place,peak=0,topLevel=0,bottomLevel=0,axis=1,spanX=1,spanY=1;
 function store(){
  const v={mode,layer,placement,frame:target,zero:zero?'1':'0',loop:loop?'1':'0',lift,speed:$('speed').value,direction:directions[direction][0]};
- try{localStorage.setItem(key,JSON.stringify(v))}catch{}
+ try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
+ if(!live&&location.protocol!=='file:'){
+   const url=new URL(location.href);
+   for(const [name,value] of Object.entries({...v,source}))url.searchParams.set(name,value);
+   try{history.replaceState(null,'',url)}catch{}
+ }
 }
 function resetCamera(){
  yaw={field:-.45,fold:-.35,bi:.44,tips:-.43,tetra:placement==='faces' ? Math.PI/3 : .29}[mode];
  tilt={field:.87,fold:.97,bi:.33,tips:.58,tetra:placement==='faces' ? -Math.asin(1/3) : .35}[mode];zoom=1;
+ if(!live&&source!=='original'&&mode==='field'){yaw=0;tilt=1.32}
  redraw=true;
 }
 const indices=['I','II','III','IV'];
@@ -102,7 +129,7 @@ function geometry(){
  const U=[1,0,0],V=[0,0,1],T=[0,1,0],B=[0,-1,0],eq=[[-1,0,0],V,U,[0,0,-1]];
  const H=Math.sqrt(2/3),R=1/Math.sqrt(3);
  const vertices=[[0,.75*H,0],[-.5,-H/4,R/2],[.5,-H/4,R/2],[0,-H/4,-R]];
- scaleY=(plain ? .00085 : mode==='tetra' ? .00024 : .00058)*(live?812/Math.max(32,live.at,peak):1);
+ scaleY=(plain ? .00085 : mode==='tetra' ? .00024 : .00058)*(live?812/Math.max(32,live.at,peak):source==='rows'?32:source==='swing'?812/Math.max(64,peak):1);
  extent=plain?1.08:mode==='tips'?1.78:mode==='bi'?1.16:placement==='faces'?.70:.97;
  if(mode==='tetra')for(let i=0;i<4;i++)for(let j=0;j<i;j++)edge(vertices[i],vertices[j]);
  if(plain){
@@ -381,7 +408,9 @@ function update(){
  $('dims').textContent=flat()?W+' × '+H:live?'4 · '+Math.ceil(W/2)+' × '+Math.ceil(H/2):'4 × '+W+' × '+H;
  $('tally').textContent=nf.format(ones);$('zeros').textContent=nf.format(zeros);$('peak').textContent=peak;
  $('mode-title').textContent=forms[mode];$('hint').hidden=true;
- $('camera').textContent=mode==='fold'?'В углах '+nf.format(scene.filled)+'　↓ '+nf.format(scene.rest):flat()?'X · Y · Уровень':layer==='xor'?'I–IV · XOR':layer==='all'?'I–IV · Все клетки':'I–IV · Центры V';
+ if(source==='rows'&&!flat()&&layer==='all')$('camera').textContent='II и III · X + Y нечётно';
+ else if(source==='rows'&&!flat()&&layer==='xor')$('camera').textContent='XOR = 0 · четыре соседа пусты';
+ else $('camera').textContent=mode==='fold'?'В углах '+nf.format(scene.filled)+'　↓ '+nf.format(scene.rest):flat()?'X · Y · Уровень':layer==='xor'?'I–IV · XOR':layer==='all'?'I–IV · Все клетки':'I–IV · Центры V';
  renderer.update();redraw=true;
 }
 function describe(i){
@@ -494,6 +523,19 @@ function advanceView(now){
  if(redraw&&scene)draw();
  if(playing||spin||model.frame!==target)schedule();
 }
+$('source').onchange=()=>{
+ if(live)return;
+ source=$('source').value;
+ playing=false;
+ model=makePendulum(source);
+ last=source==='rows'?64:812;
+ target=source==='original'?812:1;
+ zero=source==='original';
+ layer=source==='rows'?'centres':'all';
+ scene=null;pendingPick=null;
+ $('hint').hidden=true;
+ showSource();resetCamera();sync();store();schedule();
+};
 for(const b of all('[data-mode]'))b.onclick=()=>{
  if(mode===b.dataset.mode)return;
  mode=b.dataset.mode;resetCamera();scene=null;sync();store();schedule();
@@ -502,7 +544,11 @@ for(const b of all('[data-placement]'))b.onclick=()=>{
  if(placement===b.dataset.placement)return;
  placement=b.dataset.placement;resetCamera();scene=null;sync();store();schedule();
 };
-for(const b of all('[data-layer]'))b.onclick=()=>{layer=b.dataset.layer;scene=null;sync();store();schedule()};
+for(const b of all('[data-layer]'))b.onclick=()=>{
+ layer=b.dataset.layer;
+ if(source==='rows'&&layer==='xor')zero=true;
+ scene=null;sync();store();schedule();
+};
 $('direction').onclick=()=>{direction=(direction+1)%3;scene=null;sync();store();schedule()};
 $('spin').onclick=()=>{spin=!spin;sync();cameraChange()};
 $('zero').onclick=()=>{zero=!zero;scene=null;sync();store();schedule()};

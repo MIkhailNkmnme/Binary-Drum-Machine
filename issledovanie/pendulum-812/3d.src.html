@@ -108,6 +108,8 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 }
 @media(max-width:485px){.brand svg{display:none}.brand{gap:2px}h1{font-size:14px}.icon{width:30px}}
 @media(max-width:713px){nav.live button{grid-column:span 3}}
+#source{display:block;pointer-events:auto;max-width:calc(100vw - 126px);margin:0 0 6px;color:var(--mint);cursor:pointer}
+@media(max-width:520px),(max-height:510px){#source{height:26px;font-size:11px;padding:0 2px}}
 </style>
 </head>
 <body>
@@ -134,7 +136,13 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <g color="#dfaae8"><polygon/><text>IV</text></g>
 </svg>
 <canvas id="canvas" aria-label="Трёхмерный Маятник. Перетащите для поворота, колесо меняет масштаб" tabindex="0"></canvas>
-<div class="info"><div id="size" class="small">N 128　/　Уровни 1</div><h2 id="mode-title">Углы и XOR</h2><div id="dims"></div>
+<div class="info">
+<select id="source" aria-label="Исходное построение" title="Выберите исходное построение">
+<option value="original">Маятник · 812</option>
+<option value="rows">Серпинский · по строкам</option>
+<option value="swing">Серпинский · маятник</option>
+</select>
+<div id="size" class="small">N 128　/　Уровни 1</div><h2 id="mode-title">Углы и XOR</h2><div id="dims"></div>
 <div class="group" id="phase" hidden><button class="gz-hx" data-layer="all" title="Все клетки исходного поля по чётности X и Y"><span>Все биты</span></button><button class="gz-hx" data-layer="xor" title="Четыре фазы XOR"><span>XOR</span></button><button class="gz-hx" data-layer="centres" title="Четыре фазы центров"><span>V · Центры</span></button></div>
 <div class="group" id="placement" role="group" aria-label="Расположение фаз тетраэдра" hidden>
 <button class="gz-hx" data-placement="faces" title="По одной фазе на каждой грани"><span>Грани</span></button>
@@ -164,6 +172,8 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </main>
 <dialog id="manual">
 <h2>Как читать рельеф</h2>
+<p id="triangle-help"><strong>Серпинский.</strong> В режиме «По строкам» кадр 1 даёт одну вершину, кадр 64 завершает треугольник. В режиме «Маятник» движение начинается с целого треугольника. Каждый ход строит треугольник по XOR на текущем поле без достройки снизу. Форма и ракурс выбираются отдельно.</p>
+<p id="parity-help"><strong>Разбор треугольника.</strong> При росте из одной вершины сумма X и Y нечётная. В «Все биты» заняты только фазы II и III. Для четырёх частей выберите «V · Центры». У этих центров четыре прямых соседа пусты, поэтому их XOR равен нулю. Включите «Нули», чтобы увидеть такие клетки.</p>
 <p><strong>Один столбик — одна клетка.</strong> С каждым приходом единицы высота растёт на один уровень. В паре 1 ⊕ 1 результат равен нулю. Ноль показан серым и сохраняет накопленную высоту. Пустота остаётся прозрачной. В нижней достройке бит переписывается на каждом шаге.</p>
 <p><strong>Направление высоты.</strong> Кнопка возле ползунка меняет три режима по кругу. «Вверх» поднимает все столбики от плоскости поля. «По центру» делит высоту пополам и откладывает её в обе стороны. «0 вниз» направляет единицы вверх, а нули вниз. Положение столбика не меняет счётчик.</p>
 <p id="fold-help"><strong>Углы и XOR.</strong> Значения с нижнего треугольника переходят вместе с цветом и высотой в свободные углы. Лишние клетки идут рядами под прямоугольником. Обратная связь выключена.</p>
