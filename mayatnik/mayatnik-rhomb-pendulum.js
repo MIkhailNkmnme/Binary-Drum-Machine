@@ -15599,8 +15599,14 @@
     const key = "romb-"+name+"-tab-position";
     button.className = "romb-top-tab";
     button.dataset.userLabel = "";
-    button.textContent = caption;
-    button.title = (name==="phase" ? label : button.title || label)+" · Перетащите вдоль верхнего края";
+    button.dataset.rombTab = name;
+    button.removeAttribute("title");
+    if (["share","search","presets"].includes(name)) {
+      const symbol = document.createElement("span");
+      symbol.className = "romb-tab-symbol";
+      symbol.setAttribute("aria-hidden","true");
+      button.replaceChildren(symbol);
+    } else button.textContent = caption;
     button.setAttribute("aria-label",label);
     button.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight");
     root.append(container);
@@ -15673,7 +15679,7 @@
     if (separateHalfPhases) {
       fixedExactZoomButton.remove();
       plainZoomButton.remove();
-      mountTopTab(reducedZoomButton,"phase","Фазы");
+      mountTopTab(reducedZoomButton,"phase","Фазы",reducedZoomButton,"Ф");
       if (!scenePlayer) {
         byId("romb-compare-variants")?.remove();
         const editor = byId("romb-builder");
@@ -15681,7 +15687,7 @@
         const stack = document.createElement("button");
         stack.id = "romb-stack-toggle";
         stack.type = "button";
-        stack.title = "При изменении параметра добавить поле снизу. До трёх полей с общим плеером. Выключить — оставить выбранное поле.";
+        stack.setAttribute("aria-description","При изменении параметра добавить поле снизу. До трёх полей с общим плеером.");
         mountTopTab(stack,"stack","Добавить поле для сравнения",stack,"+ Поле");
       }
       exactZoomButton.dataset.userLabel = "";
@@ -16990,9 +16996,9 @@
       if (fromLibraryShortcut) {
         announcement.textContent = message;
         const label = libraryShareButton;
-        label.textContent = badge==="TXT" ? "↓" : badge;
+        label.dataset.feedback = badge==="TXT" ? "↓" : badge;
         clearTimeout(libraryShareFeedbackTimer);
-        libraryShareFeedbackTimer = setTimeout(() => { label.textContent = "S"; }, 2000);
+        libraryShareFeedbackTimer = setTimeout(() => { delete label.dataset.feedback; }, 2000);
       }
       if (!fromStatistics) return;
       const input = byId("romb-info-share-url");
@@ -22141,7 +22147,7 @@
 
   function mountLibraryShortcut() {
     libraryShareButton.hidden=false;
-    mountTopTab(libraryShareButton,"share",libraryShareButton.getAttribute("aria-label"),libraryShareButton,"S");
+    mountTopTab(libraryShareButton,"share",libraryShareButton.getAttribute("aria-label"));
     libraryShareButton.addEventListener("click", createShareLink);
   }
 
@@ -22254,7 +22260,7 @@
     if (presets && presetGallery) {
       byId("romb-video-presets")?.remove();
       presets.hidden = false;
-      mountTopTab(presets,"presets","Заготовки",presets,"Згтвки");
+      mountTopTab(presets,"presets","Заготовки");
       presets.addEventListener("click", () => presetGallery.open(presets));
     }
     const menuKey = draftTwo ? "romb-draft-two-side-menu" : "romb-side-menu";
@@ -22367,7 +22373,8 @@
 
     const sideCaptionButton = element =>
       element.closest?.(".romb-side-command-group:not([data-romb-phase-menu]) button.phase-diamond");
-    const players = [byId("romb-hub-watermark"), byId("romb-phase-preview-controls"), sideEditorPanel].filter(Boolean);
+    const players = [byId("romb-hub-watermark"), byId("romb-phase-preview-controls"), sideEditorPanel,
+      ...topTabs.map(tab => tab.button)].filter(Boolean);
     function clearPlayerTitle(element) {
       if (!element.hasAttribute("title") || sideCaptionButton(element)) return;
       if (element.matches("button,input,select") && !element.hasAttribute("aria-label") && element.title)
