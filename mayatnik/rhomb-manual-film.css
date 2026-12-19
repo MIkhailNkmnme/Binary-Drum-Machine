@@ -41,11 +41,6 @@
   #romb-board[data-manual-film] .romb-draft-controls .romb-control-group:is(:hover,:has(:focus-visible,[open])) {z-index:45}
 }
 
-/* В ручном режиме ползунок под номером кадра не должен перехватывать ▶. */
-body:has(#romb-manual-toggle[aria-pressed="true"]) #romb-brand-target-frame #romb-brand-frame-grip {
-  height:18px!important;bottom:auto!important;top:0!important;
-}
-
 #romb-manual-film .rf-actions {display:grid;gap:3px}
 #romb-manual-film.rf-folded .rf-actions {display:flex}
 #romb-manual-film #romb-film-reset {color:#ffcd90}

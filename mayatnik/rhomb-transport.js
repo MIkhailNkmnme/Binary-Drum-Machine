@@ -485,8 +485,8 @@ window.RhombTransport = (() => {
         grip.setAttribute("aria-hidden", "true");
         grip.hidden = frameSlider.disabled;
         targetFrame.append(grip);
-        // The frame scale in draft two spans the lettering and Play. A tap
-        // still belongs to its original button until horizontal motion starts.
+        // The number owns its whole strip. Elsewhere, a tap still activates
+        // the underlying control until horizontal motion starts.
         const surface = handset ? brandAnchor : targetFrame;
         let drag, skipClick = false;
         function engageFrame() {
@@ -504,8 +504,6 @@ window.RhombTransport = (() => {
           drag = {id:event.pointerId, source, x:event.clientX, value:frameSlider.valueAsNumber,
             scale:(Number(frameSlider.max)-Number(frameSlider.min))/travel, active:false};
           source.setPointerCapture(event.pointerId);
-          // A tap where the handle crosses Play must still reach Play.
-          if (source === targetFrame && handset && document.elementsFromPoint(event.clientX,event.clientY).includes(play)) return;
           if (source === targetFrame) {
             event.preventDefault();
             engageFrame();
@@ -534,10 +532,7 @@ window.RhombTransport = (() => {
         });
         if (handset) surface.addEventListener("click", event => {
           if (!event.detail) return;
-          if (!skipClick) {
-            if (targetFrame.contains(event.target) && document.elementsFromPoint(event.clientX,event.clientY).includes(play)) play.click();
-            return;
-          }
+          if (!skipClick && !targetFrame.contains(event.target)) return;
           skipClick = false;
           event.preventDefault();
           event.stopImmediatePropagation();

@@ -918,9 +918,15 @@
     #rhomb-pendulum .romb-compact-transport #romb-brand-frame-marker {
       z-index:4; box-sizing:border-box; border-left:1px solid #000; background:#fff;
     }
-    .romb-compact-transport #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-frame-grip) { cursor:pointer; }
-    .romb-compact-transport #romb-brand-frame-grip::before {
-      content:""; position:absolute; bottom:100%; left:calc(50% - 1px); width:2px; height:100%;
+    /* Let the number and its padding determine the grip, not the triangle. */
+    .romb-draft-two .romb-compact-transport #romb-hub-brand-anchor #romb-brand-target-frame {
+      display:flex; align-items:flex-end; width:max-content; min-width:0; padding:0; z-index:7;
+    }
+    .romb-draft-two .romb-compact-transport #romb-hub-brand-anchor #romb-brand-target-frame > span {
+      position:static; transform:none; margin-bottom:1px;
+    }
+    .romb-compact-transport #romb-brand-frame-grip {
+      inset:-50% 0 0; width:auto; transform:none; cursor:ew-resize;
     }
     .romb-compact-transport .romb-strobe-standard { --line:#536a70; --cyan:#a6bcac; }
     .romb-compact-transport .romb-strobe-standard :is(.romb-transport-diamond, .romb-strobe-divider)::after { background:#15232c; }
