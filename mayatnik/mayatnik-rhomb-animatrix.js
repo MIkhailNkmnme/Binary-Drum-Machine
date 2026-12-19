@@ -13,7 +13,7 @@
   if (typeof module !== "undefined" && module.exports) { module.exports = {nextValue}; return; }
 
   if (document.documentElement.classList.contains("romb-draft-two")) {
-    window.MayatnikRhombAnimatrix = {mount: mountFieldWave};
+    window.MayatnikRhombAnimatrix = {mount: mountFieldWave, nextValue};
     return;
   }
 

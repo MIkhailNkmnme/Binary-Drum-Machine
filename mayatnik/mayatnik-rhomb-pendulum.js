@@ -3125,7 +3125,7 @@
       const top=clamp(centerY,0,field.H-depth);
       MAYATNIK.seedSalut(field,depth,top);
       if (options.emptyStart) clearStartZeros();
-      if (inkLab?.levels) inkLab.seedLevels(field);
+      seedPassLevels();
       firstPaintedRow=top;
       endPaintedRow=top+depth;
     }
@@ -3759,6 +3759,16 @@
     return MAYATNIK.zeroGate(f.val,f.W,dx,lowerDx,split,wrap,options.zeroNeedsOne,options.zeroFrontOne);
   }
 
+  // Частный прогон 3D хранит числа отдельно от красок и не меняет режим «Уровни 1».
+  function passLevels() {
+    return field.relief ?? (inkLab?.levels ? field.ink : null);
+  }
+
+  function seedPassLevels() {
+    if (inkLab?.levels) inkLab.seedLevels(field);
+    else if (field.relief) for (let i=0;i<field.val.length;i++) field.relief[i]=Number(field.val[i]===1);
+  }
+
   function buildPass(upperColumn, lowerColumn, mode, upperTop = 0, lowerTop = 0,
       corner = vertexCorner(options.vertexRoute, options.triangleOnly, frame), side = triangleSide(), dx=0, lowerDx=dx) {
     invalidateContourRegions();
@@ -3777,8 +3787,8 @@
       : options.triangleOnly && options.vertexRoute === "baseUp" ? drawBaseUpTriangle
       : fromBottom ? drawUpwardPass : drawPass;
     const blocked=motionGate(field,dx,lowerDx,(lowerTop+depth)*field.W,routeWrap);
-    const counts=inkLab?.levels ? field.ink : null;
-    const skipped=blocked && inkLab?.active && !counts ? new Uint8Array(field.val.length) : null;
+    const counts=passLevels();
+    const skipped=blocked && inkLab?.active && !inkLab.levels ? new Uint8Array(field.val.length) : null;
     const gate=skipped ? i=>Boolean(skipped[i]=Number(blocked(i))) : blocked;
     if (stamping) {
       drawWholeSource(upperColumn,upperTop,draw,mode,corner,side,foldX,foldY,gate,counts);
@@ -3787,7 +3797,7 @@
     } else {
       draw(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, options, corner, gate, counts);
     }
-    if (inkLab?.active && !counts) inkLab.pass(field, {
+    if (inkLab?.active && !inkLab.levels) inkLab.pass(field, {
       depth,rows,skipped,upper:upperColumn,lower:lowerColumn,top:upperTop,bottom:lowerTop,side,corner,
       up:fromBottom || (options.triangleOnly && options.vertexRoute==="baseUp"),
       band:rowVertexRoute() ? r=>vertexRowBand(options.vertexRoute,depth,r) : null,
@@ -4421,7 +4431,7 @@
         if (a < 0 && b < 0) continue;
         const u = Number(a === 1), v = Number(b === 1);
         const bit = mode === "xnor" ? 1 ^ u ^ v : mode === "or" ? u | v : mode === "and" ? u & v : u ^ v;
-        val[target + x] = copyBit(-1, bit, inkLab?.levels ? ink : null, target+x);
+        val[target + x] = copyBit(-1, bit, field.relief ?? (inkLab?.levels ? ink : null), target+x);
       }
       parent = target;
     }
@@ -4580,7 +4590,7 @@
         middleRowMode:singleMiddleRow ? (options.middleRowMode==="solid" ? "solid" : "single") : "duplicate"};
       const draw = rowVertexRoute() ? drawRowVertices : from===3 ? drawUpwardPass : drawPass;
       draw(tile,d,d,d,options.buildMode,0,0,settings,from,motionGate(tile,dx),counts);
-    },corners,offsets,initialApexSeeds,fieldRowOrigin(),options.zeroPairEmpty,options.zeroNeedsOne || options.zeroFrontOne,options.zeroVoidEmpty,options.zeroPairOne,inkLab?.levels ? field.ink : null);
+    },corners,offsets,initialApexSeeds,fieldRowOrigin(),options.zeroPairEmpty,options.zeroNeedsOne || options.zeroFrontOne,options.zeroVoidEmpty,options.zeroPairOne,passLevels());
     column = pass.column;
     firstPaintedRow = Math.min(firstPaintedRow,pass.first);
     endPaintedRow = Math.max(endPaintedRow,pass.last);
@@ -4607,8 +4617,8 @@
         const draw = rowVertexRoute() ? drawRowVertices : drawPass;
         draw(pass, extent, extent, extent, options.buildMode, 0, 0,
           {singleMiddleRow:true, lowerPairXor:true, vertexRoute:rowVertexRoute() ? options.vertexRoute : "ordinary"},undefined,null,counts);
-      }, inkLab?.levels ? field.ink : null);
-      if (!frame && inkLab?.levels) inkLab.seedLevels(field);
+      }, passLevels());
+      if (!frame) seedPassLevels();
       frame++;
       return;
     }
@@ -4676,7 +4686,7 @@
 
   function advanceFractal() {
     if (frame === 0) {
-      MAYATNIK.cone(field, depth - 1, depth, null, undefined, null, undefined, options.buildMode,options.zeroPairEmpty,null,options.zeroVoidEmpty,options.zeroPairOne,inkLab?.levels ? field.ink : null);
+      MAYATNIK.cone(field, depth - 1, depth, null, undefined, null, undefined, options.buildMode,options.zeroPairEmpty,null,options.zeroVoidEmpty,options.zeroPairOne,passLevels());
       firstPaintedRow = 0;
       endPaintedRow = depth;
     } else {
@@ -4714,7 +4724,7 @@
         const incoming = rule === "xnor" ? 1 ^ x ^ y : rule === "or" ? x | y : rule === "and" ? x & y : x ^ y;
         const old=val[offset+col];
         val[offset+col]=incoming===0 && old===0 && (options.zeroPairEmpty || options.zeroPairOne)
-          ? addBit(old,incoming,rule) : copyBit(old,incoming,inkLab?.levels ? field.ink : null,offset+col);
+          ? addBit(old,incoming,rule) : copyBit(old,incoming,passLevels(),offset+col);
       }
     }
     firstPaintedRow = 0;
@@ -4748,7 +4758,7 @@
     const center = height - 1;
     const scratch = layout.scratch ??= MAYATNIK.field(2 * height - 1, height, "empty");
     const work = scratch.val;
-    const counts = inkLab?.levels ? new Uint32Array(work.length) : null;
+    const levels=passLevels(), counts = levels ? new Uint32Array(work.length) : null;
     for (let i = 0; i < positions.length; i += 2) {
       const y = positions[i + 1];
       if (!y) continue;
@@ -4764,7 +4774,7 @@
         const origin = (y + row) * W + x, sample = row * scratch.W + center;
         for (let cell = -row; cell <= row; cell += 2) {
           val[origin + cell] = work[sample + cell];
-          if (counts) field.ink[origin + cell] += counts[sample + cell];
+          if (counts) levels[origin + cell] += counts[sample + cell];
         }
       }
     }
@@ -4816,7 +4826,7 @@
         const radius = fractalGapRadius(height, step);
         const tip = top + radius;
         const apex = tip * W + center;
-        if (val[apex] < 0) val[apex] = copyBit(-1,1,inkLab?.levels ? field.ink : null,apex);
+        if (val[apex] < 0) val[apex] = copyBit(-1,1,passLevels(),apex);
         for (let distance = 1; distance <= radius; distance++) {
           const row = (tip - distance) * W, parent = row + W;
           const left = center - distance, right = center + distance;
@@ -4825,7 +4835,7 @@
             const bit = distance === 1 ? 1
               : (col > left && val[parent + col - 1] === 1) ^ (col < right && val[parent + col + 1] === 1);
             const index = row + col;
-            val[index] = addBit(val[index], bit, mode,null,index,inkLab?.levels ? field.ink : null);
+            val[index] = addBit(val[index], bit, mode,null,index,passLevels());
           }
         }
       }
@@ -4890,6 +4900,10 @@
     copyCenteredField(val, W, H, expanded);
     copyZeroAges(field.phaseZeroAge,W,H,expanded);
     if (inkLab?.active) inkLab.restore(expanded,field,W,H,copyCenteredField);
+    if (field.relief) {
+      expanded.relief=new Uint32Array(expanded.val.length);
+      copyCenteredField(field.relief,W,H,{W:columns,H:rows,val:expanded.relief});
+    }
     expanded.voidLevels = centeredVoidLevels(field.voidLevels, W, H, expanded);
     const x = (columns - W) / 2, y = extendDown ? 0 : (rows - H) / 2;
     areaFillPainter?.inherit(field, expanded);
@@ -9731,7 +9745,7 @@
       const start = row * side;
       val.set(bits.subarray(start, start + side), (top + row) * W + left);
     }
-    if (inkLab?.levels) inkLab.seedLevels(field);
+    seedPassLevels();
     firstPaintedRow = top;
     endPaintedRow = top + side;
   }
@@ -17978,6 +17992,61 @@
     }
   }
 
+
+  // Reuse the exporter's isolated run. Only this copy advances during playback in 3D.
+  function reliefReplay() {
+    const start=frame, live=field, job={};
+    const routes=manualTurns.slice(), loop=handLoop && {...handLoop};
+    function run(action) {
+      const original=manualTurns, program=handLoop, collecting=collectingWaveSource;
+      try {
+        collectingWaveSource=true;manualTurns=routes;handLoop=loop;
+        return withGifRun(job,action);
+      } finally { manualTurns=original;handLoop=program;collectingWaveSource=collecting; }
+    }
+    function restart() {
+      job.run={...runState(),field:MAYATNIK.field(live.W,live.H,"empty"),
+        routeChanges:new Map(routeChanges),verticalRouteChanges:new Map(verticalRouteChanges),
+        reversalChanges:new Map(reversalChanges),bounceChanges:new Map(bounceChanges),
+        insideBounceChanges:new Map(insideBounceChanges)};
+      run(()=>{
+        if (!inkLab?.levels) field.relief=new Uint32Array(field.val.length);
+        initializeRun();
+      });
+    }
+    if (inkLab?.levels && live.ink && options.foldHold<0) job.run=structuredClone(runState());
+    else restart();
+    return {
+      get frame(){return job.run.frame},
+      seek(target,budget){
+        if (target<job.run.frame) restart();
+        if (target===job.run.frame) return target;
+        return run(()=>{
+          const until=performance.now()+budget;
+          do {
+            if (handLoop) extendHandLoop();
+            if (hasFieldAxisA && frame%2===0) fieldAxisAOffset=measureFieldAxisAOffset();
+            advancePass(false);
+            sequenceSearch?.replayErasure(field,frame);
+          } while (frame<target && performance.now()<until);
+          return frame;
+        });
+      },
+      read(fold) {
+        return run(()=>{
+          // A restored frame may include manually edited bits. Keep the exact live grid.
+          if (frame===start && field.W===live.W && field.H===live.H) {
+            field.val.set(live.val);
+            if (inkLab?.levels && live.ink) field.ink.set(live.ink);
+          }
+          const projection=fold && foldedBottom();
+          const f=projection?.view ?? field;
+          return {W:f.W,H:f.H,val:f.val,ink:f.relief ?? f.ink,paint:f.ink,baseRows:rhombRows(),filled:projection?.filled ?? 0,rest:projection?.rest ?? 0};
+        });
+      }
+    };
+  }
+
   function prepareGifRun(job, first) {
     const live = runState();
     const wholeCycle = first === null;
@@ -23964,6 +24033,26 @@
       }
     }
     moveZoomToView(byId("romb-field-view-group"));
+    if (draftTwo && mainTab && !scenePlayer && window.RhombRelief) {
+      const open3D=byId("romb-3d");
+      open3D.hidden=false;
+      open3D.addEventListener("click",()=>{
+        if (!field || fieldResize || recording || liveRecorder?.active || fieldWave?.computing) {
+          showShareStatus("Дождитесь окончания расчёта или записи.");
+          return;
+        }
+        const wave=fieldWave?.values ? fieldWave : null;
+        if (wave) wave.pause();
+        pauseForPicker();
+        try {
+          window.RhombRelief.open(open3D,{
+            n:Number(size.value), at:wave?.transportFrame ?? frame, limit:Number(frameSlider.max),
+            fold:!wave && options.foldMode!=="off" && foldAvailable(), wave,
+            inkLab, replay:reliefReplay, close:()=>{syncTransport();redraw()}
+          });
+        } catch (error) { showShareStatus("3D · "+error.message); }
+      });
+    }
     mountSelectPickers(root);
     byId("romb-paint-group").append(byId("romb-area-fill-controls"), byId("romb-adjacent-fill-controls"));
     if (!variantPane) mountCoinControls();

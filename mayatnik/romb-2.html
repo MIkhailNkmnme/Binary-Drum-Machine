@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.714</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.715</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -69,7 +69,7 @@
   <script defer src="mayatnik-animatrix-excel-shapes.js?v=976"></script>
   <script defer src="mayatnik-animatrix-core.js?v=1036"></script>
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
-  <script defer src="mayatnik-rhomb-animatrix.js?v=022"></script>
+  <script defer src="mayatnik-rhomb-animatrix.js?v=023"></script>
   <script defer src="mayatnik-rhomb-wave-copies.js?v=001"></script>
   <script defer src="mayatnik-rhomb-free-phases.js?v=710"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
@@ -101,13 +101,18 @@
   <link rel="stylesheet" href="rhomb-phase-history.css?v=706">
   <script defer src="rhomb-phase-fit.js?v=706"></script>
   <script defer src="rhomb-phase-history.js?v=706"></script>
-  <script defer src="rhomb-bottom-fold.js?v=714"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=714"></script>
+  <script defer src="rhomb-bottom-fold.js?v=715"></script>
+  <script defer src="rhomb-3d.js?v=715"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=715"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
       font-style:normal; font-weight:400; font-display:swap;
     }
+    #romb-relief {position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;margin:0;background:#080f18;overflow:hidden}
+    #romb-relief::backdrop {background:#080f18}
+    #romb-relief iframe {display:block;width:100%;height:100%;border:0}
+    #romb-relief>button {position:absolute;top:14px;right:12px;color:white;--gz-h:32px;--gz-n:10px;--gz-bg:#101d28;--c:#9df4e5}
     html.romb-draft-two { --romb-font:"Zerk Teletype",monospace; font-synthesis:none; }
     html.romb-draft-two body, html.romb-draft-two body *,
     html.romb-draft-two body *::before, html.romb-draft-two body *::after {
@@ -3672,7 +3677,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.714</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.715</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -4275,6 +4280,9 @@
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
         <div class="romb-group-title" data-icon="◇">Вид</div>
+        <button type="button" class="gz-hx" id="romb-3d" aria-haspopup="dialog" aria-expanded="false" aria-label="3D · Открыть текущее построение в объёме" title="3D · Открыть текущее построение с этого кадра" hidden>
+          <span class="gz-ic" aria-hidden="true">◇</span><span class="gz-nm">3D</span>
+        </button>
         <div class="gz-hx gz-pair gz-split romb-step-pair romb-parity" role="group" aria-label="Показ чётных и нечётных строк поля">
           <button type="button" class="gz-half gz-h0" data-romb-row-visibility="even" aria-pressed="true" aria-controls="romb-field"
             aria-label="Показывать чётные строки" title="Включить или скрыть чётные строки, считая первую строку номером 1"><span class="gz-nm">Чёт</span></button>

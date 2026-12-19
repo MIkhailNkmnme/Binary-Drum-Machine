@@ -35,6 +35,11 @@ dl{padding:0;margin:0;line-height:1}dd{font:500 18px var(--mono);margin:4px 0 14
 .swatch.one{background:var(--mint)}
 #calculating{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 20px;font:13px var(--mono);background:#0a1524ed;border:1px solid var(--edge);color:var(--mint);pointer-events:none;white-space:nowrap}
 #hint{position:absolute;pointer-events:none;background:#0b1823ec;border:1px solid #58818c;padding:8px 13px;white-space:pre;font:12px/1.6 var(--mono);color:#d5fff8;box-shadow:0 5px 15px #0006}
+#facets{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#facets polygon{fill:currentColor;fill-opacity:.065}#facets text{fill:currentColor;text-anchor:middle;dominant-baseline:middle;font:13px var(--mono)}
+#canvas{position:relative}
+#placement{margin-top:7px;pointer-events:auto;flex-wrap:wrap}
+#placement button{--gz-h:28px;font-size:12px;padding:0 12px}
 #phase{margin-top:12px;pointer-events:auto;flex-wrap:wrap}
 [hidden]{display:none!important}footer{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;border-top:1px solid var(--edge);padding-bottom:max(14px,env(safe-area-inset-bottom))}
 .row{gap:16px}.row>input[type=range]{flex:1;width:0;min-width:25px}
@@ -65,7 +70,7 @@ nav .gz-hx{padding:0 7px;font-size:12px}
 #guide,.camera,#download,.frame-box>span{display:none}
 footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 #frame{width:41px;font-size:13px}#play{min-width:47px;padding:0 9px}#speed{padding:0 2px;font-size:11px}
-#phase .gz-hx,.tools .gz-hx{padding:0 10px;font-size:11px}
+#placement .gz-hx,#phase .gz-hx,.tools .gz-hx{padding:0 10px;font-size:11px}
 .info{left:13px}.meta{right:13px}#mode-title{font-size:17px}.legend{bottom:8px;left:13px;font-size:10px}
 .small,dt{font-size:9px}dd{font-size:13px;margin:3px 0 7px}#dims{font-size:10px}#lift{width:21vw}.tools label{font-size:11px;gap:6px}
 .tools a{display:none}.row{flex-wrap:nowrap}.tools .group,.row .group{flex-shrink:0}#phase .gz-hx{padding:0 10px;font-size:10px}
@@ -75,6 +80,34 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 @media(max-height:510px) and (max-width:670px){nav{flex:1}nav .gz-hx{font-size:10px;padding:0 6px}}
 @media(max-height:510px) and (min-width:555px){nav{display:flex;justify-content:center}nav button{flex:none}}
 @media(max-width:345px){#speed{width:50px}.row .icon{width:27px}#play{font-size:11px}}
+#direction{min-width:122px}
+#back{--c:var(--mint);color:var(--mint)}
+#frame{width:var(--frame-width,56px)}
+#calculating{max-width:90%;white-space:normal}
+@media(max-width:1230px){#guide{display:none}}
+@media(max-width:780px){
+ .tools{flex-wrap:wrap;gap:5px}
+ #direction{min-width:0;padding:0 10px;font-size:11px}
+ #frame{width:var(--compact-frame,41px)}
+ #back{font-size:11px;padding:0 10px}
+}
+@media(max-width:480px){
+ .tools label{flex:1}
+ .tools .group{width:100%;justify-content:center}
+ .tools .group button{flex:1}
+ #lift{flex:1;max-width:100%;width:60px}
+ #direction{width:103px}
+}
+@media(max-height:510px){#direction{min-width:0;padding:0 10px}}
+@media(max-height:510px) and (max-width:790px){
+ nav{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+ nav button{grid-column:span 2}
+ nav button:nth-child(-n+2){grid-column:span 3}
+ #back{padding:0 9px;font-size:11px}
+ .tools label{flex:1}#lift{width:65px}
+}
+@media(max-width:485px){.brand svg{display:none}.brand{gap:2px}h1{font-size:14px}.icon{width:30px}}
+@media(max-width:713px){nav.live button{grid-column:span 3}}
 </style>
 </head>
 <body>
@@ -86,16 +119,27 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" data-mode="fold" title="Сложить низ в четыре угла"><span>Углы и XOR</span></button>
 <button class="gz-hx" data-mode="bi" title="Четыре ромба на гранях двух пирамид"><span>Бирамида</span></button>
 <button class="gz-hx" data-mode="tips" title="Четыре фазы с общей верхней вершиной"><span>Вершина</span></button>
-<button class="gz-hx" data-mode="tetra" title="Четыре фазы на вершинах тетраэдра"><span>Тетраэдр</span></button>
+<button class="gz-hx" data-mode="tetra" title="Четыре фазы на гранях тетраэдра"><span>Тетраэдр</span></button>
 </nav>
-<div class="group"><button class="gz-hx icon" id="spin" aria-label="Автовращение" title="Автовращение"><span>⟳</span></button>
+<div class="group"><button class="gz-hx" id="back" title="Вернуться в Ромб‑2 · Esc" aria-label="Вернуться в Ромб‑2" hidden><span>← Ромб‑2</span></button>
+<button class="gz-hx icon" id="spin" aria-label="Автовращение" title="Автовращение"><span>⟳</span></button>
 <button class="gz-hx icon" id="reset" aria-label="Вернуть исходный ракурс" title="Вернуть ракурс и масштаб"><span>⌖</span></button>
 <button class="gz-hx icon" id="help" aria-label="Как читать рельеф" title="О расчёте и управлении"><span>?</span></button></div>
 </header>
 <div id="space">
+<svg id="facets" preserveAspectRatio="none" aria-hidden="true" hidden>
+<g color="#8be7d4"><polygon/><text>I</text></g>
+<g color="#91bffa"><polygon/><text>II</text></g>
+<g color="#e4b880"><polygon/><text>III</text></g>
+<g color="#dfaae8"><polygon/><text>IV</text></g>
+</svg>
 <canvas id="canvas" aria-label="Трёхмерный Маятник. Перетащите для поворота, колесо меняет масштаб" tabindex="0"></canvas>
-<div class="info"><div class="small">N 128　/　Уровни 1</div><h2 id="mode-title">Углы и XOR</h2><div id="dims"></div>
-<div class="group" id="phase" hidden><button class="gz-hx" data-layer="all" title="Все клетки исходного поля по чётности X и Y"><span>Все биты</span></button><button class="gz-hx" data-layer="xor" title="Четыре фазы XOR"><span>XOR</span></button><button class="gz-hx" data-layer="centres" title="Четыре фазы центров"><span>V · Центры</span></button></div></div>
+<div class="info"><div id="size" class="small">N 128　/　Уровни 1</div><h2 id="mode-title">Углы и XOR</h2><div id="dims"></div>
+<div class="group" id="phase" hidden><button class="gz-hx" data-layer="all" title="Все клетки исходного поля по чётности X и Y"><span>Все биты</span></button><button class="gz-hx" data-layer="xor" title="Четыре фазы XOR"><span>XOR</span></button><button class="gz-hx" data-layer="centres" title="Четыре фазы центров"><span>V · Центры</span></button></div>
+<div class="group" id="placement" role="group" aria-label="Расположение фаз тетраэдра" hidden>
+<button class="gz-hx" data-placement="faces" title="По одной фазе на каждой грани"><span>Грани</span></button>
+<button class="gz-hx" data-placement="vertices" title="Четыре площадки у вершин"><span>Вершины</span></button>
+</div></div>
 <dl class="meta"><dt>Единицы</dt><dd id="tally">—</dd><dt>Нули</dt><dd id="zeros">—</dd><dt>Макс. высота</dt><dd id="peak">—</dd></dl>
 <div class="legend"><i class="swatch one"></i>1 · цвет уровня　<i class="swatch"></i>0 · серый</div>
 <div class="camera" id="camera"></div><div id="hint" hidden></div><div id="calculating" hidden>Расчёт кадра</div>
@@ -109,19 +153,22 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <div class="frame-box"><input type="number" min="1" max="812" id="frame" value="812" aria-label="Кадр"><span>/ 812</span></div>
 <select id="speed" aria-label="Скорость в кадрах за секунду"><option value="1">1 к/с</option><option value="2">2 к/с</option><option value="4">4 к/с</option><option value="8" selected>8 к/с</option><option value="16">16 к/с</option></select></div>
 <div class="tools">
+<button class="gz-hx" id="direction" title="Направление высоты" aria-label="Направление высоты"><span>↑ Вверх</span></button>
 <label>Высота <input type="range" id="lift" min="0" max="200" value="100"><output id="lift-value">100%</output></label>
 <div class="group"><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
 <span id="guide">Поворот мышью · Колесо для масштаба · Щелчок по клетке</span>
 <a href="3d.html" download="Маятник-3D.html" id="download">Скачать HTML</a>
-<a href="https://1001100.online/issledovanie/pendulum-812/#fold-film">К фильму ↗</a>
+<a id="film" href="https://1001100.online/issledovanie/pendulum-812/#fold-film">К фильму ↗</a>
 </div>
 </footer>
 </main>
 <dialog id="manual">
 <h2>Как читать рельеф</h2>
 <p><strong>Один столбик — одна клетка.</strong> С каждым приходом единицы высота растёт на один уровень. В паре 1 ⊕ 1 результат равен нулю. Ноль показан серым и сохраняет накопленную высоту. Пустота остаётся прозрачной. В нижней достройке бит переписывается на каждом шаге.</p>
-<p><strong>Углы и XOR.</strong> Значения с нижнего треугольника переходят вместе с цветом и высотой в свободные углы. Лишние клетки идут рядами под прямоугольником. Обратная связь выключена.</p>
-<p><strong>Четыре фазы исходника.</strong> «Все биты» распределяет каждую клетку по чётности X и Y. «Центры V» берут только центры диагональной сетки. В обоих случаях высота переносится из исходника. В XOR берутся четыре соседа каждой клетки, высота растёт при каждом изменении их общей чётности. Бирамида складывает фазы по диагонали, общая вершина сводит их концами, тетраэдр разводит по четырём вершинам.</p>
+<p><strong>Направление высоты.</strong> Кнопка возле ползунка меняет три режима по кругу. «Вверх» поднимает все столбики от плоскости поля. «По центру» делит высоту пополам и откладывает её в обе стороны. «0 вниз» направляет единицы вверх, а нули вниз. Положение столбика не меняет счётчик.</p>
+<p id="fold-help"><strong>Углы и XOR.</strong> Значения с нижнего треугольника переходят вместе с цветом и высотой в свободные углы. Лишние клетки идут рядами под прямоугольником. Обратная связь выключена.</p>
+<p><strong>Четыре фазы исходника.</strong> «Все биты» распределяет каждую клетку по чётности X и Y. <span id="research-layers">«Центры V» берут только центры диагональной сетки. В обоих случаях высота переносится из исходника. В XOR берутся четыре соседа каждой клетки, высота растёт при каждом изменении их общей чётности.</span> Бирамида складывает фазы по диагонали, общая вершина сводит их концами.</p>
+<p><strong>Тетраэдр.</strong> На каждой треугольной грани лежит своя фаза. Верх столбика направлен наружу, низ внутрь. Поверните тетраэдр, чтобы увидеть нижнюю грань IV. Кнопка «Вершины» возвращает четыре горизонтальные площадки.</p>
 <p>Перетаскивайте для поворота. Масштаб меняется колесом или двумя пальцами. Щёлкните по клетке, чтобы увидеть её уровень. Пробел управляет пуском, ← и → меняют кадр. Кнопка ⌖ возвращает начальный вид.</p>
 <form method="dialog"><button class="gz-hx"><span>Закрыть</span></button></form>
 </dialog>

@@ -48,7 +48,7 @@
     const capture=hold>=0 && at===hold && !pin;
     if(hold<0)p.pin=null;
     const axes=[];
-    for(const key of ['ink','phaseZeroAge','voidLevels']){
+    for(const key of ['ink','relief','phaseZeroAge','voidLevels']){
       const a=field[key];
       if(!a || a.length!==val.length)continue;
       let b=p.buffers[key];
