@@ -19144,8 +19144,7 @@
     const lowerTop = clamp(Math.min(field.bottom, physical.bottom, playEnd - 140), top, lowerEnd);
     const diameter = Math.max(0, Math.min(192 + (playEnd - lowerEnd), playEnd - lowerTop,
       2 * (axis - left), 2 * (right - axis)));
-    // Keep the artwork beside the transport. The hit area can reach the frame
-    // even when the space below the main field is taller than the artwork.
+    // The hit area and shade share the full gap. Keep the glyph level with both arrows.
     // A short gap under phases used to leave just the tip between the step zones.
     // Reserve the width of the transport button all the way to the lowest phase.
     const phases = sideWorkspace && fieldActions.parentElement === phaseActionViewport;
@@ -19174,7 +19173,7 @@
         : Math.min(168, width * .75, height * .8));
       let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
       if (!side) {
-        style += `;--romb-play-center:${playCenter-y}px;--romb-play-diameter:${diameter}px;--romb-play-cap:${cap}px`;
+        style += `;--romb-play-center:${playCenter-y}px;--romb-play-cap:${cap}px`;
       } else {
         // Phase drags can pan through an action zone. Only the separate sides editor needs narrow strips.
         const back = side === "back", outer = back ? 0 : width, mid = axis - x;
