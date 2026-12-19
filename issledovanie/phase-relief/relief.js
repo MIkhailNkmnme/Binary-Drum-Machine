@@ -3,10 +3,12 @@ const root=document.getElementById("z-four-views"),sel=q=>root.querySelector(q),
 const frames=phaseReliefFrames;
 const can=sel('canvas'),ctx=can.getContext("2d",{alpha:false}),num=x=>x.toLocaleString("ru-RU"),names=['I','II','III','IV'];
 const forms={original:'Исходник',bi:'Бирамида',tips:'Общая вершина',tetra:'Тетраэдр'};
-const directions={up:'все вверх',center:'поровну в обе стороны',split:'единицы вверх, нули вниз'};
+const directions={up:'все вверх',down:'все вниз',center:'поровну в обе стороны',split:'единицы вверх, нули вниз'};
 // Нижняя граница в долях высоты. Верхняя всегда на одну полную высоту выше.
 function baseFraction(bit){
- return st.direction==='center' ? -.5 : st.direction==='split' && bit===0 ? -1 : 0;
+ if(st.direction==='center')return -.5;
+ if(st.direction==='down'||(st.direction==='split'&&bit===0))return -1;
+ return 0;
 }
 function interval(cell){
  const low=baseFraction(cell.bit)*cell.h;
@@ -200,7 +202,7 @@ function render(){
  for(let i=0;i<Q.length;i+=3){Q[i]=Q[i]*k+dx;Q[i+1]=Q[i+1]*k+dy}
  for(let i=0;i<F.length;i+=5){
    const A=3*F[i],B=3*F[i+1],C=3*F[i+2],col=F[i+3],id=F[i+4];
-   // В двусторонних режимах оставляем рёбра, чтобы видеть столбики под гранью.
+   // Если столбики уходят под грань, оставляем только её рёбра.
    if(id<0 && st.direction!=='up')continue;
    let ax=Q[A],ay=Q[A+1],az=Q[A+2],bx=Q[B],by=Q[B+1],bz=Q[B+2],cx=Q[C],cy=Q[C+1],cz=Q[C+2];
    const ux=bx-ax,uy=by-ay,vx=cx-ax,vy=cy-ay;
