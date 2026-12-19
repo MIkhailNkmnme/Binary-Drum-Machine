@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="630" viewBox="-330 -305 660 630">
+<defs>
+ <radialGradient id="bg"><stop stop-color="#162f3e"/><stop offset="1" stop-color="#070f19"/></radialGradient>
+ <linearGradient id="a" x2="0.25" y2="1"><stop stop-color="#a0ffef"/><stop offset="1" stop-color="#54d3c5"/></linearGradient>
+ <linearGradient id="b" x2="0.8" y2="1"><stop stop-color="#59c7c1"/><stop offset="1" stop-color="#238b96"/></linearGradient>
+ <linearGradient id="c" x2="0.4" y2="1"><stop stop-color="#319da9"/><stop offset="1" stop-color="#195569"/></linearGradient>
+ <linearGradient id="d" x2="0.3" y2="1"><stop stop-color="#fffbd4"/><stop offset="1" stop-color="#ffeb94"/></linearGradient>
+ <linearGradient id="e" x2="0.7" y2="1"><stop stop-color="#ffe585"/><stop offset="1" stop-color="#eba83d"/></linearGradient>
+ <linearGradient id="f" x2="0.2" y2="1"><stop stop-color="#efb447"/><stop offset="1" stop-color="#bb6f24"/></linearGradient>
+ <g id="lower">
+  <path fill="url(#a)" d="M0 0 -100 -60 0 -120 100 -60Z"/>
+  <path fill="url(#b)" d="M0 0 -100 -60 -100 60 0 120Z"/>
+  <path fill="url(#c)" d="M0 0 100 -60 100 60 0 120Z"/>
+ </g>
+</defs>
+<rect x="-330" y="-305" width="660" height="630" fill="url(#bg)"/>
+<g transform="scale(1.0392304845413263 1)" stroke="#081722" stroke-width="3" stroke-linejoin="round">
+ <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#lower" x="-100" y="-60"/>
+ <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#lower" x="100" y="-60"/>
+ <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#lower" x="0" y="120"/>
+ <path fill="url(#d)" d="M0 0 -100 -60 0 -120 100 -60Z"/>
+ <path fill="url(#e)" d="M0 0 -100 -60 -100 60 0 120Z"/>
+ <path fill="url(#f)" d="M0 0 100 -60 100 60 0 120Z"/>
+</g>
+</svg>

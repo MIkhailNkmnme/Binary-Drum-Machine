@@ -29,7 +29,7 @@ let mode=live?(live.fold?'fold':'field'):Object.hasOwn(forms,prefs.mode)?prefs.m
   zero=prefs.zero!=='0',loop=extended?standalone&&prefs.loop==='1':prefs.loop!=='0',playing=false,spin=false,zoom=1,yaw,tilt,
   lift=num(prefs.lift,100,0,Number.MAX_SAFE_INTEGER),target=live?live.at:Math.round(num(prefs.frame,last,first,standalone&&source!=='rows'?MayatnikEdgeFlow.MAX_FRAME:last)),scene=null;
 const pattern=()=>mode==='sierpinski';
-let growth=null,priorZero;
+let growth=null,priorZero,flatCubes=prefs.flatCubes==='1';
 const growingFaces=()=>pattern()&&!!growth;
 if(inline){
  mode=Object.hasOwn(forms,prefs.mode)&&prefs.mode!=='fold'?prefs.mode:'sierpinski';
@@ -43,6 +43,7 @@ if(!live&&source!=='original'){
 }
 let placement=prefs.placement==='vertices'?'vertices':'faces';
 let panX=0,panY=0,transparency=num(prefs.transparency??preferences('rows').transparency,35,0,100);
+let cubeTransparency=num(prefs.cubeTransparency,0,0,100);
 const directions=[
  ['up','↑ Вверх','Все столбики вверх'],
  ['center','↕ По центру','Поровну вверх и вниз от плоскости поля'],
@@ -103,6 +104,14 @@ if(inline){
  $('growth').onclick=()=>setGrowth(!growth);
  $('row-count').onchange=()=>setGrowth(true);
  $('seed').onclick=()=>bridge.growth(growth.rows.length);
+ $('flat-cubes').onclick=()=>{
+   flatCubes=!flatCubes;
+   spin=false;resetCamera();sync();store();cameraChange();
+ };
+ $('cube-top').onclick=()=>{
+   spin=false;panX=panY=yaw=0;tilt=Math.PI/2;zoom=1;
+   sync();cameraChange();
+ };
  document.querySelector('.tools').append($('pan'));
 }
 if(standalone){
@@ -146,6 +155,11 @@ let scaleY,lines=[],extent,place,peak=0,topLevel=0,bottomLevel=0,axis=1,spanX=1,
 function store(){
  const v={mode,layer,placement,frame:target,zero:zero?'1':'0',loop:loop?'1':'0',lift,speed:$('speed').value,direction:directions[direction][0]};
  if(inline||source==='rows')v.transparency=transparency;
+ if(inline){
+   v.flatCubes=flatCubes?'1':'0';
+   v.cubeTransparency=cubeTransparency;
+   if(growth)v.zero=priorZero?'1':'0';
+ }
  try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
  if(!bridge&&location.protocol!=='file:'){
    const url=new URL(location.href);
@@ -158,6 +172,7 @@ function resetCamera(){
  yaw={field:-.45,fold:-.35,bi:.44,tips:-.43,tetra:placement==='faces' ? Math.PI/3 : .29,sierpinski:.72}[mode];
  tilt={field:.87,fold:.97,bi:.33,tips:.58,tetra:placement==='faces' ? -Math.asin(1/3) : .35,sierpinski:.48}[mode];zoom=1;
  if(!live&&source!=='original'&&mode==='field'){yaw=0;tilt=1.32}
+ if(growingFaces()){yaw=flatCubes ? .24 : 0;tilt=flatCubes ? .72 : Math.PI/2}
  redraw=true;
 }
 const indices=['I','II','III','IV'];
@@ -493,13 +508,12 @@ function setGrowth(active){
    if(!Number.isInteger(rows)||rows<4||rows>256){
      field.value=growth?growth.n+1:64;return;
    }
-   if(!growth){priorZero=zero;zero=true}
+   const entering=!growth;
+   if(entering){priorZero=zero;zero=true}
    growth=tetraRows(rows);
-   for(const row of growth.rows)for(const cell of row){
-     cell.point=[0,1,2].map(axis=>cell.weights.reduce((s,w,i)=>s+w*vertices[i][axis],0)/growth.n);
-   }
+   if(entering){spin=false;resetCamera()}
  }else{
-   growth=null;zero=priorZero;
+   growth=null;zero=priorZero;spin=false;resetCamera();
  }
  bridge.growth(growth?.rows.length??0);
  scene=null;pendingPick=null;sync();schedule();
@@ -507,7 +521,7 @@ function setGrowth(active){
 function update(){
  if(growingFaces()){
    scene=growth;
-   faceMaps=triangleFaces;extent=.64;scaleY=0;
+   faceMaps=[];scaleY=0;
    const count=growth.n+1;
    const part=target<=count?'Грани I–III · '+target+' / '+count:'Основание · '+(target-count)+' / '+(growth.rows.length-count);
    $('dims').textContent=part+' · Кадр '+target+' / '+growth.rows.length;
@@ -687,54 +701,92 @@ function drawLiveFaces(project,z,w,h,cw,ch){
  ctx.putImageData(faceImage,0,0);
  if(pendingPick)describe(hit,face);
 }
-function drawGrowth(project,z,w,h,cw,ch,k){
+// Unit cubes. In the corner-down lattice each of B,C,D is one step
+// through a different lower face. All three have height component −1/√3.
+const t2=1/Math.sqrt(2),t3=1/Math.sqrt(3),t6=1/Math.sqrt(6);
+const cornerAxes=[[-t2,-t3,-t6],[t2,-t3,-t6],[0,-t3,2*t6]];
+const horizontalAxes=[[-t2,0,-t2],[t2,0,-t2],[0,-1,0]];
+function cubeNormal(i){
+ const [b,c,d]=flatCubes?horizontalAxes:cornerAxes;
+ // The side opposite D in the horizontal layout has local equation z=x+y.
+ return [flatCubes?unit(sub(plus(b,c),d)):mul(d,-1),mul(b,-1),mul(c,-1),[0,-1,0]][i];
+}
+function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  const surface=$('live-faces'),ctx=surface.getContext('2d');
  if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
- ctx.setTransform(w/cw,0,0,h/ch,0,0);
- ctx.clearRect(0,0,cw,ch);
- const alpha=1-transparency/100,step=k*cw/w/growth.n;
- const faces=triangleFaces.map(({normal,points},i)=>({
-   i,facing:dot(normal,z),xy:points.map(project),missing:faceOrder[i][3],
-   color:facetNodes[i].getAttribute('color'),groups:[[],[],[],[]]
- })).sort((a,b)=>b.facing-a.facing);
- // Each seam node is rendered once, on the most visible incident face.
- for(let r=0;r<target;r++)for(const cell of growth.rows[r]){
+ ctx.setTransform(1,0,0,1,0,0);
+ ctx.clearRect(0,0,w,h);
+ const axes=flatCubes?horizontalAxes:cornerAxes;
+ const screen=axes.map(axis=>[dot(axis,r),-dot(axis,u),dot(axis,z)]);
+ const [B,C,D]=screen;
+ // Fit the current hull, including the complete footprint of the unit cube.
+ // Once the bottom ring is reached, the hull stays put.
+ const end=Math.min(growth.n,target-1);
+ function bounds(i){
+   const dz=flatCubes?D[i]:0;
+   const corners=[0,end*(B[i]+dz),end*(C[i]+dz),end*D[i]];
+   const half=(Math.abs(B[i])+Math.abs(C[i])+Math.abs(D[i]))/2;
+   const lo=Math.min(...corners)-half,hi=Math.max(...corners)+half;
+   return [(lo+hi)/2,hi-lo];
+ }
+ const [mx,dx]=bounds(0),[my,dy]=bounds(1);
+ const area=Math.max(1,ch-above-below);
+ const size=.87*zoom*Math.min(cw/dx,area/dy);
+ const ox=cw/2+panX-mx*size,oy=above+area/2+panY-my*size;
+ // Project the three camera-facing squares once for every cube in the frame.
+ const faces=[];
+ for(let i=0;i<3;i++){
+   const axis=screen[i],sign=Math.sign(axis[2]);
+   if(Math.abs(axis[2])<1e-12)continue;
+   const a=screen[(i+1)%3],b=screen[(i+2)%3],path=new Path2D();
+   for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+     path.lineTo(size*(sign*axis[0]+x*a[0]+y*b[0])/2,size*(sign*axis[1]+x*a[1]+y*b[1])/2);
+   }
+   path.closePath();
+   const normal=mul(axes[i],sign);
+   faces.push({path,light:normal[1]-.64*normal[0]-.83*normal[2]});
+ }
+ faces.sort((a,b)=>b.light-a.light);
+ const palettes=[
+   ['#fff2ac','#f7c45d','#ca832b'], // seed
+   ['#96f6e6','#43b8b1','#237784'], // one
+   ['#678198','#43596f','#2b4054'], // zero
+   ['#b9f9ff','#6ec5ea','#367ead'], // new one
+   ['#afc0cf','#778ba0','#52677e']  // new zero
+ ];
+ const cubes=[];
+ for(let row=0;row<target;row++)for(const cell of growth.rows[row]){
    if(!cell.bit&&!zero)continue;
-   const side=faces.find(f=>cell.weights[f.missing]===0);
-   side.groups[cell.bit+(r===target-1?2:0)].push(cell);
+   const [,b,c,d]=cell.weights,k=flatCubes?b+c+d:d;
+   const x=ox+size*(B[0]*b+C[0]*c+D[0]*k),y=oy+size*(B[1]*b+C[1]*c+D[1]*k);
+   if(x<-size||x>cw+size||y<-size||y>ch+size)continue;
+   const shade=row===0?0:(cell.bit?1:2)+(row>1&&row===target-1?2:0);
+   cubes.push({cell,x,y,depth:B[2]*b+C[2]*c+D[2]*k,shade,row});
  }
+ // For non-overlapping cubes on this orthonormal lattice a shared view
+ // ray crosses cubes in increasing order of their centre depths.
+ cubes.sort((a,b)=>a.depth-b.depth);
+ const alpha=1-cubeTransparency/100;
+ ctx.globalAlpha=alpha;
+ ctx.lineJoin='round';ctx.strokeStyle='#081722';
+ ctx.lineWidth=Math.min(2.5,size*.035);
  let hit=null;
- for(const {i,xy,color,facing,groups} of faces.reverse()){
-   const g=facetNodes[i];
-   g.style.display='none';
-   ctx.beginPath();
-   xy.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));
-   ctx.closePath();
-   ctx.globalAlpha=alpha;ctx.fillStyle='#102333';ctx.fill();
-   ctx.globalAlpha=facing>0?.68:.26;ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();
-   ctx.globalAlpha=alpha;
-   groups.forEach((cells,group)=>{
-     const size=Math.max(.65,step*(group>=2?.44:.34));
-     ctx.fillStyle=['#526275',color,'#9eafbf','#fff5a6'][group];
-     ctx.beginPath();
-     for(const cell of cells){
-       const [x,y]=project(cell.point);
-       if(x<-size||x>cw+size||y<-size||y>ch+size)continue;
-       ctx.moveTo(x+size,y);ctx.arc(x,y,size,0,Math.PI*2);
-       if(pendingPick&&alpha&&Math.hypot(x-pendingPick.left,y-pendingPick.top)<=Math.max(4,size))hit=cell;
-     }
-     ctx.fill();
-   });
- }
- if(target===1){
-   const [x,y]=project(vertices[0]);
-   ctx.fillStyle='#fff5a6';ctx.font='bold 16px monospace';
-   ctx.fillText('1',x+Math.max(7,step/2),y+5);
+ for(const cube of cubes){
+   const {x,y,shade}=cube;
+   ctx.setTransform(w/cw,0,0,h/ch,x*w/cw,y*h/ch);
+   for(let i=0;i<faces.length;i++){
+     const path=faces[i].path;
+     ctx.fillStyle=palettes[shade][i];ctx.fill(path);
+     if(size>3)ctx.stroke(path);
+     if(pendingPick&&alpha&&Math.abs(x-pendingPick.left)<=size&&Math.abs(y-pendingPick.top)<=size&&
+       ctx.isPointInPath(path,pendingPick.left*w/cw,pendingPick.top*h/ch))hit=cube;
+   }
  }
  ctx.globalAlpha=1;
+ ctx.setTransform(1,0,0,1,0,0);
  if(pendingPick&&hit){
    const tip=$('hint');
-   tip.textContent='A B C D · '+hit.weights.join(' ')+'\nБит '+hit.bit;
+   tip.textContent='A B C D · '+hit.cell.weights.join(' ')+'\nБит '+hit.cell.bit+' · Кадр '+(hit.row+1);
    tip.hidden=false;
    tip.style.left=clamp(pendingPick.left+10,3,cw-tip.offsetWidth-3)+'px';
    tip.style.top=clamp(pendingPick.top-48,3,ch-tip.offsetHeight-3)+'px';
@@ -748,8 +800,7 @@ function drawFaces({w,h,k,r,u,z,offset,shiftX},cw,ch){
  svg.setAttribute('viewBox','0 0 '+cw+' '+ch);
  const project=p=>[(w/2+shiftX+dot(p,r)*k)*cw/w,(h/2-(dot(p,u)-offset)*k)*ch/h];
  if(pattern()){
-   if(growingFaces())drawGrowth(project,z,w,h,cw,ch,k);
-   else if(inline)drawLiveFaces(project,z,w,h,cw,ch);
+   if(inline)drawLiveFaces(project,z,w,h,cw,ch);
    else drawPattern(project,z);
    return;
  }
@@ -782,6 +833,11 @@ function draw(){
  const legend=document.querySelector('.legend');
  const below=inline?6:mobile?ch-Math.min($('pan').offsetTop,legend.offsetHeight?legend.offsetTop:ch)+5:0;
  const pad=mobile?Math.min(ch-50,above+below):ch<355?10:60;
+ if(growingFaces()){
+   $('facets').setAttribute('hidden','');
+   drawGrowth({r,u,z,w,h,cw,ch,above,below});
+   redraw=false;pendingPick=null;return;
+ }
  let k=Math.min(w/(2.12*extent),(h-pad*q)/(2.05*extent));
  if(flat()){
    const w0=spanX,d=spanY;
@@ -796,6 +852,7 @@ function draw(){
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value))}
 function sync(){
  pressed('growth',growingFaces());
+ pressed('flat-cubes',flatCubes);
  $('row-settings').hidden=!growingFaces();
  document.documentElement.classList.toggle('low',growingFaces());
  for(const b of all('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
@@ -809,7 +866,8 @@ function sync(){
  document.querySelector('.legend').hidden=pattern();
  $('facets').classList.toggle('pattern',pattern());
  canvas.style.opacity=pattern()?'0':'';
- $('opacity').value=transparency;$('opacity-value').value=transparency+'%';
+ const opacity=growingFaces()?cubeTransparency:transparency;
+ $('opacity').value=opacity;$('opacity-value').value=opacity+'%';
  $('ones-label').textContent=pattern()?'1 на грани':'Единицы';
  $('zeros-label').textContent=pattern()?'0 на грани':'Нули';
  $('peak-label').textContent=pattern()?'Строки':'Макс. высота';
@@ -907,14 +965,15 @@ for(const b of all('[data-mode]'))b.onclick=()=>{
  mode=b.dataset.mode;resetCamera();scene=null;sync();store();schedule();
 };
 all('#look button:not(#growth)').forEach((button,i)=>button.onclick=()=>{
- const [x,y,z]=triangleFaces[i].normal;
+ const [x,y,z]=growingFaces()?cubeNormal(i):triangleFaces[i].normal;
  spin=false;panX=panY=0;
  yaw=Math.atan2(x,z);tilt=Math.asin(y);
  sync();cameraChange();
 });
 $('opacity').oninput=e=>{
- transparency=+e.target.value;
- $('opacity-value').value=transparency+'%';cameraChange();
+ if(growingFaces())cubeTransparency=+e.target.value;
+ else transparency=+e.target.value;
+ $('opacity-value').value=e.target.value+'%';cameraChange();
 };
 $('opacity').onchange=store;
 function pan(dx,dy){

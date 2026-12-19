@@ -176,7 +176,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 .on-field #facets use{display:none}
 .on-field #look{flex-wrap:wrap}
 .on-field #look #growth{width:auto;--face:var(--mint);font-size:12px;padding:0 11px}
-#row-settings{display:flex;justify-content:center;gap:8px;align-items:center;pointer-events:auto;font:12px var(--mono);margin-top:3px}
+#row-settings{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;align-items:center;pointer-events:auto;font:12px var(--mono);margin-top:3px}
 #row-settings input{width:58px;padding:3px;color:var(--mint);background:#101d28;border:1px solid #476773}
 .on-field #row-settings button{padding:0 10px;font:12px var(--mono)}
 .on-field.low #dims{display:block;font-size:11px}
@@ -260,6 +260,8 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <div id="row-settings" hidden>
 <label>Строк <input id="row-count" type="number" min="4" max="256" value="64" step="1" title="Строк на боковой грани, включая вершину и нижнее ребро"></label>
 <button class="gz-hx" id="seed" title="Вернуть один начальный бит и первый кадр"><span>↤ 1</span></button>
+<button class="gz-hx" id="flat-cubes" aria-pressed="false" title="Развернуть кубики гранью параллельно основанию. Нажмите ещё раз, чтобы вернуть угол вниз"><span>Грань вниз</span></button>
+<button class="gz-hx" id="cube-top" title="Смотреть строго сверху на кубики"><span>Сверху</span></button>
 </div></div>
 <dl class="meta"><dt id="ones-label">Единицы</dt><dd id="tally">—</dd><dt id="zeros-label">Нули</dt><dd id="zeros">—</dd><dt id="peak-label">Макс. высота</dt><dd id="peak">—</dd></dl>
 <div class="group" id="pan" role="group" aria-label="Сдвинуть весь вид в плоскости экрана">
