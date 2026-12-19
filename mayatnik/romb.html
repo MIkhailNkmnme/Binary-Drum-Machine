@@ -101,7 +101,7 @@
   <link rel="stylesheet" href="rhomb-phase-history.css?v=703">
   <script defer src="rhomb-phase-fit.js?v=703"></script>
   <script defer src="rhomb-phase-history.js?v=703"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=704"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=705"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1718,7 +1718,7 @@
         .romb-draft-controls[data-romb-draft-flow] > #romb-controls { margin-top:84px; }
     }
     #romb-phase-tabs[hidden],
-    #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-phase-tabs {display:none}
+    #rhomb-pendulum.romb-zen:not(.romb-zen-controls) :is(#romb-phase-tabs, #romb-free-phases .phase-desk) {display:none}
     #romb-phase-tabs > button {pointer-events:auto; touch-action:manipulation}
     #romb-phase-tabs > button[aria-pressed="false"]:enabled:not(:hover,:focus-visible,:active) {
       color:#607d8d;
