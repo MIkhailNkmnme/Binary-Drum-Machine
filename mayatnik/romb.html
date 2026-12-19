@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=673"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=695"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=696"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2063,11 +2063,16 @@
       font:700 calc(var(--tab-width) * .2)/1 monospace; padding-top:calc(var(--tab-width) * .045);
     }
     .romb-size-tab .romb-route-options {
-      --half:clamp(24px,7dvh,32px);
-      padding:0; margin:0; background:transparent; border:0; gap:3px; z-index:65;
-      overflow:auto; scrollbar-width:thin; pointer-events:none;
+      --half:33px; --peak:var(--half);
+      padding:0; margin:0; background:transparent; border:0; border-radius:0; gap:3px; z-index:65;
+      overflow:auto; scrollbar-width:none; pointer-events:none;
+      clip-path:polygon(0 var(--half),calc(var(--peak) - var(--half)) var(--half),var(--peak) 0,
+        calc(var(--peak) + var(--half)) var(--half),100% var(--half),100% 100%,0 100%);
     }
-    .romb-size-diamonds {display:grid; grid-template-columns:repeat(3,var(--half)); grid-template-rows:repeat(11,var(--half))}
+    .romb-size-tab .romb-route-options[data-start-right] {--peak:calc(2 * var(--half))}
+    .romb-size-diamonds {display:grid; grid-template-columns:repeat(3,var(--half)); grid-auto-rows:var(--half)}
+    .romb-size-tab [data-start-right] .romb-size-diamonds {direction:rtl}
+    .romb-size-tab .romb-size-diamond[hidden] {display:none}
     .romb-size-tab .romb-size-diamond {
       display:grid; place-items:center; position:relative; isolation:isolate; pointer-events:auto; cursor:pointer;
       border:0; padding:0; margin:0; min-width:0; color:#dfecf1; font:600 12px/1 monospace;
@@ -3580,7 +3585,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=429">Инструкция</a>
+      <a href="romb-instruction.html?v=430">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

@@ -14621,7 +14621,17 @@
         ? option.value.replace(".",",") : picker.dataset.fixedLabel || ((hubScene && select === size ? "Поле · " : "") + label);
       if (!summary.classList.contains("romb-top-tab")) summary.title = name;
       summary.setAttribute("aria-label", name);
-      for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === option.value));
+      if (picker.classList.contains("romb-size-tab")) {
+        let slot = 0;
+        for (const choice of choices) {
+          choice.hidden = choice.value === option.value;
+          if (choice.hidden) continue;
+          choice.style.gridArea = (slot+1) + " / " + (slot%2+1) + " / span 2 / span 2";
+          slot++;
+        }
+      } else {
+        for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === option.value));
+      }
     }
   }
 
@@ -14685,11 +14695,19 @@
       list.style.maxWidth = avoidRail ? `${innerWidth - 2 * edge}px` : "";
       const anchor = summary.getBoundingClientRect();
       if (picker.classList.contains("romb-size-tab")) {
-        const top = anchor.bottom + 2;
+        // Keep one edge flush with the tab, including after dragging it to the left edge.
+        const preferred = Math.max(24, Math.min(anchor.height, innerHeight * .07));
+        const startRight = anchor.left < preferred;
+        const room = startRight ? anchor.right : innerWidth - anchor.left;
+        const half = Math.min(preferred, room / 2);
+        const inset = Math.max(0, anchor.height - half);
+        const top = anchor.top + inset;
+        const left = startRight ? anchor.right - inset - 2 * half : anchor.left + inset - half;
+        list.toggleAttribute("data-start-right", startRight);
+        list.style.setProperty("--half", half + "px");
         list.style.top = top + "px";
-        list.style.maxHeight = Math.max(0,innerHeight - top - 4) + "px";
-        const width = list.getBoundingClientRect().width;
-        list.style.left = clamp(anchor.left + (anchor.width - width) / 2, 2, innerWidth - width - 2) + "px";
+        list.style.maxHeight = Math.max(0, innerHeight - top - 4) + "px";
+        list.style.left = left + "px";
         return;
       }
       const column = (anchorPanel ?? summary.closest(".romb-group-panel"))?.getBoundingClientRect();
@@ -14757,18 +14775,20 @@
   function mountSizeDiamonds(picker,summary,list,choices) {
     const grid = document.createElement("div");
     grid.className = "romb-size-diamonds";
-    choices.forEach((button,index) => {
+    for (const button of choices) {
       button.className = "romb-size-diamond";
       button.removeAttribute("title");
-      button.style.gridArea = (index+1) + " / " + (index%2+1) + " / span 2 / span 2";
       grid.append(button);
-    });
+    }
     const form = document.createElement("form");
-    form.innerHTML = '<input type="number" inputmode="numeric" min="8" max="4096" step="1" required aria-label="Свой размер от 8 до 4096"><button type="submit" aria-label="Применить размер">✓</button>';
+    form.innerHTML = '<input type="number" inputmode="numeric" min="8" max="4096" step="1" required placeholder="N" aria-label="Свой размер от 8 до 4096"><button type="submit" aria-label="Применить размер">✓</button>';
     const input = form.querySelector("input");
     picker.addEventListener("toggle", () => {
       summary.setAttribute("aria-expanded", String(picker.open));
-      if (picker.open) input.value = size.value;
+      if (picker.open) {
+        input.value = "";
+        list.scrollTop = 0;
+      }
     });
     input.addEventListener("focus", () => input.select());
     form.addEventListener("submit", event => {
@@ -14882,17 +14902,16 @@
       const direction = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
       if (!direction) return;
       event.preventDefault();
+      const visible = choices.filter(choice => !choice.hidden);
+      const first = visible.find(choice => choice.value === select.value) ?? visible[0];
       if (!picker.open) {
         pause();
         picker.open = true;
-        picker.addEventListener("toggle", () => {
-          (choices.find(choice => choice.value === select.value) ?? choices[0])?.focus({preventScroll: true});
-        }, {once: true});
+        picker.addEventListener("toggle", () => first?.focus({preventScroll: true}), {once: true});
         return;
       }
-      const index = choices.indexOf(picker.ownerDocument.activeElement);
-      const next = index < 0 ? (choices.find(choice => choice.value === select.value) ?? choices[0])
-        : choices[(index + direction + choices.length) % choices.length];
+      const index = visible.indexOf(picker.ownerDocument.activeElement);
+      const next = index < 0 ? first : visible[(index + direction + visible.length) % visible.length];
       next?.focus();
     });
   }
