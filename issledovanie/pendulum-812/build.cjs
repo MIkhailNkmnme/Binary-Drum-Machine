@@ -42,7 +42,14 @@ module.exports={engine,color,original,soundScene};
 const recorder=require('./sound.cjs');
 const out=path.resolve(process.env.OUT||__dirname+'/../../../outputs/pendulum-812');
 const {once}=require('node:events');
+// Fixed sampling sites within each of the four 63-cell triangles and the
+// packed remainder. Corner coordinates are distances from the nearest edges.
+const cornerPoints=[];
+for(let y=7;y<=55;y+=16)for(let x=7;x+y<63;x+=16)
+ for(const row of [y,126-y])for(const col of [x,510-x])cornerPoints.push([col,row]);
 const list=[
+ {key:'fold-812',scene:original,first:1,last:812,still:812,fps:8,fold:true,
+  points:[...cornerPoints,...[143,191,239].flatMap(y=>Array.from({length:17},(_,i)=>[15+30*i,y]))]},
  {key:'down-812',scene:original,first:1,last:812,still:812,fps:8,
   points:[63,137,193,257,321,385].flatMap(y=>Array.from({length:25},(_,i)=>[63+16*i,y]))},
  {key:'sound-3550',scene:soundScene,first:3548,last:4059,still:3558,fps:8,points:[[127,63]]}
@@ -50,13 +57,24 @@ const list=[
 async function movie(spec){
  const {key,scene,first,last,still,fps,points}=spec;
  fs.mkdirSync(out,{recursive:true});
- const {field,advance}=engine(scene),{W,H,val,ink}=field;
+ const {field:sourceField,advance}=engine(scene);
+ const fold=spec.fold?require(app+'/rhomb-bottom-fold.js'):null;
+ const field=fold?core.field(sourceField.W,256):sourceField;
+ if(fold)field.ink=new Uint32Array(field.val.length);
+ const {W,H,val,ink}=field;
  const tones=recorder({field,first,last,fps,points});
  const palette=Array.from({length:last+1},(_,v)=>Number.parseInt(color(v).slice(1),16));
- const stats=['frame,ones,zeros,free,height,down_rows'];
+ const stats=['frame,ones,zeros,free,height,down_rows'+(fold?',corners,remainder':'')];
  for(let t=1;t<=last;t++){
   advance();
   if(t<first)continue;
+  let layout;
+  if(fold){
+   layout=fold.project(sourceField,127,63,t,'xor');
+   if(layout.rows>H || layout.recovered)throw Error('Неожиданный размер свёртки '+t);
+   val.fill(-1);ink.fill(0);
+   val.set(layout.view.val);ink.set(layout.view.ink);
+  }
   tones.sample(t);
   const rgb=Buffer.alloc(val.length*3);
   let ones=0,zeros=0,top=H,bottom=-1;
@@ -70,12 +88,19 @@ async function movie(spec){
    const value=palette[ink[j]];
    rgb[3*j]=value>>16;rgb[3*j+1]=value>>8;rgb[3*j+2]=value;
   }
-  stats.push([t,ones,zeros,val.length-ones-zeros,bottom-top+1,Math.max(0,bottom-126)].join(','));
+  if(fold){
+   let onesIn=0,zerosIn=0;
+   for(const v of sourceField.val){if(v===1)onesIn++;else if(v===0)zerosIn++}
+   if(ones!==onesIn||zeros!==zerosIn)throw Error('Несовпадение числа битов на кадре '+t);
+  }
+  stats.push([t,ones,zeros,val.length-ones-zeros,bottom-top+1,Math.max(0,bottom-126),
+    ...(fold?[layout.filled,layout.rest]:[])].join(','));
   if(t===still)await require('sharp')(rgb,{raw:{width:W,height:H,channels:3}}).resize(W*(W===511?2:4),H*(W===511?2:4),{kernel:'nearest'}).png().toFile(__dirname+'/'+key+'.png');
   if(!process.stdout.write(rgb))await once(process.stdout,'drain');
  }
  fs.writeFileSync(__dirname+'/'+key+'-frames.csv',stats.join('\n')+'\n');
- const meta={key,W,H,first,last,still,fps,seconds:(last-first+1)/fps,sound:tones.save(key,out)};
+ const meta={key,W,H,first,last,still,fps,seconds:(last-first+1)/fps,
+  ...(fold?{source:[sourceField.W,sourceField.H],foldMode:'xor',foldHold:-1,foldFrom:-1}:{}),sound:tones.save(key,out)};
  fs.writeFileSync(__dirname+'/'+key+'.json',JSON.stringify(meta,null,2)+'\n');
  console.error(key,meta.seconds,meta.sound.tones,meta.sound.distinct);
 }

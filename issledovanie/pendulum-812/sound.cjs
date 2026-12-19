@@ -39,7 +39,7 @@ function recorder({field,first,last,fps,points}){
     const gain=k<end?Math.min((k-start)/192,1):Math.exp((end-k)/96);
     // Длительность неизменной единицы на широком поле достигает 515 кадров.
     // После первого интервала оставляем тихий след до следующего нуля.
-    const sustain=base==='down-812'?.125+.875*Math.exp(-Math.max(0,(k-start)/(step*ev.interval)-1)):1;
+    const sustain=(base==='down-812'||base==='fold-812')?.125+.875*Math.exp(-Math.max(0,(k-start)/(step*ev.interval)-1)):1;
     const wave=Math.sin(2*Math.PI*hz*(k-start)/rate)*gain*sustain;
     pcm[2*k]+=L*wave;pcm[2*k+1]+=R*wave;
    }

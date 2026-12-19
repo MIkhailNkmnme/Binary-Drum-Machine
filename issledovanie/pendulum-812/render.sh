@@ -6,6 +6,7 @@ mkdir -p "$OUT"
 for name in "$@";do
  case $name in
    down-812) size=511x511; zoom=4;;
+   fold-812) size=511x256; zoom=4;;
    sound-3550) size=255x127; zoom=8;;
    *) exit 2;;
  esac
