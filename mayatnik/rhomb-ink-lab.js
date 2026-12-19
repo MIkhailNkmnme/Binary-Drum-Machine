@@ -137,11 +137,11 @@
     let o=settings(), branch=0, at=0, drew=false, refreshControls;
     try { o=settings(JSON.parse(localStorage.getItem(storage))); } catch {}
     const levelInks=new Map();
-    let table, updateTable, rememberFrame;
-    const history=[];
+    let table, updateTable, current, exportJob;
     let tableDirty=true;
     function clearHistory() {
-      history.length=0;
+      exportJob?.abort();
+      current=null;
       tableDirty=true;
     }
     const colorAt=n=>o.colors[n] ?? autoColor(n);
@@ -314,7 +314,7 @@
       };
     }
 
-    function mount(anchor,change,levels) {
+    function mount(anchor,change,levels,replayLevels) {
       const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
       const box=el('div',{id:'romb-ink-lab',className:'romb-control-group'});
       box.dataset.rombGroup='pigment';
@@ -452,7 +452,12 @@
         <div class="level-head"><strong>Уровни 1</strong><output></output>
           <button type="button" class="level-close" aria-label="Закрыть таблицу уровней">×</button>
         </div>
-        <div class="level-scroll" tabindex="0" aria-label="Последние 20 кадров по уровням">
+        <form class="level-range">
+          <label><span>Кадров</span> <input type="number" min="1" step="1" placeholder="Все" title="Сколько кадров взять назад, включая текущий. Пусто — все до 0"></label>
+          <button type="submit" data-user-label title="Скачать таблицу уровней в CSV">Скачать</button>
+          <output role="status" aria-live="polite"></output>
+        </form>
+        <div class="level-scroll" tabindex="0" aria-label="Уровни текущего кадра">
           <table><thead><tr><th rowspan="2" aria-label="Уровень">№</th><th rowspan="2">Цвет</th><th rowspan="2"><button type="button" class="level-auto" aria-label="Вернуть автоматические цвета всех уровней">Авто</button></th></tr><tr></tr></thead><tbody></tbody></table>
         </div>`;
       css.textContent+=`
@@ -489,6 +494,12 @@
           border:0;color:#bceef6;background:#203c49;font:inherit;cursor:pointer;clip-path:polygon(3px 0,calc(100% - 3px) 0,100% 50%,calc(100% - 3px) 100%,3px 100%,0 50%)}
         #romb-level-table .level-close{width:17px;height:15px;font-size:15px;line-height:15px}
         #romb-level-table .level-auto{height:21px}
+        #romb-level-table .level-range{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:2px 0;color:#a7ccda;font-size:12px}
+        #romb-level-table .level-range label{display:flex;align-items:center;gap:4px}
+        #romb-level-table .level-range input{width:7ch;min-width:68px;height:24px;background:#081820;color:#fff;border:1px solid #416675;text-align:center;cursor:text;font:inherit}
+        #romb-level-table .level-range input::placeholder{color:#aed2db}
+        #romb-level-table .level-range button{width:76px;height:24px}
+        #romb-level-table .level-range output{color:#8de6e3}
         #romb-level-table button:is(:hover,:focus-visible){background:#326177;color:white}
         #romb-level-table button:active{background:#498290}
       `;
@@ -567,78 +578,91 @@
         if (!cell.className) cell.className=bit?'one':'zero';
         if (cell.textContent!==text) cell.textContent=text;
       }
-      rememberFrame=(sources,kind,number,revision)=>{
-        if (o.mode!=='levels') return;
-        if (history.length && history[0].kind!==kind) clearHistory();
-        const last=history[0];
-        if (!last || last.number!==number || last.revision!==revision) {
-          // Retain counts only, never the field buffers. Repainting the same frame
-          // for zoom, strobe or a palette edit does not add a column.
-          const item={kind,number,revision,bins:countLevels(sources)};
-          if (last?.number===number) history[0]=item;
-          else history.unshift(item);
-          if (history.length>20) history.pop();
-          tableDirty=true;
-        }
-      };
-      let renderedFrame;
+      const range=table.querySelector('.level-range'), quantity=range.querySelector('input');
+      const download=range.querySelector('button'), status=range.querySelector('output');
+      frames.append(el('th',{colSpan:2,scope:'colgroup'}));
+      bits.append(el('th',{textContent:'0',className:'zero'}),el('th',{textContent:'1',className:'one'}));
       updateTable=(sources,kind,number,revision)=>{
-        rememberFrame(sources,kind,number,revision);
-        if (!isOpen() || !tableDirty) return;
+        if (!isOpen() || o.mode!=='levels') return;
+        if (!current || current.kind!==kind || current.number!==number || current.revision!==revision) {
+          exportJob?.abort();
+          current={kind,number,revision,bins:countLevels(sources)};
+          tableDirty=true;
+          if (!exportJob) status.textContent='';
+        }
+        if (!tableDirty) return;
         tableDirty=false;
         captionOutput.textContent=kind+' '+number;
-        while (frames.cells.length>3+history.length) {
-          frames.deleteCell(-1); bits.deleteCell(-1); bits.deleteCell(-1);
-        }
-        const visible=new Set(Object.keys(o.colors).map(Number));
-        for (const [i,item] of history.entries()) {
-          if (!frames.cells[i+3]) {
-            frames.append(el('th',{colSpan:2,scope:'colgroup'}));
-            bits.append(el('th',{textContent:'0',className:'zero'}),el('th',{textContent:'1',className:'one'}));
-          }
-          frames.cells[i+3].textContent=item.number;
-          for (const level of item.bins.keys()) visible.add(level);
-        }
+        frames.cells[3].textContent=number;
+        quantity.max=number+1;
+        range.querySelector('span').textContent=kind==='Проход' ? 'Проходов' : 'Кадров';
+        const {bins}=current;
+        const visible=new Set([...Object.keys(o.colors).map(Number),...bins.keys()]);
         for (const [n,entry] of lines) if (!visible.has(n)) {entry.row.remove();lines.delete(n);}
-        // Reuse the oldest pair when only one new frame has arrived.
-        const shift=renderedFrame && history[1]===renderedFrame;
-        renderedFrame=history[0];
         let next=tbody.firstElementChild;
         for (const n of [...visible].sort((a,b)=>a-b)) {
           const {row,color,auto}=lines.get(n)??addLevel(n);
           if (row!==next) tbody.insertBefore(row,next);
           next=row.nextElementSibling;
-          const shifted=shift && row.cells.length>3;
-          if (shifted) {
-            const recycle=row.cells.length===3+2*history.length;
-            for (let j=0;j<2;j++) {
-              if (recycle) row.insertBefore(row.lastElementChild,row.cells[3]);
-              else row.insertCell(3);
-            }
-          }
-          let latest;
-          for (const [i,item] of history.entries()) {
-            const counts=item.bins.get(n);
-            latest??=counts;
-            if (!shifted || !i) {
-              showCount(row,3+2*i,0,counts?.[0]);
-              showCount(row,4+2*i,1,counts?.[1]);
-            }
-            if (shifted && latest) break;
-          }
-          while (row.cells.length>3+2*history.length) row.deleteCell(-1);
-          const swatch=latest?.[0] && !latest[1] ? o.colors[n] ?? levelPalette[0] : colorAt(n);
+          const counts=bins.get(n);
+          showCount(row,3,0,counts?.[0]);
+          showCount(row,4,1,counts?.[1]);
+          const swatch=counts?.[0] && !counts[1] ? o.colors[n] ?? levelPalette[0] : colorAt(n);
           if (color.value!==swatch) color.value=swatch;
           auto.checked=!Object.hasOwn(o.colors,n);
         }
-        if (history.length===1) scroller.scrollLeft=0;
       };
+      range.onsubmit=async event=>{
+        event.preventDefault();
+        if (exportJob) { exportJob.abort(); return; }
+        if (!current) return;
+        const {kind,number:last,bins}=current;
+        const first=quantity.value==='' ? 0 : last+1-quantity.valueAsNumber;
+        if (!Number.isSafeInteger(first) || first<0 || first>last) return;
+        const job=exportJob=new AbortController();
+        quantity.disabled=true;
+        download.textContent='Стоп';
+        status.textContent='Расчёт…';
+        // Replay forwards once, keeping only the CSV rows. A blank field still has a frame.
+        const rows=[];
+        function add(n,bins) {
+          const levels=[...bins.keys()].sort((a,b)=>a-b);
+          rows.push(levels.length ? levels.map(level=>[n,level,...bins.get(level)].join(';')+'\r\n').join('') : n+';;0;0\r\n');
+        }
+        try {
+          if (first<last) await replayLevels(kind,first,last,job.signal,(n,sources)=>{
+            job.signal.throwIfAborted();
+            add(n,countLevels(sources));
+            status.textContent=rows.length+' / '+(last-first+1);
+          });
+          job.signal.throwIfAborted();
+          add(last,bins);
+          rows.push('\uFEFF'+kind+';Уровень;0;1\r\n');
+          const file=new Blob(rows.reverse(),{type:'text/csv;charset=utf-8'});
+          const url=URL.createObjectURL(file);
+          const link=range.ownerDocument.createElement('a');
+          link.href=url;
+          link.download='romb-levels-'+(kind==='Проход'?'passes':'frames')+'-'+last+'-'+first+'.csv';
+          range.append(link);link.click();link.remove();
+          setTimeout(()=>URL.revokeObjectURL(url),60000);
+          status.textContent='CSV · '+last+' → '+first;
+        } catch (error) {
+          status.textContent=job.signal.aborted ? 'Отменено' : error.message;
+        } finally {
+          exportJob=null;
+          download.textContent='Скачать';
+          quantity.disabled=false;
+        }
+      };
+      range.addEventListener('input',()=>{status.textContent='';});
+      table.addEventListener('close',()=>exportJob?.abort());
       table.querySelector('.level-auto').onclick=()=>{o.colors={};levelInks.clear();saveColors();};
       // Leave the fallback dialog in the board so fullscreen layout changes
       // never pull the live rows and controls out of their own window.
       function parkTable() {
         popup=null;
-        table.append(handle,scroller);
+        exportJob?.abort();
+        table.append(handle,range,scroller);
         levels.setAttribute('aria-expanded','false');
       }
       function closeTable() {
@@ -675,7 +699,7 @@
         const host=doc.createElement('main');
         host.id=table.id;
         doc.body.append(host);
-        host.append(handle,scroller);
+        host.append(handle,range,scroller);
         doc.addEventListener('keydown',escape);
         child.addEventListener('pagehide',()=>{if (popup===child) parkTable();},{once:true});
         scroller.focus({preventScroll:true});
@@ -695,7 +719,7 @@
           update({...o,mode:previousMode});
           return;
         }
-        tableDirty=true;
+        clearHistory();
         openTable();
         levels.setAttribute('aria-expanded','true');
         if (o.mode==='levels') change(true);
@@ -712,7 +736,6 @@
     return {mount,reset,restore,begin,pass,finish,join,waveStep,seedLevels,
       get levels(){return o.mode==='levels';},
       clearHistory,
-      rememberFrame:(...args)=>rememberFrame?.(...args),
       updateTable:(...args)=>updateTable?.(...args),
       capture:()=>({...o}),load:value=>{
         o=settings(value);

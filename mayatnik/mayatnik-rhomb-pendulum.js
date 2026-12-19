@@ -18036,8 +18036,42 @@
   }
 
 
-  // Reuse the exporter's isolated run. Only this copy advances during playback in 3D.
-  function reliefReplay() {
+  // Count on an isolated run, leaving the live field at the selected frame.
+  async function replayLevels(kind, first, last, signal, collect) {
+    const wave=kind==="Проход";
+    if (wave!==!!fieldWave?.values || (wave ? fieldWave.pass : frame)!==last ||
+        (wave ? fieldWave.busy || fieldWave.partial || fieldWave.rowPreview : seekTarget!==null)) {
+      throw Error("Дождитесь окончания перемотки.");
+    }
+    if (wave) fieldWave.pause();
+    else if (playing) stop();
+    const run=wave ? fieldWave.createExportRun({mode:"pass",scene:captureShareScene()})
+      : reliefReplay(true);
+    const yieldTask=()=>new Promise(resolve=>setTimeout(resolve,0));
+    let deadline=performance.now()+20;
+    try {
+      for (let n=first;n<last;n++) {
+        signal.throwIfAborted();
+        if (wave) {
+          const result=await run.seek(n,{signal});
+          collect(n,result.blocks.map(block=>block.source));
+        } else {
+          while (run.seek(n,16)<n) {
+            await yieldTask();
+            signal.throwIfAborted();
+          }
+          collect(n,[run.read(false)]);
+        }
+        if (performance.now()>=deadline) {
+          await yieldTask();
+          deadline=performance.now()+20;
+        }
+      }
+    } finally { run.close?.(); }
+  }
+
+  // Shared by 3D playback and the table of levels.
+  function reliefReplay(fromZero=false) {
     const start=frame, live=field, job={};
     const routes=manualTurns.slice(), loop=handLoop && {...handLoop};
     function run(action) {
@@ -18057,7 +18091,7 @@
         initializeRun();
       });
     }
-    if (inkLab?.levels && live.ink && options.foldHold<0) job.run=structuredClone(runState());
+    if (!fromZero && inkLab?.levels && live.ink && options.foldHold<0) job.run=structuredClone(runState());
     else restart();
     return {
       get frame(){return job.run.frame},
@@ -19119,9 +19153,6 @@
             }
             stop();
           }
-        }
-        if (playing && seekTarget === null && inkLab?.levels) {
-          inkLab.rememberFrame([field], "Кадр", frame, cycle?.lap ?? 0);
         }
         if (!pending && unlimitedBatch && playing && frame !== boundary && performance.now() < deadline) {
           pending = repeatHand ? 1 : stepCount();
@@ -24180,7 +24211,7 @@
         fieldWave.rebuild();
       } else replayApexPaint();
       applyPatternSettings();
-    }, byId("romb-one-levels"));
+    }, byId("romb-one-levels"), replayLevels);
     mountZeroTrail(byId("romb-simple-ink"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
