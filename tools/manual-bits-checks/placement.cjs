@@ -26,6 +26,7 @@ require("../phase-drag-checks/browser.cjs")(async({page,settle,errors,tap})=>{
     await settle();
   };
   await click("manual-tab");
+  assert.ok(await grip.evaluate(g=>g.classList.contains("zgh-head") && g.previousElementSibling.contains(document.querySelector("#romb-manual-pad"))));
   await click("manual-record");await click("manual-5");
   const start=await coords(),bits=await hash(),last=await el("manual-play").boundingBox();
   await drag(start[0]>130?-120:130,101);

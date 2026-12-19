@@ -636,17 +636,35 @@
   }
   let wholeSource=false, wholeButton, stamping=false;
   const trackApi=window.RhombManualTracks;
-  let trackPad,manualGroup=null,groupRecording=false,renderTracks,manualStart;
-  function groupActive() {return !!manualGroup && manualField();}
+  let trackPad,trackEditor,manualGroup=null,groupRecording=false,renderTracks,manualStart;
+  function groupActive() {
+    // A dormant layout must not intercept ordinary pendulum frames.
+    return !!manualGroup && manualField() && !options.triangleOnly && !options.salutSeed &&
+      (steering || manualGroup.items.some(item=>trackPath(item).length));
+  }
   function selectedTrack() {return manualGroup.items[manualGroup.index];}
   function trackPath(item=selectedTrack()) {return manualGroup.shared ? manualGroup.common : item.path;}
   function trackPosition(at=frame,item=selectedTrack()) {
     return trackApi.pose(manualGroup.shared ? {...item,path:manualGroup.common} : item,at-1);
   }
   function groupReady() {return groupActive() && manualGroup.items.some(item=>trackPath(item).length);}
-  function rebuildTracks() {
+  function trackEditing() {
+    return steering && groupActive() && canSteer() && !playing && !manualSegment &&
+      !view.gifCrop.enabled && !fieldStack?.active && !selectedAssembly;
+  }
+  function placeTrack(index,dx,dy,h) {
+    manualGroup.index=index;
+    const item=selectedTrack();
+    if (!dx && !dy && h===item.h) {syncTransport();redraw();return;}
+    const limit=MayatnikEdgeFlow.MAX_FRAME;
+    item.x=clamp(item.x+dx,-limit,limit);
+    item.y=clamp(item.y+dy,-limit,limit);
+    item.h=h;
+    rebuildTracks(frame);
+  }
+  function rebuildTracks(at=1) {
     const scene=capturePathScene();
-    scene.frame=1;scene.lap=0;
+    scene.frame=at;scene.lap=0;
     scene.routes=scene.routes.map(entries=>new Map(entries));
     reset(scene,{keepScale:true});
   }
@@ -705,7 +723,7 @@
       if (group.shared) group.common=[];
       else item.path=[];
       groupRecording=action==="record";
-    } else item[action]=value;
+    }
     rebuildTracks();
   }
   function steerGroup(dx,dy,n) {
@@ -745,6 +763,16 @@
     const group=groupActive(), path=group ? trackPath() : handLoop?.path;
     const t=group ? frame-1 : frame-(handLoop?.first??frame);
     const step=path?.length ? trackApi.pose({x:0,y:0,path},t).step : -1;
+    if (group && !steeringPad.hasAttribute("data-tracks")) {
+      // On narrow screens the field comes after the controls, including
+      // when restoring a shared scene before their final layout is known.
+      requestAnimationFrame(()=>{
+        if (steering && groupActive() && canvas.getBoundingClientRect().top>=innerHeight) {
+          canvas.scrollIntoView({block:"start",behavior:"instant"});
+          redraw();
+        }
+      });
+    }
     steeringPad.toggleAttribute("data-tracks",group);
     trackPad.sync(group ? manualGroup : null,path,step,!!manualSegment || !!options.salutSeed || !!options.triangleOnly);
     moveButtons[4].disabled=group ? !path.length : !manualTurns.length && !handLoop;
@@ -1273,7 +1301,8 @@
       edit:setBitLoop, step:stepBitLoop
     });
     pad.append(wholeButton,loopControls,hint);
-    trackPad=trackApi.mount({pad,arrows:moveButtons,before:pad.querySelector("#romb-manual-bits")||loopControls,onAction:editTracks,max:MayatnikEdgeFlow.MAX_FRAME});
+    trackPad=trackApi.mount({pad,arrows:moveButtons,before:pad.querySelector("#romb-manual-bits")||loopControls,onAction:editTracks});
+
     manualFilm=window.RhombManualFilm.mount({pad,hint,stop,canvas,redraw:()=>{
       manualRoute?.sync();
       redraw();
@@ -1311,6 +1340,7 @@
     });
     const group = manualMenu = document.createElement("div");
     group.id = "romb-manual-menu";
+    trackEditor=trackApi.editor(canvas,{redraw,ready:trackEditing,commit:placeTrack,menu:group});
     group.hidden = true;
     group.className = "romb-control-group romb-edge-group romb-foldable";
     group.dataset.rombGroup = "manual";
@@ -12643,6 +12673,13 @@
       if (steering && triangleGuides && !paintScene.packed && !compare && !wholeStudy && !cycling)
         drawTriangleGuides(context,x,y,scale,ratio,w,h);
       updateLabels(scale, compare ? selectedScale : null, fillOnly);
+      trackEditor?.paint(context,trackEditing() && !compare && !raster.unfold && !wholeStudy && !rhombLayout && !phaseField && {
+        x:raster.x,y:raster.y,origin:fieldColumns().origin,scale,ratio,square:options.square,field,index:manualGroup.index,
+        items:groupPoints(frame-1).map(({center,top,h})=>{
+          const y=top+(h-1)/2;
+          return {x:center,y,h,ox:center,oy:y,dx:0,dy:0,cut:activeManualTip()==="both"?"full":manualTip};
+        })
+      });
       if (builder?.active && !raster.unfold && !wholeStudy && !rhombLayout && !view.gifCrop.enabled) {
         builder.paint(context,frame,{x:raster.x,y:raster.y,scale,ratio,square:options.square,originX:fieldColumns().origin,playing});
       }
@@ -16716,16 +16753,26 @@
     button.setAttribute("aria-controls",group.id);
     button.after(group);
     const key="romb-manual-tab-open";
-    const grip=document.createElement("div");
+    const header=ZerkGroupHeader.create({title:"Ручной ход",icon:"Р",dualPins:true,
+      onPin:()=>{placement.reset();position();}});
+    const grip=header.head;
     grip.id="romb-manual-grip";
-    grip.tabIndex=0;
+    grip.setAttribute("aria-controls",steeringPad.id);
     grip.title="Перетащить весь пульт · Двойной щелчок возвращает к Р · Alt + стрелки для перемещения, Alt + Home для возврата";
     grip.setAttribute("aria-label",grip.title);
-    grip.setAttribute("role","group");
-    group.prepend(grip);
+    group.append(grip);
+    function syncPin() {
+      header.sync({open:true,pinned:!group.hasAttribute("data-positioned")});
+      for (const pin of header.pins) {
+        pin.title="Вернуть пульт к кнопке Р";
+        pin.setAttribute("aria-label",pin.title);
+      }
+    }
+    new MutationObserver(syncPin).observe(group,{attributes:true,attributeFilter:["data-positioned"]});
+    syncPin();
     const placement=window.MayatnikRhombZenLayout.mountFloating(
       fieldBoard,group,grip,"romb-manual-position");
-    grip.addEventListener("dblclick",()=>{placement.reset();position();});
+    grip.addEventListener("keydown",e=>{if(e.key==="Home" && e.altKey)position();});
     function position() {
       if (group.hidden) return;
       const box=button.getBoundingClientRect();
@@ -16740,6 +16787,7 @@
     function setOpen(open) {
       cancelStroke();
       stop();
+      const wasGroup=groupActive();
       steering=open;
       if (!open) placement.cancel();
       // Прекращаем запись и повторы, сохраняя все уже сделанные шаги.
@@ -16750,6 +16798,7 @@
         groupRecording=false;
       }
       try { localStorage.setItem(key,String(open)); } catch {}
+      if (wasGroup!==groupActive()) rebuildTracks(frame);
       syncTransport();
       syncEdgeButtons();
       position();

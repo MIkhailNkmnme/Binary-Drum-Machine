@@ -348,6 +348,130 @@
     };
   }
 
+  // Shared by the constructor and the manual routes on the same bit grid.
+  function nearestMagnet({field,items,index,current,unit,drag,axes=true,excludeSelf=true},points,center) {
+    const {W,H,val}=field, threshold=Math.min(9/unit,Math.max(1,radius(drag.original)/3));
+    const targets=[{x:(W-1)/2,y:(H-1)/2,label:"Центр поля"}],edges=[];
+    const centers=[{...targets[0],label:"поля"}];
+    const marks=[targets[0]], adjacent=[];
+    for (const [u,v] of neighbours) marks.push({x:(W-1)*(2+u)/4,y:(H-1)*(2+v)/4,label:"Середина полуоси поля"});
+    for (const x of [0,(W-1)/2,W-1]) for (const y of [0,(H-1)/2,H-1])
+      targets.push({x,y,label:"Граница поля"});
+    for (const [i,item] of items.entries()) for (const p of paths(item)) {
+      if (drag.group?.has(i)) continue;
+      const self=i===index && p===current;
+      if (self && excludeSelf) continue;
+      const shape=self?drag.original:p;
+      centers.push({x:shape.x,y:shape.y,label:"№"+(i+1)});
+      axisMarks(shape).forEach((mark,j)=>marks.push({...mark,label:(j?"Середина полуоси":"Центр")+" №"+(i+1)}));
+      if (center) adjacent.push({bounds:footprint(shape),number:i+1});
+      const corners=anchors(shape), n=cornersOf[shape.cut].length;
+      for(let j=0;j<n;j++) edges.push([corners[j],corners[(j+1)%n],i+1]);
+      corners.forEach((v,j)=>targets.push({...v,label:(j<n?"Вершина":j<2*n?"Середина грани":"Центр")+" №"+(i+1)}));
+      targets.push({...end(shape),label:"Конец хода №"+(i+1)});
+    }
+    const o=drag.original;
+    if (axes && drag.kind!=="pivot") targets.push({x:o.ox,y:o.oy,label:"Центр осей"});
+    let best;
+    function offer(v,t,rank) {
+      const dx=t.x-v.x, dy=t.y-v.y, d=Math.hypot(dx,dy);
+      if (d>threshold || (best && (rank>best.rank || (rank===best.rank && d>=best.d)))) return;
+      best={...t,dx,dy,rank,d};
+    }
+    // Project onto the drawn axes in field coordinates. Use the original
+    // stroke so clipping at the edge cannot rotate the magnet mid-drag.
+    const aligned={};
+    function axis(v,origin,ux,uy,label,rank) {
+      const along=(v.x-origin.x)*ux+(v.y-origin.y)*uy;
+      const x=origin.x+along*ux,y=origin.y+along*uy;
+      if (Math.hypot(x-v.x,y-v.y)>threshold) return;
+      const reach=Math.hypot(W,H);
+      const guide=[point(x-ux*reach,y-uy*reach),point(x+ux*reach,y+uy*reach)];
+      offer(v,{x,y,label,lines:[guide]},rank);
+      if ((v===center || drag.kind==="pivot") && (!ux || !uy)) {
+        const key=ux ? "y" : "x", delta=ux ? y-v.y : x-v.x;
+        if (!aligned[key] || Math.abs(delta)<Math.abs(aligned[key].delta))
+          aligned[key]={delta,guide};
+      }
+    }
+    if (axes && drag.kind==="move") {
+      const pivot=point(o.ox,o.oy), d=Math.hypot(o.dx,o.dy);
+      const ux=d ? o.dx/d : 1, uy=d ? o.dy/d : 0;
+      for (const v of [center,...points.slice(0,cornersOf[o.cut].length)]) {
+        const rank=v===center ? .25 : .5;
+        axis(v,pivot,ux,uy,"Ось хода",rank);
+        axis(v,pivot,-uy,ux,"Поперечная ось",rank);
+      }
+    }
+    if (drag.kind==="move" || drag.kind==="pivot" || drag.kind==="end") {
+      const v=center || points[0];
+      if (drag.kind==="end") {
+        axis(v,o,1,0,"Горизонтальный ход",.125);
+        axis(v,o,0,1,"Вертикальный ход",.125);
+      }
+      for (const c of centers) {
+        axis(v,c,1,0,"Горизонталь "+c.label,.25);
+        axis(v,c,0,1,"Вертикаль "+c.label,.25);
+      }
+      // Allow the two coordinates to follow different figures.
+      if (aligned.x && aligned.y) {
+        const dx=aligned.x.delta, dy=aligned.y.delta;
+        best={x:v.x+dx,y:v.y+dy,dx,dy,label:"Оси X и Y",rank:.125,d:Math.hypot(dx,dy),
+          lines:[aligned.x.guide,aligned.y.guide]};
+      }
+    }
+    const vertices=center ? [point(center.x,center.y),...points.slice(0,cornersOf[o.cut].length)] : points;
+    const triangleVertex = drag.triangleVertex ??= window.MayatnikRhombAreaFill?.triangleVertexIndex({W,H,val});
+    if (triangleVertex) for (const v of vertices) {
+      const vertex = triangleVertex(v.x,v.y,threshold);
+      if (vertex) offer(v,{x:vertex[0],y:vertex[1],label:"Вершина перевёрнутого треугольника"},-.5);
+    }
+    for (const v of vertices) for (const mark of marks) offer(v,mark,0);
+    if (center) {
+      const base=point(integer(center.x),integer(center.y-half(o))+half(o));
+      const a=footprint(o,base);
+      // A geometric edge passes through bit centres. Place the next diamond
+      // one cell beyond that line and verify actual cell adjacency.
+      for (const {bounds:b,number} of adjacent) {
+        for (const [lo,hi,u,v] of [["l","h",1,0],["t","b",0,1],["lo","hi",1,1],["min","max",1,-1]]) {
+          for (const d of [b[lo]-a[hi]-1,b[hi]-a[lo]+1]) {
+            if (Math.abs(d)>threshold*2+2) continue;
+            const sx=u && v ? Math.round((d+center.x-base.x-v*(center.y-base.y))/2) : u*d;
+            const sy=v*(d-u*sx);
+            const pos=point(base.x+sx,base.y+sy);
+            const dx=pos.x-center.x,dy=pos.y-center.y,distance=Math.hypot(dx,dy);
+            if (distance>threshold || (best && best.rank<=0 && best.d<=distance)) continue;
+            const q=footprint(o,pos);
+            if (q.l<0 || q.t<0 || q.h>=W || q.b>=H || commonRows(q,b)) continue;
+            for (const [i,j] of neighbours) {
+              const row=commonRows(q,b,i,j);
+              if (!row) continue;
+              const x=Math.max(row.l,row.lo-row.t,row.min+row.t);
+              best={x:x+i/2,y:row.t+j/2,dx,dy,d:distance,rank:-1,label:"Стык с №"+number};
+              break;
+            }
+          }
+        }
+      }
+    }
+    for (const v of points) {
+      for (const t of targets) offer(v,t,0);
+      for (const x of [0,W-1]) offer(v,{x,y:v.y,label:"Край поля"},1);
+      for (const y of [0,H-1]) offer(v,{x:v.x,y,label:"Край поля"},1);
+      for(const [a,b,n] of edges) {
+        const x=b.x-a.x, y=b.y-a.y;
+        if (!x && !y) continue;
+        const t=clamp(((v.x-a.x)*x+(v.y-a.y)*y)/(x*x+y*y),0,1);
+        offer(v,{x:a.x+x*t,y:a.y+y*t,label:"Грань №"+n},1);
+      }
+      const reach=Math.min(3,Math.ceil(threshold));
+      for (let y=Math.max(0,integer(v.y)-reach);y<=Math.min(H-1,integer(v.y)+reach);y++)
+        for (let x=Math.max(0,integer(v.x)-reach);x<=Math.min(W-1,integer(v.x)+reach);x++)
+          if (val[y*W+x]>=0) offer(v,{x,y,label:"Бит "+val[y*W+x]+" · "+x+" × "+y},2);
+    }
+    return best;
+  }
+
   function mount({root,board,canvas,toggle,field,rows,readOnly=false,openPresets,refresh,change,resize,maxHeight,save,stop,switchScene,buildMode,chooseMode,locked,phases,togglePhases}) {
     const key = "zerk_romb_builder_v1";
     const panel = document.createElement("section");
@@ -1084,126 +1208,7 @@
     }
     function nearest(points,excludeSelf,free,center) {
       if (free || !magnet) return;
-      const {W,H,val}=field(), threshold=Math.min(9/camera.unit,Math.max(1,radius(drag.original)/3));
-      const targets=[{x:(W-1)/2,y:(H-1)/2,label:"Центр поля"}],edges=[];
-      const centers=[{...targets[0],label:"поля"}];
-      const marks=[targets[0]], adjacent=[];
-      for (const [u,v] of neighbours) marks.push({x:(W-1)*(2+u)/4,y:(H-1)*(2+v)/4,label:"Середина полуоси поля"});
-      for (const x of [0,(W-1)/2,W-1]) for (const y of [0,(H-1)/2,H-1])
-        targets.push({x,y,label:"Граница поля"});
-      for (const [i,item] of items.entries()) for (const p of paths(item)) {
-        if (drag.group?.has(i)) continue;
-        const self=i===index && p===current();
-        if (self && excludeSelf) continue;
-        const shape=self?drag.original:p;
-        centers.push({x:shape.x,y:shape.y,label:"№"+(i+1)});
-        axisMarks(shape).forEach((mark,j)=>marks.push({...mark,label:(j?"Середина полуоси":"Центр")+" №"+(i+1)}));
-        if (center) adjacent.push({bounds:footprint(shape),number:i+1});
-        const corners=anchors(shape), n=cornersOf[shape.cut].length;
-        for(let j=0;j<n;j++) edges.push([corners[j],corners[(j+1)%n],i+1]);
-        corners.forEach((v,j)=>targets.push({...v,label:(j<n?"Вершина":j<2*n?"Середина грани":"Центр")+" №"+(i+1)}));
-        targets.push({...end(shape),label:"Конец хода №"+(i+1)});
-      }
-      const o=drag.original;
-      if (axes && drag.kind!=="pivot") targets.push({x:o.ox,y:o.oy,label:"Центр осей"});
-      let best;
-      function offer(v,t,rank) {
-        const dx=t.x-v.x, dy=t.y-v.y, d=Math.hypot(dx,dy);
-        if (d>threshold || (best && (rank>best.rank || (rank===best.rank && d>=best.d)))) return;
-        best={...t,dx,dy,rank,d};
-      }
-      // Project onto the drawn axes in field coordinates. Use the original
-      // stroke so clipping at the edge cannot rotate the magnet mid-drag.
-      const aligned={};
-      function axis(v,origin,ux,uy,label,rank) {
-        const along=(v.x-origin.x)*ux+(v.y-origin.y)*uy;
-        const x=origin.x+along*ux,y=origin.y+along*uy;
-        if (Math.hypot(x-v.x,y-v.y)>threshold) return;
-        const reach=Math.hypot(W,H);
-        const guide=[point(x-ux*reach,y-uy*reach),point(x+ux*reach,y+uy*reach)];
-        offer(v,{x,y,label,lines:[guide]},rank);
-        if ((v===center || drag.kind==="pivot") && (!ux || !uy)) {
-          const key=ux ? "y" : "x", delta=ux ? y-v.y : x-v.x;
-          if (!aligned[key] || Math.abs(delta)<Math.abs(aligned[key].delta))
-            aligned[key]={delta,guide};
-        }
-      }
-      if (axes && drag.kind==="move") {
-        const pivot=point(o.ox,o.oy), d=Math.hypot(o.dx,o.dy);
-        const ux=d ? o.dx/d : 1, uy=d ? o.dy/d : 0;
-        for (const v of [center,...points.slice(0,cornersOf[o.cut].length)]) {
-          const rank=v===center ? .25 : .5;
-          axis(v,pivot,ux,uy,"Ось хода",rank);
-          axis(v,pivot,-uy,ux,"Поперечная ось",rank);
-        }
-      }
-      if (drag.kind==="move" || drag.kind==="pivot" || drag.kind==="end") {
-        const v=center || points[0];
-        if (drag.kind==="end") {
-          axis(v,o,1,0,"Горизонтальный ход",.125);
-          axis(v,o,0,1,"Вертикальный ход",.125);
-        }
-        for (const c of centers) {
-          axis(v,c,1,0,"Горизонталь "+c.label,.25);
-          axis(v,c,0,1,"Вертикаль "+c.label,.25);
-        }
-        // Allow the two coordinates to follow different figures.
-        if (aligned.x && aligned.y) {
-          const dx=aligned.x.delta, dy=aligned.y.delta;
-          best={x:v.x+dx,y:v.y+dy,dx,dy,label:"Оси X и Y",rank:.125,d:Math.hypot(dx,dy),
-            lines:[aligned.x.guide,aligned.y.guide]};
-        }
-      }
-      const vertices=center ? [point(center.x,center.y),...points.slice(0,cornersOf[o.cut].length)] : points;
-      const triangleVertex = drag.triangleVertex ??= window.MayatnikRhombAreaFill?.triangleVertexIndex({W,H,val});
-      if (triangleVertex) for (const v of vertices) {
-        const vertex = triangleVertex(v.x,v.y,threshold);
-        if (vertex) offer(v,{x:vertex[0],y:vertex[1],label:"Вершина перевёрнутого треугольника"},-.5);
-      }
-      for (const v of vertices) for (const mark of marks) offer(v,mark,0);
-      if (center) {
-        const base=point(integer(center.x),integer(center.y-half(o))+half(o));
-        const a=footprint(o,base);
-        // A geometric edge passes through bit centres. Place the next diamond
-        // one cell beyond that line and verify actual cell adjacency.
-        for (const {bounds:b,number} of adjacent) {
-          for (const [lo,hi,u,v] of [["l","h",1,0],["t","b",0,1],["lo","hi",1,1],["min","max",1,-1]]) {
-            for (const d of [b[lo]-a[hi]-1,b[hi]-a[lo]+1]) {
-              if (Math.abs(d)>threshold*2+2) continue;
-              const sx=u && v ? Math.round((d+center.x-base.x-v*(center.y-base.y))/2) : u*d;
-              const sy=v*(d-u*sx);
-              const pos=point(base.x+sx,base.y+sy);
-              const dx=pos.x-center.x,dy=pos.y-center.y,distance=Math.hypot(dx,dy);
-              if (distance>threshold || (best && best.rank<=0 && best.d<=distance)) continue;
-              const q=footprint(o,pos);
-              if (q.l<0 || q.t<0 || q.h>=W || q.b>=H || commonRows(q,b)) continue;
-              for (const [i,j] of neighbours) {
-                const row=commonRows(q,b,i,j);
-                if (!row) continue;
-                const x=Math.max(row.l,row.lo-row.t,row.min+row.t);
-                best={x:x+i/2,y:row.t+j/2,dx,dy,d:distance,rank:-1,label:"Стык с №"+number};
-                break;
-              }
-            }
-          }
-        }
-      }
-      for (const v of points) {
-        for (const t of targets) offer(v,t,0);
-        for (const x of [0,W-1]) offer(v,{x,y:v.y,label:"Край поля"},1);
-        for (const y of [0,H-1]) offer(v,{x:v.x,y,label:"Край поля"},1);
-        for(const [a,b,n] of edges) {
-          const x=b.x-a.x, y=b.y-a.y;
-          if (!x && !y) continue;
-          const t=clamp(((v.x-a.x)*x+(v.y-a.y)*y)/(x*x+y*y),0,1);
-          offer(v,{x:a.x+x*t,y:a.y+y*t,label:"Грань №"+n},1);
-        }
-        const reach=Math.min(3,Math.ceil(threshold));
-        for (let y=Math.max(0,integer(v.y)-reach);y<=Math.min(H-1,integer(v.y)+reach);y++)
-          for (let x=Math.max(0,integer(v.x)-reach);x<=Math.min(W-1,integer(v.x)+reach);x++)
-            if (val[y*W+x]>=0) offer(v,{x,y,label:"Бит "+val[y*W+x]+" · "+x+" × "+y},2);
-      }
-      return best;
+      return nearestMagnet({field:field(),items,index,current:current(),unit:camera.unit,drag,axes,excludeSelf},points,center);
     }
     const turnCursor='url("data:image/svg+xml,'+encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none" stroke-linecap="round" stroke-linejoin="round">'+
@@ -1453,7 +1458,7 @@
     }
     return canvas;
   }
-  const api={mount,normalize,positions,period,anchors,makeRenderer,motionPeriod,describeShape,inRows,preview};
+  const api={mount,nearestMagnet,normalize,positions,period,anchors,makeRenderer,motionPeriod,describeShape,inRows,preview};
   if (typeof module !== "undefined" && module.exports) module.exports=api;
   else window.MayatnikRhombBuilder=api;
 })();
