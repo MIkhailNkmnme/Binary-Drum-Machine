@@ -36,6 +36,8 @@ window.RhombManualTracks=(()=>{
   }
   function valid(group,max) {
     return Array.isArray(group?.items) && Number.isInteger(group.index) && !!group.items[group.index] &&
+      (group.shared===undefined || typeof group.shared==="boolean") &&
+      (group.common===undefined ? !group.shared : validPath(group.common,max)) &&
       group.items.every(p=>p && Number.isInteger(p.h) && p.h>=3 && p.h<=4096 &&
         [p.x,p.y].every(v=>Number.isSafeInteger(v)&&Math.abs(v)<=max) && validPath(p.path,max));
   }
@@ -51,12 +53,19 @@ window.RhombManualTracks=(()=>{
     const box=document.createElement("div");
     box.id="romb-manual-tracks";
     box.innerHTML=`<div class="rm-tabs" role="group" aria-label="Выбор ромба"></div>
+      <div class="rm-mode gz-hx gz-pair gz-split romb-step-pair" role="group" aria-label="Маршруты ромбов">
+        <button type="button" id="romb-track-own" class="gz-half gz-h0" title="Каждый ромб повторяет свою запись"><span class="gz-nm" data-user-label>Свои</span></button>
+        <button type="button" id="romb-track-shared" class="gz-half gz-h1" title="Все ромбы повторяют общий цикл. При первом включении берётся копия выбранного пути"><span class="gz-nm" data-user-label>Общий</span></button>
+      </div>
       <div class="rm-tools"><button type="button" class="gz-hx" id="romb-track-add" title="Добавить ромб со своим циклом"><span class="gz-nm">+ Ромб</span></button>
       <button type="button" class="gz-hx" id="romb-track-remove" aria-label="Убрать выбранный ромб" title="Убрать выбранный ромб"><span class="gz-nm">−</span></button></div>
       <div class="rm-settings"><label>Высота <input aria-label="Высота ромба в строках" id="romb-track-height" type="number" min="3" max="4096"></label>
       <div><label>X<input aria-label="Начало X" id="romb-track-x" type="number"></label><label>Y<input aria-label="Начало Y" id="romb-track-y" type="number"></label></div></div>`;
     pad.insertBefore(box,before);
-    const [tabs,tools,settings]=box.children;
+    const [tabs,mode,tools,settings]=box.children;
+    const [own,shared]=mode.children;
+    own.onclick=()=>onAction("shared",false);
+    shared.onclick=()=>onAction("shared",true);
     const [add,remove]=tools.children;
     const inputs=[...settings.querySelectorAll("input")];
     for(const [i,input] of inputs.entries()) {
@@ -119,11 +128,14 @@ window.RhombManualTracks=(()=>{
       add.disabled=busy;
       remove.disabled=busy;
       if(!item)return;
+      own.disabled=shared.disabled=busy;
+      own.setAttribute("aria-pressed",String(!group.shared));
+      shared.setAttribute("aria-pressed",String(!!group.shared));
       items.forEach((p,i)=>{
         const b=tabs.children[i];
         b.disabled=busy;
         b.setAttribute("aria-pressed",String(group.index===i));
-        b.title="Ромб "+(i+1)+" · "+p.h+" строк · "+p.path.length+" ходов";
+        b.title="Ромб "+(i+1)+" · "+p.h+" строк · "+(group.shared ? group.common : p.path).length+" ходов";
       });
       [item.h,item.x,item.y].forEach((v,i)=>{
         const input=inputs[i];

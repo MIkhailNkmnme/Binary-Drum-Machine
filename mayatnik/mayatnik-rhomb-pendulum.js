@@ -639,8 +639,11 @@
   let trackPad,manualGroup=null,groupRecording=false,renderTracks,manualStart;
   function groupActive() {return !!manualGroup && manualField();}
   function selectedTrack() {return manualGroup.items[manualGroup.index];}
-  function trackPosition(at=frame) {return trackApi.pose(selectedTrack(),at-1);}
-  function groupReady() {return groupActive() && manualGroup.items.some(p=>p.path.length);}
+  function trackPath(item=selectedTrack()) {return manualGroup.shared ? manualGroup.common : item.path;}
+  function trackPosition(at=frame,item=selectedTrack()) {
+    return trackApi.pose(manualGroup.shared ? {...item,path:manualGroup.common} : item,at-1);
+  }
+  function groupReady() {return groupActive() && manualGroup.items.some(item=>trackPath(item).length);}
   function rebuildTracks() {
     const scene=capturePathScene();
     scene.frame=1;scene.lap=0;
@@ -649,6 +652,8 @@
   }
   function editTracks(action,value) {
     if (!canSteer() || manualSegment) return;
+    if (action==="shared" && !!manualGroup?.shared===value) return;
+    if (action==="select" && manualGroup?.index===value) return;
     stop();cancelStroke();
     groupRecording=false;
     if (!manualGroup) {
@@ -678,7 +683,13 @@
       handLoop=null;manualTurns=[];
     }
     const group=manualGroup, item=selectedTrack();
-    if (action==="add") {
+    if (action==="shared") {
+      group.shared=value;
+      if (value && !group.common) {
+        const source=item.path.length ? item : group.items.find(p=>p.path.length);
+        group.common=source?.path.slice() || [];
+      }
+    } else if (action==="add") {
       const h=Math.max(3,Math.floor(item.h/2));
       const right=Math.max(...group.items.map(p=>p.x+Math.floor((p.h-1)/2)));
       group.index=group.items.length;
@@ -691,7 +702,8 @@
       if (!group.items.length) manualGroup=null;
       else group.index=Math.min(group.index,group.items.length-1);
     } else if (action==="clear" || action==="record") {
-      item.path=[];
+      if (group.shared) group.common=[];
+      else item.path=[];
       groupRecording=action==="record";
     } else item[action]=value;
     rebuildTracks();
@@ -704,7 +716,7 @@
       rebuildTracks();
       return;
     }
-    item.path.push([trackApi.key(dx,dy),n,Number(wholeSource)]);
+    trackPath(item).push([trackApi.key(dx,dy),n,Number(wholeSource)]);
     guideStrip=null;phasePreviews?.clear();sequenceSearch?.invalidate();
     for (const t of checkpoints.keys()) if(t>frame) checkpoints.delete(t);
     advanceFrame();
@@ -726,12 +738,15 @@
     if (!active) { guideStrip=guidePast=null; cancelStroke(); manualFilm?.off(); return; }
     manualRoute?.sync();
     bitPad?.sync(handLoop,frame);
-    const group=groupActive(), path=group ? selectedTrack().path : handLoop?.path;
+    const group=groupActive(), path=group ? trackPath() : handLoop?.path;
     const t=group ? frame-1 : frame-(handLoop?.first??frame);
     const step=path?.length ? trackApi.pose({x:0,y:0,path},t).step : -1;
     steeringPad.toggleAttribute("data-tracks",group);
     trackPad.sync(group ? manualGroup : null,path,step,!!manualSegment || !!options.salutSeed || !!options.triangleOnly);
     moveButtons[4].disabled=group ? !path.length : !manualTurns.length && !handLoop;
+    const clearTitle=group ? (manualGroup.shared?"Очистить общий цикл":"Очистить путь выбранного ромба") : "Удалить ручные ходы и пересчитать кадр";
+    moveButtons[4].title=clearTitle;
+    moveButtons[4].setAttribute("aria-label",clearTitle);
     for (const b of tipControls.children) {
       b.disabled=!!manualSegment || !!options.triangleOnly || !!options.salutSeed;
       b.setAttribute("aria-pressed",String(manualTip==="both" || manualTip===b.dataset.tip));
@@ -4742,7 +4757,7 @@
   function groupPoints(t) {
     const cx=horizontalCenter(), cy=verticalCenter()+Math.floor((rhombRows()-1)/2);
     return manualGroup.items.map(item=>{
-      const p=trackApi.pose(item,t), r=Math.floor((p.h-1)/2);
+      const p=trackPosition(t+1,item), r=Math.floor((p.h-1)/2);
       return {...p,center:cx+p.x,top:cy+p.y-r};
     });
   }
@@ -4762,7 +4777,7 @@
       points=groupPoints(frame);
     }
     const tip=activeManualTip();
-    const shapes=points.filter((p,i)=>!p.rest && (!frame || manualGroup.items[i].path.length))
+    const shapes=points.filter((p,i)=>!p.rest && (!frame || trackPath(manualGroup.items[i]).length))
       .map(p=>({...p,x:p.center,y:p.top+(p.h-1)/2,cut:tip==="both"?"full":tip,mode:"stop",stepX:p.dx,dx:0,dy:0}));
     if (shapes.length) {
       // The builder reads every diamond from the same pre-frame cells.
