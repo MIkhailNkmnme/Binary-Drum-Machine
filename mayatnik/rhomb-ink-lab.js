@@ -417,7 +417,7 @@
         body.hidden=o.mode==='off' || enabled;
         levels.setAttribute('aria-pressed',String(enabled));
         if (!enabled) clearHistory();
-        if (!enabled && table.open) table.close();
+        if (!enabled && isOpen()) closeTable();
         preview();
       }
       refreshControls=render;
@@ -493,7 +493,8 @@
         #romb-level-table button:active{background:#498290}
       `;
       const handle=table.querySelector('.level-head');
-      let drag=null;
+      let drag=null, popup=null;
+      const isOpen=()=>table.open || !!popup;
       function placeTable(x,y) {
         const rect=table.getBoundingClientRect();
         if (!rect.width) return;
@@ -502,7 +503,7 @@
         table.style.top=Math.max(0,Math.min(y??rect.top,innerHeight-rect.height))+'px';
       }
       handle.onpointerdown=e=>{
-        if (e.button!==0 || drag || e.target.closest('button')) return;
+        if (popup || e.button!==0 || drag || e.target.closest('button')) return;
         const rect=table.getBoundingClientRect();
         handle.setPointerCapture(e.pointerId);
         drag={id:e.pointerId,x:e.clientX-rect.left,y:e.clientY-rect.top};
@@ -583,7 +584,7 @@
       let renderedFrame;
       updateTable=(sources,kind,number,revision)=>{
         rememberFrame(sources,kind,number,revision);
-        if (!table.open || !tableDirty) return;
+        if (!isOpen() || !tableDirty) return;
         tableDirty=false;
         captionOutput.textContent=kind+' '+number;
         while (frames.cells.length>3+history.length) {
@@ -633,21 +634,69 @@
         if (history.length===1) scroller.scrollLeft=0;
       };
       table.querySelector('.level-auto').onclick=()=>{o.colors={};levelInks.clear();saveColors();};
-      table.querySelector('.level-close').onclick=()=>table.close();
+      // Leave the fallback dialog in the board so fullscreen layout changes
+      // never pull the live rows and controls out of their own window.
+      function parkTable() {
+        popup=null;
+        table.append(handle,scroller);
+        levels.setAttribute('aria-expanded','false');
+      }
+      function closeTable() {
+        if (popup) {
+          const child=popup;
+          parkTable();
+          child.close();
+        } else if (table.open) table.close();
+      }
+      function escape(e) {
+        if (e.key!=='Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        closeTable();
+      }
+      function openTable() {
+        const child=window.open('','_blank','popup,resizable=yes,scrollbars=yes,width=460,height=720');
+        if (!child) { table.show(); return; }
+        popup=child;
+        const doc=child.document;
+        doc.documentElement.lang='ru';
+        doc.title='Уровни 1 · Ромб‑2';
+        const style=doc.createElement('style');
+        style.textContent=css.textContent+`
+          @font-face{font-family:"Zerk Teletype";src:url("../_fonts/ZerkTeletype.ttf") format("truetype");font-display:swap}
+          html,body{margin:0;height:100%;overflow:hidden;background:#0c1923;color-scheme:dark}
+          body *{font-family:"Zerk Teletype",monospace!important;font-synthesis:none}
+          #romb-level-table{display:flex;flex-direction:column;gap:2px;position:static;
+            width:100%;height:100%;max-height:none;border:0;box-shadow:none}
+          #romb-level-table .level-scroll{flex:1}
+          #romb-level-table .level-head,#romb-level-table .level-head:active{cursor:default}
+        `;
+        doc.head.append(style);
+        const host=doc.createElement('main');
+        host.id=table.id;
+        doc.body.append(host);
+        host.append(handle,scroller);
+        doc.addEventListener('keydown',escape);
+        child.addEventListener('pagehide',()=>{if (popup===child) parkTable();},{once:true});
+        scroller.focus({preventScroll:true});
+      }
+      table.querySelector('.level-close').onclick=closeTable;
       document.addEventListener('click',e=>{
         if (table.open && !table.contains(e.target) && !levels.contains(e.target)) table.close();
       },true);
+      window.addEventListener('pagehide',closeTable);
       anchor.closest('main').append(table);
       levels.setAttribute('aria-controls',table.id);
       levels.setAttribute('aria-haspopup','dialog');
+      levels.setAttribute('aria-description','Открыть таблицу уровней в отдельном окне');
       levels.setAttribute('aria-expanded','false');
       levels.onclick=()=>{
-        if (table.open) {
+        if (isOpen()) {
           update({...o,mode:previousMode});
           return;
         }
         tableDirty=true;
-        table.show();
+        openTable();
         levels.setAttribute('aria-expanded','true');
         if (o.mode==='levels') change(true);
         else {
@@ -655,8 +704,8 @@
           update({...o,mode:'levels'});
         }
       };
-      table.onclose=()=>levels.setAttribute('aria-expanded',String(table.open));
-      table.onkeydown=e=>{if (e.key==='Escape') {e.stopPropagation();table.close();}};
+      table.onclose=()=>levels.setAttribute('aria-expanded',String(isOpen()));
+      table.onkeydown=escape;
       anchor.after(box,simple);
       render();
     }
