@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.666</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.667</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=649"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=666"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=667"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -1747,6 +1747,7 @@
     .romb-board canvas:focus-visible { outline: 1px solid var(--cyan); outline-offset: 2px; }
     .romb-board .romb-zoomed { cursor: grab; touch-action:var(--romb-touch-drag, none); }
     .romb-board .romb-zoomed:active { cursor: grabbing; }
+    #romb-field[data-wheel-zoom]:not(.romb-crop-mode):not([data-copy-edit]):not(:active) { cursor:crosshair; }
     #romb-field-stage:is([data-scroll-side="left"],[data-scroll-side="center"],[data-scroll-side="right"]) > #romb-field:not(.romb-crop-mode):not(:active) { cursor:ns-resize; }
     .romb-board canvas.romb-crop-mode, .romb-board canvas.romb-crop-mode:active { cursor: var(--romb-crop-cursor, default); touch-action:var(--romb-touch-drag, none); }
     .romb-zen-open { overflow: hidden; }
@@ -1777,6 +1778,21 @@
       position:relative; flex:none; overflow:visible; pointer-events:none; align-self:flex-end;
       --zoom-gap:2px; gap:var(--zoom-gap); margin-block:10px;
       --outer-gap:calc(var(--romb-mode-size) / 2);
+    }
+    /* One backing behind the three diamonds, including the two gaps. */
+    .romb-draft-two .romb-zoom-rail::before {
+      --half-step:calc((var(--romb-mode-size) + var(--zoom-gap)) / 2);
+      --step:calc(2 * var(--half-step));
+      content:""; position:absolute; inset:-4px; background:#0e1116; pointer-events:none;
+      clip-path:polygon(50% 0, 100% calc(50% - var(--step)),
+        calc(100% - var(--half-step)) calc(50% - var(--half-step)), 100% 50%,
+        calc(100% - var(--half-step)) calc(50% + var(--half-step)), 100% calc(50% + var(--step)),
+        50% 100%, 0 calc(50% + var(--step)), var(--half-step) calc(50% + var(--half-step)),
+        0 50%, var(--half-step) calc(50% - var(--half-step)), 0 calc(50% - var(--step)));
+    }
+    .romb-zen:not(.romb-zen-controls) .romb-zoom-rail::before {
+      inset-block:calc(var(--romb-mode-size) + var(--zoom-gap) - 4px);
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
     }
     .romb-zoom-rail :is(#romb-zoom-in,#romb-zoom-out)::after {
       content:""; position:absolute; inset:calc(-1 * var(--above)) 0 calc(-1 * var(--below));
@@ -3381,7 +3397,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.666</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.667</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

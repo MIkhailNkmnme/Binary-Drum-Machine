@@ -19000,9 +19000,17 @@
     return x < left ? "left" : x >= right ? "right" : "";
   }
 
+  function outsideDraftZoomHeight(y) {
+    return draftZoomBounds && (y < draftZoomBounds.top || y >= draftZoomBounds.bottom);
+  }
+
   function paintScrollSide(event) {
     const point = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
     let side = event.pointerType === "touch" ? "" : scrollSideAt(point.x, point.y);
+    if (draftTwo) {
+      canvas.toggleAttribute("data-wheel-zoom", event.pointerType !== "touch" && !side &&
+        !outsideDraftZoomHeight(point.y) && !mobileDraft?.matches && !sideScrollWithoutZoom() && !liveFixedStudy());
+    }
     if (side !== "center" && liveCornerRhombs()) side = "";
     if (fieldStage.dataset.scrollSide !== side) fieldStage.dataset.scrollSide = side;
   }
@@ -19129,8 +19137,7 @@
         return;
       }
       const onDraftField = draftTwo && draftZoomBounds && (event.currentTarget === canvas || action);
-      const outsideDraftField = onDraftField && (side || action ||
-        screen.y < draftZoomBounds.top || screen.y >= draftZoomBounds.bottom);
+      const outsideDraftField = onDraftField && (side || action || outsideDraftZoomHeight(screen.y));
       if (outsideDraftField || (!ctrlZoom && (action ||
           (element === canvas && !phaseArea && !sideEditorViewport && (liveFixedStudy() || side))))) {
         wheelDistance = 0;
@@ -19803,7 +19810,10 @@
     }
   }
   for (const type of ["pointerleave", "pointercancel"]) {
-    canvas.addEventListener(type, () => { delete fieldStage.dataset.scrollSide; });
+    canvas.addEventListener(type, () => {
+      delete fieldStage.dataset.scrollSide;
+      canvas.removeAttribute("data-wheel-zoom");
+    });
   }
   window.addEventListener("scroll", () => {
     if (fieldWave?.values || fieldBoard.classList.contains("romb-full-height") || halfPhaseMode() || constructorSideView()) redraw();
