@@ -19409,6 +19409,7 @@
       if (drag.action && !drag.moved) {
         if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 6) return;
         drag.moved = true;
+        drag.action.removeAttribute("data-romb-press");
         drag.action.setAttribute("data-field-action-dragged", "");
       }
       if (drag.crop) {
@@ -20110,7 +20111,12 @@
     function showPress(event) {
       if (event.button > 0) return;
       const control = event.target.closest?.("button,summary,[role=button],.romb-strobe-frequency label,.romb-diamond-count label");
-      if (!control || control.matches(":disabled,[aria-disabled=true],.romb-field-action")) return;
+      if (!control || control.matches(":disabled,[aria-disabled=true]")) return;
+      if (control.matches(".romb-field-action")) {
+        // A pointer click already flashed on press. Keyboard activation has no pointerdown.
+        if (event.type === "pointerdown" || !event.detail) flash(control);
+        return;
+      }
       if (control === backButton || control === stepButton) {
         const side = control === backButton ? "back" : "forward";
         flash(root.querySelector('.romb-brand-label[data-direction="' + side + '"]'));

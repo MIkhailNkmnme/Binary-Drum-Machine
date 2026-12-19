@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.691</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.692</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=673"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=691"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=692"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1334,6 +1334,8 @@
       .romb-field-action:hover + .romb-field-shade,
       #rhomb-pendulum:has(#romb-play:hover) [data-romb-field-action="play"] + .romb-field-shade { opacity:1; }
     }
+    .romb-field-action[data-romb-press] + .romb-field-shade::before { background:rgb(136 222 255 / 15%); }
+    .romb-field-action[data-romb-press] + .romb-field-shade,
     .romb-field-action:focus-visible + .romb-field-shade,
     .romb-field-action:active:not([aria-disabled="true"]) + .romb-field-shade { opacity:1; }
     .romb-field-action-zone[data-lower-zone] .romb-field-shade {
@@ -2042,7 +2044,7 @@
     .romb-size-tab form button {width:26px; padding:0; background:#234332; cursor:pointer; color:#aeff90}
     .romb-size-tab form button:hover {background:#32664c}
     .romb-zen:not(.romb-zen-controls) .romb-size-tab .romb-route-options {display:none}
-    #rhomb-pendulum [data-romb-press] {
+    #rhomb-pendulum [data-romb-press]:not(.romb-field-action) {
       filter:brightness(1.5) drop-shadow(0 0 2px #68d9ff) !important;
       outline:1px solid #a4edff !important; outline-offset:-1px;
       --romb-wing-ink:#adf2ff !important; --romb-button-outline:#adf2ff !important;
@@ -3533,7 +3535,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=425">Инструкция</a>
+      <a href="romb-instruction.html?v=426">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3549,7 +3551,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.691</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.692</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
