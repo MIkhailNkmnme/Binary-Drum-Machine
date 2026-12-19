@@ -635,6 +635,82 @@
     reset(scene,{keepScale:true,keepFilm:true});
   }
   let wholeSource=false, wholeButton, stamping=false;
+  const trackApi=window.RhombManualTracks;
+  let trackPad,manualGroup=null,groupRecording=false,renderTracks,manualStart;
+  function groupActive() {return !!manualGroup && manualField();}
+  function selectedTrack() {return manualGroup.items[manualGroup.index];}
+  function trackPosition(at=frame) {return trackApi.pose(selectedTrack(),at-1);}
+  function groupReady() {return groupActive() && manualGroup.items.some(p=>p.path.length);}
+  function rebuildTracks() {
+    const scene=capturePathScene();
+    scene.frame=1;scene.lap=0;
+    scene.routes=scene.routes.map(entries=>new Map(entries));
+    reset(scene,{keepScale:true});
+  }
+  function editTracks(action,value) {
+    if (!canSteer() || manualSegment) return;
+    stop();cancelStroke();
+    groupRecording=false;
+    if (!manualGroup) {
+      const path=handLoop?.path?.slice() || [];
+      if (!path.length && handLoop?.bits) {
+        for(let i=0;i<8;i++) path.push([trackApi.key(...window.RhombManualBits.motion(handLoop,handLoop.first+i)),1,Number(wholeSource)]);
+      }
+      const start=sourceRhombs(false)[0];
+      let x=handLoop?.x ?? (start ? start.center-horizontalCenter() : 0);
+      let y=handLoop?.y ?? (start ? start.top-verticalCenter() : 0);
+      if (!path.length && manualTurns.length) {
+        // Retain the contiguous manual part of a path drawn before pressing +.
+        let last=manualTurns.length-1;
+        while(last>=0 && manualTurns[last][0]>frame)last--;
+        for(let i=last;i>=0;i--) {
+          const [at,tx,ty,dx,mode]=manualTurns[i], prev=manualTurns[i-1];
+          const py=prev && prev[0]===at-1 ? prev[2] : manualStart?.at===at ? manualStart.y : null;
+          if (py===null || Math.abs(ty-py)>1) break;
+          const dy=ty-py;
+          path.push([trackApi.key(dx,dy),1,Number(mode===1)]);
+          x=tx-dx;y=ty-dy;
+          if (!prev || prev[0]!==at-1) break;
+        }
+        path.reverse();
+      }
+      manualGroup={index:0,items:[{x,y,h:Math.max(3,rhombRows()),path}]};
+      handLoop=null;manualTurns=[];
+    }
+    const group=manualGroup, item=selectedTrack();
+    if (action==="add") {
+      const h=Math.max(3,Math.floor(item.h/2));
+      const right=Math.max(...group.items.map(p=>p.x+Math.floor((p.h-1)/2)));
+      group.index=group.items.length;
+      group.items.push({x:right+Math.floor((h-1)/2)+3,y:item.y,h,path:[]});
+    } else if (action==="select") {
+      group.index=value;
+      syncTransport();redraw();return;
+    } else if (action==="remove") {
+      group.items.splice(group.index,1);
+      if (!group.items.length) manualGroup=null;
+      else group.index=Math.min(group.index,group.items.length-1);
+    } else if (action==="clear" || action==="record") {
+      item.path=[];
+      groupRecording=action==="record";
+    } else item[action]=value;
+    rebuildTracks();
+  }
+  function steerGroup(dx,dy,n) {
+    stop();
+    const item=selectedTrack();
+    if (!groupRecording) {
+      item.x+=n*dx;item.y+=n*dy;
+      rebuildTracks();
+      return;
+    }
+    item.path.push([trackApi.key(dx,dy),n,Number(wholeSource)]);
+    guideStrip=null;phasePreviews?.clear();sequenceSearch?.invalidate();
+    for (const t of checkpoints.keys()) if(t>frame) checkpoints.delete(t);
+    advanceFrame();
+    if(n>1) {manualSegment={dx,dy,group:true};pending=n-1;}
+    syncTransport();syncEdgeButtons();announcePosition();redraw();
+  }
   const moveButtons=[];
   let steering=false, steeringButton, steeringPad, steeringPosition, manualMenu;
   const heldArrows=new Set();
@@ -650,18 +726,28 @@
     if (!active) { guideStrip=guidePast=null; cancelStroke(); manualFilm?.off(); return; }
     manualRoute?.sync();
     bitPad?.sync(handLoop,frame);
-    moveButtons[4].disabled=!manualTurns.length && !handLoop;
+    const group=groupActive(), path=group ? selectedTrack().path : handLoop?.path;
+    const t=group ? frame-1 : frame-(handLoop?.first??frame);
+    const step=path?.length ? trackApi.pose({x:0,y:0,path},t).step : -1;
+    steeringPad.toggleAttribute("data-tracks",group);
+    trackPad.sync(group ? manualGroup : null,path,step,!!manualSegment || !!options.salutSeed || !!options.triangleOnly);
+    moveButtons[4].disabled=group ? !path.length : !manualTurns.length && !handLoop;
     for (const b of tipControls.children) {
       b.disabled=!!manualSegment || !!options.triangleOnly || !!options.salutSeed;
       b.setAttribute("aria-pressed",String(manualTip==="both" || manualTip===b.dataset.tip));
     }
     wholeButton.setAttribute("aria-pressed",String(wholeSource));
     guideButton.setAttribute("aria-pressed",String(triangleGuides));
-    const capturing=!!handLoop?.recording;
+    const capturing=group ? groupRecording : !!handLoop?.recording;
     loopButton.disabled=!!manualSegment?.finishLoop;
     loopButton.setAttribute("aria-pressed",String(capturing));
-    loopButton.setAttribute("aria-label",capturing ? "Завершить запись и повторять ходы по кругу" : "Начать запись ручных ходов");
-    loopButton.firstChild.textContent=capturing ? "● "+(handLoop.last-handLoop.first) : "Запись";
+    loopButton.setAttribute("aria-label",capturing ? "Завершить запись и сохранить цикл" : "Начать запись ручных ходов");
+    loopButton.firstChild.textContent=capturing ? "● "+(path?.length??0) : "Запись";
+    if (group) {
+      const p=trackPosition();
+      steeringPosition.textContent="X "+p.x+" · Y "+p.y;
+      return;
+    }
     const point=sourceRhombs(false)[0];
     steeringPosition.textContent=point ? "X "+(point.center-horizontalCenter())+" · Y "+(point.top-verticalCenter()) : "";
   }
@@ -719,35 +805,44 @@
     } else stepForward();
   }
 
-  function toggleHandRecording() {
-    if (handLoop?.recording && chordTimer!==null) performStroke();
+  function toggleHandRecording(startPlayback=false) {
+    if ((handLoop?.recording || groupRecording) && chordTimer!==null) performStroke();
     cancelStroke();
-    if (handLoop?.recording && manualSegment) {
+    if ((groupRecording || handLoop?.recording) && manualSegment) {
       // Include the whole precise move even if the second click comes mid-segment.
-      manualSegment.finishLoop=true;
+      manualSegment.finishLoop=startPlayback?"play":"stop";
       syncSteering();
+      return;
+    }
+    if (groupActive()) {
+      if (!groupRecording) editTracks("record");
+      else {
+        groupRecording=false;
+        syncTransport();
+        if(startPlayback && groupReady()) togglePlay();
+      }
       return;
     }
     stop();
     if (handLoop?.recording) {
-      finishHandRecording();
+      finishHandRecording(startPlayback);
       return;
     }
     const bits=handLoop?.bits, bitStart=handLoop?.first;
-    handLoop={first:frame,last:frame,recording:true,bits,bitStart};
+    handLoop={first:frame,last:frame,recording:true,bits,bitStart,path:[]};
     syncTransport();
   }
-  function finishHandRecording() {
-    const {first,last,x,y}=handLoop;
+  function finishHandRecording(startPlayback=false) {
+    const {first,last,x,y,path}=handLoop;
     // The recorded turns already contain rests and the whole-source flag per step.
-    handLoop=last>first ? {first,last,x,y} : null;
+    handLoop=last>first ? {first,last,x,y,path} : null;
     syncTransport();
-    if (manualLoopReady()) togglePlay();
+    if (startPlayback && manualLoopReady()) togglePlay();
   }
   // Повторяем записанные смещения. Положение и накопленные биты продолжают
   // меняться, даже если в записи всего одна стрелка.
   function extendHandLoop() {
-    if (!manualField()) return;
+    if (!manualField() || !steering && handLoop.path?.length) return;
     const {first,last}=handLoop;
     if (handLoop.bits) {
       if (frame>=first && !(manualTurns.at(-1)?.[0]>frame)) {
@@ -775,6 +870,7 @@
     manualTurns.push(turn);
   }
   function manualLoopReady() {
+    if (groupActive()) return groupReady();
     return steering && handLoop && (handLoop.bits || (!handLoop.recording && handLoop.last>handLoop.first)) && canSteer();
   }
   function resizeForReplay(w,h) {
@@ -819,6 +915,7 @@
       expandForTurn(turn);
     }
     if (manualTurns.at(-1)?.[0]>frame) manualTurns=manualTurns.filter(p=>p[0]<=frame);
+    if (!privateRunDepth && manualTurns.at(-1)?.[0]!==frame) manualStart={at:frame+1,y:turn[2]-dy};
     manualTurns.push(turn);
     if (handLoop?.recording) {
       if (frame<handLoop.first || frame>handLoop.last) handLoop.first=frame;
@@ -827,6 +924,13 @@
         handLoop.y=turn[2]-dy;
       }
       handLoop.last=frame+1;
+      if (!privateRunDepth) {
+        const path=handLoop.path??=[];
+        if (manualSegment && path.length) {
+          const [key,n,whole]=path.at(-1);
+          handLoop.path=[...path.slice(0,-1),[key,n+1,whole]];
+        } else path.push([trackApi.key(dx,dy),1,Number(wholeSource)]);
+      }
     }
   }
   function steer(dx,dy,bitStep=false) {
@@ -834,6 +938,7 @@
     const count=bitStep ? 1 : manualRoute.count(dx,dy);
     if (!count || count>maxFrame-frame) return;
     guideStrip=null;
+    if (groupActive()) {steerGroup(dx,dy,count);return;}
     if (!bitStep && handLoop?.bits) setBitLoop(null);
     if (handLoop && !handLoop.recording) handLoop=null;
     stop();
@@ -856,6 +961,7 @@
     syncTransport();syncEdgeButtons();announcePosition();redraw();
   }
   function clearTurns() {
+    if (groupActive()) {editTracks("clear");return;}
     manualRoute?.restore(null);
     handLoop=null;
     if (!manualTurns.length) {syncTransport();return;}
@@ -878,6 +984,10 @@
     if (!steering || !manualField() || !field || fieldWave?.values) return null;
     const point=sourceRhombs(false)[0];
     if (!point) return null;
+    if (groupActive()) {
+      const {x,y,h}=trackPosition();
+      return {frame,x,y,width:2*Math.floor((h-1)/2)+1,height:h};
+    }
     return {frame,x:point.center-horizontalCenter(),y:point.top-verticalCenter(),width:2*depth-1,height:rhombRows()};
   }
   function filmBox(p,square) {
@@ -990,7 +1100,7 @@
   // половины с общей или двойной средней строкой, в режиме треугольника одна.
   function drawTriangleGuides(ctx,x,y,scale,ratio,w,h) {
     const p=filmPosition();
-    if (!p || p.height*scale<3) {guideStrip=guidePast=null;return;}
+    if (groupActive() || !p || p.height*scale<3) {guideStrip=guidePast=null;return;}
     const anchor=manualFilm?.anchor || manualRoute?.origin;
     const top=verticalCenter()+(anchor?.y ?? p.y)-fieldRowOrigin();
     const cx=horizontalCenter()+(anchor?.x ?? p.x)+.5-fieldColumns().origin;
@@ -1139,8 +1249,8 @@
     loopControls.innerHTML='<button id="romb-manual-record" type="button" class="gz-half gz-h0"><span class="gz-nm" data-user-label>Запись</span></button>'+
       '<button id="romb-manual-play" type="button" class="gz-half gz-h1"><span class="gz-nm" data-user-label>Плей</span></button>';
     [loopButton,manualPlay]=loopControls.children;
-    loopButton.title="Записать ходы. Повторное нажатие запускает запись по кругу с текущей позиции.";
-    loopButton.onclick=toggleHandRecording;
+    loopButton.title="Записать ходы. Повторное нажатие завершает запись. Плей запускает повтор по кругу.";
+    loopButton.onclick=()=>toggleHandRecording();
     manualPlay.onclick=()=>play.click();
     pad.append(steeringPosition);
     bitPad=window.RhombManualBits.mount(pad,{
@@ -1148,6 +1258,7 @@
       edit:setBitLoop, step:stepBitLoop
     });
     pad.append(wholeButton,loopControls,hint);
+    trackPad=trackApi.mount({pad,arrows:moveButtons,before:pad.querySelector("#romb-manual-bits")||loopControls,onAction:editTracks,max:MayatnikEdgeFlow.MAX_FRAME});
     manualFilm=window.RhombManualFilm.mount({pad,hint,stop,redraw:()=>{
       manualRoute?.sync();
       redraw();
@@ -1870,6 +1981,7 @@
     handLoop=null;
     wholeSource=false;
     manualTip="both";
+    manualGroup=null;groupRecording=false;manualStart=null;
     manualTurns=[];
     options.emptyStart = draftTwo && saved.emptyStart === true;
     options.zeroFrontOne = draftTwo && saved.zeroFrontOne === true;
@@ -2620,7 +2732,7 @@
   }
 
   function canAdvanceFrames() {
-    return builder?.active || selectedAssembly === "four" || fractalActive() || isHorizontal() || isVertical() || usesVertexRoute();
+    return groupActive() || builder?.active || selectedAssembly === "four" || fractalActive() || isHorizontal() || isVertical() || usesVertexRoute();
   }
 
   function isJoint() {
@@ -2835,12 +2947,15 @@
     if (shared?.manual && manualField()) {
       const {turns,whole,loop}=shared.manual;
       manualTurns=turns.slice();
+      manualGroup=shared.manual.group||null;
+      manualStart=shared.manual.start;
+      if (!manualGroup) groupRecording=false;
       wholeSource=whole;
       manualTip=shared.manual.tip || "both";
       triangleGuides=shared.manual.guides!==false;
       steering=!scenePlayer && mainTab && shared.manual.enabled!==false;
       if (loop) {
-        handLoop={first:loop.first,last:loop.last,bits:loop.bits,recording:!loop.bits && loop.first===loop.last};
+        handLoop={first:loop.first,last:loop.last,bits:loop.bits,path:loop.path,recording:!loop.bits && loop.first===loop.last};
         if (loop.bits) bitPad?.restore(loop.bits);
       }
     }
@@ -3254,7 +3369,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (activeManualTip()!=="both" || handLoop?.bits || manualTurns.length || options.bottomTriangle || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (groupActive() || activeManualTip()!=="both" || handLoop?.bits || manualTurns.length || options.bottomTriangle || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         options.reflectedLowerInverse || options.middleRowMode !== "single" || alternatesDirection() || usesVertexRoute() ||
         [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
@@ -4624,7 +4739,58 @@
     frame++;
   }
 
+  function groupPoints(t) {
+    const cx=horizontalCenter(), cy=verticalCenter()+Math.floor((rhombRows()-1)/2);
+    return manualGroup.items.map(item=>{
+      const p=trackApi.pose(item,t), r=Math.floor((p.h-1)/2);
+      return {...p,center:cx+p.x,top:cy+p.y-r};
+    });
+  }
+  function advanceTracks() {
+    invalidateContourRegions();
+    let points=groupPoints(frame);
+    let dw=0,dh=0;
+    for(const p of points) {
+      const r=Math.floor((p.h-1)/2);
+      dw=Math.max(dw,r-p.center,p.center+r+1-field.W);
+      dh=Math.max(dh,-p.top,p.top+p.h-field.H);
+    }
+    if(dw || dh) {
+      dw=4*Math.ceil(dw/2);dh=4*Math.ceil(dh/2);
+      growFieldToReach(null,null,field.H+dh,field.W+dw);
+      if(!privateRunDepth) shiftManualCamera(dw,dh);
+      points=groupPoints(frame);
+    }
+    const tip=activeManualTip();
+    const shapes=points.filter((p,i)=>!p.rest && (!frame || manualGroup.items[i].path.length))
+      .map(p=>({...p,x:p.center,y:p.top+(p.h-1)/2,cut:tip==="both"?"full":tip,mode:"stop",stepX:p.dx,dx:0,dy:0}));
+    if (shapes.length) {
+      // The builder reads every diamond from the same pre-frame cells.
+      renderTracks??=window.MayatnikRhombBuilder.makeRenderer();
+      const corner=tip==="bottom"?3:tip==="top"?0:vertexCorner(options.vertexRoute,false,frame);
+      const pass=renderTracks(field,shapes,0,options.buildMode,(tile,d,from,dx,counts,shape)=>{
+        const singleMiddleRow=tile.H%2===1;
+        const settings={...options,triangleOnly:false,singleMiddleRow,lowerLeftTurn:false,
+          middleRowMode:singleMiddleRow?(options.middleRowMode==="solid"?"solid":"single"):"duplicate"};
+        const draw=tip!=="both"?drawSingleTip:from===3?drawUpwardPass:drawPass;
+        const gate=motionGate(tile,shape.stepX);
+        if (!shape.whole) draw(tile,d,d,d,options.buildMode,0,0,settings,from,gate,counts);
+        else {
+          const stamp=MAYATNIK.field(tile.W,tile.H,"empty");
+          draw(stamp,d,d,d,options.buildMode,0,0,settings,from);
+          for(let i=0;i<stamp.val.length;i++) if(stamp.val[i]>=0)
+            tile.val[i]=addBit(tile.val[i],stamp.val[i],options.buildMode,gate,i,counts);
+        }
+      },new Set([corner]),[0],initialApexSeeds,fieldRowOrigin(),options.zeroPairEmpty,false,options.zeroVoidEmpty,options.zeroPairOne,passLevels());
+      firstPaintedRow=Math.min(firstPaintedRow,pass.first);
+      endPaintedRow=Math.max(endPaintedRow,pass.last);
+    }
+    column=points[manualGroup.index].center;
+    frame++;
+  }
+
   function advanceBits() {
+    if (groupActive()) return advanceTracks();
     const turn=manualTurns.length && manualField() && turnAt(frame+1);
     if (turn && turn[0]===frame+1) {
       expandForTurn(turn);
@@ -5544,11 +5710,11 @@
     const retreat = hubFour && target < frame && frame - target < target - start;
     if (target !== frame || needPrevious) frameDifference = differenceAnchor = null;
     if (!retreat && checkpoint) {
-      if (manualTurns.length && manualField()) resizeForReplay(checkpoint.saved.width,checkpoint.saved.height);
+      if (groupActive() || manualTurns.length && manualField()) resizeForReplay(checkpoint.saved.width,checkpoint.saved.height);
       restoreCheckpoint(start, checkpoint.saved);
       sequenceSearch?.replayErasure(field, frame);
     } else if (!retreat && frame > latest) {
-      if (manualTurns.length && manualField()) {
+      if (groupActive() || manualTurns.length && manualField()) {
         const size=fieldSize();
         resizeForReplay(size.columns,size.height);
       }
@@ -6665,6 +6831,10 @@
   // upper/lower pieces; joint routes retain the two most recent whole rhombs.
   function sourceRhombs(all = true, previous = false) {
     const t=frame-Number(previous);
+    if (groupActive()) {
+      const points=groupPoints(t-1);
+      return all ? points : [points[manualGroup.index]];
+    }
     const turn=manualTurns.length && manualField() && turnAt(t);
     if (turn && turn[0]===t) return [manualPoint(turn)];
     if (hubTriangleFeed) return trianglePairPoints(Math.max(0, frame - 1));
@@ -14146,7 +14316,7 @@
     const unavailable = {orbitStart:"—", orbitEnd:"—", orbitPeriod:"—", orbitReturn:"—"};
     if (!draftTwo || !data || wave || !field || fieldError || builder?.active || selectedAssembly || rowVertexRoute() ||
         fractalActive() || isVertical() || splitAxis("x") || openFieldWidth || openFieldHeight ||
-        manualTurns.length || options.bottomTriangle || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || options.voidLevels || alternatesDirection() ||
+        groupActive() || manualTurns.length || options.bottomTriangle || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || options.voidLevels || alternatesDirection() ||
         options.buildMode !== "xor" || triangleSide() !== "both" ||
         (!options.triangleOnly && (!options.singleMiddleRow || !options.lowerPairXor || options.lowerLeftTurn ||
           options.reflectedLowerInverse || options.middleRowMode !== "single" || options.zeroBottomTip)) ||
@@ -16545,7 +16715,12 @@
       stop();
       steering=open;
       // Прекращаем запись и повторы, сохраняя все уже сделанные шаги.
-      if (!open) handLoop=null;
+      if (!open) {
+        if (handLoop?.path?.length) {
+          if (handLoop.recording) finishHandRecording();
+        } else handLoop=null;
+        groupRecording=false;
+      }
       try { localStorage.setItem(key,String(open)); } catch {}
       syncTransport();
       syncEdgeButtons();
@@ -16779,7 +16954,7 @@
   }
 
   function knownGifCycle(wrap, reverse, bounce = currentBounce(), insideBounce = currentInsideBounce()) {
-    if (manualTurns.length || options.bottomTriangle || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || builder?.active || selectedAssembly === "four" || bounce || insideBounce) return null;
+    if (groupActive() || manualTurns.length || options.bottomTriangle || options.salutSeed || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || builder?.active || selectedAssembly === "four" || bounce || insideBounce) return null;
     // Reversing at contact turns both branches before either reaches a side.
     if (!fractalActive() && !options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor &&
         !options.reflectedLowerInverse && options.middleRowMode === "single" && !options.zeroBottomTip &&
@@ -17342,15 +17517,18 @@
   // Храним ходы с номером кадра и смещением, без копии растущей матрицы.
   function capturePathScene() {
     const scene=captureShareScene();
-    if (manualField() && (steering || manualTurns.length || handLoop || manualTip!=="both") && !scene.animatrix) {
+    if (manualField() && (steering || manualGroup || manualTurns.length || handLoop || manualTip!=="both") && !scene.animatrix) {
       scene.manual={turns:manualTurns,whole:wholeSource,guides:triangleGuides,enabled:steering,tip:manualTip};
+      if (manualGroup) scene.manual.group=manualGroup;
+      else if(manualStart && manualTurns.length) scene.manual.start=manualStart;
       if (manualRoute?.origin) scene.manual.origin=manualRoute.origin;
       if (handLoop) {
         const {first,last}=handLoop;
         scene.manual.loop={first,last};
+        if (handLoop.path) scene.manual.loop.path=handLoop.path;
         if (handLoop.bits && !handLoop.recording) scene.manual.loop.bits=handLoop.bits;
         // Автоматические повторения восстанавливаются по номеру кадра.
-        if (last>first) scene.manual.turns=manualTurns.filter(t=>t[0]<=last);
+        if (steering && last>first) scene.manual.turns=manualTurns.filter(t=>t[0]<=last);
       }
     }
     return scene;
@@ -17542,7 +17720,10 @@
       const {turns,whole,loop,origin}=scene.manual || {};
       if (origin!==undefined && ![origin?.x,origin?.y].every(v=>Number.isSafeInteger(v) && Math.abs(v)<=maxFrame))
         throw Error("В ссылке повреждена привязка границ.");
-      if ((scene.manual.tip!==undefined && !["both","top","bottom"].includes(scene.manual.tip)) ||
+      if ((scene.manual.start!==undefined && ![scene.manual.start?.at,scene.manual.start?.y].every(v=>Number.isSafeInteger(v)&&Math.abs(v)<=maxFrame)) ||
+          (scene.manual.group!==undefined && (!trackApi?.valid(scene.manual.group,maxFrame) || loop || turns?.length)) ||
+          (loop?.path!==undefined && !trackApi?.validPath(loop.path,maxFrame)) ||
+          (scene.manual.tip!==undefined && !["both","top","bottom"].includes(scene.manual.tip)) ||
           (scene.manual.enabled!==undefined && typeof scene.manual.enabled!=="boolean") ||
           !validTurns(turns) || typeof whole!=="boolean" || scene.animatrix ||
           (loop!==undefined && (!Number.isSafeInteger(loop?.first) || !Number.isSafeInteger(loop.last) ||
@@ -18949,7 +19130,8 @@
       zone.disabled = blocked || (hubZen && zone.classList.contains("romb-brand-label"));
     }
     play.disabled = wave ? wave.suspended || (!moving && wave.transportFrame >= maxFrame) : resizing || (noMotion && !cycling) || (!moving && (hubFour && playDirection < 0 ? firstStep : lastStep));
-    if (steering && handLoop) play.disabled=!playing && !manualSegment && !manualLoopReady();
+    if (steering && handLoop) play.disabled=!playing && !manualSegment && !manualLoopReady() && !(handLoop.recording && handLoop.last>handLoop.first);
+    if (groupActive() && !wave) play.disabled=!playing && !groupReady();
     if (manualPlay) {
       manualPlay.disabled=play.disabled;
       manualPlay.setAttribute("aria-pressed",String(moving));
@@ -19184,16 +19366,16 @@
           if (waitingForErasure) break;
           try {
             // В запись попадают только пройденные клетки, включая остановку посреди отрезка.
-            if (manualSegment) appendManualStep(manualSegment.dx,manualSegment.dy);
+            if (manualSegment && !manualSegment.group) appendManualStep(manualSegment.dx,manualSegment.dy);
             advanceFrame();
             pending--;
             if (!pending && manualSegment) {
               const finish=manualSegment.finishLoop;
               manualSegment=null;
-              if (finish && handLoop?.recording) finishHandRecording();
+              if (finish && (handLoop?.recording || groupRecording)) toggleHandRecording(finish==="play");
             }
           } catch (error) {
-            if (!(error instanceof RangeError) || !(openFieldWidth || openFieldHeight || manualTurns.length)) throw error;
+            if (!(error instanceof RangeError) || !(openFieldWidth || openFieldHeight || manualTurns.length || groupActive())) throw error;
             fieldError = error.message;
             if (hubTriangleFeed && feedRequest) {
               window.parent.postMessage({type:"zerk-hub-layer-error",request:feedRequest.request,message:fieldError}, location.origin === "null" ? "*" : location.origin);
@@ -21048,7 +21230,15 @@
     }
     if (fieldResize) return;
     if (hubFour) return toggleHubPlayback(playDirection);
+    if (steering && (handLoop?.recording || groupRecording)) {toggleHandRecording(true);return;}
     if (manualSegment) {stop();redraw();return;}
+    if (groupActive()) {
+      if (playing || pending) {stop();redraw();return;}
+      if(!groupReady())return;
+      groupRecording=false;
+      beginPlayback(1);nextBatchAt=performance.now()+delay;
+      return;
+    }
     if (steering && handLoop) {
       if (playing || pending) {stop();redraw();return;}
       if (!manualLoopReady()) return;

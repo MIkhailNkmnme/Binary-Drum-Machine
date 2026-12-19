@@ -316,7 +316,7 @@
             const last=prior?.[now.indexOf(pos)] ?? prior?.[0];
             const dx=last ? sx*Math.sign(x-clamp(last.x+offset,e.l,W-e.r-1)) : 0;
             contributions?.fill(0);
-            draw(local,r+1,corner,dx,contributions);
+            draw(local,r+1,corner,dx,contributions,p);
             if (seeds) {
               const ax = corner === 1 ? r : corner === 2 ? -r : 0;
               const ay = corner === 3 ? h-1 : corner ? r : 0;
