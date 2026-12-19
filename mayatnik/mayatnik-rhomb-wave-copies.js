@@ -2,6 +2,7 @@
 window.MayatnikWaveCopies = {
   mount({board, canvas, create, capture, redraw}) {
     const layers = [];
+    let revision;
     let index = -1, camera = null, drag = null, blockClick = false;
     const panel = document.createElement("section");
     panel.id = "romb-wave-copies";
@@ -46,6 +47,7 @@ window.MayatnikWaveCopies = {
     function update() {
       const c=layers[index];
       create.setAttribute("aria-pressed",String(!!c));
+      syncMatches(c);
       panel.hidden=!c || !camera;
       canvas.toggleAttribute("data-copy-edit",!panel.hidden);
       if(c){
@@ -110,6 +112,128 @@ window.MayatnikWaveCopies = {
       index=layers.length-1;
     });
 
+    // Compare the selected snapshot with each target separately, before blending.
+    let match=null;
+    button("match","Авто X/Y","Подобрать сдвиги к оригиналу и к каждой видимой копии. Ещё раз — закрыть",()=>{
+      if(match)closeMatches();
+      else startMatches();
+    });
+    button("back","Назад","Вернуть сдвиг до поиска",()=>{
+      if(match)Object.assign(match.layer,match.before);
+    });
+    const results=document.createElement("section"), targets=document.createElement("select");
+    const progress=document.createElement("div"), choices=document.createElement("div");
+    results.className="wave-match";
+    results.hidden=true;
+    progress.setAttribute("role","status");
+    targets.setAttribute("aria-label","С чем сравнить выбранную копию");
+    results.append(progress,targets,choices);
+    panel.append(results);
+    targets.onchange=showChoices;
+    function closeMatches() {
+      if(!match)return;
+      match.worker?.terminate();
+      match=null;
+      results.hidden=true;
+      targets.replaceChildren();
+      choices.replaceChildren();
+      buttons.match.setAttribute("aria-pressed","false");
+      buttons.back.disabled=true;
+    }
+    function syncMatches(c) {
+      buttons.match.disabled=!c||c.hidden;
+      if(match && (c!==match.layer || c.hidden || c.matrix!==match.matrix))closeMatches();
+      buttons.match.setAttribute("aria-pressed",String(!!match));
+      buttons.back.disabled=!match || (match.before.x===c.x && match.before.y===c.y);
+      for(const b of choices.children) {
+        if(b.tagName==="BUTTON")b.setAttribute("aria-pressed",String(+b.dataset.x===c.x && +b.dataset.y===c.y));
+      }
+    }
+    function fitPanel() {
+      if(panel.style.top)panel.style.top=Math.max(0,Math.min(parseFloat(panel.style.top),innerHeight-panel.offsetHeight))+"px";
+    }
+    function showChoices() {
+      choices.replaceChildren();
+      const target=match?.targets[targets.selectedIndex];
+      if(!target)return;
+      if(!target.rows.length)choices.textContent=target.error||"Нет перевеса совпадений";
+      for(const row of target.rows) {
+        const {x,y,zeros,ones,different}=row, same=zeros+ones,total=same+different;
+        const percent=same===total?"100":(Math.floor(1000*same/total)/10).toString().replace(".",",");
+        const b=document.createElement("button");
+        b.type="button";
+        b.className="gz-hx";
+        b.dataset.x=x;b.dataset.y=y;
+        const label=document.createElement("span");
+        label.dataset.userLabel="";
+        label.textContent="X "+x+"  Y "+y+"  "+percent+"%";
+        const detail=document.createElement("small");
+        detail.textContent=same+" / "+total;
+        b.append(label,detail);
+        b.title="Нули "+zeros+" · единицы "+ones+" · различия "+different+" · сдвинуть выбранную копию";
+        b.onclick=()=>{
+          Object.assign(match.layer,{x,y});
+          update();
+        };
+        choices.append(b);
+      }
+      syncMatches(layers[index]);
+      fitPanel();
+    }
+    function startMatches() {
+      const layer=layers[index];
+      if(!layer||layer.hidden)return;
+      const pack=c=>({width:c.image.width,height:c.image.height,matrix:c.matrix,cells:c.cells});
+      try {
+        const current=capture(0);
+        const original={...current,x:0,y:0,matrix:[1,0,0,1]};
+        const queue=[{frame:original,name:"Оригинал · "+current.pass}];
+        layers.forEach((frame,i)=>{
+          if(frame!==layer && !frame.hidden)queue.push({frame,name:"№"+(i+1)+" · "+frame.pass});
+        });
+        const worker=window.createWaveMatchWorker();
+        const job=match={worker,layer,matrix:layer.matrix,before:{x:layer.x,y:layer.y},targets:[],revision};
+        results.hidden=false;
+        targets.hidden=true;
+        function next() {
+          const i=job.targets.length;
+          if(i===queue.length) {
+            worker.terminate();
+            job.worker=null;
+            progress.textContent="Совпало / сравнили";
+            return;
+          }
+          progress.textContent="Поиск "+(i+1)+" / "+queue.length;
+          fitPanel();
+          const frame=queue[i].frame;
+          worker.postMessage({selected:i===0?pack(layer):null,target:pack(frame)});
+          if(i===0) {
+            current.image.width=current.image.height=0;
+            original.cells=current.cells=null;
+          }
+        }
+        worker.onmessage=({data})=>{
+          if(match!==job)return;
+          const {frame,name}=queue[job.targets.length];
+          const rows=(data.results||[]).map(row=>({...row,
+            x:frame.left+frame.x+row.dx-layer.left,y:frame.top+frame.y+row.dy-layer.top}));
+          job.targets.push({rows,error:data.error});
+          targets.add(new Option(name));
+          targets.hidden=false;
+          if(job.targets.length===1)showChoices();
+          next();
+        };
+        worker.onerror=()=>{
+          if(match!==job)return;
+          worker.terminate();job.worker=null;
+          progress.textContent="Поиск прерван";
+        };
+        next();
+      } catch(error) {
+        closeMatches();window.alert(error.message);
+      }
+    }
+
     // Each matrix is a signed permutation. Its corners always land on cell boundaries.
     function box(c) {
       const [a,b,m,n]=c.matrix;
@@ -146,7 +270,9 @@ window.MayatnikWaveCopies = {
         }
       }
     }
-    function paint(ctx,view) {
+    function paint(ctx,view,sourceRevision) {
+      revision=sourceRevision;
+      if(match && (!view || match.revision!==revision))closeMatches();
       camera=view;
       const hidden=!view || !layers.length;
       if(panel.hidden!==hidden){
@@ -243,6 +369,7 @@ window.MayatnikWaveCopies = {
     return {paint,compose,
       get hasLogic(){return layers.some(c=>!c.hidden && c.logic);},
       clear(){
+      closeMatches();
       while(layers.length)remove();
       camera=null;blockClick=false;
       panel.hidden=true;create.setAttribute("aria-pressed","false");canvas.removeAttribute("data-copy-edit");

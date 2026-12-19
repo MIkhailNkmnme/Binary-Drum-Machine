@@ -12609,7 +12609,7 @@
           });
         }
         const camera = {x, y, scale, width:w, height:h};
-        waveCopies?.paint(context, renderingPhaseSource || view.gifCrop.enabled ? null : camera);
+        waveCopies?.paint(context, renderingPhaseSource || view.gifCrop.enabled ? null : camera, fieldWave.revision);
         paintWaveVertexLayers(context, camera, ratio, items);
         if (!phaseField) paintWaveLabels(items, camera, rect, fitOriginal);
         paintWaveFieldEditor(items, camera, rect);
