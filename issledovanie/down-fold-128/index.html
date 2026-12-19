@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Как сложить нижний треугольник · Ромбовый Маятник</title>
+<link rel="stylesheet" href="../../_js/grozd.css">
+<script defer src="../../_js/hub-button-text.js"></script>
+<style>
+:root{color-scheme:dark;--accent:#7ee2d2;--gz-w:120px;--gz-h:24px;--gz-n:12px;--gz-bg:#0e1c27;--c:var(--accent)}
+*{box-sizing:border-box}
+body{margin:auto;max-width:1400px;background:#07131b;color:#def0f4;padding:20px clamp(12px,3vw,38px) 60px;font:16px/1.5 system-ui,sans-serif}
+a{color:var(--accent);text-underline-offset:3px}
+nav,.bar,.choices,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav,footer{justify-content:space-between;color:#a1b9c6;font-size:14px}
+h1,h2{letter-spacing:-.03em;line-height:1.13}
+h1{font-size:clamp(28px,4.5vw,50px);margin:30px 0 14px}
+h2{margin:30px 0 12px;font-size:24px}
+p{max-width:76ch}b{color:#f4d18c}
+.choices{gap:2px}
+.gz-hx{width:var(--gz-w);justify-content:center;font:13px system-ui}
+.gz-on span{color:var(--accent)}.gz-on:before{background:#183439}
+.bar{padding:10px 0}
+.bar label{display:flex;align-items:center;gap:5px;font-size:14px}
+input{accent-color:var(--accent)}
+.seek{margin:4px 0 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.seek label{min-width:159px;font-variant-numeric:tabular-nums}
+.seek input{flex:1;min-width:130px}
+output{color:var(--accent)}
+.grids{display:grid;grid-template-columns:2fr 3fr;gap:clamp(14px,3vw,40px)}
+figure{margin:0;min-width:0}figcaption{font-weight:500;padding-bottom:8px}
+canvas{width:100%;display:block;background:#103040;image-rendering:pixelated;cursor:crosshair}
+canvas[hidden]{display:none}
+#summary{margin:12px 0;line-height:1.6;font-variant-numeric:tabular-nums}
+#detail{color:#abcad8;font-size:14px;min-height:3em}
+#extra{margin:0}#rest{color:#ff907c;font-size:14px}
+article{margin:25px auto 34px;max-width:78ch;border-top:1px solid #294352}
+footer{border-top:1px solid #294352;padding-top:15px}
+@media(max-width:740px){.grids{display:flex;flex-direction:column}.grids figure:first-child{width:min(100%,345px);margin:auto}.bar{gap:8px 14px}.seek input{order:3;flex-basis:100%}}
+</style>
+</head>
+<body>
+<nav><a href="../Zerkalius-issledovanie.html#recent">← Исследования</a><span>РОМБОВЫЙ МАЯТНИК · N = 128 · 19.12.2026</span></nav>
+<h1>Как сложить нижний треугольник</h1>
+<p>В четырёх углах свободно <b>8 064</b> места. «Вниз» даёт <b>8 256</b> клеток. Для прямоугольника 255 × 127 нужно найти место ещё для <b>192</b>. Их можно сохранить отдельно или восстановить через XOR, оставив оба белых участка открытыми.</p>
+<div class="bar">
+<div class="choices" role="group" aria-label="Порядок переноса">
+<button class="gz-hx" data-mode="corners" title="Только четыре пустых угла"><span>Только углы</span></button>
+<button class="gz-hx" data-mode="white" title="Два наверх и два по бокам"><span>Два наверх</span></button>
+<button class="gz-hx" data-mode="rectangle" title="Четыре угла и по 96 клеток на белых участках"><span>Углы + 192</span></button>
+<button class="gz-hx" data-mode="xor" title="Восстановить строки 1 и 65 через XOR"><span>Углы и XOR</span></button>
+<button class="gz-hx" data-mode="rows" title="Укладывать каждую новую строку сразу в четыре угла"><span>По строкам</span></button>
+</div>
+<label><input type="checkbox" id="parts">Показать части цветом</label>
+<label><input type="checkbox" id="base">Открыть белый слой</label>
+</div>
+<div class="seek"><label for="rows">Строк вниз <output id="rowCount">128 / 128</output></label>
+<input type="range" min="0" max="128" step="1" value="128" id="rows">
+<button class="gz-hx" id="play" title="Показать достройку с первой строки"><span>▶ Пуск</span></button></div>
+<section class="grids">
+<figure><figcaption>Исходник и разрез</figcaption><canvas id="origin" width="510" height="510" aria-label="Сетка исходника 255 на 255"></canvas></figure>
+<figure><figcaption id="result">Результат</figcaption><canvas id="target" width="765" height="381" aria-label="Основа 255 на 127"></canvas>
+<canvas id="extra" width="765" height="3" aria-label="Клетки, которые остались за прямоугольником"></canvas>
+<div id="summary" aria-live="polite"></div>
+<span id="rest"></span>
+<div id="detail"></div></figure>
+</section>
+<article>
+<h2>Что происходит на каждой строке</h2>
+<p>Верхняя часть занимает 127 строк. Её последняя строка содержит 129 клеток. У каждой соседней пары берём XOR. Получается 128 клеток, затем 127 и так до одной. Всего 128 × 129 / 2 = 8 256 клеток. На схеме воспроизводится достройка от зафиксированной последней строки одного снимка. В живом Маятнике основание может изменяться на следующем ходу.</p>
+<p>В варианте «По строкам» первая строка сразу даёт по 32 клетки в каждый угол. После 108 строк остаётся 18 свободных мест. В строке 109 уже 20 клеток, поэтому две впервые выходят за край. Сравните <a href="?mode=rows&amp;rows=108">108 строк</a> и <a href="?mode=rows&amp;rows=109">109 строк</a> или передвиньте ползунок на один шаг.</p>
+<h2>Как обойтись одним слоем</h2>
+<p>В режиме <a href="?mode=xor">«Углы и XOR»</a> на поле 255 × 127 оба белых участка остаются открытыми. Две полоски по 64 составляют всю первую строку достройки. Третья составляет всю 65-ю строку. Их можно вычислить при разворачивании, не занимая мест на поле.</p>
+<p>Для строки 1 берём 129 клеток основания и считаем XOR каждой соседней пары. Получается 128 бит. Для строки 65 так же берём 65 клеток строки 64, которую уже вернули из углов. Получаем ещё 64 бита. Всего на снимке в этих двух строках 70 + 36 = 106 единиц и 86 нулей. Для точного цвета храним отдельно 106 индексов палитры в порядке появления единиц. Адреса единиц определяет сам XOR.</p>
+<p>Это способ записи с восстановлением двух строк. При физическом переносе всех клеток по одной на место всё равно понадобятся дополнительные 192 места.</p>
+<h2>Четыре способа переноса</h2>
+<p><b>Только углы.</b> В каждом углу ряды от 63 клеток до одной. В трёх частях нижнего треугольника ряды от 64 до одной, в четвёртой от одной до 63. При переносе рядов три полоски по 64 клетки остаются отдельно. Если положить эти полоски подряд, получается поле 255 × 128 с 63 пустыми местами справа в последней строке. Оба белых участка целы и открыты.</p>
+<p><b>Два наверх.</b> Из верхней части достройки берём два симметричных треугольника с ширинами 63, 61, …, 1 и поднимаем их вертикально на 127 строк. Центры по X равны 95 и 159. Эти 2 048 клеток ложатся вторым слоем на белые единицы. В нижние углы переходят 4 032 клетки. За пределами остаются 2 176, а верхние внешние углы по-прежнему свободны. Это один конкретный симметричный разрез.</p>
+<p><b>Углы + 192.</b> Первым слоем заполняем четыре угла. Вторым размещаем остаток на белом. С каждой стороны это 8 рядов шириной 19, 17, 15, 13, 11, 9, 7 и 5 клеток. Белый слой можно открыть, все его биты сохранены. XOR при переносе не применяется.</p>
+<p><b>По строкам.</b> Клетки очередной строки распределяются по очереди между четырьмя углами. По мере добавления рядов каждая предыдущая клетка сохраняет свой адрес. Связность четырёх исходных треугольников в этом варианте не требуется.</p>
+<h2>Откуда взяты клетки</h2>
+<p>На исходном снимке ячейка занимает 2 × 2 пикселя. Восстановлены видимые цвета и занятость, чёрный принят за 0, остальные цвета за 1. Скрытые счётчики уровней из снимка не восстанавливались. Все 8 256 значений достройки совпали с расчётом по соседним парам. В исходнике 17 170 единиц и 15 407 нулей.</p>
+<p>Координаты X и Y от 0 до 254, центр (127, 127). У целевого прямоугольника X от 0 до 254 и Y от 0 до 126, центр (127, 63). Для строки достройки с номером t от 0 до 127 берём местный индекс i от 0 до 127 − t. Три расстояния до краёв равны i, 127 − t − i и t. Если одно из них не меньше 64, клетка принадлежит соответствующей внешней части. Иначе она в центральной части. При раскладке ряды выравниваются по краям углов, поэтому при переносе меняется наклон боковых сторон. При жёстком повороте цельных фигур такой стык не получится.</p>
+<p>Для четырёх способов переноса и варианта с восстановлением по XOR при каждом числе строк от 0 до 128 проверен обратный перенос. По координатам, пустотам и индексам цветов <b>0 расхождений</b>. Обычный сплошной прямоугольник без второго слоя неудобен даже при свободном выборе сторон. У 32 577 возможны только размеры 1 × 32 577 и 3 × 10 859.</p>
+</article>
+<footer><a href="corners.png">Схема с открытым белым</a><a href="preview.png">Схема прямоугольника</a><a href="white.png">Схема двух верхних частей</a><a href="fold.js">Перенос</a><a href="field.js">Поле</a><a href="build.cjs" download>Расчёт и сборка</a></footer>
+<script src="field.js"></script><script src="fold.js"></script>
+<script>
+(()=>{
+ const {W,H,index,arrange,colors,remainder,packXor,unpackXor}=DownFold,{cells,swatches}=foldField;
+ const $=id=>document.getElementById(id),modes=[...document.querySelectorAll('[data-mode]')],params=new URLSearchParams(location.search);
+ if(params.has('rows') && /^\d{1,3}$/.test(params.get('rows')))$('rows').value=params.get('rows');
+ const num=v=>v.toLocaleString('ru-RU');
+ let mode=modes.find(b=>b.dataset.mode===params.get('mode'))?.dataset.mode||'corners',timer=null;
+ const titles={xor:'Один слой с восстановлением по XOR',corners:'Только пустые углы',white:'Два наверх, два по бокам',rectangle:'Четыре угла и второй слой',rows:'По очереди в четыре угла'};
+ const A=$('origin').getContext('2d'),B=$('target').getContext('2d'),C=$('extra').getContext('2d');
+ const forward=new Map(),back=new Map();
+ const hint='Выберите клетку на любой схеме, чтобы увидеть адрес переноса. Красный на схеме разреза обозначает остаток, второй слой из 192 клеток или строки восстановления XOR.';
+ const point=(ctx,i,z,col)=>{ctx.fillStyle=col;ctx.fillRect(i%W*z,Math.floor(i/W)*z,z,z)};
+ const coord=i=>'('+i%W+', '+Math.floor(i/W)+')';
+ function paint(){
+  const xor=mode==='xor',n=+$('rows').value,map=arrange(xor?'corners':mode,n),mark=$('parts').checked;
+  const packed=xor?packXor(cells,n):null,restored=xor?unpackXor(packed):cells;
+  $('rowCount').value=n+' / 128';
+  $('result').textContent=titles[mode]+' · 255 × 127';
+  for(const b of modes){const on=b.dataset.mode===mode;b.classList.toggle('gz-on',on);b.setAttribute('aria-pressed',String(on))}
+  $('base').disabled=!map.over;
+  A.clearRect(0,0,510,510);B.clearRect(0,0,765,381);
+  $('extra').height=3*Math.ceil(map.rest/W);$('extra').hidden=xor||!map.rest;
+  $('rest').textContent=map.rest?(mode==='white'?'За пределами поля · '+num(map.rest)+' клеток':'В дополнительной строке '+num(map.rest)+' из 255 · свободно '+num(W-map.rest)):'';
+  if(xor)$('rest').textContent='Отдельно сохранено индексов цвета '+num(packed.ink.length)+' · белые участки открыты';
+  forward.clear();back.clear();
+  for(let i=0;i<W*H;i++)if(cells[i]){
+   point(A,i,2,swatches[cells[i]]);point(B,i,3,swatches[cells[i]]);
+  }
+  for(const p of map.moves){
+   const out=p.to>=W*H,color=out||mode==='rectangle'&&p.layer?remainder:colors[p.part];
+   point(A,p.from,2,mark?color:swatches[restored[p.from]]);
+   if(xor&&out){forward.set(p.from,p);continue}
+   if(p.layer && $('base').checked){forward.set(p.from,p);continue}
+   point(out?C:B,out?p.to-W*H:p.to,3,mark?color:swatches[xor?packed.grid[p.to]:cells[p.from]]);
+   forward.set(p.from,p);back.set(p.to,p);
+  }
+  $('summary').textContent='Перенесено в углы '+num(map.filled)+' из 8 064 · свободно '+num(map.holes)+(xor?' · восстановлено через XOR '+num(map.rest):' · второй слой '+num(map.over)+' · остаток '+num(map.rest));
+  $('detail').textContent=xor?'Красным отмечены строки, восстановленные по соседним парам. Выберите их клетки, чтобы увидеть расчёт.':hint;
+ }
+ for(const ctx of [A,B,C]){
+  const show=e=>{
+   const r=ctx.canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*W/r.width),y=Math.floor((e.clientY-r.top)*ctx.canvas.height/(r.height*(ctx===A?2:3)));
+   const i=index(x,y+(ctx===C?H:0)),p=(ctx===A?forward:back).get(i);
+   if(p&&mode==='xor'&&p.to>=W*H){
+    const a=Number(cells[p.from-W]>1),b=Number(cells[p.from-W+1]>1);
+    $('detail').textContent='Клетка '+coord(p.from)+' · строка достройки '+(p.y-H+1)+' · '+a+' XOR '+b+' = '+(a^b);
+    return;
+   }
+   $('detail').textContent=p?'Клетка '+coord(p.from)+' → '+(p.layer?'слой 2 ':p.to>=W*H?'остаток ':'угол ')+coord(p.to)+' · бит '+Number(cells[p.from]>1)+(p.layer?' · под ней 1':''):i<W*H&&cells[i]?'Исходная клетка '+coord(i)+' · бит '+Number(cells[i]>1):'Пусто';
+  };
+  ctx.canvas.onpointermove=ctx.canvas.onclick=show;
+  ctx.canvas.onpointerleave=e=>{if(e.pointerType==='mouse')$('detail').textContent=hint};
+ }
+ function stop(){clearInterval(timer);timer=null;$('play').firstElementChild.textContent='▶ Пуск';$('play').title='Показать достройку по строкам';$('play').setAttribute('aria-label',$('play').title)}
+ $('play').onclick=()=>{
+  if(timer){stop();address();return}
+  if(+$('rows').value===128)$('rows').value=0;
+  $('play').firstElementChild.textContent='Ⅱ Пауза';$('play').title='Пауза';$('play').setAttribute('aria-label','Пауза');
+  timer=setInterval(()=>{$('rows').stepUp();paint();if(+$('rows').value===128){stop();address()}},110);
+ };
+ function address(){history.replaceState(null,'','?mode='+mode+'&rows='+$('rows').value)}
+ $('rows').oninput=()=>{stop();paint()};
+ $('rows').onchange=address;
+ for(const b of modes)b.onclick=()=>{mode=b.dataset.mode;address();paint()};
+ $('parts').onchange=$('base').onchange=paint;
+ $('parts').checked=true;paint();
+})();
+</script>
+</body></html>
