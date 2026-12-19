@@ -97,7 +97,7 @@
   <script defer src="rhomb-field-stack.js?v=673"></script>
   <link rel="stylesheet" href="rhomb-manual-bits.css?v=624">
   <script defer src="rhomb-manual-bits.js?v=624"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=676"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=677"></script>
   <style>
     @font-face {
       font-family:"OpenGost Type B"; src:url("../_fonts/OpenGostTypeB-Regular.otf") format("opentype");
@@ -2023,9 +2023,7 @@
       content:""; width:32%; aspect-ratio:5/3; transform:rotate(180deg); background:var(--tab-ink,var(--tab-edge)); pointer-events:none;
       clip-path:polygon(0 28%,12% 28%,12% 0,38% 0,38% 28%,62% 28%,62% 0,88% 0,88% 28%,100% 28%,100% 100%,0 100%);
     }
-    /* The triangle has a 2:1 base-to-height ratio. Its inradius is h(√2 − 1). */
     .romb-top-tab .romb-tab-symbol {
-      --diameter:calc(var(--tab-width) * (var(--tab-root-two) - 1));
       --square:calc(var(--tab-width) / 3);
       position:absolute; top:0; left:50%; transform:translateX(-50%);
       display:grid; place-items:center; width:var(--square); aspect-ratio:1;
@@ -2046,8 +2044,14 @@
     [data-romb-tab="presets"] .romb-tab-symbol::before {
       width:calc(100% / var(--tab-root-two)); border-radius:0; transform:rotate(45deg);
     }
-    [data-romb-tab="search"] .romb-tab-symbol { width:var(--diameter); border-radius:50%; }
-    [data-romb-tab="search"] .romb-tab-symbol::before { width:calc(var(--diameter) / 2); }
+    [data-romb-tab="search"] .romb-tab-symbol {
+      border-radius:50%; border-width:calc(var(--tab-line) + .5px);
+    }
+    [data-romb-tab="search"] .romb-tab-symbol::before {
+      position:absolute; top:100%; left:50%; transform:translateX(-50%);
+      width:calc(2px + var(--tab-line)); height:calc(var(--tab-width) * .13);
+      aspect-ratio:auto; border:0; border-radius:0 0 2px 2px; background:var(--tab-ink,var(--tab-edge));
+    }
     [data-romb-tab="share"][data-feedback] .romb-tab-symbol { display:none; }
     [data-romb-tab="share"][data-feedback]::before { content:attr(data-feedback); color:var(--tab-edge); }
     #rhomb-pendulum .romb-top-tab::after {
@@ -3451,7 +3455,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=410">Инструкция</a>
+      <a href="romb-instruction.html?v=411">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
