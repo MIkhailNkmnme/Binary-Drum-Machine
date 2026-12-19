@@ -136,7 +136,9 @@
     const wrapButton = get('wrap-rows');
     const status = get('status'), sourceControls = get('source-controls');
     const [statusPosition, statusDetail, statusProgress] = status.children;
-    const countInput = get('count'), rows = get('sources');
+    const countInput = get('count'), less = get('count-less'), more = get('count-more');
+    const rows = get('sources'), extras = get('extra-sources');
+    const sourceRows = [];
     const empty = new Int8Array(0);
     let blocks = [], positions = [], mode = 'mixed', apexSeed = 'source', pass = 0, controlSource = null;
     let running = false, nextAt = 0, build = null, operation = null, suspended = false;
@@ -155,7 +157,7 @@
     const checkpointInterval = 64;
     const recentPasses = 6;
     let historyBytes = 0;
-    let preferences = {count:5, starts:null, direction:'down', wrapRows:false};
+    let preferences = {count:1, starts:null, direction:'down', wrapRows:false};
     try {
       const saved = JSON.parse(localStorage.getItem('romb-wave-sources-v1'));
       if (Number.isSafeInteger(saved?.count) && saved.count >= 1 && saved.count <= 32) {
@@ -213,11 +215,37 @@
         if ((button.dataset.hubTip ?? button.title) !== title) button.title = title;
       }
     }
+    function positionSources() {
+      if (extras.hidden) return;
+      const anchor = rows.getBoundingClientRect();
+      if (!anchor.width) return;
+      const width = extras.offsetWidth;
+      const left = anchor.left - width - 2, right = anchor.right + 2;
+      const onLeft = anchor.left > innerWidth - anchor.right;
+      const side = onLeft ? left : right;
+      // Keep the extra frames in the group on screens too narrow for a second column.
+      const fits = side >= 0 && side + width <= innerWidth;
+      extras.toggleAttribute('data-side', fits);
+      if (!fits) return;
+      extras.style.left = side + 'px';
+      extras.style.top = Math.max(0,Math.min(anchor.top,innerHeight - extras.offsetHeight - 38)) + 'px';
+    }
+    new ResizeObserver(positionSources).observe(rows);
+    root.querySelector('#romb-controls')?.addEventListener('romb-tab-layout',positionSources);
+    window.addEventListener('resize',positionSources);
+    window.addEventListener('scroll',event=>{
+      if (event.target !== extras) positionSources();
+    },{capture:true,passive:true});
+
+    function syncCount(busy) {
+      countInput.disabled = busy;
+      less.disabled = busy || countInput.valueAsNumber <= 1;
+      more.disabled = busy || countInput.valueAsNumber >= 32;
+    }
     function render() {
       const active = blocks.length > 0 || !!build;
       sourceControls.hidden = !active;
       const busy = busyNow();
-      countInput.disabled = busy;
       const flow = queuedRequest?.kind === 'restore' ? queuedRequest.state :
         build?.state ?? (active ? {direction:sweepDirection, wrapRows} : preferences);
       for (const button of directionButtons) {
@@ -226,10 +254,13 @@
       }
       wrapButton.disabled = !active || busy;
       wrapButton.setAttribute('aria-pressed', String(active && flow.wrapRows));
-      if (active) countInput.value = selectedPositions().length;
       const list = selectedPositions();
-      if (rows.children.length !== list.length) {
-        rows.replaceChildren(...list.map((_, index) => {
+      countInput.value = active ? list.length : preferences.count;
+      syncCount(busy);
+      if (sourceRows.length !== list.length) {
+        while (sourceRows.length > list.length) sourceRows.pop().remove();
+        while (sourceRows.length < list.length) {
+          const index = sourceRows.length;
           const row = document.createElement('div');
           row.className = 'gz-hx gz-pair gz-split romb-wave-source-row';
           row.setAttribute('role', 'group');
@@ -248,10 +279,13 @@
           back.addEventListener('click', () => changeSource(index, positions[index].frame - 1));
           next.addEventListener('click', () => changeSource(index, positions[index].frame + 1));
           input.addEventListener('change', () => { changeSource(index, input.valueAsNumber); render(); });
-          return row;
-        }));
+          sourceRows.push(row);
+          (index ? extras : rows).append(row);
+        }
+        extras.hidden = list.length < 2;
+        positionSources();
       }
-      [...rows.children].forEach((row, index) => {
+      sourceRows.forEach((row, index) => {
         const [toggle, back, next] = row.querySelectorAll('button');
         const input = row.querySelector('input'), position = list[index];
         input.value = position.frame;
@@ -869,6 +903,13 @@
       else seek(at === adjacentPair.low ? adjacentPair.high : adjacentPair.low);
       render(); host.refresh();
     }
+    for (const [button,step] of [[less,-1],[more,1]]) {
+      button.addEventListener('click', () => {
+        if (busyNow()) return;
+        countInput.stepUp(step);
+        countInput.dispatchEvent(new Event('change',{bubbles:true}));
+      });
+    }
     countInput.addEventListener('change', () => {
       const count = countInput.valueAsNumber;
       if (!Number.isSafeInteger(count) || count < 1 || count > 32 || busyNow()) {
@@ -876,6 +917,7 @@
       }
       if (!blocks.length) {
         rememberPreferences({count, starts:null});
+        syncCount(false);
         return;
       }
       const state = captureState();

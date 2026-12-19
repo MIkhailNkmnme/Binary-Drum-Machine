@@ -1272,7 +1272,6 @@
   let replayInkAfterWave = false;
   let fieldWave, waveCopies, waveExporter, wavePaintSource, wavePaintPass, activeWaveBlock, replayApexAfterWave = false;
   const waveUnfoldPicker = byId("romb-wave-unfold-picker");
-  const waveOriginalButton = byId("romb-wave-unfold-original");
   const waveFoldColumnsButton = draftTwo ? byId("romb-wave-fold-columns") : null;
   const waveUnfoldModeButtons = waveUnfoldPicker?.querySelectorAll("[data-wave-unfold-mode]") ?? [];
   const waveUnfoldSections = waveUnfoldPicker ? ["down", "up"].map(direction =>
@@ -1283,7 +1282,7 @@
   const waveColumnTops = new WeakMap();
   const waveLabels = draftTwo ? byId("romb-wave-labels") : null;
   const waveEditor = draftTwo ? byId("romb-wave-field-editor") : null;
-  let showWaveUnfold = true, showWaveUnfoldUp = false, showWaveOriginal = true;
+  let showWaveUnfold = true, showWaveUnfoldUp = false;
   let waveColumnFolds = 0;
   let waveUnfoldCopies = null;
   let waveUnfoldPlaces = [...waveUnfoldPresets.vertical];
@@ -1722,7 +1721,7 @@
     if (transitionLevelsInput) transitionLevelsInput.value = transitionLevels;
     patternPainter = patternMarks = null;
     if (typeof saved.wrapY !== "boolean") options.wrapY = !!saved.wrap;
-    showWaveOriginal = saved.showWaveOriginal !== false;
+    if (waveUnfoldPicker) waveUnfoldPicker.open = saved.waveUnfoldOpen !== false;
     waveColumnFolds = Number.isSafeInteger(saved.waveColumnFolds) && saved.waveColumnFolds >= 0 ? saved.waveColumnFolds : 0;
     waveUnfoldCopies = ["up", "down"].includes(saved.waveUnfoldCopies) ? saved.waveUnfoldCopies : null;
     showWaveUnfoldUp = saved.waveUnfoldUp === true;
@@ -1882,7 +1881,7 @@
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
       ...(separateHalfPhases ? {phaseCycleEnabled, phaseOrder:[...phaseOrder], nestedPhaseFactor, plainPhaseIndices:Object.fromEntries(plainPhaseIndices)} : {}),
       ...(bookControls ? {rhombBook:{enabled:bookEnabled, offset:bookOffset, settings:bookControls.capture()}} : {}),
-      ...(draftTwo ? {showWaveUnfold, waveUnfoldUp:showWaveUnfoldUp, showWaveOriginal, waveColumnFolds, waveUnfoldCopies,
+      ...(draftTwo ? {showWaveUnfold, waveUnfoldUp:showWaveUnfoldUp, waveUnfoldOpen:waveUnfoldPicker?.open, waveColumnFolds, waveUnfoldCopies,
         waveUnfoldLayout:currentWaveUnfoldLayout(), waveUnfoldPlaces:[...waveUnfoldPlaces],
         extraWaveUnfolds:extraWaveUnfolds.map(item => ({...item})), waveUnfoldOrder:[...waveUnfoldOrder],
         waveUnfoldEffects:waveUnfoldEffects.map(effect => ({...effect}))} : {}),
@@ -5814,8 +5813,7 @@
   }
 
   function multiplePhaseView() {
-    return !manualFilm?.active && !stackPane && !fieldStack?.active && separateHalfPhases && zoomMode === "compare" && !(bookEnabled && frameSequenceActive()) &&
-      (!fieldWave?.values || showWaveOriginal || (draftTwo && halfPhaseLayout==="free"));
+    return !manualFilm?.active && !stackPane && !fieldStack?.active && separateHalfPhases && zoomMode === "compare" && !(bookEnabled && frameSequenceActive());
   }
 
   function useHalfPhaseGrid() {
@@ -10511,7 +10509,6 @@
 
   function syncWaveUnfoldButtons() {
     const active = root.hasAttribute("data-romb-wave");
-    waveOriginalButton?.setAttribute("aria-pressed", String(active && showWaveOriginal));
     syncWaveFoldColumnsButton();
     for (const button of waveUnfoldModeButtons) {
       const direction = button.dataset.waveUnfoldMode;
@@ -10598,10 +10595,10 @@
   function syncWaveFoldColumnsButton(layout) {
     if (!waveFoldColumnsButton) return;
     const limit = waveColumnFoldLimit(layout), restore = waveColumnFolds > 0 && waveColumnFolds >= limit;
-    const label = restore ? "Вернуть столбцы" : "Свёртка";
+    const label = restore ? "Вернуть" : "Свёртка";
     const caption = waveFoldColumnsButton.querySelector(".gz-nm");
     if (caption && caption.textContent !== label) caption.textContent = label;
-    waveFoldColumnsButton.setAttribute("aria-label", label);
+    waveFoldColumnsButton.setAttribute("aria-label", restore ? "Вернуть столбцы" : label);
     waveFoldColumnsButton.disabled = !fieldWave?.values || (!limit && !waveColumnFolds);
     const action = restore ? "Вернуть все скрытые столбцы: симметричные пары исчерпаны."
       : "Убрать два симметричных центральных вертикальных столбца на общей оси всего построения Аниматрицы; все блоки и копии сдвигаются вместе. Осевой столбец нечётной ширины сохраняется.";
@@ -10621,8 +10618,7 @@
       };
       const source = part('source', sourceBounds);
       let parts;
-      if (!showWaveOriginal) parts = [];
-      else if (rhombCopiesActive()) parts = [part('copies', rhombCopyBounds())];
+      if (rhombCopiesActive()) parts = [part('copies', rhombCopyBounds())];
       else if (selectedAssembly === 'four') {
         parts = [part('four', fourPendulums.bounds(field, !showAssemblyOnly), {separated:!showAssemblyOnly})];
         if (!showAssemblyOnly) parts.push(part('four', fourPendulums.bounds(field, false), {separated:false}));
@@ -19068,7 +19064,9 @@
           ${mid}px 100%,${outer}px 100%)` : "none";
         const iconX = side === "back" ? tip - size : tip;
         const iconY = endY - (diameter + size) / 2;
-        style += `;--romb-side-clip:${cut};--romb-shade-clip:${shade};--romb-arrow-x:${iconX}px;--romb-side-icon-y:${iconY}px`;
+        // Phases stop accepting clicks at the dock, but their shade follows
+        // the lower edge of the play diamond behind the transport.
+        style += `;--romb-shade-height:${Math.max(height,endY)}px;--romb-side-clip:${cut};--romb-shade-clip:${shade};--romb-arrow-x:${iconX}px;--romb-side-icon-y:${iconY}px`;
       }
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
@@ -20316,7 +20314,6 @@
       phaseCycleEnabled = false;
       if (zen && !reducedZoomButton.classList.contains("romb-top-tab")) leaveZen?.();
       if (fieldWave?.values) {
-        if (!draftTwo) showWaveOriginal = true;
         samplePhaseFactor = Math.max(2, samplePhaseFactor);
         syncWaveUnfoldButtons();
       } else samplePhaseFactor = 0;
@@ -23215,20 +23212,14 @@
       save();
       redraw();
     }
-    if (waveUnfoldPicker) {
-      mountPickerPopup(waveUnfoldPicker, waveUnfoldPicker.querySelector("summary"),
-        waveUnfoldPicker.querySelector(".romb-route-options"), {fieldTarget:fieldStage});
-      waveUnfoldPicker.addEventListener("toggle", redraw);
-    }
+    waveUnfoldPicker?.addEventListener("toggle", () => {
+      if (!waveUnfoldPicker.hidden) save();
+    });
     waveFoldColumnsButton?.addEventListener("click", event => {
       const limit = waveColumnFoldLimit();
       if (event.shiftKey || (waveColumnFolds > 0 && waveColumnFolds >= limit)) waveColumnFolds = 0;
       else if (waveColumnFolds < limit) waveColumnFolds++;
       else return;
-      updateWaveUnfold();
-    });
-    waveOriginalButton?.addEventListener("click", () => {
-      showWaveOriginal = !showWaveOriginal;
       updateWaveUnfold();
     });
     for (const button of waveUnfoldModeButtons) {
@@ -23433,10 +23424,7 @@
         }
         syncWaveUnfoldButtons();
         if (builder?.active) builder.sync();
-        if (waveUnfoldPicker) {
-          waveUnfoldPicker.hidden = !active;
-          if (!active) waveUnfoldPicker.open = false;
-        }
+        if (waveUnfoldPicker) waveUnfoldPicker.hidden = !active;
         if (!active) {
           wavePartScratch = null;
           selectedWaveUnfold = waveUnfoldViewport = null;
