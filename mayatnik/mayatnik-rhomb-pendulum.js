@@ -198,7 +198,8 @@
   const phaseTableLimit = byId("romb-phase-table-limit")?.querySelector("input");
   const phaseOptions = [];
   let phaseMenuGroups = [], phaseMove, phaseExportOpen=false;
-  const phaseCounts=new Map();
+  const phaseCounts=new Map(), phaseShortcuts=new Map();
+  let phaseTabGrid;
   let phaseTree=draftTwo, treeLevels=15, treeToggle, treeOriginal, treeControls;
   let phaseEditing=false, phaseFitButton;
   let waveLevels=15, waveEditorActive=false, parkedPhases=null;
@@ -3107,7 +3108,9 @@
     edgeButtons.counterStep.disabled = isVertical() || fractalActive();
     if (separateHalfPhases) syncReducedZoomButton();
     else exactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "fixed"));
-    reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare" && (!frameSequenceActive() || multiplePhaseView())));
+    const showPhases = zoomMode === "compare" && (!frameSequenceActive() || multiplePhaseView());
+    reducedZoomButton?.setAttribute("aria-pressed", String(showPhases));
+    if (phaseTabGrid) phaseTabGrid.hidden = !showPhases;
     plainZoomButton?.setAttribute("aria-pressed", String(zoomMode === "plain"));
     fixedExactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "locked"));
     syncScaleModeCluster();
@@ -8361,6 +8364,10 @@
     for (const [size,button] of phaseCounts) {
       button.disabled=(wave && !tree) || size>max || mask===size;
       button.setAttribute("aria-pressed",String(tree ? !!(mask&size) : factor===size));
+    }
+    for (const [control, shortcut] of phaseShortcuts) {
+      shortcut.disabled = control.disabled || (wave && !tree);
+      shortcut.setAttribute("aria-pressed", control.getAttribute("aria-pressed"));
     }
     if (phaseMove) phaseMove.setAttribute("aria-pressed",String(halfPhaseLayout==="free" && (!compactPhaseView() || phaseEditing)));
   }
@@ -15545,6 +15552,11 @@
       tab.button.style.left = tab.left+"px";
       edge = tab.left-3;
     }
+    if (phaseTabGrid && phase) {
+      const center = phase.left + phase.width / 2;
+      phaseTabGrid.style.left = clamp(center,45,width-45)+"px";
+      phaseTabGrid.style.top = (phase.button.getBoundingClientRect().bottom + 2)+"px";
+    }
     byId("romb-controls")?.dispatchEvent(new Event("romb-top-tabs-moved"));
   }
 
@@ -19329,7 +19341,7 @@
     }
 
     // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
-    place(board, waveLabels, byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
+    place(board, waveLabels, phaseTabGrid, byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
@@ -20252,6 +20264,22 @@
         treeToggle.id="romb-phases-tree";
         treeOriginal=diamond(treeControls,"Ориг","Показать или скрыть оригинал в общей раскладке",()=>changeTree(1));
         treeOriginal.id="romb-phases-original";
+        if (separateHalfPhases) {
+          phaseTabGrid=document.createElement("div");
+          phaseTabGrid.id="romb-phase-tabs";
+          phaseTabGrid.className="romb-side-command-grid";
+          phaseTabGrid.setAttribute("role","group");
+          phaseTabGrid.setAttribute("aria-label","Уровни фаз");
+          phaseTabGrid.hidden=true;
+          for (const [factor,control] of [...phaseCounts,[1,treeOriginal]]) {
+            const shortcut=diamond(phaseTabGrid,String(factor*factor),control.title,()=>control.click());
+            shortcut.dataset.userLabel="";
+            shortcut.setAttribute("aria-controls","romb-comparison");
+            phaseShortcuts.set(control,shortcut);
+          }
+          root.append(phaseTabGrid);
+          placeTopTabs();
+        }
         for (const dir of [-1,1]) {
           const b=diamond(treeControls,dir<0 ? "↶" : "↷","Повернуть выбранный оригинал или фазу на 90° "+(dir<0 ? "против часовой стрелки" : "по часовой стрелке"),
             ()=>freeHalfPhases.turn(dir));
