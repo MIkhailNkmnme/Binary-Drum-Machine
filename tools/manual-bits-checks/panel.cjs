@@ -9,6 +9,13 @@ require("../phase-drag-checks/browser.cjs")(async({page,errors,settle})=>{
   const pos=()=>menu.locator("output").first().textContent();
   const frame=()=>item("frame-slider").inputValue();
   const bits=()=>item("field").evaluate(c=>c.toDataURL());
+  assert.equal(await menu.isVisible(),false);
+  assert.equal(await page.locator(".romb-vertical-group #romb-manual-top").count(),1);
+  assert.equal(await menu.locator("[data-tip]").count(),0);
+  await click("manual-top");
+  assert.equal(await pressed("manual-top"),"false");
+  assert.equal(await menu.isVisible(),false);
+  await click("manual-top");
   await click("manual-tab");
   await click("manual-guides");
   assert.equal(await pressed("manual-top"),"true");
@@ -28,6 +35,7 @@ require("../phase-drag-checks/browser.cjs")(async({page,errors,settle})=>{
     return [rows.length,rows[0],rows.at(-1)];
   });
   await click("film-toggle");
+  await page.locator('[aria-controls="romb-groups-draft-two-vertical"]').hover();
   await click("manual-top");
   assert.equal(await pressed("film-toggle"),"true");
   assert.deepEqual(await band(),[64,64,1]);

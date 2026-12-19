@@ -41,7 +41,7 @@ window.RhombManualFilm=(()=>{
     end.setUint32(16,offset,true);
     return new Blob([...entries,...directory,end],{type:"application/zip"});
   }
-  function mount({pad,hint,stop,redraw,position,photo,download}) {
+  function mount({pad,hint,stop,canvas,redraw,position,photo,download}) {
     const make=(tag,parent,caption)=>{
       const el=document.createElement(tag);
       if (caption) el.textContent=caption;
@@ -57,6 +57,71 @@ window.RhombManualFilm=(()=>{
       b.onclick=fn;
       return b;
     }
+    // The centre is in viewport pixels. The PNG strip still uses field coordinates.
+    const pinKey="romb-film-screen-center";
+    let pin=null,drag=null,box=null;
+    try {
+      const p=JSON.parse(localStorage.getItem(pinKey));
+      if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) pin=p;
+    } catch {}
+    function savePin() {
+      try {
+        if (pin) localStorage.setItem(pinKey,JSON.stringify(pin));
+        else localStorage.removeItem(pinKey);
+      } catch {}
+    }
+    function place(rect,w,h,offset,fw,fh) {
+      const sx=rect.width/w,sy=rect.height/h;
+      const baseX=Math.round((w-fw)/2),baseY=Math.round((h-fh)/2+offset);
+      const fit=(v,lo,hi)=>Math.round(hi<lo?(lo+hi)/2:Math.max(lo,Math.min(hi,v)));
+      const fx=fit(pin?(pin.x-rect.left)/sx-fw/2:baseX,
+        3+Math.max(0,-rect.left)/sx,w-fw-3-Math.max(0,rect.right-innerWidth)/sx);
+      const fy=fit(pin?(pin.y-rect.top)/sy-fh/2:baseY,
+        3+Math.max(0,-rect.top)/sy,h-fh-3-Math.max(0,rect.bottom-innerHeight)/sy);
+      box={x:rect.left+(fx+fw/2)*sx,y:rect.top+(fy+fh/2)*sy,w:fw*sx,h:fh*sy};
+      return {fx,fy,fw,fh,dx:fx-baseX,dy:fy-baseY};
+    }
+    function hit(e) {
+      const extra=e.pointerType==="touch"?14:6;
+      return start && box && Math.abs(e.clientX-box.x)<=box.w/2+extra && Math.abs(e.clientY-box.y)<=box.h/2+extra;
+    }
+    canvas.addEventListener("pointerdown",e=>{
+      if (drag || !e.isPrimary || e.button!==0 || !hit(e)) return;
+      e.preventDefault();e.stopImmediatePropagation();
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,from:box,old:pin};
+      canvas.setPointerCapture(e.pointerId);
+      canvas.dataset.filmDrag="";
+    },true);
+    canvas.addEventListener("pointermove",e=>{
+      if (!start) return;
+      canvas.toggleAttribute("data-film-grab",!!hit(e));
+      if (drag?.id!==e.pointerId) return;
+      e.stopImmediatePropagation();
+      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if (!drag.moved && Math.hypot(dx,dy)<3) return;
+      drag.moved=true;
+      pin={x:drag.from.x+dx,y:drag.from.y+dy};
+      redraw();
+    },true);
+    function finish(commit) {
+      if (!drag) return;
+      const {id,moved,old}=drag;
+      drag=null;
+      delete canvas.dataset.filmDrag;
+      if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+      if (!moved) return;
+      if (commit) {pin={x:box.x,y:box.y};savePin();}
+      else pin=old;
+      redraw();
+    }
+    for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
+      canvas.addEventListener(type,e=>{if(e.pointerId===drag?.id)finish(type==="pointerup");},true);
+    }
+    canvas.addEventListener("dblclick",e=>{
+      if (!hit(e)) return;
+      e.preventDefault();e.stopImmediatePropagation();
+      pin=null;savePin();redraw();
+    },true);
     const shots=[];
     let start=null,closed=false,busy=false;
     const toggle=button(pad,"toggle","Рамка","Удерживать ромб на месте и снимать пройденные участки через высоту ромба",()=>{
@@ -66,8 +131,11 @@ window.RhombManualFilm=(()=>{
       start=p; closed=false; controls();
       status.textContent="";
       sync(p);
+      const rect=canvas.getBoundingClientRect();
+      if (rect.top>=innerHeight || rect.bottom<=0) canvas.scrollIntoView({block:"start",behavior:"instant"});
       redraw();
     });
+    toggle.title+=". Перетащите рамку мышью или пальцем, двойной щелчок вернёт её в центр.";
     toggle.style.gridColumn="1 / -1";
     pad.insertBefore(toggle,hint);
     const rail=make("section",document.body);
@@ -119,7 +187,9 @@ window.RhombManualFilm=(()=>{
     }
     function off() {
       if (!start) return;
-      start=null;controls();redraw();
+      start=null;box=null;
+      delete canvas.dataset.filmGrab;
+      finish(false);controls();redraw();
     }
     function sync(p) {
       if (start) status.textContent="↓ "+Math.max(0,p.y-start.y)+" / "+p.height;
@@ -166,7 +236,7 @@ window.RhombManualFilm=(()=>{
       sync(p);
     }
     controls();
-    return {get active(){return !!start;},get anchor(){return start;},step,off};
+    return {get active(){return !!start;},get anchor(){return start;},place,step,off};
   }
   return {mount};
 })();

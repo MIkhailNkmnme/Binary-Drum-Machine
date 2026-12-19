@@ -50,3 +50,7 @@
   #romb-manual-film button {width:52px}
   #romb-manual-film strong,#romb-manual-film small {font-size:10px}
 }
+
+#romb-board[data-manual-film] #romb-field {touch-action:none}
+#romb-board[data-manual-film] #romb-field[data-film-grab] {cursor:grab}
+#romb-board[data-manual-film] #romb-field[data-film-drag] {cursor:grabbing}

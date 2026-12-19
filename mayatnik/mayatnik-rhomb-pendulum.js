@@ -624,8 +624,8 @@
     return manualTip!=="both" && manualField() && !options.triangleOnly && !options.salutSeed && !bottomTriangleActive() ? manualTip : "both";
   }
   function selectManualTip(tip) {
-    if (!canSteer() || manualSegment || !steering) return;
-    const scene=capturePathScene();
+    if (!canSteer() || manualSegment || options.triangleOnly || options.salutSeed) return;
+    const scene=capturePathScene(true);
     if (!scene.manual) return;
     // От первого прохода переигрываем те же ходы, включая паузы и штампы.
     manualTip=manualTip==="both" ? (tip==="top"?"bottom":"top") : "both";
@@ -734,6 +734,10 @@
     steeringButton.setAttribute("aria-pressed",String(steering));
     steeringButton.setAttribute("aria-expanded",String(steering));
     manualMenu.hidden=!steering;
+    for (const b of tipControls.children) {
+      b.disabled=!available || !!manualSegment || !!options.triangleOnly || !!options.salutSeed;
+      b.setAttribute("aria-pressed",String(manualTip==="both" || manualTip===b.dataset.tip));
+    }
     steeringPad.inert=!available;
     if (!active) { guideStrip=guidePast=null; cancelStroke(); manualFilm?.off(); return; }
     manualRoute?.sync();
@@ -747,10 +751,6 @@
     const clearTitle=group ? (manualGroup.shared?"Очистить общий цикл":"Очистить путь выбранного ромба") : "Удалить ручные ходы и пересчитать кадр";
     moveButtons[4].title=clearTitle;
     moveButtons[4].setAttribute("aria-label",clearTitle);
-    for (const b of tipControls.children) {
-      b.disabled=!!manualSegment || !!options.triangleOnly || !!options.salutSeed;
-      b.setAttribute("aria-pressed",String(manualTip==="both" || manualTip===b.dataset.tip));
-    }
     wholeButton.setAttribute("aria-pressed",String(wholeSource));
     guideButton.setAttribute("aria-pressed",String(triangleGuides));
     const capturing=group ? groupRecording : !!handLoop?.recording;
@@ -1274,7 +1274,7 @@
     });
     pad.append(wholeButton,loopControls,hint);
     trackPad=trackApi.mount({pad,arrows:moveButtons,before:pad.querySelector("#romb-manual-bits")||loopControls,onAction:editTracks,max:MayatnikEdgeFlow.MAX_FRAME});
-    manualFilm=window.RhombManualFilm.mount({pad,hint,stop,redraw:()=>{
+    manualFilm=window.RhombManualFilm.mount({pad,hint,stop,canvas,redraw:()=>{
       manualRoute?.sync();
       redraw();
     },position:filmPosition,photo:filmPhoto,download:downloadFrameFile});
@@ -1292,7 +1292,7 @@
       b.onclick=()=>selectManualTip(tip);
       tipControls.append(b);
     }
-    pad.insertBefore(tipControls,hint);
+    byId("romb-vertical-motion").closest(".romb-setting").after(tipControls);
     guideButton=document.createElement("button");
     guideButton.type="button";guideButton.id="romb-manual-guides";
     guideButton.className="gz-hx";guideButton.style.gridColumn="1 / -1";
@@ -12448,8 +12448,11 @@
           if (origin != null) view.x = origin + (rect.left + rect.width / 2 - dock.left - dock.width / 2) * w / rect.width / scale;
         }
       }
-      const x = Math.round(w / 2 - view.x * scale);
-      const y = Math.round(h / 2 - view.y * scale + centerOffset * ratio);
+      // The film is a screen-space window. Moving it never changes source cells.
+      const placement=windowBox && manualFilm.place(rect,w,h,centerOffset*ratio,
+        Math.round((windowBox.right-windowBox.left)*scale),Math.round((windowBox.bottom-windowBox.top)*scale));
+      const x = Math.round(w / 2 - view.x * scale)+(placement?.dx||0);
+      const y = Math.round(h / 2 - view.y * scale + centerOffset * ratio)+(placement?.dy||0);
       const grid = {x,y,scale,width:w,height:h,center,square:options.square};
       const gridKey = JSON.stringify(grid);
       // Keep the previous composite until all layers share both this step and camera.
@@ -12633,9 +12636,7 @@
         context.save();
         context.strokeStyle="#ffcb72";
         context.lineWidth=Math.max(1,ratio);
-        const fw=Math.round((windowBox.right-windowBox.left)*scale);
-        const fh=Math.round((windowBox.bottom-windowBox.top)*scale);
-        const fx=Math.round((w-fw)/2),fy=Math.round((h-fh)/2+centerOffset*ratio);
+        const {fx,fy,fw,fh}=placement;
         context.strokeRect(fx-1.5,fy-1.5,fw+3,fh+3);
         context.restore();
       }
@@ -17542,9 +17543,9 @@
     } catch { /* Настройки могут быть недоступны. */ }
   }
   // Храним ходы с номером кадра и смещением, без копии растущей матрицы.
-  function capturePathScene() {
+  function capturePathScene(includeTips=false) {
     const scene=captureShareScene();
-    if (manualField() && (steering || manualGroup || manualTurns.length || handLoop || manualTip!=="both") && !scene.animatrix) {
+    if (manualField() && (includeTips===true || steering || manualGroup || manualTurns.length || handLoop || manualTip!=="both") && !scene.animatrix) {
       scene.manual={turns:manualTurns,whole:wholeSource,guides:triangleGuides,enabled:steering,tip:manualTip};
       if (manualGroup) scene.manual.group=manualGroup;
       else if(manualStart && manualTurns.length) scene.manual.start=manualStart;
