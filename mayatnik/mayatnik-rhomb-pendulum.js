@@ -1092,6 +1092,7 @@
     return camera.gifCrop.enabled && videoFormats.find(format => format.id === camera.gifCrop.format);
   }
   let zoomMode = "fixed";
+  let offerReducedZoom = false;
   let fieldBackground = "default";
   let showOverview = !separateHalfPhases, overviewImage, overviewWords, overviewSamples;
   const libraryButton = draftTwo && mainTab ? byId("romb-library-open") : null;
@@ -3104,7 +3105,8 @@
       patternSideColumnsButton.setAttribute("aria-pressed", String(options.patternSideColumns && !patternSideColumnsButton.disabled));
     }
     edgeButtons.counterStep.disabled = isVertical() || fractalActive();
-    exactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "fixed"));
+    if (separateHalfPhases) syncReducedZoomButton();
+    else exactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "fixed"));
     reducedZoomButton?.setAttribute("aria-pressed", String(zoomMode === "compare" && (!frameSequenceActive() || multiplePhaseView())));
     plainZoomButton?.setAttribute("aria-pressed", String(zoomMode === "plain"));
     fixedExactZoomButton?.setAttribute("aria-pressed", String(zoomMode === "locked"));
@@ -5903,7 +5905,17 @@
     redraw();
   }
 
+  function syncReducedZoomButton() {
+    if (!exactZoomButton) return;
+    const active = zoomMode === "plain";
+    exactZoomButton.hidden = zoomMode === "compare" || !!fieldStack?.active || !(offerReducedZoom || active);
+    exactZoomButton.setAttribute("aria-pressed", String(active));
+    exactZoomButton.title = active ? "Вернуть ограничение 1:1" : "Разрешить уменьшение ниже 1:1";
+    exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
+  }
+
   function setFieldZoomMode(mode) {
+    offerReducedZoom = false;
     zoomMode = mode;
     if (mode !== "compare" && phaseCycleEnabled) {
       phaseCycleEnabled = false;
@@ -15607,8 +15619,9 @@
       fixedExactZoomButton.remove();
       plainZoomButton.remove();
       mountTopTab(reducedZoomButton,"phase","Фазы");
-      exactZoomButton.title = "Запретить уменьшение ниже 1/1. Увеличение доступно";
-      exactZoomButton.setAttribute("aria-label","Минимальный масштаб 1/1");
+      exactZoomButton.dataset.userLabel = "";
+      exactZoomButton.querySelector("span").textContent = "М";
+      syncReducedZoomButton();
       return;
     }
     const cluster = document.createElement("div");
@@ -19762,7 +19775,23 @@
   }, {passive: true});
 
   root.querySelectorAll("[data-romb-zoom]").forEach(button => {
-    button.addEventListener("click", () => zoomBy(Number(button.dataset.rombZoom)));
+    button.addEventListener("click", () => {
+      const factor = Number(button.dataset.rombZoom);
+      // Only the rail changes the reduction setting. Wheel and pinch just zoom.
+      if (separateHalfPhases && zoomMode !== "compare" && !fieldStack?.active) {
+        offerReducedZoom = factor < 1;
+        if (factor > 1 && zoomMode === "plain") {
+          const reduced = selectedFieldScale(projectedBounds()) < 1;
+          if (reduced) zoomTo(1);
+          setFieldZoomMode("fixed");
+          syncEdgeButtons();
+          save();
+          if (reduced) return;
+        }
+        syncReducedZoomButton();
+      }
+      zoomBy(factor);
+    });
   });
 
   function beginPlayback(direction) {
@@ -21992,10 +22021,8 @@
     const rail=byId("romb-zen").closest(".romb-view-buttons");
     rail.classList.add("romb-zoom-rail");
     rail.append(byId("romb-zoom-readout"));
-    const exactLabel = exactZoomButton.querySelector("span");
-    exactLabel.className = "gz-nm";
-    exactZoomButton.className = "gz-hx";
-    exactZoomButton.replaceChildren(exactLabel);
+    byId("romb-zoom-out").after(exactZoomButton);
+    syncReducedZoomButton();
     const shortcuts = byId("romb-bit-mark-shortcuts");
     for (const [button, label] of [[bitCentersButton,"Метки"], [bitGridButton,"Сетка"]]) {
       const icon = button.querySelector("span");
@@ -22009,7 +22036,7 @@
     }
     bitGridButton.disabled = !showBitCenters;
     bitGridButton.title = "Включите квадратные метки, чтобы показать сетку с шагом в четверть клетки от " + scaleLabel(bitGridMinScale);
-    fieldAxisAButton.after(exactZoomButton, bitCentersButton, bitGridButton);
+    fieldAxisAButton.after(bitCentersButton, bitGridButton);
     shortcuts.remove();
   }
 
