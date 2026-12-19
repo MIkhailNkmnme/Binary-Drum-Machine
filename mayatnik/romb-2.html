@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.709</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.710</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -71,7 +71,7 @@
   <script defer src="mayatnik-animatrix-source.js?v=1036"></script>
   <script defer src="mayatnik-rhomb-animatrix.js?v=022"></script>
   <script defer src="mayatnik-rhomb-wave-copies.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=706"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=710"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
   <script defer src="mayatnik-side-phase-board.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
@@ -101,7 +101,7 @@
   <link rel="stylesheet" href="rhomb-phase-history.css?v=706">
   <script defer src="rhomb-phase-fit.js?v=706"></script>
   <script defer src="rhomb-phase-history.js?v=706"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=709"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=710"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2538,6 +2538,9 @@
       justify-content:center; align-items:start;
     }
     [data-romb-phase-menu] { --romb-group-color:#70d6dc; }
+    #romb-phases-collect { padding-inline:11px 9px; gap:2px; }
+    #romb-phases-collect .gz-ic { width:12px; }
+    #romb-phases-collect .gz-nm { letter-spacing:-.25px; }
     [data-romb-side-menu],
     [data-romb-phase-menu]:not([data-romb-phase-menu="layout"],[data-romb-phase-menu="depth"],[data-romb-phase-menu="preview"],[data-romb-phase-menu="gif"]) {
       --romb-group-color:#c89bff;
@@ -3627,7 +3630,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.709</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.710</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

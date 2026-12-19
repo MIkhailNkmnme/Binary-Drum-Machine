@@ -2226,6 +2226,12 @@
       return true;
     }
     function treeEnvelope() {
+      if (snapshot.layoutRadius) {
+        // При разбиении нечётных сторон крайние остатки сдвинуты на полклетки.
+        const centers=snapshot.tiles.map(t=>[(t.width-1)/2,(t.height-1)/2]);
+        const radii=[1,2,4,8].map(f=>Math.ceil(snapshot.layoutRadius/f)+Number(f>1));
+        return {centers,radii};
+      }
       const radii=[0,0,0,0], centers=[];
       for (const t of snapshot.tiles) {
         const x0=(t.width-1)/2, y0=(t.height-1)/2;

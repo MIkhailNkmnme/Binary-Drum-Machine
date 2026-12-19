@@ -206,7 +206,7 @@
   const phaseCounts=new Map();
   let phaseTabGrid, phaseHistory;
   let phaseTree=draftTwo, treeLevels=15, treeToggle, treeOriginal, treeControls;
-  let phaseEditing=false, phaseFitButton;
+  let phaseEditing=false, phaseFitButton, phaseDefault=false;
   let waveLevels=15, waveEditorActive=false, parkedPhases=null;
   function waveTreeActive() {
     return !!(draftTwo && fieldWave?.values && freeHalfPhases && halfPhaseLayout==="free" && halfPhaseMode());
@@ -226,7 +226,23 @@
     phaseTree=true;
     halfPhaseLayout=halfPhaseLayoutSelect.value="free";
     nestedPhaseFactor=Math.min(8,nestedPhaseFactor);
-    freeHalfPhases.fitPhases(wave);
+    freeHalfPhases.fitPhases(wave || phaseDefault);
+  }
+  function collectAllPhases() {
+    const wave=!!fieldWave?.values;
+    phaseHistory?.exit();
+    phaseDefault=true;
+    if (wave) waveLevels=15;
+    else treeLevels=15;
+    // Park hand-placed pieces before returning to the standard tree.
+    openCompactPhases(wave);
+    halfPhaseFocus=null;
+    phasePage.value="1";
+    comparison.scrollTop=comparison.scrollLeft=phasePanel.scrollLeft=0;
+    scrollToHalfPhases=true;
+    syncEdgeButtons();
+    save();
+    redraw();
   }
   function loadPhaseConstructor() {
     if (!pendingPhaseLayout) return;
@@ -251,6 +267,7 @@
     return draftTwo && halfPhaseLayout==="free" && halfPhaseMode();
   }
   function togglePhaseEditor() {
+    phaseDefault=false;
     if (!fieldWave?.values) phaseHistory?.exit();
     if (!draftTwo || halfPhaseLayout!=="free") {
       phaseEditing=true;
@@ -1973,6 +1990,8 @@
     waveEditorActive=false;
     freeHalfPhases?.clear();
     freeHalfPhases?.restore(saved.freePhasePositions, null, null, false, saved.freePhaseLinks, false, saved.freePhaseLevels);
+    phaseDefault=!!(draftTwo && freeHalfPhases && saved.phaseDefault && halfPhaseLayout==="free" && !phaseEditing);
+    if (phaseDefault) openCompactPhases(false);
     halfPhaseFocus = null;
     samplePhaseFactor = Number.isSafeInteger(saved.samplePhaseFactor) && saved.samplePhaseFactor >= 2 && saved.samplePhaseFactor <= 64
       ? saved.samplePhaseFactor : 0;
@@ -2054,7 +2073,7 @@
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       halfPhaseLayout, freePhaseBlend, freePhasePositions:regular?.points,
       freePhaseLinks:regular?.links,
-      freePhaseLevels:regular?.levels, phaseTree, treeLevels, phaseEditing,
+      freePhaseLevels:regular?.levels, phaseTree, treeLevels, phaseEditing, phaseDefault,
       waveLevels, wavePhasePositions:waveEditorActive ? activePhases.points : parkedPhases?.points,
       ...(separateHalfPhases ? {phaseHistory:phaseHistory?.capture(), phaseRecolor, phaseZeroTrail, phaseTableEnd:phaseTableLimit?.valueAsNumber,
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
@@ -8457,9 +8476,15 @@
       if (!(mask&f)) continue;
       palette=paintSampledTiles(group,{...sample,factor:f,width:w,height:h},true);
     }
-    return {tiles:treeTiles,palette,width,height,left:sample.left,top:sample.top,treeMask:mask,windowed:width<W || height<H};
+    // Stable spacing uses the travel available to the diamond instead of
+    // the bits left by the most recent pass. Keep one slot per lattice.
+    const travelX=Math.max(0,width-(2*depth-1)), travelY=Math.max(0,height-rhombRows());
+    const layoutRadius=phaseDefault && !wave ? (sides || upperTriangleOnly() || builder?.active || selectedAssembly
+      ? Math.ceil((width+height)/2) : Math.min(Math.ceil((width+height)/2),depth+Math.ceil((travelX+travelY)/2))) : 0;
+    return {tiles:treeTiles,palette,width,height,left:sample.left,top:sample.top,treeMask:mask,layoutRadius,windowed:width<W || height<H};
   }
   function changeTree(level) {
+    phaseDefault=false;
     if (waveTreeActive()) {
       if (!level) waveLevels=waveLevels===15 ? 1 : 15;
       else if (waveLevels!==level) waveLevels^=level;
@@ -21025,7 +21050,15 @@
         phaseFitButton.title="Вписать все видимые фазы в окно";
         phaseFitButton.innerHTML='<span class="gz-ic" aria-hidden="true">⌖</span><span class="gz-nm">Вписать</span>';
         phaseFitButton.addEventListener("click",()=>freeHalfPhases.fitPhases());
-        halfPhaseLayoutPicker.after(phaseFitButton);
+        const collect=document.createElement("button");
+        collect.id="romb-phases-collect";
+        collect.type="button";
+        collect.className="gz-hx";
+        collect.title="Собрать все фазы вокруг оригинала и сохранить их места при смене кадров";
+        collect.setAttribute("aria-label","Собрать все фазы");
+        collect.innerHTML='<span class="gz-ic" aria-hidden="true">⊞</span><span class="gz-nm" data-user-label>Собрать все</span>';
+        collect.addEventListener("click",collectAllPhases);
+        halfPhaseLayoutPicker.after(collect,phaseFitButton);
         if (separateHalfPhases && window.RhombPhaseHistory) {
           phaseHistory=window.RhombPhaseHistory.mount({
             menu:halfPhaseLayoutPicker, before:freePhasePanel, maxFrame,
@@ -21182,6 +21215,7 @@
       halfPhaseLayoutPicker.append(halfPhaseLayoutSelect);
     }
     halfPhaseLayoutSelect.addEventListener("change", () => {
+      phaseDefault=false;
       phaseHistory?.exit();
       halfPhaseLayout = halfPhaseLayoutSelect.value;
       if (halfPhaseLayout==="free" && !fieldWave?.values) nestedPhaseFactor=Math.min(8,nestedPhaseFactor);
