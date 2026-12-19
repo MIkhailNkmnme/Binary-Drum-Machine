@@ -1,0 +1,1936 @@
+<!doctype html>
+<html lang="ru" data-standalone>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Маятник 3D · Зеркалиус</title>
+<meta name="theme-color" content="#090e16">
+<style>
+/* Общие группы кнопок (вариант А, 14.10): рейка у края, открыта одна группа,
+   кнопка — низкий шестиугольник со значком и коротким названием. Вид задаёт только этот файл. */
+.gz-rail,.gz-ladder{--gz-w:120px;--gz-h:24px;--gz-n:12px;--gz-bg:#121a30;--gz-txt:#dfe6f5;--gz-mut:#8592ad;
+  color:var(--gz-txt);font:12px/1.2 "Segoe UI",Roboto,Arial,sans-serif}
+.gz-rail{position:relative;display:flex;flex-direction:column;gap:6px;width:calc(var(--gz-w)*2 - var(--gz-n) + 4px);
+  font:12px/1.2 "Segoe UI",Roboto,Arial,sans-serif;color:var(--gz-txt);user-select:none;-webkit-user-select:none}
+.gz-group{--c:#5aa9ff;position:relative}
+.gz-group.gz-drag{opacity:.85;z-index:2147483645;pointer-events:none;filter:drop-shadow(0 4px 10px #000a)}   /* 15.10: едет за курсором */
+.gz-slot{height:var(--gz-h);border:1px dashed #5a6585;border-radius:4px}
+
+/* шестиугольник: внешний слой — обводка, ::before — фон внутри */
+.gz-hx{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:5px;height:var(--gz-h);padding:0 11px 0 13px;
+  border:0;margin:0;color:inherit;font:inherit;white-space:nowrap;cursor:pointer;
+  background:color-mix(in srgb,var(--c) 45%,#000);
+  clip-path:polygon(var(--gz-n) 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,var(--gz-n) 100%,0 50%)}
+.gz-hx::before{content:"";position:absolute;inset:1.5px;z-index:0;background:var(--gz-bg);
+  clip-path:polygon(calc(var(--gz-n) - 1px) 0,calc(100% - var(--gz-n) + 1px) 0,100% 50%,calc(100% - var(--gz-n) + 1px) 100%,calc(var(--gz-n) - 1px) 100%,0 50%)}
+.gz-hx>*{position:relative;z-index:1}
+.gz-hx:hover::before{background:color-mix(in srgb,var(--c) 22%,var(--gz-bg))}
+/* 19.10: нажатие видно всегда — фон снят, кайма ярче, текст белый */
+.gz-hx.gz-press::before,.gz-hx.gz-press:hover::before{background:#04060b!important}
+.gz-hx.gz-press{background:color-mix(in srgb,var(--c) 85%,#fff)!important;color:#fff!important}
+.gz-hx:focus-visible{outline:none;background:color-mix(in srgb,var(--c) 80%,#fff)}
+.gz-hx.gz-on{background:var(--c);filter:drop-shadow(0 0 4px color-mix(in srgb,var(--c) 70%,transparent))}
+.gz-hx.gz-off-dis{opacity:.45;cursor:default}
+.gz-hx:not(.gz-on):not(.gz-head){background:color-mix(in srgb,var(--c) 20%,#000)}
+.gz-hx:not(.gz-on):not(.gz-head)::before{inset:1px}
+.gz-ic{flex:none;width:15px;height:15px;font-size:13px;line-height:1;display:flex;align-items:center;justify-content:center;color:color-mix(in srgb,var(--c) 70%,#fff)}
+.gz-ic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gz-nm{overflow:hidden;text-overflow:ellipsis}
+
+/* шапка группы */
+.gz-head{width:var(--gz-w);height:var(--gz-h);font-weight:600;justify-content:space-between;padding:0 10px 0 14px;cursor:grab}   /* 15.10: шапка высотой с кнопку (24) */
+.gz-head::before{background:color-mix(in srgb,var(--c) 36%,#0f1526)}
+.gz-head:hover::before{background:color-mix(in srgb,var(--c) 50%,#0f1526)}
+.gz-head .gz-ar{font-size:11px;opacity:.8}
+.gz-hr{display:flex;align-items:center;gap:3px;flex:none}
+.gz-pin{display:flex;align-items:center;justify-content:center;width:12px;height:14px;opacity:.35;cursor:pointer;transform:rotate(0deg);transition:opacity .15s}   /* 15.10: закреп группы */
+.gz-pin:hover{opacity:.8}
+.gz-pinned .gz-pin{opacity:1;color:var(--c);filter:brightness(1.6)}
+
+/* соты: 2 столбца, второй сдвинут на полкнопки; позиции ставит grozd.js */
+.gz-soty{position:relative;margin-top:3px}
+.gz-soty>.gz-hx{position:absolute;width:var(--gz-w)}
+.gz-wide{display:flex;flex-direction:column;gap:3px;margin-top:3px}
+.gz-control{width:100%;cursor:default}
+.gz-control>label{display:flex;align-items:center;gap:8px;width:100%;min-width:0;color:var(--gz-mut);font:inherit}
+.gz-control input{min-width:0;flex:1;width:64px;height:20px;box-sizing:border-box;padding:0 4px;border:0;background:transparent;color:var(--gz-txt);font:inherit}
+.gz-control input[type=range]{padding:0;accent-color:var(--c)}
+.gz-control output{font:inherit;font-variant-numeric:tabular-nums}
+.gz-group:not(.gz-open) .gz-soty,.gz-group:not(.gz-open) .gz-wide{display:none}
+
+/* значение со стрелками: ширина постоянна, наведение даёт ◂◂ и 0 */
+.gz-val{width:100%;padding:0 6px;gap:0;cursor:default}
+.gz-val .gz-a{flex:none;width:22px;height:100%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:color-mix(in srgb,var(--c) 70%,#fff)}
+.gz-val .gz-a:hover{color:#fff}
+.gz-val .gz-a2{display:none}
+.gz-val .gz-mid{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+.gz-val .gz-nm{color:var(--gz-mut)}
+.gz-val .gz-v{font-variant-numeric:tabular-nums}
+.gz-val .gz-z{display:none;width:22px;height:18px;align-items:center;justify-content:center;cursor:pointer;font-size:11px;
+  background:color-mix(in srgb,var(--c) 40%,var(--gz-bg));clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.gz-val:hover .gz-a2,.gz-val:hover .gz-z{display:flex}
+.gz-val:hover .gz-nm{display:none}
+
+/* ползунок (значение с frac): пунктир, ромб цветом группы, число по центру, название — в подсказке */
+.gz-sl .gz-mid{position:relative;align-self:stretch;cursor:ew-resize;touch-action:none}
+.gz-sl .gz-mid::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:1px dashed color-mix(in srgb,var(--c) 55%,transparent);pointer-events:none}
+.gz-sl .gz-th{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;background:var(--c);transform:rotate(45deg);pointer-events:none}
+.gz-sl .gz-v{position:relative;padding:0 4px;background:var(--gz-bg);border-radius:2px;pointer-events:none}
+.gz-sl .gz-nm,.gz-sl:hover .gz-nm{display:none}
+.gz-sl .gz-a2,.gz-sl:hover .gz-a2{display:none}
+
+/* список: шапка с выбранным, лесенка вариантов справа */
+.gz-list{width:100%;justify-content:space-between}
+.gz-list .gz-nm{color:var(--gz-mut)}
+.gz-list .gz-v{margin-left:auto;margin-right:6px}
+.gz-lc{justify-content:flex-start}.gz-lc .gz-v{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.gz-ladder{position:fixed;z-index:2147483645;display:flex;flex-direction:column;gap:3px}
+.gz-ladder .gz-hx{width:var(--gz-w)}
+
+/* длинная подсказка при «?»: рядом, на фоне, без рамки */
+.gz-tip{position:fixed;z-index:2147483646;max-width:240px;padding:5px 10px;border-radius:4px;background:var(--gz-bg,#121a30);
+  color:#c5cee3;font:12px/1.3 "Segoe UI",Roboto,Arial,sans-serif;pointer-events:none}
+.gz-mask{display:block;width:14px;height:14px;background:currentColor;-webkit-mask:var(--gz-mask) center/contain no-repeat;mask:var(--gz-mask) center/contain no-repeat}
+
+/* рейка на странице: у левого края окна, своя прокрутка; старые грозди спрятаны */
+.gz-dock{position:absolute;left:14px;top:34px;bottom:44px;z-index:2147483640;overflow-y:auto;overflow-x:visible;scrollbar-width:thin;padding:2px 30px 8px 0}
+.gz-adopted{display:none!important}
+.gz-dot{width:10px;height:10px;border-radius:50%;margin-left:auto;flex:none}
+.gz-color{position:absolute!important;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2!important;border:0;padding:0}
+
+/* 15.10: до перевода на рейку старые грозди не показываются (класс gz-pre у <html> снимает ZerkGrozd.adopt) — иначе при загрузке мигают старые кнопки */
+html.gz-pre :is(#w-cone .cgrp,#ringTbl,.zerk-grape){visibility:hidden!important}
+/* 15.10: метки режимов у кнопок с надписью по кругу — сколько положений и какое сейчас */
+.gz-md{margin-left:auto;flex:none;display:flex;align-items:center;gap:1px;padding-left:3px}
+.gz-md i{font-style:normal;color:color-mix(in srgb,var(--c) 35%,#000);line-height:1}
+.gz-md i.on{color:color-mix(in srgb,var(--c) 60%,#fff)}
+.gz-md{gap:2px} .gz-md i{width:4px;height:4px;border-radius:50%;background:currentColor}
+.gz-hx.gz-pair{padding:0;gap:0}
+.gz-hx.gz-pair::before,.gz-hx.gz-pair:hover::before{background:linear-gradient(90deg,var(--gz-f0,var(--gz-bg)) 50%,var(--gz-f1,var(--gz-bg)) 50%)!important}
+.gz-pair .gz-half{flex:1 1 0;align-self:stretch;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--gz-k,inherit);cursor:pointer}
+.gz-pair .gz-half+.gz-half{box-shadow:inset 1px 0 0 color-mix(in srgb,var(--c) 60%,transparent)}
+.gz-pair .gz-half:hover{text-shadow:0 0 6px currentColor}
+.gz-pair .gz-half.gz-on{color:transparent;-webkit-text-stroke:1.2px var(--gz-k,#fff)}
+.gz-hx.gz-rainbow,.gz-hx.gz-rainbow:not(.gz-on):not(.gz-head){background:linear-gradient(90deg,#ff4d4d,#ffb84d,#fff04d,#5dff6a,#4de3ff,#5a7dff,#d45aff)!important}
+/* половина пары включена: обычно — яркий знак со свечением; у выреза (gz-cut) — цифра контуром */
+.gz-pair .gz-half.gz-on{color:#fff;-webkit-text-stroke:0;text-shadow:0 0 6px var(--c)}
+.gz-pair.gz-cut .gz-half.gz-on{color:transparent;-webkit-text-stroke:1.2px var(--gz-k,#fff);text-shadow:none}
+.gz-pair:not(.gz-cut):not(.gz-rainbow) .gz-half{font-size:15px}
+/* «двигай бегунок почти до краёв, минимальный отступ, там тонкий пусть» — у ползунка стрелки узкие, дорожка почти во всю кнопку */
+.gz-val.gz-sl{padding:0 3px}
+.gz-sl .gz-a{width:10px;font-size:9px}
+/* «и высоту такую» — бегунок-ромб почти во всю высоту кнопки, тонкий отступ сверху и снизу */
+.gz-sl .gz-th{width:14px;height:calc(var(--gz-h) - 6px);margin:0 0 0 -7px;top:3px;transform:none;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+/* пара [0 | название | 1]: цифры — узкие края, название — посередине; заливка битов — только под краями; включённая сторона — яркая кайма её половины */
+.gz-hx.gz-pair:not(.gz-rainbow){background:linear-gradient(90deg,var(--gz-r0,color-mix(in srgb,var(--c) 30%,#000)) 50%,var(--gz-r1,color-mix(in srgb,var(--c) 30%,#000)) 50%)!important}
+.gz-pair .gz-half{flex:none;width:calc(var(--gz-n) + 12px)}
+.gz-pair .gz-half+.gz-half,.gz-pair .gz-half{box-shadow:none}
+.gz-pair .gz-pm{flex:1 1 0;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;color:var(--gz-mut,inherit);font-size:12px;pointer-events:none}
+.gz-hx.gz-pair::before,.gz-hx.gz-pair:hover::before{background:linear-gradient(90deg,var(--gz-f0,var(--gz-bg)) 0 calc(var(--gz-n) + 12px),var(--gz-bg) calc(var(--gz-n) + 12px) calc(100% - var(--gz-n) - 12px),var(--gz-f1,var(--gz-bg)) calc(100% - var(--gz-n) - 12px))!important}
+.gz-pair .gz-half.gz-on,.gz-pair.gz-cut .gz-half.gz-on{color:var(--gz-k,#fff);-webkit-text-stroke:0;text-shadow:none}
+.gz-pair:not(.gz-cut):not(.gz-rainbow) .gz-half{font-size:13px}
+/* «там же стрелки — тогда не до конца, и стрелкам фон другой, чтоб видно — шевроном»: стрелки ползунка — шевроны своим фоном у самых краёв, дорожка между ними */
+.gz-val.gz-sl{padding:0}
+.gz-sl .gz-a{width:20px;font-size:0;align-self:stretch;height:auto;background:color-mix(in srgb,var(--c) 55%,#000)}
+.gz-sl .gz-a:hover{background:var(--c)}
+.gz-sl .gz-a:nth-child(2){clip-path:polygon(0 50%,var(--gz-n) 0,100% 0,calc(100% - 7px) 50%,100% 100%,var(--gz-n) 100%)}
+.gz-sl .gz-a:nth-last-child(2){clip-path:polygon(0 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,0 100%,7px 50%)}
+.gz-sl .gz-mid{margin:0 4px}
+/* «1 и 0 по максимуму шевронами, текст в центре, и обводку — шевроном»: края пары — шевроны во всю высоту, заливка цветом бита, включённый — яркая кайма шеврона */
+.gz-hx.gz-pair:not(.gz-rainbow){background:color-mix(in srgb,var(--c) 30%,#000)!important}
+.gz-hx.gz-pair::before,.gz-hx.gz-pair:hover::before{background:var(--gz-bg)!important}
+.gz-pair .gz-half{width:calc(var(--gz-n) + 18px);font-size:13px}
+.gz-pair .gz-half.gz-h0{background:var(--gz-r0);clip-path:polygon(0 50%,var(--gz-n) 0,100% 0,calc(100% - 8px) 50%,100% 100%,var(--gz-n) 100%);padding-right:4px}
+.gz-pair .gz-half.gz-h1{background:var(--gz-r1);clip-path:polygon(0 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,0 100%,8px 50%);padding-left:4px}
+.gz-pair .gz-half::before{content:"";position:absolute;inset:1.5px;z-index:-1;clip-path:inherit}
+.gz-pair .gz-half.gz-h0::before{background:var(--gz-f0,var(--gz-bg))}
+.gz-pair .gz-half.gz-h1::before{background:var(--gz-f1,var(--gz-bg))}
+.gz-pair .gz-pm{color:var(--gz-txt,#dfe6f5)}
+/* «тут фон у 1 убери и у 0» — у пары «Прозр.» шевроны без заливки, только кайма; цифры — цветом своего бита */
+.gz-pair.gz-cut .gz-half::before{background:var(--gz-bg)!important}
+.gz-pair.gz-cut .gz-half.gz-h1{color:var(--gz-f1,inherit)}
+/* «тут 2 кнопки (значок + текст „Ромбы“) и (стык + значок стыка) через \ по центру» — пара gz-split: две половины, косая черта посередине, у каждой своя кайма */
+.gz-pair.gz-split .gz-pm{display:none}
+.gz-pair.gz-split .gz-half{flex:none;width:calc(50% + 4px);padding:0;font-size:11px;font-weight:400;gap:4px;white-space:nowrap}
+.gz-pair.gz-split .gz-half.gz-h0{clip-path:polygon(0 50%,var(--gz-n) 0,100% 0,calc(100% - 8px) 100%,var(--gz-n) 100%);padding:0 6px 0 4px}
+.gz-pair.gz-split .gz-half.gz-h1{margin-left:-7px;clip-path:polygon(9px 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,1px 100%);padding:0 4px 0 6px}
+.gz-pair.gz-split .gz-half::before{background:var(--gz-bg)!important}
+.gz-pair.gz-split .gz-half.gz-on{color:#fff;text-shadow:0 0 6px var(--c)}
+/* наклон черты: gz-bs — «\» (верх левее), без него — «/» */
+.gz-pair.gz-split.gz-bs .gz-half.gz-h0{clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - 8px) 0,100% 100%,var(--gz-n) 100%)}
+.gz-pair.gz-split.gz-bs .gz-half.gz-h1{clip-path:polygon(1px 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,9px 100%)}
+/* «тут также — две половины кнопок через /» — «Прозр.» и «Цвет»: половины 0 / 1 через «/», название поверх по центру */
+.gz-pair.gz-split.gz-mid .gz-pm{display:block;position:absolute;left:0;right:0;top:0;bottom:0;line-height:var(--gz-h);text-align:center;z-index:2;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
+.gz-pair.gz-split.gz-mid .gz-half{font-size:13px;font-weight:700}
+.gz-pair.gz-split.gz-mid .gz-half.gz-h0{justify-content:flex-start;padding-left:calc(var(--gz-n) - 2px)}
+.gz-pair.gz-split.gz-mid .gz-half.gz-h1{justify-content:flex-end;padding-right:calc(var(--gz-n) - 2px)}
+.gz-pair.gz-split.gz-mid .gz-half.gz-h0::before{background:var(--gz-f0,var(--gz-bg))!important}
+.gz-pair.gz-split.gz-mid .gz-half.gz-h1::before{background:var(--gz-f1,var(--gz-bg))!important}
+.gz-pair.gz-split.gz-mid.gz-cut .gz-half::before{background:var(--gz-bg)!important}
+.gz-pair.gz-split.gz-mid .gz-half.gz-on{color:var(--gz-k,#fff);text-shadow:none}
+.gz-pair.gz-split.gz-mid.gz-cut .gz-half.gz-h1{color:var(--gz-f1,inherit)}
+.gz-pair.gz-split.gz-rainbow .gz-half{background:transparent}
+/* правая половина пары не вылезает за кнопку (была шире на 1 px — кайма у острия срезалась) */
+.gz-pair.gz-split .gz-half.gz-h1{width:calc(50% + 3px)}
+/* числа по бокам бегунка (gz-sl2): прежнее «96 / 128» по центру спрятано */
+.gz-sl2 .gz-mid>.gz-v{display:none}
+.gz-sl2 .gz-vl,.gz-sl2 .gz-vr{position:absolute;top:50%;transform:translateY(-50%);padding:0 3px;background:var(--gz-bg);border-radius:2px;pointer-events:none;font-variant-numeric:tabular-nums;font-size:11px;line-height:14px}
+.gz-sl2 .gz-vr{color:var(--gz-mut)}
+.gz-total{position:fixed;transform:translateY(-50%);z-index:2147483000;padding:1px 6px;font:11px/16px system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#dfe6f5;
+  background:#121a30;border:1px solid color-mix(in srgb,var(--c) 60%,transparent);border-radius:2px;pointer-events:none;white-space:nowrap}
+/* «с другой стороны надо общее, и без обводки и без фона — просто число» */
+.gz-total{border:0;background:none;padding:0;color:var(--gz-mut,#8592ad);text-shadow:0 0 3px #000,0 0 2px #000}
+/* «при наведении на бегунок — курсор рука и вертикальный пунктир поверх бегунка, чуть выше его» */
+.gz-sl .gz-th{pointer-events:auto;cursor:pointer}
+.gz-sl .gz-mid:has(.gz-th:hover)::after{content:"";position:absolute;left:var(--thx);top:0;bottom:0;border-left:1px dotted #fff;z-index:3;pointer-events:none}
+/* половины пары — ширина вместе с отступами (box-sizing): иначе отступы 16 px прибавлялись сверху, правая половина вылезала за кнопку и срезалась («1» и «↔» не видно) */
+.gz-pair .gz-half{box-sizing:border-box}
+/* кнопки рейки под открытым списком (тот же столбец, та же группа) — затемнены */
+.gz-hx.gz-under{opacity:.18;pointer-events:none;transition:opacity .12s}
+/* пара в режиме «одна»: правая половина спрятана, левая — во всю кнопку */
+.gz-pair.gz-one .gz-half.gz-h1{display:none}
+.gz-pair.gz-split.gz-one .gz-half.gz-h0{width:100%;clip-path:polygon(0 50%,var(--gz-n) 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,var(--gz-n) 100%)}
+/* пара gz-wl — широкая левая половина (кнопка + название), узкая правая (цвет) */
+.gz-pair.gz-split.gz-wl .gz-half.gz-h0{width:calc(var(--gz-w) * .72 + 4px)}
+.gz-pair.gz-split.gz-wl .gz-half.gz-h1{width:calc(var(--gz-w) * .28 + 3px);font-size:16px;color:var(--gz-k,#fff)}
+/* «у точки тоже границы при включении подсветки» — правая половина горит каймой вместе с левой, точка остаётся своего цвета */
+.gz-pair.gz-split.gz-wl .gz-half.gz-h1.gz-on{color:var(--gz-k,#fff);text-shadow:0 0 6px var(--gz-k,#fff)}
+/* «Автозум — объедини с его ползунком»: включатель слева и режим справа — части той же кнопки-ползунка */
+.gz-val .gz-vh,.gz-val .gz-vt{flex:none;align-self:stretch;display:flex;align-items:center;padding:0 7px;cursor:pointer;font-size:12px;color:var(--gz-mut);white-space:nowrap}
+.gz-val .gz-vh{padding-left:10px;box-shadow:inset -1px 0 0 color-mix(in srgb,var(--c) 45%,transparent)}
+.gz-val .gz-vt{padding-right:10px;box-shadow:inset 1px 0 0 color-mix(in srgb,var(--c) 45%,transparent)}
+.gz-val .gz-vh:hover,.gz-val .gz-vt:hover{color:#fff}
+.gz-val .gz-vh.gz-on{color:#fff;text-shadow:0 0 6px var(--c)}
+.gz-val.gz-vhd .gz-a{display:none}   /* ◂ ▸ в середине кнопки мешают: значение — перетаскиванием и колесом */
+.gz-val.gz-vhd .gz-mid{margin:0 6px}
+/* «Мин. строк и Мин. пар — в одну пополам» (gz-vp); пара во всю ширину (gz-pw) — «Поиск осей» над ними */
+.gz-val.gz-vp{padding:0 4px}
+.gz-vp .gz-vph{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:3px;font-size:12px}
+.gz-vp .gz-vph .gz-nm{flex:1;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gz-vp .gz-vph .gz-v{min-width:12px;text-align:left}
+.gz-vp .gz-vps{flex:none;align-self:stretch;width:1px;margin:3px 2px;background:color-mix(in srgb,var(--c) 45%,transparent)}
+.gz-wide>.gz-pair.gz-pw{width:100%}
+/* блок потока (it.sec): ползунок с включателем, под ним его кнопки, ниже его ползунки — своим цветом */
+.gz-sec{display:flex;flex-direction:column}
+.gz-sec>.gz-wide{margin-top:0}
+.gz-sec>.gz-soty{margin:3px 0 0}
+.gz-sec+.gz-sec,.gz-wide>.gz-hx+.gz-sec,.gz-sec+.gz-hx{margin-top:3px}
+.gz-sec>.gz-bot,.gz-sec>.gz-wide+.gz-wide{margin-top:3px}
+.gz-val .gz-vt.gz-on{color:#fff;text-shadow:0 0 6px var(--c)}
+/* ползунок с подписанными стрелками (it.arrows) — стрелки вдвое шире, подпись видна; бегунок со значком (it.thumb) — шире, значок на нём */
+.gz-sl.gz-al .gz-a:not(.gz-a2){width:40px;font-size:11px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:center;text-shadow:0 0 2px #000}
+.gz-sl.gz-thb .gz-th{width:30px;margin-left:-15px;display:flex;align-items:center;justify-content:center;font-size:12px;line-height:1;color:#0d1119;font-weight:700;cursor:pointer}
+/* Hub v0.382, «все 3 стыка в одну кнопку с номерами 1, 2, 3»: [название | 1 | 2 | 3] — название слева, номера узкими ячейками справа; включён любой — яркая кайма */
+.gz-hx.gz-pair.gz-tri:not(.gz-rainbow){background:color-mix(in srgb,var(--c) 30%,#000)!important}
+.gz-hx.gz-pair.gz-tri.gz-any:not(.gz-rainbow){background:var(--c)!important}
+.gz-hx.gz-pair.gz-tri::before,.gz-hx.gz-pair.gz-tri:hover::before{background:var(--gz-bg)!important}
+/* Hub v0.386, «1 как сейчас, потом через отступ 2 ромбом, и зеркально 3 как 1; фон ромба — без вертикальной полосы»: [Стык ‹1 ◇2 3›] —
+   1 — стрелка влево, у которой правый край — уголок по грани ромба (вертикальной кромки нет), 2 — ромб с отступом, 3 — зеркало 1.
+   Выбранный номер — фигура цветом группы; включён стык — кайма всей кнопки (gz-any) */
+.gz-pair.gz-tri .gz-pm{order:0;flex:1 1 0;min-width:0;padding-left:calc(var(--gz-n) + 1px);text-align:left;color:var(--gz-txt,inherit);font-size:12px;text-overflow:clip;pointer-events:none}
+.gz-pair.gz-tri .gz-half{flex:none;position:relative;font-size:13px;color:var(--gz-mut,inherit)}
+.gz-pair.gz-tri .gz-half::before{content:'';position:absolute;z-index:-1;background:color-mix(in srgb,var(--c) 22%,var(--gz-bg))}
+.gz-pair.gz-tri .gz-h0{order:1;width:23px;padding-left:3px;box-sizing:border-box}
+.gz-pair.gz-tri .gz-h0::before{inset:3px 0;clip-path:polygon(7px 0,100% 0,calc(100% - 9px) 50%,100% 100%,7px 100%,0 50%)}
+.gz-pair.gz-tri .gz-h1{order:2;width:24px;margin:0 -6px}
+.gz-pair.gz-tri .gz-h1::before{left:50%;top:50%;width:22px;height:18px;margin:-9px 0 0 -11px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.gz-pair.gz-tri .gz-h2{order:3;width:23px;padding-right:3px;box-sizing:border-box;margin-right:calc(var(--gz-n) - 3px)}
+.gz-pair.gz-tri .gz-h2::before{inset:3px 0;clip-path:polygon(0 0,calc(100% - 7px) 0,100% 50%,calc(100% - 7px) 100%,0 100%,9px 50%)}
+.gz-pair.gz-tri .gz-half.gz-on::before{background:color-mix(in srgb,var(--c) 70%,var(--gz-bg))}
+.gz-pair.gz-tri.gz-any .gz-half.gz-on::before{background:var(--c)}
+.gz-pair.gz-tri .gz-half:hover{color:#fff}
+.gz-pair.gz-tri .gz-half.gz-on{color:#fff;text-shadow:0 0 4px #000}
+/* Hub v0.387, «когда на 1 или 3 — они тоже ромбами становятся, перекрывают часть 2, пусть»: выбранная крайняя — ромб поверх края двойки */
+.gz-pair.gz-tri .gz-half.gz-on{z-index:2}
+.gz-pair.gz-tri .gz-h0.gz-on::before,.gz-pair.gz-tri .gz-h2.gz-on::before{inset:auto;left:50%;top:50%;width:24px;height:20px;margin:-10px 0 0 -12px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+/* 20.10: кнопка со списком (listHover, .gz-lst) — стрелка обводкой справа: правый угол шестиугольника светлой каймой; ▾ не нужна */
+.gz-hx.gz-lst::after{content:"";position:absolute;inset:0;z-index:2;margin:0;padding:0;pointer-events:none;background:color-mix(in srgb,var(--c) 55%,#fff);
+  clip-path:polygon(calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,calc(100% - var(--gz-n) - 2px) 100%,calc(100% - 2.5px) 50%,calc(100% - var(--gz-n) - 2px) 0)}
+.gz-hx.gz-lst .gz-ar{display:none}
+
+:root{color-scheme:dark;--mint:#72efdc;--edge:#233844;--muted:#91a9b6;--paper:#0b141e;--gz-h:32px;--gz-n:13px;--gz-bg:#101d28;--c:#63818e;--mono:ui-monospace,"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box}body{margin:0;background:#080f18;color:#e6f2f5;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+header,footer{position:relative;z-index:2;padding:14px clamp(14px,2.4vw,42px);background:var(--paper)}
+header,.row,.tools,.group,nav,.brand{display:flex;align-items:center;gap:10px}header{justify-content:space-between;border-bottom:1px solid var(--edge)}
+.brand svg{width:35px;height:35px}h1{font-size:19px;letter-spacing:-.65px;white-space:nowrap;font-weight:650;margin:0}h1 b{color:var(--mint);font:17px var(--mono)}
+button,input{accent-color:var(--mint);font:inherit}button{color:inherit;touch-action:manipulation}
+.gz-hx{font-size:13px;justify-content:center;padding:0 16px}
+.gz-hx.gz-hx[aria-pressed=true]{background:var(--mint);color:#a6fff2}
+.gz-hx[aria-pressed=true]::before{background:#15343c}
+.gz-hx:hover{color:white;background:#b7e8ff}.gz-hx:focus-visible{background:#fff}
+.gz-hx:disabled{opacity:.4;cursor:default}nav,.group{gap:3px}
+.icon{width:43px;font:18px var(--mono);padding:0}
+#space{position:relative;min-height:0;flex:1;background:radial-gradient(ellipse at center,#102330 0,#070f19 68%,#060b12)}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+canvas:active{cursor:grabbing}canvas:focus-visible{outline:1px solid var(--mint);outline-offset:-2px}
+.info,.meta,.legend,.camera{position:absolute;pointer-events:none;text-shadow:0 1px 3px #000;left:clamp(15px,2.5vw,42px)}
+.info,.meta{top:20px}.meta,.camera{left:auto;right:clamp(15px,2.5vw,42px);text-align:right}
+.small,dt{font:11px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+#mode-title{font-size:clamp(19px,1.8vw,28px);letter-spacing:-.8px;font-weight:520;margin:3px 0 5px}
+#dims,.legend,.camera,output{font:12px/1.6 var(--mono);color:var(--muted)}
+dl{padding:0;margin:0;line-height:1}dd{font:500 18px var(--mono);margin:4px 0 14px;font-variant-numeric:tabular-nums}
+#peak,#tally{color:var(--mint)}
+.legend,.camera{bottom:16px}.legend{display:flex;align-items:center;gap:8px}
+.swatch{display:inline-block;height:9px;width:9px;transform:rotate(45deg);background:#7091a2}
+.swatch.one{background:var(--mint)}
+#calculating{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 20px;font:13px var(--mono);background:#0a1524ed;border:1px solid var(--edge);color:var(--mint);pointer-events:none;white-space:nowrap}
+#hint{position:absolute;pointer-events:none;background:#0b1823ec;border:1px solid #58818c;padding:8px 13px;white-space:pre;font:12px/1.6 var(--mono);color:#d5fff8;box-shadow:0 5px 15px #0006}
+#facets{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#facets polygon{fill:currentColor;fill-opacity:.065}#facets text{fill:currentColor;text-anchor:middle;dominant-baseline:middle;font:13px var(--mono)}
+#canvas{position:relative}
+#placement{margin-top:7px;pointer-events:auto;flex-wrap:wrap}
+#placement button{--gz-h:28px;font-size:12px;padding:0 12px}
+#phase{margin-top:12px;pointer-events:auto;flex-wrap:wrap}
+[hidden]{display:none!important}footer{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;border-top:1px solid var(--edge);padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.row{gap:16px}.row>input[type=range]{flex:1;width:0;min-width:25px}
+#play{--c:var(--mint);color:var(--mint);min-width:79px}
+#frame{background:#0a111b;border:1px solid #344956;color:#ebfaff;text-align:center;width:56px;height:30px;font:15px var(--mono);border-radius:3px;appearance:textfield}
+#frame::-webkit-inner-spin-button{appearance:none}.frame-box{display:flex;gap:7px;align-items:center;white-space:nowrap;font:13px var(--mono);color:var(--muted)}
+input[type=range]{height:18px;cursor:pointer;margin:0}
+#at{appearance:none;background:linear-gradient(to right,var(--mint) 0 var(--progress),#29404d var(--progress) 100%) no-repeat center/100% 4px}
+#at::-webkit-slider-thumb{appearance:none;background:#befff5;width:12px;height:12px;transform:rotate(45deg);border:1px solid #0f3038}
+.tools{justify-content:space-between;gap:12px}
+.tools .height-control{display:flex;gap:10px;align-items:center;font-size:13px;color:#b3c8d3}
+.tools .gz-hx{--gz-h:27px;font-size:12px}
+select{font:13px var(--mono);color:#c2d9e1;border:1px solid #324552;background:#101e2a;height:30px;padding:0 7px;border-radius:3px}
+a{color:var(--mint);text-underline-offset:4px;text-decoration-color:#3f847e}
+a:hover{color:white}
+#lift{width:min(16vw,210px)}#lift-value{width:56px;min-width:0;padding:3px;text-align:right;font:13px var(--mono);color:var(--mint);background:#0a111b;border:1px solid #344956;border-radius:3px;appearance:textfield}#lift-value::-webkit-inner-spin-button{appearance:none}#lift{min-width:20px}#guide{color:var(--muted);font-size:12px}
+dialog{background:#0d1a25;color:inherit;width:min(560px,92vw);padding:25px;border:1px solid #375666;border-radius:7px;line-height:1.55}
+dialog h2{margin:0}dialog::backdrop{background:#010610b8}dialog p{color:#bed0da}dialog strong{color:#e5f7ff}
+@media(max-width:1080px){header{flex-wrap:wrap;padding:8px 15px}nav{order:3;width:100%;justify-content:center}.info,.meta{top:12px}#guide{display:none}.brand svg{width:26px;height:26px}}
+@media(max-width:670px){
+:root{--gz-h:29px;--gz-n:9px}
+body{font-size:12px}header{gap:7px;padding:7px 10px}h1{font-size:16px}
+nav{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
+nav button{grid-column:span 2}nav button:nth-child(-n+2){grid-column:span 3}
+#phase{max-width:calc(100vw - 113px);margin-top:6px}
+nav .gz-hx{padding:0 7px;font-size:12px}
+.icon{width:34px}.tools,.row{gap:7px;flex-wrap:wrap}
+#guide,.camera,#download,.frame-box>span{display:none}
+footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
+#frame{width:41px;font-size:13px}#play{min-width:47px;padding:0 9px}#speed{padding:0 2px;font-size:11px}
+#placement .gz-hx,#phase .gz-hx,.tools .gz-hx{padding:0 10px;font-size:11px}
+.info{left:13px}.meta{right:13px}#mode-title{font-size:17px}.legend{bottom:8px;left:13px;font-size:10px}
+.small,dt{font-size:9px}dd{font-size:13px;margin:3px 0 7px}#dims{font-size:10px}#lift{width:21vw}.tools .height-control{font-size:11px;gap:6px}
+.tools a{display:none}.row{flex-wrap:nowrap}.tools .group,.row .group{flex-shrink:0}#phase .gz-hx{padding:0 10px;font-size:10px}
+}
+@media(max-width:370px){.row,.group,.tools{gap:2px}.icon{width:31px}#lift{width:17vw}.brand svg{display:none}}
+@media(max-height:510px){header{flex-wrap:nowrap}nav{order:0;width:auto}header{gap:4px}nav button{min-width:0}.brand,#guide,.legend,.camera,.tools a,.meta{display:none}footer{gap:4px;padding:5px 12px}#mode-title,#dims,.small{display:none}#phase{margin:0}nav .gz-hx{font-size:11px;padding:0 10px}}
+@media(max-height:510px) and (max-width:670px){nav{flex:1}nav .gz-hx{font-size:10px;padding:0 6px}}
+@media(max-height:510px) and (min-width:555px){nav{display:flex;justify-content:center}nav button{flex:none}}
+@media(max-width:345px){#speed{width:50px}.row .icon{width:27px}#play{font-size:11px}}
+#direction{min-width:122px}
+#back{--c:var(--mint);color:var(--mint)}
+#frame{width:var(--frame-width,56px)}
+#calculating{max-width:90%;white-space:normal}
+@media(max-width:1230px){#guide{display:none}}
+@media(max-width:780px){
+ .tools{flex-wrap:wrap;gap:5px}
+ #direction{min-width:0;padding:0 10px;font-size:11px}
+ #frame{width:var(--compact-frame,41px)}
+ #back{font-size:11px;padding:0 10px}
+}
+@media(max-width:480px){
+ .tools .height-control{flex:1}
+ .tools .group{width:100%;justify-content:center}
+ .tools .group button{flex:1}
+ #lift{flex:1;max-width:100%;width:60px}
+ #direction{width:103px}
+}
+@media(max-height:510px){#direction{min-width:0;padding:0 10px}}
+@media(max-height:510px) and (max-width:790px){
+ nav{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+ nav button{grid-column:span 2}
+ nav button:nth-child(-n+2){grid-column:span 3}
+ #back{padding:0 9px;font-size:11px}
+ .tools .height-control{flex:1}#lift{width:65px}
+}
+@media(max-width:485px){.brand svg{display:none}.brand{gap:2px}h1{font-size:14px}.icon{width:30px}}
+@media(max-width:713px){nav.live button{grid-column:span 3}}
+#source{display:block;pointer-events:auto;max-width:calc(100vw - 126px);margin:0 0 6px;color:var(--mint);cursor:pointer}
+@media(max-width:520px),(max-height:510px){#source{height:26px;font-size:11px;padding:0 2px}}
+</style>
+</head>
+<body>
+<main id="app">
+<header>
+<div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="#76efdc" stroke-width="1.5" aria-hidden="true"><path d="M20 2 38 20 20 38 2 20Z M20 2 12 20 20 38 28 20Z M2 20H38"/><path d="M20 2 12 20 2 20Z M20 38 28 20 38 20Z" fill="#76efdc" opacity=".5"/></svg><h1>Маятник <b>3D</b></h1></div>
+<nav aria-label="Построение">
+<button class="gz-hx" data-mode="field" title="Исходное поле с достройкой вниз"><span>Исходник</span></button>
+<button class="gz-hx" data-mode="fold" title="Сложить низ в четыре угла"><span>Углы и XOR</span></button>
+<button class="gz-hx" data-mode="bi" title="Четыре ромба на гранях двух пирамид"><span>Бирамида</span></button>
+<button class="gz-hx" data-mode="tips" title="Четыре фазы с общей верхней вершиной"><span>Вершина</span></button>
+<button class="gz-hx" data-mode="tetra" title="Четыре фазы на гранях тетраэдра"><span>Тетраэдр</span></button>
+</nav>
+<div class="group"><button class="gz-hx" id="back" title="Вернуться в Ромб‑2 · Esc" aria-label="Вернуться в Ромб‑2" hidden><span>← Ромб‑2</span></button>
+<button class="gz-hx icon" id="spin" aria-label="Автовращение" title="Автовращение"><span>⟳</span></button>
+<button class="gz-hx icon" id="reset" aria-label="Вернуть исходный ракурс" title="Вернуть ракурс и масштаб"><span>⌖</span></button>
+<button class="gz-hx icon" id="help" aria-label="Как читать рельеф" title="О расчёте и управлении"><span>?</span></button></div>
+</header>
+<div id="space">
+<svg id="facets" preserveAspectRatio="none" aria-hidden="true" hidden>
+<g color="#8be7d4"><polygon/><text>I</text></g>
+<g color="#91bffa"><polygon/><text>II</text></g>
+<g color="#e4b880"><polygon/><text>III</text></g>
+<g color="#dfaae8"><polygon/><text>IV</text></g>
+</svg>
+<canvas id="canvas" aria-label="Трёхмерный Маятник. Перетащите для поворота, колесо меняет масштаб" tabindex="0"></canvas>
+<div class="info">
+<select id="source" aria-label="Исходное построение" title="Выберите исходное построение">
+<option value="original">Маятник · 812</option>
+<option value="rows">Серпинский · по строкам</option>
+<option value="swing">Серпинский · маятник</option>
+</select>
+<div id="size" class="small">N 128　/　Уровни 1</div><h2 id="mode-title">Углы и XOR</h2><div id="dims"></div>
+<div class="group" id="phase" hidden><button class="gz-hx" data-layer="all" title="Все клетки исходного поля по чётности X и Y"><span>Все биты</span></button><button class="gz-hx" data-layer="xor" title="Четыре фазы XOR"><span>XOR</span></button><button class="gz-hx" data-layer="centres" title="Четыре фазы центров"><span>V · Центры</span></button></div>
+<div class="group" id="placement" role="group" aria-label="Расположение фаз тетраэдра" hidden>
+<button class="gz-hx" data-placement="faces" title="По одной фазе на каждой грани"><span>Грани</span></button>
+<button class="gz-hx" data-placement="vertices" title="Четыре площадки у вершин"><span>Вершины</span></button>
+</div></div>
+<dl class="meta"><dt>Единицы</dt><dd id="tally">—</dd><dt>Нули</dt><dd id="zeros">—</dd><dt>Макс. высота</dt><dd id="peak">—</dd></dl>
+<div class="legend"><i class="swatch one"></i>1 · цвет уровня　<i class="swatch"></i>0 · серый</div>
+<div class="camera" id="camera"></div><div id="hint" hidden></div><div id="calculating" hidden>Расчёт кадра</div>
+</div>
+<footer>
+<div class="row"><div class="group">
+<button class="gz-hx icon" id="prev" aria-label="Предыдущий кадр" title="Предыдущий кадр (←)"><span>‹</span></button>
+<button class="gz-hx" id="play" title="Пуск и пауза (пробел)"><span>▶ Пуск</span></button>
+<button class="gz-hx icon" id="next" aria-label="Следующий кадр" title="Следующий кадр (→)"><span>›</span></button></div>
+<input id="at" type="range" min="1" max="812" value="812" aria-label="Перемотка">
+<div class="frame-box"><input type="number" min="1" max="812" id="frame" value="812" aria-label="Кадр"><span>/ 812</span></div>
+<select id="speed" aria-label="Скорость в кадрах за секунду"><option value="1">1 к/с</option><option value="2">2 к/с</option><option value="4">4 к/с</option><option value="8" selected>8 к/с</option><option value="16">16 к/с</option></select></div>
+<div class="tools">
+<button class="gz-hx" id="direction" title="Направление высоты" aria-label="Направление высоты"><span>↑ Вверх</span></button>
+<div class="height-control"><label for="lift">Высота</label><input type="range" id="lift" min="0" max="200" value="100"><input id="lift-value" type="number" min="0" step="any" value="100" aria-label="Высота в процентах" title="Введите высоту в процентах, например 500">%</div>
+<div class="group"><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
+<span id="guide">Поворот мышью · Колесо для масштаба · Щелчок по клетке</span>
+<a href="3d.html" download="Маятник-3D.html" id="download">Скачать HTML</a>
+<a id="film" href="https://1001100.online/issledovanie/pendulum-812/#fold-film">К фильму ↗</a>
+</div>
+</footer>
+</main>
+<dialog id="manual">
+<h2>Как читать рельеф</h2>
+<p id="extend-help" hidden><strong>Продолжение хода.</strong> С выключенным «Повтором» пуск и шаг вперёд продлевают шкалу Маятника. Можно сразу ввести номер кадра до 1 048 576. «Повтор» возвращает к началу шкалы. <span id="current-help">В списке слева выберите «Текущее поле» для возврата к своему построению.</span></p>
+<p><strong>Высота.</strong> Введите процент рядом с ползунком. При достижении правого края шкала расширится. Колесо и жест двумя пальцами меняют масштаб, кнопка ⌖ возвращает исходный ракурс.</p>
+<p id="triangle-help"><strong>Серпинский.</strong> В режиме «По строкам» кадр 1 даёт одну вершину, кадр 64 завершает треугольник. В режиме «Маятник» движение начинается с целого треугольника. Каждый ход строит треугольник по XOR на текущем поле без достройки снизу. Форма и ракурс выбираются отдельно.</p>
+<p id="parity-help"><strong>Разбор треугольника.</strong> При росте из одной вершины сумма X и Y нечётная. В «Все биты» заняты только фазы II и III. Для четырёх частей выберите «V · Центры». У этих центров четыре прямых соседа пусты, поэтому их XOR равен нулю. Включите «Нули», чтобы увидеть такие клетки.</p>
+<p><strong>Один столбик — одна клетка.</strong> С каждым приходом единицы высота растёт на один уровень. В паре 1 ⊕ 1 результат равен нулю. Ноль показан серым и сохраняет накопленную высоту. Пустота остаётся прозрачной. В нижней достройке бит переписывается на каждом шаге.</p>
+<p><strong>Направление высоты.</strong> Кнопка возле ползунка меняет три режима по кругу. «Вверх» поднимает все столбики от плоскости поля. «По центру» делит высоту пополам и откладывает её в обе стороны. «0 вниз» направляет единицы вверх, а нули вниз. Положение столбика не меняет счётчик.</p>
+<p id="fold-help"><strong>Углы и XOR.</strong> Значения с нижнего треугольника переходят вместе с цветом и высотой в свободные углы. Лишние клетки идут рядами под прямоугольником. Обратная связь выключена.</p>
+<p><strong>Четыре фазы исходника.</strong> «Все биты» распределяет каждую клетку по чётности X и Y. <span id="research-layers">«Центры V» берут только центры диагональной сетки. В обоих случаях высота переносится из исходника. В XOR берутся четыре соседа каждой клетки, высота растёт при каждом изменении их общей чётности.</span> Бирамида складывает фазы по диагонали, общая вершина сводит их концами.</p>
+<p><strong>Тетраэдр.</strong> На каждой треугольной грани лежит своя фаза. Верх столбика направлен наружу, низ внутрь. Поверните тетраэдр, чтобы увидеть нижнюю грань IV. Кнопка «Вершины» возвращает четыре горизонтальные площадки.</p>
+<p>Перетаскивайте для поворота. Масштаб меняется колесом или двумя пальцами. Щёлкните по клетке, чтобы увидеть её уровень. Пробел управляет пуском, ← и → меняют кадр. Кнопка ⌖ возвращает начальный вид.</p>
+<form method="dialog"><button class="gz-hx"><span>Закрыть</span></button></form>
+</dialog>
+<script>/* XOR-маятник: общее ядро страницы и зеркал. v2: + пара вершин одним проходом (conePair, tintPair).
+   v3: необязательные lastAt, stamp у cone / conePair — в lastAt[i] пишется stamp, когда значение клетки i изменилось (карта застывания);
+   без них расчёт прежний, бит в бит. */
+const MAYATNIK = (() => {
+  // val: Int8Array W*H, -1 пусто, 0, 1. v0.006: цвет не хранится — он считается по формуле (tint ниже)
+  // v4: bg 'chess' — «1 шахматкой»: 1 на решётке якоря (c − anchor − r чётное), 0 на соседней.
+  function field(W, H, bg, anchor = 0) {
+    const val = new Int8Array(W * H).fill(bg === '1' ? 1 : bg === '0' ? 0 : -1);
+    if (bg === 'chess') for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) val[r * W + c] = (c - anchor - r) & 1 ? 0 : 1;
+    return { W, H, val };
+  }
+  const seedGapDirection = value => ['above', 'left', 'right', 'below'].includes(value) ? value : 'off';
+  function fillSeedGaps({W, val}, anchor, rows, halfWidth, direction, lastAt) {
+    if (rows < 1 || seedGapDirection(direction) === 'off') return;
+    const rowStep = direction === 'above' ? -1 : 1;
+    const columnStep = direction === 'left' ? -1 : 1;
+    const offset = {above: -W, left: -1, right: 1, below: W}[direction];
+    const firstRow = direction === 'above' ? rows - 1 : 0;
+    const endRow = direction === 'above' ? 0 : direction === 'below' ? rows - 1 : rows;
+    // Visit each cell before its source neighbour so only the original seed is read.
+    for (let r = firstRow; r !== endRow; r += rowStep) {
+      const half = halfWidth(r);
+      const left = Math.max(0, anchor - half) + 1;
+      const right = Math.min(W - 1, anchor + half) - 1;
+      for (let c = columnStep < 0 ? right : left; c >= left && c <= right; c += columnStep) {
+        const q = r * W + c, neighbour = val[q + offset];
+        if (val[q] !== -1 || neighbour < 0) continue;
+        val[q] = 1 - neighbour;
+        if (lastAt) lastAt[q] = 0;
+      }
+    }
+  }
+  // В конусе одной вершины XOR даёт нечётность коэффициента C(row, column).
+  const seedConeBit = (row, column) => Number((row & column) === column);
+  // «Салют», кадр 0. Две отдельные клетки на каждый бит треугольника.
+  // По бокам остаются пустоты. Ось идёт между половинами вершины.
+  function seedSalut({W,H,val}, rows=H, top=0) {
+    if (2*rows>W || top<0 || top+rows>H) throw new RangeError("Не помещается треугольник Салюта");
+    for (let y=0;y<rows;y++) {
+      let i=(top+y)*W+Math.floor(W/2)-1-y;
+      for (let x=0;x<=y;x++) {
+        const bit=seedConeBit(y,x);
+        val[i++]=bit;
+        val[i++]=1-bit;
+      }
+    }
+  }
+  // Вклад в x переносит ноль из x−dx. Проверка выполняется по снимку до хода,
+  // чтобы записанная раньше в этой же строке единица не подтолкнула следующий ноль.
+  function zeroGate(val, W, dx, lowerDx=dx, split=val.length, wrap=false, rear=true, front=false) {
+    if (!dx && !lowerDx) return null;
+    const before=val.slice();
+    return i=>{
+      const step=i<split?dx:lowerDx;
+      if (!step) return false;
+      const x=i%W, source=x-step, back=source-step;
+      if (!wrap && (source<0 || source>=W)) return false;
+      const row=i-x;
+      if (before[row+(source+W)%W]!==0) return false;
+      if (front && before[i]!==1) return true;
+      return rear && ((!wrap && (back<0 || back>=W)) || before[row+(back+2*W)%W]!==1);
+    };
+  }
+  function accumulateBit(old, contribution, mode = false, zeroPairEmpty = false, blocked = null, i = 0, zeroVoidEmpty = false, zeroPairOne = false) {
+    if (contribution === 0 && blocked && blocked(i)) return old;
+    // Сравниваем именно записанный бит с поступившим вкладом. Пустота имеет значение −1.
+    if (zeroPairOne && old === 0 && contribution === 0) return 1;
+    if (contribution === 0 && ((zeroPairEmpty && old === 0) || (zeroVoidEmpty && old === -1))) return -1;
+    if (!mode || mode === "xor") return Number(old === 1) ^ contribution;
+    if (mode === "xnor") return old < 0 ? contribution : 1 ^ old ^ contribution;
+    if (mode === "or") return Number(old === 1) | contribution;
+    return (old < 0 ? 1 : old) & contribution;
+  }
+  // CoreBuilder(startCell, buildDown=True, buildUp=False) — вершина в строке 0, глубина D строк
+  function cone(f, a, D, lastAt, stamp, mark, markValue, mode = false, zeroPairEmpty = false, blocked = null, zeroVoidEmpty = false, zeroPairOne = false, counts = null) {
+    for (const row of coneRows(f, a, D, lastAt, stamp, mark, markValue, mode, zeroPairEmpty, blocked, zeroVoidEmpty, zeroPairOne, counts)) { /* полный проход */ }
+  }
+  // Тот же проход можно остановить после каждой строки. Между шагами
+  // временная единица родительской вершины не остаётся в видимом поле.
+  function* coneRows(f, a, D, lastAt, stamp, mark, markValue, mode = false, zeroPairEmpty = false, blocked = null, zeroVoidEmpty = false, zeroPairOne = false, counts = null) {
+    const { W, H, val } = f;
+    if (a < 0 || a >= W) return;
+    if (val[a] === -1) { val[a] = 1; if (counts) counts[a]++; if (lastAt) lastAt[a] = stamp; }
+    if (mark) mark[a] = markValue;
+    const apex = val[a]; val[a] = 1;             // родитель-вершина всегда 1 (в Excel: parentCell = startCell)
+    const last = Math.min(D, H);
+    if (last > 1) val[a] = apex;
+    yield 0;
+    for (let r = 1; r < last; r++) {             // r = step − 1; клетки конуса a−r … a+r через одну
+      if (r === 1) val[a] = 1;
+      const row = r * W, up = row - W, end = a + r;
+      let c = a - r;
+      if (c < 0) c += ((-c + 1) >> 1) << 1;
+      for (; c <= end && c < W; c += 2) {
+        const L = c > 0 ? val[up + c - 1] : 0, R = c + 1 < W ? val[up + c + 1] : 0;
+        const i = row + c, old = val[i];
+        const incoming = (L === 1) ^ (R === 1);
+        if (counts && incoming) counts[i]++;
+        const nv = accumulateBit(old, incoming, mode, zeroPairEmpty, blocked, i, zeroVoidEmpty, zeroPairOne);
+        if (lastAt && nv !== old) lastAt[i] = stamp;
+        if (mark) mark[i] = markValue;
+        val[i] = nv;
+      }
+      if (r === 1) val[a] = apex;
+      yield r;
+    }
+  }
+  // v2 (2026-10-13, Маятник v0.012): пара вершин a1, a2 (одной чётности) ОДНИМ проходом — «шаг влево и вправо сразу».
+  // Строка за строкой пересчитываются клетки обоих конусов; клетка, попавшая в оба, — один раз: старое ⊕ левый ⊕ правый.
+  // По очереди (cone, затем cone) выходит другое: левый конус пишет середину, пока правой вершины ещё нет.
+  function conePair(f, a1, a2, D, lastAt, stamp, mark, markValue, and = false) {
+    for (const row of conePairRows(f, a1, a2, D, lastAt, stamp, mark, markValue, and)) { /* полный проход */ }
+  }
+  function* conePairRows(f, a1, a2, D, lastAt, stamp, mark, markValue, and = false) {
+    if (a1 === a2) {
+      yield* coneRows(f, a1, D, lastAt, stamp, mark, markValue, and);
+      return;
+    }
+    const { W, H, val } = f;
+    if (a1 > a2) { const t = a1; a1 = a2; a2 = t; }
+    const ap = [];
+    for (const a of [a1, a2]) { if (a < 0 || a >= W) continue; if (val[a] === -1) { val[a] = 1; if (lastAt) lastAt[a] = stamp; } if (mark) mark[a] = markValue; ap.push([a, val[a]]); val[a] = 1; }
+    const pass = (row, up, from, to) => {
+      let c = from;
+      if (c < 0) c += ((-c + 1) >> 1) << 1;
+      for (; c <= to && c < W; c += 2) {
+        const L = c > 0 ? val[up + c - 1] : 0, R = c + 1 < W ? val[up + c + 1] : 0, i = row + c, old = val[i];
+        val[i] = accumulateBit(old, (L === 1) ^ (R === 1), and);
+        if (lastAt && val[i] !== old) lastAt[i] = stamp;
+        if (mark) mark[i] = markValue;
+      }
+    };
+    const last = Math.min(D, H);
+    if (last > 1) for (const [a, v] of ap) val[a] = v;
+    yield 0;
+    for (let r = 1; r < last; r++) {
+      if (r === 1) for (const [a] of ap) val[a] = 1;
+      const row = r * W, up = row - W;
+      if (a2 - r <= a1 + r + 2) pass(row, up, a1 - r, a2 + r);   // конусы сошлись — один отрезок через одну
+      else { pass(row, up, a1 - r, a1 + r); pass(row, up, a2 - r, a2 + r); }
+      if (r === 1) for (const [a, v] of ap) val[a] = v;
+      yield r;
+    }
+  }
+  // Цвет при «паре сразу»: k пар после якоря. Записей в клетку = конус якоря + пары m ≤ k, чей конус −m или +m её
+  // накрывает (накрыта обоими — всё равно одна запись). m той же чётности, что c + r; −m накрывает при m ∈ [−c−r, −c+r],
+  // +m — при m ∈ [c−r, c+r], оба — при m ∈ [|c|−r, r−|c|]. Ответ как у tint: 0 — чёрный, 1 — синий, 2 — красный.
+  function tintPair(r, c, v, k, filled) {
+    if (r === 0) return 0;
+    const p = ((c + r) % 2 + 2) % 2, ac = c < 0 ? -c : c;
+    const cnt = (lo, hi) => { if (lo < 1) lo = 1; if (hi > k) hi = k; if (lo > hi) return 0;
+      const first = lo + ((p - lo) % 2 + 2) % 2; return first > hi ? 0 : ((hi - first) >> 1) + 1; };
+    let n = ac <= r && p === 0 ? 1 : 0;                  // конус якоря
+    n += cnt(-c - r, -c + r) + cnt(c - r, c + r) - (ac <= r ? cnt(ac - r, r - ac) : 0);
+    if (filled) n++;
+    return n % 2 ? 0 : (v ? 1 : 2);
+  }
+  // Сдвиг k-й вершины от якоря
+  function offset(mode, k) {
+    if (mode === 'pend') return k === 0 ? 0 : (k % 2 ? -((k + 1) >> 1) : (k >> 1));
+    if (mode === 'pendR') return k === 0 ? 0 : (k % 2 ? ((k + 1) >> 1) : -(k >> 1));   // 20.10: маятник с другой стороны — первая вершина после якоря вправо
+    if (mode === 'right') return k;
+    if (mode === 'left') return -k;
+    return 0;
+  }
+  // Ширина поля, чтобы все конусы влезли целиком, и столбец якоря
+  function geometry(mode, S, D) {
+    let lo = 0, hi = 0;
+    for (let k = 0; k < S; k++) { const o = offset(mode, k); if (o < lo) lo = o; if (o > hi) hi = o; }
+    const pad = D - 1;
+    return { W: hi - lo + 2 * pad + 1, anchor: pad - lo };
+  }
+  // v0.006: цвет «мерцания» из Excel — это чётность числа конусов над клеткой: первая запись чёрная, каждая следующая
+  // переключает «чёрный ↔ цветной», а цветной показывает бит на момент записи (он с тех пор не менялся).
+  // Вершины всех ходов идут подряд, поэтому конусы над клеткой (r, c) — вершины a из [lo, hi] (относительно якоря)
+  // с |c − a| ≤ r и той же чётностью, что c + r: их число считается сразу, без хранения.
+  // Возвращает 0 — чёрный, 1 — синий (стал 1), 2 — красный (стал 0); v — бит клетки, filled — фон «все 1 / все 0».
+  function tint(r, c, v, lo, hi, filled) {
+    if (r === 0) return 0;                                 // строку вершин конусы не переписывают
+    const a0 = Math.max(lo, c - r), a1 = Math.min(hi, c + r);
+    let n = 0;
+    if (a0 <= a1) { const first = a0 + (((c + r - a0) % 2) + 2) % 2; if (first <= a1) n = ((a1 - first) >> 1) + 1; }
+    if (filled) n++;                                       // на заполненном фоне первая же запись — «перекрытие»
+    return n % 2 ? 0 : (v ? 1 : 2);
+  }
+  // Крайние вершины после k конусов
+  function span(mode, k) {
+    let lo = 0, hi = 0;
+    for (let j = 0; j < k; j++) { const o = offset(mode, j); if (o < lo) lo = o; if (o > hi) hi = o; }
+    return [lo, hi];
+  }
+  return { field, seedGapDirection, fillSeedGaps, seedConeBit, seedSalut, zeroGate, accumulateBit, cone, conePair, coneRows, conePairRows, offset, geometry, tint, tintPair, span };
+})();
+if (typeof module !== 'undefined') module.exports = MAYATNIK;
+
+;
+/* Optional continuous edge transport. Frames remain global across crossings;
+ * the legacy edge loop keeps its own reset-to-zero transport unchanged.
+ */
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;else root.MayatnikEdgeFlow=api;
+})(typeof globalThis==='object'?globalThis:this,function(){
+  'use strict';
+  const MAX_FRAME=1048576,MAX_CELLS=100000000;
+  const MODES=['pend','pendR','left','right','one'];
+  const KEY_PATTERN=/^edge-flow-v1\|[1-9]\d{0,3}\|[2468]\|(?:pend|pendR|left|right|one)\|[01]\|[01]\|[01]\|[01]$/;
+  const fail=message=>{throw Error(message);};
+  const active=state=>!!(state?.edgeWrap&&state.edgeContinuous&&!state.sequenceSourceOn&&!state.compareSource&&!state.animatrixOn);
+  const paired=state=>!!state?.pair&&state.mode==='pend';
+  function frame(value){
+    if(!Number.isSafeInteger(value)||value<0||value>MAX_FRAME)fail('Кадр непрерывного Перескока должен быть от 0 до 1 048 576.');
+    return value;
+  }
+  function base(state){
+    if(state?.mode==='one')return 1;
+    const steps=state?.steps;
+    if(!Number.isSafeInteger(steps)||steps<1||steps>MAX_FRAME)fail('Некорректное число шагов Перескока.');
+    return paired(state)?Math.floor(steps/2):steps;
+  }
+  function widthFactor(state){
+    const rows=state?.rows;
+    if(!Number.isSafeInteger(rows)||rows<8||rows>4096)fail('Число строк Перескока должно быть от 8 до 4096.');
+    let factor=Number(state.edgeWidth)||4;
+    if(![2,4,6,8].includes(factor))fail('Неизвестная ширина Перескока.');
+    while(factor>2&&(factor*rows-1)*rows>MAX_CELLS)factor-=2;
+    return factor;
+  }
+  function key(state){
+    if(!MODES.includes(state?.mode))fail('Неизвестное направление Перескока.');
+    return ['edge-flow-v1',state.rows,widthFactor(state),state.mode,+paired(state),+!!state.sequenceOwnGrid,+!!state.sequenceInverseAbove,+!!state.edgeBounce].join('|');
+  }
+  function limit(state){
+    const first=base(state);
+    if(!active(state))return first;
+    const saved=state.edgeFlowMax;
+    return state.edgeFlowKey===key(state)&&Number.isSafeInteger(saved)&&saved>=0&&saved<=MAX_FRAME?Math.max(first,saved):first;
+  }
+  function range(state,requested){
+    frame(requested);const chunk=base(state);
+    if(!chunk&&requested)fail('Для продолжения парного Перескока задайте не меньше двух шагов.');
+    const maximum=chunk?Math.min(MAX_FRAME,Math.ceil(requested/chunk)*chunk):0;
+    return {edgeFlowKey:key(state),edgeFlowMax:maximum};
+  }
+  function mapColumn(raw,width,bounce=false){
+    if(raw>=0&&raw<width)return raw;
+    if(width===1)return 0;
+    const period=bounce?2*(width-1):width;
+    const position=((raw%period)+period)%period;
+    return bounce&&position>=width?period-position:position;
+  }
+  function counts(state,at,width){
+    frame(at);
+    if(!Number.isSafeInteger(width)||width<1||width%2!==1)fail('Некорректная ширина поля непрерывного Перескока.');
+    if(state.mode==='one')return {jumps:0,laps:0};
+    const half=(width-1)/2,period=state.edgeBounce?Math.max(1,2*(width-1)):width;
+    if(paired(state))return {jumps:2*Math.max(0,at-half),laps:Math.floor(at/period)};
+    const alternating=state.mode==='pend'||state.mode==='pendR';
+    return {jumps:Math.max(0,at-(alternating?width:half+1)),laps:Math.floor(at/(alternating?2*period:period))};
+  }
+  function snapshotInterval(frames,cells){
+    frame(frames);
+    if(!Number.isSafeInteger(cells)||cells<1||cells>MAX_CELLS)fail('Некорректный размер опорного кадра Перескока.');
+    return Math.max(1,Math.ceil(frames*cells*2/200e6));
+  }
+  function validate(state){
+    if(!active(state))return state;
+    frame(base(state));key(state);
+    if(state.edgeFlowKey!=null&&state.edgeFlowKey!==''&&(typeof state.edgeFlowKey!=='string'||!KEY_PATTERN.test(state.edgeFlowKey)))fail('Повреждён ключ непрерывного Перескока.');
+    if(state.edgeFlowMax!=null)frame(state.edgeFlowMax);
+    return state;
+  }
+  return {MAX_FRAME,MAX_CELLS,active,base,widthFactor,key,limit,range,mapColumn,counts,snapshotInterval,validate};
+});
+
+;
+// ▽ Вниз. Все координаты — индексы клеток. На оси W центр равен (W−1)/2.
+// Первые B строк остаются на своих местах. Угол с катетом R имеет R(R+1)/2 мест.
+(function(host){
+  "use strict";
+  const states=new WeakMap();
+  function reset(field){states.delete(field)}
+  function storage(field,B,R){
+    let p=states.get(field);
+    if(p && p.W===field.W && p.H===field.H && p.B===B && p.R===R)return p;
+    const W=field.W, positions=new Uint32Array(2*R*(R+1));
+    // Чередуем четыре угла, от внешнего ряда к оси. Индекс внутри пары (r,x).
+    let k=0;
+    for(let r=0;r<R;r++)for(let x=0;x<R-r;x++){
+      const u=r*W,v=(B-1-r)*W;
+      positions[k++]=u+x;positions[k++]=u+W-1-x;
+      positions[k++]=v+x;positions[k++]=v+W-1-x;
+    }
+    p={W,H:field.H,B,R,positions,
+      dest:new Int8Array(field.val.length),buffers:{},pin:null};
+    states.set(field,p);
+    return p;
+  }
+  // Разрез как в опыте down-fold-128. Три внешние части теряют по длинному
+  // ряду, центральная входит целиком. Широкое поле даёт такой же центральный
+  // участок, все остальные значения последовательно уходят под основание.
+  function cut(t,i,d){
+    const a=i,b=2*d-1-t-i,c=t;
+    if(a<0 || b<0 || c>=2*d)return -1;
+    const R=d-1;
+    let part,r,x;
+    if(b>=d){part=0;r=c-1;x=a}
+    else if(a>=d){part=1;r=c-1;x=b}
+    else if(c>=d){part=2;r=c-d-1;x=a}
+    else {part=3;r=R-c;x=R-a}
+    return r<0?-1:4*(r*R-r*(r-1)/2+x)+part;
+  }
+  function project(field,B,R,at,mode,hold=-1){
+    const {W,H,val}=field;
+    if(!R || B<2*R || W<=2*R || H<=B || !at)return null;
+    const p=storage(field,B,R),{dest,positions}=p;
+    const offset=B*W,d=R+1;
+    let left=0,right=W-1;
+    while(left<W && val[offset-W+left]<0)left++;
+    while(right>=left && val[offset-W+right]<0)right--;
+    const span=right-left,full=span>=2*d && H-B>=span;
+    const xor=mode==='xor',compact=xor && full && span===2*d && W===4*d-1 && B===2*d-1;
+    const pin=hold>=0 && at>=hold && p.pin?.at===hold?p.pin:null;
+    const capture=hold>=0 && at===hold && !pin;
+    if(hold<0)p.pin=null;
+    const axes=[];
+    for(const key of ['ink','relief','phaseZeroAge','voidLevels']){
+      const a=field[key];
+      if(!a || a.length!==val.length)continue;
+      let b=p.buffers[key];
+      if(!b || b.constructor!==a.constructor)b=p.buffers[key]=new a.constructor(a.length);
+      b.set(a.subarray(0,offset));b.fill(0,offset);
+      axes.push({key,a,b});
+    }
+    dest.set(val.subarray(0,offset));dest.fill(-1,offset);
+    let filled=0,rest=0,recovered=0,next=0;
+    if(pin){
+      for(let j=0;j<positions.length;j++){
+        const target=positions[j];
+        if(pin.bits[j]<0||val[target]>=0)continue;
+        dest[target]=pin.bits[j];filled++;
+        for(const {key,b} of axes)b[target]=pin[key]?.[j]??0;
+      }
+    }
+    const central=left+Math.floor((span-2*d)/2);
+    for(let t=0;t<H-B;t++){
+      const start=offset+t*W,mid=central+Math.floor((t+1)/2);
+      for(let x=0;x<W;x++){
+        const src=start+x,bit=val[src];
+        if(bit<0)continue;
+        const j=xor && full?cut(t,x-mid,d):next++;
+        // В точном квадрате 2N−1 строки 1 и N/2+1 однозначно
+        // определены предыдущей строкой. Проверяем каждый бит перед свёрткой.
+        if(compact && (t===0||t===d) && j<0){
+          const a=val[src-W],b=val[src-W+1];
+          if(a>=0 && b>=0 && (a^b)===bit){recovered++;continue}
+        }
+        let target=j>=0 && j<positions.length?positions[j]:-1;
+        if(target>=0 && val[target]<0){
+          if(pin){
+            // Сохранённый угол представляет текущую клетку лишь при полном совпадении.
+            if(pin.bits[j]===bit && axes.every(({key,a})=>pin[key]?.[j]===a[src]))continue;
+          }else{
+            dest[target]=bit;filled++;
+            for(const {a,b} of axes)b[target]=a[src];
+            continue;
+          }
+        }
+        target=offset+rest++;
+        dest[target]=bit;
+        for(const {a,b} of axes)b[target]=a[src];
+      }
+    }
+    if(capture){
+      const snapshot={at,bits:Int8Array.from(positions,i=>dest[i])};
+      for(const {key,a,b} of axes)snapshot[key]=a.constructor.from(positions,i=>b[i]);
+      p.pin=snapshot;
+    }
+    const rows=B+Math.ceil(rest/W);
+    const view={...field,H:rows,val:dest.subarray(0,W*rows)};
+    for(const {key,b} of axes)view[key]=b.subarray(0,W*rows);
+    return {view,positions,filled,rest,recovered,rows};
+  }
+  // Лишь во время следующего прохода соседние пары могут читать заполненные
+  // углы. Убираем временные клетки до расчёта новой нижней части.
+  function withCorners(field,fold,pass){
+    if(!fold)return pass();
+    const {positions,view}=fold,bits=field.val;
+    const placed=[];
+    try{
+      for(let k=0;k<positions.length;k++){
+        const i=positions[k];
+        if(bits[i]<0 && view.val[i]>=0){placed.push(i);bits[i]=view.val[i]}
+      }
+      return pass();
+    }finally{for(const i of placed)bits[i]=-1}
+  }
+  const api={project,reset,withCorners};
+  if(typeof module==='object')module.exports=api;else host.RhombBottomFold=api;
+})(globalThis);
+
+;
+  const levelPalette=['#000000','#ffffff','#f3b639','#3478ff','#ef5975','#3bd4bb','#ae80ff','#e8ec57','#ff8941'];
+  function autoColor(n) {
+    if (n<levelPalette.length) return levelPalette[n];
+    const h=(137*n)%360;
+    return '#'+[0,8,4].map(offset=>{
+      const k=(offset+h/30)%12;
+      const value=150-94*Math.max(-1,Math.min(k-3,9-k,1));
+      return Math.round(value).toString(16).padStart(2,'0');
+    }).join('');
+  }
+
+
+;
+// Цвет, расчёт хода, свёртка и нижние ряды берутся при сборке из «Ромба‑2».
+function makePendulum(source='original'){
+ const growing=source==='rows',triangle=growing||source==='swing';
+ const depth=64,height=2*depth-1,W=growing?height:511,H=triangle?depth:511;
+ const cx=(W-1)/2,span=W-height+1;
+ const field=MAYATNIK.field(W,H), options={"zeroPairEmpty":false,"zeroVoidEmpty":false,"zeroPairOne":false,"singleMiddleRow":true,"lowerPairXor":true,"buildMode":"xor","vertexRoute":"ordinary","middleRowMode":"single","reflectedLowerInverse":false,"zeroBottomTip":false,"lowerLeftTurn":false,"triangleOnly":false}, inkLab={levels:true};
+ const {val}=field, ink=field.ink=new Uint32Array(W*H);
+ const branches=[{column:cx,direction:1},{column:cx,direction:-1}];
+ options.triangleOnly=triangle;
+ let lineReader;
+ function lines(){
+   return MAYATNIK.coneRows(field,cx,depth,null,undefined,null,undefined,'xor',false,null,false,false,ink);
+ }
+ let frame=0,endPaintedRow=0;
+   function copyBit(old,bit,counts,i) {
+    if (counts && bit===1) counts[i]++;
+    return options.zeroVoidEmpty && old===-1 && bit===0 ? -1 : bit;
+  }
+  function addBit(old,bit,mode,gate,i,counts) {
+    if (counts && bit===1) counts[i]++;
+    return MAYATNIK.accumulateBit(old,bit,mode,options.zeroPairEmpty,gate,i,options.zeroVoidEmpty,options.zeroPairOne);
+  }
+  function neighboringXor(bits, row, column, width) {
+    const left = column - 1, right = column + 1;
+    const leftBit = left >= 0 && left < width && bits[row + left] === 1;
+    const rightBit = right >= 0 && right < width && bits[row + right] === 1;
+    return leftBit ^ rightBit;
+  }
+  function drawLowerPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop,
+      {singleMiddleRow = true, lowerPairXor = false, middleRowMode, zeroBottomTip = false} = {}, gate, counts) {
+    const {W, val} = field;
+    const rows = 2 * depth - Number(singleMiddleRow);
+    const shift = upperColumn - lowerColumn;
+    const topRow = (upperTop + depth - 1) * W;
+    const lowerRow = (lowerTop + depth) * W;
+    const firstNarrow = depth + Number(!singleMiddleRow);
+    // Split halves can write into the same field row as the upper triangle's base.
+    const seed = (lowerRow === topRow && (singleMiddleRow || lowerPairXor)) ||
+        (lowerPairXor && (lowerTop + firstNarrow) * W === topRow)
+      ? val.slice(topRow, topRow + W) : val;
+    const seedRow = seed === val ? topRow : 0;
+    if (singleMiddleRow && !lowerPairXor) {
+      const radius = depth - 2;
+      const left = lowerColumn - radius;
+      const right = Math.min(lowerColumn + radius, W - 1);
+      let prefix = 0;
+      for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
+        const source = c - 1 + shift;
+        prefix ^= c > 0 && source >= 0 && source < W && seed[seedRow + source] === 1;
+        const i = lowerRow + c;
+        val[i] = addBit(val[i], prefix, mode, gate, i, counts);
+      }
+    } else if (!singleMiddleRow) {
+      // Copy the widest row onto the lower axis before narrowing.
+      const left = lowerColumn - depth + 1;
+      const right = Math.min(lowerColumn + depth - 1, W - 1);
+      for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
+        const i = lowerRow + c;
+        const source = c + shift;
+        const bit = source >= 0 && source < W ? seed[seedRow + source] : -1;
+        val[i] = middleRowMode === "duplicate" ? copyBit(val[i],bit,counts,i) : addBit(val[i], Number(bit === 1), mode, gate, i, counts);
+      }
+    }
+
+    if (lowerPairXor) {
+      const pairInversion = Number(mode === "xnor");
+      for (let r = firstNarrow; r < rows; r++) {
+        const first = r === firstNarrow;
+        const row = (lowerTop + r) * W;
+        const parents = first ? seed : val;
+        const parentRow = first ? seedRow : row - W;
+        const offset = first ? shift : 0;
+        const radius = rows - 1 - r;
+        const left = lowerColumn - radius;
+        const right = Math.min(lowerColumn + radius, W - 1);
+        for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
+          const i = row + c;
+          const contribution = neighboringXor(parents, parentRow, c + offset, W) ^ pairInversion;
+          val[i] = addBit(val[i], contribution, mode, gate, i, counts);
+        }
+      }
+      return;
+    }
+
+    // XOR prefixes reverse the growing rule. Missing cells to the left
+    // contribute zero, including the left parent of column zero.
+    for (let r = depth + 1; r < rows; r++) {
+      const radius = rows - 1 - r;
+      const left = lowerColumn - radius;
+      const right = Math.min(lowerColumn + radius, W - 1);
+      let prefix = 0;
+      const row = (lowerTop + r) * W;
+      for (let c = left < 0 ? left & 1 : left; c <= right; c += 2) {
+        const i = row + c;
+        prefix ^= c > 0 && val[i - W - 1] === 1;
+        const contribution = prefix ^ Number(zeroBottomTip && radius === 0);
+        val[i] = addBit(val[i], contribution, mode, gate, i, counts);
+      }
+    }
+  }
+  function finishMiddleAndLower({W, val}, depth, upperColumn, lowerColumn, upperTop, lowerTop,
+      {singleMiddleRow = true, reflectedLowerInverse, middleRowMode, triangleOnly}, counts) {
+    if (triangleOnly) return;
+    if (middleRowMode === "solid") {
+      const radius = depth - 1, left = upperColumn - radius + 1;
+      const row = (upperTop + radius) * W;
+      for (let c = left < 0 ? left & 1 : left; c < Math.min(W, upperColumn + radius); c += 2) {
+        // Reflect the direct bit immediately to the left of this gap.
+        const source = 2 * upperColumn - (c - 1);
+        if (source >= 0 && source < W && val[row + source] >= 0) val[row + c] = copyBit(val[row + c],val[row + source],counts,row+c);
+      }
+    }
+    if (!reflectedLowerInverse) return;
+    // Invert the completed narrowing rows after their parents have been read.
+    const rows = 2 * depth - Number(singleMiddleRow);
+    for (let r = depth + Number(!singleMiddleRow); r < rows; r++) {
+      const radius = rows - 1 - r, left = lowerColumn - radius;
+      const row = (lowerTop + r) * W;
+      for (let c = left < 0 ? left & 1 : left; c <= Math.min(W - 1, lowerColumn + radius); c += 2) {
+        if (val[row + c] >= 0) val[row + c] ^= 1;
+      }
+    }
+  }
+  function drawPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions = {},
+      corner = vertexCorner(passOptions.vertexRoute ?? "ordinary", passOptions.triangleOnly, frame), gate, counts) {
+    const {singleMiddleRow = true, triangleOnly} = passOptions;
+    const {W, H, val} = field;
+    const rows = 2 * depth - Number(singleMiddleRow);
+    if (corner) drawCornerCone(field, upperColumn, upperTop, depth, corner, mode, gate, counts);
+    else {
+      const upperField = H === rows ? field : {W, H: depth, val: val.subarray(upperTop * W, (upperTop + depth) * W)};
+      MAYATNIK.cone(upperField, upperColumn, depth, null, undefined, null, undefined, mode, options.zeroPairEmpty,
+        gate && upperField!==field ? i=>gate(i+upperTop*W) : gate, options.zeroVoidEmpty, options.zeroPairOne,
+        counts && upperField!==field ? counts.subarray(upperTop*W) : counts);
+    }
+    if (triangleOnly) return;
+
+    if (passOptions.lowerLeftTurn && canTurnLowerLeft()) {
+      drawTurnedLowerLeft(field, depth, upperColumn, lowerColumn, upperTop, lowerTop, gate, counts);
+    } else {
+      drawLowerPass(field, depth, upperColumn, lowerColumn, mode, upperTop, lowerTop, passOptions, gate, counts);
+    }
+    finishMiddleAndLower(field, depth, upperColumn, lowerColumn, upperTop, lowerTop, passOptions, counts);
+  }
+  function moveBranch(branch, positions, first, wrap) {
+    if (!frame || positions === 1) return false;
+    const previous = branch.column;
+    const next = previous + branch.direction;
+    branch.column = positions === null ? next : first + MayatnikEdgeFlow.mapColumn(next - first, positions, !wrap);
+    if (!wrap && branch.column !== next) branch.direction *= -1;
+    return Math.abs(branch.column - previous) === 1;
+  }
+  function buildBottomTriangle(rows, previousEnd) {
+    const {W,H,val,ink} = field;
+    const base = (rows - 1) * W;
+    let left = 0, right = W - 1;
+    while (left <= right && val[base + left] < 0) left++;
+    while (right >= left && val[base + right] < 0) right--;
+    const count = Math.max(0, Math.min(H - rows, right - left, previousEnd - rows + 1));
+    // Rebuild from the current base, clearing edges left by a moving or
+    // shrinking base. Empty parents never generate a solid XNOR background.
+    const end = Math.max(previousEnd, rows + count);
+    val.fill(-1, rows * W, end * W);
+    if (ink && !inkLab?.levels) ink.fill(0, rows * W, end * W);
+    const mode = options.buildMode;
+    let parent = base + left;
+    for (let level = 1; level <= count; level++) {
+      const target = base + level * W + left + (level >> 1);
+      const width = right - left + 1 - level;
+      for (let x = 0; x < width; x++) {
+        const a = val[parent + x], b = val[parent + x + 1];
+        if (a < 0 && b < 0) continue;
+        const u = Number(a === 1), v = Number(b === 1);
+        const bit = mode === "xnor" ? 1 ^ u ^ v : mode === "or" ? u | v : mode === "and" ? u & v : u ^ v;
+        val[target + x] = copyBit(-1, bit, field.relief ?? (inkLab?.levels ? ink : null), target+x);
+      }
+      parent = target;
+    }
+    endPaintedRow = rows + count;
+  }
+ // На каждой диагональной оси 0…radius, центр radius/2.
+ // Для роста u и v — шаги вправо и влево от вершины, y=u+v.
+ const radius=growing?63:triangle?287:351,cy=growing?63:triangle?31:159;
+ // Как и в phase-relief, каждая фаза занимает свою пару чётностей.
+ const S=(radius+1)/2,L=S*S,loc=new Int32Array(4*L).fill(-1);
+ const xor=new Uint32Array(4*L), before=new Uint8Array(4*L);
+ for(let v=0;v<=radius;v++)for(let u=0;u<=radius;u++){
+   const x=cx+u-v,y=cy+u+v-radius;
+   if(x<0||x>=W||y<0||y>=H)continue;
+   const id=((u+1)&1)+2*((v+1)&1);
+   loc[id*L+(v>>1)*S+(u>>1)]=y*W+x;
+ }
+ // На границе учитываем пустоту за полем. Соседи не замыкаются на другую строку.
+ function phases(){
+   for(let i=0;i<loc.length;i++){
+     const k=loc[i];if(k<0)continue;
+     const x=k%W;
+     const bit=(val[k-W]===1)^(val[k+W]===1)^(x>0 && val[k-1]===1)^(x<W-1 && val[k+1]===1);
+     xor[i]+=before[i]^bit;before[i]=bit;
+   }
+ }
+ const cache=new Map();
+ function save(){
+   if(cache.size>=17)cache.delete(Array.from(cache.keys())[1]);
+   cache.set(frame,{frame,endPaintedRow,val:val.slice(),ink:Uint32Array.from(ink),xor:xor.slice(),
+     branches:branches.map(b=>({...b}))});
+ }
+ function restore(p){
+   frame=p.frame;endPaintedRow=p.endPaintedRow;
+   // Единственная промежуточная точка для 64 строк — пустой кадр 0.
+   if(growing)lineReader=null;
+   val.set(p.val);ink.set(p.ink);xor.set(p.xor);
+   for(let i=0;i<before.length;i++)before[i]=xor[i]&1;
+   branches.forEach((b,i)=>Object.assign(b,p.branches[i]));
+ }
+ function advance(){
+   if(growing){
+     lineReader??=lines();
+     lineReader.next();
+   }else{
+     const b=branches[frame%2];
+     moveBranch(b,span,depth-1,false);
+     drawPass(field,depth,b.column,b.column,'xor',0,0,options,0,null,ink);
+   }
+   frame++;
+   if(!triangle)buildBottomTriangle(height,Math.max(height,endPaintedRow));
+   phases();
+   if(frame%64===0&&!cache.has(frame))save();
+ }
+ save();
+ function seek(n,budget=Infinity){
+   let p=cache.get(0);
+   for(const point of cache.values())if(point.frame<=n&&point.frame>p.frame)p=point;
+   if(n<frame||p.frame>frame)restore(p);
+   const until=performance.now()+budget;
+   while(frame<n){advance();if(performance.now()>=until)break}
+   return frame;
+ }
+ function read(mode,layer){
+   if(mode==='field'||(triangle&&mode==='fold'))return field;
+   if(mode==='fold'){
+     const p=RhombBottomFold.project(field,127,63,frame,'xor');
+     const {val,ink}=p.view;
+     // project заполняет весь буфер значениями −1 и 0 до переноса.
+     return {W,H:256,filled:p.filled,rest:p.rest,
+       val:new Int8Array(val.buffer,val.byteOffset,W*256),ink:new Uint32Array(ink.buffer,ink.byteOffset,W*256)};
+   }
+   // X=0…W−1 и Y=0…H−1, центр ((W−1)/2,(H−1)/2).
+   // В общей рамке позиций без прообраза касаться нельзя.
+   if(layer==='all'){
+     const nx=Math.ceil(W/2),ny=Math.ceil(H/2);
+     const bits=new Int8Array(4*nx*ny).fill(-1),levels=new Uint32Array(bits.length);
+     for(let y=0,k=0;y<H;y++)for(let x=0;x<W;x++,k++){
+       const j=((x&1)+2*(y&1))*nx*ny+(y>>1)*nx+(x>>1);
+       bits[j]=val[k];levels[j]=ink[k];
+     }
+     return {W:nx,H:ny,val:bits,ink:levels};
+   }
+   // В фазе XOR высоту даёт число смен выхода, в центрах V — счётчик исходной клетки.
+   const bit=new Int8Array(loc.length).fill(-1),levels=new Uint32Array(loc.length);
+   for(let i=0;i<loc.length;i++){
+     const k=loc[i];if(k<0)continue;
+     const x=k%W;
+     if(layer==='centres'){
+       bit[i]=val[k];levels[i]=ink[k];
+     }else if(val[k]>=0||val[k-W]>=0||val[k+W]>=0||(x&&val[k-1]>=0)||(x<W-1&&val[k+1]>=0)){
+       bit[i]=before[i];levels[i]=xor[i];
+     }
+   }
+   return {W:S,H:S,val:bit,ink:levels};
+ }
+ return {seek,read,get frame(){return frame}};
+}
+
+// Диагонали храним в координатах поля, без квадратной матрицы вокруг узких полос.
+function liveLayers(run){
+ let counted=-1,levels,width;
+ function seek(target,budget){
+   if(target<counted){counted=-1;levels=null}
+   const end=performance.now()+budget;
+   while(counted<target){
+     if(run.seek(counted+1,Math.max(1,end-performance.now()))!==counted+1)return counted;
+     const {W,H,val}=run.read('field');
+     if(!levels||W!==width||levels.length!==val.length){
+       const next=new Uint32Array(val.length);
+       if(levels){
+         const dx=(W>>1)-(width>>1),left=Math.max(0,-dx),right=Math.min(width,W-dx);
+         for(let y=0;y<Math.min(H,levels.length/width);y++)
+           next.set(levels.subarray(y*width+left,y*width+right),y*W+left+dx);
+       }
+       width=W;levels=next;
+     }
+     for(let y=0;y<H;y++)for(let x=((W>>1)^y)&1;x<W;x+=2){
+       const i=y*W+x;
+       const bit=(val[i-W]===1)^(val[i+W]===1)^(x>0&&val[i-1]===1)^(x<W-1&&val[i+1]===1);
+       levels[i]+=bit^(levels[i]&1);
+     }
+     counted++;
+     if(performance.now()>=end)break;
+   }
+   return counted;
+ }
+ function read(){
+   const {W,H,val}=run.read('field'),bits=new Int8Array(val.length).fill(-1);
+   for(let y=0;y<H;y++)for(let x=((W>>1)^y)&1;x<W;x+=2){
+     const i=y*W+x;
+     if(val[i]>=0||val[i-W]>=0||val[i+W]>=0||(x&&val[i-1]>=0)||(x<W-1&&val[i+1]>=0))
+       bits[i]=levels[i]&1;
+   }
+   return {W,H,val:bits,ink:levels};
+ }
+ return {seek,read,get frame(){return counted}};
+}
+function liveGrid(field,layer){
+ const {W,H}=field;
+ if(layer==='all')return {...field,nx:Math.ceil(W/2),ny:Math.ceil(H/2),phase:(x,y)=>(x&1)+2*(y&1)};
+ const parity=(W>>1)&1,right=W-1-(((W-1)^parity)&1);
+ const val=field.val;
+ if(layer==='centres'){
+   field.val=val.slice();
+   for(let y=0;y<H;y++)for(let x=1-((parity+y)&1);x<W;x+=2)field.val[y*W+x]=-1;
+ }
+ const u=(x,y)=>(x+y-parity)>>1,v=(x,y)=>(y-x+right)>>1;
+ return {...field,u,v,nx:(u(W-1,H-1)>>1)+1,ny:(v(0,H-1)>>1)+1,
+   phase:(x,y)=>((u(x,y)+1)&1)+2*((v(x,y)+1)&1)};
+}
+
+;
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),all=q=>Array.from(document.querySelectorAll(q));
+const qs=new URLSearchParams(location.search);
+const bridge=qs.get('from')==='romb' && window.frameElement?.rhombView;
+const standalone=document.documentElement.hasAttribute('data-standalone');
+const extended=bridge||standalone;
+let live=bridge;
+if(qs.get('from')==='romb'&&!live){
+ $('calculating').hidden=false;
+ $('calculating').textContent='Связь с полем потеряна. Откройте 3D из группы «Вид» Ромба‑2 на сайте.';
+ return;
+}
+const canvas=$('canvas');
+let first=live?live.first:1;
+let source=live?"current":['rows','swing'].includes(qs.get('source'))?qs.get('source'):'original';
+let model=live||makePendulum(source),last=live?live.last:source==='rows'?64:812;
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const forms={field:live?live.name:'Исходное поле',fold:'Углы и XOR',bi:'Бирамида',tips:'Общая вершина',tetra:'Тетраэдр'};
+const storageKey=()=>standalone?'zerk.3d.main.'+source:bridge?'zerk.romb2.3d.v1'+(live?'':'.'+source):source==='original'?'zerk.3d.812.v1':'zerk.3d.812.'+source;
+let saved={};
+try{saved=JSON.parse(localStorage.getItem(storageKey()))||{}}catch{}
+const prefs=live?saved:{...saved,...Object.fromEntries(qs)},num=(v,d,a,b)=>Number.isFinite(+v)?clamp(+v,a,b):d;
+let mode=live?(live.fold?'fold':'field'):Object.hasOwn(forms,prefs.mode)?prefs.mode:'fold',
+  layer=!live && ['centres','xor'].includes(prefs.layer)?prefs.layer:'all',
+  zero=prefs.zero!=='0',loop=extended?standalone&&prefs.loop==='1':prefs.loop!=='0',playing=false,spin=false,zoom=1,yaw,tilt,
+  lift=num(prefs.lift,100,0,Number.MAX_SAFE_INTEGER),target=live?live.at:Math.round(num(prefs.frame,last,first,standalone&&source!=='rows'?MayatnikEdgeFlow.MAX_FRAME:last)),scene=null;
+if(!live&&source!=='original'){
+ if(!qs.has('frame'))target=1;
+ if(prefs.zero===undefined)zero=false;
+ if(!qs.has('layer'))layer=source==='rows'?'centres':'all';
+}
+let placement=prefs.placement==='vertices'?'vertices':'faces';
+const directions=[
+ ['up','↑ Вверх','Все столбики вверх'],
+ ['center','↕ По центру','Поровну вверх и вниз от плоскости поля'],
+ ['split','1 ↑　0 ↓','Единицы вверх, нули вниз']
+];
+let direction=Math.max(0,directions.findIndex(d=>d[0]===prefs.direction));
+function range(bit,height){
+ if(!height)return [0,0];
+ if(direction===1)return [-height/2,height/2];
+ return direction===2 && !bit ? [-height,0] : [0,height];
+}
+const foldText=$('fold-help').textContent;
+const maximum=()=>extended&&source!=='rows'?Math.max(last,MayatnikEdgeFlow.MAX_FRAME):last;
+function timeline(){
+ $('at').min=$('frame').min=first;
+ $('at').max=last;$('frame').max=maximum();
+ $('frame').nextElementSibling.textContent='/ '+last+(maximum()>last?' +':'');
+ const digits=Math.max(3,String(last).length);
+ $('frame').style.setProperty('--frame-width',(18+digits*10)+'px');
+ $('frame').style.setProperty('--compact-frame',(12+digits*8)+'px');
+}
+function extend(n){
+ if(n<=last||last>=maximum())return;
+ last=Math.min(maximum(),Math.max(n,2*last));
+ timeline();
+}
+function showSource(){
+ const triangle=source==='rows'||source==='swing',fold=live?live.fold:!triangle;
+ forms.field=live?live.name:'Исходное поле';
+ $('source').value=source;
+ $('size').textContent=triangle?'64 строки　/　XOR':'N '+(live?live.n:128)+'　/　Уровни 1';
+ $('film').hidden=!!bridge||triangle;
+ document.querySelector('[data-mode="fold"]').hidden=$('fold-help').hidden=!fold;
+ $('fold-help').textContent=live?'Свёртка использует настройки группы «Горизонталь» в Ромбе‑2.':foldText;
+ document.querySelector('nav').classList.toggle('live',!fold);
+ document.querySelector('[data-mode="field"]').title=triangle?'Показать исходный треугольник':forms.field;
+ if(!fold&&mode==='fold')mode='field';
+ timeline();
+}
+if(bridge){
+ $('source').prepend(new Option('Текущее поле · Ромб‑2','current'));
+ document.title='Ромб‑2 · Маятник 3D';
+ $('download').hidden=true;
+ $('back').hidden=false;
+ $('back').onclick=()=>bridge.close();
+ $('extend-help').hidden=false;
+}
+if(standalone){
+ $('back').hidden=false;
+ $('back').firstElementChild.textContent='← Хаб';
+ $('back').title='Вернуться в Хаб';
+ $('back').setAttribute('aria-label','Вернуться в Хаб');
+ $('back').onclick=()=>location.assign('./');
+ $('extend-help').hidden=false;
+ $('current-help').hidden=true;
+ extend(target);
+}
+showSource();
+$('speed').value=['1','2','4','8','16'].includes(prefs.speed)?prefs.speed:'8';
+function heightScale(){
+ if(lift>=+$('lift').max||lift<=100)$('lift').max=Math.max(200,2*lift);
+ $('lift').value=$('lift-value').value=lift;
+}
+heightScale();
+const colors=new Map();
+function colorAt(n){
+ if(!colors.has(n)){
+   const rgb=live?.colors?.[n] ?? autoColor(n);
+   colors.set(n,[1,3,5].map(i=>parseInt(rgb.slice(i,i+2),16)/255));
+ }
+ return colors.get(n);
+}
+const plus=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>k*v),sub=(a,b)=>plus(a,mul(b,-1)),
+ unit=a=>mul(a,1/(Math.hypot(...a)||1)),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+let xorModel;
+function activeModel(){
+ if(live&&!flat()&&layer==='xor')return xorModel??=liveLayers(bridge.xorRun());
+ return model;
+}
+const flat=()=>mode==='field'||mode==='fold';
+// A bounded batch keeps the buffer size independent of the source dimensions.
+const capacity=262144,values=new Float32Array(capacity*4),sites=new Int32Array(capacity);
+const geo=new Float32Array(capacity*12);
+let used=0,redraw=true,pendingPick=null,clock=0,previous=0;
+let scaleY,lines=[],extent,place,peak=0,topLevel=0,bottomLevel=0,axis=1,spanX=1,spanY=1;
+function store(){
+ const v={mode,layer,placement,frame:target,zero:zero?'1':'0',loop:loop?'1':'0',lift,speed:$('speed').value,direction:directions[direction][0]};
+ try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
+ if(!bridge&&location.protocol!=='file:'){
+   const url=new URL(location.href);
+   for(const [name,value] of Object.entries({...v,source}))url.searchParams.set(name,value);
+   try{history.replaceState(null,'',url)}catch{}
+ }
+}
+function resetCamera(){
+ yaw={field:-.45,fold:-.35,bi:.44,tips:-.43,tetra:placement==='faces' ? Math.PI/3 : .29}[mode];
+ tilt={field:.87,fold:.97,bi:.33,tips:.58,tetra:placement==='faces' ? -Math.asin(1/3) : .35}[mode];zoom=1;
+ if(!live&&source!=='original'&&mode==='field'){yaw=0;tilt=1.32}
+ redraw=true;
+}
+const indices=['I','II','III','IV'];
+// One orthonormal grid per face, with the grid centre at the face centroid.
+// Each edge is one display unit. The projection never changes cell coordinates.
+const faceOrder=[[0,1,2,3],[0,2,3,1],[0,3,1,2],[3,2,1,0]];
+function tetraGrid(vertices,p,nx,ny){
+ const [tip,L,R,opposite]=faceOrder[p].map(i=>vertices[i]);
+ const base=mul(plus(L,R),.5),center=mul(plus(tip,plus(L,R)),1/3);
+ const normal=unit(mul(opposite,-1)),right=unit(sub(R,L)),down=unit(sub(base,tip));
+ // At the centroid the distance to each edge is √3/6. Allow for the full cell footprint.
+ const step=Math.min(1/(ny*Math.sqrt(3)),2/(3*(nx+ny/Math.sqrt(3))));
+ const dx=mul(right,step),dy=mul(down,step),halfX=mul(dx,.49),halfY=mul(dy,.49);
+ function placeCell(u,v,i){
+   const x=u-(nx-1)/2,y=v-(ny-1)/2;
+   for(let a=0;a<3;a++)geo[i+a]=center[a]+x*dx[a]+y*dy[a];
+   geo.set(halfX,i+3);geo.set(halfY,i+6);geo.set(normal,i+9);
+ }
+ return {points:[tip,L,R],normal,caption:plus(mul(tip,.76),mul(center,.24)),placeCell};
+}
+let faceMaps=[];
+function geometry(){
+ faceMaps=[];
+ lines=[];
+ const edge=(a,b)=>lines.push(...a,...b), ring=points=>points.forEach((p,i)=>edge(p,points[(i+1)%points.length]));
+ const plain=flat(), {W,H:rows}=scene;
+ const U=[1,0,0],V=[0,0,1],T=[0,1,0],B=[0,-1,0],eq=[[-1,0,0],V,U,[0,0,-1]];
+ const H=Math.sqrt(2/3),R=1/Math.sqrt(3);
+ const vertices=[[0,.75*H,0],[-.5,-H/4,R/2],[.5,-H/4,R/2],[0,-H/4,-R]];
+ scaleY=(plain ? .00085 : mode==='tetra' ? .00024 : .00058)*(live?812/Math.max(32,live.at,peak):source==='rows'?32:source==='swing'?812/Math.max(64,peak):812/Math.max(812,peak));
+ extent=plain?1.08:mode==='tips'?1.78:mode==='bi'?1.16:placement==='faces'?.70:.97;
+ if(mode==='tetra')for(let i=0;i<4;i++)for(let j=0;j<i;j++)edge(vertices[i],vertices[j]);
+ if(plain){
+   axis=Math.max(W,rows);
+   const step=2/axis,w=spanX=W/axis,h=spanY=rows/axis;
+   ring([[-w,0,-h],[w,0,-h],[w,0,h],[-w,0,h]]);
+   if(mode==='fold'){
+     const z=(scene.baseRows??127)*step-h;
+     edge([-w,0,z],[w,0,z]);
+   }
+   place=(index,i)=>{
+     geo[i]=(index%W-(W-1)/2)*step;geo[i+2]=(Math.floor(index/W)-(rows-1)/2)*step;
+     geo[i+3]=geo[i+8]=step*.49;geo[i+10]=1;
+   };
+   return;
+ }
+ // Live grids need no padding arrays. Use the parity of the physical X,Y directly.
+ const nx=scene.nx??W,ny=scene.ny??rows,side=Math.max(nx,ny);
+ const facets=[];
+ for(let p=0;p<4;p++){
+   if(mode==='tetra'&&placement==='faces'){
+     const face=tetraGrid(vertices,p,nx,ny);
+     faceMaps.push(face);
+     facets.push(face.placeCell);
+     continue;
+   }
+   const slot=[0,1,3,2][p],L=eq[slot],D=eq[(slot+1)%4],sum=plus(L,D),tips=mode==='tips',
+     lower=tips?sub(sum,T):B,topN=unit(plus(sum,T)),bottomN=tips?topN:unit(plus(sum,B));
+   let corner=lower,O=T,ux=sub(D,T),vy=sub(L,T),lx=sub(lower,L),ly=sub(lower,D),hi=topN,lo=bottomN;
+   if(mode==='tetra'){
+     const center=vertices[p];
+     O=plus(center,[0,0,.355]);ux=[-.355,0,-.355];vy=[.355,0,-.355];
+     lx=ux;ly=vy;hi=lo=T;corner=plus(plus(O,ux),vy);
+     ring([O,plus(O,ux),plus(plus(O,ux),vy),plus(O,vy)]);
+   }else{edge(T,L);edge(L,D);edge(L,lower);if(tips)edge(D,lower)}
+   const offsets=[ux,vy,lx,ly].map(vec=>mul(vec,.49/side)),seamN=unit(sum);
+   facets.push((u,v,i)=>{
+     const x=u+.5+(side-nx)/2,y=v+.5+(side-ny)/2;
+     const above=x+y<=side, seam=x+y===side&&mode==='bi';
+     for(let a=0;a<3;a++)geo[i+a]=(above?O[a]*side+ux[a]*x+vy[a]*y:corner[a]*side+lx[a]*(x-side)+ly[a]*(y-side))/side;
+     geo.set(offsets[above?0:2],i+3);geo.set(offsets[above?1:3],i+6);
+     geo.set(seam?seamN:above?hi:lo,i+9);
+   });
+ }
+ place=(index,i)=>{
+   const x=index%W,y=Math.floor(index/W);
+   if(live)facets[scene.phase(x,y)]((scene.u?scene.u(x,y):x)>>1,(scene.v?scene.v(x,y):y)>>1,i);
+   else facets[Math.floor(y/rows)](x,y%rows,i);
+ };
+}
+let visible=0;
+function pack(from){
+ const {val,ink}=scene;
+ used=0;
+ if(flat())geo.fill(0,0,12*Math.min(visible,capacity));
+ let i=from;
+ for(;i<val.length&&used<capacity;i++){
+   const b=val[i];if(b<0||!b&&!zero)continue;
+   const t=ink[i],j=used*4;
+   place(i,12*used);sites[used++]=i;
+   values[j+3]=direction===2&&!b?-t:t;
+   if(b||live?.colors?.[t]){
+     const color=colorAt(t);values[j]=color[0];values[j+1]=color[1];values[j+2]=color[2];
+   }else{
+     const g=t===0?.095:.25+.18*(t/Math.max(1,Math.max(peak,live?1:812)));
+     values[j]=g*.72;values[j+1]=g*.94;values[j+2]=g*1.15;
+   }
+ }
+ return i;
+}
+function batches(draw){
+ if(visible<=capacity){draw();return}
+ for(let i=0;i<scene.val.length;){i=pack(i);if(used)draw()}
+}
+const gl=canvas.getContext('webgl2',{alpha:true,failIfMajorPerformanceCaveat:true,antialias:false,preserveDrawingBuffer:false});
+function gpu(){
+ const program=gl.createProgram();
+ function shader(type,source){
+  const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+  gl.attachShader(program,s);
+ }
+ shader(gl.VERTEX_SHADER,`#version 300 es
+ precision highp float;
+ layout(location=0) in vec3 origin;
+ layout(location=1) in vec3 u;
+ layout(location=2) in vec3 v;
+ layout(location=3) in vec3 n;
+ layout(location=4) in vec4 value;
+ uniform float depthScale;
+ uniform vec3 rightAxis,upAxis,eye;
+ uniform vec2 fit;
+ uniform float heightScale,offset;
+ uniform bool pick,wire,centered;
+ flat out vec3 ink;
+ void main(){
+   vec3 p=origin;
+   if(wire)ink=vec3(.23,.43,.50);
+   else{
+     // Three camera-facing quads, sharing the same base and normal.
+     int f=gl_VertexID/4,j=gl_VertexID%4;
+     vec3 a=dot(eye,u-v*dot(u,v)/dot(v,v))<0.?-u:u;
+     vec3 b=dot(eye,v-u*dot(u,v)/dot(u,u))<0.?-v:v;
+     vec3 h=n*abs(value.w)*heightScale;
+     p+=h*(centered?-.5:(value.w<0.?-1.:0.));
+     float x=(j==0||j==3)?-1.:1.,y=j<2?-1.:1.;
+     if(f==0)p+=a*x+b*y+(dot(eye,n)>0.?h:vec3(0));
+     if(f==1)p+=a+b*x+(y+1.)*.5*h;
+     if(f==2)p+=b+a*x+(y+1.)*.5*h;
+     float light=.8+.2*dot(n,vec3(-.36,.81,.46));
+     ink=value.rgb*light*(f==0?1.0:f==1?.69:.48);
+     if(pick){
+       int id=gl_InstanceID+1;
+       ink=vec3(float(id&255),float((id>>8)&255),float(id>>16))/255.;
+     }
+   }
+   gl_Position=vec4(dot(p,rightAxis)*fit.x,(dot(p,upAxis)-offset)*fit.y,-dot(p,eye)*depthScale,1.);
+ }`);
+ shader(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;
+ flat in vec3 ink;out vec4 rgba;
+ void main(){rgba=vec4(ink,1.);}`);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.DITHER);
+ const uniform=name=>gl.getUniformLocation(program,name);
+ const cols=gl.createVertexArray(),outline=gl.createVertexArray();
+ const attr=(idx,size,stride,offset,div)=>{
+   gl.enableVertexAttribArray(idx);gl.vertexAttribPointer(idx,size,gl.FLOAT,false,stride,offset);gl.vertexAttribDivisor(idx,div);
+ };
+ gl.bindVertexArray(cols);
+ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
+ for(let k=0;k<4;k++)attr(k,3,48,12*k,1);
+ const rgb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,rgb);attr(4,4,16,0,1);
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+ gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array([0,1,2,0,2,3,4,5,6,4,6,7,8,9,10,8,10,11]),gl.STATIC_DRAW);
+ gl.bindVertexArray(outline);
+ const edges=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,edges);attr(0,3,12,0,0);
+ function upload(){
+   for(const [buf,data] of [[b,geo.subarray(0,used*12)],[rgb,values.subarray(0,used*4)]]){
+     gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+   }
+ }
+ return {
+   update(){
+     gl.bindBuffer(gl.ARRAY_BUFFER,edges);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(lines),gl.DYNAMIC_DRAW);
+     if(visible<=capacity)upload();
+   },
+   draw(c){
+     const {w,h,k,r,u,z,offset,unit}=c;
+     gl.viewport(0,0,w,h);
+     gl.uniform3fv(uniform('rightAxis'),r);gl.uniform3fv(uniform('upAxis'),u);gl.uniform3fv(uniform('eye'),z);
+     gl.uniform2f(uniform('fit'),2*k/w,2*k/h);gl.uniform1f(uniform('offset'),offset);
+     gl.uniform1f(uniform('heightScale'),unit);
+     gl.uniform1f(uniform('depthScale'),1/(3+peak*unit));
+     gl.uniform1i(uniform('centered'),direction===1?1:0);
+     function pass(pick){
+       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+       gl.uniform1i(uniform('pick'),pick);gl.uniform1i(uniform('wire'),0);
+       gl.bindVertexArray(cols);
+       let selected=-1;
+       batches(()=>{
+         if(visible>capacity)upload();
+         if(pick)gl.clear(gl.COLOR_BUFFER_BIT);
+         gl.drawElementsInstanced(gl.TRIANGLES,18,gl.UNSIGNED_SHORT,0,used);
+         if(pick){
+           const a=new Uint8Array(4);
+           gl.readPixels(pendingPick.x,h-1-pendingPick.y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,a);
+           const id=a[0]+256*a[1]+65536*a[2]-1;
+           if(id>=0&&id<used)selected=sites[id];
+         }
+       });
+       if(pick)describe(selected);
+     }
+     if(pendingPick)pass(1);
+     pass(0);gl.uniform1i(uniform('wire'),1);gl.bindVertexArray(outline);gl.drawArrays(gl.LINES,0,lines.length/3);
+   }
+ };
+}
+// For systems without WebGL2, project the same columns into a depth buffer.
+function software(){
+ const ctx=canvas.getContext('2d');let buf,depth,ids,px;
+ function draw({w,h,k,r,u,z,offset,unit}){
+   if(!buf||w!==buf.width||h!==buf.height){
+     buf=ctx.createImageData(w,h);depth=new Float32Array(w*h);ids=new Int32Array(w*h);px=new Uint32Array(buf.data.buffer);
+   }
+   depth.fill(-Infinity);px.fill(0);ids.fill(-1);
+   const X=new Float32Array(8),Y=new Float32Array(8),Z=new Float32Array(8);
+   let id,fill;
+   function tri(a,b,c){
+     const x=X[a],y=Y[a],d=Z[a],dx=X[b]-x,dy=Y[b]-y,dz=Z[b]-d,
+      ex=X[c]-x,ey=Y[c]-y,ez=Z[c]-d,area=dx*ey-dy*ex;
+     if(!area)return;
+     const l=Math.max(0,Math.ceil(Math.min(x,X[b],X[c]))),t=Math.max(0,Math.ceil(Math.min(y,Y[b],Y[c]))),
+      right=Math.min(w-1,Math.max(x,X[b],X[c])),end=Math.min(h-1,Math.max(y,Y[b],Y[c]));
+     for(let j=t;j<=end;j++){
+       const off=j*w;let s=((l-x)*ey-(j-y)*ex)/area,q=((j-y)*dx-(l-x)*dy)/area;
+       for(let i=l;i<=right;i++,s+=ey/area,q-=dy/area){
+         if(s<0||q<0||s+q>1)continue;
+         const a=off+i,zz=d+s*dz+q*ez;
+         if(zz>depth[a]){depth[a]=zz;px[a]=fill;ids[a]=sites[id]}
+       }
+     }
+   }
+   // Rasterise a tall parallelogram by intersecting each row with its two sides.
+   // This avoids scanning its entire bounding box when a phase is tilted.
+   function side(a,b,d){
+     const x=X[a],y=Y[a],depth0=Z[a],dx=X[b]-x,dy=Y[b]-y,dz=Z[b]-depth0,
+       ex=X[d]-x,ey=Y[d]-y,ez=Z[d]-depth0,area=dx*ey-dy*ex;
+     if(!area)return;
+     const zX=(ey*dz-dy*ez)/area,zY=(dx*ez-ex*dz)/area;
+     if(ex===0){
+       const lo=Math.max(0,Math.ceil(Math.min(x,x+dx))),hi=Math.min(w-1,Math.max(x,x+dx));
+       for(let i=lo;i<=hi;i++){
+         const y1=y+dy*(i-x)/dx,y2=y1+ey;
+         const top=Math.max(0,Math.ceil(Math.min(y1,y2))),end=Math.min(h-1,Math.max(y1,y2));
+         let a=top*w+i,zz=depth0+(i-x)*zX+(top-y)*zY;
+         for(let j=top;j<=end;j++,a+=w,zz+=zY)if(zz>depth[a]){depth[a]=zz;px[a]=fill;ids[a]=sites[id]}
+       }
+       return;
+     }
+     const y0=y+Math.min(0,ey)+Math.min(0,dy);
+     const top=Math.max(0,Math.ceil(y0)),end=Math.min(h-1,y0+Math.abs(ey)+Math.abs(dy));
+     const x0=x+(ey<0?ex:0)+(dy<0?dx:0),sx=dy<0?-dx:dx,tx=ey<0?-ex:ex,
+       sy=Math.abs(dy),ty=Math.abs(ey),m=sy?sx/sy:0,n=ty?tx/ty:0;
+     for(let j=top;j<=end;j++){
+       const f=j-y0,xa=f<sy?f*m:sx+(f-sy)*n,xb=f<ty?f*n:tx+(f-ty)*m;
+       const l=Math.max(0,Math.ceil(x0+Math.min(xa,xb))),right=Math.min(w-1,x0+Math.max(xa,xb));
+       let a=j*w+l,zz=depth0+(l-x)*zX+(j-y)*zY;
+       for(let i=l;i<=right;i++,a++,zz+=zX)if(zz>depth[a]){depth[a]=zz;px[a]=fill;ids[a]=sites[id]}
+     }
+   }
+   function face(a,b,c,d,l){
+     const i=4*id;fill=0xff000000|(values[i]*l)|((values[i+1]*l)<<8)|((values[i+2]*l)<<16);
+     if(l===244){tri(a,b,c);tri(a,c,d)}else side(a,b,d);
+   }
+   batches(()=>{
+   for(id=0;id<used;id++){
+     const s=id*12,g=geo,signed=values[4*id+3]*unit,level=Math.abs(signed);
+     const base=direction===1?-level/2:Math.min(signed,0);
+     for(let i=0;i<8;i++){
+       const a=i&1?1:-1,b=i&2?1:-1,c=base+((i&4)?level:0);
+       const x=g[s]+g[s+3]*a+g[s+6]*b+g[s+9]*c,y=g[s+1]+g[s+4]*a+g[s+7]*b+g[s+10]*c,v=g[s+2]+g[s+5]*a+g[s+8]*b+g[s+11]*c;
+       X[i]=w/2+k*(r[0]*x+r[2]*v);Y[i]=h/2-k*(u[0]*x+u[1]*y+u[2]*v-offset);Z[i]=z[0]*x+z[1]*y+z[2]*v;
+     }
+     const du=Z[1]-Z[0],dv=Z[2]-Z[0],cos=mode==='bi'||mode==='tips'?.5:0;
+     const a=du>cos*dv?1:0,b=dv>cos*du?2:0,t=Z[4]>=Z[0]?4:0;
+     face(t,t+1,t+3,t+2,244);face(a,a+2,a+6,a+4,172);face(b,b+1,b+5,b+4,120);
+   }
+   });
+   ctx.putImageData(buf,0,0);
+   ctx.strokeStyle='#72b2bc90';ctx.beginPath();
+   for(let i=0;i<lines.length;i+=3){
+     const p=lines.slice(i,i+3);
+     ctx[i%6?'lineTo':'moveTo'](w/2+dot(p,r)*k,h/2-(dot(p,u)-offset)*k);
+   }
+   ctx.stroke();
+   if(pendingPick)describe(ids[pendingPick.y*w+pendingPick.x]);
+ }
+ return {update(){},draw};
+}
+const renderer=gl?gpu():software(),nf=new Intl.NumberFormat('ru-RU');
+function update(){
+ scene=activeModel().read(mode,layer);
+ if(live&&!flat())scene=liveGrid(scene,layer);
+ const {val,ink,W,H}=scene;
+ let ones=0,zeros=0;
+ peak=topLevel=bottomLevel=0;
+ for(let i=0;i<val.length;i++){
+   const bit=val[i];if(bit<0)continue;
+   const t=ink[i];peak=Math.max(peak,t);
+   if(bit)ones++;else{zeros++;if(!zero)continue}
+   if(direction===1){topLevel=Math.max(topLevel,t/2);bottomLevel=topLevel}
+   else if(direction===2&&!bit)bottomLevel=Math.max(bottomLevel,t);
+   else topLevel=Math.max(topLevel,t);
+ }
+ visible=ones+(zero?zeros:0);
+ geometry();
+ if(visible<=capacity)pack(0);
+ $('dims').textContent=flat()?W+' × '+H:live?'4 · '+scene.nx+' × '+scene.ny:'4 × '+W+' × '+H;
+ $('tally').textContent=nf.format(ones);$('zeros').textContent=nf.format(zeros);$('peak').textContent=peak;
+ $('mode-title').textContent=forms[mode];$('hint').hidden=true;
+ if(source==='rows'&&!flat()&&layer==='all')$('camera').textContent='II и III · X + Y нечётно';
+ else if(source==='rows'&&!flat()&&layer==='xor')$('camera').textContent='XOR = 0 · четыре соседа пусты';
+ else $('camera').textContent=mode==='fold'?'В углах '+nf.format(scene.filled)+'　↓ '+nf.format(scene.rest):flat()?'X · Y · Уровень':layer==='xor'?'I–IV · XOR':layer==='all'?'I–IV · Все клетки':'I–IV · Центры V';
+ renderer.update();redraw=true;
+}
+function describe(i){
+ const h=$('hint');h.hidden=true;
+ const {W,val,ink}=scene;
+ if(!Number.isInteger(i)||i<0||i>=val.length||val[i]<0)return;
+ const x=i%W,y=Math.floor(i/W);
+ const phase=live&&!flat()?scene.phase(x,y):Math.floor(y/scene.H);
+ const name=flat()?'':'Фаза '+indices[phase]+'　';
+ const [lo,hi]=range(val[i],ink[i]);
+ h.textContent=name+(flat()||live?'X '+x+'　Y '+y:'U '+x+'　V '+(y%scene.H))+
+   '\nБит '+val[i]+'　Уровень '+ink[i]+'\nОт '+nf.format(lo||0)+' до '+nf.format(hi);
+ h.hidden=false;h.style.left=clamp(pendingPick.left+15,5,canvas.clientWidth-h.offsetWidth-5)+'px';
+ h.style.top=clamp(pendingPick.top-55,5,canvas.clientHeight-h.offsetHeight-6)+'px';
+}
+const facetNodes=all('#facets g');
+function drawFaces({w,h,k,r,u,z,offset},q){
+ const svg=$('facets');
+ if(!faceMaps.length){svg.setAttribute('hidden','');return}
+ svg.removeAttribute('hidden');
+ // Share the canvas coordinate system, including while the viewport is resizing.
+ svg.setAttribute('viewBox','0 0 '+w/q+' '+h/q);
+ const project=p=>[(w/2+dot(p,r)*k)/q,(h/2-(dot(p,u)-offset)*k)/q];
+ faceMaps.forEach(({normal,points,caption},i)=>{
+   const g=facetNodes[i],facing=dot(normal,z);
+   g.style.display=facing>0?'':'none';
+   if(facing<=0)return;
+   const [x,y]=project(caption),text=g.lastElementChild;
+   g.firstElementChild.setAttribute('points',points.map(p=>project(p).join(',')).join(' '));
+   text.style.display=facing>.23?'':'none';
+   text.setAttribute('x',x);text.setAttribute('y',y);
+ });
+}
+function draw(){
+ const cw=canvas.clientWidth,ch=canvas.clientHeight;if(!cw||!ch)return;
+ const q=Math.min(devicePixelRatio||1,2,Math.sqrt((gl?3300000:1050000)/(cw*ch)));
+ const w=Math.round(cw*q),h=Math.round(ch*q);
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ const s=Math.sin(yaw),c=Math.cos(yaw),a=Math.sin(tilt),b=Math.cos(tilt);
+ const r=[c,0,-s],u=[-a*s,b,-a*c],z=[s*b,a,c*b];
+ const unit=scaleY*lift/100,offset=flat()?b*unit*(topLevel-bottomLevel)/2:mode==='tips'?-b*.1:mode==='tetra'?b*(faceMaps.length ? .07 : .19):0;
+ const pad=ch<355?10:cw<640&&ch>420?160:60;
+ let k=Math.min(w/(2.12*extent),(h-pad*q)/(2.05*extent));
+ if(flat()){
+   const w0=spanX,d=spanY;
+   k=Math.min(.92*w/(2*(Math.abs(c)*w0+Math.abs(s)*d)),Math.max(60*q,h-pad*q)/(2.04*Math.abs(a)*(Math.abs(s)*w0+d*Math.abs(c))+Math.abs(b)*unit*(topLevel+bottomLevel)+.02));
+ }
+ const camera={w,h,k:Math.max(Number.EPSILON,k)*zoom,r,u,z,offset,unit};
+ drawFaces(camera,q);renderer.draw(camera);redraw=false;pendingPick=null;
+}
+function pressed(id,value){$(id).setAttribute('aria-pressed',String(value))}
+function sync(){
+ for(const b of all('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+ for(const b of all('[data-layer]'))b.setAttribute('aria-pressed',String(b.dataset.layer===layer));
+ $('placement').hidden=mode!=='tetra';
+ for(const b of all('[data-placement]'))b.setAttribute('aria-pressed',String(b.dataset.placement===placement));
+ $('phase').hidden=flat();pressed('spin',spin);pressed('zero',zero);pressed('loop',loop);
+ const key=directions[direction], next=directions[(direction+1)%3];
+ $('direction').dataset.direction=key[0];
+ $('direction').firstElementChild.textContent=key[1];
+ $('direction').title=key[2]+' · Далее — '+next[2];
+ $('direction').setAttribute('aria-label','Направление высоты · '+key[2]);
+
+ $('play').firstElementChild.textContent=playing?'Ⅱ Пауза':'▶ Пуск';
+ $('play').setAttribute('aria-label',playing?'Пауза':'Пуск');
+ $('at').value=target;$('at').style.setProperty('--progress',100*(target-first)/(last-first)+'%');
+ if(document.activeElement!==$('frame'))$('frame').value=target;
+ $('prev').disabled=target===first;$('next').disabled=target===maximum();
+}
+function setFrame(n,stop=true){
+ target=Math.round(clamp(n||first,first,maximum()));extend(target);if(stop)playing=false;
+ clock=performance.now();sync();store();schedule();
+}
+function toggle(){
+ playing=!playing;
+ if(playing&&target===last&&(loop||last===maximum()))target=first;
+ setFrame(target,false);
+}
+function cameraChange(){
+ $('hint').hidden=true;redraw=true;schedule();
+}
+let scheduled=false;
+function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(tick)}}
+function tick(now){
+ try{advanceView(now)}
+ catch(error){
+   playing=spin=false;sync();
+   $('calculating').textContent='Ошибка 3D · '+error.message;
+   $('calculating').hidden=false;
+   console.error(error);
+ }
+}
+function advanceView(now){
+ scheduled=false;
+ if(spin){$('hint').hidden=true;yaw+=clamp(now-previous,0,60)*.00034;redraw=true}
+ previous=now;
+ const model=activeModel();
+ const interval=1000/+$('speed').value;
+ if(playing&&model.frame===target&&scene&&now-clock>=interval){
+   if(!loop)extend(target+1);
+   if(target<last)target++;
+   else if(loop)target=first;
+   else{playing=false;store()}
+   clock=Math.max(clock+interval,now-interval);sync();
+ }
+ if(model.frame!==target||!scene){
+   const n=model.seek(target,18);
+   $('calculating').hidden=n===target;
+   if(n!==target)$('calculating').textContent='Расчёт кадра '+(n<0?'':n+' / ')+target;
+   if(n===target)update();
+ }
+ if(redraw&&scene)draw();
+ if(playing||spin||model.frame!==target)schedule();
+}
+let current;
+$('source').onchange=()=>{
+ if(live)current={last,target,zero,layer,mode};
+ source=$('source').value;
+ playing=false;
+ live=source==='current'?bridge:null;
+ first=live?live.first:1;
+ colors.clear();
+ model=live||makePendulum(source);
+ last=source==='rows'?64:812;
+ target=source==='original'?812:1;
+ zero=source==='original';
+ layer=source==='rows'?'centres':'all';
+ if(live)({last,target,zero,layer,mode}=current);
+ scene=null;pendingPick=null;
+ $('hint').hidden=true;
+ showSource();resetCamera();sync();store();schedule();
+};
+for(const b of all('[data-mode]'))b.onclick=()=>{
+ if(mode===b.dataset.mode)return;
+ mode=b.dataset.mode;resetCamera();scene=null;sync();store();schedule();
+};
+for(const b of all('[data-placement]'))b.onclick=()=>{
+ if(placement===b.dataset.placement)return;
+ placement=b.dataset.placement;resetCamera();scene=null;sync();store();schedule();
+};
+for(const b of all('[data-layer]'))b.onclick=()=>{
+ layer=b.dataset.layer;
+ if(source==='rows'&&layer==='xor')zero=true;
+ scene=null;sync();store();schedule();
+};
+$('direction').onclick=()=>{direction=(direction+1)%3;scene=null;sync();store();schedule()};
+$('spin').onclick=()=>{spin=!spin;sync();cameraChange()};
+$('zero').onclick=()=>{zero=!zero;scene=null;sync();store();schedule()};
+$('loop').onclick=()=>{loop=!loop;sync();store()};
+$('reset').onclick=()=>{spin=false;resetCamera();sync();cameraChange()};
+$('help').onclick=()=>{playing=false;sync();$('manual').showModal()};
+$('prev').onclick=()=>setFrame(target-1);$('next').onclick=()=>setFrame(target+1);
+$('play').onclick=toggle;
+$('at').oninput=e=>setFrame(+e.target.value);
+$('frame').onchange=e=>{setFrame(+e.target.value);e.target.value=target};
+$('frame').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+$('speed').onchange=()=>{clock=performance.now();store()};
+$('lift').oninput=e=>{lift=+e.target.value;$('lift-value').value=lift;store();cameraChange()};
+$('lift').onchange=heightScale;
+$('lift-value').onchange=e=>{
+ lift=num(e.target.valueAsNumber,lift,0,Number.MAX_SAFE_INTEGER);
+ heightScale();store();cameraChange();
+};
+$('lift-value').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+window.addEventListener('keydown',e=>{
+ if(bridge&&e.key==='Escape'&&!$('manual').open){e.preventDefault();bridge.close();return}
+ if($('manual').open||/INPUT|SELECT/.test(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==='ArrowLeft')setFrame(target-1);
+ else if(e.key==='ArrowRight')setFrame(target+1);
+ else if(e.code==='Space'&&e.target.tagName!=='BUTTON')toggle();
+ else return;
+ e.preventDefault();
+});
+function scaleZoom(factor){
+ const value=zoom*factor;
+ if(Math.fround(value)>0&&Number.isFinite(Math.fround(value)))zoom=value;
+}
+const touches=new Map();let start=null,dist=0;
+const gap=()=>{const [a,b]=Array.from(touches.values());return Math.hypot(a.x-b.x,a.y-b.y)};
+canvas.onpointerdown=e=>{
+ if(e.button!==0)return;
+ canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ start=touches.size===1?[e.clientX,e.clientY]:null;
+ if(touches.size===2)dist=gap();
+};
+canvas.onpointermove=e=>{
+ const p=touches.get(e.pointerId);if(!p)return;
+ const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+ if(touches.size===2){const d=gap();if(dist&&d)scaleZoom(d/dist);dist=d}
+ else{if(start&&Math.hypot(p.x-start[0],p.y-start[1])<3)return;
+   start=null;yaw-=dx*.009;tilt+=dy*.009}
+ spin=false;pressed('spin',false);cameraChange();
+};
+canvas.onpointerup=e=>{
+ if(start&&touches.size===1&&scene&&activeModel().frame===target){
+   const left=clamp(e.offsetX,0,canvas.clientWidth-1),top=clamp(e.offsetY,0,canvas.clientHeight-1);
+   pendingPick={left,top,x:Math.floor(left*canvas.width/canvas.clientWidth),y:Math.floor(top*canvas.height/canvas.clientHeight)};
+   playing=spin=false;sync();cameraChange();
+ }
+ touches.delete(e.pointerId);start=null;
+};
+canvas.onlostpointercapture=e=>{touches.delete(e.pointerId);start=null};
+canvas.addEventListener('wheel',e=>{e.preventDefault();scaleZoom(Math.exp(-e.deltaY*.0012));cameraChange()},{passive:false});
+new ResizeObserver(cameraChange).observe(canvas);
+window.addEventListener('pagehide',store);
+if(location.protocol==='file:')$('download').hidden=true;
+resetCamera();sync();schedule();
+if(bridge)bridge.ready();
+})();
+
+;
+/* Хаб: правила видимых подписей. Исходные контролы и ключи меню не меняются. */
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  else{root.HubButtonText=api;const start=()=>{if(document.body.dataset.miScope!=='mayatnik')api.observe(document);};if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});}
+})(typeof globalThis==='object'?globalThis:this,function(){
+  'use strict';
+  const controls='button,[role="button"],a.menu-btn,.gz-hx,.gz-half,.gz-vh,.gz-vt,summary,label.hubRhomb,.panel-title';
+  const excluded='script,style,noscript,textarea,select,input,svg,canvas,.gz-ic,.hubIcG,.hubPgIcon,.gz-mico,.zgh-icon,.zgh-arrow,.hubPresetName,[data-user-label],[contenteditable],#hubFieldTools,#hubMenuSources,#hubZoom';
+  const vowel=/[аеёиоуыэюя]/iu,consonant=/[бвгджзйклмнпрстфхцчшщ]/iu;
+  // Exact project vocabulary, with * immediately before its retained root vowel.
+  // Unknown roots are kept intact rather than guessed from their position.
+  const roots=new Map(`ш*ирина ш*ирине ш*ирину ш*ирины ш*ириной зал*ивка
+    з*еркала з*еркало з*еркал з*еркально з*еркальный з*еркальных
+    ш*аблон ш*аблоны ш*аблона ш*аблонов ш*аблоном
+    раскр*аска окр*аска кр*аски кр*асные перекр*асить
+    т*очка т*очки т*очку т*очкой т*очкаось пр*авка оч*истка оч*истить
+    заг*иб сг*иб св*ёртка разм*ер разм*еры разм*еров
+    шк*ала пол*оса пол*осы пол*ос пол*осами
+    стр*ока стр*оки стр*оках стр*ок дл*ина дл*ительность выс*ота выс*оты
+    ст*олбы ст*олба ст*олбов ст*олбец ст*олбцы прох*од
+    цв*ета цв*етов цв*етом ц*ифра ц*ифры кл*етка кл*етки кл*етку
+    б*иты б*итов б*итами в*иды в*ида в*идом гр*ани
+    зап*ись зап*исать отм*ена отм*енить повт*ор повт*орить
+    сохр*анить сохр*анение загр*узить откр*ыть закр*ыть ск*ачать
+    убр*ать уд*алить отд*алить прибл*изить дв*игать выбр*ать
+    выб*ор наз*ад впер*ёд отв*ес отр*азить
+    в*ерхний в*ерхние в*ерхнего в*ерхней в*ерхнем св*ерху
+    н*ижний н*ижние сн*изу в*ыше н*иже н*уля зас*ечками ф*айла
+    п*уск п*ауза п*амяти р*еверс инв*ерт к*онтур
+    нал*ожение сдв*ига заст*ыло пок*аз отд*ельно
+    зам*ок зам*орозка фикс*ировать р*амка обв*одка л*астик
+    с*ектор с*екторы пл*ощади пл*ощадь ур*овень
+    в*олна в*олны сл*ева спр*ава вн*утри нар*ужу
+    ср*азу вм*есте н*овый н*овая п*апка п*апки к*опия
+    т*екст подп*иси с*етка сп*исок сп*иске сл*ои сл*оя сл*оями
+    ч*ёрный ч*ёрные б*елый б*елые ж*ёлтый ж*ёлтые с*иний
+    св*ободная св*ободный осн*овной р*омб р*омбы пр*осмотр
+    больш*инство ср*едний п*иксель проп*уск настр*ойки ист*очник
+    верт*икаль горизонт*аль гориз*онт т*отемы п*устот
+    в*ершин в*ершина в*ершины ч*етыре числ*о числ*а`.split(/\s+/).filter(Boolean).map(marked=>[marked.replace('*',''),marked.indexOf('*')]));
+  const phraseExceptions=new Map([['Шрна по Оси','Шрна по Оси'],['С нуля','Съ нля'],['С засечками','Съ зсчкми']]);
+  const shortWord=word=>{
+    if(phraseExceptions.has(word))return phraseExceptions.get(word);
+    if(word==='Верт'||!/^([а-яё]+)$/iu.test(word))return word;
+    const letters=[...word],positions=[];
+    for(let i=0;i<letters.length;i++)if(vowel.test(letters[i]))positions.push(i);
+    let keep=new Set(positions.filter(i=>!(consonant.test(letters[i-1]||'')&&consonant.test(letters[i+1]||''))));
+    if(keep.size<=1&&positions.length){
+      if(positions.length===1)keep=new Set(positions);
+      else {
+        const root=roots.get(word.toLocaleLowerCase('ru'));
+        keep=new Set(root===undefined?positions:[root]);
+      }
+    }
+    const compact=letters.filter((letter,i)=>!vowel.test(letter)||keep.has(i)).join('');
+    const removedEnding=vowel.test(letters.at(-1)||'')&&!keep.has(letters.length-1);
+    return !removedEnding&&consonant.test(compact.at(-1)||'')?compact+(word!=='С'&&word===word.toLocaleUpperCase('ru')?'Ъ':'ъ'):compact;
+  };
+  const shortCaption=text=>text.replace(/https?:\/\/\S+|[\p{L}\p{N}_-]+\.[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)?|Шрна по Оси|С засечками|С нуля|[\p{L}\p{N}_]+/giu,shortWord);
+  function observe(doc){
+    const sources=new WeakMap(),managedAria=new WeakMap(),managedTitle=new WeakMap();
+    const ownerOf=node=>{const p=node.parentElement;return p&&!p.closest(excluded)?p.closest(controls):null;};
+    function describe(owner){
+      if(!owner.isConnected)return;
+      const parts=[],walker=doc.createTreeWalker(owner,NodeFilter.SHOW_TEXT);
+      while(walker.nextNode()){const node=walker.currentNode;if(ownerOf(node))parts.push(sources.get(node)?.full||node.data);}
+      const full=parts.join('').trim();if(!full)return;
+      // hub-tips temporarily owns title while hovered. Restoring it here would
+      // make its observer remove it again forever and freeze pointer input.
+      const hoveredTip=owner.dataset.hubTip;
+      if(hoveredTip==null&&!owner.closest('[data-no-tooltips]')&&(!owner.title||owner.title===managedTitle.get(owner))){
+        if(owner.title!==full)owner.title=full;managedTitle.set(owner,full);
+      }
+      const aria=owner.getAttribute('aria-label');
+      if(aria===null||aria===managedAria.get(owner)){
+        // У копируемых кнопок title также служит устойчивым ключом ромбосетки.
+        const label=owner.title||hoveredTip||full;if(aria!==label)owner.setAttribute('aria-label',label);managedAria.set(owner,label);
+      }
+    }
+    function apply(root){
+      const owners=new Set();
+      const visit=node=>{
+        const owner=ownerOf(node);if(!owner)return;
+        const old=sources.get(node),full=old&&node.data===old.short?old.full:node.data,short=shortCaption(full);
+        sources.set(node,{full,short});if(node.data!==short)node.data=short;owners.add(owner);
+      };
+      if(root.nodeType===Node.TEXT_NODE)visit(root);
+      else if(root.nodeType===Node.ELEMENT_NODE&&!root.matches(excluded)){
+        const walker=doc.createTreeWalker(root,NodeFilter.SHOW_TEXT);while(walker.nextNode())visit(walker.currentNode);
+      }
+      for(const owner of owners)describe(owner);
+    }
+    apply(doc.body);
+    const observer=new MutationObserver(records=>{
+      for(const record of records){
+        if(record.type==='characterData')apply(record.target);
+        else if(record.type==='childList')for(const node of record.addedNodes)apply(node);
+        else if(record.target.matches(controls)&&!record.target.closest(excluded))describe(record.target);
+      }
+    });
+    observer.observe(doc.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title']});
+    return {disconnect:()=>observer.disconnect(),apply};
+  }
+  return {shortCaption,observe};
+});
+</script>
+</body>
+</html>

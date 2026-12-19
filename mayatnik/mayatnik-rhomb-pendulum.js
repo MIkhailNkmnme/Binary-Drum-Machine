@@ -24036,7 +24036,16 @@
     if (draftTwo && mainTab && !scenePlayer && window.RhombRelief) {
       const open3D=byId("romb-3d");
       open3D.hidden=false;
-      open3D.addEventListener("click",()=>{
+      const triangle3D=document.createElement("button");
+      triangle3D.type="button";
+      triangle3D.setAttribute("aria-haspopup","dialog");
+      triangle3D.setAttribute("aria-expanded","false");
+      topTabOrder.push("relief");
+      mountTopTab(triangle3D,"relief","Открыть текущее построение в 3D",triangle3D,"3D");
+      triangle3D.title="Маятник 3D · Текущее поле";
+      open3D.addEventListener("click",showRelief);
+      triangle3D.addEventListener("click",showRelief);
+      function showRelief(event){
         if (!field || fieldResize || recording || liveRecorder?.active || fieldWave?.computing) {
           showShareStatus("Дождитесь окончания расчёта или записи.");
           return;
@@ -24045,13 +24054,13 @@
         if (wave) wave.pause();
         pauseForPicker();
         try {
-          window.RhombRelief.open(open3D,{
+          window.RhombRelief.open(event.currentTarget,{
             n:Number(size.value), at:wave?.transportFrame ?? frame, limit:Number(frameSlider.max),
             fold:!wave && options.foldMode!=="off" && foldAvailable(), wave,
             inkLab, replay:reliefReplay, close:()=>{syncTransport();redraw()}
           });
         } catch (error) { showShareStatus("3D · "+error.message); }
-      });
+      }
     }
     mountSelectPickers(root);
     byId("romb-paint-group").append(byId("romb-area-fill-controls"), byId("romb-adjacent-fill-controls"));

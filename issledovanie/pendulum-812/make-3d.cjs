@@ -14,5 +14,7 @@ module.exports={model};
 if(require.main===module){
  const js=[model(),read('view-3d.js'),read('../../_js/hub-button-text.js')].join('\n;\n');
  const html=read('3d.src.html').replace('/* grozd */',()=>read('../../_js/grozd.css')).replace('/* player */',()=>js);
- fs.writeFileSync(path.resolve(__dirname,'3d.html'),html.replace(/[ \t]+$/gm,''));
+ const page=html.replace(/[ \t]+$/gm,'');
+ fs.writeFileSync(path.resolve(__dirname,'3d.html'),page);
+ fs.writeFileSync(path.resolve(__dirname,'../../3d.html'),page.replace('<html lang="ru">','<html lang="ru" data-standalone>'));
 }

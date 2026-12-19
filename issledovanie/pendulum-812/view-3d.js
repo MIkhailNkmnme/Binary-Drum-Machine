@@ -3,6 +3,8 @@
 const $=id=>document.getElementById(id),all=q=>Array.from(document.querySelectorAll(q));
 const qs=new URLSearchParams(location.search);
 const bridge=qs.get('from')==='romb' && window.frameElement?.rhombView;
+const standalone=document.documentElement.hasAttribute('data-standalone');
+const extended=bridge||standalone;
 let live=bridge;
 if(qs.get('from')==='romb'&&!live){
  $('calculating').hidden=false;
@@ -15,14 +17,14 @@ let source=live?"current":['rows','swing'].includes(qs.get('source'))?qs.get('so
 let model=live||makePendulum(source),last=live?live.last:source==='rows'?64:812;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const forms={field:live?live.name:'Исходное поле',fold:'Углы и XOR',bi:'Бирамида',tips:'Общая вершина',tetra:'Тетраэдр'};
-const storageKey=()=>bridge?'zerk.romb2.3d.v1'+(live?'':'.'+source):source==='original'?'zerk.3d.812.v1':'zerk.3d.812.'+source;
+const storageKey=()=>standalone?'zerk.3d.main.'+source:bridge?'zerk.romb2.3d.v1'+(live?'':'.'+source):source==='original'?'zerk.3d.812.v1':'zerk.3d.812.'+source;
 let saved={};
 try{saved=JSON.parse(localStorage.getItem(storageKey()))||{}}catch{}
 const prefs=live?saved:{...saved,...Object.fromEntries(qs)},num=(v,d,a,b)=>Number.isFinite(+v)?clamp(+v,a,b):d;
 let mode=live?(live.fold?'fold':'field'):Object.hasOwn(forms,prefs.mode)?prefs.mode:'fold',
   layer=!live && ['centres','xor'].includes(prefs.layer)?prefs.layer:'all',
-  zero=prefs.zero!=='0',loop=!bridge&&prefs.loop!=='0',playing=false,spin=false,zoom=1,yaw,tilt,
-  lift=num(prefs.lift,100,0,Number.MAX_SAFE_INTEGER),target=live?live.at:Math.round(num(prefs.frame,last,first,last)),scene=null;
+  zero=prefs.zero!=='0',loop=extended?standalone&&prefs.loop==='1':prefs.loop!=='0',playing=false,spin=false,zoom=1,yaw,tilt,
+  lift=num(prefs.lift,100,0,Number.MAX_SAFE_INTEGER),target=live?live.at:Math.round(num(prefs.frame,last,first,standalone&&source!=='rows'?MayatnikEdgeFlow.MAX_FRAME:last)),scene=null;
 if(!live&&source!=='original'){
  if(!qs.has('frame'))target=1;
  if(prefs.zero===undefined)zero=false;
@@ -41,7 +43,7 @@ function range(bit,height){
  return direction===2 && !bit ? [-height,0] : [0,height];
 }
 const foldText=$('fold-help').textContent;
-const maximum=()=>bridge&&source!=='rows'?Math.max(last,MayatnikEdgeFlow.MAX_FRAME):last;
+const maximum=()=>extended&&source!=='rows'?Math.max(last,MayatnikEdgeFlow.MAX_FRAME):last;
 function timeline(){
  $('at').min=$('frame').min=first;
  $('at').max=last;$('frame').max=maximum();
@@ -75,6 +77,16 @@ if(bridge){
  $('back').hidden=false;
  $('back').onclick=()=>bridge.close();
  $('extend-help').hidden=false;
+}
+if(standalone){
+ $('back').hidden=false;
+ $('back').firstElementChild.textContent='← Хаб';
+ $('back').title='Вернуться в Хаб';
+ $('back').setAttribute('aria-label','Вернуться в Хаб');
+ $('back').onclick=()=>location.assign('./');
+ $('extend-help').hidden=false;
+ $('current-help').hidden=true;
+ extend(target);
 }
 showSource();
 $('speed').value=['1','2','4','8','16'].includes(prefs.speed)?prefs.speed:'8';
