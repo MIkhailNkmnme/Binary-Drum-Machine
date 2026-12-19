@@ -1,6 +1,12 @@
 const assert=require("node:assert/strict");
 require("./browser.cjs")(async({page,errors,settle})=>{
   const control=page.locator("#romb-frame-control"),play=page.locator("#romb-play");
+  const grip=await page.locator("#romb-brand-frame-grip").boundingBox();
+  for (const y of [grip.y+11,grip.y-8]){
+    const x=grip.x+grip.width/2;
+    await page.mouse.move(x,y);
+    assert.equal(await page.evaluate(([x,y])=>getComputedStyle(document.elementFromPoint(x,y)).cursor,[x,y]),"pointer");
+  }
   for(const [width,height] of [[1280,800],[840,600],[390,844],[320,640]]){
     await page.setViewportSize({width,height});
     await page.waitForTimeout(300);

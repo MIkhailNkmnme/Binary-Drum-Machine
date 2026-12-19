@@ -546,7 +546,7 @@
     }
     /* A disabled step at either endpoint still leaves the track draggable. */
     .romb-compact-transport #romb-frame-control.romb-brand-frame-scrubber {
-      z-index:0; pointer-events:auto; touch-action:none; cursor:ew-resize;
+      z-index:0; pointer-events:auto; touch-action:none; cursor:pointer;
     }
     .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label { z-index:1; touch-action:none; }
     .romb-compact-transport #romb-hub-brand-anchor :is(.romb-brand-label, #romb-play, .romb-wave-row-steps button):disabled { pointer-events:none; }
@@ -870,6 +870,7 @@
     #rhomb-pendulum .romb-compact-transport #romb-brand-frame-marker {
       z-index:4; box-sizing:border-box; border-left:1px solid #000; background:#fff;
     }
+    .romb-compact-transport #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-frame-grip) { cursor:pointer; }
     .romb-compact-transport #romb-brand-frame-grip::before {
       content:""; position:absolute; bottom:100%; left:calc(50% - 1px); width:2px; height:100%;
     }
