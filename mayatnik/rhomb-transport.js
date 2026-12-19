@@ -516,7 +516,7 @@ window.RhombTransport = (() => {
           if (event.pointerId !== drag?.id || frameSlider.disabled) return;
           const dx = event.clientX - drag.x;
           if (!drag.active) {
-            if (Math.abs(dx) < 4) return;
+            if (Math.abs(dx) < (event.pointerType === "touch" ? 10 : 4)) return;
             engageFrame();
           }
           // Only the two markers move until release. An input event would

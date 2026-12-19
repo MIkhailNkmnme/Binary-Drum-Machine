@@ -16343,6 +16343,49 @@
     byId("romb-controls")?.dispatchEvent(new Event("romb-top-tabs-moved"));
   }
 
+  // Some mobile browsers drop the click after moving a tab or scrolling.
+  // Only recover short, stationary taps. Leave native clicks and drags alone.
+  let recoveredTap=null;
+  function mountMobileTaps() {
+    const selector=".romb-top-tab,.zgh-head>.zgh-pin,#romb-play,.romb-wave-row-steps button,#romb-step-minus,#romb-step-plus,#romb-reset,#romb-hub-brand-anchor .romb-brand-label";
+    let tap, pending;
+    const track=(event,finish)=>{
+      if (!tap || event.pointerId!==tap.id) return;
+      const {button,x,y,start}=tap;
+      if (Math.hypot(event.clientX-x,event.clientY-y)>=10 || event.timeStamp-start>550) {
+        tap=null;
+        return;
+      }
+      if (!finish) return;
+      tap=null;
+      const item=pending={button,done:false};
+      setTimeout(()=>{
+        if (pending!==item || !button.isConnected || !button.getClientRects().length) return;
+        item.done=true;
+        recoveredTap=button;
+        try { button.click(); } finally { recoveredTap=null; }
+      },90);
+    };
+    window.addEventListener("pointerdown",event=>{
+      pending=tap=null;
+      if (event.pointerType!=="touch" || !event.isPrimary || !mobileDraft.matches) return;
+      const button=event.target.closest?.(selector);
+      if (button && root.contains(button) && !button.matches(":disabled"))
+        tap={id:event.pointerId,button,x:event.clientX,y:event.clientY,start:event.timeStamp};
+    },true);
+    window.addEventListener("pointermove",event=>track(event,false),true);
+    window.addEventListener("pointercancel",()=>{tap=null},true);
+    window.addEventListener("pointerup",event=>track(event,true),true);
+    window.addEventListener("click",event=>{
+      if (!pending || !event.isTrusted || !event.detail) return;
+      if (pending.done && pending.button.contains(event.target)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+      pending=null;
+    },true);
+  }
+
   function mountTopTab(button,name,label,container=button,caption=label) {
     const key = "romb-"+name+"-tab-position";
     button.className = "romb-top-tab";
@@ -16400,7 +16443,7 @@
     button.addEventListener("pointermove",event=>{
       if(event.pointerId!==drag?.id)return;
       const x=event.clientX,y=event.clientY,dx=x-drag.x,dy=y-drag.y;
-      if(!moved && Math.hypot(dx,dy)<4)return;
+      if(!moved && Math.hypot(dx,dy)<(event.pointerType==="touch"?10:4))return;
       moved=true;
       const distance={left:x,right:document.documentElement.clientWidth-x,top:y,bottom:innerHeight-y};
       // Keep the chosen edge at a corner until the pointer clears it.
@@ -16431,7 +16474,7 @@
     });
     button.addEventListener("click", event => {
       // Programmatic clicks from the builder always request the phase view.
-      if (!event.isTrusted) return;
+      if (!event.isTrusted && recoveredTap!==button) return;
       const dragged = moved && event.detail>0;
       moved = false;
       if (dragged) {
@@ -24095,6 +24138,7 @@
       });
       overlay.append(title, byId("romb-controls"));
       if (mobileDraft) {
+        mountMobileTaps();
         const fieldJump = document.createElement("button");
         fieldJump.type = "button";
         fieldJump.className = "romb-mobile-field-jump";

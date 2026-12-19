@@ -86,7 +86,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=687"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="rhomb-transport.js?v=691"></script>
+  <script defer src="rhomb-transport.js?v=723"></script>
   <script defer src="rhomb-ink-lab.js?v=697"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=605"></script>
@@ -104,7 +104,7 @@
   <script defer src="rhomb-phase-history.js?v=706"></script>
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=722"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=722"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=723"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2278,6 +2278,49 @@
     [data-romb-tab="builder"]:is([data-tab-edge="left"],[data-tab-edge="right"])::before {width:65%}
     #rhomb-pendulum .romb-size-tab .romb-top-tab:is([data-tab-edge="right"],[data-tab-edge="left"]) {
       font-size:calc(var(--tab-size) * .15);padding:0 1px;
+    }
+    /* Keep the triangular artwork inside a larger, rectangular touch target. */
+    @media (pointer:coarse) {
+      #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge] {
+        --depth:calc(var(--tab-size) / 2);
+        --touch-depth:max(30px,var(--depth));
+        --face:conic-gradient(from 315deg at 50% 100%,var(--tab-fill) 90deg,transparent 0);
+        clip-path:none; background:var(--face) top center / 100% var(--depth) no-repeat;
+      }
+      #rhomb-pendulum.romb-draft-mobile .romb-top-tab:is([data-tab-edge="top"],[data-tab-edge="bottom"]) {
+        height:var(--touch-depth);
+      }
+      #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge="bottom"] {
+        --face:conic-gradient(from 135deg at 50% 0,var(--tab-fill) 90deg,transparent 0);
+        background-position:bottom center;
+      }
+      #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge="top"]::after {bottom:auto;height:var(--depth)}
+      #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge="bottom"]::after {top:auto;height:var(--depth)}
+      #rhomb-pendulum.romb-draft-mobile .romb-top-tab:is([data-tab-edge="left"],[data-tab-edge="right"]) {
+        width:var(--touch-depth);background-size:var(--depth) 100%;
+      }
+      #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge="left"] {
+        --face:conic-gradient(from 225deg at 100% 50%,var(--tab-fill) 90deg,transparent 0);
+        background-position:left center;
+      }
+      #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge="right"] {
+        --face:conic-gradient(from 45deg at 0 50%,var(--tab-fill) 90deg,transparent 0);
+        background-position:right center;
+      }
+      #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge="left"]::after {right:auto;width:var(--depth)}
+      #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge="right"]::after {left:auto;width:var(--depth)}
+      .romb-draft-mobile [data-romb-tab="levels"][data-tab-edge="top"] .romb-tab-symbol {top:calc(var(--depth) * .14)}
+      .romb-draft-mobile [data-romb-tab="levels"][data-tab-edge="bottom"] .romb-tab-symbol {bottom:calc(var(--depth) * .14)}
+      #rhomb-pendulum.romb-draft-mobile .zgh-head.zgh-dual-pin>.zgh-pin {
+        width:26px;height:100%;touch-action:pan-y pinch-zoom;
+      }
+      #rhomb-pendulum.romb-draft-mobile .zgh-pin-left {justify-content:flex-start}
+      #rhomb-pendulum.romb-draft-mobile .zgh-pin-right {justify-content:flex-end}
+      #rhomb-pendulum.romb-draft-mobile #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+        left:50vw!important;
+        bottom:max(3px,calc(100% - 100dvh + 3px),env(safe-area-inset-bottom));
+        width:min(620px,calc(100vw - 8px));
+      }
     }
     .romb-scale-mode-cluster {
       --romb-mode-size:44px;
