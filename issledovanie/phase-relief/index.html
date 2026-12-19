@@ -7,10 +7,10 @@
 <meta name="description" content="Рельеф исходного поля, бирамида, общая вершина и тетраэдр. Сравнение единиц и истории клеток на кадрах 134, 970 и 3557.">
 <meta property="og:image" content="https://1001100.online/issledovanie/phase-relief/preview.png">
 <link rel="stylesheet" href="../../_js/grozd.css">
-<link rel="stylesheet" href="relief.css?v=1">
+<link rel="stylesheet" href="relief.css?v=2">
 <script>if(window.parent!==window && new URLSearchParams(location.search).has('embed'))document.documentElement.classList.add('embedded')</script>
 <script defer src="data.js?v=1"></script>
-<script defer src="relief.js?v=1"></script>
+<script defer src="relief.js?v=2"></script>
 <script defer src="../../_js/hub-button-text.js"></script>
 </head>
 <body>
@@ -43,8 +43,13 @@
   <label class="choice">Высота
     <select data-k="measure"><option value="cell">Уровень клетки</option><option value="row">Число единиц в строке</option></select>
   </label>
+  <div class="buttons directions" role="group" aria-label="Направление столбиков">
+    <button data-direction="up" title="Все столбики вверх"><span>↑ Вверх</span></button>
+    <button data-direction="center" title="По центру, поровну в обе стороны"><span>↕ Центр</span></button>
+    <button data-direction="split" title="Единицы вверх, нули вниз"><span>1 ↑ 0 ↓</span></button>
+  </div>
   <label>Рельеф <output data-amplitude></output><input type="range" min="0" max="180" step="5" data-k="amplitude"></label>
-  <label>Наклон <output data-angle></output><input type="range" min="-88" max="90" step="1" data-k="angle"></label>
+  <label>Наклон <output data-angle></output><input type="range" min="-90" max="90" step="1" data-k="angle"></label>
   <div class="buttons" role="group" aria-label="Поворот">
     <button data-turn="-1" title="Повернуть влево на 90°"><span>↶ 90°</span></button>
     <button data-turn="1" title="Повернуть вправо на 90°"><span>90° ↷</span></button>
@@ -67,6 +72,9 @@
 <h2>Две высоты</h2>
 <p><b>Уровень клетки.</b> В исходнике и центрах V счётчик растёт на единицу, когда в клетку приходит 1. Если два родителя одновременно дают 1 и 1, их XOR равен 0 и прибавки нет. В XOR-фазе уровень равен числу переключений результата XOR четырёх соседей с начала движения. До первого шага результат равен 0.</p>
 <p><b>Число единиц в строке.</b> У всех заполненных клеток строки одна высота, равная числу её текущих единиц. В исходнике берётся горизонтальная строка поля, в каждой фазе своя диагональ <code>u + v</code>. Положение регулятора «Рельеф» меняет только масштаб показа. Таблица всегда даёт исходные счётчики.</p>
+<h2>Три направления</h2>
+<p>Контур отмечает плоскость отсчёта. «↑ Вверх» ставит основания столбиков на эту плоскость. «↕ Центр» проводит её через середину каждого столбика. В режиме «1 ↑ 0 ↓» единицы растут вверх, нули — вниз. На согнутом ромбе направление отсчитывается от своей грани.</p>
+<p>Например, у центральной клетки исходника на кадре 3557 уровень 866 и бит 0. Её границы в трёх режимах составляют от 0 до 866, от −433 до +433 и от −866 до 0. Для вида сбоку поставьте наклон 0°, для вида снизу выберите отрицательный угол.</p>
 <h2>Как сложены ромбы</h2>
 <p>В «Бирамиде» каждый ромб согнут по среднему ряду. Его верх и низ занимают две соседние грани октаэдра. Средний ряд учитывается один раз. Если выбрать «Вершинами», все четыре верхние вершины останутся в одной точке, а нижние разойдутся. В «Тетраэдре» центры четырёх сеток лежат в его вершинах. Сетки параллельны, чтобы сравнивать рельефы в одном ракурсе.</p>
 <details>

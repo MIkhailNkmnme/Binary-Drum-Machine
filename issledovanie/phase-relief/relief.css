@@ -24,6 +24,8 @@ select{color:var(--fg);background:var(--scene);border:1px solid #3e596d;padding:
 output{color:var(--warm);float:right}
 .buttons{display:grid;grid-template-columns:repeat(2,var(--gz-w));gap:2px;justify-content:center}
 .buttons button{justify-content:center;width:var(--gz-w);font:13px system-ui}
+.directions{grid-template-columns:repeat(3,minmax(0,1fr));--gz-n:8px}
+.directions button{width:100%;padding-inline:7px}
 .buttons .gz-on{color:var(--accent)}
 .buttons .gz-on::before{background:#112d36}
 .buttons button:focus-visible{color:white;text-decoration:underline}

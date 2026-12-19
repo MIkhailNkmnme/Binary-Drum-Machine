@@ -3,7 +3,16 @@ const root=document.getElementById("z-four-views"),sel=q=>root.querySelector(q),
 const frames=phaseReliefFrames;
 const can=sel('canvas'),ctx=can.getContext("2d",{alpha:false}),num=x=>x.toLocaleString("ru-RU"),names=['I','II','III','IV'];
 const forms={original:'Исходник',bi:'Бирамида',tips:'Общая вершина',tetra:'Тетраэдр'};
-const defaults={frame:134,form:'bi',layer:'xor',measure:'cell',angle:23,yaw:1.79,amplitude:55};
+const directions={up:'все вверх',center:'поровну в обе стороны',split:'единицы вверх, нули вниз'};
+// Нижняя граница в долях высоты. Верхняя всегда на одну полную высоту выше.
+function baseFraction(bit){
+ return st.direction==='center' ? -.5 : st.direction==='split' && bit===0 ? -1 : 0;
+}
+function interval(cell){
+ const low=baseFraction(cell.bit)*cell.h;
+ return 'от '+num(low||0)+' до '+num(low+cell.h);
+}
+const defaults={frame:134,form:'bi',layer:'xor',measure:'cell',direction:'up',angle:23,yaw:1.79,amplitude:55};
 const cap=(a,m,n)=>Math.max(m,Math.min(n,a));
 const embedded=document.documentElement.classList.contains('embedded');
 let st,mesh,hot=[],request=0,drag=null,active=false;
@@ -23,7 +32,8 @@ function initialState(){
    return Number.isFinite(n)?cap(n,min,max):fallback;
  };
  return {frame:frames[+q.frame]?+q.frame:134,form,layer:q.layer==='centres'?'centres':'xor',
-   measure:q.measure==='row'?'row':'cell',angle:Math.round(value('angle',angle,-88,90)),
+   direction:Object.hasOwn(directions,q.direction)?q.direction:defaults.direction,
+   measure:q.measure==='row'?'row':'cell',angle:Math.round(value('angle',angle,-90,90)),
    yaw:value('yaw',yaw,-10000,10000),amplitude:value('amplitude',defaults.amplitude,0,180)};
 }
 function updateLinks(){
@@ -89,11 +99,13 @@ function build(){
    const pal=paint(t),off=times(direction,level),l=points.length/3;
    points.push(...a,...b,...c,...d);
    if(level>0){
-     points.push(...plus(a,off),...plus(b,off),...plus(c,off),...plus(d,off));lift.push(l*3,...off);
+     points.push(...a,...b,...c,...d);
+     lift.push(l*3,...off,t&1);
      for(let j=0;j<4;j++){
        let k=(j+1)&3;
        quad(l+j,l+k,l+k+4,l+j+4,pal[j+1],id);
      }
+     quad(l,l+1,l+2,l+3,pal[0],id);
      quad(l+4,l+5,l+6,l+7,pal[0],id);
    }else quad(l,l+1,l+2,l+3,pal[0],id);
  }
@@ -110,6 +122,8 @@ function build(){
      at=(u,v)=>[(u-w/2)*step,0,(v-p.height/2)*step];
      normal=()=>[0,1,0];amp=.52;
      du=dv=.483;
+     const a=at(0,0),b=at(w,0),c=at(w,p.height),d=at(0,p.height);
+     line(a,b);line(b,c);line(c,d);line(d,a);
    }else if(st.form==='tetra'){
      const O=corners[idx],Z=[0,1,0],X=[-1,0,0],Y=[0,0,-1];
      const U=times(X,.365/w),V=times(Y,.365/w);
@@ -155,9 +169,21 @@ function render(){
    imageData=ctx.createImageData(W,H);buffer=new Uint32Array(imageData.data.buffer);
    depth=new Float32Array(W*H);hot=new Int32Array(W*H);
  }
- const {pts:P,tris:F,edges,bg,fg,facts,lift}=mesh;
+ const {pts,tris:F,edges,bg,fg,facts,lift}=mesh;
+ const P=mesh.positions??=pts.slice();
  const factor=st.amplitude/100;
- for(let i=0;i<lift.length;i+=4){const l=lift[i];for(let j=0;j<12;j++)P[l+j+12]=P[l+j]+lift[i+1+j%3]*factor}
+ // Всегда отсчитываем от неизменной сетки, в том числе после смены режима.
+ if(mesh.amplitude!==st.amplitude||mesh.direction!==st.direction){
+   for(let i=0;i<lift.length;i+=5){
+     const l=lift[i],base=baseFraction(lift[i+4]);
+     for(let j=0;j<12;j++){
+       const h=lift[i+1+j%3]*factor;
+       P[l+j]=pts[l+j]+base*h;
+       P[l+j+12]=pts[l+j]+(base+1)*h;
+     }
+   }
+   mesh.amplitude=st.amplitude;mesh.direction=st.direction;
+ }
  buffer.fill(bg);depth.fill(-Infinity);hot.fill(0);
  if(!screen||screen.length!==P.length)screen=new Float32Array(P.length);
  const Q=screen;
@@ -174,6 +200,8 @@ function render(){
  for(let i=0;i<Q.length;i+=3){Q[i]=Q[i]*k+dx;Q[i+1]=Q[i+1]*k+dy}
  for(let i=0;i<F.length;i+=5){
    const A=3*F[i],B=3*F[i+1],C=3*F[i+2],col=F[i+3],id=F[i+4];
+   // В двусторонних режимах оставляем рёбра, чтобы видеть столбики под гранью.
+   if(id<0 && st.direction!=='up')continue;
    let ax=Q[A],ay=Q[A+1],az=Q[A+2],bx=Q[B],by=Q[B+1],bz=Q[B+2],cx=Q[C],cy=Q[C+1],cz=Q[C+2];
    const ux=bx-ax,uy=by-ay,vx=cx-ax,vy=cy-ay;
    const det=ux*vy-uy*vx;
@@ -250,15 +278,17 @@ function inspect(e){
  if(!v){hint();return}
  highlight(v.idx);
  const name=st.form==='original'?'Исходник':(st.layer==='xor'?'XOR ':'V · ')+names[v.idx];
- sel('[data-info]').textContent=name+'  ·  ('+v.u+', '+v.v+')  ·  строка '+v.j+'  ·  единиц в строке '+v.n+'  ·  бит '+v.bit+'  ·  уровень '+v.t;
+ sel('[data-info]').textContent=name+'  ·  ('+v.u+', '+v.v+')  ·  строка '+v.j+'  ·  единиц в строке '+v.n+'  ·  бит '+v.bit+'  ·  уровень '+v.t+'  ·  '+interval(v);
 }
 function hint(){
  highlight(-1);
  sel('[data-info]').textContent='Потяните, чтобы повернуть. Выберите клетку, чтобы увидеть её уровень и строку.';
 }
 function sync(refresh){
- const tiltMin=st.form==="original"||st.form==="tetra"?1:-88;
- all("[data-k]").find(t=>t.dataset.k==="angle").min=String(tiltMin);st.angle=Math.max(st.angle,tiltMin);
+ for(const b of all('[data-direction]')){
+   const selected=b.dataset.direction===st.direction;
+   b.setAttribute('aria-pressed',String(selected));b.classList.toggle('gz-on',selected);
+ }
  for(const b of all('[data-form],[data-layer]')){
    const selected=b.dataset.form===st.form||b.dataset.layer===st.layer;
    b.setAttribute('aria-pressed',String(selected)); b.classList.toggle('gz-on',selected);
@@ -277,8 +307,8 @@ function sync(refresh){
      const tr=stats.insertRow();
      for(const v of [name,d.count,d.p.zeros,d.p.empty,d.total])tr.insertCell().textContent=typeof v==='number'?num(v):v;
    }
-   can.setAttribute('aria-label',forms[st.form]+', кадр '+st.frame+', '+(st.measure==='row'?'высота по числу единиц в строке':'высота по уровню клетки')+', максимум '+mesh.max);
  }
+ can.setAttribute('aria-label',forms[st.form]+', кадр '+st.frame+', '+(st.measure==='row'?'высота по числу единиц в строке':'высота по уровню клетки')+', максимум '+mesh.max+', '+directions[st.direction]);
  schedule();
 }
 for(const b of all('[data-form]'))b.onclick=()=>{
@@ -290,6 +320,9 @@ for(const b of all('[data-form]'))b.onclick=()=>{
  sync(true);save();
 };
 for(const b of all('[data-layer]'))b.onclick=()=>{st.layer=b.dataset.layer;sync(true);save()};
+for(const b of all('[data-direction]'))b.onclick=()=>{
+ st.direction=b.dataset.direction;hint();sync(false);save();
+};
 for(const b of all('[data-turn]'))b.onclick=()=>{st.yaw+=Number(b.dataset.turn)*Math.PI/2;hint();schedule();save()};
 for(const b of all('[data-k]')){
  const key=b.dataset.k;
@@ -310,7 +343,7 @@ can.onpointermove=e=>{
  if(!active&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<3)return;
  active=true;
  st.yaw=drag.yaw+(e.clientX-drag.x)*4.6/can.clientWidth;
- st.angle=cap(Math.round(drag.angle+(e.clientY-drag.y)*150/can.clientHeight),st.form==="original"||st.form==="tetra"?1:-88,90);
+ st.angle=cap(Math.round(drag.angle+(e.clientY-drag.y)*150/can.clientHeight),-90,90);
  hint();sync(false);
 };
 can.onpointerup=can.onpointercancel=can.onlostpointercapture=e=>{
