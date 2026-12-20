@@ -17754,10 +17754,10 @@
         showShareStatus("Браузер не смог отобразить сетку Серпинского.");
         return;
       }
-      // One tip on [0, W-1]. An even viewport has one extra column on
-      // the left of the odd symmetric span. Never duplicate the centre.
-      const extraLeft = width % 2 === 0 ? 1 : 0;
-      const axis = (width - 1 + extraLeft) / 2;
+      // For odd widths only, count one virtual column off the left edge.
+      // Mirror the two halves about the gap between their inner pixels.
+      const padLeft = width % 2;
+      const half = (width + padLeft) / 2;
       const band = ctx.createImageData(width, Math.min(128, height));
       const data = band.data;
       for (let top = 0; top < height; top += band.height) {
@@ -17765,8 +17765,10 @@
         const rows = Math.min(band.height, height - top);
         for (let j = 0; j < rows; j++) {
           const y = top + j;
-          for (let col = (axis + y) & 1; col < width; col += 2) {
-            const x = Math.abs(col - axis);
+          for (let col = 0; col < width; col++) {
+            const u = col + padLeft;
+            const x = u < half ? half - 1 - u : u - half;
+            if ((x + y) & 1) continue;
             // Pascal modulo 2 inside the cone. Beyond each slope, swap x
             // and y so the reflected cone shares the same diagonal.
             const row = Math.max(x, y), k = Math.abs(y - x) / 2;
