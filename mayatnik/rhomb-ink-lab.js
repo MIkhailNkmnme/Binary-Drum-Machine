@@ -160,8 +160,9 @@
       ageSettings[key+'Color']=/^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
       ageSettings[key+'Palette']=Object.hasOwn(palettes,palette) ? palette : 'solid';
     }
+    const hiddenBits=Number.isInteger(saved?.hiddenBits) ? saved.hiddenBits & 3 : 0;
     return {levelPalette,nestedParity,parityDepth,zeroNestedParity,zeroParityDepth,
-      hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
+      hiddenBits,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
       fresh,old,ageOnly,ageRule,steadyOpacity,freshColor,oldColor,...ageSettings};
   }
 
@@ -360,6 +361,10 @@
     function changed(f,k) {
       const mask=o.ageRule==='incoming'?2:1;
       return !!(f.inkInput?.[k]&mask);
+    }
+    // Visibility applies to the final bit, independently of level numbers and colours.
+    function hidesBit(bit) {
+      return o.mode==='levels' && bit>=0 && !!(o.hiddenBits & (1<<bit));
     }
     function hiddenByStep(isNew) {
       return (!isNew && !o.steadyOpacity) || (o.ageOnly && !(isNew?o.fresh:o.old));
@@ -905,7 +910,7 @@
         /* Keep both columns anchored even when parity, stride or brightness is hidden. */
         #romb-level-groups section{--row:24px;--stride:20px;--gap:2px;
           box-sizing:border-box;padding:2px;margin:0;display:grid;grid-template-columns:120px;
-          grid-template-rows:repeat(${Object.keys(palettes).length},var(--row))
+          grid-template-rows:[visibility] var(--row) repeat(${Object.keys(palettes).length},var(--row))
             [options] calc(2 * var(--row) + var(--stride) + 2 * var(--gap) + 6px)
             [solid] var(--row) [linked] var(--row) [picker] 24px;
           gap:var(--gap);max-height:calc(100dvh - 118px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
@@ -917,6 +922,7 @@
           justify-content:space-evenly;min-height:24px;font-size:11px;color:var(--c)}
         #romb-level-groups .level-zero-color{background:transparent;cursor:pointer;width:52px;height:24px;border:0;padding:0}
         #romb-level-groups .level-brightness input{order:1;width:106px;height:24px;accent-color:var(--c);margin:0}
+        #romb-level-groups .level-bit-visibility{grid-row:visibility}
         #romb-level-groups [data-zero-palette=solid]{grid-row:solid}
         #romb-level-groups [data-zero-palette=linked]{grid-row:linked}
         #romb-level-groups .level-zero-picker{grid-row:picker}
@@ -925,7 +931,7 @@
           grid-template-rows:var(--row) var(--row) var(--stride);gap:var(--gap);
           font-size:11px;border-block:1px solid var(--edge);padding:2px 0}
         #romb-level-groups .level-parity div button{width:28px;font-size:16px}
-        #romb-level-groups .level-parity output{width:60px;font-size:10px;white-space:nowrap}
+        #romb-level-groups .level-parity output{width:60px;font-size:10px;line-height:12px;white-space:pre}
         #romb-level-groups .level-parity span{line-height:var(--stride);white-space:nowrap}
         @media (pointer:coarse) {
           #romb-level-groups section{--row:32px}
@@ -1021,6 +1027,23 @@
       }
       const zeros=tools.querySelector('.level-zeros'), picker=zeros.querySelector('input');
       const brightness=tools.querySelector('.level-brightness'), slider=brightness.querySelector('input');
+      const bitVisibility=levelGroups ? [zeros,presets].map((section,bit)=>{
+        const button=paletteButton(section,'','',()=>{
+          o.hiddenBits^=1<<bit;
+          saveColors();
+        });
+        button.className='level-bit-visibility';
+        return ()=>{
+          const hidden=hidesBit(bit);
+          const action=hidden ? 'Показать' : 'Скрыть';
+          const label=action+' '+bit;
+          if (button.textContent===label) return;
+          button.textContent=label;
+          button.title=action+(bit ? ' все единицы' : ' все нули')+' на поле, сохранив настройки';
+          button.setAttribute('aria-label',button.title);
+          button.setAttribute('aria-pressed',String(hidden));
+        };
+      }) : [];
       function selectZeros(key) {
         o.zeroPalette=key;
         o.zeroColors={};
@@ -1089,7 +1112,7 @@
           plus.disabled=depth>=limit;
           depthLabel.title='Максимальный разряд для '+name+' сейчас — '+limit;
           plus.title=plus.disabled ? depthLabel.title : 'Увеличить разряд до '+(depth+1)+' из '+limit;
-          const label='Разряд '+depth;
+          const label='Разряд\n'+depth+' из '+limit;
           if (depthLabel.textContent!==label) {
             depthLabel.textContent=label;
             strideLabel.textContent='Шаг '+(2**depth);
@@ -1267,6 +1290,7 @@
       };
       // The controls stay live on the field even when no table rows are requested.
       function syncPalettes() {
+        for (const sync of bitVisibility) sync();
         for (const b of presets.querySelectorAll('[data-palette]'))
           b.setAttribute('aria-pressed',String(b.dataset.palette===o.levelPalette));
         for (const b of zeros.querySelectorAll('[data-zero-palette]'))
@@ -1623,6 +1647,7 @@
       get holdsInput(){return o.mode==='levels' || (o.mode!=='off' && o.clock==='pass');},
       get changesBits(){return o.mode==='bits';},
       get bytes(){return o.mode==='off'?0:o.mode==='levels'||o.clock!=='row'?8:4;},
+      hidesBit,
       hides(f,k) {
         return o.mode==='levels' && f.ink && ((o.hiddenLevels.length>0 && levelWord(f.ink[k])===0) ||
           ((o.ageOnly || !o.steadyOpacity) && hiddenByStep(changed(f,k))));
@@ -1630,7 +1655,7 @@
       ink(f,k) {
         const v=f.ink?.[k];
         if (o.mode==='levels') {
-          if (v===undefined || f.val[k]<0) return 0;
+          if (v===undefined || f.val[k]<0 || hidesBit(f.val[k])) return 0;
           const isNew=changed(f,k);
           if (hiddenByStep(isNew)) return 0;
           const offset=isNew && o.fresh ? 2 : !isNew && o.old ? 4 : 0;

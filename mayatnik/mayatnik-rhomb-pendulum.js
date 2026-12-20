@@ -7372,7 +7372,7 @@
     const shownBit = invertBits && bit >= 0 ? bit ^ 1 : bit;
     let ink = differenceInks[3 * (shownBefore + 1) + shownBit + 1];
     if ((activeWaveBlock || renderingPhaseTiles) && strobeRendering && strobePaint && (ink >>> 24)) ink = (ink ^ 0x00ffffff) >>> 0;
-    output[index] = ink;
+    output[index] = inkLab?.hidesBit(bit) ? 0 : ink;
     if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
   }
 
@@ -7390,7 +7390,7 @@
   function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk, levelInk, holeFocusMask, searchSelection}, live = true) {
     // Visibility and coloring do not change the operands sampled by XR2/XNR2.
     if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
-    if (live && inkLab?.hides(field,row*field.W+col)) {
+    if (inkLab?.hidesBit(bit) || (live && inkLab?.hides(field,row*field.W+col))) {
       putPaintPixel(output,priority,index,0,0);
       return;
     }
@@ -8397,6 +8397,7 @@
     const palette = [screenInk(colorWords[0], false, 0), screenInk(colorWords[1], false, 1)];
     const color = new Uint32Array(1), priority = new Uint8Array(1);
     function ink(row, column, bit, highlight) {
+      if (inkLab?.hidesBit(bit)) return 0;
       if (difference) {
         color[0] = 0;
         paintDifferenceCell(color, 0, row, column, bit, difference);
@@ -8635,6 +8636,7 @@
             const matched = (bit >= 0 || matchedZero) && sequenceSearch?.has(source, atFrame, index, true, factor);
             const selected = matched && sequenceSearch.selected(index, source, factor);
             if (free) tile.freeCells[at] = (matchedZero ? 1 : bit + 1) | (matched ? 4 : 0) | (selected ? 8 : 0);
+            if (inkLab?.hidesBit(bit)) continue;
             if (matched) {
               tile.words[at] = screenInk(sequenceInks[(matchedZero ? 0 : bit) + (selected ? 2 : 0)], true);
             } else if (gray) {
@@ -10048,6 +10050,7 @@
   }
 
   function screenInk(ink, painted, bit = 0) {
+    if (!painted && inkLab?.hidesBit(bit)) return 0;
     if (!strobeRendering) return ink;
     // In the phase view the two base swatches are the only colours on a
     // plain tile. The colour-only switch must still affect that tile.
@@ -10270,7 +10273,7 @@
       displayColumn, row * W + column, paint.displayWidth, W);
     paintCell(pixels, priority, index, row, displayed, column, bit, color, paint);
     if (renderingPhaseSource) return false;
-    if (paint.diagonalShade) {
+    if (paint.diagonalShade && !inkLab?.hidesBit(bit)) {
       const shade = paint.diagonalShade(row, displayed, bit);
       if (shade) putPaintPixel(pixels, priority, index, screenInk(diagonalColors[2 - shade], true), 4);
     }
@@ -11386,6 +11389,10 @@
           pixels[index] = 0;
           if (paintBitTarget?.output === pixels) paintBitTarget.bits[index] = bit;
         }
+        if (inkLab?.hidesBit(bit)) {
+          pixels[index] = 0;
+          continue;
+        }
         if (mixed && bit !== val[cell]) pixels[index] = screenInk(colorWords[bit], false, bit);
         else if (sideInks && !sequenceSearch?.has(field, frame, cell)) {
           const ink = sideInks[bit ^ invert];
@@ -11832,6 +11839,10 @@
         const bit = sample ^ Number(xor && val[referenceCell] === 1);
         const index = py * width + px;
         if (cells) cells[index]=bit+1;
+        if (inkLab?.hidesBit(bit)) {
+          pixels[index]=0;
+          continue;
+        }
         if (difference) {
           const beforeXor = Number(xor && difference.bits[referenceCell] === 1);
           paintDifferenceCell(pixels, index, row, column, bit, difference, beforeXor);
@@ -14056,7 +14067,7 @@
           if (edgeDistance < 0.5 + cornerInset) continue;
         }
         const bit = south ? (east ? se : sw) : (east ? ne : nw);
-        if (bit >= 0) {
+        if (bit >= 0 && !inkLab?.hidesBit(bit)) {
           const shade = shadeAt(r + Number(south), c + Number(east), bit);
           putPaintPixel(output, priority, py * width + px, screenInk(diagonalColors[2 - shade], true), 4);
         }
@@ -14085,7 +14096,7 @@
       const col = sourceColumn(column + origin, W);
       const index = row * W + col;
       const bit = val[index];
-      if (hiddenCheckerBits && hidesCheckerCell(row, col, bit)) return -1;
+      if (inkLab?.hidesBit(bit) || (hiddenCheckerBits && hidesCheckerCell(row, col, bit))) return -1;
       if (bit < 0 || !only) return bit;
       return patternColor(marks, row * displayWidth + displayed, displayed, index, displayWidth, W) >= 0 ? bit : -1;
     }
