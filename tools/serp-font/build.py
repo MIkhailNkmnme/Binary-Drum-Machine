@@ -115,30 +115,36 @@ def build(family, master, height, digit_width):
         pixels[key] = pixels[source]
     cmap = {ord(c): f'uni{ord(c):04X}' for c in pixels}
     outlines = {'.notdef': glyph([7] + [5] * (height - 2) + [7], 3, height)}
-    metrics = {'.notdef': (8 * UNIT, UNIT)}
+    advances = {'.notdef': 8 * UNIT}
     for char, rows in pixels.items():
         width = digit_width if char.isdigit() and char.isascii() else max(1, max(rows).bit_length())
         name = cmap[ord(char)]
         outlines[name] = glyph(rows, width, height)
-        metrics[name] = (2 * (width + 1) * UNIT, getattr(outlines[name], 'xMin', 0))
+        advances[name] = 2 * (width + 1) * UNIT
     font = FontBuilder(16 * UNIT, isTTF=True)
     font.setupGlyphOrder(list(outlines))
     font.setupCharacterMap(cmap)
     font.setupGlyf(outlines)
-    font.setupHorizontalMetrics(metrics)
+    # setupGlyf computes xMin. Keep each glyph's designed left bearing,
+    # including the three-pixel margin of the 12-pixel digit 1.
+    font.setupHorizontalMetrics({
+        name: (advance, getattr(outlines[name], 'xMin', 0))
+        for name, advance in advances.items()
+    })
     # Allow the eighth row of р, у, ф, ц and щ in a 16-pixel line.
     ascent = (14 if height == 7 else 13) * UNIT
     descent = 16 * UNIT - ascent
     font.setupHorizontalHeader(ascent=ascent, descent=-descent)
     slug = family.replace(' ', '')
     font.setupNameTable(dict(familyName=family, styleName='Regular',
-                             uniqueFontIdentifier=slug+'-Regular-1.0',
+                             uniqueFontIdentifier=slug+'-Regular-1.1',
                              fullName=family+' Regular', psName=slug+'-Regular',
-                             version='Version 1.0'))
+                             version='Version 1.1'))
     font.setupOS2(sTypoAscender=ascent, sTypoDescender=-descent,
                   usWinAscent=ascent, usWinDescent=descent,
                   sxHeight=2 * (height - 2) * UNIT, sCapHeight=2 * height * UNIT)
     font.setupPost()
+    font.font['head'].fontRevision = 1.1
     font.font.recalcTimestamp = False
     font.font['head'].created = font.font['head'].modified = 3880137600
     font.save(Path(__file__).resolve().parents[2] / '_fonts' / (slug + '.ttf'))

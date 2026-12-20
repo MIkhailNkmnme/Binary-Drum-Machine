@@ -2,12 +2,12 @@
    the site's original font for icons, editor fields and unavailable glyphs. */
 @font-face {
   font-family:"Zerk Serp";
-  src:url("../_fonts/ZerkSerp.ttf?v=805") format("truetype");
+  src:url("../_fonts/ZerkSerp.ttf?v=809") format("truetype");
   font-display:swap;
 }
 @font-face {
   font-family:"Zerk Serp Mini";
-  src:url("../_fonts/ZerkSerpMini.ttf?v=805") format("truetype");
+  src:url("../_fonts/ZerkSerpMini.ttf?v=809") format("truetype");
   font-display:swap;
 }
 
