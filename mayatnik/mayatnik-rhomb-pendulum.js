@@ -21543,7 +21543,7 @@
     }
 
     // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
-    place(board, waveLabels, phaseTabGrid, waveTabDock, editHistory?.bar, byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
+    place(board, waveLabels, phaseTabGrid, waveTabDock, editHistory?.bar, byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-level-groups"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
@@ -25551,7 +25551,7 @@
         finishStepBeforePainting=pending!==0;
       }
       applyPatternSettings();
-    }, byId("romb-one-levels"), replayLevels, null, bindWindowTab);
+    }, byId("romb-one-levels"), replayLevels, null, bindWindowTab, dockTabPanel);
     mountZeroTrail(byId("romb-simple-ink"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";

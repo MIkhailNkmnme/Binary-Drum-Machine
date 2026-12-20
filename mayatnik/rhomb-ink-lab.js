@@ -507,7 +507,7 @@
       };
     }
 
-    function mount(anchor,change,levels,replayLevels,tableButton,bindWindowTab) {
+    function mount(anchor,change,levels,replayLevels,tableButton,bindWindowTab,dockTabPanel) {
       const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
       const box=el('div',{id:'romb-ink-lab',className:'romb-control-group'});
       box.dataset.rombGroup='pigment';
@@ -612,6 +612,10 @@
         anchor.inert=enabled;
         body.hidden=o.mode==='off' || enabled;
         levels.setAttribute('aria-pressed',String(enabled));
+        if (levelGroups) {
+          levelGroups.hidden=!enabled;
+          if (enabled) syncPalettes();
+        }
         if (!enabled) clearHistory();
         if (!enabled && isOpen()) closeTable();
         preview();
@@ -743,16 +747,16 @@
           #romb-level-table input{width:18px;height:18px}
         }
         #romb-level-table{--edge:#91e7ef;container-type:inline-size;width:min(540px,calc(100vw - 16px))}
-        #romb-level-table button{
+        :is(#romb-level-table,#romb-level-groups) button{
           --tip:12px;--line:1px;isolation:isolate;position:relative;display:block;box-sizing:border-box;
           width:120px;height:24px;flex:none;margin:0;padding:0 var(--tip);overflow:hidden;text-overflow:ellipsis;
           white-space:nowrap;border:0;color:#dfe6f5;background:#465460;font:12px/24px "Zerk Teletype",monospace;
           cursor:pointer;clip-path:polygon(var(--tip) 0,calc(100% - var(--tip)) 0,100% 50%,calc(100% - var(--tip)) 100%,var(--tip) 100%,0 50%)}
-        #romb-level-table button::before{content:"";position:absolute;z-index:-1;inset:var(--line);clip-path:inherit;
+        :is(#romb-level-table,#romb-level-groups) button::before{content:"";position:absolute;z-index:-1;inset:var(--line);clip-path:inherit;
           background:radial-gradient(ellipse at 50% 50%,#10151e 0%,#17202c 42%,#344351 100%)}
-        #romb-level-table button:is(:hover,:focus-visible){background:var(--edge);color:white}
-        #romb-level-table button[aria-pressed=true]{--line:2px;background:var(--edge);color:white}
-        #romb-level-table button:active{--line:2px;background:white}
+        :is(#romb-level-table,#romb-level-groups) button:is(:hover,:focus-visible){background:var(--edge);color:white}
+        :is(#romb-level-table,#romb-level-groups) button[aria-pressed=true]{--line:2px;background:var(--edge);color:white}
+        :is(#romb-level-table,#romb-level-groups) button:active{--line:2px;background:white}
         #romb-level-table :is(.level-close,.level-saved button:last-child){--tip:6px;width:28px;font-size:15px}
         #romb-level-table .level-auto{--tip:4px;width:40px}
         #romb-level-table .level-range{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:2px 0;color:#a7ccda;font-size:12px}
@@ -790,16 +794,16 @@
         #romb-level-table .level-age>button{width:90px;--tip:8px}
         #romb-level-table .level-age [data-rule]{--edge:#ffce81}
         #romb-level-table .level-age button:disabled{opacity:.45;cursor:default}
-        #romb-level-table .level-parity:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
+        :is(#romb-level-table,#romb-level-groups) .level-parity:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
           gap:3px 10px;color:var(--edge);font-size:12px}
-        #romb-level-table .level-parity[data-bit="0"]{--edge:#76cfef}
-        #romb-level-table .level-parity[data-bit="1"]{--edge:#ffcf7d}
-        #romb-level-table .level-parity>button{color:var(--edge)}
-        #romb-level-table .level-parity div{display:flex;align-items:center;gap:2px}
-        #romb-level-table .level-parity div button{--tip:6px;width:32px;font-size:16px}
-        #romb-level-table .level-parity button:disabled{opacity:.42;cursor:default}
-        #romb-level-table .level-parity output{width:10ch;text-align:center}
-        #romb-level-table .level-parity span{color:#a7ccda}
+        :is(#romb-level-table,#romb-level-groups) .level-parity[data-bit="0"]{--edge:#76cfef}
+        :is(#romb-level-table,#romb-level-groups) .level-parity[data-bit="1"]{--edge:#ffcf7d}
+        :is(#romb-level-table,#romb-level-groups) .level-parity>button{color:var(--edge)}
+        :is(#romb-level-table,#romb-level-groups) .level-parity div{display:flex;align-items:center;gap:2px}
+        :is(#romb-level-table,#romb-level-groups) .level-parity div button{--tip:6px;width:32px;font-size:16px}
+        :is(#romb-level-table,#romb-level-groups) .level-parity button:disabled{opacity:.42;cursor:default}
+        :is(#romb-level-table,#romb-level-groups) .level-parity output{width:10ch;text-align:center}
+        :is(#romb-level-table,#romb-level-groups) .level-parity span{color:#a7ccda}
         #romb-level-table .level-visibility{display:grid;grid-template-columns:repeat(4,120px);gap:2px 6px;justify-content:center}
         #romb-level-table .level-age{display:flex;flex-wrap:wrap;gap:2px 4px;justify-content:center}
         @container (max-width:529px) {
@@ -832,7 +836,7 @@
         #romb-level-table .level-swatches{display:flex;gap:2px}
         #romb-level-table .level-swatches input{width:15px;flex:1}
         #romb-level-table .level-swatches input:disabled{opacity:1;cursor:default}
-        #romb-level-table button[style*="--swatches"]::after{content:"";position:absolute;bottom:3px;left:16px;right:16px;
+        :is(#romb-level-table,#romb-level-groups) button[style*="--swatches"]::after{content:"";position:absolute;bottom:3px;left:16px;right:16px;
           height:2px;background:var(--swatches);pointer-events:none}
         #romb-level-table .level-filter input{display:inline-block;font:inherit;margin:0;width:62px;height:24px;background:#081820;border:1px solid #416675;color:#fff;cursor:text;text-align:center}
         @container (max-width:505px) {
@@ -850,7 +854,41 @@
         #romb-level-table .level-on{accent-color:#52e7c9}
         #romb-level-table .level-wait{color:#97dcd9}
         #romb-level-table .level-wait:empty{display:none}
+        #romb-level-groups{position:fixed;z-index:64;display:flex;align-items:flex-start;gap:2px;pointer-events:none;
+          font:12px/1.25 "Zerk Teletype",monospace;color:#d6efff;max-width:100vw}
+        #romb-level-groups[hidden],#romb-level-groups [hidden],
+        .romb-zen:not(.romb-zen-controls) #romb-level-groups{display:none!important}
+        #romb-level-groups .level-branch{display:flex;flex-direction:column;align-items:center;width:124px;
+          pointer-events:auto;--edge:var(--c);user-select:none}
+        #romb-level-groups .level-branch[data-bit="0"]{--c:#76cfef}
+        #romb-level-groups .level-branch[data-bit="1"]{--c:#ffcf7d}
+        #romb-level-groups[data-edge="bottom"]{align-items:flex-end}
+        #romb-level-groups[data-edge="bottom"] .level-branch{flex-direction:column-reverse}
+        #romb-level-groups .zgh-head{font-size:11px;font-weight:400;letter-spacing:0;touch-action:manipulation}
+        #romb-level-groups .zgh-head:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1px var(--c)}
+        #romb-level-groups section{box-sizing:border-box;padding:2px;margin:0;display:grid;grid-template-columns:120px;
+          gap:2px;max-height:calc(100dvh - 118px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
+          background:#0e1116;border-bottom:1px solid var(--c)}
+        #romb-level-groups section::-webkit-scrollbar{display:none}
+        #romb-level-groups section button{font-size:11px;touch-action:manipulation}
+        #romb-level-groups section button:active{--line:3px;background:var(--edge)}
+        #romb-level-groups :is(.level-zero-picker,.level-brightness){display:flex;flex-wrap:wrap;align-items:center;
+          justify-content:space-evenly;min-height:24px;font-size:11px;color:var(--c)}
+        #romb-level-groups .level-zero-color{background:transparent;cursor:pointer;width:52px;height:24px;border:0;padding:0}
+        #romb-level-groups .level-brightness input{order:1;width:106px;height:24px;accent-color:var(--c);margin:0}
+        #romb-level-groups :is(.level-zero-picker,[data-zero-palette=solid],[data-zero-palette=linked]){order:1}
+        #romb-level-groups .level-brightness{order:2}
+        #romb-level-groups .level-parity:not([hidden]){gap:2px;font-size:11px;border-block:1px solid var(--edge);padding:2px 0}
+        #romb-level-groups .level-parity div button{width:28px;font-size:16px}
+        #romb-level-groups .level-parity output{width:60px;font-size:10px;white-space:nowrap}
+        #romb-level-groups .level-parity span{line-height:20px}
+        @media (pointer:coarse) {
+          #romb-level-groups section button{height:32px;line-height:32px}
+          #romb-level-groups .zgh-head{height:32px;clip-path:polygon(12px 0,108px 0,100% 50%,108px 100%,12px 100%,0 50%)}
+          #romb-level-groups .zgh-title{top:4px}
+        }
       `;
+      const levelGroups=levelsOnly ? null : table.querySelector('.level-groups');
       const handle=table.querySelector('.level-head');
       let drag=null, popup=null;
       const isOpen=()=>table.open || !!popup;
@@ -971,12 +1009,15 @@
         zeroButton(key,name,'Палитра для всех нулей').style.setProperty('--swatches',strip);
       }
       const zeroParity=tools.querySelector('.level-parity'), oneParity=zeroParity.cloneNode(true);
-      zeroParity.after(oneParity);
+      if (levelGroups) {
+        zeros.append(zeroParity);
+        presets.append(oneParity);
+      } else zeroParity.after(oneParity);
       function bindParity(panel,bit,paletteKey,enabledKey,depthKey) {
         panel.dataset.bit=bit;
         const name=bit ? 'единиц' : 'нулей';
         const [toggle,minus,plus]=panel.querySelectorAll('button');
-        toggle.textContent=bit+' Влож. чёт.';
+        toggle.textContent=levelGroups ? 'Влож. чёт.' : bit+' Влож. чёт.';
         panel.setAttribute('aria-label','Вложенная чётность '+name);
         for (const button of [toggle,minus,plus])
           button.setAttribute('aria-label',button.getAttribute('aria-label')+' для '+name);
@@ -1168,10 +1209,22 @@
       rememberLevel=(source,number)=>{
         if (isOpen() && o.mode==='levels') remember(number,countLevels([source]));
       };
+      // The controls stay live on the field even when no table rows are requested.
+      function syncPalettes() {
+        for (const b of presets.querySelectorAll('[data-palette]'))
+          b.setAttribute('aria-pressed',String(b.dataset.palette===o.levelPalette));
+        for (const b of zeros.querySelectorAll('[data-zero-palette]'))
+          b.setAttribute('aria-pressed',String(b.dataset.zeroPalette===o.zeroPalette));
+        if (picker.value!==o.zeroColor) picker.value=o.zeroColor;
+        brightness.hidden=o.zeroPalette!=='linked';
+        slider.value=o.zeroBrightness;
+        brightness.querySelector('span').textContent=o.zeroBrightness+'%';
+        return [syncZeroParity(),syncOneParity()];
+      }
       function renderTable() {
-        const depths=[syncZeroParity(),syncOneParity()];
+        const depths=syncPalettes();
         const depthKey=depths.join('/');
-        if (!current) return;
+        if (!current || !isOpen()) return;
         const {kind,number}=current;
         const columns=five ? Math.min(5,number+1) : 1;
         captionOutput.textContent=kind+' '+number;
@@ -1205,14 +1258,6 @@
         const limit=!hidden.length ? -1 : hidden.length===1 && hidden[0][0]===0 ? hidden[0][1] : null;
         for (const b of visibility.children)
           b.setAttribute('aria-pressed',String(Number(b.dataset.hideThrough)===limit));
-        for (const b of presets.querySelectorAll('[data-palette]'))
-          b.setAttribute('aria-pressed',String(b.dataset.palette===o.levelPalette));
-        for (const b of zeros.querySelectorAll('[data-zero-palette]'))
-          b.setAttribute('aria-pressed',String(b.dataset.zeroPalette===o.zeroPalette));
-        if (picker.value!==o.zeroColor) picker.value=o.zeroColor;
-        brightness.hidden=o.zeroPalette!=='linked';
-        slider.value=o.zeroBrightness;
-        brightness.querySelector('span').textContent=o.zeroBrightness+'%';
         const visible=new Set([...Object.keys(o.colors),...Object.keys(o.zeroColors)].map(Number));
         while (frames.cells.length>4+columns) {
           frames.deleteCell(-1); bits.deleteCell(-1); bits.deleteCell(-1);
@@ -1384,9 +1429,73 @@
       }
       table.querySelector('.level-close').onclick=closeTable;
       document.addEventListener('click',e=>{
-        if (table.open && !table.contains(e.target) && !tableButton?.contains(e.target) && !levels.contains(e.target)) table.close();
+        if (table.open && !table.contains(e.target) && !levelGroups?.contains(e.target) &&
+            !tableButton?.contains(e.target) && !levels.contains(e.target)) table.close();
       },true);
       window.addEventListener('pagehide',closeTable);
+      if (levelGroups) {
+        // Move the controls themselves. The popup keeps the shared filters and the counts.
+        levelGroups.id='romb-level-groups';
+        levelGroups.hidden=true;
+        levelGroups.setAttribute('role','group');
+        levelGroups.setAttribute('aria-label','Палитры уровней нулей и единиц');
+        const key=storage+'.groups';
+        let pins=[];
+        try {
+          const savedPins=JSON.parse(localStorage.getItem(key));
+          if (Array.isArray(savedPins)) pins=savedPins.map(value=>value===true);
+        } catch {}
+        const branches=[zeros,presets].map((section,bit)=>{
+          const title=bit ? '1 · Нечёт' : '0 · Чёт';
+          const branch=el('div',{className:'level-branch romb-foldable'});
+          branch.dataset.bit=bit;
+          section.id='romb-level-branch-'+bit;
+          section.querySelector('b').remove();
+          const header=ZerkGroupHeader.create({title,icon:String(bit),dualPins:true,
+            onToggle:()=>setOpen(section.hidden),
+            onPin:()=>{
+              pins[bit]=!pins[bit];
+              setOpen(true);
+              try { localStorage.setItem(key,JSON.stringify(pins)); } catch {}
+            }});
+          header.head.setAttribute('aria-controls',section.id);
+          header.head.setAttribute('aria-label',title+' · палитра и разряд');
+          header.title.dataset.userLabel='';
+          function setOpen(open) {
+            section.hidden=!open;
+            header.sync({open,pinned:!!pins[bit]});
+          }
+          setOpen(!!pins[bit]);
+          levelGroups.append(branch);
+          branch.append(header.head,section);
+          return {bit,setOpen,head:header.head,section};
+        });
+        const pickerLabel=el('label',{className:'level-zero-picker',textContent:'Цвет 0'});
+        pickerLabel.append(picker);
+        zeros.append(pickerLabel);
+        function positionGroups() {
+          if (levelGroups.hidden || !levels.offsetWidth) return;
+          const edge=levels.dataset.tabEdge;
+          levelGroups.dataset.edge=edge;
+          const pos=dockTabPanel(levels,levelGroups.offsetWidth,levelGroups.offsetHeight);
+          levelGroups.style.left=pos.x+'px';
+          levelGroups.style.top=pos.y+'px';
+        }
+        levels.after(levelGroups);
+        new ResizeObserver(positionGroups).observe(levelGroups);
+        document.getElementById('romb-controls').addEventListener('romb-top-tabs-moved',positionGroups);
+        document.addEventListener('pointerdown',e=>{
+          if (levelGroups.hidden || levelGroups.contains(e.target) || levels.contains(e.target) || table.contains(e.target)) return;
+          for (const {bit,setOpen} of branches) if (!pins[bit]) setOpen(false);
+        });
+        levelGroups.addEventListener('keydown',e=>{
+          if (e.key!=='Escape') return;
+          e.stopPropagation();
+          const branch=branches.find(({section,head})=>section.contains(e.target) || head.contains(e.target));
+          branch?.setOpen(false);
+          branch?.head.focus();
+        });
+      }
       anchor.closest('main').append(table);
       const tableTrigger=levelsOnly ? tableButton : levels;
       function syncTableButton() {
@@ -1394,7 +1503,7 @@
         tableTrigger.setAttribute('aria-expanded',String(open));
         if (levelsOnly) tableButton.setAttribute('aria-pressed',String(open));
       }
-      tableTrigger.setAttribute('aria-controls',table.id);
+      tableTrigger.setAttribute('aria-controls',levelGroups ? table.id+' '+levelGroups.id : table.id);
       tableTrigger.setAttribute('aria-haspopup','dialog');
       syncTableButton();
       function enableLevels() {
@@ -1425,7 +1534,7 @@
         });
         tableButton.onclick=()=>{ cancelTabClick(); toggleTable(); };
       } else {
-        levels.setAttribute('aria-description','Нажатие переключает окраску. Двойной щелчок или удержание пальцем открывает таблицу уровней.');
+        levels.setAttribute('aria-description','Нажатие переключает окраску и группы 0 · Чёт и 1 · Нечёт. Двойной щелчок или удержание пальцем открывает таблицу уровней.');
         bindWindowTab(levels,{
           defer:()=>o.mode==='levels',
           single,
