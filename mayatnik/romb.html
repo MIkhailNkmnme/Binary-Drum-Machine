@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=759"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=760"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1774,19 +1774,16 @@
     }
     #romb-phase-tabs:has(> #romb-workspace) {
       width:113px; grid-template-columns:repeat(4,23px) 21px;
-      grid-template-rows:0 repeat(4,23px) auto;
+      grid-template-rows:0 repeat(4,23px);
     }
     #romb-phase-tabs > #romb-workspace {display:contents}
     #romb-phase-tabs #romb-main-groups {
       grid-area:2/4/4/6; pointer-events:auto; touch-action:manipulation; font-size:17px;
     }
-    #romb-phase-tabs #romb-workspace-name {
-      grid-area:6/1/7/-1; margin:0; width:100%; height:auto; padding:3px 0;
-      pointer-events:none; line-height:12px;
-    }
+    #romb-phase-tabs #romb-workspace-name { display:none; }
     @media (max-width:520px) {
       #rhomb-pendulum.romb-draft-mobile:not(.romb-zen):has(#romb-phase-tabs:not([hidden])[data-tab-edge="top"])
-        .romb-draft-controls[data-romb-draft-flow] > #romb-controls { margin-top:150px; }
+        .romb-draft-controls[data-romb-draft-flow] > #romb-controls { margin-top:96px; }
     }
     #romb-phase-tabs[hidden],
     #rhomb-pendulum.romb-zen:not(.romb-zen-controls) :is(#romb-phase-tabs, #romb-free-phases .phase-desk) {display:none}
