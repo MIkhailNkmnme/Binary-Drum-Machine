@@ -188,7 +188,7 @@
       if (blocks.length) {
         const state = captureReadyState();
         if (Object.keys(changes).some(key => state[key] !== changes[key])) {
-          restore({...state, ...changes}, false, blocks.map(block => block.run));
+          manual(()=>restore({...state, ...changes}, false, blocks.map(block => block.run)));
         }
       } else {
         rememberPreferences(changes);
@@ -276,9 +276,9 @@
           toggle.title = `Управлять кадром Маятника блока ${index + 1} через общий плеер. Нажмите повторно, чтобы вернуться к проходам Аниматрицы.`;
           for (const button of [toggle, back, next]) button.setAttribute('aria-label', button.title);
           toggle.addEventListener('click', () => selectTransport(controlSource === index ? null : index));
-          back.addEventListener('click', () => changeSource(index, positions[index].frame - 1));
-          next.addEventListener('click', () => changeSource(index, positions[index].frame + 1));
-          input.addEventListener('change', () => { changeSource(index, input.valueAsNumber); render(); });
+          back.addEventListener('click', () => manual(()=>changeSource(index, positions[index].frame - 1)));
+          next.addEventListener('click', () => manual(()=>changeSource(index, positions[index].frame + 1)));
+          input.addEventListener('change', () => { manual(()=>changeSource(index, input.valueAsNumber)); render(); });
           sourceRows.push(row);
           (index ? extras : rows).append(row);
         }
@@ -318,6 +318,35 @@
       if (active) host.transportLabel(controlSource === null ? 'Проход Аниматрицы' : `Кадр Маятника блока ${controlSource + 1}`);
     }
     function preparingRows() { return rowDraft !== null && rowDraft.row < rowDraft.target; }
+    // Save the completed position of a user request, never intermediate work buffers.
+    let beforeEdit=null;
+    function editPosition() {
+      return {state:captureReadyState(),row:rowDraft?.row || 0};
+    }
+    function manual(action) {
+      if (host.record && blocks.length && !beforeEdit) beforeEdit=editPosition();
+      action();
+      finishEdit();
+    }
+    function finishEdit() {
+      if (!beforeEdit || busyNow()) return;
+      const before=beforeEdit,after=editPosition();
+      beforeEdit=null;
+      if (!error && after.state && JSON.stringify(before)!==JSON.stringify(after))
+        host.record({before,after,apply:restoreEdit});
+    }
+    function restoreEdit({state,row}) {
+      const now=captureReadyState();
+      if (!now || busyNow()) return false;
+      if (JSON.stringify({...now,pass:state.pass,controlSource:state.controlSource})!==JSON.stringify(state))
+        return restore({...state,editRow:row})===true;
+      controlSource=null;
+      seek(state.pass,row);
+      controlSource=state.controlSource;
+      if (!operation && !queuedRequest && row) startRowDraft(rowCount(),row);
+      render();host.refresh();
+      return !error;
+    }
     function busyNow() { return suspended || exportLocked || !!build || !!operation || !!queuedRequest || preparingRows(); }
 
     function clearRowDraft() {
@@ -715,7 +744,9 @@
             sweepDirection = build.state.direction; wrapRows = build.state.wrapRows;
             controlSource = Number.isSafeInteger(build.state.controlSource) && build.state.controlSource >= 0 &&
               build.state.controlSource < positions.length ? build.state.controlSource : null;
+            const editRow=build.state.editRow;
             build = null; nextAt = now + delay;
+            if (editRow) startRowDraft(rowCount(),editRow);
             rememberPreferences({count:positions.length, starts:positions.map(item => item.frame), direction:sweepDirection, wrapRows});
             changed = true;
             revision++;
@@ -749,9 +780,10 @@
               revision++; changed = true;
               operation = null; nextAt = now + delay;
               if (rewindToRow) {
+                const row=rewindToRow;
                 rewindToRow = false;
                 const count = rowCount();
-                if (count > 1) startRowDraft(count, count - 1);
+                if (count > 1) startRowDraft(count, row===true ? count-1 : Math.min(count-1,row));
               }
               if (pass === host.limit && !adjacentPair?.auto) running = false;
             }
@@ -767,11 +799,13 @@
           }
         }
       }
+      finishEdit();
       render();
       return changed;
     }
     function close(restoreFocus = false) {
       if (exportLocked) return;
+      beforeEdit=null;
       if (!blocks.length && !build && !error) return;
       running = false; build = operation = null; suspended = false;
       queuedRequest = null;
@@ -927,7 +961,7 @@
       }
       state.sources.length = count;
       if (state.controlSource >= count) state.controlSource = null;
-      restore(state);
+      manual(()=>restore(state));
     });
     for (const button of directionButtons) {
       button.addEventListener('click', () => changeFlow({direction:button.dataset.rombWaveDirection}));
@@ -968,7 +1002,8 @@
       get moving() { return !exportLocked && (running || busyNow()); },
       get suspended() { return suspended; },
       captureState, captureStartState, captureReadyState, captureReadySnapshot, restoreReadySnapshot, releaseReadySnapshot, setFreePositions, suspend, restore, seek, togglePlayback, advance, close, rebuild, adjacent, pause,
-      playbackState, lockExport, restorePlayback, createExportRun, discardPassHistory, canStepRow, stepRow
+      manualSeek:at=>manual(()=>seek(at)), manualAdjacent:distance=>manual(()=>adjacent(false,distance)),
+      playbackState, lockExport, restorePlayback, createExportRun, discardPassHistory, canStepRow, stepRow:direction=>manual(()=>stepRow(direction))
     };
   }
 })();

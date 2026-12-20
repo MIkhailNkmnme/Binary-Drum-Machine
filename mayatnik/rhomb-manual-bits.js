@@ -36,8 +36,8 @@ window.RhombManualBits=(()=>{
         const digits=input.value.replace(/[^01]/g,"").slice(0,8);
         if (digits!==input.value) input.value=digits;
         const rows=read();
-        try { localStorage.setItem(key,JSON.stringify(rows)); } catch {}
         edit(rows);
+        remember(rows);
       });
       input.addEventListener("blur",()=>{input.value=input.value.padEnd(8,"0");});
       input.addEventListener("keydown",e=>{
@@ -52,7 +52,16 @@ window.RhombManualBits=(()=>{
       return input;
     });
     const read=()=>inputs.map(input=>input.value.padEnd(8,"0"));
-    const restore=rows=>inputs.forEach((input,i)=>{input.value=rows[i];});
+    let previous;
+    function remember(rows) {
+      previous=rows;
+      try { localStorage.setItem(key,JSON.stringify(rows)); } catch {}
+    }
+    function restore(rows,persist=false) {
+      inputs.forEach((input,i)=>{input.value=rows[i];});
+      previous=rows;
+      if (persist) remember(rows);
+    }
     let saved;
     try { saved=JSON.parse(localStorage.getItem(key)); } catch {}
     restore(valid(saved)?saved:["00000011","11000000","00110000","00001100"]);
@@ -69,7 +78,7 @@ window.RhombManualBits=(()=>{
     once.onclick=()=>step(read());
     group.append(bar);
     pad.append(group);
-    return {restore,sync(loop,frame){
+    return {restore,capture:()=>previous,sync(loop,frame){
       const active=!!loop?.bits;
       cycle.setAttribute("aria-pressed",String(active));
       const next=active?column(loop,frame):0;

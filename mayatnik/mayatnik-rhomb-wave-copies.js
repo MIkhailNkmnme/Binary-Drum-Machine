@@ -1,6 +1,6 @@
 // Independent, full-resolution snapshots of the Animatrix. The generator never reads these layers.
 window.MayatnikWaveCopies = {
-  mount({board, canvas, create, capture, redraw}) {
+  mount({board, canvas, create, capture, redraw, record}) {
     const layers = [];
     let revision;
     let index = -1, camera = null, drag = null, blockClick = false;
@@ -14,6 +14,33 @@ window.MayatnikWaveCopies = {
     panel.append(readout);
     board.append(panel);
     const buttons = {};
+    // Rasters and matrices are immutable. A spread group must keep its identity
+    // across four layers without sharing a mutable original with another edit.
+    function copyLayers(items) {
+      const groups=new Map();
+      return items.map(c=>{
+        if (!c.group) return {...c};
+        if (!groups.has(c.group)) groups.set(c.group,{original:{...c.group.original}});
+        return {...c,group:groups.get(c.group)};
+      });
+    }
+    function snapshot() {
+      return record && {items:copyLayers(layers),index};
+    }
+    function restoreCopies(saved) {
+      closeMatches();stopGaps();
+      drag=null;
+      layers.splice(0,layers.length,...copyLayers(saved.items));
+      index=saved.index;
+      update();
+    }
+    function saveEdit(before) {
+      if (!before) return;
+      const after=snapshot();
+      if (before.items.length===layers.length && before.items.every((c,i)=>
+        ["image","x","y","alpha","hidden","logic","matrix"].every(key=>c[key]===layers[i][key]))) return;
+      record({before,after,apply:restoreCopies,images:[...before.items,...after.items].map(c=>c.image)});
+    }
     function button(id,text,title,action) {
       const b = document.createElement("button");
       b.type = "button";
@@ -26,7 +53,7 @@ window.MayatnikWaveCopies = {
       label.dataset.userLabel = "";
       label.textContent = text;
       b.append(label);
-      b.addEventListener("click",()=>{action();update();});
+      b.addEventListener("click",()=>{const before=snapshot();action();saveEdit(before);update();});
       panel.append(b);
       buttons[id]=b;
     }
@@ -40,7 +67,7 @@ window.MayatnikWaveCopies = {
     }
     function remove() {
       const [c]=layers.splice(index,1);
-      if(c && !layers.some(layer=>layer.image===c.image))c.image.width=c.image.height=0;
+      if(!record && c && !layers.some(layer=>layer.image===c.image))c.image.width=c.image.height=0;
       index=Math.min(index,layers.length-1);
       drag=null;
     }
@@ -84,7 +111,7 @@ window.MayatnikWaveCopies = {
         window.alert(error.message);
       }
     }
-    create.addEventListener("click",()=>add());
+    create.addEventListener("click",()=>{const before=snapshot();add();saveEdit(before);});
     button("prev","‹","Предыдущая копия",()=>index=(index+layers.length-1)%layers.length);
     button("next","›","Следующая копия",()=>index=(index+1)%layers.length);
     button("alpha","50%","Полупрозрачная копия или полная яркость",()=>{
@@ -252,8 +279,10 @@ window.MayatnikWaveCopies = {
               gapOverlay={image,left,top};
             }
             if(move) {
+              const before=snapshot();
               gapUndo={layer:selected,matrix:selected.matrix,before:{x:selected.x,y:selected.y}};
               selected.x+=move.dx;selected.y+=move.dy;
+              saveEdit(before);
               gapKey=gapPosition();
               text+="\nБыло "+data.before+" → "+move.remaining+" в прежней области";
               update();
@@ -316,7 +345,9 @@ window.MayatnikWaveCopies = {
         b.append(label,detail);
         b.title="Нули "+zeros+" · единицы "+ones+" · различия "+different+" · сдвинуть выбранную копию";
         b.onclick=()=>{
+          const before=snapshot();
           Object.assign(match.layer,{x,y});
+          saveEdit(before);
           update();
         };
         choices.append(b);
@@ -497,7 +528,7 @@ window.MayatnikWaveCopies = {
         const i=(index-k+layers.length)%layers.length,c=layers[i],r=box(c);
         if(c.hidden||x<r.left||y<r.top||x>=r.left+r.width||y>=r.top+r.height)continue;
         index=i;
-        drag={id:event.pointerId,c,px,py,x:c.x,y:c.y,scale:camera.scale};
+        drag={id:event.pointerId,c,px,py,x:c.x,y:c.y,scale:camera.scale,before:snapshot()};
         blockClick=true;
         event.preventDefault();event.stopImmediatePropagation();
         canvas.setPointerCapture(event.pointerId);
@@ -515,6 +546,7 @@ window.MayatnikWaveCopies = {
     },true);
     for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,event=>{
       if(event.pointerId!==drag?.id)return;
+      saveEdit(drag.before);
       drag=null;
       event.stopImmediatePropagation();
     },true);
@@ -529,7 +561,9 @@ window.MayatnikWaveCopies = {
       if(panel.hidden||event.altKey||event.ctrlKey||event.metaKey)return;
       const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
       if(!d)return;
-      event.preventDefault();event.stopImmediatePropagation();move(...d);update();
+      event.preventDefault();event.stopImmediatePropagation();
+      const before=snapshot();
+      move(...d);saveEdit(before);update();
     }
     let grip;
     readout.onpointerdown=e=>{

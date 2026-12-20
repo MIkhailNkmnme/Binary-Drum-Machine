@@ -1240,6 +1240,12 @@
     const next = diamond(layout,"↷","Повторить изменение раскладки",() => travel(redo,undo));
     const stack = diamond(layout,"▣",sides ? "Отцепить и совместить все ромбы с выбранным" : "Отцепить и совместить все фазы с выбранной",() => arrange(true));
     const actions = {grid,back,next,stack,snap:snapButton,links:linkButton};
+    const historyButtons={undo:back,redo:next};
+    back.disabled=next.disabled=true;
+    if (options.globalHistory) {
+      back.hidden=next.hidden=true;
+      layout.classList.add("romb-layout-pair");
+    }
     const fieldFit=!sides && multiple && menu && options.setBlend && window.RhombPhaseFit?.();
     const overlayAnchor=fieldFit && menu.querySelector("#romb-phases-fit");
     const phaseOverlay=overlayAnchor ? window.RhombPhaseOverlay?.(overlayAnchor,schedule) : null;
@@ -1366,7 +1372,7 @@
       if (box.right<=left || box.left>=right || box.bottom<=top || box.top>=bottom) return;
       const cx=(box.left+box.right)/2, cy=(box.top+box.bottom)/2;
       const panels=[...document.querySelectorAll(
-        '#romb-controls > [data-romb-group], [data-romb-phase-menu], .romb-top-tab, #romb-phase-tabs, #romb-hub-brand-anchor, #romb-hub-brand-left, #romb-hub-brand-right, #romb-zoom-in, #romb-zoom-out, #romb-zen'
+        '#romb-controls > [data-romb-group], [data-romb-phase-menu], .romb-top-tab, #romb-phase-tabs, #romb-global-history, #romb-hub-brand-anchor, #romb-hub-brand-left, #romb-hub-brand-right, #romb-zoom-in, #romb-zoom-out, #romb-zen'
       )].map(el=>el.getBoundingClientRect()).filter(r=>r.width && r.height);
       const {width,height}=raster.image, sx=width/area.width, sy=height/area.height;
       function free(l,t,r,b) {
@@ -3470,6 +3476,7 @@
     }
 
     return {
+      historyButtons,
       paint(value) {
         const cellSize = value.cellSize ?? 1;
         if (value.draw ? !Number.isFinite(cellSize) || cellSize <= 0 : !Number.isSafeInteger(cellSize) || cellSize < 1) {
@@ -3581,6 +3588,7 @@
           }
         }
         undo.length = redo.length = 0;
+        back.disabled=next.disabled=true;
         load(valid ? value : null);
         muted.fill(0);
         const mask = (!multiple || value?.length===4) && Number.isInteger(savedLinks) && savedLinks >= 0 && savedLinks < 128 ? savedLinks : 0;

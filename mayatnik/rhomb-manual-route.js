@@ -27,7 +27,7 @@ window.RhombManualRoute=(()=>{
     }
     return 0;
   }
-  function mount({pad,hint,arrows,read,redraw,showGuides}) {
+  function mount({pad,hint,arrows,read,redraw,showGuides,beforeChange}) {
     let origin=null;
     const toggle=document.createElement("button");
     toggle.id="romb-manual-precise";toggle.type="button";toggle.className="gz-hx";
@@ -103,6 +103,7 @@ window.RhombManualRoute=(()=>{
     toggle.onclick=()=>{
       const p=read();
       if (!p) return;
+      beforeChange?.();
       if (!origin) showGuides();
       restore(origin?null:{x:p.anchor?.x??p.x,y:p.anchor?.y??0});
       redraw();

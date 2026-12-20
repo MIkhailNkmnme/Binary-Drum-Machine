@@ -1420,7 +1420,7 @@
       });
     }
     const render=makeRenderer();
-    return {restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,showProject,leave,
+    return {historyButtons:buttons,restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,showProject,leave,
       get projectId(){return projectId;}, get editing(){return active && !readOnly && !projectId;},
       get motionPeriod(){return commonPeriod;},
       get inset() {

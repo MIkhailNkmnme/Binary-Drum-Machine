@@ -207,7 +207,7 @@
   const phaseOptions = [];
   let phaseMenuGroups = [], phaseMove, phaseExportOpen=false;
   const phaseCounts=new Map();
-  let phaseTabGrid, phaseHistory, waveTab, waveTabDock;
+  let phaseTabGrid, phaseHistory, waveTab, waveTabDock, editHistory;
   let phaseTree=draftTwo, treeLevels=15, treeToggle, treeOriginal, treeControls;
   let phaseEditing=false, phaseFitButton, phaseDefault=false;
   let waveLevels=15, waveEditorActive=false, parkedPhases=null;
@@ -632,6 +632,7 @@
   }
   function selectManualTip(tip) {
     if (!canSteer() || manualSegment || options.triangleOnly || options.salutSeed) return;
+    editHistory?.startPath();
     const scene=capturePathScene(true);
     if (!scene.manual) return;
     // От первого прохода переигрываем те же ходы, включая паузы и штампы.
@@ -663,6 +664,7 @@
     manualGroup.index=index;
     const item=selectedTrack();
     if (!dx && !dy && h===item.h) {syncTransport();redraw();return;}
+    editHistory?.startPath();
     const limit=MayatnikEdgeFlow.MAX_FRAME;
     item.x=clamp(item.x+dx,-limit,limit);
     item.y=clamp(item.y+dy,-limit,limit);
@@ -679,6 +681,7 @@
     if (!canSteer() || manualSegment) return;
     if (action==="shared" && !!manualGroup?.shared===value) return;
     if (action==="select" && manualGroup?.index===value) return;
+    if (action!=="select") editHistory?.startPath();
     stop();cancelStroke();
     groupRecording=false;
     if (!manualGroup) {
@@ -829,6 +832,7 @@
   }
   let handLoop=null, loopButton, manualPlay, bitPad;
   function setBitLoop(bits) {
+    editHistory?.startPath();
     stop();
     cancelStroke();
     // Keep the played prefix. Replacing a pattern starts a new column 1
@@ -987,6 +991,7 @@
     if (!steering || !canSteer() || manualSegment) return;
     const count=bitStep ? 1 : manualRoute.count(dx,dy);
     if (!count || count>maxFrame-frame) return;
+    editHistory?.startPath();
     guideStrip=null;
     if (groupActive()) {steerGroup(dx,dy,count);return;}
     if (!bitStep && handLoop?.bits) setBitLoop(null);
@@ -1011,6 +1016,7 @@
     syncTransport();syncEdgeButtons();announcePosition();redraw();
   }
   function clearTurns() {
+    editHistory?.startPath();
     if (groupActive()) {editTracks("clear");return;}
     manualRoute?.restore(null);
     handLoop=null;
@@ -1288,6 +1294,7 @@
     const name=document.createElement("span");
     name.className="gz-nm";name.textContent="Целиком";wholeButton.append(name);
     wholeButton.onclick=()=>{
+      editHistory?.startPath();
       stop();wholeSource=!wholeSource;
       syncSteering();
     };
@@ -1300,7 +1307,7 @@
       '<button id="romb-manual-play" type="button" class="gz-half gz-h1"><span class="gz-nm" data-user-label>Плей</span></button>';
     [loopButton,manualPlay]=loopControls.children;
     loopButton.title="Записать ходы. Повторное нажатие завершает запись. Плей запускает повтор по кругу.";
-    loopButton.onclick=()=>toggleHandRecording();
+    loopButton.onclick=()=>{editHistory?.startPath();toggleHandRecording();};
     manualPlay.onclick=togglePlay;
     pad.append(steeringPosition);
     bitPad=window.RhombManualBits.mount(pad,{
@@ -1336,9 +1343,10 @@
     const guideName=document.createElement("span");
     guideName.className="gz-nm";guideName.dataset.userLabel="";
     guideName.textContent="△ Границы";guideButton.append(guideName);
-    guideButton.onclick=()=>{triangleGuides=!triangleGuides;guideStrip=guidePast=null;syncSteering();redraw();};
+    guideButton.onclick=()=>{editHistory?.startPath();triangleGuides=!triangleGuides;guideStrip=guidePast=null;syncSteering();redraw();};
     pad.insertBefore(guideButton,hint);
     manualRoute=window.RhombManualRoute.mount({pad,hint,arrows:moveButtons,redraw,
+      beforeChange:()=>editHistory?.startPath(),
       showGuides:()=>{triangleGuides=true;guideButton.setAttribute("aria-pressed","true");},
       read:()=>{
         const p=filmPosition();
@@ -1597,7 +1605,7 @@
   function switchBuilderScene(enter,mode) {
     const key = storageKey + "_before_builder";
     if (enter === null) {
-      beforeBuilder = captureShareScene();
+      beforeBuilder = capturePathScene(true);
       try { sessionStorage.setItem(key,JSON.stringify(beforeBuilder)); } catch {}
       return;
     }
@@ -3517,6 +3525,7 @@
   }
 
   function syncEdgeButtons() {
+    editHistory?.sync();
     builder?.sync();
     syncRhombCopyButton();
     syncPhaseOrder();
@@ -5842,6 +5851,7 @@
     const position=stepPosition()+(period ? cycle.lap*period : 0);
     const target=clamp(position+direction*(handLoop?.bits ? 1 : stepCount()),0,maxFrame);
     const lap=period ? Math.max(0,Math.floor((target-cycle.start)/period)) : 0;
+    editHistory?.move(target-period*lap,lap);
     seek(target-period*lap,lap);
     finishStepBeforePainting = pending !== 0;
     syncFrameSlider();
@@ -5849,7 +5859,7 @@
 
   function stepForward() {
     if(reliefRows)return moveRelief(reliefRows.at+1);
-    if (fieldWave?.values) return fieldWave.seek(Math.min(maxFrame, (fieldWave.target ?? fieldWave.transportFrame) + stepCount()));
+    if (fieldWave?.values) return fieldWave.manualSeek(Math.min(maxFrame, (fieldWave.target ?? fieldWave.transportFrame) + stepCount()));
     if (deferStepForSearch(stepForward)) return;
     if (draftTwo && mainTab && (handLoop?.bits || !frameSequenceActive())) return stepBy(1);
     if (frameSequenceActive()) {
@@ -5876,7 +5886,7 @@
 
   function stepBack() {
     if(reliefRows)return moveRelief(reliefRows.at-1);
-    if (fieldWave?.values) return fieldWave.seek(Math.max(0, (fieldWave.target ?? fieldWave.transportFrame) - stepCount()));
+    if (fieldWave?.values) return fieldWave.manualSeek(Math.max(0, (fieldWave.target ?? fieldWave.transportFrame) - stepCount()));
     if (deferStepForSearch(stepBack)) return;
     if (draftTwo && mainTab && (handLoop?.bits || !frameSequenceActive())) return stepBy(-1);
     const cycling = frameSequenceActive();
@@ -6795,6 +6805,7 @@
   }
 
   function updateZoomReadout(scale) {
+    editHistory?.sync();
     if (separateHalfPhases) syncReducedZoomButton();
     const factor = multiplePhaseView() ? phaseViewFactor(!!fieldWave?.values) : 0;
     if (factor && draftTwo && fieldBoard.hasAttribute("data-phase-field") && phasePreviews) {
@@ -9332,8 +9343,10 @@
     const mask=tree ? (wave ? waveLevels : visibleTreeLevels()) : 0;
     if (treeControls) {
       treeControls.hidden=wave && !tree;
-      treeToggle.setAttribute("aria-pressed",String(wave ? mask===15 : tree));
-      treeToggle.title=wave ? "Все уровни · повторно только основное построение" : "Оригинал и три уровня вместе · повторно один уровень";
+      if (treeToggle) {
+        treeToggle.setAttribute("aria-pressed",String(wave ? mask===15 : tree));
+        treeToggle.title=wave ? "Все уровни · повторно только основное построение" : "Оригинал и три уровня вместе · повторно один уровень";
+      }
       treeOriginal.setAttribute("aria-pressed",String(!!(mask&1)));
       treeOriginal.disabled=mask===1 || (wave && !tree);
       for (const b of treeControls.querySelectorAll("[data-phase-turn]")) b.disabled=halfPhaseLayout!=="free" || !phaseEditing;
@@ -16792,10 +16805,22 @@
       const side=sideEdge(edge), length=side?innerHeight:width;
       const pad=side?Math.min(40,length/6):0;
       const end=length-pad-(compact && edge==="top"?52:0);
-      const limit=Math.max(1,Math.floor((end-pad+3)/tabs.length)-3);
+      const gap=edge==="top" ? editHistory?.bar.offsetWidth || 0 : 0;
+      const leftEnd=(length-gap)/2-3, rightStart=length-leftEnd;
+      const start=gap && !compact ? Math.min(203,Math.floor(width*.22)) : pad;
+      let limit=Math.floor((end-pad+3)/tabs.length)-3;
+      if (gap) {
+        // Leave room for the centred controls even if tabs have been moved by hand.
+        limit=1;
+        for (let n=0;n<=tabs.length;n++) {
+          const a=n ? (leftEnd-start+3)/n : Infinity;
+          const b=n<tabs.length ? (end-rightStart+3)/(tabs.length-n) : Infinity;
+          limit=Math.max(limit,Math.floor(Math.min(a,b))-3);
+        }
+      }
       for(const {button} of tabs){
         button.dataset.tabEdge=edge;
-        button.style.setProperty("--tab-limit",limit+"px");
+        button.style.setProperty("--tab-limit",Math.max(1,limit)+"px");
       }
       const pitch=(side?tabs[0].button.offsetHeight:tabs[0].button.offsetWidth)+3;
       const rowWidth=pitch*topTabOrder.length-3, phaseOffset=topTabOrder.indexOf("phase")*pitch;
@@ -16806,17 +16831,23 @@
         t.left=t.position===null ? phaseLeft+offset : Math.round(t.position*(length-t.width));
       }
       tabs.sort((a,b)=>a.left-b.left);
-      let cursor=edge==="top" && compact ? clamp(end-rowWidth,0,203) : pad;
-      for(const t of tabs){t.left=Math.max(cursor,t.left);cursor=t.left+t.width+3}
-      cursor=end;
-      for(const t of tabs.reverse()){
-        t.left=Math.min(cursor-t.width,t.left);
+      function pack(list,lo,hi) {
+        for(const t of list){t.left=Math.max(lo,t.left);lo=t.left+t.width+3}
+        for(const t of list.reverse()){t.left=Math.min(hi-t.width,t.left);hi=t.left-3}
+      }
+      if (gap) {
+        const desired=tabs.filter(t=>t.left+t.width/2<width/2).length;
+        const split=clamp(desired,Math.max(0,tabs.length-Math.floor((end-rightStart+3)/pitch)),
+          Math.min(tabs.length,Math.floor((leftEnd-start+3)/pitch)));
+        pack(tabs.slice(0,split),start,leftEnd);
+        pack(tabs.slice(split),rightStart,end);
+      } else pack(tabs,edge==="top" && compact ? clamp(end-rowWidth,0,203) : pad,end);
+      for(const t of tabs){
         t.button.style.setProperty("--tab-at",t.left+"px");
         const atZoom=edge==="right" && zoomBox?.width && zoomBox.top<t.left+t.width && zoomBox.bottom>t.left;
         const atPlayer=edge==="bottom" && Math.abs(t.left+t.width/2-width/2)<390+t.width/2;
         const inset=atZoom?Math.max(0,width-zoomBox.left+4):atPlayer?35:0;
         t.button.style.setProperty("--tab-inset",inset+"px");
-        cursor=t.left-3;
       }
     }
     if (waveTabDock && !waveTabDock.hidden) {
@@ -17057,7 +17088,7 @@
       const columns=new Set([preferred,box.left,last]);
       const occupied=[];
       for(const node of root.querySelectorAll(
-        "[data-romb-group],.romb-top-tab,#romb-phase-tabs,#romb-wave-tabs,#romb-hub-brand-anchor,#romb-hub-brand-left,#romb-hub-brand-right"
+        "[data-romb-group],.romb-top-tab,#romb-phase-tabs,#romb-wave-tabs,#romb-global-history,#romb-hub-brand-anchor,#romb-hub-brand-left,#romb-hub-brand-right"
       )){
         if(group.contains(node) || node.contains(group))continue;
         const r=node.getBoundingClientRect();
@@ -17153,6 +17184,127 @@
     group.addEventListener("keydown",escape);
   }
 
+  function mountEditHistory() {
+    const bar=document.createElement("div");
+    bar.id="romb-global-history";
+    bar.setAttribute("role","group");
+    bar.setAttribute("aria-label","История текущего режима");
+    bar.innerHTML='<svg viewBox="0 0 72 36" aria-hidden="true"><path d="M1 0H71L36 35Z"/></svg>';
+    const diamond=window.MayatnikRhombFreePhases.diamond;
+    const undo=diamond(bar,"↶","Отменить",()=>travel("undo"));
+    const redo=diamond(bar,"↷","Повторить",()=>travel("redo"));
+    root.append(bar);
+    const fieldEdits={undo:[],redo:[]}, waveEdits={undo:[],redo:[]};
+    let observed, restoring=false, beforePath;
+    function current() {
+      if (multiplePhaseView()) return freeHalfPhases?.historyButtons;
+      if (fieldWave?.values) return waveEdits;
+      if (constructorSideView()) return sideEditor.historyButtons;
+      if (builder?.active) return builder.editing ? builder.historyButtons : null;
+      return fieldEdits;
+    }
+    const changes=new MutationObserver(sync);
+    function sync() {
+      const target=current();
+      const local=target===fieldEdits || target===waveEdits;
+      if (target!==observed) {
+        changes.disconnect();
+        if (target && !local) for (const key of ["undo","redo"])
+          changes.observe(target[key],{attributes:true,attributeFilter:["disabled"]});
+        observed=target;
+      }
+      const locked=restoring || recording || liveRecorder?.active || fieldResize ||
+        (target===waveEdits && fieldWave.busy) || (target===fieldEdits && (manualSegment || seekTarget!==null));
+      const noUndo=!!locked || !target || (local ? !target.undo.length : target.undo.disabled);
+      const noRedo=!!locked || !target || (local ? !target.redo.length : target.redo.disabled);
+      if (undo.disabled!==noUndo) undo.disabled=noUndo;
+      if (redo.disabled!==noRedo) redo.disabled=noRedo;
+    }
+    function travel(key) {
+      sync();
+      if ((key==="undo"?undo:redo).disabled) return;
+      const target=current();
+      if (target!==fieldEdits && target!==waveEdits) {
+        target[key].click();
+        sync();
+        return;
+      }
+      const entry=target[key].at(-1);
+      restoring=true;
+      try {
+        if (target===waveEdits) fieldWave.pause();
+        else {cancelStroke();stop();}
+        if (entry.apply(key==="undo"?entry.before:entry.after)!==false) {
+          target[key].pop();
+          target[key==="undo"?"redo":"undo"].push(entry);
+        }
+      } finally {restoring=false;sync();}
+    }
+    function record(target,entry) {
+      if (restoring || target!==current()) return;
+      target.redo.length=0;
+      const list=target.undo;
+      list.push(entry);
+      // Shared snapshots hold one canvas per captured image, even after duplication.
+      const images=new Set();
+      let pixels=0, turns=0;
+      for (let i=list.length-1;i>=0;i--) {
+        turns+=list[i].turns || 0;
+        for (const image of list[i].images || []) if (!images.has(image)) {
+          images.add(image);
+          pixels+=image.width*image.height;
+        }
+        if (list.length-i>80 || pixels>32*1024*1024 || turns>2*maxFrame) {
+          list.splice(0,i+1);break;
+        }
+      }
+      sync();
+    }
+    function position() {return {frame:seekTarget ?? frame,lap:cycle?.lap ?? 0};}
+    function move(target,lap=cycle && target>=cycle.start ? cycle.lap : 0) {
+      const before=position();
+      if (!beforePath && (before.frame!==target || before.lap!==lap))
+        record(fieldEdits,{before,after:{frame:target,lap},apply:p=>seek(p.frame,p.lap)});
+    }
+    function path() {
+      // Turn tuples are immutable. The group and the loop are edited in place.
+      return {...position(),turns:manualTurns.slice(),state:JSON.stringify({
+        whole:wholeSource,tip:manualTip,start:manualStart,guides:triangleGuides,
+        loop:handLoop,group:manualGroup,groupRecording,origin:manualRoute?.origin,bits:bitPad?.capture()
+      })};
+    }
+    function applyPath(saved) {
+      const scene=captureShareScene();
+      scene.frame=saved.frame;
+      scene.lap=saved.lap;
+      scene.routes=scene.routes.map(entries=>new Map(entries));
+      scene.manual={...JSON.parse(saved.state),turns:saved.turns,enabled:steering};
+      reset(scene,{keepScale:true,keepFilm:true});
+      if (scene.manual.bits) bitPad?.restore(scene.manual.bits,true);
+      handLoop=scene.manual.loop;
+      groupRecording=scene.manual.groupRecording;
+      syncTransport();redraw();
+    }
+    function finishPath() {
+      if (!beforePath || manualSegment) return;
+      const before=beforePath,after=path();
+      beforePath=null;
+      if (before.frame!==after.frame || before.state!==after.state ||
+          before.turns.length!==after.turns.length || before.turns.at(-1)!==after.turns.at(-1))
+        record(fieldEdits,{before,after,apply:applyPath,turns:before.turns.length+after.turns.length});
+    }
+    function startPath() {
+      if (restoring || beforePath || current()!==fieldEdits || privateRunDepth) return;
+      beforePath=path();
+      queueMicrotask(finishPath);
+    }
+    new ResizeObserver(placeTopTabs).observe(bar);
+    sync();
+    return {bar,sync,move,startPath,finishPath,
+      wave:entry=>record(waveEdits,entry),
+      clearWave(){waveEdits.undo.length=waveEdits.redo.length=0;sync();}};
+  }
+
   function mountWaveTab() {
     if (waveTab || !window.MayatnikRhombAnimatrix) return;
     const controls=byId("romb-wave-controls");
@@ -17184,6 +17336,7 @@
       mountTopTab(reducedZoomButton,"phase","Фазы",reducedZoomButton,"Ф");
       if (!scenePlayer) {
         mountWaveTab();
+        editHistory=mountEditHistory();
         mountManualTab();
         byId("romb-compare-variants")?.remove();
         const editor = byId("romb-builder");
@@ -19540,6 +19693,7 @@
     if(reliefRows.running)schedule();
   }
   function syncTransport() {
+    editHistory?.sync();
     syncSteering();
     syncStepArrows();
     syncPhaseOrder();
@@ -19714,7 +19868,10 @@
     adjacentLoop = null;
     manualAdjacentBase = null;
     pending = 0;
-    manualSegment=null;
+    if (manualSegment) {
+      manualSegment=null;
+      editHistory?.finishPath();
+    }
     queuedSearchStep = null;
     finishStepBeforePainting = false;
     seekTarget = null;
@@ -19851,6 +20008,7 @@
               const finish=manualSegment.finishLoop;
               manualSegment=null;
               if (finish && (handLoop?.recording || groupRecording)) toggleHandRecording(finish==="play");
+              editHistory?.finishPath();
             }
           } catch (error) {
             if (!(error instanceof RangeError) || !(openFieldWidth || openFieldHeight || manualTurns.length || groupActive())) throw error;
@@ -21176,7 +21334,7 @@
     }
 
     // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
-    place(board, waveLabels, phaseTabGrid, waveTabDock, byId("romb-level-table-toggle"), byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
+    place(board, waveLabels, phaseTabGrid, waveTabDock, editHistory?.bar, byId("romb-level-table-toggle"), byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
@@ -21981,11 +22139,12 @@
   byId("romb-reset").addEventListener("click", () => {
     if(reliefRows)return moveRelief(1);
     if (fieldWave?.values) {
-      fieldWave.seek(0);
+      fieldWave.manualSeek(0);
       if (draftTwo) { sequenceSearch?.restart(0); redraw(); }
       return;
     }
     cancelStroke();
+    editHistory?.startPath();
     manualTurns=[];
     reset(undefined, {keepScale:true});
   });
@@ -22271,12 +22430,15 @@
         treeControls.className="romb-side-command-grid";
         treeControls.id="romb-phase-tree-tools";
         depth.before(treeControls);
-        treeToggle=diamond(treeControls,"Все","Оригинал и три уровня вместе · повторно один уровень",()=>changeTree(0));
-        treeToggle.id="romb-phases-tree";
+        if (!separateHalfPhases) {
+          treeToggle=diamond(treeControls,"Все","Оригинал и три уровня вместе · повторно один уровень",()=>changeTree(0));
+          treeToggle.id="romb-phases-tree";
+        }
         treeOriginal=diamond(separateHalfPhases ? quick : treeControls,separateHalfPhases ? "1" : "Ориг","Показать или скрыть оригинал в общей раскладке",()=>changeTree(1));
         treeOriginal.id="romb-phases-original";
         if (separateHalfPhases) {
-          treeControls.append(phaseMove);
+          treeControls.classList.add("romb-turns");
+          quick.append(phaseMove);
           phaseTabGrid=quick;
           phaseTabGrid.id="romb-phase-tabs";
           phaseTabGrid.setAttribute("role","group");
@@ -22368,7 +22530,8 @@
       byId("romb-phase-preview-controls").hidden = true;
     }
     freeHalfPhases = window.MayatnikRhombFreePhases?.mount(freePhasePanel, () => { save(); redraw(); },
-      {menu:phaseMenu, multiple:true, onScale:()=>updateZoomReadout(1), lockedAtOne:()=>zoomLocks.phases,
+      {menu:phaseMenu, multiple:true, globalHistory:separateHalfPhases && !scenePlayer,
+        onScale:()=>updateZoomReadout(1), lockedAtOne:()=>zoomLocks.phases,
         layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
         pause() { if (playing || pending) {stop();redraw();} },
         setBlend:separateHalfPhases && (mode=>{
@@ -23269,7 +23432,8 @@
     const target = frameSlider.valueAsNumber;
     if(reliefRows)return moveRelief(target);
     if (draftTwo && mainTab) showSeekProgress(fieldWave?.values ? fieldWave.transportFrame : frame, target);
-    if (fieldWave?.values) return fieldWave.seek(target);
+    if (fieldWave?.values) return fieldWave.manualSeek(target);
+    editHistory?.move(target);
     if (draftTwo && target === 0 && sequenceSearch) {
       if (erasureOrigin) discardCheckpointsFrom(erasureOrigin.at);
       sequenceSearch.resetErasures(0);
@@ -24112,7 +24276,7 @@
       syncTransport(); schedule();
     }
     function stepAdjacent() {
-      if (fieldWave?.values) return fieldWave.adjacent(false, stepCount());
+      if (fieldWave?.values) return fieldWave.manualAdjacent(stepCount());
       if (fieldResize || !canAdvanceFrames() || deferStepForSearch(stepAdjacent)) return;
       resumeHubScene = false;
       rememberAdjacentFrame();
@@ -24127,6 +24291,7 @@
       const base = samePair ? previousBase : start;
       const target = position === base ? nextFrame(base) : base;
       const lap = period ? Math.max(0, Math.floor((target - cycle.start) / period)) : 0;
+      editHistory?.move(target - period * lap,lap);
       seek(target - period * lap, lap);
       manualAdjacentBase = base;
     }
@@ -25189,6 +25354,24 @@
     const canvasLabel = canvas.getAttribute("aria-label");
     const frameSliderLabel = frameSlider.getAttribute("aria-label");
     const plainZoomTitle = plainZoomButton.title;
+    function unfoldState() {
+      return JSON.stringify({showWaveUnfold,showWaveUnfoldUp,waveColumnFolds,waveUnfoldCopies,
+        waveUnfoldPlaces,waveUnfoldEffects,extraWaveUnfolds,waveUnfoldOrder,selectedWaveUnfold});
+    }
+    function restoreUnfold(state) {
+      ({showWaveUnfold,showWaveUnfoldUp,waveColumnFolds,waveUnfoldCopies,waveUnfoldPlaces,
+        waveUnfoldEffects,extraWaveUnfolds,waveUnfoldOrder,selectedWaveUnfold}=JSON.parse(state));
+      waveSwapPending=false;
+      updateWaveUnfold();
+    }
+    function rememberUnfold() {
+      if (!editHistory || !fieldWave?.values) return;
+      const before=unfoldState();
+      queueMicrotask(()=>{
+        const after=unfoldState();
+        if (before!==after) editHistory.wave({before,after,apply:restoreUnfold});
+      });
+    }
     function leaveWaveUnfoldCopies() {
       if (!waveUnfoldCopies) return;
       showWaveUnfold = waveUnfoldCopies === "down";
@@ -25207,6 +25390,7 @@
       if (!waveUnfoldPicker.hidden) save();
     });
     waveFoldColumnsButton?.addEventListener("click", event => {
+      rememberUnfold();
       const limit = waveColumnFoldLimit();
       if (event.shiftKey || (waveColumnFolds > 0 && waveColumnFolds >= limit)) waveColumnFolds = 0;
       else if (waveColumnFolds < limit) waveColumnFolds++;
@@ -25215,6 +25399,7 @@
     });
     for (const button of waveUnfoldModeButtons) {
       button.addEventListener("click", () => {
+        rememberUnfold();
         leaveWaveUnfoldCopies();
         if (button.dataset.waveUnfoldMode === "up") showWaveUnfoldUp = !showWaveUnfoldUp;
         else showWaveUnfold = !showWaveUnfold;
@@ -25226,6 +25411,7 @@
       input.addEventListener("change", () => {
         const place = input.value;
         if (!waveUnfoldPlacesAllowed.includes(place) || waveUnfoldPlaces[index] === place) return;
+        rememberUnfold();
         if (waveUnfoldCopies === section.dataset.waveUnfoldSettings) leaveWaveUnfoldCopies();
         const taken = waveUnfoldPlaces.indexOf(place);
         if (taken >= 0) waveUnfoldPlaces[taken] = waveUnfoldPlaces[index];
@@ -25235,6 +25421,7 @@
       for (const button of section.querySelectorAll("[data-wave-unfold-effect]")) {
         button.addEventListener("click", () => {
           const effect = button.dataset.waveUnfoldEffect;
+          rememberUnfold();
           waveUnfoldEffects[index] = {...waveUnfoldEffects[index], [effect]:!waveUnfoldEffects[index][effect]};
           updateWaveUnfold(false);
         });
@@ -25247,6 +25434,7 @@
       let press;
 
       function editLegacyCopies() {
+        rememberUnfold();
         if (!waveUnfoldCopies) return;
         extraWaveUnfolds = [...waveUnfoldSettings()].map(([id, settings]) => ({id, ...settings}));
         showWaveUnfold = showWaveUnfoldUp = false;
@@ -25369,6 +25557,7 @@
     if (copyFrameButton && mainTab) {
       waveCopies = window.MayatnikWaveCopies.mount({
         board:fieldBoard, canvas, create:copyFrameButton, redraw,
+        record:editHistory?.wave,
         capture(used,observe=false) {
           const blocks=fieldWave.displayBlocks, pass=fieldWave.pass;
           if (!blocks.length) throw new Error("Дождитесь появления первого кадра.");
@@ -25385,6 +25574,7 @@
     }
     fieldWave = window.MayatnikRhombAnimatrix?.mount(root, {
       inkLab,
+      record:editHistory?.wave,
       limit: maxFrame,
       persistPreferences:!ringComparisonPane && !copyDemo,
       position: () => ({frame, lap:cycle?.lap ?? 0}),
@@ -25408,6 +25598,7 @@
         return field;
       },
       setActive(active) {
+        if (!active) editHistory?.clearWave();
         if (active && !returnCamera) returnCamera = {x:view.x, y:view.y, scale:view.scale, scroll:window.scrollY};
         root.toggleAttribute("data-romb-wave", active);
         if (waveTab) {

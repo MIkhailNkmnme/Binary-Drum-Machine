@@ -296,7 +296,7 @@
         const box=grid.getBoundingClientRect();
         const pitch=columns>1 ? (available-trackWidth)/(columns-1) : trackWidth;
         const obstacles=[title?.querySelector(".romb-draft-caption"),
-          ...document.querySelectorAll("#rhomb-pendulum .romb-top-tab, #romb-phase-tabs:not([hidden]), #romb-wave-tabs:not([hidden])"),
+          ...document.querySelectorAll("#rhomb-pendulum .romb-top-tab, #romb-phase-tabs:not([hidden]), #romb-wave-tabs:not([hidden]), #romb-global-history"),
           ...(sideFocus?.querySelectorAll("#romb-side-source,.romb-side-scheme,.romb-side-map-panel") ?? [])];
         for (const node of obstacles) {
           const rect=node?.getBoundingClientRect();
