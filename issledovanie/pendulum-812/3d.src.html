@@ -259,6 +259,44 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  #view-pad > div::before{display:none}
  #view-pad button{font-size:16px}
 }
+.on-field.low :is(#opacity-box,#zero-opacity-box){display:flex;gap:4px;align-items:center;font:12px var(--mono)}
+.on-field.low :is(#opacity,#zero-opacity){width:clamp(56px,10vw,150px);flex:none}
+.on-field.low #opacity-title{color:var(--mint)}
+#zero-opacity-box{color:#b6cee2}
+#zero-opacity-box output{min-width:4ch}
+#ray-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px}
+#ray-info{font:11px var(--mono);color:#ffda90}
+#rays{width:min(1040px,97vw);max-height:94dvh;padding:12px;overflow:auto;overscroll-behavior:contain}
+#rays[open]{display:flex;flex-direction:column;gap:8px}
+#rays .ray-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#rays .gz-hx{padding:0 13px;--gz-h:29px;font:12px var(--mono)}
+#rays h2{font-size:16px;flex:1}
+#rays p{margin:0;font-size:12px}
+#ray-body{display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px;min-height:0}
+#ray-detail{display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0}
+#rays .ray-scroll{overflow:auto;min-height:0}
+#rays table{width:100%;border-collapse:collapse;font:12px/1.5 var(--mono);text-align:left}
+#rays th,#rays td{padding:5px;border-bottom:1px solid #213341;vertical-align:top}
+#rays th{position:sticky;top:0;background:#162736;z-index:1;white-space:nowrap}
+#rays td:nth-child(2),#rays td:last-child{overflow-wrap:anywhere}
+#rays tr.chosen{background:#16413f}
+#rays .odd{color:#8affde}
+#rays .even{color:#ffdc93}
+#ray-page{width:58px;font:12px var(--mono)}
+#rays #ray-summary button{width:100%;padding:0 9px;font-size:11px;--gz-h:24px}
+#rays #ray-list{min-width:480px}
+#ray-list td:last-child{min-width:170px;max-width:310px}
+#ray-list td:nth-child(2){max-width:170px}
+@media(max-width:730px),(max-height:510px){
+ #rays{padding:7px}
+ #ray-body{grid-template-columns:100%;grid-template-rows:minmax(65px,24vh) minmax(0,1fr);gap:5px}
+ #rays th,#rays td{padding:3px}
+ #rays .ray-bar{gap:3px}
+}
+@media(max-height:510px){
+ #ray-body{grid-template-columns:194px minmax(300px,1fr);grid-template-rows:minmax(0,1fr)}
+ #rays p{display:none}
+}
 </style>
 </head>
 <body>
@@ -312,7 +350,8 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <label>Строк <input id="row-count" type="number" min="4" max="256" value="64" step="1" title="Строк на боковой грани, включая вершину и нижнее ребро"></label>
 <button class="gz-hx" id="seed" title="Вернуть один начальный бит и первый кадр"><span>↤ 1</span></button>
 <button class="gz-hx" id="flat-cubes" aria-pressed="false" title="Развернуть кубики гранью параллельно основанию. Нажмите ещё раз, чтобы вернуть угол вниз"><span>Грань вниз</span></button>
-</div></div>
+</div>
+<div id="ray-info" hidden></div></div>
 <dl class="meta"><dt id="ones-label">Единицы</dt><dd id="tally">—</dd><dt id="zeros-label">Нули</dt><dd id="zeros">—</dd><dt id="peak-label">Макс. высота</dt><dd id="peak">—</dd></dl>
 <div class="group" id="pan" role="group" aria-label="Сдвинуть весь вид в плоскости экрана">
 <button class="gz-hx" data-pan="-1,0" title="Сдвинуть вид влево · Shift + ←"><span>←</span></button>
@@ -333,7 +372,16 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <div class="frame-box"><input type="number" min="1" max="812" id="frame" value="812" aria-label="Кадр"><span>/ 812</span></div>
 <select id="speed" aria-label="Скорость в кадрах за секунду"><option value="1">1 к/с</option><option value="2">2 к/с</option><option value="4">4 к/с</option><option value="8" selected>8 к/с</option><option value="16">16 к/с</option></select></div>
 <div class="tools">
-<label id="opacity-box" hidden>Прозрачность <input id="opacity" type="range" min="0" max="100" value="35" aria-label="Прозрачность четырёх граней в процентах"><output for="opacity" id="opacity-value">35%</output></label>
+<label id="opacity-box" hidden><span id="opacity-title">Прозрачность</span> <input id="opacity" type="range" min="0" max="100" value="35" aria-label="Прозрачность четырёх граней в процентах"><output for="opacity" id="opacity-value">35%</output></label>
+<label id="zero-opacity-box" hidden title="Прозрачность нулевых кубиков в процентах">0 <input id="zero-opacity" type="range" min="0" max="100" aria-label="Прозрачность нулевых кубиков в процентах"><output for="zero-opacity" id="zero-opacity-value"></output></label>
+<div id="ray-actions" hidden>
+<button class="gz-hx" id="clear-zeros" title="Сделать нули полностью прозрачными или вернуть прежнюю прозрачность"><span>0 · 100%</span></button>
+<button class="gz-hx" id="ray-digits" title="Показать XOR всех битов на каждом луче через центры кубиков"><span>Чётность</span></button>
+<button class="gz-hx" id="ray-lines" title="Показать или скрыть пунктир и отметки центров"><span>Линии</span></button>
+<button class="gz-hx" id="ray-angle" title="Посмотреть на лучи под углом или вернуться к виду вдоль них"><span>Под углом</span></button>
+<button class="gz-hx" id="ray-table" title="Проходы через центры по всем граням и сторонам для этого кадра"><span>Таблица</span></button>
+<button class="gz-hx" id="ray-all" title="Вернуть все лучи выбранного направления" hidden><span>Все лучи</span></button>
+</div>
 <button class="gz-hx" id="direction" title="Направление высоты" aria-label="Направление высоты"><span>↑ Вверх</span></button>
 <div class="height-control"><label for="lift">Высота</label><input type="range" id="lift" min="0" max="200" value="100"><input id="lift-value" type="number" min="0" step="any" value="100" aria-label="Высота в процентах" title="Введите высоту в процентах, например 500">%</div>
 <div class="group"><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
@@ -351,6 +399,20 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </div>
 </footer>
 </main>
+<dialog id="rays" aria-labelledby="ray-heading">
+<div class="ray-bar"><h2 id="ray-heading">Лучи через центры</h2><form method="dialog"><button class="gz-hx"><span>Закрыть</span></button></form></div>
+<p>Выберите вид в сводке. Биты и координаты записаны от ближнего центра к дальнему. XOR равен 1 при нечётном числе единиц. Скрытые кубики участвуют в расчёте.</p>
+<div id="ray-body">
+<div class="ray-scroll"><table><thead><tr><th>Вид</th><th>Лучи</th><th>XOR 0</th><th>XOR 1</th></tr></thead><tbody id="ray-summary"></tbody></table></div>
+<div id="ray-detail">
+<div class="ray-bar"><strong id="ray-name"></strong>
+<button class="gz-hx" id="ray-prev" aria-label="Предыдущая страница"><span>‹</span></button>
+<input id="ray-page" type="number" min="1" step="1" aria-label="Страница таблицы">
+<span id="ray-pages"></span><button class="gz-hx" id="ray-next" aria-label="Следующая страница"><span>›</span></button>
+<button class="gz-hx" id="ray-view" title="Перейти к выбранному ракурсу"><span>К виду</span></button></div>
+<div class="ray-scroll" id="ray-scroll"><table id="ray-list"><thead><tr><th>Луч</th><th>Биты →</th><th>Всего</th><th>Единиц</th><th>XOR</th><th>Кадр · A B C D</th></tr></thead><tbody id="ray-rows"></tbody></table></div>
+</div></div>
+</dialog>
 <dialog id="manual">
 <h2>Как читать рельеф</h2>
 <p><strong>Серпинский на четырёх гранях.</strong> Верхняя кнопка «Серпинский» открывает 64 строки. Один и тот же треугольник занимает каждую грань целиком. Плеер показывает рост от четырёх вершин. Счётчики указаны для одной грани. Кнопки I–IV поворачивают соответствующую грань к вам. Ползунок меняет прозрачность рисунка и граней.</p>

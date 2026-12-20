@@ -78,7 +78,7 @@
       ready(){close.remove();viewer.focus()},
       close(){dialog.close()}
     };
-    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=750";
+    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=751";
     dialog.addEventListener("close",()=>{
       dialog.remove();
       delete viewer.rhombView;
@@ -128,6 +128,11 @@
       frame.title="Маятник · рабочее поле 3D";
       frame.rhombView={
         inline:true,startRows,first:0,last:Math.max(1,data.at),...data,
+        frontRays:startRows&&new URLSearchParams(location.search).get("ray")==="0",
+        pauseRows(){
+          if(frame===viewer&&stage.hasAttribute("data-xor-rows")&&
+            document.getElementById("romb-play")?.getAttribute("aria-pressed")==="true")transport("Space");
+        },
         get frame(){return this.at},
         read(){return this.field},
         seek(){return this.at},
@@ -145,7 +150,7 @@
           close();report("Не удалось открыть поле 3D. Обновите страницу.");
         }
       };
-      frame.src="../issledovanie/pendulum-812/3d.html?from=romb&inline=1&v=750";
+      frame.src="../issledovanie/pendulum-812/3d.html?from=romb&inline=1&v=751";
       panel.append(frame);
       stage.append(panel);
       const rect=stage.getBoundingClientRect();

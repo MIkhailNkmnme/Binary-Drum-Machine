@@ -500,6 +500,44 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  #view-pad > div::before{display:none}
  #view-pad button{font-size:16px}
 }
+.on-field.low :is(#opacity-box,#zero-opacity-box){display:flex;gap:4px;align-items:center;font:12px var(--mono)}
+.on-field.low :is(#opacity,#zero-opacity){width:clamp(56px,10vw,150px);flex:none}
+.on-field.low #opacity-title{color:var(--mint)}
+#zero-opacity-box{color:#b6cee2}
+#zero-opacity-box output{min-width:4ch}
+#ray-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px}
+#ray-info{font:11px var(--mono);color:#ffda90}
+#rays{width:min(1040px,97vw);max-height:94dvh;padding:12px;overflow:auto;overscroll-behavior:contain}
+#rays[open]{display:flex;flex-direction:column;gap:8px}
+#rays .ray-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#rays .gz-hx{padding:0 13px;--gz-h:29px;font:12px var(--mono)}
+#rays h2{font-size:16px;flex:1}
+#rays p{margin:0;font-size:12px}
+#ray-body{display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px;min-height:0}
+#ray-detail{display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0}
+#rays .ray-scroll{overflow:auto;min-height:0}
+#rays table{width:100%;border-collapse:collapse;font:12px/1.5 var(--mono);text-align:left}
+#rays th,#rays td{padding:5px;border-bottom:1px solid #213341;vertical-align:top}
+#rays th{position:sticky;top:0;background:#162736;z-index:1;white-space:nowrap}
+#rays td:nth-child(2),#rays td:last-child{overflow-wrap:anywhere}
+#rays tr.chosen{background:#16413f}
+#rays .odd{color:#8affde}
+#rays .even{color:#ffdc93}
+#ray-page{width:58px;font:12px var(--mono)}
+#rays #ray-summary button{width:100%;padding:0 9px;font-size:11px;--gz-h:24px}
+#rays #ray-list{min-width:480px}
+#ray-list td:last-child{min-width:170px;max-width:310px}
+#ray-list td:nth-child(2){max-width:170px}
+@media(max-width:730px),(max-height:510px){
+ #rays{padding:7px}
+ #ray-body{grid-template-columns:100%;grid-template-rows:minmax(65px,24vh) minmax(0,1fr);gap:5px}
+ #rays th,#rays td{padding:3px}
+ #rays .ray-bar{gap:3px}
+}
+@media(max-height:510px){
+ #ray-body{grid-template-columns:194px minmax(300px,1fr);grid-template-rows:minmax(0,1fr)}
+ #rays p{display:none}
+}
 </style>
 </head>
 <body>
@@ -553,7 +591,8 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <label>Строк <input id="row-count" type="number" min="4" max="256" value="64" step="1" title="Строк на боковой грани, включая вершину и нижнее ребро"></label>
 <button class="gz-hx" id="seed" title="Вернуть один начальный бит и первый кадр"><span>↤ 1</span></button>
 <button class="gz-hx" id="flat-cubes" aria-pressed="false" title="Развернуть кубики гранью параллельно основанию. Нажмите ещё раз, чтобы вернуть угол вниз"><span>Грань вниз</span></button>
-</div></div>
+</div>
+<div id="ray-info" hidden></div></div>
 <dl class="meta"><dt id="ones-label">Единицы</dt><dd id="tally">—</dd><dt id="zeros-label">Нули</dt><dd id="zeros">—</dd><dt id="peak-label">Макс. высота</dt><dd id="peak">—</dd></dl>
 <div class="group" id="pan" role="group" aria-label="Сдвинуть весь вид в плоскости экрана">
 <button class="gz-hx" data-pan="-1,0" title="Сдвинуть вид влево · Shift + ←"><span>←</span></button>
@@ -574,7 +613,16 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <div class="frame-box"><input type="number" min="1" max="812" id="frame" value="812" aria-label="Кадр"><span>/ 812</span></div>
 <select id="speed" aria-label="Скорость в кадрах за секунду"><option value="1">1 к/с</option><option value="2">2 к/с</option><option value="4">4 к/с</option><option value="8" selected>8 к/с</option><option value="16">16 к/с</option></select></div>
 <div class="tools">
-<label id="opacity-box" hidden>Прозрачность <input id="opacity" type="range" min="0" max="100" value="35" aria-label="Прозрачность четырёх граней в процентах"><output for="opacity" id="opacity-value">35%</output></label>
+<label id="opacity-box" hidden><span id="opacity-title">Прозрачность</span> <input id="opacity" type="range" min="0" max="100" value="35" aria-label="Прозрачность четырёх граней в процентах"><output for="opacity" id="opacity-value">35%</output></label>
+<label id="zero-opacity-box" hidden title="Прозрачность нулевых кубиков в процентах">0 <input id="zero-opacity" type="range" min="0" max="100" aria-label="Прозрачность нулевых кубиков в процентах"><output for="zero-opacity" id="zero-opacity-value"></output></label>
+<div id="ray-actions" hidden>
+<button class="gz-hx" id="clear-zeros" title="Сделать нули полностью прозрачными или вернуть прежнюю прозрачность"><span>0 · 100%</span></button>
+<button class="gz-hx" id="ray-digits" title="Показать XOR всех битов на каждом луче через центры кубиков"><span>Чётность</span></button>
+<button class="gz-hx" id="ray-lines" title="Показать или скрыть пунктир и отметки центров"><span>Линии</span></button>
+<button class="gz-hx" id="ray-angle" title="Посмотреть на лучи под углом или вернуться к виду вдоль них"><span>Под углом</span></button>
+<button class="gz-hx" id="ray-table" title="Проходы через центры по всем граням и сторонам для этого кадра"><span>Таблица</span></button>
+<button class="gz-hx" id="ray-all" title="Вернуть все лучи выбранного направления" hidden><span>Все лучи</span></button>
+</div>
 <button class="gz-hx" id="direction" title="Направление высоты" aria-label="Направление высоты"><span>↑ Вверх</span></button>
 <div class="height-control"><label for="lift">Высота</label><input type="range" id="lift" min="0" max="200" value="100"><input id="lift-value" type="number" min="0" step="any" value="100" aria-label="Высота в процентах" title="Введите высоту в процентах, например 500">%</div>
 <div class="group"><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
@@ -592,6 +640,20 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </div>
 </footer>
 </main>
+<dialog id="rays" aria-labelledby="ray-heading">
+<div class="ray-bar"><h2 id="ray-heading">Лучи через центры</h2><form method="dialog"><button class="gz-hx"><span>Закрыть</span></button></form></div>
+<p>Выберите вид в сводке. Биты и координаты записаны от ближнего центра к дальнему. XOR равен 1 при нечётном числе единиц. Скрытые кубики участвуют в расчёте.</p>
+<div id="ray-body">
+<div class="ray-scroll"><table><thead><tr><th>Вид</th><th>Лучи</th><th>XOR 0</th><th>XOR 1</th></tr></thead><tbody id="ray-summary"></tbody></table></div>
+<div id="ray-detail">
+<div class="ray-bar"><strong id="ray-name"></strong>
+<button class="gz-hx" id="ray-prev" aria-label="Предыдущая страница"><span>‹</span></button>
+<input id="ray-page" type="number" min="1" step="1" aria-label="Страница таблицы">
+<span id="ray-pages"></span><button class="gz-hx" id="ray-next" aria-label="Следующая страница"><span>›</span></button>
+<button class="gz-hx" id="ray-view" title="Перейти к выбранному ракурсу"><span>К виду</span></button></div>
+<div class="ray-scroll" id="ray-scroll"><table id="ray-list"><thead><tr><th>Луч</th><th>Биты →</th><th>Всего</th><th>Единиц</th><th>XOR</th><th>Кадр · A B C D</th></tr></thead><tbody id="ray-rows"></tbody></table></div>
+</div></div>
+</dialog>
 <dialog id="manual">
 <h2>Как читать рельеф</h2>
 <p><strong>Серпинский на четырёх гранях.</strong> Верхняя кнопка «Серпинский» открывает 64 строки. Один и тот же треугольник занимает каждую грань целиком. Плеер показывает рост от четырёх вершин. Счётчики указаны для одной грани. Кнопки I–IV поворачивают соответствующую грань к вам. Ползунок меняет прозрачность рисунка и граней.</p>
@@ -1394,6 +1456,192 @@ function tetraRows(count){
 }
 
 ;
+// Integral sight lines in the local orthonormal basis of the unit cubes.
+// The vectors point towards the eye, so larger dot products come first.
+const CubeRays=(()=>{
+ const angles=[ [0,60,90,120,180,240,270,300], [0,45,90,135,180,225,270,315] ];
+ function views(flat){
+   const side=flat?[[-1,-1,0],[-1,0,0],[-1,1,0],[0,1,0]]
+                  :[[-1,-1,2],[-2,1,1],[-1,1,0],[-1,2,-1]];
+   const reverse=v=>v.map(x=>-x);
+   const top=flat?[0,0,-1]:[-1,-1,-1];
+   const vectors=[...side,...side.map(reverse),top,reverse(top),
+     flat?[1,1,-1]:[0,0,-1],[-1,0,0],[0,-1,0],reverse(top)];
+   const labels=[...angles[+flat].map(deg=>deg+'°'),'Сверху','Снизу','I','II','III','IV'];
+   return vectors.map((dir,i)=>({dir,label:labels[i]}));
+ }
+ function snapshot(growth,frame,flat){
+   const points=[];
+   for(let at=0;at<frame;at++)for(const cell of growth.rows[at]){
+     const [,b,c,d]=cell.weights;
+     points.push({cell,at:at+1,q:[b,c,flat?b+c+d:d]});
+   }
+   return {points,frame,flat,views:views(flat),stride:6*growth.n+1};
+ }
+ function lines(snapshot,index,summary=false){
+   const {points,views,stride}=snapshot,dir=views[index].dir;
+   // Every direction has a unit component. Intersect the line with the
+   // corresponding coordinate plane. Both intercepts are exact integers.
+   const i=dir.findIndex(v=>Math.abs(v)===1),j=(i+1)%3,k=(i+2)%3;
+   const map=new Map();
+   let odd=0;
+   for(const point of points){
+     const {q,cell}=point,t=q[i]*dir[i];
+     const key=(q[j]-t*dir[j])*stride+q[k]-t*dir[k];
+     if(summary){
+       const parity=(map.get(key)||0)^cell.bit;
+       map.set(key,parity);
+       if(cell.bit)odd+=parity?1:-1;
+     }else{
+       let ray=map.get(key);
+       if(!ray){
+         ray={id:map.size,points:[],ones:0,parity:0};
+         map.set(key,ray);
+       }
+       ray.points.push(point);
+       ray.ones+=cell.bit;ray.parity^=cell.bit;
+     }
+   }
+   if(summary)return {total:map.size,odd,even:map.size-odd};
+   const depth=({q})=>q[i]*dir[i];
+   const list=Array.from(map.values());
+   for(const ray of list)if(ray.points.length>1)ray.points.sort((a,b)=>depth(b)-depth(a));
+   return list;
+ }
+ function draw(ctx,{data,index,rays,screen,size,ox,oy,cw,ch,digits,paths,pick,only}){
+   const {dir}=data.views[index],norm=Math.hypot(...dir);
+   const project=(v,i)=>size*(screen[0][i]*v[0]+screen[1][i]*v[1]+screen[2][i]*v[2]);
+   const dx=project(dir,0),dy=project(dir,1);
+   const straight=Math.hypot(dx,dy)<size*1e-12;
+   const half=.5/Math.max(...dir.map(Math.abs)),outside=half+.55/norm;
+   const font=Math.min(30,size*.76/norm),mark=Math.min(4,size*.06);
+   ctx.save();
+   ctx.font='bold '+font+'px monospace';
+   ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+   const labels=[];
+   function segment(a,b,c,d){
+     ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke();
+   }
+   let hit=null,best=Infinity;
+   for(const ray of only==null?rays:[rays[only]]){
+     if(!ray)continue;
+     const {points,parity}=ray,near=points[0].q,far=points[points.length-1].q;
+     const x=ox+project(near,0),y=oy+project(near,1);
+     const paint=parity?'#96ffeb':'#ffda80';
+     if(paths&&!straight){
+       const fx=ox+project(far,0),fy=oy+project(far,1);
+       const margin=outside*norm*size+font;
+       if(Math.max(x,fx)<-margin||Math.min(x,fx)>cw+margin||
+          Math.max(y,fy)<-margin||Math.min(y,fy)>ch+margin)continue;
+       ctx.strokeStyle=paint;ctx.lineWidth=Math.min(2,Math.max(.6,size*.018));
+       ctx.setLineDash([Math.max(1,mark),Math.max(1,mark*.85)]);
+       // The centres are collinear. The entry/exit parameters of a unit
+       // cube are ±1/(2 max |dir|), even for oblique viewing directions.
+       ctx.globalAlpha=.68;
+       segment(fx-half*dx,fy-half*dy,x+half*dx,y+half*dy);
+       ctx.globalAlpha=1;
+       segment(fx-outside*dx,fy-outside*dy,fx-half*dx,fy-half*dy);
+       segment(x+half*dx,y+half*dy,x+outside*dx,y+outside*dy);
+       ctx.setLineDash([]);
+       for(const {q,cell} of points){
+         const cx=ox+project(q,0),cy=oy+project(q,1);
+         if(only!=null){
+           const scale=mark/Math.hypot(dx,dy);
+           for(const sign of [-half,half]){
+             const a=cx+sign*dx,b=cy+sign*dy;
+             segment(a-dy*scale,b+dx*scale,a+dy*scale,b-dx*scale);
+           }
+         }
+         ctx.beginPath();ctx.arc(cx,cy,mark,0,2*Math.PI);
+         ctx.fillStyle=cell.bit?'#e4fffb':'#081622';ctx.fill();ctx.stroke();
+       }
+     }
+     const u=x+(paths&&!straight?outside*dx:0),v=y+(paths&&!straight?outside*dy:0);
+     if(u<-font||v<-font||u>cw+font||v>ch+font)continue;
+     if(paths&&straight){
+       ctx.beginPath();ctx.arc(u,v,font*.57,0,2*Math.PI);
+       ctx.strokeStyle=paint;ctx.lineWidth=Math.min(1.5,font*.065);
+       ctx.setLineDash([font*.21,font*.15]);ctx.stroke();ctx.setLineDash([]);
+     }
+     if(digits)labels.push({u,v,parity,paint});
+     if(pick){
+       const dist=Math.hypot(u-pick.left,v-pick.top);
+       if(dist<best&&dist<Math.max(5,font*.65)){hit=ray.id;best=dist}
+     }
+   }
+   ctx.lineWidth=font*.19;ctx.strokeStyle='#06111c';
+   for(const {u,v,parity,paint} of labels){
+     ctx.fillStyle=paint;ctx.strokeText(String(parity),u,v);ctx.fillText(String(parity),u,v);
+   }
+   ctx.restore();
+   return hit;
+ }
+ function openTable(data,initial,focus,onView){
+   const $=id=>document.getElementById(id),dialog=$('rays');
+   if(dialog.open)return;
+   const pageSize=32;
+   let index,rows,page;
+   const cell=(tr,value,cls='')=>{
+     const td=tr.insertCell();td.className=cls;td.textContent=value;return td;
+   };
+   const action=(tr,label,title,click)=>{
+     const b=document.createElement('button'),span=document.createElement('span');
+     b.className='gz-hx';span.textContent=label;b.title=title;b.setAttribute('aria-label',title);
+     b.append(span);b.onclick=click;tr.insertCell().append(b);return b;
+   };
+   function render(n){
+     const count=Math.ceil(rows.length/pageSize);
+     page=Math.min(count,Math.max(1,Math.round(n)||1));
+     $('ray-page').max=count;$('ray-page').value=page;
+     $('ray-pages').textContent='/ '+count;
+     $('ray-prev').disabled=page===1;$('ray-next').disabled=page===count;
+     const body=$('ray-rows');body.replaceChildren();
+     for(const ray of rows.slice((page-1)*pageSize,page*pageSize)){
+       const tr=body.insertRow();
+       if(ray.id===focus)tr.className='chosen';
+       action(tr,String(ray.id+1),'Показать только луч '+(ray.id+1)+' под углом',()=>{
+         dialog.close();onView(index,ray.id);
+       });
+       cell(tr,ray.points.map(p=>p.cell.bit).join(''));
+       cell(tr,ray.points.length);cell(tr,ray.ones);
+       cell(tr,ray.parity,ray.parity?'odd':'even');
+       cell(tr,ray.points.map(p=>p.at+' · '+p.cell.weights.join(' ')).join(' → '));
+     }
+     $('ray-scroll').scrollTop=0;
+     body.querySelector('.chosen')?.scrollIntoView({block:'center'});
+   }
+   function choose(i,id=null){
+     index=i;focus=id;rows=lines(data,i);
+     $('ray-name').textContent=data.views[i].label+' · '+rows.length;
+     for(const tr of $('ray-summary').rows){
+       tr.classList.toggle('chosen',tr.sectionRowIndex===index);
+       tr.querySelector('button').setAttribute('aria-pressed',String(tr.sectionRowIndex===index));
+     }
+     render(Math.floor((focus??0)/pageSize)+1);
+   }
+   $('ray-heading').textContent='Лучи · кадр '+data.frame+' · '+(data.flat?'грань вниз':'угол вниз');
+   $('ray-summary').replaceChildren();
+   data.views.forEach(({label},i)=>{
+     const tr=$('ray-summary').insertRow(),{total,even,odd}=lines(data,i,true);
+     action(tr,label,'Разобрать лучи · '+label,()=>choose(i));
+     cell(tr,total);cell(tr,even,'even');cell(tr,odd,'odd');
+   });
+   $('ray-prev').onclick=()=>render(page-1);
+   $('ray-next').onclick=()=>render(page+1);
+   $('ray-page').onchange=e=>render(+e.target.value);
+   $('ray-view').onclick=()=>{dialog.close();onView(index,null)};
+   dialog.onclose=()=>{
+     $('ray-summary').replaceChildren();$('ray-rows').replaceChildren();
+     for(const id of ['ray-prev','ray-next','ray-view'])$(id).onclick=null;
+     $('ray-page').onchange=null;dialog.onclose=null;
+   };
+   dialog.showModal();choose(initial,focus);
+   $('ray-summary').rows[initial].scrollIntoView({block:'nearest'});
+ }
+ return {angles,views,snapshot,lines,draw,openTable};
+})();
+
+;
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id),all=q=>Array.from(document.querySelectorAll(q));
@@ -1440,6 +1688,10 @@ if(!live&&source!=='original'){
 let placement=prefs.placement==='vertices'?'vertices':'faces';
 let panX=0,panY=0,transparency=num(prefs.transparency??preferences('rows').transparency,35,0,100);
 let cubeTransparency=num(prefs.cubeTransparency,0,0,100);
+let zeroTransparency=num(prefs.zeroTransparency,cubeTransparency,0,100);
+let lastZeroTransparency=zeroTransparency===100?num(prefs.lastZeroTransparency,0,0,99):zeroTransparency;
+let showDigits=prefs.rayDigits==='1',showLines=prefs.rayLines==='1';
+let rayIndex=0,onlyRay=null,rayCache=null;
 let selectedView=null;
 const faceButtons=all('#look button:not(#growth)');
 const directions=[
@@ -1520,6 +1772,18 @@ if(inline){
  };
  $('cube-top').onclick=()=>lookFrom($('cube-top'),0,Math.PI/2);
  $('view-below').onclick=()=>lookFrom($('view-below'),0,-Math.PI/2);
+ $('zero-opacity').oninput=e=>changeZeros(+e.target.value);
+ $('zero-opacity').onchange=store;
+ $('clear-zeros').onclick=()=>{changeZeros(zeroTransparency===100?lastZeroTransparency:100);store()};
+ $('ray-digits').onclick=()=>{showDigits=!showDigits;refreshRays()};
+ $('ray-lines').onclick=()=>{showLines=!showLines;refreshRays()};
+ $('ray-angle').onclick=()=>{
+   const enable=!showDigits&&!showLines;
+   if(enable)showLines=true;
+   setRayView(rayIndex,onlyRay,enable||!!selectedView);store();
+ };
+ $('ray-all').onclick=()=>{onlyRay=null;sync();cameraChange()};
+ $('ray-table').onclick=()=>openRays(onlyRay);
 }
 if(standalone){
  $('back').hidden=false;
@@ -1565,6 +1829,9 @@ function store(){
  if(inline){
    v.flatCubes=flatCubes?'1':'0';
    v.cubeTransparency=cubeTransparency;
+   v.zeroTransparency=zeroTransparency;
+   v.lastZeroTransparency=lastZeroTransparency;
+   v.rayDigits=showDigits?'1':'0';v.rayLines=showLines?'1':'0';
    if(growth)v.zero=priorZero?'1':'0';
  }
  try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
@@ -1575,13 +1842,13 @@ function store(){
  }
 }
 function resetCamera(){
- selectedView=null;
+ selectedView=null;onlyRay=null;rayIndex=0;
  panX=panY=0;
  yaw={field:-.45,fold:-.35,bi:.44,tips:-.43,tetra:placement==='faces' ? Math.PI/3 : .29,sierpinski:.72}[mode];
  tilt={field:.87,fold:.97,bi:.33,tips:.58,tetra:placement==='faces' ? -Math.asin(1/3) : .35,sierpinski:.48}[mode];zoom=1;
  if(!live&&source!=='original'&&mode==='field'){yaw=0;tilt=1.32}
  if(growingFaces()){yaw=flatCubes ? .24 : 0;tilt=flatCubes ? .72 : Math.PI/2}
- if(growingFaces()&&!flatCubes)selectedView=$('cube-top');
+ if(growingFaces()&&!flatCubes){selectedView=$('cube-top');rayIndex=8}
  redraw=true;
 }
 const indices=['I','II','III','IV'];
@@ -1924,6 +2191,7 @@ function setGrowth(active){
  }else{
    growth=null;zero=priorZero;spin=false;resetCamera();
  }
+ rayCache=null;onlyRay=null;
  bridge.growth(growth?.rows.length??0);
  scene=null;pendingPick=null;sync();schedule();
 }
@@ -1932,6 +2200,10 @@ function update(){
    scene=growth;
    faceMaps=[];scaleY=0;
    const count=growth.n+1;
+   if(onlyRay!=null){
+     if(onlyRay>=rayData().rays.length)onlyRay=null;
+     syncRayControls();
+   }
    const part=target<=count?'Грани I–III · '+target+' / '+count:'Основание · '+(target-count)+' / '+(growth.rows.length-count);
    $('dims').textContent=part+' · Кадр '+target+' / '+growth.rows.length;
    $('live-faces').hidden=false;
@@ -2120,6 +2392,67 @@ function cubeNormal(i){
  // The side opposite D in the horizontal layout has local equation z=x+y.
  return [flatCubes?unit(sub(plus(b,c),d)):mul(d,-1),mul(b,-1),mul(c,-1),[0,-1,0]][i];
 }
+function rayButtons(){
+ return [...$('sides').children,$('cube-top'),$('view-below'),...faceButtons];
+}
+function rayData(){
+ if(!rayCache||rayCache.growth!==growth||rayCache.data.frame!==target||rayCache.data.flat!==flatCubes){
+   rayCache={growth,data:CubeRays.snapshot(growth,target,flatCubes)};
+ }
+ if(rayCache.index!==rayIndex){
+   rayCache.rays=CubeRays.lines(rayCache.data,rayIndex);
+   rayCache.index=rayIndex;
+ }
+ return rayCache;
+}
+function syncRayControls(){
+ const active=growingFaces();
+ $('zero-opacity-box').hidden=$('ray-actions').hidden=!active;
+ $('opacity-title').textContent=active?'1':'Прозрачность';
+ $('opacity').setAttribute('aria-label',active?'Прозрачность единиц в процентах':'Прозрачность четырёх граней в процентах');
+ $('opacity-box').title=active?'Прозрачность единиц в процентах':'';
+ if(!active){$('ray-info').hidden=true;return}
+ $('zero-opacity').value=zeroTransparency;
+ $('zero-opacity-value').value=zeroTransparency+'%';
+ pressed('clear-zeros',zeroTransparency===100);
+ pressed('ray-digits',showDigits);pressed('ray-lines',showLines);
+ pressed('ray-angle',!selectedView&&(showDigits||showLines));
+ $('ray-all').hidden=onlyRay==null;
+ $('ray-info').hidden=!showDigits&&!showLines;
+ const ray=onlyRay==null?null:rayData().rays[onlyRay];
+ const bits=ray?.points.length<=12?ray.points.map(p=>p.cell.bit).join(' ⊕ '):'XOR';
+ $('ray-info').textContent='Лучи · '+CubeRays.views(flatCubes)[rayIndex].label+
+   (ray?' · № '+(onlyRay+1):'')+(showDigits?' · '+(ray?bits+' = '+ray.parity:'XOR'):'')+
+   (showLines&&selectedView?' · Для пунктира нажмите «Под углом»':'');
+}
+function changeZeros(value){
+ if(value!==100)lastZeroTransparency=value;
+ zeroTransparency=value;zero=true;pressed('zero',zero);
+ syncRayControls();cameraChange();
+}
+function refreshRays(){
+ if(!showDigits&&!showLines)onlyRay=null;
+ syncRayControls();store();cameraChange();
+}
+function setRayView(index,id,oblique){
+ rayButtons()[index].click();
+ onlyRay=id;
+ if(oblique){
+   yaw+=.45;tilt+=tilt>0?-.52:.52;
+   selectedView=null;
+ }
+ sync();cameraChange();
+}
+function openRays(id){
+ bridge.pauseRows();
+ spin=false;pressed('spin',false);
+ const {data}=rayData();
+ CubeRays.openTable(data,rayIndex,id,(index,chosen)=>{
+   if(chosen!=null)showLines=true;
+   showDigits=true;
+   setRayView(index,chosen,chosen!=null);store();
+ });
+}
 function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  const surface=$('live-faces'),ctx=surface.getContext('2d');
  if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
@@ -2134,7 +2467,7 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  function bounds(i){
    const dz=flatCubes?D[i]:0;
    const corners=[0,end*(B[i]+dz),end*(C[i]+dz),end*D[i]];
-   const half=(Math.abs(B[i])+Math.abs(C[i])+Math.abs(D[i]))/2;
+   const half=(Math.abs(B[i])+Math.abs(C[i])+Math.abs(D[i]))/2+(showLines && !selectedView ? .8 : 0);
    const lo=Math.min(...corners)-half,hi=Math.max(...corners)+half;
    return [(lo+hi)/2,hi-lo];
  }
@@ -2165,7 +2498,7 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  ];
  const cubes=[];
  for(let row=0;row<target;row++)for(const cell of growth.rows[row]){
-   if(!cell.bit&&!zero)continue;
+   if(cell.bit?cubeTransparency===100:!zero||zeroTransparency===100)continue;
    const [,b,c,d]=cell.weights,k=flatCubes?b+c+d:d;
    const x=ox+size*(B[0]*b+C[0]*c+D[0]*k),y=oy+size*(B[1]*b+C[1]*c+D[1]*k);
    if(x<-size||x>cw+size||y<-size||y>ch+size)continue;
@@ -2175,24 +2508,29 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  // For non-overlapping cubes on this orthonormal lattice a shared view
  // ray crosses cubes in increasing order of their centre depths.
  cubes.sort((a,b)=>a.depth-b.depth);
- const alpha=1-cubeTransparency/100;
- ctx.globalAlpha=alpha;
  ctx.lineJoin='round';ctx.strokeStyle='#081722';
  ctx.lineWidth=Math.min(2.5,size*.035);
  let hit=null;
  for(const cube of cubes){
    const {x,y,shade}=cube;
+   ctx.globalAlpha=1-(cube.cell.bit?cubeTransparency:zeroTransparency)/100;
    ctx.setTransform(w/cw,0,0,h/ch,x*w/cw,y*h/ch);
    for(let i=0;i<faces.length;i++){
      const path=faces[i].path;
      ctx.fillStyle=palettes[shade][i];ctx.fill(path);
      if(size>3)ctx.stroke(path);
-     if(pendingPick&&alpha&&Math.abs(x-pendingPick.left)<=size&&Math.abs(y-pendingPick.top)<=size&&
+     if(pendingPick&&Math.abs(x-pendingPick.left)<=size&&Math.abs(y-pendingPick.top)<=size&&
        ctx.isPointInPath(path,pendingPick.left*w/cw,pendingPick.top*h/ch))hit=cube;
    }
  }
  ctx.globalAlpha=1;
  ctx.setTransform(1,0,0,1,0,0);
+ if(showDigits||showLines){
+   ctx.setTransform(w/cw,0,0,h/ch,0,0);
+   const picked=CubeRays.draw(ctx,{...rayData(),screen,size,ox,oy,cw,ch,digits:showDigits,paths:showLines,pick:pendingPick,only:onlyRay});
+   ctx.setTransform(1,0,0,1,0,0);
+   if(picked!=null){openRays(picked);return}
+ }
  if(pendingPick&&hit){
    const tip=$('hint');
    tip.textContent='A B C D · '+hit.cell.weights.join(' ')+'\nБит '+hit.cell.bit+' · Кадр '+(hit.row+1);
@@ -2273,6 +2611,7 @@ function lookFrom(button,angle,elevation){
  spin=false;panX=panY=0;pendingPick=null;
  yaw=angle;tilt=elevation;
  if(inline){zoom=1;selectedView=button}
+ if(growingFaces()){rayIndex=rayButtons().indexOf(button);onlyRay=null}
  sync();cameraChange();
 }
 function syncViews(){
@@ -2281,7 +2620,7 @@ function syncViews(){
  const sides=$('sides');
  // A regular triangular base has three sides and three opposite vertices.
  // The horizontal cube layout uses a right triangle on a square grid.
- const angles=square?[0,45,90,135,180,225,270,315]:[0,60,90,120,180,240,270,300];
+ const angles=CubeRays.angles[+square];
  if(sides.dataset.square!==String(square)){
    sides.dataset.square=String(square);
    sides.replaceChildren();
@@ -2317,6 +2656,7 @@ function sync(){
  if(inline){
    $('growth').hidden=!pattern();
    syncViews();
+   syncRayControls();
  }
  $('direction').hidden=document.querySelector('.height-control').hidden=pattern();
  document.querySelector('.legend').hidden=pattern();
@@ -2480,6 +2820,7 @@ $('lift-value').onchange=e=>{
 };
 $('lift-value').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 window.addEventListener('keydown',e=>{
+ if($('rays').open)return;
  if(bridge&&e.key==='Escape'&&!$('manual').open){e.preventDefault();bridge.close();return}
  if($('manual').open||/INPUT|SELECT/.test(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;
  const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
@@ -2512,7 +2853,7 @@ canvas.onpointermove=e=>{
  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
  if(touches.size===2){const d=gap();if(dist&&d)scaleZoom(d/dist);dist=d}
  else{if(start&&Math.hypot(p.x-start[0],p.y-start[1])<3)return;
-   if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null}
+   if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null;if(growingFaces())syncRayControls()}
    start=null;yaw-=dx*.009;tilt+=dy*.009}
  spin=false;pressed('spin',false);cameraChange();
 };
@@ -2538,6 +2879,7 @@ if(inline)bridge.ready(()=>{
 else if(bridge)bridge.ready();
 if(inline&&bridge.startRows){
  mode='sierpinski';resetCamera();setGrowth(true);
+ if(bridge.frontRays){showDigits=true;setRayView(0,null,false)}
 }
 })();
 

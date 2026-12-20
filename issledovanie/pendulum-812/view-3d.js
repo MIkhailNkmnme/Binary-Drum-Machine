@@ -44,6 +44,10 @@ if(!live&&source!=='original'){
 let placement=prefs.placement==='vertices'?'vertices':'faces';
 let panX=0,panY=0,transparency=num(prefs.transparency??preferences('rows').transparency,35,0,100);
 let cubeTransparency=num(prefs.cubeTransparency,0,0,100);
+let zeroTransparency=num(prefs.zeroTransparency,cubeTransparency,0,100);
+let lastZeroTransparency=zeroTransparency===100?num(prefs.lastZeroTransparency,0,0,99):zeroTransparency;
+let showDigits=prefs.rayDigits==='1',showLines=prefs.rayLines==='1';
+let rayIndex=0,onlyRay=null,rayCache=null;
 let selectedView=null;
 const faceButtons=all('#look button:not(#growth)');
 const directions=[
@@ -124,6 +128,18 @@ if(inline){
  };
  $('cube-top').onclick=()=>lookFrom($('cube-top'),0,Math.PI/2);
  $('view-below').onclick=()=>lookFrom($('view-below'),0,-Math.PI/2);
+ $('zero-opacity').oninput=e=>changeZeros(+e.target.value);
+ $('zero-opacity').onchange=store;
+ $('clear-zeros').onclick=()=>{changeZeros(zeroTransparency===100?lastZeroTransparency:100);store()};
+ $('ray-digits').onclick=()=>{showDigits=!showDigits;refreshRays()};
+ $('ray-lines').onclick=()=>{showLines=!showLines;refreshRays()};
+ $('ray-angle').onclick=()=>{
+   const enable=!showDigits&&!showLines;
+   if(enable)showLines=true;
+   setRayView(rayIndex,onlyRay,enable||!!selectedView);store();
+ };
+ $('ray-all').onclick=()=>{onlyRay=null;sync();cameraChange()};
+ $('ray-table').onclick=()=>openRays(onlyRay);
 }
 if(standalone){
  $('back').hidden=false;
@@ -169,6 +185,9 @@ function store(){
  if(inline){
    v.flatCubes=flatCubes?'1':'0';
    v.cubeTransparency=cubeTransparency;
+   v.zeroTransparency=zeroTransparency;
+   v.lastZeroTransparency=lastZeroTransparency;
+   v.rayDigits=showDigits?'1':'0';v.rayLines=showLines?'1':'0';
    if(growth)v.zero=priorZero?'1':'0';
  }
  try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
@@ -179,13 +198,13 @@ function store(){
  }
 }
 function resetCamera(){
- selectedView=null;
+ selectedView=null;onlyRay=null;rayIndex=0;
  panX=panY=0;
  yaw={field:-.45,fold:-.35,bi:.44,tips:-.43,tetra:placement==='faces' ? Math.PI/3 : .29,sierpinski:.72}[mode];
  tilt={field:.87,fold:.97,bi:.33,tips:.58,tetra:placement==='faces' ? -Math.asin(1/3) : .35,sierpinski:.48}[mode];zoom=1;
  if(!live&&source!=='original'&&mode==='field'){yaw=0;tilt=1.32}
  if(growingFaces()){yaw=flatCubes ? .24 : 0;tilt=flatCubes ? .72 : Math.PI/2}
- if(growingFaces()&&!flatCubes)selectedView=$('cube-top');
+ if(growingFaces()&&!flatCubes){selectedView=$('cube-top');rayIndex=8}
  redraw=true;
 }
 const indices=['I','II','III','IV'];
@@ -528,6 +547,7 @@ function setGrowth(active){
  }else{
    growth=null;zero=priorZero;spin=false;resetCamera();
  }
+ rayCache=null;onlyRay=null;
  bridge.growth(growth?.rows.length??0);
  scene=null;pendingPick=null;sync();schedule();
 }
@@ -536,6 +556,10 @@ function update(){
    scene=growth;
    faceMaps=[];scaleY=0;
    const count=growth.n+1;
+   if(onlyRay!=null){
+     if(onlyRay>=rayData().rays.length)onlyRay=null;
+     syncRayControls();
+   }
    const part=target<=count?'Грани I–III · '+target+' / '+count:'Основание · '+(target-count)+' / '+(growth.rows.length-count);
    $('dims').textContent=part+' · Кадр '+target+' / '+growth.rows.length;
    $('live-faces').hidden=false;
@@ -724,6 +748,67 @@ function cubeNormal(i){
  // The side opposite D in the horizontal layout has local equation z=x+y.
  return [flatCubes?unit(sub(plus(b,c),d)):mul(d,-1),mul(b,-1),mul(c,-1),[0,-1,0]][i];
 }
+function rayButtons(){
+ return [...$('sides').children,$('cube-top'),$('view-below'),...faceButtons];
+}
+function rayData(){
+ if(!rayCache||rayCache.growth!==growth||rayCache.data.frame!==target||rayCache.data.flat!==flatCubes){
+   rayCache={growth,data:CubeRays.snapshot(growth,target,flatCubes)};
+ }
+ if(rayCache.index!==rayIndex){
+   rayCache.rays=CubeRays.lines(rayCache.data,rayIndex);
+   rayCache.index=rayIndex;
+ }
+ return rayCache;
+}
+function syncRayControls(){
+ const active=growingFaces();
+ $('zero-opacity-box').hidden=$('ray-actions').hidden=!active;
+ $('opacity-title').textContent=active?'1':'Прозрачность';
+ $('opacity').setAttribute('aria-label',active?'Прозрачность единиц в процентах':'Прозрачность четырёх граней в процентах');
+ $('opacity-box').title=active?'Прозрачность единиц в процентах':'';
+ if(!active){$('ray-info').hidden=true;return}
+ $('zero-opacity').value=zeroTransparency;
+ $('zero-opacity-value').value=zeroTransparency+'%';
+ pressed('clear-zeros',zeroTransparency===100);
+ pressed('ray-digits',showDigits);pressed('ray-lines',showLines);
+ pressed('ray-angle',!selectedView&&(showDigits||showLines));
+ $('ray-all').hidden=onlyRay==null;
+ $('ray-info').hidden=!showDigits&&!showLines;
+ const ray=onlyRay==null?null:rayData().rays[onlyRay];
+ const bits=ray?.points.length<=12?ray.points.map(p=>p.cell.bit).join(' ⊕ '):'XOR';
+ $('ray-info').textContent='Лучи · '+CubeRays.views(flatCubes)[rayIndex].label+
+   (ray?' · № '+(onlyRay+1):'')+(showDigits?' · '+(ray?bits+' = '+ray.parity:'XOR'):'')+
+   (showLines&&selectedView?' · Для пунктира нажмите «Под углом»':'');
+}
+function changeZeros(value){
+ if(value!==100)lastZeroTransparency=value;
+ zeroTransparency=value;zero=true;pressed('zero',zero);
+ syncRayControls();cameraChange();
+}
+function refreshRays(){
+ if(!showDigits&&!showLines)onlyRay=null;
+ syncRayControls();store();cameraChange();
+}
+function setRayView(index,id,oblique){
+ rayButtons()[index].click();
+ onlyRay=id;
+ if(oblique){
+   yaw+=.45;tilt+=tilt>0?-.52:.52;
+   selectedView=null;
+ }
+ sync();cameraChange();
+}
+function openRays(id){
+ bridge.pauseRows();
+ spin=false;pressed('spin',false);
+ const {data}=rayData();
+ CubeRays.openTable(data,rayIndex,id,(index,chosen)=>{
+   if(chosen!=null)showLines=true;
+   showDigits=true;
+   setRayView(index,chosen,chosen!=null);store();
+ });
+}
 function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  const surface=$('live-faces'),ctx=surface.getContext('2d');
  if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
@@ -738,7 +823,7 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  function bounds(i){
    const dz=flatCubes?D[i]:0;
    const corners=[0,end*(B[i]+dz),end*(C[i]+dz),end*D[i]];
-   const half=(Math.abs(B[i])+Math.abs(C[i])+Math.abs(D[i]))/2;
+   const half=(Math.abs(B[i])+Math.abs(C[i])+Math.abs(D[i]))/2+(showLines && !selectedView ? .8 : 0);
    const lo=Math.min(...corners)-half,hi=Math.max(...corners)+half;
    return [(lo+hi)/2,hi-lo];
  }
@@ -769,7 +854,7 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  ];
  const cubes=[];
  for(let row=0;row<target;row++)for(const cell of growth.rows[row]){
-   if(!cell.bit&&!zero)continue;
+   if(cell.bit?cubeTransparency===100:!zero||zeroTransparency===100)continue;
    const [,b,c,d]=cell.weights,k=flatCubes?b+c+d:d;
    const x=ox+size*(B[0]*b+C[0]*c+D[0]*k),y=oy+size*(B[1]*b+C[1]*c+D[1]*k);
    if(x<-size||x>cw+size||y<-size||y>ch+size)continue;
@@ -779,24 +864,29 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  // For non-overlapping cubes on this orthonormal lattice a shared view
  // ray crosses cubes in increasing order of their centre depths.
  cubes.sort((a,b)=>a.depth-b.depth);
- const alpha=1-cubeTransparency/100;
- ctx.globalAlpha=alpha;
  ctx.lineJoin='round';ctx.strokeStyle='#081722';
  ctx.lineWidth=Math.min(2.5,size*.035);
  let hit=null;
  for(const cube of cubes){
    const {x,y,shade}=cube;
+   ctx.globalAlpha=1-(cube.cell.bit?cubeTransparency:zeroTransparency)/100;
    ctx.setTransform(w/cw,0,0,h/ch,x*w/cw,y*h/ch);
    for(let i=0;i<faces.length;i++){
      const path=faces[i].path;
      ctx.fillStyle=palettes[shade][i];ctx.fill(path);
      if(size>3)ctx.stroke(path);
-     if(pendingPick&&alpha&&Math.abs(x-pendingPick.left)<=size&&Math.abs(y-pendingPick.top)<=size&&
+     if(pendingPick&&Math.abs(x-pendingPick.left)<=size&&Math.abs(y-pendingPick.top)<=size&&
        ctx.isPointInPath(path,pendingPick.left*w/cw,pendingPick.top*h/ch))hit=cube;
    }
  }
  ctx.globalAlpha=1;
  ctx.setTransform(1,0,0,1,0,0);
+ if(showDigits||showLines){
+   ctx.setTransform(w/cw,0,0,h/ch,0,0);
+   const picked=CubeRays.draw(ctx,{...rayData(),screen,size,ox,oy,cw,ch,digits:showDigits,paths:showLines,pick:pendingPick,only:onlyRay});
+   ctx.setTransform(1,0,0,1,0,0);
+   if(picked!=null){openRays(picked);return}
+ }
  if(pendingPick&&hit){
    const tip=$('hint');
    tip.textContent='A B C D · '+hit.cell.weights.join(' ')+'\nБит '+hit.cell.bit+' · Кадр '+(hit.row+1);
@@ -877,6 +967,7 @@ function lookFrom(button,angle,elevation){
  spin=false;panX=panY=0;pendingPick=null;
  yaw=angle;tilt=elevation;
  if(inline){zoom=1;selectedView=button}
+ if(growingFaces()){rayIndex=rayButtons().indexOf(button);onlyRay=null}
  sync();cameraChange();
 }
 function syncViews(){
@@ -885,7 +976,7 @@ function syncViews(){
  const sides=$('sides');
  // A regular triangular base has three sides and three opposite vertices.
  // The horizontal cube layout uses a right triangle on a square grid.
- const angles=square?[0,45,90,135,180,225,270,315]:[0,60,90,120,180,240,270,300];
+ const angles=CubeRays.angles[+square];
  if(sides.dataset.square!==String(square)){
    sides.dataset.square=String(square);
    sides.replaceChildren();
@@ -921,6 +1012,7 @@ function sync(){
  if(inline){
    $('growth').hidden=!pattern();
    syncViews();
+   syncRayControls();
  }
  $('direction').hidden=document.querySelector('.height-control').hidden=pattern();
  document.querySelector('.legend').hidden=pattern();
@@ -1084,6 +1176,7 @@ $('lift-value').onchange=e=>{
 };
 $('lift-value').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 window.addEventListener('keydown',e=>{
+ if($('rays').open)return;
  if(bridge&&e.key==='Escape'&&!$('manual').open){e.preventDefault();bridge.close();return}
  if($('manual').open||/INPUT|SELECT/.test(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;
  const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
@@ -1116,7 +1209,7 @@ canvas.onpointermove=e=>{
  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
  if(touches.size===2){const d=gap();if(dist&&d)scaleZoom(d/dist);dist=d}
  else{if(start&&Math.hypot(p.x-start[0],p.y-start[1])<3)return;
-   if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null}
+   if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null;if(growingFaces())syncRayControls()}
    start=null;yaw-=dx*.009;tilt+=dy*.009}
  spin=false;pressed('spin',false);cameraChange();
 };
@@ -1142,5 +1235,6 @@ if(inline)bridge.ready(()=>{
 else if(bridge)bridge.ready();
 if(inline&&bridge.startRows){
  mode='sierpinski';resetCamera();setGrowth(true);
+ if(bridge.frontRays){showDigits=true;setRayView(0,null,false)}
 }
 })();

@@ -10,7 +10,7 @@ const model=()=>[app('mayatnik-core.js'),app('mayatnik-edge-flow.js'),app('rhomb
  read('model-3d.js').replace('/* engine */',()=>functions).replace('/* scene */{}',()=>JSON.stringify(settings))].join('\n;\n');
 module.exports={model};
 if(require.main===module){
- const js=[model(),read('view-3d.js'),read('../../_js/hub-button-text.js')].join('\n;\n');
+ const js=[model(),read('cube-rays.js'),read('view-3d.js'),read('../../_js/hub-button-text.js')].join('\n;\n');
  const html=read('3d.src.html').replace('/* grozd */',()=>read('../../_js/grozd.css')).replace('/* player */',()=>js);
  const page=html.replace(/[ \t]+$/gm,'');
  fs.writeFileSync(path.resolve(__dirname,'3d.html'),page);
