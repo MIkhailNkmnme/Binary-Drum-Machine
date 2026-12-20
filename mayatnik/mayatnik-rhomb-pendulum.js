@@ -9464,7 +9464,9 @@
         !view.gifCrop.enabled && !rhombCopiesActive();
       const visibleHeight = innerHeight - (parseFloat(fieldBoard.style.getPropertyValue("--romb-bottom-space")) || 42);
       if (normalDraftField && !builder?.editing && !frameSequenceActive() && cssHeight >= visibleHeight) {
-        bottomScrollSpace = Math.ceil(Math.max(0, visibleHeight) / 2);
+        const stop = fieldLiftStop(rect);
+        bottomScrollSpace = stop === null ? Math.ceil(Math.max(0, visibleHeight) / 2)
+          : Math.max(0, visibleHeight - stop);
       }
       if (!mobileDraft?.matches && !fieldTurn?.active && !fieldBoard.hasAttribute("data-side-source-hidden") &&
           ((normalDraftField && cssHeight >= visibleHeight) ||
@@ -9791,7 +9793,7 @@
         if (dy || start.scrolled || revealField) {
           const rows = start.bounds.bottom - start.bounds.top;
           const limit = fieldBottomScrollSpace
-            ? start.pageTop + rows * start.cssScale - fieldBottomScrollSpace
+            ? start.pageTop + rows * start.cssScale - (fieldLiftStop(canvas.getBoundingClientRect()) ?? fieldBottomScrollSpace)
             : start.pageTop + Math.max(0, rows - start.visibleRows) * start.cssScale;
           const top = clamp(start.scrollTop + dy * start.cssScale, start.minTop, limit);
           if (revealField || scrollY >= start.minTop || top > start.minTop) {
@@ -12644,7 +12646,7 @@
       const cssScale = scale / ratio;
       const canPan = canPanDraftField();
       const centerLimit = canPan ? panCenter : boundCenter;
-      let centerOffset = 0;
+      let centerOffset = 0, liftStop = null;
       if (!fixedVideoFormat() && fieldTurn?.active) {
         fieldTurn.positionCamera(view,bounds,cssScale,fullHeight,fieldTopScrollSpace,boundCenter,fieldBottomScrollSpace);
       } else if (!fixedVideoFormat()) {
@@ -12665,6 +12667,7 @@
           // A layout inset must not accumulate in a movable camera on each repaint.
           centerOffset = Math.max(0, fieldCenterReferenceHeight - rect.height) / 2;
           if (!canPan) { view.y -= centerOffset / cssScale; centerOffset = 0; }
+          if (!scrollsWithPage && canPan && printedField) liftStop = fieldLiftStop(rect);
           if (!scrollsWithPage && canPan && printedField && fieldCenterReferenceHeight) {
             const dock = play.getBoundingClientRect();
             const dockTop = dock.height ? dock.top : innerHeight;
@@ -12736,6 +12739,14 @@
             centerOffset=0;
           }
         }
+      }
+      if (liftStop !== null) {
+        // Invert fieldScreenRect on the display raster. Choose the first whole
+        // pixel origin that reaches the tip. A page leaving for the strip below
+        // must carry the field with it, without sliding the picture inside it.
+        const localTip = Math.min(rect.height,liftStop - Math.max(0,rect.top));
+        const firstY = Math.ceil(localTip * h / rect.height - printedField.bottom * scale);
+        view.y = Math.min(view.y,(h / 2 + centerOffset * ratio - firstY) / scale);
       }
       // The film is a screen-space window. Moving it never changes source cells.
       const placement=windowBox && manualFilm.place(rect,w,h,centerOffset*ratio,
@@ -21011,6 +21022,30 @@
     fitMeasures.toggleAttribute("hidden", !solid);
   }
 
+  // Both the camera stop and the play/step cutouts use the same full-size
+  // diamond, including the width constraint on narrow screens.
+  function lowerPlayGeometry(left, right, dock, lowerEnd, dockTop, narrowSides) {
+    const axis = dock?.width ? dock.left + dock.width / 2 : (left + right) / 2;
+    const playEnd = dock?.height && lowerEnd === dockTop
+      ? Math.min(innerHeight,dock.bottom) : lowerEnd;
+    const arrowRatio = (50 + arrowLook.thickness) / 100;
+    const sideRoom = Math.max(0, Math.min(axis-left, right-axis, narrowSides ? (right-left)*.2 : Infinity));
+    const maxDiagonal = sideRoom / (arrowRatio + .08);
+    const tip = Math.max(lowerEnd - 192, playEnd - maxDiagonal);
+    return {axis,playEnd,arrowRatio,sideRoom,maxDiagonal,tip};
+  }
+
+  function fieldLiftStop(rect) {
+    if (!canPanDraftField() || scenePlayer || selectedAssembly || manualFilm?.active ||
+        fieldStack?.active || fieldActions?.parentElement !== fieldStage) return null;
+    const left = Math.max(0,rect.left), right = Math.min(document.documentElement.clientWidth,rect.right);
+    if (right <= left) return null;
+    const dock = play.getBoundingClientRect();
+    const dockTop = Math.min(innerHeight,dock.height ? dock.top : innerHeight);
+    const {tip} = lowerPlayGeometry(left,right,dock,dockTop,dockTop,false);
+    return Math.max(0,tip);
+  }
+
   function positionFieldActions(rect, field, dimensions, sideWorkspace = false, projection = null) {
     const dock = field && play.getBoundingClientRect();
     const physical = !sideWorkspace && fieldTurn?.active ? fieldTurn.physicalRect() : rect;
@@ -21040,21 +21075,12 @@
       return;
     }
     const from = clamp(field.left, left, right), to = clamp(field.right, left, right);
-    const axis = dock?.width ? dock.left + dock.width / 2 : (left + right) / 2;
-    // Let the diamond and both arrow cutouts shrink to zero as the field reaches the edge.
-    const playEnd = dock?.height && lowerEnd === dockTop
-      ? Math.min(innerHeight,dock.bottom) : lowerEnd;
-    const lowerTop = clamp(field.bottom, top, playEnd);
     const phases = sideWorkspace && fieldActions.parentElement === phaseActionViewport;
     const narrowSides=sideWorkspace && !phases;
-    // The mask can overlap the diamond's bounding box: their facing edges are parallel.
-    // Reserve a small margin even when the controls occupy only the editor's side strips.
-    const arrowRatio = (50 + arrowLook.thickness) / 100;
-    const sideRoom = Math.max(0, Math.min(axis-left, right-axis, narrowSides ? (right-left)*.2 : Infinity));
-    const maxDiagonal = sideRoom / (arrowRatio + .08);
-    // Use the same diagonal on both axes, including the cutouts in the step zones.
-    const diameter = Math.min(192 + (playEnd - lowerEnd), playEnd - lowerTop, maxDiagonal);
-    const playTop = playEnd - diameter;
+    const {axis,playEnd,arrowRatio,sideRoom,maxDiagonal,tip} =
+      lowerPlayGeometry(left,right,dock,lowerEnd,dockTop,narrowSides);
+    const playTop = clamp(field.bottom,Math.max(top,tip),playEnd);
+    const diameter = playEnd - playTop;
     // Mirror the lower action in the free space above the drawing. Unlike the
     // bottom dock, the upper control stays reachable even with no free space.
     const upperDock=topTransport?.topPlay.getBoundingClientRect();
@@ -21501,9 +21527,14 @@
           let step = Math.round(delta);
           drag.remainder = delta - step;
           if (drag.limitTop && step > 0) {
-            const top = fieldStage.getBoundingClientRect().top + fieldTopScrollSpace +
-              (fullFieldBounds().top - box.top) * scale;
-            step = limitLift(step, top);
+            const origin = fieldStage.getBoundingClientRect().top + fieldTopScrollSpace;
+            const printed = fullFieldBounds();
+            step = limitLift(step, origin + (printed.top - box.top) * scale);
+            const stop = fieldLiftStop(rect);
+            if (stop !== null) {
+              const bottom = origin + (printed.bottom - box.top) * scale;
+              step = Math.min(step, Math.max(0,bottom - stop));
+            }
           }
           window.scrollBy({top:step, behavior:"instant"});
         } else {
