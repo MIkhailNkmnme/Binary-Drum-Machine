@@ -83,17 +83,9 @@
     const tip = box.width >= 95 || inkWidth + 15 >= 95 ? 15.5 : 7.5;
     const limit = document.documentElement.clientWidth;
     const width = Math.min(limit, Math.max(box.width, Math.ceil(inkWidth) + 2 * tip));
-    // Leave the actual button uncovered. Even a wide label stays inside the window.
-    const gap = 1, height = 31;
-    let top = box.top + (box.height - height) / 2;
-    let left = box.right + gap;
-    if (left + width > limit) {
-      left = box.left - gap - width;
-      if (left < 0) {
-        left = Math.max(0, Math.min(limit - width, box.left + (box.width - width) / 2));
-        top = box.top >= height + gap ? box.top - height - gap : box.bottom + gap;
-      }
-    }
+    const height = 31;
+    const top = box.top + (box.height - height) / 2;
+    const left = Math.max(0, Math.min(limit - width, box.left + (box.width - width) / 2));
     const selected = control.matches('[aria-pressed=true],[aria-expanded=true],[aria-selected=true],.gz-on');
     preview.style.setProperty("--edge", edge);
     preview.style.setProperty("--rim", selected ? "2px" : "1px");

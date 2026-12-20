@@ -16182,8 +16182,9 @@
         event.preventDefault();
         event.stopPropagation();
         // Match the visual order without changing option indices or focus targets.
-        const selected = toggleMotion && choices.find(choice => choice.value === select.value);
-        const rows = selected ? [selected, ...choices.filter(choice => choice !== selected)] : choices;
+        const rows = toggleMotion
+          ? choices.slice().sort((a, b) => Number(a.style.order) - Number(b.style.order))
+          : choices;
         rows[(rows.indexOf(event.target) + step + rows.length) % rows.length].focus();
       });
       return;

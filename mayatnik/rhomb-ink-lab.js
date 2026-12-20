@@ -2002,6 +2002,7 @@
           setOpen(!!pins[bit]);
           levelGroups.append(branch);
           branch.append(header.head,section);
+          window.MayatnikRhombGroups?.mountRowOrder?.(branch,section);
           return {bit,setOpen,head:header.head,section};
         });
         const pickerLabel=el('label',{className:'level-zero-picker',textContent:'Цвет 0'});

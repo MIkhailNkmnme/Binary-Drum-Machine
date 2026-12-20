@@ -107,8 +107,8 @@
   #rhomb-pendulum #romb-serp-options button[aria-pressed="true"]::before { inset:2px; }
   #rhomb-pendulum #romb-serp-options button:disabled { opacity:.4; cursor:default; }
 
-  /* Only sort rows, never the buttons inside a split row or the anchors of
-     the Serp grid. Equal order keeps source order and restores it on release. */
+  /* The row order controller assigns priority on pointer leave. Flatten
+     structural wrappers to place their commands in the same grid. */
   #rhomb-pendulum .romb-group-content > :is(.romb-setting:has(> .romb-motion-options),
     .romb-pattern-modes, #romb-wave-controls):not([hidden]),
   #rhomb-pendulum .romb-group-content .romb-motion-options:not([hidden]) {
@@ -118,15 +118,6 @@
     .romb-area-fill-tools,#romb-wave-controls,#romb-book-controls,#romb-phase-cycle-controls,
     #romb-assembly-center-options,.romb-pattern-palette,#romb-sound-panel) {
     reading-flow:grid-rows;
-    & > :is(button,summary,.gz-hx):is([aria-pressed=true],[aria-selected=true],.gz-on):not(:disabled,[aria-disabled=true],[hidden]),
-    & > :is(.gz-pair,.romb-setting,details):has(> :is(button,summary,.gz-half):is([aria-pressed=true],[aria-selected=true],.gz-on):not(:disabled,[aria-disabled=true],[hidden])),
-    & > .romb-setting:has(> .gz-pair:not([hidden]) > button[aria-pressed=true]:enabled:not([hidden],[aria-disabled=true])) {
-      order:-1;
-    }
-  }
-  /* Preserve the named tracks for parity, gradient and level filters. */
-  :scope #romb-level-groups section > button:is([data-palette],[data-zero-palette])[aria-pressed=true] {
-    order:-1;
   }
 
   /* Packed panels and the drag grid consume the same pitch. */
