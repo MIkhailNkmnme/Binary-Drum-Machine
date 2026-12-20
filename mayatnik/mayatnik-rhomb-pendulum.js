@@ -21279,6 +21279,16 @@
           return sceneUrl({...scene,settings,frame:at,lap:0,phase:{factor:2,page:1}});
         },
         get calculatedFrame() { return frame; },
+        // Read only while splitting the current pass into independent pieces.
+        get layoutLevels(){return inkLab?{ink:field.ink,inkInput:field.inkInput}:null},
+        paintLayout({bits,pixels,width:W,height:H,levels}){
+          if(inkLab && levels){
+            const source={val:bits,...levels};
+            for(let i=0;i<bits.length;i++)pixels[i]=inkLab.ink(source,i);
+          }else{
+            paintSideCompositionColors({width:W,height:H,pixels},{bits,W,H,x:0,y:0,scale:1});
+          }
+        },
         // Unmixed layers for the constructor. Keep both inputs at a crossing
         // so moving a diamond reveals the original cells under it.
         sidePieces(){
@@ -21289,13 +21299,21 @@
           for(const old of stride?[true,false]:[false]){
             for(const [i,[x,y,side,source,flip]] of tiles.entries()){
               const bits=new Int8Array(size*size).fill(-1);
+              const levels=inkLab?{ink:new Uint32Array(bits.length),inkInput:new Uint8Array(bits.length)}:null;
               if(frame && (!old||prior)){
                 const input=old?prior.sources[Math.floor(i/2)]:source;
+                if(levels){
+                  const sourceLevels=old?priorLevels:field;
+                  target.projectLevel=(index,cell)=>{
+                    levels.ink[index]=sourceLevels.ink[cell];
+                    levels.inkInput[index]=sourceLevels.inkInput[cell];
+                  };
+                }
                 paintSideAssemblyPixels(target,side,1,radius,0,{origin:0},input,flip,
                   {bits:new Uint8Array(bits.length),mode:"xor",recolor:true,result:bits},old?prior.bits:field.val);
               }
               const label=stride?(old?"Пред. ":"Тек. ")+(i?"низ":"верх"):"Ромб "+(i+1);
-              layers.push({bits,left:x-radius-(old?stride:0),top:y,width:size,height:size,name:label});
+              layers.push({bits,levels,left:x-radius-(old?stride:0),top:y,width:size,height:size,name:label});
             }
           }
           return layers;

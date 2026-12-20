@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v156 · Зеркалиус</title>
+<title>Плеер v157 · Зеркалиус</title>
 <link rel="preload" href="_fonts/ZerkTeletype.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
 <link rel="stylesheet" href="_js/player-library.css?v=4">
-<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=155">
+<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=157">
 <link rel="stylesheet" href="mayatnik/rhomb-transport.css?v=1">
 <script defer src="mayatnik/rhomb-transport.js?v=1"></script>
 <script defer src="_js/zerkalius-watermark.js?v=013"></script>
@@ -19,18 +19,18 @@
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/mark.js?v=10"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/period.js?v=112"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout-motion.js?v=132"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout.js?v=153"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout.js?v=157"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-vertical.js?v=148"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-assembly.js?v=155"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-scheme.js?v=141"></script>
 <script defer src="mayatnik/rhomb-ink-lab.js?v=756"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=156"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=157"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v156</span></div>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v157</span></div>
 <details id="playerMode">
   <summary aria-label="Выбор маятника и сборки"><span>СтороныЧерёд · 1/2</span></summary>
   <div role="group" aria-label="Расчёт поля">
@@ -546,6 +546,10 @@
 <p>Для сравнения с полем выберите фазу I–IV и кратность ×2, ×4, ×8 или выше. При ×2 каждая клетка выбранной фазы закрывает свой блок 2×2, при ×4 клетка подфазы закрывает блок 4×4. Списки слева направо задают путь от первого уровня к последнему. По умолчанию выбрана I. Кнопка «Слой» смешивает цвета поля и фазы поровну. «XOR» сравнивает биты до раскраски. При совпадении получается 0, при различии 1. Одна занятая клетка сохраняет свой бит, две пустые оставляют фон. Повторное нажатие активной кнопки возвращает поле. Сравнение действует только на основном экране. В ленте, PNG и GIF остаётся исходное изображение.</p>
 <p>Ромбы 1, 4, 16 и 64 под выбором масштаба задают глубину напрямую. 1 скрывает фазы; остальные числа показывают количество фаз на последнем уровне. При 4 видны только четыре боковые фазы. При 16 вокруг каждой появляются четыре угловые подфазы. При 64 у каждой из шестнадцати открываются ещё четыре угла. Слева направо вверху расположены 1 и 2, внизу 3 и 4. Угловые изображения служат для просмотра подфаз. Наведите указатель на одну из четырёх крупных миниатюр и нажмите небольшой ромб «Перейти в фазу» в центре. На телефоне сначала коснитесь миниатюры, чтобы появилась кнопка. После нажатия на ромб фаза откроется в центре, а по бокам появятся ещё четыре выборки. Например, путь «Поле → 2 → 3» оставляет клетки (4x + 1, 4y + 2) исходного поля. ↑ возвращает один уровень, ⌂ открывает исходную сборку. Когда невозможно получить четыре непустые по размеру сетки, деление заканчивается. Для сохранения без перехода нажмите ромб с номером фазы справа.</p></div></section>
 <h3 id="layoutGuide">Конструктор вида</h3>
+<p>При уменьшении ниже 1:1 появляется красная кнопка «Усреднение цветов». Нажмите её, чтобы вернуться к одной клетке на пиксель с тем же центром обзора.</p>
+<p>Кнопки − и + около номера кадра добавляют слева предыдущий кадр или справа следующий. Повторяйте для расширения окна. Выберите копию, чтобы переместить, повернуть или удалить её кнопкой ⊖. При пуске все позиции сохраняют разницу с основным кадром. В каждой вкладке сохраняется своё расположение.</p>
+<p>«Накопление XOR» начинает с текущего кадра. При пуске кадры идут с шагом 1, и каждая позиция добавляет биты нового кадра к своему следу по XOR. Повторная отрисовка и смена масштаба след не меняют. «Сброс» начинает заново с текущего кадра. Выключение накопления или смена вкладки удаляет след.</p>
+<p>«Перекрасить» применяет текущую раскраску плеера ко всей собранной фигуре после наложения битов. «XOR с цветом» берёт цвет единицы при встрече с нулём. При 1 ⊕ 1 получается 0 с цветом последней единицы в порядке сборки. Выбор детали мышью на порядок не влияет. При 0 ⊕ 0 остаётся цвет первого нуля. Пустые клетки пропускаются. Повторное нажатие возвращает обычную раскраску.</p>
 <p>Закройте конструктор крестиком, клавишей Esc или кнопкой браузера «Назад». Плеер покажет выбранную сборку «Части» или «Фазы» и продолжит пересчитывать её при смене кадров. Перетаскивайте поле для обзора, меняйте масштаб колёсиком или кнопками − и +. Кнопки «Исходный вид» и «Моя сборка» под конструктором переключают виды без потери работы.</p>
 <p>Положение и повороты деталей, маршруты и выбранный вид сохраняются в этом браузере для текущей модели и размера поля. Для фаз учитывается путь и глубина. В нижней ленте видна только основная фигура каждого кадра. На большом поле выберите 1, чтобы оставить только сборку, или 4, 16, 64 для её фаз. PNG, GIF и файлы состояния используют исходные кадры.</p>
 <p>В «Конструкторе вида» выберите поле или фазу касанием, на миникарте или кнопкой с названием фазы. Перетаскивайте её по клеткам. Кнопка ⊙ включает привязку. Бирюзовый пунктир показывает общую ось, золотой цвет — границу, розовое кольцо — совмещённые вершины. Удерживайте Alt для свободного перемещения. Стрелки всегда сдвигают на одну клетку.</p>
@@ -639,7 +643,20 @@
       <button type="button" id="layoutParts" aria-pressed="false">Части</button>
       <button type="button" id="layoutPhases" aria-pressed="true">Фазы</button>
     </div>
-    <output id="layoutFrame" aria-live="off"></output>
+    <div id="layoutPaint" role="group" aria-label="Цвет сборки">
+      <button type="button" id="layoutRepaint" aria-pressed="false" title="Заново применить раскраску плеера ко всей сборке">Перекрасить</button>
+      <button type="button" id="layoutColorXor" aria-pressed="false" title="Единица передаёт цвет нулю. При 1 ⊕ 1 ноль сохраняет цвет последней единицы">XOR с цветом</button>
+    </div>
+    <div id="layoutFrames" role="group" aria-label="Копии соседних кадров">
+      <button type="button" id="layoutPrevCopy" title="Добавить предыдущий кадр" aria-label="Добавить предыдущий кадр">−</button>
+      <output id="layoutFrame" aria-live="off"></output>
+      <button type="button" id="layoutNextCopy" title="Добавить следующий кадр" aria-label="Добавить следующий кадр">+</button>
+      <button type="button" id="layoutDropCopy" title="Удалить выбранную копию кадра" aria-label="Удалить выбранную копию кадра" disabled>⊖</button>
+    </div>
+    <div id="layoutTrailTools" role="group" aria-label="Накопление кадров">
+      <button type="button" id="layoutTrail" aria-pressed="false" title="Каждый новый кадр добавляется по XOR на своём месте. При пуске шаг 1">Накопление XOR</button>
+      <button type="button" id="layoutTrailClear" disabled title="Начать след заново с текущего кадра">Сброс</button>
+    </div>
     <button data-act="snap" aria-label="Привязка к осям, границам и вершинам. Alt временно отключает привязку" aria-pressed="true">⊙</button>
     <button data-act="back" aria-label="Предыдущий кадр">❘◀</button>
     <button data-act="play" aria-label="Пуск">▶</button>
@@ -651,7 +668,8 @@
     <span id="layoutPoint" hidden></span>
     <output id="layoutTip">Выберите фазу на поле или на карте. Перетащите фазу или сдвигайте стрелками. ⊙ — привязка к осям, границам и вершинам. Alt — свободный ход. Масштаб — колёсиком или кнопками − и +. «Ход» задаёт движение на неподвижном кадре. При наложении битов — XOR.</output>
     <output id="layoutSnap" hidden></output>
-    <output id="layoutAverage" hidden>Усреднение цветов</output>
+    <button type="button" id="layoutAverage" hidden title="Вернуть масштаб 1:1" aria-label="Усреднение цветов. Вернуть масштаб 1:1">Усреднение цветов <span>1:1</span></button>
+    <output id="layoutLoading" hidden role="status">Расчёт соседних кадров…</output>
     <section id="routePanel" aria-labelledby="routeTitle" hidden>
       <div class="routeRow"><strong id="routeTitle">Ход</strong><button type="button" id="routeClose" aria-label="Закрыть настройки движения">×</button></div>
       <div class="routeRow" id="routeModes">

@@ -10,7 +10,7 @@ window.XorPlayerLayout=(()=>{
   // Recompute from the original samples on every turn, including odd-sized phases.
   function raster(tile,pitch){
     const {dx,dy,width:w,height:h,step:s}=tile.grid;
-    if(tile.part!=null)pitch=w;
+    if(tile.part!=null||tile.offset)pitch=w;
     const origin=dy*pitch+dx,row=pitch*s,right=(w-1)*s,bottom=(h-1)*row;
     const [first,across,down]=[
       [origin,s,row],[origin+bottom,-row,s],
@@ -24,7 +24,7 @@ window.XorPlayerLayout=(()=>{
   // sampled cell lattice before adding the half-cell clearance for contact.
   function snapShape(tile,raw){
     const {dx,dy,step,width,height}=tile.grid;
-    if(tile.part!=null)raw={width,height};
+    if(tile.part!=null||tile.offset)raw={width,height};
     const r=(raw.width-1)/2,span=r/step;
     const boxes=(tile.part!=null?[(height-1)/2]:[r,raw.height-1-r]).map(row=>{
       let x=(r-dx)/step,y=(row-dy)/step,w=width,h=height;
@@ -121,13 +121,15 @@ window.XorPlayerLayout=(()=>{
 
   // A zero is an occupied cell. Keep the bit separate from colour and transparency.
   // Only the visible rectangle is allocated, even for widely separated phases.
-  function compose(tiles,frame,left,top,w,h,values,ink){
-    const {raw,palette,inverted}=frame,flip=inverted?0xffffff:0;
-    values.fill(-1);
-    ink.fill(0);
-    if(!raw.bits)return;
+  function compose(tiles,frame,left,top,w,h,values,ink,levels,accumulate=false){
+    const {palette,inverted,paint}=frame,flip=inverted?0xffffff:0;
+    const carry=paint==="carry";
+    if(!accumulate){values.fill(-1);ink.fill(0)}
     for(const tile of tiles){
-      const part=frame.sheets?.[tile.part],plane=part?.bits??raw.bits;
+      const {raw,sheets}=tile.historyImage?{raw:tile.historyImage}:tile.offset?frame.neighbors?.get(tile.offset)??{}:frame;
+      if(!raw?.bits)continue;
+      const part=sheets?.[tile.part],plane=part?.bits??raw.bits;
+      const xnor=!accumulate&&!carry&&!!part&&frame.model==="sidesAll";
       const {first,across,down,width,height,x,y}=raster(tile,raw.width);
       const l=x-left,t=y-top,x0=Math.max(0,-l),x1=Math.min(width,w-l);
       const y0=Math.max(0,-t),y1=Math.min(height,h-t);
@@ -137,13 +139,21 @@ window.XorPlayerLayout=(()=>{
         for(let i=x0;i<x1;i++,source+=across,dest++){
           const bit=plane[source];
           if(bit<0)continue;
-          if(values[dest]===-1){
-            values[dest]=bit;
-            const original=part?(part.top+Math.floor(source/part.width))*raw.width+part.left+source%part.width:source;
-            const c=raw.pixels[original];
-            ink[dest]=(palette.get(c)??c)^flip;
-          }else{
-            values[dest]^=bit^Number(!!part&&frame.model==="sidesAll");
+          const empty=values[dest]===-1;
+          values[dest]=empty?bit:values[dest]^bit^Number(xnor);
+          const original=part?(part.top+Math.floor(source/part.width))*raw.width+part.left+source%part.width:source;
+          if(levels&&(part?.levels||raw.levels)){
+            const counts=part?.levels??raw.levels,k=part?.levels?source:original;
+            levels.ink[dest]+=counts.ink[k];
+            levels.inkInput[dest]|=counts.inkInput[k];
+          }
+          if(paint==="repaint")continue;
+          // A one carries its own ink, even if the resulting XOR bit is zero.
+          // Never replace that ink with a subsequent passive zero.
+          if(empty||carry&&bit){
+            const c=part?.pixels?.[source]??raw.pixels[original];
+            ink[dest]=c?(palette.get(c)??c)^flip:0;
+          }else if(!carry){
             ink[dest]=(values[dest]?0xfff4f4f4:0xff141414)^flip;
           }
         }
@@ -177,7 +187,7 @@ window.XorPlayerLayout=(()=>{
         for(let row=0;row<sample;row++){
           let p=(j*sample+row)*pitch+i*sample;
           for(let col=0;col<sample;col++,p++){
-            if(bits[p]<0)continue;
+            if(bits[p]<0||!(colors[p]>>>24))continue;
             const c=colors[p];
             r+=c&255;g+=c>>>8&255;b+=c>>>16&255;n++;
           }
@@ -218,9 +228,10 @@ window.XorPlayerLayout=(()=>{
     ctx.restore();
   }
 
-  function mount({frame:readFrame,transport,freeze,onClose,onViewChange,assemblyParts,phaseGrid}){
+  function mount({frame:readFrame,transport,freeze,onClose,onViewChange,assemblyParts,phaseGrid,neighborNumber,loadNeighbors,paintVersion}){
     let partsMode=false,phaseTiles,partTiles,partsKey,phaseKey,initialScale,initialPhases;
-    let cache={},revision=0;
+    let cache={},revision=0,paint="original";
+    const paintButtons={repaint:$("layoutRepaint"),carry:$("layoutColorXor")};
     const partsButton=$("layoutParts"),phasesButton=$("layoutPhases");
     function bounds(list,f){
       const boxes=list.map(t=>raster(t,f.raw.width));
@@ -228,16 +239,81 @@ window.XorPlayerLayout=(()=>{
       return {x,y,width:Math.max(...boxes.map(b=>b.x+b.width))-x,
         height:Math.max(...boxes.map(b=>b.y+b.height))-y};
     }
+    function assemble(list,f,box){
+      const {x,y,width,height}=box,length=width*height;
+      const bits=new Int8Array(length),pixels=new Uint32Array(length);
+      const levels=f.raw.levels?{ink:new Uint32Array(length),inkInput:new Uint8Array(length)}:null;
+      compose(list,{...f,palette:new Map(),inverted:false},x,y,width,height,bits,pixels,levels);
+      const raw={width,height,bits,pixels,levels};
+      if(f.paint==="repaint")f.engine.paintLayout(raw);
+      return raw;
+    }
+    // Paint connected regions on the assembled lattice before cropping or
+    // reducing the viewport. Neither the camera nor zoom changes the recipe.
+    function paintedView(list,f,buffers){
+      if(f.paint!=="repaint")return {list,f};
+      const stamp=list.map(t=>[t.x,t.y,t.turn,t.offset].join(",")).join(";");
+      if(buffers.painted?.stamp!==stamp){
+        // Gaps between distant copies must not allocate a giant empty bitmap.
+        // Only rectangles touching on an edge or corner can share paint.
+        const groups=[];
+        for(const tile of list){
+          let group={tiles:[tile],box:bounds([tile],f)};
+          for(let i=groups.length-1;i>=0;i--){
+            const a=group.box,b=groups[i].box;
+            if(a.x+a.width<b.x||b.x+b.width<a.x||a.y+a.height<b.y||b.y+b.height<a.y)continue;
+            group.tiles.push(...groups.splice(i,1)[0].tiles);
+            group.box=bounds(group.tiles,f);
+            i=groups.length;
+          }
+          groups.push(group);
+        }
+        const painted=[];
+        for(const {tiles:items,box} of groups){
+          if(box.width*box.height>Math.max(16777216,f.raw.width*f.raw.height*1.5)){
+            tip.textContent="Для повторной раскраски сблизьте части. Сейчас показаны исходные цвета.";
+            tip.hidden=false;
+            return {list,f:{...f,paint:"original"}};
+          }
+          items.sort((a,b)=>list.indexOf(a)-list.indexOf(b));
+          const raw=assemble(items,f,box);
+          painted.push({turn:0,x:box.x+Math.floor(box.width/2),y:box.y+Math.floor(box.height/2),
+            historyImage:raw,grid:phaseGrid(raw,[])});
+        }
+        buffers.painted={stamp,list:painted};
+      }
+      return {list:buffers.painted.list,f:{...f,paint:"original"}};
+    }
     function frame(){
       const f=readFrame();
       if(cache.raw!==f.raw)cache={raw:f.raw};
-      return buildFrame(f,cache);
+      const base=buildFrame(f,cache);
+      if(copies.length)base.neighbors=neighbors;
+      return base;
     }
     // Neighboring frames borrow the engine but never the displayed frame's buffers.
     function buildFrame(f,buffers){
-      const pieces=()=>buffers.sheets??=assemblyParts(f.raw,f.current);
+      f={...f,paint};
+      function pieces(){
+        if(buffers.sheets)return buffers.sheets;
+        const sheets=assemblyParts(f.raw,f.current,f.engine);
+        if(paint==="carry"&&f.raw.bits){
+          // The original colour at an intersection may be that of a cancelled
+          // bit. Recover each donor's colour before moving the pieces apart.
+          for(const part of sheets){
+            if(!part.levels&&!["sides","sidesAll","sidesPair"].includes(f.model))continue;
+            part.pixels=new Uint32Array(part.bits.length);
+            f.engine.paintLayout(part);
+            if(!part.levels)for(let k=0;k<part.bits.length;k++){
+              const i=(part.top+Math.floor(k/part.width))*f.raw.width+part.left+k%part.width;
+              if(part.bits[k]===f.raw.bits[i])part.pixels[k]=f.raw.pixels[i];
+            }
+          }
+        }
+        return buffers.sheets=sheets;
+      }
       if(partsMode)return {...f,sheets:pieces()};
-      if(!partTiles||!partTiles.some(t=>t.x!==t.startX||t.y!==t.startY||t.turn))return f;
+      if(!partTiles||paint==="original"&&!partTiles.some(t=>t.x!==t.startX||t.y!==t.startY||t.turn))return f;
       if(!buffers.composite){
         // Re-sample the edited assembly before extracting each phase. Keep
         // the source colours here. The chosen palette is applied at display.
@@ -246,9 +322,7 @@ window.XorPlayerLayout=(()=>{
           tip.textContent="Части слишком далеко друг от друга. Сблизьте их для пересчёта фаз.";
           tip.hidden=false;return f;
         }
-        const bits=new Int8Array(width*height),pixels=new Uint32Array(width*height);
-        compose(partTiles,{...f,sheets:pieces(),palette:new Map(),inverted:false},left,top,width,height,bits,pixels);
-        buffers.composite={width,height,bits,pixels};
+        buffers.composite=assemble(partTiles,{...f,sheets:pieces()},{x:left,y:top,width,height});
         if(buffers===cache)for(const t of phaseTiles)t.grid=phaseGrid(buffers.composite,t.pathSteps);
       }
       return {...f,raw:buffers.composite};
@@ -264,6 +338,159 @@ window.XorPlayerLayout=(()=>{
     const ctx=canvas.getContext("2d"),mini=map.getContext("2d");
     const cells=document.createElement("canvas"),cellCtx=cells.getContext("2d");
     let tiles=[],chosen=0,key,zoom=1,camera={x:0,y:0},view,overview,drag,hand=false;
+    let copies=[],neighbors=new Map(),generation=0,loading=false,loadedAt=null;
+    const loadingLabel=$("layoutLoading"),dropCopy=$("layoutDropCopy");
+    const trailButton=$("layoutTrail"),clearTrail=$("layoutTrailClear");
+    let accumulating=false,trailAt=null,trailCount=0,playAfterLoad=false;
+    const trails=new Map();
+    const slotKey=t=>t.offset?"copy"+t.offset:t.part!=null?"part"+t.part:"phase"+t.pathSteps.join(".");
+    function resetTrail(enabled){
+      accumulating=enabled;
+      playAfterLoad=false;
+      trailAt=null;trailCount=0;trails.clear();cache.painted=null;
+      trailButton.setAttribute("aria-pressed",String(enabled));
+      clearTrail.disabled=!enabled;
+      trailButton.textContent="Накопление XOR";
+      if(enabled)recordFrame(frame());
+      schedule();
+    }
+    trailButton.onclick=()=>resetTrail(!accumulating);
+    clearTrail.onclick=()=>resetTrail(true);
+    // One unrotated XOR plane per slot. A new pass is incorporated once,
+    // before display scaling, panning and any overlap between slots.
+    function recordFrame(f){
+      if(!accumulating||copies.length&&loadedAt!==frameStamp(f.current))return;
+      if(trailAt===f.current&&trails.size===tiles.length)return;
+      const input={...f,paint:paint==="original"?"original":"carry",palette:new Map(),inverted:false};
+      for(const t of tiles){
+        const {width,height}=t.grid,length=width*height;
+        const k=slotKey(t);
+        let raw=trails.get(k);
+        if(raw&&trailAt===f.current)continue;
+        if(!raw||raw.width!==width||raw.height!==height){
+          raw={width,height,bits:new Int8Array(length).fill(-1),pixels:new Uint32Array(length)};
+          trails.set(k,raw);
+        }
+        if(f.raw.levels&&!raw.levels)raw.levels={ink:new Uint32Array(length),inkInput:new Uint8Array(length)};
+        raw.levels?.inkInput.fill(0);
+        const slot={...t,turn:0,x:Math.floor(width/2),y:Math.floor(height/2)};
+        compose([slot],input,0,0,width,height,raw.bits,raw.pixels,raw.levels,true);
+      }
+      if(trailAt!==f.current)trailButton.textContent="Накопление XOR · "+(++trailCount);
+      trailAt=f.current;
+      cache.painted=null;
+    }
+    function scene(f){
+      if(!accumulating)return paintedView(tiles,f,cache);
+      recordFrame(f);
+      const list=tiles.flatMap(t=>{
+        const historyImage=trails.get(slotKey(t));
+        return historyImage?[{x:t.x,y:t.y,turn:t.turn,historyImage,grid:phaseGrid(historyImage,[])}]:[];
+      });
+      return list.length?paintedView(list,f,cache):{list:tiles,f};
+    }
+    const baseTiles=()=>partsMode?partTiles:phaseTiles;
+    const pose=t=>[t.x,t.y,t.turn];
+    function template(saved){
+      return baseTiles().map((t,i)=>{
+        const [x,y,turn]=saved?.[i]??pose(t);
+        return {...t,x,y,turn,grid:{...t.grid}};
+      });
+    }
+    function makeCopy(offset,source){
+      const box=bounds(source,readFrame());
+      const {width,height}=box;
+      const x=offset*(width+2)+box.x+Math.floor(width/2),y=box.y+Math.floor(height/2);
+      return {offset,source,box,x,y,startX:x,startY:y,turn:0,r:Math.max(width,height)/2,
+        grid:phaseGrid(box,[]),route:null,path:null};
+    }
+    function fitsCopy(copy){
+      const {width,height}=readFrame().raw;
+      return copy.grid.width*copy.grid.height<=Math.max(16777216,width*height*1.5);
+    }
+    function frameStamp(at){return [at,paintVersion(),paint,key].join("/")}
+    async function prepareFrames(at,alive=()=>true){
+      if(!copies.length||loadedAt===frameStamp(at))return;
+      const id=++generation,active=()=>generation===id&&alive();
+      const wanted=new Map(),next=new Map();
+      // A window shifted by one often reuses the same assembled frame in a
+      // different slot. Reuse only matching recipes, never a slot's history.
+      const previous=new Map([...neighbors.values()].map(v=>[v.recipe,v]));
+      for(const copy of copies){
+        const n=neighborNumber(at,copy.offset);
+        if(n===null)continue;
+        const recipe=frameStamp(n)+"/"+copy.source.map(pose).join(";");
+        if(previous.has(recipe)){next.set(copy.offset,previous.get(recipe));continue}
+        const group=wanted.get(n)??[];
+        group.push({copy,recipe});wanted.set(n,group);
+      }
+      loading=true;
+      const showLoading=setTimeout(()=>{if(active())loadingLabel.hidden=false},150);
+      try{
+        if(wanted.size)await loadNeighbors([...wanted.keys()].sort((a,b)=>a-b),active,(n,f)=>{
+          const input=buildFrame(f,{});
+          for(const {copy,recipe} of wanted.get(n)){
+            const raw=assemble(copy.source,input,copy.box);
+            next.set(copy.offset,{raw,recipe});
+          }
+        });
+        if(!active())return;
+        neighbors=next;
+        loadedAt=frameStamp(at);
+        cache.painted=null;
+      }finally{
+        clearTimeout(showLoading);
+        if(generation===id){loading=false;loadingLabel.hidden=true}
+      }
+    }
+    function reloadCopies(){
+      playAfterLoad=false;
+      ++generation;loadedAt=null;neighbors=new Map();cache.painted=null;
+      loading=false;loadingLabel.hidden=true;
+      if(!copies.length){schedule();return}
+      const at=readFrame().current;
+      prepareFrames(at).then(()=>{
+        if(readFrame().current!==at||loadedAt!==frameStamp(at))return;
+        if(dialog.open){
+          if(accumulating)recordFrame(frame());
+          if(playAfterLoad){playAfterLoad=false;transport("play")}
+          schedule();
+        }
+        else if(applied)onViewChange();
+      }).catch(e=>{tip.textContent=e.message;tip.hidden=false});
+    }
+    function copyFrame(direction){
+      endDrag(false);freeze();pauseRoutes();closeRoutes();
+      let offset=direction;
+      while(copies.some(c=>c.offset===offset))offset+=direction;
+      if(neighborNumber(readFrame().current,offset)===null)return;
+      const copy=makeCopy(offset,template());
+      if(!fitsCopy(copy)){
+        tip.textContent="Сблизьте детали для копирования кадра.";tip.hidden=false;return;
+      }
+      copies.push(copy);
+      tiles=[...baseTiles(),...copies];
+      history=[];select(tiles.length-1);
+      const b=bounds(tiles,readFrame()),[w,h]=size(canvas);
+      camera={x:b.x+Math.floor(b.width/2),y:b.y+Math.floor(b.height/2)};
+      zoom=Math.max(minZoom,Math.min(zoom,2**Math.floor(Math.log2(Math.min(w/b.width,h/b.height)))));
+      save();reloadCopies();
+    }
+    $("layoutPrevCopy").onclick=()=>copyFrame(-1);
+    $("layoutNextCopy").onclick=()=>copyFrame(1);
+    dropCopy.onclick=()=>{
+      if(!selected()?.offset)return;
+      endDrag(false);freeze();pauseRoutes();closeRoutes();
+      const removed=chosen;
+      copies=copies.filter(t=>t!==selected());
+      trails.delete(slotKey(selected()));
+      tiles=[...baseTiles(),...copies];
+      for(const t of tiles)if(t.route){
+        if(t.route.anchor===removed)install(t,null,null);
+        else if(t.route.anchor>removed)t.route.anchor--;
+      }
+      history=[];select(0);save();reloadCopies();
+    };
     let image,ink,values,request=0,history=[];
     let magnet=true,guides=null,guideTimer;
     const magnetKey="xor.phone.layout.magnet";
@@ -292,7 +519,7 @@ window.XorPlayerLayout=(()=>{
       });
     }
     function save(){
-      const list=positions();
+      const list=copies.length?{positions:positions(),copies:copies.map(t=>({offset:t.offset,source:t.source.map(pose)}))}:positions();
       savedHere.set(key,list);
       try{localStorage.setItem(key,JSON.stringify(list))}catch{
         tip.textContent="Память браузера недоступна. Сборка сохранится до перезагрузки страницы.";
@@ -512,7 +739,7 @@ window.XorPlayerLayout=(()=>{
     }
     // Both surfaces sample the original cells. Never re-use a screenshot of the editor.
     function paintTiles(surface,ctx,camera,zoom){
-      const f=frame(),[width,height]=size(surface);
+      const {f,list}=scene(frame()),[width,height]=size(surface);
       // Snap to screen pixels when enlarged, and to source cells when reduced.
       const origin=(c,length)=>zoom>1?Math.round((c+.5)*zoom-length/2)/zoom:
         Math.round(c)-Math.floor(length/2)/zoom-Math.floor(.5/zoom);
@@ -526,8 +753,8 @@ window.XorPlayerLayout=(()=>{
         image=cellCtx.createImageData(w,h);
         ink=new Uint32Array(image.data.buffer);values=new Int8Array(w*h);
       }
-      if(zoom<1)reduce(tiles,f,left,top,w,h,1/zoom,ink,scratch);
-      else compose(tiles,f,x0,y0,w,h,values,ink);
+      if(zoom<1)reduce(list,f,left,top,w,h,1/zoom,ink,scratch);
+      else compose(list,f,x0,y0,w,h,values,ink);
       if(zoom<=1)ctx.putImageData(image,0,0);
       else{
         cellCtx.putImageData(image,0,0);
@@ -581,7 +808,10 @@ window.XorPlayerLayout=(()=>{
       point.style.top=(tile.y-top+.5)*zoom/height*100+"%";
       $("layoutPose").textContent=tile.x+", "+tile.y+" · "+tile.turn*90+"°";
       $("layoutPose").style.color=colors[tile.turn];
-      $("layoutFrame").textContent=f.model==="sidesPair"&&f.current?"Кадры "+(f.current-1)+" | "+f.current:"Кадр "+f.current;
+      $("layoutFrame").textContent=(f.model==="sidesPair"&&f.current?"Кадры "+(f.current-1)+" | "+f.current:"Кадр "+f.current)+(copies.length?" · ×"+(copies.length+1):"");
+      if(tile.offset)phase.textContent=phaseName(chosen);
+      dropCopy.disabled=!tile.offset;
+      $("layoutPrevCopy").disabled=copies.filter(c=>c.offset<0).length>=f.current;
       buttons.play.textContent=f.playing?"Ⅱ":"▶";
       buttons.play.title=f.playing?"Пауза":"Пуск";
       buttons.play.setAttribute("aria-label",buttons.play.title);
@@ -615,7 +845,14 @@ window.XorPlayerLayout=(()=>{
         if(Math.abs(x-tile.x)+Math.abs(y-tile.y)<=tile.r)inside.push(i);
         if(onMap||!raw.bits)continue;
         const a=raster(tile,raw.width),u=Math.floor(x)-a.x,v=Math.floor(y)-a.y;
-        if(u>=0&&u<a.width&&v>=0&&v<a.height&&(sheets?.[tile.part]?.bits??raw.bits)[a.first+u*a.across+v*a.down]>=0)occupied.push(i);
+        const bits=tile.offset?neighbors.get(tile.offset)?.raw.bits:sheets?.[tile.part]?.bits??raw.bits;
+        const history=accumulating&&trails.get(slotKey(tile));
+        if(history){
+          const layer=raster({...tile,grid:phaseGrid(history,[])},history.width);
+          if(u>=0&&u<layer.width&&v>=0&&v<layer.height&&history.bits[layer.first+u*layer.across+v*layer.down]>=0)occupied.push(i);
+          continue;
+        }
+        if(u>=0&&u<a.width&&v>=0&&v<a.height&&bits?.[a.first+u*a.across+v*a.down]>=0)occupied.push(i);
       }
       return occupied.length?occupied:inside;
     }
@@ -639,6 +876,12 @@ window.XorPlayerLayout=(()=>{
       tip.hidden=true;
       schedule();
     }
+    $("layoutAverage").onclick=()=>{
+      endDrag(false);
+      clearGuides();
+      changeZoom(-Math.log2(zoom));
+      canvas.focus({preventScroll:true});
+    };
     let wheelSum=0,lastWheel=-Infinity;
     canvas.addEventListener("wheel",e=>{
       if(e.ctrlKey||e.metaKey||!e.deltaY)return;
@@ -709,7 +952,8 @@ window.XorPlayerLayout=(()=>{
       else{camera={x:Math.round(p.x),y:Math.round(p.y)};schedule()}
     };
     // Keep the choices in the page, without a separate browser menu window.
-    const phaseName=i=>i&&!partsMode?"Фаза "+tiles[i].name:tiles[i].name;
+    const phaseName=i=>tiles[i].offset?"Кадр "+(neighborNumber(readFrame().current,tiles[i].offset)??"—")+
+      " ("+(tiles[i].offset>0?"+":"")+tiles[i].offset+")":i&&!partsMode?"Фаза "+tiles[i].name:tiles[i].name;
     phase.onclick=()=>pickPhase(false);
     function pickPhase(reference){
       endDrag(false);
@@ -766,7 +1010,11 @@ window.XorPlayerLayout=(()=>{
       if(!["pan","center","plus","minus","snap"].includes(name)&&!(hand&&moves[name])){
         pauseRoutes();closeRoutes();
       }
-      if(["back","play","next"].includes(name))transport(name);
+      if(name==="play"&&accumulating&&loading&&!readFrame().playing){
+        // Include the opening pass even when Play is pressed while adding a copy.
+        playAfterLoad=!playAfterLoad;
+      }
+      else if(["back","play","next"].includes(name)){playAfterLoad=false;transport(name)}
       else if(name==="snap"){
         magnet=!magnet;
         try{localStorage.setItem(magnetKey,magnet?"1":"0")}catch{}
@@ -821,7 +1069,7 @@ window.XorPlayerLayout=(()=>{
     // The same positions remain usable when browser storage is disabled.
     const savedHere=new Map();
     function rememberLayer(){
-      const choice={parts:partsMode,enabled:applied};
+      const choice={parts:partsMode,enabled:applied,paint};
       savedHere.set(selectionKey,choice);
       try{localStorage.setItem(selectionKey,JSON.stringify(choice))}catch{}
     }
@@ -859,8 +1107,9 @@ window.XorPlayerLayout=(()=>{
       const h=canvas.height=clamp(Math.ceil(height/sample),1,1024);
       const ctx=canvas.getContext("2d"),image=ctx.createImageData(w,h);
       const pixels=new Uint32Array(image.data.buffer);
-      if(sample===1)compose(main,f,x,y,w,h,new Int8Array(w*h),pixels);
-      else reduce(main,f,x,y,w,h,sample,pixels,scratch);
+      const view=paintedView(main,f,{});
+      if(sample===1)compose(view.list,view.f,x,y,w,h,new Int8Array(w*h),pixels);
+      else reduce(view.list,view.f,x,y,w,h,sample,pixels,scratch);
       ctx.putImageData(image,0,0);
     }
     function changeOutputZoom(dir,e){
@@ -904,6 +1153,7 @@ window.XorPlayerLayout=(()=>{
       if(dialog.open&&!window.history.state?.[entry])dialog.close();
     });
     dialog.addEventListener("close",()=>{
+      playAfterLoad=false;
       if(chooser.open)chooser.close();
       pauseRoutes();closeRoutes();
       endDrag(false);
@@ -928,10 +1178,12 @@ window.XorPlayerLayout=(()=>{
       return initial.map(t=>({...t,turn:0,startX:t.x,startY:t.y,route:null,path:null}));
     }
     function chooseLayer(parts,show=true){
+      if(parts!==partsMode)resetTrail(false);
       if(chooser.open)chooser.close();
       pauseRoutes();closeRoutes();endDrag(false);clearGuides();
       partsMode=parts;
       cache.composite=null;
+      cache.painted=null;
       if(parts&&!partTiles){
         const f=frame(),cx=Math.floor(f.raw.width/2),cy=Math.floor(f.raw.height/2);
         partTiles=initTiles(f.sheets.map(({name,width,height,left,top,triangle},part)=>({
@@ -948,13 +1200,28 @@ window.XorPlayerLayout=(()=>{
       }
       key=parts?partsKey:phaseKey;
       tiles=parts?partTiles:phaseTiles;
-      if(!tiles[0].loaded){
-        try{restore(savedHere.get(key)??JSON.parse(localStorage.getItem(key)))}catch{}
-        tiles[0].loaded=true;
-      }
+      copies=[];
+      try{
+        const saved=savedHere.get(key)??JSON.parse(localStorage.getItem(key));
+        if(Array.isArray(saved?.copies)){
+          const valid=saved.copies.every(c=>Number.isSafeInteger(c?.offset)&&c.offset!==0&&
+            Array.isArray(c.source)&&c.source.length===tiles.length&&c.source.every(p=>
+              Array.isArray(p)&&p.length===3&&p.every(Number.isSafeInteger)&&p[2]>=0&&p[2]<4));
+          if(valid){
+            const restored=saved.copies.map(c=>makeCopy(c.offset,template(c.source)));
+            if(restored.every(fitsCopy)){
+              copies=restored;
+              tiles=[...tiles,...copies];
+            }
+          }
+        }
+        restore(saved?.positions??saved);
+      }catch{}
+      reloadCopies();
       history=[];chosen=0;hand=false;
       if(!show)return;
       partsButton.setAttribute("aria-pressed",String(parts));
+      syncPaint();
       phasesButton.setAttribute("aria-pressed",String(!parts));
       phase.title=parts?"Выбрать часть сборки":"Выбрать поле или фазу";
       phase.textContent=phaseName(0);
@@ -962,19 +1229,32 @@ window.XorPlayerLayout=(()=>{
       tip.hidden=false;
       camera={x:0,y:0};
       zoom=clamp(initialScale,minZoom,maxZoom);
-      if(parts){
-        const {raw}=readFrame();
-        const fit=Math.min(canvas.clientWidth*devicePixelRatio/raw.width,canvas.clientHeight*devicePixelRatio/raw.height);
+      if(parts||copies.length){
+        const box=bounds(tiles,readFrame());
+        if(copies.length)camera={x:box.x+Math.floor(box.width/2),y:box.y+Math.floor(box.height/2)};
+        const fit=Math.min(canvas.clientWidth*devicePixelRatio/box.width,canvas.clientHeight*devicePixelRatio/box.height);
         zoom=clamp(2**Math.floor(Math.log2(fit)),minZoom,maxZoom);
       }
       canvas.focus({preventScroll:true});
       render();
     }
-    partsButton.onclick=()=>{if(!partsMode)chooseLayer(true)};
-    phasesButton.onclick=()=>{if(partsMode)chooseLayer(false)};
+    partsButton.onclick=()=>{if(!partsMode){save();chooseLayer(true)}};
+    phasesButton.onclick=()=>{if(partsMode){save();chooseLayer(false)}};
+    function syncPaint(){
+      for(const [name,b] of Object.entries(paintButtons))b.setAttribute("aria-pressed",String(paint===name));
+    }
+    for(const [name,b] of Object.entries(paintButtons))b.onclick=()=>{
+      paint=paint===name?"original":name;
+      cache={};revision++;
+      reloadCopies();
+      tip.hidden=true;
+      syncPaint();
+      schedule();
+    };
     function prepare(id,base,initial,opening){
       const context=base+"/"+id;
       if(contextKey!==context){
+        resetTrail(false);
         contextKey=context;
         // The choice follows the assembly across depths. Phase positions
         // still belong to their own depth, since the number of tiles changes.
@@ -983,6 +1263,7 @@ window.XorPlayerLayout=(()=>{
         phaseKey="xor.phone.layout.1:"+id;
         partsKey="xor.phone.parts.1:"+base;
         phaseTiles=partTiles=null;
+        ++generation;copies=[];neighbors=new Map();loading=false;loadedAt=null;loadingLabel.hidden=true;
         cache={};
         revision++;
         tiles=[];key=null;
@@ -992,6 +1273,7 @@ window.XorPlayerLayout=(()=>{
         available=!!choice;
         applied=!!choice?.enabled;
         partsMode=!!choice?.parts;
+        paint=Object.hasOwn(paintButtons,choice?.paint)?choice.paint:"original";
       }
       if(!tiles.length&&(opening||applied)){
         initialPhases=initial;
@@ -1004,6 +1286,9 @@ window.XorPlayerLayout=(()=>{
     }
     return {
       get active(){return dialog.open},
+      get hasNeighbors(){return !!copies.length&&(dialog.open||this.showing)},
+      get accumulating(){return accumulating&&(dialog.open||this.showing)},
+      prepareFrames,
       get showing(){return applied&&!output.hidden},
       get showingParts(){return this.showing&&partsMode},
       get filmKey(){return this.showing?revision:""},
@@ -1014,7 +1299,10 @@ window.XorPlayerLayout=(()=>{
         rememberLayer();
         contextKey=null;
       },
-      refresh:schedule,
+      refresh(){
+        if(accumulating&&dialog.open)recordFrame(frame());
+        schedule();
+      },
       resetView,changeOutputZoom,drawOutput,
       show(id,base,initial,suspended){
         if(dialog.open)return false;
@@ -1024,6 +1312,7 @@ window.XorPlayerLayout=(()=>{
         const caption=applied?"Исходный вид":"Моя сборка";
         if(toggle.textContent!==caption)toggle.textContent=caption;
         output.hidden=suspended||!applied;
+        if(!output.hidden&&copies.length&&!loading&&loadedAt!==frameStamp(readFrame().current))reloadCopies();
         return !output.hidden;
       },
       open(initial,id,scale,base){

@@ -1372,7 +1372,7 @@ function changeLevels(paletteOnly=false){
 }
 function loadCalculator(node){
   if(window.ZKOffline)node.srcdoc=window.ZKOffline.engine;
-  else node.src="/mayatnik/romb-2.html?wallpaper=1093&v=756";
+  else node.src="/mayatnik/romb-2.html?wallpaper=1093&v=757";
   document.body.append(node);
 }
 // History and CSV need all passes even when playback skips frames. Keep the
@@ -2831,17 +2831,22 @@ function stepFrame(direction){
   stop();
   launch(direction<0?Math.max(0,origin-step):following(origin),true);
 }
-function assemblyParts(raw,at){
+function assemblyParts(raw,at,calculator=engine){
   const {width:w,height:h,bits}=raw;
-  if(pairMode()||allSides())return engine.sidePieces();
+  if(pairMode()||allSides())return calculator.sidePieces();
   if(sidesMode()){
     const {order,shift}=assembly.snapshot();
-    const input=at===current?currentPlane():at?engine.captureState(at)?.bits:null;
+    const input=calculator===engine&&at===current?currentPlane():at?calculator.captureState(at)?.bits:null;
+    const sourceLevels=raw.levels&&calculator.layoutLevels;
     return order.map((part,i)=>{
       const layer=new Int8Array(w*w).fill(-1);
-      if(input)XorAssembly.compose(input,layer,w,triangleMotion(at,w+1),order,0,null,i);
       const height=(w-1)/2+Number(part<=2),top=i%2?w-height:0;
-      return {bits:layer.subarray(top*w,(top+height)*w),width:w,height,left:0,
+      const levels=sourceLevels?{ink:new Uint32Array(w*height),inkInput:new Uint8Array(w*height)}:null;
+      if(input)XorAssembly.compose(input,layer,w,triangleMotion(at,w+1),order,0,null,i,levels&&((dest,src)=>{
+        levels.ink[dest-top*w]=sourceLevels.ink[src];
+        levels.inkInput[dest-top*w]=sourceLevels.inkInput[src];
+      }));
+      return {bits:layer.subarray(top*w,(top+height)*w),levels,width:w,height,left:0,
         top:top+(i<2?0:shift),triangle:i%2?0:2,name:"Часть "+part};
     });
   }
@@ -2861,6 +2866,45 @@ function assemblyParts(raw,at){
   }
   return parts;
 }
+// A separate cursor keeps the visible pass and its previous-side buffer intact.
+let neighborCalculator,neighborConfig;
+function neighborNumber(at,offset){
+  const n=at+offset,{start,last,period}=orbit();
+  return n<0?null:n<=last?n:start+(n-start)%period;
+}
+async function loadNeighbors(numbers,active,accept){
+  if(!neighborCalculator){
+    const node=document.createElement("iframe");
+    node.hidden=true;node.title="Соседние кадры конструктора";
+    neighborCalculator=new Promise((resolve,reject)=>{
+      node.onload=()=>resolve(node.contentWindow.xorWallpaper);
+      node.onerror=()=>reject(Error("Не удалось загрузить соседние кадры."));
+      loadCalculator(node);
+    }).catch(error=>{node.remove();neighborCalculator=null;throw error});
+  }
+  const calc=await neighborCalculator;
+  if(!active())return;
+  const config=[model,rows.value,paintRevision].join(":");
+  if(config!==neighborConfig){
+    calc.configure(+rows.value,model,levelSettings());
+    calc.recolor(paintState);
+    if(sidesMode())assembly.copyTo(calc);
+    neighborConfig=config;
+  }
+  let deadline=performance.now()+24;
+  for(const n of numbers){
+    while(calc.advance(n,numbers[0])!==n){
+      await wait();
+      if(!active())return;
+    }
+    accept(n,{engine:calc,current:n,raw:calc.render(),model});
+    if(performance.now()>deadline){
+      await wait();
+      if(!active())return;
+      deadline=performance.now()+24;
+    }
+  }
+}
 function openLayout(){
   if(!field||busy||film)return;
   stop();
@@ -2873,7 +2917,7 @@ function openLayout(){
 }
 function layoutContext(){
   layoutEditor??=window.XorPlayerLayout.mount({
-    assemblyParts,phaseGrid,
+    assemblyParts,phaseGrid,neighborNumber,loadNeighbors,paintVersion:()=>paintRevision,
     frame:()=>({raw:rawField,current,palette,inverted,playing,engine,model}),
     freeze:()=>{
       stop();
@@ -3003,6 +3047,7 @@ function displayReached(preview=false,before=null){
   pictures.classList.remove("changingModel");
 }
 function previewSeek(){
+  if(layoutEditor?.hasNeighbors||layoutEditor?.accumulating)return;
   const start=performance.now();
   if(start<nextPreviewAt||document.hidden||autoSave)return;
   displayReached(true);
@@ -3048,6 +3093,10 @@ function launch(at,stepping=false){
           result:(reuse?rawField:engine.render()).bits?.slice()};
       }
       if(!await seek(at,id)||!valid(id))return;
+      if(field&&layoutEditor?.hasNeighbors){
+        await layoutEditor.prepareFrames(at,()=>valid(id));
+        if(!valid(id))return;
+      }
       queuedStep=null;
       displayReached(false,before);
       syncReady(true);
@@ -3073,17 +3122,18 @@ function tick(){
     launch(current===a?b:a);
     return;
   }
+  const stride=layoutEditor?.accumulating?1:step;
   if(playDirection<0){
     if(pinned()){
       const min=+from.value,max=+to.value;
-      launch(current>max||current-step<min?max:current-step);
-    }else if(current>0)launch(Math.max(0,current-step));
+      launch(current>max||current-stride<min?max:current-stride);
+    }else if(current>0)launch(Math.max(0,current-stride));
     else stop();
     return;
   }
-  if(!pinned()){launch(following(current));return}
+  if(!pinned()){launch(neighborNumber(current,stride));return}
   const min=+from.value,max=+to.value;
-  launch(current<min||current+step>max?min:current+step);
+  launch(current<min||current+stride>max?min:current+stride);
 }
 function configure(at){
   stop();
@@ -3820,6 +3870,10 @@ function showFilm(sample,zoom){
 function detachDisplayedFrame(){
   if(rawField.detached)return;
   rawField={...rawField,pixels:rawField.pixels.slice(),bits:rawField.bits?.slice(),detached:true};
+  if(rawField.levels){
+    const {ink,inkInput}=rawField.levels;
+    rawField.levels={val:rawField.bits,ink:ink.slice(),inkInput:inkInput.slice()};
+  }
   if(!chain.length)field=rawField;
 }
 async function fillFilm(job,missing,sample,zoom){

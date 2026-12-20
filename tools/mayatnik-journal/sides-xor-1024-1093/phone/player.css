@@ -876,17 +876,21 @@ html:has(#layoutEditor[open]){overflow:hidden}
   display:flex;align-items:center;justify-content:center;gap:5px;background:var(--panel);
   padding:5px max(5px,env(safe-area-inset-right)) 5px max(5px,env(safe-area-inset-left))
 }
-#layoutEditor header{padding-top:max(5px,env(safe-area-inset-top))}
+#layoutEditor header{padding-top:max(5px,env(safe-area-inset-top));flex-wrap:wrap}
 #layoutHeading{font-size:14px;font-weight:400}
-#layoutLayers{display:flex;gap:3px}
-#layoutEditor #layoutLayers button{width:auto;padding:0 9px;font-size:13px}
+#layoutLayers,#layoutPaint,#layoutTrailTools{display:flex;gap:3px}
+#layoutEditor :is(#layoutLayers,#layoutPaint,#layoutTrailTools) button{width:auto;padding:0 9px;font-size:13px}
+#layoutEditor :is(#layoutPaint,#layoutTrailTools) button[aria-pressed=true]{color:#83efe5;background:#163a3b;box-shadow:inset 0 0 0 1px currentColor}
+@media(max-width:1230px){#layoutHeading{display:none}}
 @media(max-width:700px){
   #layoutEditor #layoutHeading{display:none}
   #layoutEditor header{flex-wrap:wrap}
-  #layoutEditor #layoutLayers button{padding:0 6px;font-size:12px}
+  #layoutEditor :is(#layoutLayers,#layoutPaint,#layoutTrailTools) button{padding:0 6px;font-size:12px}
 }
-@media(max-width:420px){#layoutEditor #layoutFrame{order:2;width:100%;text-align:center}}
-#layoutFrame{margin-right:auto;padding-inline:8px;font-variant-numeric:tabular-nums}
+#layoutFrames{display:flex;align-items:center;gap:3px;margin-right:auto}
+#layoutFrame{padding-inline:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#layoutLoading{position:absolute;left:50%;top:6px;transform:translateX(-50%);color:#a9f7e7;background:#101920ed;padding:5px 10px;pointer-events:none;text-align:center}
+@media(max-width:760px){#layoutFrames{margin-right:0}}
 #layoutEditor button,#layoutChooser button{
   min-width:0;height:var(--key);font:20px/1 var(--player-font);background:#303438;color:#eee;
   border:0;border-radius:5px;padding:0;cursor:pointer;touch-action:manipulation;user-select:none
@@ -910,7 +914,18 @@ html:has(#layoutEditor[open]){overflow:hidden}
   top:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;text-align:center;
   background:#191d21e8;color:#ddd;border-radius:5px;padding:6px 10px;font-size:12px
 }
-#layoutAverage{position:absolute;pointer-events:none;top:auto;bottom:8px;color:#a4e8e2}
+#layoutEditor #layoutAverage{
+  position:absolute;top:auto;bottom:8px;width:max-content;min-height:36px;height:auto;
+  padding:8px 12px;background:#24070bef;color:#ff6066;border:1px solid currentColor;
+  font-size:14px;font-weight:700;line-height:1.2;box-shadow:0 0 10px #ff203854;
+  animation:layoutAverageBlink 1.25s ease-in-out infinite
+}
+#layoutAverage span{margin-left:5px;color:#fff}
+@keyframes layoutAverageBlink{
+  50%{background:#600813;color:#ff979a;box-shadow:0 0 15px #ff253aaf;text-shadow:0 0 6px #ff3645}
+}
+#layoutEditor #layoutAverage:is(:hover,:focus-visible){animation:none;color:#fff;background:#b11224}
+@media(prefers-reduced-motion:reduce){#layoutEditor #layoutAverage{animation:none}}
 #layoutTools{gap:clamp(6px,3vw,44px);padding-block:6px max(6px,env(safe-area-inset-bottom))}
 #layoutOverview{
   width:clamp(110px,34vw,260px);height:calc(3 * var(--key) + 6px);min-width:0;
