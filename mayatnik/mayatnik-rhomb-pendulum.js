@@ -207,7 +207,7 @@
   const phaseOptions = [];
   let phaseMenuGroups = [], phaseMove, phaseExportOpen=false;
   const phaseCounts=new Map();
-  let phaseTabGrid, phaseHistory;
+  let phaseTabGrid, phaseHistory, waveTab, waveTabDock;
   let phaseTree=draftTwo, treeLevels=15, treeToggle, treeOriginal, treeControls;
   let phaseEditing=false, phaseFitButton, phaseDefault=false;
   let waveLevels=15, waveEditorActive=false, parkedPhases=null;
@@ -6700,7 +6700,7 @@
   }
 
   function builderMenuButton() {
-    return builder?.editing && byId("romb-builder-tools")?.querySelector('[data-rb="menu"]');
+    return !fieldWave?.values && builder?.editing && byId("romb-builder-tools")?.querySelector('[data-rb="menu"]');
   }
 
   function toggleWorkspaceGroups() {
@@ -6719,11 +6719,14 @@
 
   function syncWorkspace(scale, factor) {
     if (!workspace || !mainTab || privateRunDepth) return;
-    // Keep the same button and its live description when moving into phases.
-    const dock=factor && phaseTabGrid ? phaseTabGrid : workspaceRail;
-    if(workspace.parentElement!==dock)dock.append(workspace);
-    // A shared scene stores inactive layouts too. Use the visible layer first.
+    // One menu diamond follows the visible workspace, including phases of a wave.
     const sides = constructorSideView(), motion = builder?.active, wave = !!fieldWave?.values;
+    const dock=factor && phaseTabGrid ? phaseTabGrid : wave && waveTabDock ? waveTabDock : workspaceRail;
+    if (workspace.parentElement!==dock) {
+      dock.append(workspace);
+      if (waveTabDock) waveTabDock.hidden=dock!==waveTabDock;
+      placeTopTabs();
+    }
     const source = wave ? "Аниматрица" : sides ? "СтороныЧерёд" : motion ? "Конструктор хода" : "Поле";
     let id = "", lines, description, editor = false;
     if (factor) {
@@ -6738,6 +6741,10 @@
       const from = wave ? "Аниматр." : sides ? "Стороны" : motion ? "Ход" : "";
       lines = [from, editing ? "Констр." : "Фазы", editing ? "фаз" : layout, at + (blend ? " " + blend : "")];
       description = [source, free ? layout : "Фазы · " + layout, "выборка " + at, blend].filter(Boolean).join(" → ");
+    } else if (wave && waveTabDock) {
+      id = "wave";
+      lines = [source];
+      description = source + " · без фаз";
     } else if (sides) {
       id = "sides";
       editor = true;
@@ -16812,6 +16819,12 @@
         cursor=t.left-3;
       }
     }
+    if (waveTabDock && !waveTabDock.hidden) {
+      const pos=dockTabPanel(waveTab,waveTabDock.offsetWidth,waveTabDock.offsetHeight);
+      waveTabDock.dataset.tabEdge=waveTab.dataset.tabEdge;
+      waveTabDock.style.left=pos.x+"px";
+      waveTabDock.style.top=pos.y+"px";
+    }
     if(phaseTabGrid && phase){
       const w=phaseTabGrid.offsetWidth||90,h=phaseTabGrid.offsetHeight||90;
       const pos=dockTabPanel(phase.button,w,h);
@@ -16929,7 +16942,7 @@
       }
     } catch {}
     // Start next to the saved phase tab, then let each triangle move independently.
-    if (tab.position === null && ["manual","builder","stack","levels","size"].includes(name)) {
+    if (tab.position === null && ["wave","manual","builder","stack","levels","size"].includes(name)) {
       const phase = topTabs.find(item => item.name === "phase");
       if (phase?.position != null && phase.edge==="top") {
         const step = (phase.width + 3) / Math.max(1, document.documentElement.clientWidth - phase.width);
@@ -17044,7 +17057,7 @@
       const columns=new Set([preferred,box.left,last]);
       const occupied=[];
       for(const node of root.querySelectorAll(
-        "[data-romb-group],.romb-top-tab,#romb-phase-tabs,#romb-hub-brand-anchor,#romb-hub-brand-left,#romb-hub-brand-right"
+        "[data-romb-group],.romb-top-tab,#romb-phase-tabs,#romb-wave-tabs,#romb-hub-brand-anchor,#romb-hub-brand-left,#romb-hub-brand-right"
       )){
         if(group.contains(node) || node.contains(group))continue;
         const r=node.getBoundingClientRect();
@@ -17140,6 +17153,29 @@
     group.addEventListener("keydown",escape);
   }
 
+  function mountWaveTab() {
+    if (waveTab || !window.MayatnikRhombAnimatrix) return;
+    const controls=byId("romb-wave-controls");
+    const start=controls?.querySelector('[data-romb-wave-rule="xor"]');
+    if (!start) return;
+    waveTab=document.createElement("button");
+    waveTab.type="button";
+    waveTab.id="romb-wave-tab";
+    waveTab.setAttribute("aria-pressed","false");
+    waveTab.setAttribute("aria-controls","romb-wave-controls romb-field");
+    topTabOrder.splice(topTabOrder.indexOf("phase")+1,0,"wave");
+    mountTopTab(waveTab,"wave","Открыть Аниматрицу XOR",waveTab,"А");
+    waveTabDock=document.createElement("div");
+    waveTabDock.id="romb-wave-tabs";
+    waveTabDock.hidden=true;
+    root.append(waveTabDock);
+    waveTab.addEventListener("click",()=>{
+      // Delegate to the current rule so that XNOR also closes on the first click.
+      const current=controls.querySelector('[data-romb-wave-rule][aria-pressed="true"]');
+      (current || start).click();
+    });
+  }
+
   function mountScaleModeCluster() {
     if (byId("romb-scale-mode-cluster") || !exactZoomButton) return;
     if (separateHalfPhases) {
@@ -17147,6 +17183,7 @@
       plainZoomButton.remove();
       mountTopTab(reducedZoomButton,"phase","Фазы",reducedZoomButton,"Ф");
       if (!scenePlayer) {
+        mountWaveTab();
         mountManualTab();
         byId("romb-compare-variants")?.remove();
         const editor = byId("romb-builder");
@@ -21139,7 +21176,7 @@
     }
 
     // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
-    place(board, waveLabels, phaseTabGrid, byId("romb-level-table-toggle"), byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
+    place(board, waveLabels, phaseTabGrid, waveTabDock, byId("romb-level-table-toggle"), byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
@@ -25373,6 +25410,10 @@
       setActive(active) {
         if (active && !returnCamera) returnCamera = {x:view.x, y:view.y, scale:view.scale, scroll:window.scrollY};
         root.toggleAttribute("data-romb-wave", active);
+        if (waveTab) {
+          waveTab.setAttribute("aria-pressed",String(active));
+          waveTab.setAttribute("aria-label",active ? "Закрыть Аниматрицу и вернуться к Маятнику" : "Открыть Аниматрицу XOR");
+        }
         if (waveCopies) {
           copyFrameButton.hidden=!active;
           if (!active) waveCopies.clear();

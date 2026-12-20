@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.764</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.765</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -53,7 +53,7 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=756"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=765"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=634"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=764"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=765"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1782,6 +1782,16 @@
     #romb-free-phases .romb-phase-note[data-side=top]::before {top:100%}
     #romb-free-phases .romb-phase-note[data-side=bottom]::before {bottom:100%}
     #romb-free-phases[data-phase-tree] .romb-free-phase-surface > svg { visibility:hidden; }
+    #romb-wave-tabs {
+      --romb-mode-size:44px; position:fixed; z-index:62; width:44px; height:44px; pointer-events:none;
+    }
+    #romb-wave-tabs[hidden], #romb-wave-tabs #romb-workspace-name,
+    #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-wave-tabs {display:none}
+    #romb-wave-tabs #romb-main-groups {pointer-events:auto; touch-action:manipulation; margin:0}
+    @media (max-width:520px) {
+      #rhomb-pendulum.romb-draft-mobile:not(.romb-zen):has(#romb-wave-tabs:not([hidden])[data-tab-edge="top"])
+        .romb-draft-controls[data-romb-draft-flow] > #romb-controls {margin-top:52px}
+    }
     #romb-phase-tabs {
       position:fixed; z-index:62; transform:translateX(-50%); margin:0; pointer-events:none;
       --romb-group-color:#74d4de;
@@ -2186,7 +2196,12 @@
     #rhomb-pendulum #romb-hub-brand-anchor :is(#romb-reset,.romb-strobe-divider,.romb-transport-diamond)[data-romb-press] {
       --line:#adf2ff; --cyan:#adf2ff;
     }
-    #rhomb-pendulum:has([data-romb-tab="relief"]) {--tab-count:10}
+    #rhomb-pendulum:has([data-romb-tab="relief"]), #rhomb-pendulum:has(#romb-wave-tab) {--tab-count:10}
+    #rhomb-pendulum:has(#romb-wave-tab):has([data-romb-tab="relief"]) {--tab-count:11}
+    #rhomb-pendulum #romb-wave-tab.romb-top-tab {
+      --tab-edge:#78a8ec; --tab-fill:rgb(63 114 188 / 30%);
+      font:900 calc(var(--tab-size) * .3)/1 Arial,sans-serif; color:var(--tab-ink,var(--tab-edge));
+    }
     #rhomb-pendulum [data-romb-tab="relief"].romb-top-tab {
       --tab-edge:#78f3dc; --tab-fill:rgb(31 160 146 / 28%); color:var(--tab-edge);
       font:700 calc(var(--tab-size) * .25)/1 monospace;
@@ -3802,7 +3817,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.764</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.765</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -5751,7 +5766,7 @@
       </div>
     </div>
     <noscript><p>Для построения поля нужен JavaScript.</p></noscript>
-    <p id="romb-zoom-help" class="hint"><span id="romb-legacy-phase-help">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. В режиме «&lt;1/1» при уменьшении видны только фазы: один отсчёт — один физический пиксель, без уменьшения самих фаз. Кнопка «1×1» увеличивает пиксели целыми квадратами 2×2, 3×3 и далее; повтор возвращает натуральный размер. Прокручивайте сетку, если фазы не помещаются; Ctrl с колесом меняет шаг выборки. Отдельный режим «−» уменьшает само поле и показывает масштаб красным.</span><span id="romb-half-phase-help" hidden>Двойной щелчок по полю ставит плеер на паузу или продолжает воспроизведение. На двух нижних образцах он переключает их общий плеер. Верхняя кнопка «Фазы» открывает поле фаз. В Ромбе 2 просмотр открывается с 1:1. При уменьшении ниже 1:1 в фазах, на обычном поле, в Аниматрице без фаз и в обоих конструкторах цвета усредняются. Красная кнопка внизу возвращает масштаб 1:1. В фазах, «СтороныЧерёд» и «Конструкторе хода» ромб «М» рядом с минусом запрещает или разрешает уменьшение ниже 1:1. Золотой цвет означает блокировку, зелёный разрешает уменьшение. Колесо меняет масштаб, мышь перемещает поле. Кнопка «Вид фаз → Вписать» показывает всю раскладку. Максимальный масштаб в Ромбе 2 — 10/1. Цифры 1 и 0 появляются автоматически с 8/1. В группе «Вид» кнопка «1/1» запрещает уменьшение ниже 1/1 и разрешает увеличение. Там же можно заменить цифры квадратными метками от 8/1 и включить сетку при 10/1. Чтобы открыть сведения о постройке, выберите «Вид → Библиотека → Сведения». В группе «Вид фаз» выберите «Столбец», «По экрану», «Конструктор» или «Вручную». Кнопка ✥ включает и выключает редактирование без смены раскладки. В конструкторе двигайте фазы по отдельности или вместе. Стрелки сдвигают на одну клетку. В группе «Фигура» кнопка ⛓ показывает магниты. Нажмите ⊙ у совпавшей пары для совместного переноса или ⛓ для отцепления. Alt отключает притяжение при переносе. Для пересечений можно выбрать XOR, AND или XNOR. Поиск проверяет все включённые уровни. В режиме «Вручную» он проверяет только отмеченные фазы.</span> Кнопки масштаба «+» и «−» находятся справа. Координаты фаз отсчитываются от нуля. В Черновике 2 колесо над обычным полем меняет масштаб. В «СтороныЧерёд» используйте для масштаба кнопки на правой панели или Ctrl с колесом над полем. Колесо само по себе прокручивает страницу или перемещает обзор конструктора. За боковыми границами поля колесо прокручивает страницу. В первой версии полоса над центром пуска служит для прокрутки без изменения масштаба. В Черновике 2 обычное поле и исходник «СтороныЧерёд» можно тянуть мышью в любую сторону даже при 1/1. «СтороныЧерёд» открывает конструктор достроек. На обычном поле с клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
+    <p id="romb-zoom-help" class="hint"><span id="romb-legacy-phase-help">Двойной щелчок запускает и приостанавливает анимацию. По умолчанию уменьшение основного поля останавливается на 1/1. В режиме «&lt;1/1» при уменьшении видны только фазы: один отсчёт — один физический пиксель, без уменьшения самих фаз. Кнопка «1×1» увеличивает пиксели целыми квадратами 2×2, 3×3 и далее; повтор возвращает натуральный размер. Прокручивайте сетку, если фазы не помещаются; Ctrl с колесом меняет шаг выборки. Отдельный режим «−» уменьшает само поле и показывает масштаб красным.</span><span id="romb-half-phase-help" hidden>Двойной щелчок по полю ставит плеер на паузу или продолжает воспроизведение. На двух нижних образцах он переключает их общий плеер. Треугольник «А» открывает Аниматрицу XOR и возвращает к Маятнику. Ромб ☰ под ним показывает остальные группы. Верхняя кнопка «Фазы» открывает поле фаз. В Ромбе 2 просмотр открывается с 1:1. При уменьшении ниже 1:1 в фазах, на обычном поле, в Аниматрице без фаз и в обоих конструкторах цвета усредняются. Красная кнопка внизу возвращает масштаб 1:1. В фазах, «СтороныЧерёд» и «Конструкторе хода» ромб «М» рядом с минусом запрещает или разрешает уменьшение ниже 1:1. Золотой цвет означает блокировку, зелёный разрешает уменьшение. Колесо меняет масштаб, мышь перемещает поле. Кнопка «Вид фаз → Вписать» показывает всю раскладку. Максимальный масштаб в Ромбе 2 — 10/1. Цифры 1 и 0 появляются автоматически с 8/1. В группе «Вид» кнопка «1/1» запрещает уменьшение ниже 1/1 и разрешает увеличение. Там же можно заменить цифры квадратными метками от 8/1 и включить сетку при 10/1. Чтобы открыть сведения о постройке, выберите «Вид → Библиотека → Сведения». В группе «Вид фаз» выберите «Столбец», «По экрану», «Конструктор» или «Вручную». Кнопка ✥ включает и выключает редактирование без смены раскладки. В конструкторе двигайте фазы по отдельности или вместе. Стрелки сдвигают на одну клетку. В группе «Фигура» кнопка ⛓ показывает магниты. Нажмите ⊙ у совпавшей пары для совместного переноса или ⛓ для отцепления. Alt отключает притяжение при переносе. Для пересечений можно выбрать XOR, AND или XNOR. Поиск проверяет все включённые уровни. В режиме «Вручную» он проверяет только отмеченные фазы.</span> Кнопки масштаба «+» и «−» находятся справа. Координаты фаз отсчитываются от нуля. В Черновике 2 колесо над обычным полем меняет масштаб. В «СтороныЧерёд» используйте для масштаба кнопки на правой панели или Ctrl с колесом над полем. Колесо само по себе прокручивает страницу или перемещает обзор конструктора. За боковыми границами поля колесо прокручивает страницу. В первой версии полоса над центром пуска служит для прокрутки без изменения масштаба. В Черновике 2 обычное поле и исходник «СтороныЧерёд» можно тянуть мышью в любую сторону даже при 1/1. «СтороныЧерёд» открывает конструктор достроек. На обычном поле с клавиатуры работают +, −, 1 для масштаба 1/1 и 0 для вписывания. Q открывает Дзен без кнопок, Esc возвращает меню. Нажатие колёсика переключает виды по циклу от Дзена с кнопками через Дзен без кнопок к обычному виду.</p>
     <div class="legend" aria-label="Цвета поля">
       <span><i class="one" aria-hidden="true"></i>1</span>
       <span><i class="zero" aria-hidden="true"></i>0</span>
