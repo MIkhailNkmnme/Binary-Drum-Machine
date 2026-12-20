@@ -15697,13 +15697,9 @@
       if (!summary.classList.contains("romb-top-tab")) summary.title = name;
       summary.setAttribute("aria-label", name);
       if (picker.classList.contains("romb-size-tab")) {
-        let slot = 0;
-        for (const choice of choices) {
-          choice.hidden = choice.value === option.value;
-          if (choice.hidden) continue;
-          choice.style.gridArea = (slot+1) + " / " + (slot%2+1) + " / span 2 / span 2";
-          slot++;
-        }
+        // Keep the editor under the pointer while N changes between a
+        // preset and a typed value. Repack the list on the next opening.
+        if (!picker.open) layoutSizeChoices(choices);
       } else {
         for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === option.value));
       }
@@ -15863,6 +15859,16 @@
     return position;
   }
 
+  function layoutSizeChoices(choices) {
+    let slot=0;
+    for (const choice of choices) {
+      choice.hidden=choice.value===size.value;
+      if (choice.hidden) continue;
+      choice.style.gridArea=(slot+1)+" / "+(slot%2+1)+" / span 2 / span 2";
+      slot++;
+    }
+  }
+
   function mountSizeDiamonds(picker,summary,list,choices) {
     const grid = document.createElement("div");
     grid.className = "romb-size-diamonds";
@@ -15875,9 +15881,8 @@
     form.innerHTML = `
       <div class="romb-size-entry">
         <input type="number" inputmode="numeric" min="8" max="4096" step="1" required placeholder="N" aria-label="Свой размер от 8 до 4096">
-        <button type="submit" aria-label="Применить размер">✓</button>
       </div>
-      <div class="may-number-slider" title="Размер поля от 8 до 4096. Применить — галочкой или Enter">
+      <div class="may-number-slider" title="Размер поля от 8 до 4096. Отпустите бегунок для применения">
         <button type="button" aria-label="Уменьшить размер на один">‹</button>
         <div class="romb-size-track">
           <input type="range" min="8" max="4096" step="1" aria-label="Размер поля от 8 до 4096">
@@ -15897,25 +15902,47 @@
       minus.disabled=range.value===range.min;
       plus.disabled=range.value===range.max;
     }
+    let typingTimer;
+    function cancelTyping() {
+      clearTimeout(typingTimer);
+      typingTimer=null;
+    }
+    function applySize() {
+      cancelTyping();
+      const n=input.valueAsNumber;
+      if (!input.validity.valid || !validSize(n) || size.disabled || n===Number(size.value)) return;
+      setSize(n);
+      size.dispatchEvent(new Event("change",{bubbles:true}));
+    }
     function fromRange() {
+      cancelTyping();
       input.value=range.value;
       showRange();
     }
     range.addEventListener("input",fromRange);
-    minus.onclick=()=>{range.stepDown();fromRange();};
-    plus.onclick=()=>{range.stepUp();fromRange();};
-    input.addEventListener("input",()=>{
-      if (!input.validity.valid) return;
+    range.addEventListener("change",()=>{fromRange();applySize();});
+    minus.onclick=()=>{range.stepDown();fromRange();applySize();};
+    plus.onclick=()=>{range.stepUp();fromRange();applySize();};
+    input.addEventListener("input",event=>{
+      cancelTyping();
+      if (event.isComposing || !input.validity.valid) return;
       range.value=input.value;
       showRange();
+      // Wait only while another digit could still give a valid size.
+      if (input.valueAsNumber*10>Number(input.max)) applySize();
+      else typingTimer=setTimeout(applySize,400);
     });
-    range.addEventListener("keydown",event=>{
-      if (event.key!=="Enter") return;
+    input.addEventListener("change",()=>{if (typingTimer) applySize();});
+    form.addEventListener("keydown",event=>{
+      if (event.key==="Escape") cancelTyping();
+      if (event.key!=="Enter" || event.target.tagName!=="INPUT" || event.isComposing) return;
       event.preventDefault();
       form.requestSubmit();
     });
     picker.addEventListener("toggle", () => {
+      cancelTyping();
       summary.setAttribute("aria-expanded", String(picker.open));
+      layoutSizeChoices(choices);
       if (picker.open) {
         input.value = range.value = size.value;
         showRange();
@@ -15925,13 +15952,9 @@
     input.addEventListener("focus", () => input.select());
     form.addEventListener("submit", event => {
       event.preventDefault();
-      const n = input.valueAsNumber;
-      if (!validSize(n) || size.disabled) return;
+      applySize();
       picker.open = false;
       summary.focus({preventScroll:true});
-      if (n === Number(size.value)) return;
-      setSize(n);
-      size.dispatchEvent(new Event("change", {bubbles:true}));
     });
     list.replaceChildren(grid,form);
   }
@@ -20961,28 +20984,22 @@
     const playEnd = dock?.height && lowerEnd === dockTop
       ? Math.min(innerHeight,dock.bottom) : lowerEnd;
     const lowerTop = clamp(Math.min(field.bottom, physical.bottom, playEnd - 140), top, lowerEnd);
-    const diameter = Math.max(0, Math.min(192 + (playEnd - lowerEnd), playEnd - lowerTop,
-      2 * (axis - left), 2 * (right - axis)));
-    // The hit area and shade share the full gap. Keep the glyph level with both arrows.
-    // A short gap under phases used to leave just the tip between the step zones.
-    // Reserve the width of the transport button all the way to the lowest phase.
     const phases = sideWorkspace && fieldActions.parentElement === phaseActionViewport;
-    const cap = phases ? Math.min(dock.width,diameter) / 2 : 0;
-    const playTop = sideWorkspace && !phases ? playEnd - diameter : lowerTop;
-    const playCenter = playEnd - diameter / 2;
+    const narrowSides=sideWorkspace && !phases;
+    const maxDiagonal=Math.max(0,Math.min(2*(axis-left),2*(right-axis),
+      narrowSides ? (right-left)*.6 : Infinity));
+    // Use the same diagonal on both axes, including the cutouts in the step zones.
+    const diameter = Math.min(192 + (playEnd - lowerEnd), playEnd - lowerTop, maxDiagonal);
+    const playTop = playEnd - diameter;
     // Mirror the lower action in the free space above the drawing. Unlike the
     // bottom dock, the upper control stays reachable even with no free space.
     const upperDock=editHistory?.topPlay.getBoundingClientRect();
     const upperStart=Math.max(top,upperDock?.bottom ?? top);
-    const upperEnd=Math.min(field.top,playTop);
-    const narrowSides=sideWorkspace && !phases;
-    const upperWidth=upperDock?.height && upperEnd-upperStart>=24 ? Math.max(0,Math.min(
-      192+upperDock.height,upperEnd-upperStart,2*(axis-left),2*(right-axis),
-      narrowSides ? (right-left)*.6 : Infinity)) : 0;
+    const upperRoom=Math.min(field.top,playTop)-upperStart;
+    const upperWidth=upperDock?.height && upperRoom>=24 ? Math.min(192+upperDock.height,upperRoom,maxDiagonal) : 0;
+    const upperEnd=upperStart+upperWidth;
     const upperCenter=upperStart+upperWidth/2;
-    const upperSize=Math.round(Math.min(168,upperWidth*.75,Math.max(0,upperEnd-upperStart)*.8));
-    // Both glyphs end at 82.5% of their square mask.
-    positionFitMeasures(field, dimensions, {left,right,top:upperStart,bottom:lowerEnd}, upperCenter+upperSize*.325, projection);
+    positionFitMeasures(field, dimensions, {left,right,top:upperStart,bottom:lowerEnd}, upperEnd, projection);
     const zones = {
       back:[left, top, axis, sideEnd],
       forward:[axis, top, right, sideEnd],
@@ -21002,16 +21019,14 @@
       const side = zone.dataset.lowerZone;
       const band = lowerEnd - lowerTop;
       // Size and position the two masks independently of the clickable halves.
-      const size = Math.round(side
-        ? Math.min(128, band * .8, width * .48, width - diameter / 2)
-        : upper ? upperSize : Math.min(168, width * .75, height * .8));
+      const size = side ? Math.round(Math.min(128, band * .8, width * .48, width - diameter / 2)) : width;
       let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
       if (!side) {
-        style += `;--romb-play-center:${(upper ? upperCenter : playCenter)-y}px;--romb-play-cap:${upper ? 0 : cap}px`;
+        style += `;--romb-play-side:${width*Math.SQRT1_2}px`;
       } else {
         // Phase drags can pan through an action zone. Only the separate sides editor needs narrow strips.
         const back = side === "back", outer = back ? 0 : width, mid = axis - x;
-        const strip = sideWorkspace && !phases ? Math.min(width, (right - left) * .2) : width;
+        const strip = narrowSides ? Math.min(width, (right - left) * .2) : width;
         const inner = back ? strip : width - strip;
         const endY = playEnd - y, bend = playTop - y;
         const tip = mid + (back ? -1 : 1) * diameter / 2;
@@ -21023,19 +21038,14 @@
         const notch=upperWidth && !narrowSides
           ? `${mid}px ${upperStart-y}px,${mid+(back?-1:1)*upperWidth/2}px ${upperCenter-y}px,${mid}px ${upperEnd-y}px,` : "";
         const cut = `polygon(evenodd,${outer}px 0,${inner}px 0,${notch}${inner}px ${bend}px,
-          ${mid+(back ? -cap : cap)}px ${bend}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,
+          ${mid}px ${bend}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,
           ${mid}px 100%,${outer}px 100%,${outer}px 0,
           ${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px)`;
-        // Meet at the axis, leaving the 4px visual gap only around Play.
-        const gap = (back ? -1 : 1) * 4 * Math.SQRT2;
-        const shade = diameter ? `polygon(${outer}px 0,${mid}px 0,${mid}px ${Math.max(0,bend-4)}px,
-          ${mid+gap}px ${bend}px,${tip+gap}px ${playCenter-y}px,${mid+gap}px ${endY}px,
-          ${mid}px 100%,${outer}px 100%)` : "none";
         const iconX = side === "back" ? tip - size : tip;
         const iconY = endY - (diameter + size) / 2;
         // Phases stop accepting clicks at the dock, but their shade follows
         // the lower edge of the play diamond behind the transport.
-        style += `;--romb-shade-height:${Math.max(height,endY)}px;--romb-side-clip:${cut};--romb-shade-clip:${shade};--romb-arrow-x:${iconX}px;--romb-side-icon-y:${iconY}px`;
+        style += `;--romb-shade-height:${Math.max(height,endY)}px;--romb-side-clip:${cut};--romb-arrow-x:${iconX}px;--romb-side-icon-y:${iconY}px`;
       }
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
