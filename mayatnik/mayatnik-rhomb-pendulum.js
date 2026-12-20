@@ -16876,7 +16876,7 @@
   // Only recover short, stationary taps. Leave native clicks and drags alone.
   let recoveredTap=null;
   function mountMobileTaps() {
-    const selector=".romb-top-tab,.zgh-head>.zgh-pin,#romb-play,.romb-wave-row-steps button,#romb-step-minus,#romb-step-plus,#romb-reset,#romb-hub-brand-anchor .romb-brand-label";
+    const selector=".romb-top-tab,.zgh-head>.zgh-pin,#romb-play,#romb-top-play,.romb-wave-row-steps button,#romb-step-minus,#romb-step-plus,#romb-reset,#romb-hub-brand-anchor .romb-brand-label";
     let tap, pending;
     const track=(event,finish)=>{
       if (!tap || event.pointerId!==tap.id) return;
@@ -17188,10 +17188,28 @@
     const bar=document.createElement("div");
     bar.id="romb-global-history";
     bar.setAttribute("role","group");
-    bar.setAttribute("aria-label","История текущего режима");
-    bar.innerHTML='<svg viewBox="0 0 72 36" aria-hidden="true"><path d="M1 0H71L36 35Z"/></svg>';
+    bar.setAttribute("aria-label","История текущего режима и воспроизведение");
     const diamond=window.MayatnikRhombFreePhases.diamond;
     const undo=diamond(bar,"↶","Отменить",()=>travel("undo"));
+    const topPlay=document.createElement("button");
+    topPlay.type="button";
+    topPlay.id="romb-top-play";
+    topPlay.innerHTML='<svg viewBox="0 0 72 36" aria-hidden="true"><path class="top-frame" d="M1 0H71L36 35Z"/>'+
+      '<path class="top-start" d="M31 5L44 13L31 21Z"/><path class="top-pause" d="M29 6h5v14h-5zM38 6h5v14h-5z"/></svg>';
+    topPlay.addEventListener("click",()=>play.click());
+    bar.append(topPlay);
+    function syncPlay() {
+      const pressed=play.getAttribute("aria-pressed") || "false";
+      const label=play.hasAttribute("data-manual-locked") ? "Пуск и пауза в пульте «Р»" :
+        pressed==="true" ? "Пауза" : "Пуск";
+      if (topPlay.disabled!==play.disabled) topPlay.disabled=play.disabled;
+      if (topPlay.getAttribute("aria-pressed")!==pressed) topPlay.setAttribute("aria-pressed",pressed);
+      if (topPlay.getAttribute("aria-label")!==label) {
+        topPlay.title=label;
+        topPlay.setAttribute("aria-label",label);
+      }
+    }
+    syncPlay();
     const redo=diamond(bar,"↷","Повторить",()=>travel("redo"));
     root.append(bar);
     const fieldEdits={undo:[],redo:[]}, waveEdits={undo:[],redo:[]};
@@ -17300,7 +17318,7 @@
     }
     new ResizeObserver(placeTopTabs).observe(bar);
     sync();
-    return {bar,sync,move,startPath,finishPath,
+    return {bar,topPlay,syncPlay,sync,move,startPath,finishPath,
       wave:entry=>record(waveEdits,entry),
       clearWave(){waveEdits.undo.length=waveEdits.redo.length=0;sync();}};
   }
@@ -19694,8 +19712,9 @@
   }
   function syncFieldPlayback() {
     // A pending seek also shows the pause glyph, but only playback should pulse.
-    fieldActions?.toggleAttribute("data-playing",reliefRows ? reliefRows.running :
-      fieldWave?.values ? fieldWave.playbackState().running : playing);
+    const running=reliefRows ? reliefRows.running : fieldWave?.values ? fieldWave.playbackState().running : playing;
+    fieldActions?.toggleAttribute("data-playing",running);
+    editHistory?.topPlay.toggleAttribute("data-playing",running);
   }
 
   function syncTransport() {
@@ -19763,6 +19782,7 @@
     if (manualTransport && handLoop) blocked=!playing && !manualSegment && !manualLoopReady() && !(handLoop.recording && handLoop.last>handLoop.first);
     if (groupActive() && !wave) blocked=!playing && !groupReady();
     play.disabled = !reliefRows&&(manualTransport || blocked);
+    editHistory?.syncPlay();
     if (manualPlay) {
       manualPlay.disabled=blocked;
       manualPlay.setAttribute("aria-pressed",String(moving));
@@ -20797,9 +20817,20 @@
     const cap = phases ? Math.min(dock.width,diameter) / 2 : 0;
     const playTop = sideWorkspace && !phases ? playEnd - diameter : lowerTop;
     const playCenter = playEnd - diameter / 2;
+    // Mirror the lower action in the free space above the drawing. Unlike the
+    // bottom dock, the upper control stays reachable even with no free space.
+    const upperDock=editHistory?.topPlay.getBoundingClientRect();
+    const upperStart=Math.max(top,upperDock?.bottom ?? top);
+    const upperEnd=Math.min(field.top,playTop);
+    const narrowSides=sideWorkspace && !phases;
+    const upperWidth=upperDock?.height && upperEnd-upperStart>=24 ? Math.max(0,Math.min(
+      192+upperDock.height,upperEnd-upperStart,2*(axis-left),2*(right-axis),
+      narrowSides ? (right-left)*.6 : Infinity)) : 0;
+    const upperCenter=upperStart+upperWidth/2;
     const zones = {
       back:[left, top, axis, sideEnd],
       forward:[axis, top, right, sideEnd],
+      upper:[axis-upperWidth/2,upperStart,axis+upperWidth/2,upperEnd],
       play:[axis - diameter / 2, playTop, axis + diameter / 2, playEnd]
     };
     draftZoomBounds = sideWorkspace ? null : {left:from, right:to, top:field.top, bottom:field.bottom};
@@ -20807,7 +20838,8 @@
     fieldStage.toggleAttribute("data-romb-field-actions", !sideWorkspace);
     for (const button of fieldActionButtons) {
       const zone = button.parentElement;
-      const [x,y,edge,end] = zones[button.dataset.rombFieldAction];
+      const upper=zone.hasAttribute("data-upper-zone");
+      const [x,y,edge,end] = zones[upper ? "upper" : button.dataset.rombFieldAction];
       const width = edge - x, height = end - y;
       zone.hidden = width <= 0 || height <= 0;
       if (zone.hidden) continue;
@@ -20819,7 +20851,7 @@
         : Math.min(168, width * .75, height * .8));
       let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
       if (!side) {
-        style += `;--romb-play-center:${playCenter-y}px;--romb-play-cap:${cap}px`;
+        style += `;--romb-play-center:${(upper ? upperCenter : playCenter)-y}px;--romb-play-cap:${upper ? 0 : cap}px`;
       } else {
         // Phase drags can pan through an action zone. Only the separate sides editor needs narrow strips.
         const back = side === "back", outer = back ? 0 : width, mid = axis - x;
@@ -20831,7 +20863,10 @@
         const r = clamp(to - x, Math.min(inner,outer), Math.max(inner,outer));
         const limit = !diameter && !sideWorkspace ? height : bend;
         const t = clamp(field.top - y, 0, limit), b = clamp(field.bottom - y, 0, limit);
-        const cut = `polygon(evenodd,${outer}px 0,${inner}px 0,${inner}px ${bend}px,
+        // Cut the upper diamond out of both step zones, including their hover shades.
+        const notch=upperWidth && !narrowSides
+          ? `${mid}px ${upperStart-y}px,${mid+(back?-1:1)*upperWidth/2}px ${upperCenter-y}px,${mid}px ${upperEnd-y}px,` : "";
+        const cut = `polygon(evenodd,${outer}px 0,${inner}px 0,${notch}${inner}px ${bend}px,
           ${mid+(back ? -cap : cap)}px ${bend}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,
           ${mid}px 100%,${outer}px 100%,${outer}px 0,
           ${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px)`;

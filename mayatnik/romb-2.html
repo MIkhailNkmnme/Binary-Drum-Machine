@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.769</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.770</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=769"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=770"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1421,7 +1421,8 @@
     }
     @media (hover:hover) {
       .romb-field-action:hover + .romb-field-shade,
-      #rhomb-pendulum:has(#romb-play:hover) [data-romb-field-action="play"] + .romb-field-shade { opacity:1; }
+      #rhomb-pendulum:has(#romb-play:hover) .romb-field-action-zone:not([data-upper-zone]) > [data-romb-field-action="play"] + .romb-field-shade,
+      #rhomb-pendulum:has(#romb-top-play:hover) [data-upper-zone] > .romb-field-shade { opacity:1; }
     }
     .romb-field-action[data-romb-press] + .romb-field-shade::before { background:rgb(136 222 255 / 15%); }
     .romb-field-action[data-romb-press] + .romb-field-shade,
@@ -1450,6 +1451,7 @@
       background:#91e7ef; opacity:.72;
     }
     @media (prefers-reduced-motion:no-preference) {
+      #romb-top-play[data-playing] .top-pause,
       #romb-field-actions[data-playing] [data-romb-field-action="play"] + .romb-field-shade::after {
         animation:romb-pause-bars 1.2s ease-in-out infinite;
       }
@@ -1832,10 +1834,22 @@
       display:flex; justify-content:space-between; width:calc(3 * var(--unit) + 4px);
       z-index:63; pointer-events:none;
     }
-    #romb-global-history > svg {
+    #romb-top-play {
       position:absolute; left:50%; transform:translateX(-50%);
-      width:calc(2 * var(--unit)); height:var(--unit); fill:#183341; stroke:#87acba;
+      width:calc(2 * var(--unit)); height:var(--unit); margin:0; padding:0; border:0;
+      background:transparent; color:#bde0ed; clip-path:polygon(0 0,100% 0,50% 100%);
+      cursor:pointer; pointer-events:auto; touch-action:manipulation;
     }
+    #romb-top-play svg {display:block; width:100%; height:100%; fill:currentColor; pointer-events:none}
+    #romb-top-play .top-frame {fill:#183341; stroke:#87acba}
+    #romb-top-play:is(:hover,:focus-visible,[aria-pressed="true"]) .top-frame,
+    #rhomb-pendulum:has([data-upper-zone] button:is(:hover,:focus-visible)) #romb-top-play .top-frame {
+      fill:#204958; stroke:#91e7ef; stroke-width:2;
+    }
+    #romb-top-play[aria-pressed="true"] .top-start,
+    #romb-top-play[aria-pressed="false"] .top-pause {display:none}
+    #romb-top-play .top-pause {fill:#91e7ef}
+    #romb-top-play:disabled {cursor:default}
     #romb-global-history > button.romb-view-mode {
       --romb-mode-size:var(--unit); margin:0; font:calc(var(--unit) * .53)/1 system-ui;
       clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); touch-action:manipulation;
@@ -3857,7 +3871,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.769</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.770</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -5493,6 +5507,10 @@
             <span class="romb-field-shade" aria-hidden="true"></span>
           </div>
           <div class="romb-field-action-zone">
+            <button type="button" class="romb-field-action" data-romb-field-action="play" aria-label="Пуск" aria-pressed="false"></button>
+            <span class="romb-field-shade" aria-hidden="true"></span>
+          </div>
+          <div class="romb-field-action-zone" data-upper-zone hidden>
             <button type="button" class="romb-field-action" data-romb-field-action="play" aria-label="Пуск" aria-pressed="false"></button>
             <span class="romb-field-shade" aria-hidden="true"></span>
           </div>
