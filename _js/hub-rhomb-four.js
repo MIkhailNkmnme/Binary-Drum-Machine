@@ -40,6 +40,10 @@
       state.pair = pairModel.normalize(saved.pair);
     } else state.layers.compare.enabled = localStorage.getItem('zerk_hub_rhomb_triangles') === 'on';
   } catch { /* Optional preferences. */ }
+  // Hidden scene switches must not leave the main field blank or load a hidden 2M layer.
+  state.layers.rhomb.enabled = true;
+  state.layers.triangle.enabled = false;
+  state.preset = '';
   if (new URLSearchParams(location.search).has('scene')) {state.preset='';state.layers.rhomb.enabled=false;state.layers.compare.enabled=true;}
   if (new URLSearchParams(location.search).get('preset') === 'fractal') {state.preset='fractal';state.layers.rhomb.enabled=true;state.layers.triangle.enabled=state.layers.compare.enabled=false;}
   fractalActive = state.preset === 'fractal';
@@ -47,7 +51,8 @@
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','258');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','653');
+    if (!feed && new URLSearchParams(location.search).get('arrows')==='1') url.searchParams.set('arrows','1');
     if(fractal) url.searchParams.set('preset','fractal');
     if(feed) url.searchParams.set('triangleLayer','1');
     else {
@@ -326,12 +331,6 @@
     sync(); save();
   });
   fractalButton.addEventListener('click',()=>selectPreset('fractal'));
-  fractalLink.addEventListener('click',event=>{
-    if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
-    event.preventDefault();
-    if(state.preset==='fractal'){state.layers.rhomb.enabled=true;sync();save();}
-    else selectPreset('fractal');
-  });
   for (const button of blendMenu.querySelectorAll('[data-layer-blend]')) button.addEventListener('click',()=>{
     state.blend=button.dataset.layerBlend; blendMenu.open=false; sync(); save(); blendMenu.querySelector('summary').focus();
   });

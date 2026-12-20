@@ -981,3 +981,112 @@
   :is(.romb-hub-player,#playerRhomb) #romb-hub-brand-right > #romb-frame { display:none; }
   :is(.romb-hub-player,#playerRhomb) #romb-hub-brand-right > .romb-frame-speed { width:100%; }
 }
+
+/* Ромб‑2 и Хаб. Стробоскоп находится в собственной группе. */
+.romb-strobe-panel #romb-strobe-frequency {
+  display:grid; grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr);
+  justify-items:stretch; align-items:center; gap:2px; padding-inline:12px; text-align:center;
+}
+.romb-strobe-panel #romb-strobe-frequency label {min-width:0; position:relative}
+.romb-strobe-panel #romb-strobe-frequency input {
+  text-align:center; color:#e6f0f4; font:12px/18px monospace;
+  background:#0c1823; box-shadow:inset 0 0 0 1px #496371;
+}
+.romb-strobe-panel #romb-strobe-frequency input:focus {box-shadow:inset 0 0 0 1px #aee985}
+.romb-strobe-panel #romb-strobe-frequency .romb-strobe-divider {position:relative; color:#aee985}
+#rhomb-pendulum .romb-flat-transport #romb-hub-brand-anchor .romb-brand-label {
+  filter:none; text-shadow:none; -webkit-tap-highlight-color:transparent;
+}
+#rhomb-pendulum .romb-flat-transport #romb-hub-brand-anchor .romb-brand-label::before {background:#101a21}
+.romb-flat-transport #romb-hub-brand-anchor .romb-brand-label svg > path {fill:#bac8d0}
+@media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
+  .romb-hub-player #romb-hub-watermark.romb-flat-transport #romb-hub-brand-anchor {
+    grid-template-columns:72px minmax(0,1fr) 36px 36px;
+    grid-template-areas:"name name name name" "step speed adjacent reset";
+  }
+  #rhomb-pendulum:not(.romb-draft-mobile) .romb-compact-transport.romb-flat-transport #romb-hub-brand-anchor {
+    grid-template-areas:"reset name name play site step speed";
+  }
+}
+#rhomb-pendulum.romb-draft-mobile .romb-compact-transport.romb-flat-transport #romb-hub-brand-anchor {
+  grid-template-columns:var(--romb-mobile-slot) var(--romb-step-track) minmax(0,1fr)
+    var(--center-width) minmax(0,1fr) var(--romb-step-track) var(--romb-mobile-slot);
+  grid-template-areas:"reset step name play site speed groups";
+}
+
+#rhomb-pendulum .romb-strobe-panel .zgh-title {
+  font-size:10px!important; letter-spacing:-.45px; left:19px;right:19px;
+}
+#rhomb-pendulum .romb-strobe-panel .gz-nm {text-align:center}
+.romb-draft-mobile #romb-hub-watermark.romb-flat-transport #romb-hub-brand-anchor .romb-brand-label svg {
+  max-height:14px; width:100%!important; max-width:100%; margin-inline:auto;
+}
+
+/* A fixed surface with cutouts. Only the marks change opacity on hover. */
+#romb-field-actions {--romb-zone-ink:255 255 255}
+#romb-board[data-field-background="white"] #romb-field-actions {--romb-zone-ink:0 0 0}
+#romb-field-actions .romb-field-action, #romb-play, #romb-top-play {-webkit-tap-highlight-color:transparent}
+.romb-field-action:focus-visible {outline:1px solid #8deaff; outline-offset:-1px}
+.romb-field-action-zone[data-lower-zone="back"] {
+  --romb-field-action-glyph:var(--romb-arrow-back);
+}
+.romb-field-action-zone[data-lower-zone="forward"] {
+  --romb-field-action-glyph:var(--romb-arrow-forward);
+}
+.romb-field-action-zone:not([data-lower-zone]) {
+  --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M25 25 100 50 25 75Z'/%3E%3C/svg%3E");
+}
+.romb-field-action-zone:has(> [data-romb-field-action="play"][aria-pressed="true"]) {
+  --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M34 0h9v100h-9z M57 0h9v100h-9z'/%3E%3C/svg%3E");
+}
+
+.romb-field-action-zone {
+  --mark-opacity:var(--romb-tint-rest);
+  --marks:var(--romb-field-action-glyph);
+  --mark-sizes:100% 100%;
+  --mark-positions:center;
+}
+.romb-field-action-zone[data-lower-zone] {
+  --marks:var(--romb-field-action-glyph),var(--romb-field-action-glyph);
+  --mark-sizes:var(--romb-upper-arrow-size),var(--romb-lower-arrow-size);
+  --mark-positions:var(--romb-upper-arrow-at),var(--romb-lower-arrow-at);
+}
+.romb-field-action-zone[data-lower-zone] > * {clip-path:var(--romb-side-clip)}
+.romb-field-action-zone:not([data-lower-zone]) > * {clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.romb-field-shade {
+  z-index:3;pointer-events:none;
+  height:var(--romb-shade-height,var(--romb-zone-height));
+  background:rgb(var(--romb-surface-ink,var(--romb-zone-ink)) / var(--romb-tint-surface));
+  mask-image:linear-gradient(#000,#000),var(--marks);
+  mask-size:100% 100%,var(--mark-sizes);
+  mask-position:center,var(--mark-positions);
+  mask-repeat:no-repeat;mask-composite:exclude,add;
+}
+.romb-field-action::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:rgb(var(--romb-mark-ink,var(--romb-zone-ink)) / var(--mark-opacity));
+  mask-image:var(--marks);mask-size:var(--mark-sizes);mask-position:var(--mark-positions);mask-repeat:no-repeat;
+}
+.romb-field-action[data-romb-field-action="play"]::after {
+  content:"";position:absolute;inset:0;margin:auto;pointer-events:none;
+  width:var(--romb-play-side);height:var(--romb-play-side);box-sizing:border-box;
+  transform:rotate(45deg);border:2px solid rgb(var(--romb-mark-ink,var(--romb-zone-ink)) / var(--romb-tint-outline));
+}
+@media(any-hover:hover) {
+  .romb-field-action-zone:has(> .romb-field-action:hover),
+  #rhomb-pendulum:has(#romb-play:hover) .romb-field-action-zone:not([data-upper-zone],[data-lower-zone]),
+  #rhomb-pendulum:has(#romb-top-play:hover) .romb-field-action-zone[data-upper-zone] {
+    --mark-opacity:var(--romb-tint-hover);
+  }
+}
+.romb-field-action-zone:has(> .romb-field-action:focus-visible),
+#romb-field-actions[data-preview="hover"] .romb-field-action-zone {--mark-opacity:var(--romb-tint-hover)}
+#romb-field-actions .romb-field-action-zone:has(> [data-romb-press]),
+#romb-field-actions[data-preview="press"] .romb-field-action-zone {--mark-opacity:var(--romb-tint-press)}
+@media(prefers-reduced-motion:no-preference) {
+  #romb-top-play[data-playing] .top-pause,
+  #romb-field-actions[data-playing] [data-romb-field-action="play"][aria-pressed="true"]::before {
+    animation:romb-pause-bars 1.2s ease-in-out infinite;
+  }
+}
+@keyframes romb-pause-bars {50% {opacity:.18}}

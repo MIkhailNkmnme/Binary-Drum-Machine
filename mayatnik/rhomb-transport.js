@@ -302,7 +302,7 @@ window.RhombTransport = (() => {
     return {speedDecoration, frameDecoration, playSteps, playStepButtons, transport, playCell, loopMenu, footerSpeed};
   }
 
-  function mountStrobe({root, byId, draftTwo, manual, auto, fieldId="romb-field"}) {
+  function mountStrobe({root, byId, draftTwo, manual, auto, grouped=false, fieldId="romb-field"}) {
     const controls = document.createElement("div");
     controls.className = "romb-strobe-shortcuts";
     controls.setAttribute("role", "group");
@@ -325,6 +325,22 @@ window.RhombTransport = (() => {
     const strobeAutoButton = button("Авто", "Включить или выключить автоматический стробоскоп", auto);
     const channels = byId("romb-strobe-invert");
     const frequency = byId("romb-strobe-frequency");
+    if (grouped) {
+      const group = byId("romb-strobe-group");
+      group.classList.add("romb-strobe-panel");
+      for (const [control, text] of [[strobeManualButton, "Вручную"], [strobeAutoButton, "Авто"]]) {
+        control.className = "gz-hx";
+        const label = document.createElement("span");
+        label.className = "gz-nm";
+        label.textContent = text;
+        control.replaceChildren(label);
+      }
+      channels.before(strobeManualButton, strobeAutoButton);
+      frequency.classList.remove("romb-transport-diamond");
+      frequency.classList.add("gz-hx");
+      for (const label of frequency.querySelectorAll("label")) label.querySelector("input").title = label.title;
+      return {controls:null, strobeManualButton, strobeAutoButton};
+    }
     if (draftTwo) {
       controls.classList.add("romb-strobe-standard");
       frequency.classList.remove("romb-transport-diamond");
@@ -448,7 +464,11 @@ window.RhombTransport = (() => {
     } else brandRight.append(loopMenu);
     (handset ? brandLeft : brandRight).append(byId("romb-reset"));
     brandRight.append(frameLabel);
-    if (branded) brandLeft.append(mountStrobeShortcuts());
+    if (branded) {
+      const shortcuts = mountStrobeShortcuts();
+      if (shortcuts) brandLeft.append(shortcuts);
+      else footer.classList.add("romb-flat-transport");
+    }
     brandLeft.append(frameControl, brandName);
     brandAnchor.append(brandLeft, playCell, brandRight);
     onAnchor?.(brandAnchor);

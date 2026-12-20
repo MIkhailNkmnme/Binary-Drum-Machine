@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   function initSidebar() {
+    if (document.getElementById("hubMenuHandle")) return;
     const menu=document.querySelector('.hub'),logo=document.getElementById('hubLogo');if(!menu||document.getElementById('hubSidebarToggle'))return;
     menu.id=menu.id||'hubSidebarMenu';
     let collapsed=false;try{collapsed=localStorage.getItem('zerk_hub_sidebar_collapsed')==='true';}catch(_){}

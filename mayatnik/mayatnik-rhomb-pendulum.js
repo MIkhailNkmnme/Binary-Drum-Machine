@@ -39,22 +39,35 @@
   let previousVertexBounds = [];
   let measuredFrameDiagonals = [];
   let constructionWidthCache = null;
-  const fieldActions = draftTwo ? byId("romb-field-actions") : null;
+  const inline = root.hasAttribute("data-romb-inline");
+  const query = new URLSearchParams(location.search);
+  const hubMode = query.get("hub");
+  const hubScene = !inline && window.parent !== window && hubMode === "scene";
+  const hubTriangleFeed = hubScene && query.get("triangleLayer") === "1";
+  const hubPlayer = hubScene && !hubTriangleFeed;
+  const fieldActions = draftTwo || hubPlayer ? byId("romb-field-actions") : null;
   const fieldActionButtons = fieldActions?.querySelectorAll("button") ?? [];
-  const arrowDefaults = {contrast:50, thickness:14, gap:70, sides:20, "sides-hover":29,
-    "sides-press":35, play:31, "play-hover":44};
+  const arrowDefaults = {thickness:14, gap:70, surface:80, rest:92, hover:55, press:35, outline:45,
+    background:"auto", marks:"auto"};
   let arrowLook = arrowDefaults;
   function applyArrowLook(values) {
+    const {thickness, gap, background, marks, ...tints} = values;
+    const resize = thickness !== arrowLook.thickness || gap !== arrowLook.gap;
     arrowLook = values;
-    const {contrast, thickness, gap, ...tints} = values;
     for (const [name, value] of Object.entries(tints))
-      fieldActions.style.setProperty("--romb-tint-" + name, value + "%");
+      fieldActions.style.setProperty("--romb-tint-" + name, (100 - value) + "%");
+    for (const [key,color] of [["surface",background],["mark",marks]]) {
+      const property="--romb-" + key + "-ink";
+      if (color==="auto") fieldActions.style.removeProperty(property);
+      else fieldActions.style.setProperty(property,color.slice(1).match(/../g).map(part=>parseInt(part,16)).join(" "));
+    }
+    if (resize) redraw();
     // Half the vertical diagonal is also the horizontal run of each arm.
     const w = 50 + thickness;
     for (const direction of ["back","forward"]) {
       const transform = direction === "back" ? `translate(${w} 0) scale(-1 1)` : "";
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 100">` +
-        `<path transform="${transform}" fill-opacity="${contrast / 100}" d="M0 0H${thickness}L${w} 50 ${thickness} 100H0L50 50Z"/></svg>`;
+        `<path transform="${transform}" d="M0 0H${thickness}L${w} 50 ${thickness} 100H0L50 50Z"/></svg>`;
       fieldActions.style.setProperty("--romb-arrow-" + direction, 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
     }
   }
@@ -227,7 +240,7 @@
   const phaseOptions = [];
   let phaseMenuGroups = [], phaseMove, phaseExportOpen=false;
   const phaseCounts=new Map();
-  let phaseTabGrid, phaseHistory, waveTab, waveTabDock, editHistory;
+  let phaseTabGrid, phaseHistory, waveTab, waveTabDock, editHistory, topTransport;
   let phaseTree=draftTwo, treeLevels=15, treeToggle, treeOriginal, treeControls;
   let phaseEditing=false, phaseFitButton, phaseDefault=false;
   let waveLevels=15, waveEditorActive=false, parkedPhases=null;
@@ -588,17 +601,12 @@
     patternTransitions: byId("romb-pattern-transitions"),
     counterStep: byId("romb-counter-step")
   };
-  const inline = root.hasAttribute("data-romb-inline");
-  const query = new URLSearchParams(location.search);
   const assemblyFormat = ["video", "gif"].includes(query.get("assemble")) ? query.get("assemble") : null;
   const comparePane = query.get("compare-pane");
   const variantPane = !inline && window.parent !== window && ["1", "ring"].includes(comparePane);
   const ringComparisonPane = variantPane && comparePane === "ring";
   const variantDialog = document.getElementById("romb-variant-dialog");
-  const hubMode = query.get("hub");
   const hubFour = !inline && hubMode === "four";
-  const hubScene = !inline && window.parent !== window && hubMode === "scene";
-  const hubTriangleFeed = hubScene && query.get("triangleLayer") === "1";
   const sidePhaseLayout = !!phaseSizeButton && !inline && !variantPane && !hubFour && !hubScene;
   const trianglePair = window.MayatnikRhombTrianglePair;
   const referenceFrame = hubScene && !hubTriangleFeed ? query.get("referenceFrame") : null;
@@ -1415,7 +1423,8 @@
     }
     mountSteering();
   }
-  const modernTransport = (draftTwo && mainTab) || (hubScene && !hubTriangleFeed);
+  const modernTransport = (draftTwo && mainTab) || hubPlayer;
+  const sharedPlayer = modernTransport && !scenePlayer;
   const mobileDraft = draftTwo && mainTab
     ? window.matchMedia?.(tabletCompat ? "all" : "(max-width: 640px), (max-width: 900px) and (pointer: coarse), (max-width: 1024px) and (max-height: 640px) and (pointer: coarse)")
     : null;
@@ -1796,7 +1805,7 @@
       const rate = unlimited ? "макс." : delay > 0 ? (1000 / delay).toLocaleString("ru-RU", {maximumFractionDigits: 1}) : "экран";
       if (modernTransport) {
         const number=speedValue.firstElementChild || speedValue.appendChild(document.createElement("span"));
-        number.textContent=rate;
+        number.textContent=unlimited && sharedPlayer ? "М" : rate;
       } else speedValue.textContent=rate;
       speed.title = unlimited ? "Неограниченная скорость · последовательный расчёт без задержки"
         : delay > 0 ? "Около " + rate + " кадр/с" : "Один шаг на обновление экрана · 0 мс. Для максимума отпустите и потяните вправо ещё раз";
@@ -12571,7 +12580,7 @@
       const wholeStudy = wholeSingle || cornersStudy;
       const rhombLayout = !wave && liveCornerRhombs();
       const hideBuilderGuides = playing && builder?.editing;
-      const hasMainField = fieldActions && mainTab && !wave && !compare && !phaseField && !assembly && !isolated && !four && !wholeStudy && !rhombLayout && !cycling;
+      const hasMainField = fieldActions && (mainTab || hubPlayer) && !wave && !compare && !phaseField && !assembly && !isolated && !four && !wholeStudy && !rhombLayout && !cycling;
       const printedField = hasMainField ? fullFieldBounds() : null;
       const axes = printedField && fieldAxesOrigin(printedField);
       const pageFieldHeight = layoutFieldHeight(bounds, selectedScale);
@@ -12743,7 +12752,7 @@
         const showActions = hasMainField && !builder?.editing && !scenePlayer && !view.gifCrop.enabled;
         const screen = hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
         playbackBounds.set(canvas, screen ?? fieldScreenRect(rect, x, y, w, h, scale, bounds));
-        positionFieldAxes(rect, hideBuilderGuides ? null : screen, x, y, w, h, scale, axes);
+        if (fieldAxis) positionFieldAxes(rect, hideBuilderGuides ? null : screen, x, y, w, h, scale, axes);
         if (fieldActions.parentElement === fieldStage)
           positionFieldActions(rect, showActions ? screen : null, printedField, false, raster.selection);
       }
@@ -17323,13 +17332,7 @@
     group.addEventListener("keydown",escape);
   }
 
-  function mountEditHistory() {
-    const bar=document.createElement("div");
-    bar.id="romb-global-history";
-    bar.setAttribute("role","group");
-    bar.setAttribute("aria-label","История текущего режима и воспроизведение");
-    const diamond=window.MayatnikRhombFreePhases.diamond;
-    const undo=diamond(bar,"↶","Отменить",()=>travel("undo"));
+  function mountTopTransport(bar) {
     const topPlay=document.createElement("button");
     topPlay.type="button";
     topPlay.id="romb-top-play";
@@ -17349,6 +17352,17 @@
       }
     }
     syncPlay();
+    return {topPlay,syncPlay};
+  }
+
+  function mountEditHistory() {
+    const bar=document.createElement("div");
+    bar.id="romb-global-history";
+    bar.setAttribute("role","group");
+    bar.setAttribute("aria-label","История текущего режима и воспроизведение");
+    const diamond=window.MayatnikRhombFreePhases.diamond;
+    const undo=diamond(bar,"↶","Отменить",()=>travel("undo"));
+    topTransport=mountTopTransport(bar);
     const redo=diamond(bar,"↷","Повторить",()=>travel("redo"));
     root.append(bar);
     const fieldEdits={undo:[],redo:[]}, waveEdits={undo:[],redo:[]};
@@ -17457,7 +17471,7 @@
     }
     new ResizeObserver(placeTopTabs).observe(bar);
     sync();
-    return {bar,topPlay,syncPlay,sync,move,startPath,finishPath,
+    return {bar,sync,move,startPath,finishPath,
       wave:entry=>record(waveEdits,entry),
       clearWave(){waveEdits.undo.length=waveEdits.redo.length=0;sync();}};
   }
@@ -19834,7 +19848,7 @@
     const running=reliefRows ? reliefRows.running : fieldWave?.values ? fieldWave.playbackState().running :
       playing || !!(sliderSeek?.pauseAtTarget && pending);
     fieldActions?.toggleAttribute("data-playing",running);
-    editHistory?.topPlay.toggleAttribute("data-playing",running);
+    topTransport?.topPlay.toggleAttribute("data-playing",running);
   }
 
   function syncTransport() {
@@ -19905,7 +19919,7 @@
     if (manualTransport && handLoop) blocked=!playing && !manualSegment && !manualLoopReady() && !(handLoop.recording && handLoop.last>handLoop.first);
     if (groupActive() && !wave) blocked=!playing && !groupReady();
     play.disabled = !reliefRows&&(manualTransport || blocked);
-    editHistory?.syncPlay();
+    topTransport?.syncPlay();
     if (manualPlay) {
       manualPlay.disabled=blocked;
       manualPlay.setAttribute("aria-pressed",String(moving));
@@ -20207,11 +20221,13 @@
       schedule();
       return;
     }
-    const preparingHubScene = resumeHubScene && seekTarget !== null;
+    // During Hub seeks move the two markers without rebuilding the full field
+    // on every intermediate frame. A pause or arrival paints the exact result.
+    const preparingHubScene = (resumeHubScene || (hubPlayer && sliderSeek)) && seekTarget !== null;
     const waitingForStep = pending && (playing || finishStepBeforePainting || manualAdjacentBase !== null);
     // The picker commits on release; an open panel must not defer that repaint.
     const shouldPaint = !fieldResize && !pendingAnimatrix && dirty && !preparingHubScene && !waitingForStep;
-    if (!shouldPaint && draftTwo && mainTab && pending && seekTarget !== null) showSeekProgress(frame, seekTarget);
+    if (!shouldPaint && modernTransport && pending && seekTarget !== null) showSeekProgress(frame, seekTarget);
     if (shouldPaint) {
       dirty = false;
       paint();
@@ -20996,7 +21012,7 @@
       draftZoomBounds = null;
       fieldActions.hidden = true;
       fieldStage.removeAttribute("data-romb-field-actions");
-      hideFieldDimensions();
+      if (vertexMeasures) hideFieldDimensions();
       return;
     }
     const from = clamp(field.left, left, right), to = clamp(field.right, left, right);
@@ -21017,7 +21033,7 @@
     const playTop = playEnd - diameter;
     // Mirror the lower action in the free space above the drawing. Unlike the
     // bottom dock, the upper control stays reachable even with no free space.
-    const upperDock=editHistory?.topPlay.getBoundingClientRect();
+    const upperDock=topTransport?.topPlay.getBoundingClientRect();
     const upperStart=Math.max(top,upperDock?.bottom ?? top);
     const upperRoom=Math.min(field.top,playTop)-upperStart;
     const upperWidth=upperDock?.height && upperRoom>0 ? Math.min(192+upperDock.height,upperRoom,maxDiagonal) : 0;
@@ -21076,6 +21092,7 @@
       }
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
+    if (!vertexMeasures) return;
     if (!dimensions || !fieldFramesVisible()) {
       hideFieldDimensions();
       return;
@@ -22164,6 +22181,7 @@
   }
 
   function togglePlay() {
+    if (hubPlayer) resumeHubScene = false;
     if(reliefRows)return moveRelief(reliefRows.at===reliefRows.last?1:reliefRows.at,!reliefRows.running);
     if (fieldWave?.values) {
       fieldWave.togglePlayback();
@@ -22208,7 +22226,7 @@
     }
   }
 
-  if (draftTwo && mainTab) {
+  if (modernTransport) {
     const pressed = new WeakMap();
     function flash(control) {
       if (!control) return;
@@ -22223,6 +22241,7 @@
       if (event.button > 0) return;
       const control = event.target.closest?.("button,summary,[role=button],.romb-strobe-frequency label,.romb-diamond-count label");
       if (!control || control.matches(":disabled,[aria-disabled=true]")) return;
+      if (sharedPlayer && (control.matches(".romb-brand-label") || control===backButton || control===stepButton)) return;
       if (control.matches(".romb-field-action")) {
         // A pointer click already flashed on press. Keyboard activation has no pointerdown.
         if (event.type === "pointerdown" || !event.detail) flash(control);
@@ -22244,7 +22263,7 @@
     });
   }
   play.addEventListener("click", togglePlay);
-  if (draftTwo) document.addEventListener("dblclick", event => {
+  if (draftTwo || hubPlayer) document.addEventListener("dblclick", event => {
     // Phase handles and choices cover the drawing itself. Other controls own their clicks.
     const control = event.target.closest("button, input, select, textarea, label, a, summary, [role=button]");
     if (control && !control.matches(".romb-free-phase-handle, .romb-phase-choice")) return;
@@ -22263,7 +22282,7 @@
     else play.click();
   }, true);
 
-  if (!draftTwo) canvas.addEventListener("dblclick", event => {
+  if (!draftTwo && !hubPlayer) canvas.addEventListener("dblclick", event => {
     event.preventDefault();
     if (!view.gifCrop.enabled) togglePlay();
   });
@@ -23695,7 +23714,8 @@
   frameSlider.addEventListener("input", () => {
     const target = frameSlider.valueAsNumber;
     if(reliefRows)return moveRelief(target);
-    if (draftTwo && mainTab) showSeekProgress(fieldWave?.values ? fieldWave.transportFrame : frame, target);
+    if (hubPlayer) resumeHubScene = false;
+    if (modernTransport) showSeekProgress(fieldWave?.values ? fieldWave.transportFrame : frame, target);
     if (fieldWave?.values) return fieldWave.manualSeek(target);
     editHistory?.move(target);
     if (draftTwo && target === 0 && sequenceSearch) {
@@ -23704,7 +23724,7 @@
       configureCycle();
     }
     seek(target);
-    if (draftTwo && mainTab && pending && !steering && !groupActive()) {
+    if (modernTransport && pending && !steering && !groupActive()) {
       sliderSeek = {pauseAtTarget:false};
       syncTransport();
     }
@@ -25078,7 +25098,7 @@
     }
 
     const shortcuts = RhombTransport.mountStrobe({
-      root, byId, draftTwo:modernTransport,
+      root, byId, draftTwo:modernTransport, grouped:sharedPlayer,
       manual() {
         if (modernTransport || fieldWave?.values) selectDefaultChannel();
         if (strobeBits || strobePaint) setMode(false, !(strobeAuto ? strobe.inverted : strobe.manual));
@@ -25185,6 +25205,7 @@
     groups.querySelector('[data-romb-group="delay"]')?.remove();
     controls.classList.add("romb-shared-transport");
     mountBrandedTransport(controls);
+    if (hubPlayer) topTransport=mountTopTransport(controls);
     const recordingGroup = byId("romb-live-controls");
     recordingGroup.dataset.rombExclusive = "true";
     recordingGroup.addEventListener("romb-group-open", () => {
@@ -26173,13 +26194,13 @@
   if (hubScene) syncFrameSlider();
   if (hubFour && window.parent === window) togglePlay();
   if (draftTwo) requestAnimationFrame(() => root.setAttribute("data-controls-ready",""));
-  if (fieldActions && mainTab && !scenePlayer && query.get("arrows") === "1") {
+  if (sharedPlayer && fieldActions && query.get("arrows") === "1") {
     const tuning = document.createElement("script");
-    tuning.src = "rhomb-arrow-tuning.js?v=786";
-    tuning.onload = () => window.RhombArrowTuning.mount(fieldBoard, arrowDefaults, values => {
-      applyArrowLook(values);
-      redraw();
-    });
+    tuning.src = "rhomb-arrow-tuning.js?v=788";
+    tuning.onload = () => {
+      const board = hubPlayer && window.frameElement?.id === "hubRhombSceneFrame" ? parent.document.body : fieldBoard;
+      window.RhombArrowTuning.mount(board, arrowDefaults, applyArrowLook, fieldActions);
+    };
     document.head.append(tuning);
   }
   const observer = new ResizeObserver(redraw);

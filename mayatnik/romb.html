@@ -87,7 +87,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=766"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="rhomb-transport.js?v=726"></script>
+  <script defer src="rhomb-transport.js?v=788"></script>
   <script defer src="rhomb-ink-lab.js?v=782"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=605"></script>
@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=787"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=788"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1387,105 +1387,12 @@
     #romb-field-actions .romb-field-action[data-wheel-zoom]:not(:active) { cursor:crosshair; }
     #romb-field-stage[data-romb-field-actions] .romb-field-action { touch-action:var(--romb-touch-drag, none); }
     #romb-field-stage .romb-field-action[data-field-action-dragged]:active { cursor:grabbing; }
-    #rhomb-pendulum:has([data-romb-field-action="back"]:is(:hover,:focus-visible)) .romb-brand-label[data-direction="back"],
-    #rhomb-pendulum:has([data-romb-field-action="forward"]:is(:hover,:focus-visible)) .romb-brand-label[data-direction="forward"] { filter:brightness(1.4); }
     #rhomb-pendulum:has([data-romb-field-action="play"]:is(:hover,:focus-visible)) #romb-play {
       filter:brightness(1.15);
     }
     #rhomb-pendulum:has([data-romb-field-action="play"]:is(:hover,:focus-visible)) #romb-play :is(.romb-arrow-fill,.romb-pause-mark) {
       fill:#b2cacf;
     }
-    .romb-field-shade {
-      z-index:3; opacity:0; pointer-events:none;
-      mask-image:linear-gradient(#000,#000), var(--romb-field-action-glyph);
-      mask-size:100% 100%;
-      mask-position:center; mask-repeat:no-repeat; mask-composite:exclude;
-    }
-    .romb-field-action:focus-visible { outline:1px solid #8deaff; outline-offset:-1px; }
-    .romb-field-action[data-romb-field-action="back"] + .romb-field-shade {
-      --romb-field-action-glyph:var(--romb-arrow-back);
-    }
-    .romb-field-action[data-romb-field-action="forward"] + .romb-field-shade {
-      --romb-field-action-glyph:var(--romb-arrow-forward);
-    }
-    .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
-      --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M25 25 100 50 25 75Z'/%3E%3C/svg%3E");
-    }
-    .romb-field-action[data-romb-field-action="play"][aria-pressed="true"] + .romb-field-shade {
-      --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M34 0h9v100h-9z M57 0h9v100h-9z'/%3E%3C/svg%3E");
-    }
-    .romb-field-action-zone[data-lower-zone] > * { clip-path:var(--romb-side-clip); }
-    /* The marks are cutouts. Contrast comes from the surface around them. */
-    #romb-field-actions { --romb-zone-ink:255 255 255; }
-    #romb-board[data-field-background="white"] #romb-field-actions { --romb-zone-ink:0 0 0; }
-    #romb-field-actions .romb-field-action, #romb-play, #romb-top-play {
-      -webkit-tap-highlight-color:transparent;
-    }
-    .romb-field-action-zone {
-      --romb-zone-fill:var(--romb-tint-play);
-      --romb-side-fill:var(--romb-tint-sides);
-    }
-    .romb-field-action-zone[data-lower-zone] > .romb-field-shade {
-      opacity:1;
-      height:var(--romb-shade-height,var(--romb-zone-height));
-      background:rgb(var(--romb-zone-ink) / var(--romb-side-fill));
-      /* Subtract both arrows from one solid surface, leaving the hit area intact. */
-      mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25'/%3E%3C/svg%3E"),
-        var(--romb-field-action-glyph), var(--romb-field-action-glyph);
-      mask-size:100% 100%, var(--romb-upper-arrow-size), var(--romb-lower-arrow-size);
-      mask-position:center, var(--romb-upper-arrow-at), var(--romb-lower-arrow-at);
-      mask-composite:exclude, add;
-    }
-    .romb-field-action-zone[data-lower-zone] > [aria-disabled="true"] + .romb-field-shade { opacity:.85; }
-    @media (any-hover:hover) {
-      .romb-field-action-zone:has(> .romb-field-action:hover) {
-        --romb-zone-fill:var(--romb-tint-play-hover);
-        --romb-side-fill:var(--romb-tint-sides-hover);
-      }
-      #rhomb-pendulum:has(#romb-play:hover) .romb-field-action-zone:not([data-upper-zone]),
-      #rhomb-pendulum:has(#romb-top-play:hover) .romb-field-action-zone[data-upper-zone] {
-        --romb-zone-fill:var(--romb-tint-play-hover);
-      }
-    }
-    .romb-field-action-zone:has(> .romb-field-action:focus-visible) {
-      --romb-zone-fill:var(--romb-tint-play-hover);
-      --romb-side-fill:var(--romb-tint-sides-hover);
-    }
-    .romb-field-action-zone[data-lower-zone]:has(> [data-romb-press]) {
-      --romb-side-fill:var(--romb-tint-sides-press);
-    }
-    .romb-field-action[data-romb-field-action="play"],
-    .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
-      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
-    }
-    /* Keep the border on the button, separate from the animated mask. */
-    .romb-field-action[data-romb-field-action="play"]::after {
-      content:""; position:absolute; inset:0; margin:auto; pointer-events:none;
-      width:var(--romb-play-side); height:var(--romb-play-side); box-sizing:border-box;
-      transform:rotate(45deg); border:2px solid rgb(var(--romb-zone-ink) / 78%);
-    }
-    .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
-      opacity:1;
-      background:rgb(var(--romb-zone-ink) / var(--romb-zone-fill));
-    }
-    /* Pulse only the cutouts in the shade. The field supplies their colour. */
-    @property --romb-pause-cut {
-      syntax:"<number>"; inherits:false; initial-value:1;
-    }
-    @media (prefers-reduced-motion:no-preference) {
-      #romb-top-play[data-playing] .top-pause {
-        animation:romb-pause-bars 1.2s ease-in-out infinite;
-      }
-      #romb-field-actions[data-playing] [data-romb-field-action="play"][aria-pressed="true"] + .romb-field-shade {
-        --cut-color:rgb(0 0 0 / var(--romb-pause-cut,1));
-        mask-image:linear-gradient(#000,#000), var(--romb-field-action-glyph),
-          linear-gradient(var(--cut-color), var(--cut-color));
-        mask-composite:exclude, intersect, add;
-        animation:romb-pause-cutouts 1.2s ease-in-out infinite;
-      }
-    }
-    @keyframes romb-pause-cutouts { 0%,100% { --romb-pause-cut:1 } 50% { --romb-pause-cut:.3 } }
-    @keyframes romb-pause-bars { 50% { opacity:.18 } }
     /* Even an enlarged step triangle must leave the Play diamond clickable. */
     .romb-draft-two #romb-board[data-phase-field] .romb-play-cell .romb-wave-row-steps {
       clip-path:polygon(0 0,25% 0,25% 50%,50% 100%,75% 50%,75% 0,100% 0,100% 100%,0 100%);
@@ -3313,6 +3220,26 @@
     .romb-hub-scene, .romb-hub-scene body { overflow: hidden; background: transparent; }
     .romb-hub-scene main { position: relative; width: 100%; max-width: none; height: 100dvh; padding: 0; }
     .romb-hub-scene main > :not(#romb-board, #romb-announcement, #romb-hub-scene-controls) { display: none !important; }
+    .romb-hub-scene #romb-hub-groups > :not(#romb-strobe-group) { display:none!important }
+    .romb-hub-scene #romb-hub-groups {
+      position:fixed; top:env(safe-area-inset-top,0px); right:calc(136px + env(safe-area-inset-right,0px));
+      z-index:62; margin:0; max-height:calc(100dvh - 112px);
+    }
+    @media(max-width:590px) {
+      .romb-hub-scene #romb-hub-groups {
+        right:clamp(4px,calc(100vw - 264px),58px); top:calc(60px + env(safe-area-inset-top,0px));
+        max-height:calc(100dvh - 166px);
+      }
+    }
+    @media(max-height:430px) {
+      .romb-hub-scene #romb-board #romb-overview {right:calc(104px + env(safe-area-inset-right,0px))}
+    }
+    .romb-hub-scene #romb-top-play {
+      --unit:clamp(20px,4.8vw,36px);
+      position:fixed; top:env(safe-area-inset-top,0px); z-index:63;
+    }
+    .romb-hub-zen :is(#romb-top-play, #romb-field-actions .romb-field-shade) {visibility:hidden}
+    .romb-hub-zen #romb-field-actions .romb-field-action {opacity:0}
     .romb-hub-scene #romb-board { height: 100%; margin: 0; }
     .romb-hub-scene #romb-field-stage::before,
     .romb-hub-scene #romb-field-stage::after { content: none; }
@@ -3890,7 +3817,7 @@
       --c:#a8bac9; --cyan:var(--c);
     }
   </style>
-  <link rel="stylesheet" href="rhomb-transport.css?v=687">
+  <link rel="stylesheet" href="rhomb-transport.css?v=788">
   <style>
     #romb-sound-panel:not([hidden]) { display:grid;gap:2px;width:100%;min-width:0 }
     #romb-sound-panel[hidden] {display:none!important}

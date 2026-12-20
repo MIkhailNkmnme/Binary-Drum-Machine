@@ -1,16 +1,9 @@
-/* v3. Правый треугольник открывает команды текущей сцены.
-   Левый треугольник — меню страниц: на компьютере оно выпадает из треугольника по наведению
-   (с задержкой, чтобы не мигало), щелчок закрепляет, Esc и щелчок мимо закрывают; на телефоне
-   треугольник прокручивает страницу к меню, потому что там меню стоит в потоке.
-   Меню лежит в разметке ниже этого файла, поэтому ищем его по требованию. */
+/* Меню страниц открыто при входе. Кнопка и Escape одинаковы для телефона и компьютера. */
 (() => {
   'use strict';
-  const NARROW = '(max-width:1100px)';
-  const narrow = () => matchMedia(NARROW).matches;
-  const menuEl = () => document.getElementById('hubSidebarMenu');
   const drawers = [...document.querySelectorAll('.hubCompareDrawer')].filter(drawer => drawer.querySelector('.hubCompareDrawerBody'));
   const menuHandle = document.getElementById('hubMenuHandle');
-  let keyboard = false, pinned = false, closeTimer = 0, openTimer = 0;
+  let keyboard = false;
 
   function openDrawer(drawer, value) {
     drawer.toggleAttribute('data-open', value);
@@ -29,66 +22,17 @@
   });
 
   function menuOpen() { return document.body.classList.contains('hubMenuOpen'); }
-  function openMenu() {
-    clearTimeout(openTimer); openTimer = 0;
-    clearTimeout(closeTimer); closeTimer = 0;
-    const menu = menuEl();
-    if (narrow() || !menu) return;
-    wireMenu(menu);
-    document.body.classList.add('hubMenuOpen');
-    menuHandle?.setAttribute('aria-expanded', 'true');
+  function setMenu(open) {
+    document.body.classList.toggle('hubMenuOpen',open);
+    menuHandle.setAttribute('aria-expanded',String(open));
+    menuHandle.title = open ? 'Свернуть меню страниц' : 'Развернуть меню страниц';
   }
-  function closeMenu() {
-    clearTimeout(openTimer); openTimer = 0;
-    clearTimeout(closeTimer); closeTimer = 0;
-    pinned = false;
-    document.body.classList.remove('hubMenuOpen');
-    menuHandle?.setAttribute('aria-expanded', 'false');
-  }
-  function closeSoon() {
-    clearTimeout(closeTimer);
-    closeTimer = setTimeout(() => { if (!pinned) closeMenu(); }, 260);
-  }
-  // меню появляется в разметке после этого файла — подписываемся, как только оно есть
-  function wireMenu(menu = menuEl()) {
-    if (!menu || menu.dataset.hubMenuWired) return;
-    menu.dataset.hubMenuWired = '1';
-    menu.addEventListener('pointerenter', () => {
-      if (pinned) return;
-      clearTimeout(closeTimer); closeTimer = 0;
-      openMenu();
-    });
-    menu.addEventListener('pointerleave', event => {
-      if (event.pointerType !== 'touch' && !pinned) closeSoon();
-    });
-    menu.addEventListener('focusin', () => { if (keyboard) openMenu(); });
-  }
-  wireMenu();
-  document.addEventListener('DOMContentLoaded', () => wireMenu());
-
-  if (menuHandle) {
-    menuHandle.addEventListener('pointerenter', event => {
-      if (event.pointerType === 'touch') return;
-      clearTimeout(closeTimer); closeTimer = 0;
-      if (!menuOpen() && !openTimer) openTimer = setTimeout(openMenu, 110);
-    });
-    menuHandle.addEventListener('pointerleave', event => {
-      if (event.pointerType === 'touch') return;
-      clearTimeout(openTimer); openTimer = 0;
-      if (!pinned) closeSoon();
-    });
-    menuHandle.addEventListener('click', event => {
-      if (narrow()) { event.preventDefault(); menuEl()?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-      if (menuOpen() && pinned) { closeMenu(); return; }
-      pinned = true;
-      openMenu();
-    });
-  }
+  menuHandle.addEventListener('click', () => setMenu(!menuOpen()));
 
   document.addEventListener('keydown', event => {
     keyboard = true;
     if (event.key !== 'Escape') return;
-    if (menuOpen()) { closeMenu(); menuHandle?.focus(); }
+    if (menuOpen()) { setMenu(false); menuHandle.focus(); }
     const active = document.activeElement?.closest?.('.hubCompareDrawer');
     active?.querySelector('.hubCompareHandle').focus();
     closeDrawers();
@@ -96,11 +40,7 @@
   document.addEventListener('pointerdown', event => {
     keyboard = false;
     if (!event.target.closest?.('.hubCompareDrawer')) closeDrawers();
-    if (menuOpen() && !event.target.closest?.('#hubSidebarMenu,#hubMenuHandle')) closeMenu();
   });
-  document.getElementById('hubCompareZen')?.addEventListener('click', () => { closeDrawers(); closeMenu(); });
-  document.addEventListener('hubSceneChange', () => { closeDrawers(); closeMenu(); });
-  window.addEventListener('blur', () => { closeDrawers(); if (!pinned) closeMenu(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) closeMenu(); });
-  matchMedia(NARROW).addEventListener?.('change', event => { if (event.matches) closeMenu(); });
+  document.addEventListener('hubSceneChange', closeDrawers);
+  window.addEventListener('blur', closeDrawers);
 })();

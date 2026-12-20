@@ -1,21 +1,51 @@
-/* Поле 2M и цветные переключатели Треугъ v0.005 */
-#hubTriangleMenu{position:relative;min-width:0}
-#hubTriangleMenu .hubSceneButton{cursor:default}
-#hubTriangleMenu .hubSceneButton > span{z-index:2}
+/* Хаб. Управление полем и открываемый список страниц. */
+body.hubShardUI { --shard-nav:138px; overflow:hidden; height:100dvh; margin:0; padding:0 }
+body:not(.hubMenuOpen) #hubSidebarMenu,body.hubLayerZen #hubSidebarMenu,
+#hubSceneButtons > :not(#hubTriangleMenu),#hubLayersToggle,#hubLayersPanel,#hubCompareViewDrawer{display:none!important}
+body.hubShardUI #hubSidebarMenu {
+  position:fixed; z-index:66; top:calc(52px + env(safe-area-inset-top,0px)); bottom:calc(104px + env(safe-area-inset-bottom,0px));
+  margin:0; padding:0; height:auto; max-height:none; overflow:hidden auto; overscroll-behavior:contain; touch-action:pan-y;
+  justify-content:flex-start; align-items:stretch; gap:12px;
+}
+#hubSidebarMenu > *{flex:none}
+body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hubPgText{
+  font-size:11px; line-height:1.12; letter-spacing:0; text-transform:none;
+  left:34px;right:11px;text-wrap:balance;
+}
+body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hubPgIcon{left:16px}
+@media(min-width:640px){body.hubShardUI{--shard-nav:158px}}
+#hubSidebarMenu .ver{position:static!important;transform:none;text-align:center}
+#hubSidebarMenu .panel-title{letter-spacing:0; font-size:11px; margin-block:4px}
+#hubMenuDrawer{left:env(safe-area-inset-left,0px);top:env(safe-area-inset-top,0px)}
+#hubMenuHandle{position:relative;display:flex;justify-content:center;align-items:flex-start;padding:5px 0 0;font:12px/1.2 monospace}
+#hubMenuHandle svg{position:absolute;inset:0}
+#hubMenuHandle[aria-expanded=true] .hubHandleTip {transform:rotate(180deg);transform-origin:48px 27.5px}
+#hubSceneButtons{
+  --unit:clamp(20px,4.8vw,36px); --tip:max(32px,var(--unit));
+  right:max(12px,env(safe-area-inset-right));width:calc(2 * var(--tip) + var(--unit) + 4px);
+  pointer-events:none
+}
+#hubTriangleMenu{position:relative;height:calc(var(--tip) + var(--unit) + 2px)}
+#hubTriangleMenu button{pointer-events:auto;touch-action:manipulation;cursor:pointer}
+#hubTriangleMenu .hubSceneButton{
+  margin:auto;width:calc(2 * var(--tip));height:var(--tip);
+  clip-path:polygon(0 0,100% 0,50% 100%);
+}
+#hubTriangleMenu .hubSceneButton svg{width:100%;height:100%;aspect-ratio:2}
+#hubTriangleMenu .hubSceneButton > span{font-size:calc(var(--tip) * .30);margin-top:calc(var(--tip) * .06)}
+#hubTriangleMenu .hubSceneButton[aria-pressed=true] svg{fill:#163844;stroke:#91e7ef;stroke-width:2}
 .hubTriangleChoices{position:absolute;inset:0;pointer-events:none}
-/* Размер ромба 24×23 в координатах сцены 96×40. */
-.hubTriangleChoices button{position:absolute;left:var(--diamond-left);top:var(--diamond-top,21.25%);
-  width:25%;height:57.5%;appearance:none;padding:0;border:0;background:transparent;cursor:pointer}
-.hubTriangleChoices svg{display:block;width:100%;height:100%;overflow:visible;
+.hubTriangleChoices button{position:absolute;top:calc((var(--tip) - var(--unit)) / 2);width:var(--unit);height:var(--unit);
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);appearance:none;padding:0;border:0;background:transparent}
+.hubTriangleChoices svg{display:block;width:100%;height:100%;pointer-events:none;
   fill:var(--field-color);stroke:#7597ab;stroke-width:1;stroke-linejoin:round}
-.hubTriangleChoices svg use{pointer-events:visiblePainted}
-.hubTriangleChoices [data-hub-aligned-field="1"]{--field-color:#58b7ff;--diamond-left:20.8333%}
-.hubTriangleChoices [data-hub-aligned-field="3"]{--field-color:#030406;--diamond-left:37.5%;--diamond-top:40%}
-.hubTriangleChoices [data-hub-aligned-field="2"]{--field-color:#fff;--diamond-left:54.1667%}
+.hubTriangleChoices [data-hub-aligned-field="1"]{--field-color:#58b7ff;left:0}
+.hubTriangleChoices [data-hub-aligned-field="3"]{--field-color:#030406;left:calc(var(--tip) + 2px);top:calc(var(--tip) + 2px)}
+.hubTriangleChoices [data-hub-aligned-field="2"]{--field-color:#fff;right:0}
 .hubTriangleChoices button:focus-visible{outline:none}
-.hubTriangleChoices button:is(:hover,:focus-visible) svg{stroke:#8ef0f6}
-.hubTriangleChoices button[aria-pressed=true] svg{stroke:#9ef5ff;stroke-width:2;filter:drop-shadow(0 0 2px #55d5ff)}
-.hubTriangleChoices button:active svg{stroke:#d8fcff;stroke-width:3;filter:drop-shadow(0 0 2px #55d5ff)}
+.hubTriangleChoices button:is(:hover,:focus-visible) svg{stroke:#8ef0f6;stroke-width:2}
+.hubTriangleChoices button[aria-pressed=true] svg{stroke:#9ef5ff;stroke-width:4}
+.hubTriangleChoices button:active svg{stroke:#d8fcff;stroke-width:5}
 #hubLayersPanel{top:64px;left:132px;width:max-content;max-width:calc(100vw - 144px);padding:0 2px 8px;background:none;border:0;overflow:auto;user-select:none}
 #hubLayersPanel .gz-rail{display:flex;flex-direction:row;align-items:flex-start;gap:2px;width:max-content;--gz-w:120px;--gz-h:24px;--gz-n:12px;--gz-bg:#1b2430}
 #hubLayersPanel .gz-group{box-sizing:border-box;position:relative;isolation:isolate;flex:none;width:124px;padding:12px 2px;color:var(--c)}
