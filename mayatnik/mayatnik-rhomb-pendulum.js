@@ -16929,17 +16929,53 @@
 
   // Handle the second click here, after the tab's drag guard. Waiting for
   // dblclick would run both single actions first. Touch taps can both have detail 1.
-  function bindWindowTab(button, {single, double, defer}) {
+  function bindWindowTab(button, {single, double, defer, hold}) {
     const interval=360;
-    let timer, first;
+    let timer, first, contact, held=false, touchPress=false;
     function cancel() {
       clearTimeout(timer);
       first=null;
     }
+    if (hold) {
+      const clearContact=()=>{
+        clearTimeout(contact?.timer);
+        contact=null;
+      };
+      button.addEventListener("pointerdown",event=>{
+        if (!event.isPrimary || event.button!==0) return;
+        clearContact();
+        held=false;
+        touchPress=event.pointerType==="touch";
+        if (!touchPress) return;
+        cancel();
+        contact={id:event.pointerId,x:event.clientX,y:event.clientY,timer:setTimeout(()=>{
+          clearContact();
+          held=true;
+          hold();
+        },550)};
+      });
+      button.addEventListener("pointermove",event=>{
+        if (contact?.id===event.pointerId && Math.hypot(event.clientX-contact.x,event.clientY-contact.y)>=10)
+          clearContact();
+      });
+      for (const type of ["pointerup","pointercancel","lostpointercapture"]) button.addEventListener(type,event=>{
+        if (contact?.id===event.pointerId) clearContact();
+      });
+      button.addEventListener("contextmenu",event=>{if (touchPress) event.preventDefault();});
+      button.addEventListener("keydown",()=>{held=touchPress=false;});
+      window.addEventListener("blur",clearContact);
+    }
     button.addEventListener("click", event=>{
       event.preventDefault();
       const touch=event.pointerType==="touch" || recoveredTap===button;
-      const second=first && (touch ? first.touch : event.detail>1 && event.detail%2===0);
+      if (hold && (touchPress || touch)) {
+        if (!held) single();
+        touchPress=false;
+        return;
+      }
+      // For the levels tab honour the system double-click interval even
+      // when rebuilding a large field outlasted the short click timer.
+      const second=hold ? event.detail===2 : first && (touch ? first.touch : event.detail>1 && event.detail%2===0);
       const pending=first?.deferred;
       cancel();
       if (second) {
@@ -17381,25 +17417,6 @@
           levels.id = "romb-one-levels";
           levels.type = "button";
           mountTopTab(levels,"levels","Раскраска по уровням единиц");
-          const tableButton=document.createElement("button");
-          tableButton.id="romb-level-table-toggle";
-          tableButton.type="button";
-          tableButton.hidden=true;
-          tableButton.title="Таблица уровней";
-          tableButton.textContent="▦";
-          tableButton.setAttribute("aria-label",tableButton.title);
-          levels.after(tableButton);
-          function dockLevels() {
-            if (tableButton.hidden) return;
-            const pos=dockTabPanel(levels,tableButton.offsetWidth,tableButton.offsetHeight);
-            tableButton.style.left=pos.x+"px";
-            tableButton.style.top=pos.y+"px";
-          }
-          const tableOpen=()=>tableButton.getAttribute("aria-expanded")==="true";
-          const showTableButton=bindHoverShortcut(levels,tableButton,dockLevels,tableOpen);
-          new MutationObserver(()=>{ if (tableOpen()) showTableButton(); })
-            .observe(tableButton,{attributes:true,attributeFilter:["aria-expanded"]});
-          byId("romb-controls").addEventListener("romb-top-tabs-moved",dockLevels);
         }
         const picker = root.querySelector('[data-romb-picker="romb-size"]');
         const summary = picker.querySelector("summary"), label = summary.querySelector(".gz-nm");
@@ -21469,7 +21486,7 @@
     }
 
     // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
-    place(board, waveLabels, phaseTabGrid, waveTabDock, editHistory?.bar, byId("romb-level-table-toggle"), byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
+    place(board, waveLabels, phaseTabGrid, waveTabDock, editHistory?.bar, byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
@@ -25477,7 +25494,7 @@
         finishStepBeforePainting=pending!==0;
       }
       applyPatternSettings();
-    }, byId("romb-one-levels"), replayLevels, byId("romb-level-table-toggle"), bindWindowTab);
+    }, byId("romb-one-levels"), replayLevels, null, bindWindowTab);
     mountZeroTrail(byId("romb-simple-ink"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
