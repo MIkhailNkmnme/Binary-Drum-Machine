@@ -129,8 +129,8 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 #pan button{font:20px var(--mono);color:var(--mint)}
 #look{pointer-events:auto;gap:2px;margin-top:8px}
 #look button{color:var(--face);font:14px var(--mono)}
-#pan button:active,#look button:active{background:var(--mint)}
-#pan button:active::before,#look button:active::before{inset:3px}
+#pan .gz-hx:active,#look .gz-hx:active{background:var(--mint)}
+#pan .gz-hx:active::before,#look .gz-hx:active::before{inset:3px}
 #opacity-box{display:flex;align-items:center;gap:7px;font:12px var(--mono);color:var(--muted)}
 #opacity-box output{min-width:4ch;color:var(--mint)}
 #opacity{width:min(18vw,200px)}
@@ -165,21 +165,21 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 .on-field header button,.on-field .tools button{padding:0 11px;font-size:12px}
 .on-field header .icon{width:34px;padding:0;font-size:17px}
 .on-field .info{left:50%;top:4px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 2 * var(--rail));text-align:center}
-.on-field :is(#phase,#placement,#look){justify-content:center;margin:3px 0 0;max-width:100%}
-.on-field #pan{position:static;transform:none;justify-content:center;width:auto}
-.on-field #pan button{font-size:18px;padding:0;width:36px;height:29px}
+.on-field :is(#phase,#placement){justify-content:center;margin:3px 0 0;max-width:100%}
 .on-field .tools .group{width:auto;flex:none}
 .on-field .tools .height-control,.on-field #opacity-box{flex:0 1 auto}
 .on-field #space{background:transparent}
 .on-field #live-faces{position:absolute;inset:0;pointer-events:none}
 .on-field footer{padding-bottom:7px}
 .on-field #facets use{display:none}
-.on-field #look{flex-wrap:wrap}
-.on-field #look #growth{width:auto;--face:var(--mint);font-size:12px;padding:0 11px}
+.on-field #growth{pointer-events:auto;display:flex;margin:3px auto 0;font:12px var(--mono);padding:0 11px}
 #row-settings{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;align-items:center;pointer-events:auto;font:12px var(--mono);margin-top:3px}
 #row-settings input{width:58px;padding:3px;color:var(--mint);background:#101d28;border:1px solid #476773}
 .on-field #row-settings button{padding:0 10px;font:12px var(--mono)}
 .on-field.low #dims{display:block;font-size:11px}
+@media(min-width:440px){
+ .on-field.low #growth,.on-field.low #row-settings{display:inline-flex;vertical-align:middle}
+}
 .on-field nav{width:auto;order:0}
 @media(max-width:1050px){
  .on-field nav .gz-hx{padding:0 9px;font-size:11px}
@@ -193,20 +193,71 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  .on-field #lift-value{width:45px;font-size:12px}
  .on-field #direction{width:auto;min-width:0}
  .on-field .tools button{padding:0 8px;font-size:10px}
- .on-field #pan button{width:32px}
 }
 @media(max-width:530px){
  .on-field nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;gap:2px}
  .on-field nav .gz-hx{padding:0 4px;font-size:clamp(10px,2.9vw,12px);min-width:0}
  .on-field nav.live button{grid-column:span 2}
  .on-field nav.live button:is([data-mode=field],[data-mode=bi]){grid-column:span 3}
- .on-field #look button{width:32px}
 }
 @media(max-height:460px){
  .on-field #app{padding-top:26px}
  .on-field #dims{display:none}
  .on-field footer,.on-field header{padding-block:1px}
  .on-field .tools{gap:2px}
+}
+/* Camera controls are inside the Romb-2 iframe, above its own transport. */
+.on-field footer{gap:4px}
+#view-pad{
+ --key:clamp(32px,3.2vw,42px);
+ display:flex;align-items:end;justify-content:center;gap:4px 12px;flex-wrap:wrap;
+ font:11px var(--mono);color:var(--muted);user-select:none
+}
+#view-pad > div{
+ position:relative;inset:auto;transform:none;margin:0;display:flex;gap:2px;width:auto;
+ padding-top:1.4em;flex:none
+}
+#view-pad > div::before{
+ content:attr(data-caption);position:absolute;inset:0 0 auto;text-align:center;white-space:nowrap
+}
+#view-pad button{
+ --diamond:polygon(50% 0,100% 50%,50% 100%,0 50%);
+ --ink:var(--face,var(--mint));--line:color-mix(in srgb,var(--ink) 57%,#101d28);
+ position:relative;width:var(--key);height:var(--key);padding:0;margin:0;border:none;
+ clip-path:var(--diamond);background:var(--line);color:var(--ink);
+ font:18px/1 var(--mono);cursor:pointer;touch-action:none
+}
+#view-pad button::before,#view-pad button::after,#view-pad button span{
+ content:"";position:absolute;inset:1.5px;clip-path:var(--diamond);background:#101d28
+}
+#view-pad button::after{inset:4px;background:transparent}
+#view-pad button span{inset:5.5px;display:grid;place-items:center;z-index:1;clip-path:none;background:transparent}
+#view-pad button:is(:hover,:focus-visible){--line:white;color:white}
+#view-pad button:is(:active,[aria-pressed=true]){--line:var(--ink)}
+#view-pad button:is(:active,[aria-pressed=true])::after{
+ background:var(--ink);clip-path:polygon(evenodd,50% 0,100% 50%,50% 100%,0 50%,50% 0,
+ 50% 1.5px,1.5px 50%,50% calc(100% - 1.5px),calc(100% - 1.5px) 50%,50% 1.5px)
+}
+#view-pad #sides{--face:#9ccaff}
+#view-pad #poles{--face:#ffcf88}
+#view-pad #look button{font-size:12px;letter-spacing:-1px}
+#view-pad #motion{--face:#dbc1f8}
+#view-pad #sides span{transform:rotate(var(--turn))}
+@media(max-width:740px),(max-height:510px){
+ #view-pad{--key:32px;gap:3px 6px;font-size:10px}
+ .on-field footer{padding-inline:min(8vw,32px)}
+}
+@media(max-width:445px){
+ .on-field footer{padding-inline:4px}
+}
+@media(max-width:285px){
+ #view-pad{--key:calc((100vw - 24px)/8)}
+}
+@media(max-height:460px){
+ #view-pad{--key:28px}
+ #view-pad > div{padding-top:0}
+ #view-pad > div::before{display:none}
+ #view-pad button{font-size:16px}
 }
 </style>
 </head>
@@ -261,7 +312,6 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <label>Строк <input id="row-count" type="number" min="4" max="256" value="64" step="1" title="Строк на боковой грани, включая вершину и нижнее ребро"></label>
 <button class="gz-hx" id="seed" title="Вернуть один начальный бит и первый кадр"><span>↤ 1</span></button>
 <button class="gz-hx" id="flat-cubes" aria-pressed="false" title="Развернуть кубики гранью параллельно основанию. Нажмите ещё раз, чтобы вернуть угол вниз"><span>Грань вниз</span></button>
-<button class="gz-hx" id="cube-top" title="Смотреть строго сверху на кубики"><span>Сверху</span></button>
 </div></div>
 <dl class="meta"><dt id="ones-label">Единицы</dt><dd id="tally">—</dd><dt id="zeros-label">Нули</dt><dd id="zeros">—</dd><dt id="peak-label">Макс. высота</dt><dd id="peak">—</dd></dl>
 <div class="group" id="pan" role="group" aria-label="Сдвинуть весь вид в плоскости экрана">
@@ -290,6 +340,14 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <span id="guide">Поворот мышью · Колесо для масштаба · Щелчок по клетке</span>
 <a href="3d.html" download="Маятник-3D.html" id="download">Скачать HTML</a>
 <a id="film" href="https://1001100.online/issledovanie/pendulum-812/#fold-film">К фильму ↗</a>
+</div>
+<div id="view-pad" role="group" aria-label="Управление полем и ракурсом 3D" hidden>
+<div id="sides" role="group" aria-label="Горизонтальные виды в центр" data-caption="Виды сбоку"></div>
+<div id="poles" role="group" aria-label="Виды по вертикали" data-caption="Верх · Низ">
+<button id="cube-top" title="Смотреть сверху вниз в центр"><span>↓</span></button>
+<button id="view-below" title="Смотреть снизу вверх в центр"><span>↑</span></button>
+</div>
+<div id="motion" role="group" aria-label="Вращение и сброс ракурса" data-caption="Камера"></div>
 </div>
 </footer>
 </main>

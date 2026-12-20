@@ -44,6 +44,8 @@ if(!live&&source!=='original'){
 let placement=prefs.placement==='vertices'?'vertices':'faces';
 let panX=0,panY=0,transparency=num(prefs.transparency??preferences('rows').transparency,35,0,100);
 let cubeTransparency=num(prefs.cubeTransparency,0,0,100);
+let selectedView=null;
+const faceButtons=all('#look button:not(#growth)');
 const directions=[
  ['up','↑ Вверх','Все столбики вверх'],
  ['center','↕ По центру','Поровну вверх и вниз от плоскости поля'],
@@ -100,7 +102,19 @@ if(inline){
  $('examples').onclick=bridge.openViewer;
  document.querySelector('[data-mode=sierpinski]').title='Серпинский · целый Маятник на четырёх гранях или построчный XOR из одной вершины';
  document.querySelector('[data-layer=xor]').title='XOR четырёх соседей текущего кадра';
- $('growth').hidden=false;
+ const pad=$('view-pad');
+ $('look').before($('growth'));
+ $('pan').dataset.caption='Сдвиг поля';
+ $('look').dataset.caption='Грани';
+ $('look').setAttribute('aria-label','Прямые виды на грани тетраэдра');
+ pad.prepend($('pan'));
+ $('motion').before($('look'));
+ $('motion').append($('spin'),$('reset'));
+ for(const button of all('#view-pad button')){
+   button.classList.remove('gz-hx','icon');
+   button.setAttribute('aria-label',button.title);
+ }
+ pad.hidden=false;
  $('growth').onclick=()=>setGrowth(!growth);
  $('row-count').onchange=()=>setGrowth(true);
  $('seed').onclick=()=>bridge.growth(growth.rows.length);
@@ -108,11 +122,8 @@ if(inline){
    flatCubes=!flatCubes;
    spin=false;resetCamera();sync();store();cameraChange();
  };
- $('cube-top').onclick=()=>{
-   spin=false;panX=panY=yaw=0;tilt=Math.PI/2;zoom=1;
-   sync();cameraChange();
- };
- document.querySelector('.tools').append($('pan'));
+ $('cube-top').onclick=()=>lookFrom($('cube-top'),0,Math.PI/2);
+ $('view-below').onclick=()=>lookFrom($('view-below'),0,-Math.PI/2);
 }
 if(standalone){
  $('back').hidden=false;
@@ -168,11 +179,13 @@ function store(){
  }
 }
 function resetCamera(){
+ selectedView=null;
  panX=panY=0;
  yaw={field:-.45,fold:-.35,bi:.44,tips:-.43,tetra:placement==='faces' ? Math.PI/3 : .29,sierpinski:.72}[mode];
  tilt={field:.87,fold:.97,bi:.33,tips:.58,tetra:placement==='faces' ? -Math.asin(1/3) : .35,sierpinski:.48}[mode];zoom=1;
  if(!live&&source!=='original'&&mode==='field'){yaw=0;tilt=1.32}
  if(growingFaces()){yaw=flatCubes ? .24 : 0;tilt=flatCubes ? .72 : Math.PI/2}
+ if(growingFaces()&&!flatCubes)selectedView=$('cube-top');
  redraw=true;
 }
 const indices=['I','II','III','IV'];
@@ -647,7 +660,7 @@ function faceCell(l,r){
 let faceImage;
 function drawLiveFaces(project,z,w,h,cw,ch){
  const surface=$('live-faces'),ctx=surface.getContext('2d');
- if(surface.width!==w||surface.height!==h||!faceImage){
+ if(surface.width!==w||surface.height!==h||!faceImage||faceImage.width!==w||faceImage.height!==h){
    surface.width=w;surface.height=h;
    faceImage=ctx.createImageData(w,h);
  }
@@ -822,7 +835,8 @@ function draw(){
  const q=Math.min(devicePixelRatio||1,2,Math.sqrt(pixelLimit/(cw*ch)));
  const w=Math.round(cw*q),h=Math.round(ch*q);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
- const s=Math.sin(yaw),c=Math.cos(yaw),a=Math.sin(tilt),b=Math.cos(tilt);
+ const exact=v=>Math.abs(v)<1e-14?0:v;
+ const s=exact(Math.sin(yaw)),c=exact(Math.cos(yaw)),a=exact(Math.sin(tilt)),b=exact(Math.cos(tilt));
  const r=[c,0,-s],u=[-a*s,b,-a*c],z=[s*b,a,c*b];
  const unit=scaleY*lift/100,offset=flat()?b*unit*(topLevel-bottomLevel)/2:mode==='tips'?-b*.1:mode==='tetra'?b*(faceMaps.length ? .07 : .19):0;
  // Reserve the actual controls and legend in portrait. Keep picking, labels
@@ -845,11 +859,52 @@ function draw(){
  }
  const scale=Math.max(Number.EPSILON,k)*zoom;
  const camera={w,h,k:scale,r,u,z,offset:offset+((above-below)/2+panY)*h/(ch*scale),shiftX:panX*w/cw,unit};
+ if(inline&&faceMaps.length){
+   // The centre of a tetrahedron's silhouette differs from its centroid.
+   const mid=axis=>{
+     const coords=vertices.map(p=>dot(p,axis));
+     return (Math.min(...coords)+Math.max(...coords))/2;
+   };
+   camera.shiftX-=scale*mid(r);
+   camera.offset+=mid(u)-offset;
+ }
  drawFaces(camera,cw,ch);
  if(!pattern())renderer.draw(camera);
  redraw=false;pendingPick=null;
 }
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value))}
+function lookFrom(button,angle,elevation){
+ spin=false;panX=panY=0;pendingPick=null;
+ yaw=angle;tilt=elevation;
+ if(inline){zoom=1;selectedView=button}
+ sync();cameraChange();
+}
+function syncViews(){
+ const tetra=pattern()||mode==='tetra';
+ const square=!tetra||growingFaces()&&flatCubes;
+ const sides=$('sides');
+ // A regular triangular base has three sides and three opposite vertices.
+ // The horizontal cube layout uses a right triangle on a square grid.
+ const angles=square?[0,45,90,135,180,225,270,315]:[0,60,90,120,180,240,270,300];
+ if(sides.dataset.square!==String(square)){
+   sides.dataset.square=String(square);
+   sides.replaceChildren();
+   const names=['спереди','спереди справа','справа','сзади справа','сзади','сзади слева','слева','спереди слева'];
+   for(const [index,angle] of angles.entries()){
+     const button=document.createElement('button'),arrow=document.createElement('span');
+     button.title='Вид '+names[index]+' · горизонтально в центр · '+angle+'°';
+     button.setAttribute('aria-label',button.title);
+     arrow.textContent='↑';
+     arrow.style.setProperty('--turn',-angle+'deg');
+     button.append(arrow);
+     button.onclick=()=>lookFrom(button,angle*Math.PI/180,0);
+     sides.append(button);
+   }
+ }
+ for(const button of all('#sides button,#poles button,#look button')){
+   button.setAttribute('aria-pressed',String(button===selectedView));
+ }
+}
 function sync(){
  pressed('growth',growingFaces());
  pressed('flat-cubes',flatCubes);
@@ -861,7 +916,12 @@ function sync(){
  for(const b of all('[data-placement]'))b.setAttribute('aria-pressed',String(b.dataset.placement===placement));
  $('mode-title').textContent=forms[mode];
  $('phase').hidden=flat()||pattern();pressed('spin',spin);pressed('zero',zero);pressed('loop',loop);
- $('look').hidden=$('opacity-box').hidden=!pattern();
+ $('opacity-box').hidden=!pattern();
+ $('look').hidden=!(pattern()||inline&&mode==='tetra'&&placement==='faces');
+ if(inline){
+   $('growth').hidden=!pattern();
+   syncViews();
+ }
  $('direction').hidden=document.querySelector('.height-control').hidden=pattern();
  document.querySelector('.legend').hidden=pattern();
  $('facets').classList.toggle('pattern',pattern());
@@ -964,11 +1024,9 @@ for(const b of all('[data-mode]'))b.onclick=()=>{
  if(pattern()&&previousSource){selectSource(previousSource.source,b.dataset.mode);return}
  mode=b.dataset.mode;resetCamera();scene=null;sync();store();schedule();
 };
-all('#look button:not(#growth)').forEach((button,i)=>button.onclick=()=>{
+faceButtons.forEach((button,i)=>button.onclick=()=>{
  const [x,y,z]=growingFaces()?cubeNormal(i):triangleFaces[i].normal;
- spin=false;panX=panY=0;
- yaw=Math.atan2(x,z);tilt=Math.asin(y);
- sync();cameraChange();
+ lookFrom(button,Math.atan2(x,z),Math.asin(y));
 });
 $('opacity').oninput=e=>{
  if(growingFaces())cubeTransparency=+e.target.value;
@@ -1007,7 +1065,7 @@ for(const b of all('[data-layer]'))b.onclick=()=>{
  scene=null;sync();store();schedule();
 };
 $('direction').onclick=()=>{direction=(direction+1)%3;scene=null;sync();store();schedule()};
-$('spin').onclick=()=>{spin=!spin;sync();cameraChange()};
+$('spin').onclick=()=>{spin=!spin;selectedView=null;sync();cameraChange()};
 $('zero').onclick=()=>{zero=!zero;scene=null;sync();store();schedule()};
 $('loop').onclick=()=>{loop=!loop;sync();store()};
 $('reset').onclick=()=>{spin=false;resetCamera();sync();cameraChange()};
@@ -1058,6 +1116,7 @@ canvas.onpointermove=e=>{
  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
  if(touches.size===2){const d=gap();if(dist&&d)scaleZoom(d/dist);dist=d}
  else{if(start&&Math.hypot(p.x-start[0],p.y-start[1])<3)return;
+   if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null}
    start=null;yaw-=dx*.009;tilt+=dy*.009}
  spin=false;pressed('spin',false);cameraChange();
 };
