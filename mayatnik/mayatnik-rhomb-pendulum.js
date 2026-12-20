@@ -17740,36 +17740,125 @@
 
   // A screen guide only. It has no field coordinates and never enters a saved frame.
   function mountScreenSerpinski() {
-    const button = byId("romb-screen-serpinski");
-    if (!button) return;
-    button.hidden = false;
-    let layer = null, observer = null;
-    function draw(width, height) {
-      if (!layer || !width || !height || (layer.width === width && layer.height === height)) return;
+    const picker = byId("romb-serp-picker");
+    if (!picker) return;
+    const summary = byId("romb-screen-serpinski");
+    const list = byId("romb-serp-options");
+    const names = [
+      "Верхний левый угол", "Сверху", "Верхний правый угол",
+      "Слева", "В центре", "Справа",
+      "Нижний левый угол", "Снизу", "Нижний правый угол",
+      "Из четырёх углов", "Выключить сетку"
+    ];
+    const captions = ["↖", "Верх", "↗", "Лево", "Центр", "Право", "↙", "Низ", "↘", "4 угла", "Выкл"];
+    const CENTER = 4, CORNERS = 9, OFF = 10;
+    let tip = OFF, turns = 0, layer = null, observer = null;
+    function command(value, label, title) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "gz-hx";
+      button.value = value;
+      button.title = title;
+      button.setAttribute("aria-label", title);
+      const caption = document.createElement("span");
+      caption.className = "gz-nm";
+      caption.textContent = label;
+      button.append(caption);
+      list.append(button);
+      return button;
+    }
+    const buttons = names.map((name, index) => {
+      const button = command(index === OFF ? "off" : index, captions[index], name);
+      button.addEventListener("click", () => {
+        if (tip !== index) {
+          close();
+          tip = index;
+          if (tip !== OFF) open();
+          sync();
+          if (tip === CENTER) {
+            position();
+            return;
+          }
+        }
+        picker.open = false;
+        summary.focus({preventScroll:true});
+      });
+      return button;
+    });
+    const rotate = command("rotate", "", "Повернуть сетку по часовой стрелке на 45°");
+    rotate.addEventListener("click", () => {
+      if (tip !== CENTER || !layer) return;
+      turns = (turns + 1) % 8;
+      draw(layer.width, layer.height, true);
+      sync();
+    });
+    function sync() {
+      const angle = turns * 45;
+      const mode = tip === OFF ? "выключена" : names[tip] + (tip === CENTER ? " · " + angle + "°" : "");
+      summary.toggleAttribute("data-active", tip !== OFF);
+      summary.title = "Сетка Серпинского · " + mode + " · выбрать вершину";
+      summary.setAttribute("aria-label", summary.title);
+      buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(index === tip)));
+      rotate.hidden = tip !== CENTER;
+      rotate.firstChild.textContent = "↻ +45° · " + angle + "°" + (turns % 2 ? " · 1/√2" : "");
+      rotate.title = "Поворот на 45° по часовой стрелке. Сейчас " + angle + "°, масштаб " +
+        (turns % 2 ? "1/√2 · диагональные соседи вплотную" : "1:1");
+      rotate.setAttribute("aria-label", rotate.title);
+    }
+    picker.hidden = false;
+    sync();
+    const position = mountPickerPopup(picker, summary, list, {pause:() => {}});
+    picker.addEventListener("keydown", event => {
+      const delta = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-3, ArrowDown:3}[event.key];
+      if (!delta) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!picker.open) {
+        picker.open = true;
+        picker.addEventListener("toggle", () => buttons[tip === OFF ? 1 : tip].focus(), {once:true});
+        return;
+      }
+      const visible = rotate.hidden ? buttons : [...buttons, rotate];
+      const index = visible.indexOf(event.target);
+      visible[index < 0 ? tip : (index + delta + visible.length) % visible.length].focus();
+    });
+    function draw(width, height, force = false) {
+      if (!layer || !width || !height || (!force && layer.width === width && layer.height === height)) return;
       layer.width = width;
       layer.height = height;
       const ctx = layer.getContext("2d");
       if (!ctx) {
         close();
+        sync();
         showShareStatus("Браузер не смог отобразить сетку Серпинского.");
         return;
       }
-      // Reserve the leftmost pixel only on even screens. The remaining
-      // odd span has one tip and the same number of pixels on each side.
-      const stripe = width % 2 === 0 ? 1 : 0;
-      const axis = stripe + (width - stripe - 1) / 2;
+      // Only a centred axis needs an odd span. Edge tips stay on the edge.
+      const middleX = tip < CORNERS && tip % 3 === 1;
+      const middleY = tip >= 3 && tip <= 5;
+      const left = middleX && width % 2 === 0 ? 1 : 0;
+      const bottom = middleY && height % 2 === 0 ? 1 : 0;
+      const lastY = height - bottom - 1;
+      const ax = middleX ? left + (width - left - 1) / 2 : tip % 3 === 2 ? width - 1 : 0;
+      const ay = middleY ? lastY / 2 : tip >= 6 ? lastY : 0;
+      // Inverse clockwise rotation. Odd eighth-turns compact the occupied
+      // diagonal lattice by 1/sqrt(2), so its inverse has integer entries.
+      const angle = tip === CENTER ? turns : 0;
+      const [a, b] = [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]][angle];
       const band = ctx.createImageData(width, Math.min(128, height));
       const data = band.data;
       for (let top = 0; top < height; top += band.height) {
         data.fill(0);
         const rows = Math.min(band.height, height - top);
         for (let j = 0; j < rows; j++) {
-          const y = top + j;
-          const first = stripe + ((axis - stripe + y) & 1);
-          for (let col = first; col < width; col += 2) {
-            const x = Math.abs(col - axis);
-            // Pascal modulo 2 inside the cone. Beyond each slope, swap x
-            // and y so the reflected cone shares the same diagonal.
+          const screenY = top + j;
+          const dy = tip === CORNERS ? Math.min(screenY, lastY - screenY) : screenY - ay;
+          for (let col = left; col < width; col++) {
+            const dx = tip === CORNERS ? Math.min(col, width - 1 - col) : col - ax;
+            const x = Math.abs(dx * a + dy * b);
+            const y = Math.abs(dy * a - dx * b);
+            if ((x + y) & 1) continue;
+            // Reflect the same Pascal cone across its diagonals.
             const row = Math.max(x, y), k = Math.abs(y - x) / 2;
             const one = (k & row) === k;
             const offset = 4 * (j * width + col);
@@ -17781,10 +17870,9 @@
         }
         ctx.putImageData(band, 0, top, 0, 0, width, rows);
       }
-      if (stripe) {
-        ctx.fillStyle = "#ff00ff";
-        ctx.fillRect(0, 0, stripe, height);
-      }
+      ctx.fillStyle = "#ff00ff";
+      if (left) ctx.fillRect(0, 0, 1, height);
+      if (bottom) ctx.fillRect(0, height - 1, width, 1);
     }
     function resize() {
       if (!layer) return;
@@ -17805,15 +17893,13 @@
       observer = null;
       layer?.remove();
       layer = null;
-      button.setAttribute("aria-pressed", "false");
+      tip = OFF;
     }
-    button.addEventListener("click", () => {
-      if (layer) return close();
+    function open() {
       layer = document.createElement("canvas");
       layer.id = "romb-screen-serpinski-layer";
       layer.setAttribute("aria-hidden", "true");
       layer.width = layer.height = 0;
-      button.setAttribute("aria-pressed", "true");
       place();
       if (!layer) return;
       window.addEventListener("resize", resize);
@@ -17828,7 +17914,7 @@
         try { observer.observe(layer, {box:"device-pixel-content-box"}); }
         catch { observer.observe(layer); }
       }
-    });
+    }
   }
 
   function moveZoomToView(target) {

@@ -61,6 +61,40 @@
     background:var(--romb-button-fill);
   }
 
+  /* The nine tips occupy the same positions as their anchors on the screen. */
+  #rhomb-pendulum #romb-screen-serpinski {
+    gap:2px; padding-inline:10px;
+  }
+  #rhomb-pendulum #romb-screen-serpinski[data-active] {
+    background:var(--cyan); color:var(--cyan);
+  }
+  #rhomb-pendulum #romb-serp-options {
+    grid-template-columns:repeat(3,var(--serp-half));
+    gap:var(--serp-gap); background:#0b141e; border-radius:0;
+  }
+  #rhomb-pendulum #romb-serp-options button {
+    width:var(--serp-half); padding:0; justify-content:center;
+    color:#d7e4ef; background:#486274;
+  }
+  #rhomb-pendulum #romb-serp-options button::before { background:var(--romb-button-fill); }
+  #rhomb-pendulum #romb-serp-options button:is(:hover,:focus-visible,[aria-pressed="true"]) {
+    color:var(--cyan); background:var(--cyan);
+  }
+  #rhomb-pendulum #romb-serp-options button[aria-pressed="true"]::before { inset:2px; }
+  #rhomb-pendulum #romb-serp-options button[value="off"] {
+    grid-column:span 2; width:var(--serp-width);
+  }
+  #rhomb-pendulum #romb-serp-options button[value="rotate"] {
+    grid-column:1/-1; width:100%;
+  }
+  #rhomb-pendulum #romb-serp-options button[hidden] { display:none; }
+  #rhomb-pendulum #romb-serp-options button:not([value="rotate"],[value="off"]) .gz-nm[data-serp-face] {
+    --serp-face:"Zerk Serp Mini";
+  }
+  #rhomb-pendulum #romb-serp-options button:not([value="rotate"],[value="off"]) .gz-nm:not([data-serp-face]) {
+    font:16px/1 "Segoe UI Symbol",sans-serif;
+  }
+
   /* Packed panels and the drag grid consume the same pitch. */
   :scope :is(.romb-draft-controls,.romb-zen-grid,#romb-controls) {
     --romb-grid-column:128px;

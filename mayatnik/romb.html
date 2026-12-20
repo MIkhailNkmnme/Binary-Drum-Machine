@@ -109,7 +109,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=806"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=807"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -3900,7 +3900,7 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=806">
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=807">
   <script defer src="../_js/serp-button-text.js?v=805"></script>
 </head>
 <body>
@@ -4540,12 +4540,14 @@
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
         <div class="romb-group-title" data-icon="◇">Вид</div>
-        <button type="button" class="gz-hx" id="romb-screen-serpinski" data-user-label hidden
-          aria-pressed="false" aria-label="Сетка Серпинского на всё окно"
-          title="Сетка Серпинского 1:1 · при чётной ширине полоска слева отмечает лишний пиксель · повторное нажатие скрывает сетку">
-          <span class="gz-ic" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 4 1 11H15Z M4.5 7.5H11.5L8 11Z" style="stroke-width:1.25"/></svg></span>
-          <span class="gz-nm">Сетка Серп</span>
-        </button>
+        <details class="romb-route-picker" id="romb-serp-picker" data-user-label hidden>
+          <summary class="gz-hx" id="romb-screen-serpinski" aria-controls="romb-serp-options"
+            title="Сетка Серпинского 1:1 · выбрать вершину или выключить">
+            <span class="gz-ic" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 4 1 11H15Z M4.5 7.5H11.5L8 11Z" style="stroke-width:1.25"/></svg></span>
+            <span class="gz-nm">Сетка Серп</span><span aria-hidden="true">⌄</span>
+          </summary>
+          <div class="romb-route-options" id="romb-serp-options" role="group" aria-label="Положение вершины сетки Серпинского"></div>
+        </details>
         <button type="button" class="gz-hx" id="romb-3d" aria-pressed="false" aria-controls="romb-field-stage" aria-label="3D · Открыть текущее построение в объёме" title="3D · Открыть текущее построение с этого кадра" hidden>
           <span class="gz-ic" aria-hidden="true">◇</span><span class="gz-nm">3D</span>
         </button>
