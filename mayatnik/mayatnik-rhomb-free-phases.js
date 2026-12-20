@@ -1849,10 +1849,10 @@
     function fitPhases(recenter) {
       const w = viewport.clientWidth, h = viewport.clientHeight;
       if (!w || !h) return;
-      const {width,height,ratio,cellSize} = snapshot;
-      const boxes=snapshot.indices.map(i=>diamondBox(i,positions[i]));
-      const left=Math.min(...boxes.map(b=>b[0])), right=Math.max(...boxes.map(b=>b[2]));
-      const top=Math.min(...boxes.map(b=>b[1])), bottom=Math.max(...boxes.map(b=>b[3]));
+      const {ratio,cellSize} = snapshot;
+      const bounds=layoutBounds(positions);
+      if (!bounds) return;
+      const {left,right,top,bottom}=bounds;
       const pad = Math.min(margin, w / 6, h / 6);
       const sidePad=snapshot.treeMask ? Math.max(pad,Math.min(60,w/8)) : pad;
       const bar = parseFloat(root.closest("#romb-board")?.style.getPropertyValue("--romb-bottom-space")) || 42;
@@ -1873,15 +1873,34 @@
       place(0, left, right, w - sidePad);
       place(1, top, bottom, h - bottomPad);
     }
-    function sideAreas() {
+    function sideAreas(points=shownPositions(undefined,true)) {
       const {indices,source} = snapshot;
-      const points = shownPositions(undefined,true);
       const areas = indices.map(i => tileBox(i,points[i]));
       if (source && sourcePosition) {
         const [x,y] = sourcePosition;
         areas.push([x,y,x+source.width,y+source.height]);
       }
       return areas;
+    }
+    function layoutBounds(points) {
+      const areas=sides ? sideAreas(points) : snapshot.indices.map(i=>diamondBox(i,points[i]));
+      if (!areas.length) return null;
+      return {
+        left:Math.min(...areas.map(area=>area[0])), right:Math.max(...areas.map(area=>area[2])),
+        top:Math.min(...areas.map(area=>area[1])), bottom:Math.max(...areas.map(area=>area[3]))
+      };
+    }
+    function centerReducedLayout(bounds) {
+      if (!bounds || pixelsPerCell>=1 || !(sides || snapshot.phaseZoom) || drag || sourceDrag || motionDrag) return;
+      // Match the fixed crosshair above the transport. Never move the tiles
+      // themselves or change the scale chosen with the wheel.
+      const limits=sideLimits();
+      if (!limits) return;
+      const wide=viewport.clientWidth*snapshot.ratio/pixelsPerCell;
+      const [first,last]=limits;
+      if (bounds.right-bounds.left>wide || bounds.bottom-bounds.top>last-first) return;
+      camera[0]=(bounds.left+bounds.right-wide)/2;
+      camera[1]=(bounds.top+bounds.bottom-first-last)/2;
     }
     function sideLimits() {
       const box = viewport.getBoundingClientRect();
@@ -2929,6 +2948,10 @@
           if (snapshot.counts.length===1) limitSideCamera();
         }
         followMotionFrame = snapshot.at;
+      }
+      const bounds=layoutBounds(points);
+      centerReducedLayout(bounds);
+      if (sides) {
         const [axisX,axisY] = sideAxisCenter();
         const [first,last]=sideWindow();
         labelTop=first*zoom;
@@ -3017,12 +3040,11 @@
       if (!snapshot.playing && !snapshot.waveTree && (!snapshot.treeMask || drag)) paintInteraction(points,zoom,originX/ratio,originY/ratio,w,h);
       if (options.onFieldView) {
         const rect = viewport.getBoundingClientRect();
-        const areas = sides ? sideAreas() : snapshot.indices.map(i=>diamondBox(i,points[i]));
-        const occupied = areas.length ? {
-          left:rect.left + Math.min(...areas.map(area => area[0])) * zoom - originX / ratio,
-          top:rect.top + Math.min(...areas.map(area => area[1])) * zoom - originY / ratio,
-          right:rect.left + Math.max(...areas.map(area => area[2])) * zoom - originX / ratio,
-          bottom:rect.top + Math.max(...areas.map(area => area[3])) * zoom - originY / ratio
+        const occupied = bounds ? {
+          left:rect.left + bounds.left * zoom - originX / ratio,
+          top:rect.top + bounds.top * zoom - originY / ratio,
+          right:rect.left + bounds.right * zoom - originX / ratio,
+          bottom:rect.top + bounds.bottom * zoom - originY / ratio
         } : {left:rect.left + w/2, right:rect.left + w/2, top:rect.top + h/2, bottom:rect.top + h/2};
         options.onFieldView(rect, occupied);
       }

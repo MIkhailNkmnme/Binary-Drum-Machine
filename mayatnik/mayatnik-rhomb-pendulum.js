@@ -12594,6 +12594,23 @@
           if (origin != null) view.x = origin + (rect.left + rect.width / 2 - dock.left - dock.width / 2) * w / rect.width / scale;
         }
       }
+      if (averageField && builder?.active && !assembly && !view.gifCrop.enabled && !fixedVideoFormat()) {
+        // Keep the construction's field stable while its individual pieces move.
+        const screen=fieldTurn?.active ? fieldTurn.physicalRect() : rect;
+        const footer=parseFloat(fieldBoard.style.getPropertyValue("--romb-bottom-space")) || 42;
+        const clip={
+          left:Math.max(0,screen.left), right:Math.min(document.documentElement.clientWidth,screen.right),
+          top:Math.max(builder.editing ? builder.inset : 0,screen.top), bottom:Math.min(innerHeight-footer,screen.bottom)
+        };
+        if (clip.right>clip.left && clip.bottom>clip.top) {
+          const visible=fieldTurn?.active ? fieldTurn.logicalBox(clip) : clip;
+          if (viewWidth*cssScale<=visible.right-visible.left && viewHeight*cssScale<=visible.bottom-visible.top) {
+            view.x=(bounds.left+bounds.right)/2+(rect.left+rect.right-visible.left-visible.right)/(2*cssScale);
+            view.y=(bounds.top+bounds.bottom)/2+(rect.top+rect.bottom-visible.top-visible.bottom)/(2*cssScale);
+            centerOffset=0;
+          }
+        }
+      }
       // The film is a screen-space window. Moving it never changes source cells.
       const placement=windowBox && manualFilm.place(rect,w,h,centerOffset*ratio,
         Math.round((windowBox.right-windowBox.left)*scale),Math.round((windowBox.bottom-windowBox.top)*scale));
