@@ -78,7 +78,7 @@
       ready(){close.remove();viewer.focus()},
       close(){dialog.close()}
     };
-    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=758";
+    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=759";
     dialog.addEventListener("close",()=>{
       dialog.remove();
       delete viewer.rhombView;
@@ -129,6 +129,7 @@
       frame.rhombView={
         inline:true,startRows,first:0,last:Math.max(1,data.at),...data,
         frontRays:startRows&&new URLSearchParams(location.search).get("ray")==="0",
+        rayDots:startRows&&new URLSearchParams(location.search).get("dots")==="1",
         checkerParts:startRows?Number(new URLSearchParams(location.search).get("parts")):0,
         showPositions:startRows?new URLSearchParams(location.search).get("show"):null,
         wholeChecker:startRows?new URLSearchParams(location.search).get("whole"):null,
@@ -153,7 +154,7 @@
           close();report("Не удалось открыть поле 3D. Обновите страницу.");
         }
       };
-      frame.src="../issledovanie/pendulum-812/3d.html?from=romb&inline=1&v=758";
+      frame.src="../issledovanie/pendulum-812/3d.html?from=romb&inline=1&v=759";
       panel.append(frame);
       stage.append(panel);
       const rect=stage.getBoundingClientRect();

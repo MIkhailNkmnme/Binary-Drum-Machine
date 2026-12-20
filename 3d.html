@@ -523,8 +523,12 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 #zero-opacity-box output{min-width:4ch}
 #ray-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px}
 #ray-info{font:11px var(--mono);color:#ffda90}
-#ray-key{display:flex;justify-content:center;gap:3px 12px;flex-wrap:wrap;font:11px var(--mono);margin-top:2px}
-#ray-key span{white-space:nowrap}
+#ray-key,#dot-key{display:flex;justify-content:center;gap:3px 12px;flex-wrap:wrap;font:11px var(--mono);margin-top:2px}
+#ray-key span,#dot-key span{white-space:nowrap}
+#dot-key span::before{content:'';display:inline-block;width:8px;height:8px;background:currentColor;border-radius:50%;margin-right:4px}
+#dot-key span:first-child{color:#60aaff}
+#dot-key span:nth-child(2){color:#ffd447}
+#dot-key span:last-child{color:#40ffbe}
 #ray-key span:first-child{color:#96ffeb}
 #ray-key span:nth-child(2){color:#ff9be5}
 #ray-key span:last-child{color:#ffda80}
@@ -630,6 +634,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </div>
 </div>
 <div id="ray-info" hidden></div>
+<div id="dot-key" hidden><span>1 центр</span><span>2, 4, 6… центров</span><span>3, 5, 7… центров</span></div>
 <div id="ray-key" hidden><span>1 · только единицы</span><span>1 · вместе с нулями</span><span>0 · 2, 4, 6… единиц</span></div>
 <div id="ray-zoom" class="small" hidden>Увеличьте масштаб для лучей</div></div>
 <dl class="meta"><dt id="ones-label">Единицы</dt><dd id="tally">—</dd><dt id="zeros-label">Нули</dt><dd id="zeros">—</dd><dt id="peak-label">Макс. высота</dt><dd id="peak">—</dd></dl>
@@ -657,7 +662,8 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <div id="ray-actions" hidden>
 <button class="gz-hx" id="clear-zeros" title="Сделать нули полностью прозрачными или вернуть прежнюю прозрачность"><span>0 · 100%</span></button>
 <button class="gz-hx" id="ray-digits" title="Показать XOR на лучах через центры кубиков. Лучи без единиц остаются без цифры"><span>Чётность</span></button>
-<button class="gz-hx" id="ray-lines" title="Показать или скрыть пунктир и отметки центров"><span>Линии</span></button>
+<button class="gz-hx" id="ray-lines" title="Точки по числу центров на луче. Под углом видны пунктирные линии"><span>Линии</span></button>
+<button class="gz-hx" id="ray-vertices" aria-pressed="false" aria-label="Привязка к вершинам при ручном вращении" title="При вращении рукой притягивать вид также к совпадениям двух вершин кубиков. Точки и XOR остаются по центрам"><span>Вершины</span></button>
 <button class="gz-hx" id="ray-angle" title="Посмотреть на лучи под углом или вернуться к виду вдоль них"><span>Под углом</span></button>
 <button class="gz-hx" id="ray-table" title="Проходы через центры по всем граням и сторонам для этого кадра"><span>Таблица</span></button>
 <button class="gz-hx" id="ray-all" title="Вернуть все лучи выбранного направления" hidden><span>Все лучи</span></button>
@@ -681,7 +687,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </main>
 <dialog id="rays" aria-labelledby="ray-heading">
 <div class="ray-bar"><h2 id="ray-heading">Лучи через центры</h2><form method="dialog"><button class="gz-hx"><span>Закрыть</span></button></form></div>
-<p>Выберите вид в сводке. Биты и координаты записаны от ближнего центра к дальнему. XOR равен 1 при нечётном числе единиц. Скрытые кубики участвуют в расчёте.</p>
+<p>Биты идут от ближнего центра к дальнему. Цвет в столбце «Всего» показывает число центров на луче. Синий означает один, жёлтый — чётное число, бирюзовый — нечётное от трёх. XOR равен 1 при нечётном числе единиц. Скрытые кубики участвуют в расчёте.</p>
 <div id="ray-body">
 <div class="ray-scroll"><table><thead><tr><th>Вид</th><th>Лучи</th><th>XOR 0</th><th>XOR 1</th></tr></thead><tbody id="ray-summary"></tbody></table></div>
 <div id="ray-detail">
@@ -1509,6 +1515,83 @@ const CubeRays=(()=>{
    const labels=[...angles[+flat].map(deg=>deg+'°'),'Сверху','Снизу','I','II','III','IV'];
    return vectors.map((dir,i)=>({dir,label:labels[i]}));
  }
+ // Search differences of centres, not pairs of cubes. In B,C,D the first
+ // rings contain every nonnegative triple with sum <= r and min = 0.
+ // Mixed signs are realised by the positive and negative parts. A strictly
+ // positive difference needs its far endpoint on a built base ring: its
+ // smallest coordinate must fit that ring. Put any unused sum on another
+ // axis. Reversing the difference covers the strictly negative case.
+ function nearest(growth,frame,flat,N,eye,vertices=false){
+   // Along one parent edge centres have indices 0…N-1, vertices 0…N.
+   // The latter difference box also contains every centre direction.
+   const r=Math.min(frame-1,growth.n),base=frame-1-r,pad=vertices?N:N-1;
+   if(!r&&!pad)return null;
+   const [a,b,c]=eye,world=flat?[a,b,c-a-b]:eye;
+   let best=2,cos=0,sin=1,answer;
+   function consider(x,y,z){
+     const length=Math.hypot(x,y,z);
+     if(!length)return;
+     const error=(x/length-a)**2+(y/length-b)**2+(z/length-c)**2;
+     if(error>=best)return;
+     best=error;cos=1-error/2;sin=Math.sqrt(error*(1-error/4));
+     answer=[x,y,z];
+   }
+   // A valid initial bound makes the cone narrow even for a large grid.
+   for(const scale of [r,r/2,1]){
+     const v=world.map(t=>Math.round(t*scale));
+     const sign=v.every(t=>t>base)?1:v.every(t=>t< -base)?-1:0;
+     if(sign)v[v.indexOf(sign*Math.min(...v.map(Math.abs)))]=sign*base;
+     if(Math.max(v.reduce((s,t)=>s+Math.max(0,t),0),v.reduce((s,t)=>s+Math.max(0,-t),0))<=r)
+       consider(v[0],v[1],flat?v[0]+v[1]+v[2]:v[2]);
+   }
+   if(pad)consider(Math.round(a*pad),Math.round(b*pad),Math.round(c*pad));
+   // Reject a box only if wholly outside a tangent plane of the current
+   // angular cone. Child offsets fill the entire integer box ±pad.
+   function visit(x0,x1,y0,y1,z0,z1,parent){
+     if(best<1e-26)return;
+     if(parent&&(Math.max(0,x0)+Math.max(0,y0)+Math.max(0,z0)>r||
+       Math.min(0,x1)+Math.min(0,y1)+Math.min(0,z1)<-r||
+       Math.min(x0,y0,z0)>base||Math.max(x1,y1,z1)<-base))return;
+     const m=parent?N:1,h=parent?2*pad:0,skew=parent&&flat;
+     const x=m*(x0+x1),y=m*(y0+y1),z=m*(z0+z1)+(skew?x+y:0);
+     const w=x1-x0,d=y1-y0,t=z1-z0;
+     const along=x*a+y*b+z*c;
+     const px=x-along*a,py=y-along*b,pz=z-along*c;
+     const distance=Math.hypot(px,py,pz);
+     if(distance>1e-10){
+       const s=cos/distance,u=sin*a-s*px,v=sin*b-s*py,l=sin*c-s*pz;
+       const radius=m*(Math.abs(skew?u+l:u)*w+Math.abs(skew?v+l:v)*d+Math.abs(l)*t)+
+         h*(Math.abs(u)+Math.abs(v)+Math.abs(l));
+       if(u*x+v*y+l*z+radius< -1e-8)return;
+     }
+     if(!w&&!d&&!t){
+       if(parent&&pad)visit(x/2-pad,x/2+pad,y/2-pad,y/2+pad,z/2-pad,z/2+pad,false);
+       else consider(x/2,y/2,z/2);
+       return;
+     }
+     // Visit the half towards the desired line first.
+     if(w>=d&&w>=t){
+       const mid=Math.floor((x0+x1)/2);
+       if(px>0)visit(x0,mid,y0,y1,z0,z1,parent);
+       visit(mid+1,x1,y0,y1,z0,z1,parent);
+       if(px<=0)visit(x0,mid,y0,y1,z0,z1,parent);
+     }else if(d>=t){
+       const mid=Math.floor((y0+y1)/2);
+       if(py>0)visit(x0,x1,y0,mid,z0,z1,parent);
+       visit(x0,x1,mid+1,y1,z0,z1,parent);
+       if(py<=0)visit(x0,x1,y0,mid,z0,z1,parent);
+     }else{
+       const mid=Math.floor((z0+z1)/2);
+       if(pz>0)visit(x0,x1,y0,y1,z0,mid,parent);
+       visit(x0,x1,y0,y1,mid+1,z1,parent);
+       if(pz<=0)visit(x0,x1,y0,y1,z0,mid,parent);
+     }
+   }
+   visit(-r,r,-r,r,-r,r,true);
+   const gcd=(x,y)=>y?gcd(y,x%y):x;
+   const divisor=answer.map(Math.abs).reduce(gcd);
+   return answer.map(t=>t/divisor);
+ }
  // Anchor the common checker at the seed. This is the bit of the
  // first small cell in the block, before adding its local x+y+z.
  function wholeCell(cell,flat,parts){
@@ -1529,8 +1612,7 @@ const CubeRays=(()=>{
  // residue and a coarse shift. Only equal residues can share a line.
  function divided(data,index,summary){
    const {parts:N,points,views,stride}=data,dir=views[index].dir;
-   const i=dir.findIndex(v=>Math.abs(v)===1),j=(i+1)%3,k=(i+2)%3;
-   const h=(q,a)=>q[a]-dir[a]*dir[i]*q[i];
+   const {i,j,k,h}=projection(dir);
    const parent=new Map();
    for(const p of points){
      const key=h(p.q,j)*stride+h(p.q,k);
@@ -1560,30 +1642,39 @@ const CubeRays=(()=>{
      lookup.set(rem,{group,offset:group.patterns.length});
      group.patterns.push(keys.map(key=>shifts.get(key)));
    }
+   // A long direction may have many distinct residue groups. Retain one
+   // page's group at a time if all its base keys would exceed 32 MiB.
+   const compact=parent.size*Array.from(groups.values()).reduce((s,g)=>s+g.keys.length,0)>4194304;
+   function occupiedBases(keys){
+     const occupied=new Set();
+     for(const key of parent.keys())for(const shift of keys)occupied.add(key+shift);
+     return occupied;
+   }
    let total=0,odd=0;
    for(const group of groups.values()){
-     const {keys,patterns}=group,occupied=new Set();
-     for(const key of parent.keys())for(const shift of keys)occupied.add(key+shift);
+     const {keys,patterns}=group,occupied=occupiedBases(keys);
      group.start=total;
      total+=occupied.size*patterns.length;
      group.end=total;
-     if(!summary){group.bases=Int32Array.from(occupied);continue}
+     if(!summary){
+       if(!compact)group.bases=Float64Array.from(occupied);
+       continue;
+     }
      // A Cartesian product contributes the parent XOR for an odd number
      // of children, and the child XOR for an odd number of parents.
      const counts=new Map();
      for(const base of occupied){
-       let code=0;
+       let code='';
        for(const shift of keys){
          const p=parent.get(base-shift);
-         code=code*4+(p?2*p.parity+(p.points.length&1):0);
+         code+=p?2*p.parity+(p.points.length&1):0;
        }
        if(!counts.has(code)){
          let num=0;
          for(const pattern of patterns){
-           let bits=code,value=0;
+           let value=0;
            for(let m=keys.length-1;m>=0;m--){
-             value^=((bits>>1)&pattern[m].cells.length&1)^(bits&pattern[m].parity);
-             bits>>=2;
+             value^=((code[m]>>1)&pattern[m].cells.length&1)^(code[m]&pattern[m].parity);
            }
            num+=value;
          }
@@ -1593,11 +1684,16 @@ const CubeRays=(()=>{
      }
    }
    if(summary)return {total,odd,even:total-odd};
-   function at(id){
-     if(id<0||id>=total)return;
-     for(const group of groups.values())if(id<group.end){
-       const pos=id-group.start,count=group.patterns.length;
-       const base=group.bases[Math.floor(pos/count)],pattern=group.patterns[pos%count];
+   let recent;
+   function basesFor(group){
+     if(!group.bases){
+       if(recent)recent.bases=null;
+       group.bases=Float64Array.from(occupiedBases(group.keys));
+       recent=group;
+     }
+     return group.bases;
+   }
+   function expand(group,base,pattern,id){
        const ray={id,points:[],ones:0,parity:0};
        for(const [m,shift] of group.keys.entries()){
          const line=parent.get(base-shift);
@@ -1611,6 +1707,12 @@ const CubeRays=(()=>{
        }
        ray.points.sort((a,b)=>dir[i]*(b.q[i]-a.q[i]));
        return ray;
+   }
+   function at(id){
+     if(id<0||id>=total)return;
+     for(const group of groups.values())if(id<group.end){
+       const pos=id-group.start,count=group.patterns.length;
+       return expand(group,basesFor(group)[Math.floor(pos/count)],group.patterns[pos%count],id);
      }
    }
    function slice(start,end){
@@ -1621,12 +1723,13 @@ const CubeRays=(()=>{
    function locate(q){
      const a=h(q,j),b=h(q,k),u=Math.floor(a/N),v=Math.floor(b/N);
      const {group,offset}=lookup.get((a-u*N)*N+b-v*N);
-     const base=group.bases.indexOf(u*stride+v);
+     const base=basesFor(group).indexOf(u*stride+v);
      return base<0?null:group.start+base*group.patterns.length+offset;
    }
    // Skip whole blocks of parallel lines outside the zoomed viewport.
    function* visible(outside){
-     for(const {keys,bases,patterns,start} of groups.values()){
+     for(const group of groups.values()){
+       const {keys,patterns,start}=group,bases=basesFor(group);
        let id=start;
        for(const base of bases){
          let mask=15;
@@ -1635,24 +1738,32 @@ const CubeRays=(()=>{
            if(line)for(const p of line.points){mask&=outside(p.q);if(!mask)break}
            if(!mask)break;
          }
-         if(!mask)for(let m=0;m<patterns.length;m++)yield at(id+m);
+         if(!mask)for(let m=0;m<patterns.length;m++)yield expand(group,base,patterns[m],id+m);
          id+=patterns.length;
        }
      }
    }
    return {length:total,at,slice,visible,locate};
  }
+ // Two integer cross products vanish on the view axis. No rounding and
+ // no requirement that a direction such as [2,3,5] have a unit component.
+ function projection(dir){
+   const unit=dir.findIndex(v=>Math.abs(v)===1);
+   const i=unit<0?dir.findIndex(v=>v!==0):unit,j=(i+1)%3,k=(i+2)%3;
+   const h=(q,a)=>Math.abs(dir[i])*q[a]-dir[a]*Math.sign(dir[i])*q[i];
+   return {i,j,k,h};
+ }
  function lines(snapshot,index,summary=false){
+   const dir=snapshot.views[index].dir;
+   const reach=Math.max(...dir.map(Math.abs));
+   if(reach>1)snapshot={...snapshot,stride:snapshot.stride*reach};
    if(snapshot.parts>1)return divided(snapshot,index,summary);
-   const {points,views,stride}=snapshot,dir=views[index].dir;
-   // Every direction has a unit component. Intersect the line with the
-   // corresponding coordinate plane. Both intercepts are exact integers.
-   const i=dir.findIndex(v=>Math.abs(v)===1),j=(i+1)%3,k=(i+2)%3;
+   const {points,stride}=snapshot,{i,j,k,h}=projection(dir);
    const map=new Map();
    let odd=0;
    for(const point of points){
-     const {q,cell}=point,t=q[i]*dir[i];
-     const key=(q[j]-t*dir[j])*stride+q[k]-t*dir[k];
+     const {q,cell}=point;
+     const key=h(q,j)*stride+h(q,k);
      if(summary){
        const parity=(map.get(key)||0)^cell.bit;
        map.set(key,parity);
@@ -1673,7 +1784,8 @@ const CubeRays=(()=>{
    for(const ray of list)if(ray.points.length>1)ray.points.sort((a,b)=>depth(b)-depth(a));
    return list;
  }
- function draw(ctx,{data,index,rays,screen,size,ox,oy,cw,ch,digits,paths,pick,only}){
+ const dotColor=count=>count===1?'#60aaff':count%2?'#40ffbe':'#ffd447';
+ function draw(ctx,{data,index,rays,screen,size,ox,oy,cw,ch,digits,paths,pick,only,inspect}){
    const {dir}=data.views[index],norm=Math.hypot(...dir);
    const N=data.parts,block=size;
    size/=N;
@@ -1685,13 +1797,19 @@ const CubeRays=(()=>{
    const shift=(N-1)/2,origin=[shift,shift,shift];
    ox-=project(origin,0);oy-=project(origin,1);
    const dx=project(dir,0),dy=project(dir,1);
-   const straight=Math.hypot(dx,dy)<size*1e-12;
+   const straight=!inspect||Math.hypot(dx,dy)<size*norm*1e-12;
    const half=.5/Math.max(...dir.map(Math.abs)),outside=half+.55/norm;
-   const font=Math.min(30,size*.76/norm),mark=Math.min(4,size*.06);
+   const font=Math.min(30,Math.max(8,size*.76/Math.sqrt(norm)));
+   const mark=Math.min(5,Math.max(1.25,size*.075/Math.sqrt(norm)));
    ctx.save();
    ctx.font='bold '+font+'px monospace';
    ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
-   const labels=[],slots=new Map();
+   const labels=[],slots=new Map(),overlaps=[];
+   function point(x,y,count){
+     ctx.beginPath();ctx.arc(x,y,mark,0,2*Math.PI);
+     ctx.fillStyle=dotColor(count);ctx.fill();
+     ctx.lineWidth=Math.min(1.5,mark*.46);ctx.strokeStyle='#06111c';ctx.stroke();
+   }
    // If the camera is turned away from the ray axis, distinct rays can
    // project to the same place. Keep them distinct and offset the labels.
    const pitch=font*1.02,width=font*.8,cols=Math.ceil(cw/width)+8;
@@ -1730,7 +1848,7 @@ const CubeRays=(()=>{
        segment(fx-outside*dx,fy-outside*dy,fx-half*dx,fy-half*dy);
        segment(x+half*dx,y+half*dy,x+outside*dx,y+outside*dy);
        ctx.setLineDash([]);
-       for(const {q,cell} of points){
+       for(const {q} of points){
          const cx=ox+project(q,0),cy=oy+project(q,1);
          if(only!=null){
            const scale=mark/Math.hypot(dx,dy);
@@ -1739,19 +1857,22 @@ const CubeRays=(()=>{
              segment(a-dy*scale,b+dx*scale,a+dy*scale,b-dx*scale);
            }
          }
-         ctx.beginPath();ctx.arc(cx,cy,mark,0,2*Math.PI);
-         ctx.fillStyle=cell.bit?'#e4fffb':'#081622';ctx.fill();ctx.stroke();
+         point(cx,cy,points.length);
        }
      }
      const u=x+(paths&&!straight?outside*dx:0),v=y+(paths&&!straight?outside*dy:0);
      if(u<-font||v<-font||u>cw+font||v>ch+font)continue;
      if(paths&&straight){
-       ctx.beginPath();ctx.arc(u,v,font*.57,0,2*Math.PI);
-       ctx.strokeStyle=paint;ctx.lineWidth=Math.min(1.5,font*.065);
-       ctx.setLineDash([font*.21,font*.15]);ctx.stroke();ctx.setLineDash([]);
+       if(points.length===1)point(u,v,1);
+       else overlaps.push([u,v,points.length]);
      }
-     let lx=u,ly=v;
+     if(paths&&pick){
+       const dist=Math.hypot(u-pick.left,v-pick.top);
+       if(dist<best&&dist<Math.max(5,mark+2)){hit=ray.id;best=dist}
+     }
+     let lx=u+(paths&&straight?mark+font*.46:0),ly=v;
      const label=digits&&ray.ones>0;
+     if(label&&straight&&(paths||index>=14)&&!place(lx,ly))continue;
      if(label&&!straight&&!place(u,v)){
        const step=font*.9;
        let placed=false;
@@ -1773,6 +1894,8 @@ const CubeRays=(()=>{
    for(const {u,v,parity,paint} of labels){
      ctx.fillStyle=paint;ctx.strokeText(String(parity),u,v);ctx.fillText(String(parity),u,v);
    }
+   // Keep coincident centres visible even on a dense projection.
+   for(const [x,y,count] of overlaps)point(x,y,count);
    ctx.restore();
    return hit;
  }
@@ -1799,11 +1922,13 @@ const CubeRays=(()=>{
      for(const ray of rows.slice((page-1)*pageSize,page*pageSize)){
        const tr=body.insertRow();
        if(ray.id===focus)tr.className='chosen';
-       action(tr,String(ray.id+1),'Показать только луч '+(ray.id+1)+' под углом',()=>{
+       action(tr,String(ray.id+1),'Посмотреть вдоль луча '+(ray.id+1),()=>{
          dialog.close();onView(index,ray.id);
        });
        cell(tr,ray.points.map(p=>p.cell.bit).join(''));
-       cell(tr,ray.points.length);cell(tr,ray.ones);
+       const count=cell(tr,ray.points.length);
+       count.style.color=dotColor(ray.points.length);
+       cell(tr,ray.ones);
        cell(tr,ray.parity,ray.parity?'odd':'even');
        cell(tr,ray.points.map(p=>{
          const xyz=data.whole?p.q:p.s;
@@ -1843,7 +1968,7 @@ const CubeRays=(()=>{
    dialog.showModal();choose(initial,focus);
    $('ray-summary').rows[initial].scrollIntoView({block:'nearest'});
  }
- return {angles,views,wholeCell,snapshot,lines,draw,openTable};
+ return {angles,views,nearest,wholeCell,snapshot,lines,draw,openTable};
 })();
 
 ;
@@ -1896,7 +2021,9 @@ let cubeTransparency=num(prefs.cubeTransparency,0,0,100);
 let zeroTransparency=num(prefs.zeroTransparency,cubeTransparency,0,100);
 let lastZeroTransparency=zeroTransparency===100?num(prefs.lastZeroTransparency,0,0,99):zeroTransparency;
 let showDigits=prefs.rayDigits==='1',showLines=prefs.rayLines==='1';
-let rayIndex=0,onlyRay=null,rayCache=null;
+let vertexViews=prefs.vertexViews==='1';
+let rayIndex=0,onlyRay=null,rayCache=null,extraRay=null,inspectRays=false;
+let spinAngle=0,spinElevation=0;
 const maxParts=Number($('parts').max);
 let parts=Math.round(num(prefs.parts,4,1,maxParts)),checker=prefs.checker==='1'&&parts>1;
 let whole=prefs.wholeChecker==='1';
@@ -1987,10 +2114,16 @@ if(inline){
  $('clear-zeros').onclick=()=>{changeZeros(zeroTransparency===100?lastZeroTransparency:100);store()};
  $('ray-digits').onclick=()=>{showDigits=!showDigits;refreshRays()};
  $('ray-lines').onclick=()=>{showLines=!showLines;refreshRays()};
+ $('ray-vertices').onclick=()=>{
+   vertexViews=!vertexViews;
+   pressed('ray-vertices',vertexViews);
+   store();
+ };
  $('ray-angle').onclick=()=>{
    const enable=!showDigits&&!showLines;
    if(enable)showLines=true;
-   setRayView(rayIndex,onlyRay,enable||!!selectedView);store();
+   if(enable)alignRays(yaw,tilt);
+   setRayView(rayIndex,onlyRay,!inspectRays);store();
  };
  $('ray-all').onclick=()=>{onlyRay=null;sync();cameraChange()};
  $('ray-table').onclick=()=>openRays(onlyRay);
@@ -2065,6 +2198,7 @@ function store(){
    v.zeroTransparency=zeroTransparency;
    v.lastZeroTransparency=lastZeroTransparency;
    v.rayDigits=showDigits?'1':'0';v.rayLines=showLines?'1':'0';
+   v.vertexViews=vertexViews?'1':'0';
    v.checker=checker?'1':'0';v.parts=parts;v.positions=positions;
    v.wholeChecker=whole?'1':'0';
    if(growth)v.zero=priorZero?'1':'0';
@@ -2077,13 +2211,16 @@ function store(){
  }
 }
 function resetCamera(){
- selectedView=null;onlyRay=null;rayIndex=0;
+ selectedView=null;onlyRay=null;rayIndex=0;extraRay=null;inspectRays=false;
  panX=panY=0;
  yaw={field:-.45,fold:-.35,bi:.44,tips:-.43,tetra:placement==='faces' ? Math.PI/3 : .29,sierpinski:.72}[mode];
  tilt={field:.87,fold:.97,bi:.33,tips:.58,tetra:placement==='faces' ? -Math.asin(1/3) : .35,sierpinski:.48}[mode];zoom=1;
  if(!live&&source!=='original'&&mode==='field'){yaw=0;tilt=1.32}
  if(growingFaces()){yaw=flatCubes ? .24 : 0;tilt=flatCubes ? .72 : Math.PI/2}
  if(growingFaces()&&!flatCubes){selectedView=$('cube-top');rayIndex=8}
+ if(growingFaces()&&flatCubes&&(showLines||showDigits)){
+   yaw=tilt=0;selectedView=$('sides').firstElementChild;
+ }
  redraw=true;
 }
 const indices=['I','II','III','IV'];
@@ -2682,12 +2819,29 @@ function rayData(){
  if(!rayCache||rayCache.growth!==growth||rayCache.data.frame!==target||rayCache.data.flat!==flatCubes){
    rayCache={growth,data:CubeRays.snapshot(growth,target,flatCubes,divisions(),whole)};
  }
- if(rayCache.index!==rayIndex){
+ if(rayCache.index!==rayIndex||rayCache.extra!==extraRay){
+   rayCache.data.views=CubeRays.views(flatCubes);
+   if(extraRay)rayCache.data.views.push(extraRay);
+   rayCache.extra=extraRay;
    rayCache.rays=CubeRays.lines(rayCache.data,rayIndex);
    rayCache.index=rayIndex;
    if(anchor)onlyRay=rayCache.rays.locate(anchor);
  }
  return rayCache;
+}
+function visibleRays(screen,size,ox,oy,cw,ch){
+ // In a head-on projection every centre of a visible ray lies at the same
+ // screen point. Skip entire off-screen blocks for large free directions.
+ if(!extraRay||!checker||onlyRay!=null||inspectRays||pendingPick||target**2*parts**3<250000)return rayData();
+ const data=CubeRays.snapshot(growth,target,flatCubes,parts,whole);
+ data.views.push(extraRay);
+ const margin=size+40;
+ data.points=data.points.filter(({q})=>{
+   const x=ox+size*(q[0]*screen[0][0]+q[1]*screen[1][0]+q[2]*screen[2][0]);
+   const y=oy+size*(q[0]*screen[0][1]+q[1]*screen[1][1]+q[2]*screen[2][1]);
+   return x>=-margin&&x<=cw+margin&&y>=-margin&&y<=ch+margin;
+ });
+ return {data,index:rayIndex,rays:CubeRays.lines(data,rayIndex)};
 }
 function syncRayControls(){
  const active=growingFaces();
@@ -2697,6 +2851,7 @@ function syncRayControls(){
  $('opacity-box').title=active?'Прозрачность единиц в процентах':'';
  $('ray-zoom').hidden=true;
  $('ray-key').hidden=!active||!showDigits;
+ $('dot-key').hidden=!active||!showLines;
  if(!active){$('ray-info').hidden=true;return}
  pressed('checker',checker);
  pressed('whole-checker',whole);
@@ -2705,14 +2860,15 @@ function syncRayControls(){
  $('zero-opacity-value').value=zeroTransparency+'%';
  pressed('clear-zeros',zeroTransparency===100);
  pressed('ray-digits',showDigits);pressed('ray-lines',showLines);
- pressed('ray-angle',!selectedView&&(showDigits||showLines));
+ pressed('ray-vertices',vertexViews);
+ pressed('ray-angle',inspectRays);
  $('ray-all').hidden=onlyRay==null;
  $('ray-info').hidden=!showDigits&&!showLines;
  const ray=onlyRay==null?null:rayData().rays.at(onlyRay);
  const bits=ray?.points.length<=12?ray.points.map(p=>p.cell.bit).join(' ⊕ '):'XOR';
- $('ray-info').textContent='Лучи · '+CubeRays.views(flatCubes)[rayIndex].label+
-   (ray?' · № '+(onlyRay+1):'')+(showDigits?' · '+(ray?bits+' = '+ray.parity:'XOR'):'')+
-   (showLines&&selectedView?' · Для пунктира нажмите «Под углом»':'');
+ $('ray-info').textContent='Лучи · '+(extraRay??CubeRays.views(flatCubes)[rayIndex]).label+
+   (ray?' · № '+(onlyRay+1)+' · Центров '+ray.points.length:'')+(showDigits?' · '+(ray?bits+' = '+ray.parity:'XOR'):'')+
+   (showLines&&!inspectRays?' · В глубину экрана':'');
 }
 function changeZeros(value){
  if(value!==100)lastZeroTransparency=value;
@@ -2720,25 +2876,40 @@ function changeZeros(value){
  syncRayControls();cameraChange();
 }
 function refreshRays(){
- if(!showDigits&&!showLines)onlyRay=null;
- alignDigits();
+ if(!showDigits&&!showLines){onlyRay=null;inspectRays=false}
+ if(!inspectRays&&!selectedView)alignRays(yaw,tilt);
  syncRayControls();store();cameraChange();
 }
-// A hand rotation may point almost exactly along a different lattice axis.
-// Use its exact integer rays for digits. Keep the camera and pinned lines free.
-function alignDigits(){
- if(!growingFaces()||!showDigits||showLines||selectedView||onlyRay!=null)return;
- const eye=[Math.sin(yaw)*Math.cos(tilt),Math.sin(tilt),Math.cos(yaw)*Math.cos(tilt)];
+function faceRay(dir,angle,elevation){
+ const axes=flatCubes?horizontalAxes:cornerAxes;
+ const [x,y,z]=[0,1,2].map(i=>dir.reduce((v,d,j)=>v+d*axes[j][i],0));
+ const side=Math.hypot(x,z),sign=Math.cos(elevation)<0?-1:1;
+ yaw=side<1e-12?angle:Math.atan2(sign*x,sign*z);
+ tilt=Math.atan2(y,sign*side);
+}
+// Drag and spin accumulate unsnapped angles so even a slow movement can
+// cross the boundary to the next pair. Only the camera is quantised.
+function alignRays(angle,elevation,withVertices=vertexViews){
+ yaw=angle;tilt=elevation;
+ if(!growingFaces()||!(showDigits||showLines||withVertices))return;
+ const eye=[Math.sin(angle)*Math.cos(elevation),Math.sin(elevation),Math.cos(angle)*Math.cos(elevation)];
  const local=(flatCubes?horizontalAxes:cornerAxes).map(axis=>dot(axis,eye));
- let score=Math.cos(Math.PI/36),next=rayIndex;
- for(const [i,{dir}] of CubeRays.views(flatCubes).entries()){
-   const alignment=dot(dir,local)/Math.hypot(...dir);
-   if(alignment>score){score=alignment;next=i}
- }
- if(next!==rayIndex){rayIndex=next;syncRayControls()}
+ const dir=CubeRays.nearest(growth,target,flatCubes,divisions(),unit(local),withVertices);
+ if(!dir)return;
+ faceRay(dir,angle,elevation);
+ const views=CubeRays.views(flatCubes);
+ if((extraRay??views[rayIndex]).dir.every((v,i)=>v===dir[i]))return;
+ const index=views.findIndex(view=>view.dir.every((v,i)=>v===dir[i]));
+ extraRay=index<0?{dir,label:'В экран ['+dir.map(v=>-v).join(' ')+']'}:null;
+ rayIndex=index<0?views.length:index;
+ onlyRay=null;
+ syncRayControls();
 }
 function setRayView(index,id,oblique){
- rayButtons()[index].click();
+ const button=rayButtons()[index];
+ if(button)button.click();
+ else{spin=false;selectedView=null;faceRay(extraRay.dir,yaw,tilt)}
+ inspectRays=oblique;
  onlyRay=id;
  if(oblique){
    yaw+=.45;tilt+=tilt>0?-.52:.52;
@@ -2753,7 +2924,7 @@ function openRays(id){
  CubeRays.openTable(data,rayIndex,id,(index,chosen)=>{
    if(chosen!=null)showLines=true;
    showDigits=true;
-   setRayView(index,chosen,chosen!=null);store();
+   setRayView(index,chosen,false);store();
  });
 }
 function positionVisible(odd){
@@ -2833,7 +3004,7 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  function bounds(i){
    const dz=flatCubes?D[i]:0;
    const corners=[0,end*(B[i]+dz),end*(C[i]+dz),end*D[i]];
-   const half=(Math.abs(B[i])+Math.abs(C[i])+Math.abs(D[i]))/2+(showLines && !selectedView ? .8 : 0);
+   const half=(Math.abs(B[i])+Math.abs(C[i])+Math.abs(D[i]))/2+(showLines&&inspectRays ? .8 : 0);
    const lo=Math.min(...corners)-half,hi=Math.max(...corners)+half;
    return [(lo+hi)/2,hi-lo];
  }
@@ -2909,7 +3080,8 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  $('ray-zoom').hidden=!dense;
  if(!dense&&(showDigits||showLines)){
    ctx.setTransform(w/cw,0,0,h/ch,0,0);
-   const picked=CubeRays.draw(ctx,{...rayData(),screen,size,ox,oy,cw,ch,digits:showDigits,paths:showLines,pick:pendingPick,only:onlyRay});
+   const picked=CubeRays.draw(ctx,{...visibleRays(screen,size,ox,oy,cw,ch),screen,size,ox,oy,cw,ch,
+     digits:showDigits,paths:showLines,inspect:inspectRays,pick:pendingPick,only:onlyRay});
    ctx.setTransform(1,0,0,1,0,0);
    if(picked!=null){openRays(picked);return}
  }
@@ -3008,7 +3180,7 @@ function lookFrom(button,angle,elevation){
  spin=false;panX=panY=0;pendingPick=null;
  yaw=angle;tilt=elevation;
  if(inline){zoom=1;selectedView=button}
- if(growingFaces()){rayIndex=rayButtons().indexOf(button);onlyRay=null}
+ if(growingFaces()){rayIndex=rayButtons().indexOf(button);onlyRay=null;extraRay=null;inspectRays=false}
  sync();cameraChange();
 }
 function syncViews(){
@@ -3101,7 +3273,11 @@ function tick(now){
 }
 function advanceView(now){
  scheduled=false;
- if(spin){$('hint').hidden=true;yaw+=clamp(now-previous,0,60)*.00034;redraw=true}
+ if(spin){
+   $('hint').hidden=true;
+   spinAngle+=clamp(now-previous,0,60)*.00034;
+   alignRays(spinAngle,spinElevation,false);redraw=true;
+ }
  previous=now;
  const model=activeModel();
  const interval=1000/+$('speed').value;
@@ -3198,7 +3374,11 @@ for(const b of all('[data-layer]'))b.onclick=()=>{
  scene=null;sync();store();schedule();
 };
 $('direction').onclick=()=>{direction=(direction+1)%3;scene=null;sync();store();schedule()};
-$('spin').onclick=()=>{spin=!spin;selectedView=null;sync();cameraChange()};
+$('spin').onclick=()=>{
+ spin=!spin;selectedView=null;inspectRays=false;
+ spinAngle=yaw;spinElevation=tilt;
+ sync();cameraChange();
+};
 $('zero').onclick=()=>{zero=!zero;scene=null;sync();store();schedule()};
 $('loop').onclick=()=>{loop=!loop;sync();store()};
 $('reset').onclick=()=>{spin=false;resetCamera();sync();cameraChange()};
@@ -3244,7 +3424,7 @@ canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
  // Lock the gesture to the displayed projection at press time. A pinch
  // cancels both the single-pointer drag and the pending click.
- drag=touches.size===1?{rotate:figureContains(e.offsetX,e.offsetY),moved:false}:null;
+ drag=touches.size===1?{rotate:figureContains(e.offsetX,e.offsetY),moved:false,angle:yaw,elevation:tilt}:null;
  if(touches.size===2)dist=gap();
 };
 canvas.onpointermove=e=>{
@@ -3256,8 +3436,10 @@ canvas.onpointermove=e=>{
  else if(drag){
    drag.moved=true;
    if(drag.rotate){
-     if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null;if(growingFaces())syncRayControls()}
-     yaw-=dx*.009;tilt+=dy*.009;alignDigits();
+     if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null}
+     if(inspectRays){inspectRays=false;syncRayControls()}
+     drag.angle-=dx*.009;drag.elevation+=dy*.009;
+     alignRays(drag.angle,drag.elevation);
    }else{
      panX+=dx;panY+=dy;
    }
@@ -3300,7 +3482,9 @@ if(inline&&bridge.startRows){
    parts=bridge.checkerParts;checker=parts>1;$('parts').value=parts;
  }
  mode='sierpinski';resetCamera();setGrowth(true);
+ if(bridge.rayDots)showLines=true;
  if(bridge.frontRays){showDigits=true;setRayView(0,null,false)}
+ else if(bridge.rayDots)refreshRays();
 }
 })();
 

@@ -47,7 +47,9 @@ let cubeTransparency=num(prefs.cubeTransparency,0,0,100);
 let zeroTransparency=num(prefs.zeroTransparency,cubeTransparency,0,100);
 let lastZeroTransparency=zeroTransparency===100?num(prefs.lastZeroTransparency,0,0,99):zeroTransparency;
 let showDigits=prefs.rayDigits==='1',showLines=prefs.rayLines==='1';
-let rayIndex=0,onlyRay=null,rayCache=null;
+let vertexViews=prefs.vertexViews==='1';
+let rayIndex=0,onlyRay=null,rayCache=null,extraRay=null,inspectRays=false;
+let spinAngle=0,spinElevation=0;
 const maxParts=Number($('parts').max);
 let parts=Math.round(num(prefs.parts,4,1,maxParts)),checker=prefs.checker==='1'&&parts>1;
 let whole=prefs.wholeChecker==='1';
@@ -138,10 +140,16 @@ if(inline){
  $('clear-zeros').onclick=()=>{changeZeros(zeroTransparency===100?lastZeroTransparency:100);store()};
  $('ray-digits').onclick=()=>{showDigits=!showDigits;refreshRays()};
  $('ray-lines').onclick=()=>{showLines=!showLines;refreshRays()};
+ $('ray-vertices').onclick=()=>{
+   vertexViews=!vertexViews;
+   pressed('ray-vertices',vertexViews);
+   store();
+ };
  $('ray-angle').onclick=()=>{
    const enable=!showDigits&&!showLines;
    if(enable)showLines=true;
-   setRayView(rayIndex,onlyRay,enable||!!selectedView);store();
+   if(enable)alignRays(yaw,tilt);
+   setRayView(rayIndex,onlyRay,!inspectRays);store();
  };
  $('ray-all').onclick=()=>{onlyRay=null;sync();cameraChange()};
  $('ray-table').onclick=()=>openRays(onlyRay);
@@ -216,6 +224,7 @@ function store(){
    v.zeroTransparency=zeroTransparency;
    v.lastZeroTransparency=lastZeroTransparency;
    v.rayDigits=showDigits?'1':'0';v.rayLines=showLines?'1':'0';
+   v.vertexViews=vertexViews?'1':'0';
    v.checker=checker?'1':'0';v.parts=parts;v.positions=positions;
    v.wholeChecker=whole?'1':'0';
    if(growth)v.zero=priorZero?'1':'0';
@@ -228,13 +237,16 @@ function store(){
  }
 }
 function resetCamera(){
- selectedView=null;onlyRay=null;rayIndex=0;
+ selectedView=null;onlyRay=null;rayIndex=0;extraRay=null;inspectRays=false;
  panX=panY=0;
  yaw={field:-.45,fold:-.35,bi:.44,tips:-.43,tetra:placement==='faces' ? Math.PI/3 : .29,sierpinski:.72}[mode];
  tilt={field:.87,fold:.97,bi:.33,tips:.58,tetra:placement==='faces' ? -Math.asin(1/3) : .35,sierpinski:.48}[mode];zoom=1;
  if(!live&&source!=='original'&&mode==='field'){yaw=0;tilt=1.32}
  if(growingFaces()){yaw=flatCubes ? .24 : 0;tilt=flatCubes ? .72 : Math.PI/2}
  if(growingFaces()&&!flatCubes){selectedView=$('cube-top');rayIndex=8}
+ if(growingFaces()&&flatCubes&&(showLines||showDigits)){
+   yaw=tilt=0;selectedView=$('sides').firstElementChild;
+ }
  redraw=true;
 }
 const indices=['I','II','III','IV'];
@@ -833,12 +845,29 @@ function rayData(){
  if(!rayCache||rayCache.growth!==growth||rayCache.data.frame!==target||rayCache.data.flat!==flatCubes){
    rayCache={growth,data:CubeRays.snapshot(growth,target,flatCubes,divisions(),whole)};
  }
- if(rayCache.index!==rayIndex){
+ if(rayCache.index!==rayIndex||rayCache.extra!==extraRay){
+   rayCache.data.views=CubeRays.views(flatCubes);
+   if(extraRay)rayCache.data.views.push(extraRay);
+   rayCache.extra=extraRay;
    rayCache.rays=CubeRays.lines(rayCache.data,rayIndex);
    rayCache.index=rayIndex;
    if(anchor)onlyRay=rayCache.rays.locate(anchor);
  }
  return rayCache;
+}
+function visibleRays(screen,size,ox,oy,cw,ch){
+ // In a head-on projection every centre of a visible ray lies at the same
+ // screen point. Skip entire off-screen blocks for large free directions.
+ if(!extraRay||!checker||onlyRay!=null||inspectRays||pendingPick||target**2*parts**3<250000)return rayData();
+ const data=CubeRays.snapshot(growth,target,flatCubes,parts,whole);
+ data.views.push(extraRay);
+ const margin=size+40;
+ data.points=data.points.filter(({q})=>{
+   const x=ox+size*(q[0]*screen[0][0]+q[1]*screen[1][0]+q[2]*screen[2][0]);
+   const y=oy+size*(q[0]*screen[0][1]+q[1]*screen[1][1]+q[2]*screen[2][1]);
+   return x>=-margin&&x<=cw+margin&&y>=-margin&&y<=ch+margin;
+ });
+ return {data,index:rayIndex,rays:CubeRays.lines(data,rayIndex)};
 }
 function syncRayControls(){
  const active=growingFaces();
@@ -848,6 +877,7 @@ function syncRayControls(){
  $('opacity-box').title=active?'Прозрачность единиц в процентах':'';
  $('ray-zoom').hidden=true;
  $('ray-key').hidden=!active||!showDigits;
+ $('dot-key').hidden=!active||!showLines;
  if(!active){$('ray-info').hidden=true;return}
  pressed('checker',checker);
  pressed('whole-checker',whole);
@@ -856,14 +886,15 @@ function syncRayControls(){
  $('zero-opacity-value').value=zeroTransparency+'%';
  pressed('clear-zeros',zeroTransparency===100);
  pressed('ray-digits',showDigits);pressed('ray-lines',showLines);
- pressed('ray-angle',!selectedView&&(showDigits||showLines));
+ pressed('ray-vertices',vertexViews);
+ pressed('ray-angle',inspectRays);
  $('ray-all').hidden=onlyRay==null;
  $('ray-info').hidden=!showDigits&&!showLines;
  const ray=onlyRay==null?null:rayData().rays.at(onlyRay);
  const bits=ray?.points.length<=12?ray.points.map(p=>p.cell.bit).join(' ⊕ '):'XOR';
- $('ray-info').textContent='Лучи · '+CubeRays.views(flatCubes)[rayIndex].label+
-   (ray?' · № '+(onlyRay+1):'')+(showDigits?' · '+(ray?bits+' = '+ray.parity:'XOR'):'')+
-   (showLines&&selectedView?' · Для пунктира нажмите «Под углом»':'');
+ $('ray-info').textContent='Лучи · '+(extraRay??CubeRays.views(flatCubes)[rayIndex]).label+
+   (ray?' · № '+(onlyRay+1)+' · Центров '+ray.points.length:'')+(showDigits?' · '+(ray?bits+' = '+ray.parity:'XOR'):'')+
+   (showLines&&!inspectRays?' · В глубину экрана':'');
 }
 function changeZeros(value){
  if(value!==100)lastZeroTransparency=value;
@@ -871,25 +902,40 @@ function changeZeros(value){
  syncRayControls();cameraChange();
 }
 function refreshRays(){
- if(!showDigits&&!showLines)onlyRay=null;
- alignDigits();
+ if(!showDigits&&!showLines){onlyRay=null;inspectRays=false}
+ if(!inspectRays&&!selectedView)alignRays(yaw,tilt);
  syncRayControls();store();cameraChange();
 }
-// A hand rotation may point almost exactly along a different lattice axis.
-// Use its exact integer rays for digits. Keep the camera and pinned lines free.
-function alignDigits(){
- if(!growingFaces()||!showDigits||showLines||selectedView||onlyRay!=null)return;
- const eye=[Math.sin(yaw)*Math.cos(tilt),Math.sin(tilt),Math.cos(yaw)*Math.cos(tilt)];
+function faceRay(dir,angle,elevation){
+ const axes=flatCubes?horizontalAxes:cornerAxes;
+ const [x,y,z]=[0,1,2].map(i=>dir.reduce((v,d,j)=>v+d*axes[j][i],0));
+ const side=Math.hypot(x,z),sign=Math.cos(elevation)<0?-1:1;
+ yaw=side<1e-12?angle:Math.atan2(sign*x,sign*z);
+ tilt=Math.atan2(y,sign*side);
+}
+// Drag and spin accumulate unsnapped angles so even a slow movement can
+// cross the boundary to the next pair. Only the camera is quantised.
+function alignRays(angle,elevation,withVertices=vertexViews){
+ yaw=angle;tilt=elevation;
+ if(!growingFaces()||!(showDigits||showLines||withVertices))return;
+ const eye=[Math.sin(angle)*Math.cos(elevation),Math.sin(elevation),Math.cos(angle)*Math.cos(elevation)];
  const local=(flatCubes?horizontalAxes:cornerAxes).map(axis=>dot(axis,eye));
- let score=Math.cos(Math.PI/36),next=rayIndex;
- for(const [i,{dir}] of CubeRays.views(flatCubes).entries()){
-   const alignment=dot(dir,local)/Math.hypot(...dir);
-   if(alignment>score){score=alignment;next=i}
- }
- if(next!==rayIndex){rayIndex=next;syncRayControls()}
+ const dir=CubeRays.nearest(growth,target,flatCubes,divisions(),unit(local),withVertices);
+ if(!dir)return;
+ faceRay(dir,angle,elevation);
+ const views=CubeRays.views(flatCubes);
+ if((extraRay??views[rayIndex]).dir.every((v,i)=>v===dir[i]))return;
+ const index=views.findIndex(view=>view.dir.every((v,i)=>v===dir[i]));
+ extraRay=index<0?{dir,label:'В экран ['+dir.map(v=>-v).join(' ')+']'}:null;
+ rayIndex=index<0?views.length:index;
+ onlyRay=null;
+ syncRayControls();
 }
 function setRayView(index,id,oblique){
- rayButtons()[index].click();
+ const button=rayButtons()[index];
+ if(button)button.click();
+ else{spin=false;selectedView=null;faceRay(extraRay.dir,yaw,tilt)}
+ inspectRays=oblique;
  onlyRay=id;
  if(oblique){
    yaw+=.45;tilt+=tilt>0?-.52:.52;
@@ -904,7 +950,7 @@ function openRays(id){
  CubeRays.openTable(data,rayIndex,id,(index,chosen)=>{
    if(chosen!=null)showLines=true;
    showDigits=true;
-   setRayView(index,chosen,chosen!=null);store();
+   setRayView(index,chosen,false);store();
  });
 }
 function positionVisible(odd){
@@ -984,7 +1030,7 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  function bounds(i){
    const dz=flatCubes?D[i]:0;
    const corners=[0,end*(B[i]+dz),end*(C[i]+dz),end*D[i]];
-   const half=(Math.abs(B[i])+Math.abs(C[i])+Math.abs(D[i]))/2+(showLines && !selectedView ? .8 : 0);
+   const half=(Math.abs(B[i])+Math.abs(C[i])+Math.abs(D[i]))/2+(showLines&&inspectRays ? .8 : 0);
    const lo=Math.min(...corners)-half,hi=Math.max(...corners)+half;
    return [(lo+hi)/2,hi-lo];
  }
@@ -1060,7 +1106,8 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  $('ray-zoom').hidden=!dense;
  if(!dense&&(showDigits||showLines)){
    ctx.setTransform(w/cw,0,0,h/ch,0,0);
-   const picked=CubeRays.draw(ctx,{...rayData(),screen,size,ox,oy,cw,ch,digits:showDigits,paths:showLines,pick:pendingPick,only:onlyRay});
+   const picked=CubeRays.draw(ctx,{...visibleRays(screen,size,ox,oy,cw,ch),screen,size,ox,oy,cw,ch,
+     digits:showDigits,paths:showLines,inspect:inspectRays,pick:pendingPick,only:onlyRay});
    ctx.setTransform(1,0,0,1,0,0);
    if(picked!=null){openRays(picked);return}
  }
@@ -1159,7 +1206,7 @@ function lookFrom(button,angle,elevation){
  spin=false;panX=panY=0;pendingPick=null;
  yaw=angle;tilt=elevation;
  if(inline){zoom=1;selectedView=button}
- if(growingFaces()){rayIndex=rayButtons().indexOf(button);onlyRay=null}
+ if(growingFaces()){rayIndex=rayButtons().indexOf(button);onlyRay=null;extraRay=null;inspectRays=false}
  sync();cameraChange();
 }
 function syncViews(){
@@ -1252,7 +1299,11 @@ function tick(now){
 }
 function advanceView(now){
  scheduled=false;
- if(spin){$('hint').hidden=true;yaw+=clamp(now-previous,0,60)*.00034;redraw=true}
+ if(spin){
+   $('hint').hidden=true;
+   spinAngle+=clamp(now-previous,0,60)*.00034;
+   alignRays(spinAngle,spinElevation,false);redraw=true;
+ }
  previous=now;
  const model=activeModel();
  const interval=1000/+$('speed').value;
@@ -1349,7 +1400,11 @@ for(const b of all('[data-layer]'))b.onclick=()=>{
  scene=null;sync();store();schedule();
 };
 $('direction').onclick=()=>{direction=(direction+1)%3;scene=null;sync();store();schedule()};
-$('spin').onclick=()=>{spin=!spin;selectedView=null;sync();cameraChange()};
+$('spin').onclick=()=>{
+ spin=!spin;selectedView=null;inspectRays=false;
+ spinAngle=yaw;spinElevation=tilt;
+ sync();cameraChange();
+};
 $('zero').onclick=()=>{zero=!zero;scene=null;sync();store();schedule()};
 $('loop').onclick=()=>{loop=!loop;sync();store()};
 $('reset').onclick=()=>{spin=false;resetCamera();sync();cameraChange()};
@@ -1395,7 +1450,7 @@ canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
  // Lock the gesture to the displayed projection at press time. A pinch
  // cancels both the single-pointer drag and the pending click.
- drag=touches.size===1?{rotate:figureContains(e.offsetX,e.offsetY),moved:false}:null;
+ drag=touches.size===1?{rotate:figureContains(e.offsetX,e.offsetY),moved:false,angle:yaw,elevation:tilt}:null;
  if(touches.size===2)dist=gap();
 };
 canvas.onpointermove=e=>{
@@ -1407,8 +1462,10 @@ canvas.onpointermove=e=>{
  else if(drag){
    drag.moved=true;
    if(drag.rotate){
-     if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null;if(growingFaces())syncRayControls()}
-     yaw-=dx*.009;tilt+=dy*.009;alignDigits();
+     if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null}
+     if(inspectRays){inspectRays=false;syncRayControls()}
+     drag.angle-=dx*.009;drag.elevation+=dy*.009;
+     alignRays(drag.angle,drag.elevation);
    }else{
      panX+=dx;panY+=dy;
    }
@@ -1451,6 +1508,8 @@ if(inline&&bridge.startRows){
    parts=bridge.checkerParts;checker=parts>1;$('parts').value=parts;
  }
  mode='sierpinski';resetCamera();setGrowth(true);
+ if(bridge.rayDots)showLines=true;
  if(bridge.frontRays){showDigits=true;setRayView(0,null,false)}
+ else if(bridge.rayDots)refreshRays();
 }
 })();

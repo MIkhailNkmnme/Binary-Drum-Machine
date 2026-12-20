@@ -282,8 +282,12 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 #zero-opacity-box output{min-width:4ch}
 #ray-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px}
 #ray-info{font:11px var(--mono);color:#ffda90}
-#ray-key{display:flex;justify-content:center;gap:3px 12px;flex-wrap:wrap;font:11px var(--mono);margin-top:2px}
-#ray-key span{white-space:nowrap}
+#ray-key,#dot-key{display:flex;justify-content:center;gap:3px 12px;flex-wrap:wrap;font:11px var(--mono);margin-top:2px}
+#ray-key span,#dot-key span{white-space:nowrap}
+#dot-key span::before{content:'';display:inline-block;width:8px;height:8px;background:currentColor;border-radius:50%;margin-right:4px}
+#dot-key span:first-child{color:#60aaff}
+#dot-key span:nth-child(2){color:#ffd447}
+#dot-key span:last-child{color:#40ffbe}
 #ray-key span:first-child{color:#96ffeb}
 #ray-key span:nth-child(2){color:#ff9be5}
 #ray-key span:last-child{color:#ffda80}
@@ -389,6 +393,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </div>
 </div>
 <div id="ray-info" hidden></div>
+<div id="dot-key" hidden><span>1 центр</span><span>2, 4, 6… центров</span><span>3, 5, 7… центров</span></div>
 <div id="ray-key" hidden><span>1 · только единицы</span><span>1 · вместе с нулями</span><span>0 · 2, 4, 6… единиц</span></div>
 <div id="ray-zoom" class="small" hidden>Увеличьте масштаб для лучей</div></div>
 <dl class="meta"><dt id="ones-label">Единицы</dt><dd id="tally">—</dd><dt id="zeros-label">Нули</dt><dd id="zeros">—</dd><dt id="peak-label">Макс. высота</dt><dd id="peak">—</dd></dl>
@@ -416,7 +421,8 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <div id="ray-actions" hidden>
 <button class="gz-hx" id="clear-zeros" title="Сделать нули полностью прозрачными или вернуть прежнюю прозрачность"><span>0 · 100%</span></button>
 <button class="gz-hx" id="ray-digits" title="Показать XOR на лучах через центры кубиков. Лучи без единиц остаются без цифры"><span>Чётность</span></button>
-<button class="gz-hx" id="ray-lines" title="Показать или скрыть пунктир и отметки центров"><span>Линии</span></button>
+<button class="gz-hx" id="ray-lines" title="Точки по числу центров на луче. Под углом видны пунктирные линии"><span>Линии</span></button>
+<button class="gz-hx" id="ray-vertices" aria-pressed="false" aria-label="Привязка к вершинам при ручном вращении" title="При вращении рукой притягивать вид также к совпадениям двух вершин кубиков. Точки и XOR остаются по центрам"><span>Вершины</span></button>
 <button class="gz-hx" id="ray-angle" title="Посмотреть на лучи под углом или вернуться к виду вдоль них"><span>Под углом</span></button>
 <button class="gz-hx" id="ray-table" title="Проходы через центры по всем граням и сторонам для этого кадра"><span>Таблица</span></button>
 <button class="gz-hx" id="ray-all" title="Вернуть все лучи выбранного направления" hidden><span>Все лучи</span></button>
@@ -440,7 +446,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </main>
 <dialog id="rays" aria-labelledby="ray-heading">
 <div class="ray-bar"><h2 id="ray-heading">Лучи через центры</h2><form method="dialog"><button class="gz-hx"><span>Закрыть</span></button></form></div>
-<p>Выберите вид в сводке. Биты и координаты записаны от ближнего центра к дальнему. XOR равен 1 при нечётном числе единиц. Скрытые кубики участвуют в расчёте.</p>
+<p>Биты идут от ближнего центра к дальнему. Цвет в столбце «Всего» показывает число центров на луче. Синий означает один, жёлтый — чётное число, бирюзовый — нечётное от трёх. XOR равен 1 при нечётном числе единиц. Скрытые кубики участвуют в расчёте.</p>
 <div id="ray-body">
 <div class="ray-scroll"><table><thead><tr><th>Вид</th><th>Лучи</th><th>XOR 0</th><th>XOR 1</th></tr></thead><tbody id="ray-summary"></tbody></table></div>
 <div id="ray-detail">
