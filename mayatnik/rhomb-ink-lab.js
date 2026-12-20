@@ -194,7 +194,7 @@
     if (levelsOnly && o.mode!=='levels') o.mode='off';
     const levelInks=new Map();
     let table, paintTable, current, exportJob, historyJob, rememberLevel;
-    let tableOpen=()=>false;
+    let tableOpen=()=>false, needsDepths=()=>false, refreshDepths;
     const grayShades=new Map();
     let five=false;
     const recent=new Map();
@@ -209,7 +209,7 @@
       current=null;
       if (grayShades.size) {grayShades.clear();levelInks.clear();}
     }
-    function countLevels(sources) {
+    function countLevels(sources,trackBits=false) {
       const bins=new Map();
       for (const source of sources) {
         if (!source?.ink) continue;
@@ -220,6 +220,8 @@
           let counts=bins.get(n);
           if (!counts) bins.set(n,counts=[0,0]);
           counts[val[i]]++;
+          // Four combinations of flip/incoming flags for each bit. Keep CSV counts unchanged.
+          if (trackBits) counts.flags|=1<<((val[i]<<2)|(source.inkInput?.[i]&3));
         }
       }
       return bins;
@@ -244,6 +246,39 @@
       }
       return shades;
     }
+    // The first depth after the last non-black result is the stable endpoint.
+    // A gap between occupied levels can make two intermediate depths look identical.
+    function depthLimit(bit,palette) {
+      if (!current) return 1;
+      const colors=bit ? o.colors : o.zeroColors;
+      const linked=bit && o.zeroPalette==='linked';
+      let mask=0;
+      for (let flags=0;flags<4;flags++) {
+        const fresh=!!(flags & (o.ageRule==='incoming'?2:1));
+        if (!hiddenByStep(fresh) && !(fresh ? o.fresh : o.old)) mask|=1<<flags;
+      }
+      const targets=new Map();
+      let highest=0;
+      for (const [n,counts] of current.bins) {
+        if (colors[n] || o.hiddenLevels.some(([lo,hi])=>lo<=n && n<=hi)) continue;
+        const direct=counts.flags & (mask<<(bit*4));
+        if (!direct && !(linked && (counts.flags & mask))) continue;
+        highest=Math.max(highest,n);
+        if (palette==='gray') targets.set(n,!!direct);
+      }
+      const bits=32-Math.clz32(highest);
+      if (palette==='bw') return Math.min(32,bits+1);
+      // At depth bits every target is already first in its group. Check lower
+      // depths against the same shades as the field, including linked zeros.
+      for (let d=bits-1;d>=1;d--) {
+        const shades=grayShades.get(d) ?? shadesAtDepth(d);
+        for (const [n,direct] of targets) {
+          const shade=shades.get(n);
+          if ((direct ? shade : zeroAt(n,shade))!=='#000000') return d+1;
+        }
+      }
+      return 1;
+    }
     function prepareGrays() {
       grayShades.clear();
       if (!current || !usesGrayGroups()) return;
@@ -255,13 +290,14 @@
     }
     function updateTable(sources,kind,number,revision) {
       const open=tableOpen();
-      if (o.mode!=='levels' || (!open && !usesGrayGroups())) return;
+      if (o.mode!=='levels' || (!open && !usesGrayGroups() && !needsDepths())) return;
       if (current && current.kind===kind && current.number===number && current.revision===revision) return;
       exportJob?.abort();
       if (current && (current.kind!==kind || current.number===number)) recent.clear();
-      current={kind,number,revision,bins:countLevels(sources)};
+      current={kind,number,revision,bins:countLevels(sources,!!refreshDepths)};
       prepareGrays();
       if (open) paintTable();
+      else refreshDepths?.();
     }
     function paletteColor(key,n) {
       const palette=palettes[key];
@@ -1037,16 +1073,22 @@
           levelInks.clear();
           saveColors();
         }
+        let depth=1, limit=1;
         toggle.onclick=()=>setParity(!o[enabledKey],o[depthKey]);
-        minus.onclick=()=>setParity(true,o[depthKey]-1);
-        plus.onclick=()=>setParity(true,o[depthKey]+1);
+        minus.onclick=()=>{if (depth>1) setParity(true,depth-1);};
+        plus.onclick=()=>{if (depth<limit) setParity(true,depth+1);};
         return ()=>{
-          const depth=o[depthKey], enabled=o[enabledKey];
+          const enabled=o[enabledKey];
           panel.hidden=levelsOnly || !['bw','gray'].includes(o[paletteKey]);
           if (panel.hidden) return 0;
+          // Never overwrite a saved depth just because playback crossed a sparse frame.
+          limit=depthLimit(bit,o[paletteKey]);
+          depth=Math.min(o[depthKey],limit);
           toggle.setAttribute('aria-pressed',String(enabled));
           minus.disabled=depth<=1;
-          plus.disabled=depth>=32;
+          plus.disabled=depth>=limit;
+          depthLabel.title='Максимальный разряд для '+name+' сейчас — '+limit;
+          plus.title=plus.disabled ? depthLabel.title : 'Увеличить разряд до '+(depth+1)+' из '+limit;
           const label='Разряд '+depth;
           if (depthLabel.textContent!==label) {
             depthLabel.textContent=label;
@@ -1058,6 +1100,11 @@
       }
       const syncZeroParity=bindParity(zeroParity,0,'zeroPalette','zeroNestedParity','zeroParityDepth');
       const syncOneParity=bindParity(oneParity,1,'levelPalette','nestedParity','parityDepth');
+      if (levelGroups) {
+        needsDepths=()=>!levelGroups.hidden && ((!zeros.hidden && !zeroParity.hidden) ||
+          (!presets.hidden && !oneParity.hidden));
+        refreshDepths=()=>{syncZeroParity();syncOneParity();};
+      }
       const ageControls=Array.from(tools.querySelectorAll('[data-fresh],[data-old]'),group=>{
         const age=group.dataset.old ? 'old' : 'fresh';
         const key=group.dataset[age], bit=group.textContent;
@@ -1473,6 +1520,7 @@
           function setOpen(open) {
             section.hidden=!open;
             header.sync({open,pinned:!!pins[bit]});
+            if (open && needsDepths()) change(true);
           }
           setOpen(!!pins[bit]);
           levelGroups.append(branch);
