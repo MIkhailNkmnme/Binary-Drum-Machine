@@ -17754,10 +17754,10 @@
         showShareStatus("Браузер не смог отобразить сетку Серпинского.");
         return;
       }
-      // For odd widths only, count one virtual column off the left edge.
-      // Mirror the two halves about the gap between their inner pixels.
-      const padLeft = width % 2;
-      const half = (width + padLeft) / 2;
+      // Reserve the leftmost pixel only on even screens. The remaining
+      // odd span has one tip and the same number of pixels on each side.
+      const stripe = width % 2 === 0 ? 1 : 0;
+      const axis = stripe + (width - stripe - 1) / 2;
       const band = ctx.createImageData(width, Math.min(128, height));
       const data = band.data;
       for (let top = 0; top < height; top += band.height) {
@@ -17765,10 +17765,9 @@
         const rows = Math.min(band.height, height - top);
         for (let j = 0; j < rows; j++) {
           const y = top + j;
-          for (let col = 0; col < width; col++) {
-            const u = col + padLeft;
-            const x = u < half ? half - 1 - u : u - half;
-            if ((x + y) & 1) continue;
+          const first = stripe + ((axis - stripe + y) & 1);
+          for (let col = first; col < width; col += 2) {
+            const x = Math.abs(col - axis);
             // Pascal modulo 2 inside the cone. Beyond each slope, swap x
             // and y so the reflected cone shares the same diagonal.
             const row = Math.max(x, y), k = Math.abs(y - x) / 2;
@@ -17781,6 +17780,10 @@
           }
         }
         ctx.putImageData(band, 0, top, 0, 0, width, rows);
+      }
+      if (stripe) {
+        ctx.fillStyle = "#ff00ff";
+        ctx.fillRect(0, 0, stripe, height);
       }
     }
     function resize() {
