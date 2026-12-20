@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 452" width="720" height="452" role="img" aria-labelledby="title desc">
+  <title id="title">Чёрное и белое на уровнях от 0 до 7</title>
+  <desc id="desc">Разряд 1 чередуется через одну клетку, разряд 2 через две, разряд 3 через четыре. Обычная палитра Ч/Б совпадает с XOR разрядов 1 и 2.</desc>
+  <defs>
+    <path id="cell" d="M0 -31 31 0 0 31 -31 0Z" stroke="#888" stroke-width="1.5"/>
+    <g id="pair"><use href="#cell" fill="black"/><use href="#cell" x="68" fill="white"/></g>
+    <g id="two"><use href="#cell"/><use href="#cell" x="68"/></g>
+    <g id="four"><use href="#two"/><use href="#two" x="136"/></g>
+    <g id="quarter"><use href="#two" fill="black"/><use href="#two" x="136" fill="white"/></g>
+    <g id="bw"><use href="#pair"/><use href="#pair" transform="translate(204 0) scale(-1 1)"/></g>
+  </defs>
+  <rect width="720" height="452" fill="#101010"/>
+  <g font-family="monospace" font-size="22" fill="#eee" text-anchor="middle">
+    <text x="74" y="52" fill="#bbb">Уровень</text>
+    <text y="52" x="172 240 308 376 444 512 580 648">01234567</text>
+    <text x="74" y="125">Разряд 1</text>
+    <text x="74" y="201">Разряд 2</text>
+    <text x="74" y="277">Разряд 3</text>
+    <path d="M24 326H696" stroke="#555"/>
+    <text x="74" y="377" font-weight="bold">Ч/Б</text>
+    <text x="74" y="404" font-size="18" fill="#bbb">р₁ ⊕ р₂</text>
+  </g>
+  <g transform="translate(172 117)">
+    <use href="#pair"/><use href="#pair" x="136"/><use href="#pair" x="272"/><use href="#pair" x="408"/>
+    <use href="#quarter" y="76"/><use href="#quarter" x="272" y="76"/>
+    <use href="#four" y="152" fill="black"/><use href="#four" x="272" y="152" fill="white"/>
+    <use href="#bw" y="266"/><use href="#bw" x="272" y="266"/>
+  </g>
+</svg>

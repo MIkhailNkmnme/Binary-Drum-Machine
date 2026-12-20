@@ -1,0 +1,76 @@
+:root {
+  color-scheme: dark;
+  --line: #414141;
+  --muted: #bcbcbc;
+  --mono: ui-monospace, 'DejaVu Sans Mono', monospace;
+  font: 17px/1.62 system-ui, sans-serif;
+  background: #101010;
+  color: #dedede;
+}
+* { box-sizing: border-box }
+body { margin: auto; max-width: 1140px; padding: 0 clamp(16px, 4vw, 48px) }
+header, nav, footer, .kicker, figcaption, caption, .note { font-size: .87rem; color: var(--muted) }
+header, nav { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.25rem; padding: 1.2rem 0; border-bottom: 1px solid var(--line) }
+header { justify-content: space-between }
+nav, footer { border-top: 1px solid var(--line) }
+footer { padding: 1rem 0 3rem }
+a { color: #eee; text-underline-offset: .22em; text-decoration-color: #818181 }
+a:hover, a:focus-visible { color: white; text-decoration-color: currentColor }
+h1, h2, h3, b, strong, dt, legend { color: #fff }
+h1, h2, h3 { line-height: 1.12; text-wrap: balance }
+h1 { font-size: clamp(2.3rem, 5.5vw, 4rem); letter-spacing: -.045em; margin: .35em 0 }
+h2 { font-size: clamp(1.65rem, 3.4vw, 2.15rem); margin: 0 0 .7em; letter-spacing: -.03em }
+h3 { font-size: 1.28rem; margin: 1.7em 0 .6em }
+.intro { display: grid; grid-template-columns: 1fr 1.1fr; gap: 3%; align-items: center; padding: 2.4rem 0 }
+figure { margin: 0 }
+img { display: block; width: 100%; height: auto }
+figcaption { margin-top: .65rem }
+.kicker, table, .branches p, .branches strong, .grays, .lab { font-family: var(--mono); font-variant-numeric: tabular-nums }
+.lead { font-size: 1.16rem; color: #fff; line-height: 1.48 }
+section { max-width: 790px; margin: auto; padding: 2.5rem 0 1.8rem }
+section + section { border-top: 1px solid var(--line) }
+ol { padding-left: 1.35rem }
+li, dd { margin: 0 0 .9rem }
+dt { font-weight: 650 }
+.example { margin-block: 1.6rem }
+table { border-collapse: collapse; width: 100%; font-size: .92rem }
+caption { text-align: left; padding-bottom: .6rem; font-family: system-ui, sans-serif }
+td, th { padding: .48rem .25rem; border: 1px solid #666; text-align: center }
+th { background: #222; font-weight: 500 }
+th:first-child { text-align: left; padding-inline-start: .75rem }
+td { background: #000; color: #fff }
+.white, .light, .grays span:nth-last-child(-n+2), .grays span:nth-child(n+4) { color: #000 }
+.white { background: #fff }
+.branches { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1.6rem 0; font-size: .9rem }
+.branches > div { padding: 1rem; background: #1c1c1c; border-top: 2px solid #eee }
+.branches h3 { margin-top: 0 }
+.branches > div > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem; padding: .35rem 0; border-top: 1px solid var(--line) }
+.lab { font-size: .87rem; padding: 1rem; background: #1b1b1b; margin: 1.4rem 0 }
+.lab h3, legend { font: 600 1rem system-ui, sans-serif }
+fieldset { border: none; border-bottom: 1px solid var(--line); padding: .75rem 0 1.2rem; min-width: 0; margin: 0 0 1rem }
+label, .step { display: inline-flex; align-items: center; gap: .55rem; margin: 0 .65rem .55rem 0; flex-wrap: wrap }
+select { border: 1px solid #888; background: #101010; color: white; padding: .42rem; font: inherit; cursor: pointer; min-height: 40px }
+.step { color: var(--muted) }
+.strip, .grays { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; color: white }
+#merged { grid-template-columns: repeat(16, minmax(0, 1fr)) }
+.strip span, .grays span { padding: .65rem 0; text-align: center; border: 1px solid #777 }
+.selected { outline: 2px solid currentColor; outline-offset: -5px }
+.grays { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 1fr; font-size: clamp(.73rem, 2vw, .9rem) }
+.inspect { display: flex; flex-wrap: wrap; align-items: baseline; margin-top: 1rem; gap: .4rem }
+output { overflow-wrap: anywhere }
+.note { padding-left: 1rem; border-left: 2px solid #aaa }
+@media (max-width: 820px) {
+  .intro { grid-template-columns: 1fr; gap: .65rem; padding: 1.25rem 0 }
+  .intro figure { max-width: 540px; margin: auto }
+  .branches { grid-template-columns: 1fr }
+  #merged { grid-template-columns: repeat(8, minmax(0, 1fr)) }
+}
+@media (max-width: 520px) {
+  :root { font-size: 16px }
+  .lab { margin-inline: -8px; padding: .65rem }
+  table { font-size: .78rem }
+  th:first-child { padding-inline-start: .25rem }
+  .grays { font-size: .68rem }
+  .strip span { font-size: .8rem }
+  .branches { font-size: .82rem }
+}
