@@ -13,7 +13,7 @@ function extract(name){
 }
 const lab=read('rhomb-ink-lab.js');
 // Match the palette array, not the selected palette name in colorSettings.
-const start=lab.indexOf('\n  const levelPalette=['),end=lab.indexOf('\n  function create()',start);
+const start=lab.indexOf('\n  const levelPalette=['),end=lab.indexOf('\n  function create(',start);
 if(start<0||end<0)throw Error('Не найдена палитра уровней');
 const paletteSource=lab.slice(start+1,end+1);
 const color=new Function(paletteSource+'\nreturn autoColor;')();

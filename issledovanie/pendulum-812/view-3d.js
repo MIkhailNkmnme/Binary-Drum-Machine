@@ -275,18 +275,24 @@ function tetraGrid(vertices,p,nx,ny){
  }
  return {points:[tip,L,R],normal,caption:plus(mul(tip,.76),mul(center,.24)),placeCell};
 }
-let faceMaps=[];
+let faceMaps=[],shell=[],figureContains=()=>false;
+const hitContext=document.createElement('canvas').getContext('2d');
 function geometry(){
- faceMaps=[];
- lines=[];
- const edge=(a,b)=>lines.push(...a,...b), ring=points=>points.forEach((p,i)=>edge(p,points[(i+1)%points.length]));
+ faceMaps=[];shell=[];lines=[];
+ const edge=(a,b)=>lines.push(...a,...b), ring=points=>{
+   shell.push(points);
+   points.forEach((p,i)=>edge(p,points[(i+1)%points.length]));
+ };
  const plain=flat(), {W,H:rows}=scene;
  const U=[1,0,0],V=[0,0,1],T=[0,1,0],B=[0,-1,0],eq=[[-1,0,0],V,U,[0,0,-1]];
  if(pattern()){buildPattern();return}
  scaleY=(plain ? .00085 : mode==='tetra' ? .00024 : .00058)*(live?812/Math.max(32,live.at,peak):source==='rows'?32:source==='swing'?812/Math.max(64,peak):812/Math.max(812,peak));
  if(inline&&!scene.ink)scaleY=(plain?2:mode==='tetra'?.5:1)/Math.max(W,rows);
  extent=plain?1.08:mode==='tips'?1.78:mode==='bi'?1.16:placement==='faces'?.70:.97;
- if(mode==='tetra')for(let i=0;i<4;i++)for(let j=0;j<i;j++)edge(vertices[i],vertices[j]);
+ if(mode==='tetra'){
+   if(placement==='vertices')shell.push(...triangleFaces.map(face=>face.points));
+   for(let i=0;i<4;i++)for(let j=0;j<i;j++)edge(vertices[i],vertices[j]);
+ }
  if(plain){
    axis=Math.max(W,rows);
    const step=2/axis,w=spanX=W/axis,h=spanY=rows/axis;
@@ -319,7 +325,10 @@ function geometry(){
      O=plus(center,[0,0,.355]);ux=[-.355,0,-.355];vy=[.355,0,-.355];
      lx=ux;ly=vy;hi=lo=T;corner=plus(plus(O,ux),vy);
      ring([O,plus(O,ux),plus(plus(O,ux),vy),plus(O,vy)]);
-   }else{edge(T,L);edge(L,D);edge(L,lower);if(tips)edge(D,lower)}
+   }else{
+     shell.push([T,L,D],[lower,L,D]);
+     edge(T,L);edge(L,D);edge(L,lower);if(tips)edge(D,lower);
+   }
    const offsets=[ux,vy,lx,ly].map(vec=>mul(vec,.49/side)),seamN=unit(sum);
    facets.push((u,v,i)=>{
      const x=u+.5+(side-nx)/2,y=v+.5+(side-ny)/2;
@@ -433,11 +442,19 @@ function gpu(){
    }
  }
  return {
+   contains(camera,x,y){
+     // The WebGL buffer is discarded after presentation. Sample a fresh
+     // projection only on presses outside the shell, where a bar can protrude.
+     this.draw(camera,true);
+     const pixel=new Uint8Array(4);
+     gl.readPixels(x,camera.h-1-y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+     return pixel[3]!==0;
+   },
    update(){
      gl.bindBuffer(gl.ARRAY_BUFFER,edges);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(lines),gl.DYNAMIC_DRAW);
      if(visible<=capacity)upload();
    },
-   draw(c){
+   draw(c,probe=false){
      const {w,h,k,r,u,z,offset,unit}=c;
      gl.viewport(0,0,w,h);
      gl.uniform3fv(uniform('rightAxis'),r);gl.uniform3fv(uniform('upAxis'),u);gl.uniform3fv(uniform('eye'),z);
@@ -464,7 +481,7 @@ function gpu(){
        });
        if(pick)describe(selected);
      }
-     if(pendingPick)pass(1);
+     if(!probe&&pendingPick)pass(1);
      pass(0);gl.uniform1i(uniform('wire'),1);gl.bindVertexArray(outline);gl.drawArrays(gl.LINES,0,lines.length/3);
    }
  };
@@ -549,7 +566,7 @@ function software(){
    ctx.stroke();
    if(pendingPick)describe(ids[pendingPick.y*w+pendingPick.x]);
  }
- return {update(){},draw};
+ return {update(){},draw,contains:({w},x,y)=>ids[y*w+x]>=0};
 }
 const renderer=gl?gpu():software(),nf=new Intl.NumberFormat('ru-RU');
 // A frame supplied by the parent is already final. Take a spatial XOR only,
@@ -936,22 +953,22 @@ function checkerPainter(ctx,screen,faces,palettes,size,dpr){
    tiles.set(cube.shade,tile);
    return tile;
  }
- return cube=>{
-   const {x,y}=cube,tile=tileFor(cube);
-   ctx.drawImage(tile,x-size,y-size,2*size,2*size);
-   if(!pendingPick)return;
-   const px=pendingPick.left-x,py=pendingPick.top-y;
+ function pick(cube,px,py){
    if(Math.abs(px)>size||Math.abs(py)>size)return;
-   const paint=tile.getContext('2d');
    for(let i=children.length-1;i>=0;i--){
      const {dx,dy,local,flip}=children[i],bit=cube.cell.bit^flip;
      if(!visible(bit,flip))continue;
      const u=N*(px-size*dx),v=N*(py-size*dy);
-     if(Math.abs(u)<=size&&Math.abs(v)<=size&&faces.some(f=>paint.isPointInPath(f.path,u,v))){
+     if(Math.abs(u)<=size&&Math.abs(v)<=size&&faces.some(f=>hitContext.isPointInPath(f.path,u,v))){
        return {...cube,local,bit};
      }
    }
- };
+ }
+ return {pick,release:()=>tiles.clear(),draw(cube){
+   const {x,y}=cube;
+   ctx.drawImage(tileFor(cube),x-size,y-size,2*size,2*size);
+   if(pendingPick)return pick(cube,pendingPick.left-x,pendingPick.top-y);
+ }};
 }
 function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  const surface=$('live-faces'),ctx=surface.getContext('2d');
@@ -1014,9 +1031,16 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  ctx.lineWidth=Math.min(2.5,size*.035);
  let hit=null;
  const paintBlock=checker?checkerPainter(ctx,screen,faces,palettes,size,w/cw):null;
+ // Only cube faces participate in a drag. Ray labels and lines may extend
+ // outside the object, and a click on them must still open the ray table.
+ figureContains=(left,top)=>cubes.some(cube=>{
+   const x=left-cube.x,y=top-cube.y;
+   if(Math.abs(x)>size||Math.abs(y)>size)return false;
+   return paintBlock?paintBlock.pick(cube,x,y):faces.some(f=>hitContext.isPointInPath(f.path,x,y));
+ });
  if(checker)ctx.setTransform(w/cw,0,0,h/ch,0,0);
  for(const cube of cubes){
-   if(paintBlock){hit=paintBlock(cube)??hit;continue}
+   if(paintBlock){hit=paintBlock.draw(cube)??hit;continue}
    const {x,y,shade}=cube;
    ctx.globalAlpha=1-(cube.cell.bit?cubeTransparency:zeroTransparency)/100;
    ctx.setTransform(w/cw,0,0,h/ch,x*w/cw,y*h/ch);
@@ -1028,6 +1052,8 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
        ctx.isPointInPath(path,pendingPick.left*w/cw,pendingPick.top*h/ch))hit=cube;
    }
  }
+ // Keep the hit geometry between frames, without holding the texture canvases.
+ paintBlock?.release();
  ctx.globalAlpha=1;
  ctx.setTransform(1,0,0,1,0,0);
  const dense=checker&&onlyRay==null&&(showDigits||showLines)&&size/parts<3;
@@ -1050,13 +1076,24 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
    tip.style.top=clamp(pendingPick.top-48,3,ch-tip.offsetHeight-3)+'px';
  }
 }
-function drawFaces({w,h,k,r,u,z,offset,shiftX},cw,ch){
+function drawFaces(camera,cw,ch){
+ const {w,h,k,r,u,z,offset,shiftX}=camera;
+ const project=p=>[(w/2+shiftX+dot(p,r)*k)*cw/w,(h/2-(dot(p,u)-offset)*k)*ch/h];
+ // Test each face independently so overlapping projections cannot cancel.
+ const paths=[...shell,...faceMaps.map(face=>face.points)].map(points=>{
+   const path=new Path2D();
+   for(const p of points)path.lineTo(...project(p));
+   path.closePath();
+   return path;
+ });
+ const columns=!pattern()&&visible>0;
+ figureContains=(x,y)=>paths.some(p=>hitContext.isPointInPath(p,x,y))||
+   (columns&&renderer.contains(camera,clamp(Math.floor(x*w/cw),0,w-1),clamp(Math.floor(y*h/ch),0,h-1)));
  const svg=$('facets');
  if(!faceMaps.length){svg.setAttribute('hidden','');return}
  svg.removeAttribute('hidden');
  // Share the canvas coordinate system, including while the viewport is resizing.
  svg.setAttribute('viewBox','0 0 '+cw+' '+ch);
- const project=p=>[(w/2+shiftX+dot(p,r)*k)*cw/w,(h/2-(dot(p,u)-offset)*k)*ch/h];
  if(pattern()){
    if(inline)drawLiveFaces(project,z,w,h,cw,ch);
    else drawPattern(project,z);
@@ -1351,32 +1388,49 @@ function scaleZoom(factor){
  const value=zoom*factor;
  if(Math.fround(value)>0&&Number.isFinite(Math.fround(value)))zoom=value;
 }
-const touches=new Map();let start=null,dist=0;
+const touches=new Map();let drag=null,dist=0;
 const gap=()=>{const [a,b]=Array.from(touches.values());return Math.hypot(a.x-b.x,a.y-b.y)};
 canvas.onpointerdown=e=>{
  if(e.button!==0)return;
  canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
- start=touches.size===1?[e.clientX,e.clientY]:null;
+ // Lock the gesture to the displayed projection at press time. A pinch
+ // cancels both the single-pointer drag and the pending click.
+ drag=touches.size===1?{rotate:figureContains(e.offsetX,e.offsetY),moved:false}:null;
  if(touches.size===2)dist=gap();
 };
 canvas.onpointermove=e=>{
  const p=touches.get(e.pointerId);if(!p)return;
- const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+ const dx=e.clientX-p.x,dy=e.clientY-p.y;
+ if(drag&&!drag.moved&&Math.hypot(dx,dy)<3)return;
+ p.x=e.clientX;p.y=e.clientY;
  if(touches.size===2){const d=gap();if(dist&&d)scaleZoom(d/dist);dist=d}
- else{if(start&&Math.hypot(p.x-start[0],p.y-start[1])<3)return;
-   if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null;if(growingFaces())syncRayControls()}
-   start=null;yaw-=dx*.009;tilt+=dy*.009;alignDigits()}
+ else if(drag){
+   drag.moved=true;
+   if(drag.rotate){
+     if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null;if(growingFaces())syncRayControls()}
+     yaw-=dx*.009;tilt+=dy*.009;alignDigits();
+   }else{
+     panX+=dx;panY+=dy;
+   }
+ }else return;
+ pendingPick=null;
  spin=false;pressed('spin',false);cameraChange();
 };
+function releasePointer(e){
+ if(!touches.delete(e.pointerId))return;
+ drag=null;
+ if(touches.size===2)dist=gap();
+}
 canvas.onpointerup=e=>{
- if(start&&touches.size===1&&scene&&activeModel().frame===target){
+ if(!touches.has(e.pointerId))return;
+ if(drag&&!drag.moved&&scene&&activeModel().frame===target){
    const left=clamp(e.offsetX,0,canvas.clientWidth-1),top=clamp(e.offsetY,0,canvas.clientHeight-1);
    pendingPick={left,top,x:Math.floor(left*canvas.width/canvas.clientWidth),y:Math.floor(top*canvas.height/canvas.clientHeight)};
    playing=spin=false;sync();cameraChange();
  }
- touches.delete(e.pointerId);start=null;
+ releasePointer(e);
 };
-canvas.onlostpointercapture=e=>{touches.delete(e.pointerId);start=null};
+canvas.onpointercancel=canvas.onlostpointercapture=releasePointer;
 canvas.addEventListener('wheel',e=>{e.preventDefault();scaleZoom(Math.exp(-e.deltaY*.0012));cameraChange()},{passive:false});
 new ResizeObserver(cameraChange).observe(canvas);
 window.addEventListener('pagehide',store);
