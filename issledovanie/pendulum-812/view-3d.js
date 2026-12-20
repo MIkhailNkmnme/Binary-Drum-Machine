@@ -49,6 +49,7 @@ let lastZeroTransparency=zeroTransparency===100?num(prefs.lastZeroTransparency,0
 let showDigits=prefs.rayDigits==='1',showLines=prefs.rayLines==='1';
 let rayIndex=0,onlyRay=null,rayCache=null;
 let checker=prefs.checker==='1',parts=Math.round(num(prefs.parts,4,2,16));
+let whole=prefs.wholeChecker==='1';
 let positions=['even','odd'].includes(prefs.positions)?prefs.positions:'all';
 const divisions=()=>checker?parts:1;
 let selectedView=null;
@@ -144,6 +145,11 @@ if(inline){
  $('ray-all').onclick=()=>{onlyRay=null;sync();cameraChange()};
  $('ray-table').onclick=()=>openRays(onlyRay);
  $('checker').onclick=()=>changeChecker(!checker);
+ $('whole-checker').onclick=()=>{
+   whole=!whole;
+   rayCache=null;scene=null;pendingPick=null;
+   sync();store();cameraChange();
+ };
  for(const button of all('#checker-positions button'))button.onclick=()=>{
    positions=button.dataset.positions;
    pendingPick=null;syncPositions();store();cameraChange();
@@ -205,6 +211,7 @@ function store(){
    v.lastZeroTransparency=lastZeroTransparency;
    v.rayDigits=showDigits?'1':'0';v.rayLines=showLines?'1':'0';
    v.checker=checker?'1':'0';v.parts=parts;v.positions=positions;
+   v.wholeChecker=whole?'1':'0';
    if(growth)v.zero=priorZero?'1':'0';
  }
  try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
@@ -580,7 +587,7 @@ function update(){
    }
    const part=target<=count?'Грани I–III · '+target+' / '+count:'Основание · '+(target-count)+' / '+(growth.rows.length-count);
    $('dims').textContent=part+' · Кадр '+target+' / '+growth.rows.length+
-     (checker?' · '+parts+'³ = '+parts**3:'');
+     (whole?' · Общая сетка':'')+(checker?' · '+parts+'³ = '+parts**3:'');
    $('live-faces').hidden=false;
    $('hint').hidden=true;redraw=true;
    return;
@@ -775,7 +782,7 @@ function changeChecker(value){
  scene=null;pendingPick=null;sync();store();cameraChange();
 }
 function syncPositions(){
- $('checker-positions').hidden=!checker;
+ $('checker-positions').hidden=!checker&&!whole;
  for(const button of all('#checker-positions button')){
    button.setAttribute('aria-pressed',String(button.dataset.positions===positions));
  }
@@ -784,7 +791,7 @@ function rayData(){
  const anchor=checker&&onlyRay!=null&&rayCache?.index===rayIndex&&rayCache.data.frame!==target
    ?rayCache.rays.at(onlyRay)?.points[0].q:null;
  if(!rayCache||rayCache.growth!==growth||rayCache.data.frame!==target||rayCache.data.flat!==flatCubes){
-   rayCache={growth,data:CubeRays.snapshot(growth,target,flatCubes,divisions())};
+   rayCache={growth,data:CubeRays.snapshot(growth,target,flatCubes,divisions(),whole)};
  }
  if(rayCache.index!==rayIndex){
    rayCache.rays=CubeRays.lines(rayCache.data,rayIndex);
@@ -800,8 +807,10 @@ function syncRayControls(){
  $('opacity').setAttribute('aria-label',active?'Прозрачность единиц в процентах':'Прозрачность четырёх граней в процентах');
  $('opacity-box').title=active?'Прозрачность единиц в процентах':'';
  $('ray-zoom').hidden=true;
+ $('ray-key').hidden=!active||!showDigits;
  if(!active){$('ray-info').hidden=true;return}
  pressed('checker',checker);
+ pressed('whole-checker',whole);
  syncPositions();
  $('zero-opacity').value=zeroTransparency;
  $('zero-opacity-value').value=zeroTransparency+'%';
@@ -823,7 +832,21 @@ function changeZeros(value){
 }
 function refreshRays(){
  if(!showDigits&&!showLines)onlyRay=null;
+ alignDigits();
  syncRayControls();store();cameraChange();
+}
+// A hand rotation may point almost exactly along a different lattice axis.
+// Use its exact integer rays for digits. Keep the camera and pinned lines free.
+function alignDigits(){
+ if(!growingFaces()||!showDigits||showLines||selectedView||onlyRay!=null)return;
+ const eye=[Math.sin(yaw)*Math.cos(tilt),Math.sin(tilt),Math.cos(yaw)*Math.cos(tilt)];
+ const local=(flatCubes?horizontalAxes:cornerAxes).map(axis=>dot(axis,eye));
+ let score=Math.cos(Math.PI/36),next=rayIndex;
+ for(const [i,{dir}] of CubeRays.views(flatCubes).entries()){
+   const alignment=dot(dir,local)/Math.hypot(...dir);
+   if(alignment>score){score=alignment;next=i}
+ }
+ if(next!==rayIndex){rayIndex=next;syncRayControls()}
 }
 function setRayView(index,id,oblique){
  rayButtons()[index].click();
@@ -844,15 +867,14 @@ function openRays(id){
    setRayView(index,chosen,chosen!=null);store();
  });
 }
-// Every parent has the same unit volume. Project its visible centres
+function positionVisible(odd){
+ return positions==='all'||odd===Number(positions==='odd');
+}
+// Every parent has the same unit volume. Project its small centres
 // once per frame, then reuse the depth-composited block for equal colours.
 function checkerPainter(ctx,screen,faces,palettes,size,dpr){
  const N=parts,children=[],tiles=new Map();
  for(let x=0;x<N;x++)for(let y=0;y<N;y++)for(let z=0;z<N;z++){
-   // Match the one-based [x y z] shown in the table. Filtering here
-   // affects both painting and picking, leaving the full ray data intact.
-   const odd=(x+y+z+3)&1;
-   if(positions!=='all'&&odd!==Number(positions==='odd'))continue;
    const local=[x,y,z],mid=local.map(v=>(v+.5)/N-.5);
    const project=i=>screen.reduce((sum,axis,m)=>sum+mid[m]*axis[i],0);
    children.push({local,flip:(x+y+z)&1,dx:project(0),dy:project(1),depth:project(2)});
@@ -860,6 +882,11 @@ function checkerPainter(ctx,screen,faces,palettes,size,dpr){
  children.sort((a,b)=>a.depth-b.depth);
  const res=clamp(Math.ceil(size*dpr),Math.max(36,5*N),1024);
  const alpha=[zero?1-zeroTransparency/100:0,1-cubeTransparency/100];
+ // Global parity includes the offset of the parent. For a local checker
+ // [1 1 1] is always odd, even when the parent bit itself is zero.
+ function visible(bit,flip){
+   return alpha[bit]&&positionVisible(whole?bit:1^flip);
+ }
  function tileFor(cube){
    if(tiles.has(cube.shade))return tiles.get(cube.shade);
    const tile=document.createElement('canvas');tile.width=tile.height=2*res;
@@ -868,7 +895,7 @@ function checkerPainter(ctx,screen,faces,palettes,size,dpr){
    paint.lineWidth=Math.min(2.5*N,size*.031);
    for(const {dx,dy,flip} of children){
      const bit=cube.cell.bit^flip;
-     if(!alpha[bit])continue;
+     if(!visible(bit,flip))continue;
      const shade=bit?(cube.row===0?0:cube.shade>=3?3:1):2;
      paint.globalAlpha=alpha[bit];
      paint.setTransform(scale,0,0,scale,res*(1+dx),res*(1+dy));
@@ -890,7 +917,7 @@ function checkerPainter(ctx,screen,faces,palettes,size,dpr){
    const paint=tile.getContext('2d');
    for(let i=children.length-1;i>=0;i--){
      const {dx,dy,local,flip}=children[i],bit=cube.cell.bit^flip;
-     if(!alpha[bit])continue;
+     if(!visible(bit,flip))continue;
      const u=N*(px-size*dx),v=N*(py-size*dy);
      if(Math.abs(u)<=size&&Math.abs(v)<=size&&faces.some(f=>paint.isPointInPath(f.path,u,v))){
        return {...cube,local,bit};
@@ -942,7 +969,9 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
    ['#afc0cf','#778ba0','#52677e']  // new zero
  ];
  const cubes=[];
- for(let row=0;row<target;row++)for(const cell of growth.rows[row]){
+ for(let row=0;row<target;row++)for(const original of growth.rows[row]){
+   const cell=whole?CubeRays.wholeCell(original,flatCubes,divisions()):original;
+   if(whole&&!checker&&!positionVisible(cell.bit))continue;
    if(!checker&&(cell.bit?cubeTransparency===100:!zero||zeroTransparency===100))continue;
    const [,b,c,d]=cell.weights,k=flatCubes?b+c+d:d;
    const x=ox+size*(B[0]*b+C[0]*c+D[0]*k),y=oy+size*(B[1]*b+C[1]*c+D[1]*k);
@@ -983,8 +1012,10 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  }
  if(pendingPick&&hit){
    const tip=$('hint');
+   const [,b,c,d]=hit.cell.weights;
+   const xyz=whole?[b,c,flatCubes?b+c+d:d].map((v,i)=>v*divisions()+(hit.local?.[i]??0)):hit.local;
    tip.textContent='A B C D · '+hit.cell.weights.join(' ')+
-     (hit.local?'\n[x y z] · '+hit.local.map(v=>v+1).join(' '):'')+
+     (xyz?'\n[x y z] · '+xyz.map(v=>v+1).join(' '):'')+
      '\nБит '+(hit.bit??hit.cell.bit)+' · Кадр '+(hit.row+1);
    tip.hidden=false;
    tip.style.left=clamp(pendingPick.left+10,3,cw-tip.offsetWidth-3)+'px';
@@ -1306,7 +1337,7 @@ canvas.onpointermove=e=>{
  if(touches.size===2){const d=gap();if(dist&&d)scaleZoom(d/dist);dist=d}
  else{if(start&&Math.hypot(p.x-start[0],p.y-start[1])<3)return;
    if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null;if(growingFaces())syncRayControls()}
-   start=null;yaw-=dx*.009;tilt+=dy*.009}
+   start=null;yaw-=dx*.009;tilt+=dy*.009;alignDigits()}
  spin=false;pressed('spin',false);cameraChange();
 };
 canvas.onpointerup=e=>{
@@ -1330,6 +1361,10 @@ if(inline)bridge.ready(()=>{
 });
 else if(bridge)bridge.ready();
 if(inline&&bridge.startRows){
+ if(bridge.wholeChecker==='1'||bridge.wholeChecker==='0'){
+   whole=bridge.wholeChecker==='1';
+   if(bridge.checkerParts===1)checker=false;
+ }
  if(Number.isInteger(bridge.checkerParts)&&bridge.checkerParts>=2&&bridge.checkerParts<=16){
    checker=true;parts=bridge.checkerParts;$('parts').value=parts;
  }

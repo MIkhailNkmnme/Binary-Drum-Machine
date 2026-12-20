@@ -12,13 +12,20 @@ const CubeRays=(()=>{
    const labels=[...angles[+flat].map(deg=>deg+'°'),'Сверху','Снизу','I','II','III','IV'];
    return vectors.map((dir,i)=>({dir,label:labels[i]}));
  }
- function snapshot(growth,frame,flat,parts=1){
+ // Anchor the common checker at the seed. This is the bit of the
+ // first small cell in the block, before adding its local x+y+z.
+ function wholeCell(cell,flat,parts){
+   const [,b,c,d]=cell.weights,k=flat?b+c+d:d;
+   const bit=1^(((b+c+k)*parts)&1);
+   return bit===cell.bit?cell:{weights:cell.weights,bit};
+ }
+ function snapshot(growth,frame,flat,parts=1,whole=false){
    const points=[];
    for(let at=0;at<frame;at++)for(const cell of growth.rows[at]){
      const [,b,c,d]=cell.weights;
-     points.push({cell,at:at+1,q:[b,c,flat?b+c+d:d]});
+     points.push({cell:whole?wholeCell(cell,flat,parts):cell,at:at+1,q:[b,c,flat?b+c+d:d]});
    }
-   return {points,frame,flat,parts,views:views(flat),stride:6*growth.n+9};
+   return {points,frame,flat,parts,whole,views:views(flat),stride:6*growth.n+9};
  }
  // A small centre has integer coordinates P=N*q+s, up to a common
  // translation. Project P exactly as N*H(q)+H(s). Split H(s) into a
@@ -187,7 +194,19 @@ const CubeRays=(()=>{
    ctx.save();
    ctx.font='bold '+font+'px monospace';
    ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
-   const labels=[];
+   const labels=[],slots=new Map();
+   // If the camera is turned away from the ray axis, distinct rays can
+   // project to the same place. Keep them distinct and offset the labels.
+   const pitch=font*1.02,width=font*.8,cols=Math.ceil(cw/width)+8;
+   function place(x,y){
+     const i=Math.floor(x/width),j=Math.floor(y/pitch);
+     for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+       const other=slots.get(a+b*cols);
+       if(other&&Math.abs(x-other.x)<width&&Math.abs(y-other.y)<pitch)return false;
+     }
+     slots.set(i+j*cols,{x,y});
+     return true;
+   }
    function segment(a,b,c,d){
      ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke();
    }
@@ -197,7 +216,8 @@ const CubeRays=(()=>{
      if(!ray)continue;
      const {points,parity}=ray,near=points[0].q,far=points[points.length-1].q;
      const x=ox+project(near,0),y=oy+project(near,1);
-     const paint=parity?'#96ffeb':'#ffda80';
+     const paint=!ray.ones?'#96adbf':!parity?'#ffda80':
+       ray.ones===points.length?'#96ffeb':'#ff9be5';
      if(paths&&!straight){
        const fx=ox+project(far,0),fy=oy+project(far,1);
        const margin=outside*norm*size+font;
@@ -233,9 +253,22 @@ const CubeRays=(()=>{
        ctx.strokeStyle=paint;ctx.lineWidth=Math.min(1.5,font*.065);
        ctx.setLineDash([font*.21,font*.15]);ctx.stroke();ctx.setLineDash([]);
      }
-     if(digits)labels.push({u,v,parity,paint});
-     if(pick){
-       const dist=Math.hypot(u-pick.left,v-pick.top);
+     let lx=u,ly=v;
+     const label=digits&&ray.ones>0;
+     if(label&&!straight&&!place(u,v)){
+       const step=font*.9;
+       let placed=false;
+       for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
+         const px=u+a*step,py=v+b*pitch;
+         if(px<font/2||py<font/2||px>cw-font/2||py>ch-font/2||!place(px,py))continue;
+         lx=px;ly=py;placed=true;break;
+       }
+       if(!placed)continue;
+       ctx.strokeStyle=paint;ctx.lineWidth=1;segment(u,v,lx,ly);
+     }
+     if(label)labels.push({u:lx,v:ly,parity,paint});
+     if(pick&&(label||paths)){
+       const dist=Math.hypot(lx-pick.left,ly-pick.top);
        if(dist<best&&dist<Math.max(5,font*.65)){hit=ray.id;best=dist}
      }
    }
@@ -275,8 +308,10 @@ const CubeRays=(()=>{
        cell(tr,ray.points.map(p=>p.cell.bit).join(''));
        cell(tr,ray.points.length);cell(tr,ray.ones);
        cell(tr,ray.parity,ray.parity?'odd':'even');
-       cell(tr,ray.points.map(p=>p.at+' · '+p.cell.weights.join(' ')+
-         (p.s?' ['+p.s.map(x=>x+1).join(' ')+']':'')).join(' → '));
+       cell(tr,ray.points.map(p=>{
+         const xyz=data.whole?p.q:p.s;
+         return p.at+' · '+p.cell.weights.join(' ')+(xyz?' ['+xyz.map(x=>x+1).join(' ')+']':'');
+       }).join(' → '));
      }
      $('ray-scroll').scrollTop=0;
      body.querySelector('.chosen')?.scrollIntoView({block:'center'});
@@ -291,7 +326,8 @@ const CubeRays=(()=>{
      render(Math.floor((focus??0)/pageSize)+1);
    }
    $('ray-heading').textContent='Лучи · кадр '+data.frame+' · '+(data.flat?'грань вниз':'угол вниз')+
-     (data.parts>1?' · '+data.parts+'³ · [x y z]':'');
+     (data.parts>1?' · '+data.parts+'³':'')+
+     (data.whole?' · Вся фигура [x y z]':data.parts>1?' · [x y z]':'');
    $('ray-summary').replaceChildren();
    data.views.forEach(({label},i)=>{
      const tr=$('ray-summary').insertRow(),{total,even,odd}=lines(data,i,true);
@@ -310,5 +346,5 @@ const CubeRays=(()=>{
    dialog.showModal();choose(initial,focus);
    $('ray-summary').rows[initial].scrollIntoView({block:'nearest'});
  }
- return {angles,views,snapshot,lines,draw,openTable};
+ return {angles,views,wholeCell,snapshot,lines,draw,openTable};
 })();

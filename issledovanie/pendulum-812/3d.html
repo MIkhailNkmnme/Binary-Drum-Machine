@@ -521,6 +521,11 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 #zero-opacity-box output{min-width:4ch}
 #ray-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px}
 #ray-info{font:11px var(--mono);color:#ffda90}
+#ray-key{display:flex;justify-content:center;gap:3px 12px;flex-wrap:wrap;font:11px var(--mono);margin-top:2px}
+#ray-key span{white-space:nowrap}
+#ray-key span:first-child{color:#96ffeb}
+#ray-key span:nth-child(2){color:#ff9be5}
+#ray-key span:last-child{color:#ffda80}
 #rays{width:min(1040px,97vw);max-height:94dvh;padding:12px;overflow:auto;overscroll-behavior:contain}
 #rays[open]{display:flex;flex-direction:column;gap:8px}
 #rays .ray-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -606,14 +611,17 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" id="seed" title="Вернуть один начальный бит и первый кадр"><span>↤ 1</span></button>
 <button class="gz-hx" id="flat-cubes" aria-pressed="false" title="Развернуть кубики гранью параллельно основанию. Нажмите ещё раз, чтобы вернуть угол вниз"><span>Грань вниз</span></button>
 <button class="gz-hx" id="checker" aria-pressed="false" title="Разделить каждый куб на объёмную шахматку. Повторное нажатие возвращает целые кубы"><span>Шахматка</span></button>
-<div id="checker-positions" role="group" aria-label="Видимые позиции шахматки по сумме координат внутри куба" hidden>
+<button class="gz-hx" id="whole-checker" aria-pressed="false" title="Единая шахматка всей фигуры. Без деления чередуются целые кубы, с делением — маленькие кубики через границы больших"><span>Вся фигура</span></button>
+<div id="checker-positions" role="group" aria-label="Видимые позиции шахматки по сумме координат" hidden>
 <button class="gz-hx" data-positions="all" title="Показать все позиции шахматки"><span>Все</span></button>
 <button class="gz-hx" data-positions="even" title="Показать только позиции с чётной суммой x + y + z. Координаты начинаются с 1"><span>Чёт</span></button>
 <button class="gz-hx" data-positions="odd" title="Показать только позиции с нечётной суммой x + y + z. Координаты начинаются с 1"><span>Нечёт</span></button>
 </div>
 <label title="Количество маленьких кубиков на каждом ребре от 2 до 16">Ребро <input id="parts" type="number" min="2" max="16" step="1" value="4"></label>
 </div>
-<div id="ray-info" hidden></div><div id="ray-zoom" class="small" hidden>Увеличьте масштаб для лучей</div></div>
+<div id="ray-info" hidden></div>
+<div id="ray-key" hidden><span>1 · только единицы</span><span>1 · вместе с нулями</span><span>0 · 2, 4, 6… единиц</span></div>
+<div id="ray-zoom" class="small" hidden>Увеличьте масштаб для лучей</div></div>
 <dl class="meta"><dt id="ones-label">Единицы</dt><dd id="tally">—</dd><dt id="zeros-label">Нули</dt><dd id="zeros">—</dd><dt id="peak-label">Макс. высота</dt><dd id="peak">—</dd></dl>
 <div class="group" id="pan" role="group" aria-label="Сдвинуть весь вид в плоскости экрана">
 <button class="gz-hx" data-pan="-1,0" title="Сдвинуть вид влево · Shift + ←"><span>←</span></button>
@@ -638,7 +646,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <label id="zero-opacity-box" hidden title="Прозрачность нулевых кубиков в процентах">0 <input id="zero-opacity" type="range" min="0" max="100" aria-label="Прозрачность нулевых кубиков в процентах"><output for="zero-opacity" id="zero-opacity-value"></output></label>
 <div id="ray-actions" hidden>
 <button class="gz-hx" id="clear-zeros" title="Сделать нули полностью прозрачными или вернуть прежнюю прозрачность"><span>0 · 100%</span></button>
-<button class="gz-hx" id="ray-digits" title="Показать XOR всех битов на каждом луче через центры кубиков"><span>Чётность</span></button>
+<button class="gz-hx" id="ray-digits" title="Показать XOR на лучах через центры кубиков. Лучи без единиц остаются без цифры"><span>Чётность</span></button>
 <button class="gz-hx" id="ray-lines" title="Показать или скрыть пунктир и отметки центров"><span>Линии</span></button>
 <button class="gz-hx" id="ray-angle" title="Посмотреть на лучи под углом или вернуться к виду вдоль них"><span>Под углом</span></button>
 <button class="gz-hx" id="ray-table" title="Проходы через центры по всем граням и сторонам для этого кадра"><span>Таблица</span></button>
@@ -1491,13 +1499,20 @@ const CubeRays=(()=>{
    const labels=[...angles[+flat].map(deg=>deg+'°'),'Сверху','Снизу','I','II','III','IV'];
    return vectors.map((dir,i)=>({dir,label:labels[i]}));
  }
- function snapshot(growth,frame,flat,parts=1){
+ // Anchor the common checker at the seed. This is the bit of the
+ // first small cell in the block, before adding its local x+y+z.
+ function wholeCell(cell,flat,parts){
+   const [,b,c,d]=cell.weights,k=flat?b+c+d:d;
+   const bit=1^(((b+c+k)*parts)&1);
+   return bit===cell.bit?cell:{weights:cell.weights,bit};
+ }
+ function snapshot(growth,frame,flat,parts=1,whole=false){
    const points=[];
    for(let at=0;at<frame;at++)for(const cell of growth.rows[at]){
      const [,b,c,d]=cell.weights;
-     points.push({cell,at:at+1,q:[b,c,flat?b+c+d:d]});
+     points.push({cell:whole?wholeCell(cell,flat,parts):cell,at:at+1,q:[b,c,flat?b+c+d:d]});
    }
-   return {points,frame,flat,parts,views:views(flat),stride:6*growth.n+9};
+   return {points,frame,flat,parts,whole,views:views(flat),stride:6*growth.n+9};
  }
  // A small centre has integer coordinates P=N*q+s, up to a common
  // translation. Project P exactly as N*H(q)+H(s). Split H(s) into a
@@ -1666,7 +1681,19 @@ const CubeRays=(()=>{
    ctx.save();
    ctx.font='bold '+font+'px monospace';
    ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
-   const labels=[];
+   const labels=[],slots=new Map();
+   // If the camera is turned away from the ray axis, distinct rays can
+   // project to the same place. Keep them distinct and offset the labels.
+   const pitch=font*1.02,width=font*.8,cols=Math.ceil(cw/width)+8;
+   function place(x,y){
+     const i=Math.floor(x/width),j=Math.floor(y/pitch);
+     for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+       const other=slots.get(a+b*cols);
+       if(other&&Math.abs(x-other.x)<width&&Math.abs(y-other.y)<pitch)return false;
+     }
+     slots.set(i+j*cols,{x,y});
+     return true;
+   }
    function segment(a,b,c,d){
      ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke();
    }
@@ -1676,7 +1703,8 @@ const CubeRays=(()=>{
      if(!ray)continue;
      const {points,parity}=ray,near=points[0].q,far=points[points.length-1].q;
      const x=ox+project(near,0),y=oy+project(near,1);
-     const paint=parity?'#96ffeb':'#ffda80';
+     const paint=!ray.ones?'#96adbf':!parity?'#ffda80':
+       ray.ones===points.length?'#96ffeb':'#ff9be5';
      if(paths&&!straight){
        const fx=ox+project(far,0),fy=oy+project(far,1);
        const margin=outside*norm*size+font;
@@ -1712,9 +1740,22 @@ const CubeRays=(()=>{
        ctx.strokeStyle=paint;ctx.lineWidth=Math.min(1.5,font*.065);
        ctx.setLineDash([font*.21,font*.15]);ctx.stroke();ctx.setLineDash([]);
      }
-     if(digits)labels.push({u,v,parity,paint});
-     if(pick){
-       const dist=Math.hypot(u-pick.left,v-pick.top);
+     let lx=u,ly=v;
+     const label=digits&&ray.ones>0;
+     if(label&&!straight&&!place(u,v)){
+       const step=font*.9;
+       let placed=false;
+       for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
+         const px=u+a*step,py=v+b*pitch;
+         if(px<font/2||py<font/2||px>cw-font/2||py>ch-font/2||!place(px,py))continue;
+         lx=px;ly=py;placed=true;break;
+       }
+       if(!placed)continue;
+       ctx.strokeStyle=paint;ctx.lineWidth=1;segment(u,v,lx,ly);
+     }
+     if(label)labels.push({u:lx,v:ly,parity,paint});
+     if(pick&&(label||paths)){
+       const dist=Math.hypot(lx-pick.left,ly-pick.top);
        if(dist<best&&dist<Math.max(5,font*.65)){hit=ray.id;best=dist}
      }
    }
@@ -1754,8 +1795,10 @@ const CubeRays=(()=>{
        cell(tr,ray.points.map(p=>p.cell.bit).join(''));
        cell(tr,ray.points.length);cell(tr,ray.ones);
        cell(tr,ray.parity,ray.parity?'odd':'even');
-       cell(tr,ray.points.map(p=>p.at+' · '+p.cell.weights.join(' ')+
-         (p.s?' ['+p.s.map(x=>x+1).join(' ')+']':'')).join(' → '));
+       cell(tr,ray.points.map(p=>{
+         const xyz=data.whole?p.q:p.s;
+         return p.at+' · '+p.cell.weights.join(' ')+(xyz?' ['+xyz.map(x=>x+1).join(' ')+']':'');
+       }).join(' → '));
      }
      $('ray-scroll').scrollTop=0;
      body.querySelector('.chosen')?.scrollIntoView({block:'center'});
@@ -1770,7 +1813,8 @@ const CubeRays=(()=>{
      render(Math.floor((focus??0)/pageSize)+1);
    }
    $('ray-heading').textContent='Лучи · кадр '+data.frame+' · '+(data.flat?'грань вниз':'угол вниз')+
-     (data.parts>1?' · '+data.parts+'³ · [x y z]':'');
+     (data.parts>1?' · '+data.parts+'³':'')+
+     (data.whole?' · Вся фигура [x y z]':data.parts>1?' · [x y z]':'');
    $('ray-summary').replaceChildren();
    data.views.forEach(({label},i)=>{
      const tr=$('ray-summary').insertRow(),{total,even,odd}=lines(data,i,true);
@@ -1789,7 +1833,7 @@ const CubeRays=(()=>{
    dialog.showModal();choose(initial,focus);
    $('ray-summary').rows[initial].scrollIntoView({block:'nearest'});
  }
- return {angles,views,snapshot,lines,draw,openTable};
+ return {angles,views,wholeCell,snapshot,lines,draw,openTable};
 })();
 
 ;
@@ -1844,6 +1888,7 @@ let lastZeroTransparency=zeroTransparency===100?num(prefs.lastZeroTransparency,0
 let showDigits=prefs.rayDigits==='1',showLines=prefs.rayLines==='1';
 let rayIndex=0,onlyRay=null,rayCache=null;
 let checker=prefs.checker==='1',parts=Math.round(num(prefs.parts,4,2,16));
+let whole=prefs.wholeChecker==='1';
 let positions=['even','odd'].includes(prefs.positions)?prefs.positions:'all';
 const divisions=()=>checker?parts:1;
 let selectedView=null;
@@ -1939,6 +1984,11 @@ if(inline){
  $('ray-all').onclick=()=>{onlyRay=null;sync();cameraChange()};
  $('ray-table').onclick=()=>openRays(onlyRay);
  $('checker').onclick=()=>changeChecker(!checker);
+ $('whole-checker').onclick=()=>{
+   whole=!whole;
+   rayCache=null;scene=null;pendingPick=null;
+   sync();store();cameraChange();
+ };
  for(const button of all('#checker-positions button'))button.onclick=()=>{
    positions=button.dataset.positions;
    pendingPick=null;syncPositions();store();cameraChange();
@@ -2000,6 +2050,7 @@ function store(){
    v.lastZeroTransparency=lastZeroTransparency;
    v.rayDigits=showDigits?'1':'0';v.rayLines=showLines?'1':'0';
    v.checker=checker?'1':'0';v.parts=parts;v.positions=positions;
+   v.wholeChecker=whole?'1':'0';
    if(growth)v.zero=priorZero?'1':'0';
  }
  try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
@@ -2375,7 +2426,7 @@ function update(){
    }
    const part=target<=count?'Грани I–III · '+target+' / '+count:'Основание · '+(target-count)+' / '+(growth.rows.length-count);
    $('dims').textContent=part+' · Кадр '+target+' / '+growth.rows.length+
-     (checker?' · '+parts+'³ = '+parts**3:'');
+     (whole?' · Общая сетка':'')+(checker?' · '+parts+'³ = '+parts**3:'');
    $('live-faces').hidden=false;
    $('hint').hidden=true;redraw=true;
    return;
@@ -2570,7 +2621,7 @@ function changeChecker(value){
  scene=null;pendingPick=null;sync();store();cameraChange();
 }
 function syncPositions(){
- $('checker-positions').hidden=!checker;
+ $('checker-positions').hidden=!checker&&!whole;
  for(const button of all('#checker-positions button')){
    button.setAttribute('aria-pressed',String(button.dataset.positions===positions));
  }
@@ -2579,7 +2630,7 @@ function rayData(){
  const anchor=checker&&onlyRay!=null&&rayCache?.index===rayIndex&&rayCache.data.frame!==target
    ?rayCache.rays.at(onlyRay)?.points[0].q:null;
  if(!rayCache||rayCache.growth!==growth||rayCache.data.frame!==target||rayCache.data.flat!==flatCubes){
-   rayCache={growth,data:CubeRays.snapshot(growth,target,flatCubes,divisions())};
+   rayCache={growth,data:CubeRays.snapshot(growth,target,flatCubes,divisions(),whole)};
  }
  if(rayCache.index!==rayIndex){
    rayCache.rays=CubeRays.lines(rayCache.data,rayIndex);
@@ -2595,8 +2646,10 @@ function syncRayControls(){
  $('opacity').setAttribute('aria-label',active?'Прозрачность единиц в процентах':'Прозрачность четырёх граней в процентах');
  $('opacity-box').title=active?'Прозрачность единиц в процентах':'';
  $('ray-zoom').hidden=true;
+ $('ray-key').hidden=!active||!showDigits;
  if(!active){$('ray-info').hidden=true;return}
  pressed('checker',checker);
+ pressed('whole-checker',whole);
  syncPositions();
  $('zero-opacity').value=zeroTransparency;
  $('zero-opacity-value').value=zeroTransparency+'%';
@@ -2618,7 +2671,21 @@ function changeZeros(value){
 }
 function refreshRays(){
  if(!showDigits&&!showLines)onlyRay=null;
+ alignDigits();
  syncRayControls();store();cameraChange();
+}
+// A hand rotation may point almost exactly along a different lattice axis.
+// Use its exact integer rays for digits. Keep the camera and pinned lines free.
+function alignDigits(){
+ if(!growingFaces()||!showDigits||showLines||selectedView||onlyRay!=null)return;
+ const eye=[Math.sin(yaw)*Math.cos(tilt),Math.sin(tilt),Math.cos(yaw)*Math.cos(tilt)];
+ const local=(flatCubes?horizontalAxes:cornerAxes).map(axis=>dot(axis,eye));
+ let score=Math.cos(Math.PI/36),next=rayIndex;
+ for(const [i,{dir}] of CubeRays.views(flatCubes).entries()){
+   const alignment=dot(dir,local)/Math.hypot(...dir);
+   if(alignment>score){score=alignment;next=i}
+ }
+ if(next!==rayIndex){rayIndex=next;syncRayControls()}
 }
 function setRayView(index,id,oblique){
  rayButtons()[index].click();
@@ -2639,15 +2706,14 @@ function openRays(id){
    setRayView(index,chosen,chosen!=null);store();
  });
 }
-// Every parent has the same unit volume. Project its visible centres
+function positionVisible(odd){
+ return positions==='all'||odd===Number(positions==='odd');
+}
+// Every parent has the same unit volume. Project its small centres
 // once per frame, then reuse the depth-composited block for equal colours.
 function checkerPainter(ctx,screen,faces,palettes,size,dpr){
  const N=parts,children=[],tiles=new Map();
  for(let x=0;x<N;x++)for(let y=0;y<N;y++)for(let z=0;z<N;z++){
-   // Match the one-based [x y z] shown in the table. Filtering here
-   // affects both painting and picking, leaving the full ray data intact.
-   const odd=(x+y+z+3)&1;
-   if(positions!=='all'&&odd!==Number(positions==='odd'))continue;
    const local=[x,y,z],mid=local.map(v=>(v+.5)/N-.5);
    const project=i=>screen.reduce((sum,axis,m)=>sum+mid[m]*axis[i],0);
    children.push({local,flip:(x+y+z)&1,dx:project(0),dy:project(1),depth:project(2)});
@@ -2655,6 +2721,11 @@ function checkerPainter(ctx,screen,faces,palettes,size,dpr){
  children.sort((a,b)=>a.depth-b.depth);
  const res=clamp(Math.ceil(size*dpr),Math.max(36,5*N),1024);
  const alpha=[zero?1-zeroTransparency/100:0,1-cubeTransparency/100];
+ // Global parity includes the offset of the parent. For a local checker
+ // [1 1 1] is always odd, even when the parent bit itself is zero.
+ function visible(bit,flip){
+   return alpha[bit]&&positionVisible(whole?bit:1^flip);
+ }
  function tileFor(cube){
    if(tiles.has(cube.shade))return tiles.get(cube.shade);
    const tile=document.createElement('canvas');tile.width=tile.height=2*res;
@@ -2663,7 +2734,7 @@ function checkerPainter(ctx,screen,faces,palettes,size,dpr){
    paint.lineWidth=Math.min(2.5*N,size*.031);
    for(const {dx,dy,flip} of children){
      const bit=cube.cell.bit^flip;
-     if(!alpha[bit])continue;
+     if(!visible(bit,flip))continue;
      const shade=bit?(cube.row===0?0:cube.shade>=3?3:1):2;
      paint.globalAlpha=alpha[bit];
      paint.setTransform(scale,0,0,scale,res*(1+dx),res*(1+dy));
@@ -2685,7 +2756,7 @@ function checkerPainter(ctx,screen,faces,palettes,size,dpr){
    const paint=tile.getContext('2d');
    for(let i=children.length-1;i>=0;i--){
      const {dx,dy,local,flip}=children[i],bit=cube.cell.bit^flip;
-     if(!alpha[bit])continue;
+     if(!visible(bit,flip))continue;
      const u=N*(px-size*dx),v=N*(py-size*dy);
      if(Math.abs(u)<=size&&Math.abs(v)<=size&&faces.some(f=>paint.isPointInPath(f.path,u,v))){
        return {...cube,local,bit};
@@ -2737,7 +2808,9 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
    ['#afc0cf','#778ba0','#52677e']  // new zero
  ];
  const cubes=[];
- for(let row=0;row<target;row++)for(const cell of growth.rows[row]){
+ for(let row=0;row<target;row++)for(const original of growth.rows[row]){
+   const cell=whole?CubeRays.wholeCell(original,flatCubes,divisions()):original;
+   if(whole&&!checker&&!positionVisible(cell.bit))continue;
    if(!checker&&(cell.bit?cubeTransparency===100:!zero||zeroTransparency===100))continue;
    const [,b,c,d]=cell.weights,k=flatCubes?b+c+d:d;
    const x=ox+size*(B[0]*b+C[0]*c+D[0]*k),y=oy+size*(B[1]*b+C[1]*c+D[1]*k);
@@ -2778,8 +2851,10 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  }
  if(pendingPick&&hit){
    const tip=$('hint');
+   const [,b,c,d]=hit.cell.weights;
+   const xyz=whole?[b,c,flatCubes?b+c+d:d].map((v,i)=>v*divisions()+(hit.local?.[i]??0)):hit.local;
    tip.textContent='A B C D · '+hit.cell.weights.join(' ')+
-     (hit.local?'\n[x y z] · '+hit.local.map(v=>v+1).join(' '):'')+
+     (xyz?'\n[x y z] · '+xyz.map(v=>v+1).join(' '):'')+
      '\nБит '+(hit.bit??hit.cell.bit)+' · Кадр '+(hit.row+1);
    tip.hidden=false;
    tip.style.left=clamp(pendingPick.left+10,3,cw-tip.offsetWidth-3)+'px';
@@ -3101,7 +3176,7 @@ canvas.onpointermove=e=>{
  if(touches.size===2){const d=gap();if(dist&&d)scaleZoom(d/dist);dist=d}
  else{if(start&&Math.hypot(p.x-start[0],p.y-start[1])<3)return;
    if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null;if(growingFaces())syncRayControls()}
-   start=null;yaw-=dx*.009;tilt+=dy*.009}
+   start=null;yaw-=dx*.009;tilt+=dy*.009;alignDigits()}
  spin=false;pressed('spin',false);cameraChange();
 };
 canvas.onpointerup=e=>{
@@ -3125,6 +3200,10 @@ if(inline)bridge.ready(()=>{
 });
 else if(bridge)bridge.ready();
 if(inline&&bridge.startRows){
+ if(bridge.wholeChecker==='1'||bridge.wholeChecker==='0'){
+   whole=bridge.wholeChecker==='1';
+   if(bridge.checkerParts===1)checker=false;
+ }
  if(Number.isInteger(bridge.checkerParts)&&bridge.checkerParts>=2&&bridge.checkerParts<=16){
    checker=true;parts=bridge.checkerParts;$('parts').value=parts;
  }

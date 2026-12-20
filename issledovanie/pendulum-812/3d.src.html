@@ -280,6 +280,11 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 #zero-opacity-box output{min-width:4ch}
 #ray-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px}
 #ray-info{font:11px var(--mono);color:#ffda90}
+#ray-key{display:flex;justify-content:center;gap:3px 12px;flex-wrap:wrap;font:11px var(--mono);margin-top:2px}
+#ray-key span{white-space:nowrap}
+#ray-key span:first-child{color:#96ffeb}
+#ray-key span:nth-child(2){color:#ff9be5}
+#ray-key span:last-child{color:#ffda80}
 #rays{width:min(1040px,97vw);max-height:94dvh;padding:12px;overflow:auto;overscroll-behavior:contain}
 #rays[open]{display:flex;flex-direction:column;gap:8px}
 #rays .ray-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -365,14 +370,17 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" id="seed" title="Вернуть один начальный бит и первый кадр"><span>↤ 1</span></button>
 <button class="gz-hx" id="flat-cubes" aria-pressed="false" title="Развернуть кубики гранью параллельно основанию. Нажмите ещё раз, чтобы вернуть угол вниз"><span>Грань вниз</span></button>
 <button class="gz-hx" id="checker" aria-pressed="false" title="Разделить каждый куб на объёмную шахматку. Повторное нажатие возвращает целые кубы"><span>Шахматка</span></button>
-<div id="checker-positions" role="group" aria-label="Видимые позиции шахматки по сумме координат внутри куба" hidden>
+<button class="gz-hx" id="whole-checker" aria-pressed="false" title="Единая шахматка всей фигуры. Без деления чередуются целые кубы, с делением — маленькие кубики через границы больших"><span>Вся фигура</span></button>
+<div id="checker-positions" role="group" aria-label="Видимые позиции шахматки по сумме координат" hidden>
 <button class="gz-hx" data-positions="all" title="Показать все позиции шахматки"><span>Все</span></button>
 <button class="gz-hx" data-positions="even" title="Показать только позиции с чётной суммой x + y + z. Координаты начинаются с 1"><span>Чёт</span></button>
 <button class="gz-hx" data-positions="odd" title="Показать только позиции с нечётной суммой x + y + z. Координаты начинаются с 1"><span>Нечёт</span></button>
 </div>
 <label title="Количество маленьких кубиков на каждом ребре от 2 до 16">Ребро <input id="parts" type="number" min="2" max="16" step="1" value="4"></label>
 </div>
-<div id="ray-info" hidden></div><div id="ray-zoom" class="small" hidden>Увеличьте масштаб для лучей</div></div>
+<div id="ray-info" hidden></div>
+<div id="ray-key" hidden><span>1 · только единицы</span><span>1 · вместе с нулями</span><span>0 · 2, 4, 6… единиц</span></div>
+<div id="ray-zoom" class="small" hidden>Увеличьте масштаб для лучей</div></div>
 <dl class="meta"><dt id="ones-label">Единицы</dt><dd id="tally">—</dd><dt id="zeros-label">Нули</dt><dd id="zeros">—</dd><dt id="peak-label">Макс. высота</dt><dd id="peak">—</dd></dl>
 <div class="group" id="pan" role="group" aria-label="Сдвинуть весь вид в плоскости экрана">
 <button class="gz-hx" data-pan="-1,0" title="Сдвинуть вид влево · Shift + ←"><span>←</span></button>
@@ -397,7 +405,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <label id="zero-opacity-box" hidden title="Прозрачность нулевых кубиков в процентах">0 <input id="zero-opacity" type="range" min="0" max="100" aria-label="Прозрачность нулевых кубиков в процентах"><output for="zero-opacity" id="zero-opacity-value"></output></label>
 <div id="ray-actions" hidden>
 <button class="gz-hx" id="clear-zeros" title="Сделать нули полностью прозрачными или вернуть прежнюю прозрачность"><span>0 · 100%</span></button>
-<button class="gz-hx" id="ray-digits" title="Показать XOR всех битов на каждом луче через центры кубиков"><span>Чётность</span></button>
+<button class="gz-hx" id="ray-digits" title="Показать XOR на лучах через центры кубиков. Лучи без единиц остаются без цифры"><span>Чётность</span></button>
 <button class="gz-hx" id="ray-lines" title="Показать или скрыть пунктир и отметки центров"><span>Линии</span></button>
 <button class="gz-hx" id="ray-angle" title="Посмотреть на лучи под углом или вернуться к виду вдоль них"><span>Под углом</span></button>
 <button class="gz-hx" id="ray-table" title="Проходы через центры по всем граням и сторонам для этого кадра"><span>Таблица</span></button>
