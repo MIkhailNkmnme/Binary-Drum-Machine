@@ -115,6 +115,7 @@
   };
   // Inclusive intervals also cover levels that have not yet appeared on screen.
   const lastLevel=0xffffffff;
+  const bitAt=(n,depth)=>(n >>> (depth-1)) & 1;
   function mergeRanges(list) {
     const result=[];
     for (const [a,b] of list.sort((x,y)=>x[0]-y[0])) {
@@ -130,7 +131,8 @@
     const ranges=Array.isArray(saved?.hiddenLevels) ? saved.hiddenLevels : [];
     const hiddenLevels=mergeRanges(ranges.filter(r=>Array.isArray(r) && r.length===2 &&
       r.every(Number.isInteger) && r[0]>=0 && r[0]<=r[1] && r[1]<=lastLevel));
-    const levelPalette=Object.hasOwn(palettes,saved?.levelPalette) ? saved.levelPalette : 'classic';
+    const validPalette=key=>key==='gradient' || Object.hasOwn(palettes,key);
+    const levelPalette=validPalette(saved?.levelPalette) ? saved.levelPalette : 'classic';
     // Older presets used the ones' settings for both palettes.
     const readDepth=value=>Number.isInteger(value) && value>=1 && value<=32 ? value : 2;
     const nestedParity=saved?.nestedParity===true, parityDepth=readDepth(saved?.parityDepth);
@@ -142,7 +144,7 @@
     // Old presets used one palette and manual swatch for both bits.
     const legacy=saved?.zeroPalette===undefined;
     const zeroPalette=legacy && levelPalette!=='classic' ? levelPalette :
-      saved?.zeroPalette==='linked' || Object.hasOwn(palettes,saved?.zeroPalette) ? saved.zeroPalette : 'solid';
+      saved?.zeroPalette==='linked' || validPalette(saved?.zeroPalette) ? saved.zeroPalette : 'solid';
     const zeroColors=legacy ? {...colors} : readColors(saved.zeroColors);
     const zeroColor=typeof saved?.zeroColor==='string' && /^#[0-9a-f]{6}$/i.test(saved.zeroColor) ? saved.zeroColor : '#000000';
     const zeroBrightness=Number.isInteger(saved?.zeroBrightness) && saved.zeroBrightness>=1 && saved.zeroBrightness<=99
@@ -161,7 +163,14 @@
       ageSettings[key+'Palette']=Object.hasOwn(palettes,palette) ? palette : 'solid';
     }
     const hiddenBits=Number.isInteger(saved?.hiddenBits) ? saved.hiddenBits & 3 : 0;
-    return {levelPalette,nestedParity,parityDepth,zeroNestedParity,zeroParityDepth,
+    const gradients=[0,1].map(bit=>['#000000','#ffffff'].map((fallback,i)=>{
+      const color=saved?.gradients?.[bit]?.[i];
+      return typeof color==='string' && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : fallback;
+    }));
+    const only=saved?.parityOnly;
+    const parityOnly=Number.isInteger(only?.depth) && only.depth>=1 && only.depth<=32 && [0,1].includes(only.side)
+      ? {depth:only.depth,side:only.side} : null;
+    return {gradients,parityOnly,levelPalette,nestedParity,parityDepth,zeroNestedParity,zeroParityDepth,
       hiddenBits,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
       fresh,old,ageOnly,ageRule,steadyOpacity,freshColor,oldColor,...ageSettings};
   }
@@ -173,6 +182,7 @@
     }
     for (const k of ['a','b','c']) if (/^#[0-9a-f]{6}$/i.test(saved?.[k])) o[k]=saved[k];
     Object.assign(o,colorSettings(saved));
+    o.parityStrip=saved?.parityStrip!==false;
     o.red=fromHex(o.a); o.green=fromHex(o.b); o.blue=fromHex(o.c);
     return o;
   }
@@ -195,7 +205,7 @@
     if (levelsOnly && o.mode!=='levels') o.mode='off';
     const levelInks=new Map();
     let table, paintTable, current, exportJob, historyJob, rememberLevel;
-    let tableOpen=()=>false, needsDepths=()=>false, refreshDepths;
+    let tableOpen=()=>false, needsDepths=()=>false, refreshDepths, strip;
     const grayShades=new Map();
     let five=false;
     const recent=new Map();
@@ -208,6 +218,7 @@
       stopHistory();
       recent.clear();
       current=null;
+      strip?.clear();
       if (grayShades.size) {grayShades.clear();levelInks.clear();}
     }
     function countLevels(sources,trackBits=false) {
@@ -227,8 +238,20 @@
       }
       return bins;
     }
-    const usesGrayGroups=()=>(o.nestedParity && o.levelPalette==='gray') ||
-      (o.zeroNestedParity && o.zeroPalette==='gray');
+    const grouped=key=>key==='gray' || key==='gradient';
+    const usesGrayGroups=()=>o.levelPalette==='gradient' || o.zeroPalette==='gradient' ||
+      (o.nestedParity && o.levelPalette==='gray') || (o.zeroNestedParity && o.zeroPalette==='gray');
+    function ramp(bit,key,rank) {
+      const [start,end]=key==='gradient' ? o.gradients[bit] : ['#000000','#ffffff'];
+      if (!rank || !rank[0]) return start;
+      const [index,last]=rank;
+      if (index===last) return end;
+      // Keep the exact rank fraction until the final 8-bit display channels.
+      return '#'+[1,3,5].map(pos=>{
+        const a=parseInt(start.slice(pos,pos+2),16), b=parseInt(end.slice(pos,pos+2),16);
+        return Math.round((a*(last-index)+b*index)/last).toString(16).padStart(2,'0');
+      }).join('');
+    }
     function shadesAtDepth(depth) {
       // Split on the low bits. Only allocate groups present in this frame.
       const stride=2**depth, groups=new Map(), shades=new Map();
@@ -240,14 +263,11 @@
       for (const group of groups.values()) {
         group.sort((a,b)=>a-b);
         const last=Math.max(1,group.length-1);
-        group.forEach((n,i)=>{
-          const channel=Math.round(255*i/last).toString(16).padStart(2,'0');
-          shades.set(n,'#'+channel.repeat(3));
-        });
+        group.forEach((n,i)=>shades.set(n,[i,last]));
       }
       return shades;
     }
-    // The first depth after the last non-black result is the stable endpoint.
+    // Stop once all subsequent depths give the same colour as the first rank.
     // A gap between occupied levels can make two intermediate depths look identical.
     function depthLimit(bit,palette) {
       if (!current) return 1;
@@ -265,17 +285,19 @@
         const direct=counts.flags & (mask<<(bit*4));
         if (!direct && !(linked && (counts.flags & mask))) continue;
         highest=Math.max(highest,n);
-        if (palette==='gray') targets.set(n,!!direct);
+        if (grouped(palette)) targets.set(n,!!direct);
       }
       const bits=32-Math.clz32(highest);
       if (palette==='bw') return Math.min(32,bits+1);
       // At depth bits every target is already first in its group. Check lower
       // depths against the same shades as the field, including linked zeros.
+      const first=ramp(bit,palette,null);
+      const indirect=linked && zeroAt(0,first);
       for (let d=bits-1;d>=1;d--) {
         const shades=grayShades.get(d) ?? shadesAtDepth(d);
         for (const [n,direct] of targets) {
-          const shade=shades.get(n);
-          if ((direct ? shade : zeroAt(n,shade))!=='#000000') return d+1;
+          const shade=ramp(bit,palette,shades.get(n));
+          if (direct ? shade!==first : zeroAt(n,shade)!==indirect) return d+1;
         }
       }
       return 1;
@@ -283,19 +305,27 @@
     function prepareGrays() {
       grayShades.clear();
       if (!current || !usesGrayGroups()) return;
-      if (o.nestedParity && o.levelPalette==='gray')
-        grayShades.set(o.parityDepth,shadesAtDepth(o.parityDepth));
-      if (o.zeroNestedParity && o.zeroPalette==='gray' && !grayShades.has(o.zeroParityDepth))
-        grayShades.set(o.zeroParityDepth,shadesAtDepth(o.zeroParityDepth));
+      for (const [key,depth] of [[o.levelPalette,o.nestedParity?o.parityDepth:0],
+          [o.zeroPalette,o.zeroNestedParity?o.zeroParityDepth:0]]) {
+        if ((key==='gradient' || (key==='gray' && depth)) && !grayShades.has(depth))
+          grayShades.set(depth,shadesAtDepth(depth));
+      }
       levelInks.clear();
     }
     function updateTable(sources,kind,number,revision) {
       const open=tableOpen();
-      if (o.mode!=='levels' || (!open && !usesGrayGroups() && !needsDepths())) return;
-      if (current && current.kind===kind && current.number===number && current.revision===revision) return;
+      if (o.mode!=='levels' || (!open && !(strip && o.parityStrip) && !usesGrayGroups() && !needsDepths())) return;
+      if (current && current.kind===kind && current.number===number && current.revision===revision) {
+        if (strip && o.parityStrip && !current.sources.length) {
+          current.sources=sources.filter(f=>f?.ink && f.val && f.W>0 && f.H>0);
+          refreshDepths();
+        }
+        return;
+      }
       exportJob?.abort();
       if (current && (current.kind!==kind || current.number===number)) recent.clear();
-      current={kind,number,revision,bins:countLevels(sources,!!refreshDepths)};
+      const fields=strip && o.parityStrip ? sources.filter(f=>f?.ink && f.val && f.W>0 && f.H>0) : [];
+      current={kind,number,revision,sources:fields,bins:countLevels(sources,!!refreshDepths)};
       prepareGrays();
       if (open) paintTable();
       else refreshDepths?.();
@@ -304,13 +334,13 @@
       const palette=palettes[key];
       return key==='classic' ? autoColor(n) : palette[1+n%(palette.length-1)];
     }
-    function baseColor(key,n,depth) {
-      if (depth && key==='bw') return ((n >>> (depth-1))&1) ? '#ffffff' : '#000000';
-      if (depth && key==='gray') return grayShades.get(depth)?.get(n) ?? '#000000';
+    function baseColor(key,n,depth,bit) {
+      if (depth && key==='bw') return bitAt(n,depth) ? '#ffffff' : '#000000';
+      if (key==='gradient' || (depth && key==='gray')) return ramp(bit,key,grayShades.get(depth || 0)?.get(n));
       return paletteColor(key,n);
     }
     function colorAt(n) {
-      return o.colors[n] ?? baseColor(o.levelPalette,n,o.nestedParity && o.parityDepth);
+      return o.colors[n] ?? baseColor(o.levelPalette,n,o.nestedParity && o.parityDepth,1);
     }
     function zeroAt(n,oneColor) {
       if (o.zeroPalette==='linked') {
@@ -318,7 +348,7 @@
           Math.round(parseInt(part,16)*o.zeroBrightness/100).toString(16).padStart(2,'0'));
       }
       return o.zeroColors[n] ?? (o.zeroPalette==='solid' ? o.zeroColor :
-        baseColor(o.zeroPalette,n,o.zeroNestedParity && o.zeroParityDepth));
+        baseColor(o.zeroPalette,n,o.zeroNestedParity && o.zeroParityDepth,0));
     }
     function levelWord(n,bit=1) {
       let pair=levelInks.get(n);
@@ -365,6 +395,10 @@
     // Visibility applies to the final bit, independently of level numbers and colours.
     function hidesBit(bit) {
       return o.mode==='levels' && bit>=0 && !!(o.hiddenBits & (1<<bit));
+    }
+    function outsideParity(n) {
+      const only=o.parityOnly;
+      return only && bitAt(n,only.depth)!==only.side;
     }
     function hiddenByStep(isNew) {
       return (!isNew && !o.steadyOpacity) || (o.ageOnly && !(isNew?o.fresh:o.old));
@@ -911,8 +945,9 @@
         #romb-level-groups section{--row:24px;--stride:20px;--gap:2px;
           box-sizing:border-box;padding:2px;margin:0;display:grid;grid-template-columns:120px;
           grid-template-rows:[visibility] var(--row) repeat(${Object.keys(palettes).length},var(--row))
+            [gradient] var(--row) [solo] var(--row)
             [options] calc(2 * var(--row) + var(--stride) + 2 * var(--gap) + 6px)
-            [solid] var(--row) [linked] var(--row) [picker] 24px;
+            [solid] var(--row) [linked] var(--row) [picker] var(--row);
           gap:var(--gap);max-height:calc(100dvh - 118px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
           background:#0e1116;border-bottom:1px solid var(--c)}
         #romb-level-groups section::-webkit-scrollbar{display:none}
@@ -923,6 +958,10 @@
         #romb-level-groups .level-zero-color{background:transparent;cursor:pointer;width:52px;height:24px;border:0;padding:0}
         #romb-level-groups .level-brightness input{order:1;width:106px;height:24px;accent-color:var(--c);margin:0}
         #romb-level-groups .level-bit-visibility{grid-row:visibility}
+        #romb-level-groups .level-gradient{grid-row:gradient;display:flex;align-items:center;gap:2px}
+        #romb-level-groups .level-gradient button{width:64px;--tip:7px;font-size:10px}
+        #romb-level-groups .level-gradient input{cursor:pointer;padding:0;border:none;background:transparent;width:26px;height:var(--row)}
+        #romb-level-groups .level-only{grid-row:solo}
         #romb-level-groups [data-zero-palette=solid]{grid-row:solid}
         #romb-level-groups [data-zero-palette=linked]{grid-row:linked}
         #romb-level-groups .level-zero-picker{grid-row:picker}
@@ -1081,6 +1120,27 @@
         zeros.append(zeroParity);
         presets.append(oneParity);
       } else zeroParity.after(oneParity);
+      const limits=[1,1], gradientSync=[];
+      function syncDepths() {
+        const depths=[syncZeroParity(),syncOneParity()];
+        if (strip) {
+          let maxDepth=Math.max(...limits);
+          if (current && o.parityStrip) for (const n of current.bins.keys()) maxDepth=Math.max(maxDepth,32-Math.clz32(n));
+          strip.sync(current,maxDepth);
+        }
+        return depths;
+      }
+      function togglePart(part) {
+        const old=o.parityOnly;
+        o.parityOnly=part && old?.depth===part.depth && old.side===part.side ? null : part;
+        saveColors();
+      }
+      function setStrip(open) {
+        o.parityStrip=open;
+        if (!open && current) current.sources=[];
+        saveColors();
+        if (open) requestAnimationFrame(()=>strip?.reveal());
+      }
       function bindParity(panel,bit,paletteKey,enabledKey,depthKey) {
         panel.dataset.bit=bit;
         const name=bit ? 'единиц' : 'нулей';
@@ -1091,22 +1151,59 @@
           button.setAttribute('aria-label',button.getAttribute('aria-label')+' для '+name);
         const depthLabel=panel.querySelector('output'), strideLabel=panel.querySelector('span');
         function setParity(enabled,depth) {
+          if (o.parityOnly?.side===bit && depth!==o[depthKey]) o.parityOnly={depth,side:bit};
           o[enabledKey]=enabled;
           o[depthKey]=depth;
           levelInks.clear();
           saveColors();
         }
         let depth=1, limit=1;
+        const section=bit ? presets : zeros;
+        const rampRow=el('div',{className:'level-gradient'});
+        const setGradient=()=>{
+          o[paletteKey]='gradient';
+          o[enabledKey]=true;
+          levelInks.clear();
+          saveColors();
+        };
+        const endpoints=[0,1].map(i=>{
+          const title=(i?'До':'От')+' · цвет градиента для '+name;
+          const input=el('input',{type:'color',title});
+          input.setAttribute('aria-label',title);
+          input.oninput=()=>{o.gradients[bit][i]=input.value;setGradient();};
+          return input;
+        });
+        const gradient=paletteButton(rampRow,'Град.','Градиент для '+name+' от левого цвета к правому',setGradient);
+        rampRow.prepend(endpoints[0]);
+        rampRow.append(endpoints[1]);
+        const solo=el('button',{className:'level-only',type:'button'});
+        solo.dataset.userLabel='';
+        solo.onclick=()=>togglePart(o.parityOnly?.side===bit ? null : {depth,side:bit});
+        if (levelGroups) {
+          section.append(rampRow,solo);
+          gradientSync.push(()=>{
+            const colors=o.gradients[bit];
+            endpoints.forEach((input,i)=>{if(input.value!==colors[i])input.value=colors[i];});
+            gradient.style.setProperty('--swatches','linear-gradient(90deg,'+colors.join(',')+')');
+            gradient.setAttribute('aria-pressed',String(o[paletteKey]==='gradient'));
+          });
+        }
         toggle.onclick=()=>setParity(!o[enabledKey],o[depthKey]);
         minus.onclick=()=>{if (depth>1) setParity(true,depth-1);};
         plus.onclick=()=>{if (depth<limit) setParity(true,depth+1);};
         return ()=>{
           const enabled=o[enabledKey];
-          panel.hidden=levelsOnly || !['bw','gray'].includes(o[paletteKey]);
-          if (panel.hidden) return 0;
-          // Never overwrite a saved depth just because playback crossed a sparse frame.
-          limit=depthLimit(bit,o[paletteKey]);
+          panel.hidden=levelsOnly || !['bw','gray','gradient'].includes(o[paletteKey]);
+          if (levelsOnly) return 0;
+          // The solo buttons are also available with solid and classic palettes.
+          limit=limits[bit]=depthLimit(bit,panel.hidden ? 'bw' : o[paletteKey]);
           depth=Math.min(o[depthKey],limit);
+          const selected=o.parityOnly?.side===bit;
+          solo.textContent=selected ? 'Все части' : (bit?'Нечёт.':'Чёт.')+' · '+depth;
+          solo.title=selected ? 'Снять фильтр разряда '+o.parityOnly.depth :
+            'Показать только '+(bit?'нечётные':'чётные')+' уровни в разряде '+depth;
+          solo.setAttribute('aria-pressed',String(selected));
+          if (panel.hidden) return 0;
           toggle.setAttribute('aria-pressed',String(enabled));
           minus.disabled=depth<=1;
           plus.disabled=depth>=limit;
@@ -1124,9 +1221,8 @@
       const syncZeroParity=bindParity(zeroParity,0,'zeroPalette','zeroNestedParity','zeroParityDepth');
       const syncOneParity=bindParity(oneParity,1,'levelPalette','nestedParity','parityDepth');
       if (levelGroups) {
-        needsDepths=()=>!levelGroups.hidden && ((!zeros.hidden && !zeroParity.hidden) ||
-          (!presets.hidden && !oneParity.hidden));
-        refreshDepths=()=>{syncZeroParity();syncOneParity();};
+        needsDepths=()=>!levelGroups.hidden && (!zeros.hidden || !presets.hidden);
+        refreshDepths=syncDepths;
       }
       const ageControls=Array.from(tools.querySelectorAll('[data-fresh],[data-old]'),group=>{
         const age=group.dataset.old ? 'old' : 'fresh';
@@ -1237,20 +1333,27 @@
         catch { range.ownerDocument.defaultView.alert('Не удалось сохранить заготовку.');return; }
         renderPresets();
       }
+      let stripButton, presetDialog, quickList;
       function renderPresets() {
-        saved.replaceChildren();
-        for (const item of presetsInBrowser()) {
-          const group=el('span');
-          paletteButton(group,item.name,'Применить расцветку и скрытые уровни',()=>{
-            Object.assign(o,colorSettings(item));
-            levelInks.clear();
-            saveColors();
-          });
-          paletteButton(group,'×','Удалить '+item.name,()=>{
-            if (saved.ownerDocument.defaultView.confirm('Удалить заготовку «'+item.name+'»?'))
-              writePresets(presetsInBrowser().filter(p=>p.name!==item.name));
-          });
-          saved.append(group);
+        const items=presetsInBrowser();
+        for (const list of [saved,quickList]) {
+          if (!list) continue;
+          list.replaceChildren();
+          for (const item of items) {
+            const group=el('span');
+            paletteButton(group,item.name,'Применить палитры, разряды, градиенты и видимость',()=>{
+              Object.assign(o,colorSettings(item));
+              levelInks.clear();
+              saveColors();
+              if (list===quickList) presetDialog.close();
+            });
+            const remove=paletteButton(group,'×','Удалить '+item.name,()=>{
+              if (list.ownerDocument.defaultView.confirm('Удалить заготовку «'+item.name+'»?'))
+                writePresets(presetsInBrowser().filter(p=>p.name!==item.name));
+            });
+            remove.setAttribute('aria-label',remove.title);
+            list.append(group);
+          }
         }
       }
       const savePalette=paletteButton(range,'+ Сохранить','Сохранить цвета нулей и единиц, яркость и скрытые уровни',()=>{
@@ -1261,6 +1364,42 @@
       });
       savePalette.className='level-save';
       range.insertBefore(savePalette,status);
+      if (levelGroups) {
+        const board=document.getElementById('romb-board');
+        strip=window.RhombParityStrip.mount({
+          board,options:()=>o,select:togglePart,setOpen:setStrip,bitAt,
+          colour(n,bit) {
+            const one=colorAt(n);
+            return (0xff000000|fromHex(bit ? one : zeroAt(n,one)))>>>0;
+          }
+        });
+        presetDialog=el('dialog',{id:'romb-colour-presets'});
+        presetDialog.setAttribute('aria-label','Пресеты палитр в этом браузере');
+        presetDialog.addEventListener('keydown',event=>event.stopPropagation());
+        const head=el('header');
+        head.append(el('strong',{textContent:'Палитры в браузере'}));
+        paletteButton(head,'+ Сохранить','Сохранить текущую палитру',savePalette.onclick);
+        paletteButton(head,'×','Закрыть',()=>presetDialog.close());
+        quickList=el('div',{className:'level-saved'});
+        presetDialog.append(head,quickList);
+        board.append(presetDialog);
+        const quick=(row,label,title,action)=>{
+          const button=paletteButton(presets,label,title,action);
+          button.style.gridRow=row;
+          return button;
+        };
+        quick('solid','+ Сохранить','Сохранить настройки обеих палитр в браузере',savePalette.onclick);
+        quick('linked','Пресеты','Список палитр в этом браузере',()=>{
+          renderPresets();
+          presetDialog.showModal();
+        });
+        stripButton=quick('picker','Лента ↓','Чётные и нечётные по всем разрядам под полем',()=>{
+          if (!o.parityStrip) setStrip(true);
+          else strip.reveal();
+        });
+        stripButton.setAttribute('aria-controls','romb-parity-strip');
+        window.addEventListener('storage',e=>{if (e.key===presetKey) renderPresets();});
+      }
       renderPresets();
       const toggle=table.querySelector('.level-five'), wait=table.querySelector('.level-wait');
       if (!levelsOnly) {
@@ -1299,7 +1438,9 @@
         brightness.hidden=o.zeroPalette!=='linked';
         slider.value=o.zeroBrightness;
         brightness.querySelector('span').textContent=o.zeroBrightness+'%';
-        return [syncZeroParity(),syncOneParity()];
+        for (const sync of gradientSync) sync();
+        if (stripButton) stripButton.setAttribute('aria-pressed',String(o.parityStrip));
+        return syncDepths();
       }
       function renderTable() {
         const depths=syncPalettes();
@@ -1566,7 +1707,7 @@
         new ResizeObserver(positionGroups).observe(levelGroups);
         document.getElementById('romb-controls').addEventListener('romb-top-tabs-moved',positionGroups);
         document.addEventListener('pointerdown',e=>{
-          if (levelGroups.hidden || levelGroups.contains(e.target) || levels.contains(e.target) || table.contains(e.target)) return;
+          if (levelGroups.hidden || levelGroups.contains(e.target) || levels.contains(e.target) || table.contains(e.target) || presetDialog.contains(e.target)) return;
           for (const {bit,setOpen} of branches) if (!pins[bit]) setOpen(false);
         });
         levelGroups.addEventListener('keydown',e=>{
@@ -1634,13 +1775,13 @@
       clearHistory,
       rememberLevel:(...args)=>rememberLevel?.(...args),
       updateTable,
-      capture:()=>({...o}),load:value=>{
+      capture:()=>({...o}),load:(value,{persist=true}={})=>{
         o=settings(value);
         clearHistory();
         levelInks.clear();
         if (refreshControls) {
           refreshControls();
-          try { localStorage.setItem(storage,JSON.stringify(o)); } catch {}
+          if (persist && storage) try { localStorage.setItem(storage,JSON.stringify(o)); } catch {}
         }
       },
       get active(){return o.mode!=='off';},
@@ -1649,13 +1790,13 @@
       get bytes(){return o.mode==='off'?0:o.mode==='levels'||o.clock!=='row'?8:4;},
       hidesBit,
       hides(f,k) {
-        return o.mode==='levels' && f.ink && ((o.hiddenLevels.length>0 && levelWord(f.ink[k])===0) ||
+        return o.mode==='levels' && f.ink && (outsideParity(f.ink[k]) || (o.hiddenLevels.length>0 && levelWord(f.ink[k])===0) ||
           ((o.ageOnly || !o.steadyOpacity) && hiddenByStep(changed(f,k))));
       },
       ink(f,k) {
         const v=f.ink?.[k];
         if (o.mode==='levels') {
-          if (v===undefined || f.val[k]<0 || hidesBit(f.val[k])) return 0;
+          if (v===undefined || f.val[k]<0 || hidesBit(f.val[k]) || outsideParity(v)) return 0;
           const isNew=changed(f,k);
           if (hiddenByStep(isNew)) return 0;
           const offset=isNew && o.fresh ? 2 : !isNew && o.old ? 4 : 0;

@@ -18269,6 +18269,7 @@
   // Храним ходы с номером кадра и смещением, без копии растущей матрицы.
   function capturePathScene(includeTips=false) {
     const scene=captureShareScene();
+    if (inkLab) scene.ink=inkLab.capture();
     if (manualField() && (includeTips===true || steering || manualGroup || manualTurns.length || handLoop || manualTip!=="both") && !scene.animatrix) {
       scene.manual={turns:manualTurns,whole:wholeSource,guides:triangleGuides,enabled:steering,tip:manualTip};
       if (manualGroup) scene.manual.group=manualGroup;
@@ -18409,6 +18410,7 @@
   }
 
   function sceneUrl(scene) {
+    if (inkLab && !scene.ink) scene={...scene,ink:inkLab.capture()};
     const bytes = new TextEncoder().encode(JSON.stringify(scene));
     let binary = "";
     for (let offset = 0; offset < bytes.length; offset += 0x8000) {
@@ -18416,7 +18418,7 @@
     }
     const code = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     if (code.length > shareCodeLimit) throw Error("История движения слишком велика для ссылки.");
-    const publicPage = scene.manual || scene.animatrix || scene.settings.rhombBuilder || scene.settings.freeSideLinks || scene.settings.freePhaseLinks || scene.settings.phaseTree ? "romb-2.html" : "romb.html";
+    const publicPage = scene.ink || scene.manual || scene.animatrix || scene.settings.rhombBuilder || scene.settings.freeSideLinks || scene.settings.freePhaseLinks || scene.settings.phaseTree ? "romb-2.html" : "romb.html";
     const base = !inline && ["http:", "https:"].includes(location.protocol)
       ? location.origin + (tabletCompat ? location.pathname.replace(/romb-2-tablet\.html$/, "romb-2.html") : location.pathname)
       : "https://1001100.online/mayatnik/" + publicPage;
@@ -18441,6 +18443,11 @@
         !Number.isSafeInteger(scene.frame) || scene.frame < 0 || scene.frame > maxFrame ||
         !Number.isSafeInteger(scene.lap) || scene.lap < 0 || !Array.isArray(scene.routes) || ![3, 4, 5].includes(scene.routes.length)) {
       throw Error("В ссылке нет корректных настроек Ромбового Маятника.");
+    }
+    if (scene.ink!==undefined && window.RhombInkLab) {
+      if (!scene.ink || typeof scene.ink!=="object" || Array.isArray(scene.ink))
+        throw Error("В ссылке повреждены настройки палитры.");
+      scene.ink=window.RhombInkLab.settings(scene.ink);
     }
     if (scene.animatrix !== undefined) {
       const wave = scene.animatrix;
@@ -18768,6 +18775,7 @@
   function loadShareScene() {
     try {
       const scene = readShareScene();
+      if (scene?.ink) inkLab?.load(scene.ink,{persist:false});
       if (scene && hubScene) {
         let preferences;
         try { preferences = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Optional preferences. */ }
@@ -24496,6 +24504,7 @@
       restore(sharedScene.settings);
     } else if (reloadScene) {
       sharedScene = reloadScene;
+      if (sharedScene.ink) inkLab?.load(sharedScene.ink);
       restore(sharedScene.settings);
     } else sharedScene = loadShareScene();
     if (!sharedScene && !variantPane && !scenePlayer) {
@@ -26161,6 +26170,7 @@
           const start = text.indexOf("#romb=");
           if (start < 0) throw Error("Нужна ссылка на построение с #romb= или файл РомбоМаятника.");
           scene = readShareScene(text.slice(start));
+          if (stackPane && scene?.ink) inkLab?.load(scene.ink);
         }
         if (!scene) throw Error("Не удалось прочитать построение.");
         stop();
