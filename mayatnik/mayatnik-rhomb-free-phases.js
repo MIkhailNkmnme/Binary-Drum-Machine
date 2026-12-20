@@ -750,6 +750,80 @@
     });
   }
 
+  const averageBuffers=new WeakMap();
+  // Compose at 1:1 first. A screen pixel averages only painted cells,
+  // weighted by their covered area and opacity. Skip gaps in sparse layouts.
+  function averageColors({width,height,scale,x,y,words,boxes,paint,source}) {
+    words.fill(0);
+    if (!width || !height || !(scale>0 && scale<1)) return;
+    const size=256, band=128, step=1/scale;
+    const aligned=Number.isInteger(step) && Number.isInteger(x) && Number.isInteger(y);
+    let buffer=averageBuffers.get(words);
+    const length=width*Math.min(height,band)*5;
+    if (!buffer || buffer.sums.length!==length) {
+      buffer={tile:{width:size,height:size,pixels:new Uint32Array(size*size)},sums:new Float64Array(length)};
+      averageBuffers.set(words,buffer);
+    }
+    const {tile,sums}=buffer;
+    const left=Math.floor(-x*step), right=Math.ceil((width-x)*step);
+    const stride=Math.ceil((right-left)/size);
+    function add(index,c,weight) {
+      const a=(c>>>24)*weight;
+      sums[index]+=(c&255)*a;
+      sums[index+1]+=((c>>>8)&255)*a;
+      sums[index+2]+=((c>>>16)&255)*a;
+      sums[index+3]+=a;
+      sums[index+4]+=weight;
+    }
+    for (let start=0; start<height; start+=band) {
+      const end=Math.min(height,start+band);
+      const top=Math.floor((start-y)*step), bottom=Math.ceil((end-y)*step);
+      const blocks=new Set();
+      for (const [l,t,r,b] of boxes) {
+        const x0=Math.max(left,l), y0=Math.max(top,t), x1=Math.min(right,r), y1=Math.min(bottom,b);
+        if (x1<=x0 || y1<=y0) continue;
+        for (let j=Math.floor((y0-top)/size); j*size<y1-top; j++)
+          for (let i=Math.floor((x0-left)/size); i*size<x1-left; i++) blocks.add(j*stride+i);
+      }
+      if (!blocks.size) continue;
+      sums.fill(0);
+      for (const key of blocks) {
+        const bx=left+(key%stride)*size, by=top+Math.floor(key/stride)*size;
+        if (!source) paint(tile,bx,by);
+        const data=source || tile;
+        const ox=source ? source.left : bx, oy=source ? source.top : by;
+        const x0=Math.max(bx,ox), x1=Math.min(bx+size,right,ox+data.width);
+        const y0=Math.max(by,oy), y1=Math.min(by+size,bottom,oy+data.height);
+        for (let row=y0; row<y1; row++) {
+          const offset=(row-oy)*data.width-ox;
+          const sy=y+row*scale, dy=aligned ? y+Math.floor(row/step) : Math.floor(sy);
+          for (let col=x0; col<x1; col++) {
+            const c=data.pixels[offset+col];
+            if (!(c>>>24)) continue;
+            if (aligned) {
+              add(((dy-start)*width+x+Math.floor(col/step))*5,c,1);
+              continue;
+            }
+            // A fractional fit can split a cell between up to four pixels.
+            const sx=x+col*scale;
+            for (let py=Math.max(start,dy); py<end && py<sy+scale; py++) {
+              const h=Math.min(py+1,sy+scale)-Math.max(py,sy);
+              for (let px=Math.max(0,Math.floor(sx)); px<width && px<sx+scale; px++) {
+                const w=Math.min(px+1,sx+scale)-Math.max(px,sx);
+                if (w>1e-10 && h>1e-10) add(((py-start)*width+px)*5,c,w*h);
+              }
+            }
+          }
+        }
+      }
+      for (let i=0,p=start*width; p<end*width; i+=5,p++) {
+        const a=sums[i+3];
+        if (a) words[p]=Math.round(sums[i]/a) | Math.round(sums[i+1]/a)<<8 |
+          Math.round(sums[i+2]/a)<<16 | Math.round(a/sums[i+4])<<24;
+      }
+    }
+  }
+
   function mount(root, change, options = {}) {
     const viewport = root.querySelector(".romb-free-phase-scroll");
     const surface = viewport.firstElementChild;
@@ -2745,9 +2819,69 @@
       routeArrow.setAttribute("d", arrow);
     }
 
+    function composePhaseGrid({words,oneInks,cells,columns,rows},viewWidth,viewHeight) {
+      const {tiles,palette,highlights,mode}=snapshot;
+      const inks = [words, oneInks], inputMask = [16, 32], overlap = 64;
+      words.fill(0);
+      cells.fill(0);
+      for (const i of snapshot.indices) {
+        const [width,height]=tileSize(i), transpose=orientation[i]&4;
+        const [x,y] = positions[i];
+        const source = tiles[i], flipX = orientation[i] & 1, flipY = orientation[i] & 2;
+        let left = 0, endX = viewWidth;
+        while (left < endX && columns[left] < x) left++;
+        while (endX > left && columns[endX-1] >= x + width) endX--;
+        if (left === endX) continue;
+        for (let row = 0; row < viewHeight; row++) {
+          const sourceRow = rows[row] - y;
+          if (sourceRow < 0) continue;
+          if (sourceRow >= height) break;
+          const v=flipY ? height-1-sourceRow : sourceRow;
+          const dst = row * viewWidth;
+          for (let col = left; col < endX; col++) {
+            const sourceCol = columns[col] - x;
+            const u=flipX ? width-1-sourceCol : sourceCol;
+            const sourceIndex = transpose ? u*(source.pitch??height)+v : v*(source.pitch??width)+u;
+            const cell = source.freeCells[sourceIndex];
+            const at = dst + col;
+            const ink = source.words[sourceIndex];
+            const covered = cells[at];
+            if (!cell) {
+              // A fill on an empty cell has a colour but contributes no bit.
+              if (ink && !covered) words[at] = ink;
+              continue;
+            }
+            // An explicitly matched empty position represents zero in a search.
+            const bit = (cell & 3) === 2 ? 1 : 0;
+            if (!covered) {
+              words[at] = oneInks[at] = 0;
+              cells[at] = (cell & 12) | (bit + 1) | inputMask[bit];
+            } else {
+              const previous = (covered & 3) - 1;
+              const combined = mode === "and" ? previous & bit : previous ^ bit;
+              cells[at] = ((covered | cell) & ~3) | (combined + 1) | overlap | inputMask[bit];
+            }
+            // Retain a locally painted colour for each possible result. A plain
+            // or hidden sample cannot erase an overlapping painted sample.
+            if (snapshot.gray && bit===0) words[at]=Math.max(ink,words[at]);
+            else if (ink && (!inks[bit][at] || ink !== palette[bit])) inks[bit][at] = ink;
+          }
+        }
+      }
+      for (let at = 0; at < cells.length; at++) {
+        const cell = cells[at];
+        if (!cell) continue;
+        let bit = (cell & 3) - 1;
+        if (mode === "xnor" && (cell & overlap)) bit ^= 1;
+        if (cell & 4) words[at] = highlights[bit + (cell & 8 ? 2 : 0)];
+        else if (cell & inputMask[bit]) words[at] = inks[bit][at];
+        else words[at] = words[at] || oneInks[at] ? palette[bit] : 0;
+      }
+    }
+
     function render() {
       if (root.hidden || !snapshot) return;
-      const {width, height, ratio, tiles, palette, highlights, mode} = snapshot;
+      const {width, height, ratio, mode} = snapshot;
       if (snapshot.treeMask && compactTree && !drag && !pan &&
           (!snapshot.packed || viewport.clientWidth!==lastWidth || viewport.clientHeight!==lastHeight)) {
         snapshot.packed=true;
@@ -2928,71 +3062,31 @@
           columns:new Float64Array(viewWidth), rows:new Float64Array(viewHeight),
           cells:new Uint8Array(viewWidth * viewHeight)};
       }
-      const {words, oneInks, cells, columns, rows} = raster;
-      // All phases sample the same world cell at each pixel centre, including
-      // fractional zoom. Never allocate a bitmap the size of the whole layout.
-      for (let col = 0; col < viewWidth; col++) columns[col] = Math.floor((originX + col + 0.5) / pixelsPerCell);
-      for (let row = 0; row < viewHeight; row++) rows[row] = Math.floor((originY + row + 0.5) / pixelsPerCell);
-      const inks = [words, oneInks], inputMask = [16, 32], overlap = 64;
-      words.fill(0);
-      cells.fill(0);
-      for (const i of snapshot.indices) {
-        const [width,height]=tileSize(i), transpose=orientation[i]&4;
-        const [x,y] = positions[i];
-        const source = tiles[i], flipX = orientation[i] & 1, flipY = orientation[i] & 2;
-        let left = 0, endX = viewWidth;
-        while (left < endX && columns[left] < x) left++;
-        while (endX > left && columns[endX-1] >= x + width) endX--;
-        if (left === endX) continue;
-        for (let row = 0; row < viewHeight; row++) {
-          const sourceRow = rows[row] - y;
-          if (sourceRow < 0) continue;
-          if (sourceRow >= height) break;
-          const v=flipY ? height-1-sourceRow : sourceRow;
-          const dst = row * viewWidth;
-          for (let col = left; col < endX; col++) {
-            const sourceCol = columns[col] - x;
-            const u=flipX ? width-1-sourceCol : sourceCol;
-            const sourceIndex = transpose ? u*(source.pitch??height)+v : v*(source.pitch??width)+u;
-            const cell = source.freeCells[sourceIndex];
-            const at = dst + col;
-            const ink = source.words[sourceIndex];
-            const covered = cells[at];
-            if (!cell) {
-              // A fill on an empty cell has a colour but contributes no bit.
-              if (ink && !covered) words[at] = ink;
-              continue;
-            }
-            // An explicitly matched empty position represents zero in a search.
-            const bit = (cell & 3) === 2 ? 1 : 0;
-            if (!covered) {
-              words[at] = oneInks[at] = 0;
-              cells[at] = (cell & 12) | (bit + 1) | inputMask[bit];
-            } else {
-              const previous = (covered & 3) - 1;
-              const combined = mode === "and" ? previous & bit : previous ^ bit;
-              cells[at] = ((covered | cell) & ~3) | (combined + 1) | overlap | inputMask[bit];
-            }
-            // Retain a locally painted colour for each possible result. A plain
-            // or hidden sample cannot erase an overlapping painted sample.
-            if (snapshot.gray && bit===0) words[at]=Math.max(ink,words[at]);
-            else if (ink && (!inks[bit][at] || ink !== palette[bit])) inks[bit][at] = ink;
-          }
-        }
+      const {words, cells, columns, rows} = raster;
+      if (snapshot.phaseZoom && pixelsPerCell<1) {
+        cells.fill(0);
+        averageColors({width:viewWidth,height:viewHeight,scale:pixelsPerCell,x:-originX,y:-originY,words,
+          boxes:snapshot.indices.map(i=>tileBox(i,positions[i])),
+          paint(tile,bx,by) {
+            tile.words=tile.pixels;
+            tile.oneInks??=new Uint32Array(tile.words.length);
+            tile.cells??=new Uint8Array(tile.words.length);
+            tile.columns??=new Float64Array(tile.width);
+            tile.rows??=new Float64Array(tile.height);
+            for (let i=0; i<tile.width; i++) tile.columns[i]=bx+i;
+            for (let i=0; i<tile.height; i++) tile.rows[i]=by+i;
+            composePhaseGrid(tile,tile.width,tile.height);
+            phaseOverlay?.paint(snapshot,positions,orientation,tileSize,1,bx,by,canvas,tile,true);
+          }});
+        phaseOverlay?.paint(snapshot,positions,orientation,tileSize,pixelsPerCell,originX,originY,canvas,null);
+      } else {
+        for (let col = 0; col < viewWidth; col++) columns[col] = Math.floor((originX + col + 0.5) / pixelsPerCell);
+        for (let row = 0; row < viewHeight; row++) rows[row] = Math.floor((originY + row + 0.5) / pixelsPerCell);
+        composePhaseGrid(raster,viewWidth,viewHeight);
+        if (snapshot.phaseZoom && pixelsPerCell>=snapshot.digitMinScale && snapshot.digits)
+          snapshot.digits(words,cells,viewWidth,viewHeight,pixelsPerCell,originX,originY,mode==="xnor");
+        phaseOverlay?.paint(snapshot,positions,orientation,tileSize,pixelsPerCell,originX,originY,canvas,raster);
       }
-      for (let at = 0; at < cells.length; at++) {
-        const cell = cells[at];
-        if (!cell) continue;
-        let bit = (cell & 3) - 1;
-        if (mode === "xnor" && (cell & overlap)) bit ^= 1;
-        if (cell & 4) words[at] = highlights[bit + (cell & 8 ? 2 : 0)];
-        else if (cell & inputMask[bit]) words[at] = inks[bit][at];
-        else words[at] = words[at] || oneInks[at] ? palette[bit] : 0;
-      }
-      if (snapshot.phaseZoom && pixelsPerCell>=snapshot.digitMinScale && snapshot.digits)
-        snapshot.digits(words,cells,viewWidth,viewHeight,pixelsPerCell,originX,originY,mode==="xnor");
-      // The comparison uses its own pixel partitions, independent of the base digit grid.
-      phaseOverlay?.paint(snapshot,positions,orientation,tileSize,pixelsPerCell,originX,originY,canvas,raster);
       context.putImageData(raster.image, 0, 0);
       phaseOverlay?.outlines(context);
       if (multiple) placePhaseNote();
@@ -3258,9 +3352,12 @@
     if (sides) viewport.addEventListener("pointerleave", () => { delete viewport.dataset.scrollSide; });
     let phaseWheel=0;
     function zoomPhases(direction,clientX,clientY) {
-      if (!snapshot?.phaseZoom || !direction || drag || pan) return false;
+      if (!snapshot?.phaseZoom || drag || pan) return false;
       const current=pixelsPerCell;
-      const next=current<1 ? 1 : Math.max(1,Math.min(snapshot.maxPixelScale,current+direction));
+      const next=direction===0 ? 1
+        : direction<0 && current<=1 ? Math.min(current,Math.max(1/256,current/2))
+        : current<1 ? Math.min(1,current*2)
+        : Math.max(1,Math.min(snapshot.maxPixelScale,current+direction));
       if (next===current) return false;
       const box=viewport.getBoundingClientRect();
       const anchor=[clientX==null ? box.width/2 : clientX-box.left,
@@ -3483,5 +3580,5 @@
     };
   }
 
-  window.MayatnikRhombFreePhases = {mount, validPositions, diamond, seamMarkers, sideCut, groupOrigins};
+  window.MayatnikRhombFreePhases = {averageColors, mount, validPositions, diamond, seamMarkers, sideCut, groupOrigins};
 })();

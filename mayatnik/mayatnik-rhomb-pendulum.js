@@ -16,6 +16,7 @@
   const byId = id => root.querySelector("#" + id);
   const canvas = byId("romb-field");
   const fieldBoard = byId("romb-board");
+  const averageZoom = byId("romb-current-average");
   const turnFieldButton = draftTwo ? byId("romb-turn-field") : null;
   const fieldAngleLabel = turnFieldButton?.querySelector("[data-field-angle]");
   let fieldQuarterTurns = 0;
@@ -6762,7 +6763,11 @@
     if (factor && draftTwo && fieldBoard.hasAttribute("data-phase-field") && phasePreviews) {
       scale = historyVisible() ? phaseHistory.scale : compactPhaseView() ? freeHalfPhases?.phaseScale ?? 1 : phaseCellSize(factor) / factor;
     }
-    shownScaleLabel = factor && compactPhaseView() && scale<1 ? Math.round(100*scale)+"%" : scaleLabel(scale);
+    const reducedPhases = factor && compactPhaseView() && !historyVisible() && scale<1;
+    const averaging = !!reducedPhases || fieldBoard.hasAttribute("data-average-field");
+    if (averageZoom?.hidden === averaging) averageZoom.hidden = !averaging;
+    shownScaleLabel = reducedPhases && !Number.isInteger(1/scale)
+      ? Math.max(.1,Math.round(1000*scale)/10)+"%" : scaleLabel(scale);
     syncWorkspace(scale, factor);
     const readout = byId("romb-zoom-readout");
     if (readout) {
@@ -10680,9 +10685,19 @@
       const value = Math.max(1, Math.ceil(cells * scale)) / ratio + "px";
       if (fieldBoard.style.getPropertyValue(property) !== value) fieldBoard.style.setProperty(property, value);
     }
+    function drawPanel(raster,width,height,draw) {
+      if (!fieldBoard.hasAttribute("data-average-field")) return draw(raster,0,0,scale);
+      window.MayatnikRhombFreePhases.averageColors({width:raster.width,height:raster.height,scale,
+        x:0,y:0,words:raster.pixels,boxes:[[0,0,width,height]],
+        paint(tile,bx,by) {
+          tile.pixels.fill(0);
+          draw(tile,-bx,-by,1);
+        }});
+    }
     if (placement && resizeAssemblyCanvas(assemblyCanvas, ratio)) {
       const raster = assemblyRaster(assemblyCanvas);
-      paintSideAssemblyPlacement(raster, 0, 0, scale, paint, placement);
+      drawPanel(raster,placement.width,placement.height,
+        (grid,x,y,unit)=>paintSideAssemblyPlacement(grid,x,y,unit,paint,placement));
       raster.context.putImageData(raster.image, 0, 0);
     }
     const panels = [[assemblyLeftCanvas, assemblyCanvas], assemblyExtraCanvases];
@@ -10692,7 +10707,8 @@
           if (!element || !resizeAssemblyCanvas(element, ratio)) continue;
           const raster = assemblyRaster(element);
           const side = half === 0 ? -1 : 1;
-          paintSideAssemblyPixels(raster, side, scale, radius * scale, 0, paint, source);
+          drawPanel(raster,2*radius+1,displayRows,
+            (grid,x,y,unit)=>paintSideAssemblyPixels(grid,side,unit,x+radius*unit,y,paint,source));
           raster.context.putImageData(raster.image, 0, 0);
         }
       }
@@ -10781,6 +10797,7 @@
       }))
     };
     const packed = paintScene.packed, difference = screenDifference, sample = paintScene.plainSample;
+    const reduced = fieldBoard.hasAttribute("data-average-field");
     const width = 2 * radius + 1;
     const at=sideAssemblyStep(), passes=Array(sideDepth()+1).fill(null);
     const frameNumbers=Array(passes.length).fill(null);
@@ -10830,17 +10847,26 @@
           // With inherited colours each visible layer already knows the reduced
           // bit. Recolouring replaces the entire image, so mark that result last.
           raster.digits = digits && !sideRecolor;
+          const areas = placement.areas.slice();
+          if (sourceOrigin) {
+            const {worldX:x, worldY:y} = sourceOrigin;
+            areas.push([x,y,x + source.width,y + source.height]);
+          }
+          function paintReduced(colored) {
+            window.MayatnikRhombFreePhases.averageColors({width:raster.width,height:raster.height,
+              scale,x:left,y:top,words:raster.pixels,boxes:areas,source:colored,
+              paint(tile,bx,by) {
+                const gridSource=sourceOrigin && fieldRaster(sourceOrigin.worldX-bx-bounds.left,
+                  sourceOrigin.worldY-by-bounds.top,1,bounds);
+                const bits=composeSideRaster(tile,-bx,-by,1,paint,marks,placement,gridSource,sideRecolor);
+                if (sideRecolor) paintSideCompositionColors(tile,{bits,W:tile.width,H:tile.height,x:0,y:0,scale:1});
+              }});
+          }
           if (sideRecolor) {
             let scene = null;
-            const areas = placement.areas.slice();
-            if (sourceOrigin) {
-              const {worldX:x, worldY:y} = sourceOrigin;
-              areas.push([x,y,x + source.width,y + source.height]);
-            }
             if (areas.length) {
-              // In plain 1/N mode the selected phase is the visible bit lattice.
-              // Blend on that lattice before finding axes and connected regions.
-              // Snap the bounds, not the tiles: odd offsets select different bits.
+              // Preserve the full cell grid for averaging. Only an explicit
+              // phase sample changes the lattice used for connected regions.
               const unit = plainScreenSample(scale) ? scale : 1;
               const x = Math.floor(Math.min(...areas.map(area => area[0])) * unit);
               const y = Math.floor(Math.min(...areas.map(area => area[1])) * unit);
@@ -10856,15 +10882,19 @@
                   Math.round(sourceOrigin.worldY * unit) - y - bounds.top * unit, unit, bounds);
                 const bits = composeSideRaster(grid, -x, -y, unit, paint, marks, placement, gridSource, true);
                 const zoom = scale / unit;
-                scene = {bits, W, H, x:left + x*zoom, y:top + y*zoom, scale:zoom};
+                scene = {bits, W, H, x:left + x*zoom, y:top + y*zoom, scale:zoom, left:x, top:y};
               }
             }
-            if (!scene) {
+            if (!scene && !reduced) {
               const bits = composeSideRaster(raster, left, top, scale, paint, marks, placement, original, true);
               scene = {bits, W:raster.width, H:raster.height, x:0, y:0, scale:1};
             }
-            paintSideCompositionColors(raster, scene);
-            if (digits && scene.scale === 1) {
+            if (reduced) {
+              // Recolour connected regions before reducing their final colours.
+              if (scene) paintSideCompositionColors(raster.composition,{...scene,x:0,y:0,scale:1});
+              paintReduced(scene && {...raster.composition,left:scene.left,top:scene.top});
+            } else paintSideCompositionColors(raster, scene);
+            if (digits && scene?.scale === 1) {
               // Very distant tiles use a viewport-sized bit plane. Its indices
               // are pixels, but the glyphs still belong to the world cell grid.
               const glyph = digitLayout(scale);
@@ -10879,7 +10909,8 @@
                 }
               }
             }
-          } else {
+          } else if (reduced) paintReduced(null);
+          else {
             composeSideRaster(raster, left, top, scale, paint, marks, placement, original, false);
           }
           raster.context.putImageData(raster.image, 0, 0);
@@ -12464,8 +12495,11 @@
       const viewWidth = bounds.right - bounds.left;
       const viewHeight = bounds.bottom - bounds.top;
       const plainFactor = plainPhaseFactor(selectedScale);
-      syncPlainPhaseButton(plainFactor);
-      if (plainFactor) {
+      const averageField = !!plainFactor && !wave && !isolated && !four && !wholeStudy && !rhombLayout &&
+        (!assembly || assembly==="sides") && !manualFilm?.active && !stackPane && !fieldStack?.active && !rhombCopiesActive();
+      fieldBoard.toggleAttribute("data-average-field",averageField);
+      syncPlainPhaseButton(averageField ? 0 : plainFactor);
+      if (plainFactor && !averageField) {
         const index = plainPhaseIndices.get(plainFactor) ?? 0;
         paintScene.plainSample = {scale:selectedScale,
           x:(index % plainFactor + .5) / plainFactor,
@@ -12710,8 +12744,22 @@
         updateLabels(scale, compare ? selectedScale : null, fillOnly);
         return;
       }
-      paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
-      paintScopedStrobe(raster, x, y, scale, w, h, marks);
+      if (averageField) {
+        const area=bounds.base ?? bounds;
+        const prepared=!raster.selection && !contourFillEnabled() && !screenDifference
+          ? prepareCellPaint(marks,null) : null;
+        window.MayatnikRhombFreePhases.averageColors({width:w,height:h,scale,x,y,words,
+          boxes:[[area.left,area.top,area.right,area.bottom]],
+          paint(tile,bx,by) {
+            const local=fieldRaster(-bx,-by,1,bounds);
+            tile.samples??=createFlatSamples(tile.width,true);
+            paintFieldColors(local,1,tile.width,tile.height,marks,tile.pixels,tile.samples,prepared);
+            paintScopedStrobe(local,-bx,-by,1,tile.width,tile.height,marks,tile.pixels);
+          }});
+      } else {
+        paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
+        paintScopedStrobe(raster, x, y, scale, w, h, marks);
+      }
       if (compare && !hubScene && (averagePanel?.open || phasePanel?.open)) {
         paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
       }
@@ -21840,6 +21888,10 @@
     syncEdgeButtons();
     save();
     redraw();
+  });
+  averageZoom?.addEventListener("click", () => {
+    if (compactPhaseView()) freeHalfPhases.zoomPhases(0);
+    else zoomTo(1);
   });
   function restoreExactScale() {
     if (fieldStack?.active) return fieldStack.camera.zoom(1,0,0,true);

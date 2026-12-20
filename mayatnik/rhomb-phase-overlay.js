@@ -113,17 +113,17 @@ window.RhombPhaseOverlay=function(anchor,redraw){
     for(let n=0;n<=16;n+=8)c|=Math.round((((a>>>n)&255)*below+((b>>>n)&255)*t)/opacity)<<n;
     return c;
   }
-  function paint(s,positions,orientation,size,scale,ox,oy,canvas,raster){
+  function paint(s,positions,orientation,size,scale,ox,oy,canvas,raster,block=false){
     if(box.hidden||!enabled||!available(s))return;
     const rects=s.indices.map(id=>{
       const [cols,rows]=size(id),[x,y]=positions[id];
       return {id,cols,rows,x:x*scale-ox,y:y*scale-oy,w:cols*scale,h:rows*scale,flip:orientation[id],tile:s.tiles[id]};
     });
-    view={canvas,rects};
-    if(base===null||!layers.size)return;
+    if(!block)view={canvas,rects};
+    if(!raster||base===null||!layers.size)return;
     const byId=new Map(rects.map(r=>[r.id,r])),target=byId.get(base);
     const stack=[target,...Array.from(layers,id=>byId.get(id))];
-    const {x,y,w,h}=target,{width,height}=canvas,alpha=+slider.value/100;
+    const {x,y,w,h}=target,{width,height}=block?raster:canvas,alpha=+slider.value/100;
     const right=Math.min(width,Math.ceil(x+w-.5)),bottom=Math.min(height,Math.ceil(y+h-.5));
     const left=Math.max(0,Math.ceil(x-.5)),top=Math.max(0,Math.ceil(y-.5));
     for(let py=top;py<bottom;py++)for(let px=left;px<right;px++){
