@@ -1,4 +1,43 @@
-/* Standalone Romb-2. Geometry only. One vacant pixel completes each grid slot. */
+/* Serp masters are drawn at 16 ppem. Keep the existing button metrics and
+   the site's original font for icons, editor fields and unavailable glyphs. */
+@font-face {
+  font-family:"Zerk Serp";
+  src:url("../_fonts/ZerkSerp.ttf?v=805") format("truetype");
+  font-display:swap;
+}
+@font-face {
+  font-family:"Zerk Serp Mini";
+  src:url("../_fonts/ZerkSerpMini.ttf?v=805") format("truetype");
+  font-display:swap;
+}
+
+/* Existing per-button type overrides use !important. Limit the override
+   to the text nodes selected by serp-button-text.js in the standalone draft. */
+@layer serp-labels {
+  html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) [data-serp-face] {
+    font-family:var(--serp-face), "Zerk Teletype", monospace !important;
+    font-size:16px !important;
+    font-style:normal !important;
+    font-weight:400 !important;
+    letter-spacing:0 !important;
+    word-spacing:0 !important;
+    font-kerning:none;
+    font-synthesis:none;
+    font-variant-ligatures:none;
+    text-shadow:none !important;
+  }
+  [data-serp-face="normal"] { --serp-face:"Zerk Serp"; }
+  [data-serp-face="mini"] { --serp-face:"Zerk Serp Mini"; }
+  .gz-nm[data-serp-face] {
+    line-height:16px !important;
+    min-width:0;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+}
+
+/* Standalone Romb-2. One vacant pixel completes each grid slot. */
 @scope (html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)) {
   :scope {
     --serp-width:127px;
