@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.816. */
+  /* Group layout v0.817. */
 
   const layoutVersion = 3;
   // Черновик 2. Столбец, строка заголовка, раскрытие. Отрицательные
@@ -33,26 +33,36 @@
       ? ":scope > button:is([data-palette],[data-zero-palette])[aria-pressed=true]:not([hidden])"
       : activeRows;
     const active = new Set();
+    const switchedOff = new Set();
     let displayed = new Set();
     let hovering = false;
 
     function applyOrder() {
+      // Both lists meet at the same boundary. Untouched rows keep order 0.
+      const ordered = new Set([...active, ...Array.from(switchedOff).reverse()]);
       for (const row of displayed) {
-        if (!active.has(row)) row.style.removeProperty("order");
+        if (!ordered.has(row)) row.style.removeProperty("order");
       }
-      let order = -active.size;
-      for (const row of active) {
+      let order = -ordered.size;
+      for (const row of ordered) {
         const value = String(order++);
         if (row.style.order !== value) row.style.order = value;
       }
-      displayed = new Set(active);
+      displayed = ordered;
     }
 
     function updateRows() {
       const next = new Set(content.querySelectorAll(selector));
       // A single selected parity can be aria-disabled to prevent deselecting
       // the last half. It is still pressed. Retain the row until both are off.
-      for (const row of active) if (!next.has(row)) active.delete(row);
+      for (const row of active) {
+        if (next.has(row)) continue;
+        active.delete(row);
+        switchedOff.add(row);
+      }
+      for (const row of switchedOff) {
+        if (next.has(row) || !content.contains(row)) switchedOff.delete(row);
+      }
       for (const row of next) active.add(row);
       if (!hovering) applyOrder();
     }
