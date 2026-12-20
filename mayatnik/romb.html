@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=771"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=772"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1472,6 +1472,17 @@
     .romb-dimension-layer { position:fixed; inset:0; width:100vw; height:100dvh; z-index:3; pointer-events:none; }
     #romb-field-stage .romb-dimension-layer { clip-path:var(--romb-phase-ruler-clip,none); }
     .romb-dimension-layer [hidden], .romb-dimension-layer[hidden] { display:none; }
+    #romb-fit-measures {
+      position:fixed; inset:0; width:100vw; height:100dvh; z-index:3; pointer-events:none;
+      color:#c5c5c5; opacity:.52; filter:drop-shadow(0 -1px 0 #0009);
+    }
+    #romb-fit-measures[hidden], #romb-fit-measures [hidden] { display:none; }
+    #romb-fit-measures path { fill:none; stroke:currentColor; stroke-width:1; stroke-linejoin:round; }
+    #romb-fit-measures .guides { stroke-dasharray:3 4; opacity:.58; }
+    #romb-fit-measures text {
+      font:14px "OpenGost Type B", sans-serif; font-variant-numeric:tabular-nums;
+      text-anchor:middle; dominant-baseline:central; fill:currentColor;
+    }
     .romb-dimension-layer g { color:#d4eff0; }
     .romb-dimension-layer [data-side="0"] { color:#ffe19b; }
     .romb-dimension-layer [data-side="1"] { color:#a4e9ff; }
@@ -5523,6 +5534,9 @@
           <svg class="romb-dimension-layer" aria-hidden="true">
             <g id="romb-field-width" hidden><path/><path class="romb-measure-extension"/><text/></g>
             <g id="romb-field-height" hidden><path/><path class="romb-measure-extension"/><text/></g>
+          </svg>
+          <svg id="romb-fit-measures" aria-hidden="true" hidden>
+            <path class="guides"/><path/><text/><text/><text/>
           </svg>
         </div>
         <div id="romb-overview" hidden>

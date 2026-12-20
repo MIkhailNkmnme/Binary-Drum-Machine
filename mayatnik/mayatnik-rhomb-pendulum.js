@@ -44,6 +44,7 @@
   const fieldActionsNext = fieldActions?.nextElementSibling;
   const fieldWidthRuler = fieldActions?.querySelector("#romb-field-width");
   const fieldHeightRuler = fieldActions?.querySelector("#romb-field-height");
+  const fitMeasures = fieldActions?.querySelector("#romb-fit-measures");
   const dimensionLines = new Map();
   let fieldDimensions, measurePointer, highlightedMeasure;
   let draftZoomBounds, playSteps;
@@ -12720,7 +12721,7 @@
         const screen = hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
         positionFieldAxes(rect, hideBuilderGuides ? null : screen, x, y, w, h, scale, axes);
         if (fieldActions.parentElement === fieldStage)
-          positionFieldActions(rect, showActions ? screen : null, printedField);
+          positionFieldActions(rect, showActions ? screen : null, printedField, false, raster.selection);
       }
       if (wave) {
         combinedView.hidden = true;
@@ -20774,7 +20775,78 @@
     return limit;
   }
 
-  function positionFieldActions(rect, field, dimensions, sideWorkspace = false) {
+  // Count through the first occupied cell on the screen's left edge, including
+  // its full row. Only this one edge needs sampling, even during playback.
+  function firstLeftContact(bounds, turns, height, projection) {
+    if (!frame || rhombCopiesActive() || fractalActive()) return 0;
+    const packed = paintScene.packed?.source === field ? paintScene.packed : null;
+    // selectedFieldBit writes its source coordinates back into the selection.
+    const selection = projection && {...projection};
+    const {origin} = fieldColumns();
+    const parity = renderedRowParity(packed?.unfold ? 0 : fieldRowOrigin());
+    for (let i = 0; i < height; i++) {
+      const line = turns === 0 ? i : turns === 1 ? bounds.bottom - bounds.top - 1 :
+        turns === 2 ? height - 1 - i : 0;
+      const column = turns === 0 ? bounds.left : turns === 1 ? bounds.left + i :
+        turns === 2 ? bounds.right - 1 : bounds.right - 1 - i;
+      if (selection) {
+        if (selectedFieldBit(selection, line, column) >= 0) return i + 1;
+        continue;
+      }
+      const row = packed?.rows ? packed.rows[line] : line;
+      if (row == null || (parity >= 0 && (row & 1) !== parity)) continue;
+      const col = sourceColumn(column + origin, field.W);
+      const bit = field.val[row * field.W + col];
+      if (bit >= 0 && !(hiddenCheckerBits && hidesCheckerCell(row, col, bit))) return i + 1;
+    }
+    return 0;
+  }
+
+  function positionFitMeasures(box, bounds, viewport, upperIconEnd, projection) {
+    if (!fitMeasures) return;
+    const {left, right, top, bottom} = box;
+    if (!bounds || fieldFramesVisible() || options.square || builder?.active ||
+        left < viewport.left || right > viewport.right || top < viewport.top || bottom > viewport.bottom) {
+      fitMeasures.setAttribute("hidden", "");
+      return;
+    }
+    const turns = fieldTurn?.turns ?? 0;
+    const w = bounds.right - bounds.left, h = bounds.bottom - bounds.top;
+    const width = turns % 2 ? h : w, height = turns % 2 ? w : h;
+    const [guides, arrows, across, full, part] = fitMeasures.children;
+    let dashed = "", solid = "";
+    // Leave a transparent opening in each line for the horizontal number.
+    function ruler(text, value, vertical, from, to, edge, space, side) {
+      const label = formatter.format(value);
+      const half = 5 + label.length * 4;
+      const gap = vertical ? 12 : half;
+      const offset = Math.min(38, space - (vertical ? half : 11) - 4);
+      const visible = value > 0 && offset >= 16 && to - from >= 2 * gap + 20;
+      text.toggleAttribute("hidden", !visible);
+      if (!visible) return;
+      const at = edge + side * offset, mid = (from + to) / 2;
+      const point = (a, b) => vertical ? [b, a] : [a, b];
+      for (const [tip, dir] of [[from, 1], [to, -1]]) {
+        dashed += `M${point(tip, edge + side * 3)}L${point(tip, at + side * 5)}`;
+        solid += `M${point(tip, at)}L${point(mid - dir * gap, at)}` +
+          `M${point(tip + dir * 7, at - 3)}L${point(tip, at)}L${point(tip + dir * 7, at + 3)}`;
+      }
+      const [x, y] = point(mid, at);
+      text.setAttribute("x", x);
+      text.setAttribute("y", y);
+      if (text.textContent !== label) text.textContent = label;
+    }
+    ruler(across, width, false, left, right, top, top - upperIconEnd, -1);
+    ruler(full, height, true, top, bottom, right, viewport.right - right, 1);
+    const room = left - viewport.left;
+    const count = room >= 29 && bottom - top >= 44 ? firstLeftContact(bounds, turns, height, projection) : 0;
+    ruler(part, count < height ? count : 0, true, top, top + (bottom - top) * count / height, left, room, -1);
+    if (guides.getAttribute("d") !== dashed) guides.setAttribute("d", dashed);
+    if (arrows.getAttribute("d") !== solid) arrows.setAttribute("d", solid);
+    fitMeasures.toggleAttribute("hidden", !solid);
+  }
+
+  function positionFieldActions(rect, field, dimensions, sideWorkspace = false, projection = null) {
     const dock = field && play.getBoundingClientRect();
     const physical = !sideWorkspace && fieldTurn?.active ? fieldTurn.physicalRect() : rect;
     const left = Math.max(0, physical.left), right = Math.min(document.documentElement.clientWidth, physical.right);
@@ -20827,6 +20899,9 @@
       192+upperDock.height,upperEnd-upperStart,2*(axis-left),2*(right-axis),
       narrowSides ? (right-left)*.6 : Infinity)) : 0;
     const upperCenter=upperStart+upperWidth/2;
+    const upperSize=Math.round(Math.min(168,upperWidth*.75,Math.max(0,upperEnd-upperStart)*.8));
+    // Both glyphs end at 82.5% of their square mask.
+    positionFitMeasures(field, dimensions, {left,right,top:upperStart,bottom:lowerEnd}, upperCenter+upperSize*.325, projection);
     const zones = {
       back:[left, top, axis, sideEnd],
       forward:[axis, top, right, sideEnd],
@@ -20848,7 +20923,7 @@
       // Size and position the two masks independently of the clickable halves.
       const size = Math.round(side
         ? Math.min(128, band * .8, width * .48, width - diameter / 2)
-        : Math.min(168, width * .75, height * .8));
+        : upper ? upperSize : Math.min(168, width * .75, height * .8));
       let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
       if (!side) {
         style += `;--romb-play-center:${(upper ? upperCenter : playCenter)-y}px;--romb-play-cap:${upper ? 0 : cap}px`;
