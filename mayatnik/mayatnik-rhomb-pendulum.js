@@ -41,6 +41,24 @@
   let constructionWidthCache = null;
   const fieldActions = draftTwo ? byId("romb-field-actions") : null;
   const fieldActionButtons = fieldActions?.querySelectorAll("button") ?? [];
+  const arrowDefaults = {contrast:50, thickness:14, gap:70, sides:20, "sides-hover":29,
+    "sides-press":35, play:31, "play-hover":44};
+  let arrowLook = arrowDefaults;
+  function applyArrowLook(values) {
+    arrowLook = values;
+    const {contrast, thickness, gap, ...tints} = values;
+    for (const [name, value] of Object.entries(tints))
+      fieldActions.style.setProperty("--romb-tint-" + name, value + "%");
+    // Half the vertical diagonal is also the horizontal run of each arm.
+    const w = 50 + thickness;
+    for (const direction of ["back","forward"]) {
+      const transform = direction === "back" ? `translate(${w} 0) scale(-1 1)` : "";
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 100">` +
+        `<path transform="${transform}" fill-opacity="${contrast / 100}" d="M0 0H${thickness}L${w} 50 ${thickness} 100H0L50 50Z"/></svg>`;
+      fieldActions.style.setProperty("--romb-arrow-" + direction, 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
+    }
+  }
+  if (fieldActions) applyArrowLook(arrowDefaults);
   const fieldActionsNext = fieldActions?.nextElementSibling;
   const fieldWidthRuler = fieldActions?.querySelector("#romb-field-width");
   const fieldHeightRuler = fieldActions?.querySelector("#romb-field-height");
@@ -20989,9 +21007,11 @@
     const lowerTop = clamp(Math.min(field.bottom, physical.bottom, playEnd - 140), top, lowerEnd);
     const phases = sideWorkspace && fieldActions.parentElement === phaseActionViewport;
     const narrowSides=sideWorkspace && !phases;
-    // Even in narrow panes leave room beside each diamond for its two arrows.
-    const maxDiagonal=Math.max(0,Math.min(1.6*(axis-left),1.6*(right-axis),
-      narrowSides ? (right-left)*.6 : Infinity));
+    // The mask can overlap the diamond's bounding box: their facing edges are parallel.
+    // Reserve a small margin even when the controls occupy only the editor's side strips.
+    const arrowRatio = (50 + arrowLook.thickness) / 100;
+    const sideRoom = Math.max(0, Math.min(axis-left, right-axis, narrowSides ? (right-left)*.2 : Infinity));
+    const maxDiagonal = sideRoom / (arrowRatio + .08);
     // Use the same diagonal on both axes, including the cutouts in the step zones.
     const diameter = Math.min(192 + (playEnd - lowerEnd), playEnd - lowerTop, maxDiagonal);
     const playTop = playEnd - diameter;
@@ -21042,13 +21062,11 @@
           ${mid}px ${bend}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,
           ${mid}px 100%,${outer}px 100%,${outer}px 0,
           ${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px)`;
-        // Each cutout spans its diamond's full vertical diagonal. Only the
-        // horizontal extent contracts when the space beside it is limited.
+        // Preserve the SVG aspect ratio for both diamonds, including on phones.
         const arrowMask = (name, start, diagonal) => {
-          const room = Math.max(0, Math.min(strip, width - diagonal / 2));
-          const arrowWidth = Math.min(diagonal * .46, room * .85);
-          const gap = Math.min(diagonal * .36, (room - arrowWidth) / 2);
-          const arrowX = back ? room - gap - arrowWidth : width - room + gap;
+          const arrowWidth = diagonal * arrowRatio;
+          const gap = Math.min(sideRoom - arrowWidth, diagonal * 1.25) * arrowLook.gap / 100;
+          const arrowX = back ? strip - gap - arrowWidth : width - strip + gap;
           return `;--romb-${name}-arrow-size:${arrowWidth}px ${diagonal}px;--romb-${name}-arrow-at:${arrowX}px ${start - y}px`;
         };
         // Phases stop accepting clicks at the dock, but their shade follows
@@ -26155,6 +26173,15 @@
   if (hubScene) syncFrameSlider();
   if (hubFour && window.parent === window) togglePlay();
   if (draftTwo) requestAnimationFrame(() => root.setAttribute("data-controls-ready",""));
+  if (fieldActions && mainTab && !scenePlayer && query.get("arrows") === "1") {
+    const tuning = document.createElement("script");
+    tuning.src = "rhomb-arrow-tuning.js?v=786";
+    tuning.onload = () => window.RhombArrowTuning.mount(fieldBoard, arrowDefaults, values => {
+      applyArrowLook(values);
+      redraw();
+    });
+    document.head.append(tuning);
+  }
   const observer = new ResizeObserver(redraw);
   observer.observe(canvas);
   if (fieldTurn) observer.observe(fieldStage);
