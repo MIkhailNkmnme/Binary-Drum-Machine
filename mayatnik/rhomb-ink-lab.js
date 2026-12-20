@@ -131,6 +131,9 @@
     const hiddenLevels=mergeRanges(ranges.filter(r=>Array.isArray(r) && r.length===2 &&
       r.every(Number.isInteger) && r[0]>=0 && r[0]<=r[1] && r[1]<=lastLevel));
     const levelPalette=Object.hasOwn(palettes,saved?.levelPalette) ? saved.levelPalette : 'classic';
+    const nestedParity=saved?.nestedParity===true;
+    const parityDepth=Number.isInteger(saved?.parityDepth) && saved.parityDepth>=1 && saved.parityDepth<=32
+      ? saved.parityDepth : 2;
     const readColors=values=>Object.fromEntries(Object.entries(values || {}).filter(([n,color])=>
       /^(0|[1-9][0-9]*)$/.test(n) && +n<=lastLevel && typeof color==='string' && /^#[0-9a-f]{6}$/i.test(color)));
     const colors=readColors(saved?.colors);
@@ -155,7 +158,7 @@
       ageSettings[key+'Color']=/^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
       ageSettings[key+'Palette']=Object.hasOwn(palettes,palette) ? palette : 'solid';
     }
-    return {levelPalette,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
+    return {levelPalette,nestedParity,parityDepth,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
       fresh,old,ageOnly,ageRule,steadyOpacity,freshColor,oldColor,...ageSettings};
   }
 
@@ -187,7 +190,9 @@
     if (storage) try { o=settings(JSON.parse(localStorage.getItem(storage))); } catch {}
     if (levelsOnly && o.mode!=='levels') o.mode='off';
     const levelInks=new Map();
-    let table, updateTable, current, exportJob, historyJob, rememberLevel;
+    let table, paintTable, current, exportJob, historyJob, rememberLevel;
+    let tableOpen=()=>false;
+    const grayShades=new Map();
     let five=false;
     const recent=new Map();
     function stopHistory() {
@@ -199,20 +204,72 @@
       stopHistory();
       recent.clear();
       current=null;
+      if (grayShades.size) {grayShades.clear();levelInks.clear();}
+    }
+    function countLevels(sources) {
+      const bins=new Map();
+      for (const source of sources) {
+        if (!source?.ink) continue;
+        const {ink,val}=source;
+        for (let i=0;i<val.length;i++) {
+          if (val[i]<0) continue;
+          const n=ink[i];
+          let counts=bins.get(n);
+          if (!counts) bins.set(n,counts=[0,0]);
+          counts[val[i]]++;
+        }
+      }
+      return bins;
+    }
+    const usesGrayGroups=()=>o.nestedParity && (o.levelPalette==='gray' || o.zeroPalette==='gray');
+    function prepareGrays() {
+      grayShades.clear();
+      if (!current || !usesGrayGroups()) return;
+      // Split on the low bits. Only allocate groups present in this frame.
+      const stride=2**o.parityDepth, groups=new Map();
+      for (const n of current.bins.keys()) {
+        const key=n%stride;
+        if (!groups.has(key)) groups.set(key,[]);
+        groups.get(key).push(n);
+      }
+      for (const group of groups.values()) {
+        group.sort((a,b)=>a-b);
+        const last=Math.max(1,group.length-1);
+        group.forEach((n,i)=>{
+          const channel=Math.round(255*i/last).toString(16).padStart(2,'0');
+          grayShades.set(n,'#'+channel.repeat(3));
+        });
+      }
+      levelInks.clear();
+    }
+    function updateTable(sources,kind,number,revision) {
+      const open=tableOpen();
+      if (o.mode!=='levels' || (!open && !usesGrayGroups())) return;
+      if (current && current.kind===kind && current.number===number && current.revision===revision) return;
+      exportJob?.abort();
+      if (current && (current.kind!==kind || current.number===number)) recent.clear();
+      current={kind,number,revision,bins:countLevels(sources)};
+      prepareGrays();
+      if (open) paintTable();
     }
     function paletteColor(key,n) {
       const palette=palettes[key];
       return key==='classic' ? autoColor(n) : palette[1+n%(palette.length-1)];
     }
+    function baseColor(key,n) {
+      if (o.nestedParity && key==='bw') return ((n >>> (o.parityDepth-1))&1) ? '#ffffff' : '#000000';
+      if (o.nestedParity && key==='gray') return grayShades.get(n) ?? '#000000';
+      return paletteColor(key,n);
+    }
     function colorAt(n) {
-      return o.colors[n] ?? paletteColor(o.levelPalette,n);
+      return o.colors[n] ?? baseColor(o.levelPalette,n);
     }
     function zeroAt(n,oneColor) {
       if (o.zeroPalette==='linked') {
         return oneColor.replace(/[0-9a-f]{2}/gi,part=>
           Math.round(parseInt(part,16)*o.zeroBrightness/100).toString(16).padStart(2,'0'));
       }
-      return o.zeroColors[n] ?? (o.zeroPalette==='solid' ? o.zeroColor : paletteColor(o.zeroPalette,n));
+      return o.zeroColors[n] ?? (o.zeroPalette==='solid' ? o.zeroColor : baseColor(o.zeroPalette,n));
     }
     function levelWord(n,bit=1) {
       let pair=levelInks.get(n);
@@ -601,6 +658,15 @@
             </section>
             <section class="level-palettes" aria-label="Палитра единиц"><b>1 · Единицы</b></section>
           </div>
+          <div class="level-parity" role="group" aria-label="Вложенная чётность нулей и единиц" hidden>
+            <button type="button" data-user-label aria-pressed="false" aria-label="Вложенная чётность" title="Разряд 1 разделяет чётные и нечётные уровни. Следующий делит каждую группу ещё раз. Ч/Б — по выбранному разряду. Серые — от чёрного к белому внутри группы.">Влож. чёт.</button>
+            <div>
+              <button type="button" aria-label="Уменьшить разряд" title="Уменьшить разряд">−</button>
+              <output aria-live="polite"></output>
+              <button type="button" aria-label="Увеличить разряд" title="Увеличить разряд">+</button>
+            </div>
+            <span title="Разность номеров соседних уровней одной группы"></span>
+          </div>
           <div class="level-visibility" role="group" aria-label="Заготовки видимости уровней"></div>
           <div class="level-age" role="group" aria-label="Подсветка по времени изменения">
             <div><button type="button" data-user-label data-age="fresh" title="Подсветить изменения последнего шага по выбранному правилу">Сейчас</button>
@@ -716,6 +782,13 @@
         #romb-level-table .level-age>button{width:90px;--tip:8px}
         #romb-level-table .level-age [data-rule]{--edge:#ffce81}
         #romb-level-table .level-age button:disabled{opacity:.45;cursor:default}
+        #romb-level-table .level-parity:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
+          gap:3px 10px;--edge:#8de6e3;color:var(--edge);font-size:12px}
+        #romb-level-table .level-parity div{display:flex;align-items:center;gap:2px}
+        #romb-level-table .level-parity div button{--tip:6px;width:32px;font-size:16px}
+        #romb-level-table .level-parity button:disabled{opacity:.42;cursor:default}
+        #romb-level-table .level-parity output{width:10ch;text-align:center}
+        #romb-level-table .level-parity span{color:#a7ccda}
         #romb-level-table .level-visibility{display:grid;grid-template-columns:repeat(4,120px);gap:2px 6px;justify-content:center}
         #romb-level-table .level-age{display:flex;flex-wrap:wrap;gap:2px 4px;justify-content:center}
         @container (max-width:529px) {
@@ -770,6 +843,7 @@
       const handle=table.querySelector('.level-head');
       let drag=null, popup=null;
       const isOpen=()=>table.open || !!popup;
+      tableOpen=isOpen;
       function placeTable(x,y) {
         const rect=table.getBoundingClientRect();
         if (!rect.width) return;
@@ -803,6 +877,7 @@
         saveColors();
       }
       function saveColors() {
+        prepareGrays();
         renderTable();
         try { localStorage.setItem(storage,JSON.stringify(o)); } catch {}
         change(true);
@@ -833,21 +908,6 @@
         const entry={row,zero,color,auto,enabled};
         lines.set(n,entry);
         return entry;
-      }
-      function countLevels(sources) {
-        const bins=new Map();
-        for (const source of sources) {
-          if (!source?.ink) continue;
-          const {ink,val}=source;
-          for (let i=0;i<val.length;i++) {
-            if (val[i]<0) continue;
-            const n=ink[i];
-            let counts=bins.get(n);
-            if (!counts) bins.set(n,counts=[0,0]);
-            counts[val[i]]++;
-          }
-        }
-        return bins;
       }
       function showCount(row,column,bit,value) {
         const cell=row.cells[column] ?? row.insertCell();
@@ -898,6 +958,31 @@
         strips[key]=strip;
         button.style.setProperty('--swatches',strip);
         zeroButton(key,name,'Палитра для всех нулей').style.setProperty('--swatches',strip);
+      }
+      const parity=tools.querySelector('.level-parity');
+      const [parityToggle,shallower,deeper]=parity.querySelectorAll('button');
+      const depthLabel=parity.querySelector('output'), strideLabel=parity.querySelector('span');
+      function setParity(enabled,depth) {
+        o.nestedParity=enabled;
+        o.parityDepth=depth;
+        levelInks.clear();
+        saveColors();
+      }
+      parityToggle.onclick=()=>setParity(!o.nestedParity,o.parityDepth);
+      shallower.onclick=()=>setParity(true,o.parityDepth-1);
+      deeper.onclick=()=>setParity(true,o.parityDepth+1);
+      function syncParity() {
+        parity.hidden=levelsOnly || ![o.zeroPalette,o.levelPalette].some(key=>key==='bw'||key==='gray');
+        if (parity.hidden) return;
+        parityToggle.setAttribute('aria-pressed',String(o.nestedParity));
+        shallower.disabled=o.parityDepth<=1;
+        deeper.disabled=o.parityDepth>=32;
+        const label='Разряд '+o.parityDepth;
+        if (depthLabel.textContent!==label) {
+          depthLabel.textContent=label;
+          strideLabel.textContent='Шаг '+(2**o.parityDepth);
+        }
+        strideLabel.hidden=!o.nestedParity;
       }
       const ageControls=Array.from(tools.querySelectorAll('[data-fresh],[data-old]'),group=>{
         const age=group.dataset.old ? 'old' : 'fresh';
@@ -1060,6 +1145,7 @@
         if (isOpen() && o.mode==='levels') remember(number,countLevels([source]));
       };
       function renderTable() {
+        syncParity();
         if (!current) return;
         const {kind,number}=current;
         const columns=five ? Math.min(5,number+1) : 1;
@@ -1119,6 +1205,13 @@
         let next=tbody.firstElementChild;
         for (const n of [...visible].sort((a,b)=>a-b)) {
           const {row,zero,color,auto,enabled}=lines.get(n)??addLevel(n);
+          const groupDepth=o.nestedParity && !parity.hidden ? o.parityDepth : 0;
+          if (row.groupDepth!==groupDepth) {
+            row.groupDepth=groupDepth;
+            if (groupDepth) row.cells[0].title='Группа '+(n%(2**groupDepth))+
+              ' · разряд '+groupDepth+' = '+((n >>> (groupDepth-1))&1);
+            else row.cells[0].removeAttribute('title');
+          }
           if (row!==next) tbody.insertBefore(row,next);
           next=row.nextElementSibling;
           while (row.cells.length>4+2*columns) row.deleteCell(-1);
@@ -1165,17 +1258,11 @@
         fillHistory();
         scroller.scrollLeft=0;
       };
-      updateTable=(sources,kind,number,revision)=>{
-        if (!isOpen() || o.mode!=='levels') return;
-        if (!current || current.kind!==kind || current.number!==number || current.revision!==revision) {
-          exportJob?.abort();
-          if (current && (current.kind!==kind || current.number===number)) recent.clear();
-          current={kind,number,revision,bins:countLevels(sources)};
-          remember(number,current.bins);
-          if (!exportJob) status.textContent='';
-          fillHistory();
-          renderTable();
-        }
+      paintTable=()=>{
+        remember(current.number,current.bins);
+        if (!exportJob) status.textContent='';
+        fillHistory();
+        renderTable();
       };
       range.onsubmit=async event=>{
         event.preventDefault();
@@ -1338,7 +1425,7 @@
       get levels(){return o.mode==='levels';},
       clearHistory,
       rememberLevel:(...args)=>rememberLevel?.(...args),
-      updateTable:(...args)=>updateTable?.(...args),
+      updateTable,
       capture:()=>({...o}),load:value=>{
         o=settings(value);
         clearHistory();
