@@ -957,29 +957,29 @@
   bottom:max(2px,env(safe-area-inset-bottom));
 }
 @media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
-  :is(.romb-hub-player,#playerRhomb) #romb-hub-watermark #romb-hub-brand-anchor {
+  #playerRhomb #romb-hub-watermark #romb-hub-brand-anchor {
     grid-template-columns:72px 72px minmax(0,1fr) 36px 36px;
     grid-template-areas:"name name name name name" "strobe step speed adjacent reset";
     grid-template-rows:36px 36px;
     gap:2px;
     width:min(520px,calc(100% - 8px));
   }
-  :is(.romb-hub-player,#playerRhomb) #romb-hub-brand-anchor .romb-brand-label {
+  #playerRhomb #romb-hub-brand-anchor .romb-brand-label {
     grid-area:1/1/2/-1; position:absolute; bottom:0;
     box-sizing:border-box; width:calc(50% - 18px); max-width:178px;
     justify-content:center; padding-inline:4px 18px;
   }
-  :is(.romb-hub-player,#playerRhomb) #romb-hub-brand-left .romb-brand-label { right:calc(50% + 18px); }
-  :is(.romb-hub-player,#playerRhomb) #romb-hub-brand-right .romb-brand-label {
+  #playerRhomb #romb-hub-brand-left .romb-brand-label { right:calc(50% + 18px); }
+  #playerRhomb #romb-hub-brand-right .romb-brand-label {
     left:calc(50% + 18px); padding-inline:18px 4px;
   }
-  :is(.romb-hub-player,#playerRhomb) .romb-brand-label > span { min-width:0; }
-  :is(.romb-hub-player,#playerRhomb) .romb-brand-label svg { max-width:100%; height:auto!important; }
-  :is(.romb-hub-player,#playerRhomb) #romb-hub-brand-anchor .romb-play-cell {
+  #playerRhomb .romb-brand-label > span { min-width:0; }
+  #playerRhomb .romb-brand-label svg { max-width:100%; height:auto!important; }
+  #playerRhomb #romb-hub-brand-anchor .romb-play-cell {
     grid-area:1/1/2/-1; justify-self:center;
   }
-  :is(.romb-hub-player,#playerRhomb) #romb-hub-brand-right > #romb-frame { display:none; }
-  :is(.romb-hub-player,#playerRhomb) #romb-hub-brand-right > .romb-frame-speed { width:100%; }
+  #playerRhomb #romb-hub-brand-right > #romb-frame { display:none; }
+  #playerRhomb #romb-hub-brand-right > .romb-frame-speed { width:100%; }
 }
 
 /* Ромб‑2 и Хаб. Стробоскоп находится в собственной группе. */
@@ -1000,13 +1000,43 @@
 #rhomb-pendulum .romb-flat-transport #romb-hub-brand-anchor .romb-brand-label::before {background:#101a21}
 .romb-flat-transport #romb-hub-brand-anchor .romb-brand-label svg > path {fill:#bac8d0}
 @media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
-  .romb-hub-player #romb-hub-watermark.romb-flat-transport #romb-hub-brand-anchor {
-    grid-template-columns:72px minmax(0,1fr) 36px 36px;
-    grid-template-areas:"name name name name" "step speed adjacent reset";
-  }
   #rhomb-pendulum:not(.romb-draft-mobile) .romb-compact-transport.romb-flat-transport #romb-hub-brand-anchor {
     grid-template-areas:"reset name name play site step speed";
   }
+}
+#rhomb-pendulum .romb-hub-player.romb-draft-mobile .romb-compact-transport #romb-reset {
+  width:var(--romb-mobile-slot); font:14px/14px system-ui,sans-serif;
+}
+.romb-hub-player.romb-draft-mobile #romb-reset :is(svg,span:not(:first-of-type)),
+.romb-hub-player.romb-draft-mobile #romb-reset::before,
+.romb-hub-player.romb-draft-mobile #romb-reset::after {display:none}
+/* Dragging anywhere on the labels seeks. Keep their taps and Play free
+   when the frame indicator travels over them. */
+.romb-hub-player.romb-draft-mobile #romb-brand-frame-grip {top:-18px; bottom:100%}
+.romb-hub-player.romb-draft-mobile #romb-hub-brand-anchor #romb-brand-target-frame > span {
+  translate:0 calc(-1 * var(--romb-play-size));
+}
+.romb-hub-player.romb-draft-mobile #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) {
+  font-size:10px;
+}
+.romb-hub-player.romb-draft-mobile #romb-hub-brand-anchor .romb-frame-speed #romb-speed {
+  top:50%;
+}
+/* Keep Play on the field axis. The two-frame control takes the slot
+   occupied by the groups button in the standalone draft. */
+@media(max-width:440px) { .romb-hub-player { --hub-play-size:32px; } }
+@media(max-width:349px) { .romb-hub-player { --hub-play-size:28px; } }
+.romb-hub-scene:has(.romb-hub-player.romb-draft-mobile) #romb-top-play { --unit:36px; }
+#rhomb-pendulum .romb-hub-player.romb-draft-mobile #romb-hub-watermark #romb-hub-brand-anchor {
+  --romb-play-size:var(--hub-play-size,36px);
+  bottom:env(safe-area-inset-bottom,0px); padding:0; border:0;
+  background:transparent; align-items:end; grid-template-rows:var(--romb-play-size);
+  grid-template-columns:var(--romb-mobile-slot) var(--romb-step-track) minmax(0,1fr)
+    var(--center-width) minmax(0,1fr) var(--romb-step-track) var(--romb-mobile-slot);
+  grid-template-areas:"reset step name play site speed adjacent";
+}
+#rhomb-pendulum .romb-hub-player.romb-draft-mobile #romb-hub-brand-anchor .romb-brand-label {
+  padding-inline:2px;
 }
 #rhomb-pendulum.romb-draft-mobile .romb-compact-transport.romb-flat-transport #romb-hub-brand-anchor {
   grid-template-columns:var(--romb-mobile-slot) var(--romb-step-track) minmax(0,1fr)

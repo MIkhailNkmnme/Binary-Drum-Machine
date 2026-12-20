@@ -446,6 +446,20 @@ window.RhombTransport = (() => {
     }
     brandRight.append(brandDomain, stepCounter, footerSpeed);
     const handset = byId("romb-handset");
+    // The Hub has no handset menu. Reuse the single-row controls on small
+    // screens while leaving the two-frame switch in the Hub footer.
+    const hubMobile = host.classList.contains("romb-hub-player") &&
+      matchMedia("(max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse)");
+    let compact = !!handset;
+    if (hubMobile) {
+      const syncLayout = () => {
+        compact = hubMobile.matches;
+        host.classList.toggle("romb-draft-mobile", compact);
+        footer.classList.toggle("romb-compact-transport", compact);
+      };
+      syncLayout();
+      hubMobile.addEventListener("change", syncLayout);
+    }
     if (handset) {
       // Keep the two frame controls accessible without a hover menu on the transport.
       footer.classList.add("romb-compact-transport");
@@ -511,7 +525,7 @@ window.RhombTransport = (() => {
         targetFrame.append(grip);
         // The number owns its whole strip. Elsewhere, a tap still activates
         // the underlying control until horizontal motion starts.
-        const surface = handset ? brandAnchor : targetFrame;
+        const surface = handset || hubMobile ? brandAnchor : targetFrame;
         let drag, skipClick = false;
         function engageFrame() {
           drag.active = true;
@@ -522,7 +536,7 @@ window.RhombTransport = (() => {
           if (event.button || !event.isPrimary || drag) return;
           skipClick = false;
           const source = event.target.closest("#romb-brand-target-frame, .romb-brand-label, #romb-play, .romb-wave-row-steps button, #romb-frame-control");
-          if (!source || frameSlider.disabled) return;
+          if (!source || (!compact && source !== targetFrame) || frameSlider.disabled) return;
           const travel = frameSlider.clientWidth - hubSliderThumbWidth;
           const min = Number(frameSlider.min), max = Number(frameSlider.max);
           if (travel <= 0 || min >= max) return;
@@ -574,8 +588,8 @@ window.RhombTransport = (() => {
             frameSlider.dispatchEvent(new Event("change",{bubbles:true}));
           }
         });
-        if (handset) surface.addEventListener("click", event => {
-          if (!event.detail) return;
+        if (surface === brandAnchor) surface.addEventListener("click", event => {
+          if (!compact || !event.detail) return;
           if (!skipClick && !targetFrame.contains(event.target)) return;
           skipClick = false;
           event.preventDefault();
@@ -605,7 +619,7 @@ window.RhombTransport = (() => {
       }).filter(Boolean);
       let playBounds;
       function frameMarkerHeight(x) {
-        if (handset) return playBounds.labelHeight;
+        if (compact) return playBounds.labelHeight;
         if (draftTwo) {
           // Lift the pointer continuously over the central Play diamond.
           const distance = Math.abs(x-(playBounds.left+playBounds.right)/2);
@@ -615,7 +629,7 @@ window.RhombTransport = (() => {
         return playBounds.height * (overPlay ? 2 : 1);
       }
       function pointerBase(top) {
-        return handset ? playBounds.bottom : top - (draftTwo ? 0 : 3);
+        return compact ? playBounds.bottom : top - (draftTwo ? 0 : 3);
       }
       updateBrandFramePresentation = (x, actualX = x, {actual,target} = getFrames()) => {
         if (scrubPreview) ({x,target} = scrubPreview);
@@ -636,11 +650,11 @@ window.RhombTransport = (() => {
         const height = frameMarkerHeight(x);
         const markerTop = playBounds.bottom - height, y = markerTop + height / 2;
         marker.style.left = x - 1 + "px";
-        marker.style.top = (handset ? markerTop - height : markerTop) + "px";
+        marker.style.top = (compact ? markerTop - height : markerTop) + "px";
         marker.style.height = height + "px";
         const actualHeight = frameMarkerHeight(actualX);
         const actualTop = playBounds.bottom - actualHeight;
-        const onGuide = handset && draftTwo;
+        const onGuide = compact && draftTwo;
         const targetBase = pointerBase(markerTop), actualBase = pointerBase(actualTop);
         const labelSpacing = draftTwo ? playBounds.labelHeight + 2 : 18;
         let labelLift = 0;
@@ -651,14 +665,14 @@ window.RhombTransport = (() => {
           if (Math.abs(actualX - x) < minDistance) labelLift = labelSpacing;
         }
         actualMarker.style.left = actualX - 1 + "px";
-        actualMarker.style.top = (handset ? actualTop - actualHeight : actualTop) - labelLift + "px";
-        actualMarker.style.height = actualHeight + (handset ? 0 : labelLift) + "px";
+        actualMarker.style.top = (compact ? actualTop - actualHeight : actualTop) - labelLift + "px";
+        actualMarker.style.height = actualHeight + (compact ? 0 : labelLift) + "px";
         targetFrame.style.left = x + "px";
         targetFrame.style.top = targetBase + "px";
         actualFrame.style.left = actualX + "px";
         actualFrame.style.top = onGuide ? "var(--panel-guide)" : actualBase - labelLift + "px";
         if (draftTwo) {
-          if (!handset) targetFrame.style.setProperty("--romb-stem-height", height + "px");
+          if (!compact) targetFrame.style.setProperty("--romb-stem-height", height + "px");
         } else {
           frameControl.style.setProperty("--brand-thumb-height", height + 8 + "px");
           frameControl.style.setProperty("--brand-thumb-margin", markerTop - playBounds.trackTop - 4 + "px");
@@ -691,7 +705,7 @@ window.RhombTransport = (() => {
         const button=play.getBoundingClientRect();
         const guideY = button.top + button.height / 2;
         frameControl.style.setProperty("--brand-guide-y", (guideY-frameControl.getBoundingClientRect().top)+"px");
-        if (handset && draftTwo) {
+        if (compact && draftTwo) {
           // On wide screens the two wings extend beyond the fixed centre anchor.
           const left = brandLeft.getBoundingClientRect(), right = brandRight.getBoundingClientRect();
           brandAnchor.style.setProperty("--panel-guide", (guideY-anchor.top-brandAnchor.clientTop)+"px");

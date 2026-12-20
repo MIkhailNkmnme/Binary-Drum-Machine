@@ -20225,9 +20225,14 @@
     // on every intermediate frame. A pause or arrival paints the exact result.
     const preparingHubScene = (resumeHubScene || (hubPlayer && sliderSeek)) && seekTarget !== null;
     const waitingForStep = pending && (playing || finishStepBeforePainting || manualAdjacentBase !== null);
-    // The picker commits on release; an open panel must not defer that repaint.
-    const shouldPaint = !fieldResize && !pendingAnimatrix && dirty && !preparingHubScene && !waitingForStep;
-    if (!shouldPaint && modernTransport && pending && seekTarget !== null) showSeekProgress(frame, seekTarget);
+    // Paint once on mobile so the controls are usable before frame 500.
+    // Never request intermediate frames from linked layers.
+    const preview = preparingHubScene && resumeHubScene && hubPlayer && !sliderSeek &&
+      !hubLayers.triangle.enabled && !hubLayers.compare.enabled && !playbackBounds.has(canvas) &&
+      !!root.querySelector(".romb-hub-player.romb-draft-mobile");
+    const shouldPaint = !fieldResize && !pendingAnimatrix && dirty &&
+      (preview || (!preparingHubScene && !waitingForStep));
+    if ((!shouldPaint || preview) && modernTransport && pending && seekTarget !== null) showSeekProgress(frame, seekTarget);
     if (shouldPaint) {
       dirty = false;
       paint();

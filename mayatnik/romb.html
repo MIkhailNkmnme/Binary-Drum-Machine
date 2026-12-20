@@ -87,7 +87,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=766"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="rhomb-transport.js?v=788"></script>
+  <script defer src="rhomb-transport.js?v=789"></script>
   <script defer src="rhomb-ink-lab.js?v=782"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=605"></script>
@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=788"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=789"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -3234,6 +3234,9 @@
     @media(max-height:430px) {
       .romb-hub-scene #romb-board #romb-overview {right:calc(104px + env(safe-area-inset-right,0px))}
     }
+    .romb-hub-scene:has(.romb-scale-mode-cluster:not([hidden])) #romb-hub-groups {
+      z-index:12;
+    }
     .romb-hub-scene #romb-top-play {
       --unit:clamp(20px,4.8vw,36px);
       position:fixed; top:env(safe-area-inset-top,0px); z-index:63;
@@ -3817,7 +3820,7 @@
       --c:#a8bac9; --cyan:var(--c);
     }
   </style>
-  <link rel="stylesheet" href="rhomb-transport.css?v=788">
+  <link rel="stylesheet" href="rhomb-transport.css?v=789">
   <style>
     #romb-sound-panel:not([hidden]) { display:grid;gap:2px;width:100%;min-width:0 }
     #romb-sound-panel[hidden] {display:none!important}
