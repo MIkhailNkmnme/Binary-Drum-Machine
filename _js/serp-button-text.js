@@ -45,13 +45,13 @@
   const main = '16px "Zerk Serp"';
   const mini = '16px "Zerk Serp Mini"';
   const micro = '16px "Zerk Serp Micro"';
+  const fold = '16px "Zerk Serp Fold"';
   const ctx = document.createElement("canvas").getContext("2d");
-  const microCtx = document.createElement("canvas").getContext("2d");
-  if (!ctx || !microCtx || !document.fonts || !window.ResizeObserver) return;
+  if (!ctx || !document.fonts || !window.ResizeObserver) return;
 
   // Paint above overflow-clipped panels. The original 15px row remains the
   // sole pointer target, so moving directly to either neighbour always works.
-  const zoomable = 'button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-head, .romb-size-track output';
+  const zoomable = 'button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-head, .romb-size-track output, .romb-checker-pair > .gz-pm';
   const preview = document.createElement("div");
   preview.id = "romb-serp-preview";
   preview.setAttribute("aria-hidden", "true");
@@ -150,19 +150,18 @@
   // Leave the full text in the DOM, including the accessible name. Only the
   // compact face paints a shortened prefix, and only on actual overflow.
   function fitLabel(label, space) {
-    if (space <= 0 || microCtx.measureText(label).width <= space) return "";
+    if (space <= 0 || ctx.measureText(label).width <= space) return "";
     const letters = Array.from(label);
     let start = 0, end = letters.length;
     while (start + 1 < end) {
       const mid = Math.floor((start + end) / 2);
-      if (microCtx.measureText(letters.slice(0, mid).join("") + ".").width <= space) start = mid;
+      if (ctx.measureText(letters.slice(0, mid).join("") + ".").width <= space) start = mid;
       else end = mid;
     }
     return letters.slice(0, start).join("").replace(/[\s.,·:—–-]+$/u, "") + ".";
   }
 
   function start() {
-    microCtx.font = micro;
     bindPreview();
     ctx.font = main;
     const pending = new Set();
@@ -176,7 +175,8 @@
     // to its own text. Switching faces must not change the size decision.
     function measure(control, changes) {
       if (!control.isConnected || !control.clientWidth) return;
-      const compact = control.offsetHeight === 15 || control.matches("#romb-level-groups .level-parity output, .romb-checker-pair > .gz-pm");
+      const readout = control.matches("#romb-level-groups .level-parity output");
+      const compact = !readout && (control.offsetHeight === 15 || control.matches(".romb-checker-pair > .gz-pm"));
       const style = getComputedStyle(control);
       const inner = control.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       const horizontal = style.display.includes("flex") && style.flexDirection.startsWith("row");
@@ -208,7 +208,8 @@
         const type = getComputedStyle(part);
         if (type.fontSize === "0px" && !part.hasAttribute("data-serp-short")) continue;
         const label = text.toLowerCase();
-        const face = compact ? "micro" : ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini";
+        // The folded and unfolded masters have identical advances, including digits.
+        const face = readout ? "micro" : compact ? "fold" : ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini";
         const canShorten = compact && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&
           !part.matches("output,[style*='--swatches']");
         const short = canShorten ? fitLabel(label, space) : "";
@@ -261,7 +262,7 @@
   }
 
   // If a font is unavailable, retain the original readable UI.
-  Promise.all([document.fonts.load(main), document.fonts.load(mini), document.fonts.load(micro)])
+  Promise.all([document.fonts.load(main), document.fonts.load(mini), document.fonts.load(micro), document.fonts.load(fold)])
     .then(faces => { if (faces.every(list => list.length)) start(); })
     .catch(() => {});
 })();

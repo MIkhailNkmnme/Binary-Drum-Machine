@@ -17,6 +17,12 @@
   font-display:swap;
 }
 
+@font-face {
+  font-family:"Zerk Serp Fold";
+  src:url("../_fonts/ZerkSerpFold.ttf?v=819") format("truetype");
+  font-display:swap;
+}
+
 /* Existing per-button type overrides use !important. Limit the override
    to the text nodes selected by serp-button-text.js in the standalone draft. */
 @layer serp-labels {
@@ -58,12 +64,16 @@
   }
   [data-serp-face="normal"] { --serp-face:"Zerk Serp"; }
   [data-serp-face="mini"] { --serp-face:"Zerk Serp Mini"; }
+  [data-serp-face="fold"] {
+    --serp-face:"Zerk Serp Fold";
+    line-height:15px !important;
+  }
   [data-serp-face="micro"] {
     --serp-face:"Zerk Serp Micro";
     line-height:15px !important;
   }
   #romb-level-groups .level-parity output[data-serp-face="micro"] { line-height:7px !important; }
-  .gz-nm[data-serp-face]:not([data-serp-face="micro"]) { line-height:16px !important; }
+  .gz-nm[data-serp-face]:not([data-serp-face="micro"],[data-serp-face="fold"]) { line-height:16px !important; }
   .gz-nm[data-serp-face] {
     min-width:0;
     white-space:nowrap;
@@ -267,6 +277,9 @@
   #rhomb-pendulum .gz-hx.gz-pair.romb-bit-palette {
     grid-template-columns:1fr var(--serp-quarter) 1fr;
   }
+  /* Allow for the fourth glyph in xnr2 and the diagonal ends of the row. */
+  #rhomb-pendulum #romb-phase-rhomb-controls { grid-template-columns:40fr 36fr 51fr; }
+  #rhomb-pendulum .romb-checker-pair > .gz-pm { height:var(--serp-height); }
   #rhomb-pendulum .romb-checker-pair > button.gz-half { width:var(--serp-quarter); }
 
   /* N and its two arrows. The track and the thumb remain native inputs. */

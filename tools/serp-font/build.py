@@ -126,7 +126,7 @@ def add_ink_layers(font, layers):
                     Paint=dict(Format=PaintFormat.PaintSolid, PaletteIndex=0xffff, Alpha=alpha))
 
     paints = {
-        name: dict(Format=PaintFormat.PaintColrLayers,
+        name: ink(name, 1.0) if second is None else dict(Format=PaintFormat.PaintColrLayers,
                    Layers=[ink(name, 1.0), ink(second, 0.5)])
         for name, second in layers.items()
     }
@@ -134,16 +134,18 @@ def add_ink_layers(font, layers):
     font['COLR'] = buildCOLR(paints, version=1, glyphMap=font.getReverseGlyphMap())
 
 
-def glyph(rows, width, height, second=False):
-    """Each set bit occupies exactly two unit squares of a 2 × 2 cell."""
+def glyph(rows, width, height, second=False, *, folded=False):
+    """Fold both rows of the primary diagonal into one solid 2 × 1 cell."""
+    dots = ((1, 0), (0, 1)) if second else ((0, 0), (1, 1))
+    pitch = 1 if folded else 2
     pen = TTGlyphPen(None)
     for row, mask in enumerate(rows):
         for col in range(width):
             if not mask & (1 << (width - col - 1)):
                 continue
-            for dx, dy in (((1, 0), (0, 1)) if second else ((0, 0), (1, 1))):
+            for dx, dy in dots:
                 x = (1 + 2 * col + dx) * UNIT
-                y = (height * 2 - 1 - 2 * row - dy) * UNIT
+                y = ((height - row) * pitch - 1 - (0 if folded else dy)) * UNIT
                 pen.moveTo((x, y))
                 pen.lineTo((x, y + UNIT))
                 pen.lineTo((x + UNIT, y + UNIT))
@@ -152,7 +154,7 @@ def glyph(rows, width, height, second=False):
     return pen.glyph()
 
 
-def build(family, master, height, digit_width):
+def build(family, master, height, digit_width, *, folded=False):
     pixels = {ch: bytes.fromhex(pattern) for ch, pattern in master.items()}
     for left, right in zip('([<«/', ')]>»\\'):
         width = max(pixels[left]).bit_length()
@@ -160,15 +162,18 @@ def build(family, master, height, digit_width):
     for key, source in zip('ABCEHKMOPTXaceopxy−–—‑  ', 'АВСЕНКМОРТХасеорху----  '):
         pixels[key] = pixels[source]
     cmap = {ord(c): f'uni{ord(c):04X}' for c in pixels}
-    outlines = {'.notdef': glyph([7] + [5] * (height - 2) + [7], 3, height)}
+    outlines = {'.notdef': glyph([7] + [5] * (height - 2) + [7], 3, height, folded=folded)}
     advances = {'.notdef': 8 * UNIT}
     layers = {}
     for char, rows in pixels.items():
         width = digit_width if char.isdigit() and char.isascii() else max(1, max(rows).bit_length())
         name = cmap[ord(char)]
-        outlines[name] = glyph(rows, width, height)
+        outlines[name] = glyph(rows, width, height, folded=folded)
         advances[name] = 2 * (width + 1) * UNIT
-        if any(rows):
+        if folded and any(rows):
+            # A solid COLR layer keeps the same pixel rasterizer as the open face.
+            layers[name] = None
+        elif any(rows):
             second = name + '.secondary'
             outlines[second] = glyph(rows, width, height, second=True)
             advances[second] = advances[name]
@@ -184,7 +189,7 @@ def build(family, master, height, digit_width):
         for name, advance in advances.items()
     })
     # Allow the eighth row of р, у, ф, ц and щ in a 16-pixel line.
-    ascent = {7: 14, 5: 13, 3: 11}[height] * UNIT
+    ascent = (12 if folded else {7: 14, 5: 13, 3: 11}[height]) * UNIT
     descent = 16 * UNIT - ascent
     font.setupHorizontalHeader(ascent=ascent, descent=-descent)
     slug = family.replace(' ', '')
@@ -194,7 +199,8 @@ def build(family, master, height, digit_width):
                              version='Version 1.2'))
     font.setupOS2(sTypoAscender=ascent, sTypoDescender=-descent,
                   usWinAscent=ascent, usWinDescent=descent,
-                  sxHeight=2 * max(3, height - 2) * UNIT, sCapHeight=2 * height * UNIT)
+                  sxHeight=(1 if folded else 2) * max(3, height - 2) * UNIT,
+                  sCapHeight=(1 if folded else 2) * height * UNIT)
     font.setupPost()
     add_ink_layers(font.font, layers)
     font.font['head'].fontRevision = 1.2
@@ -205,5 +211,6 @@ def build(family, master, height, digit_width):
 
 if __name__ == '__main__':
     build('Zerk Serp', REGULAR, 7, 5)
+    build('Zerk Serp Fold', REGULAR, 7, 5, folded=True)
     build('Zerk Serp Mini', MINI, 5, 3)
     build('Zerk Serp Micro', MICRO, 3, 3)
