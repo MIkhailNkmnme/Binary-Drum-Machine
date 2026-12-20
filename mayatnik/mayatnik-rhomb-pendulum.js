@@ -11790,14 +11790,18 @@
     }
   }
 
-  function paintWaveBlockPixels(block, pass, parts, geometry, output, samples, ratio = 1, nativeCells = false, screenTop, cellOutput) {
+  function paintWaveBlockPixels(block, pass, parts, geometry, output, samples, ratio = 1, nativeCells = false, screenTop, cellOutput, lastBlock) {
     const screenSample = plainScreenSample(geometry.scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     const {width:stride, height, x, y, scale} = geometry;
     let scratch = screenTop === undefined ? null : wavePartScratch;
     const digits = !nativeCells && showBitDigits && scale >= digitMinScale && !onlyContourCells();
     withWaveBlock(block, pass, () => {
       renderRhombs = sourceRhombs();
-      const marks = livePatternMarks();
+      // Adjacent native tiles often share the same block. Its pattern
+      // painter owns reusable arrays, so only reuse consecutive results.
+      const marks = lastBlock?.block===block && lastBlock.painter===patternPainter
+        ? lastBlock.marks : livePatternMarks();
+      if (lastBlock) Object.assign(lastBlock,{block,painter:patternPainter,marks});
       for (const part of parts) {
         if (!part.width || !part.height) continue;
         const nativeBounds = part.foldColumns?.bounds ?? part.bounds;
@@ -12179,21 +12183,48 @@
     axisSearchCount.textContent = `Найдено: ${formatter.format(count)} · ${items.length} блоков`;
   }
 
-  function paintWaveField(raster, scale, width, height, ratio, layout, cells) {
+  function paintWaveField(raster, scale, width, height, ratio, layout, average, copies) {
     syncWaveFoldColumnsButton(layout);
     const {items} = layout;
     const showPhases = halfPhaseMode() && items.length > 0;
     renderingPhaseSource = showPhases;
-    words.fill(0);
-    for (const item of items) {
-      const {block, bounds} = item;
-      const top = Math.max(0, Math.floor(raster.y + item.top * scale));
-      const bottom = Math.min(height, Math.ceil(raster.y + (item.top + item.height) * scale));
-      if (bottom <= top) continue;
-      const output = words.subarray(top * width, bottom * width);
-      paintWaveBlockPixels(block, fieldWave.pass, item.parts, {width, height:bottom - top, scale,
-        x:raster.x + (item.left - bounds.left) * scale,
-        y:raster.y + (item.top - bounds.top) * scale - top}, output, flatSamples, ratio, false, top, cells?.subarray(top*width,bottom*width));
+    const logic=copies?.hasLogic;
+    const palette=logic && [screenInk(colorWords[0],false,0),screenInk(colorWords[1],false,1)];
+    const lastBlock=average ? {} : null;
+    function paintBlocks(target,samples,geometry,cells) {
+      const {x,y,width,height,scale}=geometry;
+      target.fill(0);
+      cells?.fill(0);
+      for (const item of items) {
+        const {block, bounds} = item;
+        const top = Math.max(0, Math.floor(y + item.top * scale));
+        const bottom = Math.min(height, Math.ceil(y + (item.top + item.height) * scale));
+        if (bottom <= top || x+item.left*scale>=width || x+(item.left+item.width)*scale<=0) continue;
+        const output = target.subarray(top * width, bottom * width);
+        paintWaveBlockPixels(block, fieldWave.pass, item.parts, {width, height:bottom - top, scale,
+          x:x + (item.left - bounds.left) * scale,
+          y:y + (item.top - bounds.top) * scale - top}, output, samples, ratio, false, top,
+          cells?.subarray(top*width,bottom*width),lastBlock);
+      }
+      if (logic) copies.compose(target,cells,geometry,palette,plainScreenSample(scale));
+    }
+    if (average) {
+      const boxes=items.map(item=>[item.left,item.top,item.left+item.width,item.top+item.height]);
+      const snapshots=copies?.visibleBoxes ?? [];
+      window.MayatnikRhombFreePhases.averageColors({width,height,scale,x:raster.x,y:raster.y,words,
+        boxes:boxes.concat(snapshots),
+        paint(tile,bx,by) {
+          tile.samples??=createFlatSamples(tile.width,true);
+          if (logic) tile.bits??=new Uint8Array(tile.pixels.length);
+          const native={x:-bx,y:-by,width:tile.width,height:tile.height,scale:1};
+          paintBlocks(tile.pixels,tile.samples,native,logic ? tile.bits : null);
+          if (snapshots.length) copies.blendTile(tile,native);
+        }});
+    } else {
+      const cells=logic ? new Uint8Array(width*height) : null;
+      paintBlocks(words,flatSamples,{x:raster.x,y:raster.y,width,height,scale},cells);
+      if (cells && showBitDigits && scale>=digitMinScale && Number.isInteger(scale) && !onlyContourCells())
+        drawPhaseDigits(words,cells,width,height,scale,-raster.x,-raster.y,false);
     }
     // The existing phase panel follows the block selected by the source toggle
     // (or the first one). Its four native phases are never stitched across sources.
@@ -12525,8 +12556,9 @@
       const viewWidth = bounds.right - bounds.left;
       const viewHeight = bounds.bottom - bounds.top;
       const plainFactor = plainPhaseFactor(selectedScale);
-      const averageField = !!plainFactor && !wave && !isolated && !four && !wholeStudy && !rhombLayout &&
-        (!assembly || assembly==="sides") && !manualFilm?.active && !stackPane && !fieldStack?.active && !rhombCopiesActive();
+      const averageField = !!plainFactor && !manualFilm?.active && !stackPane && !fieldStack?.active &&
+        (!!wave || (!isolated && !four && !wholeStudy && !rhombLayout &&
+          (!assembly || assembly==="sides") && !rhombCopiesActive()));
       fieldBoard.toggleAttribute("data-average-field",averageField);
       syncPlainPhaseButton(averageField ? 0 : plainFactor);
       if (plainFactor && !averageField) {
@@ -12674,14 +12706,8 @@
         combinedView.hidden = true;
         hideCornerCopies();
         if (!waveVertexStates.size) clearVertexFlash();
-        const copyBits = !halfPhases && !view.gifCrop.enabled && waveCopies?.hasLogic ? new Uint8Array(w*h) : null;
-        const items = paintWaveField(raster, scale, w, h, ratio, waveLayout, copyBits);
-        if (copyBits) {
-          waveCopies.compose(words,copyBits,{x,y,width:w,height:h,scale},
-            [screenInk(colorWords[0],false,0),screenInk(colorWords[1],false,1)],plainScreenSample(scale));
-          if (showBitDigits && scale>=digitMinScale && Number.isInteger(scale) && !onlyContourCells())
-            drawPhaseDigits(words,copyBits,w,h,scale,-x,-y,false);
-        }
+        const copies=!halfPhases && !view.gifCrop.enabled ? waveCopies : null;
+        const items = paintWaveField(raster, scale, w, h, ratio, waveLayout, averageField, copies);
         renderingPhaseSource = halfPhases && items.length > 0;
         context.putImageData(pixels, 0, 0);
         const showAxes = !renderingPhaseSource && options.searchAxes;
@@ -12708,7 +12734,7 @@
         const camera = {x, y, scale, width:w, height:h};
         const gapLayout=waveCopies?.gapsOn ? JSON.stringify([fieldWave.revision,fieldWave.rowPreview,items.map(item=>
           item.parts.map(p=>[p.kind,p.left,p.top,p.width,p.height,p.upward,p.effects,p.unfoldKey]))]) : null;
-        waveCopies?.paint(context, renderingPhaseSource || view.gifCrop.enabled ? null : camera, fieldWave.revision,gapLayout);
+        waveCopies?.paint(context, renderingPhaseSource || view.gifCrop.enabled ? null : camera, fieldWave.revision,gapLayout,averageField);
         paintWaveVertexLayers(context, camera, ratio, items);
         if (!phaseField) paintWaveLabels(items, camera, rect, fitOriginal);
         paintWaveFieldEditor(items, camera, rect);
@@ -25368,7 +25394,7 @@
         if (frameDifferenceButton) frameDifferenceButton.disabled = !!selectedAssembly;
         canvas.setAttribute("aria-label", active ? "Битовое поле Аниматрицы" : canvasLabel);
         frameSlider.setAttribute("aria-label", active ? "Проход Аниматрицы" : frameSliderLabel);
-        plainZoomButton.title = active ? "Уменьшить все блоки Аниматрицы. Ромб над пуском переключает общую фазу выборки" : plainZoomTitle;
+        plainZoomButton.title = active ? "Уменьшить все блоки Аниматрицы с усреднением цветов ниже 1:1" : plainZoomTitle;
         plainZoomButton.setAttribute("aria-label", plainZoomButton.title);
         if (active) {
           syncWaveSourceControls();

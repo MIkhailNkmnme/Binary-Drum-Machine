@@ -414,7 +414,40 @@ window.MayatnikWaveCopies = {
         }
       }
     }
-    function paint(ctx,view,sourceRevision,layoutKey) {
+    function drawImages(ctx,view) {
+      ctx.imageSmoothingEnabled=false;
+      for(const c of layers){
+        if(c.hidden || c.logic)continue;
+        const r=box(c), s=view.scale;
+        const x=Math.round(view.x+r.left*s), y=Math.round(view.y+r.top*s);
+        const [a,b,m,n]=c.matrix;
+        ctx.setTransform(a*s,b*s,m*s,n*s,x+r.ox*s,y+r.oy*s);
+        ctx.globalAlpha=c.alpha;
+        ctx.drawImage(c.image,0,0);
+      }
+    }
+    // Blend translucent snapshots onto the native bit result before averaging.
+    // Read back only the bounded scratch tile, never the complete layout.
+    let scratch;
+    function blendTile(tile,view) {
+      if (!layers.some(c=>{
+        if (c.hidden || c.logic) return false;
+        const r=box(c), x=view.x+r.left, y=view.y+r.top;
+        return x<tile.width && y<tile.height && x+r.width>0 && y+r.height>0;
+      })) return;
+      if (!scratch) scratch=document.createElement("canvas").getContext("2d",{willReadFrequently:true});
+      const {width,height,pixels}=tile;
+      if (scratch.canvas.width!==width || scratch.canvas.height!==height) {
+        scratch.canvas.width=width;
+        scratch.canvas.height=height;
+      }
+      scratch.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),width,height),0,0);
+      scratch.save();
+      drawImages(scratch,view);
+      scratch.restore();
+      pixels.set(new Uint32Array(scratch.getImageData(0,0,width,height).data.buffer));
+    }
+    function paint(ctx,view,sourceRevision,layoutKey,imagesIncluded=false) {
       if(gapsOn && gapRevision===undefined)gapRevision=layoutKey;
       if(gapsOn && gapRevision!==layoutKey) {
         gapRevision=layoutKey;
@@ -432,16 +465,7 @@ window.MayatnikWaveCopies = {
       }
       if(hidden){ drag=null; return; }
       ctx.save();
-      ctx.imageSmoothingEnabled=false;
-      for(const c of layers){
-        if(c.hidden || c.logic)continue;
-        const r=box(c), s=view.scale;
-        const x=Math.round(view.x+r.left*s), y=Math.round(view.y+r.top*s);
-        const [a,b,m,n]=c.matrix;
-        ctx.setTransform(a*s,b*s,m*s,n*s,x+r.ox*s,y+r.oy*s);
-        ctx.globalAlpha=c.alpha;
-        ctx.drawImage(c.image,0,0);
-      }
+      if (!imagesIncluded) drawImages(ctx,view);
       if(gapsOn && gapOverlay) {
         const {image,left,top}=gapOverlay;
         ctx.resetTransform();ctx.globalAlpha=1;
@@ -523,7 +547,13 @@ window.MayatnikWaveCopies = {
     window.addEventListener("resize",()=>{
       if(panel.style.top){panel.style.top="";panel.style.left="";panel.style.bottom="";}
     });
-    return {paint,compose,addFour:()=>add(true),
+    return {paint,compose,blendTile,addFour:()=>add(true),
+      get visibleBoxes() {
+        return layers.filter(c=>!c.hidden).map(c=>{
+          const {left,top,width,height}=box(c);
+          return [left,top,left+width,top+height];
+        });
+      },
       get gapsOn(){return gapsOn;},
       get hasLogic(){return layers.some(c=>!c.hidden && c.logic);},
       clear(){
