@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.634. */
+  /* Group layout v0.811. */
 
   const layoutVersion = 3;
   // Черновик 2. Столбец, строка заголовка, раскрытие. Отрицательные
@@ -10,7 +10,7 @@
     ["thinning", [-6, 0, false]], ["horizontal", [-5, 0, true]],
     ["vertical", [-4, 0, true]], ["pendulum-route", [-3, 0, true]],
     ["size", [-2, 0, true]], ["assemblies", [-1, 0, true]],
-    ["boundaries", [0, -1, false]], ["view", [-3, -1, true]],
+    ["boundaries", [0, -1, false]], ["serp", [-4, -1, true]], ["view", [-3, -1, true]],
     ["animatrix", [-2, -1, true]], ["book", [-1, -1, false]],
     ["fractal", [-1, -2, false]], ["axis-search", [-1, -3, false]],
     ["simple-ink", [-1, -4, false]], ["pigment", [-1, -5, false]]
@@ -24,7 +24,11 @@
     try { stored = JSON.parse(localStorage.getItem(key)); } catch { /* Optional preferences. */ }
     const byId = new Map(groups.map(group => [group.dataset.rombGroup, group]));
     const ids = name => new Set(Array.isArray(stored?.[name]) ? stored[name].filter(id => byId.has(id)) : []);
-    const pinned = ids("pinned"), shut = ids("shut"), mini = ids("mini");
+    const fullHeaders = document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)");
+    const pinned = ids("pinned"), shut = ids("shut");
+    const mini = fullHeaders ? new Set() : ids("mini");
+    // Right-clicked groups stay visible even in the hover-only comparison view.
+    const held = fullHeaders ? ids("held") : new Set();
     const savedOrder = ids("order");
     const order = [...new Set([...savedOrder, ...byId.keys()])];
     // The old order included the separate zoom group at the bottom of the page.
@@ -74,7 +78,8 @@
     function save() {
       try {
         localStorage.setItem(key, JSON.stringify({
-          version: layoutVersion, active, pinned: [...pinned], shut: [...shut], mini: [...mini], order
+          version: layoutVersion, active, pinned: [...pinned], shut: [...shut], order,
+          ...(fullHeaders ? {held: [...held]} : {mini: [...mini]})
         }));
       } catch { /* Optional preferences. */ }
     }
@@ -87,6 +92,10 @@
           if (body.contains(document.activeElement)) view.head.focus({preventScroll: true});
         }
         body.hidden = !open;
+        if (fullHeaders) {
+          if (!open || !pinned.has(id)) held.delete(id);
+          group.toggleAttribute("data-romb-held", held.has(id));
+        }
         group.classList.toggle("romb-group-mini", mini.has(id));
         view.sync({open, mini: mini.has(id), pinned: pinned.has(id)});
       }
@@ -103,7 +112,7 @@
       // всю панель открытой без изменения раскладки остальных групп.
       if (grid?.closest("#romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow])") &&
           matchMedia("(hover:hover)").matches) {
-        if (closeOnly || entry.group.hasAttribute("data-romb-stack-open")) {
+        if (closeOnly || held.has(id) || entry.group.hasAttribute("data-romb-stack-open")) {
           entry.group.removeAttribute("data-romb-stack-open");
         } else {
           for (const {group} of entries) group.removeAttribute("data-romb-stack-open");
@@ -183,9 +192,14 @@
       if (tabGrid) view.head.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown");
 
       view.head.addEventListener("contextmenu", event => {
-        if (event.target.closest(".zgh-pin")) return;
+        if (!fullHeaders && event.target.closest(".zgh-pin")) return;
         event.preventDefault();
-        if (!mini.delete(id)) mini.add(id);
+        if (fullHeaders) {
+          pinned.add(id);
+          shut.delete(id);
+          held.add(id);
+          group.removeAttribute("data-romb-stack-open");
+        } else if (!mini.delete(id)) mini.add(id);
         update();
       });
       group.addEventListener("keydown", event => {

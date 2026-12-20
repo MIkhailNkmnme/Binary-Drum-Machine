@@ -1976,11 +1976,18 @@
           section.querySelector('b').remove();
           const header=ZerkGroupHeader.create({title,icon:String(bit),dualPins:true,
             onToggle:()=>setOpen(section.hidden),
-            onPin:()=>{
-              pins[bit]=!pins[bit];
-              setOpen(true);
-              try { localStorage.setItem(key,JSON.stringify(pins)); } catch {}
-            }});
+            onPin:()=>setPin(!pins[bit])});
+          function setPin(value) {
+            pins[bit]=value;
+            setOpen(true);
+            try { localStorage.setItem(key,JSON.stringify(pins)); } catch {}
+          }
+          if (document.documentElement.matches('html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)')) {
+            header.head.addEventListener('contextmenu',event=>{
+              event.preventDefault();
+              setPin(true);
+            });
+          }
           header.head.setAttribute('aria-controls',section.id);
           header.head.setAttribute('aria-label',title+' · палитра и разряд');
           header.title.dataset.userLabel='';

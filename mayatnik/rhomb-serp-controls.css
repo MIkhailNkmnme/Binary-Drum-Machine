@@ -73,35 +73,25 @@
   }
 
   /* The nine tips occupy the same positions as their anchors on the screen. */
-  #rhomb-pendulum #romb-screen-serpinski {
-    gap:2px; padding-inline:10px;
-  }
-  #rhomb-pendulum #romb-screen-serpinski[data-active] {
-    background:var(--cyan); color:var(--cyan);
-  }
+  #rhomb-pendulum #romb-serp-group[data-active] { --romb-group-color:#78e4ee; }
   #rhomb-pendulum #romb-serp-options {
-    grid-template-columns:repeat(3,var(--serp-half));
-    gap:var(--serp-gap); background:#0b141e; border-radius:0;
+    display:grid; grid-template-columns:var(--serp-quarter) var(--serp-half) var(--serp-quarter);
+    gap:var(--serp-gap); background:#0b141e;
   }
   #rhomb-pendulum #romb-serp-options button {
-    width:var(--serp-half); padding:0; justify-content:center;
+    width:100%; padding:0; justify-content:center;
     color:#d7e4ef; background:#486274;
   }
+  #rhomb-pendulum #romb-serp-options svg {
+    width:11px; height:11px; fill:none; stroke:currentColor; stroke-width:1.5;
+    stroke-linejoin:miter; stroke-linecap:square; pointer-events:none;
+  }
   #rhomb-pendulum #romb-serp-options button::before { background:var(--romb-button-fill); }
-  #rhomb-pendulum #romb-serp-options button:is(:hover,:focus-visible,[aria-pressed="true"]) {
+  #rhomb-pendulum #romb-serp-options button:is(:hover,:focus-visible,[aria-pressed="true"]):enabled {
     color:var(--cyan); background:var(--cyan);
   }
   #rhomb-pendulum #romb-serp-options button[aria-pressed="true"]::before { inset:2px; }
-  #rhomb-pendulum #romb-serp-options button[value="off"] {
-    grid-column:span 2; width:var(--serp-width);
-  }
-  #rhomb-pendulum #romb-serp-options button[value="rotate"] {
-    grid-column:1/-1; width:100%;
-  }
-  #rhomb-pendulum #romb-serp-options button[hidden] { display:none; }
-  #rhomb-pendulum #romb-serp-options button:not([value="rotate"],[value="off"]) .gz-nm:not([data-serp-face]) {
-    font:13px/1 "Segoe UI Symbol",sans-serif;
-  }
+  #rhomb-pendulum #romb-serp-options button:disabled { opacity:.4; cursor:default; }
 
   /* Packed panels and the drag grid consume the same pitch. */
   :scope :is(.romb-draft-controls,.romb-zen-grid,#romb-controls) {
@@ -161,7 +151,7 @@
     clip-path:var(--serp-hex); padding:0;
   }
   #rhomb-pendulum .gz-hx:not(.gz-pair):where(:not(.romb-frame-speed *)),
-  :scope .romb-foldable .zgh-head:not(.zgh-mini) {
+  #rhomb-pendulum .romb-foldable .zgh-head {
     clip-path:var(--serp-hex);
     mask:none;
   }
@@ -177,11 +167,6 @@
     clip-path:polygon(0 100%,7.5px 0,calc(100% - 7.5px) 0,100% 100%,calc(100% - 3px) 100%,
       calc(100% - 8.5px) 2px,8.5px 2px,3px 100%);
   }
-  #rhomb-pendulum .romb-control-group.romb-group-mini:not(:has(> .romb-group-panel:not([hidden]))),
-  :scope .romb-foldable .zgh-head.zgh-mini {
-    width:var(--serp-quarter); flex-basis:var(--serp-quarter);
-  }
-  #rhomb-pendulum .romb-foldable .zgh-head.zgh-mini,
   #rhomb-pendulum #romb-width-minus-one {
     width:var(--serp-quarter); padding:0; mask:none; clip-path:var(--serp-hex);
   }

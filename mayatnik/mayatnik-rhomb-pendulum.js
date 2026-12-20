@@ -17740,52 +17740,57 @@
 
   // A screen guide only. It has no field coordinates and never enters a saved frame.
   function mountScreenSerpinski() {
-    const picker = byId("romb-serp-picker");
-    if (!picker) return;
-    const summary = byId("romb-screen-serpinski");
+    const group = byId("romb-serp-group");
+    if (!group) return;
+    group.dataset.rombGroup = "serp";
+    group.hidden = false;
     const list = byId("romb-serp-options");
-    const names = [
-      "Верхний левый угол", "Сверху", "Верхний правый угол",
-      "Слева", "В центре", "Справа",
-      "Нижний левый угол", "Снизу", "Нижний правый угол",
-      "Из четырёх углов", "Выключить сетку"
-    ];
-    const captions = ["↖", "Верх", "↗", "Лево", "Центр", "Право", "↙", "Низ", "↘", "4 угла", "Выкл"];
+    // Rows follow the physical anchors. Keep the last row in place when rotation is unavailable.
     const CENTER = 4, CORNERS = 9, OFF = 10;
+    const icons = [
+      ["Верхний левый угол", "M10 10 2 2M2 8V2H8"],
+      ["Сверху", "M6 11V1M2 5 6 1 10 5"],
+      ["Верхний правый угол", "M2 10 10 2M4 2H10V8"],
+      ["Слева", "M11 6H1M5 2 1 6 5 10"],
+      ["В центре", "M6 1 11 6 6 11 1 6ZM5.5 6h1"],
+      ["Справа", "M1 6H11M7 2 11 6 7 10"],
+      ["Нижний левый угол", "M10 2 2 10M2 4V10H8"],
+      ["Снизу", "M6 1V11M2 7 6 11 10 7"],
+      ["Нижний правый угол", "M2 2 10 10M4 10H10V4"],
+      ["Из четырёх углов", "M1 4V1H4M8 1H11V4M11 8V11H8M4 11H1V8"],
+      ["Выключить сетку", "M6 1V6M3 3A4.5 4.5 0 1 0 9 3"]
+    ];
     let tip = OFF, turns = 0, layer = null, observer = null;
-    function command(value, label, title) {
+    function command(value, title, path) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "gz-hx";
       button.value = value;
       button.title = title;
       button.setAttribute("aria-label", title);
-      const caption = document.createElement("span");
-      caption.className = "gz-nm";
-      caption.textContent = label;
-      button.append(caption);
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 12 12");
+      svg.setAttribute("aria-hidden", "true");
+      const mark = document.createElementNS(svg.namespaceURI, "path");
+      mark.setAttribute("d", path);
+      svg.append(mark);
+      button.append(svg);
       list.append(button);
       return button;
     }
-    const buttons = names.map((name, index) => {
-      const button = command(index === OFF ? "off" : index, captions[index], name);
+    const buttons = icons.map(([name, path], index) => {
+      const button = command(index === OFF ? "off" : index, name, path);
       button.addEventListener("click", () => {
-        if (tip !== index) {
-          close();
-          tip = index;
-          if (tip !== OFF) open();
-          sync();
-          if (tip === CENTER) {
-            position();
-            return;
-          }
-        }
-        picker.open = false;
-        summary.focus({preventScroll:true});
+        if (tip === index) return;
+        close();
+        tip = index;
+        if (tip !== OFF) open();
+        sync();
       });
       return button;
     });
-    const rotate = command("rotate", "", "Повернуть сетку по часовой стрелке на 45°");
+    const rotate = command("rotate", "Повернуть на 45°", "M10 5A4.5 4.5 0 1 0 9 9M10 1V5H6");
+    buttons[OFF].before(rotate);
     rotate.addEventListener("click", () => {
       if (tip !== CENTER || !layer) return;
       turns = (turns + 1) % 8;
@@ -17793,34 +17798,27 @@
       sync();
     });
     function sync() {
-      const angle = turns * 45;
-      const mode = tip === OFF ? "выключена" : names[tip] + (tip === CENTER ? " · " + angle + "°" : "");
-      summary.toggleAttribute("data-active", tip !== OFF);
-      summary.title = "Сетка Серпинского · " + mode + " · выбрать вершину";
-      summary.setAttribute("aria-label", summary.title);
+      group.toggleAttribute("data-active", tip !== OFF);
       buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(index === tip)));
-      rotate.hidden = tip !== CENTER;
-      rotate.firstChild.textContent = "↻ +45° · " + angle + "°" + (turns % 2 ? " · 1/√2" : "");
-      rotate.title = "Поворот на 45° по часовой стрелке. Сейчас " + angle + "°, масштаб " +
+      rotate.disabled = tip !== CENTER;
+      rotate.title = rotate.disabled ? "Поворот на 45° доступен для сетки в центре" :
+        "Поворот на 45° по часовой стрелке. Сейчас " + (turns * 45) + "°, масштаб " +
         (turns % 2 ? "1/√2 · диагональные соседи вплотную" : "1:1");
       rotate.setAttribute("aria-label", rotate.title);
     }
-    picker.hidden = false;
     sync();
-    const position = mountPickerPopup(picker, summary, list, {pause:() => {}});
-    picker.addEventListener("keydown", event => {
+    list.addEventListener("keydown", event => {
       const delta = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-3, ArrowDown:3}[event.key];
-      if (!delta) return;
+      if (!delta || event.altKey || event.ctrlKey || event.metaKey) return;
+      const cells = [...list.children];
+      let index = cells.indexOf(event.target);
+      if (index < 0) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!picker.open) {
-        picker.open = true;
-        picker.addEventListener("toggle", () => buttons[tip === OFF ? 1 : tip].focus(), {once:true});
-        return;
-      }
-      const visible = rotate.hidden ? buttons : [...buttons, rotate];
-      const index = visible.indexOf(event.target);
-      visible[index < 0 ? tip : (index + delta + visible.length) % visible.length].focus();
+      do {
+        index = (index + delta + cells.length) % cells.length;
+      } while (cells[index].disabled);
+      cells[index].focus();
     });
     function draw(width, height, force = false) {
       if (!layer || !width || !height || (!force && layer.width === width && layer.height === height)) return;

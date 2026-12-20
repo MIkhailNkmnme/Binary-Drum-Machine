@@ -53,7 +53,7 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=801"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=811"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=801"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
@@ -89,10 +89,10 @@
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
   <script defer src="rhomb-transport.js?v=795"></script>
   <script defer src="rhomb-parity-strip.js?v=793"></script>
-  <script defer src="rhomb-ink-lab.js?v=796"></script>
+  <script defer src="rhomb-ink-lab.js?v=811"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=808"></script>
-  <link rel="stylesheet" href="rhomb-field-stack.css?v=600">
+  <link rel="stylesheet" href="rhomb-field-stack.css?v=811">
   <link rel="stylesheet" href="rhomb-manual-film.css?v=732">
   <script defer src="rhomb-manual-film.js?v=732"></script>
   <link rel="stylesheet" href="rhomb-manual-route.css?v=597">
@@ -109,7 +109,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=810"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=811"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -3900,7 +3900,7 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=810">
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=811">
   <script defer src="../_js/serp-button-text.js?v=810"></script>
 </head>
 <body>
@@ -4538,16 +4538,12 @@
         <div id="romb-book-controls" role="group" aria-label="Движение частей и стороны обзора Ромбо-книги" hidden></div>
         <span id="romb-book-position" hidden></span>
       </div>
+      <div class="romb-control-group romb-view-group" id="romb-serp-group" role="group" aria-label="Сетка Серпинского 1:1" hidden>
+        <div class="romb-group-title" data-icon="△">Сетка Серп</div>
+        <div id="romb-serp-options" role="group" aria-label="Положение вершины сетки Серпинского"></div>
+      </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
         <div class="romb-group-title" data-icon="◇">Вид</div>
-        <details class="romb-route-picker" id="romb-serp-picker" data-user-label hidden>
-          <summary class="gz-hx" id="romb-screen-serpinski" aria-controls="romb-serp-options"
-            title="Сетка Серпинского 1:1 · выбрать вершину или выключить">
-            <span class="gz-ic" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 4 1 11H15Z M4.5 7.5H11.5L8 11Z" style="stroke-width:1.25"/></svg></span>
-            <span class="gz-nm">Сетка Серп</span><span aria-hidden="true">⌄</span>
-          </summary>
-          <div class="romb-route-options" id="romb-serp-options" role="group" aria-label="Положение вершины сетки Серпинского"></div>
-        </details>
         <button type="button" class="gz-hx" id="romb-3d" aria-pressed="false" aria-controls="romb-field-stage" aria-label="3D · Открыть текущее построение в объёме" title="3D · Открыть текущее построение с этого кадра" hidden>
           <span class="gz-ic" aria-hidden="true">◇</span><span class="gz-nm">3D</span>
         </button>

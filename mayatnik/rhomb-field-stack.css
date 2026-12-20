@@ -38,8 +38,8 @@
 @media (hover:hover) {
   /* Вся группа находится выше кнопок строк, включая «Все поля». */
   #romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow]) {z-index:8}
-  #romb-board[data-romb-stack] .romb-draft-controls .romb-control-group[data-romb-stack-open] {z-index:44}
-  #romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow]) .romb-control-group:not(:hover,[data-romb-stack-open],:has(:focus-visible, [open])) > .romb-group-panel {
+  #romb-board[data-romb-stack] .romb-draft-controls .romb-control-group:is([data-romb-stack-open],[data-romb-held]) {z-index:44}
+  #romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow]) .romb-control-group:not(:hover,[data-romb-stack-open],[data-romb-held],:has(:focus-visible, [open])) > .romb-group-panel {
     visibility:hidden;
   }
 }
