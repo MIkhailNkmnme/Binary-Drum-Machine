@@ -182,7 +182,7 @@ window.RhombFieldAnalysis=(()=>{
     }
     show(pairs[0]);
   }
-  function mount(toggle,active,pause,collect) {
+  function mount(active,pause,collect) {
     const dialog=el("dialog");
     dialog.id="romb-analysis";
     dialog.setAttribute("aria-labelledby","romb-analysis-title");
@@ -218,14 +218,12 @@ window.RhombFieldAnalysis=(()=>{
       raf=requestAnimationFrame(check);
     }
     const text="Баланс единиц, нулей и пустот по каждому полю и сравнение пар на одном кадре";
-    const menu=button(text,"Анализ",open), quick=button(text,"Анализ",open);
-    menu.id="romb-stack-analysis";
+    const quick=button(text,"Анализ",open);
     quick.id="romb-stack-quick";
-    toggle.after(menu);
     active.append(quick);
     return count=>{
-      menu.disabled=quick.hidden=count<2;
-      menu.title=menu.disabled?"Сначала включите «+ Поле» и измените параметр":text;
+      quick.hidden=count<2;
+      if (quick.hidden && dialog.open) dialog.close();
     };
   }
   return {mount,compare};

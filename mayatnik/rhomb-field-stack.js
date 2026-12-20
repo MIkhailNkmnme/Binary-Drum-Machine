@@ -100,7 +100,7 @@ window.RhombFieldStack=(()=>{
     board.append(active);
     let baseline, signature, queued=false, wanted=0, raf=0, armed=false;
     const rows=[];
-    const updateAnalysis=window.RhombFieldAnalysis.mount(toggle,active,pauseForAnalysis,()=>{
+    const updateAnalysis=window.RhombFieldAnalysis.mount(active,pauseForAnalysis,()=>{
       const current=inspect();
       if (!current) return null;
       if (current.frame!==wanted) sync(current.frame);
