@@ -496,6 +496,10 @@
       function update(next) {
         const prior=o.mode;
         o=settings(next);
+        if (!levelsOnly && prior!=='levels' && o.mode==='levels' && !isOpen()) {
+          previousMode=prior;
+          armTable();
+        }
         levelInks.clear();
         try { localStorage.setItem(storage,JSON.stringify(o)); } catch {}
         render();
@@ -542,6 +546,7 @@
         anchor.inert=enabled;
         body.hidden=o.mode==='off' || enabled;
         levels.setAttribute('aria-pressed',String(enabled));
+        if (!enabled && !levelsOnly) disarmTable();
         if (!enabled) clearHistory();
         if (!enabled && isOpen()) closeTable();
         preview();
@@ -1280,12 +1285,24 @@
       tableButton.setAttribute('aria-controls',table.id);
       tableButton.setAttribute('aria-haspopup','dialog');
       syncTableButton();
-      levels.setAttribute('aria-description','Включить или выключить окраску. Двойной щелчок или ромб рядом открывает и закрывает таблицу.');
+      let tableDeadline=0, tableTimer;
+      function disarmTable() {
+        clearTimeout(tableTimer);
+        tableDeadline=0;
+        levels.removeAttribute('data-table-ready');
+      }
+      function armTable() {
+        clearTimeout(tableTimer);
+        tableDeadline=performance.now()+2000;
+        levels.setAttribute('data-table-ready','');
+        tableTimer=setTimeout(disarmTable,2000);
+      }
       function enableLevels() {
         previousMode=o.mode;
         update({...o,mode:'levels'});
       }
       function toggleTable() {
+        if (!levelsOnly) disarmTable();
         if (isOpen()) { closeTable(); return; }
         clearHistory();
         openTable();
@@ -1293,13 +1310,25 @@
         if (o.mode==='levels') change(true);
         else enableLevels();
       }
-      const cancelTabClick=bindWindowTab(levels,{
-        // Disabling clears the level history. Wait until we know it's a single click.
-        defer:()=>o.mode==='levels',
-        single:()=>o.mode==='levels' ? update({...o,mode:previousMode}) : enableLevels(),
-        double:toggleTable
-      });
-      tableButton.onclick=()=>{ cancelTabClick(); toggleTable(); };
+      if (levelsOnly) {
+        levels.setAttribute('aria-description','Включить или выключить окраску. Двойной щелчок или ромб рядом открывает и закрывает таблицу.');
+        const cancelTabClick=bindWindowTab(levels,{
+          defer:()=>o.mode==='levels',
+          single:()=>o.mode==='levels' ? update({...o,mode:previousMode}) : enableLevels(),
+          double:toggleTable
+        });
+        tableButton.onclick=()=>{ cancelTabClick(); toggleTable(); };
+      } else {
+        levels.setAttribute('aria-description','Включить окраску. Повторное нажатие в течение двух секунд откроет таблицу. Следующее закроет её и выключит окраску.');
+        // Open in the click handler itself so the browser preserves user activation.
+        levels.addEventListener('click',event=>{
+          event.preventDefault();
+          if (o.mode!=='levels') enableLevels();
+          else if (!isOpen() && performance.now()<tableDeadline) toggleTable();
+          else update({...o,mode:previousMode});
+        });
+        tableButton.onclick=toggleTable;
+      }
       table.onclose=syncTableButton;
       table.onkeydown=escape;
       if (!levelsOnly) anchor.after(box,simple);
