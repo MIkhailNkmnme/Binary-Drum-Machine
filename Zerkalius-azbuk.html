@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- АзъБукъ v0.072 · АЗБ-072 · Сложение строк Серпа от краёв к середине. -->
 <!-- АзъБукъ v0.071 · АЗБ-071 · Биты и пиксели всех символов Серпа Micro. -->
 <!-- АзъБукъ v0.070 · АЗБ-070 · Серп, чётность при наведении. -->
 <!-- АзъБукъ v0.069 · АЗБ-069: чертёжный шрифт типа Б в редактируемых клетках. -->
@@ -9,7 +10,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius АзъБукъ v0.071</title>
+<title>Zerkalius АзъБукъ v0.072</title>
 <!-- v0.066 · АЗБ-066: Шахматка чередует чёрный и белый верхний левый угол; отмена и сохранение через текущий рисунок. -->
 <!-- v0.065 · АЗБ-065: чёрно-белая шахматка 0/1 в нижнем поле; клетки 1, 4 или 16 физических пикселей. -->
 <!-- v0.064 · АЗБ-064: русские буквы в шести клеточных начертаниях 8-bit Operator. -->
@@ -94,6 +95,30 @@
   #textJsonDetails summary{cursor:pointer}
   #textJson{max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.4 monospace;color:var(--ink)}
   #textNotice{margin-top:6px;color:var(--dim);font-size:11px}
+  #serp-edges{padding:12px 18px;border-bottom:1px solid var(--line);scroll-margin:10px;--upper:#75e6fa;--lower:#ffca74}
+  #serp-edges summary{cursor:pointer;font-size:14px;font-weight:600;width:fit-content}
+  #serp-edges p{color:var(--dim);margin:8px 0}
+  #serp-edges .edge-controls{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin:12px 0}
+  #serp-edges .edge-controls label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+  #serp-edges input{accent-color:var(--upper);margin:0}
+  #serp-edges select{font:inherit;background:var(--btn);color:var(--ink);border:1px solid var(--line);padding:5px;max-width:100%}
+  #serp-edges a{color:var(--ink);text-underline-offset:3px}
+  #serp-edges .edge-upper{color:var(--upper)}
+  #serp-edges .edge-lower{color:var(--lower)}
+  #serp-edges h3{font-size:14px;margin:20px 0 8px;color:#bce8f2}
+  #serp-edges .edge-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,228px),1fr));gap:2px}
+  #serp-edges figure{background:var(--bg);margin:0;padding:10px 12px;scroll-margin:15px;min-width:0}
+  #serp-edges figure:target{outline:1px solid var(--lower);outline-offset:-1px}
+  #serp-edges figcaption{display:flex;align-items:center;gap:10px;color:var(--dim);font:12px/1.4 monospace}
+  #serp-edges figcaption b{font:600 24px/28px system-ui;color:#e1f2ec}
+  #serp-edges figcaption small{font-size:12px;margin-left:auto}
+  #serp-edges .edge-glyphs{display:flex;align-items:center;justify-content:space-evenly;gap:4px;margin-top:10px}
+  #serp-edges .edge-glyphs span{display:grid;justify-items:center;gap:6px;font:12px monospace;color:var(--dim)}
+  #serp-edges canvas{display:block;image-rendering:pixelated}
+  #serp-edges .edge-glyphs canvas{cursor:crosshair}
+  #serp-edges .edge-check{display:block;margin-top:8px;text-align:center;font:12px/18px monospace;color:var(--dim)}
+  #serp-edges .edge-check[data-pair]{color:var(--ink)}
+  @media(max-width:500px){#serp-edges{padding:10px}}
   #serp-micro{padding:12px 18px;border-bottom:1px solid var(--line);scroll-margin:10px}
   #serp-micro summary{cursor:pointer;font-size:14px;font-weight:600;width:fit-content}
   #serp-micro a{color:var(--ink);text-underline-offset:3px}
@@ -344,7 +369,7 @@
 <header>
   <div class="title">
     <div id="head" class="pbtn" role="heading" aria-level="1" aria-label="АЗЪ-БУКЪ"></div>
-    <span class="pbtn ver" aria-label="v0.071"></span>
+    <span class="pbtn ver" aria-label="v0.072"></span>
   </div>
 
   <a id="hubLink" href="index.html" title="Открыть хаб">Хаб</a>
@@ -374,6 +399,18 @@
       <span id="serp-fixed" role="status"></span>
     </div>
     <p id="serp-hint">Наведите на образец. Нажмите, чтобы закрепить нечётную фазу, ещё раз — чтобы отпустить.</p>
+  </details>
+  <details id="serp-edges">
+    <summary>Серп · все буквы от краёв к середине</summary>
+    <p>Слева 16 строк, справа 8. Совмещаем строки <span class="edge-upper">1–8 сверху</span> и <span class="edge-lower">16–9 снизу</span> попарно. Сгиб проходит между 8-й и 9-й строками. Столбцы остаются на месте.</p>
+    <div class="edge-controls">
+      <select id="edge-set" aria-label="Набор символов для сложения"></select>
+      <label><input id="edge-color" type="checkbox" checked>различать верх и низ цветом</label>
+      <a href="#serp-edges-0440">к букве «р»</a>
+    </div>
+    <p>Наведите на строку любой сетки, чтобы увидеть её пару. Маленькие рисунки возле буквы показаны в масштабе 1:1.</p>
+    <p id="edge-count" role="status"></p>
+    <div id="edge-atlas"></div>
   </details>
   <details id="serp-micro">
     <summary>Серп Micro · биты и пиксели каждого знака</summary>
@@ -2307,6 +2344,7 @@ renderEditor();
 <script src="azbuk/local-font-preview.js?v=063"></script>
 <script src="azbuk/fonts/serp-rows.js?v=070"></script>
 <script src="azbuk/serp-parity.js?v=070"></script>
+<script src="azbuk/serp-edge-fold.js?v=072"></script>
 <script src="azbuk/fonts/serp-micro-rows.js?v=071"></script>
 <script src="azbuk/serp-micro.js?v=071"></script>
 </html>
