@@ -15932,7 +15932,7 @@
         if (prepare && dirty) schedule();
         return;
       }
-      if (!picker.hasAttribute("data-size-hover")) pause();
+      if (!picker.hasAttribute("data-size-hover") && !picker.hasAttribute("data-find-open")) pause();
       prepare?.();
       if (canPopover) list.showPopover();
       else list.dataset.popupVisible = "";
@@ -21922,7 +21922,7 @@
     }
 
     // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
-    place(board, waveLabels, phaseTabGrid, waveTabDock, editHistory?.bar, byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-level-groups"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
+    place(board, byId("romb-find-panel"), waveLabels, phaseTabGrid, waveTabDock, editHistory?.bar, byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-level-groups"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
@@ -25218,6 +25218,7 @@
         if (!menu.open) {
           for (const picker of menu.querySelectorAll(".romb-route-picker[open]")) picker.open = false;
         }
+        if (menu.hasAttribute("data-find-open")) return;
         try {
           const openMenu = menus.find(item => item.open && !item.hasAttribute("data-romb-menu-pinned"));
           if (openMenu) localStorage.setItem(menuKey, openMenu.id);
@@ -25962,7 +25963,15 @@
     mountZeroTrail(byId("romb-simple-ink"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
-    if (!ringComparisonPane) window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, startCollapsed:salutDemo, reorderTabs:!draftTwo});
+    const previewGroups = !ringComparisonPane && window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, startCollapsed:salutDemo, reorderTabs:!draftTwo});
+    if (previewGroups && groupsKey === "romb-groups-draft-two" && window.RhombButtonSearch) {
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.id = "romb-find-tab";
+      topTabOrder.push("find");
+      mountTopTab(trigger, "find", "Поиск кнопок · Ё", trigger, "Ё");
+      window.RhombButtonSearch.mount({root, trigger, previewGroups, dockTabPanel});
+    }
     bookGroup?.querySelector(".zgh-title")?.setAttribute("data-user-label", "");
     placeGifCount(gifCountLabel);
     if (variantPane) {
@@ -26391,7 +26400,7 @@
     const sideMenus = mainTab ? root.querySelectorAll(draftTwo
       ? "details.romb-side-menu:not(#romb-side-search)" : "details.romb-side-menu") : [];
     document.addEventListener("click", event => {
-      if (presetGallery?.active) return;
+      if (presetGallery?.active || event.target.closest?.("#romb-find-panel")) return;
       const path = event.composedPath();
       for (const menu of sideMenus) {
         if (menu.id === "romb-side-library" && libraryButton && path.includes(libraryButton)) continue;

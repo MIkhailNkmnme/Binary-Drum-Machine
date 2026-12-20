@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.815. */
+  /* Group layout v0.816. */
 
   const layoutVersion = 3;
   // Черновик 2. Столбец, строка заголовка, раскрытие. Отрицательные
@@ -150,9 +150,11 @@
       } catch { /* Optional preferences. */ }
     }
 
+    // Search previews never enter the persisted layout.
+    let preview = new Set();
     function sync() {
       for (const {id, group, view, body} of entries) {
-        const open = tabGrid ? !shut.has(id) : id === active || (pinned.has(id) && !shut.has(id));
+        const open = tabGrid ? !shut.has(id) || preview.has(group) : id === active || (pinned.has(id) && !shut.has(id));
         if (!open && !body.hidden) {
           for (const picker of body.querySelectorAll("details[open]")) picker.open = false;
           if (body.contains(document.activeElement)) view.head.focus({preventScroll: true});
@@ -174,6 +176,10 @@
 
     function toggle(entry, closeOnly = false) {
       const {id, body} = entry;
+      if (preview.delete(entry.group) && shut.has(id)) {
+        sync();
+        return;
+      }
       // В сравнении наведение даёт временный просмотр. Щелчок оставляет
       // всю панель открытой без изменения раскладки остальных групп.
       if (grid?.closest("#romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow])") &&
@@ -309,6 +315,10 @@
       if (reorderTabs) bindTabReordering(grid, byGroup, moveToTab);
     }
     sync();
+    if (draft && fullHeaders) return groups => {
+      preview = groups;
+      sync();
+    };
   }
 
   // Rebuild from the saved anchors each time. A folded heading borrows
