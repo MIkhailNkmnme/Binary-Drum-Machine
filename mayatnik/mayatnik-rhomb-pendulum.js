@@ -21001,10 +21001,10 @@
     }
     const from = clamp(field.left, left, right), to = clamp(field.right, left, right);
     const axis = dock?.width ? dock.left + dock.width / 2 : (left + right) / 2;
-    // Keep the lower controls reachable even when the drawing fills the window.
+    // Let the diamond and both arrow cutouts shrink to zero as the field reaches the edge.
     const playEnd = dock?.height && lowerEnd === dockTop
       ? Math.min(innerHeight,dock.bottom) : lowerEnd;
-    const lowerTop = clamp(Math.min(field.bottom, physical.bottom, playEnd - 140), top, lowerEnd);
+    const lowerTop = clamp(field.bottom, top, playEnd);
     const phases = sideWorkspace && fieldActions.parentElement === phaseActionViewport;
     const narrowSides=sideWorkspace && !phases;
     // The mask can overlap the diamond's bounding box: their facing edges are parallel.
@@ -21020,7 +21020,7 @@
     const upperDock=editHistory?.topPlay.getBoundingClientRect();
     const upperStart=Math.max(top,upperDock?.bottom ?? top);
     const upperRoom=Math.min(field.top,playTop)-upperStart;
-    const upperWidth=upperDock?.height && upperRoom>=24 ? Math.min(192+upperDock.height,upperRoom,maxDiagonal) : 0;
+    const upperWidth=upperDock?.height && upperRoom>0 ? Math.min(192+upperDock.height,upperRoom,maxDiagonal) : 0;
     const upperEnd=upperStart+upperWidth;
     const upperCenter=upperStart+upperWidth/2;
     positionFitMeasures(field, dimensions, {left,right,top:upperStart,bottom:lowerEnd}, upperEnd, projection);
