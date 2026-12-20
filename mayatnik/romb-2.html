@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.799</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.800</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -109,7 +109,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=799"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=800"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2166,8 +2166,8 @@
       font:700 calc(var(--tab-width) * .2)/1 monospace; padding-top:calc(var(--tab-width) * .045);
     }
     .romb-size-tab .romb-route-options {
-      --half:33px; --size-inset:calc((120px - 3 * var(--half)) / 2);
-      --peak:calc(var(--size-inset) + var(--half)); width:120px;
+      --half:33px; --size-inset:calc((127px - 3 * var(--half)) / 2);
+      --peak:calc(var(--size-inset) + var(--half)); width:127px;
       padding:0; margin:0; background:transparent; border:0; border-radius:0; gap:3px; z-index:65;
       overflow:auto; scrollbar-width:none; pointer-events:none;
       clip-path:polygon(0 var(--half),calc(var(--peak) - var(--half)) var(--half),var(--peak) 0,
@@ -2175,7 +2175,7 @@
     }
     .romb-size-tab[data-size-hover] .romb-route-options {pointer-events:auto}
     .romb-size-tab .romb-route-options[data-start-right] {--peak:calc(var(--size-inset) + 2 * var(--half))}
-    .romb-size-tab :is(.romb-size-diamonds,.romb-size-entry) {
+    .romb-size-tab .romb-size-diamonds {
       width:calc(3 * var(--half)); margin-left:var(--size-inset); box-sizing:border-box;
     }
     .romb-size-diamonds {display:grid; grid-template-columns:repeat(3,var(--half)); grid-auto-rows:var(--half)}
@@ -2189,36 +2189,40 @@
     .romb-size-diamond::before {content:""; position:absolute; inset:1px; z-index:-1; clip-path:inherit; background:#10202b}
     .romb-size-tab .romb-size-diamond:is(:hover,:focus-visible,[aria-pressed="true"]) {background:#aeff90; color:#fff}
     .romb-size-diamond:is(:hover,:focus-visible,[aria-pressed="true"])::before {inset:3px; background:#214634}
-    .romb-size-tab form {margin:0; display:grid; grid-template-columns:120px}
-    .romb-size-entry {display:flex; background:#10202b; border:1px solid #609474; pointer-events:auto}
-    .romb-size-entry input {border:0; margin:0; color:#edfff0; background:transparent; font:600 12px monospace; height:28px; min-width:0; width:0; flex:1; padding:0 2px; text-align:center; appearance:textfield}
-    .romb-size-entry input::-webkit-inner-spin-button {appearance:none}
-    .romb-size-tab .may-number-slider {
-      visibility:hidden; display:grid; grid-template-columns:24px 1fr 24px; width:120px; height:24px;
-      border-top:2px solid transparent; box-sizing:content-box; pointer-events:auto;
-      color:#edfff0; font:11px/24px monospace;
+    .romb-size-tab form {margin:0; width:127px; pointer-events:auto; color:#edfff0}
+    .romb-size-tab .romb-size-buttons {
+      display:grid; grid-template-columns:31px 63px 31px; gap:1px; height:31px; font:600 13px/31px monospace;
     }
-    .romb-size-tab form:is(:hover,:focus-within) .may-number-slider {visibility:visible}
-    @media (any-pointer:coarse) { .romb-size-tab .may-number-slider {visibility:visible} }
-    .romb-size-tab .may-number-slider button {
-      position:relative; isolation:isolate; border:0; margin:0; padding:0; font:18px/24px monospace;
-      background:#609474; color:inherit; cursor:pointer; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    .romb-size-tab .romb-size-buttons button,.romb-size-tab .romb-size-track {
+      position:relative; isolation:isolate; border:0; margin:0; padding:0; min-width:0;
+      background:#90dca5; color:inherit; clip-path:polygon(15px 0,calc(100% - 15px) 0,100% 50%,calc(100% - 15px) 100%,15px 100%,0 50%);
     }
-    .romb-size-tab .may-number-slider button::before {
+    .romb-size-tab .romb-size-buttons button {cursor:pointer; font:20px/31px monospace}
+    .romb-size-tab .romb-size-buttons button::before,.romb-size-tab .romb-size-track::before {
       content:""; position:absolute; inset:1px; z-index:-1; background:#10202b; clip-path:inherit;
     }
-    .romb-size-tab .may-number-slider button:is(:hover,:focus-visible) {background:#aeff90}
-    .romb-size-tab .may-number-slider button:disabled {opacity:.45; cursor:default}
-    .romb-size-track {position:relative; background:#10202b; box-shadow:inset 0 0 0 1px #609474}
-    .romb-size-track:focus-within {box-shadow:inset 0 0 0 1px #aeff90}
-    .romb-size-track input {
-      position:absolute; inset:-2px -5px; width:calc(100% + 10px); height:28px; padding:0; margin:0;
-      opacity:0; cursor:ew-resize; touch-action:none;
+    .romb-size-tab .romb-size-buttons :is(button,.romb-size-track):is(:hover,:focus-within) {background:#aeff90}
+    .romb-size-tab .romb-size-buttons button:disabled {opacity:.45; cursor:default}
+    .romb-size-track [hidden] {display:none}
+    .romb-size-track input,.romb-size-track output {
+      position:absolute; inset:0; box-sizing:border-box; width:100%; height:100%; padding:0; margin:0; border:0;
+      font:inherit; text-align:center; color:inherit; background:transparent; appearance:textfield;
     }
-    .romb-size-track::before,.romb-size-track output {position:absolute; left:var(--position); pointer-events:none}
-    .romb-size-track::before {content:""; top:3px; height:18px; border-left:1px dashed #aeff90}
-    .romb-size-track output {top:0; transform:translateX(4px); color:inherit; font:inherit}
-    .romb-size-track output[data-before] {transform:translateX(calc(-100% - 4px))}
+    .romb-size-track input::-webkit-inner-spin-button {appearance:none}
+    .romb-size-track output {cursor:text; user-select:none; touch-action:manipulation}
+    .romb-size-tab form .romb-size-range {
+      display:block; appearance:none; width:100%; height:31px; box-sizing:border-box; border:0; padding:0; margin:1px 0 0;
+      cursor:ew-resize; touch-action:none; background:linear-gradient(#10202b 1px,#90dca5 1px 2px,#10202b 2px) center/100% 3px no-repeat;
+    }
+    .romb-size-range::-webkit-slider-thumb {
+      appearance:none; width:15px; height:15px; background:#aeff90; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    }
+    .romb-size-range::-moz-range-thumb {
+      width:15px; height:15px; border:0; background:#aeff90; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    }
+    .romb-size-range:disabled {opacity:.5; cursor:default}
+    .romb-size-tab form small {display:block; text-align:center; background:#10202b; font:11px/15px monospace; white-space:normal}
+    .romb-size-tab form small:empty {display:none}
     .romb-zen:not(.romb-zen-controls) .romb-size-tab .romb-route-options {display:none}
     #rhomb-pendulum [data-romb-press]:not(.romb-field-action):where(:not(#romb-play,#romb-top-play)) {
       filter:brightness(1.5) drop-shadow(0 0 2px #68d9ff) !important;
@@ -2292,6 +2296,50 @@
     #rhomb-pendulum .romb-compact-transport #romb-reset:active {filter:brightness(1.6)}
     #rhomb-pendulum.romb-draft-mobile .romb-compact-transport #romb-reset {
       width:var(--romb-mobile-slot); height:var(--romb-play-size); font:14px/14px system-ui,sans-serif;
+    }
+    .romb-draft-two #rhomb-pendulum #romb-global-history {
+      --unit:var(--edge-depth,32px);
+    }
+    .romb-draft-two #rhomb-pendulum #romb-top-play,
+    .romb-draft-two #rhomb-pendulum .romb-compact-transport #romb-reset {
+      width:var(--edge-base,63px); height:var(--edge-depth,32px);
+    }
+    .romb-draft-two #rhomb-pendulum .romb-compact-transport #romb-reset {
+      font:700 calc(var(--edge-depth,32px) * .52)/1 system-ui,sans-serif;
+      padding-bottom:calc(var(--edge-depth,32px) * .1);
+    }
+    .romb-draft-two #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor #romb-speed-value {
+      --romb-pointer-width:var(--edge-base,63px); height:var(--edge-depth,32px);
+    }
+    /* The diamonds and their two side buttons share one 63 × 32 footprint. */
+    .romb-draft-two #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor {
+      --romb-step-track:var(--edge-base,63px); --romb-play-track:var(--edge-base,63px);
+    }
+    .romb-draft-two #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor .romb-diamond-count {
+      height:var(--edge-depth,32px); --romb-play-size:var(--edge-depth,32px);
+    }
+    .romb-draft-two #rhomb-pendulum .romb-compact-transport #romb-step-size {
+      font-size:calc(var(--edge-depth,32px) * .375); line-height:1;
+    }
+    .romb-draft-two #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor .romb-play-cell {
+      width:var(--edge-depth,32px); height:var(--edge-depth,32px); flex-basis:var(--edge-depth,32px);
+    }
+    @media (min-width:901px) and (pointer:fine), (min-width:1025px), (min-width:901px) and (min-height:641px) {
+      .romb-draft-two #rhomb-pendulum:not(.romb-draft-mobile) .romb-compact-transport #romb-hub-brand-anchor {
+        width:var(--edge-depth,32px); height:var(--edge-depth,32px);
+      }
+      .romb-draft-two #rhomb-pendulum:not(.romb-draft-mobile) .romb-compact-transport :is(#romb-hub-brand-left,#romb-hub-brand-right) {
+        top:auto; bottom:0;
+      }
+    }
+    .romb-draft-two #rhomb-pendulum .romb-compact-transport .romb-play-cell #romb-play {
+      width:100%; height:100%;
+    }
+    .romb-draft-two #rhomb-pendulum .romb-compact-transport .romb-wave-row-steps {
+      inset:0 auto 0 50%; transform:translateX(-50%); width:var(--edge-base,63px);
+    }
+    .romb-draft-two #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor :is(.romb-diamond-count > button,.romb-wave-row-steps > button) {
+      width:50%; height:50%; --wing-tip:0px; font-size:calc(var(--edge-depth,32px) * .3);
     }
     #rhomb-pendulum [data-romb-tab="phase"].romb-top-tab {
       font:900 calc(var(--tab-width) * .3)/1 Arial,sans-serif; color:var(--tab-edge);
@@ -2367,8 +2415,8 @@
       }
     }
     #rhomb-pendulum .romb-top-tab[data-tab-edge] {
-      --tab-size:min(var(--tab-width),var(--tab-limit,66px));
-      width:var(--tab-size); height:calc(var(--tab-size) / 2); left:var(--tab-at,0px);
+      --tab-size:var(--tab-width);
+      width:var(--tab-size); height:var(--tab-depth); left:var(--tab-at,0px);
     }
     #rhomb-pendulum .romb-top-tab[data-tab-edge="bottom"] {
       top:auto; bottom:calc(var(--tab-inset,0px) + env(safe-area-inset-bottom,0px));
@@ -2379,7 +2427,7 @@
     .romb-top-tab[data-tab-edge="bottom"] .romb-tab-symbol {top:auto;bottom:0;transform:translateX(-50%) rotate(180deg)}
     [data-romb-tab="levels"][data-tab-edge="bottom"] .romb-tab-symbol {bottom:14%;transform:translateX(-50%) rotate(45deg)}
     #rhomb-pendulum .romb-top-tab:is([data-tab-edge="left"],[data-tab-edge="right"]) {
-      width:calc(var(--tab-size) / 2); height:var(--tab-size); top:var(--tab-at);
+      width:var(--tab-depth); height:var(--tab-size); top:var(--tab-at);
       padding:0 2px; align-items:center; font-size:min(12px,calc(var(--tab-size) * .21));
     }
     #rhomb-pendulum .romb-top-tab[data-tab-edge="left"] {
@@ -2400,12 +2448,12 @@
     }
     [data-romb-tab="builder"]:is([data-tab-edge="left"],[data-tab-edge="right"])::before {width:65%}
     #rhomb-pendulum .romb-size-tab .romb-top-tab:is([data-tab-edge="right"],[data-tab-edge="left"]) {
-      font-size:calc(var(--tab-size) * .15);padding:0 1px;
+      font-size:calc(var(--tab-size) * .13);padding:0 1px;
     }
     /* Keep the triangular artwork inside a larger, rectangular touch target. */
     @media (pointer:coarse) {
       #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge] {
-        --depth:calc(var(--tab-size) / 2);
+        --depth:var(--tab-depth);
         --touch-depth:max(30px,var(--depth));
         --face:conic-gradient(from 315deg at 50% 100%,var(--tab-fill) 90deg,transparent 0);
         clip-path:none; background:var(--face) top center / 100% var(--depth) no-repeat;
@@ -3852,7 +3900,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.799</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.800</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

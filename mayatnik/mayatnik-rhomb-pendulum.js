@@ -349,8 +349,9 @@
 
   const size = byId("romb-size");
   const presetSizes = Array.from(size.options, option => Number(option.value));
+  const maxDraftSize = 2 ** 14;
   function validSize(n) {
-    return presetSizes.includes(n) || (draftTwo && Number.isSafeInteger(n) && n >= 8 && n <= 4096);
+    return presetSizes.includes(n) || (draftTwo && Number.isSafeInteger(n) && n >= 8 && n <= maxDraftSize);
   }
   function setSize(n) {
     if (!validSize(n)) return;
@@ -2981,12 +2982,11 @@
     return Number(BigInt(rows) * BigInt(numerator) / BigInt(denominator) + BigInt(fractionAdjustment(fraction)));
   }
 
-  function fieldSize(axis, choice, fraction, subtractOne = widthSubtractOne) {
+  function fieldSize(axis, choice, fraction, subtractOne = widthSubtractOne, rows = Number(size.value)) {
     if (hubTriangleFeed) {
       const {width: columns, height} = trianglePairGeometry;
       return {rows: 2 * height, columns, height, openWidth: false, openHeight: false, widthError: "", heightError: "", error: ""};
     }
-    const rows = Number(size.value);
     if (selectedAssembly === "four") return fourPendulums.dimensions(rows);
     return measureField({
       rows, widthChoice: axis === "x" ? choice : width.value, heightChoice: axis === "y" ? choice : heightFactor?.value,
@@ -5161,8 +5161,12 @@
     }
   }
 
+  function fieldBytesPerCell() {
+    return (options.voidLevels ? 2 : 1)+(inkLab?.bytes ?? 0)+Number(phaseZeroTrail);
+  }
+
   function updateCheckpointBudget() {
-    const bytes = field.val.length * ((options.voidLevels ? 2 : 1)+(inkLab?.bytes ?? 0)+Number(phaseZeroTrail)) +
+    const bytes = field.val.length * fieldBytesPerCell() +
       (apexWave ?? []).reduce((bytes, wave) => bytes + (wave.cells.size + wave.front.size) * 32, 0);
     checkpointLimit = Math.min(12, Math.floor(96 * 1024 * 1024 / bytes));
     checkpointInterval = Math.max(16, Math.floor(field.W / (2 * Math.max(1, checkpointLimit))));
@@ -15872,7 +15876,7 @@
           return;
         }
         // Keep one edge flush with the tab, including after dragging it to the left edge.
-        const preferred = Math.max(24, Math.min(anchor.height, innerHeight * .07));
+        const preferred = Math.max(24, Math.min(anchor.height, 40, innerHeight * .07));
         const startRight = anchor.left < preferred;
         const room = startRight ? anchor.right : innerWidth - anchor.left;
         const half = Math.min(preferred, room / 2);
@@ -15972,83 +15976,114 @@
     }
     const form = document.createElement("form");
     form.innerHTML = `
-      <div class="romb-size-entry">
-        <input type="number" inputmode="numeric" min="8" max="4096" step="1" required placeholder="N" aria-label="Свой размер от 8 до 4096">
-      </div>
-      <div class="may-number-slider" title="Размер поля от 8 до 4096. Отпустите бегунок для применения">
-        <button type="button" aria-label="Уменьшить размер на один">‹</button>
+      <div class="romb-size-buttons">
+        <button type="button"></button>
         <div class="romb-size-track">
-          <input type="range" min="8" max="4096" step="1" aria-label="Размер поля от 8 до 4096">
-          <output aria-hidden="true"></output>
+          <output aria-hidden="true" title="Двойной щелчок для ввода числа"></output>
+          <input type="number" inputmode="numeric" min="8" max="${maxDraftSize}" step="1" required disabled hidden aria-label="Размер поля от 8 до ${maxDraftSize}">
         </div>
-        <button type="button" aria-label="Увеличить размер на один">›</button>
-      </div>`;
+        <button type="button"></button>
+      </div>
+      <input class="romb-size-range" type="range" min="8" max="${maxDraftSize}" step="1" aria-label="Размер поля. Enter для ввода числа">
+      <small aria-live="polite"></small>`;
     const [input,range] = form.querySelectorAll("input");
-    const [minus,plus] = form.querySelectorAll('button[type="button"]');
-    const value = form.querySelector("output");
-    function showRange() {
-      const n=range.valueAsNumber;
-      const fraction=(n-Number(range.min))/(Number(range.max)-Number(range.min));
-      range.parentElement.style.setProperty("--position",fraction*100+"%");
+    const [minus,plus] = form.querySelectorAll("button");
+    const value = form.querySelector("output"), hint = form.querySelector("small");
+    let pendingEdit=false;
+    function preview() {
+      const control=input.hidden ? range : input;
+      control.setCustomValidity("");
+      const n=control.valueAsNumber;
+      if (!input.hidden && validSize(n)) range.value=input.value;
       value.textContent=range.value;
-      value.toggleAttribute("data-before",fraction>=.5);
-      minus.disabled=range.value===range.min;
-      plus.disabled=range.value===range.max;
+      let error="", message="";
+      if (!validSize(n)) message="8 – "+maxDraftSize;
+      else if (n>4096) {
+        const {columns,height,error:reason}=fieldSize(undefined,undefined,undefined,widthSubtractOne,n);
+        const cells=columns*height;
+        error=reason || (cells>0x7fffffff ? "Слишком много ячеек" : "");
+        const bytes=cells*fieldBytesPerCell();
+        message=error || "Поле от "+formatter.format(Math.ceil(bytes/1048576))+" МиБ";
+      } else if (!input.hidden) message="8 – "+maxDraftSize;
+      control.setCustomValidity(error);
+      hint.textContent=message;
+      minus.disabled=input.hidden && n<=8;
+      plus.disabled=input.hidden && n>=maxDraftSize;
     }
-    let typingTimer;
-    function cancelTyping() {
-      clearTimeout(typingTimer);
-      typingTimer=null;
+    function mode(editing) {
+      input.hidden=input.disabled=!editing;
+      range.disabled=value.hidden=editing;
+      minus.textContent=editing?"×":"‹";
+      plus.textContent=editing?"✓":"›";
+      minus.setAttribute("aria-label",editing?"Отменить":"Уменьшить на один");
+      plus.setAttribute("aria-label",editing?"Применить":"Увеличить на один");
+      input.value=range.value=size.value;
+      preview();
+      if (editing) {
+        input.focus({preventScroll:true});
+        input.select();
+        form.scrollIntoView({block:"nearest"});
+      }
     }
     function applySize() {
-      cancelTyping();
-      const n=input.valueAsNumber;
-      if (!input.validity.valid || !validSize(n) || size.disabled || n===Number(size.value)) return;
-      setSize(n);
-      size.dispatchEvent(new Event("change",{bubbles:true}));
+      const control=input.hidden ? range : input;
+      const n=control.valueAsNumber;
+      if (size.disabled || !control.reportValidity() || !validSize(n)) return;
+      if (n!==Number(size.value)) {
+        setSize(n);
+        size.dispatchEvent(new Event("change",{bubbles:true}));
+      }
+      if (!input.hidden) {
+        mode(false);
+        picker.open=false;
+        summary.focus({preventScroll:true});
+      }
     }
-    function fromRange() {
-      cancelTyping();
-      input.value=range.value;
-      showRange();
+    function step(delta) {
+      if (!input.hidden) {
+        if (delta>0) applySize();
+        else mode(false);
+        return;
+      }
+      range.stepUp(delta);
+      preview();
+      applySize();
     }
-    range.addEventListener("input",fromRange);
-    range.addEventListener("change",()=>{fromRange();applySize();});
-    minus.onclick=()=>{range.stepDown();fromRange();applySize();};
-    plus.onclick=()=>{range.stepUp();fromRange();applySize();};
-    input.addEventListener("input",event=>{
-      cancelTyping();
-      if (event.isComposing || !input.validity.valid) return;
-      range.value=input.value;
-      showRange();
-      // Wait only while another digit could still give a valid size.
-      if (input.valueAsNumber*10>Number(input.max)) applySize();
-      else typingTimer=setTimeout(applySize,400);
+    minus.onclick=()=>step(-1);
+    plus.onclick=()=>step(1);
+    range.addEventListener("input",preview);
+    range.addEventListener("change",applySize);
+    input.addEventListener("input",preview);
+    value.addEventListener("pointerup",event=>{
+      if (event.pointerType==="touch") mode(true);
     });
-    input.addEventListener("change",()=>{if (typingTimer) applySize();});
-    form.addEventListener("keydown",event=>{
-      if (event.key==="Escape") cancelTyping();
-      if (event.key!=="Enter" || event.target.tagName!=="INPUT" || event.isComposing) return;
+    value.addEventListener("dblclick",()=>mode(true));
+    summary.addEventListener("click",event=>{
+      if (event.detail!==2 || event.defaultPrevented || size.disabled) return;
       event.preventDefault();
-      form.requestSubmit();
+      if (picker.open) mode(true);
+      else {pendingEdit=true; picker.open=true;}
     });
-    picker.addEventListener("toggle", () => {
-      cancelTyping();
-      summary.setAttribute("aria-expanded", String(picker.open));
-      layoutSizeChoices(choices);
-      if (picker.open) {
-        input.value = range.value = size.value;
-        showRange();
-        list.scrollTop = 0;
+    form.addEventListener("keydown",event=>{
+      if (event.isComposing) return;
+      if (event.key==="Escape" && !input.hidden) {
+        event.preventDefault();
+        event.stopPropagation();
+        mode(false);
+        range.focus({preventScroll:true});
+      } else if (event.key==="Enter" && event.target===range) {
+        event.preventDefault();
+        mode(true);
       }
     });
-    input.addEventListener("focus", () => input.select());
-    form.addEventListener("submit", event => {
-      event.preventDefault();
-      applySize();
-      picker.open = false;
-      summary.focus({preventScroll:true});
+    picker.addEventListener("toggle", () => {
+      summary.setAttribute("aria-expanded", String(picker.open));
+      layoutSizeChoices(choices);
+      list.scrollTop=0;
+      mode(picker.open && pendingEdit);
+      pendingEdit=false;
     });
+    form.addEventListener("submit",event=>{event.preventDefault(); applySize();});
     list.replaceChildren(grid,form);
   }
 
@@ -16974,6 +17009,11 @@
   }
   function placeTopTabs() {
     const width=document.documentElement.clientWidth, compact=width<=640;
+    // A 32-row tip at 1:1 spans 1, 3, ... 63 device pixels.
+    const ratio=devicePixelRatio || 1;
+    const depth=32, base=2*depth-1;
+    root.style.setProperty("--edge-base",base/ratio+"px");
+    root.style.setProperty("--edge-depth",depth/ratio+"px");
     const phase=topTabs.find(t=>t.name==="phase");
     const zoomBox=root.querySelector("#romb-view-group .romb-zoom-rail")?.getBoundingClientRect();
     for(const edge of tabEdges){
@@ -16995,15 +17035,19 @@
           limit=Math.max(limit,Math.floor(Math.min(a,b))-3);
         }
       }
+      // Only reduce when this edge lacks room. Keep one centre pixel.
+      const rows=clamp(Math.floor((limit*ratio+1)/2),1,depth);
+      const span=(2*rows-1)/ratio;
       for(const {button} of tabs){
         button.dataset.tabEdge=edge;
-        button.style.setProperty("--tab-limit",Math.max(1,limit)+"px");
+        button.style.setProperty("--tab-width",span+"px");
+        button.style.setProperty("--tab-depth",rows/ratio+"px");
       }
-      const pitch=(side?tabs[0].button.offsetHeight:tabs[0].button.offsetWidth)+3;
+      const pitch=span+3;
       const rowWidth=pitch*topTabOrder.length-3, phaseOffset=topTabOrder.indexOf("phase")*pitch;
       const phaseLeft=compact ? end-rowWidth+phaseOffset : Math.max(203+phaseOffset,Math.round((width-pitch+3)*.4));
       for(const t of tabs) {
-        t.width=side?t.button.offsetHeight:t.button.offsetWidth;
+        t.width=span;
         const offset=topTabOrder.indexOf(t.name)*pitch-phaseOffset;
         t.left=t.position===null ? phaseLeft+offset : Math.round(t.position*(length-t.width));
       }
@@ -17023,7 +17067,7 @@
         t.button.style.setProperty("--tab-at",t.left+"px");
         const atZoom=edge==="right" && zoomBox?.width && zoomBox.top<t.left+t.width && zoomBox.bottom>t.left;
         const atPlayer=edge==="bottom" && Math.abs(t.left+t.width/2-width/2)<390+t.width/2;
-        const inset=atZoom?Math.max(0,width-zoomBox.left+4):atPlayer?35:0;
+        const inset=atZoom?Math.max(0,width-zoomBox.left+4):atPlayer?Math.max(35,depth/ratio):0;
         t.button.style.setProperty("--tab-inset",inset+"px");
       }
     }
@@ -17402,7 +17446,7 @@
     const topPlay=document.createElement("button");
     topPlay.type="button";
     topPlay.id="romb-top-play";
-    topPlay.innerHTML='<svg viewBox="0 0 72 36" aria-hidden="true"><path class="top-frame" d="M1 0H71L36 35Z"/>'+
+    topPlay.innerHTML='<svg viewBox="0 0 72 36" preserveAspectRatio="none" aria-hidden="true"><path class="top-frame" d="M0 0H72L36 36Z"/>'+
       '<path class="top-start" d="M31 5L44 13L31 21Z"/><path class="top-pause" d="M29 6h5v14h-5zM38 6h5v14h-5z"/></svg>';
     topPlay.addEventListener("click",()=>play.click());
     bar.append(topPlay);
