@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=773"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=774"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1433,10 +1433,6 @@
     .romb-field-action-zone[data-lower-zone] .romb-field-shade {
       height:var(--romb-shade-height,var(--romb-zone-height));
       mask-position:center, var(--romb-arrow-x) var(--romb-side-icon-y);
-    }
-    /* Invert the existing press feedback without hiding the hit target. */
-    .romb-field-action-zone[data-lower-zone] > .romb-field-action[data-romb-press] + .romb-field-shade {
-      opacity:0;
     }
     .romb-field-action[data-romb-field-action="play"],
     .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
