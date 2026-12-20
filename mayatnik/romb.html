@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=783"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=784"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1422,8 +1422,8 @@
       -webkit-tap-highlight-color:transparent;
     }
     .romb-field-action-zone {
-      --romb-zone-fill:35%;
-      --romb-side-fill:18%;
+      --romb-zone-fill:31%;
+      --romb-side-fill:20%;
     }
     .romb-field-action-zone[data-lower-zone] > .romb-field-shade {
       opacity:1;
@@ -1436,23 +1436,23 @@
       mask-position:center, var(--romb-upper-arrow-at), var(--romb-lower-arrow-at);
       mask-composite:exclude, add;
     }
-    .romb-field-action-zone[data-lower-zone] > [aria-disabled="true"] + .romb-field-shade { opacity:.6; }
+    .romb-field-action-zone[data-lower-zone] > [aria-disabled="true"] + .romb-field-shade { opacity:.85; }
     @media (any-hover:hover) {
       .romb-field-action-zone:has(> .romb-field-action:hover) {
-        --romb-zone-fill:68%;
-        --romb-side-fill:38%;
+        --romb-zone-fill:44%;
+        --romb-side-fill:29%;
       }
       #rhomb-pendulum:has(#romb-play:hover) .romb-field-action-zone:not([data-upper-zone]),
       #rhomb-pendulum:has(#romb-top-play:hover) .romb-field-action-zone[data-upper-zone] {
-        --romb-zone-fill:68%;
+        --romb-zone-fill:44%;
       }
     }
     .romb-field-action-zone:has(> .romb-field-action:focus-visible) {
-      --romb-zone-fill:68%;
-      --romb-side-fill:38%;
+      --romb-zone-fill:44%;
+      --romb-side-fill:29%;
     }
     .romb-field-action-zone[data-lower-zone]:has(> [data-romb-press]) {
-      --romb-side-fill:54%;
+      --romb-side-fill:35%;
     }
     .romb-field-action[data-romb-field-action="play"],
     .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {

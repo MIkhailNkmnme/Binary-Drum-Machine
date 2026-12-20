@@ -48,6 +48,7 @@
   const dimensionLines = new Map();
   let fieldDimensions, measurePointer, highlightedMeasure;
   let draftZoomBounds, playSteps;
+  const playbackBounds = new WeakMap();
   const playStepButtons = [];
   const assemblyGroup = byId("romb-assembly-group");
   const fourPendulums = window.MayatnikFourPendulums;
@@ -12723,6 +12724,7 @@
       if (fieldActions) {
         const showActions = hasMainField && !builder?.editing && !zen && !view.gifCrop.enabled;
         const screen = hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
+        playbackBounds.set(canvas, screen ?? fieldScreenRect(rect, x, y, w, h, scale, bounds));
         positionFieldAxes(rect, hideBuilderGuides ? null : screen, x, y, w, h, scale, axes);
         if (fieldActions.parentElement === fieldStage)
           positionFieldActions(rect, showActions ? screen : null, printedField, false, raster.selection);
@@ -16325,6 +16327,7 @@
       onSelect:sideOriginMap.select, onHover:sideOriginMap.previewFromField,
       onFieldView(rect, occupied) {
         if (!fieldActions || fieldActions.parentElement !== sideActionViewport) return;
+        playbackBounds.set(sideActionViewport, occupied);
         const show = !zen && !builder?.editing && !view.gifCrop.enabled;
         positionFieldActions(rect, show ? occupied : null, null, true);
       },
@@ -22224,23 +22227,30 @@
   }
   play.addEventListener("click", togglePlay);
   if (draftTwo) document.addEventListener("dblclick", event => {
-    // Playback buttons inside the phase scroller handle their own double-clicks.
-    if (event.target.closest("[data-romb-field-action]")) return;
-    const target = event.target.closest("canvas, .romb-free-phase-handle, .romb-free-phase-scroll, .romb-phase-choice, .romb-phase-viewport");
+    // Phase handles and choices cover the drawing itself. Other controls own their clicks.
+    const control = event.target.closest("button, input, select, textarea, label, a, summary, [role=button]");
+    if (control && !control.matches(".romb-free-phase-handle, .romb-phase-choice")) return;
+    const target = event.target.closest(".romb-free-phase-scroll") ?? event.target.closest("canvas, .romb-phase-choice");
     if (!target || !target.closest("#romb-board, #romb-phase-viewer") && target !== combinedCanvas) return;
     if (target.closest("#romb-overview, .romb-zen-watermark, #romb-hub-watermark")) return;
+    if (target === canvas || target === phaseActionViewport || target === sideActionViewport) {
+      const bounds = playbackBounds.get(target);
+      const {x,y} = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
+      if (!bounds || x < bounds.left || x >= bounds.right || y < bounds.top || y >= bounds.bottom) return;
+    }
+    if (view.gifCrop.enabled) return;
     event.preventDefault();
     event.stopPropagation();
     if (target.closest("#romb-phase-previews")) phasePreviews?.togglePlayback();
     else play.click();
   }, true);
 
-  canvas.addEventListener("dblclick", event => {
+  if (!draftTwo) canvas.addEventListener("dblclick", event => {
     event.preventDefault();
     if (!view.gifCrop.enabled) togglePlay();
   });
   for (const button of fieldActionButtons) {
-    let press, stepTimer;
+    let press;
     const source = fieldActionSources[button.dataset.rombFieldAction];
     button.addEventListener("pointerdown", event => {
       press = [event.clientX, event.clientY];
@@ -22252,21 +22262,17 @@
       if (source!==play && handLoop?.bits) {
         if (event.detail<2) source.click();
       } else if (source!==play && steering && canSteer()) {
-        clearTimeout(stepTimer);
         steer(source===backButton?-1:1,0);
-      } else if (source === play || !event.detail) {
+      } else if (source === play) {
         // A quick second click on the large pause area must reach the same
         // immediate pause as the two dedicated transport buttons.
-        if (event.detail < 2 || (source === play && sliderSeek)) source.click();
-      } else if (event.detail === 1) {
-        stepTimer = setTimeout(() => { if (!(steering && canSteer())) source.click(); }, 320);
+        if (event.detail < 2 || sliderSeek) source.click();
+      } else {
+        // Every click on a side is a step. No need to wait for a possible double-click.
+        source.click();
       }
     });
-    button.addEventListener("dblclick", event => {
-      event.preventDefault();
-      clearTimeout(stepTimer);
-      if (source !== play && !(steering && canSteer()) && !button.hasAttribute("data-field-action-dragged")) play.click();
-    });
+    button.addEventListener("dblclick", event => event.preventDefault());
   }
   // Даём второй оси короткое окно для одновременного хода.
   // Быстрое нажатие завершается сразу, удержание работает без отпускания.
@@ -22779,6 +22785,7 @@
         }),
         onFieldView(rect,occupied) {
           if (fieldActions?.parentElement!==phaseActionViewport) return;
+          playbackBounds.set(phaseActionViewport, occupied);
           positionFieldActions(rect,!zen && !view.gifCrop.enabled ? occupied : null,null,true);
         }});
     phaseMenuGroups = [...phaseMenu.querySelectorAll("[data-romb-phase-menu]")];
