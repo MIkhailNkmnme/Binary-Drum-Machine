@@ -1029,6 +1029,23 @@
       range.insertBefore(savePalette,status);
       renderPresets();
       const toggle=table.querySelector('.level-five'), wait=table.querySelector('.level-wait');
+      if (!levelsOnly) {
+        const resetLevels=paletteButton(range,'Сброс',
+          'Вернуть настройки «Уровни 1» по умолчанию. Текущий кадр и сохранённые схемы останутся',()=>{
+            Object.assign(o,colorSettings());
+            levelInks.clear();
+            previousOpacity=o.steadyOpacity;
+            from.value=to.value=quantity.value='';
+            to.setCustomValidity('');
+            if (!exportJob) status.textContent='';
+            five=false;
+            fillHistory();
+            scroller.scrollLeft=0;
+            saveColors();
+          });
+        resetLevels.setAttribute('aria-label','Сбросить настройки «Уровни 1» по умолчанию');
+        range.insertBefore(resetLevels,savePalette);
+      }
       // Retain counts only. The underlying bit planes are reused by the player.
       function remember(number,bins) {
         recent.set(number,bins);
