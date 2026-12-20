@@ -1734,6 +1734,9 @@
   let manualAdjacentBase = null;
   let playDirection = 1;
   let pending = 0;
+  // Only an explicit scrub has two-stage pause. Internal seeks, manual steps
+  // and ordinary playback keep their own cancellation rules.
+  let sliderSeek = null;
   let queuedSearchStep = null;
   let finishStepBeforePainting = false;
   let nextBatchAt = 0;
@@ -5775,6 +5778,7 @@
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
+    sliderSeek = null;
     guideStrip=guidePast=null;
     if (cellSound?.enabled) cellSound.clear();
     layerMemory=null;
@@ -15330,6 +15334,12 @@
     updateBrandFramePresentation(x(target), x(actual), {actual, target});
   }
 
+  // A paused destination stays on the track, but is no longer a pending
+  // calculation. Other controls can act on the actual, fully computed frame.
+  function sliderDestination() {
+    return sliderSeek?.paused?.target ?? seekTarget;
+  }
+
   function syncFrameSlider() {
     if (libraryRestoring) return;
     const wave = fieldWave?.values ? fieldWave : null;
@@ -15341,7 +15351,7 @@
       return Number.isSafeInteger(at) && at >= 0 && at <= maxFrame ? [{id:item.libraryId, frame:at}] : [];
     });
     const actualFrame = reliefRows ? reliefRows.at : wave ? wave.transportFrame : frame;
-    const targetFrame = reliefRows ? null : wave ? wave.target : seekTarget;
+    const targetFrame = reliefRows ? null : wave ? wave.target : sliderDestination();
     if (!wave && frame > normalSliderMax) {
       const span = 2 * (isVertical() ? field.H : field.W) + 1;
       const limit = Math.min(maxFrame, Math.ceil(frame / span) * span);
@@ -15487,7 +15497,8 @@
     const position = positionText() + (!four && frame && !vertical && !openFieldWidth && !splitAxis("x") &&
       !["double", "inward"].includes(horizontalMode()) ? " из " + formatter.format(W) : "");
     const dimensions = four ? "" : vertical || openFieldWidth ? " · поле " + formatter.format(W) + " × " + formatter.format(H) : " · " + formatter.format(H) + " строк";
-    const target = seekTarget === null ? "" : " → " + formatter.format(seekTarget);
+    const destination = sliderDestination();
+    const target = destination === null ? "" : " → " + formatter.format(destination);
     const contact = contactText();
     let zoom = scaleLabel(scale);
     if (comparisonScale) {
@@ -17202,7 +17213,7 @@
     function syncPlay() {
       const pressed=play.getAttribute("aria-pressed") || "false";
       const label=play.hasAttribute("data-manual-locked") ? "Пуск и пауза в пульте «Р»" :
-        pressed==="true" ? "Пауза" : "Пуск";
+        play.title || (pressed==="true" ? "Пауза" : "Пуск");
       if (topPlay.disabled!==play.disabled) topPlay.disabled=play.disabled;
       if (topPlay.getAttribute("aria-pressed")!==pressed) topPlay.setAttribute("aria-pressed",pressed);
       if (topPlay.getAttribute("aria-label")!==label) {
@@ -19712,8 +19723,8 @@
     if(reliefRows.running)schedule();
   }
   function syncFieldPlayback() {
-    // A pending seek also shows the pause glyph, but only playback should pulse.
-    const running=reliefRows ? reliefRows.running : fieldWave?.values ? fieldWave.playbackState().running : playing;
+    const running=reliefRows ? reliefRows.running : fieldWave?.values ? fieldWave.playbackState().running :
+      playing || !!(sliderSeek?.pauseAtTarget && pending);
     fieldActions?.toggleAttribute("data-playing",running);
     editHistory?.topPlay.toggleAttribute("data-playing",running);
   }
@@ -19736,8 +19747,11 @@
     play.setAttribute("aria-pressed", String(lowerPlaying));
     if (playIcon) playIcon.textContent = lowerPlaying ? "⏸" : "▶";
     if (playLabel) playLabel.textContent = lowerPlaying ? "Пауза" : "Пуск";
+    const actionLabel = sliderSeek?.paused ? "Продолжить до кадра " + formatter.format(sliderSeek.paused.target) :
+      sliderSeek && pending ? (sliderSeek.pauseAtTarget ? "Пауза сейчас" : "Дойти до кадра " + formatter.format(seekTarget) + " и остановиться") :
+      moving ? "Пауза" : "Пуск";
     if (hubScene || mainTab) {
-      play.title = manualTransport ? "Пуск и пауза в пульте «Р». Потяните для перемотки" : moving ? "Пауза" : "Пуск";
+      play.title = manualTransport ? "Пуск и пауза в пульте «Р». Потяните для перемотки" : actionLabel;
       play.setAttribute("aria-label",play.title);
     }
     const noMotion = !handLoop?.bits && (bookHoldsFrame() || !canAdvanceFrames());
@@ -19799,7 +19813,7 @@
         : (source===backButton?"Шаг назад":"Шаг вперёд"));
       if (source === play) {
         button.setAttribute("aria-pressed", String(moving));
-        button.setAttribute("aria-label", moving ? "Пауза" : "Пуск");
+        button.setAttribute("aria-label", actionLabel);
       }
     }
     frameSlider.disabled = resizing || !!wave?.busy;
@@ -19890,6 +19904,7 @@
   }
 
   function stop() {
+    sliderSeek = null;
     updateStrobe(performance.now());
     strobe.lastTime = 0;
     if (layerWaiting || layerCommit) invalidateLayerFrame();
@@ -20055,6 +20070,7 @@
       } while (pending && frame !== boundary && performance.now() < deadline);
       if (!pending) {
         finishStepBeforePainting = false;
+        sliderSeek = null;
         seekTarget = null;
         // Keep the example's frame clock independent of display refresh rounding.
         nextBatchAt = soundDemo && playing && nextBatchAt>0 && now-nextBatchAt<delay
@@ -20063,6 +20079,7 @@
       if (frame === boundary && !adjacentLoop && !queuedSearchStep) {
         if (frameSequenceActive() && !reversing && subframe < lastSubframe()) {
           pending = 0;
+          sliderSeek = null;
           seekTarget = null;
           finishStepBeforePainting = false;
           nextBatchAt = now + delay;
@@ -22024,6 +22041,27 @@
     }
   }
 
+  function toggleSliderPause() {
+    if (sliderSeek.paused) {
+      // A cycle may have wrapped since the drag. Resume the exact remaining
+      // number of passes instead of subtracting the two visible markers.
+      pending = sliderSeek.paused.remaining;
+      seekTarget = sliderSeek.paused.target;
+      sliderSeek.paused = null;
+    } else if (!sliderSeek.pauseAtTarget) {
+      sliderSeek.pauseAtTarget = true;
+      if (announcement) announcement.textContent = "До кадра " + formatter.format(seekTarget) + ". Повторное нажатие — пауза сейчас.";
+    } else {
+      sliderSeek.paused = {remaining:pending, target:seekTarget};
+      pending = 0;
+      seekTarget = null;
+      announcePosition();
+    }
+    syncTransport();
+    syncFrameSlider();
+    redraw();
+  }
+
   function togglePlay() {
     if(reliefRows)return moveRelief(reliefRows.at===reliefRows.last?1:reliefRows.at,!reliefRows.running);
     if (fieldWave?.values) {
@@ -22033,6 +22071,7 @@
     }
     if (fieldResize) return;
     if (hubFour) return toggleHubPlayback(playDirection);
+    if (sliderSeek && !queuedSearchStep) return toggleSliderPause();
     if (steering && (handLoop?.recording || groupRecording)) {toggleHandRecording(true);return;}
     if (manualSegment) {stop();redraw();return;}
     if (groupActive()) {
@@ -22136,7 +22175,9 @@
         clearTimeout(stepTimer);
         steer(source===backButton?-1:1,0);
       } else if (source === play || !event.detail) {
-        if (event.detail < 2) source.click();
+        // A quick second click on the large pause area must reach the same
+        // immediate pause as the two dedicated transport buttons.
+        if (event.detail < 2 || (source === play && sliderSeek)) source.click();
       } else if (event.detail === 1) {
         stepTimer = setTimeout(() => { if (!(steering && canSteer())) source.click(); }, 320);
       }
@@ -23558,6 +23599,10 @@
       configureCycle();
     }
     seek(target);
+    if (draftTwo && mainTab && pending && !steering && !groupActive()) {
+      sliderSeek = {pauseAtTarget:false};
+      syncTransport();
+    }
     if (hubScene) syncFrameSlider();
   });
   for (const [key, button] of Object.entries(edgeButtons)) {
@@ -24954,7 +24999,7 @@
       getFrames() {
         if(reliefRows)return {actual:reliefRows.at,target:null};
         const wave = fieldWave?.values ? fieldWave : null;
-        return {actual:wave ? wave.transportFrame : frame, target:wave ? wave.target : seekTarget};
+        return {actual:wave ? wave.transportFrame : frame, target:wave ? wave.target : sliderDestination()};
       },
       onAnchor(brandAnchor) {
         if (mobileDraft) {
