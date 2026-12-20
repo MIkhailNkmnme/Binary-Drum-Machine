@@ -2449,6 +2449,38 @@ function bindNavigation(){
   for(const event of ["pointerup","pointercancel"])
     window.addEventListener(event,e=>{if(e.pointerId===pan?.id)endPan()},true);
   window.addEventListener("blur",endPan);
+  let wheelSum=0,lastZoomWheel=-Infinity,wheelDirection=0;
+  pictures.addEventListener("wheel",e=>{
+    if(!field||busy||film||vertical?.active||layoutEditor?.showing||!$("schemePair").hidden||
+       drag||pan?.moved||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||
+       !e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.target.closest("#transport"))return;
+    if(!board&&!e.target.closest("#stage"))return;
+    e.preventDefault();
+    const first=e.timeStamp-lastZoomWheel>180||wheelDirection!==Math.sign(e.deltaY);
+    wheelDirection=Math.sign(e.deltaY);
+    lastZoomWheel=e.timeStamp;
+    wheelSum=(first?0:wheelSum)+e.deltaY;
+    if(!first&&!e.deltaMode&&Math.abs(wheelSum)<48)return;
+    const zoom=board?.zoom||Number(mode)||1;
+    const next=clamp(zoom*(wheelSum<0?2:.5),1,8);
+    wheelSum=0;
+    if(next===zoom)return;
+    // The board is a single plane, including its phase tiles and the space
+    // between them. Rectangular windows use the main canvas as their origin.
+    const rect=(board?pictures:screen).getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    const d=devicePixelRatio;
+    const x=board?e.clientX*d-Math.round(rect.left*d)-Math.floor(board.w/2):
+      ((e.clientX-rect.left)/rect.width-.5)*screen.width;
+    const y=board?e.clientY*d-Math.round(rect.top*d)-Math.floor(board.h/2):
+      ((e.clientY-rect.top)/rect.height-.5)*screen.height;
+    const delta=1/zoom-1/next;
+    cx+=x*delta/field.width;
+    cy+=y*delta/field.height;
+    sideFocus=null;
+    setMode(next);
+    showView(true);
+  },{passive:false});
   pictures.addEventListener("click",e=>{
     if(blockClick&&e.detail){e.preventDefault();e.stopImmediatePropagation();blockClick=false}
   },true);
