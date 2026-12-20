@@ -271,8 +271,13 @@ window.RhombTransport = (() => {
       }
       button.prepend(svg);
     }
-    byId("romb-reset").setAttribute("aria-label", "Сброс");
-    byId("romb-reset").title = "Сброс";
+    const resetButton = byId("romb-reset");
+    if (draftTwo && handset) {
+      const icon = resetButton.querySelector('span[aria-hidden="true"]');
+      if (icon) icon.textContent = "X";
+    }
+    resetButton.setAttribute("aria-label", "Сброс");
+    resetButton.title = "Сброс";
     const loopButton = document.createElement("button");
     loopButton.type = "button";
     loopButton.id = "romb-adjacent-loop";

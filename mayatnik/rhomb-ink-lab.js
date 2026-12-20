@@ -961,7 +961,8 @@
         #romb-level-table .level-on{accent-color:#52e7c9}
         #romb-level-table .level-wait{color:#97dcd9}
         #romb-level-table .level-wait:empty{display:none}
-        #romb-level-groups{position:fixed;z-index:64;display:flex;align-items:flex-start;gap:2px;pointer-events:none;
+        #romb-level-groups{position:fixed;z-index:64;display:grid;grid-template-columns:repeat(2,124px);
+          --summary-height:24px;align-items:start;gap:2px;pointer-events:none;
           font:12px/1.25 "Zerk Teletype",monospace;color:#d6efff;max-width:100vw}
         #romb-level-groups[hidden],#romb-level-groups [hidden],
         .romb-zen:not(.romb-zen-controls) #romb-level-groups{display:none!important}
@@ -969,7 +970,17 @@
           pointer-events:auto;--edge:var(--c);user-select:none}
         #romb-level-groups .level-branch[data-bit="0"]{--c:#76cfef}
         #romb-level-groups .level-branch[data-bit="1"]{--c:#ffcf7d}
-        #romb-level-groups[data-edge="bottom"]{align-items:flex-end}
+        #romb-level-groups .level-summary{grid-column:1/-1;grid-row:1;display:grid;grid-template-columns:repeat(2,124px);
+          gap:2px;place-items:center;pointer-events:auto;background:#0e1116;--edge:#8be6cc}
+        #romb-level-groups .level-summary[data-mask="some"]{--edge:#ffcf7d}
+        #romb-level-groups .level-summary[data-mask="all"]{--edge:#ff9486}
+        #romb-level-groups .level-summary button{height:var(--summary-height);line-height:var(--summary-height);
+          touch-action:manipulation;font-size:11px}
+        #romb-level-groups .level-summary:not([data-mask="none"]) button{background:var(--edge);--line:2px}
+        #romb-level-groups .level-summary button:active{background:white;--line:3px}
+        #romb-level-groups .level-summary output{color:var(--edge);font-size:11px;white-space:nowrap}
+        #romb-level-groups[data-edge="bottom"]{align-items:end}
+        #romb-level-groups[data-edge="bottom"] .level-summary{grid-row:2}
         #romb-level-groups[data-edge="bottom"] .level-branch{flex-direction:column-reverse}
         #romb-level-groups .zgh-head{font-size:11px;font-weight:400;letter-spacing:0;touch-action:manipulation}
         #romb-level-groups .zgh-head:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1px var(--c)}
@@ -980,7 +991,7 @@
             [gradient] var(--row) [solo] var(--row)
             [options] calc(3 * var(--row) + var(--stride) + 3 * var(--gap) + 6px)
             [solid] var(--row) [linked] var(--row) [picker] var(--row);
-          gap:var(--gap);max-height:calc(100dvh - 118px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
+          gap:var(--gap);max-height:calc(100dvh - 120px - var(--summary-height));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
           background:#0e1116;border-bottom:1px solid var(--c)}
         #romb-level-groups section::-webkit-scrollbar{display:none}
         #romb-level-groups section button{height:var(--row);line-height:var(--row);font-size:11px;touch-action:manipulation}
@@ -1012,6 +1023,7 @@
         #romb-level-groups .level-parity output{width:60px;font-size:10px;line-height:12px;white-space:pre}
         #romb-level-groups .level-parity span{line-height:var(--stride);white-space:nowrap}
         @media (pointer:coarse) {
+          #romb-level-groups{--summary-height:32px}
           #romb-level-groups section{--row:32px}
           #romb-level-groups .zgh-head{height:32px;clip-path:polygon(12px 0,108px 0,100% 50%,108px 100%,12px 100%,0 50%)}
           #romb-level-groups .zgh-title{top:4px}
@@ -1372,18 +1384,43 @@
         };
       }
       const visibility=tools.querySelector('.level-visibility');
+      function setLevelRange(limit) {
+        // The palette shortcut and the table share the same filter and reset path.
+        from.value=limit<0?'':'0';
+        to.value=limit<0?'':String(limit);
+        to.setCustomValidity('');
+        o.hiddenLevels=limit<0?[]:[[0,limit]];
+        levelInks.clear();
+        saveColors();
+      }
+      let syncLevelSummary;
+      if (levelGroups) {
+        const bar=el('div',{className:'level-summary'});
+        const status=el('output',{id:'romb-level-visibility-status'});
+        status.setAttribute('aria-live','polite');
+        const all=paletteButton(bar,'Все уровни','Показать все уровни, сохранив остальные настройки',()=>setLevelRange(-1));
+        all.setAttribute('aria-describedby',status.id);
+        bar.append(status);
+        levelGroups.append(bar);
+        let previous;
+        syncLevelSummary=()=>{
+          const ranges=o.hiddenLevels;
+          if (previous===ranges) return;
+          previous=ranges;
+          const full=ranges.length===1 && ranges[0][0]===0 && ranges[0][1]===lastLevel;
+          bar.dataset.mask=full?'all':ranges.length?'some':'none';
+          const list=ranges.map(([a,b])=>a===b ? String(a) : a+'–'+b).join(', ');
+          const short=(ranges.length===1 && ranges[0][0]===ranges[0][1] ? 'Скрыт ' : 'Скрыты ')+list;
+          status.textContent=full ? 'Скрыты все' : !ranges.length ? 'Нет скрытых' :
+            short.length<=15 ? short : 'Часть скрыта';
+          status.title=full ? 'Скрыты все уровни. Нажмите «Все уровни», чтобы вернуть их.' :
+            ranges.length ? 'Скрытые уровни — '+list : 'Фильтр уровней снят';
+        };
+      }
       for (const limit of [1,79,119,-1]) {
         const label=limit<0?'Все':'Без 0–'+limit;
         const hint=limit<0?'Показать все уровни':'Показать с уровня '+(limit+1)+'. Остальные слить с фоном';
-        const button=paletteButton(visibility,label,hint,()=>{
-          // Replace the previous mask, leaving all palettes and counts intact.
-          from.value=limit<0?'':'0';
-          to.value=limit<0?'':String(limit);
-          to.setCustomValidity('');
-          o.hiddenLevels=limit<0?[]:[[0,limit]];
-          levelInks.clear();
-          saveColors();
-        });
+        const button=paletteButton(visibility,label,hint,()=>setLevelRange(limit));
         button.dataset.hideThrough=limit;
       }
       filter.oninput=()=>to.setCustomValidity('');
@@ -1508,6 +1545,7 @@
       };
       // The controls stay live on the field even when no table rows are requested.
       function syncPalettes() {
+        syncLevelSummary?.();
         for (const sync of bitVisibility) sync();
         for (const b of presets.querySelectorAll('[data-palette]'))
           b.setAttribute('aria-pressed',String(b.dataset.palette===o.levelPalette));
