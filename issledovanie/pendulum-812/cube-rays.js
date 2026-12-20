@@ -12,15 +12,134 @@ const CubeRays=(()=>{
    const labels=[...angles[+flat].map(deg=>deg+'°'),'Сверху','Снизу','I','II','III','IV'];
    return vectors.map((dir,i)=>({dir,label:labels[i]}));
  }
- function snapshot(growth,frame,flat){
+ function snapshot(growth,frame,flat,parts=1){
    const points=[];
    for(let at=0;at<frame;at++)for(const cell of growth.rows[at]){
      const [,b,c,d]=cell.weights;
      points.push({cell,at:at+1,q:[b,c,flat?b+c+d:d]});
    }
-   return {points,frame,flat,views:views(flat),stride:6*growth.n+1};
+   return {points,frame,flat,parts,views:views(flat),stride:6*growth.n+9};
+ }
+ // A small centre has integer coordinates P=N*q+s, up to a common
+ // translation. Project P exactly as N*H(q)+H(s). Split H(s) into a
+ // residue and a coarse shift. Only equal residues can share a line.
+ function divided(data,index,summary){
+   const {parts:N,points,views,stride}=data,dir=views[index].dir;
+   const i=dir.findIndex(v=>Math.abs(v)===1),j=(i+1)%3,k=(i+2)%3;
+   const h=(q,a)=>q[a]-dir[a]*dir[i]*q[i];
+   const parent=new Map();
+   for(const p of points){
+     const key=h(p.q,j)*stride+h(p.q,k);
+     let line=parent.get(key);
+     if(!line){
+       line={points:[],parity:0};
+       parent.set(key,line);
+     }
+     line.points.push(p);line.parity^=p.cell.bit;
+   }
+   const residues=new Map(),groups=new Map();
+   for(let x=0;x<N;x++)for(let y=0;y<N;y++)for(let z=0;z<N;z++){
+     const s=[x,y,z],a=h(s,j),b=h(s,k),u=Math.floor(a/N),v=Math.floor(b/N);
+     const rem=(a-u*N)*N+b-v*N,shift=u*stride+v;
+     if(!residues.has(rem))residues.set(rem,new Map());
+     const shifts=residues.get(rem);
+     if(!shifts.has(shift))shifts.set(shift,{cells:[],parity:0});
+     const entry=shifts.get(shift),flip=(x+y+z)&1;
+     entry.cells.push({s,flip});entry.parity^=flip;
+   }
+   // Residues with the same shifts share the same set of occupied lines.
+   const lookup=new Map();
+   for(const [rem,shifts] of residues){
+     const keys=Array.from(shifts.keys()).sort((a,b)=>a-b),name=keys.join(',');
+     if(!groups.has(name))groups.set(name,{keys,patterns:[]});
+     const group=groups.get(name);
+     lookup.set(rem,{group,offset:group.patterns.length});
+     group.patterns.push(keys.map(key=>shifts.get(key)));
+   }
+   let total=0,odd=0;
+   for(const group of groups.values()){
+     const {keys,patterns}=group,occupied=new Set();
+     for(const key of parent.keys())for(const shift of keys)occupied.add(key+shift);
+     group.start=total;
+     total+=occupied.size*patterns.length;
+     group.end=total;
+     if(!summary){group.bases=Int32Array.from(occupied);continue}
+     // A Cartesian product contributes the parent XOR for an odd number
+     // of children, and the child XOR for an odd number of parents.
+     const counts=new Map();
+     for(const base of occupied){
+       let code=0;
+       for(const shift of keys){
+         const p=parent.get(base-shift);
+         code=code*4+(p?2*p.parity+(p.points.length&1):0);
+       }
+       if(!counts.has(code)){
+         let num=0;
+         for(const pattern of patterns){
+           let bits=code,value=0;
+           for(let m=keys.length-1;m>=0;m--){
+             value^=((bits>>1)&pattern[m].cells.length&1)^(bits&pattern[m].parity);
+             bits>>=2;
+           }
+           num+=value;
+         }
+         counts.set(code,num);
+       }
+       odd+=counts.get(code);
+     }
+   }
+   if(summary)return {total,odd,even:total-odd};
+   function at(id){
+     if(id<0||id>=total)return;
+     for(const group of groups.values())if(id<group.end){
+       const pos=id-group.start,count=group.patterns.length;
+       const base=group.bases[Math.floor(pos/count)],pattern=group.patterns[pos%count];
+       const ray={id,points:[],ones:0,parity:0};
+       for(const [m,shift] of group.keys.entries()){
+         const line=parent.get(base-shift);
+         if(!line)continue;
+         for(const p of line.points)for(const {s,flip} of pattern[m].cells){
+           const bit=p.cell.bit^flip;
+           const q=p.q.map((v,a)=>v*N+s[a]);
+           ray.points.push({q,at:p.at,cell:{bit,weights:p.cell.weights},s});
+           ray.ones+=bit;ray.parity^=bit;
+         }
+       }
+       ray.points.sort((a,b)=>dir[i]*(b.q[i]-a.q[i]));
+       return ray;
+     }
+   }
+   function slice(start,end){
+     const result=[];
+     for(let id=start;id<Math.min(end,total);id++)result.push(at(id));
+     return result;
+   }
+   function locate(q){
+     const a=h(q,j),b=h(q,k),u=Math.floor(a/N),v=Math.floor(b/N);
+     const {group,offset}=lookup.get((a-u*N)*N+b-v*N);
+     const base=group.bases.indexOf(u*stride+v);
+     return base<0?null:group.start+base*group.patterns.length+offset;
+   }
+   // Skip whole blocks of parallel lines outside the zoomed viewport.
+   function* visible(outside){
+     for(const {keys,bases,patterns,start} of groups.values()){
+       let id=start;
+       for(const base of bases){
+         let mask=15;
+         for(const shift of keys){
+           const line=parent.get(base-shift);
+           if(line)for(const p of line.points){mask&=outside(p.q);if(!mask)break}
+           if(!mask)break;
+         }
+         if(!mask)for(let m=0;m<patterns.length;m++)yield at(id+m);
+         id+=patterns.length;
+       }
+     }
+   }
+   return {length:total,at,slice,visible,locate};
  }
  function lines(snapshot,index,summary=false){
+   if(snapshot.parts>1)return divided(snapshot,index,summary);
    const {points,views,stride}=snapshot,dir=views[index].dir;
    // Every direction has a unit component. Intersect the line with the
    // corresponding coordinate plane. Both intercepts are exact integers.
@@ -52,7 +171,15 @@ const CubeRays=(()=>{
  }
  function draw(ctx,{data,index,rays,screen,size,ox,oy,cw,ch,digits,paths,pick,only}){
    const {dir}=data.views[index],norm=Math.hypot(...dir);
+   const N=data.parts,block=size;
+   size/=N;
    const project=(v,i)=>size*(screen[0][i]*v[0]+screen[1][i]*v[1]+screen[2][i]*v[2]);
+   const outsideMask=q=>{
+     const x=ox+N*project(q,0),y=oy+N*project(q,1),m=3*block;
+     return (x< -m?1:x>cw+m?2:0)|(y< -m?4:y>ch+m?8:0);
+   };
+   const shift=(N-1)/2,origin=[shift,shift,shift];
+   ox-=project(origin,0);oy-=project(origin,1);
    const dx=project(dir,0),dy=project(dir,1);
    const straight=Math.hypot(dx,dy)<size*1e-12;
    const half=.5/Math.max(...dir.map(Math.abs)),outside=half+.55/norm;
@@ -65,7 +192,8 @@ const CubeRays=(()=>{
      ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke();
    }
    let hit=null,best=Infinity;
-   for(const ray of only==null?rays:[rays[only]]){
+   const visible=only!=null?[rays.at(only)]:N>1?rays.visible(outsideMask):rays;
+   for(const ray of visible){
      if(!ray)continue;
      const {points,parity}=ray,near=points[0].q,far=points[points.length-1].q;
      const x=ox+project(near,0),y=oy+project(near,1);
@@ -147,7 +275,8 @@ const CubeRays=(()=>{
        cell(tr,ray.points.map(p=>p.cell.bit).join(''));
        cell(tr,ray.points.length);cell(tr,ray.ones);
        cell(tr,ray.parity,ray.parity?'odd':'even');
-       cell(tr,ray.points.map(p=>p.at+' · '+p.cell.weights.join(' ')).join(' → '));
+       cell(tr,ray.points.map(p=>p.at+' · '+p.cell.weights.join(' ')+
+         (p.s?' ['+p.s.map(x=>x+1).join(' ')+']':'')).join(' → '));
      }
      $('ray-scroll').scrollTop=0;
      body.querySelector('.chosen')?.scrollIntoView({block:'center'});
@@ -161,7 +290,8 @@ const CubeRays=(()=>{
      }
      render(Math.floor((focus??0)/pageSize)+1);
    }
-   $('ray-heading').textContent='Лучи · кадр '+data.frame+' · '+(data.flat?'грань вниз':'угол вниз');
+   $('ray-heading').textContent='Лучи · кадр '+data.frame+' · '+(data.flat?'грань вниз':'угол вниз')+
+     (data.parts>1?' · '+data.parts+'³ · [x y z]':'');
    $('ray-summary').replaceChildren();
    data.views.forEach(({label},i)=>{
      const tr=$('ray-summary').insertRow(),{total,even,odd}=lines(data,i,true);

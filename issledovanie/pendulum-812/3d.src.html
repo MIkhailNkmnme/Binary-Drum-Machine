@@ -175,6 +175,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 .on-field #growth{pointer-events:auto;display:flex;margin:3px auto 0;font:12px var(--mono);padding:0 11px}
 #row-settings{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;align-items:center;pointer-events:auto;font:12px var(--mono);margin-top:3px}
 #row-settings input{width:58px;padding:3px;color:var(--mint);background:#101d28;border:1px solid #476773}
+#row-settings #parts{width:48px}
 .on-field #row-settings button{padding:0 10px;font:12px var(--mono)}
 .on-field.low #dims{display:block;font-size:11px}
 @media(min-width:440px){
@@ -350,8 +351,10 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <label>Строк <input id="row-count" type="number" min="4" max="256" value="64" step="1" title="Строк на боковой грани, включая вершину и нижнее ребро"></label>
 <button class="gz-hx" id="seed" title="Вернуть один начальный бит и первый кадр"><span>↤ 1</span></button>
 <button class="gz-hx" id="flat-cubes" aria-pressed="false" title="Развернуть кубики гранью параллельно основанию. Нажмите ещё раз, чтобы вернуть угол вниз"><span>Грань вниз</span></button>
+<button class="gz-hx" id="checker" aria-pressed="false" title="Разделить каждый куб на объёмную шахматку. Повторное нажатие возвращает целые кубы"><span>Шахматка</span></button>
+<label title="Количество маленьких кубиков на каждом ребре от 2 до 16">Ребро <input id="parts" type="number" min="2" max="16" step="1" value="4"></label>
 </div>
-<div id="ray-info" hidden></div></div>
+<div id="ray-info" hidden></div><div id="ray-zoom" class="small" hidden>Увеличьте масштаб для лучей</div></div>
 <dl class="meta"><dt id="ones-label">Единицы</dt><dd id="tally">—</dd><dt id="zeros-label">Нули</dt><dd id="zeros">—</dd><dt id="peak-label">Макс. высота</dt><dd id="peak">—</dd></dl>
 <div class="group" id="pan" role="group" aria-label="Сдвинуть весь вид в плоскости экрана">
 <button class="gz-hx" data-pan="-1,0" title="Сдвинуть вид влево · Shift + ←"><span>←</span></button>

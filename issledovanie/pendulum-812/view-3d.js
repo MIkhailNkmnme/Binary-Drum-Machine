@@ -48,6 +48,8 @@ let zeroTransparency=num(prefs.zeroTransparency,cubeTransparency,0,100);
 let lastZeroTransparency=zeroTransparency===100?num(prefs.lastZeroTransparency,0,0,99):zeroTransparency;
 let showDigits=prefs.rayDigits==='1',showLines=prefs.rayLines==='1';
 let rayIndex=0,onlyRay=null,rayCache=null;
+let checker=prefs.checker==='1',parts=Math.round(num(prefs.parts,4,2,16));
+const divisions=()=>checker?parts:1;
 let selectedView=null;
 const faceButtons=all('#look button:not(#growth)');
 const directions=[
@@ -140,6 +142,15 @@ if(inline){
  };
  $('ray-all').onclick=()=>{onlyRay=null;sync();cameraChange()};
  $('ray-table').onclick=()=>openRays(onlyRay);
+ $('checker').onclick=()=>changeChecker(!checker);
+ $('parts').value=parts;
+ $('parts').onchange=e=>{
+   const input=e.target;
+   if(!input.value||!input.validity.valid){input.value=parts;return}
+   parts=input.valueAsNumber;
+   if(checker)changeChecker(true);else store();
+ };
+ $('parts').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 }
 if(standalone){
  $('back').hidden=false;
@@ -188,6 +199,7 @@ function store(){
    v.zeroTransparency=zeroTransparency;
    v.lastZeroTransparency=lastZeroTransparency;
    v.rayDigits=showDigits?'1':'0';v.rayLines=showLines?'1':'0';
+   v.checker=checker?'1':'0';v.parts=parts;
    if(growth)v.zero=priorZero?'1':'0';
  }
  try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
@@ -557,11 +569,13 @@ function update(){
    faceMaps=[];scaleY=0;
    const count=growth.n+1;
    if(onlyRay!=null){
-     if(onlyRay>=rayData().rays.length)onlyRay=null;
+     const total=rayData().rays.length;
+     if(onlyRay>=total)onlyRay=null;
      syncRayControls();
    }
    const part=target<=count?'Грани I–III · '+target+' / '+count:'Основание · '+(target-count)+' / '+(growth.rows.length-count);
-   $('dims').textContent=part+' · Кадр '+target+' / '+growth.rows.length;
+   $('dims').textContent=part+' · Кадр '+target+' / '+growth.rows.length+
+     (checker?' · '+parts+'³ = '+parts**3:'');
    $('live-faces').hidden=false;
    $('hint').hidden=true;redraw=true;
    return;
@@ -751,13 +765,20 @@ function cubeNormal(i){
 function rayButtons(){
  return [...$('sides').children,$('cube-top'),$('view-below'),...faceButtons];
 }
+function changeChecker(value){
+ checker=value;onlyRay=null;rayCache=null;
+ scene=null;pendingPick=null;sync();store();cameraChange();
+}
 function rayData(){
+ const anchor=checker&&onlyRay!=null&&rayCache?.index===rayIndex&&rayCache.data.frame!==target
+   ?rayCache.rays.at(onlyRay)?.points[0].q:null;
  if(!rayCache||rayCache.growth!==growth||rayCache.data.frame!==target||rayCache.data.flat!==flatCubes){
-   rayCache={growth,data:CubeRays.snapshot(growth,target,flatCubes)};
+   rayCache={growth,data:CubeRays.snapshot(growth,target,flatCubes,divisions())};
  }
  if(rayCache.index!==rayIndex){
    rayCache.rays=CubeRays.lines(rayCache.data,rayIndex);
    rayCache.index=rayIndex;
+   if(anchor)onlyRay=rayCache.rays.locate(anchor);
  }
  return rayCache;
 }
@@ -767,7 +788,9 @@ function syncRayControls(){
  $('opacity-title').textContent=active?'1':'Прозрачность';
  $('opacity').setAttribute('aria-label',active?'Прозрачность единиц в процентах':'Прозрачность четырёх граней в процентах');
  $('opacity-box').title=active?'Прозрачность единиц в процентах':'';
+ $('ray-zoom').hidden=true;
  if(!active){$('ray-info').hidden=true;return}
+ pressed('checker',checker);
  $('zero-opacity').value=zeroTransparency;
  $('zero-opacity-value').value=zeroTransparency+'%';
  pressed('clear-zeros',zeroTransparency===100);
@@ -775,7 +798,7 @@ function syncRayControls(){
  pressed('ray-angle',!selectedView&&(showDigits||showLines));
  $('ray-all').hidden=onlyRay==null;
  $('ray-info').hidden=!showDigits&&!showLines;
- const ray=onlyRay==null?null:rayData().rays[onlyRay];
+ const ray=onlyRay==null?null:rayData().rays.at(onlyRay);
  const bits=ray?.points.length<=12?ray.points.map(p=>p.cell.bit).join(' ⊕ '):'XOR';
  $('ray-info').textContent='Лучи · '+CubeRays.views(flatCubes)[rayIndex].label+
    (ray?' · № '+(onlyRay+1):'')+(showDigits?' · '+(ray?bits+' = '+ray.parity:'XOR'):'')+
@@ -808,6 +831,56 @@ function openRays(id){
    showDigits=true;
    setRayView(index,chosen,chosen!=null);store();
  });
+}
+// Every parent has the same unit volume. Project its N³ occupied centres
+// once per frame, then reuse the depth-composited block for equal colours.
+function checkerPainter(ctx,screen,faces,palettes,size,dpr){
+ const N=parts,children=[],tiles=new Map();
+ for(let x=0;x<N;x++)for(let y=0;y<N;y++)for(let z=0;z<N;z++){
+   const local=[x,y,z],mid=local.map(v=>(v+.5)/N-.5);
+   const project=i=>screen.reduce((sum,axis,m)=>sum+mid[m]*axis[i],0);
+   children.push({local,flip:(x+y+z)&1,dx:project(0),dy:project(1),depth:project(2)});
+ }
+ children.sort((a,b)=>a.depth-b.depth);
+ const res=clamp(Math.ceil(size*dpr),Math.max(36,5*N),1024);
+ const alpha=[zero?1-zeroTransparency/100:0,1-cubeTransparency/100];
+ function tileFor(cube){
+   if(tiles.has(cube.shade))return tiles.get(cube.shade);
+   const tile=document.createElement('canvas');tile.width=tile.height=2*res;
+   const paint=tile.getContext('2d'),scale=res/(size*N);
+   paint.lineJoin='round';paint.strokeStyle='#081722';
+   paint.lineWidth=Math.min(2.5*N,size*.031);
+   for(const {dx,dy,flip} of children){
+     const bit=cube.cell.bit^flip;
+     if(!alpha[bit])continue;
+     const shade=bit?(cube.row===0?0:cube.shade>=3?3:1):2;
+     paint.globalAlpha=alpha[bit];
+     paint.setTransform(scale,0,0,scale,res*(1+dx),res*(1+dy));
+     for(const [i,{path}] of faces.entries()){
+       paint.fillStyle=palettes[shade][i];paint.fill(path);
+       if(size/N>3)paint.stroke(path);
+     }
+   }
+   paint.setTransform(1,0,0,1,0,0);
+   tiles.set(cube.shade,tile);
+   return tile;
+ }
+ return cube=>{
+   const {x,y}=cube,tile=tileFor(cube);
+   ctx.drawImage(tile,x-size,y-size,2*size,2*size);
+   if(!pendingPick)return;
+   const px=pendingPick.left-x,py=pendingPick.top-y;
+   if(Math.abs(px)>size||Math.abs(py)>size)return;
+   const paint=tile.getContext('2d');
+   for(let i=children.length-1;i>=0;i--){
+     const {dx,dy,local,flip}=children[i],bit=cube.cell.bit^flip;
+     if(!alpha[bit])continue;
+     const u=N*(px-size*dx),v=N*(py-size*dy);
+     if(Math.abs(u)<=size&&Math.abs(v)<=size&&faces.some(f=>paint.isPointInPath(f.path,u,v))){
+       return {...cube,local,bit};
+     }
+   }
+ };
 }
 function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  const surface=$('live-faces'),ctx=surface.getContext('2d');
@@ -854,7 +927,7 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  ];
  const cubes=[];
  for(let row=0;row<target;row++)for(const cell of growth.rows[row]){
-   if(cell.bit?cubeTransparency===100:!zero||zeroTransparency===100)continue;
+   if(!checker&&(cell.bit?cubeTransparency===100:!zero||zeroTransparency===100))continue;
    const [,b,c,d]=cell.weights,k=flatCubes?b+c+d:d;
    const x=ox+size*(B[0]*b+C[0]*c+D[0]*k),y=oy+size*(B[1]*b+C[1]*c+D[1]*k);
    if(x<-size||x>cw+size||y<-size||y>ch+size)continue;
@@ -867,7 +940,10 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  ctx.lineJoin='round';ctx.strokeStyle='#081722';
  ctx.lineWidth=Math.min(2.5,size*.035);
  let hit=null;
+ const paintBlock=checker?checkerPainter(ctx,screen,faces,palettes,size,w/cw):null;
+ if(checker)ctx.setTransform(w/cw,0,0,h/ch,0,0);
  for(const cube of cubes){
+   if(paintBlock){hit=paintBlock(cube)??hit;continue}
    const {x,y,shade}=cube;
    ctx.globalAlpha=1-(cube.cell.bit?cubeTransparency:zeroTransparency)/100;
    ctx.setTransform(w/cw,0,0,h/ch,x*w/cw,y*h/ch);
@@ -881,7 +957,9 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  }
  ctx.globalAlpha=1;
  ctx.setTransform(1,0,0,1,0,0);
- if(showDigits||showLines){
+ const dense=checker&&onlyRay==null&&(showDigits||showLines)&&size/parts<3;
+ $('ray-zoom').hidden=!dense;
+ if(!dense&&(showDigits||showLines)){
    ctx.setTransform(w/cw,0,0,h/ch,0,0);
    const picked=CubeRays.draw(ctx,{...rayData(),screen,size,ox,oy,cw,ch,digits:showDigits,paths:showLines,pick:pendingPick,only:onlyRay});
    ctx.setTransform(1,0,0,1,0,0);
@@ -889,7 +967,9 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  }
  if(pendingPick&&hit){
    const tip=$('hint');
-   tip.textContent='A B C D · '+hit.cell.weights.join(' ')+'\nБит '+hit.cell.bit+' · Кадр '+(hit.row+1);
+   tip.textContent='A B C D · '+hit.cell.weights.join(' ')+
+     (hit.local?'\n[x y z] · '+hit.local.map(v=>v+1).join(' '):'')+
+     '\nБит '+(hit.bit??hit.cell.bit)+' · Кадр '+(hit.row+1);
    tip.hidden=false;
    tip.style.left=clamp(pendingPick.left+10,3,cw-tip.offsetWidth-3)+'px';
    tip.style.top=clamp(pendingPick.top-48,3,ch-tip.offsetHeight-3)+'px';
@@ -1234,6 +1314,9 @@ if(inline)bridge.ready(()=>{
 });
 else if(bridge)bridge.ready();
 if(inline&&bridge.startRows){
+ if(Number.isInteger(bridge.checkerParts)&&bridge.checkerParts>=2&&bridge.checkerParts<=16){
+   checker=true;parts=bridge.checkerParts;$('parts').value=parts;
+ }
  mode='sierpinski';resetCamera();setGrowth(true);
  if(bridge.frontRays){showDigits=true;setRayView(0,null,false)}
 }
