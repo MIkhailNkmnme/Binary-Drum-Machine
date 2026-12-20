@@ -35,6 +35,7 @@
   const vertexReadout = draftTwo ? byId("romb-vertex-readout") : null;
   const vertexGapTitle = vertexReadout?.querySelector("#romb-vertex-gap-title");
   const measureTip = draftTwo ? byId("romb-measure-tip") : null;
+  let showDraftTips = true;
   let measuredVertexBounds = null;
   let previousVertexBounds = [];
   let measuredFrameDiagonals = [];
@@ -20847,7 +20848,7 @@
       highlightedMeasure = closest;
       highlightedMeasure?.setAttribute("data-romb-measure-hover", "");
     }
-    const description = dimensionLines.get(closest)?.description;
+    const description = showDraftTips && dimensionLines.get(closest)?.description;
     measureTip.hidden = !description;
     if (!description) return;
     if (measureTip.textContent !== description) measureTip.textContent = description;
@@ -25232,6 +25233,21 @@
     box.setAttribute("aria-hidden", "true");
     fieldBoard.append(box);
     let current, timer, placementFrame;
+    const toggle = byId("romb-show-tips");
+    if (toggle && document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)")) {
+      const key = "romb-draft-two-show-tips";
+      showDraftTips = false;
+      try { showDraftTips = localStorage.getItem(key) === "1"; } catch { /* Optional preference. */ }
+      toggle.hidden = false;
+      toggle.setAttribute("aria-pressed", String(showDraftTips));
+      toggle.addEventListener("click", () => {
+        showDraftTips = !showDraftTips;
+        toggle.setAttribute("aria-pressed", String(showDraftTips));
+        dismiss();
+        if (measureTip) measureTip.hidden = true;
+        try { localStorage.setItem(key, showDraftTips ? "1" : "0"); } catch { /* Keep the session choice. */ }
+      });
+    }
 
     const sideCaptionButton = element =>
       element.closest?.(".romb-side-command-group:not([data-romb-phase-menu]) button.phase-diamond");
@@ -25260,10 +25276,13 @@
     }
 
     function takeTitle() {
-      if (!current?.hasAttribute("title")) return;
-      current.dataset.hubTip = current.title;
-      current.removeAttribute("title");
-      box.textContent = current.dataset.hubTip;
+      const title = current?.getAttribute("title");
+      if (!title) return;
+      // Suppress the browser's own tooltip even with custom hints turned off.
+      // The empty title also blocks inheritance from a parent control.
+      current.dataset.hubTip = title;
+      current.setAttribute("title", "");
+      box.textContent = title;
     }
 
     function dismiss() {
@@ -25275,13 +25294,13 @@
       dismiss();
       if (!current) return;
       const title = current.dataset.hubTip;
-      if (title != null && !current.hasAttribute("title")) current.title = title;
+      if (title != null && !current.getAttribute("title")) current.setAttribute("title", title);
       delete current.dataset.hubTip;
       current = null;
     }
 
     function place() {
-      if (!current?.isConnected || !current.dataset.hubTip || !current.getClientRects().length ||
+      if (!showDraftTips || !current?.isConnected || !current.dataset.hubTip || !current.getClientRects().length ||
           getComputedStyle(current).visibility === "hidden") {
         dismiss();
         return;
@@ -25330,7 +25349,7 @@
         current = control;
         takeTitle();
       }
-      timer = setTimeout(place, sideControl ? 180 : delay);
+      if (showDraftTips) timer = setTimeout(place, sideControl ? 180 : delay);
     }
 
     function refreshPosition() {
@@ -25356,7 +25375,7 @@
     window.addEventListener("scroll", refreshPosition, {capture:true, passive:true});
     window.addEventListener("resize", refreshPosition);
     new MutationObserver(records => {
-      if (!current?.hasAttribute("title") || !records.some(record => record.target === current)) return;
+      if (!current?.getAttribute("title") || !records.some(record => record.target === current)) return;
       takeTitle();
       if (!box.hidden) place();
     }).observe(root, {subtree:true, attributes:true, attributeFilter:["title"]});

@@ -109,7 +109,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=812"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=813"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -4544,6 +4544,10 @@
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
         <div class="romb-group-title" data-icon="◇">Вид</div>
+        <button type="button" class="gz-hx" id="romb-show-tips" aria-pressed="false" hidden
+          aria-controls="romb-draft-tip romb-measure-tip" aria-label="Показывать всплывающие подсказки" title="Подсказки к кнопкам и размерам поля">
+          <span class="gz-ic" aria-hidden="true">?</span><span class="gz-nm">Подсказки</span>
+        </button>
         <button type="button" class="gz-hx" id="romb-3d" aria-pressed="false" aria-controls="romb-field-stage" aria-label="3D · Открыть текущее построение в объёме" title="3D · Открыть текущее построение с этого кадра" hidden>
           <span class="gz-ic" aria-hidden="true">◇</span><span class="gz-nm">3D</span>
         </button>
