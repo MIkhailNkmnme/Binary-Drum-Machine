@@ -16097,9 +16097,11 @@
     const axis = select === width ? "x" : select === heightFactor ? "y" : null;
     const form = axis && byId("romb-size-fraction")?.content.firstElementChild.cloneNode(true);
     const motionList = draftTwo && mainTab && (select === horizontalMotion || select === verticalMotion);
+    const toggleMotion = motionList && document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)");
     const position = motionList ? null : mountPickerPopup(picker, summary, list, {fieldTarget: container === root ? fieldStage : combinedCanvas, pause});
     const editFraction = form ? mountFractionEditor(picker, summary, form, axis, position) : null;
     const availableOptions = Array.from(select.options).filter(option =>
+      !(toggleMotion && option.value === "off") &&
       !(picker.classList.contains("romb-size-tab") && option.value==="4096") &&
       !option.hasAttribute("data-custom-size") && (select!==colorPreset || option.value!=="") &&
       (!(hubScene && select === size) || [1024,2048,4096].includes(Number(option.value))));
@@ -16124,17 +16126,21 @@
           editFraction(button);
           return;
         }
+        let next = button.value;
         if (motionList) {
-          if (select.value === button.value) return;
+          if (select.value === next) {
+            if (!toggleMotion) return;
+            next = "off";
+          }
           pause();
         } else {
           picker.open = false;
           summary.focus({preventScroll: true});
         }
         if (change) {
-          change(button.value);
-        } else if (select.value !== button.value) {
-          select.value = button.value;
+          change(next);
+        } else if (select.value !== next) {
+          select.value = next;
           select.dispatchEvent(new Event("change", {bubbles: true}));
         }
       });
@@ -16166,13 +16172,19 @@
     if (motionList) {
       byId(select === horizontalMotion ? "romb-horizontal-enabled" : "romb-vertical-enabled")?.remove();
       list.className = "romb-motion-options";
+      if (toggleMotion) {
+        list.setAttribute("aria-description", "Повторное нажатие на выбранный режим выключает движение по этой оси.");
+      }
       picker.replaceWith(list);
       list.addEventListener("keydown", event => {
         const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
         if (!step || select.disabled) return;
         event.preventDefault();
         event.stopPropagation();
-        choices[(choices.indexOf(event.target) + step + choices.length) % choices.length].focus();
+        // Match the visual order without changing option indices or focus targets.
+        const selected = toggleMotion && choices.find(choice => choice.value === select.value);
+        const rows = selected ? [selected, ...choices.filter(choice => choice !== selected)] : choices;
+        rows[(rows.indexOf(event.target) + step + rows.length) % rows.length].focus();
       });
       return;
     }
