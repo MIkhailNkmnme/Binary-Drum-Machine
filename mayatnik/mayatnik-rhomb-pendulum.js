@@ -15806,6 +15806,48 @@
     };
   }
 
+  function mountSizeHover(picker, summary, list, pause) {
+    let closeTimer;
+    const stay = () => clearTimeout(closeTimer);
+    const preview = () => picker.hasAttribute("data-size-hover");
+    function leave() {
+      stay();
+      // The triangle and the diamonds have clipped edges with small gaps.
+      if (preview()) closeTimer = setTimeout(() => {
+        if (preview() && !list.contains(document.activeElement)) picker.open = false;
+      }, 250);
+    }
+    function pin() {
+      stay();
+      if (!preview()) return;
+      picker.removeAttribute("data-size-hover");
+      pause();
+    }
+    summary.addEventListener("pointerenter", event => {
+      if (event.pointerType !== "mouse" || event.buttons || size.disabled) return;
+      stay();
+      if (picker.open) return;
+      picker.setAttribute("data-size-hover", "");
+      picker.open = true;
+    });
+    summary.addEventListener("click", event => {
+      if (!picker.open || !preview() || event.defaultPrevented) return;
+      event.preventDefault();
+      pin();
+    });
+    summary.addEventListener("pointerleave", leave);
+    list.addEventListener("pointerenter", stay);
+    list.addEventListener("pointerleave", leave);
+    list.addEventListener("pointerdown", pin, true);
+    list.addEventListener("focusin", pin);
+    picker.addEventListener("toggle", () => {
+      if (!picker.open) {
+        stay();
+        picker.removeAttribute("data-size-hover");
+      }
+    });
+  }
+
   function mountPickerPopup(picker, summary, list, {fieldTarget, prepare, anchorPanel, pause = pauseForPicker} = {}) {
     const canPopover = typeof list.showPopover === "function";
     if (canPopover) list.popover = "manual";
@@ -15884,7 +15926,7 @@
         if (prepare && dirty) schedule();
         return;
       }
-      pause();
+      if (!picker.hasAttribute("data-size-hover")) pause();
       prepare?.();
       if (canPopover) list.showPopover();
       else list.dataset.popupVisible = "";
@@ -16063,6 +16105,7 @@
     });
     if (picker.classList.contains("romb-size-tab")) {
       mountSizeDiamonds(picker,summary,list,choices);
+      mountSizeHover(picker,summary,list,pause);
     } else if (draftTwo && !hubScene && (select === size || axis)) {
       const rows = [];
       for (let first = 0; first < choices.length;) {
@@ -17175,6 +17218,7 @@
       if(event.pointerId!==drag?.id)return;
       const x=event.clientX,y=event.clientY,dx=x-drag.x,dy=y-drag.y;
       if(!moved && Math.hypot(dx,dy)<(event.pointerType==="touch"?10:4))return;
+      if (!moved && container.hasAttribute("data-size-hover")) container.open=false;
       moved=true;
       const distance={left:x,right:document.documentElement.clientWidth-x,top:y,bottom:innerHeight-y};
       // Keep the chosen edge at a corner until the pointer clears it.
