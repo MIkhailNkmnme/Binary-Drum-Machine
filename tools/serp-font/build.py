@@ -1,4 +1,4 @@
-"""Build both Zerk Serp faces with Python 3 + fontTools. 16 ppem = one dot per pixel."""
+"""Build the Zerk Serp faces with Python 3 + fontTools. 16 ppem = one dot per pixel."""
 from pathlib import Path
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -88,14 +88,60 @@ MINI = {
 UNIT = 64
 
 
-def glyph(rows, width, height):
+# Three rows of 2 × 2 cells. Drawn at native resolution, never scaled down.
+# At this size lettering uses small capitals. Wide letters get extra columns.
+MICRO = {
+    '0':'070507', '1':'060207', '2':'030206', '3':'070307', '4':'050701',
+    '5':'060203', '6':'040707', '7':'070101', '8':'050705', '9':'070701',
+    'А':'020507', 'Б':'0f0e0e', 'В':'060706', 'Г':'070404', 'Д':'030507',
+    'Е':'070607', 'Ё':'050607', 'Ж':'150e15', 'З':'070307', 'И':'090b0d',
+    'Й':'0b090d', 'К':'050605', 'Л':'030505', 'М':'090f09', 'Н':'050705',
+    'О':'070507', 'П':'070505', 'Р':'070704', 'С':'070407', 'Т':'070202',
+    'У':'050702', 'Ф':'020702', 'Х':'050205', 'Ц':'0a0a0f', 'Ч':'050701',
+    'Ш':'15151f', 'Щ':'2a2a3f', 'Ъ':'0c0607', 'Ы':'090d0f', 'Ь':'040607',
+    'Э':'070107', 'Ю':'171d17', 'Я':'070305',
+    'D':'060506', 'F':'070604', 'G':'0f0b0f', 'I':'070207', 'J':'010507',
+    'L':'040407', 'N':'0d0b09', 'Q':'070506', 'R':'060705', 'S':'030207',
+    'U':'050507', 'V':'050502', 'W':'11151f', 'Y':'050202', 'Z':'0f060f',
+    ' ':'00', '.':'000001', ',':'000102', ':':'010001', ';':'010102',
+    '·':'000100', '!':'010001', '?':'070302', '…':'000015',
+    '/':'010204', '=':'070007', '×':'050205', '%':'050205',
+    '(':'010201', '[':'030203', '<':'010201', '«':'050a05', '|':'010101',
+    '_':'000007', '#':'050705', '°':'020502', '±':'020707', '⁄':'010204',
+    '№':'1a1713', '²':'030203', '³':'030103', '∞':'0a150a',
+    '-':'000700', '+':'020702',
+}
+MICRO.update({key.lower(): pattern for key, pattern in MICRO.items()})
+MICRO.update({'а':'020507', 'б':'030407', 'е':'070607', 'з':'030103', 'э':'070107'})
+
+
+def add_ink_layers(font, layers):
+    # Keep the primary diagonal as the monochrome fallback. Both colour
+    # layers inherit the current foreground, including hover and disabled.
+    from fontTools.colorLib.builder import buildCOLR, buildCPAL
+    from fontTools.ttLib.tables.otTables import PaintFormat
+
+    def ink(name, alpha):
+        return dict(Format=PaintFormat.PaintGlyph, Glyph=name,
+                    Paint=dict(Format=PaintFormat.PaintSolid, PaletteIndex=0xffff, Alpha=alpha))
+
+    paints = {
+        name: dict(Format=PaintFormat.PaintColrLayers,
+                   Layers=[ink(name, 1.0), ink(second, 0.5)])
+        for name, second in layers.items()
+    }
+    font['CPAL'] = buildCPAL([[(1, 1, 1, 1)]])
+    font['COLR'] = buildCOLR(paints, version=1, glyphMap=font.getReverseGlyphMap())
+
+
+def glyph(rows, width, height, second=False):
     """Each set bit occupies exactly two unit squares of a 2 × 2 cell."""
     pen = TTGlyphPen(None)
     for row, mask in enumerate(rows):
         for col in range(width):
             if not mask & (1 << (width - col - 1)):
                 continue
-            for dx, dy in ((0, 0), (1, 1)):
+            for dx, dy in (((1, 0), (0, 1)) if second else ((0, 0), (1, 1))):
                 x = (1 + 2 * col + dx) * UNIT
                 y = (height * 2 - 1 - 2 * row - dy) * UNIT
                 pen.moveTo((x, y))
@@ -116,11 +162,17 @@ def build(family, master, height, digit_width):
     cmap = {ord(c): f'uni{ord(c):04X}' for c in pixels}
     outlines = {'.notdef': glyph([7] + [5] * (height - 2) + [7], 3, height)}
     advances = {'.notdef': 8 * UNIT}
+    layers = {}
     for char, rows in pixels.items():
         width = digit_width if char.isdigit() and char.isascii() else max(1, max(rows).bit_length())
         name = cmap[ord(char)]
         outlines[name] = glyph(rows, width, height)
         advances[name] = 2 * (width + 1) * UNIT
+        if any(rows):
+            second = name + '.secondary'
+            outlines[second] = glyph(rows, width, height, second=True)
+            advances[second] = advances[name]
+            layers[name] = second
     font = FontBuilder(16 * UNIT, isTTF=True)
     font.setupGlyphOrder(list(outlines))
     font.setupCharacterMap(cmap)
@@ -132,19 +184,20 @@ def build(family, master, height, digit_width):
         for name, advance in advances.items()
     })
     # Allow the eighth row of р, у, ф, ц and щ in a 16-pixel line.
-    ascent = (14 if height == 7 else 13) * UNIT
+    ascent = {7: 14, 5: 13, 3: 11}[height] * UNIT
     descent = 16 * UNIT - ascent
     font.setupHorizontalHeader(ascent=ascent, descent=-descent)
     slug = family.replace(' ', '')
     font.setupNameTable(dict(familyName=family, styleName='Regular',
-                             uniqueFontIdentifier=slug+'-Regular-1.1',
+                             uniqueFontIdentifier=slug+'-Regular-1.2',
                              fullName=family+' Regular', psName=slug+'-Regular',
-                             version='Version 1.1'))
+                             version='Version 1.2'))
     font.setupOS2(sTypoAscender=ascent, sTypoDescender=-descent,
                   usWinAscent=ascent, usWinDescent=descent,
-                  sxHeight=2 * (height - 2) * UNIT, sCapHeight=2 * height * UNIT)
+                  sxHeight=2 * max(3, height - 2) * UNIT, sCapHeight=2 * height * UNIT)
     font.setupPost()
-    font.font['head'].fontRevision = 1.1
+    add_ink_layers(font.font, layers)
+    font.font['head'].fontRevision = 1.2
     font.font.recalcTimestamp = False
     font.font['head'].created = font.font['head'].modified = 3880137600
     font.save(Path(__file__).resolve().parents[2] / '_fonts' / (slug + '.ttf'))
@@ -153,3 +206,4 @@ def build(family, master, height, digit_width):
 if __name__ == '__main__':
     build('Zerk Serp', REGULAR, 7, 5)
     build('Zerk Serp Mini', MINI, 5, 3)
+    build('Zerk Serp Micro', MICRO, 3, 3)
