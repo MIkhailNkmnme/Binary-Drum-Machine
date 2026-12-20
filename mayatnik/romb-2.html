@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.767</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.768</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=767"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=768"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1439,6 +1439,22 @@
     .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
       mask-position:center, 50% calc(var(--romb-play-center) - var(--romb-field-action-size) / 2);
     }
+    /* Keep the hit zone and its shade steady. Only the two pause bars pulse. */
+    #romb-field-actions[data-playing] [data-romb-field-action="play"][aria-pressed="true"] + .romb-field-shade {
+      opacity:1; mask-image:none;
+    }
+    #romb-field-actions[data-playing] [data-romb-field-action="play"][aria-pressed="true"] + .romb-field-shade::after {
+      content:""; position:absolute; left:50%; top:var(--romb-play-center); transform:translate(-50%,-50%);
+      width:var(--romb-field-action-size); height:var(--romb-field-action-size);
+      mask:var(--romb-field-action-glyph) center / contain no-repeat;
+      background:#91e7ef; opacity:.72;
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      #romb-field-actions[data-playing] [data-romb-field-action="play"] + .romb-field-shade::after {
+        animation:romb-pause-bars 1.2s ease-in-out infinite;
+      }
+    }
+    @keyframes romb-pause-bars { 50% { opacity:.18 } }
     #rhomb-pendulum:has(:is(#romb-play:enabled,[data-romb-field-action="play"][aria-disabled="false"]):active) #romb-play {
       filter:brightness(1.3);
     }
@@ -3839,7 +3855,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.767</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.768</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

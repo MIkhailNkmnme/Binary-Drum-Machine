@@ -19692,7 +19692,14 @@
     liveRelief.update();
     if(reliefRows.running)schedule();
   }
+  function syncFieldPlayback() {
+    // A pending seek also shows the pause glyph, but only playback should pulse.
+    fieldActions?.toggleAttribute("data-playing",reliefRows ? reliefRows.running :
+      fieldWave?.values ? fieldWave.playbackState().running : playing);
+  }
+
   function syncTransport() {
+    syncFieldPlayback();
     editHistory?.sync();
     syncSteering();
     syncStepArrows();
@@ -19837,6 +19844,7 @@
   function setPlaying(active) {
     if (active === playing) return;
     playing = active;
+    syncFieldPlayback();
     if (cellSound?.enabled) {
       if (active) cellSound.begin();
       else cellSound.pause();
