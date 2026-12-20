@@ -866,24 +866,33 @@
         #romb-level-groups[data-edge="bottom"] .level-branch{flex-direction:column-reverse}
         #romb-level-groups .zgh-head{font-size:11px;font-weight:400;letter-spacing:0;touch-action:manipulation}
         #romb-level-groups .zgh-head:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1px var(--c)}
-        #romb-level-groups section{box-sizing:border-box;padding:2px;margin:0;display:grid;grid-template-columns:120px;
-          gap:2px;max-height:calc(100dvh - 118px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
+        /* Keep both columns anchored even when parity, stride or brightness is hidden. */
+        #romb-level-groups section{--row:24px;--stride:20px;--gap:2px;
+          box-sizing:border-box;padding:2px;margin:0;display:grid;grid-template-columns:120px;
+          grid-template-rows:repeat(${Object.keys(palettes).length},var(--row))
+            [options] calc(2 * var(--row) + var(--stride) + 2 * var(--gap) + 6px)
+            [solid] var(--row) [linked] var(--row) [picker] 24px;
+          gap:var(--gap);max-height:calc(100dvh - 118px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
           background:#0e1116;border-bottom:1px solid var(--c)}
         #romb-level-groups section::-webkit-scrollbar{display:none}
-        #romb-level-groups section button{font-size:11px;touch-action:manipulation}
+        #romb-level-groups section button{height:var(--row);line-height:var(--row);font-size:11px;touch-action:manipulation}
         #romb-level-groups section button:active{--line:3px;background:var(--edge)}
         #romb-level-groups :is(.level-zero-picker,.level-brightness){display:flex;flex-wrap:wrap;align-items:center;
           justify-content:space-evenly;min-height:24px;font-size:11px;color:var(--c)}
         #romb-level-groups .level-zero-color{background:transparent;cursor:pointer;width:52px;height:24px;border:0;padding:0}
         #romb-level-groups .level-brightness input{order:1;width:106px;height:24px;accent-color:var(--c);margin:0}
-        #romb-level-groups :is(.level-zero-picker,[data-zero-palette=solid],[data-zero-palette=linked]){order:1}
-        #romb-level-groups .level-brightness{order:2}
-        #romb-level-groups .level-parity:not([hidden]){gap:2px;font-size:11px;border-block:1px solid var(--edge);padding:2px 0}
+        #romb-level-groups [data-zero-palette=solid]{grid-row:solid}
+        #romb-level-groups [data-zero-palette=linked]{grid-row:linked}
+        #romb-level-groups .level-zero-picker{grid-row:picker}
+        #romb-level-groups .level-brightness{grid-row:options;align-content:center}
+        #romb-level-groups .level-parity:not([hidden]){grid-row:options;display:grid;justify-items:center;
+          grid-template-rows:var(--row) var(--row) var(--stride);gap:var(--gap);
+          font-size:11px;border-block:1px solid var(--edge);padding:2px 0}
         #romb-level-groups .level-parity div button{width:28px;font-size:16px}
         #romb-level-groups .level-parity output{width:60px;font-size:10px;white-space:nowrap}
-        #romb-level-groups .level-parity span{line-height:20px}
+        #romb-level-groups .level-parity span{line-height:var(--stride);white-space:nowrap}
         @media (pointer:coarse) {
-          #romb-level-groups section button{height:32px;line-height:32px}
+          #romb-level-groups section{--row:32px}
           #romb-level-groups .zgh-head{height:32px;clip-path:polygon(12px 0,108px 0,100% 50%,108px 100%,12px 100%,0 50%)}
           #romb-level-groups .zgh-title{top:4px}
         }
