@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.784</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.785</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=784"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=785"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1490,7 +1490,9 @@
     .romb-draft-two #romb-board[data-phase-field] .romb-play-cell .romb-wave-row-steps {
       clip-path:polygon(0 0,25% 0,25% 50%,50% 100%,75% 50%,75% 0,100% 0,100% 100%,0 100%);
     }
-    .romb-zen #romb-field-actions { display:none; }
+    /* In field-only Zen the clipped buttons still receive clicks and drags. */
+    .romb-zen:not(.romb-zen-controls) #romb-field-actions .romb-field-action { opacity:0; }
+    .romb-zen:not(.romb-zen-controls) #romb-field-actions :is(.romb-field-shade,svg) { display:none; }
     #romb-field-axis { position:fixed; inset:0; width:100vw; height:100dvh; z-index:1; pointer-events:none; }
     #romb-field-axis[hidden] { display:none; }
     #romb-field-axis path { fill:none; stroke:#b5dce5; stroke-width:1; stroke-dasharray:3 5; opacity:.7; }
@@ -1892,7 +1894,12 @@
       clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); touch-action:manipulation;
     }
     #romb-global-history button:disabled {opacity:.4; cursor:default}
-    #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-global-history {display:none}
+    /* Keep both dock rectangles measurable so the invisible targets stay put. */
+    #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-hub-watermark.romb-standalone-transport:not([hidden]) {display:block}
+    #rhomb-pendulum.romb-zen:not(.romb-zen-controls) :is(#romb-global-history,#romb-hub-watermark.romb-standalone-transport),
+    #rhomb-pendulum.romb-zen:not(.romb-zen-controls) :is(#romb-global-history,#romb-hub-watermark.romb-standalone-transport) * {
+      visibility:hidden!important; pointer-events:none!important;
+    }
     #romb-phase-tabs #romb-workspace-name { display:none; }
     @media (max-width:520px) {
       #rhomb-pendulum.romb-draft-mobile:not(.romb-zen):has(#romb-phase-tabs:not([hidden])[data-tab-edge="top"])
@@ -3926,7 +3933,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.784</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.785</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

@@ -12722,7 +12722,7 @@
       const raster = wave ? {x, y, bounds} : fieldRaster(x, y, scale, bounds);
       positionTransport(raster, scale, rect, w, h, wholeStudy || cycling);
       if (fieldActions) {
-        const showActions = hasMainField && !builder?.editing && !zen && !view.gifCrop.enabled;
+        const showActions = hasMainField && !builder?.editing && !scenePlayer && !view.gifCrop.enabled;
         const screen = hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
         playbackBounds.set(canvas, screen ?? fieldScreenRect(rect, x, y, w, h, scale, bounds));
         positionFieldAxes(rect, hideBuilderGuides ? null : screen, x, y, w, h, scale, axes);
@@ -16328,7 +16328,7 @@
       onFieldView(rect, occupied) {
         if (!fieldActions || fieldActions.parentElement !== sideActionViewport) return;
         playbackBounds.set(sideActionViewport, occupied);
-        const show = !zen && !builder?.editing && !view.gifCrop.enabled;
+        const show = !scenePlayer && !builder?.editing && !view.gifCrop.enabled;
         positionFieldActions(rect, show ? occupied : null, null, true);
       },
       menu, sourceControl:sideSourceButton
@@ -22786,7 +22786,7 @@
         onFieldView(rect,occupied) {
           if (fieldActions?.parentElement!==phaseActionViewport) return;
           playbackBounds.set(phaseActionViewport, occupied);
-          positionFieldActions(rect,!zen && !view.gifCrop.enabled ? occupied : null,null,true);
+          positionFieldActions(rect,!scenePlayer && !view.gifCrop.enabled ? occupied : null,null,true);
         }});
     phaseMenuGroups = [...phaseMenu.querySelectorAll("[data-romb-phase-menu]")];
     if (!freeHalfPhases) halfPhaseLayoutSelect.querySelector('[value="free"]').remove();
