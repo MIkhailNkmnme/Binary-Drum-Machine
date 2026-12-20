@@ -167,10 +167,15 @@
       const color=saved?.gradients?.[bit]?.[i];
       return typeof color==='string' && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : fallback;
     }));
+    const followDepth=[0,1].map(bit=>saved?.followDepth?.[bit]===true);
+    const followMinus=[0,1].map(bit=>{
+      const offset=saved?.followMinus?.[bit];
+      return Number.isInteger(offset) && offset>=0 && offset<=31 ? offset : 0;
+    });
     const only=saved?.parityOnly;
     const parityOnly=Number.isInteger(only?.depth) && only.depth>=1 && only.depth<=32 && [0,1].includes(only.side)
-      ? {depth:only.depth,side:only.side} : null;
-    return {gradients,parityOnly,levelPalette,nestedParity,parityDepth,zeroNestedParity,zeroParityDepth,
+      ? {depth:only.depth,side:only.side,fixed:only.fixed===true} : null;
+    return {followDepth,followMinus,gradients,parityOnly,levelPalette,nestedParity,parityDepth,zeroNestedParity,zeroParityDepth,
       hiddenBits,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
       fresh,old,ageOnly,ageRule,steadyOpacity,freshColor,oldColor,...ageSettings};
   }
@@ -206,7 +211,7 @@
     const levelInks=new Map();
     let table, paintTable, current, exportJob, historyJob, rememberLevel;
     let tableOpen=()=>false, needsDepths=()=>false, refreshDepths, strip;
-    const grayShades=new Map();
+    const grayShades=new Map(), limits=[1,1];
     let five=false;
     const recent=new Map();
     function stopHistory() {
@@ -218,8 +223,10 @@
       stopHistory();
       recent.clear();
       current=null;
+      limits.fill(1);
       strip?.clear();
-      if (grayShades.size) {grayShades.clear();levelInks.clear();}
+      grayShades.clear();
+      levelInks.clear();
     }
     function countLevels(sources,trackBits=false) {
       const bins=new Map();
@@ -302,19 +309,40 @@
       }
       return 1;
     }
-    function prepareGrays() {
+    const hasDepth=key=>key==='bw' || grouped(key);
+    function following(bit) {
+      return o.followDepth[bit] && (bit ? o.nestedParity && hasDepth(o.levelPalette)
+        : o.zeroNestedParity && hasDepth(o.zeroPalette));
+    }
+    function selectedDepth(bit) {
+      // Retain the requested offset even when a small frame clamps the result to 1.
+      if (following(bit)) return Math.max(1,limits[bit]-o.followMinus[bit]);
+      return bit ? o.parityDepth : o.zeroParityDepth;
+    }
+    function preparePalettes() {
+      // Derive both limits from the new frame before producing any colour or label.
       grayShades.clear();
+      for (const bit of [0,1]) {
+        const key=bit ? o.levelPalette : o.zeroPalette;
+        const before=selectedDepth(bit);
+        limits[bit]=depthLimit(bit,hasDepth(key) ? key : 'bw');
+        const depth=selectedDepth(bit);
+        if (depth!==before) levelInks.clear();
+        const part=o.parityOnly;
+        if (current && following(bit) && part?.side===bit && !part.fixed && part.depth!==depth)
+          o.parityOnly={side:bit,depth};
+      }
       if (!current || !usesGrayGroups()) return;
-      for (const [key,depth] of [[o.levelPalette,o.nestedParity?o.parityDepth:0],
-          [o.zeroPalette,o.zeroNestedParity?o.zeroParityDepth:0]]) {
+      for (const [key,depth] of [[o.levelPalette,o.nestedParity?selectedDepth(1):0],
+          [o.zeroPalette,o.zeroNestedParity?selectedDepth(0):0]]) {
         if ((key==='gradient' || (key==='gray' && depth)) && !grayShades.has(depth))
           grayShades.set(depth,shadesAtDepth(depth));
       }
       levelInks.clear();
     }
     function updateTable(sources,kind,number,revision) {
-      const open=tableOpen();
-      if (o.mode!=='levels' || (!open && !(strip && o.parityStrip) && !usesGrayGroups() && !needsDepths())) return;
+      const open=tableOpen(), tracking=following(0) || following(1);
+      if (o.mode!=='levels' || (!tracking && !open && !(strip && o.parityStrip) && !usesGrayGroups() && !needsDepths())) return;
       if (current && current.kind===kind && current.number===number && current.revision===revision) {
         if (strip && o.parityStrip && !current.sources.length) {
           current.sources=sources.filter(f=>f?.ink && f.val && f.W>0 && f.H>0);
@@ -325,8 +353,8 @@
       exportJob?.abort();
       if (current && (current.kind!==kind || current.number===number)) recent.clear();
       const fields=strip && o.parityStrip ? sources.filter(f=>f?.ink && f.val && f.W>0 && f.H>0) : [];
-      current={kind,number,revision,sources:fields,bins:countLevels(sources,!!refreshDepths)};
-      prepareGrays();
+      current={kind,number,revision,sources:fields,bins:countLevels(sources,!!refreshDepths || tracking)};
+      preparePalettes();
       if (open) paintTable();
       else refreshDepths?.();
     }
@@ -340,7 +368,7 @@
       return paletteColor(key,n);
     }
     function colorAt(n) {
-      return o.colors[n] ?? baseColor(o.levelPalette,n,o.nestedParity && o.parityDepth,1);
+      return o.colors[n] ?? baseColor(o.levelPalette,n,o.nestedParity && selectedDepth(1),1);
     }
     function zeroAt(n,oneColor) {
       if (o.zeroPalette==='linked') {
@@ -348,7 +376,7 @@
           Math.round(parseInt(part,16)*o.zeroBrightness/100).toString(16).padStart(2,'0'));
       }
       return o.zeroColors[n] ?? (o.zeroPalette==='solid' ? o.zeroColor :
-        baseColor(o.zeroPalette,n,o.zeroNestedParity && o.zeroParityDepth,0));
+        baseColor(o.zeroPalette,n,o.zeroNestedParity && selectedDepth(0),0));
     }
     function levelWord(n,bit=1) {
       let pair=levelInks.get(n);
@@ -752,6 +780,10 @@
               <output aria-live="polite"></output>
               <button type="button" aria-label="Увеличить разряд" title="Увеличить разряд">+</button>
             </div>
+            <div class="level-follow">
+              <button type="button" data-user-label aria-pressed="false">Следить</button>
+              <label>−<input type="number" min="0" max="31" step="1" value="0" inputmode="numeric"></label>
+            </div>
             <span title="Разность номеров соседних уровней одной группы"></span>
           </div>
           <div class="level-visibility" role="group" aria-label="Заготовки видимости уровней"></div>
@@ -946,7 +978,7 @@
           box-sizing:border-box;padding:2px;margin:0;display:grid;grid-template-columns:120px;
           grid-template-rows:[visibility] var(--row) repeat(${Object.keys(palettes).length},var(--row))
             [gradient] var(--row) [solo] var(--row)
-            [options] calc(2 * var(--row) + var(--stride) + 2 * var(--gap) + 6px)
+            [options] calc(3 * var(--row) + var(--stride) + 3 * var(--gap) + 6px)
             [solid] var(--row) [linked] var(--row) [picker] var(--row);
           gap:var(--gap);max-height:calc(100dvh - 118px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
           background:#0e1116;border-bottom:1px solid var(--c)}
@@ -967,9 +999,16 @@
         #romb-level-groups .level-zero-picker{grid-row:picker}
         #romb-level-groups .level-brightness{grid-row:options;align-content:center}
         #romb-level-groups .level-parity:not([hidden]){grid-row:options;display:grid;justify-items:center;
-          grid-template-rows:var(--row) var(--row) var(--stride);gap:var(--gap);
+          grid-template-rows:repeat(3,var(--row)) var(--stride);gap:var(--gap);
           font-size:11px;border-block:1px solid var(--edge);padding:2px 0}
         #romb-level-groups .level-parity div button{width:28px;font-size:16px}
+        #romb-level-groups .level-parity .level-follow button{width:70px;font-size:11px;--tip:8px}
+        #romb-level-groups .level-follow label{width:48px;display:flex;align-items:center;justify-content:space-between;font-size:14px}
+        #romb-level-groups .level-follow input{box-sizing:border-box;width:38px;height:var(--row);padding:0;
+          color:var(--edge);font:11px "Zerk Teletype",monospace;text-align:center;border:1px solid #476477;
+          background:#0b1722;appearance:textfield;user-select:text}
+        #romb-level-groups .level-follow input::-webkit-inner-spin-button,
+        #romb-level-groups .level-follow input::-webkit-outer-spin-button{appearance:none;margin:0}
         #romb-level-groups .level-parity output{width:60px;font-size:10px;line-height:12px;white-space:pre}
         #romb-level-groups .level-parity span{line-height:var(--stride);white-space:nowrap}
         @media (pointer:coarse) {
@@ -1016,7 +1055,7 @@
         saveColors();
       }
       function saveColors() {
-        prepareGrays();
+        preparePalettes();
         renderTable();
         try { localStorage.setItem(storage,JSON.stringify(o)); } catch {}
         change(true);
@@ -1120,7 +1159,7 @@
         zeros.append(zeroParity);
         presets.append(oneParity);
       } else zeroParity.after(oneParity);
-      const limits=[1,1], gradientSync=[];
+      const gradientSync=[];
       function syncDepths() {
         const depths=[syncZeroParity(),syncOneParity()];
         if (strip) {
@@ -1144,12 +1183,17 @@
       function bindParity(panel,bit,paletteKey,enabledKey,depthKey) {
         panel.dataset.bit=bit;
         const name=bit ? 'единиц' : 'нулей';
-        const [toggle,minus,plus]=panel.querySelectorAll('button');
+        const [toggle,minus,plus,follow]=panel.querySelectorAll('button');
+        const offset=panel.querySelector('.level-follow input');
         toggle.textContent=levelGroups ? 'Влож. чёт.' : bit+' Влож. чёт.';
         panel.setAttribute('aria-label','Вложенная чётность '+name);
         for (const button of [toggle,minus,plus])
           button.setAttribute('aria-label',button.getAttribute('aria-label')+' для '+name);
         const depthLabel=panel.querySelector('output'), strideLabel=panel.querySelector('span');
+        follow.title='Следить за последним разрядом для '+name+' с заданным отступом. Повторное нажатие фиксирует текущий разряд.';
+        follow.setAttribute('aria-label','Следить за разрядом для '+name);
+        offset.title='Максимальный разряд минус N для '+name+'. От 0 до 31, минимум — первый разряд.';
+        offset.setAttribute('aria-label','Отступ N от максимального разряда для '+name);
         function setParity(enabled,depth) {
           if (o.parityOnly?.side===bit && depth!==o[depthKey]) o.parityOnly={depth,side:bit};
           o[enabledKey]=enabled;
@@ -1188,16 +1232,48 @@
             gradient.setAttribute('aria-pressed',String(o[paletteKey]==='gradient'));
           });
         }
-        toggle.onclick=()=>setParity(!o[enabledKey],o[depthKey]);
-        minus.onclick=()=>{if (depth>1) setParity(true,depth-1);};
-        plus.onclick=()=>{if (depth<limit) setParity(true,depth+1);};
+        function setOffset(n) {
+          if (o.followMinus[bit]===n) return;
+          o.followMinus[bit]=n;
+          levelInks.clear();
+          saveColors();
+        }
+        offset.oninput=()=>{
+          if (offset.value!=='' && offset.validity.valid) setOffset(offset.valueAsNumber);
+        };
+        offset.onblur=()=>{offset.value=o.followMinus[bit];};
+        offset.onkeydown=event=>{
+          event.stopPropagation();
+          if (event.key==='Enter' || event.key==='Escape') {
+            event.preventDefault();
+            offset.blur();
+          }
+        };
+        follow.onclick=()=>{
+          o.followDepth[bit]=!following(bit);
+          if (o.parityOnly?.side===bit) o.parityOnly={depth,side:bit};
+          setParity(true,depth);
+        };
+        toggle.onclick=()=>{
+          const held=following(bit) ? depth : o[depthKey];
+          o.followDepth[bit]=false;
+          setParity(!o[enabledKey],held);
+        };
+        function stepDepth(delta) {
+          const next=depth+delta;
+          if (next<1 || next>limit) return;
+          if (following(bit)) setOffset(limit-next);
+          else setParity(true,next);
+        }
+        minus.onclick=()=>stepDepth(-1);
+        plus.onclick=()=>stepDepth(1);
         return ()=>{
           const enabled=o[enabledKey];
-          panel.hidden=levelsOnly || !['bw','gray','gradient'].includes(o[paletteKey]);
+          panel.hidden=levelsOnly || !hasDepth(o[paletteKey]);
           if (levelsOnly) return 0;
           // The solo buttons are also available with solid and classic palettes.
-          limit=limits[bit]=depthLimit(bit,panel.hidden ? 'bw' : o[paletteKey]);
-          depth=Math.min(o[depthKey],limit);
+          limit=limits[bit];
+          depth=Math.min(selectedDepth(bit),limit);
           const selected=o.parityOnly?.side===bit;
           solo.textContent=selected ? 'Все части' : (bit?'Нечёт.':'Чёт.')+' · '+depth;
           solo.title=selected ? 'Снять фильтр разряда '+o.parityOnly.depth :
@@ -1205,6 +1281,9 @@
           solo.setAttribute('aria-pressed',String(selected));
           if (panel.hidden) return 0;
           toggle.setAttribute('aria-pressed',String(enabled));
+          follow.setAttribute('aria-pressed',String(following(bit)));
+          if (offset.ownerDocument.activeElement!==offset && offset.valueAsNumber!==o.followMinus[bit])
+            offset.value=o.followMinus[bit];
           minus.disabled=depth<=1;
           plus.disabled=depth>=limit;
           depthLabel.title='Максимальный разряд для '+name+' сейчас — '+limit;
@@ -1367,7 +1446,7 @@
       if (levelGroups) {
         const board=document.getElementById('romb-board');
         strip=window.RhombParityStrip.mount({
-          board,options:()=>o,select:togglePart,setOpen:setStrip,bitAt,
+          board,options:()=>o,select:part=>togglePart(part && {...part,fixed:true}),setOpen:setStrip,bitAt,
           colour(n,bit) {
             const one=colorAt(n);
             return (0xff000000|fromHex(bit ? one : zeroAt(n,one)))>>>0;
