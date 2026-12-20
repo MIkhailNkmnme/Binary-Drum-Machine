@@ -41,10 +41,25 @@
       if (bar.hidden) return;
       const w = bar.offsetWidth, h = bar.offsetHeight;
       const pos = dockTabPanel(trigger, w, h);
-      const hit = results[index]?.button.getBoundingClientRect();
-      if (hit && hit.right > pos.x && hit.left < pos.x+w && hit.bottom > pos.y && hit.top < pos.y+h) {
-        if (hit.bottom + h + 2 <= innerHeight) pos.y = hit.bottom + 2;
-        else if (hit.top >= h + 2) pos.y = hit.top - h - 2;
+      // Prefer the normal dock, then a nearby free slot. On a crowded
+      // screen prioritise the current match so the arrows can reach every hit.
+      const boxes = results.map(({button}) => button.getBoundingClientRect());
+      const overlaps = (box, x, y) => box.width && box.height &&
+        box.right > x && box.left < x+w && box.bottom > y && box.top < y+h;
+      if (boxes.some(box => overlaps(box, pos.x, pos.y))) {
+        const current = boxes[index];
+        let best = Infinity;
+        const origin = {...pos};
+        const xs = [origin.x, Math.max(0, (innerWidth-w)/2), 0, Math.max(0, innerWidth-w)];
+        const ys = new Set([origin.y, 0, innerHeight-h, current.bottom+2, current.top-h-2]);
+        for (let y = 0; y+h <= innerHeight; y += h) ys.add(y);
+        for (const x of xs) for (const y of ys) {
+          if (y < 0 || y+h > innerHeight) continue;
+          let count = overlaps(current, x, y) ? boxes.length+1 : 0;
+          for (const rect of boxes) if (overlaps(rect, x, y)) count++;
+          const score = count * (innerWidth+innerHeight+1) + Math.abs(x-origin.x) + Math.abs(y-origin.y);
+          if (score < best) { best = score; pos.x = x; pos.y = y; }
+        }
       }
       bar.style.left = pos.x + "px";
       bar.style.top = pos.y + "px";
@@ -53,14 +68,17 @@
     controls.addEventListener("romb-tab-layout", position);
     new ResizeObserver(position).observe(bar);
 
-    // Open only the path to the current option. Never simulate a command click.
-    function reveal(button) {
-      const path = [];
-      for (let el = button?.parentElement; el && el !== root; el = el.parentElement) {
-        if (el.matches("details") && el !== button.closest("summary")?.parentElement) path.unshift(el);
+    // Keep every matching path open until the query changes. Do not click commands.
+    function revealAll() {
+      const path = new Set();
+      for (const {button} of results) {
+        const summary = button.closest("summary");
+        for (let el = button.parentElement; el && el !== root; el = el.parentElement) {
+          if (el.matches("details") && el !== summary?.parentElement) path.add(el);
+        }
       }
       for (const menu of menus) {
-        if (path.includes(menu)) continue;
+        if (path.has(menu)) continue;
         menu.open = false;
         menu.removeAttribute("data-find-open");
         menus.delete(menu);
@@ -80,7 +98,7 @@
       if (count) index = (index + delta + count) % count;
       const current = results[index];
       for (const {button} of results) button.dataset.rombHit = button === current.button ? "current" : "match";
-      reveal(current?.button);
+      root.toggleAttribute("data-find-results", count > 0);
       if (!current) {
         status.textContent = clean(input.value) ? "Совпадений нет" : "↑ ↓  Выбор     Esc  Закрыть";
         position();
@@ -135,6 +153,7 @@
         section.hidden = false;
         group.querySelector(".zgh-head").setAttribute("aria-expanded","true");
       }
+      revealAll();
       select(0);
     }
 

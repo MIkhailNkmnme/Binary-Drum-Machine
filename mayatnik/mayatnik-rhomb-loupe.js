@@ -1,8 +1,62 @@
-// Одна клетка поля занимает целое число экранных пикселей при любом масштабе камеры.
+// Лупа Ромба‑2. Увеличиваем пиксели страницы целыми блоками.
 (() => {
   "use strict";
 
-  const cellSize = 8;
+  const scales = [2, 4, 6, 8, 10, 12, 16, 20, 24, 32];
+
+  // Each destination pixel reads exactly one source pixel from the composited
+  // page. The lookup image holds offsets only, never a screenshot of the page.
+  function pageFilter(lens) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("width", 0);
+    svg.setAttribute("height", 0);
+    svg.style.position = "absolute";
+    svg.innerHTML = '<filter id="romb-pixel-lens" filterUnits="userSpaceOnUse" x="0" y="0" color-interpolation-filters="sRGB">' +
+      '<feImage x="0" y="0" result="offsets" preserveAspectRatio="none"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="offsets" xChannelSelector="R" yChannelSelector="G"/></filter>';
+    const filter = svg.firstElementChild;
+    const image = filter.firstElementChild;
+    const displace = filter.lastElementChild;
+    lens.append(svg);
+    lens.style.backdropFilter = 'url("#romb-pixel-lens")';
+    lens.setAttribute("data-page-loupe", "");
+    let last = "";
+    return function configure(zoom, ratio) {
+      const key = zoom + "/" + ratio;
+      if (last === key) return;
+      last = key;
+      // An odd number of full blocks, with every offset within ±127 pixels.
+      const radius = Math.floor((254 / zoom - 1) / 2);
+      const size = (2 * radius + 1) * zoom;
+      const map = document.createElement("canvas");
+      map.width = map.height = size;
+      const context = map.getContext("2d");
+      const pixels = context.createImageData(size, size);
+      const channel = new Uint8Array(size);
+      for (let i = 0; i < size; i++) {
+        const offset = size / 2 + Math.floor(i / zoom) - radius - i;
+        // Invert scale * (channel / 255 - 0.5). Scale 254 keeps each
+        // displacement strictly within half a pixel of its integer target.
+        channel[i] = Math.round(127.5 + offset * 255 / 254);
+      }
+      for (let y = 0, p = 0; y < size; y++) for (let x = 0; x < size; x++, p += 4) {
+        pixels.data[p] = channel[x];
+        pixels.data[p + 1] = channel[y];
+        pixels.data[p + 3] = 255;
+      }
+      context.putImageData(pixels, 0, 0);
+      const css = size / ratio;
+      for (const node of [filter, image]) {
+        node.setAttribute("width", css);
+        node.setAttribute("height", css);
+      }
+      displace.setAttribute("scale", 254 / ratio);
+      image.setAttribute("href", map.toDataURL());
+      lens.style.width = lens.style.height = css + "px";
+      lens.style.setProperty("--loupe-cell", zoom / ratio + "px");
+    };
+  }
   const maxCells = 255;
 
   function mount({stage, fieldCanvas, button, sample, orientation}) {
@@ -17,7 +71,17 @@
     crosshair.hidden = true;
     crosshair.setAttribute("aria-hidden", "true");
     lens.append(canvas, crosshair);
-    stage.append(lens);
+    const screen = CSS.supports("backdrop-filter", 'url("#romb-pixel-lens")') ? pageFilter(lens) : null;
+    const scaleBar = document.getElementById("romb-loupe-scale");
+    const [minus, plus] = scaleBar.querySelectorAll("button");
+    const label = scaleBar.querySelector("output");
+    let cellSize = 8;
+    let scaleIndex = scales.indexOf(cellSize);
+    function attach() {
+      (screen ? document.fullscreenElement || document.body : stage).append(lens);
+    }
+    attach();
+    document.addEventListener("fullscreenchange", attach);
 
     let enabled = false;
     let pointer = null;
@@ -52,11 +116,23 @@
     function hide() {
       lens.hidden = crosshair.hidden = true;
       fieldCanvas.removeAttribute("data-romb-loupe-pointer");
+      document.documentElement.removeAttribute("data-page-loupe");
     }
 
     function paint() {
       request = 0;
       if (!enabled || (!pointer && !useCenter) || !context) return;
+      if (screen) {
+        const point = pointer || {x:innerWidth / 2, y:innerHeight / 2};
+        screen(cellSize, window.devicePixelRatio || 1);
+        lens.style.left = point.x + "px";
+        lens.style.top = point.y + "px";
+        lens.hidden = false;
+        crosshair.hidden = !pointer;
+        document.documentElement.toggleAttribute("data-page-loupe", !!pointer);
+        return;
+      }
+      // Canvas fallback for engines without a backdrop filter.
       const box = visibleField();
       const width = box.right - box.left, height = box.bottom - box.top;
       if (width < cellSize || height < cellSize) { hide(); return; }
@@ -80,6 +156,7 @@
       // One odd row and column count puts the selected cell exactly at the
       // pointer. Never flip the lens to the other side near a viewport edge.
       const size = cells * cellSize;
+      lens.style.setProperty("--loupe-cell", cellSize + "px");
       lens.style.left = (point.x - size / 2) + "px";
       lens.style.top = (point.y - size / 2) + "px";
       lens.style.width = lens.style.height = size + "px";
@@ -92,9 +169,27 @@
       if (enabled && (pointer || useCenter) && !request) request = requestAnimationFrame(paint);
     }
 
+    function setScale(delta) {
+      scaleIndex = Math.max(0, Math.min(scales.length - 1, scaleIndex + delta));
+      cellSize = scales[scaleIndex];
+      label.textContent = "×" + cellSize;
+      minus.disabled = scaleIndex === 0;
+      plus.disabled = scaleIndex === scales.length - 1;
+      refresh();
+    }
+    minus.addEventListener("click", () => setScale(-1));
+    plus.addEventListener("click", () => setScale(1));
+    window.addEventListener("wheel", event => {
+      if (!enabled || !event.deltaY || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setScale(event.deltaY < 0 ? 1 : -1);
+    }, {passive:false, capture:true});
     function toggle() {
       enabled = !enabled;
       useCenter = enabled;
+      scaleBar.hidden = !enabled;
+      if (enabled) setScale(0);
       button.setAttribute("aria-pressed", String(enabled));
       if (enabled) refresh();
       else {
@@ -122,7 +217,7 @@
     window.addEventListener("keydown", event => {
       const exit = enabled && event.key === "Escape";
       if (!exit && event.code !== "KeyL" && !/^[lд]$/i.test(event.key)) return;
-      if (event.target?.closest?.("#romb-find-panel")) return;
+      if (!exit && event.target?.closest?.("#romb-find-panel")) return;
       if (event.defaultPrevented || event.isComposing ||
           document.querySelector("dialog[open], [aria-modal=true]:not([hidden])")) return;
       if (!exit && ((!enabled && button.disabled) || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
@@ -131,13 +226,14 @@
       event.stopImmediatePropagation();
       toggle();
     }, true);
-    // Passive tracking leaves capture, dragging, wheel zoom and touch gestures to the board.
     const passive = {capture:true, passive:true};
-    for (const name of ["pointerenter", "pointerdown", "pointermove"]) stage.addEventListener(name, track, passive);
-    stage.addEventListener("pointerleave", event => {
-      if (event.target === stage) leave(event);
+    const surface = screen ? document.documentElement : stage;
+    for (const name of ["pointerdown", "pointermove"]) surface.addEventListener(name, track, passive);
+    surface.addEventListener("pointerleave", event => {
+      if (event.target === surface) leave(event);
     }, passive);
-    stage.addEventListener("pointercancel", leave, passive);
+    surface.addEventListener("pointercancel", leave, passive);
+    window.addEventListener("blur", () => { pointer = null; useCenter = false; hide(); });
     window.addEventListener("scroll", refresh, passive);
     window.addEventListener("resize", refresh);
     window.visualViewport?.addEventListener("resize", refresh);
@@ -147,7 +243,7 @@
       observer.observe(stage);
       observer.observe(fieldCanvas);
     }
-    return {refresh};
+    return {refresh:screen ? () => {} : refresh, needsField:!screen};
   }
 
   window.MayatnikRhombLoupe = {mount};

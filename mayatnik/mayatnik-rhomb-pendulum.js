@@ -12889,7 +12889,7 @@
       const styles = getComputedStyle(root);
       syncPalette(styles);
       const raster = wave ? {x, y, bounds} : fieldRaster(x, y, scale, bounds);
-      if (loupe) {
+      if (loupe?.needsField) {
         loupeViewport = {x, y, scale, bounds, field, frame, wavePass:wave ? fieldWave.pass : null,
           strobe:strobeRendering, difference:screenDifference, holeFocus:screenHoleFocus,
           baseBits:halfPhases && !cycling, plainSample:!!plainScreenSample(scale),

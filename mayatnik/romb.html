@@ -84,7 +84,7 @@
   <script defer src="mayatnik-rhomb-phase-table.js?v=002"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-loupe.js?v=818"></script>
+  <script defer src="mayatnik-rhomb-loupe.js?v=820"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=766"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
@@ -110,8 +110,8 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="rhomb-button-search.js?v=816"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=819"></script>
+  <script defer src="rhomb-button-search.js?v=820"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=820"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -3902,8 +3902,8 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=819">
-  <script defer src="../_js/serp-button-text.js?v=819"></script>
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=820">
+  <script defer src="../_js/serp-button-text.js?v=820"></script>
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -4546,10 +4546,17 @@
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
         <div class="romb-group-title" data-icon="◇">Вид</div>
+        <div class="romb-setting" id="romb-loupe-tools">
         <button type="button" class="gz-hx" id="romb-loupe" hidden aria-pressed="false" aria-keyshortcuts="L Д Escape"
-          aria-controls="romb-field" aria-label="Лупа" title="Лупа с перекрестием · L / Д · Esc закрыть">
+          aria-controls="romb-loupe-scale" aria-label="Лупа" title="Лупа страницы · L / Д · колесо меняет увеличение · Esc закрывает">
           <span class="gz-ic" aria-hidden="true">⌕</span><span class="gz-nm">Лупа</span>
         </button>
+          <div id="romb-loupe-scale" hidden role="group" aria-label="Увеличение лупы">
+            <button type="button" aria-label="Уменьшить увеличение лупы">−</button>
+            <output aria-label="Увеличение лупы">×8</output>
+            <button type="button" aria-label="Увеличить масштаб лупы">+</button>
+          </div>
+        </div>
         <button type="button" class="gz-hx" id="romb-show-tips" aria-pressed="false" hidden
           aria-controls="romb-draft-tip romb-measure-tip" aria-label="Показывать всплывающие подсказки" title="Подсказки к кнопкам и размерам поля">
           <span class="gz-ic" aria-hidden="true">?</span><span class="gz-nm">Подсказки</span>

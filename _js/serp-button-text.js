@@ -64,6 +64,7 @@
 
   function showPreview(control) {
     if (!control?.isConnected || control.offsetHeight !== 15 ||
+        control.closest("[data-find-results]") && !control.closest("[data-romb-hit]") ||
         control.closest(".romb-frame-speed, .zgh-pin, [contenteditable]") ||
         control.querySelector("input:not([type=hidden]),select,textarea")) return closePreview();
     const box = control.getBoundingClientRect();

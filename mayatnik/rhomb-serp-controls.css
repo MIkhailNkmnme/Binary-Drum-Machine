@@ -347,20 +347,38 @@
   :scope #romb-ink-lab .ink-select { clip-path:var(--serp-hex); }
   :scope #romb-ink-lab .ink-select select { width:100%; }
 
+  #rhomb-pendulum #romb-loupe-tools { display:grid; gap:1px; }
+  #rhomb-pendulum #romb-loupe-tools:has(> button[hidden]) { display:none; }
+  #romb-loupe-scale:not([hidden]) {
+    display:grid; grid-template-columns:31px 63px 31px; gap:1px; align-items:center; text-align:center;
+    font:16px/1 "Zerk Serp Mini",monospace; color:#cef3ff;
+  }
+  #rhomb-pendulum #romb-loupe-scale button {
+    border:0; padding:0; height:23px; background:#22455b; color:#cef3ff;
+    clip-path:var(--serp-hex); cursor:pointer;
+  }
+  #rhomb-pendulum #romb-loupe-scale button:enabled:is(:hover,:focus-visible) { background:#39718d; }
+  #rhomb-pendulum #romb-loupe-scale button:disabled { opacity:.4; }
   .romb-field-loupe {
     position:fixed; z-index:12; box-sizing:content-box; pointer-events:none;
     padding:0; border:0; outline:1px solid #9ed9eb; background:#0b1620;
     box-shadow:0 0 0 2px #10212d;
   }
   :is(.romb-field-loupe,.romb-loupe-crosshair)[hidden] { display:none!important; }
+  .romb-field-loupe[data-page-loupe] {
+    z-index:2147483647; transform:translate(-50%,-50%);
+    background:transparent;
+  }
+  .romb-field-loupe[data-page-loupe] > canvas { display:none; }
+  :scope[data-page-loupe] body, :scope[data-page-loupe] body * { cursor:none !important; }
   .romb-loupe-crosshair {
-    position:absolute; top:50%; left:50%; width:24px; height:24px;
+    position:absolute; top:50%; left:50%; width:calc(var(--loupe-cell) + 16px); height:calc(var(--loupe-cell) + 16px);
     transform:translate(-50%,-50%); pointer-events:none;
   }
-  /* Leave the entire 8 by 8 centre cell visible. */
+  /* Leave the entire magnified centre pixel visible at every scale. */
   .romb-loupe-crosshair::before, .romb-loupe-crosshair::after {
-    content:""; position:absolute; inset:11px 0;
-    background:linear-gradient(90deg,#fff 0 8px,transparent 8px 16px,#fff 16px);
+    content:""; position:absolute; inset:calc(50% - 1px) 0;
+    background:linear-gradient(90deg,#fff 0 8px,transparent 8px calc(100% - 8px),#fff calc(100% - 8px));
     filter:drop-shadow(0 1px #000) drop-shadow(0 -1px #000);
   }
   .romb-loupe-crosshair::after { transform:rotate(90deg); }
@@ -449,6 +467,24 @@
     grid-column:1/-1; padding:4px 3px 1px; white-space:normal;
     overflow-wrap:anywhere; font:12px/16px "Zerk Teletype",monospace;
   }
+  /* Search only changes presentation. Keep the matching controls themselves
+     clickable, and let the group grid reserve a full row for each result. */
+  #rhomb-pendulum[data-find-results] :is(button,summary,.zgh-head):not(
+    [data-romb-hit],:has([data-romb-hit]),[data-romb-hit] *,#romb-find-panel *,
+    #romb-find-tab,.zgh-head *,:focus-visible) {
+    opacity:.27 !important;
+  }
+  #rhomb-pendulum[data-find-results] :is(.romb-group-panel,.level-branch,.romb-foldable)
+    :is(button,summary,.zgh-head,.gz-half)[data-romb-hit],
+  #rhomb-pendulum[data-find-results] :is(.gz-pair,.romb-color-picker):has([data-romb-hit]) {
+    min-height:31px !important;
+  }
+  #rhomb-pendulum[data-find-results] .romb-draft-reload[data-romb-hit] { min-height:31px; }
+  #rhomb-pendulum[data-find-results] .zgh-head[data-romb-hit] { --serp-height:31px; }
+  #rhomb-pendulum[data-find-results] [data-romb-hit] .gz-nm[data-serp-face="mini"] {
+    white-space:normal; overflow-wrap:anywhere; line-height:14px !important;
+    max-height:28px; text-align:center;
+  }
   #rhomb-pendulum [data-romb-hit] {
     --c:#75efff; --edge:#75efff; --romb-button-outline:#75efff;
     outline:1px solid #75efff !important; outline-offset:-2px;
@@ -466,7 +502,7 @@
 
   /* The enlarged face never becomes a new hit target, even over a scroller. */
   #romb-serp-preview {
-    position:fixed; inset:auto; margin:0; z-index:2147483647;
+    position:fixed; inset:auto; margin:0; z-index:2147483646;
     pointer-events:none; user-select:none; isolation:isolate;
     display:flex; align-items:center; justify-content:center; gap:3px;
     box-sizing:border-box; height:31px; padding:0 var(--tip); border:0;
