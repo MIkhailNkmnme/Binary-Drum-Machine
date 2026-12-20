@@ -417,6 +417,7 @@ window.RhombTransport = (() => {
     footer.setAttribute("aria-label", "Кадры и воспроизведение");
     byId("romb-speed-caption").textContent = "Скорость";
     speed.setAttribute("aria-label", "Скорость воспроизведения");
+    const serpBrand = draftTwo && document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)");
     function brandArrow(name, direction, action, step) {
       const button = document.createElement("button"), label = document.createElement("span");
       button.type = "button";
@@ -424,7 +425,23 @@ window.RhombTransport = (() => {
       button.dataset.direction = direction;
       button.title = action;
       button.setAttribute("aria-label", name + " — " + action.toLowerCase());
-      window.ZerkaliusWatermark.mountPixelBrand(label, name);
+      if (serpBrand) {
+        // Keep the same SVG mask as the scrubber. At 16 ppem the Serp baseline
+        // is 14 and the two remaining rows hold the descenders of р and у.
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        const text = document.createElementNS(ns, "text");
+        const width = direction === "back" ? 108 : 146;
+        svg.setAttribute("viewBox", "0 0 " + width + " 16");
+        svg.setAttribute("width", width);
+        svg.setAttribute("height", 16);
+        text.setAttribute("y", 14);
+        text.textContent = name;
+        svg.append(text);
+        label.className = "romb-serp-brand";
+        label.style.width = width + "px";
+        label.append(svg);
+      } else window.ZerkaliusWatermark.mountPixelBrand(label, name);
       label.setAttribute("aria-hidden", "true");
       button.append(label);
       button.addEventListener("click", step);
@@ -604,7 +621,7 @@ window.RhombTransport = (() => {
       brandAnchor.append(targetFrame, actualFrame);
       const ns = "http://www.w3.org/2000/svg";
       const textMasks = [brandName, brandDomain].map((button, index) => {
-        const svg = button.querySelector("svg"), glyphs = svg?.querySelector("path");
+        const svg = button.querySelector("svg"), glyphs = svg?.querySelector("path, text");
         if (!svg || !glyphs) return null;
         const box = svg.viewBox.baseVal;
         const defs = document.createElementNS(ns, "defs"), mask = document.createElementNS(ns, "mask");

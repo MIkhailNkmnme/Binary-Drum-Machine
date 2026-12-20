@@ -4,7 +4,6 @@
 
   const cellSize = 8;
   const maxCells = 255;
-  const pointerGap = 40;
 
   function mount({stage, fieldCanvas, button, sample, orientation}) {
     const lens = document.createElement("div");
@@ -17,8 +16,8 @@
     crosshair.className = "romb-loupe-crosshair";
     crosshair.hidden = true;
     crosshair.setAttribute("aria-hidden", "true");
-    lens.append(canvas);
-    stage.append(lens, crosshair);
+    lens.append(canvas, crosshair);
+    stage.append(lens);
 
     let enabled = false;
     let pointer = null;
@@ -50,13 +49,6 @@
       return {left, top, right, bottom};
     }
 
-    function nearPointer(position, min, max, size) {
-      const after = position + pointerGap, before = position - pointerGap - size;
-      if (after + size <= max) return after;
-      if (before >= min) return before;
-      return max - position > position - min ? max - size : min;
-    }
-
     function hide() {
       lens.hidden = crosshair.hidden = true;
       fieldCanvas.removeAttribute("data-romb-loupe-pointer");
@@ -85,21 +77,15 @@
         context.imageSmoothingEnabled = false;
       }
       context.putImageData(image instanceof ImageData ? image : new ImageData(image.data, cells, cells), 0, 0);
-      const size = cells * cellSize, stageRect = stage.getBoundingClientRect();
-      const stageLeft = stageRect.left + stage.clientLeft - stage.scrollLeft;
-      const stageTop = stageRect.top + stage.clientTop - stage.scrollTop;
-      const left = nearPointer(point.x, box.left, box.right, size);
-      const top = nearPointer(point.y, box.top, box.bottom, size);
-      lens.style.left = Math.round(left - stageLeft) + "px";
-      lens.style.top = Math.round(top - stageTop) + "px";
+      // One odd row and column count puts the selected cell exactly at the
+      // pointer. Never flip the lens to the other side near a viewport edge.
+      const size = cells * cellSize;
+      lens.style.left = (point.x - size / 2) + "px";
+      lens.style.top = (point.y - size / 2) + "px";
       lens.style.width = lens.style.height = size + "px";
       lens.hidden = false;
       crosshair.hidden = point !== pointer;
       fieldCanvas.toggleAttribute("data-romb-loupe-pointer", !crosshair.hidden);
-      if (!crosshair.hidden) {
-        crosshair.style.left = Math.round(point.x - stageLeft) + "px";
-        crosshair.style.top = Math.round(point.y - stageTop) + "px";
-      }
     }
 
     function refresh() {
@@ -135,7 +121,8 @@
     button.addEventListener("click", toggle);
     window.addEventListener("keydown", event => {
       const exit = enabled && event.key === "Escape";
-      if (!exit && event.code !== "KeyL") return;
+      if (!exit && event.code !== "KeyL" && !/^[lд]$/i.test(event.key)) return;
+      if (event.target?.closest?.("#romb-find-panel")) return;
       if (event.defaultPrevented || event.isComposing ||
           document.querySelector("dialog[open], [aria-modal=true]:not([hidden])")) return;
       if (!exit && ((!enabled && button.disabled) || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||

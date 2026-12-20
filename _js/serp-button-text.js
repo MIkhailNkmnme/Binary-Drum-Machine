@@ -69,7 +69,7 @@
     const box = control.getBoundingClientRect();
     const caption = control.querySelector(".gz-nm, .zgh-title") || control;
     const full = caption.hasAttribute("data-serp-short") ? caption.textContent : caption.innerText ?? caption.textContent;
-    const label = full.trim().replace(/\s+/g, " ");
+    const label = full.toLowerCase().trim().replace(/\s+/g, " ");
     const sample = control.querySelector(".romb-color-swatch");
     const icon = control.querySelector(".gz-ic svg, .zgh-icon svg, :scope > svg");
     if (!box.width || !(label || icon || sample)) return closePreview();
@@ -207,7 +207,7 @@
         }
         const type = getComputedStyle(part);
         if (type.fontSize === "0px" && !part.hasAttribute("data-serp-short")) continue;
-        const label = type.textTransform === "uppercase" ? text.toUpperCase() : text;
+        const label = text.toLowerCase();
         const face = compact ? "micro" : ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini";
         const canShorten = compact && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&
           !part.matches("output,[style*='--swatches']");

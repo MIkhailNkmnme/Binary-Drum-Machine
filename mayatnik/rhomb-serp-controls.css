@@ -20,6 +20,16 @@
 /* Existing per-button type overrides use !important. Limit the override
    to the text nodes selected by serp-button-text.js in the standalone draft. */
 @layer serp-labels {
+  /* Keep original names for search, shortcuts and saved user data. */
+  @scope (html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)) {
+    :is(button,summary,[role="button"],[role="tab"],.gz-half,.gz-hx,.zgh-head,
+        .romb-size-track output,.romb-checker-pair > .gz-pm,#romb-serp-preview,select,option),
+    :is(button,summary,[role="button"],[role="tab"],.gz-half,.gz-hx,.zgh-head,#romb-serp-preview) *,
+    [data-serp-face], [data-serp-short]::after {
+      text-transform:lowercase !important;
+    }
+    :is(input,textarea,[contenteditable],.hubPresetName) { text-transform:none !important; }
+  }
   html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) [data-serp-face] {
     font-family:var(--serp-face), "Zerk Teletype", monospace !important;
     font-size:16px !important;
@@ -64,7 +74,8 @@
 
 /* Standalone Romb-2. One vacant pixel completes each grid slot. */
 @scope (html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)) {
-  :scope {
+  :scope.romb-draft-two {
+    --romb-font:"Zerk Serp Mini","Zerk Teletype",monospace;
     --romb-button-fill:#132532;
     --serp-width:127px;
     --serp-half:63px;
@@ -322,6 +333,82 @@
   }
   :scope #romb-ink-lab .ink-select { clip-path:var(--serp-hex); }
   :scope #romb-ink-lab .ink-select select { width:100%; }
+
+  .romb-field-loupe {
+    position:fixed; z-index:12; box-sizing:content-box; pointer-events:none;
+    padding:0; border:0; outline:1px solid #9ed9eb; background:#0b1620;
+    box-shadow:0 0 0 2px #10212d;
+  }
+  :is(.romb-field-loupe,.romb-loupe-crosshair)[hidden] { display:none!important; }
+  .romb-loupe-crosshair {
+    position:absolute; top:50%; left:50%; width:24px; height:24px;
+    transform:translate(-50%,-50%); pointer-events:none;
+  }
+  /* Leave the entire 8 by 8 centre cell visible. */
+  .romb-loupe-crosshair::before, .romb-loupe-crosshair::after {
+    content:""; position:absolute; inset:11px 0;
+    background:linear-gradient(90deg,#fff 0 8px,transparent 8px 16px,#fff 16px);
+    filter:drop-shadow(0 1px #000) drop-shadow(0 -1px #000);
+  }
+  .romb-loupe-crosshair::after { transform:rotate(90deg); }
+  #romb-field[data-romb-loupe-pointer]:not(:active) { cursor:none!important; }
+  .romb-field-loupe > canvas {
+    display:block; width:100%!important; height:100%!important; min-width:0!important; min-height:0!important;
+    image-rendering:pixelated; pointer-events:none;
+  }
+
+  /* The shared page enforces --romb-font on all descendants, including SVG. */
+  #rhomb-pendulum :is(.gz-ic,.zgh-icon,.zgh-arrow,.romb-draft-hub,.romb-tab-symbol) {
+    --romb-font:"Zerk Teletype",monospace;
+  }
+  #rhomb-pendulum :is(.romb-draft-caption,.romb-serp-brand) {
+    --romb-font:"Zerk Serp","Zerk Teletype",monospace;
+  }
+  /* Keep the lettering legible over panels without adding a footer bar. */
+  #rhomb-pendulum .romb-serp-brand svg { background:#08141e; }
+  /* In the phone layout the frame indicator travels across the lower half. */
+  #rhomb-pendulum.romb-draft-mobile #romb-hub-brand-anchor .romb-brand-label:has(.romb-serp-brand) {
+    align-items:flex-start; justify-content:center;
+    background:#08141e;
+  }
+  #rhomb-pendulum.romb-draft-mobile #romb-hub-brand-anchor .romb-serp-brand {
+    height:50%;
+  }
+  /* The heading is outside the automatic button formatter. */
+  #rhomb-pendulum .romb-draft-name { width:max-content; height:16px; }
+  #rhomb-pendulum .romb-draft-reload { flex:0 0 auto; }
+  #rhomb-pendulum .romb-draft-caption, #rhomb-pendulum .romb-draft-caption small {
+    font:400 16px/16px "Zerk Serp",monospace;
+    font-kerning:none; font-synthesis:none; letter-spacing:0;
+  }
+  #rhomb-pendulum #romb-board[data-phase-field] .romb-draft-caption {
+    flex-direction:row; gap:4px; align-items:baseline; width:auto;
+  }
+  @media(max-width:900px) {
+    #rhomb-pendulum .romb-draft-name :is(.romb-draft-caption,small) {
+      --romb-font:"Zerk Serp Mini","Zerk Teletype",monospace; transform:none;
+    }
+  }
+  @media(max-width:580px) {
+    #rhomb-pendulum .romb-draft-name .romb-draft-caption { font-size:0; gap:0; }
+  }
+
+  #rhomb-pendulum .romb-group-panel .gz-pair > button.gz-half { height:var(--serp-height); min-height:0; }
+  #rhomb-pendulum :is(#romb-zoom-readout,.romb-dimension-layer text,
+    #romb-axis-search-count, #romb-find-panel input, #romb-find-panel [role="status"],
+    #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) > span,
+    #romb-hub-brand-anchor #romb-step-size) {
+    font:400 16px/16px "Zerk Serp Mini","Zerk Teletype",monospace;
+    letter-spacing:0; font-synthesis:none;
+  }
+  #rhomb-pendulum .romb-dimension-layer text { stroke:none; }
+  #rhomb-pendulum .romb-group-panel :is(input,select,.ink-select b,.ink-select i),
+  #rhomb-pendulum #romb-level-groups :is(input,output,label),
+  #rhomb-pendulum #romb-ink-lab .ink-select :is(b,i,select) {
+    --romb-font:"Zerk Serp Micro","Zerk Teletype",monospace;
+    font:400 16px/15px var(--romb-font);
+    letter-spacing:0; font-synthesis:none;
+  }
 
   #rhomb-pendulum #romb-find-tab.romb-top-tab {
     --tab-edge:#71e5ff; --tab-fill:rgb(24 120 155 / 42%);

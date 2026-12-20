@@ -72,6 +72,16 @@
       .romb-compact-transport #romb-hub-brand-anchor .romb-brand-label { padding-bottom:2px; }
       .romb-compact-transport #romb-hub-brand-anchor #romb-hub-brand-right .romb-brand-label > span { padding-bottom:3px; }
     }
+    #rhomb-pendulum #romb-hub-brand-anchor .romb-brand-label > span.romb-serp-brand {
+      display:block; min-width:0; max-width:100%; padding:0!important;
+    }
+    #rhomb-pendulum #romb-hub-brand-anchor .romb-brand-label .romb-serp-brand svg {
+      display:block; width:100% !important; height:auto !important; max-height:none;
+    }
+    #rhomb-pendulum .romb-serp-brand text {
+      font:400 16px "Zerk Serp",monospace; letter-spacing:0;
+      font-kerning:none; font-synthesis:none; fill:#bac8d0;
+    }
     .romb-draft-two #romb-hub-brand-anchor .romb-brand-label::before {
       content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
       background:var(--romb-brand-surface); clip-path:var(--romb-brand-shape);
