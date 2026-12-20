@@ -32,6 +32,20 @@
     font-variant-ligatures:none;
     text-shadow:none !important;
   }
+  html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) [data-serp-face][data-serp-short] {
+    font-size:0 !important;
+    text-overflow:clip !important;
+    white-space:nowrap;
+  }
+  [data-serp-short]::after {
+    content:attr(data-serp-short);
+    content:attr(data-serp-short) / "";
+    position:relative;
+    font-family:var(--serp-face), "Zerk Teletype", monospace !important;
+    font-size:16px !important;
+    line-height:15px !important;
+    pointer-events:none;
+  }
   [data-serp-face="normal"] { --serp-face:"Zerk Serp"; }
   [data-serp-face="mini"] { --serp-face:"Zerk Serp Mini"; }
   [data-serp-face="micro"] {

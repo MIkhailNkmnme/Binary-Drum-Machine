@@ -646,7 +646,7 @@
         'Вход на цель':'Вход ↓','Цель на вход':'Цель ↑','Вместе':'Вместе',
         'По времени':'Время','По ролям':'Роли','По фазе':'Фаза','По слою':'Слой',
         'Палитра':'RGB','Смешение':'Смесь','Максимум':'Max','Один раз':'Старт','Доноры':'Донор'};
-      const short=s=>window.HubButtonText?.shortCaption(compact[s]||s)??(compact[s]||s);
+      const short=s=>window.HubButtonText?.plain ? s : window.HubButtonText?.shortCaption(compact[s]||s)??(compact[s]||s);
       const states=['∅','1т','1','0','0p'];
       const demo=el('div',{className:'ink-trio'}), result=el('output',{id:'romb-ink-output',className:'ink-result'});
       function preview() {
@@ -1286,7 +1286,8 @@
         const name=bit ? 'единиц' : 'нулей';
         const [toggle,minus,plus,follow]=panel.querySelectorAll('button');
         const offset=panel.querySelector('.level-follow input');
-        toggle.textContent=levelGroups ? 'Влож. чёт.' : bit+' Влож. чёт.';
+        const nestedLabel=window.HubButtonText?.plain ? 'Вложенная чётность' : 'Влож. чёт.';
+        toggle.textContent=levelGroups ? nestedLabel : bit+' '+nestedLabel;
         panel.setAttribute('aria-label','Вложенная чётность '+name);
         for (const button of [toggle,minus,plus])
           button.setAttribute('aria-label',button.getAttribute('aria-label')+' для '+name);
@@ -1318,7 +1319,7 @@
           input.oninput=()=>{o.gradients[bit][i]=input.value;setGradient();};
           return input;
         });
-        const gradient=paletteButton(rampRow,'Град.','Градиент для '+name+' от левого цвета к правому',setGradient);
+        const gradient=paletteButton(rampRow,window.HubButtonText?.plain?'Градиент':'Град.','Градиент для '+name+' от левого цвета к правому',setGradient);
         rampRow.prepend(endpoints[0]);
         rampRow.append(endpoints[1]);
         const solo=el('button',{className:'level-only',type:'button'});
@@ -1376,7 +1377,8 @@
           limit=limits[bit];
           depth=Math.min(selectedDepth(bit),limit);
           const selected=o.parityOnly?.side===bit;
-          solo.textContent=selected ? 'Все части' : (bit?'Нечёт.':'Чёт.')+' · '+depth;
+          const parity=window.HubButtonText?.plain ? (bit?'Нечётные':'Чётные') : (bit?'Нечёт.':'Чёт.');
+          solo.textContent=selected ? 'Все части' : parity+' · '+depth;
           solo.title=selected ? 'Снять фильтр разряда '+o.parityOnly.depth :
             'Показать только '+(bit?'нечётные':'чётные')+' уровни в разряде '+depth;
           solo.setAttribute('aria-pressed',String(selected));
@@ -1969,7 +1971,8 @@
           if (Array.isArray(savedPins)) pins=savedPins.map(value=>value===true);
         } catch {}
         const branches=[zeros,presets].map((section,bit)=>{
-          const title=bit ? '1 · Нечёт' : '0 · Чёт';
+          const title=window.HubButtonText?.plain ? (bit ? '1 · Нечётные' : '0 · Чётные') :
+            (bit ? '1 · Нечёт' : '0 · Чёт');
           const branch=el('div',{className:'level-branch romb-foldable'});
           branch.dataset.bit=bit;
           section.id='romb-level-branch-'+bit;

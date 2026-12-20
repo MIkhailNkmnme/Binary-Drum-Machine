@@ -1,7 +1,44 @@
-// Render the existing labels in place. No replacement text, icons or event targets.
+// Render button labels in place without replacing controls or event targets.
 (() => {
   "use strict";
   if (!document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)")) return;
+
+  // A few captions in the shared templates predate automatic abbreviation.
+  // Expand only built-in labels, before measuring them. Never rewrite entered names.
+  const words = new Map(Object.entries({
+    "Ромб-Маятнкъ":"Ромб-Маятник", "Зливк 0/1":"Заливка 0/1", "Зливк":"Заливка",
+    "Палтр":"Палитра", "Шахмт":"Шахматка", "От врха":"От верха", "Искл.":"Исключить",
+    "Урвни 7":"Уровни 7", "Урвни 7-1":"Уровни 7-1", "Урвни П":"Уровни пустот",
+    "Чётъ":"Чётная", "Нечётъ":"Нечётная", "Чёт":"Чётные", "Нечёт":"Нечётные",
+    "2 цв.":"2 цвета", "3 цв.":"3 цвета", "4 цв.":"4 цвета",
+    "Съ пред. кадра":"С предыдущего кадра", "Безъ 1-го бита":"Без первого бита",
+    "Верт.":"Вертикально", "Гориз.":"Горизонтально", "Диагон.":"По диагонали",
+    "0 по чётн.":"0 по чётности", "Пред.":"Предыдущий кадр", "Пред. кадр":"Предыдущий кадр",
+    "Пред. шахм.":"Предыдущая шахматка", "Зерк.":"Зеркало", "Сдвигъ":"Сдвиг",
+    "Л чёт · П нечёт":"Слева чётные, справа нечётные", "Л нечёт · П чёт":"Слева нечётные, справа чётные",
+    "2Рмба":"2 ромба", "Оснва":"Основа", "4 стор.":"4 стороны", "Фиксъ":"Закрепить",
+    "Схранть":"Сохранить", "Загрзть":"Загрузить", "Зкрыть":"Закрыть",
+    "Низъ · зерк.":"Зеркальный низ", "Низ-Зерк-Инверс":"Зеркальный низ с инверсией",
+    "Центръ ↺":"Центр ↺", "Центръ":"Центр", "Маятникъ":"Маятник", "Дзнъ":"Дзен", "Фонъ":"Фон",
+    "По час.":"По часовой", "Противъ":"Против часовой", "Встречн.":"Встречные",
+    "Лев. ↔ прав.":"Левая ↔ правая", "↔ Антиходъ":"↔ Антиход", "Обе стор.":"Обе стороны",
+    "1 · Нечёт":"1 · Нечётные", "0 · Чёт":"0 · Чётные", "Треугъ":"Треугольник",
+    "Скр.":"Скрыть", "Ориг.":"Оригинал", "Выкл.":"Выключено", "Низ зерк.":"Зеркальный низ",
+    "Обычн.":"Обычный", "Л/П":"Лево и право", "В/Н":"Верх и низ", "Черед":"По очереди"
+  }));
+  function expandBuiltIn(node) {
+    const text = node.data.trim();
+    const full = words.get(text);
+    if (full && !node.parentElement?.closest(".hubPresetName,[contenteditable]")) {
+      node.data = node.data.replace(text, full);
+    }
+    return node.data;
+  }
+  for (const root of [document, ...Array.from(document.querySelectorAll("template"), t => t.content)]) {
+    for (const part of root.querySelectorAll("button, summary, .gz-nm, .gz-pm, .romb-draft-caption, option[value]")) {
+      for (const node of part.childNodes) if (node.nodeType === Node.TEXT_NODE) expandBuiltIn(node);
+    }
+  }
 
   const controls = 'button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-title, .romb-size-track output, .romb-checker-pair > .gz-pm, #romb-level-groups .level-parity output';
   const skip = 'svg, .gz-ic, .zgh-icon, .zgh-pin, .zgh-arrow, .romb-draft-reload, [contenteditable], .hubPresetName';
@@ -9,7 +46,8 @@
   const mini = '16px "Zerk Serp Mini"';
   const micro = '16px "Zerk Serp Micro"';
   const ctx = document.createElement("canvas").getContext("2d");
-  if (!ctx || !document.fonts || !window.ResizeObserver) return;
+  const microCtx = document.createElement("canvas").getContext("2d");
+  if (!ctx || !microCtx || !document.fonts || !window.ResizeObserver) return;
 
   // Paint above overflow-clipped panels. The original 15px row remains the
   // sole pointer target, so moving directly to either neighbour always works.
@@ -30,7 +68,8 @@
         control.querySelector("input:not([type=hidden]),select,textarea")) return closePreview();
     const box = control.getBoundingClientRect();
     const caption = control.querySelector(".gz-nm, .zgh-title") || control;
-    const label = caption.innerText.trim().replace(/\s+/g, " ");
+    const full = caption.hasAttribute("data-serp-short") ? caption.textContent : caption.innerText ?? caption.textContent;
+    const label = full.trim().replace(/\s+/g, " ");
     const sample = control.querySelector(".romb-color-swatch");
     const icon = control.querySelector(".gz-ic svg, .zgh-icon svg, :scope > svg");
     if (!box.width || !(label || icon || sample)) return closePreview();
@@ -38,18 +77,23 @@
     source = control;
     const css = getComputedStyle(control);
     const edge = css.getPropertyValue("--c") || css.getPropertyValue("--cyan") || "#82dcff";
-    const tip = box.width >= 95 ? 15.5 : 7.5;
+    const showIcon = !label || box.width >= 95;
+    const iconWidth = showIcon && (sample || icon) ? 18 : 0;
+    const inkWidth = label ? ctx.measureText(label).width + iconWidth : 0;
+    const tip = box.width >= 95 || inkWidth + 15 >= 95 ? 15.5 : 7.5;
+    const limit = document.documentElement.clientWidth;
+    const width = Math.min(limit, Math.max(box.width, Math.ceil(inkWidth) + 2 * tip));
+    const left = Math.max(0, Math.min(limit - width, box.left - (width - box.width) / 2));
     const selected = control.matches('[aria-pressed=true],[aria-expanded=true],[aria-selected=true],.gz-on');
     preview.style.setProperty("--edge", edge);
     preview.style.setProperty("--rim", selected ? "2px" : "1px");
     preview.style.setProperty("--tip", tip + "px");
-    preview.style.left = box.left + "px";
+    preview.style.left = left + "px";
     preview.style.top = Math.max(0, Math.min(innerHeight - 31, box.top + (box.height - 31) / 2)) + "px";
-    preview.style.width = box.width + "px";
+    preview.style.width = width + "px";
     preview.style.color = control.matches(":disabled") ? "#99a9b1" : selected ? edge : "#e3f5ff";
     preview.replaceChildren();
-    const space = box.width - 2 * tip;
-    const showIcon = !label || space >= 80;
+    const space = width - 2 * tip;
     if (sample && showIcon) {
       const swatch = document.createElement("i");
       swatch.style.background = getComputedStyle(sample).background;
@@ -101,7 +145,22 @@
     window.addEventListener("blur", closePreview);
   }
 
+  // Leave the full text in the DOM, including the accessible name. Only the
+  // compact face paints a shortened prefix, and only on actual overflow.
+  function fitLabel(label, space) {
+    if (space <= 0 || microCtx.measureText(label).width <= space) return "";
+    const letters = Array.from(label);
+    let start = 0, end = letters.length;
+    while (start + 1 < end) {
+      const mid = Math.floor((start + end) / 2);
+      if (microCtx.measureText(letters.slice(0, mid).join("") + ".").width <= space) start = mid;
+      else end = mid;
+    }
+    return letters.slice(0, start).join("").replace(/[\s.,·:—–-]+$/u, "") + ".";
+  }
+
   function start() {
+    microCtx.font = micro;
     bindPreview();
     ctx.font = main;
     const pending = new Set();
@@ -125,7 +184,7 @@
         if (part.closest(controls) !== control || part.closest(skip)) continue;
         const text = Array.from(part.childNodes)
           .filter(node => node.nodeType === Node.TEXT_NODE)
-          .map(node => node.data).join("").replace(/\s+/g," ").trim();
+          .map(expandBuiltIn).join("").replace(/\s+/g," ").trim();
         // Transport arrows, symbol-only controls and icon fonts keep their own metrics.
         if (!/[0-9A-Za-zА-Яа-яЁё]/.test(text)) {
           if (part.hasAttribute("data-serp-face")) changes.push([part, ""]);
@@ -145,19 +204,28 @@
           space = Math.min(space, control.clientWidth - 12);
         }
         const type = getComputedStyle(part);
-        if (type.fontSize === "0px") continue;
+        if (type.fontSize === "0px" && !part.hasAttribute("data-serp-short")) continue;
         const label = type.textTransform === "uppercase" ? text.toUpperCase() : text;
         const face = compact ? "micro" : ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini";
-        if (part.dataset.serpFace !== face) changes.push([part, face]);
+        const canShorten = compact && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&
+          !part.matches("output,[style*='--swatches']");
+        const short = canShorten ? fitLabel(label, space) : "";
+        if (part.dataset.serpFace !== face || (part.dataset.serpShort || "") !== short) {
+          changes.push([part, face, short]);
+        }
       }
     }
     function update() {
       frame = 0;
       const changes = [];
       for (const control of pending) measure(control, changes);
-      if (source && (!source.isConnected || pending.has(source))) showPreview(source);
+      if (source && (!source.isConnected || pending.has(source) || pending.has(source.querySelector(".zgh-title")))) {
+        showPreview(source);
+      }
       pending.clear();
-      for (const [part, face] of changes) {
+      for (const [part, face, short] of changes) {
+        if (short) part.dataset.serpShort = short;
+        else part.removeAttribute("data-serp-short");
         if (face) part.dataset.serpFace = face;
         else part.removeAttribute("data-serp-face");
       }

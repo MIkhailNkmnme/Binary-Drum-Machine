@@ -136,12 +136,13 @@
   const centerSeamsButton = byId("romb-center-seams");
   const centerFramesButton = byId("romb-center-frames");
   const maxCenterLevel = 8;
+  const fullButtonWords = window.HubButtonText?.plain;
   const centerPositions = [
-    ["center", "Центръ", [[-1, 0], [1, 0], [0, 1]]],
-    ["top", "Верхъ", [[-1, 0], [0, -1], [1, 0]]],
+    ["center", fullButtonWords ? "Центр" : "Центръ", [[-1, 0], [1, 0], [0, 1]]],
+    ["top", fullButtonWords ? "Верх" : "Верхъ", [[-1, 0], [0, -1], [1, 0]]],
     ["left", "Лево", [[-1, 0], [0, 1], [-1, 2]]],
     ["right", "Право", [[1, 0], [1, 2], [0, 1]]],
-    ["bottom", "Низъ", [[0, 1], [1, 2], [-1, 2]]]
+    ["bottom", fullButtonWords ? "Низ" : "Низъ", [[0, 1], [1, 2], [-1, 2]]]
   ];
   const centerChoices = {copy:"Копия", mirror:"Отражение", zero:"0", one:"1", empty:"Пусто", none:"Нет"};
   const centerDefaults = {center:"copy", top:"mirror", left:"mirror", right:"mirror", bottom:"mirror"};
