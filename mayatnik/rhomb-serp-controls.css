@@ -1,0 +1,207 @@
+/* Standalone Romb-2. Geometry only. One vacant pixel completes each grid slot. */
+@scope (html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)) {
+  :scope {
+    --serp-width:127px;
+    --serp-half:63px;
+    --serp-height:31px;
+    --serp-gap:1px;
+    --serp-hex:polygon(0 50%,15.5px 0,calc(100% - 15.5px) 0,100% 50%,calc(100% - 15.5px) 100%,15.5px 100%);
+    --serp-diamond:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    --gz-w:var(--serp-width);
+    --gz-h:var(--serp-height);
+    --gz-n:15.5px;
+  }
+
+  /* Packed panels and the drag grid consume the same pitch. */
+  :scope :is(.romb-draft-controls,.romb-zen-grid,#romb-controls) {
+    --romb-grid-column:128px;
+    --romb-grid-row:32px;
+  }
+  #rhomb-pendulum :is(.romb-group-content,.romb-pattern-modes,.romb-route-options,
+    #romb-wave-controls,#romb-sound-panel,#romb-contour-palette,#romb-transition-palette,
+    #romb-assembly-center-options,.romb-motion-options) { gap:var(--serp-gap); }
+  #rhomb-pendulum .romb-foldable.romb-control-group { padding-bottom:var(--serp-gap); }
+  #rhomb-pendulum .romb-group-panel { padding-block:var(--serp-gap) 0; }
+  #rhomb-pendulum .romb-group-content::after { height:15px;
+    clip-path:polygon(0 0,15px 100%,calc(100% - 15px) 100%,100% 0,calc(100% - 2px) 0,
+      calc(100% - 16px) 14px,16px 14px,2px 0);
+  }
+  #rhomb-pendulum :is(#romb-manual-menu,.romb-links,.romb-control-group,#romb-phase-panel) {
+    --gz-w:var(--serp-width);
+    --gz-h:var(--serp-height);
+    --gz-n:15.5px;
+  }
+  #rhomb-pendulum #romb-handset { width:var(--serp-width); gap:var(--serp-gap); }
+  #rhomb-pendulum .romb-motion-group { grid-template-columns:repeat(2,var(--serp-width)); }
+  @media(max-width:300px) {
+    #rhomb-pendulum .romb-motion-group { grid-template-columns:var(--serp-width); }
+  }
+  #rhomb-pendulum #romb-statistics-close,
+  #rhomb-pendulum .romb-links .romb-links__icon {
+    width:var(--serp-height); padding:0; justify-content:center;
+  }
+  #rhomb-pendulum #romb-statistics-close::before { z-index:-1; }
+  #rhomb-pendulum #romb-statistics-close { isolation:isolate; }
+  #rhomb-pendulum .romb-group-content .romb-pattern-palette { gap:var(--serp-gap); }
+  #rhomb-pendulum #romb-video-frame-legend button {
+    width:var(--serp-width); height:var(--serp-height); min-height:var(--serp-height);
+    max-height:var(--serp-height); flex-basis:var(--serp-width);
+  }
+
+  /* Headers and single commands retain the original title, icons and focus states. */
+  :scope :is(.romb-foldable,#romb-level-groups) .zgh-head,
+  #rhomb-pendulum .gz-hx:where(:not(.romb-frame-speed *)) {
+    box-sizing:border-box;
+    width:var(--serp-width);
+    height:var(--serp-height);
+    min-width:0;
+  }
+  #rhomb-pendulum .gz-hx:where(:not(.romb-frame-speed *)) { flex-basis:auto; }
+  #rhomb-pendulum .gz-hx.gz-pair.romb-toggle-color-pair { grid-template-columns:minmax(0,1fr) var(--serp-height); }
+  #rhomb-pendulum .gz-hx.romb-toggle-color-pair > .romb-color-picker > summary.gz-half {
+    clip-path:var(--serp-diamond); padding:0;
+  }
+  #rhomb-pendulum .gz-hx:not(.gz-pair):where(:not(.romb-frame-speed *)),
+  :scope .romb-foldable .zgh-head:not(.zgh-mini) {
+    clip-path:var(--serp-hex);
+    mask:none;
+  }
+  #rhomb-pendulum .gz-hx:not(.gz-pair):where(:not(.romb-frame-speed *))::before {
+    --cut:14.5px;
+    clip-path:polygon(0 50%,var(--cut) 0,calc(100% - var(--cut)) 0,100% 50%,calc(100% - var(--cut)) 100%,var(--cut) 100%);
+  }
+  #rhomb-pendulum .gz-hx:not(.gz-pair):where(:not(.romb-frame-speed *)):is([aria-pressed=true],[aria-expanded=true])::before { --cut:13.5px; }
+  #rhomb-pendulum .gz-hx:not(.gz-pair):where(:not(.romb-frame-speed *)):active::before { --cut:12.5px; }
+  :scope .romb-foldable .zgh-head>.zgh-title { top:0; height:100%; line-height:var(--serp-height); }
+  :scope .romb-foldable .zgh-head>.zgh-pin { top:50%; translate:0 -50%; }
+  :scope .romb-foldable .zgh-head[aria-expanded=true]::before {
+    clip-path:polygon(0 100%,15.5px 0,calc(100% - 15.5px) 0,100% 100%,calc(100% - 3px) 100%,
+      calc(100% - 16.5px) 2px,16.5px 2px,3px 100%);
+  }
+  #rhomb-pendulum .romb-control-group.romb-group-mini:not(:has(> .romb-group-panel:not([hidden]))),
+  :scope .romb-foldable .zgh-head.zgh-mini {
+    width:var(--serp-height); flex-basis:var(--serp-height);
+  }
+  #rhomb-pendulum .romb-foldable .zgh-head.zgh-mini,
+  #rhomb-pendulum #romb-width-minus-one {
+    width:var(--serp-height); padding:0; mask:none; clip-path:var(--serp-diamond);
+  }
+  #rhomb-pendulum #romb-width-minus-one::before { clip-path:inherit; }
+  #rhomb-pendulum .romb-width-setting:has(> #romb-width-minus-one:not([hidden])) {
+    grid-template-columns:minmax(0,1fr) var(--serp-height); gap:var(--serp-gap);
+  }
+  #rhomb-pendulum .romb-width-setting:has(> #romb-width-minus-one:not([hidden])) summary { width:100%; }
+
+  /* A pair is two complete, independent faces. Keep hidden options out of layout. */
+  #rhomb-pendulum .gz-hx.gz-pair.gz-split:not(.romb-parity,.romb-sequence-read-modes,.romb-diagonal-control,.gz-one) {
+    gap:var(--serp-gap); clip-path:none; mask:none; padding:0;
+    background:transparent!important;
+  }
+  #rhomb-pendulum .gz-hx.gz-pair.gz-split:not(.romb-parity,.romb-sequence-read-modes,.romb-diagonal-control,.gz-one)::before {
+    content:none;
+  }
+  #rhomb-pendulum .gz-hx.gz-pair.gz-split:not(.romb-parity,.romb-sequence-read-modes,.romb-diagonal-control,.gz-one) > :is(.gz-half,.romb-color-picker) {
+    position:relative; isolation:isolate; flex:1 1 0; min-width:0;
+    width:100%; height:var(--serp-height); margin:0; padding-inline:0; box-sizing:border-box;
+    box-shadow:none;
+  }
+  #rhomb-pendulum .gz-hx.gz-pair.gz-split:not(.romb-parity,.romb-sequence-read-modes,.romb-diagonal-control,.gz-one) > :is(button,label).gz-half,
+  #rhomb-pendulum .gz-hx.gz-pair.gz-split:not(.romb-diagonal-control) > .romb-color-picker > summary {
+    clip-path:var(--serp-hex); --romb-half-shape:var(--serp-hex);
+  }
+  #rhomb-pendulum .gz-hx.gz-pair.gz-split:not(.romb-parity,.romb-sequence-read-modes,.romb-diagonal-control) > .gz-half::before {
+    clip-path:inherit;
+  }
+  #rhomb-pendulum .gz-hx.gz-pair.gz-split.gz-wl > .gz-half.gz-h1 { flex:0 0 var(--serp-height); }
+  #rhomb-pendulum .gz-hx.gz-pair.gz-split.gz-wl > .gz-half.gz-h0 { width:auto; }
+  #rhomb-pendulum .gz-hx.gz-pair.romb-parity { gap:var(--serp-gap); }
+  #rhomb-pendulum .romb-parity > .gz-half.gz-h0 {
+    clip-path:polygon(0 50%,15.5px 0,100% 0,calc(100% - 15.5px) 50%,100% 100%,15.5px 100%);
+  }
+  #rhomb-pendulum .romb-parity > .gz-half.gz-h1 {
+    clip-path:polygon(0 0,calc(100% - 15.5px) 0,100% 50%,calc(100% - 15.5px) 100%,0 100%,15.5px 50%);
+  }
+  #rhomb-pendulum .gz-pair.romb-size-row { gap:var(--serp-gap); }
+  #rhomb-pendulum .gz-pair.romb-size-row > .gz-half {
+    width:100%; margin:0; clip-path:var(--serp-hex);
+  }
+
+  #rhomb-pendulum .gz-hx.gz-pair.romb-mode-colors:has(> .romb-color-picker),
+  #rhomb-pendulum #romb-field-background {
+    grid-template-columns:var(--serp-height) var(--serp-half) var(--serp-height);
+    gap:var(--serp-gap);
+  }
+  #rhomb-pendulum .gz-hx.gz-pair.romb-mode-colors:has(> .romb-color-picker) > :is(.romb-color-picker,button.gz-half),
+  #rhomb-pendulum #romb-field-background > button.gz-half {
+    width:100%; margin:0; box-sizing:border-box;
+  }
+  #rhomb-pendulum .gz-hx.gz-pair.romb-mode-colors:has(> .romb-color-picker) > button.gz-half,
+  #rhomb-pendulum #romb-field-background > button.gz-half {
+    clip-path:var(--serp-hex);
+  }
+  #rhomb-pendulum .gz-hx.gz-pair.romb-mode-colors > .romb-color-picker > summary.gz-half {
+    clip-path:var(--serp-diamond); margin:0; padding:0;
+  }
+  #rhomb-pendulum .gz-hx.gz-pair.romb-bit-palette {
+    grid-template-columns:1fr var(--serp-height) 1fr;
+  }
+  #rhomb-pendulum .romb-checker-pair > button.gz-half { width:var(--serp-height); }
+
+  /* N and its two arrows. The track and the thumb remain native inputs. */
+  #rhomb-pendulum .romb-size-tab .romb-route-options { gap:var(--serp-gap); }
+  #rhomb-pendulum .romb-size-tab .romb-size-buttons {
+    grid-template-columns:var(--serp-height) var(--serp-half) var(--serp-height);
+    height:var(--serp-height); gap:var(--serp-gap);
+  }
+  #rhomb-pendulum .romb-size-buttons button { clip-path:var(--serp-diamond); }
+  #rhomb-pendulum .romb-size-track { clip-path:var(--serp-hex); }
+  #rhomb-pendulum .romb-size-buttons .romb-size-track::before {
+    clip-path:polygon(0 50%,14.5px 0,calc(100% - 14.5px) 0,100% 50%,calc(100% - 14.5px) 100%,14.5px 100%);
+  }
+
+  /* The two level columns have equal row tracks, even for hidden settings. */
+  :scope #romb-level-groups {
+    --summary-height:var(--serp-height);
+    --bar-height:calc(3 * var(--summary-height) + 2 * var(--serp-gap));
+  }
+  :scope #romb-level-groups, :scope #romb-level-groups .level-summary {
+    grid-template-columns:repeat(2,var(--serp-width)); gap:var(--serp-gap);
+  }
+  :scope #romb-level-groups .level-branch { width:var(--serp-width); gap:var(--serp-gap); }
+  :scope #romb-level-groups section {
+    --row:var(--serp-height); --gap:var(--serp-gap);
+    grid-template-columns:var(--serp-width); padding-inline:0;
+  }
+  :scope #romb-level-groups section > button,
+  :scope #romb-level-groups .level-summary > button,
+  :scope #romb-level-groups .level-parity > button {
+    width:var(--serp-width); --tip:15.5px;
+  }
+  :scope #romb-level-groups .level-filter { gap:var(--serp-gap); }
+  :scope #romb-level-groups .level-filter button { --tip:15.5px; padding-inline:6px; }
+  :scope #romb-level-groups .level-gradient,
+  :scope #romb-level-groups .level-parity div { gap:var(--serp-gap); }
+  :scope #romb-level-groups .level-gradient input { width:var(--serp-height); }
+  :scope #romb-level-groups .level-gradient button,
+  :scope #romb-level-groups .level-parity .level-follow button {
+    width:var(--serp-half); --tip:15.5px; padding:0;
+  }
+  :scope #romb-level-groups .level-follow label { width:var(--serp-half); justify-content:center; gap:3px; }
+  :scope #romb-level-groups .level-parity output { width:var(--serp-half); }
+  :scope #romb-level-groups .level-parity div:not(.level-follow) button,
+  :scope #romb-level-list form button {
+    width:var(--serp-height); padding:0; clip-path:var(--serp-diamond);
+  }
+  :scope #romb-level-table button { height:var(--serp-height); line-height:var(--serp-height); }
+  :scope #romb-level-table .level-visibility {
+    grid-template-columns:repeat(auto-fit,var(--serp-width)); gap:var(--serp-gap);
+  }
+  :scope #romb-level-table .level-visibility button { width:var(--serp-width); --tip:15.5px; }
+  :scope #romb-ink-lab :is(.ink-list,.ink-select,.ink-result) { width:var(--serp-width); }
+  :scope #romb-ink-lab .ink-list { gap:var(--serp-gap); }
+  :scope #romb-ink-lab :is(.ink-select,.ink-select select,.ink-result,#romb-ink-reset,.ink-trio,.ink-trio > button) {
+    height:var(--serp-height); min-height:var(--serp-height); max-height:var(--serp-height);
+  }
+  :scope #romb-ink-lab .ink-select { clip-path:var(--serp-hex); }
+  :scope #romb-ink-lab .ink-select select { width:100%; }
+}

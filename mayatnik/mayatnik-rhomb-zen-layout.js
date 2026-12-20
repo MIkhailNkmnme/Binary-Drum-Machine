@@ -65,8 +65,8 @@
     const left = rect.left + number("padding-left");
     const top = rect.top + number("padding-top");
     const gap = parseFloat(style.getPropertyValue("--romb-placement-gap") || "2");
-    const cellWidth = number("--gz-w");
-    const cellHeight = number("--gz-h");
+    const cellWidth = number("--romb-grid-column") || number("--gz-w");
+    const cellHeight = number("--romb-grid-row") || number("--gz-h");
     const width = Math.max(0, rect.right - number("padding-right") - left);
     const height = Math.max(0, rect.bottom - number("padding-bottom") - top);
     const edges = !gap && cellWidth > 0 && cellHeight > 0 && document.documentElement.classList.contains("romb-draft-two");

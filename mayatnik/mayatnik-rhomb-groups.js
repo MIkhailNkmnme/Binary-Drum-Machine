@@ -232,12 +232,12 @@
 
   // Rebuild from the saved anchors each time. A folded heading borrows
   // its inward neighbour without creating a permanent drag-and-drop link.
-  function packEdges(items, columns, maxHeight, byGroup) {
+  function packEdges(items, columns, maxHeight, byGroup, rowPitch) {
     const sides = [new Map(), new Map()];
     for (const item of items) {
       const {group, manual, home} = item;
       if (!manual && !home) continue;
-      const header = byGroup.get(group).view.head.offsetHeight;
+      const header = rowPitch || byGroup.get(group).view.head.offsetHeight;
       const y = manual ? Number(group.dataset.rombDraftTop) : home[1] * header;
       if (y < 0 || y > header) continue;
       const col = manual ? Number(group.dataset.rombDraftColumn) : home[0];
@@ -279,7 +279,8 @@
       // Fieldsets may expose an unresolved repeat(...) here, not a list of tracks.
       // Derive the count from available pixels and set explicit tracks instead.
       const style = getComputedStyle(grid);
-      const trackWidth = parseFloat(style.getPropertyValue("--gz-w")) || 120;
+      const rowPitch = parseFloat(style.getPropertyValue("--romb-grid-row"));
+      const trackWidth = parseFloat(style.getPropertyValue("--romb-grid-column")) || parseFloat(style.getPropertyValue("--gz-w")) || 120;
       const gap = parseFloat(style.columnGap) || 0;
       const desktop = grid.closest(".romb-draft-controls:not([data-romb-draft-flow])");
       const bounds = desktop?.getBoundingClientRect();
@@ -372,7 +373,7 @@
       const priority = item => item.manual ? 2 : item.home ? 1 : 0;
       columnsToPlace.sort((a,b)=>priority(b)-priority(a));
       if (autoEdges && useHome && !floating && !sideFocus && !desktop.hasAttribute("data-dragging")) {
-        packEdges(columnsToPlace, columns, gridHeight, byGroup);
+        packEdges(columnsToPlace, columns, gridHeight, byGroup, rowPitch);
       }
       for (const {group, height, manual, home, stack, target, borrowed} of columnsToPlace) {
         if (borrowed) continue;
@@ -380,7 +381,7 @@
         if (manual || home) {
           const col = manual ? Number(group.dataset.rombDraftColumn) : home[0];
           column = target ?? (col < 0 ? columns + col : Math.min(columns - 1, col));
-          const header = group.querySelector(".zgh-head").offsetHeight;
+          const header = rowPitch || group.querySelector(".zgh-head").offsetHeight;
           const anchor = manual ? Number(group.dataset.rombDraftTop)
             : (home[1] < 0 ? gridHeight : 0) + home[1]*header;
           const up = stack.length===1 && (home ? home[1]<0 :
