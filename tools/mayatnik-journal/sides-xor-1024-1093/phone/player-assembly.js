@@ -6,7 +6,7 @@ window.XorAssembly=(()=>{
   const defaultShift=size=>Math.round(394*(size+1)/1024);
   // Preserve the actual row count of each piece. Only 1 and 2 own a
   // widest row. When paired, both contribute to the same row by XOR.
-  function compose(input,out,size,motion,order,shift,sample,onlySlot){
+  function compose(input,out,size,motion,order,shift,sample,onlySlot,projectLevel){
     out.fill(-1);
     const pitch=2*size+1,r=(size-1)/2;
     const width=sample?.width??size,middle=(width-1)/2;
@@ -28,6 +28,10 @@ window.XorAssembly=(()=>{
           if(distance>radius)break;
           const bit=input[src+side*distance];
           if(bit<0)continue;
+          if(projectLevel){
+            projectLevel(dest+dx,src+side*distance);
+            if(dx)projectLevel(dest-dx,src+side*distance);
+          }
           const prior=out[dest+dx];
           out[dest-dx]=out[dest+dx]=prior<0?bit:prior^bit;
         }
@@ -122,13 +126,17 @@ window.XorAssembly=(()=>{
       draw();
     };
     const snapshot=()=>({size,order:order.slice(),shift});
+    function applyAssembly(engine,width,parts,offset){
+      const normal=parts.join("")==="3124"&&offset===defaultShift(width);
+      engine.setAssembly(offset,normal?null:(plane,out,w,motion,projectLevel)=>
+        compose(plane,out,w,motion,parts,offset,null,null,projectLevel));
+    }
     function install(engine,width,state){
       size=width;
       order=Array.isArray(state?.order)&&state.order.length===4&&original.every(n=>state.order.includes(n))
         ?state.order.slice():original.slice();
       shift=state?.size===size&&Number.isInteger(state.shift)?clamp(state.shift,0,2*size):defaultShift(size);
-      const normal=order.join("")==="3124"&&shift===defaultShift(size);
-      engine.setAssembly(shift,normal?null:(plane,out,w,motion)=>compose(plane,out,w,motion,order,shift));
+      applyAssembly(engine,width,order,shift);
       selected=-1;drag=null;
     }
     function change(next,parts=order){
@@ -281,7 +289,8 @@ window.XorAssembly=(()=>{
     $("assemblyClose").onclick=close;
     panel.onkeydown=e=>{if(e.key==="Escape"){e.stopPropagation();close()}};
     if(window.ResizeObserver)new ResizeObserver(draw).observe($("assemblyBody"));
-    return {install,snapshot,get order(){return order},render(next,source,axes){raw=next;plane=source;motion=axes;draw()},
+    return {install,snapshot,copyTo:engine=>applyAssembly(engine,size,order.slice(),shift),
+      get order(){return order},render(next,source,axes){raw=next;plane=source;motion=axes;draw()},
       clear(){drag=null;selected=-1;raw=plane=geometry=null;gallery.clear()}};
   }
   return {mount,compose};

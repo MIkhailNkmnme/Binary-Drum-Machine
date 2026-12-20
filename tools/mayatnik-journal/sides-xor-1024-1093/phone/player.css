@@ -284,6 +284,17 @@ legend{padding:0 8px 0 0;color:var(--ice);font-size:12px;letter-spacing:normal}
 #resolution{font:12px var(--player-font);color:var(--gold)}
 #paintToggle{color:#ffbe88}
 #paintToggle[aria-expanded=true]{box-shadow:inset 0 0 0 2px #ff964f}
+#levelPaint{display:grid;grid-template-columns:44px 44px;justify-content:center;gap:3px;text-align:center}
+#levelPaint small{grid-column:1/-1;white-space:nowrap;color:#a8e7ef}
+#levelPaint button{position:relative;isolation:isolate;display:grid;place-items:center;width:44px;height:44px;padding:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:#72d5df;color:#b8f8ff;font-size:18px}
+#levelPaint button::before{content:"";position:absolute;inset:2px;z-index:-1;clip-path:inherit;background:#11232d}
+#levelPaint button[aria-pressed=true]::before{inset:4px;background:#205567}
+#levelPaint button:is(:hover,:focus-visible){filter:brightness(1.3);background:white}
+#levelToggle span{width:18px;height:18px;transform:rotate(45deg);background:
+  linear-gradient(90deg,#ef5975 33.33%,#ff8941 33.33% 66.67%,#f3b639 66.67%) top/100% 34% no-repeat,
+  linear-gradient(90deg,#ae80ff 33.33%,#fff 33.33% 66.67%,#e8ec57 66.67%) center/100% 34% no-repeat,
+  linear-gradient(90deg,#3478ff 33.33%,#38a5ef 33.33% 66.67%,#3bd4bb 66.67%) bottom/100% 34% no-repeat}
+#paintBox[inert]{opacity:.42;filter:grayscale(.75)}
 #paintBox{--ice:#ffb172;display:grid;gap:6px;text-align:center;background:#0c1218;padding:6px 0}
 #paintBox>div{display:flex;flex-wrap:wrap;justify-content:center}
 #paintBox :is(button,label){display:grid;place-content:center;position:relative;width:39px;height:39px;padding:0;background:#f9b782;color:#e8f0ff;cursor:pointer;font:12px var(--player-font);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);isolation:isolate}

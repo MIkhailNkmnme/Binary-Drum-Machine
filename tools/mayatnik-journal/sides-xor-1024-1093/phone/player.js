@@ -188,6 +188,7 @@ const assembly=XorAssembly.mount(state=>{
   if(!sidesMode()||!field||busy)return;
   stop();
   assembly.install(engine,rawField.width,state);
+  levelLab.clearHistory();
   const bounds={width:state.size,height:state.size+state.shift};
   while(chain.length&&!phaseGrid(bounds,chain).height)selection.unshift(chain.pop());
   changes=null;schemeStatsKey="";paintRevision++;clearFilm();
@@ -1090,6 +1091,10 @@ let previousPalette=36;
 let engine,field,current=0,busy=false,playing=false,version=0,timer,exporter;
 let playDirection=1;
 let palette,recipe;
+const levelLab=window.RhombInkLab.create({storage:"xor.phone.levels.v1",levelsOnly:true});
+const levelPalette=new Map();
+const levelSettings=()=>levelLab.levels?levelLab.capture():null;
+let pendingLevelPaint=null;
 const backgrounds=new Map();
 let reached=0,readyFrames=[0];
 const ready=$("ready");
@@ -1186,7 +1191,7 @@ function setPalette(i,scroll=true,redraw=true){
   b.setAttribute("aria-pressed","true");
   if(scroll)revealPalette(b);
   recipe=recipes[presetIndex];
-  palette=cards[presetIndex].ink;
+  palette=levelLab.levels?levelPalette:cards[presetIndex].ink;
   backgrounds.clear();
   $("tones").style.background="linear-gradient(to right,"+recipe.colors.split(" ").slice(0,6)
     .map((c,n)=>"#"+c+" "+n*100/6+"% "+(n+1)*100/6+"%").join(",")+")";
@@ -1345,12 +1350,72 @@ const paintHints=(()=>{
   window.addEventListener("blur",hide);
   return {reset:()=>mode(false),refresh(){if(active?.matches("label"))show(active,true)}};
 })();
+function configureField(){
+  levelLab.clearHistory();
+  engine.configure(+rows.value,model,levelSettings());
+  if(sidesMode())assembly.install(engine,+rows.value-1,assembly.snapshot());
+  reached=0;
+}
+function changeLevels(paletteOnly=false){
+  if(busy){pendingLevelPaint=(pendingLevelPaint??true)&&paletteOnly;return}
+  const at=+frame.value;
+  if(paletteOnly)engine.setLevelPalette(levelSettings());
+  else{
+    configureField();
+    sourceCache=null;
+    syncReady(false,at!==0);
+  }
+  palette=levelLab.levels?levelPalette:cards[presetIndex].ink;
+  paintRevision++;
+  clearFilm();
+  launch(at);
+}
+function loadCalculator(node){
+  if(window.ZKOffline)node.srcdoc=window.ZKOffline.engine;
+  else node.src="/mayatnik/romb-2.html?wallpaper=1093&v=756";
+  document.body.append(node);
+}
+// History and CSV need all passes even when playback skips frames. Keep the
+// live cursor, its checkpoints and the user's viewport out of that replay.
+async function replayLevels(kind,first,last,signal,accept){
+  signal.throwIfAborted();
+  const node=document.createElement("iframe");
+  node.hidden=true;
+  node.title="История уровней единиц";
+  try{
+    const calc=await new Promise((resolve,reject)=>{
+      node.onload=()=>resolve(node.contentWindow.xorWallpaper);
+      node.onerror=()=>reject(Error("Не удалось открыть историю уровней."));
+      signal.addEventListener("abort",()=>reject(signal.reason),{once:true});
+      loadCalculator(node);
+    });
+    signal.throwIfAborted();
+    if(!calc)throw Error("Расчёт истории недоступен.");
+    calc.configure(+rows.value,model,levelSettings());
+    if(sidesMode())assembly.copyTo(calc);
+    let deadline=performance.now()+18;
+    for(let n=first;n<last;n++){
+      while(calc.advance(n,first)!==n){
+        await wait();
+        signal.throwIfAborted();
+      }
+      const {levels}=calc.render(true);
+      accept(n,levels?[levels]:[]);
+      if(performance.now()>=deadline){
+        await wait();
+        signal.throwIfAborted();
+        deadline=performance.now()+18;
+      }
+    }
+  }finally{node.remove()}
+}
 function mountPaint(){
   const panel=$("paintBox"), toggle=$("paintToggle"), original=engine.originalPaint(model);
   let changes={...paintState}, active=-1;
   toggle.onclick=()=>{
     paintHints.reset();
     panel.hidden=!panel.hidden;
+    $("levelPaint").hidden=panel.hidden;
     toggle.setAttribute("aria-expanded",String(!panel.hidden));
     countCellColors();
   };
@@ -1465,6 +1530,13 @@ function background(w,gif,h=w*20/9,levels=gif?192:2048){
 }
 // Sample parity on the unscaled composition. Downsampling must not turn the
 // whole picture into a single phase. At native resolution every cell is copied.
+function cellOnBackground(pixel,bg){
+  const alpha=pixel>>>24;
+  if(alpha===255)return pixel;
+  if(!alpha)return bg;
+  const mix=shift=>Math.round(((pixel>>>shift&255)*alpha+(bg>>>shift&255)*(255-alpha))/255);
+  return (0xff000000|mix(0)|mix(8)<<8|mix(16)<<16)>>>0;
+}
 function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),offset=null,ink=palette){
   const {step:stride,dx,dy,width:sw,height:sh}=offset?.grid??phaseGrid(sourceField,picture?[picture]:[]);
   const ratio=native/stride/w;
@@ -1483,19 +1555,23 @@ function pixelsFor(picture,w,bg,gif=false,sourceField=field,native=paperWidth(),
         const s=gif&&sample>1?Math.floor(sample/2)-(y&1):0;
         const t=gif&&sample>1?Math.floor(sample/2)-(x&1):0;
         const c=sourceField.pixels[origin+(x*ratio+s<sw?s*stride:0)+(y*ratio+t<sh?t*pitch:0)];
-        if(c>>>24)out[k]=ink.get(c)??c;
+        if(c>>>24){
+          const pixel=ink.get(c)??c;
+          out[k]=bg?cellOnBackground(pixel,out[k]):pixel;
+        }
         continue;
       }
-      let r=0,g=0,b=0,n=0;
+      let r=0,g=0,b=0,n=0,alpha=0;
       const rows=offset?.averageExact?Math.min(sh,Math.floor((y+1)*ratio+epsilon))-y0:Math.min(sample,sh-y*ratio);
       const cols=offset?.averageExact?Math.min(sw,Math.floor((x+1)*ratio+epsilon))-x0:Math.min(sample,sw-x*ratio);
       for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
         const a=sourceField.pixels[origin+j*pitch+i*stride];
         if(!bg&&!(a>>>24))continue;
-        const c=a>>>24?(ink.get(a)??a):out[k];
-        r+=c&255;g+=(c>>>8)&255;b+=(c>>>16)&255;n++;
+        const pixel=a>>>24?(ink.get(a)??a):out[k];
+        const c=bg?cellOnBackground(pixel,out[k]):pixel;
+        r+=c&255;g+=(c>>>8)&255;b+=(c>>>16)&255;alpha+=c>>>24;n++;
       }
-      if(n)out[k]=0xff000000|Math.round(r/n)|Math.round(g/n)<<8|Math.round(b/n)<<16;
+      if(n)out[k]=Math.round(alpha/n)<<24|Math.round(r/n)|Math.round(g/n)<<8|Math.round(b/n)<<16;
     }
   }
   if(gif){
@@ -2838,6 +2914,11 @@ function paint(preview=false){
 }
 function lock(value){
   busy=value;
+  if(!value&&pendingLevelPaint!==null){
+    const paletteOnly=pendingLevelPaint;
+    pendingLevelPaint=null;
+    queueMicrotask(()=>changeLevels(paletteOnly));
+  }
   bottomTransport?.sync();
   $("assemblyEdit").inert=value;
   modeButtons.forEach(b=>b.disabled=value);
@@ -2885,6 +2966,7 @@ function displayReached(preview=false,before=null){
   }
   field=phaseField(rawField);
   current=reached;
+  if(levelLab.levels)levelLab.updateTable(rawField.levels?[rawField.levels]:[],"Кадр",current);
   paint(preview);
   pictures.classList.remove("changingModel");
 }
@@ -2987,11 +3069,9 @@ function configure(at){
   setLimits();
   at=following(at,0);
   if(resetRange)rangeStart(at);
-  engine.configure(+rows.value,model);
-  if(sidesMode())assembly.install(engine,+rows.value-1,assembly.snapshot());
+  configureField();
   nextPreviewAt=0;
   selectPic(target.value);
-  reached=0;
   syncReady(false,at!==0);
   launch(at);
   if(at)status("",true);
@@ -3522,7 +3602,7 @@ function paintFilmBackground(image,{width:W,height:H,pixels}){
       for(let row=start;row<end;row++){
         const limit=row*W+right;
         for(let i=row*W+left;i<limit;i++){
-          const cell=pixels[i],c=cell>>>24?(palette.get(cell)??cell):bg[k];
+          const cell=pixels[i],c=cellOnBackground(palette.get(cell)??cell,bg[k]);
           red+=c&255;green+=c>>>8&255;blue+=c>>>16&255;
         }
       }
@@ -4171,7 +4251,8 @@ function drawCard(card){
   for(let k=0;k<out.length;k++){
     let red=0,green=0,blue=0;
     for(let t=9*k;t<9*k+9;t++){
-      const key=indices[t],pixel=key>255?(card.ink.get(key)??key):(colors[key]??card.bg[k]);
+      const key=indices[t],pixel=levelLab.levels?cellOnBackground(key,card.bg[k]):
+        key>255?(card.ink.get(key)??key):(colors[key]??card.bg[k]);
       red+=pixel&255;green+=pixel>>>8&255;blue+=pixel>>>16&255;
     }
     out[k]=0xff000000|Math.round(red/9)|Math.round(green/9)<<8|Math.round(blue/9)<<16;
@@ -4193,7 +4274,7 @@ function updateThumbnails(){
       if(col<0||col>=field.width)continue;
       const k=(Math.floor(y/3)*tw+Math.floor(x/3))*9+(y%3)*3+x%3;
       const pixel=field.pixels[row*field.width+col];
-      indices[k]=pixel>>>24?(keys.get(pixel)??pixel):0;
+      indices[k]=levelLab.levels?pixel:pixel>>>24?(keys.get(pixel)??pixel):0;
     }
   }
   for(const card of cards)if(card.visible)drawCard(card);
@@ -4232,7 +4313,7 @@ function paintPalette(){
   const {recipe:r,ink}=peek,w=sample.width,h=sample.height;
   const bg=gradient(r.tones,r.kind,r.variant,w,h);
   const ctx=sample.getContext("2d");
-  ctx.putImageData(new ImageData(pixelsFor(0,w,bg,false,field,paperWidth(),null,ink),w,h),0,0);
+  ctx.putImageData(new ImageData(pixelsFor(0,w,bg,false,field,paperWidth(),null,levelLab.levels?levelPalette:ink),w,h),0,0);
   XorMark.draw(ctx,imageBright(r),settings);
 }
 function hidePalette(){
@@ -4297,7 +4378,7 @@ selectPic(0);
 openGuideLink();
 function checkpointView(){
   const view=film?.spirals||{mode,cx,cy,step};
-  return {playerMode:model,assembly:assembly.snapshot(),preset:presetIndex,mode:view.mode,cx:view.cx,cy:view.cy,chain:[...chain],selection:[...selection],phaseDepth:preferredDepth,
+  return {playerMode:model,assembly:assembly.snapshot(),levels:levelSettings(),preset:presetIndex,mode:view.mode,cx:view.cx,cy:view.cy,chain:[...chain],selection:[...selection],phaseDepth:preferredDepth,
     step:view.step,fps:fps.value,from:+from.value,to:+to.value,inverted,signPosition,film:!!film,filmNeighborCount,filmDensity};
 }
 function canCaptureCheckpoint(){
@@ -4351,6 +4432,12 @@ async function restorePlayerCheckpoint(saved){
     $("stage").classList.remove("panPending");pictures.style.removeProperty("--pan-preview-x");pictures.style.removeProperty("--pan-preview-y");
     clearFilm();rows.value=saved.rows;
     const view=saved.view||{};
+    levelLab.load(view.levels?.mode==="levels"?view.levels:{...levelLab.capture(),mode:"off"});
+    if(levelLab.levels){
+      // A saved bit plane has no record of the ones cancelled by XOR.
+      configureField();
+      if(!await seek(saved.frame,version,"Уровни единиц… "))return;
+    }
     paintState=saved.colors||{};$("paintBox").replaceChildren();mountPaint();paintRevision++;
     reached=current=saved.frame;rawField=engine.render();chain=[];
     let source=rawField;
@@ -4398,6 +4485,7 @@ host.onload=async()=>{
   try{
     engine=await host.contentWindow.xorWallpaper;
     if(!engine)throw Error("Движок временно недоступен. Обновите страницу.");
+    levelLab.mount($("paintBox"),changeLevels,$("levelToggle"),replayLevels,$("levelTable"),engine.bindWindowTab);
     mountPaint();bind();
     if($("playerRhomb")){
       try{bottomTransport=mountBottomTransport(host.contentDocument)}
@@ -4408,7 +4496,5 @@ host.onload=async()=>{
     if(!await checkpointUI.start())configure(window.ZKOffline?0:+frame.value);
   }catch(e){message(e)}
 };
-if(window.ZKOffline)host.srcdoc=window.ZKOffline.engine;
-else host.src="/mayatnik/romb-2.html?wallpaper=1093&v=712";
-document.body.append(host);
+loadCalculator(host);
 })();

@@ -67,6 +67,7 @@
   const phaseMarkButton = draftTwo ? byId("romb-side-phase-mark") : null;
   const sideGroupsButton = draftTwo ? byId("romb-side-all-groups") : null;
   const workspace = draftTwo ? byId("romb-workspace") : null;
+  const workspaceRail=workspace?.parentElement;
   const workspaceName = byId("romb-workspace-name"), mainGroupsButton = byId("romb-main-groups");
   const workspaceGroups = new Map();
   const sidePresetButton = draftTwo ? byId("romb-side-save-preset") : null;
@@ -620,7 +621,7 @@
   const mainTab = pairwiseLowerByDefault && (window.parent === window || scenePlayer) && !assemblyFormat;
   const frameStrip=draftTwo && mainTab && !scenePlayer && window.RhombSideFrames?.create();
   let sideBuffer=null, beforeStrip=null;
-  const inkLab = draftTwo && mainTab && (!scenePlayer || stackPane) ? window.RhombInkLab?.create() : null;
+  let inkLab = draftTwo && mainTab && (!scenePlayer || stackPane) ? window.RhombInkLab?.create() : null;
   // Ручной ход заменяет один автоматический проход, обе координаты относятся
   // к одному кадру. Позиции сохраняются относительно середины поля.
   let manualTurns=[],manualFilm,manualRoute,manualSegment,triangleGuides=true,guideButton,guideStrip,guidePast;
@@ -6688,6 +6689,9 @@
 
   function syncWorkspace(scale, factor) {
     if (!workspace || !mainTab || privateRunDepth) return;
+    // Keep the same button and its live description when moving into phases.
+    const dock=factor && phaseTabGrid ? phaseTabGrid : workspaceRail;
+    if(workspace.parentElement!==dock)dock.append(workspace);
     // A shared scene stores inactive layouts too. Use the visible layer first.
     const sides = constructorSideView(), motion = builder?.active, wave = !!fieldWave?.values;
     const source = wave ? "Аниматрица" : sides ? "СтороныЧерёд" : motion ? "Конструктор хода" : "Поле";
@@ -10391,7 +10395,7 @@
     return {active, path};
   }
 
-  function paintCenterPlacement({pixels, width, height}, priority, path, {unit, originX, originY, phase}, paint, active, level, seams, capture) {
+  function paintCenterPlacement({pixels, width, height, projectLevel}, priority, path, {unit, originX, originY, phase}, paint, active, level, seams, capture) {
     const screenSample = plainScreenSample(unit), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     const d = depth * unit;
     const extent = centerExtent(level) * depth, halfWidth = extent * unit;
@@ -10469,7 +10473,11 @@
           column -= Math.sign(offset);
           bit = val[row * W + column];
         }
-        if (capture) { capture[output]=bit; continue; }
+        if (capture) {
+          capture[output]=bit;
+          if (bit>=0) projectLevel?.(output,row*W+column);
+          continue;
+        }
         if (bit < 0) {
           paintEmptyFill(pixels, priority, output, row, sampleColumn - paint.origin, paint.emptyLayers);
           continue;
@@ -11176,7 +11184,7 @@
     return !at ? "Начальный кадр" : at % 2 ? "Нечётный кадр" : "Чётный кадр";
   }
 
-  function paintSideAssemblyPixels({pixels, width, height, digits}, side, scale, x, y, paint, sourcePair, transform, mixed, values = field.val) {
+  function paintSideAssemblyPixels({pixels, width, height, digits, projectLevel}, side, scale, x, y, paint, sourcePair, transform, mixed, values = field.val) {
     const screenSample = plainScreenSample(scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     if (!sourcePair || !sideFrameVisible()) return;
     // Each side is symmetric across its original column axis. For quarter
@@ -11258,6 +11266,7 @@
           bit = reduced ^ Number(previous && mixed.mode === "xnor");
           if (mixed.result) {
             mixed.result[index] = bit;
+            projectLevel?.(index,cell,values!==field.val);
             if (mixed.recolor) continue;
           }
           pixels[index] = 0;
@@ -16685,6 +16694,13 @@
     if(phaseTabGrid && phase){
       const w=phaseTabGrid.offsetWidth||90,h=phaseTabGrid.offsetHeight||90;
       const pos=dockTabPanel(phase.button,w,h);
+      if(!sideEdge(phase.edge) && workspace?.parentElement===phaseTabGrid){
+        const tab=phase.button.getBoundingClientRect();
+        const four=byId("romb-phases-4");
+        if(four.offsetWidth)pos.x=clamp(tab.left+tab.width/2-four.offsetLeft-four.offsetWidth/2,
+          0,Math.max(0,width-w));
+      }
+      phaseTabGrid.dataset.tabEdge=phase.edge;
       phaseTabGrid.style.left=(pos.x+w/2)+"px";
       phaseTabGrid.style.top=pos.y+"px";
     }
@@ -16894,19 +16910,65 @@
     }
     new MutationObserver(syncPin).observe(group,{attributes:true,attributeFilter:["data-positioned"]});
     syncPin();
+    // The manual pad floats outside the group grid. Resolve its saved anchor
+    // against the current panels without overwriting the user's chosen cell.
+    const panel=group.querySelector(":scope > .romb-group-panel");
+    function freePadPoint(anchor,box,rect) {
+      const width=rect.width;
+      const height=panel.offsetHeight+grip.offsetHeight;
+      if(!width || !height)return anchor;
+      const right=box.left+box.width, bottom=box.top+box.height;
+      const last=Math.max(box.left,right-width);
+      const preferred=clamp(anchor.left,box.left,last);
+      const columns=new Set([preferred,box.left,last]);
+      const occupied=[];
+      for(const node of root.querySelectorAll(
+        "[data-romb-group],.romb-top-tab,#romb-phase-tabs,#romb-hub-brand-anchor,#romb-hub-brand-left,#romb-hub-brand-right"
+      )){
+        if(group.contains(node) || node.contains(group))continue;
+        const r=node.getBoundingClientRect();
+        if(!r.width || !r.height || r.bottom<=box.top || r.top>=bottom || r.right<=box.left || r.left>=right)continue;
+        occupied.push(r);
+        if(r.left-width-2>=box.left)columns.add(r.left-width-2);
+        if(r.right+2<=last)columns.add(r.right+2);
+      }
+      occupied.sort((a,b)=>a.top-b.top);
+      let best=null;
+      for(const left of columns){
+        let start=box.top;
+        function gap(end){
+          const room=Math.min(height,end-start);
+          if(room<Math.min(height,grip.offsetHeight+48) || best && room<best.room)return;
+          const top=clamp(anchor.top,start,end-room);
+          const distance=(left-anchor.left)**2+(top-anchor.top)**2;
+          if(!best || room>best.room || distance<best.distance)best={left,top,room,distance};
+        }
+        for(const r of occupied){
+          if(r.right+2<=left || r.left-2>=left+width)continue;
+          gap(r.top-2);
+          start=Math.max(start,r.bottom+2);
+          if(start>=bottom)break;
+        }
+        gap(bottom);
+        if(best?.room===height && !best.distance)break;
+      }
+      // Keep the grip accessible and allow the commands to scroll in a short gap.
+      group.style.setProperty("max-height",(best?.room??box.height)+"px","important");
+      return best??{left:preferred,top:clamp(anchor.top,box.top,Math.max(box.top,bottom-height))};
+    }
     const placement=window.MayatnikRhombZenLayout.mountFloating(
-      fieldBoard,group,grip,"romb-manual-position");
+      fieldBoard,group,grip,"romb-manual-position",freePadPoint);
     grip.addEventListener("keydown",e=>{if(e.key==="Home" && e.altKey)position();});
     function position() {
       if (group.hidden) return;
-      const box=button.getBoundingClientRect();
-      const edge=button.dataset.tabEdge;
-      const avail=edge==="bottom"?box.top:edge==="top"?innerHeight-box.bottom:innerHeight;
-      group.style.maxHeight=Math.max(0,avail-6)+"px";
-      const pos=dockTabPanel(button,group.offsetWidth,group.offsetHeight);
-      group.style.setProperty("--manual-left",pos.x+"px");
-      group.style.setProperty("--manual-top",pos.y+"px");
       placement.update();
+      if(group.hasAttribute("data-positioned"))return;
+      const rect=group.getBoundingClientRect();
+      const pos=dockTabPanel(button,rect.width,panel.offsetHeight+grip.offsetHeight);
+      const {clientWidth:width,clientHeight:height}=document.documentElement;
+      const point=freePadPoint({left:pos.x,top:pos.y},{left:0,top:0,width,height},rect);
+      group.style.setProperty("--manual-left",point.left+"px");
+      group.style.setProperty("--manual-top",point.top+"px");
     }
     function setOpen(open) {
       cancelStroke();
@@ -16931,7 +16993,19 @@
     if (!sharedScene) {
       try { steering=localStorage.getItem(key)==="true"; } catch {}
     }
-    new ResizeObserver(position).observe(group);
+    let scheduled;
+    function schedulePosition(){
+      if(group.hidden || scheduled)return;
+      scheduled=requestAnimationFrame(()=>{scheduled=null;position()});
+    }
+    const resize=new ResizeObserver(schedulePosition);
+    resize.observe(group);
+    resize.observe(panel);
+    byId("romb-controls").addEventListener("romb-tab-layout",schedulePosition);
+    window.addEventListener("scroll",event=>{
+      if(!(event.target instanceof Node && group.contains(event.target)))schedulePosition();
+    },{capture:true,passive:true});
+    window.addEventListener("resize",schedulePosition);
     byId("romb-controls").addEventListener("romb-top-tabs-moved",position);
     button.addEventListener("click",()=>setOpen(!steering));
     function escape(event) {
@@ -20873,7 +20947,7 @@
     const rail = byId("romb-view-group");
     let railTop = rail.getBoundingClientRect().top;
     const keepRailPosition = () => {
-      const bottom = workspace && !workspace.hidden && innerHeight > 360 ? 68 : 32;
+      const bottom = workspace && rail.contains(workspace) && !workspace.hidden && innerHeight > 360 ? 68 : 32;
       railTop = clamp(railTop, 32, Math.max(32, innerHeight - rail.offsetHeight - bottom));
       rail.style.top = railTop + "px";
       rail.style.transform = "none";
@@ -21063,7 +21137,7 @@
       const modelId=Array.from(new Uint8Array(modelHash),value=>value.toString(16).padStart(2,"0")).join("");
       const routes = scene.routes.map(entries => new Map(entries));
       const wallpaperRows = Array.from(size.options, option => Number(option.value));
-      let raster, points, assemblePlayer, colors={}, start, period;
+      let raster, points, assemblePlayer, colors={}, start, period, priorLevels;
       let playerMode="sides";
       const variants={
         sides:{},
@@ -21108,8 +21182,18 @@
         branches[1]={column,direction};
         branches[0]={column:W-1-column,direction:-direction};
       }
+      // Follow the same source cells as the bits, including mirrored halves.
+      // At an overlap, count arrivals from both layers even when XOR cancels.
+      function projectLevel(index,cell,previous=false){
+        const source=previous?priorLevels:field;
+        raster.levels.ink[index]+=source.ink[cell];
+        raster.levels.inkInput[index]|=source.inkInput[cell];
+      }
       return {
-        digitRows, darkDigit, lightDigit,
+        digitRows, darkDigit, lightDigit, bindWindowTab,
+        setLevelPalette(settings){
+          if(inkLab && settings?.mode==="levels")inkLab.load(settings);
+        },
         presets:colorPresets,
         original:scene.settings,originalPaint,
         areas:Array.from(patternArea.options,item=>[item.value,item.textContent]),
@@ -21121,10 +21205,13 @@
           invalidateContourRegions();
           syncPalette(getComputedStyle(root));
         },
-        configure(rows, variant="sides") {
+        configure(rows, variant="sides", levels=null) {
           if(!Object.hasOwn(variants,variant))throw Error("Неизвестная сборка");
           playerMode=variant;
           if (!wallpaperRows.includes(rows)) throw Error("Неизвестный размер поля");
+          priorLevels=null;
+          inkLab=levels?.mode==="levels"?window.RhombInkLab.create({storage:null}):null;
+          if(inkLab)inkLab.load(levels);
           start=3*rows/2+1;
           period=2*rows*rows;
           raster = null;
@@ -21281,7 +21368,7 @@
           }
           const distance=at=>{
             if(playerMode==="sidesPair" && target>1 && at===target)return Infinity;
-            if(playerMode!=="sides"||target<start)return at>target?Infinity:target-at;
+            if(inkLab||playerMode!=="sides"||target<start)return at>target?Infinity:target-at;
             const d=Math.abs(target-Math.max(start,at));
             return Math.max(0,start-at)+Math.min(d,period-d);
           };
@@ -21298,13 +21385,18 @@
           const end = performance.now()+18;
           while (frame !== target) {
             const diff=target-frame;
-            const reverse=playerMode==="sides"&&frame>=start&&(diff>period/2||(diff<0&&diff>=-period/2));
+            const reverse=!inkLab&&playerMode==="sides"&&frame>=start&&(diff>period/2||(diff<0&&diff>=-period/2));
             if(reverse){
               if(frame===start)frame+=period;
               previousWallpaperPass();
             }else{
+              if(inkLab && playerMode==="sidesPair" && frame+1===target && frame){
+                priorLevels??={ink:new Uint32Array(field.val.length),inkInput:new Uint32Array(field.val.length)};
+                priorLevels.ink.set(field.ink);
+                priorLevels.inkInput.set(field.inkInput);
+              }
               advancePass(frame+1===target);
-              if(playerMode==="sides"&&frame===start+period)frame=start;
+              if(!inkLab&&playerMode==="sides"&&frame===start+period)frame=start;
             }
             if (frame === pin || frame % 256 === 1) rememberAdjacentFrame();
             if (performance.now() >= end) break;
@@ -21312,13 +21404,19 @@
           if (frame === pin) rememberAdjacentFrame();
           return frame;
         },
-        render() {
+        render(countsOnly=false) {
           const {width:W,height:H} = raster;
           if (!frame) {
             raster.pixels.fill(0);
             return {pixels:raster.pixels,bits:null,width:W,height:H};
           }
           let bits;
+          if(inkLab && (sideLayoutMode()||playerMode==="center"||playerMode==="centerLegacy")){
+            raster.levels??={ink:new Uint32Array(W*H),inkInput:new Uint32Array(W*H)};
+            raster.levels.ink.fill(0);
+            raster.levels.inkInput.fill(0);
+            raster.projectLevel=projectLevel;
+          }
           if(!sideLayoutMode()){
             raster.pixels.fill(0);
             bits=(raster.resultBits??=new Int8Array(W*H));
@@ -21331,10 +21429,16 @@
           } else if (assemblePlayer) {
             raster.pixels.fill(0);
             bits=(raster.resultBits??=new Int8Array(W*H));
-            assemblePlayer(field.val,bits,W,{upper:branches[1].column+1,lower:branches[0].column+1});
+            assemblePlayer(field.val,bits,W,{upper:branches[1].column+1,lower:branches[0].column+1},raster.projectLevel);
           } else {
             const layout = freeSidePlacement(sideAssemblySources(),points,true);
             bits = composeSideRaster(raster,0,0,1,{origin:0},null,layout,null,true);
+          }
+          if(inkLab){
+            const {ink,inkInput}=raster.levels??field;
+            const levels={val:bits,ink,inkInput};
+            if(!countsOnly)for(let i=0;i<bits.length;i++)raster.pixels[i]=inkLab.ink(levels,i);
+            return {pixels:raster.pixels,bits,width:W,height:H,levels};
           }
           paintSideCompositionColors(raster,{bits,W,H,x:0,y:0,scale:1});
           return {pixels:raster.pixels,bits,width:W,height:H};
@@ -21992,6 +22096,7 @@
             control.setAttribute("aria-controls","romb-comparison");
           }
           root.append(phaseTabGrid);
+          new ResizeObserver(placeTopTabs).observe(phaseTabGrid);
           placeTopTabs();
         }
         for (const dir of [-1,1]) {

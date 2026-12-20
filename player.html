@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Плеер v154 · Зеркалиус</title>
+<title>Плеер v155 · Зеркалиус</title>
 <link rel="preload" href="_fonts/ZerkTeletype.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="_js/zerkalius-watermark.css?v=010">
 <link rel="stylesheet" href="_js/player-library.css?v=4">
-<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=154">
+<link rel="stylesheet" href="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.css?v=155">
 <link rel="stylesheet" href="mayatnik/rhomb-transport.css?v=1">
 <script defer src="mayatnik/rhomb-transport.js?v=1"></script>
 <script defer src="_js/zerkalius-watermark.js?v=013"></script>
@@ -21,15 +21,16 @@
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout-motion.js?v=132"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-layout.js?v=153"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-vertical.js?v=148"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-assembly.js?v=148"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-assembly.js?v=155"></script>
 <script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player-scheme.js?v=141"></script>
-<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=154"></script>
+<script defer src="mayatnik/rhomb-ink-lab.js?v=756"></script>
+<script defer src="tools/mayatnik-journal/sides-xor-1024-1093/phone/player.js?v=155"></script>
 </head>
 <body>
 <main>
 <section id="studio" aria-label="Плеер обоев">
 <div class="dock left">
-<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v154</span></div>
+<header><div class="playerTitle"><a href="index.html">← В Хаб</a><h1>Плеер</h1><span>v155</span></div>
 <details id="playerMode">
   <summary aria-label="Выбор маятника и сборки"><span>СтороныЧерёд · 1/2</span></summary>
   <div role="group" aria-label="Расчёт поля">
@@ -116,7 +117,12 @@
 <fieldset disabled>
 <legend>Палитра и фон</legend>
 <button id="invert" aria-label="Инвертировать цвета рисунка и фона" aria-pressed="false">Инверт</button>
-<button id="paintToggle" aria-expanded="false" aria-controls="paintBox" aria-label="Показать или скрыть группу Раскраска">◈ Раскраска</button>
+<button id="paintToggle" aria-expanded="false" aria-controls="levelPaint paintBox" aria-label="Показать или скрыть группу Раскраска">◈ Раскраска</button>
+<div id="levelPaint" role="group" aria-label="Раскраска по уровням единиц" hidden>
+  <small>Уровни единиц</small>
+  <button type="button" id="levelToggle" aria-label="Раскраска по уровням единиц" aria-pressed="false" title="Раскраска по уровням единиц. При наложении частей их уровни складываются."><span aria-hidden="true"></span></button>
+  <button type="button" id="levelTable" aria-label="Таблица уровней" title="Таблица уровней, палитры и выгрузка CSV">▦</button>
+</div>
 <div id="paintBox" hidden></div>
 <div class="transport"><button id="prevColor" aria-label="Предыдущий пресет">‹</button><span id="tones"></span><button id="nextColor" aria-label="Следующий пресет">›</button></div>
 <div id="recipe"></div>

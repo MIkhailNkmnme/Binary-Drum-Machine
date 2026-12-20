@@ -53,7 +53,7 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=713"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=756"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=634"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
@@ -88,7 +88,7 @@
   <script defer src="mayatnik-rhomb-builder.js?v=735"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
   <script defer src="rhomb-transport.js?v=726"></script>
-  <script defer src="rhomb-ink-lab.js?v=741"></script>
+  <script defer src="rhomb-ink-lab.js?v=756"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=605"></script>
   <link rel="stylesheet" href="rhomb-field-stack.css?v=600">
@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=755"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=755"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=756"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1772,9 +1772,21 @@
       position:fixed; z-index:62; transform:translateX(-50%); margin:0; pointer-events:none;
       --romb-group-color:#74d4de;
     }
+    #romb-phase-tabs:has(> #romb-workspace) {
+      width:113px; grid-template-columns:repeat(4,23px) 21px;
+      grid-template-rows:0 repeat(4,23px) auto;
+    }
+    #romb-phase-tabs > #romb-workspace {display:contents}
+    #romb-phase-tabs #romb-main-groups {
+      grid-area:2/4/4/6; pointer-events:auto; touch-action:manipulation; font-size:17px;
+    }
+    #romb-phase-tabs #romb-workspace-name {
+      grid-area:6/1/7/-1; margin:0; width:100%; height:auto; padding:3px 0;
+      pointer-events:none; line-height:12px;
+    }
     @media (max-width:520px) {
-      #rhomb-pendulum.romb-draft-mobile:not(.romb-zen):has(#romb-phase-tabs:not([hidden]))
-        .romb-draft-controls[data-romb-draft-flow] > #romb-controls { margin-top:84px; }
+      #rhomb-pendulum.romb-draft-mobile:not(.romb-zen):has(#romb-phase-tabs:not([hidden])[data-tab-edge="top"])
+        .romb-draft-controls[data-romb-draft-flow] > #romb-controls { margin-top:150px; }
     }
     #romb-phase-tabs[hidden],
     #rhomb-pendulum.romb-zen:not(.romb-zen-controls) :is(#romb-phase-tabs, #romb-free-phases .phase-desk) {display:none}

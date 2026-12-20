@@ -182,10 +182,10 @@
     }).join('');
   }
 
-  function create() {
-    const storage='zerk.romb2.ink.v1';
+  function create({storage='zerk.romb2.ink.v1',levelsOnly=false}={}) {
     let o=settings(), branch=0, at=0, drew=false, refreshControls;
-    try { o=settings(JSON.parse(localStorage.getItem(storage))); } catch {}
+    if (storage) try { o=settings(JSON.parse(localStorage.getItem(storage))); } catch {}
+    if (levelsOnly && o.mode!=='levels') o.mode='off';
     const levelInks=new Map();
     let table, updateTable, current, exportJob, historyJob, rememberLevel;
     let five=false;
@@ -1228,7 +1228,7 @@
         popup=child;
         const doc=child.document;
         doc.documentElement.lang='ru';
-        doc.title='Уровни 1 · Ромб‑2';
+        doc.title=levelsOnly?'Уровни 1 · Плеер':'Уровни 1 · Ромб‑2';
         const style=doc.createElement('style');
         style.textContent=css.textContent+`
           @font-face{font-family:"Zerk Teletype";src:url("../_fonts/ZerkTeletype.ttf") format("truetype");font-display:swap}
@@ -1258,7 +1258,7 @@
         const open=isOpen();
         tableButton.setAttribute('aria-expanded',String(open));
         tableButton.setAttribute('aria-pressed',String(open));
-        if (!open) tableButton.hidden=true;
+        if (!open && !levelsOnly) tableButton.hidden=true;
       }
       tableButton.setAttribute('aria-controls',table.id);
       tableButton.setAttribute('aria-haspopup','dialog');
@@ -1285,7 +1285,7 @@
       tableButton.onclick=()=>{ cancelTabClick(); toggleTable(); };
       table.onclose=syncTableButton;
       table.onkeydown=escape;
-      anchor.after(box,simple);
+      if (!levelsOnly) anchor.after(box,simple);
       render();
     }
     return {mount,reset,restore,begin,pass,finish,join,waveStep,seedLevels,finishLevels,
