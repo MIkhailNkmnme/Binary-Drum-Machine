@@ -15776,6 +15776,7 @@
           list.style.setProperty("--half",half+"px");
           list.style.maxHeight=Math.max(0,(dock==="bottom"?anchor.top:innerHeight)-6)+"px";
           list.removeAttribute("data-start-right");
+          list.style.removeProperty("--size-inset");
           const pos=dockTabPanel(summary,list.offsetWidth,list.offsetHeight);
           list.style.left=pos.x+"px";
           list.style.top=pos.y+"px";
@@ -15793,7 +15794,11 @@
         list.style.setProperty("--half", half + "px");
         list.style.top = top + "px";
         list.style.maxHeight = Math.max(0, innerHeight - top - 4) + "px";
-        list.style.left = left + "px";
+        // Keep the diamonds aligned with the tab while the wider slider
+        // stays inside the screen, even at the far right.
+        const panelLeft = clamp(left,0,Math.max(0,document.documentElement.clientWidth-list.offsetWidth));
+        list.style.setProperty("--size-inset",Math.max(0,left-panelLeft)+"px");
+        list.style.left = panelLeft + "px";
         return;
       }
       const column = (anchorPanel ?? summary.closest(".romb-group-panel"))?.getBoundingClientRect();
@@ -15867,12 +15872,53 @@
       grid.append(button);
     }
     const form = document.createElement("form");
-    form.innerHTML = '<input type="number" inputmode="numeric" min="8" max="4096" step="1" required placeholder="N" aria-label="Свой размер от 8 до 4096"><button type="submit" aria-label="Применить размер">✓</button>';
-    const input = form.querySelector("input");
+    form.innerHTML = `
+      <div class="romb-size-entry">
+        <input type="number" inputmode="numeric" min="8" max="4096" step="1" required placeholder="N" aria-label="Свой размер от 8 до 4096">
+        <button type="submit" aria-label="Применить размер">✓</button>
+      </div>
+      <div class="may-number-slider" title="Размер поля от 8 до 4096. Применить — галочкой или Enter">
+        <button type="button" aria-label="Уменьшить размер на один">‹</button>
+        <div class="romb-size-track">
+          <input type="range" min="8" max="4096" step="1" aria-label="Размер поля от 8 до 4096">
+          <output aria-hidden="true"></output>
+        </div>
+        <button type="button" aria-label="Увеличить размер на один">›</button>
+      </div>`;
+    const [input,range] = form.querySelectorAll("input");
+    const [minus,plus] = form.querySelectorAll('button[type="button"]');
+    const value = form.querySelector("output");
+    function showRange() {
+      const n=range.valueAsNumber;
+      const fraction=(n-Number(range.min))/(Number(range.max)-Number(range.min));
+      range.parentElement.style.setProperty("--position",fraction*100+"%");
+      value.textContent=range.value;
+      value.toggleAttribute("data-before",fraction>=.5);
+      minus.disabled=range.value===range.min;
+      plus.disabled=range.value===range.max;
+    }
+    function fromRange() {
+      input.value=range.value;
+      showRange();
+    }
+    range.addEventListener("input",fromRange);
+    minus.onclick=()=>{range.stepDown();fromRange();};
+    plus.onclick=()=>{range.stepUp();fromRange();};
+    input.addEventListener("input",()=>{
+      if (!input.validity.valid) return;
+      range.value=input.value;
+      showRange();
+    });
+    range.addEventListener("keydown",event=>{
+      if (event.key!=="Enter") return;
+      event.preventDefault();
+      form.requestSubmit();
+    });
     picker.addEventListener("toggle", () => {
       summary.setAttribute("aria-expanded", String(picker.open));
       if (picker.open) {
-        input.value = "";
+        input.value = range.value = size.value;
+        showRange();
         list.scrollTop = 0;
       }
     });
@@ -15901,6 +15947,7 @@
     const position = motionList ? null : mountPickerPopup(picker, summary, list, {fieldTarget: container === root ? fieldStage : combinedCanvas, pause});
     const editFraction = form ? mountFractionEditor(picker, summary, form, axis, position) : null;
     const availableOptions = Array.from(select.options).filter(option =>
+      !(picker.classList.contains("romb-size-tab") && option.value==="4096") &&
       !option.hasAttribute("data-custom-size") && (select!==colorPreset || option.value!=="") &&
       (!(hubScene && select === size) || [1024,2048,4096].includes(Number(option.value))));
     const choices = availableOptions.map(option => {

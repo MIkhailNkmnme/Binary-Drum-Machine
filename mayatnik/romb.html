@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=778"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=779"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2222,13 +2222,17 @@
       font:700 calc(var(--tab-width) * .2)/1 monospace; padding-top:calc(var(--tab-width) * .045);
     }
     .romb-size-tab .romb-route-options {
-      --half:33px; --peak:var(--half);
+      --half:33px; --size-inset:calc((120px - 3 * var(--half)) / 2);
+      --peak:calc(var(--size-inset) + var(--half)); width:120px;
       padding:0; margin:0; background:transparent; border:0; border-radius:0; gap:3px; z-index:65;
       overflow:auto; scrollbar-width:none; pointer-events:none;
       clip-path:polygon(0 var(--half),calc(var(--peak) - var(--half)) var(--half),var(--peak) 0,
         calc(var(--peak) + var(--half)) var(--half),100% var(--half),100% 100%,0 100%);
     }
-    .romb-size-tab .romb-route-options[data-start-right] {--peak:calc(2 * var(--half))}
+    .romb-size-tab .romb-route-options[data-start-right] {--peak:calc(var(--size-inset) + 2 * var(--half))}
+    .romb-size-tab :is(.romb-size-diamonds,.romb-size-entry) {
+      width:calc(3 * var(--half)); margin-left:var(--size-inset); box-sizing:border-box;
+    }
     .romb-size-diamonds {display:grid; grid-template-columns:repeat(3,var(--half)); grid-auto-rows:var(--half)}
     .romb-size-tab [data-start-right] .romb-size-diamonds {direction:rtl}
     .romb-size-tab .romb-size-diamond[hidden] {display:none}
@@ -2240,12 +2244,39 @@
     .romb-size-diamond::before {content:""; position:absolute; inset:1px; z-index:-1; clip-path:inherit; background:#10202b}
     .romb-size-tab .romb-size-diamond:is(:hover,:focus-visible,[aria-pressed="true"]) {background:#aeff90; color:#fff}
     .romb-size-diamond:is(:hover,:focus-visible,[aria-pressed="true"])::before {inset:3px; background:#214634}
-    .romb-size-tab form {display:flex; background:#10202b; border:1px solid #609474; pointer-events:auto}
-    .romb-size-tab form :is(input,button) {border:0; margin:0; color:#edfff0; background:transparent; font:600 12px monospace; height:28px}
-    .romb-size-tab form input {min-width:0; width:0; flex:1; padding:0 2px; text-align:center; appearance:textfield}
-    .romb-size-tab form input::-webkit-inner-spin-button {appearance:none}
-    .romb-size-tab form button {width:26px; padding:0; background:#234332; cursor:pointer; color:#aeff90}
-    .romb-size-tab form button:hover {background:#32664c}
+    .romb-size-tab form {margin:0; display:grid; grid-template-columns:120px}
+    .romb-size-entry {display:flex; background:#10202b; border:1px solid #609474; pointer-events:auto}
+    .romb-size-entry :is(input,button) {border:0; margin:0; color:#edfff0; background:transparent; font:600 12px monospace; height:28px}
+    .romb-size-entry input {min-width:0; width:0; flex:1; padding:0 2px; text-align:center; appearance:textfield}
+    .romb-size-entry input::-webkit-inner-spin-button {appearance:none}
+    .romb-size-entry button {width:26px; padding:0; background:#234332; cursor:pointer; color:#aeff90}
+    .romb-size-entry button:hover {background:#32664c}
+    .romb-size-tab .may-number-slider {
+      visibility:hidden; display:grid; grid-template-columns:24px 1fr 24px; width:120px; height:24px;
+      border-top:2px solid transparent; box-sizing:content-box; pointer-events:auto;
+      color:#edfff0; font:11px/24px monospace;
+    }
+    .romb-size-tab form:is(:hover,:focus-within) .may-number-slider {visibility:visible}
+    @media (any-pointer:coarse) { .romb-size-tab .may-number-slider {visibility:visible} }
+    .romb-size-tab .may-number-slider button {
+      position:relative; isolation:isolate; border:0; margin:0; padding:0; font:18px/24px monospace;
+      background:#609474; color:inherit; cursor:pointer; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    }
+    .romb-size-tab .may-number-slider button::before {
+      content:""; position:absolute; inset:1px; z-index:-1; background:#10202b; clip-path:inherit;
+    }
+    .romb-size-tab .may-number-slider button:is(:hover,:focus-visible) {background:#aeff90}
+    .romb-size-tab .may-number-slider button:disabled {opacity:.45; cursor:default}
+    .romb-size-track {position:relative; background:#10202b; box-shadow:inset 0 0 0 1px #609474}
+    .romb-size-track:focus-within {box-shadow:inset 0 0 0 1px #aeff90}
+    .romb-size-track input {
+      position:absolute; inset:-2px -5px; width:calc(100% + 10px); height:28px; padding:0; margin:0;
+      opacity:0; cursor:ew-resize; touch-action:none;
+    }
+    .romb-size-track::before,.romb-size-track output {position:absolute; left:var(--position); pointer-events:none}
+    .romb-size-track::before {content:""; top:3px; height:18px; border-left:1px dashed #aeff90}
+    .romb-size-track output {top:0; transform:translateX(4px); color:inherit; font:inherit}
+    .romb-size-track output[data-before] {transform:translateX(calc(-100% - 4px))}
     .romb-zen:not(.romb-zen-controls) .romb-size-tab .romb-route-options {display:none}
     #rhomb-pendulum [data-romb-press]:not(.romb-field-action) {
       filter:brightness(1.5) drop-shadow(0 0 2px #68d9ff) !important;
