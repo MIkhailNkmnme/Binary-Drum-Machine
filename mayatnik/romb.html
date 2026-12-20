@@ -109,7 +109,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=805"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=806"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -140,6 +140,7 @@
     #romb-relief::backdrop {background:#080f18}
     #romb-relief iframe {display:block;width:100%;height:100%;border:0}
     #romb-relief>button {position:absolute;top:14px;right:12px;color:white;--gz-h:32px;--gz-n:10px;--gz-bg:#101d28;--c:#9df4e5}
+    :root { --romb-button-fill:radial-gradient(ellipse at center,#10151e 0%,#17202c 42%,#344351 100%); }
     html.romb-draft-two { --romb-font:"Zerk Teletype",monospace; font-synthesis:none; }
     html.romb-draft-two body, html.romb-draft-two body *,
     html.romb-draft-two body *::before, html.romb-draft-two body *::after {
@@ -548,7 +549,7 @@
     .romb-control-group .gz-hx::before,
     .romb-control-group .gz-hx:hover::before,
     #romb-phase-size::before {
-      background: radial-gradient(ellipse at 50% 50%, #10151e 0%, #17202c 42%, #344351 100%);
+      background: var(--romb-button-fill);
     }
     .romb-group-title {
       flex: 1 0 100%; grid-column: 1 / -1; color: var(--c);
@@ -658,7 +659,7 @@
     .romb-presets-group { --romb-group-color: #8ddbc5; }
     .romb-control-group[data-romb-group="animatrix"] {
       --romb-group-color:#78a8ec;
-      --romb-wave-button-face:radial-gradient(ellipse at 50% 50%, #10151e 0%, #17202c 42%, #344351 100%);
+      --romb-wave-button-face:var(--romb-button-fill);
     }
     .romb-control-group[data-romb-group="animatrix"] .zgh-head { background:var(--romb-wave-button-face); }
     #romb-wave-controls .romb-wave-source-row.gz-pair::before,
@@ -897,7 +898,7 @@
     .romb-exclusive-pair .gz-half:disabled { opacity: .55; }
     #romb-bounce-controls > .gz-half { appearance:none; border:0; border-radius:0; isolation:isolate; text-shadow:none; box-shadow:none; }
     #romb-bounce-controls > .gz-half::before {
-      inset:1px; background:radial-gradient(ellipse at 50% 50%,#10151e 0%,#17202c 42%,#344351 100%)!important;
+      inset:1px; background:var(--romb-button-fill)!important;
       background-size:120px 100%!important;
     }
     #romb-bounce-controls > .gz-h0::before { background-position:left center!important; }
@@ -1121,7 +1122,7 @@
       background:#3b4d5b; color:var(--text); gap:3px; text-shadow:none!important; box-shadow:none;
     }
     .gz-pair.gz-split.romb-video-guides > .gz-half::before {
-      inset:1px; background:radial-gradient(ellipse at 50% 50%,#10151e 0%,#17202c 42%,#344351 100%)!important;
+      inset:1px; background:var(--romb-button-fill)!important;
     }
     .gz-pair.gz-split.romb-video-guides > .gz-half:is(:hover,:focus-visible,[aria-pressed="true"]) { background:var(--romb-button-outline,var(--guide-color,var(--cyan))); }
     .gz-pair.gz-split.romb-video-guides > .gz-half[aria-pressed="true"]::before { inset:2px; }
@@ -1878,7 +1879,7 @@
       text-decoration:none;
     }
     #romb-phase-panel .gz-hx::before {
-      background:radial-gradient(ellipse at center,#10151e 0%,#17202c 42%,#344351 100%);
+      background:var(--romb-button-fill);
     }
     #romb-phase-panel .gz-hx:is([aria-pressed="true"],:enabled:hover,:focus-visible,:focus-within,:active),
     #romb-phase-panel details[open] > summary.gz-hx, #romb-phase-panel :is(label,a,summary).gz-hx:hover { background:var(--c); }
@@ -3739,7 +3740,7 @@
       text-shadow:none!important; filter:none!important; box-shadow:none; color:var(--text); user-select:none;
     }
     :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) :is(.gz-hx:not(.gz-pair),.gz-half)::before {
-      background:radial-gradient(ellipse at 50% 50%,#10151e 0%,#17202c 42%,#344351 100%)!important;
+      background:var(--romb-button-fill)!important;
     }
     :is(.romb-paint-group,.romb-palette-group,.romb-strobe-standard,.romb-wave-controls) :is(button,summary):is(.gz-hx,.gz-half):not(:disabled):not([aria-disabled="true"]):is(:hover,:focus-visible) {
       background:linear-gradient(transparent 2px,var(--romb-button-outline,var(--c)) 2px,var(--romb-button-outline,var(--c)) calc(100% - 2px),transparent calc(100% - 2px));
@@ -3796,7 +3797,7 @@
     :is(.romb-mode-colors,.romb-size-row) > button.gz-half:active::before { inset:3px; }
     .romb-size-row {
       --romb-row-columns:repeat(var(--romb-size-columns),minmax(0,1fr));
-      --gz-bg:radial-gradient(ellipse at center,#10151e 0%,#17202c 42%,#344351 100%);
+      --gz-bg:var(--romb-button-fill);
       cursor:default;
     }
     .romb-size-row > button.gz-half:first-child {
@@ -3899,7 +3900,7 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=805">
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=806">
   <script defer src="../_js/serp-button-text.js?v=805"></script>
 </head>
 <body>

@@ -40,6 +40,7 @@
 /* Standalone Romb-2. One vacant pixel completes each grid slot. */
 @scope (html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)) {
   :scope {
+    --romb-button-fill:#132532;
     --serp-width:127px;
     --serp-half:63px;
     --serp-height:31px;
@@ -49,6 +50,15 @@
     --gz-w:var(--serp-width);
     --gz-h:var(--serp-height);
     --gz-n:15.5px;
+  }
+
+  /* These faces come from palette, arrow and transport styles loaded separately.
+     Their outer stroke and functional colour samples keep their own state. */
+  :scope :is(#romb-level-table,#romb-level-groups,#romb-tune) button::before,
+  :scope .romb-strobe-standard .romb-strobe-frequency > label::after,
+  :scope .romb-strobe-standard .romb-strobe-divider::after,
+  :scope .romb-strobe-standard .romb-strobe-options > .romb-transport-diamond::after {
+    background:var(--romb-button-fill);
   }
 
   /* Packed panels and the drag grid consume the same pitch. */
