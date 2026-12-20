@@ -176,6 +176,8 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 #row-settings{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;align-items:center;pointer-events:auto;font:12px var(--mono);margin-top:3px}
 #row-settings input{width:58px;padding:3px;color:var(--mint);background:#101d28;border:1px solid #476773}
 #row-settings #parts{width:48px}
+#part-controls,#double-parity{display:inline-flex;gap:2px;align-items:center;white-space:nowrap}
+.on-field :is(#part-controls,#double-parity) .gz-hx{--gz-h:24px;--gz-n:8px}
 .on-field #row-settings button{padding:0 10px;font:12px var(--mono)}
 #checker-positions{display:flex;width:120px;height:24px;flex:none}
 #row-settings #checker-positions button{
@@ -376,7 +378,15 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" data-positions="even" title="Показать только позиции с чётной суммой x + y + z. Координаты начинаются с 1"><span>Чёт</span></button>
 <button class="gz-hx" data-positions="odd" title="Показать только позиции с нечётной суммой x + y + z. Координаты начинаются с 1"><span>Нечёт</span></button>
 </div>
-<label title="Количество маленьких кубиков на каждом ребре от 2 до 16">Ребро <input id="parts" type="number" min="2" max="16" step="1" value="4"></label>
+<div id="part-controls" role="group" aria-label="Размер шахматки">
+<label title="Количество клеток на каждом ребре от 1 до 32. При 1 куб остаётся целым">Ребро <input id="parts" type="number" min="1" max="32" step="1" value="4"></label>
+<button class="gz-hx" id="halve-parts" title="Разделить число клеток на ребре ровно пополам"><span>÷2</span></button>
+<button class="gz-hx" id="double-parts" title="Удвоить число клеток на каждом ребре"><span>×2</span></button>
+</div>
+<div id="double-parity" role="group" aria-label="Удвоить ребро и оставить выбранную чётность">
+<button class="gz-hx" id="double-even" title="Удвоить ребро и оставить только чётные позиции"><span>×2 Чёт</span></button>
+<button class="gz-hx" id="double-odd" title="Удвоить ребро и оставить только нечётные позиции"><span>×2 Нечёт</span></button>
+</div>
 </div>
 <div id="ray-info" hidden></div>
 <div id="ray-key" hidden><span>1 · только единицы</span><span>1 · вместе с нулями</span><span>0 · 2, 4, 6… единиц</span></div>

@@ -48,7 +48,8 @@ let zeroTransparency=num(prefs.zeroTransparency,cubeTransparency,0,100);
 let lastZeroTransparency=zeroTransparency===100?num(prefs.lastZeroTransparency,0,0,99):zeroTransparency;
 let showDigits=prefs.rayDigits==='1',showLines=prefs.rayLines==='1';
 let rayIndex=0,onlyRay=null,rayCache=null;
-let checker=prefs.checker==='1',parts=Math.round(num(prefs.parts,4,2,16));
+const maxParts=Number($('parts').max);
+let parts=Math.round(num(prefs.parts,4,1,maxParts)),checker=prefs.checker==='1'&&parts>1;
 let whole=prefs.wholeChecker==='1';
 let positions=['even','odd'].includes(prefs.positions)?prefs.positions:'all';
 const divisions=()=>checker?parts:1;
@@ -155,11 +156,16 @@ if(inline){
    pendingPick=null;syncPositions();store();cameraChange();
  };
  $('parts').value=parts;
+ $('double-parts').onclick=()=>resizeChecker(parts*2);
+ $('halve-parts').onclick=()=>resizeChecker(parts/2);
+ $('double-even').onclick=()=>resizeChecker(parts*2,'even');
+ $('double-odd').onclick=()=>resizeChecker(parts*2,'odd');
+ $('parts').oninput=syncPositions;
  $('parts').onchange=e=>{
    const input=e.target;
-   if(!input.value||!input.validity.valid){input.value=parts;return}
+   if(!input.value||!input.validity.valid){input.value=parts;syncPositions();return}
    parts=input.valueAsNumber;
-   if(checker)changeChecker(true);else store();
+   if(checker)changeChecker(parts>1);else{syncPositions();store()}
  };
  $('parts').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 }
@@ -778,11 +784,28 @@ function rayButtons(){
  return [...$('sides').children,$('cube-top'),$('view-below'),...faceButtons];
 }
 function changeChecker(value){
+ if(value&&parts===1){parts=2;$('parts').value=parts}
  checker=value;onlyRay=null;rayCache=null;
  scene=null;pendingPick=null;sync();store();cameraChange();
 }
+function resizeChecker(next,filter='all'){
+ if(!Number.isInteger(next)||next<1||next>maxParts)return;
+ positions=filter;
+ parts=next;$('parts').value=parts;
+ changeChecker(next>1);
+}
 function syncPositions(){
  $('checker-positions').hidden=!checker&&!whole;
+ const half=$('halve-parts'),input=$('parts');
+ const count=input.validity.valid&&input.value?input.valueAsNumber:parts;
+ half.disabled=count%2!==0;
+ half.title=half.disabled?'Нужно чётное число делений':count===2?'Вернуть целый куб':'Уменьшить ребро до '+count/2;
+ for(const [name,which] of [['parts','все'],['even','только чётные'],['odd','только нечётные']]){
+   const button=$('double-'+name);
+   button.disabled=count*2>maxParts;
+   button.title=button.disabled?'При удвоении получится больше '+maxParts:
+     'Удвоить ребро до '+count*2+' и показать '+which+' позиции. В расчёте участвуют все';
+ }
  for(const button of all('#checker-positions button')){
    button.setAttribute('aria-pressed',String(button.dataset.positions===positions));
  }
@@ -874,14 +897,19 @@ function positionVisible(odd){
 // once per frame, then reuse the depth-composited block for equal colours.
 function checkerPainter(ctx,screen,faces,palettes,size,dpr){
  const N=parts,children=[],tiles=new Map();
+ const alpha=[zero?1-zeroTransparency/100:0,1-cubeTransparency/100];
+ // With a solid opaque block only the three outer layers facing the
+ // camera can be seen or picked. Keep the full volume for ray queries.
+ const solid=positions==='all'&&alpha[0]===1&&alpha[1]===1;
+ const edge=screen.map(axis=>axis[2]>0?N-1:0);
  for(let x=0;x<N;x++)for(let y=0;y<N;y++)for(let z=0;z<N;z++){
+   if(solid&&x!==edge[0]&&y!==edge[1]&&z!==edge[2])continue;
    const local=[x,y,z],mid=local.map(v=>(v+.5)/N-.5);
    const project=i=>screen.reduce((sum,axis,m)=>sum+mid[m]*axis[i],0);
    children.push({local,flip:(x+y+z)&1,dx:project(0),dy:project(1),depth:project(2)});
  }
  children.sort((a,b)=>a.depth-b.depth);
  const res=clamp(Math.ceil(size*dpr),Math.max(36,5*N),1024);
- const alpha=[zero?1-zeroTransparency/100:0,1-cubeTransparency/100];
  // Global parity includes the offset of the parent. For a local checker
  // [1 1 1] is always odd, even when the parent bit itself is zero.
  function visible(bit,flip){
@@ -1363,10 +1391,10 @@ else if(bridge)bridge.ready();
 if(inline&&bridge.startRows){
  if(bridge.wholeChecker==='1'||bridge.wholeChecker==='0'){
    whole=bridge.wholeChecker==='1';
-   if(bridge.checkerParts===1)checker=false;
  }
- if(Number.isInteger(bridge.checkerParts)&&bridge.checkerParts>=2&&bridge.checkerParts<=16){
-   checker=true;parts=bridge.checkerParts;$('parts').value=parts;
+ if(['all','even','odd'].includes(bridge.showPositions))positions=bridge.showPositions;
+ if(Number.isInteger(bridge.checkerParts)&&bridge.checkerParts>=1&&bridge.checkerParts<=maxParts){
+   parts=bridge.checkerParts;checker=parts>1;$('parts').value=parts;
  }
  mode='sierpinski';resetCamera();setGrowth(true);
  if(bridge.frontRays){showDigits=true;setRayView(0,null,false)}
