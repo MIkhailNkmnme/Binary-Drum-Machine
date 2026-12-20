@@ -1,6 +1,64 @@
 (() => {
   "use strict";
 
+  // CSS axis [0, length], centre length/2. Count only whole slots. Opposite
+  // indices have mirrored starts, with a unique middle slot for odd counts.
+  function edgeAxis(length, step) {
+    const count = Math.max(1, Math.floor(length / step));
+    const remainder = Math.max(0, length - count * step);
+    const middle = (count - 1) / 2;
+    const start = i => i * step + (i < middle ? 0 : i > middle ? remainder : remainder / 2);
+    function nearest(value) {
+      let lo = 0, hi = count - 1;
+      while (lo < hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (2 * value < start(mid) + start(mid + 1)) hi = mid;
+        else lo = mid + 1;
+      }
+      return lo;
+    }
+    function limit(index, size) {
+      let last = Math.min(count - 1, Math.floor((length - size) / step));
+      while (last > 0 && start(last) + size > length) last--;
+      return Math.max(0, Math.min(index, last));
+    }
+    function lines(direction) {
+      // The centre interval is the only unequal one. A shared edge is drawn once.
+      const marks = new Set([0, length]);
+      for (let i = 1; 2 * i * step <= length; i++) {
+        marks.add(i * step);
+        marks.add(length - i * step);
+      }
+      const stops = [...marks].sort((a,b) => a-b).map(x => {
+        const p = Math.max(0, Math.min(length - 1, x));
+        return `transparent ${p}px,#73deec4d ${p}px ${p+1}px,transparent ${p+1}px`;
+      });
+      return `linear-gradient(to ${direction},${stops.join(",")})`;
+    }
+    return {count, start, nearest, limit, lines};
+  }
+
+  function drawGrid(grid, box) {
+    if (!box.xAxis) return;
+    const key = [box.width, box.height, box.column, box.row].join("/");
+    if (grid.dataset.edgeGrid === key) return;
+    grid.dataset.edgeGrid = key;
+    grid.style.setProperty("--romb-drop-lines", box.xAxis.lines("right") + "," + box.yAxis.lines("bottom"));
+  }
+
+  function nearestCell(box, left, top) {
+    return box.xAxis
+      ? [box.xAxis.nearest(left - box.left), box.yAxis.nearest(top - box.top)]
+      : [Math.round((left - box.left) / box.column), Math.round((top - box.top) / box.row)];
+  }
+
+  function pointAt(box, col, row) {
+    return {
+      left: box.left + (box.xAxis ? box.xAxis.start(col) : col * box.column),
+      top: box.top + (box.yAxis ? box.yAxis.start(row) : row * box.row)
+    };
+  }
+
   function gridGeometry(grid, rect = grid.getBoundingClientRect()) {
     const style = getComputedStyle(grid);
     const number = name => parseFloat(style.getPropertyValue(name)) || 0;
@@ -9,13 +67,16 @@
     const gap = parseFloat(style.getPropertyValue("--romb-placement-gap") || "2");
     const cellWidth = number("--gz-w");
     const cellHeight = number("--gz-h");
-    return {left, top, originLeft: rect.left, originTop: rect.top,
-      width: Math.max(0, rect.right - number("padding-right") - left),
-      height: Math.max(0, rect.bottom - number("padding-bottom") - top),
+    const width = Math.max(0, rect.right - number("padding-right") - left);
+    const height = Math.max(0, rect.bottom - number("padding-bottom") - top);
+    const edges = !gap && cellWidth > 0 && cellHeight > 0 && document.documentElement.classList.contains("romb-draft-two");
+    return {left, top, originLeft: rect.left, originTop: rect.top, width, height,
+      xAxis: edges && edgeAxis(width,cellWidth), yAxis: edges && edgeAxis(height,cellHeight),
       cellWidth, cellHeight, column: cellWidth + gap, row: cellHeight + gap};
   }
 
   function gridCell(col, row, box, rect) {
+    if (box.xAxis) return [box.xAxis.limit(col,rect.width),box.yAxis.limit(row,rect.height)];
     const limit = (value, space, step) => Math.max(0, Math.min(value, Math.floor(space / step + 1e-7)));
     return [limit(col, box.width - rect.width, box.column), limit(row, box.height - rect.height, box.row)];
   }
@@ -112,20 +173,16 @@
     grid.prepend(highlight);
 
     function geometry() {
-      const box = gridGeometry(grid);
-      if (!groupsOnly) return box;
-      const spread = (space, cell, step) => {
-        const last = Math.floor((space - cell) / step);
-        return last > 0 ? (space - cell) / last : step;
-      };
-      return {...box, column:spread(box.width, box.cellWidth, box.column), row:spread(box.height, box.cellHeight, box.row)};
+      return gridGeometry(grid);
     }
 
     function cellPoint(box, [col, row]) {
-      return {
-        left: box.left + col * box.column - (groupsOnly ? box.originLeft : 0),
-        top: box.top + row * box.row - (groupsOnly ? box.originTop : 0)
-      };
+      const point = pointAt(box,col,row);
+      if (groupsOnly) {
+        point.left -= box.originLeft;
+        point.top -= box.originTop;
+      }
+      return point;
     }
 
     function itemRect(element) {
@@ -135,18 +192,17 @@
     function freeZenCell(element, desired, box, rect) {
       // The docked columns already stack in flow. Keep their scrollports free
       // when restoring or dragging a group out onto the fullscreen field.
-      if (!(box.column > 0 && box.row > 0)) return null;
+      if (!(box.column > 0 && box.row > 0) || rect.width > box.width || rect.height > box.height) return null;
       const obstacles = [...zenDocks, ...grid.querySelectorAll(".romb-zen-positioned[data-romb-group]")];
       const bounds = obstacles.filter(node => node !== element).map(node => node.getBoundingClientRect())
         .filter(area => area.width && area.height);
-      const lastCol = Math.floor((box.width - rect.width) / box.column);
-      const lastRow = Math.floor((box.height - rect.height) / box.row);
+      const [lastCol,lastRow] = gridCell(Infinity,Infinity,box,rect);
       let best = null, distance = Infinity;
       for (let row = 0; row <= lastRow; row++) {
         for (let col = 0; col <= lastCol; col++) {
           const score = (col - desired[0]) ** 2 + (row - desired[1]) ** 2;
           if (score >= distance) continue;
-          const left = box.left + col * box.column, top = box.top + row * box.row;
+          const {left,top} = pointAt(box,col,row);
           if (bounds.some(area => left < area.right && left + rect.width > area.left &&
               top < area.bottom && top + rect.height > area.top)) continue;
           if (!score) return [col, row];
@@ -158,7 +214,7 @@
     }
 
     function position(element, col, row, box, rect = itemRect(element)) {
-      const size = groupsOnly ? {width:box.cellWidth, height:rect.height} : rect;
+      const size = groupsOnly ? {width:box.cellWidth, height:box.yAxis ? box.cellHeight : rect.height} : rect;
       let cells = gridCell(col, row, box, size);
       if (reservesTitle && cells[0] === 0 && cells[1] === 0) {
         const nextColumn = gridCell(1, 0, box, size);
@@ -174,7 +230,7 @@
       }
       if (groupsOnly) {
         // The settings grid reserves this anchor and packs full panels around it.
-        const column = String(cells[0]), top = String(Math.round(cells[1] * box.row));
+        const column = String(cells[0]), top = String(box.yAxis ? box.yAxis.start(cells[1]) : Math.round(cells[1] * box.row));
         if (element.dataset.rombDraftColumn !== column) element.dataset.rombDraftColumn = column;
         if (element.dataset.rombDraftTop !== top) element.dataset.rombDraftTop = top;
       } else {
@@ -294,8 +350,7 @@
       if (!element.classList.contains(positioned) && !parentOf(element)) {
         // Pin an automatic panel before the packer makes room for its child.
         const box=drag.box;
-        target.anchor=position(element,Math.round((area.left-box.left)/box.column),
-          Math.round((area.top+drag.scroll-box.top)/box.row),box);
+        target.anchor=position(element,...nearestCell(box,area.left,area.top+drag.scroll),box);
       }
     }
     function save() {
@@ -386,10 +441,12 @@
           y=target.area.bottom+drag.scroll;
         }
       }
-      drag.cells = position(element, Math.round((x - box.left) / box.column),
-        Math.round((y - box.top) / box.row), box, rect);
-      grid.style.setProperty("--romb-drop-column", box.column + "px");
-      grid.style.setProperty("--romb-drop-row", box.row + "px");
+      drag.cells = position(element, ...nearestCell(box,x,y), box, rect);
+      drawGrid(grid,box);
+      if (!box.xAxis) {
+        grid.style.setProperty("--romb-drop-column", box.column + "px");
+        grid.style.setProperty("--romb-drop-row", box.row + "px");
+      }
       const {left, top} = cellPoint(box, drag.cells);
       highlight.style.left = (drag.target ? x-box.originLeft : left) + "px";
       highlight.style.top = (drag.target ? y-box.originTop-scroll : top-scroll) + "px";
@@ -439,8 +496,7 @@
         if (!dx && !dy) return;
         if (groupsOnly) dock(element,null);
         const box = geometry(), rect = itemRect(element);
-        const col = Math.round((rect.left - box.left) / box.column);
-        const row = Math.round((rect.top + (draftControls?.scrollTop || 0) - box.top) / box.row);
+        const [col,row] = nearestCell(box,rect.left,rect.top + (draftControls?.scrollTop || 0));
         lift(element);
         positions[id] = anchored(position(element, col + dx, row + dy, box, rect),box);
         observer.observe(element);
@@ -511,7 +567,7 @@
 
     function cellPoint(cell, box, rect) {
       const [col, row] = gridCell(...cell, box, rect);
-      return {left: box.left + col * box.column, top: box.top + row * box.row};
+      return pointAt(box,col,row);
     }
 
     function save(item) {
@@ -559,7 +615,8 @@
           corner = i;
         }
       }
-      const cell = [Math.round((left - box.left) / box.column), Math.round((top - box.top) / box.row)];
+      const cell = nearestCell(box,left,top);
+      drawGrid(grid,box);
       drag.target = corner === undefined ? {cell: gridCell(...cell, box, rect)} : {corner};
       const point = position(drag.target, box, rect);
       grid.hidden = false;
@@ -588,8 +645,7 @@
         const dx = Number(event.key === "ArrowRight") - Number(event.key === "ArrowLeft");
         const dy = Number(event.key === "ArrowDown") - Number(event.key === "ArrowUp");
         if (!dx && !dy) return;
-        const col = Math.round((rect.left - box.left) / box.column);
-        const row = Math.round((rect.top - box.top) / box.row);
+        const [col,row] = nearestCell(box,rect.left,rect.top);
         save({cell: gridCell(col + dx, row + dy, box, rect)});
       }
       event.preventDefault();
@@ -610,5 +666,5 @@
     };
   }
 
-  window.MayatnikRhombZenLayout = {mount, mountFloating};
+  window.MayatnikRhombZenLayout = {mount, mountFloating, edgeAxis};
 })();

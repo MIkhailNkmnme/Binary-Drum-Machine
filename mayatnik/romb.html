@@ -53,8 +53,8 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=024"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=766"></script>
-  <script defer src="mayatnik-rhomb-zen-layout.js?v=634"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=797"></script>
+  <script defer src="mayatnik-rhomb-zen-layout.js?v=797"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
   <script defer src="mayatnik-live-recorder.js?v=008"></script>
@@ -109,7 +109,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=796"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=797"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -285,6 +285,10 @@
       justify-content:space-between; overflow:auto;
     }
     .romb-draft-controls > #romb-controls > [data-romb-group] { pointer-events:auto; }
+    .romb-draft-two #rhomb-pendulum .romb-draft-controls:not([data-romb-draft-flow]) > #romb-controls { justify-content:start; }
+    .romb-draft-two .romb-draft-controls:not([data-romb-draft-flow]) > #romb-controls > [data-romb-group] {
+      left:var(--romb-grid-dx,0px); top:var(--romb-grid-dy,0px);
+    }
     .romb-draft-controls[hidden] { display:none!important; }
     .romb-draft-two .romb-zen-grid > :is(.romb-zen-motion,.romb-zen-display):empty { display:none; }
     .romb-draft-controls .romb-tab-grid { align-content:start; }
@@ -3150,6 +3154,9 @@
       background-size:var(--romb-drop-column,calc(var(--gz-w) + var(--romb-placement-gap,2px)))
         var(--romb-drop-row,calc(var(--gz-h) + var(--romb-placement-gap,2px)));
       pointer-events: none;
+    }
+    :is(.romb-zen-grid, .romb-draft-controls)[data-dragging][data-edge-grid]::before {
+      background-image:var(--romb-drop-lines); background-size:100% 100%; background-repeat:no-repeat;
     }
     .romb-zen-drop-cell { display: none; }
     :is(.romb-zen-grid, .romb-draft-controls)[data-dragging] .romb-zen-drop-cell {

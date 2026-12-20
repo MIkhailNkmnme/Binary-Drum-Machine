@@ -281,10 +281,13 @@
       const style = getComputedStyle(grid);
       const trackWidth = parseFloat(style.getPropertyValue("--gz-w")) || 120;
       const gap = parseFloat(style.columnGap) || 0;
-      const available = grid.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
-      const columns = Math.max(1, Math.floor((available + gap) / (trackWidth + gap)));
-      grid.style.gridTemplateColumns = `repeat(${columns}, ${trackWidth}px)`;
       const desktop = grid.closest(".romb-draft-controls:not([data-romb-draft-flow])");
+      const bounds = desktop?.getBoundingClientRect();
+      const available = (bounds?.width ?? grid.clientWidth) - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+      const gridHeight = bounds?.height ?? grid.clientHeight;
+      const axis = desktop && !gap && window.MayatnikRhombZenLayout?.edgeAxis?.(available,trackWidth);
+      const columns = axis ? axis.count : Math.max(1, Math.floor((available + gap) / (trackWidth + gap)));
+      grid.style.gridTemplateColumns = `repeat(${columns}, ${trackWidth}px)`;
       const useHome = draft && desktop && columns >= 8;
       const floating = desktop?.closest("[data-romb-stack],[data-manual-film]");
       const slots = Array.from({length:columns}, () => []);
@@ -302,7 +305,7 @@
           const rect=node?.getBoundingClientRect();
           if (!rect?.width || rect.bottom<=box.top) continue;
           for (let i=0;i<columns;i++) {
-            const x=box.left+i*pitch;
+            const x=box.left+(axis ? axis.start(i) : i*pitch);
             if (x+trackWidth>rect.left && x<rect.right) {
               const end=Math.ceil(rect.bottom-box.top+grid.scrollTop);
               const edge=node.dataset.tabEdge;
@@ -369,7 +372,7 @@
       const priority = item => item.manual ? 2 : item.home ? 1 : 0;
       columnsToPlace.sort((a,b)=>priority(b)-priority(a));
       if (autoEdges && useHome && !floating && !sideFocus && !desktop.hasAttribute("data-dragging")) {
-        packEdges(columnsToPlace, columns, grid.clientHeight, byGroup);
+        packEdges(columnsToPlace, columns, gridHeight, byGroup);
       }
       for (const {group, height, manual, home, stack, target, borrowed} of columnsToPlace) {
         if (borrowed) continue;
@@ -379,19 +382,19 @@
           column = target ?? (col < 0 ? columns + col : Math.min(columns - 1, col));
           const header = group.querySelector(".zgh-head").offsetHeight;
           const anchor = manual ? Number(group.dataset.rombDraftTop)
-            : (home[1] < 0 ? grid.clientHeight : 0) + home[1]*header;
+            : (home[1] < 0 ? gridHeight : 0) + home[1]*header;
           const up = stack.length===1 && (home ? home[1]<0 :
-            (floating || anchor + height > grid.clientHeight) && anchor > (grid.clientHeight - header) / 2);
+            (floating || anchor + height > gridHeight) && anchor > (gridHeight - header) / 2);
           group.toggleAttribute("data-romb-draft-open-up", up);
-          const desired = stack.length>1 ? Math.min(anchor,Math.max(0,grid.clientHeight-height)) : anchor;
+          const desired = stack.length>1 ? Math.min(anchor,Math.max(0,gridHeight-height)) : anchor;
           const start = Math.max(0, up ? anchor + header - height : desired);
           top = freeTop(column, start, height);
           // На низком экране занимаем ближайшую свободную колонку у того же края.
-          if (home && top + height > grid.clientHeight) {
+          if (home && top + height > gridHeight) {
             const step = col < 0 ? -1 : 1;
             for (let c=column+step; c>=0 && c<columns; c+=step) {
               const y = freeTop(c,start,height);
-              if (y+height <= grid.clientHeight) { column=c; top=y; break; }
+              if (y+height <= gridHeight) { column=c; top=y; break; }
             }
           }
         } else {
@@ -408,7 +411,14 @@
           if (item.group!==group) item.group.removeAttribute("data-romb-draft-open-up");
           item.group.toggleAttribute("data-romb-auto-under", !!item.temporaryChild);
           item.group.style.gridColumn = String(column + 1);
-          item.group.style.gridRow = `${top + 1} / span ${item.height}`;
+          // CSS grid lines use integer indices. Keep the fractional part of the
+          // anchor separately so even a half-pixel centre survives placement.
+          const line = Math.floor(top);
+          item.group.style.gridRow = `${line + 1} / span ${item.height}`;
+          if (axis) {
+            item.group.style.setProperty("--romb-grid-dx", (axis.start(column)-column*trackWidth)+"px");
+            item.group.style.setProperty("--romb-grid-dy", (top-line)+"px");
+          }
           top+=item.height;
         }
       }
