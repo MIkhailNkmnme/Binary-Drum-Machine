@@ -17738,6 +17738,94 @@
     syncScaleModeCluster();
   }
 
+  // A screen guide only. It has no field coordinates and never enters a saved frame.
+  function mountScreenSerpinski() {
+    const button = byId("romb-screen-serpinski");
+    if (!button) return;
+    button.hidden = false;
+    let layer = null, observer = null;
+    function draw(width, height) {
+      if (!layer || !width || !height || (layer.width === width && layer.height === height)) return;
+      layer.width = width;
+      layer.height = height;
+      const ctx = layer.getContext("2d");
+      if (!ctx) {
+        close();
+        showShareStatus("Браузер не смог отобразить сетку Серпинского.");
+        return;
+      }
+      // One tip on [0, W-1]. An even viewport has one extra column on
+      // the left of the odd symmetric span. Never duplicate the centre.
+      const extraLeft = width % 2 === 0 ? 1 : 0;
+      const axis = (width - 1 + extraLeft) / 2;
+      const band = ctx.createImageData(width, Math.min(128, height));
+      const data = band.data;
+      for (let top = 0; top < height; top += band.height) {
+        data.fill(0);
+        const rows = Math.min(band.height, height - top);
+        for (let j = 0; j < rows; j++) {
+          const y = top + j;
+          for (let col = (axis + y) & 1; col < width; col += 2) {
+            const x = Math.abs(col - axis);
+            // Pascal modulo 2 inside the cone. Beyond each slope, swap x
+            // and y so the reflected cone shares the same diagonal.
+            const row = Math.max(x, y), k = Math.abs(y - x) / 2;
+            const one = (k & row) === k;
+            const offset = 4 * (j * width + col);
+            data[offset] = one ? 225 : 33;
+            data[offset+1] = one ? 242 : 98;
+            data[offset+2] = one ? 236 : 126;
+            data[offset+3] = one ? 124 : 66;
+          }
+        }
+        ctx.putImageData(band, 0, top, 0, 0, width, rows);
+      }
+    }
+    function resize() {
+      if (!layer) return;
+      const rect = layer.getBoundingClientRect(), ratio = window.devicePixelRatio || 1;
+      draw(Math.round(rect.width * ratio), Math.round(rect.height * ratio));
+    }
+    function place() {
+      if (!layer) return;
+      // Native fullscreen removes everything outside the board from view.
+      const host = document.fullscreenElement === fieldBoard ? fieldBoard : document.body;
+      if (layer.parentNode !== host) host.append(layer);
+      resize();
+    }
+    function close() {
+      window.removeEventListener("resize", resize);
+      document.removeEventListener("fullscreenchange", place);
+      observer?.disconnect();
+      observer = null;
+      layer?.remove();
+      layer = null;
+      button.setAttribute("aria-pressed", "false");
+    }
+    button.addEventListener("click", () => {
+      if (layer) return close();
+      layer = document.createElement("canvas");
+      layer.id = "romb-screen-serpinski-layer";
+      layer.setAttribute("aria-hidden", "true");
+      layer.width = layer.height = 0;
+      button.setAttribute("aria-pressed", "true");
+      place();
+      if (!layer) return;
+      window.addEventListener("resize", resize);
+      document.addEventListener("fullscreenchange", place);
+      if (window.ResizeObserver) {
+        observer = new ResizeObserver(([entry]) => {
+          if (entry.target !== layer) return;
+          const pixels = entry.devicePixelContentBoxSize?.[0];
+          if (pixels) draw(pixels.inlineSize, pixels.blockSize);
+          else resize();
+        });
+        try { observer.observe(layer, {box:"device-pixel-content-box"}); }
+        catch { observer.observe(layer); }
+      }
+    });
+  }
+
   function moveZoomToView(target) {
     mountScaleModeCluster();
     if (hubScene && byId("romb-view-group").parentElement !== fieldBoard) fieldBoard.append(byId("romb-view-group"));
@@ -25616,6 +25704,7 @@
       }
     }
     moveZoomToView(byId("romb-field-view-group"));
+    if (draftTwo && mainTab && !scenePlayer && !inline) mountScreenSerpinski();
     if (draftTwo && mainTab && !scenePlayer && window.RhombRelief) {
       const open3D=byId("romb-3d");
       open3D.hidden=false;
