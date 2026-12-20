@@ -20986,7 +20986,8 @@
     const lowerTop = clamp(Math.min(field.bottom, physical.bottom, playEnd - 140), top, lowerEnd);
     const phases = sideWorkspace && fieldActions.parentElement === phaseActionViewport;
     const narrowSides=sideWorkspace && !phases;
-    const maxDiagonal=Math.max(0,Math.min(2*(axis-left),2*(right-axis),
+    // Even in narrow panes leave room beside each diamond for its two arrows.
+    const maxDiagonal=Math.max(0,Math.min(1.6*(axis-left),1.6*(right-axis),
       narrowSides ? (right-left)*.6 : Infinity));
     // Use the same diagonal on both axes, including the cutouts in the step zones.
     const diameter = Math.min(192 + (playEnd - lowerEnd), playEnd - lowerTop, maxDiagonal);
@@ -21017,10 +21018,7 @@
       zone.hidden = width <= 0 || height <= 0;
       if (zone.hidden) continue;
       const side = zone.dataset.lowerZone;
-      const band = lowerEnd - lowerTop;
-      // Size and position the two masks independently of the clickable halves.
-      const size = side ? Math.round(Math.min(128, band * .8, width * .48, width - diameter / 2)) : width;
-      let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px;--romb-field-action-size:${size}px`;
+      let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px`;
       if (!side) {
         style += `;--romb-play-side:${width*Math.SQRT1_2}px`;
       } else {
@@ -21041,11 +21039,19 @@
           ${mid}px ${bend}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,
           ${mid}px 100%,${outer}px 100%,${outer}px 0,
           ${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px)`;
-        const iconX = side === "back" ? tip - size : tip;
-        const iconY = endY - (diameter + size) / 2;
+        // Each cutout spans its diamond's full vertical diagonal. Only the
+        // horizontal extent contracts when the space beside it is limited.
+        const arrowMask = (name, start, diagonal) => {
+          const room = Math.max(0, Math.min(strip, width - diagonal / 2));
+          const arrowWidth = Math.min(diagonal * .46, room * .85);
+          const gap = Math.min(diagonal * .36, (room - arrowWidth) / 2);
+          const arrowX = back ? room - gap - arrowWidth : width - room + gap;
+          return `;--romb-${name}-arrow-size:${arrowWidth}px ${diagonal}px;--romb-${name}-arrow-at:${arrowX}px ${start - y}px`;
+        };
         // Phases stop accepting clicks at the dock, but their shade follows
         // the lower edge of the play diamond behind the transport.
-        style += `;--romb-shade-height:${Math.max(height,endY)}px;--romb-side-clip:${cut};--romb-arrow-x:${iconX}px;--romb-side-icon-y:${iconY}px`;
+        style += `;--romb-shade-height:${Math.max(height,endY)}px;--romb-side-clip:${cut}`;
+        style += arrowMask("upper", upperStart, upperWidth) + arrowMask("lower", playTop, diameter);
       }
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }

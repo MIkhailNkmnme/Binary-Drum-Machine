@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.782</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.783</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=782"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=783"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1398,15 +1398,15 @@
     .romb-field-shade {
       z-index:3; opacity:0; pointer-events:none;
       mask-image:linear-gradient(#000,#000), var(--romb-field-action-glyph);
-      mask-size:100% 100%, var(--romb-field-action-size) var(--romb-field-action-size);
+      mask-size:100% 100%;
       mask-position:center; mask-repeat:no-repeat; mask-composite:exclude;
     }
     .romb-field-action:focus-visible { outline:1px solid #8deaff; outline-offset:-1px; }
     .romb-field-action[data-romb-field-action="back"] + .romb-field-shade {
-      --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M60 12 22 50 60 88 M80 12 42 50 80 88' fill='none' stroke='black' stroke-width='6'/%3E%3C/svg%3E");
+      --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M100 0H70L0 50 70 100H100L30 50Z'/%3E%3C/svg%3E");
     }
     .romb-field-action[data-romb-field-action="forward"] + .romb-field-shade {
-      --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M40 12 78 50 40 88 M20 12 58 50 20 88' fill='none' stroke='black' stroke-width='6'/%3E%3C/svg%3E");
+      --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0H30L100 50 30 100H0L70 50Z'/%3E%3C/svg%3E");
     }
     .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
       --romb-field-action-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M25 25 100 50 25 75Z'/%3E%3C/svg%3E");
@@ -1423,26 +1423,24 @@
     }
     .romb-field-action-zone {
       --romb-zone-fill:35%;
-      --romb-side-fill:4%;
-      --romb-arrow-fill:36%;
+      --romb-side-fill:18%;
     }
     .romb-field-action-zone[data-lower-zone] > .romb-field-shade {
       opacity:1;
       height:var(--romb-shade-height,var(--romb-zone-height));
-      mask-position:center, var(--romb-arrow-x) var(--romb-side-icon-y);
-      /* Keep the full clickable half quiet until hover, with contrast around the chevrons. */
-      background-color:rgb(var(--romb-zone-ink) / var(--romb-side-fill));
-      background-image:radial-gradient(circle, rgb(var(--romb-zone-ink) / var(--romb-arrow-fill)) 58%, transparent 71%);
-      background-size:var(--romb-field-action-size) var(--romb-field-action-size);
-      background-position:var(--romb-arrow-x) var(--romb-side-icon-y);
-      background-repeat:no-repeat;
+      background:rgb(var(--romb-zone-ink) / var(--romb-side-fill));
+      /* Subtract both arrows from one solid surface, leaving the hit area intact. */
+      mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25'/%3E%3C/svg%3E"),
+        var(--romb-field-action-glyph), var(--romb-field-action-glyph);
+      mask-size:100% 100%, var(--romb-upper-arrow-size), var(--romb-lower-arrow-size);
+      mask-position:center, var(--romb-upper-arrow-at), var(--romb-lower-arrow-at);
+      mask-composite:exclude, add;
     }
     .romb-field-action-zone[data-lower-zone] > [aria-disabled="true"] + .romb-field-shade { opacity:.6; }
     @media (any-hover:hover) {
       .romb-field-action-zone:has(> .romb-field-action:hover) {
         --romb-zone-fill:68%;
-        --romb-side-fill:24%;
-        --romb-arrow-fill:62%;
+        --romb-side-fill:38%;
       }
       #rhomb-pendulum:has(#romb-play:hover) .romb-field-action-zone:not([data-upper-zone]),
       #rhomb-pendulum:has(#romb-top-play:hover) .romb-field-action-zone[data-upper-zone] {
@@ -1451,12 +1449,10 @@
     }
     .romb-field-action-zone:has(> .romb-field-action:focus-visible) {
       --romb-zone-fill:68%;
-      --romb-side-fill:24%;
-      --romb-arrow-fill:62%;
+      --romb-side-fill:38%;
     }
     .romb-field-action-zone[data-lower-zone]:has(> [data-romb-press]) {
-      --romb-side-fill:34%;
-      --romb-arrow-fill:76%;
+      --romb-side-fill:54%;
     }
     .romb-field-action[data-romb-field-action="play"],
     .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
@@ -1471,7 +1467,6 @@
     .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
       opacity:1;
       background:rgb(var(--romb-zone-ink) / var(--romb-zone-fill));
-      mask-size:100% 100%;
     }
     /* Pulse only the cutouts in the shade. The field supplies their colour. */
     @property --romb-pause-cut {
@@ -3931,7 +3926,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.782</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятнкъ <small data-romb-draft-version>0.783</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
