@@ -49,6 +49,7 @@ let lastZeroTransparency=zeroTransparency===100?num(prefs.lastZeroTransparency,0
 let showDigits=prefs.rayDigits==='1',showLines=prefs.rayLines==='1';
 let rayIndex=0,onlyRay=null,rayCache=null;
 let checker=prefs.checker==='1',parts=Math.round(num(prefs.parts,4,2,16));
+let positions=['even','odd'].includes(prefs.positions)?prefs.positions:'all';
 const divisions=()=>checker?parts:1;
 let selectedView=null;
 const faceButtons=all('#look button:not(#growth)');
@@ -143,6 +144,10 @@ if(inline){
  $('ray-all').onclick=()=>{onlyRay=null;sync();cameraChange()};
  $('ray-table').onclick=()=>openRays(onlyRay);
  $('checker').onclick=()=>changeChecker(!checker);
+ for(const button of all('#checker-positions button'))button.onclick=()=>{
+   positions=button.dataset.positions;
+   pendingPick=null;syncPositions();store();cameraChange();
+ };
  $('parts').value=parts;
  $('parts').onchange=e=>{
    const input=e.target;
@@ -199,7 +204,7 @@ function store(){
    v.zeroTransparency=zeroTransparency;
    v.lastZeroTransparency=lastZeroTransparency;
    v.rayDigits=showDigits?'1':'0';v.rayLines=showLines?'1':'0';
-   v.checker=checker?'1':'0';v.parts=parts;
+   v.checker=checker?'1':'0';v.parts=parts;v.positions=positions;
    if(growth)v.zero=priorZero?'1':'0';
  }
  try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
@@ -769,6 +774,12 @@ function changeChecker(value){
  checker=value;onlyRay=null;rayCache=null;
  scene=null;pendingPick=null;sync();store();cameraChange();
 }
+function syncPositions(){
+ $('checker-positions').hidden=!checker;
+ for(const button of all('#checker-positions button')){
+   button.setAttribute('aria-pressed',String(button.dataset.positions===positions));
+ }
+}
 function rayData(){
  const anchor=checker&&onlyRay!=null&&rayCache?.index===rayIndex&&rayCache.data.frame!==target
    ?rayCache.rays.at(onlyRay)?.points[0].q:null;
@@ -791,6 +802,7 @@ function syncRayControls(){
  $('ray-zoom').hidden=true;
  if(!active){$('ray-info').hidden=true;return}
  pressed('checker',checker);
+ syncPositions();
  $('zero-opacity').value=zeroTransparency;
  $('zero-opacity-value').value=zeroTransparency+'%';
  pressed('clear-zeros',zeroTransparency===100);
@@ -832,11 +844,15 @@ function openRays(id){
    setRayView(index,chosen,chosen!=null);store();
  });
 }
-// Every parent has the same unit volume. Project its N³ occupied centres
+// Every parent has the same unit volume. Project its visible centres
 // once per frame, then reuse the depth-composited block for equal colours.
 function checkerPainter(ctx,screen,faces,palettes,size,dpr){
  const N=parts,children=[],tiles=new Map();
  for(let x=0;x<N;x++)for(let y=0;y<N;y++)for(let z=0;z<N;z++){
+   // Match the one-based [x y z] shown in the table. Filtering here
+   // affects both painting and picking, leaving the full ray data intact.
+   const odd=(x+y+z+3)&1;
+   if(positions!=='all'&&odd!==Number(positions==='odd'))continue;
    const local=[x,y,z],mid=local.map(v=>(v+.5)/N-.5);
    const project=i=>screen.reduce((sum,axis,m)=>sum+mid[m]*axis[i],0);
    children.push({local,flip:(x+y+z)&1,dx:project(0),dy:project(1),depth:project(2)});

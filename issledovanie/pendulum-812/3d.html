@@ -418,6 +418,19 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 #row-settings input{width:58px;padding:3px;color:var(--mint);background:#101d28;border:1px solid #476773}
 #row-settings #parts{width:48px}
 .on-field #row-settings button{padding:0 10px;font:12px var(--mono)}
+#checker-positions{display:flex;width:120px;height:24px;flex:none}
+#row-settings #checker-positions button{
+ --gz-h:24px;--gz-n:8px;flex:none;width:46px;padding:0;font-size:11px;
+ clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,8px 100%)
+}
+#row-settings #checker-positions button::before{inset:1px;clip-path:inherit}
+#row-settings #checker-positions button+button{margin-left:-7px}
+#row-settings #checker-positions button:first-child{
+ width:41px;padding-left:3px;clip-path:polygon(0 50%,8px 0,calc(100% - 8px) 0,100% 100%,8px 100%)
+}
+#row-settings #checker-positions button:last-child{
+ width:47px;padding-right:2px;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,8px 100%)
+}
 .on-field.low #dims{display:block;font-size:11px}
 @media(min-width:440px){
  .on-field.low #growth,.on-field.low #row-settings{display:inline-flex;vertical-align:middle}
@@ -593,6 +606,11 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" id="seed" title="Вернуть один начальный бит и первый кадр"><span>↤ 1</span></button>
 <button class="gz-hx" id="flat-cubes" aria-pressed="false" title="Развернуть кубики гранью параллельно основанию. Нажмите ещё раз, чтобы вернуть угол вниз"><span>Грань вниз</span></button>
 <button class="gz-hx" id="checker" aria-pressed="false" title="Разделить каждый куб на объёмную шахматку. Повторное нажатие возвращает целые кубы"><span>Шахматка</span></button>
+<div id="checker-positions" role="group" aria-label="Видимые позиции шахматки по сумме координат внутри куба" hidden>
+<button class="gz-hx" data-positions="all" title="Показать все позиции шахматки"><span>Все</span></button>
+<button class="gz-hx" data-positions="even" title="Показать только позиции с чётной суммой x + y + z. Координаты начинаются с 1"><span>Чёт</span></button>
+<button class="gz-hx" data-positions="odd" title="Показать только позиции с нечётной суммой x + y + z. Координаты начинаются с 1"><span>Нечёт</span></button>
+</div>
 <label title="Количество маленьких кубиков на каждом ребре от 2 до 16">Ребро <input id="parts" type="number" min="2" max="16" step="1" value="4"></label>
 </div>
 <div id="ray-info" hidden></div><div id="ray-zoom" class="small" hidden>Увеличьте масштаб для лучей</div></div>
@@ -1826,6 +1844,7 @@ let lastZeroTransparency=zeroTransparency===100?num(prefs.lastZeroTransparency,0
 let showDigits=prefs.rayDigits==='1',showLines=prefs.rayLines==='1';
 let rayIndex=0,onlyRay=null,rayCache=null;
 let checker=prefs.checker==='1',parts=Math.round(num(prefs.parts,4,2,16));
+let positions=['even','odd'].includes(prefs.positions)?prefs.positions:'all';
 const divisions=()=>checker?parts:1;
 let selectedView=null;
 const faceButtons=all('#look button:not(#growth)');
@@ -1920,6 +1939,10 @@ if(inline){
  $('ray-all').onclick=()=>{onlyRay=null;sync();cameraChange()};
  $('ray-table').onclick=()=>openRays(onlyRay);
  $('checker').onclick=()=>changeChecker(!checker);
+ for(const button of all('#checker-positions button'))button.onclick=()=>{
+   positions=button.dataset.positions;
+   pendingPick=null;syncPositions();store();cameraChange();
+ };
  $('parts').value=parts;
  $('parts').onchange=e=>{
    const input=e.target;
@@ -1976,7 +1999,7 @@ function store(){
    v.zeroTransparency=zeroTransparency;
    v.lastZeroTransparency=lastZeroTransparency;
    v.rayDigits=showDigits?'1':'0';v.rayLines=showLines?'1':'0';
-   v.checker=checker?'1':'0';v.parts=parts;
+   v.checker=checker?'1':'0';v.parts=parts;v.positions=positions;
    if(growth)v.zero=priorZero?'1':'0';
  }
  try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
@@ -2546,6 +2569,12 @@ function changeChecker(value){
  checker=value;onlyRay=null;rayCache=null;
  scene=null;pendingPick=null;sync();store();cameraChange();
 }
+function syncPositions(){
+ $('checker-positions').hidden=!checker;
+ for(const button of all('#checker-positions button')){
+   button.setAttribute('aria-pressed',String(button.dataset.positions===positions));
+ }
+}
 function rayData(){
  const anchor=checker&&onlyRay!=null&&rayCache?.index===rayIndex&&rayCache.data.frame!==target
    ?rayCache.rays.at(onlyRay)?.points[0].q:null;
@@ -2568,6 +2597,7 @@ function syncRayControls(){
  $('ray-zoom').hidden=true;
  if(!active){$('ray-info').hidden=true;return}
  pressed('checker',checker);
+ syncPositions();
  $('zero-opacity').value=zeroTransparency;
  $('zero-opacity-value').value=zeroTransparency+'%';
  pressed('clear-zeros',zeroTransparency===100);
@@ -2609,11 +2639,15 @@ function openRays(id){
    setRayView(index,chosen,chosen!=null);store();
  });
 }
-// Every parent has the same unit volume. Project its N³ occupied centres
+// Every parent has the same unit volume. Project its visible centres
 // once per frame, then reuse the depth-composited block for equal colours.
 function checkerPainter(ctx,screen,faces,palettes,size,dpr){
  const N=parts,children=[],tiles=new Map();
  for(let x=0;x<N;x++)for(let y=0;y<N;y++)for(let z=0;z<N;z++){
+   // Match the one-based [x y z] shown in the table. Filtering here
+   // affects both painting and picking, leaving the full ray data intact.
+   const odd=(x+y+z+3)&1;
+   if(positions!=='all'&&odd!==Number(positions==='odd'))continue;
    const local=[x,y,z],mid=local.map(v=>(v+.5)/N-.5);
    const project=i=>screen.reduce((sum,axis,m)=>sum+mid[m]*axis[i],0);
    children.push({local,flip:(x+y+z)&1,dx:project(0),dy:project(1),depth:project(2)});
