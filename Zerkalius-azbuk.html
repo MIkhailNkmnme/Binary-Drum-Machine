@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- АзъБукъ v0.071 · АЗБ-071 · Биты и пиксели всех символов Серпа Micro. -->
 <!-- АзъБукъ v0.070 · АЗБ-070 · Серп, чётность при наведении. -->
 <!-- АзъБукъ v0.069 · АЗБ-069: чертёжный шрифт типа Б в редактируемых клетках. -->
 <!-- АзъБукъ v0.068 · АЗБ-068: отдельное начертание Kraftwerk · Сегмент. -->
@@ -8,7 +9,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius АзъБукъ v0.070</title>
+<title>Zerkalius АзъБукъ v0.071</title>
 <!-- v0.066 · АЗБ-066: Шахматка чередует чёрный и белый верхний левый угол; отмена и сохранение через текущий рисунок. -->
 <!-- v0.065 · АЗБ-065: чёрно-белая шахматка 0/1 в нижнем поле; клетки 1, 4 или 16 физических пикселей. -->
 <!-- v0.064 · АЗБ-064: русские буквы в шести клеточных начертаниях 8-bit Operator. -->
@@ -93,6 +94,27 @@
   #textJsonDetails summary{cursor:pointer}
   #textJson{max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.4 monospace;color:var(--ink)}
   #textNotice{margin-top:6px;color:var(--dim);font-size:11px}
+  #serp-micro{padding:12px 18px;border-bottom:1px solid var(--line);scroll-margin:10px}
+  #serp-micro summary{cursor:pointer;font-size:14px;font-weight:600;width:fit-content}
+  #serp-micro a{color:var(--ink);text-underline-offset:3px}
+  #serp-micro p{color:var(--dim);margin:8px 0}
+  #serp-micro strong{color:#ffce80}
+  #serp-micro .micro-bar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-top:12px}
+  #micro-set{font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--line);padding:5px;max-width:100%}
+  #micro-list h3{font-size:14px;margin:20px 0 8px;color:#bce8f2}
+  #micro-list .micro-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,216px),1fr));gap:1px;background:#1d3e50}
+  #micro-list figure{margin:0;background:var(--bg);padding:10px 12px;display:grid;gap:9px}
+  #micro-list figcaption{display:flex;align-items:center;gap:8px;color:var(--dim);font:12px/1.2 monospace}
+  #micro-list figcaption b{font:600 24px/28px system-ui;color:#e1f2ec}
+  #micro-list figcaption small{font-size:12px;margin-left:auto;white-space:nowrap}
+  #micro-list .micro-pair{display:flex;align-items:center;justify-content:center;gap:14px}
+  #micro-list .micro-matrix{display:grid;grid-template-columns:repeat(var(--cols),15px);background:#112837}
+  #micro-list .micro-matrix span{font:12px/15px monospace;text-align:center;color:#7493a6;box-shadow:inset 0 0 0 .5px #06121c}
+  #micro-list .micro-matrix .one{color:#03111c;background:#83e7fa}
+  #micro-list canvas{display:block;image-rendering:pixelated}
+  #micro-list code{display:block;user-select:all;color:#ffce80;font:15px/1.35 monospace;text-align:center;letter-spacing:.05em}
+  #micro-list figure:hover{background:var(--btnh)}
+  @media(max-width:500px){#serp-micro{padding:10px}}
   #serp{border-bottom:1px solid var(--line);padding:12px 18px;scroll-margin:10px}
   #serp summary{cursor:pointer;font-size:14px;font-weight:600;width:fit-content}
   #serp .serp-tools,#serp .serp-key{display:flex;gap:10px 20px;flex-wrap:wrap;align-items:center}
@@ -322,7 +344,7 @@
 <header>
   <div class="title">
     <div id="head" class="pbtn" role="heading" aria-level="1" aria-label="АЗЪ-БУКЪ"></div>
-    <span class="pbtn ver" aria-label="v0.070"></span>
+    <span class="pbtn ver" aria-label="v0.071"></span>
   </div>
 
   <a id="hubLink" href="index.html" title="Открыть хаб">Хаб</a>
@@ -352,6 +374,18 @@
       <span id="serp-fixed" role="status"></span>
     </div>
     <p id="serp-hint">Наведите на образец. Нажмите, чтобы закрепить нечётную фазу, ещё раз — чтобы отпустить.</p>
+  </details>
+  <details id="serp-micro">
+    <summary>Серп Micro · биты и пиксели каждого знака</summary>
+    <p><strong>3 × 3 бита → 6 × 6 пикселей</strong> · 2⁹ = 512 комбинаций, включая пустую. В шрифте 109 знаков такого размера. У остальных ширина от 1 до 6 битов.</p>
+    <p>Слева биты, справа пиксели с двумя диагоналями. Внизу строка читается слева направо, от верхнего ряда к нижнему. В правом верхнем углу каждой карточки показан знак в масштабе 1:1.</p>
+    <div class="micro-bar">
+      <select id="micro-set" aria-label="Набор знаков"></select>
+      <a href="issledovanie/serp-micro/bits.tsv" download>скачать все строки · tsv</a>
+      <a href="issledovanie/serp-micro/">проверить однозначность</a>
+    </div>
+    <p id="micro-counts" role="status"></p>
+    <div id="micro-list"></div>
   </details>
   <section id="editor">
     <div class="editor-head">
@@ -2273,4 +2307,6 @@ renderEditor();
 <script src="azbuk/local-font-preview.js?v=063"></script>
 <script src="azbuk/fonts/serp-rows.js?v=070"></script>
 <script src="azbuk/serp-parity.js?v=070"></script>
+<script src="azbuk/fonts/serp-micro-rows.js?v=071"></script>
+<script src="azbuk/serp-micro.js?v=071"></script>
 </html>

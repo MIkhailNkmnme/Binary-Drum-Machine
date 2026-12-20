@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Можно ли прочитать Серп Micro однозначно? · Зеркалиус</title>
+<style>
+:root{color-scheme:dark;--bg:#05101a;--panel:#0a1c2a;--line:#274457;--muted:#abc3d0;--cyan:#75ecfc;--gold:#ffcf85}
+*{box-sizing:border-box}
+body{background:var(--bg);color:#e0eff8;font:16px/1.55 system-ui,sans-serif;margin:0}
+main{width:min(940px,92%);margin:auto;padding:26px 0 54px}
+nav,footer,.controls,.legend{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px}
+nav,footer,small,.note,.legend{color:var(--muted);font-size:14px}
+a{color:var(--cyan);text-underline-offset:4px}
+h1{font-size:clamp(28px,5vw,48px);line-height:1.12;margin:36px 0 16px;max-width:24ch;letter-spacing:-.03em}
+h2{margin:34px 0 12px;font-size:22px;line-height:1.25}
+p{max-width:78ch;margin:10px 0}
+strong{color:var(--gold)}
+.experiment{padding:clamp(12px,3vw,24px);border:1px solid var(--line);background:var(--panel);margin-top:24px}
+label{display:grid;gap:5px;font-size:14px;color:var(--muted);max-width:100%}
+.controls{align-items:end;gap:12px}
+.controls label{flex:1 1 180px;min-width:0}
+input,select{background:var(--bg);color:var(--cyan);font:16px/1.35 monospace;border:1px solid #466d84;padding:9px;min-width:0;width:100%}
+input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--cyan)}
+#phaseRow{display:flex;align-items:center;gap:9px;margin:15px 0;color:var(--gold);cursor:pointer}
+#phaseRow[hidden]{display:none}
+#raster{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:15px 0;background:#030c14;padding:20px 0}
+canvas{image-rendering:pixelated;display:block}
+figure{display:grid;justify-items:center;gap:6px;margin:0}
+figcaption{font:16px monospace;color:var(--cyan)}
+.ambiguous{color:var(--gold)}
+output{display:block;margin:15px 0 5px;color:var(--cyan);font-weight:600}
+#choices{font:16px/1.7 monospace;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:clamp(13px,2vw,16px)}
+td,th{border-bottom:1px solid var(--line);text-align:right;padding:9px 5px}
+th{color:var(--muted);font-weight:500}
+td:first-child,th:first-child{text-align:left}
+footer{border-top:1px solid var(--line);padding-top:18px;margin-top:30px}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="../Zerkalius-issledovanie.html">← исследования</a><a href="../../Zerkalius-azbuk.html?v=070#serp">азбука · серп</a><a href="../../mayatnik/romb-2.html?v=820">ромб-2</a></nav>
+<h1>Можно ли прочитать Серп Micro однозначно?</h1>
+<p>Все 33 строчные русские буквы различаются. Когда в тексте разрешены цифры, совпадают три пары — <strong>н и 8, о и 0, ч и 4</strong>. У слова «ночь» получается восемь чтений одного и того же рисунка.</p>
+<div class="experiment">
+<div class="controls">
+<label>Надпись<input id="word" value="ночь" maxlength="24" spellcheck="false" autocomplete="off"></label>
+<label>Начертание<select id="face"><option value="Micro">Серп Micro</option><option value="Mini">Серп Mini</option><option value="Fold">Серп · ½ высоты</option><option value="Regular">Серп · полный</option></select></label>
+<label>Допустимые знаки<select id="abc"><option value="0">а–я и ё</option><option value="1">0–9</option><option value="2" selected>а–я, ё и 0–9</option><option value="3">+ латиница a–z</option><option value="4">а–я, ё и А–Я, Ё</option></select></label>
+</div>
+<label id="phaseRow"><input id="phase" type="checkbox">опыт · перевернуть шахматку у цифр</label>
+<div id="raster" aria-label="Увеличенные пиксели и все чтения каждого знака"></div>
+<output id="result" aria-live="polite">Загрузка масок…</output>
+<div id="choices"></div>
+<p id="stats" class="note"></p>
+</div>
+<h2>Можно ли убрать все три совпадения?</h2>
+<p>Да. Оставим буквам яркую диагональ ↘, а цифрам дадим ↙. Непрозрачность второй диагонали равна 50%. Это один дополнительный двоичный признак для каждого знака. При проверке получились <strong>43 разных рисунка из 43</strong> при тех же размерах. Проверьте на строке «н8о0ч4».</p>
+<p>Этот опыт действует только на этой странице. Если сложить две строки в одну по максимальной яркости, различие диагоналей исчезнет. Общая смена чётности всей строки при наведении тоже не отделит «н» от «8».</p>
+<h2>Сколько бит хранит буква?</h2>
+<p>Строки всех 163 знаков вместе занимают <strong>1 536 битов</strong> без интервалов и метаданных. Единиц 1 024, нулей 512. При плотной упаковке это 192 байта. На 123 буквы и цифры приходится 1 230 битов. <a href="../../Zerkalius-azbuk.html?v=071#serp-micro">Посмотреть каждый знак в АзъБукъ</a> · <a href="bits.tsv" download>Скачать строки битов</a>.</p>
+<p>Для обычного знака Micro работают 3 × 3 двоичные точки. Это <strong>9 бит</strong>. Каждая точка занимает квадрат 2 × 2. Получается 6 × 6 пикселей рисунка и два пикселя на боковые поля, всего 8 × 6 = 48 позиций с интервалом. У «щ» шесть столбцов точек, у «з» два. Размеры указаны без пустого места сверху и снизу строки.</p>
+<p>У фиксированной сетки 3 × 3 есть 512 вариантов. Если оставить пустую сетку для пробела, получится 511. В Micro у знаков с шагом 8 пикселей занято 48 разных непустых рисунков. <strong>Свободно 463 комбинации</strong>, если сохранить фиксированную ширину. Это верхняя граница, часть рисунков тяжело отличить на глаз.</p>
+<p>Для нумерации 43 знаков достаточно 6 бит. Для 123 букв и цифр достаточно 7 бит. Для 163 символов нужно 8 бит. Это длина номера в таблице, она не определяет читаемость букв.</p>
+<table>
+<thead><tr><th>Серп Micro</th><th>Знаков</th><th>Рисунков</th><th>Ярких пикселей</th></tr></thead>
+<tbody><tr><td>Русские строчные</td><td>33</td><td>33</td><td id="brightRU">—</td></tr>
+<tr><td>С цифрами</td><td>43</td><td>40</td><td>604</td></tr>
+<tr><td>Все буквы и цифры</td><td>123</td><td>56</td><td>1 748</td></tr>
+<tr><td>Весь шрифт</td><td>163</td><td>79</td><td>2 048</td></tr></tbody>
+</table>
+<p class="note">Для каждой записи учтён один экземпляр знака. Вторая диагональ добавляет столько же пикселей с непрозрачностью 50%. Для всех записей это 2 048 + 2 048 = 4 096 закрашенных позиций.</p>
+<p>В Micro есть 66 русских букв с учётом регистра, 26 прописных и 21 строчная латинская буква, 10 цифр и ещё 40 символов. Строчных b, h, k, m, t в самом файле нет. У 31 русской буквы в Micro совпадают оба регистра. В смешанном тексте у рисунка «0» пять возможных прочтений — цифра, русские о и О, латинские o и O.</p>
+<h2>Проверка без разметки букв</h2>
+<p>В каждом из четырёх начертаний сравнили все пары знаков по столбцам. В проверенных наборах ни один более короткий рисунок не совпал с началом более длинного. Поэтому при известном начале строки, общей базовой линии и штатных интервалах можно читать слева направо без разметки границ букв. Остаются только точные совпадения целых знаков.</p>
+<p>В каждом файле взяты координаты квадратов глифа и его шаг при 16 пикселях на кегль. При сравнении сохранены все пустые позиции и обе яркости. Для каждого из 168 знаков полного Серпа объединили соседние строки по максимальной непрозрачности. Все 168 результатов совпали со сложенным начертанием. В нём 33 строчные русские буквы и 10 цифр различаются и без дополнительного признака.</p>
+<p class="note">Выводы относятся к точным исходным пикселям без сглаживания, обрезки и замены шрифта. Сокращения с точкой не содержат скрытого окончания слова. Для набора с латиницей учитываются только знаки выбранного файла.</p>
+<footer><a href="build.py">расчёт · Python и fontTools</a><a href="masks.json">маски и группы совпадений</a><a href="../../_fonts/ZerkSerpMicro.ttf">Серп Micro · TTF</a><a href="../../_fonts/ZerkSerpFold.ttf">Серп · ½ высоты</a></footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const ru = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя", digits = "0123456789";
+const sets = [ru, digits, ru+digits, ru+digits+"abcdefghijklmnopqrstuvwxyz", ru+ru.toUpperCase()];
+function render(data) {
+  const name = $("face").value, alphabet = Number($("abc").value);
+  const face = data[name], summary = face.reports[alphabet];
+  const canSwap = name === "Micro" && (alphabet === 2 || alphabet === 3);
+  $("phaseRow").hidden = !canSwap;
+  const swap = canSwap && $("phase").checked;
+  const map = new Map(), dictionary = new Map();
+  for (const char of sets[alphabet]) {
+    let rows = face.masks[char];
+    if (!rows) continue;
+    if (swap && digits.includes(char)) rows = rows.map(row=>row.replace(/[12]/g, d=>d==="1"?"2":"1"));
+    const key = rows.join("/");
+    map.set(char, rows);
+    if (!dictionary.has(key)) dictionary.set(key, []);
+    dictionary.get(key).push(char);
+  }
+  $("stats").textContent = summary.total + " знаков · " + dictionary.size + " разных рисунков" +
+    (summary.missing ? " · отсутствуют в шрифте " + summary.missing.split("").join(", ") : "");
+  const container = $("raster");
+  container.replaceChildren();
+  $("choices").textContent = "";
+  const input = $("word").value.trim().normalize("NFC");
+  const chars = Array.from(alphabet === 4 ? input : input.toLowerCase());
+  const missing = [...new Set(chars.filter(c=>!map.has(c)))];
+  if (!chars.length || missing.length) {
+    $("result").textContent = missing.length ? "Вне набора — " + missing.map(c=>c===" "?"пробел":c).join(", ") : "Введите надпись";
+    return;
+  }
+  let count = 1n, readings = [""];
+  const span = chars.reduce((n,c)=>n+map.get(c)[0].length,0);
+  const scale = Math.max(3,Math.min(12,Math.floor((container.clientWidth-4)/span)));
+  for (const c of chars) {
+    const rows = map.get(c), options = dictionary.get(rows.join("/"));
+    count *= BigInt(options.length);
+    readings = readings.flatMap(part=>options.map(ch=>part+ch)).slice(0,16);
+    const fig = document.createElement("figure"), caption = document.createElement("figcaption");
+    const canvas = document.createElement("canvas");
+    canvas.width = rows[0].length*scale;
+    canvas.height = rows.length*scale;
+    const ctx = canvas.getContext("2d");
+    rows.forEach((row,y)=>Array.from(row).forEach((d,x)=>{
+      ctx.fillStyle = d==="0" ? "#0d2333" : d==="1" ? "rgba(117,236,252,.5)" : "#75ecfc";
+      ctx.fillRect(x*scale,y*scale,scale-1,scale-1);
+    }));
+    caption.textContent = options.join("/");
+    if (options.length>1) caption.className = "ambiguous";
+    fig.append(canvas,caption);
+    container.append(fig);
+  }
+  $("result").textContent = count===1n ? "Чтение однозначно" : "Возможных чтений — "+count+(count>16n?" · первые 16":"");
+  $("choices").textContent = readings.join(" · ");
+}
+fetch("masks.json").then(r=>r.json()).then(data=>{
+  $("brightRU").textContent = Array.from(ru,c=>data.Micro.masks[c].join("").split("2").length-1).reduce((a,b)=>a+b,0);
+  for (const element of document.querySelectorAll("input,select")) element.addEventListener("input",()=>render(data));
+  window.addEventListener("resize",()=>render(data));
+  render(data);
+}).catch(()=>{ $("result").textContent="Не удалось загрузить маски. Обновите страницу."; });
+</script>
+</body>
+</html>
