@@ -131,9 +131,11 @@
     const hiddenLevels=mergeRanges(ranges.filter(r=>Array.isArray(r) && r.length===2 &&
       r.every(Number.isInteger) && r[0]>=0 && r[0]<=r[1] && r[1]<=lastLevel));
     const levelPalette=Object.hasOwn(palettes,saved?.levelPalette) ? saved.levelPalette : 'classic';
-    const nestedParity=saved?.nestedParity===true;
-    const parityDepth=Number.isInteger(saved?.parityDepth) && saved.parityDepth>=1 && saved.parityDepth<=32
-      ? saved.parityDepth : 2;
+    // Older presets used the ones' settings for both palettes.
+    const readDepth=value=>Number.isInteger(value) && value>=1 && value<=32 ? value : 2;
+    const nestedParity=saved?.nestedParity===true, parityDepth=readDepth(saved?.parityDepth);
+    const zeroNestedParity=(saved?.zeroNestedParity ?? nestedParity)===true;
+    const zeroParityDepth=readDepth(saved?.zeroParityDepth ?? parityDepth);
     const readColors=values=>Object.fromEntries(Object.entries(values || {}).filter(([n,color])=>
       /^(0|[1-9][0-9]*)$/.test(n) && +n<=lastLevel && typeof color==='string' && /^#[0-9a-f]{6}$/i.test(color)));
     const colors=readColors(saved?.colors);
@@ -158,7 +160,8 @@
       ageSettings[key+'Color']=/^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
       ageSettings[key+'Palette']=Object.hasOwn(palettes,palette) ? palette : 'solid';
     }
-    return {levelPalette,nestedParity,parityDepth,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
+    return {levelPalette,nestedParity,parityDepth,zeroNestedParity,zeroParityDepth,
+      hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
       fresh,old,ageOnly,ageRule,steadyOpacity,freshColor,oldColor,...ageSettings};
   }
 
@@ -221,12 +224,11 @@
       }
       return bins;
     }
-    const usesGrayGroups=()=>o.nestedParity && (o.levelPalette==='gray' || o.zeroPalette==='gray');
-    function prepareGrays() {
-      grayShades.clear();
-      if (!current || !usesGrayGroups()) return;
+    const usesGrayGroups=()=>(o.nestedParity && o.levelPalette==='gray') ||
+      (o.zeroNestedParity && o.zeroPalette==='gray');
+    function shadesAtDepth(depth) {
       // Split on the low bits. Only allocate groups present in this frame.
-      const stride=2**o.parityDepth, groups=new Map();
+      const stride=2**depth, groups=new Map(), shades=new Map();
       for (const n of current.bins.keys()) {
         const key=n%stride;
         if (!groups.has(key)) groups.set(key,[]);
@@ -237,9 +239,18 @@
         const last=Math.max(1,group.length-1);
         group.forEach((n,i)=>{
           const channel=Math.round(255*i/last).toString(16).padStart(2,'0');
-          grayShades.set(n,'#'+channel.repeat(3));
+          shades.set(n,'#'+channel.repeat(3));
         });
       }
+      return shades;
+    }
+    function prepareGrays() {
+      grayShades.clear();
+      if (!current || !usesGrayGroups()) return;
+      if (o.nestedParity && o.levelPalette==='gray')
+        grayShades.set(o.parityDepth,shadesAtDepth(o.parityDepth));
+      if (o.zeroNestedParity && o.zeroPalette==='gray' && !grayShades.has(o.zeroParityDepth))
+        grayShades.set(o.zeroParityDepth,shadesAtDepth(o.zeroParityDepth));
       levelInks.clear();
     }
     function updateTable(sources,kind,number,revision) {
@@ -256,20 +267,21 @@
       const palette=palettes[key];
       return key==='classic' ? autoColor(n) : palette[1+n%(palette.length-1)];
     }
-    function baseColor(key,n) {
-      if (o.nestedParity && key==='bw') return ((n >>> (o.parityDepth-1))&1) ? '#ffffff' : '#000000';
-      if (o.nestedParity && key==='gray') return grayShades.get(n) ?? '#000000';
+    function baseColor(key,n,depth) {
+      if (depth && key==='bw') return ((n >>> (depth-1))&1) ? '#ffffff' : '#000000';
+      if (depth && key==='gray') return grayShades.get(depth)?.get(n) ?? '#000000';
       return paletteColor(key,n);
     }
     function colorAt(n) {
-      return o.colors[n] ?? baseColor(o.levelPalette,n);
+      return o.colors[n] ?? baseColor(o.levelPalette,n,o.nestedParity && o.parityDepth);
     }
     function zeroAt(n,oneColor) {
       if (o.zeroPalette==='linked') {
         return oneColor.replace(/[0-9a-f]{2}/gi,part=>
           Math.round(parseInt(part,16)*o.zeroBrightness/100).toString(16).padStart(2,'0'));
       }
-      return o.zeroColors[n] ?? (o.zeroPalette==='solid' ? o.zeroColor : baseColor(o.zeroPalette,n));
+      return o.zeroColors[n] ?? (o.zeroPalette==='solid' ? o.zeroColor :
+        baseColor(o.zeroPalette,n,o.zeroNestedParity && o.zeroParityDepth));
     }
     function levelWord(n,bit=1) {
       let pair=levelInks.get(n);
@@ -654,7 +666,7 @@
             </section>
             <section class="level-palettes" aria-label="Палитра единиц"><b>1 · Единицы</b></section>
           </div>
-          <div class="level-parity" role="group" aria-label="Вложенная чётность нулей и единиц" hidden>
+          <div class="level-parity" role="group" hidden>
             <button type="button" data-user-label aria-pressed="false" aria-label="Вложенная чётность" title="Разряд 1 разделяет чётные и нечётные уровни. Следующий делит каждую группу ещё раз. Ч/Б — по выбранному разряду. Серые — от чёрного к белому внутри группы.">Влож. чёт.</button>
             <div>
               <button type="button" aria-label="Уменьшить разряд" title="Уменьшить разряд">−</button>
@@ -779,7 +791,10 @@
         #romb-level-table .level-age [data-rule]{--edge:#ffce81}
         #romb-level-table .level-age button:disabled{opacity:.45;cursor:default}
         #romb-level-table .level-parity:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
-          gap:3px 10px;--edge:#8de6e3;color:var(--edge);font-size:12px}
+          gap:3px 10px;color:var(--edge);font-size:12px}
+        #romb-level-table .level-parity[data-bit="0"]{--edge:#76cfef}
+        #romb-level-table .level-parity[data-bit="1"]{--edge:#ffcf7d}
+        #romb-level-table .level-parity>button{color:var(--edge)}
         #romb-level-table .level-parity div{display:flex;align-items:center;gap:2px}
         #romb-level-table .level-parity div button{--tip:6px;width:32px;font-size:16px}
         #romb-level-table .level-parity button:disabled{opacity:.42;cursor:default}
@@ -955,31 +970,44 @@
         button.style.setProperty('--swatches',strip);
         zeroButton(key,name,'Палитра для всех нулей').style.setProperty('--swatches',strip);
       }
-      const parity=tools.querySelector('.level-parity');
-      const [parityToggle,shallower,deeper]=parity.querySelectorAll('button');
-      const depthLabel=parity.querySelector('output'), strideLabel=parity.querySelector('span');
-      function setParity(enabled,depth) {
-        o.nestedParity=enabled;
-        o.parityDepth=depth;
-        levelInks.clear();
-        saveColors();
-      }
-      parityToggle.onclick=()=>setParity(!o.nestedParity,o.parityDepth);
-      shallower.onclick=()=>setParity(true,o.parityDepth-1);
-      deeper.onclick=()=>setParity(true,o.parityDepth+1);
-      function syncParity() {
-        parity.hidden=levelsOnly || ![o.zeroPalette,o.levelPalette].some(key=>key==='bw'||key==='gray');
-        if (parity.hidden) return;
-        parityToggle.setAttribute('aria-pressed',String(o.nestedParity));
-        shallower.disabled=o.parityDepth<=1;
-        deeper.disabled=o.parityDepth>=32;
-        const label='Разряд '+o.parityDepth;
-        if (depthLabel.textContent!==label) {
-          depthLabel.textContent=label;
-          strideLabel.textContent='Шаг '+(2**o.parityDepth);
+      const zeroParity=tools.querySelector('.level-parity'), oneParity=zeroParity.cloneNode(true);
+      zeroParity.after(oneParity);
+      function bindParity(panel,bit,paletteKey,enabledKey,depthKey) {
+        panel.dataset.bit=bit;
+        const name=bit ? 'единиц' : 'нулей';
+        const [toggle,minus,plus]=panel.querySelectorAll('button');
+        toggle.textContent=bit+' Влож. чёт.';
+        panel.setAttribute('aria-label','Вложенная чётность '+name);
+        for (const button of [toggle,minus,plus])
+          button.setAttribute('aria-label',button.getAttribute('aria-label')+' для '+name);
+        const depthLabel=panel.querySelector('output'), strideLabel=panel.querySelector('span');
+        function setParity(enabled,depth) {
+          o[enabledKey]=enabled;
+          o[depthKey]=depth;
+          levelInks.clear();
+          saveColors();
         }
-        strideLabel.hidden=!o.nestedParity;
+        toggle.onclick=()=>setParity(!o[enabledKey],o[depthKey]);
+        minus.onclick=()=>setParity(true,o[depthKey]-1);
+        plus.onclick=()=>setParity(true,o[depthKey]+1);
+        return ()=>{
+          const depth=o[depthKey], enabled=o[enabledKey];
+          panel.hidden=levelsOnly || !['bw','gray'].includes(o[paletteKey]);
+          if (panel.hidden) return 0;
+          toggle.setAttribute('aria-pressed',String(enabled));
+          minus.disabled=depth<=1;
+          plus.disabled=depth>=32;
+          const label='Разряд '+depth;
+          if (depthLabel.textContent!==label) {
+            depthLabel.textContent=label;
+            strideLabel.textContent='Шаг '+(2**depth);
+          }
+          strideLabel.hidden=!enabled;
+          return enabled ? depth : 0;
+        };
       }
+      const syncZeroParity=bindParity(zeroParity,0,'zeroPalette','zeroNestedParity','zeroParityDepth');
+      const syncOneParity=bindParity(oneParity,1,'levelPalette','nestedParity','parityDepth');
       const ageControls=Array.from(tools.querySelectorAll('[data-fresh],[data-old]'),group=>{
         const age=group.dataset.old ? 'old' : 'fresh';
         const key=group.dataset[age], bit=group.textContent;
@@ -1141,7 +1169,8 @@
         if (isOpen() && o.mode==='levels') remember(number,countLevels([source]));
       };
       function renderTable() {
-        syncParity();
+        const depths=[syncZeroParity(),syncOneParity()];
+        const depthKey=depths.join('/');
         if (!current) return;
         const {kind,number}=current;
         const columns=five ? Math.min(5,number+1) : 1;
@@ -1201,11 +1230,11 @@
         let next=tbody.firstElementChild;
         for (const n of [...visible].sort((a,b)=>a-b)) {
           const {row,zero,color,auto,enabled}=lines.get(n)??addLevel(n);
-          const groupDepth=o.nestedParity && !parity.hidden ? o.parityDepth : 0;
-          if (row.groupDepth!==groupDepth) {
-            row.groupDepth=groupDepth;
-            if (groupDepth) row.cells[0].title='Группа '+(n%(2**groupDepth))+
-              ' · разряд '+groupDepth+' = '+((n >>> (groupDepth-1))&1);
+          if (row.groupDepth!==depthKey) {
+            row.groupDepth=depthKey;
+            const labels=depths.map((depth,bit)=>depth && (bit+' · группа '+(n%(2**depth))+
+              ' · разряд '+depth+' = '+((n >>> (depth-1))&1))).filter(Boolean);
+            if (labels.length) row.cells[0].title=labels.join('\n');
             else row.cells[0].removeAttribute('title');
           }
           if (row!==next) tbody.insertBefore(row,next);
