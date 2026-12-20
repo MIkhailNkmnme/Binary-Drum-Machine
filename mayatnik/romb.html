@@ -108,7 +108,7 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=775"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=776"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1440,24 +1440,26 @@
         100% var(--romb-play-center),50% 100%,0 var(--romb-play-center));
     }
     .romb-field-action[data-romb-field-action="play"] + .romb-field-shade {
+      opacity:1;
       mask-position:center, 50% calc(var(--romb-play-center) - var(--romb-field-action-size) / 2);
     }
-    /* Keep the hit zone and its shade steady. Only the two pause bars pulse. */
-    #romb-field-actions[data-playing] [data-romb-field-action="play"][aria-pressed="true"] + .romb-field-shade {
-      opacity:1; mask-image:none;
-    }
-    #romb-field-actions[data-playing] [data-romb-field-action="play"][aria-pressed="true"] + .romb-field-shade::after {
-      content:""; position:absolute; left:50%; top:var(--romb-play-center); transform:translate(-50%,-50%);
-      width:var(--romb-field-action-size); height:var(--romb-field-action-size);
-      mask:var(--romb-field-action-glyph) center / contain no-repeat;
-      background:#91e7ef; opacity:.72;
+    /* Pulse only the cutouts in the shade. The field supplies their colour. */
+    @property --romb-pause-cut {
+      syntax:"<number>"; inherits:false; initial-value:1;
     }
     @media (prefers-reduced-motion:no-preference) {
-      #romb-top-play[data-playing] .top-pause,
-      #romb-field-actions[data-playing] [data-romb-field-action="play"] + .romb-field-shade::after {
+      #romb-top-play[data-playing] .top-pause {
         animation:romb-pause-bars 1.2s ease-in-out infinite;
       }
+      #romb-field-actions[data-playing] [data-romb-field-action="play"][aria-pressed="true"] + .romb-field-shade {
+        --cut-color:rgb(0 0 0 / var(--romb-pause-cut,1));
+        mask-image:linear-gradient(#000,#000), var(--romb-field-action-glyph),
+          linear-gradient(var(--cut-color), var(--cut-color));
+        mask-composite:exclude, intersect, add;
+        animation:romb-pause-cutouts 1.2s ease-in-out infinite;
+      }
     }
+    @keyframes romb-pause-cutouts { 0%,100% { --romb-pause-cut:1 } 50% { --romb-pause-cut:.3 } }
     @keyframes romb-pause-bars { 50% { opacity:.18 } }
     #rhomb-pendulum:has(:is(#romb-play:enabled,[data-romb-field-action="play"][aria-disabled="false"]):active) #romb-play {
       filter:brightness(1.3);
