@@ -1411,8 +1411,11 @@
     const margin = 24, camera = [0,0];
     // Phase positions are always source cells. Only the view can be reduced.
     let pixelsPerCell = 1, overview = false, lastWidth = 0, lastHeight = 0;
-    // Native scale is the default. Only the explicit overview may shrink cells.
+    // Manual zoom and overview share the same optional 1:1 lower bound.
     let fitRequested=false;
+    function phaseMinimum() {
+      return snapshot?.phaseZoom && options.lockedAtOne?.() ? 1 : 0;
+    }
     function phaseOverview(fit=true) {
       fitRequested=fit;
       if (snapshot?.phaseZoom) {
@@ -1864,7 +1867,7 @@
       if (snapshot.phaseZoom && !fitRequested) {
         if (!recenter) return;
         pixelsPerCell=1;
-      } else pixelsPerCell = recenter ? fit : Math.min(pixelsPerCell, fit);
+      } else pixelsPerCell = Math.max(phaseMinimum(),recenter ? fit : Math.min(pixelsPerCell, fit));
       const cellsPerPx = ratio / pixelsPerCell;
       function place(axis, low, high, end) {
         const min = high - end * cellsPerPx, max = low - (axis ? pad : sidePad) * cellsPerPx;
@@ -2446,7 +2449,7 @@
       const span=Math.max(80,Math.min(viewport.clientWidth-100,viewport.clientHeight-86));
       let g=2;
       for(let n=0;n<4;n++){
-        const scale=snapshot.phaseZoom && !fitRequested ? 1/snapshot.ratio :
+        const scale=snapshot.phaseZoom && (!fitRequested || phaseMinimum()) ? 1/snapshot.ratio :
           Math.min(snapshot.cellSize/snapshot.ratio,span/(4*rootR+12*g));
         g=Math.ceil(2*Math.SQRT2/scale);
       }
@@ -2922,6 +2925,8 @@
         lastHeight = h;
       }
       if (!w || !h) return;
+      // A restored phase level may have been saved before the lock was set.
+      if (pixelsPerCell<phaseMinimum()) zoomPhases(0);
       if (snapshot.phaseZoom) options.onScale?.();
       constrainDesk?.();
       const points = shownPositions(undefined,true);
@@ -3376,7 +3381,7 @@
     function zoomPhases(direction,clientX,clientY) {
       if (!snapshot?.phaseZoom || drag || pan) return false;
       const current=pixelsPerCell;
-      const next=direction===0 ? 1
+      const next=direction===0 || (current<=1 && direction<0 && phaseMinimum()) ? 1
         : direction<0 && current<=1 ? Math.min(current,Math.max(1/256,current/2))
         : current<1 ? Math.min(1,current*2)
         : Math.max(1,Math.min(snapshot.maxPixelScale,current+direction));

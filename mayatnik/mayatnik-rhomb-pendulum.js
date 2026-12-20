@@ -1503,6 +1503,15 @@
   }
   let zoomMode = "fixed";
   let offerReducedZoom = false;
+  const zoomLocks = {phases:false, sides:null, motion:false};
+  if (separateHalfPhases) {
+    for (const id of Object.keys(zoomLocks)) {
+      try {
+        const value=localStorage.getItem(storageKey+".zoom-min-one."+id);
+        if (value!==null) zoomLocks[id]=value==="1";
+      } catch { /* Keep session defaults when storage is unavailable. */ }
+    }
+  }
   let fieldBackground = "default";
   let showOverview = !separateHalfPhases, overviewImage, overviewWords, overviewSamples;
   const libraryButton = draftTwo && mainTab ? byId("romb-library-open") : null;
@@ -6409,6 +6418,17 @@
     paintLiveInset(context, camera, x, y, scale, ratio);
   }
 
+  function zoomWorkspace() {
+    if (!separateHalfPhases || fieldStack?.active || stackPane || manualFilm?.active || frameSequenceActive()) return "";
+    if (zoomMode==="compare") return compactPhaseView() && !historyVisible() ? "phases" : "";
+    if (fieldWave?.values) return "";
+    return constructorSideView() ? "sides" : builder?.active ? "motion" : "";
+  }
+
+  function allowsReduction(id=zoomWorkspace()) {
+    return id && zoomLocks[id]!==null ? !zoomLocks[id] : zoomMode==="plain";
+  }
+
   function limitPixelScale(scale, camera) {
     if (camera === view && scale !== null) scale = Math.min(scale, maxPixelScale);
     if (camera === view && bookEnabled && frameSequenceActive()) return scale;
@@ -6416,6 +6436,8 @@
     if (camera === view && zoomMode === "locked") return 1;
     if (camera === view && separateHalfPhases) {
       if (zoomMode === "compare") return 1;
+      const workspace=zoomWorkspace();
+      if (workspace && scale!==null) return allowsReduction(workspace) ? scale : Math.max(1,scale);
       if (zoomMode === "fixed" && scale !== null) return Math.max(1, scale);
     }
     if (scale !== null && camera === view && hubScene && !hubTriangleFeed && !camera.gifCrop.enabled) return Math.max(zoomMode === "fixed" ? 1 : 1/4,scale);
@@ -6442,7 +6464,7 @@
   }
 
   function plainPhaseFactor(scale) {
-    if (!separateHalfPhases || zoomMode !== "plain" || frameSequenceActive() || !(scale > 0 && scale < 1)) return 0;
+    if (!separateHalfPhases || !(scale > 0 && scale < 1) || zoomMode==="compare" || frameSequenceActive() || !allowsReduction()) return 0;
     return clamp(Math.round(1 / scale), 2, maxFrame);
   }
 
@@ -6573,11 +6595,18 @@
 
   function syncReducedZoomButton() {
     if (!exactZoomButton) return;
-    const active = zoomMode === "plain";
-    exactZoomButton.hidden = zoomMode === "compare" || !!fieldStack?.active || !(offerReducedZoom || active);
+    const workspace=zoomWorkspace();
+    const active = allowsReduction(workspace);
+    const hidden = !workspace && (zoomMode === "compare" || !!fieldStack?.active || !(offerReducedZoom || active));
+    const controls = workspace==="phases" ? "romb-free-phases" : workspace==="sides" ? "romb-board" : "romb-field";
+    if (exactZoomButton.hidden===hidden && exactZoomButton.getAttribute("aria-controls")===controls &&
+        exactZoomButton.getAttribute("aria-pressed")===String(active) && exactZoomButton.dataset.zoomReady) return;
+    exactZoomButton.dataset.zoomReady="1";
+    exactZoomButton.hidden = hidden;
     exactZoomButton.setAttribute("aria-pressed", String(active));
-    exactZoomButton.title = active ? "Вернуть ограничение 1:1" : "Разрешить уменьшение ниже 1:1";
+    exactZoomButton.title = active ? "Заблокировать уменьшение ниже 1:1" : "Разрешить уменьшение ниже 1:1";
     exactZoomButton.setAttribute("aria-label", exactZoomButton.title);
+    exactZoomButton.setAttribute("aria-controls",controls);
   }
 
   function setFieldZoomMode(mode) {
@@ -6759,6 +6788,7 @@
   }
 
   function updateZoomReadout(scale) {
+    if (separateHalfPhases) syncReducedZoomButton();
     const factor = multiplePhaseView() ? phaseViewFactor(!!fieldWave?.values) : 0;
     if (factor && draftTwo && fieldBoard.hasAttribute("data-phase-field") && phasePreviews) {
       scale = historyVisible() ? phaseHistory.scale : compactPhaseView() ? freeHalfPhases?.phaseScale ?? 1 : phaseCellSize(factor) / factor;
@@ -15429,7 +15459,7 @@
     if (framePrefix.textContent !== prefix) framePrefix.textContent = prefix;
     if (frameScale.textContent !== zoom) frameScale.textContent = zoom;
     if (frameSuffix.textContent !== suffix) frameSuffix.textContent = suffix;
-    frameScale.classList.toggle("romb-plain-scale", zoomMode === "plain");
+    frameScale.classList.toggle("romb-plain-scale", zoomMode!=="compare" && allowsReduction());
     const period = cycle?.period;
     const end = syncFrameSlider();
     const cycleText = fieldError || (period
@@ -20755,7 +20785,7 @@
       releaseSamplePhase();
       const box = bounds();
       const fitScale = fittedPixelScale(mainView && phaseList ? fieldFitRect() : element.getBoundingClientRect(), camera, box);
-      const current = camera.scale ?? fitScale;
+      const current = (camera===view && zoomWorkspace() ? limitPixelScale(camera.scale,camera) : camera.scale) ?? fitScale;
       if (factor === 1) return;
       // Adjacent steps: … 1/3, 1/2, 1/1, 2/1, 3/1 …
       const direction = factor > 1 ? 1 : -1;
@@ -21618,7 +21648,7 @@
     button.addEventListener("click", () => {
       const factor = Number(button.dataset.rombZoom);
       // Only the rail changes the reduction setting. Wheel and pinch just zoom.
-      if (separateHalfPhases && zoomMode !== "compare" && !fieldStack?.active) {
+      if (separateHalfPhases && zoomMode !== "compare" && !fieldStack?.active && !zoomWorkspace()) {
         offerReducedZoom = factor < 1;
         if (factor > 1 && zoomMode === "plain") {
           const reduced = selectedFieldScale(projectedBounds()) < 1;
@@ -21922,6 +21952,17 @@
     redraw();
   }
   exactZoomButton?.addEventListener("click", () => {
+    const workspace=zoomWorkspace();
+    if (workspace) {
+      const lock=allowsReduction(workspace);
+      if (lock && workspace!=="phases" && selectedFieldScale(projectedBounds())<1) zoomTo(1);
+      zoomLocks[workspace]=lock;
+      try { localStorage.setItem(storageKey+".zoom-min-one."+workspace,lock ? "1" : "0"); } catch {}
+      if (lock && workspace==="phases" && freeHalfPhases?.phaseScale<1) freeHalfPhases.zoomPhases(0);
+      syncReducedZoomButton();
+      redraw();
+      return;
+    }
     if (!separateHalfPhases || zoomMode === "compare" || fieldStack?.active) return restoreExactScale();
     const scale = selectedFieldScale(projectedBounds());
     const enable = zoomMode !== "fixed";
@@ -22264,7 +22305,8 @@
       byId("romb-phase-preview-controls").hidden = true;
     }
     freeHalfPhases = window.MayatnikRhombFreePhases?.mount(freePhasePanel, () => { save(); redraw(); },
-      {menu:phaseMenu, multiple:true, onScale:()=>updateZoomReadout(1), layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
+      {menu:phaseMenu, multiple:true, onScale:()=>updateZoomReadout(1), lockedAtOne:()=>zoomLocks.phases,
+        layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
         pause() { if (playing || pending) {stop();redraw();} },
         setBlend:separateHalfPhases && (mode=>{
           freePhaseBlend=freePhaseBlendSelect.value=mode;
