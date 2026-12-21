@@ -87,7 +87,9 @@
       text-transform:uppercase !important;
     }
     /* The lifted text already has the case used for its measured width. */
-    #romb-serp-preview > span { text-transform:none !important; }
+    #romb-serp-preview > span, #rhomb-pendulum .romb-draft-reload > .romb-draft-caption {
+      text-transform:none !important;
+    }
     :is(input,textarea,[contenteditable],.hubPresetName) { text-transform:none !important; }
   }
   html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) [data-serp-face] {
@@ -336,7 +338,7 @@
   }
 
   #romb-field-stage:not([data-live-3d]) > #romb-field-actions[data-construction]:not([hidden]) {
-    &::before, &::after {
+    &[data-name-above]::before, &[data-name-below]::after {
       content:attr(data-construction);
       z-index:3; position:fixed; left:var(--construction-x);
       width:max-content; max-width:100vw; overflow:hidden; white-space:nowrap;
@@ -346,8 +348,8 @@
       font:400 16px/15px "Zerk Serp Mini",monospace;
       text-align:center; text-transform:none;
     }
-    &::before { top:calc(var(--construction-top) - 2px); translate:-50% -100%; }
-    &::after { top:calc(var(--construction-bottom) + 2px); translate:-50% 0; }
+    &[data-name-above]::before { top:calc(var(--construction-top) - 2px); translate:-50% -100%; }
+    &[data-name-below]::after { top:calc(var(--construction-bottom) + 2px); translate:-50% 0; }
   }
   /* Native-resolution square construction, below the controls and transport. */
   #rhomb-pendulum #romb-serp-squares {
@@ -905,6 +907,10 @@
   #rhomb-pendulum .romb-draft-caption, #rhomb-pendulum .romb-draft-caption small {
     font:400 16px/16px "Zerk Serp",monospace;
     font-kerning:none; font-synthesis:none; letter-spacing:0;
+  }
+  #rhomb-pendulum .romb-draft-name .romb-draft-caption small {
+    --romb-font:"Zerk Serp Mini",monospace;
+    font-family:var(--romb-font) !important;
   }
   #rhomb-pendulum #romb-board[data-phase-field] .romb-draft-caption {
     flex-direction:row; gap:4px; align-items:baseline; width:auto;

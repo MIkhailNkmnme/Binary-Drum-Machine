@@ -21499,26 +21499,47 @@
 
   // Use the projected field edges, never the viewport or the transport.
   // The labels leave the screen with the drawing and cannot intercept a drag.
-  function positionConstructionNames(box) {
+  let constructionMeasure, measuredName, nameWidth;
+  function positionConstructionNames(box, left, right, upperEnd, playTop) {
     if (!draftTwo || !mainTab || hubFour || hubScene || scenePlayer) return;
     if (!box) {
       fieldActions.removeAttribute("data-construction");
       return;
     }
     const name = constructionName();
+    if (name !== measuredName) {
+      constructionMeasure ??= document.createElement("canvas").getContext("2d");
+      constructionMeasure.font = '400 16px "Zerk Serp Mini",monospace';
+      nameWidth = constructionMeasure.measureText(name).width + 8; // 4px padding on either side
+      measuredName = document.fonts.check(constructionMeasure.font, name) ? name : null;
+    }
+    const center = (box.left + box.right) / 2;
+    const fits = box.right - box.left >= nameWidth && center - nameWidth / 2 >= left && center + nameWidth / 2 <= right;
+    // The horizontal dimension reserves 11px on either side of its line.
+    const across = fitMeasures?.children[2];
+    if (across && !fitMeasures.hasAttribute("hidden") && !across.hasAttribute("hidden")) {
+      upperEnd = Math.max(upperEnd, Number(across.getAttribute("y")) + 11);
+    }
+    const above = fits && box.top - upperEnd >= 17;
+    const below = fits && playTop - box.bottom >= 17;
+    fieldActions.toggleAttribute("data-name-above", above);
+    fieldActions.toggleAttribute("data-name-below", below);
+    if (!above && !below) {
+      fieldActions.removeAttribute("data-construction");
+      return;
+    }
     if (fieldActions.dataset.construction !== name) fieldActions.dataset.construction = name;
     const style = fieldActions.style;
     const put = (key, value) => {
       const px = value + "px";
       if (style.getPropertyValue(key) !== px) style.setProperty(key, px);
     };
-    put("--construction-x", (box.left + box.right) / 2);
+    put("--construction-x", center);
     put("--construction-top", box.top);
     put("--construction-bottom", box.bottom);
   }
 
   function positionFieldActions(rect, field, dimensions, sideWorkspace = false, projection = null) {
-    positionConstructionNames(sideWorkspace ? null : field);
     const dock = field && play.getBoundingClientRect();
     const physical = !sideWorkspace && fieldTurn?.active ? fieldTurn.physicalRect() : rect;
     const left = Math.max(0, physical.left), right = Math.min(document.documentElement.clientWidth, physical.right);
@@ -21562,6 +21583,7 @@
     const upperEnd=upperStart+upperWidth;
     const upperCenter=upperStart+upperWidth/2;
     positionFitMeasures(field, dimensions, {left,right,top:upperStart,bottom:lowerEnd}, upperEnd, projection);
+    positionConstructionNames(sideWorkspace ? null : field, left, right, upperEnd, playTop);
     const zones = {
       back:[left, top, axis, sideEnd],
       forward:[axis, top, right, sideEnd],
