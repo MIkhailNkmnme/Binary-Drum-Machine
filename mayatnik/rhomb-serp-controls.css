@@ -444,8 +444,8 @@
     #romb-assembly-center-options,.romb-motion-options) { gap:var(--serp-gap); }
   #rhomb-pendulum .romb-foldable.romb-control-group { padding-bottom:var(--serp-gap); }
   #rhomb-pendulum .romb-group-panel { padding-block:var(--serp-gap) 0; }
-  /* Paint the rail on the scrolling content. Only its backing follows
-     the 45-degree tips, leaving the controls and popovers unclipped. */
+  /* Inset the rail to the shoulders of the buttons, leaving the controls
+     and their hit areas full width. Popup lists keep their own contour. */
   #rhomb-pendulum .romb-foldable > .romb-group-panel::before { content:none; }
   #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content { position:relative; }
   #rhomb-pendulum :is(.romb-foldable > .romb-group-panel > .romb-group-content, .romb-route-options[data-hover-list]) {
@@ -467,9 +467,9 @@
     background:var(--rail-sides); background-attachment:local;
   }
   #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content::before {
-    content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
-    background:var(--rail-sides);
-    bottom:calc(var(--rail-foot) + var(--serp-gap));
+    content:""; position:absolute; z-index:-1; pointer-events:none;
+    inset:0 var(--rail-inset) calc(var(--rail-foot) + var(--serp-gap));
+    background:var(--rail-fill);
   }
   /* Stop the coloured foot exactly at the last row's sloping corners. */
   #rhomb-pendulum .romb-group-content::after {

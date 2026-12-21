@@ -48,7 +48,8 @@
   const hubPlayer = hubScene && !hubTriangleFeed;
   const fieldActions = draftTwo || hubPlayer ? byId("romb-field-actions") : null;
   const fieldActionButtons = fieldActions?.querySelectorAll("button") ?? [];
-  const arrowDefaults = {thickness:14, gap:70, surface:80, rest:92, hover:55, press:35, outline:45,
+  // The standalone player's action zones share the board background.
+  const arrowDefaults = {thickness:14, gap:70, surface:draftTwo && !hubScene ? 100 : 80, rest:92, hover:55, press:35, outline:45,
     background:"auto", marks:"auto"};
   let arrowLook = arrowDefaults;
   function applyArrowLook(values) {
