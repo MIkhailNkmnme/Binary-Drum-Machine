@@ -110,9 +110,10 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-serp-squares.js?v=839"></script>
+  <script defer src="rhomb-four-triangles.js?v=871"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=870"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=871"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -5174,6 +5175,17 @@
           title="Конструктор · задать ромбы, оси и ход прямо на поле"><span class="gz-ic" aria-hidden="true">◇</span><span class="gz-nm">Конструктор</span></button>
         <button type="button" class="gz-hx" id="romb-vertex-ordinary" data-romb-vertex-route="ordinary" aria-pressed="true"
           title="Обычный ход маятника" aria-label="Обычный ход"><span class="gz-nm">Обычн.</span></button>
+        <button type="button" class="gz-hx" id="romb-four-tips" data-romb-vertex-route="fourTips" hidden aria-pressed="false"
+          aria-label="Четыре треугольника от центра квадрата"><span class="gz-nm">4 треугольника</span></button>
+        <button type="button" class="gz-hx" data-four-path="in" hidden><span class="gz-nm">к центру</span></button>
+        <button type="button" class="gz-hx" data-four-path="out" hidden><span class="gz-nm">от центра</span></button>
+        <button type="button" class="gz-hx" data-four-path="sides" hidden><span class="gz-nm">по сторонам</span></button>
+        <button type="button" class="gz-hx" data-four-pace="together" hidden><span class="gz-nm">вместе</span></button>
+        <button type="button" class="gz-hx" data-four-pace="turns" hidden><span class="gz-nm">по очереди</span></button>
+        <div class="gz-hx gz-pair gz-split romb-step-pair" id="romb-four-spin" role="group" aria-label="Порядок хода треугольников" hidden>
+          <button type="button" class="gz-half gz-h0" data-four-spin="cw" aria-label="По часовой стрелке"><span class="gz-nm">по час.</span></button>
+          <button type="button" class="gz-half gz-h1" data-four-spin="ccw" aria-label="Против часовой стрелки"><span class="gz-nm">против</span></button>
+        </div>
         <button type="button" class="gz-hx" id="romb-row-inward" data-romb-row-vertices data-romb-vertex-route="rowInward" aria-pressed="false"
           title="Построчно навстречу · по единице с краёв к центру. После встречи снова с краёв" aria-label="Построчный ход вершин навстречу"><span class="gz-ic" aria-hidden="true">→←</span><span class="gz-nm">Навстречу</span></button>
         <button type="button" class="gz-hx" id="romb-row-outward" data-romb-row-vertices data-romb-vertex-route="rowOutward" aria-pressed="false"
