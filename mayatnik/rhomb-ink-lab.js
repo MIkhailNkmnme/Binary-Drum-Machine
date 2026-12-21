@@ -170,7 +170,7 @@
     const followDepth=[0,1].map(bit=>saved?.followDepth?.[bit]===true);
     const followMinus=[0,1].map(bit=>{
       const offset=saved?.followMinus?.[bit];
-      return Number.isInteger(offset) && offset>=0 && offset<=31 ? offset : 0;
+      return Number.isInteger(offset) && offset>=0 && offset<=31 ? offset : 1;
     });
     const only=saved?.parityOnly;
     const parityOnly=Number.isInteger(only?.depth) && only.depth>=1 && only.depth<=32 && [0,1].includes(only.side)
@@ -782,7 +782,7 @@
             </div>
             <div class="level-follow">
               <button type="button" data-user-label aria-pressed="false">Следить</button>
-              <label>−<input type="number" min="0" max="31" step="1" value="0" inputmode="numeric"></label>
+              <label>−<input type="number" min="0" max="31" step="1" value="1" inputmode="numeric"></label>
             </div>
             <span title="Разность номеров соседних уровней одной группы"></span>
           </div>
@@ -1291,7 +1291,8 @@
         panel.setAttribute('aria-label','Вложенная чётность '+name);
         for (const button of [toggle,minus,plus])
           button.setAttribute('aria-label',button.getAttribute('aria-label')+' для '+name);
-        const depthLabel=panel.querySelector('output'), strideLabel=panel.querySelector('span');
+        let depthLabel=panel.querySelector('output');
+        const strideLabel=panel.querySelector('span');
         follow.title='Следить за последним разрядом для '+name+' с заданным отступом. Повторное нажатие фиксирует текущий разряд.';
         follow.setAttribute('aria-label','Следить за разрядом для '+name);
         offset.title='Максимальный разряд минус N для '+name+'. От 0 до 31, минимум — первый разряд.';
@@ -1369,6 +1370,83 @@
         }
         minus.onclick=()=>stepDepth(-1);
         plus.onclick=()=>stepDepth(1);
+
+        // Keep the two branches the same height, regardless of their depth limits.
+        const hasList=levelGroups && 'showPopover' in HTMLElement.prototype &&
+          document.documentElement.matches('html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)');
+        let syncChoices;
+        if (hasList) {
+          toggle.textContent='Влож. чётность';
+          const trigger=el('button',{type:'button',className:'level-depth-trigger'});
+          trigger.dataset.userLabel='';
+          const steps=depthLabel.parentElement;
+          steps.before(trigger);
+          steps.className='level-steps';
+          depthLabel.replaceWith(strideLabel);
+          depthLabel=trigger;
+          const list=el('aside',{id:'romb-depth-choices-'+bit,className:'level-depth-list',popover:'auto'});
+          list.setAttribute('role','group');
+          list.setAttribute('aria-label','Разряды для '+name);
+          trigger.popoverTargetElement=list;
+          trigger.popoverTargetAction='show';
+          trigger.setAttribute('aria-controls',list.id);
+          trigger.after(list);
+
+          function placeChoices() {
+            if (!list.matches(':popover-open')) return;
+            if (!trigger.getClientRects().length) {list.hidePopover();return;}
+            const box=trigger.getBoundingClientRect();
+            const w=list.offsetWidth,h=list.offsetHeight;
+            const left=box.left-w,right=box.right;
+            const x=(bit && right+w<=innerWidth) || left<0 ? right : left;
+            list.style.left=Math.max(0,Math.min(x,innerWidth-w))+'px';
+            list.style.top=Math.max(0,Math.min(box.top,innerHeight-h))+'px';
+          }
+          syncChoices=()=>{
+            while (list.childElementCount>limit) list.lastElementChild.remove();
+            while (list.childElementCount<limit) {
+              const n=list.childElementCount+1;
+              const item=el('button',{type:'button',textContent:n+' · шаг '+(2**n)});
+              item.dataset.userLabel='';
+              item.onclick=()=>{
+                list.hidePopover();
+                stepDepth(n-depth);
+                trigger.focus({preventScroll:true});
+              };
+              list.append(item);
+            }
+            for (const item of list.children)
+              item.setAttribute('aria-pressed',String(item===list.children[depth-1]));
+            placeChoices();
+          };
+          let timer;
+          trigger.onpointerenter=e=>{
+            if (e.pointerType==='mouse' && !document.querySelector('#romb-loupe[aria-pressed=true]'))
+              list.showPopover({source:trigger});
+          };
+          for (const node of [trigger,list]) {
+            node.addEventListener('pointerenter',()=>clearTimeout(timer));
+            node.addEventListener('pointerleave',e=>{
+              if (e.pointerType==='mouse') timer=setTimeout(()=>list.hidePopover(),180);
+            });
+          }
+          list.ontoggle=()=>{
+            if (!list.matches(':popover-open')) return;
+            placeChoices();
+            const active=list.children[depth-1];
+            if (active) list.scrollTop=active.offsetTop-(list.clientHeight-active.offsetHeight)/2;
+          };
+          panel.addEventListener('keydown',e=>{
+            if (e.key==='Escape' && list.matches(':popover-open')) {
+              e.stopPropagation();
+              list.hidePopover();
+              trigger.focus({preventScroll:true});
+            }
+          });
+          section.addEventListener('scroll',()=>list.hidePopover());
+          new ResizeObserver(placeChoices).observe(trigger);
+          window.addEventListener('resize',placeChoices);
+        }
         return ()=>{
           const enabled=o[enabledKey];
           panel.hidden=levelsOnly || !hasDepth(o[paletteKey]);
@@ -1391,12 +1469,16 @@
           plus.disabled=depth>=limit;
           depthLabel.title='Максимальный разряд для '+name+' сейчас — '+limit;
           plus.title=plus.disabled ? depthLabel.title : 'Увеличить разряд до '+(depth+1)+' из '+limit;
-          const label='Разряд\n'+depth+' из '+limit;
+          const label=(hasList ? 'Разряд ' : 'Разряд\n')+depth+' из '+limit;
           if (depthLabel.textContent!==label) {
             depthLabel.textContent=label;
-            strideLabel.textContent='Шаг '+(2**depth);
+            strideLabel.textContent=hasList && depth>13 ? '2^'+depth : 'Шаг '+(2**depth);
+            if (hasList) {
+              depthLabel.setAttribute('aria-label',label+' для '+name+'. Выбрать разряд');
+              syncChoices();
+            }
           }
-          strideLabel.hidden=!enabled;
+          strideLabel.hidden=!enabled && !hasList;
           return enabled ? depth : 0;
         };
       }

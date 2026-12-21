@@ -809,7 +809,7 @@
   }
   :scope #romb-level-groups .level-branch { width:var(--serp-width); gap:var(--serp-gap); }
   :scope #romb-level-groups section {
-    --row:var(--serp-height); --stride:var(--serp-height); --gap:var(--serp-gap);
+    --row:var(--serp-height); --stride:var(--serp-height); --gap:3px;
     grid-template-columns:var(--serp-width); padding-inline:0;
   }
   :scope #romb-level-groups :is(.level-zero-picker,.level-brightness) { min-height:var(--row); }
@@ -829,6 +829,28 @@
     width:var(--serp-half); --tip:var(--gz-n,7.5px); padding:0;
   }
   :scope #romb-level-groups .level-follow label { width:var(--serp-half); justify-content:center; gap:3px; }
+  :scope #rhomb-pendulum #romb-level-groups .level-parity {
+    .level-depth-trigger { padding-inline:8px 14px; }
+    .level-depth-trigger::before {
+      content:"▾"; padding-right:7px; text-align:right; color:var(--edge);
+      background:var(--romb-button-fill); font:12px/calc(var(--row) - 2px) monospace;
+    }
+    .level-depth-list {
+      position:fixed; inset:auto; margin:0; padding:3px;
+      border:1px solid var(--edge); background:#08121c; color:var(--edge);
+      max-height:60dvh; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+      pointer-events:auto;
+    }
+    .level-depth-list:popover-open { display:grid; gap:3px; }
+    .level-depth-list button { width:var(--serp-width); --tip:var(--gz-n,7.5px); }
+    .level-depth-list button[aria-pressed=true] { color:var(--edge); }
+    .level-steps span {
+      width:var(--serp-half); text-align:center; text-transform:lowercase;
+      font:400 16px/var(--stride) "Zerk Serp Micro","Zerk Teletype",monospace;
+    }
+    .level-follow button { width:76px; }
+    .level-follow label { width:50px; }
+  }
   :scope #romb-level-groups .level-parity output { width:var(--serp-half); line-height:7px; }
   :scope #romb-level-groups .level-parity div button { font-size:13px; }
   :scope #romb-level-groups .level-parity div:not(.level-follow) button,

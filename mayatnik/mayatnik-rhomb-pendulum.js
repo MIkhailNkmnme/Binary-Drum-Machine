@@ -6014,7 +6014,32 @@
     const half = Math.floor(columns / 2);
     if (openFieldWidth) return {start: -half, end: half + 1, origin: half};
     if (fractalActive()) return {start: 0, end: columns, origin: 0};
+    if ((options.joinLeft || options.joinRight) && field && columns === field.W &&
+        !isHorizontal() && !trimColumns && columnParity === "all" && canCropMotion()) {
+      // Repeat the visible span. W remains the row stride of the original buffer.
+      const band = stationaryColumns();
+      const side = Math.floor(band.width / 2);
+      return {start:band.left - (options.joinLeft ? side : 0),
+        end:band.right + (options.joinRight ? side : 0), origin:0, band};
+    }
     return {start: options.joinLeft ? -half : 0, end: columns + (options.joinRight ? half : 0), origin: 0};
+  }
+
+  function stationaryColumns() {
+    const center = horizontalCenter(), radius = depth - 1 + vertexSideReach();
+    const left = Math.max(0, center - radius), right = Math.min(field.W, center + radius + 1);
+    const width = right - left;
+    return {left, right, width, source:x => x < left ? x + width : x >= right ? x - width : x};
+  }
+
+  // Overlay geometry and dimension rulers must use the same seams as the bits.
+  function* fieldBands({start, end, origin, band}) {
+    const {left:first, right:last, width} = band ?? {left:0, right:field.W, width:field.W};
+    for (const offset of [-width, 0, width]) {
+      const shift = offset - origin;
+      const left = Math.max(start, first + shift), right = Math.min(end, last + shift);
+      if (right > left) yield {offset, shift, left, right};
+    }
   }
 
   function fieldRowOrigin(rows = field.H) {
@@ -6140,16 +6165,18 @@
 
   // The allocated vertex field reserves both axes even if only one runs.
   // Restrict the live view, keeping the original bit indices and saved buffers.
+  function canCropMotion() {
+    return fixedMotionField() && usesVertexRoute() && !view.gifCrop.enabled &&
+      !fieldWave?.values && !frameSequenceActive() && !rhombCopiesActive() && paintScene.packed?.source !== field &&
+      !field.phaseRaster && !manualFilm?.active && !hasSeedRow() && !options.salutSeed;
+  }
+
   function motionFieldBounds() {
-    if (!fixedMotionField() || !usesVertexRoute() || view.gifCrop.enabled ||
-        fieldWave?.values || frameSequenceActive() || rhombCopiesActive() || paintScene.packed?.source === field ||
-        field.phaseRaster || manualFilm?.active || hasSeedRow() || options.salutSeed) return fullFieldBounds();
+    if (!canCropMotion()) return fullFieldBounds();
     const {start, end} = trimmedRange();
     let left = start, right = end, top = 0, bottom = field.H;
     if (!isHorizontal() && !options.joinLeft && !options.joinRight && !trimColumns && columnParity === "all") {
-      const center = horizontalCenter(), radius = depth - 1 + vertexSideReach();
-      left = Math.max(start, center - radius);
-      right = Math.min(end, center + radius + 1);
+      ({left, right} = stationaryColumns());
     }
     if (!isVertical()) {
       top = stationaryTop();
@@ -7031,7 +7058,7 @@
       val[i + W + 1] >= 0 && val[i + W + 1] === val[j + W + 1];
   }
 
-  function repeatTone(row, col) {
+  function repeatTone(row, col, band) {
     for (let i = 0; i < renderRhombs.length; i++) {
       const first = renderRhombs[i];
       for (let j = i + 1; j < renderRhombs.length; j++) {
@@ -7042,9 +7069,10 @@
       }
     }
     if (openFieldWidth) return 0;
-    const half = Math.floor(field.W / 2);
-    if (options.joinLeft && col >= field.W - half) return 4;
-    if (options.joinRight && col < half) return 6;
+    if (!options.joinLeft && !options.joinRight) return 0;
+    const half = Math.floor((band?.width ?? field.W) / 2);
+    if (options.joinLeft && col >= (band?.right ?? field.W) - half) return 4;
+    if (options.joinRight && col < (band?.left ?? 0) + half) return 6;
     return 0;
   }
 
@@ -7053,7 +7081,7 @@
     if (layers.axis?.has(displayIndex)) return axisPattern;
     const {areaMarked, transitionColor} = window.MayatnikRhombPatternColors;
     // Area fills use the cell's bit. Both cells of a transition pair use the same palette slot.
-    if (layers.area && areaMarked(layers.area, displayIndex, displayColumn, displayWidth, sourceWidth)) return 2;
+    if (layers.area && areaMarked(layers.area, displayIndex, displayColumn, displayWidth, layers.period ?? sourceWidth)) return 2;
     const transition = layers.transitions ? transitionColor(layers.transitions, sourceIndex) - 1 : -1;
     return transition >= 0 ? transition : layers.adjacent?.has(displayIndex) ? adjacentPattern : -1;
   }
@@ -7066,10 +7094,10 @@
   }
 
   function createPatternPainter(source = field) {
-    const {start, end, origin} = fieldColumns(source.W);
+    const {start, end, origin, band} = fieldColumns(source.W);
     return window.MayatnikRhombPatternColors.create(
       source.W, source.H, start + origin, end + origin,
-      {centerSideColumns: options.patternSideColumns}
+      {centerSideColumns: options.patternSideColumns, band}
     );
   }
 
@@ -7253,7 +7281,8 @@
     return bit + (options.markRepeats ? repeatTone(row, col) : 0);
   }
 
-  function sourceColumn(displayed, width) {
+  function sourceColumn(displayed, width, band) {
+    if (band) return band.source(displayed);
     return displayed < 0 ? displayed + width : displayed >= width ? displayed - width : displayed;
   }
 
@@ -7390,7 +7419,7 @@
 
   function paintEmptyFill(output, priority, index, row, displayed, layers, palette = colorWords, line = row, column = displayed) {
     if (layers?.levelInk && !renderingPhaseSource) {
-      const col = sourceColumn(displayed + layers.origin, field.W);
+      const col = sourceColumn(displayed + layers.origin, field.W, layers.band);
       const ink = layers.levelInk(row*field.W+col);
       if (ink) {
         putPaintPixel(output, priority, index, screenInk(ink,true), 0);
@@ -7449,7 +7478,7 @@
     putPaintPixel(output, priority, index, sequenceInks[sequenceSearch.selected(cell, field) ? 2 : 0], 0);
   }
 
-  function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk, levelInk, holeFocusMask, searchSelection}, live = true) {
+  function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk, levelInk, holeFocusMask, searchSelection, band}, live = true) {
     // Visibility and coloring do not change the operands sampled by XR2/XNR2.
     if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
     if (inkLab?.hidesBit(bit) || (live && inkLab?.hides(field,row*field.W+col))) {
@@ -7490,7 +7519,7 @@
       putPaintPixel(output, priority, index, screenInk(hole, true), holePaintRank);
       return;
     }
-    const repeat = live && options.markRepeats ? repeatTone(row, col) : 0;
+    const repeat = live && options.markRepeats ? repeatTone(row, col, band) : 0;
     if (repeat) {
       putPaintPixel(output, priority, index, screenInk(colorWords[bit + repeat], true), 1);
       return;
@@ -7526,15 +7555,15 @@
     const holeInk = regionHoleInk();
     const areaInk = largeAreaInk();
     if (options.adjacentFill) {
-      const {start, end, origin} = fieldColumns();
+      const {start, end, origin, band} = fieldColumns();
       const displayWidth = end - start;
       if (!patternPainter || patternPainterWidth !== field.W) {
         patternPainter = createPatternPainter(); patternPainterWidth = field.W;
       }
       const firstRow = options.patternExcludeTop ? Math.min(field.H, firstPaintedRow + patternSkipRows) : 0;
       const adjacent = patternPainter.unpaintedNeighbours(field.val, patternArea.value, firstRow, (c, row, bit) => {
-        const displayed = start + c, column = sourceColumn(displayed + origin, field.W);
-        if (holeInk?.(row, displayed, bit) || showDiagonalFill || (options.markRepeats && repeatTone(row, column))) return true;
+        const displayed = start + c, column = sourceColumn(displayed + origin, field.W, band);
+        if (holeInk?.(row, displayed, bit) || showDiagonalFill || (options.markRepeats && repeatTone(row, column, band))) return true;
         const color = patternColor(marks, row * displayWidth + c, c, row * field.W + column, displayWidth, field.W);
         return color >= 2 || !!fillInk?.(row, displayed, bit) ||
           (!fillOnly && (color >= 0 || !!areaInk?.(row, displayed)));
@@ -7544,10 +7573,12 @@
     let emptyLayers = includeEmptyLayers ? emptyFillLayers(selection) : null;
     if (levelInk && includeEmptyLayers) {
       emptyLayers ??= [];
-      emptyLayers.origin = fieldColumns().origin;
+      const {origin, band} = fieldColumns();
+      emptyLayers.origin = origin;
+      emptyLayers.band = band;
       emptyLayers.levelInk = levelInk;
     }
-    return {marks, holeInk, fillInk, fillOnly, areaInk, levelInk, emptyLayers};
+    return {marks, holeInk, fillInk, fillOnly, areaInk, levelInk, emptyLayers, band:options.markRepeats && fieldColumns().band};
   }
 
   // Display row 1 starts at the field origin, regardless of padding or camera position.
@@ -7698,10 +7729,10 @@
     const projectGaps = filtered || (fill && (projection || needsSelection));
     if (!projection?.unfold && !projectGaps && !(frame && needsSelection) && !trimColumns && columnParity === "all") return null;
     const unfold = projection?.unfold;
-    const {start, end, origin, trim, columns} = trimmedRange(field.W, !!unfold);
+    const {start, end, origin, band, trim, columns} = trimmedRange(field.W, !!unfold);
     const before = needsPreviousRows() ? previousRowSource(recordedFrameDifference(),unfold) : null;
     const rowSource = rowFill === "previous" && pinnedRows ? previousRowSource(pinnedRows,unfold) : before;
-    return {unfold, before, rowSource, rows:projection?.rows, origin, fill:rowFill, start, end, trim, columns,
+    return {unfold, before, rowSource, rows:projection?.rows, origin, band, fill:rowFill, start, end, trim, columns,
       height:projection?.rows?.length ?? unfold?.sourceHeight ?? field.H,
       parity:renderedRowParity(unfold ? 0 : fieldRowOrigin()), rowZero:projection ? 0 : fieldRowOrigin(),
       board:boardVisibility === "all" ? -1 : Number(boardVisibility === "odd")};
@@ -7743,7 +7774,7 @@
       : projected >= s.trim.right ? projected + s.trim.count : projected;
     const old = source !== current;
     const dx = old ? source.dx : 0, dy = old ? source.dy : 0;
-    let col = sourceColumn(displayed, current.W) - dx, invert = false;
+    let col = sourceColumn(displayed, current.W, s.band) - dx, invert = false;
     if (s.unfold) {
       const layout = old ? source.unfold : s.unfold;
       const x = displayed - dx;
@@ -8104,7 +8135,7 @@
     const {marks, emptyLayers, difference} = paint;
     const emptyMatches = !renderingPhaseSource && activeWaveBlock ? sequenceSearch?.emptyMarks(field, paintFrame()) : null;
     const {W, H, val} = field;
-    const {start, end, origin} = fieldColumns();
+    const {start, end, origin, band} = fieldColumns();
     const displayWidth = end - start;
     const left = Math.max(0, Math.floor(x + bounds.left * scale));
     const right = Math.min(w, Math.ceil(x + bounds.right * scale));
@@ -8128,7 +8159,7 @@
           row = sampleVisibleRow(row, 0, H, scale, parity);
           if (row < 0) continue;
         }
-        const col = sourceColumn(displayed + origin, W);
+        const col = sourceColumn(displayed + origin, W, band);
         const sourceIndex = row * W + col;
         const bit = val[sourceIndex];
         if (hiddenCheckerBits && hidesCheckerCell(row, col, bit)) continue;
@@ -9628,13 +9659,15 @@
     }
     if(!options.patternColors) return {area:null,axis:null,transitions:null};
     const axis = patternThirdMode ? painter.axisContactsAfterGaps(source.val, firstRow, mode) : null;
-    if (!options.patternTransitions) return {area, axis, transitions: null};
+    const period = painter.period;
+    if (!options.patternTransitions) return {area, axis, period, transitions: null};
     let repeatMarked;
     if (live && options.markRepeats) {
       if (!source.phaseRaster) renderRhombs = sourceRhombs();
-      repeatMarked = (row, column) => repeatTone(row, column) !== 0;
+      const {band} = fieldColumns();
+      repeatMarked = (row, column) => repeatTone(row, column, band) !== 0;
     }
-    return {area, axis, transitions: painter.symmetricTransitions(source.val, mode, firstRow, repeatMarked, transitionLevels)};
+    return {area, axis, period, transitions: painter.symmetricTransitions(source.val, mode, firstRow, repeatMarked, transitionLevels)};
   }
 
   function fitOverview(bounds, maxWidth, maxHeight) {
@@ -13255,13 +13288,11 @@
     const meeting = scope === "meeting", shapes = vertexFieldShapes(meeting);
     const outlines = meeting ? meetingPointWedges(shapes).map(wedge => wedge.points)
       : shapes.map(shape => vertexCellOutline(shape.points));
-    const {W, H} = field;
-    const {start, end, origin} = fieldColumns();
+    const {H} = field;
+    const range = fieldColumns();
     const rowOrigin = fieldRowOrigin();
     const projected = [];
-    for (const offset of [-W, 0, W]) {
-      const left = Math.max(start, offset - origin), right = Math.min(end, offset - origin + W);
-      if (right <= left) continue;
+    for (const {offset, left, right} of fieldBands(range)) {
       for (const points of outlines) {
         let polygon = points.map(([col, row]) => [col + offset, row]);
         polygon = clipCenterPolygon(polygon, 1, 0, -left);
@@ -13644,7 +13675,7 @@
     const g = target.getContext("2d"), {x,y,scale,width,height,pixelRatio} = vertexFlashView;
     g.setTransform(1,0,0,1,0,0);
     g.clearRect(0,0,width,height);
-    const {start,end,origin} = fieldColumns(), rowOrigin = fieldRowOrigin();
+    const range = fieldColumns(), rowOrigin = fieldRowOrigin();
     const inverted = vertexFlashPause?.inverted ?? (strobeActive() && strobePaint && strobe.inverted);
     const colors = [[255,211,91], [91,211,255]].map(color =>
       "rgb(" + color.map(value => inverted ? 255 - value : value).join(",") + ")");
@@ -13658,9 +13689,7 @@
         return;
       }
       if (options.square) context.rotate(-Math.PI / 4);
-      for (const offset of [-field.W,0,field.W]) {
-        const left = Math.max(start, offset-origin), right = Math.min(end, offset-origin+field.W);
-        if (right <= left) continue;
+      for (const {offset, left, right} of fieldBands(range)) {
         context.save();
         context.beginPath();
         context.rect(left,-rowOrigin,right-left,field.H);
@@ -13891,7 +13920,7 @@
   }
 
   function visibleFieldCells({x, y, bounds, unfold}, scale, {width, height} = pixels) {
-    const {start, end, origin} = fieldColumns();
+    const {start, end, origin, band} = fieldColumns();
     const square = !unfold && options.square, diagonal = Math.SQRT1_2;
     const left = Math.max(bounds.left, -x / scale);
     const right = Math.min(bounds.right, (width - x) / scale);
@@ -13902,7 +13931,7 @@
     const lastRow = Math.min(bounds.rowMap?.length ?? unfold?.sourceHeight ?? field.H, Math.ceil(square ? (right + bottom) * diagonal : bottom));
     const firstColumn = Math.max(unfold ? -origin : start, Math.floor(square ? (left - bottom) * diagonal : left));
     const lastColumn = Math.min(unfold ? field.W - origin : end, Math.ceil(square ? (right - top) * diagonal : right));
-    return {start, end, origin, firstRow, lastRow, firstColumn, lastColumn};
+    return {start, end, origin, band, firstRow, lastRow, firstColumn, lastColumn};
   }
 
   function cellEdgeShadeByBit(bit) {
@@ -13921,7 +13950,7 @@
     const scratch = (field.phaseRaster ? phasePaintTools.contours : contourScratch)[Number(diagonal)];
     const baseShade = diagonal ? diagonalShadeByBit : cellEdgeShadeByBit;
     const fallbackShade = (_row, _col, bit) => baseShade(bit);
-    const {start, end, origin} = fieldColumns();
+    const {start, end, origin, band} = fieldColumns();
     let left = start, right = end;
     let top = Math.max(0, firstPaintedRow), bottom = Math.min(field.H, endPaintedRow);
     if ((right - left) * (bottom - top) > contourCellBudget) {
@@ -13954,7 +13983,7 @@
     const {parents, shades, links} = scratch;
     shades.fill(0, 0, count);
     const {W, val} = field;
-    const bitAt = (row, col) => val[row * W + sourceColumn(col + origin, W)];
+    const bitAt = (row, col) => val[row * W + sourceColumn(col + origin, W, band)];
 
     function find(index) {
       const parent = parents[index];
@@ -14103,7 +14132,7 @@
     const screenSample = plainScreenSample(scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     const priority = paintPriorities.get(output);
     const {W, H, val} = field;
-    const {start, end, origin} = fieldColumns();
+    const {start, end, origin, band} = fieldColumns();
     const square = options.square;
     const cornerInset = Math.min(0.25, 0.75 / scale);
     const left = Math.max(0, Math.floor(x + bounds.left * scale));
@@ -14113,7 +14142,7 @@
 
     function bitAt(row, col) {
       if (row < 0 || row >= H || col < start || col >= end) return -1;
-      const column = sourceColumn(col + origin, W);
+      const column = sourceColumn(col + origin, W, band);
       const bit = val[row * W + column];
       return hiddenCheckerBits && hidesCheckerCell(row, column, bit) ? -1 : bit;
     }
@@ -14155,7 +14184,7 @@
     const priority = paintPriorities.get(output), rank = regionShade ? 5 : 3;
     const {W, H, val} = field;
     const {x, y} = raster;
-    const {start, end, origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
+    const {start, end, origin, band, firstRow, lastRow, firstColumn, lastColumn} = visible;
     const only = !showContourFill && !showDiagonalFill && onlyPatternCells(), displayWidth = end - start;
     const square = options.square, axisScale = scale * (square ? Math.SQRT1_2 : 1);
 
@@ -14166,7 +14195,7 @@
       }
       if (column < start || column >= end || row < 0 || row >= H) return -1;
       const displayed = column - start;
-      const col = sourceColumn(column + origin, W);
+      const col = sourceColumn(column + origin, W, band);
       const index = row * W + col;
       const bit = val[index];
       if (inkLab?.hidesBit(bit) || (hiddenCheckerBits && hidesCheckerCell(row, col, bit))) return -1;
@@ -14367,7 +14396,7 @@
     const targetWords = new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
     const holeFocusMask = !renderingPhaseSource && screenHoleFocus !== null ? target.focusMask ?? holeFocusMasks.get(data.buffer) : null;
     const {W, val} = field;
-    const {origin, firstRow, lastRow, firstColumn, lastColumn} = visible;
+    const {origin, band, firstRow, lastRow, firstColumn, lastColumn} = visible;
     const {unfold} = raster;
     const parity = renderedRowParity(unfold ? 0 : fieldRowOrigin());
     const square = !unfold && options.square, diagonal = Math.SQRT1_2;
@@ -14385,7 +14414,7 @@
           bit = selectedFieldBit(raster.selection, row, column);
           if (bit < 0) continue;
         } else {
-          const col = sourceColumn(column + origin, W);
+          const col = sourceColumn(column + origin, W, band);
           bit = val[line * W + col];
           if (bit < 0 || (hiddenCheckerBits && hidesCheckerCell(line, col, bit))) continue;
         }
@@ -15237,7 +15266,7 @@
       return;
     }
     const W = field.W, H = packed ? packed.rows.length : field.H;
-    const {start, end, origin} = fieldColumns();
+    const {start, end, origin, band} = fieldColumns();
     context.save();
     if (options.square) {
       context.translate(x, y);
@@ -15282,12 +15311,9 @@
       }
     }
     context.beginPath();
-    if (start < -origin) {
-      context.moveTo(x - origin * scale, y);
-      context.lineTo(x - origin * scale, y + H * scale);
-    }
-    if (end > W - origin) {
-      const edgeX = x + (W - origin) * scale;
+    for (const edge of [band?.left ?? 0, band?.right ?? W]) {
+      if (edge - origin <= start || edge - origin >= end) continue;
+      const edgeX = x + (edge - origin) * scale;
       context.moveTo(edgeX, y);
       context.lineTo(edgeX, y + H * scale);
     }
@@ -15310,7 +15336,7 @@
     const {marks, emptyLayers, difference} = paint;
     const emptyMatches = !renderingPhaseSource && activeWaveBlock ? sequenceSearch?.emptyMarks(field, paintFrame()) : null;
     const {W, H, val} = field;
-    const {start, end, origin} = fieldColumns();
+    const {start, end, origin, band} = fieldColumns();
     const left = Math.max(start, area?.left ?? start), right = Math.min(end, area?.right ?? end);
     const top = Math.max(0, area?.top ?? 0), bottom = Math.min(area?.rowMap?.length ?? H, area?.bottom ?? H);
     if (bottom<=top) return;
@@ -15334,10 +15360,10 @@
     const zero=screenInk(colorWords[0],false,0),one=screenInk(colorWords[1],false,1);
     for (let px = firstX; px < lastX; px++) {
       const displayed = clamp(Math.floor((px + sampleX - x) / scale), left, right - 1);
-      const col = sourceColumn(displayed + origin, W);
+      const col = sourceColumn(displayed + origin, W, band);
       columns[px] = displayed;
       // Below 1/1, keep a staggered bit when its neighbor shares this pixel.
-      pairs[px] = !screenSample && col + 1 < W && displayed + 1 < right && (displayed + 1.5) * scale + x < px + 1;
+      pairs[px] = !screenSample && col + 1 < (band?.right ?? W) && displayed + 1 < right && (displayed + 1.5) * scale + x < px + 1;
       if (searchPixel) {
         sampleStart[px] = Math.max(left, Math.ceil((px - x) / scale - 0.5));
         sampleEnd[px] = Math.min(right, Math.ceil((px + 1 - x) / scale - 0.5));
@@ -15352,7 +15378,7 @@
       const out = py * w;
       for (let px = firstX; px < lastX; px++) {
         let displayed = columns[px];
-        let col = sourceColumn(displayed + origin, W);
+        let col = sourceColumn(displayed + origin, W, band);
         let bit = val[sourceRow + col];
         if (difference) {
           if (!hiddenCheckerBits || !hidesCheckerCell(row, col, bit)) {
@@ -15377,7 +15403,7 @@
         if (searchPixel && !(options.markRepeats && bit >= 0 && repeatTone(row, col)) &&
             (color < 0 || (preferAxis && color !== axisPattern))) {
           for (let candidate = sampleStart[px]; candidate < sampleEnd[px]; candidate++) {
-            const source = sourceColumn(candidate + origin, W);
+            const source = sourceColumn(candidate + origin, W, band);
             const candidateColor = patternColor(marks, patternRow + candidate, candidate - start, sourceRow + source, displayWidth, W);
             if (candidateColor < 0 || (color >= 0 && candidateColor !== axisPattern)) continue;
             if (hiddenCheckerBits && hidesCheckerCell(row, source, val[sourceRow + source])) continue;
@@ -20926,14 +20952,12 @@
 
   function frameIntersectionDiagonals(shapes) {
     const epsilon = 1e-7;
-    const {W, H} = field;
-    const {start, end, origin} = fieldColumns();
+    const {H} = field;
+    const range = fieldColumns();
     const top = -fieldRowOrigin();
     const edges = [];
     const at = (start, delta, t) => start.map((value, i) => value + delta[i] * t);
-    for (const offset of [-W, 0, W]) {
-      const left = Math.max(start, offset - origin), right = Math.min(end, offset - origin + W);
-      if (right <= left) continue;
+    for (const {offset, left, right} of fieldBands(range)) {
       const bounds = [[left, right], [top, top + H]];
       for (const shape of shapes) {
         const frame = {side:shape.side};
@@ -20967,8 +20991,8 @@
 
     // Nearby edges share bins, including point contacts at bin boundaries.
     if (!edges.some(edge => edge.diagonal)) return [];
-    const binSize = Math.max(1, Math.max(end - start, H) / Math.sqrt(edges.length));
-    const limits = [start, top];
+    const binSize = Math.max(1, Math.max(range.end - range.start, H) / Math.sqrt(edges.length));
+    const limits = [range.start, top];
     const bins = new Map();
     const cross = ([x, y], [u, v]) => x * v - y * u;
     function cut(a, b) {
@@ -21282,7 +21306,8 @@
 
   function constructionWidthSpans() {
     const {W, H, val} = field;
-    const {start, end, origin} = fieldColumns();
+    const range = fieldColumns();
+    const {start, end, origin} = range;
     const firstRow = Math.max(0, firstPaintedRow);
     const lastRow = Math.min(H, endPaintedRow);
     const key = [frame, cycle?.lap, firstRow, lastRow, start, end, origin].join("/");
@@ -21290,10 +21315,8 @@
 
     // Joined edges display copies of the same cells in neighbouring columns.
     const bands = [];
-    for (const offset of [-W, 0, W]) {
-      const shift = offset - origin;
-      const from = Math.max(0, start - shift), to = Math.min(W, end - shift);
-      if (from < to) bands.push({from, to, shift});
+    for (const {shift, left, right} of fieldBands(range)) {
+      bands.push({from:left - shift, to:right - shift, shift});
     }
     const rowOrigin = fieldRowOrigin();
     let upper, lower, leftmost, rightmost;
@@ -21481,7 +21504,7 @@
     const packed = paintScene.packed?.source === field ? paintScene.packed : null;
     // selectedFieldBit writes its source coordinates back into the selection.
     const selection = projection && {...projection};
-    const {origin} = fieldColumns();
+    const {origin, band} = fieldColumns();
     const parity = renderedRowParity(packed?.unfold ? 0 : fieldRowOrigin());
     const firstLine = packed ? 0 : bounds.top + fieldRowOrigin();
     for (let i = 0; i < height; i++) {
@@ -21495,7 +21518,7 @@
       }
       const row = packed?.rows ? packed.rows[line] : line;
       if (row == null || (parity >= 0 && (row & 1) !== parity)) continue;
-      const col = sourceColumn(column + origin, field.W);
+      const col = sourceColumn(column + origin, field.W, band);
       const bit = field.val[row * field.W + col];
       if (bit >= 0 && !(hiddenCheckerBits && hidesCheckerCell(row, col, bit))) return i + 1;
     }

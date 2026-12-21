@@ -50,14 +50,14 @@
     return {primary: axes[0], selected: mask === null ? axes : axes.filter(axis => axis.kind & mask)};
   }
 
-  function create(sourceWidth, H, start = 0, end = sourceWidth, {centerSideColumns = false} = {}) {
-    const W = end - start;
+  function create(sourceWidth, H, start = 0, end = sourceWidth, {centerSideColumns = false, band} = {}) {
+    const W = end - start, period = band?.width ?? sourceWidth;
     const marks = new Uint8Array(Math.ceil(W * H / 8));
     let transitionColors, contactMarks, foundAxes = [];
     let axes = [], guideAxes = [];
     const seams = [];
-    if (start < 0) seams.push({position: 0, kind: 1});
-    if (end > sourceWidth) seams.push({position: sourceWidth, kind: 1});
+    if (start < (band?.left ?? 0)) seams.push({position: band?.left ?? 0, kind: 1});
+    if (end > (band?.right ?? sourceWidth)) seams.push({position: band?.right ?? sourceWidth, kind: 1});
 
     function setAxes({primary, selected}) {
       guideAxes = [...new Set([primary, ...selected].filter(Boolean).map(axis => axis.position))];
@@ -76,7 +76,7 @@
       }).filter(axis => axis.seeds.length);
     }
 
-    const columns = Int32Array.from({length: W}, (_, x) => (x + start + sourceWidth) % sourceWidth);
+    const columns = Int32Array.from({length: W}, (_, x) => band ? band.source(x + start) : (x + start + sourceWidth) % sourceWidth);
     const labels = new Uint32Array(H * maxStride);
     const queue = new Int32Array(labels.length);
     const valueAt = (values, x, y) => values[y * sourceWidth + columns[x]];
@@ -168,8 +168,8 @@
           pending.push(index);
           // A colored source cell can also have neighbors at the displayed seams.
           if (followCopies) {
-            if (c >= sourceWidth) pending.push(index - sourceWidth);
-            if (c + sourceWidth < W) pending.push(index + sourceWidth);
+            if (c >= period) pending.push(index - period);
+            if (c + period < W) pending.push(index + period);
           }
         };
         enqueue(seed);
@@ -251,8 +251,8 @@
         const visited=new Uint8Array(marks.length);
         const spread=regionPainter(values,mode==="patterns" ? "corners" : mode,firstRow,(column,row)=>{
           const index=row*W+column;
-          if(hasMark(visited,index) || !areaMarked(marks,index,column,W,sourceWidth)) return false;
-          for(let copy=column%sourceWidth;copy<W;copy+=sourceWidth) {
+          if(hasMark(visited,index) || !areaMarked(marks,index,column,W,period)) return false;
+          for(let copy=column%period;copy<W;copy+=period) {
             const i=row*W+copy;visited[i>>3]|=1<<(i&7);
             if(!contactBits.has(i)) {contactMarks[i>>3]|=1<<(i&7);contactBits.size++;}
           }
@@ -272,8 +272,8 @@
             if(r<firstRow || nr<firstRow || bit<0 || next<0) continue;
             if(next!==bit) {afterMismatch=true;continue;}
             if(afterMismatch) {alternate[bit]=!alternate[bit];afterMismatch=false;}
-            if(!alternate[bit] || !areaMarked(marks,r*W+c,c,W,sourceWidth) ||
-              !areaMarked(marks,nr*W+nc,nc,W,sourceWidth)) continue;
+            if(!alternate[bit] || !areaMarked(marks,r*W+c,c,W,period) ||
+              !areaMarked(marks,nr*W+nc,nc,W,period)) continue;
             spread(c,r,bit);spread(nc,nr,bit);
           }
         }
@@ -288,7 +288,7 @@
       function isUnpainted(column, row) {
         const sourceColumn = columns[column];
         return !transitionColor(transitionColors, row * sourceWidth + sourceColumn) &&
-          !areaMarked(marks, row * W + column, column, W, sourceWidth) &&
+          !areaMarked(marks, row * W + column, column, W, period) &&
           !repeatMarked?.(row, sourceColumn);
       }
       // A dense axis search can paint every occupied cell. Avoid tracing empty
@@ -358,9 +358,9 @@
     function unpaintedNeighbours(values, mode, firstRow, paintedAt) {
       const painted = new Uint8Array(marks.length);
       const filled = new Uint8Array(marks.length);
-      const contains = (bits, c, r) => areaMarked(bits, r * W + c, c, W, sourceWidth);
+      const contains = (bits, c, r) => areaMarked(bits, r * W + c, c, W, period);
       const setCopies = (bits, c, r) => {
-        for (let copy = c % sourceWidth; copy < W; copy += sourceWidth) {
+        for (let copy = c % period; copy < W; copy += period) {
           const index = r * W + copy;
           bits[index >> 3] |= 1 << (index & 7);
         }
@@ -398,7 +398,7 @@
       return {has: index => hasMark(filled, index)};
     }
 
-    return {update, axisContactsAfterGaps, symmetricTransitions, unpaintedNeighbours,
+    return {period, update, axisContactsAfterGaps, symmetricTransitions, unpaintedNeighbours,
       get guideAxes() {return guideAxes;}, get foundAxes() {return foundAxes;}};
   }
 

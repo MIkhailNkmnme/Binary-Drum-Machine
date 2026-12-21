@@ -55,7 +55,7 @@
         parents[a] += parents[b]; parents[b] = a + 1;
       }
       const columns = new Int32Array(stride);
-      for (let col=0; col<stride; col++) columns[col] = ((start + col + origin) % W + W) % W;
+      for (let col=0; col<stride; col++) columns[col] = bounds.band ? bounds.band.source(start + col + origin) : ((start + col + origin) % W + W) % W;
       for (let row=0,index=0; row<H; row++) {
         let leftBit = -1;
         for (let col=0; col<stride; col++,index++) {
@@ -194,7 +194,7 @@
       if (labels.length < count) labels = new Int8Array(count);
       else labels.fill(0, 0, count);
       if (columns.length < stride) columns = new Int32Array(stride);
-      for (let col = 0; col < stride; col++) columns[col] = ((start + col + origin) % W + W) % W;
+      for (let col = 0; col < stride; col++) columns[col] = bounds.band ? bounds.band.source(start + col + origin) : ((start + col + origin) % W + W) % W;
       // Source and display coordinates diverge after thinning, packing or unfolding.
       // Read the projected cells without storing a second full-size bit field.
       const bitAt = selection ? index => {
@@ -315,7 +315,7 @@
       if (columns.length < stride) columns = new Int32Array(stride);
       labels.fill(0, 0, length);
       holes.fill(0, 0, length);
-      for (let x = 1; x < stride - 1; x++) columns[x] = ((start + x - 1 + origin) % W + W) % W;
+      for (let x = 1; x < stride - 1; x++) columns[x] = bounds.band ? bounds.band.source(start + x - 1 + origin) : ((start + x - 1 + origin) % W + W) % W;
 
       function root(cell) {
         let parent = cell;
