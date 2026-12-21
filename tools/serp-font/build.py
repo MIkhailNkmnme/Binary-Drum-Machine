@@ -209,8 +209,8 @@ def export_serp_rows():
     (folder / 'serp-micro.tsv').write_text('\n'.join(lines) + '\n', encoding='utf-8-sig')
 
 
-def build(family, master, height, digit_width, *, folded=False, narrow=False):
-    pixels = master_rows(master)
+def build(family, master, height, digit_width, *, folded=False, narrow=False, icon_width=None):
+    pixels = master if icon_width else master_rows(master)
     cmap = {ord(c): f'uni{ord(c):04X}' for c in pixels}
     outlines = {'.notdef': glyph([7] + [5] * (height - 2) + [7], 3, height, folded=folded, narrow=narrow)}
     step = (1 if narrow else 2) * UNIT
@@ -218,7 +218,7 @@ def build(family, master, height, digit_width, *, folded=False, narrow=False):
     layers = {}
     alternates = []
     for char, rows in pixels.items():
-        width = glyph_width(char, rows, digit_width)
+        width = icon_width or glyph_width(char, rows, digit_width)
         name = cmap[ord(char)]
         outlines[name] = glyph(rows, width, height, folded=folded, narrow=narrow)
         advances[name] = (width + 1) * step
@@ -268,6 +268,21 @@ def build(family, master, height, digit_width, *, folded=False, narrow=False):
     font.save(Path(__file__).resolve().parents[2] / '_fonts' / (slug + '.ttf'))
 
 
+def build_icons():
+    # One fixed 5 x 5 mask per icon. Both diagonals use the same ink layers
+    # and ss01 alternates as the Serp letters. Keep leading blank columns.
+    icons = {
+        '↖': [30, 24, 20, 18, 1], '↑': [4, 14, 21, 4, 4], '↗': [15, 3, 5, 9, 16],
+        '←': [4, 8, 31, 8, 4], '◈': [4, 10, 21, 10, 4], '→': [4, 2, 31, 2, 4],
+        '↙': [1, 18, 20, 24, 30], '↓': [4, 4, 21, 14, 4], '↘': [16, 9, 5, 3, 15],
+        '⛶': [27, 17, 0, 17, 27], '↻': [13, 19, 23, 16, 14], '⏻': [4, 21, 21, 17, 14],
+        '⇄': [2, 31, 0, 31, 8], '▦': [31, 21, 31, 21, 31],
+        '‹': [2, 4, 8, 4, 2], '›': [8, 4, 2, 4, 8],
+        '✓': [0, 1, 18, 12, 8], '×': [17, 10, 4, 10, 17],
+    }
+    build('Zerk Serp Icons', icons, 5, 5, icon_width=5)
+
+
 def build_compressions():
     build('Zerk Serp Both', REGULAR, 7, 5, folded=True, narrow=True)
     for family, master, height in [('Zerk Serp Mini', MINI, 5), ('Zerk Serp Micro', MICRO, 3)]:
@@ -284,3 +299,4 @@ if __name__ == '__main__':
     build('Zerk Serp Mini', MINI, 5, 3)
     build('Zerk Serp Micro', MICRO, 3, 3)
     build_compressions()
+    build_icons()

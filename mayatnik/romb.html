@@ -112,7 +112,7 @@
   <script defer src="rhomb-serp-squares.js?v=839"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=839"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=840"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2175,20 +2175,17 @@
       font:700 calc(var(--tab-width) * .2)/1 monospace; padding-top:calc(var(--tab-width) * .045);
     }
     .romb-size-tab .romb-route-options {
-      --half:33px; --size-inset:calc((127px - 3 * var(--half)) / 2);
-      --peak:calc(var(--size-inset) + var(--half)); width:127px;
-      padding:0; margin:0; background:transparent; border:0; border-radius:0; gap:3px; z-index:65;
+      width:128px; padding:0; margin:0; background:transparent; border:0; border-radius:0; gap:3px; z-index:65;
       overflow:auto; scrollbar-width:none; pointer-events:none;
-      clip-path:polygon(0 var(--half),calc(var(--peak) - var(--half)) var(--half),var(--peak) 0,
-        calc(var(--peak) + var(--half)) var(--half),100% var(--half),100% 100%,0 100%);
     }
-    .romb-size-tab[data-picker-hover] .romb-route-options {pointer-events:auto}
-    .romb-size-tab .romb-route-options[data-start-right] {--peak:calc(var(--size-inset) + 2 * var(--half))}
+    /* Let the pointer cross the gaps between diamonds without
+       stealing clicks from the triangle in the opening above. */
+    .romb-size-tab[data-picker-hover] .romb-size-diamonds::before {
+      content:""; position:absolute; inset:32px 0 0; pointer-events:auto;
+    }
     .romb-size-tab .romb-size-diamonds {
-      width:calc(3 * var(--half)); margin-left:var(--size-inset); box-sizing:border-box;
+      position:relative; width:128px; display:grid; grid-template-columns:repeat(8,16px); grid-auto-rows:16px;
     }
-    .romb-size-diamonds {display:grid; grid-template-columns:repeat(3,var(--half)); grid-auto-rows:var(--half)}
-    .romb-size-tab [data-start-right] .romb-size-diamonds {direction:rtl}
     .romb-size-tab .romb-size-diamond[hidden] {display:none}
     .romb-size-tab .romb-size-diamond {
       display:grid; place-items:center; position:relative; isolation:isolate; pointer-events:auto; cursor:pointer;
@@ -3888,8 +3885,8 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=839">
-  <script defer src="../_js/serp-button-text.js?v=838"></script>
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=840">
+  <script defer src="../_js/serp-button-text.js?v=840"></script>
 </head>
 <body>
   <main id="rhomb-pendulum">

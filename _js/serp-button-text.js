@@ -359,7 +359,9 @@
         ctx.font = main;
         // Three or more full-width digits cross the sloping sides at mid-height.
         const sizeTab = control.dataset.rombTab === "size" && /^\d+$/.test(label);
-        const fixed = control.dataset.serpChoice || (control.dataset.serpMode ? "mini" : null) || (sizeTab && label.length >= 3 ? "narrow" : null) ||
+        const diamond = control.matches(".romb-size-diamond[data-small]") ?
+          (label.length >= 4 ? "micro-narrow" : "micro") : null;
+        const fixed = diamond || control.dataset.serpChoice || (control.dataset.serpMode ? "mini" : null) || (sizeTab && label.length >= 3 ? "narrow" : null) ||
           (control.matches(".romb-size-track output") && label.length >= 5 ? "mini" : null);
         const face = fixed || (readout ? "micro" : buttonRow ? (inGroup ? groupFace : "fold") :
           ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini");
@@ -370,9 +372,20 @@
         const plain = canShorten && control.closest(".romb-control-group") ? groupLabel(label) : label;
         const short = canShorten ? fitLabel(plain, space) || (plain !== label ? plain : "") : "";
         const title = heading ? short || label : "";
+        // Chrome puts the baseline at ascent - 1 on the 15px row (+8
+        // on a 31px row). Centre the actual ink including descenders.
+        // An even ink height leaves the spare pixel below the caption.
+        let shift = "";
+        if (buttonRow && inGroup && part.matches(".gz-nm,.zgh-title") && !part.childElementCount) {
+          const m = ctx.measureText(short || label);
+          const offset = Math.floor((15 + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2)
+            - (m.fontBoundingBoxAscent - 1);
+          if (Number.isInteger(offset) && offset) shift = offset + "px";
+        }
         if (part.dataset.serpFace !== face || (part.dataset.serpShort || "") !== short ||
+            part.style.getPropertyValue("--serp-ink-y") !== shift ||
             (heading && part.dataset.serpFirst + part.dataset.serpLast !== title)) {
-          changes.push([part, face, short, title]);
+          changes.push([part, face, short, title, shift]);
         }
       }
     }
@@ -382,7 +395,9 @@
       for (const control of pending) measure(control, changes);
       const refresh = source && (!source.isConnected || pending.has(source) || pending.has(source.querySelector(".zgh-title")));
       pending.clear();
-      for (const [part, face, short, title] of changes) {
+      for (const [part, face, short, title, shift] of changes) {
+        if (shift) part.style.setProperty("--serp-ink-y", shift);
+        else part.style.removeProperty("--serp-ink-y");
         if (title) centerTitle(part, titleParts(title), face);
         if (short) part.dataset.serpShort = short;
         else part.removeAttribute("data-serp-short");

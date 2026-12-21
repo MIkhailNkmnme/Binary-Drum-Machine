@@ -15856,6 +15856,7 @@
       picker.open = true;
     });
     summary.addEventListener("click", event => {
+      if (picker.classList.contains("romb-size-tab")) return;
       if (!picker.open || !preview() || event.defaultPrevented) return;
       event.preventDefault();
       pin();
@@ -15892,33 +15893,20 @@
       if (picker.classList.contains("romb-size-tab")) {
         const dock=summary.dataset.tabEdge;
         if(dock && dock!=="top"){
-          const half=Math.min(33,innerHeight*.07);
-          list.style.setProperty("--half",half+"px");
           list.style.maxHeight=Math.max(0,(dock==="bottom"?anchor.top:innerHeight)-6)+"px";
-          list.removeAttribute("data-start-right");
-          list.style.removeProperty("--size-inset");
           const pos=dockTabPanel(summary,list.offsetWidth,list.offsetHeight);
           list.style.left=pos.x+"px";
           list.style.top=pos.y+"px";
           return;
         }
-        // Keep one edge flush with the tab, including after dragging it to the left edge.
-        const preferred = Math.max(24, Math.min(anchor.height, 40, innerHeight * .07));
-        const startRight = anchor.left < preferred;
-        const room = startRight ? anchor.right : innerWidth - anchor.left;
-        const half = Math.min(preferred, room / 2);
-        const inset = Math.max(0, anchor.height - half);
-        const top = anchor.top + inset;
-        const left = startRight ? anchor.right - inset - 2 * half : anchor.left + inset - half;
-        list.toggleAttribute("data-start-right", startRight);
-        list.style.setProperty("--half", half + "px");
+        // Two 32px steps per large diamond, one per small diamond.
+        // If the tab is docked at a corner, start below the tip.
+        const left = anchor.left - 32;
+        const fits = left >= 0 && left + list.offsetWidth <= document.documentElement.clientWidth;
+        const top = fits ? anchor.top : anchor.bottom;
         list.style.top = top + "px";
         list.style.maxHeight = Math.max(0, innerHeight - top - 4) + "px";
-        // Keep the diamonds aligned with the tab while the wider slider
-        // stays inside the screen, even at the far right.
-        const panelLeft = clamp(left,0,Math.max(0,document.documentElement.clientWidth-list.offsetWidth));
-        list.style.setProperty("--size-inset",Math.max(0,left-panelLeft)+"px");
-        list.style.left = panelLeft + "px";
+        list.style.left = clamp(left,0,Math.max(0,document.documentElement.clientWidth-list.offsetWidth))+"px";
         return;
       }
       const column = (anchorPanel ?? summary.closest(".romb-group-panel"))?.getBoundingClientRect();
@@ -15984,12 +15972,17 @@
   }
 
   function layoutSizeChoices(choices) {
-    let slot=0;
+    let smaller = 0, larger = 0;
     for (const choice of choices) {
-      choice.hidden=choice.value===size.value;
+      choice.hidden = choice.value === size.value;
       if (choice.hidden) continue;
-      choice.style.gridArea=(slot+1)+" / "+(slot%2+1)+" / span 2 / span 2";
-      slot++;
+      const small = Number(choice.value) < Number(size.value);
+      const index = small ? smaller++ : larger++;
+      const span = small ? 2 : 4;
+      const row = 1 + (small ? index : 2 * index);
+      const col = small ? 2 - index % 2 : 5 - 2 * (index % 2);
+      choice.toggleAttribute("data-small",small);
+      choice.style.gridArea = row + " / " + col + " / span " + span + " / span " + span;
     }
   }
 
@@ -16016,7 +16009,6 @@
     const [input,range] = form.querySelectorAll("input");
     const [minus,plus] = form.querySelectorAll("button");
     const value = form.querySelector("output"), hint = form.querySelector("small");
-    let pendingEdit=false;
     function preview() {
       const control=input.hidden ? range : input;
       control.setCustomValidity("");
@@ -16089,11 +16081,17 @@
       if (event.pointerType==="touch") mode(true);
     });
     value.addEventListener("dblclick",()=>mode(true));
+    summary.setAttribute("aria-description","Следующий размер по кругу от 8 до 2048. Для ввода числа дважды нажмите на значение под ромбами.");
     summary.addEventListener("click",event=>{
-      if (event.detail!==2 || event.defaultPrevented || size.disabled) return;
+      if (event.defaultPrevented || size.disabled || !choices.length) return;
       event.preventDefault();
-      if (picker.open) mode(true);
-      else {pendingEdit=true; picker.open=true;}
+      const next = choices.find(choice => Number(choice.value) > Number(size.value)) || choices[0];
+      setSize(Number(next.value));
+      size.dispatchEvent(new Event("change",{bubbles:true}));
+      layoutSizeChoices(choices);
+      mode(false);
+      list.scrollTop=0;
+      picker.open=true;
     });
     form.addEventListener("keydown",event=>{
       if (event.isComposing) return;
@@ -16111,8 +16109,7 @@
       summary.setAttribute("aria-expanded", String(picker.open));
       layoutSizeChoices(choices);
       list.scrollTop=0;
-      mode(picker.open && pendingEdit);
-      pendingEdit=false;
+      mode(false);
     });
     form.addEventListener("submit",event=>{event.preventDefault(); applySize();});
     list.replaceChildren(grid,form);
@@ -17871,38 +17868,28 @@
     // Rows follow the physical anchors. Keep the last row in place when rotation is unavailable.
     const CENTER = 4, CORNERS = 9, OFF = 10;
     const icons = [
-      ["Верхний левый угол", "M10 10 2 2M2 8V2H8"],
-      ["Сверху", "M6 11V1M2 5 6 1 10 5"],
-      ["Верхний правый угол", "M2 10 10 2M4 2H10V8"],
-      ["Слева", "M11 6H1M5 2 1 6 5 10"],
-      ["В центре", "M6 1 11 6 6 11 1 6ZM5.5 6h1"],
-      ["Справа", "M1 6H11M7 2 11 6 7 10"],
-      ["Нижний левый угол", "M10 2 2 10M2 4V10H8"],
-      ["Снизу", "M6 1V11M2 7 6 11 10 7"],
-      ["Нижний правый угол", "M2 2 10 10M4 10H10V4"],
-      ["Из четырёх углов", "M1 4V1H4M8 1H11V4M11 8V11H8M4 11H1V8"],
-      ["Выключить сетку", "M6 1V6M3 3A4.5 4.5 0 1 0 9 3"]
+      ["Верхний левый угол", "↖"], ["Сверху", "↑"], ["Верхний правый угол", "↗"],
+      ["Слева", "←"], ["В центре", "◈"], ["Справа", "→"],
+      ["Нижний левый угол", "↙"], ["Снизу", "↓"], ["Нижний правый угол", "↘"],
+      ["Из четырёх углов", "⛶"], ["Выключить сетку", "⏻"]
     ];
     let tip = OFF, turns = 0, layer = null, observer = null;
-    function command(value, title, path) {
+    function command(value, title, icon) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "gz-hx";
       button.value = value;
       button.title = title;
       button.setAttribute("aria-label", title);
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("viewBox", "0 0 12 12");
-      svg.setAttribute("aria-hidden", "true");
-      const mark = document.createElementNS(svg.namespaceURI, "path");
-      mark.setAttribute("d", path);
-      svg.append(mark);
-      button.append(svg);
+      const mark = document.createElement("span");
+      mark.setAttribute("aria-hidden", "true");
+      mark.textContent = icon;
+      button.append(mark);
       list.append(button);
       return button;
     }
-    const buttons = icons.map(([name, path], index) => {
-      const button = command(index === OFF ? "off" : index, name, path);
+    const buttons = icons.map(([name, icon], index) => {
+      const button = command(index === OFF ? "off" : index, name, icon);
       button.addEventListener("click", () => {
         squareWalk?.close();
         if (tip === index) return;
@@ -17913,7 +17900,7 @@
       });
       return button;
     });
-    const rotate = command("rotate", "Повернуть на 45°", "M10 5A4.5 4.5 0 1 0 9 9M10 1V5H6");
+    const rotate = command("rotate", "Повернуть на 45°", "↻");
     buttons[OFF].before(rotate);
     rotate.addEventListener("click", () => {
       if (tip !== CENTER || !layer) return;

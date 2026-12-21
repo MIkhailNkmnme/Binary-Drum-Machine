@@ -1,6 +1,11 @@
 /* Serp masters are drawn at 16 ppem. Keep
    the site's original font for icons, editor fields and unavailable glyphs. */
 @font-face {
+  font-family:"Zerk Serp Icons";
+  src:url("../_fonts/ZerkSerpIcons.ttf?v=840") format("truetype");
+  font-display:swap;
+}
+@font-face {
   font-family:"Zerk Serp";
   src:url("../_fonts/ZerkSerp.ttf?v=833") format("truetype");
   font-display:swap;
@@ -150,6 +155,23 @@
       align-items:center !important;
       padding-block:0 !important;
     }
+    /* A 0px original strut must not enlarge the shortened label's line. */
+    #rhomb-pendulum .romb-control-group :is(.gz-nm,button,summary)[data-serp-short]::after {
+      vertical-align:top !important;
+    }
+    #rhomb-pendulum .zgh-head:not([data-grid-edge],[data-romb-hit]) > .zgh-title[data-serp-face],
+    #rhomb-pendulum .romb-control-group :is(button,summary):not([data-romb-hit]) > .gz-nm[data-serp-face] {
+      translate:0 var(--serp-ink-y,0px);
+    }
+    #rhomb-pendulum :is(#romb-serp-options button > span,.romb-parity-swap > span,.romb-size-buttons > button) {
+      font:400 16px/15px "Zerk Serp Icons",monospace !important;
+      letter-spacing:0 !important;
+    }
+    #rhomb-pendulum :is(.zgh-head[data-grid-edge],.romb-top-tab)[data-romb-press] {
+      outline:none !important;
+      filter:none !important;
+      box-shadow:none !important;
+    }
     /* Keep the group colour even inside controls with local colour variables. */
     #rhomb-pendulum .romb-control-group {
       --serp-accent:var(--romb-group-color,var(--c,#7cbcff));
@@ -191,8 +213,9 @@
       display:none !important;
     }
     #rhomb-pendulum .romb-control-group summary > .gz-ic:only-child {
-      width:auto; font-size:0 !important; justify-content:flex-start;
-      &::after { content:"ещё"; font:16px/15px "Zerk Serp Micro",monospace; }
+      width:100% !important; height:100% !important; font-size:0 !important;
+      display:flex; align-items:center; justify-content:center;
+      &::after { content:"ещё"; font:400 16px/15px "Zerk Serp Micro",monospace !important; }
     }
     #rhomb-pendulum .romb-control-group .gz-nm { text-align:left !important; }
     #rhomb-pendulum .zgh-head > .zgh-title,
@@ -293,10 +316,7 @@
     width:100%; padding:0; justify-content:center;
     color:#d7e4ef; background:#486274;
   }
-  #rhomb-pendulum #romb-serp-options svg {
-    width:11px; height:11px; fill:none; stroke:currentColor; stroke-width:1.5;
-    stroke-linejoin:miter; stroke-linecap:square; pointer-events:none;
-  }
+  #rhomb-pendulum #romb-serp-options button > span { pointer-events:none; }
   #rhomb-pendulum #romb-serp-options button::before { background:var(--romb-button-fill); }
   #rhomb-pendulum #romb-serp-options button:is(:hover,:focus-visible,[aria-pressed="true"]):enabled {
     color:var(--cyan); background:var(--cyan);
@@ -335,6 +355,7 @@
     --rail-center:calc(var(--serp-height) / 2);
     --rail-fill:#0e1116;
     --rail-foot:7px;
+    --rail-inset:calc((var(--serp-height) - 1px) / 2);
     --rail-sides:
       conic-gradient(from 45deg at calc(0px - var(--serp-gap)) var(--rail-center),
         var(--rail-fill) 90deg,transparent 90deg) left top / 51% var(--rail-step) repeat-y,
@@ -349,14 +370,18 @@
   }
   #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content::before {
     content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
-    background:linear-gradient(var(--rail-fill) 0 0) bottom / 100% var(--rail-foot) no-repeat,
-      var(--rail-sides);
-    clip-path:polygon(0 0,100% 0,100% calc(100% - var(--rail-foot)),
-      calc(100% - var(--rail-foot)) 100%,var(--rail-foot) 100%,0 calc(100% - var(--rail-foot)));
+    background:var(--rail-sides);
+    bottom:calc(var(--rail-foot) + var(--serp-gap));
   }
-  #rhomb-pendulum .romb-group-content::after { height:7px;
-    clip-path:polygon(0 0,7px 100%,calc(100% - 7px) 100%,100% 0,calc(100% - 2px) 0,
-      calc(100% - 8px) 6px,8px 6px,2px 0);
+  /* Stop the coloured foot exactly at the last row's sloping corners. */
+  #rhomb-pendulum .romb-group-content::after {
+    height:var(--rail-foot,7px);
+    width:calc(100% - 2 * var(--rail-inset,7px));
+    margin-inline:var(--rail-inset,7px);
+    background:linear-gradient(var(--c),var(--c)) bottom / 100% 1px no-repeat,
+      linear-gradient(45deg,var(--c) 6px,transparent 6px) left / 8px 100% no-repeat,
+      linear-gradient(-45deg,var(--c) 6px,transparent 6px) right / 8px 100% no-repeat,#0e1116;
+    clip-path:polygon(0 0,7px 100%,calc(100% - 7px) 100%,100% 0);
   }
   #rhomb-pendulum :is(#romb-manual-menu,.romb-links,.romb-control-group,#romb-phase-panel) {
     --gz-w:var(--serp-width);
@@ -428,8 +453,7 @@
   #rhomb-pendulum .gz-hx:not(.gz-pair):where(:not(.romb-frame-speed *)):active::before { --cut:4.5px; }
   :scope :is(.romb-foldable,#romb-level-groups) .zgh-head>.zgh-title { top:0; height:100%; line-height:var(--serp-height); }
   :scope :is(.romb-foldable,#romb-level-groups) .zgh-head>.zgh-pin { top:50%; translate:0 -50%; }
-  /* Flat headers keep their group-coloured shoulders and top strip.
-     The title and its hit target stay in the original grid cell. */
+  /* Keep the title and its hit target in the original grid cell. */
   #rhomb-pendulum .romb-foldable > .zgh-head:not([data-grid-edge],[data-romb-hit]) {
     background:var(--c,#7cbcff);
     isolation:isolate;
@@ -441,6 +465,22 @@
         calc(100% - var(--wing)) 100%,var(--wing) 100%);
     }
     &:focus-visible::before { background:color-mix(in srgb,var(--c) 30%,#1b2430); }
+  }
+  /* Bevel just the backing of an open heading. Its full text can
+     extend past the bevel, and the pointer target stays unchanged. */
+  #rhomb-pendulum .romb-foldable > .zgh-head[aria-expanded=true]:not([data-grid-edge],[data-romb-hit]) {
+    background:transparent;
+    &::before {
+      inset:0 calc((var(--serp-height) - 1px) / 2);
+      clip-path:polygon(0 7px,7px 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%);
+      background:linear-gradient(var(--c),var(--c)) top / 100% 1px no-repeat,
+        linear-gradient(135deg,var(--c) 6px,transparent 6px) left top / 8px 8px no-repeat,
+        linear-gradient(-135deg,var(--c) 6px,transparent 6px) right top / 8px 8px no-repeat,#1b2430;
+    }
+    &:focus-visible::before { background-color:color-mix(in srgb,var(--c) 30%,#1b2430); }
+  }
+  #rhomb-pendulum .romb-foldable[data-romb-draft-open-up] > .zgh-head[aria-expanded=true]:not([data-grid-edge])::before {
+    transform:scaleY(-1);
   }
   :scope .romb-foldable .zgh-head[aria-expanded=false]:not([data-grid-edge]) > .zgh-title {
     color:var(--text,#dbe8ee);
