@@ -540,8 +540,8 @@ window.RhombTransport = (() => {
       // Keep both counters mounted while the marker moves.
       const targetText = targetFrame.appendChild(document.createElement("span")).appendChild(document.createTextNode(""));
       const actualText = actualFrame.appendChild(document.createElement("span")).appendChild(document.createTextNode(""));
-      if (draftTwo) {
-        const grip = document.createElement("i");
+      const grip = draftTwo ? document.createElement("i") : null;
+      if (grip) {
         grip.id = "romb-brand-frame-grip";
         grip.setAttribute("aria-hidden", "true");
         grip.hidden = frameSlider.disabled;
@@ -654,6 +654,10 @@ window.RhombTransport = (() => {
         const top = fieldBottom > 0 && edge < tip ? edge : tip - playBounds.labelHeight;
         marker.style.top = top + "px";
         marker.style.height = tip - top + "px";
+        // The grip belongs to the bottom-aligned number. Extend only its top
+        // edge so the number and the entire guide share one drag width.
+        const labelTop = playBounds.bottom - playBounds.labelHeight;
+        grip.style.top = Math.min(0, top - labelTop) + "px";
       }
       if (fieldGuide) {
         marker.style.translate = "none";
