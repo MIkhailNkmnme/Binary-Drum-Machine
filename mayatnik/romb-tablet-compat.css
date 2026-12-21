@@ -34,6 +34,11 @@ html.romb-tablet-compat dialog:not([open]) { display:none!important; }
   display:flex; flex-direction:column; align-items:stretch; width:100%;
 }
 .romb-tablet-compat .romb-group-content > * { flex-shrink:0; margin-bottom:2px; }
+/* In a column the shared 120px row basis becomes height. Let each
+   control use its declared height even when WebKit ignores @scope. */
+.romb-tablet-compat #rhomb-pendulum .romb-group-content > .gz-hx,
+.romb-tablet-compat #rhomb-pendulum .romb-route-options > .gz-hx,
+.romb-tablet-compat #romb-phase-preview-controls > .gz-hx { flex-basis:auto; }
 .romb-tablet-compat .zgh-head, .romb-tablet-compat .gz-hx {
   background-color:#334756; color:#e0ebf3;
 }
