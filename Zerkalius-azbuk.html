@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- АзъБукъ v0.080 · АЗБ-080 · Знак пустоты ∅ в трёх размерах Серпа. -->
 <!-- АзъБукъ v0.079 · АЗБ-079 · Зеркальность четырёх шрифтов. -->
 <!-- АзъБукъ v0.078 · АЗБ-078 · Оба сгиба в одной сетке. -->
 <!-- АзъБукъ v0.077 · АЗБ-077 · Три размера Серпа и Чертёжный для всей страницы. -->
@@ -17,7 +18,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius АзъБукъ v0.079</title>
+<title>Zerkalius АзъБукъ v0.080</title>
 <!-- v0.066 · АЗБ-066: Шахматка чередует чёрный и белый верхний левый угол; отмена и сохранение через текущий рисунок. -->
 <!-- v0.065 · АЗБ-065: чёрно-белая шахматка 0/1 в нижнем поле; клетки 1, 4 или 16 физических пикселей. -->
 <!-- v0.064 · АЗБ-064: русские буквы в шести клеточных начертаниях 8-bit Operator. -->
@@ -411,9 +412,9 @@
 
 @media (max-width:700px){#textJson{max-width:100%}}
   /* UI type is independent of the drawings and edited glyphs. */
-  @font-face{font-family:AzSerp;src:url("_fonts/ZerkSerp.ttf?v=810") format("truetype");font-display:swap}
-  @font-face{font-family:AzMini;src:url("_fonts/ZerkSerpMini.ttf?v=810") format("truetype");font-display:swap}
-  @font-face{font-family:AzMicro;src:url("_fonts/ZerkSerpMicro.ttf?v=810") format("truetype");font-display:swap}
+  @font-face{font-family:AzSerp;src:url("_fonts/ZerkSerp.ttf?v=827") format("truetype");font-display:swap}
+  @font-face{font-family:AzMini;src:url("_fonts/ZerkSerpMini.ttf?v=827") format("truetype");font-display:swap}
+  @font-face{font-family:AzMicro;src:url("_fonts/ZerkSerpMicro.ttf?v=827") format("truetype");font-display:swap}
   @font-face{font-family:AzGost;src:url("_fonts/OpenGostTypeB-Regular.otf") format("opentype");font-display:swap}
   :root{--az-face:AzSerp;--az-size:16px;--az-title:32px}
   :root[data-font="serp-mini"]{--az-face:AzMini}
@@ -589,7 +590,7 @@
 <header>
   <div class="title">
     <div id="head" class="pbtn" role="heading" aria-level="1"><span>АЗЪ-БУКЪ</span></div>
-    <span class="pbtn ver"><span>v0.079</span></span>
+    <span class="pbtn ver"><span>v0.080</span></span>
   </div>
 
   <a id="hubLink" href="index.html" title="Открыть хаб">Хаб</a>
@@ -671,13 +672,13 @@
   <details id="serp-micro">
     <summary>Серп Micro · биты и пиксели каждого знака</summary>
     <p><strong>В Micro всегда три строки, ширина от 1 до 6 столбцов.</strong> У «А» 3 × 3 = 9 бит, у «Б» 4 × 3 = 12 бит, у «Ж» 5 × 3 = 15 бит, у «Щ» 6 × 3 = 18 бит.</p>
-    <p>Только для матрицы 3 × 3 есть 2⁹ = 512 комбинаций, включая пустую. Такой размер у 109 из 163 знаков. <a href="#serp-micro-ru-upper">Сравнить русские прописные</a></p>
+    <p>Только для матрицы 3 × 3 есть 2⁹ = 512 комбинаций, включая пустую. Такой размер у 109 из 164 знаков. У «∅» 5 × 3 = 15 бит. <a href="#serp-micro-ru-upper">Сравнить русские прописные</a></p>
     <p>Слева биты, справа пиксели с двумя диагоналями. Внизу строка читается слева направо, от верхнего ряда к нижнему. В правом верхнем углу каждой карточки показан знак в масштабе 1:1.</p>
     <div class="micro-bar">
       <select id="micro-set" aria-label="Набор знаков"></select>
       <select id="micro-width" aria-label="Размер матрицы"><option value="all">Все размеры</option></select>
-      <a href="issledovanie/serp-micro/bits.tsv" download>скачать все строки · tsv</a>
-      <a href="issledovanie/serp-micro/">проверить однозначность</a>
+      <a href="azbuk/fonts/serp-micro.tsv?v=080" download>скачать все строки · tsv</a>
+      <a href="issledovanie/serp-micro/">исследование однозначности · 163 знака до добавления ∅</a>
     </div>
     <p id="micro-counts" role="status"></p>
     <div id="micro-list"></div>
@@ -813,9 +814,9 @@
   </div>
 </main>
 
-<script src="azbuk/fonts/serp-rows.js?v=070"></script>
-<script src="azbuk/fonts/serp-mini-rows.js?v=073"></script>
-<script src="azbuk/fonts/serp-micro-rows.js?v=071"></script>
+<script src="azbuk/fonts/serp-rows.js?v=080"></script>
+<script src="azbuk/fonts/serp-mini-rows.js?v=080"></script>
+<script src="azbuk/fonts/serp-micro-rows.js?v=080"></script>
 <script src="azbuk/fonts/drafting-type-b.js?v=069"></script>
 <script>
 const BASE = { bold: {
@@ -1158,7 +1159,7 @@ function addSerpFace(id, label, height, glyphs) {
   const descend = {};
   BASE[id] = {};
   for (const [ch, data] of Object.entries(glyphs)) {
-    // Micro is exported from its TTF as a flat bit string, including leading zeros.
+    // Micro is exported from its master as a flat bit string, including leading zeros.
     const cols = typeof data === 'string' ? data.length / height : data[0];
     const bits = typeof data === 'string' ? data :
       data.slice(1).map(mask => mask.toString(2).padStart(cols, '0')).join('');

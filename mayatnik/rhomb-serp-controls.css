@@ -2,24 +2,24 @@
    the site's original font for icons, editor fields and unavailable glyphs. */
 @font-face {
   font-family:"Zerk Serp";
-  src:url("../_fonts/ZerkSerp.ttf?v=810") format("truetype");
+  src:url("../_fonts/ZerkSerp.ttf?v=827") format("truetype");
   font-display:swap;
 }
 @font-face {
   font-family:"Zerk Serp Mini";
-  src:url("../_fonts/ZerkSerpMini.ttf?v=810") format("truetype");
+  src:url("../_fonts/ZerkSerpMini.ttf?v=827") format("truetype");
   font-display:swap;
 }
 
 @font-face {
   font-family:"Zerk Serp Micro";
-  src:url("../_fonts/ZerkSerpMicro.ttf?v=810") format("truetype");
+  src:url("../_fonts/ZerkSerpMicro.ttf?v=827") format("truetype");
   font-display:swap;
 }
 
 @font-face {
   font-family:"Zerk Serp Fold";
-  src:url("../_fonts/ZerkSerpFold.ttf?v=819") format("truetype");
+  src:url("../_fonts/ZerkSerpFold.ttf?v=827") format("truetype");
   font-display:swap;
 }
 
@@ -34,6 +34,13 @@
     [data-serp-face], [data-serp-short]::after {
       text-transform:lowercase !important;
     }
+    #rhomb-pendulum .zgh-head > .zgh-title,
+    #rhomb-pendulum .zgh-head > .zgh-title::after,
+    #rhomb-pendulum .romb-group-title {
+      text-transform:uppercase !important;
+    }
+    /* The lifted text already has the case used for its measured width. */
+    #romb-serp-preview > span { text-transform:none !important; }
     :is(input,textarea,[contenteditable],.hubPresetName) { text-transform:none !important; }
   }
   html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) [data-serp-face] {

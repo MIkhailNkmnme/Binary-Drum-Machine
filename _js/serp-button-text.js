@@ -106,6 +106,10 @@
     return mask;
   }
 
+  function captionCase(part, text) {
+    return part.matches(".zgh-title, .romb-group-title") ? text.toUpperCase() : text.toLowerCase();
+  }
+
   // Lift only the visible text. No duplicate frame, hit area or icons.
   function showPreview(control) {
     const edgeTab = control?.hasAttribute("data-grid-edge");
@@ -115,10 +119,10 @@
         control.querySelector("input:not([type=hidden]),select,textarea")) return closePreview();
     const caption = control.querySelector(".gz-nm, .zgh-title, [data-serp-face]") || control;
     const short = edgeTab ? caption.dataset.edgeLabel : caption.dataset.serpShort;
-    const label = short || Array.from(caption.childNodes).filter(n => n.nodeType === Node.TEXT_NODE)
-      .map(n => n.data).join("").trim().replace(/\s+/g, " ").toLowerCase();
+    const label = captionCase(caption, short || Array.from(caption.childNodes).filter(n => n.nodeType === Node.TEXT_NODE)
+      .map(n => n.data).join("").trim().replace(/\s+/g, " "));
     const cap = caption.getBoundingClientRect();
-    if (!cap.width || !/[0-9A-Za-zА-Яа-яЁё]/.test(label)) return closePreview();
+    if (!cap.width || !/[0-9A-Za-zА-Яа-яЁё∅]/.test(label)) return closePreview();
 
     const box = control.getBoundingClientRect();
     const style = getComputedStyle(caption);
@@ -231,7 +235,7 @@
           .filter(node => node.nodeType === Node.TEXT_NODE)
           .map(expandBuiltIn).join("").replace(/\s+/g," ").trim();
         // Transport arrows, symbol-only controls and icon fonts keep their own metrics.
-        if (!/[0-9A-Za-zА-Яа-яЁё]/.test(text)) {
+        if (!/[0-9A-Za-zА-Яа-яЁё∅]/.test(text)) {
           if (part.hasAttribute("data-serp-face")) changes.push([part, ""]);
           continue;
         }
@@ -250,7 +254,7 @@
         }
         const type = getComputedStyle(part);
         if (type.fontSize === "0px" && !part.hasAttribute("data-serp-short")) continue;
-        const label = text.toLowerCase();
+        const label = captionCase(part, text);
         // The folded and unfolded masters have identical advances, including digits.
         const face = readout ? "micro" : compact ? "fold" : ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini";
         const canShorten = compact && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&

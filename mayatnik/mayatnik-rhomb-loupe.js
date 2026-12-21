@@ -228,6 +228,20 @@
     }, true);
     const passive = {capture:true, passive:true};
     const surface = screen ? document.documentElement : stage;
+    // Some field tools act on press, others on release or on a subsequent
+    // click. Intercept all three before they reach the page, keeping motion
+    // available to the lens and the loupe controls themselves interactive.
+    function inspectOnly(event) {
+      if (!enabled || button.contains(event.target) || scaleBar.contains(event.target) ||
+          event.target.closest?.('dialog[open], [aria-modal="true"]')) return;
+      if (event.type === "pointerdown" && surface.contains(event.target)) track(event);
+      if (event.cancelable) event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    for (const name of ["pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend",
+                        "click", "dblclick", "auxclick", "contextmenu"]) {
+      window.addEventListener(name, inspectOnly, {capture:true, passive:false});
+    }
     for (const name of ["pointerdown", "pointermove"]) surface.addEventListener(name, track, passive);
     surface.addEventListener("pointerleave", event => {
       if (event.target === surface) leave(event);
