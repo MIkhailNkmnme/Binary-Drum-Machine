@@ -139,6 +139,8 @@
   function showPreview(control) {
     if (lift?.getAttribute("aria-pressed") === "false") return closePreview();
     const edgeTab = control?.hasAttribute("data-grid-edge");
+    // The full title replaces the short triangle label on hover.
+    if (edgeTab && control.matches(":hover")) return closePreview();
     if (!control?.isConnected || (!edgeTab && control.offsetHeight !== 15) || loupe?.matches('[aria-pressed="true"]') ||
         control.closest("[data-find-results]") && !control.closest("[data-romb-hit]") ||
         control.closest(".romb-frame-speed, .zgh-pin, [contenteditable]") ||

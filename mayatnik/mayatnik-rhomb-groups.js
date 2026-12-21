@@ -197,8 +197,10 @@
         view.head.querySelector(".zgh-title").dataset.edgeLabel = aliases[id] ?? (name.length <= 4 ? name : name.slice(0,4) + ".");
       }
       view.head.setAttribute("aria-controls", body.id);
-      view.head.title = group.getAttribute("aria-label") || heading.textContent;
-      view.head.setAttribute("aria-label", view.head.title);
+      const caption = group.getAttribute("aria-label") || heading.textContent;
+      view.head.setAttribute("aria-label", caption);
+      view.head.title = fullHeaders ? "" : caption;
+      if (fullHeaders) view.head.dataset.noTooltips = "";
       const entry = {id, group, view, body};
       if (tabGrid) view.head.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown");
 

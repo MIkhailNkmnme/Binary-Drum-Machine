@@ -17039,8 +17039,8 @@
   const topTabs = [], topTabOrder = ["search","presets","share","phase","manual","builder","stack","levels","size"];
   const tabEdges=["top","right","bottom","left"];
   const sideEdge=edge=>edge==="left" || edge==="right";
-  function dockTabPanel(button,width,height,edge=button.dataset.tabEdge) {
-    const box=button.getBoundingClientRect();
+  function dockTabPanel(button,width,height) {
+    const box=button.getBoundingClientRect(), edge=button.dataset.tabEdge;
     const x=edge==="left"?box.right+2:edge==="right"?box.left-width-2:box.left+(box.width-width)/2;
     const y=edge==="top"?box.bottom+2:edge==="bottom"?box.top-height-2:box.top+(box.height-height)/2;
     return {x:clamp(x,0,Math.max(0,document.documentElement.clientWidth-width)),
@@ -25356,6 +25356,7 @@
       presets:"Заготовки и библиотека", find:"Поиск кнопок", relief:"Объём 3D"};
     const title = document.createElement("div");
     title.id = "romb-triangle-title";
+    if (title.showPopover) title.popover = "manual";
     title.setAttribute("aria-hidden", "true");
     const loupe = byId("romb-loupe");
     let current;
@@ -25374,14 +25375,16 @@
       const label = names[button.dataset.rombTab] || button.getAttribute("aria-label");
       if (!label) return;
       current = button;
-      const edge = button.dataset.tabEdge || group || (button.id === "romb-top-play" ? "top" : "bottom");
+      const box = button.getBoundingClientRect();
       const style = getComputedStyle(button);
       title.style.color = style.getPropertyValue(group ? "--c" : "--tab-edge").trim() || "#e1f2ec";
       title.textContent = label.toUpperCase();
       root.append(title);
-      const pos = dockTabPanel(button, title.offsetWidth, title.offsetHeight, edge);
-      title.style.left = pos.x + "px";
-      title.style.top = pos.y + "px";
+      title.showPopover?.();
+      // Stay centred on the button, covering neighbours without moving them.
+      const width = title.offsetWidth, height = title.offsetHeight;
+      title.style.left = clamp((box.left + box.right - width) / 2, 0, Math.max(0, innerWidth - width)) + "px";
+      title.style.top = clamp((box.top + box.bottom - height) / 2, 0, Math.max(0, innerHeight - height)) + "px";
     }
     root.addEventListener("pointerover", show, true);
     root.addEventListener("pointerout", event => {
@@ -25510,6 +25513,13 @@
     }
 
     function enter(event, delay) {
+      if (toggle && !toggle.hidden && event.target.closest?.(".zgh-head")) {
+        leave();
+        // Also suppress titles inherited from the group or assigned to its pin.
+        const owner = event.target.closest("[title]");
+        if (owner?.closest(".zgh-head") && owner.title) owner.title = "";
+        return;
+      }
       const sideControl = sideCaptionButton(event.target);
       if ((!sideControl && players.some(player => player.contains(event.target))) ||
           (toggle && !toggle.hidden && event.target.closest?.(triangleSelector))) { leave(); return; }
