@@ -22,7 +22,7 @@
   let fieldQuarterTurns = 0;
   const fieldBackgroundButtons = byId("romb-field-background").querySelectorAll("[data-romb-background]");
   const fieldStage = byId("romb-field-stage");
-  let liveRelief,reliefRows=null;
+  let liveRelief, squareWalk, constructionFrames = null;
   const fieldAxis = draftTwo ? byId("romb-field-axis") : null;
   const fieldAxisPaths = fieldAxis?.querySelectorAll("path");
   const fieldAxisAButton = fieldAxis ? byId("romb-field-axis-a") : null;
@@ -1803,8 +1803,8 @@
         stepSize.style.setProperty("--romb-step-digits", digits);
       }
     }
-    stepMinus.disabled = !!reliefRows || count <= 1;
-    stepPlus.disabled = !!reliefRows || count >= maxStep;
+    stepMinus.disabled = !!constructionFrames || count <= 1;
+    stepPlus.disabled = !!constructionFrames || count >= maxStep;
     if (stepSize.getAttribute("aria-valuenow") !== String(count)) stepSize.setAttribute("aria-valuenow", String(count));
   }
 
@@ -5911,7 +5911,7 @@
   }
 
   function stepForward() {
-    if(reliefRows)return moveRelief(reliefRows.at+1);
+    if(constructionFrames)return moveConstruction(constructionFrames.at+1);
     if (fieldWave?.values) return fieldWave.manualSeek(Math.min(maxFrame, (fieldWave.target ?? fieldWave.transportFrame) + stepCount()));
     if (deferStepForSearch(stepForward)) return;
     if (draftTwo && mainTab && (handLoop?.bits || !frameSequenceActive())) return stepBy(1);
@@ -5938,7 +5938,7 @@
   }
 
   function stepBack() {
-    if(reliefRows)return moveRelief(reliefRows.at-1);
+    if(constructionFrames)return moveConstruction(constructionFrames.at-1);
     if (fieldWave?.values) return fieldWave.manualSeek(Math.max(0, (fieldWave.target ?? fieldWave.transportFrame) - stepCount()));
     if (deferStepForSearch(stepBack)) return;
     if (draftTwo && mainTab && (handLoop?.bits || !frameSequenceActive())) return stepBy(-1);
@@ -15415,14 +15415,14 @@
     if (libraryRestoring) return;
     const wave = fieldWave?.values ? fieldWave : null;
     const selectedSource = wave?.sourceControl ?? null;
-    libraryMarkers = reliefRows ? [] : libraryEntries.flatMap(item => {
+    libraryMarkers = constructionFrames ? [] : libraryEntries.flatMap(item => {
       const state = item.scene?.animatrix;
       if (!!state !== !!wave || state && (state.controlSource ?? null) !== selectedSource) return [];
       const at = state ? selectedSource === null ? state.pass : state.sources?.[selectedSource]?.frame ?? state.sourceFrame : item.scene.frame;
       return Number.isSafeInteger(at) && at >= 0 && at <= maxFrame ? [{id:item.libraryId, frame:at}] : [];
     });
-    const actualFrame = reliefRows ? reliefRows.at : wave ? wave.transportFrame : frame;
-    const targetFrame = reliefRows ? null : wave ? wave.target : sliderDestination();
+    const actualFrame = constructionFrames ? constructionFrames.at : wave ? wave.transportFrame : frame;
+    const targetFrame = constructionFrames ? null : wave ? wave.target : sliderDestination();
     if (!wave && frame > normalSliderMax) {
       const span = 2 * (isVertical() ? field.H : field.W) + 1;
       const limit = Math.min(maxFrame, Math.ceil(frame / span) * span);
@@ -15434,7 +15434,7 @@
     if (!wave && gifControlsDirty) syncGifControls();
     const expectedEnd = reportedCycle?.returned ?? 0;
     const savedEnd = libraryMarkers.reduce((end, item) => Math.max(end, item.frame), 0);
-    const end = reliefRows ? reliefRows.last : wave ? Math.min(maxFrame, Math.max(savedEnd, wave.sourceControl === null ? 128 : normalSliderMax, Math.ceil((Math.max(actualFrame, targetFrame ?? 0) + 1) / 128) * 128))
+    const end = constructionFrames ? constructionFrames.last : wave ? Math.min(maxFrame, Math.max(savedEnd, wave.sourceControl === null ? 128 : normalSliderMax, Math.ceil((Math.max(actualFrame, targetFrame ?? 0) + 1) / 128) * 128))
       : Math.max(savedEnd, cycle?.period ? cycle.start + cycle.period - 1
         : Math.max(normalSliderMax, expectedEnd <= maxFrame ? expectedEnd : 0));
     const limit = String(end);
@@ -15445,7 +15445,7 @@
     const inlineValue = byId("romb-frame-inline-value");
     if (inlineValue) {
       const stepLabel = bookEnabled ? subframe + "/" + lastSubframe() : String(phaseOrder[subframe] + 1);
-      inlineValue.textContent = formatter.format(actualFrame) + (!reliefRows && frameSequenceActive() ? " · " + stepLabel : "");
+      inlineValue.textContent = formatter.format(actualFrame) + (!constructionFrames && frameSequenceActive() ? " · " + stepLabel : "");
       const first = Number(frameSlider.min) || 0;
       const position = value => 100 * clamp((value - first) / Math.max(1, end - first), 0, 1);
       const actual = position(actualFrame), target = position(targetFrame ?? actualFrame);
@@ -15478,10 +15478,10 @@
       track.style.setProperty("--frame-actual", actual + "%");
       track.style.setProperty("--frame-pending-from", Math.min(actual, target) + "%");
       track.style.setProperty("--frame-pending-to", Math.max(actual, target) + "%");
-      const unit = reliefRows ? "Строка XOR " : wave && wave.sourceControl === null ? "Проход " : "Кадр ";
+      const unit = constructionFrames?.draw ? "Ход Серпа " : constructionFrames ? "Строка XOR " : wave && wave.sourceControl === null ? "Проход " : "Кадр ";
       frameSlider.setAttribute("aria-valuetext", unit + actualFrame + (targetFrame === null ? "" : ", намечен " + targetFrame));
     }
-    if (wave||reliefRows) return end;
+    if (wave||constructionFrames) return end;
     if (reportedCycle) {
       const progress = (frameSlider.valueAsNumber / end * 100) + "%";
       if (root.style.getPropertyValue("--frame-progress") !== progress) root.style.setProperty("--frame-progress", progress);
@@ -17904,6 +17904,7 @@
     const buttons = icons.map(([name, path], index) => {
       const button = command(index === OFF ? "off" : index, name, path);
       button.addEventListener("click", () => {
+        squareWalk?.close();
         if (tip === index) return;
         close();
         tip = index;
@@ -17921,8 +17922,8 @@
       sync();
     });
     function sync() {
-      group.toggleAttribute("data-active", tip !== OFF);
-      buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(index === tip)));
+      group.toggleAttribute("data-active", tip !== OFF || !!squareWalk?.active);
+      buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(index === tip && !squareWalk?.active)));
       rotate.disabled = tip !== CENTER;
       rotate.title = rotate.disabled ? "Поворот на 45° доступен для сетки в центре" :
         "Поворот на 45° по часовой стрелке. Сейчас " + (turns * 45) + "°, масштаб " +
@@ -17930,6 +17931,18 @@
       rotate.setAttribute("aria-label", rotate.title);
     }
     sync();
+    if (!hubFour && !hubScene) {
+      squareWalk = window.RhombSerpSquares?.mount({
+        group, board:fieldBoard, size, one:serpOne,
+        start(last, draw, position) {
+          if (layer) close();
+          sync();
+          liveRelief?.close();
+          setConstruction(last, draw, position);
+        },
+        release() { setConstruction(0); sync(); }
+      });
+    }
     list.addEventListener("keydown", event => {
       const delta = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-3, ArrowDown:3}[event.key];
       if (!delta || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -18820,7 +18833,7 @@
     const base = !inline && ["http:", "https:"].includes(location.protocol)
       ? location.origin + (tabletCompat ? location.pathname.replace(/romb-2-tablet\.html$/, "romb-2.html") : location.pathname)
       : "https://1001100.online/mayatnik/" + publicPage;
-    return base + "#romb=" + code;
+    return base + (squareWalk?.link() || "") + "#romb=" + code;
   }
 
   function readShareScene(hash = location.hash) {
@@ -20237,32 +20250,34 @@
     announcement.textContent = "Кадр " + formatter.format(frame) + positionText() + contactText();
   }
 
-  // The shared transport can present a finite XOR construction while the
-  // Pendulum stays paused at its original frame. Never seek its bit arrays.
-  function setReliefRows(last){
-    if(!last&&!reliefRows)return;
-    if(last&&!reliefRows){
+  // The shared transport presents either XOR growth or the square walk
+  // while the Pendulum stays paused at its original frame.
+  function setConstruction(last, draw = null, at = 1){
+    if(!last&&!constructionFrames)return;
+    if(last&&!constructionFrames){
       if(fieldWave?.values)fieldWave.pause();
       pauseForPicker();
     }
-    reliefRows=last?{at:1,last,running:false,next:0}:null;
+    constructionFrames=last?{at,last,running:false,next:0,draw}:null;
     fieldStage.toggleAttribute("data-xor-rows",!!last);
     stepSize.disabled=!!last;
-    frameSlider.setAttribute("aria-label",last?"Кадр роста XOR":"Кадр Маятника");
+    frameSlider.setAttribute("aria-label",draw?"Ход квадратов Серпа":last?"Кадр роста XOR":"Кадр Маятника");
     frameSlider.min=last?"1":"0";
     syncTransport();syncFrameSlider();
-    liveRelief?.update();
+    if (draw) draw(at);
+    else liveRelief?.update();
   }
-  function moveRelief(at,running=false){
-    reliefRows.at=clamp(at,1,reliefRows.last);
-    reliefRows.running=running&&reliefRows.at<reliefRows.last;
-    reliefRows.next=performance.now()+delay;
+  function moveConstruction(at,running=false){
+    constructionFrames.at=clamp(at,1,constructionFrames.last);
+    constructionFrames.running=running&&constructionFrames.at<constructionFrames.last;
+    constructionFrames.next=performance.now()+delay;
     syncTransport();syncFrameSlider();
-    liveRelief.update();
-    if(reliefRows.running)schedule();
+    if (constructionFrames.draw) constructionFrames.draw(constructionFrames.at);
+    else liveRelief?.update();
+    if(constructionFrames.running)schedule();
   }
   function syncFieldPlayback() {
-    const running=reliefRows ? reliefRows.running : fieldWave?.values ? fieldWave.playbackState().running :
+    const running=constructionFrames ? constructionFrames.running : fieldWave?.values ? fieldWave.playbackState().running :
       playing || !!(sliderSeek?.pauseAtTarget && pending);
     fieldActions?.toggleAttribute("data-playing",running);
     topTransport?.topPlay.toggleAttribute("data-playing",running);
@@ -20275,12 +20290,12 @@
     syncStepArrows();
     syncPhaseOrder();
     const wave = fieldWave?.values ? fieldWave : null;
-    const moving = reliefRows ? reliefRows.running : wave ? wave.moving : playing || pending !== 0 || queuedSearchStep !== null;
+    const moving = constructionFrames ? constructionFrames.running : wave ? wave.moving : playing || pending !== 0 || queuedSearchStep !== null;
     if (hubScene && sentHubPlaying !== moving) {
       sentHubPlaying = moving;
       window.parent.postMessage({type: "zerk-hub-rhomb-transport", playing: moving}, location.origin === "null" ? "*" : location.origin);
     }
-    const manualTransport = !reliefRows && steering && !wave;
+    const manualTransport = !constructionFrames && steering && !wave;
     const lowerPlaying = !manualTransport && moving;
     play.toggleAttribute("data-manual-locked",manualTransport);
     play.setAttribute("aria-pressed", String(lowerPlaying));
@@ -20310,9 +20325,9 @@
     const firstStep = (seekTarget ?? frame) === 0 && !(cycling && (subframe > 0 || noMotion || cycle?.lap > 0));
     stepButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) >= maxFrame : resizing || (noMotion && !cycling) || lastStep;
     backButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) === 0 : resizing || firstStep;
-    if(reliefRows){
-      stepButton.disabled=reliefRows.at===reliefRows.last;
-      backButton.disabled=reliefRows.at===1;
+    if(constructionFrames){
+      stepButton.disabled=constructionFrames.at===constructionFrames.last;
+      backButton.disabled=constructionFrames.at===1;
       if(loopButton)loopButton.disabled=true;
       if(manualButton)manualButton.disabled=true;
     }
@@ -20323,7 +20338,7 @@
       for (const [direction, button, source] of playStepButtons) {
         const title = (wave ? "Строка" : "Шаг") + (direction < 0 ? " назад" : " вперёд");
         if (button.getAttribute("aria-label") !== title) button.setAttribute("aria-label",title);
-        button.disabled = wave && !reliefRows ? !wave.canStepRow(direction) || Boolean(recording || liveRecorder?.active || fieldResize)
+        button.disabled = wave && !constructionFrames ? !wave.canStepRow(direction) || Boolean(recording || liveRecorder?.active || fieldResize)
           : source.disabled;
       }
     }
@@ -20335,7 +20350,7 @@
     let blocked = wave ? wave.suspended || (!moving && wave.transportFrame >= maxFrame) : resizing || (noMotion && !cycling) || (!moving && (hubFour && playDirection < 0 ? firstStep : lastStep));
     if (manualTransport && handLoop) blocked=!playing && !manualSegment && !manualLoopReady() && !(handLoop.recording && handLoop.last>handLoop.first);
     if (groupActive() && !wave) blocked=!playing && !groupReady();
-    play.disabled = !reliefRows&&(manualTransport || blocked);
+    play.disabled = !constructionFrames&&(manualTransport || blocked);
     topTransport?.syncPlay();
     if (manualPlay) {
       manualPlay.disabled=blocked;
@@ -20510,8 +20525,8 @@
       if (cellSound?.enabled) cellSound.clear();
       return;
     }
-    if(reliefRows?.running){
-      if(now>=reliefRows.next)moveRelief(reliefRows.at+1,true);
+    if(constructionFrames?.running){
+      if(now>=constructionFrames.next)moveConstruction(constructionFrames.at+1,true);
       else schedule();
     }
     restorePendingAnimatrix();
@@ -22624,7 +22639,7 @@
 
   function togglePlay() {
     if (hubPlayer) resumeHubScene = false;
-    if(reliefRows)return moveRelief(reliefRows.at===reliefRows.last?1:reliefRows.at,!reliefRows.running);
+    if(constructionFrames)return moveConstruction(constructionFrames.at===constructionFrames.last?1:constructionFrames.at,!constructionFrames.running);
     if (fieldWave?.values) {
       fieldWave.togglePlayback();
       if (fieldWave.playbackState().running) revealPlaybackGroups();
@@ -22812,6 +22827,11 @@
     if (assemblyFormat || variantDialog?.open || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
         event.shiftKey || target.isContentEditable ||
         (!frameKey && target.closest?.("input, select, textarea, .romb-route-picker[open]"))) return;
+    if (event.key === "Escape" && squareWalk?.active && !document.querySelector("dialog[open]")) {
+      event.preventDefault();
+      squareWalk.close();
+      return;
+    }
     if (event.key==="Escape" && fieldStage.hasAttribute("data-live-3d") && !document.querySelector("dialog[open]")) {
       event.preventDefault();
       liveRelief.close();
@@ -22861,7 +22881,7 @@
     }
   });
   byId("romb-reset").addEventListener("click", () => {
-    if(reliefRows)return moveRelief(1);
+    if(constructionFrames)return moveConstruction(1);
     if (fieldWave?.values) {
       fieldWave.manualSeek(0);
       if (draftTwo) { sequenceSearch?.restart(0); redraw(); }
@@ -24155,7 +24175,7 @@
   frameSlider.addEventListener("change", schedule);
   frameSlider.addEventListener("input", () => {
     const target = frameSlider.valueAsNumber;
-    if(reliefRows)return moveRelief(target);
+    if(constructionFrames)return moveConstruction(target);
     if (hubPlayer) resumeHubScene = false;
     if (modernTransport) showSeekProgress(fieldWave?.values ? fieldWave.transportFrame : frame, target);
     if (fieldWave?.values) return fieldWave.manualSeek(target);
@@ -24962,7 +24982,7 @@
     const controls = RhombTransport.mountControls({
       byId, draftTwo:modernTransport || draftTwo, modern:modernTransport, mountLibraryMarkerJump,
       stepRow(direction, source) {
-        if (fieldWave?.values&&!reliefRows) fieldWave.stepRow(direction);
+        if (fieldWave?.values&&!constructionFrames) fieldWave.stepRow(direction);
         else source.click();
       },
       addPhase: mainTab ? playCell => {
@@ -25647,7 +25667,7 @@
       controls:mountRhombTransport(), mountStrobeShortcuts, syncFrameSlider,
       fieldBoard:mainTab ? fieldBoard : null,
       getFrames() {
-        if(reliefRows)return {actual:reliefRows.at,target:null};
+        if(constructionFrames)return {actual:constructionFrames.at,target:null};
         const wave = fieldWave?.values ? fieldWave : null;
         return {actual:wave ? wave.transportFrame : frame, target:wave ? wave.target : sliderDestination()};
       },
@@ -26008,16 +26028,19 @@
       triangle3D.type="button";
       topTabOrder.push("relief");
       mountTopTab(triangle3D,"relief","Открыть текущее построение в 3D",triangle3D,"3D");
+      for (const control of [open3D, triangle3D]) {
+        control.addEventListener("click", () => squareWalk?.close(), true);
+      }
       liveRelief=window.RhombRelief.mount({
         stage:fieldStage,buttons:[open3D,triangle3D],report:showShareStatus,
-        openViewer:showRelief,growth:setReliefRows,
+        openViewer:showRelief,growth:last => setConstruction(last),
         transport(key){
           if(key==="ArrowLeft")stepBack();
           else if(key==="ArrowRight")stepForward();
           else if(key==="Space")togglePlay();
         },
         read(folded){
-          if(reliefRows)return {at:reliefRows.at,name:"Серпинский"};
+          if(constructionFrames && !constructionFrames.draw)return {at:constructionFrames.at,name:"Серпинский"};
           if(!field||fieldResize||libraryRestoring||fieldWave?.partial)return null;
           const wave=fieldWave?.values ? fieldWave : null;
           const block=wave?.displayBlocks?.[wave.sourceControl??0]?.source;
@@ -26737,6 +26760,7 @@
   } else if (mainTab) window.addEventListener("pagehide", saveReloadScene);
   if (hubScene) syncFrameSlider();
   if (hubFour && window.parent === window) togglePlay();
+  if (squareWalk && query.has("serp")) requestAnimationFrame(() => squareWalk.open(query));
   if (draftTwo) requestAnimationFrame(() => root.setAttribute("data-controls-ready",""));
   if (sharedPlayer && fieldActions && query.get("arrows") === "1") {
     const tuning = document.createElement("script");

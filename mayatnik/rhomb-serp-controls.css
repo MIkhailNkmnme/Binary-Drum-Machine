@@ -278,6 +278,11 @@
     background:var(--romb-button-fill);
   }
 
+  /* Native-resolution square construction, below the controls and transport. */
+  #rhomb-pendulum #romb-serp-squares {
+    position:fixed; inset:0; z-index:4; width:100%; height:100%; max-width:none; max-height:none;
+    margin:0; border:0; padding:0; background:#395b67; image-rendering:pixelated;
+  }
   /* The nine tips occupy the same positions as their anchors on the screen. */
   #rhomb-pendulum #romb-serp-group[data-active] { --romb-group-color:#78e4ee; }
   #rhomb-pendulum #romb-serp-options {
