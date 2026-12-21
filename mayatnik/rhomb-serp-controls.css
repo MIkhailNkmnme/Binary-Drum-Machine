@@ -1029,9 +1029,9 @@
     & > .romb-draft-hub {
       --romb-font:"Zerk Serp",monospace;
       position:absolute; top:100%; left:0;
-      /* Use the next complete Pascal triangle on dense screens. */
-      --hub-rows:128; --hub-ink:var(--hub-ink-128,none);
-      @media (min-resolution:1.5dppx) { --hub-rows:256; --hub-ink:var(--hub-ink-256,none); }
+      /* Keep the upper-left subtriangle at the original pixel pitch. */
+      --hub-rows:64; --hub-ink:var(--hub-ink-64,none);
+      @media (min-resolution:1.5dppx) { --hub-rows:128; --hub-ink:var(--hub-ink-128,none); }
       width:calc((2 * var(--hub-rows) - 1) * var(--serp-dot,1px));
       height:calc(var(--hub-rows) * var(--serp-dot,1px));
       clip-path:polygon(0 0,100% 0,50% 100%);
@@ -1040,9 +1040,10 @@
       opacity:0; pointer-events:none;
       &::before, &::after { content:none; }
       & > span {
-        margin:calc(var(--hub-rows) * var(--serp-dot,1px) / 4) 0 0;
-        padding:1px 4px; background:transparent; color:#c3eaf0;
-        font:400 16px/16px var(--romb-font); letter-spacing:0;
+        --hub-quarter:calc(var(--hub-rows) * var(--serp-dot,1px) / 4);
+        margin:var(--hub-quarter) 0 0;
+        background:transparent; color:#c3eaf0;
+        font:400 min(16px,var(--hub-quarter))/var(--hub-quarter) var(--romb-font); letter-spacing:0;
       }
       &:is(:hover,:focus-visible) > span { color:#fff; text-decoration:underline; }
     }

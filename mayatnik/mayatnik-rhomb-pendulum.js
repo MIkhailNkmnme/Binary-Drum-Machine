@@ -18025,7 +18025,7 @@
     root.style.setProperty("--serp-title-mark", titleTriangle(16));
     const hub = root.querySelector(".romb-hub-below > .romb-draft-hub");
     if (hub) {
-      for (const rows of [128, 256]) hub.style.setProperty("--hub-ink-" + rows, titleTriangle(rows, true));
+      for (const rows of [64, 128]) hub.style.setProperty("--hub-ink-" + rows, titleTriangle(rows, true));
     }
     for (const [button, color] of colors) {
       button.style.setProperty("--serp-pixels", ink(color || "#e1f2ec", button.id === "romb-one-levels"));
