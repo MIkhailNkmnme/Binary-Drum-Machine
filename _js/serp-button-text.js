@@ -46,7 +46,8 @@
   const mini = '16px "Zerk Serp Mini"';
   const micro = '16px "Zerk Serp Micro"';
   const fold = '16px "Zerk Serp Fold"';
-  const faces = {normal:main, mini, micro, fold};
+  const narrow = '16px "Zerk Serp Narrow"';
+  const faces = {normal:main, mini, micro, fold, narrow};
   let groupFace = "fold";
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx || !document.fonts || !window.ResizeObserver) return;
@@ -116,13 +117,19 @@
     return part.matches(".zgh-title, .romb-group-title") ? text.toUpperCase() : text.toLowerCase();
   }
 
-  // The lettering has even advances and the header is 127 pixels wide.
-  // Insert the odd pixel between letters, without moving the pixel grid.
+  // Use the middle gap only when the ink spans an even number of pixels.
+  // Narrow has a single trailing bearing and may have an odd advance.
   function titleParts(text) {
     const middle = Math.floor(text.length / 2);
     return [text.slice(0, middle), text.slice(middle)];
   }
-  function centerTitle(part, split) {
+  function centerTitle(part, split, face) {
+    let skipGap = false;
+    if (face === "narrow") {
+      ctx.font = narrow;
+      skipGap = ctx.measureText(split.join("")).width % 2 === 0;
+    }
+    part.toggleAttribute("data-serp-no-gap", skipGap);
     part.dataset.serpFirst = split[0];
     part.dataset.serpLast = split[1];
   }
@@ -135,7 +142,7 @@
         control.closest(".romb-frame-speed, .zgh-pin, [contenteditable]") ||
         control.querySelector("input:not([type=hidden]),select,textarea")) return closePreview();
     const caption = control.querySelector(".gz-nm, .zgh-title, [data-serp-face]") || control;
-    // The three original sizes are already unfolded. Leave their metrics
+    // Only the vertically folded master opens upwards. Keep other metrics
     // unchanged when the pointer moves over them.
     if (!edgeTab && (control.closest("#romb-serp-font .romb-route-options") ||
         (control.closest(".romb-control-group,#romb-level-groups") && groupFace !== "fold"))) return closePreview();
@@ -251,7 +258,7 @@
         closePreview();
         groupFace = choice.dataset.serpChoice;
         for (const item of choices) item.setAttribute("aria-pressed", String(item === choice));
-        summary.querySelector(".gz-nm").textContent = "шрифт " + choice.value;
+        summary.querySelector(".gz-nm").textContent = "шрифт " + choice.value + (groupFace === "narrow" ? " узкий" : "");
         summary.setAttribute("aria-label", "Шрифт кнопок · " + choice.getAttribute("aria-label"));
       }
       let saved;
@@ -313,7 +320,7 @@
         const face = fixed || (readout ? "micro" : compact ? (inGroup ? groupFace : "fold") :
           ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini");
         ctx.font = faces[face];
-        if (heading) space -= 1;
+        if (heading) space -= face === "narrow" ? 2 : 1;
         const canShorten = compact && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&
           !part.matches("output,[style*='--swatches']");
         const plain = canShorten && control.closest(".romb-control-group") ? groupLabel(label) : label;
@@ -332,7 +339,7 @@
       const refresh = source && (!source.isConnected || pending.has(source) || pending.has(source.querySelector(".zgh-title")));
       pending.clear();
       for (const [part, face, short, title] of changes) {
-        if (title) centerTitle(part, titleParts(title));
+        if (title) centerTitle(part, titleParts(title), face);
         if (short) part.dataset.serpShort = short;
         else part.removeAttribute("data-serp-short");
         if (face) part.dataset.serpFace = face;
@@ -369,7 +376,7 @@
   }
 
   // If a font is unavailable, retain the original readable UI.
-  Promise.all([document.fonts.load(main), document.fonts.load(mini), document.fonts.load(micro), document.fonts.load(fold)])
+  Promise.all(Object.values(faces).map(font => document.fonts.load(font)))
     .then(faces => { if (faces.every(list => list.length)) start(); })
     .catch(() => {});
 })();

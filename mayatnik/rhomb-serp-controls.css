@@ -23,6 +23,12 @@
   font-display:swap;
 }
 
+@font-face {
+  font-family:"Zerk Serp Narrow";
+  src:url("../_fonts/ZerkSerpNarrow.ttf?v=830") format("truetype");
+  font-display:swap;
+}
+
 /* Existing per-button type overrides use !important. Limit the override
    to the text nodes selected by serp-button-text.js in the standalone draft. */
 @layer serp-labels {
@@ -70,6 +76,7 @@
     pointer-events:none;
   }
   [data-serp-face="normal"] { --serp-face:"Zerk Serp"; }
+  [data-serp-face="narrow"] { --serp-face:"Zerk Serp Narrow"; }
   [data-serp-face="mini"] { --serp-face:"Zerk Serp Mini"; }
   [data-serp-face="fold"] {
     --serp-face:"Zerk Serp Fold";
@@ -115,6 +122,8 @@
         letter-spacing:0 !important;
       }
       &::before { content:attr(data-serp-first); margin-right:1px; }
+      &[data-serp-face="narrow"]::before { margin-left:1px; }
+      &[data-serp-no-gap]::before { margin-right:0; }
       &::after { content:attr(data-serp-last); }
     }
     #rhomb-pendulum .romb-control-group :is(button,summary,a.gz-hx,.gz-half):is(
@@ -123,6 +132,8 @@
       /* A one-pixel bearing puts the first ink column at x=8. */
       padding-inline:var(--caption-pad,7px) !important;
     }
+    #rhomb-pendulum .romb-control-group :is(button,summary,a.gz-hx,.gz-half):is(
+        [data-serp-face="narrow"],:has(> [data-serp-face="narrow"])) { --caption-pad:8px 7px; }
     #rhomb-pendulum .romb-control-group .romb-parity > button.gz-half.gz-h1 {
       --caption-pad:14px 7px;
     }
@@ -410,7 +421,7 @@
   /* The 14px master can have a two-pixel descender. Leave the last
      pixel in the grid gap visible without changing button dimensions. */
   #rhomb-pendulum .romb-control-group :is(.gz-hx:not(.gz-pair),.gz-half):is(
-      [data-serp-face="normal"],:has(> .gz-nm[data-serp-face="normal"])) {
+      [data-serp-face="normal"],[data-serp-face="narrow"],:has(> .gz-nm:is([data-serp-face="normal"],[data-serp-face="narrow"]))) {
     --serp-hex:polygon(0 50%,7.5px 0,calc(100% - 7.5px) 0,100% 50%,
       calc(100% - 7.5px) 100%,calc(100% - 7.5px) calc(100% + 1px),
       7.5px calc(100% + 1px),7.5px 100%);

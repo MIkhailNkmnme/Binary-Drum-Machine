@@ -137,8 +137,8 @@ def add_ink_layers(font, layers):
     font['COLR'] = buildCOLR(paints, version=1, glyphMap=font.getReverseGlyphMap())
 
 
-def glyph(rows, width, height, second=False, *, folded=False):
-    """Fold both rows of the primary diagonal into one solid 2 × 1 cell."""
+def glyph(rows, width, height, second=False, *, folded=False, narrow=False):
+    """Fold each diagonal pair into a 2 × 1 or 1 × 2 stroke on the pixel grid."""
     dots = ((1, 0), (0, 1)) if second else ((0, 0), (1, 1))
     pitch = 1 if folded else 2
     pen = TTGlyphPen(None)
@@ -147,7 +147,7 @@ def glyph(rows, width, height, second=False, *, folded=False):
             if not mask & (1 << (width - col - 1)):
                 continue
             for dx, dy in dots:
-                x = (1 + 2 * col + dx) * UNIT
+                x = (col if narrow else 1 + 2 * col + dx) * UNIT
                 y = ((height - row) * pitch - 1 - (0 if folded else dy)) * UNIT
                 pen.moveTo((x, y))
                 pen.lineTo((x, y + UNIT))
@@ -205,18 +205,19 @@ def export_serp_rows():
     (folder / 'serp-micro.tsv').write_text('\n'.join(lines) + '\n', encoding='utf-8-sig')
 
 
-def build(family, master, height, digit_width, *, folded=False):
+def build(family, master, height, digit_width, *, folded=False, narrow=False):
     pixels = master_rows(master)
     cmap = {ord(c): f'uni{ord(c):04X}' for c in pixels}
-    outlines = {'.notdef': glyph([7] + [5] * (height - 2) + [7], 3, height, folded=folded)}
-    advances = {'.notdef': 8 * UNIT}
+    outlines = {'.notdef': glyph([7] + [5] * (height - 2) + [7], 3, height, folded=folded, narrow=narrow)}
+    step = (1 if narrow else 2) * UNIT
+    advances = {'.notdef': 4 * step}
     layers = {}
     for char, rows in pixels.items():
         width = glyph_width(char, rows, digit_width)
         name = cmap[ord(char)]
-        outlines[name] = glyph(rows, width, height, folded=folded)
-        advances[name] = 2 * (width + 1) * UNIT
-        if folded and any(rows):
+        outlines[name] = glyph(rows, width, height, folded=folded, narrow=narrow)
+        advances[name] = (width + 1) * step
+        if (folded or narrow) and any(rows):
             # A solid COLR layer keeps the same pixel rasterizer as the open face.
             layers[name] = None
         elif any(rows):
@@ -259,5 +260,6 @@ if __name__ == '__main__':
     export_serp_rows()
     build('Zerk Serp', REGULAR, 7, 5)
     build('Zerk Serp Fold', REGULAR, 7, 5, folded=True)
+    build('Zerk Serp Narrow', REGULAR, 7, 5, narrow=True)
     build('Zerk Serp Mini', MINI, 5, 3)
     build('Zerk Serp Micro', MICRO, 3, 3)
