@@ -1290,9 +1290,12 @@
       }
       function setStrip(open) {
         o.parityStrip=open;
-        if (!open && current) current.sources=[];
+        if (!open) {
+          if (current) current.sources=[];
+          strip?.clear();
+        }
         saveColors();
-        if (open) requestAnimationFrame(()=>strip?.reveal());
+        if (open) requestAnimationFrame(()=>{if (o.parityStrip) strip?.reveal();});
       }
       function bindParity(panel,bit,paletteKey,enabledKey,depthKey) {
         panel.dataset.bit=bit;
@@ -1805,8 +1808,8 @@
           presetDialog.showModal();
         });
         stripButton=paletteButton(actions,'Лента','Чётные и нечётные по всем разрядам под полем',()=>{
-          if (!o.parityStrip) setStrip(true);
-          else strip.reveal();
+          if (o.parityStrip) strip.close();
+          else setStrip(true);
         });
         stripButton.setAttribute('aria-controls','romb-parity-strip');
         window.addEventListener('storage',e=>{if (e.key===presetKey) renderPresets();});

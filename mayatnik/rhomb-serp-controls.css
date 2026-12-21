@@ -441,10 +441,23 @@
     #romb-assembly-center-options,.romb-motion-options) { gap:var(--serp-gap); }
   #rhomb-pendulum .romb-foldable.romb-control-group { padding-bottom:var(--serp-gap); }
   #rhomb-pendulum .romb-group-panel { padding-block:var(--serp-gap) 0; }
-  /* Inset the rail to the shoulders of the buttons, leaving the controls
-     and their hit areas full width. Popup lists keep their own contour. */
+  /* One straight edge from the open heading to the foot. Clip the whole
+     painted stack, including the pressed rims, without moving the grid.
+     Native popovers paint in the top layer outside this clip. */
   #rhomb-pendulum .romb-foldable > .romb-group-panel::before { content:none; }
-  #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content { position:relative; }
+  #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content {
+    position:relative;
+    clip-path:inset(0 var(--rail-inset));
+  }
+  @supports not selector(:popover-open) {
+    #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content:has([data-popup-visible]) {
+      clip-path:none;
+    }
+  }
+  :scope[data-serp-tall] #rhomb-pendulum .romb-foldable .romb-group-content
+      :is(button,summary,a).gz-hx:not(.gz-pair,.romb-route-options *) {
+    --serp-pad:var(--rail-inset);
+  }
   #rhomb-pendulum :is(.romb-foldable > .romb-group-panel > .romb-group-content, .romb-route-options[data-hover-list]) {
     --rail-step:calc(var(--serp-height) + var(--serp-gap));
     --rail-center:calc(var(--serp-height) / 2);

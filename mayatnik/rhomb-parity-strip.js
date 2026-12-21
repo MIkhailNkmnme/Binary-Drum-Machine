@@ -80,7 +80,11 @@
     }
     back.onclick=all.onclick=()=>select(null);
     root.querySelector('[data-up]').onclick=goField;
-    root.querySelector('[data-close]').onclick=()=>{goField();if (options().parityStrip) setOpen(false);};
+    function close(){
+      goField();
+      if (options().parityStrip) setOpen(false);
+    }
+    root.querySelector('[data-close]').onclick=close;
     let snapshot=null, generation=0, raf=0;
     const cards=[], nearby=new Set();
     const observer=new IntersectionObserver(entries=>{
@@ -220,7 +224,7 @@
       }
       schedule();
     }
-    return {sync,clear,reveal};
+    return {sync,clear,reveal,close};
   }
   window.RhombParityStrip={mount};
 })();
