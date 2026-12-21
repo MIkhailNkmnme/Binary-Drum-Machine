@@ -592,8 +592,12 @@
     --outline:polygon(evenodd,0 0,100% 0,50% 100%,0 0,
       2px 1px,calc(100% - 2px) 1px,50% calc(100% - 1px),2px 1px);
     clip-path:none; background:transparent; padding:0;
-    &[data-edge-tall] { height:31px; --text-y:8px; }
+    /* Keep the three capitals in the wide part of either triangle. */
+    &[data-edge-tall] { height:31px; --text-y:3px; }
+    &[data-grid-edge="top"]:not([data-edge-tall]) { --text-y:-1px; }
     &[data-grid-edge="bottom"] {
+      --text-y:2px;
+      &[data-edge-tall] { --text-y:13px; }
       --triangle:polygon(0 100%,50% 0,100% 100%);
       &::before { transform:scaleY(-1); }
     }
@@ -618,9 +622,9 @@
       color:transparent; text-overflow:clip;
     }
     & > .zgh-title::after {
-      --serp-face:"Zerk Serp Micro"; content:attr(data-edge-label); position:absolute; inset:0;
-      color:#e6f5ff; font:16px/15px "Zerk Serp Micro",monospace !important;
-      letter-spacing:0; text-align:left; white-space:nowrap;
+      --serp-face:"Zerk Serp Mini"; content:attr(data-edge-label); position:absolute; inset:0;
+      color:#e6f5ff; font:16px/15px "Zerk Serp Mini",monospace !important;
+      letter-spacing:0; text-align:center; text-transform:uppercase; white-space:nowrap;
     }
   }
   #rhomb-pendulum #romb-width-minus-one {
