@@ -800,10 +800,10 @@
     height:var(--size-line);
   }
 
-  /* The two level columns have equal row tracks, even for hidden settings. */
+  /* Shared palette rows above the separate bit controls. */
   :scope #romb-level-groups {
     --summary-height:var(--serp-height);
-    --bar-height:calc(3 * var(--summary-height) + 2 * var(--serp-gap));
+    --bar-height:min(56dvh,calc(12 * var(--summary-height) + 24px));
   }
   :scope #romb-level-groups, :scope #romb-level-groups .level-summary {
     grid-template-columns:repeat(2,var(--serp-width)); gap:var(--serp-gap);
@@ -822,13 +822,59 @@
   }
   :scope #romb-level-groups .level-filter { gap:var(--serp-gap); }
   :scope #romb-level-groups .level-filter button { --tip:var(--gz-n,7.5px); padding-inline:6px; }
-  :scope #romb-level-groups .level-gradient,
-  :scope #romb-level-groups .level-parity div { gap:var(--serp-gap); }
-  :scope #romb-level-groups .level-gradient input { width:var(--serp-quarter); }
-  :scope #romb-level-groups .level-gradient button,
-  :scope #romb-level-groups .level-parity .level-follow button {
-    width:var(--serp-half); --tip:var(--gz-n,7.5px); padding:0;
+  :scope #rhomb-pendulum #romb-level-groups .level-summary {
+    max-height:var(--bar-height); overflow-y:auto; overscroll-behavior:contain;
+    scrollbar-width:none; grid-auto-rows:max-content;
+    .level-palette-list, .level-palette-actions {
+      grid-column:1/-1; display:grid; width:100%; gap:var(--serp-gap);
+    }
+    .level-palette-row {
+      display:grid; grid-template-columns:1fr 1fr; gap:var(--serp-gap);
+      height:var(--summary-height);
+    }
+    .level-palette-row > span {
+      display:grid; grid-template-columns:20px 1fr 20px; align-items:center;
+      text-align:center; color:#dfe6f5; background:var(--romb-button-fill);
+      --romb-font:"Zerk Serp Mini","Zerk Teletype",monospace;
+      font:400 16px/var(--summary-height) var(--romb-font);
+    }
+    /* Show the two halves of the same ramp outside the caption. */
+    .level-palette-row > span::before, .level-palette-row > span::after {
+      content:""; height:7px; margin-inline:2px;
+      background:var(--gradient-1,var(--swatches,none) left / 200% 100% no-repeat);
+    }
+    .level-palette-row > span::after {
+      background:var(--gradient-0,var(--swatches,none) right / 200% 100% no-repeat);
+    }
+    .level-palette-pair {
+      display:grid; grid-template-columns:1fr 1fr; gap:var(--serp-gap);
+      & > :first-child { --edge:#ffcf7d; }
+      & > :last-child { --edge:#76cfef; }
+    }
+    .level-palette-pair button, .level-palette-actions button {
+      width:100%; min-width:0; padding-inline:0; --tip:var(--gz-n,7.5px);
+    }
+    .level-palette-pair > button:first-child {
+      clip-path:polygon(0 50%,var(--tip) 0,100% 0,100% 100%,var(--tip) 100%);
+    }
+    .level-palette-pair > button:last-child {
+      clip-path:polygon(0 0,calc(100% - var(--tip)) 0,100% 50%,calc(100% - var(--tip)) 100%,0 100%);
+    }
+    .level-palette-pair button[aria-pressed=true] {
+      color:#08121c; background:var(--edge);
+      &::before { background:var(--edge); }
+    }
+    .level-gradient {
+      display:grid; grid-template-columns:15px 1fr 15px; gap:1px; align-items:center;
+    }
+    .level-gradient input {
+      width:15px; height:15px; padding:0; border:none; background:transparent; cursor:pointer;
+      &::-webkit-color-swatch-wrapper { padding:1px; }
+    }
+    .level-gradient button { --tip:7px; }
+    .level-palette-actions { grid-template-columns: 1.2fr 1fr .8fr; }
   }
+  :scope #romb-level-groups .level-parity div { gap:var(--serp-gap); }
   :scope #romb-level-groups .level-follow label { width:var(--serp-half); justify-content:center; gap:3px; }
   :scope #rhomb-pendulum #romb-level-groups .level-parity {
     .level-depth-trigger { padding-inline:8px 14px; }

@@ -943,7 +943,7 @@
         #romb-level-table .level-swatches{display:flex;gap:2px}
         #romb-level-table .level-swatches input{width:15px;flex:1}
         #romb-level-table .level-swatches input:disabled{opacity:1;cursor:default}
-        :is(#romb-level-table,#romb-level-groups) button[style*="--swatches"]::after{content:"";position:absolute;bottom:3px;left:16px;right:16px;
+        #romb-level-table button[style*="--swatches"]::after{content:"";position:absolute;bottom:3px;left:16px;right:16px;
           height:2px;background:var(--swatches);pointer-events:none}
         #romb-level-table .level-filter input{display:inline-block;font:inherit;margin:0;width:62px;height:24px;background:#081820;border:1px solid #416675;color:#fff;cursor:text;text-align:center}
         @container (max-width:505px) {
@@ -1028,13 +1028,10 @@
         #romb-level-groups[data-edge="bottom"] .level-branch{flex-direction:column-reverse}
         #romb-level-groups .zgh-head{font-size:11px;font-weight:400;letter-spacing:0;touch-action:manipulation}
         #romb-level-groups .zgh-head:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1px var(--c)}
-        /* Keep both columns anchored even when parity, stride or brightness is hidden. */
+        /* The shared palette is independent of the two foldable settings panels. */
         #romb-level-groups section{--row:24px;--stride:20px;--gap:2px;
           box-sizing:border-box;padding:2px;margin:0;display:grid;grid-template-columns:120px;
-          grid-template-rows:[visibility] var(--row) repeat(${Object.keys(palettes).length},var(--row))
-            [gradient] var(--row) [solo] var(--row)
-            [options] calc(3 * var(--row) + var(--stride) + 3 * var(--gap) + 6px)
-            [solid] var(--row) [linked] var(--row) [picker] var(--row);
+          grid-template-rows:[solo] var(--row) [options] auto;
           gap:var(--gap);max-height:calc(100dvh - 120px - var(--bar-height));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
           background:#0e1116;border-bottom:1px solid var(--c)}
         #romb-level-groups section::-webkit-scrollbar{display:none}
@@ -1044,14 +1041,7 @@
           justify-content:space-evenly;min-height:24px;font-size:11px;color:var(--c)}
         #romb-level-groups .level-zero-color{background:transparent;cursor:pointer;width:52px;height:24px;border:0;padding:0}
         #romb-level-groups .level-brightness input{order:1;width:106px;height:24px;accent-color:var(--c);margin:0}
-        #romb-level-groups .level-bit-visibility{grid-row:visibility}
-        #romb-level-groups .level-gradient{grid-row:gradient;display:flex;align-items:center;gap:2px}
-        #romb-level-groups .level-gradient button{width:64px;--tip:7px;font-size:10px}
-        #romb-level-groups .level-gradient input{cursor:pointer;padding:0;border:none;background:transparent;width:26px;height:var(--row)}
         #romb-level-groups .level-only{grid-row:solo}
-        #romb-level-groups [data-zero-palette=solid]{grid-row:solid}
-        #romb-level-groups [data-zero-palette=linked]{grid-row:linked}
-        #romb-level-groups .level-zero-picker{grid-row:picker}
         #romb-level-groups .level-brightness{grid-row:options;align-content:center}
         #romb-level-groups .level-parity:not([hidden]){grid-row:options;display:grid;justify-items:center;
           grid-template-rows:repeat(3,var(--row)) var(--stride);gap:var(--gap);
@@ -1206,20 +1196,31 @@
       }
       const zeros=tools.querySelector('.level-zeros'), picker=zeros.querySelector('input');
       const brightness=tools.querySelector('.level-brightness'), slider=brightness.querySelector('input');
-      const bitVisibility=levelGroups ? [zeros,presets].map((section,bit)=>{
-        const button=paletteButton(section,'','',()=>{
+      const paletteList=el('div',{className:'level-palette-list'});
+      paletteList.setAttribute('role','group');
+      paletteList.setAttribute('aria-label','Выбор палитры для единиц и нулей');
+      function paletteRow(name,strip) {
+        const row=el('div',{className:'level-palette-row'});
+        const label=el('span',{textContent:name.toLowerCase()});
+        if (strip) label.style.setProperty('--swatches',strip);
+        const pair=el('div',{className:'level-palette-pair'});
+        pair.setAttribute('role','group');
+        pair.setAttribute('aria-label',name);
+        row.append(label,pair);
+        paletteList.append(row);
+        return pair;
+      }
+      const visibilityPair=levelGroups && paletteRow('Скрыть');
+      const bitVisibility=levelGroups ? [1,0].map(bit=>{
+        const button=paletteButton(visibilityPair,String(bit),'',()=>{
           o.hiddenBits^=1<<bit;
           saveColors();
         });
-        button.className='level-bit-visibility';
+        button.setAttribute('aria-label',bit?'Скрыть все единицы':'Скрыть все нули');
         return ()=>{
           const hidden=hidesBit(bit);
-          const action=hidden ? 'Показать' : 'Скрыть';
-          const label=action+' '+bit;
-          if (button.textContent===label) return;
-          button.textContent=label;
-          button.title=action+(bit ? ' все единицы' : ' все нули')+' на поле, сохранив настройки';
-          button.setAttribute('aria-label',button.title);
+          if (button.getAttribute('aria-pressed')===String(hidden)) return;
+          button.title=(hidden?'Показать':'Скрыть')+(bit?' все единицы':' все нули')+' на поле, сохранив настройки';
           button.setAttribute('aria-pressed',String(hidden));
         };
       }) : [];
@@ -1252,9 +1253,20 @@
         button.dataset.palette=key;
         const strip='linear-gradient(90deg,'+(colors.length?colors:levelPalette).join(',')+')';
         strips[key]=strip;
-        button.style.setProperty('--swatches',strip);
-        zeroButton(key,name,'Палитра для всех нулей').style.setProperty('--swatches',strip);
+        const zero=zeroButton(key,name,'Палитра для всех нулей');
+        if (levelGroups) {
+          const pair=paletteRow(name,strip);
+          for (const choice of [button,zero]) {
+            choice.textContent=choice===button?'1':'0';
+            choice.title=name+(choice===button?' для единиц':' для нулей');
+            choice.setAttribute('aria-label',choice.title);
+            pair.append(choice);
+          }
+        } else {
+          for (const choice of [button,zero]) choice.style.setProperty('--swatches',strip);
+        }
       }
+      const gradientPair=levelGroups && paletteRow('Градиент');
       const zeroParity=tools.querySelector('.level-parity'), oneParity=zeroParity.cloneNode(true);
       if (levelGroups) {
         zeros.append(zeroParity);
@@ -1327,11 +1339,15 @@
         solo.dataset.userLabel='';
         solo.onclick=()=>togglePart(o.parityOnly?.side===bit ? null : {depth,side:bit});
         if (levelGroups) {
-          section.append(rampRow,solo);
+          section.append(solo);
+          gradient.textContent=String(bit);
+          gradient.setAttribute('aria-label','Градиент для '+name);
+          // The zero branch binds first. Display ones on the left in every row.
+          gradientPair.prepend(rampRow);
           gradientSync.push(()=>{
             const colors=o.gradients[bit];
             endpoints.forEach((input,i)=>{if(input.value!==colors[i])input.value=colors[i];});
-            gradient.style.setProperty('--swatches','linear-gradient(90deg,'+colors.join(',')+')');
+            gradientPair.parentElement.style.setProperty('--gradient-'+bit,'linear-gradient(90deg,'+colors.join(',')+')');
             gradient.setAttribute('aria-pressed',String(o[paletteKey]==='gradient'));
           });
         }
@@ -1371,7 +1387,7 @@
         minus.onclick=()=>stepDepth(-1);
         plus.onclick=()=>stepDepth(1);
 
-        // Keep the two branches the same height, regardless of their depth limits.
+        // Opening the depth list must not move either branch.
         const hasList=levelGroups && 'showPopover' in HTMLElement.prototype &&
           document.documentElement.matches('html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)');
         let syncChoices;
@@ -1592,7 +1608,7 @@
         const listButton=paletteButton(bounds,'Список','Цвета и видимость каждого уровня',()=>setList(!listOpen));
         listButton.setAttribute('aria-controls',editor.id);
         listButton.setAttribute('aria-expanded','false');
-        bar.append(bounds);
+        bar.append(bounds,paletteList);
         levelGroups.append(editor);
         editor.innerHTML=`
           <form>
@@ -1772,17 +1788,16 @@
         quickList=el('div',{className:'level-saved'});
         presetDialog.append(head,quickList);
         board.append(presetDialog);
-        const quick=(row,label,title,action)=>{
-          const button=paletteButton(presets,label,title,action);
-          button.style.gridRow=row;
-          return button;
-        };
-        quick('solid','+ Сохранить','Сохранить настройки обеих палитр в браузере',savePalette.onclick);
-        quick('linked','Пресеты','Список палитр в этом браузере',()=>{
+        const actions=el('div',{className:'level-palette-actions'});
+        actions.setAttribute('role','group');
+        actions.setAttribute('aria-label','Общие действия с палитрами');
+        paletteList.after(actions);
+        paletteButton(actions,'Сохранить','Сохранить настройки обеих палитр в браузере',savePalette.onclick);
+        paletteButton(actions,'Пресеты','Список палитр в этом браузере',()=>{
           renderPresets();
           presetDialog.showModal();
         });
-        stripButton=quick('picker','Лента ↓','Чётные и нечётные по всем разрядам под полем',()=>{
+        stripButton=paletteButton(actions,'Лента','Чётные и нечётные по всем разрядам под полем',()=>{
           if (!o.parityStrip) setStrip(true);
           else strip.reveal();
         });
@@ -1821,9 +1836,9 @@
         syncLevelSummary?.();
         syncLevelList?.();
         for (const sync of bitVisibility) sync();
-        for (const b of presets.querySelectorAll('[data-palette]'))
+        for (const b of (levelGroups || presets).querySelectorAll('[data-palette]'))
           b.setAttribute('aria-pressed',String(b.dataset.palette===o.levelPalette));
-        for (const b of zeros.querySelectorAll('[data-zero-palette]'))
+        for (const b of (levelGroups || zeros).querySelectorAll('[data-zero-palette]'))
           b.setAttribute('aria-pressed',String(b.dataset.zeroPalette===o.zeroPalette));
         if (picker.value!==o.zeroColor) picker.value=o.zeroColor;
         brightness.hidden=o.zeroPalette!=='linked';
@@ -2052,7 +2067,8 @@
           const savedPins=JSON.parse(localStorage.getItem(key));
           if (Array.isArray(savedPins)) pins=savedPins.map(value=>value===true);
         } catch {}
-        const branches=[zeros,presets].map((section,bit)=>{
+        const branches=[1,0].map(bit=>{
+          const section=bit ? presets : zeros;
           const title=window.HubButtonText?.plain ? (bit ? '1 · Нечётные' : '0 · Чётные') :
             (bit ? '1 · Нечёт' : '0 · Чёт');
           const branch=el('div',{className:'level-branch romb-foldable'});
