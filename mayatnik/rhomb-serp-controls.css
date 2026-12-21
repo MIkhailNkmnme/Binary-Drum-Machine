@@ -1045,30 +1045,32 @@
     letter-spacing:0; font-synthesis:none;
   }
 
-  /* Keep the zoom rail and both zoom buttons in their original cells.
-     Its rightmost quarter sits outside the viewport. */
-  #rhomb-pendulum .romb-zoom-rail > #romb-zen {
-    z-index:1;
-    clip-path:polygon(0 50%,75% 0,75% 100%);
+  /* Rotate the standard 63 × 31 tab. The negative margins keep its old
+     flex slot, so both zoom diamonds and their readout stay in place. */
+  #rhomb-pendulum #romb-view-group .romb-zoom-rail > #romb-zen {
+    z-index:1; align-self:flex-end; right:var(--romb-rail-recess);
+    box-sizing:border-box; width:var(--serp-quarter); height:var(--serp-half);
+    margin-block:calc((var(--romb-mode-size) - var(--serp-half)) / 2);
+    display:grid; place-items:center; padding-left:10px;
+    clip-path:polygon(0 50%,100% 0,100% 100%);
     background:currentColor;
     &::before {
-      inset:0;
-      clip-path:polygon(2px 50%,calc(75% - 1px) 2px,calc(75% - 1px) calc(100% - 2px));
+      inset:2px 1px 2px 1px;
+      clip-path:inherit;
     }
     & > svg { display:none; }
   }
   #rhomb-pendulum .romb-zoom-rail::before {
-    /* Trim only the two notches next to the former diamond. */
+    /* The two zoom diamonds have a backing, the triangle has its own. */
+    --upper-tip:calc(100% - 2 * var(--step));
+    --lower-tip:calc(2 * var(--step));
     clip-path:polygon(50% 0,100% calc(50% - var(--step)),
-      calc(100% - var(--half-step)) calc(50% - var(--half-step)),100% 50%,
-      calc(100% - var(--half-step)) calc(50% + var(--half-step)),100% calc(50% + var(--step)),
-      50% 100%,0 calc(50% + var(--step)),var(--half-step) calc(50% + var(--half-step)),
-      75% calc(50% + var(--half-step)),0 50%,
-      75% calc(50% - var(--half-step)),
-      var(--half-step) calc(50% - var(--half-step)),0 calc(50% - var(--step)));
+      50% var(--upper-tip),50% var(--lower-tip),100% calc(50% + var(--step)),
+      50% 100%,0 calc(50% + var(--step)),50% var(--lower-tip),
+      50% var(--upper-tip),0 calc(50% - var(--step)));
   }
   #rhomb-pendulum.romb-zen:not(.romb-zen-controls) .romb-zoom-rail::before {
-    clip-path:polygon(0 50%,75% 0,75% 100%);
+    content:none;
   }
   /* Suppress field annotations without altering the camera or the controls. */
   #rhomb-pendulum.romb-zen :is(#romb-wave-labels,#romb-fit-measures,.romb-dimension-layer,
