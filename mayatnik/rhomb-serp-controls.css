@@ -1062,13 +1062,14 @@
       margin-bottom:0; translate:0 calc(0px - var(--strip-height));
     }
     & #romb-brand-actual-frame > span { top:100%; bottom:auto; }
-    /* Same black/white stem as the frame thumb. The output follows the
-       actual speed position, including the last interval before unlimited. */
+    /* Keep the two-pixel stem at its original position. The transparent
+       sides and lower half also belong to the speed output's drag target. */
     & #romb-speed-value::after {
-      content:""; position:absolute; pointer-events:none; z-index:-1;
-      inset:auto auto calc(var(--romb-play-size) / 2) 50%;
-      width:2px; height:var(--romb-play-size); translate:-50% 0;
-      box-sizing:border-box; border-left:1px solid #000; background:#fff; clip-path:none;
+      content:""; position:absolute; pointer-events:auto; z-index:-1;
+      inset:auto auto 0 50%; translate:-50% 0;
+      width:24px; height:calc(1.5 * var(--romb-play-size));
+      background:linear-gradient(to right,#000 1px,#fff 1px) center top / 2px var(--romb-play-size) no-repeat;
+      clip-path:none; cursor:ew-resize; touch-action:none; user-select:none;
     }
   }
   /* The heading is outside the automatic button formatter. */
