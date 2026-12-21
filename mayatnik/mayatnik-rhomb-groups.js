@@ -344,8 +344,8 @@
       }
       for (const group of grid.children) {
         if (!byGroup.has(group) || group.hidden) continue;
-        // Always pack from the single-row footprint. An edge tab can use a
-        // spare row inward, but must never move its own anchor on the next pass.
+        // Measure the one-row footprint first. Reserve the second row
+        // from the anchor on every pass, never from the previous result.
         const head = byGroup.get(group).view.head;
         const extra = rowPitch === 16 && head.hasAttribute("data-edge-tall") && !head.hasAttribute("data-romb-hit") ? rowPitch : 0;
         const height = Math.ceil(group.getBoundingClientRect().height) - extra;
@@ -380,7 +380,7 @@
       columnsToPlace.sort((a,b)=>priority(b)-priority(a));
       // Only explicitly docked groups share a stack. Closing a neighbour
       // never changes another group's column.
-      const placements = [];
+      const edgeGrid = autoEdges && axis && rowPitch && !grid.closest(".romb-hub-four,.romb-hub-scene");
       for (const {group, height, manual, home, stack} of columnsToPlace) {
         let column = 0, top;
         if (manual || home) {
@@ -411,34 +411,32 @@
             if (candidate < top) { column = next; top = candidate; }
           }
         }
-        slots[column].push({top, end:top + height + gap});
-        slots[column].sort((a, b) => a.top - b.top);
-        placements.push({column, top, stack, height});
-      }
-
-      // Decide on the final cells, including displaced groups. A larger
-      // triangle must not displace any later group from its own cell.
-      const edgeGrid = autoEdges && axis && rowPitch && !grid.closest(".romb-hub-four,.romb-hub-scene");
-      for (let {column, top, stack, height} of placements) {
-        const first = stack[0].group;
-        const upwards = first.hasAttribute("data-romb-draft-open-up");
+        // A closed bottom header may still have the downward opening
+        // direction. Its triangle needs a second row ABOVE the anchor too.
+        const upwards = group.hasAttribute("data-romb-draft-open-up");
+        const anchorTop = upwards ? top + height - rowPitch : top;
+        let edge = !edgeGrid ? "" : anchorTop === 0 ? "top"
+          : anchorTop + rowPitch === gridHeight ? "bottom" : "";
         let extra = 0;
-        if (edgeGrid && rowPitch === 16 && stack.length === 1 && !byGroup.get(first).view.head.hasAttribute("data-romb-hit") &&
-            ((!upwards && top === 0) || (upwards && top + height === gridHeight))) {
-          const y = upwards ? top - rowPitch : top + height;
-          if (y >= 0 && y + rowPitch <= gridHeight && !slots[column].some(s => s.top < y + rowPitch && s.end > y)) {
-            slots[column].push({top:y, end:y + rowPitch});
-            extra = rowPitch;
-            if (upwards) top = y;
-          }
+        if (edge && rowPitch === 16 && !byGroup.get(group).view.head.hasAttribute("data-romb-hit")) {
+          const target = edge === "bottom" ? top - rowPitch : top;
+          const available = freeTop(column, Math.max(0, target), height + rowPitch);
+          // Reserve space before packing the next group. On a crowded edge,
+          // keep a normal interior header instead of squashing the triangle.
+          top = available;
+          if (available === target) extra = rowPitch;
+          else edge = "";
         }
+        slots[column].push({top, end:top + height + extra + gap});
+        slots[column].sort((a, b) => a.top - b.top);
         for (const item of stack) {
-          if (item.group!==first) item.group.removeAttribute("data-romb-draft-open-up");
+          if (item.group !== group) {
+            item.group.removeAttribute("data-romb-draft-open-up");
+            edge = "";
+            extra = 0;
+          }
           const head = byGroup.get(item.group).view.head;
           const h = item.height + extra;
-          const headerTop = item.group.hasAttribute("data-romb-draft-open-up") ? top + h - rowPitch - extra : top;
-          const edge = !edgeGrid ? "" : headerTop === 0 ? "top"
-            : headerTop + rowPitch + extra === gridHeight ? "bottom" : "";
           if (edge && head.dataset.gridEdge !== edge) head.dataset.gridEdge = edge;
           else if (!edge) delete head.dataset.gridEdge;
           head.toggleAttribute("data-edge-tall", !!extra || (!!edge && rowPitch === 32));

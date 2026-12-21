@@ -6138,6 +6138,26 @@
       (usesVertexRoute() || isVertical() || isHorizontal());
   }
 
+  // The allocated vertex field reserves both axes even if only one runs.
+  // Restrict the live view, keeping the original bit indices and saved buffers.
+  function motionFieldBounds() {
+    if (!fixedMotionField() || !usesVertexRoute() || view.gifCrop.enabled ||
+        fieldWave?.values || frameSequenceActive() || rhombCopiesActive() || paintScene.packed?.source === field ||
+        field.phaseRaster || manualFilm?.active || hasSeedRow() || options.salutSeed) return fullFieldBounds();
+    const {start, end} = trimmedRange();
+    let left = start, right = end, top = 0, bottom = field.H;
+    if (!isHorizontal() && !options.joinLeft && !options.joinRight && !trimColumns && columnParity === "all") {
+      const center = horizontalCenter(), radius = depth - 1 + vertexSideReach();
+      left = Math.max(start, center - radius);
+      right = Math.min(end, center + radius + 1);
+    }
+    if (!isVertical()) {
+      top = stationaryTop();
+      bottom = Math.min(field.H, top + rhombRows());
+    }
+    return projectBox(left, right, bottom, options.square, top);
+  }
+
   function originalBounds() {
     const packed = packedFieldRows();
     if (packed) return packed.bounds;
@@ -6166,8 +6186,9 @@
       return {left: Math.min(host.left, pair.left), right: Math.max(host.right, pair.right),
         top: Math.min(host.top, pair.top), bottom: Math.max(host.bottom, pair.bottom)};
     }
+    if (fixedMotionField()) return motionFieldBounds();
     if (options.voidLevels || builder?.active || fractalActive() || !pageField() || view.gifCrop.enabled ||
-        narrowVertical() || fixedMotionField()) return fullFieldBounds();
+        narrowVertical()) return fullFieldBounds();
     const {start, end} = trimmedRange();
     const origin = fieldRowOrigin();
     if (endPaintedRow > firstPaintedRow) {
@@ -9520,7 +9541,7 @@
       }
       if (normalDraftField && !fieldTurn?.active && cssHeight < visibleHeight) {
         const centeredTop = (visibleHeight - cssHeight) / 2;
-        const printed = frameSequenceActive() ? bounds : fullFieldBounds();
+        const printed = frameSequenceActive() ? bounds : motionFieldBounds();
         const top = centeredTop + (printed.top - bounds.top) * scale;
         const bottom = Math.max(centeredTop + cssHeight, centeredTop + (printed.bottom - bounds.top) * scale);
         if (top >= 0 && bottom < innerHeight) {
@@ -12635,7 +12656,7 @@
       const rhombLayout = !wave && liveCornerRhombs();
       const hideBuilderGuides = playing && builder?.editing;
       const hasMainField = fieldActions && (mainTab || hubPlayer) && !wave && !compare && !phaseField && !assembly && !isolated && !four && !wholeStudy && !rhombLayout && !cycling;
-      const printedField = hasMainField ? fullFieldBounds() : null;
+      const printedField = hasMainField ? motionFieldBounds() : null;
       const axes = printedField && fieldAxesOrigin(printedField);
       const pageFieldHeight = layoutFieldHeight(bounds, selectedScale);
       if (assembly === "sides") {
@@ -21462,9 +21483,10 @@
     const selection = projection && {...projection};
     const {origin} = fieldColumns();
     const parity = renderedRowParity(packed?.unfold ? 0 : fieldRowOrigin());
+    const firstLine = packed ? 0 : bounds.top + fieldRowOrigin();
     for (let i = 0; i < height; i++) {
-      const line = turns === 0 ? i : turns === 1 ? bounds.bottom - bounds.top - 1 :
-        turns === 2 ? height - 1 - i : 0;
+      const line = firstLine + (turns === 0 ? i : turns === 1 ? bounds.bottom - bounds.top - 1 :
+        turns === 2 ? height - 1 - i : 0);
       const column = turns === 0 ? bounds.left : turns === 1 ? bounds.left + i :
         turns === 2 ? bounds.right - 1 : bounds.right - 1 - i;
       if (selection) {
@@ -22086,7 +22108,7 @@
           drag.remainder = delta - step;
           if (drag.limitTop && step > 0) {
             const origin = fieldStage.getBoundingClientRect().top + fieldTopScrollSpace;
-            const printed = fullFieldBounds();
+            const printed = motionFieldBounds();
             step = limitLift(step, origin + (printed.top - box.top) * scale);
             const stop = fieldLiftStop(rect);
             if (stop !== null) {
@@ -22098,7 +22120,7 @@
         } else {
           if (drag.limitTop && lift > 0) {
             const center = rect.top + Math.max(rect.height, fieldCenterReferenceHeight) / 2;
-            lift = limitLift(lift, center + (fullFieldBounds().top - camera.y) * scale);
+            lift = limitLift(lift, center + (motionFieldBounds().top - camera.y) * scale);
           }
           camera.y += lift / scale;
         }

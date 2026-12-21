@@ -238,6 +238,8 @@
           --lamp-glow:drop-shadow(0 0 2px color-mix(in srgb,var(--serp-accent) var(--lamp-light,27%),transparent))
             drop-shadow(0 0 5px color-mix(in srgb,var(--serp-accent) var(--lamp-haze,13%),transparent));
           clip-path:none !important;
+          /* A split key has its own backing. Keep it inside its bevels. */
+          &.gz-half { clip-path:var(--serp-hex) !important; }
           &::before {
             clip-path:polygon(0 50%,var(--cut) 0,calc(100% - var(--cut)) 0,100% 50%,
                 calc(100% - var(--cut)) 100%,var(--cut) 100%) !important;
@@ -407,7 +409,7 @@
   #rhomb-pendulum #romb-serp-group[data-active] { --romb-group-color:#78e4ee; }
   #rhomb-pendulum #romb-serp-options {
     display:grid; grid-template-columns:var(--serp-quarter) var(--serp-half) var(--serp-quarter);
-    gap:var(--serp-gap); background:#0b141e;
+    gap:var(--serp-gap); background:transparent;
   }
   #rhomb-pendulum #romb-serp-options button {
     width:100%; padding:0; justify-content:center;
@@ -453,9 +455,9 @@
     --rail-foot:7px;
     --rail-inset:calc((var(--serp-height) - 1px) / 2);
     --rail-sides:
-      conic-gradient(from 45deg at calc(0px - var(--serp-gap)) var(--rail-center),
+      conic-gradient(from 45deg at 0 var(--rail-center),
         var(--rail-fill) 90deg,transparent 90deg) left top / 51% var(--rail-step) repeat-y,
-      conic-gradient(from 225deg at calc(100% + var(--serp-gap)) var(--rail-center),
+      conic-gradient(from 225deg at 100% var(--rail-center),
         var(--rail-fill) 90deg,transparent 90deg) right top / 51% var(--rail-step) repeat-y;
   }
   /* The background scrolls with the rows. Keep the entire rectangle
@@ -648,24 +650,17 @@
   /* The full title remains available for search and accessibility.
      Only the top and bottom rows have triangular group headers. */
   #rhomb-pendulum #romb-controls .zgh-head[data-grid-edge]:not([data-romb-hit]) {
-    --tab-x:32px; --text-x:44px; --text-w:39px; --text-y:0px;
+    --tab-x:32px; --text-x:44px; --text-w:39px; --text-y:3px;
     --triangle:polygon(0 0,100% 0,50% 100%);
     --outline:polygon(evenodd,0 0,100% 0,50% 100%,0 0,
       2px 1px,calc(100% - 2px) 1px,50% calc(100% - 1px),2px 1px);
     clip-path:none; background:transparent; padding:0;
     /* Keep the three capitals in the wide part of either triangle. */
-    &[data-edge-tall] { height:31px; --text-y:3px; }
-    &[data-grid-edge="top"]:not([data-edge-tall]) { --text-y:-1px; }
+    height:31px;
     &[data-grid-edge="bottom"] {
-      --text-y:2px;
-      &[data-edge-tall] { --text-y:13px; }
+      --text-y:13px;
       --triangle:polygon(0 100%,50% 0,100% 100%);
       &::before { transform:scaleY(-1); }
-    }
-    &:is([data-grid-edge="top"],[data-grid-edge="bottom"]):not([data-edge-tall]) {
-      --tab-x:16px;
-      &::before { width:95px; }
-      &::after { width:91px; }
     }
     &::before { clip-path:var(--outline); }
     &::before, &::after {
