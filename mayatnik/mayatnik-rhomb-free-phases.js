@@ -1662,7 +1662,7 @@
       if (tree && !value.waveTree && positions && !compactTree && oldTreeLayout(positions,value.width,value.height)) compactTree=true;
       root.toggleAttribute("data-phase-tree",!!tree);
       root.toggleAttribute("data-wave-tree",!!value.waveTree);
-      grid.title=value.waveTree ? "Разложить фазы по углам с зазором в 1 пиксель" : tree ? "Плотно собрать фазы вокруг оригинала · зазор около 2 пикселей" : "Отцепить и разложить фазы сеткой";
+      grid.title=value.waveTree ? "Разложить фазы по углам с зазором в 1 пиксель" : tree ? "Собрать видимые фазы от центра · зазор около 2 пикселей" : "Отцепить и разложить фазы сеткой";
       grid.setAttribute("aria-label",grid.title);
       const factor=Math.sqrt(count), choices=[];
       for (const [i,handle] of handles.entries()) {
@@ -2448,6 +2448,41 @@
       return points;
     }
 
+    // In the diagonal grid the first visible generation fills a square.
+    // Lower path bits identify the parent, so keep its children together.
+    function packVisibleLevels(mask,radii,gap,put) {
+      function branch(n,f) {
+        let index=0;
+        for (; f>1; f>>=1,n>>=1) index=2*index+(n&1);
+        return index;
+      }
+      let extent=0;
+      for (const f of [1,2,4,8]) {
+        if (!(mask&f)) continue;
+        // Half the slot pitch is integral so diagonal neighbours always
+        // differ by whole source cells. Only the gutter can grow.
+        const halfPitch=Math.ceil(radii[Math.log2(f)]+gap/2);
+        if (!extent) {
+          const axis=n=>(2*branch(n,f)+1-f)*halfPitch;
+          for (let y=0;y<f;y++) for (let x=0;x<f;x++) put(f,x,y,axis(x),-axis(y));
+          extent=f*halfPitch;
+          continue;
+        }
+        // One branch per face: 1, 4 or 16 descendants, in strips of
+        // 1×1, 4×1 or 8×2. Reserve no space for skipped generations.
+        const columns=f===2 ? 1 : f, rows=f*f/(4*columns);
+        const edge=Math.max(extent,columns*halfPitch);
+        for (let y=0;y<f;y++) for (let x=0;x<f;x++) {
+          const a=(x&1)+(y&1)-1,b=(x&1)-(y&1);
+          const k=(y>>1)*(f/2)+(x>>1);
+          const s=edge+(2*Math.floor(k/columns)+1)*halfPitch;
+          const t=(2*(k%columns)+1-columns)*halfPitch;
+          put(f,x,y,a*s-b*t,b*s+a*t);
+        }
+        extent=edge+2*rows*halfPitch;
+      }
+    }
+
     function treeLayout() {
       if (snapshot.waveTree) return waveTreeLayout();
       const {centers,radii}=snapshot.envelope??=treeEnvelope(),[rootR,half,quarter,eighth]=radii;
@@ -2485,6 +2520,10 @@
           }
         }
       }
+      // Preserve the standard tree for 1, 1+4, 1+4+16 and the full set.
+      // Keep all 85 slots addressable, including hidden ones in the editor.
+      const mask=snapshot.treeMask;
+      if (mask & (mask+1)) packVisibleLevels(mask,radii,g,put);
       return points;
     }
     function turn(dir) {

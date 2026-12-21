@@ -13,27 +13,35 @@
           <button type="button" data-all title="Снять фильтр разряда на исходном поле">Все части</button></span>
         <button type="button" data-up title="Перейти в исходное окно, оставив ленту открытой">К полю</button>
         <button type="button" data-close title="Закрыть ленту, сохранив выбранную часть на поле">Закрыть</button></header>
-      <div class="parity-rows"></div>`;
+      <div class="parity-rows">
+        <table aria-label="Разряды по уровням">
+          <colgroup><col><col class="parity-depth"><col></colgroup>
+          <thead><tr><th scope="col">Нечётные</th><th scope="col">Разряд и шаг</th><th scope="col">Чётные</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>`;
     const css=el('style',{textContent:`
       #romb-parity-strip{height:100%;margin:0;box-sizing:border-box;--row:15px;
-        --thumb-height:clamp(72px,12dvh,152px);background:#0b1721;color:#d4e5ea;
+        background:#0b1721;color:#d4e5ea;
         font:11px/15px "Zerk Teletype",monospace;display:flex;flex-direction:column;overflow:hidden;outline:none}
       #romb-parity-strip [hidden]{display:none!important}
       #romb-parity-strip header{flex:none;margin:0;background:#102431;display:flex;align-items:center;
         justify-content:center;gap:2px 5px;flex-wrap:wrap;padding:2px;border-bottom:1px solid #386374}
       #romb-parity-strip .parity-filter{display:flex;align-items:center;gap:4px}
       #romb-parity-strip header output{color:var(--edge,#a4d1df)}
-      #romb-parity-strip .parity-rows{flex:1;min-height:0;display:grid;gap:3px;padding:2px;overflow-y:auto;overflow-anchor:none;
+      #romb-parity-strip .parity-rows{flex:1;min-height:0;container-type:size;padding:2px;overflow:auto;overflow-anchor:none;
         font:11px/15px monospace;
-        --label-pair:calc(2 * var(--count-width,7) * 1ch + 23px);
-        --image-pair:calc(2 * var(--thumb-height) * var(--field-aspect,1) + 5px);
-        --card-width:max(var(--label-pair),min(300px,var(--image-pair)));
-        grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--card-width)),1fr));align-content:start;
         scrollbar-width:thin;scrollbar-color:#54788c #0c1721;overscroll-behavior:contain}
-      #romb-parity-strip article{container-type:inline-size;min-width:0;margin:0;padding:0 1px 1px;background:#112633}
-      #romb-parity-strip h3{text-align:center;font:400 11px/15px "Zerk Teletype",monospace;margin:0;color:#edfaff}
-      #romb-parity-strip .parity-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px}
-      #romb-parity-strip .parity-side{min-width:0;text-align:center}
+      #romb-parity-strip table{table-layout:fixed;width:100%;border-spacing:0;border-collapse:separate;
+        font:inherit;text-align:center;color:inherit}
+      #romb-parity-strip col.parity-depth{width:clamp(56px,10cqw,84px)}
+      #romb-parity-strip thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+      #romb-parity-strip tbody :is(td,th){padding:0;vertical-align:middle;border-bottom:3px solid #0b1721}
+      #romb-parity-strip tbody th{background:#0d202c;font:400 11px/15px "Zerk Teletype",monospace;
+        overflow-wrap:anywhere;color:#aac9d8}
+      #romb-parity-strip tbody th strong{display:block;font:600 17px/24px monospace;color:#edfaff}
+      #romb-parity-strip tbody th span{display:block;color:#e3f2f9;font:13px/18px monospace}
+      #romb-parity-strip .parity-side{background:#112633;vertical-align:top}
       #romb-parity-strip [data-bit="0"],#romb-parity-strip .parity-zero{--edge:#76cfef}
       #romb-parity-strip [data-bit="1"]{--edge:#ffcf7d}
       #romb-parity-strip button,#romb-colour-presets button{cursor:pointer;position:relative;
@@ -46,10 +54,12 @@
         font:400 11px/15px "Zerk Teletype",monospace;background:#1d3646;
         clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%)}
       #romb-parity-strip .parity-side button{display:block;width:100%;margin-bottom:1px;padding-inline:5px;font:inherit}
-      @container (max-width:285px){#romb-parity-strip .parity-name{display:none}}
-      @container (max-width:171px){#romb-parity-strip .parity-prefix{display:none}}
+      @container (max-width:420px){#romb-parity-strip .parity-name{display:none}}
       #romb-parity-strip .parity-side:has(button[aria-pressed=true]){box-shadow:inset 0 0 0 1px var(--edge)}
-      #romb-parity-strip .parity-side canvas{display:block;width:min(100%,calc(var(--thumb-height) * var(--ratio)));
+      /* Each pair may occupy the entire scroll area below the live controls.
+         The narrower of the available width and height limits both halves. */
+      #romb-parity-strip .parity-side canvas{display:block;
+        width:min(100%,calc(max(1px,100cqh - var(--row) - 4px) * var(--ratio)));
         height:auto;margin:0 auto;image-rendering:pixelated;cursor:pointer;
         background:#344b59;outline:1px solid #213745;outline-offset:-1px}
       #romb-parity-strip .parity-side button[aria-pressed=true]+canvas{outline:2px solid var(--edge);outline-offset:-2px}
@@ -64,7 +74,7 @@
       @media (pointer:coarse){#romb-parity-strip{--row:27px}#romb-colour-presets button{min-height:34px}}
     `});
     document.head.append(css);
-    const rows=root.querySelector('.parity-rows'), caption=root.querySelector('output');
+    const rows=root.querySelector('.parity-rows'), body=rows.querySelector('tbody'), caption=root.querySelector('output');
     const selected=root.querySelector('[data-selected]');
     root.querySelector('header').append(settings.querySelector('.parity-zero'));
     rows.before(settings);
@@ -223,13 +233,12 @@
       });
     }
     function add(depth) {
-      const node=el('article'), title=el('h3');
-      const step=depth+' · Шаг '+2**depth;
-      title.title='Разряд '+step;
-      title.append(el('span',{className:'parity-prefix',textContent:'Разряд '}),step);
-      const pair=el('div',{className:'parity-pair'});
+      const node=el('tr'), title=el('th',{scope:'row'});
+      const step=2**depth;
+      title.title='Разряд '+depth+' · Шаг '+step;
+      title.append('Разряд',el('strong',{textContent:depth}),'Шаг',el('span',{textContent:step}));
       const sides=[0,1].map(side=>{
-        const box=el('div',{className:'parity-side'});
+        const box=el('td',{className:'parity-side'});
         box.dataset.bit=side;
         const button=el('button',{type:'button'});
         const name=side?'Нечётные':'Чётные';
@@ -238,14 +247,13 @@
         button.title='Только '+name.toLowerCase()+' · разряд '+depth;
         button.onclick=()=>choose({depth,side});
         box.append(button);
-        // Display 1 on the left like the controls. Keep array indices equal to the bit.
-        pair.prepend(box);
         return {box,button,count,canvases:[]};
       });
-      node.append(title,pair);
+      // Keep array indices equal to the bit while matching the controls above.
+      node.append(sides[1].box,title,sides[0].box);
       const card=node.card={depth,node,sides,generation:-1};
       cards.push(card);
-      rows.append(node);
+      body.append(node);
       observer.observe(node);
     }
     function draw({depth,sides}){
@@ -288,7 +296,7 @@
       nearby.clear();
       if (raf && isOpen()) popup.cancelAnimationFrame(raf);
       raf=0;
-      rows.replaceChildren();
+      body.replaceChildren();
       cards.length=0;
       snapshot=null;
       bounds=[];
@@ -310,14 +318,7 @@
         if (snapshot) clear();
         return;
       }
-      if (current!==snapshot) {
-        bounds=current.sources.map(extent);
-        // Fit two previews at their natural aspect, reserving room for full counts.
-        let total=0;
-        for (const pair of current.bins.values()) total+=pair[0]+pair[1];
-        rows.style.setProperty('--count-width',Math.max(7,fmt.format(total).length));
-        rows.style.setProperty('--field-aspect',Math.max(...bounds.map(b=>b.width/b.height)));
-      }
+      if (current!==snapshot) bounds=current.sources.map(extent);
       snapshot=current;
       generation++;
       caption.textContent=current.kind+' '+current.number+' · 1–'+maxDepth;
