@@ -633,7 +633,7 @@
     zeroBottomTip: false, alternateXor: false, buildMode: "xor", bottomTriangle:false, seedRow:"", seedTop:false, seedXnor:false, sideMode:"off", foldMode:"off", foldHold:-1, foldFrom:-1, salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, emptyStart:false,
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
-  const overviewContext = !hubFour ? overviewCanvas?.getContext("2d") : null;
+  const overviewContext = !hubScene && !hubFour ? overviewCanvas?.getContext("2d") : null;
   const salutDemo = draftTwo && query.get("salut")==="1" && window.parent===window;
   const soundDemo = draftTwo && window.parent===window && !location.hash && query.get("sound")==="3550";
   const copyDemo = draftTwo && window.parent===window && !location.hash && query.get("copies")==="256-64";
@@ -1460,7 +1460,8 @@
   const autoBitDigits = draftTwo && mainTab;
   const bitDigitsButton = autoBitDigits ? null : byId("romb-bit-digits");
   if (autoBitDigits) byId("romb-bit-digits")?.remove();
-  if (separateHalfPhases) overviewButton?.remove();
+  if (separateHalfPhases || hubScene) overviewButton?.remove();
+  if (hubScene) overview?.remove();
   const phasePreviewRoot = byId("romb-phase-previews");
   const phaseOriginalButton = phasePreviewRoot?.querySelector("[data-phase-original-size]");
   const gifOrderDetails = byId("romb-gif-phase-order");
@@ -22744,7 +22745,7 @@
     else if (event.key === "0") { if (historyVisible()) phaseHistory.zoom(0); else if (compactPhaseView()) freeHalfPhases.fitPhases(); else { fit(); redraw(); } }
     else zoomBy(event.key === "+" || event.key === "=" ? 2 : 0.5);
   });
-  if (!separateHalfPhases) mountOverviewNavigation();
+  if (!separateHalfPhases && !hubScene) mountOverviewNavigation();
   if (statisticsPanel && statisticsButton) {
     mountStatisticsScrolling();
     mountFieldReadout();

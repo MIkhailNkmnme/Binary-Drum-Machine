@@ -112,7 +112,7 @@
   <script defer src="rhomb-serp-squares.js?v=839"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=863"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=864"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -3286,9 +3286,6 @@
         max-height:calc(100dvh - 166px);
       }
     }
-    @media(max-height:430px) {
-      .romb-hub-scene #romb-board #romb-overview {right:calc(104px + env(safe-area-inset-right,0px))}
-    }
     .romb-hub-scene:has(.romb-scale-mode-cluster:not([hidden])) #romb-hub-groups {
       z-index:12;
     }
@@ -3370,8 +3367,6 @@
     }
     #rhomb-pendulum .romb-phases-only .romb-phase-list > figure > canvas { max-width:none; max-height:none; }
 
-    .romb-hub-scene #romb-overview { inset:auto max(8px,env(safe-area-inset-right)) 56px auto; }
-    .romb-hub-scene #romb-overview-map:not([data-positioned], :has(#romb-overview-window[data-dragging])) { position:relative; top:auto; margin-block:0; }
     .romb-hub-zen #romb-hub-scene-controls > :not(#romb-hub-watermark,.romb-hub-player) { display: none !important; }
     .gz-hx.gz-pair.romb-bit-palette {
       display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); isolation:isolate;
