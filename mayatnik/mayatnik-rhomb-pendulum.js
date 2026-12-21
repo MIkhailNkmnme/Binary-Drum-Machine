@@ -77,6 +77,7 @@
   const fieldWidthRuler = fieldActions?.querySelector("#romb-field-width");
   const fieldHeightRuler = fieldActions?.querySelector("#romb-field-height");
   const fitMeasures = fieldActions?.querySelector("#romb-fit-measures");
+  const motionFrame = fieldActions?.querySelector("#romb-motion-frame");
   const dimensionLines = new Map();
   let fieldDimensions, measurePointer, highlightedMeasure;
   let draftZoomBounds, playSteps;
@@ -5375,10 +5376,20 @@
     return Number(usesVertexRoute() && options.vertexAntistep) + Number(usesVertexSides());
   }
 
+  function stationaryTop() {
+    if (!usesVertexRoute()) return manualTurns.length && manualField() ? verticalCenter() : 0;
+    // Rows 0..H-1 and 0..h-1 have centres (H-1)/2 and (h-1)/2.
+    // With opposite parity there is no integer translation. Keep the original
+    // top anchor in that case, and never introduce a fractional array index.
+    const spare = field.H - rhombRows();
+    return spare >= 0 && spare % 2 === 0 ? spare / 2 : 0;
+  }
+
   function axisPoint(branch, at = frame) {
-    const turn=manualTurns.length && !isVertical() && manualField() ? turnAt(at+1) : null;
-    const top=turn ? manualPoint(turn).top : manualTurns.length && manualField() && !usesVertexRoute() ? verticalCenter() : 0;
-    const point = isVertical() ? {center: horizontalCenter(), top: branch.column} : {center: branch.column, top};
+    const vertical = isVertical();
+    const turn = !vertical && manualTurns.length && manualField() ? turnAt(at+1) : null;
+    const point = vertical ? {center:horizontalCenter(), top:branch.column} :
+      {center:branch.column, top:turn ? manualPoint(turn).top : stationaryTop()};
     return vertexStepPoint(point, at);
   }
 
@@ -6118,6 +6129,15 @@
     return frameStrip.expand(base,options.sideMode,sideFrameKey());
   }
 
+  // A finite track has its full extent even before the first pass.
+  // Growing and manually extended fields still follow their painted rows.
+  function fixedMotionField() {
+    return draftTwo && mainTab && !scenePlayer && !hubFour && !hubScene && !inline &&
+      !openFieldWidth && !openFieldHeight && !builder?.active && !manualTurns.length &&
+      !groupActive() && !fractalActive() && !selectedAssembly && !bottomTriangleActive() &&
+      (usesVertexRoute() || isVertical() || isHorizontal());
+  }
+
   function originalBounds() {
     const packed = packedFieldRows();
     if (packed) return packed.bounds;
@@ -6146,7 +6166,8 @@
       return {left: Math.min(host.left, pair.left), right: Math.max(host.right, pair.right),
         top: Math.min(host.top, pair.top), bottom: Math.max(host.bottom, pair.bottom)};
     }
-    if (options.voidLevels || builder?.active || fractalActive() || !pageField() || view.gifCrop.enabled || narrowVertical()) return fullFieldBounds();
+    if (options.voidLevels || builder?.active || fractalActive() || !pageField() || view.gifCrop.enabled ||
+        narrowVertical() || fixedMotionField()) return fullFieldBounds();
     const {start, end} = trimmedRange();
     const origin = fieldRowOrigin();
     if (endPaintedRow > firstPaintedRow) {
@@ -7071,7 +7092,7 @@
     if (previous && recenter) {
       const phase = recenterPhase(singleStep);
       const offset = phase % 2 ? -Math.ceil(phase / 2) : Math.floor(phase / 2);
-      points = [vertexStepPoint({center:horizontalCenter() + offset, top:0}, singleStep)];
+      points = [vertexStepPoint({center:horizontalCenter() + offset, top:stationaryTop()}, singleStep)];
     } else if (isJoint()) points = all ? jointPoints.map((point, i) => vertexStepPoint(point, lastForBranch(i)))
       : [vertexStepPoint(jointPoints[singleBranch], singleStep)];
     else if (mode === "double" || mode === "inward") points = branches.map(branch => axisPoint(branch, last));
@@ -17908,6 +17929,21 @@
     };
   }
 
+  // The title is one 16-row step. Rows 0..15 have widths 1..31.
+  function titleTriangle() {
+    const mark = document.createElement("canvas");
+    mark.width = 31;
+    mark.height = 16;
+    const ctx = mark.getContext("2d");
+    if (!ctx) return "none";
+    for (let y = 0; y < mark.height; y++) {
+      for (let x = -y; x <= y; x += 2) {
+        if (serpOne(Math.abs(x), y)) ctx.fillRect(15 + x, y, 1, 1);
+      }
+    }
+    return 'url("' + mark.toDataURL() + '")';
+  }
+
   function mountTriangleInk() {
     // Movable tabs and reset span at most 63 physical pixels. Only one
     // shared image is needed for the wider fixed-size group headers.
@@ -17915,6 +17951,7 @@
     const colors = topTabs.map(({button}) => [button, getComputedStyle(button).getPropertyValue("--tab-edge").trim()]);
     root.style.setProperty("--serp-pixels", triangleInk(255)("#e1f2ec"));
     root.style.setProperty("--serp-reset", ink("#ff7378"));
+    root.style.setProperty("--serp-title-mark", titleTriangle());
     for (const [button, color] of colors) {
       button.style.setProperty("--serp-pixels", ink(color || "#e1f2ec", button.id === "romb-one-levels"));
     }
@@ -21539,6 +21576,18 @@
     put("--construction-bottom", box.bottom);
   }
 
+  // A non-interactive outline outside the actual field pixels. Use the same
+  // screen projection as the rulers, including pan, zoom and quarter turns.
+  function positionMotionFrame(box) {
+    if (!motionFrame) return;
+    const visible = box && fixedMotionField() && !options.square && !frameSequenceActive() &&
+      !rhombCopiesActive() && !paintScene.packed && !manualFilm?.active;
+    motionFrame.toggleAttribute("hidden", !visible);
+    if (!visible) return;
+    const css = `left:${box.left}px;top:${box.top}px;width:${box.right-box.left}px;height:${box.bottom-box.top}px`;
+    if (motionFrame.getAttribute("style") !== css) motionFrame.setAttribute("style", css);
+  }
+
   function positionFieldActions(rect, field, dimensions, sideWorkspace = false, projection = null) {
     const dock = field && play.getBoundingClientRect();
     const physical = !sideWorkspace && fieldTurn?.active ? fieldTurn.physicalRect() : rect;
@@ -21582,6 +21631,7 @@
     const upperWidth=upperDock?.height && upperRoom>0 ? Math.min(192+upperDock.height,upperRoom,maxDiagonal) : 0;
     const upperEnd=upperStart+upperWidth;
     const upperCenter=upperStart+upperWidth/2;
+    positionMotionFrame(sideWorkspace ? null : field);
     positionFitMeasures(field, dimensions, {left,right,top:upperStart,bottom:lowerEnd}, upperEnd, projection);
     positionConstructionNames(sideWorkspace ? null : field, left, right, upperEnd, playTop);
     const zones = {

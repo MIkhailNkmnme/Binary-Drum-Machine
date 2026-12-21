@@ -953,6 +953,12 @@
   /* The heading is outside the automatic button formatter. */
   #rhomb-pendulum .romb-draft-name { width:max-content; height:16px; }
   #rhomb-pendulum .romb-draft-reload { flex:0 0 auto; }
+  #rhomb-pendulum .romb-hub-below .romb-draft-reload::before {
+    content:""; flex:none; pointer-events:none;
+    width:calc(31 * var(--serp-dot,1px)); height:calc(16 * var(--serp-dot,1px));
+    margin-right:4px; background:currentColor;
+    mask:var(--serp-title-mark,linear-gradient(transparent,transparent)) center / 100% 100% no-repeat;
+  }
   /* The whole top edge touches the name. No gap or layout change on hover. */
   #rhomb-pendulum [data-romb-draft-flow] > .romb-hub-below { position:relative; }
   #rhomb-pendulum .romb-hub-below {

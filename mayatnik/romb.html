@@ -112,7 +112,7 @@
   <script defer src="rhomb-serp-squares.js?v=839"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=853"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=854"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1416,6 +1416,10 @@
     .romb-dimension-layer { position:fixed; inset:0; width:100vw; height:100dvh; z-index:3; pointer-events:none; }
     #romb-field-stage .romb-dimension-layer { clip-path:var(--romb-phase-ruler-clip,none); }
     .romb-dimension-layer [hidden], .romb-dimension-layer[hidden] { display:none; }
+    #romb-motion-frame {
+      position:fixed; z-index:2; pointer-events:none; outline:1px solid rgb(197 197 197 / 52%);
+    }
+    .romb-zen #romb-motion-frame { display:none; }
     #romb-fit-measures {
       position:fixed; inset:0; width:100vw; height:100dvh; z-index:3; pointer-events:none;
       color:#c5c5c5; opacity:.52; filter:drop-shadow(0 -1px 0 #0009);
@@ -3885,7 +3889,7 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=853">
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=854">
   <script defer src="../_js/serp-button-text.js?v=853"></script>
 </head>
 <body>
@@ -5603,6 +5607,7 @@
             <g id="romb-field-width" hidden><path/><path class="romb-measure-extension"/><text/></g>
             <g id="romb-field-height" hidden><path/><path class="romb-measure-extension"/><text/></g>
           </svg>
+          <div id="romb-motion-frame" aria-hidden="true" hidden></div>
           <svg id="romb-fit-measures" aria-hidden="true" hidden>
             <path class="guides"/><path/><text/><text/><text/>
           </svg>
