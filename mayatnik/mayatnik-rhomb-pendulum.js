@@ -17484,12 +17484,17 @@
       if(!tabs.length)continue;
       const side=sideEdge(edge), length=side?innerHeight:width;
       const pad=side?Math.min(40,length/6):0;
-      const end=length-pad-(compact && edge==="top"?52:0);
-      const gap=edge==="top" ? editHistory?.bar.offsetWidth || 0 : 0;
+      // On narrow phones the tabs have a row below the title and transport.
+      const mobileTop=edge==="top" && root.classList.contains("romb-draft-mobile") && matchMedia("(pointer:coarse)").matches;
+      const separateRow=mobileTop && compact;
+      const spacing=separateRow ? 1 : 3;
+      const reserveJump=edge==="top" && !separateRow && (compact || mobileTop);
+      const end=length-pad-(reserveJump ? 52 : 0);
+      const gap=edge==="top" && !separateRow ? editHistory?.bar.offsetWidth || 0 : 0;
       const leftEnd=(length-gap)/2-3, rightStart=length-leftEnd;
-      const start=gap && !compact ? Math.min(203,Math.floor(width*.22)) : pad;
-      const firstSlot=edge==="top" ? Math.max(start,titleEnd) : start;
-      let limit=Math.floor((end-firstSlot+3)/tabs.length)-3;
+      const start=gap && !compact && !mobileTop ? Math.min(203,Math.floor(width*.22)) : pad;
+      const firstSlot=edge==="top" && !separateRow ? Math.max(start,titleEnd) : start;
+      let limit=Math.floor((end-firstSlot+spacing)/tabs.length)-spacing;
       if (gap) {
         // Leave room for the centred controls even if tabs have been moved by hand.
         limit=1;
@@ -17501,15 +17506,16 @@
       }
       // Only reduce when this edge lacks room. Keep one centre pixel.
       const rows=clamp(Math.floor((limit*ratio+1)/2),1,depth);
-      const span=(2*rows-1)/ratio;
+      // The touch target is measured in CSS pixels, independently of the ink.
+      const span=mobileTop ? Math.min(44,limit) : (2*rows-1)/ratio;
       for(const {button} of tabs){
         button.dataset.tabEdge=edge;
         button.style.setProperty("--tab-width",span+"px");
         button.style.setProperty("--tab-depth",rows/ratio+"px");
       }
-      const pitch=span+3;
-      const rowWidth=pitch*topTabOrder.length-3, phaseOffset=topTabOrder.indexOf("phase")*pitch;
-      const phaseLeft=compact ? end-rowWidth+phaseOffset : Math.max(203+phaseOffset,Math.round((width-pitch+3)*.4));
+      const pitch=span+spacing;
+      const rowWidth=pitch*topTabOrder.length-spacing, phaseOffset=topTabOrder.indexOf("phase")*pitch;
+      const phaseLeft=separateRow ? (width-rowWidth)/2+phaseOffset : compact ? end-rowWidth+phaseOffset : Math.max(203+phaseOffset,Math.round((width-pitch+3)*.4));
       for(const t of tabs) {
         t.width=span;
         const offset=topTabOrder.indexOf(t.name)*pitch-phaseOffset;
@@ -17517,8 +17523,8 @@
       }
       tabs.sort((a,b)=>a.left-b.left);
       function pack(list,lo,hi) {
-        for(const t of list){t.left=Math.max(lo,t.left);lo=t.left+t.width+3}
-        for(const t of list.reverse()){t.left=Math.min(hi-t.width,t.left);hi=t.left-3}
+        for(const t of list){t.left=Math.max(lo,t.left);lo=t.left+t.width+spacing}
+        for(const t of list.reverse()){t.left=Math.min(hi-t.width,t.left);hi=t.left-spacing}
       }
       if (gap) {
         const desired=tabs.filter(t=>t.left+t.width/2<width/2).length;
@@ -17526,7 +17532,7 @@
           Math.min(tabs.length,Math.floor((leftEnd-firstSlot+3)/pitch)));
         pack(tabs.slice(0,split),firstSlot,leftEnd);
         pack(tabs.slice(split),rightStart,end);
-      } else pack(tabs,edge==="top" && compact ? Math.max(firstSlot,clamp(end-rowWidth,0,203)) : firstSlot,end);
+      } else pack(tabs,edge==="top" && compact && !separateRow ? Math.max(firstSlot,clamp(end-rowWidth,0,203)) : firstSlot,end);
       for(const t of tabs){
         t.button.style.setProperty("--tab-at",t.left+"px");
         const atZoom=edge==="right" && zoomBox?.width && zoomBox.top<t.left+t.width && zoomBox.bottom>t.left;
@@ -22045,7 +22051,9 @@
     const upperDock=topTransport?.topPlay.getBoundingClientRect();
     // The small top control overlays the main diamond, just like the bottom dock.
     const atWindowTop = draftTwo && mainTab && !hubPlayer && !sideWorkspace && upperDock?.height;
-    const upperStart = atWindowTop ? 0 : Math.max(top,upperDock?.bottom ?? top);
+    const mobileRow = root.classList.contains("romb-draft-mobile") && topTabs.find(t=>t.edge==="top");
+    const rowBottom = mobileRow ? mobileRow.button.getBoundingClientRect().bottom : 0;
+    const upperStart = Math.max(rowBottom, atWindowTop ? 0 : Math.max(top,upperDock?.bottom ?? top));
     const upperRoom=Math.min(field.top,playTop)-upperStart;
     const upperWidth=upperDock?.height && upperRoom>0 ? Math.min(192+upperDock.height,upperRoom,maxDiagonal) : 0;
     const upperEnd=upperStart+upperWidth;
@@ -27178,6 +27186,7 @@
           root.classList.toggle("romb-draft-mobile", inFlow);
           if (inFlow) fieldBoard.before(overlay);
           else fieldBoard.prepend(overlay);
+          placeTopTabs();
           redraw();
         };
         placeDraftControls();

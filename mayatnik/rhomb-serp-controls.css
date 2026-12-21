@@ -155,7 +155,7 @@
       line-height:var(--serp-height) !important;
     }
     #rhomb-pendulum .romb-top-tab[data-tab-edge]:is([data-serp-face],:has(> .gz-nm[data-serp-face])) {
-      align-items:center !important;
+      align-items:var(--tab-align,center) !important;
       padding-block:0 !important;
     }
     /* A 0px original strut must not enlarge the shortened label's line. */
@@ -715,6 +715,44 @@
           linear-gradient(315deg,var(--rim-stop)) bottom / 100% 50% no-repeat,
           var(--serp-pixels,none) var(--serp-right) / var(--serp-diameter,auto) no-repeat;
       }
+    }
+  }
+
+  /* Prevent the last control column from widening the layout viewport and
+     scrolling the fixed tabs out of view on the jump to the board. */
+  #rhomb-pendulum.romb-draft-mobile #romb-phase-rhomb-controls > .gz-half {
+    min-width:0; padding-inline:1px;
+  }
+  #rhomb-pendulum.romb-draft-mobile:not(.romb-zen) > .romb-draft-controls[data-romb-draft-flow] {
+    overflow-x:clip;
+  }
+  @media (pointer:coarse) {
+    #rhomb-pendulum.romb-draft-mobile #romb-global-history {
+      --unit:32px; --edge-depth:32px; --edge-base:63px;
+    }
+    @media (max-width:640px) {
+      #rhomb-pendulum.romb-draft-mobile {
+        --tab-row-top:calc(36px + env(safe-area-inset-top,0px));
+        &:not(.romb-zen) > .romb-draft-controls[data-romb-draft-flow] { row-gap:40px; }
+        &:has(.romb-top-tab[data-tab-edge="top"])::before {
+          content:""; position:fixed; z-index:61; pointer-events:none;
+          inset:var(--tab-row-top) 0 auto; height:36px; background:rgb(16 25 35 / 88%);
+        }
+        &:has(#romb-builder.romb-top-tab) #romb-builder-tools:not(.rb-menu) {
+          top:calc(var(--tab-row-top) + 36px) !important;
+        }
+      }
+    }
+    #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge="top"] {
+      top:var(--tab-row-top,env(safe-area-inset-top,0px));
+      height:34px; --tab-align:flex-end; align-items:flex-end; padding:0;
+      &::after {
+        width:calc(2 * var(--tab-depth) - var(--serp-dot));
+        left:50%; transform:translateX(-50%);
+      }
+      & .romb-tab-symbol { --square:12px; top:auto; bottom:5px; }
+      &[data-romb-tab="builder"]::before { width:17px; margin-bottom:4px; }
+      & .gz-nm { overflow:visible; text-overflow:clip; }
     }
   }
 
