@@ -1,6 +1,7 @@
 // The regular master has one blank column on each side. With zero-based
 // coordinates its bright pixels have odd x+y. Reflecting either even-length
-// axis across its midpoint changes parity, so the inverse needs no color.
+// axis changes parity. Two reflections preserve it, so when both axes fold,
+// keep the upper and lower source halves in separate bits of each cell.
 (() => {
   "use strict";
   const source = window.AzbukSerpRows;
@@ -9,6 +10,7 @@
   const choice = document.getElementById("edge-set");
   const rowsMode = document.getElementById("edge-rows");
   const sidesMode = document.getElementById("edge-sides");
+  const bothMode = document.getElementById("edge-both");
   const example = document.getElementById("edge-example");
   const color = document.getElementById("edge-color");
   const status = document.getElementById("edge-count");
@@ -27,12 +29,14 @@
   const upper = theme.getPropertyValue("--upper").trim();
   const lower = theme.getPropertyValue("--lower").trim();
 
-  function fold(ch, sides) {
+  const double = theme.getPropertyValue("--double").trim();
+  function fold(ch, sides, rows) {
+    const both = sides && rows;
     const [cols, ...masks] = source[ch];
     const width = cols*2 + 2;
     const full = new Uint8Array(width*16);
     const halfWidth = sides ? width/2 : width;
-    const halfHeight = sides ? 16 : 8;
+    const halfHeight = rows ? 8 : 16;
     const half = new Uint8Array(halfWidth*halfHeight);
     for (const [row, mask] of masks.entries()) {
       for (let col=0; col<cols; col++) {
@@ -45,22 +49,32 @@
     for (let y=0; y<16; y++) for (let x=0; x<width; x++) {
       if (!full[y*width+x]) continue;
       const hx = sides ? Math.min(x,width-1-x) : x;
-      const hy = sides ? y : Math.min(y,15-y);
+      const hy = rows ? Math.min(y,15-y) : y;
       const i = hy*halfWidth+hx;
       count++;
-      collisions += half[i];
-      half[i] = 1;
+      if (half[i]) collisions++;
+      half[i] |= both && y>=8 ? 2 : 1;
     }
-    // Recover the source coordinates from the folded bitmap alone.
+    // An even x+y means exactly one reflection. For the lower bit the
+    // vertical reflection is known, so the horizontal decision is reversed.
     const restored = new Uint8Array(full.length);
+    let recovered = 0;
     for (let y=0; y<halfHeight; y++) for (let x=0; x<halfWidth; x++) {
-      const reflected = (x+y)%2 === 0;
-      const ox = sides && reflected ? width-1-x : x;
-      const oy = !sides && reflected ? 15-y : y;
-      restored[oy*width+ox] = half[y*halfWidth+x];
+      const code = half[y*halfWidth+x];
+      const odd = (x+y)%2 === 1;
+      const ox = sides && !odd ? width-1-x : x;
+      const oy = !sides && !odd ? 15-y : y;
+      if (code & 1) {
+        restored[oy*width+ox] = 1;
+        recovered++;
+      }
+      if (code & 2) {
+        restored[(15-y)*width+(width-1-ox)] = 1;
+        recovered++;
+      }
     }
     for (let i=0; i<full.length; i++) if (restored[i] !== full[i]) errors++;
-    return {ch,width,full,half,halfWidth,halfHeight,sides,count,collisions,errors};
+    return {ch,width,full,half,halfWidth,halfHeight,sides,both,count,recovered,collisions,errors};
   }
 
   function element(tag, text) {
@@ -70,7 +84,7 @@
   }
 
   function raster(glyph, folded, step) {
-    const {full,half,sides} = glyph;
+    const {full,half,sides,both} = glyph;
     const width = folded ? glyph.halfWidth : glyph.width;
     const rows = folded ? glyph.halfHeight : 16;
     const dots = folded ? half : full;
@@ -87,15 +101,24 @@
     function paint(pair) {
       for (let y=0; y<rows; y++) {
         for (let x=0; x<width; x++) {
-          const coord = sides ? x : y;
-          const length = sides ? glyph.width : 16;
-          const active = coord === pair || length-1-coord === pair;
-          const first = folded ? (x+y)%2 === 1 : coord < length/2;
+          const hx = sides ? Math.min(x,glyph.width-1-x) : 0;
+          const hy = !sides || both ? Math.min(y,15-y) : 0;
+          const active = hy*glyph.halfWidth + hx === pair;
           const pixel = dots[y*width+x];
-          if (pixel) ctx.fillStyle = color.checked ? (first ? upper : lower) : "#e1f2ec";
+          if (pixel) {
+            const first = both ? (folded ? pixel === 1 : y < 8) :
+              (folded ? (x+y)%2 === 1 : sides ? x < glyph.width/2 : y < 8);
+            if (pixel === 3) ctx.fillStyle = color.checked ? double : "#ffffff";
+            else if (color.checked) ctx.fillStyle = first ? upper : lower;
+            else ctx.fillStyle = both ? (first ? "#bdbdbd" : "#787878") : "#e1f2ec";
+          }
           else if (step === 1) continue;
           else ctx.fillStyle = active ? "#37566c" : "#102635";
           ctx.fillRect(x*step,y*step,side,side);
+          if (active && step>1) {
+            ctx.strokeStyle = "#fff";
+            ctx.strokeRect(x*step+.5,y*step+.5,side-1,side-1);
+          }
         }
       }
     }
@@ -104,11 +127,11 @@
   }
 
   function card(glyph) {
-    const {ch,width,count,errors,sides} = glyph;
+    const {ch,width,count,recovered,errors,sides,both,collisions} = glyph;
     const length = sides ? width : 16;
     const hex = ch.codePointAt(0).toString(16).padStart(4,"0");
     const fig = element("figure");
-    fig.id = (sides ? "serp-edges-sides-" : "serp-edges-") + hex;
+    fig.id = (both ? "serp-edges-both-" : sides ? "serp-edges-sides-" : "serp-edges-") + hex;
     const caption = element("figcaption");
     caption.append(element("b",spaces[ch] ? "␣" : ch),element("span","U+"+hex.toUpperCase()),
       element("small",spaces[ch] || ""),raster(glyph,false,1).canvas,raster(glyph,true,1).canvas);
@@ -116,30 +139,33 @@
     pair.className = "edge-glyphs";
     const check = element("span");
     check.className = "edge-check";
-    const message = errors ? "расхождений " + errors : "точек " + count + " → " + count;
+    const message = errors ? "расхождений " + errors : "точек " + count + " → " + recovered + (both ? " · двойных " + collisions : "");
     check.textContent = message;
     const before = raster(glyph,false,7), after = raster(glyph,true,7);
     let active = -1;
-    function highlight(index) {
+    function highlight(hx,hy) {
+      const index = hy*glyph.halfWidth+hx;
       if (active === index) return;
       active = index;
       before.paint(index);
       after.paint(index);
       check.toggleAttribute("data-pair", index >= 0);
-      check.textContent = index < 0 ? message : (sides ? "столбцы " : "строки ") +
-        (index+1) + " + " + (length-index) + " → " + (index+1);
+      const pair = sides ? hx : hy;
+      check.textContent = index < 0 ? message : both ?
+        "столбцы " + (hx+1) + " + " + (width-hx) + " · строки " + (hy+1) + " + " + (16-hy) :
+        (sides ? "столбцы " : "строки ") + (pair+1) + " + " + (length-pair) + " → " + (pair+1);
     }
     for (const item of [before,after]) {
       const stack = element("span");
       stack.append(item.canvas,element("span",item.width+" × "+item.rows));
       item.canvas.addEventListener("pointermove", event => {
         const rect = item.canvas.getBoundingClientRect();
-        const n = sides ? item.width : item.rows;
-        const position = sides ? (event.clientX-rect.left)/rect.width : (event.clientY-rect.top)/rect.height;
-        const index = Math.floor(position*n);
-        if (index >= 0 && index < n) highlight(Math.min(index,length-1-index));
+        const x = Math.floor((event.clientX-rect.left)*item.width/rect.width);
+        const y = Math.floor((event.clientY-rect.top)*item.rows/rect.height);
+        if (x<0 || x>=item.width || y<0 || y>=item.rows) return;
+        highlight(sides ? Math.min(x,width-1-x) : 0, !sides || both ? Math.min(y,15-y) : 0);
       });
-      item.canvas.addEventListener("pointerleave", () => highlight(-1));
+      item.canvas.addEventListener("pointerleave", () => highlight(-1,0));
       if (item === after) pair.append(element("b","→"));
       pair.append(stack);
     }
@@ -152,12 +178,13 @@
   let last = "";
   function render() {
     if (!panel.open) return;
-    const sides = sidesMode.checked;
-    const key = [sides,choice.value,color.checked,devicePixelRatio].join("/");
+    const sides = !rowsMode.checked, both = bothMode.checked;
+    const key = [sides,both,choice.value,color.checked,devicePixelRatio].join("/");
     if (key === last) return;
     document.getElementById("edge-row-guide").hidden = sides;
-    document.getElementById("edge-side-guide").hidden = !sides;
-    example.hash = sides ? "serp-edges-sides-0440" : "serp-edges-0440";
+    document.getElementById("edge-side-guide").hidden = !sidesMode.checked;
+    document.getElementById("edge-both-guide").hidden = !both;
+    example.hash = both ? "serp-edges-both-0440" : sides ? "serp-edges-sides-0440" : "serp-edges-0440";
     const fragment = document.createDocumentFragment();
     let total = 0, points = 0, overlaps = 0, differences = 0;
     groups.forEach(([title,chars],index) => {
@@ -165,7 +192,7 @@
       const grid = element("div");
       grid.className = "edge-grid";
       for (const ch of chars) {
-        const glyph = fold(ch,sides);
+        const glyph = fold(ch,sides,!sides || both);
         total++;
         points += glyph.count;
         overlaps += glyph.collisions;
@@ -175,25 +202,25 @@
       fragment.append(element("h3",title+" · "+chars.length),grid);
     });
     atlas.replaceChildren(fragment);
-    status.textContent = "Знаков " + total + " · точек " + points + " · наложений " + overlaps +
+    status.textContent = "Знаков " + total + " · точек " + points + (both ? " · двойных клеток " : " · наложений ") + overlaps +
       " · расхождений после разворота " + differences;
     last = key;
   }
 
   function followLink() {
     const id = location.hash.slice(1);
-    const match = /^serp-edges(-sides)?(?:-([0-9a-f]{4}))?$/.exec(id);
+    const match = /^serp-edges(-sides|-both)?(?:-([0-9a-f]{4}))?$/.exec(id);
     if (!match) return;
     panel.open = true;
-    (match[1] ? sidesMode : rowsMode).checked = true;
+    (match[1] === "-both" ? bothMode : match[1] ? sidesMode : rowsMode).checked = true;
     if (match[2]) choice.value = "all";
     render();
     (document.getElementById(id) || panel).scrollIntoView({block:match[2] ? "center" : "start"});
   }
   panel.addEventListener("toggle",render);
-  for (const mode of [rowsMode,sidesMode]) mode.addEventListener("change", () => {
+  for (const mode of [rowsMode,sidesMode,bothMode]) mode.addEventListener("change", () => {
     render();
-    history.replaceState(history.state,"",sidesMode.checked ? "#serp-edges-sides" : "#serp-edges");
+    history.replaceState(history.state,"",bothMode.checked ? "#serp-edges-both" : sidesMode.checked ? "#serp-edges-sides" : "#serp-edges");
   });
   choice.addEventListener("change",render);
   color.addEventListener("change",render);
