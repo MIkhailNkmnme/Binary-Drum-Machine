@@ -235,6 +235,27 @@
     #romb-assembly-center-options,.romb-motion-options) { gap:var(--serp-gap); }
   #rhomb-pendulum .romb-foldable.romb-control-group { padding-bottom:var(--serp-gap); }
   #rhomb-pendulum .romb-group-panel { padding-block:var(--serp-gap) 0; }
+  /* Paint the rail on the scrolling content. Only its backing follows
+     the 45-degree tips, leaving the controls and popovers unclipped. */
+  #rhomb-pendulum .romb-foldable > .romb-group-panel::before { content:none; }
+  #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content {
+    position:relative;
+    --rail-step:calc(var(--serp-height) + var(--serp-gap));
+    --rail-center:calc(var(--serp-height) / 2);
+    --rail-fill:#0e1116;
+    --rail-foot:7px;
+  }
+  #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content::before {
+    content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+    background:
+      linear-gradient(var(--rail-fill) 0 0) bottom / 100% var(--rail-foot) no-repeat,
+      conic-gradient(from 45deg at calc(0px - var(--serp-gap)) var(--rail-center),
+        var(--rail-fill) 90deg,transparent 90deg) left top / 51% var(--rail-step) repeat-y,
+      conic-gradient(from 225deg at calc(100% + var(--serp-gap)) var(--rail-center),
+        var(--rail-fill) 90deg,transparent 90deg) right top / 51% var(--rail-step) repeat-y;
+    clip-path:polygon(0 0,100% 0,100% calc(100% - var(--rail-foot)),
+      calc(100% - var(--rail-foot)) 100%,var(--rail-foot) 100%,0 calc(100% - var(--rail-foot)));
+  }
   #rhomb-pendulum .romb-group-content::after { height:7px;
     clip-path:polygon(0 0,7px 100%,calc(100% - 7px) 100%,100% 0,calc(100% - 2px) 0,
       calc(100% - 8px) 6px,8px 6px,2px 0);
@@ -309,8 +330,19 @@
   #rhomb-pendulum .gz-hx:not(.gz-pair):where(:not(.romb-frame-speed *)):active::before { --cut:4.5px; }
   :scope :is(.romb-foldable,#romb-level-groups) .zgh-head>.zgh-title { top:0; height:100%; line-height:var(--serp-height); }
   :scope :is(.romb-foldable,#romb-level-groups) .zgh-head>.zgh-pin { top:50%; translate:0 -50%; }
-  :scope .romb-foldable .zgh-head[aria-expanded=true]:not([data-grid-edge])::before {
-    content:none;
+  /* Flat headers keep their group-coloured shoulders and top strip.
+     The title and its hit target stay in the original grid cell. */
+  #rhomb-pendulum .romb-foldable > .zgh-head:not([data-grid-edge],[data-romb-hit]) {
+    background:var(--c,#7cbcff);
+    isolation:isolate;
+    &::before {
+      content:""; position:absolute; inset:1px 0 0; z-index:-1; pointer-events:none;
+      background:#1b2430;
+      --wing:var(--serp-pad,7px);
+      clip-path:polygon(calc(var(--wing) - 3px) 0,calc(100% - var(--wing) + 3px) 0,
+        calc(100% - var(--wing)) 100%,var(--wing) 100%);
+    }
+    &:focus-visible::before { background:color-mix(in srgb,var(--c) 30%,#1b2430); }
   }
   :scope .romb-foldable .zgh-head[aria-expanded=false]:not([data-grid-edge]) > .zgh-title {
     color:var(--text,#dbe8ee);
