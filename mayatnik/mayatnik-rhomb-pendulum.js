@@ -25487,26 +25487,46 @@
       const label = names[button.dataset.rombTab] || button.getAttribute("aria-label");
       if (!label) return;
       current = button;
-      const box = button.getBoundingClientRect();
       const style = getComputedStyle(button);
       title.style.color = style.getPropertyValue(group ? "--c" : "--tab-edge").trim() || "#e1f2ec";
       title.textContent = label.toUpperCase();
-      root.append(title);
+      (document.fullscreenElement || root).append(title);
       title.showPopover?.();
+      position(button);
+    }
+    function position(button) {
+      const box = button.getBoundingClientRect();
       // Stay centred on the button, covering neighbours without moving them.
       const width = title.offsetWidth, height = title.offsetHeight;
       title.style.left = clamp((box.left + box.right - width) / 2, 0, Math.max(0, innerWidth - width)) + "px";
       title.style.top = clamp((box.top + box.bottom - height) / 2, 0, Math.max(0, innerHeight - height)) + "px";
     }
+    function refresh() {
+      if (!current) return;
+      if (current.matches(":hover,:focus-visible") && current.getClientRects().length) position(current);
+      else hide();
+    }
     root.addEventListener("pointerover", show, true);
+    // Re-enter after a drag, key press or a late mount under the pointer.
+    // Listen on the small tabs only, never on the moving field.
+    for (const {button} of topTabs) {
+      button.addEventListener("pointermove", event => {
+        if (button !== current && !event.buttons) show(event);
+      }, {passive:true});
+      button.addEventListener("focusin", event => {
+        if (button.matches(":focus-visible")) show(event);
+      });
+      button.addEventListener("focusout", () => { if (current === button) hide(); });
+    }
     root.addEventListener("pointerout", event => {
-      if (current && !current.contains(event.relatedTarget)) hide();
+      if (current?.contains(event.target) && !current.contains(event.relatedTarget)) hide();
     }, true);
     root.addEventListener("pointerdown", hide, true);
     root.addEventListener("pointercancel", hide, true);
     window.addEventListener("blur", hide);
-    window.addEventListener("resize", hide);
-    window.addEventListener("scroll", hide, true);
+    window.addEventListener("resize", refresh);
+    window.addEventListener("scroll", refresh, true);
+    document.addEventListener("fullscreenchange", hide);
     document.addEventListener("keydown", hide, true);
     if (loupe) new MutationObserver(hide).observe(loupe, {attributeFilter:["aria-pressed"]});
   }
@@ -25519,8 +25539,9 @@
     fieldBoard.append(box);
     let current, timer, placementFrame;
     const toggle = byId("romb-show-tips");
-    if (toggle && document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)")) {
-      mountTriangleTitles();
+    const standalone = document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)");
+    if (standalone) mountTriangleTitles();
+    if (toggle && standalone) {
       const key = "romb-draft-two-show-tips";
       showDraftTips = false;
       try { showDraftTips = localStorage.getItem(key) === "1"; } catch { /* Optional preference. */ }

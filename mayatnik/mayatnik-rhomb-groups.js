@@ -255,6 +255,18 @@
       if (!flowTabs) mountPackedTabs(grid, byGroup, reorderTabs, draft, key === "romb-groups-draft-two");
       if (reorderTabs) bindTabReordering(grid, byGroup, moveToTab);
     }
+    // The wave tab is also the entry point when its group is hidden.
+    const waveTab = draft && fullHeaders && document.getElementById("romb-wave-tab");
+    const waveGroup = byId.get("animatrix");
+    if (waveTab && waveGroup) {
+      function syncWaveGroup() {
+        const active = waveTab.getAttribute("aria-pressed") === "true";
+        waveGroup.hidden = !active;
+        if (active && shut.delete("animatrix")) sync();
+      }
+      syncWaveGroup();
+      new MutationObserver(syncWaveGroup).observe(waveTab, {attributeFilter:["aria-pressed"]});
+    }
     sync();
     if (draft && fullHeaders) return groups => {
       preview = groups;

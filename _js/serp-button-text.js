@@ -251,6 +251,23 @@
   }
 
   function bindPreview() {
+    const power = document.getElementById("romb-serp-power");
+    if (power) {
+      const key = "romb-draft-two-serp-power";
+      function setLights(on) {
+        power.setAttribute("aria-pressed", String(on));
+        document.getElementById("rhomb-pendulum").toggleAttribute("data-serp-dark", !on);
+      }
+      let on = true;
+      try { on = localStorage.getItem(key) !== "0"; } catch { /* Default on. */ }
+      setLights(on);
+      power.hidden = false;
+      power.addEventListener("click", () => {
+        on = !on;
+        setLights(on);
+        try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* Session only. */ }
+      });
+    }
     if (lift) {
       const key = "romb-draft-two-serp-lift";
       try { lift.setAttribute("aria-pressed", String(localStorage.getItem(key) !== "0")); } catch { /* Default on. */ }

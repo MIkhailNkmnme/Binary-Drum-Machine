@@ -81,6 +81,7 @@
     [data-serp-face], [data-serp-short]::after {
       text-transform:lowercase !important;
     }
+    #rhomb-pendulum #romb-wave-tab,
     #rhomb-pendulum .zgh-head > .zgh-title,
     #rhomb-pendulum .zgh-head > .zgh-title::after,
     #rhomb-pendulum .romb-group-title {
@@ -189,23 +190,68 @@
       &, & > :is(.gz-nm,[data-serp-face]):not([data-grid-edge] > .zgh-title), & > .zgh-title::after {
         color:var(--serp-selected-ink,var(--serp-accent)) !important;
       }
-      /* Paint only the active face. The other half, outer rim, swatches
-         and group headings keep their own backgrounds. */
-      &:is(button,summary,a):is(.gz-hx,.gz-half):not(.gz-pair,.romb-top-tab,[data-romb-hit],
-          .romb-color-picker > summary):is([data-serp-face],:has(> .gz-nm,> [data-serp-face])) {
-        --serp-selected-ink:#000;
+    }
+    /* Keep the selected command legible with the lamps switched off.
+       Swatches, search hits and group headings retain their own faces. */
+    #rhomb-pendulum .romb-control-group :is(button,summary,a):is(.gz-hx,.gz-half):not(
+        .gz-pair,.romb-top-tab,[data-romb-hit],.romb-color-picker > summary
+      ):is([data-serp-face],:has(> .gz-nm,> [data-serp-face])) {
+      &:is([aria-pressed=true],[aria-expanded=true],[aria-selected=true],[aria-checked=true],
+          .gz-on,details[open] > summary) {
+        --serp-selected-ink:#020c16;
+        --lamp-tile:var(--serp-accent);
+        --lamp-base:var(--lamp-hot,#223245);
+        --lamp-light:61%;
+        --lamp-haze:33%;
+      }
+      &:is(:hover,:focus-visible):not(:disabled,[aria-disabled=true],[data-pointer-off],
+          [data-serp-dark] *,#rhomb-pendulum:has(#romb-loupe[aria-pressed=true]) *) {
+        --lamp-hot:#a9d8dc;
+        &, & > :is(.gz-nm,[data-serp-face]) {
+          color:var(--serp-selected-ink,var(--serp-accent)) !important;
+        }
+      }
+      &:not([data-serp-dark] *):is([aria-pressed=true],[aria-expanded=true],[aria-selected=true],[aria-checked=true],
+          .gz-on,details[open] > summary,
+          :is(:hover,:focus-visible):not(:disabled,[aria-disabled=true],[data-pointer-off],
+            #rhomb-pendulum:has(#romb-loupe[aria-pressed=true]) *)) {
         isolation:isolate;
         &::before {
           z-index:-1 !important;
-          background-image:repeating-conic-gradient(from 90deg,var(--serp-accent) 0 25%,transparent 25% 50%) !important;
+          background-image:repeating-conic-gradient(from 90deg,var(--lamp-tile,
+            color-mix(in srgb,var(--serp-accent) 26%,transparent)) 0 25%,
+            var(--lamp-base,#142a36) 25% 50%) !important;
           background-size:2px 2px !important;
           background-position:var(--serp-checker-x,0px) 0 !important;
           background-repeat:repeat !important;
         }
+        /* Two 90-degree wedges give the light a hexagonal silhouette.
+           Clipping the entire button would also cut off the halo. */
+        &:not(:disabled,[aria-disabled=true],[data-pointer-off],:focus-visible,
+            .romb-parity > *,.romb-diagonal-control > *,.romb-sequence-read-modes > *,
+            #rhomb-pendulum:has(#romb-loupe[aria-pressed=true]) *) {
+          --lamp-rim:var(--serp-accent);
+          --lamp-outline:conic-gradient(from 45deg at 0 50%,var(--lamp-rim) 90deg,transparent 0)
+              left / 51% 100% no-repeat,
+            conic-gradient(from 225deg at 100% 50%,var(--lamp-rim) 90deg,transparent 0)
+              right / 51% 100% no-repeat;
+          --lamp-glow:drop-shadow(0 0 2px color-mix(in srgb,var(--serp-accent) var(--lamp-light,27%),transparent))
+            drop-shadow(0 0 5px color-mix(in srgb,var(--serp-accent) var(--lamp-haze,13%),transparent));
+          clip-path:none !important;
+          &::before {
+            clip-path:polygon(0 50%,var(--cut) 0,calc(100% - var(--cut)) 0,100% 50%,
+                calc(100% - var(--cut)) 100%,var(--cut) 100%) !important;
+          }
+        }
+      }
+      &:is(#rhomb-pendulum[data-serp-dark] *) {
+        &, & > :is(.gz-nm,[data-serp-face]) { color:#899ca5 !important; }
+        &::before { background:#111c25 !important; }
+        &:is([aria-pressed=true],[aria-expanded=true],[aria-selected=true],[aria-checked=true],
+            .gz-on,details[open] > summary)::before { background:#263740 !important; }
       }
     }
-    /* Invert the 2 × 2 tile and both ink diagonals on the same frame.
-       Only selected faces paint a tile. Fold uses the lifted caption. */
+    /* Invert the 2 × 2 tile and both ink diagonals on the same frame. */
     #rhomb-pendulum:not(:has(#romb-loupe[aria-pressed=true])) .romb-control-group
         :is(button,summary,a.gz-hx,.gz-half,.zgh-head):not(.gz-pair,.romb-top-tab,[data-grid-edge]):is(:hover,:focus-visible),
     #romb-serp-preview {
@@ -294,8 +340,8 @@
       :focus-visible,[data-romb-hit],.gz-pair,.romb-top-tab) {
       --romb-button-outline:var(--line,#465460) !important;
       --romb-half-border:var(--line,#465460) !important;
-      background:var(--line,#465460) !important;
-      filter:none !important; box-shadow:none !important;
+      background:var(--lamp-outline,var(--line,#465460)) !important;
+      filter:var(--lamp-glow,none) !important; box-shadow:none !important;
     }
     #rhomb-pendulum .romb-control-group .romb-parity-swap:hover:not(:focus-visible,:active) {
       background:var(--line) !important;
@@ -919,16 +965,15 @@
       width:calc((2 * var(--hub-rows) - 1) * var(--serp-dot,1px));
       height:calc(var(--hub-rows) * var(--serp-dot,1px));
       clip-path:polygon(0 0,100% 0,50% 100%);
-      background:var(--serp-pixels,none) var(--serp-down) / var(--serp-diameter) no-repeat;
-      image-rendering:pixelated; place-items:start center;
+      background:#000; place-items:start center;
       opacity:0; pointer-events:none;
       &::before, &::after { content:none; }
       & > span {
         margin:calc(var(--hub-rows) * var(--serp-dot,1px) / 4) 0 0;
-        padding:1px 4px; background:#08141d; color:#c3eaf0;
+        padding:1px 4px; background:transparent; color:#c3eaf0;
         font:400 16px/16px var(--romb-font); letter-spacing:0;
       }
-      &:is(:hover,:focus-visible) > span { background:#c3eaf0; color:#08141d; }
+      &:is(:hover,:focus-visible) > span { color:#fff; text-decoration:underline; }
     }
     &:is(:has(:focus-visible),[data-hub-open]) > .romb-draft-hub {
       opacity:1; pointer-events:auto;
@@ -974,6 +1019,41 @@
     --romb-font:"Zerk Serp Micro","Zerk Teletype",monospace;
     font:400 16px/15px var(--romb-font);
     letter-spacing:0; font-synthesis:none;
+  }
+
+  /* Keep the zoom rail and both zoom buttons in their original cells.
+     Its rightmost quarter sits outside the viewport. */
+  #rhomb-pendulum .romb-zoom-rail > #romb-zen {
+    z-index:1;
+    clip-path:polygon(0 50%,75% 0,75% 100%);
+    background:currentColor;
+    &::before {
+      inset:0;
+      clip-path:polygon(2px 50%,calc(75% - 1px) 2px,calc(75% - 1px) calc(100% - 2px));
+    }
+    & > svg { display:none; }
+  }
+  #rhomb-pendulum .romb-zoom-rail::before {
+    /* Trim only the two notches next to the former diamond. */
+    clip-path:polygon(50% 0,100% calc(50% - var(--step)),
+      calc(100% - var(--half-step)) calc(50% - var(--half-step)),100% 50%,
+      calc(100% - var(--half-step)) calc(50% + var(--half-step)),100% calc(50% + var(--step)),
+      50% 100%,0 calc(50% + var(--step)),var(--half-step) calc(50% + var(--half-step)),
+      75% calc(50% + var(--half-step)),0 50%,
+      75% calc(50% - var(--half-step)),
+      var(--half-step) calc(50% - var(--half-step)),0 calc(50% - var(--step)));
+  }
+  #rhomb-pendulum.romb-zen:not(.romb-zen-controls) .romb-zoom-rail::before {
+    clip-path:polygon(0 50%,75% 0,75% 100%);
+  }
+  /* Suppress field annotations without altering the camera or the controls. */
+  #rhomb-pendulum.romb-zen :is(#romb-wave-labels,#romb-fit-measures,.romb-dimension-layer,
+      .romb-zen-watermark,.romb-phase-list figcaption:not(:has(button,input))),
+  #rhomb-pendulum.romb-zen #romb-field-actions[data-construction]::before,
+  #rhomb-pendulum.romb-zen #romb-field-actions[data-construction]::after,
+  #rhomb-pendulum.romb-zen:not(.romb-zen-controls) :is(#romb-triangle-title,#romb-zen > span),
+  #rhomb-pendulum [data-romb-group="animatrix"][hidden] {
+    display:none !important;
   }
 
   #rhomb-pendulum #romb-triangle-title {
