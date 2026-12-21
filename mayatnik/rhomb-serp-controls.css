@@ -207,9 +207,14 @@
         :is(button,summary,a.gz-hx,.gz-half,.zgh-head):not(.gz-pair,.romb-top-tab,[data-grid-edge]):is(:hover,:focus-visible),
     #romb-serp-preview {
       --serp-checker-x:1px;
+      --serp-diagonal:1;
+      &[data-serp-primary] {
+        --serp-checker-x:0px;
+        --serp-diagonal:0;
+      }
       &, & [data-serp-face], &[data-serp-short]::after, & [data-serp-short]::after,
       & [data-serp-first]::before, & [data-serp-first]::after {
-        font-feature-settings:"ss01" 1 !important;
+        font-feature-settings:"ss01" var(--serp-diagonal) !important;
       }
     }
     #rhomb-pendulum .romb-control-group :is(.zgh-pin,.zgh-icon,.zgh-arrow),
