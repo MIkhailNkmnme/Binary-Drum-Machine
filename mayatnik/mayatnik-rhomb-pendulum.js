@@ -17930,16 +17930,25 @@
     };
   }
 
-  // The title is one 16-row step. Rows 0..15 have widths 1..31.
-  function titleTriangle() {
+  // One physical pixel per Pascal bit. The small title icon points up,
+  // the Hub link points down with only the central gap filled in black.
+  function titleTriangle(rows, hub = false) {
     const mark = document.createElement("canvas");
-    mark.width = 31;
-    mark.height = 16;
+    const mid = rows - 1;
+    mark.width = 2 * mid + 1;
+    mark.height = rows;
     const ctx = mark.getContext("2d");
     if (!ctx) return "none";
-    for (let y = 0; y < mark.height; y++) {
-      for (let x = -y; x <= y; x += 2) {
-        if (serpOne(Math.abs(x), y)) ctx.fillRect(15 + x, y, 1, 1);
+    if (hub) {
+      // At screen row y the two inner diagonals meet x = mid ± y.
+      // Leave those dots intact, filling only the 2y-1 pixels between.
+      for (let y = 1; y < rows / 2; y++) ctx.fillRect(mid - y + 1, y, 2 * y - 1, 1);
+      ctx.fillStyle = "#e1f2ec6c";
+    }
+    for (let r = 0; r < rows; r++) {
+      const y = hub ? mid - r : r;
+      for (let x = -r; x <= r; x += 2) {
+        if (serpOne(Math.abs(x), r)) ctx.fillRect(mid + x, y, 1, 1);
       }
     }
     return 'url("' + mark.toDataURL() + '")';
@@ -17952,7 +17961,11 @@
     const colors = topTabs.map(({button}) => [button, getComputedStyle(button).getPropertyValue("--tab-edge").trim()]);
     root.style.setProperty("--serp-pixels", triangleInk(255)("#e1f2ec"));
     root.style.setProperty("--serp-reset", ink("#ff7378"));
-    root.style.setProperty("--serp-title-mark", titleTriangle());
+    root.style.setProperty("--serp-title-mark", titleTriangle(16));
+    const hub = root.querySelector(".romb-hub-below > .romb-draft-hub");
+    if (hub) {
+      for (const rows of [128, 256]) hub.style.setProperty("--hub-ink-" + rows, titleTriangle(rows, true));
+    }
     for (const [button, color] of colors) {
       button.style.setProperty("--serp-pixels", ink(color || "#e1f2ec", button.id === "romb-one-levels"));
     }

@@ -966,12 +966,13 @@
       --romb-font:"Zerk Serp",monospace;
       position:absolute; top:100%; left:0;
       /* Use the next complete Pascal triangle on dense screens. */
-      --hub-rows:128;
-      @media (min-resolution:1.5dppx) { --hub-rows:256; }
+      --hub-rows:128; --hub-ink:var(--hub-ink-128,none);
+      @media (min-resolution:1.5dppx) { --hub-rows:256; --hub-ink:var(--hub-ink-256,none); }
       width:calc((2 * var(--hub-rows) - 1) * var(--serp-dot,1px));
       height:calc(var(--hub-rows) * var(--serp-dot,1px));
       clip-path:polygon(0 0,100% 0,50% 100%);
-      background:#000; place-items:start center;
+      background:transparent var(--hub-ink) center / 100% 100% no-repeat;
+      image-rendering:pixelated; place-items:start center;
       opacity:0; pointer-events:none;
       &::before, &::after { content:none; }
       & > span {
