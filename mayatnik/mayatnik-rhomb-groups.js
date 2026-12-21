@@ -262,48 +262,6 @@
     };
   }
 
-  // Rebuild from the saved anchors each time. A folded heading borrows
-  // its inward neighbour without creating a permanent drag-and-drop link.
-  function packEdges(items, columns, maxHeight, byGroup, rowPitch) {
-    const sides = [new Map(), new Map()];
-    for (const item of items) {
-      const {group, manual, home} = item;
-      if (!manual && !home) continue;
-      const header = rowPitch || byGroup.get(group).view.head.offsetHeight;
-      const y = manual ? Number(group.dataset.rombDraftTop) : home[1] * header;
-      if (y < 0 || y > header) continue;
-      const col = manual ? Number(group.dataset.rombDraftColumn) : home[0];
-      const right = manual ? col >= columns / 2 : col < 0;
-      const index = col < 0 ? columns + col : col;
-      const side = sides[Number(right)];
-      // Manually placed groups come first if two anchors coincide.
-      if (!side.has(index)) side.set(index, {item, y});
-    }
-    for (const [side, direction] of [[sides[0],1], [sides[1],-1]]) {
-      let previous, target, above;
-      for (const [column, {item, y}] of [...side].sort(([a],[b])=>direction*(a-b))) {
-        if (column !== previous + direction) {
-          target = column;
-          above = null;
-        }
-        previous = column;
-        if (above && above.y + above.height + item.height <= maxHeight) {
-          item.borrowed = true;
-          item.stack[0].temporaryChild = true;
-          above.stack.push(...item.stack);
-          above.height += item.height;
-        } else {
-          item.target = target;
-          target += direction;
-          item.y = y;
-          above = item;
-        }
-        const last = item.stack[item.stack.length-1];
-        if (!byGroup.get(last.group).body.hidden) above = null;
-      }
-    }
-  }
-
   function mountPackedTabs(grid, byGroup, reorderTabs, draft, autoEdges) {
     let layoutFrame = 0;
     function compact() {
@@ -408,16 +366,14 @@
       }
       const priority = item => item.manual ? 2 : item.home ? 1 : 0;
       columnsToPlace.sort((a,b)=>priority(b)-priority(a));
-      if (autoEdges && useHome && !floating && !sideFocus && !desktop.hasAttribute("data-dragging")) {
-        packEdges(columnsToPlace, columns, gridHeight, byGroup, rowPitch);
-      }
+      // Only explicitly docked groups share a stack. Closing a neighbour
+      // never changes another group's column.
       const placements = [];
-      for (const {group, height, manual, home, stack, target, borrowed} of columnsToPlace) {
-        if (borrowed) continue;
+      for (const {group, height, manual, home, stack} of columnsToPlace) {
         let column = 0, top;
         if (manual || home) {
           const col = manual ? Number(group.dataset.rombDraftColumn) : home[0];
-          column = target ?? (col < 0 ? columns + col : Math.min(columns - 1, col));
+          column = col < 0 ? columns + col : Math.min(columns - 1, col);
           const header = rowPitch || group.querySelector(".zgh-head").offsetHeight;
           const anchor = manual ? Number(group.dataset.rombDraftTop)
             : (home[1] < 0 ? gridHeight : 0) + home[1]*header;
@@ -466,7 +422,6 @@
         }
         for (const item of stack) {
           if (item.group!==first) item.group.removeAttribute("data-romb-draft-open-up");
-          item.group.toggleAttribute("data-romb-auto-under", !!item.temporaryChild);
           const head = byGroup.get(item.group).view.head;
           const h = item.height + extra;
           const headerTop = item.group.hasAttribute("data-romb-draft-open-up") ? top + h - rowPitch - extra : top;
@@ -498,7 +453,6 @@
     for (const group of byGroup.keys()) sizes.observe(group);
     const changes = new MutationObserver(queueLayout);
     changes.observe(grid, {childList:true});
-    if (autoEdges && grid.parentElement) changes.observe(grid.parentElement, {attributeFilter:["data-dragging"]});
     if (!reorderTabs) {
       for (const group of byGroup.keys()) changes.observe(group, {attributeFilter:["class","data-romb-draft-column","data-romb-draft-top","data-romb-draft-under","hidden"]});
     }
