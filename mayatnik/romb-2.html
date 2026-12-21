@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.886</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.887</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -110,10 +110,10 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-serp-squares.js?v=839"></script>
-  <script defer src="rhomb-four-triangles.js?v=886"></script>
+  <script defer src="rhomb-four-triangles.js?v=887"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=886"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=887"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1036,6 +1036,12 @@
     .romb-side-tile:is([aria-pressed="true"],[data-drop-target])::before { background:#2b4658; }
     .romb-size-fraction { display: grid; gap: 2px; width: var(--gz-w); }
     .romb-size-fraction[hidden], .romb-size-fraction [role="status"]:empty { display: none; }
+    #romb-four-moves:not([hidden]) { display:grid; gap:1px; }
+    #romb-four-moves .romb-size-row { --romb-row-columns:15px repeat(4,minmax(0,1fr)); align-items:center; text-align:center; }
+    #romb-four-moves .gz-half[aria-pressed=true] { background:var(--tip-color); color:var(--tip-color); }
+    #romb-four-moves .gz-half[aria-pressed=true]::before { background:#142c36; }
+    #romb-four-order[aria-invalid=true] { color:#ffad8c; }
+    #romb-four-sequence[hidden],#romb-four-distance[hidden],#romb-four-moves[hidden] { display:none!important; }
     .romb-statistics {
       position:fixed; z-index:12; box-sizing:border-box; color:var(--text); margin:0; padding:0;
       pointer-events:none; font-variant-numeric:tabular-nums;
@@ -3879,7 +3885,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=886">Инструкция</a>
+      <a href="romb-instruction.html?v=887">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3895,7 +3901,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.886</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.887</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -5150,12 +5156,23 @@
           aria-label="Четыре треугольника от центра квадрата"><span class="gz-nm">4 треугольника</span></button>
         <button type="button" class="gz-hx" id="romb-construction-bounds" hidden aria-pressed="false"
           aria-label="Сборка построений" title="Показать границы четырёх треугольников и их вершины. Повторно — показать заполнение этого же кадра."><span class="gz-nm">Сборка построений</span></button>
-        <button type="button" class="gz-hx" data-four-path="vertical" hidden title="Один полный ход вверх и обратно по очереди. Длина хода задаётся в «В»."><span class="gz-nm">1 · Маятник</span></button>
+        <button type="button" class="gz-hx" data-four-path="vertical" hidden title="Длина, направление и очерёдность хода четырёх треугольников"><span class="gz-nm">1 · Маятник</span></button>
+        <button type="button" class="gz-hx" data-four-pace="together" aria-pressed="false" hidden><span class="gz-nm">Одновременно</span></button>
+        <button type="button" class="gz-hx" data-four-pace="turns" aria-pressed="true" hidden><span class="gz-nm">По очереди</span></button>
+        <div class="gz-hx gz-pair gz-split romb-number-pair" id="romb-four-sequence" hidden>
+          <label class="gz-half gz-h0" for="romb-four-order"><span class="gz-nm">Порядок</span></label>
+          <label class="gz-half gz-h1" title="По одной цифре для каждой стороны. 1 — верх, 2 — право, 3 — низ, 4 — лево. Например, 1324">
+            <input id="romb-four-order" aria-label="Порядок хода треугольников" inputmode="numeric" type="text" maxlength="4" value="1234" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <details id="romb-four-distance" class="romb-route-picker" hidden>
+          <summary class="gz-hx"><span class="gz-nm">Длина хода</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
+          <div class="romb-route-options" role="group" aria-label="Длина хода от N"></div>
+        </details>
+        <div id="romb-four-moves" role="group" aria-label="Направление каждого треугольника" hidden></div>
         <button type="button" class="gz-hx" data-four-path="in" hidden><span class="gz-nm">к центру</span></button>
         <button type="button" class="gz-hx" data-four-path="out" hidden><span class="gz-nm">от центра</span></button>
         <button type="button" class="gz-hx" data-four-path="sides" hidden><span class="gz-nm">по сторонам</span></button>
-        <button type="button" class="gz-hx" data-four-pace="together" hidden><span class="gz-nm">вместе</span></button>
-        <button type="button" class="gz-hx" data-four-pace="turns" hidden><span class="gz-nm">по очереди</span></button>
         <div class="gz-hx gz-pair gz-split romb-step-pair" id="romb-four-spin" role="group" aria-label="Порядок хода треугольников" hidden>
           <button type="button" class="gz-half gz-h0" data-four-spin="cw" aria-label="По часовой стрелке"><span class="gz-nm">по час.</span></button>
           <button type="button" class="gz-half gz-h1" data-four-spin="ccw" aria-label="Против часовой стрелки"><span class="gz-nm">против</span></button>

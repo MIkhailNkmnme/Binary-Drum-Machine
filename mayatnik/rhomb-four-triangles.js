@@ -1,15 +1,19 @@
 // Four oriented Pascal cones in the pendulum's own field. No display coordinates.
 (() => {
   "use strict";
-  const paths = {vertical:"маятник вверх и вниз", out:"от центра", in:"к центру", sides:"по сторонам"};
+  const paths = {vertical:"маятник", out:"от центра", in:"к центру", sides:"по сторонам"};
   const normals = [[0,-1], [1,0], [0,1], [-1,0]];
+  const arrows = "↑→↓←";
+  const directions = value => typeof value==="string" && /^[↑→↓←]{4}$/.test(value) ? value : "↑↑↑↑";
+  const validOrder = value => typeof value==="string" && /^[1-4]{4}$/.test(value) && new Set(value).size===4;
   const work = new WeakMap();
 
-  function dimensions(rows, travel = 0) {
-    // The stationary square is [0,2r]². Only the vertical route needs
-    // margins on Y alone. Its centre cell is (r,r+travel).
-    const columns = travel ? 2*rows-1 : 4*rows-3;
-    const height = columns + 2*travel;
+  function dimensions(rows, travel = 0, moves) {
+    // Reserve both margins of each used axis to keep the apex in the
+    // middle cell. The initial square has exactly 2N-1 cells per side.
+    const axes=directions(moves), side=2*rows-1;
+    const columns = travel ? side+(/[←→]/.test(axes) ? 2*travel : 0) : 4*rows-3;
+    const height = travel ? side+(/[↑↓]/.test(axes) ? 2*travel : 0) : columns;
     return {rows, columns, height, openWidth:false, openHeight:false,
       widthError:"", heightError:"", error:""};
   }
@@ -19,13 +23,17 @@
     return r - Math.abs(t % (2*r) - r);
   }
 
-  function period(rows, {fourPath, fourPace}, height) {
-    if (fourPath === "vertical") return 4 * (height - (2*rows-1));
+  function distance(rows,{W,H}) {
+    return (Math.max(W,H)-(2*rows-1))/2;
+  }
+
+  function period(rows, {fourPath, fourPace}, field) {
+    if (fourPath === "vertical") return distance(rows,field) * (fourPace==="together" ? 2 : 8);
     return (rows-1) * (fourPath === "sides" ? 4 : 2) * (fourPace === "turns" ? 4 : 1);
   }
 
-  function phase(rows, frame, options, height) {
-    return frame ? (frame-1) % period(rows, options, height) : -1;
+  function phase(rows, frame, options, field) {
+    return frame ? (frame-1) % period(rows, options, field) : -1;
   }
 
   function placement(r, side, tick, options) {
@@ -39,14 +47,19 @@
 
   // n=0 is the common initial construction. The last step back to the
   // centre still belongs to the moving triangle, never to its neighbour.
-  function positions(r, n, options, height) {
+  function positions(r, n, options, field) {
     if (options.fourPath === "vertical") {
-      const travel = (height-1)/2-r;
-      const leg = 2*travel;
-      const active = n ? Math.floor((n-1)/leg)%4 : -1;
+      const travel = distance(r+1,field);
+      const moves = directions(options.fourDirections);
+      const order = validOrder(options.fourOrder) ? options.fourOrder : "1234";
+      const active = !n || options.fourPace==="together" ? -1 : Number(order[Math.floor((n-1)/(2*travel))%4])-1;
       return normals.map(([dx,dy],side) => {
-        const shift = side === active ? -swing(n,travel) : 0;
-        return {x:r, y:r+travel+shift, dx, dy, along:dx*shift, flash:!n || side === active};
+        const flash = active===-1 || side===active;
+        const [mx,my] = normals[arrows.indexOf(moves[side])];
+        const shift = flash ? swing(n,travel) : 0;
+        // Translation and the orientation of the cone are independent.
+        return {x:(field.W-1)/2+mx*shift, y:(field.H-1)/2+my*shift,
+          dx,dy,along:(dx*my-dy*mx)*shift,flash};
       });
     }
     const turns = options.fourPace === "turns";
@@ -57,10 +70,10 @@
     });
   }
 
-  function shapes(rows, frame, options, height, centers = false) {
+  function shapes(rows, frame, options, field, centers = false) {
     if (!frame) return [];
     const r = rows-1;
-    return positions(r,frame-1,options,height).map(({x,y,dx,dy,flash},side) => {
+    return positions(r,frame-1,options,field).map(({x,y,dx,dy,flash},side) => {
       const point = (down,across) => [x+0.5+dx*down-dy*across, y+0.5+dy*down+dx*across];
       const edge = centers ? 0 : .5, d = r+edge;
       return {points:[point(-edge,0),point(d,-d),point(d,d)], side:side%2, flash};
@@ -69,8 +82,8 @@
 
   // Boundary mode uses the centres of the real apex and base cells.
   // A shared apex gets one marker, even when all four cones meet.
-  function drawBounds(ctx,rows,frame,options,height,x,y,scale,ratio) {
-    const parts = shapes(rows,Math.max(1,frame),options,height,true);
+  function drawBounds(ctx,rows,frame,options,field,x,y,scale,ratio) {
+    const parts = shapes(rows,Math.max(1,frame),options,field,true);
     const colors = ["#79d6ff","#e892ef","#ffcc78","#74e6be"];
     const tips = new Map();
     ctx.save();
@@ -100,17 +113,20 @@
     ctx.restore();
   }
 
-  function advance(field, frame, options, counts, accumulateBit) {
+  function advance(field, frame, options, counts, accumulateBit, rows) {
     const {W, H, val} = field;
-    const vertical = options.fourPath === "vertical";
-    const r = (W-1)/(vertical ? 2 : 4);
-    if ((vertical ? H<=W || H%2!==1 : H!==W) || !Number.isInteger(r) || r < 1)
+    const custom = options.fourPath === "vertical";
+    const r = custom ? rows-1 : (W-1)/4;
+    const travel = custom ? distance(rows,field) : 0;
+    const expected = dimensions(r+1,travel,options.fourDirections);
+    if ((custom && (!Number.isInteger(travel) || travel<1)) || !Number.isInteger(r) ||
+        r<1 || W!==expected.columns || H!==expected.height)
       throw new Error("Неверный размер поля четырёх треугольников");
-    const together = !frame || (!vertical && options.fourPace !== "turns");
+    const together = !frame || options.fourPace !== "turns";
 
     let cache = work.get(field);
-    if (!cache || cache.width !== W) {
-      cache = {width:W, line:new Uint8Array(2*r+1)};
+    if (!cache || cache.line.length!==2*r+1 || cache.before && cache.before.length!==val.length) {
+      cache = {line:new Uint8Array(2*r+1)};
       work.set(field,cache);
     }
     // All simultaneous cones read the same previous frame. A solitary
@@ -118,7 +134,7 @@
     const old = together ? (cache.before ??= new Int8Array(val.length)) : val;
     if (together) old.set(val);
     const line = cache.line;
-    for (const {x:ax,y:ay,dx,dy,along,flash} of positions(r,frame,options,H)) {
+    for (const {x:ax,y:ay,dx,dy,along,flash} of positions(r,frame,options,field)) {
       if (!flash) continue;
       const down = dx+dy*W, across = -dy+dx*W;
       const span = ((dx ? H : W)-1)/2;
@@ -154,5 +170,5 @@
       }
     }
   }
-  window.RhombFourTriangles = {dimensions, advance, phase, period, shapes, drawBounds, paths};
+  window.RhombFourTriangles = {dimensions, distance, advance, phase, period, shapes, drawBounds, paths,arrows,directions,validOrder};
 })();

@@ -513,6 +513,8 @@
   const tipLimit = Math.floor((Math.sqrt(MayatnikEdgeFlow.MAX_CELLS)+3)/4);
   const tipSettings = root.querySelectorAll("[data-four-path],[data-four-pace],[data-four-spin]");
   const constructionButton = byId("romb-construction-bounds");
+  const tipOrder = byId("romb-four-order"), tipMoves = byId("romb-four-moves");
+  const tipDistance = byId("romb-four-distance");
   let constructionBounds = false;
   function fourTipsActive() {
     return options.vertexRoute === "fourTips" && !fractalActive() && !builder?.active && !selectedAssembly;
@@ -641,7 +643,7 @@
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
     zeroBottomTip: false, alternateXor: false, buildMode: "xor", bottomTriangle:false, seedRow:"", seedTop:false, seedXnor:false, sideMode:"off", foldMode:"off", foldHold:-1, foldFrom:-1, salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, emptyStart:false,
-    fourPath:"vertical", fourPace:"turns", fourSpin:"cw",
+    fourPath:"vertical", fourPace:"turns", fourSpin:"cw", fourOrder:"1234", fourDirections:"↑↑↑↑",
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
   const overviewContext = !hubScene && !hubFour ? overviewCanvas?.getContext("2d") : null;
@@ -2138,8 +2140,10 @@
     options.alternateXor = !hubFour && saved.alternateXor === true;
     options.vertexRoute = !hubFour && Object.hasOwn(vertexOrders, saved.vertexRoute) ? saved.vertexRoute : "ordinary";
     options.fourPath = ["out","in","sides"].includes(saved.fourPath) ? saved.fourPath : "vertical";
-    options.fourPace = options.fourPath === "vertical" || saved.fourPace === "turns" ? "turns" : "together";
+    options.fourPace = saved.fourPace === "turns" || (options.fourPath === "vertical" && saved.fourPace!=="together") ? "turns" : "together";
     options.fourSpin = options.fourPath !== "vertical" && saved.fourSpin === "ccw" ? "ccw" : "cw";
+    options.fourOrder = fourTips?.validOrder(saved.fourOrder) ? saved.fourOrder : "1234";
+    options.fourDirections = fourTips?.directions(saved.fourDirections) ?? "↑↑↑↑";
     if (options.vertexRoute === "fourTips" && tipDimensions(Number(size.value)).error) options.vertexRoute = "ordinary";
     constructionBounds = options.vertexRoute === "fourTips" && saved.constructionBounds === true;
     if (options.vertexRoute === "baseUp") options.triangleOnly = true;
@@ -2965,6 +2969,7 @@
       ...(options.emptyStart ? ["empty-start"] : []), ...(options.salutSeed ? ["salut"] : []), ...(options.zeroPairEmpty ? ["00-empty"] : []), ...(options.zeroPairOne ? ["00-one"] : []),
       ...(options.zeroVoidEmpty ? ["0-void"] : []), ...(options.zeroNeedsOne ? ["zero-push"] : []), ...(options.zeroFrontOne ? ["zero-front"] : []),
       ...(fourTipsActive() ? [options.fourPath, options.fourPace, options.fourSpin] : []),
+      ...(fourTipsActive() && options.fourPath==="vertical" ? [options.fourOrder,options.fourDirections] : []),
       options.vertexRoute, options.vertexAntistep, options.vertexBothSides,
       options.fractalUpper, options.fractalLevel, options.fractalDownMode, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : []),
       ...(options.lowerLeftTurn && canTurnLowerLeft() ? ["turn-lower-left"] : []),
@@ -3026,7 +3031,7 @@
     return Number(BigInt(rows) * BigInt(numerator) / BigInt(denominator) + BigInt(fractionAdjustment(fraction)));
   }
 
-  function tipDimensions(rows, path=options.fourPath, choice=heightFactor.value, fraction=fractions.y) {
+  function tipDimensions(rows, path=options.fourPath, choice=heightFactor.value, fraction=fractions.y, moves=options.fourDirections) {
     let travel=0, error="";
     if (path==="vertical") {
       travel=choice==="fraction" ? fractionLength(rows,fraction) : fieldLength(rows,Number(choice));
@@ -3034,7 +3039,7 @@
         error="Выберите конечную длину вертикального хода «В» от одной клетки.";
     }
     if (rows>tipLimit) error="Для четырёх треугольников выберите высоту до "+tipLimit;
-    const size=fourTips.dimensions(rows,error ? 0 : travel);
+    const size=fourTips.dimensions(rows,error ? 0 : travel,moves);
     if (!error && size.columns*size.height>MayatnikEdgeFlow.MAX_CELLS)
       error="Поле слишком большое. Уменьшите длину хода «В» или высоту N.";
     return {...size,error,heightError:error};
@@ -3171,7 +3176,7 @@
     insideBounceChanges = shared?.routes[4] ?? new Map([[0, options.bounceInsideAtContact]]);
     checkpoints = new Map();
     updateCheckpointBudget();
-    const travel = fourTipsActive() ? fourTips.period(depth,options,height) : (isJoint() ? 4 : 2) * Math.max(columns,height);
+    const travel = fourTipsActive() ? fourTips.period(depth,options,field) : (isJoint() ? 4 : 2) * Math.max(columns,height);
     normalSliderMax = savedRun?.sliderMax ?? Math.min(maxFrame, travel + 1);
     cycle = null;
     if (wallpaper) {
@@ -3962,21 +3967,30 @@
     const four = fourTipsActive();
     const tipButton = byId("romb-four-tips");
     if (tipButton) tipButton.hidden = !fourTips;
-    const verticalTips = four && options.fourPath==="vertical";
+    const customTips = four && options.fourPath==="vertical";
     if (constructionButton) {
       constructionButton.hidden = !fourTips;
       constructionButton.disabled = fractalActive();
       constructionButton.setAttribute("aria-pressed",String(four && constructionBounds));
     }
     for (const button of tipSettings) {
-      button.hidden = !four || (verticalTips && !button.dataset.fourPath);
-      if (verticalTips && field && button.dataset.fourPath==="vertical")
-        button.title="Вверх на "+((field.H-field.W)/2)+" клеток и обратно. По часовой стрелке, по одному полному ходу.";
+      button.hidden = !four || (customTips && !!button.dataset.fourSpin);
+      if (customTips && field && button.dataset.fourPath==="vertical")
+        button.title="Ход на "+fourTips.distance(depth,field)+" клеток по выбранным стрелкам и обратно.";
       button.setAttribute("aria-pressed", String(four && Object.keys(button.dataset).some(key =>
         key.startsWith("four") && options[key] === button.dataset[key])));
     }
     if (byId("romb-four-spin")) byId("romb-four-spin").hidden =
-      !four || verticalTips || (options.fourPace === "together" && options.fourPath !== "sides");
+      !four || customTips || (options.fourPace === "together" && options.fourPath !== "sides");
+    if (tipMoves && tipOrder && tipDistance) {
+      tipDistance.hidden=tipMoves.hidden=!customTips;
+      tipOrder.closest(".romb-number-pair").hidden=!customTips || options.fourPace==="together";
+      if (document.activeElement!==tipOrder) tipOrder.value=options.fourOrder;
+      if (customTips) for (const button of tipMoves.querySelectorAll("button")) {
+        const chosen=options.fourDirections[button.dataset.tip]===button.value;
+        button.setAttribute("aria-pressed",String(chosen));
+      }
+    }
     const combinedVertices = combinedVertexRoutes.includes(options.vertexRoute);
     for (const button of vertexRouteButtons) {
       button.disabled = fractalActive();
@@ -4008,7 +4022,7 @@
         toggle.disabled = fractalActive();
         toggle.setAttribute("aria-pressed", String(active));
       }
-      if (fieldSizeSelects[key]) fieldSizeSelects[key].disabled = (four && !(verticalTips && key==="y")) || fractalActive();
+      if (fieldSizeSelects[key]) fieldSizeSelects[key].disabled = (four && !(customTips && key==="y")) || fractalActive();
       select.disabled = (both && !(draftTwo && mainTab)) || fractalActive();
       select.title = both ? "При двух включённых осях движение задаёт общий маршрут. Этот одноосевой вариант сохранён."
         : key === "x" ? "Горизонтальный ход половин или целого ромба" : "Вертикальный ход половин или целого ромба";
@@ -4996,7 +5010,7 @@
 
   function advanceBits() {
     if (fourTipsActive()) {
-      fourTips.advance(field, frame, options, passLevels(), MAYATNIK.accumulateBit);
+      fourTips.advance(field, frame, options, passLevels(), MAYATNIK.accumulateBit, depth);
       firstPaintedRow = 0;
       endPaintedRow = field.H;
       frame++;
@@ -13118,7 +13132,7 @@
       paintGifCrop(context, canvas, view, x, y, scale, ratio);
       if (constructionBounds && fourTipsActive() && !compare && !wave && !paintScene.packed) {
         clearVertexFlash();
-        fourTips.drawBounds(context,depth,frame,options,field.H,x,y,scale,ratio);
+        fourTips.drawBounds(context,depth,frame,options,field,x,y,scale,ratio);
       } else if (paintScene.packed || builder?.active || compare || wholeStudy || (options.cornerPhases && options.cornerRhombs)) clearVertexFlash();
       else paintVertexFlash({x, y, scale, width:w, height:h}, rect);
       if (assembly === "sides" && !compare) paintSideAssemblies(ratio, scale, x, y, marks, sideStrobePhase);
@@ -13656,7 +13670,7 @@
   }
 
   function vertexFieldShapes(all = false, at = frame) {
-    if (fourTipsActive()) return fourTips.shapes(depth, at, options, field.H).map(shape =>
+    if (fourTipsActive()) return fourTips.shapes(depth, at, options, field).map(shape =>
       ({...shape, points:normalizeVertexShape(shape.points)}));
     if (!fractalActive()) return sourceRhombs(all).map(rhombVertexShape);
     const layout = fractalLayout(), {positions, height, gaps} = layout;
@@ -14862,6 +14876,8 @@
       baseUp:"Снизу вверх ↑", topSides:"Верх ↔ бока", cwRhomb:"Ромб ↻", opposing:"Встречный обход"};
 
   function constructionName() {
+    if (fourTipsActive() && options.fourPath==="vertical") return "4 треугольника · "+options.fourDirections+
+      (options.fourPace==="turns" ? " · "+options.fourOrder : " · одновременно");
     if (fourTipsActive()) return "4 треугольника, " + fourTips.paths[options.fourPath] +
       (options.fourPace === "turns" ? (options.fourSpin === "cw" ? ", по часовой" : ", против часовой") : ", вместе");
     if (builder?.active) return "Конструктор, По фигурам";
@@ -14887,7 +14903,7 @@
       const lengths = new Set((sources || [field]).map(source => x ? source.W : source.H));
       return [...lengths].map(length => {
         if (fourTipsActive()) return length + (options.fourPath!=="vertical" ? " = 4N − 3" :
-          x ? " = 2N − 1" : " = 2N − 1 + 2 × "+((field.H-field.W)/2));
+          " = 2N − 1"+(length>2*n-1 ? " + 2 × "+((length-(2*n-1))/2) : ""));
         if (open) return length + " · без ограничения";
         if (!builder?.active && !fractalActive() && selectedAssembly !== "four" &&
             (usesVertexRoute() || (x ? isHorizontal() : isVertical()))) {
@@ -15943,7 +15959,7 @@
       const name = title + " · " + label;
       if (entry.name === name) continue;
       entry.name = name;
-      const prefix = pairedMotionControls && select === width ? "Ш · " :
+      const prefix = picker===tipDistance ? "Ход · " : pairedMotionControls && select === width ? "Ш · " :
         pairedMotionControls && select === heightFactor ? "В · " : hubScene && select === size ? "Поле · " : "";
       summary.querySelector(".gz-nm").textContent = select.hasAttribute("data-phase-preview-speed")
         ? option.value.replace(".",",") : picker.dataset.fixedLabel || (prefix + label);
@@ -16356,6 +16372,7 @@
     const position = motionList ? null : mountPickerPopup(picker, summary, list, {fieldTarget: container === root ? fieldStage : combinedCanvas, pause});
     const editFraction = form ? mountFractionEditor(picker, summary, form, axis, position) : null;
     const availableOptions = Array.from(select.options).filter(option =>
+      !(picker===tipDistance && option.value==="unlimited") &&
       !(toggleMotion && option.value === "off") &&
       !(picker.classList.contains("romb-size-tab") && option.value==="4096") &&
       !option.hasAttribute("data-custom-size") && (select!==colorPreset || option.value!=="") &&
@@ -16925,6 +16942,8 @@
   }
 
   function mountSelectPickers(container) {
+    if (fourTips && tipDistance && container===root)
+      mountSelectPicker(root,"#romb-four-distance",heightFactor,"Длина хода треугольников",value=>chooseFieldDimension("y",value));
     for (const [select, title, change] of [
       [size, "Высота ромба, N"], [horizontalMotion, "Ход по горизонтали"], [verticalMotion, "Ход по вертикали"],
       [width, "Ширина поля", value => chooseFieldDimension("x", value)],
@@ -18558,7 +18577,7 @@
   function routePhase() {
     if (builder?.active) return [builder.phase(frame),frame%vertexSequence(options.vertexRoute,false).length,
       alternatesDirection() || options.vertexAntistep ? frame%2 : 0].join("|");
-    if (fourTipsActive()) return fourTips.phase(depth, frame, options, field.H);
+    if (fourTipsActive()) return fourTips.phase(depth, frame, options, field);
     if (selectedAssembly === "four") return fourPendulums.phase(field, frame);
     if (fractalActive()) {
       if (!frame) return -1;
@@ -19299,7 +19318,7 @@
     const fractal = settings.fractalUpper || settings.fractalLower || settings.fractalDownMode !== "off";
     const vertex = !fractal && settings.vertexRoute !== "ordinary";
     if (fourTips && !fractal && settings.vertexRoute === "fourTips" && !settings.selectedAssembly && !settings.rhombBuilder) {
-      const shape=tipDimensions(settings.rows,settings.fourPath ?? "vertical",settings.heightFactor,settings.heightFraction);
+      const shape=tipDimensions(settings.rows,settings.fourPath ?? "vertical",settings.heightFactor,settings.heightFraction,settings.fourDirections ?? "↑↑↑↑");
       if (shape.error) throw Error(shape.error);
       return shape;
     }
@@ -24386,8 +24405,6 @@
       squareWalk?.close();
       liveRelief?.close();
       options.fourPath="vertical";
-      options.fourPace="turns";
-      options.fourSpin="cw";
       constructionBounds=true;
       setFieldZoomMode("plain");
       selectedAssembly = "";
@@ -24413,6 +24430,70 @@
     save();
     redraw();
   });
+  if (fourTips && tipMoves && tipOrder) {
+    const sides=["Верхний","Правый","Нижний","Левый"];
+    const names=["вверх","вправо","вниз","влево"];
+    const colors=["#79d6ff","#e892ef","#ffcc78","#74e6be"];
+    for (const [side,name] of sides.entries()) {
+      const row=document.createElement("div");
+      row.className="gz-hx gz-pair romb-size-row";
+      row.style.setProperty("--tip-color",colors[side]);
+      row.setAttribute("role","group");
+      row.setAttribute("aria-label",name+" треугольник");
+      const number=document.createElement("span");
+      number.textContent=side+1;
+      number.style.color=colors[side];
+      number.title=name+" треугольник";
+      row.append(number);
+      for (const [i,arrow] of Array.from(fourTips.arrows).entries()) {
+        const button=document.createElement("button");
+        button.type="button";
+        button.className="gz-half";
+        button.dataset.tip=side;
+        button.value=arrow;
+        button.title=(side+1)+" · "+name+" треугольник · "+names[i]+" и обратно";
+        button.setAttribute("aria-label",button.title);
+        const icon=document.createElement("span");
+        icon.className="gz-ic";
+        icon.textContent=arrow;
+        button.append(icon);
+        button.addEventListener("click",()=>{
+          if (!fourTipsActive() || options.fourDirections[side]===arrow) return;
+          const moves=Array.from(options.fourDirections);
+          moves[side]=arrow;
+          const next=moves.join("");
+          const shape=tipDimensions(Number(size.value),"vertical",heightFactor.value,fractions.y,next);
+          if (shape.error) return showShareStatus(shape.error);
+          options.fourDirections=next;
+          save();
+          rebuildForParameters();
+        });
+        row.append(button);
+      }
+      tipMoves.append(row);
+    }
+    tipOrder.addEventListener("focus",()=>{pauseForPicker();tipOrder.select();});
+    tipOrder.addEventListener("input",()=>{
+      const valid=fourTips.validOrder(tipOrder.value);
+      tipOrder.setAttribute("aria-invalid",String(!valid));
+      if (!valid || tipOrder.value===options.fourOrder) return;
+      options.fourOrder=tipOrder.value;
+      save();
+      rebuildForParameters();
+    });
+    tipOrder.addEventListener("keydown",event=>{
+      if (event.key==="Escape") tipOrder.value=options.fourOrder;
+      else if (event.key!=="Enter") return;
+      event.preventDefault();
+      event.stopPropagation();
+      tipOrder.blur();
+    });
+    tipOrder.addEventListener("blur",()=>{
+      if (!fourTips.validOrder(tipOrder.value)) showShareStatus("Введите цифры 1, 2, 3 и 4 по одному разу. Например, 1324.");
+      tipOrder.value=options.fourOrder;
+      tipOrder.removeAttribute("aria-invalid");
+    });
+  }
   for (const button of tipSettings) button.addEventListener("click", () => {
     if (!fourTipsActive()) return;
     const key = ["fourPath","fourPace","fourSpin"].find(name => Object.hasOwn(button.dataset,name));
@@ -24420,8 +24501,6 @@
     if (button.dataset.fourPath==="vertical") {
       const shape=tipDimensions(Number(size.value),"vertical");
       if (shape.error) return showShareStatus(shape.error);
-      options.fourPace="turns";
-      options.fourSpin="cw";
     }
     options[key] = button.dataset[key];
     save();
@@ -25443,6 +25522,7 @@
         settings:{rows:Number(query.get("triangles")), horizontalMotion:"off", verticalMotion:"off",
           factor:2, heightFactor:2, step:1, vertexRoute:"fourTips", buildMode:"xor", singleMiddleRow:true,
           fourPath:query.get("path") || "vertical", fourPace:query.get("pace"), fourSpin:query.get("spin"),
+          fourDirections:query.get("moves"),fourOrder:query.get("order"),
           constructionBounds:query.get("bounds")==="1",plainReducedZoom:true}
       });
       restore(sharedScene.settings);
