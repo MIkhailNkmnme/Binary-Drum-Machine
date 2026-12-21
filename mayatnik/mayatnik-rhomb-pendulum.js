@@ -16746,7 +16746,8 @@
     const title = document.createElement("div");
     title.className = "romb-group-title";
     title.dataset.icon = "▦";
-    title.textContent = "Прорежи";
+    title.textContent = "Прореживание";
+    group.dataset.rombHoverTitle = title.textContent;
     // Move complete controls, including their popup, shortcuts and saved state.
     group.append(title, ...viewGroup.querySelectorAll(
       ":scope > :is(.romb-parity, #romb-pack-rows, #romb-trim-controls, #romb-column-picker, .romb-gap-pair, #romb-field-unfold-controls, .romb-board-parity)"
@@ -25534,7 +25535,8 @@
       // In comparison and film views the panel itself appears on hover.
       if (group && button.closest("#romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow])," +
           "#romb-board[data-manual-film] .romb-draft-controls") && button.getAttribute("aria-expanded") === "true") return;
-      const label = names[button.dataset.rombTab] || button.getAttribute("aria-label");
+      const label = names[button.dataset.rombTab] || button.closest("[data-romb-hover-title]")?.dataset.rombHoverTitle ||
+        button.getAttribute("aria-label");
       if (!label) return;
       current = button;
       const style = getComputedStyle(button);
