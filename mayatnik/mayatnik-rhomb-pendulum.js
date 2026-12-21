@@ -14708,6 +14708,27 @@
       orbitPeriod:formatter.format(length), orbitReturn:formatter.format(repeat)};
   }
 
+  const motionNames = {pendulum:"Маятник", recenter:"К центру", sync:"Подряд",
+    double:"2 подряд", inward:"Навстречу", off:"Без движения"};
+  const vertexNames = {ordinary:"Обычный", rowInward:"По строкам · навстречу →←", rowOutward:"По строкам · размах ←→", cw:"По часовой ↻", ccw:"Против часовой ↺", lower:"Левая ↔ правая",
+      baseUp:"Снизу вверх ↑", topSides:"Верх ↔ бока", cwRhomb:"Ромб ↻", opposing:"Встречный обход"};
+
+  function constructionName() {
+    if (builder?.active) return "Конструктор, По фигурам";
+    if (fractalActive()) return "Фрактал, Уровень " + options.fractalLevel;
+    if (selectedAssembly === "four") return "Маятник, Четыре ромба";
+    if (bookEnabled) return "Ромбо-книга";
+    const x = horizontalMode(), y = verticalMotion.value;
+    const mode = isJoint() && x !== y ? motionNames[x] + " / " + motionNames[y] :
+      motionNames[isHorizontal() ? x : y];
+    const route = vertexNames[options.vertexRoute].replace("↔", "и").replace(/[→←↻↺↑]/gu, "").trim();
+    const parts = [mode, route];
+    if (isJoint() && !usesVertexRoute()) parts.push(routeNames[jointRoute?.value || "cw"]);
+    if (usesVertexRoute() && options.vertexAntistep) parts.push("антиход");
+    if (usesVertexSides()) parts.push("обе стороны");
+    return parts.join(", ");
+  }
+
   function describePlayback(wave, sources) {
     if (!fieldReadout || !showStatistics) return;
     const n = Number(size.value);
@@ -14733,8 +14754,6 @@
     const figure = free ? "Фигур " + builder.count : fractal ? "Фрактал" :
       four ? "Четыре ромба" : options.triangleOnly ?
         ({left:"Левый треугольник",right:"Правый треугольник"}[triangleSide()] || "Треугольник") : "Ромб";
-    const vertex = {ordinary:"Обычный", rowInward:"По строкам · навстречу →←", rowOutward:"По строкам · размах ←→", cw:"По часовой ↻", ccw:"Против часовой ↺", lower:"Левая ↔ правая",
-      baseUp:"Снизу вверх ↑", topSides:"Верх ↔ бока", cwRhomb:"Ромб ↻", opposing:"Встречный обход"};
     const axisText = (key, active, mode) => {
       if (!active || free || four) return "—";
       if (key === "y" && verticalParts()) {
@@ -14742,7 +14761,7 @@
           verticalCut === "sides" ? "левая и правая" : "верх и низ",
           verticalPace === "alternate" ? "по очереди" : "одновременно"].join(" · ");
       }
-      const name = {pendulum:"Маятник",recenter:"К центру ↺",sync:"Подряд",double:"2 подряд",inward:"Навстречу"}[mode];
+      const name = mode === "recenter" ? "К центру ↺" : motionNames[mode];
       return name + (options.triangleOnly ? "" : splitAxis(key) ? " · врозь" : " · вместе");
     };
     const border = (open, wrap) => open ? "без края" : wrap ? "сквозной" : "отражение";
@@ -14750,7 +14769,7 @@
     if (isHorizontal()) edges.push("X " + border(openFieldWidth,currentWrap()));
     if (isVertical()) edges.push("Y " + border(openFieldHeight,currentWrapY()));
     const route = free ? "По фигурам" : four ? "Четыре ромба" : fractal ? "Уровень " + options.fractalLevel :
-      vertex[options.vertexRoute];
+      vertexNames[options.vertexRoute];
     const routeExtras = !free && !four && usesVertexRoute()
       ? [options.vertexAntistep && "антиход", usesVertexSides() && "обе стороны"].filter(Boolean) : [];
     const direction = wave ? wave.direction === "up" ? "↑ снизу вверх" : "↓ сверху вниз" :
@@ -21435,7 +21454,28 @@
     return Math.max(0,tip);
   }
 
+  // Use the projected field edges, never the viewport or the transport.
+  // The labels leave the screen with the drawing and cannot intercept a drag.
+  function positionConstructionNames(box) {
+    if (!draftTwo || !mainTab || hubFour || hubScene || scenePlayer) return;
+    if (!box) {
+      fieldActions.removeAttribute("data-construction");
+      return;
+    }
+    const name = constructionName();
+    if (fieldActions.dataset.construction !== name) fieldActions.dataset.construction = name;
+    const style = fieldActions.style;
+    const put = (key, value) => {
+      const px = value + "px";
+      if (style.getPropertyValue(key) !== px) style.setProperty(key, px);
+    };
+    put("--construction-x", (box.left + box.right) / 2);
+    put("--construction-top", box.top);
+    put("--construction-bottom", box.bottom);
+  }
+
   function positionFieldActions(rect, field, dimensions, sideWorkspace = false, projection = null) {
+    positionConstructionNames(sideWorkspace ? null : field);
     const dock = field && play.getBoundingClientRect();
     const physical = !sideWorkspace && fieldTurn?.active ? fieldTurn.physicalRect() : rect;
     const left = Math.max(0, physical.left), right = Math.min(document.documentElement.clientWidth, physical.right);
