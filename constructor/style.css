@@ -384,3 +384,28 @@ nav .gz-hx{font-size:12px;padding:0 5px}
  #sCards.four .sResult{gap:3px}
  #sCards.four .sResult code{font-size:14px}
 }
+
+#tRing{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);align-items:center;gap:18px;padding:10px 0}
+.rWheel,.rPanel{min-width:0;text-align:center}
+#rDisk{width:100%;display:block;cursor:crosshair;aspect-ratio:1}
+.rPanel{background:#0a1219;padding:12px;border:1px solid var(--line)}
+.rPanel .vbar{justify-content:center}
+#xorTree #rId,#xorTree #rSpeed{width:72px;height:34px}
+.rSlide{display:flex;align-items:center;gap:10px;color:var(--gold)}
+#rSeek{flex:1;min-width:0;accent-color:var(--gold)}
+#rCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:16px 0}
+#rCards>*{display:grid;gap:8px;min-width:0;height:auto;padding:10px 5px;background:#101f2a;border:1px solid var(--line);color:var(--muted);font:15px monospace}
+#rCards button:hover{border-color:var(--mint)}
+#rCards>div{color:var(--gold);border-color:var(--gold)}
+#rCards canvas{width:100%;height:auto}
+#rCards code{color:var(--ink);letter-spacing:1px}
+#rLinks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+#rStats{border-top:1px solid var(--line);padding-top:12px;margin-top:12px;color:var(--ink)}
+@media(max-width:850px){
+ #tRing{grid-template-columns:minmax(0,1fr);gap:8px}
+ #rDisk{max-width:min(44vh,400px);margin:auto}
+ .rPanel{padding:6px}
+ #rCards>*{font-size:clamp(11px,3.4vw,15px);padding:8px 2px}
+ #rCards code{letter-spacing:0}
+ #rLinks{font-size:12px}
+}

@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1111"></script>
 <script defer src="phases.js?v=17"></script>
 <script defer src="app.js?v=12"></script>
-<script defer src="tree.js?v=14"></script>
+<script defer src="tree.js?v=18"></script>
 <script defer src="spread.js?v=17"></script>
 <script defer src="generator.js?v=15"></script>
 <script defer src="parts.js?v=6"></script>
@@ -22,7 +22,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.017</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.018</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -323,11 +323,33 @@
 <dialog id="xorTree" aria-labelledby="treeTitle">
   <div class="vbar">
     <strong id="treeTitle">Дерево XOR · 256 пирамид</strong>
+    <button id="tTreeMode" title="Обычное дерево по строкам">Дерево</button>
+    <button id="tRingMode" title="Соседние оси с чередованием совпадающих фаз">Кольцо</button>
     <button id="tAll" title="Выбрать корень дерева">Все 256</button>
     <button id="tUse" title="Передать выбранную восьмибитную ось в генератор">В генератор</button>
     <button id="tClose" title="Вернуться без изменений">Закрыть</button>
   </div>
-  <div class="tLayout">
+  <section id="tRing" hidden>
+    <div class="rWheel">
+      <canvas id="rDisk" width="1200" height="1200" aria-label="Кольцо 256 осей. Выберите сектор"></canvas>
+      <small>Сектор — одна ось. Читайте 8 бит от центра к краю. Яркие клетки — единицы.</small>
+    </div>
+    <div class="rPanel">
+      <div class="vbar">
+        <button id="rPrev" title="Предыдущая позиция кольца">◀</button>
+        <button id="rPlay" title="Пуск или пауза обхода кольца">▶ Пуск</button>
+        <button id="rNext" title="Следующая позиция кольца">▶</button>
+        <select id="rSpeed" aria-label="Скорость обхода"><option value="1">1/с</option><option value="2">2/с</option><option value="5">5/с</option></select>
+        <label>Ось № <input id="rId" min="0" max="255" type="number"></label>
+      </div>
+      <label class="rSlide"><output id="rPos"></output><input id="rSeek" type="range" min="1" max="256" value="1" aria-label="Позиция в кольце"></label>
+      <div id="rCards"></div>
+      <div id="rLinks"></div>
+      <small>Общая фаза выделена цветом. Золотая рамка показывает изменённый бит у соседа. Нажмите на соседа, чтобы перейти к нему.</small>
+      <div id="rStats"></div>
+    </div>
+  </section>
+  <div class="tLayout" id="tBranch">
     <div>
       <div class="tLegend"><span>← 0</span> Общая строка <span>1 →</span></div>
       <canvas id="tGraph" aria-label="Дерево восьми строк. Сверху корень, снизу 256 вариантов"></canvas>

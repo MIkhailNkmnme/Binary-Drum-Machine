@@ -5,6 +5,190 @@ const XorTree=(()=>{
   const gold='#ffc269', mint='#77e1d6', pink='#f493c1';
   let id,depth,cell,apply;
 
+  // Две независимые четырёхбитные координаты в циклическом коде Грея.
+  // Сначала перемещаем I, затем II. Обратный шаг II на шве даёт
+  // сдвиг на 14 за 16 пар шагов и восемь разных обходов по I.
+  const ring=[], positions=new Map();
+  const gray=n=>n^(n>>1);
+  function interleave(x,y) {
+    let result=0;
+    for (let k=3;k>=0;k--) result=(result<<2)|(((gray(x)>>k)&1)<<1)|((gray(y)>>k)&1);
+    return result;
+  }
+  function split(s) {
+    return [0,1].map(k=>s[k]+s[k+2]+s[k+4]+s[k+6]);
+  }
+  function link(a,b) {
+    const changed=[];
+    for (let k=0;k<8;k++) if (a.axis[k]!==b.axis[k]) changed.push(k);
+    const shared=a.phases.findIndex((v,k)=>v===b.phases[k]);
+    return {shared,changed};
+  }
+  let ticker;
+  const phaseNames=['I','II'], tones=[mint,pink];
+  // От оси на расстояние d вклад идёт по диагоналям, меняя чётность строки.
+  const phaseAt=(r,d)=>(r+Math.abs(d))%2;
+  function sharedCells(a,b,k) {
+    for (let r=0;r<8;r++) {
+      for (let d=-r;d<=r;d++) {
+        if (phaseAt(r,d)===k && a.path[r+1].row[r+d]!==b.path[r+1].row[r+d]) return false;
+      }
+    }
+    return true;
+  }
+  function initRing() {
+    let x=0,y=0;
+    for (let k=0;k<128;k++) {
+      ring.push(interleave(x,y));
+      x=(x+1)%16;
+      ring.push(interleave(x,y));
+      y=(y+(x===0?15:1))%16;
+    }
+    for (const leaf of leaves) leaf.phases=split(leaf.axis);
+    ring.forEach((n,k)=>positions.set(n,k));
+    const edges=ring.map((n,k)=>link(leaves[n],leaves[ring[(k+1)%256]]));
+    const valid=edges.filter((e,k)=>e.changed.length===1 && e.shared>=0 &&
+      e.shared!==edges[(k+255)%256].shared).length;
+    const matched=edges.filter((e,k)=>e.shared>=0 &&
+      sharedCells(leaves[ring[k]],leaves[ring[(k+1)%256]],e.shared)).length;
+    const seam=edges[255];
+    $('rStats').textContent='Уникальных осей '+positions.size+'/256 · переходов с одним изменением и чередованием фаз '+valid+'/256 · одинаковых шахматок '+matched+'/256 · замыкание № '+ring[255]+' → № '+ring[0]+' · общая '+phaseNames[seam.shared];
+  }
+  const disk=$('rDisk'), ctx=disk.getContext('2d'), arc=Math.PI*2/256;
+  const base=document.createElement('canvas');
+  base.width=base.height=1200;
+  function prepareDisk() {
+    const c=base.getContext('2d');
+    c.translate(600,600);
+    for (const n of ring) {
+      const {axis}=leaves[n];
+      for (let k=0;k<8;k++) {
+        c.beginPath();
+        c.arc(0,0,245+k*44,-Math.PI/2-arc*.46,-Math.PI/2+arc*.46);
+        c.lineWidth=41;
+        c.strokeStyle=+axis[k]?tones[k%2]:['#1d474c','#54304c'][k%2];
+        c.stroke();
+      }
+      c.rotate(arc);
+    }
+  }
+  function drawDisk(pos) {
+    ctx.clearRect(0,0,1200,1200);
+    ctx.drawImage(base,0,0);
+    ctx.save();
+    ctx.translate(600,600);
+    ctx.textAlign='center';
+    ctx.fillStyle=gold; ctx.font='bold 90px monospace'; ctx.fillText('№ '+id,0,-32);
+    ctx.fillStyle='#edfafd'; ctx.font='56px monospace'; ctx.fillText(leaves[id].axis,0,48);
+    ctx.font='38px monospace'; ctx.fillText((pos+1)+' / 256',0,118);
+    ctx.rotate(arc*pos);
+    ctx.strokeStyle=gold;ctx.lineWidth=4;
+    ctx.beginPath();
+    ctx.moveTo(0,-181);ctx.lineTo(0,-218);
+    ctx.moveTo(-2.7,-222);ctx.lineTo(-7.3,-580);ctx.lineTo(7.3,-580);ctx.lineTo(2.7,-222);ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+  function drawLeaf(canvas,leaf,shared,changed) {
+    canvas.width=450;canvas.height=240;
+    const c=canvas.getContext('2d');
+    c.font='bold 20px monospace';c.textAlign='center';c.textBaseline='middle';
+    for (let r=0;r<8;r++) {
+      const row=leaf.path[r+1].row;
+      for (let j=0;j<row.length;j++) {
+        const x=j-r, px=(7+x)*30, py=r*30;
+        const phase=phaseAt(r,x);
+        const lit=shared===null || shared===phase;
+        c.fillStyle=lit?(+row[j]?tones[phase]:['#174b50','#572e47'][phase]):'#192733';
+        c.fillRect(px,py,29,29);
+        if (!x) {
+          c.fillStyle=lit && +row[j]?'#071015':'white';
+          c.fillText(row[j],px+15,py+15);
+          c.lineWidth=changed===r?4:1;
+          c.strokeStyle=changed===r?gold:'white';
+          c.strokeRect(px+1,py+1,27,27);
+        }
+      }
+    }
+  }
+  function showRing() {
+    const pos=positions.get(id), here=leaves[id];
+    $('rId').value=id;
+    $('rPos').textContent='Позиция '+(pos+1)+' / 256';
+    $('rSeek').value=pos+1;
+    drawDisk(pos);
+    const cards=$('rCards'), links=$('rLinks');
+    cards.replaceChildren(); links.replaceChildren();
+    for (const delta of [-1,0,1]) {
+      const n=ring[(pos+delta+256)%256], leaf=leaves[n];
+      const {shared,changed}=delta?link(here,leaf):{shared:null,changed:[]};
+      const b=document.createElement(delta?'button':'div');
+      b.innerHTML='<b></b><canvas></canvas><code></code>';
+      b.firstChild.textContent=(delta<0?'← ': '')+'№ '+n+(delta>0?' →':'');
+      b.lastChild.textContent=leaf.axis;
+      drawLeaf(b.children[1],leaf,shared,changed[0]);
+      leaf.phases.forEach((s,k)=>{
+        const line=document.createElement('span');
+        line.textContent=phaseNames[k]+' · '+s;
+        if (!delta || shared===k) line.style.color=tones[k];
+        b.append(line);
+      });
+      if (delta) {
+        b.onclick=()=>go(n);
+        const label=document.createElement('div');
+        label.style.color=tones[shared];
+        label.textContent=(delta<0?'Слева':'Справа')+' совпадает '+phaseNames[shared]+' · меняется бит '+(changed[0]+1);
+        links.append(label);
+      }
+      cards.append(b);
+    }
+  }
+  function pauseRing() {
+    clearInterval(ticker);
+    ticker=null;
+    $('rPlay').firstChild.textContent='▶ Пуск';
+    selected($('rPlay'),false);
+  }
+  function go(n) { pauseRing(); id=n; showRing(); }
+  function neighbor(d) {return ring[(positions.get(id)+d+256)%256];}
+  function playRing() {
+    pauseRing();
+    ticker=setInterval(()=>{id=neighbor(1); showRing();},1000/+$('rSpeed').value);
+    $('rPlay').firstChild.textContent='Ⅱ Пауза';
+    selected($('rPlay'),true);
+  }
+  function mode(isRing) {
+    pauseRing();
+    $('tRing').hidden=!isRing;
+    $('tBranch').hidden=$('tAll').hidden=isRing;
+    selected($('tTreeMode'),!isRing);
+    selected($('tRingMode'),isRing);
+    if (isRing) showRing();
+    else select(id,depth);
+  }
+  $('tTreeMode').onclick=()=>mode(false);
+  $('tRingMode').onclick=()=>mode(true);
+  $('rPlay').onclick=()=>ticker?pauseRing():playRing();
+  $('rSpeed').onchange=()=>{if (ticker) playRing();};
+  $('rPrev').onclick=()=>go(neighbor(-1));
+  $('rNext').onclick=()=>go(neighbor(1));
+  $('rSeek').oninput=e=>go(ring[+e.target.value-1]);
+  $('rId').onfocus=pauseRing;
+  $('rId').onkeydown=e=>{if (e.key==='Enter') e.target.blur();};
+  $('rSeek').onpointerdown=pauseRing;
+  $('rId').onchange=e=>{
+    const n=e.target.valueAsNumber;
+    if (positions.has(n)) go(n);
+    else e.target.value=id;
+  };
+  disk.onclick=e=>{
+    const box=disk.getBoundingClientRect();
+    const x=(e.clientX-box.left)/box.width-.5, y=(e.clientY-box.top)/box.height-.5;
+    if (Math.hypot(x,y)<.18) return;
+    go(ring[(Math.round(Math.atan2(x,-y)/arc)+256)%256]);
+  };
+  dialog.onclose=pauseRing;
+
   function build() {
     for (let i=0;i<256;i++) {
       const axis=i.toString(2).padStart(8,'0'), p=Phases.pyramid(axis);
@@ -161,9 +345,10 @@ const XorTree=(()=>{
   $('tClose').onclick=()=>dialog.close();
   $('tUse').onclick=()=>{dialog.close();apply(leaves[id].axis);};
   return {open(axis,callback) {
-    if (!leaves.length) build();
+    if (!leaves.length) {build(); initRing(); prepareDisk();}
     apply=callback;
-    select(parseInt(axis,2),4);
+    id=parseInt(axis,2); depth=4;
+    mode(params.get('ring')==='1');
     dialog.showModal();
     dialog.scrollTop=0;
   }};
