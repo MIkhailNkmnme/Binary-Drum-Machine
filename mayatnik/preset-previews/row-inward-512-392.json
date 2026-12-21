@@ -1,0 +1,48 @@
+{
+  "id": "row-inward-512-392",
+  "file": "row-inward-512-392.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 9,
+    "dx": 7,
+    "dy": 1,
+    "width": 113,
+    "height": 86,
+    "pixelScale": 1,
+    "padding": {
+      "left": 7,
+      "top": 21,
+      "right": 8,
+      "bottom": 21
+    }
+  },
+  "frame": 392,
+  "openingFrame": 392,
+  "source": {
+    "id": "row-inward-512-392",
+    "width": 1023,
+    "height": 768,
+    "fieldWidth": 1023,
+    "fieldHeight": 768,
+    "frame": 392,
+    "openingFrame": 392,
+    "renderer": "tools/mayatnik-journal/row-inward-512-392/render.cjs"
+  },
+  "axis": [
+    "vertical"
+  ],
+  "symmetryProof": {
+    "basis": "rendered occupied mask",
+    "rgba": {
+      "vertical": {
+        "mismatchedPairs": 0
+      },
+      "horizontal": {
+        "mismatchedPairs": 2095
+      }
+    }
+  }
+}
