@@ -402,7 +402,7 @@ window.RhombTransport = (() => {
   }
 
   function mountBrand({host, byId, draftTwo, branded, controls, mountStrobeShortcuts,
-                       onAnchor, getFrames, syncFrameSlider, fieldBoard}) {
+                       onAnchor, onFrameGuide, getFrames, syncFrameSlider, fieldBoard}) {
     const {transport,playCell,loopMenu,footerSpeed}=controls;
     const frameControl=byId("romb-frame-control"), frameSlider=byId("romb-frame-slider");
     const frameLabel=byId("romb-frame"), speed=byId("romb-speed"), play=byId("romb-play");
@@ -643,6 +643,26 @@ window.RhombTransport = (() => {
         return {svg, diamond, box, geometry:null};
       }).filter(Boolean);
       let playBounds;
+      // The lower field edge and the anchor are in viewport coordinates.
+      // Keep the tip fixed at its original position, independent of stem length.
+      const fieldGuide = serpBrand && compact && fieldBoard && onFrameGuide;
+      let fieldBottom = null;
+      function positionFrameGuide() {
+        if (!playBounds) return;
+        const tip = playBounds.bottom - playBounds.labelHeight / 2;
+        const edge = fieldBottom - playBounds.originY;
+        const top = fieldBottom > 0 && edge < tip ? edge : tip - playBounds.labelHeight;
+        marker.style.top = top + "px";
+        marker.style.height = tip - top + "px";
+      }
+      if (fieldGuide) {
+        marker.style.translate = "none";
+        onFrameGuide(bottom => {
+          if (bottom === fieldBottom) return;
+          fieldBottom = bottom;
+          positionFrameGuide();
+        });
+      }
       function frameMarkerHeight(x) {
         if (compact) return playBounds.labelHeight;
         if (draftTwo) {
@@ -675,8 +695,10 @@ window.RhombTransport = (() => {
         const height = frameMarkerHeight(x);
         const markerTop = playBounds.bottom - height, y = markerTop + height / 2;
         marker.style.left = x - 1 + "px";
-        marker.style.top = (compact ? markerTop - height : markerTop) + "px";
-        marker.style.height = height + "px";
+        if (!fieldGuide) {
+          marker.style.top = (compact ? markerTop - height : markerTop) + "px";
+          marker.style.height = height + "px";
+        }
         const actualHeight = frameMarkerHeight(actualX);
         const actualTop = playBounds.bottom - actualHeight;
         const onGuide = compact && draftTwo;
@@ -753,9 +775,11 @@ window.RhombTransport = (() => {
             brandAnchor.style.setProperty("--strip-height", button.height / 2 + "px");
           }
         }
-        playBounds = {trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
+        playBounds = {originY:anchor.top+brandAnchor.clientTop,
+          trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
           bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
+        if (fieldGuide) positionFrameGuide();
         frameControl.style.setProperty("--brand-track-height", playRect.height + "px");
         for (const entry of textMasks) {
           const rect = entry.svg.getBoundingClientRect();

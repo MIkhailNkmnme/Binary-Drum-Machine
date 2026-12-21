@@ -414,7 +414,7 @@
   const {hubSliderThumbWidth,hubSliderThumbHalf,sliderThumbX,syncSliderOutline} = window.RhombTransport;
   const hubSliderLabelGap = 4;
   let frameDecoration, speedDecoration;
-  let updateBrandFramePresentation;
+  let updateBrandFramePresentation, setFrameGuideBottom;
   const centerScrollBandMaxWidth = 128;
   let fieldCenterReferenceHeight = 0;
   let fieldTopScrollSpace = 0, fieldBottomScrollSpace = 0;
@@ -10343,6 +10343,7 @@
       const parent = phaseWorkspace ? phaseActionViewport : editing ? sideActionViewport : fieldStage;
       if (fieldActions.parentElement !== parent) {
         fieldActions.hidden = true;
+        setFrameGuideBottom?.(null);
         draftZoomBounds = null;
         fieldStage.removeAttribute("data-romb-field-actions");
         const next = fieldActionsNext?.parentElement === parent ? fieldActionsNext : null;
@@ -21750,6 +21751,7 @@
     if (!field || right <= left || lowerEnd <= top) {
       draftZoomBounds = null;
       fieldActions.hidden = true;
+      setFrameGuideBottom?.(null);
       fieldStage.removeAttribute("data-romb-field-actions");
       if (vertexMeasures) hideFieldDimensions();
       return;
@@ -21771,6 +21773,7 @@
     const upperWidth=upperDock?.height && upperRoom>0 ? Math.min(192+upperDock.height,upperRoom,maxDiagonal) : 0;
     const upperEnd=upperStart+upperWidth;
     const upperCenter=upperStart+upperWidth/2;
+    setFrameGuideBottom?.(sideWorkspace ? null : field.bottom);
     positionMotionFrame(sideWorkspace ? null : field);
     positionFitMeasures(field, dimensions, {left,right,top:upperStart,bottom:lowerEnd}, upperEnd, projection);
     positionConstructionNames(sideWorkspace ? null : field, left, right, upperEnd, playTop);
@@ -26025,6 +26028,7 @@
     updateBrandFramePresentation = RhombTransport.mountBrand({
       host, byId, draftTwo:modernTransport, branded:mainTab || modernTransport,
       controls:mountRhombTransport(), mountStrobeShortcuts, syncFrameSlider,
+      onFrameGuide(setBottom) { setFrameGuideBottom = setBottom; },
       fieldBoard:mainTab ? fieldBoard : null,
       getFrames() {
         if(constructionFrames)return {actual:constructionFrames.at,target:null};
