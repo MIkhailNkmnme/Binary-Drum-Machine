@@ -215,16 +215,88 @@
     clip-path:polygon(0 100%,7.5px 0,calc(100% - 7.5px) 0,100% 100%,calc(100% - 3px) 100%,
       calc(100% - 8.5px) 2px,8.5px 2px,3px 100%);
   }
+  /* A 2 x 2 tile with hard quadrant boundaries. Only the background
+     alternates. The icon, lettering, hit area and rim are separate. */
+  #rhomb-pendulum .romb-top-tab { --check-ink:var(--tab-fill); }
+  #rhomb-pendulum .romb-top-tab[data-romb-press] { --check-ink:#28788daa; }
+  #rhomb-pendulum #romb-top-play { --check-ink:#183341; }
+  #rhomb-pendulum #romb-top-play .top-frame { fill:none; }
+  #rhomb-pendulum .romb-compact-transport #romb-reset { --check-ink:rgb(170 65 65 / 46%); }
+  #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor
+    :is(.romb-diamond-count,.romb-wave-row-steps) > button { --check-ink:var(--romb-wing-ink); }
+  #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor #romb-speed-value::before {
+    --check-ink:color-mix(in srgb,currentColor 28%,transparent);
+  }
+  #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor .romb-brand-frame-value::before {
+    --check-ink:var(--frame-number-bg);
+  }
+  /* The dual pin glyph uses the 22 by 20 SVG below as its outline. */
+  #rhomb-pendulum .zgh-dual-pin > .zgh-pin[aria-pressed=true] {
+    & svg { fill:none; }
+    &::before {
+      --check-ink:currentColor;
+      content:""; position:absolute; height:100%; aspect-ratio:22 / 20;
+      clip-path:polygon(calc(100% / 22) 60%,calc(1200% / 22) 5%,calc(1900% / 22) 85%);
+      pointer-events:none;
+    }
+    &.zgh-pin-right::before { transform:scaleX(-1); }
+  }
+  #rhomb-pendulum .romb-side-menu:not([data-edge-menu]) > summary {
+    &::before {
+      clip-path:polygon(evenodd,1px 1px,100% 50%,1px calc(100% - 1px),1px 1px,
+        3px 3px,calc(100% - 2px) 50%,3px calc(100% - 3px),3px 3px);
+    }
+    &::after { --check-ink:#101a24; }
+  }
+  #rhomb-pendulum #romb-side-search:not([data-edge-menu]) > summary::before { transform:scaleX(-1); }
+  #rhomb-pendulum .romb-side-menu:not([data-edge-menu]):is([open],:hover) > summary::after { --check-ink:#263746; }
+  #rhomb-pendulum .romb-side-menu:not([data-edge-menu]) > summary::after,
+  #rhomb-pendulum .zgh-dual-pin > .zgh-pin[aria-pressed=true]::before,
+  #rhomb-pendulum .romb-top-tab, #rhomb-pendulum #romb-top-play, #rhomb-pendulum .romb-compact-transport #romb-reset,
+  #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor
+    :is(.romb-diamond-count,.romb-wave-row-steps) > button,
+  #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor
+    :is(.romb-brand-frame-value,#romb-speed-value)::before,
+  #rhomb-pendulum #romb-controls .zgh-head[data-grid-edge]:not([data-romb-hit])::after {
+    image-rendering:pixelated;
+    background:repeating-conic-gradient(var(--check-ink) 0 90deg,transparent 90deg 180deg) 0 0 / 2px 2px !important;
+  }
+  /* On touch screens the caption can extend past the small triangle.
+     Paint both the rim and tiles on the artwork, not on the hit target. */
+  @media (pointer:coarse) {
+    #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge] {
+      background:none !important;
+      &::after {
+        --rim-stop:var(--tab-ink,var(--tab-edge)) calc(50% + var(--tab-line)),transparent 0;
+        --tiles:repeating-conic-gradient(var(--check-ink) 0 90deg,transparent 90deg 180deg);
+        z-index:-1; image-rendering:pixelated;
+        clip-path:polygon(0 0,100% 0,50% 100%);
+        background:linear-gradient(45deg,var(--rim-stop)) left / 50% 100% no-repeat,
+          linear-gradient(315deg,var(--rim-stop)) right / 50% 100% no-repeat,
+          var(--tiles) 0 0 / 2px 2px;
+      }
+      &:is([data-tab-edge="left"],[data-tab-edge="right"])::after {
+        clip-path:polygon(0 0,100% 50%,0 100%);
+        background:linear-gradient(225deg,var(--rim-stop)) top / 100% 50% no-repeat,
+          linear-gradient(315deg,var(--rim-stop)) bottom / 100% 50% no-repeat,
+          var(--tiles) 0 0 / 2px 2px;
+      }
+    }
+  }
+
   /* The title remains in the DOM for search and the full-size preview.
      Only the painted tab points inward. Both pin buttons remain usable. */
   #rhomb-pendulum #romb-controls .zgh-head[data-grid-edge]:not([data-romb-hit]) {
     --tab-x:32px; --text-x:32px; --text-w:63px; --text-y:0px;
     --triangle:polygon(0 0,100% 0,50% 100%);
+    --outline:polygon(evenodd,0 0,100% 0,50% 100%,0 0,
+      2px 1px,calc(100% - 2px) 1px,50% calc(100% - 1px),2px 1px);
     --face:color-mix(in srgb,var(--c,#7cbcff) 13%,#081521);
     clip-path:none; background:transparent; padding:0;
     &[data-edge-tall] { height:31px; --text-y:2px; }
     &[data-grid-edge="bottom"] {
       --triangle:polygon(0 100%,50% 0,100% 100%);
+      &::before { transform:scaleY(-1); }
       --text-y:2px;
       &[data-edge-tall] { --text-y:14px; }
     }
@@ -246,13 +318,19 @@
       & > .zgh-pin-left { left:24px; }
       & > .zgh-pin-right { right:66px; }
     }
+    &:is([data-grid-edge="left"],[data-grid-edge="right"]) {
+      --outline:polygon(evenodd,0 0,100% 50%,0 100%,0 0,
+        2px 1px,calc(100% - 2px) 50%,2px calc(100% - 1px),2px 1px);
+    }
+    &[data-grid-edge="right"]::before { transform:scaleX(-1); }
+    &::before { clip-path:var(--outline); }
     &::before, &::after {
       content:""; position:absolute; inset:0 auto 0 var(--tab-x); width:63px;
-      height:100%; clip-path:var(--triangle); background:var(--c,#7cbcff); pointer-events:none;
+      height:100%; background:var(--c,#7cbcff); pointer-events:none;
     }
     &::after {
       inset:1px auto 1px calc(var(--tab-x) + 2px); width:59px; height:auto;
-      background:var(--face);
+      clip-path:var(--triangle); --check-ink:var(--face);
     }
     &[aria-expanded="true"], &:focus-visible { --face:color-mix(in srgb,var(--c,#7cbcff) 32%,#081521); }
     & > .zgh-title {
