@@ -172,6 +172,10 @@
       filter:none !important;
       box-shadow:none !important;
     }
+    /* Leave text, fills, outlines and hit areas intact under a list. */
+    #rhomb-pendulum .romb-control-group[data-picker-shade] {
+      filter:brightness(.25) !important;
+    }
     /* Keep the group colour even inside controls with local colour variables. */
     #rhomb-pendulum .romb-control-group {
       --serp-accent:var(--romb-group-color,var(--c,#7cbcff));

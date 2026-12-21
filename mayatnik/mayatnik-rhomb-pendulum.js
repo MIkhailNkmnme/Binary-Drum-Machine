@@ -15893,6 +15893,39 @@
     });
   }
 
+  // Native popovers stay in their original DOM groups while being painted
+  // above the entire grid. Compare screen rectangles after positioning.
+  const openPickerLists = new Set();
+  let coveredGroups = new Set(), pickerShadeFrame = 0;
+  function queuePickerShade() {
+    if (pickerShadeFrame || (!openPickerLists.size && !coveredGroups.size)) return;
+    pickerShadeFrame = requestAnimationFrame(() => {
+      pickerShadeFrame = 0;
+      const next = new Set(), owners = new Set(), boxes = [];
+      for (const list of openPickerLists) {
+        const box = list.getBoundingClientRect();
+        if (!box.width || !box.height) continue;
+        owners.add(list.closest(".romb-control-group"));
+        boxes.push(box);
+      }
+      if (boxes.length) {
+        for (const group of root.querySelectorAll(".romb-control-group")) {
+          if (owners.has(group)) continue;
+          const rect = group.getBoundingClientRect();
+          if (!rect.width || !rect.height) continue;
+          if (boxes.some(box => box.left < rect.right && box.right > rect.left &&
+              box.top < rect.bottom && box.bottom > rect.top)) next.add(group);
+        }
+      }
+      for (const group of coveredGroups) if (!next.has(group)) group.removeAttribute("data-picker-shade");
+      for (const group of next) if (!coveredGroups.has(group)) group.setAttribute("data-picker-shade","");
+      coveredGroups = next;
+    });
+  }
+  const pickerResize = draftTwo && mainTab && !hubFour && !hubScene && !scenePlayer
+    ? new ResizeObserver(queuePickerShade) : null;
+  if (pickerResize) byId("romb-controls").addEventListener("romb-tab-layout",queuePickerShade);
+
   function mountPickerPopup(picker, summary, list, {fieldTarget, prepare, anchorPanel, pause = pauseForPicker} = {}) {
     const canPopover = typeof list.showPopover === "function";
     if (canPopover) list.popover = "manual";
@@ -15904,6 +15937,7 @@
       if (!sizeTab) list.setAttribute("data-hover-list", "");
     }
     function position() {
+      if (pickerResize) queuePickerShade();
       const {innerWidth, innerHeight} = summary.ownerDocument.defaultView;
       const avoidRail = draftTwo && mainTab && summary.closest(".romb-draft-controls, .romb-zen-grid");
       const edge = avoidRail ? Math.min(48, Math.floor(innerWidth / 5)) : 4;
@@ -15959,6 +15993,11 @@
     }
     picker.addEventListener("toggle", () => {
       if (!picker.open) {
+        if (pickerResize) {
+          pickerResize.unobserve(list);
+          openPickerLists.delete(list);
+          queuePickerShade();
+        }
         if (canPopover) list.hidePopover();
         else delete list.dataset.popupVisible;
         if (prepare && dirty) schedule();
@@ -15968,6 +16007,10 @@
       prepare?.();
       if (canPopover) list.showPopover();
       else list.dataset.popupVisible = "";
+      if (pickerResize) {
+        openPickerLists.add(list);
+        pickerResize.observe(list);
+      }
       position();
     });
     const reposition = () => { if (picker.open) position(); };
