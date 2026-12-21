@@ -651,6 +651,14 @@
   const scenePlayer = stackPane || draftTwo && query.get("player") === "universal" &&
     window.frameElement?.id === "universalStage";
   const mainTab = pairwiseLowerByDefault && (window.parent === window || scenePlayer) && !assemblyFormat;
+  // The field and grid are interactive canvases. Leave the browser's
+  // link and editing menus and the group header's own right click intact.
+  if (draftTwo && mainTab && !scenePlayer) {
+    document.addEventListener("contextmenu", event => {
+      const target = event.target;
+      if (target.matches("canvas, img") && !target.closest("a[href], [contenteditable]")) event.preventDefault();
+    });
+  }
   const frameStrip=draftTwo && mainTab && !scenePlayer && window.RhombSideFrames?.create();
   let sideBuffer=null, beforeStrip=null;
   let inkLab = draftTwo && mainTab && (!scenePlayer || stackPane) ? window.RhombInkLab?.create() : null;
