@@ -21702,7 +21702,9 @@
     // Mirror the lower action in the free space above the drawing. Unlike the
     // bottom dock, the upper control stays reachable even with no free space.
     const upperDock=topTransport?.topPlay.getBoundingClientRect();
-    const upperStart=Math.max(top,upperDock?.bottom ?? top);
+    // The small top control overlays the main diamond, just like the bottom dock.
+    const atWindowTop = draftTwo && mainTab && !hubPlayer && !sideWorkspace && upperDock?.height;
+    const upperStart = atWindowTop ? 0 : Math.max(top,upperDock?.bottom ?? top);
     const upperRoom=Math.min(field.top,playTop)-upperStart;
     const upperWidth=upperDock?.height && upperRoom>0 ? Math.min(192+upperDock.height,upperRoom,maxDiagonal) : 0;
     const upperEnd=upperStart+upperWidth;
@@ -21710,9 +21712,10 @@
     positionMotionFrame(sideWorkspace ? null : field);
     positionFitMeasures(field, dimensions, {left,right,top:upperStart,bottom:lowerEnd}, upperEnd, projection);
     positionConstructionNames(sideWorkspace ? null : field, left, right, upperEnd, playTop);
+    const stepTop = upperWidth ? Math.min(top, upperStart) : top;
     const zones = {
-      back:[left, top, axis, sideEnd],
-      forward:[axis, top, right, sideEnd],
+      back:[left, stepTop, axis, sideEnd],
+      forward:[axis, stepTop, right, sideEnd],
       upper:[axis-upperWidth/2,upperStart,axis+upperWidth/2,upperEnd],
       play:[axis - diameter / 2, playTop, axis + diameter / 2, playEnd]
     };

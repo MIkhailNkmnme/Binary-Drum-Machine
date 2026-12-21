@@ -1224,20 +1224,25 @@
           button.setAttribute('aria-pressed',String(hidden));
         };
       }) : [];
-      function selectZeros(key) {
-        o.zeroPalette=key;
-        o.zeroColors={};
+      // Hide keeps the last palette. Choosing a colour reveals just that bit.
+      function selectPalette(bit,key) {
+        o.hiddenBits&=~(1<<bit);
+        if (bit) o.levelPalette=key;
+        else {
+          o.zeroPalette=key;
+          if (key!=='gradient') o.zeroColors={};
+        }
         levelInks.clear();
         saveColors();
       }
-      picker.oninput=()=>{o.zeroColor=picker.value;selectZeros('solid');};
+      picker.oninput=()=>{o.zeroColor=picker.value;selectPalette(0,'solid');};
       slider.oninput=()=>{
         o.zeroBrightness=slider.valueAsNumber;
         levelInks.clear();
         saveColors();
       };
       function zeroButton(key,label,title) {
-        const b=paletteButton(zeros,label,title,()=>selectZeros(key));
+        const b=paletteButton(zeros,label,title,()=>selectPalette(0,key));
         b.dataset.zeroPalette=key;
         return b;
       }
@@ -1245,11 +1250,7 @@
       zeroButton('linked','0 от 1','Цвет единицы своего уровня с уменьшенной яркостью');
       const strips={};
       for (const [key,[name,...colors]] of Object.entries(palettes)) {
-        const button=paletteButton(presets,name,'Палитра для уровней с галочкой «Авто»',()=>{
-          o.levelPalette=key;
-          levelInks.clear();
-          saveColors();
-        });
+        const button=paletteButton(presets,name,'Палитра для уровней с галочкой «Авто»',()=>selectPalette(1,key));
         button.dataset.palette=key;
         const strip='linear-gradient(90deg,'+(colors.length?colors:levelPalette).join(',')+')';
         strips[key]=strip;
@@ -1320,10 +1321,8 @@
         const section=bit ? presets : zeros;
         const rampRow=el('div',{className:'level-gradient'});
         const setGradient=()=>{
-          o[paletteKey]='gradient';
           o[enabledKey]=true;
-          levelInks.clear();
-          saveColors();
+          selectPalette(bit,'gradient');
         };
         const endpoints=[0,1].map(i=>{
           const title=(i?'До':'От')+' · цвет градиента для '+name;
@@ -1349,7 +1348,7 @@
             const colors=o.gradients[bit];
             endpoints.forEach((input,i)=>{if(input.value!==colors[i])input.value=colors[i];});
             gradientPair.parentElement.style.setProperty('--gradient-'+bit,'linear-gradient(90deg,'+colors.join(',')+')');
-            gradient.setAttribute('aria-pressed',String(o[paletteKey]==='gradient'));
+            gradient.setAttribute('aria-pressed',String(!hidesBit(bit) && o[paletteKey]==='gradient'));
           });
         }
         function setOffset(n) {
@@ -1845,9 +1844,9 @@
         syncLevelList?.();
         for (const sync of bitVisibility) sync();
         for (const b of (levelGroups || presets).querySelectorAll('[data-palette]'))
-          b.setAttribute('aria-pressed',String(b.dataset.palette===o.levelPalette));
+          b.setAttribute('aria-pressed',String(!hidesBit(1) && b.dataset.palette===o.levelPalette));
         for (const b of (levelGroups || zeros).querySelectorAll('[data-zero-palette]'))
-          b.setAttribute('aria-pressed',String(b.dataset.zeroPalette===o.zeroPalette));
+          b.setAttribute('aria-pressed',String(!hidesBit(0) && b.dataset.zeroPalette===o.zeroPalette));
         if (picker.value!==o.zeroColor) picker.value=o.zeroColor;
         brightness.hidden=o.zeroPalette!=='linked';
         slider.value=o.zeroBrightness;
