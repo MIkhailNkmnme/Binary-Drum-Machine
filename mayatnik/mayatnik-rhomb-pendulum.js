@@ -16314,11 +16314,7 @@
         if (!step || select.disabled) return;
         event.preventDefault();
         event.stopPropagation();
-        // Match the visual order without changing option indices or focus targets.
-        const rows = toggleMotion
-          ? choices.slice().sort((a, b) => Number(a.style.order) - Number(b.style.order))
-          : choices;
-        rows[(rows.indexOf(event.target) + step + rows.length) % rows.length].focus();
+        choices[(choices.indexOf(event.target) + step + choices.length) % choices.length].focus();
       });
       return;
     }

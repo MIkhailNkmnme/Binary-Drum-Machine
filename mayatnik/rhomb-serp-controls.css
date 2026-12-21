@@ -109,16 +109,17 @@
           z-index:-1 !important;
           background-image:repeating-conic-gradient(from 90deg,var(--serp-accent) 0 25%,transparent 25% 50%) !important;
           background-size:2px 2px !important;
-          background-position:0 0 !important;
+          background-position:var(--serp-checker-x,0px) 0 !important;
           background-repeat:repeat !important;
         }
       }
     }
-    /* ss01 swaps the two ink levels without moving text or grid pixels.
-       The folded face uses the full-size glyph in the lifted caption. */
+    /* Invert the 2 × 2 tile and both ink diagonals on the same frame.
+       Only selected faces paint a tile. Fold uses the lifted caption. */
     #rhomb-pendulum:not(:has(#romb-loupe[aria-pressed=true])) .romb-control-group
         :is(button,summary,a.gz-hx,.gz-half,.zgh-head):not(.gz-pair,.romb-top-tab,[data-grid-edge]):is(:hover,:focus-visible),
     #romb-serp-preview {
+      --serp-checker-x:1px;
       &, & [data-serp-face], &[data-serp-short]::after, & [data-serp-short]::after,
       & [data-serp-first]::before, & [data-serp-first]::after {
         font-feature-settings:"ss01" 1 !important;
@@ -236,8 +237,7 @@
   #rhomb-pendulum #romb-serp-options button[aria-pressed="true"]::before { inset:2px; }
   #rhomb-pendulum #romb-serp-options button:disabled { opacity:.4; cursor:default; }
 
-  /* The row order controller assigns priority on pointer leave. Flatten
-     structural wrappers to place their commands in the same grid. */
+  /* Keep the original command order, including rows inside wrappers. */
   #rhomb-pendulum .romb-group-content > :is(.romb-setting:has(> .romb-motion-options),
     .romb-pattern-modes, #romb-wave-controls):not([hidden]),
   #rhomb-pendulum .romb-group-content .romb-motion-options:not([hidden]) {

@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.825. */
+  /* Group layout v0.834. */
 
   const layoutVersion = 3;
   // Черновик 2. Столбец, строка заголовка, раскрытие. Отрицательные
@@ -16,82 +16,6 @@
     ["simple-ink", [-1, -4, false]], ["pigment", [-1, -5, false]]
   ]);
   const canReorder = group => group.parentElement.matches(".romb-controls, .romb-hub-groups");
-
-  // Flattened wrappers share the group's grid. Split controls move as a row,
-  // never as individual halves. Popups and spatial grids keep their own order.
-  const rowParents = ".romb-group-content,.romb-motion-options,.romb-pattern-modes," +
-    ".romb-area-fill-tools,#romb-wave-controls,#romb-book-controls,#romb-phase-cycle-controls," +
-    "#romb-assembly-center-options,.romb-pattern-palette,#romb-sound-panel";
-  const pressed = ":is(button,summary,.gz-hx,.gz-half):is([aria-pressed=true],[aria-selected=true],.gz-on):not([hidden],:disabled)";
-  const activeRows = ":is(" + rowParents + ") > :is(" + pressed +
-    ",:is(.gz-pair,.romb-setting,details):has(> " + pressed + ")" +
-    ",.romb-setting:has(> .gz-pair:not([hidden]) > " + pressed + "))";
-
-  function mountRowOrder(group, content) {
-    if (!document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)")) return;
-    const selector = group.matches(".level-branch")
-      ? ":scope > button:is([data-palette],[data-zero-palette])[aria-pressed=true]:not([hidden])"
-      : activeRows;
-    const active = new Set();
-    const switchedOff = new Set();
-    let displayed = new Set();
-    let hovering = false;
-
-    function applyOrder() {
-      // Both lists meet at the same boundary. Untouched rows keep order 0.
-      const ordered = new Set([...active, ...Array.from(switchedOff).reverse()]);
-      for (const row of displayed) {
-        if (!ordered.has(row)) row.style.removeProperty("order");
-      }
-      let order = -ordered.size;
-      for (const row of ordered) {
-        const value = String(order++);
-        if (row.style.order !== value) row.style.order = value;
-      }
-      displayed = ordered;
-    }
-
-    function updateRows() {
-      const next = new Set(content.querySelectorAll(selector));
-      // A single selected parity can be aria-disabled to prevent deselecting
-      // the last half. It is still pressed. Retain the row until both are off.
-      for (const row of active) {
-        if (next.has(row)) continue;
-        active.delete(row);
-        switchedOff.add(row);
-      }
-      for (const row of switchedOff) {
-        if (next.has(row) || !content.contains(row)) switchedOff.delete(row);
-      }
-      for (const row of next) active.add(row);
-      if (!hovering) applyOrder();
-    }
-
-    updateRows();
-    group.addEventListener("pointerenter", event => {
-      if (event.pointerType !== "touch") hovering = true;
-    });
-    group.addEventListener("pointerleave", event => {
-      if (event.pointerType === "touch") return;
-      hovering = false;
-      applyOrder();
-    });
-    // Keep recording activation order during hover, but defer both directions
-    // of movement until the pointer has left the header and the whole panel.
-    new MutationObserver(records => {
-      for (const {type, target, attributeName, oldValue, addedNodes, removedNodes} of records) {
-        if (type === "childList") {
-          if (![...addedNodes, ...removedNodes].some(node => node.nodeType === Node.ELEMENT_NODE)) continue;
-        } else {
-          if (target.getAttribute(attributeName) === oldValue) continue;
-          if (attributeName === "class" && target.classList.contains("gz-on") === /(?:^|\s)gz-on(?:\s|$)/.test(oldValue || "")) continue;
-        }
-        updateRows();
-        break;
-      }
-    }).observe(content, {subtree:true, childList:true, attributes:true, attributeOldValue:true,
-      attributeFilter:["aria-pressed","aria-selected","disabled","hidden","class"]});
-  }
 
   function mount(groups, key, {tabGrid = false, startCollapsed = false, reorderTabs = true, flowTabs = false} = {}) {
     const grid = tabGrid ? groups[0]?.parentElement : null;
@@ -266,7 +190,6 @@
       content.append(...group.childNodes);
       body.append(content);
       group.append(view.head, body);
-      mountRowOrder(group, content);
       group.classList.add("romb-foldable");
       if (key === "romb-groups-draft-two") {
         const name = heading.textContent.trim().toLowerCase();
@@ -705,5 +628,5 @@
     }, true);
   }
 
-  window.MayatnikRhombGroups = {mount, mountRowOrder};
+  window.MayatnikRhombGroups = {mount};
 })();
