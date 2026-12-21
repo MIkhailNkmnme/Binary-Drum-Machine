@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1111"></script>
 <script defer src="phases.js?v=10"></script>
 <script defer src="app.js?v=12"></script>
-<script defer src="generator.js?v=12"></script>
+<script defer src="generator.js?v=13"></script>
 <script defer src="parts.js?v=6"></script>
 <script defer src="bridge.js?v=7"></script>
 </head>
@@ -20,7 +20,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.012</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.013</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -284,6 +284,19 @@
     <output id="vCount"></output>
   </div>
   <div id="vNotice" role="status"></div>
+  <section id="lineage" aria-label="Поколения XOR">
+    <div class="vbar">
+      <strong>Поколения · все рядом</strong>
+      <small>Строка → слева направо · ось ↓ сверху вниз</small>
+    </div>
+    <div id="gStrip"></div>
+    <div id="gTrace" class="vbar">
+      <label>Бит <input id="gBit" type="number" min="1" value="1"></label>
+      <input id="gSeek" type="range" min="1" value="1" aria-label="Проследить бит между поколениями">
+      <output id="gInfo"></output>
+    </div>
+    <small id="gEnd"></small>
+  </section>
   <div class="vgrid">
     <div>
       <div id="vPlot"><div id="vPaper"><canvas id="vCanvas" aria-label="Выберите строку пирамиды"></canvas><div id="vMarker"></div></div></div>

@@ -41,16 +41,119 @@
       ctx.fillText(b,x+12,y+12);
     });
   }
+  // Нумерация строк и позиций для пользователя с 1. В массиве X,Y начинаются с 0.
+  function rowBits(p,r) {
+    const start=(r-1)*p.w+p.h-r;
+    return p.bits.subarray(start,start+2*r-1).join('');
+  }
+  const colors=['#ffbd65','#84afff','#f692c4','#8ce57f','#cba0ff','#63e1ec','#ff887c','#e1e978','#89bbff','#f08eff'];
+  let steps=[],active=0;
+  function trace(i,k) {
+    if (!steps[i+1]) return;
+    active=i;
+    const a=steps[i], b=steps[i+1], size=b.p.h;
+    k=Math.max(1,Math.min(size,k));
+    const ink=colors[i%colors.length];
+    $('gTrace').style.setProperty('--out',ink);
+    for (const id of ['gBit','gSeek']) {
+      $(id).max=size;
+      $(id).value=k;
+    }
+    for (const s of steps) {
+      s.dot.hidden=true;
+      s.card.setAttribute('aria-pressed',String(s===a));
+    }
+    function mark(s,x,y) {
+      s.dot.hidden=false;
+      s.dot.style.setProperty('--dot',ink);
+      s.dot.style.left=100*(x+0.5)/s.p.w+'%';
+      s.dot.style.top=100*(y+0.5)/s.p.h+'%';
+    }
+    mark(a,a.p.h-a.r+k-1,a.r-1);
+    mark(b,b.p.h-1,k-1);
+    $('gInfo').textContent='П'+i+' · строка '+a.r+' · бит '+k+' → П'+(i+1)+' · ось ↓ '+k+' · '+b.axis[k-1]+' · совпало '+b.same+'/'+size;
+  }
+  function generations() {
+    steps=[];
+    // Сохраняем только непрерывную цепочку ручных переходов до текущей оси.
+    let axis=bits(index);
+    for (let j=history.length-1;j>=0 && history[j].next===axis;j--) {
+      const prev=history[j];
+      axis=prev.axis;
+      steps.unshift({axis,p:Phases.pyramid(axis),r:prev.row});
+    }
+    const current=steps.length;
+    steps.push({axis:bits(index),p:pic,r:row});
+    let end;
+    while (true) {
+      const last=steps[steps.length-1], len=2*last.r-1;
+      if (len>max) {
+        end='Дальше ось из '+len+' бит при пределе '+max+'.';
+        break;
+      }
+      if (last.p.h===1) {
+        end='Один бит дальше повторяется без изменений.';
+        break;
+      }
+      const next=rowBits(last.p,last.r);
+      steps.push({axis:next,p:Phases.pyramid(next),r:len});
+    }
+    const strip=$('gStrip'), scroll=strip.scrollLeft;
+    strip.replaceChildren();
+    steps.forEach((s,i)=>{
+      const {p,r}=s, hasNext=i+1<steps.length;
+      let ones=0;
+      for (let j=0;j<p.bits.length;j++) if (p.bits[j]===1) ones++;
+      if (i) {
+        const prev=steps[i-1], src=rowBits(prev.p,prev.r);
+        s.same=0;
+        for (let j=0;j<p.h;j++) if (+src[j]===p.bits[j*p.w+p.h-1]) s.same++;
+      }
+      const card=s.card=document.createElement('button');
+      card.style.setProperty('--in',i?colors[(i-1)%colors.length]:'var(--mint)');
+      card.style.setProperty('--out',hasNext?colors[i%colors.length]:'var(--muted)');
+      card.title=hasNext?'Проследить строку '+r+' в следующей оси':'Проследить входящую ось';
+      card.innerHTML='<b></b><span></span><span class="gPlot"><canvas></canvas><i class="gAxis"></i><i class="gRow"></i><i class="gPoint"></i></span><span></span>';
+      card.firstChild.textContent='П'+i+' · ↓ '+p.h+(i===current?' ◆':'');
+      card.children[1].textContent=p.w+'×'+p.h+' · ед. '+ones;
+      card.lastChild.textContent=hasNext?'Стр. '+r+' → П'+(i+1):'Конец';
+      const plot=card.children[2], out=plot.children[2];
+      draw(plot.firstChild,p);
+      plot.children[1].style.width=100/p.w+'%';
+      out.hidden=!hasNext;
+      out.style.width=(2*r-1)*100/p.w+'%';
+      out.style.height=100/p.h+'%';
+      out.style.top='min('+(r-1)*100/p.h+'%, 100% - 3px)';
+      s.dot=plot.lastChild;
+      s.dot.hidden=true;
+      card.onclick=()=>{
+        pause();
+        const j=hasNext?i:i-1;
+        if (j<0) return;
+        trace(j,1);
+        const left=steps[j].card.offsetLeft-strip.firstElementChild.offsetLeft;
+        strip.scrollLeft=left;
+      };
+      strip.append(card);
+    });
+    strip.scrollLeft=scroll;
+    $('gEnd').textContent='◆ Текущая пирамида. Нажмите на поколение и двигайте ползунок. '+end;
+    $('gTrace').hidden=steps.length<2;
+    if (steps.length>1) trace(Math.min(active,steps.length-2),+$('gSeek').value);
+  }
+  $('gSeek').oninput=e=>{pause();trace(active,+e.target.value);};
+  $('gBit').onchange=e=>trace(active,Math.trunc(+e.target.value)||1);
   function chooseRow(r) {
     row=r;
-    const start=(r-1)*pic.w+n-r, width=2*r-1;
-    $('vResult').value=pic.bits.subarray(start,start+width).join('');
+    const width=2*r-1;
+    $('vResult').value=rowBits(pic,r);
     $('vRow').value=r;
     $('vRow').max=n;
     $('vWidth').textContent=width+' бит';
     $('vMarker').style.top=(r-1)*100/n+'%';
     $('vMarker').style.height=100/n+'%';
-    $('vBuild').disabled=width>max;
+    $('vBuild').disabled=width>max || n===1;
+    generations();
     notice(width>max?'В строке '+width+' бит. Для новой оси доступно до '+max+' бит.':n>256?'В конструктор можно перенести до 256 бит. Выберите более короткую строку.':'');
   }
   function gallery() {
@@ -100,6 +203,7 @@
     const axis=initial || $('axisBits').value;
     dialog.showModal();
     history.length=0;
+    active=0;
     const valid=/^[01]+$/.test(axis) && axis.length<=max;
     load(valid?axis:'01011010');
     if (!valid) notice('Для перебора нужны только 0 и 1. Открыт пример на 8 бит.');
@@ -159,7 +263,8 @@
   };
   $('vResult').onclick=e=>e.target.select();
   $('vBuild').onclick=()=>{
-    history.push({axis:bits(index),row});
+    if (n===1) return;
+    history.push({axis:bits(index),row,next:$('vResult').value});
     load($('vResult').value);
   };
   $('vUndo').onclick=()=>{

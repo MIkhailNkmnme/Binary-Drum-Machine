@@ -263,3 +263,22 @@ nav .gz-hx{font-size:12px;padding:0 5px}
   #variants .vbar{gap:5px}
   #variantTitle{width:100%}
 }
+
+#lineage{padding:10px 0 12px;margin-bottom:12px;border-block:1px solid var(--line)}
+#gStrip{display:flex;gap:6px;overflow-x:auto;padding:2px 1px 8px;scrollbar-color:#497682 #090f14}
+#gStrip button{flex:1 0 122px;min-width:0;max-width:320px;height:auto;border:1px solid var(--line);padding:6px 4px;background:#080f16;text-align:left;font:12px/1.6 system-ui,sans-serif}
+#gStrip button:hover,#gStrip button:focus-visible{border-color:var(--mint)}
+#gStrip button[aria-pressed=true]{border-color:var(--out)}
+#gStrip b,#gStrip span{display:block;white-space:nowrap}
+#gStrip b{color:var(--in)}
+#gStrip span:last-child,#gInfo{color:var(--out)}
+#gStrip .gPlot{position:relative;margin:8px 1px;background:#050a0d}
+.gPlot canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.gPlot i{position:absolute;pointer-events:none;box-sizing:border-box}
+.gAxis{left:50%;transform:translateX(-50%);height:100%;min-width:3px;border-inline:1px solid var(--in);background:color-mix(in srgb,var(--in) 28%,transparent)}
+.gRow{left:50%;transform:translateX(-50%);min-height:3px;border-block:1px solid var(--out);background:color-mix(in srgb,var(--out) 28%,transparent)}
+.gPoint{border-radius:50%;background:white;width:7px;height:7px;box-shadow:0 0 0 1px black,0 0 0 3px var(--dot);transform:translate(-50%,-50%)}
+#variants #gSeek{flex:1;min-width:90px;accent-color:var(--out)}
+#gTrace{margin:4px 0}
+#gInfo{font:13px monospace}
+@media(max-width:740px){#gStrip button{flex-basis:44%}#gInfo{width:100%}}
