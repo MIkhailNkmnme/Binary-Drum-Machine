@@ -17144,8 +17144,8 @@
   const topTabs = [], topTabOrder = ["search","presets","share","phase","manual","builder","stack","levels","size"];
   const tabEdges=["top","right","bottom","left"];
   const sideEdge=edge=>edge==="left" || edge==="right";
-  function dockTabPanel(button,width,height) {
-    const box=button.getBoundingClientRect(), edge=button.dataset.tabEdge;
+  function dockTabPanel(button,width,height,edge=button.dataset.tabEdge) {
+    const box=button.getBoundingClientRect();
     const x=edge==="left"?box.right+2:edge==="right"?box.left-width-2:box.left+(box.width-width)/2;
     const y=edge==="top"?box.bottom+2:edge==="bottom"?box.top-height-2:box.top+(box.height-height)/2;
     return {x:clamp(x,0,Math.max(0,document.documentElement.clientWidth-width)),
@@ -17360,7 +17360,7 @@
     button.dataset.rombTab = name;
     button.style.setProperty("--tab-root-two", String(Math.SQRT2));
     button.removeAttribute("title");
-    if (["share","search","presets","levels"].includes(name)) {
+    if (["share","search","presets"].includes(name)) {
       const symbol = document.createElement("span");
       symbol.className = "romb-tab-symbol";
       symbol.setAttribute("aria-hidden","true");
@@ -17780,7 +17780,7 @@
           const levels = document.createElement("button");
           levels.id = "romb-one-levels";
           levels.type = "button";
-          mountTopTab(levels,"levels","Раскраска по уровням единиц");
+          mountTopTab(levels,"levels","Раскраска по уровням единиц",levels,inline || hubFour || hubScene ? "П" : "");
         }
         const picker = root.querySelector('[data-romb-picker="romb-size"]');
         const summary = picker.querySelector("summary"), label = summary.querySelector(".gz-nm");
@@ -17894,6 +17894,32 @@
     return (k & row) === k;
   }
 
+  // Local coordinates start at the tip. Fill only the triangular gaps
+  // between Pascal ones, leaving the boundary rows and every one intact.
+  function paintPaletteGaps(ctx, mid) {
+    const colors = window.RhombInkLab.rainbow;
+    function gap(x, y, half, color) {
+      ctx.fillStyle = colors[color];
+      for (let row = 0; row < half - 1; row++) {
+        const d = y + half + row, spread = half - 2 - row;
+        const left = x - spread, right = x + spread, width = right - left + 1;
+        // The movable button clips one of four sectors of the same tile.
+        ctx.fillRect(mid + left, mid + d, width, 1);
+        ctx.fillRect(mid - right, mid - d, width, 1);
+        ctx.fillRect(mid + d, mid - right, 1, width);
+        ctx.fillRect(mid - d, mid + left, 1, width);
+      }
+    }
+    const half = (mid + 1) / 2, quarter = half / 2, corner = half + quarter;
+    gap(0, 0, half, 3);
+    gap(-half, half, quarter, 1);
+    gap(0, 0, quarter, 2);
+    gap(half, half, quarter, 5);
+    gap(-corner, corner, quarter / 2, 0);
+    gap(0, 0, quarter / 2, 4);
+    gap(corner, corner, quarter / 2, 6);
+  }
+
   // One native-size tile covers each edge button, including the wide
   // triangular headers. CSS anchors the centre pixel to the actual tip.
   function triangleInk(radius) {
@@ -17910,14 +17936,21 @@
     }
     ctx.globalCompositeOperation = "source-in";
     const inks = new Map();
-    return function ink(color) {
-      if (!inks.has(color)) {
+    return function ink(color, palette = false) {
+      const key = palette ? color + "-levels" : color;
+      if (!inks.has(key)) {
         ctx.putImageData(dots, 0, 0);
         ctx.fillStyle = color;
         ctx.fillRect(0, 0, tile.width, tile.height);
-        inks.set(color, 'url("' + tile.toDataURL() + '")');
+        if (palette) {
+          ctx.save();
+          ctx.globalCompositeOperation = "destination-over";
+          paintPaletteGaps(ctx, radius);
+          ctx.restore();
+        }
+        inks.set(key, 'url("' + tile.toDataURL() + '")');
       }
-      return inks.get(color);
+      return inks.get(key);
     };
   }
 
@@ -17929,7 +17962,7 @@
     root.style.setProperty("--serp-pixels", triangleInk(255)("#e1f2ec"));
     root.style.setProperty("--serp-reset", ink("#ff7378"));
     for (const [button, color] of colors) {
-      button.style.setProperty("--serp-pixels", ink(color || "#e1f2ec"));
+      button.style.setProperty("--serp-pixels", ink(color || "#e1f2ec", button.id === "romb-one-levels"));
     }
   }
 
@@ -25419,6 +25452,55 @@
     if (libraryShareButton) mountLibraryShortcut();
   }
 
+  // This is the name of a collapsed control, independent of detailed hints.
+  const triangleSelector = ".romb-top-tab,.zgh-head[data-grid-edge]:not([data-romb-hit]),#romb-top-play," +
+    ".romb-compact-transport :is(#romb-reset,.romb-diamond-count > button,.romb-wave-row-steps > button)";
+  function mountTriangleTitles() {
+    const names = {manual:"Ручной ход", wave:"Аниматрица XOR", phase:"Фазы", builder:"Конструктор",
+      levels:"Палитра", share:"Ссылка на кадр", stack:"Добавить поле", search:"Поиск",
+      presets:"Заготовки и библиотека", find:"Поиск кнопок", relief:"Объём 3D"};
+    const title = document.createElement("div");
+    title.id = "romb-triangle-title";
+    title.setAttribute("aria-hidden", "true");
+    const loupe = byId("romb-loupe");
+    let current;
+    function hide() {
+      current = null;
+      title.remove();
+    }
+    function show(event) {
+      const button = event.target.closest?.(triangleSelector);
+      if (!button || button === current || event.pointerType === "touch" || event.buttons ||
+          loupe?.matches('[aria-pressed="true"]') || button.closest(".romb-size-tab")) return;
+      const group = button.dataset.gridEdge;
+      // In comparison and film views the panel itself appears on hover.
+      if (group && button.closest("#romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow])," +
+          "#romb-board[data-manual-film] .romb-draft-controls") && button.getAttribute("aria-expanded") === "true") return;
+      const label = names[button.dataset.rombTab] || button.getAttribute("aria-label");
+      if (!label) return;
+      current = button;
+      const edge = button.dataset.tabEdge || group || (button.id === "romb-top-play" ? "top" : "bottom");
+      const style = getComputedStyle(button);
+      title.style.color = style.getPropertyValue(group ? "--c" : "--tab-edge").trim() || "#e1f2ec";
+      title.textContent = label.toUpperCase();
+      root.append(title);
+      const pos = dockTabPanel(button, title.offsetWidth, title.offsetHeight, edge);
+      title.style.left = pos.x + "px";
+      title.style.top = pos.y + "px";
+    }
+    root.addEventListener("pointerover", show, true);
+    root.addEventListener("pointerout", event => {
+      if (current && !current.contains(event.relatedTarget)) hide();
+    }, true);
+    root.addEventListener("pointerdown", hide, true);
+    root.addEventListener("pointercancel", hide, true);
+    window.addEventListener("blur", hide);
+    window.addEventListener("resize", hide);
+    window.addEventListener("scroll", hide, true);
+    document.addEventListener("keydown", hide, true);
+    if (loupe) new MutationObserver(hide).observe(loupe, {attributeFilter:["aria-pressed"]});
+  }
+
   function mountDraftTips() {
     const box = document.createElement("div");
     box.id = "romb-draft-tip";
@@ -25428,6 +25510,7 @@
     let current, timer, placementFrame;
     const toggle = byId("romb-show-tips");
     if (toggle && document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)")) {
+      mountTriangleTitles();
       const key = "romb-draft-two-show-tips";
       showDraftTips = false;
       try { showDraftTips = localStorage.getItem(key) === "1"; } catch { /* Optional preference. */ }
@@ -25445,6 +25528,7 @@
     const sideCaptionButton = element =>
       element.closest?.(".romb-side-command-group:not([data-romb-phase-menu]) button.phase-diamond");
     const players = [byId("romb-hub-watermark"), byId("romb-phase-preview-controls"), sideEditorPanel,
+      ...root.querySelectorAll("#romb-top-play,.romb-compact-transport :is(#romb-reset,.romb-diamond-count > button,.romb-wave-row-steps > button)"),
       ...topTabs.map(tab => tab.button)].filter(Boolean);
     function clearPlayerTitle(element) {
       if (!element.hasAttribute("title") || sideCaptionButton(element)) return;
@@ -25464,6 +25548,7 @@
     });
     for (const player of players) {
       player.dataset.noTooltips = "";
+      if (player.matches(triangleSelector)) clearPlayerTitle(player);
       player.querySelectorAll("[title]").forEach(clearPlayerTitle);
       playerTitles.observe(player, {subtree:true, childList:true, attributes:true, attributeFilter:["title"]});
     }
@@ -25531,7 +25616,8 @@
 
     function enter(event, delay) {
       const sideControl = sideCaptionButton(event.target);
-      if (!sideControl && players.some(player => player.contains(event.target))) { leave(); return; }
+      if ((!sideControl && players.some(player => player.contains(event.target))) ||
+          (toggle && !toggle.hidden && event.target.closest?.(triangleSelector))) { leave(); return; }
       const control = event.target.closest?.("[title], [data-hub-tip]");
       if (!control) return;
       if (control === current) {

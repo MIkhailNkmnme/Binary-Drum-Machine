@@ -90,7 +90,7 @@
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
   <script defer src="rhomb-transport.js?v=822"></script>
   <script defer src="rhomb-parity-strip.js?v=793"></script>
-  <script defer src="rhomb-ink-lab.js?v=834"></script>
+  <script defer src="rhomb-ink-lab.js?v=835"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=808"></script>
   <link rel="stylesheet" href="rhomb-field-stack.css?v=811">
@@ -111,7 +111,7 @@
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=834"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=835"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2370,15 +2370,6 @@
     .romb-tab-symbol::before {
       content:""; box-sizing:border-box; width:70%; aspect-ratio:1; border:inherit; border-radius:50%;
     }
-    [data-romb-tab="levels"] .romb-tab-symbol {
-      width:30%; top:14%; transform:translateX(-50%) rotate(45deg); opacity:.6;
-      background:
-        linear-gradient(to right,#ef5975 33.33%,#ff8941 33.33% 66.67%,#f3b639 66.67%) top / 100% 34% no-repeat,
-        linear-gradient(to right,#ae80ff 33.33%,#fff 33.33% 66.67%,#e8ec57 66.67%) center / 100% 34% no-repeat,
-        linear-gradient(to right,#3478ff 33.33%,#38a5ef 33.33% 66.67%,#3bd4bb 66.67%) bottom / 100% 34% no-repeat;
-    }
-    [data-romb-tab="levels"] .romb-tab-symbol::before { content:none; }
-    #rhomb-pendulum #romb-one-levels[aria-pressed="true"] .romb-tab-symbol {opacity:1;filter:none}
     [data-romb-tab="presets"] .romb-tab-symbol::before {
       width:calc(100% / var(--tab-root-two)); border-radius:0; transform:rotate(45deg);
     }
@@ -2433,7 +2424,6 @@
     }
     #rhomb-pendulum .romb-top-tab[data-tab-edge="bottom"]::after { transform:scaleY(-1); }
     .romb-top-tab[data-tab-edge="bottom"] .romb-tab-symbol {top:auto;bottom:0;transform:translateX(-50%) rotate(180deg)}
-    [data-romb-tab="levels"][data-tab-edge="bottom"] .romb-tab-symbol {bottom:14%;transform:translateX(-50%) rotate(45deg)}
     #rhomb-pendulum .romb-top-tab:is([data-tab-edge="left"],[data-tab-edge="right"]) {
       width:var(--tab-depth); height:var(--tab-size); top:var(--tab-at);
       padding:0 2px; align-items:center; font-size:min(12px,calc(var(--tab-size) * .21));
@@ -2451,9 +2441,6 @@
     .romb-top-tab[data-tab-edge="left"] .romb-tab-symbol {left:0;top:50%;transform:translateY(-50%) rotate(-90deg)}
     .romb-top-tab[data-tab-edge="right"] .romb-tab-symbol {left:auto;right:0;top:50%;transform:translateY(-50%) rotate(90deg)}
     .romb-top-tab:is([data-tab-edge="left"],[data-tab-edge="right"]) .romb-tab-symbol {--square:calc(var(--tab-size)/3)}
-    [data-romb-tab="levels"]:is([data-tab-edge="left"],[data-tab-edge="right"]) .romb-tab-symbol {
-      width:calc(var(--tab-size) * .3);left:50%;right:auto;transform:translate(-50%,-50%) rotate(45deg)
-    }
     [data-romb-tab="builder"]:is([data-tab-edge="left"],[data-tab-edge="right"])::before {width:65%}
     #rhomb-pendulum .romb-size-tab .romb-top-tab:is([data-tab-edge="right"],[data-tab-edge="left"]) {
       font-size:calc(var(--tab-size) * .13);padding:0 1px;
@@ -2488,8 +2475,6 @@
       }
       #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge="left"]::after {right:auto;width:var(--depth)}
       #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge="right"]::after {left:auto;width:var(--depth)}
-      .romb-draft-mobile [data-romb-tab="levels"][data-tab-edge="top"] .romb-tab-symbol {top:calc(var(--depth) * .14)}
-      .romb-draft-mobile [data-romb-tab="levels"][data-tab-edge="bottom"] .romb-tab-symbol {bottom:calc(var(--depth) * .14)}
       #rhomb-pendulum.romb-draft-mobile .zgh-head.zgh-dual-pin>.zgh-pin {
         width:26px;height:100%;touch-action:pan-y pinch-zoom;
       }
@@ -3902,8 +3887,8 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=834">
-  <script defer src="../_js/serp-button-text.js?v=831"></script>
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=835">
+  <script defer src="../_js/serp-button-text.js?v=835"></script>
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -4556,6 +4541,8 @@
             <button type="button" class="gz-hx" data-serp-choice="narrow" value="14" aria-pressed="false" aria-label="Серп, половина ширины, высота 14 пикселей"><span class="gz-nm">сжатый в ширину 14</span></button>
           </div>
         </details>
+        <button type="button" class="gz-hx" id="romb-serp-lift" hidden aria-pressed="true"
+          aria-label="Вытягивать текст кнопок вверх при наведении"><span class="gz-nm">вытягивать</span></button>
         <div class="romb-setting" id="romb-loupe-tools">
         <button type="button" class="gz-hx" id="romb-loupe" hidden aria-pressed="false" aria-keyshortcuts="L Д Escape"
           aria-controls="romb-loupe-scale" aria-label="Лупа" title="Лупа · L / Д · клики под лупой отключены · колесо меняет увеличение · Esc закрывает">

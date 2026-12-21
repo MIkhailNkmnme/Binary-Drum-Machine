@@ -89,6 +89,24 @@
   #romb-level-groups .level-parity output[data-serp-face="micro"] { line-height:7px !important; }
   .gz-nm[data-serp-face]:not([data-serp-face="micro"],[data-serp-face="fold"]) { line-height:16px !important; }
   @scope (html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)) {
+    /* Use the same line box for a full caption, a shortened one and
+       either half of a split button. The raised copy is independent. */
+    #rhomb-pendulum :is(.romb-control-group,#romb-level-groups)
+        :is(button,summary,a.gz-hx,.gz-half):not(.gz-pair,.romb-top-tab,[data-romb-hit]):is(
+          [data-serp-face],:has(> .gz-nm[data-serp-face])) {
+      align-items:center !important;
+      padding-block:0 !important;
+      &, & > .gz-nm[data-serp-face], &[data-serp-short]::after, & > .gz-nm[data-serp-short]::after {
+        line-height:var(--serp-height) !important;
+      }
+    }
+    #rhomb-pendulum .zgh-head:not([data-grid-edge]) > .zgh-title[data-serp-face] {
+      line-height:var(--serp-height) !important;
+    }
+    #rhomb-pendulum .romb-top-tab[data-tab-edge]:is([data-serp-face],:has(> .gz-nm[data-serp-face])) {
+      align-items:center !important;
+      padding-block:0 !important;
+    }
     /* Keep the group colour even inside controls with local colour variables. */
     #rhomb-pendulum .romb-control-group {
       --serp-accent:var(--romb-group-color,var(--c,#7cbcff));
@@ -445,14 +463,11 @@
     --outline:polygon(evenodd,0 0,100% 0,50% 100%,0 0,
       2px 1px,calc(100% - 2px) 1px,50% calc(100% - 1px),2px 1px);
     clip-path:none; background:transparent; padding:0;
-    &[data-edge-tall] { height:31px; --text-y:2px; }
+    &[data-edge-tall] { height:31px; --text-y:8px; }
     &[data-grid-edge="bottom"] {
       --triangle:polygon(0 100%,50% 0,100% 100%);
       &::before { transform:scaleY(-1); }
-      --text-y:2px;
-      &[data-edge-tall] { --text-y:14px; }
     }
-    &[data-grid-edge="top"]:not([data-edge-tall]) { --text-y:-2px; }
     &:is([data-grid-edge="top"],[data-grid-edge="bottom"]):not([data-edge-tall]) {
       --tab-x:16px;
       &::before { width:95px; }
@@ -721,6 +736,13 @@
     letter-spacing:0; font-synthesis:none;
   }
 
+  #rhomb-pendulum #romb-triangle-title {
+    position:fixed; z-index:155; pointer-events:none; user-select:none;
+    box-sizing:border-box; width:max-content; max-width:100vw;
+    background:#101923; padding:2px 9px; text-align:center;
+    font:400 16px/16px "Zerk Serp Mini",monospace;
+    overflow-wrap:anywhere;
+  }
   #rhomb-pendulum #romb-find-tab.romb-top-tab {
     --tab-edge:#71e5ff; --tab-fill:rgb(24 120 155 / 42%);
     color:#c8f8ff; font:700 calc(var(--tab-size)*.25)/1 "Zerk Teletype",monospace;

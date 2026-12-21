@@ -2123,5 +2123,5 @@
         return painted(v)?(0xff000000|(v&RGB))>>>0:0;
       }};
   }
-  window.RhombInkLab={create,settings,contact,mix};
+  window.RhombInkLab={create,settings,contact,mix,rainbow:palettes.rainbow.slice(1)};
 })();

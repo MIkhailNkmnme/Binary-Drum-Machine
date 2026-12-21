@@ -59,6 +59,7 @@
   preview.id = "romb-serp-preview";
   preview.setAttribute("aria-hidden", "true");
   const loupe = document.getElementById("romb-loupe");
+  const lift = document.getElementById("romb-serp-lift");
   let source = null;
   let hiddenCaption = null;
 
@@ -136,6 +137,7 @@
 
   // Lift only the visible text. No duplicate frame, hit area or icons.
   function showPreview(control) {
+    if (lift?.getAttribute("aria-pressed") === "false") return closePreview();
     const edgeTab = control?.hasAttribute("data-grid-edge");
     if (!control?.isConnected || (!edgeTab && control.offsetHeight !== 15) || loupe?.matches('[aria-pressed="true"]') ||
         control.closest("[data-find-results]") && !control.closest("[data-romb-hit]") ||
@@ -189,6 +191,17 @@
   }
 
   function bindPreview() {
+    if (lift) {
+      const key = "romb-draft-two-serp-lift";
+      try { lift.setAttribute("aria-pressed", String(localStorage.getItem(key) !== "0")); } catch { /* Default on. */ }
+      lift.hidden = false;
+      lift.addEventListener("click", () => {
+        const on = lift.getAttribute("aria-pressed") !== "true";
+        lift.setAttribute("aria-pressed", String(on));
+        if (!on) closePreview();
+        try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* Session only. */ }
+      });
+    }
     // The keyboard can switch on the loupe without moving the pointer.
     if (loupe) new MutationObserver(closePreview).observe(loupe, {attributeFilter:["aria-pressed"]});
     document.addEventListener("beforetoggle", event => {
@@ -319,7 +332,9 @@
         if (type.fontSize === "0px" && !heading && !part.hasAttribute("data-serp-short")) continue;
         const label = captionCase(part, text);
         ctx.font = main;
-        const fixed = control.dataset.serpChoice ||
+        // Three or more full-width digits cross the sloping sides at mid-height.
+        const sizeTab = control.dataset.rombTab === "size" && /^\d+$/.test(label);
+        const fixed = control.dataset.serpChoice || (sizeTab && label.length >= 3 ? "narrow" : null) ||
           (control.matches(".romb-size-track output") && label.length >= 5 ? "mini" : null);
         const face = fixed || (readout ? "micro" : buttonRow ? (inGroup ? groupFace : "fold") :
           ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini");
