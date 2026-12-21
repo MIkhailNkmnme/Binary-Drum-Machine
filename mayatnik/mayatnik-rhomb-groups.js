@@ -192,9 +192,10 @@
       group.append(view.head, body);
       group.classList.add("romb-foldable");
       if (key === "romb-groups-draft-two") {
-        const name = heading.textContent.trim().toLowerCase();
-        const aliases = {pigment:"крас.", "simple-ink":"чб", paint:"раск.", "axis-search":"оси", "pendulum-route":"ход"};
-        view.head.querySelector(".zgh-title").dataset.edgeLabel = aliases[id] ?? (name.length <= 4 ? name : name.slice(0,4) + ".");
+        // Distinguish the second paint and search groups on a three-letter tab.
+        const name = id === "simple-ink" ? "КЧБ" : id === "axis-search" ? "ОСИ" : heading.textContent;
+        view.head.querySelector(".zgh-title").dataset.edgeLabel =
+          name.toUpperCase().replace(/[^А-ЯЁA-Z0-9]/gu, "").slice(0, 3);
       }
       view.head.setAttribute("aria-controls", body.id);
       const caption = group.getAttribute("aria-label") || heading.textContent;
