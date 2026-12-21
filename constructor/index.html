@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1111"></script>
 <script defer src="phases.js?v=10"></script>
 <script defer src="app.js?v=12"></script>
 <script defer src="tree.js?v=14"></script>
-<script defer src="generator.js?v=14"></script>
+<script defer src="spread.js?v=15"></script>
+<script defer src="generator.js?v=15"></script>
 <script defer src="parts.js?v=6"></script>
 <script defer src="bridge.js?v=7"></script>
 </head>
@@ -21,7 +22,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.014</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.015</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -267,6 +268,7 @@
 </dialog>
 <dialog id="variants" aria-labelledby="variantTitle">
   <div class="vbar"><strong id="variantTitle">Ось XOR · Генератор</strong>
+    <button id="vSpread" title="Раздвигать и соединять две фазы">Две оси</button>
     <button id="vTree" title="Общие строки всех восьмибитных пирамид">Дерево 256</button>
     <button id="vApply" title="Открыть текущую ось в конструкторе">В конструктор</button>
     <button id="vClose" title="Закрыть без переноса">Закрыть</button>
@@ -351,6 +353,33 @@
       <small>Каждая строка — узел дерева. Справа указано число повторений. Нажмите на бит, чтобы увидеть, откуда он получился.</small>
     </div>
   </div>
+</dialog>
+<dialog id="spread" aria-labelledby="sTitle">
+  <div class="vbar">
+    <strong id="sTitle">Две оси · сравнение фаз</strong>
+    <label class="vwide">Исходник <input id="sBits" autocomplete="off" spellcheck="false" maxlength="1024" aria-label="Исходная ось сверху вниз"></label>
+    <button id="sUse" title="Передать исходник в генератор">В генератор</button>
+    <button id="sClose" title="Вернуться без изменений">Закрыть</button>
+  </div>
+  <div class="vbar">
+    <button id="sSwap" title="Поменять фазы местами">I ⇄ II</button>
+    <button id="sRevA" title="Перевернуть фазу I сверху вниз">I ↕</button>
+    <button id="sRevB" title="Перевернуть фазу II сверху вниз">II ↕</button>
+    <small>Номера от вершины · <b class="sA">I — нечётные</b> · <b class="sB">II — чётные</b></small>
+  </div>
+  <div id="sSource" aria-label="Биты исходного столбца"></div>
+  <div class="vbar" id="sTransport">
+    <button id="sZero" title="Сомкнуть оси без промежутка">Сомкнуть</button>
+    <button id="sMinus" title="Сблизить на одну клетку">−</button>
+    <button id="sPlay" title="Раздвигать и сближать по кругу">▶ Пуск</button>
+    <button id="sPlus" title="Раздвинуть на одну клетку">+</button>
+    <select id="sSpeed" aria-label="Скорость плеера"><option value="1">1/с</option><option value="2" selected>2/с</option><option value="5">5/с</option><option value="10">10/с</option></select>
+    <label class="vwide">Зазор <input id="sGap" type="range" min="0" step="1"></label>
+    <output id="sDistance"></output>
+  </div>
+  <div id="sCards"></div>
+  <div id="sTrace" role="status"></div>
+  <small>Нажмите клетку для разбора или бит исходника для поиска на осях. Между осями один вклад переносится напрямую, два соединяются по XOR или AND. Пустота остаётся пустотой.</small>
 </dialog>
 </body>
 </html>

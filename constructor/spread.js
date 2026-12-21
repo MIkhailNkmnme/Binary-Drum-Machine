@@ -1,0 +1,233 @@
+'use strict';
+const PhaseSpread=(()=>{
+  const dialog=$('spread'), range=$('sGap');
+  const names=['Оригинал','Две фазы','Раздвинуть','Соединить XOR','Соединить AND'];
+  const colors=['#66e8df','#fa91c2'];
+  const cards=names.map((name,i)=>{
+    const item=document.createElement('div'), canvas=document.createElement('canvas');
+    item.innerHTML='<b></b><div></div><small></small>';
+    item.firstChild.textContent=name;
+    item.children[1].append(canvas);
+    canvas.setAttribute('aria-label',name);
+    canvas.onclick=e=>inspect(i,e);
+    $('sCards').append(item);
+    return {canvas,ctx:canvas.getContext('2d'),label:item.lastChild};
+  });
+  let axis,original,left,right,height,limit,gap,dir,timer,apply,swap,rev,focus;
+  function pause() {
+    clearInterval(timer);
+    timer=null;
+    $('sPlay').firstChild.textContent='▶ Пуск';
+    selected($('sPlay'),false);
+  }
+  function source(ids) {
+    return {ids,p:Phases.pyramid(ids.map(i=>axis[i]).join(''))};
+  }
+  function bit(s,d,y) {
+    return y<0 || y>=s.p.h || Math.abs(d)>y ? -1 : s.p.bits[y*s.p.w+s.p.h-1+d];
+  }
+  function setup(reset) {
+    pause();
+    const ids=Array.from(axis,(_,i)=>i);
+    original=source(ids);
+    const parts=rev.map((flip,k)=>{
+      const a=ids.filter(i=>i%2===k);
+      return source(flip?a.reverse():a);
+    });
+    [left,right]=swap?parts.reverse():parts;
+    height=Math.max(left.p.h,right.p.h);
+    limit=Math.max(2,2*(height-1));
+    range.max=limit;
+    if (reset) {gap=Math.min(2,limit); dir=1;}
+    $('sBits').value=axis;
+    $('sSource').replaceChildren();
+    for (const i of ids) {
+      const b=document.createElement('button');
+      b.textContent=axis[i];
+      b.title='Бит '+(i+1)+' · фаза '+(i%2?'II':'I');
+      b.onclick=()=>locate(i);
+      $('sSource').append(b);
+    }
+    selected($('sSwap'),swap);
+    selected($('sRevA'),rev[0]);
+    selected($('sRevB'),rev[1]);
+    cards.forEach((c,i)=>{
+      c.w=i===0?original.p.w:2*height+(i===1?0:limit);
+      c.h=i===0?axis.length:height;
+      c.scale=c.w<=27?24:c.w<=60?6:1;
+      c.canvas.width=c.w*c.scale;
+      c.canvas.height=c.h*c.scale;
+    });
+    move(gap);
+  }
+  // X=0…w−1. При нечётном остатке оставляем лишнюю клетку поля справа.
+  function geometry(i) {
+    const g=i<2?0:gap;
+    const a=i===0?axis.length-1:height-1+(i===1?0:Math.floor((limit-g)/2));
+    return {a,b:a+g+1,g};
+  }
+  function ink(value,kind) {
+    if (kind===0) return value?colors[0]:'#196c70';
+    if (kind===1) return value?colors[1]:'#864466';
+    if (kind===2) return value?'#ffcf77':'#76552b';
+    return value?'#c5e7ff':'#26455c';
+  }
+  function paint(i) {
+    const {ctx,canvas,w,h,scale:s,label}=cards[i], {a,b,g}=geometry(i);
+    const img=s===1?ctx.createImageData(w,h):null;
+    const rgb=Array.from({length:8},(_,k)=>parseInt(ink(k%2,k>>1).slice(1),16));
+    if (!img) ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.font='bold 16px monospace';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    let overlap=0;
+    function put(x,y,v,kind) {
+      if (img) {
+        const k=(y*w+x)*4, color=rgb[2*kind+v];
+        img.data[k]=color>>16; img.data[k+1]=(color>>8)&255; img.data[k+2]=color&255; img.data[k+3]=255;
+      } else {
+        ctx.fillStyle=ink(v,kind);
+        ctx.fillRect(x*s,y*s,s-1,s-1);
+        if (s===24) {
+          ctx.fillStyle=v?'#0c1721':'white';
+          ctx.fillText(v,x*s+s/2,y*s+s/2);
+        }
+      }
+    }
+    for (let y=0;y<h;y++) {
+      if (!i) {
+        for (let d=-y;d<=y;d++) put(a+d,y,bit(original,d,y),d===0?y%2:3);
+        continue;
+      }
+      for (let d=0;d<=y;d++) {
+        if (y<left.p.h) put(a-d,y,bit(left,-d,y),d?3:left.ids[y]%2);
+        if (y<right.p.h) put(b+d,y,bit(right,d,y),d?3:right.ids[y]%2);
+      }
+      if (i<3) continue;
+      for (let x=a+1;x<b;x++) {
+        const l=bit(left,x-a,y), r=bit(right,x-b,y);
+        if (l>=0 && r>=0) {
+          overlap++;
+          put(x,y,i===3?l^r:l&r,2);
+        } else if (l>=0) put(x,y,l,left.ids[y]%2);
+        else if (r>=0) put(x,y,r,right.ids[y]%2);
+      }
+    }
+    if (img) ctx.putImageData(img,0,0);
+    label.textContent=!i?axis.length+' бит':i===1?(swap?'II | I':'I | II'):i===2?'Зазор · '+g:'Пересечений · '+overlap;
+    for (const id of focus.ids) {
+      const src=!i?original:left.ids.includes(id)?left:right;
+      const x=src===right?b:a, y=src.ids.indexOf(id);
+      mark(x,y,'#fff');
+    }
+    // Внутренние вклады видны зеркально на внешних половинах.
+    if (i===2 && focus.operands) {
+      for (const side of focus.operands) {
+        const x=side===left ? a-(focus.x-a) : b+(b-focus.x);
+        mark(x,focus.y,colors[side.ids[0]%2]);
+      }
+    }
+    if (focus.card===i) mark(focus.x,focus.y,'#ffc269');
+    function mark(x,y,color) {
+      const size=Math.max(s,Math.ceil(w/45));
+      ctx.strokeStyle=color;
+      ctx.lineWidth=Math.max(1,Math.ceil(size/9));
+      ctx.strokeRect((x+.5)*s-size/2,(y+.5)*s-size/2,size,size);
+    }
+  }
+  function render() {
+    cards.forEach((_,i)=>paint(i));
+    for (const b of $('sSource').querySelectorAll('.sHit')) b.classList.remove('sHit');
+    for (const id of focus.ids) $('sSource').children[id].classList.add('sHit');
+    $('sTrace').textContent=focus.text;
+  }
+  function locate(i) {
+    pause();
+    const s=left.ids.includes(i)?left:right;
+    focus={ids:[i],text:'Исходник № '+(i+1)+' = '+axis[i]+' → фаза '+(i%2?'II':'I')+' → '+(s===left?'левая':'правая')+' ось, строка '+(s.ids.indexOf(i)+1)};
+    render();
+  }
+  // Идём от клетки к оси по модулю 2. Повторные вклады сокращаются попарно.
+  function explain(src,d,y,ids) {
+    const v=bit(src,d,y);
+    if (v<0) return '';
+    const name=src===original?'Исходник':src===left?'Слева':'Справа';
+    if (!d) {
+      ids.push(src.ids[y]);
+      return name+' · ось № '+(src.ids[y]+1)+' = '+v;
+    }
+    const a=bit(src,d-1,y-1), b=bit(src,d+1,y-1);
+    let mask=1n<<BigInt(Math.abs(d));
+    for (let r=y;r>=0 && mask;r--) {
+      if (mask&1n) ids.push(src.ids[r]);
+      mask &= ~1n;
+      mask=((mask>>1n)^(mask<<1n))&((1n<<BigInt(r))-1n);
+    }
+    return name+' · '+(a<0||b<0?'с края '+v:a+' XOR '+b+' = '+v);
+  }
+  function inspect(i,e) {
+    pause();
+    const c=cards[i], box=c.canvas.getBoundingClientRect(), {a,b}=geometry(i);
+    const x=Math.floor((e.clientX-box.left)*c.w/box.width), y=Math.floor((e.clientY-box.top)*c.h/box.height);
+    const ids=[], parts=[], operands=[];
+    if (!i) parts.push(explain(original,x-a,y,ids));
+    else if (x<=a) parts.push(explain(left,x-a,y,ids));
+    else if (x>=b) parts.push(explain(right,x-b,y,ids));
+    else if (i>=3) {
+      const l=bit(left,x-a,y),r=bit(right,x-b,y);
+      if (l>=0) {operands.push(left); parts.push(explain(left,x-a,y,ids));}
+      if (r>=0) {operands.push(right); parts.push(explain(right,x-b,y,ids));}
+      if (l>=0 && r>=0) parts.push(i===3?l+' XOR '+r+' = '+(l^r):l+' AND '+r+' = '+(l&r));
+    }
+    if (operands.length) parts.push('Вклады отмечены на «Раздвинуть»');
+    focus={ids,operands,card:i,x,y,text:names[i]+' · строка '+(y+1)+' · '+(parts.filter(Boolean).join('   /   ')||'пусто')};
+    render();
+    if (ids.length) $('sSource').scrollLeft=Math.max(0,$('sSource').children[ids[0]].offsetLeft-$('sSource').clientWidth/2);
+  }
+  function move(value) {
+    gap=Math.max(0,Math.min(limit,value));
+    range.value=gap;
+    $('sMinus').disabled=$('sZero').disabled=gap===0;
+    $('sPlus').disabled=gap===limit;
+    $('sDistance').textContent=gap+' / '+limit;
+    focus={ids:[],text:gap?'Золотым отмечены клетки с двумя вкладами. Цвет фазы показывает одиночный вклад.':'Оси вплотную. Все три подвижных построения совпадают с «Две фазы».'};
+    render();
+  }
+  function play() {
+    pause();
+    selected($('sPlay'),true);
+    $('sPlay').firstChild.textContent='Ⅱ Пауза';
+    timer=setInterval(()=>{
+      if (gap===limit) dir=-1;
+      if (!gap) dir=1;
+      move(gap+dir);
+    },1000/+$('sSpeed').value);
+  }
+  range.oninput=()=>{pause(); move(+range.value);};
+  $('sMinus').onclick=()=>{pause();dir=-1;move(gap-1);};
+  $('sPlus').onclick=()=>{pause();dir=1;move(gap+1);};
+  $('sZero').onclick=()=>{pause();move(0);};
+  $('sPlay').onclick=()=>timer?pause():play();
+  $('sSpeed').onchange=()=>{if (timer) play();};
+  $('sSwap').onclick=()=>{swap=!swap;setup(false);};
+  $('sRevA').onclick=()=>{rev[0]=!rev[0];setup(false);};
+  $('sRevB').onclick=()=>{rev[1]=!rev[1];setup(false);};
+  $('sBits').onfocus=pause;
+  $('sBits').onkeydown=e=>{if (e.key==='Enter') e.target.blur();};
+  $('sBits').onchange=e=>{
+    const value=e.target.value.trim();
+    if (/^[01]{2,1024}$/.test(value)) {axis=value;setup(true);}
+    else {e.target.value=axis;$('sTrace').textContent='Для двух фаз нужно от 2 до 1024 бит.';}
+  };
+  $('sClose').onclick=()=>dialog.close();
+  dialog.onclose=pause;
+  $('sUse').onclick=()=>{pause();dialog.close();apply(axis);};
+  return {open(bits,callback) {
+    apply=callback;
+    axis=bits.length>=2?bits:'11001010';
+    swap=false;rev=[false,false];
+    setup(true);
+    dialog.showModal();
+    dialog.scrollTop=$('sSource').scrollLeft=0;
+    if (bits.length<2) $('sTrace').textContent='Один бит не делится на две непустые фазы. Открыт пример 11001010.';
+  }};
+})();

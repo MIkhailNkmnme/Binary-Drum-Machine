@@ -279,8 +279,17 @@
       load(axis);
     });
   };
-  if (axisDemo && (params.get('generator')==='1' || params.get('tree')==='1')) {
+  $('vSpread').onclick=()=>{
+    pause();
+    PhaseSpread.open(bits(index),axis=>{
+      history.length=0;
+      active=0;
+      load(axis);
+    });
+  };
+  if (axisDemo && ['generator','tree','spread'].some(k=>params.get(k)==='1')) {
     open(params.get('axis'));
-    if (params.get('tree')==='1') $('vTree').click();
+    if (params.get('spread')==='1') $('vSpread').click();
+    else if (params.get('tree')==='1') $('vTree').click();
   }
 })();
