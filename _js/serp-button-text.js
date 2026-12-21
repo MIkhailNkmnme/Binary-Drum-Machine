@@ -47,7 +47,19 @@
   const micro = '16px "Zerk Serp Micro"';
   const fold = '16px "Zerk Serp Fold"';
   const narrow = '16px "Zerk Serp Narrow"';
-  const faces = {normal:main, mini, micro, fold, narrow};
+  const faces = {normal:main, mini, micro, fold, narrow,
+    "both":'16px "Zerk Serp Both"',
+    "mini-fold":'16px "Zerk Serp Mini Fold"',
+    "mini-narrow":'16px "Zerk Serp Mini Narrow"',
+    "mini-both":'16px "Zerk Serp Mini Both"',
+    "micro-fold":'16px "Zerk Serp Micro Fold"',
+    "micro-narrow":'16px "Zerk Serp Micro Narrow"',
+    "micro-both":'16px "Zerk Serp Micro Both"',
+  };
+  const isNarrow = face => /(?:narrow|both)$/.test(face);
+  const faceName = (size, mode) => mode === "full" ? size : size === "normal" ? mode : size + "-" + mode;
+  const unfoldsTo = {fold:"normal", both:"narrow", "mini-fold":"mini", "mini-both":"mini-narrow",
+    "micro-fold":"micro", "micro-both":"micro-narrow"};
   let groupFace = "fold";
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx || !document.fonts || !window.ResizeObserver) return;
@@ -80,7 +92,7 @@
     const w = mask.width = Math.ceil(paint.measureText(text).width) + (split ? 3 : 2);
     const h = mask.height = 18;
     paint.font = face;
-    const baseline = face === main ? 15 : 14;
+    const baseline = face.includes("Micro") ? 12 : face.includes("Mini") ? 14 : 15;
     if (split) {
       paint.fillText(split[0], 1, baseline);
       paint.fillText(split[1], 2 + paint.measureText(split[0]).width, baseline);
@@ -126,8 +138,8 @@
   }
   function centerTitle(part, split, face) {
     let skipGap = false;
-    if (face === "narrow") {
-      ctx.font = narrow;
+    if (isNarrow(face)) {
+      ctx.font = faces[face];
       skipGap = ctx.measureText(split.join("")).width % 2 === 0;
     }
     part.toggleAttribute("data-serp-no-gap", skipGap);
@@ -146,10 +158,11 @@
         control.closest(".romb-frame-speed, .zgh-pin, [contenteditable]") ||
         control.querySelector("input:not([type=hidden]),select,textarea")) return closePreview();
     const caption = control.querySelector(".gz-nm, .zgh-title, [data-serp-face]") || control;
-    // Only the vertically folded master opens upwards. Keep other metrics
-    // unchanged when the pointer moves over them.
-    if (!edgeTab && (control.closest("#romb-serp-font .romb-route-options") ||
-        (control.closest(".romb-control-group,#romb-level-groups") && groupFace !== "fold"))) return closePreview();
+    // Unfold just the vertical axis, retaining the selected master and width.
+    if (control.closest("#romb-serp-font .romb-route-options")) return closePreview();
+    const expanded = edgeTab ? "mini" : control.closest(".romb-control-group,#romb-level-groups")
+      ? unfoldsTo[groupFace] : "normal";
+    if (!expanded) return closePreview();
     const short = edgeTab ? caption.dataset.edgeLabel : caption.dataset.serpShort;
     const label = captionCase(caption, short || Array.from(caption.childNodes).filter(n => n.nodeType === Node.TEXT_NODE)
       .map(n => n.data).join("").trim().replace(/\s+/g, " "));
@@ -162,14 +175,15 @@
     range.selectNodeContents(caption);
     let left = short ? cap.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)
       : range.getBoundingClientRect().left;
-    const face = edgeTab ? mini : main;
+    const face = faces[expanded];
     ctx.font = face;
     const split = caption.matches(".zgh-title") ? titleParts(label) : null;
     const width = ctx.measureText(label).width + (split ? 1 : 0);
     if (split) left = cap.left + (cap.width - width) / 2;
     ctx.font = main;
     if (left < box.left || left + width > box.right || (edgeTab && width > cap.width)) return closePreview();
-    const top = Math.max(0, (edgeTab ? cap.bottom : box.bottom) - 19);
+    const offset = expanded.startsWith("micro") ? 16 : expanded.startsWith("mini") && !edgeTab ? 17 : 19;
+    const top = Math.max(0, (edgeTab ? cap.bottom : box.bottom) - offset);
     if (hiddenCaption && hiddenCaption !== caption) closePreview();
     source = control;
     hiddenCaption = caption;
@@ -177,9 +191,9 @@
     preview.style.top = top + "px";
     preview.style.color = edgeTab ? getComputedStyle(caption, "::after").color : style.color;
     const span = document.createElement("span");
-    span.dataset.serpFace = edgeTab ? "mini" : "normal";
+    span.dataset.serpFace = expanded;
     span.textContent = label;
-    if (split) centerTitle(span, split);
+    if (split) centerTitle(span, split, expanded);
     const holes = counters(label, face, style.getPropertyValue("--romb-button-fill").trim() || "#132532", split);
     preview.replaceChildren();
     if (holes) preview.append(holes);
@@ -268,26 +282,35 @@
     if (picker) {
       const key = "romb-draft-two-serp-face";
       const summary = picker.querySelector("summary");
-      const choices = Array.from(picker.querySelectorAll("[data-serp-choice]"));
-      function choose(choice) {
-        closePreview();
-        groupFace = choice.dataset.serpChoice;
-        document.documentElement.toggleAttribute("data-serp-tall", choice.value === "14");
-        for (const item of choices) item.setAttribute("aria-pressed", String(item === choice));
-        summary.querySelector(".gz-nm").textContent = "шрифт " + choice.value + (groupFace === "narrow" ? " узкий" : "");
-        summary.setAttribute("aria-label", "Шрифт кнопок · " + choice.getAttribute("aria-label"));
-      }
+      const sizes = Array.from(picker.querySelectorAll("[data-serp-choice]"));
+      const modes = Array.from(picker.querySelectorAll("[data-serp-mode]"));
+      let size = sizes[0], mode = modes.find(item => item.dataset.serpMode === "fold");
+      // The old single names (normal, mini, micro, fold, narrow) remain valid.
       let saved;
       try { saved = localStorage.getItem(key); } catch { /* Session only. */ }
-      choose(choices.find(item => item.dataset.serpChoice === saved) ||
-        choices.find(item => item.dataset.serpChoice === "fold"));
+      for (const s of sizes) for (const m of modes) {
+        if (faceName(s.dataset.serpChoice, m.dataset.serpMode) === saved) {
+          size = s;
+          mode = m;
+        }
+      }
+      function applyFace() {
+        closePreview();
+        groupFace = faceName(size.dataset.serpChoice, mode.dataset.serpMode);
+        const height = Number(size.value) / (unfoldsTo[groupFace] ? 2 : 1);
+        document.documentElement.toggleAttribute("data-serp-tall", height === 14);
+        for (const item of sizes) item.setAttribute("aria-pressed", String(item === size));
+        for (const item of modes) item.setAttribute("aria-pressed", String(item === mode));
+        summary.querySelector(".gz-nm").textContent = "шрифт " + height + (isNarrow(groupFace) ? " узкий" : "");
+        summary.setAttribute("aria-label", "Шрифт кнопок · " + size.getAttribute("aria-label") + " · " + mode.textContent.trim());
+      }
+      applyFace();
       picker.hidden = false;
-      for (const choice of choices) choice.addEventListener("click", () => {
-        choose(choice);
-        picker.open = false;
-        summary.focus({preventScroll:true});
+      for (const choice of [...sizes, ...modes]) choice.addEventListener("click", () => {
+        if (choice.dataset.serpChoice) size = choice;
+        else mode = choice;
+        applyFace();
         try { localStorage.setItem(key, groupFace); } catch { /* Session only. */ }
-        // Faces with the same row height also need a fresh width measurement.
         for (const control of document.querySelectorAll(controls)) schedule(control);
       });
     }
@@ -336,12 +359,12 @@
         ctx.font = main;
         // Three or more full-width digits cross the sloping sides at mid-height.
         const sizeTab = control.dataset.rombTab === "size" && /^\d+$/.test(label);
-        const fixed = control.dataset.serpChoice || (sizeTab && label.length >= 3 ? "narrow" : null) ||
+        const fixed = control.dataset.serpChoice || (control.dataset.serpMode ? "mini" : null) || (sizeTab && label.length >= 3 ? "narrow" : null) ||
           (control.matches(".romb-size-track output") && label.length >= 5 ? "mini" : null);
         const face = fixed || (readout ? "micro" : buttonRow ? (inGroup ? groupFace : "fold") :
           ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini");
         ctx.font = faces[face];
-        if (heading) space -= face === "narrow" ? 2 : 1;
+        if (heading) space -= isNarrow(face) ? 2 : 1;
         const canShorten = buttonRow && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&
           !part.matches("output,[style*='--swatches']");
         const plain = canShorten && control.closest(".romb-control-group") ? groupLabel(label) : label;

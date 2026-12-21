@@ -141,6 +141,9 @@ def add_ink_layers(font, layers):
 def glyph(rows, width, height, second=False, *, folded=False, narrow=False):
     """Fold each diagonal pair into a 2 × 1 or 1 × 2 stroke on the pixel grid."""
     dots = ((1, 0), (0, 1)) if second else ((0, 0), (1, 1))
+    if folded and narrow:
+        # Both diagonals collapse onto the same original bit. Draw it once.
+        dots = ((0, 0),)
     pitch = 1 if folded else 2
     pen = TTGlyphPen(None)
     for row, mask in enumerate(rows):
@@ -242,7 +245,7 @@ def build(family, master, height, digit_width, *, folded=False, narrow=False):
         for name, advance in advances.items()
     })
     # Allow the eighth row of р, у, ф, ц and щ in a 16-pixel line.
-    ascent = (12 if folded else {7: 14, 5: 13, 3: 11}[height]) * UNIT
+    ascent = ((17 + height) // 2 if folded else {7: 14, 5: 13, 3: 11}[height]) * UNIT
     descent = 16 * UNIT - ascent
     font.setupHorizontalHeader(ascent=ascent, descent=-descent)
     slug = family.replace(' ', '')
@@ -265,6 +268,14 @@ def build(family, master, height, digit_width, *, folded=False, narrow=False):
     font.save(Path(__file__).resolve().parents[2] / '_fonts' / (slug + '.ttf'))
 
 
+def build_compressions():
+    build('Zerk Serp Both', REGULAR, 7, 5, folded=True, narrow=True)
+    for family, master, height in [('Zerk Serp Mini', MINI, 5), ('Zerk Serp Micro', MICRO, 3)]:
+        build(family + ' Fold', master, height, 3, folded=True)
+        build(family + ' Narrow', master, height, 3, narrow=True)
+        build(family + ' Both', master, height, 3, folded=True, narrow=True)
+
+
 if __name__ == '__main__':
     export_serp_rows()
     build('Zerk Serp', REGULAR, 7, 5)
@@ -272,3 +283,4 @@ if __name__ == '__main__':
     build('Zerk Serp Narrow', REGULAR, 7, 5, narrow=True)
     build('Zerk Serp Mini', MINI, 5, 3)
     build('Zerk Serp Micro', MICRO, 3, 3)
+    build_compressions()

@@ -29,6 +29,42 @@
   font-display:swap;
 }
 
+@font-face {
+  font-family:"Zerk Serp Both";
+  src:url("../_fonts/ZerkSerpBoth.ttf?v=838") format("truetype");
+  font-display:swap;
+}
+@font-face {
+  font-family:"Zerk Serp Mini Fold";
+  src:url("../_fonts/ZerkSerpMiniFold.ttf?v=838") format("truetype");
+  font-display:swap;
+}
+@font-face {
+  font-family:"Zerk Serp Mini Narrow";
+  src:url("../_fonts/ZerkSerpMiniNarrow.ttf?v=838") format("truetype");
+  font-display:swap;
+}
+@font-face {
+  font-family:"Zerk Serp Mini Both";
+  src:url("../_fonts/ZerkSerpMiniBoth.ttf?v=838") format("truetype");
+  font-display:swap;
+}
+@font-face {
+  font-family:"Zerk Serp Micro Fold";
+  src:url("../_fonts/ZerkSerpMicroFold.ttf?v=838") format("truetype");
+  font-display:swap;
+}
+@font-face {
+  font-family:"Zerk Serp Micro Narrow";
+  src:url("../_fonts/ZerkSerpMicroNarrow.ttf?v=838") format("truetype");
+  font-display:swap;
+}
+@font-face {
+  font-family:"Zerk Serp Micro Both";
+  src:url("../_fonts/ZerkSerpMicroBoth.ttf?v=838") format("truetype");
+  font-display:swap;
+}
+
 /* Existing per-button type overrides use !important. Limit the override
    to the text nodes selected by serp-button-text.js in the standalone draft. */
 @layer serp-labels {
@@ -77,6 +113,13 @@
   }
   [data-serp-face="normal"] { --serp-face:"Zerk Serp"; }
   [data-serp-face="narrow"] { --serp-face:"Zerk Serp Narrow"; }
+  [data-serp-face="both"] { --serp-face:"Zerk Serp Both"; }
+  [data-serp-face="mini-fold"] { --serp-face:"Zerk Serp Mini Fold"; }
+  [data-serp-face="mini-narrow"] { --serp-face:"Zerk Serp Mini Narrow"; }
+  [data-serp-face="mini-both"] { --serp-face:"Zerk Serp Mini Both"; }
+  [data-serp-face="micro-fold"] { --serp-face:"Zerk Serp Micro Fold"; }
+  [data-serp-face="micro-narrow"] { --serp-face:"Zerk Serp Micro Narrow"; }
+  [data-serp-face="micro-both"] { --serp-face:"Zerk Serp Micro Both"; }
   [data-serp-face="mini"] { --serp-face:"Zerk Serp Mini"; }
   [data-serp-face="fold"] {
     --serp-face:"Zerk Serp Fold";
@@ -165,7 +208,7 @@
         letter-spacing:0 !important;
       }
       &::before { content:attr(data-serp-first); margin-right:1px; }
-      &[data-serp-face="narrow"]::before { margin-left:1px; }
+      &:is([data-serp-face$="narrow"],[data-serp-face$="both"])::before { margin-left:1px; }
       &[data-serp-no-gap]::before { margin-right:0; }
       &::after { content:attr(data-serp-last); }
     }
@@ -176,7 +219,8 @@
       padding-inline:var(--caption-pad,var(--serp-pad,7px)) !important;
     }
     #rhomb-pendulum .romb-control-group :is(button,summary,a.gz-hx,.gz-half):is(
-        [data-serp-face="narrow"],:has(> [data-serp-face="narrow"])) { --caption-pad:calc(var(--serp-pad,7px) + 1px) var(--serp-pad,7px); }
+        [data-serp-face$="narrow"],[data-serp-face$="both"],
+        :has(> :is([data-serp-face$="narrow"],[data-serp-face$="both"]))) { --caption-pad:calc(var(--serp-pad,7px) + 1px) var(--serp-pad,7px); }
     #rhomb-pendulum .romb-control-group .romb-parity > button.gz-half.gz-h1 {
       --caption-pad:var(--serp-parity-pad,14px) var(--serp-pad,7px);
     }
@@ -578,6 +622,11 @@
   #rhomb-pendulum .romb-checker-pair > button.gz-half { width:var(--serp-quarter); }
 
   /* N and its two arrows. The track and the thumb remain native inputs. */
+  /* The open list stays on the same grid while a new face resizes the groups. */
+  #rhomb-pendulum #romb-serp-font .romb-route-options {
+    --serp-height:15px; --gz-h:15px; --gz-n:7.5px; --serp-pad:7px;
+    --serp-hex:polygon(0 50%,7.5px 0,calc(100% - 7.5px) 0,100% 50%,calc(100% - 7.5px) 100%,7.5px 100%);
+  }
   #rhomb-pendulum .romb-size-tab .romb-route-options { gap:var(--serp-gap); }
   #rhomb-pendulum .romb-size-tab .romb-size-buttons {
     grid-template-columns:var(--serp-quarter) var(--serp-half) var(--serp-quarter);
