@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-149 -149 298 298" width="448" height="448" role="img" aria-labelledby="title desc" lang="ru">
+  <title id="title">Сборка построений · N = 128</title>
+  <desc id="desc">В центре одна общая вершина. Стороны квадрата проходят по крайним клеткам от −127 до 127. Номера показывают порядок хода.</desc>
+  <path fill="#081922" d="M-149-149H149V149H-149Z"/>
+  <g stroke-linejoin="round" stroke-width="1.5" fill="none">
+    <path stroke="#79d6ff" d="M0 0L-127-127H127Z"/>
+    <path stroke="#e892ef" d="M0 0L127-127V127Z"/>
+    <path stroke="#ffcc78" d="M0 0L127 127H-127Z"/>
+    <path stroke="#74e6be" d="M0 0L-127 127V-127Z"/>
+  </g>
+  <circle r="3" fill="white"/>
+  <g text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="16" font-weight="600">
+    <text y="-82" fill="#79d6ff">1</text>
+    <text x="88" y="6" fill="#e892ef">2</text>
+    <text y="94" fill="#ffcc78">3</text>
+    <text x="-88" y="6" fill="#74e6be">4</text>
+  </g>
+</svg>
