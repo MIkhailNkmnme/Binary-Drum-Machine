@@ -1,35 +1,35 @@
 /* Two complementary masks of the same source coordinates at each level bit. */
 (() => {
   'use strict';
-  function mount({board,groups,options,select,setOpen,colour,bitAt}) {
+  function mount({board,settings,options,select,onOpenChange,colour,bitAt}) {
     const el=(tag,props={})=>Object.assign(document.createElement(tag),props);
-    const root=el('section',{id:'romb-parity-strip',hidden:true});
+    const root=el('section',{id:'romb-parity-strip'});
     root.setAttribute('aria-label','Чётные и нечётные уровни по разрядам');
     root.setAttribute('role','region');
     root.tabIndex=-1;
     root.innerHTML=`
-      <header><strong>Разряды</strong><output></output>
+      <header><strong>Разряды</strong><output>Ожидание кадра</output>
         <button type="button" data-all>Все части</button>
-        <button type="button" data-up title="Вернуться к полю и запомнить место в ленте">↑ Поле</button>
-        <button type="button" data-close title="Закрыть ленту. При следующем открытии начать с первого разряда">Свернуть</button></header>
+        <button type="button" data-up title="Перейти в исходное окно, оставив ленту открытой">К полю</button>
+        <button type="button" data-close title="Закрыть ленту, сохранив выбранную часть на поле">Закрыть</button></header>
       <div class="parity-rows"></div>`;
     const css=el('style',{textContent:`
-      #romb-parity-strip[hidden],#romb-parity-return[hidden]{display:none!important}
-      #romb-parity-strip{position:fixed;inset:34px 6px 48px;margin:0;z-index:150;box-sizing:border-box;
-        --thumb-height:clamp(80px,20dvh,180px);background:#0b1721;color:#d4e5ea;border:1px solid #456276;
-        font:13px/1.25 "Zerk Teletype",monospace;display:flex;flex-direction:column;overflow:hidden;
-        pointer-events:auto;outline:none;box-shadow:0 5px 20px #0006}
+      #romb-parity-return[hidden]{display:none!important}
+      #romb-parity-strip{height:100%;margin:0;box-sizing:border-box;
+        --thumb-height:clamp(80px,20dvh,180px);background:#0b1721;color:#d4e5ea;
+        font:13px/1.25 "Zerk Teletype",monospace;display:flex;flex-direction:column;overflow:hidden;outline:none}
       #romb-parity-strip header{flex:none;margin:0;background:#102431;display:flex;align-items:center;
         justify-content:center;gap:4px;flex-wrap:wrap;padding:4px;border-bottom:1px solid #386374}
       #romb-parity-strip header output{color:#a4d1df;margin-right:5px}
-      #romb-parity-strip .parity-rows{display:grid;gap:5px;padding:5px;overflow-y:auto;overflow-anchor:none;
+      #romb-parity-strip .parity-rows{flex:1;min-height:0;display:grid;gap:5px;padding:5px;overflow-y:auto;overflow-anchor:none;
         grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-content:start;
         scrollbar-width:thin;scrollbar-color:#54788c #0c1721;overscroll-behavior:contain}
       #romb-parity-strip article{min-width:0;margin:0;padding:0 3px 3px;background:#112633}
       #romb-parity-strip h3{text-align:center;font:inherit;margin:0;padding:3px;color:#edfaff}
       #romb-parity-strip .parity-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
-      #romb-parity-strip .parity-side{min-width:0;text-align:center;--edge:#76cfef}
-      #romb-parity-strip .parity-side:last-child{--edge:#ffcf7d}
+      #romb-parity-strip .parity-side{min-width:0;text-align:center}
+      #romb-parity-strip [data-bit="0"],#romb-parity-strip .parity-zero{--edge:#76cfef}
+      #romb-parity-strip [data-bit="1"]{--edge:#ffcf7d}
       #romb-parity-strip button,#romb-parity-return,#romb-colour-presets button{cursor:pointer;position:relative;
         color:var(--edge,#9ce8ed);border:0;background:linear-gradient(#354c62,#121e2b 50%,#354c62);
         font:12px/1.25 "Zerk Teletype",monospace;min-height:28px;padding:4px 14px;
@@ -38,15 +38,15 @@
       #romb-parity-return:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1px currentColor}
       #romb-parity-strip button[aria-pressed=true]{box-shadow:inset 0 0 0 2px currentColor}
       #romb-parity-strip button{min-height:21px;padding:2px 10px}
-      #romb-parity-strip .parity-side button{width:100%;margin-bottom:2px;padding-inline:6px;white-space:nowrap}
+      #romb-parity-strip .parity-side button{width:100%;margin-bottom:2px;padding-inline:6px;overflow-wrap:anywhere}
+      #romb-parity-strip .parity-side:has(button[aria-pressed=true]){box-shadow:inset 0 0 0 1px var(--edge)}
       #romb-parity-strip .parity-side canvas{display:block;width:min(100%,calc(var(--thumb-height) * var(--ratio)));
         height:auto;margin:0 auto;image-rendering:pixelated;cursor:pointer;
         background:#344b59;outline:1px solid #213745;outline-offset:-1px}
       #romb-parity-strip .parity-side button[aria-pressed=true]+canvas{outline:2px solid var(--edge);outline-offset:-2px}
       #romb-parity-strip .parity-side canvas+canvas{margin-top:4px}
       #romb-parity-return{position:fixed;z-index:63;left:50%;transform:translateX(-50%);bottom:calc(50px + env(safe-area-inset-bottom,0px));max-width:95vw}
-      .romb-zen #romb-parity-strip,.romb-zen #romb-parity-return{visibility:visible}
-      @media(max-height:420px){#romb-parity-strip{top:3px;bottom:3px}}
+      .romb-zen #romb-parity-return{visibility:visible}
       #romb-colour-presets{box-sizing:border-box;width:min(408px,96vw);max-height:80dvh;overflow:auto;border:1px solid #548096;
         padding:12px;background:#0c1721;color:#d4e5ea;font:13px/1.5 "Zerk Teletype",monospace}
       #romb-colour-presets::backdrop{background:#07141ba8}
@@ -59,61 +59,108 @@
     document.head.append(css);
     const back=el('button',{id:'romb-parity-return',type:'button',hidden:true});
     const rows=root.querySelector('.parity-rows'), caption=root.querySelector('output');
+    rows.before(settings);
     const all=root.querySelector('[data-all]');
-    const launcher=()=>groups.querySelector('[aria-controls="romb-parity-strip"]');
-    function position(){
-      if (root.hidden) return;
-      // Keep both palette columns reachable when there is room beside them.
-      const box=groups.getBoundingClientRect(), width=document.documentElement.clientWidth;
-      const left=box.left, right=width-box.right;
-      const beside=box.width && Math.max(left,right)>=360;
-      root.style.left=(beside && right>left ? box.right+5 : 6)+'px';
-      root.style.right=(beside && right<=left ? width-box.left+5 : 6)+'px';
-    }
+    let popup=null, observer=null;
+    const isOpen=()=>!!popup && !popup.closed;
     function place(){
-      if (document.fullscreenElement===board) board.append(root,back);
-      else board.after(root,back);
-      position();
+      if (document.fullscreenElement===board) board.append(back);
+      else board.after(back);
     }
     place();
     document.addEventListener('fullscreenchange',place);
-    window.addEventListener('resize',position);
-    new ResizeObserver(position).observe(groups);
-    document.getElementById('romb-controls').addEventListener('romb-top-tabs-moved',position);
-    let resumeAt=0;
-    function reveal(){
-      if (root.hidden) return;
-      position();
-      rows.scrollTop=resumeAt;
-      root.focus({preventScroll:true});
+    function release(child){
+      if (popup!==child) return;
+      clear();
+      observer=null;
+      popup=null;
+      document.adoptNode(root);
+      onOpenChange(false);
     }
-    function returnToField(){
-      launcher()?.focus({preventScroll:true});
+    function close(){
+      if (!popup) return;
+      const child=popup;
+      release(child);
+      if (!child.closed) child.close();
+    }
+    function open(){
+      // Open synchronously from the button. Each field owns just one window.
+      if (isOpen()) { popup.focus(); return; }
+      if (popup) release(popup);
+      const width=screen.availWidth>=1040 ? 740 : 390;
+      const height=Math.min(820,Math.max(360,screen.availHeight-90));
+      const left=(screen.availLeft || 0)+Math.max(0,screen.availWidth-width-16);
+      const child=window.open('','_blank','popup,resizable=yes,width='+width+',height='+height+',left='+left);
+      if (!child) {
+        window.alert('Разрешите всплывающие окна для этого сайта и снова нажмите «Лента».');
+        return;
+      }
+      popup=child;
+      const doc=child.document;
+      doc.documentElement.lang='ru';
+      doc.title='Лента разрядов · Ромб-2';
+      const style=doc.createElement('style');
+      style.textContent=css.textContent+`
+        @font-face{font-family:"Zerk Teletype";src:url("../_fonts/ZerkTeletype.ttf") format("truetype");font-display:swap}
+        html,body{height:100%;margin:0;overflow:hidden;background:#0b1721;color-scheme:dark}
+        #romb-parity-strip{--thumb-height:clamp(74px,calc(25dvh - 108px),168px)}
+        .parity-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+          flex:none;max-height:48dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+          padding:4px 5px;border-bottom:1px solid #386374;font-size:12px;text-align:center}
+        .parity-settings [hidden]{display:none!important}
+        .level-branch{padding:3px;background:#102533;color:var(--edge);border-top:1px solid var(--edge)}
+        .level-branch-title{display:block;margin:1px 0 4px;font-weight:400}
+        .level-branch section,.level-parity{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+        .level-parity,.level-depth-list,.parity-zero{grid-column:1/-1}
+        .level-parity output{align-self:center}
+        #romb-parity-strip .parity-settings button{min-width:0;padding:2px 6px;font-size:11px}
+        #romb-parity-strip .parity-settings button[aria-pressed=true]{background:var(--edge);color:#071620;box-shadow:none}
+        #romb-parity-strip .parity-settings button:disabled{opacity:.4;cursor:default}
+        .parity-settings select,.parity-settings input[type=number]{min-width:0;color:var(--edge);
+          background:#0b1721;border:1px solid #426478;text-align:center;font:inherit}
+        .parity-settings select{cursor:pointer;width:100%}
+        .level-steps,.level-follow,.level-depth-list{display:grid;align-items:center;gap:2px}
+        .level-steps{grid-template-columns:30px minmax(0,1fr) 30px}
+        .level-follow{grid-template-columns:minmax(0,1fr) auto}
+        .level-follow label,.parity-zero,.parity-zero label{display:flex;align-items:center;gap:4px}
+        .level-follow input{width:39px;height:20px;box-sizing:border-box}
+        .level-depth-list{grid-template-columns:repeat(auto-fit,minmax(30px,1fr))}
+        .parity-zero{justify-content:center;flex-wrap:wrap;color:var(--edge)}
+        .level-zero-color{width:43px;height:21px;cursor:pointer;padding:0;border:0;background:transparent}
+        .level-brightness input{width:96px;accent-color:var(--edge);margin:0}
+        .level-brightness span{min-width:4ch}
+        @media(max-width:640px){
+          .level-branch section,.level-parity{grid-template-columns:minmax(0,1fr)}
+          .level-depth-list{grid-template-columns:repeat(4,minmax(0,1fr))}
+          #romb-parity-strip{--thumb-height:clamp(80px,16dvh,144px)}
+        }
+      `;
+      doc.head.append(style);
+      doc.body.append(root);
+      observer=new child.IntersectionObserver(visibleCards,{root:rows,rootMargin:'100px 0px'});
+      doc.addEventListener('keydown',event=>{
+        if (event.key==='Escape') {event.preventDefault();close();}
+      });
+      child.addEventListener('pagehide',()=>release(child),{once:true});
+      root.focus({preventScroll:true});
+      onOpenChange(true);
+    }
+    window.addEventListener('pagehide',close);
+    function showField(){
       const box=board.getBoundingClientRect();
       if (document.fullscreenElement!==board && !board.closest('.romb-zen') &&
           (box.top>=innerHeight/2 || box.bottom<=innerHeight/2)) {
         board.scrollIntoView({block:'start',behavior:'instant'});
       }
     }
-    function close(remember=false){
-      resumeAt=remember ? rows.scrollTop : 0;
-      if (options().parityStrip) setOpen(false);
-      if (remember) returnToField();
-      else launcher()?.focus({preventScroll:true});
-    }
     function choose(part){
-      resumeAt=rows.scrollTop;
       select(part);
-      returnToField();
+      showField();
     }
     back.onclick=()=>select(null);
     all.onclick=()=>choose(null);
-    root.querySelector('[data-up]').onclick=()=>close(true);
-    root.querySelector('[data-close]').onclick=()=>close();
-    root.addEventListener('keydown',e=>{
-      e.stopPropagation();
-      if (e.key==='Escape') {e.preventDefault();close();}
-    });
+    root.querySelector('[data-up]').onclick=()=>{showField();window.focus();};
+    root.querySelector('[data-close]').onclick=close;
     // One shared rectangle for both sides and all depths. Only exterior
     // empty rows and columns are omitted from the preview, never zero bits.
     function extent({W,H,val}){
@@ -136,7 +183,7 @@
     let bounds=[];
     let snapshot=null, generation=0, raf=0;
     const cards=[], nearby=new Set();
-    const observer=new IntersectionObserver(entries=>{
+    function visibleCards(entries){
       for (const entry of entries) {
         const card=entry.target.card;
         if (!card || cards[card.depth-1]!==card) continue;
@@ -148,10 +195,10 @@
         }
       }
       schedule();
-    },{root:rows,rootMargin:'100px 0px'});
+    }
     function schedule(){
-      if (raf || !nearby.size || !snapshot) return;
-      raf=requestAnimationFrame(()=>{
+      if (raf || !nearby.size || !snapshot || !isOpen()) return;
+      raf=popup.requestAnimationFrame(()=>{
         raf=0;
         for (const card of nearby) if (card.generation!==generation) {
           draw(card);
@@ -168,10 +215,12 @@
       const pair=el('div',{className:'parity-pair'});
       const sides=[0,1].map(side=>{
         const box=el('div',{className:'parity-side'});
+        box.dataset.bit=side;
         const button=el('button',{type:'button'});
         button.onclick=()=>choose({depth,side});
         box.append(button);
-        pair.append(box);
+        // Display 1 on the left like the controls. Keep array indices equal to the bit.
+        pair.prepend(box);
         return {box,button,canvases:[]};
       });
       node.append(title,pair);
@@ -216,32 +265,29 @@
       });
     }
     function clear(){
-      observer.disconnect();
+      observer?.disconnect();
       nearby.clear();
-      cancelAnimationFrame(raf);
+      if (raf && isOpen()) popup.cancelAnimationFrame(raf);
       raf=0;
       rows.replaceChildren();
       cards.length=0;
       snapshot=null;
       bounds=[];
-      root.hidden=true;
+      caption.textContent='Ожидание кадра';
       const o=options();
       back.hidden=o.mode!=='levels' || !o.parityOnly;
     }
     function sync(current,maxDepth){
       const o=options(), only=o.parityOnly;
-      back.hidden=o.mode!=='levels' || !only || o.parityStrip;
+      back.hidden=o.mode!=='levels' || !only;
       if (!back.hidden) back.textContent='Разряд '+only.depth+' · '+(only.side?'нечётные':'чётные')+'  ×  Все части';
-      if (o.mode!=='levels' || !o.parityStrip || !current?.sources.length) {
+      if (o.mode!=='levels' || !isOpen() || !current?.sources.length) {
         if (snapshot) clear();
         return;
       }
-      const opening=root.hidden;
       if (current!==snapshot) bounds=current.sources.map(extent);
       snapshot=current;
       generation++;
-      root.hidden=false;
-      if (opening) position();
       all.setAttribute('aria-pressed',String(!only));
       caption.textContent=current.kind+' '+current.number+' · 1–'+maxDepth;
       while (cards.length>maxDepth) {
@@ -277,10 +323,9 @@
           });
         });
       }
-      if (opening) rows.scrollTop=resumeAt;
       schedule();
     }
-    return {sync,clear,reveal,close};
+    return {sync,clear,open,close,isOpen};
   }
   window.RhombParityStrip={mount};
 })();

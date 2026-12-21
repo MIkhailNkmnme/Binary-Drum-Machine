@@ -16931,8 +16931,9 @@
       row.className = "romb-axis-row";
       for (const [button, axis, direction] of [[left,"x","по горизонтали"],[right,"y","по вертикали"]]) {
         if (!button) continue;
-        if (!button.id) button.id = "romb-motion-" + axis + "-" + button.value;
-        if (button !== edgeButtons.wrap && button !== verticalWrapButton) {
+        const part = button.dataset.verticalCut || button.dataset.verticalPace;
+        if (!button.id) button.id = "romb-motion-" + axis + "-" + (part || button.value);
+        if (!part && button !== edgeButtons.wrap && button !== verticalWrapButton) {
           button.setAttribute("aria-label", (button.getAttribute("aria-label") || name) + " · " + direction);
           button.title = (button.title || name) + " · " + direction;
         }
@@ -16955,14 +16956,31 @@
     const halvesSetting = halves.x.closest(".romb-setting");
     halvesSetting.replaceWith(halves.x, halves.y, ...matchingRows(halfButtons.x, halfButtons.y));
     const widthSetting = width.closest(".romb-setting");
-    widthSetting.before(...yGroup.querySelectorAll(".romb-vertical-parts"));
+    const subheading = name => {
+      const title = document.createElement("div");
+      title.className = "romb-axis-subheading";
+      title.textContent = name;
+      return title;
+    };
+    // The split and pace are independent choices. Keep each full caption
+    // visible and leave the original controls bound to their commands.
+    const partNames = {sides:"Лево и право", triangles:"Верх и низ", both:"Обе сразу", alternate:"По очереди"};
+    for (const group of yGroup.querySelectorAll(".romb-vertical-parts")) {
+      const title = group.querySelector("[data-vertical-cut]") ? "Половины" : "Ход половин";
+      const rows = Array.from(group.querySelectorAll("button"), button =>
+        pair(null, button, partNames[button.dataset.verticalCut || button.dataset.verticalPace]));
+      group.className = "romb-vertical-parts";
+      group.replaceChildren(subheading(title), ...rows);
+      widthSetting.before(group);
+    }
     const heightSetting = heightFactor.closest(".romb-setting");
     heightSetting.classList.add("romb-axis-height");
     widthSetting.after(heightSetting);
     const wrap = edgeButtons.wrap;
     heightSetting.after(pair(wrap, verticalWrapButton, wrap.querySelector(".gz-nm").textContent));
-    // Vertical-only controls (including the manual tips) keep their own rows.
+    // The two starting tips are not a third way of splitting the rhombus.
     for (const item of [...yGroup.children]) {
+      if (item === tipControls) widthSetting.before(subheading("Вершины"));
       if (!item.matches(".romb-group-title,.romb-setting")) widthSetting.before(item);
     }
     yGroup.remove();
@@ -22416,7 +22434,7 @@
     }
 
     // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
-    place(board, byId("romb-find-panel"), waveLabels, phaseTabGrid, waveTabDock, editHistory?.bar, byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-level-groups"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
+    place(board, byId("romb-find-panel"), waveLabels, phaseTabGrid, waveTabDock, editHistory?.bar, byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-parity-launcher"), byId("romb-level-groups"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
@@ -25788,7 +25806,7 @@
   }
 
   // This is the name of a collapsed control, independent of detailed hints.
-  const triangleSelector = ".romb-top-tab,.zgh-head[data-grid-edge]:not([data-romb-hit])";
+  const triangleSelector = ".romb-top-tab,#romb-parity-launcher,.zgh-head[data-grid-edge]:not([data-romb-hit])";
   function mountTriangleTitles() {
     const names = {manual:"Ручной", wave:"Аниматрица", phase:"Фазы", builder:"Конструктор",
       levels:"Палитра", share:"Ссылка", stack:"Сравнение", search:"Поиск",

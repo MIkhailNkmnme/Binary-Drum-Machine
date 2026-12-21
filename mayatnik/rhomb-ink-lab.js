@@ -187,7 +187,8 @@
     }
     for (const k of ['a','b','c']) if (/^#[0-9a-f]{6}$/i.test(saved?.[k])) o[k]=saved[k];
     Object.assign(o,colorSettings(saved));
-    o.parityStrip=saved?.parityStrip===true;
+    // The separate strip window belongs to the current page, never to a preset.
+    o.parityStrip=false;
     o.red=fromHex(o.a); o.green=fromHex(o.b); o.blue=fromHex(o.c);
     return o;
   }
@@ -341,9 +342,10 @@
     }
     function updateTable(sources,kind,number,revision) {
       const open=tableOpen(), tracking=following(0) || following(1);
-      if (o.mode!=='levels' || (!tracking && !open && !(strip && o.parityStrip) && !usesGrayGroups() && !needsDepths())) return;
+      const showStrip=strip?.isOpen();
+      if (o.mode!=='levels' || (!tracking && !open && !showStrip && !usesGrayGroups() && !needsDepths())) return;
       if (current && current.kind===kind && current.number===number && current.revision===revision) {
-        if (strip && o.parityStrip && !current.sources.length) {
+        if (showStrip && !current.sources.length) {
           current.sources=sources.filter(f=>f?.ink && f.val && f.W>0 && f.H>0);
           refreshDepths();
         }
@@ -351,7 +353,7 @@
       }
       exportJob?.abort();
       if (current && (current.kind!==kind || current.number===number)) recent.clear();
-      const fields=strip && o.parityStrip ? sources.filter(f=>f?.ink && f.val && f.W>0 && f.H>0) : [];
+      const fields=showStrip ? sources.filter(f=>f?.ink && f.val && f.W>0 && f.H>0) : [];
       current={kind,number,revision,sources:fields,bins:countLevels(sources,!!refreshDepths || tracking)};
       preparePalettes();
       if (open) paintTable();
@@ -715,10 +717,17 @@
         body.hidden=o.mode==='off' || enabled;
         levels.setAttribute('aria-pressed',String(enabled));
         if (levelGroups) {
+          stripButton.hidden=!enabled;
           levelGroups.hidden=!enabled;
-          if (enabled) syncPalettes();
+          if (enabled) {
+            syncPalettes();
+            positionGroups();
+          }
         }
-        if (!enabled) clearHistory();
+        if (!enabled) {
+          strip?.close();
+          clearHistory();
+        }
         if (!enabled && isOpen()) closeTable();
         preview();
       }
@@ -960,15 +969,24 @@
         #romb-level-table .level-on{accent-color:#52e7c9}
         #romb-level-table .level-wait{color:#97dcd9}
         #romb-level-table .level-wait:empty{display:none}
+        #rhomb-pendulum #romb-parity-launcher{
+          position:fixed;z-index:65;width:31px;height:31px;box-sizing:border-box;margin:0;padding:0;border:0;
+          display:grid;place-items:center;pointer-events:auto;touch-action:manipulation;cursor:pointer;
+          clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);--tab-edge:#85e4e7;
+          background:linear-gradient(90deg,#ffcf7d 50%,#76cfef 50%);color:#dffaff;
+          font:400 16px/15px "Zerk Serp Mini","Zerk Teletype",monospace}
+        #rhomb-pendulum #romb-parity-launcher::before{
+          content:"";position:absolute;inset:2px;clip-path:inherit;background:#132532;z-index:-1}
+        #rhomb-pendulum #romb-parity-launcher:is(:hover,:focus-visible)::before{inset:4px}
+        #rhomb-pendulum #romb-parity-launcher[aria-pressed=true]{color:#0b1721}
+        #rhomb-pendulum #romb-parity-launcher[aria-pressed=true]::before{background:var(--tab-edge)}
+        #rhomb-pendulum #romb-parity-launcher[hidden],
+        #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-parity-launcher{display:none}
         #romb-level-groups{position:fixed;z-index:64;display:grid;grid-template-columns:repeat(2,124px);
           --summary-height:24px;--bar-height:calc(3 * var(--summary-height) + 4px);align-items:start;gap:2px;pointer-events:none;
           font:12px/1.25 "Zerk Teletype",monospace;color:#d6efff;max-width:100vw}
         #romb-level-groups[hidden],#romb-level-groups [hidden],
         .romb-zen:not(.romb-zen-controls) #romb-level-groups{display:none!important}
-        #romb-level-groups .level-branch{display:flex;flex-direction:column;align-items:center;width:124px;
-          pointer-events:auto;--edge:var(--c);user-select:none}
-        #romb-level-groups .level-branch[data-bit="0"]{--c:#76cfef}
-        #romb-level-groups .level-branch[data-bit="1"]{--c:#ffcf7d}
         #romb-level-groups .level-summary{grid-column:1/-1;grid-row:1;display:grid;grid-template-columns:repeat(2,124px);
           gap:2px;place-items:center;pointer-events:auto;background:#0e1116;--edge:#8be6cc}
         #romb-level-groups .level-summary[data-mask="some"]{--edge:#ffcf7d}
@@ -989,9 +1007,9 @@
         #romb-level-groups input[type=number]::-webkit-inner-spin-button{appearance:none}
         #romb-level-groups input[type=number]::placeholder{color:#9ebdc9}
         #romb-level-groups input:focus-visible{outline:1px solid #8be6cc;outline-offset:-1px}
-        #romb-level-groups[data-list="inline"]{max-height:calc(100dvh - 60px);overflow-y:auto;scrollbar-width:thin;pointer-events:auto}
-        #romb-level-groups[data-list="inline"] #romb-level-list{grid-row:3}
-        #romb-level-groups[data-list="inline"][data-edge="bottom"] .level-summary{grid-row:3}
+        #romb-level-groups[data-list="inline"]{max-height:var(--level-space,calc(100dvh - 60px));overflow-y:auto;scrollbar-width:thin;pointer-events:auto}
+        #romb-level-groups[data-list="inline"] #romb-level-list{grid-row:2}
+        #romb-level-groups[data-list="inline"][data-edge="bottom"] .level-summary{grid-row:2}
         #romb-level-groups[data-list="inline"][data-edge="bottom"] #romb-level-list{grid-row:1}
         #romb-level-list{position:absolute;width:250px;display:flex;flex-direction:column;box-sizing:border-box;
           height:min(440px,calc(100dvh - 8px));background:#0e151e;border:1px solid #416675;
@@ -1025,48 +1043,8 @@
         #romb-level-list input[type=color]::-webkit-color-swatch-wrapper{padding:3px 1px}
         #romb-level-list input:disabled{cursor:default;opacity:.65}
         #romb-level-list input[type=checkbox]{vertical-align:middle;cursor:pointer;width:16px;height:16px;margin:0;accent-color:#8be6cc}
-        #romb-level-groups[data-edge="bottom"]{align-items:end}
-        #romb-level-groups[data-edge="bottom"] .level-summary{grid-row:2}
-        #romb-level-groups[data-edge="bottom"] .level-branch{flex-direction:column-reverse}
-        #romb-level-groups .level-branch-title{box-sizing:border-box;width:100%;text-align:center;
-          height:var(--summary-height);color:var(--edge);background:#132532;font:inherit;line-height:var(--summary-height);
-          border-block:1px solid var(--edge);clip-path:polygon(0 50%,7px 0,calc(100% - 7px) 0,100% 50%,calc(100% - 7px) 100%,7px 100%)}
-        #romb-level-groups section{--row:24px;--stride:20px;--gap:2px;
-          box-sizing:border-box;padding:2px;margin:0;display:grid;grid-template-columns:120px;
-          grid-template-rows:[palette] var(--row) [solo] var(--row) [options] auto;
-          gap:var(--gap);max-height:calc(100dvh - 120px - var(--bar-height));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
-          background:#0e1116;border-bottom:1px solid var(--c)}
-        #romb-level-groups section::-webkit-scrollbar{display:none}
-        #romb-level-groups section button{height:var(--row);line-height:var(--row);font-size:11px;touch-action:manipulation}
-        #romb-level-groups section button:active{--line:3px;background:var(--edge)}
-        #romb-level-groups :is(.level-zero-picker,.level-brightness){display:flex;flex-wrap:wrap;align-items:center;
-          justify-content:space-evenly;min-height:24px;font-size:11px;color:var(--c)}
-        #romb-level-groups .level-zero-color{background:transparent;cursor:pointer;width:52px;height:24px;border:0;padding:0}
-        #romb-level-groups .level-brightness input{order:1;width:106px;height:24px;accent-color:var(--c);margin:0}
-        #romb-level-groups .level-only{grid-row:solo}
-        #romb-level-groups .level-branch-palette{grid-row:palette;box-sizing:border-box;width:100%;min-width:0;height:var(--row);
-          margin:0;padding:0 3px;border:1px solid var(--edge);background:#132532;color:var(--edge);cursor:pointer;font:inherit}
-        #romb-level-groups .level-branch-palette:focus-visible{outline:1px solid white;outline-offset:-2px}
-        #romb-level-groups .level-brightness{order:1;align-content:center}
-        #romb-level-groups .level-parity:not([hidden]){grid-row:options;display:grid;justify-items:center;
-          grid-template-rows:repeat(4,var(--row)) auto;gap:var(--gap);
-          font-size:11px;border-block:1px solid var(--edge);padding:2px 0}
-        #romb-level-groups .level-parity div button{width:28px;font-size:16px}
-        #romb-level-groups .level-parity .level-follow button{width:70px;font-size:11px;--tip:8px}
-        #romb-level-groups .level-follow label{width:48px;display:flex;align-items:center;justify-content:space-between;font-size:14px}
-        #romb-level-groups .level-follow input{box-sizing:border-box;width:38px;height:var(--row);padding:0;
-          color:var(--edge);font:11px "Zerk Teletype",monospace;text-align:center;border:1px solid #476477;
-          background:#0b1722;appearance:textfield;user-select:text}
-        #romb-level-groups .level-follow input::-webkit-inner-spin-button,
-        #romb-level-groups .level-follow input::-webkit-outer-spin-button{appearance:none;margin:0}
-        #romb-level-groups .level-parity output{width:100%;text-align:center;font-size:11px;line-height:var(--row);white-space:nowrap}
-        #romb-level-groups .level-parity .level-depth-list{display:grid;width:100%;grid-template-columns:repeat(4,1fr);gap:var(--gap)}
-        #romb-level-groups .level-depth-list button{--tip:6px;min-width:0;width:100%;padding:0}
-        #romb-level-groups .level-depth-list button[aria-pressed=true]{color:var(--edge)}
-        #romb-level-groups .level-parity span{line-height:var(--stride);white-space:nowrap}
         @media (pointer:coarse) {
           #romb-level-groups{--summary-height:32px}
-          #romb-level-groups section{--row:32px}
         }
       `;
       const levelGroups=levelsOnly ? null : table.querySelector('.level-groups');
@@ -1248,13 +1226,15 @@
         levelInks.clear();
         saveColors();
       };
+      const zeroButtons=[];
       function zeroButton(key,label,title) {
         const b=paletteButton(zeros,label,title,()=>selectPalette(0,key));
         b.dataset.zeroPalette=key;
+        zeroButtons.push(b);
         return b;
       }
-      zeroButton('solid','Один','Применить выбранный цвет ко всем нулям');
-      zeroButton('linked','0 от 1','Цвет единицы своего уровня с уменьшенной яркостью');
+      const solid=zeroButton('solid',levelGroups?'Один цвет':'Один','Применить выбранный цвет ко всем нулям');
+      const linked=zeroButton('linked','0 от 1','Цвет единицы своего уровня с уменьшенной яркостью');
       const strips={};
       for (const [key,[name,...colors]] of Object.entries(palettes)) {
         const button=paletteButton(presets,name,'Палитра для уровней с галочкой «Авто»',()=>selectPalette(1,key));
@@ -1286,7 +1266,7 @@
         const depths=[syncZeroParity(),syncOneParity()];
         if (strip) {
           let maxDepth=Math.max(...limits);
-          if (current && o.parityStrip) for (const n of current.bins.keys()) maxDepth=Math.max(maxDepth,32-Math.clz32(n));
+          if (current && strip.isOpen()) for (const n of current.bins.keys()) maxDepth=Math.max(maxDepth,32-Math.clz32(n));
           strip.sync(current,maxDepth);
         }
         return depths;
@@ -1296,21 +1276,12 @@
         o.parityOnly=part && old?.depth===part.depth && old.side===part.side ? null : part;
         saveColors();
       }
-      function setStrip(open) {
-        o.parityStrip=open;
-        if (!open) {
-          if (current) current.sources=[];
-          strip?.clear();
-        }
-        saveColors();
-        if (open) requestAnimationFrame(()=>{if (o.parityStrip) strip?.reveal();});
-      }
       function bindParity(panel,bit,paletteKey,enabledKey,depthKey) {
         panel.dataset.bit=bit;
         const name=bit ? 'единиц' : 'нулей';
         const [toggle,minus,plus,follow]=panel.querySelectorAll('button');
         const offset=panel.querySelector('.level-follow input');
-        const nestedLabel=window.HubButtonText?.plain ? 'Вложенная чётность' : 'Влож. чёт.';
+        const nestedLabel=levelGroups || window.HubButtonText?.plain ? 'Вложенная чётность' : 'Влож. чёт.';
         toggle.textContent=levelGroups ? nestedLabel : bit+' '+nestedLabel;
         panel.setAttribute('aria-label','Вложенная чётность '+name);
         for (const button of [toggle,minus,plus])
@@ -1439,7 +1410,7 @@
           limit=limits[bit];
           depth=Math.min(selectedDepth(bit),limit);
           const selected=o.parityOnly?.side===bit;
-          const parity=window.HubButtonText?.plain ? (bit?'Нечётные':'Чётные') : (bit?'Нечёт.':'Чёт.');
+          const parity=levelGroups || window.HubButtonText?.plain ? (bit?'Нечётные':'Чётные') : (bit?'Нечёт.':'Чёт.');
           const soloLabel=selected ? 'Все части' : parity+' · '+depth;
           if (soloText.data!==soloLabel) soloText.data=soloLabel;
           solo.title=selected ? 'Снять фильтр разряда '+o.parityOnly.depth :
@@ -1736,12 +1707,34 @@
       range.insertBefore(savePalette,status);
       if (levelGroups) {
         const board=document.getElementById('romb-board');
+        // These are the original controls, shared with the field and its palettes.
+        const settings=el('div',{className:'parity-settings'});
+        for (const bit of [1,0]) {
+          const section=bit ? presets : zeros;
+          const title=section.querySelector('b');
+          title.className='level-branch-title';
+          title.textContent=bit ? '1 · Нечётные' : '0 · Чётные';
+          section.id='romb-level-branch-'+bit;
+          const branch=el('div',{className:'level-branch'});
+          branch.dataset.bit=bit;
+          branch.append(title,section);
+          settings.append(branch);
+        }
+        const pickerLabel=el('label',{className:'level-zero-picker',textContent:'Цвет 0'});
+        pickerLabel.append(picker);
+        const zeroTools=el('div',{className:'parity-zero'});
+        zeroTools.append(pickerLabel,solid,linked,brightness);
+        settings.append(zeroTools);
         strip=window.RhombParityStrip.mount({
-          board,groups:levelGroups,options:()=>o,setOpen:setStrip,bitAt,
+          board,settings,options:()=>o,bitAt,
+          onOpenChange(open) {
+            stripButton.setAttribute('aria-pressed',String(open));
+            if (open) change(true);
+            else if (current) current.sources=[];
+          },
           select(part) {
             o.parityOnly=part && {...part,fixed:true};
-            if (o.parityStrip) setStrip(false);
-            else saveColors();
+            saveColors();
           },
           colour(n,bit) {
             const one=colorAt(n);
@@ -1767,11 +1760,12 @@
           renderPresets();
           presetDialog.showModal();
         });
-        stripButton=paletteButton(actions,'Лента','Открыть или закрыть ленту чётных и нечётных по всем разрядам',()=>{
-          if (o.parityStrip) strip.close();
-          else setStrip(true);
-        });
-        stripButton.setAttribute('aria-controls','romb-parity-strip');
+        stripButton=el('button',{id:'romb-parity-launcher',type:'button',hidden:true,onclick:strip.open});
+        stripButton.innerHTML='<span aria-hidden="true">Л</span>';
+        stripButton.dataset.rombHoverTitle='Лента';
+        stripButton.dataset.userLabel='';
+        stripButton.setAttribute('aria-label','Лента разрядов в отдельном окне');
+        stripButton.setAttribute('aria-pressed','false');
         window.addEventListener('storage',e=>{if (e.key===presetKey) renderPresets();});
       }
       renderPresets();
@@ -1808,14 +1802,13 @@
         for (const sync of bitVisibility) sync();
         for (const b of (levelGroups || presets).querySelectorAll('[data-palette]'))
           b.setAttribute('aria-pressed',String(!hidesBit(1) && b.dataset.palette===o.levelPalette));
-        for (const b of (levelGroups || zeros).querySelectorAll('[data-zero-palette]'))
+        for (const b of zeroButtons)
           b.setAttribute('aria-pressed',String(!hidesBit(0) && b.dataset.zeroPalette===o.zeroPalette));
         if (picker.value!==o.zeroColor) picker.value=o.zeroColor;
         brightness.hidden=o.zeroPalette!=='linked';
         slider.value=o.zeroBrightness;
         brightness.querySelector('span').textContent=o.zeroBrightness+'%';
         for (const sync of gradientSync) sync();
-        if (stripButton) stripButton.setAttribute('aria-pressed',String(o.parityStrip));
         return syncDepths();
       }
       function renderTable() {
@@ -2021,41 +2014,32 @@
       }
       table.querySelector('.level-close').onclick=closeTable;
       document.addEventListener('click',e=>{
-        if (table.open && !table.contains(e.target) && !levelGroups?.contains(e.target) &&
+        if (table.open && !table.contains(e.target) && !levelGroups?.contains(e.target) && !stripButton?.contains(e.target) &&
             !tableButton?.contains(e.target) && !levels.contains(e.target)) table.close();
       },true);
       window.addEventListener('pagehide',closeTable);
       if (levelGroups) {
-        // Move the controls themselves. The popup keeps the shared filters and the counts.
+        // Only the palette summary and level list stay with the field.
         levelGroups.id='romb-level-groups';
         levelGroups.hidden=true;
         levelGroups.setAttribute('role','group');
         levelGroups.setAttribute('aria-label','Палитры уровней нулей и единиц');
-        // Both branches stay open for the lifetime of the levels panel.
-        for (const bit of [1,0]) {
-          const section=bit ? presets : zeros;
-          const title=section.querySelector('b');
-          title.className='level-branch-title';
-          title.textContent=bit ? '1 · нечётные' : '0 · чётные';
-          section.id='romb-level-branch-'+bit;
-          const branch=el('div',{className:'level-branch'});
-          branch.dataset.bit=bit;
-          branch.append(title,section);
-          levelGroups.append(branch);
-        }
-        const pickerLabel=el('label',{className:'level-zero-picker',textContent:'Цвет 0'});
-        pickerLabel.append(picker);
-        zeros.append(pickerLabel);
         positionGroups=()=>{
           if (levelGroups.hidden || !levels.offsetWidth) return;
           const edge=levels.dataset.tabEdge;
-          levelGroups.dataset.edge=edge;
-          const pos=dockTabPanel(levels,levelGroups.offsetWidth,levelGroups.offsetHeight);
+          levelGroups.dataset.edge=stripButton.dataset.tabEdge=edge;
+          // Dock the diamond on the inward tip, then the palette on the diamond.
+          const tip=dockTabPanel(levels,stripButton.offsetWidth,stripButton.offsetHeight);
+          stripButton.style.left=tip.x+'px';
+          stripButton.style.top=tip.y+'px';
+          const free=edge==='bottom' ? tip.y-2 : edge==='top' ? innerHeight-tip.y-stripButton.offsetHeight-2 : innerHeight;
+          levelGroups.style.setProperty('--level-space',Math.max(0,free)+'px');
+          const pos=dockTabPanel(stripButton,levelGroups.offsetWidth,levelGroups.offsetHeight);
           levelGroups.style.left=pos.x+'px';
           levelGroups.style.top=pos.y+'px';
           placeLevelList(pos.x,pos.y);
         };
-        levels.after(levelGroups);
+        levels.after(stripButton,levelGroups);
         window.addEventListener('resize',positionGroups);
         new ResizeObserver(positionGroups).observe(levelGroups);
         document.getElementById('romb-controls').addEventListener('romb-top-tabs-moved',positionGroups);
