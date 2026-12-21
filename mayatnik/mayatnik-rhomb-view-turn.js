@@ -14,7 +14,7 @@
     const nativeRect = canvas.getBoundingClientRect.bind(canvas);
     const events = new WeakMap(), layers = new Map(), pointers = new Set();
     let turns = 0;
-    const layerSelector = "#romb-vertex-overlay,#romb-wave-labels,.romb-corner-copy";
+    const layerSelector = "#romb-vertex-overlay,#romb-wave-labels,#romb-construction-editor,.romb-corner-copy";
     function physicalRect(node = canvas) {
       return node === canvas && turns ? viewport.getBoundingClientRect()
         : node === canvas ? nativeRect() : (layers.get(node)?.native ?? node.getBoundingClientRect.bind(node))();
