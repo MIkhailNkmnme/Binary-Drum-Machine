@@ -192,6 +192,9 @@
       group.append(view.head, body);
       group.classList.add("romb-foldable");
       if (key === "romb-groups-draft-two") {
+        // Keep the original heading before the compact font shortens it.
+        const shortNames = {"axis-search":"Оси", "simple-ink":"ЧБ", "frame-library":"Кадры", "pendulum-route":"Ход"};
+        view.head.dataset.rombHoverTitle = shortNames[id] || heading.textContent.trim().split(/\s+/u)[0];
         // Distinguish the second paint and search groups on a three-letter tab.
         const name = id === "simple-ink" ? "КЧБ" : id === "axis-search" ? "ОСИ" : heading.textContent;
         view.head.querySelector(".zgh-title").dataset.edgeLabel =

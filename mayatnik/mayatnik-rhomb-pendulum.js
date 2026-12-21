@@ -16807,7 +16807,6 @@
     title.className = "romb-group-title";
     title.dataset.icon = "▦";
     title.textContent = "Прореживание";
-    group.dataset.rombHoverTitle = title.textContent;
     // Move complete controls, including their popup, shortcuts and saved state.
     group.append(title, ...viewGroup.querySelectorAll(
       ":scope > :is(.romb-parity, #romb-pack-rows, #romb-trim-controls, #romb-column-picker, .romb-gap-pair, #romb-field-unfold-controls, .romb-board-parity)"
@@ -21838,12 +21837,18 @@
       !outsideDraftZoomHeight(point.y);
   }
 
+  function zoomAroundDraftField() {
+    return draftTwo && mainTab && !scenePlayer && !hubScene && !!draftZoomBounds &&
+      !sideScrollWithoutZoom() && !liveFixedStudy();
+  }
+
   function paintScrollSide(event) {
     const point = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
-    let side = event.pointerType === "touch" ? "" : scrollSideAt(point.x, point.y);
+    const around = !mobileDraft?.matches && zoomAroundDraftField();
+    let side = event.pointerType === "touch" || around ? "" : scrollSideAt(point.x, point.y);
     if (draftTwo) {
       canvas.toggleAttribute("data-wheel-zoom", event.pointerType !== "touch" && !side &&
-        !outsideDraftZoomHeight(point.y) && !mobileDraft?.matches && !sideScrollWithoutZoom() && !liveFixedStudy());
+        (around || (!outsideDraftZoomHeight(point.y) && !mobileDraft?.matches && !sideScrollWithoutZoom() && !liveFixedStudy())));
     }
     if (side !== "center" && liveCornerRhombs()) side = "";
     if (fieldStage.dataset.scrollSide !== side) fieldStage.dataset.scrollSide = side;
@@ -22000,8 +22005,10 @@
       }
       const onDraftField = draftTwo && draftZoomBounds && (event.currentTarget === canvas || action);
       const outsideDraftField = onDraftField && (side || action || outsideDraftZoomHeight(screen.y));
-      if (outsideDraftField || (!ctrlZoom && (action ||
-          (element === canvas && !phaseArea && !sideEditorViewport && (liveFixedStudy() || side))))) {
+      // Anchor to the centre outside the field so zooming cannot pull it off screen.
+      const backgroundZoom = element === canvas && outsideDraftField && zoomAroundDraftField();
+      const scrollOnly = action || (element === canvas && !phaseArea && !sideEditorViewport && (liveFixedStudy() || side));
+      if (!backgroundZoom && (outsideDraftField || (!ctrlZoom && scrollOnly))) {
         wheelDistance = 0;
         if (event.ctrlKey) { event.preventDefault(); window.scrollBy(0, delta); }
         return;
@@ -22014,7 +22021,7 @@
       wheelDistance = 0;
       if (sideEditorViewport) {
         if (zoomBy(factor)) sideEditor.anchorZoom(event.clientX,event.clientY);
-      } else if (phaseArea || overviewZoom || (ctrlZoom && action)) zoomBy(factor);
+      } else if (backgroundZoom || phaseArea || overviewZoom || (ctrlZoom && action)) zoomBy(factor);
       else {
         const source = element === canvas && fieldTurn?.active ? fieldTurn.logicalPoint(screen) : {x:event.clientX,y:event.clientY};
         zoomBy(factor,source.x-rect.left-rect.width/2,source.y-rect.top-rect.height/2,true);
@@ -22774,8 +22781,8 @@
   for (const button of fieldActionButtons) {
     button.addEventListener("pointermove", event => {
       const point = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
-      button.toggleAttribute("data-wheel-zoom", event.pointerType !== "touch" && overDraftDrawing(point) &&
-        !mobileDraft?.matches && !sideScrollWithoutZoom() && !liveFixedStudy());
+      button.toggleAttribute("data-wheel-zoom", event.pointerType !== "touch" && !mobileDraft?.matches &&
+        (zoomAroundDraftField() || (overDraftDrawing(point) && !sideScrollWithoutZoom() && !liveFixedStudy())));
     });
   }
   if (vertexMeasures) {
@@ -25606,12 +25613,11 @@
   }
 
   // This is the name of a collapsed control, independent of detailed hints.
-  const triangleSelector = ".romb-top-tab,.zgh-head[data-grid-edge]:not([data-romb-hit]),#romb-top-play," +
-    ".romb-compact-transport :is(#romb-reset,.romb-diamond-count > button,.romb-wave-row-steps > button)";
+  const triangleSelector = ".romb-top-tab,.zgh-head[data-grid-edge]:not([data-romb-hit])";
   function mountTriangleTitles() {
-    const names = {manual:"Ручной ход", wave:"Аниматрица XOR", phase:"Фазы", builder:"Конструктор",
-      levels:"Палитра", share:"Ссылка на кадр", stack:"Добавить поле", search:"Поиск",
-      presets:"Заготовки и библиотека", find:"Поиск кнопок", relief:"Объём 3D"};
+    const names = {manual:"Ручной", wave:"Аниматрица", phase:"Фазы", builder:"Конструктор",
+      levels:"Палитра", share:"Ссылка", stack:"Сравнение", search:"Поиск",
+      presets:"Заготовки", find:"Кнопки", relief:"3D"};
     const title = document.createElement("div");
     title.id = "romb-triangle-title";
     if (title.showPopover) title.popover = "manual";
@@ -25630,8 +25636,8 @@
       // In comparison and film views the panel itself appears on hover.
       if (group && button.closest("#romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow])," +
           "#romb-board[data-manual-film] .romb-draft-controls") && button.getAttribute("aria-expanded") === "true") return;
-      const label = names[button.dataset.rombTab] || button.closest("[data-romb-hover-title]")?.dataset.rombHoverTitle ||
-        button.getAttribute("aria-label");
+      const label = names[button.dataset.rombTab] || button.dataset.rombHoverTitle ||
+        button.getAttribute("aria-label")?.trim().split(/\s+/u)[0];
       if (!label) return;
       current = button;
       const style = getComputedStyle(button);
@@ -25706,7 +25712,7 @@
     const sideCaptionButton = element =>
       element.closest?.(".romb-side-command-group:not([data-romb-phase-menu]) button.phase-diamond");
     const players = [byId("romb-hub-watermark"), byId("romb-phase-preview-controls"), sideEditorPanel,
-      ...root.querySelectorAll("#romb-top-play,.romb-compact-transport :is(#romb-reset,.romb-diamond-count > button,.romb-wave-row-steps > button)"),
+      byId("romb-global-history") ?? byId("romb-top-play"), fieldActions,
       ...topTabs.map(tab => tab.button)].filter(Boolean);
     function clearPlayerTitle(element) {
       if (!element.hasAttribute("title") || sideCaptionButton(element)) return;
@@ -25726,7 +25732,7 @@
     });
     for (const player of players) {
       player.dataset.noTooltips = "";
-      if (player.matches(triangleSelector)) clearPlayerTitle(player);
+      if (player.matches(triangleSelector) || player.id === "romb-top-play") clearPlayerTitle(player);
       player.querySelectorAll("[title]").forEach(clearPlayerTitle);
       playerTitles.observe(player, {subtree:true, childList:true, attributes:true, attributeFilter:["title"]});
     }
