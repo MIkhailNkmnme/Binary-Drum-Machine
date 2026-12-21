@@ -53,7 +53,7 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=858"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=881"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=890"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=851"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
@@ -110,10 +110,10 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-serp-squares.js?v=839"></script>
-  <script defer src="rhomb-four-triangles.js?v=889"></script>
+  <script defer src="rhomb-four-triangles.js?v=890"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=889"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=890"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1037,7 +1037,20 @@
     .romb-size-fraction { display: grid; gap: 2px; width: var(--gz-w); }
     .romb-size-fraction[hidden], .romb-size-fraction [role="status"]:empty { display: none; }
     #romb-four-moves:not([hidden]) { display:grid; gap:1px; }
-    #romb-four-moves .romb-size-row { --romb-row-columns:15px repeat(4,minmax(0,1fr)); align-items:center; text-align:center; }
+    #romb-four-moves .romb-size-row { --romb-row-columns:12px 34px 17px repeat(4,minmax(0,1fr)); align-items:center; text-align:center; }
+    #romb-four-moves [data-all-tips] { --romb-row-columns:32px 35px 1fr 1fr; --tip-color:var(--c); }
+    #romb-four-moves input {
+      box-sizing:border-box; width:100%; min-width:0; height:var(--serp-height,15px); padding:0; margin:0;
+      font:11px/1 monospace; text-align:center; border:1px solid #415566; background:#081922; color:var(--tip-color);
+    }
+    #romb-four-moves input:focus { outline:1px solid var(--tip-color); outline-offset:-1px; }
+    #rhomb-pendulum #romb-four-moves button.gz-half { padding:0; min-width:0; justify-content:center; }
+    #romb-four-moves [data-symbol]::after,#romb-construction-editor [data-shape]::after {
+      content:attr(data-symbol); display:block; position:relative; text-align:center; font:700 13px/1 "Segoe UI Symbol",sans-serif;
+    }
+    #romb-four-moves [data-figure] button.gz-half {clip-path:polygon(0 50%,3px 0,calc(100% - 3px) 0,100% 50%,calc(100% - 3px) 100%,3px 100%)}
+    #rhomb-pendulum #romb-four-moves [data-figure] button.gz-half::before {clip-path:inherit}
+    #romb-construction-reset[hidden],#romb-construction-source[hidden] {display:none!important}
     #romb-four-moves .gz-half[aria-pressed=true] { background:var(--tip-color); color:var(--tip-color); }
     #romb-four-moves .gz-half[aria-pressed=true]::before { background:#142c36; }
     #romb-four-order[aria-invalid=true] { color:#ffad8c; }
@@ -1062,12 +1075,25 @@
     #romb-construction-editor button[data-end]::before {display:none}
     #romb-construction-editor button[data-end][hidden] {display:none!important}
     #romb-construction-editor button[data-end]:focus-visible {outline:1px solid #a1ecff}
+    #romb-construction-editor button[data-center] {
+      width:22px; height:22px; clip-path:none; border-radius:50%; z-index:1;
+      background:none; cursor:move;
+    }
+    #romb-construction-editor button[data-center]::before {
+      inset:5px; border:1px solid white; border-radius:50%; background:none;
+      box-shadow:0 0 0 1px #081922, inset 0 0 0 1px #081922;
+    }
+    #romb-construction-editor button[data-center]:is(:hover,:focus-visible,:active)::before {
+      inset:2px; background:none; border-color:#ffcf7f;
+    }
     #romb-construction-editor button:active {cursor:grabbing}
     #romb-construction-editor .tip-edit {
-      position:absolute; display:flex; align-items:center; gap:8px; padding:3px 9px; color:#d7ebf0;
+      position:absolute; display:grid; grid-template-columns:auto auto; align-items:center; gap:3px 8px; padding:3px 7px; color:#d7ebf0;
       background:#0b202a; border-block:1px solid #496675; pointer-events:auto;
     }
     #romb-construction-editor label {display:flex;align-items:center;gap:5px}
+    #romb-construction-editor button[data-shape] {position:relative; transform:none; width:100%; height:20px; cursor:pointer}
+    #romb-construction-editor [data-number] {min-width:30px}
     #romb-construction-editor input {
       width:5ch; height:20px; box-sizing:content-box; padding:0 3px; margin:0; background:#081922;
       border:1px solid #496675; text-align:center; color:#98e4fb; font:inherit; user-select:text;
@@ -3922,7 +3948,7 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=888">
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=890">
   <script defer src="../_js/serp-button-text.js?v=873"></script>
 </head>
 <body>
@@ -3943,7 +3969,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=889">Инструкция</a>
+      <a href="romb-instruction.html?v=890">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -5213,9 +5239,14 @@
         <button type="button" class="gz-hx" id="romb-four-tips" data-romb-vertex-route="fourTips" hidden aria-pressed="false"
           aria-label="Четыре треугольника от центра квадрата"><span class="gz-nm">4 треугольника</span></button>
         <button type="button" class="gz-hx" id="romb-construction-bounds" hidden aria-pressed="false"
-          aria-label="Сборка построений" title="Настроить свою сборку на поле. Повторное нажатие возвращает предыдущий режим."><span class="gz-nm">Сборка построений</span></button>
+          data-romb-header-action="1" data-header-label="СБР" aria-label="Сборка построений"
+          title="Сборка построений. Нажмите ещё раз, чтобы вернуться в предыдущий режим."><span class="gz-nm">Сборка построений</span></button>
         <button type="button" class="gz-hx" id="romb-construction-view" hidden aria-pressed="false"
-          aria-label="Границы и стрелки" title="Показать границы и стрелки или заполнение этого же кадра"><span class="gz-nm">Границы</span></button>
+          aria-label="Границы и стрелки" title="Переключать чертёж с фигурами Серпинского и накопленное поле этого же кадра"><span class="gz-nm">Границы</span></button>
+        <button type="button" class="gz-hx" id="romb-construction-source" hidden aria-pressed="false"
+          aria-label="Захватить биты из сетки Серпинского" title="Из сетки. Захватить биты фона внутри каждой фигуры при масштабе 1/1. Для повторного захвата передвиньте белую точку. Повторное нажатие вернёт встроенные узоры."><span class="gz-nm">Из сетки</span></button>
+        <button type="button" class="gz-hx" id="romb-construction-reset" hidden
+          aria-label="Сбросить сборку на начальные значения" title="Исходные размеры, четыре треугольника в центре, вверх по очереди 1234"><span class="gz-nm">Сброс</span></button>
         <button type="button" class="gz-hx" data-four-path="vertical" hidden title="Четыре треугольника по вертикали вверх и обратно"><span class="gz-nm">1 · Маятник</span></button>
         <button type="button" class="gz-hx" data-four-pace="together" aria-pressed="false" hidden><span class="gz-nm">Одновременно</span></button>
         <button type="button" class="gz-hx" data-four-pace="turns" aria-pressed="true" hidden><span class="gz-nm">По очереди</span></button>
@@ -5229,7 +5260,7 @@
           <summary class="gz-hx"><span class="gz-nm">Длина хода</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
           <div class="romb-route-options" role="group" aria-label="Длина хода от N"></div>
         </details>
-        <div id="romb-four-moves" role="group" aria-label="Направление каждого треугольника" hidden></div>
+        <div id="romb-four-moves" role="group" aria-label="Высота, форма и направления четырёх фигур" hidden></div>
         <button type="button" class="gz-hx" data-four-path="in" hidden><span class="gz-nm">к центру</span></button>
         <button type="button" class="gz-hx" data-four-path="out" hidden><span class="gz-nm">от центра</span></button>
         <button type="button" class="gz-hx" data-four-path="sides" hidden><span class="gz-nm">по сторонам</span></button>
@@ -5615,9 +5646,12 @@
       <div id="romb-field-stage">
         <canvas id="romb-field" tabindex="0" role="img" aria-label="Битовое поле ромбового Маятника" aria-describedby="romb-frame romb-zoom-help"></canvas>
         <div id="romb-construction-editor" role="group" aria-label="Правка сборки на поле" hidden>
+          <button type="button" data-center aria-label="Переместить центр сборки" title="Перетащите центр. Стрелки сдвигают его на один бит, Shift со стрелкой на восемь. Alt отключает привязку."></button>
           <div class="tip-edit">
-            <label title="Высота каждого треугольника в клетках">N<input data-rows inputmode="numeric" aria-label="Высота треугольников N" autocomplete="off"></label>
+            <label title="Установить общую высоту всех фигур в клетках">N все<input data-rows inputmode="numeric" aria-label="Общая высота фигур N" autocomplete="off"></label>
             <label title="Общая длина хода от вершины в клетках">Ход<input data-travel inputmode="numeric" aria-label="Длина хода в клетках" autocomplete="off"></label>
+            <label title="Изменить высоту только выбранной фигуры"><span data-number>№ 1</span><input data-individual inputmode="numeric" aria-label="Высота выбранной фигуры" autocomplete="off"></label>
+            <button type="button" data-shape data-symbol="△" aria-label="Изменить форму выбранной фигуры"></button>
           </div>
         </div>
         <canvas id="romb-vertex-overlay" aria-hidden="true" hidden></canvas>

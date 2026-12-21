@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.881. */
+  /* Group layout v0.890. */
 
   const layoutVersion = 3;
   // Черновик 2. Столбец, строка заголовка, раскрытие. Отрицательные
@@ -192,6 +192,21 @@
       group.append(view.head, body);
       group.classList.add("romb-foldable");
       if (key === "romb-groups-draft-two") {
+        // Reserve the whole triangular header before the first measurement.
+        // Its footprint stays constant when a group leaves the viewport edge.
+        view.head.dataset.gridEdge = "top";
+        view.head.setAttribute("data-edge-tall", "");
+        const action = content.querySelector(":scope > [data-romb-header-action]");
+        if (action) {
+          // A sibling has its own keyboard focus and never initiates a header drag.
+          action.classList.remove("gz-hx");
+          action.setAttribute("aria-controls", body.id);
+          view.head.after(action);
+          action.addEventListener("click", () => {
+            if (action.getAttribute("aria-pressed") !== "true") return;
+            if (shut.delete(id)) update();
+          });
+        }
         // Keep the original heading before the compact font shortens it.
         const shortNames = {"axis-search":"Оси", "simple-ink":"ЧБ", "frame-library":"Кадры", "pendulum-route":"Ход"};
         view.head.dataset.rombHoverTitle = shortNames[id] || heading.textContent.trim().split(/\s+/u)[0];
@@ -354,11 +369,7 @@
       }
       for (const group of grid.children) {
         if (!byGroup.has(group) || group.hidden) continue;
-        // Measure the one-row footprint first. Reserve the second row
-        // from the anchor on every pass, never from the previous result.
-        const head = byGroup.get(group).view.head;
-        const extra = rowPitch === 16 && head.hasAttribute("data-edge-tall") && !head.hasAttribute("data-romb-hit") ? rowPitch : 0;
-        const height = Math.ceil(group.getBoundingClientRect().height) - extra;
+        const height = Math.ceil(group.getBoundingClientRect().height);
         if (!height) continue;
         const manual = !!desktop && group.classList.contains("romb-draft-positioned");
         const home = useHome && !manual && homes.get(group.dataset.rombGroup);
@@ -394,7 +405,6 @@
       columnsToPlace.sort((a,b)=>priority(b)-priority(a));
       // Only explicitly docked groups share a stack. Closing a neighbour
       // never changes another group's column.
-      const edgeGrid = autoEdges && axis && rowPitch && !grid.closest(".romb-hub-four,.romb-hub-scene");
       for (const {group, height, manual, home, stack, hover} of columnsToPlace) {
         let column = 0, top;
         if (manual || home || hover) {
@@ -425,35 +435,17 @@
             if (candidate < top) { column = next; top = candidate; }
           }
         }
-        // A closed bottom header may still have the downward opening
-        // direction. Its triangle needs a second row ABOVE the anchor too.
         const upwards = group.hasAttribute("data-romb-draft-open-up");
-        const anchorTop = upwards ? top + height - rowPitch : top;
-        let edge = !edgeGrid ? "" : anchorTop === 0 ? "top"
-          : anchorTop + rowPitch === gridHeight ? "bottom" : "";
-        let extra = 0;
-        if (edge && rowPitch === 16 && !byGroup.get(group).view.head.hasAttribute("data-romb-hit")) {
-          const target = edge === "bottom" ? top - rowPitch : top;
-          const available = freeTop(column, Math.max(0, target), height + rowPitch);
-          // Reserve space before packing the next group. On a crowded edge,
-          // keep a normal interior header instead of squashing the triangle.
-          top = available;
-          if (available === target) extra = rowPitch;
-          else edge = "";
-        }
-        slots[column].push({top, end:top + height + extra + gap});
+        slots[column].push({top, end:top + height + gap});
         slots[column].sort((a, b) => a.top - b.top);
         for (const item of stack) {
-          if (item.group !== group) {
-            item.group.removeAttribute("data-romb-draft-open-up");
-            edge = "";
-            extra = 0;
+          if (item.group !== group) item.group.removeAttribute("data-romb-draft-open-up");
+          const h = item.height;
+          if (autoEdges) {
+            const head = byGroup.get(item.group).view.head;
+            const edge = upwards && item.group === group ? "bottom" : "top";
+            if (head.dataset.gridEdge !== edge) head.dataset.gridEdge = edge;
           }
-          const head = byGroup.get(item.group).view.head;
-          const h = item.height + extra;
-          if (edge && head.dataset.gridEdge !== edge) head.dataset.gridEdge = edge;
-          else if (!edge) delete head.dataset.gridEdge;
-          head.toggleAttribute("data-edge-tall", !!extra || (!!edge && rowPitch === 32));
           item.group.style.gridColumn = String(column + 1);
           // CSS grid lines use integer indices. Keep the fractional part of the
           // anchor separately so even a half-pixel centre survives placement.
@@ -464,7 +456,7 @@
             item.group.style.setProperty("--romb-grid-dy", (top-line)+"px");
           }
           if (floating) hoverAnchors.set(item.group, {column,
-            top:upwards || edge === "bottom" ? top + h - rowPitch : top});
+            top:upwards ? top + h - rowPitch : top});
           else hoverAnchors.delete(item.group);
           top+=h;
         }

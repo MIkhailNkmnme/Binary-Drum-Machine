@@ -9,6 +9,29 @@
   const validOrder = value => typeof value==="string" && /^[1-4]{4}$/.test(value) && new Set(value).size===4;
   const work = new WeakMap();
 
+  // N is the full axial height, including both tips of a rhombus.
+  // An odd rhombus has one shared middle row, an even one a mirrored pair.
+  function heights(value,limit) {
+    return normals.map((_,i)=>Number.isSafeInteger(value?.[i]) && value[i]>=8 && value[i]<=limit ? value[i] : null);
+  }
+  function forms(value) {
+    return typeof value==="string" && /^[TD]{4}$/.test(value) ? value : "TTTT";
+  }
+  function figures(rows,options) {
+    const custom=options?.vertexRoute==="construction";
+    return normals.map(([dx,dy],i)=>{
+      const height=custom && options.fourHeights?.[i] || rows;
+      const diamond=custom && options.fourForms?.[i]==="D";
+      const lower=diamond ? (height-height%2)/2 : 0;
+      const radius=height-lower-1;
+      return {height,diamond,radius,lower,dx,dy};
+    });
+  }
+  function extent(rows,options) {
+    if (options?.vertexRoute!=="construction" || !options.fourHeights) return rows;
+    return Math.max(...options.fourHeights.map(height=>height || rows));
+  }
+
   function dimensions(rows, travel = 0, moves) {
     // Reserve both margins of each used axis to keep the apex in the
     // middle cell. The initial square has exactly 2N-1 cells per side.
@@ -24,12 +47,13 @@
     return r - Math.abs(t % (2*r) - r);
   }
 
-  function distance(rows,{W,H}) {
-    return (Math.max(W,H)-(2*rows-1))/2;
+  function distance(rows,{W,H},options) {
+    return (Math.max(W,H)-(2*extent(rows,options)-1))/2;
   }
 
-  function period(rows, {fourPath, fourPace}, field) {
-    if (fourPath === "vertical") return distance(rows,field) * (fourPace==="together" ? 2 : 8);
+  function period(rows, options, field) {
+    const {fourPath,fourPace}=options;
+    if (fourPath === "vertical") return distance(rows,field,options) * (fourPace==="together" ? 2 : 8);
     return (rows-1) * (fourPath === "sides" ? 4 : 2) * (fourPace === "turns" ? 4 : 1);
   }
 
@@ -50,7 +74,7 @@
   // centre still belongs to the moving triangle, never to its neighbour.
   function positions(r, n, options, field) {
     if (options.fourPath === "vertical") {
-      const travel = distance(r+1,field);
+      const travel = distance(r+1,field,options);
       const moves = directions(options.fourDirections);
       const order = validOrder(options.fourOrder) ? options.fourOrder : "1234";
       const active = !n || options.fourPace==="together" ? -1 : Number(order[Math.floor((n-1)/(2*travel))%4])-1;
@@ -71,67 +95,206 @@
     });
   }
 
+  function outline({radius,lower,diamond,height},edge=0) {
+    const a=radius+edge;
+    if (!diamond) return [[-edge,0],[a,-a],[a,a]];
+    const tip=height-1+edge;
+    if (radius===lower) return [[-edge,0],[radius,-a],[tip,0],[radius,a]];
+    return [[-edge,0],[radius,-a],[lower,-a],[tip,0],[lower,a],[radius,a]];
+  }
+
   function shapes(rows, frame, options, field, centers = false) {
     if (!frame) return [];
     const r = rows-1;
+    const specs=figures(rows,options);
     return positions(r,frame-1,options,field).map(({x,y,dx,dy,flash},side) => {
       const point = (down,across) => [x+0.5+dx*down-dy*across, y+0.5+dy*down+dx*across];
-      const edge = centers ? 0 : .5, d = r+edge;
-      return {points:[point(-edge,0),point(d,-d),point(d,d)], side:side%2, flash};
+      const spec=specs[side];
+      const points=outline(spec,centers ? 0 : .5).map(([d,a])=>point(d,a));
+      return {points,side:side%2,flash,spec};
     });
   }
 
   // Frame storage and the centre cell never move. Only the camera drops
   // unused margins. Linear translations reach each extremum at an endpoint.
   function trackBounds(rows,options,field) {
-    const r=rows-1, cx=(field.W-1)/2, cy=(field.H-1)/2;
-    let left=cx-r, right=cx+r, top=cy-r, bottom=cy+r;
-    const end=positions(r,distance(rows,field),{...options,fourPace:"together"},field);
-    for (const {x,y,dx,dy} of end) {
-      left=Math.min(left,x-(dx===1 ? 0 : r));
-      right=Math.max(right,x+(dx===-1 ? 0 : r));
-      top=Math.min(top,y-(dy===1 ? 0 : r));
-      bottom=Math.max(bottom,y+(dy===-1 ? 0 : r));
+    let left=field.W,right=0,top=field.H,bottom=0;
+    const span=distance(rows,field,options);
+    for (const frame of [1,span+1]) {
+      for (const {points} of shapes(rows,frame,{...options,fourPace:"together"},field,true)) {
+        for (const [x,y] of points) {
+          left=Math.min(left,x-.5); right=Math.max(right,x+.5);
+          top=Math.min(top,y-.5); bottom=Math.max(bottom,y+.5);
+        }
+      }
     }
-    return {left,right:right+1,top,bottom:bottom+1};
+    return {left,right,top,bottom};
   }
 
-  function drawGrid(ctx,rows,options,field,x,y,scale,ratio) {
-    const box=trackBounds(rows,options,field);
-    const cx=field.W/2, cy=field.H/2;
-    // Subdivide N only at integral rows. Zooming in exposes single cells.
-    let step=rows;
-    while (step%2===0 && step*scale>=36*ratio) step/=2;
-    const sx=x+cx*scale, sy=y+cy*scale;
-    const x0=Math.max(0,x+box.left*scale), x1=Math.min(ctx.canvas.width,x+box.right*scale);
-    const y0=Math.max(0,y+box.top*scale), y1=Math.min(ctx.canvas.height,y+box.bottom*scale);
-    function grid(spacing,ink) {
-      const d=spacing*scale;
-      if (d<4*ratio) return;
-      ctx.beginPath();
-      for (let i=Math.ceil((x0-sx)/d);sx+i*d<=x1;i++) {
-        ctx.moveTo(sx+i*d,y0);ctx.lineTo(sx+i*d,y1);
+  // Pascal mod 2. The set bits in row d are exactly the submasks of d.
+  // Cache the unscaled mask and its actual lit border cells together.
+  const masks=new Map();
+  function pattern({height,diamond}) {
+    const key=(diamond ? "D" : "T")+height;
+    if (masks.has(key)) return masks.get(key);
+    const path=new Path2D(), border=[];
+    for (let down=0;down<height;down++) {
+      const d=diamond ? Math.min(down,height-1-down) : down;
+      for (let k=d;;k=(k-1)&d) {
+        const across=2*k-d;
+        path.rect(across-.5,down-.5,1,1);
+        if (!k || k===d || (!diamond && down===height-1)) border.push([across,down]);
+        if (!k) break;
       }
-      for (let i=Math.ceil((y0-sy)/d);sy+i*d<=y1;i++) {
-        ctx.moveTo(x0,sy+i*d);ctx.lineTo(x1,sy+i*d);
-      }
-      ctx.lineWidth=ratio;
-      ctx.strokeStyle=ink;
-      ctx.stroke();
     }
-    if (step!==1) grid(1,"#102831");
-    grid(step,"#183743");
-    if (step!==rows) grid(rows,"#285161");
+    if (masks.size>=4) masks.delete(masks.keys().next().value);
+    masks.set(key,{path,border});
+    return masks.get(key);
   }
 
-  function createEditor(layer,canvas,menu,{stop,redraw,apply}) {
+  // One raster definition for the screen guide and its frozen cutouts.
+  function screenSampler({width,height,tip,turns}) {
+    const middleX=tip<9 && tip%3===1, middleY=tip>=3 && tip<=5;
+    const left=middleX && width%2===0 ? 1 : 0, bottom=middleY && height%2===0 ? 1 : 0;
+    const lastY=height-bottom-1;
+    const ax=middleX ? left+(width-left-1)/2 : tip%3===2 ? width-1 : 0;
+    const ay=middleY ? lastY/2 : tip>=6 ? lastY : 0;
+    const [a,b]=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]][tip===4 ? turns : 0];
+    function bit(col,row) {
+      if (col<left || col>=width || row<0 || row>lastY) return -1;
+      const dx=tip===9 ? Math.min(col,width-1-col) : col-ax;
+      const dy=tip===9 ? Math.min(row,lastY-row) : row-ay;
+      const x=Math.abs(dx*a+dy*b),y=Math.abs(dy*a-dx*b);
+      if ((x+y)&1) return -1;
+      const k=Math.abs(y-x)/2;
+      return Number((k & Math.max(x,y))===k);
+    }
+    return {left,bottom,bit};
+  }
+  function sourceRecord(s) {
+    if (!s || ![s.width,s.height,s.tip,s.turns,s.cx,s.cy,s.rotation].every(Number.isSafeInteger) ||
+        s.tip<0 || s.tip>9 || s.turns<0 || s.turns>7 || s.rotation<0 || s.rotation>3 ||
+        s.cx<0 || s.cx>=s.width || s.cy<0 || s.cy>=s.height) return null;
+    const {width,height,tip,turns,cx,cy,rotation}=s;
+    return {width,height,tip,turns,cx,cy,rotation};
+  }
+  const cutouts=new WeakMap();
+  function capture(source,spec,i) {
+    let store=cutouts.get(source);
+    if (!store) {
+      store={...screenSampler(source),figures:[]};
+      cutouts.set(source,store);
+    }
+    const {height,diamond,radius,dx,dy}=spec;
+    const prior=store.figures[i];
+    if (prior?.height===height && prior.diamond===diamond) return prior;
+    const [a,b]=[[1,0],[0,1],[-1,0],[0,-1]][source.rotation];
+    const rows=[],border=[];
+    for (let d=0;d<height;d++) {
+      const half=diamond ? Math.min(d,height-1-d) : d;
+      const line=new Int8Array(2*half+1);
+      for (let k=-half;k<=half;k++) {
+        const x=dx*d-dy*k,y=dy*d+dx*k;
+        const bit=store.bit(source.cx+a*x-b*y,source.cy+b*x+a*y);
+        line[k+half]=bit;
+        if (bit===1 && (Math.abs(k)===half || (!diamond && d===height-1))) border.push([k,d]);
+      }
+      rows.push(line);
+    }
+    return store.figures[i]={height,diamond,radius,rows,border};
+  }
+  function cutoutImage(figure,i) {
+    if (figure.image) return figure.image;
+    const {radius,rows}=figure;
+    const canvas=document.createElement("canvas");
+    canvas.width=2*radius+1;
+    canvas.height=rows.length;
+    const ctx=canvas.getContext("2d");
+    const ink=parseInt(colors[i].slice(1),16);
+    const pixels=ctx.createImageData(canvas.width,1);
+    for (const [d,row] of rows.entries()) {
+      const left=radius-(row.length-1)/2;
+      pixels.data.fill(0);
+      for (let j=0;j<row.length;j++) {
+        if (row[j]<0) continue;
+        const at=(left+j)*4;
+        pixels.data[at]=ink>>16;
+        pixels.data[at+1]=(ink>>8)&255;
+        pixels.data[at+2]=ink&255;
+        pixels.data[at+3]=row[j] ? 255 : 56;
+      }
+      ctx.putImageData(pixels,0,d);
+    }
+    return figure.image=canvas;
+  }
+
+  function edgeTarget({parts,cell,originX,originY},dx,dy,arrow) {
+    const [mx,my]=normals[arrows.indexOf(arrow)];
+    const along=dx*mx+dy*my;
+    let best,nearest=(7/cell)**2;
+    for (const {points,spec,cutout} of parts) {
+      const [[u,v]]=points;
+      for (const [a,d] of (cutout ?? pattern(spec)).border) {
+        const bx=u-originX+spec.dx*d-spec.dy*a, by=v-originY+spec.dy*d+spec.dx*a;
+        const travel=mx*bx+my*by;
+        if (travel<1) continue;
+        // Preserve the chosen axis. A bit next to it supplies an exact
+        // row/column coordinate, never a fictitious centre bit.
+        const delta=Math.min((bx-dx)**2+(by-dy)**2,(bx-mx*along)**2+(by-my*along)**2);
+        if (delta<nearest) { nearest=delta;best={bx,by,travel}; }
+      }
+    }
+    return best;
+  }
+
+  function createEditor(layer,canvas,menu,{stop,redraw,apply,moveCenter}) {
     const form=layer.querySelector(".tip-edit");
     const height=layer.querySelector("[data-rows]"), length=layer.querySelector("[data-travel]");
+    const individual=layer.querySelector("[data-individual]"), number=layer.querySelector("[data-number]");
+    const shape=layer.querySelector("[data-shape]");
     const keys=["ArrowUp","ArrowRight","ArrowDown","ArrowLeft"];
-    let selected=0, state, drag;
+    let selected=0, state, drag, pivot;
+    const handleCenter=layer.querySelector("[data-center]");
+    function center() {
+      if (!state) return null;
+      const box=layer.getBoundingClientRect();
+      return {x:box.left+state.cx,y:box.top+state.cy};
+    }
+    function atPointer(event) {
+      return {x:event.clientX-pivot.dx,y:event.clientY-pivot.dy};
+    }
+    handleCenter.addEventListener("pointerdown",event=>{
+      if (!state || drag || pivot || event.button!==0) return;
+      event.stopPropagation();
+      stop();
+      const start=center();
+      pivot={id:event.pointerId,dx:event.clientX-start.x,dy:event.clientY-start.y};
+      handleCenter.setPointerCapture(event.pointerId);
+    });
+    handleCenter.addEventListener("pointermove",event=>{
+      if (pivot?.id!==event.pointerId) return;
+      pivot.changed=true;
+      moveCenter(atPointer(event),"move",!event.altKey);
+    });
+    function finishCenter(event) {
+      if (pivot?.id!==event.pointerId) return;
+      const p=atPointer(event), changed=pivot.changed;
+      pivot=null;
+      if (changed) moveCenter(p,event.type==="pointerup" ? "commit" : "cancel",!event.altKey);
+    }
+    for (const type of ["pointerup","pointercancel","lostpointercapture"]) handleCenter.addEventListener(type,finishCenter);
+    handleCenter.addEventListener("keydown",event=>{
+      const dir=keys.indexOf(event.key);
+      if (!state || dir<0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      stop();
+      const p=center(), [dx,dy]=normals[dir], step=(event.shiftKey ? 8 : 1)/(devicePixelRatio || 1);
+      moveCenter({x:p.x+step*dx,y:p.y+step*dy},"commit",false);
+    });
     function select(side) {
       selected=side;
-      for (const [i,row] of Array.from(menu.children).entries()) row.toggleAttribute("data-selected",i===side);
+      for (const row of menu.querySelectorAll("[data-figure]")) row.toggleAttribute("data-selected",Number(row.dataset.figure)===side);
       redraw();
     }
     function hide() {
@@ -142,12 +305,17 @@
       node.style.left=x+"px";
       node.style.top=y+"px";
     }
-    for (const [input,key] of [[height,"rows"],[length,"travel"]]) {
-      input.addEventListener("focus",()=>{stop();input.select();});
+    shape.addEventListener("click",()=>{
+      if (state) apply({side:selected,form:state.parts[selected].spec.diamond ? "T" : "D"});
+    });
+    for (const [input,key] of [[height,"rows"],[length,"travel"],[individual,"individual"]]) {
+      let confirmed=false, side;
+      input.addEventListener("focus",()=>{stop();side=selected;input.select();});
       input.addEventListener("keydown",event=>{
         event.stopPropagation();
         if (event.key==="Escape" && state) input.value=state[key];
         if (event.key==="Enter" || event.key==="Escape") {
+          confirmed=event.key==="Enter";
           event.preventDefault();input.blur();
         }
       });
@@ -155,7 +323,9 @@
         if (!state) return;
         const value=/^[0-9]+$/.test(input.value.trim()) ? Number(input.value) : NaN;
         input.value=state[key];
-        if (value!==state[key]) apply({[key]:value});
+        if (value!==state[key] || (confirmed && key==="rows"))
+          apply(key==="individual" ? {side,individual:value} : {[key]:value});
+        confirmed=false;
         redraw();
       });
     }
@@ -178,7 +348,7 @@
         if (event.detail===0 && state) {stop();select(end ? state.groups[i].side : i);}
       });
       button.addEventListener("pointerdown",event=>{
-        if (!state || drag || event.button!==0) return;
+        if (!state || drag || pivot || event.button!==0) return;
         event.stopPropagation();
         stop();
         const side=end ? state.groups[i].side : i;
@@ -195,8 +365,9 @@
         const horizontal=Math.abs(dx)>Math.abs(dy);
         const arrow=horizontal ? (dx<0 ? "←" : "→") : (dy<0 ? "↑" : "↓");
         // Pointer snapping selects an integer cell. Model coordinates are never rounded.
-        const travel=Math.max(1,Math.round(Math.abs(horizontal ? dx : dy)));
-        drag.move={side:drag.side,arrow,travel};
+        const snap=event.altKey ? null : edgeTarget(state,dx,dy,arrow);
+        const travel=snap?.travel ?? Math.max(1,Math.round(Math.abs(horizontal ? dx : dy)));
+        drag.move={side:drag.side,arrow,travel,snap};
         redraw();
       });
       function release(event) {
@@ -213,7 +384,7 @@
     const ends=normals.map((_,i)=>handle(i,true));
 
     function paint(ctx,rows,options,field,x,y,scale,ratio,parts) {
-      const travel=distance(rows,field), cell=scale/ratio;
+      const travel=distance(rows,field,options), cell=scale/ratio;
       const cx=(x+field.W/2*scale)/ratio, cy=(y+field.H/2*scale)/ratio;
       const moves=Array.from(directions(options.fourDirections));
       const preview=drag?.move;
@@ -225,7 +396,17 @@
       layer.style.width=width+"px";
       layer.style.height=h+"px";
       const groups=normals.map(()=>({ids:[]}));
-      state={rows,travel,cx,cy,cell,groups};
+      const current=parts[selected].spec;
+      state={rows,travel,cx,cy,cell,groups,parts,originX:field.W/2,originY:field.H/2,individual:current.height};
+      locate(handleCenter,cx,cy);
+      if (document.activeElement!==individual) individual.value=current.height;
+      const label="№ "+(selected+1);
+      if (number.textContent!==label) number.textContent=label;
+      number.style.color=colors[selected];
+      shape.style.setProperty("--tip-color",colors[selected]);
+      shape.dataset.symbol=current.diamond ? "◇" : "△";
+      shape.title="Фигура "+(selected+1)+(current.diamond ? " · Заменить ромб треугольником" : " · Заменить треугольник ромбом");
+      shape.setAttribute("aria-label",shape.title);
       if (document.activeElement!==height) height.value=rows;
       if (document.activeElement!==length) length.value=span;
       const box=trackBounds(rows,options,field);
@@ -233,38 +414,38 @@
       const top=(y+box.top*scale)/ratio, panel=form.offsetWidth;
       // Keep the two editors beside the drawing whenever the viewport allows it.
       const edge=right+panel+16<width ? right+10 : left>panel+16 ? left-panel-10 : 4;
-      locate(form,edge,Math.max(4,Math.min(h-34,top-(edge===4 ? 34 : 0))));
+      const space=form.offsetHeight+6;
+      locate(form,edge,Math.max(4,Math.min(h-space,top-(edge===4 ? space : 0))));
 
       ctx.save();
       ctx.setTransform(ratio,0,0,ratio,0,0);
       ctx.lineCap="round";
       ctx.lineJoin="round";
-      // Dashed destination is the same oriented cone at the exact turning cell.
+      // The preview follows the same outline as the selected figure.
       const [mx,my]=normals[arrows.indexOf(moves[selected])];
       const [nx,ny]=normals[selected];
-      const ex=cx+mx*span*cell, ey=cy+my*span*cell, radius=(rows-1)*cell;
+      const ex=cx+mx*span*cell, ey=cy+my*span*cell;
       ctx.save();
       ctx.strokeStyle=colors[selected];
       ctx.fillStyle=colors[selected]+"0c";
       ctx.setLineDash([5,4]);
       ctx.beginPath();
-      ctx.moveTo(ex,ey);
-      ctx.lineTo(ex+(nx+ny)*radius,ey+(ny-nx)*radius);
-      ctx.lineTo(ex+(nx-ny)*radius,ey+(ny+nx)*radius);
+      for (const [d,a] of outline(parts[selected].spec))
+        ctx.lineTo(ex+(nx*d-ny*a)*cell,ey+(ny*d+nx*a)*cell);
       ctx.closePath();
       ctx.fill();
       ctx.globalAlpha=.55;
       ctx.stroke();
       ctx.restore();
       for (const [i,label] of labels.entries()) {
-        const [p,a,b]=parts[i].points;
-        // A point inside the triangle, off its altitude so the arrow remains free.
-        const at=k=>(2*p[k]+a[k]+2*b[k])/5;
-        locate(label,(x+at(0)*scale)/ratio,(y+at(1)*scale)/ratio);
+        const [[u,v]]=parts[i].points;
+        const {height,diamond,radius,dx,dy}=parts[i].spec;
+        const d=(height-1)*(diamond ? .5 : .6), a=radius*.2;
+        locate(label,(x+(u+dx*d-dy*a)*scale)/ratio,(y+(v+dy*d+dx*a)*scale)/ratio);
         label.style.setProperty("--tip-color",colors[i]);
         const name=(i+1)+" "+moves[i];
         if (label.textContent!==name) label.textContent=name;
-        label.title="Треугольник "+(i+1)+" · "+moves[i]+" "+span+" клеток. Перетащите к конечной клетке или нажмите стрелку на клавиатуре.";
+        label.title=(diamond ? "Ромб " : "Треугольник ")+(i+1)+" · N "+height+" · "+moves[i]+" "+span+" клеток. Перетащите к конечной клетке или нажмите стрелку на клавиатуре.";
         label.setAttribute("aria-pressed",String(i===selected));
         const group=groups[arrows.indexOf(moves[i])];
         group.ids.push(i+1);
@@ -278,7 +459,7 @@
         if (side===undefined) continue;
         const tx=cx+dx*span*cell, ty=cy+dy*span*cell;
         locate(button,tx,ty);
-        const title=ids.join(", ")+" · "+arrows[i]+" "+span+" клеток. Перетащите конец стрелки треугольника "+(side+1)+".";
+        const title=ids.join(", ")+" · "+arrows[i]+" "+span+" клеток. Перетащите конец стрелки фигуры "+(side+1)+". Alt отключает привязку.";
         button.title=title;
         button.setAttribute("aria-label",title);
         const head=Math.min(11,span*cell*.5), half=head*.54;
@@ -294,11 +475,20 @@
         ctx.fillStyle=colors[side];
         ctx.beginPath();ctx.arc(tx,ty,3,0,2*Math.PI);ctx.fill();
       }
+      if (preview?.snap) {
+        const bx=cx+preview.snap.bx*cell, by=cy+preview.snap.by*cell;
+        ctx.strokeStyle="#fff";
+        ctx.lineWidth=1;
+        ctx.setLineDash([2,3]);
+        ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(bx,by);ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();ctx.arc(bx,by,Math.max(5,cell/2),0,2*Math.PI);ctx.stroke();
+      }
       ctx.fillStyle="#fff";
       ctx.beginPath();ctx.arc(cx,cy,3,0,2*Math.PI);ctx.fill();
       ctx.restore();
     }
-    return {paint,hide,select};
+    return {paint,hide,select,center};
   }
 
   // Boundary mode uses the centres of the real apex and base cells.
@@ -310,7 +500,19 @@
     ctx.setTransform(1,0,0,1,0,0);
     ctx.fillStyle = "#081922";
     ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
-    drawGrid(ctx,rows,options,field,x,y,scale,ratio);
+    for (const [i,{points,spec,flash}] of parts.entries()) {
+      const [[u,v]]=points, {dx,dy}=spec;
+      ctx.save();
+      ctx.setTransform(-dy*scale,dx*scale,dx*scale,dy*scale,x+u*scale,y+v*scale);
+      ctx.fillStyle=colors[i];
+      ctx.globalAlpha=flash ? .87 : .6;
+      if (options.fourSource) {
+        const cutout=parts[i].cutout=capture(options.fourSource,spec,i);
+        ctx.imageSmoothingEnabled=scale<1;
+        ctx.drawImage(cutoutImage(cutout,i),-spec.radius-.5,-.5);
+      } else ctx.fill(pattern(spec).path);
+      ctx.restore();
+    }
     ctx.lineJoin = "round";
     for (const active of [false,true]) parts.forEach(({points,flash},i) => {
       if (flash!==active) return;
@@ -320,8 +522,8 @@
       for (const [a,b] of points) ctx.lineTo(x+a*scale,y+b*scale);
       ctx.closePath();
       ctx.strokeStyle = colors[i];
-      ctx.lineWidth = (active ? 2 : 1)*ratio;
-      ctx.globalAlpha = active ? 1 : .62;
+      ctx.lineWidth = ratio;
+      ctx.globalAlpha = active ? .72 : .42;
       ctx.stroke();
     });
     ctx.globalAlpha = 1;
@@ -338,17 +540,17 @@
   function advance(field, frame, options, counts, accumulateBit, rows) {
     const {W, H, val} = field;
     const custom = options.fourPath === "vertical";
-    const r = custom ? rows-1 : (W-1)/4;
-    const travel = custom ? distance(rows,field) : 0;
-    const expected = dimensions(r+1,travel,options.fourDirections);
-    if ((custom && (!Number.isInteger(travel) || travel<1)) || !Number.isInteger(r) ||
-        r<1 || W!==expected.columns || H!==expected.height)
+    const reach = custom ? extent(rows,options)-1 : (W-1)/4;
+    const travel = custom ? distance(rows,field,options) : 0;
+    const expected = dimensions(reach+1,travel,options.fourDirections);
+    if ((custom && (!Number.isInteger(travel) || travel<1)) || !Number.isInteger(reach) ||
+        reach<1 || W!==expected.columns || H!==expected.height)
       throw new Error("Неверный размер поля четырёх треугольников");
     const together = !frame || options.fourPace !== "turns";
 
     let cache = work.get(field);
-    if (!cache || cache.line.length!==2*r+1 || cache.before && cache.before.length!==val.length) {
-      cache = {line:new Uint8Array(2*r+1)};
+    if (!cache || cache.line.length!==2*reach+1 || cache.before && cache.before.length!==val.length) {
+      cache = {line:new Uint8Array(2*reach+1)};
       work.set(field,cache);
     }
     // All simultaneous cones read the same previous frame. A solitary
@@ -356,8 +558,41 @@
     const old = together ? (cache.before ??= new Int8Array(val.length)) : val;
     if (together) old.set(val);
     const line = cache.line;
-    for (const {x:ax,y:ay,dx,dy,along,flash} of positions(r,frame,options,field)) {
-      if (!flash) continue;
+    const specs=figures(rows,options), passes=[];
+    for (const [i,pose] of positions(rows-1,frame,options,field).entries()) {
+      if (!pose.flash) continue;
+      const {height,radius,lower}=specs[i];
+      if (options.vertexRoute==="construction" && options.fourSource) {
+        const frozen=capture(options.fourSource,specs[i],i);
+        const down=pose.dx+pose.dy*W, across=-pose.dy+pose.dx*W;
+        for (const [d,row] of frozen.rows.entries()) {
+          let at=pose.y*W+pose.x+d*down-(row.length-1)/2*across;
+          for (let j=0;j<row.length;j++,at+=across) {
+            const bit=row[j];
+            if (bit<0) continue;
+            const before=old[at];
+            // The initial stamp copies even zeroes and the common tip exactly.
+            const next=!frame ? bit : accumulateBit(before,bit,options.buildMode,options.zeroPairEmpty,
+              null,at,options.zeroVoidEmpty,options.zeroPairOne);
+            if (val[at]===before) {
+              val[at]=next;
+              if (counts && bit) counts[at]++;
+            } else if (next!==before && next!==val[at]) {
+              val[at]=accumulateBit(val[at],bit,options.buildMode,options.zeroPairEmpty,
+                null,at,options.zeroVoidEmpty,options.zeroPairOne);
+              if (counts && bit) counts[at]++;
+            }
+          }
+        }
+        continue;
+      }
+      passes.push({...pose,r:radius});
+      // Build the opposite half from its own tip. The halves are disjoint,
+      // so an odd centre row is accumulated exactly once.
+      if (lower) passes.push({x:pose.x+pose.dx*(height-1),y:pose.y+pose.dy*(height-1),
+        dx:-pose.dx,dy:-pose.dy,along:-pose.along,r:lower-1});
+    }
+    for (const {x:ax,y:ay,dx,dy,along,r} of passes) {
       const down = dx+dy*W, across = -dy+dx*W;
       const span = ((dx ? H : W)-1)/2;
       const tip = ay*W+ax;
@@ -393,5 +628,5 @@
     }
   }
   window.RhombFourTriangles = {dimensions, distance, advance, phase, period, shapes, drawBounds, paths,arrows,directions,validOrder,
-    trackBounds, createEditor, colors};
+    trackBounds, createEditor, colors, heights, forms, extent, screenSampler, sourceRecord};
 })();

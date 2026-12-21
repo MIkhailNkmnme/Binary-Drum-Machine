@@ -718,19 +718,21 @@
     }
   }
 
-  /* The full title remains available for search and accessibility.
-     Only the top and bottom rows have triangular group headers. */
+  /* The direction follows the panel, including groups moved into the field. */
   #rhomb-pendulum #romb-controls .zgh-head[data-grid-edge]:not([data-romb-hit]) {
     --tab-x:32px; --text-x:44px; --text-w:39px; --text-y:3px;
     --triangle:polygon(0 0,100% 0,50% 100%);
     /* Draw only the two slopes. The open base faces the viewport edge. */
     --outline:polygon(0 0,1px 0,50% calc(100% - 1px),
       calc(100% - 1px) 0,100% 0,50% 100%);
-    clip-path:none; background:transparent; padding:0;
+    /* Leave both flanking spaces free for independent controls. */
+    clip-path:polygon(32px 0,95px 0,95px 4px,64px 100%,63px 100%,32px 4px);
+    background:transparent; padding:0;
     /* Keep the three capitals in the wide part of either triangle. */
     height:31px;
     &[data-grid-edge="bottom"] {
       --text-y:13px;
+      clip-path:polygon(32px 100%,95px 100%,95px 27px,64px 0,63px 0,32px 27px);
       --triangle:polygon(0 100%,50% 0,100% 100%);
       &::before { transform:scaleY(-1); }
     }
@@ -754,6 +756,37 @@
       color:#e6f5ff; font:16px/15px "Zerk Serp Mini",monospace !important;
       letter-spacing:0; text-align:center; text-transform:uppercase; white-space:nowrap;
     }
+  }
+  /* Two free half-columns flank the title. The assembly command occupies
+     only the right triangle. It has its own hit target and no list row. */
+  #rhomb-pendulum #romb-controls .romb-foldable > [data-romb-header-action="1"] {
+    --face:#102533; --rim:var(--c); --caption:#e6f5ff;
+    --shape:polygon(50% 0,100% 100%,0 100%);
+    --ink-origin:var(--serp-up);
+    --label-top:13px;
+    position:absolute; z-index:2; top:0; right:0; box-sizing:border-box;
+    width:63px; height:31px; min-width:0; min-height:0; margin:0; padding:0;
+    border:0; border-radius:0; background:var(--rim); clip-path:var(--shape);
+    cursor:pointer; touch-action:manipulation; user-select:none;
+    &[hidden], & > .gz-nm {display:none!important}
+    &::before {
+      content:""; position:absolute; inset:2px 3px 1px;
+      background:var(--face) var(--serp-pixels,none) var(--ink-origin) / var(--serp-diameter,auto) no-repeat;
+      clip-path:var(--shape); image-rendering:pixelated; pointer-events:none;
+    }
+    &::after {
+      content:attr(data-header-label); position:absolute; inset:var(--label-top) 0 auto;
+      color:var(--caption); text-align:center; text-transform:uppercase;
+      font:16px/15px "Zerk Serp Mini",monospace; letter-spacing:0; pointer-events:none;
+    }
+    &:is(:hover,:focus-visible):enabled {--rim:#fff; --face:#34495a}
+    &[aria-pressed=true] {--face:var(--c); --caption:#081720; --serp-pixels:none}
+    &:disabled {cursor:default;opacity:.42}
+  }
+  #rhomb-pendulum #romb-controls [data-romb-draft-open-up] > [data-romb-header-action="1"] {
+    top:auto; bottom:var(--serp-gap); --shape:polygon(0 0,100% 0,50% 100%);
+    --ink-origin:var(--serp-down); --label-top:3px;
+    &::before {inset:1px 3px 2px}
   }
   #rhomb-pendulum #romb-width-minus-one {
     width:var(--serp-quarter); padding:0; mask:none; clip-path:var(--serp-hex);
