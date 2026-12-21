@@ -112,7 +112,7 @@
   <script defer src="rhomb-serp-squares.js?v=839"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=851"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=852"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -3856,8 +3856,8 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=850">
-  <script defer src="../_js/serp-button-text.js?v=848"></script>
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=852">
+  <script defer src="../_js/serp-button-text.js?v=852"></script>
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -3893,7 +3893,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.851</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.852</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -4503,13 +4503,12 @@
         <details class="romb-route-picker" id="romb-serp-font" hidden>
           <summary class="gz-hx" aria-label="Шрифт кнопок и заголовков"><span class="gz-nm">шрифт 7</span></summary>
           <div class="romb-route-options" role="group" aria-label="Размер и сжатие Серпа">
-            <button type="button" class="gz-hx" data-serp-choice="normal" value="14" aria-pressed="true" aria-label="Серп, 14 пикселей"><span class="gz-nm">серп 14</span></button>
-            <button type="button" class="gz-hx" data-serp-choice="mini" value="10" aria-pressed="false" aria-label="Серп Mini, 10 пикселей"><span class="gz-nm">мини 10</span></button>
-            <button type="button" class="gz-hx" data-serp-choice="micro" value="6" aria-pressed="false" aria-label="Серп Micro, 6 пикселей"><span class="gz-nm">микро 6</span></button>
-            <button type="button" class="gz-hx" data-serp-mode="full" aria-pressed="false"><span class="gz-nm">без сжатия</span></button>
-            <button type="button" class="gz-hx" data-serp-mode="fold" aria-pressed="true"><span class="gz-nm">по высоте</span></button>
-            <button type="button" class="gz-hx" data-serp-mode="narrow" aria-pressed="false"><span class="gz-nm">по ширине</span></button>
-            <button type="button" class="gz-hx" data-serp-mode="both" aria-pressed="false"><span class="gz-nm">обе оси</span></button>
+            <button type="button" class="gz-hx" data-serp-choice="normal" value="14" aria-pressed="true" aria-label="Серп, 14 пикселей"><span class="gz-nm">14</span></button>
+            <button type="button" class="gz-hx" data-serp-choice="mini" value="10" aria-pressed="false" aria-label="Серп Mini, 10 пикселей"><span class="gz-nm">10</span></button>
+            <button type="button" class="gz-hx" data-serp-choice="micro" value="6" aria-pressed="false" aria-label="Серп Micro, 6 пикселей"><span class="gz-nm">6</span></button>
+            <button type="button" class="gz-hx" data-serp-mode="fold" aria-pressed="true" aria-label="Сжать по высоте"><span class="gz-nm">Выс</span></button>
+            <button type="button" class="gz-hx" data-serp-mode="narrow" aria-pressed="false" aria-label="Сжать по ширине"><span class="gz-nm">Шир</span></button>
+            <button type="button" class="gz-hx" data-serp-mode="both" aria-pressed="false" aria-label="Сжать по обеим осям"><span class="gz-nm">Обе</span></button>
           </div>
         </details>
         <button type="button" class="gz-hx" id="romb-serp-lift" hidden aria-pressed="true"

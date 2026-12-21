@@ -87,7 +87,8 @@
       text-transform:uppercase !important;
     }
     /* The lifted text already has the case used for its measured width. */
-    #romb-serp-preview > span, #rhomb-pendulum .romb-draft-reload > .romb-draft-caption {
+    #romb-serp-preview > span, #rhomb-pendulum .romb-draft-reload > .romb-draft-caption,
+    #romb-serp-font [data-serp-mode] > .gz-nm {
       text-transform:none !important;
     }
     :is(input,textarea,[contenteditable],.hubPresetName) { text-transform:none !important; }
@@ -266,7 +267,7 @@
         justify-content:flex-end !important;
         &, & > .gz-nm { text-align:right !important; }
       }
-      &.gz-half, &[data-serp-half] {
+      &.gz-half, &[data-serp-half], &:is([data-serp-choice],[data-serp-mode]) {
         justify-content:center !important;
         &, & > .gz-nm { text-align:center !important; }
       }
@@ -720,6 +721,8 @@
   /* N and its two arrows. The track and the thumb remain native inputs. */
   /* The open list stays on the same grid while a new face resizes the groups. */
   #rhomb-pendulum #romb-serp-font .romb-route-options {
+    width:var(--serp-half); --gz-w:var(--serp-half);
+    & > button.gz-hx { width:100%; min-width:0; }
     --serp-height:15px; --gz-h:15px; --gz-n:7.5px; --serp-pad:7px;
     --serp-hex:polygon(0 50%,7.5px 0,calc(100% - 7.5px) 0,100% 50%,calc(100% - 7.5px) 100%,7.5px 100%);
   }

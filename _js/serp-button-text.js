@@ -127,6 +127,7 @@
   }
 
   function captionCase(part, text) {
+    if (part.closest("[data-serp-mode]")) return text;
     return part.matches(".zgh-title, .romb-group-title") ? text.toUpperCase() : text.toLowerCase();
   }
 
@@ -338,27 +339,27 @@
       // The old single names (normal, mini, micro, fold, narrow) remain valid.
       let saved;
       try { saved = localStorage.getItem(key); } catch { /* Session only. */ }
-      for (const s of sizes) for (const m of modes) {
-        if (faceName(s.dataset.serpChoice, m.dataset.serpMode) === saved) {
+      for (const s of sizes) for (const m of [null, ...modes]) {
+        if (faceName(s.dataset.serpChoice, m?.dataset.serpMode ?? "full") === saved) {
           size = s;
           mode = m;
         }
       }
       function applyFace() {
         closePreview();
-        groupFace = faceName(size.dataset.serpChoice, mode.dataset.serpMode);
+        groupFace = faceName(size.dataset.serpChoice, mode?.dataset.serpMode ?? "full");
         const height = Number(size.value) / (unfoldsTo[groupFace] ? 2 : 1);
         document.documentElement.toggleAttribute("data-serp-tall", height === 14);
         for (const item of sizes) item.setAttribute("aria-pressed", String(item === size));
         for (const item of modes) item.setAttribute("aria-pressed", String(item === mode));
         summary.querySelector(".gz-nm").textContent = "шрифт " + height + (isNarrow(groupFace) ? " узкий" : "");
-        summary.setAttribute("aria-label", "Шрифт кнопок · " + size.getAttribute("aria-label") + " · " + mode.textContent.trim());
+        summary.setAttribute("aria-label", "Шрифт кнопок · " + size.getAttribute("aria-label") + " · " + (mode?.getAttribute("aria-label") ?? "Без сжатия"));
       }
       applyFace();
       picker.hidden = false;
       for (const choice of [...sizes, ...modes]) choice.addEventListener("click", () => {
         if (choice.dataset.serpChoice) size = choice;
-        else mode = choice;
+        else mode = mode === choice ? null : choice;
         applyFace();
         try { localStorage.setItem(key, groupFace); } catch { /* Session only. */ }
         for (const control of document.querySelectorAll(controls)) schedule(control);
