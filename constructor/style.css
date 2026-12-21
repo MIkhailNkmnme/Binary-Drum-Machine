@@ -223,3 +223,10 @@ nav .gz-hx{font-size:12px;padding:0 5px}
 #axisInfo{display:block;color:var(--muted);font-size:12px;margin:7px 0 3px}
 #axisPanel #axisBits{width:100%;color:var(--mint);cursor:text;user-select:text;font:14px monospace;margin-bottom:5px}
 #axisManual{cursor:text;font:14px monospace}
+
+#axisHeaders{position:absolute;inset:6px 6px auto;display:grid;grid-template-columns:2fr 1fr 1fr;gap:4px}
+#axisHeaders:not([hidden]) + #viewport{top:40px}
+#axisHeaders .gz-hx{width:100%;min-width:0;height:30px;font:13px system-ui,sans-serif}
+#axisHeaders .gz-on{--c:var(--gold);color:var(--gold)}
+#axisSelected{margin-top:8px;color:var(--gold);font-size:13px}
+@media(max-width:560px){#axisHeaders .gz-hx{font-size:11px;padding:0 3px}}

@@ -199,7 +199,7 @@ function readProject(text) {
   check(int(v.depth,1,3) && int(v.a,0,4**v.depth-1) && int(v.b,0,4**v.depth-1));
   check(['field','single','grid','overlay','xor','axis'].includes(v.mode));
   if (v.axis!==undefined) check(validAxis(v.axis) && ['parent','a','manual'].includes(v.axis.input) &&
-    typeof v.axis.manual==='string' && /^[01.]{0,256}$/.test(v.axis.manual));
+    typeof v.axis.manual==='string' && (v.axis.all===undefined || typeof v.axis.all==='boolean') && /^[01.]{0,256}$/.test(v.axis.manual));
   check(colors(p.colors) && p.layers.filter(l=>!l.phase).length<=4);
   for (const [i,l] of p.layers.entries()) {
     check(l.salut===undefined || typeof l.salut==='boolean');
@@ -254,7 +254,7 @@ if (axisDemo) {
   project.tab='phase';
   project.digits=manual.length<=24 && (step===2 || innerWidth>=740);
   project.view.mode='axis';
-  project.view.axis={input:'manual',manual,step,start:Number(step===2 && params.get('start')==='1'),side:'left'};
+  project.view.axis={input:'manual',manual,all:params.get('all')==='1',step,start:Number(step===2 && params.get('start')==='1'),side:'left'};
   $('axisDemoNote').hidden=false;
 }
 function save() {
@@ -424,10 +424,33 @@ function axisOptions() {
 function axisLabel(a) {
   return 'Ось XOR · '+(a.step===1?'весь':a.start===0?'I':'II');
 }
-function axisPreview(parent,a) {
+function axisRow(column) {
+  // Все три вершины лежат на Y=0. Между полями — пустые столбцы.
+  const parts=[column, column.split('').filter((_,i)=>i%2===0).join(''),
+    column.split('').filter((_,i)=>i%2===1).join('')].map(Phases.pyramid);
+  const h=column.length, gap=Math.max(2,Math.ceil(h/8));
+  const w=h ? parts.reduce((n,p)=>n+p.w,2*gap) : 0;
+  const bits=new Int8Array(w*h).fill(-1);
+  let x=0;
+  for (const part of parts) {
+    for (let y=0;y<part.h;y++) bits.set(part.bits.subarray(y*part.w,(y+1)*part.w),y*w+x);
+    x+=part.w+gap;
+  }
+  return {w,h,bits,ink:new Uint8Array(w*h),axisRow:true};
+}
+function axisPreview(parent,a,forLayer=false) {
   const opt=axisOptions(), manual=opt.input==='manual', src=opt.input==='a'?a:parent;
-  const {x,bits}=manual ? {bits:Array.from(opt.manual).filter((_,i)=>i%opt.step===opt.start).join('')} :
-    Phases.axisColumn(src,opt);
+  const {x,bits:column}=manual ? {bits:opt.manual} : Phases.axisColumn(src,{side:opt.side,step:1,start:0});
+  const bits=opt.step===1 ? column : column.split('').filter((_,i)=>i%2===opt.start).join('');
+  const pick=opt.step===1?0:1+opt.start;
+  const names=['Весь','I · с 1-й','II · со 2-й'];
+  $('axisSelected').textContent='Для слоя · '+names[pick];
+  for (const b of $('axisHeaders').children) {
+    const i=+b.dataset.axisPick;
+    selected(b,i===pick);
+    b.disabled=column.length<(i===2?2:1);
+    b.firstChild.textContent=names[i]+(innerWidth>740?' · '+(i===0?column.length:i===1?Math.ceil(column.length/2):Math.floor(column.length/2)):'');
+  }
   $('axisSideRow').hidden=manual || !src.w || src.w%2!==0;
   $('axisBits').value=bits;
   const h=bits.length, w=2*h-1;
@@ -440,7 +463,7 @@ function axisPreview(parent,a) {
   $('axisSnap').disabled=!!warning || !/[01]/.test(bits);
   $('axisLive').disabled=!!warning || manual ||
     (project.view.source<0 && !project.layers.some(l=>l.visible));
-  return Phases.pyramid(bits);
+  return !forLayer && opt.all!==false ? axisRow(column) : Phases.pyramid(bits);
 }
 function render(data) {
   $('contactInfo').textContent=layer().visible ? 'Пересечений · '+data.pieces[project.active].hits : 'Слой скрыт';
@@ -451,6 +474,7 @@ function render(data) {
     Phases.compare(a,b,v.mode==='xor'?'xor':'over',project.paintMix);
   const valid = Boolean(pic.w && pic.h);
   if (v.mode==='overlay') pic.pair = [a,b];
+  $('axisHeaders').hidden=!pic.axisRow;
   $('viewport').hidden = multi;
   $('gallery').hidden = !multi;
   $('returnField').hidden = main;
@@ -461,7 +485,7 @@ function render(data) {
     put($('field'),v.mode==='overlay' ? overlay(a,b) : image(pic));
   }
   display = multi ? null : pic;
-  const title = v.mode==='axis' ? axisLabel(axisOptions()) : main ? (firstFrame() ? '2N − 1' : '2N') : v.mode==='grid' ? (4**v.depth)+' фаз' :
+  const title = pic.axisRow ? 'Ось XOR · все рядом' : v.mode==='axis' ? axisLabel(axisOptions()) : main ? (firstFrame() ? '2N − 1' : '2N') : v.mode==='grid' ? (4**v.depth)+' фаз' :
     v.mode==='single' ? Phases.name(samplePath(v.a)) : v.mode==='overlay' ? 'А + Б' :
     v.mode==='xor' ? 'А XOR Б' : (v.source<0 ? 'Поле' : 'Слой '+(1+v.source));
   $('size').textContent = title+' · '+pic.w+' × '+pic.h;
@@ -488,7 +512,7 @@ function render(data) {
   if (layer().phase) $('detail').textContent = 'Слой '+(project.active+1)+' · '+part.w+' × '+part.h+' · '+layer().turn*90+'°';
   // Сначала обновляем подписи, на узком экране они могут занять вторую строку.
   layoutBoard();
-  if (digitFitPending && !multi && valid) {
+  if (digitFitPending && !multi && valid && !pic.axisRow) {
     if (project.t===0) digitFitPending=false;
     else fitDigits();
   }
@@ -999,14 +1023,17 @@ function syncPhase() {
   $('pickSource').value = v.source;
   const axis=axisOptions();
   $('axisPanel').hidden=$('axisExit').hidden=v.mode!=='axis';
+  $('axisHeaders').hidden=v.mode!=='axis'||axis.all===false;
   $('axisLive').disabled=$('axisSnap').disabled=true;
   $('axisSide').value=axis.side;
   $('axisInput').value=axis.input;
   $('axisManualRow').hidden=axis.input!=='manual';
   if ($('axisManual').value!==axis.manual) $('axisManual').value=axis.manual;
-  $('axisStarts').hidden=axis.step!==2;
+  selected($('axisAll'),axis.all!==false);
+  selected($('axisOne'),axis.all===false);
+  $('axisStarts').hidden=axis.step!==2 && axis.all===false;
   for (const b of document.querySelectorAll('[data-axis-step]')) selected(b,+b.dataset.axisStep===axis.step);
-  for (const b of document.querySelectorAll('[data-axis-start]')) selected(b,+b.dataset.axisStart===axis.start);
+  for (const b of document.querySelectorAll('[data-axis-start]')) selected(b,axis.step===2 && +b.dataset.axisStart===axis.start);
   for (const [id,key] of [['pickA','a'],['pickB','b']]) {
     $(id).replaceChildren(...Array.from({length:4**v.depth},(_,i)=>new Option((i+1)+' · '+Phases.name(Phases.pathFor(i,v.depth)),i)));
     $(id).value = v[key];
@@ -1121,11 +1148,17 @@ $('axisExit').onclick=()=>changeView({mode:'grid'});
 for (const b of document.querySelectorAll('[data-axis-step]'))
   b.onclick=()=>setAxis({step:+b.dataset.axisStep,start:0});
 for (const b of document.querySelectorAll('[data-axis-start]'))
-  b.onclick=()=>setAxis({start:+b.dataset.axisStart});
+  b.onclick=()=>setAxis({step:2,start:+b.dataset.axisStart});
+$('axisAll').onclick=()=>setAxis({all:true});
+$('axisOne').onclick=()=>setAxis({all:false});
+for (const b of $('axisHeaders').children) b.onclick=()=>{
+  const i=+b.dataset.axisPick;
+  setAxis({step:i?2:1,start:i===2?1:0});
+};
 function addAxis(freeze) {
   const v=project.view, data=scene();
   if (!data || v.mode!=='axis') return;
-  const {parent,a}=inspection(data), result=axisPreview(parent,a);
+  const {parent,a}=inspection(data), result=axisPreview(parent,a,true);
   if ($(freeze?'axisSnap':'axisLive').disabled) return;
   const {input,step,start,side}=axisOptions();
   const phase={axis:{step,start,side},path:input==='a'?samplePath(v.a):v.path.slice(),t:project.t};
@@ -1200,8 +1233,9 @@ function layoutBoard() {
   if (!W || !H) return;
   // Один бит занимает одинаковое целое число физических пикселей по обеим осям.
   const dpr = window.devicePixelRatio || 1;
-  if (!zoomBase) zoomBase = Math.max(1,Math.floor(Math.min(W/w,H/h)*.94*dpr));
-  cell = Math.round(zoomBase*zoom)/dpr;
+  const fit=Math.min(W/w,H/h)*.94;
+  if (!zoomBase) zoomBase = Math.max(1,Math.floor(fit*dpr));
+  cell = display.axisRow && zoom===1 && fit*dpr<1 ? fit : Math.round(zoomBase*zoom)/dpr;
   const xMax = Math.max(0,(w*cell-W)/2), yMax = Math.max(0,(h*cell-H)/2);
   panX = clamp(panX,-xMax,xMax);
   panY = clamp(panY,-yMax,yMax);
