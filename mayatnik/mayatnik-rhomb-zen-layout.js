@@ -186,7 +186,14 @@
     }
 
     function itemRect(element) {
-      return (groupsOnly ? element.querySelector(":scope > .zgh-head") : element).getBoundingClientRect();
+      const head = groupsOnly ? element.querySelector(":scope > .zgh-head") : element;
+      const rect = head.getBoundingClientRect();
+      // A bottom tab borrows space above its actual grid cell.
+      if (groupsOnly && head.matches('[data-grid-edge="bottom"][data-edge-tall]')) {
+        const row = parseFloat(getComputedStyle(grid).getPropertyValue("--romb-grid-row"));
+        return new DOMRect(rect.left, rect.top + row, rect.width, rect.height - row);
+      }
+      return rect;
     }
 
     function freeZenCell(element, desired, box, rect) {

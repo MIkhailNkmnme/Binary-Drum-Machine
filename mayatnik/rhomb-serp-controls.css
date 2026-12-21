@@ -215,6 +215,57 @@
     clip-path:polygon(0 100%,7.5px 0,calc(100% - 7.5px) 0,100% 100%,calc(100% - 3px) 100%,
       calc(100% - 8.5px) 2px,8.5px 2px,3px 100%);
   }
+  /* The title remains in the DOM for search and the full-size preview.
+     Only the painted tab points inward. Both pin buttons remain usable. */
+  #rhomb-pendulum #romb-controls .zgh-head[data-grid-edge]:not([data-romb-hit]) {
+    --tab-x:32px; --text-x:32px; --text-w:63px; --text-y:0px;
+    --triangle:polygon(0 0,100% 0,50% 100%);
+    --face:color-mix(in srgb,var(--c,#7cbcff) 13%,#081521);
+    clip-path:none; background:transparent; padding:0;
+    &[data-edge-tall] { height:31px; --text-y:2px; }
+    &[data-grid-edge="bottom"] {
+      --triangle:polygon(0 100%,50% 0,100% 100%);
+      --text-y:2px;
+      &[data-edge-tall] { --text-y:14px; }
+    }
+    &[data-grid-edge="top"]:not([data-edge-tall]) { --text-y:-2px; }
+    &:is([data-grid-edge="top"],[data-grid-edge="bottom"]):not([data-edge-tall]) {
+      --tab-x:16px;
+      &::before { width:95px; }
+      &::after { width:91px; }
+    }
+    &[data-grid-edge="left"] {
+      --triangle:polygon(0 0,100% 50%,0 100%);
+      --tab-x:0px; --text-x:0px; --text-w:40px;
+      & > .zgh-pin-left { left:66px; }
+      & > .zgh-pin-right { right:24px; }
+    }
+    &[data-grid-edge="right"] {
+      --triangle:polygon(100% 0,100% 100%,0 50%);
+      --tab-x:64px; --text-x:87px; --text-w:40px;
+      & > .zgh-pin-left { left:24px; }
+      & > .zgh-pin-right { right:66px; }
+    }
+    &::before, &::after {
+      content:""; position:absolute; inset:0 auto 0 var(--tab-x); width:63px;
+      height:100%; clip-path:var(--triangle); background:var(--c,#7cbcff); pointer-events:none;
+    }
+    &::after {
+      inset:1px auto 1px calc(var(--tab-x) + 2px); width:59px; height:auto;
+      background:var(--face);
+    }
+    &[aria-expanded="true"], &:focus-visible { --face:color-mix(in srgb,var(--c,#7cbcff) 32%,#081521); }
+    & > .zgh-title {
+      z-index:2; left:var(--text-x); right:auto; top:var(--text-y);
+      width:var(--text-w); height:15px; line-height:15px; overflow:visible;
+      color:transparent; text-overflow:clip;
+    }
+    & > .zgh-title::after {
+      --serp-face:"Zerk Serp Micro"; content:attr(data-edge-label); position:absolute; inset:0;
+      color:#e6f5ff; font:16px/15px "Zerk Serp Micro",monospace !important;
+      letter-spacing:0; text-align:center; white-space:nowrap;
+    }
+  }
   #rhomb-pendulum #romb-width-minus-one {
     width:var(--serp-quarter); padding:0; mask:none; clip-path:var(--serp-hex);
   }
@@ -395,15 +446,22 @@
   #rhomb-pendulum :is(.romb-draft-caption,.romb-serp-brand) {
     --romb-font:"Zerk Serp","Zerk Teletype",monospace;
   }
-  /* Keep the lettering legible over panels without adding a footer bar. */
-  #rhomb-pendulum .romb-serp-brand svg { background:#08141e; }
-  /* In the phone layout the frame indicator travels across the lower half. */
-  #rhomb-pendulum.romb-draft-mobile #romb-hub-brand-anchor .romb-brand-label:has(.romb-serp-brand) {
-    align-items:flex-start; justify-content:center;
-    background:#08141e;
-  }
-  #rhomb-pendulum.romb-draft-mobile #romb-hub-brand-anchor .romb-serp-brand {
-    height:50%;
+  /* The lower half of Play sets the baseline band, independent of the
+     height of the larger hit targets. Keep the band behind the scrubber. */
+  #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+    --frame-number-bg:#000;
+    &::before {
+      content:""; background:#000; pointer-events:none;
+      inset:var(--panel-guide) auto auto var(--strip-left);
+      width:var(--strip-width); height:var(--strip-height);
+      clip-path:polygon(0 0,100% 0,calc(100% - var(--strip-end)) 100%,var(--strip-start) 100%);
+    }
+    & .romb-brand-label:has(.romb-serp-brand) { align-items:flex-end; padding-bottom:0; }
+    & .romb-brand-label > span.romb-serp-brand {
+      display:block; height:var(--strip-height); background:transparent;
+    }
+    & .romb-serp-brand svg { position:relative; top:50%; translate:0 -50%; background:transparent; }
+    & #romb-brand-target-frame > span { margin-bottom:0; }
   }
   /* The heading is outside the automatic button formatter. */
   #rhomb-pendulum .romb-draft-name { width:max-content; height:16px; }
@@ -505,20 +563,21 @@
     position:fixed; inset:auto; margin:0; z-index:2147483646;
     pointer-events:none; user-select:none; isolation:isolate;
     box-sizing:border-box; padding:0; border:0;
-    clip-path:polygon(0 var(--tip),var(--tip) 0,calc(100% - var(--tip)) 0,100% var(--tip),
-      100% calc(100% - var(--tip)),calc(100% - var(--tip)) 100%,var(--tip) 100%,0 calc(100% - var(--tip)));
-    background:var(--edge); text-align:center; color:#e3f5ff; font:18px/1 "Segoe UI Symbol",sans-serif;
+    text-align:center; color:#e3f5ff; font:16px/1 "Segoe UI Symbol",sans-serif;
   }
   #romb-serp-preview * { pointer-events:none; }
-  #romb-serp-preview::before {
-    content:""; position:absolute; z-index:-1; inset:var(--rim); clip-path:inherit;
-    background:var(--romb-button-fill);
+  /* Only clip the frame. Its height stays identical to the source row. */
+  #romb-serp-preview::before, #romb-serp-preview::after {
+    content:""; position:absolute; z-index:-2; inset:0; background:var(--edge);
+    clip-path:polygon(0 50%,var(--tip) 0,calc(100% - var(--tip)) 0,100% 50%,calc(100% - var(--tip)) 100%,var(--tip) 100%);
+  }
+  #romb-serp-preview::after {
+    z-index:-1; inset:var(--rim); background:var(--romb-button-fill);
   }
   #romb-serp-preview > span {
-    position:absolute; bottom:clamp(0px,calc(100% - 16px),3px); width:max-content;
-    white-space:nowrap; line-height:16px; text-align:left;
+    position:absolute; width:max-content; white-space:nowrap; line-height:16px; text-align:left;
+    background:var(--romb-button-fill);
   }
-  #romb-serp-preview span[data-serp-face="fold"] { line-height:15px; }
   #romb-serp-preview span[data-serp-face="mini"] {
     line-height:12px; max-height:24px; white-space:normal; overflow-wrap:anywhere;
   }

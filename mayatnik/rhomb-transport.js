@@ -733,6 +733,22 @@ window.RhombTransport = (() => {
           brandAnchor.style.setProperty("--panel-guide", (guideY-anchor.top-brandAnchor.clientTop)+"px");
           brandAnchor.style.setProperty("--panel-left", (left.width ? Math.min(0,left.left-anchor.left) : 0)+"px");
           brandAnchor.style.setProperty("--panel-right", (right.width ? Math.min(0,anchor.right-right.right) : 0)+"px");
+          if (serpBrand) {
+            // Follow the sloping sides of Reset and Step at the play diamond's
+            // horizontal diagonal. On phones both controls can be on the left.
+            const triangles = [byId("romb-reset"), stepCounter].map(el => el.getBoundingClientRect())
+              .filter(r => r.width && r.top <= guideY && guideY < r.bottom);
+            const startTab = triangles.filter(r => r.right <= button.left).sort((a,b) => b.right - a.right)[0];
+            const endTab = triangles.find(r => r.left >= button.right);
+            const cut = r => r ? r.width / 2 * (r.bottom - guideY) / r.height : 0;
+            const x1 = startTab ? startTab.right - cut(startTab) : name.left;
+            const x2 = endTab ? endTab.left + cut(endTab) : domain.right;
+            brandAnchor.style.setProperty("--strip-left", x1 - anchor.left - brandAnchor.clientLeft + "px");
+            brandAnchor.style.setProperty("--strip-width", x2 - x1 + "px");
+            brandAnchor.style.setProperty("--strip-start", cut(startTab) + "px");
+            brandAnchor.style.setProperty("--strip-end", cut(endTab) + "px");
+            brandAnchor.style.setProperty("--strip-height", button.height / 2 + "px");
+          }
         }
         playBounds = {trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
           bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,

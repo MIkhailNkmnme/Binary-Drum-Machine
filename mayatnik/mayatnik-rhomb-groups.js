@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.817. */
+  /* Group layout v0.822. */
 
   const layoutVersion = 3;
   // Черновик 2. Столбец, строка заголовка, раскрытие. Отрицательные
@@ -268,6 +268,11 @@
       group.append(view.head, body);
       mountRowOrder(group, content);
       group.classList.add("romb-foldable");
+      if (key === "romb-groups-draft-two") {
+        const name = heading.textContent.trim().toLowerCase();
+        const aliases = {pigment:"крас.", "simple-ink":"чб", paint:"раск.", "axis-search":"оси", "pendulum-route":"ход"};
+        view.head.querySelector(".zgh-title").dataset.edgeLabel = aliases[id] ?? (name.length <= 4 ? name : name.slice(0,4) + ".");
+      }
       view.head.setAttribute("aria-controls", body.id);
       view.head.title = group.getAttribute("aria-label") || heading.textContent;
       view.head.setAttribute("aria-label", view.head.title);
@@ -443,7 +448,11 @@
       }
       for (const group of grid.children) {
         if (!byGroup.has(group) || group.hidden) continue;
-        const height = Math.ceil(group.getBoundingClientRect().height);
+        // Always pack from the single-row footprint. An edge tab can use a
+        // spare row inward, but must never move its own anchor on the next pass.
+        const head = byGroup.get(group).view.head;
+        const extra = head.hasAttribute("data-edge-tall") && !head.hasAttribute("data-romb-hit") ? rowPitch : 0;
+        const height = Math.ceil(group.getBoundingClientRect().height) - extra;
         if (!height) continue;
         const manual = !!desktop && group.classList.contains("romb-draft-positioned");
         const home = useHome && !manual && draftHome.get(group.dataset.rombGroup);
@@ -476,6 +485,7 @@
       if (autoEdges && useHome && !floating && !sideFocus && !desktop.hasAttribute("data-dragging")) {
         packEdges(columnsToPlace, columns, gridHeight, byGroup, rowPitch);
       }
+      const placements = [];
       for (const {group, height, manual, home, stack, target, borrowed} of columnsToPlace) {
         if (borrowed) continue;
         let column = 0, top;
@@ -509,19 +519,47 @@
         }
         slots[column].push({top, end:top + height + gap});
         slots[column].sort((a, b) => a.top - b.top);
+        placements.push({column, top, stack, height});
+      }
+
+      // Decide on the final cells, including displaced groups. A larger
+      // triangle must not displace any later group from its own cell.
+      const edgeGrid = autoEdges && axis && rowPitch && !grid.closest(".romb-hub-four,.romb-hub-scene");
+      for (let {column, top, stack, height} of placements) {
+        const first = stack[0].group;
+        const upwards = first.hasAttribute("data-romb-draft-open-up");
+        let extra = 0;
+        if (edgeGrid && stack.length === 1 && !byGroup.get(first).view.head.hasAttribute("data-romb-hit") &&
+            ((!upwards && top === 0) || (upwards && top + height === gridHeight))) {
+          const y = upwards ? top - rowPitch : top + height;
+          if (y >= 0 && y + rowPitch <= gridHeight && !slots[column].some(s => s.top < y + rowPitch && s.end > y)) {
+            slots[column].push({top:y, end:y + rowPitch});
+            extra = rowPitch;
+            if (upwards) top = y;
+          }
+        }
         for (const item of stack) {
-          if (item.group!==group) item.group.removeAttribute("data-romb-draft-open-up");
+          if (item.group!==first) item.group.removeAttribute("data-romb-draft-open-up");
           item.group.toggleAttribute("data-romb-auto-under", !!item.temporaryChild);
+          const head = byGroup.get(item.group).view.head;
+          const h = item.height + extra;
+          const headerTop = item.group.hasAttribute("data-romb-draft-open-up") ? top + h - rowPitch - extra : top;
+          const edge = !edgeGrid ? "" : headerTop === 0 ? "top"
+            : headerTop + rowPitch + extra === gridHeight ? "bottom"
+            : column === 0 ? "left" : column === columns - 1 ? "right" : "";
+          if (edge && head.dataset.gridEdge !== edge) head.dataset.gridEdge = edge;
+          else if (!edge) delete head.dataset.gridEdge;
+          head.toggleAttribute("data-edge-tall", !!extra);
           item.group.style.gridColumn = String(column + 1);
           // CSS grid lines use integer indices. Keep the fractional part of the
           // anchor separately so even a half-pixel centre survives placement.
           const line = Math.floor(top);
-          item.group.style.gridRow = `${line + 1} / span ${item.height}`;
+          item.group.style.gridRow = `${line + 1} / span ${h}`;
           if (axis) {
             item.group.style.setProperty("--romb-grid-dx", (axis.start(column)-column*trackWidth)+"px");
             item.group.style.setProperty("--romb-grid-dy", (top-line)+"px");
           }
-          top+=item.height;
+          top+=h;
         }
       }
       if (!reorderTabs) grid.dispatchEvent(new Event("romb-tab-layout"));

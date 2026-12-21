@@ -64,7 +64,8 @@
   }
 
   function showPreview(control) {
-    if (!control?.isConnected || control.offsetHeight !== 15 || loupe?.matches('[aria-pressed="true"]') ||
+    const edgeTab = control?.hasAttribute("data-grid-edge");
+    if (!control?.isConnected || (!edgeTab && control.offsetHeight !== 15) || loupe?.matches('[aria-pressed="true"]') ||
         control.closest("[data-find-results]") && !control.closest("[data-romb-hit]") ||
         control.closest(".romb-frame-speed, .zgh-pin, [contenteditable]") ||
         control.querySelector("input:not([type=hidden]),select,textarea")) return closePreview();
@@ -83,16 +84,24 @@
     const range = document.createRange();
     range.selectNodeContents(caption);
     const ink = range.getBoundingClientRect();
-    const short = caption.dataset.serpShort;
+    const short = edgeTab ? caption.dataset.edgeLabel : caption.dataset.serpShort;
     const cap = caption.getBoundingClientRect();
+    if (edgeTab) ctx.font = micro;
     const prefixWidth = short ? ctx.measureText(short).width : ink.width;
-    const origin = short ? cap.left + (cap.width - prefixWidth) / 2 : ink.left;
+    if (edgeTab) ctx.font = main;
+    let origin = short ? cap.left + (cap.width - prefixWidth) / 2 : ink.left;
+    // In the full view each pin occupies 15px at its end of the row.
+    if (edgeTab) origin = Math.max(box.left + 18, Math.min(origin, box.right - 18 - prefixWidth));
     const extra = short ? Math.max(0, ctx.measureText(label).width - prefixWidth) : 0;
     const limit = document.documentElement.clientWidth;
-    const top = Math.max(0, box.bottom - 31);
-    const tip = Math.min(7.5, (box.bottom - top) / 2);
+    const top = box.top;
+    const tip = 7.5;
     const items = marks.map(el => {
-      const rect = el.getBoundingClientRect();
+      let rect = el.getBoundingClientRect();
+      if (edgeTab && el.matches(".zgh-pin")) {
+        const x = el.matches(".zgh-pin-left") ? box.left : box.right - rect.width;
+        rect = new DOMRect(x, box.bottom - 14, rect.width, rect.height);
+      }
       return {el, rect, before:rect.left < origin};
     });
     const trailing = items.filter(i => !i.before);
@@ -117,7 +126,7 @@
     preview.style.setProperty("--tip", tip + "px");
     preview.style.left = left + "px";
     preview.style.top = top + "px";
-    preview.style.height = box.bottom - top + "px";
+    preview.style.height = box.height + "px";
     preview.style.width = width + "px";
     preview.style.color = control.matches(":disabled") ? "#99a9b1" : selected ? edge : "#e3f5ff";
     preview.replaceChildren();
@@ -146,8 +155,11 @@
       const span = document.createElement("span");
       span.textContent = label;
       span.style.left = textX - left + "px";
+      // The letters alone unfold above the row. Keep their bottom anchored.
+      const baseline = edgeTab ? cap.bottom : box.bottom;
+      span.style.bottom = box.bottom - baseline + Math.min(3, baseline - 16) + "px";
       if (/[0-9A-Za-zА-Яа-яЁё]/.test(label)) {
-        span.dataset.serpFace = box.bottom < 16 ? "fold" : "normal";
+        span.dataset.serpFace = "normal";
         if (short && ctx.measureText(label).width > space) {
           span.dataset.serpFace = "mini";
           span.style.width = space + "px";
