@@ -701,18 +701,35 @@
     --serp-hex:polygon(0 50%,7.5px 0,calc(100% - 7.5px) 0,100% 50%,calc(100% - 7.5px) 100%,7.5px 100%);
   }
   #rhomb-pendulum .romb-size-tab .romb-route-options { gap:var(--serp-gap); }
+  /* One diamond, with the full 127px slider crossing its horizontal
+     diagonal. The message below the control never shifts the slider. */
+  #rhomb-pendulum .romb-size-tab form {
+    position:relative;
+    --size-diameter:var(--serp-half);
+    --size-line:15px;
+  }
   #rhomb-pendulum .romb-size-tab .romb-size-buttons {
-    grid-template-columns:var(--serp-quarter) var(--serp-half) var(--serp-quarter);
-    height:var(--serp-height); gap:var(--serp-gap);
+    grid-template-columns:var(--serp-quarter) var(--size-diameter) var(--serp-quarter);
+    height:var(--size-diameter); gap:var(--serp-gap); align-items:start;
   }
-  #rhomb-pendulum .romb-size-tab .romb-size-buttons,
-  #rhomb-pendulum .romb-size-tab .romb-size-buttons button {
-    line-height:var(--serp-height); font-size:13px;
+  #rhomb-pendulum .romb-size-buttons button {
+    height:15px; margin-top:8px; clip-path:var(--serp-hex);
   }
-  #rhomb-pendulum .romb-size-buttons button { clip-path:var(--serp-hex); }
-  #rhomb-pendulum .romb-size-track { clip-path:var(--serp-hex); }
-  #rhomb-pendulum .romb-size-buttons .romb-size-track::before {
-    clip-path:polygon(0 50%,6.5px 0,calc(100% - 6.5px) 0,100% 50%,calc(100% - 6.5px) 100%,6.5px 100%);
+  #rhomb-pendulum .romb-size-track {
+    height:100%; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  }
+  #rhomb-pendulum .romb-size-track :is(input,output) {
+    --serp-face:"Zerk Serp Mini Narrow";
+    inset:10px 0 auto; height:16px; font:400 16px/16px var(--serp-face),monospace;
+  }
+  /* Both halves accept a double click. The slider owns the centre. */
+  #rhomb-pendulum .romb-size-track output {
+    inset:0; height:100%; padding-top:10px;
+  }
+  #rhomb-pendulum .romb-size-tab form .romb-size-range {
+    position:absolute; z-index:1; left:0; margin:0;
+    top:calc((var(--size-diameter) - var(--size-line)) / 2);
+    height:var(--size-line);
   }
 
   /* The two level columns have equal row tracks, even for hidden settings. */
