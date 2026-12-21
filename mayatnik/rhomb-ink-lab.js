@@ -1268,6 +1268,7 @@
         }
       }
       const gradientPair=levelGroups && paletteRow('Градиент');
+      const gradientColors=levelGroups && el('div',{className:'level-gradient-colors'});
       const zeroParity=tools.querySelector('.level-parity'), oneParity=zeroParity.cloneNode(true);
       if (levelGroups) {
         zeros.append(zeroParity);
@@ -1322,31 +1323,30 @@
         }
         let depth=1, limit=1;
         const section=bit ? presets : zeros;
-        const rampRow=el('div',{className:'level-gradient'});
         const setGradient=()=>{
           o[enabledKey]=true;
           selectPalette(bit,'gradient');
         };
-        const endpoints=[0,1].map(i=>{
-          const title=(i?'До':'От')+' · цвет градиента для '+name;
-          const input=el('input',{type:'color',title});
-          input.setAttribute('aria-label',title);
-          input.oninput=()=>{o.gradients[bit][i]=input.value;setGradient();};
-          return input;
-        });
-        const gradient=paletteButton(rampRow,window.HubButtonText?.plain?'Градиент':'Град.','Градиент для '+name+' от левого цвета к правому',setGradient);
-        rampRow.prepend(endpoints[0]);
-        rampRow.append(endpoints[1]);
         const solo=el('button',{className:'level-only',type:'button'});
         const soloText=solo.appendChild(document.createTextNode(''));
         solo.dataset.userLabel='';
         solo.onclick=()=>togglePart(o.parityOnly?.side===bit ? null : {depth,side:bit});
         if (levelGroups) {
           section.append(solo);
-          gradient.textContent=String(bit);
+          const gradient=paletteButton(gradientPair,String(bit),'Градиент для '+name+' от левого цвета к правому',setGradient);
           gradient.setAttribute('aria-label','Градиент для '+name);
+          const rampRow=el('div',{className:'level-gradient'});
+          const endpoints=[0,1].map(i=>{
+            const title=(i?'До':'От')+' · цвет градиента для '+name;
+            const input=el('input',{type:'color',title});
+            input.setAttribute('aria-label',title);
+            input.oninput=()=>{o.gradients[bit][i]=input.value;setGradient();};
+            return input;
+          });
+          rampRow.append(endpoints[0],String(bit),endpoints[1]);
           // The zero branch binds first. Display ones on the left in every row.
-          gradientPair.prepend(rampRow);
+          gradientPair.prepend(gradient);
+          gradientColors.prepend(rampRow);
           gradientSync.push(()=>{
             const colors=o.gradients[bit];
             endpoints.forEach((input,i)=>{if(input.value!==colors[i])input.value=colors[i];});
@@ -1618,7 +1618,7 @@
         const listButton=paletteButton(bounds,'Список','Цвета и видимость каждого уровня',()=>setList(!listOpen));
         listButton.setAttribute('aria-controls',editor.id);
         listButton.setAttribute('aria-expanded','false');
-        bar.append(bounds,paletteList);
+        bar.append(paletteList,bounds,gradientColors);
         levelGroups.append(editor);
         editor.innerHTML=`
           <form>
@@ -1801,7 +1801,7 @@
         const actions=el('div',{className:'level-palette-actions'});
         actions.setAttribute('role','group');
         actions.setAttribute('aria-label','Общие действия с палитрами');
-        paletteList.after(actions);
+        gradientColors.before(actions);
         paletteButton(actions,'Сохранить','Сохранить настройки обеих палитр в браузере',savePalette.onclick);
         paletteButton(actions,'Пресеты','Список палитр в этом браузере',()=>{
           renderPresets();
