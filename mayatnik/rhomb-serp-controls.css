@@ -112,7 +112,7 @@
     #rhomb-pendulum .zgh-head > .zgh-title,
     #rhomb-pendulum .zgh-head[data-grid-edge] > .zgh-title::after { text-align:center !important; }
     #rhomb-pendulum .zgh-head:not([data-grid-edge]) > .zgh-title {
-      left:7px !important; right:7px !important;
+      left:var(--serp-pad,7px) !important; right:var(--serp-pad,7px) !important;
     }
     :is(#rhomb-pendulum .zgh-head:not([data-grid-edge]) > .zgh-title,
         #romb-serp-preview > span)[data-serp-first] {
@@ -130,15 +130,15 @@
         [data-serp-face],:has(> .gz-nm),:has(> [data-serp-face])):not(.romb-top-tab,.gz-pair) {
       box-sizing:border-box; text-align:left !important; justify-content:flex-start !important;
       /* A one-pixel bearing puts the first ink column at x=8. */
-      padding-inline:var(--caption-pad,7px) !important;
+      padding-inline:var(--caption-pad,var(--serp-pad,7px)) !important;
     }
     #rhomb-pendulum .romb-control-group :is(button,summary,a.gz-hx,.gz-half):is(
-        [data-serp-face="narrow"],:has(> [data-serp-face="narrow"])) { --caption-pad:8px 7px; }
+        [data-serp-face="narrow"],:has(> [data-serp-face="narrow"])) { --caption-pad:calc(var(--serp-pad,7px) + 1px) var(--serp-pad,7px); }
     #rhomb-pendulum .romb-control-group .romb-parity > button.gz-half.gz-h1 {
-      --caption-pad:14px 7px;
+      --caption-pad:var(--serp-parity-pad,14px) var(--serp-pad,7px);
     }
     #rhomb-pendulum .romb-control-group .romb-parity > button.gz-half.gz-h0 {
-      --caption-pad:7px 14px;
+      --caption-pad:var(--serp-pad,7px) var(--serp-parity-pad,14px);
     }
     /* Selection changes only the caption. Keep the same one-pixel rim
        on list items, split controls and full buttons in either state. */
@@ -148,7 +148,7 @@
       --romb-half-border:var(--line,#465460) !important;
       background:var(--line,#465460) !important;
       filter:none !important; box-shadow:none !important;
-      &::before { inset:1px !important; --cut:6.5px !important; }
+      &::before { inset:1px !important; --cut:var(--serp-inner-cut,6.5px) !important; }
     }
     #rhomb-pendulum .romb-control-group .romb-parity-swap:hover:not(:focus-visible,:active) {
       background:var(--line) !important;
@@ -244,6 +244,20 @@
     --gz-h:var(--serp-height);
     --gz-n:7.5px;
   }
+  /* A 14 px master uses two grid steps. Keep the transport and the
+     independent size tab on their own geometry. */
+  :scope[data-serp-tall] :is(.romb-draft-controls,.romb-zen-grid,#romb-controls) {
+    --romb-grid-row:32px;
+  }
+  :scope[data-serp-tall] #rhomb-pendulum :is(.romb-control-group,#romb-level-groups) {
+    --serp-height:31px;
+    --gz-h:var(--serp-height);
+    --gz-n:15.5px;
+    --serp-hex:polygon(0 50%,15.5px 0,calc(100% - 15.5px) 0,100% 50%,calc(100% - 15.5px) 100%,15.5px 100%);
+    --serp-inner-cut:14.5px;
+    --serp-pad:10px;
+    --serp-parity-pad:17px;
+  }
   #rhomb-pendulum #romb-handset { width:var(--serp-width); gap:var(--serp-gap); }
   #rhomb-pendulum .romb-motion-group { grid-template-columns:repeat(2,var(--serp-width)); }
   @media(max-width:300px) {
@@ -288,7 +302,7 @@
     mask:none;
   }
   #rhomb-pendulum .gz-hx:not(.gz-pair):where(:not(.romb-frame-speed *))::before {
-    --cut:6.5px;
+    --cut:var(--serp-inner-cut,6.5px);
     clip-path:polygon(0 50%,var(--cut) 0,calc(100% - var(--cut)) 0,100% 50%,calc(100% - var(--cut)) 100%,var(--cut) 100%);
   }
   #rhomb-pendulum .gz-hx:not(.gz-pair):where(:not(.romb-frame-speed *)):is([aria-pressed=true],[aria-expanded=true])::before { --cut:5.5px; }
@@ -420,7 +434,7 @@
 
   /* The 14px master can have a two-pixel descender. Leave the last
      pixel in the grid gap visible without changing button dimensions. */
-  #rhomb-pendulum .romb-control-group :is(.gz-hx:not(.gz-pair),.gz-half):is(
+  :scope:not([data-serp-tall]) #rhomb-pendulum .romb-control-group :is(.gz-hx:not(.gz-pair),.gz-half):is(
       [data-serp-face="normal"],[data-serp-face="narrow"],:has(> .gz-nm:is([data-serp-face="normal"],[data-serp-face="narrow"]))) {
     --serp-hex:polygon(0 50%,7.5px 0,calc(100% - 7.5px) 0,100% 50%,
       calc(100% - 7.5px) 100%,calc(100% - 7.5px) calc(100% + 1px),
@@ -451,10 +465,10 @@
   #rhomb-pendulum .gz-hx.gz-pair.gz-split.gz-wl > .gz-half.gz-h0 { width:auto; }
   #rhomb-pendulum .gz-hx.gz-pair.romb-parity { gap:var(--serp-gap); }
   #rhomb-pendulum .romb-parity > .gz-half.gz-h0 {
-    clip-path:polygon(0 50%,7.5px 0,100% 0,calc(100% - 7.5px) 50%,100% 100%,7.5px 100%);
+    clip-path:polygon(0 50%,var(--gz-n) 0,100% 0,calc(100% - var(--gz-n)) 50%,100% 100%,var(--gz-n) 100%);
   }
   #rhomb-pendulum .romb-parity > .gz-half.gz-h1 {
-    clip-path:polygon(0 0,calc(100% - 7.5px) 0,100% 50%,calc(100% - 7.5px) 100%,0 100%,7.5px 50%);
+    clip-path:polygon(0 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,0 100%,var(--gz-n) 50%);
   }
   #rhomb-pendulum .gz-pair.romb-size-row { gap:var(--serp-gap); }
   #rhomb-pendulum .gz-pair.romb-size-row > .gz-half {
@@ -519,16 +533,16 @@
   :scope #romb-level-groups section > button,
   :scope #romb-level-groups .level-summary > button,
   :scope #romb-level-groups .level-parity > button {
-    width:var(--serp-width); --tip:7.5px;
+    width:var(--serp-width); --tip:var(--gz-n,7.5px);
   }
   :scope #romb-level-groups .level-filter { gap:var(--serp-gap); }
-  :scope #romb-level-groups .level-filter button { --tip:7.5px; padding-inline:6px; }
+  :scope #romb-level-groups .level-filter button { --tip:var(--gz-n,7.5px); padding-inline:6px; }
   :scope #romb-level-groups .level-gradient,
   :scope #romb-level-groups .level-parity div { gap:var(--serp-gap); }
   :scope #romb-level-groups .level-gradient input { width:var(--serp-quarter); }
   :scope #romb-level-groups .level-gradient button,
   :scope #romb-level-groups .level-parity .level-follow button {
-    width:var(--serp-half); --tip:7.5px; padding:0;
+    width:var(--serp-half); --tip:var(--gz-n,7.5px); padding:0;
   }
   :scope #romb-level-groups .level-follow label { width:var(--serp-half); justify-content:center; gap:3px; }
   :scope #romb-level-groups .level-parity output { width:var(--serp-half); line-height:7px; }
@@ -541,7 +555,7 @@
   :scope #romb-level-table .level-visibility {
     grid-template-columns:repeat(auto-fit,var(--serp-width)); gap:var(--serp-gap);
   }
-  :scope #romb-level-table .level-visibility button { width:var(--serp-width); --tip:7.5px; }
+  :scope #romb-level-table .level-visibility button { width:var(--serp-width); --tip:var(--gz-n,7.5px); }
   :scope #romb-ink-lab :is(.ink-list,.ink-select,.ink-result) { width:var(--serp-width); }
   :scope #romb-ink-lab .ink-list { gap:var(--serp-gap); }
   :scope #romb-ink-lab :is(.ink-select,.ink-select select,.ink-result,#romb-ink-reset,.ink-trio,.ink-trio > button) {

@@ -352,6 +352,7 @@
   const size = byId("romb-size");
   const presetSizes = Array.from(size.options, option => Number(option.value));
   const maxDraftSize = 2 ** 14;
+  const maxSliderSize = 2 ** 12;
   function validSize(n) {
     return presetSizes.includes(n) || (draftTwo && Number.isSafeInteger(n) && n >= 8 && n <= maxDraftSize);
   }
@@ -16114,7 +16115,7 @@
         </div>
         <button type="button"></button>
       </div>
-      <input class="romb-size-range" type="range" min="8" max="${maxDraftSize}" step="1" aria-label="Размер поля. Enter для ввода числа">
+      <input class="romb-size-range" type="range" min="8" max="${maxSliderSize}" step="1" aria-label="Размер поля до ${maxSliderSize}. Enter для ввода до ${maxDraftSize}">
       <small aria-live="polite"></small>`;
     const [input,range] = form.querySelectorAll("input");
     const [minus,plus] = form.querySelectorAll("button");
@@ -16123,12 +16124,13 @@
     function preview() {
       const control=input.hidden ? range : input;
       control.setCustomValidity("");
-      const n=control.valueAsNumber;
-      if (!input.hidden && validSize(n)) range.value=input.value;
-      value.textContent=range.value;
+      // Keep the exact size in the number input even when the slider is at its limit.
+      const n=input.valueAsNumber;
+      if (validSize(n)) range.value=String(Math.min(n,maxSliderSize));
+      value.textContent=input.value;
       let error="", message="";
       if (!validSize(n)) message="8 – "+maxDraftSize;
-      else if (n>4096) {
+      else if (n>maxSliderSize) {
         const {columns,height,error:reason}=fieldSize(undefined,undefined,undefined,widthSubtractOne,n);
         const cells=columns*height;
         error=reason || (cells>0x7fffffff ? "Слишком много ячеек" : "");
@@ -16147,7 +16149,7 @@
       plus.textContent=editing?"✓":"›";
       minus.setAttribute("aria-label",editing?"Отменить":"Уменьшить на один");
       plus.setAttribute("aria-label",editing?"Применить":"Увеличить на один");
-      input.value=range.value=size.value;
+      input.value=size.value;
       preview();
       if (editing) {
         input.focus({preventScroll:true});
@@ -16157,7 +16159,7 @@
     }
     function applySize() {
       const control=input.hidden ? range : input;
-      const n=control.valueAsNumber;
+      const n=input.valueAsNumber;
       if (size.disabled || !control.reportValidity() || !validSize(n)) return;
       if (n!==Number(size.value)) {
         setSize(n);
@@ -16175,13 +16177,16 @@
         else mode(false);
         return;
       }
-      range.stepUp(delta);
+      input.stepUp(delta);
       preview();
       applySize();
     }
     minus.onclick=()=>step(-1);
     plus.onclick=()=>step(1);
-    range.addEventListener("input",preview);
+    range.addEventListener("input",()=>{
+      input.value=range.value;
+      preview();
+    });
     range.addEventListener("change",applySize);
     input.addEventListener("input",preview);
     value.addEventListener("pointerup",event=>{

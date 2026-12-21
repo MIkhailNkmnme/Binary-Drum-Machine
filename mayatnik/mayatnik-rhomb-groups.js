@@ -451,7 +451,7 @@
         // Always pack from the single-row footprint. An edge tab can use a
         // spare row inward, but must never move its own anchor on the next pass.
         const head = byGroup.get(group).view.head;
-        const extra = head.hasAttribute("data-edge-tall") && !head.hasAttribute("data-romb-hit") ? rowPitch : 0;
+        const extra = rowPitch === 16 && head.hasAttribute("data-edge-tall") && !head.hasAttribute("data-romb-hit") ? rowPitch : 0;
         const height = Math.ceil(group.getBoundingClientRect().height) - extra;
         if (!height) continue;
         const manual = !!desktop && group.classList.contains("romb-draft-positioned");
@@ -529,7 +529,7 @@
         const first = stack[0].group;
         const upwards = first.hasAttribute("data-romb-draft-open-up");
         let extra = 0;
-        if (edgeGrid && stack.length === 1 && !byGroup.get(first).view.head.hasAttribute("data-romb-hit") &&
+        if (edgeGrid && rowPitch === 16 && stack.length === 1 && !byGroup.get(first).view.head.hasAttribute("data-romb-hit") &&
             ((!upwards && top === 0) || (upwards && top + height === gridHeight))) {
           const y = upwards ? top - rowPitch : top + height;
           if (y >= 0 && y + rowPitch <= gridHeight && !slots[column].some(s => s.top < y + rowPitch && s.end > y)) {
@@ -548,7 +548,7 @@
             : headerTop + rowPitch + extra === gridHeight ? "bottom" : "";
           if (edge && head.dataset.gridEdge !== edge) head.dataset.gridEdge = edge;
           else if (!edge) delete head.dataset.gridEdge;
-          head.toggleAttribute("data-edge-tall", !!extra);
+          head.toggleAttribute("data-edge-tall", !!extra || (!!edge && rowPitch === 32));
           item.group.style.gridColumn = String(column + 1);
           // CSS grid lines use integer indices. Keep the fractional part of the
           // anchor separately so even a half-pixel centre survives placement.

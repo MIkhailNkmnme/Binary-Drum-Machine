@@ -191,7 +191,7 @@
       // A bottom tab borrows space above its actual grid cell.
       if (groupsOnly && head.matches('[data-grid-edge="bottom"][data-edge-tall]')) {
         const row = parseFloat(getComputedStyle(grid).getPropertyValue("--romb-grid-row"));
-        return new DOMRect(rect.left, rect.top + row, rect.width, rect.height - row);
+        if (rect.height > row) return new DOMRect(rect.left, rect.top + row, rect.width, rect.height - row);
       }
       return rect;
     }

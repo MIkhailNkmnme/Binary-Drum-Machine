@@ -257,6 +257,7 @@
       function choose(choice) {
         closePreview();
         groupFace = choice.dataset.serpChoice;
+        document.documentElement.toggleAttribute("data-serp-tall", choice.value === "14");
         for (const item of choices) item.setAttribute("aria-pressed", String(item === choice));
         summary.querySelector(".gz-nm").textContent = "шрифт " + choice.value + (groupFace === "narrow" ? " узкий" : "");
         summary.setAttribute("aria-label", "Шрифт кнопок · " + choice.getAttribute("aria-label"));
@@ -271,7 +272,7 @@
         picker.open = false;
         summary.focus({preventScroll:true});
         try { localStorage.setItem(key, groupFace); } catch { /* Session only. */ }
-        // Fixed-size rows do not resize when the font changes.
+        // Faces with the same row height also need a fresh width measurement.
         for (const control of document.querySelectorAll(controls)) schedule(control);
       });
     }
@@ -281,7 +282,10 @@
     function measure(control, changes) {
       if (!control.isConnected || !control.clientWidth) return;
       const readout = control.matches("#romb-level-groups .level-parity output");
-      const compact = !readout && (control.offsetHeight === 15 || control.matches(".romb-checker-pair > .gz-pm"));
+      const inGroup = control.closest(".romb-control-group,#romb-level-groups");
+      const buttonRow = !readout && (control.offsetHeight === 15 ||
+        (inGroup && control.offsetHeight === 31 && document.documentElement.hasAttribute("data-serp-tall")) ||
+        control.matches(".romb-checker-pair > .gz-pm"));
       const style = getComputedStyle(control);
       const inner = control.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       const horizontal = style.display.includes("flex") && style.flexDirection.startsWith("row");
@@ -315,13 +319,13 @@
         if (type.fontSize === "0px" && !heading && !part.hasAttribute("data-serp-short")) continue;
         const label = captionCase(part, text);
         ctx.font = main;
-        const fixed = control.dataset.serpChoice;
-        const inGroup = control.closest(".romb-control-group,#romb-level-groups");
-        const face = fixed || (readout ? "micro" : compact ? (inGroup ? groupFace : "fold") :
+        const fixed = control.dataset.serpChoice ||
+          (control.matches(".romb-size-track output") && label.length >= 5 ? "mini" : null);
+        const face = fixed || (readout ? "micro" : buttonRow ? (inGroup ? groupFace : "fold") :
           ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini");
         ctx.font = faces[face];
         if (heading) space -= face === "narrow" ? 2 : 1;
-        const canShorten = compact && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&
+        const canShorten = buttonRow && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&
           !part.matches("output,[style*='--swatches']");
         const plain = canShorten && control.closest(".romb-control-group") ? groupLabel(label) : label;
         const short = canShorten ? fitLabel(plain, space) || (plain !== label ? plain : "") : "";
