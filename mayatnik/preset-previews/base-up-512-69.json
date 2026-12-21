@@ -1,0 +1,60 @@
+{
+  "id": "base-up-512-69",
+  "file": "base-up-512-69.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 5,
+    "dx": 1,
+    "dy": 0,
+    "width": 103,
+    "height": 65,
+    "pixelScale": 1,
+    "padding": {
+      "left": 12,
+      "top": 31,
+      "right": 13,
+      "bottom": 32
+    }
+  },
+  "frame": 69,
+  "openingFrame": 69,
+  "source": {
+    "id": "base-up-512-69",
+    "width": 1023,
+    "height": 324,
+    "fieldWidth": 1023,
+    "fieldHeight": 1023,
+    "frame": 69,
+    "openingFrame": 69,
+    "firstRow": 315,
+    "endRow": 639,
+    "firstSampleX": 256,
+    "edge": "up",
+    "renderer": "tools/mayatnik-journal/base-up-512-69/render.cjs"
+  },
+  "axis": [
+    "vertical"
+  ],
+  "symmetryProof": {
+    "basis": "rendered occupied mask",
+    "occupied": {
+      "vertical": {
+        "mismatchedPairs": 0
+      },
+      "horizontal": {
+        "mismatchedPairs": 1530
+      }
+    },
+    "rgba": {
+      "vertical": {
+        "mismatchedPairs": 0
+      },
+      "horizontal": {
+        "mismatchedPairs": 1622
+      }
+    }
+  }
+}
