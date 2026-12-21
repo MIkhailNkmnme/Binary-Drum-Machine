@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- АзъБукъ v0.075 · АЗБ-075 · В редакторе Серп и Чертёжный · тип Б. -->
 <!-- АзъБукъ v0.074 · АЗБ-074 · Число битов для каждой матрицы. -->
 <!-- АзъБукъ v0.073 · АЗБ-073 · Построение и сравнение трёх размеров Серпа. -->
 <!-- АзъБукъ v0.072 · АЗБ-072 · Сложение строк Серпа от краёв к середине. -->
@@ -12,7 +13,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius АзъБукъ v0.074</title>
+<title>Zerkalius АзъБукъ v0.075</title>
 <!-- v0.066 · АЗБ-066: Шахматка чередует чёрный и белый верхний левый угол; отмена и сохранение через текущий рисунок. -->
 <!-- v0.065 · АЗБ-065: чёрно-белая шахматка 0/1 в нижнем поле; клетки 1, 4 или 16 физических пикселей. -->
 <!-- v0.064 · АЗБ-064: русские буквы в шести клеточных начертаниях 8-bit Operator. -->
@@ -409,7 +410,7 @@
 <header>
   <div class="title">
     <div id="head" class="pbtn" role="heading" aria-level="1" aria-label="АЗЪ-БУКЪ"></div>
-    <span class="pbtn ver" aria-label="v0.074"></span>
+    <span class="pbtn ver" aria-label="v0.075"></span>
   </div>
 
   <a id="hubLink" href="index.html" title="Открыть хаб">Хаб</a>
@@ -418,7 +419,7 @@
 <main>
   <section class="font-library" aria-label="Шрифт для клеточного редактора">
     <label for="fontSelect">Шрифт</label>
-    <select id="fontSelect" aria-describedby="fontInfo"><option value="thin">АзъБукъ · тонкая</option></select>
+    <select id="fontSelect" aria-describedby="fontInfo"></select>
     <p id="fontInfo" role="status"></p>
     <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/azbuk/README.md">Источники и сравнение структуры</a>
   </section>
@@ -525,7 +526,7 @@
     </div>
   </section>
 
-  <div id="sheet"><div class="sheet-toolbar"><div class="bar field-controls"><span id="azbukWeightControls"><span class="lbl">толщина</span><span class="spacing-switch weight-switch" role="group" aria-label="Толщина"><button id="weightBold" type="button" aria-pressed="true" title="Толстое начертание: штрих шириной в две клетки">обычная</button><button id="weightThin" type="button" aria-pressed="false" title="Тонкое начертание: штрих шириной в одну клетку">тонкая</button></span></span>    <span class="gap-slider" id="trackControl" title="Пустые ячейки между буквами; 0 — клетки букв касаются">
+  <div id="sheet"><div class="sheet-toolbar"><div class="bar field-controls"><span class="gap-slider" id="trackControl" title="Пустые ячейки между буквами; 0 — клетки букв касаются">
       <span class="gap-rail" aria-hidden="true"></span>
       <button class="gap-step prev" type="button" aria-label="Уменьшить зазор"></button>
       <input id="track" type="range" aria-label="Зазор в ячейках" min="0" max="8" step="1" value="1">
@@ -624,9 +625,7 @@
   </div>
 </main>
 
-<script src="azbuk/fonts/operator-masks.js?v=063"></script>
-<script src="azbuk/fonts/operator-cyrillic.js?v=064"></script>
-<script src="azbuk/fonts/kraftwerk-segment.js?v=068"></script>
+<script src="azbuk/fonts/serp-rows.js?v=070"></script>
 <script src="azbuk/fonts/drafting-type-b.js?v=069"></script>
 <script>
 const BASE = { bold: {
@@ -963,17 +962,28 @@ const FONT_INFO = {
   thin: {id: 'thin', label: 'АзъБукъ · тонкая', box: 8},
   'kraftwerk-frame': {id: 'kraftwerk-frame', label: 'Kraftwerk · цифры по кадру (эскиз)', box: 10, cellAspect: 1}
 };
-for (const font of window.AzbukImportedFonts || []) {
-  if (!font.id || !font.masks || Object.hasOwn(BASE, font.id)) continue;
-  const cyrillic = window.AzbukOperatorCyrillic?.[font.id];
-  BASE[font.id] = {...font.masks, ...cyrillic?.masks};
-  FONT_INFO[font.id] = {
-    ...font,
-    label: cyrillic ? font.label + ' · с кириллицей' : font.label,
-    descend: {...font.descend, ...cyrillic?.descend},
-    cyrillic: Boolean(cyrillic)
-  };
+// Expand the regular Serp master to its editable primary pixel layer.
+// The two one-pixel side bearings are part of the advance in the TTF.
+BASE.serp = {};
+FONT_INFO.serp = {
+  id: 'serp', label: 'Серп', cellAspect: 1, descend: {},
+  description: 'Основной Серп · одна клетка редактора равна одному пикселю яркой диагонали. Правки сохраняются отдельно от образцов ниже.'
+};
+for (const [ch, [cols, ...masks]] of Object.entries(window.AzbukSerpRows)) {
+  const rows = [];
+  for (let y = 0; y < Math.max(7, masks.length); y++) {
+    const bits = (masks[y] ?? 0).toString(2).padStart(cols, '0');
+    rows.push('0' + bits.replace(/[01]/g, '$&0') + '0', '0' + bits.replace(/[01]/g, '0$&') + '0');
+  }
+  BASE.serp[ch] = rows;
+  if (rows.length > 14) FONT_INFO.serp.descend[ch] = rows.length - 14;
 }
+const drafting = window.AzbukImportedFonts?.find(font => font.id === 'drafting-type-b');
+if (drafting) {
+  BASE[drafting.id] = drafting.masks;
+  FONT_INFO[drafting.id] = drafting;
+}
+const editorFonts = ['serp', 'drafting-type-b'].filter(id => Object.hasOwn(BASE, id));
 const KEY = 'azbuk-edits-v2';
 let EDITS = { bold: {}, thin: {} };
 try { EDITS = Object.assign(EDITS, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
@@ -996,32 +1006,21 @@ const SYM = '.,:;!?-+=/\\%()[]{}<>«»"\'№#@&*_|~^$';
 let uid = 0;
 let cellSize = 4;
 const savedFont = localStorage.getItem('azbuk-font');
-let activeSet = Object.hasOwn(BASE, savedFont) ? savedFont : (localStorage.getItem('azbuk-weight') === 'thin' ? 'thin' : 'bold');
+let activeSet = editorFonts.includes(savedFont) ? savedFont : 'serp';
 const savedEditChar = localStorage.getItem('azbuk-edit-char');
 let editChar = Object.hasOwn(G[activeSet], savedEditChar) ? savedEditChar : (G[activeSet]['А'] ? 'А' : 'A');
 const fontSelect = document.getElementById('fontSelect');
-for (const [id, info] of Object.entries(FONT_INFO)) {
-  if (id === 'thin') continue;
-  const option = document.createElement('option');
-  option.value = id; option.textContent = info.label; fontSelect.append(option);
-}
+for (const id of editorFonts) fontSelect.add(new Option(FONT_INFO[id].label, id));
 fontSelect.value = activeSet;
 function updateFontInfo() {
-  const note = document.getElementById('fontInfo');
-  note.textContent = FONT_INFO[activeSet].description || (activeSet === 'kraftwerk-frame'
-    ? 'Цифры 1–8 — эскиз клеток по кадру, точная сетка не подтверждена. 0, 9 и буквы взяты из тонкой Азбуки. Это не установленный оригинальный шрифт Kraftwerk.'
-    : activeSet === 'thin' || activeSet === 'bold'
-    ? 'АзъБукъ · ' + (activeSet === 'bold' ? 'обычное' : 'тонкое') + ' начертание. Правки сохраняются отдельно для каждого шрифта.'
-    : FONT_INFO[activeSet].cyrillic
-    ? 'Латиница, цифры и знаки взяты из TTF. 66 русских букв, включая Ё и ё, добавлены для клеточного редактора. Правки и сброс относятся к выбранному начертанию.'
-    : '8-bit Operator · ' + Object.keys(BASE[activeSet]).length + ' символов из TTF. Правки и сброс относятся к выбранному начертанию.');
+  document.getElementById('fontInfo').textContent = FONT_INFO[activeSet].description;
 }
 function selectFont(set) {
-  if (!Object.hasOwn(BASE, set)) return;
+  if (!editorFonts.includes(set)) return;
   activeSet = set;
+  lattice = loadLattice();
   fontSelect.value = set;
   localStorage.setItem('azbuk-font', set);
-  if (set === 'thin' || set === 'bold') localStorage.setItem('azbuk-weight', set);
   if (!Object.hasOwn(G[set], editChar)) editChar = G[set]['А'] ? 'А' : 'A';
   localStorage.setItem('azbuk-edit-char', editChar);
   updateFontInfo();
@@ -1048,8 +1047,12 @@ requestAnimationFrame(fitTextInput);
 window.addEventListener('load', fitTextInput);
 window.addEventListener('resize', fitTextInput);
 let textArtwork = null;
-const savedLattice = localStorage.getItem('azbuk-lattice');
-let lattice = ['tri', 'sq', 'rmbl', 'rmbr'].includes(savedLattice) ? savedLattice : 'tri';
+const latticeKey = () => activeSet === 'serp' ? 'azbuk-serp-lattice' : 'azbuk-lattice';
+function loadLattice() {
+  const saved = localStorage.getItem(latticeKey());
+  return ['tri', 'sq', 'rmbl', 'rmbr'].includes(saved) ? saved : (activeSet === 'serp' ? 'sq' : 'tri');
+}
+let lattice = loadLattice();
 const trk = document.getElementById('track');
 const trackKey = 'azbuk-track-cells';
 const savedTrack = Number(localStorage.getItem(trackKey) ?? 1);
@@ -1246,7 +1249,6 @@ function sizeControls(cell) {
 
 function renderSheet(cell) {
   sizeControls(cell);
-  syncWeightUI();
   document.querySelectorAll('[data-lat]').forEach(button => {
     const selected = button.dataset.lat === lattice;
     button.classList.toggle('on', selected);
@@ -1602,7 +1604,7 @@ document.getElementById('editLabel').addEventListener('click', () => {
 
 document.querySelectorAll('.bar [data-lat]').forEach(b => b.addEventListener('click', () => {
   lattice = b.dataset.lat;
-  localStorage.setItem('azbuk-lattice', lattice);
+  localStorage.setItem(latticeKey(), lattice);
   renderSheet(cellSize);
   if (!document.getElementById('editor').hidden) renderEditor();
 }));
@@ -1613,16 +1615,6 @@ document.getElementById('fieldGridToggle').addEventListener('click', () => {
   renderAlphabet(cellSize);
 });
 
-function syncWeightUI() {
-  const bold = document.getElementById('weightBold'), thin = document.getElementById('weightThin');
-  if (!bold || !thin) return;
-  document.getElementById('azbukWeightControls').hidden = activeSet !== 'bold' && activeSet !== 'thin';
-  bold.setAttribute('aria-pressed', String(activeSet === 'bold'));
-  thin.setAttribute('aria-pressed', String(activeSet === 'thin'));
-}
-function setWeight(set) { if (set === 'bold' || set === 'thin') selectFont(set); }
-document.getElementById('weightBold').addEventListener('click', () => setWeight('bold'));
-document.getElementById('weightThin').addEventListener('click', () => setWeight('thin'));
 let editorFitFrame = 0;
 window.addEventListener('resize', () => {
   if (document.getElementById('editor').hidden) return;
@@ -2411,7 +2403,6 @@ renderEditor();
 
 </script>
 <script src="azbuk/local-font-preview.js?v=063"></script>
-<script src="azbuk/fonts/serp-rows.js?v=070"></script>
 <script src="azbuk/serp-parity.js?v=070"></script>
 <script src="azbuk/serp-edge-fold.js?v=072"></script>
 <script src="azbuk/fonts/serp-micro-rows.js?v=071"></script>
