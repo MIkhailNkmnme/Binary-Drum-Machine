@@ -829,7 +829,22 @@
       display:block; height:var(--strip-height); background:transparent;
     }
     & .romb-serp-brand svg { position:relative; top:50%; translate:0 -50%; background:transparent; }
-    & #romb-brand-target-frame > span { margin-bottom:0; }
+    /* Move just the digits. The target grip and the scrubber stay put. */
+    & :is(#romb-brand-target-frame,#romb-brand-actual-frame) > span {
+      display:flex; align-items:center; height:var(--strip-height);
+    }
+    & #romb-brand-target-frame > span {
+      margin-bottom:0; translate:0 calc(0px - var(--strip-height));
+    }
+    & #romb-brand-actual-frame > span { top:100%; bottom:auto; }
+    /* Same black/white stem as the frame thumb. The output follows the
+       actual speed position, including the last interval before unlimited. */
+    & #romb-speed-value::after {
+      content:""; position:absolute; pointer-events:none; z-index:-1;
+      inset:auto auto calc(var(--romb-play-size) / 2) 50%;
+      width:2px; height:var(--romb-play-size); translate:-50% 0;
+      box-sizing:border-box; border-left:1px solid #000; background:#fff; clip-path:none;
+    }
   }
   /* The heading is outside the automatic button formatter. */
   #rhomb-pendulum .romb-draft-name { width:max-content; height:16px; }
