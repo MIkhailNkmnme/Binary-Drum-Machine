@@ -2,18 +2,18 @@
    the site's original font for icons, editor fields and unavailable glyphs. */
 @font-face {
   font-family:"Zerk Serp";
-  src:url("../_fonts/ZerkSerp.ttf?v=827") format("truetype");
+  src:url("../_fonts/ZerkSerp.ttf?v=833") format("truetype");
   font-display:swap;
 }
 @font-face {
   font-family:"Zerk Serp Mini";
-  src:url("../_fonts/ZerkSerpMini.ttf?v=827") format("truetype");
+  src:url("../_fonts/ZerkSerpMini.ttf?v=833") format("truetype");
   font-display:swap;
 }
 
 @font-face {
   font-family:"Zerk Serp Micro";
-  src:url("../_fonts/ZerkSerpMicro.ttf?v=827") format("truetype");
+  src:url("../_fonts/ZerkSerpMicro.ttf?v=833") format("truetype");
   font-display:swap;
 }
 
@@ -97,7 +97,31 @@
       [aria-pressed=true],[aria-expanded=true],[aria-selected=true],[aria-checked=true],
       .gz-on,details[open] > summary) {
       &, & > :is(.gz-nm,[data-serp-face]):not([data-grid-edge] > .zgh-title), & > .zgh-title::after {
-        color:var(--serp-accent) !important;
+        color:var(--serp-selected-ink,var(--serp-accent)) !important;
+      }
+      /* Paint only the active face. The other half, outer rim, swatches
+         and group headings keep their own backgrounds. */
+      &:is(button,summary,a):is(.gz-hx,.gz-half):not(.gz-pair,.romb-top-tab,[data-romb-hit],
+          .romb-color-picker > summary):is([data-serp-face],:has(> .gz-nm,> [data-serp-face])) {
+        --serp-selected-ink:#000;
+        isolation:isolate;
+        &::before {
+          z-index:-1 !important;
+          background-image:repeating-conic-gradient(from 90deg,var(--serp-accent) 0 25%,transparent 25% 50%) !important;
+          background-size:2px 2px !important;
+          background-position:0 0 !important;
+          background-repeat:repeat !important;
+        }
+      }
+    }
+    /* ss01 swaps the two ink levels without moving text or grid pixels.
+       The folded face uses the full-size glyph in the lifted caption. */
+    #rhomb-pendulum:not(:has(#romb-loupe[aria-pressed=true])) .romb-control-group
+        :is(button,summary,a.gz-hx,.gz-half,.zgh-head):not(.gz-pair,.romb-top-tab,[data-grid-edge]):is(:hover,:focus-visible),
+    #romb-serp-preview {
+      &, & [data-serp-face], &[data-serp-short]::after, & [data-serp-short]::after,
+      & [data-serp-first]::before, & [data-serp-first]::after {
+        font-feature-settings:"ss01" 1 !important;
       }
     }
     #rhomb-pendulum .romb-control-group :is(.zgh-pin,.zgh-icon,.zgh-arrow),
@@ -140,7 +164,7 @@
     #rhomb-pendulum .romb-control-group .romb-parity > button.gz-half.gz-h0 {
       --caption-pad:var(--serp-pad,7px) var(--serp-parity-pad,14px);
     }
-    /* Selection changes only the caption. Keep the same one-pixel rim
+    /* Keep the same one-pixel rim
        on list items, split controls and full buttons in either state. */
     #rhomb-pendulum .romb-control-group :is(button,summary,a):is(.gz-hx,.gz-half):not(
       :focus-visible,[data-romb-hit],.gz-pair,.romb-top-tab) {

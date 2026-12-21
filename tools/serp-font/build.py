@@ -1,6 +1,7 @@
 """Build the Zerk Serp faces with Python 3 + fontTools. 16 ppem = one dot per pixel."""
 import json
 from pathlib import Path
+from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
@@ -212,6 +213,7 @@ def build(family, master, height, digit_width, *, folded=False, narrow=False):
     step = (1 if narrow else 2) * UNIT
     advances = {'.notdef': 4 * step}
     layers = {}
+    alternates = []
     for char, rows in pixels.items():
         width = glyph_width(char, rows, digit_width)
         name = cmap[ord(char)]
@@ -224,7 +226,11 @@ def build(family, master, height, digit_width, *, folded=False, narrow=False):
             second = name + '.secondary'
             outlines[second] = glyph(rows, width, height, second=True)
             advances[second] = advances[name]
+            # ss01 reuses the other diagonal with the same advance. PaintGlyph
+            # references the raw outlines, so the two COLR layers never recurse.
             layers[name] = second
+            layers[second] = name
+            alternates.append(f"sub {name} by {second};")
     font = FontBuilder(16 * UNIT, isTTF=True)
     font.setupGlyphOrder(list(outlines))
     font.setupCharacterMap(cmap)
@@ -240,17 +246,20 @@ def build(family, master, height, digit_width, *, folded=False, narrow=False):
     descent = 16 * UNIT - ascent
     font.setupHorizontalHeader(ascent=ascent, descent=-descent)
     slug = family.replace(' ', '')
+    revision = '1.4' if alternates else '1.3'
     font.setupNameTable(dict(familyName=family, styleName='Regular',
-                             uniqueFontIdentifier=slug+'-Regular-1.3',
+                             uniqueFontIdentifier=slug+'-Regular-'+revision,
                              fullName=family+' Regular', psName=slug+'-Regular',
-                             version='Version 1.3'))
+                             version='Version '+revision))
     font.setupOS2(sTypoAscender=ascent, sTypoDescender=-descent,
                   usWinAscent=ascent, usWinDescent=descent,
                   sxHeight=(1 if folded else 2) * max(3, height - 2) * UNIT,
                   sCapHeight=(1 if folded else 2) * height * UNIT)
     font.setupPost()
     add_ink_layers(font.font, layers)
-    font.font['head'].fontRevision = 1.3
+    if alternates:
+        addOpenTypeFeaturesFromString(font.font, "feature ss01 { " + " ".join(alternates) + " } ss01;")
+    font.font['head'].fontRevision = float(revision)
     font.font.recalcTimestamp = False
     font.font['head'].created = font.font['head'].modified = 3880137600
     font.save(Path(__file__).resolve().parents[2] / '_fonts' / (slug + '.ttf'))
