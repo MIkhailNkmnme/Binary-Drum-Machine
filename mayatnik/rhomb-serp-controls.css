@@ -114,18 +114,15 @@
     #rhomb-pendulum .romb-control-group .romb-parity > button.gz-half.gz-h0 {
       --caption-pad:7px 14px;
     }
-    /* Hover alone never changes a command's rim. Keyboard focus, search
-       results and active presses retain their own feedback. */
+    /* Selection changes only the caption. Keep the same one-pixel rim
+       on list items, split controls and full buttons in either state. */
     #rhomb-pendulum .romb-control-group :is(button,summary,a):is(.gz-hx,.gz-half):not(
-      :active,:focus-visible,[data-romb-press],[data-romb-hit],.gz-pair,.romb-top-tab,
-      [aria-pressed=true],[aria-expanded=true],[aria-selected=true],[aria-checked=true],.gz-on,details[open] > summary) {
-      --romb-button-outline:var(--line,#465460);
+      :focus-visible,[data-romb-hit],.gz-pair,.romb-top-tab) {
+      --romb-button-outline:var(--line,#465460) !important;
       --romb-half-border:var(--line,#465460) !important;
       background:var(--line,#465460) !important;
-    }
-    #rhomb-pendulum .romb-control-group :is(button,summary,a):is(.gz-hx,.gz-half):not(
-      :active,:focus-visible,[data-romb-press],[data-romb-hit],.gz-pair,.romb-top-tab):hover {
       filter:none !important; box-shadow:none !important;
+      &::before { inset:1px !important; --cut:6.5px !important; }
     }
     #rhomb-pendulum .romb-control-group .romb-parity-swap:hover:not(:focus-visible,:active) {
       background:var(--line) !important;
@@ -272,9 +269,11 @@
   #rhomb-pendulum .gz-hx:not(.gz-pair):where(:not(.romb-frame-speed *)):active::before { --cut:4.5px; }
   :scope :is(.romb-foldable,#romb-level-groups) .zgh-head>.zgh-title { top:0; height:100%; line-height:var(--serp-height); }
   :scope :is(.romb-foldable,#romb-level-groups) .zgh-head>.zgh-pin { top:50%; translate:0 -50%; }
-  :scope .romb-foldable .zgh-head[aria-expanded=true]::before {
-    clip-path:polygon(0 100%,7.5px 0,calc(100% - 7.5px) 0,100% 100%,calc(100% - 3px) 100%,
-      calc(100% - 8.5px) 2px,8.5px 2px,3px 100%);
+  :scope .romb-foldable .zgh-head[aria-expanded=true]:not([data-grid-edge])::before {
+    content:none;
+  }
+  :scope .romb-foldable .zgh-head[aria-expanded=false]:not([data-grid-edge]) > .zgh-title {
+    color:var(--text,#dbe8ee);
   }
   /* A 2 x 2 tile with hard quadrant boundaries. Only the background
      alternates. The icon, lettering, hit area and rim are separate. */
@@ -364,7 +363,7 @@
       inset:1px auto 1px calc(var(--tab-x) + 2px); width:59px; height:auto;
       clip-path:var(--triangle); --check-ink:var(--face);
     }
-    &[aria-expanded="true"], &:focus-visible { --face:color-mix(in srgb,var(--c,#7cbcff) 32%,#081521); }
+    &:focus-visible { --face:color-mix(in srgb,var(--c,#7cbcff) 32%,#081521); }
     & > .zgh-title {
       z-index:2; left:var(--text-x); right:auto; top:var(--text-y);
       width:var(--text-w); height:15px; line-height:15px; overflow:visible;

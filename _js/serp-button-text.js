@@ -145,13 +145,20 @@
     preview.replaceChildren();
     if (holes) preview.append(holes);
     preview.append(span);
+    // Native picker lists are above every z-index in the document. Keep the
+    // fixed caption in the same top layer as its button, including fullscreen.
+    const host = control.closest("[popover],dialog[open]") || document.fullscreenElement || document.body;
+    if (preview.parentNode !== host) host.append(preview);
+    if (!preview.getClientRects().length) return closePreview();
     caption.setAttribute("data-serp-lifted", "");
-    if (!preview.isConnected) (document.fullscreenElement || document.body).append(preview);
   }
 
   function bindPreview() {
     // The keyboard can switch on the loupe without moving the pointer.
     if (loupe) new MutationObserver(closePreview).observe(loupe, {attributeFilter:["aria-pressed"]});
+    document.addEventListener("beforetoggle", event => {
+      if (source && event.newState === "closed" && event.target.contains(source)) closePreview();
+    }, true);
     document.addEventListener("pointerover", event => {
       if (event.pointerType === "touch" || event.buttons) return;
       const control = event.target.closest(zoomable);
