@@ -27,7 +27,7 @@
 
 @media (hover:hover) {
   #romb-board[data-manual-film] .romb-draft-controls:not([data-romb-draft-flow])
-    .romb-control-group:not(:hover,:has(:focus-visible,[open],#romb-handset)) > .romb-group-panel {visibility:hidden}
+    .romb-control-group:not(:hover,:has(:focus-visible,[open],#romb-handset,[data-romb-hit])) > .romb-group-panel {display:none}
 }
 #romb-manual-film .gz-hx {display:grid;place-items:center;isolation:isolate;position:relative}
 #romb-manual-film .gz-hx .gz-nm {position:static;text-align:center;font:12px/1 monospace}
@@ -36,7 +36,7 @@
 
 @media (hover:hover) {
   #romb-board[data-manual-film] .romb-draft-controls:not([data-romb-draft-flow]) .romb-control-group > .romb-group-panel {
-    position:absolute!important;top:100%;left:0;width:120px;max-height:calc(100dvh - 100px)
+    max-height:calc(100dvh - 100px)
   }
   #romb-board[data-manual-film] .romb-draft-controls .romb-control-group:is(:hover,:has(:focus-visible,[open])) {z-index:45}
 }

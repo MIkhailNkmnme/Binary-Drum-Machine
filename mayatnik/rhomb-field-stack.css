@@ -39,8 +39,8 @@
   /* Вся группа находится выше кнопок строк, включая «Все поля». */
   #romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow]) {z-index:8}
   #romb-board[data-romb-stack] .romb-draft-controls .romb-control-group:is([data-romb-stack-open],[data-romb-held]) {z-index:44}
-  #romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow]) .romb-control-group:not(:hover,[data-romb-stack-open],[data-romb-held],:has(:focus-visible, [open])) > .romb-group-panel {
-    visibility:hidden;
+  #romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow]) .romb-control-group:not(:hover,[data-romb-stack-open],[data-romb-held],:has(:focus-visible, [open], [data-romb-hit])) > .romb-group-panel {
+    display:none;
   }
 }
 @media (max-width:700px) {

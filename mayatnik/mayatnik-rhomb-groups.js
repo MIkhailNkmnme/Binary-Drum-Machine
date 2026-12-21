@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.834. */
+  /* Group layout v0.878. */
 
   const layoutVersion = 3;
   // Черновик 2. Столбец, строка заголовка, раскрытие. Отрицательные
@@ -279,6 +279,8 @@
 
   function mountPackedTabs(grid, byGroup, reorderTabs, draft, autoEdges) {
     let layoutFrame = 0;
+    // Temporary header positions, never written back to the user's layout.
+    const hoverAnchors = new WeakMap();
     function compact() {
       layoutFrame = 0;
       // Fieldsets may expose an unresolved repeat(...) here, not a list of tracks.
@@ -355,7 +357,9 @@
         if (!height) continue;
         const manual = !!desktop && group.classList.contains("romb-draft-positioned");
         const home = useHome && !manual && draftHome.get(group.dataset.rombGroup);
-        visible.push({group, height, manual, home});
+        const hover = floating && !desktop.hasAttribute("data-dragging") && group.matches(":hover")
+          ? hoverAnchors.get(group) : null;
+        visible.push({group, height, manual, home, hover});
       }
       // A docked column occupies one interval. Its children keep their own
       // saved anchors for layouts where the upper group is hidden.
@@ -379,27 +383,29 @@
         }
         columnsToPlace.push({...first,stack,height});
       }
-      const priority = item => item.manual ? 2 : item.home ? 1 : 0;
+      // Place a hover preview at the header the pointer actually entered,
+      // even when another panel had displaced it from its saved cell.
+      const priority = item => item.hover ? 3 : item.manual ? 2 : item.home ? 1 : 0;
       columnsToPlace.sort((a,b)=>priority(b)-priority(a));
       // Only explicitly docked groups share a stack. Closing a neighbour
       // never changes another group's column.
       const edgeGrid = autoEdges && axis && rowPitch && !grid.closest(".romb-hub-four,.romb-hub-scene");
-      for (const {group, height, manual, home, stack} of columnsToPlace) {
+      for (const {group, height, manual, home, stack, hover} of columnsToPlace) {
         let column = 0, top;
-        if (manual || home) {
-          const col = manual ? Number(group.dataset.rombDraftColumn) : home[0];
+        if (manual || home || hover) {
+          const col = hover ? hover.column : manual ? Number(group.dataset.rombDraftColumn) : home[0];
           column = col < 0 ? columns + col : Math.min(columns - 1, col);
           const header = rowPitch || group.querySelector(".zgh-head").offsetHeight;
-          const anchor = manual ? Number(group.dataset.rombDraftTop)
+          const anchor = hover ? hover.top : manual ? Number(group.dataset.rombDraftTop)
             : (home[1] < 0 ? gridHeight : 0) + home[1]*header;
-          const up = stack.length===1 && (home ? home[1]<0 :
+          const up = stack.length===1 && (home && !hover ? home[1]<0 :
             (floating || anchor + height > gridHeight) && anchor > (gridHeight - header) / 2);
           group.toggleAttribute("data-romb-draft-open-up", up);
           const desired = stack.length>1 ? Math.min(anchor,Math.max(0,gridHeight-height)) : anchor;
           const start = Math.max(0, up ? anchor + header - height : desired);
           top = freeTop(column, start, height);
           // На низком экране занимаем ближайшую свободную колонку у того же края.
-          if (home && top + height > gridHeight) {
+          if (home && !hover && top + height > gridHeight) {
             const step = col < 0 ? -1 : 1;
             for (let c=column+step; c>=0 && c<columns; c+=step) {
               const y = freeTop(c,start,height);
@@ -452,6 +458,9 @@
             item.group.style.setProperty("--romb-grid-dx", (axis.start(column)-column*trackWidth)+"px");
             item.group.style.setProperty("--romb-grid-dy", (top-line)+"px");
           }
+          if (floating) hoverAnchors.set(item.group, {column,
+            top:upwards || edge === "bottom" ? top + h - rowPitch : top});
+          else hoverAnchors.delete(item.group);
           top+=h;
         }
       }
@@ -461,11 +470,35 @@
       if (!layoutFrame) layoutFrame = requestAnimationFrame(compact);
     }
     if (autoEdges) grid.addEventListener("romb-top-tabs-moved",queueLayout);
+    // A toggle must reserve the space before the first expanded frame.
+    function packBeforePaint() {
+      if (layoutFrame) cancelAnimationFrame(layoutFrame);
+      compact();
+    }
+    // Packing can change the height of an edge header. Never synchronously
+    // repack from an observer of that same header or its enclosing group.
     const sizes = new ResizeObserver(queueLayout);
     sizes.observe(grid);
     for (const group of byGroup.keys()) sizes.observe(group);
     const changes = new MutationObserver(queueLayout);
     changes.observe(grid, {childList:true});
+    if (autoEdges) {
+      // Batch a search, a click or a restored set of panels into one layout.
+      const panels = new MutationObserver(packBeforePaint);
+      const board = grid.closest("#romb-board");
+      if (board) panels.observe(board, {attributeFilter:["data-romb-stack","data-manual-film"]});
+      function previewChanged() {
+        if (board?.matches("[data-romb-stack],[data-manual-film]")) queueLayout();
+      }
+      for (const {group,body} of byGroup.values()) {
+        panels.observe(body, {attributeFilter:["hidden"]});
+        panels.observe(group, {attributeFilter:["data-romb-held","data-romb-stack-open"]});
+        group.addEventListener("pointerenter",previewChanged);
+        group.addEventListener("pointerleave",previewChanged);
+      }
+      grid.addEventListener("focusin",previewChanged);
+      grid.addEventListener("focusout",previewChanged);
+    }
     if (!reorderTabs) {
       for (const group of byGroup.keys()) changes.observe(group, {attributeFilter:["class","data-romb-draft-column","data-romb-draft-top","data-romb-draft-under","hidden"]});
     }
