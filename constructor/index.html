@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1111"></script>
 <script defer src="phases.js?v=10"></script>
-<script defer src="app.js?v=11"></script>
+<script defer src="app.js?v=12"></script>
+<script defer src="generator.js?v=12"></script>
 <script defer src="parts.js?v=6"></script>
 <script defer src="bridge.js?v=7"></script>
 </head>
@@ -19,7 +20,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.011</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.012</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -88,6 +89,7 @@
       <div class="row"><button data-view="axis" title="Достроить обе стороны от центрального столбца по XOR">Ось XOR</button><button id="axisExit" title="Вернуться к сетке фаз" hidden>К фазам</button></div>
       <section id="axisPanel" hidden>
         <h2>От центрального столбца</h2>
+        <button id="openVariants" title="Перебор всех двоичных осей с галереей">Генератор</button>
         <div class="row"><label for="axisInput">Взять из</label><select id="axisInput"><option value="parent">Источника</option><option value="a">Фазы А</option><option value="manual">Своих битов</option></select></div>
         <div class="row" id="axisSideRow"><label for="axisSide">Два средних</label><select id="axisSide"><option value="left">Левый</option><option value="right">Правый</option></select></div>
         <div class="row" id="axisManualRow" hidden><label for="axisManual">Сверху вниз</label><input id="axisManual" maxlength="256" placeholder="101110011000" spellcheck="false" autocomplete="off" title="1, 0 или точка для пустой клетки"></div>
@@ -260,6 +262,45 @@
     <button id="partsCancel" title="Закрыть без изменений">Отмена</button>
     <button id="routeRemove" title="Убрать маршрут у этого слоя">Убрать путь</button>
     <button id="partsApply" title="Применить изменения">Готово</button>
+  </div>
+</dialog>
+<dialog id="variants" aria-labelledby="variantTitle">
+  <div class="vbar"><strong id="variantTitle">Ось XOR · Генератор</strong>
+    <button id="vApply" title="Открыть текущую ось в конструкторе">В конструктор</button>
+    <button id="vClose" title="Закрыть без переноса">Закрыть</button>
+  </div>
+  <div class="vbar">
+    <label>Бит <input id="vLength" type="number" min="1" max="1024" value="8"></label>
+    <label class="vwide">Ось <input id="vBits" maxlength="1024" spellcheck="false" autocomplete="off" placeholder="01010101"></label>
+    <label class="vwide">№ <input id="vIndex" inputmode="numeric" maxlength="309" autocomplete="off" title="Номер с нуля"></label>
+  </div>
+  <div class="vbar">
+    <button id="vFirst" title="Все нули">|◀</button>
+    <button id="vPrev" title="Предыдущая ось">◀</button>
+    <button id="vPlay" title="Пуск или пауза">▶ Пуск</button>
+    <button id="vNext" title="Следующая ось">▶</button>
+    <button id="vLast" title="Все единицы">▶|</button>
+    <select id="vSpeed" aria-label="Скорость перебора"><option value="1">1/с</option><option value="2" selected>2/с</option><option value="5">5/с</option><option value="10">10/с</option></select>
+    <output id="vCount"></output>
+  </div>
+  <div id="vNotice" role="status"></div>
+  <div class="vgrid">
+    <div>
+      <div id="vPlot"><div id="vPaper"><canvas id="vCanvas" aria-label="Выберите строку пирамиды"></canvas><div id="vMarker"></div></div></div>
+      <div class="vbar">
+        <label>Строка <input id="vRow" type="number" min="1"></label>
+        <label class="vwide"><span id="vWidth"></span><input readonly id="vResult" aria-label="Строка слева направо"></label>
+      </div>
+      <div class="vbar">
+        <button id="vBuild" title="Прочесть строку слева направо и поставить сверху вниз">Строка → ось</button>
+        <button id="vUndo" title="Вернуть предыдущую пирамиду и строку">↶ Назад</button>
+      </div>
+      <small>Нажмите на строку пирамиды или введите её номер от вершины. «Строка → ось» строит следующую пирамиду.</small>
+    </div>
+    <div>
+      <div class="vbar"><strong>Галерея</strong><button id="vBefore" title="Предыдущая страница">◀</button><button id="vAfter" title="Следующая страница">▶</button></div>
+      <div id="vTiles"></div>
+    </div>
   </div>
 </dialog>
 </body>

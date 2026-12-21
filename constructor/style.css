@@ -230,3 +230,36 @@ nav .gz-hx{font-size:12px;padding:0 5px}
 #axisHeaders .gz-on{--c:var(--gold);color:var(--gold)}
 #axisSelected{margin-top:8px;color:var(--gold);font-size:13px}
 @media(max-width:560px){#axisHeaders .gz-hx{font-size:11px;padding:0 3px}}
+
+#openVariants{width:100%;color:var(--gold);height:30px;margin-bottom:6px}
+#variants{width:min(1160px,97vw);max-width:97vw;max-height:96dvh;padding:14px;background:#101920;border:1px solid #416473;color:var(--ink);font:14px/1.45 system-ui,sans-serif;overflow:auto}
+#variants::backdrop{background:#03080de0}
+.vbar,.vwide{display:flex;align-items:center;gap:7px}
+.vbar{flex-wrap:wrap;margin:0 0 10px}
+.vwide{flex:1 1 150px;min-width:0}
+#variants strong{color:var(--mint);margin-right:auto;font-size:16px}
+#variants button.gz-hx{width:auto;height:34px;min-width:35px;padding:0 14px}
+#variants input,#variants select{height:33px;width:78px;font:15px monospace}
+#variants input{user-select:text;cursor:text}
+#variants .vwide input{flex:1;min-width:0;width:0;color:var(--mint)}
+#variants :is(#vBuild,#vPlay,#vApply),#vNotice{color:var(--gold)}
+#vNotice:not(:empty){margin-bottom:10px}
+#vCount{overflow:auto;max-width:100%;white-space:nowrap;color:var(--muted)}
+.vgrid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(270px,1fr);gap:16px}
+.vgrid>div{min-width:0}
+#vPlot{display:grid;place-items:center;background:#070e14;border:1px solid var(--line);padding:12px;margin-bottom:12px;min-height:170px}
+#vPaper{position:relative;width:100%;max-width:var(--plot-width)}
+#vCanvas{display:block;width:100%;height:auto;image-rendering:pixelated;cursor:crosshair}
+#vMarker{position:absolute;left:0;right:0;pointer-events:none;min-height:1px;background:#ffc26924;outline:1px solid var(--gold)}
+#vTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#vTiles button{background:#090f14;padding:5px;border:1px solid var(--line);height:auto;min-width:0;display:grid;justify-items:center;gap:4px}
+#vTiles button:is(:hover,[aria-pressed=true]){border-color:var(--gold);color:var(--gold)}
+#vTiles canvas{width:100%;height:clamp(52px,9vh,100px);object-fit:contain;image-rendering:pixelated}
+#vTiles span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:13px monospace}
+@media(max-width:740px){
+  .vgrid{grid-template-columns:minmax(0,1fr)}
+  #variants{padding:9px}
+  #variants button.gz-hx{padding:0 9px}
+  #variants .vbar{gap:5px}
+  #variantTitle{width:100%}
+}
