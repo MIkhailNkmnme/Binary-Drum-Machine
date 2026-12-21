@@ -515,6 +515,7 @@
   const constructionButton = byId("romb-construction-bounds");
   const tipOrder = byId("romb-four-order"), tipMoves = byId("romb-four-moves");
   const tipDistance = byId("romb-four-distance");
+  const tipPresets = byId("romb-four-presets"), tipRebuild = byId("romb-four-rebuild");
   const constructionView = byId("romb-construction-view");
   const constructionReset = byId("romb-construction-reset");
   const constructionSource = byId("romb-construction-source");
@@ -653,7 +654,7 @@
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
     zeroBottomTip: false, alternateXor: false, buildMode: "xor", bottomTriangle:false, seedRow:"", seedTop:false, seedXnor:false, sideMode:"off", foldMode:"off", foldHold:-1, foldFrom:-1, salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, emptyStart:false,
     fourPath:"vertical", fourPace:"turns", fourSpin:"cw", fourOrder:"1234", fourDirections:"↑↑↑↑",
-    fourForms:"TTTT", fourHeights:[null,null,null,null],
+    fourForms:"TTTT", fourHeights:[null,null,null,null], fourRebuild:"tip",
     fourSource:null, fourCenter:null,
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
@@ -2157,6 +2158,7 @@
     options.fourDirections = fourTips?.directions(saved.fourDirections) ?? "↑↑↑↑";
     options.fourHeights=fourTips?.heights(saved.fourHeights,tipLimit) ?? [null,null,null,null];
     options.fourForms=fourTips?.forms(saved.fourForms) ?? "TTTT";
+    options.fourRebuild=fourTips?.rebuild(saved.fourRebuild) ?? "tip";
     // Before 0.889 an editable construction and the vertical preset shared a route.
     if (options.vertexRoute==="fourTips" && options.fourPath==="vertical" && !saved.tipPreset)
       options.vertexRoute="construction";
@@ -3000,7 +3002,7 @@
       ...(options.zeroVoidEmpty ? ["0-void"] : []), ...(options.zeroNeedsOne ? ["zero-push"] : []), ...(options.zeroFrontOne ? ["zero-front"] : []),
       ...(fourTipsActive() ? [options.fourPath, options.fourPace, options.fourSpin] : []),
       ...(fourTipsActive() && options.fourPath==="vertical" ? [options.fourOrder,options.fourDirections] : []),
-      ...(constructionActive() ? [options.fourForms,options.fourHeights.join(","),JSON.stringify(options.fourSource)] : []),
+      ...(constructionActive() ? [options.fourRebuild,options.fourForms,options.fourHeights.join(","),JSON.stringify(options.fourSource)] : []),
       options.vertexRoute, options.vertexAntistep, options.vertexBothSides,
       options.fractalUpper, options.fractalLevel, options.fractalDownMode, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : []),
       ...(options.lowerLeftTurn && canTurnLowerLeft() ? ["turn-lower-left"] : []),
@@ -3071,7 +3073,7 @@
     }
     if (rows>tipLimit) error="Для четырёх треугольников выберите высоту до "+tipLimit;
     const reach=fourTips.extent(rows,geometry);
-    const size=fourTips.dimensions(reach,error ? 0 : travel,moves);
+    const size=fourTips.dimensions(reach,error ? 0 : travel,moves,geometry);
     if (!error && size.columns*size.height>MayatnikEdgeFlow.MAX_CELLS)
       error="Поле слишком большое. Уменьшите длину хода «В» или высоту N.";
     return {...size,rows,error,heightError:error};
@@ -3654,6 +3656,11 @@
     }
   }
 
+  function syncFractalLock() {
+    // The header is also the drag handle, even while СБР owns the field.
+    const panel=fractalGroup?.querySelector(":scope > .romb-group-panel");
+    if (panel && panel.inert!==constructionActive()) panel.inert=constructionActive();
+  }
   function syncEdgeButtons() {
     editHistory?.sync();
     builder?.sync();
@@ -3951,7 +3958,7 @@
         : frameDifferenceButton.dataset.help;
     }
     if (fractalGroup) {
-      fractalGroup.inert=constructionActive();
+      syncFractalLock();
       fractalUpperButton.setAttribute("aria-pressed", String(options.fractalUpper));
       fractalLowerButton?.setAttribute("aria-pressed", String(options.fractalLower));
       for (const button of fractalDownButtons) button.setAttribute("aria-pressed", String(button.dataset.rombFractalDown === options.fractalDownMode));
@@ -4030,12 +4037,17 @@
       !four || pendulumTips || (options.fourPace === "together" && options.fourPath !== "sides");
     if (tipMoves && tipOrder && tipDistance) {
       tipDistance.hidden=tipMoves.hidden=!customTips;
+      if (tipPresets && tipRebuild) syncConstructionPickers(customTips);
       tipOrder.closest(".romb-number-pair").hidden=!customTips || options.fourPace==="together";
       if (document.activeElement!==tipOrder) tipOrder.value=options.fourOrder;
       if (customTips) syncConstructionShapes();
-      if (customTips) for (const button of tipMoves.querySelectorAll("[data-tip]")) {
-        const chosen=options.fourDirections[button.dataset.tip]===button.value;
-        button.setAttribute("aria-pressed",String(chosen));
+      if (customTips) {
+        const moves=fourTips.movement(options);
+        for (const button of tipMoves.querySelectorAll("[data-tip]")) {
+          const side=Number(button.dataset.tip);
+          button.disabled=fourTips.fixedTip(options) && !fourTips.axial(side,button.value);
+          button.setAttribute("aria-pressed",String(moves[side]===button.value));
+        }
       }
     }
     const combinedVertices = combinedVertexRoutes.includes(options.vertexRoute);
@@ -14938,7 +14950,8 @@
       baseUp:"Снизу вверх ↑", topSides:"Верх ↔ бока", cwRhomb:"Ромб ↻", opposing:"Встречный обход"};
 
   function constructionName() {
-    if (constructionActive()) return "Сборка построений · "+options.fourDirections+
+    if (constructionActive()) return "Сборка построений · "+fourTips.movement(options)+
+      (options.fourRebuild==="edge" ? " · от центра" : options.fourRebuild==="center" ? " · ход + центр" : " · от вершины")+
       (options.fourPace==="turns" ? " · "+options.fourOrder : " · одновременно");
     if (fourTipsActive()) return "4 треугольника, " + fourTips.paths[options.fourPath] +
       (options.fourPace === "turns" ? (options.fourSpin === "cw" ? ", по часовой" : ", против часовой") : ", вместе");
@@ -17006,6 +17019,20 @@
   }
 
   function mountSelectPickers(container) {
+    if (fourTips && container===root && tipPresets && tipRebuild) {
+      for (const picker of [tipPresets,tipRebuild]) {
+        const summary=picker.querySelector("summary");
+        const list=picker.querySelector(".romb-route-options");
+        mountPickerPopup(picker,summary,list,{fieldTarget:fieldStage});
+        list.addEventListener("click",event=>{
+          const button=event.target.closest("button");
+          if (!button || !constructionActive()) return;
+          picker.open=false;
+          summary.focus({preventScroll:true});
+          chooseConstructionMode(button.dataset);
+        });
+      }
+    }
     if (fourTips && tipDistance && container===root)
       mountSelectPicker(root,"#romb-four-distance",heightFactor,"Длина хода треугольников",value=>chooseFieldDimension("y",value));
     for (const [select, title, change] of [
@@ -19418,7 +19445,8 @@
     const vertex = !fractal && settings.vertexRoute !== "ordinary";
     if (fourTips && !fractal && tipRoute(settings.vertexRoute) && !settings.selectedAssembly && !settings.rhombBuilder) {
       const shape=tipDimensions(settings.rows,settings.fourPath ?? "vertical",settings.heightFactor,settings.heightFraction,
-        settings.fourDirections ?? "↑↑↑↑",{vertexRoute:settings.vertexRoute,fourHeights:fourTips.heights(settings.fourHeights,tipLimit)});
+        settings.fourDirections ?? "↑↑↑↑",{vertexRoute:settings.vertexRoute,fourRebuild:fourTips.rebuild(settings.fourRebuild),
+          fourHeights:fourTips.heights(settings.fourHeights,tipLimit)});
       if (shape.error) throw Error(shape.error);
       return shape;
     }
@@ -24504,7 +24532,8 @@
       const moves=fourTips.directions(draft?.fourDirections);
       const unbounded=choice==="unlimited";
       const fourHeights=fourTips.heights(draft?.fourHeights,tipLimit);
-      const shape=tipDimensions(rows,"vertical",unbounded ? "1" : choice,fraction,moves,{vertexRoute:route,fourHeights});
+      const fourRebuild=fourTips.rebuild(draft?.fourRebuild);
+      const shape=tipDimensions(rows,"vertical",unbounded ? "1" : choice,fraction,moves,{vertexRoute:route,fourHeights,fourRebuild});
       if (shape.error) return showShareStatus(shape.error);
       if (custom) {
         stop();
@@ -24526,6 +24555,7 @@
       options.fourPath="vertical";
       options.fourOrder=fourTips.validOrder(draft?.fourOrder) ? draft.fourOrder : "1234";
       options.fourDirections=moves;
+      options.fourRebuild=fourRebuild;
       options.fourHeights=fourHeights;
       options.fourForms=fourTips.forms(draft?.fourForms);
       options.fourCenter=draft?.fourCenter ?? null;
@@ -24550,7 +24580,7 @@
   constructionButton?.addEventListener("click",()=>{
     if (!constructionActive()) return chooseVertexRoute("construction");
     const {rows,heightFactor,heightFraction,fourDirections,fourPace,fourOrder}=currentSettings();
-    constructionDraft={rows,heightFactor,heightFraction,fourDirections,fourPace,fourOrder,constructionStart,
+    constructionDraft={rows,heightFactor,heightFraction,fourDirections,fourPace,fourOrder,constructionStart,fourRebuild:options.fourRebuild,
       fourHeights:options.fourHeights,fourForms:options.fourForms,fourCenter:options.fourCenter,fourSource:options.fourSource};
     screenGuide?.release();
     if (!previousConstructionScene) return chooseVertexRoute("ordinary");
@@ -24642,7 +24672,7 @@
     setSize(constructionStart.rows);
     heightFactor.value=String(constructionStart.heightFactor);
     fractions.y=restoreFraction(constructionStart.heightFraction);
-    Object.assign(options,{fourDirections:"↑↑↑↑",fourOrder:"1234",fourPace:"turns",fourForms:"TTTT",
+    Object.assign(options,{fourDirections:"↑↑↑↑",fourOrder:"1234",fourPace:"turns",fourForms:"TTTT",fourRebuild:"tip",
       fourHeights:[null,null,null,null],fourPath:"vertical",square:false,fourSource:null,fourCenter:null});
     centerPreview=null;
     screenGuide?.release();
@@ -24652,6 +24682,46 @@
     reset();
     save();
   });
+  function syncConstructionPickers(active) {
+    for (const picker of [tipPresets,tipRebuild]) {
+      if (!active) picker.open=false;
+      picker.hidden=!active;
+    }
+    if (!active) return;
+    const preset=heightFactor.value==="1" && fourTips.movement(options)==="↓←↑→"
+      ? (options.fourPace==="together" ? "together" : options.fourOrder) : "";
+    for (const button of tipPresets.querySelectorAll("[data-four-preset]"))
+      button.setAttribute("aria-pressed",String(button.dataset.fourPreset===preset));
+    const summary=tipRebuild.querySelector("summary");
+    for (const button of tipRebuild.querySelectorAll("[data-four-rebuild]")) {
+      const selected=button.dataset.fourRebuild===options.fourRebuild;
+      button.setAttribute("aria-pressed",String(selected));
+      if (selected && summary.dataset.rebuild!==options.fourRebuild) {
+        const label=button.querySelector(".gz-nm").textContent;
+        summary.dataset.rebuild=options.fourRebuild;
+        summary.querySelector(".gz-nm").textContent=label;
+        summary.setAttribute("aria-label","Способ перестроения · "+label);
+        summary.title=button.title;
+      }
+    }
+  }
+  function chooseConstructionMode({fourPreset,fourRebuild}) {
+    if (!fourPreset && fourRebuild===options.fourRebuild) return;
+    const changes=fourPreset ? {
+      fourDirections:"↓←↑→",fourPace:fourPreset==="together" ? "together" : "turns",
+      fourOrder:fourPreset==="together" ? options.fourOrder : fourPreset
+    } : {fourRebuild:fourTips.rebuild(fourRebuild)};
+    const choice=fourPreset ? "1" : heightFactor.value;
+    const shape=tipDimensions(Number(size.value),"vertical",choice,fractions.y,
+      changes.fourDirections ?? options.fourDirections,{...options,...changes});
+    if (shape.error) return showShareStatus(shape.error);
+    stop();
+    Object.assign(options,changes);
+    heightFactor.value=choice;
+    save();
+    rebuildForParameters();
+    if (fourPreset) constructionEditor.select(Number(options.fourOrder[0])-1);
+  }
   function applyConstruction(change) {
     if (!constructionActive()) return;
     const {rows=depth,side,arrow,travel,individual,form}=change;
@@ -24666,6 +24736,8 @@
     }
     const fourForms=forms.join("");
     const moves=Array.from(options.fourDirections);
+    if (side!=null && arrow && fourTips.fixedTip(options) && !fourTips.axial(side,arrow))
+      return showShareStatus("В режиме «От центра» двигайте границу по оси фигуры.");
     if (side!=null && fourTips.arrows.includes(arrow)) moves[side]=arrow;
     const next=moves.join("");
     let choice=heightFactor.value, fraction=fractions.y;
@@ -24678,7 +24750,7 @@
       choice="fraction";
     } else if (rows===depth && next===options.fourDirections && fourForms===options.fourForms &&
         fourHeights.every((h,i)=>(h??rows)===(options.fourHeights[i]??rows))) return;
-    const shape=tipDimensions(rows,"vertical",choice,fraction,next,{vertexRoute:"construction",fourHeights});
+    const shape=tipDimensions(rows,"vertical",choice,fraction,next,{vertexRoute:"construction",fourHeights,fourRebuild:options.fourRebuild});
     if (shape.error) return showShareStatus(shape.error);
     stop();
     options.fourDirections=next;
@@ -25422,7 +25494,8 @@
   for (const select of [size, horizontalMotion, verticalMotion, jointRoute, halves.x, halves.y].filter(Boolean)) {
     select.addEventListener("change", () => {
       if (fourTipsActive() && select === size) {
-        const shape=tipDimensions(Number(size.value),options.fourPath,heightFactor.value,fractions.y,options.fourDirections,{});
+        const shape=tipDimensions(Number(size.value),options.fourPath,heightFactor.value,fractions.y,options.fourDirections,
+          {vertexRoute:options.vertexRoute,fourRebuild:options.fourRebuild});
         if (shape.error) {
           setSize(depth);
           syncSelectPickers(isJoint());
@@ -25853,16 +25926,18 @@
       restore(sharedScene.settings);
     } else if (triangleDemo && mainTab && !reloadScene) {
       const n=Number(query.get("triangles")), factor=Number(query.get("heightFactor"));
+      const geometry={vertexRoute:query.has("path") ? "fourTips" : "construction",
+        fourRebuild:fourTips.rebuild(query.get("rebuild")),
+        fourHeights:fourTips.heights(query.get("heights")?.split(",").map(Number),tipLimit)};
       const height=fieldSizeOptions.includes(factor) &&
-        !tipDimensions(n,"vertical",String(factor),fractions.y,query.get("moves"),{}).error ? factor : 2;
+        !tipDimensions(n,"vertical",String(factor),fractions.y,query.get("moves"),geometry).error ? factor : 2;
       sharedScene = validateSharedScene({
         version:2, frame:1, lap:0, routes:Array.from({length:5},()=>[[0,false]]),
         settings:{rows:n,horizontalMotion:"off",verticalMotion:"off",
-          factor:2, heightFactor:height, step:1, vertexRoute:query.has("path") ? "fourTips" : "construction",
+          factor:2, heightFactor:height, step:1, ...geometry,
           tipPreset:query.has("path"),buildMode:"xor", singleMiddleRow:true,
           fourPath:query.get("path") || "vertical", fourPace:query.get("pace"), fourSpin:query.get("spin"),
-          fourDirections:query.get("moves"),fourOrder:query.get("order"),
-          fourForms:query.get("forms"),fourHeights:query.get("heights")?.split(",").map(Number),
+          fourDirections:query.get("moves"),fourOrder:query.get("order"),fourForms:query.get("forms"),
           constructionBounds:query.get("bounds")!=="0",plainReducedZoom:true}
       });
       restore(sharedScene.settings);
@@ -27143,6 +27218,7 @@
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
     const previewGroups = !ringComparisonPane && window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, startCollapsed:salutDemo, reorderTabs:!draftTwo});
+    syncFractalLock();
     if (previewGroups && groupsKey === "romb-groups-draft-two" && window.RhombButtonSearch) {
       const trigger = document.createElement("button");
       trigger.type = "button";

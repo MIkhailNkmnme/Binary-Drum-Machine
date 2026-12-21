@@ -6,6 +6,15 @@
   const arrows = "↑→↓←";
   const colors = ["#79d6ff","#e892ef","#ffcc78","#74e6be"];
   const directions = value => typeof value==="string" && /^[↑→↓←]{4}$/.test(value) ? value : "↑↑↑↑";
+  const rebuild = value => value==="center" || value==="edge" ? value : "tip";
+  const fixedTip = options => options?.vertexRoute==="construction" && options.fourRebuild==="edge";
+  const axial = (side,arrow) => arrows.indexOf(arrow)%2===side%2;
+  function movement(options) {
+    const moves=directions(options.fourDirections);
+    // A moving base has one degree of freedom. Keep the original lateral
+    // arrows for when the user switches back to moving the tip.
+    return fixedTip(options) ? Array.from(moves,(a,i)=>axial(i,a) ? a : arrows[(i+2)%4]).join("") : moves;
+  }
   const validOrder = value => typeof value==="string" && /^[1-4]{4}$/.test(value) && new Set(value).size===4;
   const work = new WeakMap();
 
@@ -17,25 +26,34 @@
   function forms(value) {
     return typeof value==="string" && /^[TD]{4}$/.test(value) ? value : "TTTT";
   }
+  function figure(height,diamond,dx,dy) {
+    const lower=diamond ? (height-height%2)/2 : 0;
+    return {height,diamond,radius:height-lower-1,lower,dx,dy};
+  }
   function figures(rows,options) {
     const custom=options?.vertexRoute==="construction";
     return normals.map(([dx,dy],i)=>{
       const height=custom && options.fourHeights?.[i] || rows;
       const diamond=custom && options.fourForms?.[i]==="D";
-      const lower=diamond ? (height-height%2)/2 : 0;
-      const radius=height-lower-1;
-      return {height,diamond,radius,lower,dx,dy};
+      return figure(height,diamond,dx,dy);
     });
+  }
+  function movingEdge(spec,mx,my,shift) {
+    const {height,diamond,dx,dy}=spec;
+    // At zero signed depth a single centre bit remains. Beyond it the
+    // base continues on the other side without losing a step.
+    const depth=height-1+(dx*mx+dy*my)*shift;
+    return figure(Math.abs(depth)+1,diamond,depth<0 ? -dx : dx,depth<0 ? -dy : dy);
   }
   function extent(rows,options) {
     if (options?.vertexRoute!=="construction" || !options.fourHeights) return rows;
     return Math.max(...options.fourHeights.map(height=>height || rows));
   }
 
-  function dimensions(rows, travel = 0, moves) {
+  function dimensions(rows, travel = 0, moves, options) {
     // Reserve both margins of each used axis to keep the apex in the
     // middle cell. The initial square has exactly 2N-1 cells per side.
-    const axes=directions(moves), side=2*rows-1;
+    const axes=fixedTip(options) ? arrows : directions(moves), side=2*rows-1;
     const columns = travel ? side+(/[←→]/.test(axes) ? 2*travel : 0) : 4*rows-3;
     const height = travel ? side+(/[↑↓]/.test(axes) ? 2*travel : 0) : columns;
     return {rows, columns, height, openWidth:false, openHeight:false,
@@ -73,25 +91,30 @@
   // n=0 is the common initial construction. The last step back to the
   // centre still belongs to the moving triangle, never to its neighbour.
   function positions(r, n, options, field) {
+    const specs=figures(r+1,options);
     if (options.fourPath === "vertical") {
       const travel = distance(r+1,field,options);
-      const moves = directions(options.fourDirections);
+      const moves = movement(options);
       const order = validOrder(options.fourOrder) ? options.fourOrder : "1234";
       const active = !n || options.fourPace==="together" ? -1 : Number(order[Math.floor((n-1)/(2*travel))%4])-1;
       return normals.map(([dx,dy],side) => {
         const flash = active===-1 || side===active;
         const [mx,my] = normals[arrows.indexOf(moves[side])];
         const shift = flash ? swing(n,travel) : 0;
+        if (fixedTip(options)) {
+          const spec=movingEdge(specs[side],mx,my,shift);
+          return {x:(field.W-1)/2,y:(field.H-1)/2,along:0,flash,spec};
+        }
         // Translation and the orientation of the cone are independent.
         return {x:(field.W-1)/2+mx*shift, y:(field.H-1)/2+my*shift,
-          dx,dy,along:(dx*my-dy*mx)*shift,flash};
+          spec:specs[side],along:(dx*my-dy*mx)*shift,flash};
       });
     }
     const turns = options.fourPace === "turns";
     return normals.map((_,side) => {
       const order = options.fourSpin === "ccw" ? (4-side)%4 : side;
       const tick = turns ? Math.floor((n+3-order)/4) : n;
-      return {...placement(r,side,tick,options),flash:!turns || !n || (n-1)%4 === order};
+      return {...placement(r,side,tick,options),spec:specs[side],flash:!turns || !n || (n-1)%4 === order};
     });
   }
 
@@ -106,10 +129,9 @@
   function shapes(rows, frame, options, field, centers = false) {
     if (!frame) return [];
     const r = rows-1;
-    const specs=figures(rows,options);
-    return positions(r,frame-1,options,field).map(({x,y,dx,dy,flash},side) => {
+    return positions(r,frame-1,options,field).map(({x,y,spec,flash},side) => {
+      const {dx,dy}=spec;
       const point = (down,across) => [x+0.5+dx*down-dy*across, y+0.5+dy*down+dx*across];
-      const spec=specs[side];
       const points=outline(spec,centers ? 0 : .5).map(([d,a])=>point(d,a));
       return {points,side:side%2,flash,spec};
     });
@@ -187,7 +209,7 @@
     }
     const {height,diamond,radius,dx,dy}=spec;
     const prior=store.figures[i];
-    if (prior?.height===height && prior.diamond===diamond) return prior;
+    if (prior?.height===height && prior.diamond===diamond && prior.dx===dx && prior.dy===dy) return prior;
     const [a,b]=[[1,0],[0,1],[-1,0],[0,-1]][source.rotation];
     const rows=[],border=[];
     for (let d=0;d<height;d++) {
@@ -201,7 +223,7 @@
       }
       rows.push(line);
     }
-    return store.figures[i]={height,diamond,radius,rows,border};
+    return store.figures[i]={height,diamond,radius,dx,dy,rows,border};
   }
   function cutoutImage(figure,i) {
     if (figure.image) return figure.image;
@@ -228,19 +250,29 @@
     return figure.image=canvas;
   }
 
-  function edgeTarget({parts,cell,originX,originY},dx,dy,arrow) {
+  function* liveBorder({height,diamond}) {
+    for (let d=0;d<height;d++) {
+      const half=diamond ? Math.min(d,height-1-d) : d;
+      yield [-half,d];
+      if (!diamond && d===height-1) for (let a=1-half;a<half;a++) yield [a,d];
+      if (half) yield [half,d];
+    }
+  }
+  function edgeTarget({parts,cell,originX,originY,live},dx,dy,arrow,sx,sy) {
     const [mx,my]=normals[arrows.indexOf(arrow)];
     const along=dx*mx+dy*my;
     let best,nearest=(7/cell)**2;
     for (const {points,spec,cutout} of parts) {
       const [[u,v]]=points;
-      for (const [a,d] of (cutout ?? pattern(spec)).border) {
+      const rim=live ? liveBorder(spec) : (cutout ?? pattern(spec)).border;
+      for (const [a,d] of rim) {
         const bx=u-originX+spec.dx*d-spec.dy*a, by=v-originY+spec.dy*d+spec.dx*a;
-        const travel=mx*bx+my*by;
+        if (live && live.val[(originY-.5+by)*live.W+originX-.5+bx]!==1) continue;
+        const travel=mx*(bx-sx)+my*(by-sy);
         if (travel<1) continue;
         // Preserve the chosen axis. A bit next to it supplies an exact
         // row/column coordinate, never a fictitious centre bit.
-        const delta=Math.min((bx-dx)**2+(by-dy)**2,(bx-mx*along)**2+(by-my*along)**2);
+        const delta=Math.min((bx-sx-dx)**2+(by-sy-dy)**2,(bx-sx-mx*along)**2+(by-sy-my*along)**2);
         if (delta<nearest) { nearest=delta;best={bx,by,travel}; }
       }
     }
@@ -360,12 +392,13 @@
         if (!state || drag?.id!==event.pointerId) return;
         if (!drag.move && Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<3) return;
         const rect=layer.getBoundingClientRect();
-        const dx=(event.clientX-rect.left-state.cx)/state.cell;
-        const dy=(event.clientY-rect.top-state.cy)/state.cell;
-        const horizontal=Math.abs(dx)>Math.abs(dy);
+        const [sx,sy]=state.starts[drag.side];
+        const dx=(event.clientX-rect.left-state.cx)/state.cell-sx;
+        const dy=(event.clientY-rect.top-state.cy)/state.cell-sy;
+        const horizontal=state.fixed ? drag.side%2===1 : Math.abs(dx)>Math.abs(dy);
         const arrow=horizontal ? (dx<0 ? "←" : "→") : (dy<0 ? "↑" : "↓");
         // Pointer snapping selects an integer cell. Model coordinates are never rounded.
-        const snap=event.altKey ? null : edgeTarget(state,dx,dy,arrow);
+        const snap=event.altKey ? null : edgeTarget(state,dx,dy,arrow,sx,sy);
         const travel=snap?.travel ?? Math.max(1,Math.round(Math.abs(horizontal ? dx : dy)));
         drag.move={side:drag.side,arrow,travel,snap};
         redraw();
@@ -383,10 +416,13 @@
     const labels=normals.map((_,i)=>handle(i,false));
     const ends=normals.map((_,i)=>handle(i,true));
 
-    function paint(ctx,rows,options,field,x,y,scale,ratio,parts) {
+    function paint(ctx,rows,options,field,x,y,scale,ratio,parts,live) {
       const travel=distance(rows,field,options), cell=scale/ratio;
       const cx=(x+field.W/2*scale)/ratio, cy=(y+field.H/2*scale)/ratio;
-      const moves=Array.from(directions(options.fourDirections));
+      const moves=Array.from(movement(options));
+      const fixed=fixedTip(options);
+      const initial=figures(rows,options);
+      const starts=initial.map(({dx,dy,height})=>fixed ? [dx*(height-1),dy*(height-1)] : [0,0]);
       const preview=drag?.move;
       if (preview) moves[preview.side]=preview.arrow;
       const span=preview?.travel ?? travel;
@@ -396,8 +432,9 @@
       layer.style.width=width+"px";
       layer.style.height=h+"px";
       const groups=normals.map(()=>({ids:[]}));
-      const current=parts[selected].spec;
-      state={rows,travel,cx,cy,cell,groups,parts,originX:field.W/2,originY:field.H/2,individual:current.height};
+      const current=initial[selected];
+      state={rows,travel,cx,cy,cell,groups,parts,originX:field.W/2,originY:field.H/2,individual:current.height,
+        fixed,starts,live:live ? field : null};
       locate(handleCenter,cx,cy);
       if (document.activeElement!==individual) individual.value=current.height;
       const label="№ "+(selected+1);
@@ -423,15 +460,16 @@
       ctx.lineJoin="round";
       // The preview follows the same outline as the selected figure.
       const [mx,my]=normals[arrows.indexOf(moves[selected])];
-      const [nx,ny]=normals[selected];
-      const ex=cx+mx*span*cell, ey=cy+my*span*cell;
+      const target=fixed ? movingEdge(current,mx,my,span) : current;
+      const {dx:nx,dy:ny}=target;
+      const ex=cx+(starts[selected][0]+mx*span)*cell, ey=cy+(starts[selected][1]+my*span)*cell;
       ctx.save();
       ctx.strokeStyle=colors[selected];
       ctx.fillStyle=colors[selected]+"0c";
       ctx.setLineDash([5,4]);
       ctx.beginPath();
-      for (const [d,a] of outline(parts[selected].spec))
-        ctx.lineTo(ex+(nx*d-ny*a)*cell,ey+(ny*d+nx*a)*cell);
+      for (const [d,a] of outline(target))
+        ctx.lineTo((fixed ? cx : ex)+(nx*d-ny*a)*cell,(fixed ? cy : ey)+(ny*d+nx*a)*cell);
       ctx.closePath();
       ctx.fill();
       ctx.globalAlpha=.55;
@@ -439,7 +477,7 @@
       ctx.restore();
       for (const [i,label] of labels.entries()) {
         const [[u,v]]=parts[i].points;
-        const {height,diamond,radius,dx,dy}=parts[i].spec;
+        const {height,diamond,radius,dx,dy}=initial[i];
         const d=(height-1)*(diamond ? .5 : .6), a=radius*.2;
         locate(label,(x+(u+dx*d-dy*a)*scale)/ratio,(y+(v+dy*d+dx*a)*scale)/ratio);
         label.style.setProperty("--tip-color",colors[i]);
@@ -447,26 +485,30 @@
         if (label.textContent!==name) label.textContent=name;
         label.title=(diamond ? "Ромб " : "Треугольник ")+(i+1)+" · N "+height+" · "+moves[i]+" "+span+" клеток. Перетащите к конечной клетке или нажмите стрелку на клавиатуре.";
         label.setAttribute("aria-pressed",String(i===selected));
-        const group=groups[arrows.indexOf(moves[i])];
+        const group=groups[fixed ? i : arrows.indexOf(moves[i])];
         group.ids.push(i+1);
         if (group.side===undefined || i===selected) group.side=i;
       }
       for (const [i,button] of ends.entries()) {
-        const {side,ids}=groups[i], [dx,dy]=normals[i];
+        const {side,ids}=groups[i];
         // Keep pointer capture even when a drag changes the active axis.
         if (drag?.id!=null && button.hasPointerCapture(drag.id)) button.hidden=false;
         else button.hidden=side===undefined;
         if (side===undefined) continue;
-        const tx=cx+dx*span*cell, ty=cy+dy*span*cell;
+        const [dx,dy]=normals[arrows.indexOf(moves[side])];
+        const ax=cx+starts[side][0]*cell, ay=cy+starts[side][1]*cell;
+        const tx=ax+dx*span*cell, ty=ay+dy*span*cell;
+        // The centre drag handle must stay accessible when the bases meet.
+        if (fixed && Math.hypot(tx-cx,ty-cy)<13 && drag?.id==null) button.hidden=true;
         locate(button,tx,ty);
-        const title=ids.join(", ")+" · "+arrows[i]+" "+span+" клеток. Перетащите конец стрелки фигуры "+(side+1)+". Alt отключает привязку.";
+        const title=ids.join(", ")+" · "+moves[side]+" "+span+" клеток. Перетащите конец стрелки фигуры "+(side+1)+". Alt отключает привязку.";
         button.title=title;
         button.setAttribute("aria-label",title);
         const head=Math.min(11,span*cell*.5), half=head*.54;
         ctx.strokeStyle=colors[side];
         ctx.lineWidth=side===selected ? 2.5 : 1.5;
         ctx.beginPath();
-        ctx.moveTo(cx,cy);
+        ctx.moveTo(ax,ay);
         ctx.lineTo(tx,ty);
         ctx.moveTo(tx-dx*head+dy*half,ty-dy*head-dx*half);
         ctx.lineTo(tx,ty);
@@ -498,9 +540,14 @@
     const tips = new Map();
     ctx.save();
     ctx.setTransform(1,0,0,1,0,0);
-    ctx.fillStyle = "#081922";
-    ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
-    for (const [i,{points,spec,flash}] of parts.entries()) {
+    // Only the initial layout is a template. After a step the main renderer
+    // has already painted the calculated bits, including the return sweep.
+    const live=frame>1;
+    if (!live) {
+      ctx.fillStyle = "#081922";
+      ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+    }
+    if (!live) for (const [i,{points,spec,flash}] of parts.entries()) {
       const [[u,v]]=points, {dx,dy}=spec;
       ctx.save();
       ctx.setTransform(-dy*scale,dx*scale,dx*scale,dy*scale,x+u*scale,y+v*scale);
@@ -514,6 +561,22 @@
       ctx.restore();
     }
     ctx.lineJoin = "round";
+    if (live && options.fourRebuild==="center") {
+      ctx.save();
+      ctx.setLineDash([4*ratio,4*ratio]);
+      ctx.globalAlpha=.52;
+      ctx.lineWidth=ratio;
+      for (const [i,{points}] of shapes(rows,1,options,field,true).entries()) {
+        const [[u,v]]=points, [[a,b]]=parts[i].points;
+        if (u===a && v===b) continue;
+        ctx.beginPath();
+        for (const [px,py] of points) ctx.lineTo(x+px*scale,y+py*scale);
+        ctx.closePath();
+        ctx.strokeStyle=colors[i];
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     for (const active of [false,true]) parts.forEach(({points,flash},i) => {
       if (flash!==active) return;
       const [[u,v]] = points;
@@ -534,37 +597,49 @@
       ctx.fill();
     }
     ctx.restore();
-    editor?.paint(ctx,rows,options,field,x,y,scale,ratio,parts);
+    editor?.paint(ctx,rows,options,field,x,y,scale,ratio,parts,live);
   }
 
   function advance(field, frame, options, counts, accumulateBit, rows) {
-    const {W, H, val} = field;
+    const {W, H} = field;
     const custom = options.fourPath === "vertical";
     const reach = custom ? extent(rows,options)-1 : (W-1)/4;
     const travel = custom ? distance(rows,field,options) : 0;
-    const expected = dimensions(reach+1,travel,options.fourDirections);
+    const expected = dimensions(reach+1,travel,options.fourDirections,options);
     if ((custom && (!Number.isInteger(travel) || travel<1)) || !Number.isInteger(reach) ||
         reach<1 || W!==expected.columns || H!==expected.height)
       throw new Error("Неверный размер поля четырёх треугольников");
-    const together = !frame || options.fourPace !== "turns";
-
     let cache = work.get(field);
-    if (!cache || cache.line.length!==2*reach+1 || cache.before && cache.before.length!==val.length) {
-      cache = {line:new Uint8Array(2*reach+1)};
+    const width=2*(fixedTip(options) ? reach+travel : reach)+1;
+    if (!cache || cache.line.length!==width || cache.before && cache.before.length!==field.val.length) {
+      cache = {line:new Uint8Array(width)};
       work.set(field,cache);
     }
+    const assembly=options.vertexRoute==="construction";
+    sweep(field,frame,options,counts,accumulateBit,cache,positions(rows-1,frame,options,field),
+      assembly && options.fourSource);
+    // A second, simultaneous sweep sees the completed move, never a
+    // partially updated neighbour. The initial frame already starts here.
+    if (assembly && frame && options.fourRebuild==="center") {
+      sweep(field,frame,options,counts,accumulateBit,cache,positions(rows-1,0,options,field),null);
+    }
+  }
+
+  function sweep(field,frame,options,counts,accumulateBit,cache,poses,source) {
+    const {W,H,val}=field;
+    const together=poses.filter(pose=>pose.flash).length>1;
     // All simultaneous cones read the same previous frame. A solitary
     // cone can read in place, since its rows are visited only once.
     const old = together ? (cache.before ??= new Int8Array(val.length)) : val;
     if (together) old.set(val);
     const line = cache.line;
-    const specs=figures(rows,options), passes=[];
-    for (const [i,pose] of positions(rows-1,frame,options,field).entries()) {
+    const passes=[];
+    for (const [i,pose] of poses.entries()) {
       if (!pose.flash) continue;
-      const {height,radius,lower}=specs[i];
-      if (options.vertexRoute==="construction" && options.fourSource) {
-        const frozen=capture(options.fourSource,specs[i],i);
-        const down=pose.dx+pose.dy*W, across=-pose.dy+pose.dx*W;
+      const {height,radius,lower,dx,dy}=pose.spec;
+      if (source) {
+        const frozen=capture(source,pose.spec,i);
+        const down=dx+dy*W, across=-dy+dx*W;
         for (const [d,row] of frozen.rows.entries()) {
           let at=pose.y*W+pose.x+d*down-(row.length-1)/2*across;
           for (let j=0;j<row.length;j++,at+=across) {
@@ -586,11 +661,11 @@
         }
         continue;
       }
-      passes.push({...pose,r:radius});
+      passes.push({...pose,dx,dy,r:radius});
       // Build the opposite half from its own tip. The halves are disjoint,
       // so an odd centre row is accumulated exactly once.
-      if (lower) passes.push({x:pose.x+pose.dx*(height-1),y:pose.y+pose.dy*(height-1),
-        dx:-pose.dx,dy:-pose.dy,along:-pose.along,r:lower-1});
+      if (lower) passes.push({x:pose.x+dx*(height-1),y:pose.y+dy*(height-1),
+        dx:-dx,dy:-dy,along:-pose.along,r:lower-1});
     }
     for (const {x:ax,y:ay,dx,dy,along,r} of passes) {
       const down = dx+dy*W, across = -dy+dx*W;
@@ -628,5 +703,6 @@
     }
   }
   window.RhombFourTriangles = {dimensions, distance, advance, phase, period, shapes, drawBounds, paths,arrows,directions,validOrder,
-    trackBounds, createEditor, colors, heights, forms, extent, screenSampler, sourceRecord};
+    trackBounds, createEditor, colors, heights, forms, extent, screenSampler, sourceRecord,
+    rebuild, fixedTip, axial, movement};
 })();
