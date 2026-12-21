@@ -2586,6 +2586,27 @@
       caption.className = "romb-preset-caption";
       caption.textContent = preset.shortName || preset.name;
       button.addEventListener("click", () => applyPreset(personal && !sidePreset && !builder?.editing));
+      function migratePreset(source,onField) {
+        const settings = merge(JSON.parse(JSON.stringify(videoPresetDefaults)), source.settings);
+        if (!Object.hasOwn(source.settings, "sideFrameMode")) delete settings.sideFrameMode;
+        if (!Object.hasOwn(source.settings, "freeSideAuto")) delete settings.freeSideAuto;
+        if (!source.settings.rhombBuilder) delete settings.rhombBuilder;
+        else if (onField) settings.rhombBuilder.projectId = preset.id;
+        else delete settings.rhombBuilder.projectId;
+        // Keep the existing legacy migrations before restoring current controls.
+        if (!Object.hasOwn(source.settings, "buildMode") && Object.hasOwn(source.settings, "buildAnd")) {
+          settings.buildMode = source.settings.buildAnd ? "and" : "xor";
+        }
+        for (const [axis, key] of [["x", "horizontalMotion"], ["y", "verticalMotion"]]) {
+          if (source.settings[key] === "outward" && source.settings.halves?.[axis] === undefined) settings.halves[axis] = "apart";
+        }
+        const routes = source.routes ?? ["wrap", "wrapY", "reverseAtContact", "bounceAtContact", "bounceInsideAtContact"]
+          .map(key => [[0, settings[key] === true]]);
+        return validateSharedScene({version:2, settings, frame:source.frame ?? 0,
+          lap:source.lap ?? 0, routes, phase:source.phase,
+          ...(source.animatrix ? {animatrix:source.animatrix} : {}),
+          ...(preset.restoreView ? {cameras:source.cameras, scrollTop:source.scrollTop} : {})});
+      }
       async function applyPreset(onField) {
         if (applying) return;
         applying = true;
@@ -2595,25 +2616,7 @@
         cards.forEach(card => { card.button.disabled = true; });
         try {
           const source = JSON.parse(JSON.stringify(preset.scene));
-          const settings = merge(JSON.parse(JSON.stringify(videoPresetDefaults)), source.settings);
-          if (!Object.hasOwn(source.settings, "sideFrameMode")) delete settings.sideFrameMode;
-          if (!Object.hasOwn(source.settings, "freeSideAuto")) delete settings.freeSideAuto;
-          if (!source.settings.rhombBuilder) delete settings.rhombBuilder;
-          else if (onField) settings.rhombBuilder.projectId = preset.id;
-          else delete settings.rhombBuilder.projectId;
-          // Keep the existing legacy migrations before restoring current controls.
-          if (!Object.hasOwn(source.settings, "buildMode") && Object.hasOwn(source.settings, "buildAnd")) {
-            settings.buildMode = source.settings.buildAnd ? "and" : "xor";
-          }
-          for (const [axis, key] of [["x", "horizontalMotion"], ["y", "verticalMotion"]]) {
-            if (source.settings[key] === "outward" && source.settings.halves?.[axis] === undefined) settings.halves[axis] = "apart";
-          }
-          const routes = source.routes ?? ["wrap", "wrapY", "reverseAtContact", "bounceAtContact", "bounceInsideAtContact"]
-            .map(key => [[0, settings[key] === true]]);
-          const scene = validateSharedScene({version:2, settings, frame:source.frame ?? 0,
-            lap:source.lap ?? 0, routes, phase:source.phase,
-            ...(source.animatrix ? {animatrix:source.animatrix} : {}),
-            ...(preset.restoreView ? {cameras:source.cameras, scrollTop:source.scrollTop} : {})});
+          const scene = preset.sharedSnapshot ? validateSharedScene(source) : migratePreset(source,onField);
           stop();
           resumeHubScene = false;
           if (recording) recording.cancelled = true;
@@ -2625,6 +2628,8 @@
           resumeHubScene = false;
           const adapt=builder?.editing && !scene.settings.rhombBuilder && !sidePreset;
           if (builder && !builder.active && scene.settings.rhombBuilder) switchBuilderScene(null);
+          // Rebuild level counters from the first pass, just like a shared link.
+          if (!adapt && scene.ink) inkLab?.load(scene.ink,{persist:false});
           restore(scene.settings);
           if (sidePreset) showSideSource = preset.showSideSource === true;
           if (adapt) buildPresetGeometry();
@@ -19049,8 +19054,15 @@
   }
 
   function readShareScene(hash = location.hash) {
-    const code = new URLSearchParams(hash.slice(1)).get("romb");
-    if (code === null) return;
+    const params = new URLSearchParams(hash.slice(1));
+    const code = params.get("romb");
+    if (code === null) {
+      if (!draftTwo || !params.has("preset")) return;
+      const preset = window.MayatnikRhombVideoPresets?.find(item => item.id === params.get("preset"));
+      // Only complete shared snapshots can bypass the legacy preset migrations.
+      if (!preset?.sharedSnapshot) return;
+      return validateSharedScene(structuredClone(preset.scene));
+    }
     if (code.length > shareCodeLimit || !/^[A-Za-z0-9_-]+$/.test(code)) throw Error("Ссылка повреждена.");
     const binary = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
     const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));

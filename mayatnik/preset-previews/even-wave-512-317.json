@@ -1,0 +1,50 @@
+{
+  "id": "even-wave-512-317",
+  "file": "even-wave-512-317.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 7,
+    "dx": 3,
+    "dy": 2,
+    "width": 73,
+    "height": 110,
+    "pixelScale": 1,
+    "padding": {
+      "left": 27,
+      "top": 9,
+      "right": 28,
+      "bottom": 9
+    }
+  },
+  "frame": 317,
+  "openingFrame": 317,
+  "source": {
+    "id": "even-wave-512-317",
+    "width": 511,
+    "height": 768,
+    "fieldWidth": 511,
+    "fieldHeight": 768,
+    "frame": 317,
+    "openingFrame": 317,
+    "renderer": "tools/mayatnik-journal/even-wave-512/render.cjs",
+    "occupied": 161349,
+    "visible": 55858
+  },
+  "axis": [
+    "vertical"
+  ],
+  "symmetryProof": {
+    "basis": "rendered occupied mask",
+    "rgba": {
+      "vertical": {
+        "mismatchedPairs": 0
+      },
+      "horizontal": {
+        "mismatchedPairs": 996
+      }
+    }
+  }
+}

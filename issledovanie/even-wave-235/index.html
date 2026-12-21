@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кадр 235 · Почему нули разноцветные? · Зеркалиус</title>
+<meta name="description" content="Ромб на 512 строк. Как вертикальный ход, XOR и чётность уровня дают цветные нули на кадре 235. Исходная сцена и подсчёт клеток.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#071219;color:#dbe9ed;font:17px/1.55 system-ui,sans-serif}
+main{max-width:1190px;margin:auto;padding:24px clamp(16px,4vw,54px) 52px}
+a{color:#89e1f5;text-underline-offset:4px}a:hover{color:white}
+nav,footer,.links{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px}
+nav,footer,figcaption,small{color:#9ab4c0;font-size:14px}
+nav{justify-content:space-between;border-bottom:1px solid #27404e;padding-bottom:15px}
+h1,h2,p{margin:0 0 16px}h1{font-size:clamp(30px,4vw,49px);line-height:1.12;letter-spacing:-.03em;text-wrap:balance}
+h2{margin-top:30px;font-size:22px;line-height:1.25}
+b,strong{color:#fff}.lead{font-size:19px;color:#c8dbe3}
+section{display:grid;grid-template-columns:minmax(0,511px) minmax(0,1fr);gap:clamp(24px,4vw,54px);margin:30px 0}
+figure{margin:0;text-align:center;align-self:start}
+img{display:block;width:100%;height:auto;background:#000;image-rendering:pixelated}
+figcaption{padding-top:10px}
+.open{background:#9ae4e8;color:#03151b;padding:10px 16px;font-weight:700;text-decoration:none}
+.open:hover{background:white;color:black}
+.kicker{color:#ffcb7b;font:600 14px/1.4 monospace;letter-spacing:.06em}
+.stats{font-variant-numeric:tabular-nums;border-block:1px solid #294554;padding:14px 0;margin-top:24px}
+details{margin:20px 0}summary{color:#89e1f5;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin:12px 0;text-align:right;font:15px/1.6 monospace}
+th,td{border-bottom:1px solid #294554;padding:5px}th:first-child{text-align:left}
+i{display:inline-block;width:15px;height:15px;vertical-align:middle;margin-right:10px}
+footer{border-top:1px solid #294554;padding-top:16px}
+@media(max-width:850px){section{display:flex;flex-direction:column}figure{align-self:center;width:min(100%,511px)}article{display:contents}header{order:-1}h2{margin-top:8px}}
+</style>
+</head>
+<body><main>
+<nav><a href="../Zerkalius-issledovanie.html#even-wave-235">← Исследования Зеркалиуса</a><span>Бит-маятник · 21 декабря 2026</span></nav>
+<section>
+<figure><a href="frame.png" aria-label="Открыть изображение в масштабе 1 к 1"><img width="511" height="768" src="frame.png" alt="Кадр 235. Цветом показаны клетки с чётным числом единичных вкладов"></a>
+<figcaption>Поле 511 × 768 · <a href="frame.png">Оригинал 1:1</a><br>На чёрном фоне совпадают пустые и скрытые места.</figcaption></figure>
+<article>
+<header>
+<p class="kicker">N = 512 &nbsp; / &nbsp; КАДР 235</p>
+<h1>Почему нули разноцветные?</h1>
+<p class="lead">У всех видимых клеток бит равен нулю. Цвет показывает, сколько раз клетка получила единицу за 235 проходов.</p>
+<div class="links"><a class="open" href="https://1001100.online/mayatnik/romb-2.html#romb=eyJ2ZXJzaW9uIjoyLCJzZXR0aW5ncyI6eyJyb3dzIjo1MTIsImZhY3RvciI6Miwic3RlcCI6MSwic3BlZWQiOjExNiwidmVydGljYWxNb3Rpb24iOiJzeW5jIiwiaGFsdmVzIjp7IngiOiJ0b2dldGhlciIsInkiOiJ0b2dldGhlciJ9LCJob3Jpem9udGFsTW90aW9uIjoib2ZmIiwiaGVpZ2h0RmFjdG9yIjoxLjUsIndpZHRoRnJhY3Rpb24iOnsibnVtZXJhdG9yIjozLCJkZW5vbWluYXRvciI6MiwiYWRqdXN0bWVudCI6LTF9LCJoZWlnaHRGcmFjdGlvbiI6eyJudW1lcmF0b3IiOjMsImRlbm9taW5hdG9yIjoyLCJhZGp1c3RtZW50IjotMX0sIndpZHRoU3VidHJhY3RPbmUiOnRydWUsImpvaW50Um91dGUiOiJjdyIsInJlbWVtYmVyZWRNb2RlcyI6eyJ4IjoicGVuZHVsdW0iLCJ5Ijoic3luYyJ9LCJjb21iaW5hdGlvbiI6Im9mZiIsImZsaXBTZWNvbmQiOmZhbHNlLCJwYXR0ZXJuQXJlYSI6InNpZGVzIiwicGF0dGVyblBhbGV0dGUiOlsiI2E1NTM4MyIsIiNmZmUxODQiXSwicGF0dGVybkF4aXNNYXNrIjpudWxsLCJwYXR0ZXJuVGhpcmRNb2RlIjpmYWxzZSwicGF0dGVybkZvdXJ0aE1vZGUiOmZhbHNlLCJwYXR0ZXJuQXhpc0NvbG9yIjoiIzY1ZDhlMSIsInBhdHRlcm5Gb3VydGhDb2xvciI6IiNmZjhjODAiLCJheGlzU2VhcmNoIjp7Im1pbmltdW0iOjE2LCJraW5kcyI6NywiZGlyZWN0aW9ucyI6N30sInNlcXVlbmNlU2VhcmNoIjp7ImVuYWJsZWQiOmZhbHNlLCJtb2RlIjoiYWxsIiwiaW52ZXJzZSI6ZmFsc2UsInJldmVyc2UiOmZhbHNlLCJoYWxmIjpmYWxzZSwicm93UmV2ZXJzZU1hc2siOmZhbHNlLCJ1bm1hc2tlZCI6dHJ1ZSwibWFzazAxIjpmYWxzZSwibWFzazEwIjpmYWxzZSwic2tpcEZpcnN0Qml0Ijp0cnVlLCJza2lwU3BhY2VzIjp0cnVlLCJkZW5zZSI6dHJ1ZSwiZXZlcnlGcmFtZSI6dHJ1ZSwiZW1wdHlNb2RlIjoiYmxvY2siLCJyb3dzIjpudWxsfSwiYWRqYWNlbnRGaWxsQ29sb3IiOiIjMDAwMDAwIiwiYXBleFBhaW50Q29sb3IiOiIjZmYwMDAwIiwiYXBleFBhaW50Q29sb3JTZWNvbmQiOiIjMDBiZmZmIiwiYml0UGFsZXR0ZSI6WyIjMjE2MjdlIiwiI2UxZjJlYyJdLCJyZXBlYXRQYWxldHRlIjpbIiM4MDU0MjAiLCIjZmZlMTk0IiwiIzQzMzg2YyIsIiNlOWNlZjkiLCIjMjQ1YTRjIiwiI2M0ZWZiOCJdLCJzaWRlQml0UGFsZXR0ZXMiOltudWxsLG51bGxdLCJhcmVhRmlsbFRocmVzaG9sZCI6MTYsImFyZWFGaWxsUGFsZXR0ZSI6InJhaW5ib3ciLCJob2xlQ291bnRMaW1pdCI6MywiaG9sZUNvdW50UGFsZXR0ZSI6ImNsYXNzaWMiLCJob2xlQ291bnRTaGlmdCI6MCwidHJhbnNpdGlvblBhbGV0dGUiOlsiI2E1NTM4MyIsIiNmZmUxODQiXSwicGF0dGVyblNraXBSb3dzIjoxLCJ0cmFuc2l0aW9uTGV2ZWxzIjowLCJjZWxsQ29udG91ckJpdHMiOjMsImNvbnRvdXJGaWxsQml0cyI6MywiY29udG91ckZpbGxDb2xvcnMiOjE1LCJjb250b3VyRmlsbE9ubHkiOmZhbHNlLCJjb250b3VyUGFsZXR0ZU9wZW4iOmZhbHNlLCJjb250b3VyUGFsZXR0ZSI6WyIjYTAwYzE4IiwiIzE1NzcyZCIsIiMxNzNmYWMiLCIjMjkyOTI5Il0sInNob3dEaWFnb25hbEZpbGwiOmZhbHNlLCJkaWFnb25hbFBhbGV0dGUiOlsiIzI0NjQ4MiIsIiM5OTYwMWIiXSwiZmllbGRRdWFydGVyVHVybnMiOjAsImZpZWxkQmFja2dyb3VuZCI6ImJsYWNrIiwic2hvd1ZlcnRleEZsYXNoIjpmYWxzZSwic2hvd1ZlcnRleE91dGxpbmUiOmZhbHNlLCJzaG93VmVydGV4TWVldGluZ1BvaW50cyI6ZmFsc2UsInNob3dGcmFtZURpZmZlcmVuY2UiOmZhbHNlLCJhbHRlcm5hdGVSb3dDb2xvcnMiOmZhbHNlLCJhbHRlcm5hdGVGcmFjdGFsVGllcnMiOmZhbHNlLCJyb3dWaXNpYmlsaXR5IjoiYWxsIiwicGFja1Jvd3MiOmZhbHNlLCJoaWRkZW5DaGVja2VyQml0cyI6MCwiZmllbGRVbmZvbGQiOnsiZW5hYmxlZCI6ZmFsc2UsImVkZ2UiOiJkb3duIiwibWlycm9yZWQiOmZhbHNlLCJ0dXJuZWQiOmZhbHNlLCJ4b3IiOmZhbHNlLCJyZWNvbG9yIjpmYWxzZX0sInJvd0ZpbGwiOiJvZmYiLCJib2FyZFZpc2liaWxpdHkiOiJhbGwiLCJib2FyZFByZXZpb3VzIjpmYWxzZSwidHJpbUNvbHVtbnMiOmZhbHNlLCJ0cmltQ291bnQiOjEsImNvbHVtblBhcml0eSI6ImFsbCIsImNvbHVtbkFjdGlvbiI6ImhpZGUiLCJmcmFjdGFsTG93ZXJSYXRlIjp7Im51bWVyYXRvciI6MSwiZGVub21pbmF0b3IiOjF9LCJmcmFjdGFsTWlycm9yTW9kZSI6Im9mZiIsImZyYWN0YWxNaXJyb3JSdWxlIjoiY29weSIsInNpZGVGcmFtZU1vZGUiOiJhbGwiLCJzaWRlQm9yZGVycyI6dHJ1ZSwic2VsZWN0ZWRBc3NlbWJseSI6IiIsInNob3dBc3NlbWJseU9ubHkiOmZhbHNlLCJzaWRlQXNzZW1ibHlMYXlvdXQiOiJmcmVlIiwic2lkZVRpbGVPcmRlciI6WzAsMiwzLDFdLCJmcmVlU2lkZUJsZW5kIjoieG9yIiwic2lkZVJlY29sb3IiOmZhbHNlLCJmcmVlU2lkZVBvc2l0aW9ucyI6bnVsbCwiZnJlZVNpZGVTY2hlbWF0aWMiOmZhbHNlLCJzaWRlVGlsZVRyYW5zZm9ybXMiOlt7Im1pcnJvcmVkIjpmYWxzZSwidHVybmVkIjpmYWxzZX0seyJtaXJyb3JlZCI6ZmFsc2UsInR1cm5lZCI6ZmFsc2V9LHsibWlycm9yZWQiOmZhbHNlLCJ0dXJuZWQiOmZhbHNlfSx7Im1pcnJvcmVkIjpmYWxzZSwidHVybmVkIjpmYWxzZX1dLCJzaG93Rm91ckZyYW1lcyI6dHJ1ZSwiY2VudGVyUGllY2VzIjp7ImNlbnRlciI6ImNvcHkiLCJ0b3AiOiJtaXJyb3IiLCJsZWZ0IjoibWlycm9yIiwicmlnaHQiOiJtaXJyb3IiLCJib3R0b20iOiJtaXJyb3IifSwiY2VudGVyRXh0ZW5kZWQiOmZhbHNlLCJjZW50ZXJMZXZlbCI6MSwiY2VudGVyQ29ybmVycyI6ZmFsc2UsImNlbnRlclNlYW1Db2xvcnMiOmZhbHNlLCJzaG93Q2VudGVyRnJhbWVzIjp0cnVlLCJzdHJvYmVCaXRzIjpmYWxzZSwic3Ryb2JlUGFpbnQiOmZhbHNlLCJzdHJvYmVBdXRvIjp0cnVlLCJzdHJvYmVOdW1lcmF0b3IiOjEsInN0cm9iZURlbm9taW5hdG9yIjoxLCJzdHJvYmVGcmFtZU1vZGUiOiJvZmYiLCJzdHJvYmVTY29wZSI6ImZyYW1lIiwiY29tYmluZWRWZXJ0ZXhSb3V0ZSI6ImN3UmhvbWIiLCJ0cmlhbmdsZUJlZm9yZUNsb2Nrd2lzZVJob21iIjpudWxsLCJhbGxvd1JlZHVjZWRab29tIjpmYWxzZSwicGxhaW5SZWR1Y2VkWm9vbSI6ZmFsc2UsImZpeGVkRXhhY3Rab29tIjpmYWxzZSwicGhhc2VGdWxsU2l6ZSI6ZmFsc2UsInNhbXBsZVBoYXNlRmFjdG9yIjowLCJoYWxmUGhhc2VMYXlvdXQiOiJjb2x1bW4iLCJmcmVlUGhhc2VCbGVuZCI6InhvciIsImZyZWVQaGFzZVBvc2l0aW9ucyI6bnVsbCwicGhhc2VUcmVlIjp0cnVlLCJ0cmVlTGV2ZWxzIjoxNSwicGhhc2VFZGl0aW5nIjpmYWxzZSwicGhhc2VEZWZhdWx0IjpmYWxzZSwid2F2ZUxldmVscyI6MTUsInBoYXNlSGlzdG9yeSI6eyJlbmFibGVkIjpmYWxzZSwiYWxsIjpmYWxzZSwiYmFjayI6Miwic2NhbGUiOjEsImFzc2VtYmx5IjpmYWxzZSwiZml0TGV2ZWwiOjJ9LCJwaGFzZVJlY29sb3IiOnRydWUsInBoYXNlWmVyb1RyYWlsIjpmYWxzZSwicGhhc2VMYXllcnMiOjAsInBoYXNlTGF5ZXJNb2RlIjoiZmFkZSIsInBoYXNlVGFibGVFbmQiOjY0LCJtYW51YWxQaGFzZU9yZGVycyI6e30sInBoYXNlR2lmT3JkZXIiOnt9LCJwaGFzZUN5Y2xlRW5hYmxlZCI6ZmFsc2UsInBoYXNlT3JkZXIiOlswLDEsMiwzXSwibmVzdGVkUGhhc2VGYWN0b3IiOjIsInBsYWluUGhhc2VJbmRpY2VzIjp7fSwicmhvbWJCb29rIjp7ImVuYWJsZWQiOmZhbHNlLCJvZmZzZXQiOjAsInNldHRpbmdzIjp7Im1vZGUiOiJoYWx2ZXMiLCJ0b2dldGhlciI6ZmFsc2UsInByb2plY3Rpb24iOiJhbGwiLCJob2xkRnJhbWUiOmZhbHNlLCJvdmVyaGVhZCI6ZmFsc2UsInhvciI6dHJ1ZSwibGF5b3V0cyI6e319fSwic2hvd1dhdmVVbmZvbGQiOnRydWUsIndhdmVVbmZvbGRVcCI6ZmFsc2UsIndhdmVVbmZvbGRPcGVuIjp0cnVlLCJ3YXZlQ29sdW1uRm9sZHMiOjAsIndhdmVVbmZvbGRDb3BpZXMiOm51bGwsIndhdmVVbmZvbGRMYXlvdXQiOiJ2ZXJ0aWNhbCIsIndhdmVVbmZvbGRQbGFjZXMiOlsiYm90dG9tIiwidG9wIl0sImV4dHJhV2F2ZVVuZm9sZHMiOltdLCJ3YXZlVW5mb2xkT3JkZXIiOltdLCJ3YXZlVW5mb2xkRWZmZWN0cyI6W3sibWlycm9yZWQiOmZhbHNlLCJ0dXJuZWQiOmZhbHNlLCJ4b3IiOmZhbHNlfSx7Im1pcnJvcmVkIjpmYWxzZSwidHVybmVkIjpmYWxzZSwieG9yIjpmYWxzZX1dLCJzaG93T3ZlcnZpZXciOmZhbHNlLCJzaG93U3RhdGlzdGljcyI6ZmFsc2UsInNob3dGaWVsZEF4aXNBIjpmYWxzZSwic2hvd0JpdERpZ2l0cyI6dHJ1ZSwic2hvd0JpdENlbnRlcnMiOmZhbHNlLCJzaG93Qml0R3JpZCI6ZmFsc2UsInNob3dCaXRDb250b3VycyI6ZmFsc2UsInNob3dDZWxsQ29udG91cnMiOmZhbHNlLCJzaG93Q29udG91ckZpbGwiOmZhbHNlLCJzaG93UmhvbWJDb3BpZXMiOmZhbHNlLCJnaWZGdWxsQ3ljbGUiOmZhbHNlLCJnaWZSYW5nZSI6WzAsNjRdLCJ2aWRlb0d1aWRlcyI6W10sImdpZkNyb3AiOnsiZW5hYmxlZCI6ZmFsc2UsImxvY2tlZCI6ZmFsc2UsImFyZWEiOm51bGwsImZvcm1hdCI6IiJ9LCJjb2luR2lmQ3JvcCI6eyJlbmFibGVkIjpmYWxzZSwibG9ja2VkIjpmYWxzZSwiYXJlYSI6bnVsbCwiZm9ybWF0IjoiIn0sIndyYXAiOmZhbHNlLCJ3cmFwWSI6ZmFsc2UsImpvaW5MZWZ0IjpmYWxzZSwiam9pblJpZ2h0IjpmYWxzZSwicmV2ZXJzZUF0Q29udGFjdCI6ZmFsc2UsImJvdW5jZUF0Q29udGFjdCI6ZmFsc2UsImJvdW5jZUluc2lkZUF0Q29udGFjdCI6ZmFsc2UsIm1hcmtSZXBlYXRzIjpmYWxzZSwicGF0dGVybkNvbG9ycyI6ZmFsc2UsInBhdHRlcm5Pbmx5IjpmYWxzZSwicGF0dGVyblRyYW5zaXRpb25zIjpmYWxzZSwibGFyZ2VBcmVhRmlsbCI6ZmFsc2UsImNvbG9ySG9sZUNvdW50cyI6ZmFsc2UsImZpbGxIb2xlcyI6ZmFsc2UsImZpbGxCZXR3ZWVuIjpmYWxzZSwiZmlsbEJldHdlZW5Gb3VyIjpmYWxzZSwiZmlsbEJldHdlZW5WZXJ0aWNhbCI6ZmFsc2UsImZpbGxCZXR3ZWVuSG9yaXpvbnRhbCI6ZmFsc2UsInNob3dGcmFtZUluZm8iOmZhbHNlLCJwYXR0ZXJuRXhjbHVkZVRvcCI6ZmFsc2UsInBhdHRlcm5TaWRlQ29sdW1ucyI6ZmFsc2UsImFkamFjZW50RmlsbCI6ZmFsc2UsImFwZXhQYWludCI6ZmFsc2UsImFwZXhQYWludFByZXZpb3VzIjpmYWxzZSwidHJpYW5nbGVMZXZlbHMiOmZhbHNlLCJ0cmlhbmdsZU9uZXMiOmZhbHNlLCJ2b2lkTGV2ZWxzIjpmYWxzZSwic2VhcmNoQXhlcyI6ZmFsc2UsImNvcm5lclBoYXNlcyI6ZmFsc2UsImNvcm5lckdyaWQiOmZhbHNlLCJjb3JuZXJHcmlkTWlycm9yQm90dG9tIjpmYWxzZSwiY29ybmVyR3JpZEJvdHRvbUZpcnN0IjpmYWxzZSwiY29ybmVyUmhvbWJzIjpmYWxzZSwiY29ybmVyUmhvbWJCbGVuZCI6InhvciIsImNvcm5lclRpcHNEb3duIjpmYWxzZSwiY291bnRlclN0ZXAiOmZhbHNlLCJzcXVhcmUiOmZhbHNlLCJjb2luU3F1YXJlIjpmYWxzZSwidHJpYW5nbGVPbmx5IjpmYWxzZSwidHJpYW5nbGVTaWRlIjoiYm90aCIsInNpbmdsZU1pZGRsZVJvdyI6dHJ1ZSwibG93ZXJQYWlyWG9yIjp0cnVlLCJsb3dlckxlZnRUdXJuIjpmYWxzZSwicmVmbGVjdGVkTG93ZXJJbnZlcnNlIjpmYWxzZSwibWlkZGxlUm93TW9kZSI6InNpbmdsZSIsInplcm9Cb3R0b21UaXAiOmZhbHNlLCJhbHRlcm5hdGVYb3IiOmZhbHNlLCJidWlsZE1vZGUiOiJ4b3IiLCJib3R0b21UcmlhbmdsZSI6ZmFsc2UsInNlZWRSb3ciOiIiLCJzZWVkVG9wIjpmYWxzZSwic2VlZFhub3IiOmZhbHNlLCJzaWRlTW9kZSI6Im9mZiIsImZvbGRNb2RlIjoib2ZmIiwiZm9sZEhvbGQiOi0xLCJmb2xkRnJvbSI6LTEsInNhbHV0U2VlZCI6ZmFsc2UsInplcm9QYWlyRW1wdHkiOmZhbHNlLCJ6ZXJvUGFpck9uZSI6ZmFsc2UsInplcm9Wb2lkRW1wdHkiOmZhbHNlLCJ6ZXJvTmVlZHNPbmUiOmZhbHNlLCJ6ZXJvRnJvbnRPbmUiOmZhbHNlLCJlbXB0eVN0YXJ0IjpmYWxzZSwiZm91clBhdGgiOiJzaWRlcyIsImZvdXJQYWNlIjoidHVybnMiLCJmb3VyU3BpbiI6ImN3IiwidmVydGV4Um91dGUiOiJvcmRpbmFyeSIsInZlcnRleEFudGlzdGVwIjpmYWxzZSwidmVydGV4Qm90aFNpZGVzIjpmYWxzZSwiZnJhY3RhbFVwcGVyIjpmYWxzZSwiZnJhY3RhbExvd2VyIjpmYWxzZSwiZnJhY3RhbFJob21icyI6dHJ1ZSwiZnJhY3RhbExldmVsIjoxLCJmcmFjdGFsRG93bk1vZGUiOiJvZmYiLCJidWlsZEFuZCI6ZmFsc2V9LCJmcmFtZSI6MjM1LCJsYXAiOjAsInJvdXRlcyI6W1tbMCxmYWxzZV1dLFtbMCxmYWxzZV1dLFtbMCxmYWxzZV1dLFtbMCxmYWxzZV1dLFtbMCxmYWxzZV1dXSwiY2FtZXJhcyI6W3sieCI6MjU1LjUsInkiOjM4NCwic2NhbGUiOjF9LHsieCI6MjU1LjUsInkiOjI1NS41LCJzY2FsZSI6bnVsbH1dLCJzY3JvbGxUb3AiOjAsInBoYXNlIjp7ImZhY3RvciI6MCwicGFnZSI6MX0sImluayI6eyJtb2RlIjoibGV2ZWxzIiwidHJhbnNmZXIiOiJvbmUiLCJlbXB0eSI6InN0cmlwIiwicGFsZSI6InRyYWNlIiwiemVybyI6InBhc3NpdmUiLCJyZXBlYXQiOiJyZXBsYWNlIiwiemVyb09uZSI6Im1peCIsInplcm9aZXJvIjoibWl4IiwiemVyb0VtcHR5IjoiYmFyZSIsIm5vSW5rIjoid2FzaCIsInBhaXIiOiJyZXRhaW4iLCJjaGFyZ2UiOiJ0aXAiLCJjbG9jayI6InJvdyIsIm9yZGVyIjoidG9nZXRoZXIiLCJwYWxldHRlIjoicm9sZXMiLCJtaXgiOiJtZWFuIiwiYSI6IiNmZjAwMDAiLCJiIjoiIzAwZmYwMCIsImMiOiIjMDAwMGZmIiwiZm9sbG93RGVwdGgiOltmYWxzZSxmYWxzZV0sImZvbGxvd01pbnVzIjpbMSwxXSwiZ3JhZGllbnRzIjpbWyIjMDAwMDAwIiwiI2ZmZmZmZiJdLFsiIzAwMDAwMCIsIiNmZmZmZmYiXV0sInBhcml0eU9ubHkiOnsiZGVwdGgiOjEsInNpZGUiOjAsImZpeGVkIjpmYWxzZX0sImxldmVsUGFsZXR0ZSI6ImdyYXkiLCJuZXN0ZWRQYXJpdHkiOmZhbHNlLCJwYXJpdHlEZXB0aCI6MiwiemVyb05lc3RlZFBhcml0eSI6ZmFsc2UsInplcm9QYXJpdHlEZXB0aCI6MSwiaGlkZGVuQml0cyI6MCwiaGlkZGVuTGV2ZWxzIjpbXSwiY29sb3JzIjp7fSwiemVyb1BhbGV0dGUiOiJyYWluYm93IiwiemVyb0NvbG9yIjoiIzAwMDAwMCIsInplcm9Db2xvcnMiOnt9LCJ6ZXJvQnJpZ2h0bmVzcyI6NTAsImZyZXNoIjpmYWxzZSwib2xkIjpmYWxzZSwiYWdlT25seSI6ZmFsc2UsImFnZVJ1bGUiOiJmbGlwIiwic3RlYWR5T3BhY2l0eSI6MTAwLCJmcmVzaENvbG9yIjoiI2ZmYmQ0NyIsIm9sZENvbG9yIjoiIzM4ZDhmZiIsImZyZXNoWmVyb0NvbG9yIjoiI2ZmYmQ0NyIsImZyZXNoWmVyb1BhbGV0dGUiOiJzb2xpZCIsImZyZXNoT25lQ29sb3IiOiIjZmZiZDQ3IiwiZnJlc2hPbmVQYWxldHRlIjoic29saWQiLCJvbGRaZXJvQ29sb3IiOiIjMzhkOGZmIiwib2xkWmVyb1BhbGV0dGUiOiJzb2xpZCIsIm9sZE9uZUNvbG9yIjoiIzM4ZDhmZiIsIm9sZE9uZVBhbGV0dGUiOiJzb2xpZCIsInBhcml0eVN0cmlwIjpmYWxzZSwicmVkIjo2NzEwOTExOSwiZ3JlZW4iOjY3MTc0MTQ0LCJibHVlIjo4MzgyMDU0NH19">Открыть кадр 235</a><a href="#levels">Таблица цветов ↓</a></div>
+</header>
+<div>
+<h2>Как движется ромб</h2>
+<p>По вертикали включено «Подряд», обе половины идут вместе. По горизонтали движения нет. Вершина идёт от середины хода вверх, у края разворачивается и идёт вниз. Шаг плеера — один кадр, скорость — «экран».</p>
+<p>При N = 512 верхний треугольник занимает 256 строк. Нижний использует ту же среднюю строку и добавляет ещё 255. Получается ромб 511 × 511. Высота поля равна 1,5 × 512 = 768, поэтому у ромба есть 257 положений по вертикали.</p>
+<h2>Что хранит клетка</h2>
+<p>Включены «Обычный», XOR и «Уровни 1». В обеих половинах два соседних родителя дают один вклад. Если их биты различаются, клетка получает единицу и меняет бит. Две родительские единицы вместе дают нулевой вклад.</p>
+<p>При первом единичном вкладе уровень становится 1, при втором — 2. Бит снова равен 0, но счётчик помнит оба вклада. Поэтому нули на уровнях 0 и 2 имеют разные цвета.</p>
+</div>
+<div id="levels">
+<h2>Что оставляет фильтр</h2>
+<p>Выбраны чётные уровни первого разряда. Их последний двоичный знак равен 0. Для нулей включена «Радуга», для единиц — «Серые». Стробоскоп и автоматическое слежение за разрядом выключены.</p>
+<p>Палитра повторяется через семь уровней. Среди чётных один цвет возвращается через 14. Например, уровни 0 и 14 красные, а 2 и 16 жёлтые.</p>
+<p class="stats">Занято <b>195 969</b> клеток. Видно <b>68 836</b>, скрыто <b>127 133</b>. Чаще всего встречается уровень 2 — <b>27 390</b> видимых клеток.</p>
+<details><summary>Все 35 видимых уровней и их цвета</summary>
+<table><thead><tr><th>Уровень</th><th>Цвет</th><th>Клеток</th></tr></thead><tbody>
+<tr><th scope="row">0</th><td><i style="background:#ff5252"></i>#ff5252</td><td>12 372</td></tr>
+<tr><th scope="row">2</th><td><i style="background:#ffe14d"></i>#ffe14d</td><td>27 390</td></tr>
+<tr><th scope="row">4</th><td><i style="background:#49d7ec"></i>#49d7ec</td><td>9 698</td></tr>
+<tr><th scope="row">6</th><td><i style="background:#be76f4"></i>#be76f4</td><td>3 892</td></tr>
+<tr><th scope="row">8</th><td><i style="background:#ff9c34"></i>#ff9c34</td><td>4 030</td></tr>
+<tr><th scope="row">10</th><td><i style="background:#54da76"></i>#54da76</td><td>1 706</td></tr>
+<tr><th scope="row">12</th><td><i style="background:#527dff"></i>#527dff</td><td>1 486</td></tr>
+<tr><th scope="row">14</th><td><i style="background:#ff5252"></i>#ff5252</td><td>2 694</td></tr>
+<tr><th scope="row">16</th><td><i style="background:#ffe14d"></i>#ffe14d</td><td>1 490</td></tr>
+<tr><th scope="row">18</th><td><i style="background:#49d7ec"></i>#49d7ec</td><td>812</td></tr>
+<tr><th scope="row">20</th><td><i style="background:#be76f4"></i>#be76f4</td><td>680</td></tr>
+<tr><th scope="row">22</th><td><i style="background:#ff9c34"></i>#ff9c34</td><td>518</td></tr>
+<tr><th scope="row">24</th><td><i style="background:#54da76"></i>#54da76</td><td>522</td></tr>
+<tr><th scope="row">26</th><td><i style="background:#527dff"></i>#527dff</td><td>282</td></tr>
+<tr><th scope="row">28</th><td><i style="background:#ff5252"></i>#ff5252</td><td>196</td></tr>
+<tr><th scope="row">30</th><td><i style="background:#ffe14d"></i>#ffe14d</td><td>648</td></tr>
+<tr><th scope="row">32</th><td><i style="background:#49d7ec"></i>#49d7ec</td><td>64</td></tr>
+<tr><th scope="row">34</th><td><i style="background:#be76f4"></i>#be76f4</td><td>46</td></tr>
+<tr><th scope="row">36</th><td><i style="background:#ff9c34"></i>#ff9c34</td><td>48</td></tr>
+<tr><th scope="row">38</th><td><i style="background:#54da76"></i>#54da76</td><td>68</td></tr>
+<tr><th scope="row">40</th><td><i style="background:#527dff"></i>#527dff</td><td>22</td></tr>
+<tr><th scope="row">42</th><td><i style="background:#ff5252"></i>#ff5252</td><td>18</td></tr>
+<tr><th scope="row">44</th><td><i style="background:#ffe14d"></i>#ffe14d</td><td>16</td></tr>
+<tr><th scope="row">46</th><td><i style="background:#49d7ec"></i>#49d7ec</td><td>6</td></tr>
+<tr><th scope="row">48</th><td><i style="background:#be76f4"></i>#be76f4</td><td>6</td></tr>
+<tr><th scope="row">50</th><td><i style="background:#ff9c34"></i>#ff9c34</td><td>8</td></tr>
+<tr><th scope="row">52</th><td><i style="background:#54da76"></i>#54da76</td><td>26</td></tr>
+<tr><th scope="row">54</th><td><i style="background:#527dff"></i>#527dff</td><td>16</td></tr>
+<tr><th scope="row">56</th><td><i style="background:#ff5252"></i>#ff5252</td><td>4</td></tr>
+<tr><th scope="row">58</th><td><i style="background:#ffe14d"></i>#ffe14d</td><td>14</td></tr>
+<tr><th scope="row">60</th><td><i style="background:#49d7ec"></i>#49d7ec</td><td>6</td></tr>
+<tr><th scope="row">62</th><td><i style="background:#be76f4"></i>#be76f4</td><td>36</td></tr>
+<tr><th scope="row">66</th><td><i style="background:#54da76"></i>#54da76</td><td>4</td></tr>
+<tr><th scope="row">88</th><td><i style="background:#49d7ec"></i>#49d7ec</td><td>6</td></tr>
+<tr><th scope="row">118</th><td><i style="background:#be76f4"></i>#be76f4</td><td>6</td></tr>
+</tbody></table><a href="levels.tsv" download>Скачать таблицу · TSV</a></details>
+<h2>Как увидеть вторую часть</h2>
+<p>Откройте кадр и нажмите <b>«Все части»</b> в палитре. Появятся и нечётные уровни. Чтобы вернуть эту сцену, выберите <b>«Заготовки → Раскраска → Ромб · 235»</b>.</p>
+</div>
+</article>
+</section>
+<footer><a href="../level-palette/">Как устроены уровни</a><a href="../../tools/mayatnik-journal/even-wave-512/235.json">Настройки JSON</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/tools/mayatnik-journal/even-wave-512/render.cjs">Расчёт изображения</a>
+<small>Черновик · Поле и таблица рассчитаны из сохранённой сцены. Визуальное сравнение с плеером остаётся за пользователем.</small></footer>
+</main></body></html>
