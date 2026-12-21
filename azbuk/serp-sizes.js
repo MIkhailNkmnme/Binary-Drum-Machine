@@ -112,7 +112,8 @@
     }
     const scale = pixels ? 2 : 1;
     const fig = el("figure");
-    fig.append(ctx.canvas,el("figcaption",dim(cols*scale,rows.length*scale)+(pixels ? " px" : " бит")));
+    const label = pixels ? dim(cols*scale,rows.length*scale)+" px" : dim(cols,rows.length)+" = "+bits.length+" бит";
+    fig.append(ctx.canvas,el("figcaption",label));
     return fig;
   }
   function preview() {

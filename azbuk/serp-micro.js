@@ -20,7 +20,9 @@
   const spaces = {" ": "пробел", " ": "неразрывный пробел", " ": "узкий неразрывный пробел"};
   select.add(new Option("Все знаки · " + all.length, "all"));
   groups.forEach(([name, chars], i) => select.add(new Option(name + " · " + chars.length, String(i))));
-  select.add(new Option("Только 3 × 3 · 9 битов", "nine"));
+  const width = document.getElementById("micro-width");
+  const bitCounts = [...new Set(all.map(ch => masks[ch].length))].sort((a,b) => a-b);
+  for (const n of bitCounts) width.add(new Option(n/3 + " × 3 · " + n + " бит", String(n)));
 
   function element(tag, text, cls) {
     const node = document.createElement(tag);
@@ -63,7 +65,8 @@
     grid.setAttribute("aria-hidden","true");
     for (const bit of bits) grid.append(element("span",bit,bit === "1" ? "one" : ""));
     pair.append(grid, pixels(bits, 7));
-    fig.append(caption, pair, element("code",bits));
+    const size = element("div",cols + " × 3 = " + bits.length + " бит", "micro-size");
+    fig.append(caption, pair, size, element("code",bits));
     if (spaces[ch]) fig.append(element("small",spaces[ch]));
     return fig;
   }
@@ -71,14 +74,14 @@
   let previous = "";
   function render() {
     if (!panel.open) return;
-    const key = select.value + "/" + devicePixelRatio;
+    const key = select.value + "/" + width.value + "/" + devicePixelRatio;
     if (key === previous) return;
     previous = key;
     const fragment = document.createDocumentFragment();
     const entries = [];
     groups.forEach(([name, chars], index) => {
-      if (select.value === "nine") chars = chars.filter(ch => masks[ch].length === 9);
-      else if (select.value !== "all" && select.value !== String(index)) return;
+      if (select.value !== "all" && select.value !== String(index)) return;
+      if (width.value !== "all") chars = chars.filter(ch => masks[ch].length === Number(width.value));
       if (!chars.length) return;
       const grid = element("div", null, "micro-grid");
       for (const ch of chars) {
@@ -87,6 +90,7 @@
       }
       fragment.append(element("h3",name + " · " + chars.length),grid);
     });
+    if (!entries.length) fragment.append(element("p","В этой группе нет знаков такого размера."));
     list.replaceChildren(fragment);
     const bits = entries.join("");
     const ones = bits.split("1").length - 1;
@@ -95,13 +99,20 @@
       " · битов " + bits.length + " · единиц " + ones + " · нулей " + (bits.length-ones);
   }
   function openLinked() {
-    if (location.hash !== "#serp-micro") return;
+    if (location.hash === "#serp-micro-ru-upper") {
+      select.value = "1";
+      width.value = "all";
+    } else if (location.hash !== "#serp-micro") return;
     panel.open = true;
     render();
     panel.scrollIntoView({block:"start"});
   }
   panel.addEventListener("toggle", render);
   select.addEventListener("change", render);
+  width.addEventListener("change", render);
+  panel.querySelector('a[href="#serp-micro-ru-upper"]').addEventListener("click", event => {
+    if (event.currentTarget.hash === location.hash) openLinked();
+  });
   window.addEventListener("resize", render);
   window.addEventListener("hashchange", openLinked);
   openLinked();
