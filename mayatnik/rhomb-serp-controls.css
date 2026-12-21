@@ -259,6 +259,16 @@
     #rhomb-pendulum .romb-control-group .romb-parity > button.gz-half.gz-h0 {
       --caption-pad:var(--serp-pad,7px) var(--serp-parity-pad,14px);
     }
+    #rhomb-pendulum .romb-control-group .romb-group-content :is(button,summary,a.gz-hx,.gz-half) {
+      &[data-serp-right] {
+        justify-content:flex-end !important;
+        &, & > .gz-nm { text-align:right !important; }
+      }
+      &.gz-half, &[data-serp-half] {
+        justify-content:center !important;
+        &, & > .gz-nm { text-align:center !important; }
+      }
+    }
     /* Selection, keyboard focus and press never thicken the perimeter. */
     #rhomb-pendulum .romb-top-tab { --tab-line:1px !important; }
     #rhomb-pendulum .romb-top-tab .romb-tab-symbol { border-width:1px !important; }
@@ -331,7 +341,9 @@
       z-index:3; position:fixed; left:var(--construction-x);
       width:max-content; max-width:100vw; overflow:hidden; white-space:nowrap;
       pointer-events:none; user-select:none; padding-inline:4px; box-sizing:border-box;
-      background:#08141de6; color:#e1f2ec; font:400 16px/15px "Zerk Serp Mini",monospace;
+      /* Same ink and shadow as #romb-fit-measures. */
+      background:transparent; color:#c5c5c5; opacity:.52; filter:drop-shadow(0 -1px 0 #0009);
+      font:400 16px/15px "Zerk Serp Mini",monospace;
       text-align:center; text-transform:none;
     }
     &::before { top:calc(var(--construction-top) - 2px); translate:-50% -100%; }
@@ -855,6 +867,21 @@
       display:block; height:var(--strip-height); background:transparent;
     }
     & .romb-serp-brand svg { position:relative; top:50%; translate:0 -50%; background:transparent; }
+    /* The track includes extra hit space. Both the green interval and
+       the inverted marker run from the top of Play to its centre line. */
+    & #romb-frame-control::after {
+      top:calc(var(--brand-guide-y) - var(--strip-height)); bottom:auto; height:var(--strip-height);
+    }
+    & #romb-brand-actual-frame {
+      height:var(--strip-height);
+      --romb-pointer-width:calc(2 * var(--strip-height) - 1px);
+      &::before { --serp-tip:var(--serp-down); }
+    }
+    & #romb-brand-target-frame::before {
+      --serp-tip:var(--serp-up);
+      height:var(--strip-height); top:auto;
+      width:calc(2 * var(--strip-height) - 1px);
+    }
     /* Move just the digits. The target grip and the scrubber stay put. */
     & :is(#romb-brand-target-frame,#romb-brand-actual-frame) > span {
       display:flex; align-items:center; height:var(--strip-height);

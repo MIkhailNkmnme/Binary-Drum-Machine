@@ -179,7 +179,10 @@
     ctx.font = face;
     const split = caption.matches(".zgh-title") ? titleParts(label) : null;
     const width = ctx.measureText(label).width + (split ? 1 : 0);
-    if (split) left = cap.left + (cap.width - width) / 2;
+    if (split || (short && style.textAlign === "center")) left = cap.left + (cap.width - width) / 2;
+    else if (short && style.textAlign === "right") {
+      left = cap.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth) - width;
+    }
     ctx.font = main;
     if (left < box.left || left + width > box.right || (edgeTab && width > cap.width)) return closePreview();
     const offset = expanded.startsWith("micro") ? 16 : expanded.startsWith("mini") && !edgeTab ? 17 : 19;
@@ -318,6 +321,7 @@
     bindPreview();
     ctx.font = main;
     const pending = new Set();
+    const panels = new Set();
     let frame = 0;
     function schedule(control) {
       pending.add(control);
@@ -435,12 +439,40 @@
         }
       }
     }
+    // Read visible rows in layout order. Hidden options and display:contents
+    // wrappers must not change the side of the next caption.
+    function collectRows(panel, alignments) {
+      if (!panel.clientWidth) return;
+      const rows = new Map();
+      for (const control of panel.querySelectorAll("button,summary,a.gz-hx,.gz-half")) {
+        if (!control.offsetWidth || control.closest(".romb-group-content,.romb-route-options") !== panel) continue;
+        const box = control.getBoundingClientRect();
+        if (!rows.has(box.top)) rows.set(box.top, []);
+        rows.get(box.top).push(control);
+      }
+      let right = true;
+      for (const y of [...rows.keys()].sort((a,b) => a-b)) {
+        const row = rows.get(y);
+        for (const control of row) {
+          const half = control.matches(".gz-half") || (row.length === 2 && row[0].offsetWidth === row[1].offsetWidth);
+          alignments.push([control, half, right && row.length === 1 && !half]);
+        }
+        right = !right;
+      }
+    }
     function update() {
       frame = 0;
+      const alignments = [];
+      for (const panel of panels) collectRows(panel, alignments);
+      panels.clear();
       const changes = [];
       for (const control of pending) measure(control, changes);
       const refresh = source && (!source.isConnected || pending.has(source) || pending.has(source.querySelector(".zgh-title")));
       pending.clear();
+      for (const [control, half, right] of alignments) {
+        control.toggleAttribute("data-serp-half", half);
+        control.toggleAttribute("data-serp-right", right);
+      }
       for (const [part, face, short, title, shift] of changes) {
         if (shift) part.style.setProperty("--serp-ink-y", shift);
         else part.style.removeProperty("--serp-ink-y");
@@ -454,7 +486,11 @@
     }
 
     const sizes = new ResizeObserver(entries => {
-      for (const entry of entries) if (entry.contentRect.width) schedule(entry.target);
+      for (const {target, contentRect} of entries) {
+        const panel = target.closest(".romb-group-content,.romb-route-options");
+        if (panel) panels.add(panel);
+        if (panel || contentRect.width) schedule(target);
+      }
     });
     function discover(root) {
       if (root.nodeType !== Node.ELEMENT_NODE) return;
