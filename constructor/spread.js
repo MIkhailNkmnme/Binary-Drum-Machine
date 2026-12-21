@@ -11,9 +11,89 @@ const PhaseSpread=(()=>{
     canvas.setAttribute('aria-label',name);
     canvas.onclick=e=>inspect(i,e);
     $('sCards').append(item);
-    return {canvas,ctx:canvas.getContext('2d'),label:item.lastChild};
+    const label=item.lastChild, panel=document.createElement('section');
+    panel.className='sResult';
+    panel.innerHTML='<label>Строка <input type="number" min="1"></label><code></code><span></span><button>Взять строку</button>';
+    const input=panel.querySelector('input'), line=panel.querySelector('code'), take=panel.lastChild;
+    input.onfocus=pause;
+    input.onkeydown=e=>{if (e.key==='Enter') input.blur();};
+    input.onchange=()=>selectRow(i,input.valueAsNumber);
+    take.onpointerdown=pause;
+    take.onclick=()=>takeRow(i);
+    line.onpointerdown=pause;
+    line.onpointerover=e=>{
+      if (e.target.tagName!=='EM') return;
+      const marks=line.children;
+      const j=Array.prototype.indexOf.call(marks,e.target);
+      marks[marks.length-1-j].classList.add('sTwin');
+    };
+    line.onpointerout=()=>line.querySelector('.sTwin')?.classList.remove('sTwin');
+    item.append(panel);
+    return {canvas,ctx:canvas.getContext('2d'),label,input,line,status:panel.children[2],take};
   });
   let axis,original,left,right,height,limit,gap,dir,timer,apply,swap,rev,focus;
+  const trail=[];
+  function choose(i,r) {
+    if (i===0) cards[0].r=r;
+    else for (const c of cards.slice(1)) c.r=r;
+  }
+  function selectRow(i,r) {
+    pause();
+    if (!Number.isInteger(r) || r<1 || r>cards[i].h) r=cards[i].r;
+    choose(i,r);
+    focus={ids:[],text:names[i]+' · строка '+r};
+    render();
+  }
+  function takeRow(i) {
+    pause();
+    const value=cards[i].value;
+    if (value.length===1) {
+      dialog.close();
+      apply(value);
+      return;
+    }
+    trail.push({axis,gap,dir,swap,rev:[...rev],full:cards[0].r,pair:cards[1].r});
+    axis=value;
+    setup(true);
+    $('sSource').scrollLeft=0;
+    $('sTrace').textContent=names[i]+' → новая ось · '+value.length+' клеток';
+  }
+  $('sBack').onclick=()=>{
+    const prev=trail.pop();
+    if (!prev) return;
+    ({axis,gap,dir,swap,rev}=prev);
+    choose(0,prev.full);
+    choose(1,prev.pair);
+    setup(false);
+  };
+  function report(i,start,values) {
+    const c=cards[i], s=c.scale, y=c.r-1, end=values.length-1;
+    c.value=values.join('');
+    c.input.value=c.r;
+    c.input.max=c.h;
+    let pairs=0, html='';
+    for (let j=0;j<=end;j++) {
+      const mismatch=values[j]!==values[end-j];
+      if (mismatch && j<end-j) pairs++;
+      // Здесь возможны только 0, 1 и точка.
+      html+=mismatch?'<em>'+values[j]+'</em>':values[j];
+    }
+    if (c.html!==html) { c.line.innerHTML=html; c.html=html; }
+    c.line.title=c.value;
+    c.status.classList.toggle('sDifferent',pairs>0);
+    c.status.textContent=pairs?'Несимметрична · различий в парах — '+pairs:'Симметрична';
+    const error=values.length>1024?'Больше 1024 клеток':!/[01]/.test(c.value)?'Строка пуста':'';
+    c.take.disabled=!!error;
+    c.take.textContent=error || 'Взять строку';
+    c.take.title=error || (values.length===1?'Открыть один бит в генераторе':'Построить от этой строки');
+    c.ctx.strokeStyle='#ffc269';
+    c.ctx.lineWidth=s>1?2:1;
+    c.ctx.strokeRect(start*s,y*s,values.length*s,s);
+    c.ctx.fillStyle='#ff536b';
+    for (let j=0;j<=end;j++) {
+      if (values[j]!==values[end-j]) c.ctx.fillRect((start+j)*s,(y+1)*s-Math.max(1,s/6),s,Math.max(1,s/6));
+    }
+  }
   function pause() {
     clearInterval(timer);
     timer=null;
@@ -30,6 +110,12 @@ const PhaseSpread=(()=>{
     pause();
     const ids=Array.from(axis,(_,i)=>i);
     original=source(ids);
+    $('sBack').disabled=!trail.length;
+    const dots=axis.includes('.');
+    $('sUse').firstChild.textContent=dots?'В конструктор':'В генератор';
+    $('sUse').title=dots?'Сохранить пустоты на ручной оси до 256 клеток':'Передать исходник в генератор';
+    $('sUse').disabled=dots && axis.length>256;
+    if (reset) {choose(0,axis.length);choose(1,Math.floor(axis.length/2));}
     const parts=rev.map((flip,k)=>{
       const a=ids.filter(i=>i%2===k);
       return source(flip?a.reverse():a);
@@ -80,7 +166,11 @@ const PhaseSpread=(()=>{
     ctx.font='bold 16px monospace';
     ctx.textAlign='center'; ctx.textBaseline='middle';
     let overlap=0;
+    const yPick=cards[i].r-1, start=a-yPick;
+    const values=Array(i?2*(yPick+1)+g:2*yPick+1).fill('.');
     function put(x,y,v,kind) {
+      if (v<0) return;
+      if (y===yPick) values[x-start]=String(v);
       if (img) {
         const k=(y*w+x)*4, color=rgb[2*kind+v];
         img.data[k]=color>>16; img.data[k+1]=(color>>8)&255; img.data[k+2]=color&255; img.data[k+3]=255;
@@ -113,6 +203,7 @@ const PhaseSpread=(()=>{
       }
     }
     if (img) ctx.putImageData(img,0,0);
+    report(i,start,values);
     label.textContent=!i?axis.length+' бит':i===1?(swap?'II | I':'I | II'):i===2?'Зазор · '+g:'Пересечений · '+overlap;
     for (const id of focus.ids) {
       const src=!i?original:left.ids.includes(id)?left:right;
@@ -158,7 +249,7 @@ const PhaseSpread=(()=>{
     const a=bit(src,d-1,y-1), b=bit(src,d+1,y-1);
     let mask=1n<<BigInt(Math.abs(d));
     for (let r=y;r>=0 && mask;r--) {
-      if (mask&1n) ids.push(src.ids[r]);
+      if ((mask&1n) && axis[src.ids[r]]!=='.') ids.push(src.ids[r]);
       mask &= ~1n;
       mask=((mask>>1n)^(mask<<1n))&((1n<<BigInt(r))-1n);
     }
@@ -168,6 +259,8 @@ const PhaseSpread=(()=>{
     pause();
     const c=cards[i], box=c.canvas.getBoundingClientRect(), {a,b}=geometry(i);
     const x=Math.floor((e.clientX-box.left)*c.w/box.width), y=Math.floor((e.clientY-box.top)*c.h/box.height);
+    if (y<0 || y>=c.h) return;
+    choose(i,y+1);
     const ids=[], parts=[], operands=[];
     if (!i) parts.push(explain(original,x-a,y,ids));
     else if (x<=a) parts.push(explain(left,x-a,y,ids));
@@ -215,13 +308,20 @@ const PhaseSpread=(()=>{
   $('sBits').onkeydown=e=>{if (e.key==='Enter') e.target.blur();};
   $('sBits').onchange=e=>{
     const value=e.target.value.trim();
-    if (/^[01]{2,1024}$/.test(value)) {axis=value;setup(true);}
-    else {e.target.value=axis;$('sTrace').textContent='Для двух фаз нужно от 2 до 1024 бит.';}
+    if (/^[01.]{2,1024}$/.test(value) && /[01]/.test(value)) {axis=value;setup(true);}
+    else {e.target.value=axis;$('sTrace').textContent='Введите от 2 до 1024 клеток из 0, 1 и точек, включая хотя бы один бит.';}
   };
   $('sClose').onclick=()=>dialog.close();
   dialog.onclose=pause;
-  $('sUse').onclick=()=>{pause();dialog.close();apply(axis);};
+  $('sUse').onclick=()=>{
+    pause();
+    dialog.close();
+    if (!axis.includes('.')) return apply(axis);
+    $('variants').close();
+    setAxis({manual:axis,input:'manual',all:true,step:1,start:0});
+  };
   return {open(bits,callback) {
+    trail.length=0;
     apply=callback;
     axis=bits.length>=2?bits:'11001010';
     swap=false;rev=[false,false];

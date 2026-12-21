@@ -361,3 +361,14 @@ nav .gz-hx{font-size:12px;padding:0 5px}
  #sCards>div{flex:0 0 max(200px,39%);scroll-snap-align:start}
  #spread button.gz-hx{padding:0 9px}
 }
+
+#sCards>div{min-width:0}
+.sResult{border-top:1px solid var(--line);padding-top:7px;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:6px}
+#spread .sResult input{width:70px;height:29px}
+.sResult code{display:block;white-space:pre;overflow-x:auto;width:100%;padding:4px 0;user-select:text;color:var(--ink);font:bold 17px/1.5 monospace;background:#0f1c25}
+.sResult em{color:#ff94a6;background:#532330;font-style:normal}
+.sResult span{font-size:13px;color:var(--mint)}
+.sResult .sDifferent{color:#ff94a6}
+.sResult button{height:33px;padding:0 10px;color:var(--gold);border:1px solid #475465;border-radius:4px}
+.sResult button:hover{border-color:var(--gold)}
+.sResult em:is(:hover,.sTwin){background:var(--gold);color:#150e04}
