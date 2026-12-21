@@ -1,7 +1,8 @@
 /* Хаб. Управление полем и открываемый список страниц. */
 body.hubShardUI { --shard-nav:138px; overflow:hidden; height:100dvh; margin:0; padding:0 }
 body:not(.hubMenuOpen) #hubSidebarMenu,body.hubLayerZen #hubSidebarMenu,
-#hubSceneButtons > :not(#hubTriangleMenu),#hubLayersToggle,#hubLayersPanel,#hubCompareViewDrawer{display:none!important}
+#hubSceneButtons,#hubLayersToggle,#hubLayersPanel,#hubCompareViewDrawer,
+#hubSceneViewButtons > :not([data-hub-view="zen"]){display:none!important}
 body.hubShardUI #hubSidebarMenu {
   position:fixed; z-index:66; top:calc(52px + env(safe-area-inset-top,0px)); bottom:calc(104px + env(safe-area-inset-bottom,0px));
   margin:0; padding:0; height:auto; max-height:none; overflow:hidden auto; overscroll-behavior:contain; touch-action:pan-y;

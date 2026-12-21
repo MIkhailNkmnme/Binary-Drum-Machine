@@ -3339,19 +3339,9 @@
     .romb-hub-scene, .romb-hub-scene body { overflow: hidden; background: transparent; }
     .romb-hub-scene main { position: relative; width: 100%; max-width: none; height: 100dvh; padding: 0; }
     .romb-hub-scene main > :not(#romb-board, #romb-announcement, #romb-hub-scene-controls) { display: none !important; }
-    .romb-hub-scene #romb-hub-groups > :not(#romb-strobe-group) { display:none!important }
-    .romb-hub-scene #romb-hub-groups {
-      position:fixed; top:env(safe-area-inset-top,0px); right:calc(136px + env(safe-area-inset-right,0px));
-      z-index:62; margin:0; max-height:calc(100dvh - 112px);
-    }
-    @media(max-width:590px) {
-      .romb-hub-scene #romb-hub-groups {
-        right:clamp(4px,calc(100vw - 264px),58px); top:calc(60px + env(safe-area-inset-top,0px));
-        max-height:calc(100dvh - 166px);
-      }
-    }
-    .romb-hub-scene:has(.romb-scale-mode-cluster:not([hidden])) #romb-hub-groups {
-      z-index:12;
+    /* Встроенная сцена оставляет правый край для кнопки «Дзен» самого Хаба. */
+    .romb-hub-scene :is(#romb-hub-groups, #romb-strobe-group, #romb-view-group, #romb-scale-mode-cluster) {
+      display: none !important;
     }
     .romb-hub-scene #romb-top-play {
       --unit:clamp(20px,4.8vw,36px);
@@ -3568,34 +3558,7 @@
     .romb-hub-groups > * { pointer-events: auto; }
     .romb-hub-groups .romb-group-panel::before { content: ""; background: #0e1116; }
     .romb-hub-groups .romb-setting { width: var(--gz-w); text-align: center; color: var(--text); }
-    /* The host already owns the central zoom and Zen buttons. Keep its
-       scene picker and right rail clear when a touch screen rotates. */
-    @media (pointer:coarse) and (min-width:641px) and (min-height:501px) {
-      .romb-hub-scene #romb-hub-scene-controls:not([hidden]) {
-        padding-top:calc(env(safe-area-inset-top,0px) + 56px);
-      }
-      .romb-hub-scene .romb-hub-groups { max-width:calc(100% - 52px); margin-right:52px; }
-    }
-    /* The host owns zoom and Zen for all layers, including on desktop. */
-    .romb-hub-scene #romb-view-group :is(#romb-zoom-readout,#romb-zoom-in,#romb-zoom-out,#romb-zen) { display:none; }
-    @media (max-height:500px) {
-      .romb-hub-scene #romb-view-group { right:calc(max(8px,env(safe-area-inset-right)) + 48px); }
-    }
-    @media (min-height:501px) {
-      .romb-hub-scene #romb-view-group {
-        top:auto!important; bottom:calc(50% + 100px); transform:none!important;
-      }
-      .romb-hub-scene #romb-view-group .romb-view-buttons {
-        max-height:calc(50dvh - 160px - env(safe-area-inset-top,0px));
-      }
-    }
-    @media (641px <= width < 800px) {
-      #romb-hub-scene-controls:not([hidden]) { padding-top: calc(max(8px, env(safe-area-inset-top)) + 66px); }
-    }
     @media (max-width: 640px) {
-      #romb-hub-scene-controls:not([hidden]) {
-        padding-top: calc(max(8px, env(safe-area-inset-top)) + 92px);
-      }
       #romb-hub-scene-controls .romb-frame-control { justify-self: start; }
     }
     #romb-vertical:not([hidden]) { position: absolute; inset: 0; pointer-events: none; opacity: .78; }
