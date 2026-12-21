@@ -101,19 +101,27 @@
       width:auto; font-size:0 !important; justify-content:flex-start;
       &::after { content:"ещё"; font:16px/15px "Zerk Serp Micro",monospace; }
     }
-    #rhomb-pendulum .romb-control-group :is(.gz-nm,.zgh-title) {
-      text-align:left !important;
+    #rhomb-pendulum .romb-control-group .gz-nm { text-align:left !important; }
+    #rhomb-pendulum .zgh-head > .zgh-title,
+    #rhomb-pendulum .zgh-head[data-grid-edge] > .zgh-title::after { text-align:center !important; }
+    #rhomb-pendulum .zgh-head:not([data-grid-edge]) > .zgh-title {
+      left:7px !important; right:7px !important;
     }
-    #rhomb-pendulum .romb-control-group .zgh-head:not([data-grid-edge]) > .zgh-title {
-      left:9px !important; right:9px !important;
+    :is(#rhomb-pendulum .zgh-head:not([data-grid-edge]) > .zgh-title,
+        #romb-serp-preview > span)[data-serp-first] {
+      font-size:0 !important;
+      &::before, &::after {
+        font:400 16px/var(--serp-height,16px) var(--serp-face),"Zerk Teletype",monospace !important;
+        letter-spacing:0 !important;
+      }
+      &::before { content:attr(data-serp-first); margin-right:1px; }
+      &::after { content:attr(data-serp-last); }
     }
     #rhomb-pendulum .romb-control-group :is(button,summary,a.gz-hx,.gz-half):is(
         [data-serp-face],:has(> .gz-nm),:has(> [data-serp-face])):not(.romb-top-tab,.gz-pair) {
       box-sizing:border-box; text-align:left !important; justify-content:flex-start !important;
-      padding-inline:var(--caption-pad,9px) !important;
-    }
-    #rhomb-pendulum .romb-control-group :is(button,summary).gz-half:is([data-serp-face],:has(> .gz-nm)) {
-      --caption-pad:7px;
+      /* A one-pixel bearing puts the first ink column at x=8. */
+      padding-inline:var(--caption-pad,7px) !important;
     }
     #rhomb-pendulum .romb-control-group .romb-parity > button.gz-half.gz-h1 {
       --caption-pad:14px 7px;
@@ -390,6 +398,15 @@
     grid-template-columns:minmax(0,1fr) var(--serp-quarter); gap:var(--serp-gap);
   }
   #rhomb-pendulum .romb-width-setting:has(> #romb-width-minus-one:not([hidden])) summary { width:100%; }
+
+  /* The 14px master can have a two-pixel descender. Leave the last
+     pixel in the grid gap visible without changing button dimensions. */
+  #rhomb-pendulum .romb-control-group :is(.gz-hx:not(.gz-pair),.gz-half):is(
+      [data-serp-face="normal"],:has(> .gz-nm[data-serp-face="normal"])) {
+    --serp-hex:polygon(0 50%,7.5px 0,calc(100% - 7.5px) 0,100% 50%,
+      calc(100% - 7.5px) 100%,calc(100% - 7.5px) calc(100% + 1px),
+      7.5px calc(100% + 1px),7.5px 100%);
+  }
 
   /* A pair is two complete, independent faces. Keep hidden options out of layout. */
   #rhomb-pendulum .gz-hx.gz-pair.gz-split:not(.romb-parity,.romb-sequence-read-modes,.romb-diagonal-control,.gz-one) {

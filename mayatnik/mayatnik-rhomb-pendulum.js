@@ -26011,6 +26011,11 @@
       }
     }
     mountSelectPickers(root);
+    const fontPicker = byId("romb-serp-font");
+    if (draftTwo && mainTab && fontPicker && !hubFour && !hubScene) {
+      mountPickerPopup(fontPicker, fontPicker.querySelector("summary"),
+        fontPicker.querySelector(".romb-route-options"), {pause:()=>{}});
+    }
     byId("romb-paint-group").append(byId("romb-area-fill-controls"), byId("romb-adjacent-fill-controls"));
     if (!variantPane) mountCoinControls();
     if (mainTab) mountBrandedTransport(fieldStage);

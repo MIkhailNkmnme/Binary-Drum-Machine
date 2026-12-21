@@ -46,6 +46,8 @@
   const mini = '16px "Zerk Serp Mini"';
   const micro = '16px "Zerk Serp Micro"';
   const fold = '16px "Zerk Serp Fold"';
+  const faces = {normal:main, mini, micro, fold};
+  let groupFace = "fold";
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx || !document.fonts || !window.ResizeObserver) return;
 
@@ -68,15 +70,19 @@
   // The canvas uses the actual 16 ppem face, with a one-pixel outside
   // margin. Flood only blank pixels connected to the margin along an edge.
   // Everything still blank inside the ink is a counter (two for an 8).
-  function counters(text, face, color) {
+  function counters(text, face, color, split) {
     const mask = document.createElement("canvas");
     const paint = mask.getContext("2d", {willReadFrequently:true});
     if (!paint) return null;
     paint.font = face;
-    const w = mask.width = Math.ceil(paint.measureText(text).width) + 2;
+    const w = mask.width = Math.ceil(paint.measureText(text).width) + (split ? 3 : 2);
     const h = mask.height = 18;
     paint.font = face;
-    paint.fillText(text, 1, face === main ? 15 : 14);
+    const baseline = face === main ? 15 : 14;
+    if (split) {
+      paint.fillText(split[0], 1, baseline);
+      paint.fillText(split[1], 2 + paint.measureText(split[0]).width, baseline);
+    } else paint.fillText(text, 1, baseline);
     const bitmap = paint.getImageData(0, 0, w, h);
     const pixels = bitmap.data;
     const queue = [];
@@ -110,6 +116,17 @@
     return part.matches(".zgh-title, .romb-group-title") ? text.toUpperCase() : text.toLowerCase();
   }
 
+  // The lettering has even advances and the header is 127 pixels wide.
+  // Insert the odd pixel between letters, without moving the pixel grid.
+  function titleParts(text) {
+    const middle = Math.floor(text.length / 2);
+    return [text.slice(0, middle), text.slice(middle)];
+  }
+  function centerTitle(part, split) {
+    part.dataset.serpFirst = split[0];
+    part.dataset.serpLast = split[1];
+  }
+
   // Lift only the visible text. No duplicate frame, hit area or icons.
   function showPreview(control) {
     const edgeTab = control?.hasAttribute("data-grid-edge");
@@ -118,6 +135,10 @@
         control.closest(".romb-frame-speed, .zgh-pin, [contenteditable]") ||
         control.querySelector("input:not([type=hidden]),select,textarea")) return closePreview();
     const caption = control.querySelector(".gz-nm, .zgh-title, [data-serp-face]") || control;
+    // The three original sizes are already unfolded. Leave their metrics
+    // unchanged when the pointer moves over them.
+    if (!edgeTab && (control.closest("#romb-serp-font .romb-route-options") ||
+        (control.closest(".romb-control-group,#romb-level-groups") && groupFace !== "fold"))) return closePreview();
     const short = edgeTab ? caption.dataset.edgeLabel : caption.dataset.serpShort;
     const label = captionCase(caption, short || Array.from(caption.childNodes).filter(n => n.nodeType === Node.TEXT_NODE)
       .map(n => n.data).join("").trim().replace(/\s+/g, " "));
@@ -128,11 +149,13 @@
     const style = getComputedStyle(caption);
     const range = document.createRange();
     range.selectNodeContents(caption);
-    const left = short ? cap.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)
+    let left = short ? cap.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)
       : range.getBoundingClientRect().left;
     const face = edgeTab ? mini : main;
     ctx.font = face;
-    const width = ctx.measureText(label).width;
+    const split = caption.matches(".zgh-title") ? titleParts(label) : null;
+    const width = ctx.measureText(label).width + (split ? 1 : 0);
+    if (split) left = cap.left + (cap.width - width) / 2;
     ctx.font = main;
     if (left < box.left || left + width > box.right || (edgeTab && width > cap.width)) return closePreview();
     const top = Math.max(0, (edgeTab ? cap.bottom : box.bottom) - 19);
@@ -145,7 +168,8 @@
     const span = document.createElement("span");
     span.dataset.serpFace = edgeTab ? "mini" : "normal";
     span.textContent = label;
-    const holes = counters(label, face, style.getPropertyValue("--romb-button-fill").trim() || "#132532");
+    if (split) centerTitle(span, split);
+    const holes = counters(label, face, style.getPropertyValue("--romb-button-fill").trim() || "#132532", split);
     preview.replaceChildren();
     if (holes) preview.append(holes);
     preview.append(span);
@@ -218,6 +242,33 @@
       if (!frame) frame = requestAnimationFrame(update);
     }
 
+    const picker = document.getElementById("romb-serp-font");
+    if (picker) {
+      const key = "romb-draft-two-serp-face";
+      const summary = picker.querySelector("summary");
+      const choices = Array.from(picker.querySelectorAll("[data-serp-choice]"));
+      function choose(choice) {
+        closePreview();
+        groupFace = choice.dataset.serpChoice;
+        for (const item of choices) item.setAttribute("aria-pressed", String(item === choice));
+        summary.querySelector(".gz-nm").textContent = "шрифт " + choice.value;
+        summary.setAttribute("aria-label", "Шрифт кнопок · " + choice.getAttribute("aria-label"));
+      }
+      let saved;
+      try { saved = localStorage.getItem(key); } catch { /* Session only. */ }
+      choose(choices.find(item => item.dataset.serpChoice === saved) ||
+        choices.find(item => item.dataset.serpChoice === "fold"));
+      picker.hidden = false;
+      for (const choice of choices) choice.addEventListener("click", () => {
+        choose(choice);
+        picker.open = false;
+        summary.focus({preventScroll:true});
+        try { localStorage.setItem(key, groupFace); } catch { /* Session only. */ }
+        // Fixed-size rows do not resize when the font changes.
+        for (const control of document.querySelectorAll(controls)) schedule(control);
+      });
+    }
+
     // Measure against the container, never against a caption that shrinks
     // to its own text. Switching faces must not change the size decision.
     function measure(control, changes) {
@@ -253,16 +304,24 @@
           space = Math.min(space, control.clientWidth - 12);
         }
         const type = getComputedStyle(part);
-        if (type.fontSize === "0px" && !part.hasAttribute("data-serp-short")) continue;
+        const heading = part.matches(".zgh-title");
+        if (type.fontSize === "0px" && !heading && !part.hasAttribute("data-serp-short")) continue;
         const label = captionCase(part, text);
-        // The folded and unfolded masters have identical advances, including digits.
-        const face = readout ? "micro" : compact ? "fold" : ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini";
+        ctx.font = main;
+        const fixed = control.dataset.serpChoice;
+        const inGroup = control.closest(".romb-control-group,#romb-level-groups");
+        const face = fixed || (readout ? "micro" : compact ? (inGroup ? groupFace : "fold") :
+          ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini");
+        ctx.font = faces[face];
+        if (heading) space -= 1;
         const canShorten = compact && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&
           !part.matches("output,[style*='--swatches']");
         const plain = canShorten && control.closest(".romb-control-group") ? groupLabel(label) : label;
         const short = canShorten ? fitLabel(plain, space) || (plain !== label ? plain : "") : "";
-        if (part.dataset.serpFace !== face || (part.dataset.serpShort || "") !== short) {
-          changes.push([part, face, short]);
+        const title = heading ? short || label : "";
+        if (part.dataset.serpFace !== face || (part.dataset.serpShort || "") !== short ||
+            (heading && part.dataset.serpFirst + part.dataset.serpLast !== title)) {
+          changes.push([part, face, short, title]);
         }
       }
     }
@@ -272,7 +331,8 @@
       for (const control of pending) measure(control, changes);
       const refresh = source && (!source.isConnected || pending.has(source) || pending.has(source.querySelector(".zgh-title")));
       pending.clear();
-      for (const [part, face, short] of changes) {
+      for (const [part, face, short, title] of changes) {
+        if (title) centerTitle(part, titleParts(title));
         if (short) part.dataset.serpShort = short;
         else part.removeAttribute("data-serp-short");
         if (face) part.dataset.serpFace = face;

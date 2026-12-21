@@ -111,7 +111,7 @@
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=827"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=828"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -3902,8 +3902,8 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=827">
-  <script defer src="../_js/serp-button-text.js?v=827"></script>
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=828">
+  <script defer src="../_js/serp-button-text.js?v=828"></script>
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -4546,6 +4546,15 @@
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
         <div class="romb-group-title" data-icon="◇">Вид</div>
+        <details class="romb-route-picker" id="romb-serp-font" hidden>
+          <summary class="gz-hx" aria-label="Шрифт кнопок и заголовков"><span class="gz-nm">шрифт 7</span></summary>
+          <div class="romb-route-options" role="group" aria-label="Высота букв Серпа в пикселях">
+            <button type="button" class="gz-hx" data-serp-choice="normal" value="14" aria-pressed="false" aria-label="Серп, 14 пикселей"><span class="gz-nm">серп 14</span></button>
+            <button type="button" class="gz-hx" data-serp-choice="mini" value="10" aria-pressed="false" aria-label="Серп Mini, 10 пикселей"><span class="gz-nm">мини 10</span></button>
+            <button type="button" class="gz-hx" data-serp-choice="micro" value="6" aria-pressed="false" aria-label="Серп Micro, 6 пикселей"><span class="gz-nm">микро 6</span></button>
+            <button type="button" class="gz-hx" data-serp-choice="fold" value="7" aria-pressed="true" aria-label="Серп, сложенный по высоте, 7 пикселей"><span class="gz-nm">сжатый 7</span></button>
+          </div>
+        </details>
         <div class="romb-setting" id="romb-loupe-tools">
         <button type="button" class="gz-hx" id="romb-loupe" hidden aria-pressed="false" aria-keyshortcuts="L Д Escape"
           aria-controls="romb-loupe-scale" aria-label="Лупа" title="Лупа · L / Д · клики под лупой отключены · колесо меняет увеличение · Esc закрывает">
