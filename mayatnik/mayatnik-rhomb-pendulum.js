@@ -20540,6 +20540,11 @@
     // A direction, palette or search filter can be remembered while its effect is off.
     return {
       animatrix:!!fieldWave?.values,
+      // Selected channels alone do not run the strobe. Both parity halves
+      // pressed means every row or cell is visible, with no thinning.
+      strobe:strobeFrameMode === "off" ? strobeActive() && (strobeAuto || strobe.manual) : strobeBits || strobePaint,
+      thinning:rowVisibility !== "all" || (canPackRows() && (boardVisibility !== "all" ||
+        columnParity !== "all" || trimColumns || packRows || fieldUnfold.enabled)),
       "axis-search":options.searchAxes,
       pigment:!!inkLab?.active,
       paint:paintEnabled() || (showFrameDifference && !selectedAssembly),
