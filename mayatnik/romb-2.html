@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.866</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.867</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -112,7 +112,7 @@
   <script defer src="rhomb-serp-squares.js?v=839"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=866"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=867"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -979,6 +979,8 @@
     .romb-route-group { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: end; gap: 2px 12px; }
     .romb-route-group[hidden], .romb-controls [hidden] { display: none !important; }
     .romb-route-help { flex: 1 1 300px; margin: 0; color: var(--muted); font-size: 12px; }
+    .romb-draft-two .romb-route-group .romb-setting > span,
+    .romb-draft-two .romb-route-help { display: none; }
     .romb-route-picker { position: relative; }
     .romb-route-picker > summary.gz-hx { justify-content: space-between; list-style: none; }
     .romb-route-picker > summary::-webkit-details-marker { display: none; }
@@ -3895,7 +3897,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.866</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.867</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
