@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Серп · Сравнение шрифта Ромба-2</title>
+<style>
+  * { box-sizing:border-box }
+  body { background:#0a242f; color:#e3ecf2; margin:0; font:16px/1.45 "Segoe UI",sans-serif }
+  main { max-width:740px; margin:auto; padding:clamp(16px,5vw,48px) 16px }
+  header, .line, footer { display:flex; gap:8px 16px; align-items:baseline; justify-content:space-between; flex-wrap:wrap }
+  h1 { margin:0; font-size:clamp(23px,4vw,30px); font-weight:600 }
+  a, output, :checked + span { color:#85e8d0 }
+  a { text-underline-offset:4px }
+  p, footer { font-size:14px; color:#afc6d2 }
+  fieldset { border:0; margin:24px 0 16px; padding:0; display:flex; gap:6px; flex-wrap:wrap; justify-content:space-between }
+  fieldset label { padding:9px 5px; cursor:pointer; text-align:center; flex:1; background:#0b1b25; border:1px solid #354e5e }
+  fieldset label:has(:checked) { border-color:#85e8d0 }
+  label:focus-within { outline:2px solid #eabe73; outline-offset:2px }
+  input { accent-color:#85e8d0 }
+  canvas { display:block; image-rendering:pixelated }
+  fieldset canvas { margin:10px auto 3px }
+  section { border-block:1px solid #354e5e; padding:20px 0 }
+  #zoom { margin:24px auto; max-width:100%; height:auto }
+  input[type=range] { width:100%; margin:14px 0 0; height:26px; cursor:pointer }
+  output { font-weight:600; font-variant-numeric:tabular-nums }
+  footer { margin-top:16px }
+</style>
+<main>
+  <header><h1>Серп · Шрифт кнопок</h1><a href="../mayatnik/romb-2.html">Ромб-2 ↗</a></header>
+  <p>Выберите образец для увеличения. Кнопки в образцах имеют размер 127 × 15 пикселей. Настройки Ромба-2 сохраняются без изменений.</p>
+  <fieldset aria-label="Начертание в натуральную величину">
+    <label><input type="radio" name="face" value="50"><span>50%</span><canvas></canvas></label>
+    <label><input type="radio" name="face" value="75" checked><span>75%</span><canvas></canvas></label>
+    <label><input type="radio" name="face" value="100"><span>100%</span><canvas></canvas></label>
+    <label><input type="radio" name="face" value="narrow"><span>Узкий</span><canvas></canvas></label>
+  </fieldset>
+  <section>
+    <div class="line"><label for="density">Непрозрачность второй диагонали</label><output for="density" id="value"></output></div>
+    <input type="range" min="0" max="100" step="1" value="75" id="density">
+    <canvas id="zoom" role="img" aria-label="Кнопки «+ кадр», «фазы кадров», «все группы» и «в заготовки»"></canvas>
+    <p id="hint"></p>
+  </section>
+  <footer><span>АзъБукъ · Проба шрифта</span><a href="serp-preview.png">Сравнение 1× и 2× в PNG</a></footer>
+</main>
+<script src="fonts/serp-rows.js"></script>
+<script src="serp-preview.js"></script>
+<script>
+  const faces = [...document.querySelectorAll('input[name=face]')];
+  const slider = document.querySelector('#density');
+  const large = document.querySelector('#zoom');
+  const value = document.querySelector('#value');
+  const hint = document.querySelector('#hint');
+  function show(canvas, choice, scale = 1) {
+    const sample = serpSpecimen(window.AzbukSerpRows, Number(choice), choice === 'narrow');
+    canvas.width = sample.width;
+    canvas.height = sample.height;
+    canvas.style.width = sample.width * scale + 'px';
+    canvas.getContext('2d').putImageData(new ImageData(sample.rgba, sample.width, sample.height), 0, 0);
+  }
+  function update() {
+    const choice = faces.find(item => item.checked)?.value || slider.value;
+    const narrow = choice === 'narrow';
+    if (!narrow) slider.value = choice;
+    slider.disabled = narrow;
+    value.value = narrow ? '14 + Шир' : choice + '%';
+    hint.textContent = narrow
+      ? 'В узком начертании обе диагонали совпадают. В Ромбе-2 выберите «Вид → Шрифт → 14 → Шир».'
+      : 'Основная диагональ всегда видна полностью. Вторая при 50% даёт исходный рисунок, при 100% штрихи становятся сплошными.';
+    const scale = Math.min(5, Math.max(1, Math.floor(large.parentElement.clientWidth / 127)));
+    show(large, choice, scale);
+  }
+  for (const face of faces) {
+    show(face.parentElement.querySelector('canvas'), face.value);
+    face.addEventListener('change', update);
+  }
+  slider.addEventListener('input', () => {
+    for (const face of faces) face.checked = face.value === slider.value;
+    update();
+  });
+  window.addEventListener('resize', update);
+  update();
+</script>
+</html>
