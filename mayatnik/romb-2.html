@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.835</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.836</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -84,7 +84,7 @@
   <script defer src="mayatnik-rhomb-phase-table.js?v=002"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=002"></script>
-  <script defer src="mayatnik-rhomb-loupe.js?v=827"></script>
+  <script defer src="mayatnik-rhomb-loupe.js?v=836"></script>
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
   <script defer src="mayatnik-rhomb-builder.js?v=766"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
@@ -111,7 +111,7 @@
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=835"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=836"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2181,7 +2181,7 @@
       clip-path:polygon(0 var(--half),calc(var(--peak) - var(--half)) var(--half),var(--peak) 0,
         calc(var(--peak) + var(--half)) var(--half),100% var(--half),100% 100%,0 100%);
     }
-    .romb-size-tab[data-size-hover] .romb-route-options {pointer-events:auto}
+    .romb-size-tab[data-picker-hover] .romb-route-options {pointer-events:auto}
     .romb-size-tab .romb-route-options[data-start-right] {--peak:calc(var(--size-inset) + 2 * var(--half))}
     .romb-size-tab .romb-size-diamonds {
       width:calc(3 * var(--half)); margin-left:var(--size-inset); box-sizing:border-box;
@@ -3858,7 +3858,7 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=835">
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=836">
   <script defer src="../_js/serp-button-text.js?v=835"></script>
 </head>
 <body>
@@ -3895,7 +3895,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятник <small data-romb-draft-version>0.835</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Ромб-Маятник <small data-romb-draft-version>0.836</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -4516,7 +4516,7 @@
           aria-label="Вытягивать текст кнопок вверх при наведении"><span class="gz-nm">вытягивать</span></button>
         <div class="romb-setting" id="romb-loupe-tools">
         <button type="button" class="gz-hx" id="romb-loupe" hidden aria-pressed="false" aria-keyshortcuts="L Д Escape"
-          aria-controls="romb-loupe-scale" aria-label="Лупа" title="Лупа · L / Д · клики под лупой отключены · колесо меняет увеличение · Esc закрывает">
+          aria-controls="romb-loupe-scale" aria-label="Лупа" title="Лупа · L / Д · выберите текущую вкладку Chrome · колесо меняет увеличение · Esc завершает захват">
           <span class="gz-ic" aria-hidden="true">⌕</span><span class="gz-nm">Лупа</span>
         </button>
           <div id="romb-loupe-scale" hidden role="group" aria-label="Увеличение лупы">

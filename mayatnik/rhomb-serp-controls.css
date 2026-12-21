@@ -280,21 +280,28 @@
   /* Paint the rail on the scrolling content. Only its backing follows
      the 45-degree tips, leaving the controls and popovers unclipped. */
   #rhomb-pendulum .romb-foldable > .romb-group-panel::before { content:none; }
-  #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content {
-    position:relative;
+  #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content { position:relative; }
+  #rhomb-pendulum :is(.romb-foldable > .romb-group-panel > .romb-group-content, .romb-route-options[data-hover-list]) {
     --rail-step:calc(var(--serp-height) + var(--serp-gap));
     --rail-center:calc(var(--serp-height) / 2);
     --rail-fill:#0e1116;
     --rail-foot:7px;
-  }
-  #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content::before {
-    content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
-    background:
-      linear-gradient(var(--rail-fill) 0 0) bottom / 100% var(--rail-foot) no-repeat,
+    --rail-sides:
       conic-gradient(from 45deg at calc(0px - var(--serp-gap)) var(--rail-center),
         var(--rail-fill) 90deg,transparent 90deg) left top / 51% var(--rail-step) repeat-y,
       conic-gradient(from 225deg at calc(100% + var(--serp-gap)) var(--rail-center),
         var(--rail-fill) 90deg,transparent 90deg) right top / 51% var(--rail-step) repeat-y;
+  }
+  /* The background scrolls with the rows. Keep the entire rectangle
+     available to the pointer, even in the transparent notches. */
+  #rhomb-pendulum .romb-route-options[data-hover-list]:has(> .gz-hx):not(:has(> :not(.gz-hx,[hidden]))) {
+    border:0; border-radius:0; padding:0; gap:var(--serp-gap);
+    background:var(--rail-sides); background-attachment:local;
+  }
+  #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content::before {
+    content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+    background:linear-gradient(var(--rail-fill) 0 0) bottom / 100% var(--rail-foot) no-repeat,
+      var(--rail-sides);
     clip-path:polygon(0 0,100% 0,100% calc(100% - var(--rail-foot)),
       calc(100% - var(--rail-foot)) 100%,var(--rail-foot) 100%,0 calc(100% - var(--rail-foot)));
   }
@@ -648,16 +655,19 @@
   #rhomb-pendulum #romb-loupe-scale button:enabled:is(:hover,:focus-visible) { background:#39718d; }
   #rhomb-pendulum #romb-loupe-scale button:disabled { opacity:.4; }
   .romb-field-loupe {
-    position:fixed; z-index:12; box-sizing:content-box; pointer-events:none;
+    position:fixed; inset:auto; margin:0; z-index:2147483647; box-sizing:content-box; pointer-events:none;
+    max-width:none; max-height:none; overflow:visible;
     padding:0; border:0; outline:1px solid #9ed9eb; background:#0b1620;
     box-shadow:0 0 0 2px #10212d;
   }
   :is(.romb-field-loupe,.romb-loupe-crosshair)[hidden] { display:none!important; }
-  .romb-field-loupe[data-page-loupe] {
-    z-index:2147483647; transform:translate(-50%,-50%);
-    background:transparent;
+  .romb-field-loupe::backdrop { background:none; pointer-events:none; }
+  body[data-loupe-source] { isolation:isolate; min-height:100dvh; background-color:var(--bg); }
+  .romb-loupe-status:not([hidden]) {
+    position:fixed; z-index:2147483647; left:50%; top:42px; transform:translateX(-50%);
+    color:#e1f2ec; background:#101923; padding:6px 12px; pointer-events:none;
+    font:16px/18px "Zerk Serp Mini",monospace;
   }
-  .romb-field-loupe[data-page-loupe] > canvas { display:none; }
   :scope[data-page-loupe] body, :scope[data-page-loupe] body * { cursor:none !important; }
   .romb-loupe-crosshair {
     position:absolute; top:50%; left:50%; width:calc(var(--loupe-cell) + 16px); height:calc(var(--loupe-cell) + 16px);
@@ -670,7 +680,6 @@
     filter:drop-shadow(0 1px #000) drop-shadow(0 -1px #000);
   }
   .romb-loupe-crosshair::after { transform:rotate(90deg); }
-  #romb-field[data-romb-loupe-pointer]:not(:active) { cursor:none!important; }
   .romb-field-loupe > canvas {
     display:block; width:100%!important; height:100%!important; min-width:0!important; min-height:0!important;
     image-rendering:pixelated; pointer-events:none;
