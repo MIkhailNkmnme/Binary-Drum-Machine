@@ -504,9 +504,9 @@
   #romb-serp-preview {
     position:fixed; inset:auto; margin:0; z-index:2147483646;
     pointer-events:none; user-select:none; isolation:isolate;
-    display:flex; align-items:center; justify-content:center; gap:3px;
-    box-sizing:border-box; height:31px; padding:0 var(--tip); border:0;
-    clip-path:polygon(0 50%,var(--tip) 0,calc(100% - var(--tip)) 0,100% 50%,calc(100% - var(--tip)) 100%,var(--tip) 100%);
+    box-sizing:border-box; padding:0; border:0;
+    clip-path:polygon(0 var(--tip),var(--tip) 0,calc(100% - var(--tip)) 0,100% var(--tip),
+      100% calc(100% - var(--tip)),calc(100% - var(--tip)) 100%,var(--tip) 100%,0 calc(100% - var(--tip)));
     background:var(--edge); text-align:center; color:#e3f5ff; font:18px/1 "Segoe UI Symbol",sans-serif;
   }
   #romb-serp-preview * { pointer-events:none; }
@@ -514,15 +514,16 @@
     content:""; position:absolute; z-index:-1; inset:var(--rim); clip-path:inherit;
     background:var(--romb-button-fill);
   }
-  #romb-serp-preview span {
-    min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  #romb-serp-preview > span {
+    position:absolute; bottom:clamp(0px,calc(100% - 16px),3px); width:max-content;
+    white-space:nowrap; line-height:16px; text-align:left;
   }
+  #romb-serp-preview span[data-serp-face="fold"] { line-height:15px; }
   #romb-serp-preview span[data-serp-face="mini"] {
     line-height:12px; max-height:24px; white-space:normal; overflow-wrap:anywhere;
   }
-  #romb-serp-preview svg {
-    flex:none; width:15px; height:15px; fill:none; stroke:currentColor;
-    stroke-width:2; stroke-linecap:round; stroke-linejoin:round; color:var(--edge);
+  #romb-serp-preview i {
+    position:absolute; display:grid; place-items:center; box-sizing:border-box; white-space:nowrap;
   }
-  #romb-serp-preview i { width:13px; height:13px; flex:none; transform:rotate(45deg); }
+  #romb-serp-preview svg { width:100%; height:100%; }
 }

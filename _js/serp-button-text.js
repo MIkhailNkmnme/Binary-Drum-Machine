@@ -55,6 +55,7 @@
   const preview = document.createElement("div");
   preview.id = "romb-serp-preview";
   preview.setAttribute("aria-hidden", "true");
+  const loupe = document.getElementById("romb-loupe");
   let source = null;
 
   function closePreview() {
@@ -63,56 +64,94 @@
   }
 
   function showPreview(control) {
-    if (!control?.isConnected || control.offsetHeight !== 15 ||
+    if (!control?.isConnected || control.offsetHeight !== 15 || loupe?.matches('[aria-pressed="true"]') ||
         control.closest("[data-find-results]") && !control.closest("[data-romb-hit]") ||
         control.closest(".romb-frame-speed, .zgh-pin, [contenteditable]") ||
         control.querySelector("input:not([type=hidden]),select,textarea")) return closePreview();
     const box = control.getBoundingClientRect();
-    const caption = control.querySelector(".gz-nm, .zgh-title") || control;
-    const full = caption.hasAttribute("data-serp-short") ? caption.textContent : caption.innerText ?? caption.textContent;
+    const caption = control.querySelector(".gz-nm, .zgh-title, [data-serp-face]") || control;
+    const marks = [...control.querySelectorAll(".gz-ic,.zgh-icon,.zgh-arrow,.zgh-pin,.romb-color-swatch,:scope > svg,#romb-turn-field > span:last-child")]
+      .filter(el => el.getBoundingClientRect().width && getComputedStyle(el).visibility === "visible");
+    const full = caption === control && marks.length
+      ? Array.from(control.childNodes).filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.data).join("")
+      : caption.textContent;
     const label = full.toLowerCase().trim().replace(/\s+/g, " ");
-    const sample = control.querySelector(".romb-color-swatch");
-    const icon = control.querySelector(".gz-ic svg, .zgh-icon svg, :scope > svg");
-    if (!box.width || !(label || icon || sample)) return closePreview();
+    if (!box.width || !(label || marks.length)) return closePreview();
+
+    // Keep the same origin as the folded glyphs. Short captions paint a
+    // pseudo-element instead of the original text, so measure its prefix.
+    const range = document.createRange();
+    range.selectNodeContents(caption);
+    const ink = range.getBoundingClientRect();
+    const short = caption.dataset.serpShort;
+    const cap = caption.getBoundingClientRect();
+    const prefixWidth = short ? ctx.measureText(short).width : ink.width;
+    const origin = short ? cap.left + (cap.width - prefixWidth) / 2 : ink.left;
+    const extra = short ? Math.max(0, ctx.measureText(label).width - prefixWidth) : 0;
+    const limit = document.documentElement.clientWidth;
+    const top = Math.max(0, box.bottom - 31);
+    const tip = Math.min(7.5, (box.bottom - top) / 2);
+    const items = marks.map(el => {
+      const rect = el.getBoundingClientRect();
+      return {el, rect, before:rect.left < origin};
+    });
+    const trailing = items.filter(i => !i.before);
+    const leading = items.filter(i => i.before);
+    const end = Math.min(box.right - tip, ...trailing.map(i => i.rect.left - 3));
+    const start = Math.max(box.left + tip, ...leading.map(i => i.rect.right + 3));
+    const growRight = extra ? Math.max(0, origin + prefixWidth + extra - end) : 0;
+    const growLeft = extra ? Math.max(0, start - origin + extra) : 0;
+    const reverse = box.right + growRight > limit;
+    const growth = Math.min(reverse ? box.left : limit - box.right, reverse ? growLeft : growRight);
+    const left = reverse ? box.left - growth : box.left;
+    const width = box.width + growth;
+    const textX = reverse ? Math.max(origin - extra, start - growth) : origin;
+    const space = end + (reverse ? 0 : growth) - textX;
 
     source = control;
     const css = getComputedStyle(control);
     const edge = css.getPropertyValue("--c") || css.getPropertyValue("--cyan") || "#82dcff";
-    const showIcon = !label || box.width >= 95;
-    const iconWidth = showIcon && (sample || icon) ? 18 : 0;
-    const inkWidth = label ? ctx.measureText(label).width + iconWidth : 0;
-    const tip = box.width >= 95 || inkWidth + 15 >= 95 ? 15.5 : 7.5;
-    const limit = document.documentElement.clientWidth;
-    const width = Math.min(limit, Math.max(box.width, Math.ceil(inkWidth) + 2 * tip));
-    const height = 31;
-    const top = box.top + (box.height - height) / 2;
-    const left = Math.max(0, Math.min(limit - width, box.left + (box.width - width) / 2));
     const selected = control.matches('[aria-pressed=true],[aria-expanded=true],[aria-selected=true],.gz-on');
     preview.style.setProperty("--edge", edge);
     preview.style.setProperty("--rim", selected ? "2px" : "1px");
     preview.style.setProperty("--tip", tip + "px");
     preview.style.left = left + "px";
-    preview.style.top = Math.max(0, Math.min(innerHeight - height, top)) + "px";
+    preview.style.top = top + "px";
+    preview.style.height = box.bottom - top + "px";
     preview.style.width = width + "px";
     preview.style.color = control.matches(":disabled") ? "#99a9b1" : selected ? edge : "#e3f5ff";
     preview.replaceChildren();
-    const space = width - 2 * tip;
-    if (sample && showIcon) {
-      const swatch = document.createElement("i");
-      swatch.style.background = getComputedStyle(sample).background;
-      preview.append(swatch);
-    } else if (icon && showIcon) {
-      const glyph = icon.cloneNode(true);
-      glyph.removeAttribute("id");
-      for (const item of glyph.querySelectorAll("[id]")) item.removeAttribute("id");
-      preview.append(glyph);
+    for (const {el, rect, before} of items) {
+      const style = getComputedStyle(el);
+      const mark = document.createElement("i");
+      const shift = before === reverse ? (reverse ? -growth : growth) : 0;
+      Object.assign(mark.style, {
+        left:rect.left + shift - left + "px", top:rect.top - top + "px",
+        width:rect.width + "px", height:rect.height + "px", color:style.color,
+        font:style.font, background:style.background, border:style.border, borderRadius:style.borderRadius
+      });
+      const svg = el.matches("svg") ? el : el.querySelector("svg");
+      if (svg) {
+        const copy = svg.cloneNode(true);
+        copy.removeAttribute("id");
+        for (const node of copy.querySelectorAll("[id]")) node.removeAttribute("id");
+        const paint = getComputedStyle(svg);
+        for (const prop of ["color","fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin","transform"])
+          copy.style[prop] = paint[prop];
+        mark.append(copy);
+      } else mark.textContent = el.textContent;
+      preview.append(mark);
     }
     if (label) {
       const span = document.createElement("span");
       span.textContent = label;
+      span.style.left = textX - left + "px";
       if (/[0-9A-Za-zА-Яа-яЁё]/.test(label)) {
-        span.dataset.serpFace = ctx.measureText(label).width <= space - (preview.childElementCount ? 18 : 0)
-          ? "normal" : "mini";
+        span.dataset.serpFace = box.bottom < 16 ? "fold" : "normal";
+        if (short && ctx.measureText(label).width > space) {
+          span.dataset.serpFace = "mini";
+          span.style.width = space + "px";
+        }
       }
       preview.append(span);
     }
@@ -122,6 +161,8 @@
   }
 
   function bindPreview() {
+    // The keyboard can switch on the loupe without moving the pointer.
+    if (loupe) new MutationObserver(closePreview).observe(loupe, {attributeFilter:["aria-pressed"]});
     document.addEventListener("pointerover", event => {
       if (event.pointerType === "touch" || event.buttons) return;
       const control = event.target.closest(zoomable);
@@ -223,9 +264,7 @@
       frame = 0;
       const changes = [];
       for (const control of pending) measure(control, changes);
-      if (source && (!source.isConnected || pending.has(source) || pending.has(source.querySelector(".zgh-title")))) {
-        showPreview(source);
-      }
+      const refresh = source && (!source.isConnected || pending.has(source) || pending.has(source.querySelector(".zgh-title")));
       pending.clear();
       for (const [part, face, short] of changes) {
         if (short) part.dataset.serpShort = short;
@@ -233,6 +272,7 @@
         if (face) part.dataset.serpFace = face;
         else part.removeAttribute("data-serp-face");
       }
+      if (refresh) showPreview(source);
     }
 
     const sizes = new ResizeObserver(entries => {
