@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- АзъБукъ v0.076 · АЗБ-076 · Сложение Серпа с боков к середине. -->
 <!-- АзъБукъ v0.075 · АЗБ-075 · В редакторе Серп и Чертёжный · тип Б. -->
 <!-- АзъБукъ v0.074 · АЗБ-074 · Число битов для каждой матрицы. -->
 <!-- АзъБукъ v0.073 · АЗБ-073 · Построение и сравнение трёх размеров Серпа. -->
@@ -13,7 +14,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius АзъБукъ v0.075</title>
+<title>Zerkalius АзъБукъ v0.076</title>
 <!-- v0.066 · АЗБ-066: Шахматка чередует чёрный и белый верхний левый угол; отмена и сохранение через текущий рисунок. -->
 <!-- v0.065 · АЗБ-065: чёрно-белая шахматка 0/1 в нижнем поле; клетки 1, 4 или 16 физических пикселей. -->
 <!-- v0.064 · АЗБ-064: русские буквы в шести клеточных начертаниях 8-bit Operator. -->
@@ -410,7 +411,7 @@
 <header>
   <div class="title">
     <div id="head" class="pbtn" role="heading" aria-level="1" aria-label="АЗЪ-БУКЪ"></div>
-    <span class="pbtn ver" aria-label="v0.075"></span>
+    <span class="pbtn ver" aria-label="v0.076"></span>
   </div>
 
   <a id="hubLink" href="index.html" title="Открыть хаб">Хаб</a>
@@ -470,13 +471,18 @@
   </details>
   <details id="serp-edges">
     <summary>Серп · все буквы от краёв к середине</summary>
-    <p>Слева 16 строк, справа 8. Совмещаем строки <span class="edge-upper">1–8 сверху</span> и <span class="edge-lower">16–9 снизу</span> попарно. Сгиб проходит между 8-й и 9-й строками. Столбцы остаются на месте.</p>
+    <div class="edge-controls" role="radiogroup" aria-label="Направление сгиба">
+      <label><input type="radio" name="edge-axis" id="edge-rows" checked>↓ сверху и снизу ↑</label>
+      <label><input type="radio" name="edge-axis" id="edge-sides">→ с боков ←</label>
+    </div>
+    <p id="edge-row-guide">Совмещаем строки <span class="edge-upper">сверху</span> и <span class="edge-lower">снизу</span> попарно от 1 + 16 до 8 + 9. Высота уменьшается с 16 до 8 пикселей. Ширина сохраняется.</p>
+    <p id="edge-side-guide" hidden>Совмещаем столбцы <span class="edge-upper">слева</span> и <span class="edge-lower">справа</span> попарно. У «р» это 1 + 12, 2 + 11 и так до 6 + 7. Ширина уменьшается вдвое, высота остаётся 16 пикселей.</p>
     <div class="edge-controls">
       <select id="edge-set" aria-label="Набор символов для сложения"></select>
-      <label><input id="edge-color" type="checkbox" checked>различать верх и низ цветом</label>
-      <a href="#serp-edges-0440">к букве «р»</a>
+      <label><input id="edge-color" type="checkbox" checked>различать половины цветом</label>
+      <a id="edge-example" href="#serp-edges-0440">к букве «р»</a>
     </div>
-    <p>Наведите на строку любой сетки, чтобы увидеть её пару. Маленькие рисунки возле буквы показаны в масштабе 1:1.</p>
+    <p>Наведите на любую сетку, чтобы увидеть пару. Маленькие рисунки возле буквы показаны в масштабе 1:1.</p>
     <p id="edge-count" role="status"></p>
     <div id="edge-atlas"></div>
   </details>
@@ -2404,7 +2410,7 @@ renderEditor();
 </script>
 <script src="azbuk/local-font-preview.js?v=063"></script>
 <script src="azbuk/serp-parity.js?v=070"></script>
-<script src="azbuk/serp-edge-fold.js?v=072"></script>
+<script src="azbuk/serp-edge-fold.js?v=076"></script>
 <script src="azbuk/fonts/serp-micro-rows.js?v=071"></script>
 <script src="azbuk/serp-micro.js?v=074"></script>
 <script src="azbuk/fonts/serp-mini-rows.js?v=073"></script>
