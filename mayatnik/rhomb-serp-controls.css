@@ -904,6 +904,38 @@
   /* The heading is outside the automatic button formatter. */
   #rhomb-pendulum .romb-draft-name { width:max-content; height:16px; }
   #rhomb-pendulum .romb-draft-reload { flex:0 0 auto; }
+  /* The whole top edge touches the name. No gap or layout change on hover. */
+  #rhomb-pendulum [data-romb-draft-flow] > .romb-hub-below { position:relative; }
+  #rhomb-pendulum .romb-hub-below {
+    & > .romb-draft-hub {
+      --romb-font:"Zerk Serp",monospace;
+      position:absolute; top:100%; left:0;
+      /* Use the next complete Pascal triangle on dense screens. */
+      --hub-rows:128;
+      @media (min-resolution:1.5dppx) { --hub-rows:256; }
+      width:calc((2 * var(--hub-rows) - 1) * var(--serp-dot,1px));
+      height:calc(var(--hub-rows) * var(--serp-dot,1px));
+      clip-path:polygon(0 0,100% 0,50% 100%);
+      background:var(--serp-pixels,none) var(--serp-down) / var(--serp-diameter) no-repeat;
+      image-rendering:pixelated; place-items:start center;
+      opacity:0; pointer-events:none;
+      &::before, &::after { content:none; }
+      & > span {
+        margin:calc(var(--hub-rows) * var(--serp-dot,1px) / 4) 0 0;
+        padding:1px 4px; background:#08141d; color:#c3eaf0;
+        font:400 16px/16px var(--romb-font); letter-spacing:0;
+      }
+      &:is(:hover,:focus-visible) > span { background:#c3eaf0; color:#08141d; }
+    }
+    &:is(:has(:focus-visible),[data-hub-open]) > .romb-draft-hub {
+      opacity:1; pointer-events:auto;
+    }
+  }
+  @media (any-hover:hover) {
+    #rhomb-pendulum:not(:has(#romb-loupe[aria-pressed=true])) .romb-hub-below:hover > .romb-draft-hub {
+      opacity:1; pointer-events:auto;
+    }
+  }
   #rhomb-pendulum .romb-draft-caption, #rhomb-pendulum .romb-draft-caption small {
     font:400 16px/16px "Zerk Serp",monospace;
     font-kerning:none; font-synthesis:none; letter-spacing:0;

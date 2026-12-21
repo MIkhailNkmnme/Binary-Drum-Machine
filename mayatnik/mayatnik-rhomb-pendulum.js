@@ -17114,7 +17114,7 @@
     root.style.setProperty("--edge-depth",depth/ratio+"px");
     root.style.setProperty("--serp-dot",1/ratio+"px");
     const phase=topTabs.find(t=>t.name==="phase");
-    // Reserve the full title and version, including the shortcut to the Hub.
+    // Reserve the title and version. The Hub link opens below this row.
     const caption = root.querySelector(".romb-draft-name .romb-draft-caption");
     const titleEnd = caption ? caption.getBoundingClientRect().right + 3 : 0;
     const zoomBox=root.querySelector("#romb-view-group .romb-zoom-rail")?.getBoundingClientRect();
@@ -26192,8 +26192,28 @@
       overlay.className = "romb-draft-controls";
       const title = byId("romb-draft-name-template").content.firstElementChild.cloneNode(true);
       document.title = document.title.replace(/v[\d.]+$/, "v" + title.querySelector("small").textContent);
-      title.querySelector("button").addEventListener("click", () => location.reload());
+      const reload = title.querySelector(".romb-draft-reload");
       const hubLink = title.querySelector(".romb-draft-hub");
+      const hubBelow = mainTab && !scenePlayer && !inline && !hubFour && !hubScene;
+      if (hubBelow) {
+        title.classList.add("romb-hub-below");
+        title.append(hubLink); // Tab from the name to the link.
+        hubLink.querySelector("span").textContent = "ХАБ";
+        hubLink.removeAttribute("title");
+        reload.removeAttribute("title");
+        reload.setAttribute("aria-description", "Обновить страницу");
+        document.addEventListener("pointerdown", event => {
+          if (!title.contains(event.target)) title.removeAttribute("data-hub-open");
+        }, true);
+      }
+      reload.addEventListener("click", event => {
+        // Touch has no hover. A second tap on the name still reloads the page.
+        if (hubBelow && event.pointerType === "touch" && !title.hasAttribute("data-hub-open")) {
+          title.setAttribute("data-hub-open", "");
+          return;
+        }
+        location.reload();
+      });
       hubLink.addEventListener("click", event => {
         if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         const hubWindow = window.open("about:blank", "_blank", "popup");
