@@ -1,10 +1,10 @@
-// The regular master has one blank column on each side. With zero-based
+// Each Serp master has one blank column on each side. With zero-based
 // coordinates its bright pixels have odd x+y. Reflecting either even-length
 // axis changes parity. Two reflections preserve it, so when both axes fold,
 // keep the upper and lower source halves in separate bits of each cell.
 (() => {
   "use strict";
-  const source = window.AzbukSerpRows;
+  let source, height, groups;
   const panel = document.getElementById("serp-edges");
   const atlas = document.getElementById("edge-atlas");
   const choice = document.getElementById("edge-set");
@@ -18,12 +18,6 @@
   const en = "abcdefghijklmnopqrstuvwxyz";
   const digits = "0123456789";
   const letters = ru + ru.toUpperCase() + en + en.toUpperCase();
-  const symbols = Object.keys(source).filter(ch => !(letters+digits).includes(ch));
-  const groups = [
-    ["Русские строчные", ru], ["Русские прописные", ru.toUpperCase()],
-    ["Латинские строчные", en], ["Латинские прописные", en.toUpperCase()],
-    ["Цифры", digits], ["Знаки и пробелы", symbols]
-  ];
   const spaces = {" ":"пробел", " ":"неразрывный", " ":"узкий пробел"};
   const theme = getComputedStyle(panel);
   const upper = theme.getPropertyValue("--upper").trim();
@@ -34,9 +28,9 @@
     const both = sides && rows;
     const [cols, ...masks] = source[ch];
     const width = cols*2 + 2;
-    const full = new Uint8Array(width*16);
+    const full = new Uint8Array(width*height);
     const halfWidth = sides ? width/2 : width;
-    const halfHeight = rows ? 8 : 16;
+    const halfHeight = rows ? height/2 : height;
     const half = new Uint8Array(halfWidth*halfHeight);
     for (const [row, mask] of masks.entries()) {
       for (let col=0; col<cols; col++) {
@@ -46,14 +40,14 @@
       }
     }
     let count = 0, collisions = 0, errors = 0;
-    for (let y=0; y<16; y++) for (let x=0; x<width; x++) {
+    for (let y=0; y<height; y++) for (let x=0; x<width; x++) {
       if (!full[y*width+x]) continue;
       const hx = sides ? Math.min(x,width-1-x) : x;
-      const hy = rows ? Math.min(y,15-y) : y;
+      const hy = rows ? Math.min(y,height-1-y) : y;
       const i = hy*halfWidth+hx;
       count++;
       if (half[i]) collisions++;
-      half[i] |= both && y>=8 ? 2 : 1;
+      half[i] |= both && y>=height/2 ? 2 : 1;
     }
     // An even x+y means exactly one reflection. For the lower bit the
     // vertical reflection is known, so the horizontal decision is reversed.
@@ -63,18 +57,18 @@
       const code = half[y*halfWidth+x];
       const odd = (x+y)%2 === 1;
       const ox = sides && !odd ? width-1-x : x;
-      const oy = !sides && !odd ? 15-y : y;
+      const oy = !sides && !odd ? height-1-y : y;
       if (code & 1) {
         restored[oy*width+ox] = 1;
         recovered++;
       }
       if (code & 2) {
-        restored[(15-y)*width+(width-1-ox)] = 1;
+        restored[(height-1-y)*width+(width-1-ox)] = 1;
         recovered++;
       }
     }
     for (let i=0; i<full.length; i++) if (restored[i] !== full[i]) errors++;
-    return {ch,width,full,half,halfWidth,halfHeight,sides,both,count,recovered,collisions,errors};
+    return {ch,width,height,full,half,halfWidth,halfHeight,sides,both,count,recovered,collisions,errors};
   }
 
   function element(tag, text) {
@@ -84,9 +78,9 @@
   }
 
   function raster(glyph, folded, step) {
-    const {full,half,sides,both} = glyph;
+    const {full,half,sides,both,height} = glyph;
     const width = folded ? glyph.halfWidth : glyph.width;
-    const rows = folded ? glyph.halfHeight : 16;
+    const rows = folded ? glyph.halfHeight : height;
     const dots = folded ? half : full;
     const canvas = element("canvas");
     canvas.width = width*step;
@@ -102,12 +96,12 @@
       for (let y=0; y<rows; y++) {
         for (let x=0; x<width; x++) {
           const hx = sides ? Math.min(x,glyph.width-1-x) : 0;
-          const hy = !sides || both ? Math.min(y,15-y) : 0;
+          const hy = !sides || both ? Math.min(y,height-1-y) : 0;
           const active = hy*glyph.halfWidth + hx === pair;
           const pixel = dots[y*width+x];
           if (pixel) {
-            const first = both ? (folded ? pixel === 1 : y < 8) :
-              (folded ? (x+y)%2 === 1 : sides ? x < glyph.width/2 : y < 8);
+            const first = both ? (folded ? pixel === 1 : y < height/2) :
+              (folded ? (x+y)%2 === 1 : sides ? x < glyph.width/2 : y < height/2);
             if (pixel === 3) ctx.fillStyle = color.checked ? double : "#ffffff";
             else if (color.checked) ctx.fillStyle = first ? upper : lower;
             else ctx.fillStyle = both ? (first ? "#bdbdbd" : "#787878") : "#e1f2ec";
@@ -127,8 +121,8 @@
   }
 
   function card(glyph) {
-    const {ch,width,count,recovered,errors,sides,both,collisions} = glyph;
-    const length = sides ? width : 16;
+    const {ch,width,height,count,recovered,errors,sides,both,collisions} = glyph;
+    const length = sides ? width : height;
     const hex = ch.codePointAt(0).toString(16).padStart(4,"0");
     const fig = element("figure");
     fig.id = (both ? "serp-edges-both-" : sides ? "serp-edges-sides-" : "serp-edges-") + hex;
@@ -152,7 +146,7 @@
       check.toggleAttribute("data-pair", index >= 0);
       const pair = sides ? hx : hy;
       check.textContent = index < 0 ? message : both ?
-        "столбцы " + (hx+1) + " + " + (width-hx) + " · строки " + (hy+1) + " + " + (16-hy) :
+        "столбцы " + (hx+1) + " + " + (width-hx) + " · строки " + (hy+1) + " + " + (height-hy) :
         (sides ? "столбцы " : "строки ") + (pair+1) + " + " + (length-pair) + " → " + (pair+1);
     }
     for (const item of [before,after]) {
@@ -163,7 +157,7 @@
         const x = Math.floor((event.clientX-rect.left)*item.width/rect.width);
         const y = Math.floor((event.clientY-rect.top)*item.rows/rect.height);
         if (x<0 || x>=item.width || y<0 || y>=item.rows) return;
-        highlight(sides ? Math.min(x,width-1-x) : 0, !sides || both ? Math.min(y,15-y) : 0);
+        highlight(sides ? Math.min(x,width-1-x) : 0, !sides || both ? Math.min(y,height-1-y) : 0);
       });
       item.canvas.addEventListener("pointerleave", () => highlight(-1,0));
       if (item === after) pair.append(element("b","→"));
@@ -173,11 +167,32 @@
     return fig;
   }
 
-  choice.add(new Option("Все символы · " + Object.keys(source).length,"all"));
-  groups.forEach(([name,chars],i) => choice.add(new Option(name+" · "+chars.length,String(i))));
   let last = "";
+  onSerpFace(face => {
+    source = face.data;
+    height = face.gridHeight;
+    const previous = choice.value;
+    const symbols = Object.keys(source).filter(ch => !(letters+digits).includes(ch));
+    groups = [
+      ["Русские строчные", ru], ["Русские прописные", ru.toUpperCase()],
+      ["Латинские строчные", en], ["Латинские прописные", en.toUpperCase()],
+      ["Цифры", digits], ["Знаки и пробелы", symbols]
+    ].map(([name,chars]) => [name,Array.from(chars).filter(ch => source[ch])]);
+    choice.replaceChildren(new Option("Все символы · " + Object.keys(source).length,"all"));
+    groups.forEach(([name,chars],i) => choice.add(new Option(name+" · "+chars.length,String(i))));
+    choice.value = previous || "all";
+    const width = 2*(source["р"][0]+1);
+    document.getElementById("edge-both-size").textContent =
+      "У «р» из "+width+" × "+height+" получается "+width/2+" × "+height/2+".";
+    document.getElementById("edge-row-size").textContent =
+      "от 1 + "+height+" до "+height/2+" + "+(height/2+1)+". Высота уменьшается вдвое.";
+    document.getElementById("edge-side-size").textContent =
+      "У «р» от 1 + "+width+" до "+width/2+" + "+(width/2+1)+". Высота сохраняется.";
+    last = "";
+    render();
+  });
   function render() {
-    if (!panel.open) return;
+    if (!panel.open || panel.hidden) return;
     const sides = !rowsMode.checked, both = bothMode.checked;
     const key = [sides,both,choice.value,color.checked,devicePixelRatio].join("/");
     if (key === last) return;

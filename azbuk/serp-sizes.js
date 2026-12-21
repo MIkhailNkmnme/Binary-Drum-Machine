@@ -4,30 +4,32 @@
   "use strict";
   const panel = document.getElementById("serp-sizes");
   const get = name => document.getElementById("size-" + name);
-  const group = get("group"), face = get("face"), weak = get("weak"), word = get("word");
-  const micro = {};
-  for (const [ch,bits] of Object.entries(window.AzbukSerpMicro)) {
-    const width = bits.length / 3;
-    micro[ch] = [width, ...[0,1,2].map(y => parseInt(bits.slice(y*width,(y+1)*width),2))];
-  }
-  const faces = [
-    {name:"Серп", data:window.AzbukSerpRows, height:7},
-    {name:"Серп Mini", data:window.AzbukSerpMiniRows, height:5},
-    {name:"Серп Micro", data:micro, height:3}
-  ];
+  const group = get("group"), compare = get("compare"), weak = get("weak"), word = get("word");
+  const faces = [...serpFaces.values()];
+  let current;
+  const visibleFaces = () => compare.checked ? faces : [current];
   const ru = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя", en = "abcdefghijklmnopqrstuvwxyz";
   const letters = ru + ru.toUpperCase() + en + en.toUpperCase();
   const digits = "0123456789";
-  const symbols = [...new Set(faces.flatMap(f => Object.keys(f.data)))]
-    .filter(ch => !(letters+digits).includes(ch)).join("");
-  const sets = [
-    ["Все знаки", letters+digits+symbols], ["Все буквы", letters],
-    ["Русские строчные", ru], ["Русские прописные", ru.toUpperCase()],
-    ["Латинские строчные", en], ["Латинские прописные", en.toUpperCase()],
-    ["Цифры", digits], ["Знаки и пробелы", symbols]
-  ];
-  sets.forEach(([title,chars],i) => group.add(new Option(title+" · "+chars.length,i)));
-  faces.forEach((f,i) => face.add(new Option(f.name,i)));
+  function updateGroups() {
+    const previous = group.value;
+    const keys = [...new Set(visibleFaces().flatMap(f => Object.keys(f.data)))];
+    const present = chars => Array.from(chars).filter(ch => keys.includes(ch)).join("");
+    const symbols = keys.filter(ch => !(letters+digits).includes(ch)).join("");
+    const sets = [
+      ["Все знаки", letters+digits+symbols], ["Все буквы", letters],
+      ["Русские строчные", ru], ["Русские прописные", ru.toUpperCase()],
+      ["Латинские строчные", en], ["Латинские прописные", en.toUpperCase()],
+      ["Цифры", digits], ["Знаки и пробелы", symbols]
+    ];
+    group.replaceChildren(...sets.map(([title,chars],i) => {
+      const available = present(chars);
+      const opt = new Option(title+" · "+available.length,i);
+      opt.dataset.chars = available;
+      return opt;
+    }));
+    group.value = previous || "0";
+  }
   const variants = [["оригинал",2,2], ["½ высоты",2,1], ["½ ширины",1,2], ["½ обеих",1,1]];
   const dim = (w,h) => w+"×"+h;
   function el(tag, text, cls) {
@@ -118,7 +120,7 @@
   }
   function preview() {
     const chars = Array.from(word.value.normalize("NFC"));
-    get("words").replaceChildren(...faces.map(f => {
+    get("words").replaceChildren(...visibleFaces().map(f => {
       const box = el("article");
       box.append(el("strong",f.name),samples(f,chars));
       return box;
@@ -126,12 +128,12 @@
   }
   let last;
   function render() {
-    if (!panel.open) return;
-    const key = [group.value,face.value,weak.checked,devicePixelRatio].join("/");
+    if (!panel.open || panel.hidden) return;
+    const key = [group.value,current.id,compare.checked,weak.checked,devicePixelRatio].join("/");
     if (key === last) return;
     preview();
-    const visible = face.value === "all" ? faces : [faces[face.value]];
-    const chars = sets[group.value][1];
+    const visible = visibleFaces();
+    const chars = group.selectedOptions[0].dataset.chars;
     get("head").replaceChildren(...["Знак", ...visible.map(f => f.name)].map(label => {
       const th = el("th",label);
       th.scope = "col";
@@ -170,7 +172,19 @@
     panel.scrollIntoView({block:"start"});
   }
   word.addEventListener("input",preview);
-  for (const control of [weak,face,group]) control.addEventListener("change",() => {
+  onSerpFace(face => {
+    current = face;
+    compare.checked = false;
+    updateGroups();
+    const {cols,rows,bits} = matrix(face,"А");
+    const codes = rows.map(row => row.toString(16).padStart(2,"0")).join(" ");
+    get("example").textContent = "У «А» в шрифте «"+face.name+"» код "+codes+" даёт строку битов "+bits+".";
+    get("pixels").textContent = "Для «А» из матрицы "+dim(cols,rows.length)+" получаем "+dim(2*cols,2*rows.length)+" пикселей.";
+    get("bearing").textContent = "С полями «А» занимает "+dim(2*cols+2,2*rows.length)+" пикселей.";
+    render();
+  });
+  for (const control of [weak,compare,group]) control.addEventListener("change",() => {
+    if (control === compare) updateGroups();
     render();
     if (control !== weak) get("scroll").scrollTo(0,0);
   });

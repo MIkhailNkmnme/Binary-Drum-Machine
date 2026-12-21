@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const panel = document.getElementById("serp");
-  const glyphs = window.AzbukSerpRows;
+  let glyphs, gridHeight;
   const find = selector => panel.querySelector(selector);
   const demo = find("#serp-demo");
   const input = find("#serp-word");
@@ -23,10 +23,10 @@
   }
 
   function draw() {
-    if (!panel.open || !large.parentElement.clientWidth) return;
+    if (!panel.open || panel.hidden || !large.parentElement.clientWidth) return;
     const ratio = window.devicePixelRatio || 1;
     const word = input.value.normalize("NFC").toLowerCase().trim() || input.defaultValue;
-    const letters = Array.from(word, ch => glyphs[ch] || glyphs["?"]);
+    const letters = Array.from(word, ch => glyphs[ch] || glyphs["?"] || [3,7,5,7]);
     const width = letters.reduce((size, [cols]) => size + 2 * (cols + 1), 0);
     const odd = pinned || hovering;
     const folded = fold.checked && !odd;
@@ -53,12 +53,12 @@
     // The magnifier stays unfolded so parity alone changes under the pointer.
     const zoom = Math.max(1, Math.min(Math.floor(10 * ratio),
       Math.floor(large.parentElement.clientWidth * ratio / width)));
-    const big = prepare(large, width * zoom, 16 * zoom, ratio);
+    const big = prepare(large, width * zoom, gridHeight * zoom, ratio);
     const gap = zoom >= 5 ? 1 : 0;
     const side = zoom - gap;
     big.fillStyle = dim;
     big.globalAlpha = 0.12;
-    for (let y = 0; y < 16; y++) {
+    for (let y = 0; y < gridHeight; y++) {
       for (let x = 0; x < width; x++) big.fillRect(x * zoom, y * zoom, side, side);
     }
     ctx.fillStyle = "#e3f5ff";
@@ -70,7 +70,7 @@
         for (let col = 0; col < cols; col++) {
           if (!(bits & (1 << (cols - 1 - col)))) continue;
           const x = origin + 2 * col;
-          if (folded) ctx.fillRect(start + x, 11 + row, 2, 1);
+          if (folded) ctx.fillRect(start + x, 15 - Math.floor(gridHeight/4) + row, 2, 1);
           for (let dy = 0; dy < 2; dy++) {
             for (let dx = 0; dx < 2; dx++) {
               const alpha = (dx ^ dy) === Number(odd) ? 1 : weak;
@@ -79,7 +79,7 @@
               big.fillRect((x + dx) * zoom, y * zoom, side, side);
               if (!folded) {
                 ctx.globalAlpha = alpha;
-                ctx.fillRect(start + x + dx, 7 + y, 1, 1);
+                ctx.fillRect(start + x + dx, 15 - gridHeight/2 + y, 1, 1);
               }
             }
           }
@@ -113,6 +113,11 @@
   input.addEventListener("input", draw);
   secondary.addEventListener("change", draw);
   fold.addEventListener("change", draw);
+  onSerpFace(face => {
+    glyphs = face.data;
+    gridHeight = face.gridHeight;
+    draw();
+  });
   panel.addEventListener("toggle", draw);
   window.addEventListener("resize", draw);
   new ResizeObserver(draw).observe(large.parentElement);

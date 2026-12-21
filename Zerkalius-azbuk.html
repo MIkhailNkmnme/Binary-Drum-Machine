@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- АзъБукъ v0.080 · АЗБ-080 · Знак пустоты ∅ в трёх размерах Серпа. -->
+<!-- АзъБукъ v0.081 · АЗБ-081 · Примеры выбранного шрифта и палитра рядом с вкладками. -->
 <!-- АзъБукъ v0.079 · АЗБ-079 · Зеркальность четырёх шрифтов. -->
 <!-- АзъБукъ v0.078 · АЗБ-078 · Оба сгиба в одной сетке. -->
 <!-- АзъБукъ v0.077 · АЗБ-077 · Три размера Серпа и Чертёжный для всей страницы. -->
@@ -18,7 +18,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius АзъБукъ v0.080</title>
+<title>Zerkalius АзъБукъ v0.081</title>
 <!-- v0.066 · АЗБ-066: Шахматка чередует чёрный и белый верхний левый угол; отмена и сохранение через текущий рисунок. -->
 <!-- v0.065 · АЗБ-065: чёрно-белая шахматка 0/1 в нижнем поле; клетки 1, 4 или 16 физических пикселей. -->
 <!-- v0.064 · АЗБ-064: русские буквы в шести клеточных начертаниях 8-bit Operator. -->
@@ -437,6 +437,13 @@
   #fontTabs button:nth-child(3){width:136px}
   #fontTabs button:nth-child(4){width:204px}
   #fontLabel{width:72px}
+  #fontTabs button{--az-size:16px}
+  #font-tab-serp{--az-face:AzSerp}
+  #font-tab-serp-mini{--az-face:AzMini}
+  #font-tab-serp-micro{--az-face:AzMicro,AzMini}
+  #fontTabs #font-tab-drafting-type-b{--az-face:AzGost;--az-size:20px}
+  .font-library .editor-palette{box-sizing:border-box}
+  main>details[hidden]{display:none}
   .font-library a{width:200px;max-width:100%}
   .font-library a:not(:first-of-type){width:170px}
   #fontInfo{line-height:24px}
@@ -590,7 +597,7 @@
 <header>
   <div class="title">
     <div id="head" class="pbtn" role="heading" aria-level="1"><span>АЗЪ-БУКЪ</span></div>
-    <span class="pbtn ver"><span>v0.080</span></span>
+    <span class="pbtn ver"><span>v0.081</span></span>
   </div>
 
   <a id="hubLink" href="index.html" title="Открыть хаб">Хаб</a>
@@ -600,17 +607,24 @@
   <section class="font-library" aria-label="Шрифт для клеточного редактора">
     <span id="fontLabel">Шрифт</span>
     <div id="fontTabs" role="tablist" aria-labelledby="fontLabel"></div>
+    <div class="editor-palette" id="paletteSwatches" role="group" aria-label="Палитры">
+      <span class="palette-swatch" id="customPalette" role="group" aria-label="Своя палитра" title="Свои цвета: внешний квадрат — фон, внутренний — буквы">
+        <span class="swatch-ink" aria-hidden="true"></span>
+        <input id="customBackground" type="color" value="#000000" aria-label="Свой цвет фона">
+        <input id="customInk" type="color" value="#ffffff" aria-label="Свой цвет букв">
+      </span>
+    </div>
     <p id="fontInfo" role="status"></p>
     <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/azbuk/README.md">Источники шрифтов</a>
     <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/azbuk/mirrors.md">Зеркальность</a>
     <a href="azbuk/mirrors.tsv" download>все знаки · TSV</a>
   </section>
-  <details id="serp-sizes">
-    <summary>Серп · как строится буква · все размеры по строкам</summary>
+  <details id="serp-sizes" hidden>
+    <summary><span data-serp-name>Серп</span> · как строится буква · знаки по строкам</summary>
     <div class="steps">
-      <p><strong>1 · задаём рисунок битами</strong>Для каждого размера рисунок задан отдельно. В коде каждая пара шестнадцатеричных цифр задаёт одну строку. Читаем сверху вниз, в строке слева направо. У «А» в Micro код <code>02 05 07</code> задаёт строки <code>010</code>, <code>101</code>, <code>111</code>. Вместе получается <code>010101111</code>. Нули в начале важны.</p>
-      <p><strong>2 · рисуем две диагонали</strong>Ноль оставляет клетку пустой. Единица занимает квадрат 2 × 2. Верхний левый и нижний правый пиксели светятся на 100%, два других можно включить на 50%. Так из 3 × 3 битов получаем 6 × 6 пикселей.</p>
-      <p><strong>3 · добавляем поля</strong>Ширину задаёт крайняя единица по всем строкам. У цифр она общая. Слева и справа по одному пикселю. «А» в Micro занимает 8 × 6 с полями. Высота строки у трёх шрифтов обычно 14, 10 и 6 пикселей. Нижний хвост «р» добавляет два пикселя у Серпа и Mini.</p>
+      <p><strong>1 · задаём рисунок битами</strong>Для каждого размера рисунок задан отдельно. В коде каждая пара шестнадцатеричных цифр задаёт одну строку. Читаем сверху вниз, в строке слева направо. <span id="size-example"></span> Нули в начале важны.</p>
+      <p><strong>2 · рисуем две диагонали</strong>Ноль оставляет клетку пустой. Единица занимает квадрат 2 × 2. Верхний левый и нижний правый пиксели светятся на 100%, два других можно включить на 50%. <span id="size-pixels"></span></p>
+      <p><strong>3 · добавляем поля</strong>Ширину задаёт крайняя единица по всем строкам. У цифр она общая. Слева и справа по одному пикселю. <span id="size-bearing"></span></p>
       <p><strong>4 · складываем соседние пары</strong>Внутри каждой клетки 2 × 2 совмещаем строки до 2 × 1, столбцы до 1 × 2 или обе пары до 1 × 1. Оставляем самую яркую точку. По обеим осям получаем исходные биты. <a href="#serp-edges">Сложение от краёв к центру</a> показано отдельно.</p>
     </div>
     <div class="size-bar">
@@ -621,19 +635,19 @@
     <div id="size-words"></div>
     <div class="size-bar">
       <label>знаки <select id="size-group"></select></label>
-      <label>шрифт <select id="size-face"><option value="all">все три рядом</option></select></label>
+      <label><input type="checkbox" id="size-compare"> сравнить три размера</label>
       <span id="size-count" role="status"></span>
     </div>
     <p class="size-info" id="size-help">В каждой колонке слева матрица в битах и увеличенный рисунок без полей, справа четыре образца 1:1 с полями. Размеры указаны в пикселях, ширина × высота. Внизу можно выделить всю строку битов одним нажатием.</p>
     <div id="size-scroll" tabindex="0" role="region" aria-label="Сравнение знаков Серпа">
-      <table aria-label="Серп, Mini и Micro по знакам" aria-describedby="size-help">
+      <table aria-label="Знаки по строкам" aria-describedby="size-help">
         <thead><tr id="size-head"></tr></thead>
         <tbody id="size-body"></tbody>
       </table>
     </div>
   </details>
-  <details id="serp">
-    <summary>Серп · чётность при наведении</summary>
+  <details id="serp" hidden>
+    <summary><span data-serp-name>Серп</span> · чётность при наведении</summary>
     <div class="serp-tools">
       <label>текст <input id="serp-word" value="ромб-2" maxlength="14" spellcheck="false" autocomplete="off"></label>
       <label><input id="serp-secondary" type="checkbox" checked> вторая шахматка 50%</label>
@@ -650,16 +664,16 @@
     </div>
     <p id="serp-hint">Наведите на образец. Нажмите, чтобы закрепить нечётную фазу, ещё раз — чтобы отпустить.</p>
   </details>
-  <details id="serp-edges">
-    <summary>Серп · все буквы от краёв к середине</summary>
+  <details id="serp-edges" hidden>
+    <summary><span data-serp-name>Серп</span> · все буквы от краёв к середине</summary>
     <div class="edge-controls" role="radiogroup" aria-label="Направление сгиба">
       <label><input type="radio" name="edge-axis" id="edge-rows" checked>↓ сверху и снизу ↑</label>
       <label><input type="radio" name="edge-axis" id="edge-sides">→ с боков ←</label>
       <label><input type="radio" name="edge-axis" id="edge-both">обе оси</label>
     </div>
-    <p id="edge-both-guide" hidden>По обеим осям совмещаем противоположные края. У «р» из 12 × 16 получается 6 × 8. Одна клетка хранит два бита — по одному для <span class="edge-upper">верха</span> и <span class="edge-lower">низа</span>. <span class="edge-double">Розовый</span> означает две точки вместе. Без цвета им соответствует белый.</p>
-    <p id="edge-row-guide">Совмещаем строки <span class="edge-upper">сверху</span> и <span class="edge-lower">снизу</span> попарно от 1 + 16 до 8 + 9. Высота уменьшается с 16 до 8 пикселей. Ширина сохраняется.</p>
-    <p id="edge-side-guide" hidden>Совмещаем столбцы <span class="edge-upper">слева</span> и <span class="edge-lower">справа</span> попарно. У «р» это 1 + 12, 2 + 11 и так до 6 + 7. Ширина уменьшается вдвое, высота остаётся 16 пикселей.</p>
+    <p id="edge-both-guide" hidden>По обеим осям совмещаем противоположные края. <span id="edge-both-size"></span> Одна клетка хранит два бита — по одному для <span class="edge-upper">верха</span> и <span class="edge-lower">низа</span>. <span class="edge-double">Розовый</span> означает две точки вместе. Без цвета им соответствует белый.</p>
+    <p id="edge-row-guide">Совмещаем строки <span class="edge-upper">сверху</span> и <span class="edge-lower">снизу</span> попарно <span id="edge-row-size"></span> Ширина сохраняется.</p>
+    <p id="edge-side-guide" hidden>Совмещаем столбцы <span class="edge-upper">слева</span> и <span class="edge-lower">справа</span> попарно. <span id="edge-side-size"></span></p>
     <div class="edge-controls">
       <select id="edge-set" aria-label="Набор символов для сложения"></select>
       <label><input id="edge-color" type="checkbox" checked>различать половины цветом</label>
@@ -669,7 +683,7 @@
     <p id="edge-count" role="status"></p>
     <div id="edge-atlas"></div>
   </details>
-  <details id="serp-micro">
+  <details id="serp-micro" hidden>
     <summary>Серп Micro · биты и пиксели каждого знака</summary>
     <p><strong>В Micro всегда три строки, ширина от 1 до 6 столбцов.</strong> У «А» 3 × 3 = 9 бит, у «Б» 4 × 3 = 12 бит, у «Ж» 5 × 3 = 15 бит, у «Щ» 6 × 3 = 18 бит.</p>
     <p>Только для матрицы 3 × 3 есть 2⁹ = 512 комбинаций, включая пустую. Такой размер у 109 из 164 знаков. У «∅» 5 × 3 = 15 бит. <a href="#serp-micro-ru-upper">Сравнить русские прописные</a></p>
@@ -692,13 +706,6 @@
           <button id="download">Скачать JSON</button>
           <button id="resetAll">Сбросить шрифт</button>
         </div>
-  <div class="editor-palette" id="paletteSwatches" role="group" aria-label="Палитры">
-    <span class="palette-swatch" id="customPalette" role="group" aria-label="Своя палитра" title="Свои цвета: внешний квадрат — фон, внутренний — буквы">
-      <span class="swatch-ink" aria-hidden="true"></span>
-      <input id="customBackground" type="color" value="#000000" aria-label="Свой цвет фона">
-      <input id="customInk" type="color" value="#ffffff" aria-label="Свой цвет букв">
-    </span>
-  </div>
     </div>
     <div class="work">
       <div class="grid-panel">
@@ -1155,7 +1162,9 @@ const FONT_INFO = {
 };
 // Each face has its own editable primary pixel layer. Keep the two side
 // bearings and the extra row below the baseline when the glyph has one.
+const serpFaces = new Map();
 function addSerpFace(id, label, height, glyphs) {
+  const dataRows = {};
   const descend = {};
   BASE[id] = {};
   for (const [ch, data] of Object.entries(glyphs)) {
@@ -1169,8 +1178,12 @@ function addSerpFace(id, label, height, glyphs) {
       rows.push('0' + row.replace(/[01]/g, '$&0') + '0', '0' + row.replace(/[01]/g, '0$&') + '0');
     }
     BASE[id][ch] = rows;
+    dataRows[ch] = [cols, ...Array.from({length:rows.length/2}, (_,i) =>
+      parseInt(bits.slice(i*cols,(i+1)*cols) || '0', 2))];
     if (rows.length > 2*height) descend[ch] = rows.length - 2*height;
   }
+  const gridHeight = Math.max(...Object.values(BASE[id]).map(rows => rows.length));
+  serpFaces.set(id, {id, name:label, height, gridHeight, data:dataRows});
   FONT_INFO[id] = {id, label, cellAspect:1, descend,
     description: label + ' · ' + Object.keys(glyphs).length + ' знаков. Каждая клетка редактора — один пиксель. Правки хранятся отдельно для каждого шрифта.'};
 }
@@ -1219,8 +1232,25 @@ for (const id of editorFonts) {
   tab.addEventListener('click', () => selectFont(id));
   fontTabs.append(tab);
 }
+// The editor owns the selected face. Examples use its original rows, never pending edits.
+function onSerpFace(draw) {
+  const sync = () => {
+    const face = serpFaces.get(activeSet);
+    if (face) draw(face);
+  };
+  fontTabs.addEventListener('azbuk-face', sync);
+  sync();
+}
 function updateFontInfo() {
   document.documentElement.dataset.font = activeSet;
+  const sample = serpFaces.get(activeSet);
+  for (const id of ['serp-sizes','serp','serp-edges']) {
+    const section = document.getElementById(id);
+    section.hidden = !sample;
+    if (sample) section.querySelector('[data-serp-name]').textContent = sample.name;
+  }
+  document.getElementById('serp-micro').hidden = activeSet !== 'serp-micro';
+  fontTabs.dispatchEvent(new Event('azbuk-face'));
   const current = 'font-tab-' + activeSet;
   for (const tab of fontTabs.children) {
     tab.setAttribute('aria-selected', String(tab.id === current));
@@ -1229,8 +1259,11 @@ function updateFontInfo() {
   document.getElementById('editor').setAttribute('aria-labelledby', current);
   document.getElementById('fontInfo').textContent = Object.keys(BASE[activeSet]).length + ' знаков · правки сохраняются отдельно';
 }
-function selectFont(set) {
+function selectFont(set, linked = false) {
   if (set === activeSet || !editorFonts.includes(set)) return;
+  if (!linked && /^#serp(?:-|$)/.test(location.hash)) {
+    history.replaceState(history.state,'',location.pathname+location.search);
+  }
   activeSet = set;
   lattice = loadLattice();
   localStorage.setItem('azbuk-font', set);
@@ -2612,10 +2645,17 @@ renderEditor();
   watchDensity(); alignRaster();
 })();
 
+// Resolve a direct link before its sample tries to open and scroll.
+function selectLinkedFace() {
+  if (/^#serp-micro(?:-|$)/.test(location.hash)) selectFont('serp-micro', true);
+  else if (/^#serp(?:$|-sizes$|-edges)/.test(location.hash) && !serpFaces.has(activeSet)) selectFont('serp', true);
+}
+window.addEventListener('hashchange',selectLinkedFace);
+selectLinkedFace();
 </script>
 <script src="azbuk/local-font-preview.js?v=063"></script>
-<script src="azbuk/serp-parity.js?v=070"></script>
-<script src="azbuk/serp-edge-fold.js?v=078"></script>
+<script src="azbuk/serp-parity.js?v=081"></script>
+<script src="azbuk/serp-edge-fold.js?v=081"></script>
 <script src="azbuk/serp-micro.js?v=074"></script>
-<script src="azbuk/serp-sizes.js?v=074"></script>
+<script src="azbuk/serp-sizes.js?v=081"></script>
 </html>
