@@ -138,14 +138,19 @@ window.RhombManualFilm=(()=>{
     toggle.title+=". Перетащите рамку мышью или пальцем, двойной щелчок вернёт её в центр.";
     toggle.style.gridColumn="1 / -1";
     pad.insertBefore(toggle,hint);
-    const rail=make("section",document.body);
+    const rail=document.createElement("section");
     rail.id="romb-manual-film";rail.setAttribute("aria-label","Лента ромбов");
-    const info=make("div",rail);
-    const count=make("strong",info);
-    const status=make("small",info);
+    const count=make("strong",rail);
     count.title="Снимки хранятся до обновления или закрытия страницы. Нажмите на ромб для PNG или ↓ ZIP для всей ленты.";
-    const track=make("div",rail);
-    track.className="rf-frames";
+    const fold=button(rail,"fold","−","Свернуть или показать ленту ромбов",()=>{
+      closed=!closed;controls();
+      if (!closed) track.scrollLeft=track.scrollWidth;
+    });
+    const status=make("small",rail);
+    const actions=make("div",rail);
+    actions.className="rf-actions gz-hx gz-pair gz-split romb-step-pair";
+    actions.setAttribute("role","group");
+    actions.setAttribute("aria-label","Управление съёмкой");
     const zip=button(rail,"zip","↓ ZIP","Скачать ленту ромбов одним архивом",async()=>{
       if (busy || !shots.length) return;
       stop();busy=true;controls();
@@ -157,8 +162,10 @@ window.RhombManualFilm=(()=>{
       } catch (e) {status.textContent=e.message;}
       finally {busy=false;controls();}
     });
-    const actions=make("div",rail);
-    actions.className="rf-actions";
+    const track=make("div",rail);
+    track.className="rf-frames";
+    track.id="romb-film-frames";
+    fold.setAttribute("aria-controls",track.id+" "+zip.id);
     const halt=button(actions,"stop","Стоп","Выключить рамку и остановить съёмку, сохранив снимки",off);
     const reset=button(actions,"reset","Сброс","Отключить рамку, удалить снимки и закрыть ленту",()=>{
       if (busy || (shots.length && !confirm("Удалить все снимки из ленты и выключить рамку? Запись ходов и построение сохранятся."))) return;
@@ -170,9 +177,8 @@ window.RhombManualFilm=(()=>{
       status.textContent="";
       controls();redraw();
     });
-    const fold=button(rail,"fold","−","Свернуть или показать ленту ромбов",()=>{
-      closed=!closed;controls();
-    });
+    halt.className="gz-half gz-h0";
+    reset.className="gz-half gz-h1";
     function controls() {
       rail.hidden=!start && !shots.length;
       halt.disabled=!start;
@@ -236,7 +242,7 @@ window.RhombManualFilm=(()=>{
       sync(p);
     }
     controls();
-    return {get active(){return !!start;},get anchor(){return start;},place,step,off};
+    return {rail,get active(){return !!start;},get anchor(){return start;},place,step,off};
   }
   return {mount};
 })();

@@ -1,26 +1,29 @@
+/* Part of the draggable manual handset, including in fullscreen. */
+#romb-manual-film[hidden] {display:none}
 #romb-manual-film:not([hidden]) {
-  position:fixed;z-index:29;left:50%;transform:translateX(-50%);bottom:calc(var(--romb-bottom-space,44px) + 6px);
-  display:flex;align-items:center;gap:6px;box-sizing:border-box;max-width:max(240px,calc(100vw - 102px));
-  width:max-content;max-height:92px;padding:5px 8px;background:#07131bed;color:#a6e9e5;
-  border-block:1px solid #49788a;font:12px/1.25 monospace;
+  display:grid;grid-template-columns:minmax(0,1fr) var(--serp-quarter,31px);
+  width:100%;min-width:0;gap:var(--serp-gap,1px);align-items:center;box-sizing:border-box;
+  margin:0;padding:0;background:#0b1923;color:#a6e9e5;border-top:1px solid #49788a;
 }
-#romb-manual-film strong,#romb-manual-film small {display:block;white-space:nowrap}
-#romb-manual-film small {color:#ffc269;font-size:11px}
-#romb-manual-film .rf-frames {display:flex;gap:3px;overflow-x:auto;max-width:min(60vw,900px);scrollbar-width:thin}
+#romb-manual-film > :is(small,.rf-actions,.rf-frames,#romb-film-zip) {grid-column:1/-1;min-width:0}
+#romb-manual-film :is(strong,small) {
+  --romb-font:"Zerk Serp Mini Narrow","Zerk Teletype",monospace;
+  font:400 16px/15px var(--romb-font);text-align:center;overflow-wrap:anywhere;
+}
+#romb-manual-film small {color:#ffc269}
+#romb-manual-film #romb-film-fold {width:100%;min-width:0;padding:0;justify-content:center}
+#romb-manual-film #romb-film-reset {color:#ffcd90}
+#romb-manual-film .rf-frames {
+  display:flex;gap:var(--serp-gap,1px);overflow-x:auto;overscroll-behavior-x:contain;
+  scrollbar-width:thin;scrollbar-color:#49788a #0b1923;
+}
 #romb-manual-film .rf-frames:empty {display:none}
 #romb-manual-film a {
-  flex:none;display:grid;justify-items:center;min-width:54px;gap:2px;
-  background:#192b38;color:#b9e1ef;text-decoration:none;border:1px solid transparent;
+  flex:none;display:grid;justify-items:center;box-sizing:border-box;width:var(--serp-half,59px);gap:1px;
+  background:#192b38;color:#b9e1ef;text-decoration:none;border:1px solid transparent;font:11px/15px monospace;
 }
 #romb-manual-film a:is(:focus-visible,:hover) {border-color:#ffc269;color:#ffc269}
-#romb-manual-film img {display:block;width:52px;height:48px;object-fit:contain;image-rendering:pixelated}
-#romb-manual-film button {
-  color:#d6eaf0;background:#385261;width:60px;height:26px;min-width:0;flex:none;
-  padding:0;cursor:pointer;border:0;clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 50%,calc(100% - 8px) 100%,8px 100%,0 50%);
-}
-#romb-manual-film button:disabled {opacity:.55}
-#romb-manual-film button:is(:hover,:focus-visible) {background:#456f85}
-#romb-manual-film #romb-film-fold {width:32px}
+#romb-manual-film img {display:block;width:100%;height:46px;object-fit:contain;image-rendering:pixelated;background:#0b1821}
 #romb-manual-film.rf-folded :is(.rf-frames,#romb-film-zip,small) {display:none}
 #romb-handset #romb-film-toggle[aria-pressed=true] {color:#ffc269}
 #romb-board[data-manual-film] :is(#romb-overview,#romb-field-actions,.romb-dimension-layer) {display:none!important}
@@ -29,26 +32,12 @@
   #romb-board[data-manual-film] .romb-draft-controls:not([data-romb-draft-flow])
     .romb-control-group:not(:hover,:has(:focus-visible,[open],#romb-handset,[data-romb-hit])) > .romb-group-panel {display:none}
 }
-#romb-manual-film .gz-hx {display:grid;place-items:center;isolation:isolate;position:relative}
-#romb-manual-film .gz-hx .gz-nm {position:static;text-align:center;font:12px/1 monospace}
-#romb-manual-film .gz-hx::before,#romb-manual-film .gz-hx::after {display:none}
-#romb-manual-film a img {background:#0b1821}
 
 @media (hover:hover) {
   #romb-board[data-manual-film] .romb-draft-controls:not([data-romb-draft-flow]) .romb-control-group > .romb-group-panel {
     max-height:calc(100dvh - 100px)
   }
   #romb-board[data-manual-film] .romb-draft-controls .romb-control-group:is(:hover,:has(:focus-visible,[open])) {z-index:45}
-}
-
-#romb-manual-film .rf-actions {display:grid;gap:3px}
-#romb-manual-film.rf-folded .rf-actions {display:flex}
-#romb-manual-film #romb-film-reset {color:#ffcd90}
-@media (max-width:570px) {
-  #romb-manual-film:not([hidden]) {max-width:calc(100vw - 8px);gap:3px;padding:4px}
-  #romb-manual-film .rf-frames {min-width:0}
-  #romb-manual-film button {width:52px}
-  #romb-manual-film strong,#romb-manual-film small {font-size:10px}
 }
 
 #romb-board[data-manual-film] #romb-field {touch-action:none}

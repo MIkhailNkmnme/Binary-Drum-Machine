@@ -1419,7 +1419,8 @@
     content.className = "romb-group-content";
     const handset = document.createElement("div");
     handset.id = "romb-handset";
-    handset.append(pad);
+    // Saved shots stay accessible when steering temporarily makes the pad inert.
+    handset.append(pad,manualFilm.rail);
     content.append(handset);
     panel.append(content);
     group.append(panel);
