@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1111"></script>
 <script defer src="phases.js?v=10"></script>
 <script defer src="app.js?v=12"></script>
-<script defer src="generator.js?v=13"></script>
+<script defer src="tree.js?v=14"></script>
+<script defer src="generator.js?v=14"></script>
 <script defer src="parts.js?v=6"></script>
 <script defer src="bridge.js?v=7"></script>
 </head>
@@ -20,7 +21,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.013</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.014</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -266,6 +267,7 @@
 </dialog>
 <dialog id="variants" aria-labelledby="variantTitle">
   <div class="vbar"><strong id="variantTitle">Ось XOR · Генератор</strong>
+    <button id="vTree" title="Общие строки всех восьмибитных пирамид">Дерево 256</button>
     <button id="vApply" title="Открыть текущую ось в конструкторе">В конструктор</button>
     <button id="vClose" title="Закрыть без переноса">Закрыть</button>
   </div>
@@ -313,6 +315,40 @@
     <div>
       <div class="vbar"><strong>Галерея</strong><button id="vBefore" title="Предыдущая страница">◀</button><button id="vAfter" title="Следующая страница">▶</button></div>
       <div id="vTiles"></div>
+    </div>
+  </div>
+</dialog>
+<dialog id="xorTree" aria-labelledby="treeTitle">
+  <div class="vbar">
+    <strong id="treeTitle">Дерево XOR · 256 пирамид</strong>
+    <button id="tAll" title="Выбрать корень дерева">Все 256</button>
+    <button id="tUse" title="Передать выбранную восьмибитную ось в генератор">В генератор</button>
+    <button id="tClose" title="Вернуться без изменений">Закрыть</button>
+  </div>
+  <div class="tLayout">
+    <div>
+      <div class="tLegend"><span>← 0</span> Общая строка <span>1 →</span></div>
+      <canvas id="tGraph" aria-label="Дерево восьми строк. Сверху корень, снизу 256 вариантов"></canvas>
+      <div class="tKey">Листья по порядку № 0–255 · нажмите на пирамиду</div>
+      <div id="tGrid"></div>
+    </div>
+    <div id="tDetail">
+      <div class="vbar">
+        <button id="tPrev" title="Предыдущая пирамида">◀</button>
+        <label>№ <input id="tId" type="number" min="0" max="255"></label>
+        <button id="tNext" title="Следующая пирамида">▶</button>
+        <output id="tAxis"></output>
+      </div>
+      <div id="tInfo" aria-live="polite"></div>
+      <div id="tRows" aria-label="Строки выбранной пирамиды"></div>
+      <div id="tRule"></div>
+      <div class="vbar">
+        <button id="tParent" title="На строку выше">↑ Выше</button>
+        <button id="tZero" title="Дополнить ось нулём">+ 0</button>
+        <button id="tOne" title="Дополнить ось единицей">+ 1</button>
+      </div>
+      <div id="tChildren"></div>
+      <small>Каждая строка — узел дерева. Справа указано число повторений. Нажмите на бит, чтобы увидеть, откуда он получился.</small>
     </div>
   </div>
 </dialog>

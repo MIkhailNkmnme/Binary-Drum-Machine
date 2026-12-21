@@ -271,5 +271,16 @@
     const prev=history.pop();
     load(prev.axis,prev.row);
   };
-  if (axisDemo && params.get('generator')==='1') open(params.get('axis'));
+  $('vTree').onclick=()=>{
+    pause();
+    XorTree.open(n===8?bits(index):'01011010',axis=>{
+      history.length=0;
+      active=0;
+      load(axis);
+    });
+  };
+  if (axisDemo && (params.get('generator')==='1' || params.get('tree')==='1')) {
+    open(params.get('axis'));
+    if (params.get('tree')==='1') $('vTree').click();
+  }
 })();

@@ -282,3 +282,54 @@ nav .gz-hx{font-size:12px;padding:0 5px}
 #gTrace{margin:4px 0}
 #gInfo{font:13px monospace}
 @media(max-width:740px){#gStrip button{flex-basis:44%}#gInfo{width:100%}}
+
+#variants #vTree{color:var(--gold)}
+#xorTree{width:min(1190px,98vw);max-width:98vw;max-height:97dvh;padding:14px;background:#101920;border:1px solid #416473;color:var(--ink);font:14px/1.4 system-ui,sans-serif;overflow:auto}
+#xorTree::backdrop{background:#03080dec}
+#treeTitle{margin-right:auto;color:var(--mint);font-size:17px}
+#xorTree button.gz-hx{width:auto;height:34px;min-width:36px;padding:0 12px}
+#xorTree #tUse,#tInfo{color:var(--gold)}
+.tLayout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(375px,1fr);gap:18px}
+.tLayout>div{min-width:0}
+.tLegend{display:flex;justify-content:space-between;color:var(--muted)}
+.tLegend span:first-child,#xorTree #tZero{color:var(--mint)}
+.tLegend span:last-child,#xorTree #tOne{color:#f493c1}
+#tGraph{width:100%;display:block;background:#070f15;cursor:crosshair}
+.tKey{font-size:12px;margin:6px 0;color:var(--muted)}
+#tGrid{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px}
+#tGrid button{display:block;height:auto;min-width:0;background:#070f15;padding:1px;opacity:.49}
+#tGrid canvas{display:block;image-rendering:pixelated;width:100%;height:auto}
+#tGrid button:is(.tMatch,:hover,:focus-visible){opacity:1;background:#233746}
+#tGrid button[aria-pressed=true]{outline:2px solid var(--gold);z-index:1}
+#tDetail{background:#0a1219;padding:12px;align-self:start;border:1px solid var(--line)}
+#xorTree #tId{width:66px;height:33px;font:16px monospace}
+#tAxis{font:17px monospace;margin-left:auto;color:var(--mint)}
+#tRows{margin:12px 0}
+#tRows>div{display:grid;grid-template-columns:22px repeat(15,minmax(0,1fr)) 42px;align-items:center;gap:1px;padding:2px 0}
+#tRows span{grid-column:17;text-align:right;font:12px monospace;color:var(--muted)}
+#tRows button{min-width:0;background:#172834;color:#8caebe;height:clamp(24px,4vh,36px);font:14px monospace}
+#tRows button:first-child{background:transparent;color:var(--muted)}
+#tRows .tLit{background:#386b79;color:white}
+#tRows .tMiddle{color:var(--gold);background:#483621}
+#tRows .tShared{background:#18232b}
+#tRows .tSelected{background:#47341b}
+#tRows .tSelected button{color:var(--gold)}
+#tRows .tSource{background:var(--mint);color:#06232b}
+#tRows .tSelected .tPicked{background:var(--gold);color:#201409}
+#tRows button:hover{outline:1px solid white}
+#tRule{color:var(--mint);min-height:3em;margin:6px 0}
+@media(max-width:850px){
+  #xorTree{padding:8px}
+  .tLayout{grid-template-columns:minmax(0,1fr);gap:10px}
+  #tDetail{padding:6px}
+  #tGrid{gap:1px}
+  #tGrid button{min-height:17px}
+  #tRows button{font-size:12px}
+  #treeTitle{width:100%}
+  #xorTree button.gz-hx{padding:0 9px}
+}
+#tChildren{display:grid;gap:4px;margin-bottom:10px;color:var(--muted)}
+#tChildren button{text-align:left;font:clamp(12px,1.3vw,15px) monospace;height:30px;padding-left:8px;color:var(--mint)}
+#tChildren button+button{color:#f493c1}
+#tChildren b{color:var(--gold);background:#493820}
+#tChildren button:hover{outline:1px solid currentColor}
