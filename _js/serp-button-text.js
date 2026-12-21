@@ -58,74 +58,12 @@
   };
   const isNarrow = face => /(?:narrow|both)$/.test(face);
   const faceName = (size, mode) => mode === "full" ? size : size === "normal" ? mode : size + "-" + mode;
-  const unfoldsTo = {fold:"normal", both:"narrow", "mini-fold":"mini", "mini-both":"mini-narrow",
-    "micro-fold":"micro", "micro-both":"micro-narrow"};
   let groupFace = "fold";
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx || !document.fonts || !window.ResizeObserver) return;
 
-  // Paint above overflow-clipped panels. The original 15px row remains the
-  // sole pointer target, so moving directly to either neighbour always works.
-  const zoomable = 'button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-head, .romb-size-track output, .romb-checker-pair > .gz-pm';
-  const preview = document.createElement("div");
-  preview.id = "romb-serp-preview";
-  preview.setAttribute("aria-hidden", "true");
+  const checkerTargets = 'button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-head, .romb-size-track output, .romb-checker-pair > .gz-pm';
   const loupe = document.getElementById("romb-loupe");
-  const lift = document.getElementById("romb-serp-lift");
-  let source = null;
-  let hiddenCaption = null;
-
-  function closePreview() {
-    hiddenCaption?.removeAttribute("data-serp-lifted");
-    hiddenCaption = source = null;
-    preview.remove();
-  }
-
-  // The canvas uses the actual 16 ppem face, with a one-pixel outside
-  // margin. Flood only blank pixels connected to the margin along an edge.
-  // Everything still blank inside the ink is a counter (two for an 8).
-  function counters(text, face, color, split) {
-    const mask = document.createElement("canvas");
-    const paint = mask.getContext("2d", {willReadFrequently:true});
-    if (!paint) return null;
-    paint.font = face;
-    const w = mask.width = Math.ceil(paint.measureText(text).width) + (split ? 3 : 2);
-    const h = mask.height = 18;
-    paint.font = face;
-    const baseline = face.includes("Micro") ? 12 : face.includes("Mini") ? 14 : 15;
-    if (split) {
-      paint.fillText(split[0], 1, baseline);
-      paint.fillText(split[1], 2 + paint.measureText(split[0]).width, baseline);
-    } else paint.fillText(text, 1, baseline);
-    const bitmap = paint.getImageData(0, 0, w, h);
-    const pixels = bitmap.data;
-    const queue = [];
-    function visit(i) {
-      if (pixels[i * 4 + 3]) return;
-      pixels[i * 4 + 3] = 255;
-      queue.push(i);
-    }
-    visit(0);
-    for (let next = 0; next < queue.length; next++) {
-      const i = queue[next];
-      if (i % w) visit(i - 1);
-      if (i % w !== w - 1) visit(i + 1);
-      if (i >= w) visit(i - w);
-      if (i < w * (h - 1)) visit(i + w);
-    }
-    let empty = true;
-    for (let i = 3; i < pixels.length; i += 4) {
-      pixels[i] = pixels[i] ? 0 : 255;
-      if (pixels[i]) empty = false;
-    }
-    if (empty) return null;
-    paint.putImageData(bitmap, 0, 0);
-    paint.globalCompositeOperation = "source-in";
-    paint.fillStyle = color;
-    paint.fillRect(0, 0, w, h);
-    return mask;
-  }
-
   function captionCase(part, text) {
     if (part.closest("[data-serp-mode]")) return text;
     return part.matches(".zgh-title, .romb-group-title") ? text.toUpperCase() : text.toLowerCase();
@@ -148,69 +86,6 @@
     part.dataset.serpLast = split[1];
   }
 
-  // Lift only the visible text. No duplicate frame, hit area or icons.
-  function showPreview(control) {
-    if (lift?.getAttribute("aria-pressed") === "false") return closePreview();
-    const edgeTab = control?.hasAttribute("data-grid-edge");
-    // The full title replaces the short triangle label on hover.
-    if (edgeTab && control.matches(":hover")) return closePreview();
-    if (!control?.isConnected || (!edgeTab && control.offsetHeight !== 15) || loupe?.matches('[aria-pressed="true"]') ||
-        control.closest("[data-find-results]") && !control.closest("[data-romb-hit]") ||
-        control.closest(".romb-frame-speed, .zgh-pin, [contenteditable]") ||
-        control.querySelector("input:not([type=hidden]),select,textarea")) return closePreview();
-    const caption = control.querySelector(".gz-nm, .zgh-title, [data-serp-face]") || control;
-    // Unfold just the vertical axis, retaining the selected master and width.
-    if (control.closest("#romb-serp-font .romb-route-options")) return closePreview();
-    const expanded = edgeTab ? "mini" : control.closest(".romb-control-group,#romb-level-groups")
-      ? unfoldsTo[groupFace] : "normal";
-    if (!expanded) return closePreview();
-    const short = edgeTab ? caption.dataset.edgeLabel : caption.dataset.serpShort;
-    const label = captionCase(caption, short || Array.from(caption.childNodes).filter(n => n.nodeType === Node.TEXT_NODE)
-      .map(n => n.data).join("").trim().replace(/\s+/g, " "));
-    const cap = caption.getBoundingClientRect();
-    if (!cap.width || !/[0-9A-Za-zА-Яа-яЁё∅]/.test(label)) return closePreview();
-
-    const box = control.getBoundingClientRect();
-    const style = getComputedStyle(caption);
-    const range = document.createRange();
-    range.selectNodeContents(caption);
-    let left = short ? cap.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)
-      : range.getBoundingClientRect().left;
-    const face = faces[expanded];
-    ctx.font = face;
-    const split = caption.matches(".zgh-title") ? titleParts(label) : null;
-    const width = ctx.measureText(label).width + (split ? 1 : 0);
-    if (split || (short && style.textAlign === "center")) left = cap.left + (cap.width - width) / 2;
-    else if (short && style.textAlign === "right") {
-      left = cap.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth) - width;
-    }
-    ctx.font = main;
-    if (left < box.left || left + width > box.right || (edgeTab && width > cap.width)) return closePreview();
-    const offset = expanded.startsWith("micro") ? 16 : expanded.startsWith("mini") && !edgeTab ? 17 : 19;
-    const top = Math.max(0, (edgeTab ? cap.bottom : box.bottom) - offset);
-    if (hiddenCaption && hiddenCaption !== caption) closePreview();
-    source = control;
-    preview.toggleAttribute("data-serp-primary", control.hasAttribute("data-serp-primary"));
-    hiddenCaption = caption;
-    preview.style.left = left + "px";
-    preview.style.top = top + "px";
-    preview.style.color = edgeTab ? getComputedStyle(caption, "::after").color : style.color;
-    const span = document.createElement("span");
-    span.dataset.serpFace = expanded;
-    span.textContent = label;
-    if (split) centerTitle(span, split, expanded);
-    const holes = counters(label, face, style.getPropertyValue("--romb-button-fill").trim() || "#132532", split);
-    preview.replaceChildren();
-    if (holes) preview.append(holes);
-    preview.append(span);
-    // Native picker lists are above every z-index in the document. Keep the
-    // fixed caption in the same top layer as its button, including fullscreen.
-    const host = control.closest("[popover],dialog[open]") || document.fullscreenElement || document.body;
-    if (preview.parentNode !== host) host.append(preview);
-    if (!preview.getClientRects().length) return closePreview();
-    caption.setAttribute("data-serp-lifted", "");
-  }
-
   // Attach movement only to the hovered button while playback is stopped.
   // Read pointer coordinates, never layout. The normal hover is the first
   // phase; moving to the opposite parity restores the primary diagonal.
@@ -224,7 +99,6 @@
     const primary = nextParity !== originParity;
     if (hovered.hasAttribute("data-serp-primary") === primary) return;
     hovered.toggleAttribute("data-serp-primary", primary);
-    if (source === hovered) preview.toggleAttribute("data-serp-primary", primary);
   }
   function moveChecker(event) {
     if (event.buttons || event.pointerType === "touch") return;
@@ -239,7 +113,6 @@
     if (hovered) {
       hovered.removeEventListener("pointermove", moveChecker);
       hovered.removeAttribute("data-serp-primary");
-      if (source === hovered) preview.removeAttribute("data-serp-primary");
     }
     hovered = control;
     if (!hovered) return;
@@ -250,7 +123,7 @@
     }
   }
 
-  function bindPreview() {
+  function bindButtonEffects() {
     const power = document.getElementById("romb-serp-power");
     if (power) {
       const key = "romb-draft-two-serp-power";
@@ -268,52 +141,20 @@
         try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* Session only. */ }
       });
     }
-    if (lift) {
-      const key = "romb-draft-two-serp-lift";
-      try { lift.setAttribute("aria-pressed", String(localStorage.getItem(key) !== "0")); } catch { /* Default on. */ }
-      lift.hidden = false;
-      lift.addEventListener("click", () => {
-        const on = lift.getAttribute("aria-pressed") !== "true";
-        lift.setAttribute("aria-pressed", String(on));
-        if (!on) closePreview();
-        try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* Session only. */ }
-      });
-    }
     // The keyboard can switch on the loupe without moving the pointer.
     if (playback) new MutationObserver(() => syncChecker()).observe(playback, {attributeFilter:["data-playing"]});
-    if (loupe) new MutationObserver(() => { closePreview(); syncChecker(); })
+    if (loupe) new MutationObserver(() => syncChecker())
       .observe(loupe, {attributeFilter:["aria-pressed"]});
-    document.addEventListener("beforetoggle", event => {
-      if (source && event.newState === "closed" && event.target.contains(source)) closePreview();
-    }, true);
     document.addEventListener("pointerover", event => {
       if (event.pointerType === "touch" || event.buttons) return;
-      const control = event.target.closest(zoomable);
+      const control = event.target.closest(checkerTargets);
       if (control !== hovered && control?.matches(".romb-control-group :is(button,summary,a.gz-hx,.gz-half,.zgh-head):not(.gz-pair,.romb-top-tab,[data-grid-edge])")) {
         syncChecker(control, event);
       }
-      if (control !== source) showPreview(control);
     }, true);
     document.addEventListener("pointerout", event => {
       if (hovered && !hovered.contains(event.relatedTarget)) syncChecker(null);
-      if (source && !source.contains(event.relatedTarget)) closePreview();
     }, true);
-    document.addEventListener("focusin", event => {
-      if (event.target.matches(":focus-visible")) showPreview(event.target.closest(zoomable));
-    });
-    document.addEventListener("focusout", closePreview);
-    document.addEventListener("pointerdown", closePreview, true);
-    document.addEventListener("click", event => {
-      const control = event.target.closest(zoomable);
-      if (!control || event.pointerType === "touch") return;
-      requestAnimationFrame(() => {
-        if (control.matches(":hover,:focus-visible")) showPreview(control);
-      });
-    }, true);
-    document.addEventListener("keydown", event => { if (event.key === "Escape") closePreview(); });
-    window.addEventListener("scroll", closePreview, true);
-    window.addEventListener("resize", closePreview);
-    window.addEventListener("blur", closePreview);
   }
 
   // Keep full names in the DOM and paint text-only captions in the group.
@@ -336,7 +177,7 @@
   }
 
   function start() {
-    bindPreview();
+    bindButtonEffects();
     ctx.font = main;
     const pending = new Set();
     const panels = new Set();
@@ -363,9 +204,8 @@
         }
       }
       function applyFace() {
-        closePreview();
         groupFace = faceName(size.dataset.serpChoice, mode?.dataset.serpMode ?? "full");
-        const height = Number(size.value) / (unfoldsTo[groupFace] ? 2 : 1);
+        const height = Number(size.value) / (/(?:fold|both)$/.test(groupFace) ? 2 : 1);
         document.documentElement.toggleAttribute("data-serp-tall", height === 14);
         for (const item of sizes) item.setAttribute("aria-pressed", String(item === size));
         for (const item of modes) item.setAttribute("aria-pressed", String(item === mode));
@@ -485,7 +325,6 @@
       panels.clear();
       const changes = [];
       for (const control of pending) measure(control, changes);
-      const refresh = source && (!source.isConnected || pending.has(source) || pending.has(source.querySelector(".zgh-title")));
       pending.clear();
       for (const [control, half, right] of alignments) {
         control.toggleAttribute("data-serp-half", half);
@@ -500,7 +339,6 @@
         if (face) part.dataset.serpFace = face;
         else part.removeAttribute("data-serp-face");
       }
-      if (refresh) showPreview(source);
     }
 
     const sizes = new ResizeObserver(entries => {
@@ -519,9 +357,7 @@
     // Captions, cloned controls and palette buttons can change after startup.
     new MutationObserver(records => {
       if (hovered && !hovered.isConnected) syncChecker(null);
-      if (source && !source.isConnected) closePreview();
       for (const record of records) {
-        if (preview.contains(record.target)) continue;
         const target = record.type === "characterData" ? record.target.parentElement : record.target;
         const control = target?.closest(controls);
         if (control) schedule(control);

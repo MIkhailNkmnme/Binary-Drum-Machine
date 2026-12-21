@@ -17186,6 +17186,7 @@
     return {x:clamp(x,0,Math.max(0,document.documentElement.clientWidth-width)),
       y:clamp(y,0,Math.max(0,innerHeight-height))};
   }
+  const dockParts = [];
   function placeTopTabs() {
     const width=document.documentElement.clientWidth, compact=width<=640;
     // A 32-row tip at 1:1 spans 1, 3, ... 63 device pixels.
@@ -17199,6 +17200,8 @@
     const caption = root.querySelector(".romb-draft-name .romb-draft-caption");
     const titleEnd = caption ? caption.getBoundingClientRect().right + 3 : 0;
     const zoomBox=root.querySelector("#romb-view-group .romb-zoom-rail")?.getBoundingClientRect();
+    const dockBoxes = topTabs.some(t => t.edge === "bottom")
+      ? dockParts.map(part => part.getBoundingClientRect()).filter(box => box.width && box.height) : [];
     for(const edge of tabEdges){
       const tabs=topTabs.filter(t=>t.edge===edge);
       if(!tabs.length)continue;
@@ -17250,7 +17253,9 @@
       for(const t of tabs){
         t.button.style.setProperty("--tab-at",t.left+"px");
         const atZoom=edge==="right" && zoomBox?.width && zoomBox.top<t.left+t.width && zoomBox.bottom>t.left;
-        const atPlayer=edge==="bottom" && Math.abs(t.left+t.width/2-width/2)<390+t.width/2;
+        const atPlayer=edge==="bottom" && dockBoxes.some(box =>
+          t.left < box.right && t.left + t.width > box.left &&
+          box.bottom > innerHeight - rows/ratio && box.top < innerHeight);
         const inset=atZoom?Math.max(0,width-zoomBox.left+4):atPlayer?Math.max(35,depth/ratio):0;
         t.button.style.setProperty("--tab-inset",inset+"px");
       }
@@ -25938,6 +25943,14 @@
         return {actual:wave ? wave.transportFrame : frame, target:wave ? wave.target : sliderDestination()};
       },
       onAnchor(brandAnchor) {
+        if (draftTwo && mainTab && !hubScene) {
+          // The two wings extend outside the centre anchor on wide screens.
+          dockParts.push(brandAnchor, ...brandAnchor.querySelectorAll("#romb-hub-brand-left,#romb-hub-brand-right"));
+          const dockResize = new ResizeObserver(() => {
+            if (topTabs.some(t => t.edge === "bottom")) placeTopTabs();
+          });
+          dockParts.forEach(part => dockResize.observe(part));
+        }
         if (mobileDraft) {
           const groupsJump = document.createElement("button");
           groupsJump.type = "button";

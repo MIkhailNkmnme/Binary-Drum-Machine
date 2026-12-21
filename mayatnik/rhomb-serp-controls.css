@@ -76,8 +76,8 @@
   /* Keep original names for search, shortcuts and saved user data. */
   @scope (html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)) {
     :is(button,summary,[role="button"],[role="tab"],.gz-half,.gz-hx,.zgh-head,
-        .romb-size-track output,.romb-checker-pair > .gz-pm,#romb-serp-preview,select,option),
-    :is(button,summary,[role="button"],[role="tab"],.gz-half,.gz-hx,.zgh-head,#romb-serp-preview) *,
+        .romb-size-track output,.romb-checker-pair > .gz-pm,select,option),
+    :is(button,summary,[role="button"],[role="tab"],.gz-half,.gz-hx,.zgh-head) *,
     [data-serp-face], [data-serp-short]::after {
       text-transform:lowercase !important;
     }
@@ -87,8 +87,7 @@
     #rhomb-pendulum .romb-group-title {
       text-transform:uppercase !important;
     }
-    /* The lifted text already has the case used for its measured width. */
-    #romb-serp-preview > span, #rhomb-pendulum .romb-draft-reload > .romb-draft-caption,
+    #rhomb-pendulum .romb-draft-reload > .romb-draft-caption,
     #romb-serp-font [data-serp-mode] > .gz-nm {
       text-transform:none !important;
     }
@@ -255,8 +254,7 @@
     }
     /* Invert the 2 × 2 tile and both ink diagonals on the same frame. */
     #rhomb-pendulum:not([data-loupe-active]) .romb-control-group
-        :is(button,summary,a.gz-hx,.gz-half,.zgh-head):not(.gz-pair,.romb-top-tab,[data-grid-edge]):is(:hover,:focus-visible),
-    #romb-serp-preview {
+        :is(button,summary,a.gz-hx,.gz-half,.zgh-head):not(.gz-pair,.romb-top-tab,[data-grid-edge]):is(:hover,:focus-visible) {
       --serp-checker-x:1px;
       --serp-diagonal:1;
       &[data-serp-primary] {
@@ -283,8 +281,7 @@
     #rhomb-pendulum .zgh-head:not([data-grid-edge]) > .zgh-title {
       left:var(--serp-pad,7px) !important; right:var(--serp-pad,7px) !important;
     }
-    :is(#rhomb-pendulum .zgh-head:not([data-grid-edge]) > .zgh-title,
-        #romb-serp-preview > span)[data-serp-first] {
+    #rhomb-pendulum .zgh-head:not([data-grid-edge]) > .zgh-title[data-serp-first] {
       font-size:0 !important;
       &::before, &::after {
         font:400 16px/var(--serp-height,16px) var(--serp-face),"Zerk Teletype",monospace !important;
@@ -1197,26 +1194,4 @@
   #rhomb-pendulum .gz-hx[data-romb-hit="current"]::before { background:#563818 !important; }
   #rhomb-pendulum .romb-foldable:has([data-romb-hit]) > .romb-group-panel { visibility:visible !important; }
   #rhomb-pendulum .romb-foldable:has([data-romb-hit="current"]) { z-index:48 !important; }
-
-  /* The frame stays in its row. The two layers above it contain only
-     the counters and the unfolded letters, never a solid text box. */
-  span[data-serp-lifted] { opacity:0; }
-  [data-serp-lifted], [data-serp-lifted]::after { -webkit-text-fill-color:transparent !important; }
-  #romb-serp-preview {
-    position:fixed; width:max-content; height:16px; margin:0; padding:0; border:0;
-    background:transparent; pointer-events:none; user-select:none; z-index:2147483646;
-    white-space:nowrap; text-align:left;
-  }
-  #romb-serp-preview * { pointer-events:none; }
-  #romb-serp-preview span { position:relative; display:block; line-height:16px; }
-  #romb-serp-preview canvas {
-    position:absolute; inset:-1px auto auto -1px; image-rendering:pixelated;
-  }
-  @media (prefers-reduced-motion:no-preference) {
-    #romb-serp-preview canvas { animation:serp-counter-fill 160ms steps(18,end); }
-  }
-}
-@keyframes serp-counter-fill {
-  from { clip-path:inset(0 0 100%); }
-  to { clip-path:inset(0); }
 }
