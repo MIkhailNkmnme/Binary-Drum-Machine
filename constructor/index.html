@@ -5,14 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1111"></script>
 <script defer src="phases.js?v=17"></script>
 <script defer src="app.js?v=12"></script>
 <script defer src="tree.js?v=18"></script>
 <script defer src="spread.js?v=17"></script>
-<script defer src="generator.js?v=15"></script>
+<script defer src="../_js/initial-rows.js?v=2"></script>
+<script defer src="../_js/horr-rows.js?v=1"></script>
+<script defer src="inverse.js?v=19"></script>
+<script defer src="generator.js?v=19"></script>
 <script defer src="parts.js?v=6"></script>
 <script defer src="bridge.js?v=7"></script>
 </head>
@@ -22,7 +25,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.018</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.019</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -268,6 +271,8 @@
 </dialog>
 <dialog id="variants" aria-labelledby="variantTitle">
   <div class="vbar"><strong id="variantTitle">Ось XOR · Генератор</strong>
+    <button id="vSeries" title="Пирамиды по списку последовательностей">Серия</button>
+    <button id="vInverse" title="Построить пирамиду и восстановить ось из основания">Ось ⇄ строка</button>
     <button id="vSpread" title="Раздвигать и соединять две фазы">Две оси</button>
     <button id="vTree" title="Общие строки всех восьмибитных пирамид">Дерево 256</button>
     <button id="vApply" title="Открыть текущую ось в конструкторе">В конструктор</button>
@@ -407,6 +412,61 @@
   <small>Красным отмечены несовпадающие пары. Точка — пустая клетка. «Взять строку» читает её слева направо и строит новую ось сверху вниз.</small>
   <div id="sTrace" role="status"></div>
   <small>Нажмите клетку для разбора или бит исходника для поиска на осях. Между осями один вклад переносится напрямую, два соединяются по выбранному правилу. Пустота остаётся пустотой.</small>
+</dialog>
+<dialog id="inverse" aria-labelledby="invTitle">
+  <div class="vbar">
+    <strong id="invTitle">XOR · Ось ⇄ строка</strong>
+    <button id="invUse" title="Передать восстановленную ось в генератор">В генератор</button>
+    <button id="invClose" title="Вернуться без переноса">Закрыть</button>
+  </div>
+  <form class="vbar" id="invForm">
+    <select id="invSource" aria-label="Вид исходника">
+      <option value="axis">Как столбцы ↓</option><option value="both">Сравнить</option>
+      <option value="base">Основание →</option>
+      <option value="half">Слева до центра</option>
+    </select>
+    <textarea rows="2" id="invBits" spellcheck="false" autocomplete="off" placeholder="По одной последовательности на строку" aria-label="Последовательности битов, по одной на строку"></textarea>
+    <div class="invPresets">
+      <button type="button" id="invZ" title="Начальные строки Зеркалиуса">Зеркалиус</button>
+      <button type="button" id="invH" title="Начальные строки Хоррориуса">Хоррориус</button>
+      <button type="button" id="invMine" title="Вернуться к оси из генератора">Моя ось</button>
+    </div>
+    <button title="Начать построение с этих битов">Построить</button>
+  </form>
+  <div id="invError" role="alert"></div>
+  <div class="vbar">
+    <button id="invFirst" title="Исходные данные">|◀</button>
+    <button id="invPrev" title="Предыдущий шаг">◀</button>
+    <button id="invPlay" title="Пуск или пауза">▶ Пуск</button>
+    <button id="invNext" title="Следующий шаг">▶</button>
+    <button id="invLast" title="Завершить оба построения">▶|</button>
+    <select id="invLayout" aria-label="Расположение пар"><option value="stack">Друг под другом</option><option value="side">Рядом</option></select>
+    <select id="invUnit" aria-label="Единица шага"><option value="row">По строкам</option><option value="cell">По клеткам</option></select>
+    <select id="invSpeed" aria-label="Скорость"><option value="1">1/с</option><option value="2">2/с</option><option value="5">5/с</option><option value="10">10/с</option></select>
+    <input id="invSeek" type="range" min="0" step="1" aria-label="Общий шаг">
+    <output id="invStep"></output>
+  </div>
+  <div id="invLegend"><span>■ Исходник</span><span>■ Соседи</span><span>■ Результат и отражение</span></div>
+  <output id="invStatus"></output>
+  <div id="invList"></div>
+  <template id="invPair">
+    <article>
+      <button type="button" class="invPick"></button>
+      <div class="invBoards">
+        <section><h3>Прямое ↓</h3><small>Ось → основание</small>
+          <canvas aria-label="Прямое построение по XOR"></canvas>
+          <div class="invRule"></div>
+          <label>Основание<input readonly></label>
+        </section>
+        <section><h3>Обратное ↑</h3><small>Основание → ось</small>
+          <canvas aria-label="Восстановление центральной оси"></canvas>
+          <div class="invRule"></div>
+          <label>Ось сверху вниз<input readonly></label>
+        </section>
+      </div>
+    </article>
+  </template>
+  <small>Нажмите на клетку для разбора. Справа идём от краёв к центру. Для первых двух позиций переносим бит снизу, дальше берём XOR с уже найденным битом через одну клетку к краю.</small>
 </dialog>
 </body>
 </html>
