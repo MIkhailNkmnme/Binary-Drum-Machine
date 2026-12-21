@@ -88,18 +88,19 @@ const Phases = (() => {
       bits+='.01'[src.bits[y*src.w+x]+1];
     return {x,bits};
   }
-  function pyramid(column) {
+  function pyramid(column,rule='XOR') {
     const h=column.length, mid=h-1, w=Math.max(0,2*h-1);
     const out=field(w,h), v=out.bits;
     for (let y=0;y<h;y++) {
       const center=y*w+mid;
       v[center]='.01'.indexOf(column[y])-1;
-      // Правило 90. Верхний сосед за пределами треугольника пуст.
+      // Одиночный сосед переносится и при XNOR. Ось остаётся фиксированной.
       for (let d=1;d<=y;d++) {
         const prev=center-w+d;
         const a=v[prev-1], b=d+1<y ? v[prev+1] : -1;
         if (a<0 && b<0) continue;
-        v[center-d]=v[center+d]=(a===1)^(b===1);
+        const value=a<0 || b<0 ? Math.max(a,b) : (a^b)^Number(rule==='XNOR');
+        v[center-d]=v[center+d]=value;
       }
     }
     return out;

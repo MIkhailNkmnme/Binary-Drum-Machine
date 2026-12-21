@@ -372,3 +372,15 @@ nav .gz-hx{font-size:12px;padding:0 5px}
 .sResult button{height:33px;padding:0 10px;color:var(--gold);border:1px solid #475465;border-radius:4px}
 .sResult button:hover{border-color:var(--gold)}
 .sResult em:is(:hover,.sTwin){background:var(--gold);color:#150e04}
+
+#sGuide{color:var(--mint);text-align:center;margin:0 0 8px}
+#sCards.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#sCards.four>div>b{color:var(--gold);font:600 16px monospace}
+@media(max-width:800px){
+ #sCards.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #sCards.four>div{gap:4px;padding:5px 3px}
+ #sCards.four>div>div{min-height:64px}
+ #sCards.four>div>b{font-size:13px}
+ #sCards.four .sResult{gap:3px}
+ #sCards.four .sResult code{font-size:14px}
+}

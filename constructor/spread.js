@@ -1,7 +1,17 @@
 'use strict';
 const PhaseSpread=(()=>{
   const dialog=$('spread'), range=$('sGap');
-  const names=['Оригинал','Две фазы','Раздвинуть','Соединить XOR','Соединить AND'];
+  const combos=[['XOR','XOR'],['XOR','XNOR'],['XNOR','XOR'],['XNOR','XNOR']];
+  const names=['Оригинал','Две фазы','Раздвинуть','Соединить XOR','Соединить AND',
+    ...combos.map(pair=>pair.join(' → '))];
+  const first=names.length-combos.length;
+  let four=true, normal, inverted;
+  const pair=i=>combos[i-first]?.[0]==='XNOR'?inverted:normal;
+  const joinRule=i=>combos[i-first]?.[1] || (i===4?'AND':'XOR');
+  function join(rule,l,r) {
+    if (rule==='AND') return l&r;
+    return rule==='XNOR'?Number(l===r):l^r;
+  }
   const colors=['#66e8df','#fa91c2'];
   const cards=names.map((name,i)=>{
     const item=document.createElement('div'), canvas=document.createElement('canvas');
@@ -29,7 +39,7 @@ const PhaseSpread=(()=>{
     };
     line.onpointerout=()=>line.querySelector('.sTwin')?.classList.remove('sTwin');
     item.append(panel);
-    return {canvas,ctx:canvas.getContext('2d'),label,input,line,status:panel.children[2],take};
+    return {item,canvas,ctx:canvas.getContext('2d'),label,input,line,status:panel.children[2],take};
   });
   let axis,original,left,right,height,limit,gap,dir,timer,apply,swap,rev,focus;
   const trail=[];
@@ -100,9 +110,23 @@ const PhaseSpread=(()=>{
     $('sPlay').firstChild.textContent='▶ Пуск';
     selected($('sPlay'),false);
   }
-  function source(ids) {
-    return {ids,p:Phases.pyramid(ids.map(i=>axis[i]).join(''))};
+  function source(ids,rule='XOR') {
+    return {ids,rule,p:Phases.pyramid(ids.map(i=>axis[i]).join(''),rule)};
   }
+  function layout() {
+    selected($('sFour'),four);
+    selected($('sClassic'),!four);
+    $('sGuide').hidden=!four;
+    $('sCards').classList.toggle('four',four);
+    cards.forEach((c,i)=>c.item.hidden=(i>=first)!==four);
+  }
+  function switchMode(value) {
+    four=value;
+    layout();
+    move(gap);
+  }
+  $('sFour').onclick=()=>switchMode(true);
+  $('sClassic').onclick=()=>switchMode(false);
   function bit(s,d,y) {
     return y<0 || y>=s.p.h || Math.abs(d)>y ? -1 : s.p.bits[y*s.p.w+s.p.h-1+d];
   }
@@ -121,10 +145,12 @@ const PhaseSpread=(()=>{
       return source(flip?a.reverse():a);
     });
     [left,right]=swap?parts.reverse():parts;
+    normal=[left,right];
+    inverted=normal.map(s=>source(s.ids,'XNOR'));
     height=Math.max(left.p.h,right.p.h);
     limit=Math.max(2,2*(height-1));
     range.max=limit;
-    if (reset) {gap=Math.min(2,limit); dir=1;}
+    if (reset) {gap=four && Math.min(left.p.h,right.p.h)<3?1:2; dir=1;}
     $('sBits').value=axis;
     $('sSource').replaceChildren();
     for (const i of ids) {
@@ -159,6 +185,7 @@ const PhaseSpread=(()=>{
     return value?'#c5e7ff':'#26455c';
   }
   function paint(i) {
+    const [left,right]=pair(i), rule=joinRule(i);
     const {ctx,canvas,w,h,scale:s,label}=cards[i], {a,b,g}=geometry(i);
     const img=s===1?ctx.createImageData(w,h):null;
     const rgb=Array.from({length:8},(_,k)=>parseInt(ink(k%2,k>>1).slice(1),16));
@@ -197,13 +224,14 @@ const PhaseSpread=(()=>{
         const l=bit(left,x-a,y), r=bit(right,x-b,y);
         if (l>=0 && r>=0) {
           overlap++;
-          put(x,y,i===3?l^r:l&r,2);
+          put(x,y,join(rule,l,r),2);
         } else if (l>=0) put(x,y,l,left.ids[y]%2);
         else if (r>=0) put(x,y,r,right.ids[y]%2);
       }
     }
     if (img) ctx.putImageData(img,0,0);
     report(i,start,values);
+    cards[i].overlap=overlap;
     label.textContent=!i?axis.length+' бит':i===1?(swap?'II | I':'I | II'):i===2?'Зазор · '+g:'Пересечений · '+overlap;
     for (const id of focus.ids) {
       const src=!i?original:left.ids.includes(id)?left:right;
@@ -211,13 +239,15 @@ const PhaseSpread=(()=>{
       mark(x,y,'#fff');
     }
     // Внутренние вклады видны зеркально на внешних половинах.
-    if (i===2 && focus.operands) {
+    if ((i===2 || i===focus.card) && focus.operands) {
       for (const side of focus.operands) {
         const x=side===left ? a-(focus.x-a) : b+(b-focus.x);
         mark(x,focus.y,colors[side.ids[0]%2]);
       }
     }
-    if (focus.card===i) mark(focus.x,focus.y,'#ffc269');
+    if (focus.card===i || (four && focus.card!==undefined)) {
+      mark(focus.x,focus.y,focus.card===i?'#ffc269':'#acbdff');
+    }
     function mark(x,y,color) {
       const size=Math.max(s,Math.ceil(w/45));
       ctx.strokeStyle=color;
@@ -226,7 +256,7 @@ const PhaseSpread=(()=>{
     }
   }
   function render() {
-    cards.forEach((_,i)=>paint(i));
+    cards.forEach((c,i)=>{if (!c.item.hidden) paint(i);});
     for (const b of $('sSource').querySelectorAll('.sHit')) b.classList.remove('sHit');
     for (const id of focus.ids) $('sSource').children[id].classList.add('sHit');
     $('sTrace').textContent=focus.text;
@@ -241,7 +271,7 @@ const PhaseSpread=(()=>{
   function explain(src,d,y,ids) {
     const v=bit(src,d,y);
     if (v<0) return '';
-    const name=src===original?'Исходник':src===left?'Слева':'Справа';
+    const name=src===original?'Исходник':src.ids===left.ids?'Слева':'Справа';
     if (!d) {
       ids.push(src.ids[y]);
       return name+' · ось № '+(src.ids[y]+1)+' = '+v;
@@ -253,10 +283,11 @@ const PhaseSpread=(()=>{
       mask &= ~1n;
       mask=((mask>>1n)^(mask<<1n))&((1n<<BigInt(r))-1n);
     }
-    return name+' · '+(a<0||b<0?'с края '+v:a+' XOR '+b+' = '+v);
+    return name+' · '+(a<0||b<0?'с края '+v:a+' '+src.rule+' '+b+' = '+v);
   }
   function inspect(i,e) {
     pause();
+    const [left,right]=pair(i), rule=joinRule(i);
     const c=cards[i], box=c.canvas.getBoundingClientRect(), {a,b}=geometry(i);
     const x=Math.floor((e.clientX-box.left)*c.w/box.width), y=Math.floor((e.clientY-box.top)*c.h/box.height);
     if (y<0 || y>=c.h) return;
@@ -269,9 +300,9 @@ const PhaseSpread=(()=>{
       const l=bit(left,x-a,y),r=bit(right,x-b,y);
       if (l>=0) {operands.push(left); parts.push(explain(left,x-a,y,ids));}
       if (r>=0) {operands.push(right); parts.push(explain(right,x-b,y,ids));}
-      if (l>=0 && r>=0) parts.push(i===3?l+' XOR '+r+' = '+(l^r):l+' AND '+r+' = '+(l&r));
+      if (l>=0 && r>=0) parts.push(l+' '+rule+' '+r+' = '+join(rule,l,r));
     }
-    if (operands.length) parts.push('Вклады отмечены на «Раздвинуть»');
+    if (operands.length) parts.push(four?'Вклады отмечены на внешних половинах':'Вклады отмечены на «Раздвинуть»');
     focus={ids,operands,card:i,x,y,text:names[i]+' · строка '+(y+1)+' · '+(parts.filter(Boolean).join('   /   ')||'пусто')};
     render();
     if (ids.length) $('sSource').scrollLeft=Math.max(0,$('sSource').children[ids[0]].offsetLeft-$('sSource').clientWidth/2);
@@ -282,8 +313,13 @@ const PhaseSpread=(()=>{
     $('sMinus').disabled=$('sZero').disabled=gap===0;
     $('sPlus').disabled=gap===limit;
     $('sDistance').textContent=gap+' / '+limit;
-    focus={ids:[],text:gap?'Золотым отмечены клетки с двумя вкладами. Цвет фазы показывает одиночный вклад.':'Оси вплотную. Все три подвижных построения совпадают с «Две фазы».'};
+    focus={ids:[],text:'Золотым отмечены клетки с двумя вкладами. Цвет фазы показывает одиночный вклад.'};
+    if (!gap) focus.text=four?'Оси вплотную. Влияние второго правила видно при пересечении фаз.':
+      'Оси вплотную. Все три подвижных построения совпадают с «Две фазы».';
     render();
+    if (four && gap && !cards[first].overlap) {
+      $('sTrace').textContent='Пересечений нет. При одинаковом построении результаты соединения совпадают.';
+    }
   }
   function play() {
     pause();
@@ -325,6 +361,8 @@ const PhaseSpread=(()=>{
     apply=callback;
     axis=bits.length>=2?bits:'11001010';
     swap=false;rev=[false,false];
+    four=true;
+    layout();
     setup(true);
     dialog.showModal();
     dialog.scrollTop=$('sSource').scrollLeft=0;
