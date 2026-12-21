@@ -236,12 +236,13 @@
               right / 51% 100% no-repeat;
           --lamp-glow:drop-shadow(0 0 2px color-mix(in srgb,var(--serp-accent) var(--lamp-light,27%),transparent))
             drop-shadow(0 0 5px color-mix(in srgb,var(--serp-accent) var(--lamp-haze,13%),transparent));
-          clip-path:none !important;
-          /* A split key has its own backing. Keep it inside its bevels. */
-          &.gz-half { clip-path:var(--serp-hex) !important; }
-          &::before {
-            clip-path:polygon(0 50%,var(--cut) 0,calc(100% - var(--cut)) 0,100% 50%,
-                calc(100% - var(--cut)) 100%,var(--cut) 100%) !important;
+          &:not([data-serp-edge]) {
+            clip-path:none !important;
+            &.gz-half { clip-path:var(--serp-hex) !important; }
+            &::before {
+              clip-path:polygon(0 50%,var(--cut) 0,calc(100% - var(--cut)) 0,100% 50%,
+                  calc(100% - var(--cut)) 100%,var(--cut) 100%) !important;
+            }
           }
         }
       }
@@ -315,6 +316,27 @@
       &.gz-half, &[data-serp-half], &:is([data-serp-choice],[data-serp-mode]) {
         justify-content:center !important;
         &, & > .gz-nm { text-align:center !important; }
+      }
+    }
+    /* Match the outer rim and the inset fill. A zero cut is a vertical
+       edge; only the joins inside a row retain their two sloping sides. */
+    #rhomb-pendulum .romb-group-content [data-serp-edge] {
+      mask:none !important;
+      --left-cut:0px;
+      --right-cut:0px;
+      --lamp-outline:var(--lamp-rim,var(--line,#465460)) !important;
+      &[data-serp-edge="both"] { --serp-pad:3px; }
+      &[data-serp-edge="left"] { --right-cut:var(--gz-n); }
+      &[data-serp-edge="right"] { --left-cut:var(--gz-n); }
+      &::before {
+        --left-cut:0px;
+        --right-cut:0px;
+      }
+      &[data-serp-edge="left"]::before { --right-cut:var(--serp-inner-cut,6.5px); }
+      &[data-serp-edge="right"]::before { --left-cut:var(--serp-inner-cut,6.5px); }
+      &, &::before {
+        clip-path:polygon(0 50%,var(--left-cut) 0,calc(100% - var(--right-cut)) 0,
+          100% 50%,calc(100% - var(--right-cut)) 100%,var(--left-cut) 100%) !important;
       }
     }
     /* Selection, keyboard focus and press never thicken the perimeter. */
@@ -441,29 +463,17 @@
     #romb-assembly-center-options,.romb-motion-options) { gap:var(--serp-gap); }
   #rhomb-pendulum .romb-foldable.romb-control-group { padding-bottom:var(--serp-gap); }
   #rhomb-pendulum .romb-group-panel { padding-block:var(--serp-gap) 0; }
-  /* One straight edge from the open heading to the foot. Clip the whole
-     painted stack, including the pressed rims, without moving the grid.
-     Native popovers paint in the top layer outside this clip. */
+  /* The panel occupies one 127px column. Only the two end caps taper. */
   #rhomb-pendulum .romb-foldable > .romb-group-panel::before { content:none; }
   #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content {
     position:relative;
-    clip-path:inset(0 var(--rail-inset));
-  }
-  @supports not selector(:popover-open) {
-    #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content:has([data-popup-visible]) {
-      clip-path:none;
-    }
-  }
-  :scope[data-serp-tall] #rhomb-pendulum .romb-foldable .romb-group-content
-      :is(button,summary,a).gz-hx:not(.gz-pair,.romb-route-options *) {
-    --serp-pad:var(--rail-inset);
+    width:100%;
   }
   #rhomb-pendulum :is(.romb-foldable > .romb-group-panel > .romb-group-content, .romb-route-options[data-hover-list]) {
     --rail-step:calc(var(--serp-height) + var(--serp-gap));
     --rail-center:calc(var(--serp-height) / 2);
     --rail-fill:#0e1116;
     --rail-foot:7px;
-    --rail-inset:calc((var(--serp-height) - 1px) / 2);
     --rail-sides:
       conic-gradient(from 45deg at 0 var(--rail-center),
         var(--rail-fill) 90deg,transparent 90deg) left top / 51% var(--rail-step) repeat-y,
@@ -478,14 +488,17 @@
   }
   #rhomb-pendulum .romb-foldable > .romb-group-panel > .romb-group-content::before {
     content:""; position:absolute; z-index:-1; pointer-events:none;
-    inset:0 var(--rail-inset) calc(var(--rail-foot) + var(--serp-gap));
+    inset:0 0 calc(var(--rail-foot) + var(--serp-gap));
     background:var(--rail-fill);
   }
-  /* Stop the coloured foot exactly at the last row's sloping corners. */
+  #rhomb-pendulum .romb-foldable[data-romb-draft-open-up] > .romb-group-panel > .romb-group-content {
+    &::before { inset:calc(var(--rail-foot) + var(--serp-gap)) 0 0; }
+    &::after { grid-row:1; transform:scaleY(-1); }
+  }
   #rhomb-pendulum .romb-group-content::after {
     height:var(--rail-foot,7px);
-    width:calc(100% - 2 * var(--rail-inset,7px));
-    margin-inline:var(--rail-inset,7px);
+    width:100%;
+    margin-inline:0;
     background:linear-gradient(var(--c),var(--c)) bottom / 100% 1px no-repeat,
       linear-gradient(45deg,var(--c) 6px,transparent 6px) left / 8px 100% no-repeat,
       linear-gradient(-45deg,var(--c) 6px,transparent 6px) right / 8px 100% no-repeat,#0e1116;
@@ -576,10 +589,13 @@
      extend past the bevel, and the pointer target stays unchanged. */
   #rhomb-pendulum .romb-foldable > .zgh-head[aria-expanded=true]:not([data-grid-edge],[data-romb-hit]) {
     background:transparent;
+    clip-path:none;
     &::before {
-      inset:0 calc((var(--serp-height) - 1px) / 2);
+      inset:0;
       clip-path:polygon(0 7px,7px 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%);
       background:linear-gradient(var(--c),var(--c)) top / 100% 1px no-repeat,
+        linear-gradient(var(--c),var(--c)) left bottom / 1px calc(100% - 7px) no-repeat,
+        linear-gradient(var(--c),var(--c)) right bottom / 1px calc(100% - 7px) no-repeat,
         linear-gradient(135deg,var(--c) 6px,transparent 6px) left top / 8px 8px no-repeat,
         linear-gradient(-135deg,var(--c) 6px,transparent 6px) right top / 8px 8px no-repeat,#1b2430;
     }
@@ -734,13 +750,17 @@
   }
   #rhomb-pendulum .gz-hx.gz-pair.gz-split.gz-wl > .gz-half.gz-h1 { flex:0 0 var(--serp-quarter); }
   #rhomb-pendulum .gz-hx.gz-pair.gz-split.gz-wl > .gz-half.gz-h0 { width:auto; }
-  #rhomb-pendulum .gz-hx.gz-pair.romb-parity { gap:var(--serp-gap); }
+  /* Keep the centre diamond and its matching recesses in the parity rows. */
+  #rhomb-pendulum .gz-hx.gz-pair.romb-parity {
+    gap:var(--serp-gap); mask:none; clip-path:none;
+  }
   #rhomb-pendulum .romb-parity > .gz-half.gz-h0 {
-    clip-path:polygon(0 50%,var(--gz-n) 0,100% 0,calc(100% - var(--gz-n)) 50%,100% 100%,var(--gz-n) 100%);
+    clip-path:polygon(0 0,100% 0,calc(100% - var(--gz-n)) 50%,100% 100%,0 100%);
   }
   #rhomb-pendulum .romb-parity > .gz-half.gz-h1 {
-    clip-path:polygon(0 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,0 100%,var(--gz-n) 50%);
+    clip-path:polygon(0 0,100% 0,100% 100%,0 100%,var(--gz-n) 50%);
   }
+  #rhomb-pendulum .romb-parity > :is(.gz-h0,.gz-h1)::before { clip-path:inherit; }
   #rhomb-pendulum .gz-pair.romb-size-row { gap:var(--serp-gap); }
   #rhomb-pendulum .gz-pair.romb-size-row > .gz-half {
     width:100%; margin:0; clip-path:var(--serp-hex);

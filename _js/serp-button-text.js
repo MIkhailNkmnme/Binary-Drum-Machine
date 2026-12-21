@@ -302,18 +302,27 @@
     function collectRows(panel, alignments) {
       if (!panel.clientWidth) return;
       const rows = new Map();
+      const bounds = panel.matches(".romb-group-content") ? panel.getBoundingClientRect() : null;
       for (const control of panel.querySelectorAll("button,summary,a.gz-hx,.gz-half")) {
         if (!control.offsetWidth || control.closest(".romb-group-content,.romb-route-options") !== panel) continue;
         const box = control.getBoundingClientRect();
         if (!rows.has(box.top)) rows.set(box.top, []);
-        rows.get(box.top).push(control);
+        // Use the existing layout pass, including controls in display:contents.
+        // A popup has its own outline and is not a row of the parent group.
+        let edge = "";
+        if (bounds && control.matches(".gz-hx:not(.gz-pair),.gz-half") &&
+            !control.closest(".romb-top-tab,.romb-parity,.romb-frame-speed")) {
+          const left = box.left === bounds.left, right = box.right === bounds.right;
+          edge = left ? (right ? "both" : "left") : right ? "right" : "";
+        }
+        rows.get(box.top).push({control, edge});
       }
       let right = true;
       for (const y of [...rows.keys()].sort((a,b) => a-b)) {
         const row = rows.get(y);
-        for (const control of row) {
-          const half = control.matches(".gz-half") || (row.length === 2 && row[0].offsetWidth === row[1].offsetWidth);
-          alignments.push([control, half, right && row.length === 1 && !half]);
+        for (const {control, edge} of row) {
+          const half = control.matches(".gz-half") || (row.length === 2 && row[0].control.offsetWidth === row[1].control.offsetWidth);
+          alignments.push([control, half, right && row.length === 1 && !half, edge]);
         }
         right = !right;
       }
@@ -323,13 +332,19 @@
       const alignments = [];
       for (const panel of panels) collectRows(panel, alignments);
       panels.clear();
+      for (const [control, half, right, edge] of alignments) {
+        control.toggleAttribute("data-serp-half", half);
+        control.toggleAttribute("data-serp-right", right);
+        if ((control.dataset.serpEdge || "") !== edge) {
+          if (edge) control.dataset.serpEdge = edge;
+          else control.removeAttribute("data-serp-edge");
+          pending.add(control);
+        }
+      }
+      // Fit labels after the edge padding is known, before the first paint.
       const changes = [];
       for (const control of pending) measure(control, changes);
       pending.clear();
-      for (const [control, half, right] of alignments) {
-        control.toggleAttribute("data-serp-half", half);
-        control.toggleAttribute("data-serp-right", right);
-      }
       for (const [part, face, short, title, shift] of changes) {
         if (shift) part.style.setProperty("--serp-ink-y", shift);
         else part.style.removeProperty("--serp-ink-y");
