@@ -379,6 +379,7 @@
   const fieldSizeSelects = {x: width, y: heightFactor};
   const horizontalMotion = byId("romb-horizontal-motion");
   const verticalMotion = byId("romb-vertical-motion");
+  let pairedMotionControls = false;
   const jointRoute = byId("romb-route");
   const verticalWrapButton = byId("romb-wrap-y");
   const fieldSizeOptions = [1, 1.5, 2, 4, 8, "unlimited", "fraction"];
@@ -15909,8 +15910,10 @@
       const name = title + " · " + label;
       if (entry.name === name) continue;
       entry.name = name;
+      const prefix = pairedMotionControls && select === width ? "Ш · " :
+        pairedMotionControls && select === heightFactor ? "В · " : hubScene && select === size ? "Поле · " : "";
       summary.querySelector(".gz-nm").textContent = select.hasAttribute("data-phase-preview-speed")
-        ? option.value.replace(".",",") : picker.dataset.fixedLabel || ((hubScene && select === size ? "Поле · " : "") + label);
+        ? option.value.replace(".",",") : picker.dataset.fixedLabel || (prefix + label);
       if (!summary.classList.contains("romb-top-tab")) summary.title = name;
       summary.setAttribute("aria-label", name);
       if (picker.classList.contains("romb-size-tab")) {
@@ -16394,12 +16397,13 @@
         list.setAttribute("aria-description", "Повторное нажатие на выбранный режим выключает движение по этой оси.");
       }
       picker.replaceWith(list);
-      list.addEventListener("keydown", event => {
+      // Keep arrow navigation within its axis even when both lists share rows.
+      for (const button of choices) button.addEventListener("keydown", event => {
         const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
         if (!step || select.disabled) return;
         event.preventDefault();
         event.stopPropagation();
-        choices[(choices.indexOf(event.target) + step + choices.length) % choices.length].focus();
+        choices[(choices.indexOf(button) + step + choices.length) % choices.length].focus();
       });
       return;
     }
@@ -16900,6 +16904,68 @@
     ]) {
       if (select) mountSelectPicker(container, '[data-romb-picker="' + select.id + '"]', select, title, change);
     }
+  }
+
+  function mergeMotionControls() {
+    const xGroup = horizontalMotion?.closest(".romb-motion-group");
+    const yGroup = verticalMotion?.closest(".romb-motion-group");
+    const xList = xGroup?.querySelector(".romb-motion-options");
+    const yList = yGroup?.querySelector(".romb-motion-options");
+    if (!xList || !yList) return;
+    pairedMotionControls = true;
+    xGroup.classList.add("romb-axis-group");
+    xGroup.setAttribute("aria-label", "Движение по горизонтали и вертикали");
+    const heading = xGroup.querySelector(".romb-group-title");
+    heading.textContent = "Движение";
+    heading.dataset.icon = "↔↕";
+    const key = document.createElement("div");
+    key.className = "romb-axis-key";
+    key.innerHTML = "<span>Гор ↔</span><span>↕ Вер</span>";
+    xList.before(key, verticalMotion);
+    xList.setAttribute("aria-label", "Слева горизонталь, справа вертикаль");
+
+    // Move the original buttons, preserving their bound actions, disabled
+    // states and keyboard order. Only the visual caption is shared.
+    function pair(left, right, name) {
+      const row = document.createElement("div");
+      row.className = "romb-axis-row";
+      for (const [button, axis, direction] of [[left,"x","по горизонтали"],[right,"y","по вертикали"]]) {
+        if (!button) continue;
+        if (!button.id) button.id = "romb-motion-" + axis + "-" + button.value;
+        if (button !== edgeButtons.wrap && button !== verticalWrapButton) {
+          button.setAttribute("aria-label", (button.getAttribute("aria-label") || name) + " · " + direction);
+          button.title = (button.title || name) + " · " + direction;
+        }
+        button.dataset.motionAxis = axis;
+        button.className = "romb-axis-check";
+        button.replaceChildren();
+        row.append(button);
+      }
+      const text = document.createElement("span");
+      text.setAttribute("aria-hidden", "true");
+      text.textContent = name;
+      row.append(text);
+      return row;
+    }
+    const matchingRows = (left, right) => {
+      const byValue = new Map(Array.from(right, b => [b.value, b]));
+      return Array.from(left, b => pair(b, byValue.get(b.value), b.textContent));
+    };
+    xList.replaceChildren(...matchingRows(xList.querySelectorAll("button"), yList.querySelectorAll("button")));
+    const halvesSetting = halves.x.closest(".romb-setting");
+    halvesSetting.replaceWith(halves.x, halves.y, ...matchingRows(halfButtons.x, halfButtons.y));
+    const widthSetting = width.closest(".romb-setting");
+    widthSetting.before(...yGroup.querySelectorAll(".romb-vertical-parts"));
+    const heightSetting = heightFactor.closest(".romb-setting");
+    heightSetting.classList.add("romb-axis-height");
+    widthSetting.after(heightSetting);
+    const wrap = edgeButtons.wrap;
+    heightSetting.after(pair(wrap, verticalWrapButton, wrap.querySelector(".gz-nm").textContent));
+    // Vertical-only controls (including the manual tips) keep their own rows.
+    for (const item of [...yGroup.children]) {
+      if (!item.matches(".romb-group-title,.romb-setting")) widthSetting.before(item);
+    }
+    yGroup.remove();
   }
 
   function mountCenterPickers() {
@@ -20638,7 +20704,7 @@
       book:bookEnabled && frameSequenceActive(),
       assemblies:!!selectedAssembly,
       fractal:fractalActive(),
-      horizontal:isHorizontal(),
+      horizontal:isHorizontal() || (pairedMotionControls && isVertical()),
       vertical:isVertical()
     };
   }
@@ -26459,6 +26525,7 @@
       }
     }
     mountSelectPickers(root);
+    if (draftTwo && mainTab && !hubFour && !hubScene) mergeMotionControls();
     const fontPicker = byId("romb-serp-font");
     if (draftTwo && mainTab && fontPicker && !hubFour && !hubScene) {
       mountPickerPopup(fontPicker, fontPicker.querySelector("summary"),

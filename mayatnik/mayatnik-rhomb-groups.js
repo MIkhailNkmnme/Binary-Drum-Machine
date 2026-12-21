@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.878. */
+  /* Group layout v0.881. */
 
   const layoutVersion = 3;
   // Черновик 2. Столбец, строка заголовка, раскрытие. Отрицательные
@@ -278,6 +278,11 @@
   }
 
   function mountPackedTabs(grid, byGroup, reorderTabs, draft, autoEdges) {
+    const homes = new Map(draftHome);
+    if (grid.querySelector(":scope > .romb-axis-group")) {
+      homes.set("horizontal", draftHome.get("vertical"));
+      homes.set("thinning", [-5, 0, false]);
+    }
     let layoutFrame = 0;
     // Temporary header positions, never written back to the user's layout.
     const hoverAnchors = new WeakMap();
@@ -356,7 +361,7 @@
         const height = Math.ceil(group.getBoundingClientRect().height) - extra;
         if (!height) continue;
         const manual = !!desktop && group.classList.contains("romb-draft-positioned");
-        const home = useHome && !manual && draftHome.get(group.dataset.rombGroup);
+        const home = useHome && !manual && homes.get(group.dataset.rombGroup);
         const hover = floating && !desktop.hasAttribute("data-dragging") && group.matches(":hover")
           ? hoverAnchors.get(group) : null;
         visible.push({group, height, manual, home, hover});
