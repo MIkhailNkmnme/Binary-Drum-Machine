@@ -8,45 +8,52 @@
     root.setAttribute('role','region');
     root.tabIndex=-1;
     root.innerHTML=`
-      <header><strong>Разряды</strong><output>Ожидание кадра</output>
-        <button type="button" data-all>Все части</button>
+      <header><output>Ожидание кадра</output>
+        <span class="parity-filter"><output data-selected hidden></output>
+          <button type="button" data-all title="Снять фильтр разряда на исходном поле">Все части</button></span>
         <button type="button" data-up title="Перейти в исходное окно, оставив ленту открытой">К полю</button>
         <button type="button" data-close title="Закрыть ленту, сохранив выбранную часть на поле">Закрыть</button></header>
       <div class="parity-rows"></div>`;
     const css=el('style',{textContent:`
-      #romb-parity-return[hidden]{display:none!important}
-      #romb-parity-strip{height:100%;margin:0;box-sizing:border-box;
-        --thumb-height:clamp(80px,20dvh,180px);background:#0b1721;color:#d4e5ea;
-        font:13px/1.25 "Zerk Teletype",monospace;display:flex;flex-direction:column;overflow:hidden;outline:none}
+      #romb-parity-strip{height:100%;margin:0;box-sizing:border-box;--row:15px;
+        --thumb-height:clamp(72px,12dvh,152px);background:#0b1721;color:#d4e5ea;
+        font:11px/15px "Zerk Teletype",monospace;display:flex;flex-direction:column;overflow:hidden;outline:none}
+      #romb-parity-strip [hidden]{display:none!important}
       #romb-parity-strip header{flex:none;margin:0;background:#102431;display:flex;align-items:center;
-        justify-content:center;gap:4px;flex-wrap:wrap;padding:4px;border-bottom:1px solid #386374}
-      #romb-parity-strip header output{color:#a4d1df;margin-right:5px}
-      #romb-parity-strip .parity-rows{flex:1;min-height:0;display:grid;gap:5px;padding:5px;overflow-y:auto;overflow-anchor:none;
-        grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-content:start;
+        justify-content:center;gap:2px 5px;flex-wrap:wrap;padding:2px;border-bottom:1px solid #386374}
+      #romb-parity-strip .parity-filter{display:flex;align-items:center;gap:4px}
+      #romb-parity-strip header output{color:var(--edge,#a4d1df)}
+      #romb-parity-strip .parity-rows{flex:1;min-height:0;display:grid;gap:3px;padding:2px;overflow-y:auto;overflow-anchor:none;
+        font:11px/15px monospace;
+        --label-pair:calc(2 * var(--count-width,7) * 1ch + 23px);
+        --image-pair:calc(2 * var(--thumb-height) * var(--field-aspect,1) + 5px);
+        --card-width:max(var(--label-pair),min(300px,var(--image-pair)));
+        grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--card-width)),1fr));align-content:start;
         scrollbar-width:thin;scrollbar-color:#54788c #0c1721;overscroll-behavior:contain}
-      #romb-parity-strip article{min-width:0;margin:0;padding:0 3px 3px;background:#112633}
-      #romb-parity-strip h3{text-align:center;font:inherit;margin:0;padding:3px;color:#edfaff}
-      #romb-parity-strip .parity-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+      #romb-parity-strip article{container-type:inline-size;min-width:0;margin:0;padding:0 1px 1px;background:#112633}
+      #romb-parity-strip h3{text-align:center;font:400 11px/15px "Zerk Teletype",monospace;margin:0;color:#edfaff}
+      #romb-parity-strip .parity-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px}
       #romb-parity-strip .parity-side{min-width:0;text-align:center}
       #romb-parity-strip [data-bit="0"],#romb-parity-strip .parity-zero{--edge:#76cfef}
       #romb-parity-strip [data-bit="1"]{--edge:#ffcf7d}
-      #romb-parity-strip button,#romb-parity-return,#romb-colour-presets button{cursor:pointer;position:relative;
+      #romb-parity-strip button,#romb-colour-presets button{cursor:pointer;position:relative;
         color:var(--edge,#9ce8ed);border:0;background:linear-gradient(#354c62,#121e2b 50%,#354c62);
         font:12px/1.25 "Zerk Teletype",monospace;min-height:28px;padding:4px 14px;
         clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%)}
-      #romb-parity-strip button:is(:hover,:focus-visible),#romb-colour-presets button:is(:hover,:focus-visible),
-      #romb-parity-return:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1px currentColor}
+      #romb-parity-strip button:is(:hover,:focus-visible),#romb-colour-presets button:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1px currentColor}
       #romb-parity-strip button[aria-pressed=true]{box-shadow:inset 0 0 0 2px currentColor}
-      #romb-parity-strip button{min-height:21px;padding:2px 10px}
-      #romb-parity-strip .parity-side button{width:100%;margin-bottom:2px;padding-inline:6px;overflow-wrap:anywhere}
+      #romb-parity-strip button{min-height:var(--row);padding:0 7px;min-width:0;
+        font:400 11px/15px "Zerk Teletype",monospace;background:#1d3646;
+        clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%)}
+      #romb-parity-strip .parity-side button{display:block;width:100%;margin-bottom:1px;padding-inline:5px;font:inherit}
+      @container (max-width:285px){#romb-parity-strip .parity-name{display:none}}
+      @container (max-width:171px){#romb-parity-strip .parity-prefix{display:none}}
       #romb-parity-strip .parity-side:has(button[aria-pressed=true]){box-shadow:inset 0 0 0 1px var(--edge)}
       #romb-parity-strip .parity-side canvas{display:block;width:min(100%,calc(var(--thumb-height) * var(--ratio)));
         height:auto;margin:0 auto;image-rendering:pixelated;cursor:pointer;
         background:#344b59;outline:1px solid #213745;outline-offset:-1px}
       #romb-parity-strip .parity-side button[aria-pressed=true]+canvas{outline:2px solid var(--edge);outline-offset:-2px}
       #romb-parity-strip .parity-side canvas+canvas{margin-top:4px}
-      #romb-parity-return{position:fixed;z-index:63;left:50%;transform:translateX(-50%);bottom:calc(50px + env(safe-area-inset-bottom,0px));max-width:95vw}
-      .romb-zen #romb-parity-return{visibility:visible}
       #romb-colour-presets{box-sizing:border-box;width:min(408px,96vw);max-height:80dvh;overflow:auto;border:1px solid #548096;
         padding:12px;background:#0c1721;color:#d4e5ea;font:13px/1.5 "Zerk Teletype",monospace}
       #romb-colour-presets::backdrop{background:#07141ba8}
@@ -54,21 +61,16 @@
       #romb-colour-presets strong,#romb-colour-presets .level-saved button:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
       #romb-colour-presets .level-saved button:last-child{color:#ffac92}
       #romb-colour-presets .level-saved:empty::before{content:'Сохраните первую палитру в этом браузере.'}
-      @media (pointer:coarse){#romb-parity-strip button,#romb-colour-presets button{min-height:34px}}
+      @media (pointer:coarse){#romb-parity-strip{--row:27px}#romb-colour-presets button{min-height:34px}}
     `});
     document.head.append(css);
-    const back=el('button',{id:'romb-parity-return',type:'button',hidden:true});
     const rows=root.querySelector('.parity-rows'), caption=root.querySelector('output');
+    const selected=root.querySelector('[data-selected]');
+    root.querySelector('header').append(settings.querySelector('.parity-zero'));
     rows.before(settings);
     const all=root.querySelector('[data-all]');
     let popup=null, observer=null;
     const isOpen=()=>!!popup && !popup.closed;
-    function place(){
-      if (document.fullscreenElement===board) board.append(back);
-      else board.after(back);
-    }
-    place();
-    document.addEventListener('fullscreenchange',place);
     function release(child){
       if (popup!==child) return;
       clear();
@@ -103,36 +105,47 @@
       style.textContent=css.textContent+`
         @font-face{font-family:"Zerk Teletype";src:url("../_fonts/ZerkTeletype.ttf") format("truetype");font-display:swap}
         html,body{height:100%;margin:0;overflow:hidden;background:#0b1721;color-scheme:dark}
-        #romb-parity-strip{--thumb-height:clamp(74px,calc(25dvh - 108px),168px)}
-        .parity-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+        .parity-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;
           flex:none;max-height:48dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
-          padding:4px 5px;border-bottom:1px solid #386374;font-size:12px;text-align:center}
-        .parity-settings [hidden]{display:none!important}
-        .level-branch{padding:3px;background:#102533;color:var(--edge);border-top:1px solid var(--edge)}
-        .level-branch-title{display:block;margin:1px 0 4px;font-weight:400}
-        .level-branch section,.level-parity{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
-        .level-parity,.level-depth-list,.parity-zero{grid-column:1/-1}
-        .level-parity output{align-self:center}
-        #romb-parity-strip .parity-settings button{min-width:0;padding:2px 6px;font-size:11px}
-        #romb-parity-strip .parity-settings button[aria-pressed=true]{background:var(--edge);color:#071620;box-shadow:none}
+          padding:1px 2px 2px;border-bottom:1px solid #386374;text-align:center}
+        .level-branch{display:grid;grid-template-columns:minmax(147px,1fr) minmax(0,1fr) minmax(114px,1fr);align-content:start;
+          gap:1px;padding:1px;background:#102533;color:var(--edge);border-top:1px solid var(--edge)}
+        .level-branch-title{align-self:center;font-weight:400}
+        .level-branch section,.level-parity{display:contents}
+        .level-parity output{grid-column:1;grid-row:3;align-self:center}
+        .level-depth-list{grid-column:2/-1}
+        #romb-parity-strip :is(.parity-settings,.parity-zero) button[aria-pressed=true]{background:var(--edge);color:#071620;box-shadow:none}
         #romb-parity-strip .parity-settings button:disabled{opacity:.4;cursor:default}
         .parity-settings select,.parity-settings input[type=number]{min-width:0;color:var(--edge);
+          box-sizing:border-box;height:var(--row);padding:0;margin:0;
           background:#0b1721;border:1px solid #426478;text-align:center;font:inherit}
         .parity-settings select{cursor:pointer;width:100%}
-        .level-steps,.level-follow,.level-depth-list{display:grid;align-items:center;gap:2px}
-        .level-steps{grid-template-columns:30px minmax(0,1fr) 30px}
+        .level-steps,.level-follow,.level-depth-list{display:grid;align-items:center;gap:1px}
+        .level-steps{grid-template-columns:21px minmax(0,1fr) 21px}
         .level-follow{grid-template-columns:minmax(0,1fr) auto}
-        .level-follow label,.parity-zero,.parity-zero label{display:flex;align-items:center;gap:4px}
-        .level-follow input{width:39px;height:20px;box-sizing:border-box}
-        .level-depth-list{grid-template-columns:repeat(auto-fit,minmax(30px,1fr))}
-        .parity-zero{justify-content:center;flex-wrap:wrap;color:var(--edge)}
-        .level-zero-color{width:43px;height:21px;cursor:pointer;padding:0;border:0;background:transparent}
-        .level-brightness input{width:96px;accent-color:var(--edge);margin:0}
+        .level-follow label,.parity-zero,.parity-zero label{display:flex;align-items:center;gap:2px}
+        .level-follow input{width:30px;appearance:textfield}
+        .level-follow input::-webkit-inner-spin-button{appearance:none}
+        .level-depth-list{grid-template-columns:repeat(auto-fit,minmax(24px,1fr))}
+        #romb-parity-strip .level-depth-list button{padding:0 3px}
+        .parity-zero{justify-content:center;flex-wrap:wrap;color:var(--edge);gap:3px}
+        .level-zero-color{width:32px;height:var(--row);cursor:pointer;padding:0;border:0;background:transparent}
+        .level-zero-color::-webkit-color-swatch-wrapper{padding:1px}
+        .level-brightness input{width:72px;height:var(--row);accent-color:var(--edge);margin:0}
         .level-brightness span{min-width:4ch}
-        @media(max-width:640px){
-          .level-branch section,.level-parity{grid-template-columns:minmax(0,1fr)}
-          .level-depth-list{grid-template-columns:repeat(4,minmax(0,1fr))}
-          #romb-parity-strip{--thumb-height:clamp(80px,16dvh,144px)}
+        @media(max-width:735px){
+          .level-branch{grid-template-columns:minmax(147px,1fr) minmax(0,1fr)}
+          .level-parity output{grid-row:1;grid-column:2}
+          .level-depth-list{grid-column:1/-1}
+        }
+        @media(max-width:555px){
+          .level-branch{grid-template-columns:minmax(0,1fr)}
+          .level-parity output{grid-column:auto;grid-row:auto}
+          .level-depth-list{grid-template-columns:repeat(auto-fit,minmax(26px,1fr))}
+        }
+        @media(pointer:coarse){
+          .level-steps{grid-template-columns:27px minmax(0,1fr) 27px}
+          .level-depth-list{grid-template-columns:repeat(auto-fit,minmax(29px,1fr))}
         }
       `;
       doc.head.append(style);
@@ -157,7 +170,6 @@
       select(part);
       showField();
     }
-    back.onclick=()=>select(null);
     all.onclick=()=>choose(null);
     root.querySelector('[data-up]').onclick=()=>{showField();window.focus();};
     root.querySelector('[data-close]').onclick=close;
@@ -211,17 +223,24 @@
       });
     }
     function add(depth) {
-      const node=el('article'), title=el('h3',{textContent:'Разряд '+depth+' · Шаг '+2**depth});
+      const node=el('article'), title=el('h3');
+      const step=depth+' · Шаг '+2**depth;
+      title.title='Разряд '+step;
+      title.append(el('span',{className:'parity-prefix',textContent:'Разряд '}),step);
       const pair=el('div',{className:'parity-pair'});
       const sides=[0,1].map(side=>{
         const box=el('div',{className:'parity-side'});
         box.dataset.bit=side;
         const button=el('button',{type:'button'});
+        const name=side?'Нечётные':'Чётные';
+        const count=document.createTextNode('');
+        button.append(el('span',{className:'parity-name',textContent:name+' · '}),count);
+        button.title='Только '+name.toLowerCase()+' · разряд '+depth;
         button.onclick=()=>choose({depth,side});
         box.append(button);
         // Display 1 on the left like the controls. Keep array indices equal to the bit.
         pair.prepend(box);
-        return {box,button,canvases:[]};
+        return {box,button,count,canvases:[]};
       });
       node.append(title,pair);
       const card=node.card={depth,node,sides,generation:-1};
@@ -274,21 +293,33 @@
       snapshot=null;
       bounds=[];
       caption.textContent='Ожидание кадра';
-      const o=options();
-      back.hidden=o.mode!=='levels' || !o.parityOnly;
     }
+    const fmt=new Intl.NumberFormat('ru-RU');
     function sync(current,maxDepth){
       const o=options(), only=o.parityOnly;
-      back.hidden=o.mode!=='levels' || !only;
-      if (!back.hidden) back.textContent='Разряд '+only.depth+' · '+(only.side?'нечётные':'чётные')+'  ×  Все части';
+      if (isOpen()) {
+        selected.hidden=!only;
+        if (only) {
+          selected.dataset.bit=only.side;
+          const label='Разряд '+only.depth+' · '+(only.side?'нечётные':'чётные');
+          if (selected.textContent!==label) selected.textContent=label;
+        }
+        all.setAttribute('aria-pressed',String(!only));
+      }
       if (o.mode!=='levels' || !isOpen() || !current?.sources.length) {
         if (snapshot) clear();
         return;
       }
-      if (current!==snapshot) bounds=current.sources.map(extent);
+      if (current!==snapshot) {
+        bounds=current.sources.map(extent);
+        // Fit two previews at their natural aspect, reserving room for full counts.
+        let total=0;
+        for (const pair of current.bins.values()) total+=pair[0]+pair[1];
+        rows.style.setProperty('--count-width',Math.max(7,fmt.format(total).length));
+        rows.style.setProperty('--field-aspect',Math.max(...bounds.map(b=>b.width/b.height)));
+      }
       snapshot=current;
       generation++;
-      all.setAttribute('aria-pressed',String(!only));
       caption.textContent=current.kind+' '+current.number+' · 1–'+maxDepth;
       while (cards.length>maxDepth) {
         const card=cards.pop();
@@ -297,14 +328,12 @@
         card.node.remove();
       }
       while (cards.length<maxDepth) add(cards.length+1);
-      const fmt=new Intl.NumberFormat('ru-RU');
       for (const {depth,sides} of cards) {
         const counts=[0,0];
         for (const [n,pair] of current.bins) counts[bitAt(n,depth)]+=pair[0]+pair[1];
-        sides.forEach(({box,button,canvases},side)=>{
-          const name=side?'Нечётные':'Чётные';
-          button.textContent=name+' · '+fmt.format(counts[side]);
-          button.title='Только '+name.toLowerCase()+' · разряд '+depth;
+        sides.forEach(({box,button,count,canvases},side)=>{
+          count.data=fmt.format(counts[side]);
+          button.setAttribute('aria-label',button.title+' · '+count.data);
           button.setAttribute('aria-pressed',String(only?.depth===depth && only.side===side));
           while (canvases.length>current.sources.length) canvases.pop().remove();
           current.sources.forEach(({W,H},block)=>{
