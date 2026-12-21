@@ -290,30 +290,39 @@
   :scope .romb-foldable .zgh-head[aria-expanded=false]:not([data-grid-edge]) > .zgh-title {
     color:var(--text,#dbe8ee);
   }
-  /* A 2 x 2 tile with hard quadrant boundaries. Only the background
-     alternates. The icon, lettering, hit area and rim are separate. */
-  #rhomb-pendulum .romb-top-tab { --check-ink:var(--tab-fill); }
-  #rhomb-pendulum .romb-top-tab[data-romb-press] { --check-ink:#28788daa; }
-  #rhomb-pendulum #romb-top-play { --check-ink:#183341; }
+  /* Only the ones of the Serp lattice have ink. The origin of the
+     unscaled background is the tip, independently of the button's depth. */
+  #rhomb-pendulum { --serp-span:255; }
+  #rhomb-pendulum :is(.romb-top-tab,.romb-compact-transport #romb-reset) { --serp-span:31; }
+  :is(#rhomb-pendulum,#rhomb-pendulum .romb-top-tab,#rhomb-pendulum .romb-compact-transport #romb-reset) {
+    --serp-radius:calc(var(--serp-span) * var(--serp-dot,1px));
+    --serp-diameter:calc(2 * var(--serp-radius) + var(--serp-dot,1px));
+    --serp-near:calc(-1 * var(--serp-radius));
+    --serp-far:calc(100% + var(--serp-radius));
+    --serp-down:center var(--serp-far);
+    --serp-up:center var(--serp-near);
+    --serp-left:var(--serp-near) center;
+    --serp-right:var(--serp-far) center;
+  }
   #rhomb-pendulum #romb-top-play .top-frame { fill:none; }
-  #rhomb-pendulum .romb-compact-transport #romb-reset { --check-ink:rgb(170 65 65 / 46%); }
+  #rhomb-pendulum .romb-top-tab[data-tab-edge="bottom"],
+  #rhomb-pendulum #romb-controls .zgh-head[data-grid-edge="bottom"],
   #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor
-    :is(.romb-diamond-count,.romb-wave-row-steps) > button { --check-ink:var(--romb-wing-ink); }
-  #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor #romb-speed-value::before {
-    --check-ink:color-mix(in srgb,currentColor 28%,transparent);
+    :is(.romb-diamond-count,.romb-wave-row-steps) > button { --serp-tip:var(--serp-up); }
+  #rhomb-pendulum .romb-compact-transport #romb-reset {
+    --serp-tip:var(--serp-up); --serp-pixels:var(--serp-reset);
   }
-  #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor .romb-brand-frame-value::before {
-    --check-ink:var(--frame-number-bg);
-  }
+  #rhomb-pendulum .romb-top-tab[data-tab-edge="left"],
+  #rhomb-pendulum .romb-side-menu:not([data-edge-menu]) > summary { --serp-tip:var(--serp-right); }
+  #rhomb-pendulum .romb-top-tab[data-tab-edge="right"],
+  #rhomb-pendulum #romb-side-search:not([data-edge-menu]) > summary { --serp-tip:var(--serp-left); }
   #rhomb-pendulum .romb-side-menu:not([data-edge-menu]) > summary {
     &::before {
       clip-path:polygon(evenodd,1px 1px,100% 50%,1px calc(100% - 1px),1px 1px,
         3px 3px,calc(100% - 2px) 50%,3px calc(100% - 3px),3px 3px);
     }
-    &::after { --check-ink:#101a24; }
   }
   #rhomb-pendulum #romb-side-search:not([data-edge-menu]) > summary::before { transform:scaleX(-1); }
-  #rhomb-pendulum .romb-side-menu:not([data-edge-menu]):is([open],:hover) > summary::after { --check-ink:#263746; }
   #rhomb-pendulum .romb-side-menu:not([data-edge-menu]) > summary::after,
   #rhomb-pendulum .romb-top-tab, #rhomb-pendulum #romb-top-play, #rhomb-pendulum .romb-compact-transport #romb-reset,
   #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor
@@ -322,7 +331,7 @@
     :is(.romb-brand-frame-value,#romb-speed-value)::before,
   #rhomb-pendulum #romb-controls .zgh-head[data-grid-edge]:not([data-romb-hit])::after {
     image-rendering:pixelated;
-    background:repeating-conic-gradient(var(--check-ink) 0 90deg,transparent 90deg 180deg) 0 0 / 2px 2px !important;
+    background:var(--serp-pixels,none) var(--serp-tip,var(--serp-down)) / var(--serp-diameter,auto) no-repeat !important;
   }
   /* On touch screens the caption can extend past the small triangle.
      Paint both the rim and tiles on the artwork, not on the hit target. */
@@ -331,18 +340,18 @@
       background:none !important;
       &::after {
         --rim-stop:var(--tab-ink,var(--tab-edge)) calc(50% + var(--tab-line)),transparent 0;
-        --tiles:repeating-conic-gradient(var(--check-ink) 0 90deg,transparent 90deg 180deg);
+        /* The bottom and right rims are flipped together with their ink. */
         z-index:-1; image-rendering:pixelated;
         clip-path:polygon(0 0,100% 0,50% 100%);
         background:linear-gradient(45deg,var(--rim-stop)) left / 50% 100% no-repeat,
           linear-gradient(315deg,var(--rim-stop)) right / 50% 100% no-repeat,
-          var(--tiles) 0 0 / 2px 2px;
+          var(--serp-pixels,none) var(--serp-down) / var(--serp-diameter,auto) no-repeat;
       }
       &:is([data-tab-edge="left"],[data-tab-edge="right"])::after {
         clip-path:polygon(0 0,100% 50%,0 100%);
         background:linear-gradient(225deg,var(--rim-stop)) top / 100% 50% no-repeat,
           linear-gradient(315deg,var(--rim-stop)) bottom / 100% 50% no-repeat,
-          var(--tiles) 0 0 / 2px 2px;
+          var(--serp-pixels,none) var(--serp-right) / var(--serp-diameter,auto) no-repeat;
       }
     }
   }
@@ -354,7 +363,6 @@
     --triangle:polygon(0 0,100% 0,50% 100%);
     --outline:polygon(evenodd,0 0,100% 0,50% 100%,0 0,
       2px 1px,calc(100% - 2px) 1px,50% calc(100% - 1px),2px 1px);
-    --face:color-mix(in srgb,var(--c,#7cbcff) 13%,#081521);
     clip-path:none; background:transparent; padding:0;
     &[data-edge-tall] { height:31px; --text-y:2px; }
     &[data-grid-edge="bottom"] {
@@ -376,9 +384,9 @@
     }
     &::after {
       inset:1px auto 1px calc(var(--tab-x) + 2px); width:59px; height:auto;
-      clip-path:var(--triangle); --check-ink:var(--face);
+      clip-path:var(--triangle);
     }
-    &:focus-visible { --face:color-mix(in srgb,var(--c,#7cbcff) 32%,#081521); }
+    &:focus-visible::after { filter:brightness(1.5); }
     & > .zgh-title {
       z-index:2; left:var(--text-x); right:auto; top:var(--text-y);
       width:var(--text-w); height:15px; line-height:15px; overflow:visible;

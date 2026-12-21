@@ -17157,6 +17157,7 @@
     const depth=32, base=2*depth-1;
     root.style.setProperty("--edge-base",base/ratio+"px");
     root.style.setProperty("--edge-depth",depth/ratio+"px");
+    root.style.setProperty("--serp-dot",1/ratio+"px");
     const phase=topTabs.find(t=>t.name==="phase");
     // Reserve the full title and version, including the shortcut to the Hub.
     const caption = root.querySelector(".romb-draft-name .romb-draft-caption");
@@ -17885,6 +17886,52 @@
     syncScaleModeCluster();
   }
 
+  // Same reflected Pascal lattice as the page guide. The caller has
+  // already skipped the empty diagonal parity.
+  function serpOne(x, y) {
+    const row = Math.max(x, y), k = Math.abs(y - x) / 2;
+    return (k & row) === k;
+  }
+
+  // One native-size tile covers each edge button, including the wide
+  // triangular headers. CSS anchors the centre pixel to the actual tip.
+  function triangleInk(radius) {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 2 * radius + 1;
+    const ctx = tile.getContext("2d");
+    if (!ctx) return () => "none";
+    const dots = ctx.createImageData(tile.width, tile.height);
+    for (let y = -radius; y <= radius; y++) {
+      for (let x = -radius; x <= radius; x++) {
+        if (((x + y) & 1) || !serpOne(Math.abs(x), Math.abs(y))) continue;
+        dots.data[4 * ((y + radius) * tile.width + x + radius) + 3] = 108;
+      }
+    }
+    ctx.globalCompositeOperation = "source-in";
+    const inks = new Map();
+    return function ink(color) {
+      if (!inks.has(color)) {
+        ctx.putImageData(dots, 0, 0);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, tile.width, tile.height);
+        inks.set(color, 'url("' + tile.toDataURL() + '")');
+      }
+      return inks.get(color);
+    };
+  }
+
+  function mountTriangleInk() {
+    // Movable tabs and reset span at most 63 physical pixels. Only one
+    // shared image is needed for the wider fixed-size group headers.
+    const ink = triangleInk(31);
+    const colors = topTabs.map(({button}) => [button, getComputedStyle(button).getPropertyValue("--tab-edge").trim()]);
+    root.style.setProperty("--serp-pixels", triangleInk(255)("#e1f2ec"));
+    root.style.setProperty("--serp-reset", ink("#ff7378"));
+    for (const [button, color] of colors) {
+      button.style.setProperty("--serp-pixels", ink(color || "#e1f2ec"));
+    }
+  }
+
   // A screen guide only. It has no field coordinates and never enters a saved frame.
   function mountScreenSerpinski() {
     const group = byId("romb-serp-group");
@@ -18004,8 +18051,7 @@
             const y = Math.abs(dy * a - dx * b);
             if ((x + y) & 1) continue;
             // Reflect the same Pascal cone across its diagonals.
-            const row = Math.max(x, y), k = Math.abs(y - x) / 2;
-            const one = (k & row) === k;
+            const one = serpOne(x, y);
             const offset = 4 * (j * width + col);
             data[offset] = one ? 225 : 33;
             data[offset+1] = one ? 242 : 98;
@@ -25959,7 +26005,10 @@
       }
     }
     moveZoomToView(byId("romb-field-view-group"));
-    if (draftTwo && mainTab && !scenePlayer && !inline) mountScreenSerpinski();
+    if (draftTwo && mainTab && !scenePlayer && !inline) {
+      mountScreenSerpinski();
+      if (!hubFour && !hubScene) requestAnimationFrame(mountTriangleInk);
+    }
     if (draftTwo && mainTab && !scenePlayer && window.RhombRelief) {
       const open3D=byId("romb-3d");
       open3D.hidden=false;
