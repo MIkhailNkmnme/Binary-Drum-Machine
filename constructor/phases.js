@@ -80,6 +80,30 @@ const Phases = (() => {
     }
     return out;
   }
+  // X=0…w−1, Y=0…h−1. При чётной ширине выбор стороны задан явно.
+  function axisColumn(src,axis) {
+    const x=axis.side==='right' ? Math.ceil((src.w-1)/2) : Math.floor((src.w-1)/2);
+    let bits='';
+    if (src.w) for (let y=axis.start;y<src.h;y+=axis.step)
+      bits+='.01'[src.bits[y*src.w+x]+1];
+    return {x,bits};
+  }
+  function pyramid(column) {
+    const h=column.length, mid=h-1, w=Math.max(0,2*h-1);
+    const out=field(w,h), v=out.bits;
+    for (let y=0;y<h;y++) {
+      const center=y*w+mid;
+      v[center]='.01'.indexOf(column[y])-1;
+      // Правило 90. Верхний сосед за пределами треугольника пуст.
+      for (let d=1;d<=y;d++) {
+        const prev=center-w+d;
+        const a=v[prev-1], b=d+1<y ? v[prev+1] : -1;
+        if (a<0 && b<0) continue;
+        v[center-d]=v[center+d]=(a===1)^(b===1);
+      }
+    }
+    return out;
+  }
   function snapshot(src) {
     return {w:src.w,h:src.h,data:Array.from(src.bits,v => '.01'[v+1]).join('')};
   }
@@ -290,6 +314,7 @@ const Phases = (() => {
       if (s) {
         if (!s.snap || l.extra) {
           src=s.snap ? unpack(s.snap) : sample(s.ids ? stack(s.ids) : pieces[s.source],s.path);
+          if (s.axis && !s.snap) src=pyramid(axisColumn(src,s.axis).bits);
           src=extend(src,l,t,n);
         }
         const k = Math.floor(Math.max(0,t-1)/l.hold)%w;
@@ -313,5 +338,5 @@ const Phases = (() => {
     merge(out,{...b,x:0,y:0},mode,'mix',paintMix);
     return out;
   }
-  return {hasSalut,width,routePlan,travel,rigid,motionPlan,clearContacts,limit,maxT,view,temporal,timeline,pathFor,name,grid,sample,snapshot,assemble,compare};
+  return {hasSalut,width,routePlan,travel,rigid,motionPlan,clearContacts,limit,maxT,view,temporal,timeline,pathFor,name,grid,sample,axisColumn,pyramid,snapshot,assemble,compare};
 })();

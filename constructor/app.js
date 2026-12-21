@@ -1,6 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const salutDemo = new URLSearchParams(location.search).get('salut')==='1';
+const params=new URLSearchParams(location.search);
+const salutDemo = params.get('salut')==='1';
+const axisDemo = !salutDemo && /^[01.]{1,256}$/.test(params.get('axis')||'');
 const key = 'zerkalius.bitfield.v1'+(salutDemo?'.salut':'');
 const palettes = [
   ['#080f16','#1a3542','#8fffea','#38a6ec'],
@@ -111,7 +113,7 @@ function startResearch() {
   scaleEnd=0;
   scanState='search';
   $('searchInfo').textContent='Расчёт с кадра '+firstFrame()+'…';
-  const task=research=new Worker('cycle.js?v=9');
+  const task=research=new Worker('cycle.js?v=10');
   task.onerror=()=>{if (research===task) failResearch('Ошибка расчёта цикла');};
   task.onmessage=({data})=>{
     if (task!==research) return;
@@ -162,6 +164,10 @@ function syncResearch() {
 }
 const layer = () => project.layers[project.active];
 const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
+function validAxis(a) {
+  return a && [1,2].includes(a.step) && (a.start===0 || (a.step===2 && a.start===1)) &&
+    ['left','right'].includes(a.side);
+}
 function readProject(text) {
   const p = JSON.parse(text);
   const check = ok => { if (!ok) throw new Error('Не удалось прочитать проект'); };
@@ -191,7 +197,9 @@ function readProject(text) {
   const v = p.view;
   check(int(p.paint,-1,p.layers.length-1) && int(v.source,-1,p.layers.length-1) && path(v.path));
   check(int(v.depth,1,3) && int(v.a,0,4**v.depth-1) && int(v.b,0,4**v.depth-1));
-  check(['field','single','grid','overlay','xor'].includes(v.mode));
+  check(['field','single','grid','overlay','xor','axis'].includes(v.mode));
+  if (v.axis!==undefined) check(validAxis(v.axis) && ['parent','a','manual'].includes(v.axis.input) &&
+    typeof v.axis.manual==='string' && /^[01.]{0,256}$/.test(v.axis.manual));
   check(colors(p.colors) && p.layers.filter(l=>!l.phase).length<=4);
   for (const [i,l] of p.layers.entries()) {
     check(l.salut===undefined || typeof l.salut==='boolean');
@@ -210,7 +218,8 @@ function readProject(text) {
     }
     if (!l.phase) continue;
     const s = l.phase;
-    check(path(s.path) && (s.path.length || s.snap || s.group) && int(s.t,0,Phases.maxT));
+    check(path(s.path) && (s.path.length || s.snap || s.group || s.axis) && int(s.t,0,Phases.maxT));
+    if (s.axis!==undefined) check(validAxis(s.axis) && !s.group && !s.drawn && !s.romb);
     if (s.romb) check(s.snap && int(s.romb.frame,0,Phases.maxT) && typeof s.romb.link==='string' &&
       (!s.romb.link || s.romb.link.startsWith('#romb=')));
     if (s.drawn) check(s.drawn===true && !s.path.length && s.snap);
@@ -234,11 +243,22 @@ function message(text, transient = true) {
   if (transient) notice = setTimeout(() => $('message').textContent = '', 3500);
 }
 try {
-  const saved = localStorage.getItem(key);
+  const saved = axisDemo ? null : localStorage.getItem(key);
   if (saved) project = readProject(saved);
   else if (salutDemo) {project.layers[0].salut=true;project.t=0;project.digits=true;}
 } catch { message('Не удалось восстановить проект из браузера'); }
+// Пример по ссылке не должен заменить автосохранение основного проекта.
+if (axisDemo) {
+  const manual=params.get('axis'), step=params.get('step')==='2'?2:1;
+  project.n=options.n.find(n=>n>=manual.length);
+  project.tab='phase';
+  project.digits=manual.length<=24 && (step===2 || innerWidth>=740);
+  project.view.mode='axis';
+  project.view.axis={input:'manual',manual,step,start:Number(step===2 && params.get('start')==='1'),side:'left'};
+  $('axisDemoNote').hidden=false;
+}
 function save() {
+  if (axisDemo) return;
   const value = JSON.stringify(project);
   if (value === lastSave) return;
   try { localStorage.setItem(key,value); lastSave = value; }
@@ -398,12 +418,36 @@ function gallery(src) {
     put(tile.firstChild,image(pic));
   }
 }
+function axisOptions() {
+  return project.view.axis ?? {step:1,start:0,side:'left',input:'parent',manual:''};
+}
+function axisLabel(a) {
+  return 'Ось XOR · '+(a.step===1?'весь':a.start===0?'I':'II');
+}
+function axisPreview(parent,a) {
+  const opt=axisOptions(), manual=opt.input==='manual', src=opt.input==='a'?a:parent;
+  const {x,bits}=manual ? {bits:Array.from(opt.manual).filter((_,i)=>i%opt.step===opt.start).join('')} :
+    Phases.axisColumn(src,opt);
+  $('axisSideRow').hidden=manual || !src.w || src.w%2!==0;
+  $('axisBits').value=bits;
+  const h=bits.length, w=2*h-1;
+  const info=manual?'Ввод':(opt.input==='a'?'А · ':'')+'X '+x+' из 0…'+(src.w-1);
+  const warning=!h ? (manual && !opt.manual?'Введите столбец сверху вниз':'Нет строк для этой фазы') :
+    h>256 ? 'Для слоя выберите более короткую фазу' : h>project.n ? 'Для слоя нужно N ≥ '+h :
+    project.layers.length>=Phases.limit ? 'Все слои заняты' : '';
+  $('axisInfo').textContent=(!h?'':info+' · '+h+' строк · '+w+' × '+h)+
+    (warning?(h?' · ':'')+warning:!/[01]/.test(bits)?' · пустой столбец':'');
+  $('axisSnap').disabled=!!warning || !/[01]/.test(bits);
+  $('axisLive').disabled=!!warning || manual ||
+    (project.view.source<0 && !project.layers.some(l=>l.visible));
+  return Phases.pyramid(bits);
+}
 function render(data) {
   $('contactInfo').textContent=layer().visible ? 'Пересечений · '+data.pieces[project.active].hits : 'Слой скрыт';
   const v = project.view, main = v.mode==='field' && v.source<0 && !v.path.length;
   const {src,parent,a,b} = inspection(data);
   const multi = v.mode==='grid';
-  const pic = v.mode==='field' || multi ? parent : v.mode==='single' ? a :
+  const pic = v.mode==='axis' ? axisPreview(parent,a) : v.mode==='field' || multi ? parent : v.mode==='single' ? a :
     Phases.compare(a,b,v.mode==='xor'?'xor':'over',project.paintMix);
   const valid = Boolean(pic.w && pic.h);
   if (v.mode==='overlay') pic.pair = [a,b];
@@ -417,7 +461,7 @@ function render(data) {
     put($('field'),v.mode==='overlay' ? overlay(a,b) : image(pic));
   }
   display = multi ? null : pic;
-  const title = main ? (firstFrame() ? '2N − 1' : '2N') : v.mode==='grid' ? (4**v.depth)+' фаз' :
+  const title = v.mode==='axis' ? axisLabel(axisOptions()) : main ? (firstFrame() ? '2N − 1' : '2N') : v.mode==='grid' ? (4**v.depth)+' фаз' :
     v.mode==='single' ? Phases.name(samplePath(v.a)) : v.mode==='overlay' ? 'А + Б' :
     v.mode==='xor' ? 'А XOR Б' : (v.source<0 ? 'Поле' : 'Слой '+(1+v.source));
   $('size').textContent = title+' · '+pic.w+' × '+pic.h;
@@ -566,7 +610,7 @@ function refresh() {
   }
   const missing = new Set([t]);
   if (cache.has(t)) show(scene());
-  else { $('frameLayer').disabled=true; display = null; $('gallery').hidden = $('digits').hidden = $('handle').hidden = true; $('link').disabled = $('freeze').disabled = $('png').disabled = true; $('field').hidden = true; $('numbers').textContent = 'Расчёт…'; }
+  else { $('axisSnap').disabled=$('axisLive').disabled=true; $('frameLayer').disabled=true; display = null; $('gallery').hidden = $('digits').hidden = $('handle').hidden = true; $('link').disabled = $('freeze').disabled = $('png').disabled = true; $('field').hidden = true; $('numbers').textContent = 'Расчёт…'; }
   for (const slot of slots) {
     slot.b.setAttribute('aria-current',String(slot.t === t));
     const bits = cache.get(slot.t);
@@ -673,6 +717,7 @@ function edit(fn,rebuild = true) {
 function layerName(l) {
   const s=l.phase;
   if (!s) return 'R'+l.rule;
+  if (s.axis) return axisLabel(s.axis)+(s.snap?' · кадр '+s.t:' · живая');
   if (s.group) return 'Группа '+s.ids.map(id=>id+1).join('+');
   if (s.romb) return 'Ромб 2 · кадр '+s.romb.frame;
   if (s.drawn) return 'Деталь '+s.snap.w+' × '+s.snap.h;
@@ -865,7 +910,7 @@ $('frame').onchange = e => {
   else e.target.value=project.t;
 };
 document.addEventListener('keydown',e => {
-  if (document.querySelector('dialog[open]')) return;
+  if (document.querySelector('dialog[open]') || e.target.matches('#axisManual,#axisBits')) return;
   if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey) return;
   const direction = e.key==='ArrowRight' || e.key==='ArrowUp' ? 1 :
     e.key==='ArrowLeft' || e.key==='ArrowDown' ? -1 : 0;
@@ -952,6 +997,16 @@ function syncPhase() {
   const v = project.view, l = layer(), s = l.phase;
   $('pickSource').replaceChildren(...layerOptions());
   $('pickSource').value = v.source;
+  const axis=axisOptions();
+  $('axisPanel').hidden=$('axisExit').hidden=v.mode!=='axis';
+  $('axisLive').disabled=$('axisSnap').disabled=true;
+  $('axisSide').value=axis.side;
+  $('axisInput').value=axis.input;
+  $('axisManualRow').hidden=axis.input!=='manual';
+  if ($('axisManual').value!==axis.manual) $('axisManual').value=axis.manual;
+  $('axisStarts').hidden=axis.step!==2;
+  for (const b of document.querySelectorAll('[data-axis-step]')) selected(b,+b.dataset.axisStep===axis.step);
+  for (const b of document.querySelectorAll('[data-axis-start]')) selected(b,+b.dataset.axisStart===axis.start);
   for (const [id,key] of [['pickA','a'],['pickB','b']]) {
     $(id).replaceChildren(...Array.from({length:4**v.depth},(_,i)=>new Option((i+1)+' · '+Phases.name(Phases.pathFor(i,v.depth)),i)));
     $(id).value = v[key];
@@ -969,7 +1024,7 @@ function syncPhase() {
   $('rule').disabled = $('growth').disabled = !!s && !l.extra;
   if (s) {
     $('extra').parentElement.hidden=!!s.group;
-    $('origin').textContent = s.group || s.drawn || s.romb ? layerName(l) : (s.snap ? 'Кадр '+s.t : s.ids ? 'Слои '+s.ids.map(k=>k+1).join('+') : 'Слой '+(s.source+1))+
+    $('origin').textContent = s.group || s.drawn || s.romb || s.axis ? layerName(l) : (s.snap ? 'Кадр '+s.t : s.ids ? 'Слои '+s.ids.map(k=>k+1).join('+') : 'Слой '+(s.source+1))+
       ' → '+Phases.name(s.path);
     selected($('mirror'),l.mirror);
     for (const id of ['x','y','extra']) Object.assign($(id),{min:id==='extra'?0:-1024,max:id==='extra'?project.n:1024,value:l[id]});
@@ -1048,7 +1103,47 @@ function paintColors() {
 }
 $('paintLayer').onchange = () => { project.paint = +$('paintLayer').value; sync(); };
 $('own').onchange = () => edit(()=>project.layers[project.paint].colors = $('own').checked ? [...project.colors] : null,false);
-$('pickSource').onchange = () => changeView({...Phases.view(),mode:'grid',source:+$('pickSource').value});
+function setAxis(changes) {
+  changeView({mode:'axis',axis:{...axisOptions(),...changes}});
+}
+$('axisInput').onchange=()=>setAxis({input:$('axisInput').value});
+$('axisSide').onchange=()=>setAxis({side:$('axisSide').value});
+$('axisManual').oninput=e=>{
+  const value=e.target.value.replace(/\s/g,'');
+  if (/[^01.]/.test(value)) {
+    e.target.value=axisOptions().manual;
+    return message('Введите 1, 0 или точку для пустой клетки');
+  }
+  setAxis({manual:value});
+};
+$('axisBits').onclick=e=>e.target.select();
+$('axisExit').onclick=()=>changeView({mode:'grid'});
+for (const b of document.querySelectorAll('[data-axis-step]'))
+  b.onclick=()=>setAxis({step:+b.dataset.axisStep,start:0});
+for (const b of document.querySelectorAll('[data-axis-start]'))
+  b.onclick=()=>setAxis({start:+b.dataset.axisStart});
+function addAxis(freeze) {
+  const v=project.view, data=scene();
+  if (!data || v.mode!=='axis') return;
+  const {parent,a}=inspection(data), result=axisPreview(parent,a);
+  if ($(freeze?'axisSnap':'axisLive').disabled) return;
+  const {input,step,start,side}=axisOptions();
+  const phase={axis:{step,start,side},path:input==='a'?samplePath(v.a):v.path.slice(),t:project.t};
+  if (freeze) phase.snap=Phases.snapshot(result);
+  else if (v.source<0) phase.ids=project.layers.flatMap((l,i)=>l.visible?[i]:[]);
+  else phase.source=v.source;
+  edit(()=>{
+    for (const l of project.layers) l.visible=false;
+    project.layers.push({...source(),phase,path:'still',blend:'over'});
+    project.active=project.paint=project.layers.length-1;
+    project.tab='build';
+    project.view=Phases.view();
+    resetCamera();
+  });
+}
+$('axisLive').onclick=()=>addAxis(false);
+$('axisSnap').onclick=()=>addAxis(true);
+$('pickSource').onchange = () => changeView({path:[],depth:1,a:0,b:1,mode:project.view.mode==='axis'?'axis':'grid',source:+$('pickSource').value});
 $('root').onclick = $('returnField').onclick = () => changeView(Phases.view());
 $('up').onclick = () => {
   const v = project.view;
@@ -1063,9 +1158,12 @@ $('pickB').onchange = () => changeView({b:+$('pickB').value});
 for (const b of document.querySelectorAll('[data-depth]')) b.onclick = () => {
   const depth = +b.dataset.depth, data = scene();
   const picks = data ? occupiedChoices(inspection(data).src,project.view.path,depth) : {a:0,b:1};
-  changeView({depth,...picks,mode:'grid'});
+  changeView({depth,...picks,mode:project.view.mode==='axis'?'axis':'grid'});
 };
-for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => changeView({mode:b.dataset.view});
+for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => {
+  if (b.dataset.view==='axis' && project.view.mode==='single') setAxis({input:'a'});
+  else changeView({mode:b.dataset.view});
+};
 $('link').onclick = () => newPiece(false);
 $('pair').onclick = () => newPiece(false,true);
 $('freeze').onclick = () => newPiece(true);

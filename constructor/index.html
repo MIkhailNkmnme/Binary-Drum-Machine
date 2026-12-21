@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=10">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1111"></script>
-<script defer src="phases.js?v=9"></script>
-<script defer src="app.js?v=9"></script>
+<script defer src="phases.js?v=10"></script>
+<script defer src="app.js?v=10"></script>
 <script defer src="parts.js?v=6"></script>
 <script defer src="bridge.js?v=7"></script>
 </head>
@@ -19,7 +19,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.009</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.010</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -82,8 +82,22 @@
       <div class="row"><label for="flip">По вертикали</label><select id="flip"></select></div>
     </div>
     <div id="phase" class="panel" hidden>
+      <p id="axisDemoNote" hidden>Пример по ссылке · без автосохранения. Сохраните проект в JSON, чтобы вернуться к нему.</p>
       <div class="row"><label for="pickSource">Источник</label><select id="pickSource"></select></div>
       <div class="row"><button id="root" title="Вернуться к основному полю">Всё поле</button><button id="up" title="Подняться на уровень выше">↑ Назад</button></div>
+      <div class="row"><button data-view="axis" title="Достроить обе стороны от центрального столбца по XOR">Ось XOR</button><button id="axisExit" title="Вернуться к сетке фаз" hidden>К фазам</button></div>
+      <section id="axisPanel" hidden>
+        <h2>От центрального столбца</h2>
+        <div class="row"><label for="axisInput">Взять из</label><select id="axisInput"><option value="parent">Источника</option><option value="a">Фазы А</option><option value="manual">Своих битов</option></select></div>
+        <div class="row" id="axisSideRow"><label for="axisSide">Два средних</label><select id="axisSide"><option value="left">Левый</option><option value="right">Правый</option></select></div>
+        <div class="row" id="axisManualRow" hidden><label for="axisManual">Сверху вниз</label><input id="axisManual" maxlength="256" placeholder="101110011000" spellcheck="false" autocomplete="off" title="1, 0 или точка для пустой клетки"></div>
+        <div class="row"><button data-axis-step="1" title="Все клетки центрального столбца">Весь</button><button data-axis-step="2" title="Каждая вторая клетка столбца">Через один</button></div>
+        <div id="axisStarts" class="row"><button data-axis-start="0" title="Фаза I · первая, третья, пятая клетки">I · с 1-й</button><button data-axis-start="1" title="Фаза II · вторая, четвёртая, шестая клетки">II · со 2-й</button></div>
+        <output id="axisInfo"></output>
+        <input id="axisBits" readonly aria-label="Выбранный столбец сверху вниз" title="Выбранные клетки сверху вниз. Точка означает пустоту">
+        <div class="row"><button id="axisLive" title="Добавить живой слой XOR и скрыть исходные слои">+ Живая</button><button id="axisSnap" title="Добавить снимок построения XOR и скрыть исходные слои">+ Снимок</button></div>
+        <p>Центр сохраняется. Слева и справа берём XOR двух клеток по диагонали сверху. Точка — пустота. Новый слой показывается отдельно.</p>
+      </section>
       <h2>Пространство</h2>
       <div class="row" id="depths"><button data-depth="1" title="Четыре фазы">2 × 2</button><button data-depth="2" title="Шестнадцать фаз">4 × 4</button><button data-depth="3" title="Шестьдесят четыре фазы">8 × 8</button></div>
       <div class="row"><button data-view="grid" title="Показать все фазы">Все фазы</button><button data-view="single" title="Показать только фазу A">Только А</button></div>

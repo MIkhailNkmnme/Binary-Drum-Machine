@@ -217,3 +217,9 @@ nav .gz-hx{font-size:12px;padding:0 5px}
 #rhombTake{margin-left:auto;--c:var(--mint);color:var(--mint)}
 #rhombDialog p{margin:6px 0 0;font-size:13px;color:#b5cbd4}
 #rhombError,#barrierHint{color:var(--gold)}
+
+#axisPanel{border-block:1px solid var(--line);margin:8px 0}
+#axisPanel h2{margin-top:8px}
+#axisInfo{display:block;color:var(--muted);font-size:12px;margin:7px 0 3px}
+#axisPanel #axisBits{width:100%;color:var(--mint);cursor:text;user-select:text;font:14px monospace;margin-bottom:5px}
+#axisManual{cursor:text;font:14px monospace}
