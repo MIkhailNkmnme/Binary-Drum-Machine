@@ -3686,7 +3686,7 @@
     for (const button of phaseRhombBlendButtons) button.setAttribute("aria-pressed",String(options.cornerPhases && options.cornerRhombs && options.cornerRhombBlend===button.dataset.rombPhaseBlend));
     for(const button of axisSearchFilters) button.setAttribute("aria-pressed",
       String(!!(axisSearch[button.dataset.axisSearchFilter] & Number(button.dataset.axisSearchBit))));
-    if(!options.searchAxes) axisSearchCount.textContent="Найдено: 0";
+    if (!options.searchAxes) setReadoutText(axisSearchCount, "Найдено: 0");
     adjacentFillButton.setAttribute("aria-pressed", String(options.adjacentFill));
     apexPaintButton?.setAttribute("aria-pressed", String(options.apexPaint && !options.apexPaintPrevious));
     previousApexPaintButton?.setAttribute("aria-pressed", String(options.apexPaint && options.apexPaintPrevious));
@@ -6376,7 +6376,7 @@
   function syncVideoFormatControls() {
     const format = videoFormats.find(item => item.id === view.gifCrop.format);
     const label = byId("romb-video-format-label");
-    if (label) label.textContent = format?.label ?? "Область";
+    if (label) setReadoutText(label, format?.label ?? "Область");
     for (const button of document.querySelectorAll("[data-video-format]")) {
       button.setAttribute("aria-pressed",String(button.dataset.videoFormat === (format?.id ?? "")));
       button.disabled = !!liveRecorder?.active;
@@ -12672,7 +12672,7 @@
         phaseSizeButton.setAttribute("aria-pressed", String(phaseFullSize));
         const factor = wave && halfPhases ? halfPhaseLayout === "free" ? 2 : Math.max(2, samplePhaseFactor) : Math.max(2, Math.round(1 / selectedScale));
         const block = phaseFullSize ? factor : 1;
-        phaseSizeButton.querySelector(".gz-nm").textContent = block + "×" + block;
+        setReadoutText(phaseSizeButton.querySelector(".gz-nm"), block + "×" + block);
         phaseSizeButton.title = phaseFullSize ? "Вернуть натуральный размер фаз: один физический пиксель на отсчёт"
           : "Увеличить пиксель каждой фазы до квадрата " + factor + "×" + factor;
         phaseSizeButton.setAttribute("aria-label", phaseSizeButton.title);
@@ -12911,9 +12911,9 @@
         paintWaveFieldEditor(items, camera, rect);
         view.raster = {x, y, scale};
         updateZoomReadout(scale);
-        framePrefix.textContent = "Аниматрица · проход " + formatter.format(fieldWave.pass) + " · ";
-        frameScale.textContent = scaleLabel(scale);
-        frameSuffix.textContent = fieldWave.blocks.length + " кадров";
+        setReadoutText(framePrefix, "Аниматрица · проход " + formatter.format(fieldWave.pass) + " · ");
+        setReadoutText(frameScale, scaleLabel(scale));
+        setReadoutText(frameSuffix, fieldWave.blocks.length + " кадров");
         if (showStatistics && items.length) {
           const sourceFrame = fieldWave.sourceControl === null ? items[0].block.run.frame : fieldWave.transportFrame;
           if (builder?.active && fieldReadoutVisible) builder.describe(sourceFrame);
@@ -15498,6 +15498,17 @@
     return sliderSeek?.paused?.target ?? seekTarget;
   }
 
+  // Replacing a label's child on every frame makes Chrome re-evaluate
+  // ancestor :has() rules across the controls. Keep the text node in place.
+  function setReadoutText(label, value) {
+    const node = label.firstChild;
+    if (node?.nodeType === Node.TEXT_NODE && !node.nextSibling && value) {
+      if (node.data !== value) node.data = value;
+    } else if (label.textContent !== value) {
+      label.textContent = value;
+    }
+  }
+
   function syncFrameSlider() {
     if (libraryRestoring) return;
     const wave = fieldWave?.values ? fieldWave : null;
@@ -15532,7 +15543,7 @@
     const inlineValue = byId("romb-frame-inline-value");
     if (inlineValue) {
       const stepLabel = bookEnabled ? subframe + "/" + lastSubframe() : String(phaseOrder[subframe] + 1);
-      inlineValue.textContent = formatter.format(actualFrame) + (!constructionFrames && frameSequenceActive() ? " · " + stepLabel : "");
+      setReadoutText(inlineValue, formatter.format(actualFrame) + (!constructionFrames && frameSequenceActive() ? " · " + stepLabel : ""));
       const first = Number(frameSlider.min) || 0;
       const position = value => 100 * clamp((value - first) / Math.max(1, end - first), 0, 1);
       const actual = position(actualFrame), target = position(targetFrame ?? actualFrame);
@@ -15554,7 +15565,7 @@
       const targetValue = byId("romb-frame-target-value");
       targetValue.hidden = targetFrame === null || targetFrame === actualFrame;
       if (!targetValue.hidden) {
-        targetValue.textContent = formatter.format(targetFrame);
+        setReadoutText(targetValue, formatter.format(targetFrame));
         const targetWidth = targetValue.textContent.length * 8 + 8;
         const targetLeft = targetX + labelGap + targetWidth <= width ? targetX + labelGap : Math.max(0, targetX - labelGap - targetWidth);
         targetValue.style.left = targetLeft + "px";
@@ -15672,9 +15683,9 @@
       (options.buildMode === "xor" && !four ? "" : " · " + options.buildMode.toUpperCase()) +
       (!fillOnly && (showBitContours || (showCellContours && cellContourBits)) && scale < contourMinScale ? " · граница от " + scaleLabel(contourMinScale) : "") +
       (marksNote ? " · " + marksNote : "");
-    if (framePrefix.textContent !== prefix) framePrefix.textContent = prefix;
-    if (frameScale.textContent !== zoom) frameScale.textContent = zoom;
-    if (frameSuffix.textContent !== suffix) frameSuffix.textContent = suffix;
+    setReadoutText(framePrefix, prefix);
+    setReadoutText(frameScale, zoom);
+    setReadoutText(frameSuffix, suffix);
     frameScale.classList.toggle("romb-plain-scale", zoomMode!=="compare" && allowsReduction());
     const period = cycle?.period;
     const end = syncFrameSlider();
@@ -15699,7 +15710,7 @@
       setStatisticsValues(details);
       positionStatisticsPanel();
     }
-    if (cycleNote.textContent !== cycleText) cycleNote.textContent = cycleText;
+    setReadoutText(cycleNote, cycleText);
     cycleNote.hidden = hubScene || hubFour ? !cycleText : !(fieldError && !showStatistics);
     syncEdgeButtons();
     syncMirrors();
@@ -21295,7 +21306,7 @@
       text.setAttribute("x", x);
       text.setAttribute("y", y);
       text.setAttribute("transform", `rotate(${textAngle} ${x} ${y})`);
-      if (text.textContent !== label) text.textContent = label;
+      setReadoutText(text, label);
       group.removeAttribute("hidden");
       const hitSegments = draftTwo ? [[start, end], ...extensions] : [[start, end]];
       dimensionLines.set(group, {
@@ -21563,7 +21574,7 @@
       const [x, y] = point(mid, at);
       text.setAttribute("x", x);
       text.setAttribute("y", y);
-      if (text.textContent !== label) text.textContent = label;
+      setReadoutText(text, label);
     }
     ruler(across, width, false, left, right, top, top - upperIconEnd, -1);
     ruler(full, height, true, top, bottom, right, viewport.right - right, 1);

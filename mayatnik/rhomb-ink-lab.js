@@ -1336,6 +1336,7 @@
         rampRow.prepend(endpoints[0]);
         rampRow.append(endpoints[1]);
         const solo=el('button',{className:'level-only',type:'button'});
+        const soloText=solo.appendChild(document.createTextNode(''));
         solo.dataset.userLabel='';
         solo.onclick=()=>togglePart(o.parityOnly?.side===bit ? null : {depth,side:bit});
         if (levelGroups) {
@@ -1446,6 +1447,8 @@
               if (e.pointerType==='mouse') timer=setTimeout(()=>list.hidePopover(),180);
             });
           }
+          // Only build the menu when it opens or while it is visible.
+          list.onbeforetoggle=e=>{ if (e.newState==='open') syncChoices(); };
           list.ontoggle=()=>{
             if (!list.matches(':popover-open')) return;
             placeChoices();
@@ -1463,6 +1466,10 @@
           new ResizeObserver(placeChoices).observe(trigger);
           window.addEventListener('resize',placeChoices);
         }
+        const depthText=document.createTextNode('');
+        const strideText=document.createTextNode('');
+        depthLabel.replaceChildren(depthText);
+        strideLabel.replaceChildren(strideText);
         return ()=>{
           const enabled=o[enabledKey];
           panel.hidden=levelsOnly || !hasDepth(o[paletteKey]);
@@ -1472,7 +1479,8 @@
           depth=Math.min(selectedDepth(bit),limit);
           const selected=o.parityOnly?.side===bit;
           const parity=window.HubButtonText?.plain ? (bit?'Нечётные':'Чётные') : (bit?'Нечёт.':'Чёт.');
-          solo.textContent=selected ? 'Все части' : parity+' · '+depth;
+          const soloLabel=selected ? 'Все части' : parity+' · '+depth;
+          if (soloText.data!==soloLabel) soloText.data=soloLabel;
           solo.title=selected ? 'Снять фильтр разряда '+o.parityOnly.depth :
             'Показать только '+(bit?'нечётные':'чётные')+' уровни в разряде '+depth;
           solo.setAttribute('aria-pressed',String(selected));
@@ -1486,12 +1494,12 @@
           depthLabel.title='Максимальный разряд для '+name+' сейчас — '+limit;
           plus.title=plus.disabled ? depthLabel.title : 'Увеличить разряд до '+(depth+1)+' из '+limit;
           const label=(hasList ? 'Разряд ' : 'Разряд\n')+depth+' из '+limit;
-          if (depthLabel.textContent!==label) {
-            depthLabel.textContent=label;
-            strideLabel.textContent=hasList && depth>13 ? '2^'+depth : 'Шаг '+(2**depth);
+          if (depthText.data!==label) {
+            depthText.data=label;
+            strideText.data=hasList && depth>13 ? '2^'+depth : 'Шаг '+(2**depth);
             if (hasList) {
               depthLabel.setAttribute('aria-label',label+' для '+name+'. Выбрать разряд');
-              syncChoices();
+              if (depthLabel.popoverTargetElement.matches(':popover-open')) syncChoices();
             }
           }
           strideLabel.hidden=!enabled && !hasList;

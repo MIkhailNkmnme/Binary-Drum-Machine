@@ -205,7 +205,7 @@
         --lamp-haze:33%;
       }
       &:is(:hover,:focus-visible):not(:disabled,[aria-disabled=true],[data-pointer-off],
-          [data-serp-dark] *,#rhomb-pendulum:has(#romb-loupe[aria-pressed=true]) *) {
+          [data-serp-dark] *,#rhomb-pendulum[data-loupe-active] *) {
         --lamp-hot:#a9d8dc;
         &, & > :is(.gz-nm,[data-serp-face]) {
           color:var(--serp-selected-ink,var(--serp-accent)) !important;
@@ -214,7 +214,7 @@
       &:not([data-serp-dark] *):is([aria-pressed=true],[aria-expanded=true],[aria-selected=true],[aria-checked=true],
           .gz-on,details[open] > summary,
           :is(:hover,:focus-visible):not(:disabled,[aria-disabled=true],[data-pointer-off],
-            #rhomb-pendulum:has(#romb-loupe[aria-pressed=true]) *)) {
+            #rhomb-pendulum[data-loupe-active] *)) {
         isolation:isolate;
         &::before {
           z-index:-1 !important;
@@ -229,7 +229,7 @@
            Clipping the entire button would also cut off the halo. */
         &:not(:disabled,[aria-disabled=true],[data-pointer-off],:focus-visible,
             .romb-parity > *,.romb-diagonal-control > *,.romb-sequence-read-modes > *,
-            #rhomb-pendulum:has(#romb-loupe[aria-pressed=true]) *) {
+            #rhomb-pendulum[data-loupe-active] *) {
           --lamp-rim:var(--serp-accent);
           --lamp-outline:conic-gradient(from 45deg at 0 50%,var(--lamp-rim) 90deg,transparent 0)
               left / 51% 100% no-repeat,
@@ -254,7 +254,7 @@
       }
     }
     /* Invert the 2 × 2 tile and both ink diagonals on the same frame. */
-    #rhomb-pendulum:not(:has(#romb-loupe[aria-pressed=true])) .romb-control-group
+    #rhomb-pendulum:not([data-loupe-active]) .romb-control-group
         :is(button,summary,a.gz-hx,.gz-half,.zgh-head):not(.gz-pair,.romb-top-tab,[data-grid-edge]):is(:hover,:focus-visible),
     #romb-serp-preview {
       --serp-checker-x:1px;
@@ -1051,7 +1051,7 @@
     }
   }
   @media (any-hover:hover) {
-    #rhomb-pendulum:not(:has(#romb-loupe[aria-pressed=true])) .romb-hub-below:hover > .romb-draft-hub {
+    #rhomb-pendulum:not([data-loupe-active]) .romb-hub-below:hover > .romb-draft-hub {
       opacity:1; pointer-events:auto;
     }
   }

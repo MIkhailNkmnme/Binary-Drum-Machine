@@ -537,8 +537,9 @@ window.RhombTransport = (() => {
       actualFrame.setAttribute("aria-label", "Рассчитанный кадр");
       actualFrame.setAttribute("aria-live", "off");
       actualFrame.hidden = true;
-      const targetText = targetFrame.appendChild(document.createElement("span"));
-      const actualText = actualFrame.appendChild(document.createElement("span"));
+      // Keep both counters mounted while the marker moves.
+      const targetText = targetFrame.appendChild(document.createElement("span")).appendChild(document.createTextNode(""));
+      const actualText = actualFrame.appendChild(document.createElement("span")).appendChild(document.createTextNode(""));
       if (draftTwo) {
         const grip = document.createElement("i");
         grip.id = "romb-brand-frame-grip";
@@ -552,6 +553,7 @@ window.RhombTransport = (() => {
         function engageFrame() {
           drag.active = true;
           frameControl.toggleAttribute("data-scrubbing",true);
+          brandAnchor.toggleAttribute("data-frame-drag",true);
           frameSlider.focus({preventScroll:true});
         }
         surface.addEventListener("pointerdown", event => {
@@ -601,6 +603,7 @@ window.RhombTransport = (() => {
           scrubPreview = null;
           drag = null;
           frameControl.removeAttribute("data-scrubbing");
+          brandAnchor.removeAttribute("data-frame-drag");
           if (skipClick) {
             if (changed && !frameSlider.disabled) {
               frameSlider.valueAsNumber = target;
@@ -656,8 +659,8 @@ window.RhombTransport = (() => {
       updateBrandFramePresentation = (x, actualX = x, {actual,target} = getFrames()) => {
         if (scrubPreview) ({x,target} = scrubPreview);
         const targetValue = formatter.format(target ?? actual), actualValue = formatter.format(actual);
-        if (targetText.textContent !== targetValue) targetText.textContent = targetValue;
-        if (actualText.textContent !== actualValue) actualText.textContent = actualValue;
+        if (targetText.data !== targetValue) targetText.data = targetValue;
+        if (actualText.data !== actualValue) actualText.data = actualValue;
         actualMarker.hidden = target === null || target === actual;
         actualFrame.hidden = actualMarker.hidden;
         if (!playBounds) return;

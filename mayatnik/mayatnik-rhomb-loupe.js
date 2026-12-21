@@ -6,6 +6,7 @@
 
   function mount({button, orientation}) {
     const page = document.documentElement;
+    const controls = document.getElementById("rhomb-pendulum");
     const scaleBar = document.getElementById("romb-loupe-scale");
     const [minus, plus] = scaleBar.querySelectorAll("button");
     const label = scaleBar.querySelector("output");
@@ -63,6 +64,7 @@
       document.body.removeAttribute("data-loupe-source");
       scaleBar.hidden = true;
       button.setAttribute("aria-pressed", "false");
+      controls.toggleAttribute("data-loupe-active", false);
       button.removeAttribute("aria-busy");
       notify(message);
     }
@@ -124,6 +126,7 @@
       const active = session = {};
       notify("");
       button.setAttribute("aria-pressed", "true");
+      controls.toggleAttribute("data-loupe-active", true);
       button.setAttribute("aria-busy", "true");
       try {
         const stream = await navigator.mediaDevices.getDisplayMedia({

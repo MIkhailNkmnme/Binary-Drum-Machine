@@ -939,7 +939,7 @@
       inset:-50% 0 0; width:auto; transform:none; z-index:1;
     }
     .romb-draft-two #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-frame-grip),
-    .romb-draft-two #romb-hub-brand-anchor:has(#romb-frame-control[data-scrubbing]) * {
+    .romb-draft-two #romb-hub-brand-anchor[data-frame-drag] * {
       cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='18'%3E%3Cpath d='M1 9 9 2v5h10V2l8 7-8 7v-5H9v5Z' fill='white' stroke='black' stroke-linejoin='round'/%3E%3C/svg%3E") 14 9,ew-resize !important;
     }
     .romb-compact-transport .romb-strobe-standard { --line:#536a70; --cyan:#a6bcac; }
