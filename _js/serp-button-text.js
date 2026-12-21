@@ -57,119 +57,96 @@
   preview.setAttribute("aria-hidden", "true");
   const loupe = document.getElementById("romb-loupe");
   let source = null;
+  let hiddenCaption = null;
 
   function closePreview() {
-    source = null;
+    hiddenCaption?.removeAttribute("data-serp-lifted");
+    hiddenCaption = source = null;
     preview.remove();
   }
 
+  // The canvas uses the actual 16 ppem face, with a one-pixel outside
+  // margin. Flood only blank pixels connected to the margin along an edge.
+  // Everything still blank inside the ink is a counter (two for an 8).
+  function counters(text, face, color) {
+    const mask = document.createElement("canvas");
+    const paint = mask.getContext("2d", {willReadFrequently:true});
+    if (!paint) return null;
+    paint.font = face;
+    const w = mask.width = Math.ceil(paint.measureText(text).width) + 2;
+    const h = mask.height = 18;
+    paint.font = face;
+    paint.fillText(text, 1, face === main ? 15 : 14);
+    const bitmap = paint.getImageData(0, 0, w, h);
+    const pixels = bitmap.data;
+    const queue = [];
+    function visit(i) {
+      if (pixels[i * 4 + 3]) return;
+      pixels[i * 4 + 3] = 255;
+      queue.push(i);
+    }
+    visit(0);
+    for (let next = 0; next < queue.length; next++) {
+      const i = queue[next];
+      if (i % w) visit(i - 1);
+      if (i % w !== w - 1) visit(i + 1);
+      if (i >= w) visit(i - w);
+      if (i < w * (h - 1)) visit(i + w);
+    }
+    let empty = true;
+    for (let i = 3; i < pixels.length; i += 4) {
+      pixels[i] = pixels[i] ? 0 : 255;
+      if (pixels[i]) empty = false;
+    }
+    if (empty) return null;
+    paint.putImageData(bitmap, 0, 0);
+    paint.globalCompositeOperation = "source-in";
+    paint.fillStyle = color;
+    paint.fillRect(0, 0, w, h);
+    return mask;
+  }
+
+  // Lift only the visible text. No duplicate frame, hit area or icons.
   function showPreview(control) {
     const edgeTab = control?.hasAttribute("data-grid-edge");
     if (!control?.isConnected || (!edgeTab && control.offsetHeight !== 15) || loupe?.matches('[aria-pressed="true"]') ||
         control.closest("[data-find-results]") && !control.closest("[data-romb-hit]") ||
         control.closest(".romb-frame-speed, .zgh-pin, [contenteditable]") ||
         control.querySelector("input:not([type=hidden]),select,textarea")) return closePreview();
-    const box = control.getBoundingClientRect();
     const caption = control.querySelector(".gz-nm, .zgh-title, [data-serp-face]") || control;
-    const marks = [...control.querySelectorAll(".gz-ic,.zgh-icon,.zgh-arrow,.zgh-pin,.romb-color-swatch,:scope > svg,#romb-turn-field > span:last-child")]
-      .filter(el => el.getBoundingClientRect().width && getComputedStyle(el).visibility === "visible");
-    const full = caption === control && marks.length
-      ? Array.from(control.childNodes).filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.data).join("")
-      : caption.textContent;
-    const label = full.toLowerCase().trim().replace(/\s+/g, " ");
-    if (!box.width || !(label || marks.length)) return closePreview();
+    const short = edgeTab ? caption.dataset.edgeLabel : caption.dataset.serpShort;
+    const label = short || Array.from(caption.childNodes).filter(n => n.nodeType === Node.TEXT_NODE)
+      .map(n => n.data).join("").trim().replace(/\s+/g, " ").toLowerCase();
+    const cap = caption.getBoundingClientRect();
+    if (!cap.width || !/[0-9A-Za-zА-Яа-яЁё]/.test(label)) return closePreview();
 
-    // Keep the same origin as the folded glyphs. Short captions paint a
-    // pseudo-element instead of the original text, so measure its prefix.
+    const box = control.getBoundingClientRect();
+    const style = getComputedStyle(caption);
     const range = document.createRange();
     range.selectNodeContents(caption);
-    const ink = range.getBoundingClientRect();
-    const short = edgeTab ? caption.dataset.edgeLabel : caption.dataset.serpShort;
-    const cap = caption.getBoundingClientRect();
-    if (edgeTab) ctx.font = micro;
-    const prefixWidth = short ? ctx.measureText(short).width : ink.width;
-    if (edgeTab) ctx.font = main;
-    let origin = short ? cap.left + (cap.width - prefixWidth) / 2 : ink.left;
-    // In the full view each pin occupies 15px at its end of the row.
-    if (edgeTab) origin = Math.max(box.left + 18, Math.min(origin, box.right - 18 - prefixWidth));
-    const extra = short ? Math.max(0, ctx.measureText(label).width - prefixWidth) : 0;
-    const limit = document.documentElement.clientWidth;
-    const top = box.top;
-    const tip = 7.5;
-    const items = marks.map(el => {
-      let rect = el.getBoundingClientRect();
-      if (edgeTab && el.matches(".zgh-pin")) {
-        const x = el.matches(".zgh-pin-left") ? box.left : box.right - rect.width;
-        rect = new DOMRect(x, box.bottom - 14, rect.width, rect.height);
-      }
-      return {el, rect, before:rect.left < origin};
-    });
-    const trailing = items.filter(i => !i.before);
-    const leading = items.filter(i => i.before);
-    const end = Math.min(box.right - tip, ...trailing.map(i => i.rect.left - 3));
-    const start = Math.max(box.left + tip, ...leading.map(i => i.rect.right + 3));
-    const growRight = extra ? Math.max(0, origin + prefixWidth + extra - end) : 0;
-    const growLeft = extra ? Math.max(0, start - origin + extra) : 0;
-    const reverse = box.right + growRight > limit;
-    const growth = Math.min(reverse ? box.left : limit - box.right, reverse ? growLeft : growRight);
-    const left = reverse ? box.left - growth : box.left;
-    const width = box.width + growth;
-    const textX = reverse ? Math.max(origin - extra, start - growth) : origin;
-    const space = end + (reverse ? 0 : growth) - textX;
-
+    const left = short ? cap.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)
+      : range.getBoundingClientRect().left;
+    const face = edgeTab ? mini : main;
+    ctx.font = face;
+    const width = ctx.measureText(label).width;
+    ctx.font = main;
+    if (left < box.left || left + width > box.right || (edgeTab && width > cap.width)) return closePreview();
+    const top = Math.max(0, (edgeTab ? cap.bottom : box.bottom) - 19);
+    if (hiddenCaption && hiddenCaption !== caption) closePreview();
     source = control;
-    const css = getComputedStyle(control);
-    const edge = css.getPropertyValue("--c") || css.getPropertyValue("--cyan") || "#82dcff";
-    const selected = control.matches('[aria-pressed=true],[aria-expanded=true],[aria-selected=true],.gz-on');
-    preview.style.setProperty("--edge", edge);
-    preview.style.setProperty("--rim", selected ? "2px" : "1px");
-    preview.style.setProperty("--tip", tip + "px");
+    hiddenCaption = caption;
     preview.style.left = left + "px";
     preview.style.top = top + "px";
-    preview.style.height = box.height + "px";
-    preview.style.width = width + "px";
-    preview.style.color = control.matches(":disabled") ? "#99a9b1" : selected ? edge : "#e3f5ff";
+    preview.style.color = edgeTab ? getComputedStyle(caption, "::after").color : style.color;
+    const span = document.createElement("span");
+    span.dataset.serpFace = edgeTab ? "mini" : "normal";
+    span.textContent = label;
+    const holes = counters(label, face, style.getPropertyValue("--romb-button-fill").trim() || "#132532");
     preview.replaceChildren();
-    for (const {el, rect, before} of items) {
-      const style = getComputedStyle(el);
-      const mark = document.createElement("i");
-      const shift = before === reverse ? (reverse ? -growth : growth) : 0;
-      Object.assign(mark.style, {
-        left:rect.left + shift - left + "px", top:rect.top - top + "px",
-        width:rect.width + "px", height:rect.height + "px", color:style.color,
-        font:style.font, background:style.background, border:style.border, borderRadius:style.borderRadius
-      });
-      const svg = el.matches("svg") ? el : el.querySelector("svg");
-      if (svg) {
-        const copy = svg.cloneNode(true);
-        copy.removeAttribute("id");
-        for (const node of copy.querySelectorAll("[id]")) node.removeAttribute("id");
-        const paint = getComputedStyle(svg);
-        for (const prop of ["color","fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin","transform"])
-          copy.style[prop] = paint[prop];
-        mark.append(copy);
-      } else mark.textContent = el.textContent;
-      preview.append(mark);
-    }
-    if (label) {
-      const span = document.createElement("span");
-      span.textContent = label;
-      span.style.left = textX - left + "px";
-      // The letters alone unfold above the row. Keep their bottom anchored.
-      const baseline = edgeTab ? cap.bottom : box.bottom;
-      span.style.bottom = box.bottom - baseline + Math.min(3, baseline - 16) + "px";
-      if (/[0-9A-Za-zА-Яа-яЁё]/.test(label)) {
-        span.dataset.serpFace = "normal";
-        if (short && ctx.measureText(label).width > space) {
-          span.dataset.serpFace = "mini";
-          span.style.width = space + "px";
-        }
-      }
-      preview.append(span);
-    }
-    if (!preview.isConnected) {
-      (document.fullscreenElement || document.body).append(preview);
-    }
+    if (holes) preview.append(holes);
+    preview.append(span);
+    caption.setAttribute("data-serp-lifted", "");
+    if (!preview.isConnected) (document.fullscreenElement || document.body).append(preview);
   }
 
   function bindPreview() {
@@ -201,8 +178,13 @@
     window.addEventListener("blur", closePreview);
   }
 
-  // Leave the full text in the DOM, including the accessible name. Only the
-  // compact face paints a shortened prefix, and only on actual overflow.
+  // Keep full names in the DOM and paint text-only captions in the group.
+  function groupLabel(text) {
+    if (text === "← стык") return "лев.";
+    if (text === "стык →") return "прав.";
+    if (!/[а-яёa-z]/.test(text)) return text; // Keep numeric rules and operators.
+    return text.replace(/[←→↔↕↑↓▶↺↻△▽⌄]+/gu, " ").replace(/\s+/g, " ").trim();
+  }
   function fitLabel(label, space) {
     if (space <= 0 || ctx.measureText(label).width <= space) return "";
     const letters = Array.from(label);
@@ -266,7 +248,8 @@
         const face = readout ? "micro" : compact ? "fold" : ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini";
         const canShorten = compact && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&
           !part.matches("output,[style*='--swatches']");
-        const short = canShorten ? fitLabel(label, space) : "";
+        const plain = canShorten && control.closest(".romb-control-group") ? groupLabel(label) : label;
+        const short = canShorten ? fitLabel(plain, space) || (plain !== label ? plain : "") : "";
         if (part.dataset.serpFace !== face || (part.dataset.serpShort || "") !== short) {
           changes.push([part, face, short]);
         }

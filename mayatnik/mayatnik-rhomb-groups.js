@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.822. */
+  /* Group layout v0.825. */
 
   const layoutVersion = 3;
   // Черновик 2. Столбец, строка заголовка, раскрытие. Отрицательные
@@ -545,8 +545,7 @@
           const h = item.height + extra;
           const headerTop = item.group.hasAttribute("data-romb-draft-open-up") ? top + h - rowPitch - extra : top;
           const edge = !edgeGrid ? "" : headerTop === 0 ? "top"
-            : headerTop + rowPitch + extra === gridHeight ? "bottom"
-            : column === 0 ? "left" : column === columns - 1 ? "right" : "";
+            : headerTop + rowPitch + extra === gridHeight ? "bottom" : "";
           if (edge && head.dataset.gridEdge !== edge) head.dataset.gridEdge = edge;
           else if (!edge) delete head.dataset.gridEdge;
           head.toggleAttribute("data-edge-tall", !!extra);
