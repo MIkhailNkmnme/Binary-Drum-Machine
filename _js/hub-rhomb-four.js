@@ -51,14 +51,16 @@
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','655');
-    if (!feed && new URLSearchParams(location.search).get('arrows')==='1') url.searchParams.set('arrows','1');
+    const params = new URLSearchParams(location.search);
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','656');
+    if (!feed && params.get('arrows')==='1') url.searchParams.set('arrows','1');
     if(fractal) url.searchParams.set('preset','fractal');
     if(feed) url.searchParams.set('triangleLayer','1');
     else {
       url.searchParams.set('startFrame',fractal ? fractalLink.dataset.frame : '500');
-      const reference = new URLSearchParams(location.search).get('referenceFrame');
+      const reference = params.get('referenceFrame');
       if(reference && !fractal) url.searchParams.set('referenceFrame',reference);
+      else if (!fractal && !params.has('scene')) url.searchParams.set('preset','pendulum');
     }
     return url.href;
   }

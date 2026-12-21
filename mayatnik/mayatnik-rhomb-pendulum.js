@@ -19344,7 +19344,7 @@
     }
   }
 
-  function loadShareScene() {
+  function loadShareScene(singlePendulum = false) {
     try {
       const scene = readShareScene();
       if (scene?.ink) inkLab?.load(scene.ink,{persist:false});
@@ -19353,6 +19353,12 @@
         try { preferences = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Optional preferences. */ }
         restore({
           ...scene.settings, ...hubVisualDefaults, ...preferences,
+          // The default Hub link and older saved layouts both used two inward passes.
+          ...(singlePendulum ? {
+            horizontalMotion:"pendulum", verticalMotion:"off", halves:{x:"together", y:"together"},
+            rememberedModes:{x:"pendulum", y:"pendulum"}, vertexRoute:"ordinary",
+            fractalUpper:false, fractalLower:false
+          } : {}),
           lowerPairXor: scene.settings.lowerPairXor ?? preferences?.lowerPairXor,
           lowerLeftTurn: scene.settings.lowerLeftTurn === true
         });
@@ -25176,7 +25182,7 @@
       sharedScene = reloadScene;
       if (sharedScene.ink) inkLab?.load(sharedScene.ink);
       restore(sharedScene.settings);
-    } else sharedScene = loadShareScene();
+    } else sharedScene = loadShareScene(hubPlayer && query.get("preset") === "pendulum");
     if (!sharedScene && !variantPane && !scenePlayer) {
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey)) ??
