@@ -17618,7 +17618,8 @@
     const topPlay=document.createElement("button");
     topPlay.type="button";
     topPlay.id="romb-top-play";
-    topPlay.innerHTML='<svg viewBox="0 0 72 36" preserveAspectRatio="none" aria-hidden="true"><path class="top-frame" d="M0 0H72L36 36Z"/>'+
+    const rim = draftTwo && !hubPlayer ? "M0 0L36 36L72 0" : "M0 0H72L36 36Z";
+    topPlay.innerHTML='<svg viewBox="0 0 72 36" preserveAspectRatio="none" aria-hidden="true"><path class="top-frame" d="'+rim+'"/>'+
       '<path class="top-start" d="M31 5L44 13L31 21Z"/><path class="top-pause" d="M29 6h5v14h-5zM38 6h5v14h-5z"/></svg>';
     topPlay.addEventListener("click",()=>play.click());
     bar.append(topPlay);
@@ -23751,8 +23752,17 @@
     });
   }
   function changeStrobeChannels(wasOff) {
-    if ((!mainTab && !modernTransport) || (modernTransport && wasOff)) strobeAuto = true;
-    if (strobeAuto || (!strobeBits && !strobePaint)) resetStrobe();
+    const off = !strobeBits && !strobePaint;
+    if (draftTwo && mainTab && !hubPlayer) {
+      // Channel selection never starts the clock or restarts an active phase.
+      if (wasOff || off) {
+        strobeAuto = false;
+        resetStrobe();
+      }
+    } else {
+      if ((!mainTab && !modernTransport) || (modernTransport && wasOff)) strobeAuto = true;
+      if (strobeAuto || off) resetStrobe();
+    }
     syncEdgeButtons();
     save();
     redraw();

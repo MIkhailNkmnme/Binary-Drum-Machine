@@ -609,8 +609,8 @@
   #rhomb-pendulum #romb-side-search:not([data-edge-menu]) > summary { --serp-tip:var(--serp-left); }
   #rhomb-pendulum .romb-side-menu:not([data-edge-menu]) > summary {
     &::before {
-      clip-path:polygon(evenodd,1px 1px,100% 50%,1px calc(100% - 1px),1px 1px,
-        3px 3px,calc(100% - 2px) 50%,3px calc(100% - 3px),3px 3px);
+      clip-path:polygon(1px 1px,100% 50%,1px calc(100% - 1px),
+        1px calc(100% - 2px),calc(100% - 2px) 50%,1px 2px);
     }
   }
   #rhomb-pendulum #romb-side-search:not([data-edge-menu]) > summary::before { transform:scaleX(-1); }
@@ -652,8 +652,9 @@
   #rhomb-pendulum #romb-controls .zgh-head[data-grid-edge]:not([data-romb-hit]) {
     --tab-x:32px; --text-x:44px; --text-w:39px; --text-y:3px;
     --triangle:polygon(0 0,100% 0,50% 100%);
-    --outline:polygon(evenodd,0 0,100% 0,50% 100%,0 0,
-      2px 1px,calc(100% - 2px) 1px,50% calc(100% - 1px),2px 1px);
+    /* Draw only the two slopes. The open base faces the viewport edge. */
+    --outline:polygon(0 0,1px 0,50% calc(100% - 1px),
+      calc(100% - 1px) 0,100% 0,50% 100%);
     clip-path:none; background:transparent; padding:0;
     /* Keep the three capitals in the wide part of either triangle. */
     height:31px;
@@ -1055,7 +1056,7 @@
     clip-path:polygon(0 50%,100% 0,100% 100%);
     background:currentColor;
     &::before {
-      inset:2px 1px 2px 1px;
+      inset:1px 0 1px 1px;
       clip-path:inherit;
     }
     & > svg { display:none; }
