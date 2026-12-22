@@ -13372,8 +13372,9 @@
       if (middle) {
         const cx=(middle.left+middle.right-2*rect.left)*w/(2*rect.width);
         const cy=(middle.top+middle.bottom-2*rect.top)*h/(2*rect.height);
-        x=Math.round(cx-(view.scale===null ? (bounds.left+bounds.right)/2 : view.x)*scale);
-        y=Math.round(cy-(view.scale===null ? (bounds.top+bounds.bottom)/2 : view.y)*scale);
+        // Centre the strip independently of the saved pan of the standalone field.
+        x=Math.round(cx-(bounds.left+bounds.right)/2*scale);
+        y=Math.round(cy-(bounds.top+bounds.bottom)/2*scale);
       }
       const phaseGrid = hubTreeActive() && !compare && !wave && !assembly && !cycling
         ? hubPhaseScreen(w,h,ratio,scale) : null;
@@ -22517,8 +22518,8 @@
 
   // Both the camera stop and the play/step cutouts use the same full-size
   // diamond, including the width constraint on narrow screens.
-  function lowerPlayGeometry(left, right, dock, lowerEnd, dockTop, narrowSides) {
-    const axis = dock?.width ? dock.left + dock.width / 2 : (left + right) / 2;
+  function lowerPlayGeometry(left, right, dock, lowerEnd, dockTop, narrowSides, stripAxis) {
+    const axis = stripAxis ?? (dock?.width ? dock.left + dock.width / 2 : (left + right) / 2);
     const playEnd = dock?.height && lowerEnd === dockTop
       ? Math.min(innerHeight,dock.bottom) : lowerEnd;
     const arrowRatio = (50 + arrowLook.thickness) / 100;
@@ -22739,7 +22740,8 @@
     const phases = sideWorkspace && fieldActions.parentElement === phaseActionViewport;
     const narrowSides=sideWorkspace && !phases;
     const {axis,playEnd,arrowRatio,sideRoom,maxDiagonal,tip} =
-      lowerPlayGeometry(left,right,dock,lowerEnd,dockTop,narrowSides);
+      lowerPlayGeometry(left,right,dock,lowerEnd,dockTop,narrowSides,
+        inStrip ? (stripBox.left+stripBox.right)/2 : undefined);
     const extend=sharedPlayer && !sideWorkspace;
     // Never use the zoomed image's edge as a player boundary in the strip.
     const playTop = inStrip ? clamp(stripTop,0,playEnd)

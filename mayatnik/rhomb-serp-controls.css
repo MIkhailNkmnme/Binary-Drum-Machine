@@ -880,7 +880,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       }
       &[data-column] .parity-rows {
         margin-top:calc(var(--menu-height,15px) + 4px);
-        display:block; overflow:auto; scrollbar-gutter:stable;
+        display:block; overflow:auto; scrollbar-gutter:stable both-edges;
         pointer-events:auto; touch-action:pan-y;
       }
       &[data-column] .parity-side {
@@ -954,8 +954,8 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     .level-brightness input{width:100%;height:var(--menu-height);accent-color:var(--edge);margin:0;grid-column:1/-1;grid-row:2}
   }
   #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)):has(#romb-parity-strip[data-gallery]:not([hidden],[data-on-field])) :is(#romb-field,#romb-level-groups) { visibility:hidden; }
-  /* Preserve group slots and the hidden palette tab's anchor for «Л».
-     Detaching or closing the strip restores the user's existing layout. */
+  /* Keep the top tabs live. Hide other groups without changing their
+     layout slots, saved positions or expanded state. */
   #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)):has(#romb-parity-strip[data-on-field]:not([hidden])) {
     & #romb-field { clip-path:var(--strip-viewport,none); }
     & #romb-motion-frame { clip-path:var(--strip-frame-clip,none); }
@@ -965,17 +965,10 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     &:has(#romb-parity-strip[data-comparing] .parity-original:not([data-blank],[data-in-main]) > canvas)
         #romb-controls .level-grid-bit .level-only[aria-pressed=true] { display:none !important; }
-    & :is(#romb-controls > :not(.level-grid-item),.romb-draft-name,
-        .romb-top-tab,#romb-global-history,#romb-side-controls,#romb-view-group,
-        #romb-overview,#romb-phase-tabs,#romb-wave-tabs,#romb-phase-panel,
-        #romb-manual-menu,#romb-builder-tools,#romb-find-panel,#romb-search-count,
-        .romb-size-tab,.romb-mobile-groups-jump,.romb-strobe-shortcuts,.romb-adjacent-menu) {
+    & :is(#romb-controls > :not(.level-grid-item,.romb-draft-name,.romb-top-tab,.romb-size-tab),
+        #romb-side-controls,#romb-view-group,#romb-overview,#romb-phase-panel,
+        #romb-manual-menu,#romb-builder-tools,.romb-strobe-shortcuts,.romb-adjacent-menu) {
       &, & * { visibility:hidden !important; pointer-events:none !important; }
-    }
-    & :is(button,summary,[role="button"]):not(.level-grid-item *,#romb-level-groups *,
-        #romb-parity-launcher,#romb-parity-strip *,#romb-hub-watermark *,
-        #romb-field-actions *,dialog *) {
-      visibility:hidden !important; pointer-events:none !important;
     }
   }
   #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-parity-strip { display:none; }

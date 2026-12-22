@@ -679,10 +679,10 @@
         box.removeAttribute('data-outlined');
         placeTile(box,x,i*pitch,width,height);
       });
-      currentPart.style.left=frame.left+2+(left+right)/2+'px';
+      currentPart.style.left=frame.left+rows.clientLeft+2+(left+right)/2+'px';
       currentPart.style.top=root.getBoundingClientRect().top+'px';
       visibleStack();
-      updateArea({left:frame.left+2+left,right:frame.left+2+right,
+      updateArea({left:frame.left+rows.clientLeft+2+left,right:frame.left+rows.clientLeft+2+right,
         top:frame.top+2,bottom:frame.bottom-2,playerTop:frame.bottom});
     }
     function aroundField(only,w,h,ratio,pairs) {
@@ -691,15 +691,17 @@
       if (currentPart.textContent!==label) currentPart.textContent=label;
       const frame=rows.getBoundingClientRect();
       // Leave the outer grid columns available for the four control groups.
-      let left=0,right=w;
+      let gutter=0;
       for (const group of gridItems) {
         if (group.hidden || group.parentElement!==grid) continue;
         const r=group.getBoundingClientRect();
         if (!r.width || r.bottom<=frame.top || r.top>=frame.bottom) continue;
-        const a=r.left-frame.left-2, b=r.right-frame.left-2;
-        if (b<=w*.32) left=Math.max(left,b+3);
-        if (a>=w*.68) right=Math.min(right,a-3);
+        const a=r.left-frame.left-rows.clientLeft-2, b=r.right-frame.left-rows.clientLeft-2;
+        if (b<=w*.32) gutter=Math.max(gutter,b+3);
+        if (a>=w*.68) gutter=Math.max(gutter,w-a+3);
       }
+      // Unequal control columns must not pull the main drawing off axis.
+      const left=gutter, right=w-gutter;
       if (stacked()) return oneColumn(chosen,frame,left,right,w,h,ratio);
       const width=right-left, count=pairs.length;
       let best=0, sides=1, perRow=1, lines=0;
@@ -733,7 +735,7 @@
           slots.push({box:box===chosen ? original : box,x,y,below:k>=0});
         });
       });
-      const x=frame.left+2, y=frame.top+2;
+      const x=frame.left+rows.clientLeft+2, y=frame.top+2;
       layout={slots,x,y,tw,th,middle:left+width/2,upper};
       currentPart.style.left=x+left+width/2+'px';
       currentPart.style.top=y+'px';
