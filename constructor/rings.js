@@ -127,26 +127,33 @@ const PyramidRings=(()=>{
   $('seqHide').onclick=()=>{route=[];render();};
   const volume=RingVolume.create(pick);
   const flatHelp=$('topHelp').textContent;
-  let growing=false;
+  let growing=false,spiraling=false;
   const growth=XorLevels.create(draw,()=>binary(rings[h][pos],h));
-  function view(active,build=false) {
+  const spiral=ColumnSpiral.create(draw);
+  function view(active,build=false,coil=false) {
+    spiraling=coil;
+    spiral.pause();
+    $('spiralPanel').hidden=!coil;
+    selected($('spiralMode'),coil);
     growing=build;
     growth.pause();
-    for (const key of ['seqBar','seqSteps','seqStatus','topPanel','volumeShape']) $(key).hidden=build;
-    document.querySelector('.topLegend').hidden=build;
+    for (const key of ['seqBar','seqSteps','seqStatus','topPanel','volumeShape']) $(key).hidden=build||coil;
+    document.querySelector('.topLegend').hidden=build||coil;
     $('growPanel').hidden=!build;
-    $('tUse').title=build?'Передать текущую строку в генератор':'Передать выбранную ось в генератор';
+    $('tUse').title=coil?'Передать выбранный столбец в генератор':build?'Передать текущую строку в генератор':'Передать выбранную ось в генератор';
     $('tUse').setAttribute('aria-label',$('tUse').title);
     selected($('growMode'),build);
     if (build) growth.init();
+    if (coil) spiral.init();
     disk.hidden=active;
     $('volumeDisk').hidden=$('volumeTools').hidden=!active;
     selected($('flatView'),!active);
-    selected($('volumeView'),active && !build);
+    selected($('volumeView'),active && !build && !coil);
     $('topHelp').textContent=active?
       'Потяните для вращения. Масштаб — двумя пальцами или колесом. Нажмите узел для выбора. Для перестановки нажмите «Обменять» и укажите второе место.':flatHelp;
     draw();
   }
+  $('spiralMode').onclick=()=>view(true,false,true);
   $('growMode').onclick=()=>view(true,true);
   $('volumeView').onclick=()=>view(true);
   $('flatView').onclick=()=>view(false);
@@ -164,7 +171,7 @@ const PyramidRings=(()=>{
       });
     }
     if (disk.hidden) {
-      volume.update({rings,h,pos,edges,route,common,colors,gold,growth:growing?growth:null});
+      volume.update({rings,h,pos,edges,route,common,colors,gold,growth:growing?growth:null,spiral:spiraling?spiral:null});
       return;
     }
     // Оставляем линии в промежутке между двумя соседними кольцами.
@@ -387,8 +394,8 @@ const PyramidRings=(()=>{
     ({rings,kind,h,pos}=undo.pop());
     armed=false;render();
   };
-  return {sequence,axis:()=>growing?growth.current():binary(rings[h][pos],h),open(id,depth) {
-    if (rings && growing) view(true);
+  return {sequence,axis:()=>spiraling?spiral.current():growing?growth.current():binary(rings[h][pos],h),open(id,depth) {
+    if (rings && (growing||spiraling)) view(true);
     if (!rings) {
       const level=Number(params.get('level'));
       h=levels.includes(level)?level:depth||3;
@@ -397,7 +404,8 @@ const PyramidRings=(()=>{
       navigate(h,id>>(8-h));
       $('seqText').value=standardRows().join(', ');
       if (params.get('seq')==='1') sequence(standardRows());
-      view(['3d','xor'].includes(params.get('view')),params.get('view')==='xor');
+      const mode=params.get('view');
+      view(['3d','xor','spiral'].includes(mode),mode==='xor',mode==='spiral');
     } else {armed=false;render();}
   }};
 })();

@@ -5,7 +5,7 @@ const RingVolume=(()=>{
     const pointers=new Map();
     let scene, yaw, tilt, zoom, panX, panY, hits=[], dragged=false, origin, frame;
     function reset() {
-      yaw=-.55; tilt=.36; zoom=1; panX=panY=0;
+      yaw=scene?.spiral ? .45 : -.55; tilt=scene?.spiral ? .50 : .36; zoom=1; panX=panY=0;
       request();
     }
     function request() {
@@ -29,7 +29,7 @@ const RingVolume=(()=>{
         const scale=38/(38-depth);
         return {x:a*scale,y:(b*st-y*ct)*scale,depth,scale};
       }
-      const envelope=[project(world(0,0)),...Array.from({length:128},(_,i)=>project(world(8,i/128)))];
+      const envelope=scene.spiral?scene.spiral.bounds().map(project):[project(world(0,0)),...Array.from({length:128},(_,i)=>project(world(8,i/128)))];
       const xs=envelope.map(p=>p.x),ys=envelope.map(p=>p.y);
       const loX=Math.min(...xs),hiX=Math.max(...xs),loY=Math.min(...ys),hiY=Math.max(...ys);
       const fit=size*.88/Math.max(hiX-loX,hiY-loY);
@@ -47,6 +47,10 @@ const RingVolume=(()=>{
       }
       ctx.clearRect(0,0,size,size);
       ctx.lineJoin=ctx.lineCap='round';
+      if (scene.spiral) {
+        hits=scene.spiral.draw(ctx,pixel);
+        return;
+      }
       if (scene.growth) {
         hits=[];
         scene.growth.draw(ctx,pixel,world);
@@ -171,7 +175,8 @@ const RingVolume=(()=>{
         const d=Math.hypot(node.x-p.x,node.y-p.y);
         if (d<=Math.max(19,node.r+5)&&d<=best) {best=d;nearest=node;}
       }
-      if (nearest) pick(nearest.k,nearest.i);
+      if (nearest && scene.spiral) scene.spiral.choose(nearest.i);
+      else if (nearest) pick(nearest.k,nearest.i);
     };
     canvas.onlostpointercapture=e=>pointers.delete(e.pointerId);
     $('volumeIn').onclick=()=>magnify(1.25,{x:720,y:720});
@@ -179,7 +184,12 @@ const RingVolume=(()=>{
     $('volumeFit').onclick=reset;
     $('volumeShape').onchange=reset;
     reset();
-    return {update(data){scene=data;request();}};
+    return {update(data){
+      const switchSpiral=!!scene?.spiral!==!!data.spiral;
+      scene=data;
+      if (switchSpiral) reset();
+      else request();
+    }};
   }
   return {create};
 })();

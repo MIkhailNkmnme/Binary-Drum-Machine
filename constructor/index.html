@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1111"></script>
 <script defer src="phases.js?v=17"></script>
 <script defer src="app.js?v=12"></script>
 <script defer src="xor-levels.js?v=23"></script>
-<script defer src="rings-3d.js?v=23"></script>
-<script defer src="rings.js?v=23"></script>
+<script defer src="rings-3d.js?v=24"></script>
+<script defer src="spiral.js?v=24"></script>
+<script defer src="rings.js?v=24"></script>
 <script defer src="tree.js?v=21"></script>
 <script defer src="spread.js?v=17"></script>
 <script defer src="../_js/initial-rows.js?v=2"></script>
@@ -28,7 +29,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.023</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.024</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -352,6 +353,7 @@
         <button id="flatView" title="Кольца сверху">Сверху</button>
         <button id="volumeView" title="Объёмная пирамида из восьми уровней">3D</button>
         <button id="growMode" title="Строить следующие строки по XOR">Рост XOR</button>
+        <button id="spiralMode" title="Столбцы по спирали от центра">Спираль</button>
         <span id="volumeTools" hidden>
           <select id="volumeShape" aria-label="Форма уровней"><option value="square">Пирамида</option><option value="circle">Конус</option></select>
           <button id="volumeOut" title="Уменьшить">−</button>
@@ -362,6 +364,30 @@
       <canvas id="volumeDisk" hidden width="1440" height="1440" aria-label="Вращаемая пирамида. Нажмите узел для выбора"></canvas>
       <canvas id="topDisk" width="1440" height="1440" aria-label="Восемь колец пирамид. Перетащите пирамиду внутри кольца"></canvas>
       <div class="topLegend"><span>● I · нечётные</span><span>● II · чётные</span><span>● Нет общей фазы</span><span>━ Родство</span></div>
+    </div>
+    <div id="spiralPanel" hidden>
+      <strong>Спираль · от высокого к низкому</strong>
+      <textarea id="spiralInput" rows="3" aria-label="Последовательности столбцов" spellcheck="false">1, 11, 111, 1000</textarea>
+      <div class="vbar">
+        <button id="spiralBuild" title="Разместить столбцы по убыванию высоты">Построить</button>
+        <button id="spiralFour" title="Вернуть четыре начальные строки">Первые 4</button>
+        <button id="spiralSeries" title="Все начальные строки Зеркалиуса">Зеркалиус</button>
+        <button id="spiralMap" title="Взять список из поля над кольцами">Из колец</button>
+      </div>
+      <div id="spiralError" role="alert"></div>
+      <div class="vbar">
+        <button id="spiralFirst" title="Показать только центральный столбец">|◀</button>
+        <button id="spiralPrev" title="На столбец назад">◀</button>
+        <button id="spiralPlay" title="Строить от центра по одному столбцу">▶ Пуск</button>
+        <button id="spiralNext" title="Добавить столбец">▶</button>
+        <button id="spiralLast" title="Показать все столбцы">▶|</button>
+        <button id="spiralTurn" title="Сменить направление спирали">Сменить ход</button>
+      </div>
+      <input id="spiralSeek" type="range" min="1" max="4" aria-label="Видимые столбцы">
+      <div id="spiralStats"></div>
+      <small>Слева направо в списке — сверху вниз в столбце. Бирюзовый — 1, синий — 0. Золотая линия проходит по вершинам.</small>
+      <div id="spiralRows"></div>
+      <small>Нажмите столбец или строку для выбора. Вращайте модель мышью или пальцем.</small>
     </div>
     <div id="growPanel" hidden>
       <strong>Пирамида · строка за строкой</strong>
