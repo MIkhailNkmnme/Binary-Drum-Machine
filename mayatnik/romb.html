@@ -85,8 +85,8 @@
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=003"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=863"></script>
-  <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=9">
-  <script defer src="mayatnik-rhomb-builder.js?v=766"></script>
+  <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=895">
+  <script defer src="mayatnik-rhomb-builder.js?v=895"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
   <script defer src="rhomb-transport.js?v=876"></script>
   <script defer src="rhomb-parity-strip.js?v=885"></script>
@@ -113,7 +113,7 @@
   <script defer src="rhomb-four-triangles.js?v=891"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=894"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=895"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1055,8 +1055,7 @@
     #romb-four-moves .gz-half[aria-pressed=true] { background:var(--tip-color); color:var(--tip-color); }
     #romb-four-moves .gz-half[aria-pressed=true]::before { background:#142c36; }
     #romb-four-order[aria-invalid=true] { color:#ffad8c; }
-    #romb-pendulum-route-group[data-custom-tips] :is([data-romb-vertex-route],.romb-step-pair,#romb-builder,
-      #romb-vertex-antistep,#romb-vertex-both-sides,[data-four-path],#romb-four-spin) {display:none!important}
+    #rhomb-pendulum #romb-pendulum-route-group[data-custom-tips] {display:none!important}
     #romb-four-moves [data-selected] {box-shadow:inset 2px 0 var(--tip-color)}
     #romb-construction-editor {
       position:absolute; pointer-events:none; overflow:hidden; z-index:5;
@@ -3899,7 +3898,7 @@
       --c:#a8bac9; --cyan:var(--c);
     }
   </style>
-  <link rel="stylesheet" href="rhomb-transport.css?v=863">
+  <link rel="stylesheet" href="rhomb-transport.css?v=895">
   <style>
     #romb-sound-panel:not([hidden]) { display:grid;gap:2px;width:100%;min-width:0 }
     #romb-sound-panel[hidden] {display:none!important}
@@ -3913,8 +3912,8 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=894">
-  <script defer src="../_js/serp-button-text.js?v=894"></script>
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=895">
+  <script defer src="../_js/serp-button-text.js?v=895"></script>
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -3934,7 +3933,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=891">Инструкция</a>
+      <a href="romb-instruction.html?v=895">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -4557,6 +4556,14 @@
       </div>
       <div class="romb-control-group romb-view-group" data-romb-group="view" id="romb-field-view-group" role="group" aria-label="Вид поля">
         <div class="romb-group-title" data-icon="◇">Вид</div>
+        <details class="romb-route-picker" id="romb-button-size" hidden>
+          <summary class="gz-hx" aria-label="Размер кнопок"><span class="gz-nm">Кнопки 24</span></summary>
+          <div class="romb-route-options" role="group" aria-label="Размер кнопок">
+            <button type="button" class="gz-hx" data-button-height="15" aria-pressed="false"><span class="gz-nm">127 × 15</span></button>
+            <button type="button" class="gz-hx" data-button-height="24" aria-pressed="true"><span class="gz-nm">120 × 24</span></button>
+            <button type="button" class="gz-hx" data-button-height="31" aria-pressed="false"><span class="gz-nm">127 × 31</span></button>
+          </div>
+        </details>
         <details class="romb-route-picker" id="romb-serp-font" hidden>
           <summary class="gz-hx" aria-label="Шрифт кнопок и заголовков"><span class="gz-nm">Шрифт авто</span></summary>
           <div class="romb-route-options" role="group" aria-label="Размер и сжатие Серпа">
@@ -5199,14 +5206,14 @@
         role="group" aria-label="Ход маятника">
         <div class="romb-group-title" data-icon="△">Ход маятника</div>
         <button type="button" class="gz-hx" id="romb-builder" data-user-label hidden aria-pressed="false" aria-label="Конструктор"
-          title="Конструктор · задать ромбы, оси и ход прямо на поле"><span class="gz-ic" aria-hidden="true">◇</span><span class="gz-nm">Конструктор</span></button>
+          title="Конструктор хода · свободные фигуры или четыре фигуры с общей вершиной"><span class="gz-ic" aria-hidden="true">◇</span><span class="gz-nm">Конструктор</span></button>
         <button type="button" class="gz-hx" id="romb-vertex-ordinary" data-romb-vertex-route="ordinary" aria-pressed="true"
           title="Обычный ход маятника" aria-label="Обычный ход"><span class="gz-nm">Обычн.</span></button>
         <button type="button" class="gz-hx" id="romb-four-tips" data-romb-vertex-route="fourTips" hidden aria-pressed="false"
           aria-label="Четыре треугольника от центра квадрата"><span class="gz-nm">4 треугольника</span></button>
         <button type="button" class="gz-hx" id="romb-construction-bounds" hidden aria-pressed="false"
-          aria-label="Сборка построений"
-          title="Сборка построений. Нажмите ещё раз, чтобы вернуться в предыдущий режим."><span class="gz-nm">Сборка построений</span></button>
+          aria-label="4 фигуры · сборка построений"
+          title="Четыре фигуры с общей вершиной, стрелками и очередью хода"><span class="gz-nm">4 фигуры</span></button>
         <button type="button" class="gz-hx" id="romb-construction-view" hidden aria-pressed="false"
           aria-label="Границы и стрелки" title="Показать или скрыть контуры и стрелки поверх построения. На старте виден исходный узор."><span class="gz-nm">Границы</span></button>
         <button type="button" class="gz-hx" id="romb-construction-source" hidden aria-pressed="false"

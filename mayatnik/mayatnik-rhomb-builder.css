@@ -181,3 +181,54 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
 .rb-saved .romb-preset-caption {font-weight:700;font-size:13px}
 .rb-saved small {color:#aac0cf}
 .rb-preset-form button:hover,.rb-saved button:hover {border-color:#70f4ed}
+
+/* One movable toolbar for both motion models. */
+#romb-builder-tools .rb-modes {
+  display:flex; align-items:center; justify-content:center; flex-wrap:wrap;
+  gap:2px; padding:3px 18px 5px; cursor:default;
+}
+#romb-builder-tools .rb-command {
+  --edge:#526a7d;
+  position:relative; isolation:isolate; margin:0; border:0; padding:0 13px;
+  height:31px; min-width:32px; background:var(--edge); color:#dce8f5;
+  clip-path:polygon(0 50%,10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%);
+  font:400 16px/1 "Zerk Serp Mini",monospace; white-space:nowrap; cursor:pointer;
+  text-transform:none; touch-action:manipulation;
+}
+#romb-builder-tools .rb-command::before {
+  content:""; position:absolute; inset:1px; clip-path:inherit; z-index:-1; background:#132532;
+}
+#romb-builder-tools .rb-command:is(:hover,:focus-visible) {--edge:#e0f5ff;color:#fff}
+#romb-builder-tools .rb-command[aria-pressed=true] {--edge:#70f4ed;color:var(--edge)}
+#romb-builder-tools .rb-command[aria-pressed=true]::before {inset:2px;background:#143842}
+#romb-builder-tools .rb-command:active::before {inset:3px}
+#romb-builder-tools.rb-compact .rb-modes,
+#romb-builder-tools.rb-four-mode > :is(.rb-tools,.rb-links,.rb-strip),
+#romb-builder-tools.rb-folded:not(.rb-compact) > :is(.rb-tools,.rb-links,.rb-strip,.rb-four),
+#romb-builder-tools .rb-four [hidden], #romb-builder-tools .rb-four[hidden] {display:none!important}
+#romb-builder-tools .rb-four {
+  --romb-group-color:#efbd83; --gz-w:127px; --gz-h:31px; --gz-n:15.5px;
+  display:grid; grid-template-columns:repeat(2,255px); gap:8px; justify-content:center;
+  align-items:start; padding:2px 0; cursor:default;
+}
+#romb-builder-tools .rb-four::before {content:none}
+#romb-builder-tools .rb-four-commands {display:grid;grid-template-columns:repeat(2,127px);gap:1px}
+#romb-builder-tools .rb-four-commands > :is(button,details) {min-width:0; margin:0}
+#romb-builder-tools #romb-four-order {width:100%;min-width:0;box-sizing:border-box;padding:0}
+#romb-builder-tools #romb-four-moves {width:255px;grid-template-columns:100%;gap:1px}
+#romb-builder-tools #romb-four-moves .romb-size-row {
+  width:100%;height:31px;grid-template-columns:21px 52px 36px repeat(4,minmax(0,1fr));gap:1px;
+}
+#romb-builder-tools #romb-four-moves .romb-size-row[data-all-tips] {grid-template-columns:38px 52px 1fr 1fr}
+#romb-builder-tools #romb-four-moves input {width:100%;height:31px;padding:0;min-width:0}
+#romb-builder-tools #romb-four-moves button.gz-half {width:100%;height:31px;touch-action:manipulation}
+#romb-builder-tools #romb-four-moves .gz-ic {font:18px/1 system-ui;color:inherit}
+.rb-saved .rb-symbols {font:18px/2 system-ui;color:#70f4ed}
+@media(max-width:790px), (pointer:coarse) and (max-height:560px) {
+  #romb-builder-tools .rb-four {grid-template-columns:255px;gap:5px}
+  #romb-builder-tools .rb-modes {padding:4px 0}
+  #romb-builder-tools .rb-command {padding-inline:9px}
+  #romb-builder-tools .rb-command:is([aria-haspopup],[aria-pressed]) {min-width:34px}
+  #romb-builder-tools .rb-four-commands {order:2}
+  #romb-builder-tools:not(.rb-compact) {overscroll-behavior:contain}
+}

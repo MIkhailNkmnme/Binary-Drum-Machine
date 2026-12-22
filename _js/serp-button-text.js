@@ -3,6 +3,31 @@
   "use strict";
   if (!document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)")) return;
 
+  // Button geometry must also work before (or without) the optional fonts.
+  const buttonPicker = document.getElementById("romb-button-size");
+  if (buttonPicker) {
+    const key = "romb-draft-two-button-height";
+    const choices = Array.from(buttonPicker.querySelectorAll("[data-button-height]"));
+    const summary = buttonPicker.querySelector("summary");
+    function applySize(choice) {
+      const height = choice.dataset.buttonHeight;
+      document.documentElement.dataset.rombButtonHeight = height;
+      for (const item of choices) item.setAttribute("aria-pressed", String(item === choice));
+      summary.querySelector(".gz-nm").textContent = "Кнопки " + height;
+      summary.setAttribute("aria-label", "Размер кнопок · " + choice.textContent.trim());
+    }
+    let saved;
+    try { saved = localStorage.getItem(key); } catch { /* Session only. */ }
+    applySize(choices.find(item => item.dataset.buttonHeight === saved) ||
+      choices.find(item => item.dataset.buttonHeight === "24"));
+    buttonPicker.hidden = false;
+    for (const item of choices) item.addEventListener("click", () => {
+      applySize(item);
+      buttonPicker.open = false;
+      try { localStorage.setItem(key, item.dataset.buttonHeight); } catch { /* Session only. */ }
+    });
+  }
+
   // A few captions in the shared templates predate automatic abbreviation.
   // Expand only built-in labels, before measuring them. Never rewrite entered names.
   const words = new Map(Object.entries({

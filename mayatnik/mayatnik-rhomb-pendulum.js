@@ -69,7 +69,7 @@
     const w = 50 + thickness;
     for (const direction of ["back","forward"]) {
       const transform = direction === "back" ? `translate(${w} 0) scale(-1 1)` : "";
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 100">` +
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 100" preserveAspectRatio="none">` +
         `<path transform="${transform}" d="M0 0H${thickness}L${w} 50 ${thickness} 100H0L50 50Z"/></svg>`;
       fieldActions.style.setProperty("--romb-arrow-" + direction, 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
     }
@@ -417,7 +417,7 @@
   let frameDecoration, speedDecoration;
   let updateBrandFramePresentation, setFrameGuideBottom;
   const centerScrollBandMaxWidth = 128;
-  let fieldCenterReferenceHeight = 0;
+  let fieldCenterReferenceHeight = 0, shortFieldLayout = "";
   let fieldTopScrollSpace = 0, fieldBottomScrollSpace = 0;
   const frameControl = byId("romb-frame-control");
   const frameControls = [frameControl];
@@ -521,7 +521,7 @@
   const constructionSource = byId("romb-construction-source");
   let screenGuide, centerPreview;
   let constructionStart;
-  let constructionBounds = false, constructionEditor, previousConstructionScene, constructionDraft;
+  let constructionBounds = false, constructionEditor, constructionDraft;
   const tipRoute = route => route === "fourTips" || route === "construction";
   function fourTipsActive() {
     return tipRoute(options.vertexRoute) && !fractalActive() && !builder?.active && !selectedAssembly;
@@ -1678,10 +1678,83 @@
     redraw();
     if (!zen) fieldStage.scrollIntoView({block:"start",behavior:"instant"});
   }
+  // One return point for the whole editing session. Store a plain scene for
+  // the other mode, never another project (which would nest on every switch).
+  let otherMotion, motionDraft, freeEdits;
+  const copyScene=scene=>JSON.parse(JSON.stringify(scene));
+  function motionScene() {
+    const scene=copyScene(capturePathScene());
+    delete scene.settings.constructionProjectId;
+    if (scene.settings.rhombBuilder) delete scene.settings.rhombBuilder.projectId;
+    return scene;
+  }
+  function motionMode(settings) {
+    if (settings?.rhombBuilder) return "free";
+    return settings?.vertexRoute==="construction" ? "four" : "";
+  }
+  function motionProject() {
+    const scene=motionScene();
+    if (otherMotion) scene.otherMotion=otherMotion;
+    return scene;
+  }
+  function rememberMotion() {
+    motionDraft=motionProject();
+    if (builder.active) freeEdits=builder.edits;
+    otherMotion=null;
+  }
+  function openMotion(scene,alternate) {
+    const next=validateSharedScene(copyScene(scene));
+    screenGuide?.release();
+    fieldWave?.close();
+    if (next.ink) inkLab?.load(next.ink,{persist:false});
+    restore(next.settings);
+    otherMotion=alternate;
+    reset(next);
+    if (builder.active) builder.restoreEdits(freeEdits);
+    if (constructionActive() && options.fourSource) screenGuide?.enable(options.fourSource);
+    syncEdgeButtons();
+    builder.persist();
+    redraw();
+  }
+  function resumeMotion() {
+    if (!motionDraft) return false;
+    const {otherMotion:alternate,...scene}=motionDraft;
+    try { openMotion(scene,alternate); }
+    catch (error) {
+      showShareStatus("Не удалось восстановить черновик · "+error.message);
+      return false;
+    }
+    motionDraft=null;
+    return true;
+  }
+  function selectMotionMode(mode) {
+    if (!builder?.motionEditing || (mode==="free")===builder.active) return;
+    stop();
+    const current=motionScene();
+    if (builder.active) freeEdits=builder.edits;
+    if (motionMode(otherMotion?.settings)===mode) {
+      try { openMotion(otherMotion,current); }
+      catch (error) { showShareStatus("Не удалось открыть режим · "+error.message); }
+      return;
+    }
+    if (mode==="four") {
+      // Validate the new geometry before releasing the free editor.
+      chooseVertexRoute("construction");
+    } else {
+      screenGuide?.release();
+      fieldWave?.close();
+      setVertexRoute("ordinary");
+      builder.startFree();
+    }
+    if ((mode==="four" && constructionActive()) || (mode==="free" && builder.active)) {
+      otherMotion=current;
+      save();
+    }
+  }
   function switchBuilderScene(enter,mode) {
     const key = storageKey + "_before_builder";
     if (enter === null) {
-      beforeBuilder = capturePathScene(true);
+      beforeBuilder = copyScene(capturePathScene(true));
       try { sessionStorage.setItem(key,JSON.stringify(beforeBuilder)); } catch {}
       return;
     }
@@ -1692,7 +1765,7 @@
       options.fractalUpper = options.fractalLower = options.triangleOnly = options.cornerPhases = false;
       options.fractalDownMode = "off";
       showRhombCopies = false;
-      if (options.vertexRoute === "baseUp") setVertexRoute("ordinary");
+      if (options.vertexRoute === "baseUp" || options.vertexRoute === "construction") setVertexRoute("ordinary");
       view.gifCrop = {...view.gifCrop,enabled:false,format:""};
       samplePhaseFactor = 0;
       setFieldZoomMode("plain");
@@ -1703,11 +1776,19 @@
       let prior = beforeBuilder;
       if (!prior) try { prior = JSON.parse(sessionStorage.getItem(key)); } catch {}
       beforeBuilder = null;
+      try { sessionStorage.removeItem(key); } catch {}
+      screenGuide?.release();
       if (prior) {
         const scene = validateSharedScene(prior);
+        if (scene.ink) inkLab?.load(scene.ink);
         restore(scene.settings);
         reset(scene);
-      } else reset();
+      } else {
+        // A direct link has no earlier pendulum to return to.
+        builder.restore();
+        if (options.vertexRoute==="construction") setVertexRoute("ordinary");
+        reset();
+      }
     }
     save();
     redraw();
@@ -1911,7 +1992,8 @@
 
   function restore(saved) {
     if (!saved) return;
-    builder?.restore(saved.rhombBuilder);
+    builder?.restore(saved.rhombBuilder,saved.vertexRoute==="construction" ? saved.constructionProjectId : "");
+    otherMotion=saved.otherMotion;
     options.bounceAtContact = saved.bounceAtContact === true;
     options.bounceInsideAtContact = saved.bounceInsideAtContact === true;
     if (hubScene) saved = {...hubVisualDefaults, ...saved};
@@ -2349,6 +2431,7 @@
       widthFraction: fractions.x, heightFraction: fractions.y,
       constructionBounds:constructionActive() && constructionBounds, tipPreset:options.vertexRoute==="fourTips",
       ...(constructionActive() ? {constructionStart} : {}),
+      ...(constructionActive() && builder?.projectId ? {constructionProjectId:builder.projectId} : {}),
       widthSubtractOne,
       jointRoute: jointRoute?.value || "cw", rememberedModes: {...rememberedModes},
       combination: combineMode.value, flipSecond: flipSecond.checked,
@@ -2412,6 +2495,7 @@
       window.openai?.setWidgetState?.({modelContent: settings})?.catch(() => {});
       return;
     }
+    if (otherMotion && motionMode(settings)) settings.otherMotion=otherMotion;
     try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch { /* Optional preferences. */ }
   }
 
@@ -2617,6 +2701,7 @@
     };
     function addCard(preset, personal=false) {
       if (!preset?.scene?.settings || typeof preset.name !== "string") return;
+      const projectMode=motionMode(preset.scene.settings);
       const sidePreset = personal && preset.theme === "motion" && preset.scene.settings.selectedAssembly === "sides";
       const button = document.createElement("button");
       button.type = "button";
@@ -2627,7 +2712,7 @@
       const caption = document.createElement("span");
       caption.className = "romb-preset-caption";
       caption.textContent = preset.shortName || preset.name;
-      button.addEventListener("click", () => applyPreset(personal && !sidePreset && !builder?.editing));
+      button.addEventListener("click", () => applyPreset(personal && !sidePreset && !builder?.motionEditing));
       function migratePreset(source,onField) {
         const settings = merge(JSON.parse(JSON.stringify(videoPresetDefaults)), source.settings);
         if (!Object.hasOwn(source.settings, "sideFrameMode")) delete settings.sideFrameMode;
@@ -2635,6 +2720,8 @@
         if (!source.settings.rhombBuilder) delete settings.rhombBuilder;
         else if (onField) settings.rhombBuilder.projectId = preset.id;
         else delete settings.rhombBuilder.projectId;
+        if (projectMode==="four" && onField) settings.constructionProjectId=preset.id;
+        else delete settings.constructionProjectId;
         // Keep the existing legacy migrations before restoring current controls.
         if (!Object.hasOwn(source.settings, "buildMode") && Object.hasOwn(source.settings, "buildAnd")) {
           settings.buildMode = source.settings.buildAnd ? "and" : "xor";
@@ -2647,6 +2734,7 @@
         return validateSharedScene({version:2, settings, frame:source.frame ?? 0,
           lap:source.lap ?? 0, routes, phase:source.phase,
           ...(source.animatrix ? {animatrix:source.animatrix} : {}),
+          ...(source.ink ? {ink:source.ink} : {}),
           ...(preset.restoreView ? {cameras:source.cameras, scrollTop:source.scrollTop} : {})});
       }
       async function applyPreset(onField) {
@@ -2668,15 +2756,19 @@
           liveRecorder?.dismiss();
           stop();
           resumeHubScene = false;
-          const adapt=builder?.editing && !scene.settings.rhombBuilder && !sidePreset;
-          if (builder && !builder.active && scene.settings.rhombBuilder) switchBuilderScene(null);
+          const adapt=builder?.motionEditing && !projectMode && !sidePreset;
+          if (builder && !builder.active && !constructionActive() && projectMode) switchBuilderScene(null);
+          if (constructionActive()) screenGuide?.release();
+          freeEdits=motionDraft=null;
+          if (projectMode && source.otherMotion) scene.settings.otherMotion=source.otherMotion;
           // Rebuild level counters from the first pass, just like a shared link.
           if (!adapt && scene.ink) inkLab?.load(scene.ink,{persist:false});
           restore(scene.settings);
           if (sidePreset) showSideSource = preset.showSideSource === true;
           if (adapt) buildPresetGeometry();
           else reset(scene, {legacyEdges:false});
-          if (builder?.active) builder.persist();
+          if (constructionActive() && options.fourSource) screenGuide?.enable(options.fourSource);
+          if (builder?.active || constructionActive()) builder?.persist();
           else save();
           if (mainTab) saveReloadScene();
           showShareStatus((adapt ? "Начальная схема · " : "Заготовка · ") + preset.name);
@@ -2692,7 +2784,7 @@
           if (gallery.open) close.focus({preventScroll:true});
         }
       }
-      if (preset.scene.settings.rhombBuilder && !sidePreset) {
+      if (projectMode && !sidePreset) {
         if (personal && projects && builder && preset.id) {
           const launch = document.createElement("button"), label = document.createElement("span");
           launch.type = "button";
@@ -2717,11 +2809,19 @@
         }
         const box=document.createElement("div");
         box.className="rb-saved";
-        const scene=preset.scene, shapes=scene.settings.rhombBuilder.items;
-        const preview=window.MayatnikRhombBuilder.preview(shapes,preset.width,preset.height);
+        const scene=preset.scene, shapes=scene.settings.rhombBuilder?.items;
         const meta=document.createElement("small");
-        meta.textContent="N "+scene.settings.rows+" · фигур "+shapes.length+" · кадр "+scene.frame;
-        button.append(preview,caption,meta);
+        if (shapes) button.append(window.MayatnikRhombBuilder.preview(shapes,preset.width,preset.height));
+        else {
+          const symbols=document.createElement("span");
+          symbols.className="rb-symbols";
+          symbols.textContent=Array.from(fourTips.forms(scene.settings.fourForms),
+            (form,i)=>(form==="D" ? "◇" : "△")+fourTips.movement(scene.settings)[i]).join(" ");
+          button.append(symbols);
+        }
+        const modes=scene.otherMotion ? "Оба режима" : shapes ? "Свободно" : "4 фигуры";
+        meta.textContent=modes+" · N "+scene.settings.rows+" · фигур "+(shapes?.length ?? 4)+" · кадр "+scene.frame;
+        button.append(caption,meta);
         const download=document.createElement("button");
         download.type="button";
         download.textContent="Скачать JSON";
@@ -2749,14 +2849,14 @@
       else panel.append(button);
     }
     for (const preset of presets) {
-      if (!preset?.scene?.settings?.rhombBuilder || builder) addCard(preset);
+      if (!motionMode(preset?.scene?.settings) || builder) addCard(preset);
     }
     if (builder || sidePresetButton) {
       try { for (const saved of localPresets()) addCard(saved,true); } catch {}
       form.addEventListener("submit",event=>{
         event.preventDefault();
         const draft = sidePresetDraft;
-        if (applying || (!draft && !builder?.editing)) return;
+        if (applying || (!draft && !builder?.motionEditing)) return;
         status.hidden=false;
         try {
           const entries=localPresets(), label=name.value.trim();
@@ -2767,7 +2867,7 @@
             description:"СтороныЧерёд · " + draft.scene.settings.rows + " строк · кадр " + draft.scene.frame
           } : {
             id:"builder-"+Date.now(),theme:"builder",name:label,restoreView:true,
-            width:field.W,height:field.H,scene:JSON.parse(JSON.stringify(captureShareScene()))
+            width:field.W,height:field.H,scene:motionProject()
           };
           localStorage.setItem(storage,JSON.stringify([...entries,preset]));
           addCard(preset,true);
@@ -2794,7 +2894,7 @@
     ];
     const filters = [
       ["all", "Все", () => true],
-      ["builder","Конструктор",preset=>!!preset.scene.settings.rhombBuilder],
+      ["builder","Конструктор",preset=>!!motionMode(preset.scene.settings)],
       ...themes.map(([id, label]) => [id, label, preset => preset.theme === id]),
       ["holes", "Дырки", ({scene:{settings}}) => settings.colorHoleCounts || settings.fillHoles],
       ["strobe", "Стробоскоп", ({scene:{settings}}) => settings.strobeBits || settings.strobePaint]
@@ -2821,12 +2921,12 @@
       }
       panel.setAttribute("aria-labelledby", selected.tab.id);
       for (const {button,preset,box} of cards) (box||button).hidden=!selected.matches(preset);
-      form.hidden=!sidePresetDraft && !builder?.editing && selected.id!=="builder";
-      name.hidden=submitPreset.hidden=!sidePresetDraft && (selected.id!=="builder" || !builder?.editing);
+      form.hidden=!sidePresetDraft && !builder?.motionEditing && selected.id!=="builder";
+      name.hidden=submitPreset.hidden=!sidePresetDraft && (selected.id!=="builder" || !builder?.motionEditing);
       hint.textContent=sidePresetDraft ? "Заготовка сохранится в этом браузере, во вкладке «Движение»."
         : selected.id!=="builder"
           ? "В конструктор загружается начальная схема с размерами и настройками, без монтажа и готовых кадров."
-          : builder?.editing ? "После сохранения конструкция появится на поле. Кнопки хранятся в этом браузере."
+          : builder?.motionEditing ? "Проект сохраняется в этом браузере вместе с обеими настроенными раскладками."
           : "Для сохранения новой кнопки откройте конструктор.";
       status.hidden=true;
       panel.scrollTop = 0;
@@ -4018,7 +4118,7 @@
     if (!customTips || !constructionBounds) constructionEditor?.hide();
     if (constructionButton) {
       constructionButton.hidden = !fourTips;
-      constructionButton.disabled = fractalActive() || !!builder?.active;
+      constructionButton.disabled = fractalActive();
       constructionButton.setAttribute("aria-pressed",String(customTips));
     }
     if (constructionView) {
@@ -6977,7 +7077,7 @@
   }
 
   function builderMenuButton() {
-    return !fieldWave?.values && builder?.editing && byId("romb-builder-tools")?.querySelector('[data-rb="menu"]');
+    return !fieldWave?.values && builder?.motionEditing && byId("romb-builder-tools")?.querySelector('[data-rb="menu"]');
   }
 
   function toggleWorkspaceGroups() {
@@ -6997,7 +7097,7 @@
   function syncWorkspace(scale, factor) {
     if (!workspace || !mainTab || privateRunDepth) return;
     // One menu diamond follows the visible workspace, including phases of a wave.
-    const sides = constructorSideView(), motion = builder?.active, wave = !!fieldWave?.values;
+    const sides = constructorSideView(), motion = builder?.active || (builder && constructionActive()), wave = !!fieldWave?.values;
     const dock=factor && phaseTabGrid ? phaseTabGrid : wave && waveTabDock ? waveTabDock : workspaceRail;
     if (workspace.parentElement!==dock) {
       dock.append(workspace);
@@ -7030,8 +7130,8 @@
     } else if (motion && !wave) {
       id = "motion";
       editor = true;
-      lines = ["Констр.", "хода", builder.editing ? "" : "Проект"];
-      description = source + (builder.editing ? "" : " · просмотр проекта");
+      lines = ["Констр.", "хода", builder.motionEditing ? (constructionActive() ? "4 фигуры" : "") : "Проект"];
+      description = source + (builder.motionEditing ? "" : " · просмотр проекта");
     } else if (zoomMode === "plain" && scale < 1) {
       id = "reduced";
       const name = wave ? "Аниматр." : selectedAssembly ? "Сборка" : "Поле";
@@ -7113,6 +7213,7 @@
   }
 
   function fit(scale = null) {
+    shortFieldLayout = "";
     view.scale = limitPixelScale(scale, view);
     updateViewBounds(true);
   }
@@ -10350,7 +10451,7 @@
   }
 
   function assemblyUnavailable(id) {
-    if (constructionActive()) return "Чтобы выбрать готовую сборку, выключите «Сборку построений».";
+    if (constructionActive()) return "Чтобы выбрать готовую сборку, закройте конструктор хода.";
     if (id === "four") {
       if (options.fractalLower) return "Сборка недоступна при включённых нижних треугольниках фрактала";
       return fourPendulums ? "" : "Не удалось загрузить сборку «Маятник»";
@@ -12835,7 +12936,7 @@
       const wholePair = !wave && !cornersStudy && liveTriangleCorners();
       const wholeStudy = wholeSingle || cornersStudy;
       const rhombLayout = !wave && liveCornerRhombs();
-      const editConstruction = constructionBounds && constructionActive() && !compare && !wave && !paintScene.packed && !cycling;
+      const editConstruction = constructionBounds && constructionActive() && builder?.motionEditing && !compare && !wave && !paintScene.packed && !cycling;
       if (!editConstruction) constructionEditor?.hide();
       const hideBuilderGuides = editConstruction || (playing && builder?.editing);
       const hasMainField = fieldActions && (mainTab || hubPlayer) && !wave && !compare && !phaseField && !assembly && !isolated && !four && !wholeStudy && !rhombLayout && !cycling;
@@ -12912,7 +13013,12 @@
           // A layout inset must not accumulate in a movable camera on each repaint.
           centerOffset = Math.max(0, fieldCenterReferenceHeight - rect.height) / 2;
           if (!canPan) { view.y -= centerOffset / cssScale; centerOffset = 0; }
-          if (!scrollsWithPage && canPan && printedField) liftStop = fieldLiftStop(rect);
+          // The old lower diamond imposed a minimum Y even on a one-row
+          // field. Fit the players to the field, leaving the camera free.
+          const shortField = !scrollsWithPage && canPan && printedField && fieldCenterReferenceHeight &&
+            !scenePlayer && !manualFilm?.active && !fieldStack?.active;
+          if (!shortField) shortFieldLayout="";
+          if (!scrollsWithPage && canPan && printedField && !shortField) liftStop = fieldLiftStop(rect);
           if (!scrollsWithPage && canPan && printedField && fieldCenterReferenceHeight) {
             const dock = play.getBoundingClientRect();
             const dockTop = dock.height ? dock.top : innerHeight;
@@ -12920,8 +13026,20 @@
             const visibleTop = Math.max(rect.top, 0);
             const printedHeight = (printedField.bottom - printedField.top) * cssScale;
             if (printedHeight <= visibleBottom - visibleTop) {
-              // The frame fits above the player. Stop a downward drag before its bottom is clipped.
               const canvasCenter = rect.top + rect.height / 2 + centerOffset;
+              if (shortField) {
+                // Recenter on initial fit, rotation or a change of height. Ordinary
+                // repaints and subsequent manual drags retain the user's offset.
+                const start=Math.max(upperPlayerStart(),builder?.motionEditing ? builder.inset : 0);
+                const layout=[innerWidth,innerHeight,start,rect.height,printedHeight].join("/");
+                if (shortFieldLayout!==layout) {
+                  const end=dock.height ? Math.min(innerHeight,dock.bottom) : innerHeight;
+                  const middle=clamp((start+end)/2,visibleTop+printedHeight/2,visibleBottom-printedHeight/2);
+                  view.y=(printedField.top+printedField.bottom)/2+(canvasCenter-middle)/cssScale;
+                  shortFieldLayout=layout;
+                }
+              }
+              // Stop a downward drag before the bottom of the field is clipped.
               const minCameraY = printedField.bottom + (canvasCenter - visibleBottom) / cssScale;
               view.y = Math.max(view.y, minCameraY);
             }
@@ -14950,7 +15068,7 @@
       baseUp:"Снизу вверх ↑", topSides:"Верх ↔ бока", cwRhomb:"Ромб ↻", opposing:"Встречный обход"};
 
   function constructionName() {
-    if (constructionActive()) return "Сборка построений · "+fourTips.movement(options)+
+    if (constructionActive()) return "Конструктор · 4 фигуры · "+fourTips.movement(options)+
       (options.fourRebuild==="edge" ? " · от центра" : options.fourRebuild==="center" ? " · ход + центр" : " · от вершины")+
       (options.fourPace==="turns" ? " · "+options.fourOrder : " · одновременно");
     if (fourTipsActive()) return "4 треугольника, " + fourTips.paths[options.fourPath] +
@@ -15071,7 +15189,7 @@
         if (item.closest("#romb-contour-fill-zero,#romb-contour-fill-one")) active &&= showContourFill;
         if (item.matches("#romb-fill-between-vertical,#romb-fill-between-horizontal")) active &&= paintGaps;
         if (item.matches("[data-romb-color-axis],#romb-pattern-only,#romb-pattern-transitions")) active &&= options.patternColors;
-        if (item.id === "romb-builder") active = !!builder?.editing;
+        if (item.id === "romb-builder") active = !!builder?.motionEditing;
         if (item.id === "romb-width-minus-one") active &&= !!Number(width.value);
         if (item.id === "romb-vertex-ordinary" && builder?.active) active = false;
         const used = (enabled || selected[picker] && item.matches("summary")) && active &&
@@ -19190,7 +19308,7 @@
         scene.phase = pendingSharedView.phase;
       }
       sessionStorage.setItem(reloadKey, JSON.stringify({url: location.href, scene, rowPin:pinnedRows?.reload,
-        previousConstructionScene:constructionActive() ? previousConstructionScene : undefined, constructionDraft}));
+        beforeBuilder, constructionDraft, otherMotion, motionDraft}));
       if (!pinnedRows?.reload) sessionStorage.removeItem(reloadKey+"_row_pin");
     } catch { /* Local preferences and the original link remain available. */ }
   }
@@ -19203,7 +19321,9 @@
         const scene = validateSharedScene(saved.scene);
         if (scene) {
           reloadRowPin = saved.rowPin;
-          previousConstructionScene=saved.previousConstructionScene;
+          beforeBuilder=saved.beforeBuilder ?? saved.previousConstructionScene;
+          scene.settings.otherMotion=saved.otherMotion;
+          motionDraft=saved.motionDraft;
           constructionDraft=saved.constructionDraft;
         }
         return scene;
@@ -19314,7 +19434,7 @@
     }
     const code = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     if (code.length > shareCodeLimit) throw Error("История движения слишком велика для ссылки.");
-    const publicPage = scene.ink || scene.manual || scene.animatrix || scene.settings.rhombBuilder || scene.settings.freeSideLinks || scene.settings.freePhaseLinks || scene.settings.phaseTree ? "romb-2.html" : "romb.html";
+    const publicPage = scene.ink || scene.manual || scene.animatrix || motionMode(scene.settings) || scene.settings.freeSideLinks || scene.settings.freePhaseLinks || scene.settings.phaseTree ? "romb-2.html" : "romb.html";
     const base = !inline && ["http:", "https:"].includes(location.protocol)
       ? location.origin + (tabletCompat ? location.pathname.replace(/romb-2-tablet\.html$/, "romb-2.html") : location.pathname)
       : "https://1001100.online/mayatnik/" + publicPage;
@@ -22010,6 +22130,11 @@
     if (motionFrame.getAttribute("style") !== css) motionFrame.setAttribute("style", css);
   }
 
+  function upperPlayerStart() {
+    const row=root.classList.contains("romb-draft-mobile") && topTabs.find(tab=>tab.edge==="top");
+    return row ? row.button.getBoundingClientRect().bottom : 0;
+  }
+
   function positionFieldActions(rect, field, dimensions, sideWorkspace = false, projection = null) {
     const dock = field && play.getBoundingClientRect();
     const physical = !sideWorkspace && fieldTurn?.active ? fieldTurn.physicalRect() : rect;
@@ -22044,24 +22169,30 @@
     const narrowSides=sideWorkspace && !phases;
     const {axis,playEnd,arrowRatio,sideRoom,maxDiagonal,tip} =
       lowerPlayGeometry(left,right,dock,lowerEnd,dockTop,narrowSides);
-    const playTop = clamp(field.bottom,Math.max(top,tip),playEnd);
-    const diameter = playEnd - playTop;
+    const extend=draftTwo && mainTab && !hubPlayer && !sideWorkspace && !scenePlayer;
+    const playTop = clamp(field.bottom,extend ? top : Math.max(top,tip),playEnd);
+    const lowerHeight=playEnd-playTop;
+    const diameter = Math.min(lowerHeight,maxDiagonal);
     // Mirror the lower action in the free space above the drawing. Unlike the
     // bottom dock, the upper control stays reachable even with no free space.
     const upperDock=topTransport?.topPlay.getBoundingClientRect();
     // The small top control overlays the main diamond, just like the bottom dock.
     const atWindowTop = draftTwo && mainTab && !hubPlayer && !sideWorkspace && upperDock?.height;
-    const mobileRow = root.classList.contains("romb-draft-mobile") && topTabs.find(t=>t.edge==="top");
-    const rowBottom = mobileRow ? mobileRow.button.getBoundingClientRect().bottom : 0;
+    const rowBottom = upperPlayerStart();
     const upperStart = Math.max(rowBottom, atWindowTop ? 0 : Math.max(top,upperDock?.bottom ?? top));
     const upperRoom=Math.min(field.top,playTop)-upperStart;
-    const upperWidth=upperDock?.height && upperRoom>0 ? Math.min(192+upperDock.height,upperRoom,maxDiagonal) : 0;
-    const upperEnd=upperStart+upperWidth;
-    const upperCenter=upperStart+upperWidth/2;
+    const upperHeight=upperDock?.height && upperRoom>0
+      ? (extend ? upperRoom : Math.min(192+upperDock.height,upperRoom,maxDiagonal)) : 0;
+    const upperWidth=Math.min(upperHeight,maxDiagonal);
+    const upperEnd=upperStart+upperHeight;
+    const upperCenter=upperStart+upperHeight/2;
     setFrameGuideBottom?.(sideWorkspace ? null : field.bottom);
     positionMotionFrame(sideWorkspace ? null : field);
-    positionFitMeasures(field, dimensions, {left,right,top:upperStart,bottom:lowerEnd}, upperEnd, projection);
-    positionConstructionNames(sideWorkspace ? null : field, left, right, upperEnd, playTop);
+    // Dimensions and captions may occupy the transparent tips of long players.
+    const labelTop=extend ? upperStart+upperHeight*3/4 : upperEnd;
+    const labelBottom=extend ? playTop+lowerHeight/4 : playTop;
+    positionFitMeasures(field, dimensions, {left,right,top:upperStart,bottom:lowerEnd}, labelTop, projection);
+    positionConstructionNames(sideWorkspace ? null : field, left, right, labelTop, labelBottom);
     const stepTop = upperWidth ? Math.min(top, upperStart) : top;
     const zones = {
       back:[left, stepTop, axis, sideEnd],
@@ -22082,7 +22213,7 @@
       const side = zone.dataset.lowerZone;
       let style = `--romb-zone-left:${x}px;--romb-zone-top:${y}px;--romb-zone-width:${width}px;--romb-zone-height:${height}px`;
       if (!side) {
-        style += `;--romb-play-side:${width*Math.SQRT1_2}px`;
+        style += `;--romb-play-side:${width*Math.SQRT1_2}px;--romb-play-stretch:${height/width}`;
       } else {
         // Phase drags can pan through an action zone. Only the separate sides editor needs narrow strips.
         const back = side === "back", outer = back ? 0 : width, mid = axis - x;
@@ -22098,20 +22229,20 @@
         const notch=upperWidth && !narrowSides
           ? `${mid}px ${upperStart-y}px,${mid+(back?-1:1)*upperWidth/2}px ${upperCenter-y}px,${mid}px ${upperEnd-y}px,` : "";
         const cut = `polygon(evenodd,${outer}px 0,${inner}px 0,${notch}${inner}px ${bend}px,
-          ${mid}px ${bend}px,${tip}px ${endY-diameter/2}px,${mid}px ${endY}px,
+          ${mid}px ${bend}px,${tip}px ${endY-lowerHeight/2}px,${mid}px ${endY}px,
           ${mid}px 100%,${outer}px 100%,${outer}px 0,
           ${l}px ${t}px,${r}px ${t}px,${r}px ${b}px,${l}px ${b}px,${l}px ${t}px)`;
-        // Preserve the SVG aspect ratio for both diamonds, including on phones.
-        const arrowMask = (name, start, diagonal) => {
+        // The tips meet the field even when the screen limits the horizontal span.
+        const arrowMask = (name, start, diagonal, span) => {
           const arrowWidth = diagonal * arrowRatio;
           const gap = Math.min(sideRoom - arrowWidth, diagonal * 1.25) * arrowLook.gap / 100;
           const arrowX = back ? strip - gap - arrowWidth : width - strip + gap;
-          return `;--romb-${name}-arrow-size:${arrowWidth}px ${diagonal}px;--romb-${name}-arrow-at:${arrowX}px ${start - y}px`;
+          return `;--romb-${name}-arrow-size:${arrowWidth}px ${span}px;--romb-${name}-arrow-at:${arrowX}px ${start - y}px`;
         };
         // Phases stop accepting clicks at the dock, but their shade follows
         // the lower edge of the play diamond behind the transport.
         style += `;--romb-shade-height:${Math.max(height,endY)}px;--romb-side-clip:${cut}`;
-        style += arrowMask("upper", upperStart, upperWidth) + arrowMask("lower", playTop, diameter);
+        style += arrowMask("upper", upperStart, upperWidth, upperHeight) + arrowMask("lower", playTop, diameter, lowerHeight);
       }
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
@@ -23074,6 +23205,12 @@
   if (draftTwo && !hubScene && !hubFour && !inline && window.MayatnikRhombBuilder && byId("romb-builder")) {
     builder = window.MayatnikRhombBuilder.mount({
       root, board:fieldBoard, canvas, toggle:byId("romb-builder"), field:()=>field, readOnly:scenePlayer,
+      motion:{
+        active:constructionActive, select:selectMotionMode, remember:rememberMotion, resume:resumeMotion,
+        leave:()=>switchBuilderScene(false), button:constructionButton, moves:tipMoves,
+        controls:[constructionView,constructionSource,constructionReset,tipPresets,tipRebuild,tipDistance,
+          ...Array.from(tipSettings).filter(button=>button.dataset.fourPace),byId("romb-four-sequence")]
+      },
       rows:()=>Number(size.value),openPresets:trigger=>presetGallery?.open(trigger,true),
       refresh:redraw, change:rebuildBuilder, save, stop, switchScene:switchBuilderScene,
       resize:resizeBuilderField, maxHeight:maxBuilderHeight,
@@ -24532,7 +24669,7 @@
   function chooseVertexRoute(route) {
     if (route === options.vertexRoute && (!tipRoute(route) || fourTipsActive())) return;
     if (tipRoute(route)) {
-      if (builder?.active) return showShareStatus("Сначала закройте конструктор");
+      if (builder?.active && route!=="construction") return showShareStatus("Сначала закройте конструктор");
       const custom=route==="construction", draft=custom && constructionDraft;
       const rows=validSize(draft?.rows) ? draft.rows : Number(size.value);
       const choice=fieldSizeOptions.includes(draft?.heightFactor) ? String(draft.heightFactor) : heightFactor.value;
@@ -24545,7 +24682,8 @@
       if (shape.error) return showShareStatus(shape.error);
       if (custom) {
         stop();
-        previousConstructionScene=JSON.parse(JSON.stringify(capturePathScene()));
+        if (builder?.active) builder.restore();
+        else switchBuilderScene(null);
         fieldWave?.close();
         leaveBook();
         view.gifCrop={...view.gifCrop,enabled:false,format:""};
@@ -24585,23 +24723,6 @@
     rebuildForParameters();
   }
 
-  constructionButton?.addEventListener("click",()=>{
-    if (!constructionActive()) return chooseVertexRoute("construction");
-    const {rows,heightFactor,heightFraction,fourDirections,fourPace,fourOrder}=currentSettings();
-    constructionDraft={rows,heightFactor,heightFraction,fourDirections,fourPace,fourOrder,constructionStart,fourRebuild:options.fourRebuild,
-      fourHeights:options.fourHeights,fourForms:options.fourForms,fourCenter:options.fourCenter,fourSource:options.fourSource};
-    screenGuide?.release();
-    if (!previousConstructionScene) return chooseVertexRoute("ordinary");
-    let scene;
-    try { scene=validateSharedScene(previousConstructionScene); }
-    catch { return showShareStatus("Не удалось восстановить сохранённый режим."); }
-    previousConstructionScene=null;
-    stop();
-    if (scene.ink) inkLab?.load(scene.ink);
-    restore(scene.settings);
-    reset(scene,{legacyEdges:scene.version===1});
-    save();
-  });
   constructionView?.addEventListener("click",()=>{
     if (!constructionActive()) return;
     constructionBounds=!constructionBounds;
@@ -27111,10 +27232,11 @@
     }
     mountSelectPickers(root);
     if (draftTwo && mainTab && !hubFour && !hubScene) mergeMotionControls();
-    const fontPicker = byId("romb-serp-font");
-    if (draftTwo && mainTab && fontPicker && !hubFour && !hubScene) {
-      mountPickerPopup(fontPicker, fontPicker.querySelector("summary"),
-        fontPicker.querySelector(".romb-route-options"), {pause:()=>{}});
+    if (draftTwo && mainTab && !hubFour && !hubScene) {
+      for (const picker of root.querySelectorAll("#romb-button-size, #romb-serp-font")) {
+        mountPickerPopup(picker, picker.querySelector("summary"),
+          picker.querySelector(".romb-route-options"), {pause:()=>{}});
+      }
     }
     byId("romb-paint-group").append(byId("romb-area-fill-controls"), byId("romb-adjacent-fill-controls"));
     if (!variantPane) mountCoinControls();
@@ -27732,7 +27854,8 @@
   }
   if (reloadRowPin && !referenceFrame) restorePinnedRows(reloadRowPin);
   if (mainTab && builder && !builder.active && !sharedScene && !referenceFrame && query.get("builder")==="1") {
-    byId("romb-builder").click();
+    if (!constructionActive() || builder.projectId) byId("romb-builder").click();
+    if (constructionActive()) selectMotionMode("free");
   }
   if (hasFrameLibrary) {
     frameLibrary = window.MayatnikRhombFrameLibrary.mount({
@@ -27764,6 +27887,7 @@
         if (text.startsWith("{")) {
           const data = JSON.parse(text);
           scene = validateSharedScene(data.scene ?? data);
+          if (motionMode(scene.settings) && scene.otherMotion) scene.settings.otherMotion=scene.otherMotion;
           if (stackPane) inkLab?.load(scene.ink);
         } else {
           const start = text.indexOf("#romb=");
@@ -27773,6 +27897,9 @@
         }
         if (!scene) throw Error("Не удалось прочитать построение.");
         stop();
+        if (builder && motionMode(scene.settings) && !builder.active && !constructionActive()) switchBuilderScene(null);
+        freeEdits=motionDraft=null;
+        if (scene.ink && !stackPane) inkLab?.load(scene.ink,{persist:false});
         restore(scene.settings);
         reset(scene);
       },

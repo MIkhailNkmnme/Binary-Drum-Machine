@@ -472,7 +472,7 @@
     return best;
   }
 
-  function mount({root,board,canvas,toggle,field,rows,readOnly=false,openPresets,refresh,change,resize,maxHeight,save,stop,switchScene,buildMode,chooseMode,locked,phases,togglePhases}) {
+  function mount({root,board,canvas,toggle,field,rows,motion,readOnly=false,openPresets,refresh,change,resize,maxHeight,save,stop,switchScene,buildMode,chooseMode,locked,phases,togglePhases}) {
     const key = "zerk_romb_builder_v1";
     const panel = document.createElement("section");
     panel.id = "romb-builder-tools";
@@ -485,6 +485,78 @@
     const groups = panel.querySelector(".rb-groups"), info = panel.querySelector(".rb-motion");
     const height = panel.querySelector("input"), title = panel.querySelector("output"), tip = panel.querySelector(".rb-tip");
     const buttons = {}, routes=panel.querySelector(".rb-routes");
+    // The same movable panel owns both sets of tools. Move the original
+    // controls, keeping their popup, input and pointer handlers intact.
+    const bar=document.createElement("div");
+    bar.className="rb-modes";
+    bar.setAttribute("role","group");
+    bar.setAttribute("aria-label","Конструктор хода");
+    const fourPanel=document.createElement("div");
+    fourPanel.className="rb-four romb-control-group";
+    fourPanel.hidden=true;
+    const fourCommands=document.createElement("div");
+    fourCommands.className="rb-four-commands";
+    const paceSlots=[];
+    function command(label,description,action,el=document.createElement("button")) {
+      el.className="rb-command";
+      el.type="button";
+      el.textContent=label;
+      el.title=description;
+      el.setAttribute("aria-label",description);
+      el.dataset.userLabel="";
+      el.hidden=false;
+      el.addEventListener("click",()=>{ if (!locked() && !drag && !readOnly) action(el); });
+      bar.append(el);
+      return el;
+    }
+    const free=command("Свободно","Свободные фигуры и оси",()=>motion.select("free"));
+    const four=command("4 фигуры","Сборка построений · четыре фигуры с общей вершиной",
+      ()=>motion.select("four"),motion.button);
+    const projects=command("Проекты","Сохранить или открыть проект",el=>{stop();openPresets(el);});
+    projects.setAttribute("aria-haspopup","dialog");
+    const menuButton=command("☰","Показать или скрыть обычные группы",()=>buttons.menu.click());
+    const fold=command("▴","Свернуть инструменты",()=>{
+      const folded=panel.classList.toggle("rb-folded");
+      fold.textContent=folded ? "▾" : "▴";
+      fold.title=folded ? "Развернуть инструменты" : "Свернуть инструменты";
+      fold.setAttribute("aria-label",fold.title);
+      fold.setAttribute("aria-expanded",String(!folded));
+      refresh();
+    });
+    fold.setAttribute("aria-expanded","true");
+    panel.querySelector(".rb-grip").after(bar);
+    fourPanel.append(fourCommands,motion.moves);
+    panel.append(fourPanel);
+    for (const control of motion.controls) {
+      // The non-editable four-triangle route also uses the two pace buttons.
+      if (control.dataset.fourPace) {
+        const home=document.createComment("pace");
+        control.before(home);
+        const slot=document.createComment("pace");
+        fourCommands.append(slot);
+        paceSlots.push({home,slot,control});
+      } else fourCommands.append(control);
+    }
+    function syncPanel(assembly,visible) {
+      panel.hidden=!visible;
+      panel.classList.toggle("rb-four-mode",assembly);
+      panel.classList.toggle("rb-menu",menu);
+      panel.classList.toggle("rb-compact",!assembly && visible && (phases() || inWave()));
+      fourPanel.hidden=!assembly;
+      for (const {home,slot,control} of paceSlots) {
+        const anchor=assembly ? slot : home;
+        if (control.parentNode!==anchor.parentNode) anchor.after(control);
+      }
+      free.setAttribute("aria-pressed",String(!assembly));
+      four.setAttribute("aria-pressed",String(assembly));
+      menuButton.setAttribute("aria-pressed",String(menu));
+      buttons.menu.setAttribute("aria-pressed",String(menu));
+      if (assembly && visible) {
+        title.textContent="Конструктор хода · 4 фигуры";
+        title.title="Переместить инструменты";
+        info.textContent="N = "+rows();
+      }
+    }
     let active = false, items = [], index = 0, magnet = true, guides = true, axes = true;
     // A saved project still drives the generator while the editor is closed.
     let projectId = "";
@@ -518,11 +590,11 @@
           links.push([a,b]);
       }
     }
-    function restore(state) {
+    function restore(state,assemblyProject) {
       routes.hidden=true;
       read(state);
       active = Array.isArray(state?.items);
-      projectId = active && typeof state.projectId==="string" ? state.projectId : "";
+      projectId = active ? (typeof state.projectId==="string" ? state.projectId : "") : (typeof assemblyProject==="string" ? assemblyProject : "");
       magnet = state?.magnet !== false;
       showLinks = state?.showLinks === true;
       axes = state?.axes !== false;
@@ -542,15 +614,18 @@
       index=0;
     }
     function showProject(id) {
-      if (!active) return;
+      if (!active && !motion.active()) return;
       projectId = id;
       camera = drag = snap = null;
       routes.hidden = true;
       sync();
     }
     function leave() {
-      if (locked() || !active) return;
+      if (locked() || (!active && !motion.active())) return;
+      stop();
       persist();
+      motion.remember();
+      if (!active) return motion.leave();
       active = false;
       projectId = "";
       sync();
@@ -566,8 +641,12 @@
         refresh();
         return;
       }
-      if (active) return leave();
+      if (active || motion.active()) return leave();
+      stop();
       switchScene(null);
+      if (!motion.resume()) startFree();
+    }
+    function startFree() {
       let saved;
       try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
       restore(saved);
@@ -590,8 +669,9 @@
       save();
     }
     function sync() {
-      const editing = active && !readOnly && !projectId;
-      root.classList.toggle("rb-editing",editing && guides && !phases() && !inWave());
+      const assembly=!active && motion.active();
+      const editing = (active || assembly) && !readOnly && !projectId;
+      root.classList.toggle("rb-editing",active && editing && guides && !phases() && !inWave());
       root.classList.toggle("rb-focus", editing && !menu && !phases());
       if (!editing || !guides || phases() || inWave()) canvas.style.cursor="";
       toggle.setAttribute("aria-pressed",String(editing));
@@ -599,9 +679,9 @@
         const pressed = String(button.dataset.builderProject===projectId);
         if (button.getAttribute("aria-pressed")!==pressed) button.setAttribute("aria-pressed",pressed);
       }
-      panel.hidden = !editing;
+      syncPanel(assembly,editing);
       if (!editing || menu || phases() || inWave()) panel.style.translate="";
-      if (!editing || !field()) return;
+      if (!editing || assembly || !field()) return;
       const {W,H}=field(), empty=!items.length;
       const p=current() || {cut:"full",mode:"stop",dx:0,dy:0,h:""};
       height.disabled=empty;
@@ -625,9 +705,7 @@
       const prefix = split ? (rowRoute==="even" ? "Чёт" : "Нечёт")+" · " : "";
       info.textContent = empty ? "＋ или ▣" : prefix+modes[p.mode]+" · "+Number(Math.hypot(p.dx,p.dy).toFixed(1))+" ∠ "+deg+"°";
       for (const id of Object.keys(cuts)) buttons[id].setAttribute("aria-pressed",String(p.cut===id));
-      panel.classList.toggle("rb-compact",phases() || inWave());
-      panel.classList.toggle("rb-menu",menu);
-      const pressed = {phases:phases(),mode:!routes.hidden,menu,magnet,axes,guides,xor:buildMode()==="xor",xnor:buildMode()==="xnor"};
+      const pressed = {phases:phases(),mode:!routes.hidden,magnet,axes,guides,xor:buildMode()==="xor",xnor:buildMode()==="xnor"};
       for (const [id,on] of Object.entries(pressed)) buttons[id].setAttribute("aria-pressed",String(on));
       buttons.mode.querySelector("span").textContent = glyphs[p.mode];
       buttons.mode.title = "Ход · "+prefix+modes[p.mode]+". Выбрать маршрут";
@@ -1324,7 +1402,7 @@
     }
     for (const type of ["pointerup","pointercancel","lostpointercapture"]) canvas.addEventListener(type,finish,true);
     let grab;
-    const canGrab=target=>!panel.classList.contains("rb-compact") && !target.closest("button,input,label");
+    const canGrab=target=>!panel.classList.contains("rb-compact") && !target.closest("button,input,label,details,.rb-four,.rb-modes");
     // Leave native scroll available on controls when the route list overflows.
     panel.addEventListener("touchstart",e=>{
       if (canGrab(e.target) && e.cancelable) e.preventDefault();
@@ -1420,7 +1498,10 @@
       });
     }
     const render=makeRenderer();
-    return {historyButtons:buttons,restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,showProject,leave,
+    return {historyButtons:buttons,restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,showProject,leave,startFree,
+      get motionEditing(){return (active || motion.active()) && !readOnly && !projectId;},
+      get edits(){return {undo,redo};},
+      restoreEdits(edits){if (edits) {undo=edits.undo;redo=edits.redo;sync();}},
       get projectId(){return projectId;}, get editing(){return active && !readOnly && !projectId;},
       get motionPeriod(){return commonPeriod;},
       get inset() {
