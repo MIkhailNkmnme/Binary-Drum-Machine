@@ -1,6 +1,62 @@
 /* Two complementary masks of the same source coordinates at each level bit. */
 (() => {
   'use strict';
+  function bindRectangle(list,buttons,apply){
+    let drag, suppressClick=false;
+    list.addEventListener('click',event=>{
+      if (!suppressClick || !event.detail) return;
+      suppressClick=false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },true);
+    list.addEventListener('pointerdown',event=>{
+      if (!event.isPrimary || event.button!==0) return;
+      suppressClick=false;
+      const target=event.target.closest('button') || list;
+      target.setPointerCapture(event.pointerId);
+      list.dataset.selecting='';
+      drag={id:event.pointerId,x:event.clientX,y:event.clientY,
+        add:event.ctrlKey || event.metaKey || event.shiftKey};
+    });
+    function update(event){
+      if (!drag || event.pointerId!==drag.id) return;
+      const x=event.clientX,y=event.clientY;
+      if (!drag.frame) {
+        if (Math.hypot(x-drag.x,y-drag.y)<4) return;
+        const doc=list.ownerDocument;
+        drag.frame=doc.createElement('div');
+        drag.frame.className='level-selection-frame';
+        (doc.fullscreenElement || doc.body).append(drag.frame);
+      }
+      const left=Math.min(x,drag.x), top=Math.min(y,drag.y);
+      const right=Math.max(x,drag.x), bottom=Math.max(y,drag.y);
+      Object.assign(drag.frame.style,{left:left+'px',top:top+'px',
+        width:Math.max(1,right-left)+'px',height:Math.max(1,bottom-top)+'px'});
+      drag.next=new Set();
+      for (const {button,key} of buttons()) {
+        const r=button.getBoundingClientRect();
+        const hit=r.width && r.height && r.right>left && r.left<right && r.bottom>top && r.top<bottom;
+        if (hit) drag.next.add(key);
+        button.toggleAttribute('data-brushed',!!hit);
+      }
+    }
+    function finish(event){
+      if (!drag || drag.id!==event.pointerId) return;
+      const commit=event.type==='pointerup';
+      if (commit) update(event);
+      const done=drag;
+      drag=null;
+      delete list.dataset.selecting;
+      if (!done.frame) return;
+      done.frame.remove();
+      for (const {button} of buttons()) button.removeAttribute('data-brushed');
+      suppressClick=true;
+      if (commit && done.next.size) apply(done.next,done.add);
+    }
+    list.addEventListener('pointermove',update);
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) list.addEventListener(type,finish);
+  }
+
   // Store a joined pair as a single point, or two points when pulled apart.
   function bindPair({panel,columns,container=panel,key,frame,handle,onPlace}) {
     const homes=new Map();
@@ -799,62 +855,12 @@
       for (const group of groups) {
         const list=group.querySelector('.level-depth-list');
         bindTracking(group.querySelector('.level-track-previews'),+group.dataset.bit);
-        bindRectangle(list);
+        bindRectangle(list,buttons,(hits,add)=>{
+          setPreviews(add ? new Set([...previews,...hits]) : hits);
+        });
       }
     } else all.onclick=()=>choose(null);
 
-    function bindRectangle(list){
-      let drag, suppressClick=false;
-      list.addEventListener('click',event=>{
-        if (!suppressClick || !event.detail) return;
-        suppressClick=false;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      },true);
-      list.addEventListener('pointerdown',event=>{
-        if (!event.isPrimary || event.button!==0) return;
-        suppressClick=false;
-        const target=event.target.closest('button') || list;
-        target.setPointerCapture(event.pointerId);
-        drag={id:event.pointerId,x:event.clientX,y:event.clientY,
-          add:event.ctrlKey || event.metaKey || event.shiftKey};
-      });
-      function update(event){
-        if (!drag || event.pointerId!==drag.id) return;
-        const x=event.clientX,y=event.clientY;
-        if (!drag.frame) {
-          if (Math.hypot(x-drag.x,y-drag.y)<4) return;
-          const doc=list.ownerDocument;
-          drag.frame=el('div',{className:'level-selection-frame'});
-          (doc.fullscreenElement || doc.body).append(drag.frame);
-        }
-        const left=Math.min(x,drag.x), top=Math.min(y,drag.y);
-        const right=Math.max(x,drag.x), bottom=Math.max(y,drag.y);
-        Object.assign(drag.frame.style,{left:left+'px',top:top+'px',
-          width:Math.max(1,right-left)+'px',height:Math.max(1,bottom-top)+'px'});
-        drag.next=new Set(drag.add ? previews : []);
-        for (const {button,key} of buttons()) {
-          const r=button.getBoundingClientRect();
-          const hit=r.width && r.height && r.right>left && r.left<right && r.bottom>top && r.top<bottom;
-          if (hit) drag.next.add(key);
-          button.toggleAttribute('data-brushed',!!hit);
-        }
-      }
-      function finish(event){
-        if (!drag || drag.id!==event.pointerId) return;
-        const commit=event.type==='pointerup';
-        if (commit) update(event);
-        const done=drag;
-        drag=null;
-        if (!done.frame) return;
-        done.frame.remove();
-        for (const {button} of buttons()) button.removeAttribute('data-brushed');
-        suppressClick=true;
-        if (commit) setPreviews(done.next);
-      }
-      list.addEventListener('pointermove',update);
-      for (const type of ['pointerup','pointercancel','lostpointercapture']) list.addEventListener(type,finish);
-    }
     original.setAttribute('role','button');
     original.title='Вернуть оригинал на основное поле';
     original.onclick=()=>{if (gallery() && options().parityOnly) choose(null);};
@@ -1095,5 +1101,5 @@
       reposition(){if (controlsOnly) placePanel();}
     };
   }
-  window.RhombParityStrip={mount,bindPair};
+  window.RhombParityStrip={mount,bindPair,bindRectangle};
 })();

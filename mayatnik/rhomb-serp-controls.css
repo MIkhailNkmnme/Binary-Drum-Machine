@@ -1078,6 +1078,44 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       &::-webkit-color-swatch-wrapper { padding:1px; }
     }
   }
+  #rhomb-pendulum #romb-controls .level-grid-palette button.level-stats.gz-hx {
+    display:flex; align-items:center; justify-content:center;
+    padding:0 5px; white-space:nowrap; color:var(--edge);
+  }
+  #rhomb-pendulum #romb-level-list[data-discrete] {
+    width:min(100vw,calc(2 * var(--serp-width) + 6px));
+    & .level-tile-panel {
+      min-height:0; overflow:auto; scrollbar-width:thin; padding:2px;
+      overscroll-behavior:contain; user-select:none;
+    }
+    & .level-tiles, & .level-tile-nav {
+      display:grid; gap:var(--serp-gap); grid-auto-rows:var(--serp-height);
+    }
+    & .level-tiles {
+      grid-template-columns:repeat(var(--level-columns,8),minmax(0,1fr));
+      touch-action:none;
+    }
+    & .level-tile-nav {
+      position:sticky; top:0; z-index:2; background:#0e151e;
+      grid-template-columns:var(--serp-quarter) 1fr var(--serp-quarter);
+      align-items:center; text-align:center; padding-bottom:var(--serp-gap);
+    }
+    & .level-tile-nav output { font:inherit; color:var(--edge); }
+    & button.gz-hx {
+      width:100%; min-width:0; padding:0; height:var(--serp-height);
+      display:flex; justify-content:center; align-items:center; isolation:isolate;
+      clip-path:var(--serp-hex); color:#dfe6f5; background:#465460;
+    }
+    & button.gz-hx::before {
+      content:""; position:absolute; z-index:-1; inset:1px;
+      clip-path:inherit; background:var(--romb-button-fill);
+    }
+    & button.gz-hx[aria-pressed=true] { background:#ffcf7d; color:#ffcf7d; }
+    & button.gz-hx[aria-pressed=true]::before { inset:2px; }
+    & button.gz-hx:is(:hover,:focus-visible,[data-brushed]) { background:var(--edge); }
+    & button.gz-hx[data-brushed]::before { inset:2px; background:#1d4050; }
+    & button.gz-hx:disabled { filter:brightness(.5); }
+  }
   :scope #romb-level-list form button {
     width:var(--serp-quarter); padding:0; clip-path:var(--serp-hex);
   }
