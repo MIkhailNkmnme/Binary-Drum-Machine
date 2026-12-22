@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.950</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.951</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -113,8 +113,8 @@
   <script defer src="rhomb-four-triangles.js?v=916"></script>
   <script defer src="rhomb-side-frames.js?v=003"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="rhomb-pass-strip.js?v=945"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=950"></script>
+  <script defer src="rhomb-pass-strip.js?v=951"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=951"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -505,24 +505,32 @@
     #rhomb-pendulum.romb-draft-mobile .romb-flat-transport #romb-hub-brand-anchor:has(.romb-pass-slot) #romb-hub-brand-left .romb-brand-label {
       width:max(0px,calc(100% - var(--romb-step-track) / 4)); justify-self:end;
     }
+    #rhomb-pendulum #romb-field-view-group label.romb-pass-setting {
+      display:flex;align-items:center;justify-content:space-between;gap:3px;
+      padding-inline:9px;cursor:text;color:#c6e7ef;
+    }
+    #rhomb-pendulum #romb-field-view-group label.romb-pass-setting[hidden] {display:none!important}
+    #rhomb-pendulum #romb-field-view-group .romb-pass-setting input {
+      position:relative;min-width:0;width:0;flex:1;height:100%;text-align:center;
+      color:#90e6fc;background:#0b1922;padding:0;border:0;border-radius:0;
+      font:inherit;user-select:text;cursor:text;
+    }
+    #romb-field-view-group .romb-pass-setting input::placeholder {color:#98c0d0}
+    #romb-field-view-group .romb-pass-setting input:is(:invalid,[aria-invalid=true]) {outline:1px solid #ff836b}
     #romb-pass-strip:not([hidden]) {
       position:fixed;z-index:32;left:50%;transform:translateX(-50%);
-      bottom:calc(45px + env(safe-area-inset-bottom));width:min(1110px,98vw);
-      display:flex;gap:4px;align-items:center;color:#c6e7ef;background:#0b1620;
-      padding:3px 5px;font:12px/1.3 "Zerk Teletype",monospace;user-select:none;
+      bottom:calc(45px + env(safe-area-inset-bottom));width:max-content;max-width:98vw;
+      display:flex;gap:2px;align-items:center;overflow-x:auto;overscroll-behavior:contain;
+      padding:2px;scrollbar-width:none;user-select:none;touch-action:pan-x;
     }
-    #romb-pass-strip output {white-space:pre;text-align:center;min-width:78px}
-    #romb-pass-strip > .gz-hx {width:32px;min-width:32px;color:#a1dfe6}
-    #romb-pass-strip > div {display:flex;gap:2px;flex:1;min-width:0}
-    #romb-pass-strip > div button {
-      flex:1;min-width:0;padding:0;display:grid;grid-template-rows:clamp(28px,6vh,54px) 18px;
-      align-items:center;justify-items:center;border:0;background:#122533;color:#91afbe;
-      font:inherit;cursor:pointer;
+    #romb-pass-strip::-webkit-scrollbar {display:none}
+    #romb-pass-strip > button {
+      flex:none;display:block;padding:0;margin:0;min-width:0;width:auto;height:clamp(38px,7vh,64px);
+      border:none;background:transparent;cursor:pointer;
     }
-    #romb-pass-strip canvas {height:100%;width:100%;object-fit:contain;min-width:0}
-    #romb-pass-strip span.gz-hx {height:18px;width:100%;justify-content:center}
-    #romb-pass-strip button[aria-pressed=true] {outline:1px solid #ffc269;color:#ffc269}
-    #romb-pass-strip button:is(:hover,:focus-visible) {color:#79e4ff;outline:1px solid currentColor}
+    #romb-pass-strip canvas {display:block;height:100%;width:auto;max-width:35vw;object-fit:contain}
+    #romb-pass-strip button[aria-pressed=true] {outline:1px solid #ffc269}
+    #romb-pass-strip button:is(:hover,:focus-visible) {outline:1px solid #79e4ff}
     #romb-handset {display:grid; width:120px; gap:2px; user-select:none}
     #romb-manual-pad button[data-key-down] {background:#87edff!important}
     #romb-manual-pad button[data-key-down]::before {inset:2px!important;background:#165f83!important}
@@ -4001,7 +4009,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=949">Инструкция</a>
+      <a href="romb-instruction.html?v=951">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -4017,7 +4025,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.950</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.951</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">

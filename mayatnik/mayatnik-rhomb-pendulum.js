@@ -1912,13 +1912,32 @@
 
   let byPass=false;
   const passStrip = draftTwo && mainTab && !scenePlayer ? window.RhombPassStrip?.({
-    group:byId("romb-field-view-group"),stepSize,canvas,
+    group:byId("romb-field-view-group"),stepSize,canvas,maxFrame,
+    resize() {
+      if (byPass && !fieldResize && !libraryRestoring) {
+        const from=stepPosition();
+        stop();
+        const unit=passWidth();
+        if (unit) goToPass(Math.ceil(from/unit)*unit);
+        else syncTransport();
+      }
+      save();
+    },
+    loaded() {
+      // A link can start a long seek before IndexedDB finishes opening.
+      if (pending>0 && seekTarget!==null && passWidth() && !libraryRestoring && !fieldResize &&
+          passStrip.nearest(seekTarget,frame)) {
+        seek(seekTarget,0,playing);
+        if (playing && !pending) nextBatchAt=performance.now()+delay;
+        finishStepBeforePainting=pending!==0;
+      }
+      syncFrameSlider();
+    },
     toggle() {
       if (libraryRestoring || fieldResize || !field) return;
       const from=stepPosition()+(cycle?.period ? cycle.lap*cycle.period : 0);
       stop();
       byPass=!byPass;
-      passStrip.clear();
       configureCycle();
       const unit=passWidth();
       if (unit) goToPass(Math.max(unit,Math.ceil(from/unit)*unit));
@@ -1928,8 +1947,19 @@
     go:goToPass
   }) : null;
   function passWidth() {
+    const stride=passStrip && field ? passStrip.steps(Number(size.value),field.W) : 0;
     return byPass && field && !fieldWave?.values && !constructionFrames && !handLoop &&
-      !steering && !frameSequenceActive() && !manualFilm?.active && field.W<=maxFrame ? field.W : 0;
+      !steering && !frameSequenceActive() && !manualFilm?.active && stride<=maxFrame ? stride : 0;
+  }
+  function selectPassLibrary(unit) {
+    // Mutable external inputs cannot be resumed from bits and motion alone.
+    const transient=groupActive() || manualTurns.length || builder?.active || erasureOrigin ||
+      sequenceSearch?.altersField() || options.foldHold>=0 || options.apexPaint ||
+      openFieldWidth || openFieldHeight || fieldStack?.active;
+    const routes=[routeChanges,verticalRouteChanges,reversalChanges,bounceChanges,insideBounceChanges];
+    const key=JSON.stringify(["passes-v1",unit,field.W,field.H,motionKey(),options,
+      routes.map(map=>[...map]),selectedAssembly,phaseZeroTrail,inkLab?.active && inkLab.capture()]);
+    passStrip.selectScene(key,!transient);
   }
   function goToPass(target,playOn=false) {
     const unit=passWidth();
@@ -1939,6 +1969,7 @@
     if (playOn && (target>last || target<unit)) { stop(); redraw(); return; }
     if (!playOn && !pendingSharedView && !libraryRestoring) editHistory?.move(at,0);
     seek(at,0,playOn);
+    if (playOn && !pending) nextBatchAt=performance.now()+delay;
     finishStepBeforePainting=pending!==0;
     syncFrameSlider();
   }
@@ -2089,6 +2120,7 @@
       }
     }
     byPass=!!passStrip && saved.byPass===true;
+    passStrip?.configure(saved.passLength,Number(size.value));
     if (Number.isSafeInteger(saved.step)) stepSize.value = clamp(saved.step, 1, maxStep);
     if (Number.isSafeInteger(saved.speed)) speed.value = clamp(saved.speed, 0, Number(speed.max));
     if (["off", "overlay", "xor", "and"].includes(saved.combination)) combineMode.value = saved.combination;
@@ -2489,6 +2521,7 @@
       ...(builder?.active ? {rhombBuilder:builder.capture()} : {}),
       rows: Number(size.value), factor: ["unlimited", "fraction"].includes(width.value) ? width.value : Number(width.value),
       step: stepCount(), speed: Number(speed.value), ...(byPass ? {byPass:true} : {}),
+      ...(passStrip?.formula ? {passLength:passStrip.formula} : {}),
       verticalMotion: verticalMotion.value, halves: {x: halves.x?.value, y: halves.y?.value},
       ...(verticalCut ? {verticalCut, verticalPace} : {}),
       horizontalMotion: horizontalMode(),
@@ -6187,7 +6220,13 @@
   function rememberAdjacentFrame() {
     if (!checkpointLimit || checkpoints.has(frame)) return;
     if (checkpoints.size >= checkpointLimit) checkpoints.delete(checkpoints.keys().next().value);
-    checkpoints.set(frame, {...captureMotionState(), apexWave, ink:field.ink?.slice(), inkInput:field.inkInput?.slice(), phaseZeroAge:field.phaseZeroAge?.slice(), voidLevels:field.voidLevels, bits: field.val.slice(), width: field.W, height: field.H});
+    checkpoints.set(frame,captureCheckpoint());
+  }
+
+  function captureCheckpoint() {
+    return {...captureMotionState(), apexWave, ink:field.ink?.slice(), inkInput:field.inkInput?.slice(),
+      phaseZeroAge:field.phaseZeroAge?.slice(), voidLevels:field.voidLevels, bits:field.val.slice(),
+      width:field.W, height:field.H};
   }
 
   function seek(target, lap = cycle && target >= cycle.start ? cycle.lap : 0, keepPlayback = false, preserveWave = false) {
@@ -6217,7 +6256,15 @@
     const latest = target - needPrevious;
     const current = frame <= latest ? frame : 0;
     const replayPin=options.foldMode!=="off" && options.foldHold>0 && frame<options.foldHold && latest>=options.foldHold;
-    const checkpoint = findCheckpoint(replayPin ? options.foldHold-1 : latest, current);
+    const ceiling=replayPin ? options.foldHold-1 : latest;
+    let checkpoint=findCheckpoint(ceiling,current);
+    const stride=byPass && !privateRunDepth && !libraryRestoring && passWidth();
+    if (stride) {
+      passStrip.sync(byPass,stride);
+      selectPassLibrary(stride);
+      const pass=passStrip.nearest(ceiling,checkpoint?.at ?? current);
+      if (pass && !(hasFieldAxisA && pass.at%2 && pass.saved.fieldAxisAOffset==null)) checkpoint=pass;
+    }
     const start = checkpoint?.at ?? current;
     const retreat = hubFour && target < frame && frame - target < target - start;
     if (target !== frame || needPrevious) frameDifference = differenceAnchor = null;
@@ -10545,7 +10592,10 @@
       if (passStrip && !privateRunDepth && !libraryRestoring) {
         const unit=passWidth();
         passStrip.sync(byPass,unit);
-        if (unit && !pending && !fieldResize) passStrip.show(frame,maxFrame);
+        if (unit && !pending && !fieldResize && !fieldError && frame && frame%unit===0) {
+          selectPassLibrary(unit);
+          passStrip.show(frame,playbackBounds.get(canvas),field.val.length*fieldBytesPerCell(),captureCheckpoint);
+        }
       }
       if (separateHalfPhases) syncHalfPhaseRulerSpace();
     } finally {
@@ -16186,7 +16236,7 @@
     const stride=String(unit || 1);
     if (frameSlider.step!==stride) frameSlider.step=stride;
     const end = unit ? unit*Math.min(Math.floor(maxFrame/unit),
-      Math.max(128,Math.ceil((Math.max(actualFrame,targetFrame??0)+unit)/unit/128)*128)) :
+      Math.max(128,Math.ceil((Math.max(actualFrame,targetFrame??0,passStrip.lastFrame)+unit)/unit/128)*128)) :
       constructionFrames ? constructionFrames.last : wave ? Math.min(maxFrame, Math.max(savedEnd, wave.sourceControl === null ? 128 : normalSliderMax, Math.ceil((Math.max(actualFrame, targetFrame ?? 0) + 1) / 128) * 128))
       : Math.max(savedEnd, cycle?.period ? cycle.start + cycle.period - 1
         : Math.max(normalSliderMax, expectedEnd <= maxFrame ? expectedEnd : 0));
@@ -21755,6 +21805,9 @@
             if (manualSegment && !manualSegment.group) appendManualStep(manualSegment.dx,manualSegment.dy);
             advanceFrame();
             pending--;
+            if (byPass && pending && seekTarget!==null && !libraryRestoring && !privateRunDepth) {
+              passStrip.crossed(frame,seekTarget,field,colorWords,field.val.length*fieldBytesPerCell(),captureCheckpoint);
+            }
             if (!pending && manualSegment) {
               const finish=manualSegment.finishLoop;
               manualSegment=null;
