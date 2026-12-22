@@ -187,7 +187,7 @@
     }
     for (const k of ['a','b','c']) if (/^#[0-9a-f]{6}$/i.test(saved?.[k])) o[k]=saved[k];
     Object.assign(o,colorSettings(saved));
-    // The separate strip window belongs to the current page, never to a preset.
+    // The strip panel belongs to the current page, never to a preset.
     o.parityStrip=false;
     o.red=fromHex(o.a); o.green=fromHex(o.b); o.blue=fromHex(o.c);
     return o;
@@ -344,16 +344,12 @@
       const open=tableOpen(), tracking=following(0) || following(1);
       const showStrip=strip?.isOpen();
       if (o.mode!=='levels' || (!tracking && !open && !showStrip && !usesGrayGroups() && !needsDepths())) return;
-      if (current && current.kind===kind && current.number===number && current.revision===revision) {
-        if (showStrip && !current.sources.length) {
-          current.sources=sources.filter(f=>f?.ink && f.val && f.W>0 && f.H>0);
-          refreshDepths();
-        }
-        return;
-      }
+      // Keep references to the displayed field so a paused frame is ready on open.
+      const fields=strip ? sources.filter(f=>f?.ink && f.val && f.W>0 && f.H>0) : [];
+      if (current && current.kind===kind && current.number===number && current.revision===revision &&
+          current.sources.length===fields.length && fields.every((f,i)=>f===current.sources[i])) return;
       exportJob?.abort();
       if (current && (current.kind!==kind || current.number===number)) recent.clear();
-      const fields=showStrip ? sources.filter(f=>f?.ink && f.val && f.W>0 && f.H>0) : [];
       current={kind,number,revision,sources:fields,bins:countLevels(sources,!!refreshDepths || tracking)};
       preparePalettes();
       if (open) paintTable();
@@ -1266,7 +1262,7 @@
       function syncDepths() {
         const depths=[syncZeroParity(),syncOneParity()];
         if (strip) {
-          let maxDepth=Math.max(...limits);
+          let maxDepth=Math.max(...limits,o.parityOnly?.depth || 1);
           if (current && strip.isOpen()) for (const n of current.bins.keys()) maxDepth=Math.max(maxDepth,32-Math.clz32(n));
           strip.sync(current,maxDepth);
         }
@@ -1354,6 +1350,15 @@
           levelInks.clear();
           saveColors();
         }
+        const offsetSteps=[];
+        if (levelGroups) for (const delta of [-1,1]) {
+          const title=(delta<0 ? 'Уменьшить' : 'Увеличить')+' отступ для '+name;
+          const arrow=el('button',{type:'button',title,textContent:delta<0 ? '◀' : '▶'});
+          arrow.setAttribute('aria-label',title);
+          arrow.onclick=()=>setOffset(Math.min(31,Math.max(0,o.followMinus[bit]+delta)));
+          offset.parentElement[delta<0 ? 'before' : 'after'](arrow);
+          offsetSteps.push(arrow);
+        }
         offset.oninput=()=>{
           if (offset.value!=='' && offset.validity.valid) setOffset(offset.valueAsNumber);
         };
@@ -1422,6 +1427,10 @@
           follow.setAttribute('aria-pressed',String(following(bit)));
           if (offset.ownerDocument.activeElement!==offset && offset.valueAsNumber!==o.followMinus[bit])
             offset.value=o.followMinus[bit];
+          if (offsetSteps.length) {
+            offsetSteps[0].disabled=o.followMinus[bit]===0;
+            offsetSteps[1].disabled=o.followMinus[bit]===31;
+          }
           minus.disabled=depth<=1;
           plus.disabled=depth>=limit;
           const label='Разряд '+depth+' из '+limit;
@@ -1743,8 +1752,10 @@
           board,settings,options:()=>o,bitAt,
           onOpenChange(open) {
             stripButton.setAttribute('aria-pressed',String(open));
-            if (open) change(true);
-            else if (current) current.sources=[];
+            if (open) {
+              syncDepths();
+              if (!current?.sources.length) change(true);
+            }
           },
           select(part) {
             o.parityOnly=part && {...part,fixed:true};
@@ -1779,7 +1790,8 @@
         stripButton.innerHTML='<span aria-hidden="true">Л</span>';
         stripButton.dataset.rombHoverTitle='Лента';
         stripButton.dataset.userLabel='';
-        stripButton.setAttribute('aria-label','Лента разрядов в отдельном окне');
+        stripButton.setAttribute('aria-label','Лента разрядов слева на поле');
+        stripButton.setAttribute('aria-controls','romb-parity-strip');
         stripButton.setAttribute('aria-pressed','false');
         window.addEventListener('storage',e=>{if (e.key===presetKey) renderPresets();});
       }
@@ -2002,9 +2014,19 @@
         closeTable();
       }
       function openTable() {
-        const child=window.open('','_blank','popup,resizable=yes,scrollbars=yes,width=540,height=720');
+        const data=document.documentElement.dataset;
+        const width=Math.min(screen.availWidth,Math.max(280,Number(data.levelsWidth)||540));
+        const height=Math.min(screen.availHeight,Math.max(180,Number(data.levelsHeight)||720));
+        const child=window.open('','_blank','popup,resizable=yes,scrollbars=yes,width='+width+',height='+height);
         if (!child) { table.show(); return; }
         popup=child;
+        function rememberSize() {
+          if (popup!==child || levelsOnly || !child.innerWidth || !child.innerHeight) return;
+          data.levelsWidth=child.innerWidth;
+          data.levelsHeight=child.innerHeight;
+        }
+        child.addEventListener('resize',rememberSize);
+        rememberSize();
         const doc=child.document;
         doc.documentElement.lang='ru';
         doc.title=levelsOnly?'Уровни 1 · Плеер':'Уровни 1 · Ромб‑2';

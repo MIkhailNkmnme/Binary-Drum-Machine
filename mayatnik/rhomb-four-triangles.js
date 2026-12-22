@@ -71,7 +71,7 @@
 
   function period(rows, options, field) {
     const {fourPath,fourPace}=options;
-    if (fourPath === "vertical") return distance(rows,field,options) * (fourPace==="together" ? 2 : 8);
+    if (fourPath === "vertical") return distance(rows,field,options) * (fourPace==="through" ? 4 : fourPace==="together" ? 2 : 8);
     return (rows-1) * (fourPath === "sides" ? 4 : 2) * (fourPace === "turns" ? 4 : 1);
   }
 
@@ -96,11 +96,13 @@
       const travel = distance(r+1,field,options);
       const moves = movement(options);
       const order = validOrder(options.fourOrder) ? options.fourOrder : "1234";
-      const active = !n || options.fourPace==="together" ? -1 : Number(order[Math.floor((n-1)/(2*travel))%4])-1;
+      const through=options.fourPace==="through";
+      const active = !n || through || options.fourPace==="together" ? -1 : Number(order[Math.floor((n-1)/(2*travel))%4])-1;
       return normals.map(([dx,dy],side) => {
         const flash = active===-1 || side===active;
         const [mx,my] = normals[arrows.indexOf(moves[side])];
-        const shift = flash ? swing(n,travel) : 0;
+        // Signed movement 0 → L → 0 → −L → 0, one cell per step.
+        const shift = through ? swing(n+travel,2*travel)-travel : flash ? swing(n,travel) : 0;
         if (fixedTip(options)) {
           const spec=movingEdge(specs[side],mx,my,shift);
           return {x:(field.W-1)/2,y:(field.H-1)/2,along:0,flash,spec};
@@ -142,8 +144,10 @@
   function trackBounds(rows,options,field) {
     let left=field.W,right=0,top=field.H,bottom=0;
     const span=distance(rows,field,options);
-    for (const frame of [1,span+1]) {
-      for (const {points} of shapes(rows,frame,{...options,fourPace:"together"},field,true)) {
+    const through=options.fourPace==="through";
+    const all=through ? options : {...options,fourPace:"together"};
+    for (const frame of through ? [1,span+1,3*span+1] : [1,span+1]) {
+      for (const {points} of shapes(rows,frame,all,field,true)) {
         for (const [x,y] of points) {
           left=Math.min(left,x-.5); right=Math.max(right,x+.5);
           top=Math.min(top,y-.5); bottom=Math.max(bottom,y+.5);

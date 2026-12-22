@@ -95,7 +95,7 @@
       text-transform:lowercase !important;
     }
     #rhomb-pendulum :is(.romb-control-group,#romb-level-groups,#romb-level-table,
-        #romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,.romb-links)
+        #romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,#romb-builder-tools,#romb-parity-strip,.romb-links)
         :is(button,summary,.gz-half,.gz-nm,[data-serp-face]):not(.zgh-title,.romb-top-tab,.romb-top-tab *) {
       text-transform:none !important;
     }
@@ -434,10 +434,9 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum .romb-foldable[data-romb-draft-open-up] > .romb-group-panel > .romb-group-content::after {
     grid-row:1; transform:scaleY(-1);
   }
-  #rhomb-pendulum #romb-builder-tools { --menu-width:127px; --menu-height:31px; }
   /* Menu geometry is independent of the chosen face and the top tab strip. */
   #rhomb-pendulum :is(.romb-control-group,#romb-level-groups,#romb-level-table,
-      #romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,.romb-links) {
+      #romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,#romb-builder-tools,#romb-parity-strip,.romb-links) {
     --serp-width:var(--menu-width);
     --serp-half:calc((var(--serp-width) - var(--serp-gap)) / 2);
     --serp-quarter:calc((var(--serp-half) - var(--serp-gap)) / 2);
@@ -741,7 +740,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   :scope #romb-level-groups, :scope #romb-level-groups .level-summary {
     grid-template-columns:repeat(2,var(--serp-width)); gap:var(--serp-gap);
   }
-  /* The floating palette and the separate strip use the same two group shells. */
+  /* The floating palette and the inline strip use the same two group shells. */
   #rhomb-pendulum :is(#romb-level-groups,#romb-parity-strip) .romb-control-group {
     --c:var(--edge); --romb-group-color:var(--edge); --gz-bg:var(--romb-button-fill);
     box-sizing:border-box; width:var(--serp-width); align-self:start;
@@ -765,13 +764,78 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     & :is(button,summary).gz-hx:focus-visible { background:white; }
     & input[type=number] { user-select:text; text-align:center; }
   }
+  #rhomb-pendulum #romb-parity-strip {
+    position:fixed; z-index:66; top:calc(var(--tab-row-top,env(safe-area-inset-top,0px)) + 36px);
+    bottom:var(--romb-bottom-space,42px); left:env(safe-area-inset-left,0px);
+    width:min(100%,calc(2 * var(--menu-width) + 5px)); pointer-events:auto; user-select:none;
+    color-scheme:dark; text-align:center; touch-action:pan-y;
+    & .parity-rows { touch-action:pan-y; }
+    & header button.gz-hx {
+      display:flex; align-items:center; justify-content:center; position:relative; isolation:isolate;
+      color:#e1f2ec; background:#54788c; cursor:pointer; border:0; padding:0;
+    }
+    & header button.gz-hx::before { content:""; position:absolute; inset:1px; z-index:-1; background:var(--romb-button-fill); }
+    & header button.gz-hx:is(:hover,:focus-visible,[aria-pressed=true]) { background:#76cfef; }
+    & .parity-play {
+      display:flex; gap:1px;
+      & button.gz-hx { width:var(--serp-quarter); }
+      & button.gz-hx[data-target=romb-play] { width:var(--serp-half); }
+    }
+    &[data-overview] {
+      right:env(safe-area-inset-right,0px); width:auto; z-index:100; background:#081922;
+      & .parity-rows { overflow:hidden; }
+      & tbody {
+        display:grid; height:100cqh; grid-template-columns:repeat(var(--columns),minmax(0,1fr));
+        grid-template-rows:repeat(var(--lines),minmax(0,1fr)); gap:2px;
+      }
+      & tbody tr { min-height:0; grid-template-rows:minmax(0,1fr); }
+      & tbody th { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+      & .parity-side {
+        display:grid; grid-template-rows:min(16px,40%) repeat(var(--blocks),minmax(0,1fr));
+        min-width:0; min-height:0; padding:0; border:0; background:#0b1c27;
+      }
+      & .parity-side button {
+        min-height:0; height:100%; overflow:hidden; color:var(--edge); margin:0; padding:0;
+        display:grid; place-items:center; font-size:0!important;
+      }
+      & .parity-side button::after { content:attr(data-short); font:12px/1 monospace; grid-area:1/1; }
+      & .parity-side button span { display:none; }
+      & .parity-side canvas {
+        width:100%; height:100%; min-height:0; margin:0; object-fit:contain;
+        background:transparent; outline:none;
+      }
+    }
+    & .parity-side canvas { position:static; max-width:100%; touch-action:pan-y; }
+    .parity-settings{display:grid;grid-template-columns:repeat(2,var(--menu-width));
+    justify-content:center;align-items:start;gap:1px;flex:none;max-height:50%;overflow:auto;
+    overscroll-behavior:contain;scrollbar-width:none;padding:2px;border-bottom:1px solid #386374}
+    .level-branch section,.level-parity,.parity-zero{display:contents}
+    .level-choices,.level-steps,.level-follow,.level-depth-list{display:grid;align-items:center;gap:1px}
+    .level-choices{margin-top:1px}
+    .level-steps{grid-template-columns:var(--serp-quarter) minmax(0,1fr) var(--serp-quarter)}
+    .level-follow{grid-template-columns:minmax(0,1fr) 19px 32px 19px}
+    .level-follow input{width:22px;appearance:textfield}
+    .level-follow input::-webkit-inner-spin-button{appearance:none}
+    .level-depth-list{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .level-zero-color{width:32px;height:calc(var(--menu-height) - 2px);cursor:pointer;padding:0;border:0;background:transparent}
+    .level-zero-color::-webkit-color-swatch-wrapper{padding:1px}
+    .level-brightness input{width:100%;height:var(--menu-height);accent-color:var(--edge);margin:0;grid-column:1/-1;grid-row:2}
+  }
+  #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)):has(#romb-parity-strip[data-overview]) :is(#romb-field,#romb-level-groups,#romb-parity-launcher) { visibility:hidden; }
+  #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-parity-strip { display:none; }
   #rhomb-pendulum #romb-parity-strip .level-branch {
     & .zgh-head[aria-expanded=true]::before {
       content:""; position:absolute; inset:0 0 50%; background:var(--edge); pointer-events:none;
     }
     & .zgh-head { cursor:pointer; }
     & :is(.level-steps,.level-depth-list,.level-follow) button.gz-hx { padding:0; }
-    & .level-picker { min-width:0; }
+    & .romb-group-content { justify-items:stretch; }
+    & :is(.level-picker,.level-steps,.level-follow,.level-depth-list,.level-parity > output,.parity-zero > label) {
+      width:100%; min-width:0; box-sizing:border-box;
+    }
+    & .level-follow button:not(:first-child) { --gz-n:5px; --serp-inner-cut:4px;
+      clip-path:polygon(0 50%,5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%) }
+    & .level-follow button:not(:first-child)::before { --cut:4px; }
     & .level-picker summary::-webkit-details-marker { display:none; }
     & .level-picker summary { justify-content:center; }
     & .level-picker summary::after { flex:none; }

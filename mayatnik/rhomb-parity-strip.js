@@ -8,39 +8,43 @@
     root.setAttribute('role','region');
     root.tabIndex=-1;
     root.innerHTML=`
-      <header><output>Ожидание кадра</output>
+      <header><button type="button" class="gz-hx" data-overview aria-pressed="false" title="Вместить все разряды на поле">Все ромбы</button>
+        <button type="button" class="gz-hx" data-return hidden>К полю</button>
+        <span class="parity-play" hidden>
+          <button type="button" class="gz-hx" data-target="romb-step-back" aria-label="Шаг назад">◀</button>
+          <button type="button" class="gz-hx" data-target="romb-play" aria-label="Пуск или пауза">▶</button>
+          <button type="button" class="gz-hx" data-target="romb-step" aria-label="Шаг вперёд">▶</button>
+        </span>
+        <output>Ожидание кадра</output>
         <span class="parity-filter"><output data-selected hidden></output>
           <button type="button" data-all title="Снять фильтр разряда на исходном поле">Все части</button></span>
-        <button type="button" data-up title="Перейти в исходное окно, оставив ленту открытой">К полю</button>
+        <button type="button" data-up title="Свернуть ленту и вернуться к полю">К полю</button>
         <button type="button" data-close title="Закрыть ленту, сохранив выбранную часть на поле">Закрыть</button></header>
       <div class="parity-rows">
         <table aria-label="Разряды по уровням">
-          <colgroup><col><col class="parity-depth"><col></colgroup>
-          <thead><tr><th scope="col">Нечётные</th><th scope="col">Разряд и шаг</th><th scope="col">Чётные</th></tr></thead>
+          <thead><tr><th scope="col">Нечётные</th><th scope="col">Чётные</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>`;
     const css=el('style',{textContent:`
-      #romb-parity-strip{height:100%;margin:0;box-sizing:border-box;--row:15px;
+      #romb-parity-strip{margin:0;box-sizing:border-box;--row:var(--menu-height,15px);
         background:#0b1721;color:#d4e5ea;
         font:11px/15px "Zerk Teletype",monospace;display:flex;flex-direction:column;overflow:hidden;outline:none}
-      #romb-parity-strip [hidden]{display:none!important}
+      #romb-parity-strip[hidden],#romb-parity-strip [hidden]{display:none!important}
       #romb-parity-strip header{flex:none;margin:0;background:#102431;display:flex;align-items:center;
         justify-content:center;gap:2px 5px;flex-wrap:wrap;padding:2px;border-bottom:1px solid #386374}
       #romb-parity-strip .parity-filter{display:flex;align-items:center;gap:4px}
       #romb-parity-strip header output{color:var(--edge,#a4d1df)}
       #romb-parity-strip .parity-rows{flex:1;min-height:0;container-type:size;padding:2px;overflow:auto;overflow-anchor:none;
-        font:11px/15px monospace;
+        font:inherit;
         scrollbar-width:thin;scrollbar-color:#54788c #0c1721;overscroll-behavior:contain}
       #romb-parity-strip table{table-layout:fixed;width:100%;border-spacing:0;border-collapse:separate;
         font:inherit;text-align:center;color:inherit}
-      #romb-parity-strip col.parity-depth{width:clamp(56px,10cqw,84px)}
+      #romb-parity-strip :is(table,tbody){display:block;width:100%}
+      #romb-parity-strip tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px}
       #romb-parity-strip thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       #romb-parity-strip tbody :is(td,th){padding:0;vertical-align:middle;border-bottom:3px solid #0b1721}
-      #romb-parity-strip tbody th{background:#0d202c;font:400 11px/15px "Zerk Teletype",monospace;
-        overflow-wrap:anywhere;color:#aac9d8}
-      #romb-parity-strip tbody th strong{display:block;font:600 17px/24px monospace;color:#edfaff}
-      #romb-parity-strip tbody th span{display:block;color:#e3f2f9;font:13px/18px monospace}
+      #romb-parity-strip tbody th{grid-column:1/-1;background:#0d202c;color:#aac9d8;font:inherit}
       #romb-parity-strip .parity-side{background:#112633;vertical-align:top}
       #romb-parity-strip [data-bit="0"],#romb-parity-strip .parity-zero{--edge:#76cfef}
       #romb-parity-strip [data-bit="1"]{--edge:#ffcf7d}
@@ -130,86 +134,77 @@
       };
     });
     window.MayatnikRhombGroups.mount(groups,'romb-parity-groups');
-    let popup=null, observer=null;
-    const isOpen=()=>!!popup && !popup.closed;
-    function release(child){
-      if (popup!==child) return;
+    root.hidden=true;
+    board.append(root);
+    const observer=new IntersectionObserver(visibleCards,{root:rows,rootMargin:'100px 0px'});
+    const isOpen=()=>!root.hidden;
+    const overview=root.querySelector('[data-overview]'), back=root.querySelector('[data-return]');
+    const transport=root.querySelector('.parity-play');
+    for (const button of transport.querySelectorAll('button')) {
+      const target=document.getElementById(button.dataset.target);
+      button.onclick=()=>target?.click();
+      if (target && target.id==='romb-play') {
+        const syncPlay=()=>{
+          const active=target.getAttribute('aria-pressed')==='true';
+          button.textContent=active ? 'Пауза' : 'Пуск';
+          button.setAttribute('aria-pressed',String(active));
+        };
+        new MutationObserver(syncPlay).observe(target,{attributeFilter:['aria-pressed']});
+        syncPlay();
+      }
+    }
+    let expanded=false;
+    function setOverview(value){
+      expanded=value;
+      root.toggleAttribute('data-overview',value);
+      overview.setAttribute('aria-pressed',String(value));
+      overview.textContent=value ? 'Лента слева' : 'Все ромбы';
+      overview.title=value ? 'Вернуть узкую ленту' : 'Вместить все разряды на поле';
+      back.hidden=transport.hidden=!value;
+      settings.hidden=value;
+      rows.scrollTop=0;
+      arrange();
+    }
+    overview.onclick=()=>setOverview(!expanded);
+    back.onclick=()=>{close();showField();};
+    // Keep adjacent masks paired. Maximise their common scale over all column counts.
+    function arrange(){
+      if (!expanded || !cards.length || !bounds.length) return;
+      const w=rows.clientWidth-4,h=rows.clientHeight-4;
+      const ratio=bounds.reduce((sum,b)=>sum+b.height/b.width,0);
+      let best=-1,columns=1;
+      for (let c=1;c<=cards.length;c++){
+        const height=h/Math.ceil(cards.length/c)-22;
+        const scale=Math.min((w/c-6)/2,height/ratio);
+        if (scale>best) {best=scale;columns=c;}
+      }
+      body.style.setProperty('--columns',columns);
+      body.style.setProperty('--lines',Math.ceil(cards.length/columns));
+    }
+    new ResizeObserver(arrange).observe(rows);
+    function close(){
+      if (!isOpen()) return;
+      if (expanded) setOverview(false);
       clear();
       for (const picker of settings.querySelectorAll('details[open]')) picker.open=false;
-      observer=null;
-      popup=null;
-      document.adoptNode(root);
+      root.hidden=true;
       onOpenChange(false);
     }
-    function close(){
-      if (!popup) return;
-      const child=popup;
-      release(child);
-      if (!child.closed) child.close();
-    }
     function open(){
-      // Open synchronously from the button. Each field owns just one window.
-      if (isOpen()) { popup.focus(); return; }
-      if (popup) release(popup);
-      const width=screen.availWidth>=1040 ? 740 : 390;
-      const height=Math.min(820,Math.max(360,screen.availHeight-90));
-      const left=(screen.availLeft || 0)+Math.max(0,screen.availWidth-width-16);
-      const child=window.open('','_blank','popup,resizable=yes,width='+width+',height='+height+',left='+left);
-      if (!child) {
-        window.alert('Разрешите всплывающие окна для этого сайта и снова нажмите «Лента».');
-        return;
-      }
-      popup=child;
-      const doc=child.document;
-      doc.documentElement.lang='ru';
-      doc.title='Лента разрядов · Ромб-2';
-      doc.documentElement.className='romb-draft-two';
-      doc.body.id='rhomb-pendulum';
-      doc.documentElement.dataset.rombButtonHeight=document.documentElement.dataset.rombButtonHeight || '24';
-      // Load the font descriptors before the formatter asks document.fonts for them.
-      const sheets=['../_js/grozd.css','../_js/group-header.css?v=2','rhomb-serp-controls.css?v=912'];
-      Promise.all(sheets.map(path=>new Promise(done=>{
-        const link=doc.createElement('link');
-        link.rel='stylesheet';
-        link.href=new URL(path,document.baseURI).href;
-        link.onload=link.onerror=done;
-        doc.head.append(link);
-      }))).then(()=>{
-        if (popup!==child || child.closed) return;
-        const lettering=doc.createElement('script');
-        lettering.src=new URL('../_js/serp-button-text.js?v=912',document.baseURI).href;
-        doc.head.append(lettering);
-      });
-      const style=doc.createElement('style');
-      style.textContent=css.textContent+`
-        @font-face{font-family:"Zerk Teletype";src:url("../_fonts/ZerkTeletype.ttf") format("truetype");font-display:swap}
-        html,body{height:100%;margin:0;overflow:hidden;background:#0b1721;color-scheme:dark}
-        .parity-settings{display:grid;grid-template-columns:repeat(2,minmax(var(--menu-width),1fr));
-          justify-items:center;align-items:start;gap:1px;flex:none;max-height:52dvh;overflow:auto;
-          overscroll-behavior:contain;scrollbar-width:thin;padding:2px;border-bottom:1px solid #386374}
-        .level-branch section,.level-parity,.parity-zero{display:contents}
-        .level-choices,.level-steps,.level-follow,.level-depth-list{display:grid;align-items:center;gap:1px}
-        .level-choices{margin-top:1px}
-        .level-steps{grid-template-columns:var(--serp-quarter) minmax(0,1fr) var(--serp-quarter)}
-        .level-follow{grid-template-columns:minmax(0,1fr) 44px}
-        .level-follow input{width:28px;appearance:textfield}
-        .level-follow input::-webkit-inner-spin-button{appearance:none}
-        .level-depth-list{grid-template-columns:repeat(4,minmax(0,1fr))}
-        .level-zero-color{width:32px;height:calc(var(--menu-height) - 2px);cursor:pointer;padding:0;border:0;background:transparent}
-        .level-zero-color::-webkit-color-swatch-wrapper{padding:1px}
-        .level-brightness input{width:100%;height:var(--menu-height);accent-color:var(--edge);margin:0;grid-column:1/-1;grid-row:2}
-      `;
-      doc.head.append(style);
-      doc.body.append(root);
-      for (const refresh of palettes) refresh();
-      observer=new child.IntersectionObserver(visibleCards,{root:rows,rootMargin:'100px 0px'});
-      doc.addEventListener('keydown',event=>{
-        if (!event.defaultPrevented && event.key==='Escape') {event.preventDefault();close();}
-      });
-      child.addEventListener('pagehide',()=>release(child),{once:true});
+      if (isOpen()) return close();
+      root.hidden=false;
+      showField();
       root.focus({preventScroll:true});
       onOpenChange(true);
     }
+    root.addEventListener('keydown',event=>{
+      if (event.key==='Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        close();
+      }
+      if (event.key==='Escape' || event.target.closest('input,select,details')) event.stopPropagation();
+    });
+    root.addEventListener('dblclick',event=>event.stopPropagation());
     window.addEventListener('pagehide',close);
     function showField(){
       const box=board.getBoundingClientRect();
@@ -220,10 +215,11 @@
     }
     function choose(part){
       select(part);
+      if (expanded || innerWidth<2*root.offsetWidth) close();
       showField();
     }
     all.onclick=()=>choose(null);
-    root.querySelector('[data-up]').onclick=()=>{showField();window.focus();};
+    root.querySelector('[data-up]').onclick=()=>{close();showField();};
     root.querySelector('[data-close]').onclick=close;
     // One shared rectangle for both sides and all depths. Only exterior
     // empty rows and columns are omitted from the preview, never zero bits.
@@ -262,7 +258,7 @@
     }
     function schedule(){
       if (raf || !nearby.size || !snapshot || !isOpen()) return;
-      raf=popup.requestAnimationFrame(()=>{
+      raf=requestAnimationFrame(()=>{
         raf=0;
         for (const card of nearby) if (card.generation!==generation) {
           draw(card);
@@ -278,21 +274,24 @@
       const node=el('tr'), title=el('th',{scope:'row'});
       const step=2**depth;
       title.title='Разряд '+depth+' · Шаг '+step;
-      title.append('Разряд',el('strong',{textContent:depth}),'Шаг',el('span',{textContent:step}));
+      title.textContent=title.title;
       const sides=[0,1].map(side=>{
         const box=el('td',{className:'parity-side'});
         box.dataset.bit=side;
         const button=el('button',{type:'button'});
         const name=side?'Нечётные':'Чётные';
         const count=document.createTextNode('');
-        button.append(el('span',{className:'parity-name',textContent:name+' · '}),count);
+        const total=el('span',{className:'parity-total'});
+        total.append(count);
+        button.append(el('span',{className:'parity-name',textContent:name+' · '}),total);
+        button.dataset.short=depth+' · '+side;
         button.title='Только '+name.toLowerCase()+' · разряд '+depth;
         button.onclick=()=>choose({depth,side});
         box.append(button);
         return {box,button,count,canvases:[]};
       });
       // Keep array indices equal to the bit while matching the controls above.
-      node.append(sides[1].box,title,sides[0].box);
+      node.append(title,sides[1].box,sides[0].box);
       const card=node.card={depth,node,sides,generation:-1};
       cards.push(card);
       body.append(node);
@@ -336,7 +335,7 @@
     function clear(){
       observer?.disconnect();
       nearby.clear();
-      if (raf && isOpen()) popup.cancelAnimationFrame(raf);
+      if (raf) cancelAnimationFrame(raf);
       raf=0;
       body.replaceChildren();
       cards.length=0;
@@ -361,6 +360,7 @@
         if (snapshot) clear();
         return;
       }
+      const layoutChanged=cards.length!==maxDepth || current!==snapshot;
       if (current!==snapshot) bounds=current.sources.map(extent);
       snapshot=current;
       generation++;
@@ -372,11 +372,13 @@
         card.node.remove();
       }
       while (cards.length<maxDepth) add(cards.length+1);
+      if (expanded && layoutChanged) arrange();
       for (const {depth,sides} of cards) {
         const counts=[0,0];
         for (const [n,pair] of current.bins) counts[bitAt(n,depth)]+=pair[0]+pair[1];
         sides.forEach(({box,button,count,canvases},side)=>{
           count.data=fmt.format(counts[side]);
+          box.style.setProperty('--blocks',current.sources.length);
           button.setAttribute('aria-label',button.title+' · '+count.data);
           button.setAttribute('aria-pressed',String(only?.depth===depth && only.side===side));
           while (canvases.length>current.sources.length) canvases.pop().remove();

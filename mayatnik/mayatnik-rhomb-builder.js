@@ -498,7 +498,7 @@
     fourCommands.className="rb-four-commands";
     const paceSlots=[];
     function command(label,description,action,el=document.createElement("button")) {
-      el.className="rb-command";
+      el.className="gz-hx rb-command";
       el.type="button";
       el.textContent=label;
       el.title=description;
@@ -730,12 +730,12 @@
     function button(id,label,name,action) {
       const el = document.createElement("button");
       el.type = "button";
-      el.className = "romb-view-mode";
+      el.className = "gz-hx rb-tool";
       el.dataset.rb = id;
       el.dataset.userLabel = "";
       el.title = name;
       el.setAttribute("aria-label",name);
-      el.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/></svg><span aria-hidden="true"></span>';
+      el.innerHTML = '<span aria-hidden="true"></span>';
       el.querySelector("span").textContent = label;
       el.addEventListener("click",()=>{ if (!locked() && !drag) action(); });
       el.addEventListener("pointerenter",()=>{hovered=el.title;hint();});
@@ -1065,13 +1065,16 @@
     button("menu","☰","Показать или скрыть обычные группы",()=>view(()=>menu=!menu));
     button("close","×","Вернуться к обычному маятнику, сохранив конструкцию",toggleEditor);
 
-    // Within each diamond: top, left, right, bottom.
+    // Keep the command order stable for keyboard navigation.
     function group(name,...ids) {
       const box=document.createElement("div");
       box.className="rb-group";
       box.setAttribute("role","group");
       box.setAttribute("aria-label",name);
-      box.append(...ids.map(id=>buttons[id]));
+      const heading=document.createElement("span");
+      heading.className="rb-heading";
+      heading.textContent=name;
+      box.append(heading,...ids.map(id=>buttons[id]));
       groups.append(box);
     }
     group("Фигура","add","copy","next","remove");
@@ -1084,8 +1087,7 @@
     group("Проект","presets","undo","redo","clear");
 
     // Keep the same close action and accessible name outside the tool grid.
-    buttons.close.className="rb-close";
-    buttons.close.innerHTML='<svg viewBox="0 0 44 44" aria-hidden="true"><path d="M1 0.5H43.5V43Z"/><path d="M25 8l11 11m0-11L25 19"/></svg>';
+    buttons.close.className="gz-hx rb-tool rb-close";
     panel.append(buttons.close);
 
     const touch=matchMedia("(pointer: coarse)");

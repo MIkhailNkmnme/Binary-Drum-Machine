@@ -2252,7 +2252,8 @@
     options.alternateXor = !hubFour && saved.alternateXor === true;
     options.vertexRoute = !hubFour && Object.hasOwn(vertexOrders, saved.vertexRoute) ? saved.vertexRoute : "ordinary";
     options.fourPath = ["out","in","sides"].includes(saved.fourPath) ? saved.fourPath : "vertical";
-    options.fourPace = saved.fourPace === "turns" || (options.fourPath === "vertical" && saved.fourPace!=="together") ? "turns" : "together";
+    options.fourPace = saved.vertexRoute==="construction" && saved.fourPace==="through" ? "through" :
+      saved.fourPace === "turns" || (options.fourPath === "vertical" && saved.fourPace!=="together") ? "turns" : "together";
     options.fourSpin = options.fourPath !== "vertical" && saved.fourSpin === "ccw" ? "ccw" : "cw";
     options.fourOrder = fourTips?.validOrder(saved.fourOrder) ? saved.fourOrder : "1234";
     options.fourDirections = fourTips?.directions(saved.fourDirections) ?? "↑↑↑↑";
@@ -4151,7 +4152,7 @@
       constructionView.setAttribute("aria-pressed",String(customTips && constructionBounds));
     }
     for (const button of tipSettings) {
-      button.disabled = button.hidden = !four || (customTips && !button.dataset.fourPace) ||
+      button.disabled = button.hidden = !four || (!customTips && button.dataset.fourPace==="through") || (customTips && !button.dataset.fourPace) ||
         (pendulumTips && !!button.dataset.fourSpin);
       if (pendulumTips && field && button.dataset.fourPath==="vertical")
         button.title="Ход на "+fourTips.distance(depth,field,options)+" клеток по выбранным стрелкам и обратно.";
@@ -4163,7 +4164,7 @@
     if (tipMoves && tipOrder && tipDistance) {
       tipDistance.hidden=tipMoves.hidden=!customTips;
       if (tipPresets && tipRebuild) syncConstructionPickers(customTips);
-      tipOrder.closest(".romb-number-pair").hidden=!customTips || options.fourPace==="together";
+      tipOrder.closest(".romb-number-pair").hidden=!customTips || options.fourPace!=="turns";
       if (document.activeElement!==tipOrder) tipOrder.value=options.fourOrder;
       if (customTips) syncConstructionShapes();
       if (customTips) {
@@ -15105,7 +15106,7 @@
   function constructionName() {
     if (constructionActive()) return "Конструктор · 4 фигуры · "+fourTips.movement(options)+
       (options.fourRebuild==="edge" ? " · от центра" : options.fourRebuild==="center" ? " · ход + центр" : " · от вершины")+
-      (options.fourPace==="turns" ? " · "+options.fourOrder : " · одновременно");
+      (options.fourPace==="turns" ? " · "+options.fourOrder : options.fourPace==="through" ? " · через центр" : " · одновременно");
     if (fourTipsActive()) return "4 треугольника, " + fourTips.paths[options.fourPath] +
       (options.fourPace === "turns" ? (options.fourSpin === "cw" ? ", по часовой" : ", против часовой") : ", вместе");
     if (builder?.active) return "Конструктор, По фигурам";
@@ -19439,6 +19440,7 @@
         scene.scrollTop = pendingSharedView.scrollTop;
         scene.phase = pendingSharedView.phase;
       }
+      scene.appearance=captureAppearance();
       sessionStorage.setItem(reloadKey, JSON.stringify({url: location.href, scene, rowPin:pinnedRows?.reload,
         beforeBuilder, constructionDraft, otherMotion, motionDraft}));
       if (!pinnedRows?.reload) sessionStorage.removeItem(reloadKey+"_row_pin");
@@ -19557,7 +19559,39 @@
     });
   }
 
+  // Share only presentation choices. Never write preferences from a link to local storage.
+  function captureAppearance() {
+    if (!draftTwo || hubPlayer) return;
+    const {rombButtonHeight,rombFace,levelsWidth,levelsHeight}=document.documentElement.dataset;
+    const sizes={};
+    for (const id of ["romb-seed-input","romb-sequence-text"]) {
+      const height=parseInt(byId(id)?.style.height,10);
+      if (height>0) sizes[id]=height;
+    }
+    if (levelsWidth && levelsHeight) sizes.levels=[Number(levelsWidth),Number(levelsHeight)];
+    return {buttons:Number(rombButtonHeight || 15),face:rombFace || "mini",sizes};
+  }
+
+  function restoreAppearance(ui) {
+    if (!draftTwo || hubPlayer || !ui || typeof ui!=="object") return;
+    const data=document.documentElement.dataset;
+    if ([15,24,31].includes(ui.buttons)) data.rombButtonHeight=ui.buttons;
+    if (typeof ui.face==="string" && /^(auto|normal|fold|narrow|both|(?:mini|micro)(?:-(?:fold|narrow|both))?)$/.test(ui.face))
+      data.rombFace=ui.face;
+    for (const id of ["romb-seed-input","romb-sequence-text"]) {
+      const height=ui.sizes?.[id], element=byId(id);
+      if (element && Number.isSafeInteger(height)) element.style.height=clamp(height,40,Math.max(40,innerHeight-180))+"px";
+    }
+    const levels=ui.sizes?.levels;
+    if (Array.isArray(levels) && levels.length===2 && levels.every(v=>Number.isSafeInteger(v) && v>0)) {
+      data.levelsWidth=levels[0];
+      data.levelsHeight=levels[1];
+    }
+    window.dispatchEvent(new Event("romb-view-settings"));
+  }
+
   function sceneUrl(scene) {
+    if (draftTwo && !hubPlayer) scene={...scene,appearance:captureAppearance()};
     if (inkLab && !scene.ink) scene={...scene,ink:inkLab.capture()};
     const bytes = new TextEncoder().encode(JSON.stringify(scene));
     let binary = "";
@@ -19937,6 +19971,7 @@
   function loadShareScene(singlePendulum = false) {
     try {
       const scene = readShareScene();
+      restoreAppearance(scene?.appearance);
       if (scene?.ink) inkLab?.load(scene.ink,{persist:false});
       if (scene && hubScene && !hubPreset) {
         let preferences;
@@ -24843,7 +24878,7 @@
       options.fourCenter=draft?.fourCenter ?? null;
       options.fourSource=fourTips.sourceRecord(draft?.fourSource);
       if (options.fourSource) screenGuide?.enable(options.fourSource);
-      options.fourPace=draft?.fourPace==="together" ? "together" : "turns";
+      options.fourPace=custom && draft?.fourPace==="through" ? "through" : draft?.fourPace==="together" ? "together" : "turns";
       options.fourSpin="cw";
       constructionBounds=custom;
       setFieldZoomMode("plain");
@@ -24953,8 +24988,11 @@
       picker.hidden=!active;
     }
     if (!active) return;
-    const preset=heightFactor.value==="1" && fourTips.movement(options)==="↓←↑→"
-      ? (options.fourPace==="together" ? "together" : options.fourOrder) : "";
+    const moves=fourTips.movement(options);
+    const preset=options.fourPace==="through"
+      ? (moves==="↓←↑→" ? "through" : moves==="→↓←↑" ? "clockwise" : "")
+      : heightFactor.value==="1" && moves==="↓←↑→"
+        ? (options.fourPace==="together" ? "together" : options.fourOrder) : "";
     for (const button of tipPresets.querySelectorAll("[data-four-preset]"))
       button.setAttribute("aria-pressed",String(button.dataset.fourPreset===preset));
     const summary=tipRebuild.querySelector("summary");
@@ -24972,11 +25010,14 @@
   }
   function chooseConstructionMode({fourPreset,fourRebuild}) {
     if (!fourPreset && fourRebuild===options.fourRebuild) return;
-    const changes=fourPreset ? {
+    const through=fourPreset==="through" || fourPreset==="clockwise";
+    const changes=through ? {
+      fourDirections:fourPreset==="through" ? "↓←↑→" : "→↓←↑",fourPace:"through",fourRebuild:"tip"
+    } : fourPreset ? {
       fourDirections:"↓←↑→",fourPace:fourPreset==="together" ? "together" : "turns",
       fourOrder:fourPreset==="together" ? options.fourOrder : fourPreset
     } : {fourRebuild:fourTips.rebuild(fourRebuild)};
-    const choice=fourPreset ? "1" : heightFactor.value;
+    const choice=fourPreset && !through ? "1" : heightFactor.value;
     const shape=tipDimensions(Number(size.value),"vertical",choice,fractions.y,
       changes.fourDirections ?? options.fourDirections,{...options,...changes});
     if (shape.error) return showShareStatus(shape.error);
@@ -26234,6 +26275,7 @@
       restore(sharedScene.settings);
     } else if (reloadScene) {
       sharedScene = reloadScene;
+      restoreAppearance(sharedScene.appearance);
       if (sharedScene.ink) inkLab?.load(sharedScene.ink);
       restore(sharedScene.settings);
     } else sharedScene = loadShareScene(hubPlayer && query.get("preset") === "pendulum");
@@ -26662,7 +26704,7 @@
   // This is the name of a collapsed control, independent of detailed hints.
   const triangleSelector = ".romb-top-tab,#romb-parity-launcher";
   function mountTriangleTitles() {
-    const names = {manual:"Ручной", wave:"Аниматрица", phase:"Фазы", builder:"Конструктор",
+    const names = {size:"Высота N",manual:"Ручной", wave:"Аниматрица", phase:"Фазы", builder:"Конструктор",
       levels:"Палитра", share:"Ссылка", stack:"Сравнение", search:"Поиск",
       presets:"Заготовки", find:"Кнопки", relief:"3D"};
     const title = document.createElement("div");
@@ -26678,7 +26720,7 @@
     function show(event) {
       const button = event.target.closest?.(triangleSelector);
       if (!button || button === current || event.pointerType === "touch" || event.buttons ||
-          loupe?.matches('[aria-pressed="true"]') || button.closest(".romb-size-tab")) return;
+          loupe?.matches('[aria-pressed="true"]')) return;
       const label = names[button.dataset.rombTab] || button.dataset.rombHoverTitle ||
         button.getAttribute("aria-label")?.trim().split(/\s+/u)[0];
       if (!label) return;
@@ -26692,10 +26734,10 @@
     }
     function position(button) {
       const box = button.getBoundingClientRect();
-      // Stay centred on the button, covering neighbours without moving them.
+      // Leave the triangle visible, including on the second mobile row.
       const width = title.offsetWidth, height = title.offsetHeight;
       title.style.left = clamp((box.left + box.right - width) / 2, 0, Math.max(0, innerWidth - width)) + "px";
-      title.style.top = clamp((box.top + box.bottom - height) / 2, 0, Math.max(0, innerHeight - height)) + "px";
+      title.style.top = Math.max(0,box.bottom+height+3<=innerHeight ? box.bottom+3 : box.top-height-3) + "px";
     }
     function refresh() {
       if (!current) return;
@@ -28059,6 +28101,7 @@
           if (stackPane && scene?.ink) inkLab?.load(scene.ink);
         }
         if (!scene) throw Error("Не удалось прочитать построение.");
+        restoreAppearance(scene.appearance);
         stop();
         if (builder && motionMode(scene.settings) && !builder.active && !constructionActive()) switchBuilderScene(null);
         freeEdits=motionDraft=null;

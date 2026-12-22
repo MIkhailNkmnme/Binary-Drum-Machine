@@ -1,4 +1,4 @@
-// Ромбовый Маятник · видеозаготовки v0.031 · 2026-12-22
+// Ромбовый Маятник · видеозаготовки v0.032 · 2026-12-22
 // Источники, адаптации и исключения: tools/mayatnik-journal/romb-video-presets.md
 // Только данные. Применение выполняет текущий движок. У записей restoreView сохраняется вид автора.
 window.MayatnikRhombVideoPresets = [
@@ -20210,5 +20210,332 @@ window.MayatnikRhombVideoPresets = [
       "overrides": {}
     },
     "restoreView": true
+  },
+  {
+    "id": "builder-orbits",
+    "theme": "motion",
+    "name": "Две орбиты",
+    "description": "Два ромба обходят свои центры в противоположных направлениях",
+    "sharedSnapshot": true,
+    "width": 255,
+    "height": 255,
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 256,
+        "factor": 2,
+        "heightFactor": 2,
+        "widthSubtractOne": true,
+        "step": 1,
+        "horizontalMotion": "off",
+        "verticalMotion": "off",
+        "singleMiddleRow": true,
+        "buildMode": "xor",
+        "plainReducedZoom": true,
+        "showOverview": false,
+        "showStatistics": false,
+        "rhombBuilder": {
+          "items": [
+            {
+              "x": 67,
+              "y": 127,
+              "h": 63,
+              "dx": 26,
+              "dy": 0,
+              "mode": "cw",
+              "cut": "full",
+              "ox": 67,
+              "oy": 127
+            },
+            {
+              "x": 187,
+              "y": 127,
+              "h": 63,
+              "dx": -26,
+              "dy": 0,
+              "mode": "ccw",
+              "cut": "full",
+              "ox": 187,
+              "oy": 127
+            }
+          ],
+          "index": 0,
+          "magnet": true,
+          "guides": true,
+          "axes": true
+        }
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "id": "builder-three",
+    "theme": "motion",
+    "name": "Три маятника",
+    "description": "Два встречных ромба и третий с вертикальным ходом",
+    "sharedSnapshot": true,
+    "width": 255,
+    "height": 255,
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 256,
+        "factor": 2,
+        "heightFactor": 2,
+        "widthSubtractOne": true,
+        "step": 1,
+        "horizontalMotion": "off",
+        "verticalMotion": "off",
+        "singleMiddleRow": true,
+        "buildMode": "xor",
+        "plainReducedZoom": true,
+        "showOverview": false,
+        "showStatistics": false,
+        "rhombBuilder": {
+          "items": [
+            {
+              "x": 63,
+              "y": 95,
+              "h": 63,
+              "dx": 32,
+              "dy": 0,
+              "mode": "pendulum",
+              "cut": "full",
+              "ox": 63,
+              "oy": 95
+            },
+            {
+              "x": 191,
+              "y": 95,
+              "h": 63,
+              "dx": -32,
+              "dy": 0,
+              "mode": "pendulum",
+              "cut": "full",
+              "ox": 191,
+              "oy": 95
+            },
+            {
+              "x": 127,
+              "y": 169,
+              "h": 63,
+              "dx": 0,
+              "dy": -40,
+              "mode": "pendulum",
+              "cut": "full",
+              "ox": 127,
+              "oy": 169
+            }
+          ],
+          "index": 0,
+          "magnet": true,
+          "guides": true,
+          "axes": true
+        }
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "id": "builder-clockwise",
+    "theme": "motion",
+    "name": "Вбок по часовой",
+    "description": "Четыре фигуры вместе, сначала по касательной по часовой стрелке",
+    "sharedSnapshot": true,
+    "width": 509,
+    "height": 509,
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 128,
+        "factor": 2,
+        "heightFactor": 1,
+        "widthSubtractOne": true,
+        "step": 1,
+        "horizontalMotion": "off",
+        "verticalMotion": "off",
+        "singleMiddleRow": true,
+        "buildMode": "xor",
+        "plainReducedZoom": true,
+        "showOverview": false,
+        "showStatistics": false,
+        "vertexRoute": "construction",
+        "fourPath": "vertical",
+        "fourPace": "through",
+        "fourDirections": "→↓←↑",
+        "fourRebuild": "tip",
+        "fourForms": "TTTT",
+        "fourOrder": "1234",
+        "constructionBounds": true
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "id": "builder-through",
+    "theme": "motion",
+    "name": "Через центр",
+    "description": "Четыре треугольника одновременно по осям в обе стороны",
+    "sharedSnapshot": true,
+    "width": 509,
+    "height": 509,
+    "scene": {
+      "version": 2,
+      "settings": {
+        "rows": 128,
+        "factor": 2,
+        "heightFactor": 1,
+        "widthSubtractOne": true,
+        "step": 1,
+        "horizontalMotion": "off",
+        "verticalMotion": "off",
+        "singleMiddleRow": true,
+        "buildMode": "xor",
+        "plainReducedZoom": true,
+        "showOverview": false,
+        "showStatistics": false,
+        "vertexRoute": "construction",
+        "fourPath": "vertical",
+        "fourPace": "through",
+        "fourDirections": "↓←↑→",
+        "fourRebuild": "tip",
+        "fourForms": "TTTT",
+        "fourOrder": "1234",
+        "constructionBounds": true
+      },
+      "frame": 1,
+      "lap": 0,
+      "routes": [
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ],
+        [
+          [
+            0,
+            false
+          ]
+        ]
+      ]
+    }
   }
 ];

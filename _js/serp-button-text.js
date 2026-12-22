@@ -18,8 +18,13 @@
     }
     let saved;
     try { saved = localStorage.getItem(key); } catch { /* Session only. */ }
-    applySize(choices.find(item => item.dataset.buttonHeight === saved) ||
-      choices.find(item => item.dataset.buttonHeight === "24"));
+    function loadSize() {
+      const height = document.documentElement.dataset.rombButtonHeight || saved;
+      applySize(choices.find(item => item.dataset.buttonHeight === height) ||
+        choices.find(item => item.dataset.buttonHeight === "15"));
+    }
+    loadSize();
+    window.addEventListener("romb-view-settings", loadSize);
     buttonPicker.hidden = false;
     for (const item of choices) item.addEventListener("click", () => {
       applySize(item);
@@ -54,7 +59,7 @@
   function expandBuiltIn(node) {
     const text = node.data.trim();
     const full = words.get(text);
-    if (full && !node.parentElement?.closest(".hubPresetName,[contenteditable]")) {
+    if (full && !node.parentElement?.closest(".hubPresetName,[contenteditable],#romb-builder-tools")) {
       node.data = node.data.replace(text, full);
     }
     return node.data;
@@ -114,27 +119,7 @@
 
     const picker = document.getElementById("romb-serp-font");
     const key = "romb-draft-two-serp-face-894";
-    const strip = document.getElementById("romb-parity-strip");
-    if (strip) {
-      // The strip lives in its own document. Refit it when View changes.
-      function syncView() {
-        try {
-          const saved=localStorage.getItem(key);
-          groupFace=Object.hasOwn(faces,saved) ? saved : "auto";
-          const height=localStorage.getItem("romb-draft-two-button-height");
-          if (["15","24","31"].includes(height)) document.documentElement.dataset.rombButtonHeight=height;
-        } catch { /* Use the opener's initial size. */ }
-        strip.querySelector(".parity-settings").dataset.serpFace=groupFace==="auto" ? "classic-mini" : groupFace;
-        for (const control of strip.querySelectorAll(controls)) schedule(control);
-      }
-      syncView();
-      window.addEventListener("storage",event=>{
-        if (!event.key || event.key===key || event.key==="romb-draft-two-button-height") syncView();
-      });
-    }
     if (picker) {
-      // Start with automatic fitting even on devices that stored a compressed face.
-      // Keep the previous preference intact for older releases.
       const auto = picker.querySelector("[data-serp-auto]");
       const summary = picker.querySelector("summary");
       const sizes = Array.from(picker.querySelectorAll("[data-serp-choice]"));
@@ -142,16 +127,23 @@
       let size = null, mode = null;
       let saved;
       try { saved = localStorage.getItem(key); } catch { /* Session only. */ }
-      for (const s of sizes) for (const m of [null, ...modes]) {
-        if (faceName(s.dataset.serpChoice, m?.dataset.serpMode ?? "full") === saved) {
-          size = s;
-          mode = m;
+      function loadFace() {
+        const value = document.documentElement.dataset.rombFace || saved || "mini";
+        size = mode = null;
+        for (const s of sizes) for (const m of [null, ...modes]) {
+          if (faceName(s.dataset.serpChoice, m?.dataset.serpMode ?? "full") === value) {
+            size = s;
+            mode = m;
+          }
         }
+        applyFace();
+        for (const control of document.querySelectorAll(controls)) schedule(control);
       }
       function applyFace() {
         groupFace = size ? faceName(size.dataset.serpChoice, mode?.dataset.serpMode ?? "full") : "auto";
+        document.documentElement.dataset.rombFace = groupFace;
         // These labels have fixed positions and can be hidden when the font changes.
-        const labels = ".romb-dimension-layer, #romb-fit-measures, #romb-field-actions, " +
+        const labels = "#romb-parity-strip, #romb-builder-tools :is(.rb-grip,.rb-tip,input,.rb-heading), .romb-dimension-layer, #romb-fit-measures, #romb-field-actions, " +
           "#romb-seed-dialog :is(h2,p,textarea), " +
           "#romb-manual-menu :is(input,select,output,small,strong,.rm-marks,#romb-precise label)";
         for (const node of document.querySelectorAll(labels)) {
@@ -170,7 +162,8 @@
         label.textContent = "Шрифт " + height + (isNarrow(groupFace) ? " узкий" : "");
         summary.setAttribute("aria-label", "Шрифт кнопок · " + size.getAttribute("aria-label") + " · " + (mode?.getAttribute("aria-label") ?? "Без сжатия"));
       }
-      applyFace();
+      loadFace();
+      window.addEventListener("romb-view-settings", loadFace);
       picker.hidden = false;
       for (const choice of [auto, ...sizes, ...modes]) choice.addEventListener("click", () => {
         if (choice === auto) size = mode = null;
@@ -191,7 +184,7 @@
       if (!control.isConnected || !control.clientWidth) return;
       const readout = control.matches("#romb-level-groups .level-parity output");
       const inGroup = !control.closest(".romb-top-tab") && control.closest(
-        ".romb-control-group,#romb-zen,#romb-parity-launcher,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,.romb-links");
+        ".romb-control-group,#romb-builder-tools,#romb-zen,#romb-parity-launcher,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,.romb-links");
       // Numeric inputs have no text nodes. Give the table one inherited
       // face, without measuring every row whenever a colour changes.
       if (control.matches("#romb-level-groups :is(input[type=number],.level-rows)")) {
