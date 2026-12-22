@@ -1609,3 +1609,19 @@ html.romb-hub-scene .romb-hub-player #romb-hub-brand-anchor {
     & > button:nth-child(4) { margin-left:0; margin-top:calc(var(--launcher-size) + 2px); }
   }
 }
+
+/* A solid dark edge keeps the scrubbers legible over both colours of the Hub pattern. */
+html.romb-hub-scene #rhomb-pendulum .romb-hub-player #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+  & #romb-brand-frame-marker {
+    opacity:1;
+    background:
+      repeating-linear-gradient(to top,#fff 0 5px,transparent 5px 8px) center bottom / 2px 100% no-repeat,
+      repeating-linear-gradient(to top,#000 0 6px,transparent 6px 8px) center bottom / 4px 100% no-repeat;
+  }
+  & #romb-speed-value::after {
+    background:linear-gradient(to right,#000 1px,#acffcd 1px 3px,#000 3px) center top / 4px var(--romb-play-size) no-repeat;
+  }
+  & :is(#romb-brand-target-frame,#romb-brand-actual-frame,#romb-speed-value) > span {
+    text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,0 0 2px #000;
+  }
+}

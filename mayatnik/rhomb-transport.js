@@ -488,7 +488,8 @@ window.RhombTransport = (() => {
     const handset = byId("romb-handset");
     // The Hub keeps the compact frame guide and the left reset button. Only the
     // touch sizing changes when the screen becomes narrow.
-    const hubMobile = host.classList.contains("romb-hub-player") &&
+    const hubPlayer = host.classList.contains("romb-hub-player");
+    const hubMobile = hubPlayer &&
       matchMedia("(max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse)");
     const compact = !!handset || !!hubMobile;
     if (hubMobile) {
@@ -674,11 +675,14 @@ window.RhombTransport = (() => {
         if (!playBounds) return;
         const tip = playBounds.bottom - playBounds.labelHeight / 2;
         const edge = fieldBottom - playBounds.originY;
-        const top = fieldBottom > 0 && edge < tip ? edge : tip - playBounds.labelHeight;
+        // The Hub can fill the whole viewport. Always leave visible dashes
+        // above and below the transparent number, including the large form.
+        const minLength = hubPlayer ? Math.max(56, 2 * playBounds.labelHeight + 22) : 0;
+        const top = Math.min(tip-minLength, fieldBottom > 0 && edge < tip ? edge : tip - playBounds.labelHeight);
         marker.style.top = top + "px";
         marker.style.height = tip - top + "px";
         const length = tip - top;
-        const centered = fieldBottom > 0 && edge < tip && length >= Math.max(16, playBounds.labelHeight / 2);
+        const centered = hubPlayer || (fieldBottom > 0 && edge < tip && length >= Math.max(16, playBounds.labelHeight / 2));
         if (centered) targetFrame.style.setProperty("--frame-center-y", (top + tip) / 2 - playBounds.bottom + "px");
         else targetFrame.style.removeProperty("--frame-center-y");
         guideRoom = centered && length >= Math.max(48, playBounds.labelHeight * 2);
@@ -688,7 +692,7 @@ window.RhombTransport = (() => {
         grip.style.top = Math.min(0, top - labelTop) + "px";
       }
       if (fieldGuide) {
-        marker.style.translate = "none";
+        if (!hubPlayer) marker.style.translate = "none";
         new ResizeObserver(([entry]) => {
           numberWidth = entry.contentRect.width;
           sizeFrameNumber();

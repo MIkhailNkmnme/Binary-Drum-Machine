@@ -12928,24 +12928,32 @@
 
   let hubFit;
   function hubPhaseLayout(w,h,ratio) {
-    const left=Math.ceil((hubMenuEdge+3)*ratio), right=w-Math.ceil(46*ratio);
+    // Match screenSampler's centre pixel. On even rasters the unpaired
+    // column is on the left and the unpaired row is at the bottom.
+    const cx=Math.floor(w/2), cy=Math.floor((h-1)/2);
+    const inset=Math.ceil(Math.max(hubMenuEdge+3,46)*ratio);
     const pad=Math.min(Math.ceil(39*ratio),Math.floor(h/10));
-    if (hubFit?.w===w && hubFit.h===h && hubFit.left===left && hubFit.right===right && hubFit.pad===pad)
+    if (hubFit?.w===w && hubFit.h===h && hubFit.inset===inset && hubFit.pad===pad)
       return hubFit.layout;
-    // Fit the largest reach of the whole animation. Playback never changes N.
-    const aspect=(right-left)/(right-left+h-2*pad);
+    // Reserve the menu symmetrically. If even the smallest tree cannot
+    // clear the controls on a narrow screen, let the controls overlay it.
     let layout=null;
-    for (let lo=8,hi=512;lo<=hi;) {
-      const rows=(lo+hi)>>1;
-      const {rx,ry}=hubTreeShape(rows,rows,aspect);
-      if (2*rx>right-left || 2*ry>h-2*pad) hi=rows-1;
-      else {
-        const cx=clamp(Math.floor(w/2),left+rx,right-rx);
-        layout={rows,cx,cy:Math.floor(h/2),rx,ry,aspect};
-        lo=rows+1;
+    for (const margin of [inset,0]) {
+      const halfW=Math.min(cx+1,w-cx)-margin, halfH=Math.min(cy+1,h-cy)-pad;
+      if (halfW<=0 || halfH<=0) continue;
+      const aspect=halfW/(halfW+halfH);
+      for (let lo=8,hi=512;lo<=hi;) {
+        const rows=(lo+hi)>>1;
+        const {rx,ry}=hubTreeShape(rows,rows,aspect);
+        if (rx>halfW || ry>halfH) hi=rows-1;
+        else {
+          layout={rows,cx,cy,rx,ry,aspect};
+          lo=rows+1;
+        }
       }
+      if (layout) break;
     }
-    hubFit={w,h,left,right,pad,layout};
+    hubFit={w,h,inset,pad,layout};
     return layout;
   }
 
@@ -18867,6 +18875,10 @@
         close();
         if (!turningOff) {
           tip = index;
+          if (hubPlayer && tip===CENTER && hubTreeActive()) {
+            hubPhasePan.x=hubPhasePan.y=0;
+            redraw();
+          }
           open();
         }
         sync();
@@ -22445,7 +22457,7 @@
   function positionFitMeasures(box, bounds, viewport, upperIconEnd, projection, contour) {
     if (!fitMeasures) return;
     const {left, right, top, bottom} = box;
-    if (!bounds || fieldFramesVisible() || options.square || builder?.active ||
+    if (hubPlayer || !bounds || fieldFramesVisible() || options.square || builder?.active ||
         (!contour && (left < viewport.left || right > viewport.right || top < viewport.top || bottom > viewport.bottom))) {
       fitMeasures.setAttribute("hidden", "");
       return;
@@ -22854,7 +22866,7 @@
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
     if (!vertexMeasures) return;
-    if (inStrip || !dimensions || !fieldFramesVisible()) {
+    if (hubPlayer || inStrip || !dimensions || !fieldFramesVisible()) {
       hideFieldDimensions();
       return;
     }

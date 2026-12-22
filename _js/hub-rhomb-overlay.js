@@ -1,4 +1,4 @@
-/* Слой треугольников для Ромба v0.005 */
+/* Слой треугольников для Ромба v0.006 */
 (() => {
   'use strict';
   const layer = document.createElement('canvas');
@@ -19,7 +19,8 @@
       const {width, height} = grid;
       const {scale, x, y, center, square} = grid.fullAligned ? {
         scale:1, square:false, center:(cells.width - 1) / 2,
-        x:Math.floor((width - cells.width) / 2), y:Math.floor((height - cells.height) / 2)
+        x:Math.floor(width/2) - Math.floor(cells.width/2),
+        y:Math.floor((height-1)/2) - Math.floor((cells.height-1)/2)
       } : grid;
       if (!image || layer.width !== width || layer.height !== height) {
         layer.width = width; layer.height = height;
