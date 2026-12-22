@@ -95,7 +95,7 @@
       text-transform:lowercase !important;
     }
     #rhomb-pendulum :is(.romb-control-group,#romb-level-groups,#romb-level-table,
-        #romb-manual-menu,#romb-phase-panel,#romb-ink-lab,.romb-links)
+        #romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,.romb-links)
         :is(button,summary,.gz-half,.gz-nm,[data-serp-face]):not(.zgh-title,.romb-top-tab,.romb-top-tab *) {
       text-transform:none !important;
     }
@@ -172,6 +172,10 @@
       &, & > .gz-nm[data-serp-face], &[data-serp-short]::after, & > .gz-nm[data-serp-short]::after {
         line-height:var(--serp-height) !important;
       }
+    }
+    /* The caret and the moving highlight must have the same eight stops. */
+    #rhomb-pendulum #romb-manual-bits input[data-serp-face] {
+      letter-spacing:calc(var(--bit-step) - 1ch) !important;
     }
     #rhomb-pendulum .romb-axis-group :is(.romb-axis-subheading,.romb-axis-row) > span {
       text-transform:none !important;
@@ -438,17 +442,20 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     #romb-wave-controls,#romb-sound-panel,#romb-contour-palette,#romb-transition-palette,
     #romb-assembly-center-options,.romb-motion-options) { gap:var(--serp-gap); }
   #rhomb-pendulum .romb-foldable.romb-control-group { padding-bottom:var(--serp-gap); }
-  /* Only the central rail connects rows. Keep the rest transparent,
-     including the space beside the bevels when the panel scrolls. */
-  #rhomb-pendulum .romb-foldable > .romb-group-panel { padding-block:var(--serp-gap) 0; }
+  /* Fill up to the shoulders of each hexagon. The panel can scroll
+     independently without moving the backing or filling the bevels. */
+  #rhomb-pendulum .romb-foldable > .romb-group-panel {
+    padding-block:var(--serp-gap) 0; background:transparent;
+  }
+  #rhomb-pendulum .romb-foldable > .romb-group-panel::before { content:none; }
+  #rhomb-pendulum .romb-foldable > .zgh-head { background-color:#0e1116; }
   #rhomb-pendulum .romb-route-picker:not(.romb-size-tab) > .romb-route-options:not(.romb-color-options) {
     padding:0; border:0; border-radius:0; box-shadow:none;
   }
-  #rhomb-pendulum .romb-foldable > .romb-group-panel,
+  #rhomb-pendulum .romb-foldable:has(> .romb-group-panel:not([hidden])),
   #rhomb-pendulum .romb-route-picker:not(.romb-size-tab) > .romb-route-options:not(.romb-color-options) {
-    background:linear-gradient(#0e1116,#0e1116) center / 25% 100% no-repeat;
+    background:linear-gradient(#0e1116,#0e1116) center / calc(100% - 2 * var(--gz-n)) 100% no-repeat content-box;
   }
-  #rhomb-pendulum .romb-foldable > .romb-group-panel::before { content:none; }
   /* Dimming the whole button with opacity exposes the rail through its face. */
   #rhomb-pendulum :is(.romb-control-group,#romb-level-groups)
       :is(button,summary,.gz-half,.gz-hx):is(:disabled,[aria-disabled=true],.gz-off-dis),
@@ -458,12 +465,6 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     filter:brightness(.55);
   }
   #rhomb-pendulum #romb-paint-group[inert] { filter:grayscale(.75) brightness(.55); }
-  /* The guide panel is solid between the shoulders, including row gaps. */
-  #rhomb-pendulum #romb-serp-group.romb-foldable {
-    background:linear-gradient(#0e1116,#0e1116) center / calc(100% - 2 * var(--gz-n)) 100% no-repeat;
-  }
-  #rhomb-pendulum #romb-serp-group > .romb-group-panel { background:transparent; }
-  #rhomb-pendulum #romb-serp-group > .zgh-head { background-color:#0e1116; }
   #rhomb-pendulum .romb-group-content::after {
     --cap:var(--gz-n);
     height:var(--cap);
@@ -476,7 +477,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum #romb-builder-tools { --menu-width:127px; --menu-height:31px; }
   /* Menu geometry is independent of the chosen face and the top tab strip. */
   #rhomb-pendulum :is(.romb-control-group,#romb-level-groups,#romb-level-table,
-      #romb-manual-menu,#romb-phase-panel,#romb-ink-lab,.romb-links) {
+      #romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,.romb-links) {
     --serp-width:var(--menu-width);
     --serp-half:calc((var(--serp-width) - var(--serp-gap)) / 2);
     --serp-quarter:calc((var(--serp-half) - var(--serp-gap)) / 2);
@@ -488,7 +489,36 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     --serp-inner-cut:calc(var(--gz-n) - 1px);
     --serp-diamond:polygon(50% 0,100% 50%,50% 100%,0 50%);
   }
-  #rhomb-pendulum #romb-handset { width:var(--serp-width); gap:var(--serp-gap); }
+  #rhomb-pendulum #romb-seed-dialog {
+    & :is(h2,p,textarea) { line-height:1.25; }
+    & textarea::placeholder { font:inherit; letter-spacing:inherit; }
+  }
+  #rhomb-pendulum #romb-manual-menu {
+    --gz-bg:var(--romb-button-fill);
+    & #romb-manual-grip .zgh-title { transform:none; }
+    & :is(#romb-handset,#romb-manual-bits,#romb-precise) {
+      width:var(--serp-width); gap:var(--serp-gap);
+    }
+    & .rm-key { width:100%; min-width:0; }
+    & :is(.rm-marks, #romb-precise select) {
+      --romb-font:var(--serp-face,"Zerk Serp Mini 807"),"Zerk Teletype",monospace;
+    }
+    & :is(#romb-manual-tracks,.rm-tools,.rm-tabs) { gap:var(--serp-gap); }
+    & #romb-manual-pad > :is(output,small) {
+      box-sizing:border-box; background:var(--romb-button-fill); clip-path:var(--serp-hex);
+      padding-inline:var(--gz-n); overflow-wrap:anywhere; line-height:var(--serp-height) !important;
+    }
+    & :is(#romb-precise,#romb-manual-film) { background:var(--romb-button-fill); }
+    & #romb-manual-bits input {
+      --bit-step:10px;
+      width:calc(8 * var(--bit-step)); height:calc(var(--serp-height) - 2px);
+      padding:0; line-height:normal; background-color:var(--romb-button-fill);
+    }
+    & #romb-manual-bits:has(#romb-bits-cycle[aria-pressed=true]) input {
+      background:linear-gradient(#754723 0 0) calc(var(--next-bit) * var(--bit-step)) 0
+        / var(--bit-step) 100% no-repeat var(--romb-button-fill);
+    }
+  }
   #rhomb-pendulum .romb-motion-group { grid-template-columns:repeat(2,var(--serp-width)); }
   @media(max-width:300px) {
     #rhomb-pendulum .romb-motion-group { grid-template-columns:var(--serp-width); }
@@ -746,12 +776,12 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     width:var(--serp-width); --tip:var(--gz-n,7.5px);
   }
   :scope #rhomb-pendulum #romb-level-groups .level-summary {
-    /* Each rail is a quarter of one column. Leave the inter-column gap clear. */
-    --rail-inset:calc(var(--serp-width) * .375);
+    /* Keep the bevels and the gap between the two columns clear. */
+    --rail-inset:var(--gz-n);
     --rail:linear-gradient(#0e1116,#0e1116);
     background:var(--rail) left var(--rail-inset) top 0 no-repeat,
                var(--rail) right var(--rail-inset) top 0 no-repeat;
-    background-size:calc(var(--serp-width) / 4) 100%;
+    background-size:calc(var(--serp-width) - 2 * var(--rail-inset)) 100%;
     max-height:var(--bar-height); overflow-y:auto; overscroll-behavior:contain;
     scrollbar-width:none; grid-auto-rows:max-content;
     #romb-level-visibility-status {

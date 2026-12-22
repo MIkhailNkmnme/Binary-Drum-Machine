@@ -154,7 +154,10 @@
       function applyFace() {
         groupFace = size ? faceName(size.dataset.serpChoice, mode?.dataset.serpMode ?? "full") : "auto";
         // These labels have fixed positions and can be hidden when the font changes.
-        for (const node of document.querySelectorAll(".romb-dimension-layer, #romb-fit-measures, #romb-field-actions")) {
+        const labels = ".romb-dimension-layer, #romb-fit-measures, #romb-field-actions, " +
+          "#romb-seed-dialog :is(h2,p,textarea), " +
+          "#romb-manual-menu :is(input,select,output,small,strong,.rm-marks,#romb-precise label)";
+        for (const node of document.querySelectorAll(labels)) {
           node.dataset.serpFace = size ? groupFace : "classic-mini";
         }
         auto.setAttribute("aria-pressed", String(!size));
@@ -191,7 +194,7 @@
       if (!control.isConnected || !control.clientWidth) return;
       const readout = control.matches("#romb-level-groups .level-parity output");
       const inGroup = !control.closest(".romb-top-tab") && control.closest(
-        ".romb-control-group,#romb-zen,#romb-parity-launcher,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,.romb-links");
+        ".romb-control-group,#romb-zen,#romb-parity-launcher,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,.romb-links");
       // Numeric inputs have no text nodes. Give the table one inherited
       // face, without measuring every row whenever a colour changes.
       if (control.matches("#romb-level-groups :is(input[type=number],.level-rows)")) {

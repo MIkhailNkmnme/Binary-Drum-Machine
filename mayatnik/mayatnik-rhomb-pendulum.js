@@ -1331,13 +1331,13 @@
     steeringButton.id="romb-manual-tab";
     const pad=steeringPad=document.createElement("div");
     pad.id="romb-manual-pad";
-    pad.style.cssText="display:grid;grid-template-columns:repeat(3,38px);gap:3px;width:120px";
+    pad.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--serp-gap,3px);width:var(--serp-width,120px)";
     pad.setAttribute("role","group");pad.setAttribute("aria-label","Ручной ход маятника");
     const labels=["Вверх и влево","Вверх","Вверх и вправо","Влево","Удалить ручные ходы и пересчитать кадр","Вправо","Вниз и влево","Вниз","Вниз и вправо"];
     Array.from("↖↑↗←↶→↙↓↘").forEach((icon,i)=>{
       const b=document.createElement("button");
       b.type="button";b.id="romb-manual-"+i;b.className="gz-hx";
-      b.style.cssText="width:38px;min-width:0;justify-content:center;padding:0;font:16px system-ui";
+      b.style.cssText="width:100%;min-width:0;justify-content:center;padding:0;font:16px system-ui";
       b.title=i===4?labels[i]:"Ручной ход на одну клетку · "+labels[i];
       b.setAttribute("aria-label",b.title);
       b.dataset.userLabel="";
@@ -27358,6 +27358,10 @@
           });
         } catch (error) { showShareStatus("3D · "+error.message); }
       }
+    }
+    if (draftTwo && mainTab && !hubFour && !hubScene && !scenePlayer && jointRoute) {
+      // Keep the hidden value for saved scenes, without mounting a menu or a search result.
+      byId("romb-route-group")?.replaceWith(jointRoute);
     }
     mountSelectPickers(root);
     if (draftTwo && mainTab && !hubFour && !hubScene) mergeMotionControls();
