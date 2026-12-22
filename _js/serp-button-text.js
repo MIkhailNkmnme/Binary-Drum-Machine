@@ -160,7 +160,7 @@
         document.documentElement.dataset.rombFace = groupFace;
         // These labels have fixed positions and can be hidden when the font changes.
         const labels = "#romb-parity-strip, #romb-builder-tools :is(.rb-grip,.rb-tip,input,.rb-heading), .romb-dimension-layer, #romb-fit-measures, #romb-field-actions, " +
-          "#romb-seed-dialog :is(h2,p,textarea), " +
+          "#romb-seed-panel :is(p,textarea), " +
           "#romb-manual-menu :is(input,select,output,small,strong,.rm-marks,#romb-precise label)";
         for (const node of document.querySelectorAll(labels)) {
           node.dataset.serpFace = size ? groupFace : "classic-mini";
@@ -200,7 +200,7 @@
       if (control.ownerDocument !== document || !control.isConnected || !control.clientWidth) return;
       const readout = control.matches("#romb-level-groups .level-parity output");
       const inGroup = !control.closest(".romb-top-tab") && control.closest(
-        ".romb-control-group,#romb-builder-tools,#romb-zen,#romb-parity-launcher,#romb-parity-strip,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,.romb-links");
+        ".romb-control-group,#romb-builder-tools,#romb-zen,#romb-parity-launcher,#romb-parity-strip,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-panel,.romb-links");
       // Numeric inputs have no text nodes. Give the table one inherited
       // face, without measuring every row whenever a colour changes.
       if (control.matches(":is(#romb-level-groups,.level-grid-palette) :is(input[type=number],.level-rows)")) {

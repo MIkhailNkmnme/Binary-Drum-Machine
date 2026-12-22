@@ -171,7 +171,7 @@
   .gz-nm[data-serp-face]:not([data-serp-face="micro"],[data-serp-face="fold"]) { line-height:16px !important; }
   @scope (html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)) {
     /* Full and shortened captions share the same baseline. */
-    #rhomb-pendulum :is(.romb-control-group,#romb-level-groups)
+    #rhomb-pendulum :is(.romb-control-group,#romb-level-groups,#romb-seed-panel)
         :is(button,summary,a.gz-hx,.gz-half):not(.gz-pair,.romb-top-tab,[data-romb-hit]):is(
           [data-serp-face],:has(> .gz-nm[data-serp-face])) {
       align-items:center !important;
@@ -456,7 +456,14 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     --serp-diamond:polygon(50% 0,100% 50%,50% 100%,0 50%);
   }
   #rhomb-pendulum #romb-seed-panel {
-    & :is(h2,p,textarea) { line-height:1.25; }
+    & .zgh-head {
+      width:100%; height:var(--serp-height); clip-path:var(--serp-hex);
+      --c:var(--romb-group-color);
+    }
+    & .zgh-title { height:100%; line-height:var(--serp-height); transform:none; }
+    & .zgh-pin { top:50%; translate:0 -50%; height:100%; }
+    & .zgh-pin svg { width:min(20px,var(--serp-height)); height:min(18px,calc(var(--serp-height) - 2px)); }
+    & :is(p,textarea) { line-height:1.25; }
     & textarea::placeholder { font:inherit; letter-spacing:inherit; }
   }
   /* A manually placed pad can share the first row with the fixed tabs. */
@@ -1255,6 +1262,16 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     --romb-font:"Zerk Serp","Zerk Teletype",monospace;
   }
 }
+/* The transport measures the two wings from the central Play button.
+   Cover just that footprint. The frame guide above it stays on the field. */
+html.romb-draft-two:not(.romb-hub-scene,.romb-hub-four) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor::before {
+  content:""; position:absolute; z-index:-1; pointer-events:none;
+  inset:0 var(--panel-right,0px) 0 var(--panel-left,0px);
+  background:#000;
+}
+html.romb-hub-scene #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor::before {
+  content:none;
+}
 @scope (html.romb-draft-two:not(.romb-hub-four),html.romb-hub-scene) {
   #rhomb-pendulum:has(#romb-board[data-field-background="white"]:not(.romb-field-without-background)) {
     --frame-number-ink:#000;
@@ -1262,7 +1279,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum .romb-serp-brand { --romb-font:"Zerk Serp","Zerk Teletype",monospace; }
   #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
     --frame-number-bg:#000;
-    &::before, & #romb-frame-control::before,
+    & #romb-frame-control::before,
     & #romb-brand-frame-marker::before, & #romb-brand-frame-marker::after { content:none; }
     &:has(#romb-frame-slider:focus-visible) #romb-brand-target-frame > span {
       text-decoration:underline var(--cyan);

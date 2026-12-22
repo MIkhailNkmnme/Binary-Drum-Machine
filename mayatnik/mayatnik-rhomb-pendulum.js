@@ -583,6 +583,7 @@
   const phaseRhombBlendButtons = root.querySelectorAll("[data-romb-phase-blend]");
   let sequenceSearch, erasureOrigin;
   const sequenceInks = new Uint32Array(new Uint8Array([188,140,0,255,255,223,58,255,229,183,22,255,255,245,157,255]).buffer);
+  const seedBaseInks = new Uint32Array(Uint8Array.of(191,111,18,255,255,226,118,255).buffer);
   let axisSearch = {minimum:16,kinds:7,directions:7};
   let cornerSourceImage, cornerSourceWords, cornerSourceSamples, reflectedCornerRaster, pairRaster;
   const axisPattern = 3, adjacentPattern = 4;
@@ -7856,7 +7857,7 @@
     putPaintPixel(output, priority, index, sequenceInks[sequenceSearch.selected(cell, field) ? 2 : 0], 0);
   }
 
-  function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk, levelInk, holeFocusMask, searchSelection, band}, live = true) {
+  function paintCell(output, priority, index, row, displayed, col, bit, color, {holeInk, fillInk, fillOnly, areaInk, levelInk, holeFocusMask, searchSelection, band, seedBaseRow}, live = true) {
     // Visibility and coloring do not change the operands sampled by XR2/XNR2.
     if (paintBitTarget?.output === output) paintBitTarget.bits[index] = bit;
     if (inkLab?.hidesBit(bit) || (live && inkLab?.hides(field,row*field.W+col))) {
@@ -7873,6 +7874,10 @@
     const searchCell = searchSelection ? searchSelection.row * searchField.W + searchSelection.col : cell;
     if (live && sequenceSearch?.has(searchField, paintFrame(), searchCell)) {
       putPaintPixel(output, priority, index, sequenceInks[bit + (sequenceSearch.selected(searchCell, searchField) ? 2 : 0)], 0);
+      return;
+    }
+    if (live && row===seedBaseRow) {
+      putPaintPixel(output, priority, index, seedBaseInks[bit], 0);
       return;
     }
     const experiment=live && inkLab?.active && screenLabInk(field,cell);
@@ -7956,7 +7961,10 @@
       emptyLayers.band = band;
       emptyLayers.levelInk = levelInk;
     }
-    return {marks, holeInk, fillInk, fillOnly, areaInk, levelInk, emptyLayers, band:options.markRepeats && fieldColumns().band};
+    // Every seed mode writes its base last in field coordinates, even after rotation.
+    const seedBaseRow=frameStrip && paintFrame()===0 && !activeWaveBlock && !selection && hasSeedRow()
+      ? endPaintedRow-1 : -1;
+    return {marks, holeInk, fillInk, fillOnly, areaInk, levelInk, emptyLayers, seedBaseRow, band:options.markRepeats && fieldColumns().band};
   }
 
   // Display row 1 starts at the field origin, regardless of padding or camera position.
@@ -15966,7 +15974,7 @@
     const priority = paintPriorities.get(output);
     // Для обычной ручной записи проверяем отсутствие раскраски и поиска
     // один раз на кадр. Выбор фазы, соседней клетки и палитра остаются общими.
-    const plainHand=steering && !activeWaveBlock && !renderingPhaseSource && !hiddenCheckerBits &&
+    const plainHand=steering && !(paint.seedBaseRow>=0) && !activeWaveBlock && !renderingPhaseSource && !hiddenCheckerBits &&
       !marks && !difference && !emptyLayers && !paintBitTarget && !paint.holeInk && !paint.levelInk &&
       !paint.areaInk && !paint.fillInk && !paint.fillOnly && !paint.searchSelection &&
       !options.markRepeats && !options.apexPaint && !inkLab?.active && !onlyPatternCells() &&
