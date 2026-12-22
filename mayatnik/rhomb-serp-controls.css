@@ -867,10 +867,12 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       --romb-pointer-width:calc(2 * var(--strip-height) - 1px);
       &::before { --serp-tip:var(--serp-down); }
     }
-    & #romb-brand-target-frame::before {
-      --serp-tip:var(--serp-up);
-      height:var(--strip-height); top:auto;
-      width:calc(2 * var(--strip-height) - 1px);
+    & #romb-brand-target-frame::before { content:none; }
+    & #romb-brand-frame-marker {
+      border:0;
+      background:
+        repeating-linear-gradient(to top,#000 0 4px,transparent 4px 7px) left bottom / 1px 100% no-repeat,
+        repeating-linear-gradient(to top,#fff 0 4px,transparent 4px 7px) right bottom / 1px 100% no-repeat;
     }
     /* Move just the digits. The target grip and the scrubber stay put. */
     & :is(#romb-brand-target-frame,#romb-brand-actual-frame) > span {
@@ -878,6 +880,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     & #romb-brand-target-frame > span {
       margin-bottom:0; translate:0 calc(0px - var(--strip-height));
+      color:#000; background:#fff; text-shadow:none;
     }
     & #romb-brand-actual-frame > span { top:100%; bottom:auto; }
     /* Keep the two-pixel stem at its original position. The transparent

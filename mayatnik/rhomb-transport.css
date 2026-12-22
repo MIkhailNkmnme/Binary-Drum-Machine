@@ -1113,10 +1113,14 @@
   transform:scaleY(var(--romb-play-stretch,1)) rotate(45deg);border:2px solid rgb(var(--romb-mark-ink,var(--romb-zone-ink)) / var(--romb-tint-outline));
 }
 @media(any-hover:hover) {
+  /* Keep one quarter of the increase over the resting opacity. */
+  html.romb-draft-two:not(.romb-hub-scene,.romb-hub-four) #romb-field-actions {
+    --romb-pointer-hover:calc(.75 * var(--romb-tint-rest) + .25 * var(--romb-tint-hover));
+  }
   .romb-field-action-zone:has(> .romb-field-action:hover),
   #rhomb-pendulum:has(#romb-play:hover) .romb-field-action-zone:not([data-upper-zone],[data-lower-zone]),
   #rhomb-pendulum:has(#romb-top-play:hover) .romb-field-action-zone[data-upper-zone] {
-    --mark-opacity:var(--romb-tint-hover);
+    --mark-opacity:var(--romb-pointer-hover,var(--romb-tint-hover));
   }
 }
 .romb-field-action-zone:has(> .romb-field-action:focus-visible),
