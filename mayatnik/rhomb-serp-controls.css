@@ -761,7 +761,6 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     & .level-filter input::placeholder { color:#9ebdc9; }
     & .level-filter input:focus-visible { outline:1px solid #8be6cc; outline-offset:-1px; }
     & output { color:var(--edge); }
-    & [data-up] { display:none; }
   }
   #rhomb-pendulum :is(#romb-level-groups,#romb-parity-strip) .romb-control-group,
   #rhomb-pendulum #romb-controls > .level-grid-item {
@@ -948,6 +947,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     & .level-follow button:not(:first-child) { --gz-n:5px; --serp-inner-cut:4px;
       clip-path:polygon(0 50%,5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%) }
     & .level-follow button:not(:first-child)::before { --cut:4px; }
+    & button.level-rank.gz-hx { color:var(--edge); }
     & .level-picker summary::-webkit-details-marker { display:none; }
     & .level-picker summary.gz-hx { justify-content:space-between; }
     & .level-picker .gz-nm { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

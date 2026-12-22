@@ -95,7 +95,7 @@
     },true);
     return ()=>{if (!drag) placePanel();};
   }
-  function mount({board,settings,levelGroups,afterReturn,paletteBounds,grid,gridItems,redraw,options,select,onOpenChange,colour,bitAt,originalInk}) {
+  function mount({board,settings,previewStorage,levelGroups,afterReturn,paletteBounds,grid,gridItems,redraw,options,select,onOpenChange,colour,bitAt,originalInk}) {
     const el=(tag,props={})=>Object.assign(document.createElement(tag),props);
     const root=el('section',{id:'romb-parity-strip'});
     root.setAttribute('aria-label','Чётные и нечётные уровни по разрядам');
@@ -179,7 +179,12 @@
     const groups=Array.from(settings.querySelectorAll('.level-branch'));
     const odd=settings.querySelector('[data-bit="1"].level-branch');
     const even=settings.querySelector('[data-bit="0"].level-branch');
-    odd.append(all,root.querySelector('[data-up]'),root.querySelector('[data-close]'));
+    odd.append(all);
+    const up=root.querySelector('[data-up]'), closeButton=root.querySelector('[data-close]');
+    if (grid) {
+      up.remove();
+      closeButton.remove();
+    } else odd.append(up,closeButton);
     even.append(settings.querySelector('.parity-zero'));
     const panel=el('div',{className:'parity-panel'});
     panel.append(root.querySelector('header'),settings);
@@ -290,9 +295,13 @@
       for (const column of columns) column.firstChild.hidden=!split || controlsOnly;
       if (split && (controlsOnly || grid)) {
         header.append(caption,filter);
-        afterReturn.after(overview,move);
-        if (grid) move.after(blocked);
-        else columns[1].firstChild.after(blocked);
+        if (grid) {
+          overview.remove();
+          afterReturn.after(move,blocked);
+        } else {
+          afterReturn.after(overview,move);
+          columns[1].firstChild.after(blocked);
+        }
       } else if (split) {
         columns[0].firstChild.append(overview,caption);
         columns[1].firstChild.append(move,blocked,filter);
@@ -326,10 +335,6 @@
     function syncLayout(){
       root.toggleAttribute('data-controls-only',controlsOnly);
       rows.hidden=controlsOnly;
-      if (grid && !root.hidden) {
-        closeButton.textContent='Закрыть';
-        closeButton.title='Закрыть ленту, сохранив выбранную часть на поле';
-      }
       panel.hidden=onField();
       currentPart.hidden=!onField();
       root.toggleAttribute('data-on-field',onField());
@@ -668,10 +673,7 @@
       blocked.hidden=true;
       dock();
       if (wasOpen) {
-        if (grid) {
-          closeButton.textContent='Лента';
-          closeButton.title='Показать разряды вокруг основного поля';
-        } else showControls();
+        if (!grid) showControls();
         onOpenChange(false);
       }
     }
@@ -717,6 +719,22 @@
     // null locks rank numbers. Relative offsets survive a temporary drop
     // to just one rank and expand again as the frame grows.
     const offsets=[null,null];
+    if (previewStorage) try {
+      const saved=JSON.parse(localStorage.getItem(previewStorage));
+      if (Array.isArray(saved?.keys)) {
+        previews=new Set(saved.keys.filter(key=>Number.isInteger(key) && key>=2 && key<=65));
+        for (const side of [0,1]) {
+          const deltas=saved.offsets?.[side];
+          if (Array.isArray(deltas)) offsets[side]=deltas.filter(n=>Number.isInteger(n) && Math.abs(n)<=31);
+        }
+        highest=0; // Resolve saved distances against the first available frame.
+      }
+    } catch {}
+    function savePreviews(){
+      if (previewStorage) try {
+        localStorage.setItem(previewStorage,JSON.stringify({keys:[...previews],offsets}));
+      } catch {}
+    }
     const sideKeys=side=>Array.from(previews).filter(key=>(key&1)===side);
     const distances=side=>sideKeys(side).map(key=>highest-(key>>1));
     function trackDepths(limit){
@@ -742,6 +760,7 @@
       };
       button.onclick=()=>{
         offsets[side]=offsets[side] ? null : distances(side);
+        savePreviews();
         refresh();
       };
       refresh();
@@ -764,6 +783,7 @@
         const changed=key=>(key&1)===side && before.has(key)!==next.has(key);
         if ([...before,...next].some(changed)) offsets[side]=distances(side);
       });
+      savePreviews();
       markPreviews();
       arrange();
     }
@@ -845,9 +865,10 @@
         original.click();
       }
     });
-    root.querySelector('[data-up]').onclick=()=>{close();showField();};
-    const closeButton=root.querySelector('[data-close]');
-    closeButton.onclick=()=>root.hidden ? open() : close();
+    if (!grid) {
+      up.onclick=()=>{close();showField();};
+      closeButton.onclick=()=>root.hidden ? open() : close();
+    }
     const homes=groups.map(()=>document.createComment('parity-grid-home'));
     if (grid) {
       for (const group of groups) {

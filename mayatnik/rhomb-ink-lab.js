@@ -1244,7 +1244,7 @@
         zeroButtons.push(b);
         return b;
       }
-      const solid=zeroButton('solid',levelGroups?'Один цвет':'Один','Применить выбранный цвет ко всем нулям');
+      if (!grid) zeroButton('solid',levelGroups?'Один цвет':'Один','Применить выбранный цвет ко всем нулям');
       const linked=zeroButton('linked','0 от 1','Цвет единицы своего уровня с уменьшенной яркостью');
       const strips={};
       for (const [key,[name,...colors]] of Object.entries(palettes)) {
@@ -1299,7 +1299,8 @@
         panel.setAttribute('aria-label','Вложенная чётность '+name);
         for (const button of [toggle,minus,plus])
           button.setAttribute('aria-label',button.getAttribute('aria-label')+' для '+name);
-        const depthLabel=panel.querySelector('output');
+        const output=panel.querySelector('output');
+        const depthLabel=grid ? el('button',{type:'button',className:'level-rank gz-hx'}) : output;
         const strideLabel=panel.querySelector('span');
         follow.title='Следить за последним разрядом для '+name+' с заданным отступом. Повторное нажатие фиксирует текущий разряд.';
         follow.setAttribute('aria-label','Следить за разрядом для '+name);
@@ -1410,10 +1411,27 @@
 
         panel.hidden=levelsOnly;
         if (levelsOnly) return ()=>0;
-        const steps=depthLabel.parentElement;
-        steps.className='level-steps';
-        depthLabel.replaceWith(strideLabel);
-        steps.before(depthLabel);
+        const steps=output.parentElement;
+        if (grid) {
+          steps.replaceWith(depthLabel);
+          strideLabel.remove();
+          depthLabel.dataset.userLabel='';
+          depthLabel.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight');
+          depthLabel.onclick=event=>{
+            const rect=depthLabel.getBoundingClientRect();
+            stepDepth(event.detail && event.clientX<rect.left+rect.width/2 ? -1 : 1);
+          };
+          depthLabel.onkeydown=event=>{
+            if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            stepDepth(event.key==='ArrowLeft' ? -1 : 1);
+          };
+        } else {
+          steps.className='level-steps';
+          output.replaceWith(strideLabel);
+          steps.before(output);
+        }
         const choices=el('div',{className:'level-depth-list'});
         choices.setAttribute('role','group');
         choices.setAttribute('aria-label','Разряды для '+name);
@@ -1452,15 +1470,19 @@
             offsetSteps[0].disabled=o.followMinus[bit]===0;
             offsetSteps[1].disabled=o.followMinus[bit]===31;
           }
-          minus.disabled=depth<=1;
-          plus.disabled=depth>=limit;
           const label='Разряд '+depth+' из '+limit;
           if (depthLabel.textContent!==label) {
             depthLabel.textContent=label;
             depthLabel.setAttribute('aria-label',label+' для '+name);
-            strideLabel.textContent=depth>13 ? '2^'+depth : 'Шаг '+(2**depth);
-            plus.title=plus.disabled ? 'Максимальный разряд для '+name+' сейчас — '+limit :
-              'Увеличить разряд до '+(depth+1)+' из '+limit;
+            if (grid) {
+              depthLabel.title='Разряд раскраски для '+name+'. Слева уменьшить, справа увеличить. Шаг '+(2**depth);
+            } else {
+              minus.disabled=depth<=1;
+              plus.disabled=depth>=limit;
+              strideLabel.textContent=depth>13 ? '2^'+depth : 'Шаг '+(2**depth);
+              plus.title=plus.disabled ? 'Максимальный разряд для '+name+' сейчас — '+limit :
+                'Увеличить разряд до '+(depth+1)+' из '+limit;
+            }
           }
           if (!grid || choices.childElementCount!==maxDepth) syncChoices(grid ? maxDepth : limit);
           return o[enabledKey] ? depth : 0;
@@ -1915,10 +1937,13 @@
         const pickerLabel=el('label',{className:'level-zero-picker',textContent:'Цвет 0'});
         pickerLabel.append(picker);
         const zeroTools=el('div',{className:'parity-zero'});
-        zeroTools.append(pickerLabel,solid,linked,brightness);
+        zeroTools.append(pickerLabel);
+        if (!grid) zeroTools.append(zeros.querySelector('[data-zero-palette="solid"]'));
+        zeroTools.append(linked,brightness);
         settings.append(zeroTools);
         strip=window.RhombParityStrip.mount({
           board,settings,levelGroups,afterReturn,paletteBounds,grid,gridItems,redraw,options:()=>o,bitAt,originalInk,
+          previewStorage:grid && storage ? storage+'.strip' : null,
           onOpenChange(open) {
             stripButton.setAttribute('aria-pressed',String(open));
             syncDepths();
