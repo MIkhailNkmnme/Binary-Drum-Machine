@@ -12796,26 +12796,39 @@
 
   // The source moves along one axis at a time, so the outermost occupied
   // cell can reach the tip of the (2N-1) diamond, never the square corners.
-  function hubTreeShape(n, radius) {
-    const centers = [], radii = [radius], tiles = [];
-    for (const f of [1,2,4,8]) {
-      if (f > 1) radii.push(Math.ceil(radius/f)+1);
-      for (let dy=0;dy<f;dy++) for (let dx=0;dx<f;dx++) {
-        const center = d => Math.floor((2*n-2-d)/f)/2;
-        centers.push([center(dx),center(dy)]);
-        tiles.push({f,dx,dy});
-      }
+  // A child keeps the lower bits of both parent residues. The next bit
+  // selects a corner. Reserve the complete subtree at each corner.
+  function hubTreeShape(n,radius,aspect) {
+    const e=Math.ceil(radius/8)+1;
+    const radii=[radius,Math.ceil(radius/2)+1,Math.ceil(radius/4)+1,e];
+    // Each span is the sum of the two half-extents. The Manhattan distance
+    // to the next centre clears the parent diamond and all inner descendants.
+    const span=[0,0,0,2*e];
+    for (let k=2;k>=0;k--)
+      span[k]=Math.max(2*span[k+1], radii[k]+2*span[k+1]-e+1);
+    const rx=clamp(Math.round(span[0]*aspect),8*e,span[0]-8*e), ry=span[0]-rx;
+    const offsets=[];
+    let x=rx,y=ry;
+    for (let k=1;k<=3;k++) {
+      const min=2**(3-k)*e;
+      const sx=clamp(Math.round(span[k]/2),Math.max(min,span[k]-Math.floor(y/2)),
+        Math.min(Math.floor(x/2),span[k]-min));
+      const sy=span[k]-sx;
+      offsets.push([x-sx,y-sy]);
+      x=sx; y=sy;
     }
-    const points = window.MayatnikRhombFreePhases.phaseTreePoints(centers,radii,1,15,true);
-    let rx=0, ry=0;
-    for (const [i,tile] of tiles.entries()) {
-      const [x,y]=points[i], [cx,cy]=centers[i], r=radii[Math.log2(tile.f)];
-      tile.x=x-(n-1);
-      tile.y=y-(n-1);
-      rx=Math.max(rx,Math.abs(tile.x+cx)+r);
-      ry=Math.max(ry,Math.abs(tile.y+cy)+r);
+    const tiles=[];
+    function place(level,dx,dy,cx,cy) {
+      const f=1<<level;
+      const center=d=>Math.floor((2*n-2-d)/f)/2;
+      tiles.push({f,dx,dy,x:Math.round(cx-center(dx)),y:Math.round(cy-center(dy))});
+      if (level===3) return;
+      const [u,v]=offsets[level];
+      for (const a of [0,1]) for (const b of [0,1])
+        place(level+1,dx+a*f,dy+b*f,cx+(2*a-1)*u,cy+(2*b-1)*v);
     }
-    return {tiles,rx:Math.ceil(rx),ry:Math.ceil(ry)};
+    place(0,0,0,0,0);
+    return {rx,ry,tiles};
   }
 
   let hubFit;
@@ -12825,14 +12838,15 @@
     if (hubFit?.w===w && hubFit.h===h && hubFit.left===left && hubFit.right===right && hubFit.pad===pad)
       return hubFit.layout;
     // Fit the largest reach of the whole animation. Playback never changes N.
+    const aspect=(right-left)/(right-left+h-2*pad);
     let layout=null;
     for (let lo=8,hi=512;lo<=hi;) {
       const rows=(lo+hi)>>1;
-      const {rx,ry}=hubTreeShape(rows,rows);
+      const {rx,ry}=hubTreeShape(rows,rows,aspect);
       if (2*rx>right-left || 2*ry>h-2*pad) hi=rows-1;
       else {
         const cx=clamp(Math.floor(w/2),left+rx,right-rx);
-        layout={rows,cx,cy:Math.floor(h/2),rx,ry};
+        layout={rows,cx,cy:Math.floor(h/2),rx,ry,aspect};
         lo=rows+1;
       }
     }
@@ -12854,7 +12868,7 @@
     hubPhasePan.y=clamp(hubPhasePan.y,-ry,ry);
     const x=Math.round(cx+scale*hubPhasePan.x);
     const y=Math.round(cy+scale*hubPhasePan.y);
-    return {x,y,scale,left:x-rx*scale,right:x+rx*scale,top:y-ry*scale,bottom:y+ry*scale};
+    return {x,y,scale,aspect:fit.aspect,left:x-rx*scale,right:x+rx*scale,top:y-ry*scale,bottom:y+ry*scale};
   }
 
   function paintHubPhaseGrid(layout,w,h,marks) {
@@ -12876,9 +12890,10 @@
       while (r>l && val[row+r]<0 && !data[row+r]) r--;
       radius=Math.max(radius,1+Math.abs(y-mid)+Math.max(mid-l,r-mid));
     }
-    if (hubPhaseBuffer.radius!==radius) {
+    if (hubPhaseBuffer.radius!==radius || hubPhaseBuffer.aspect!==layout.aspect) {
+      hubPhaseBuffer.aspect=layout.aspect;
       hubPhaseBuffer.radius=radius;
-      hubPhaseBuffer.shape=hubTreeShape(mid+1,radius);
+      hubPhaseBuffer.shape=hubTreeShape(mid+1,radius,layout.aspect);
     }
     words.fill(0);
     if (scale>1 && hubPhaseBuffer.cells?.length!==words.length)

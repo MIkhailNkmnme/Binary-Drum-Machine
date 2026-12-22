@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Центр и края · Маятник N = 32 · Зеркалиус</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#08131a;color:#deecee;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:24px clamp(12px,3vw,36px) 64px}h1{margin:.55em 0 .25em;font-size:clamp(24px,4vw,38px)}
+h2{font-size:20px;margin:28px 0 10px}p{max-width:80ch;margin:8px 0 14px}
+a,strong,output{color:#84efde}nav,.controls,.pair{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+nav{justify-content:space-between;color:#8db2c3;font:14px monospace}
+section{border-block:1px solid #31505d;background:#0c1c26;padding:16px 12px;margin:22px 0}
+select{background:#162c38;color:#fff;font:inherit;font-variant-numeric:tabular-nums;padding:5px;border:1px solid #4b7584}
+.pair{flex:1;gap:6px;white-space:nowrap}.pair b{color:#ffc568}
+.bits{display:grid;grid-template-columns:3.5em repeat(32,1fr);gap:2px;align-items:center;font:15px/1.9 monospace;text-align:center;min-width:670px}
+.bits i{font-style:normal;color:#8db2c3;font-size:12px}.bits b{background:#1a3542}.bits .one{background:#72e5dd;color:#06131e}
+.bits .delta{background:#ffbc58;color:#07161d}.scroll{overflow:auto;margin:14px 0 8px}
+table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #264351;padding:7px 10px}th{font-size:14px;color:#96bdcf}td:first-child{white-space:nowrap}
+em{font-style:normal;color:#ffc568}small{color:#9cb8c6}
+</style>
+<main>
+<nav><a href="./">← Битполевой конструктор</a><span>Зеркалиус · N = 32 · Правило 90 · XOR</span></nav>
+<h1>Центр и края маятника</h1>
+<p>На кадре 65 слева уже есть рисунок, который появится справа на кадре 66. Если идти с двух краёв к центру, первые <strong>4 пары совпадают полностью — 128 бит из 128</strong>. В пятой паре расходится строка 31.</p>
+<p>Поле содержит 63 столбца слева направо и 32 строки сверху вниз. Счёт с единицы. Центр по горизонтали — столбец 32, по вертикали — граница строк 16 и 17.</p>
+<section>
+<div class="controls">
+<div class="pair"><b>А</b><label>Кадр <select id="ta"></select></label><label>Столбец <select id="ca"></select></label></div>
+<div class="pair"><b>Б</b><label>Кадр <select id="tb"></select></label><label>Столбец <select id="cb"></select></label></div>
+</div>
+<div class="scroll"><div class="bits" id="compare"></div></div>
+<output id="result" aria-live="polite"></output>
+<p><small>Столбцы повёрнуты для чтения слева направо. В строке XOR оранжевым показаны различия. Выберите любые два столбца, чтобы проверить свою пару.</small></p>
+</section>
+<h2>Если идти от краёв к центру</h2>
+<p>В таблице указаны номера строк, где биты различны. Последняя графа сравнивает левую сторону с правой через один ход. Обратное направление даёт другой результат.</p>
+<div class="scroll"><table><thead><tr><th>Слева ↔ справа</th><th>Оба на 65</th><th>Оба на 66</th><th>Слева 65 ↔ справа 66</th></tr></thead><tbody id="edges"></tbody></table></div>
+<h2>Как соотносятся центр и края</h2>
+<p>Здесь показано число совпадающих строк из 32. На кадре 65 ближайший левый сосед отличается от центра только последним битом. На следующем кадре оба соседа совпадают с центром в 18 строках, но расходятся в разных местах.</p>
+<div class="scroll"><table><thead><tr><th>Столбцы</th><th>Кадр 65</th><th>Кадр 66</th></tr></thead><tbody id="middle"></tbody></table></div>
+<h2>Как меняется центр за ход</h2>
+<p>В столбце 32 меняются восемь битов из 32 — в строках <em>4, 6, 8, 20, 22, 26, 28 и 32</em>. В соседнем левом столбце меняются семь битов, в правом — пять. Все изменения у этих соседей приходятся на нечётные строки.</p>
+<p>Это следствие шага по диагонали. Вершина кадра 66 стоит в столбце 33. В столбце 32 обновиться могут только чётные строки. Для каждой такой строки возьмите биты из столбцов 31 и 33 на строку выше в кадре 66. Если они разные, старый бит центра переворачивается. Если равны, сохраняется. Так можно получить весь следующий центральный столбец из предыдущего и двух новых соседей.</p>
+<h2>Почему край меняется за один ход</h2>
+<p>Из пустого поля маятник с начальным битом 1 идёт по вершинам 32, 31, 33, 30, 34 и так далее. После 63 ходов порядок повторяется. На 65-м ходу вершина стоит в столбце 31, на 66-м — в столбце 33.</p>
+<p>На кадре 65 левый край отстоит от вершины на 30 клеток. Конус впервые достигает его в строке 31. Правый край на расстоянии 32 клеток лежит за пределами этого конуса. На следующем ходу стороны меняются местами. При этом вклад в каждую затронутую клетку равен XOR двух диагональных соседей в уже обновлённой строке сверху. Он складывается по XOR с прежним битом клетки.</p>
+<p>Так объясняется доступность краёв. Само совпадение четырёх пар установлено подсчётом для этих двух кадров. На всех шагах оно не сохраняется. Например, при переходе с 66 на 67 совпадает первая пара, а вторая уже различается.</p>
+<small>Расчёт использует <a href="../mayatnik/mayatnik-core.js">ядро маятника</a> и порядок вершин из <a href="engine.js">конструктора</a>. На кадре 65 с исходным снимком совпали 2016 клеток из 2016.</small>
+</main>
+<script src="../mayatnik/mayatnik-core.js?v=1111"></script>
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+const field=MAYATNIK.field(63,32,'empty'), frames={};
+for (let t=1;t<=67;t++) {
+  MAYATNIK.cone(field,31+MAYATNIK.offset('pend',(t-1)%63),32,null,0,null,0,'xor');
+  if (t>=63) frames[t]=field.val.slice();
+}
+const column=(t,c)=>Array.from({length:32},(_,r)=>frames[t][63*r+c-1]);
+function differences(a,b) {return a.flatMap((bit,i)=>bit===b[i]?[]:[i+1])}
+const diff=(t,c,u,d)=>differences(column(t,c),column(u,d));
+function select(id,min,max,value) {
+  for(let i=min;i<=max;i++) get(id).add(new Option(i,i,false,i===value));
+  get(id).onchange=render;
+}
+function render() {
+  const a=column(get('ta').value,+get('ca').value), b=column(get('tb').value,+get('cb').value);
+  const rows=differences(a,b);
+  function line(name,bits) {
+    return '<span>'+name+'</span>'+bits.map(bit=>'<b class="'+(bit===1?(name==='XOR'?'delta':'one'):'')+'">'+bit+'</b>').join('');
+  }
+  get('compare').innerHTML='<i>Строка</i>'+a.map((_,i)=>'<i>'+(i+1)+'</i>').join('')+line('А',a)+line('Б',b)+line('XOR',a.map((x,i)=>x^b[i]));
+  get('result').textContent=rows.length?'Совпало '+(32-rows.length)+' из 32. Номера строк с отличиями — '+rows.join(', '):'Полное совпадение · 32 из 32';
+}
+select('ta',63,67,65);select('tb',63,67,66);select('ca',1,63,1);select('cb',1,63,63);render();
+function row(id,entries) {
+  const tr=get(id).insertRow();
+  for(const v of entries)tr.insertCell().textContent=v;
+}
+for(let c=1;c<=6;c++) {
+  const d=64-c;
+  row('edges',[c+' ↔ '+d,...[[65,65],[66,66],[65,66]].map(([t,u])=>diff(t,c,u,d).join(', ')||'Совпали')]);
+}
+for (const c of [1,2,30,31,33,34,62,63]) row('middle',['32 ↔ '+c,...[65,66].map(t=>(32-diff(t,32,t,c).length)+' / 32')]);
+</script>
+</html>
