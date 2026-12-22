@@ -65,7 +65,8 @@
     }
   }
 
-  const controls = 'button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-title, .romb-checker-pair > .gz-pm, #romb-level-groups .level-parity output';
+  // Both axis switches in a row share one caption outside the buttons.
+  const controls = '.romb-axis-row > span, .romb-axis-key > span, .romb-axis-subheading, button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-title, .romb-checker-pair > .gz-pm, #romb-level-groups .level-parity output';
   const skip = 'svg, .gz-ic, .zgh-icon, .zgh-pin, .zgh-arrow, .romb-draft-reload, [contenteditable], .hubPresetName';
   const main = '16px "Zerk Serp"';
   const mini = '16px "Zerk Serp Mini"';

@@ -17229,7 +17229,9 @@
     const subheading = name => {
       const title = document.createElement("div");
       title.className = "romb-axis-subheading";
-      title.textContent = name;
+      const caption=document.createElement("span");
+      caption.textContent=name;
+      title.append(caption);
       return title;
     };
     // The split and pace are independent choices. Keep each full caption
