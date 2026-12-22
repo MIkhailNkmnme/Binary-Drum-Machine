@@ -758,15 +758,9 @@ window.RhombTransport = (() => {
               actualX=x+side*gap;
             }
           }
-          // The purple interval covers both labels, also during a reverse seek.
-          // Both colours share a single edge, so the translucent fills never overlap.
-          const zero=origin-hubDigitWidth/2;
-          const end=actualFrame.hidden ? x+targetHalf : Math.max(x+targetHalf,actualX+actualHalf);
-          const split=actualFrame.hidden ? end : Math.min(x-targetHalf,actualX-actualHalf);
-          const left=Math.min(zero,split);
-          brandAnchor.style.setProperty("--hub-fill-left",left+"px");
-          brandAnchor.style.setProperty("--hub-fill-width",end-left+"px");
-          brandAnchor.style.setProperty("--hub-fill-split",split-left+"px");
+          // Follow the visible label after snapping and separating the two numbers.
+          const tip=actualFrame.hidden ? x : Math.min(x,actualX);
+          brandAnchor.style.setProperty("--hub-fill-tip",tip+"px");
         }
         if (draftTwo) {
           // Both positions already include the half-thumb inset and share the anchor origin.
@@ -851,6 +845,18 @@ window.RhombTransport = (() => {
             // wings use display:contents, so use the controls themselves.
             const reset=byId("romb-reset").getBoundingClientRect();
             const track=speed.parentElement.getBoundingClientRect();
+            if (hubPlayer) {
+              // On narrow layouts Step sits before the track. Keep its controls clear.
+              const step=stepCounter.getBoundingClientRect();
+              const stepOnRight=step.width && step.left>=playRect.right;
+              const origin=anchor.left+brandAnchor.clientLeft;
+              const from=stepOnRight && reset.width ? reset.left+reset.width/2 : start;
+              const to=stepOnRight ? step.left+step.width/2 : Math.max(name.right,domain.right);
+              brandAnchor.style.setProperty("--hub-fill-left",from-origin+"px");
+              brandAnchor.style.setProperty("--hub-fill-width",to-from+"px");
+              brandAnchor.style.setProperty("--hub-fill-start-inset",stepOnRight ? reset.width/2+"px" : "0px");
+              brandAnchor.style.setProperty("--hub-fill-end-inset",stepOnRight ? step.width/2+"px" : "0px");
+            }
             brandAnchor.toggleAttribute("data-panel-ends",!!(reset.width && track.width));
             if (reset.width && track.width) {
               brandAnchor.style.setProperty("--reset-start", (reset.left-anchor.left-brandAnchor.clientLeft)+"px");
@@ -880,7 +886,11 @@ window.RhombTransport = (() => {
       const brandResize = new ResizeObserver(positionBrandScrubber);
       for (const element of [brandName, brandDomain, brandAnchor, play]) brandResize.observe(element);
       if (serpBrand) brandResize.observe(speed.parentElement);
-      if (digitMeasure) brandResize.observe(digitMeasure);
+      if (digitMeasure) {
+        brandResize.observe(digitMeasure);
+        brandResize.observe(byId("romb-reset"));
+        brandResize.observe(stepCounter);
+      }
       if (handset && draftTwo) for (const wing of [brandLeft, brandRight]) brandResize.observe(wing);
       window.addEventListener("resize", positionBrandScrubber);
       document.addEventListener("fullscreenchange", positionBrandScrubber);

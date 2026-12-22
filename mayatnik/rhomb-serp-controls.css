@@ -1837,16 +1837,19 @@ html.romb-draft-two #rhomb-pendulum #romb-view-group .romb-zoom-rail > #romb-len
 #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-lens { display:none; }
 #rhomb-pendulum #hub-lens-detail[hidden] { display:none; }
 
-/* The same strip holds both frame numbers and the speed. The translucent
-   interval spans the text bounds without taking clicks from the buttons. */
+/* Clip the strip to the inner slopes of Reset and Step. The downward
+   triangle and both sides share one paint layer, including during a drag. */
 html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
   &::after {
     content:""; position:absolute; pointer-events:none; z-index:4;
     bottom:0; height:var(--edge-depth,32px);
     left:var(--hub-fill-left); width:var(--hub-fill-width,0px);
-    background:linear-gradient(to right,
-      rgb(54 240 135 / var(--hub-progress-alpha,35%)) 0 var(--hub-fill-split,100%),
-      rgb(172 105 255 / var(--hub-seek-alpha,48%)) var(--hub-fill-split,100%) 100%);
+    clip-path:polygon(0 0,100% 0,calc(100% - var(--hub-fill-end-inset)) 100%,var(--hub-fill-start-inset) 100%);
+    --tip-x:calc(var(--hub-fill-tip) - var(--hub-fill-left));
+    background:conic-gradient(from -45deg at var(--tip-x) 100%,
+      rgb(172 105 255 / calc(var(--hub-seek-alpha,48%) + 20%)) 0deg 90deg,
+      rgb(172 105 255 / var(--hub-seek-alpha,48%)) 90deg 225deg,
+      rgb(54 240 135 / var(--hub-progress-alpha,35%)) 225deg 360deg);
   }
   &[data-frame-drag]::after { --hub-progress-alpha:55%; --hub-seek-alpha:68%; }
   & #romb-brand-target-frame, & #romb-brand-actual-frame:not([hidden]), & #romb-speed-value {
