@@ -16490,16 +16490,16 @@
       form.hidden=true;
       summary.focus({preventScroll:true});
     });
-    summary.setAttribute("aria-description","Ведите влево или вправо для изменения N. Двойное нажатие — ввод числа. Нижние треугольники тоже меняют N при перетаскивании.");
+    summary.setAttribute("aria-description","Перетащите кнопку к краю окна. Для изменения N тяните нижние треугольники влево или вправо. Двойное нажатие — ввод числа.");
     summary.setAttribute("aria-keyshortcuts","ArrowLeft ArrowRight Enter Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown");
     const cancelTap=bindWindowTab(summary,{
-      defer:()=>true, double:edit, single:()=>{
-        if (size.disabled || !choices.length) return;
-        const next=choices.find(choice=>Number(choice.value)>Number(size.value)) || choices[0];
-        apply(Number(next.value));
+      defer:()=>false, double:edit, single:()=>{
+        if (size.disabled) return;
+        // A first click pins the hover preview, a second single click closes it.
+        const open = !picker.open || picker.hasAttribute("data-picker-hover");
+        picker.removeAttribute("data-picker-hover");
         form.hidden=true;
-        picker.open=true;
-        position();
+        picker.open=open;
       }
     });
     summary.addEventListener("keydown",event=>{
@@ -16511,34 +16511,31 @@
       if (event.key==="Enter") edit();
       else apply(clamp(Number(size.value)+(event.key==="ArrowLeft" ? -1 : 1),8,maximum()));
     });
+    // Only the preset grid scrubs N. The summary uses the shared tab drag.
     let scrub=null, dragged=false;
-    picker.addEventListener("pointerdown",event=>{
+    grid.addEventListener("pointerdown",event=>{
       if (event.button!==0 || !event.isPrimary || size.disabled || scrub) return;
-      const grip=event.target.closest("summary,.romb-size-triangle");
+      const grip=event.target.closest(".romb-size-triangle");
       if (!grip) return;
+      cancelTap();
       const n=Number(size.value);
       dragged=false;
-      const bounds=grip===summary ? null : list.getBoundingClientRect();
-      scrub={id:event.pointerId,x:event.clientX,start:n,n,bounds};
+      scrub={id:event.pointerId,x:event.clientX,start:n,n,bounds:list.getBoundingClientRect()};
       grip.setPointerCapture(event.pointerId);
     });
-    picker.addEventListener("pointermove",event=>{
+    grid.addEventListener("pointermove",event=>{
       if (event.pointerId!==scrub?.id) return;
       const dx=event.clientX-scrub.x;
       const threshold=event.pointerType==="touch" ? 10 : 4;
       if (!dragged && Math.abs(dx)<threshold) return;
       if (!dragged) {
         dragged=true;
-        cancelTap();
         form.hidden=true;
         picker.removeAttribute("data-picker-hover");
-        picker.open=true;
       }
-      if (scrub.bounds) {
-        const {left,right}=scrub.bounds;
-        const offset=clamp(dx,-left,Math.max(0,document.documentElement.clientWidth-right));
-        list.style.translate=offset+"px 0";
-      }
+      const {left,right}=scrub.bounds;
+      const offset=clamp(dx,-left,Math.max(0,document.documentElement.clientWidth-right));
+      list.style.translate=offset+"px 0";
       // Preview on the tab. Rebuild the field only once, on release.
       const limit=Math.min(maximum(),Math.max(scrub.start,maxSliderSize));
       const delta=Math.sign(dx)*Math.max(0,Math.round(Math.abs(dx))-threshold+1);
@@ -16547,22 +16544,21 @@
     });
     function endScrub(event) {
       if (event.pointerId!==scrub?.id) return;
-      const {n,bounds}=scrub;
+      const {n}=scrub;
       scrub=null;
-      if (bounds) list.style.removeProperty("translate");
+      list.style.removeProperty("translate");
       if (dragged && event.type==="pointerup") apply(n);
       number.textContent=size.value;
     }
     for (const type of ["pointerup","pointercancel","lostpointercapture"])
-      picker.addEventListener(type,endScrub);
-    picker.addEventListener("click",event=>{
-      if (dragged && (event.detail || event.pointerType || recoveredTap===summary)) {
+      grid.addEventListener(type,endScrub);
+    grid.addEventListener("click",event=>{
+      if (dragged && (event.detail || event.pointerType)) {
         event.preventDefault();
         event.stopImmediatePropagation();
       }
       dragged=false;
     },true);
-    grid.addEventListener("pointerdown",cancelTap);
     picker.addEventListener("toggle", () => {
       summary.setAttribute("aria-expanded",String(picker.open));
       if (!picker.open) {
@@ -17881,11 +17877,10 @@
         localStorage.setItem(key+"-edge",tab.edge);
       } catch {}
     };
-    // N and its presets have their own horizontal scrub gesture.
     const handle=button;
     let drag=null,moved=false;
     handle.addEventListener("pointerdown",event=>{
-      if(name==="size" || event.button!==0 || !event.isPrimary || drag)return;
+      if(event.button!==0 || !event.isPrimary || drag)return;
       moved=false;
       drag={id:event.pointerId,x:event.clientX,y:event.clientY,start:tab.left,edge:tab.edge,position:tab.position};
       button.setPointerCapture(event.pointerId);
