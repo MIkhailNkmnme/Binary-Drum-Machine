@@ -1005,12 +1005,17 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   }
 }
 @scope (html.romb-draft-two:not(.romb-hub-four),html.romb-hub-scene) {
+  #rhomb-pendulum:has(#romb-board[data-field-background="white"]:not(.romb-field-without-background)) {
+    --frame-number-ink:#000;
+  }
   #rhomb-pendulum .romb-serp-brand { --romb-font:"Zerk Serp","Zerk Teletype",monospace; }
   #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
     --frame-number-bg:#000;
     &::before, & #romb-frame-control::before,
     & #romb-brand-frame-marker::before, & #romb-brand-frame-marker::after { content:none; }
-    &:has(#romb-frame-slider:focus-visible) #romb-brand-target-frame > span { outline:2px solid var(--cyan); }
+    &:has(#romb-frame-slider:focus-visible) #romb-brand-target-frame > span {
+      text-decoration:underline var(--cyan);
+    }
     & .romb-brand-label:has(.romb-serp-brand) { align-items:flex-end; padding-bottom:0; }
     & .romb-brand-label > span.romb-serp-brand {
       display:block; height:var(--strip-height); background:transparent;
@@ -1026,9 +1031,18 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       --romb-pointer-width:calc(2 * var(--strip-height) - 1px);
       &::before { --serp-tip:var(--serp-down); }
     }
-    & #romb-brand-target-frame::before { content:none; }
+    & #romb-brand-target-frame { background:transparent; }
+    & #romb-brand-target-frame::before, & #romb-brand-target-frame::after { content:none; }
+    &:has(#romb-brand-target-frame[data-frame-large]) #romb-brand-frame-marker {
+      --frame-gap:calc(var(--strip-height) + 1px);
+    }
     & #romb-brand-frame-marker {
       width:4px; border:0; opacity:.55;
+      --frame-gap:calc(.5 * var(--strip-height) + 1px);
+      mask-image:linear-gradient(to bottom,
+        #000 calc(50% - var(--frame-gap)),
+        transparent calc(50% - var(--frame-gap)) calc(50% + var(--frame-gap)),
+        #000 calc(50% + var(--frame-gap)));
       background:
         repeating-linear-gradient(to top,#000 0 4px,transparent 4px 7px) left bottom / 2px 100% no-repeat,
         repeating-linear-gradient(to top,#fff 0 4px,transparent 4px 7px) right bottom / 2px 100% no-repeat;
@@ -1040,7 +1054,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     & #romb-brand-target-frame > span {
       margin-bottom:0;
       translate:0 calc(50% + var(--frame-center-y, -1.5 * var(--strip-height)));
-      color:#000; background:#fff; text-shadow:none;
+      color:var(--frame-number-ink,#fff); background:transparent; text-shadow:none;
     }
     & #romb-brand-target-frame[data-frame-large] > span { scale:2; }
     & #romb-brand-target-frame:has(#romb-brand-frame-grip:not([hidden])) > span {
