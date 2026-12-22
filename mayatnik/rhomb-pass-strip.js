@@ -1,6 +1,6 @@
 // Thumbnails belong to the current run only. The native frame engine owns
 // all intermediate calculations, level counters and checkpoints.
-window.RhombPassStrip = function mountPassStrip({group,canvas,toggle,go}) {
+window.RhombPassStrip = function mountPassStrip({group,stepSize,canvas,toggle,go}) {
   const button=document.createElement("button");
   button.id="romb-by-pass";
   button.type="button";
@@ -10,6 +10,18 @@ window.RhombPassStrip = function mountPassStrip({group,canvas,toggle,go}) {
   button.setAttribute("aria-pressed","false");
   button.addEventListener("click",toggle);
   group.querySelector(".romb-group-title").after(button);
+  // Keep the new diamond out of the selectors for the two triangular ± wings.
+  const slot=document.createElement("span"), diamond=document.createElement("button");
+  slot.className="romb-pass-slot";
+  diamond.id="romb-pass-diamond";
+  diamond.type="button";
+  diamond.textContent="П";
+  diamond.title=button.title;
+  diamond.setAttribute("aria-label","По прогонам");
+  diamond.setAttribute("aria-pressed","false");
+  diamond.addEventListener("click",toggle);
+  slot.append(diamond);
+  stepSize.closest(".romb-step-count").append(slot);
   const bar=document.createElement("section");
   bar.id="romb-pass-strip";
   bar.setAttribute("aria-label","Концы полных прогонов");
@@ -36,6 +48,8 @@ window.RhombPassStrip = function mountPassStrip({group,canvas,toggle,go}) {
     pressed=enabled;
     button.setAttribute("aria-pressed",String(enabled));
     button.title="По прогонам. Один прогон равен ширине поля в ходах"+(width ? " · "+width : "");
+    diamond.setAttribute("aria-pressed",String(enabled));
+    diamond.title=enabled ? "Вернуться к обычным шагам" : button.title;
     bar.hidden=!width;
     if (width!==unit) {clear();unit=width;}
   }

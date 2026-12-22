@@ -1910,7 +1910,7 @@
 
   let byPass=false;
   const passStrip = draftTwo && mainTab && !scenePlayer ? window.RhombPassStrip?.({
-    group:byId("romb-field-view-group"),canvas,
+    group:byId("romb-field-view-group"),stepSize,canvas,
     toggle() {
       if (libraryRestoring || fieldResize || !field) return;
       const from=stepPosition()+(cycle?.period ? cycle.lap*cycle.period : 0);
