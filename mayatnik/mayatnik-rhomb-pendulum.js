@@ -17405,6 +17405,11 @@
   }
 
   function mountInkPickers() {
+    for (const picker of root.querySelectorAll("#romb-controls .level-picker")) {
+      const list = picker.querySelector(".level-choices");
+      list.classList.add("romb-route-options");
+      mountPickerPopup(picker, picker.querySelector("summary"), list, {pause: () => {}});
+    }
     // Keep the lab's select as the source of values and change events.
     for (const select of root.querySelectorAll("#romb-ink-lab .ink-select > select")) {
       const wrapper = select.parentElement;

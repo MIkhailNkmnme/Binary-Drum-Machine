@@ -211,7 +211,7 @@
     if (levelsOnly && o.mode!=='levels') o.mode='off';
     const levelInks=new Map();
     let table, paintTable, current, exportJob, historyJob, rememberLevel;
-    let tableOpen=()=>false, needsDepths=()=>false, refreshDepths, strip;
+    let tableOpen=()=>false, needsDepths=()=>false, refreshDepths, strip, previewGrid=false;
     const grayShades=new Map(), limits=[1,1];
     let five=false;
     const recent=new Map();
@@ -312,7 +312,7 @@
     }
     // The parity filter and tracking are independent of the colour ramp.
     function following(bit) {
-      return o.followDepth[bit] && (bit ? o.nestedParity : o.zeroNestedParity);
+      return !previewGrid && o.followDepth[bit] && (bit ? o.nestedParity : o.zeroNestedParity);
     }
     function selectedDepth(bit) {
       // Retain the requested offset even when a small frame clamps the result to 1.
@@ -619,6 +619,7 @@
     }
 
     function mount(anchor,change,levels,replayLevels,tableButton,bindWindowTab,dockTabPanel,grid=null,redraw) {
+      previewGrid=!!grid;
       const gridItems=[];
       const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
       const box=el('div',{id:'romb-ink-lab',className:'romb-control-group'});
@@ -1273,12 +1274,14 @@
       } else zeroParity.after(oneParity);
       const gradientSync=[];
       function syncDepths() {
-        const depths=[syncZeroParity(),syncOneParity()];
-        if (strip) {
-          let maxDepth=Math.max(...limits,o.parityOnly?.depth || 1);
-          if (current && strip.isOpen()) for (const n of current.bins.keys()) maxDepth=Math.max(maxDepth,32-Math.clz32(n));
-          strip.sync(current,maxDepth);
-        }
+        // Palette depth is capped independently for each ink. The strip
+        // can show both halves of every rank, including higher empty bits.
+        let maxDepth=Math.max(...limits);
+        if (current && (grid || strip?.isOpen())) for (const n of current.bins.keys()) maxDepth=Math.max(maxDepth,32-Math.clz32(n));
+        if (grid && strip) maxDepth=strip.trackDepths(maxDepth);
+        maxDepth=Math.max(maxDepth,o.parityOnly?.depth || 1);
+        const depths=[syncZeroParity(maxDepth),syncOneParity(maxDepth)];
+        strip?.sync(current,maxDepth);
         return depths;
       }
       function togglePart(part) {
@@ -1364,7 +1367,7 @@
           saveColors();
         }
         const offsetSteps=[];
-        if (levelGroups) for (const delta of [-1,1]) {
+        if (levelGroups && !grid) for (const delta of [-1,1]) {
           const title=(delta<0 ? 'Уменьшить' : 'Увеличить')+' отступ для '+name;
           const arrow=el('button',{type:'button',title,textContent:delta<0 ? '◀' : '▶'});
           arrow.setAttribute('aria-label',title);
@@ -1383,7 +1386,10 @@
             offset.blur();
           }
         };
-        follow.onclick=()=>{
+        if (grid) {
+          follow.classList.add("level-track-previews");
+          follow.parentElement.replaceWith(follow);
+        } else follow.onclick=()=>{
           o.followDepth[bit]=!following(bit);
           if (o.parityOnly?.side===bit) o.parityOnly={depth,side:bit};
           setParity(true,depth);
@@ -1412,19 +1418,21 @@
         choices.setAttribute('role','group');
         choices.setAttribute('aria-label','Разряды для '+name);
         panel.append(choices);
-        function syncChoices() {
-          while (choices.childElementCount>limit) choices.lastElementChild.remove();
-          while (choices.childElementCount<limit) {
+        function syncChoices(count) {
+          while (choices.childElementCount>count) choices.lastElementChild.remove();
+          while (choices.childElementCount<count) {
             const n=choices.childElementCount+1;
             const title='Разряд '+n+' для '+name+' · шаг '+(2**n);
-            const item=paletteButton(choices,String(n),title,()=>stepDepth(n-depth));
+            const item=paletteButton(choices,String(n),grid ? title+' · отбор миниатюр щелчком или рамкой' : title,
+              ()=>grid ? strip.togglePreview(bit,n) : stepDepth(n-depth));
+            item.dataset.depth=n;
             item.className='gz-hx';
             item.setAttribute('aria-label',title);
           }
-          for (const item of choices.children)
+          if (!grid) for (const item of choices.children)
             item.setAttribute('aria-pressed',String(item===choices.children[depth-1]));
         }
-        return ()=>{
+        return maxDepth=>{
           const key=hidesBit(bit)?'hidden':o[paletteKey];
           if (palette.value!==key) palette.value=key;
           limit=limits[bit];
@@ -1437,8 +1445,8 @@
             'Показать только '+(bit?'нечётные':'чётные')+' уровни в разряде '+depth;
           solo.setAttribute('aria-pressed',String(selected));
           toggle.setAttribute('aria-pressed',String(o[enabledKey]));
-          follow.setAttribute('aria-pressed',String(following(bit)));
-          if (offset.ownerDocument.activeElement!==offset && offset.valueAsNumber!==o.followMinus[bit])
+          if (!grid) follow.setAttribute('aria-pressed',String(following(bit)));
+          if (!grid && offset.ownerDocument.activeElement!==offset && offset.valueAsNumber!==o.followMinus[bit])
             offset.value=o.followMinus[bit];
           if (offsetSteps.length) {
             offsetSteps[0].disabled=o.followMinus[bit]===0;
@@ -1453,8 +1461,8 @@
             strideLabel.textContent=depth>13 ? '2^'+depth : 'Шаг '+(2**depth);
             plus.title=plus.disabled ? 'Максимальный разряд для '+name+' сейчас — '+limit :
               'Увеличить разряд до '+(depth+1)+' из '+limit;
-            syncChoices();
           }
+          if (!grid || choices.childElementCount!==maxDepth) syncChoices(grid ? maxDepth : limit);
           return o[enabledKey] ? depth : 0;
         };
       }

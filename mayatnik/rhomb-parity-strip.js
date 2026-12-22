@@ -50,7 +50,7 @@
       if (!event.isPrimary || event.button!==0) return;
       moved=false;
       const column=columns.find(c=>c.contains(event.target));
-      if (!column || event.target.closest('input,select,textarea,.level-interval')) return;
+      if (!column || event.target.closest('input,select,textarea,.level-interval,.level-depth-list,.level-choices')) return;
       const start=placePanel();
       const index=columns.indexOf(column);
       if (!start) return;
@@ -196,9 +196,15 @@
       const source=group.querySelector('select');
       const picker=el('details',{className:'level-picker romb-route-picker'});
       const summary=el('summary',{className:'gz-hx'});
-      const list=el('div',{className:'level-choices'});
+      const label=el('span',{className:'gz-nm'});
+      const arrow=el('span',{className:'gz-ic',textContent:'⌄'});
+      arrow.setAttribute('aria-hidden','true');
+      summary.append(label,arrow);
+      const list=el('div',{className:'level-choices',role:'group'});
+      list.setAttribute('aria-label',source.getAttribute('aria-label'));
       const buttons=Array.from(source.options,option=>{
-        const item=el('button',{type:'button',className:'gz-hx',textContent:option.text,title:option.text});
+        const item=el('button',{type:'button',className:'gz-hx',title:option.text});
+        item.append(el('span',{className:'gz-nm',textContent:option.text}));
         item.onclick=()=>{
           picker.open=false;
           summary.focus({preventScroll:true});
@@ -224,8 +230,8 @@
         const index=source.selectedIndex;
         if (index<0 || last===index) return;
         last=index;
-        summary.textContent=source.options[index].text;
-        summary.title=source.getAttribute('aria-label')+' · '+summary.textContent;
+        label.textContent=source.options[index].text;
+        summary.title=source.getAttribute('aria-label')+' · '+label.textContent;
         summary.setAttribute('aria-label',summary.title);
         buttons.forEach((item,i)=>item.setAttribute('aria-pressed',String(i===index)));
       };
@@ -354,6 +360,15 @@
     }
     function setOverview(value){
       expanded=value;
+      generation++;
+      if (popup && !expanded) {
+        nearby.clear();
+        // Table rows regain their boxes when leaving the overview.
+        for (const card of cards) {
+          observer.unobserve(card.node);
+          observer.observe(card.node);
+        }
+      }
       root.toggleAttribute('data-overview',value);
       overview.setAttribute('aria-pressed',String(value));
       back.hidden=transport.hidden=!value;
@@ -368,7 +383,7 @@
     back.onclick=()=>{close();showField();};
     // The selected side follows the field zoom. Place the original next
     // to it, then lay out the remaining pairs in mirrored columns.
-    function compareParts(only,w,h,ratio) {
+    function compareParts(only,w,h,ratio,pairs) {
       const chosen=cards[only.depth-1].sides[only.side].box;
       const width=Math.max(...bounds.map(b=>b.width)), height=bounds.reduce((sum,b)=>sum+b.height,0);
       const zoom=autoFit ? Math.min(fieldScale,w*.62/width,Math.max(1,h-2)/height) : fieldScale;
@@ -376,8 +391,8 @@
       const mainW=Math.min(w*.72,fullW+2),mainH=Math.min(h,fullH+2);
       const sideW=(w-mainW)/2;
       let tile=0, perColumn=1;
-      for (let cols=1;cols<=cards.length;cols++) {
-        const n=Math.ceil(cards.length/cols);
+      for (let cols=1;cols<=pairs.length;cols++) {
+        const n=Math.ceil(pairs.length/cols);
         const size=Math.min(sideW/cols,h/(ratio*n),fullW*.8+2);
         if (size>tile) {tile=size;perColumn=n;}
       }
@@ -391,13 +406,14 @@
       body.style.width=w+'px';
       body.style.height=h+'px';
       place(chosen,sideW,(h-mainH)/2,mainW,mainH);
-      const ordered=[cards[only.depth-1],...cards.filter(c=>c.depth!==only.depth)];
-      ordered.forEach(({sides},i)=>{
-        const col=Math.floor(i/perColumn), n=Math.min(perColumn,cards.length-col*perColumn);
+      const ordered=[...pairs].sort((a,b)=>Number(b.includes(chosen))-Number(a.includes(chosen)));
+      ordered.forEach((sides,i)=>{
+        const col=Math.floor(i/perColumn), n=Math.min(perColumn,pairs.length-col*perColumn);
         // Fill each column from its middle out, keeping opposite sides aligned.
         const k=i%perColumn, row=Math.floor((n-1)/2)+(k%2 ? (k+1)/2 : -k/2);
         const y=(h-n*tileH)/2+row*tileH;
-        sides.forEach(({box},side)=>{
+        sides.forEach((box,side)=>{
+          if (!box) return;
           const x=side ? sideW-(col+1)*tile : w-sideW+col*tile;
           place(box===chosen ? original : box,x,y,tile,tileH);
         });
@@ -418,7 +434,7 @@
     // Reuse the real field for the current part. Thumbnails only occupy
     // the side columns and lower rows, in odd/even pairs of equal size.
     let fieldArea=null, previewLimit=2048;
-    function aroundField(only,w,h,ratio) {
+    function aroundField(only,w,h,ratio,pairs) {
       const chosen=only ? cards[only.depth-1].sides[only.side].box : original;
       const label=only ? 'Разряд '+only.depth+' · '+(only.side?'нечётные':'чётные') : 'Оригинал';
       if (currentPart.textContent!==label) currentPart.textContent=label;
@@ -433,7 +449,7 @@
         if (b<=w*.32) left=Math.max(left,b+3);
         if (a>=w*.68) right=Math.min(right,a-3);
       }
-      const width=right-left, count=cards.length;
+      const width=right-left, count=pairs.length;
       let best=0, sides=1, perRow=1, lines=0;
       for (let side=1;side<=Math.max(1,count-1);side++) {
         const rest=count-side;
@@ -459,11 +475,12 @@
         previous?.removeAttribute('data-in-main');
         chosen.setAttribute('data-in-main','');
       }
-      cards.forEach((card,i)=>{
+      pairs.forEach((pair,i)=>{
         const k=i-sides, row=Math.floor(k/perRow);
         const cols=Math.min(perRow,count-sides-row*perRow);
         const y=k<0 ? (upper-sides*th)/2+i*th : upper+row*th;
-        card.sides.forEach(({box},side)=>{
+        pair.forEach((box,side)=>{
+          if (!box) return;
           const x=k<0 ? (side ? left : right-tw) :
             left+width/2+(2*(k%perRow)-cols+(side?0:1))*tw;
           place(box===chosen ? original : box,x,y);
@@ -479,27 +496,41 @@
         fieldArea=area;
         redraw?.();
       }
-      // The selected odd tile may be hidden, so intersection with it alone
-      // cannot tell us whether the even tile or the original needs repainting.
-      for (const card of cards) nearby.add(card);
-      schedule();
     }
     function arrange(){
-      const count=cards.length;
-      if (!gallery() || !count || !bounds.length) return;
+      if (!isOpen() || !cards.length || !bounds.length) return;
+      const only=options().parityOnly;
+      const compare=!!(only && cards[only.depth-1]);
+      const columnsBySide=[[],[]];
+      for (const card of cards) {
+        card.sides.forEach(({box},side)=>{
+          // Keep a slot for the original even if its replacement was filtered out.
+          const main=gallery() && compare && only.side===side && only.depth===card.depth;
+          const hidden=!!previews.size && !main && !previews.has(keyOf(side,card.depth));
+          if (box.hidden!==hidden) box.hidden=hidden;
+          if (!hidden) columnsBySide[side].push(box);
+        });
+        const empty=card.sides.every(({box})=>box.hidden);
+        if (card.node.hidden!==empty) card.node.hidden=empty;
+        if (card.node.hidden) nearby.delete(card);
+        else if (gallery()) nearby.add(card);
+      }
+      if (!gallery()) return;
+      schedule();
+      const count=Math.max(...columnsBySide.map(column=>column.length));
+      if (!count) return;
+      const pairs=Array.from({length:count},(_,i)=>columnsBySide.map(column=>column[i]));
       const w=rows.clientWidth-4, h=rows.clientHeight-4;
       if (w<1 || h<1) return;
       const ratio=bounds.reduce((sum,b)=>sum+b.height/b.width,0);
-      const only=options().parityOnly;
-      const compare=!!(only && cards[only.depth-1]);
       root.toggleAttribute('data-comparing',compare);
       original.tabIndex=compare ? 0 : -1;
       if (onField()) {
         focusBox?.removeAttribute('data-focus-size');
         focusBox=null;
-        return aroundField(compare ? only : null,w,h,ratio);
+        return aroundField(compare ? only : null,w,h,ratio,pairs);
       }
-      if (compare) return compareParts(only,w,h,ratio);
+      if (compare) return compareParts(only,w,h,ratio,pairs);
       focusBox?.removeAttribute('data-focus-size');
       focusBox=null;
       let best=0, columns=3, lines=1;
@@ -519,19 +550,19 @@
       };
       place(original,0,1);
       const top=Math.floor((columns-1)/2), below=Math.floor(columns/2);
-      cards.forEach(({sides},i)=>{
+      pairs.forEach((pair,i)=>{
         const k=i-top;
         const row=k<0 ? 1 : 2+Math.floor(k/below);
         const offset=k<0 ? i+1 : k%below+.5;
-        place(sides[1].box,-offset,row);
-        place(sides[0].box,offset,row);
+        if (pair[1]) place(pair[1],-offset,row);
+        if (pair[0]) place(pair[0],offset,row);
       });
     }
     function observeRows(view) {
       observer=new view.IntersectionObserver(visibleCards,{root:rows,rootMargin:'100px 0px'});
       resize=new view.ResizeObserver(arrange);
       resize.observe(rows);
-      for (const card of cards) observer.observe(card.sides[1].box);
+      for (const card of cards) observer.observe(card.node);
     }
     // Move the live controls and canvases together. Only viewport observers
     // and the animation clock belong to the window currently hosting them.
@@ -542,6 +573,7 @@
       nearby.clear();
       if (raf) (popup || window).cancelAnimationFrame(raf);
       raf=0;
+      for (const group of groups) group.querySelector('.level-picker').open=false;
       popup=child;
       if (grid) {
         groups.forEach((group,i)=>{
@@ -652,6 +684,11 @@
       root.focus({preventScroll:true});
       onOpenChange(true);
     }
+    root.addEventListener('pointerdown',event=>{
+      if (!popup) return;
+      for (const picker of settings.querySelectorAll('.level-picker[open]'))
+        if (!picker.contains(event.target)) picker.open=false;
+    },true);
     root.addEventListener('keydown',event=>{
       if (event.key==='Escape' && !event.defaultPrevented) {
         event.preventDefault();
@@ -673,7 +710,131 @@
       select(gallery() && part && old?.depth===part.depth && old.side===part.side ? null : part);
       showField();
     }
-    all.onclick=()=>choose(null);
+    // A thumbnail selection belongs to the strip, never to the field's
+    // parityOnly mask or the palette's tracked depth. Empty means show all.
+    let previews=new Set(), highest=1;
+    const keyOf=(side,depth)=>2*depth+side;
+    // null locks rank numbers. Relative offsets survive a temporary drop
+    // to just one rank and expand again as the frame grows.
+    const offsets=[null,null];
+    const sideKeys=side=>Array.from(previews).filter(key=>(key&1)===side);
+    const distances=side=>sideKeys(side).map(key=>highest-(key>>1));
+    function trackDepths(limit){
+      if (highest!==limit) {
+        highest=limit;
+        offsets.forEach((deltas,side)=>{
+          if (!deltas) return;
+          for (const key of sideKeys(side)) previews.delete(key);
+          for (const delta of deltas)
+            previews.add(keyOf(side,Math.min(32,Math.max(1,highest-delta))));
+        });
+      }
+      return Math.max(limit,Math.floor(Math.max(0,...previews)/2));
+    }
+    function bindTracking(button,side){
+      const refresh=()=>{
+        const shift=!!offsets[side];
+        button.textContent=shift ? 'Следить · Сдвиг' : 'Следить · №';
+        button.title=shift ? 'Сдвигать выбранные номера за старшим разрядом. Нажмите для фиксации номеров.' :
+          'Обновлять миниатюры выбранных номеров. Нажмите для сдвига за старшим разрядом.';
+        button.setAttribute('aria-label',(side?'Нечётные':'Чётные')+' · '+button.title);
+        button.setAttribute('aria-pressed',String(shift));
+      };
+      button.onclick=()=>{
+        offsets[side]=offsets[side] ? null : distances(side);
+        refresh();
+      };
+      refresh();
+    }
+    const buttons=()=>groups.flatMap(group=>Array.from(group.querySelectorAll('.level-depth-list button'),
+      button=>({button,key:keyOf(+group.dataset.bit,+button.dataset.depth)})));
+    function markPreviews(){
+      if (!grid) return;
+      for (const {button,key} of buttons()) {
+        const pressed=String(previews.has(key));
+        if (button.getAttribute('aria-pressed')!==pressed) button.setAttribute('aria-pressed',pressed);
+      }
+      all.setAttribute('aria-pressed',String(!previews.size));
+    }
+    function setPreviews(next){
+      const before=previews;
+      previews=next;
+      offsets.forEach((deltas,side)=>{
+        if (!deltas) return;
+        const changed=key=>(key&1)===side && before.has(key)!==next.has(key);
+        if ([...before,...next].some(changed)) offsets[side]=distances(side);
+      });
+      markPreviews();
+      arrange();
+    }
+    function togglePreview(side,depth){
+      const key=keyOf(side,depth), next=new Set(previews);
+      if (!next.delete(key)) next.add(key);
+      setPreviews(next);
+    }
+    if (grid) {
+      all.textContent='Все разряды';
+      all.title='Показать все миниатюры, сохранив рисунок на поле';
+      all.onclick=()=>setPreviews(new Set());
+      for (const group of groups) {
+        const list=group.querySelector('.level-depth-list');
+        bindTracking(group.querySelector('.level-track-previews'),+group.dataset.bit);
+        bindRectangle(list);
+      }
+    } else all.onclick=()=>choose(null);
+
+    function bindRectangle(list){
+      let drag, suppressClick=false;
+      list.addEventListener('click',event=>{
+        if (!suppressClick || !event.detail) return;
+        suppressClick=false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },true);
+      list.addEventListener('pointerdown',event=>{
+        if (!event.isPrimary || event.button!==0) return;
+        suppressClick=false;
+        const target=event.target.closest('button') || list;
+        target.setPointerCapture(event.pointerId);
+        drag={id:event.pointerId,x:event.clientX,y:event.clientY,
+          add:event.ctrlKey || event.metaKey || event.shiftKey};
+      });
+      function update(event){
+        if (!drag || event.pointerId!==drag.id) return;
+        const x=event.clientX,y=event.clientY;
+        if (!drag.frame) {
+          if (Math.hypot(x-drag.x,y-drag.y)<4) return;
+          const doc=list.ownerDocument;
+          drag.frame=el('div',{className:'level-selection-frame'});
+          (doc.fullscreenElement || doc.body).append(drag.frame);
+        }
+        const left=Math.min(x,drag.x), top=Math.min(y,drag.y);
+        const right=Math.max(x,drag.x), bottom=Math.max(y,drag.y);
+        Object.assign(drag.frame.style,{left:left+'px',top:top+'px',
+          width:Math.max(1,right-left)+'px',height:Math.max(1,bottom-top)+'px'});
+        drag.next=new Set(drag.add ? previews : []);
+        for (const {button,key} of buttons()) {
+          const r=button.getBoundingClientRect();
+          const hit=r.width && r.height && r.right>left && r.left<right && r.bottom>top && r.top<bottom;
+          if (hit) drag.next.add(key);
+          button.toggleAttribute('data-brushed',!!hit);
+        }
+      }
+      function finish(event){
+        if (!drag || drag.id!==event.pointerId) return;
+        const commit=event.type==='pointerup';
+        if (commit) update(event);
+        const done=drag;
+        drag=null;
+        if (!done.frame) return;
+        done.frame.remove();
+        for (const {button} of buttons()) button.removeAttribute('data-brushed');
+        suppressClick=true;
+        if (commit) setPreviews(done.next);
+      }
+      list.addEventListener('pointermove',update);
+      for (const type of ['pointerup','pointercancel','lostpointercapture']) list.addEventListener(type,finish);
+    }
     original.setAttribute('role','button');
     original.title='Вернуть оригинал на основное поле';
     original.onclick=()=>{if (gallery() && options().parityOnly) choose(null);};
@@ -722,11 +883,11 @@
     const cards=[], nearby=new Set();
     observeRows(window);
     function visibleCards(entries,source){
-      if (source!==observer || onField()) return;
+      if (source!==observer || gallery()) return;
       for (const entry of entries) {
         const card=entry.target.card;
         if (!card || cards[card.depth-1]!==card) continue;
-        if (entry.isIntersecting) nearby.add(card);
+        if (entry.isIntersecting && !card.node.hidden) nearby.add(card);
         else {
           nearby.delete(card);
           card.generation=-1;
@@ -773,10 +934,10 @@
       // Keep array indices equal to the bit while matching the controls above.
       node.append(title,sides[1].box,sides[0].box);
       const card={depth,node,sides,generation:-1};
-      sides[1].box.card=card;
+      node.card=card;
       cards.push(card);
       body.append(node);
-      observer.observe(sides[1].box);
+      observer.observe(node);
     }
     function draw({depth,sides}){
       // One pass per visible pair. The full-resolution mask on the field never
@@ -793,9 +954,9 @@
           const ctx=canvas.getContext('2d'), image=ctx.createImageData(w,h);
           return {ctx,image,words:new Uint32Array(image.data.buffer)};
         });
-        // Build the unfiltered original during the first pair's scan.
+        // Reuse the first visible scan even when rank one is filtered out.
         let centre;
-        if (depth===1) {
+        if (gallery() && depth===cards.find(card=>!card.node.hidden)?.depth) {
           const canvas=original.children[block];
           if (canvas.width!==w) canvas.width=w;
           if (canvas.height!==h) canvas.height=h;
@@ -845,15 +1006,16 @@
     const fmt=new Intl.NumberFormat('ru-RU');
     function sync(current,maxDepth){
       const o=options(), only=o.parityOnly;
+      markPreviews();
+      if (grid || !root.hidden) for (const refresh of palettes) refresh();
       if (!root.hidden) {
-        for (const refresh of palettes) refresh();
         selected.hidden=!only;
         if (only) {
           selected.dataset.bit=only.side;
           const label='Разряд '+only.depth+' · '+(only.side?'нечётные':'чётные');
           if (selected.textContent!==label) selected.textContent=label;
         }
-        all.setAttribute('aria-pressed',String(!only));
+        if (!grid) all.setAttribute('aria-pressed',String(!only));
       }
       if (o.mode!=='levels' || !isOpen() || !current?.sources.length) {
         if (snapshot) clear();
@@ -866,7 +1028,7 @@
       caption.textContent=current.kind+' '+current.number+' · 1–'+maxDepth;
       while (cards.length>maxDepth) {
         const card=cards.pop();
-        observer.unobserve(card.sides[1].box);
+        observer.unobserve(card.node);
         nearby.delete(card);
         card.node.remove();
       }
@@ -903,10 +1065,11 @@
           });
         });
       }
-      if (layoutChanged || only || focusBox || onField()) arrange();
+      if (grid || layoutChanged || only || focusBox || gallery()) arrange();
       schedule();
     }
-    return {sync,clear,open,close,isOpen,setScale,showControls,
+    return {sync,clear,open,close,isOpen,setScale,showControls,togglePreview,
+      trackDepths,
       viewport:()=>onField() && rows.clientWidth ? fieldArea : null,
       reposition(){if (controlsOnly) placePanel();}
     };
