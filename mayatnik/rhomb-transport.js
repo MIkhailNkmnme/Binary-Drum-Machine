@@ -31,6 +31,13 @@ window.RhombTransport = (() => {
       back, forward, grip, gripWindow:svg.querySelector("rect"), stroke, thumbX:hubSliderThumbHalf};
   }
 
+  // One Hub transport per embedded scene. Quantise presentation only.
+  let hubDigitWidth=0;
+  function snapHubLabel(x,origin=hubSliderThumbHalf) {
+    const step=hubDigitWidth/4;
+    return step ? origin+Math.round((x-origin)/step)*step : x;
+  }
+
   function sliderThumbX(width, percent) {
     return hubSliderThumbHalf + Math.max(0, width - hubSliderThumbWidth) * percent / 100;
   }
@@ -419,35 +426,6 @@ window.RhombTransport = (() => {
     return {controls, strobeManualButton, strobeAutoButton};
   }
 
-  // The slider labels sit in several stacking contexts. Clip an inversion of
-  // the backdrop to their glyphs without clipping the underlying drag targets.
-  function mountHubCutouts(host, outputs) {
-    if (!CSS.supports("backdrop-filter","invert(1)") || !CSS.supports("clip-path","url(#shape)")) return;
-    const make=tag=>document.createElementNS("http://www.w3.org/2000/svg",tag);
-    const svg=make("svg"), defs=make("defs");
-    svg.setAttribute("width","0");
-    svg.setAttribute("height","0");
-    svg.setAttribute("aria-hidden","true");
-    svg.style.position="absolute";
-    svg.append(defs);
-    host.append(svg);
-    for (const output of outputs) {
-      const clip=make("clipPath"), text=make("text");
-      clip.id=output.id+"-glyphs";
-      text.setAttribute("x","3");
-      text.setAttribute("y","8");
-      text.setAttribute("dominant-baseline","central");
-      text.classList.add("hub-cutout-text");
-      clip.append(text);
-      defs.append(clip);
-      output.style.setProperty("--hub-glyphs","url(#"+clip.id+")");
-      const sync=()=>{text.textContent=output.textContent;};
-      sync();
-      new MutationObserver(sync).observe(output,{childList:true,characterData:true,subtree:true});
-    }
-    host.classList.add("hub-cutouts");
-  }
-
   function mountBrand({host, byId, draftTwo, branded, controls, mountStrobeShortcuts,
                        onAnchor, onFrameGuide, getFrames, syncFrameSlider, fieldBoard}) {
     const {transport,playCell,loopMenu,footerSpeed}=controls;
@@ -668,7 +646,6 @@ window.RhombTransport = (() => {
         },true);
       }
       brandAnchor.append(targetFrame, actualFrame);
-      if (hubPlayer) mountHubCutouts(host,[targetFrame,actualFrame,byId("romb-speed-value")]);
       const ns = "http://www.w3.org/2000/svg";
       const textMasks = serpBrand ? [] : [brandName, brandDomain].map((button, index) => {
         const svg = button.querySelector("svg"), glyphs = svg?.querySelector("path, text");
@@ -690,6 +667,12 @@ window.RhombTransport = (() => {
         return {svg, diamond, box, geometry:null};
       }).filter(Boolean);
       let playBounds;
+      const digitMeasure=hubPlayer && document.createElement("span");
+      if (digitMeasure) {
+        digitMeasure.className="hub-digit-measure";
+        digitMeasure.setAttribute("aria-hidden","true");
+        brandAnchor.append(digitMeasure);
+      }
       // The lower field edge and the anchor are in viewport coordinates.
       // Keep the tip fixed at its original position, independent of stem length.
       const fieldGuide = serpBrand && compact && fieldBoard && onFrameGuide;
@@ -757,6 +740,30 @@ window.RhombTransport = (() => {
         actualMarker.hidden = target === null || target === actual;
         actualFrame.hidden = actualMarker.hidden;
         if (!playBounds) return;
+        if (hubPlayer && hubDigitWidth) {
+          const origin=playBounds.trackLeft+hubSliderThumbHalf;
+          x=snapHubLabel(x,origin);
+          actualX=snapHubLabel(actualX,origin);
+          const targetHalf=targetValue.length*hubDigitWidth/2;
+          const actualHalf=actualValue.length*hubDigitWidth/2;
+          let left=x-targetHalf, right=x+targetHalf;
+          if (!actualFrame.hidden) {
+            // Keep both values readable on one line, even one frame apart.
+            const gap=targetHalf+actualHalf+hubDigitWidth/2;
+            if (Math.abs(actualX-x)<gap) {
+              const side=actual<target ? -1 : 1;
+              const step=hubDigitWidth/4;
+              const edge=x+side*(gap+actualHalf);
+              const overflow=side<0 ? playBounds.trackLeft-edge : edge-playBounds.trackRight;
+              if (overflow>0) x-=side*Math.ceil(overflow/step)*step;
+              actualX=x+side*gap;
+            }
+            left=Math.min(x-targetHalf,actualX-actualHalf);
+            right=Math.max(x+targetHalf,actualX+actualHalf);
+          }
+          brandAnchor.style.setProperty("--hub-fill-left",left+"px");
+          brandAnchor.style.setProperty("--hub-fill-width",right-left+"px");
+        }
         if (draftTwo) {
           // Both positions already include the half-thumb inset and share the anchor origin.
           frameControl.style.setProperty("--frame-gap-width", (actualMarker.hidden ? 0 : Math.abs(x-actualX)) + "px");
@@ -794,7 +801,7 @@ window.RhombTransport = (() => {
         targetFrame.style.left = x + "px";
         if (!hubPlayer) targetFrame.style.top = targetBase + "px";
         actualFrame.style.left = actualX + "px";
-        actualFrame.style.top = onGuide ? "var(--panel-guide)" : actualBase - labelLift + "px";
+        if (!hubPlayer) actualFrame.style.top = onGuide ? "var(--panel-guide)" : actualBase - labelLift + "px";
         if (draftTwo) {
           if (!compact) targetFrame.style.setProperty("--romb-stem-height", height + "px");
         } else {
@@ -849,7 +856,9 @@ window.RhombTransport = (() => {
           }
           if (serpBrand) brandAnchor.style.setProperty("--strip-height", button.height / 2 + "px");
         }
+        if (digitMeasure) hubDigitWidth=digitMeasure.getBoundingClientRect().width;
         playBounds = {playTop:button.top-anchor.top-brandAnchor.clientTop,
+          trackRight:frameControl.offsetLeft+frameControl.clientWidth,
           originY:anchor.top+brandAnchor.clientTop,
           originX:anchor.left+brandAnchor.clientLeft, viewportWidth:document.documentElement.clientWidth,
           trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
@@ -867,6 +876,7 @@ window.RhombTransport = (() => {
       const brandResize = new ResizeObserver(positionBrandScrubber);
       for (const element of [brandName, brandDomain, brandAnchor, play]) brandResize.observe(element);
       if (serpBrand) brandResize.observe(speed.parentElement);
+      if (digitMeasure) brandResize.observe(digitMeasure);
       if (handset && draftTwo) for (const wing of [brandLeft, brandRight]) brandResize.observe(wing);
       window.addEventListener("resize", positionBrandScrubber);
       document.addEventListener("fullscreenchange", positionBrandScrubber);
@@ -882,6 +892,6 @@ window.RhombTransport = (() => {
       : Math.round(115 * (position <= 0 ? 16 ** -position : (16 / 115) ** position));
   }
 
-  return {delayAt,hubSliderThumbWidth,hubSliderThumbHalf,sliderThumbX,syncSliderOutline,
+  return {delayAt,snapHubLabel,hubSliderThumbWidth,hubSliderThumbHalf,sliderThumbX,syncSliderOutline,
           mountControls,mountStrobe,mountBrand,mountStepEditor,bindSpeed};
 })();

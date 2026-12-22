@@ -2014,6 +2014,7 @@
     if (number.textContent!==text) number.textContent=text;
   }
   function placeSpeedPointer(x) {
+    if (hubPlayer) x=RhombTransport.snapHubLabel(x);
     speedValue.style.left=x+"px";
     if (deferredSpeed) byId("romb-hub-brand-anchor")?.style.setProperty("--speed-x",x+"px");
   }

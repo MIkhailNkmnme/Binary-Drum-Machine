@@ -1586,13 +1586,6 @@ html.romb-hub-scene #rhomb-pendulum #romb-hub-presets {
   left:calc(50% + var(--tab-width) / 2 + 4px);
   pointer-events:auto;
 }
-html.romb-hub-scene .romb-hub-player #romb-hub-brand-anchor {
-  --hub-raise:calc(var(--romb-play-size) / 2);
-  & :is(#romb-brand-actual-frame,#romb-brand-actual-frame-marker) {
-    translate:0 calc(-1 * var(--hub-raise));
-  }
-}
-
 .romb-preset-card[data-hub-field] .romb-preset-preview {
   background: #143643;
 }
@@ -1740,7 +1733,8 @@ html.romb-hub-scene .romb-hub-player #romb-hub-brand-anchor {
 html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
   --hub-digit:12px;
   &.romb-draft-mobile { --hub-digit:10px; }
-  & .hub-cutout-text, & #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) > span {
+  & .hub-digit-measure { position:absolute; width:1ch; height:0; visibility:hidden; pointer-events:none; }
+  & .hub-digit-measure, & #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) > span {
     font:600 var(--hub-digit)/14px monospace; font-variant-numeric:tabular-nums;
   }
   & #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
@@ -1756,18 +1750,9 @@ html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
   }
 }
 
-/* A transparent iframe cannot sample the parent page. Keep the plain
-   foreground there. The local speed track must not isolate its backdrop. */
-html.romb-hub-scene #rhomb-pendulum:not(:has(#romb-board.romb-field-without-background)) .romb-hub-player.hub-cutouts #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
-  & .romb-frame-speed .value-control { clip-path:none; }
-  & #romb-brand-actual-frame > span {
-    color:transparent; text-shadow:none;
-    &::after {
-      content:""; position:absolute; left:0; right:0; top:calc(50% - 8px); height:16px;
-      pointer-events:none; clip-path:var(--hub-glyphs); backdrop-filter:invert(1);
-    }
-  }
-  & #romb-brand-frame-marker {
+/* Only the dotted guide still needs contrast against the field. */
+@supports (backdrop-filter:invert(1)) {
+  html.romb-hub-scene #rhomb-pendulum:not(:has(#romb-board.romb-field-without-background)) .romb-hub-player #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-brand-frame-marker {
     background:none; backdrop-filter:invert(1);
     mask:
       repeating-linear-gradient(to top,#000 0 5px,transparent 5px 8px) center bottom / 2px 100% no-repeat,
@@ -1839,24 +1824,29 @@ html.romb-draft-two #rhomb-pendulum #romb-view-group .romb-zoom-rail > #romb-len
 #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-lens { display:none; }
 #rhomb-pendulum #hub-lens-detail[hidden] { display:none; }
 
-/* The two grips share the black panel's lower edge and depth. Centre
-   their labels on its top edge, independent of the space above Play. */
+/* The same strip holds both frame numbers and the speed. The translucent
+   interval spans the text bounds without taking clicks from the buttons. */
 html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
-  & #romb-brand-target-frame, & #romb-speed-value {
+  &::after {
+    content:""; position:absolute; pointer-events:none; z-index:4;
+    bottom:0; height:var(--edge-depth,32px);
+    left:var(--hub-fill-left); width:var(--hub-fill-width,0px);
+    background:rgb(54 240 135 / 35%);
+  }
+  &[data-frame-drag]::after { background:rgb(54 240 135 / 55%); }
+  & #romb-brand-target-frame, & #romb-brand-actual-frame:not([hidden]), & #romb-speed-value {
     display:flex; align-items:flex-start; justify-content:center;
     height:var(--edge-depth,32px); padding:0;
     & > span {
-      position:relative; inset:auto; height:16px; line-height:16px;
-      margin:0; transform:none; translate:0 -50%; white-space:nowrap;
+      position:relative; inset:auto; height:var(--strip-height); line-height:var(--strip-height);
+      margin:0; padding:0; transform:none; translate:none; white-space:nowrap;
       color:white; text-shadow:0 1px 2px #000,0 -1px 2px #000;
       user-select:none; touch-action:none;
     }
   }
-  & #romb-brand-target-frame {
+  & #romb-brand-target-frame, & #romb-brand-actual-frame {
     top:auto; bottom:0; transform:translateX(-50%); min-width:24px;
-    background:rgb(54 240 135 / 35%);
   }
-  &[data-frame-drag] #romb-brand-target-frame { background:rgb(54 240 135 / 55%); }
   /* Lower half passes taps to Play and the step labels. The transport
      already accepts horizontal drags on all three and on the track. */
   & #romb-brand-frame-grip { inset:0 0 50%; }
