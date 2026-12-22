@@ -1,5 +1,6 @@
 """Stage tracked files, verified media redirects and both builds of the current Draft 2."""
 import argparse
+import base64
 import hashlib
 import json
 import re
@@ -141,6 +142,33 @@ def media_links(output, records):
     css.write_text(text.replace('url("xoroxorius-frames.gif")', f'url("{sprite}")'), encoding='utf-8')
 
 
+def site_icons(output):
+    """Install one tab icon after generating the tablet and standalone pages."""
+    svg = (output / 'favicon.svg').read_bytes()
+    version = hashlib.sha256(svg).hexdigest()[:12]
+    links = (
+        f'<link rel="icon" type="image/x-icon" href="/favicon.ico?v={version}">\n'
+        f'<link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v={version}">\n'
+        f'<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v={version}">'
+    )
+    # The downloadable player only allows data: and blob: images.
+    embedded = '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,' + base64.b64encode(svg).decode('ascii') + '">'
+    previous = re.compile(r"""<link\b[^>]*\srel\s*=\s*["'](?:shortcut\s+icon|icon|apple-touch-icon)["'][^>]*>""", re.I)
+    # Some pages omit <head>, and Kubits uses the HTTP-equiv charset form.
+    charset = re.compile(r'<meta\b[^>]*\bcharset\s*=[^>]*>', re.I)
+    count = 0
+    for path in output.rglob('*.html'):
+        html = previous.sub('', path.read_text(encoding='utf-8'))
+        marker = charset.search(html)
+        if not marker:
+            raise RuntimeError(f'Cannot place the site icon on {path}')
+        tags = embedded if path == output / 'player-offline.html' else links
+        end = marker.end()
+        path.write_text(html[:end] + '\n' + tags + html[end:], encoding='utf-8')
+        count += 1
+    return count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
@@ -253,6 +281,7 @@ def main():
                     str(draft), str(draft.parent)], cwd=root, check=True)
     from player_offline import build_reader
     build_reader(output, draft)
+    icon_pages = site_icons(output)
     redirects = {('/' + name): item['url'] for name, item in excluded.items()}
     (output / 'asset-redirects.json').write_text(json.dumps(redirects, ensure_ascii=False) + '\n', encoding='utf-8')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
@@ -260,7 +289,7 @@ def main():
     # and the report itself. Its byte count can change the number of digits.
     sizes = [p.stat().st_size for p in output.rglob('*') if p.is_file()]
     total = sum(sizes)
-    report = {'version': 1, 'commit': commit, 'files': len(sizes) + 1, 'bytes': total,
+    report = {'version': 1, 'commit': commit, 'files': len(sizes) + 1, 'bytes': total, 'iconPages': icon_pages,
               'offloadedFiles': len(excluded), 'offloadedBytes': sum(item['bytes'] for item in excluded.values())}
     while True:
         payload = (json.dumps(report, indent=2) + '\n').encode('utf-8')
