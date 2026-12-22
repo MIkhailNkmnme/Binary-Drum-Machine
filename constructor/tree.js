@@ -350,11 +350,12 @@ const XorTree=(()=>{
   $('tNext').onclick=()=>select((id+1)%256,depth);
   $('tClose').onclick=()=>dialog.close();
   $('tUse').onclick=()=>{dialog.close();apply($('tTop').hidden?leaves[id].axis:PyramidRings.axis());};
-  return {open(axis,callback) {
+  return {open(axis,callback,sequence) {
     if (!leaves.length) {build(); initRing(); prepareDisk();}
     apply=callback;
     id=parseInt(axis,2); depth=4;
-    mode(params.get('ring')==='1',params.get('rings')==='1');
+    mode(params.get('ring')==='1',!!sequence || params.get('rings')==='1');
+    if (sequence) PyramidRings.sequence(sequence);
     dialog.showModal();
     dialog.scrollTop=0;
   }};

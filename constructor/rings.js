@@ -56,6 +56,75 @@ const PyramidRings=(()=>{
   const radius=k=>k*84;
   const xy=(a,r)=>[Math.sin(a)*r,-Math.cos(a)*r];
   const point=(k,i)=>xy(angle(k,i),radius(k));
+  let route=[], skipped=0, current=0;
+  const standardRows=()=>ZZ_INITIAL_ROWS.slice(1,9);
+  function sequence(rows) {
+    const valid=rows.filter(s=>s.length<=8);
+    if (!valid.length || rows.some(s=>!/^[01]+$/.test(s))) {
+      $('seqStatus').textContent='Введите двоичные строки через запятую. Нужна хотя бы одна длиной от 1 до 8 бит.';
+      return;
+    }
+    skipped=rows.length-valid.length;
+    route=valid.map(s=>({s,k:s.length,v:parseInt(s,2)}));
+    $('seqText').value=rows.join(', ');
+    $('seqText').scrollLeft=0;
+    visit(0);
+  }
+  function visit(i) {
+    current=i;
+    const {k,v}=route[i];
+    navigate(k,v);
+  }
+  function isChild(a,b) {
+    return b.k===a.k+1 && (b.v>>1)===a.v;
+  }
+  function showSequence() {
+    const strip=$('seqSteps');
+    strip.replaceChildren();
+    $('seqHide').disabled=!route.length;
+    if (!route.length) { $('seqStatus').textContent=''; return; }
+    if (route[current].k!==h || route[current].v!==rings[h][pos]) {
+      const found=route.findIndex(a=>a.k===h && a.v===rings[h][pos]);
+      if (found>=0) current=found;
+    }
+    let matches=0;
+    route.forEach((a,i)=>{
+      if (i) {
+        const ok=isChild(route[i-1],a);
+        if (ok) matches++;
+        const arrow=document.createElement('span');
+        arrow.textContent=ok?'→':'↛';
+        arrow.title=ok?'Прямой потомок':'Нет прямого родства';
+        strip.append(arrow);
+      }
+      const b=document.createElement('button');
+      b.textContent=a.s;
+      b.title='Кольцо '+a.k+' · место '+(rings[a.k].indexOf(a.v)+1);
+      b.setAttribute('aria-pressed',String(i===current && a.k===h && a.v===rings[h][pos]));
+      b.onclick=()=>visit(i);
+      strip.append(b);
+    });
+    $('seqStatus').textContent='Белые метки · '+route.length+' осей. Прямое родство → '+matches+' из '+(route.length-1)+
+      (skipped?' · длиннее 8 бит пропущено '+skipped:'');
+  }
+  function markSequence() {
+    ctx.save();
+    ctx.strokeStyle='white';ctx.lineWidth=4;
+    for (const {k,v} of route) {
+      const [x,y]=point(k,rings[k].indexOf(v));
+      if (k<=5) {
+        const w=Math.min(53*1.35,k*14+14);
+        ctx.strokeRect(x-w/2-5,y-21,w+10,42);
+      } else {
+        ctx.beginPath();ctx.arc(x,y,k===6?28:k===7?18:12,0,tau);ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  $('seqDefault').onclick=()=>sequence(standardRows());
+  $('seqShow').onclick=()=>sequence($('seqText').value.split(/[\s,;?]+/).filter(Boolean));
+  $('seqText').onkeydown=e=>{if (e.key==='Enter') $('seqShow').click();};
+  $('seqHide').onclick=()=>{route=[];render();};
   function draw(target) {
     const n=rings[h][pos];
     ctx.setTransform(1,0,0,1,720,720);
@@ -131,6 +200,7 @@ const PyramidRings=(()=>{
         }
       });
     }
+    markSequence();
     ctx.fillStyle=gold;ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font='bold 32px monospace';ctx.fillText(h,0,0);
   }
@@ -174,6 +244,7 @@ const PyramidRings=(()=>{
   function render() {
     const values=rings[h], n=values[pos];
     draw();
+    showSequence();
     selected($('topFamily'),kind==='family');
     selected($('topAlternate'),kind==='alternate');
     selected($('topSwap'),armed);
@@ -287,13 +358,15 @@ const PyramidRings=(()=>{
     ({rings,kind,h,pos}=undo.pop());
     armed=false;render();
   };
-  return {axis:()=>binary(rings[h][pos],h),open(id,depth) {
+  return {sequence,axis:()=>binary(rings[h][pos],h),open(id,depth) {
     if (!rings) {
       const level=Number(params.get('level'));
       h=levels.includes(level)?level:depth||3;
       pos=0;
       preset('family');
       navigate(h,id>>(8-h));
+      $('seqText').value=standardRows().join(', ');
+      if (params.get('seq')==='1') sequence(standardRows());
     } else {armed=false;render();}
   }};
 })();

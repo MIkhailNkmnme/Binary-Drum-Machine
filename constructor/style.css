@@ -481,3 +481,10 @@ nav .gz-hx{font-size:12px;padding:0 5px}
  #topPanel :is(#topThree,#topParent,#topChildren)>*{font-size:12px;padding:4px 1px}
  #topPanel code{letter-spacing:0}
 }
+#seqBar{gap:4px}
+#xorTree #seqBar button{padding:0 10px}
+#xorTree #seqText{height:34px;flex:1 1 170px;width:0;color:var(--mint);font:14px monospace;cursor:text;user-select:text}
+#seqSteps{display:flex;align-items:center;gap:4px;overflow:auto}
+#seqSteps button{padding:0 5px;height:32px;font:13px monospace;flex:none}
+#seqSteps button[aria-pressed=true]{background:var(--gold);color:#08141b}
+#seqStatus{font-size:13px;color:var(--muted);margin:3px 0}

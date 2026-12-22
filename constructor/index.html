@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1111"></script>
 <script defer src="phases.js?v=17"></script>
 <script defer src="app.js?v=12"></script>
-<script defer src="rings.js?v=20"></script>
-<script defer src="tree.js?v=20"></script>
+<script defer src="rings.js?v=21"></script>
+<script defer src="tree.js?v=21"></script>
 <script defer src="spread.js?v=17"></script>
 <script defer src="../_js/initial-rows.js?v=2"></script>
 <script defer src="../_js/horr-rows.js?v=1"></script>
-<script defer src="inverse.js?v=19"></script>
+<script defer src="inverse.js?v=21"></script>
 <script defer src="generator.js?v=19"></script>
 <script defer src="parts.js?v=6"></script>
 <script defer src="bridge.js?v=7"></script>
@@ -26,7 +26,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.020</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.021</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -338,6 +338,14 @@
   </div>
   <section id="tTop" hidden>
     <div class="topMap">
+      <div class="vbar" id="seqBar">
+        <button id="seqDefault" title="Начальные строки Зеркалиуса">Зеркалиус</button>
+        <input id="seqText" aria-label="Последовательности для колец" placeholder="1, 11, 111, 1000…" autocomplete="off" spellcheck="false">
+        <button id="seqShow" title="Отметить оси на кольцах по длине">Показать</button>
+        <button id="seqHide" title="Убрать отметки последовательности">Скрыть</button>
+      </div>
+      <div id="seqSteps"></div>
+      <div id="seqStatus" role="status"></div>
       <canvas id="topDisk" width="1440" height="1440" aria-label="Восемь колец пирамид. Перетащите пирамиду внутри кольца"></canvas>
       <div class="topLegend"><span>● I · нечётные</span><span>● II · чётные</span><span>● Нет общей фазы</span><span>━ Родство</span></div>
     </div>
@@ -445,6 +453,7 @@
 <dialog id="inverse" aria-labelledby="invTitle">
   <div class="vbar">
     <strong id="invTitle">XOR · Ось ⇄ строка</strong>
+    <button id="invRings" title="Показать последовательности длиной от 1 до 8 бит на кольцах">На кольца</button>
     <button id="invUse" title="Передать восстановленную ось в генератор">В генератор</button>
     <button id="invClose" title="Вернуться без переноса">Закрыть</button>
   </div>

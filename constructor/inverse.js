@@ -250,6 +250,20 @@ const InverseXor=(()=>{
   $('invPlay').onclick=()=>timer?pause():play();
   $('invSpeed').onchange=()=>{if (timer) play();};
   seek.oninput=()=>jump(+seek.value);
+  $('invRings').onclick=()=>{
+    pause();
+    if ($('invSource').value!=='axis') {
+      rebuild(true);
+      if ($('invError').textContent) return;
+    }
+    const rows=$('invSource').value==='axis'?input.value.split(/[\s,;?]+/).filter(Boolean):items.map(it=>it.axis);
+    if (rows.some(s=>!/^[01]+$/.test(s)) || !rows.some(s=>s.length<=8)) {
+      $('invError').textContent='Для колец нужна хотя бы одна ось длиной от 1 до 8 бит. Допустимы только 0 и 1.';
+      return;
+    }
+    dialog.close();
+    XorTree.open('00000000',apply,rows);
+  };
   $('invClose').onclick=()=>dialog.close();
   $('invUse').onclick=()=>{dialog.close();apply(chosen.up.map((s,y)=>s[y]).join(''));};
   dialog.onclose=pause;
