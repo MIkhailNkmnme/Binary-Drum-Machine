@@ -263,7 +263,7 @@
     /* Keep the independent tabs and transport on their one-pixel outlines. */
     #rhomb-pendulum .romb-top-tab { --tab-line:1px !important; }
     #rhomb-pendulum .romb-top-tab .romb-tab-symbol { border-width:1px !important; }
-    #rhomb-pendulum :is(.romb-top-tab,.zgh-head,button.gz-hx,summary.gz-hx,.gz-half,.romb-size-diamond) {
+    #rhomb-pendulum :is(.romb-top-tab,.zgh-head,button.gz-hx,summary.gz-hx,.gz-half,.romb-size-triangle) {
       outline-width:1px !important;
     }
     #rhomb-pendulum :is(#romb-top-play .top-frame,.romb-diamond-outlines > *,

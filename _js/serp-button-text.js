@@ -274,9 +274,9 @@
         ctx.font = inGroup ? faces.classic : main;
         // Three or more full-width digits cross the sloping sides at mid-height.
         const sizeTab = control.dataset.rombTab === "size" && /^\d+$/.test(label);
-        const diamond = control.matches(".romb-size-diamond[data-small]") ?
-          (label.length >= 4 ? "micro-narrow" : "micro") : null;
-        const fixed = diamond || control.dataset.serpChoice || (control.dataset.serpMode ? "mini" : null) || (sizeTab && label.length >= 3 ? "narrow" : null) ||
+        const triangle = control.matches(".romb-size-triangle") ?
+          (label.length >= 3 ? "mini-narrow" : "mini") : null;
+        const fixed = triangle || control.dataset.serpChoice || (control.dataset.serpMode ? "mini" : null) || (sizeTab && label.length >= 3 ? "narrow" : null) ||
           (control.matches(".romb-size-track output") && label.length >= 5 ? "mini" : null);
         // The original two proportional masters share a 16px line box.
         // Measure the real caption after subtracting icons and side controls.

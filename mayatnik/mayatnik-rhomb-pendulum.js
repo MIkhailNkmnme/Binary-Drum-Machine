@@ -16160,13 +16160,8 @@
         ? option.value.replace(".",",") : picker.dataset.fixedLabel || (prefix + label);
       if (!summary.classList.contains("romb-top-tab")) summary.title = name;
       summary.setAttribute("aria-label", name);
-      if (picker.classList.contains("romb-size-tab")) {
-        // Keep the editor under the pointer while N changes between a
-        // preset and a typed value. Repack the list on the next opening.
-        if (!picker.open) layoutSizeChoices(choices);
-      } else {
-        for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === option.value));
-      }
+      for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.value === option.value));
+      if (picker.classList.contains("romb-size-tab") && picker.open) entry.position();
     }
   }
 
@@ -16319,21 +16314,28 @@
       const anchor = summary.getBoundingClientRect();
       if (picker.classList.contains("romb-size-tab")) {
         const dock=summary.dataset.tabEdge;
-        if(dock && dock!=="top"){
-          list.style.maxHeight=Math.max(0,(dock==="bottom"?anchor.top:innerHeight)-6)+"px";
-          const pos=dockTabPanel(summary,list.offsetWidth,list.offsetHeight);
+        const grid=list.querySelector(".romb-size-triangles");
+        const choices=Array.from(grid.children);
+        const viewport=document.documentElement.clientWidth;
+        // The green tab itself occupies one corner. Mirror the fan at
+        // the right edge. Smaller touch tabs and custom N keep all nine choices.
+        const width=list.offsetWidth;
+        const left=anchor.left, right=anchor.right-width;
+        const mirror=left+width>viewport;
+        const joined=dock==="top" && anchor.width===63 && anchor.height===32 &&
+          (!mirror || right>=0) && choices.some(button=>button.value===size.value);
+        layoutSizeChoices(choices,joined,mirror);
+        list.style.maxHeight=Math.max(0,(dock==="bottom" ? anchor.top : innerHeight)-6)+"px";
+        if (dock && dock!=="top") {
+          const pos=dockTabPanel(summary,width,list.offsetHeight);
           list.style.left=pos.x+"px";
           list.style.top=pos.y+"px";
           return;
         }
-        // Two 32px steps per large diamond, one per small diamond.
-        // If the tab is docked at a corner, start below the tip.
-        const left = anchor.left - 32;
-        const fits = left >= 0 && left + list.offsetWidth <= document.documentElement.clientWidth;
-        const top = fits ? anchor.top : anchor.bottom;
-        list.style.top = top + "px";
-        list.style.maxHeight = Math.max(0, innerHeight - top - 4) + "px";
-        list.style.left = clamp(left,0,Math.max(0,document.documentElement.clientWidth-list.offsetWidth))+"px";
+        const top=joined ? anchor.top : anchor.bottom;
+        list.style.top=top+"px";
+        list.style.maxHeight=Math.max(0,innerHeight-top-4)+"px";
+        list.style.left=clamp(mirror ? right : left,0,Math.max(0,viewport-width))+"px";
         return;
       }
       const column = (anchorPanel ?? summary.closest(".romb-group-panel"))?.getBoundingClientRect();
@@ -16407,26 +16409,25 @@
     return position;
   }
 
-  function layoutSizeChoices(choices) {
-    let smaller = 0, larger = 0;
+  function layoutSizeChoices(choices,joined,mirror) {
+    // Six half-bases across. The rows contain 5, 3 and 1 alternating tips.
+    let slot=joined ? 1 : 0;
     for (const choice of choices) {
-      choice.hidden = choice.value === size.value;
+      choice.hidden=joined && choice.value===size.value;
       if (choice.hidden) continue;
-      const small = Number(choice.value) < Number(size.value);
-      const index = small ? smaller++ : larger++;
-      const span = small ? 2 : 4;
-      const row = 1 + (small ? index : 2 * index);
-      const col = small ? 2 - index % 2 : 5 - 2 * (index % 2);
-      choice.toggleAttribute("data-small",small);
-      choice.style.gridArea = row + " / " + col + " / span " + span + " / span " + span;
+      const row=slot<5 ? 0 : slot<8 ? 1 : 2;
+      const column=slot-[0,5,8][row]+row;
+      choice.toggleAttribute("data-up",(column-row)%2===1);
+      choice.style.gridArea=(row+1)+" / "+(joined && mirror ? 5-column : column+1)+" / span 1 / span 2";
+      slot++;
     }
   }
 
-  function mountSizeDiamonds(picker,summary,list,choices) {
+  function mountSizeTriangles(picker,summary,list,choices,position) {
     const grid = document.createElement("div");
-    grid.className = "romb-size-diamonds";
+    grid.className = "romb-size-triangles";
     for (const button of choices) {
-      button.className = "romb-size-diamond";
+      button.className = "romb-size-triangle";
       button.removeAttribute("title");
       grid.append(button);
     }
@@ -16521,14 +16522,14 @@
       if (event.pointerType==="touch") mode(true);
     });
     value.addEventListener("dblclick",()=>mode(true));
-    summary.setAttribute("aria-description","Следующий размер по кругу от 8 до 2048. Для ввода числа дважды нажмите на значение под ромбами.");
+    summary.setAttribute("aria-description","Следующий размер по кругу от 8 до 2048. Для ввода числа дважды нажмите на значение под треугольниками.");
     summary.addEventListener("click",event=>{
       if (event.defaultPrevented || size.disabled || !choices.length) return;
       event.preventDefault();
       const next = choices.find(choice => Number(choice.value) > Number(size.value)) || choices[0];
       setSize(Number(next.value));
       size.dispatchEvent(new Event("change",{bubbles:true}));
-      layoutSizeChoices(choices);
+      if (picker.open) position();
       mode(false);
       list.scrollTop=0;
       picker.open=true;
@@ -16547,7 +16548,7 @@
     });
     picker.addEventListener("toggle", () => {
       summary.setAttribute("aria-expanded", String(picker.open));
-      layoutSizeChoices(choices);
+      if (!picker.open) for (const choice of choices) choice.hidden=false;
       list.scrollTop=0;
       mode(false);
     });
@@ -16614,7 +16615,7 @@
       return button;
     });
     if (picker.classList.contains("romb-size-tab")) {
-      mountSizeDiamonds(picker,summary,list,choices);
+      mountSizeTriangles(picker,summary,list,choices,position);
     } else if (draftTwo && !hubScene && (select === size || axis)) {
       const rows = [];
       for (let first = 0; first < choices.length;) {
@@ -16634,7 +16635,7 @@
       list.replaceChildren(...rows);
     } else list.replaceChildren(...choices);
     if (form) list.append(form);
-    selectPickers.push({picker, summary, choices, select, title, motionList});
+    selectPickers.push({picker, summary, choices, select, title, motionList, position});
     if (motionList) {
       byId(select === horizontalMotion ? "romb-horizontal-enabled" : "romb-vertical-enabled")?.remove();
       list.className = "romb-motion-options";
@@ -16670,7 +16671,7 @@
       if (!picker.open) {
         pause();
         picker.open = true;
-        picker.addEventListener("toggle", () => first?.focus({preventScroll: true}), {once: true});
+        picker.addEventListener("toggle", () => (first?.hidden ? choices.find(choice=>!choice.hidden) : first)?.focus({preventScroll:true}), {once:true});
         return;
       }
       const index = visible.indexOf(picker.ownerDocument.activeElement);

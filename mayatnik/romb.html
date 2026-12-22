@@ -113,7 +113,7 @@
   <script defer src="rhomb-four-triangles.js?v=891"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=895"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=896"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2244,27 +2244,26 @@
       font:700 calc(var(--tab-width) * .2)/1 monospace; padding-top:calc(var(--tab-width) * .045);
     }
     .romb-size-tab .romb-route-options {
-      width:128px; padding:0; margin:0; background:transparent; border:0; border-radius:0; gap:3px; z-index:65;
+      width:191px; padding:0; margin:0; background:transparent; border:0; border-radius:0; gap:3px; z-index:65;
       overflow:auto; scrollbar-width:none; pointer-events:none;
     }
-    /* Let the pointer cross the gaps between diamonds without
-       stealing clicks from the triangle in the opening above. */
-    .romb-size-tab[data-picker-hover] .romb-size-diamonds::before {
-      content:""; position:absolute; inset:32px 0 0; pointer-events:auto;
+    .romb-size-tab .romb-size-triangles {
+      display:grid; grid-template-columns:repeat(6,31px); grid-template-rows:repeat(3,32px); column-gap:1px;
     }
-    .romb-size-tab .romb-size-diamonds {
-      position:relative; width:128px; display:grid; grid-template-columns:repeat(8,16px); grid-auto-rows:16px;
+    .romb-size-tab .romb-size-triangle[hidden] {display:none}
+    .romb-size-tab .romb-size-triangle {
+      position:relative; isolation:isolate; pointer-events:auto; cursor:pointer; touch-action:manipulation;
+      border:0; padding:0; margin:0; min-width:0; color:#dfecf1; font:600 11px/1 monospace;
+      background:#609474; clip-path:polygon(0 0,100% 0,50% 100%);
     }
-    .romb-size-tab .romb-size-diamond[hidden] {display:none}
-    .romb-size-tab .romb-size-diamond {
-      display:grid; place-items:center; position:relative; isolation:isolate; pointer-events:auto; cursor:pointer;
-      border:0; padding:0; margin:0; min-width:0; color:#dfecf1; font:600 12px/1 monospace;
-      background:#609474; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
-    }
-    .romb-size-diamond::before {content:""; position:absolute; inset:1px; z-index:-1; clip-path:inherit; background:#10202b}
-    .romb-size-tab .romb-size-diamond:is(:hover,:focus-visible,[aria-pressed="true"]) {background:#aeff90; color:#fff}
-    .romb-size-diamond:is(:hover,:focus-visible,[aria-pressed="true"])::before {inset:3px; background:#214634}
-    .romb-size-tab form {margin:0; width:127px; pointer-events:auto; color:#edfff0}
+    .romb-size-triangle[data-up] {clip-path:polygon(0 100%,50% 0,100% 100%)}
+    .romb-size-triangle .gz-nm {position:absolute; inset:2px 0 auto; text-align:center; line-height:16px}
+    .romb-size-triangle[data-up] .gz-nm {inset:auto 0 2px}
+    .romb-size-triangle::before {content:""; position:absolute; inset:1px 2px 2px; z-index:-1; clip-path:inherit; background:#10202b}
+    .romb-size-triangle[data-up]::before {inset:2px 2px 1px}
+    .romb-size-tab .romb-size-triangle:is(:hover,:focus-visible,[aria-pressed="true"]) {background:#aeff90; color:#fff}
+    .romb-size-triangle:is(:hover,:focus-visible,[aria-pressed="true"])::before {inset:3px 5px; background:#214634}
+    .romb-size-tab form {margin:0; justify-self:center; width:127px; pointer-events:auto; color:#edfff0}
     .romb-size-tab .romb-size-buttons {
       display:grid; grid-template-columns:31px 63px 31px; gap:1px; height:31px; font:600 13px/31px monospace;
     }
@@ -3912,8 +3911,8 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=895">
-  <script defer src="../_js/serp-button-text.js?v=895"></script>
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=896">
+  <script defer src="../_js/serp-button-text.js?v=896"></script>
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -3933,7 +3932,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=895">Инструкция</a>
+      <a href="romb-instruction.html?v=896">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
