@@ -19282,7 +19282,7 @@
         close();
         if (!turningOff) {
           tip = index;
-          if (hubPlayer && tip===CENTER && hubTreeActive()) {
+          if (hubPlayer && !fixed && tip===CENTER && hubTreeActive()) {
             hubPhasePan.x=hubPhasePan.y=0;
             redraw();
           }
@@ -19295,8 +19295,38 @@
     const rotate = command("rotate", "Повернуть на 45°", "↻");
     let operation="";
     const operations=[];
+    let gridScale=1, gridX=0, gridY=0;
+    let shiftX=0, shiftY=0, fixed=null, direction=0, motionTimer=null;
+    let pinGrid, autoGrid;
+    const arrows=[];
+    const directions=[[0,-1,"вверх","▲"],[-1,0,"влево","◀"],[1,0,"вправо","▶"],[0,1,"вниз","▼"]];
+    const motionKey="romb-hub-grid-motion-v1";
+    function motionState() { return {fixed,direction,shiftX,shiftY}; }
+    function restoreMotion(value) {
+      const valid=n=>Number.isSafeInteger(n) && Math.abs(n)<=0x3fffffff;
+      fixed=valid(value?.fixed?.x) && valid(value?.fixed?.y) ? value.fixed : null;
+      direction=Number.isInteger(value?.direction) && directions[value.direction] ? value.direction : 0;
+      shiftX=valid(value?.shiftX) ? value.shiftX : 0;
+      shiftY=valid(value?.shiftY) ? value.shiftY : 0;
+    }
+    function saveMotion() {
+      try { localStorage.setItem(motionKey,JSON.stringify(motionState())); } catch { /* Optional. */ }
+    }
+    function moveGrid() {
+      if (!layer) return;
+      const [dx,dy]=directions[direction];
+      shiftX+=dx; shiftY+=dy;
+      draw(layer.width,layer.height,true);
+    }
+    function stopGrid() {
+      if (motionTimer===null) return;
+      clearInterval(motionTimer);
+      motionTimer=null;
+      saveMotion();
+    }
     if (hubPlayer) {
-      list.setAttribute("aria-label","Фон · цвета, положение и совмещение с построением");
+      try { restoreMotion(JSON.parse(localStorage.getItem(motionKey))); } catch { /* Optional. */ }
+      list.setAttribute("aria-label","Фон · цвета, положение, совмещение и движение сетки");
       plain=command("plain","Обычный фон без узора · цвет задаёт ∅","◇");
       restore=command("gradient","Вернуть исходный фон Хаба","↶");
       plain.addEventListener("click",()=>{
@@ -19320,11 +19350,46 @@
           sync();
         });
       }
-      // Each track is half a diagonal. The four orthogonal arrows sit
-      // two tracks from the centre; diagonal arrows share its four sides.
+      pinGrid=command("pin-grid","Закрепить сетку при перемещении построения","Фикс");
+      autoGrid=command("auto-grid","Автоматическое движение сетки","Авто");
+      pinGrid.classList.add("hub-logic","hub-motion");
+      autoGrid.classList.add("hub-logic","hub-motion");
+      pinGrid.addEventListener("click",()=>{
+        // Freeze only the camera translation. Independent grid steps and
+        // the field's scale remain available with the pin engaged.
+        fixed=fixed ? null : {x:gridX,y:gridY};
+        saveMotion();
+        sync();
+        redraw();
+      });
+      for (const [i,[,,name,icon]] of directions.entries()) {
+        const arrow=command("move-grid-"+i,"Сдвинуть сетку "+name+" на одну клетку · в авторежиме изменить направление",icon);
+        arrow.classList.add("hub-motion");
+        arrows.push(arrow);
+        arrow.addEventListener("click",()=>{
+          direction=i;
+          if (motionTimer===null) moveGrid();
+          saveMotion();
+          sync();
+        });
+      }
+      autoGrid.addEventListener("click",()=>{
+        if (motionTimer!==null) stopGrid();
+        else {
+          moveGrid();
+          motionTimer=setInterval(()=>{
+            if (hubActive && !document.hidden) moveGrid();
+          },125);
+        }
+        sync();
+      });
+      window.addEventListener("pagehide",()=>{ if (motionTimer!==null) saveMotion(); });
+      // The lower diamond cross is independent of the nine anchors above it.
+      // Each grid track spans half a button diagonal.
       const rows=[[swatches[0],swatches[2],swatches[1]],[plain,restore],
         [buttons[9],buttons[1],rotate],[buttons[0],buttons[2]],[buttons[3],buttons[4],buttons[5]],
-        [buttons[6],buttons[8]],[buttons[7]],operations.slice(0,2),[operations[2]]];
+        [buttons[6],buttons[8]],[buttons[7]],operations.slice(0,2),[pinGrid,arrows[0],operations[2]],
+        [],[arrows[1],autoGrid,arrows[2]],[],[arrows[3]]];
       group.classList.add("hub-diamonds");
       for (const [y,row] of rows.entries()) for (const [i,node] of row.entries()) {
         node.classList.remove("gz-hx");
@@ -19352,6 +19417,20 @@
       for (const button of operations) {
         button.disabled=!layer;
         button.setAttribute("aria-pressed",String(!!layer && operation===button.value));
+      }
+      if (hubPlayer) {
+        const running=motionTimer!==null;
+        pinGrid.disabled=autoGrid.disabled=!layer;
+        pinGrid.setAttribute("aria-pressed",String(!!fixed));
+        pinGrid.title=fixed ? "Снова перемещать сетку вместе с построением" : "Закрепить сетку при перемещении построения";
+        autoGrid.setAttribute("aria-pressed",String(running));
+        autoGrid.title=(running ? "Остановить движение сетки " : "Начать движение сетки ")+directions[direction][2];
+        autoGrid.setAttribute("aria-label",autoGrid.title);
+        pinGrid.setAttribute("aria-label",pinGrid.title);
+        for (const [i,arrow] of arrows.entries()) {
+          arrow.disabled=!layer;
+          arrow.setAttribute("aria-pressed",String(direction===i));
+        }
       }
       rotate.disabled = tip !== CENTER;
       rotate.title = rotate.disabled ? "Поворот на 45° доступен для сетки в центре" :
@@ -19399,11 +19478,11 @@
       } while (!cells[index] || cells[index].disabled);
       cells[index].focus();
     });
-    let gridScale=1, gridX=0, gridY=0;
+    let guide=null, band=null;
     function draw(width, height, force = false) {
       if (!layer || !width || !height || (!force && layer.width === width && layer.height === height)) return;
-      layer.width = width;
-      layer.height = height;
+      if (layer.width!==width) layer.width=width;
+      if (layer.height!==height) layer.height=height;
       const ctx = layer.getContext("2d");
       if (!ctx) {
         close();
@@ -19411,24 +19490,26 @@
         showShareStatus("Браузер не смог отобразить сетку Серпинского.");
         return;
       }
-      const {bit}=window.RhombFourTriangles.screenSampler({width,height,tip,turns});
-      const guide=hubOptics ? {layer,bits:new Int8Array(width*height),pixels:new Uint32Array(width*height)} : null;
+      const {bit}=window.RhombFourTriangles.screenSampler({width,height,tip,turns,extend:hubPlayer});
+      if (hubOptics && guide?.bits.length!==width*height)
+        guide={layer,bits:new Int8Array(width*height),pixels:new Uint32Array(width*height)};
       // Project every enlarged square back to a single original raster cell.
       // All nine anchors and the four-corner pattern use this same viewport.
-      const scaled=hubPlayer && (gridScale!==1 || gridX!==0 || gridY!==0);
+      const scaled=hubPlayer && (gridScale!==1 || gridX!==0 || gridY!==0 || shiftX!==0 || shiftY!==0);
       const cx=Math.floor(width/2), cy=Math.floor((height-1)/2), half=Math.floor(gridScale/2);
-      const cols=scaled && Int32Array.from({length:width},(_,x)=>cx+Math.floor((x-cx-gridX+half)/gridScale));
+      const cols=scaled && Int32Array.from({length:width},(_,x)=>cx-shiftX+Math.floor((x-cx-gridX+half)/gridScale));
       const pixels=colors.map(hex=>{
         const rgb=parseInt(hex.slice(1),16);
         return new Uint32Array(Uint8Array.of(rgb>>16,rgb>>8,rgb,255).buffer)[0];
       });
-      const band = ctx.createImageData(width, Math.min(128, height));
+      if (band?.width!==width || band.height!==Math.min(128,height))
+        band=ctx.createImageData(width,Math.min(128,height));
       const data = new Uint32Array(band.data.buffer);
       for (let top = 0; top < height; top += band.height) {
         const rows = Math.min(band.height, height - top);
         for (let j = 0; j < rows; j++) {
           const screenY = top + j;
-          const sy=scaled ? cy+Math.floor((screenY-cy-gridY+half)/gridScale) : screenY;
+          const sy=scaled ? cy-shiftY+Math.floor((screenY-cy-gridY+half)/gridScale) : screenY;
           for (let col = 0; col < width; col++) {
             const value=bit(scaled ? cols[col] : col,sy);
             const ink=pixels[value<0 ? (hubPlayer?2:0) : value];
@@ -19455,7 +19536,8 @@
       observer?.disconnect();
       observer=null;
       layer?.remove();
-      layer=null;
+      stopGrid();
+      layer=guide=band=null;
       hubOptics?.setBackground(null);
       tip=OFF;
     }
@@ -19478,12 +19560,13 @@
     let automatic=null;
     screenGuide={
       follow(scale,x,y) {
+        if (fixed) { x=fixed.x; y=fixed.y; }
         if (gridScale===scale && gridX===x && gridY===y) return;
         gridScale=scale; gridX=x; gridY=y;
         if (layer) draw(layer.width,layer.height,true);
       },
       capture() {
-        return {colors:colors.slice(),plainColor,operation,tip,turns};
+        return {colors:colors.slice(),plainColor,operation,tip,turns,motion:motionState()};
       },
       restore(saved) {
         const color=c=>typeof c==="string" && /^#[0-9a-f]{6}$/i.test(c);
@@ -19501,6 +19584,7 @@
         }
         applyPlain(saved.plainColor);
         hubOptics.setMode(operation=saved.operation);
+        restoreMotion(saved.motion);
         turns=saved.turns;
         tip=saved.tip;
         if (tip!==OFF) open();

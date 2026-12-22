@@ -179,7 +179,7 @@
   }
 
   // One raster definition for the screen guide and its frozen cutouts.
-  function screenSampler({width,height,tip,turns}) {
+  function screenSampler({width,height,tip,turns,extend=false}) {
     const middleX=tip<9 && tip%3===1, middleY=tip>=3 && tip<=5;
     const left=middleX && width%2===0 ? 1 : 0, bottom=middleY && height%2===0 ? 1 : 0;
     const lastY=height-bottom-1;
@@ -187,7 +187,9 @@
     const ay=middleY ? lastY/2 : tip>=6 ? lastY : 0;
     const [a,b]=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]][tip===4 ? turns : 0];
     function bit(col,row) {
-      if (col<left || col>=width || row<0 || row>lastY) return -1;
+      // Cutouts retain the finite source. The Hub samples the same lattice
+      // at signed coordinates beyond the window, without wrapping the image.
+      if (!extend && (col<left || col>=width || row<0 || row>lastY)) return -1;
       const dx=tip===9 ? Math.min(col,width-1-col) : col-ax;
       const dy=tip===9 ? Math.min(row,lastY-row) : row-ay;
       const x=Math.abs(dx*a+dy*b),y=Math.abs(dy*a-dx*b);
