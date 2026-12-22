@@ -66,7 +66,8 @@
   }
 
   // Both axis switches in a row share one caption outside the buttons.
-  const controls = '.romb-axis-row > span, .romb-axis-key > span, .romb-axis-subheading, button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-title, .romb-checker-pair > .gz-pm, #romb-level-groups .level-parity output';
+  const controls = '.romb-axis-row > span, .romb-axis-key > span, .romb-axis-subheading, button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-title, .romb-checker-pair > .gz-pm, #romb-level-groups .level-parity output, ' +
+    '#romb-level-groups :is(.level-palette-name,.level-filter label,.level-gradient,#romb-level-visibility-status)';
   const skip = 'svg, .gz-ic, .zgh-icon, .zgh-pin, .zgh-arrow, .romb-draft-reload, [contenteditable], .hubPresetName';
   const main = '16px "Zerk Serp"';
   const mini = '16px "Zerk Serp Mini"';
@@ -185,7 +186,7 @@
       if (!control.isConnected || !control.clientWidth) return;
       const readout = control.matches("#romb-level-groups .level-parity output");
       const inGroup = !control.closest(".romb-top-tab") && control.closest(
-        ".romb-control-group,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,.romb-links");
+        ".romb-control-group,#romb-parity-launcher,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,.romb-links");
       const style = getComputedStyle(control);
       const inner = control.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       const horizontal = style.display.includes("flex") && style.flexDirection.startsWith("row");

@@ -1185,7 +1185,9 @@
       paletteList.setAttribute('aria-label','Выбор палитры для единиц и нулей');
       function paletteRow(name,strip) {
         const row=el('div',{className:'level-palette-row'});
-        const label=el('span',{textContent:name.toLowerCase()});
+        const label=el('span');
+        // Measure only the caption between the two palette samples.
+        label.append(el('span',{className:'level-palette-name',textContent:name}));
         if (strip) label.style.setProperty('--swatches',strip);
         const pair=el('div',{className:'level-palette-pair'});
         pair.setAttribute('role','group');
@@ -2041,7 +2043,9 @@
         };
         levels.after(stripButton,levelGroups);
         window.addEventListener('resize',positionGroups);
-        new ResizeObserver(positionGroups).observe(levelGroups);
+        const groupSize=new ResizeObserver(positionGroups);
+        groupSize.observe(levelGroups);
+        groupSize.observe(stripButton);
         document.getElementById('romb-controls').addEventListener('romb-top-tabs-moved',positionGroups);
         levelGroups.addEventListener('keydown',e=>{
           if (e.target.matches('input,select')) e.stopPropagation();

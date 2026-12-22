@@ -694,8 +694,13 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     & > button.gz-hx { width:100%; min-width:0; padding-inline:6px; justify-content:center; }
   }
   /* Shared palette rows above the separate bit controls. */
-  :scope #romb-level-groups {
-    --summary-height:var(--serp-height);
+  :scope #rhomb-pendulum #romb-parity-launcher {
+    width:var(--menu-height); height:var(--menu-height);
+    line-height:var(--menu-height); text-transform:none !important;
+    & > span { text-transform:none !important; }
+  }
+  :scope #rhomb-pendulum #romb-level-groups {
+    --summary-height:var(--menu-height);
     --bar-height:min(56dvh,calc(9 * var(--summary-height) + 8 * var(--serp-gap)));
   }
   :scope #romb-level-groups, :scope #romb-level-groups .level-summary {
@@ -705,8 +710,17 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     width:var(--serp-width); --tip:var(--gz-n,7.5px);
   }
   :scope #rhomb-pendulum #romb-level-groups .level-summary {
+    /* Each rail is a quarter of one column. Leave the inter-column gap clear. */
+    --rail-inset:calc(var(--serp-width) * .375);
+    --rail:linear-gradient(#0e1116,#0e1116);
+    background:var(--rail) left var(--rail-inset) top 0 no-repeat,
+               var(--rail) right var(--rail-inset) top 0 no-repeat;
+    background-size:calc(var(--serp-width) / 4) 100%;
     max-height:var(--bar-height); overflow-y:auto; overscroll-behavior:contain;
     scrollbar-width:none; grid-auto-rows:max-content;
+    #romb-level-visibility-status {
+      width:100%; text-align:center; height:var(--summary-height); line-height:var(--summary-height);
+    }
     .level-palette-list, .level-filter, .level-palette-actions, .level-gradient-colors {
       display:grid; width:100%; gap:var(--serp-gap); grid-auto-rows:var(--summary-height);
     }
@@ -714,7 +728,10 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     .level-filter, .level-palette-actions, .level-gradient-colors { grid-column:2; }
     .level-filter, .level-gradient-colors { grid-template-columns:repeat(2,var(--serp-half)); }
     .level-filter label { grid-column:auto; gap:2px; min-width:0; }
-    .level-filter input[type=number] { flex:1; min-width:0; width:0; }
+    .level-filter input[type=number] {
+      flex:1; min-width:0; width:0;
+      --romb-font:var(--serp-face,"Zerk Serp Mini 807"),"Zerk Teletype",monospace;
+    }
     .level-filter button { grid-column:1/-1; --tip:var(--gz-n,7.5px); padding-inline:6px; }
     /* The caption and colour samples sit above two independent hit areas. */
     .level-palette-row {
@@ -723,12 +740,13 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     .level-palette-row > * { grid-area:1 / 1; }
     .level-palette-row > span {
       z-index:1; pointer-events:none; user-select:none; margin-inline:18px;
-      display:grid; grid-template-columns:10px 1fr 10px; align-items:center;
+      display:grid; grid-template-columns:10px minmax(0,1fr) 10px; align-items:center;
       text-align:center; color:#dfe6f5; white-space:nowrap;
       background:linear-gradient(var(--romb-button-fill) 0 0) center / 7px calc(100% - 4px) no-repeat;
-      --romb-font:"Zerk Serp Mini","Zerk Teletype",monospace;
+      --romb-font:"Zerk Serp Mini 807","Zerk Teletype",monospace;
       font:400 16px/var(--summary-height) var(--romb-font);
     }
+    .level-palette-name { height:var(--summary-height); overflow:hidden; }
     /* Show the two halves of the same ramp outside the caption. */
     .level-palette-row > span::before, .level-palette-row > span::after {
       content:""; height:7px;
