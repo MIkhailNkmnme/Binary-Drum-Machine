@@ -3412,7 +3412,7 @@
       pinnedHubLayout=null;
       if (hubSnapshot && fitWindow && Number.isFinite(aspect) && aspect>0 && aspect<1 &&
           Number.isInteger(rows) && rows>=8 && rows<=512) {
-        const {rx,ry}=hubTreeShape(rows,rows,aspect);
+        const {rx,ry}=hubTreeBounds(rows,aspect);
         pinnedHubLayout={rows,rx,ry,aspect};
       }
     }
@@ -13106,41 +13106,149 @@
       !hubLayers.triangle.enabled && !hubLayers.compare.enabled;
   }
 
-  // The source moves along one axis at a time, so the outermost occupied
-  // cell can reach the tip of the (2N-1) diamond, never the square corners.
-  // A child keeps the lower bits of both parent residues. The next bit
-  // selects a corner. Reserve the complete subtree at each corner.
-  function hubTreeShape(n,radius,aspect) {
+  // The window must still accommodate all 1+4+16+64 phases when the field
+  // is full. These inclusive cell counts run from the origin to each tip.
+  function hubTreeBounds(radius,aspect) {
     const e=Math.ceil(radius/8)+1;
     const radii=[radius,Math.ceil(radius/2)+1,Math.ceil(radius/4)+1,e];
-    // Each span is the sum of the two half-extents. The Manhattan distance
-    // to the next centre clears the parent diamond and all inner descendants.
     const span=[0,0,0,2*e];
     for (let k=2;k>=0;k--)
       span[k]=Math.max(2*span[k+1], radii[k]+2*span[k+1]-e+1);
-    const rx=clamp(Math.round(span[0]*aspect),8*e,span[0]-8*e), ry=span[0]-rx;
-    const offsets=[];
-    let x=rx,y=ry;
-    for (let k=1;k<=3;k++) {
-      const min=2**(3-k)*e;
-      const sx=clamp(Math.round(span[k]/2),Math.max(min,span[k]-Math.floor(y/2)),
-        Math.min(Math.floor(x/2),span[k]-min));
-      const sy=span[k]-sx;
-      offsets.push([x-sx,y-sy]);
-      x=sx; y=sy;
+    const rx=clamp(Math.round(span[0]*aspect),8*e,span[0]-8*e);
+    return {rx,ry:span[0]-rx,radii};
+  }
+
+  // Each bit of a row mask represents a residue modulo 8, including zeros.
+  // The outermost cells of a row also determine its maximum L1 distance.
+  function hubTreeOccupancy(W,val,data) {
+    const mid=(W-1)/2, rows=new Uint8Array(8);
+    let radius=1;
+    for (let y=0;y<W;y++) {
+      const row=y*W;
+      let l=0,r=W-1;
+      while (l<=r && val[row+l]<0 && !data[row+l]) l++;
+      if (l>r) continue;
+      while (r>l && val[row+r]<0 && !data[row+r]) r--;
+      radius=Math.max(radius,1+Math.abs(y-mid)+Math.max(mid-l,r-mid));
+      let mask=rows[y&7];
+      for (let x=l;x<=r && mask!==255;x++)
+        if (val[row+x]>=0 || data[row+x]) mask|=1<<(x&7);
+      rows[y&7]=mask;
     }
-    const tiles=[];
-    function place(level,dx,dy,cx,cy) {
-      const f=1<<level;
-      const center=d=>Math.floor((2*n-2-d)/f)/2;
-      tiles.push({f,dx,dy,x:Math.round(cx-center(dx)),y:Math.round(cy-center(dy))});
-      if (level===3) return;
-      const [u,v]=offsets[level];
-      for (const a of [0,1]) for (const b of [0,1])
-        place(level+1,dx+a*f,dy+b*f,cx+(2*a-1)*u,cy+(2*b-1)*v);
+    return {radius,rows};
+  }
+
+  // x,y,d exclude the first free column, row and diagonal respectively:
+  // every occupied cell satisfies |i|<x, |j|<y, |i|+|j|<d. Matching these
+  // bounds leaves one empty line between neighbours, including descendants.
+  function hubTreePacking(radii,counts,level,width,height,narrow="") {
+    const r=radii[level];
+    if (width<r || height<r) return null;
+    if (level===3) return {x:r,y:r,d:r};
+    if (counts[level]<=2 || (level===0 && counts[0]===3)) {
+      // Keep the two main branches on the same axis throughout growth.
+      // Three branches can retain one mirror axis by splitting one side.
+      const triple=counts[level]===3;
+      const axes=width>=height ? ["x","y"] : ["y","x"];
+      for (const axis of level ? axes : [axes[0]]) {
+        const horizontal=axis==="x";
+        const along=Math.floor(((horizontal ? width : height)-r)/2);
+        const across=Math.floor((horizontal ? height : width)/(triple ? 2 : 1));
+        const child=hubTreePacking(radii,counts,level+1,
+          horizontal ? along : across,horizontal ? across : along,axis);
+        if (!child) continue;
+        const a=horizontal ? child.x : child.y, b=horizontal ? child.y : child.x;
+        const far=r+a, near=Math.max(a,r+child.d-b);
+        const slots=triple ? [[-far,0],[near,-b],[near,b]] : [[-far,0],[far,0]];
+        const extent=Math.max(r,triple ? 2*b : b);
+        return {x:horizontal ? far+a : extent,y:horizontal ? extent : far+a,
+          d:(triple ? Math.max(far,near+b) : far)+child.d,
+          slots:horizontal ? slots : slots.map(([x,y])=>[y,x]),child};
+      }
+      if (!level) return null;
     }
-    place(0,0,0,0,0);
-    return {rx,ry,tiles};
+    const child=hubTreePacking(radii,counts,level+1,Math.floor(width/2),Math.floor(height/2),narrow);
+    if (!child) return null;
+    // At minimum diagonal clearance, balancing u and v minimises u²+v².
+    const sum=Math.max(r+child.d,child.x+child.y);
+    const lo=Math.max(child.x,sum+child.y-height),hi=Math.min(width-child.x,sum-child.y);
+    if (lo>hi) return null;
+    const u=narrow==="x" ? lo : narrow==="y" ? hi : clamp(Math.ceil(sum/2),lo,hi);
+    const v=sum-u;
+    return {x:Math.max(r,u+child.x),y:Math.max(r,v+child.y),d:sum+child.d,
+      slots:[[-u,-v],[-u,v],[u,-v],[u,v]],child};
+  }
+
+  // At most 4! assignments per parent. Compare parent-relative positions:
+  // a translation of an entire branch must never shuffle its children.
+  function hubTreeAssignment(children,slots,previous) {
+    const order=[];
+    let best,changes=Infinity,travel=Infinity;
+    function visit(i,used,moves,distance,places) {
+      if (moves>changes || (moves===changes && distance>=travel)) return;
+      if (i===children.length) {
+        best=order.slice(); changes=moves; travel=distance;
+        return;
+      }
+      const old=previous?.[children[i].id];
+      for (let j=0;j<places.length;j++) {
+        if (used & (1<<j)) continue;
+        const [u,v]=places[j];
+        order[i]=places[j];
+        const changed=old && (Math.sign(old.u)!==Math.sign(u) || Math.sign(old.v)!==Math.sign(v));
+        visit(i+1,used|(1<<j),moves+(changed ? 1 : 0),
+          distance+(old ? (u-old.u)**2+(v-old.v)**2 : 0),places);
+      }
+    }
+    visit(0,0,0,0,slots);
+    if (slots.length===3) visit(0,0,0,0,slots.map(([u,v])=>[-u,-v]));
+    return best;
+  }
+
+  function hubTreeShape(mid,radius,rows,layout,previous) {
+    const counts=[0,0,0];
+    function branch(level,dx,dy) {
+      const f=1<<level, id=phaseBase(f)+dy*f+dx;
+      const children=[];
+      if (f===8) {
+        if (!(rows[dy] & (1<<dx))) return null;
+      } else {
+        for (const a of [0,1]) for (const b of [0,1]) {
+          const child=branch(level+1,dx+a*f,dy+b*f);
+          if (child) children.push(child);
+        }
+        if (!children.length) return null;
+        counts[level]=Math.max(counts[level],children.length);
+      }
+      return {id,f,dx,dy,children};
+    }
+    const root=branch(0,0,0), tiles=[], positions=[];
+    if (!root) return {tiles,positions};
+    const {radii,rx,ry}=hubTreeBounds(radius,layout.aspect);
+    // A sparse layout at a deeper level can require more room along an
+    // axis than four corners. Preserve the root pair when that happens.
+    const pack=hubTreePacking(radii,counts,0,layout.rx,layout.ry)
+      || hubTreePacking(radii,[counts[0],4,4],0,layout.rx,layout.ry)
+      || hubTreePacking(radii,[4,4,4],0,layout.rx,layout.ry)
+      // An overlay may extend past the source diamond.
+      || hubTreePacking(radii,[counts[0],4,4],0,rx,ry)
+      || hubTreePacking(radii,[4,4,4],0,rx,ry);
+    function place(node,box,cx,cy) {
+      const {f,dx,dy,children}=node;
+      // The source origin is the middle cell of [0,2*mid]. Anchor each
+      // residue at its nearest sample, taking the upper index on a tie.
+      const anchor=d=>Math.floor((mid-d+f/2)/f);
+      tiles.push({f,dx,dy,x:cx-anchor(dx),y:cy-anchor(dy)});
+      if (!children.length) return;
+      const order=hubTreeAssignment(children,box.slots,previous);
+      children.forEach((child,i)=>{
+        const [u,v]=order[i];
+        positions[child.id]={u,v};
+        place(child,box.child,cx+u,cy+v);
+      });
+    }
+    place(root,pack,0,0);
+    return {tiles,positions};
   }
 
   let hubFit, pinnedHubLayout;
@@ -13162,7 +13270,7 @@
       const aspect=halfW/(halfW+halfH);
       for (let lo=8,hi=512;lo<=hi;) {
         const rows=(lo+hi)>>1;
-        const {rx,ry}=hubTreeShape(rows,rows,aspect);
+        const {rx,ry}=hubTreeBounds(rows,aspect);
         if (rx>halfW || ry>halfH) hi=rows-1;
         else {
           layout={rows,cx,cy,rx,ry,aspect};
@@ -13189,7 +13297,7 @@
     hubPhasePan.y=clamp(hubPhasePan.y,-ry,ry);
     const x=Math.round(cx+scale*hubPhasePan.x);
     const y=Math.round(cy+scale*hubPhasePan.y);
-    return {x,y,scale,aspect:fit.aspect,left:x-rx*scale,right:x+rx*scale,top:y-ry*scale,bottom:y+ry*scale};
+    return {x,y,scale,rx,ry,aspect:fit.aspect,left:x-rx*scale,right:x+rx*scale,top:y-ry*scale,bottom:y+ry*scale};
   }
 
   function paintHubPhaseGrid(layout,w,h,marks) {
@@ -13200,21 +13308,15 @@
     const raster=fieldRaster(0,0,1,fullFieldBounds());
     paintFieldColors(raster,1,W,H,marks,data,samples);
     paintScopedStrobe(raster,0,0,1,W,H,marks,data);
-    // Follow the occupied envelope, not transparent margins or changing ink.
-    const mid=(W-1)/2;
-    let radius=1;
-    for (let y=0;y<H;y++) {
-      const row=y*W;
-      let l=0,r=W-1;
-      while (l<=r && val[row+l]<0 && !data[row+l]) l++;
-      if (l>r) continue;
-      while (r>l && val[row+r]<0 && !data[row+r]) r--;
-      radius=Math.max(radius,1+Math.abs(y-mid)+Math.max(mid-l,r-mid));
-    }
-    if (hubPhaseBuffer.radius!==radius || hubPhaseBuffer.aspect!==layout.aspect) {
-      hubPhaseBuffer.aspect=layout.aspect;
-      hubPhaseBuffer.radius=radius;
-      hubPhaseBuffer.shape=hubTreeShape(mid+1,radius,layout.aspect);
+    // A new phase can appear without increasing the outer radius.
+    const {radius,rows}=hubTreeOccupancy(W,val,data);
+    const last=hubPhaseBuffer;
+    if (last.radius!==radius || last.aspect!==layout.aspect ||
+        rows.some((mask,i)=>mask!==last.rows[i])) {
+      last.shape=hubTreeShape((W-1)/2,radius,rows,layout,last.shape?.positions);
+      last.aspect=layout.aspect;
+      last.radius=radius;
+      last.rows=rows;
     }
     words.fill(0);
     const labeled=showBitDigits && scale>1 && !hubOptics?.blending;
@@ -13223,7 +13325,7 @@
     const shown=hubOptics?.active ? hubOptics.plane(words.length) : null;
     const cells=labeled ? hubPhaseBuffer.cells : null;
     cells?.fill(0);
-    // Use the same residue order as treeFrame. Only the visible part of
+    // Keep the same source residues as treeFrame. Only the visible part of
     // each tile is traversed when zoomed in. Empty cells leave neighbours intact.
     const ox=layout.x-Math.floor(scale/2), oy=layout.y-Math.floor(scale/2);
     for (const {f,dx,dy,x,y} of hubPhaseBuffer.shape.tiles) {
