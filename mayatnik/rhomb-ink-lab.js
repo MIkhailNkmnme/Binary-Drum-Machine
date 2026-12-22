@@ -1017,17 +1017,9 @@
         #romb-level-groups input[type=number]::-webkit-inner-spin-button{appearance:none}
         #romb-level-groups input[type=number]::placeholder{color:#9ebdc9}
         #romb-level-groups input:focus-visible{outline:1px solid #8be6cc;outline-offset:-1px}
-        #romb-level-groups[data-list="inline"]{max-height:var(--level-space,calc(100dvh - 60px));overflow-y:auto;scrollbar-width:thin;pointer-events:auto}
-        #romb-level-groups[data-list="inline"] #romb-level-list{grid-row:2}
-        #romb-level-groups[data-list="inline"][data-edge="bottom"] .level-summary{grid-row:2}
-        #romb-level-groups[data-list="inline"][data-edge="bottom"] #romb-level-list{grid-row:1}
-        #romb-level-list{position:absolute;width:250px;display:flex;flex-direction:column;box-sizing:border-box;
+        #romb-level-list{position:fixed;z-index:4;width:min(250px,100vw);display:flex;flex-direction:column;box-sizing:border-box;
           height:min(440px,calc(100dvh - 8px));background:#0e151e;border:1px solid #416675;
           pointer-events:auto;--edge:#8be6cc;font:12px monospace;font-variant-numeric:tabular-nums}
-        #romb-level-groups[data-list="right"] #romb-level-list{left:calc(100% + 2px)}
-        #romb-level-groups[data-list="left"] #romb-level-list{right:calc(100% + 2px)}
-        #romb-level-groups[data-list="inline"] #romb-level-list{position:static;grid-column:1/-1;
-          height:min(440px,calc(100dvh - 80px - var(--bar-height)))}
         #romb-level-list form{margin:2px;display:flex;align-items:center;justify-content:space-between;gap:2px}
         #romb-level-list form button{width:28px;--tip:5px;height:var(--summary-height);font:20px/1 monospace}
         #romb-level-list form button:disabled{opacity:.4;cursor:default}
@@ -1157,12 +1149,14 @@
       const presets=tools.querySelector('.level-palettes'), saved=tools.querySelector('.level-saved');
       const filter=tools.querySelector('.level-filter');
       const filters=[];
+      let syncRange;
       function setBounds(lo,hi) {
         for (const [from,to] of filters) {
           from.value=lo;
           to.value=hi;
           to.setCustomValidity('');
         }
+        syncRange?.();
       }
       function bindFilter(form) {
         const [from,to]=form.querySelectorAll('input');
@@ -1461,12 +1455,12 @@
         };
       }
       let syncLevelSummary, syncLevelList, placeLevelList, closeLevelList, positionGroups;
-      let listOpen=false;
+      let listOpen=false, afterReturn, paletteBounds, repositionPalettes;
       const syncZeroParity=bindParity(zeroParity,0,'zeroPalette','zeroNestedParity','zeroParityDepth');
       const syncOneParity=bindParity(oneParity,1,'levelPalette','nestedParity','parityDepth');
       if (levelGroups) {
         needsDepths=()=>!levelGroups.hidden;
-        refreshDepths=()=>{syncDepths();syncLevelList?.();};
+        refreshDepths=()=>{syncDepths();syncRange?.();syncLevelList?.();};
       }
       const ageControls=Array.from(tools.querySelectorAll('[data-fresh],[data-old]'),group=>{
         const age=group.dataset.old ? 'old' : 'fresh';
@@ -1574,7 +1568,87 @@
         hide.textContent='Скрыть';
         hide.title='Скрыть указанные уровни включительно. Без начала — с нуля, без конца — все старшие';
         show.title='Вернуть видимость только в указанном диапазоне';
+        afterReturn=show;
         bindFilter(bounds);
+        const [from,to]=bounds.querySelectorAll('input');
+        const stats=el('output',{className:'level-stats'});
+        status.after(stats);
+        const track=el('div',{className:'level-interval',title:'Выберите диапазон и нажмите «Скрыть» или «Вернуть». Крайнее правое положение — без верхней границы.'});
+        hide.before(track);
+        const handles=[from,to].map((field,i)=>{
+          const handle=el('input',{type:'range',step:'1',min:'0'});
+          handle.setAttribute('aria-label',field.getAttribute('aria-label'));
+          handle.oninput=()=>adjust(i,handle.valueAsNumber);
+          track.append(handle);
+          return handle;
+        });
+        let limit=1, pointer, lastBins=null, peak=0, drawn;
+        // Reserve one position after the highest level for an open upper bound.
+        function drawRange() {
+          const lo=Math.max(0,Math.min(limit-1,from.valueAsNumber || 0));
+          const hi=to.value==='' ? limit : Math.max(lo,Math.min(limit,to.valueAsNumber));
+          const state=lo+'/'+hi+'/'+limit;
+          if (drawn===state) return;
+          drawn=state;
+          handles[0].max=Math.min(limit-1,hi);
+          handles[1].max=limit;
+          handles[1].min=lo;
+          handles[0].value=lo;
+          handles[1].value=hi;
+          handles[1].setAttribute('aria-valuetext',hi===limit ? 'Без ограничения' : String(hi));
+          track.style.setProperty('--lo',lo/limit);
+          track.style.setProperty('--hi',hi/limit);
+        }
+        syncRange=()=>{
+          const bins=current?.bins;
+          if (lastBins!==bins) {
+            lastBins=bins;
+            peak=0;
+            if (bins) for (const n of bins.keys()) peak=Math.max(peak,n);
+            const info=bins?.size ? 'Ур. '+bins.size+' макс. '+peak : 'Нет уровней';
+            if (stats.textContent!==info) {
+              stats.textContent=info;
+              stats.title=bins?.size ? 'Разных уровней в кадре с учётом скрытых — '+bins.size+'. Наибольший номер — '+peak : info;
+            }
+          }
+          if (pointer) return;
+          const high=to.valueAsNumber;
+          limit=1+Math.min(lastLevel,Math.max(peak,from.valueAsNumber || 0,high===lastLevel ? 0 : high || 0));
+          if (high===lastLevel) to.value='';
+          drawRange();
+        };
+        for (const field of [from,to]) field.addEventListener('input',()=>syncRange());
+        function adjust(i,n) {
+          const handle=handles[i];
+          const value=Math.max(+handle.min,Math.min(+handle.max,n));
+          if (i===0) from.value=value;
+          else to.value=value===limit ? '' : value;
+          to.setCustomValidity('');
+          drawRange();
+        }
+        function levelAt(e) {
+          const box=track.getBoundingClientRect();
+          return Math.round(limit*(e.clientX-box.left-8)/Math.max(1,box.width-16));
+        }
+        track.onpointerdown=e=>{
+          if (!e.isPrimary || e.button!==0) return;
+          e.preventDefault();
+          const n=levelAt(e), [low,high]=handles.map(h=>h.valueAsNumber);
+          const i=n*2===low+high ?
+            Number(e.clientY>=track.getBoundingClientRect().top+track.clientHeight/2) : Number(n*2>low+high);
+          pointer={id:e.pointerId,i};
+          track.setPointerCapture(e.pointerId);
+          handles[i].focus({preventScroll:true});
+          adjust(i,n);
+        };
+        track.onpointermove=e=>{
+          if (pointer?.id===e.pointerId) adjust(pointer.i,levelAt(e));
+        };
+        track.onlostpointercapture=e=>{
+          if (pointer?.id!==e.pointerId) return;
+          pointer=null;
+          syncRange();
+        };
         const editor=el('div',{id:'romb-level-list',hidden:true});
         const listButton=paletteButton(bounds,'Список','Цвета и видимость каждого уровня',()=>setList(!listOpen));
         listButton.setAttribute('aria-controls',editor.id);
@@ -1655,25 +1729,46 @@
           if (open) {
             change(true);
             syncLevelList();
-          } else delete levelGroups.dataset.list;
+          }
           positionGroups();
         }
         closeLevelList=()=>{
           setList(false);
           listButton.focus({preventScroll:true});
         };
-        placeLevelList=(x,y)=>{
-          if (!listOpen) return;
-          const room=document.documentElement.clientWidth-x-levelGroups.offsetWidth;
-          const side=room>=252 ? 'right' : x>=252 ? 'left' : 'inline';
-          levelGroups.dataset.list=side;
-          if (side==='inline') return;
-          const height=editor.offsetHeight;
-          const top=levelGroups.dataset.edge==='bottom' ? y+levelGroups.offsetHeight-height : y;
-          editor.style.top=(Math.max(0,Math.min(top,innerHeight-height))-y)+'px';
+        paletteBounds=()=>{
+          const b=levelsPanel.getBoundingClientRect();
+          if (!bar.hasAttribute('data-joined')) return b;
+          const a=colors.getBoundingClientRect();
+          return {left:a.left,right:b.right,top:b.top,bottom:Math.max(a.bottom,b.bottom),
+            width:b.right-a.left,height:Math.max(a.height,b.height)};
         };
+        placeLevelList=()=>{
+          if (!listOpen) return;
+          const box=paletteBounds(), width=editor.offsetWidth, room=innerWidth-width;
+          const right=box.right+2<=room, left=box.left>=width+2;
+          const below=innerHeight-box.bottom-2, above=box.top-2;
+          const space=right || left ? innerHeight : Math.max(below,above,140);
+          const h=Math.min(440,innerHeight,space);
+          const x=right ? box.right+2 : left ? box.left-width-2 : box.right-width;
+          const y=right || left ? box.top : below>=above ? box.bottom+2 : box.top-h-2;
+          editor.style.height=h+'px';
+          editor.style.left=Math.max(0,Math.min(x,room))+'px';
+          editor.style.top=Math.max(0,Math.min(y,innerHeight-h))+'px';
+        };
+        repositionPalettes=window.RhombParityStrip.bindPair({
+          panel:bar,columns:[colors,levelsPanel],handle:'.zgh-head',
+          key:()=> 'romb-level-panel-position',
+          frame(){
+            if (levelGroups.hidden || !bar.offsetWidth) return null;
+            const {left:x,top:y}=bar.getBoundingClientRect();
+            return {x,y,width:document.documentElement.clientWidth,height:innerHeight,initial:{x,y}};
+          },
+          onPlace(){placeLevelList();strip?.reposition();}
+        });
         let previous, previousSettings;
         syncLevelSummary=()=>{
+          syncRange();
           const ranges=o.hiddenLevels;
           if (previous===ranges) return;
           if (previousSettings!==o) {
@@ -1683,7 +1778,7 @@
           previous=ranges;
           const full=ranges.length===1 && ranges[0][0]===0 && ranges[0][1]===lastLevel;
           bar.dataset.mask=full?'all':ranges.length?'some':'none';
-          const list=ranges.map(([a,b])=>a===b ? String(a) : a+'–'+b).join(', ');
+          const list=ranges.map(([a,b])=>a===b ? String(a) : a+'–'+(b===lastLevel?'∞':b)).join(', ');
           const short=(ranges.length===1 && ranges[0][0]===ranges[0][1] ? 'Скрыт ' : 'Скрыты ')+list;
           status.textContent=full ? 'Скрыты все' : !ranges.length ? 'Нет скрытых' :
             short.length<=15 ? short : 'Часть скрыта';
@@ -1764,7 +1859,7 @@
         zeroTools.append(pickerLabel,solid,linked,brightness);
         settings.append(zeroTools);
         strip=window.RhombParityStrip.mount({
-          board,settings,levelGroups,options:()=>o,bitAt,originalInk,
+          board,settings,levelGroups,afterReturn,paletteBounds,options:()=>o,bitAt,originalInk,
           onOpenChange(open) {
             stripButton.setAttribute('aria-pressed',String(open));
             syncDepths();
@@ -2087,8 +2182,7 @@
           const pos=dockTabPanel(stripButton,levelGroups.offsetWidth,levelGroups.offsetHeight);
           levelGroups.style.left=pos.x+'px';
           levelGroups.style.top=pos.y+'px';
-          placeLevelList(pos.x,pos.y);
-          strip.reposition();
+          repositionPalettes();
         };
         levels.after(stripButton,levelGroups);
         window.addEventListener('resize',positionGroups);

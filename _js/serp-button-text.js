@@ -72,7 +72,7 @@
 
   // Both axis switches in a row share one caption outside the buttons.
   const controls = '#romb-parity-strip :is(header output,tbody th,.level-parity output,.level-steps span), .romb-axis-row > span, .romb-axis-subheading, button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-title, .romb-checker-pair > .gz-pm, #romb-level-groups .level-parity output, ' +
-    '#romb-level-groups :is(.level-palette-name,.level-filter label,.level-gradient,#romb-level-visibility-status,input[type=number]), ' +
+    '#romb-level-groups :is(.level-palette-name,.level-filter label,.level-gradient,#romb-level-visibility-status,.level-stats,input[type=number]), ' +
     '#romb-ink-lab :is(.ink-select b,.ink-select i,.ink-result), #romb-level-list :is(form label,form output,.level-rows)';
   const skip = 'svg, .gz-ic, .zgh-icon, .zgh-pin, .zgh-arrow, .romb-draft-reload, [contenteditable], .hubPresetName';
   const main = '16px "Zerk Serp"';
@@ -255,7 +255,7 @@
           (groupFace === "auto" ? (fits ? "classic" : "classic-mini") : groupFace) :
           readout ? "micro" : control.offsetHeight === 15 ? "fold" : fits ? "normal" : "mini");
         ctx.font = isNarrow(face) ? faces[face].replace("16px", narrowSize + "px") : faces[face];
-        if (control.matches("#romb-parity-strip header [data-window]") && ctx.measureText(label).width > space - 12) {
+        if (control.matches("#romb-parity-strip header [data-window], #romb-level-groups [data-window]") && ctx.measureText(label).width > space - 12) {
           face = "both";
           ctx.font = faces.both.replace("16px", narrowSize + "px");
         }

@@ -1,7 +1,101 @@
 /* Two complementary masks of the same source coordinates at each level bit. */
 (() => {
   'use strict';
-  function mount({board,settings,levelGroups,options,select,onOpenChange,colour,bitAt,originalInk}) {
+  // Store a joined pair as a single point, or two points when pulled apart.
+  function bindPair({panel,columns,container=panel,key,frame,handle,onPlace}) {
+    const homes=new Map();
+    let drag=null,moved=false;
+    const validPoint=p=>Number.isFinite(p?.x) && Number.isFinite(p?.y);
+    const clamp=(v,limit)=>Math.max(0,Math.min(Math.round(v),limit));
+    function placePanel(position,active=-1) {
+      const area=frame();
+      if (!area) return;
+      const name=key();
+      if (!homes.has(name)) {
+        let saved;
+        try {saved=JSON.parse(localStorage.getItem(name));} catch {}
+        homes.set(name,validPoint(saved) && (!saved.second || validPoint(saved.second)) ? saved : null);
+      }
+      position??=homes.get(name) || area.initial;
+      const width=columns[0].offsetWidth, pitch=columns[1].offsetLeft-columns[0].offsetLeft;
+      const maxX=area.width-width, maxY=columns.map(c=>area.height-c.offsetHeight);
+      const points=[position,position.second || position].map((p,i)=>({
+        x:clamp(p.x,maxX),y:clamp(p.y,maxY[i])
+      }));
+      const [left,right]=points;
+      const gap=right.x-left.x-pitch, rise=right.y-left.y;
+      const overlap=Math.abs(right.x-left.x)<width &&
+        rise<columns[0].offsetHeight && -rise<columns[1].offsetHeight;
+      const joined=!position.second || (Math.abs(gap)<=14 && Math.abs(rise)<=14) ||
+        (active<0 && overlap);
+      if (joined) {
+        const anchor=active===0 ? right : left;
+        left.x=clamp(anchor.x-(active===0 ? pitch : 0),maxX-pitch);
+        left.y=clamp(anchor.y,Math.min(...maxY));
+        right.x=left.x+pitch;
+        right.y=left.y;
+      }
+      columns.forEach((column,i)=>{
+        column.style.setProperty('--panel-x',points[i].x-area.x-i*pitch+'px');
+        column.style.setProperty('--panel-y',points[i].y-area.y+'px');
+      });
+      panel.toggleAttribute('data-joined',joined);
+      onPlace?.();
+      return joined ? left : {...left,second:right};
+    }
+    const fitPanel=new ResizeObserver(()=>{if (!drag) placePanel();});
+    fitPanel.observe(container);
+    for (const column of columns) fitPanel.observe(column);
+    panel.addEventListener('pointerdown',event=>{
+      if (!event.isPrimary || event.button!==0) return;
+      moved=false;
+      const column=columns.find(c=>c.contains(event.target));
+      if (!column || event.target.closest('input,select,textarea,.level-interval')) return;
+      const start=placePanel();
+      const index=columns.indexOf(column);
+      if (!start) return;
+      const together=!start.second && event.target.closest(handle);
+      event.target.setPointerCapture(event.pointerId);
+      drag={id:event.pointerId,x:event.clientX,y:event.clientY,start,index,together,
+        second:start.second || {x:start.x+columns[1].offsetLeft-columns[0].offsetLeft,y:start.y}};
+    },true);
+    panel.addEventListener('dragstart',event=>{
+      if (drag) {event.preventDefault();event.stopPropagation();}
+    },true);
+    panel.addEventListener('pointermove',event=>{
+      if (drag?.id!==event.pointerId) return;
+      const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+      if (!moved && Math.hypot(dx,dy)<5) return;
+      moved=true;
+      panel.toggleAttribute('data-moving',true);
+      const {index,start,second,together}=drag;
+      columns[index].setAttribute('data-dragging','');
+      const shift=p=>({x:p.x+dx,y:p.y+dy});
+      drag.current=together ? placePanel(shift(start)) : placePanel(index===0 ?
+        {...shift(start),second} : {...start,second:shift(second)},index);
+    },true);
+    function finishDrag(event) {
+      if (drag?.id!==event.pointerId) return;
+      if (event.type==='pointerup' && drag.current) {
+        const position=placePanel(drag.current) || drag.start;
+        homes.set(key(),position);
+        try {localStorage.setItem(key(),JSON.stringify(position));} catch {}
+      } else placePanel();
+      columns[drag.index].removeAttribute('data-dragging');
+      drag=null;
+      panel.removeAttribute('data-moving');
+    }
+    for (const type of ['pointerup','pointercancel','lostpointercapture'])
+      panel.addEventListener(type,finishDrag,true);
+    panel.addEventListener('click',event=>{
+      if (!moved || !event.detail) return;
+      moved=false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },true);
+    return ()=>{if (!drag) placePanel();};
+  }
+  function mount({board,settings,levelGroups,afterReturn,paletteBounds,options,select,onOpenChange,colour,bitAt,originalInk}) {
     const el=(tag,props={})=>Object.assign(document.createElement(tag),props);
     const root=el('section',{id:'romb-parity-strip'});
     root.setAttribute('aria-label','Чётные и нечётные уровни по разрядам');
@@ -184,27 +278,22 @@
     function splitHeader(split) {
       header.hidden=split;
       if (split) {
-        columns[0].firstChild.append(overview,caption);
-        columns[1].firstChild.append(move,blocked,filter);
+        columns[0].firstChild.append(caption);
+        columns[1].firstChild.append(blocked,filter);
+        if (controlsOnly) afterReturn.after(overview,move);
+        else {
+          caption.before(overview);
+          blocked.before(move);
+        }
       } else {
         header.prepend(overview,move,blocked);
         header.append(caption,filter);
       }
     }
-    const positionKey='romb-parity-panel-position';
-    let home={x:0,y:0}, controlsHome=null, drag=null, moved=false;
-    const validPoint=p=>Number.isFinite(p?.x) && Number.isFinite(p?.y);
-    try {
-      const saved=JSON.parse(localStorage.getItem(positionKey));
-      if (validPoint(saved) && (!saved.second || validPoint(saved.second))) home=saved;
-      const docked=JSON.parse(localStorage.getItem(positionKey+'-controls'));
-      if (validPoint(docked) && (!docked.second || validPoint(docked.second))) controlsHome=docked;
-    } catch { /* Storage is optional. */ }
-    const clamp=(v,limit)=>Math.max(0,Math.min(Math.round(v),limit));
     // The two palette columns and the two bit columns share a centre line.
     // Follow the tab until the user chooses a position for the controls.
     function besideLevels() {
-      const box=levelGroups.getBoundingClientRect(), edge=levelGroups.dataset.edge;
+      const box=paletteBounds(), edge=levelGroups.dataset.edge;
       const w=panel.offsetWidth, h=panel.offsetHeight;
       const x=box.left+(box.width-w)/2, y=box.top+(box.height-h)/2;
       const sides={
@@ -215,85 +304,14 @@
       return order.map(key=>sides[key]).find(p=>p && p.x>=-2 && p.y>=0 &&
         p.x+w<=root.clientWidth+2 && p.y+h<=root.clientHeight) || sides[edge] || sides.top;
     }
-    function placePanel(position,active=-1) {
-      if (popup || expanded || root.hidden) return;
-      position??=controlsOnly ? controlsHome || besideLevels() : home;
-      const width=columns[0].offsetWidth, pitch=width+1;
-      const maxX=root.clientWidth-width-4, maxY=columns.map(c=>root.clientHeight-c.offsetHeight);
-      const points=[position,position.second || position].map((p,i)=>({
-        x:clamp(p.x,maxX),y:clamp(p.y,maxY[i])
-      }));
-      const [left,right]=points;
-      const gap=right.x-left.x-pitch, rise=right.y-left.y;
-      const overlap=Math.abs(right.x-left.x)<width &&
-        rise<columns[0].offsetHeight && -rise<columns[1].offsetHeight;
-      const joined=!position.second || (Math.abs(gap)<=14 && Math.abs(rise)<=14) ||
-        (active<0 && overlap);
-      if (joined) {
-        const anchor=active===0 ? right : left;
-        left.x=clamp(anchor.x-(active===0 ? pitch : 0),maxX-pitch);
-        left.y=clamp(anchor.y,Math.min(...maxY));
-        right.x=left.x+pitch;
-        right.y=left.y;
+    const placePanel=bindPair({
+      panel,columns,container:root,handle:'header',
+      key:()=> 'romb-parity-panel-position'+(controlsOnly ? '-controls' : ''),
+      frame:()=>popup || expanded || root.hidden ? null : {
+        x:0,y:0,width:root.clientWidth-4,height:root.clientHeight,
+        initial:controlsOnly ? besideLevels() : {x:0,y:0}
       }
-      columns.forEach((column,i)=>{
-        column.style.setProperty('--panel-x',points[i].x-i*pitch+'px');
-        column.style.setProperty('--panel-y',points[i].y+'px');
-      });
-      panel.toggleAttribute('data-joined',joined);
-      return joined ? left : {...left,second:right};
-    }
-    const fitPanel=new ResizeObserver(()=>{if (!drag) placePanel();});
-    fitPanel.observe(root);
-    for (const column of columns) fitPanel.observe(column);
-    panel.addEventListener('pointerdown',event=>{
-      if (!event.isPrimary || event.button!==0) return;
-      moved=false;
-      const column=event.target.closest('.parity-column');
-      if (!column || popup || expanded || event.target.closest('input,select,textarea')) return;
-      const start=placePanel();
-      const index=columns.indexOf(column);
-      if (!start) return;
-      const together=!start.second && event.target.closest('header');
-      event.target.setPointerCapture(event.pointerId);
-      drag={id:event.pointerId,x:event.clientX,y:event.clientY,start,index,together,
-        second:start.second || {x:start.x+column.offsetWidth+1,y:start.y}};
-    },true);
-    panel.addEventListener('dragstart',event=>{
-      if (drag) {event.preventDefault();event.stopPropagation();}
-    },true);
-    panel.addEventListener('pointermove',event=>{
-      if (drag?.id!==event.pointerId) return;
-      const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
-      if (!moved && Math.hypot(dx,dy)<5) return;
-      moved=true;
-      panel.toggleAttribute('data-moving',true);
-      const {index,start,second,together}=drag;
-      columns[index].setAttribute('data-dragging','');
-      const shift=p=>({x:p.x+dx,y:p.y+dy});
-      drag.current=together ? placePanel(shift(start)) : placePanel(index===0 ?
-        {...shift(start),second} : {...start,second:shift(second)},index);
-    },true);
-    function finishDrag(event) {
-      if (drag?.id!==event.pointerId) return;
-      if (event.type==='pointerup' && drag.current) {
-        const position=placePanel(drag.current) || drag.start;
-        if (controlsOnly) controlsHome=position;
-        else home=position;
-        try {localStorage.setItem(positionKey+(controlsOnly ? '-controls' : ''),JSON.stringify(position));} catch {}
-      } else placePanel();
-      columns[drag.index].removeAttribute('data-dragging');
-      drag=null;
-      panel.removeAttribute('data-moving');
-    }
-    for (const type of ['pointerup','pointercancel','lostpointercapture'])
-      panel.addEventListener(type,finishDrag,true);
-    panel.addEventListener('click',event=>{
-      if (!moved || !event.detail) return;
-      moved=false;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    },true);
+    });
     function syncLayout(){
       root.toggleAttribute('data-controls-only',controlsOnly);
       rows.hidden=controlsOnly;
@@ -771,5 +789,5 @@
       reposition(){if (controlsOnly) placePanel();}
     };
   }
-  window.RhombParityStrip={mount};
+  window.RhombParityStrip={mount,bindPair};
 })();
