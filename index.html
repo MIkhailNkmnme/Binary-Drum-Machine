@@ -1,3 +1,4 @@
+<!-- ХАБ · v0.667. Перекрестие, ромб охвата лупы и масштаб под вершиной. -->
 <!-- ХАБ · v0.666. Лупа показывает точку под курсором. Четыре пунктира к вершинам. -->
 <!-- ХАБ · v0.665. Ромбы Фона, экранная логика и Лупа. -->
 <!-- ХАБ · v0.657. Справа на поле остаётся «Дзен». -->
@@ -237,7 +238,7 @@
     <script src="_js/hub-rhomb-settings.js?v=001"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1">   <!-- v0.061: без неё телефон рисовал хаб шириной 980 px, уменьшенным — ноты мелкие, правила узкого экрана не срабатывали -->
     <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Зерклъ — Центр управления — v0.666</title>
+<title>Зерклъ — Центр управления — v0.667</title>
 <link rel="stylesheet" href="_js/hub-rhomb-ui.css?v=002">
     <!-- v0.275: «исправь при загрузке, вот вначале что показывает» — пока скрипты не собрали рейку, прежние кнопки поля не видны (hub-grozd.js снимает hubBoot; запас — 8 с) -->
     <script>try{const r=sessionStorage.getItem('zerk_hub_reset');if(r){for(const k of JSON.parse(r))localStorage.removeItem(k);sessionStorage.removeItem('zerk_hub_reset');}}catch(_){}</script>   <!-- v0.379: «↺ Сброс» — стереть настройки до того, как их прочтут модули -->
@@ -1177,7 +1178,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
       <output id="hubSceneZoomValue" aria-live="off" aria-label="Текущий масштаб" hidden></output>
       <button type="button" data-hub-view="plus" title="Увеличить поле" aria-label="Увеличить поле">+</button>
       <button type="button" data-hub-view="zen" title="Включить дзен" aria-label="Включить дзен" aria-pressed="false">Дзен</button>
-      <button type="button" data-hub-view="lens" title="Лупа · показывает точку под курсором · тяните за ромб · масштаб колесом или нажатием" aria-label="Лупа" aria-pressed="false">Лупа</button>
+      <button type="button" data-hub-view="lens" title="Лупа · показывает точку под курсором · тяните за ромб · колесо увеличивает участок под перекрестием" aria-label="Лупа" aria-pressed="false">Лупа</button>
       <button type="button" data-hub-view="minus" title="Уменьшить поле" aria-label="Уменьшить поле">−</button>
     </div>
     <div id="hubCompareTools" role="group" aria-label="Меню страниц и команды сцены">
@@ -1238,7 +1239,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
     <script defer src="_js/zerkalius-watermark.js?v=010"></script>
     <script defer src="_js/hub-rhomb-overlay.js?v=006"></script>
     <script defer src="mayatnik/mayatnik-rhomb-triangle-pair.js?v=001"></script>
-    <script defer src="_js/hub-rhomb-four.js?v=151"></script>
+    <script defer src="_js/hub-rhomb-four.js?v=152"></script>
     <!-- v0.081: одна кнопка «все 7 нот» — ромб в центральной дырке треугольника; её цветные ромбы — на холсте #hubFly (идёт сразу за кнопкой: наведение подсвечивает его) -->
     <button id="hubAll" type="button" aria-label="Все семь нот" title="Все семь нот: щелчок — звучат все (ромбы разлетаются), ещё щелчок — тишина (ромбы слетаются назад)"></button><canvas id="hubFly" aria-hidden="true"></canvas>
     <button id="hubDown" type="button" title="Вниз — к кнопкам">⌄<br>⌄</button>
@@ -1265,7 +1266,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
 
     <div class="hub" id="hubSidebarMenu">
         <h1>Зерклъ</h1>
-        <div class="ver">v0.666</div>
+        <div class="ver">v0.667</div>
 
         <!-- v0.030: Треугольник — вторая главная кнопка, под Code (слово пользователя «треугольник в хаб»);
              v0.033: Code ушёл в Черновики — Треугольник первый (слово пользователя «перенеси в черновики первым») -->
