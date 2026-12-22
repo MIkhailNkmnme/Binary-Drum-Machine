@@ -1,6 +1,7 @@
 /* Хаб · экранная лупа и совмещение с сеткой Серпинского. */
-window.HubOptics = function ({canvas, redraw, host}) {
+window.HubOptics = function (options) {
   "use strict";
+  const {canvas, redraw, host} = options;
   let background, mode = "", lens, ctx, source, zoom = 8, drag, cx, cy;
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   function position(x, y) {
