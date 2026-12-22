@@ -758,11 +758,15 @@ window.RhombTransport = (() => {
               actualX=x+side*gap;
             }
           }
-          // Always start at the left edge of the zero glyph. Scrubbing
-          // backwards shortens the fill to the target, even during seeking.
-          const left=origin-hubDigitWidth/2;
+          // The purple interval covers both labels, also during a reverse seek.
+          // Both colours share a single edge, so the translucent fills never overlap.
+          const zero=origin-hubDigitWidth/2;
+          const end=actualFrame.hidden ? x+targetHalf : Math.max(x+targetHalf,actualX+actualHalf);
+          const split=actualFrame.hidden ? end : Math.min(x-targetHalf,actualX-actualHalf);
+          const left=Math.min(zero,split);
           brandAnchor.style.setProperty("--hub-fill-left",left+"px");
-          brandAnchor.style.setProperty("--hub-fill-width",x+targetHalf-left+"px");
+          brandAnchor.style.setProperty("--hub-fill-width",end-left+"px");
+          brandAnchor.style.setProperty("--hub-fill-split",split-left+"px");
         }
         if (draftTwo) {
           // Both positions already include the half-thumb inset and share the anchor origin.

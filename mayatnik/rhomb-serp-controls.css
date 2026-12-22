@@ -1831,9 +1831,11 @@ html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hu
     content:""; position:absolute; pointer-events:none; z-index:4;
     bottom:0; height:var(--edge-depth,32px);
     left:var(--hub-fill-left); width:var(--hub-fill-width,0px);
-    background:rgb(54 240 135 / 35%);
+    background:linear-gradient(to right,
+      rgb(54 240 135 / var(--hub-progress-alpha,35%)) 0 var(--hub-fill-split,100%),
+      rgb(172 105 255 / var(--hub-seek-alpha,48%)) var(--hub-fill-split,100%) 100%);
   }
-  &[data-frame-drag]::after { background:rgb(54 240 135 / 55%); }
+  &[data-frame-drag]::after { --hub-progress-alpha:55%; --hub-seek-alpha:68%; }
   & #romb-brand-target-frame, & #romb-brand-actual-frame:not([hidden]), & #romb-speed-value {
     display:flex; align-items:flex-start; justify-content:center;
     height:var(--edge-depth,32px); padding:0;
