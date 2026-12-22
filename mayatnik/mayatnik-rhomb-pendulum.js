@@ -19105,7 +19105,32 @@
       if (Array.isArray(saved) && [2,3].includes(saved.length) && saved.every(c=>/^#[0-9a-f]{6}$/i.test(c)))
         colors.splice(0,2,...saved);
     } catch { /* Optional local colours. */ }
-    if (hubPlayer && colors.length===2) colors.push(colors[0]);
+    // A previously saved third colour belonged only to the lattice.
+    // Keep the original board gradient until the plain fill is chosen.
+    const plainKey="romb-hub-plain-void-v1";
+    let plainColor=null, plain, restore;
+    if (hubPlayer) {
+      try {
+        const stored=localStorage.getItem(plainKey);
+        if (/^#[0-9a-f]{6}$/i.test(stored)) plainColor=stored;
+      } catch { /* Local settings are optional. */ }
+      if (colors.length===2) colors.push(colors[0]);
+      if (plainColor) colors[2]=plainColor;
+    }
+    function applyPlain(value) {
+      plainColor=value;
+      if (value) fieldBoard.style.setProperty("--romb-field-background",value);
+      else fieldBoard.style.removeProperty("--romb-field-background");
+      restore.disabled=!value;
+      hubOptics.setVoidColor(value);
+    }
+    function plainSample() {
+      if (!hubPlayer) return;
+      const swatch=swatches[2];
+      swatch.style.setProperty("--sample",layer ? colors[2] : plainColor ||
+        "radial-gradient(ellipse at center,#094051,#0b1620 90%)");
+      swatch.querySelector("input").value=layer ? colors[2] : plainColor || "#094051";
+    }
     let repaint=0;
     const swatches=colors.slice(0,hubPlayer?3:2).map((color,index)=>{
       const swatch=document.createElement("label"), picker=document.createElement("input");
@@ -19121,6 +19146,13 @@
       picker.addEventListener("input",()=>{
         colors[index]=picker.value;
         swatch.style.setProperty("--sample",picker.value);
+        if (hubPlayer && index===2) {
+          applyPlain(picker.value);
+          if (!layer) {
+            setHubFieldBackground(true);
+            return;
+          }
+        }
         if (!layer) buttons[CENTER].click();
         else if (!repaint) repaint=requestAnimationFrame(()=>{
           repaint=0;
@@ -19128,7 +19160,10 @@
         });
       });
       picker.addEventListener("change",()=>{
-        try { localStorage.setItem(paletteKey,JSON.stringify(colors)); } catch { /* Optional. */ }
+        try {
+          localStorage.setItem(paletteKey,JSON.stringify(colors));
+          if (hubPlayer && index===2 && plainColor) localStorage.setItem(plainKey,plainColor);
+        } catch { /* Optional. */ }
       });
       swatch.append(mark,picker);
       group.append(swatch);
@@ -19216,6 +19251,19 @@
     const operations=[];
     if (hubPlayer) {
       list.setAttribute("aria-label","Фон · цвета, положение и совмещение с построением");
+      plain=command("plain","Обычный фон без узора · цвет задаёт ∅","◇");
+      restore=command("gradient","Вернуть исходный фон Хаба","↶");
+      plain.addEventListener("click",()=>{
+        close();
+        setHubFieldBackground(true);
+        sync();
+      });
+      restore.addEventListener("click",()=>{
+        applyPlain(null);
+        try { localStorage.removeItem(plainKey); } catch { /* Optional. */ }
+        plain.click();
+      });
+      applyPlain(plainColor);
       for (const name of ["XOR","XNOR","AND"]) {
         const button=command(name,name+" построения с фоном · только вид · повтор для отмены",name);
         button.classList.add("hub-logic");
@@ -19228,8 +19276,8 @@
       }
       // Each track is half a diagonal. The four orthogonal arrows sit
       // two tracks from the centre; diagonal arrows share its four sides.
-      const rows=[[swatches[0],swatches[2],swatches[1]],[buttons[9],rotate],
-        [buttons[1]],[buttons[0],buttons[2]],[buttons[3],buttons[4],buttons[5]],
+      const rows=[[swatches[0],swatches[2],swatches[1]],[plain,restore],
+        [buttons[9],buttons[1],rotate],[buttons[0],buttons[2]],[buttons[3],buttons[4],buttons[5]],
         [buttons[6],buttons[8]],[buttons[7]],operations.slice(0,2),[operations[2]]];
       group.classList.add("hub-diamonds");
       for (const [y,row] of rows.entries()) for (const [i,node] of row.entries()) {
@@ -19253,6 +19301,8 @@
         button.setAttribute("aria-pressed", String(selected));
         button.title=icons[index][0]+(selected ? " · нажмите ещё раз, чтобы выключить сетку" : "");
       });
+      plain?.setAttribute("aria-pressed",String(!layer));
+      plainSample();
       for (const button of operations) {
         button.disabled=!layer;
         button.setAttribute("aria-pressed",String(!!layer && operation===button.value));
