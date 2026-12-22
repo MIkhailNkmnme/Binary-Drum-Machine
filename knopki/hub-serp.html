@@ -20,44 +20,52 @@ article p{font-size:15px;margin-top:12px}
 .stage{isolation:isolate;position:relative;height:400px;overflow:hidden;background:#21627e;display:flex;align-items:center}
 canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;image-rendering:pixelated}
 nav{display:flex;flex-direction:column;margin-left:14px;align-items:flex-start}
-button{display:flex;align-items:center;position:relative;background:none;padding:0;border:none;color:#e1f2ec;cursor:pointer;font:16px/1 Serp,monospace;white-space:nowrap;isolation:isolate;outline:none}
+a.page{display:flex;align-items:center;position:relative;background:none;padding:0;border:none;color:#e1f2ec;cursor:pointer;font:16px/1 Serp,monospace;white-space:nowrap;isolation:isolate;outline:none}
 i{flex:none;position:relative;display:grid;place-items:center;width:44px;height:44px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:#83c4da;color:#ffa665}
 i:before{content:"";position:absolute;inset:1px;clip-path:inherit;background:#081925 var(--ink) center / 43px}
 svg{width:19px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linejoin:round;z-index:1}
-b{position:absolute;z-index:-1;left:22px;top:0;display:flex;align-items:center;height:44px;padding:0 30px 0 31px;min-width:192px;text-align:left;font-weight:400;background:#071925;clip-path:polygon(0 0,calc(100% - 22px) 0,100% 50%,calc(100% - 22px) 100%,0 100%);transform:translateX(-100%);opacity:0;visibility:hidden;transition:transform .22s ease-out,opacity .16s,visibility 0s .22s}
+b{position:absolute;z-index:-1;left:22px;top:0;display:flex;align-items:center;height:44px;padding:0 30px 0 31px;max-width:calc(100vw - 74px);width:max-content;text-align:left;font-weight:400;background:#071925;clip-path:polygon(0 0,calc(100% - 22px) 0,100% 50%,calc(100% - 22px) 100%,0 100%);transform:translateX(-100%);opacity:0;visibility:hidden;transition:transform .22s ease-out,opacity .16s,visibility 0s .22s}
 b:after{content:"";position:absolute;right:0;top:0;width:44px;height:44px;background:var(--ink) center/43px;opacity:.9;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,50% 50%)}
-button[aria-pressed=true] b,button:focus-visible b,button:hover b{transform:none;opacity:1;visibility:visible;transition-delay:0s}
-button[aria-pressed=true] i,button:focus-visible i,button:hover i{background:#fff;color:#fff}
-button[aria-pressed=true] i:before,button:focus-visible i:before,button:hover i:before{background-color:#11597a;inset:2px}
-button[aria-pressed=true] b{color:#ffcb8c}
+a.page[data-pinned] b,a.page:focus-visible b,a.page:hover b{transform:none;opacity:1;visibility:visible;transition-delay:0s}
+a.page[data-pinned] i,a.page:focus-visible i,a.page:hover i{background:#fff;color:#fff}
+a.page[data-pinned] i:before,a.page:focus-visible i:before,a.page:hover i:before{background-color:#11597a;inset:2px}
+a.page[data-pinned] b{color:#ffcb8c}
 .stage{--ink:none}
 .fan nav{display:grid;grid-template-columns:22px 22px;grid-auto-rows:22px}
-.fan button:nth-child(even){grid-column:2}
-.fan button:nth-child(odd){grid-column:1}
-.fan button{grid-row:var(--n);width:44px;pointer-events:none}
+.fan a.page:nth-child(even){grid-column:2}
+.fan a.page:nth-child(odd){grid-column:1}
+.fan a.page{grid-row:var(--n);width:44px;pointer-events:none}
 .fan i,.fan b{pointer-events:auto}
 .fan nav{margin-block:22px 44px}
-.fan button:is(:hover,:focus-visible,[aria-pressed=true]){z-index:2}
+.fan a.page:is(:hover,:focus-visible,[data-pinned]){z-index:2}
 .fan b{clip-path:polygon(0 0,100% 0,calc(100% - 44px) 100%,0 100%);padding-right:54px;transform:translate(-44px,44px)}
 .fan b:after{clip-path:none}
-.all button{height:40px}
+.all a.page{height:40px}
 .all b{height:38px;top:1px;clip-path:polygon(0 0,100% 0,calc(100% - 38px) 100%,0 100%);padding-right:46px;transition-delay:calc(var(--n) * 20ms)}
-.all nav:is(:hover,:focus-within) b,.all nav[data-open] b{visibility:visible;opacity:1;transform:none}
+.all nav[data-sample] b{visibility:visible;opacity:1;transform:none}
+@media(hover:hover){.all nav:hover b{visibility:visible;opacity:1;transform:none;transition-delay:0s}}
+.all a.page[data-flare] b{clip-path:polygon(0 0,calc(100% - 38px) 0,100% 100%,0 100%)}
+.fan a.page[data-flare] b{clip-path:polygon(0 0,calc(100% - 44px) 0,100% 100%,0 100%);transform:translate(-44px,-44px)}
+.fan a.page[data-flare]:is([data-pinned],:focus-visible,:hover) b{transform:none}
+.stage a.page[data-pinned] b{transition-delay:0s}
+@media(max-width:360px){.stage a.page{font-size:14px}}
 .all b:after{clip-path:none}
-.all button:is(:hover,:focus-visible,[aria-pressed=true]) b{background-color:#12374b}
+.all a.page:is(:hover,:focus-visible,[data-pinned]) b{background-color:#12374b}
 @media(prefers-reduced-motion:reduce){b{transition:none!important}}
 </style>
 <main>
 <header><a href="../">◇ Зеркалиус · Хаб</a><span>Эскизы меню</span></header>
 <h1>Ромб и узор Серпинского</h1>
-<p>Наведите указатель на ромб или коснитесь его. Щелчок закрепляет подпись, повторный щелчок её убирает. Переходы на другие страницы в эскизах отключены.</p>
+<p>Нажмите на ромб, чтобы закрепить стрелку. Нажмите на название или ещё раз на тот же ромб, чтобы открыть страницу в новой вкладке.</p>
 <section>
 <article><h2><em>01</em>Из ромба</h2><div class="stage"></div><p>Название выезжает вправо. Узор продолжает края ромба и замыкает плашку остриём.</p></article>
-<article><h2><em>02</em>По диагонали</h2><div class="stage fan"></div><p>Ромбы соприкасаются сторонами. Название выходит вверх и вправо вдоль грани. Рейка вдвое короче.</p></article>
-<article><h2><em>03</em>Вся лента</h2><div class="stage all"></div><p>От одного ромба раскрываются все подписи по очереди. Можно сразу просмотреть весь список.</p></article>
+<article><h2><em>02</em>По диагонали</h2><div class="stage fan"></div><p>Ромбы соприкасаются сторонами. Название выезжает по одной из двух диагоналей. Рейка вдвое короче.</p></article>
+<article><h2><em>03</em>Вся лента</h2><div class="stage all"></div><p>При наведении раскрывается вся лента. Длина стрелки зависит от надписи, скос направлен к более длинной строке.</p></article>
 </section>
 </main>
+<script defer src="../_js/hub-page-rail.js?v=1"></script>
 <script>
+const urls=["mayatnik/romb.html","mayatnik/romb-2.html","3d.html","player.html","universal-player.html","constructor/","Zerkalius-treugolnik.html","music/"];
 const names=["Ромбовый Маятник","Черновик 2","Маятник 3D","Плеер","Плеер Ромба","Битполевой","Треугольник","Музыка и голоса"];
 const paths=["M2 14 Q6 4 12 12 T22 10","M2 14 Q6 4 12 12 T22 10 M7 18H17","M12 2 21 7V17L12 22 3 17V7Z M3 7 12 12 21 7 M12 12V22","M7 4 20 12 7 20Z","M2 12 12 2 22 12 12 22Z M10 8 16 12 10 16Z","M6 3H18V21H6Z M6 9H18 M6 15H18","M12 3 22 20H2Z M7 12H17L12 20Z","M8 17V6L19 3V14 M8 17a3 3 0 1 1-3-3h3 M19 14a3 3 0 1 1-3-3h3"];
 function serp(w,h,alpha){
@@ -73,21 +81,24 @@ document.body.style.setProperty("--ink",'url("'+serp(43,43,.52).toDataURL()+'")'
 for(const stage of document.querySelectorAll(".stage")){
  const nav=document.createElement("nav"),all=stage.classList.contains("all");
  stage.append(serp(335,399,1),nav);
- const buttons=names.map((name,i)=>{
-  const b=document.createElement("button");b.style.setProperty("--n",i+1);
-  b.innerHTML='<i><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg></i><b>'+name+'</b>';
-  b.setAttribute("aria-label",name);b.setAttribute("aria-pressed","false");nav.append(b);
-  b.onclick=()=>select(b.getAttribute("aria-pressed")==="true"?null:b);
-  return b;
- });
- function select(active){
-  buttons.forEach(b=>b.setAttribute("aria-pressed",String(b===active)));
-  nav.toggleAttribute("data-open",!!active);
+ nav.setAttribute("data-page-rail","");
+ for(const [i,name] of names.entries()){
+  const link=document.createElement("a");
+  link.className="page";
+  link.href="../"+urls[i];
+  link.target="_blank";
+  link.rel="noopener";
+  link.style.setProperty("--n",i+1);
+  link.innerHTML='<i><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg></i><b>'+name+'</b>';
+  link.setAttribute("aria-label",name);
+  nav.append(link);
  }
- select(buttons[3]);
- nav.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse")select(null)},{once:true});
- stage.onpointerdown=e=>{if(!e.target.closest("button"))select(null)};
- stage.onkeydown=e=>{if(e.key==="Escape"){select(null);e.target.blur()}};
+ if(all) {
+  nav.setAttribute("data-sample","");
+  const start=()=>nav.removeAttribute("data-sample");
+  nav.addEventListener("pointerleave",start,{once:true});
+  nav.addEventListener("click",start,{once:true,capture:true});
+ }
 }
 </script>
 </html>
