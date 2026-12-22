@@ -746,7 +746,6 @@ window.RhombTransport = (() => {
           actualX=snapHubLabel(actualX,origin);
           const targetHalf=targetValue.length*hubDigitWidth/2;
           const actualHalf=actualValue.length*hubDigitWidth/2;
-          let left=x-targetHalf, right=x+targetHalf;
           if (!actualFrame.hidden) {
             // Keep both values readable on one line, even one frame apart.
             const gap=targetHalf+actualHalf+hubDigitWidth/2;
@@ -758,11 +757,12 @@ window.RhombTransport = (() => {
               if (overflow>0) x-=side*Math.ceil(overflow/step)*step;
               actualX=x+side*gap;
             }
-            left=Math.min(x-targetHalf,actualX-actualHalf);
-            right=Math.max(x+targetHalf,actualX+actualHalf);
           }
+          // Always start at the left edge of the zero glyph. Scrubbing
+          // backwards shortens the fill to the target, even during seeking.
+          const left=origin-hubDigitWidth/2;
           brandAnchor.style.setProperty("--hub-fill-left",left+"px");
-          brandAnchor.style.setProperty("--hub-fill-width",right-left+"px");
+          brandAnchor.style.setProperty("--hub-fill-width",x+targetHalf-left+"px");
         }
         if (draftTwo) {
           // Both positions already include the half-thumb inset and share the anchor origin.
