@@ -13335,18 +13335,13 @@
       renderRhombs = four ? [] : sourceRhombs();
       const viewWidth = bounds.right - bounds.left;
       const viewHeight = bounds.bottom - bounds.top;
-      // In the docked strip the primary picture stays on the real canvas.
-      // Reserve only the middle of the viewport, without changing the model.
+      // The centre slot sets fit and alignment. Zoom may extend under
+      // either player, so never use the slot or strip as a clipping mask.
       const stripBox = inkLab?.levels && hasMainField && !view.gifCrop.enabled && !builder?.active &&
         !manualFilm?.active && !fixedVideoFormat() && inkLab.stripViewport?.();
       const middle = stripBox && (fieldTurn?.active ? fieldTurn.logicalBox(stripBox) : stripBox);
       if (middle && view.scale===null) selectedScale=Math.min(selectedScale,stripFitScale(middle,bounds,ratio));
-      if (middle) {
-        const viewport=stripBox.clip;
-        const edge=viewport ? (fieldTurn?.active ? fieldTurn.logicalBox(viewport) : viewport) : middle;
-        const clip=`inset(${Math.max(0,edge.top-rect.top)}px ${Math.max(0,rect.right-edge.right)}px ${Math.max(0,rect.bottom-edge.bottom)}px ${Math.max(0,edge.left-rect.left)}px)`;
-        canvas.style.setProperty("--strip-viewport",clip);
-      } else canvas.style.removeProperty("--strip-viewport");
+      canvas.toggleAttribute("data-strip-camera",!!middle);
       const plainFactor = plainPhaseFactor(selectedScale);
       // Fitting the strip can reduce the image independently of the normal
       // zoom setting. Sampling a single phase can miss every occupied cell.
@@ -22964,16 +22959,7 @@
     const upperCenter=upperStart+upperHeight/2;
     setFrameGuideBottom?.(sideWorkspace ? null : inStrip ? playTop : field.bottom);
     const contour = positionMotionFrame(sideWorkspace ? null : field, dimensions, projection, inStrip);
-    if (inStrip) {
-      inkLab.setStripFrame(field,contour ? motionContourCache.result : null);
-      if (contour) {
-        const edge=stripBox.clip || stripBox;
-        const inset=[edge.top-field.top,field.right-edge.right,
-          field.bottom-edge.bottom,edge.left-field.left];
-        fieldActions.style.setProperty("--strip-frame-clip",
-          "inset("+inset.map(n=>Math.max(0,n)+"px").join(" ")+")");
-      }
-    }
+    if (inStrip) inkLab.setStripFrame(field,contour ? motionContourCache.result : null);
     // Dimensions and captions may occupy the transparent tips of long players.
     const labelTop=extend ? upperStart+upperHeight*3/4 : upperEnd;
     const labelBottom=extend ? playTop+lowerHeight/4 : playTop;
@@ -23232,7 +23218,7 @@
       releaseSamplePhase();
       const box = bounds();
       const fitScale = fittedPixelScale(mainView && phaseList ? fieldFitRect() : element.getBoundingClientRect(), camera, box);
-      const strip = camera===view && inkLab?.levels && canvas.style.getPropertyValue("--strip-viewport") &&
+      const strip = camera===view && inkLab?.levels && canvas.hasAttribute("data-strip-camera") &&
         inkLab.stripViewport?.();
       const area=strip && (fieldTurn?.active ? fieldTurn.logicalBox(strip) : strip);
       const fitted=Math.min(fitScale,stripFitScale(area,box,devicePixelRatio||1));

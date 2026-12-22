@@ -400,9 +400,8 @@
       autoFit=fit;
       if (isOpen() && (stacked() || options().parityOnly)) arrange();
     }
-    const currentPart=el('output',{className:'parity-current',hidden:true});
+    const currentPart=el('output',{className:'parity-current'});
     currentPart.setAttribute('aria-live','polite');
-    root.append(currentPart);
     const onField=()=>!!grid && !popup && !expanded && isOpen();
     let columnMode=false, stack=null;
     const stacked=()=>columnMode && onField();
@@ -471,7 +470,7 @@
       root.toggleAttribute('data-controls-only',controlsOnly);
       rows.hidden=controlsOnly;
       panel.hidden=onField();
-      currentPart.hidden=!onField() || !options().parityOnly;
+      if (!onField()) currentPart.remove();
       root.toggleAttribute('data-on-field',onField());
       root.toggleAttribute('data-column',stacked());
       if (!stacked()) stack=null;
@@ -582,7 +581,7 @@
     }
     function compact() {
       if (!layout || !onField() || !fieldArea) return;
-      const {slots,x,y,tw,th,middle}=layout;
+      const {slots,x,y,tw,th}=layout;
       const obstacles=[], tiles=[];
       const {box,outline}=bounds.length===1 && mainFrame || {box:fieldArea};
       // Pack in the fitted camera first. Zoom all centres and sizes about
@@ -599,8 +598,6 @@
       }
       const bw=Math.max(1,Math.round(width/zoom)),bh=Math.max(1,Math.round(height/zoom));
       obstacles.push(footprint(Math.round(cx-bw/2),Math.round(cy-bh/2),bw,bh,outline));
-      const labelWidth=currentPart.offsetWidth;
-      if (labelWidth) obstacles.push(footprint(Math.floor(middle-labelWidth/2),0,labelWidth,currentPart.offsetHeight));
       for (const slot of slots) {
         const entry=shapes.get(slot.box);
         const crop=bounds.length===1 && entry?.shape;
@@ -642,12 +639,9 @@
       box.style.setProperty('--tile-h',h+'px');
     }
     function updateArea(area) {
-      // In column mode the rows scroll below the optional rank caption.
-      // Use the fixed strip edge for the player, independent of both.
+      // Keep the players at fixed positions even while scrolling the column.
       area.upperPlayerEnd=root.getBoundingClientRect().top;
-      if (!fieldArea || !!fieldArea.clip!==!!area.clip ||
-          Object.keys(area).some(key=>key!=='clip' && area[key]!==fieldArea[key]) ||
-          (area.clip && Object.keys(area.clip).some(key=>area.clip[key]!==fieldArea.clip[key]))) {
+      if (!fieldArea || Object.keys(area).some(key=>area[key]!==fieldArea[key])) {
         fieldArea=area;
         redraw?.();
       }
@@ -707,17 +701,18 @@
         const dx=(col-(count-1)/2)*(width+clearance);
         placeTile(box,Math.round(x+dx),row*pitch,width,height);
       });
-      currentPart.style.left=frame.left+rows.clientLeft+2+(left+right)/2+'px';
-      currentPart.style.top=root.getBoundingClientRect().top+'px';
       visibleStack();
       updateArea({left:frame.left+rows.clientLeft+2+left,right:frame.left+rows.clientLeft+2+right,
         top:frame.top+2,bottom:frame.bottom-2,playerTop:frame.bottom});
     }
     function aroundField(only,w,h,ratio,pairs) {
       const chosen=only ? cards[only.depth-1].sides[only.side].box : original;
-      const label=only ? 'Разряд '+only.depth+' · '+(only.side?'нечётные':'чётные') : '';
-      currentPart.hidden=!only;
-      if (currentPart.textContent!==label) currentPart.textContent=label;
+      // The caption follows the selected tile through zoom, packing and scroll.
+      if (only) {
+        const label='Разряд '+only.depth+' · '+(only.side?'нечётные':'чётные');
+        if (currentPart.parentElement!==chosen) chosen.append(currentPart);
+        if (currentPart.textContent!==label) currentPart.textContent=label;
+      } else currentPart.remove();
       const frame=rows.getBoundingClientRect();
       // Leave the outer grid columns available for the four control groups.
       let gutter=0;
@@ -763,13 +758,11 @@
         });
       });
       const x=frame.left+rows.clientLeft+2, y=frame.top+2;
-      layout={slots,x,y,tw,th,middle:left+width/2,upper};
-      currentPart.style.left=x+left+width/2+'px';
-      currentPart.style.top=y+'px';
-      // Fit to the centre slot but allow the field to grow across the strip.
+      layout={slots,x,y,tw,th};
+      // The slot controls fitting, never clipping.
       const area={left:x+left+tw+clearance,right:x+right-tw-clearance,
-        top:y+Math.min(20,upper*.15),bottom:y+upper-clearance,
-        clip:{left:x,right:x+w,top:y,bottom:y+h},playerTop:frame.bottom};
+        top:y,bottom:y+upper-clearance,
+        playerTop:frame.bottom};
       updateArea(area);
       compact();
     }
@@ -1358,6 +1351,7 @@
       raf=0;
       focusBox=null;
       root.removeAttribute('data-comparing');
+      currentPart.remove();
       originalCanvases.length=0;
       original.removeAttribute('data-outlined');
       shapes.delete(original);

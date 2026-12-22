@@ -868,6 +868,12 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       top:calc(var(--tab-row-top,env(safe-area-inset-top,0px)) + max(36px,var(--strip-player-height)));
       bottom:max(var(--romb-bottom-space,42px),var(--strip-player-height));
       z-index:4; background:none; pointer-events:none; touch-action:auto;
+      /* Player space is reserved for fitting only. The column layout
+         keeps its own scroll viewport. */
+      &:not([data-column]) {
+        overflow:visible;
+        & .parity-rows { overflow:visible; }
+      }
       & .parity-side { pointer-events:auto; padding:0; }
       & .parity-side:is([data-in-main],[data-blank]) { display:none; }
       /* One coordinate system for the bitmap, hit target and outline.
@@ -894,13 +900,12 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
         stroke:#ffcc68; stroke-width:2px;
       }
       & .parity-side:focus-within { outline:none; }
-      & .parity-current {
-        position:fixed; translate:-50% 0; color:#d4eff0; text-align:center;
-        font:400 16px/var(--menu-height) var(--serp-face,"Zerk Serp Mini 807"),monospace;
-        white-space:nowrap; text-shadow:0 1px 2px black;
-      }
-      &[data-column][data-comparing] .parity-rows {
-        margin-top:calc(var(--menu-height,15px) + 4px);
+      & .parity-side > .parity-current {
+        position:absolute; z-index:3; left:50%; top:50%; translate:-50% -50%;
+        width:88%; margin:0; padding:0; pointer-events:none; user-select:none;
+        font:400 min(16px,calc(var(--tile-w) / 6),calc(var(--tile-h) / 2.6))/1 var(--serp-face,"Zerk Serp Mini 807"),monospace;
+        color:#fff2cf; text-align:center; white-space:normal; text-wrap:balance;
+        text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,0 0 3px #000;
       }
       &[data-column] .parity-rows {
         display:block; overflow:auto; scrollbar-gutter:stable both-edges;
@@ -980,8 +985,9 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   /* Keep the top tabs live. Hide other groups without changing their
      layout slots, saved positions or expanded state. */
   #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)):has(#romb-parity-strip[data-on-field]:not([hidden])) {
-    & #romb-field { clip-path:var(--strip-viewport,none); }
-    & #romb-motion-frame { clip-path:var(--strip-frame-clip,none); stroke:#a4b9c3; stroke-width:1px; }
+    & #romb-motion-frame { stroke:#a4b9c3; stroke-width:1px; }
+    & .romb-field-action-zone:not([data-lower-zone]) > .romb-field-action { z-index:5; }
+    & .romb-field-action-zone:not([data-lower-zone]) > .romb-field-shade { z-index:6; }
     &:has(#romb-parity-strip[data-comparing]) #romb-motion-frame { stroke:#ffcc68; }
     /* The scrollable column includes its own copy of the field at the top. */
     &:has(#romb-parity-strip[data-column]) :is(#romb-field,#romb-motion-frame) {
