@@ -102,3 +102,67 @@
   #romb-axis-tree [data-part=list] button {height:36px}
   #romb-axis-tree [data-part=list] {max-height:153px}
 }
+
+/* Поколения двух выбранных ветвей */
+#romb-axis-tree button[data-part=generations] {width:120px; flex-basis:120px; font-size:13px}
+#romb-axis-tree.at-expanded > :is(.at-desk,.at-help), #at-generations[hidden],
+#romb-axis-tree #at-generations canvas[hidden] {display:none}
+#at-generations {padding:8px 14px 12px}
+#romb-axis-tree #at-generations .at-line b {color:var(--c)}
+#romb-axis-tree [data-part=strip] {
+  display:flex; position:relative; gap:5px; overflow:auto; padding:6px 1px; scrollbar-width:thin;
+}
+#romb-axis-tree [data-part=strip] button {
+  display:grid; grid-template-columns:1fr 1fr; flex:1 0 112px; gap:4px;
+  align-items:center; padding:5px; font-size:12px; color:var(--muted);
+}
+#romb-axis-tree [data-part=strip] :is(b,span) {grid-column:1/-1}
+#romb-axis-tree [data-part=strip] span {color:var(--muted)}
+#romb-axis-tree [data-part=strip] span.at-same {color:#86ffdb; font-weight:bold}
+#romb-axis-tree [data-part=strip] canvas {max-height:40px; object-fit:contain}
+#romb-axis-tree [data-part=strip] button[aria-pressed=true] {color:var(--gold); border-color:var(--gold); background:#231f17}
+#romb-axis-tree .at-steps {padding:5px 0 10px; color:var(--gold); text-align:center}
+#romb-axis-tree .at-steps strong {flex:1}
+#romb-axis-tree .at-compare {
+  display:grid; grid-template-columns:minmax(0,1fr) 270px minmax(0,1fr);
+  align-items:start; gap:14px; text-align:center;
+}
+#romb-axis-tree .at-compare .at-main {
+  width:100%; height:clamp(100px,23dvh,212px); margin:4px 0;
+  object-fit:contain; background:#060f17; image-rendering:pixelated;
+}
+#romb-axis-tree .at-compare input {width:100%; height:25px; font-size:12px; color:var(--c); cursor:text}
+#romb-axis-tree .at-four {display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-top:6px}
+#romb-axis-tree .at-four button {padding:3px; font-size:12px; color:var(--ink)}
+#romb-axis-tree .at-four canvas {height:clamp(54px,10dvh,94px); object-fit:contain; image-rendering:pixelated}
+#romb-axis-tree .at-four button[aria-pressed=true] {border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink)}
+#romb-axis-tree .at-relations {align-self:center; font-size:13px}
+#romb-axis-tree [data-part=matrix] {
+  display:grid; grid-template-columns:24px repeat(4,1fr); align-items:center; gap:3px; margin-top:12px;
+}
+#romb-axis-tree [data-part=matrix] button {
+  height:40px; padding:0; font-size:12px; font-variant-numeric:tabular-nums; color:#afc3d1;
+}
+#romb-axis-tree [data-part=matrix] .at-equal {background:#143c3a; color:#87ffde; font-size:20px}
+#romb-axis-tree [data-part=matrix] [aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--gold); border-color:var(--gold)}
+#romb-axis-tree [data-part=difference] {min-height:46px; color:var(--gold)}
+#romb-axis-tree #at-generations .at-help {margin-top:10px; padding:8px 0 0}
+@media(max-width:900px) {
+  #romb-axis-tree .at-compare {grid-template-columns:1fr 1fr; gap:10px}
+  #romb-axis-tree .at-relations {grid-column:1/-1; grid-row:2; width:min(100%,365px); justify-self:center}
+  #romb-axis-tree .at-compare .at-main {height:clamp(74px,22vw,156px)}
+  #romb-axis-tree .at-four canvas {height:clamp(36px,10vw,77px)}
+  #romb-axis-tree .at-four button {font-size:clamp(9px,2.6vw,12px)}
+  #romb-axis-tree .at-compare > div > b {font-size:12px}
+  #at-generations {padding:6px}
+}
+@media(max-width:540px) {
+  #romb-axis-tree .at-bar {gap:4px 6px}
+  #axis-tree-title span {display:none}
+  #romb-axis-tree .at-bar [data-part=link] {order:3; font-size:12px}
+  #romb-axis-tree .at-bar label {font-size:12px}
+  #romb-axis-tree .at-four {gap:2px}
+  #romb-axis-tree .at-four button {padding:1px; overflow-wrap:anywhere}
+  #romb-axis-tree .at-compare {gap:5px}
+  #romb-axis-tree .at-relations {padding-top:6px}
+}

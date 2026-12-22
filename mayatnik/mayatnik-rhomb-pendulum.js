@@ -24778,7 +24778,7 @@
             try {
               if (!window.RhombAxisTree) await new Promise((resolve,reject)=>{
                 const script=document.createElement("script");
-                script.src="rhomb-axis-tree.js?v=1";
+                script.src="rhomb-axis-tree.js?v=2";
                 script.onload=resolve;
                 script.onerror=reject;
                 document.head.append(script);
@@ -24788,6 +24788,7 @@
               window.RhombAxisTree.open({
                 seed:options.seedAxis && !options.seedXnor ? options.seedRow : "",
                 axis:fromLink ? query.get("tree256") : null,
+                gen:fromLink ? query.get("gen256") : null,
                 other:/^[01]{8}$/.test(query.get("pair256")) ? parseInt(query.get("pair256"),2) : null,
                 phase:Number(query.get("phase256")), any:query.get("same256")!=="1"
               });
