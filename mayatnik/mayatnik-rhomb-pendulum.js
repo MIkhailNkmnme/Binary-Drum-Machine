@@ -47,6 +47,7 @@
   const hubScene = !inline && window.parent !== window && hubMode === "scene";
   const hubTriangleFeed = hubScene && query.get("triangleLayer") === "1";
   const hubPlayer = hubScene && !hubTriangleFeed;
+  const hubSnapshot = hubPlayer && query.get("snapshot") === "1";
   const hubPreset = hubPlayer && new URLSearchParams(location.hash.slice(1)).get("preset");
   const hubPhasePreset = hubPreset === "level-bit-6-512" && query.get("phaseGrid") === "1";
   const hubPhaseMenu = hubPhasePreset ? window.frameElement?.ownerDocument.getElementById("hubSidebarMenu") : null;
@@ -1523,7 +1524,7 @@
   let hubLayerOrder = ["rhomb", "triangle", "compare"];
   let hubLayerBlend = "transparent";
   const layerBases = new WeakMap(), layerMixers = new WeakMap();
-  let resumeHubScene = hubScene && !hubTriangleFeed && !referenceFrame;
+  let resumeHubScene = hubPlayer && !referenceFrame && !hubSnapshot;
   const maxFrame = MayatnikEdgeFlow.MAX_FRAME;
   const shareCodeLimit = 400000;
   const formatter = new Intl.NumberFormat("ru", {maximumFractionDigits: 2});
@@ -1894,6 +1895,7 @@
   let combinedPixels, combinedWords;
   let frameRequest = 0;
   let pendingSharedView = null;
+  let displayedHubFrame = null, displayedHubLap = 0;
   let fitWindow = false;
   let playing = false;
   let adjacentLoop = null;
@@ -2002,7 +2004,7 @@
     RhombTransport.mountStepEditor(input, minus, plus, modernTransport || draftTwo, stepCount, () => maxStep);
   }
 
-  const deferredSpeed = draftTwo && mainTab && !hubScene && !hubFour && !scenePlayer;
+  const deferredSpeed = hubPlayer || (draftTwo && mainTab && !hubScene && !hubFour && !scenePlayer);
   const rateFormat = new Intl.NumberFormat("ru-RU", {maximumFractionDigits:1});
   const speedDelay = step => soundDemo && step===65 ? 1000/16 : RhombTransport.delayAt(step);
   const speedRate = (step,ms) => step===117 ? "макс." : ms>0 ? rateFormat.format(1000/ms) : "экран";
@@ -2597,6 +2599,7 @@
     }
     fieldStack?.changed();
     const settings = currentSettings();
+    if (hubSnapshot) return;
     if (inline) {
       window.openai?.setWidgetState?.({modelContent: settings})?.catch(() => {});
       return;
@@ -3396,6 +3399,16 @@
       inkLab?.load(shared.ink,{persist:false});
     }
     fitWindow = shared?.fitWindow === true;
+    // A different viewport must not change N (and hence the saved sequence).
+    if (hubPhasePreset) {
+      const aspect=shared?.hubView?.aspect, rows=Number(size.value);
+      pinnedHubLayout=null;
+      if (hubSnapshot && fitWindow && Number.isFinite(aspect) && aspect>0 && aspect<1 &&
+          Number.isInteger(rows) && rows>=8 && rows<=512) {
+        const {rx,ry}=hubTreeShape(rows,rows,aspect);
+        pinnedHubLayout={rows,rx,ry,aspect};
+      }
+    }
     if (shared?.manual && manualField()) {
       const {turns,whole,loop}=shared.manual;
       manualTurns=turns.slice();
@@ -3488,7 +3501,7 @@
       return;
     }
     if (shared) {
-      if (passWidth() && !shared.animatrix && (shared.frame || !hasSeedRow())) { goToPass(Math.ceil(shared.frame/passWidth())*passWidth()); return; }
+      if (!(hubSnapshot && shared.hubView) && passWidth() && !shared.animatrix && (shared.frame || !hasSeedRow())) { goToPass(Math.ceil(shared.frame/passWidth())*passWidth()); return; }
       seek(shared.frame, shared.lap);
       pendingAnimatrix = fieldWave ? shared.animatrix ?? null : null;
       return;
@@ -7096,6 +7109,7 @@
   function limitPixelScale(scale, camera) {
     if (camera === view && scale !== null && hubTreeActive()) return clamp(Math.round(scale),1,32);
     if (camera === view && scale !== null) scale = Math.min(scale, maxPixelScale);
+    if (hubPlayer && camera===view && scale!==null && !view.gifCrop.enabled) scale=Math.max(1,scale);
     if (camera === view && bookEnabled && frameSequenceActive()) return scale;
     // Lock the physical raster even when fitting, restoring a scene or framing video.
     if (camera === view && zoomMode === "locked") return 1;
@@ -7105,7 +7119,6 @@
       if (workspace && scale!==null) return allowsReduction(workspace) ? scale : Math.max(1,scale);
       if (zoomMode === "fixed" && scale !== null) return Math.max(1, scale);
     }
-    if (scale !== null && camera === view && hubScene && !hubTriangleFeed && !camera.gifCrop.enabled) return Math.max(zoomMode === "fixed" ? 1 : 1/4,scale);
     return scale !== null && camera === view && zoomMode === "fixed" && !camera.gifCrop.enabled ? Math.max(1, scale) : scale;
   }
 
@@ -7364,6 +7377,7 @@
     const scale = view.scale !== null ? limitPixelScale(view.scale, view)
       : fittedPixelScale(phaseList ? fieldFitRect() : rect ?? canvas.getBoundingClientRect(), view, bounds);
     if (liveRhombPair() && !(scale < 1 && canCompareScale())) return Math.max(1, Math.floor(scale));
+    if (hubPlayer && !view.gifCrop.enabled) return Math.max(1,scale);
     return scale;
   }
 
@@ -10693,9 +10707,12 @@
     try {
       if (builder?.active) builder.clearCamera();
       fieldTurn?.begin();
+      if (!hubScene) hubOptics?.beginFrame();
       const maskView=paintScene();
       fieldMask?.paint(context,maskView);
       fieldTurn?.finish();
+      // Wave, phases and rotated views may bypass the ordinary field bit plane.
+      if (!hubScene) hubOptics?.finishFrame(context,fieldTurn?.active);
       if (passStrip && !privateRunDepth && !libraryRestoring) {
         const unit=passWidth();
         passStrip.sync(byPass,unit);
@@ -13119,11 +13136,12 @@
     return {rx,ry,tiles};
   }
 
-  let hubFit;
+  let hubFit, pinnedHubLayout;
   function hubPhaseLayout(w,h,ratio) {
     // Match screenSampler's centre pixel. On even rasters the unpaired
     // column is on the left and the unpaired row is at the bottom.
     const cx=Math.floor(w/2), cy=Math.floor((h-1)/2);
+    if (pinnedHubLayout) return {...pinnedHubLayout,cx,cy};
     const inset=Math.ceil(Math.max(hubMenuEdge+3,46)*ratio);
     const pad=Math.min(Math.ceil(39*ratio),Math.floor(h/10));
     if (hubFit?.w===w && hubFit.h===h && hubFit.inset===inset && hubFit.pad===pad)
@@ -13644,6 +13662,12 @@
       }
       const phaseGrid = hubTreeActive() && !compare && !wave && !assembly && !cycling
         ? hubPhaseScreen(w,h,ratio,scale) : null;
+      if (hubPlayer) {
+        // The middle cell of the phase tree begins half a cell before its centre.
+        const dx=phaseGrid ? phaseGrid.x-Math.floor(w/2) : Math.round((bounds.left+bounds.right)*scale/2+x-w/2);
+        const dy=phaseGrid ? phaseGrid.y-Math.floor((h-1)/2) : Math.round((bounds.top+bounds.bottom)*scale/2+y-h/2);
+        screenGuide?.follow(scale,dx,dy);
+      }
       const grid = {x,y,scale,width:w,height:h,center,square:options.square};
       const gridKey = JSON.stringify(grid);
       // Keep the previous composite until all layers share both this step and camera.
@@ -19108,7 +19132,10 @@
     group.className="romb-background-panel";
     const host=hubPlayer ? byId("romb-hub-scene-controls") : root;
     host.append(tab,group);
-    if (hubPlayer) hubOptics=window.HubOptics({canvas,host,redraw});
+    if (hubPlayer || (draftTwo && !hubFour && !hubScene)) {
+      hubOptics=window.HubOptics({canvas,host,redraw,
+        secondary:!hubPlayer && ".romb-free-phase-surface,.romb-phase-image,.romb-assembly-field"});
+    }
     const paletteKey="romb-serp-colors-v1";
     const colors=["#21627e","#e1f2ec"];
     try {
@@ -19364,6 +19391,7 @@
       } while (!cells[index] || cells[index].disabled);
       cells[index].focus();
     });
+    let gridScale=1, gridX=0, gridY=0;
     function draw(width, height, force = false) {
       if (!layer || !width || !height || (!force && layer.width === width && layer.height === height)) return;
       layer.width = width;
@@ -19376,7 +19404,12 @@
         return;
       }
       const {bit}=window.RhombFourTriangles.screenSampler({width,height,tip,turns});
-      const guide=hubPlayer ? {layer,bits:new Int8Array(width*height),pixels:new Uint32Array(width*height)} : null;
+      const guide=hubOptics ? {layer,bits:new Int8Array(width*height),pixels:new Uint32Array(width*height)} : null;
+      // Project every enlarged square back to a single original raster cell.
+      // All nine anchors and the four-corner pattern use this same viewport.
+      const scaled=hubPlayer && (gridScale!==1 || gridX!==0 || gridY!==0);
+      const cx=Math.floor(width/2), cy=Math.floor((height-1)/2), half=Math.floor(gridScale/2);
+      const cols=scaled && Int32Array.from({length:width},(_,x)=>cx+Math.floor((x-cx-gridX+half)/gridScale));
       const pixels=colors.map(hex=>{
         const rgb=parseInt(hex.slice(1),16);
         return new Uint32Array(Uint8Array.of(rgb>>16,rgb>>8,rgb,255).buffer)[0];
@@ -19387,8 +19420,9 @@
         const rows = Math.min(band.height, height - top);
         for (let j = 0; j < rows; j++) {
           const screenY = top + j;
+          const sy=scaled ? cy+Math.floor((screenY-cy-gridY+half)/gridScale) : screenY;
           for (let col = 0; col < width; col++) {
-            const value=bit(col,screenY);
+            const value=bit(scaled ? cols[col] : col,sy);
             const ink=pixels[value<0 ? (hubPlayer?2:0) : value];
             data[j*width+col]=ink;
             if (guide) {
@@ -19435,6 +19469,35 @@
     }
     let automatic=null;
     screenGuide={
+      follow(scale,x,y) {
+        if (gridScale===scale && gridX===x && gridY===y) return;
+        gridScale=scale; gridX=x; gridY=y;
+        if (layer) draw(layer.width,layer.height,true);
+      },
+      capture() {
+        return {colors:colors.slice(),plainColor,operation,tip,turns};
+      },
+      restore(saved) {
+        const color=c=>typeof c==="string" && /^#[0-9a-f]{6}$/i.test(c);
+        if (!hubPlayer || !Array.isArray(saved?.colors) || saved.colors.length!==3 ||
+            !saved.colors.every(color) || !(saved.plainColor===null || color(saved.plainColor)) ||
+            !["","XOR","XNOR","AND"].includes(saved.operation) ||
+            !Number.isInteger(saved.tip) || saved.tip<OFF || saved.tip>=icons.length ||
+            !Number.isInteger(saved.turns) || saved.turns<0 || saved.turns>7) return;
+        close();
+        automatic=null;
+        for (const [i,swatch] of swatches.entries()) {
+          colors[i]=saved.colors[i];
+          swatch.querySelector("input").value=colors[i];
+          swatch.style.setProperty("--sample",colors[i]);
+        }
+        applyPlain(saved.plainColor);
+        hubOptics.setMode(operation=saved.operation);
+        turns=saved.turns;
+        tip=saved.tip;
+        if (tip!==OFF) open();
+        sync();
+      },
       enable(source) {
         if (layer) return;
         tip=source?.tip ?? CENTER;
@@ -20673,7 +20736,7 @@
   function loadShareScene(singlePendulum = false) {
     try {
       const scene = readShareScene();
-      if (hubPhasePreset && scene?.fitWindow) scene.settings.rows = hubWindowRows() ?? scene.settings.rows;
+      if (hubPhasePreset && !hubSnapshot && scene?.fitWindow) scene.settings.rows = hubWindowRows() ?? scene.settings.rows;
       restoreAppearance(scene?.appearance);
       if (scene?.ink) inkLab?.load(scene.ink,{persist:false});
       if (scene && hubScene && !hubPreset) {
@@ -20693,11 +20756,19 @@
       } else if (scene) restore(scene.settings);
       return scene;
     } catch (error) {
+      if (hubSnapshot) window.parent.postMessage({type:"zerk-hub-snapshot-error"},location.origin);
       showShareStatus("Ссылка не открыта · " + (error.message || String(error)));
     }
   }
 
   function restoreSharedView(scene) {
+    if (hubSnapshot && scene.hubView) {
+      const {panX,panY}=scene.hubView;
+      if (Number.isFinite(panX) && Number.isFinite(panY)) {
+        hubPhasePan.x=panX;
+        hubPhasePan.y=panY;
+      }
+    }
     const slot = scene.phase?.slot;
     subframe = Number.isSafeInteger(slot) && slot >= 0 && slot <= lastSubframe() ? slot : 0;
     if (frameSequenceActive()) syncTransport();
@@ -22163,7 +22234,7 @@
     }
     // During Hub seeks move the two markers without rebuilding the full field
     // on every intermediate frame. A pause or arrival paints the exact result.
-    const preparingHubScene = (resumeHubScene || (hubPlayer && sliderSeek)) && seekTarget !== null;
+    const preparingHubScene = (resumeHubScene || (hubSnapshot && pendingSharedView) || (hubPlayer && sliderSeek)) && seekTarget !== null;
     const waitingForStep = pending && (playing || finishStepBeforePainting || manualAdjacentBase !== null);
     // Paint once on mobile so the controls are usable before frame 500.
     // Never request intermediate frames from linked layers.
@@ -22180,6 +22251,10 @@
     if (shouldPaint) {
       dirty = false;
       paint();
+      if (hubPlayer && !layerWaiting) {
+        displayedHubFrame=frame;
+        displayedHubLap=cycle?.lap ?? 0;
+      }
       // Only the live transport commits sound. Repaints, seeks and private exports are silent.
       if (cellSound?.enabled && playing && !pending && seekTarget === null && !fieldWave?.values)
         cellSound.sample(field,frame,now,soundDemo && delay===1000/16 ? delay : 0);
@@ -27551,6 +27626,22 @@
     const rail=byId("romb-zen").closest(".romb-view-buttons");
     rail.classList.add("romb-zoom-rail");
     rail.append(byId("romb-zoom-readout"));
+    if (hubOptics && !hubScene && !hubFour) {
+      const lensButton=document.createElement("button");
+      lensButton.id="romb-lens";
+      lensButton.type="button";
+      lensButton.className="romb-view-mode";
+      lensButton.title="Лупа · тяните ромб, колесо меняет увеличение, малый ромб показывает пиксели под курсором";
+      lensButton.setAttribute("aria-label","Лупа");
+      lensButton.setAttribute("aria-pressed","false");
+      lensButton.append(byId("romb-zen").querySelector("svg").cloneNode(true),"Лупа");
+      rail.append(lensButton);
+      lensButton.addEventListener("click",()=>{
+        const show=lensButton.getAttribute("aria-pressed")!=="true";
+        lensButton.setAttribute("aria-pressed",String(show));
+        hubOptics.show(show);
+      });
+    }
     byId("romb-zoom-out").after(exactZoomButton);
     syncReducedZoomButton();
     const shortcuts = byId("romb-bit-mark-shortcuts");
@@ -28240,11 +28331,18 @@
     const fieldBackgroundButton = byId("romb-hub-field-background");
     const fieldBackgroundKey = "zerk_hub_rhomb_field_background";
     try { setHubFieldBackground(localStorage.getItem(fieldBackgroundKey) !== "off"); } catch { setHubFieldBackground(true); }
+    if (hubSnapshot && sharedScene?.hubView) {
+      const saved=sharedScene.hubView;
+      setHubFieldBackground(saved.background!==false);
+      screenGuide?.restore(saved.guide);
+      hubOptics?.restore(saved.lens);
+    }
     fieldBackgroundButton.addEventListener("click", () => {
       const enabled = fieldBackgroundButton.getAttribute("aria-pressed") !== "true";
       setHubFieldBackground(enabled);
       try { localStorage.setItem(fieldBackgroundKey, enabled ? "on" : "off"); } catch { /* Optional preferences. */ }
     });
+    let initialLayers=true;
     window.addEventListener("message", event => {
       if (event.source !== window.parent || event.origin !== hubMessageOrigin) return;
       if (event.data?.type === "zerk-hub-dismiss-vertex-outline") {
@@ -28335,7 +28433,8 @@
       if (event.data.layers) hubLayers = event.data.layers;
       if (event.data.order) hubLayerOrder = event.data.order;
       trianglePairGeometry = trianglePair.geometry(trianglePair.normalize(event.data.pair), event.data.length);
-      if (!pairWasActive && hubLayers.triangle.enabled && !view.gifCrop.enabled) fit(1);
+      if (!pairWasActive && hubLayers.triangle.enabled && !view.gifCrop.enabled && !(initialLayers && hubSnapshot)) fit(1);
+      initialLayers=false;
       hubLayerBlend = ["transparent","xor","xnor","and","or"].includes(event.data.blend) ? event.data.blend : "transparent";
       if (!hubLayers.triangle.enabled) { rhombTriangleBitmap?.close(); rhombTriangleBitmap = null; }
       hubTriangles = event.data.triangles === true;
@@ -29116,6 +29215,25 @@
   mountTogglePointerState();
   updateSpeed();
   reset(referenceFrame ? undefined : sharedScene);
+  if (hubPlayer) {
+    window.captureHubSnapshot=()=>{
+      if (displayedHubFrame===null || fieldResize || pendingSharedView || libraryRestoring || layerWaiting)
+        throw Error("Дождитесь отображения кадра");
+      const scene=capturePathScene();
+      if (!scene.animatrix) {
+        scene.frame=displayedHubFrame;
+        scene.lap=displayedHubLap;
+      }
+      if (fitWindow) scene.fitWindow=true;
+      scene.hubView={
+        grid:hubPhasePreset,aspect:(pinnedHubLayout || hubFit?.layout)?.aspect,
+        panX:hubPhasePan.x,panY:hubPhasePan.y,
+        background:!fieldBoard.classList.contains("romb-field-without-background"),
+        guide:screenGuide?.capture(),lens:hubOptics?.capture()
+      };
+      return scene;
+    };
+  }
   if (soundDemo) cellSound?.prepare();
   if (draftTwo && mainTab && !scenePlayer) {
     fieldStack=window.RhombFieldStack.mount({

@@ -1292,17 +1292,14 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
 }
 /* The transport measures the two wings from the central Play button.
    Cover just that footprint. The frame guide above it stays on the field. */
-html.romb-draft-two:not(.romb-hub-scene,.romb-hub-four) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor::before {
+:is(html.romb-draft-two:not(.romb-hub-scene,.romb-hub-four),html.romb-hub-scene) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor::before {
   content:""; position:absolute; z-index:-1; pointer-events:none;
   inset:0 var(--panel-right,0px) 0 var(--panel-left,0px);
   background:#000;
 }
-html.romb-hub-scene #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor::before {
-  content:none;
-}
 /* The two outside edges meet the tips of Reset and Speed. Clip only the
    backing, leaving the frame guide and the full speed track accessible. */
-html.romb-draft-two:not(.romb-hub-scene,.romb-hub-four) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+:is(html.romb-draft-two:not(.romb-hub-scene,.romb-hub-four),html.romb-hub-scene) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
   --speed-half:calc(var(--edge-base,63px) / 2);
   &[data-panel-ends] { background:transparent; }
   &[data-panel-ends]::before {
@@ -1749,16 +1746,13 @@ html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
   }
   & #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
     --frame-number-bg:transparent;
-    & #romb-frame-control::after, & #romb-brand-actual-frame::before, & #romb-speed-value::before { content:none; }
+    & #romb-frame-control::after, & #romb-brand-actual-frame::before { content:none; }
     & :is(.romb-brand-frame-value,#romb-speed-value) > span {
       color:#fff; background:transparent; text-shadow:0 0 2px #000,0 0 1px #000;
     }
     & #romb-brand-frame-marker {
       opacity:1;
       background:repeating-linear-gradient(to top,#fff 0 5px,transparent 5px 8px) center bottom / 2px 100% no-repeat;
-    }
-    & #romb-speed-value::after {
-      background:linear-gradient(#fff,#fff) center top / 2px var(--romb-play-size) no-repeat;
     }
   }
 }
@@ -1768,7 +1762,7 @@ html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
 html.romb-hub-scene #rhomb-pendulum:not(:has(#romb-board.romb-field-without-background)) .romb-hub-player.hub-cutouts #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
   & .romb-frame-speed .value-control { clip-path:none; }
   & #romb-brand-target-frame > span { position:relative; inset:auto; }
-  & :is(.romb-brand-frame-value,#romb-speed-value) > span {
+  & .romb-brand-frame-value > span {
     color:transparent; text-shadow:none;
     &::after {
       content:""; position:absolute; left:0; right:0; top:calc(50% - 8px); height:16px;
@@ -1782,10 +1776,6 @@ html.romb-hub-scene #rhomb-pendulum:not(:has(#romb-board.romb-field-without-back
       linear-gradient(to bottom,#000 calc(50% - var(--frame-gap)),
         transparent calc(50% - var(--frame-gap)) calc(50% + var(--frame-gap)),#000 calc(50% + var(--frame-gap)));
     mask-composite:intersect;
-  }
-  & #romb-speed-value::after {
-    background:none; backdrop-filter:invert(1);
-    mask:linear-gradient(#000,#000) center top / 2px var(--romb-play-size) no-repeat;
   }
 }
 
@@ -1826,7 +1816,7 @@ html.romb-hub-scene #rhomb-pendulum:not(:has(#romb-board.romb-field-without-back
 }
 /* Keep the field crosshair over the transparent step and playback zones. */
 html.hub-lens-active #rhomb-pendulum :is(#romb-field,#romb-field-stage,#romb-field-actions .romb-field-action,
-    #romb-field-actions .romb-field-action *,#hub-bit-lens) {
+    #romb-field-actions .romb-field-action *,.romb-free-phase-surface,.romb-phase-image canvas,.romb-assembly-field canvas,#hub-bit-lens) {
   cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='19' height='19' viewBox='0 0 19 19'%3E%3Cpath d='M.5 9.5h18M9.5 .5v18' stroke='%23071826' stroke-width='2.5'/%3E%3Cpath d='M.5 9.5h18M9.5 .5v18' stroke='%23d6faff'/%3E%3C/svg%3E") 9 9,crosshair !important;
 }
 html.hub-lens-active #rhomb-pendulum #hub-bit-lens:active { cursor:grabbing !important; }
@@ -1837,5 +1827,16 @@ html.hub-lens-active #rhomb-pendulum #hub-bit-lens:active { cursor:grabbing !imp
 }
 html.romb-hub-scene #rhomb-pendulum .romb-hub-player #romb-hub-brand-anchor {
   & :is(#romb-brand-frame-marker,#romb-brand-target-frame) { translate:none; }
-  & #romb-speed-value::after { max-height:var(--hub-speed-room); }
 }
+#rhomb-pendulum #hub-lens-detail {
+  position:fixed; z-index:67; translate:-50% -50%; pointer-events:none;
+  width:105px; height:105px; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  image-rendering:pixelated;
+}
+
+html.romb-draft-two #rhomb-pendulum #romb-view-group .romb-zoom-rail > #romb-lens {
+  position:absolute; right:calc(100% + 2px); top:0; margin:0;
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+}
+#rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-lens { display:none; }
+#rhomb-pendulum #hub-lens-detail[hidden] { display:none; }

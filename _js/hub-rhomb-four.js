@@ -23,6 +23,7 @@
   const targetOrigin = messageOrigin === 'null' ? '*' : messageOrigin;
   const state = {order:['rhomb','triangle','compare'], layers:{rhomb:{enabled:true,alpha:1},triangle:{enabled:false,alpha:.55},compare:{enabled:false,alpha:.55}}, length:'2', pair:pairModel.defaults, blend:'transparent', preset:''};
   let playing = false, zen = false;
+  let openingSnapshot=null, readingSnapshot=location.hash.startsWith("#hub=");
   let cropShortcutAvailable = false;
   let bundle = null, triangleReady = false, compareQueue = Promise.resolve(), triangleSettings = null;
   try {
@@ -61,7 +62,15 @@
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','667');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','669');
+    if (!feed && openingSnapshot) {
+      const {code,grid}=openingSnapshot;
+      openingSnapshot=null;
+      url.searchParams.set('snapshot','1');
+      if (grid) url.searchParams.set('phaseGrid','1');
+      url.hash='romb='+code+'&preset='+(grid ? openingPreset : 'snapshot');
+      return url.href;
+    }
     if (!feed && params.get('arrows')==='1') url.searchParams.set('arrows','1');
     if(fractal) url.searchParams.set('preset','fractal');
     if(feed) url.searchParams.set('triangleLayer','1');
@@ -130,7 +139,7 @@
     if (Object.hasOwn(scene,'triangleSettings')) restored.triangleSettings = cloneTriangleSettings(scene.triangleSettings);
     return restored;
   }
-  function restoreScene(scene) {
+  function restoreScene(scene,persist=true) {
     // Validate the entire parent payload before changing controls or persistence.
     const restored = validateScene(scene);
     cancelBundle();
@@ -138,11 +147,11 @@
     state.blend = restored.blend; state.preset = restored.preset; fractalActive = state.preset === 'fractal';
     if (restored.triangleSettings) {
       triangleSettings = restored.triangleSettings;
-      try { localStorage.setItem('zerk_hub_triangle_scene_settings',JSON.stringify(triangleSettings)); } catch {}
+      if (persist) try { localStorage.setItem('zerk_hub_triangle_scene_settings',JSON.stringify(triangleSettings)); } catch {}
       send(triangle,{type:'zerk-hub-frame-library-triangle-settings',settings:triangleSettings});
     }
-    window.HubTrianglePlayback.restoreSettings(restored.compareSettings);
-    sync(); save();
+    if (persist || restored.layers.compare.enabled) window.HubTrianglePlayback.restoreSettings(restored.compareSettings);
+    sync(); if (persist) save();
     return captureScene();
   }
   const rowElements = new Map();
@@ -305,6 +314,7 @@
     }
   }
   function sync(){
+    if (readingSnapshot) return;
     cancelBundle();
     document.body.classList.add('hub-rhomb-active');rhomb.hidden=false;
     document.getElementById('hubFourFrame').hidden=true;
@@ -385,6 +395,16 @@
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 44 44');svg.setAttribute('aria-hidden','true');
     for(const points of ['22,1 43,22 22,43 1,22','22,5 39,22 22,39 5,22']){const p=document.createElementNS(svg.namespaceURI,'polygon');p.setAttribute('points',points);svg.append(p);}button.prepend(svg);
     button.addEventListener('click',()=>{
+      if(['save','copy'].includes(button.dataset.hubView)){
+        window.HubSnapshot.save(button.dataset.hubView,()=>{
+          const scene=rhomb.contentWindow?.captureHubSnapshot?.();
+          if (!scene) throw Error('Дождитесь загрузки поля');
+          const hub=captureScene();
+          if (!hub.layers.triangle.enabled) delete hub.triangleSettings;
+          return {hub,scene,lens:lensOpen};
+        });
+        return;
+      }
       if(button.dataset.hubView==='zen'){setZen(!zen);return;}
       if(button===lensButton){lensOpen=!lensOpen;syncLens();return;}
       const factor=button.dataset.hubView==='plus'?1.3:1/1.3;
@@ -421,6 +441,10 @@
   document.addEventListener('click', () => send(rhomb, {type:'zerk-hub-dismiss-vertex-outline'}), {capture:true});
   window.addEventListener('message',event=>{
     if(event.origin!==messageOrigin)return;
+    if(event.source===rhomb.contentWindow && event.data?.type==='zerk-hub-snapshot-error'){
+      window.HubSnapshot.notify('Не удалось восстановить кадр из ссылки');
+      return;
+    }
     if(event.source===triangle.contentWindow&&event.data?.type==='zerk-hub-frame-library-triangle-settings') {
       try { triangleSettings=cloneTriangleSettings(event.data.settings); } catch { /* Ignore an invalid feed snapshot. */ }
       return;
@@ -488,5 +512,20 @@
   });
   document.addEventListener('hubLayerViewChanged',()=>{syncAlignedFields();invalidate();});
   window.addEventListener('resize',invalidate);
-  sync();
+  window.addEventListener('hashchange',event=>{
+    if ([event.oldURL,event.newURL].some(url=>new URL(url).hash.startsWith('#hub='))) location.reload();
+  });
+  if (readingSnapshot) {
+    window.HubSnapshot.read(location.hash).then(snapshot=>{
+      openingSnapshot=snapshot;
+      lensOpen=snapshot.lens;
+      readingSnapshot=false;
+      restoreScene(snapshot.hub,false);
+    }).catch(()=>{
+      openingSnapshot=null;
+      readingSnapshot=lensOpen=false;
+      window.HubSnapshot.notify('Ссылка на кадр повреждена или не поддерживается этим браузером');
+      sync();
+    });
+  } else sync();
 })();

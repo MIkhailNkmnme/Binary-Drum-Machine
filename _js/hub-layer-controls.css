@@ -89,3 +89,15 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
 #hubSceneButtons:has(#hubLayerBlend:not([hidden])) ~ #hubLayersPanel{top:92px}
 
 #hubLayerBlend:not([open]) .hubLayerBlendOptions{display:none}
+
+#hubSnapshotStatus {
+  position:fixed; z-index:78; right:64px; top:50%; translate:0 -50%;
+  box-sizing:border-box; width:max-content; max-width:calc(100vw - 76px);
+  padding:9px 14px; color:#d4efff; background:#101a24f5; border:1px solid #78c7db;
+  font:13px/1.4 system-ui,sans-serif; overflow-wrap:anywhere;
+}
+#hubSnapshotStatus input { box-sizing:border-box; width:100%; margin-top:6px; color:inherit; background:#081723; }
+@media(max-height:360px) {
+  #hubSceneViewButtons { display:grid; grid-template-columns:repeat(2,44px); }
+  #hubSnapshotStatus { right:106px; max-width:calc(100vw - 118px); }
+}

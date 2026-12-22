@@ -709,18 +709,14 @@ window.RhombTransport = (() => {
         const tip = hubPlayer ? playBounds.playTop : playBounds.bottom - playBounds.labelHeight / 2;
         const top = hubPlayer ? (fieldBottom == null ? tip : Math.min(tip,Math.max(0,fieldBottom)+1-playBounds.originY))
           : fieldBottom > 0 && edge < tip ? edge : tip - playBounds.labelHeight;
-        if (hubPlayer) {
-          const room=fieldBottom==null ? 0 : Math.max(0,playBounds.speedBottom-fieldBottom-1);
-          brandAnchor.style.setProperty("--hub-speed-room",room+"px");
-        }
         marker.style.top = top + "px";
         marker.style.height = tip - top + "px";
         const length = tip - top;
         const centered = hubPlayer ? length >= Math.max(18,playBounds.labelHeight/2)
           : fieldBottom > 0 && edge < tip && length >= Math.max(16,playBounds.labelHeight/2);
         if (hubPlayer && !centered) {
-          // With no space above Play, keep the number inside the transport.
-          targetFrame.style.setProperty("--frame-center-y", -playBounds.height/2+"px");
+          // Keep the digits in the upper strip, clear of the domain below.
+          targetFrame.style.setProperty("--frame-center-y", (tip - playBounds.bottom + playBounds.height/4)+"px");
         } else if (centered) targetFrame.style.setProperty("--frame-center-y", (top + tip) / 2 - playBounds.bottom + "px");
         else targetFrame.style.removeProperty("--frame-center-y");
         guideRoom = centered && length >= Math.max(48, playBounds.labelHeight * 2);
@@ -840,7 +836,7 @@ window.RhombTransport = (() => {
           brandAnchor.style.setProperty("--panel-guide", (guideY-anchor.top-brandAnchor.clientTop)+"px");
           brandAnchor.style.setProperty("--panel-left", (left.width ? Math.min(0,left.left-anchor.left) : 0)+"px");
           brandAnchor.style.setProperty("--panel-right", (right.width ? Math.min(0,anchor.right-right.right) : 0)+"px");
-          if (serpBrand && !hubPlayer) {
+          if (serpBrand) {
             // Measure the track here, never on pointermove. On phones both
             // wings use display:contents, so use the controls themselves.
             const reset=byId("romb-reset").getBoundingClientRect();
@@ -855,7 +851,6 @@ window.RhombTransport = (() => {
           if (serpBrand) brandAnchor.style.setProperty("--strip-height", button.height / 2 + "px");
         }
         playBounds = {playTop:button.top-anchor.top-brandAnchor.clientTop,
-          speedBottom:hubPlayer ? byId("romb-speed-value").getBoundingClientRect().bottom : 0,
           originY:anchor.top+brandAnchor.clientTop,
           originX:anchor.left+brandAnchor.clientLeft, viewportWidth:document.documentElement.clientWidth,
           trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
@@ -872,7 +867,7 @@ window.RhombTransport = (() => {
       };
       const brandResize = new ResizeObserver(positionBrandScrubber);
       for (const element of [brandName, brandDomain, brandAnchor, play]) brandResize.observe(element);
-      if (serpBrand && !hubPlayer) brandResize.observe(speed.parentElement);
+      if (serpBrand) brandResize.observe(speed.parentElement);
       if (handset && draftTwo) for (const wing of [brandLeft, brandRight]) brandResize.observe(wing);
       window.addEventListener("resize", positionBrandScrubber);
       document.addEventListener("fullscreenchange", positionBrandScrubber);
