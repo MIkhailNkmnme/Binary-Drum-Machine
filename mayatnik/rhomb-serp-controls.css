@@ -453,6 +453,8 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     & :is(h2,p,textarea) { line-height:1.25; }
     & textarea::placeholder { font:inherit; letter-spacing:inherit; }
   }
+  /* A manually placed pad can share the first row with the fixed tabs. */
+  #rhomb-pendulum #romb-manual-menu[data-positioned] { z-index:64; }
   #rhomb-pendulum #romb-manual-menu {
     --gz-bg:var(--romb-button-fill);
     & #romb-manual-grip .zgh-title { transform:none; }
@@ -572,6 +574,13 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     image-rendering:pixelated;
     background:var(--serp-pixels,none) var(--serp-tip,var(--serp-down)) / var(--serp-diameter,auto) no-repeat !important;
   }
+  /* Dim the artwork without letting the field show through the black face. */
+  #rhomb-pendulum .romb-top-tab, #rhomb-pendulum #romb-top-play {
+    --tab-muted-opacity:1;
+    --tab-muted-filter:brightness(.42);
+    background-color:#000 !important;
+  }
+  #rhomb-pendulum #romb-top-play:disabled { opacity:1; filter:brightness(.4); }
   /* On touch screens the caption can extend past the small triangle.
      Paint both the rim and tiles on the artwork, not on the hit target. */
   @media (pointer:coarse) {
@@ -584,13 +593,13 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
         clip-path:polygon(0 0,100% 0,50% 100%);
         background:linear-gradient(45deg,var(--rim-stop)) left / 50% 100% no-repeat,
           linear-gradient(315deg,var(--rim-stop)) right / 50% 100% no-repeat,
-          var(--serp-pixels,none) var(--serp-down) / var(--serp-diameter,auto) no-repeat;
+          var(--serp-pixels,none) var(--serp-down) / var(--serp-diameter,auto) no-repeat #000;
       }
       &:is([data-tab-edge="left"],[data-tab-edge="right"])::after {
         clip-path:polygon(0 0,100% 50%,0 100%);
         background:linear-gradient(225deg,var(--rim-stop)) top / 100% 50% no-repeat,
           linear-gradient(315deg,var(--rim-stop)) bottom / 100% 50% no-repeat,
-          var(--serp-pixels,none) var(--serp-right) / var(--serp-diameter,auto) no-repeat;
+          var(--serp-pixels,none) var(--serp-right) / var(--serp-diameter,auto) no-repeat #000;
       }
     }
   }

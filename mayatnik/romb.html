@@ -113,7 +113,7 @@
   <script defer src="rhomb-four-triangles.js?v=891"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=913"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=914"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2330,7 +2330,7 @@
     #rhomb-pendulum:has(.romb-top-tab:is([aria-pressed="true"],[aria-expanded="true"],[data-feedback],:active),
       .romb-search-tab[open] > .romb-top-tab)
       .romb-top-tab:not([aria-pressed="true"],[aria-expanded="true"],[data-feedback],:active,:hover,:focus-visible,
-        .romb-search-tab[open] > .romb-top-tab) {opacity:.42}
+        .romb-search-tab[open] > .romb-top-tab) {opacity:var(--tab-muted-opacity,.42);filter:var(--tab-muted-filter,none)}
     #rhomb-pendulum #romb-stack-toggle.romb-top-tab {--tab-edge:#dfdc87; --tab-fill:rgb(145 134 52 / 27%)}
     #rhomb-pendulum:has(#romb-builder.romb-top-tab) #romb-builder-tools:not(.rb-menu) {
       top:calc(env(safe-area-inset-top,0px) + 36px);
@@ -3900,7 +3900,7 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=912">
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=914">
   <script defer src="../_js/serp-button-text.js?v=912"></script>
 </head>
 <body>
