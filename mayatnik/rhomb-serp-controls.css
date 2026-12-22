@@ -140,6 +140,13 @@
     line-height:15px !important;
     pointer-events:none;
   }
+  html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)
+    :is([data-serp-face$="narrow"],[data-serp-face$="both"]) {
+    &:not([data-serp-short]), &[data-serp-short]::after {
+      font-size:var(--serp-narrow-size,16px) !important;
+      text-rendering:geometricPrecision;
+    }
+  }
   [data-serp-face="classic"] { --serp-face:"Zerk Serp 807"; }
   [data-serp-face="classic-mini"] { --serp-face:"Zerk Serp Mini 807"; }
   [data-serp-face="normal"] { --serp-face:"Zerk Serp"; }
@@ -764,11 +771,21 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     & :is(button,summary).gz-hx:focus-visible { background:white; }
     & input[type=number] { user-select:text; text-align:center; }
   }
+  #rhomb-pendulum { --parity-width:calc(2 * var(--menu-width) + 5px); }
+  /* Leave the canvas its own measured viewport beside the two columns. */
+  @media (min-width:520px) {
+    #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)) #romb-board:has(> #romb-parity-strip:not([hidden],[data-overview])) {
+      --parity-space:calc(var(--parity-width) + env(safe-area-inset-left,0px));
+      margin-left:var(--parity-space);
+      width:calc(100% - var(--parity-space));
+    }
+  }
   #rhomb-pendulum #romb-parity-strip {
     position:fixed; z-index:66; top:calc(var(--tab-row-top,env(safe-area-inset-top,0px)) + 36px);
     bottom:var(--romb-bottom-space,42px); left:env(safe-area-inset-left,0px);
-    width:min(100%,calc(2 * var(--menu-width) + 5px)); pointer-events:auto; user-select:none;
+    width:min(100%,var(--parity-width)); pointer-events:auto; user-select:none;
     color-scheme:dark; text-align:center; touch-action:pan-y;
+    & header { column-gap:1px; }
     & .parity-rows { touch-action:pan-y; }
     & header button.gz-hx {
       display:flex; align-items:center; justify-content:center; position:relative; isolation:isolate;

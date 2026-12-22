@@ -1790,7 +1790,7 @@
         stripButton.innerHTML='<span aria-hidden="true">Л</span>';
         stripButton.dataset.rombHoverTitle='Лента';
         stripButton.dataset.userLabel='';
-        stripButton.setAttribute('aria-label','Лента разрядов слева на поле');
+        stripButton.setAttribute('aria-label','Лента разрядов слева от поля');
         stripButton.setAttribute('aria-controls','romb-parity-strip');
         stripButton.setAttribute('aria-pressed','false');
         window.addEventListener('storage',e=>{if (e.key===presetKey) renderPresets();});

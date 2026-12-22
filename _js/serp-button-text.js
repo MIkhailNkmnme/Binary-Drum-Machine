@@ -92,7 +92,7 @@
   };
   const isNarrow = face => /(?:narrow|both)$/.test(face);
   const faceName = (size, mode) => mode === "full" ? size : size === "normal" ? mode : size + "-" + mode;
-  let groupFace = "auto";
+  let groupFace = document.documentElement.dataset.rombFace || "auto";
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx || !document.fonts || !window.ResizeObserver) return;
 
@@ -116,6 +116,22 @@
       pending.add(control);
       if (!frame) frame = requestAnimationFrame(update);
     }
+
+    // A narrow 5-column letter advances by six dots, including one blank
+    // column. At fractional zoom a 5.8px advance loses that column periodically.
+    // Snap the pitch in device pixels and measure with the same CSS size.
+    let narrowSize;
+    function alignNarrowText() {
+      const ratio = window.devicePixelRatio || 1;
+      const pitch = Math.max(6, Math.round(6 * ratio));
+      narrowSize = 16 * pitch / (6 * ratio);
+      document.documentElement.style.setProperty("--serp-narrow-size", narrowSize + "px");
+      matchMedia("(resolution: " + ratio + "dppx)").addEventListener("change", () => {
+        alignNarrowText();
+        for (const control of document.querySelectorAll(controls)) schedule(control);
+      }, {once:true});
+    }
+    alignNarrowText();
 
     const picker = document.getElementById("romb-serp-font");
     const key = "romb-draft-two-serp-face-894";
@@ -181,10 +197,10 @@
     // Measure against the container, never against a caption that shrinks
     // to its own text. Switching faces must not change the size decision.
     function measure(control, changes) {
-      if (!control.isConnected || !control.clientWidth) return;
+      if (control.ownerDocument !== document || !control.isConnected || !control.clientWidth) return;
       const readout = control.matches("#romb-level-groups .level-parity output");
       const inGroup = !control.closest(".romb-top-tab") && control.closest(
-        ".romb-control-group,#romb-builder-tools,#romb-zen,#romb-parity-launcher,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,.romb-links");
+        ".romb-control-group,#romb-builder-tools,#romb-zen,#romb-parity-launcher,#romb-parity-strip header,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,.romb-links");
       // Numeric inputs have no text nodes. Give the table one inherited
       // face, without measuring every row whenever a colour changes.
       if (control.matches("#romb-level-groups :is(input[type=number],.level-rows)")) {
@@ -235,10 +251,14 @@
         // The original two proportional masters share a 16px line box.
         // Measure the real caption after subtracting icons and side controls.
         const fits = ctx.measureText(label).width <= space && control.clientHeight >= 16;
-        const face = fixed || (inGroup ?
+        let face = fixed || (inGroup ?
           (groupFace === "auto" ? (fits ? "classic" : "classic-mini") : groupFace) :
           readout ? "micro" : control.offsetHeight === 15 ? "fold" : fits ? "normal" : "mini");
-        ctx.font = faces[face];
+        ctx.font = isNarrow(face) ? faces[face].replace("16px", narrowSize + "px") : faces[face];
+        if (control.matches("#romb-parity-strip header [data-window]") && ctx.measureText(label).width > space - 12) {
+          face = "both";
+          ctx.font = faces.both.replace("16px", narrowSize + "px");
+        }
         const canShorten = inGroup && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&
           !part.matches("output,[style*='--swatches']");
         let short = canShorten ? fitLabel(label, space) : "";
@@ -281,7 +301,7 @@
         if (control) schedule(control);
         for (const node of record.addedNodes) if (node.nodeType === Node.ELEMENT_NODE) discover(node);
         for (const node of record.removedNodes) {
-          if (node.nodeType !== Node.ELEMENT_NODE || node.isConnected) continue;
+          if (node.nodeType !== Node.ELEMENT_NODE || (node.isConnected && node.ownerDocument === document)) continue;
           sizes.unobserve(node);
           for (const child of node.querySelectorAll(controls)) sizes.unobserve(child);
         }

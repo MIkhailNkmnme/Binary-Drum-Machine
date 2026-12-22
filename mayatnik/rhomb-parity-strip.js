@@ -9,6 +9,7 @@
     root.tabIndex=-1;
     root.innerHTML=`
       <header><button type="button" class="gz-hx" data-overview aria-pressed="false" title="Вместить все разряды на поле">Все ромбы</button>
+        <button type="button" class="gz-hx" data-window title="Перенести ленту в отдельное окно">В отдельное окно</button>
         <button type="button" class="gz-hx" data-return hidden>К полю</button>
         <span class="parity-play" hidden>
           <button type="button" class="gz-hx" data-target="romb-step-back" aria-label="Шаг назад">◀</button>
@@ -136,7 +137,10 @@
     window.MayatnikRhombGroups.mount(groups,'romb-parity-groups');
     root.hidden=true;
     board.append(root);
-    const observer=new IntersectionObserver(visibleCards,{root:rows,rootMargin:'100px 0px'});
+    let popup=null, observer, resize;
+    const move=root.querySelector('[data-window]');
+    const blocked=el('span',{role:'status',hidden:true,textContent:'Разрешите всплывающие окна для этого сайта.'});
+    move.after(blocked);
     const isOpen=()=>!root.hidden;
     const overview=root.querySelector('[data-overview]'), back=root.querySelector('[data-return]');
     const transport=root.querySelector('.parity-play');
@@ -181,13 +185,90 @@
       body.style.setProperty('--columns',columns);
       body.style.setProperty('--lines',Math.ceil(cards.length/columns));
     }
-    new ResizeObserver(arrange).observe(rows);
+    function observeRows(view) {
+      observer=new view.IntersectionObserver(visibleCards,{root:rows,rootMargin:'100px 0px'});
+      resize=new view.ResizeObserver(arrange);
+      resize.observe(rows);
+      for (const card of cards) observer.observe(card.node);
+    }
+    // Move the live controls and canvases together. Only viewport observers
+    // and the animation clock belong to the window currently hosting them.
+    function transfer(child) {
+      const scroll=rows.scrollTop, controlsScroll=settings.scrollTop;
+      observer.disconnect();
+      resize.disconnect();
+      nearby.clear();
+      if (raf) (popup || window).cancelAnimationFrame(raf);
+      raf=0;
+      popup=child;
+      if (!child && expanded) setOverview(false);
+      (child ? child.document.body : board).append(root);
+      move.removeAttribute('data-serp-short');
+      move.textContent=child ? 'Вернуть слева' : 'В отдельное окно';
+      move.title=child ? 'Вернуть ленту слева от основного поля' : 'Перенести ленту в отдельное окно';
+      blocked.hidden=true;
+      observeRows(child || window);
+      rows.scrollTop=scroll;
+      settings.scrollTop=controlsScroll;
+      if (!root.hidden) root.focus({preventScroll:true});
+    }
+    function dock() {
+      const child=popup;
+      if (!child) return;
+      transfer(null);
+      if (!child.closed) child.close();
+    }
+    move.onclick=()=>{
+      if (popup) return dock();
+      const width=Math.min(screen.availWidth,Math.max(320,root.offsetWidth));
+      const height=Math.min(screen.availHeight,Math.max(360,root.offsetHeight));
+      const child=window.open('','_blank','popup,resizable=yes,width='+width+',height='+height);
+      if (!child) { blocked.hidden=false; return; }
+      const doc=child.document;
+      doc.title='Лента разрядов · Ромб-2';
+      doc.documentElement.lang='ru';
+      doc.documentElement.className='romb-draft-two';
+      doc.body.id='rhomb-pendulum';
+      for (const key of ['rombButtonHeight','rombFace']) {
+        const value=document.documentElement.dataset[key];
+        if (value) doc.documentElement.dataset[key]=value;
+      }
+      const sheets=Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+        .filter(sheet=>/\/(grozd|group-header|rhomb-serp-controls)\.css$/.test(new URL(sheet.href).pathname));
+      const ready=Promise.all(sheets.map(sheet=>new Promise(done=>{
+        const link=doc.createElement('link');
+        link.rel='stylesheet';
+        link.href=sheet.href;
+        link.onload=link.onerror=done;
+        doc.head.append(link);
+      })));
+      doc.head.append(el('style',{textContent:css.textContent+`
+        @font-face{font-family:"Zerk Teletype";src:url("../_fonts/ZerkTeletype.ttf") format("truetype")}
+        html,body{margin:0;height:100%;overflow:hidden;background:#0b1721;color-scheme:dark}
+        html body#rhomb-pendulum #romb-parity-strip{inset:0;width:100%;height:100%}
+      `}));
+      const savedScroll=rows.scrollTop, savedSettings=settings.scrollTop;
+      transfer(child);
+      ready.then(()=>{
+        if (popup!==child || child.closed) return;
+        rows.scrollTop=savedScroll;
+        settings.scrollTop=savedSettings;
+        const formatter=document.querySelector('script[src*="/serp-button-text.js"]');
+        if (!formatter) return;
+        const script=doc.createElement('script');
+        script.src=formatter.src;
+        doc.head.append(script);
+      });
+      child.addEventListener('pagehide',()=>{if (popup===child) transfer(null);},{once:true});
+    };
     function close(){
       if (!isOpen()) return;
       if (expanded) setOverview(false);
       clear();
       for (const picker of settings.querySelectorAll('details[open]')) picker.open=false;
       root.hidden=true;
+      blocked.hidden=true;
+      dock();
       onOpenChange(false);
     }
     function open(){
@@ -215,7 +296,7 @@
     }
     function choose(part){
       select(part);
-      if (expanded || innerWidth<2*root.offsetWidth) close();
+      if (!popup && (expanded || innerWidth<2*root.offsetWidth)) close();
       showField();
     }
     all.onclick=()=>choose(null);
@@ -243,7 +324,9 @@
     let bounds=[];
     let snapshot=null, generation=0, raf=0;
     const cards=[], nearby=new Set();
-    function visibleCards(entries){
+    observeRows(window);
+    function visibleCards(entries,source){
+      if (source!==observer) return;
       for (const entry of entries) {
         const card=entry.target.card;
         if (!card || cards[card.depth-1]!==card) continue;
@@ -258,7 +341,7 @@
     }
     function schedule(){
       if (raf || !nearby.size || !snapshot || !isOpen()) return;
-      raf=requestAnimationFrame(()=>{
+      raf=(popup || window).requestAnimationFrame(()=>{
         raf=0;
         for (const card of nearby) if (card.generation!==generation) {
           draw(card);
@@ -335,7 +418,7 @@
     function clear(){
       observer?.disconnect();
       nearby.clear();
-      if (raf) cancelAnimationFrame(raf);
+      if (raf) (popup || window).cancelAnimationFrame(raf);
       raf=0;
       body.replaceChildren();
       cards.length=0;
