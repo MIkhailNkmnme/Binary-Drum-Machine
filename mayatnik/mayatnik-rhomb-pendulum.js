@@ -6527,7 +6527,25 @@
       !field.phaseRaster && !manualFilm?.active && !hasSeedRow() && !options.salutSeed;
   }
 
+  // At frame zero the allocated track can be hundreds of times larger than
+  // the seed. Use one set of cell boundaries for fit, scrolling and the player.
+  function seedFrameBounds() {
+    if (!frameStrip || frame!==0 || !field || !hasSeedRow() || privateRunDepth ||
+        options.sideMode!=="off" || fieldWave?.values || field.phaseRaster || selectedAssembly ||
+        view.gifCrop.enabled || manualFilm?.active || builder?.active || steering ||
+        frameSequenceActive() || rhombCopiesActive() || paintScene.packed?.source===field ||
+        options.joinLeft || options.joinRight || fieldSelection()) return null;
+    const radius=(options.seedTop ? seedRowLimit(true) : options.seedRow.length)-1;
+    const center=horizontalCenter()-fieldColumns().origin;
+    const origin=fieldRowOrigin();
+    if (endPaintedRow<=firstPaintedRow) return null;
+    const box=projectBox(center-radius,center+radius+1,endPaintedRow-origin,options.square,firstPaintedRow-origin);
+    return {...box,initialSeed:true};
+  }
+
   function motionFieldBounds() {
+    const seed=seedFrameBounds();
+    if (seed) return seed;
     if (constructionActive() && !options.square && !view.gifCrop.enabled && !fieldWave?.values &&
         !paintScene.packed && !frameSequenceActive() && !rhombCopiesActive() && !manualFilm?.active)
       return fourTips.trackBounds(depth,options,field);
@@ -6545,6 +6563,8 @@
   }
 
   function originalBounds() {
+    const seed=seedFrameBounds();
+    if (seed) return seed;
     const packed = packedFieldRows();
     if (packed) return packed.bounds;
     if (frameSequenceActive() && field) {
@@ -7124,6 +7144,13 @@
     const across = Math.round((turn ? fieldStage.getBoundingClientRect().width : rect.width) * dpr) /
       (turn && fieldTurn.odd ? bounds.bottom - bounds.top : bounds.right - bounds.left);
     const page = camera === view && pageField();
+    if (camera===view && bounds.initialSeed) {
+      const width=turn && fieldTurn.odd ? bounds.bottom-bounds.top : bounds.right-bounds.left;
+      const height=turn && fieldTurn.odd ? bounds.right-bounds.left : bounds.bottom-bounds.top;
+      const available=Math.min(Math.max(1,screen.width-24)*dpr/width,
+        Math.max(1,(page ? innerHeight : screen.height)-100)*dpr/height);
+      return limitPixelScale(available>=1 ? Math.floor(available) : 1/Math.ceil(1/available),view);
+    }
     if (fitWindow && camera === view && camera.scale === null && zoomMode === "plain" && !camera.gifCrop.enabled) {
       // A scrolling page normally fits width only. Use viewport height here,
       // independent of the canvas height left by the previous scene.
@@ -13388,7 +13415,8 @@
         const dock = play.getBoundingClientRect();
         if (dock.width) {
           const source = waveLayout?.items.length && waveSourcePlacement(waveLayout.items[0]);
-          const origin = source ? source.left + source.width / 2 : axes?.x;
+          const origin = bounds.initialSeed ? (bounds.left+bounds.right)/2 :
+            source ? source.left + source.width / 2 : axes?.x;
           if (origin != null) view.x = origin + (rect.left + rect.width / 2 - dock.left - dock.width / 2) * w / rect.width / scale;
         }
       }
@@ -26514,24 +26542,7 @@
       byId("romb-seed-show").disabled=byId("romb-seed-play").disabled=!valid;
       byId("romb-seed-xor").setAttribute("aria-pressed",String(!xnor));
       byId("romb-seed-xnor").setAttribute("aria-pressed",String(xnor));
-      return valid ? {row,fromTop,axis,w,h} : null;
-    }
-    // A short row may occupy only a few cells in a large field. Zoom the real
-    // camera to those cells while editing, respecting the 1:1 lock.
-    function focusSeed({w,h}) {
-      if (options.sideMode!=="off" || selectedAssembly || view.gifCrop.enabled ||
-          frameSequenceActive() || rhombCopiesActive() || packedFieldRows()) return;
-      const left=horizontalCenter()-fieldColumns().origin-(w-1)/2;
-      const top=firstPaintedRow-fieldRowOrigin();
-      const box=projectBox(left,left+w,top+h,options.square,top);
-      const rect=fieldFitRect();
-      const scale=Math.floor((devicePixelRatio||1)*Math.min(
-        (rect.width-24)/(box.right-box.left),(rect.height-100)/(box.bottom-box.top)));
-      if (scale<=1 || scale<=selectedFieldScale(projectedBounds(),rect)) return;
-      view.scale=limitPixelScale(scale,view);
-      view.x=(box.left+box.right)/2;
-      view.y=(box.top+box.bottom)/2;
-      updateViewBounds();
+      return valid ? {row,axis} : null;
     }
     function applySeed(play=false,ordinary=false) {
       cancelAnimationFrame(pendingSeed);
@@ -26545,7 +26556,6 @@
       options.seedXnor=xnor;
       options.salutSeed=false;
       reset();
-      if (data && !play) focusSeed(data);
       save();
       saveReloadScene();
       if (play) beginPlayback(1);
