@@ -127,12 +127,14 @@ window.HubOptics = function (options) {
   }
   function position(x, y) {
     cx = clamp(x, 0, innerWidth);
+    cy = clamp(y, 0, innerHeight);
+    // Only the centre is constrained. The label switches sides independently.
     const half=sizeOfLens()/(2*density());
-    cy = clamp(y, 0, innerHeight-half-22);
+    const height=readout.offsetHeight, below=cy+half+3, above=cy-half-3-height;
     lens.style.left = cx + "px";
     lens.style.top = cy + "px";
     readout.style.left = clamp(cx,17,innerWidth-17)+"px";
-    readout.style.top = cy+half+3+"px";
+    readout.style.top = (below+height<=innerHeight ? below : Math.max(0,above))+"px";
     render();
   }
   function magnify(step, cycle=false) {
