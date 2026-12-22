@@ -488,3 +488,11 @@ nav .gz-hx{font-size:12px;padding:0 5px}
 #seqSteps button{padding:0 5px;height:32px;font:13px monospace;flex:none}
 #seqSteps button[aria-pressed=true]{background:var(--gold);color:#08141b}
 #seqStatus{font-size:13px;color:var(--muted);margin:3px 0}
+
+#volumeBar,#volumeTools{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#volumeBar{justify-content:center;margin:5px auto}
+#xorTree #volumeBar button{padding:0 10px}
+#volumeShape{width:auto;height:34px}
+#volumeDisk{display:block;width:100%;max-height:70dvh;max-width:70dvh;aspect-ratio:1;margin:auto;cursor:grab;touch-action:none;background:radial-gradient(ellipse at 50% 55%,#133142,#060f18 72%)}
+#volumeDisk:active{cursor:grabbing}
+@media(max-width:600px){#xorTree #volumeBar button{min-width:30px;padding:0 7px}#volumeBar{font-size:12px}}

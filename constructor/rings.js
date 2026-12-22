@@ -125,6 +125,19 @@ const PyramidRings=(()=>{
   $('seqShow').onclick=()=>sequence($('seqText').value.split(/[\s,;?]+/).filter(Boolean));
   $('seqText').onkeydown=e=>{if (e.key==='Enter') $('seqShow').click();};
   $('seqHide').onclick=()=>{route=[];render();};
+  const volume=RingVolume.create(pick);
+  const flatHelp=$('topHelp').textContent;
+  function view(active) {
+    disk.hidden=active;
+    $('volumeDisk').hidden=$('volumeTools').hidden=!active;
+    selected($('flatView'),!active);
+    selected($('volumeView'),active);
+    $('topHelp').textContent=active?
+      'Потяните для вращения. Масштаб — двумя пальцами или колесом. Нажмите узел для выбора. Для перестановки нажмите «Обменять» и укажите второе место.':flatHelp;
+    draw();
+  }
+  $('volumeView').onclick=()=>view(true);
+  $('flatView').onclick=()=>view(false);
   function draw(target) {
     const n=rings[h][pos];
     ctx.setTransform(1,0,0,1,720,720);
@@ -137,6 +150,10 @@ const PyramidRings=(()=>{
         const active=(k===h && child===n)||(k===h+1 && parent===n);
         if (active || $('topLines').checked) edges.push({k,i,j,active});
       });
+    }
+    if (disk.hidden) {
+      volume.update({rings,h,pos,edges,route,common,colors,gold});
+      return;
     }
     // Оставляем линии в промежутке между двумя соседними кольцами.
     function connect({k,i,j,active}) {
@@ -367,6 +384,7 @@ const PyramidRings=(()=>{
       navigate(h,id>>(8-h));
       $('seqText').value=standardRows().join(', ');
       if (params.get('seq')==='1') sequence(standardRows());
+      view(params.get('view')==='3d');
     } else {armed=false;render();}
   }};
 })();
