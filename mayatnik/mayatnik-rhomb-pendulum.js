@@ -17961,8 +17961,7 @@
     }
     new MutationObserver(syncPin).observe(group,{attributes:true,attributeFilter:["data-positioned"]});
     syncPin();
-    // The manual pad floats outside the group grid. Resolve its saved anchor
-    // against the current panels without overwriting the user's chosen cell.
+    // Only the automatic dock near Р needs to find a free gap.
     const panel=group.querySelector(":scope > .romb-group-panel");
     function freePadPoint(anchor,box,rect) {
       const width=rect.width;
@@ -18007,13 +18006,25 @@
       group.style.setProperty("max-height",(best?.room??box.height)+"px","important");
       return best??{left:preferred,top:clamp(anchor.top,box.top,Math.max(box.top,bottom-height))};
     }
+    function manualPoint(anchor,box,rect,moving) {
+      // A deliberately chosen cell can overlap the top tabs. Do not push it away.
+      const height=Math.min(box.height,panel.offsetHeight+grip.offsetHeight);
+      group.style.setProperty("max-height",box.height+"px","important");
+      const top=clamp(anchor.top,box.top,box.top+box.height-height);
+      // Keep the handle under the pointer until release.
+      if (!moving) group.toggleAttribute("data-head-top",top+height/2<=box.top+box.height/2);
+      return {left:anchor.left,top};
+    }
     const placement=window.MayatnikRhombZenLayout.mountFloating(
-      fieldBoard,group,grip,"romb-manual-position",freePadPoint);
+      fieldBoard,group,grip,"romb-manual-position",manualPoint,{
+        surface:group,ignore:"input,select,textarea,label,canvas,[contenteditable=true],[role=slider],.rm-marks"
+      });
     grip.addEventListener("keydown",e=>{if(e.key==="Home" && e.altKey)position();});
     function position() {
       if (group.hidden) return;
       placement.update();
       if(group.hasAttribute("data-positioned"))return;
+      group.removeAttribute("data-head-top");
       const rect=group.getBoundingClientRect();
       const pos=dockTabPanel(button,rect.width,panel.offsetHeight+grip.offsetHeight);
       const {clientWidth:width,clientHeight:height}=document.documentElement;
@@ -18047,7 +18058,11 @@
     let scheduled;
     function schedulePosition(){
       if(group.hidden || scheduled)return;
-      scheduled=requestAnimationFrame(()=>{scheduled=null;position()});
+      scheduled=requestAnimationFrame(()=>{
+        scheduled=null;
+        position();
+        group.toggleAttribute("data-pad-scroll",group.scrollHeight>group.clientHeight+1);
+      });
     }
     const resize=new ResizeObserver(schedulePosition);
     resize.observe(group);

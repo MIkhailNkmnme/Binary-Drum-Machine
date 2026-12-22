@@ -25,8 +25,14 @@
 #romb-manual-menu #romb-manual-grip {
   position:sticky;bottom:0;z-index:4;flex:none;cursor:grab;touch-action:none;user-select:none;
 }
-#romb-manual-menu #romb-manual-grip::before {inset:50% 0 0;transform:scaleY(-1)}
-#romb-manual-menu #romb-manual-grip .zgh-pin {top:auto;bottom:0;transform:scaleY(-1)}
+#romb-manual-menu :is(button,output,small) {user-select:none}
+#romb-manual-menu:not([data-pad-scroll]) :is(button,output,small) {touch-action:none}
+#rhomb-pendulum #romb-manual-menu[data-head-top]:not([hidden]) {
+  display:grid;grid-auto-rows:max-content;grid-template-columns:minmax(0,1fr);
+}
+#romb-manual-menu[data-head-top] #romb-manual-grip {order:-1;top:0;bottom:auto}
+#romb-manual-menu:not([data-head-top]) #romb-manual-grip::before {inset:50% 0 0;transform:scaleY(-1)}
+#romb-manual-menu:not([data-head-top]) #romb-manual-grip .zgh-pin {top:auto;bottom:0;transform:scaleY(-1)}
 #romb-manual-menu #romb-manual-grip:active {cursor:grabbing}
 #romb-board #romb-field[data-track-edit] {touch-action:none}
 #romb-board #romb-field[data-track-grip=move] {cursor:move}

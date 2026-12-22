@@ -547,10 +547,10 @@
     return placement;
   }
 
-  function mountFloating(board, element, grip, key, adjustPoint) {
+  function mountFloating(board, element, grip, key, adjustPoint, {surface = grip, ignore} = {}) {
     const placement = placementGrid(board);
     const {grid, highlight} = placement;
-    let saved, frame, drag;
+    let saved, frame, drag, suppressClick = false;
     try {
       // A floating panel without a key remembers its position only while open.
       const item = key ? JSON.parse(localStorage.getItem(key)) : null;
@@ -576,7 +576,7 @@
         return null;
       }
       const anchor = item.cell ? cellPoint(item.cell, box, rect) : cornerPoint(item.corner, box, rect);
-      const point = adjustPoint ? adjustPoint(anchor, box, rect) : anchor;
+      const point = adjustPoint ? adjustPoint(anchor, box, rect, !!drag) : anchor;
       element.style.setProperty("--romb-placement-left", point.left + "px");
       element.style.setProperty("--romb-placement-top", point.top + "px");
       element.dataset.positioned = "";
@@ -599,11 +599,12 @@
 
     function finish(commit) {
       if (!drag) return false;
-      const {pointer, target, rect} = drag;
+      const {pointer, target, rect, capture} = drag;
       drag = null;
       placement.active = null;
-      if (grip.hasPointerCapture(pointer)) grip.releasePointerCapture(pointer);
+      if (capture.hasPointerCapture(pointer)) capture.releasePointerCapture(pointer);
       if (!target) return false;
+      suppressClick = true;
       grid.hidden = true;
       delete grid.dataset.dragging;
       delete element.dataset.moving;
@@ -612,13 +613,26 @@
       return true;
     }
 
-    grip.addEventListener("pointerdown", event => {
+    surface.addEventListener("pointerdown", event => {
       if (event.button !== 0 || !event.isPrimary || placement.active) return;
+      if (ignore && event.target.closest(ignore)) return;
+      // Keep a simple click on its original button, even with a nested label.
+      const capture = grip.contains(event.target) ? grip : event.target.closest("button") || surface;
       placement.active = element;
-      drag = {pointer: event.pointerId, x: event.clientX, y: event.clientY, rect: element.getBoundingClientRect(), box: geometry()};
-      grip.setPointerCapture(event.pointerId);
+      drag = {pointer: event.pointerId, capture, x: event.clientX, y: event.clientY, rect: element.getBoundingClientRect(), box: geometry()};
+      capture.setPointerCapture(event.pointerId);
     });
-    grip.addEventListener("pointermove", event => {
+    if (surface !== grip) {
+      surface.addEventListener("pointerdown", () => { suppressClick = false; }, true);
+      const cancelCommand = event => {
+        if (!suppressClick || !event.detail) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      };
+      surface.addEventListener("click", cancelCommand, true);
+      surface.addEventListener("dblclick", cancelCommand, true);
+    }
+    surface.addEventListener("pointermove", event => {
       if (event.pointerId !== drag?.pointer) return;
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
       if (!drag.target && Math.hypot(dx, dy) < 5) return;
@@ -646,9 +660,9 @@
       highlight.style.width = corner === undefined ? "" : rect.width + "px";
       highlight.style.height = corner === undefined ? "" : rect.height + "px";
     });
-    grip.addEventListener("pointerup", event => { if (event.pointerId === drag?.pointer) finish(true); });
+    surface.addEventListener("pointerup", event => { if (event.pointerId === drag?.pointer) finish(true); });
     for (const type of ["pointercancel", "lostpointercapture"]) {
-      grip.addEventListener(type, event => { if (event.pointerId === drag?.pointer) finish(false); });
+      surface.addEventListener(type, event => { if (event.pointerId === drag?.pointer && (type === "pointercancel" || event.target === drag.capture)) finish(false); });
     }
     document.addEventListener("keydown", event => {
       if (event.key !== "Escape" || !finish(false)) return;
