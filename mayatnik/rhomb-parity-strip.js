@@ -277,14 +277,14 @@
     });
     function splitHeader(split) {
       header.hidden=split;
-      if (split) {
-        columns[0].firstChild.append(caption);
-        columns[1].firstChild.append(blocked,filter);
-        if (controlsOnly) afterReturn.after(overview,move);
-        else {
-          caption.before(overview);
-          blocked.before(move);
-        }
+      for (const column of columns) column.firstChild.hidden=!split || controlsOnly;
+      if (split && controlsOnly) {
+        header.append(caption,filter);
+        afterReturn.after(overview,move);
+        columns[1].firstChild.after(blocked);
+      } else if (split) {
+        columns[0].firstChild.append(overview,caption);
+        columns[1].firstChild.append(move,blocked,filter);
       } else {
         header.prepend(overview,move,blocked);
         header.append(caption,filter);
@@ -305,7 +305,7 @@
         p.x+w<=root.clientWidth+2 && p.y+h<=root.clientHeight) || sides[edge] || sides.top;
     }
     const placePanel=bindPair({
-      panel,columns,container:root,handle:'header',
+      panel,columns,container:root,handle:'header,.zgh-head',
       key:()=> 'romb-parity-panel-position'+(controlsOnly ? '-controls' : ''),
       frame:()=>popup || expanded || root.hidden ? null : {
         x:0,y:0,width:root.clientWidth-4,height:root.clientHeight,
@@ -725,7 +725,6 @@
       const o=options(), only=o.parityOnly;
       if (!root.hidden) {
         for (const refresh of palettes) refresh();
-        if (controlsOnly && current) caption.textContent=current.kind+' '+current.number+' · 1–'+maxDepth;
         selected.hidden=!only;
         if (only) {
           selected.dataset.bit=only.side;

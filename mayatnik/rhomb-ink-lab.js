@@ -390,16 +390,17 @@
       }
       return pair[bit];
     }
+    function withoutRange(ranges,a,b) {
+      return ranges.flatMap(([lo,hi])=>{
+        if (lo>b || hi<a) return [[lo,hi]];
+        const parts=[];
+        if (lo<a) parts.push([lo,a-1]);
+        if (b<hi) parts.push([b+1,hi]);
+        return parts;
+      });
+    }
     function visibleRange(a,b,show) {
-      if (show) {
-        o.hiddenLevels=o.hiddenLevels.flatMap(([lo,hi])=>{
-          if (lo>b || hi<a) return [[lo,hi]];
-          const parts=[];
-          if (lo<a) parts.push([lo,a-1]);
-          if (b<hi) parts.push([b+1,hi]);
-          return parts;
-        });
-      } else o.hiddenLevels=mergeRanges([...o.hiddenLevels,[a,b]]);
+      o.hiddenLevels=show ? withoutRange(o.hiddenLevels,a,b) : mergeRanges([...o.hiddenLevels,[a,b]]);
       levelInks.clear();
     }
     // Keep both last-step flags in the checkpoint's spare ink plane.
@@ -1152,8 +1153,8 @@
       let syncRange;
       function setBounds(lo,hi) {
         for (const [from,to] of filters) {
-          from.value=lo;
-          to.value=hi;
+          if (from.value!==String(lo)) from.value=lo;
+          if (to.value!==String(hi)) to.value=hi;
           to.setCustomValidity('');
         }
         syncRange?.();
@@ -1161,7 +1162,7 @@
       function bindFilter(form) {
         const [from,to]=form.querySelectorAll('input');
         filters.push([from,to]);
-        form.oninput=()=>to.setCustomValidity('');
+        if (form===filter) form.oninput=()=>to.setCustomValidity('');
         form.onsubmit=e=>{
           e.preventDefault();
           const a=from.value==='' ? 0 : from.valueAsNumber, b=to.value==='' ? lastLevel : to.valueAsNumber;
@@ -1565,16 +1566,15 @@
           label.append(field);
         }
         const [hide,show]=bounds.querySelectorAll('button');
-        hide.textContent='Скрыть';
-        hide.title='Скрыть указанные уровни включительно. Без начала — с нуля, без конца — все старшие';
+        hide.remove();
         show.title='Вернуть видимость только в указанном диапазоне';
         afterReturn=show;
         bindFilter(bounds);
         const [from,to]=bounds.querySelectorAll('input');
         const stats=el('output',{className:'level-stats'});
         status.after(stats);
-        const track=el('div',{className:'level-interval',title:'Выберите диапазон и нажмите «Скрыть» или «Вернуть». Крайнее правое положение — без верхней границы.'});
-        hide.before(track);
+        const track=el('div',{className:'level-interval',title:'Уровни между бегунками скрываются сразу. Крайнее правое положение — без верхней границы.'});
+        show.before(track);
         const handles=[from,to].map((field,i)=>{
           const handle=el('input',{type:'range',step:'1',min:'0'});
           handle.setAttribute('aria-label',field.getAttribute('aria-label'));
@@ -1617,14 +1617,44 @@
           if (high===lastLevel) to.value='';
           drawRange();
         };
-        for (const field of [from,to]) field.addEventListener('input',()=>syncRange());
+        // Rebuild from the independent filters on every change, never from
+        // the previous drag position. Coalesce expensive repaints per frame.
+        let fixedRanges=[], liveMask, rangePaint;
+        function hideSelection() {
+          to.setCustomValidity('');
+          if (!from.validity.valid || !to.validity.valid) return;
+          const lo=from.valueAsNumber || 0, hi=to.value==='' ? lastLevel : to.valueAsNumber;
+          if (lo>hi) {
+            to.setCustomValidity('Конец диапазона меньше начала');
+            return;
+          }
+          const next=from.value==='' && to.value==='' ? fixedRanges.slice() : mergeRanges([...fixedRanges,[lo,hi]]);
+          setBounds(from.value,to.value);
+          if (next.length===o.hiddenLevels.length &&
+              next.every(([a,b],i)=>o.hiddenLevels[i][0]===a && o.hiddenLevels[i][1]===b)) return;
+          liveMask=o.hiddenLevels=next;
+          levelInks.clear();
+          rangePaint??=requestAnimationFrame(()=>{
+            rangePaint=undefined;
+            if (liveMask===o.hiddenLevels) saveColors();
+          });
+        }
+        for (const field of [from,to]) field.addEventListener('input',hideSelection);
+        // Enter in a number input must not trigger the remaining submit button.
+        bounds.addEventListener('keydown',e=>{
+          if (e.key==='Enter' && e.target.matches('input')) {
+            e.preventDefault();
+            bounds.reportValidity();
+          }
+        });
         function adjust(i,n) {
           const handle=handles[i];
           const value=Math.max(+handle.min,Math.min(+handle.max,n));
           if (i===0) from.value=value;
           else to.value=value===limit ? '' : value;
-          to.setCustomValidity('');
+          if (from.value==='') from.value=0;
           drawRange();
+          hideSelection();
         }
         function levelAt(e) {
           const box=track.getBoundingClientRect();
@@ -1655,7 +1685,7 @@
         listButton.setAttribute('aria-expanded','false');
         colors.append(paletteList);
         levelsPanel.append(bounds,gradientColors);
-        for (const button of [all,hide,show,listButton]) button.classList.add('gz-hx');
+        for (const button of [all,show,listButton]) button.classList.add('gz-hx');
         window.MayatnikRhombGroups.mount([colors,levelsPanel],'romb-level-summary');
         levelGroups.append(editor);
         editor.innerHTML=`
@@ -1774,6 +1804,12 @@
           if (previousSettings!==o) {
             setBounds(...(ranges.length===1 ? ranges[0] : ['','']));
             previousSettings=o;
+          }
+          if (ranges!==liveMask) {
+            // A preset or the table may also contain other hidden intervals.
+            const lo=from.valueAsNumber || 0, hi=to.value==='' ? lastLevel : to.valueAsNumber;
+            fixedRanges=ranges.some(([a,b])=>a<=lo && hi<=b) ? withoutRange(ranges,lo,hi) : ranges;
+            liveMask=ranges;
           }
           previous=ranges;
           const full=ranges.length===1 && ranges[0][0]===0 && ranges[0][1]===lastLevel;
