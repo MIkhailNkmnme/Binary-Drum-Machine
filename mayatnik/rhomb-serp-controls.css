@@ -879,9 +879,13 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
         overflow:visible; pointer-events:none; fill:none;
         stroke:rgb(197 197 197 / 52%); stroke-width:2px;
       }
-      & .parity-side:is(:hover,:focus-within) .parity-outline {
-        stroke:var(--edge,#91f0dc); stroke-width:3px;
+      /* The clip cuts off the outer half of the non-scaling stroke. */
+      & .parity-side:is(:hover,:focus-within) .parity-outline { stroke:#9ceaff; }
+      & .parity-side:has(> button[aria-pressed=true]) .parity-outline,
+      &[data-column][data-comparing] .parity-original .parity-outline {
+        stroke:#ffcc68; stroke-width:4px;
       }
+      & .parity-side:focus-within { outline:none; }
       & .parity-current {
         position:fixed; translate:-50% 0; color:#d4eff0; text-align:center;
         font:400 16px/var(--menu-height) var(--serp-face,"Zerk Serp Mini 807"),monospace;
@@ -969,12 +973,13 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
      layout slots, saved positions or expanded state. */
   #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)):has(#romb-parity-strip[data-on-field]:not([hidden])) {
     & #romb-field { clip-path:var(--strip-viewport,none); }
-    & #romb-motion-frame { clip-path:var(--strip-frame-clip,none); }
+    & #romb-motion-frame { clip-path:var(--strip-frame-clip,none); stroke-width:1px; }
+    &:has(#romb-parity-strip[data-comparing]) #romb-motion-frame { stroke:#ffcc68; }
     /* The scrollable column includes its own copy of the field at the top. */
     &:has(#romb-parity-strip[data-column]) :is(#romb-field,#romb-motion-frame) {
       visibility:hidden; pointer-events:none;
     }
-    &:has(#romb-parity-strip[data-comparing] .parity-original:not([data-blank],[data-in-main]) > canvas)
+    &:has(#romb-parity-strip[data-comparing] .parity-side button[aria-pressed=true])
         #romb-controls .level-grid-bit .level-only[aria-pressed=true] { display:none !important; }
     & :is(#romb-controls > :not(.level-grid-item,.romb-draft-name,.romb-top-tab,.romb-size-tab),
         #romb-overview,#romb-phase-panel,

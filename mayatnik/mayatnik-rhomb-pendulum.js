@@ -13342,7 +13342,9 @@
       const middle = stripBox && (fieldTurn?.active ? fieldTurn.logicalBox(stripBox) : stripBox);
       if (middle && view.scale===null) selectedScale=Math.min(selectedScale,stripFitScale(middle,bounds,ratio));
       if (middle) {
-        const clip=`inset(${Math.max(0,middle.top-rect.top)}px ${Math.max(0,rect.right-middle.right)}px ${Math.max(0,rect.bottom-middle.bottom)}px ${Math.max(0,middle.left-rect.left)}px)`;
+        const viewport=stripBox.clip;
+        const edge=viewport ? (fieldTurn?.active ? fieldTurn.logicalBox(viewport) : viewport) : middle;
+        const clip=`inset(${Math.max(0,edge.top-rect.top)}px ${Math.max(0,rect.right-edge.right)}px ${Math.max(0,rect.bottom-edge.bottom)}px ${Math.max(0,edge.left-rect.left)}px)`;
         canvas.style.setProperty("--strip-viewport",clip);
       } else canvas.style.removeProperty("--strip-viewport");
       const plainFactor = plainPhaseFactor(selectedScale);
@@ -22752,11 +22754,42 @@
     put("--construction-bottom", box.bottom);
   }
 
-  // Walk the exterior on cell edges, keeping occupied cells on the right.
-  // At a shared corner take the left turn to follow both diagonal neighbours.
-  // Paired crossings skip the enclosed area (including holes) on later scans.
-  function motionContour(bounds, projection) {
+  let trackContourCache;
+  // Sweep a whole rhomb over its allowed apex positions. The widest
+  // cross-section reaching a row determines both edges, even on frame one.
+  function trackContour(bounds,turns) {
+    const {left,top,right,bottom}=bounds;
+    if (left<0 || top<0 || right>field.W || bottom>field.H || fieldWave?.values ||
+        trimColumns || columnParity!=="all" || packRows || fourTipsActive() ||
+        options.joinLeft || options.joinRight || hasSeedRow() || options.salutSeed) return null;
+    const first=isVertical()?verticalFirst():stationaryTop();
+    const last=first+(isVertical()?verticalPositions()-1:0);
+    const low=isHorizontal()?horizontalMargin():horizontalCenter();
+    const high=isHorizontal()?field.W-1-low:low;
+    const reach=vertexSideReach(),height=rhombRows(),side=triangleSide();
+    const key=["track",left,top,right,bottom,first,last,low,high,reach,height,depth,side,turns,upperTriangleOnly()].join("/");
+    if (trackContourCache?.key===key) {
+      motionContourCache=trackContourCache;
+      return trackContourCache.result;
+    }
+    const result=traceFieldOutline(bounds,(x,y)=>{
+      if (x<left || x>=right || y<top || y>=bottom || y<first || y>=last+height) return false;
+      const radius=Math.min(depth-1,y-first,upperTriangleOnly()?depth-1:last+height-1-y)+reach;
+      return x>=low-(side==="right"?0:radius) && x<=high+(side==="left"?0:radius);
+    },turns);
+    if (result) {
+      result.track={left,top,width:right-left,height:bottom-top,turns};
+      motionContourCache=trackContourCache={key,result};
+    }
+    return result;
+  }
+
+  function motionContour(bounds, projection, strip) {
     const turns = fieldTurn?.turns ?? 0;
+    if (strip) {
+      const track=trackContour(bounds,turns);
+      if (track) return track;
+    }
     const key = [sideFrameKey(), statisticsPaintRevision, turns, bounds.left, bounds.top,
       bounds.right, bounds.bottom, rowVisibility, columnParity, hiddenCheckerBits].join("/");
     if (motionContourCache?.source === field.val && motionContourCache.key === key)
@@ -22776,6 +22809,9 @@
     return result;
   }
 
+  // Walk the exterior on cell edges, keeping occupied cells on the right.
+  // At a shared corner take the left turn to follow both diagonal neighbours.
+  // Paired crossings skip the enclosed area (including holes) on later scans.
   // Both field and strip trace cell edges. Keep horizontal and vertical
   // spans in display orientation for docking against the very same path.
   function traceFieldOutline({left,top,right,bottom},occupied,turns=0) {
@@ -22840,11 +22876,11 @@
     return commands.length ? {d:commands.join(""),cols,rows,x0,y0,x1,y1,leftY,rightY,rightEnd,topX,bottomX,across,down} : null;
   }
 
-  function positionMotionFrame(box, bounds, projection) {
+  function positionMotionFrame(box, bounds, projection, strip) {
     if (!motionFrame) return;
     const enabled = box && bounds && !constructionBounds && fixedMotionField() && !options.square &&
       !frameSequenceActive() && !rhombCopiesActive() && !paintScene.packed && !manualFilm?.active;
-    const contour = enabled && motionContour(bounds,projection);
+    const contour = enabled && motionContour(bounds,projection,strip);
     motionFrame.toggleAttribute("hidden", !contour);
     motionHitBox=contour ? box : null;
     if (!enabled) return;
@@ -22927,12 +22963,13 @@
     const upperEnd=upperStart+upperHeight;
     const upperCenter=upperStart+upperHeight/2;
     setFrameGuideBottom?.(sideWorkspace ? null : inStrip ? playTop : field.bottom);
-    const contour = positionMotionFrame(sideWorkspace ? null : field, dimensions, projection);
+    const contour = positionMotionFrame(sideWorkspace ? null : field, dimensions, projection, inStrip);
     if (inStrip) {
       inkLab.setStripFrame(field,contour ? motionContourCache.result : null);
       if (contour) {
-        const inset=[stripBox.top-field.top,field.right-stripBox.right,
-          field.bottom-stripBox.bottom,stripBox.left-field.left];
+        const edge=stripBox.clip || stripBox;
+        const inset=[edge.top-field.top,field.right-edge.right,
+          field.bottom-edge.bottom,edge.left-field.left];
         fieldActions.style.setProperty("--strip-frame-clip",
           "inset("+inset.map(n=>Math.max(0,n)+"px").join(" ")+")");
       }
@@ -23229,8 +23266,9 @@
     function wheelZoom(event) {
       if (compactPhaseView() && phaseActionViewport.contains(event.target)) return;
       const ctrlZoom = draftTwo && event.ctrlKey;
+      const stripTile = event.currentTarget === fieldBoard;
       const sideEditorViewport = event.currentTarget === sideEditorPanel;
-      if (mainView && !sideEditorViewport && sideScrollWithoutZoom() &&
+      if (mainView && !stripTile && !sideEditorViewport && sideScrollWithoutZoom() &&
           (!ctrlZoom || event.currentTarget.hasAttribute("data-romb-field-action"))) {
         wheelDistance = 0;
         return;
@@ -23243,7 +23281,7 @@
       const overviewZoom = event.currentTarget === overviewMap && (ctrlZoom || !!fieldWave?.values);
       const screen = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
       const action = event.currentTarget.dataset.rombFieldAction && !overDraftDrawing(screen);
-      const side = element === canvas && !phaseArea && !action && !overviewZoom && !sideEditorViewport
+      const side = element === canvas && !stripTile && !phaseArea && !action && !overviewZoom && !sideEditorViewport
         ? scrollSideAt(screen.x, event.currentTarget === canvas ? screen.y : undefined) : "";
       if (!ctrlZoom && side === "center") {
         wheelDistance = 0;
@@ -23280,7 +23318,7 @@
       wheelDistance = 0;
       if (sideEditorViewport) {
         if (zoomBy(factor)) sideEditor.anchorZoom(event.clientX,event.clientY);
-      } else if (backgroundZoom || phaseArea || overviewZoom || (ctrlZoom && action)) zoomBy(factor);
+      } else if (stripTile || backgroundZoom || phaseArea || overviewZoom || (ctrlZoom && action)) zoomBy(factor);
       else {
         const source = element === canvas && fieldTurn?.active ? fieldTurn.logicalPoint(screen) : {x:event.clientX,y:event.clientY};
         zoomBy(factor,source.x-rect.left-rect.width/2,source.y-rect.top-rect.height/2,true);
@@ -23289,6 +23327,9 @@
     element.addEventListener("wheel", wheelZoom, {passive: false});
     if (element === canvas) {
       for (const button of fieldActionButtons) button.addEventListener("wheel", wheelZoom, {passive:false});
+      if (draftTwo && mainTab) fieldBoard.addEventListener("wheel",event=>{
+        if (event.target.closest?.("#romb-parity-strip[data-on-field]:not([data-column]) .parity-side")) wheelZoom(event);
+      },{passive:false});
     }
     if (element === canvas) overviewMap?.addEventListener("wheel", wheelZoom, {passive: false});
     if (element === canvas) sideEditorPanel?.addEventListener("wheel", event => {

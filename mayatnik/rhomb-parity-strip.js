@@ -575,23 +575,30 @@
       if (!onField()) return;
       if (mainFrame && mainFrame.outline===outline &&
           ['left','top','right','bottom'].every(k=>mainFrame.box[k]===box[k])) return;
+      const resetTrack=mainFrame?.outline?.track!==outline?.track;
       mainFrame={box,outline};
-      compact();
+      if (resetTrack && snapshot) sync(snapshot,cards.length,true);
+      else compact();
     }
     function compact() {
       if (!layout || !onField() || !fieldArea) return;
-      const {slots,x,y,tw,th,middle,upper}=layout;
+      const {slots,x,y,tw,th,middle}=layout;
       const obstacles=[], tiles=[];
       const {box,outline}=bounds.length===1 && mainFrame || {box:fieldArea};
-      // Intersect a zoomed or panned main frame with its physical canvas clip.
-      const left=Math.floor(Math.max(box.left,fieldArea.left)-x);
-      const right=Math.ceil(Math.min(box.right,fieldArea.right)-x);
-      const top=Math.floor(Math.max(box.top,fieldArea.top)-y);
-      const bottom=Math.ceil(Math.min(box.bottom,fieldArea.bottom)-y);
-      if (right>left && bottom>top) {
-        obstacles.push(footprint(left,top,right-left,bottom-top,outline,
-          {x:box.left-x,y:box.top-y,w:box.right-box.left,h:box.bottom-box.top}));
+      // Pack in the fitted camera first. Zoom all centres and sizes about
+      // the same anchor, including tiles beyond the edges of the viewport.
+      const cx=(box.left+box.right)/2-x,cy=(box.top+box.bottom)/2-y;
+      const width=box.right-box.left,height=box.bottom-box.top;
+      let zoom=1;
+      if (outline && !autoFit && width>0 && height>0) {
+        const dpr=devicePixelRatio||1;
+        const fit=Math.min((fieldArea.right-fieldArea.left)/outline.cols,
+          (fieldArea.bottom-fieldArea.top)/outline.rows)*dpr;
+        const step=fit>=1 ? Math.floor(fit) : fit>0 ? 1/Math.ceil(1/fit) : 1;
+        zoom=width*dpr/(outline.cols*step);
       }
+      const bw=Math.max(1,Math.round(width/zoom)),bh=Math.max(1,Math.round(height/zoom));
+      obstacles.push(footprint(Math.round(cx-bw/2),Math.round(cy-bh/2),bw,bh,outline));
       const labelWidth=currentPart.offsetWidth;
       if (labelWidth) obstacles.push(footprint(Math.floor(middle-labelWidth/2),0,labelWidth,currentPart.offsetHeight));
       for (const slot of slots) {
@@ -611,7 +618,6 @@
       }
       // The inner tiles settle first, then the outer ones follow. A second
       // pass closes the space released by sliding past a sloping edge.
-      const cx=middle, cy=upper/2;
       const distance=t=>Math.hypot(t.x+t.w/2-cx,t.y+t.h/2-cy);
       tiles.sort((a,b)=>distance(a)-distance(b));
       for (let pass=0;pass<2;pass++) for (const tile of tiles) {
@@ -624,7 +630,10 @@
           approach(tile,'y',dy,obstacles);
         }
       }
-      for (const {slot,x,y,w,h} of tiles) placeTile(slot.box,x,y,w,h);
+      for (const {slot,x,y,w,h} of tiles) {
+        placeTile(slot.box,Math.round(cx+(x-cx)*zoom),Math.round(cy+(y-cy)*zoom),
+          Math.max(1,Math.round(w*zoom)),Math.max(1,Math.round(h*zoom)));
+      }
     }
     function placeTile(box,x,y,w,h) {
       box.style.setProperty('--tile-x',x+'px');
@@ -636,7 +645,9 @@
       // In column mode the rows scroll below the optional rank caption.
       // Use the fixed strip edge for the player, independent of both.
       area.upperPlayerEnd=root.getBoundingClientRect().top;
-      if (!fieldArea || Object.keys(area).some(key=>area[key]!==fieldArea[key])) {
+      if (!fieldArea || !!fieldArea.clip!==!!area.clip ||
+          Object.keys(area).some(key=>key!=='clip' && area[key]!==fieldArea[key]) ||
+          (area.clip && Object.keys(area.clip).some(key=>area.clip[key]!==fieldArea.clip[key]))) {
         fieldArea=area;
         redraw?.();
       }
@@ -668,28 +679,28 @@
       for (const card of cards) for (const side of [1,0]) {
         const {box}=card.sides[side];
         if (box.hidden) continue;
-        items.push({box:box===chosen ? original : box,card});
+        items.push({box,card});
       }
       if (!items.length) return;
-      const first=chosen===original ? items[0].card : items.find(item=>item.box===original).card;
-      items.unshift({box:chosen,card:first});
+      const first=chosen===original ? items[0].card : items.find(item=>item.box===chosen).card;
+      items.unshift({box:original,card:first});
       // Every canvas uses the full source extent, including transparent
       // corners. Narrow ranks therefore retain the original cell size.
       const width=Math.max(1,Math.floor(autoFit ? Math.min(right-left,h/ratio) :
-        Math.max(...bounds.map(b=>b.width))*fieldScale));
+        Math.max(...bounds.map(b=>b.turns%2 ? b.height : b.width))*fieldScale));
       const height=Math.max(1,Math.round(width*ratio)), pitch=height+clearance;
       const x=Math.max(0,Math.round((left+right-width)/2));
       const limit=Math.min(2048,Math.max(128,Math.ceil(Math.max(width,height)*(devicePixelRatio||1))));
       if (limit!==previewLimit || stack?.items[0].card!==first) generation++;
       previewLimit=limit;
-      if (stack?.items[0].box!==chosen) rows.scrollTop=0;
+      if (stack?.chosen!==chosen) rows.scrollTop=0;
       const columns=Math.max(1,Math.min(4,Math.floor((right-left+clearance)/(width+clearance))));
-      stack={items,pitch,columns};
+      stack={items,pitch,columns,chosen};
       body.style.width=Math.max(w,x+width)+'px';
       body.style.height=(pitch*(1+Math.ceil((items.length-1)/columns))-clearance)+'px';
       items.forEach(({box},i)=>{
         box.removeAttribute('data-blank');
-        box.removeAttribute('data-outlined');
+        if (!mainFrame?.outline?.track) box.removeAttribute('data-outlined');
         const row=i ? 1+Math.floor((i-1)/columns) : 0;
         const col=i ? (i-1)%columns : 0;
         const count=i ? Math.min(columns,items.length-i+col) : 1;
@@ -737,11 +748,9 @@
       body.style.width=w+'px';
       body.style.height=h+'px';
       const slots=[];
-      const previous=body.querySelector('[data-in-main]');
-      if (previous!==chosen) {
-        previous?.removeAttribute('data-in-main');
-        chosen.setAttribute('data-in-main','');
-      }
+      // The chosen rank stays selectable in its slot. The field is the
+      // only copy of the original and returns when that rank is deselected.
+      original.setAttribute('data-in-main','');
       pairs.forEach((pair,i)=>{
         const k=i-sides, row=Math.floor(k/perRow);
         const cols=Math.min(perRow,count-sides-row*perRow);
@@ -750,18 +759,17 @@
           if (!box) return;
           const x=k<0 ? (side ? left : right-tw) :
             left+width/2+(2*(k%perRow)-cols+(side?0:1))*tw;
-          slots.push({box:box===chosen ? original : box,x,y,below:k>=0});
+          slots.push({box,x,y,below:k>=0});
         });
       });
       const x=frame.left+rows.clientLeft+2, y=frame.top+2;
       layout={slots,x,y,tw,th,middle:left+width/2,upper};
       currentPart.style.left=x+left+width/2+'px';
       currentPart.style.top=y+'px';
-      // The canvas stops before the lower thumbnails. The player starts
-      // after the whole strip, in screen coordinates even on a turned field.
+      // Fit to the centre slot but allow the field to grow across the strip.
       const area={left:x+left+tw+clearance,right:x+right-tw-clearance,
-        top:y+(only ? Math.min(26,upper*.18) : 0),bottom:y+upper-clearance,
-        playerTop:frame.bottom};
+        top:y+Math.min(20,upper*.15),bottom:y+upper-clearance,
+        clip:{left:x,right:x+w,top:y,bottom:y+h},playerTop:frame.bottom};
       updateArea(area);
       compact();
     }
@@ -772,7 +780,7 @@
       const columnsBySide=[[],[]];
       for (const card of cards) {
         card.sides.forEach(({box},side)=>{
-          // Keep a slot for the original even if its replacement was filtered out.
+          // The selected rank must stay available for a second click.
           const main=gallery() && compare && only.side===side && only.depth===card.depth;
           const hidden=!!previews.size && !main && !previews.has(keyOf(side,card.depth));
           if (box.hidden!==hidden) {
@@ -793,9 +801,10 @@
       const pairs=Array.from({length:count},(_,i)=>columnsBySide.map(column=>column[i]));
       const w=rows.clientWidth-4, h=rows.clientHeight-4;
       if (w<1 || h<1) return;
-      const ratio=bounds.reduce((sum,b)=>sum+b.height/b.width,0);
+      const ratio=bounds.reduce((sum,b)=>sum+(b.turns%2 ? b.width/b.height : b.height/b.width),0);
       root.toggleAttribute('data-comparing',compare);
-      original.tabIndex=compare ? 0 : -1;
+      original.tabIndex=compare && (!onField() || stacked()) ? 0 : -1;
+      original.setAttribute('aria-label',stacked() && compare ? 'Снять выделение разряда' : 'Исходное поле');
       if (onField()) {
         focusBox?.removeAttribute('data-focus-size');
         focusBox=null;
@@ -1052,7 +1061,7 @@
         if ([...before,...next].some(changed)) offsets[side]=distances(side);
       });
       savePreviews();
-      // A changed filter can also move the original to another pair.
+      // Rebuild slots when the set of visible ranks changes.
       generation++;
       markPreviews();
       arrange();
@@ -1233,10 +1242,12 @@
     }
     function paintPreview(target,box) {
       const {image,ctx}=target, canvas=ctx.canvas;
-      const inline=onField() && !stacked() && bounds.length===1;
-      const shape=traceFieldOutline && bounds.length===1 ? previewOutline(target) : null;
+      const common=onField() && bounds.length===1 && bounds[0]===mainFrame?.outline?.track ? mainFrame.outline : null;
+      const inline=onField() && (!stacked() || !!common) && bounds.length===1;
+      const shape=common ? {outline:common,w:common.cols,h:common.rows} :
+        traceFieldOutline && bounds.length===1 ? previewOutline(target) : null;
       box.toggleAttribute('data-outlined',inline && !!shape);
-      const crop=inline && shape;
+      const crop=inline && !common && shape;
       const width=crop ? shape.outline.cols : image.width, height=crop ? shape.outline.rows : image.height;
       if (canvas.width!==width) canvas.width=width;
       if (canvas.height!==height) canvas.height=height;
@@ -1266,9 +1277,10 @@
       const inline=onField(), colours=new Map();
       const counts=[0,0];
       snapshot.sources.forEach(({W,val,ink},block)=>{
-        const {left,top,width,height}=bounds[block];
+        const {left,top,width,height,turns=0}=bounds[block];
         const scale=Math.max(1,Math.ceil(Math.max(width,height)/(inline ? previewLimit : 2048)));
-        const w=Math.ceil(width/scale), h=Math.ceil(height/scale);
+        const cols=Math.ceil(width/scale),lines=Math.ceil(height/scale);
+        const w=turns%2 ? lines : cols,h=turns%2 ? cols : lines;
         const images=sides.map(({box,canvases})=>{
           if (box.hidden || (inline && box.hasAttribute('data-in-main'))) return null;
           const canvas=canvases[block];
@@ -1278,7 +1290,8 @@
         // Reuse the first visible scan even when rank one is filtered out.
         let centre;
         const sourceDepth=stacked() ? stack?.items[0].card.depth : cards.find(card=>!card.node.hidden)?.depth;
-        if (gallery() && (!inline || stacked() || options().parityOnly) && depth===sourceDepth) {
+        const selected=stacked() ? options().parityOnly : null;
+        if (gallery() && (!inline || stacked()) && depth===sourceDepth) {
           const canvas=originalCanvases[block];
           const ctx=canvas.getContext('2d'), image=ctx.createImageData(w,h);
           centre={ctx,image,words:new Uint32Array(image.data.buffer)};
@@ -1286,7 +1299,7 @@
         if (!centre && !images[0] && !images[1]) return;
         const totals=[0,0];
         for (let y=0;y<height;y++) {
-          const row=Math.floor(y/scale)*w;
+          const py=Math.floor(y/scale);
           for (let x=0,k=(top+y)*W+left;x<width;x++,k++) {
             const bit=val[k];
             if (bit<0) continue;
@@ -1295,12 +1308,14 @@
             const key=n*2+bit;
             let word=inline ? originalInk(snapshot.sources[block],k) : colours.get(key);
             if (word===undefined) {word=colour(n,bit);colours.set(key,word);}
-            const pixel=row+Math.floor(x/scale);
+            const px=Math.floor(x/scale);
+            const pixel=turns===1 ? px*w+w-1-py : turns===2 ? (h-1-py)*w+w-1-px :
+              turns===3 ? (h-1-px)*w+py : py*w+px;
             if (target) {
               totals[side]++;
               if (word) target.words[pixel]=word;
             }
-            if (centre) {
+            if (centre && (!selected || selected.side===side)) {
               const sourceWord=inline ? word : originalInk(snapshot.sources[block],k);
               if (sourceWord) centre.words[pixel]=sourceWord;
             }
@@ -1343,7 +1358,7 @@
       caption.textContent='Ожидание кадра';
     }
     const fmt=new Intl.NumberFormat('ru-RU');
-    function sync(current,maxDepth){
+    function sync(current,maxDepth,refreshTrack=false){
       const o=options(), only=o.parityOnly;
       markPreviews();
       if (grid || !root.hidden) for (const refresh of palettes) refresh();
@@ -1361,8 +1376,11 @@
         return;
       }
       const previous=bounds;
-      if (current!==snapshot) bounds=current.sources.map(extent);
-      const layoutChanged=cards.length!==maxDepth || previous.length!==bounds.length ||
+      const track=onField() && current.sources.length===1 && mainFrame?.outline?.track;
+      const source=current.sources[0];
+      if (track && track.left+track.width<=source.W && track.top+track.height<=source.H) bounds=[track];
+      else if (current!==snapshot || refreshTrack || previous[0]?.turns!==undefined) bounds=current.sources.map(extent);
+      const layoutChanged=refreshTrack || cards.length!==maxDepth || previous.length!==bounds.length ||
         bounds.some((b,i)=>b.width!==previous[i].width || b.height!==previous[i].height);
       snapshot=current;
       generation++;
