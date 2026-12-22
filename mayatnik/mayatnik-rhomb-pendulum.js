@@ -658,7 +658,7 @@
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerGridMirrorBottom: false, cornerGridBottomFirst: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
-    zeroBottomTip: false, alternateXor: false, buildMode: "xor", bottomTriangle:false, seedRow:"", seedTop:false, seedAxis:false, seedXnor:false, sideMode:"off", foldMode:"off", foldHold:-1, foldFrom:-1, salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, emptyStart:false,
+    zeroBottomTip: false, alternateXor: false, buildMode: "xor", bottomTriangle:false, seedRow:"", seedTop:false, seedAxis:false, seedXnor:false, passSource:"normal", sideMode:"off", foldMode:"off", foldHold:-1, foldFrom:-1, salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, emptyStart:false,
     fourPath:"vertical", fourPace:"turns", fourSpin:"cw", fourOrder:"1234", fourDirections:"↑↑↑↑",
     fourForms:"TTTT", fourHeights:[null,null,null,null], fourRebuild:"tip",
     fourSource:null, fourCenter:null,
@@ -1887,7 +1887,7 @@
   let renderingPhaseSource = false;
   let patternSkipRows = 1;
   let transitionLevels = 0;
-  let firstPaintedRow, endPaintedRow;
+  let firstPaintedRow, endPaintedRow, previousPassBits;
   let renderRhombs = [];
   let stripStartScale = null;
   let combinedPixels, combinedWords;
@@ -2304,6 +2304,8 @@
     options.seedAxis=!!options.seedRow && saved.seedAxis===true;
     options.seedTop=!options.seedAxis && saved.seedTop===true;
     options.seedXnor=saved.seedXnor===true;
+    options.passSource=frameStrip && saved.passSource==="previous" ? "previous" :
+      options.seedRow && saved.passSource==="fixed" ? "fixed" : "normal";
     options.sideMode=frameStrip && ["live","trail"].includes(saved.sideMode) ? saved.sideMode : "off";
     options.salutSeed = draftTwo && !options.seedRow && saved.salutSeed === true;
     options.zeroPairOne = draftTwo && saved.zeroPairOne === true;
@@ -3695,7 +3697,22 @@
     return !fourTipsActive() && options.seedRow.length>0 && options.seedRow.length<=seedRowLimit();
   }
 
+  // A supplied figure already occupies the centre at frame zero. With an
+  // empty start we must draw the ordinary first pass before copying anything.
+  function copyPassActive() {
+    if (options.passSource==="normal" || fourTipsActive() || fractalActive() ||
+        selectedAssembly==="four" || builder?.active || groupActive() || hubTriangleFeed) return false;
+    return options.passSource==="fixed" ? hasSeedRow() : !!frame || hasSeedRow() || options.salutSeed;
+  }
+
+  function motionStep() {
+    if (options.passSource==="normal" || !(hasSeedRow() || options.salutSeed) || !copyPassActive()) return frame;
+    const inward=isVertical() ? verticalMotion.value==="inward" : horizontalMode()==="inward";
+    return frame+Number(isJoint() || !inward);
+  }
+
   function initializeRun(seed=true) {
+    if (options.passSource!=="previous" || previousPassBits?.length>field.val.length) previousPassBits=null;
     window.RhombBottomFold?.reset(field);
     inkLab?.reset(field);
     field.phaseZeroAge=null;
@@ -3842,7 +3859,7 @@
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
-    if (groupActive() || activeManualTip()!=="both" || handLoop?.bits || manualTurns.length || options.bottomTriangle || options.salutSeed || options.seedRow || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
+    if (groupActive() || activeManualTip()!=="both" || handLoop?.bits || manualTurns.length || options.bottomTriangle || options.salutSeed || options.seedRow || options.passSource==="previous" || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || builder?.active || sequenceSearch?.altersField() || selectedAssembly === "square" || selectedAssembly === "four" || fractalActive() || options.triangleOnly || options.singleMiddleRow || options.lowerPairXor || options.zeroBottomTip ||
         options.reflectedLowerInverse || options.middleRowMode !== "single" || alternatesDirection() || usesVertexRoute() ||
         [...bounceChanges.values()].some(Boolean) || [...insideBounceChanges.values()].some(Boolean) ||
         !["xor", "and"].includes(options.buildMode) || (!legacyHorizontalEdges && !reverse) || !["2", "4"].includes(width.value) ||
@@ -4391,7 +4408,7 @@
   }
 
   function moveBranch(branch, positions, first, wrap) {
-    if (!frame || positions === 1) return false;
+    if (!motionStep() || positions === 1) return false;
     const previous = branch.column;
     const next = previous + branch.direction;
     branch.column = positions === null ? next : first + MayatnikEdgeFlow.mapColumn(next - first, positions, !wrap);
@@ -5610,8 +5627,28 @@
 
   function growFieldToReach(xReach, yReach, manualHeight=0, manualWidth=0) {
     const {W, H, val} = field;
-    const needWidth = manualWidth || (xReach == null ? W : 2 * (xReach + depth - 1) + 1);
-    const needHeight = manualHeight || (yReach == null ? H : 2 * (yReach + depth) + 1);
+    let needWidth = manualWidth || (xReach == null ? W : 2 * (xReach + depth - 1) + 1);
+    let needHeight = manualHeight || (yReach == null ? H : 2 * (yReach + depth) + 1);
+    // A shifted accumulation can outrun the tip on an unbounded axis.
+    // Only the two outer strips can cross the current horizontal limits.
+    if ((xReach || yReach) && copyPassActive()) {
+      if (xReach && options.passSource==="fixed") {
+        const width=options.seedTop ? seedRowLimit() : options.seedRow.length;
+        needWidth=Math.max(needWidth,2*(xReach+width)-1);
+      } else if (xReach) {
+        let margin=Math.min(xReach,Math.floor(W/2));
+        for (let y=firstPaintedRow;y<endPaintedRow && margin;y++) {
+          for (let x=0;x<margin;x++) {
+            if (val[y*W+x]>=0 || val[(y+1)*W-x-1]>=0) margin=x;
+          }
+        }
+        needWidth=Math.max(needWidth,W+2*(xReach-margin));
+      }
+      if (yReach && options.passSource==="previous") {
+        const margin=Math.min(firstPaintedRow,H-endPaintedRow);
+        needHeight=Math.max(needHeight,H+2*(yReach-margin));
+      }
+    }
     if (needWidth <= W && needHeight <= H) return;
     const message = "Достигнут предел памяти для растущего поля. Уменьшите высоту ромба или размер поля.";
     const widthLimit = unlimitedSizeLimit(Math.max(H, needHeight));
@@ -5809,7 +5846,65 @@
       (first, last) => buildPass(first.center, last.center, options.buildMode, first.top, last.top, counterCorner, first.cutSide,first.dx,last.dx));
   }
 
+  function drawCopyPass(upper,lower) {
+    invalidateContourRegions();
+    const {W,H,val}=field;
+    const fixed=options.passSource==="fixed";
+    const seed=fixed ? window.RhombSideFrames.pattern(options.seedRow,options.seedXnor,
+      options.seedTop ? seedRowLimit() : 0,options.seedAxis) : null;
+    const first=seed ? 0 : Math.max(0,firstPaintedRow), end=seed ? seed.rows.length : Math.min(H,endPaintedRow);
+    if (first>=end) return;
+    // Read all source bits before the first write, including zeros and empty
+    // cells. Reuse the plane without retaining one copy per animation frame.
+    if (!seed) {
+      if (!previousPassBits || previousPassBits.length<val.length) previousPassBits=new Int8Array(val.length);
+      previousPassBits.set(val.subarray(first*W,end*W));
+    }
+    const center=horizontalCenter(), anchor=verticalCenter();
+    const origin=seed ? clamp(anchor,0,H-end) : 0;
+    const vertical=isVertical() || manualTurns.length;
+    const split=seed ? Math.ceil(end/2) : anchor+depth;
+    const side=upper.cutSide || triangleSide();
+    const counts=passLevels();
+    const gate=motionGate(field,upper.dx||0,lower.dx||0,(upper.top+depth)*W,routeWrap);
+    const foldX=foldsPassHorizontally() || (!openFieldWidth && routeWrap);
+    const foldY=narrowVertical() || (!openFieldHeight && routeWrapY);
+    for (let r=first;r<end;r++) {
+      const point=r<split || options.triangleOnly ? upper : lower;
+      let y=origin+r+(vertical ? point.top-anchor : 0);
+      if (y<0 || y>=H) {
+        if (!foldY) continue;
+        y=MayatnikEdgeFlow.mapColumn(y,H,!routeWrapY);
+      }
+      const bits=seed ? seed.rows[r] : previousPassBits;
+      const offset=seed ? 0 : (r-first)*W;
+      const span=seed ? bits.length : W, step=seed ? seed.step : 1;
+      const radius=seed ? seed.radius+r : center;
+      let painted=false;
+      for (let c=0;c<span;c++) {
+        const bit=bits[offset+c];
+        if (bit<0) continue;
+        const relative=c*step-radius;
+        if ((side==="left" && relative>0) || (side==="right" && relative<0)) continue;
+        let x=point.center+relative;
+        if (x<0 || x>=W) {
+          if (!foldX) continue;
+          x=MayatnikEdgeFlow.mapColumn(x,W,!routeWrap);
+        }
+        const i=y*W+x;
+        if (initialApexSeeds && !painted && r===first) initialApexSeeds.add(i);
+        val[i]=addBit(val[i],bit,options.buildMode,gate,i,counts);
+        painted=true;
+      }
+      if (painted) {
+        firstPaintedRow=Math.min(firstPaintedRow,y);
+        endPaintedRow=Math.max(endPaintedRow,y+1);
+      }
+    }
+  }
+
   function passAt(upper, lower = lowerPoint(upper)) {
+    if (copyPassActive()) return drawCopyPass(upper,lower);
     if (!usesVertexSides()) {
       drawRhomb(upper, lower);
       return;
@@ -5835,10 +5930,11 @@
     const rows = rhombRows();
     const bottom = options.triangleOnly ? first.top + rows : Math.max(first.top + depth, lower.top + rows);
     const narrow = foldsPassHorizontally();
-    const narrowHeight = narrowVertical();
+    // A copied frame may extend far outside the ordinary growing cone.
+    const fullSnapshot = narrowVertical() || (draw===passAt && copyPassActive());
     const sidePadding = draw === passAt && usesVertexSides() ? 1 : 0;
-    const saved = narrowHeight ? [{start: 0, data: val.slice()}] : [];
-    for (let row = top; !narrowHeight && row < bottom; row++) {
+    const saved = fullSnapshot ? [{start: 0, data: val.slice()}] : [];
+    for (let row = top; !fullSnapshot && row < bottom; row++) {
       const upperRow = row - first.top;
       const lowerRow = row - lower.top;
       let left = W, right = -1;
@@ -5898,7 +5994,7 @@
   }
 
   function advanceCenteredSweep() {
-    const phase = recenterPhase(frame);
+    const phase = recenterPhase(motionStep());
     const left = Math.ceil(phase / 2);
     if (openFieldWidth) growFieldToReach(left + vertexSideReach(), null);
     const center = horizontalCenter();
@@ -5991,6 +6087,7 @@
   }
 
   function advanceAxis(watchContact) {
+    const step=motionStep();
     const vertical = isVertical();
     const mode = vertical ? verticalMotion.value : horizontalMode();
     routeWrap = currentWrap();
@@ -6004,9 +6101,9 @@
     const split = splitAxis(vertical ? "y" : "x");
     const parts = verticalParts();
     const alternate = parts && verticalPace === "alternate";
-    const moveFirst = !alternate || frame % 2 === 1;
-    const moveSecond = !alternate || frame % 2 === 0;
-    const upper = !parts && mode === "pendulum" ? branches[frame % 2] : branches[1];
+    const moveFirst = !alternate || step % 2 === 1;
+    const moveSecond = !alternate || step % 2 === 0;
+    const upper = !parts && mode === "pendulum" ? branches[step % 2] : branches[1];
     const twoTracks = !!parts || mode === "double" || mode === "inward" || (mode === "sync" && split);
     const openAxis = vertical ? openFieldHeight : openFieldWidth;
     if (openAxis) {
@@ -6015,10 +6112,10 @@
         if (bounceActive()) {
           // A collision may reverse the proposed step, so reserve either side.
           const delta = branch.column - center;
-          return (vertical && (twoTracks || !split) ? Math.max(-delta, delta - 1) : Math.abs(delta)) + Number(frame > 0);
+          return (vertical && (twoTracks || !split) ? Math.max(-delta, delta - 1) : Math.abs(delta)) + Number(step > 0);
         }
         const moving = branch === upper ? moveFirst : moveSecond;
-        const delta = branch.column + (frame && moving ? branch.direction : 0) - center;
+        const delta = branch.column + (step && moving ? branch.direction : 0) - center;
         return vertical && (twoTracks || !split) ? Math.max(-delta, delta - 1) : Math.abs(delta);
       };
       const reach = twoTracks ? Math.max(nextReach(upper), nextReach(branches[0])) : nextReach(upper);
@@ -6038,7 +6135,7 @@
     updateBounceContactSide();
     if (!twoTracks && mode !== "pendulum") branches[0] = {...upper};
     const horizontalStep=(branch,from)=>{
-      if (!frame || vertical || from===branch.column) return 0;
+      if (!step || vertical || from===branch.column) return 0;
       const delta=branch.column-from;
       return wrap && Math.abs(delta)>1 ? branch.direction : Math.sign(delta);
     };
@@ -6073,19 +6170,20 @@
     const mode = jointRoute?.value || "cw";
     const openWidth = openFieldWidth;
     let dx = 0, dy = 0;
-    const spiralStep = frame && mode.startsWith("spiral");
+    const step=motionStep();
+    const spiralStep = step && mode.startsWith("spiral");
     if (spiralStep) {
       const directions = mode === "spiral-ccw" ? [[0, -1], [-1, 0], [0, 1], [1, 0]]
         : [[0, -1], [1, 0], [0, 1], [-1, 0]];
       const [x, y] = directions[spiral.leg % 4];
       dx = spiral.x + x;
       dy = spiral.y + y;
-    } else if (frame) {
+    } else if (step) {
       const directions = mode === "cross" ? [[-1, 0], [1, 0], [0, -1], [0, 1]]
         : mode === "ccw" ? [[0, -1], [-1, 0], [0, 1], [1, 0]]
           : [[0, -1], [1, 0], [0, 1], [-1, 0]];
-      const radius = Math.floor((frame - 1) / 4) + 1;
-      const [x, y] = directions[(frame - 1) % 4];
+      const radius = Math.floor((step - 1) / 4) + 1;
+      const [x, y] = directions[(step - 1) % 4];
       dx = x * radius;
       dy = y * radius;
     }
@@ -6109,7 +6207,7 @@
       center: openWidth ? center : first + MayatnikEdgeFlow.mapColumn(center - first, field.W - 2 * first, !routeWrap),
       top: openFieldHeight ? top : firstRow + MayatnikEdgeFlow.mapColumn(top - firstRow, verticalPositions(), !routeWrapY)
     };
-    const stepX=frame ? Math.sign(point.center-jointPoints[(frame-1)%2].center) : 0;
+    const stepX=step ? Math.sign(point.center-jointPoints[(frame+1)%2].center) : 0;
     jointPoints[frame % 2] = point;
     const placed = vertexStepPoint(point, frame);
     column = placed.center;
@@ -6385,6 +6483,7 @@
       options[toggleZero]=!options[toggleZero];
       if (toggleZero==="salutSeed") {
         options.seedRow="";
+        if (options.passSource==="fixed") options.passSource="normal";
         options.seedAxis=false;
         reset();
         save();
@@ -15462,7 +15561,7 @@
     const unavailable = {orbitStart:"—", orbitEnd:"—", orbitPeriod:"—", orbitReturn:"—"};
     if (!draftTwo || !data || wave || !field || fieldError || builder?.active || selectedAssembly || rowVertexRoute() ||
         fractalActive() || isVertical() || splitAxis("x") || openFieldWidth || openFieldHeight ||
-        groupActive() || manualTurns.length || options.bottomTriangle || options.salutSeed || options.seedRow || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || options.voidLevels || alternatesDirection() ||
+        groupActive() || manualTurns.length || options.bottomTriangle || options.salutSeed || options.seedRow || options.passSource==="previous" || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || inkLab?.active || sequenceSearch?.altersField() || legacyHorizontalEdges || options.apexPaint || options.voidLevels || alternatesDirection() ||
         options.buildMode !== "xor" || triangleSide() !== "both" ||
         (!options.triangleOnly && (!options.singleMiddleRow || !options.lowerPairXor || options.lowerLeftTurn ||
           options.reflectedLowerInverse || options.middleRowMode !== "single" || options.zeroBottomTip)) ||
@@ -19322,7 +19421,7 @@
   }
 
   function knownGifCycle(wrap, reverse, bounce = currentBounce(), insideBounce = currentInsideBounce()) {
-    if (groupActive() || manualTurns.length || options.bottomTriangle || options.salutSeed || options.seedRow || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || builder?.active || selectedAssembly === "four" || bounce || insideBounce) return null;
+    if (groupActive() || manualTurns.length || options.bottomTriangle || options.salutSeed || options.seedRow || options.passSource==="previous" || options.zeroPairEmpty || options.zeroPairOne || options.zeroVoidEmpty || options.zeroNeedsOne || options.zeroFrontOne || options.emptyStart || builder?.active || selectedAssembly === "four" || bounce || insideBounce) return null;
     // Reversing at contact turns both branches before either reaches a side.
     if (!fractalActive() && !options.triangleOnly && !options.singleMiddleRow && !options.lowerPairXor &&
         !options.reflectedLowerInverse && options.middleRowMode === "single" && !options.zeroBottomTip &&
@@ -20201,6 +20300,7 @@
         (settings.verticalCut !== undefined && !["sides","triangles"].includes(settings.verticalCut)) ||
         (settings.verticalPace !== undefined && !["both","alternate"].includes(settings.verticalPace)) ||
         !Object.hasOwn(routeNames, settings.jointRoute) || !Object.hasOwn(vertexOrders, settings.vertexRoute) ||
+        (settings.passSource!==undefined && !["normal","fixed","previous"].includes(settings.passSource)) ||
         !["both", "left", "right"].includes(settings.triangleSide) || !["xor", "xnor", "or", "and"].includes(settings.buildMode) ||
         !Number.isSafeInteger(settings.fractalLevel) || settings.fractalLevel < 1 || settings.fractalLevel > 10 ||
         !normalizeFractalLowerRate(settings.fractalLowerRate) ||
@@ -26655,6 +26755,9 @@
     const blocked=!field || fourTipsActive() || fractalActive() || selectedAssembly==="four" ||
       !!fieldWave?.values || !!builder?.active || !!steering || !!fieldResize || !!recording || !!liveRecorder?.active;
     if (open.disabled!==blocked) open.disabled=blocked;
+    const previous=byId("romb-pass-previous"), pressed=String(options.passSource==="previous");
+    if (previous.disabled!==blocked) previous.disabled=blocked;
+    if (previous.getAttribute("aria-pressed")!==pressed) previous.setAttribute("aria-pressed",pressed);
     syncSeedPanel?.(blocked);
     const active=!!field && hasSeedRow();
     if (open.getAttribute("aria-pressed")!==String(active)) open.setAttribute("aria-pressed",String(active));
@@ -26691,7 +26794,21 @@
     }
     const panel=byId("romb-seed-panel"),input=byId("romb-seed-input"),info=byId("romb-seed-info");
     const open=byId("romb-seed-open"), modes=["base","tip","axis"];
-    let xnor=false,mode="base",pendingSeed=0,lastLimit=0;
+    let xnor=false,mode="base",source="normal",pendingSeed=0,lastLimit=0;
+    const previous=byId("romb-pass-previous");
+    previous.hidden=false;
+    function togglePrevious() {
+      source=options.passSource==="previous" ? "normal" : "previous";
+      if (!panel.hidden) {
+        if (input.value.trim()) return applySeed();
+        readSeed();
+      }
+      options.passSource=source;
+      reset();
+      save();
+      saveReloadScene();
+    }
+    previous.onclick=togglePrevious;
     open.hidden=false;
     fieldBoard.append(panel);
     const header=ZerkGroupHeader.create({title:"01 Строка",icon:"01",dualPins:true,
@@ -26739,8 +26856,13 @@
       info.setAttribute("role",error?"alert":"status");
       input.setAttribute("aria-invalid",String(!!error));
       byId("romb-seed-show").disabled=byId("romb-seed-play").disabled=!valid;
+      byId("romb-seed-fixed").disabled=!valid;
+      byId("romb-seed-previous").disabled=!!error;
       byId("romb-seed-xor").setAttribute("aria-pressed",String(!xnor));
       byId("romb-seed-xnor").setAttribute("aria-pressed",String(xnor));
+      for (const name of ["fixed","previous"]) {
+        byId("romb-seed-"+name).setAttribute("aria-pressed",String(source===name));
+      }
       return valid ? {row,axis} : null;
     }
     function applySeed(play=false,ordinary=false) {
@@ -26753,6 +26875,7 @@
       options.seedTop=mode==="tip";
       options.seedAxis=!!data?.axis;
       options.seedXnor=xnor;
+      options.passSource=data ? source : "normal";
       options.salutSeed=false;
       reset();
       save();
@@ -26769,6 +26892,7 @@
       input.value=options.seedRow;
       mode=options.seedAxis ? "axis" : options.seedTop ? "tip" : "base";
       xnor=options.seedXnor;
+      source=options.passSource;
       readSeed();
       panel.hidden=false;
       open.setAttribute("aria-expanded","true");
@@ -26785,6 +26909,13 @@
     panel.addEventListener("wheel",e=>e.stopPropagation(),{passive:true});
     byId("romb-seed-xor").onclick=()=>{xnor=false;editSeed();};
     byId("romb-seed-xnor").onclick=()=>{xnor=true;editSeed();};
+    for (const name of ["fixed","previous"]) {
+      byId("romb-seed-"+name).onclick=()=>{
+        if (name==="previous" && !input.value.trim()) return togglePrevious();
+        source=source===name ? "normal" : name;
+        applySeed();
+      };
+    }
     byId("romb-seed-close").onclick=closePanel;
     byId("romb-seed-default").onclick=()=>{applySeed(false,true);closePanel();};
     byId("romb-seed-show").onclick=()=>applySeed();

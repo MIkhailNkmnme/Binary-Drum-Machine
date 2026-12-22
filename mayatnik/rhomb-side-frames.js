@@ -39,6 +39,18 @@ window.RhombSideFrames=(()=>{
     seedCells(row,xnor,baseWidth,axis,(x,y,bit)=>{val[(top+y)*W+center+x]=bit;});
   }
 
+  // Cache only the last seed. The moving field never writes to these rows.
+  let cached;
+  function pattern(row,xnor,baseWidth,axis) {
+    if (cached && cached.row===row && cached.xnor===xnor &&
+        cached.baseWidth===baseWidth && cached.axis===axis) return cached;
+    const height=baseWidth ? baseWidth-row.length+1 : row.length;
+    const radius=baseWidth ? row.length-1 : 0, step=axis ? 1 : 2;
+    const rows=Array.from({length:height},(_,r)=>new Uint8Array(2*(radius+r)/step+1));
+    seedCells(row,xnor,baseWidth,axis,(x,y,bit)=>{ rows[y][(x+radius+y)/step]=bit; });
+    return cached={row,xnor,baseWidth,axis,rows,radius,step};
+  }
+
   // Store a single lossless tile per pair, independent of canvas zoom.
   // The common empty/zero/one case uses two bits per cell.
   function pack(colors,bits) {
@@ -125,5 +137,5 @@ window.RhombSideFrames=(()=>{
     }
     return {expand,paint,clear,get count(){return pairs.length;}};
   }
-  return {create,seed};
+  return {create,seed,pattern};
 })();
