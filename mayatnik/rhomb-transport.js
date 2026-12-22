@@ -419,6 +419,35 @@ window.RhombTransport = (() => {
     return {controls, strobeManualButton, strobeAutoButton};
   }
 
+  // The slider labels sit in several stacking contexts. Clip an inversion of
+  // the backdrop to their glyphs without clipping the underlying drag targets.
+  function mountHubCutouts(host, outputs) {
+    if (!CSS.supports("backdrop-filter","invert(1)") || !CSS.supports("clip-path","url(#shape)")) return;
+    const make=tag=>document.createElementNS("http://www.w3.org/2000/svg",tag);
+    const svg=make("svg"), defs=make("defs");
+    svg.setAttribute("width","0");
+    svg.setAttribute("height","0");
+    svg.setAttribute("aria-hidden","true");
+    svg.style.position="absolute";
+    svg.append(defs);
+    host.append(svg);
+    for (const output of outputs) {
+      const clip=make("clipPath"), text=make("text");
+      clip.id=output.id+"-glyphs";
+      text.setAttribute("x","3");
+      text.setAttribute("y","8");
+      text.setAttribute("dominant-baseline","central");
+      text.classList.add("hub-cutout-text");
+      clip.append(text);
+      defs.append(clip);
+      output.style.setProperty("--hub-glyphs","url(#"+clip.id+")");
+      const sync=()=>{text.textContent=output.textContent;};
+      sync();
+      new MutationObserver(sync).observe(output,{childList:true,characterData:true,subtree:true});
+    }
+    host.classList.add("hub-cutouts");
+  }
+
   function mountBrand({host, byId, draftTwo, branded, controls, mountStrobeShortcuts,
                        onAnchor, onFrameGuide, getFrames, syncFrameSlider, fieldBoard}) {
     const {transport,playCell,loopMenu,footerSpeed}=controls;
@@ -639,6 +668,7 @@ window.RhombTransport = (() => {
         },true);
       }
       brandAnchor.append(targetFrame, actualFrame);
+      if (hubPlayer) mountHubCutouts(host,[targetFrame,actualFrame,byId("romb-speed-value")]);
       const ns = "http://www.w3.org/2000/svg";
       const textMasks = serpBrand ? [] : [brandName, brandDomain].map((button, index) => {
         const svg = button.querySelector("svg"), glyphs = svg?.querySelector("path, text");

@@ -18824,11 +18824,60 @@
     group.className="romb-background-panel";
     const host=hubPlayer ? byId("romb-hub-scene-controls") : root;
     host.append(tab,group);
+    const paletteKey="romb-serp-colors-v1";
+    const colors=["#21627e","#e1f2ec"];
+    try {
+      const saved=JSON.parse(localStorage.getItem(paletteKey));
+      if (Array.isArray(saved) && saved.length===2 && saved.every(c=>/^#[0-9a-f]{6}$/i.test(c)))
+        colors.splice(0,2,...saved);
+    } catch { /* Optional local colours. */ }
+    let repaint=0;
+    const swatches=colors.map((color,index)=>{
+      const swatch=document.createElement("label"), picker=document.createElement("input");
+      swatch.className="romb-serp-color";
+      swatch.title=index ? "Цвет единиц узора" : "Цвет фона";
+      const mark=document.createElement("span");
+      mark.textContent=String(index);
+      mark.setAttribute("aria-hidden","true");
+      picker.type="color";
+      picker.value=color;
+      picker.setAttribute("aria-label",swatch.title);
+      swatch.style.setProperty("--sample",color);
+      picker.addEventListener("input",()=>{
+        colors[index]=picker.value;
+        swatch.style.setProperty("--sample",picker.value);
+        if (!layer) buttons[CENTER].click();
+        else if (!repaint) repaint=requestAnimationFrame(()=>{
+          repaint=0;
+          if (layer) draw(layer.width,layer.height,true);
+        });
+      });
+      picker.addEventListener("change",()=>{
+        try { localStorage.setItem(paletteKey,JSON.stringify(colors)); } catch { /* Optional. */ }
+      });
+      swatch.append(mark,picker);
+      group.append(swatch);
+      return swatch;
+    });
     function positionPanel() {
       if (group.hidden) return;
       const pos=dockTabPanel(tab,group.offsetWidth,group.offsetHeight);
       group.style.left=pos.x+"px";
       group.style.top=pos.y+"px";
+      // The two inverted triangles fit the gaps beside the tab on any edge.
+      const box=tab.getBoundingClientRect(),edge=tab.dataset.tabEdge || "top";
+      const side=sideEdge(edge),depth=side?box.width:box.height,span=side?box.height:box.width;
+      for (const [i,swatch] of swatches.entries()) {
+        const cx=box.left+box.width/2+(side?0:(i-.5)*span);
+        const cy=box.top+box.height/2+(side?(i-.5)*span:0);
+        const half=span*.42;
+        const fallback=depth<18 || (side ? cy<half || cy+half>innerHeight : cx<half || cx+half>innerWidth);
+        swatch.dataset.edge=fallback?"top":edge;
+        swatch.style.width=(fallback?32:2*half)+"px";
+        swatch.style.height=(fallback?16:depth*.84)+"px";
+        swatch.style.left=(fallback ? (i?group.offsetWidth-17:17) : cx-pos.x)+"px";
+        swatch.style.top=(fallback ? 8 : cy-pos.y)+"px";
+      }
     }
     function showPanel(open) {
       group.hidden=!open;
@@ -18947,29 +18996,24 @@
         showShareStatus("Браузер не смог отобразить сетку Серпинского.");
         return;
       }
-      const {left,bottom,bit}=window.RhombFourTriangles.screenSampler({width,height,tip,turns});
+      const {bit}=window.RhombFourTriangles.screenSampler({width,height,tip,turns});
+      // Both empty positions and zeroes belong to the same opaque background.
+      const pixels=colors.map(hex=>{
+        const rgb=parseInt(hex.slice(1),16);
+        return new Uint32Array(Uint8Array.of(rgb>>16,rgb>>8,rgb,255).buffer)[0];
+      });
       const band = ctx.createImageData(width, Math.min(128, height));
-      const data = band.data;
+      const data = new Uint32Array(band.data.buffer);
       for (let top = 0; top < height; top += band.height) {
-        data.fill(0);
         const rows = Math.min(band.height, height - top);
         for (let j = 0; j < rows; j++) {
           const screenY = top + j;
-          for (let col = left; col < width; col++) {
-            const one=bit(col,screenY);
-            if (one<0) continue;
-            const offset = 4 * (j * width + col);
-            data[offset] = one ? 225 : 33;
-            data[offset+1] = one ? 242 : 98;
-            data[offset+2] = one ? 236 : 126;
-            data[offset+3] = 255;
+          for (let col = 0; col < width; col++) {
+            data[j*width+col]=pixels[bit(col,screenY)===1?1:0];
           }
         }
         ctx.putImageData(band, 0, top, 0, 0, width, rows);
       }
-      ctx.fillStyle = "#ff00ff";
-      if (left) ctx.fillRect(0, 0, 1, height);
-      if (bottom) ctx.fillRect(0, height - 1, width, 1);
     }
     // The board paints its own base first. The pattern sits below every
     // field and control, including in fullscreen, so no panel cutouts are needed.

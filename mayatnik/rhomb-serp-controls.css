@@ -1531,7 +1531,7 @@ html.romb-hub-scene #rhomb-pendulum #romb-hub-presets {
 html.romb-hub-scene .romb-hub-player #romb-hub-brand-anchor {
   --hub-raise:calc(var(--romb-play-size) / 2);
   & :is(.romb-brand-frame-value,#romb-brand-frame-marker,#romb-brand-actual-frame-marker,
-      .romb-frame-speed,#romb-frame-control) {
+      #romb-frame-control) {
     translate:0 calc(-1 * var(--hub-raise));
   }
 }
@@ -1566,6 +1566,21 @@ html.romb-hub-scene .romb-hub-player #romb-hub-brand-anchor {
   box-sizing:border-box; padding:1px; margin:0; width:var(--serp-width,120px);
   background:#0b1620; color:#94e4ff; border-block:1px solid #78cde4;
   user-select:none;
+  & .romb-serp-color {
+    position:absolute; translate:-50% -50%; z-index:1; isolation:isolate;
+    box-sizing:border-box; display:grid; place-items:center; padding-top:5px;
+    clip-path:polygon(50% 0,100% 100%,0 100%); background:#91dbf2; color:white;
+    font:700 11px/1 monospace; text-shadow:0 1px 2px black,0 -1px 2px black;
+    cursor:pointer; pointer-events:auto;
+    &::before {content:""; position:absolute; inset:1.5px 3px 1px; clip-path:inherit; background:var(--sample); z-index:-1}
+    &:is(:hover,:focus-within) {background:white}
+    rotate:var(--turn,0deg);
+    &[data-edge="bottom"] {--turn:180deg}
+    &[data-edge="left"] {--turn:-90deg}
+    &[data-edge="right"] {--turn:90deg}
+    & span {rotate:calc(0deg - var(--turn,0deg)); pointer-events:none}
+    & input {position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer}
+  }
   & .romb-group-title {
     display:grid; place-items:center; height:var(--bg-row); padding:0; margin:0;
     background:#162b3a; color:inherit; text-transform:uppercase;
@@ -1610,18 +1625,51 @@ html.romb-hub-scene .romb-hub-player #romb-hub-brand-anchor {
   }
 }
 
-/* A solid dark edge keeps the scrubbers legible over both colours of the Hub pattern. */
-html.romb-hub-scene #rhomb-pendulum .romb-hub-player #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+/* Hub only. The output and its drag grip keep their original dimensions. */
+html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
+  --hub-digit:12px;
+  &.romb-draft-mobile { --hub-digit:10px; }
+  & .hub-cutout-text, & #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) > span {
+    font:600 var(--hub-digit)/14px monospace; font-variant-numeric:tabular-nums;
+  }
+  & #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+    --frame-number-bg:transparent;
+    & #romb-frame-control::after, & #romb-brand-actual-frame::before, & #romb-speed-value::before { content:none; }
+    & :is(.romb-brand-frame-value,#romb-speed-value) > span {
+      color:#fff; background:transparent; text-shadow:0 0 2px #000,0 0 1px #000;
+    }
+    & #romb-brand-frame-marker {
+      opacity:1;
+      background:repeating-linear-gradient(to top,#fff 0 5px,transparent 5px 8px) center bottom / 2px 100% no-repeat;
+    }
+    & #romb-speed-value::after {
+      background:linear-gradient(#fff,#fff) center top / 2px var(--romb-play-size) no-repeat;
+    }
+  }
+}
+
+/* A transparent iframe cannot sample the parent page. Keep the plain
+   foreground there. The local speed track must not isolate its backdrop. */
+html.romb-hub-scene #rhomb-pendulum:not(:has(#romb-board.romb-field-without-background)) .romb-hub-player.hub-cutouts #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+  & .romb-frame-speed .value-control { clip-path:none; }
+  & #romb-brand-target-frame > span { position:relative; inset:auto; }
+  & :is(.romb-brand-frame-value,#romb-speed-value) > span {
+    color:transparent; text-shadow:none;
+    &::after {
+      content:""; position:absolute; left:0; right:0; top:calc(50% - 8px); height:16px;
+      pointer-events:none; clip-path:var(--hub-glyphs); backdrop-filter:invert(1);
+    }
+  }
   & #romb-brand-frame-marker {
-    opacity:1;
-    background:
-      repeating-linear-gradient(to top,#fff 0 5px,transparent 5px 8px) center bottom / 2px 100% no-repeat,
-      repeating-linear-gradient(to top,#000 0 6px,transparent 6px 8px) center bottom / 4px 100% no-repeat;
+    background:none; backdrop-filter:invert(1);
+    mask:
+      repeating-linear-gradient(to top,#000 0 5px,transparent 5px 8px) center bottom / 2px 100% no-repeat,
+      linear-gradient(to bottom,#000 calc(50% - var(--frame-gap)),
+        transparent calc(50% - var(--frame-gap)) calc(50% + var(--frame-gap)),#000 calc(50% + var(--frame-gap)));
+    mask-composite:intersect;
   }
   & #romb-speed-value::after {
-    background:linear-gradient(to right,#000 1px,#acffcd 1px 3px,#000 3px) center top / 4px var(--romb-play-size) no-repeat;
-  }
-  & :is(#romb-brand-target-frame,#romb-brand-actual-frame,#romb-speed-value) > span {
-    text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,0 0 2px #000;
+    background:none; backdrop-filter:invert(1);
+    mask:linear-gradient(#000,#000) center top / 2px var(--romb-play-size) no-repeat;
   }
 }
