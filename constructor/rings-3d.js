@@ -15,7 +15,7 @@ const RingVolume=(()=>{
       frame=0;
       if (canvas.hidden) return;
       const {rings,h,pos,edges,route,common,colors,gold}=scene;
-      const square=$('volumeShape').value==='square', n=rings[h][pos];
+      const square=scene.growth || $('volumeShape').value==='square', n=rings[h][pos];
       const cy=Math.cos(yaw),sy=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
       // t — доля периметра, начало у дальнего левого угла или на задней дуге.
       function world(k,t) {
@@ -47,6 +47,11 @@ const RingVolume=(()=>{
       }
       ctx.clearRect(0,0,size,size);
       ctx.lineJoin=ctx.lineCap='round';
+      if (scene.growth) {
+        hits=[];
+        scene.growth.draw(ctx,pixel,world);
+        return;
+      }
       const points=[[]], nodes=[], active=[], labels=[];
       const marked=new Set(route.map(a=>a.k+'/'+a.v));
       for (let k=1;k<=8;k++) {

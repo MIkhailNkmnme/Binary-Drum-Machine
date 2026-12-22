@@ -127,15 +127,27 @@ const PyramidRings=(()=>{
   $('seqHide').onclick=()=>{route=[];render();};
   const volume=RingVolume.create(pick);
   const flatHelp=$('topHelp').textContent;
-  function view(active) {
+  let growing=false;
+  const growth=XorLevels.create(draw,()=>binary(rings[h][pos],h));
+  function view(active,build=false) {
+    growing=build;
+    growth.pause();
+    for (const key of ['seqBar','seqSteps','seqStatus','topPanel','volumeShape']) $(key).hidden=build;
+    document.querySelector('.topLegend').hidden=build;
+    $('growPanel').hidden=!build;
+    $('tUse').title=build?'Передать текущую строку в генератор':'Передать выбранную ось в генератор';
+    $('tUse').setAttribute('aria-label',$('tUse').title);
+    selected($('growMode'),build);
+    if (build) growth.init();
     disk.hidden=active;
     $('volumeDisk').hidden=$('volumeTools').hidden=!active;
     selected($('flatView'),!active);
-    selected($('volumeView'),active);
+    selected($('volumeView'),active && !build);
     $('topHelp').textContent=active?
       'Потяните для вращения. Масштаб — двумя пальцами или колесом. Нажмите узел для выбора. Для перестановки нажмите «Обменять» и укажите второе место.':flatHelp;
     draw();
   }
+  $('growMode').onclick=()=>view(true,true);
   $('volumeView').onclick=()=>view(true);
   $('flatView').onclick=()=>view(false);
   function draw(target) {
@@ -152,7 +164,7 @@ const PyramidRings=(()=>{
       });
     }
     if (disk.hidden) {
-      volume.update({rings,h,pos,edges,route,common,colors,gold});
+      volume.update({rings,h,pos,edges,route,common,colors,gold,growth:growing?growth:null});
       return;
     }
     // Оставляем линии в промежутке между двумя соседними кольцами.
@@ -375,7 +387,8 @@ const PyramidRings=(()=>{
     ({rings,kind,h,pos}=undo.pop());
     armed=false;render();
   };
-  return {sequence,axis:()=>binary(rings[h][pos],h),open(id,depth) {
+  return {sequence,axis:()=>growing?growth.current():binary(rings[h][pos],h),open(id,depth) {
+    if (rings && growing) view(true);
     if (!rings) {
       const level=Number(params.get('level'));
       h=levels.includes(level)?level:depth||3;
@@ -384,7 +397,7 @@ const PyramidRings=(()=>{
       navigate(h,id>>(8-h));
       $('seqText').value=standardRows().join(', ');
       if (params.get('seq')==='1') sequence(standardRows());
-      view(params.get('view')==='3d');
+      view(['3d','xor'].includes(params.get('view')),params.get('view')==='xor');
     } else {armed=false;render();}
   }};
 })();

@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1111"></script>
 <script defer src="phases.js?v=17"></script>
 <script defer src="app.js?v=12"></script>
-<script defer src="rings-3d.js?v=22"></script>
-<script defer src="rings.js?v=22"></script>
+<script defer src="xor-levels.js?v=23"></script>
+<script defer src="rings-3d.js?v=23"></script>
+<script defer src="rings.js?v=23"></script>
 <script defer src="tree.js?v=21"></script>
 <script defer src="spread.js?v=17"></script>
 <script defer src="../_js/initial-rows.js?v=2"></script>
@@ -27,7 +28,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.022</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.023</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -350,6 +351,7 @@
       <div id="volumeBar" class="vbar">
         <button id="flatView" title="Кольца сверху">Сверху</button>
         <button id="volumeView" title="Объёмная пирамида из восьми уровней">3D</button>
+        <button id="growMode" title="Строить следующие строки по XOR">Рост XOR</button>
         <span id="volumeTools" hidden>
           <select id="volumeShape" aria-label="Форма уровней"><option value="square">Пирамида</option><option value="circle">Конус</option></select>
           <button id="volumeOut" title="Уменьшить">−</button>
@@ -360,6 +362,33 @@
       <canvas id="volumeDisk" hidden width="1440" height="1440" aria-label="Вращаемая пирамида. Нажмите узел для выбора"></canvas>
       <canvas id="topDisk" width="1440" height="1440" aria-label="Восемь колец пирамид. Перетащите пирамиду внутри кольца"></canvas>
       <div class="topLegend"><span>● I · нечётные</span><span>● II · чётные</span><span>● Нет общей фазы</span><span>━ Родство</span></div>
+    </div>
+    <div id="growPanel" hidden>
+      <strong>Пирамида · строка за строкой</strong>
+      <form class="vbar" id="growForm">
+        <label class="vwide">Начало <input id="growSeed" value="1" maxlength="128" autocomplete="off" spellcheck="false"></label>
+        <label>Строк <input id="growCount" type="number" min="1" max="128" value="16"></label>
+        <button title="Начать с первой строки">Начать</button>
+      </form>
+      <div class="vbar">
+        <button id="growOne" title="Начать с единицы">Из 1</button>
+        <button id="growAxis" title="Построить от выбранной оси кольца">Из оси</button>
+        <button id="growRow" title="Начать с текущей строки">Из строки</button>
+      </div>
+      <div id="growError" role="alert"></div>
+      <div class="vbar">
+        <button id="growFirst" title="Первая строка">|◀</button>
+        <button id="growPrev" title="На строку назад">◀</button>
+        <button id="growPlay" title="Пуск или пауза">▶ Пуск</button>
+        <button id="growNext" title="Добавить строку">▶</button>
+        <button id="growLast" title="Построить всё">▶|</button>
+        <select id="growSpeed" aria-label="Скорость построения"><option value="1">1/с</option><option value="2">2/с</option><option value="5">5/с</option><option value="10">10/с</option></select>
+      </div>
+      <input id="growSeek" type="range" min="1" max="16" value="1" aria-label="Построено строк">
+      <div id="growStats"></div>
+      <small>Каждый бит — XOR двух соседей сверху. За краями строки стоят нули. На четырёх гранях одна и та же строка, в сумме она учтена один раз.</small>
+      <div id="growList"></div>
+      <small>Нажмите строку, чтобы остановиться на ней. Поверните пирамиду мышью или пальцем.</small>
     </div>
     <div id="topPanel">
       <div class="vbar">
