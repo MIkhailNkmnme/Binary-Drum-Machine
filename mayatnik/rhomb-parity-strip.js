@@ -1,7 +1,7 @@
 /* Two complementary masks of the same source coordinates at each level bit. */
 (() => {
   'use strict';
-  function mount({board,settings,options,select,onOpenChange,colour,bitAt,originalInk}) {
+  function mount({board,settings,levelGroups,options,select,onOpenChange,colour,bitAt,originalInk}) {
     const el=(tag,props={})=>Object.assign(document.createElement(tag),props);
     const root=el('section',{id:'romb-parity-strip'});
     root.setAttribute('aria-label','Чётные и нечётные уровни по разрядам');
@@ -143,7 +143,8 @@
     const move=root.querySelector('[data-window]');
     const blocked=el('span',{role:'status',hidden:true,textContent:'Разрешите всплывающие окна для этого сайта.'});
     move.after(blocked);
-    const isOpen=()=>!root.hidden;
+    let controlsOnly=false;
+    const isOpen=()=>!root.hidden && !controlsOnly;
     const overview=root.querySelector('[data-overview]'), back=root.querySelector('[data-return]');
     const transport=root.querySelector('.parity-play');
     for (const button of transport.querySelectorAll('button')) {
@@ -170,7 +171,7 @@
       autoFit=fit;
       if (isOpen() && options().parityOnly) arrange();
     }
-    const gallery=()=>!popup || expanded;
+    const gallery=()=>!controlsOnly && (!popup || expanded);
     // Both columns stay in the same layout slots. Only their painted
     // positions change, so dragging does not move or resize the rhombs.
     const header=panel.querySelector('header'), filter=selected.parentElement;
@@ -191,15 +192,32 @@
       }
     }
     const positionKey='romb-parity-panel-position';
-    let home={x:0,y:0}, drag=null, moved=false;
+    let home={x:0,y:0}, controlsHome=null, drag=null, moved=false;
     const validPoint=p=>Number.isFinite(p?.x) && Number.isFinite(p?.y);
     try {
       const saved=JSON.parse(localStorage.getItem(positionKey));
       if (validPoint(saved) && (!saved.second || validPoint(saved.second))) home=saved;
+      const docked=JSON.parse(localStorage.getItem(positionKey+'-controls'));
+      if (validPoint(docked) && (!docked.second || validPoint(docked.second))) controlsHome=docked;
     } catch { /* Storage is optional. */ }
     const clamp=(v,limit)=>Math.max(0,Math.min(Math.round(v),limit));
-    function placePanel(position=home,active=-1) {
+    // The two palette columns and the two bit columns share a centre line.
+    // Follow the tab until the user chooses a position for the controls.
+    function besideLevels() {
+      const box=levelGroups.getBoundingClientRect(), edge=levelGroups.dataset.edge;
+      const w=panel.offsetWidth, h=panel.offsetHeight;
+      const x=box.left+(box.width-w)/2, y=box.top+(box.height-h)/2;
+      const sides={
+        top:{x,y:box.bottom+2},bottom:{x,y:box.top-h-2},
+        left:{x:box.right+2,y},right:{x:box.left-w-2,y}
+      };
+      const order=[edge,'top','left','right','bottom'];
+      return order.map(key=>sides[key]).find(p=>p && p.x>=-2 && p.y>=0 &&
+        p.x+w<=root.clientWidth+2 && p.y+h<=root.clientHeight) || sides[edge] || sides.top;
+    }
+    function placePanel(position,active=-1) {
       if (popup || expanded || root.hidden) return;
+      position??=controlsOnly ? controlsHome || besideLevels() : home;
       const width=columns[0].offsetWidth, pitch=width+1;
       const maxX=root.clientWidth-width-4, maxY=columns.map(c=>root.clientHeight-c.offsetHeight);
       const points=[position,position.second || position].map((p,i)=>({
@@ -259,8 +277,10 @@
     function finishDrag(event) {
       if (drag?.id!==event.pointerId) return;
       if (event.type==='pointerup' && drag.current) {
-        home=placePanel(drag.current) || home;
-        try {localStorage.setItem(positionKey,JSON.stringify(home));} catch {}
+        const position=placePanel(drag.current) || drag.start;
+        if (controlsOnly) controlsHome=position;
+        else home=position;
+        try {localStorage.setItem(positionKey+(controlsOnly ? '-controls' : ''),JSON.stringify(position));} catch {}
       } else placePanel();
       columns[drag.index].removeAttribute('data-dragging');
       drag=null;
@@ -275,6 +295,8 @@
       event.stopImmediatePropagation();
     },true);
     function syncLayout(){
+      root.toggleAttribute('data-controls-only',controlsOnly);
+      rows.hidden=controlsOnly;
       splitHeader(!popup && !expanded);
       root.toggleAttribute('data-gallery',gallery());
       sourceRow.hidden=!gallery();
@@ -286,6 +308,11 @@
         body.style.removeProperty('height');
       }
       overview.textContent=expanded ? 'Настройки' : popup ? 'Все ромбы' : 'Во всё поле';
+      if (controlsOnly) {
+        overview.title='Показать все разряды без панели настроек';
+        placePanel();
+        return;
+      }
       overview.title=expanded ? 'Вернуть настройки ленты' : 'Вместить все разряды на поле без панели настроек';
       placePanel();
       arrange();
@@ -299,7 +326,10 @@
       rows.scrollTop=0;
       syncLayout();
     }
-    overview.onclick=()=>setOverview(!expanded);
+    overview.onclick=()=>{
+      if (controlsOnly) open();
+      setOverview(!expanded);
+    };
     back.onclick=()=>{close();showField();};
     // The selected side follows the field zoom. Place the original next
     // to it, then lay out the remaining pairs in mirrored columns.
@@ -454,7 +484,10 @@
         html body#rhomb-pendulum #romb-parity-strip{inset:0;width:100%;height:100%}
       `}));
       const savedScroll=rows.scrollTop, savedSettings=settings.scrollTop;
+      const startFromControls=controlsOnly;
+      controlsOnly=false;
       transfer(child);
+      if (startFromControls) onOpenChange(true);
       ready.then(()=>{
         if (popup!==child || child.closed) return;
         rows.scrollTop=savedScroll;
@@ -467,18 +500,29 @@
       });
       child.addEventListener('pagehide',()=>{if (popup===child) transfer(null);},{once:true});
     };
+    function showControls(){
+      if (isOpen() || levelGroups.hidden) return;
+      controlsOnly=true;
+      root.hidden=false;
+      syncLayout();
+    }
     function close(){
-      if (!isOpen()) return;
+      if (root.hidden) return;
+      const wasOpen=isOpen();
       if (expanded) setOverview(false);
       clear();
       for (const picker of settings.querySelectorAll('details[open]')) picker.open=false;
       root.hidden=true;
       blocked.hidden=true;
       dock();
-      onOpenChange(false);
+      if (wasOpen) {
+        showControls();
+        onOpenChange(false);
+      }
     }
     function open(){
       if (isOpen()) return close();
+      controlsOnly=false;
       root.hidden=false;
       syncLayout();
       showField();
@@ -661,8 +705,9 @@
     const fmt=new Intl.NumberFormat('ru-RU');
     function sync(current,maxDepth){
       const o=options(), only=o.parityOnly;
-      if (isOpen()) {
+      if (!root.hidden) {
         for (const refresh of palettes) refresh();
+        if (controlsOnly && current) caption.textContent=current.kind+' '+current.number+' · 1–'+maxDepth;
         selected.hidden=!only;
         if (only) {
           selected.dataset.bit=only.side;
@@ -722,7 +767,9 @@
       if (layoutChanged || only || focusBox) arrange();
       schedule();
     }
-    return {sync,clear,open,close,isOpen,setScale};
+    return {sync,clear,open,close,isOpen,setScale,showControls,
+      reposition(){if (controlsOnly) placePanel();}
+    };
   }
   window.RhombParityStrip={mount};
 })();

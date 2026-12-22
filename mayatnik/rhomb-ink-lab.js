@@ -724,8 +724,10 @@
         levels.setAttribute('aria-pressed',String(enabled));
         if (levelGroups) {
           stripButton.hidden=!enabled;
+          const justEnabled=enabled && levelGroups.hidden;
           levelGroups.hidden=!enabled;
           if (enabled) {
+            if (justEnabled) strip.showControls();
             syncPalettes();
             positionGroups();
           }
@@ -983,9 +985,12 @@
           font:400 16px/15px "Zerk Serp Mini","Zerk Teletype",monospace}
         #rhomb-pendulum #romb-parity-launcher::before{
           content:"";position:absolute;inset:2px;clip-path:inherit;background:#132532;z-index:-1}
-        #rhomb-pendulum #romb-parity-launcher:is(:hover,:focus-visible)::before{inset:4px}
-        #rhomb-pendulum #romb-parity-launcher[aria-pressed=true]{color:#0b1721}
-        #rhomb-pendulum #romb-parity-launcher[aria-pressed=true]::before{background:var(--tab-edge)}
+        #rhomb-pendulum #romb-parity-launcher:is(:hover,:focus-visible){color:white;background:var(--tab-edge)}
+        #rhomb-pendulum #romb-parity-launcher:is([aria-pressed=true],:active) span{
+          position:absolute;inset:4px;clip-path:inherit;display:grid;place-items:center;isolation:isolate;
+          background:linear-gradient(90deg,#ffcf7d 50%,#76cfef 50%)}
+        #rhomb-pendulum #romb-parity-launcher:is([aria-pressed=true],:active) span::before{
+          content:"";position:absolute;inset:2px;clip-path:inherit;background:#132532;z-index:-1}
         #rhomb-pendulum #romb-parity-launcher[hidden],
         #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-parity-launcher{display:none}
         #romb-level-groups{position:fixed;z-index:64;display:grid;grid-template-columns:repeat(2,124px);
@@ -1759,13 +1764,11 @@
         zeroTools.append(pickerLabel,solid,linked,brightness);
         settings.append(zeroTools);
         strip=window.RhombParityStrip.mount({
-          board,settings,options:()=>o,bitAt,originalInk,
+          board,settings,levelGroups,options:()=>o,bitAt,originalInk,
           onOpenChange(open) {
             stripButton.setAttribute('aria-pressed',String(open));
-            if (open) {
-              syncDepths();
-              if (!current?.sources.length) change(true);
-            }
+            syncDepths();
+            if (open && !current?.sources.length) change(true);
           },
           select(part) {
             o.parityOnly=part && {...part,fixed:true};
@@ -1800,7 +1803,7 @@
         stripButton.innerHTML='<span aria-hidden="true">Л</span>';
         stripButton.dataset.rombHoverTitle='Лента';
         stripButton.dataset.userLabel='';
-        stripButton.setAttribute('aria-label','Лента разрядов слева от поля');
+        stripButton.setAttribute('aria-label','Показать или скрыть ленту разрядов на поле');
         stripButton.setAttribute('aria-controls','romb-parity-strip');
         stripButton.setAttribute('aria-pressed','false');
         window.addEventListener('storage',e=>{if (e.key===presetKey) renderPresets();});
@@ -2085,6 +2088,7 @@
           levelGroups.style.left=pos.x+'px';
           levelGroups.style.top=pos.y+'px';
           placeLevelList(pos.x,pos.y);
+          strip.reposition();
         };
         levels.after(stripButton,levelGroups);
         window.addEventListener('resize',positionGroups);
