@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Битполевой конструктор Зеркалиус</title>
 <link rel="stylesheet" href="../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 <script defer src="../_js/hub-button-text.js?v=547"></script>
 <script defer src="../mayatnik/mayatnik-core.js?v=1111"></script>
 <script defer src="phases.js?v=17"></script>
 <script defer src="app.js?v=12"></script>
-<script defer src="tree.js?v=18"></script>
+<script defer src="rings.js?v=20"></script>
+<script defer src="tree.js?v=20"></script>
 <script defer src="spread.js?v=17"></script>
 <script defer src="../_js/initial-rows.js?v=2"></script>
 <script defer src="../_js/horr-rows.js?v=1"></script>
@@ -25,7 +26,7 @@
     <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="none" stroke="currentColor" d="M18 1 35 18 18 35 1 18Z M10 10 26 26 M26 10 10 26"/><path fill="currentColor" d="M18 1 26 10 10 10Z M1 18 10 10 10 26Z M35 18 26 26 26 10Z"/><path fill="#ffc269" d="M10 26H26L18 35Z"/></svg>
     <span>Хаб</span>
   </a>
-  <h1>Битполевой конструктор Зеркалиус</h1><small>0.019</small>
+  <h1>Битполевой конструктор Зеркалиус</h1><small>0.020</small>
   <div class="actions">
     <button id="undo" title="Отменить правку">↶</button>
     <button id="open" title="Открыть проект из файла JSON">↥ JSON</button>
@@ -330,10 +331,38 @@
     <strong id="treeTitle">Дерево XOR · 256 пирамид</strong>
     <button id="tTreeMode" title="Обычное дерево по строкам">Дерево</button>
     <button id="tRingMode" title="Соседние оси с чередованием совпадающих фаз">Кольцо</button>
+    <button id="tTopMode" title="Все восемь колец, вид сверху">Все кольца</button>
     <button id="tAll" title="Выбрать корень дерева">Все 256</button>
     <button id="tUse" title="Передать выбранную восьмибитную ось в генератор">В генератор</button>
     <button id="tClose" title="Вернуться без изменений">Закрыть</button>
   </div>
+  <section id="tTop" hidden>
+    <div class="topMap">
+      <canvas id="topDisk" width="1440" height="1440" aria-label="Восемь колец пирамид. Перетащите пирамиду внутри кольца"></canvas>
+      <div class="topLegend"><span>● I · нечётные</span><span>● II · чётные</span><span>● Нет общей фазы</span><span>━ Родство</span></div>
+    </div>
+    <div id="topPanel">
+      <div class="vbar">
+        <button id="topFamily" title="Пары потомков рядом в порядке Грея">По родителям</button>
+        <button id="topAlternate" title="Чередовать общую фазу на каждом переходе">Чередование</button>
+        <label><input id="topLines" type="checkbox" checked> Все связи</label>
+      </div>
+      <div id="topLevels" aria-label="Выберите кольцо"></div>
+      <div class="vbar">
+        <button id="topPrev" title="Предыдущая пирамида">◀</button>
+        <label>Место <input id="topPos" type="number" min="1"></label>
+        <button id="topNext" title="Следующая пирамида">▶</button>
+        <button id="topSwap" title="Обменять выбранную пирамиду со второй">Обменять</button>
+        <button id="topUndo" title="Отменить последнюю перестановку">↶</button>
+      </div>
+      <div id="topHint" role="status"></div>
+      <div id="topParent"></div>
+      <div id="topThree"></div>
+      <div id="topChildren"></div>
+      <div id="topStats"></div>
+      <small>Перетащите пирамиду вдоль кольца или нажмите «Обменять» и выберите второе место. Нажмите родителя или потомка, чтобы перейти на его кольцо.</small>
+    </div>
+  </section>
   <section id="tRing" hidden>
     <div class="rWheel">
       <canvas id="rDisk" width="1200" height="1200" aria-label="Кольцо 256 осей. Выберите сектор"></canvas>

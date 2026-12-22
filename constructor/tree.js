@@ -157,15 +157,21 @@ const XorTree=(()=>{
     $('rPlay').firstChild.textContent='Ⅱ Пауза';
     selected($('rPlay'),true);
   }
-  function mode(isRing) {
+  function mode(isRing,top=false) {
     pauseRing();
-    $('tRing').hidden=!isRing;
-    $('tBranch').hidden=$('tAll').hidden=isRing;
-    selected($('tTreeMode'),!isRing);
+    $('tTop').hidden=!top;
+    $('tRing').hidden=!isRing || top;
+    $('tUse').title=top?'Передать выбранную ось из кольца в генератор':'Передать восьмибитную ось в генератор';
+    $('tUse').setAttribute('aria-label',$('tUse').title);
+    selected($('tTopMode'),top);
+    $('tBranch').hidden=$('tAll').hidden=isRing || top;
+    selected($('tTreeMode'),!isRing && !top);
     selected($('tRingMode'),isRing);
-    if (isRing) showRing();
+    if (top) PyramidRings.open(id,depth);
+    else if (isRing) showRing();
     else select(id,depth);
   }
+  $('tTopMode').onclick=()=>mode(false,true);
   $('tTreeMode').onclick=()=>mode(false);
   $('tRingMode').onclick=()=>mode(true);
   $('rPlay').onclick=()=>ticker?pauseRing():playRing();
@@ -343,12 +349,12 @@ const XorTree=(()=>{
   $('tPrev').onclick=()=>select((id+255)%256,depth);
   $('tNext').onclick=()=>select((id+1)%256,depth);
   $('tClose').onclick=()=>dialog.close();
-  $('tUse').onclick=()=>{dialog.close();apply(leaves[id].axis);};
+  $('tUse').onclick=()=>{dialog.close();apply($('tTop').hidden?leaves[id].axis:PyramidRings.axis());};
   return {open(axis,callback) {
     if (!leaves.length) {build(); initRing(); prepareDisk();}
     apply=callback;
     id=parseInt(axis,2); depth=4;
-    mode(params.get('ring')==='1');
+    mode(params.get('ring')==='1',params.get('rings')==='1');
     dialog.showModal();
     dialog.scrollTop=0;
   }};

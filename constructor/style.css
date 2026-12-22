@@ -448,3 +448,36 @@ nav .gz-hx{font-size:12px;padding:0 5px}
  #invList article{padding:4px}
  .invRule{min-height:2.5em;font-size:12px}
 }
+
+#tTop{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(410px,1fr);gap:14px;align-items:start}
+#tTop>div{min-width:0}
+#topDisk{display:block;width:100%;background:#070f15;touch-action:none;cursor:grab}
+#topDisk:active{cursor:grabbing}
+.topLegend{display:flex;justify-content:space-evenly;flex-wrap:wrap;gap:5px;font-size:12px;margin-top:6px;color:var(--gold)}
+.topLegend span:first-child{color:#72e6d8}
+.topLegend span:nth-child(2){color:#f493c1}
+.topLegend span:nth-child(3){color:#fa7765}
+#topPanel{text-align:center;padding:10px;border:1px solid var(--line);background:#0a1219}
+#topPanel .vbar{justify-content:center}
+#topPanel label{display:flex;gap:4px;align-items:center}
+#topPanel button.gz-hx{padding:0 9px}
+#topPanel #topPos{width:62px;height:34px}
+#topLevels{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-bottom:8px}
+#topLevels button{height:32px}
+#topLevels button[aria-pressed=true]{background:var(--mint);color:#08141b}
+#topHint{color:var(--gold)}
+#topThree,#topParent,#topChildren{display:flex;gap:6px;justify-content:center;margin:8px 0}
+#topPanel :is(#topThree,#topParent,#topChildren)>*{background:#12212c;display:grid;gap:3px;justify-items:center;align-content:center;flex:0 1 33%;min-width:0;height:auto;border:1px solid #2b4050;color:var(--muted);font:13px monospace;padding:5px}
+#topPanel :is(#topThree,#topParent,#topChildren)>button:hover{border-color:var(--mint)}
+#topPanel #topThree>div{border-color:var(--gold);color:var(--gold)}
+#topPanel canvas{display:block;width:100%;height:64px;object-fit:contain}
+#topPanel #topThree canvas{height:80px}
+#topPanel code{color:var(--ink);letter-spacing:1px}
+#topStats{margin:9px 0;padding:6px;border-block:1px solid var(--line);color:var(--ink)}
+@media(max-width:900px){
+ #tTop{grid-template-columns:minmax(0,1fr)}
+ #topDisk{max-width:580px;margin:auto}
+ #topPanel{padding:6px}
+ #topPanel :is(#topThree,#topParent,#topChildren)>*{font-size:12px;padding:4px 1px}
+ #topPanel code{letter-spacing:0}
+}
