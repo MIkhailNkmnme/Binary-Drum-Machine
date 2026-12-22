@@ -20,7 +20,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.942</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.943</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -111,10 +111,10 @@
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-serp-squares.js?v=839"></script>
   <script defer src="rhomb-four-triangles.js?v=916"></script>
-  <script defer src="rhomb-side-frames.js?v=001"></script>
+  <script defer src="rhomb-side-frames.js?v=002"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
   <script defer src="rhomb-pass-strip.js?v=921"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=942"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=943"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -156,11 +156,12 @@
       font-style:normal; font-weight:400; font-display:swap;
     }
     .romb-sequence-dialog { box-sizing:border-box; width:min(760px, calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:20px; overflow:auto; background:#0e1822; color:#e1f2ec; border:1px solid #476773; }
-    #romb-seed-dialog {width:min(398px,calc(100vw - 18px));padding:14px;--romb-group-color:#76d4ff}
+    #romb-seed-dialog {width:min(432px,calc(100vw - 18px));padding:14px;--romb-group-color:#76d4ff}
     #romb-seed-dialog h2 {margin:0;color:#76d4ff;font-size:18px}
     #romb-seed-dialog p {margin:8px 0;font-size:14px}
     #romb-seed-input {width:100%;box-sizing:border-box;resize:vertical;font:16px monospace;letter-spacing:2px;color:#e1f2ec;background:#07141e;border:1px solid #476773;padding:8px}
     #romb-seed-dialog .seed-actions {display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+    #romb-seed-preview:not([hidden]) {display:block;max-width:100%;width:auto;height:auto;margin:8px auto;background:#07141e;image-rendering:pixelated}
     #romb-seed-info[role=alert] {color:#ffac79}
     .romb-sequence-dialog::backdrop { background:#000a; }
     .romb-sequence-dialog p { max-width:65ch; font-size:16px; }
@@ -3953,7 +3954,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=942">Инструкция</a>
+      <a href="romb-instruction.html?v=943">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -3969,7 +3970,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.942</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.943</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -5148,7 +5149,7 @@
         </button>
         <button type="button" class="gz-hx" id="romb-side-live" hidden aria-pressed="false" title="Две копии текущего кадра. Обновляются на каждом шаге."><span class="gz-nm" data-user-label>↔ Копии</span></button>
         <button type="button" class="gz-hx" id="romb-side-trail" hidden aria-pressed="false" title="Закреплять новую пару снаружи на каждом шаге. Выключение очищает след."><span class="gz-nm" data-user-label>След</span></button>
-        <button type="button" class="gz-hx" id="romb-seed-open" hidden aria-haspopup="dialog" aria-pressed="false" title="Начальная строка треугольника XOR или XNOR"><span class="gz-nm" data-user-label>01 Строка</span></button>
+        <button type="button" class="gz-hx" id="romb-seed-open" hidden aria-haspopup="dialog" aria-pressed="false" title="Начальная строка или вертикальная ось треугольника XOR или XNOR"><span class="gz-nm" data-user-label>01 Строка</span></button>
         <button type="button" class="gz-hx" id="romb-fold" data-down-fold hidden aria-pressed="false" aria-label="Углы и XOR" title="Перенести достройку в четыре пустых угла">
           <span class="gz-nm" data-user-label>Углы и XOR</span>
         </button>
@@ -5573,21 +5574,23 @@
     </div>
     <p id="romb-cycle-note" class="progress" hidden></p>
     <dialog class="romb-sequence-dialog" id="romb-seed-dialog" aria-labelledby="romb-seed-title">
-      <h2 id="romb-seed-title">Начальная строка</h2>
+      <h2 id="romb-seed-title">Начальная строка или ось</h2>
       <div class="seed-actions">
         <button type="button" class="gz-hx" id="romb-seed-base"><span class="gz-nm">△ Основание</span></button>
-        <button type="button" class="gz-hx" id="romb-seed-tip"><span class="gz-nm">▽ Вершина</span></button>
+        <button type="button" class="gz-hx" id="romb-seed-tip"><span class="gz-nm">↓ Сверху</span></button>
+        <button type="button" class="gz-hx" id="romb-seed-axis" title="Центральный столбец сверху вниз"><span class="gz-nm">↕ Ось</span></button>
       </div>
       <p id="romb-seed-hint"></p>
-      <textarea id="romb-seed-input" aria-label="Строка из нулей и единиц" spellcheck="false" rows="3" inputmode="numeric" placeholder="1001100" autofocus></textarea>
+      <textarea id="romb-seed-input" aria-label="Биты начальной строки или оси" aria-describedby="romb-seed-hint romb-seed-info" spellcheck="false" rows="3" inputmode="numeric" placeholder="1001100" autofocus></textarea>
       <p id="romb-seed-info" aria-live="polite"></p>
+      <canvas id="romb-seed-preview" role="img" aria-label="Предпросмотр начального построения" hidden></canvas>
       <div class="seed-actions">
         <button type="button" class="gz-hx" id="romb-seed-xor"><span class="gz-nm">XOR</span></button>
         <button type="button" class="gz-hx" id="romb-seed-xnor"><span class="gz-nm">XNOR</span></button>
         <button type="button" class="gz-hx" id="romb-seed-default" title="Убрать свою строку и вернуть обычное построение"><span class="gz-nm">Обычный</span></button>
       </div>
       <div class="seed-actions">
-        <button type="button" class="gz-hx" id="romb-seed-show"><span class="gz-nm">Кадр 0</span></button>
+        <button type="button" class="gz-hx" id="romb-seed-show" title="Построить на основном поле и остановиться на кадре 0"><span class="gz-nm">На поле</span></button>
         <button type="button" class="gz-hx" id="romb-seed-play"><span class="gz-nm">▶ Пуск</span></button>
         <button type="button" class="gz-hx" id="romb-seed-close"><span class="gz-nm">Закрыть</span></button>
       </div>

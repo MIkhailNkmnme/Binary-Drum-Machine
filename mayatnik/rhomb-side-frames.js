@@ -1,12 +1,29 @@
-// One row grows upwards. Each child is centred between its two parents.
+// The same discrete cells feed the field and the draft in the input dialog.
+// x is relative to the central column. An unwritten cell stays empty.
 window.RhombSideFrames=(()=>{
-  function seed({val,W},row,xnor,center,top,baseWidth=0) {
+  function seedCells(row,xnor,baseWidth,axis,write) {
+    if (axis) {
+      // Same recurrence as Phases.pyramid in the bit-field constructor.
+      // Store only the right half and mirror it. The centre is supplied.
+      let previous=new Uint8Array(row.length), next=new Uint8Array(row.length);
+      for (let y=0;y<row.length;y++) {
+        next[0]=Number(row[y]);
+        write(0,y,next[0]);
+        for (let d=1;d<=y;d++) {
+          const bit=d+1<y ? previous[d-1]^previous[d+1]^Number(xnor) : previous[d-1];
+          next[d]=bit;
+          write(-d,y,bit);
+          write(d,y,bit);
+        }
+        [previous,next]=[next,previous];
+      }
+      return;
+    }
     const line=new Uint8Array(baseWidth || row.length);
     for(let i=0;i<row.length;i++) line[i]=Number(row[i]);
     for(let n=row.length;n>0;n+=baseWidth?1:-1) {
       const y=baseWidth?n-row.length:n-1;
-      const first=(top+y)*W+center-n+1;
-      for(let i=0;i<n;i++) val[first+2*i]=line[i];
+      for(let i=0;i<n;i++) write(2*i-n+1,y,line[i]);
       if(baseWidth) {
         if(n===baseWidth) break;
         // Only one parent reaches an outer edge, even in XNOR mode.
@@ -16,6 +33,55 @@ window.RhombSideFrames=(()=>{
         for(let i=0;i<n-1;i++) line[i]^=line[i+1]^Number(xnor);
       }
     }
+  }
+
+  function seed({val,W},row,xnor,center,top,baseWidth=0,axis=false) {
+    seedCells(row,xnor,baseWidth,axis,(x,y,bit)=>{val[(top+y)*W+center+x]=bit;});
+  }
+
+  function preview(canvas,row,xnor,baseWidth,axis) {
+    const w=2*(baseWidth || row.length)-1, h=baseWidth ? baseWidth-row.length+1 : row.length;
+    const scale=Math.min(24,384/w,192/h);
+    const unit=scale>=1 ? Math.floor(scale) : scale;
+    canvas.width=Math.ceil(w*unit);
+    canvas.height=Math.ceil(h*unit);
+    const ctx=canvas.getContext('2d');
+    const mid=(w-1)/2;
+    if (unit<1) {
+      // Keep the preview allocation bounded even for a long column.
+      const image=ctx.createImageData(canvas.width,canvas.height);
+      seedCells(row,xnor,baseWidth,axis,(x,y,bit)=>{
+        const i=4*(Math.floor(y*unit)*canvas.width+Math.floor((mid+x)*unit));
+        if (!bit && image.data[i+3]) return;
+        image.data[i]=bit ? 122 : 29;
+        image.data[i+1]=bit ? 238 : 73;
+        image.data[i+2]=bit ? 220 : 94;
+        image.data[i+3]=255;
+      });
+      ctx.putImageData(image,0,0);
+    } else {
+      ctx.font='bold '+Math.floor(unit*.73)+'px monospace';
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      const size=unit-Number(unit>=8);
+      seedCells(row,xnor,baseWidth,axis,(x,y,bit)=>{
+        const left=(mid+x)*unit, top=y*unit;
+        ctx.fillStyle=bit ? '#7aeedc' : '#1d495e';
+        ctx.fillRect(left,top,size,size);
+        if (unit>=12) {
+          ctx.fillStyle=bit ? '#07141e' : '#ecfaff';
+          ctx.fillText(String(bit),left+size/2,top+size/2);
+        }
+      });
+    }
+    ctx.strokeStyle='#ffcb73';
+    if (axis) ctx.strokeRect(Math.floor(canvas.width/2-unit/2)+.5,.5,Math.max(1,unit-1),canvas.height-1);
+    else {
+      const left=(mid-row.length+1)*unit;
+      ctx.strokeRect(left+.5,baseWidth ? .5 : canvas.height-unit+.5,
+        Math.max(1,canvas.width-2*left-1),Math.max(1,unit-1));
+    }
+    return {w,h};
   }
 
   // Store a single lossless tile per pair, independent of canvas zoom.
@@ -104,5 +170,5 @@ window.RhombSideFrames=(()=>{
     }
     return {expand,paint,clear,get count(){return pairs.length;}};
   }
-  return {create,seed};
+  return {create,seed,preview};
 })();

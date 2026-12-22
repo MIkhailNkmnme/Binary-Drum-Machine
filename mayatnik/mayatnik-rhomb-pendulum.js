@@ -657,7 +657,7 @@
     searchAxes: false, cornerPhases: false, cornerGrid: false, cornerGridMirrorBottom: false, cornerGridBottomFirst: false, cornerRhombs: false, cornerRhombBlend: "xor", cornerTipsDown: false,
     counterStep: false, square: false, coinSquare: false, triangleOnly: false, triangleSide: "both", singleMiddleRow: true,
     lowerPairXor: pairwiseLowerByDefault, lowerLeftTurn: false, reflectedLowerInverse: false, middleRowMode: "single",
-    zeroBottomTip: false, alternateXor: false, buildMode: "xor", bottomTriangle:false, seedRow:"", seedTop:false, seedXnor:false, sideMode:"off", foldMode:"off", foldHold:-1, foldFrom:-1, salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, emptyStart:false,
+    zeroBottomTip: false, alternateXor: false, buildMode: "xor", bottomTriangle:false, seedRow:"", seedTop:false, seedAxis:false, seedXnor:false, sideMode:"off", foldMode:"off", foldHold:-1, foldFrom:-1, salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, emptyStart:false,
     fourPath:"vertical", fourPace:"turns", fourSpin:"cw", fourOrder:"1234", fourDirections:"↑↑↑↑",
     fourForms:"TTTT", fourHeights:[null,null,null,null], fourRebuild:"tip",
     fourSource:null, fourCenter:null,
@@ -2262,7 +2262,8 @@
     for (const key of ["foldHold","foldFrom"]) options[key] = options.foldMode!=="off" &&
       Number.isSafeInteger(saved[key]) && saved[key]>=0 && saved[key]<=maxFrame ? saved[key] : -1;
     options.seedRow=frameStrip && typeof saved.seedRow==="string" && /^[01]{1,4096}$/.test(saved.seedRow) ? saved.seedRow : "";
-    options.seedTop=saved.seedTop===true;
+    options.seedAxis=!!options.seedRow && saved.seedAxis===true;
+    options.seedTop=!options.seedAxis && saved.seedTop===true;
     options.seedXnor=saved.seedXnor===true;
     options.sideMode=frameStrip && ["live","trail"].includes(saved.sideMode) ? saved.sideMode : "off";
     options.salutSeed = draftTwo && !options.seedRow && saved.salutSeed === true;
@@ -3433,7 +3434,7 @@
       if (cycle && savedRun.cycle) Object.assign(cycle, savedRun.cycle, {lap: shared.lap});
     }
     if (bookEnabled && frameSequenceActive() && !keepScale && !shared?.cameras?.[0]) fitBook();
-    else fit(fitWindow ? null : initialScale);
+    else fit(fitWindow || (!shared && !keepScale && hasSeedRow()) ? null : initialScale);
     fitCoin(keepScale ? coinView.scale : null);
     if (savedRun) {
       pendingAnimatrix = fieldWave ? shared?.animatrix ?? null : null;
@@ -3444,13 +3445,16 @@
       return;
     }
     if (shared) {
-      if (passWidth() && !shared.animatrix) { goToPass(Math.ceil(shared.frame/passWidth())*passWidth()); return; }
+      if (passWidth() && !shared.animatrix && (shared.frame || !hasSeedRow())) { goToPass(Math.ceil(shared.frame/passWidth())*passWidth()); return; }
       seek(shared.frame, shared.lap);
       pendingAnimatrix = fieldWave ? shared.animatrix ?? null : null;
       return;
     }
-    if (passWidth()) { goToPass(passWidth()); return; }
-    if (!options.salutSeed && !hasSeedRow()) advanceFrame();
+    // A custom seed is already a complete frame, even in pass playback.
+    if (!hasSeedRow()) {
+      if (passWidth()) { goToPass(passWidth()); return; }
+      if (!options.salutSeed) advanceFrame();
+    }
     syncTransport();
     syncEdgeButtons();
     announcePosition();
@@ -3644,7 +3648,7 @@
   }
 
   function seedRowLimit(fromTop=options.seedTop) {
-    return Math.min(Math.ceil(field.W/2),field.H,fromTop?depth:rhombRows());
+    return Math.min(4096,Math.ceil(field.W/2),field.H,fromTop?depth:rhombRows());
   }
 
   function hasSeedRow() {
@@ -3675,7 +3679,7 @@
       const baseWidth=options.seedTop?seedRowLimit():0;
       const height=baseWidth?baseWidth-options.seedRow.length+1:options.seedRow.length;
       const top=clamp(centerY,0,field.H-height);
-      window.RhombSideFrames.seed(field,options.seedRow,options.seedXnor,centerX,top,baseWidth);
+      window.RhombSideFrames.seed(field,options.seedRow,options.seedXnor,centerX,top,baseWidth,options.seedAxis);
       firstPaintedRow=top;
       endPaintedRow=top+height;
       seedPassLevels();
@@ -6327,6 +6331,7 @@
       options[toggleZero]=!options[toggleZero];
       if (toggleZero==="salutSeed") {
         options.seedRow="";
+        options.seedAxis=false;
         reset();
         save();
         return;
@@ -26355,9 +26360,11 @@
       if (b.getAttribute("aria-pressed")!==String(active)) b.setAttribute("aria-pressed",String(active));
     }
     const open=byId("romb-seed-open");
-    const blocked=!field || !isHorizontal() || !!fieldWave?.values || !!builder?.active || !!steering || !!fieldResize || !!recording || !!liveRecorder?.active;
+    const blocked=!field || fourTipsActive() || fractalActive() || selectedAssembly==="four" ||
+      !!fieldWave?.values || !!builder?.active || !!steering || !!fieldResize || !!recording || !!liveRecorder?.active;
     if (open.disabled!==blocked) open.disabled=blocked;
-    if (open.getAttribute("aria-pressed")!==String(!!options.seedRow)) open.setAttribute("aria-pressed",String(!!options.seedRow));
+    const active=!!field && hasSeedRow();
+    if (open.getAttribute("aria-pressed")!==String(active)) open.setAttribute("aria-pressed",String(active));
   }
 
   if (frameStrip) {
@@ -26392,50 +26399,71 @@
     const dialog=byId("romb-seed-dialog"),input=byId("romb-seed-input"),info=byId("romb-seed-info");
     const open=byId("romb-seed-open");
     open.hidden=false;
-    let xnor=false,fromTop=false;
+    const picture=byId("romb-seed-preview");
+    const modes=["base","tip","axis"];
+    let xnor=false,mode="base",previewFrame=0;
     function preview() {
-      const bits=input.value.replace(/\s/g,""),limit=seedRowLimit(fromTop);
-      byId("romb-seed-base").setAttribute("aria-pressed",String(!fromTop));
-      byId("romb-seed-tip").setAttribute("aria-pressed",String(fromTop));
-      byId("romb-seed-hint").textContent=fromTop
-        ? "Верхняя строка. Рост вниз до "+limit+" бит. Крайние биты сохраняются."
-        : "Нижняя строка. Рост вверх до одного бита.";
-      const error=/[^01]/.test(bits)?"Только 0 и 1":bits.length>limit?"Не помещается. Увеличьте N или ширину поля.":"";
-      info.textContent=(error?error+" ":"")+bits.length+" / "+limit+" бит";
+      const bits=input.value.replace(/\s/g,"");
+      const fromTop=mode==="tip", axis=mode==="axis", limit=seedRowLimit(fromTop);
+      for (const name of modes) byId("romb-seed-"+name).setAttribute("aria-pressed",String(mode===name));
+      byId("romb-seed-hint").textContent=axis
+        ? "Ось сверху вниз. В центре остаются ваши биты, по бокам — симметричные ряды."
+        : fromTop ? "Верхняя строка слева направо. Рост вниз до "+limit+" бит."
+        : "Основание слева направо. Рост вверх до одного бита.";
+      input.placeholder=axis ? "01101110" : "1001100";
+      const error=/[^01]/.test(bits) ? "Допустимы только 0, 1 и пробелы." :
+        bits.length>limit ? "Не помещается. Увеличьте N или размеры поля." : "";
+      const valid=!!bits && !error;
+      const count=bits.length+" / "+limit+" бит";
+      info.textContent=(error?error+" ":"")+count;
       info.setAttribute("role",error?"alert":"status");
-      byId("romb-seed-show").disabled=byId("romb-seed-play").disabled=!!error || !bits;
+      input.setAttribute("aria-invalid",String(!!error));
+      byId("romb-seed-show").disabled=byId("romb-seed-play").disabled=!valid;
       byId("romb-seed-xor").setAttribute("aria-pressed",String(!xnor));
       byId("romb-seed-xnor").setAttribute("aria-pressed",String(xnor));
-      return bits;
+      cancelAnimationFrame(previewFrame);
+      picture.hidden=!valid;
+      if (!valid) return;
+      previewFrame=requestAnimationFrame(()=>{
+        const {w,h}=window.RhombSideFrames.preview(picture,bits,xnor,fromTop?limit:0,axis);
+        info.textContent=count+" · "+w+" × "+h;
+      });
     }
     open.onclick=()=>{
       input.value=options.seedRow;
-      fromTop=options.seedTop;
+      mode=options.seedAxis ? "axis" : options.seedTop ? "tip" : "base";
       xnor=options.seedXnor;
       preview();
       dialog.showModal();
       input.select();
     };
     input.oninput=preview;
-    byId("romb-seed-base").onclick=()=>{ fromTop=false;preview(); };
-    byId("romb-seed-tip").onclick=()=>{ fromTop=true;preview(); };
+    for (const name of modes) byId("romb-seed-"+name).onclick=()=>{mode=name;preview();};
     dialog.addEventListener("keydown",e=>e.stopPropagation());
+    dialog.addEventListener("close",()=>cancelAnimationFrame(previewFrame));
     byId("romb-seed-xor").onclick=()=>{ xnor=false;preview(); };
     byId("romb-seed-xnor").onclick=()=>{ xnor=true;preview(); };
     byId("romb-seed-close").onclick=()=>dialog.close();
-    function start(row,play) {
+    function start(play,ordinary=false) {
+      const row=ordinary ? "" : input.value.replace(/\s/g,"");
+      if (!ordinary && (!/^[01]+$/.test(row) || row.length>seedRowLimit(mode==="tip"))) {
+        preview();
+        return;
+      }
       dialog.close();
       options.seedRow=row;
-      options.seedTop=fromTop;
+      options.seedTop=mode==="tip";
+      options.seedAxis=!ordinary && mode==="axis";
       options.seedXnor=xnor;
       options.salutSeed=false;
       reset();
       save();
+      saveReloadScene();
       if(play) beginPlayback(1);
     }
-    byId("romb-seed-default").onclick=()=>start("",false);
-    byId("romb-seed-show").onclick=()=>start(preview(),false);
-    byId("romb-seed-play").onclick=()=>start(preview(),true);
+    byId("romb-seed-default").onclick=()=>start(false,true);
+    byId("romb-seed-show").onclick=()=>start(false);
+    byId("romb-seed-play").onclick=()=>start(true);
   }
   byId("romb-bottom-triangle")?.addEventListener("click", () => {
     if (!bottomTriangleAvailable() || steering) return;
