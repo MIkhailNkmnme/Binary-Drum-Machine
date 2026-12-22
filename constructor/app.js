@@ -1250,14 +1250,20 @@ function layoutBoard() {
   $('zoomIn').disabled = zoom>=128;
   if (canvas.hidden) return;
   const ratio = Math.min(2,window.devicePixelRatio || 1);
+  // Keep this overlay at the exact CSS size used by the board. A font
+  // swap or a wrapped readout can resize the viewport without window.resize.
+  canvas.style.width = W+'px';
+  canvas.style.height = H+'px';
   canvas.width = Math.round(W*ratio); canvas.height = Math.round(H*ratio);
   const tiny = cell<8 && Phases.hasSalut(project) && !display.pair;
   if (cell<(tiny?6:8)) return;
   const ctx = canvas.getContext('2d');
-  ctx.scale(ratio,ratio);
+  ctx.scale(canvas.width/W,canvas.height/H);
   ctx.font = 'bold '+Math.floor(Math.min(36,cell*.74))+'px monospace';
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
+  ctx.textBaseline = 'alphabetic';
+  const metrics = ctx.measureText('01');
+  const baseline = (metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
   const pixels = $('field').getContext('2d').getImageData(0,0,w,h).data;
   for (let r=Math.max(0,Math.floor(-y/cell));r<Math.min(h,Math.ceil((H-y)/cell));r++) {
     for (let c=Math.max(0,Math.floor(-x/cell));c<Math.min(w,Math.ceil((W-x)/cell));c++) {
@@ -1277,7 +1283,7 @@ function layoutBoard() {
           ctx.fillRect(left+1,top,1,1);
           ctx.fillRect(left+1,top+4,1,1);
         }
-      } else ctx.fillText(label,x+(c+.5)*cell,y+(r+.52)*cell,cell*.93);
+      } else ctx.fillText(label,x+(c+.5)*cell,y+(r+.5)*cell+baseline,cell*.93);
     }
   }
 }
@@ -1383,6 +1389,11 @@ $('cancelCycle').onclick=()=>{
 $('goStart').onclick=()=>cycleFrame(cycle.start);
 $('goRepeat').onclick=()=>cycleFrame(cycle.repeat);
 
+new ResizeObserver(() => {
+  if (!display || $('viewport').hidden) return;
+  if (zoom===1) zoomBase=0;
+  layoutBoard();
+}).observe($('viewport'));
 let resizeTimer;
 window.addEventListener('resize',() => {
   clearTimeout(resizeTimer);

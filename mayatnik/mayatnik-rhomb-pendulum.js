@@ -1539,7 +1539,7 @@
     [[2,5,5,2],[2,6,2,2]]
   ];
   function digitLayout(scale) {
-    const glyphs = tinyDigitRows[Math.floor(scale)-3] ?? digitRows;
+    const glyphs = scale===2 ? [[3,3],[1,1]] : tinyDigitRows[Math.floor(scale)-3] ?? digitRows;
     const unit = Math.max(1, Math.floor(scale / 7));
     return {glyphs, unit, rows:glyphs[0].length};
   }
@@ -6836,6 +6836,7 @@
   }
 
   function limitPixelScale(scale, camera) {
+    if (camera === view && scale !== null && hubTreeActive()) return clamp(Math.round(scale),1,32);
     if (camera === view && scale !== null) scale = Math.min(scale, maxPixelScale);
     if (camera === view && bookEnabled && frameSequenceActive()) return scale;
     // Lock the physical raster even when fitting, restoring a scene or framing video.
@@ -7027,8 +7028,7 @@
   }
 
   function fittedPixelScale(rect, camera, bounds) {
-    if (hubPhasePreset && fitWindow && camera === view && !camera.gifCrop.enabled &&
-        !hubLayers.triangle.enabled && !hubLayers.compare.enabled) return 1;
+    if (camera === view && hubTreeActive()) return 1;
     const dpr = devicePixelRatio || 1;
     if (camera === view && bookEnabled && frameSequenceActive()) {
       return window.MayatnikRhombBook.fitViewport(field, bookControls.projection,
@@ -7253,6 +7253,7 @@
   }
 
   function fit(scale = null) {
+    if (hubPhasePreset) hubPhasePan.x=hubPhasePan.y=0;
     shortFieldLayout = "";
     view.scale = limitPixelScale(scale, view);
     updateViewBounds(true);
@@ -12787,71 +12788,127 @@
     waveLabels.hidden = count === 0;
   }
 
-  // Each sheet contains the entire (2N-1) square. The finest grid needs
-  // seven one-pixel gutters. Compare all layouts in backing-store pixels.
-  function hubPhaseLayout(w, h, ratio) {
-    const padLeft = Math.ceil((hubMenuEdge + 4) * ratio);
-    const padRight = Math.min(Math.ceil(52 * ratio), Math.floor(w / 7));
-    const padY = Math.min(Math.ceil(40 * ratio), Math.floor(h / 10));
-    const gap = Math.ceil(6 * ratio);
-    let best;
-    for (const columns of [2,4,1]) {
-      const lines = 4 / columns;
-      const edge = Math.floor(Math.min((w - padLeft - padRight - gap*(columns-1))/columns,
-        (h - 2*padY - gap*(lines-1))/lines));
-      const rows = Math.min(512, Math.floor((edge - 6)/2));
-      if (best && rows <= best.rows) continue;
-      const slot = 2*rows + 6, stride = slot + gap;
-      const width = columns*stride - gap, height = lines*stride - gap;
-      // Keep the centre aligned with Play unless the open menu would cover a phase.
-      const left = clamp(Math.floor((w-width)/2),padLeft,w-width-padRight);
-      const top = Math.floor((h-height)/2);
-      best = {rows,columns,slot,stride,left,top,right:left+width,bottom:top+height};
+  const hubPhasePan = {x:0,y:0};
+  function hubTreeActive() {
+    return hubPhasePreset && fitWindow && !view.gifCrop.enabled &&
+      !hubLayers.triangle.enabled && !hubLayers.compare.enabled;
+  }
+
+  // The source moves along one axis at a time, so the outermost occupied
+  // cell can reach the tip of the (2N-1) diamond, never the square corners.
+  function hubTreeShape(n, radius) {
+    const centers = [], radii = [radius], tiles = [];
+    for (const f of [1,2,4,8]) {
+      if (f > 1) radii.push(Math.ceil(radius/f)+1);
+      for (let dy=0;dy<f;dy++) for (let dx=0;dx<f;dx++) {
+        const center = d => Math.floor((2*n-2-d)/f)/2;
+        centers.push([center(dx),center(dy)]);
+        tiles.push({f,dx,dy});
+      }
     }
-    return best.rows >= 8 ? best : null;
+    const points = window.MayatnikRhombFreePhases.phaseTreePoints(centers,radii,1,15,true);
+    let rx=0, ry=0;
+    for (const [i,tile] of tiles.entries()) {
+      const [x,y]=points[i], [cx,cy]=centers[i], r=radii[Math.log2(tile.f)];
+      tile.x=x-(n-1);
+      tile.y=y-(n-1);
+      rx=Math.max(rx,Math.abs(tile.x+cx)+r);
+      ry=Math.max(ry,Math.abs(tile.y+cy)+r);
+    }
+    return {tiles,rx:Math.ceil(rx),ry:Math.ceil(ry)};
+  }
+
+  let hubFit;
+  function hubPhaseLayout(w,h,ratio) {
+    const left=Math.ceil((hubMenuEdge+3)*ratio), right=w-Math.ceil(46*ratio);
+    const pad=Math.min(Math.ceil(39*ratio),Math.floor(h/10));
+    if (hubFit?.w===w && hubFit.h===h && hubFit.left===left && hubFit.right===right && hubFit.pad===pad)
+      return hubFit.layout;
+    // Fit the largest reach of the whole animation. Playback never changes N.
+    let layout=null;
+    for (let lo=8,hi=512;lo<=hi;) {
+      const rows=(lo+hi)>>1;
+      const {rx,ry}=hubTreeShape(rows,rows);
+      if (2*rx>right-left || 2*ry>h-2*pad) hi=rows-1;
+      else {
+        const cx=clamp(Math.floor(w/2),left+rx,right-rx);
+        layout={rows,cx,cy:Math.floor(h/2),rx,ry};
+        lo=rows+1;
+      }
+    }
+    hubFit={w,h,left,right,pad,layout};
+    return layout;
   }
 
   function hubWindowRows() {
-    const ratio = devicePixelRatio || 1;
+    const ratio=devicePixelRatio || 1;
     return hubPhaseLayout(Math.round(innerWidth*ratio), Math.round(innerHeight*ratio), ratio)?.rows;
   }
 
-  // Group every coordinate by its remainder, preserving the order within
-  // each phase. An incomplete final row/column must never be discarded.
-  function hubPhaseOffsets(length, factor, origin) {
-    const offsets = new Int32Array(length);
-    let position = 0;
-    for (let d = 0; d < factor; d++) {
-      for (let i = (d + origin) % factor; i < length; i += factor) offsets[i] = position++;
-      position++;
-    }
-    return offsets;
+  let hubPhaseBuffer;
+  function hubPhaseScreen(w,h,ratio,scale) {
+    const fit=hubPhaseLayout(w,h,ratio);
+    if (!fit || field.W!==2*fit.rows-1 || field.H!==field.W) return null;
+    const {cx,cy,rx,ry}=fit;
+    hubPhasePan.x=clamp(hubPhasePan.x,-rx,rx);
+    hubPhasePan.y=clamp(hubPhasePan.y,-ry,ry);
+    const x=Math.round(cx+scale*hubPhasePan.x);
+    const y=Math.round(cy+scale*hubPhasePan.y);
+    return {x,y,scale,left:x-rx*scale,right:x+rx*scale,top:y-ry*scale,bottom:y+ry*scale};
   }
 
-  let hubPhaseBuffer;
-  function paintHubPhaseGrid(layout, w, marks) {
-    const {W,H} = field;
-    const ox = fieldColumns().origin, oy = fieldRowOrigin();
-    if (!hubPhaseBuffer || hubPhaseBuffer.W !== W || hubPhaseBuffer.H !== H ||
-        hubPhaseBuffer.ox !== ox || hubPhaseBuffer.oy !== oy) {
-      hubPhaseBuffer = {W,H,ox,oy,data:new Uint32Array(W*H),samples:createFlatSamples(W,true),
-        sheets:[1,2,4,8].map(f => ({f,cols:hubPhaseOffsets(W,f,ox),rows:hubPhaseOffsets(H,f,oy)}))};
-    }
-    const {data,samples,sheets} = hubPhaseBuffer;
-    const raster = fieldRaster(0,0,1,fullFieldBounds());
+  function paintHubPhaseGrid(layout,w,h,marks) {
+    const {W,H,val}=field, {scale}=layout;
+    if (hubPhaseBuffer?.W!==W)
+      hubPhaseBuffer={W,data:new Uint32Array(W*H),samples:createFlatSamples(W,true)};
+    const {data,samples}=hubPhaseBuffer;
+    const raster=fieldRaster(0,0,1,fullFieldBounds());
     paintFieldColors(raster,1,W,H,marks,data,samples);
     paintScopedStrobe(raster,0,0,1,W,H,marks,data);
+    // Follow the occupied envelope, not transparent margins or changing ink.
+    const mid=(W-1)/2;
+    let radius=1;
+    for (let y=0;y<H;y++) {
+      const row=y*W;
+      let l=0,r=W-1;
+      while (l<=r && val[row+l]<0 && !data[row+l]) l++;
+      if (l>r) continue;
+      while (r>l && val[row+r]<0 && !data[row+r]) r--;
+      radius=Math.max(radius,1+Math.abs(y-mid)+Math.max(mid-l,r-mid));
+    }
+    if (hubPhaseBuffer.radius!==radius) {
+      hubPhaseBuffer.radius=radius;
+      hubPhaseBuffer.shape=hubTreeShape(mid+1,radius);
+    }
     words.fill(0);
-    const {left,top,columns,slot,stride} = layout;
-    for (let j = 0; j < sheets.length; j++) {
-      const {f,cols,rows} = sheets[j];
-      const x = left + (j % columns)*stride + Math.floor((slot-W-f+1)/2);
-      const y = top + Math.floor(j/columns)*stride + Math.floor((slot-H-f+1)/2);
-      for (let r = 0; r < H; r++) {
-        const dest = (y + rows[r])*w + x, source = r*W;
-        for (let c = 0; c < W; c++) words[dest+cols[c]] = data[source+c];
+    if (scale>1 && hubPhaseBuffer.cells?.length!==words.length)
+      hubPhaseBuffer.cells=new Uint8Array(words.length);
+    const cells=hubPhaseBuffer.cells;
+    if (scale>1) cells.fill(0);
+    // Use the same residue order as treeFrame. Only the visible part of
+    // each tile is traversed when zoomed in. Empty cells leave neighbours intact.
+    const ox=layout.x-Math.floor(scale/2), oy=layout.y-Math.floor(scale/2);
+    for (const {f,dx,dy,x,y} of hubPhaseBuffer.shape.tiles) {
+      const px=ox+x*scale,py=oy+y*scale;
+      const left=Math.max(0,Math.floor(-px/scale)),top=Math.max(0,Math.floor(-py/scale));
+      const right=Math.min(Math.ceil((W-dx)/f),Math.ceil((w-px)/scale));
+      const bottom=Math.min(Math.ceil((H-dy)/f),Math.ceil((h-py)/scale));
+      if (left>=right) continue;
+      for (let r=top;r<bottom;r++) {
+        const row=(dy+r*f)*W+dx,sy=py+r*scale;
+        for (let c=left;c<right;c++) {
+          const i=row+c*f, ink=data[i];
+          if (!ink) continue;
+          const sx=px+c*scale;
+          if (scale===1) { words[sy*w+sx]=ink; continue; }
+          const start=Math.max(0,sx),end=Math.min(w,sx+scale),first=Math.max(0,sy);
+          for (let line=first;line<Math.min(h,sy+scale);line++)
+            words.fill(ink,line*w+start,line*w+end);
+          cells[first*w+start]=val[i]+1;
+        }
       }
     }
+    if (scale>1) drawPhaseDigits(words,cells,w,h,scale,-ox,-oy,false);
   }
 
   function paintScene() {
@@ -13173,7 +13230,7 @@
           view.x = axes.x + (rect.left + rect.width / 2 - (visible.left + visible.right) / 2) / cssScale;
         }
       }
-      canvas.classList.toggle("romb-zoomed", !wholeStudy && (canPan || (wave && draftTwo && mainTab) ||
+      canvas.classList.toggle("romb-zoomed", !wholeStudy && (hubTreeActive() || canPan || (wave && draftTwo && mainTab) ||
         viewWidth * cssScale > rect.width + 0.5 ||
         viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5));
       if ((wholeStudy || rhombLayout) && fieldStage.dataset.scrollSide !== "center") delete fieldStage.dataset.scrollSide;
@@ -13233,9 +13290,8 @@
         x=Math.floor((p.x-rect.left)*ratio)-(field.W-1)/2*scale;
         y=Math.floor((p.y-rect.top)*ratio)-(field.H-1)/2*scale;
       }
-      const phaseGrid = hubPhasePreset && fitWindow && scale === 1 && !compare && !view.gifCrop.enabled &&
-        !wave && !assembly && !cycling && !hubLayers.triangle.enabled && !hubLayers.compare.enabled
-        ? hubPhaseLayout(w,h,ratio) : null;
+      const phaseGrid = hubTreeActive() && !compare && !wave && !assembly && !cycling
+        ? hubPhaseScreen(w,h,ratio,scale) : null;
       const grid = {x,y,scale,width:w,height:h,center,square:options.square};
       const gridKey = JSON.stringify(grid);
       // Keep the previous composite until all layers share both this step and camera.
@@ -13329,16 +13385,16 @@
       renderingPhaseSource = halfPhases && !cycling;
       const centerSource = assembly === "center" ? paintCenterAssembly(ratio, scale, bounds, marks) : null;
       const fillOnly = onlyContourCells();
-      if (phaseGrid && Math.max(field.W,field.H)+7 <= phaseGrid.slot) {
+      if (phaseGrid) {
         hideCornerCopies();
         clearVertexFlash();
         combinedView.hidden = true;
-        paintHubPhaseGrid(phaseGrid,w,marks);
+        paintHubPhaseGrid(phaseGrid,w,h,marks);
         context.putImageData(pixels,0,0);
         triangleViewport = {x,y,scale,width:w,height:h};
         paintTriangleLayer(context);
         strobeRendering = false;
-        updateLabels(1,null,fillOnly);
+        updateLabels(scale,null,fillOnly);
         return;
       }
       if (cycling) {
@@ -22645,6 +22701,16 @@
       const pointerRow = camera.y + py / old;
       camera.scale = limitPixelScale(physicalScale, camera);
       const shift = 1 / old - 1 / scaleFor(rect, camera, box);
+      if (mainView && hubTreeActive()) {
+        const ratio=devicePixelRatio || 1;
+        const layout=hubPhaseLayout(Math.round(rect.width*ratio),Math.round(rect.height*ratio),ratio);
+        if (layout && camera.scale>1) {
+          hubPhasePan.x-=(px+rect.width/2-layout.cx/ratio)*shift;
+          hubPhasePan.y-=(py+rect.height/2-layout.cy/ratio)*shift;
+        } else hubPhasePan.x=hubPhasePan.y=0;
+        redraw();
+        return;
+      }
       camera.x += px * shift;
       camera.y += py * shift;
       if ((anchorPointer || anchorWaveCenter) && mainView && !liveFixedStudy() && layoutFieldHeight(box) !== null) {
@@ -22833,7 +22899,7 @@
       const scrollBuilder=element===canvas && builder?.editing && event.pointerType==="touch" &&
         fieldBoard.classList.contains("romb-full-height");
       if (!scrollBuilder && !element.classList.contains("romb-zoomed")) return;
-      if (!action && element === canvas && canPanDraftField()) {
+      if (!action && element === canvas && (canPanDraftField() || hubTreeActive())) {
         event.preventDefault();
         if (mainDraft) element.setAttribute("data-pan-focus", "");
         element.focus({preventScroll:true});
@@ -22878,7 +22944,10 @@
       const rect = element.getBoundingClientRect();
       const scale = scaleFor(rect, camera, box);
       const dx = event.clientX - drag.x;
-      if (element===canvas && fieldStack?.active) {
+      if (element===canvas && hubTreeActive()) {
+        hubPhasePan.x+=dx/scale;
+        hubPhasePan.y+=(event.clientY-drag.y)/scale;
+      } else if (element===canvas && fieldStack?.active) {
         fieldStack.camera.pan(dx,event.clientY-drag.y);
       } else if (element === canvas && fieldTurn?.active) {
         fieldTurn.pan(camera,dx,event.clientY-drag.y,scale,
@@ -28253,8 +28322,7 @@
   }
   function resizeViewport() {
     if (hubPhaseMenu) hubMenuEdge = hubPhaseMenu.getBoundingClientRect().right;
-    if (hubPhasePreset && fitWindow && !libraryRestoring && field && !hubLayers.triangle.enabled &&
-        !hubLayers.compare.enabled && (view.scale === null || view.scale === 1)) {
+    if (hubTreeActive() && !libraryRestoring && field) {
       const next = hubWindowRows();
       if (next && next !== Number(size.value)) {
         const scene = capturePathScene();
@@ -28262,7 +28330,7 @@
         scene.fitWindow = true;
         scene.frame = seekTarget ?? frame;
         scene.routes = scene.routes.map(changes => new Map(changes));
-        scene.cameras = [];
+        if (view.scale===null || view.scale===1) scene.cameras = [];
         scene.scrollTop = 0;
         resumeHubScene = resumeHubScene || playing;
         setSize(next);

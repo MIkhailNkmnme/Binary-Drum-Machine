@@ -824,6 +824,85 @@
     }
   }
 
+  // In the diagonal grid the first visible generation fills a square.
+  // Lower path bits identify the parent, so keep its children together.
+  function packVisibleLevels(mask,radii,gap,put) {
+    function branch(n,f) {
+      let index=0;
+      for (; f>1; f>>=1,n>>=1) index=2*index+(n&1);
+      return index;
+    }
+    let extent=0;
+    for (const f of [1,2,4,8]) {
+      if (!(mask&f)) continue;
+      // Half the slot pitch is integral so diagonal neighbours always
+      // differ by whole source cells. Only the gutter can grow.
+      const halfPitch=Math.ceil(radii[Math.log2(f)]+gap/2);
+      if (!extent) {
+        const axis=n=>(2*branch(n,f)+1-f)*halfPitch;
+        for (let y=0;y<f;y++) for (let x=0;x<f;x++) put(f,x,y,axis(x),-axis(y));
+        extent=f*halfPitch;
+        continue;
+      }
+      // One branch per face: 1, 4 or 16 descendants, in strips of
+      // 1×1, 4×1 or 8×2. Reserve no space for skipped generations.
+      const columns=f===2 ? 1 : f, rows=f*f/(4*columns);
+      const edge=Math.max(extent,columns*halfPitch);
+      for (let y=0;y<f;y++) for (let x=0;x<f;x++) {
+        const a=(x&1)+(y&1)-1,b=(x&1)-(y&1);
+        const k=(y>>1)*(f/2)+(x>>1);
+        const s=edge+(2*Math.floor(k/columns)+1)*halfPitch;
+        const t=(2*(k%columns)+1-columns)*halfPitch;
+        put(f,x,y,a*s-b*t,b*s+a*t);
+      }
+      extent=edge+2*rows*halfPitch;
+    }
+  }
+
+  // Both the phase editor and the Hub position branches on the same integer lattice.
+  function phaseTreePoints(centers,radii,g,mask=15,lateral=false) {
+    const [rootR,half,quarter,eighth]=radii;
+    const points=[], [x0,y0]=centers[0];
+    const d=2*eighth+g;
+    const arm=2*quarter+g/2;
+    const core=Math.max(rootR,half+2*quarter+g);
+    const reach=core+g+arm, flank=half+g+quarter;
+    function put(f,x,y,u,v) {
+      const i=(f*f-1)/3+y*f+x,[cx,cy]=centers[i];
+      // Snap the displacement to the source lattice, without resampling any bit.
+      let tx=(u+v)/2, ty=(u-v)/2;
+      // Move the top and bottom 4×4 branches as intact groups. Preserve
+      // each child's orientation and its parent bit coordinates.
+      if (lateral && f===8 && u*v<0) {
+        const sign=Math.sign(ty), offset=core+g+eighth+1.5*d;
+        tx+=sign*offset;
+        ty+=sign*(4*d-offset);
+      }
+      points[i]=[Math.round(x0-cx+tx),Math.round(y0-cy+ty)];
+    }
+    put(1,0,0,0,0);
+    // Four half-size diamonds lie on the faces of the original.
+    // Their quarters flank them. Neighbouring branches share the corners.
+    for(let q=0;q<4;q++){
+      const x=q&1,y=q>>1;
+      const a=x+y-1,b=x-y;
+      const place=(f,dx,dy,s,t)=>put(f,x+2*dx,y+2*dy,a*s-b*t,b*s+a*t);
+      place(2,0,0,rootR+g+half,0);
+      for(let side=0;side<2;side++)for(let j=0;j<2;j++){
+        const sign=side ? 1 : -1;
+        place(4,j,side,reach+(2*j-1)*(quarter+g/2),sign*flank);
+        for(let m=0;m<4;m++) {
+          const start=core+g+eighth;
+          place(8,j+2*(m&1),side+2*(m>>1),start+(side ? j+2 : m)*d,sign*(start+(side ? m : j)*d));
+        }
+      }
+    }
+    // Preserve the standard tree for 1, 1+4, 1+4+16 and the full set.
+    // Keep all 85 slots addressable, including hidden ones in the editor.
+    if (mask & (mask+1)) packVisibleLevels(mask,radii,g,put);
+    return points;
+  }
+
   function mount(root, change, options = {}) {
     const viewport = root.querySelector(".romb-free-phase-scroll");
     const surface = viewport.firstElementChild;
@@ -2448,45 +2527,9 @@
       return points;
     }
 
-    // In the diagonal grid the first visible generation fills a square.
-    // Lower path bits identify the parent, so keep its children together.
-    function packVisibleLevels(mask,radii,gap,put) {
-      function branch(n,f) {
-        let index=0;
-        for (; f>1; f>>=1,n>>=1) index=2*index+(n&1);
-        return index;
-      }
-      let extent=0;
-      for (const f of [1,2,4,8]) {
-        if (!(mask&f)) continue;
-        // Half the slot pitch is integral so diagonal neighbours always
-        // differ by whole source cells. Only the gutter can grow.
-        const halfPitch=Math.ceil(radii[Math.log2(f)]+gap/2);
-        if (!extent) {
-          const axis=n=>(2*branch(n,f)+1-f)*halfPitch;
-          for (let y=0;y<f;y++) for (let x=0;x<f;x++) put(f,x,y,axis(x),-axis(y));
-          extent=f*halfPitch;
-          continue;
-        }
-        // One branch per face: 1, 4 or 16 descendants, in strips of
-        // 1×1, 4×1 or 8×2. Reserve no space for skipped generations.
-        const columns=f===2 ? 1 : f, rows=f*f/(4*columns);
-        const edge=Math.max(extent,columns*halfPitch);
-        for (let y=0;y<f;y++) for (let x=0;x<f;x++) {
-          const a=(x&1)+(y&1)-1,b=(x&1)-(y&1);
-          const k=(y>>1)*(f/2)+(x>>1);
-          const s=edge+(2*Math.floor(k/columns)+1)*halfPitch;
-          const t=(2*(k%columns)+1-columns)*halfPitch;
-          put(f,x,y,a*s-b*t,b*s+a*t);
-        }
-        extent=edge+2*rows*halfPitch;
-      }
-    }
-
     function treeLayout() {
       if (snapshot.waveTree) return waveTreeLayout();
-      const {centers,radii}=snapshot.envelope??=treeEnvelope(),[rootR,half,quarter,eighth]=radii;
-      const points=[], [x0,y0]=centers[0];
+      const {centers,radii}=snapshot.envelope??=treeEnvelope(),[rootR]=radii;
       const span=Math.max(80,Math.min(viewport.clientWidth-100,viewport.clientHeight-86));
       let g=2;
       for(let n=0;n<4;n++){
@@ -2494,37 +2537,7 @@
           Math.min(snapshot.cellSize/snapshot.ratio,span/(4*rootR+12*g));
         g=Math.ceil(2*Math.SQRT2/scale);
       }
-      const d=2*eighth+g;
-      const arm=2*quarter+g/2;
-      const core=Math.max(rootR,half+2*quarter+g);
-      const reach=core+g+arm, flank=half+g+quarter;
-      function put(f,x,y,u,v) {
-        const i=(f*f-1)/3+y*f+x,[cx,cy]=centers[i];
-        // Snap the displacement to the source lattice, without resampling any bit.
-        points[i]=[Math.round(x0-cx+(u+v)/2),Math.round(y0-cy+(u-v)/2)];
-      }
-      put(1,0,0,0,0);
-      // Four half-size diamonds lie on the faces of the original.
-      // Their quarters flank them. Neighbouring branches share the corners.
-      for(let q=0;q<4;q++){
-        const x=q&1,y=q>>1;
-        const a=x+y-1,b=x-y;
-        const place=(f,dx,dy,s,t)=>put(f,x+2*dx,y+2*dy,a*s-b*t,b*s+a*t);
-        place(2,0,0,rootR+g+half,0);
-        for(let side=0;side<2;side++)for(let j=0;j<2;j++){
-          const sign=side ? 1 : -1;
-          place(4,j,side,reach+(2*j-1)*(quarter+g/2),sign*flank);
-          for(let m=0;m<4;m++) {
-            const start=core+g+eighth;
-            place(8,j+2*(m&1),side+2*(m>>1),start+(side ? j+2 : m)*d,sign*(start+(side ? m : j)*d));
-          }
-        }
-      }
-      // Preserve the standard tree for 1, 1+4, 1+4+16 and the full set.
-      // Keep all 85 slots addressable, including hidden ones in the editor.
-      const mask=snapshot.treeMask;
-      if (mask & (mask+1)) packVisibleLevels(mask,radii,g,put);
-      return points;
+      return phaseTreePoints(centers,radii,g,snapshot.treeMask);
     }
     function turn(dir) {
       if (!multiple || !snapshot || !positions || drag || pan) return;
@@ -3654,5 +3667,5 @@
     };
   }
 
-  window.MayatnikRhombFreePhases = {averageColors, mount, validPositions, diamond, seamMarkers, sideCut, groupOrigins};
+  window.MayatnikRhombFreePhases = {phaseTreePoints, averageColors, mount, validPositions, diamond, seamMarkers, sideCut, groupOrigins};
 })();
