@@ -22754,10 +22754,10 @@
     // The small top control overlays the main diamond, just like the bottom dock.
     const atWindowTop = extend && upperDock?.height;
     const rowBottom = upperPlayerStart();
-    const upperStart = Math.max(rowBottom, atWindowTop ? 0 : Math.max(top,upperDock?.bottom ?? top));
-    const upperRoom=Math.min(field.top,playTop)-upperStart;
-    const upperHeight=!inStrip && upperDock?.height && upperRoom>0
-      ? (extend ? upperRoom : Math.min(192+upperDock.height,upperRoom,maxDiagonal)) : 0;
+    const upperStart = Math.max(rowBottom, inStrip || atWindowTop ? 0 : Math.max(top,upperDock?.bottom ?? top));
+    const upperRoom=Math.min(inStrip ? stripBox.upperPlayerEnd : field.top,playTop)-upperStart;
+    const upperHeight=(inStrip || upperDock?.height) && upperRoom>0
+      ? (inStrip || extend ? upperRoom : Math.min(192+upperDock.height,upperRoom,maxDiagonal)) : 0;
     const upperWidth=Math.min(upperHeight,maxDiagonal);
     const upperEnd=upperStart+upperHeight;
     const upperCenter=upperStart+upperHeight/2;
@@ -22778,7 +22778,7 @@
     positionFitMeasures(contour ?? field, inStrip || contour===null ? null : dimensions,
       {left,right,top:upperStart,bottom:lowerEnd}, labelTop, projection, contour);
     positionConstructionNames(sideWorkspace || inStrip ? null : field, left, right, labelTop, labelBottom);
-    const stepTop = inStrip ? playTop : upperWidth ? Math.min(top, upperStart) : top;
+    const stepTop = inStrip ? upperStart : upperWidth ? Math.min(top, upperStart) : top;
     const zones = {
       back:[left, stepTop, axis, sideEnd],
       forward:[axis, stepTop, right, sideEnd],
@@ -22806,10 +22806,13 @@
         const inner = back ? strip : width - strip;
         const endY = playEnd - y, bend = playTop - y;
         const tip = mid + (back ? -1 : 1) * diameter / 2;
-        const l = clamp(from - x, Math.min(inner,outer), Math.max(inner,outer));
-        const r = clamp(to - x, Math.min(inner,outer), Math.max(inner,outer));
+        // Both players share the same step buttons. Leave the entire strip
+        // between them free for thumbnail clicks, zoom and column scrolling.
+        const l = inStrip ? 0 : clamp(from - x, Math.min(inner,outer), Math.max(inner,outer));
+        const r = inStrip ? width : clamp(to - x, Math.min(inner,outer), Math.max(inner,outer));
         const limit = !diameter && !sideWorkspace ? height : bend;
-        const t = clamp(field.top - y, 0, limit), b = clamp(field.bottom - y, 0, limit);
+        const t = inStrip ? upperEnd-y : clamp(field.top - y, 0, limit);
+        const b = inStrip ? bend : clamp(field.bottom - y, 0, limit);
         // Cut the upper diamond out of both step zones, including their hover shades.
         const notch=upperWidth && !narrowSides
           ? `${mid}px ${upperStart-y}px,${mid+(back?-1:1)*upperWidth/2}px ${upperCenter-y}px,${mid}px ${upperEnd-y}px,` : "";

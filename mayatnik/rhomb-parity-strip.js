@@ -464,7 +464,7 @@
       root.toggleAttribute('data-controls-only',controlsOnly);
       rows.hidden=controlsOnly;
       panel.hidden=onField();
-      currentPart.hidden=!onField();
+      currentPart.hidden=!onField() || !options().parityOnly;
       root.toggleAttribute('data-on-field',onField());
       root.toggleAttribute('data-column',stacked());
       if (!stacked()) stack=null;
@@ -626,6 +626,9 @@
       box.style.setProperty('--tile-h',h+'px');
     }
     function updateArea(area) {
+      // In column mode the rows scroll below the optional rank caption.
+      // Use the fixed strip edge for the player, independent of both.
+      area.upperPlayerEnd=root.getBoundingClientRect().top;
       if (!fieldArea || Object.keys(area).some(key=>area[key]!==fieldArea[key])) {
         fieldArea=area;
         redraw?.();
@@ -687,7 +690,8 @@
     }
     function aroundField(only,w,h,ratio,pairs) {
       const chosen=only ? cards[only.depth-1].sides[only.side].box : original;
-      const label=only ? 'Разряд '+only.depth+' · '+(only.side?'нечётные':'чётные') : 'Оригинал';
+      const label=only ? 'Разряд '+only.depth+' · '+(only.side?'нечётные':'чётные') : '';
+      currentPart.hidden=!only;
       if (currentPart.textContent!==label) currentPart.textContent=label;
       const frame=rows.getBoundingClientRect();
       // Leave the outer grid columns available for the four control groups.
@@ -742,7 +746,7 @@
       // The canvas stops before the lower thumbnails. The player starts
       // after the whole strip, in screen coordinates even on a turned field.
       const area={left:x+left+tw+clearance,right:x+right-tw-clearance,
-        top:y+Math.min(26,upper*.18),bottom:y+upper-clearance,
+        top:y+(only ? Math.min(26,upper*.18) : 0),bottom:y+upper-clearance,
         playerTop:frame.bottom};
       updateArea(area);
       compact();

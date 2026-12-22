@@ -856,8 +856,10 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     &[data-gallery][data-overview] { z-index:100; }
     &[data-gallery][data-on-field] {
-      /* Share this boundary with the player via the measured rows rectangle. */
-      bottom:max(var(--romb-bottom-space,42px),min(28dvh,36dvw,clamp(88px,18dvh,192px)));
+      /* The two players meet the strip at its measured screen edges. */
+      --strip-player-height:min(28dvh,36dvw,clamp(88px,18dvh,192px));
+      top:calc(var(--tab-row-top,env(safe-area-inset-top,0px)) + max(36px,var(--strip-player-height)));
+      bottom:max(var(--romb-bottom-space,42px),var(--strip-player-height));
       z-index:4; background:none; pointer-events:none; touch-action:auto;
       & .parity-side {
         pointer-events:auto; padding:0;
@@ -878,8 +880,10 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
         font:400 16px/var(--menu-height) var(--serp-face,"Zerk Serp Mini 807"),monospace;
         white-space:nowrap; text-shadow:0 1px 2px black;
       }
-      &[data-column] .parity-rows {
+      &[data-column][data-comparing] .parity-rows {
         margin-top:calc(var(--menu-height,15px) + 4px);
+      }
+      &[data-column] .parity-rows {
         display:block; overflow:auto; scrollbar-gutter:stable both-edges;
         pointer-events:auto; touch-action:pan-y;
       }
