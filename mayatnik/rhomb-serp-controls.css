@@ -360,13 +360,50 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum .romb-group-content .romb-motion-options:not([hidden]) {
     display:contents;
   }
+  /* The two controls keep their full half-row hit areas. Draw one continuous
+     face behind them so only the outer quarters carry selection colour. */
+  #rhomb-pendulum :is(.romb-axis-row,#romb-level-groups .level-palette-pair) {
+    --rim:#465460;
+    position:relative; isolation:isolate; clip-path:var(--serp-hex);
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    width:var(--serp-width); height:var(--serp-height);
+    &:has(> button:first-of-type:not([data-motion-axis=y])[aria-pressed=true]) { --left-rim:var(--left-ink); }
+    &:has(> button:last-of-type:not([data-motion-axis=x])[aria-pressed=true]) { --right-rim:var(--right-ink); }
+    &:has(> button:first-of-type:not([data-motion-axis=y]):focus-visible) { --left-rim:white; }
+    &:has(> button:last-of-type:not([data-motion-axis=x]):focus-visible) { --right-rim:white; }
+    background:linear-gradient(90deg,var(--left-rim,var(--rim)) 25%,var(--rim) 25% 75%,var(--right-rim,var(--rim)) 75%);
+    &::before, &::after {
+      content:""; position:absolute; pointer-events:none; clip-path:inherit; z-index:-1;
+    }
+    /* Keep the second pixel of the rim aligned with the same quarter. */
+    &::before {
+      inset:1px;
+      background:linear-gradient(90deg,var(--left-rim,var(--romb-button-fill)) calc(25% - .5px),
+        var(--romb-button-fill) calc(25% - .5px) calc(75% + .5px),
+        var(--right-rim,var(--romb-button-fill)) calc(75% + .5px));
+    }
+    &::after { inset:2px; background:var(--romb-button-fill); }
+    & > button {
+      position:relative; box-sizing:border-box; display:block;
+      width:100%; height:100%; min-width:0; min-height:0; margin:0; padding:0;
+      border:0; border-radius:0; clip-path:none; cursor:pointer;
+      background:transparent; color:transparent; text-shadow:none; outline:none;
+      &::before { content:none; }
+      &:only-of-type { grid-column:1 / -1; }
+      &:disabled { cursor:default; }
+      &[aria-pressed=true]::after {
+        content:""; position:absolute; top:calc(50% - 4.5px); left:7px;
+        width:11px; height:9px; background:var(--left-ink);
+        clip-path:polygon(0 5px,2px 3px,4px 5px,9px 0,11px 2px,4px 9px);
+      }
+      &:last-of-type:not([data-motion-axis=x])::after { left:auto; right:7px; background:var(--right-ink); }
+    }
+  }
   #rhomb-pendulum .romb-axis-group {
     --axis-x:#76d4ff;
     --axis-y:#eb92e9;
-    --check-inset:7px;
-    :is(.romb-axis-subheading,.romb-axis-row) {
-      box-sizing:border-box; clip-path:var(--serp-hex);
-    }
+    --left-ink:var(--axis-x); --right-ink:var(--axis-y);
+    .romb-axis-subheading { box-sizing:border-box; clip-path:var(--serp-hex); }
     .romb-axis-height { --serp-accent:var(--axis-y); }
     .romb-vertical-parts { display:grid; gap:var(--serp-gap); }
     .romb-axis-subheading {
@@ -378,37 +415,12 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     .romb-vertical-parts .romb-axis-subheading { color:var(--axis-y); }
     .romb-axis-row {
-      width:var(--serp-width); height:var(--serp-height); position:relative;
-      display:grid; grid-template-columns:repeat(2,var(--serp-half)); gap:var(--serp-gap);
       align-items:center; text-align:center; white-space:nowrap;
-      font:400 16px/15px var(--romb-font); user-select:none;
-      background:var(--line); color:#dfe6f5;
-      &::before { content:""; position:absolute; inset:1px; background:var(--romb-button-fill); clip-path:inherit; }
+      font:400 16px/15px var(--romb-font); user-select:none; color:#dfe6f5;
       & > span {
-        position:absolute; inset:0 calc(var(--check-inset) + 13px);
-        overflow:hidden; pointer-events:none;
+        position:absolute; inset:0 20px; overflow:hidden; pointer-events:none;
       }
       &:not(:has(:enabled)) > span { color:#899ca5; }
-    }
-    .romb-axis-row button.romb-axis-check {
-      --edge:var(--axis-x); position:relative; box-sizing:border-box;
-      width:100%; height:100%; min-width:0; min-height:0; margin:0; padding:0;
-      border:0; border-radius:0; cursor:pointer; background:transparent;
-      &[data-motion-axis=y] { --edge:var(--axis-y); }
-      &:only-of-type { grid-column:1 / -1; }
-      &:disabled { cursor:default; opacity:.35; }
-      &:enabled:is(:hover,:focus-visible) { box-shadow:inset 0 0 0 1px var(--edge); outline:none; }
-      &::after {
-        content:""; position:absolute; top:calc(50% - 4.5px); left:var(--check-inset);
-        width:11px; height:9px; background:var(--edge);
-        clip-path:polygon(0 50%,4px 0,4px 3.5px,7px 3.5px,7px 0,100% 50%,
-          7px 100%,7px 5.5px,4px 5.5px,4px 100%);
-      }
-      &[data-motion-axis=y]::after { left:auto; right:var(--check-inset); }
-      &[data-motion-axis=y]:not([aria-pressed=true])::after { rotate:90deg; }
-      &[aria-pressed=true]::after {
-        clip-path:polygon(0 5px,2px 3px,4px 5px,9px 0,11px 2px,4px 9px);
-      }
     }
   }
   #rhomb-pendulum :is(.romb-group-content,.romb-motion-options,.romb-pattern-modes,
@@ -766,7 +778,6 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       z-index:1; pointer-events:none; user-select:none; margin-inline:18px;
       display:grid; grid-template-columns:10px minmax(0,1fr) 10px; align-items:center;
       text-align:center; color:#dfe6f5; white-space:nowrap;
-      background:linear-gradient(var(--romb-button-fill) 0 0) center / 7px calc(100% - 4px) no-repeat;
       --romb-font:"Zerk Serp Mini 807","Zerk Teletype",monospace;
       font:400 16px/var(--summary-height) var(--romb-font);
     }
@@ -779,35 +790,16 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     .level-palette-row > span::after {
       background:var(--gradient-0,var(--swatches,none) right / 200% 100% no-repeat);
     }
-    .level-palette-pair { display:grid; grid-template-columns:repeat(2,var(--serp-half)); gap:var(--serp-gap); }
-    .level-palette-pair, .level-gradient-colors {
+    .level-palette-pair {
+      --left-ink:#ffcf7d; --right-ink:#76cfef;
+    }
+    .level-gradient-colors {
       & > :first-child { --edge:#ffcf7d; }
       & > :last-child { --edge:#76cfef; }
     }
-    .level-palette-pair button, .level-palette-actions button {
+    .level-palette-actions button {
       width:100%; min-width:0; padding-inline:0; --tip:var(--gz-n,7.5px);
     }
-    .level-palette-pair > button {
-      display:grid; grid-template-columns:12px; justify-content:start; align-items:center;
-      --tip:7.5px; padding-inline:6px; color:var(--edge);
-    }
-    .level-palette-pair > button:first-child {
-      clip-path:polygon(0 50%,var(--tip) 0,100% 0,100% 100%,var(--tip) 100%);
-    }
-    .level-palette-pair > button:last-child {
-      justify-content:end;
-      clip-path:polygon(0 0,calc(100% - var(--tip)) 0,100% 50%,calc(100% - var(--tip)) 100%,0 100%);
-    }
-    .level-palette-pair button[aria-pressed=true] {
-      color:transparent; background:var(--edge);
-      &::after {
-        content:""; position:absolute; left:6px; top:calc(50% - 4.5px);
-        width:11px; height:9px; background:var(--edge);
-        clip-path:polygon(0 5px,2px 3px,4px 5px,9px 0,11px 2px,4px 9px);
-      }
-      &:last-child::after { left:auto; right:6px; }
-    }
-    .level-palette-pair button:focus-visible { background:white; }
     .level-gradient {
       display:grid; grid-template-columns:20px 1fr 20px; align-items:center; text-align:center;
       color:var(--edge); background:var(--romb-button-fill);
