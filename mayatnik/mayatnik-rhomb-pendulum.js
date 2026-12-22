@@ -16315,15 +16315,9 @@
       const anchor = summary.getBoundingClientRect();
       if (picker.classList.contains("romb-size-tab")) {
         const dock=summary.dataset.tabEdge;
-        const grid=list.querySelector(".romb-size-triangles");
-        const choices=Array.from(grid.children);
         const viewport=document.documentElement.clientWidth;
-        // Leave the central slot open to the real, draggable N control.
         const width=list.offsetWidth;
         const left=anchor.left+(anchor.width-width)/2;
-        const joined=dock==="top" && anchor.width===63 && anchor.height===32 &&
-          left>=0 && left+width<=viewport && choices.some(button=>button.value===size.value);
-        layoutSizeChoices(choices,joined);
         list.style.maxHeight=Math.max(0,(dock==="bottom" ? anchor.top : innerHeight)-6)+"px";
         if (dock && dock!=="top") {
           const pos=dockTabPanel(summary,width,list.offsetHeight);
@@ -16331,7 +16325,7 @@
           list.style.top=pos.y+"px";
           return;
         }
-        const top=joined ? anchor.top : anchor.bottom;
+        const top=anchor.bottom;
         list.style.top=top+"px";
         list.style.maxHeight=Math.max(0,innerHeight-top-4)+"px";
         list.style.left=clamp(left,0,Math.max(0,viewport-width))+"px";
@@ -16408,27 +16402,18 @@
     return position;
   }
 
-  function layoutSizeChoices(choices,joined) {
-    // Six half-bases across. The rows contain 5, 3 and 1 alternating tips.
-    let slot=0;
-    for (const choice of choices) {
-      choice.hidden=joined && choice.value===size.value;
-      if (choice.hidden) continue;
-      if (joined && slot===2) slot++;
-      const row=slot<5 ? 0 : slot<8 ? 1 : 2;
-      const column=slot-[0,5,8][row]+row;
-      choice.toggleAttribute("data-up",(column-row)%2===1);
-      choice.style.gridArea=(row+1)+" / "+(column+1)+" / span 1 / span 2";
-      slot++;
-    }
-  }
-
   function mountSizeTriangles(picker,summary,list,choices,position) {
     const grid = document.createElement("div");
     grid.className = "romb-size-triangles";
-    for (const button of choices) {
+    // Keep all nine presets together below the stationary N tab.
+    for (const [slot,button] of choices.entries()) {
+      const row=slot<5 ? 0 : slot<8 ? 1 : 2;
+      const column=slot-[0,5,8][row]+row;
+      button.toggleAttribute("data-up",(column-row)%2===1);
+      button.style.gridArea=(row+1)+" / "+(column+1)+" / span 1 / span 2";
       button.className = "romb-size-triangle";
       button.removeAttribute("title");
+      button.setAttribute("aria-description","Нажмите для выбора высоты или тяните влево и вправо для изменения общего N");
       grid.append(button);
     }
     const form = document.createElement("form");
@@ -16489,7 +16474,7 @@
       form.hidden=true;
       summary.focus({preventScroll:true});
     });
-    summary.setAttribute("aria-description","Ведите влево или вправо для изменения N. Двойное нажатие — ввод числа. Перемещайте меню за другие треугольники.");
+    summary.setAttribute("aria-description","Ведите влево или вправо для изменения N. Двойное нажатие — ввод числа. Нижние треугольники тоже меняют N при перетаскивании.");
     summary.setAttribute("aria-keyshortcuts","ArrowLeft ArrowRight Enter Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown");
     const cancelTap=bindWindowTab(summary,{
       defer:()=>true, double:edit, single:()=>{
@@ -16511,14 +16496,17 @@
       else apply(clamp(Number(size.value)+(event.key==="ArrowLeft" ? -1 : 1),8,maximum()));
     });
     let scrub=null, dragged=false;
-    summary.addEventListener("pointerdown",event=>{
-      if (event.button!==0 || !event.isPrimary || size.disabled) return;
+    picker.addEventListener("pointerdown",event=>{
+      if (event.button!==0 || !event.isPrimary || size.disabled || scrub) return;
+      const grip=event.target.closest("summary,.romb-size-triangle");
+      if (!grip) return;
       const n=Number(size.value);
       dragged=false;
-      scrub={id:event.pointerId,x:event.clientX,start:n,n};
-      summary.setPointerCapture(event.pointerId);
+      const bounds=grip===summary ? null : list.getBoundingClientRect();
+      scrub={id:event.pointerId,x:event.clientX,start:n,n,bounds};
+      grip.setPointerCapture(event.pointerId);
     });
-    summary.addEventListener("pointermove",event=>{
+    picker.addEventListener("pointermove",event=>{
       if (event.pointerId!==scrub?.id) return;
       const dx=event.clientX-scrub.x;
       const threshold=event.pointerType==="touch" ? 10 : 4;
@@ -16530,6 +16518,11 @@
         picker.removeAttribute("data-picker-hover");
         picker.open=true;
       }
+      if (scrub.bounds) {
+        const {left,right}=scrub.bounds;
+        const offset=clamp(dx,-left,Math.max(0,document.documentElement.clientWidth-right));
+        list.style.translate=offset+"px 0";
+      }
       // Preview on the tab. Rebuild the field only once, on release.
       const limit=Math.min(maximum(),Math.max(scrub.start,maxSliderSize));
       const delta=Math.sign(dx)*Math.max(0,Math.round(Math.abs(dx))-threshold+1);
@@ -16538,15 +16531,16 @@
     });
     function endScrub(event) {
       if (event.pointerId!==scrub?.id) return;
-      const {n}=scrub;
+      const {n,bounds}=scrub;
       scrub=null;
+      if (bounds) list.style.removeProperty("translate");
       if (dragged && event.type==="pointerup") apply(n);
       number.textContent=size.value;
     }
     for (const type of ["pointerup","pointercancel","lostpointercapture"])
-      summary.addEventListener(type,endScrub);
-    summary.addEventListener("click",event=>{
-      if (dragged && (event.detail || recoveredTap===summary)) {
+      picker.addEventListener(type,endScrub);
+    picker.addEventListener("click",event=>{
+      if (dragged && (event.detail || event.pointerType || recoveredTap===summary)) {
         event.preventDefault();
         event.stopImmediatePropagation();
       }
@@ -16557,7 +16551,6 @@
       summary.setAttribute("aria-expanded",String(picker.open));
       if (!picker.open) {
         form.hidden=true;
-        for (const choice of choices) choice.hidden=false;
       }
       list.scrollTop=0;
     });
@@ -17852,26 +17845,21 @@
         localStorage.setItem(key+"-edge",tab.edge);
       } catch {}
     };
-    // The N button is a slider. Its preset triangles move the whole group.
-    const handle=name==="size" ? container : button;
+    // N and its presets have their own horizontal scrub gesture.
+    const handle=button;
     let drag=null,moved=false;
     handle.addEventListener("pointerdown",event=>{
-      if(event.button!==0 || !event.isPrimary || drag)return;
+      if(name==="size" || event.button!==0 || !event.isPrimary || drag)return;
       moved=false;
-      const grip=name==="size" ? event.target.closest(".romb-size-triangle") : button;
-      if (!grip) return;
-      const box=grip===button ? null : button.getBoundingClientRect();
-      drag={id:event.pointerId,x:event.clientX,y:event.clientY,start:tab.left,edge:tab.edge,position:tab.position,
-        offsetX:box ? box.left+box.width/2-event.clientX : 0,
-        offsetY:box ? box.top+box.height/2-event.clientY : 0};
-      grip.setPointerCapture(event.pointerId);
+      drag={id:event.pointerId,x:event.clientX,y:event.clientY,start:tab.left,edge:tab.edge,position:tab.position};
+      button.setPointerCapture(event.pointerId);
     });
     handle.addEventListener("pointermove",event=>{
       if(event.pointerId!==drag?.id)return;
-      const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
-      const x=event.clientX+drag.offsetX,y=event.clientY+drag.offsetY;
+      const x=event.clientX,y=event.clientY;
+      const dx=x-drag.x,dy=y-drag.y;
       if(!moved && Math.hypot(dx,dy)<(event.pointerType==="touch"?10:4))return;
-      if (!moved && name!=="size" && container.hasAttribute("data-picker-hover")) container.open=false;
+      if (!moved && container.hasAttribute("data-picker-hover")) container.open=false;
       moved=true;
       const distance={left:x,right:document.documentElement.clientWidth-x,top:y,bottom:innerHeight-y};
       // Keep the chosen edge at a corner until the pointer clears it.
@@ -25910,6 +25898,32 @@
     redraw();
   });
   mountStepEditor(stepSize, stepMinus, stepPlus);
+  if (draftTwo && mainTab && !hubScene && !hubFour) {
+    const counter=stepSize.closest(".romb-step-count");
+    const inDiamond=target=>target===stepSize || target.closest('label[for="romb-step-size"]');
+    stepSize.setAttribute("aria-description","Двойное нажатие переключает шаг между 1 и 2");
+    function toggleStep(event) {
+      if (stepSize.disabled) return;
+      event.preventDefault();
+      stepSize.value=stepCount()===1 ? "2" : "1";
+      stepSize.dispatchEvent(new Event("change",{bubbles:true}));
+      stepSize.select();
+    }
+    // Touch taps may both arrive as single clicks. Ignore the extra click
+    // forwarded by the label and any native double-click after a touch pair.
+    let firstTap=-Infinity, lastToggle=-Infinity;
+    counter.addEventListener("click",event=>{
+      if (event.pointerType!=="touch" || !event.detail) return;
+      if (!inDiamond(event.target)) { firstTap=-Infinity; return; }
+      if (event.timeStamp-firstTap>400) { firstTap=event.timeStamp; return; }
+      firstTap=-Infinity;
+      lastToggle=event.timeStamp;
+      toggleStep(event);
+    });
+    counter.addEventListener("dblclick",event=>{
+      if (inDiamond(event.target) && event.timeStamp-lastToggle>400) toggleStep(event);
+    });
+  }
   stepSize.addEventListener("input", () => {
     syncStepArrows();
     syncGifCount();
