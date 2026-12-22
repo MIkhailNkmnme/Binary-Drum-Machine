@@ -13401,7 +13401,8 @@
         playbackBounds.set(canvas, screen ?? fieldScreenRect(rect, x, y, w, h, scale, bounds));
         if (fieldAxis) positionFieldAxes(rect, phaseGrid || hideBuilderGuides ? null : screen, x, y, w, h, scale, axes);
         if (fieldActions.parentElement === fieldStage)
-          positionFieldActions(rect, showActions ? screen : null, phaseGrid ? null : printedField, false, raster.selection);
+          positionFieldActions(rect, showActions ? screen : null, phaseGrid ? null : printedField, false,
+            raster.selection, stripBox?.playerTop);
       }
       if (wave) {
         combinedView.hidden = true;
@@ -22691,7 +22692,8 @@
     return row ? row.button.getBoundingClientRect().bottom : 0;
   }
 
-  function positionFieldActions(rect, field, dimensions, sideWorkspace = false, projection = null) {
+  function positionFieldActions(rect, field, dimensions, sideWorkspace = false, projection = null, stripTop = null) {
+    const inStrip = Number.isFinite(stripTop);
     const dock = field && play.getBoundingClientRect();
     const physical = !sideWorkspace && fieldTurn?.active ? fieldTurn.physicalRect() : rect;
     const left = Math.max(0, physical.left), right = Math.min(document.documentElement.clientWidth, physical.right);
@@ -22726,7 +22728,9 @@
     const {axis,playEnd,arrowRatio,sideRoom,maxDiagonal,tip} =
       lowerPlayGeometry(left,right,dock,lowerEnd,dockTop,narrowSides);
     const extend=sharedPlayer && !sideWorkspace;
-    const playTop = clamp(field.bottom,extend ? top : Math.max(top,tip),playEnd);
+    // Never use the zoomed image's edge as a player boundary in the strip.
+    const playTop = inStrip ? clamp(stripTop,0,playEnd)
+      : clamp(field.bottom,extend ? top : Math.max(top,tip),playEnd);
     const lowerHeight=playEnd-playTop;
     const diameter = Math.min(lowerHeight,maxDiagonal);
     // Mirror the lower action in the free space above the drawing. Unlike the
@@ -22737,20 +22741,20 @@
     const rowBottom = upperPlayerStart();
     const upperStart = Math.max(rowBottom, atWindowTop ? 0 : Math.max(top,upperDock?.bottom ?? top));
     const upperRoom=Math.min(field.top,playTop)-upperStart;
-    const upperHeight=upperDock?.height && upperRoom>0
+    const upperHeight=!inStrip && upperDock?.height && upperRoom>0
       ? (extend ? upperRoom : Math.min(192+upperDock.height,upperRoom,maxDiagonal)) : 0;
     const upperWidth=Math.min(upperHeight,maxDiagonal);
     const upperEnd=upperStart+upperHeight;
     const upperCenter=upperStart+upperHeight/2;
-    setFrameGuideBottom?.(sideWorkspace ? null : field.bottom);
+    setFrameGuideBottom?.(sideWorkspace ? null : inStrip ? playTop : field.bottom);
     const contour = positionMotionFrame(sideWorkspace ? null : field, dimensions, projection);
     // Dimensions and captions may occupy the transparent tips of long players.
     const labelTop=extend ? upperStart+upperHeight*3/4 : upperEnd;
     const labelBottom=extend ? playTop+lowerHeight/4 : playTop;
-    positionFitMeasures(contour ?? field, contour===null ? null : dimensions,
+    positionFitMeasures(contour ?? field, inStrip || contour===null ? null : dimensions,
       {left,right,top:upperStart,bottom:lowerEnd}, labelTop, projection, contour);
-    positionConstructionNames(sideWorkspace ? null : field, left, right, labelTop, labelBottom);
-    const stepTop = upperWidth ? Math.min(top, upperStart) : top;
+    positionConstructionNames(sideWorkspace || inStrip ? null : field, left, right, labelTop, labelBottom);
+    const stepTop = inStrip ? playTop : upperWidth ? Math.min(top, upperStart) : top;
     const zones = {
       back:[left, stepTop, axis, sideEnd],
       forward:[axis, stepTop, right, sideEnd],
@@ -22804,7 +22808,7 @@
       if (zone.getAttribute("style") !== style) zone.setAttribute("style", style);
     }
     if (!vertexMeasures) return;
-    if (!dimensions || !fieldFramesVisible()) {
+    if (inStrip || !dimensions || !fieldFramesVisible()) {
       hideFieldDimensions();
       return;
     }

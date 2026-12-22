@@ -855,6 +855,8 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     &[data-gallery][data-overview] { z-index:100; }
     &[data-gallery][data-on-field] {
+      /* Share this boundary with the player via the measured rows rectangle. */
+      bottom:max(var(--romb-bottom-space,42px),min(28dvh,36dvw,clamp(88px,18dvh,192px)));
       z-index:4; background:none; pointer-events:none; touch-action:auto;
       & .parity-side { pointer-events:auto; }
       & .parity-side[data-in-main] { display:none; }
@@ -930,8 +932,22 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     .level-brightness input{width:100%;height:var(--menu-height);accent-color:var(--edge);margin:0;grid-column:1/-1;grid-row:2}
   }
   #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)):has(#romb-parity-strip[data-gallery]:not([hidden],[data-on-field])) :is(#romb-field,#romb-level-groups) { visibility:hidden; }
-  #rhomb-pendulum:has(#romb-parity-strip[data-on-field]:not([hidden])) #romb-field {
-    clip-path:var(--strip-viewport,none);
+  /* Preserve group slots and the hidden palette tab's anchor for «Л».
+     Detaching or closing the strip restores the user's existing layout. */
+  #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)):has(#romb-parity-strip[data-on-field]:not([hidden])) {
+    & #romb-field { clip-path:var(--strip-viewport,none); }
+    & :is(#romb-controls > :not(.level-grid-item),.romb-draft-name,
+        .romb-top-tab,#romb-global-history,#romb-side-controls,#romb-view-group,
+        #romb-overview,#romb-phase-tabs,#romb-wave-tabs,#romb-phase-panel,
+        #romb-manual-menu,#romb-builder-tools,#romb-find-panel,#romb-search-count,
+        .romb-size-tab,.romb-mobile-groups-jump,.romb-strobe-shortcuts,.romb-adjacent-menu) {
+      &, & * { visibility:hidden !important; pointer-events:none !important; }
+    }
+    & :is(button,summary,[role="button"]):not(.level-grid-item *,#romb-level-groups *,
+        #romb-parity-launcher,#romb-parity-strip *,#romb-hub-watermark *,
+        #romb-field-actions *,dialog *) {
+      visibility:hidden !important; pointer-events:none !important;
+    }
   }
   #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-parity-strip { display:none; }
   #rhomb-pendulum :is(#romb-parity-strip,#romb-controls) .level-branch {

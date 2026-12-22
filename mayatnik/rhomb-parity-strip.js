@@ -551,8 +551,11 @@
       const x=frame.left+2, y=frame.top+2;
       currentPart.style.left=x+left+width/2+'px';
       currentPart.style.top=y+'px';
+      // The canvas stops before the lower thumbnails. The player starts
+      // after the whole strip, in screen coordinates even on a turned field.
       const area={left:x+left+tw+margin,right:x+right-tw-margin,
-        top:y+Math.min(26,upper*.18),bottom:y+upper-Math.min(12,upper*.1)};
+        top:y+Math.min(26,upper*.18),bottom:y+upper-Math.min(12,upper*.1),
+        playerTop:frame.bottom};
       if (!fieldArea || Object.keys(area).some(key=>area[key]!==fieldArea[key])) {
         fieldArea=area;
         redraw?.();
