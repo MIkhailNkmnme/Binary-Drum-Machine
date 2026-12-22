@@ -524,7 +524,7 @@
   const constructionView = byId("romb-construction-view");
   const constructionReset = byId("romb-construction-reset");
   const constructionSource = byId("romb-construction-source");
-  let screenGuide, centerPreview;
+  let screenGuide, centerPreview, hubOptics;
   let constructionStart;
   let constructionBounds = false, constructionEditor, constructionDraft;
   const tipRoute = route => route === "fourTips" || route === "construction";
@@ -13191,6 +13191,7 @@
     words.fill(0);
     if (scale>1 && hubPhaseBuffer.cells?.length!==words.length)
       hubPhaseBuffer.cells=new Uint8Array(words.length);
+    const shown=hubOptics?.active ? hubOptics.plane(words.length) : null;
     const cells=hubPhaseBuffer.cells;
     if (scale>1) cells.fill(0);
     // Use the same residue order as treeFrame. Only the visible part of
@@ -13208,15 +13209,25 @@
           const i=row+c*f, ink=data[i];
           if (!ink) continue;
           const sx=px+c*scale;
-          if (scale===1) { words[sy*w+sx]=ink; continue; }
+          if (scale===1) {
+            const at=sy*w+sx;
+            words[at]=ink;
+            if (shown) shown[at]=val[i];
+            continue;
+          }
           const start=Math.max(0,sx),end=Math.min(w,sx+scale),first=Math.max(0,sy);
-          for (let line=first;line<Math.min(h,sy+scale);line++)
+          for (let line=first;line<Math.min(h,sy+scale);line++) {
             words.fill(ink,line*w+start,line*w+end);
+            if (shown) shown.fill(val[i],line*w+start,line*w+end);
+          }
           cells[first*w+start]=val[i]+1;
         }
       }
     }
-    if (scale>1) drawPhaseDigits(words,cells,w,h,scale,-ox,-oy,false);
+    if (shown) hubOptics.display(words,shown,w,h,colorWords);
+    // The guide has one bit per screen pixel. A magnified source cell
+    // may contain different results, so only the lens can label them.
+    if (scale>1 && !hubOptics?.blending) drawPhaseDigits(words,cells,w,h,scale,-ox,-oy,false);
   }
 
   function paintScene() {
@@ -13797,13 +13808,14 @@
             paintScopedStrobe(local,-bx,-by,1,tile.width,tile.height,marks,tile.pixels);
           }});
       } else {
-        paintFieldColors(raster, scale, w, h, marks, words, flatSamples);
+        paintFieldColors(raster, scale, w, h, marks, words, flatSamples, undefined, !!hubOptics?.active);
         paintScopedStrobe(raster, x, y, scale, w, h, marks);
       }
+      if (hubOptics?.active) hubOptics.display(words,averageField ? null : paintBitPlanes.get(words),w,h,colorWords);
       if (compare && !hubScene && (averagePanel?.open || phasePanel?.open)) {
         paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
       }
-      if (!fillOnly && (showBitDigits || (showBitCenters && !hideBuilderGuides)) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
+      if (!hubOptics?.blending && !fillOnly && (showBitDigits || (showBitCenters && !hideBuilderGuides)) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
       if (bounds.base) {
         const layout=!fillOnly && showBitDigits && scale>=digitMinScale && digitLayout(scale);
         frameStrip.paint({base:bounds.base,mode:options.sideMode,key:sideFrameKey(),
@@ -19085,20 +19097,22 @@
     group.className="romb-background-panel";
     const host=hubPlayer ? byId("romb-hub-scene-controls") : root;
     host.append(tab,group);
+    if (hubPlayer) hubOptics=window.HubOptics({canvas,host,redraw});
     const paletteKey="romb-serp-colors-v1";
     const colors=["#21627e","#e1f2ec"];
     try {
       const saved=JSON.parse(localStorage.getItem(paletteKey));
-      if (Array.isArray(saved) && saved.length===2 && saved.every(c=>/^#[0-9a-f]{6}$/i.test(c)))
+      if (Array.isArray(saved) && [2,3].includes(saved.length) && saved.every(c=>/^#[0-9a-f]{6}$/i.test(c)))
         colors.splice(0,2,...saved);
     } catch { /* Optional local colours. */ }
+    if (hubPlayer && colors.length===2) colors.push(colors[0]);
     let repaint=0;
-    const swatches=colors.map((color,index)=>{
+    const swatches=colors.slice(0,hubPlayer?3:2).map((color,index)=>{
       const swatch=document.createElement("label"), picker=document.createElement("input");
       swatch.className="romb-serp-color";
-      swatch.title=index ? "Цвет единиц узора" : "Цвет фона";
+      swatch.title=["Цвет нулей узора","Цвет единиц узора","Цвет пустоты"][index];
       const mark=document.createElement("span");
-      mark.textContent=String(index);
+      mark.textContent=index===2 ? "∅" : String(index);
       mark.setAttribute("aria-hidden","true");
       picker.type="color";
       picker.value=color;
@@ -19125,6 +19139,7 @@
       const pos=dockTabPanel(tab,group.offsetWidth,group.offsetHeight);
       group.style.left=pos.x+"px";
       group.style.top=pos.y+"px";
+      if (hubPlayer) return;
       // The two inverted triangles fit the gaps beside the tab on any edge.
       const box=tab.getBoundingClientRect(),edge=tab.dataset.tabEdge || "top";
       const side=sideEdge(edge),depth=side?box.width:box.height,span=side?box.height:box.width;
@@ -19197,6 +19212,33 @@
       return button;
     });
     const rotate = command("rotate", "Повернуть на 45°", "↻");
+    let operation="";
+    const operations=[];
+    if (hubPlayer) {
+      list.setAttribute("aria-label","Фон · цвета, положение и совмещение с построением");
+      for (const name of ["XOR","XNOR","AND"]) {
+        const button=command(name,name+" построения с фоном · только вид · повтор для отмены",name);
+        button.classList.add("hub-logic");
+        operations.push(button);
+        button.addEventListener("click",()=>{
+          operation=operation===name ? "" : name;
+          hubOptics.setMode(operation);
+          sync();
+        });
+      }
+      // Each track is half a diagonal. The four orthogonal arrows sit
+      // two tracks from the centre; diagonal arrows share its four sides.
+      const rows=[[swatches[0],swatches[2],swatches[1]],[buttons[9],rotate],
+        [buttons[1]],[buttons[0],buttons[2]],[buttons[3],buttons[4],buttons[5]],
+        [buttons[6],buttons[8]],[buttons[7]],operations.slice(0,2),[operations[2]]];
+      group.classList.add("hub-diamonds");
+      for (const [y,row] of rows.entries()) for (const [i,node] of row.entries()) {
+        node.classList.remove("gz-hx");
+        node.style.gridColumn=(4-row.length+2*i)+" / span 2";
+        node.style.gridRow=(y+1)+" / span 2";
+        list.append(node);
+      }
+    }
     rotate.addEventListener("click", () => {
       if (tip !== CENTER || !layer) return;
       turns = (turns + 1) % 8;
@@ -19211,6 +19253,10 @@
         button.setAttribute("aria-pressed", String(selected));
         button.title=icons[index][0]+(selected ? " · нажмите ещё раз, чтобы выключить сетку" : "");
       });
+      for (const button of operations) {
+        button.disabled=!layer;
+        button.setAttribute("aria-pressed",String(!!layer && operation===button.value));
+      }
       rotate.disabled = tip !== CENTER;
       rotate.title = rotate.disabled ? "Поворот на 45° доступен для сетки в центре" :
         "Поворот на 45° по часовой стрелке. Сейчас " + (turns * 45) + "°, масштаб " +
@@ -19234,6 +19280,17 @@
     list.addEventListener("keydown", event => {
       const delta = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-3, ArrowDown:3}[event.key];
       if (!delta || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (hubPlayer) {
+        const current=event.target.getBoundingClientRect(), dx=Math.abs(delta)===1 ? delta : 0, dy=dx ? 0 : delta/3;
+        let nearest=null, distance=Infinity;
+        for (const node of list.querySelectorAll("button:enabled,input")) {
+          const box=node.getBoundingClientRect(), x=box.left-current.left, y=box.top-current.top;
+          if (dx*x+dy*y<=0) continue;
+          const d=x*x+y*y+4*(dy*x-dx*y)**2;
+          if (d<distance) { nearest=node;distance=d; }
+        }
+        event.preventDefault();event.stopPropagation();nearest?.focus();return;
+      }
       const cells = [...list.children];
       let index = cells.indexOf(event.target);
       if (index < 0) return;
@@ -19258,7 +19315,7 @@
         return;
       }
       const {bit}=window.RhombFourTriangles.screenSampler({width,height,tip,turns});
-      // Both empty positions and zeroes belong to the same opaque background.
+      const guide=hubPlayer ? {layer,bits:new Int8Array(width*height),pixels:new Uint32Array(width*height)} : null;
       const pixels=colors.map(hex=>{
         const rgb=parseInt(hex.slice(1),16);
         return new Uint32Array(Uint8Array.of(rgb>>16,rgb>>8,rgb,255).buffer)[0];
@@ -19270,11 +19327,18 @@
         for (let j = 0; j < rows; j++) {
           const screenY = top + j;
           for (let col = 0; col < width; col++) {
-            data[j*width+col]=pixels[bit(col,screenY)===1?1:0];
+            const value=bit(col,screenY);
+            const ink=pixels[value<0 ? (hubPlayer?2:0) : value];
+            data[j*width+col]=ink;
+            if (guide) {
+              const i=screenY*width+col;
+              guide.bits[i]=value; guide.pixels[i]=ink;
+            }
           }
         }
         ctx.putImageData(band, 0, top, 0, 0, width, rows);
       }
+      hubOptics?.setBackground(guide);
     }
     // The board paints its own base first. The pattern sits below every
     // field and control, including in fullscreen, so no panel cutouts are needed.
@@ -19289,6 +19353,7 @@
       observer=null;
       layer?.remove();
       layer=null;
+      hubOptics?.setBackground(null);
       tip=OFF;
     }
     function open() {
@@ -28157,6 +28222,7 @@
         return;
       }
       if (event.data?.type === "zerk-hub-view") {
+        if (typeof event.data.lens === "boolean") hubOptics?.show(event.data.lens);
         if (typeof event.data.zen === "boolean") {
           document.documentElement.classList.toggle("romb-hub-zen", event.data.zen);
           syncTransport();

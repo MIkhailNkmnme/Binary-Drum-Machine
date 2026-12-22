@@ -2,7 +2,7 @@
 body.hubShardUI { --shard-nav:138px; overflow:hidden; height:100dvh; margin:0; padding:0 }
 body:not(.hubMenuOpen) #hubSidebarMenu,body.hubLayerZen #hubSidebarMenu,
 #hubSceneButtons,#hubLayersToggle,#hubLayersPanel,#hubCompareViewDrawer,
-#hubSceneViewButtons > :not([data-hub-view="zen"]){display:none!important}
+#hubSceneViewButtons > :not([data-hub-view="zen"],[data-hub-view="lens"]){display:none!important}
 body.hubShardUI #hubSidebarMenu {
   position:fixed; z-index:66; top:calc(52px + env(safe-area-inset-top,0px)); bottom:calc(104px + env(safe-area-inset-bottom,0px));
   margin:0; padding:0; height:auto; max-height:none; overflow:hidden auto; overscroll-behavior:contain; touch-action:pan-y;
@@ -89,3 +89,5 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
 #hubSceneButtons:has(#hubLayerBlend:not([hidden])) ~ #hubLayersPanel{top:92px}
 
 #hubLayerBlend:not([open]) .hubLayerBlendOptions{display:none}
+
+body.hubLayerZen #hubSceneViewButtons [data-hub-view="lens"] {display:none}

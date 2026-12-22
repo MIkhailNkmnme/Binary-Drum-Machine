@@ -61,7 +61,7 @@
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','664');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','665');
     if (!feed && params.get('arrows')==='1') url.searchParams.set('arrows','1');
     if(fractal) url.searchParams.set('preset','fractal');
     if(feed) url.searchParams.set('triangleLayer','1');
@@ -356,11 +356,17 @@
   blendMenu.addEventListener('toggle',()=>{if(blendMenu.open){panel.hidden=true;toggle.setAttribute('aria-expanded','false');}});
   blendMenu.addEventListener('keydown',event=>{if(event.key==='Escape'){blendMenu.open=false;event.stopPropagation();blendMenu.querySelector('summary').focus();}});
   toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));});
+  const lensButton=document.querySelector('[data-hub-view="lens"]');
+  let lensOpen=false;
+  function syncLens(){
+    lensButton.setAttribute('aria-pressed',String(lensOpen));
+    send(rhomb,{type:'zerk-hub-view',lens:lensOpen && !zen});
+  }
   function setZen(value){
     zen=value;document.body.classList.toggle('hubLayerZen',zen);
     document.dispatchEvent(new Event('hubSceneChange'));
     const button=document.querySelector('[data-hub-view="zen"]');button.setAttribute('aria-pressed',String(zen));button.title=zen?'Выйти из дзена':'Включить дзен';button.setAttribute('aria-label',button.title);
-    send(rhomb,{type:'zerk-hub-view',zen});
+    send(rhomb,{type:'zerk-hub-view',zen}); syncLens();
   }
   rhomb.addEventListener('load',()=>document.body.classList.remove('hubPhaseView'));
   const zoomReadout = document.getElementById('hubSceneZoomValue');
@@ -373,13 +379,14 @@
     zoomReadout.setAttribute('aria-label', 'Масштаб ' + zoomLabel);
   }
   for(const button of document.querySelectorAll('#hubSceneViewButtons button')) {
-    if (button.dataset.hubView !== 'zen') {
+    if (['plus','minus'].includes(button.dataset.hubView)) {
       button.setAttribute('aria-describedby', 'hubSceneZoomValue');
     }
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 44 44');svg.setAttribute('aria-hidden','true');
     for(const points of ['22,1 43,22 22,43 1,22','22,5 39,22 22,39 5,22']){const p=document.createElementNS(svg.namespaceURI,'polygon');p.setAttribute('points',points);svg.append(p);}button.prepend(svg);
     button.addEventListener('click',()=>{
       if(button.dataset.hubView==='zen'){setZen(!zen);return;}
+      if(button===lensButton){lensOpen=!lensOpen;syncLens();return;}
       const factor=button.dataset.hubView==='plus'?1.3:1/1.3;
       send(rhomb,{type:'zerk-hub-view',factor});send(triangle,{type:'zerk-hub-view',factor});
       if(state.layers.compare.enabled)window.HubTrianglePlayback?.zoomBy(factor);

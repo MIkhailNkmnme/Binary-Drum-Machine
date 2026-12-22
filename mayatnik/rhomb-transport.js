@@ -703,17 +703,25 @@ window.RhombTransport = (() => {
       }
       function positionFrameGuide() {
         if (!playBounds) return;
-        const tip = playBounds.bottom - playBounds.labelHeight / 2;
+        // Hub guides use the same viewport bounds as the lower player.
+        // Never extend a minimum-length line through the visible field.
         const edge = fieldBottom - playBounds.originY;
-        // The Hub can fill the whole viewport. Always leave visible dashes
-        // above and below the transparent number, including the large form.
-        const minLength = hubPlayer ? Math.max(56, 2 * playBounds.labelHeight + 22) : 0;
-        const top = Math.min(tip-minLength, fieldBottom > 0 && edge < tip ? edge : tip - playBounds.labelHeight);
+        const tip = hubPlayer ? playBounds.playTop : playBounds.bottom - playBounds.labelHeight / 2;
+        const top = hubPlayer ? (fieldBottom == null ? tip : Math.min(tip,Math.max(0,fieldBottom)+1-playBounds.originY))
+          : fieldBottom > 0 && edge < tip ? edge : tip - playBounds.labelHeight;
+        if (hubPlayer) {
+          const room=fieldBottom==null ? 0 : Math.max(0,playBounds.speedBottom-fieldBottom-1);
+          brandAnchor.style.setProperty("--hub-speed-room",room+"px");
+        }
         marker.style.top = top + "px";
         marker.style.height = tip - top + "px";
         const length = tip - top;
-        const centered = hubPlayer || (fieldBottom > 0 && edge < tip && length >= Math.max(16, playBounds.labelHeight / 2));
-        if (centered) targetFrame.style.setProperty("--frame-center-y", (top + tip) / 2 - playBounds.bottom + "px");
+        const centered = hubPlayer ? length >= Math.max(18,playBounds.labelHeight/2)
+          : fieldBottom > 0 && edge < tip && length >= Math.max(16,playBounds.labelHeight/2);
+        if (hubPlayer && !centered) {
+          // With no space above Play, keep the number inside the transport.
+          targetFrame.style.setProperty("--frame-center-y", -playBounds.height/2+"px");
+        } else if (centered) targetFrame.style.setProperty("--frame-center-y", (top + tip) / 2 - playBounds.bottom + "px");
         else targetFrame.style.removeProperty("--frame-center-y");
         guideRoom = centered && length >= Math.max(48, playBounds.labelHeight * 2);
         sizeFrameNumber();
@@ -846,7 +854,9 @@ window.RhombTransport = (() => {
           }
           if (serpBrand) brandAnchor.style.setProperty("--strip-height", button.height / 2 + "px");
         }
-        playBounds = {originY:anchor.top+brandAnchor.clientTop,
+        playBounds = {playTop:button.top-anchor.top-brandAnchor.clientTop,
+          speedBottom:hubPlayer ? byId("romb-speed-value").getBoundingClientRect().bottom : 0,
+          originY:anchor.top+brandAnchor.clientTop,
           originX:anchor.left+brandAnchor.clientLeft, viewportWidth:document.documentElement.clientWidth,
           trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
           bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,

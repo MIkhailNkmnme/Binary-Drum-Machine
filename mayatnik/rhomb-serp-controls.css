@@ -1788,3 +1788,44 @@ html.romb-hub-scene #rhomb-pendulum:not(:has(#romb-board.romb-field-without-back
     mask:linear-gradient(#000,#000) center top / 2px var(--romb-play-size) no-repeat;
   }
 }
+
+/* Хаб. Диагональ вписанного ромба равна высоте треугольника.
+   Соседний ряд сдвинут на половину диагонали по обеим осям. */
+#rhomb-pendulum #romb-serp-group.romb-background-panel.hub-diamonds {
+  --d:var(--edge-depth,32px);
+  width:calc(3 * var(--d) + 2px);
+  background:transparent; border:none;
+  & .romb-group-title { display:none; }
+  & #romb-serp-options {
+    display:grid; gap:0; background:transparent;
+    grid-template:repeat(10,calc(var(--d) / 2)) / repeat(6,calc(var(--d) / 2));
+  }
+  & #romb-serp-options :is(button,.romb-serp-color) {
+    position:relative; inset:auto; translate:none; rotate:none; isolation:isolate;
+    display:grid; place-items:center; width:var(--d); height:var(--d);
+    box-sizing:border-box; padding:0; margin:0; border:none; border-radius:0;
+    clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    color:#d7edfa; background:#6993aa;
+    font:600 calc(var(--d) * .42)/1 monospace;
+    &::before {
+      content:""; position:absolute; inset:calc(var(--d) / 32); z-index:-1;
+      background:var(--sample,#102633); clip-path:inherit;
+    }
+    &:is(:hover,:focus-visible,:focus-within) { background:white; color:white; }
+    &[aria-pressed="true"] { --sample:#155572; background:#83f7ff; color:white; }
+    &:disabled { --sample:#13202b; color:#637987; background:#3f5767; }
+    &.hub-logic { font:bold calc(var(--d) * .255)/1 Arial,sans-serif; }
+    & span { pointer-events:none; }
+  }
+}
+#rhomb-pendulum #hub-bit-lens {
+  position:fixed; z-index:65; translate:-50% -50%; pointer-events:auto;
+  width:min(321px,100vw,100vh); height:min(321px,100vw,100vh);
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  image-rendering:pixelated; cursor:grab; touch-action:none; user-select:none;
+}
+#rhomb-pendulum #hub-bit-lens:active { cursor:grabbing; }
+html.romb-hub-scene #rhomb-pendulum .romb-hub-player #romb-hub-brand-anchor {
+  & :is(#romb-brand-frame-marker,#romb-brand-target-frame) { translate:none; }
+  & #romb-speed-value::after { max-height:var(--hub-speed-room); }
+}
