@@ -325,7 +325,8 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       pointer-events:none; user-select:none; padding-inline:4px; box-sizing:border-box;
       /* Same ink and shadow as #romb-fit-measures. */
       background:transparent; color:#c5c5c5; opacity:.52; filter:drop-shadow(0 -1px 0 #0009);
-      font:400 16px/15px "Zerk Serp Mini",monospace;
+      --romb-font:var(--serp-face,"Zerk Serp Mini 807"),"Zerk Teletype",monospace;
+      font:400 16px/15px var(--romb-font);
       text-align:center; text-transform:none;
     }
     &[data-name-above]::before { top:calc(var(--construction-top) - 2px); translate:-50% -100%; }
@@ -427,8 +428,12 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum .romb-foldable.romb-control-group { padding-bottom:var(--serp-gap); }
   /* Only the central rail connects rows. Keep the rest transparent,
      including the space beside the bevels when the panel scrolls. */
-  #rhomb-pendulum .romb-foldable > .romb-group-panel {
-    padding-block:var(--serp-gap) 0;
+  #rhomb-pendulum .romb-foldable > .romb-group-panel { padding-block:var(--serp-gap) 0; }
+  #rhomb-pendulum .romb-route-picker:not(.romb-size-tab) > .romb-route-options:not(.romb-color-options) {
+    padding:0; border:0; border-radius:0; box-shadow:none;
+  }
+  #rhomb-pendulum .romb-foldable > .romb-group-panel,
+  #rhomb-pendulum .romb-route-picker:not(.romb-size-tab) > .romb-route-options:not(.romb-color-options) {
     background:linear-gradient(#0e1116,#0e1116) center / 25% 100% no-repeat;
   }
   #rhomb-pendulum .romb-foldable > .romb-group-panel::before { content:none; }
@@ -629,6 +634,9 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum #romb-width-minus-one {
     width:var(--serp-quarter); padding:0; mask:none; clip-path:var(--serp-diamond);
   }
+  #rhomb-pendulum #romb-width-minus-one > .gz-nm {
+    flex:none; text-align:center; overflow:visible;
+  }
   #rhomb-pendulum #romb-width-minus-one::before { clip-path:inherit; }
   #rhomb-pendulum .romb-width-setting:has(> #romb-width-minus-one:not([hidden])) {
     grid-template-columns:minmax(0,1fr) var(--serp-quarter); gap:var(--serp-gap);
@@ -824,7 +832,8 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     height:var(--serp-height); min-height:var(--serp-height); max-height:var(--serp-height);
   }
   :scope #romb-ink-lab .ink-select { clip-path:var(--serp-hex); }
-  :scope #romb-ink-lab .ink-select select { width:100%; }
+  :scope #romb-ink-lab summary.ink-select { cursor:pointer; list-style:none; }
+  :scope #romb-ink-lab .romb-route-picker > select[hidden] { display:none; }
   :scope #romb-ink-lab .ink-select > span {
     display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
     padding-inline:clamp(7px,var(--gz-n),10px); gap:4px;
@@ -886,16 +895,11 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum :is(.romb-draft-caption,.romb-serp-brand) {
     --romb-font:"Zerk Serp","Zerk Teletype",monospace;
   }
-  /* The lower half of Play sets the baseline band, independent of the
-     height of the larger hit targets. Keep the band behind the scrubber. */
   #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
     --frame-number-bg:#000;
-    &::before {
-      content:""; background:#000; pointer-events:none;
-      inset:var(--panel-guide) auto auto var(--strip-left);
-      width:var(--strip-width); height:var(--strip-height);
-      clip-path:polygon(0 0,100% 0,calc(100% - var(--strip-end)) 100%,var(--strip-start) 100%);
-    }
+    &::before, & #romb-frame-control::before,
+    & #romb-brand-frame-marker::before, & #romb-brand-frame-marker::after { content:none; }
+    &:has(#romb-frame-slider:focus-visible) #romb-brand-target-frame > span { outline:2px solid var(--cyan); }
     & .romb-brand-label:has(.romb-serp-brand) { align-items:flex-end; padding-bottom:0; }
     & .romb-brand-label > span.romb-serp-brand {
       display:block; height:var(--strip-height); background:transparent;
@@ -913,18 +917,23 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     & #romb-brand-target-frame::before { content:none; }
     & #romb-brand-frame-marker {
-      border:0;
+      width:4px; border:0; opacity:.55;
       background:
-        repeating-linear-gradient(to top,#000 0 4px,transparent 4px 7px) left bottom / 1px 100% no-repeat,
-        repeating-linear-gradient(to top,#fff 0 4px,transparent 4px 7px) right bottom / 1px 100% no-repeat;
+        repeating-linear-gradient(to top,#000 0 4px,transparent 4px 7px) left bottom / 2px 100% no-repeat,
+        repeating-linear-gradient(to top,#fff 0 4px,transparent 4px 7px) right bottom / 2px 100% no-repeat;
     }
     /* Move just the digits. The target grip and the scrubber stay put. */
     & :is(#romb-brand-target-frame,#romb-brand-actual-frame) > span {
       display:flex; align-items:center; height:var(--strip-height);
     }
     & #romb-brand-target-frame > span {
-      margin-bottom:0; translate:0 calc(0px - var(--strip-height));
+      margin-bottom:0;
+      translate:0 calc(50% + var(--frame-center-y, -1.5 * var(--strip-height)));
       color:#000; background:#fff; text-shadow:none;
+    }
+    & #romb-brand-target-frame[data-frame-large] > span { scale:2; }
+    & #romb-brand-target-frame:has(#romb-brand-frame-grip:not([hidden])) > span {
+      pointer-events:auto; touch-action:none; cursor:inherit;
     }
     & #romb-brand-actual-frame > span { top:100%; bottom:auto; }
     /* Keep the two-pixel stem at its original position. The transparent
@@ -1000,14 +1009,18 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   }
 
   #rhomb-pendulum .romb-group-panel .gz-pair > button.gz-half { height:var(--serp-height); min-height:0; }
-  #rhomb-pendulum :is(#romb-zoom-readout,.romb-dimension-layer text,
+  #rhomb-pendulum :is(#romb-zoom-readout,
     #romb-axis-search-count, #romb-find-panel input, #romb-find-panel [role="status"],
     #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) > span,
     #romb-hub-brand-anchor #romb-step-size) {
     font:400 16px/16px "Zerk Serp Mini","Zerk Teletype",monospace;
     letter-spacing:0; font-synthesis:none;
   }
-  #rhomb-pendulum .romb-dimension-layer text { stroke:none; }
+  #rhomb-pendulum :is(.romb-dimension-layer,#romb-fit-measures) text {
+    --romb-font:var(--serp-face,"Zerk Serp Mini 807"),"Zerk Teletype",monospace;
+    font:400 16px/16px var(--romb-font); letter-spacing:0; stroke:none;
+    text-transform:none; font-synthesis:none;
+  }
   #rhomb-pendulum .romb-group-panel :is(input,select,.ink-select b,.ink-select i),
   #rhomb-pendulum #romb-level-groups :is(input,output,label),
   #rhomb-pendulum #romb-ink-lab .ink-select :is(b,i,select) {

@@ -444,7 +444,7 @@ window.RhombTransport = (() => {
       button.title = action;
       button.setAttribute("aria-label", name + " — " + action.toLowerCase());
       if (serpBrand) {
-        // Keep the same SVG mask as the scrubber. At 16 ppem the Serp baseline
+        // At 16 ppem the Serp baseline
         // is 14 and the two remaining rows hold the descenders of р and у.
         const ns = "http://www.w3.org/2000/svg";
         const svg = document.createElementNS(ns, "svg");
@@ -641,7 +641,7 @@ window.RhombTransport = (() => {
       }
       brandAnchor.append(targetFrame, actualFrame);
       const ns = "http://www.w3.org/2000/svg";
-      const textMasks = [brandName, brandDomain].map((button, index) => {
+      const textMasks = serpBrand ? [] : [brandName, brandDomain].map((button, index) => {
         const svg = button.querySelector("svg"), glyphs = svg?.querySelector("path, text");
         if (!svg || !glyphs) return null;
         const box = svg.viewBox.baseVal;
@@ -664,7 +664,14 @@ window.RhombTransport = (() => {
       // The lower field edge and the anchor are in viewport coordinates.
       // Keep the tip fixed at its original position, independent of stem length.
       const fieldGuide = serpBrand && compact && fieldBoard && onFrameGuide;
-      let fieldBottom = null;
+      let fieldBottom = null, guideRoom = false, guideX = 0, numberWidth = 0;
+      function sizeFrameNumber() {
+        if (!playBounds) return;
+        const center = guideX + playBounds.originX;
+        // Scaling around the centre needs one unscaled width on each side.
+        targetFrame.toggleAttribute("data-frame-large", guideRoom && numberWidth > 0 &&
+          numberWidth <= Math.min(center, playBounds.viewportWidth - center));
+      }
       function positionFrameGuide() {
         if (!playBounds) return;
         const tip = playBounds.bottom - playBounds.labelHeight / 2;
@@ -672,13 +679,22 @@ window.RhombTransport = (() => {
         const top = fieldBottom > 0 && edge < tip ? edge : tip - playBounds.labelHeight;
         marker.style.top = top + "px";
         marker.style.height = tip - top + "px";
-        // The grip belongs to the bottom-aligned number. Extend only its top
-        // edge so the number and the entire guide share one drag width.
+        const length = tip - top;
+        const centered = fieldBottom > 0 && edge < tip && length >= Math.max(16, playBounds.labelHeight / 2);
+        if (centered) targetFrame.style.setProperty("--frame-center-y", (top + tip) / 2 - playBounds.bottom + "px");
+        else targetFrame.style.removeProperty("--frame-center-y");
+        guideRoom = centered && length >= Math.max(48, playBounds.labelHeight * 2);
+        sizeFrameNumber();
+        // Keep the grab area anchored at the bottom even when the digits move.
         const labelTop = playBounds.bottom - playBounds.labelHeight;
         grip.style.top = Math.min(0, top - labelTop) + "px";
       }
       if (fieldGuide) {
         marker.style.translate = "none";
+        new ResizeObserver(([entry]) => {
+          numberWidth = entry.contentRect.width;
+          sizeFrameNumber();
+        }).observe(targetFrame);
         onFrameGuide(bottom => {
           if (bottom === fieldBottom) return;
           fieldBottom = bottom;
@@ -716,7 +732,11 @@ window.RhombTransport = (() => {
         }
         const height = frameMarkerHeight(x);
         const markerTop = playBounds.bottom - height, y = markerTop + height / 2;
-        marker.style.left = x - 1 + "px";
+        marker.style.left = x - (fieldGuide ? 2 : 1) + "px";
+        if (fieldGuide) {
+          guideX = x;
+          sizeFrameNumber();
+        }
         if (!fieldGuide) {
           marker.style.top = (compact ? markerTop - height : markerTop) + "px";
           marker.style.height = height + "px";
@@ -780,24 +800,10 @@ window.RhombTransport = (() => {
           brandAnchor.style.setProperty("--panel-guide", (guideY-anchor.top-brandAnchor.clientTop)+"px");
           brandAnchor.style.setProperty("--panel-left", (left.width ? Math.min(0,left.left-anchor.left) : 0)+"px");
           brandAnchor.style.setProperty("--panel-right", (right.width ? Math.min(0,anchor.right-right.right) : 0)+"px");
-          if (serpBrand) {
-            // Follow the sloping sides of Reset and Step at the play diamond's
-            // horizontal diagonal. On phones both controls can be on the left.
-            const triangles = [byId("romb-reset"), stepCounter].map(el => el.getBoundingClientRect())
-              .filter(r => r.width && r.top <= guideY && guideY < r.bottom);
-            const startTab = triangles.filter(r => r.right <= button.left).sort((a,b) => b.right - a.right)[0];
-            const endTab = triangles.find(r => r.left >= button.right);
-            const cut = r => r ? r.width / 2 * (r.bottom - guideY) / r.height : 0;
-            const x1 = startTab ? startTab.right - cut(startTab) : name.left;
-            const x2 = endTab ? endTab.left + cut(endTab) : domain.right;
-            brandAnchor.style.setProperty("--strip-left", x1 - anchor.left - brandAnchor.clientLeft + "px");
-            brandAnchor.style.setProperty("--strip-width", x2 - x1 + "px");
-            brandAnchor.style.setProperty("--strip-start", cut(startTab) + "px");
-            brandAnchor.style.setProperty("--strip-end", cut(endTab) + "px");
-            brandAnchor.style.setProperty("--strip-height", button.height / 2 + "px");
-          }
+          if (serpBrand) brandAnchor.style.setProperty("--strip-height", button.height / 2 + "px");
         }
         playBounds = {originY:anchor.top+brandAnchor.clientTop,
+          originX:anchor.left+brandAnchor.clientLeft, viewportWidth:document.documentElement.clientWidth,
           trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
           bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};

@@ -153,6 +153,10 @@
       }
       function applyFace() {
         groupFace = size ? faceName(size.dataset.serpChoice, mode?.dataset.serpMode ?? "full") : "auto";
+        // These labels have fixed positions and can be hidden when the font changes.
+        for (const node of document.querySelectorAll(".romb-dimension-layer, #romb-fit-measures, #romb-field-actions")) {
+          node.dataset.serpFace = size ? groupFace : "classic-mini";
+        }
         auto.setAttribute("aria-pressed", String(!size));
         for (const item of sizes) item.setAttribute("aria-pressed", String(item === size));
         for (const item of modes) item.setAttribute("aria-pressed", String(item === mode));

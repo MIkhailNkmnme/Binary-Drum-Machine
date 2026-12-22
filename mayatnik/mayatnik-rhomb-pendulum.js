@@ -17154,6 +17154,29 @@
     paint.after(boundaries);
   }
 
+  function mountInkPickers() {
+    // Keep the lab's select as the source of values and change events.
+    for (const select of root.querySelectorAll("#romb-ink-lab .ink-select > select")) {
+      const wrapper = select.parentElement;
+      const picker = document.createElement("details");
+      picker.className = "romb-route-picker";
+      picker.dataset.rombPicker = select.id;
+      const summary = document.createElement("summary");
+      summary.className = "ink-select";
+      summary.append(wrapper.firstElementChild);
+      summary.querySelector("i").className = "gz-nm";
+      const list = document.createElement("div");
+      const title = select.getAttribute("aria-label");
+      list.className = "romb-route-options";
+      list.setAttribute("role", "group");
+      list.setAttribute("aria-label", title);
+      select.hidden = true;
+      picker.append(summary, list, select);
+      wrapper.replaceWith(picker);
+      mountSelectPicker(root, '[data-romb-picker="' + select.id + '"]', select, title, null, () => {});
+    }
+  }
+
   function mountSelectPickers(container) {
     if (fourTips && container===root && tipPresets && tipRebuild) {
       for (const picker of [tipPresets,tipRebuild]) {
@@ -27288,17 +27311,13 @@
       if (!hubFour && !hubScene) requestAnimationFrame(mountTriangleInk);
     }
     if (draftTwo && mainTab && !scenePlayer && window.RhombRelief) {
-      const open3D=byId("romb-3d");
-      open3D.hidden=false;
-      const triangle3D=document.createElement("button");
-      triangle3D.type="button";
+      const triangle3D=byId("romb-3d");
+      triangle3D.hidden=false;
       topTabOrder.push("relief");
       mountTopTab(triangle3D,"relief","Открыть текущее построение в 3D",triangle3D,"3D");
-      for (const control of [open3D, triangle3D]) {
-        control.addEventListener("click", () => squareWalk?.close(), true);
-      }
+      triangle3D.addEventListener("click", () => squareWalk?.close(), true);
       liveRelief=window.RhombRelief.mount({
-        stage:fieldStage,buttons:[open3D,triangle3D],report:showShareStatus,
+        stage:fieldStage,buttons:[triangle3D],report:showShareStatus,
         openViewer:showRelief,growth:last => setConstruction(last),
         transport(key){
           if(key==="ArrowLeft")stepBack();
@@ -27451,6 +27470,7 @@
       }
       applyPatternSettings();
     }, byId("romb-one-levels"), replayLevels, null, bindWindowTab, dockTabPanel);
+    if (draftTwo && mainTab && !hubScene && !hubFour && !scenePlayer) mountInkPickers();
     mountZeroTrail(byId("romb-simple-ink"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
