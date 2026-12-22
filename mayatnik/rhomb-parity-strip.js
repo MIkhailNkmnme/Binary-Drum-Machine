@@ -87,7 +87,9 @@
     const even=settings.querySelector('[data-bit="0"].level-branch');
     odd.append(all,root.querySelector('[data-up]'),root.querySelector('[data-close]'));
     even.append(settings.querySelector('.parity-zero'));
-    rows.before(settings);
+    const panel=el('div',{className:'parity-panel'});
+    panel.append(root.querySelector('header'),settings);
+    rows.before(panel);
     // Keep the live controls, including the field's handlers and selected values.
     const palettes=groups.map(group=>{
       const title=group.querySelector('.level-branch-title');
@@ -163,6 +165,61 @@
     body.append(sourceRow);
     let expanded=false;
     const gallery=()=>!popup || expanded;
+    // Keep the panel's space in the layout. Moving it must not resize the
+    // gallery or change the order of the pairs under the pointer.
+    const positionKey='romb-parity-panel-position';
+    let home={x:0,y:0}, drag=null, moved=false;
+    try {
+      const saved=JSON.parse(localStorage.getItem(positionKey));
+      if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) home=saved;
+    } catch { /* Storage is optional. */ }
+    function placePanel(position=home) {
+      if (popup || expanded || root.hidden) return;
+      const x=Math.max(0,Math.min(Math.round(position.x),root.clientWidth-panel.offsetWidth));
+      const y=Math.max(0,Math.min(Math.round(position.y),root.clientHeight-panel.offsetHeight));
+      panel.style.setProperty('--panel-x',x+'px');
+      panel.style.setProperty('--panel-y',y+'px');
+      return {x,y};
+    }
+    const fitPanel=new ResizeObserver(()=>placePanel());
+    fitPanel.observe(root);
+    fitPanel.observe(panel);
+    panel.addEventListener('pointerdown',event=>{
+      if (!event.isPrimary || event.button!==0) return;
+      moved=false;
+      if (popup || expanded || event.target.closest('input,select,textarea')) return;
+      // Capture at the pressed element so an ordinary click still reaches it.
+      event.target.setPointerCapture(event.pointerId);
+      drag={id:event.pointerId,x:event.clientX,y:event.clientY,start:placePanel()};
+    },true);
+    panel.addEventListener('dragstart',event=>{
+      if (drag) {event.preventDefault();event.stopPropagation();}
+    },true);
+    panel.addEventListener('pointermove',event=>{
+      if (drag?.id!==event.pointerId) return;
+      const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+      if (!moved && Math.hypot(dx,dy)<5) return;
+      moved=true;
+      panel.toggleAttribute('data-moving',true);
+      drag.current=placePanel({x:drag.start.x+dx,y:drag.start.y+dy});
+    },true);
+    function finishDrag(event) {
+      if (drag?.id!==event.pointerId) return;
+      if (event.type==='pointerup' && drag.current) {
+        home=drag.current;
+        try {localStorage.setItem(positionKey,JSON.stringify(home));} catch {}
+      } else placePanel();
+      drag=null;
+      panel.removeAttribute('data-moving');
+    }
+    for (const type of ['pointerup','pointercancel','lostpointercapture'])
+      panel.addEventListener(type,finishDrag,true);
+    panel.addEventListener('click',event=>{
+      if (!moved || !event.detail) return;
+      moved=false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },true);
     function syncLayout(){
       root.toggleAttribute('data-gallery',gallery());
       sourceRow.hidden=!gallery();
@@ -172,6 +229,7 @@
       }
       overview.textContent=expanded ? 'Настройки' : popup ? 'Все ромбы' : 'Во всё поле';
       overview.title=expanded ? 'Вернуть настройки ленты' : 'Вместить все разряды на поле без панели настроек';
+      placePanel();
       arrange();
     }
     function setOverview(value){
