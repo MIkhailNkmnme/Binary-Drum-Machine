@@ -1,0 +1,54 @@
+{
+  "id": "level-bit-6-512",
+  "file": "level-bit-6-512.png",
+  "size": {
+    "width": 128,
+    "height": 128
+  },
+  "phase": {
+    "factor": 9,
+    "dx": 7,
+    "dy": 7,
+    "width": 113,
+    "height": 113,
+    "pixelScale": 1,
+    "padding": {
+      "left": 7,
+      "top": 7,
+      "right": 8,
+      "bottom": 8
+    }
+  },
+  "frame": 703,
+  "openingFrame": 1,
+  "source": {
+    "id": "level-bit-6-512",
+    "width": 1023,
+    "height": 1023,
+    "fieldWidth": 1023,
+    "fieldHeight": 1023,
+    "frame": 703,
+    "openingFrame": 1,
+    "renderer": "tools/mayatnik-journal/level-bit-6-512/render.cjs"
+  },
+  "axis": [],
+  "symmetryProof": {
+    "basis": "rendered occupied mask",
+    "occupied": {
+      "vertical": {
+        "mismatchedPairs": 287
+      },
+      "horizontal": {
+        "mismatchedPairs": 710
+      }
+    },
+    "rgba": {
+      "vertical": {
+        "mismatchedPairs": 967
+      },
+      "horizontal": {
+        "mismatchedPairs": 1820
+      }
+    }
+  }
+}

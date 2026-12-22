@@ -47,6 +47,7 @@
   const hubScene = !inline && window.parent !== window && hubMode === "scene";
   const hubTriangleFeed = hubScene && query.get("triangleLayer") === "1";
   const hubPlayer = hubScene && !hubTriangleFeed;
+  const hubPreset = hubPlayer && new URLSearchParams(location.hash.slice(1)).get("preset");
   const fieldActions = draftTwo || hubPlayer ? byId("romb-field-actions") : null;
   const fieldActionButtons = fieldActions?.querySelectorAll("button") ?? [];
   // The standalone player's action zones share the board background.
@@ -665,7 +666,7 @@
   const triangleDemo = fourTips && window.parent === window && !location.hash && query.has("triangles") &&
     validSize(Number(query.get("triangles"))) && Number(query.get("triangles")) <= tipLimit;
   let pendingFour=copyDemo;
-  const storageKey = triangleDemo ? "zerk_mayatnik_rhomb_draft_two.triangles" : copyDemo ? "zerk_mayatnik_rhomb_draft_two.copies256" : soundDemo ? "zerk_mayatnik_rhomb_draft_two.sound3550" : salutDemo ? "zerk_mayatnik_rhomb_draft_two.salut" : draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
+  const storageKey = hubPreset ? "zerk_hub_preset_"+hubPreset : triangleDemo ? "zerk_mayatnik_rhomb_draft_two.triangles" : copyDemo ? "zerk_mayatnik_rhomb_draft_two.copies256" : soundDemo ? "zerk_mayatnik_rhomb_draft_two.sound3550" : salutDemo ? "zerk_mayatnik_rhomb_draft_two.salut" : draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
   const reloadKey = copyDemo || soundDemo || triangleDemo ? storageKey+".reload" : draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
   // Only the dedicated same-origin player needs the full second-draft renderer.
   // Hub layers, comparison panes and the wallpaper engine retain their own modes.
@@ -892,7 +893,7 @@
     return 4*Math.ceil(reach/2);
   }
   function manualField() {
-    return draftTwo && !builder?.active && selectedAssembly!=="four" && !fractalActive() && !hubTriangleFeed && !fourTipsActive();
+    return (draftTwo || hubPlayer) && !builder?.active && selectedAssembly!=="four" && !fractalActive() && !hubTriangleFeed && !fourTipsActive();
   }
   function canSteer() {
     return mainTab && !scenePlayer && manualField() && !bottomTriangleActive() && field && !fieldWave?.values &&
@@ -1885,6 +1886,7 @@
   let combinedPixels, combinedWords;
   let frameRequest = 0;
   let pendingSharedView = null;
+  let fitWindow = false;
   let playing = false;
   let adjacentLoop = null;
   let manualAdjacentBase = null;
@@ -3266,6 +3268,13 @@
     inkLab?.clearHistory();
     manualRoute?.restore(shared?.manual?.origin);
     handLoop=null;
+    // The embedded player has no paint panel or local palette. Rebuild the
+    // counters from the snapshot before the first pass, including gallery changes.
+    if (hubPlayer && shared) {
+      inkLab = shared.ink?.mode === "levels" ? window.RhombInkLab.create({storage:null,levelsOnly:true}) : null;
+      inkLab?.load(shared.ink,{persist:false});
+    }
+    fitWindow = shared?.fitWindow === true;
     if (shared?.manual && manualField()) {
       const {turns,whole,loop}=shared.manual;
       manualTurns=turns.slice();
@@ -3346,7 +3355,7 @@
       if (cycle && savedRun.cycle) Object.assign(cycle, savedRun.cycle, {lap: shared.lap});
     }
     if (bookEnabled && frameSequenceActive() && !keepScale && !shared?.cameras?.[0]) fitBook();
-    else fit(initialScale);
+    else fit(fitWindow ? null : initialScale);
     fitCoin(keepScale ? coinView.scale : null);
     if (savedRun) {
       pendingAnimatrix = fieldWave ? shared?.animatrix ?? null : null;
@@ -6474,7 +6483,7 @@
       return {left: Math.min(host.left, pair.left), right: Math.max(host.right, pair.right),
         top: Math.min(host.top, pair.top), bottom: Math.max(host.bottom, pair.bottom)};
     }
-    if (fixedMotionField()) return motionFieldBounds();
+    if (fixedMotionField() || (fitWindow && view.scale === null)) return motionFieldBounds();
     if (options.voidLevels || builder?.active || fractalActive() || !pageField() || view.gifCrop.enabled ||
         narrowVertical()) return fullFieldBounds();
     const {start, end} = trimmedRange();
@@ -7024,6 +7033,15 @@
     const across = Math.round((turn ? fieldStage.getBoundingClientRect().width : rect.width) * dpr) /
       (turn && fieldTurn.odd ? bounds.bottom - bounds.top : bounds.right - bounds.left);
     const page = camera === view && pageField();
+    if (fitWindow && camera === view && camera.scale === null && zoomMode === "plain" && !camera.gifCrop.enabled) {
+      // A scrolling page normally fits width only. Use viewport height here,
+      // independent of the canvas height left by the previous scene.
+      const footer = page ? parseFloat(fieldBoard.style.getPropertyValue("--romb-bottom-space")) || 42 : 0;
+      const height = page ? innerHeight - footer : screen.height;
+      const span = turn && fieldTurn.odd ? bounds.right - bounds.left : bounds.bottom - bounds.top;
+      const available = Math.min(across, Math.floor(height * dpr) / span);
+      if (available > 0) return available >= 1 ? Math.min(maxPixelScale,Math.floor(available)) : 1 / Math.ceil(1 / available);
+    }
     const available = page && !constructionActive() && !camera.gifCrop.enabled && !isolatedAssembly() && selectedAssembly !== "four" ? across
       : Math.min(across, Math.round((page ? innerHeight : screen.height) * dpr) /
         (turn && fieldTurn.odd ? bounds.right - bounds.left : bounds.bottom - bounds.top));
@@ -16585,7 +16603,7 @@
       !(toggleMotion && option.value === "off") &&
       !(picker.classList.contains("romb-size-tab") && option.value==="4096") &&
       !option.hasAttribute("data-custom-size") && (select!==colorPreset || option.value!=="") &&
-      (!(hubScene && select === size) || [1024,2048,4096].includes(Number(option.value))));
+      (!(hubScene && select === size) || [512,1024,2048,4096].includes(Number(option.value))));
     const choices = availableOptions.map(option => {
       const button = document.createElement("button");
       button.type = "button";
@@ -19202,6 +19220,7 @@
     const animatrix = pendingAnimatrix ?? fieldWave?.captureState();
     const scene = {
       version: legacyHorizontalEdges ? 1 : 2,
+      ...(fitWindow && view.scale === null ? {fitWindow:true} : {}),
       settings: currentSettings(),
       frame: animatrix?.sourceFrame ?? frame,
       lap: animatrix?.sourceLap ?? cycle?.lap ?? 0,
@@ -19558,7 +19577,7 @@
     const params = new URLSearchParams(hash.slice(1));
     const code = params.get("romb");
     if (code === null) {
-      if (!draftTwo || !params.has("preset")) return;
+      if ((!draftTwo && !hubPlayer) || !params.has("preset")) return;
       const preset = window.MayatnikRhombVideoPresets?.find(item => item.id === params.get("preset"));
       // Only complete shared snapshots can bypass the legacy preset migrations.
       if (!preset?.sharedSnapshot) return;
@@ -19919,7 +19938,7 @@
     try {
       const scene = readShareScene();
       if (scene?.ink) inkLab?.load(scene.ink,{persist:false});
-      if (scene && hubScene) {
+      if (scene && hubScene && !hubPreset) {
         let preferences;
         try { preferences = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Optional preferences. */ }
         restore({

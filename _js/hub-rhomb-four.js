@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  /* Слои Хаба v0.068 · общая библиотека кадров */
+  /* Слои Хаба v0.069 · общая библиотека кадров */
   const rhomb = document.getElementById('hubRhombSceneFrame');
   const triangle = document.getElementById('hubTriangleLayerFrame');
   const sceneLink = document.getElementById('hubRhombSceneLink');
@@ -43,20 +43,32 @@
   // Hidden scene switches must not leave the main field blank or load a hidden 2M layer.
   state.layers.rhomb.enabled = true;
   state.layers.triangle.enabled = false;
+  const openingPreset = 'level-bit-6-512';
+  const launch = new URLSearchParams(location.search);
   state.preset = '';
-  if (new URLSearchParams(location.search).has('scene')) {state.preset='';state.layers.rhomb.enabled=false;state.layers.compare.enabled=true;}
-  if (new URLSearchParams(location.search).get('preset') === 'fractal') {state.preset='fractal';state.layers.rhomb.enabled=true;state.layers.triangle.enabled=state.layers.compare.enabled=false;}
+  if (launch.has('scene')) {state.layers.rhomb.enabled=false;state.layers.compare.enabled=true;}
+  if (launch.get('preset') === 'fractal') {
+    state.preset='fractal';state.layers.rhomb.enabled=true;state.layers.triangle.enabled=state.layers.compare.enabled=false;
+  } else if (!launch.has('scene') && !launch.has('referenceFrame') &&
+             (!launch.has('preset') || launch.get('preset') === openingPreset)) {
+    state.preset=openingPreset;
+    state.layers.rhomb.alpha=1;
+    state.layers.compare.enabled=false;
+  }
   fractalActive = state.preset === 'fractal';
   function save() { try { localStorage.setItem(key,JSON.stringify(state)); } catch { /* Optional preferences. */ } }
   function send(view,message,transfer=[]) { if(view.hasAttribute('src')) view.contentWindow?.postMessage(message,targetOrigin,transfer); }
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','657');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','658');
     if (!feed && params.get('arrows')==='1') url.searchParams.set('arrows','1');
     if(fractal) url.searchParams.set('preset','fractal');
     if(feed) url.searchParams.set('triangleLayer','1');
-    else {
+    else if(state.preset === openingPreset) {
+      // Take the frame, camera and ink from the same card as the Romb-2 gallery.
+      url.hash='preset='+openingPreset;
+    } else {
       url.searchParams.set('startFrame',fractal ? fractalLink.dataset.frame : '500');
       const reference = params.get('referenceFrame');
       if(reference && !fractal) url.searchParams.set('referenceFrame',reference);
@@ -112,7 +124,7 @@
       layers[id] = {enabled:layer.enabled, alpha:layer.alpha};
     }
     if (scene.blend !== undefined && !Object.hasOwn(blendModes,scene.blend)) throw new Error("Неизвестный способ наложения Хаба");
-    const restored = {version:1, order:scene.order.slice(), layers, length:scene.length, pair:pairModel.normalize(scene.pair), blend:scene.blend ?? "transparent", preset:scene.preset === 'fractal' ? 'fractal' : '',
+    const restored = {version:1, order:scene.order.slice(), layers, length:scene.length, pair:pairModel.normalize(scene.pair), blend:scene.blend ?? "transparent", preset:[openingPreset,'fractal'].includes(scene.preset) ? scene.preset : '',
       compareSettings:window.HubTrianglePlayback.validateSettings(scene.compareSettings)};
     if (Object.hasOwn(scene,'triangleSettings')) restored.triangleSettings = cloneTriangleSettings(scene.triangleSettings);
     return restored;
@@ -327,7 +339,7 @@
     state.layers.rhomb.enabled=true; state.layers.triangle.enabled=state.layers.compare.enabled=false;
     rhomb.src=sourceUrl(); sync(); save();
   }
-  for(const button of buttons)button.addEventListener('click',()=>button.dataset.hubScene==='rhomb' && state.preset ? selectPreset('') : changeLayer(button.dataset.hubScene));
+  for(const button of buttons)button.addEventListener('click',()=>button.dataset.hubScene==='rhomb' && state.preset==='fractal' ? selectPreset('') : changeLayer(button.dataset.hubScene));
   for (const button of alignedFieldButtons) button.addEventListener('click', () => {
     state.layers.compare.enabled = window.HubTrianglePlayback.toggleAlignedField(Number(button.dataset.hubAlignedField), state.layers.compare.enabled);
     sync(); save();
