@@ -49,7 +49,7 @@
   const hubPlayer = hubScene && !hubTriangleFeed;
   const hubPreset = hubPlayer && new URLSearchParams(location.hash.slice(1)).get("preset");
   const hubPhasePreset = hubPreset === "level-bit-6-512" && query.get("phaseGrid") === "1";
-  const hubPhaseMenu = hubPhasePreset && window.frameElement?.ownerDocument.getElementById("hubSidebarMenu");
+  const hubPhaseMenu = hubPhasePreset ? window.frameElement?.ownerDocument.getElementById("hubSidebarMenu") : null;
   let hubMenuEdge = hubPhaseMenu?.getBoundingClientRect().right || 0;
   const fieldActions = draftTwo || hubPlayer ? byId("romb-field-actions") : null;
   const fieldActionButtons = fieldActions?.querySelectorAll("button") ?? [];
