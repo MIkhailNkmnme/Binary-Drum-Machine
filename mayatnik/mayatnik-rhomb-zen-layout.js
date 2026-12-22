@@ -276,6 +276,16 @@
       return handle && !target.closest(".zgh-pin") ? handles.get(handle) : null;
     }
 
+    function dragItem(target) {
+      if (!groupsOnly) return findHandle(target);
+      const group = target.closest?.("#romb-controls > [data-romb-group]");
+      if (!group || group.parentElement !== draftControls) return null;
+      // These controls use the same gesture to edit their own value or order.
+      if (target.closest("input:not([type=checkbox],[type=radio],[type=button]),select,textarea,[contenteditable=true]," +
+          "[role=slider],.gz-sl .gz-mid,.romb-color-plane,.romb-side-tile,.romb-size-tab,dialog")) return null;
+      return handles.get(group.querySelector(":scope > .zgh-head"));
+    }
+
     function lift(element) {
       element.style.setProperty("--" + prefix + "-layer", String(++layer));
     }
@@ -406,18 +416,19 @@
     grid.addEventListener("pointerdown", event => {
       suppressClick = false;
       if (inFlow() || event.button !== 0 || !event.isPrimary || drag) return;
-      const item = findHandle(event.target);
+      const item = dragItem(event.target);
       if (!item) return;
       const rect = itemRect(item.element);
       drag = {...item, rect, box: geometry(), pointer: event.pointerId, x: event.clientX, y: event.clientY, active: false};
-    });
+    }, {capture:groupsOnly});
 
     window.addEventListener("pointermove", event => {
       if (event.pointerId !== drag?.pointer) return;
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
       if (!drag.active) {
-        if (Math.hypot(dx, dy) < 5) return;
+        const threshold = groupsOnly && event.pointerType === "touch" ? 10 : 5;
+        if (Math.hypot(dx, dy) < threshold) return;
         grid.setPointerCapture(event.pointerId);
         grid.dataset.dragging = "";
         drag.active = true;
@@ -461,15 +472,15 @@
     }, {passive: false});
     window.addEventListener("pointerup", event => {
       if (event.pointerId === drag?.pointer) finish(true);
-    });
+    }, {capture:groupsOnly});
     window.addEventListener("pointercancel", event => {
       if (event.pointerId === drag?.pointer) finish();
-    });
+    }, {capture:groupsOnly});
     grid.addEventListener("lostpointercapture", event => {
       if (event.target === grid && event.pointerId === drag?.pointer) finish();
     });
     grid.addEventListener("dragstart", event => {
-      if (findHandle(event.target)) event.preventDefault();
+      if (!inFlow() && dragItem(event.target)) event.preventDefault();
     });
     grid.addEventListener("click", event => {
       if (!event.detail || !suppressClick) return;
