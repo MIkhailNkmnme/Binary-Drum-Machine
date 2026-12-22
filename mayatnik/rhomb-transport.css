@@ -1091,6 +1091,12 @@
   --mark-sizes:var(--romb-upper-arrow-size),var(--romb-lower-arrow-size);
   --mark-positions:var(--romb-upper-arrow-at),var(--romb-lower-arrow-at);
 }
+/* Each side button draws both arrows. Hide both masks without changing the
+   clickable area. The explicit arrow tuning preview still shows its marks. */
+html.romb-draft-two:not(.romb-hub-scene,.romb-hub-four,:has(#romb-tune))
+    .romb-field-action-zone[data-lower-zone] {
+  --mark-sizes:0 0,0 0;
+}
 .romb-field-action-zone[data-lower-zone] > * {clip-path:var(--romb-side-clip)}
 .romb-field-action-zone:not([data-lower-zone]) > * {clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 .romb-field-shade {
