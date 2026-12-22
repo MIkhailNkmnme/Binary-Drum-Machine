@@ -101,6 +101,8 @@
     }
     [data-serp-short]::after { text-transform:inherit !important; }
     #rhomb-pendulum #romb-wave-tab,
+    #rhomb-pendulum #romb-zen > span,
+    #rhomb-pendulum #romb-parity-launcher > span,
     #rhomb-pendulum .zgh-head > .zgh-title,
     #rhomb-pendulum .zgh-head > .zgh-title::after,
     #rhomb-pendulum .romb-group-title {
@@ -171,7 +173,7 @@
         line-height:var(--serp-height) !important;
       }
     }
-    #rhomb-pendulum .romb-axis-group :is(.romb-axis-key,.romb-axis-subheading,.romb-axis-row) > span {
+    #rhomb-pendulum .romb-axis-group :is(.romb-axis-subheading,.romb-axis-row) > span {
       text-transform:none !important;
       &, &[data-serp-short]::after { line-height:var(--serp-height) !important; }
     }
@@ -361,7 +363,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     --axis-x:#76d4ff;
     --axis-y:#eb92e9;
     --check-inset:7px;
-    :is(.romb-axis-key,.romb-axis-subheading,.romb-axis-row) {
+    :is(.romb-axis-subheading,.romb-axis-row) {
       box-sizing:border-box; clip-path:var(--serp-hex);
     }
     .romb-axis-height { --serp-accent:var(--axis-y); }
@@ -374,16 +376,11 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       &::before, &::after { content:""; flex:1; height:1px; background:currentColor; opacity:.55; }
     }
     .romb-vertical-parts .romb-axis-subheading { color:var(--axis-y); }
-    .romb-axis-row, .romb-axis-key {
+    .romb-axis-row {
       width:var(--serp-width); height:var(--serp-height); position:relative;
       display:grid; grid-template-columns:repeat(2,var(--serp-half)); gap:var(--serp-gap);
       align-items:center; text-align:center; white-space:nowrap;
       font:400 16px/15px var(--romb-font); user-select:none;
-    }
-    .romb-axis-key { background:#0b1923; color:var(--axis-x); }
-    .romb-axis-key span { min-width:0; padding-inline:6px; }
-    .romb-axis-key span:last-child { color:var(--axis-y); }
-    .romb-axis-row {
       background:var(--line); color:#dfe6f5;
       &::before { content:""; position:absolute; inset:1px; background:var(--romb-button-fill); clip-path:inherit; }
       & > span {
@@ -402,11 +399,13 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       &:enabled:is(:hover,:focus-visible) { box-shadow:inset 0 0 0 1px var(--edge); outline:none; }
       &::after {
         content:""; position:absolute; top:calc(50% - 4.5px); left:var(--check-inset);
-        width:9px; height:9px; box-sizing:border-box; border:1px solid var(--edge);
+        width:11px; height:9px; background:var(--edge);
+        clip-path:polygon(0 50%,4px 0,4px 3.5px,7px 3.5px,7px 0,100% 50%,
+          7px 100%,7px 5.5px,4px 5.5px,4px 100%);
       }
       &[data-motion-axis=y]::after { left:auto; right:var(--check-inset); }
+      &[data-motion-axis=y]:not([aria-pressed=true])::after { rotate:90deg; }
       &[aria-pressed=true]::after {
-        width:11px; border:0; background:var(--edge);
         clip-path:polygon(0 5px,2px 3px,4px 5px,9px 0,11px 2px,4px 9px);
       }
     }
@@ -433,6 +432,15 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     background:linear-gradient(#0e1116,#0e1116) center / 25% 100% no-repeat;
   }
   #rhomb-pendulum .romb-foldable > .romb-group-panel::before { content:none; }
+  /* Dimming the whole button with opacity exposes the rail through its face. */
+  #rhomb-pendulum :is(.romb-control-group,#romb-level-groups)
+      :is(button,summary,.gz-half,.gz-hx):is(:disabled,[aria-disabled=true],.gz-off-dis),
+  #rhomb-pendulum #romb-fractal-group > .romb-group-panel[inert],
+  #rhomb-pendulum #romb-paint-group[inert] {
+    opacity:1 !important;
+    filter:brightness(.55);
+  }
+  #rhomb-pendulum #romb-paint-group[inert] { filter:grayscale(.75) brightness(.55); }
   /* The guide panel is solid between the shoulders, including row gaps. */
   #rhomb-pendulum #romb-serp-group.romb-foldable {
     background:linear-gradient(#0e1116,#0e1116) center / calc(100% - 2 * var(--gz-n)) 100% no-repeat;
@@ -696,8 +704,16 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   /* Shared palette rows above the separate bit controls. */
   :scope #rhomb-pendulum #romb-parity-launcher {
     width:var(--menu-height); height:var(--menu-height);
-    line-height:var(--menu-height); text-transform:none !important;
-    & > span { text-transform:none !important; }
+    line-height:var(--menu-height);
+  }
+  #rhomb-pendulum :is(#romb-level-groups,#romb-ink-lab,#romb-parity-launcher,#romb-zen) {
+    -webkit-user-select:none; user-select:none;
+  }
+  #rhomb-pendulum #romb-level-groups input[type=number] {
+    -webkit-user-select:text; user-select:text;
+  }
+  #rhomb-pendulum #romb-level-list .level-rows {
+    --romb-font:var(--serp-face,"Zerk Serp Mini 807"),"Zerk Teletype",monospace;
   }
   :scope #rhomb-pendulum #romb-level-groups {
     --summary-height:var(--menu-height);
@@ -809,6 +825,16 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   }
   :scope #romb-ink-lab .ink-select { clip-path:var(--serp-hex); }
   :scope #romb-ink-lab .ink-select select { width:100%; }
+  :scope #romb-ink-lab .ink-select > span {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    padding-inline:clamp(7px,var(--gz-n),10px); gap:4px;
+  }
+  :scope #rhomb-pendulum #romb-ink-lab .ink-select :is(b,i) {
+    min-width:0; overflow:hidden; text-overflow:clip;
+    height:calc(var(--serp-height) - 2px); line-height:calc(var(--serp-height) - 2px);
+  }
+  :scope #romb-ink-lab .ink-select i { text-align:right; }
+  :scope #rhomb-pendulum #romb-ink-lab .ink-result { line-height:var(--serp-height); }
 
   #rhomb-pendulum #romb-loupe-tools { display:grid; gap:1px; }
   #rhomb-pendulum #romb-loupe-tools:has(> button[hidden]) { display:none; }

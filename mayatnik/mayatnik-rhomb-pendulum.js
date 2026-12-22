@@ -1923,20 +1923,36 @@
     RhombTransport.mountStepEditor(input, minus, plus, modernTransport || draftTwo, stepCount, () => maxStep);
   }
 
+  const deferredSpeed = draftTwo && mainTab && !hubScene && !hubFour && !scenePlayer;
+  const rateFormat = new Intl.NumberFormat("ru-RU", {maximumFractionDigits:1});
+  const speedDelay = step => soundDemo && step===65 ? 1000/16 : RhombTransport.delayAt(step);
+  const speedRate = (step,ms) => step===117 ? "макс." : ms>0 ? rateFormat.format(1000/ms) : "экран";
+  function showSpeedRate(step,rate) {
+    const number=speedValue.firstElementChild || speedValue.appendChild(document.createElement("span"));
+    const text=step===117 && sharedPlayer ? "М" : rate;
+    if (number.textContent!==text) number.textContent=text;
+  }
+  function previewSpeed(step,position,width) {
+    if (step===null) return updateSpeed();
+    if (!speed.hasAttribute("data-speed-preview")) speed.setAttribute("data-speed-preview","");
+    // Follow the pointer continuously, even between discrete speed settings.
+    speedValue.style.left=sliderThumbX(width,position*100)+"px";
+    showSpeedRate(step,speedRate(step,speedDelay(step)));
+  }
   function updateSpeed() {
+    speed.removeAttribute("data-speed-preview");
     const speedStep = speed.valueAsNumber;
     const unlimited = speedStep === 117;
     root.classList.toggle("romb-speed-unlimited", unlimited);
-    delay = soundDemo && speedStep===65 ? 1000/16 : RhombTransport.delayAt(speedStep);
+    delay = speedDelay(speedStep);
     const delayText = delay + " миллисекунд между шагами";
     if (hubScene || mainTab) {
-      const rate = unlimited ? "макс." : delay > 0 ? (1000 / delay).toLocaleString("ru-RU", {maximumFractionDigits: 1}) : "экран";
-      if (modernTransport) {
-        const number=speedValue.firstElementChild || speedValue.appendChild(document.createElement("span"));
-        number.textContent=unlimited && sharedPlayer ? "М" : rate;
-      } else speedValue.textContent=rate;
+      const rate = speedRate(speedStep,delay);
+      if (modernTransport) showSpeedRate(speedStep,rate);
+      else speedValue.textContent=rate;
       speed.title = unlimited ? "Неограниченная скорость · последовательный расчёт без задержки"
-        : delay > 0 ? "Около " + rate + " кадр/с" : "Один шаг на обновление экрана · 0 мс. Для максимума отпустите и потяните вправо ещё раз";
+        : delay > 0 ? "Около " + rate + " кадр/с" : "Один шаг на обновление экрана · 0 мс. " +
+          (deferredSpeed ? "Для максимума тяните до правого края" : "Для максимума отпустите и потяните вправо ещё раз");
       speed.setAttribute("aria-valuetext", speed.title + " · " + delayText);
     } else {
       speedValue.textContent = unlimited ? "макс." : formatter.format(delay) + " мс";
@@ -1946,7 +1962,7 @@
   }
 
   function positionSpeedLabel() {
-    if (!speedDecoration) return;
+    if (!speedDecoration || speed.hasAttribute("data-speed-preview")) return;
     const width = speed.clientWidth;
     const nativeProgress = 100 * (speed.valueAsNumber - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min));
     const progress = Number(speed.max) === 117 ? speed.valueAsNumber === 117 ? 100 : 92 * speed.valueAsNumber / 116 : nativeProgress;
@@ -17181,10 +17197,7 @@
     const heading = xGroup.querySelector(".romb-group-title");
     heading.textContent = "Движение";
     heading.dataset.icon = "↔↕";
-    const key = document.createElement("div");
-    key.className = "romb-axis-key";
-    key.innerHTML = "<span>Гор ↔</span><span>↕ Вер</span>";
-    xList.before(key, verticalMotion);
+    xList.before(verticalMotion);
     xList.setAttribute("aria-label", "Слева горизонталь, справа вертикаль");
 
     // Move the original buttons, preserving their bound actions, disabled
@@ -25944,7 +25957,7 @@
     if (playing && !pending) nextBatchAt = performance.now() + delay;
   });
   speed.addEventListener("change", save);
-  RhombTransport.bindSpeed(speed, speedValue, modernTransport);
+  RhombTransport.bindSpeed(speed, speedValue, modernTransport, deferredSpeed ? previewSpeed : null);
   for (const control of [combineMode, flipSecond]) control.addEventListener("change", () => {
     save();
     redraw();

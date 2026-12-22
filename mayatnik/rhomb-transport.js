@@ -111,23 +111,30 @@ window.RhombTransport = (() => {
     }
   }
 
-  function bindSpeed(speed, speedValue, modern) {
+  function bindSpeed(speed, speedValue, modern, preview = null) {
     // The old maximum has its own landing; the final zone snaps to unlimited.
     // Numeric values and native keyboard increments remain 0…117.
     let speedPointer = null, speedGrip = null, speedLimit = 117;
-    // A new drag starting at the display refresh rate unlocks the last stop.
-    // The limit is fixed for the whole gesture, including pointerup.
-    const moveSpeedPointer = event => {
+    let geometry = null;
+    function measure() {
       const rect = speed.getBoundingClientRect();
-      if (!rect.width) return;
-      const x = (event.clientX - rect.left) * speed.clientWidth / rect.width;
-      const travel = speed.clientWidth - hubSliderThumbWidth;
+      return {left:rect.left, width:speed.clientWidth, scale:rect.width ? speed.clientWidth / rect.width : 0};
+    }
+    const moveSpeedPointer = event => {
+      const {left,width,scale} = geometry || measure();
+      if (!scale) return;
+      const x = (event.clientX - left) * scale;
+      const travel = width - hubSliderThumbWidth;
       // Keep the initial value under any part of the pointer. Very narrow mobile
       // tracks still allow a full sweep with a relative horizontal gesture.
       const position = clamp(speedGrip
-        ? speedGrip.start + (x - speedGrip.x) / Math.max(90, travel)
+        ? speedGrip.start + (x - speedGrip.x) / (preview && travel > 0 ? travel : Math.max(90, travel))
         : (x - hubSliderThumbHalf) / Math.max(1, travel), 0, 1);
       const value = position >= 0.96 ? speedLimit : Math.round(Math.min(1, position / 0.92) * 116);
+      if (preview) {
+        preview(value,position,width);
+        return value;
+      }
       if (speed.valueAsNumber === value) return;
       speed.value = String(value);
       speed.dispatchEvent(new Event("input", {bubbles:true}));
@@ -135,13 +142,15 @@ window.RhombTransport = (() => {
     function startSpeedDrag(event) {
       if (Number(speed.max) !== 117 || event.button !== 0 || speed.disabled || speedPointer!==null) return;
       event.preventDefault();
-      speedLimit = modern && speed.valueAsNumber < 116 ? 116 : 117;
-      const atScreen = modern && speed.valueAsNumber === 116;
+      // The standalone scrubber can reach maximum in one continuous drag.
+      speedLimit = modern && !preview && speed.valueAsNumber < 116 ? 116 : 117;
+      const bounds=measure();
+      if (!bounds.scale) return;
+      if (preview) geometry=bounds;
+      const atScreen = modern && !preview && speed.valueAsNumber === 116;
       if (event.currentTarget === speedValue || (atScreen &&
           event.clientX >= speed.getBoundingClientRect().right - hubSliderThumbWidth)) {
-        const rect=speed.getBoundingClientRect();
-        if (!rect.width) return;
-        speedGrip={x:(event.clientX-rect.left)*speed.clientWidth/rect.width,
+        speedGrip={x:(event.clientX-bounds.left)*bounds.scale,
           start:speed.valueAsNumber===117 ? 1 : .92*speed.valueAsNumber/116};
       }
       speedPointer = event.pointerId;
@@ -156,9 +165,17 @@ window.RhombTransport = (() => {
     });
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) speed.addEventListener(type, event => {
       if (event.pointerId !== speedPointer) return;
-      if (type === "pointerup") moveSpeedPointer(event);
-      speedPointer = speedGrip = null;
+      const value = type === "pointerup" && !speed.disabled ? moveSpeedPointer(event) : undefined;
+      speedPointer = speedGrip = geometry = null;
       if (speed.hasPointerCapture(event.pointerId)) speed.releasePointerCapture(event.pointerId);
+      if (preview) {
+        if (value === undefined || value === speed.valueAsNumber) {
+          preview(null);
+          return;
+        }
+        speed.value = String(value);
+        speed.dispatchEvent(new Event("input", {bubbles:true}));
+      }
       speed.dispatchEvent(new Event("change", {bubbles:true}));
     });
     if (Number(speed.max) === 117) speed.style.touchAction = "var(--romb-touch-drag, none)";
@@ -183,6 +200,7 @@ window.RhombTransport = (() => {
     speed.before(speedProgress);
     const speedDecoration = mountSliderOutline(speed);
     function updateSpeedHover(event) {
+      if (speed.hasAttribute("data-speed-preview")) return;
       const bounds = speed.getBoundingClientRect();
       if (!bounds.width) return;
       const offset = (event.clientX - bounds.left) * speed.clientWidth / bounds.width - speedDecoration.thumbX;
