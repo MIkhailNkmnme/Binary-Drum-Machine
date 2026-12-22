@@ -13013,16 +13013,17 @@
           // A layout inset must not accumulate in a movable camera on each repaint.
           centerOffset = Math.max(0, fieldCenterReferenceHeight - rect.height) / 2;
           if (!canPan) { view.y -= centerOffset / cssScale; centerOffset = 0; }
-          // The old lower diamond imposed a minimum Y even on a one-row
-          // field. Fit the players to the field, leaving the camera free.
-          const shortField = !scrollsWithPage && canPan && printedField && fieldCenterReferenceHeight &&
+          // Zen uses a fixed canvas. It has no page-height reference or
+          // scroll padding, and the lower player must never push its field down.
+          const movableField = !scrollsWithPage && canPan && printedField;
+          const shortField = movableField && (zen || fieldCenterReferenceHeight) &&
             !scenePlayer && !manualFilm?.active && !fieldStack?.active;
           if (!shortField) shortFieldLayout="";
-          if (!scrollsWithPage && canPan && printedField && !shortField) liftStop = fieldLiftStop(rect);
-          if (!scrollsWithPage && canPan && printedField && fieldCenterReferenceHeight) {
+          if (movableField && !shortField) liftStop = fieldLiftStop(rect);
+          if (shortField || (movableField && fieldCenterReferenceHeight)) {
             const dock = play.getBoundingClientRect();
             const dockTop = dock.height ? dock.top : innerHeight;
-            const visibleBottom = Math.min(rect.bottom, innerHeight, dockTop) - 1 / ratio;
+            const visibleBottom = Math.min(rect.bottom, innerHeight, dockTop) - (zen ? 0 : 1 / ratio);
             const visibleTop = Math.max(rect.top, 0);
             const printedHeight = (printedField.bottom - printedField.top) * cssScale;
             if (printedHeight <= visibleBottom - visibleTop) {
@@ -13030,10 +13031,10 @@
               if (shortField) {
                 // Recenter on initial fit, rotation or a change of height. Ordinary
                 // repaints and subsequent manual drags retain the user's offset.
-                const start=Math.max(upperPlayerStart(),builder?.motionEditing ? builder.inset : 0);
-                const layout=[innerWidth,innerHeight,start,rect.height,printedHeight].join("/");
+                const start=zen ? 0 : Math.max(upperPlayerStart(),builder?.motionEditing ? builder.inset : 0);
+                const end=zen || !dock.height ? innerHeight : Math.min(innerHeight,dock.bottom);
+                const layout=[zen,innerWidth,innerHeight,start,end,rect.height,printedHeight].join("/");
                 if (shortFieldLayout!==layout) {
-                  const end=dock.height ? Math.min(innerHeight,dock.bottom) : innerHeight;
                   const middle=clamp((start+end)/2,visibleTop+printedHeight/2,visibleBottom-printedHeight/2);
                   view.y=(printedField.top+printedField.bottom)/2+(canvasCenter-middle)/cssScale;
                   shortFieldLayout=layout;
@@ -13042,7 +13043,7 @@
               // Stop a downward drag before the bottom of the field is clipped.
               const minCameraY = printedField.bottom + (canvasCenter - visibleBottom) / cssScale;
               view.y = Math.max(view.y, minCameraY);
-            }
+            } else shortFieldLayout="";
           }
         }
       }
@@ -22067,7 +22068,7 @@
   }
 
   function fieldLiftStop(rect) {
-    if (!canPanDraftField() || scenePlayer || selectedAssembly || manualFilm?.active ||
+    if (zen || !canPanDraftField() || scenePlayer || selectedAssembly || manualFilm?.active ||
         fieldStack?.active || fieldActions?.parentElement !== fieldStage) return null;
     const left = Math.max(0,rect.left), right = Math.min(document.documentElement.clientWidth,rect.right);
     if (right <= left) return null;
@@ -22768,7 +22769,7 @@
       place(playback, play.closest(".romb-run-steps"));
       place(timeline, frameControl);
     }
-    let previousView, previousFocus, layout, nativeZen = false, mode = 0;
+    let previousView, previousShortLayout, previousFocus, layout, nativeZen = false, mode = 0;
 
     function exitFullscreen() {
       if (document.fullscreenElement === board) document.exitFullscreen().catch(() => {});
@@ -22807,6 +22808,7 @@
       if (active && !wasActive) {
         if (phaseOffset !== null) comparison.scrollTop = phaseOffset;
         previousView = {x: view.x, y: view.y, scale: view.scale};
+        previousShortLayout = shortFieldLayout;
         previousFocus = focused;
         placements.forEach(({element, holder}) => holder.append(element));
         layout ??= window.MayatnikRhombZenLayout?.mount(grid, mainTab ? null : timeline);
@@ -22817,11 +22819,14 @@
         nativeZen = false;
         placements.forEach(({element, marker}) => marker.after(element));
         Object.assign(view, previousView);
+        shortFieldLayout = previousShortLayout;
         view.scale = limitPixelScale(view.scale, view);
         exitFullscreen();
         const target = previousFocus?.isConnected && previousFocus !== document.body ? previousFocus : zenButton;
         target.focus({preventScroll: true});
       } else {
+        // The two Zen modes can have identical canvas dimensions.
+        shortFieldLayout = "";
         // Focus must not remain inside the controls when they become hidden.
         activeFocus.focus({preventScroll: true});
       }
