@@ -1767,11 +1767,24 @@ html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
 #rhomb-pendulum #romb-serp-group.romb-background-panel.hub-diamonds {
   --d:var(--edge-depth,32px);
   width:calc(3 * var(--d) + 2px);
+  max-height:100dvh; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none;
   background:transparent; border:none;
   & .romb-group-title { display:none; }
   & #romb-serp-options {
     display:grid; gap:0; background:transparent;
-    grid-template:repeat(14,calc(var(--d) / 2)) / repeat(6,calc(var(--d) / 2));
+    grid-template:repeat(16,calc(var(--d) / 2)) / repeat(6,calc(var(--d) / 2));
+  }
+  & #romb-serp-options .hub-grid-pad {
+    grid-area:9 / 1 / span 8 / span 6;
+    display:grid; grid-template:repeat(8,calc(var(--d) / 2)) / repeat(6,calc(var(--d) / 2));
+    pointer-events:none;
+    & button {
+      pointer-events:auto;
+      &:enabled { --sample:#0b2a31; background:#62b9af; }
+      &:enabled[aria-pressed="true"] { --sample:#126154; background:#9bffde; }
+      &:enabled:is(:hover,:focus-visible) { background:white; }
+      &[value="reset-grid"]:enabled { color:#ffe4ae; background:#e4b66e; }
+    }
   }
   & #romb-serp-options :is(button,.romb-serp-color) {
     position:relative; inset:auto; translate:none; rotate:none; isolation:isolate;

@@ -13782,12 +13782,6 @@
       }
       const phaseGrid = hubTreeActive() && !compare && !wave && !assembly && !cycling
         ? hubPhaseScreen(w,h,ratio,scale) : null;
-      if (hubPlayer) {
-        // The middle cell of the phase tree begins half a cell before its centre.
-        const dx=phaseGrid ? phaseGrid.x-Math.floor(w/2) : Math.round((bounds.left+bounds.right)*scale/2+x-w/2);
-        const dy=phaseGrid ? phaseGrid.y-Math.floor((h-1)/2) : Math.round((bounds.top+bounds.bottom)*scale/2+y-h/2);
-        screenGuide?.follow(scale,dx,dy);
-      }
       const grid = {x,y,scale,width:w,height:h,center,square:options.square};
       const gridKey = JSON.stringify(grid);
       // Keep the previous composite until all layers share both this step and camera.
@@ -13799,6 +13793,12 @@
             step:frame + (cycle?.period ? cycle.lap * cycle.period : 0)}, location.origin === "null" ? "*" : location.origin);
         }
         return;
+      }
+      if (hubPlayer) {
+        // The middle cell of the phase tree begins half a cell before its centre.
+        const dx=phaseGrid ? phaseGrid.x-Math.floor(w/2) : Math.round((bounds.left+bounds.right)*scale/2+x-w/2);
+        const dy=phaseGrid ? phaseGrid.y-Math.floor((h-1)/2) : Math.round((bounds.top+bounds.bottom)*scale/2+y-h/2);
+        screenGuide?.follow(scale,dx,dy);
       }
       resizeFieldRaster(w, h);
       const styles = getComputedStyle(root);
@@ -19433,32 +19433,93 @@
       syncEdgeButtons();
       redraw();
     }
-    let pinGrid, autoGrid, digitToggle;
+    let pinGrid, autoGrid, syncGrid, unitGrid, ratioGrid, axisGrid, orderGrid, resetGrid, digitToggle;
     const arrows=[];
-    const directions=[[0,-1,"вверх","▲"],[-1,0,"влево","◀"],[1,0,"вправо","▶"],[0,1,"вниз","▼"]];
+    // Keep the first four indices compatible with saved Hub links.
+    const directions=[
+      [0,-1,"вверх","▲"],[-1,0,"влево","◀"],[1,0,"вправо","▶"],[0,1,"вниз","▼"],
+      [-1,-1,"вверх влево","◤"],[1,-1,"вверх вправо","◥"],[-1,1,"вниз влево","◣"],[1,1,"вниз вправо","◢"],
+      [0,0,"от центра","От",1],[0,0,"к центру","К",-1]
+    ];
+    const axes=[
+      ["XY","вертикаль и горизонталь",0,1],["Д12","две диагонали",2,3],
+      ["Y","вертикаль",0],["X","горизонталь",1],["Д1","диагональ ↘",2],["Д2","диагональ ↗",3]
+    ];
+    const ratios=[[1,1],[1,2],[1,3],[1,4],[1,8],[1,16],[2,3],[3,4]];
+    // Signed displacements along Y, X, the descending and the rising diagonal.
+    const cuts=[0,0,0,0];
+    let axis=0, alternate=false, second=false, rate=0, linked=false;
+    let lastPosition=null, stride=0, elapsed=0;
     const motionKey="romb-hub-grid-motion-v1";
-    function motionState() { return {fixed,direction,shiftX,shiftY}; }
+    function motionState() {
+      return {fixed,direction,shiftX,shiftY,cuts:cuts.slice(),axis,alternate,second,rate,linked,elapsed,stride};
+    }
     function restoreMotion(value) {
       const valid=n=>Number.isSafeInteger(n) && Math.abs(n)<=0x3fffffff;
       fixed=valid(value?.fixed?.x) && valid(value?.fixed?.y) ? value.fixed : null;
       direction=Number.isInteger(value?.direction) && directions[value.direction] ? value.direction : 0;
       shiftX=valid(value?.shiftX) ? value.shiftX : 0;
       shiftY=valid(value?.shiftY) ? value.shiftY : 0;
+      for (let i=0;i<cuts.length;i++) cuts[i]=valid(value?.cuts?.[i]) ? value.cuts[i] : 0;
+      alternate=value?.alternate===true;
+      second=value?.second===true;
+      axis=Number.isInteger(value?.axis) && axes[value.axis] ? value.axis : 0;
+      rate=Number.isInteger(value?.rate) && ratios[value.rate] ? value.rate : 0;
+      linked=value?.linked===true;
+      elapsed=linked && valid(value?.elapsed) ? value.elapsed : 0;
+      stride=valid(value?.stride) ? value.stride : 0;
+      lastPosition=null;
     }
     function saveMotion() {
+      if (hubSnapshot) return;
       try { localStorage.setItem(motionKey,JSON.stringify(motionState())); } catch { /* Optional. */ }
+    }
+    function advanceGrid(count) {
+      const [dx,dy,,,radial]=directions[direction];
+      if (radial) {
+        const [,,a,b]=axes[axis];
+        if (b===undefined) cuts[a]+=count*radial;
+        else if (!alternate) {
+          cuts[a]+=count*radial;
+          cuts[b]+=count*radial;
+        } else {
+          // Negative counts undo the last axis first. A seek can span many pairs.
+          const first=Math.floor((count+(second ? 0 : 1))/2);
+          cuts[a]+=first*radial;
+          cuts[b]+=(count-first)*radial;
+          if (count%2) second=!second;
+        }
+      } else {
+        shiftX+=dx*count; shiftY+=dy*count;
+      }
     }
     function moveGrid() {
       if (!layer) return;
-      const [dx,dy]=directions[direction];
-      shiftX+=dx; shiftY+=dy;
+      advanceGrid(1);
       draw(layer.width,layer.height,true);
     }
+    function followPlayer() {
+      if (!linked || !layer || pendingSharedView) return false;
+      const position=stackFrame(), size=stepCount();
+      const delta=lastPosition===null ? 0 : position-lastPosition;
+      lastPosition=position;
+      if (size!==stride) { stride=size; elapsed=0; }
+      if (!delta) return false;
+      // Count complete cells from the same origin even on reverse play and seeks.
+      const [num,den]=ratios[rate];
+      const cells=ticks=>Math.trunc(ticks*num/(den*size));
+      const before=cells(elapsed);
+      elapsed+=delta;
+      const count=cells(elapsed)-before;
+      if (count) advanceGrid(count);
+      return count!==0;
+    }
     function stopGrid() {
-      if (motionTimer===null) return;
-      clearInterval(motionTimer);
+      if (motionTimer!==null) clearInterval(motionTimer);
       motionTimer=null;
-      saveMotion();
+      linked=false;
+      lastPosition=null;
+      elapsed=0;
     }
     if (hubPlayer) {
       try { restoreMotion(JSON.parse(localStorage.getItem(motionKey))); } catch { /* Optional. */ }
@@ -19490,54 +19551,116 @@
       digitToggle.classList.add("hub-motion");
       digitToggle.setAttribute("aria-controls","romb-field");
       digitToggle.addEventListener("click",toggleDigits);
-      pinGrid=command("pin-grid","Закрепить сетку при перемещении построения","Фикс");
-      autoGrid=command("auto-grid","Автоматическое движение сетки","Авто");
-      pinGrid.classList.add("hub-logic","hub-motion");
-      autoGrid.classList.add("hub-logic","hub-motion");
+      const pad=document.createElement("div");
+      pad.className="hub-grid-pad";
+      pad.setAttribute("role","group");
+      pad.setAttribute("aria-label","Движение сетки");
+      function padButton(value,title,icon) {
+        const button=command(value,title,icon);
+        button.classList.add("hub-motion");
+        if (icon.length>1) button.classList.add("hub-logic");
+        return button;
+      }
+      pinGrid=padButton("pin-grid","Закрепить сетку при перемещении построения","Фикс");
+      autoGrid=padButton("auto-grid","Автоматическое движение сетки","Авто");
+      syncGrid=padButton("sync-grid","Двигать сетку с шагами плеера","Синх");
+      unitGrid=padButton("unit-grid","Один шаг сетки за шаг плеера","1:1");
+      ratioGrid=padButton("ratio-grid","Дробный шаг сетки","1/2");
+      orderGrid=padButton("order-grid","Вместе или по очереди","Оба");
+      axisGrid=padButton("axis-grid","Оси движения частей узора","XY");
+      resetGrid=padButton("reset-grid","Остановить сетку и вернуть в центр экрана без сдвигов и разрезов","0");
       pinGrid.addEventListener("click",()=>{
-        // Freeze only the camera translation. Independent grid steps and
-        // the field's scale remain available with the pin engaged.
+        // Freeze only the camera translation. Grid steps and zoom stay available.
         fixed=fixed ? null : {x:gridX,y:gridY};
         saveMotion();
         sync();
         redraw();
       });
-      for (const [i,[,,name,icon]] of directions.entries()) {
-        const arrow=command("move-grid-"+i,"Сдвинуть сетку "+name+" на одну клетку · в авторежиме изменить направление",icon);
-        arrow.classList.add("hub-motion");
+      for (const [i,[,,name,icon,radial]] of directions.entries()) {
+        const arrow=padButton("move-grid-"+i,(radial ? "Сдвинуть части узора " : "Сдвинуть сетку ")+name+
+          " на одну клетку · при движении изменить направление",icon);
         arrows.push(arrow);
         arrow.addEventListener("click",()=>{
           direction=i;
-          if (motionTimer===null) moveGrid();
+          if (motionTimer===null && !linked) moveGrid();
           saveMotion();
           sync();
         });
       }
       autoGrid.addEventListener("click",()=>{
-        if (motionTimer!==null) stopGrid();
-        else {
+        const start=motionTimer===null;
+        stopGrid();
+        if (start) {
           moveGrid();
           motionTimer=setInterval(()=>{
             if (hubActive && !document.hidden) moveGrid();
           },125);
         }
+        saveMotion();
         sync();
       });
-      window.addEventListener("pagehide",()=>{ if (motionTimer!==null) saveMotion(); });
-      // The lower diamond cross is independent of the nine anchors above it.
-      // Each grid track spans half a button diagonal.
-      const rows=[[swatches[0],swatches[2],swatches[1]],[plain,restore],
-        [buttons[9],buttons[1],rotate],[buttons[0],buttons[2]],[buttons[3],buttons[4],buttons[5]],
-        [buttons[6],buttons[8]],[digitToggle,buttons[7],null],operations.slice(0,2),[pinGrid,arrows[0],operations[2]],
-        [],[arrows[1],autoGrid,arrows[2]],[],[arrows[3]]];
-      group.classList.add("hub-diamonds");
-      for (const [y,row] of rows.entries()) for (const [i,node] of row.entries()) {
-        if (!node) continue;
-        node.classList.remove("gz-hx");
-        node.style.gridColumn=(4-row.length+2*i)+" / span 2";
-        node.style.gridRow=(y+1)+" / span 2";
-        list.append(node);
+      syncGrid.addEventListener("click",()=>{
+        const start=!linked;
+        stopGrid();
+        linked=start;
+        if (linked) lastPosition=stackFrame();
+        saveMotion();
+        sync();
+      });
+      function setRate(value) {
+        rate=value;
+        elapsed=0;
+        saveMotion();
+        sync();
       }
+      unitGrid.addEventListener("click",()=>setRate(0));
+      ratioGrid.addEventListener("click",event=>{
+        const n=ratios.length-1;
+        setRate(event.shiftKey ? (rate<=1 ? n : rate-1) : rate%n+1);
+      });
+      orderGrid.addEventListener("click",()=>{
+        alternate=!alternate;
+        second=false;
+        saveMotion();
+        sync();
+      });
+      axisGrid.addEventListener("click",()=>{
+        axis=(axis+1)%axes.length;
+        second=false;
+        saveMotion();
+        sync();
+      });
+      resetGrid.addEventListener("click",()=>{
+        stopGrid();
+        tip=CENTER;
+        shiftX=shiftY=0;
+        cuts.fill(0);
+        second=false;
+        // Cancel a panned camera without moving the actual field.
+        if (fixed || gridX || gridY) fixed={x:0,y:0};
+        gridX=gridY=0;
+        draw(layer.width,layer.height,true);
+        saveMotion();
+        sync();
+      });
+      window.addEventListener("pagehide",()=>{ if (linked || motionTimer!==null) saveMotion(); });
+      // Half-diagonal tracks let adjacent diamonds share an edge.
+      function pack(parent,rows) {
+        for (const [y,row] of rows.entries()) for (const [i,node] of row.entries()) {
+          if (!node) continue;
+          node.classList.remove("gz-hx");
+          node.style.gridColumn=(4-row.length+2*i)+" / span 2";
+          node.style.gridRow=(y+1)+" / span 2";
+          parent.append(node);
+        }
+      }
+      group.classList.add("hub-diamonds");
+      pack(list,[[swatches[0],swatches[2],swatches[1]],[plain,restore],
+        [buttons[9],buttons[1],rotate],[buttons[0],buttons[2]],[buttons[3],buttons[4],buttons[5]],
+        [buttons[6],buttons[8]],[digitToggle,buttons[7],operations[2]],operations.slice(0,2)]);
+      pack(pad,[[pinGrid,arrows[0],syncGrid],[arrows[4],arrows[5]],[arrows[1],autoGrid,arrows[2]],
+        [arrows[6],arrows[7]],[arrows[8],arrows[3],arrows[9]],[axisGrid,orderGrid],[unitGrid,resetGrid,ratioGrid]]);
+      list.append(pad);
     }
     rotate.addEventListener("click", () => {
       if (tip !== CENTER || !layer) return;
@@ -19564,13 +19687,26 @@
         digitToggle.setAttribute("aria-pressed",String(showBitDigits));
         digitToggle.title=(showBitDigits ? "Скрыть" : "Показать")+" цифры 0 и 1 на поле и в лупе";
         const running=motionTimer!==null;
-        pinGrid.disabled=autoGrid.disabled=!layer;
-        pinGrid.setAttribute("aria-pressed",String(!!fixed));
-        pinGrid.title=fixed ? "Снова перемещать сетку вместе с построением" : "Закрепить сетку при перемещении построения";
-        autoGrid.setAttribute("aria-pressed",String(running));
-        autoGrid.title=(running ? "Остановить движение сетки " : "Начать движение сетки ")+directions[direction][2];
-        autoGrid.setAttribute("aria-label",autoGrid.title);
-        pinGrid.setAttribute("aria-label",pinGrid.title);
+        for (const button of [pinGrid,autoGrid,syncGrid,resetGrid,axisGrid,unitGrid,ratioGrid]) button.disabled=!layer;
+        orderGrid.disabled=!layer || axes[axis].length<4;
+        function describe(button,pressed,title,label) {
+          button.setAttribute("aria-pressed",String(pressed));
+          button.setAttribute("aria-label",title);
+          button.title=title;
+          if (label) button.firstElementChild.textContent=label;
+        }
+        const [num,den]=ratios[rate], fraction=rate ? num+"/"+den : "1/2";
+        describe(pinGrid,!!fixed,fixed ? "Снова перемещать сетку вместе с построением" : "Закрепить сетку при перемещении построения");
+        describe(autoGrid,running,(running ? "Остановить движение " : "Двигать независимо от плеера · ")+directions[direction][2]);
+        describe(syncGrid,linked,(linked ? "Отключить синхронизацию" : "Двигать с плеером")+
+          " · "+directions[direction][2]+" · шаг сетки "+(rate ? fraction : "1:1"));
+        describe(unitGrid,!rate,"Один шаг сетки за шаг плеера · включается кнопкой Синх");
+        describe(ratioGrid,!!rate,"Дробный шаг "+fraction+" · повтор меняет дробь · Shift в обратную сторону · включается кнопкой Синх",fraction);
+        describe(axisGrid,axis!==0,"Оси для От и К · "+axes[axis][1]+" · нажмите для смены",axes[axis][0]);
+        const sequence=axis===1 ? "Д1 → Д2" : "вертикаль → горизонталь";
+        describe(orderGrid,!orderGrid.disabled && alternate,axes[axis].length<4 ? "Выбрана одна ось" :
+          (alternate ? "По очереди · "+sequence+" · нажмите для одновременного шага" : "Обе оси сразу · нажмите для чередования "+sequence),
+          axes[axis].length<4 ? "—" : !alternate ? "Оба" : axis===1 ? "1–2" : "ВГ");
         for (const [i,arrow] of arrows.entries()) {
           arrow.disabled=!layer;
           arrow.setAttribute("aria-pressed",String(direction===i));
@@ -19639,9 +19775,27 @@
         guide={layer,bits:new Int8Array(width*height),pixels:new Uint32Array(width*height)};
       // Project every enlarged square back to a single original raster cell.
       // All nine anchors and the four-corner pattern use this same viewport.
-      const scaled=hubPlayer && (gridScale!==1 || gridX!==0 || gridY!==0 || shiftX!==0 || shiftY!==0);
+      const [spreadY,spreadX,d1,d2]=cuts;
+      const split=spreadX || spreadY || d1 || d2;
+      const scaled=hubPlayer && (gridScale!==1 || gridX!==0 || gridY!==0 || shiftX!==0 || shiftY!==0 || split);
       const cx=Math.floor(width/2), cy=Math.floor((height-1)/2), half=Math.floor(gridScale/2);
-      const cols=scaled && Int32Array.from({length:width},(_,x)=>cx-shiftX+Math.floor((x-cx-gridX+half)/gridScale));
+      // Sample each sector on its own side of the cut. Outward motion opens
+      // a void, inward motion crops at the axis instead of crossing it.
+      const cols=scaled && Int32Array.from({length:width},(_,x)=>-shiftX+Math.floor((x-cx-gridX+half)/gridScale));
+      function splitBit(x,y) {
+        if (Math.abs(x)<spreadX || Math.abs(y)<spreadY) return -1;
+        let sx=x+(x<0 ? spreadX : -spreadX), sy=y+(y<0 ? spreadY : -spreadY);
+        if (d1 || d2) {
+          // One diagonal step shifts both raster coordinates by one, so
+          // the unnormalised projection along its diagonal changes by two.
+          const u=x+y, v=x-y;
+          if (Math.abs(u)<2*d1 || Math.abs(v)<2*d2) return -1;
+          const a=u<0 ? d1 : -d1, b=v<0 ? d2 : -d2;
+          sx+=a+b;
+          sy+=a-b;
+        }
+        return bit(cx+sx,cy+sy);
+      }
       const pixels=colors.map(hex=>{
         const rgb=parseInt(hex.slice(1),16);
         return new Uint32Array(Uint8Array.of(rgb>>16,rgb>>8,rgb,255).buffer)[0];
@@ -19653,9 +19807,9 @@
         const rows = Math.min(band.height, height - top);
         for (let j = 0; j < rows; j++) {
           const screenY = top + j;
-          const sy=scaled ? cy-shiftY+Math.floor((screenY-cy-gridY+half)/gridScale) : screenY;
+          const sy=scaled ? -shiftY+Math.floor((screenY-cy-gridY+half)/gridScale) : screenY;
           for (let col = 0; col < width; col++) {
-            const value=bit(scaled ? cols[col] : col,sy);
+            const value=split ? splitBit(cols[col],sy) : scaled ? bit(cx+cols[col],cy+sy) : bit(col,sy);
             const ink=pixels[value<0 ? (hubPlayer?2:0) : value];
             data[j*width+col]=ink;
             if (guide) {
@@ -19680,7 +19834,10 @@
       observer?.disconnect();
       observer=null;
       layer?.remove();
-      stopGrid();
+      if (layer && (linked || motionTimer!==null)) {
+        stopGrid();
+        saveMotion();
+      }
       layer=guide=band=null;
       hubOptics?.setBackground(null);
       tip=OFF;
@@ -19706,7 +19863,8 @@
       toggleDigits,
       follow(scale,x,y) {
         if (fixed) { x=fixed.x; y=fixed.y; }
-        if (gridScale===scale && gridX===x && gridY===y) return;
+        const moved=followPlayer();
+        if (!moved && gridScale===scale && gridX===x && gridY===y) return;
         gridScale=scale; gridX=x; gridY=y;
         if (layer) draw(layer.width,layer.height,true);
       },
