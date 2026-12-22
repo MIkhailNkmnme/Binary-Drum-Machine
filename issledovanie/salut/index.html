@@ -2,6 +2,7 @@
 <html lang="ru" class="romb-draft-two">
 <head>
 <meta charset="utf-8">
+<script src="../../_js/inline-color.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1119">
 <title>Салют · Зеркалиус v0.015</title>
@@ -27,7 +28,7 @@
 <script defer src="transport.js?v=13"></script>
 <script defer src="view.js?v=9"></script>
 <script defer src="sound.js?v=15"></script>
-<script defer src="salut.js?v=15"></script>
+<script defer src="salut.js?v=16"></script>
 <link id="sceneStyles" rel="stylesheet" href="salut.css?v=15">
 </head>
 <body data-mi-scope="mayatnik">
@@ -43,6 +44,11 @@
     <a class="romb-draft-hub" href="../../index.html" title="Открыть Хаб" aria-label="Хаб"><span>⌂</span></a>
     <button class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Салют <small>0.015</small></span></button>
   </h1>
+  <div id="romb-loupe-scale" hidden role="group" aria-label="Увеличение лупы">
+    <button type="button" aria-label="Уменьшить увеличение лупы">−</button>
+    <output aria-label="Увеличение лупы">×8</output>
+    <button type="button" aria-label="Увеличить масштаб лупы">+</button>
+  </div>
   <button id="collapse" class="gz-hx" aria-label="Группы" title="Показать или скрыть группы"><span>☰</span></button>
   <div id="romb-controls" class="romb-controls">
     <div class="romb-control-group" data-romb-group="salut" aria-label="Салют">

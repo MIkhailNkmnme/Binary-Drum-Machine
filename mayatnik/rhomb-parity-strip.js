@@ -887,6 +887,7 @@
       const child=window.open('','_blank','popup,resizable=yes,width='+width+',height='+height);
       if (!child) { blocked.hidden=false; return; }
       const doc=child.document;
+      window.ZerkColor.install(doc);
       doc.title='Лента разрядов · Ромб-2';
       doc.documentElement.lang='ru';
       doc.documentElement.className='romb-draft-two';

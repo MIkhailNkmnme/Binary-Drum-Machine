@@ -13,6 +13,7 @@ VERSION: v0.053 (копия Zerkalius Code 35.74 целиком — отправ
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta charset="UTF-8">
+<script src="_js/inline-color.js?v=1"></script>
     <script defer src="/_js/site-clarity.js?v=1"></script>
 <title>Zerkalius Треугольник v0.053</title>
     <!-- v0.045: общая начальная последовательность (из _pzl.txt) — та же, что у Синхрофазотрона, Зазеркалиуса и фона хаба; ставится при первом открытии -->
@@ -4617,6 +4618,7 @@ VERSION: v0.053 (копия Zerkalius Code 35.74 целиком — отправ
                 d.close();
                 sec._popHome = { parent: sec.parentNode, next: sec.nextSibling, floating: sec.classList.contains('floating'), left: sec.style.left, top: sec.style.top };
                 sec.classList.remove('floating', 'off', 'dragging'); sec.style.left = ''; sec.style.top = '';
+                window.ZerkColor.install(d);
                 d.adoptNode(sec); d.body.appendChild(sec);
                 sec._popWin = w; this.wins.add(w);
                 const btn = sec.querySelector('.sec-head .pop'); if (btn) { btn.textContent = '↩'; btn.title = 'Вернуть раздел в основное окно'; }

@@ -564,7 +564,7 @@
   function colour(host,key,title){
     const input=el('input');input.type='color';input.value=prefs[key];input.className='synthesis-colour-input';
     describe(input,title);input.addEventListener('input',()=>setOption(key,input.value));
-    const b=button(host,key,title,title,()=>{input.value=prefs[key];input.click();});b.append(input);
+    const b=button(host,key,title,title,()=>{input.value=prefs[key];root.ZerkColor.open(input,b);});b.append(input);
     input.addEventListener('click',e=>e.stopPropagation());
   }
   function mountStudio(host){

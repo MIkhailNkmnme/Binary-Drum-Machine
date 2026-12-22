@@ -2454,6 +2454,7 @@
         child.addEventListener('resize',rememberSize);
         rememberSize();
         const doc=child.document;
+        window.ZerkColor.install(doc);
         doc.documentElement.lang='ru';
         doc.title=levelsOnly?'Уровни 1 · Плеер':'Уровни 1 · Ромб‑2';
         const style=doc.createElement('style');

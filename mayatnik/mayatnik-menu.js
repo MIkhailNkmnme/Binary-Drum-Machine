@@ -83,7 +83,8 @@
   const selectSegments = (id,names) => {const e=$(id);return {...segments(tip(e),[...e.options].map(o=>({name:names?.[o.value]||o.textContent,tip:id==='ochkiMode'?'Поиск: '+o.textContent:undefined,on:()=>e.value===o.value,pick:()=>{if(e.disabled||o.disabled)return;e.value=o.value;e.dispatchEvent(new Event('change',{bubbles:true}));}}))),disabled:()=>e.disabled};};
   const ringSegments = (id,names) => {const e=$(id),now=()=>e.textContent.split(': ')[1];return {...segments(tip(e),names.map(name=>({name,on:()=>now()===name,pick:()=>{for(let n=0;n<names.length&&now()!==name;n++)e.click();}}))),src:id};};
   const control = id => {
-    const e = $(id), node = e.closest('label') || e;
+    const e = $(id); if (!e) return null;
+    const node = e.closest('label') || e;
     if (id === 'speed') {
       const out = document.createElement('output'); out.htmlFor = id;
       const sync = () => { out.textContent = '×' + e.value; };
@@ -104,7 +105,7 @@
     const value=String(Math.min(high,next));
     if(value!==frame.value){frame.value=value;fire(frame);}
   }
-  const num = (id, o = {}) => { const e = $(id), lo = () => +e.min || 0, hi = () => o.max ? o.max() : +e.max, inf = o.inf;
+  const num = (id, o = {}) => { const e = $(id); if (!e) return null; const lo = () => +e.min || 0, hi = () => o.max ? o.max() : +e.max, inf = o.inf;
     const cur = () => e.value === '' ? null : +e.value, put = v => { if (e.disabled) return; e.value = v == null ? '' : String(Math.round(v)); fire(e); };
     const lg = o.log, a = () => Math.max(1, lo()), F = v => lg ? Math.log(v / a()) / Math.log(hi() / a()) : (v - lo()) / ((hi() - lo()) || 1);
     return { type: 'value', name: o.name, tip: o.tip || tip(e), disabled: () => e.disabled, get: () => cur() == null || (inf && cur() === 0) ? (o.all || '∞') : (o.fmt ? o.fmt(cur()) : String(cur())),
@@ -120,14 +121,7 @@
     document.body.append(input);return input;
   }
   function openColourPicker(input,anchor){
-    const rect=anchor.getBoundingClientRect(),viewport=document.documentElement;
-    if(!rect.width||!rect.height)return;
-    const left=Math.max(0,Math.min(viewport.clientWidth-12,rect.left+(rect.width-12)/2));
-    const top=Math.max(0,Math.min(viewport.clientHeight-12,rect.top+(rect.height-12)/2));
-    input.style.left=left+'px';input.style.top=top+'px';
-    // Commit the anchor layout before the native popup reads it.
-    if(!input.getBoundingClientRect().width)return;
-    try{input.showPicker();}catch(_){input.click();}
+    window.ZerkColor.open(input,anchor);
   }
   const picker=src=>{
     const input=colourInput();
@@ -197,7 +191,13 @@
       { type: 'vpair', name: 'Строк', tip: 'Длина оси: строк от · до', parts: [{ ...num('symRowsMin', {}), name: 'строк ≥' }, { ...num('symRowsMax', { inf: true, fromInf: () => +$('symRowsMin').value || 2 }), name: '≤' }] },
       { type: 'vpair', name: 'Бит', tip: 'Ширина оси: бит от · до', parts: [{ ...num('symBitsMin', {}), name: 'бит ≥' }, { ...num('symBitsMax', { inf: true, fromInf: () => +$('symBitsMin').value || 2 }), name: '≤' }] }, button('bAxisLine', 'line'), button('bAxisMirror', 'down'), button('bAxisXor', 'half'), button('bAxisLinesClear', 'cross') ] },
     { id: 'paint', title: 'Раскраска', color: GROUP_COLOURS['rail:paint'], items: [
-      withColour('bFill','fillColour','Заливка'),button('bPaintEmpty','colour'),withColour('bPitCopies','pitCopyColour','Копии в ямах'),{...select('pitCopySource','copy'),disabled:()=>$('pitCopySource').disabled},num('pitCopyLevels',{name:'Вложенность',zero:1}),control('pitCopySeed'),num('pitCopyRows',{name:'Строк образца',zero:32}),check('fillWholeColour','colour'),{...selectSegments('paintFrameMode',{off:'Выкл',colour:'Цвет',cells:'Биты'}),src:'paintFrameMode',cls:'may-segments gz-split gz-split3'},withColour('bAutoVertical','verticalFillColour','Столб'),
+      withColour('bFill','fillColour','Заливка'),button('bPaintEmpty','colour'),
+      ...($('pitCopySource') ? [withColour('bPitCopies','pitCopyColour','Копии в ямах'),
+        {...select('pitCopySource','copy'),disabled:()=>$('pitCopySource').disabled},
+        num('pitCopyLevels',{name:'Вложенность',zero:1}),control('pitCopySeed'),num('pitCopyRows',{name:'Строк образца',zero:32})] : []),
+      check('fillWholeColour','colour'),
+      $('paintFrameMode') && {...selectSegments('paintFrameMode',{off:'Выкл',colour:'Цвет',cells:'Биты'}),src:'paintFrameMode',cls:'may-segments gz-split gz-split3'},
+      withColour('bAutoVertical','verticalFillColour','Столб'),
       button('bPaintSame','copy'),button('bPaintSymmetric','mirror'),withColour('bPaintIsolated1','isolatedOneColour','Одиночные 1'),withColour('bPaintIsolated0','isolatedZeroColour','Одиночные 0'),
       select('fillArea','grid4'),check('fillMirror','mirror'),
       button('bPaintMid','line'),withColour('midOneOn','midOneColour','Центр 1'),withColour('midZeroOn','midZeroColour','Центр 0'),check('midWide','line'),
@@ -224,7 +224,7 @@
   if(window.mayFlow)groups.push(window.mayFlow.group());
   groups.push({id:'xorrom',title:'Xorrom',color:GROUP_COLOURS['rail:xorrom'],items:[]});
   groups.push({id:'horr',title:'Хорр',color:GROUP_COLOURS['rail:horr'],items:[]});
-  groups.push({id:'edge',title:'Край',color:GROUP_COLOURS['rail:edge'],items:[
+  if ($('edgeWidthTop')) groups.push({id:'edge',title:'Край',color:GROUP_COLOURS['rail:edge'],items:[
     button('edgeWrapTop','field'),
     button('edgeBounceTop','mirror'),button('edgeContinuous','steps'),
     (() => { const get = () => $('edgeWidthTop')?.value || '4', set = v => { const e = $('edgeWidthTop'); if (!e||e.disabled) return; e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
@@ -642,7 +642,7 @@
       line.append(thumb); syncRowsThumb();
       cr.append(line, cb); pop.append(section(cr, 'size')); }
     // Лимит исходника независим от высоты поля; 0 означает все сохранённые строки.
-    { const box=document.createElement('div');box.className='may-rows-custom';box.id='maySequenceRows';box.dataset.n='maySequenceRows';
+    if (window.maySequenceField?.get) { const box=document.createElement('div');box.className='may-rows-custom';box.id='maySequenceRows';box.dataset.n='maySequenceRows';
       const input=document.createElement('input');input.type='number';input.min='0';input.max='4096';input.step='1';
       input.setAttribute('aria-label','Число строк своего исходника; 0 — все');input.title='Первые N строк своей последовательности. 0 — все. Высота поля не меняется. Enter — применить и вернуться к кадру 0.';
       const button=document.createElement('button');button.type='button';button.className='gz-hx';
@@ -684,6 +684,7 @@
       legacy.id = 'mayCompareLegacy'; legacy.dataset.n = 'mayCompareLegacy'; legacy.textContent = 'Маятник';
       legacy.title = 'Обычный маятник: вернуться к прежнему построению и общему управлению'; legacy.setAttribute('aria-label', legacy.title);
       legacy.onclick = event => { event.stopPropagation(); choose(''); }; pop.append(section(legacy, 'fields'));
+      if (window.maySequenceField?.get) {
       const own=document.createElement('button');own.type='button';own.className='gz-hx';own.id='maySequenceField';own.dataset.n='maySequenceField';own.textContent='Своя последовательность';
       own.title='Свой маятник: строки текущей библиотеки становятся отдельным исходным рисунком. В разделе «Размер» задаются отдельно высота поля и число строк своего исходника. Остальные строки библиотеки сохраняются. Общий центр; промежутки между битами можно заполнить кнопкой «Инв. сверху». Кадр 0 — исходник с выбранным заполнением, остальное поле пустое; далее обычные шаги маятника.';own.setAttribute('aria-label',own.title);
       own.onclick=event=>{event.stopPropagation();window.maySequenceField?.set(!window.maySequenceField?.get().on);syncComparison();rail.refresh();};pop.append(section(own,'fields'));
@@ -713,7 +714,7 @@
         const glyph=document.createElement('i');glyph.className='gz-ic';glyph.style.backgroundImage=icon(button,'grid');glyph.setAttribute('aria-hidden','true');
         button.append(glyph,label);
         const choices=[['off','Выкл'],['above','Сверху'],['left','Слева'],['right','Справа'],['below','Снизу']];
-        const state=()=>window.maySequenceField.frameZeroFill();
+        const state=()=>window.maySequenceField?.frameZeroFill?.() || {value:'off',available:false};
         button.gzSync=()=>{
           const {value,available}=state();
           button.disabled=!available;
@@ -755,6 +756,7 @@
       for(const [value,label,tip]of [[false,'0 ×1','Две сразу: совпавшая в 0 вершина переключается один раз.'],[true,'0 ×2','Две сразу: совпавшая в 0 вершина получает два XOR с 1; её прежний бит сохраняется. Общий конус пересчитывается одним проходом.']]){
         const button=document.createElement('button');button.type='button';button.id='mayApexZero-'+Number(value);button.dataset.n=button.id;button.className='gz-hx';const name=document.createElement('span');name.className='gz-nm';name.textContent=label;button.append(name);button.title=tip;button.setAttribute('aria-label',tip);
         button.gzSync=()=>{const state=window.maySequenceField?.get();button.disabled=!state?.apexWalkSupported;const on=!!state?.apexWalk&&state.apexSides==='both'&&state.apexZeroTwice===value;button.classList.toggle('gz-on',on);button.setAttribute('aria-pressed',String(on));};button.onclick=e=>{e.stopPropagation();const api=window.maySequenceField,state=api?.get();api?.setApexWalk(true,state.apexStart,'both',value);rail.refresh();};toolSync.push(button.gzSync);addEventListener('may-compare-change',button.gzSync);button.gzSync();pop.append(section(button,'fields'));
+      }
       }
       pair('mayCompareSources', 'Построение: конусы 5.7 или всё поле 5.8', [
         { id: 'mayCompareCones', label: 'Конусы', tip: 'Конусы 5.7: XOR применяется внутри каждого нового конуса; конечное поле N × (2N−1)', on: () => state().source === 'cone', click: () => choose('cone') },
@@ -940,7 +942,7 @@
       row.dataset.maySearchAliases = 'Строка +1|Построчный шаг|Пересчёт строки';
       const glyph = document.createElement('i'); glyph.className = 'gz-ic'; glyph.style.backgroundImage = icon(row, 'steps'); glyph.setAttribute('aria-hidden', 'true');
       const label = document.createElement('span'); label.className = 'gz-nm'; row.append(glyph, label);
-      row.gzSync = () => { const state = window.mayRowBuild?.status(); row.disabled = !state || !!state.reason;
+      row.gzSync = () => { const state = window.mayRowBuild?.status?.(); row.disabled = !state || !!state.reason;
         label.textContent = state?.active ? `Стр. ${state.row}/${state.height}` : 'Строка +1';
         row.classList.toggle('gz-on', !!state?.active); row.setAttribute('aria-pressed', String(!!state?.active));
         row.title = state?.reason || 'Пересчитать одну строку следующего хода сверху вниз. После последней строки — следующий ход; после конца построения — снова с кадра 0. Переход к обычному транспорту отменяет незавершённый ход. Промежуточный ход не сохраняется.';
@@ -953,7 +955,7 @@
       back.dataset.maySearchAliases = 'Строка -1|Обратный шаг строки|Назад по строкам';
       const backGlyph = document.createElement('i'); backGlyph.className = 'gz-ic'; backGlyph.style.backgroundImage = icon(back, 'steps'); backGlyph.setAttribute('aria-hidden', 'true');
       const backLabel = document.createElement('span'); backLabel.className = 'gz-nm'; backLabel.textContent = 'Строка −1'; back.append(backGlyph, backLabel);
-      back.gzSync = () => { const state = window.mayRowBuild?.status(); back.disabled = !state?.active; back.classList.remove('gz-on'); back.setAttribute('aria-pressed', 'false');
+      back.gzSync = () => { const state = window.mayRowBuild?.status?.(); back.disabled = !state?.active; back.classList.remove('gz-on'); back.setAttribute('aria-pressed', 'false');
         back.title = state?.active ? 'Вернуть поле на строку назад. На первой строке ход отменяется и кадр возвращается прежним.' : 'Строка −1: сначала начните шаг «Строка +1».';
         back.setAttribute('aria-label', back.title); };
       back.onclick = event => { event.stopPropagation(); window.mayRowBuild?.back(); row.gzSync(); back.gzSync(); rail.refresh(); };
@@ -964,7 +966,7 @@
       button.dataset.maySearchAliases='Рамка шага|Рамка новых битов|Выделение строки|Контуры отражения';
       const glyph=document.createElement('i');glyph.className='gz-ic';glyph.style.backgroundImage=icon(button,'outline');glyph.setAttribute('aria-hidden','true');
       const label=document.createElement('span');label.className='gz-nm';label.textContent='Рамка шага';button.append(glyph,label);
-      button.gzSync=()=>{const api=window.mayRowStepOutline,on=!!api?.get();button.disabled=!api;button.classList.toggle('gz-on',on);button.setAttribute('aria-pressed',String(on));
+      button.gzSync=()=>{const api=window.mayRowStepOutline,on=!!api?.get?.();button.disabled=!api?.set;button.classList.toggle('gz-on',on);button.setAttribute('aria-pressed',String(on));
         button.title='Рамка шага: '+(on?'включена — нажать, чтобы скрыть':'выключена — нажать, чтобы показать')+'. В отражениях Аниматрицы жёлтый контур отмечает источник следующего шага, голубой — цель. В «Строка +1» рамка отмечает рассчитанные биты. Настройка сохраняется.';button.setAttribute('aria-label',button.title);};
       button.onclick=event=>{event.stopPropagation();const api=window.mayRowStepOutline;api?.set(!api.get());button.gzSync();rail.refresh();};
       toolSync.push(button.gzSync);addEventListener('may-row-step-outline-change',button.gzSync);button.gzSync();pop.append(section(button,'build')); }
@@ -1640,7 +1642,7 @@
     toolSync.push(sync);sync();
   }
   installHeatChoices(gModes);
-  {
+  if (window.mayKraftShadows) {
     const api=window.mayKraftShadows,help='Тени Kraftwerk: светлый кант и тёмная тень видимых единиц';
     const probe=document.createElement('button');probe.title=help;
     const b=ptBtn('kraftShadows','copy',probe,()=>{api.toggle();placeTools();});
@@ -1655,7 +1657,7 @@
       b.setAttribute('aria-label',b.title);
     });
   }
-  {
+  if (window.mayStaggeredGrid) {
     const api=window.mayStaggeredGrid;
     const variants=[
       ['staggeredGrid','Встык',false,'Квадратные биты встык. Каждый второй ряд сдвинут на половину бита. Если в строке заняты обе решётки, вид сохраняет все столбцы.'],
@@ -1995,11 +1997,14 @@
     row.parentElement.dataset.k = 'Шаблоны';
     mergeTemplateRail(row,railSourceButtons);
     row.prepend(...['bTemplateDrag','bTemplateTrayPick','bTemplateTrayAll','templatePickMode'].map(id=>railSourceButtons.get(id)).filter(Boolean));
-    const source=$('bTemplateFindAll'),findAll=ptBtn('bTemplateFindAll','select',source,()=>{source.click();placeTools();});
-    ptNames.bTemplateFindAll='Найти все';findAll.classList.add('gz-hx');findAll.querySelector('i').classList.add('gz-ic');
-    const label=document.createElement('span');label.className='gz-nm';label.textContent=ptNames.bTemplateFindAll;findAll.append(label);
-    findAll.title=source.title;findAll.setAttribute('aria-label',source.getAttribute('aria-label'));
-    toolSync.push(()=>{const on=source.getAttribute('aria-pressed')==='true';findAll.disabled=source.disabled;findAll.setAttribute('aria-pressed',String(on));findAll.classList.toggle('on',on);findAll.classList.toggle('gz-on',on);});row.prepend(findAll);
+    const source=$('bTemplateFindAll');
+    if (source) {
+      const findAll=ptBtn('bTemplateFindAll','select',source,()=>{source.click();placeTools();});
+      ptNames.bTemplateFindAll='Найти все';findAll.classList.add('gz-hx');findAll.querySelector('i').classList.add('gz-ic');
+      const label=document.createElement('span');label.className='gz-nm';label.textContent=ptNames.bTemplateFindAll;findAll.append(label);
+      findAll.title=source.title;findAll.setAttribute('aria-label',source.getAttribute('aria-label'));
+      toolSync.push(()=>{const on=source.getAttribute('aria-pressed')==='true';findAll.disabled=source.disabled;findAll.setAttribute('aria-pressed',String(on));findAll.classList.toggle('on',on);findAll.classList.toggle('gz-on',on);});row.prepend(findAll);
+    }
     railR.style.setProperty('display', 'none', 'important'); }
   // v0.485: библиотека сохраняет своё место. Если сохранён только старый «Шаблон», наследуем его раскладку; исходные ключи остаются в резервной копии.
   try {
@@ -2305,7 +2310,7 @@
     const brand=doc.querySelector('header > .may-brand'),bar=doc.getElementById('mayMobileBar');
     // Standalone third branding row, directly below the Mayatnik title.
     const host=mobileMenu.matches&&bar?bar:brand;
-    if(host&&row.parentElement!==host){if(host===brand)brand.querySelector('.may-brand-title').after(row);else host.append(row);}
+    if(host&&row.parentElement!==host){const title=host===brand && brand.querySelector('.may-brand-title');if(title)title.after(row);else host.append(row);}
     for(const [i,id,label,title]of [[0,'mayButtonSearchTrigger','⌕','Найти кнопку по названию или подсказке'],[1,'mayAbout','i','Инструкция по Маятнику'],[2,'mayHelp','?','Подсказки к кнопкам и координаты']]){
       const b=doc.getElementById(id);if(!b)continue;if(b.parentElement!==row)row.insertBefore(b,[...row.children].find(n=>Number(n.dataset.utilityPart)>i)||null);
       b.style.removeProperty('left');b.style.removeProperty('top');if(b.dataset.utilityPart===String(i))continue;b.dataset.utilityPart=String(i);b.className='gz-half gz-h'+i;b.title=title;b.setAttribute('aria-label',title);

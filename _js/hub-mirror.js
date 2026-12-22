@@ -377,8 +377,9 @@
       autoPalTimer=requestAnimationFrame(tick);};autoPalSync();
     for(const [key,area,mark,title] of [['bit','cb','1','Цвет битов оригинала'],['zero','c0','0','Цвет нулей оригинала'],['mirror','cm','◇','Цвет отражённых битов'],['fold','cf','⤵','Цвет заворота'],['sym','cs','✦','Цвет подсветки симметрии по оси']]){
       const wrap=document.createElement('label'),input=document.createElement('input'),m=document.createElement('b');wrap.className='hubColorSlot hubColorAlpha';wrap.style.gridArea=area;wrap.title=title;
-      input.type='color';input.setAttribute('aria-label',title);
-      const edit=e=>{e.preventDefault();e.stopPropagation();const alphaKey={bit:'bitAlpha',mirror:'bitAlpha',fold:'foldAlpha',sym:'symAlpha',zero:'zeroAlpha'}[key];window.HubColorPicker.open({trigger:input,title,color:api.colors()[key],opacity:state[alphaKey]??(key==='zero'?.18:1),maxOpacity:key==='sym'||key==='zero'?1:1.3,onChange:(color,opacity)=>{if(state.palette!==-1){state.custom={...api.colors()};state.palette=-1;}state.custom[key]=color;state[alphaKey]=opacity;syncColors();changed();save();}});};
+      input.type='color';input.dataset.localPalette='';input.setAttribute('aria-label',title);
+      input.openPalette=anchor=>{const alphaKey={bit:'bitAlpha',mirror:'bitAlpha',fold:'foldAlpha',sym:'symAlpha',zero:'zeroAlpha'}[key];window.HubColorPicker.open({trigger:input,anchor,title,color:api.colors()[key],opacity:state[alphaKey]??(key==='zero'?.18:1),maxOpacity:key==='sym'||key==='zero'?1:1.3,onChange:(color,opacity)=>{if(state.palette!==-1){state.custom={...api.colors()};state.palette=-1;}state.custom[key]=color;state[alphaKey]=opacity;syncColors();changed();save();}});};
+      const edit=e=>{e.preventDefault();e.stopPropagation();input.openPalette(input);};
       input.addEventListener('click',edit);input.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')edit(e);});m.textContent=mark;wrap.append(input,m);inputs[key]=input;
       input.addEventListener('input',()=>{if(state.palette!==-1){state.custom={...api.colors()};state.palette=-1;}state.custom[key]=input.value;syncColors();changed();});input.addEventListener('change',save);
       colorGroup.append(wrap);}

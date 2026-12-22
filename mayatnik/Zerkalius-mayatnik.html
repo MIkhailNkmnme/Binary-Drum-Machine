@@ -103,6 +103,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<script src="../_js/inline-color.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="logo-horrohorius-circle.svg?v=137">
 <script defer src="/_js/site-clarity.js?v=1"></script>
@@ -7405,7 +7406,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
         selectTemplate(t,false);item.shape=templateSnapshot();item.name=t.name;persistLibrary();$('paintCacheInfo').textContent='Шаблон сохранён: '+item.name;
       }).disabled=!placed.length;
       action('down','Скачать этот шаблон файлом','↓',()=>downloadTemplate(item));
-      action('colour','Изменить цвет этого шаблона','●',()=>{libraryColourTarget=item.id;recolourTarget=null;$('templateColour').value=item.shape.hex;$('templateColour').click();});
+      action('colour','Изменить цвет этого шаблона','●',()=>{libraryColourTarget=item.id;recolourTarget=null;$('templateColour').value=item.shape.hex;window.ZerkColor.open($('templateColour'),document.activeElement);});
       action('cross','Удалить шаблон с подтверждением','×',()=>deleteLibraryItem(item));
       // v0.037: одна кнопка-карточка: миниатюра, имя и маленькие действия внутри неё.
       card.append(actions);host.append(card);
@@ -7615,7 +7616,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
   $('bTemplateColour').onclick=()=>{
     if(!colourTemplate)return;
     if(colourTemplate.axis512Palette)return openAxis512FieldPalette(colourTemplate);
-    libraryColourTarget=null;recolourTarget=colourTemplate.id;$('templateColour').value=colourTemplate.hex;$('templateColour').click();
+    libraryColourTarget=null;recolourTarget=colourTemplate.id;$('templateColour').value=colourTemplate.hex;window.ZerkColor.open($('templateColour'),document.activeElement);
   };
   function axis512Colors(palette){
     return {zero:palette?.zero||'#00008b',one:palette?.one||'#ffd700'};
@@ -8071,7 +8072,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
         if(axis512FolderEntries([id]).length&&window.MayatnikAxis512PaletteDialog)return window.MayatnikAxis512PaletteDialog.open({
           title:'Цвета шаблона '+entry.name,colors:axis512FolderColours([id]),apply:value=>changeAxis512FolderColours([id],value)
         });
-        libraryColourTarget=id;recolourTarget=null;$('templateColour').value=entry.shape.hex;$('templateColour').click();return;
+        libraryColourTarget=id;recolourTarget=null;$('templateColour').value=entry.shape.hex;window.ZerkColor.open($('templateColour'),document.activeElement);return;
       }
       if(action==='save'){const t=templateLibraryInstances(id).find(t=>!entry.shape.compound||t.compound);if(t){const before=sceneSnapshot();selectTemplate(t,false);entry.shape=templateSnapshot();entry.name=t.name;persistLibrary();templateSceneHistory(before);savePaint();}else if(entry.shape.compound)$('paintCacheInfo').textContent='Сначала откройте сборный шаблон щелчком по его картинке';}
     }
@@ -15556,7 +15557,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 <script src="../_js/recorder.js?v=1018" data-bez-knopki></script>
 <script src="../_js/menu-icons.js?v=895"></script>
 <script src="../_js/group-header.js?v=2"></script>
-<script src="../_js/grozd.js?v=1098"></script>
+<script src="../_js/grozd.js?v=1098&amp;palette=1"></script>
 <link rel="stylesheet" href="mayatnik-template-panel.css?v=1094">
 <script src="mayatnik-template-folders.js?v=1094"></script>
 <script src="mayatnik-library-export.js?v=748"></script>
@@ -15579,7 +15580,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 <script src="mayatnik-heat-period-control.js?v=984"></script>
 <script src="mayatnik-live-recorder.js?v=006"></script>
 <script src="mayatnik-live-crop.js?v=002"></script>
-<script src="mayatnik-menu.js?v=1108"></script>
+<script src="mayatnik-menu.js?v=1108&amp;palette=1"></script>
 <link rel="stylesheet" href="mayatnik-button-standard.css?v=1044">
 <script src="mayatnik-button-standard.js?v=1044"></script>
 <link rel="stylesheet" href="../_js/group-header.css?v=2">

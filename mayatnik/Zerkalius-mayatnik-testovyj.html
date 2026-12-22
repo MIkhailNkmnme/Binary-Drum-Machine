@@ -3,6 +3,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<script src="../_js/inline-color.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="logo-horrohorius-circle.svg?v=137">
 <title>Zerkalius Маятнкъ — тестовый v0.601</title>
@@ -308,6 +309,8 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
     <button id="bAutoVertical" aria-pressed="false" title="По кругу: области битов 1 → битов 0 → выключено. Наведи на пиксель: все области, касающиеся вертикали от него вниз, подсветятся. Щелчок применяет цвет.">Вертикаль выкл</button>
     <input id="axesFillColour" type="color" value="#ff7f27" title="Собственный цвет: От осей" aria-label="Цвет: От осей">
     <input id="autoFillColour" type="color" value="#ff7f27" title="Собственный цвет: Авто" aria-label="Цвет: Авто">
+    <input id="isolatedOneColour" type="color" value="#ff7f27" hidden title="Цвет одиночных 1: собственная палитра. Изменение цвета не переключает режим." aria-label="Цвет одиночных 1">
+    <input id="isolatedZeroColour" type="color" value="#ff7f27" hidden title="Цвет одиночных 0: собственная палитра. Изменение цвета не переключает режим." aria-label="Цвет одиночных 0">
     <input id="growFillColour" type="color" value="#ff7f27" title="Собственный цвет: Рост" aria-label="Цвет: Рост">
     <input id="meetFillColour" type="color" value="#ff7f27" title="Собственный цвет: Точка" aria-label="Цвет: Точка">
     <input id="axisFillColour" type="color" value="#ff7f27" title="Собственный цвет: ТочкаОсь" aria-label="Цвет: ТочкаОсь">
@@ -442,6 +445,9 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 <script src="mayatnik-totems.js?v=139"></script>
 <script src="mayatnik-work-file.js?v=140"></script>
 <script src="mayatnik-frame-library.js?v=600"></script>
+<script src="mayatnik-pit-copies.js?v=939"></script>
+<script src="mayatnik-template-follow.js?v=651"></script>
+<script src="mayatnik-template-batch.js?v=1024"></script>
 <script src="mayatnik-settings-library.js?v=600"></script>
 <script src="mayatnik-template-dim.js?v=524"></script>
 <script src="mayatnik-gif.js?v=139"></script>
@@ -479,6 +485,9 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 <script src="mayatnik-line-measures.js?v=600"></script>
 <script src="mayatnik-center-hover.js?v=510"></script>
 <script src="mayatnik-ochki-selection.js?v=558"></script>
+<script src="mayatnik-ochki-method.js?v=652"></script>
+<script src="mayatnik-sequence-columns.js?v=929"></script>
+<script src="mayatnik-sequence-catalog.js?v=652"></script>
 <script src="mayatnik-sequences.js?v=559"></script>
 <script src="mayatnik-snake.js?v=559"></script>
 <script src="../_js/initial-rows.js?v=2"></script>   <!-- v0.021: начальная последовательность для «Очков» -->
@@ -3413,7 +3422,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
         selectTemplate(t,false);item.shape=templateSnapshot();item.name=t.name;persistLibrary();$('paintCacheInfo').textContent='Шаблон сохранён: '+item.name;
       }).disabled=!placed.length;
       action('down','Скачать этот шаблон файлом','↓',()=>downloadTemplate(item));
-      action('colour','Изменить цвет этого шаблона','●',()=>{libraryColourTarget=item.id;recolourTarget=null;$('templateColour').value=item.shape.hex;$('templateColour').click();});
+      action('colour','Изменить цвет этого шаблона','●',()=>{libraryColourTarget=item.id;recolourTarget=null;$('templateColour').value=item.shape.hex;window.ZerkColor.open($('templateColour'),document.activeElement);});
       action('cross','Удалить шаблон с подтверждением','×',()=>deleteLibraryItem(item));
       // v0.037: одна кнопка-карточка: миниатюра, имя и маленькие действия внутри неё.
       card.append(actions);host.append(card);
@@ -3481,7 +3490,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
   $('bTemplateSave').onclick=()=>saveTemplateLibrary();
   $('bTemplateQuickSave').onclick=()=>$('bTemplateSave').click();
   let recolourTarget=null;
-  $('bTemplateColour').onclick=()=>{if(!colourTemplate)return;libraryColourTarget=null;recolourTarget=colourTemplate.id;$('templateColour').value=colourTemplate.hex;$('templateColour').click();};
+  $('bTemplateColour').onclick=()=>{if(!colourTemplate)return;libraryColourTarget=null;recolourTarget=colourTemplate.id;$('templateColour').value=colourTemplate.hex;window.ZerkColor.open($('templateColour'),document.activeElement);};
   function recolourTemplate(item,hex){
     const colour=rgba([1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)));
     item.parts=item.parts.map(p=>{
@@ -3618,7 +3627,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
       if(action==='skip-selection')return skipLibraryTemplateSelection(entry);
       if(action==='rename')return renameLibraryItem(entry,String(value||entry.name).slice(0,100));
       if(action==='delete-library')return deleteLibraryItem(entry);
-      if(action==='colour'){libraryColourTarget=id;recolourTarget=null;$('templateColour').value=entry.shape.hex;$('templateColour').click();return;}
+      if(action==='colour'){libraryColourTarget=id;recolourTarget=null;$('templateColour').value=entry.shape.hex;window.ZerkColor.open($('templateColour'),document.activeElement);return;}
       if(action==='save'){const t=templateItems.find(t=>t.libraryId===id);if(t){const before=sceneSnapshot();selectTemplate(t,false);entry.shape=templateSnapshot();entry.name=t.name;persistLibrary();templateSceneHistory(before);savePaint();}}
     }
   });
@@ -6760,7 +6769,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 <script src="../_js/menu-icons.js?v=20"></script>
 <script src="../_js/group-header.js?v=1"></script>
 <script src="../_js/control-frame.js?v=551"></script>
-<script src="../_js/grozd.js?v=53"></script>
+<script src="../_js/grozd.js?v=53&amp;palette=1"></script>
 <link rel="stylesheet" href="mayatnik-template-panel.css?v=600">
 <script src="mayatnik-template-folders.js?v=529"></script>
 <script src="mayatnik-library-export.js?v=600"></script>
@@ -6771,7 +6780,8 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 <script src="../_js/hub-button-text.js?v=540"></script>
 <script src="../_js/group-reveal.js?v=541"></script>
 <script src="mayatnik-mirror-controls.js?v=560"></script>
-<script src="mayatnik-menu.js?v=600"></script>
+<script src="mayatnik-heat-period-control.js?v=984"></script>
+<script src="mayatnik-menu.js?v=600&amp;palette=1"></script>
 <link rel="stylesheet" href="mayatnik-button-standard.css?v=598">
 <script src="mayatnik-button-standard.js?v=557"></script>
 <link rel="stylesheet" href="../_js/group-header.css?v=1">

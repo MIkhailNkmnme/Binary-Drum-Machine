@@ -58,8 +58,7 @@
     panel.insertBefore(group,toggle);group.append(toggle);group.append(palette);panel.append(input);
     let lastColour=input.value;
     palette.onclick=e=>{consume(e);const a=axis(id);if(!a||palette.disabled)return;select(id);lastColour=input.value;
-     const rect=palette.getBoundingClientRect?.();if(rect){input.style.left=rect.right+'px';input.style.top=rect.top+'px';}
-     try{if(typeof input.showPicker==='function')input.showPicker();else input.click();}catch(_){input.click();}
+     window.ZerkColor.open(input,palette);
     };
     const change=e=>{consume(e);const a=axis(id),value=input.value;if(!a||palette.disabled||!/^#[0-9a-f]{6}$/i.test(value)||value===lastColour)return;
      lastColour=value;options.onPaintColour?.(id,bit,value);

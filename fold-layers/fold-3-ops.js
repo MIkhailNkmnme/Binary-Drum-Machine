@@ -512,6 +512,7 @@ function openPanelsPopup(){
     '<span>Тяни панель за ЗАГОЛОВОК: панели примагничиваются друг к другу встык. Перетащи на основное окно — вернётся туда. Закрытие окна вернёт все назад.</span></div>' +
     '<div id="panelsHost"></div></body></html>');
   doc.close();
+  window.ZerkColor.install(doc);
   panelsPopupWin = win;
   // Ширина панелей в окне = ширина бокового дока. Читаем ВЫЧИСЛЕННОЕ значение основного окна и
   // кладём инлайном на :root окна панелей — инлайн перебивает и копию :root из стилей, и
@@ -657,6 +658,7 @@ function openMaskPopup(){
     '<span>Вкладка «Маски» работает здесь живьём — поля, перебор и подсветка те же самые. Закрытие окна вернёт её на место.</span></div>' +
     '<div id="maskHost"></div></body></html>');
   doc.close();
+  window.ZerkColor.install(doc);
   maskPopupWin = win;
   maskPopupHome = { el, parent: el.parentNode, next: el.nextSibling };
   // Заглушка на месте вкладки — чтобы «Маски» не выглядели пропавшими.
@@ -920,6 +922,7 @@ function openResultPopup(){
     '<span style="opacity:.7">— окно живое: обновляется вместе с панелью</span></div>' +
     '<div class="chain-result-text" id="popResult"></div></body></html>');
   doc.close();
+  window.ZerkColor.install(doc);
   // Обработчики вешаем ИЗ основного окна (документ свой, но тот же origin) — так не нужен
   // отдельный скрипт внутри попапа.
   const minus = doc.getElementById("popFontMinus"), plus = doc.getElementById("popFontPlus");
@@ -1094,6 +1097,7 @@ function openStepLogPopup(){
       '#popStepLog .step-log-result-line.truncated::after{content:none !important}' +
     '</style></head><body><div class="step-log-body" id="popStepLog"></div></body></html>');
   doc.close();
+  window.ZerkColor.install(doc);
   trackWindowGeometry("steplog", stepLogPopupWin);
   // Закрыли окно — панель тут же возвращается в стопку.
   stepLogPopupWin.addEventListener("pagehide", () => setTimeout(syncPopoutBoxes, 60));
@@ -1152,6 +1156,7 @@ function openFindLogPopup(){
       '#popFindSums{padding:0 8px 8px}' +
     '</style></head><body><div id="popFindLog"></div><div id="popFindSums"></div></body></html>');
   doc.close();
+  window.ZerkColor.install(doc);
   trackWindowGeometry("findlog", findLogPopupWin);
   updateFindLogPopup();
   render();

@@ -17557,10 +17557,10 @@
       let swatch;
       const trigger = () => swatch;
       bindColorEditor(picker, summary, panel, trigger, {level:true});
+      const levelColor = ":is(#romb-level-groups,.level-grid-item,#romb-parity-strip) input[type=color]:enabled";
+      window.ZerkColor?.reserve(input => root.contains(input) && input.matches(levelColor));
       function editLevelColor(event) {
-        const target = event.target.closest?.(
-          ":is(#romb-level-groups,.level-grid-item,#romb-parity-strip) input[type=color]:enabled"
-        );
+        const target = event.target.closest?.(levelColor);
         if (!target || (event.type === "keydown" && !["Enter", " "].includes(event.key))) return;
         event.preventDefault();
         event.stopPropagation();

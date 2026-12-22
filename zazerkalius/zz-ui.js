@@ -12482,6 +12482,7 @@ function popOut(el){
   d.documentElement.style.cssText = document.documentElement.style.cssText;   // --ff, --fs
   const docked = el.classList.contains("docked");
   el.classList.remove("docked", "dragging");
+  window.ZerkColor.install(d);
   d.body.appendChild(d.adoptNode(el));
   el.classList.add("popped");
   popups.set(id, w); popHome.set(id, { docked }); tipsApply();
@@ -13075,13 +13076,12 @@ function cgrpInit(){
         ob.title = "◆ Цвет нажатых кнопок группы" + (c ? " — свой (правый щелчок — снова цвет группы)" : " — цвет группы; щелчок — выбрать свой"); };
       onUi();
       ob.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); if (e.button !== 0) return;
-        const inp = document.createElement("input"); inp.type = "color"; inp.style.cssText = "position:fixed;left:" + e.clientX + "px;top:" + e.clientY + "px;width:0;height:0;opacity:0;border:0;padding:0";
+        const inp = ob.ownerDocument.createElement("input"); inp.type = "color"; inp.hidden = true;
         const rgb = (getComputedStyle(lab).color.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number), hex = (a) => "#" + a.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
         inp.value = Z.cgrpOnC[g.dataset.g] || (rgb.length === 3 ? hex(rgb) : "#888888");
         inp.addEventListener("input", () => { Z.cgrpOnC[g.dataset.g] = inp.value; onUi(); save(); });
-        inp.addEventListener("change", () => { Z.cgrpOnC[g.dataset.g] = inp.value; onUi(); save(); inp.remove(); });
-        inp.addEventListener("blur", () => setTimeout(() => inp.remove(), 0));
-        document.body.appendChild(inp); inp.click(); });
+        ob.ownerDocument.body.appendChild(inp);
+        window.ZerkColor.open(inp, ob, () => inp.remove()); });
       ob.addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); if (!Z.cgrpOnC[g.dataset.g]) return; delete Z.cgrpOnC[g.dataset.g]; onUi(); save(); say("◆ Нажатые кнопки группы — снова её цветом."); });
       ob.addEventListener("dblclick", (e) => e.stopPropagation()); }
     // v0.367: закрытая группа (Z.cgrpOff) не видна; у «Гаммы» — ✕ закрыть (открыть — «🎨» в шапке)

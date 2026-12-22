@@ -859,7 +859,7 @@
     R("zoom-out").disabled = state.fixed || cell <= unit;
     R("plain-zoom").disabled =
       state.fixed || (cell <= unit && state.layout === "sample" && state.stride >= 16);
-    loupe?.refresh();
+    loupe?.refresh?.();
   }
   function resize(entries) {
     ratio = devicePixelRatio || 1;
