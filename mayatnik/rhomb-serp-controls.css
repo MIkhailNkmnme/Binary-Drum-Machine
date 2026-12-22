@@ -1258,9 +1258,6 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum :is(.gz-ic,.zgh-icon,.zgh-arrow,.romb-draft-hub,.romb-tab-symbol) {
     --romb-font:"Zerk Teletype",monospace;
   }
-  #rhomb-pendulum .romb-draft-caption {
-    --romb-font:"Zerk Serp","Zerk Teletype",monospace;
-  }
 }
 /* The transport measures the two wings from the central Play button.
    Cover just that footprint. The frame guide above it stays on the field. */
@@ -1276,7 +1273,9 @@ html.romb-hub-scene #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #
   #rhomb-pendulum:has(#romb-board[data-field-background="white"]:not(.romb-field-without-background)) {
     --frame-number-ink:#000;
   }
-  #rhomb-pendulum .romb-serp-brand { --romb-font:"Zerk Serp","Zerk Teletype",monospace; }
+  #rhomb-pendulum :is(.romb-serp-brand,.romb-draft-caption,.romb-draft-caption small) {
+    --romb-font:"Zerk Serp","Zerk Teletype",monospace;
+  }
   #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
     --frame-number-bg:#000;
     & #romb-frame-control::before,
@@ -1383,24 +1382,15 @@ html.romb-hub-scene #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #
       opacity:1; pointer-events:auto;
     }
   }
-  #rhomb-pendulum .romb-draft-caption, #rhomb-pendulum .romb-draft-caption small {
-    font:400 16px/16px "Zerk Serp",monospace;
-    font-kerning:none; font-synthesis:none; letter-spacing:0;
-  }
-  #rhomb-pendulum .romb-draft-name .romb-draft-caption small {
-    --romb-font:"Zerk Serp Mini",monospace;
-    font-family:var(--romb-font) !important;
+  #rhomb-pendulum .romb-draft-name .romb-draft-reload :is(.romb-draft-caption,small) {
+    font:400 16px/16px var(--romb-font);
+    font-kerning:none; font-synthesis:none; letter-spacing:0; transform:none;
   }
   #rhomb-pendulum #romb-board[data-phase-field] .romb-draft-caption {
     flex-direction:row; gap:4px; align-items:baseline; width:auto;
   }
-  @media(max-width:900px) {
-    #rhomb-pendulum .romb-draft-name :is(.romb-draft-caption,small) {
-      --romb-font:"Zerk Serp Mini","Zerk Teletype",monospace; transform:none;
-    }
-  }
   @media(max-width:580px) {
-    #rhomb-pendulum .romb-draft-name .romb-draft-caption { font-size:0; gap:0; }
+    #rhomb-pendulum .romb-draft-name .romb-draft-reload .romb-draft-caption { font-size:0; gap:0; }
   }
 
   #rhomb-pendulum .romb-group-panel .gz-pair > button.gz-half { height:var(--serp-height); min-height:0; }
