@@ -333,7 +333,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   }
   /* The two controls keep their full half-row hit areas. Draw one continuous
      face behind them so only the outer quarters carry selection colour. */
-  #rhomb-pendulum :is(.romb-axis-row,#romb-level-groups .level-palette-pair) {
+  #rhomb-pendulum :is(.romb-axis-row,:is(#romb-level-groups,.level-grid-palette) .level-palette-pair) {
     --rim:#465460;
     position:relative; isolation:isolate; clip-path:var(--serp-hex);
     display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
@@ -748,7 +748,23 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     grid-template-columns:repeat(2,var(--serp-width)); gap:var(--serp-gap);
   }
   /* The floating palette and the inline strip use the same two group shells. */
-  #rhomb-pendulum :is(#romb-level-groups,#romb-parity-strip) .romb-control-group {
+  #rhomb-pendulum #romb-controls > .level-grid-item {
+    --summary-height:var(--menu-height); --row:var(--menu-height);
+    --edge:#76cfef;
+    &:is([data-romb-group=colors],[data-bit="1"]) { --edge:#ffcf7d; }
+    &[hidden], & [hidden] { display:none!important; }
+    & .level-filter { margin:0; }
+    & .parity-blocked { grid-column:1/-1; grid-row:span 3; color:#ffcf7d; }
+    & .level-filter label { display:flex; align-items:center; justify-content:center; }
+    & .level-filter input[type=number] { appearance:textfield; margin:0; padding:0; color:#eefbff; }
+    & .level-filter input::-webkit-inner-spin-button { appearance:none; }
+    & .level-filter input::placeholder { color:#9ebdc9; }
+    & .level-filter input:focus-visible { outline:1px solid #8be6cc; outline-offset:-1px; }
+    & output { color:var(--edge); }
+    & [data-up] { display:none; }
+  }
+  #rhomb-pendulum :is(#romb-level-groups,#romb-parity-strip) .romb-control-group,
+  #rhomb-pendulum #romb-controls > .level-grid-item {
     --c:var(--edge); --romb-group-color:var(--edge); --gz-bg:var(--romb-button-fill);
     box-sizing:border-box; width:var(--serp-width); align-self:start;
     text-align:center; user-select:none;
@@ -820,7 +836,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
         background:none; outline:none; pointer-events:none;
       }
     }
-    &[data-gallery][data-comparing] {
+    &[data-gallery]:is([data-comparing],[data-on-field]) {
       & tbody { display:block; position:relative; }
       & .parity-side {
         position:absolute; box-sizing:border-box;
@@ -839,6 +855,17 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       }
     }
     &[data-gallery][data-overview] { z-index:100; }
+    &[data-gallery][data-on-field] {
+      z-index:4; background:none; pointer-events:none; touch-action:auto;
+      & .parity-side { pointer-events:auto; }
+      & .parity-side[data-in-main] { display:none; }
+      & .parity-side:is(:hover,:focus-within) { outline:1px solid var(--edge,#91f0dc); outline-offset:-1px; }
+      & .parity-current {
+        position:fixed; translate:-50% 0; color:#d4eff0; text-align:center;
+        font:400 16px/var(--menu-height) var(--serp-face,"Zerk Serp Mini 807"),monospace;
+        white-space:nowrap; text-shadow:0 1px 2px black;
+      }
+    }
     & .parity-column { display:contents; }
     & .parity-column > header:empty { display:none; }
     &[data-controls-only] {
@@ -874,7 +901,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     &[data-controls-only]:not([data-overview]) .parity-panel { max-height:100%; }
     @media (min-width:560px) {
-      &[data-gallery]:not([data-overview]) {
+      &[data-gallery]:not([data-overview],[data-on-field]) {
         display:grid; grid-template-columns:var(--parity-width) minmax(0,1fr);
         grid-template-rows:minmax(0,1fr); align-items:start;
         & .parity-panel { max-height:100%; }
@@ -885,7 +912,9 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     .parity-settings{display:grid;grid-template-columns:repeat(2,var(--menu-width));
     justify-content:center;align-items:start;gap:1px;flex:none;max-height:50%;overflow:auto;
     overscroll-behavior:contain;scrollbar-width:none;padding:2px;border-bottom:1px solid #386374}
-    .level-branch section,.level-parity,.parity-zero{display:contents}
+  }
+  #rhomb-pendulum :is(#romb-parity-strip,#romb-controls) .level-branch {
+    section,.level-parity,.parity-zero{display:contents}
     .level-choices,.level-steps,.level-follow,.level-depth-list{display:grid;align-items:center;gap:1px}
     .level-choices{margin-top:1px}
     .level-steps{grid-template-columns:var(--serp-quarter) minmax(0,1fr) var(--serp-quarter)}
@@ -897,9 +926,12 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     .level-zero-color::-webkit-color-swatch-wrapper{padding:1px}
     .level-brightness input{width:100%;height:var(--menu-height);accent-color:var(--edge);margin:0;grid-column:1/-1;grid-row:2}
   }
-  #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)):has(#romb-parity-strip[data-gallery]:not([hidden])) :is(#romb-field,#romb-level-groups) { visibility:hidden; }
+  #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)):has(#romb-parity-strip[data-gallery]:not([hidden],[data-on-field])) :is(#romb-field,#romb-level-groups) { visibility:hidden; }
+  #rhomb-pendulum:has(#romb-parity-strip[data-on-field]:not([hidden])) #romb-field {
+    clip-path:var(--strip-viewport,none);
+  }
   #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-parity-strip { display:none; }
-  #rhomb-pendulum #romb-parity-strip .level-branch {
+  #rhomb-pendulum :is(#romb-parity-strip,#romb-controls) .level-branch {
     & .zgh-head[aria-expanded=true]::before {
       content:""; position:absolute; inset:0 0 50%; background:var(--edge); pointer-events:none;
     }
@@ -932,16 +964,17 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   }
   :scope #rhomb-pendulum #romb-level-groups:has(#romb-level-list:not([hidden])) { z-index:68; }
   :scope #rhomb-pendulum #romb-level-groups .level-summary {
-    background:none; align-items:start;
+    background:none; align-items:start; pointer-events:none; overflow:visible; grid-auto-rows:max-content;
+  }
+  :scope #rhomb-pendulum :is(#romb-level-groups .level-summary,#romb-controls > .level-grid-palette) {
     & [data-romb-group=colors] { --edge:#ffcf7d; }
     & [data-romb-group=levels] { --edge:#76cfef; }
     &[data-mask=some] #romb-level-visibility-status { color:#ffcf7d; }
     &[data-mask=all] #romb-level-visibility-status { color:#ff9486; }
-    &:not([data-mask=none]) [data-romb-group=colors] button[aria-describedby=romb-level-visibility-status] {
+    &:not([data-mask=none]) button[aria-describedby=romb-level-visibility-status] {
       background:var(--edge);
       &::before { inset:2px; }
     }
-    pointer-events:none; overflow:visible; grid-auto-rows:max-content;
     & > .romb-control-group {
       pointer-events:auto; position:relative; translate:var(--panel-x,0px) var(--panel-y,0px);
       max-height:var(--bar-height); overflow-y:auto; scrollbar-width:none; overscroll-behavior:contain;
@@ -1256,7 +1289,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     text-transform:none; font-synthesis:none;
   }
   #rhomb-pendulum .romb-group-panel :is(input,select,.ink-select b,.ink-select i),
-  #rhomb-pendulum #romb-level-groups :is(input,output,label),
+  #rhomb-pendulum :is(#romb-level-groups,.level-grid-item) :is(input,output,label),
   #rhomb-pendulum #romb-ink-lab .ink-select :is(b,i,select) {
     --romb-font:"Zerk Serp Mini 807","Zerk Teletype",monospace;
     font:400 16px/16px var(--romb-font);

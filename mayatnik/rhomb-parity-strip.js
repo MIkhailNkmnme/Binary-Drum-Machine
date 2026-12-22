@@ -95,7 +95,7 @@
     },true);
     return ()=>{if (!drag) placePanel();};
   }
-  function mount({board,settings,levelGroups,afterReturn,paletteBounds,options,select,onOpenChange,colour,bitAt,originalInk}) {
+  function mount({board,settings,levelGroups,afterReturn,paletteBounds,grid,gridItems,redraw,options,select,onOpenChange,colour,bitAt,originalInk}) {
     const el=(tag,props={})=>Object.assign(document.createElement(tag),props);
     const root=el('section',{id:'romb-parity-strip'});
     root.setAttribute('aria-label','Чётные и нечётные уровни по разрядам');
@@ -230,12 +230,12 @@
         buttons.forEach((item,i)=>item.setAttribute('aria-pressed',String(i===index)));
       };
     });
-    window.MayatnikRhombGroups.mount(groups,'romb-parity-groups');
+    if (!grid) window.MayatnikRhombGroups.mount(groups,'romb-parity-groups');
     root.hidden=true;
     board.append(root);
     let popup=null, observer, resize;
     const move=root.querySelector('[data-window]');
-    const blocked=el('span',{role:'status',hidden:true,textContent:'Разрешите всплывающие окна для этого сайта.'});
+    const blocked=el('span',{className:'parity-blocked',role:'status',hidden:true,textContent:'Разрешите всплывающие окна для этого сайта.'});
     move.after(blocked);
     let controlsOnly=false;
     const isOpen=()=>!root.hidden && !controlsOnly;
@@ -265,6 +265,10 @@
       autoFit=fit;
       if (isOpen() && options().parityOnly) arrange();
     }
+    const currentPart=el('output',{className:'parity-current',hidden:true});
+    currentPart.setAttribute('aria-live','polite');
+    root.append(currentPart);
+    const onField=()=>!!grid && !popup && !expanded && isOpen();
     const gallery=()=>!controlsOnly && (!popup || expanded);
     // Both columns stay in the same layout slots. Only their painted
     // positions change, so dragging does not move or resize the rhombs.
@@ -278,10 +282,11 @@
     function splitHeader(split) {
       header.hidden=split;
       for (const column of columns) column.firstChild.hidden=!split || controlsOnly;
-      if (split && controlsOnly) {
+      if (split && (controlsOnly || grid)) {
         header.append(caption,filter);
         afterReturn.after(overview,move);
-        columns[1].firstChild.after(blocked);
+        if (grid) move.after(blocked);
+        else columns[1].firstChild.after(blocked);
       } else if (split) {
         columns[0].firstChild.append(overview,caption);
         columns[1].firstChild.append(move,blocked,filter);
@@ -304,7 +309,7 @@
       return order.map(key=>sides[key]).find(p=>p && p.x>=-2 && p.y>=0 &&
         p.x+w<=root.clientWidth+2 && p.y+h<=root.clientHeight) || sides[edge] || sides.top;
     }
-    const placePanel=bindPair({
+    const placePanel=grid ? ()=>{} : bindPair({
       panel,columns,container:root,handle:'header,.zgh-head',
       key:()=> 'romb-parity-panel-position'+(controlsOnly ? '-controls' : ''),
       frame:()=>popup || expanded || root.hidden ? null : {
@@ -315,6 +320,18 @@
     function syncLayout(){
       root.toggleAttribute('data-controls-only',controlsOnly);
       rows.hidden=controlsOnly;
+      if (grid && !root.hidden) {
+        closeButton.textContent='Закрыть';
+        closeButton.title='Закрыть ленту, сохранив выбранную часть на поле';
+      }
+      panel.hidden=onField();
+      currentPart.hidden=!onField();
+      root.toggleAttribute('data-on-field',onField());
+      if (!onField()) {
+        if (fieldArea) redraw?.();
+        fieldArea=null;
+        body.querySelector('[data-in-main]')?.removeAttribute('data-in-main');
+      }
       splitHeader(!popup && !expanded);
       root.toggleAttribute('data-gallery',gallery());
       sourceRow.hidden=!gallery();
@@ -345,7 +362,7 @@
       syncLayout();
     }
     overview.onclick=()=>{
-      if (controlsOnly) open();
+      if (controlsOnly || root.hidden) open();
       setOverview(!expanded);
     };
     back.onclick=()=>{close();showField();};
@@ -398,8 +415,75 @@
         chosen.scrollTop=(chosen.scrollHeight-chosen.clientHeight)/2;
       }
     }
-    // The top row has an odd number of slots. Each lower row holds whole
-    // pairs. Half-slot grid tracks let both kinds of row share one centre.
+    // Reuse the real field for the current part. Thumbnails only occupy
+    // the side columns and lower rows, in odd/even pairs of equal size.
+    let fieldArea=null, previewLimit=2048;
+    function aroundField(only,w,h,ratio) {
+      const chosen=only ? cards[only.depth-1].sides[only.side].box : original;
+      const label=only ? 'Разряд '+only.depth+' · '+(only.side?'нечётные':'чётные') : 'Оригинал';
+      if (currentPart.textContent!==label) currentPart.textContent=label;
+      const frame=rows.getBoundingClientRect();
+      // Leave the outer grid columns available for the four control groups.
+      let left=0,right=w;
+      for (const group of gridItems) {
+        if (group.hidden || group.parentElement!==grid) continue;
+        const r=group.getBoundingClientRect();
+        if (!r.width || r.bottom<=frame.top || r.top>=frame.bottom) continue;
+        const a=r.left-frame.left-2, b=r.right-frame.left-2;
+        if (b<=w*.32) left=Math.max(left,b+3);
+        if (a>=w*.68) right=Math.min(right,a-3);
+      }
+      const width=right-left, count=cards.length;
+      let best=0, sides=1, perRow=1, lines=0;
+      for (let side=1;side<=Math.max(1,count-1);side++) {
+        const rest=count-side;
+        for (let n=1;n<=Math.max(1,rest);n++) {
+          const below=Math.ceil(rest/n);
+          const size=Math.min(width*.2,width/(2*n),h/(ratio*(side+below)),
+            h*.43/(ratio*Math.max(1,below)),h*.26/ratio);
+          if (size>best) {best=size;sides=side;perRow=n;lines=below;}
+        }
+      }
+      const tw=best, th=best*ratio, upper=h-th*lines;
+      previewLimit=Math.min(2048,Math.max(128,Math.ceil(2*Math.max(tw,th)*(devicePixelRatio||1))));
+      body.style.width=w+'px';
+      body.style.height=h+'px';
+      const place=(box,x,y)=>{
+        box.style.setProperty('--tile-x',x+'px');
+        box.style.setProperty('--tile-y',y+'px');
+        box.style.setProperty('--tile-w',tw+'px');
+        box.style.setProperty('--tile-h',th+'px');
+      };
+      const previous=body.querySelector('[data-in-main]');
+      if (previous!==chosen) {
+        previous?.removeAttribute('data-in-main');
+        chosen.setAttribute('data-in-main','');
+      }
+      cards.forEach((card,i)=>{
+        const k=i-sides, row=Math.floor(k/perRow);
+        const cols=Math.min(perRow,count-sides-row*perRow);
+        const y=k<0 ? (upper-sides*th)/2+i*th : upper+row*th;
+        card.sides.forEach(({box},side)=>{
+          const x=k<0 ? (side ? left : right-tw) :
+            left+width/2+(2*(k%perRow)-cols+(side?0:1))*tw;
+          place(box===chosen ? original : box,x,y);
+        });
+      });
+      const margin=Math.min(18,width*.035);
+      const x=frame.left+2, y=frame.top+2;
+      currentPart.style.left=x+left+width/2+'px';
+      currentPart.style.top=y+'px';
+      const area={left:x+left+tw+margin,right:x+right-tw-margin,
+        top:y+Math.min(26,upper*.18),bottom:y+upper-Math.min(12,upper*.1)};
+      if (!fieldArea || Object.keys(area).some(key=>area[key]!==fieldArea[key])) {
+        fieldArea=area;
+        redraw?.();
+      }
+      // The selected odd tile may be hidden, so intersection with it alone
+      // cannot tell us whether the even tile or the original needs repainting.
+      for (const card of cards) nearby.add(card);
+      schedule();
+    }
     function arrange(){
       const count=cards.length;
       if (!gallery() || !count || !bounds.length) return;
@@ -410,6 +494,11 @@
       const compare=!!(only && cards[only.depth-1]);
       root.toggleAttribute('data-comparing',compare);
       original.tabIndex=compare ? 0 : -1;
+      if (onField()) {
+        focusBox?.removeAttribute('data-focus-size');
+        focusBox=null;
+        return aroundField(compare ? only : null,w,h,ratio);
+      }
       if (compare) return compareParts(only,w,h,ratio);
       focusBox?.removeAttribute('data-focus-size');
       focusBox=null;
@@ -454,16 +543,28 @@
       if (raf) (popup || window).cancelAnimationFrame(raf);
       raf=0;
       popup=child;
+      if (grid) {
+        groups.forEach((group,i)=>{
+          if (child) {
+            group.before(homes[i]);
+            columns[i].append(group);
+          } else homes[i].replaceWith(group);
+        });
+      }
       if (!child && expanded) setOverview(false);
       (child ? child.document.body : board).append(root);
       move.removeAttribute('data-serp-short');
-      move.textContent=child ? 'Вернуть слева' : 'В отдельное окно';
-      move.title=child ? 'Вернуть ленту слева от основного поля' : 'Перенести ленту в отдельное окно';
+      move.textContent=child ? 'Вернуть на поле' : 'В отдельное окно';
+      move.title=child ? 'Вернуть ленту на основное поле' : 'Перенести ленту в отдельное окно';
       blocked.hidden=true;
       syncLayout();
       observeRows(child || window);
       rows.scrollTop=scroll;
       settings.scrollTop=controlsScroll;
+      if (grid && !root.hidden) {
+        if (snapshot) sync(snapshot,cards.length);
+        redraw?.();
+      }
       if (!root.hidden) root.focus({preventScroll:true});
     }
     function dock() {
@@ -474,6 +575,7 @@
     }
     move.onclick=()=>{
       if (popup) return dock();
+      if (root.hidden) open();
       const width=Math.min(screen.availWidth,expanded ? root.offsetWidth : 320);
       const height=Math.min(screen.availHeight,Math.max(360,root.offsetHeight));
       const child=window.open('','_blank','popup,resizable=yes,width='+width+',height='+height);
@@ -520,7 +622,7 @@
     };
     function showControls(){
       if (isOpen() || levelGroups.hidden) return;
-      controlsOnly=true;
+      controlsOnly=!grid;
       root.hidden=false;
       syncLayout();
     }
@@ -534,7 +636,10 @@
       blocked.hidden=true;
       dock();
       if (wasOpen) {
-        showControls();
+        if (grid) {
+          closeButton.textContent='Лента';
+          closeButton.title='Показать разряды вокруг основного поля';
+        } else showControls();
         onOpenChange(false);
       }
     }
@@ -570,6 +675,7 @@
     }
     all.onclick=()=>choose(null);
     original.setAttribute('role','button');
+    original.title='Вернуть оригинал на основное поле';
     original.onclick=()=>{if (gallery() && options().parityOnly) choose(null);};
     original.addEventListener('keydown',event=>{
       if (event.key==='Enter' || event.key===' ') {
@@ -579,7 +685,19 @@
       }
     });
     root.querySelector('[data-up]').onclick=()=>{close();showField();};
-    root.querySelector('[data-close]').onclick=close;
+    const closeButton=root.querySelector('[data-close]');
+    closeButton.onclick=()=>root.hidden ? open() : close();
+    const homes=groups.map(()=>document.createComment('parity-grid-home'));
+    if (grid) {
+      for (const group of groups) {
+        group.classList.add('level-grid-item','level-grid-bit');
+        gridItems.push(group);
+        grid.append(group);
+      }
+      const updateGrid=()=>{if (onField()) arrange();};
+      grid.addEventListener('romb-tab-layout',updateGrid);
+      grid.addEventListener('scroll',updateGrid);
+    }
     // One shared rectangle for both sides and all depths. Only exterior
     // empty rows and columns are omitted from the preview, never zero bits.
     function extent({W,H,val}){
@@ -604,7 +722,7 @@
     const cards=[], nearby=new Set();
     observeRows(window);
     function visibleCards(entries,source){
-      if (source!==observer) return;
+      if (source!==observer || onField()) return;
       for (const entry of entries) {
         const card=entry.target.card;
         if (!card || cards[card.depth-1]!==card) continue;
@@ -647,6 +765,7 @@
         total.append(count);
         button.append(el('span',{className:'parity-name',textContent:name+' · '}),total);
         button.dataset.label='Только '+name.toLowerCase()+' · разряд '+depth;
+        button.title=button.dataset.label;
         button.onclick=()=>choose({depth,side});
         box.append(button);
         return {box,button,count,canvases:[]};
@@ -662,10 +781,10 @@
     function draw({depth,sides}){
       // One pass per visible pair. The full-resolution mask on the field never
       // uses preview pixels. Large previews combine cells only for display.
-      const colours=new Map();
+      const inline=onField(), colours=new Map();
       snapshot.sources.forEach(({W,val,ink},block)=>{
         const {left,top,width,height}=bounds[block];
-        const scale=Math.max(1,Math.ceil(Math.max(width,height)/2048));
+        const scale=Math.max(1,Math.ceil(Math.max(width,height)/(inline ? previewLimit : 2048)));
         const w=Math.ceil(width/scale), h=Math.ceil(height/scale);
         const images=sides.map(({canvases})=>{
           const canvas=canvases[block];
@@ -690,13 +809,16 @@
             const bit=val[k];
             if (bit<0) continue;
             const n=ink[k], key=n*2+bit;
-            let word=colours.get(key);
+            let word=inline ? originalInk(snapshot.sources[block],k) : colours.get(key);
             if (word===undefined) {word=colour(n,bit);colours.set(key,word);}
             const side=bitAt(n,depth);
             totals[side]++;
             const pixel=row+Math.floor(x/scale);
-            images[side].words[pixel]=word;
-            if (centre) centre.words[pixel]=originalInk(snapshot.sources[block],k);
+            if (word) images[side].words[pixel]=word;
+            if (centre) {
+              const sourceWord=inline ? word : originalInk(snapshot.sources[block],k);
+              if (sourceWord) centre.words[pixel]=sourceWord;
+            }
           }
         }
         if (centre) centre.ctx.putImageData(centre.image,0,0);
@@ -781,10 +903,11 @@
           });
         });
       }
-      if (layoutChanged || only || focusBox) arrange();
+      if (layoutChanged || only || focusBox || onField()) arrange();
       schedule();
     }
     return {sync,clear,open,close,isOpen,setScale,showControls,
+      viewport:()=>onField() && rows.clientWidth ? fieldArea : null,
       reposition(){if (controlsOnly) placePanel();}
     };
   }

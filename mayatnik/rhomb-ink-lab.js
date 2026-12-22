@@ -618,7 +618,8 @@
       };
     }
 
-    function mount(anchor,change,levels,replayLevels,tableButton,bindWindowTab,dockTabPanel) {
+    function mount(anchor,change,levels,replayLevels,tableButton,bindWindowTab,dockTabPanel,grid=null,redraw) {
+      const gridItems=[];
       const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
       const box=el('div',{id:'romb-ink-lab',className:'romb-control-group'});
       box.dataset.rombGroup='pigment';
@@ -727,8 +728,10 @@
           stripButton.hidden=!enabled;
           const justEnabled=enabled && levelGroups.hidden;
           levelGroups.hidden=!enabled;
+          for (const group of gridItems) group.hidden=!enabled;
           if (enabled) {
             if (justEnabled) strip.showControls();
+            stripButton.setAttribute('aria-pressed',String(strip.isOpen()));
             syncPalettes();
             positionGroups();
           }
@@ -1686,7 +1689,14 @@
         colors.append(paletteList);
         levelsPanel.append(bounds,gradientColors);
         for (const button of [all,show,listButton]) button.classList.add('gz-hx');
-        window.MayatnikRhombGroups.mount([colors,levelsPanel],'romb-level-summary');
+        if (grid) {
+          bar.hidden=true;
+          for (const group of [colors,levelsPanel]) {
+            group.classList.add('level-grid-item','level-grid-palette');
+            gridItems.push(group);
+            grid.append(group);
+          }
+        } else window.MayatnikRhombGroups.mount([colors,levelsPanel],'romb-level-summary');
         levelGroups.append(editor);
         editor.innerHTML=`
           <form>
@@ -1786,7 +1796,11 @@
           editor.style.left=Math.max(0,Math.min(x,room))+'px';
           editor.style.top=Math.max(0,Math.min(y,innerHeight-h))+'px';
         };
-        repositionPalettes=window.RhombParityStrip.bindPair({
+        if (grid) {
+          repositionPalettes=placeLevelList;
+          grid.addEventListener('romb-tab-layout',placeLevelList);
+          grid.addEventListener('scroll',placeLevelList);
+        } else repositionPalettes=window.RhombParityStrip.bindPair({
           panel:bar,columns:[colors,levelsPanel],handle:'.zgh-head',
           key:()=> 'romb-level-panel-position',
           frame(){
@@ -1814,6 +1828,7 @@
           previous=ranges;
           const full=ranges.length===1 && ranges[0][0]===0 && ranges[0][1]===lastLevel;
           bar.dataset.mask=full?'all':ranges.length?'some':'none';
+          if (grid) colors.dataset.mask=levelsPanel.dataset.mask=bar.dataset.mask;
           const list=ranges.map(([a,b])=>a===b ? String(a) : a+'–'+(b===lastLevel?'∞':b)).join(', ');
           const short=(ranges.length===1 && ranges[0][0]===ranges[0][1] ? 'Скрыт ' : 'Скрыты ')+list;
           status.textContent=full ? 'Скрыты все' : !ranges.length ? 'Нет скрытых' :
@@ -1895,11 +1910,11 @@
         zeroTools.append(pickerLabel,solid,linked,brightness);
         settings.append(zeroTools);
         strip=window.RhombParityStrip.mount({
-          board,settings,levelGroups,afterReturn,paletteBounds,options:()=>o,bitAt,originalInk,
+          board,settings,levelGroups,afterReturn,paletteBounds,grid,gridItems,redraw,options:()=>o,bitAt,originalInk,
           onOpenChange(open) {
             stripButton.setAttribute('aria-pressed',String(open));
             syncDepths();
-            if (open && !current?.sources.length) change(true);
+            if (grid || (open && !current?.sources.length)) change(true);
           },
           select(part) {
             o.parityOnly=part && {...part,fixed:true};
@@ -1971,7 +1986,7 @@
         syncLevelSummary?.();
         syncLevelList?.();
         for (const sync of bitVisibility) sync();
-        for (const b of (levelGroups || presets).querySelectorAll('[data-palette]'))
+        for (const b of (gridItems[0] || levelGroups || presets).querySelectorAll('[data-palette]'))
           b.setAttribute('aria-pressed',String(!hidesBit(1) && b.dataset.palette===o.levelPalette));
         for (const b of zeroButtons)
           b.setAttribute('aria-pressed',String(!hidesBit(0) && b.dataset.zeroPalette===o.zeroPalette));
@@ -2195,7 +2210,7 @@
       }
       table.querySelector('.level-close').onclick=closeTable;
       document.addEventListener('click',e=>{
-        if (table.open && !table.contains(e.target) && !levelGroups?.contains(e.target) && !stripButton?.contains(e.target) &&
+        if (table.open && !table.contains(e.target) && !levelGroups?.contains(e.target) && !gridItems.some(group=>group.contains(e.target)) && !stripButton?.contains(e.target) &&
             !tableButton?.contains(e.target) && !levels.contains(e.target)) table.close();
       },true);
       window.addEventListener('pagehide',closeTable);
@@ -2213,6 +2228,7 @@
           const tip=dockTabPanel(levels,stripButton.offsetWidth,stripButton.offsetHeight);
           stripButton.style.left=tip.x+'px';
           stripButton.style.top=tip.y+'px';
+          if (grid) { placeLevelList(); return; }
           const free=edge==='bottom' ? tip.y-2 : edge==='top' ? innerHeight-tip.y-stripButton.offsetHeight-2 : innerHeight;
           levelGroups.style.setProperty('--level-space',Math.max(0,free)+'px');
           const pos=dockTabPanel(stripButton,levelGroups.offsetWidth,levelGroups.offsetHeight);
@@ -2226,7 +2242,7 @@
         groupSize.observe(levelGroups);
         groupSize.observe(stripButton);
         document.getElementById('romb-controls').addEventListener('romb-top-tabs-moved',positionGroups);
-        levelGroups.addEventListener('keydown',e=>{
+        for (const group of [levelGroups,...gridItems]) group.addEventListener('keydown',e=>{
           if (e.target.matches('input,select')) e.stopPropagation();
           if (e.key==='Escape' && listOpen && !e.target.matches('select')) {
             e.stopPropagation();
@@ -2292,6 +2308,7 @@
       rememberLevel:(...args)=>rememberLevel?.(...args),
       updateTable,
       setStripScale:(scale,fit)=>strip?.setScale(scale,fit),
+      stripViewport:()=>strip?.viewport(),
       capture:()=>({...o}),load:(value,{persist=true}={})=>{
         o=settings(value);
         clearHistory();

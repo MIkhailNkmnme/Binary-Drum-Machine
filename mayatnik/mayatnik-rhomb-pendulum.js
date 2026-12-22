@@ -84,7 +84,7 @@
   const fieldHeightRuler = fieldActions?.querySelector("#romb-field-height");
   const fitMeasures = fieldActions?.querySelector("#romb-fit-measures");
   const motionFrame = fieldActions?.querySelector("#romb-motion-frame");
-  let motionContourCache;
+  let motionContourCache, motionHitBox;
   const dimensionLines = new Map();
   let fieldDimensions, measurePointer, highlightedMeasure;
   let draftZoomBounds, playSteps;
@@ -13196,6 +13196,19 @@
       renderRhombs = four ? [] : sourceRhombs();
       const viewWidth = bounds.right - bounds.left;
       const viewHeight = bounds.bottom - bounds.top;
+      // In the docked strip the primary picture stays on the real canvas.
+      // Reserve only the middle of the viewport, without changing the model.
+      const stripBox = inkLab?.levels && hasMainField && !view.gifCrop.enabled && !builder?.active &&
+        !manualFilm?.active && !fixedVideoFormat() && inkLab.stripViewport?.();
+      const middle = stripBox && (fieldTurn?.active ? fieldTurn.logicalBox(stripBox) : stripBox);
+      if (middle && view.scale===null && zoomMode!=="locked") {
+        const fit=Math.min((middle.right-middle.left)*ratio/viewWidth,(middle.bottom-middle.top)*ratio/viewHeight);
+        if (fit>0) selectedScale=Math.min(selectedScale,fit>=1 ? Math.floor(fit) : 1/Math.ceil(1/fit));
+      }
+      if (middle) {
+        const clip=`inset(${Math.max(0,middle.top-rect.top)}px ${Math.max(0,rect.right-middle.right)}px ${Math.max(0,rect.bottom-middle.bottom)}px ${Math.max(0,middle.left-rect.left)}px)`;
+        canvas.style.setProperty("--strip-viewport",clip);
+      } else canvas.style.removeProperty("--strip-viewport");
       const plainFactor = plainPhaseFactor(selectedScale);
       const averageField = !!plainFactor && !manualFilm?.active && !stackPane && !fieldStack?.active &&
         (!!wave || (!isolated && !four && !wholeStudy && !rhombLayout &&
@@ -13355,6 +13368,12 @@
         const p=fieldTurn?.logicalPoint(physical) ?? physical;
         x=Math.floor((p.x-rect.left)*ratio)-(field.W-1)/2*scale;
         y=Math.floor((p.y-rect.top)*ratio)-(field.H-1)/2*scale;
+      }
+      if (middle) {
+        const cx=(middle.left+middle.right-2*rect.left)*w/(2*rect.width);
+        const cy=(middle.top+middle.bottom-2*rect.top)*h/(2*rect.height);
+        x=Math.round(cx-(view.scale===null ? (bounds.left+bounds.right)/2 : view.x)*scale);
+        y=Math.round(cy-(view.scale===null ? (bounds.top+bounds.bottom)/2 : view.y)*scale);
       }
       const phaseGrid = hubTreeActive() && !compare && !wave && !assembly && !cycling
         ? hubPhaseScreen(w,h,ratio,scale) : null;
@@ -22643,6 +22662,7 @@
       !frameSequenceActive() && !rhombCopiesActive() && !paintScene.packed && !manualFilm?.active;
     const contour = enabled && motionContour(bounds,projection);
     motionFrame.toggleAttribute("hidden", !contour);
+    motionHitBox=contour ? box : null;
     if (!enabled) return;
     if (!contour) return null;
     const {cols,rows,x0,y0,x1,y1,d,leftY,rightY,rightEnd,topX,bottomX}=contour;
@@ -22843,6 +22863,18 @@
       !outsideDraftZoomHeight(point.y);
   }
 
+  // Cursor feedback follows the visible contour. Wheel routing continues
+  // to use the complete rectangular viewport, including its empty corners.
+  function outsideDrawing(point) {
+    if (!draftZoomBounds) return false;
+    if (!overDraftDrawing(point)) return true;
+    const box=motionHitBox, contour=motionContourCache?.result;
+    if (!box || !contour || box.right<=box.left || box.bottom<=box.top) return false;
+    const cell=new DOMPoint((point.x-box.left)*contour.cols/(box.right-box.left),
+      (point.y-box.top)*contour.rows/(box.bottom-box.top));
+    return !motionFrame.firstElementChild.isPointInFill(cell);
+  }
+
   function zoomAroundDraftField() {
     return draftTwo && mainTab && !scenePlayer && !hubScene && !!draftZoomBounds &&
       !sideScrollWithoutZoom() && !liveFixedStudy();
@@ -22853,6 +22885,7 @@
     const around = !mobileDraft?.matches && zoomAroundDraftField();
     let side = event.pointerType === "touch" || around ? "" : scrollSideAt(point.x, point.y);
     if (draftTwo) {
+      canvas.toggleAttribute("data-outside-drawing", event.pointerType!=="touch" && outsideDrawing(point));
       canvas.toggleAttribute("data-wheel-zoom", event.pointerType !== "touch" && !side &&
         (around || (!outsideDraftZoomHeight(point.y) && !mobileDraft?.matches && !sideScrollWithoutZoom() && !liveFixedStudy())));
     }
@@ -23807,13 +23840,6 @@
   }
   canvas.addEventListener("pointerenter", paintScrollSide);
   canvas.addEventListener("pointermove", paintScrollSide);
-  for (const button of fieldActionButtons) {
-    button.addEventListener("pointermove", event => {
-      const point = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
-      button.toggleAttribute("data-wheel-zoom", event.pointerType !== "touch" && !mobileDraft?.matches &&
-        (zoomAroundDraftField() || (overDraftDrawing(point) && !sideScrollWithoutZoom() && !liveFixedStudy())));
-    });
-  }
   if (vertexMeasures) {
     // Track the lines without taking canvas and playback clicks away from the field.
     fieldStage.addEventListener("pointermove", event => {
@@ -23834,6 +23860,7 @@
     canvas.addEventListener(type, () => {
       delete fieldStage.dataset.scrollSide;
       canvas.removeAttribute("data-wheel-zoom");
+      canvas.removeAttribute("data-outside-drawing");
     });
   }
   window.addEventListener("scroll", () => {
@@ -27923,7 +27950,9 @@
         finishStepBeforePainting=pending!==0;
       }
       applyPatternSettings();
-    }, byId("romb-one-levels"), replayLevels, null, bindWindowTab, dockTabPanel);
+    }, byId("romb-one-levels"), replayLevels, null, bindWindowTab, dockTabPanel,
+      draftTwo && mainTab && !hubScene && !hubFour && !scenePlayer && !inline && !variantPane && !ringComparisonPane
+        ? byId("romb-controls") : null, redraw);
     if (draftTwo && mainTab && !hubScene && !hubFour && !scenePlayer) mountInkPickers();
     mountZeroTrail(byId("romb-simple-ink"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");

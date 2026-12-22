@@ -6,6 +6,8 @@
   // Черновик 2. Столбец, строка заголовка, раскрытие. Отрицательные
   // координаты отсчитываются от правого и нижнего краёв окна.
   const draftHome = new Map([
+    ["colors", [0, 2, true]], ["levels", [1, 2, true]],
+    ["bit-1", [0, 15, true]], ["bit-0", [1, 15, true]],
     ["paint", [0, 1, true]], ["edge", [1, 1, true]], ["manual", [2, 1, false]],
     ["thinning", [-6, 0, false]], ["horizontal", [-5, 0, true]],
     ["vertical", [-4, 0, true]], ["pendulum-route", [-3, 0, true]],
