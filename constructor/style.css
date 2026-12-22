@@ -527,3 +527,8 @@ nav .gz-hx{font-size:12px;padding:0 5px}
 #spiralRows code{text-align:left;white-space:nowrap}
 #spiralRows i{width:var(--prefix);display:inline-block;text-align:right;color:var(--muted);font-style:normal}
 #spiralRows span{margin-left:auto;font-size:12px;color:var(--ink)}
+
+header,.actions{flex-wrap:wrap}
+#projectLink{width:min(540px,94vw);background:var(--bg);border:1px solid var(--line);color:var(--ink)}
+#projectLink::backdrop{background:#0009}
+#projectURL{display:block;width:100%;margin-top:10px;resize:vertical;color:var(--mint);background:#08141b;user-select:text}

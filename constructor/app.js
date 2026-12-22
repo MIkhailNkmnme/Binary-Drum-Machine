@@ -1,8 +1,11 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const params=new URLSearchParams(location.search);
-const salutDemo = params.get('salut')==='1';
-const axisDemo = !salutDemo && /^[01.]{1,256}$/.test(params.get('axis')||'');
+const projectHash=location.hash.startsWith('#project=') ? location.hash.slice(9) : '';
+const passExample=!projectHash && params.has('pass') && params.has('n');
+const sharedProject=!!projectHash || passExample;
+const salutDemo = !sharedProject && params.get('salut')==='1';
+const axisDemo = !sharedProject && !salutDemo && /^[01.]{1,256}$/.test(params.get('axis')||'');
 const key = 'zerkalius.bitfield.v1'+(salutDemo?'.salut':'');
 const palettes = [
   ['#080f16','#1a3542','#8fffea','#38a6ec'],
@@ -242,7 +245,27 @@ function message(text, transient = true) {
   $('message').textContent = text;
   if (transient) notice = setTimeout(() => $('message').textContent = '', 3500);
 }
-try {
+let linkedCamera;
+if (sharedProject) {
+  try {
+    if (passExample) {
+      const n=Number(params.get('n')),pass=Number(params.get('pass'));
+      if (!options.n.includes(n) || !Number.isSafeInteger(pass) || pass<1 || pass>128) throw Error();
+      Object.assign(project,{n,t:pass*(2*n-1),cycles:128,finals:true});
+    } else {
+      const raw=atob(projectHash.replace(/-/g,'+').replace(/_/g,'/'));
+      const payload=JSON.parse(new TextDecoder().decode(Uint8Array.from(raw,c=>c.charCodeAt(0))));
+      project=readProject(JSON.stringify(payload.project));
+      const camera=payload.camera;
+      if (camera && [camera.zoom,camera.x,camera.y].every(Number.isFinite) &&
+          camera.zoom>=1 && camera.zoom<=128) linkedCamera=camera;
+    }
+    $('axisDemoNote').hidden=false;
+    message('Проект по ссылке · автосохранение отключено');
+  } catch {
+    message('Не удалось открыть ссылку. Проверьте, скопирована ли она целиком.',false);
+  }
+} else try {
   const saved = axisDemo ? null : localStorage.getItem(key);
   if (saved) project = readProject(saved);
   else if (salutDemo) {project.layers[0].salut=true;project.t=0;project.digits=true;}
@@ -258,7 +281,7 @@ if (axisDemo) {
   $('axisDemoNote').hidden=false;
 }
 function save() {
-  if (axisDemo) return;
+  if (axisDemo || sharedProject) return;
   const value = JSON.stringify(project);
   if (value === lastSave) return;
   try { localStorage.setItem(key,value); lastSave = value; }
@@ -961,6 +984,27 @@ function download(blob,ext,t) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href),30000);
 }
+$('shareProject').onclick=async()=>{
+  const rect=$('viewport').getBoundingClientRect();
+  const camera={zoom,x:panX/(rect.width||1),y:panY/(rect.height||1)};
+  const payload=new TextEncoder().encode(JSON.stringify({project,camera}));
+  if (payload.length>1400000) return message('Для столь большого проекта используйте ↓ JSON.');
+  let binary='';
+  for(let i=0;i<payload.length;i+=8192) binary+=String.fromCharCode(...payload.subarray(i,i+8192));
+  const url=new URL(location.pathname,location.origin);
+  url.hash='project='+btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  try {
+    await navigator.clipboard.writeText(url.href);
+    message('Ссылка на проект скопирована');
+  } catch {
+    $('projectURL').value=url.href;
+    $('projectLink').showModal();
+    $('projectURL').select();
+  }
+};
+window.addEventListener('hashchange',e=>{
+  if (projectHash || new URL(e.newURL).hash.startsWith('#project=')) location.reload();
+});
 $('save').onclick = () => download(new Blob([JSON.stringify(project,null,2)],{type:'application/json'}),'json',project.t);
 $('png').onclick = () => {
   const t = project.t, out = document.createElement('canvas');
@@ -1231,6 +1275,13 @@ function layoutBoard() {
   const {w,h,bits} = display;
   const W = area.clientWidth, H = area.clientHeight;
   if (!W || !H) return;
+  if (linkedCamera) {
+    zoom=linkedCamera.zoom;
+    panX=linkedCamera.x*W;
+    panY=linkedCamera.y*H;
+    linkedCamera=null;
+    digitFitPending=false;
+  }
   // Один бит занимает одинаковое целое число физических пикселей по обеим осям.
   const dpr = window.devicePixelRatio || 1;
   const fit=Math.min(W/w,H/h)*.94;

@@ -88,7 +88,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=916">
   <script defer src="mayatnik-rhomb-builder.js?v=917"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="rhomb-transport.js?v=918"></script>
+  <script defer src="rhomb-transport.js?v=921"></script>
   <script defer src="rhomb-parity-strip.js?v=916"></script>
   <script defer src="rhomb-ink-lab.js?v=916"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
@@ -113,7 +113,8 @@
   <script defer src="rhomb-four-triangles.js?v=916"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=920"></script>
+  <script defer src="rhomb-pass-strip.js?v=921"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=921"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -453,6 +454,24 @@
     #rhomb-pendulum #romb-hub-brand-anchor #romb-play[data-manual-locked] {
       pointer-events:auto;cursor:grab;opacity:.42;
     }
+    #romb-pass-strip:not([hidden]) {
+      position:fixed;z-index:32;left:50%;transform:translateX(-50%);
+      bottom:calc(45px + env(safe-area-inset-bottom));width:min(1110px,98vw);
+      display:flex;gap:4px;align-items:center;color:#c6e7ef;background:#0b1620;
+      padding:3px 5px;font:12px/1.3 "Zerk Teletype",monospace;user-select:none;
+    }
+    #romb-pass-strip output {white-space:pre;text-align:center;min-width:78px}
+    #romb-pass-strip > .gz-hx {width:32px;min-width:32px;color:#a1dfe6}
+    #romb-pass-strip > div {display:flex;gap:2px;flex:1;min-width:0}
+    #romb-pass-strip > div button {
+      flex:1;min-width:0;padding:0;display:grid;grid-template-rows:clamp(28px,6vh,54px) 18px;
+      align-items:center;justify-items:center;border:0;background:#122533;color:#91afbe;
+      font:inherit;cursor:pointer;
+    }
+    #romb-pass-strip canvas {height:100%;width:100%;object-fit:contain;min-width:0}
+    #romb-pass-strip span.gz-hx {height:18px;width:100%;justify-content:center}
+    #romb-pass-strip button[aria-pressed=true] {outline:1px solid #ffc269;color:#ffc269}
+    #romb-pass-strip button:is(:hover,:focus-visible) {color:#79e4ff;outline:1px solid currentColor}
     #romb-handset {display:grid; width:120px; gap:2px; user-select:none}
     #romb-manual-pad button[data-key-down] {background:#87edff!important}
     #romb-manual-pad button[data-key-down]::before {inset:2px!important;background:#165f83!important}
@@ -3921,7 +3940,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=920">Инструкция</a>
+      <a href="romb-instruction.html?v=921">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

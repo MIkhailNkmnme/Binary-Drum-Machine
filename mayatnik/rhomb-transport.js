@@ -486,7 +486,7 @@ window.RhombTransport = (() => {
     }
     brandRight.append(brandDomain, stepCounter, footerSpeed);
     const handset = byId("romb-handset");
-    // The Hub keeps the compact frame guide in both layouts. Only the
+    // The Hub keeps the compact frame guide and the left reset button. Only the
     // touch sizing changes when the screen becomes narrow.
     const hubMobile = host.classList.contains("romb-hub-player") &&
       matchMedia("(max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse)");
@@ -513,8 +513,8 @@ window.RhombTransport = (() => {
         button.replaceChildren(label);
       }
       handset.append(loopMenu);
-    } else brandRight.append(loopMenu);
-    (handset ? brandLeft : brandRight).append(byId("romb-reset"));
+    } else if (!host.classList.contains("romb-hub-player")) brandRight.append(loopMenu);
+    (handset || host.classList.contains("romb-hub-player") ? brandLeft : brandRight).append(byId("romb-reset"));
     brandRight.append(frameLabel);
     if (branded) {
       const shortcuts = mountStrobeShortcuts();

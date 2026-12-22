@@ -1907,6 +1907,44 @@
   let zen = false, leaveZen, placeDraftControls;
   let delay = 115;
 
+  let byPass=false;
+  const passStrip = draftTwo && mainTab && !scenePlayer ? window.RhombPassStrip?.({
+    group:byId("romb-field-view-group"),canvas,
+    toggle() {
+      if (libraryRestoring || fieldResize || !field) return;
+      const from=stepPosition()+(cycle?.period ? cycle.lap*cycle.period : 0);
+      stop();
+      byPass=!byPass;
+      passStrip.clear();
+      configureCycle();
+      const unit=passWidth();
+      if (unit) goToPass(Math.max(unit,Math.ceil(from/unit)*unit));
+      else { syncTransport(); syncFrameSlider(); redraw(); }
+      save();
+    },
+    go:goToPass
+  }) : null;
+  function passWidth() {
+    return byPass && field && !fieldWave?.values && !constructionFrames && !handLoop &&
+      !steering && !frameSequenceActive() && !manualFilm?.active && field.W<=maxFrame ? field.W : 0;
+  }
+  function goToPass(target,playOn=false) {
+    const unit=passWidth();
+    if (!unit) return;
+    const last=Math.floor(maxFrame/unit)*unit;
+    const at=clamp(Math.round(target/unit)*unit,unit,last);
+    if (playOn && (target>last || target<unit)) { stop(); redraw(); return; }
+    if (!playOn && !pendingSharedView && !libraryRestoring) editHistory?.move(at,0);
+    seek(at,0,playOn);
+    finishStepBeforePainting=pending!==0;
+    syncFrameSlider();
+  }
+  function nextPass(at,direction,playOn=false) {
+    const unit=passWidth();
+    const index=direction>0 ? Math.floor(at/unit)+1 : Math.ceil(at/unit)-1;
+    goToPass(index*unit,playOn);
+  }
+
   function stepCount() {
     return clamp(Math.round(Number(stepSize.value)) || 1, 1, maxStep);
   }
@@ -2047,6 +2085,7 @@
         rememberedModes[key] = mode;
       }
     }
+    byPass=!!passStrip && saved.byPass===true;
     if (Number.isSafeInteger(saved.step)) stepSize.value = clamp(saved.step, 1, maxStep);
     if (Number.isSafeInteger(saved.speed)) speed.value = clamp(saved.speed, 0, Number(speed.max));
     if (["off", "overlay", "xor", "and"].includes(saved.combination)) combineMode.value = saved.combination;
@@ -2445,7 +2484,7 @@
     return {
       ...(builder?.active ? {rhombBuilder:builder.capture()} : {}),
       rows: Number(size.value), factor: ["unlimited", "fraction"].includes(width.value) ? width.value : Number(width.value),
-      step: stepCount(), speed: Number(speed.value),
+      step: stepCount(), speed: Number(speed.value), ...(byPass ? {byPass:true} : {}),
       verticalMotion: verticalMotion.value, halves: {x: halves.x?.value, y: halves.y?.value},
       ...(verticalCut ? {verticalCut, verticalPace} : {}),
       horizontalMotion: horizontalMode(),
@@ -3314,6 +3353,7 @@
     if (!wallpaper) stop();
     fieldError = "";
     patternMarks = null;
+    passStrip?.clear();
     const {rows, columns, height, openWidth, openHeight, error} = fieldSize();
     fieldError = error;
     appliedSizes.x = width.value;
@@ -3370,10 +3410,12 @@
       return;
     }
     if (shared) {
+      if (passWidth() && !shared.animatrix) { goToPass(Math.ceil(shared.frame/passWidth())*passWidth()); return; }
       seek(shared.frame, shared.lap);
       pendingAnimatrix = fieldWave ? shared.animatrix ?? null : null;
       return;
     }
+    if (passWidth()) { goToPass(passWidth()); return; }
     if (!options.salutSeed && !hasSeedRow()) advanceFrame();
     syncTransport();
     syncEdgeButtons();
@@ -3718,6 +3760,7 @@
   function configureCycle() {
     gifControlsDirty = true;
     reportedCycle = null;
+    if (byPass) { cycle=null; return; }
     // The first, centered pass is identical in both edge modes.
     const wrap = routeChanges.get(1) ?? routeChanges.get(0);
     const reverse = reversalChanges.get(1) ?? reversalChanges.get(0);
@@ -6181,6 +6224,7 @@
   }
 
   function stepBy(direction) {
+    if (passWidth()) return nextPass(stepPosition(),direction);
     if (!pending && !playing && frame>0) rememberAdjacentFrame();
     const period=cycle?.period || 0;
     const position=stepPosition()+(period ? cycle.lap*period : 0);
@@ -10416,6 +10460,11 @@
       fieldTurn?.begin();
       paintScene();
       fieldTurn?.finish();
+      if (passStrip && !privateRunDepth && !libraryRestoring) {
+        const unit=passWidth();
+        passStrip.sync(byPass,unit);
+        if (unit && !pending && !fieldResize) passStrip.show(frame,maxFrame);
+      }
       if (separateHalfPhases) syncHalfPhaseRulerSpace();
     } finally {
       strobeRendering = false;
@@ -16019,7 +16068,12 @@
     if (!wave && gifControlsDirty) syncGifControls();
     const expectedEnd = reportedCycle?.returned ?? 0;
     const savedEnd = libraryMarkers.reduce((end, item) => Math.max(end, item.frame), 0);
-    const end = constructionFrames ? constructionFrames.last : wave ? Math.min(maxFrame, Math.max(savedEnd, wave.sourceControl === null ? 128 : normalSliderMax, Math.ceil((Math.max(actualFrame, targetFrame ?? 0) + 1) / 128) * 128))
+    const unit=passWidth();
+    const stride=String(unit || 1);
+    if (frameSlider.step!==stride) frameSlider.step=stride;
+    const end = unit ? unit*Math.min(Math.floor(maxFrame/unit),
+      Math.max(128,Math.ceil((Math.max(actualFrame,targetFrame??0)+unit)/unit/128)*128)) :
+      constructionFrames ? constructionFrames.last : wave ? Math.min(maxFrame, Math.max(savedEnd, wave.sourceControl === null ? 128 : normalSliderMax, Math.ceil((Math.max(actualFrame, targetFrame ?? 0) + 1) / 128) * 128))
       : Math.max(savedEnd, cycle?.period ? cycle.start + cycle.period - 1
         : Math.max(normalSliderMax, expectedEnd <= maxFrame ? expectedEnd : 0));
     const limit = String(end);
@@ -21273,8 +21327,11 @@
     const manualButton = byId("romb-adjacent-manual");
     if (manualButton) manualButton.disabled = wave ? wave.busy : resizing || noMotion;
     const cycling = frameSequenceActive();
-    const lastStep = (hubFour || (draftTwo && mainTab) ? seekTarget ?? frame : frame) === maxFrame && !(cycling && (subframe < lastSubframe() || noMotion));
-    const firstStep = (seekTarget ?? frame) === 0 && !(cycling && (subframe > 0 || noMotion || cycle?.lap > 0));
+    const unit=passWidth();
+    passStrip?.sync(byPass,unit);
+    const lastStep = unit ? (seekTarget??frame)>=Math.floor(maxFrame/unit)*unit :
+      (hubFour || (draftTwo && mainTab) ? seekTarget ?? frame : frame) === maxFrame && !(cycling && (subframe < lastSubframe() || noMotion));
+    const firstStep = unit ? (seekTarget??frame)<=unit : (seekTarget ?? frame) === 0 && !(cycling && (subframe > 0 || noMotion || cycle?.lap > 0));
     stepButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) >= maxFrame : resizing || (noMotion && !cycling) || lastStep;
     backButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) === 0 : resizing || firstStep;
     if(constructionFrames){
@@ -21531,6 +21588,8 @@
         const lap = period ? Math.max(0, Math.floor((target - cycle.start) / period)) : 0;
         seek(target - period * lap, lap, true);
         nextBatchAt = now + delay;
+      } else if (passWidth()) {
+        nextPass(frame,playDirection,true);
       } else if (bookEnabled && frameSequenceActive()) pending = 1;
       else pending = playDirection < 0 ? -Math.min(frame, stepCount()) : stepCount();
     }
@@ -25626,6 +25685,7 @@
   frameSlider.addEventListener("change", schedule);
   frameSlider.addEventListener("input", () => {
     const target = frameSlider.valueAsNumber;
+    if (passWidth()) return goToPass(target);
     if(constructionFrames)return moveConstruction(target);
     if (hubPlayer) resumeHubScene = false;
     if (modernTransport) showSeekProgress(fieldWave?.values ? fieldWave.transportFrame : frame, target);
