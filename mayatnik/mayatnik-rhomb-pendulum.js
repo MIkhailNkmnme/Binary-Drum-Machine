@@ -26377,7 +26377,7 @@
   }
 
   // This is the name of a collapsed control, independent of detailed hints.
-  const triangleSelector = ".romb-top-tab,#romb-parity-launcher,.zgh-head[data-grid-edge]:not([data-romb-hit])";
+  const triangleSelector = ".romb-top-tab,#romb-parity-launcher";
   function mountTriangleTitles() {
     const names = {manual:"Ручной", wave:"Аниматрица", phase:"Фазы", builder:"Конструктор",
       levels:"Палитра", share:"Ссылка", stack:"Сравнение", search:"Поиск",
@@ -26396,16 +26396,12 @@
       const button = event.target.closest?.(triangleSelector);
       if (!button || button === current || event.pointerType === "touch" || event.buttons ||
           loupe?.matches('[aria-pressed="true"]') || button.closest(".romb-size-tab")) return;
-      const group = button.dataset.gridEdge;
-      // In comparison and film views the panel itself appears on hover.
-      if (group && button.closest("#romb-board[data-romb-stack] .romb-draft-controls:not([data-romb-draft-flow])," +
-          "#romb-board[data-manual-film] .romb-draft-controls") && button.getAttribute("aria-expanded") === "true") return;
       const label = names[button.dataset.rombTab] || button.dataset.rombHoverTitle ||
         button.getAttribute("aria-label")?.trim().split(/\s+/u)[0];
       if (!label) return;
       current = button;
       const style = getComputedStyle(button);
-      title.style.color = style.getPropertyValue(group ? "--c" : "--tab-edge").trim() || "#e1f2ec";
+      title.style.color = style.getPropertyValue("--tab-edge").trim() || "#e1f2ec";
       title.textContent = label.toUpperCase();
       (document.fullscreenElement || root).append(title);
       title.showPopover?.();

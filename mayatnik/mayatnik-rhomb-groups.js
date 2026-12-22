@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  /* Group layout v0.890. */
+  /* Group layout v0.894. */
 
   const layoutVersion = 3;
   // Черновик 2. Столбец, строка заголовка, раскрытие. Отрицательные
@@ -191,30 +191,6 @@
       body.append(content);
       group.append(view.head, body);
       group.classList.add("romb-foldable");
-      if (key === "romb-groups-draft-two") {
-        // Reserve the whole triangular header before the first measurement.
-        // Its footprint stays constant when a group leaves the viewport edge.
-        view.head.dataset.gridEdge = "top";
-        view.head.setAttribute("data-edge-tall", "");
-        const action = content.querySelector(":scope > [data-romb-header-action]");
-        if (action) {
-          // A sibling has its own keyboard focus and never initiates a header drag.
-          action.classList.remove("gz-hx");
-          action.setAttribute("aria-controls", body.id);
-          view.head.after(action);
-          action.addEventListener("click", () => {
-            if (action.getAttribute("aria-pressed") !== "true") return;
-            if (shut.delete(id)) update();
-          });
-        }
-        // Keep the original heading before the compact font shortens it.
-        const shortNames = {"axis-search":"Оси", "simple-ink":"ЧБ", "frame-library":"Кадры", "pendulum-route":"Ход"};
-        view.head.dataset.rombHoverTitle = shortNames[id] || heading.textContent.trim().split(/\s+/u)[0];
-        // Distinguish the second paint and search groups on a three-letter tab.
-        const name = id === "simple-ink" ? "КЧБ" : id === "axis-search" ? "ОСИ" : heading.textContent;
-        view.head.querySelector(".zgh-title").dataset.edgeLabel =
-          name.toUpperCase().replace(/[^А-ЯЁA-Z0-9]/gu, "").slice(0, 3);
-      }
       view.head.setAttribute("aria-controls", body.id);
       const caption = group.getAttribute("aria-label") || heading.textContent;
       view.head.setAttribute("aria-label", caption);
@@ -292,7 +268,7 @@
     };
   }
 
-  function mountPackedTabs(grid, byGroup, reorderTabs, draft, autoEdges) {
+  function mountPackedTabs(grid, byGroup, reorderTabs, draft, draftTwo) {
     const homes = new Map(draftHome);
     if (grid.querySelector(":scope > .romb-axis-group")) {
       homes.set("horizontal", draftHome.get("vertical"));
@@ -322,7 +298,7 @@
       const title = desktop?.querySelector(":scope > .romb-draft-name");
       if (title) slots[0].push({top:0, end:Math.ceil(title.getBoundingClientRect().height)});
       const sideFocus = desktop?.closest("[data-side-focus]");
-      if (sideFocus || (autoEdges && desktop)) {
+      if (sideFocus || (draftTwo && desktop)) {
         // Only columns beneath the caption or a top tab need extra space.
         const box=grid.getBoundingClientRect();
         const pitch=columns>1 ? (available-trackWidth)/(columns-1) : trackWidth;
@@ -441,11 +417,6 @@
         for (const item of stack) {
           if (item.group !== group) item.group.removeAttribute("data-romb-draft-open-up");
           const h = item.height;
-          if (autoEdges) {
-            const head = byGroup.get(item.group).view.head;
-            const edge = upwards && item.group === group ? "bottom" : "top";
-            if (head.dataset.gridEdge !== edge) head.dataset.gridEdge = edge;
-          }
           item.group.style.gridColumn = String(column + 1);
           // CSS grid lines use integer indices. Keep the fractional part of the
           // anchor separately so even a half-pixel centre survives placement.
@@ -466,7 +437,7 @@
     function queueLayout() {
       if (!layoutFrame) layoutFrame = requestAnimationFrame(compact);
     }
-    if (autoEdges) grid.addEventListener("romb-top-tabs-moved",queueLayout);
+    if (draftTwo) grid.addEventListener("romb-top-tabs-moved",queueLayout);
     // A toggle must reserve the space before the first expanded frame.
     function packBeforePaint() {
       if (layoutFrame) cancelAnimationFrame(layoutFrame);
@@ -479,7 +450,7 @@
     for (const group of byGroup.keys()) sizes.observe(group);
     const changes = new MutationObserver(queueLayout);
     changes.observe(grid, {childList:true});
-    if (autoEdges) {
+    if (draftTwo) {
       // Batch a search, a click or a restored set of panels into one layout.
       const panels = new MutationObserver(packBeforePaint);
       const board = grid.closest("#romb-board");

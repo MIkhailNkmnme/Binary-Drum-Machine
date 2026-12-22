@@ -48,6 +48,7 @@
   const fold = '16px "Zerk Serp Fold"';
   const narrow = '16px "Zerk Serp Narrow"';
   const faces = {normal:main, mini, micro, fold, narrow,
+    classic:'16px "Zerk Serp 807"', "classic-mini":'16px "Zerk Serp Mini 807"',
     "both":'16px "Zerk Serp Both"',
     "mini-fold":'16px "Zerk Serp Mini Fold"',
     "mini-narrow":'16px "Zerk Serp Mini Narrow"',
@@ -58,34 +59,12 @@
   };
   const isNarrow = face => /(?:narrow|both)$/.test(face);
   const faceName = (size, mode) => mode === "full" ? size : size === "normal" ? mode : size + "-" + mode;
-  let groupFace = "fold";
+  let groupFace = "auto";
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx || !document.fonts || !window.ResizeObserver) return;
 
   const checkerTargets = 'button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-head, .romb-size-track output, .romb-checker-pair > .gz-pm';
   const loupe = document.getElementById("romb-loupe");
-  function captionCase(part, text) {
-    if (part.closest("[data-serp-mode]")) return text;
-    return part.matches(".zgh-title, .romb-group-title") ? text.toUpperCase() : text.toLowerCase();
-  }
-
-  // Use the middle gap only when the ink spans an even number of pixels.
-  // Narrow has a single trailing bearing and may have an odd advance.
-  function titleParts(text) {
-    const middle = Math.floor(text.length / 2);
-    return [text.slice(0, middle), text.slice(middle)];
-  }
-  function centerTitle(part, split, face) {
-    let skipGap = false;
-    if (isNarrow(face)) {
-      ctx.font = faces[face];
-      skipGap = ctx.measureText(split.join("")).width % 2 === 0;
-    }
-    part.toggleAttribute("data-serp-no-gap", skipGap);
-    part.dataset.serpFirst = split[0];
-    part.dataset.serpLast = split[1];
-  }
-
   // Attach movement only to the hovered button while playback is stopped.
   // Read pointer coordinates, never layout. The normal hover is the first
   // phase; moving to the opposite parity restores the primary diagonal.
@@ -148,7 +127,7 @@
     document.addEventListener("pointerover", event => {
       if (event.pointerType === "touch" || event.buttons) return;
       const control = event.target.closest(checkerTargets);
-      if (control !== hovered && control?.matches(".romb-control-group :is(button,summary,a.gz-hx,.gz-half,.zgh-head):not(.gz-pair,.romb-top-tab,[data-grid-edge])")) {
+      if (control !== hovered && control?.matches(".romb-control-group :is(button,summary,a.gz-hx,.gz-half,.zgh-head):not(.gz-pair,.romb-top-tab)")) {
         syncChecker(control, event);
       }
     }, true);
@@ -157,13 +136,6 @@
     }, true);
   }
 
-  // Keep full names in the DOM and paint text-only captions in the group.
-  function groupLabel(text) {
-    if (text === "← стык") return "лев.";
-    if (text === "стык →") return "прав.";
-    if (!/[а-яёa-z]/.test(text)) return text; // Keep numeric rules and operators.
-    return text.replace(/[←→↔↕↑↓▶↺↻△▽⌄]+/gu, " ").replace(/\s+/g, " ").trim();
-  }
   function fitLabel(label, space) {
     if (space <= 0 || ctx.measureText(label).width <= space) return "";
     const letters = Array.from(label);
@@ -180,7 +152,6 @@
     bindButtonEffects();
     ctx.font = main;
     const pending = new Set();
-    const panels = new Set();
     let frame = 0;
     function schedule(control) {
       pending.add(control);
@@ -189,12 +160,14 @@
 
     const picker = document.getElementById("romb-serp-font");
     if (picker) {
-      const key = "romb-draft-two-serp-face";
+      // Start with automatic fitting even on devices that stored a compressed face.
+      // Keep the previous preference intact for older releases.
+      const key = "romb-draft-two-serp-face-894";
+      const auto = picker.querySelector("[data-serp-auto]");
       const summary = picker.querySelector("summary");
       const sizes = Array.from(picker.querySelectorAll("[data-serp-choice]"));
       const modes = Array.from(picker.querySelectorAll("[data-serp-mode]"));
-      let size = sizes[0], mode = modes.find(item => item.dataset.serpMode === "fold");
-      // The old single names (normal, mini, micro, fold, narrow) remain valid.
+      let size = null, mode = null;
       let saved;
       try { saved = localStorage.getItem(key); } catch { /* Session only. */ }
       for (const s of sizes) for (const m of [null, ...modes]) {
@@ -204,19 +177,29 @@
         }
       }
       function applyFace() {
-        groupFace = faceName(size.dataset.serpChoice, mode?.dataset.serpMode ?? "full");
-        const height = Number(size.value) / (/(?:fold|both)$/.test(groupFace) ? 2 : 1);
-        document.documentElement.toggleAttribute("data-serp-tall", height === 14);
+        groupFace = size ? faceName(size.dataset.serpChoice, mode?.dataset.serpMode ?? "full") : "auto";
+        auto.setAttribute("aria-pressed", String(!size));
         for (const item of sizes) item.setAttribute("aria-pressed", String(item === size));
         for (const item of modes) item.setAttribute("aria-pressed", String(item === mode));
-        summary.querySelector(".gz-nm").textContent = "шрифт " + height + (isNarrow(groupFace) ? " узкий" : "");
+        const label = summary.querySelector(".gz-nm");
+        if (!size) {
+          label.textContent = "Шрифт авто";
+          summary.setAttribute("aria-label", auto.getAttribute("aria-label"));
+          return;
+        }
+        const height = Number(size.value) / (/(?:fold|both)$/.test(groupFace) ? 2 : 1);
+        label.textContent = "Шрифт " + height + (isNarrow(groupFace) ? " узкий" : "");
         summary.setAttribute("aria-label", "Шрифт кнопок · " + size.getAttribute("aria-label") + " · " + (mode?.getAttribute("aria-label") ?? "Без сжатия"));
       }
       applyFace();
       picker.hidden = false;
-      for (const choice of [...sizes, ...modes]) choice.addEventListener("click", () => {
-        if (choice.dataset.serpChoice) size = choice;
-        else mode = mode === choice ? null : choice;
+      for (const choice of [auto, ...sizes, ...modes]) choice.addEventListener("click", () => {
+        if (choice === auto) size = mode = null;
+        else if (choice.dataset.serpChoice) size = choice;
+        else {
+          size ??= sizes[0];
+          mode = mode === choice ? null : choice;
+        }
         applyFace();
         try { localStorage.setItem(key, groupFace); } catch { /* Session only. */ }
         for (const control of document.querySelectorAll(controls)) schedule(control);
@@ -228,10 +211,8 @@
     function measure(control, changes) {
       if (!control.isConnected || !control.clientWidth) return;
       const readout = control.matches("#romb-level-groups .level-parity output");
-      const inGroup = control.closest(".romb-control-group,#romb-level-groups");
-      const buttonRow = !readout && (control.offsetHeight === 15 ||
-        (inGroup && control.offsetHeight === 31 && document.documentElement.hasAttribute("data-serp-tall")) ||
-        control.matches(".romb-checker-pair > .gz-pm"));
+      const inGroup = !control.closest(".romb-top-tab") && control.closest(
+        ".romb-control-group,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,.romb-links");
       const style = getComputedStyle(control);
       const inner = control.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       const horizontal = style.display.includes("flex") && style.flexDirection.startsWith("row");
@@ -263,92 +244,36 @@
         const type = getComputedStyle(part);
         const heading = part.matches(".zgh-title");
         if (type.fontSize === "0px" && !heading && !part.hasAttribute("data-serp-short")) continue;
-        const label = captionCase(part, text);
-        ctx.font = main;
+        const label = type.textTransform === "uppercase" ? text.toUpperCase() :
+          type.textTransform === "lowercase" ? text.toLowerCase() : text;
+        ctx.font = inGroup ? faces.classic : main;
         // Three or more full-width digits cross the sloping sides at mid-height.
         const sizeTab = control.dataset.rombTab === "size" && /^\d+$/.test(label);
         const diamond = control.matches(".romb-size-diamond[data-small]") ?
           (label.length >= 4 ? "micro-narrow" : "micro") : null;
         const fixed = diamond || control.dataset.serpChoice || (control.dataset.serpMode ? "mini" : null) || (sizeTab && label.length >= 3 ? "narrow" : null) ||
           (control.matches(".romb-size-track output") && label.length >= 5 ? "mini" : null);
-        const face = fixed || (readout ? "micro" : buttonRow ? (inGroup ? groupFace : "fold") :
-          ctx.measureText(label).width <= space && control.clientHeight >= 16 ? "normal" : "mini");
+        // The original two proportional masters share a 16px line box.
+        // Measure the real caption after subtracting icons and side controls.
+        const fits = ctx.measureText(label).width <= space && control.clientHeight >= 16;
+        const face = fixed || (inGroup ?
+          (groupFace === "auto" ? (fits ? "classic" : "classic-mini") : groupFace) :
+          readout ? "micro" : control.offsetHeight === 15 ? "fold" : fits ? "normal" : "mini");
         ctx.font = faces[face];
-        if (heading) space -= isNarrow(face) ? 2 : 1;
-        const canShorten = buttonRow && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&
+        const canShorten = inGroup && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&
           !part.matches("output,[style*='--swatches']");
-        const plain = canShorten && control.closest(".romb-control-group") ? groupLabel(label) : label;
-        const short = canShorten ? fitLabel(plain, space) || (plain !== label ? plain : "") : "";
-        const title = heading ? short || label : "";
-        // Chrome puts the baseline at ascent - 1 on the 15px row (+8
-        // on a 31px row). Centre the actual ink including descenders.
-        // An even ink height leaves the spare pixel below the caption.
-        let shift = "";
-        if (buttonRow && inGroup && part.matches(".gz-nm,.zgh-title") && !part.childElementCount) {
-          const m = ctx.measureText(short || label);
-          const offset = Math.floor((15 + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2)
-            - (m.fontBoundingBoxAscent - 1);
-          if (Number.isInteger(offset) && offset) shift = offset + "px";
+        const short = canShorten ? fitLabel(label, space) : "";
+        if (part.dataset.serpFace !== face || (part.dataset.serpShort || "") !== short) {
+          changes.push([part, face, short]);
         }
-        if (part.dataset.serpFace !== face || (part.dataset.serpShort || "") !== short ||
-            part.style.getPropertyValue("--serp-ink-y") !== shift ||
-            (heading && part.dataset.serpFirst + part.dataset.serpLast !== title)) {
-          changes.push([part, face, short, title, shift]);
-        }
-      }
-    }
-    // Read visible rows in layout order. Hidden options and display:contents
-    // wrappers must not change the side of the next caption.
-    function collectRows(panel, alignments) {
-      if (!panel.clientWidth) return;
-      const rows = new Map();
-      const bounds = panel.matches(".romb-group-content") ? panel.getBoundingClientRect() : null;
-      for (const control of panel.querySelectorAll("button,summary,a.gz-hx,.gz-half")) {
-        if (!control.offsetWidth || control.closest(".romb-group-content,.romb-route-options") !== panel) continue;
-        const box = control.getBoundingClientRect();
-        if (!rows.has(box.top)) rows.set(box.top, []);
-        // Use the existing layout pass, including controls in display:contents.
-        // A popup has its own outline and is not a row of the parent group.
-        let edge = "";
-        if (bounds && control.matches(".gz-hx:not(.gz-pair),.gz-half") &&
-            !control.closest(".romb-top-tab,.romb-parity,.romb-frame-speed")) {
-          const left = box.left === bounds.left, right = box.right === bounds.right;
-          edge = left ? (right ? "both" : "left") : right ? "right" : "";
-        }
-        rows.get(box.top).push({control, edge});
-      }
-      let right = true;
-      for (const y of [...rows.keys()].sort((a,b) => a-b)) {
-        const row = rows.get(y);
-        for (const {control, edge} of row) {
-          const half = control.matches(".gz-half") || (row.length === 2 && row[0].control.offsetWidth === row[1].control.offsetWidth);
-          alignments.push([control, half, right && row.length === 1 && !half, edge]);
-        }
-        right = !right;
       }
     }
     function update() {
       frame = 0;
-      const alignments = [];
-      for (const panel of panels) collectRows(panel, alignments);
-      panels.clear();
-      for (const [control, half, right, edge] of alignments) {
-        control.toggleAttribute("data-serp-half", half);
-        control.toggleAttribute("data-serp-right", right);
-        if ((control.dataset.serpEdge || "") !== edge) {
-          if (edge) control.dataset.serpEdge = edge;
-          else control.removeAttribute("data-serp-edge");
-          pending.add(control);
-        }
-      }
-      // Fit labels after the edge padding is known, before the first paint.
       const changes = [];
       for (const control of pending) measure(control, changes);
       pending.clear();
-      for (const [part, face, short, title, shift] of changes) {
-        if (shift) part.style.setProperty("--serp-ink-y", shift);
-        else part.style.removeProperty("--serp-ink-y");
-        if (title) centerTitle(part, titleParts(title), face);
+      for (const [part, face, short] of changes) {
         if (short) part.dataset.serpShort = short;
         else part.removeAttribute("data-serp-short");
         if (face) part.dataset.serpFace = face;
@@ -357,11 +282,7 @@
     }
 
     const sizes = new ResizeObserver(entries => {
-      for (const {target, contentRect} of entries) {
-        const panel = target.closest(".romb-group-content,.romb-route-options");
-        if (panel) panels.add(panel);
-        if (panel || contentRect.width) schedule(target);
-      }
+      for (const {target, contentRect} of entries) if (contentRect.width) schedule(target);
     });
     function discover(root) {
       if (root.nodeType !== Node.ELEMENT_NODE) return;
