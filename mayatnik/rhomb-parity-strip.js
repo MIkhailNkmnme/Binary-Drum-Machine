@@ -209,7 +209,7 @@
     tile[axis]+=dir*travel;
   }
 
-  function mount({board,settings,traceFieldOutline,previewStorage,levelGroups,afterReturn,paletteBounds,grid,gridItems,redraw,options,select,onOpenChange,colour,bitAt,originalInk}) {
+  function mount({board,settings,traceFieldOutline,previewStorage,levelGroups,levelDock,afterReturn,paletteBounds,grid,gridItems,redraw,options,select,onOpenChange,colour,bitAt,originalInk}) {
     const el=(tag,props={})=>Object.assign(document.createElement(tag),props);
     const root=el('section',{id:'romb-parity-strip'});
     root.setAttribute('aria-label','Чётные и нечётные уровни по разрядам');
@@ -361,9 +361,15 @@
     let popup=null, observer, resize;
     const move=root.querySelector('[data-window]');
     const stackButton=el('button',{className:'gz-hx',type:'button',textContent:'В столбец',
-      title:'Оригинал и разряды в один размер с прокруткой вниз. Повторно — компактная лента'});
+      title:'Под оригиналом от 1 до 4 столбцов в его масштабе с прокруткой вниз. Повторно — компактная лента'});
     stackButton.setAttribute('aria-pressed','false');
     stackButton.setAttribute('aria-controls',root.id);
+    if (levelDock) {
+      stackButton.dataset.mark='▥';
+      stackButton.setAttribute('aria-label','В столбец');
+      move.dataset.mark='↗';
+      levelDock.append(stackButton,move);
+    }
     const blocked=el('span',{className:'parity-blocked',role:'status',hidden:true,textContent:'Разрешите всплывающие окна для этого сайта.'});
     move.after(blocked);
     let controlsOnly=false;
@@ -425,7 +431,8 @@
         header.append(caption,filter);
         if (grid) {
           overview.remove();
-          afterReturn.after(stackButton,move,blocked);
+          levelDock.prepend(stackButton,move);
+          afterReturn.after(blocked);
         } else {
           afterReturn.after(overview,move);
           columns[1].firstChild.after(blocked);
@@ -563,7 +570,7 @@
     // Reuse the real field for the current part. Thumbnails only occupy
     // the side columns and lower rows, in odd/even pairs of equal size.
     let fieldArea=null, previewLimit=2048;
-    let layout=null, mainFrame=null;
+    let layout=null, mainFrame=null, inlineKey='';
     function setMainFrame(box,outline) {
       if (!onField()) return;
       if (mainFrame && mainFrame.outline===outline &&
@@ -638,10 +645,12 @@
     // full height, so playing a frame never resets the reader's position.
     function visibleStack() {
       if (!stack || !stacked()) return;
-      const {items,pitch}=stack;
+      const {items,pitch,columns}=stack;
       const start=Math.max(0,Math.floor(rows.scrollTop/pitch)-1);
       const end=Math.ceil((rows.scrollTop+rows.clientHeight)/pitch)+1;
-      const visible=new Set(items.slice(start,end).map(item=>item.card));
+      // The first row contains the main drawing alone.
+      const rowStart=row=>row===0 ? 0 : 1+(row-1)*columns;
+      const visible=new Set(items.slice(rowStart(start),rowStart(end)).map(item=>item.card));
       for (const card of nearby) if (!visible.has(card)) {
         nearby.delete(card);
         card.generation=-1;
@@ -652,7 +661,7 @@
       schedule();
     }
     rows.addEventListener('scroll',visibleStack,{passive:true});
-    function oneColumn(chosen,frame,left,right,w,h,ratio) {
+    function stackColumns(chosen,frame,left,right,w,h,ratio) {
       layout=null;
       body.querySelector('[data-in-main]')?.removeAttribute('data-in-main');
       const items=[];
@@ -674,13 +683,18 @@
       if (limit!==previewLimit || stack?.items[0].card!==first) generation++;
       previewLimit=limit;
       if (stack?.items[0].box!==chosen) rows.scrollTop=0;
-      stack={items,pitch};
+      const columns=Math.max(1,Math.min(4,Math.floor((right-left+clearance)/(width+clearance))));
+      stack={items,pitch,columns};
       body.style.width=Math.max(w,x+width)+'px';
-      body.style.height=(pitch*items.length-clearance)+'px';
+      body.style.height=(pitch*(1+Math.ceil((items.length-1)/columns))-clearance)+'px';
       items.forEach(({box},i)=>{
         box.removeAttribute('data-blank');
         box.removeAttribute('data-outlined');
-        placeTile(box,x,i*pitch,width,height);
+        const row=i ? 1+Math.floor((i-1)/columns) : 0;
+        const col=i ? (i-1)%columns : 0;
+        const count=i ? Math.min(columns,items.length-i+col) : 1;
+        const dx=(col-(count-1)/2)*(width+clearance);
+        placeTile(box,Math.round(x+dx),row*pitch,width,height);
       });
       currentPart.style.left=frame.left+rows.clientLeft+2+(left+right)/2+'px';
       currentPart.style.top=root.getBoundingClientRect().top+'px';
@@ -706,7 +720,7 @@
       }
       // Unequal control columns must not pull the main drawing off axis.
       const left=gutter, right=w-gutter;
-      if (stacked()) return oneColumn(chosen,frame,left,right,w,h,ratio);
+      if (stacked()) return stackColumns(chosen,frame,left,right,w,h,ratio);
       const width=right-left, count=pairs.length;
       let best=0, sides=1, perRow=1, lines=0;
       for (let side=1;side<=Math.max(1,count-1);side++) {
@@ -761,7 +775,10 @@
           // Keep a slot for the original even if its replacement was filtered out.
           const main=gallery() && compare && only.side===side && only.depth===card.depth;
           const hidden=!!previews.size && !main && !previews.has(keyOf(side,card.depth));
-          if (box.hidden!==hidden) box.hidden=hidden;
+          if (box.hidden!==hidden) {
+            box.hidden=hidden;
+            card.generation=-1;
+          }
           if (!hidden) columnsBySide[side].push(box);
         });
         const empty=card.sides.every(({box})=>box.hidden);
@@ -1023,7 +1040,8 @@
         const pressed=String(previews.has(key));
         if (button.getAttribute('aria-pressed')!==pressed) button.setAttribute('aria-pressed',pressed);
       }
-      all.setAttribute('aria-pressed',String(!previews.size));
+      const allPressed=String(!previews.size);
+      if (all.getAttribute('aria-pressed')!==allPressed) all.setAttribute('aria-pressed',allPressed);
     }
     function setPreviews(next){
       const before=previews;
@@ -1034,6 +1052,8 @@
         if ([...before,...next].some(changed)) offsets[side]=distances(side);
       });
       savePreviews();
+      // A changed filter can also move the original to another pair.
+      generation++;
       markPreviews();
       arrange();
     }
@@ -1244,11 +1264,13 @@
       // One pass per visible pair. The full-resolution mask on the field never
       // uses preview pixels. Large previews combine cells only for display.
       const inline=onField(), colours=new Map();
+      const counts=[0,0];
       snapshot.sources.forEach(({W,val,ink},block)=>{
         const {left,top,width,height}=bounds[block];
         const scale=Math.max(1,Math.ceil(Math.max(width,height)/(inline ? previewLimit : 2048)));
         const w=Math.ceil(width/scale), h=Math.ceil(height/scale);
-        const images=sides.map(({canvases})=>{
+        const images=sides.map(({box,canvases})=>{
+          if (box.hidden || (inline && box.hasAttribute('data-in-main'))) return null;
           const canvas=canvases[block];
           const ctx=canvas.getContext('2d'), image=ctx.createImageData(w,h);
           return {ctx,image,words:new Uint32Array(image.data.buffer)};
@@ -1261,19 +1283,23 @@
           const ctx=canvas.getContext('2d'), image=ctx.createImageData(w,h);
           centre={ctx,image,words:new Uint32Array(image.data.buffer)};
         }
+        if (!centre && !images[0] && !images[1]) return;
         const totals=[0,0];
         for (let y=0;y<height;y++) {
           const row=Math.floor(y/scale)*w;
           for (let x=0,k=(top+y)*W+left;x<width;x++,k++) {
             const bit=val[k];
             if (bit<0) continue;
-            const n=ink[k], key=n*2+bit;
+            const n=ink[k], side=bitAt(n,depth), target=images[side];
+            if (!target && !centre) continue;
+            const key=n*2+bit;
             let word=inline ? originalInk(snapshot.sources[block],k) : colours.get(key);
             if (word===undefined) {word=colour(n,bit);colours.set(key,word);}
-            const side=bitAt(n,depth);
-            totals[side]++;
             const pixel=row+Math.floor(x/scale);
-            if (word) images[side].words[pixel]=word;
+            if (target) {
+              totals[side]++;
+              if (word) target.words[pixel]=word;
+            }
             if (centre) {
               const sourceWord=inline ? word : originalInk(snapshot.sources[block],k);
               if (sourceWord) centre.words[pixel]=sourceWord;
@@ -1282,9 +1308,19 @@
         }
         if (centre) paintPreview(centre,original);
         images.forEach((target,side)=>{
+          if (!target) return;
+          counts[side]+=totals[side];
           paintPreview(target,sides[side].box);
           target.ctx.canvas.dataset.cells=String(totals[side]);
         });
+      });
+      sides.forEach(({box,button,count},side)=>{
+        if (box.hidden || box.hasAttribute('data-in-main')) return;
+        const value=fmt.format(counts[side]);
+        if (count.data!==value) {
+          count.data=value;
+          button.setAttribute('aria-label',button.dataset.label+' · '+value);
+        }
       });
     }
     function clear(){
@@ -1299,6 +1335,7 @@
       shapes.delete(original);
       original.replaceChildren();
       mainFrame=layout=stack=null;
+      inlineKey='';
       body.replaceChildren(sourceRow);
       cards.length=0;
       snapshot=null;
@@ -1323,11 +1360,21 @@
         if (snapshot) clear();
         return;
       }
-      const layoutChanged=cards.length!==maxDepth || current!==snapshot;
+      const previous=bounds;
       if (current!==snapshot) bounds=current.sources.map(extent);
+      const layoutChanged=cards.length!==maxDepth || previous.length!==bounds.length ||
+        bounds.some((b,i)=>b.width!==previous[i].width || b.height!==previous[i].height);
       snapshot=current;
       generation++;
-      caption.textContent=current.kind+' '+current.number+' · 1–'+maxDepth;
+      if (!onField()) caption.textContent=current.kind+' '+current.number+' · 1–'+maxDepth;
+      // Moving a drawing inside an unchanged extent does not move the
+      // control groups. Resizes and group drags already call arrange().
+      const key=onField() ? [Number(columnMode),only?.side,only?.depth,...previews].join('/') : '';
+      if (key && key===inlineKey && !layoutChanged && (layout || stack)) {
+        schedule();
+        return;
+      }
+      inlineKey=key;
       while (cards.length>maxDepth) {
         const card=cards.pop();
         observer.unobserve(card.node);
@@ -1344,13 +1391,11 @@
         body.style.setProperty('--blocks-layout',bounds.map(b=>'minmax(0,'+b.height/b.width+'fr)').join(' '));
       }
       for (const {depth,sides} of cards) {
-        const counts=[0,0];
-        for (const [n,pair] of current.bins) counts[bitAt(n,depth)]+=pair[0]+pair[1];
-        sides.forEach(({box,button,count,canvases},side)=>{
-          count.data=fmt.format(counts[side]);
+        sides.forEach(({box,button,canvases},side)=>{
           box.style.setProperty('--blocks',current.sources.length);
-          button.setAttribute('aria-label',button.dataset.label+' · '+count.data);
-          button.setAttribute('aria-pressed',String(only?.depth===depth && only.side===side));
+          const pressed=String(only?.depth===depth && only.side===side);
+          if (button.getAttribute('aria-pressed')!==pressed) button.setAttribute('aria-pressed',pressed);
+          if (!layoutChanged) return;
           while (canvases.length>current.sources.length) canvases.pop().remove();
           current.sources.forEach(({W,H},block)=>{
             if (!canvases[block]) {

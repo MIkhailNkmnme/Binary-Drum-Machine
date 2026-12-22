@@ -61,7 +61,7 @@
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','661');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','662');
     if (!feed && params.get('arrows')==='1') url.searchParams.set('arrows','1');
     if(fractal) url.searchParams.set('preset','fractal');
     if(feed) url.searchParams.set('triangleLayer','1');
@@ -279,6 +279,7 @@
     if(bundle!==job)return;
     cancelBundle();send(rhomb,{type:'zerk-hub-layer-error',request:job.request,message:error.message || String(error)});
   }
+  let fullAligned = false;
   function requestBundle(data){
     cancelBundle();
     const job=bundle={request:data.request,frame:data.frame,step:data.step,grid:data.grid,needTriangle:state.layers.triangle.enabled,needCompare:state.layers.compare.enabled,triangle:null,compare:null};
@@ -287,7 +288,7 @@
       compareQueue=compareQueue.then(async()=>{
         if(bundle!==job)return;
         try{
-          const bitmap=await window.HubRhombTriangles.captureFrame(job.step,job.grid,()=>bundle===job);
+          const bitmap=await window.HubRhombTriangles.captureFrame(job.step,{...job.grid,fullAligned},()=>bundle===job);
           if(bundle!==job){bitmap?.close();return;}
           job.compare=bitmap;finishBundle(job);
         }catch(error){failBundle(job,error);}
@@ -426,6 +427,22 @@
       if(bundle?.request===event.data.request)failBundle(bundle,new Error(event.data.message));return;
     }
     if(event.source!==rhomb.contentWindow)return;
+    if (event.data?.type === 'zerk-hub-preset-field') {
+      const field = event.data.field;
+      if (field === 0) {
+        if (!fullAligned) return;
+      } else {
+        if (!alignedFieldButtons.some(button => Number(button.dataset.hubAlignedField) === field)) return;
+        window.HubTrianglePlayback.toggleAlignedField(field, false);
+      }
+      fullAligned = field !== 0;
+      state.layers.rhomb.enabled = !fullAligned;
+      state.layers.triangle.enabled = false;
+      state.layers.compare.enabled = fullAligned;
+      state.layers.compare.alpha = 1;
+      sync();
+      return;
+    }
     if(event.data?.type==='zerk-hub-fractal-state'){fractalActive=event.data.active===true;fractalButton.setAttribute('aria-pressed',String(state.layers.rhomb.enabled&&fractalActive));buttons.find(button=>button.dataset.hubScene==='rhomb')?.setAttribute('aria-pressed',String(state.layers.rhomb.enabled&&!fractalActive));return;}
     if(event.data?.type==='zerk-hub-phase-view') { document.body.classList.toggle('hubPhaseView',event.data.open===true); return; }
     if(event.data?.type==='zerk-hub-zoom-value') {

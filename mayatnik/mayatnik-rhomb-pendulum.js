@@ -2663,6 +2663,7 @@
       if (gallery.parentNode !== host) host.append(gallery);
       gallery.showModal();
       document.body.classList.add("romb-presets-gallery-open");
+      if (hubPlayer) window.frameElement?.classList.add("hub-presets-open");
       opener?.setAttribute("aria-expanded", "true");
       close.focus({preventScroll:true});
       if (mobileDraft?.matches) {
@@ -2726,6 +2727,7 @@
         name.value = "";
       }
       document.body.classList.remove("romb-presets-gallery-open");
+      if (hubPlayer) window.frameElement?.classList.remove("hub-presets-open");
       if (gallery.parentNode !== galleryHome) galleryHome.append(gallery);
       if (openerExpanded === null) opener?.removeAttribute("aria-expanded");
       else if (openerExpanded !== undefined) opener?.setAttribute("aria-expanded", openerExpanded);
@@ -2834,6 +2836,7 @@
           else save();
           if (mainTab) saveReloadScene();
           showShareStatus((adapt ? "Начальная схема · " : "Заготовка · ") + preset.name);
+          if (hubPlayer) selectHubField(0);
           if (gallery.open) gallery.close("preset");
         } catch (error) {
           const message = "Заготовка не открыта · " + (error.message || String(error));
@@ -2910,6 +2913,34 @@
       if (sidePreset) panel.prepend(button);
       else panel.append(button);
     }
+    function selectHubField(field) {
+      window.parent.postMessage({type:"zerk-hub-preset-field",field}, location.origin === "null" ? "*" : location.origin);
+    }
+    const hubCards = [];
+    if (hubPlayer) {
+      const menu = window.frameElement?.ownerDocument.getElementById("hubTriangleMenu");
+      for (const source of menu?.querySelectorAll("[data-hub-aligned-field]") ?? []) {
+        const field = Number(source.dataset.hubAlignedField);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "romb-preset-card";
+        button.dataset.hubField = field;
+        const icon = document.createElement("span");
+        icon.className = "romb-preset-preview";
+        icon.setAttribute("aria-hidden","true");
+        const caption = document.createElement("span");
+        caption.className = "romb-preset-caption";
+        caption.textContent = source.getAttribute("aria-label") + " · 1:1";
+        button.append(icon,caption);
+        button.addEventListener("click", () => {
+          if (applying) return;
+          selectHubField(field);
+          gallery.close("preset");
+        });
+        hubCards.push(button);
+        panel.append(button);
+      }
+    }
     for (const preset of presets) {
       if (!motionMode(preset?.scene?.settings) || builder) addCard(preset);
     }
@@ -2961,7 +2992,8 @@
       ["holes", "Дырки", ({scene:{settings}}) => settings.colorHoleCounts || settings.fillHoles],
       ["strobe", "Стробоскоп", ({scene:{settings}}) => settings.strobeBits || settings.strobePaint]
     ];
-    const tabOptions = filters.filter(([id, , matches]) => id==="builder" ? !!builder : cards.some(({preset}) => matches(preset)))
+    if (hubCards.length) filters.splice(1,0,["hub","Хаб",()=>false]);
+    const tabOptions = filters.filter(([id, , matches]) => id==="builder" ? !!builder : id==="hub" || cards.some(({preset}) => matches(preset)))
       .map(([id, label, matches]) => {
         const tab = document.createElement("button");
         tab.type = "button";
@@ -2982,6 +3014,7 @@
         option.tab.tabIndex = option === selected ? 0 : -1;
       }
       panel.setAttribute("aria-labelledby", selected.tab.id);
+      for (const button of hubCards) button.hidden = !["all","hub"].includes(selected.id);
       for (const {button,preset,box} of cards) (box||button).hidden=!selected.matches(preset);
       form.hidden=!sidePresetDraft && !builder?.motionEditing && selected.id!=="builder";
       name.hidden=submitPreset.hidden=!sidePresetDraft && (selected.id!=="builder" || !builder?.motionEditing);
@@ -7124,6 +7157,13 @@
   function scaleFor(rect, camera = view, bounds = projectedBounds()) {
     const selected = camera === view ? selectedFieldScale(bounds, rect) : camera.scale ?? fittedPixelScale(rect, camera, bounds);
     return (camera === view && canCompareScale() ? Math.max(1, selected) : selected) / (devicePixelRatio || 1);
+  }
+
+  function stripFitScale(area,bounds,ratio) {
+    if (!area || zoomMode==="locked") return Infinity;
+    const fit=Math.min((area.right-area.left)*ratio/(bounds.right-bounds.left),
+      (area.bottom-area.top)*ratio/(bounds.bottom-bounds.top));
+    return fit>=1 ? Math.floor(fit) : fit>0 ? 1/Math.ceil(1/fit) : Infinity;
   }
 
   function selectedFieldScale(bounds, rect) {
@@ -13201,16 +13241,16 @@
       const stripBox = inkLab?.levels && hasMainField && !view.gifCrop.enabled && !builder?.active &&
         !manualFilm?.active && !fixedVideoFormat() && inkLab.stripViewport?.();
       const middle = stripBox && (fieldTurn?.active ? fieldTurn.logicalBox(stripBox) : stripBox);
-      if (middle && view.scale===null && zoomMode!=="locked") {
-        const fit=Math.min((middle.right-middle.left)*ratio/viewWidth,(middle.bottom-middle.top)*ratio/viewHeight);
-        if (fit>0) selectedScale=Math.min(selectedScale,fit>=1 ? Math.floor(fit) : 1/Math.ceil(1/fit));
-      }
+      if (middle && view.scale===null) selectedScale=Math.min(selectedScale,stripFitScale(middle,bounds,ratio));
       if (middle) {
         const clip=`inset(${Math.max(0,middle.top-rect.top)}px ${Math.max(0,rect.right-middle.right)}px ${Math.max(0,rect.bottom-middle.bottom)}px ${Math.max(0,middle.left-rect.left)}px)`;
         canvas.style.setProperty("--strip-viewport",clip);
       } else canvas.style.removeProperty("--strip-viewport");
       const plainFactor = plainPhaseFactor(selectedScale);
-      const averageField = !!plainFactor && !manualFilm?.active && !stackPane && !fieldStack?.active &&
+      // Fitting the strip can reduce the image independently of the normal
+      // zoom setting. Sampling a single phase can miss every occupied cell.
+      const stripReduction = !!middle && selectedScale < 1 && !compare;
+      const averageField = (!!plainFactor || stripReduction) && !manualFilm?.active && !stackPane && !fieldStack?.active &&
         (!!wave || (!isolated && !four && !wholeStudy && !rhombLayout &&
           (!assembly || assembly==="sides") && !rhombCopiesActive()));
       fieldBoard.toggleAttribute("data-average-field",averageField);
@@ -17934,7 +17974,8 @@
       for(const t of tabs) {
         t.width=span;
         const offset=topTabOrder.indexOf(t.name)*pitch-phaseOffset;
-        t.left=t.position===null ? phaseLeft+offset : Math.round(t.position*(length-t.width));
+        t.left=t.position===null ? (hubPlayer ? Math.round(width/2-span-42) : phaseLeft+offset)
+          : Math.round(t.position*(length-t.width));
       }
       tabs.sort((a,b)=>a.left-b.left);
       function pack(list,lo,hi) {
@@ -18092,7 +18133,7 @@
   }
 
   function mountTopTab(button,name,label,container=button,caption=label) {
-    const key = "romb-"+name+"-tab-position";
+    const key = (hubPlayer ? "hub-" : "")+"romb-"+name+"-tab-position";
     button.className = "romb-top-tab";
     button.dataset.userLabel = "";
     button.dataset.rombTab = name;
@@ -18758,9 +18799,37 @@
   function mountScreenSerpinski() {
     const group = byId("romb-serp-group");
     if (!group) return;
-    group.dataset.rombGroup = "serp";
-    group.hidden = false;
     const list = byId("romb-serp-options");
+    const tab=document.createElement("button");
+    tab.type="button";
+    tab.id="romb-background-tab";
+    tab.setAttribute("aria-controls",group.id);
+    tab.setAttribute("aria-expanded","false");
+    topTabOrder.push("background");
+    mountTopTab(tab,"background","Фон",tab,"Ф");
+    group.className="romb-background-panel";
+    const host=hubPlayer ? byId("romb-hub-scene-controls") : root;
+    host.append(tab,group);
+    function positionPanel() {
+      if (group.hidden) return;
+      const pos=dockTabPanel(tab,group.offsetWidth,group.offsetHeight);
+      group.style.left=pos.x+"px";
+      group.style.top=pos.y+"px";
+    }
+    function showPanel(open) {
+      group.hidden=!open;
+      tab.setAttribute("aria-expanded",String(open));
+      positionPanel();
+    }
+    tab.addEventListener("click",()=>showPanel(group.hidden));
+    group.addEventListener("keydown",event=>{
+      if (event.key!=="Escape") return;
+      event.stopPropagation();
+      showPanel(false);
+      tab.focus({preventScroll:true});
+    });
+    byId("romb-controls").addEventListener("romb-top-tabs-moved",positionPanel);
+    new ResizeObserver(positionPanel).observe(group);
     // Rows follow the physical anchors. Keep the last row in place when rotation is unavailable.
     const CENTER = 4, OFF = -1;
     const icons = [
@@ -18808,6 +18877,7 @@
     });
     function sync() {
       group.toggleAttribute("data-active", tip !== OFF || !!squareWalk?.active);
+      tab.setAttribute("aria-pressed",String(tip !== OFF || !!squareWalk?.active));
       buttons.forEach((button, index) => {
         const selected=index === tip && !squareWalk?.active;
         button.setAttribute("aria-pressed", String(selected));
@@ -18874,7 +18944,7 @@
             data[offset] = one ? 225 : 33;
             data[offset+1] = one ? 242 : 98;
             data[offset+2] = one ? 236 : 126;
-            data[offset+3] = one ? 124 : 66;
+            data[offset+3] = 255;
           }
         }
         ctx.putImageData(band, 0, top, 0, 0, width, rows);
@@ -18883,96 +18953,36 @@
       if (left) ctx.fillRect(0, 0, 1, height);
       if (bottom) ctx.fillRect(0, height - 1, width, 1);
     }
-    // The guide is above the entire interface. Cut out only its own panel,
-    // following the bevels without altering the sampled bits or other controls.
-    const controls=byId("romb-controls");
-    let clipFrame=0;
-    function clipPanel() {
-      clipFrame=0;
-      if (!layer) return;
-      const box=group.getBoundingClientRect();
-      const head=group.querySelector(".zgh-head")?.getBoundingClientRect();
-      if (!box.width || !head?.height || getComputedStyle(group).visibility!=="visible") {
-        layer.style.clipPath="";
-        return;
-      }
-      const screen=layer.getBoundingClientRect();
-      const x=box.left-screen.left, y=box.top-screen.top;
-      const cut=Math.min(head.height/2,box.width/2);
-      const left=x+cut, right=x+box.width-cut;
-      const point=(a,b)=>a+"px "+b+"px";
-      const lhs=[point(left,y)], rhs=[point(right,y)];
-      const rows=[{box:head,hasRight:true}];
-      for (let i=0;i<list.children.length;i+=3) {
-        rows.push({box:list.children[i].getBoundingClientRect(),hasRight:i+2<list.children.length});
-      }
-      rows.sort((a,b)=>a.box.top-b.box.top);
-      for (const {box:row,hasRight} of rows) {
-        if (!row.height || row.top<box.top || row.bottom>box.bottom) continue;
-        const top=row.top-screen.top, mid=top+row.height/2, bottom=top+row.height;
-        lhs.push(point(left,top),point(x,mid),point(left,bottom));
-        if (hasRight) rhs.push(point(right,top),point(x+box.width,mid),point(right,bottom));
-      }
-      const hole=[...lhs,point(left,y+box.height),point(right,y+box.height),...rhs.reverse(),lhs[0]];
-      layer.style.clipPath="polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,"+hole.join(",")+")";
-    }
-    function queueClip() {
-      if (layer && !clipFrame) clipFrame=requestAnimationFrame(clipPanel);
-    }
-    const panelChanges=new MutationObserver(queueClip);
+    // The board paints its own base first. The pattern sits below every
+    // field and control, including in fullscreen, so no panel cutouts are needed.
     function resize() {
       if (!layer) return;
-      queueClip();
       const rect = layer.getBoundingClientRect(), ratio = window.devicePixelRatio || 1;
       draw(Math.round(rect.width * ratio), Math.round(rect.height * ratio));
     }
-    function place() {
-      if (!layer) return;
-      // Native fullscreen removes everything outside the board from view.
-      const host = document.fullscreenElement === fieldBoard ? fieldBoard : document.body;
-      if (layer.parentNode !== host) host.append(layer);
-      resize();
-    }
     function close() {
-      window.removeEventListener("resize", resize);
-      document.removeEventListener("fullscreenchange", place);
-      window.removeEventListener("scroll",queueClip,true);
-      controls.removeEventListener("romb-tab-layout",queueClip);
-      panelChanges.disconnect();
-      cancelAnimationFrame(clipFrame);
-      clipFrame=0;
+      window.removeEventListener("resize",resize);
       observer?.disconnect();
-      observer = null;
+      observer=null;
       layer?.remove();
-      layer = null;
-      tip = OFF;
+      layer=null;
+      tip=OFF;
     }
     function open() {
-      layer = document.createElement("canvas");
-      layer.id = "romb-screen-serpinski-layer";
-      layer.setAttribute("aria-hidden", "true");
-      layer.width = layer.height = 0;
-      place();
+      layer=document.createElement("canvas");
+      layer.id="romb-screen-serpinski-layer";
+      layer.setAttribute("aria-hidden","true");
+      fieldBoard.prepend(layer);
+      resize();
       if (!layer) return;
-      window.addEventListener("resize", resize);
-      window.addEventListener("scroll",queueClip,true);
-      controls.addEventListener("romb-tab-layout",queueClip);
-      panelChanges.observe(group,{attributes:true,attributeFilter:["style","class","hidden","data-romb-draft-open-up"]});
-      panelChanges.observe(root,{attributes:true,attributeFilter:["class","data-workspace","data-main-groups"]});
-      document.addEventListener("fullscreenchange", place);
-      if (window.ResizeObserver) {
-        observer = new ResizeObserver(entries => {
-          queueClip();
-          const entry=entries.find(item=>item.target===layer);
-          if (!entry) return;
-          const pixels = entry.devicePixelContentBoxSize?.[0];
-          if (pixels) draw(pixels.inlineSize, pixels.blockSize);
-          else resize();
-        });
-        observer.observe(group);
-        try { observer.observe(layer, {box:"device-pixel-content-box"}); }
-        catch { observer.observe(layer); }
-      }
+      window.addEventListener("resize",resize);
+      observer=new ResizeObserver(([entry])=>{
+        const pixels=entry.devicePixelContentBoxSize?.[0];
+        if (pixels) draw(pixels.inlineSize,pixels.blockSize);
+        else resize();
+      });
+      try { observer.observe(layer,{box:"device-pixel-content-box"}); }
+      catch { observer.observe(layer); }
     }
     let automatic=null;
     screenGuide={
@@ -18989,7 +18999,7 @@
         automatic=null;
       },
       dim(active) {
-        if (layer) layer.style.opacity=active ? ".32" : "";
+        if (layer) layer.style.filter=active ? "brightness(.42)" : "";
       },
       pick(point,snap) {
         const ratio=devicePixelRatio || 1;
@@ -21707,7 +21717,11 @@
     const preview = preparingHubScene && resumeHubScene && hubPlayer && !sliderSeek &&
       !hubLayers.triangle.enabled && !hubLayers.compare.enabled && !playbackBounds.has(canvas) &&
       !!root.querySelector(".romb-hub-player.romb-draft-mobile");
-    const shouldPaint = !fieldResize && !pendingAnimatrix && dirty &&
+    // While seeking in the strip, advance every model step but only paint
+    // the destination (or a pause). Keep the existing progress markers live.
+    const seekingStrip = pending && seekTarget!==null && inkLab?.levels && inkLab.stripViewport?.() &&
+      !recording && !liveRecorder?.active && !waitingForErasure;
+    const shouldPaint = !seekingStrip && !fieldResize && !pendingAnimatrix && dirty &&
       (preview || (!preparingHubScene && !waitingForStep));
     if ((!shouldPaint || preview) && modernTransport && pending && seekTarget !== null) showSeekProgress(frame, seekTarget);
     if (shouldPaint) {
@@ -23030,7 +23044,11 @@
       releaseSamplePhase();
       const box = bounds();
       const fitScale = fittedPixelScale(mainView && phaseList ? fieldFitRect() : element.getBoundingClientRect(), camera, box);
-      const current = (camera===view && zoomWorkspace() ? limitPixelScale(camera.scale,camera) : camera.scale) ?? fitScale;
+      const strip = camera===view && inkLab?.levels && canvas.style.getPropertyValue("--strip-viewport") &&
+        inkLab.stripViewport?.();
+      const area=strip && (fieldTurn?.active ? fieldTurn.logicalBox(strip) : strip);
+      const fitted=Math.min(fitScale,stripFitScale(area,box,devicePixelRatio||1));
+      const current = (camera===view && zoomWorkspace() ? limitPixelScale(camera.scale,camera) : camera.scale) ?? fitted;
       if (factor === 1) return;
       // Adjacent steps: … 1/3, 1/2, 1/1, 2/1, 3/1 …
       const direction = factor > 1 ? 1 : -1;
@@ -23039,6 +23057,11 @@
       const maxDivisor = Math.ceil(Math.max(box.right - box.left, box.bottom - box.top));
       const nextScale = next >= 1 ? Math.min(next, Math.max(32, fitScale)) : 1 / Math.min(2 - next, maxDivisor);
       const scale = limitPixelScale(nextScale, camera);
+      if (area && direction<0 && nextScale<1 && scale>=1) {
+        // Return to the strip's fit without changing the normal zoom lock.
+        if (current===1 && fitted<1) { fitView(); return true; }
+        return false;
+      }
       if (scale === current) return false;
       zoomTo(scale, px, py, anchorPointer);
       return true;
@@ -23368,7 +23391,7 @@
     }
 
     // Native fullscreen only displays descendants of the board. Move the whole search details with its summary.
-    place(board, byId("romb-find-panel"), waveLabels, phaseTabGrid, waveTabDock, editHistory?.bar, byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-parity-launcher"), byId("romb-level-groups"), byId("romb-level-table"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
+    place(board, byId("romb-find-panel"), waveLabels, phaseTabGrid, waveTabDock, editHistory?.bar, byId("romb-search-count"), byId("romb-manual-menu"), byId("romb-parity-launcher"), byId("romb-level-groups"), byId("romb-level-table"), byId("romb-serp-group"), byId("romb-view-group"), ...topTabs.map(tab => tab.container), byId("romb-search-fallback"));
     place(top, size.closest(".romb-size-group"), byId("romb-field-view-group"), pngStatus, cycleNote);
     place(motion, horizontalMotion?.closest(".romb-motion-group"), verticalMotion?.closest(".romb-motion-group"),
       byId("romb-pendulum-route-group"), byId("romb-route-group"), byId("romb-edge-group"), fractalGroup,
@@ -27211,6 +27234,31 @@
     if (loupe) new MutationObserver(hide).observe(loupe, {attributeFilter:["aria-pressed"]});
   }
 
+  function suppressPlayerTitles(players,keepTitle) {
+    function clearPlayerTitle(element) {
+      if (!element.hasAttribute("title") || keepTitle?.(element)) return;
+      if (element.matches("button,input,select") && !element.hasAttribute("aria-label") && element.title)
+        element.setAttribute("aria-label", element.title);
+      element.removeAttribute("title");
+    }
+    const playerTitles = new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === "attributes") clearPlayerTitle(record.target);
+        else for (const node of record.addedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          clearPlayerTitle(node);
+          node.querySelectorAll("[title]").forEach(clearPlayerTitle);
+        }
+      }
+    });
+    for (const player of players) {
+      player.dataset.noTooltips = "";
+      if (hubPlayer || player.matches(triangleSelector) || player.id === "romb-top-play") clearPlayerTitle(player);
+      player.querySelectorAll("[title]").forEach(clearPlayerTitle);
+      playerTitles.observe(player, {subtree:true, childList:true, attributes:true, attributeFilter:["title"]});
+    }
+  }
+
   function mountDraftTips() {
     const box = document.createElement("div");
     box.id = "romb-draft-tip";
@@ -27241,28 +27289,7 @@
     const players = [byId("romb-hub-watermark"), byId("romb-phase-preview-controls"), sideEditorPanel,
       byId("romb-global-history") ?? byId("romb-top-play"), fieldActions,
       ...topTabs.map(tab => tab.button)].filter(Boolean);
-    function clearPlayerTitle(element) {
-      if (!element.hasAttribute("title") || sideCaptionButton(element)) return;
-      if (element.matches("button,input,select") && !element.hasAttribute("aria-label") && element.title)
-        element.setAttribute("aria-label", element.title);
-      element.removeAttribute("title");
-    }
-    const playerTitles = new MutationObserver(records => {
-      for (const record of records) {
-        if (record.type === "attributes") clearPlayerTitle(record.target);
-        else for (const node of record.addedNodes) {
-          if (node.nodeType !== Node.ELEMENT_NODE) continue;
-          clearPlayerTitle(node);
-          node.querySelectorAll("[title]").forEach(clearPlayerTitle);
-        }
-      }
-    });
-    for (const player of players) {
-      player.dataset.noTooltips = "";
-      if (player.matches(triangleSelector) || player.id === "romb-top-play") clearPlayerTitle(player);
-      player.querySelectorAll("[title]").forEach(clearPlayerTitle);
-      playerTitles.observe(player, {subtree:true, childList:true, attributes:true, attributeFilter:["title"]});
-    }
+    suppressPlayerTitles(players,sideCaptionButton);
 
     function takeTitle() {
       const title = current?.getAttribute("title");
@@ -27552,7 +27579,29 @@
     groups.querySelector('[data-romb-group="delay"]')?.remove();
     controls.classList.add("romb-shared-transport");
     mountBrandedTransport(controls);
-    if (hubPlayer) topTransport=mountTopTransport(controls);
+    if (hubPlayer) {
+      topTransport=mountTopTransport(controls);
+      mountScreenSerpinski();
+      suppressPlayerTitles([byId("romb-hub-watermark"),topTransport.topPlay,fieldActions].filter(Boolean));
+      if (presetGallery) {
+        const presets=document.createElement("button");
+        presets.id="romb-hub-presets";
+        presets.type="button";
+        presets.className="romb-top-tab";
+        presets.dataset.rombTab="presets";
+        presets.setAttribute("aria-label","Заготовки");
+        presets.setAttribute("aria-haspopup","dialog");
+        presets.setAttribute("aria-controls","romb-presets-gallery");
+        presets.setAttribute("aria-expanded","false");
+        presets.title="Заготовки";
+        const symbol=document.createElement("span");
+        symbol.className="romb-tab-symbol";
+        symbol.setAttribute("aria-hidden","true");
+        presets.append(symbol);
+        presets.addEventListener("click",()=>presetGallery.open(presets));
+        controls.append(presets);
+      }
+    }
     const recordingGroup = byId("romb-live-controls");
     recordingGroup.dataset.rombExclusive = "true";
     recordingGroup.addEventListener("romb-group-open", () => {

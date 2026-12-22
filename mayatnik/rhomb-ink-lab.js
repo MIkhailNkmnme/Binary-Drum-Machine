@@ -1036,6 +1036,19 @@
         #romb-level-list{position:fixed;z-index:4;width:min(250px,100vw);display:flex;flex-direction:column;box-sizing:border-box;
           height:min(440px,calc(100dvh - 8px));background:#0e151e;border:1px solid #416675;
           pointer-events:auto;--edge:#8be6cc;font:12px monospace;font-variant-numeric:tabular-nums}
+        #romb-level-list .level-grip{display:flex;align-items:center;justify-content:space-between;flex:none;
+          padding-left:8px;background:#192f3c;color:#90e4ff;cursor:move;touch-action:none;user-select:none}
+        #romb-level-list .level-grip button{width:26px;height:max(18px,var(--summary-height));padding:0;--tip:5px}
+        #romb-level-list .level-resize{position:absolute;z-index:2;touch-action:none}
+        #romb-level-list .level-resize[data-edge=n]{left:5px;right:5px;top:-4px;height:7px}
+        #romb-level-list .level-resize[data-edge=s]{left:5px;right:5px;bottom:-4px;height:7px}
+        #romb-level-list .level-resize[data-edge=e]{top:5px;bottom:5px;right:-4px;width:7px}
+        #romb-level-list .level-resize[data-edge=w]{top:5px;bottom:5px;left:-4px;width:7px}
+        #romb-level-list .level-resize[data-edge=nw]{left:-4px;top:-4px}
+        #romb-level-list .level-resize[data-edge=ne]{right:-4px;top:-4px}
+        #romb-level-list .level-resize[data-edge=sw]{left:-4px;bottom:-4px}
+        #romb-level-list .level-resize[data-edge=se]{right:-4px;bottom:-4px;border:solid #86e2ff;border-width:0 2px 2px 0}
+        #romb-level-list .level-resize.corner{width:10px;height:10px}
         #romb-level-list form{margin:2px;display:flex;align-items:center;justify-content:space-between;gap:2px}
         #romb-level-list form button{width:28px;--tip:5px;height:var(--summary-height);font:20px/1 monospace}
         #romb-level-list form button:disabled{opacity:.4;cursor:default}
@@ -1501,6 +1514,12 @@
       }
       let syncLevelSummary, syncLevelList, placeLevelList, closeLevelList, positionGroups;
       let listOpen=false, afterReturn, paletteBounds, repositionPalettes;
+      const levelDock=grid && levelGroups ? el('div',{id:'romb-level-dock'}) : null;
+      if (levelDock) {
+        levelDock.setAttribute('role','group');
+        levelDock.setAttribute('aria-label','Лента и палитры');
+        levelGroups.append(levelDock);
+      }
       const syncZeroParity=bindParity(zeroParity,0,'zeroPalette','zeroNestedParity','zeroParityDepth');
       const syncOneParity=bindParity(oneParity,1,'levelPalette','nestedParity','parityDepth');
       if (levelGroups) {
@@ -1731,6 +1750,10 @@
         listButton.setAttribute('aria-expanded','false');
         colors.append(paletteList);
         levelsPanel.append(bounds,gradientColors);
+        if (levelDock) {
+          listButton.dataset.mark='☷';
+          levelDock.append(listButton);
+        }
         for (const button of [all,show,listButton]) button.classList.add('gz-hx');
         if (grid) {
           bar.hidden=true;
@@ -1741,7 +1764,9 @@
           }
         } else window.MayatnikRhombGroups.mount([colors,levelsPanel],'romb-level-summary');
         levelGroups.append(editor);
+        editor.setAttribute('role','dialog');
         editor.innerHTML=`
+          <div class="level-grip"><span>Уровни</span><button type="button" aria-label="Свернуть список уровней">×</button></div>
           <form>
             <button type="button" aria-label="Предыдущие уровни">‹</button>
             <label>№ <input type="number" min="0" step="1" value="0" inputmode="numeric" aria-label="Перейти к уровню"></label>
@@ -1885,10 +1910,52 @@
           if (jump.value!=='') go(jump.valueAsNumber);
         };
         jump.onchange=()=>{if (jump.value!=='' && jump.validity.valid) go(jump.valueAsNumber);};
+        const grip=editor.querySelector('.level-grip');
+        grip.querySelector('button').onclick=()=>closeLevelList();
+        const windows=new Map();
+        function placeWindow({left,top,width,height}) {
+          width=Math.min(innerWidth,Math.max(238,width));
+          height=Math.min(innerHeight,Math.max(110,height));
+          left=Math.max(0,Math.min(left,innerWidth-width));
+          top=Math.max(0,Math.min(top,innerHeight-height));
+          Object.assign(editor.style,{width:width+'px',height:height+'px',left:left+'px',top:top+'px'});
+        }
+        function dragWindow(handle,edge) {
+          handle.addEventListener('pointerdown',e=>{
+            if (!e.isPrimary || e.button!==0 || e.target.closest('button')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const box=editor.getBoundingClientRect();
+            handle.setPointerCapture(e.pointerId);
+            handle.onpointermove=event=>{
+              if (event.pointerId!==e.pointerId) return;
+              const dx=event.clientX-e.clientX,dy=event.clientY-e.clientY;
+              let {left,right,top,bottom}=box;
+              if (edge.includes('w')) left=Math.max(0,Math.min(right-238,left+dx));
+              if (edge.includes('e')) right=Math.min(innerWidth,Math.max(left+238,right+dx));
+              if (edge.includes('n')) top=Math.max(0,Math.min(bottom-110,top+dy));
+              if (edge.includes('s')) bottom=Math.min(innerHeight,Math.max(top+110,bottom+dy));
+              if (!edge) {left+=dx;right+=dx;top+=dy;bottom+=dy;}
+              placeWindow({left,top,width:right-left,height:bottom-top});
+              windows.set(discrete,editor.getBoundingClientRect());
+            };
+            handle.onlostpointercapture=()=>{handle.onpointermove=null;};
+          });
+        }
+        dragWindow(grip,'');
+        for (const edge of ['n','s','e','w','nw','ne','sw','se']) {
+          const handle=el('div',{className:'level-resize'+(edge.length===2?' corner':'')});
+          handle.dataset.edge=edge;
+          handle.style.cursor=edge+'-resize';
+          editor.append(handle);
+          dragWindow(handle,edge);
+        }
         function setList(open,asGrid=false) {
           listOpen=open;
           discrete=open && asGrid;
           editor.hidden=!open;
+          editor.style.width='';
+          grip.querySelector('span').textContent=discrete?'Сетка уровней':'Список уровней';
           nav.hidden=scroll.hidden=discrete;
           tilePanel.hidden=!discrete;
           editor.toggleAttribute('data-discrete',discrete);
@@ -1897,6 +1964,7 @@
           if (grid) stats.setAttribute('aria-expanded',String(discrete));
           listButton.setAttribute('aria-expanded',String(open && !discrete));
           listButton.textContent=open && !discrete?'Свернуть':'Список';
+          if (levelDock) listButton.dataset.rombHoverTitle=listButton.textContent;
           if (open) {
             change(true);
             syncLevelList();
@@ -1917,17 +1985,17 @@
         };
         placeLevelList=()=>{
           if (!listOpen) return;
+          if (windows.has(discrete)) return placeWindow(windows.get(discrete));
           const box=paletteBounds(), width=editor.offsetWidth, room=innerWidth-width;
           const right=box.right+2<=room, left=box.left>=width+2;
           const below=innerHeight-box.bottom-2, above=box.top-2;
           const space=right || left ? innerHeight : Math.max(below,above,140);
-          const desired=discrete ? tileNav.offsetHeight+tiles.offsetHeight+8 : 440;
+          const desired=discrete ? grip.offsetHeight+tileNav.offsetHeight+tiles.offsetHeight+8 : 440;
           const h=Math.min(desired,innerHeight,space);
           const x=right ? box.right+2 : left ? box.left-width-2 : box.right-width;
           const y=right || left ? box.top : below>=above ? box.bottom+2 : box.top-h-2;
-          editor.style.height=h+'px';
-          editor.style.left=Math.max(0,Math.min(x,room))+'px';
-          editor.style.top=Math.max(0,Math.min(y,innerHeight-h))+'px';
+          placeWindow({left:x,top:y,width,height:h});
+          if (editor.offsetWidth) windows.set(discrete,editor.getBoundingClientRect());
         };
         if (grid) {
           repositionPalettes=placeLevelList;
@@ -2045,7 +2113,7 @@
         zeroTools.append(linked,brightness);
         settings.append(zeroTools);
         strip=window.RhombParityStrip.mount({
-          board,settings,levelGroups,afterReturn,paletteBounds,grid,gridItems,redraw,traceFieldOutline,options:()=>o,bitAt,originalInk,
+          board,settings,levelGroups,levelDock,afterReturn,paletteBounds,grid,gridItems,redraw,traceFieldOutline,options:()=>o,bitAt,originalInk,
           previewStorage:grid && storage ? storage+'.strip' : null,
           onOpenChange(open) {
             stripButton.setAttribute('aria-pressed',String(open));
@@ -2071,16 +2139,23 @@
         quickList=el('div',{className:'level-saved'});
         presetDialog.append(head,quickList);
         board.append(presetDialog);
-        const actions=el('div',{className:'level-palette-actions'});
+        const actions=levelDock || el('div',{className:'level-palette-actions'});
         actions.setAttribute('role','group');
         actions.setAttribute('aria-label','Общие действия с палитрами');
-        gradientColors.before(actions);
-        paletteButton(actions,'Сохранить','Сохранить настройки обеих палитр в браузере',savePalette.onclick);
-        paletteButton(actions,'Пресеты','Список палитр в этом браузере',()=>{
+        if (!levelDock) gradientColors.before(actions);
+        const saveButton=paletteButton(actions,'Сохранить','Сохранить настройки обеих палитр в браузере',savePalette.onclick);
+        const presetsButton=paletteButton(actions,'Пресеты','Список палитр в этом браузере',()=>{
           renderPresets();
           presetDialog.showModal();
         });
-        for (const button of actions.children) button.classList.add('gz-hx');
+        if (levelDock) {
+          saveButton.dataset.mark='↓';
+          presetsButton.dataset.mark='★';
+          for (const item of actions.children) {
+            item.dataset.userLabel='';
+            item.dataset.rombHoverTitle=item.textContent;
+          }
+        } else for (const button of actions.children) button.classList.add('gz-hx');
         stripButton=el('button',{id:'romb-parity-launcher',type:'button',hidden:true,onclick:strip.open});
         stripButton.innerHTML='<span aria-hidden="true">Л</span>';
         stripButton.dataset.rombHoverTitle='Лента';
@@ -2362,6 +2437,26 @@
           levelGroups.dataset.edge=stripButton.dataset.tabEdge=edge;
           // Dock the diamond on the inward tip, then the palette on the diamond.
           const tip=dockTabPanel(levels,stripButton.offsetWidth,stripButton.offsetHeight);
+          if (levelDock) {
+            const side=edge==='left' || edge==='right';
+            const {width,height}=levels.getBoundingClientRect();
+            const span=side ? height : width, depth=side ? width : height;
+            const gap=2, pitch=span+gap;
+            const middle=side ? stripButton.offsetHeight : stripButton.offsetWidth;
+            const space=side ? innerHeight : document.documentElement.clientWidth;
+            const start=side ? tip.y : tip.x;
+            const origin=Math.max(0,Math.min(start-3*pitch,space-middle-5*pitch));
+            // Keep three slots before the diamond and two after it.
+            const centre=origin+3*pitch;
+            if (side) tip.y=centre; else tip.x=centre;
+            levelDock.style.setProperty('--action-span',span+'px');
+            levelDock.style.setProperty('--action-depth',depth+'px');
+            levelDock.dataset.edge=edge;
+            const cross=side ? tip.x+(stripButton.offsetWidth-depth)/2 : tip.y+(stripButton.offsetHeight-depth)/2;
+            levelDock.style.left=(side ? cross : origin)+'px';
+            levelDock.style.top=(side ? origin : cross)+'px';
+            levelDock.style.setProperty('--launcher-size',middle+'px');
+          }
           stripButton.style.left=tip.x+'px';
           stripButton.style.top=tip.y+'px';
           if (grid) { placeLevelList(); return; }

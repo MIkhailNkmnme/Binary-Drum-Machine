@@ -1,4 +1,4 @@
-/* Слой треугольников для Ромба v0.004 */
+/* Слой треугольников для Ромба v0.005 */
 (() => {
   'use strict';
   const layer = document.createElement('canvas');
@@ -16,7 +16,11 @@
       await window.HubTrianglePlayback.seekFrame(step, current);
       if (!current()) return null;
       const cells = window.HubTrianglePlayback.readLayerCells();
-      const {width, height, scale, x, y, center, square} = grid;
+      const {width, height} = grid;
+      const {scale, x, y, center, square} = grid.fullAligned ? {
+        scale:1, square:false, center:(cells.width - 1) / 2,
+        x:Math.floor((width - cells.width) / 2), y:Math.floor((height - cells.height) / 2)
+      } : grid;
       if (!image || layer.width !== width || layer.height !== height) {
         layer.width = width; layer.height = height;
         image = context.createImageData(width, height); pixels = new Uint32Array(image.data.buffer);
