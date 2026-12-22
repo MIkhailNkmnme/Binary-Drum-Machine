@@ -112,3 +112,22 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
 #hubSceneViewButtons #hubLensTools [data-hub-view="digits"][aria-pressed="true"] {
   background:#11597a; color:white;
 }
+
+/* Right-hand scene controls. The download and link icons are separate
+   SVG paths, so only the diamond polygons take the button accent. */
+#hubSceneViewButtons [data-hub-view="plus"]  { --view-accent:#44ed96; }
+#hubSceneViewButtons [data-hub-view="zen"]   { --view-accent:#c08aff; }
+#hubSceneViewButtons [data-hub-view="lens"]  { --view-accent:#32e3ef; }
+#hubSceneViewButtons [data-hub-view="minus"] { --view-accent:#ff7078; }
+#hubSceneViewButtons [data-hub-view="save"]  { --view-accent:#ffbd42; }
+#hubSceneViewButtons [data-hub-view="copy"]  { --view-accent:#659fff; }
+#hubSceneViewButtons button[data-hub-view]:not([data-hub-view="digits"]) {
+  --view-edge:color-mix(in srgb,var(--view-accent) 52%,#08121d);
+  color:#fff;
+  background:linear-gradient(var(--view-edge),color-mix(in srgb,var(--view-accent) 30%,#08121d) 50%,var(--view-edge));
+  & polygon { stroke:var(--view-accent); }
+  & polygon + polygon { visibility:hidden; }
+  &:is(:hover,:focus-visible,:active,[aria-pressed="true"]) polygon:first-child { stroke:#fff; }
+  &:is(:active,[aria-pressed="true"]) polygon + polygon { visibility:visible; }
+  &:focus-visible polygon:first-child { stroke-dasharray:4 2; }
+}
