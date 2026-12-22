@@ -13218,6 +13218,7 @@
       }
       const scale = compare ? 1 : selectedScale;
       const cssScale = scale / ratio;
+      if (inkLab?.levels) inkLab.setStripScale(selectedScale / ratio,view.scale===null);
       const canPan = canPanDraftField();
       const centerLimit = canPan ? panCenter : boundCenter;
       let centerOffset = 0, liftStop = null;

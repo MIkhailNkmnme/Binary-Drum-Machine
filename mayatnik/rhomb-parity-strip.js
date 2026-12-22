@@ -163,34 +163,83 @@
     original.setAttribute('aria-label','Исходное поле');
     sourceRow.append(original);
     body.append(sourceRow);
-    let expanded=false;
+    let expanded=false, fieldScale=1, autoFit=true, focusBox=null;
+    function setScale(scale,fit) {
+      if (!(scale>0) || !Number.isFinite(scale) || (fieldScale===scale && autoFit===fit)) return;
+      fieldScale=scale;
+      autoFit=fit;
+      if (isOpen() && options().parityOnly) arrange();
+    }
     const gallery=()=>!popup || expanded;
-    // Keep the panel's space in the layout. Moving it must not resize the
-    // gallery or change the order of the pairs under the pointer.
+    // Both columns stay in the same layout slots. Only their painted
+    // positions change, so dragging does not move or resize the rhombs.
+    const header=panel.querySelector('header'), filter=selected.parentElement;
+    const columns=[odd,even].map(group=>{
+      const column=el('div',{className:'parity-column'});
+      group.before(column);
+      column.append(el('header'),group);
+      return column;
+    });
+    function splitHeader(split) {
+      header.hidden=split;
+      if (split) {
+        columns[0].firstChild.append(overview,caption);
+        columns[1].firstChild.append(move,blocked,filter);
+      } else {
+        header.prepend(overview,move,blocked);
+        header.append(caption,filter);
+      }
+    }
     const positionKey='romb-parity-panel-position';
     let home={x:0,y:0}, drag=null, moved=false;
+    const validPoint=p=>Number.isFinite(p?.x) && Number.isFinite(p?.y);
     try {
       const saved=JSON.parse(localStorage.getItem(positionKey));
-      if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) home=saved;
+      if (validPoint(saved) && (!saved.second || validPoint(saved.second))) home=saved;
     } catch { /* Storage is optional. */ }
-    function placePanel(position=home) {
+    const clamp=(v,limit)=>Math.max(0,Math.min(Math.round(v),limit));
+    function placePanel(position=home,active=-1) {
       if (popup || expanded || root.hidden) return;
-      const x=Math.max(0,Math.min(Math.round(position.x),root.clientWidth-panel.offsetWidth));
-      const y=Math.max(0,Math.min(Math.round(position.y),root.clientHeight-panel.offsetHeight));
-      panel.style.setProperty('--panel-x',x+'px');
-      panel.style.setProperty('--panel-y',y+'px');
-      return {x,y};
+      const width=columns[0].offsetWidth, pitch=width+1;
+      const maxX=root.clientWidth-width-4, maxY=columns.map(c=>root.clientHeight-c.offsetHeight);
+      const points=[position,position.second || position].map((p,i)=>({
+        x:clamp(p.x,maxX),y:clamp(p.y,maxY[i])
+      }));
+      const [left,right]=points;
+      const gap=right.x-left.x-pitch, rise=right.y-left.y;
+      const overlap=Math.abs(right.x-left.x)<width &&
+        rise<columns[0].offsetHeight && -rise<columns[1].offsetHeight;
+      const joined=!position.second || (Math.abs(gap)<=14 && Math.abs(rise)<=14) ||
+        (active<0 && overlap);
+      if (joined) {
+        const anchor=active===0 ? right : left;
+        left.x=clamp(anchor.x-(active===0 ? pitch : 0),maxX-pitch);
+        left.y=clamp(anchor.y,Math.min(...maxY));
+        right.x=left.x+pitch;
+        right.y=left.y;
+      }
+      columns.forEach((column,i)=>{
+        column.style.setProperty('--panel-x',points[i].x-i*pitch+'px');
+        column.style.setProperty('--panel-y',points[i].y+'px');
+      });
+      panel.toggleAttribute('data-joined',joined);
+      return joined ? left : {...left,second:right};
     }
-    const fitPanel=new ResizeObserver(()=>placePanel());
+    const fitPanel=new ResizeObserver(()=>{if (!drag) placePanel();});
     fitPanel.observe(root);
-    fitPanel.observe(panel);
+    for (const column of columns) fitPanel.observe(column);
     panel.addEventListener('pointerdown',event=>{
       if (!event.isPrimary || event.button!==0) return;
       moved=false;
-      if (popup || expanded || event.target.closest('input,select,textarea')) return;
-      // Capture at the pressed element so an ordinary click still reaches it.
+      const column=event.target.closest('.parity-column');
+      if (!column || popup || expanded || event.target.closest('input,select,textarea')) return;
+      const start=placePanel();
+      const index=columns.indexOf(column);
+      if (!start) return;
+      const together=!start.second && event.target.closest('header');
       event.target.setPointerCapture(event.pointerId);
-      drag={id:event.pointerId,x:event.clientX,y:event.clientY,start:placePanel()};
+      drag={id:event.pointerId,x:event.clientX,y:event.clientY,start,index,together,
+        second:start.second || {x:start.x+column.offsetWidth+1,y:start.y}};
     },true);
     panel.addEventListener('dragstart',event=>{
       if (drag) {event.preventDefault();event.stopPropagation();}
@@ -201,14 +250,19 @@
       if (!moved && Math.hypot(dx,dy)<5) return;
       moved=true;
       panel.toggleAttribute('data-moving',true);
-      drag.current=placePanel({x:drag.start.x+dx,y:drag.start.y+dy});
+      const {index,start,second,together}=drag;
+      columns[index].setAttribute('data-dragging','');
+      const shift=p=>({x:p.x+dx,y:p.y+dy});
+      drag.current=together ? placePanel(shift(start)) : placePanel(index===0 ?
+        {...shift(start),second} : {...start,second:shift(second)},index);
     },true);
     function finishDrag(event) {
       if (drag?.id!==event.pointerId) return;
       if (event.type==='pointerup' && drag.current) {
-        home=drag.current;
+        home=placePanel(drag.current) || home;
         try {localStorage.setItem(positionKey,JSON.stringify(home));} catch {}
       } else placePanel();
+      columns[drag.index].removeAttribute('data-dragging');
       drag=null;
       panel.removeAttribute('data-moving');
     }
@@ -221,9 +275,13 @@
       event.stopImmediatePropagation();
     },true);
     function syncLayout(){
+      splitHeader(!popup && !expanded);
       root.toggleAttribute('data-gallery',gallery());
       sourceRow.hidden=!gallery();
       if (!gallery()) {
+        focusBox?.removeAttribute('data-focus-size');
+        focusBox=null;
+        root.removeAttribute('data-comparing');
         body.style.removeProperty('width');
         body.style.removeProperty('height');
       }
@@ -243,6 +301,55 @@
     }
     overview.onclick=()=>setOverview(!expanded);
     back.onclick=()=>{close();showField();};
+    // The selected side follows the field zoom. Place the original next
+    // to it, then lay out the remaining pairs in mirrored columns.
+    function compareParts(only,w,h,ratio) {
+      const chosen=cards[only.depth-1].sides[only.side].box;
+      const width=Math.max(...bounds.map(b=>b.width)), height=bounds.reduce((sum,b)=>sum+b.height,0);
+      const zoom=autoFit ? Math.min(fieldScale,w*.62/width,Math.max(1,h-2)/height) : fieldScale;
+      const fullW=Math.max(1,width*zoom),fullH=Math.max(1,height*zoom);
+      const mainW=Math.min(w*.72,fullW+2),mainH=Math.min(h,fullH+2);
+      const sideW=(w-mainW)/2;
+      let tile=0, perColumn=1;
+      for (let cols=1;cols<=cards.length;cols++) {
+        const n=Math.ceil(cards.length/cols);
+        const size=Math.min(sideW/cols,h/(ratio*n),fullW*.8+2);
+        if (size>tile) {tile=size;perColumn=n;}
+      }
+      const tileH=tile*ratio;
+      const place=(box,x,y,bw,bh)=>{
+        box.style.setProperty('--tile-x',x+'px');
+        box.style.setProperty('--tile-y',y+'px');
+        box.style.setProperty('--tile-w',bw+'px');
+        box.style.setProperty('--tile-h',bh+'px');
+      };
+      body.style.width=w+'px';
+      body.style.height=h+'px';
+      place(chosen,sideW,(h-mainH)/2,mainW,mainH);
+      const ordered=[cards[only.depth-1],...cards.filter(c=>c.depth!==only.depth)];
+      ordered.forEach(({sides},i)=>{
+        const col=Math.floor(i/perColumn), n=Math.min(perColumn,cards.length-col*perColumn);
+        // Fill each column from its middle out, keeping opposite sides aligned.
+        const k=i%perColumn, row=Math.floor((n-1)/2)+(k%2 ? (k+1)/2 : -k/2);
+        const y=(h-n*tileH)/2+row*tileH;
+        sides.forEach(({box},side)=>{
+          const x=side ? sideW-(col+1)*tile : w-sideW+col*tile;
+          place(box===chosen ? original : box,x,y,tile,tileH);
+        });
+      });
+      const sourceRows=bounds.map(b=>Math.max(1,b.height*zoom)+'px').join(' ');
+      const key=[fullW,fullH,mainW,mainH,sourceRows].join('/');
+      if (focusBox!==chosen || chosen.dataset.focusSize!==key) {
+        focusBox?.removeAttribute('data-focus-size');
+        focusBox=chosen;
+        chosen.dataset.focusSize=key;
+        chosen.style.setProperty('--source-rows',sourceRows);
+        chosen.style.setProperty('--source-width',fullW+'px');
+        chosen.style.setProperty('--source-height',fullH+'px');
+        chosen.scrollLeft=(chosen.scrollWidth-chosen.clientWidth)/2;
+        chosen.scrollTop=(chosen.scrollHeight-chosen.clientHeight)/2;
+      }
+    }
     // The top row has an odd number of slots. Each lower row holds whole
     // pairs. Half-slot grid tracks let both kinds of row share one centre.
     function arrange(){
@@ -251,6 +358,13 @@
       const w=rows.clientWidth-4, h=rows.clientHeight-4;
       if (w<1 || h<1) return;
       const ratio=bounds.reduce((sum,b)=>sum+b.height/b.width,0);
+      const only=options().parityOnly;
+      const compare=!!(only && cards[only.depth-1]);
+      root.toggleAttribute('data-comparing',compare);
+      original.tabIndex=compare ? 0 : -1;
+      if (compare) return compareParts(only,w,h,ratio);
+      focusBox?.removeAttribute('data-focus-size');
+      focusBox=null;
       let best=0, columns=3, lines=1;
       for (let c=3;c<=2*count+1;c++) {
         const top=Math.floor((c-1)/2), below=Math.floor(c/2);
@@ -388,11 +502,20 @@
       }
     }
     function choose(part){
-      select(part);
-      if (!popup && part) close();
+      const old=options().parityOnly;
+      select(gallery() && part && old?.depth===part.depth && old.side===part.side ? null : part);
       showField();
     }
     all.onclick=()=>choose(null);
+    original.setAttribute('role','button');
+    original.onclick=()=>{if (gallery() && options().parityOnly) choose(null);};
+    original.addEventListener('keydown',event=>{
+      if (event.key==='Enter' || event.key===' ') {
+        event.preventDefault();
+        event.stopPropagation();
+        original.click();
+      }
+    });
     root.querySelector('[data-up]').onclick=()=>{close();showField();};
     root.querySelector('[data-close]').onclick=close;
     // One shared rectangle for both sides and all depths. Only exterior
@@ -526,6 +649,8 @@
       nearby.clear();
       if (raf) (popup || window).cancelAnimationFrame(raf);
       raf=0;
+      focusBox=null;
+      root.removeAttribute('data-comparing');
       original.replaceChildren();
       body.replaceChildren(sourceRow);
       cards.length=0;
@@ -569,7 +694,6 @@
           original.children[i].style.setProperty('--ratio',String(b.width/b.height));
         }
         body.style.setProperty('--blocks-layout',bounds.map(b=>'minmax(0,'+b.height/b.width+'fr)').join(' '));
-        arrange();
       }
       for (const {depth,sides} of cards) {
         const counts=[0,0];
@@ -595,9 +719,10 @@
           });
         });
       }
+      if (layoutChanged || only || focusBox) arrange();
       schedule();
     }
-    return {sync,clear,open,close,isOpen};
+    return {sync,clear,open,close,isOpen,setScale};
   }
   window.RhombParityStrip={mount};
 })();

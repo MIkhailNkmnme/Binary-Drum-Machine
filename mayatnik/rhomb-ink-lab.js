@@ -2157,6 +2157,7 @@
       clearHistory,
       rememberLevel:(...args)=>rememberLevel?.(...args),
       updateTable,
+      setStripScale:(scale,fit)=>strip?.setScale(scale,fit),
       capture:()=>({...o}),load:(value,{persist=true}={})=>{
         o=settings(value);
         clearHistory();
