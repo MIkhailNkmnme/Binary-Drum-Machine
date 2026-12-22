@@ -1889,6 +1889,7 @@
   let transitionLevels = 0;
   let firstPaintedRow, endPaintedRow;
   let renderRhombs = [];
+  let stripStartScale = null;
   let combinedPixels, combinedWords;
   let frameRequest = 0;
   let pendingSharedView = null;
@@ -13340,7 +13341,18 @@
       const stripBox = inkLab?.levels && hasMainField && !view.gifCrop.enabled && !builder?.active &&
         !manualFilm?.active && !fixedVideoFormat() && inkLab.stripViewport?.();
       const middle = stripBox && (fieldTurn?.active ? fieldTurn.logicalBox(stripBox) : stripBox);
-      if (middle && view.scale===null) selectedScale=Math.min(selectedScale,stripFitScale(middle,bounds,ratio));
+      // A strip can open at a saved scale larger than fit. Keep the controls
+      // available until the user actually enlarges that view.
+      if (!middle || view.scale===null) stripStartScale=null;
+      else if (!canvas.hasAttribute("data-strip-camera")) stripStartScale=selectedScale;
+      const stripFit=middle ? stripFitScale(middle,bounds,ratio) : Infinity;
+      if (middle && view.scale===null) selectedScale=Math.min(selectedScale,stripFit);
+      const enlarged=!!middle && view.scale!==null && selectedScale>(stripStartScale ?? stripFit);
+      if (root.hasAttribute("data-strip-enlarged")!==enlarged) {
+        root.toggleAttribute("data-strip-enlarged",enlarged);
+        root.querySelector(".romb-draft-reload")?.setAttribute("aria-description",
+          enlarged ? "Вернуть исходный масштаб ленты" : "Обновить страницу");
+      }
       canvas.toggleAttribute("data-strip-camera",!!middle);
       const plainFactor = plainPhaseFactor(selectedScale);
       // Fitting the strip can reduce the image independently of the normal
@@ -28265,6 +28277,12 @@
         }, true);
       }
       reload.addEventListener("click", event => {
+        // Touch users need a way back while the zoom rail is out of sight.
+        if (root.hasAttribute("data-strip-enlarged") && inkLab?.stripViewport?.()) {
+          fit(stripStartScale);
+          redraw();
+          return;
+        }
         // Touch has no hover. A second tap on the name still reloads the page.
         if (hubBelow && event.pointerType === "touch" && !title.hasAttribute("data-hub-open")) {
           title.setAttribute("data-hub-open", "");

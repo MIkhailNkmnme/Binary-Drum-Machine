@@ -1002,6 +1002,16 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
   }
   #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-parity-strip { display:none; }
+  /* Keep the measured slots for the strip and its players. Removing the
+     controls from layout would change the fitted scale while zooming. */
+  #rhomb-pendulum[data-strip-enlarged]:has(#romb-parity-strip[data-on-field]:not([hidden]))
+      :is(#romb-controls, .romb-top-tab, .romb-size-tab, #romb-level-groups,
+          #romb-parity-launcher, #romb-level-color-editor, #romb-current-average,
+          #romb-view-group, #romb-phase-tabs, #romb-wave-tabs, #romb-find-panel,
+          #romb-search-count, #romb-serp-group, #romb-global-history > :not(#romb-top-play),
+          #romb-triangle-title, #romb-draft-tip, #romb-fit-measures, .romb-dimension-layer) {
+    &, & * { visibility:hidden !important; pointer-events:none !important; }
+  }
   /* On phones the normal controls precede the board in document flow.
      Keep just the four strip groups over the corners of the field. */
   #rhomb-pendulum.romb-draft-mobile:not(.romb-zen):has(#romb-parity-strip[data-on-field]:not([hidden]))
