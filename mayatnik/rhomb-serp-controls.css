@@ -1651,6 +1651,60 @@ html.romb-hub-scene .romb-hub-player #romb-hub-brand-anchor {
   }
 }
 
+#rhomb-pendulum #romb-palette-menu:not([hidden]) {
+  position:fixed; z-index:5; display:flex; flex-direction:column; gap:2px;
+  overflow:auto; scrollbar-width:none; overscroll-behavior:contain; pointer-events:auto;
+  &[data-above] { flex-direction:column-reverse; }
+  & .level-saved { display:contents; }
+  & .level-saved > span { position:relative; flex:none; height:var(--depth); }
+  & button {
+    margin:0; padding:0; width:100%; height:var(--depth); flex:none;
+    background:#76cfef; color:#dbf5ff; clip-path:polygon(0 0,100% 0,50% 100%);
+    font:400 16px/1 var(--serp-face,"Zerk Serp Mini 807"),"Zerk Teletype",monospace;
+    touch-action:manipulation;
+    &::before { inset:1px 3px 1.5px; background:#091722; }
+    & > span {
+      position:absolute; top:25%; left:50%; translate:-50% -50%; max-width:58%;
+      overflow:hidden; white-space:nowrap; text-overflow:ellipsis; pointer-events:none;
+    }
+    &:is(:hover,:focus-visible) { background:white; color:white; }
+    &:is(:hover,:focus-visible)::before { background:#235770; }
+  }
+  & > button { color:#ffdf9c; background:#ffcf7d; }
+  & .level-saved > span:nth-child(odd) button:first-child {
+    clip-path:polygon(50% 0,100% 100%,0 100%);
+    &::before { inset:1.5px 3px 1px; }
+    & > span { top:75%; }
+  }
+  & .level-saved button:last-child {
+    position:absolute; right:0; bottom:0; width:44%; height:88%; clip-path:polygon(100% 0,100% 100%,0 100%);
+    background:#bd8273; color:#ffbaac; font:14px/1 system-ui,sans-serif;
+    padding:17% 0 0 20%; display:grid; place-content:center;
+    &::before { inset:2px 1px 1px 2px; }
+    &:is(:hover,:focus-visible) { background:#fff; color:#fff; }
+    &:is(:hover,:focus-visible)::before { background:#793f3a; }
+  }
+  & .level-saved > span:nth-child(odd) button:last-child {
+    top:0; bottom:auto; clip-path:polygon(0 0,100% 0,100% 100%);
+    padding-block:0 17%;
+    &::before { inset:1px 1px 2px 2px; }
+  }
+}
+#rhomb-pendulum #romb-level-color-editor {
+  position:fixed; width:0; height:0; z-index:90;
+  & > summary { display:none; }
+  & .romb-color-options { pointer-events:auto; background:#091722; }
+  & .romb-level-rgb {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px;
+    & label { gap:2px; }
+    & input {
+      min-width:0; width:100%; padding:2px 0; font:inherit; color:inherit; text-align:center;
+      background:#122b3a; border:1px solid #476776; appearance:textfield; user-select:text;
+    }
+    & input::-webkit-inner-spin-button { appearance:none; }
+  }
+}
+
 /* Hub only. The output and its drag grip keep their original dimensions. */
 html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
   --hub-digit:12px;

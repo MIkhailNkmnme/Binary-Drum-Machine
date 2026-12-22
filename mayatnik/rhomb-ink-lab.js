@@ -740,6 +740,7 @@
           stripButton.hidden=!enabled;
           const justEnabled=enabled && levelGroups.hidden;
           levelGroups.hidden=!enabled;
+          if (!enabled) closePresetMenu?.();
           for (const group of gridItems) group.hidden=!enabled;
           if (enabled) {
             if (justEnabled) strip.showControls();
@@ -2058,7 +2059,7 @@
         catch { range.ownerDocument.defaultView.alert('Не удалось сохранить заготовку.');return; }
         renderPresets();
       }
-      let stripButton, presetDialog, quickList;
+      let stripButton, quickList, closePresetMenu, placePresetMenu;
       function renderPresets() {
         const items=presetsInBrowser();
         for (const list of [saved,quickList]) {
@@ -2066,18 +2067,25 @@
           list.replaceChildren();
           for (const item of items) {
             const group=el('span');
-            paletteButton(group,item.name,'Применить палитры, разряды, градиенты и видимость',()=>{
+            const apply=paletteButton(group,item.name,'Применить палитры, разряды, градиенты и видимость',()=>{
               Object.assign(o,colorSettings(item));
               setBounds(...(o.hiddenLevels.length===1 ? o.hiddenLevels[0] : ['','']));
               levelInks.clear();
               saveColors();
-              if (list===quickList) presetDialog.close();
+              if (list===quickList) closePresetMenu();
             });
             const remove=paletteButton(group,'×','Удалить '+item.name,()=>{
               if (list.ownerDocument.defaultView.confirm('Удалить заготовку «'+item.name+'»?'))
                 writePresets(presetsInBrowser().filter(p=>p.name!==item.name));
             });
             remove.setAttribute('aria-label',remove.title);
+            if (levelDock && list===quickList) {
+              apply.title=apply.dataset.rombHoverTitle=item.name;
+              apply.setAttribute('aria-label',item.name);
+              const label=item.name.replace(/^Схема (\d+)$/, '$1');
+              apply.replaceChildren(el('span',{textContent:label}));
+              remove.dataset.rombHoverTitle=remove.title;
+            }
             list.append(group);
           }
         }
@@ -2129,33 +2137,81 @@
             return (0xff000000|fromHex(bit ? one : zeroAt(n,one)))>>>0;
           }
         });
-        presetDialog=el('dialog',{id:'romb-colour-presets'});
-        presetDialog.setAttribute('aria-label','Пресеты палитр в этом браузере');
-        presetDialog.addEventListener('keydown',event=>event.stopPropagation());
-        const head=el('header');
-        head.append(el('strong',{textContent:'Палитры в браузере'}));
-        paletteButton(head,'+ Сохранить','Сохранить текущую палитру',savePalette.onclick);
-        paletteButton(head,'×','Закрыть',()=>presetDialog.close());
         quickList=el('div',{className:'level-saved'});
-        presetDialog.append(head,quickList);
-        board.append(presetDialog);
         const actions=levelDock || el('div',{className:'level-palette-actions'});
         actions.setAttribute('role','group');
         actions.setAttribute('aria-label','Общие действия с палитрами');
-        if (!levelDock) gradientColors.before(actions);
-        const saveButton=paletteButton(actions,'Сохранить','Сохранить настройки обеих палитр в браузере',savePalette.onclick);
-        const presetsButton=paletteButton(actions,'Пресеты','Список палитр в этом браузере',()=>{
-          renderPresets();
-          presetDialog.showModal();
-        });
         if (levelDock) {
-          saveButton.dataset.mark='↓';
+          const menu=el('div',{id:'romb-palette-menu',hidden:true});
+          menu.setAttribute('role','group');
+          menu.setAttribute('aria-label','Палитры в браузере');
+          const save=paletteButton(menu,'','Сохранить текущую палитру',savePalette.onclick);
+          save.append(el('span',{textContent:'Сохр.'}));
+          save.setAttribute('aria-label',save.title);
+          save.dataset.rombHoverTitle=save.title;
+          menu.append(quickList);
+          levelGroups.append(menu);
+          const presetsButton=paletteButton(actions,'Пресеты','Список палитр в этом браузере',()=>{
+            if (!menu.hidden) return closePresetMenu();
+            renderPresets();
+            menu.hidden=false;
+            presetsButton.setAttribute('aria-expanded','true');
+            placePresetMenu();
+            menu.scrollTop=0;
+          });
+          presetsButton.setAttribute('aria-controls',menu.id);
+          presetsButton.setAttribute('aria-expanded','false');
           presetsButton.dataset.mark='★';
           for (const item of actions.children) {
             item.dataset.userLabel='';
             item.dataset.rombHoverTitle=item.textContent;
           }
-        } else for (const button of actions.children) button.classList.add('gz-hx');
+          closePresetMenu=()=>{
+            menu.hidden=true;
+            presetsButton.setAttribute('aria-expanded','false');
+          };
+          placePresetMenu=()=>{
+            if (menu.hidden) return;
+            const rect=presetsButton.getBoundingClientRect();
+            const span=Math.max(rect.width,rect.height), depth=Math.min(rect.width,rect.height);
+            const above=rect.top>innerHeight-rect.bottom;
+            menu.toggleAttribute('data-above',above);
+            menu.style.width=span+'px';
+            menu.style.setProperty('--depth',depth+'px');
+            menu.style.left=Math.max(0,Math.min(rect.left+(rect.width-span)/2,innerWidth-span))+'px';
+            menu.style.top=above ? 'auto' : rect.bottom+2+'px';
+            menu.style.bottom=above ? innerHeight-rect.top+2+'px' : 'auto';
+            menu.style.maxHeight=Math.max(0,(above ? rect.top : innerHeight-rect.bottom)-2)+'px';
+          };
+          menu.addEventListener('wheel',e=>e.stopPropagation());
+          document.addEventListener('pointerdown',e=>{
+            if (!menu.hidden && !menu.contains(e.target) && !presetsButton.contains(e.target)) closePresetMenu();
+          },true);
+          document.addEventListener('keydown',e=>{
+            if (menu.hidden || e.key!=='Escape') return;
+            e.stopPropagation();
+            closePresetMenu();
+            presetsButton.focus({preventScroll:true});
+          },true);
+        } else {
+          const presetDialog=el('dialog',{id:'romb-colour-presets'});
+          closePresetMenu=()=>presetDialog.close();
+          presetDialog.setAttribute('aria-label','Пресеты палитр в этом браузере');
+          presetDialog.addEventListener('keydown',event=>event.stopPropagation());
+          const head=el('header');
+          head.append(el('strong',{textContent:'Палитры в браузере'}));
+          paletteButton(head,'+ Сохранить','Сохранить текущую палитру',savePalette.onclick);
+          paletteButton(head,'×','Закрыть',closePresetMenu);
+          presetDialog.append(head,quickList);
+          board.append(presetDialog);
+          gradientColors.before(actions);
+          paletteButton(actions,'Сохранить','Сохранить настройки обеих палитр в браузере',savePalette.onclick);
+          paletteButton(actions,'Пресеты','Список палитр в этом браузере',()=>{
+            renderPresets();
+            presetDialog.showModal();
+          });
+          for (const button of actions.children) button.classList.add('gz-hx');
+        }
         stripButton=el('button',{id:'romb-parity-launcher',type:'button',hidden:true,onclick:strip.open});
         stripButton.innerHTML='<span aria-hidden="true">Л</span>';
         stripButton.dataset.rombHoverTitle='Лента';
@@ -2445,8 +2501,8 @@
             const middle=side ? stripButton.offsetHeight : stripButton.offsetWidth;
             const space=side ? innerHeight : document.documentElement.clientWidth;
             const start=side ? tip.y : tip.x;
-            const origin=Math.max(0,Math.min(start-3*pitch,space-middle-5*pitch));
-            // Keep three slots before the diamond and two after it.
+            const origin=Math.max(0,Math.min(start-3*pitch,space-middle-4*pitch));
+            // Keep three slots before the diamond and the star after it.
             const centre=origin+3*pitch;
             if (side) tip.y=centre; else tip.x=centre;
             levelDock.style.setProperty('--action-span',span+'px');
@@ -2456,6 +2512,7 @@
             levelDock.style.left=(side ? cross : origin)+'px';
             levelDock.style.top=(side ? origin : cross)+'px';
             levelDock.style.setProperty('--launcher-size',middle+'px');
+            placePresetMenu();
           }
           stripButton.style.left=tip.x+'px';
           stripButton.style.top=tip.y+'px';

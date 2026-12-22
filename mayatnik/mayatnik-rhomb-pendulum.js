@@ -16705,7 +16705,7 @@
     ? new ResizeObserver(queuePickerShade) : null;
   if (pickerResize) byId("romb-controls").addEventListener("romb-tab-layout",queuePickerShade);
 
-  function mountPickerPopup(picker, summary, list, {fieldTarget, prepare, anchorPanel, pause = pauseForPicker} = {}) {
+  function mountPickerPopup(picker, summary, list, {fieldTarget, prepare, anchorPanel, trigger = () => summary, pause = pauseForPicker} = {}) {
     const canPopover = typeof list.showPopover === "function";
     if (canPopover) list.popover = "manual";
     popupPickers.push(picker);
@@ -16721,7 +16721,7 @@
       const avoidRail = draftTwo && mainTab && summary.closest(".romb-draft-controls, .romb-zen-grid");
       const edge = avoidRail ? Math.min(48, Math.floor(innerWidth / 5)) : 4;
       list.style.maxWidth = avoidRail ? `${innerWidth - 2 * edge}px` : "";
-      const anchor = summary.getBoundingClientRect();
+      const anchor = trigger().getBoundingClientRect();
       if (picker.classList.contains("romb-size-tab")) {
         const dock=summary.dataset.tabEdge;
         const viewport=document.documentElement.clientWidth;
@@ -16806,7 +16806,7 @@
       event.preventDefault();
       event.stopPropagation();
       picker.open = false;
-      summary.focus({preventScroll: true});
+      trigger().focus({preventScroll: true});
     });
     return position;
   }
@@ -17544,6 +17544,37 @@
   }
 
   function mountInkPickers() {
+    // The level list recycles its rows. One editor follows the current swatch.
+    if (byId("romb-level-dock") && byId("romb-color-editor")) {
+      const picker = document.createElement("details");
+      picker.id = "romb-level-color-editor";
+      const summary = document.createElement("summary");
+      summary.hidden = true;
+      const panel = document.createElement("div");
+      panel.className = "romb-route-options romb-color-options";
+      picker.append(summary, panel);
+      root.append(picker);
+      let swatch;
+      const trigger = () => swatch;
+      bindColorEditor(picker, summary, panel, trigger, {level:true});
+      function editLevelColor(event) {
+        const target = event.target.closest?.(
+          ":is(#romb-level-groups,.level-grid-item,#romb-parity-strip) input[type=color]:enabled"
+        );
+        if (!target || (event.type === "keydown" && !["Enter", " "].includes(event.key))) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.repeat) return;
+        swatch = target;
+        panel.setAttribute("aria-label", target.getAttribute("aria-label") || target.title);
+        picker.open = true;
+      }
+      root.addEventListener("click", editLevelColor, true);
+      root.addEventListener("keydown", editLevelColor, true);
+      picker.addEventListener("toggle", () => {
+        if (picker.open) panel.querySelector(".romb-color-plane").focus({preventScroll:true});
+      });
+    }
     for (const picker of root.querySelectorAll("#romb-controls .level-picker")) {
       const list = picker.querySelector(".level-choices");
       list.classList.add("romb-route-options");
@@ -17723,7 +17754,6 @@
   function mountPatternColorPickers(container) {
     const template = byId("romb-color-editor");
     if (!template) return;
-    const {hexToHsv, hsvToHex} = window.MayatnikFillPalette;
     for (const picker of container.querySelectorAll(".romb-repeat-picker")) {
       const panel = picker.querySelector(":scope > .romb-repeat-palette");
       mountPickerPopup(picker, picker.querySelector("summary"), panel, {fieldTarget:fieldStage});
@@ -17750,6 +17780,15 @@
       const input = palette[Number(picker.dataset.rombColor)];
       const summary = picker.querySelector("summary");
       const panel = picker.querySelector(".romb-color-options");
+      const bitEditor = bitPalette.includes(input) || sidePaletteInputs.includes(input);
+      colorPickers.push({picker, input, swatch: summary.querySelector(".romb-color-swatch"), isEnabled, bitEditor});
+      bindColorEditor(picker, summary, panel, () => input, {isEnabled, bitEditor});
+    }
+  }
+
+  function bindColorEditor(picker, summary, panel, trigger, {isEnabled = () => true, bitEditor, level}) {
+      const template = byId("romb-color-editor");
+      const {hexToHsv, hsvToHex} = window.MayatnikFillPalette;
       panel.append(template.content.cloneNode(true));
       const form = panel.querySelector("form");
       const plane = form.querySelector(".romb-color-plane");
@@ -17758,8 +17797,26 @@
       let hsv, pointer = null;
       const preview = form.querySelector(".romb-color-swatch");
       const status = form.querySelector("[role=status]");
-      const bitEditor = bitPalette.includes(input) || sidePaletteInputs.includes(input);
-      colorPickers.push({picker, input, swatch: summary.querySelector(".romb-color-swatch"), isEnabled, bitEditor});
+      const channels = [];
+      if (level) {
+        const row = document.createElement("div");
+        row.className = "romb-level-rgb";
+        for (const name of ["R", "G", "B"]) {
+          const label = document.createElement("label");
+          const input = document.createElement("input");
+          Object.assign(input, {type:"number", min:0, max:255, step:1, required:true});
+          input.addEventListener("change", () => {
+            if (channels.some(channel => !channel.validity.valid)) return;
+            hex.value = "#" + channels.map(channel => channel.valueAsNumber.toString(16).padStart(2, "0")).join("");
+            showDraft(hex.value);
+            applyDraft();
+          });
+          channels.push(input);
+          label.append(name, input);
+          row.append(label);
+        }
+        status.before(row);
+      }
 
       function renderDraft(tone) {
         plane.style.setProperty("--romb-picker-hue", hsv.h + "deg");
@@ -17770,6 +17827,7 @@
           "%, яркость " + Math.round(hsv.v) + "%");
         hue.value = String(Math.round(hsv.h));
         preview.style.backgroundColor = tone;
+        channels.forEach((channel, i) => { channel.value = parseInt(tone.slice(1+2*i, 3+2*i), 16); });
       }
 
       function showDraft(tone) {
@@ -17804,12 +17862,12 @@
       }
       function prepare() {
         pointer = null;
-        hex.value = input.value;
-        showDraft(input.value);
+        hex.value = trigger().value;
+        showDraft(hex.value);
         clearError();
       }
 
-      mountPickerPopup(picker, summary, panel, {prepare, anchorPanel:picker.closest(".romb-repeat-palette")});
+      mountPickerPopup(picker, summary, panel, {prepare, trigger:level ? trigger : undefined, anchorPanel:picker.closest(".romb-repeat-palette")});
       if (bitEditor) picker.addEventListener("toggle", () => {
         strobe.lastTime = 0;
         if (!picker.open && strobeOnPause()) schedule();
@@ -17910,11 +17968,16 @@
         }
         clearError();
         hex.value = tone;
+        const input = trigger();
+        if (level && (!input.isConnected || input.disabled)) {
+          picker.open = false;
+          return;
+        }
         if (tone === input.value) return;
         input.value = tone;
+        if (level) input.dispatchEvent(new Event("input", {bubbles: true}));
         input.dispatchEvent(new Event("change", {bubbles: true}));
       }
-    }
   }
 
   function mountCoinControls() {
