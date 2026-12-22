@@ -62,7 +62,7 @@
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','683');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','685');
     if (!feed && openingSnapshot) {
       const {code,grid}=openingSnapshot;
       openingSnapshot=null;
@@ -367,6 +367,7 @@
   blendMenu.addEventListener('keydown',event=>{if(event.key==='Escape'){blendMenu.open=false;event.stopPropagation();blendMenu.querySelector('summary').focus();}});
   toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));});
   const lensButton=document.querySelector('[data-hub-view="lens"]');
+  const digitButton=document.querySelector('[data-hub-view="digits"]');
   let lensOpen=false;
   function syncLens(){
     lensButton.setAttribute('aria-pressed',String(lensOpen));
@@ -412,6 +413,10 @@
         return;
       }
       if(button.dataset.hubView==='zen'){setZen(!zen);return;}
+      if(button===digitButton){
+        send(rhomb,{type:'zerk-hub-toggle-digits'});
+        return;
+      }
       if(button===lensButton){lensOpen=!lensOpen;syncLens();return;}
       const factor=button.dataset.hubView==='plus'?1.3:1/1.3;
       send(rhomb,{type:'zerk-hub-view',factor});send(triangle,{type:'zerk-hub-view',factor});
@@ -483,6 +488,15 @@
     }
     if(event.data?.type==='zerk-hub-fractal-state'){fractalActive=event.data.active===true;fractalButton.setAttribute('aria-pressed',String(state.layers.rhomb.enabled&&fractalActive));buttons.find(button=>button.dataset.hubScene==='rhomb')?.setAttribute('aria-pressed',String(state.layers.rhomb.enabled&&!fractalActive));return;}
     if(event.data?.type==='zerk-hub-phase-view') { document.body.classList.toggle('hubPhaseView',event.data.open===true); return; }
+    if(event.data?.type==='zerk-hub-digit-state') {
+      const {available,enabled}=event.data;
+      if (typeof available!=='boolean' || typeof enabled!=='boolean') return;
+      if (!available && document.activeElement===digitButton) lensButton.focus({preventScroll:true});
+      digitButton.hidden=!available;
+      digitButton.setAttribute('aria-pressed',String(enabled));
+      digitButton.title=(enabled?'Скрыть':'Показать')+' цифры 0 и 1 на поле и в лупе';
+      return;
+    }
     if(event.data?.type==='zerk-hub-zoom-value') {
       if (typeof event.data.label !== 'string' || !/^\d+\/[1-9]\d*$/.test(event.data.label)) return;
       zoomLabel = event.data.label;

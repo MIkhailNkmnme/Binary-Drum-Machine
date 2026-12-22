@@ -101,3 +101,14 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
   #hubSceneViewButtons { display:grid; grid-template-columns:repeat(2,44px); }
   #hubSnapshotStatus { right:106px; max-width:calc(100vw - 118px); }
 }
+
+/* Anchor the duplicate to the lens in both layouts, including landscape phones. */
+#hubLensTools { position:relative; display:flex; width:44px; height:44px; }
+#hubSceneViewButtons #hubLensTools [data-hub-view="digits"] {
+  position:absolute; right:calc(100% + 2px); top:0;
+  font:16px/1 HubSerp,monospace;
+}
+#hubLensTools [hidden] { display:none!important; }
+#hubSceneViewButtons #hubLensTools [data-hub-view="digits"][aria-pressed="true"] {
+  background:#11597a; color:white;
+}

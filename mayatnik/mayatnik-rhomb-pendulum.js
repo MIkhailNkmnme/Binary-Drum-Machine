@@ -1626,6 +1626,16 @@
   const holeFocusMasks = new WeakMap();
   const bitShareFormat = new Intl.NumberFormat("ru", {style:"percent", maximumFractionDigits:1});
   const hubDigitKey="zerk_hub_bit_digits";
+  let hubFieldDigitScale=false, sentHubDigits=null;
+  function syncHubDigitShortcut() {
+    if (!hubPlayer) return;
+    // The scale determines availability. The switch only sets the pressed state.
+    const available=!!(hubLayers.rhomb.enabled && hubLayers.rhomb.alpha>0 &&
+      (hubFieldDigitScale || hubOptics?.digitScaleAvailable));
+    if (sentHubDigits?.available===available && sentHubDigits.enabled===showBitDigits) return;
+    sentHubDigits={available,enabled:showBitDigits};
+    window.parent.postMessage({type:"zerk-hub-digit-state",...sentHubDigits},hubTargetOrigin);
+  }
   let showBitDigits = autoBitDigits || hubPlayer, showBitCenters = false, showBitGrid = false;
   if (hubPlayer) {
     try { showBitDigits=localStorage.getItem(hubDigitKey)!=="off"; } catch { /* Default on. */ }
@@ -13300,7 +13310,7 @@
     return {x,y,scale,rx,ry,aspect:fit.aspect,left:x-rx*scale,right:x+rx*scale,top:y-ry*scale,bottom:y+ry*scale};
   }
 
-  function paintHubPhaseGrid(layout,w,h,marks) {
+  function paintHubPhaseGrid(layout,w,h,marks,canLabel) {
     const {W,H,val}=field, {scale}=layout;
     if (hubPhaseBuffer?.W!==W)
       hubPhaseBuffer={W,data:new Uint32Array(W*H),samples:createFlatSamples(W,true)};
@@ -13319,7 +13329,7 @@
       last.rows=rows;
     }
     words.fill(0);
-    const labeled=showBitDigits && scale>1 && !hubOptics?.blending;
+    const labeled=showBitDigits && canLabel;
     if (labeled && hubPhaseBuffer.cells?.length!==words.length)
       hubPhaseBuffer.cells=new Uint8Array(words.length);
     const shown=hubOptics?.active ? hubOptics.plane(words.length) : null;
@@ -13876,12 +13886,13 @@
         hideCornerCopies();
         clearVertexFlash();
         combinedView.hidden = true;
-        paintHubPhaseGrid(phaseGrid,w,h,marks);
+        const canLabel=phaseGrid.scale>1 && !hubOptics?.blending;
+        paintHubPhaseGrid(phaseGrid,w,h,marks,canLabel);
         context.putImageData(pixels,0,0);
         triangleViewport = {x,y,scale,width:w,height:h};
         paintTriangleLayer(context);
         strobeRendering = false;
-        updateLabels(scale,null,fillOnly);
+        updateLabels(scale,null,fillOnly,canLabel);
         return;
       }
       if (cycling) {
@@ -13953,7 +13964,8 @@
       if (compare && !hubScene && (averagePanel?.open || phasePanel?.open)) {
         paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
       }
-      const labeled=!blending && !fillOnly && (showBitDigits || (showBitCenters && !hideBuilderGuides)) && scale >= digitMinScale;
+      const canLabel=!blending && !fillOnly && scale>=digitMinScale;
+      const labeled=canLabel && (showBitDigits || (showBitCenters && !hideBuilderGuides));
       if (labeled) paintFieldBitMarks(raster, scale);
       if (bounds.base) {
         const layout=!fillOnly && showBitDigits && scale>=digitMinScale && digitLayout(scale);
@@ -14018,7 +14030,7 @@
       }
       if (steering && triangleGuides && !paintScene.packed && !compare && !wholeStudy && !cycling)
         drawTriangleGuides(context,x,y,scale,ratio,w,h);
-      updateLabels(scale, compare ? selectedScale : null, fillOnly);
+      updateLabels(scale, compare ? selectedScale : null, fillOnly,canLabel);
       trackEditor?.paint(context,trackEditing() && !compare && !raster.unfold && !wholeStudy && !rhombLayout && !phaseField && {
         x:raster.x,y:raster.y,origin:fieldColumns().origin,scale,ratio,square:options.square,field,index:manualGroup.index,
         items:groupPoints(frame-1).map(({center,top,h})=>{
@@ -16638,7 +16650,11 @@
     return distance === span ? " · порог касания" : "";
   }
 
-  function updateLabels(scale, comparisonScale, fillOnly) {
+  function updateLabels(scale, comparisonScale, fillOnly, canLabel=!fillOnly && scale>=digitMinScale) {
+    if (hubPlayer) {
+      hubFieldDigitScale=canLabel;
+      syncHubDigitShortcut();
+    }
     updateZoomReadout(comparisonScale ?? scale);
     if (builder?.active && fieldReadoutVisible) builder.describe(frame);
     const {W, H} = field;
@@ -19251,6 +19267,7 @@
     if (hubPlayer || (draftTwo && !hubFour && !hubScene)) {
       hubOptics=window.HubOptics({canvas,host,redraw,digitLayout,digitMinScale,
         digitsEnabled:()=>!hubPlayer || showBitDigits,
+        onLensZoom:hubPlayer ? syncHubDigitShortcut : null,
         secondary:!hubPlayer && ".romb-free-phase-surface,.romb-phase-image,.romb-assembly-field"});
     }
     const paletteKey="romb-serp-colors-v1";
@@ -19406,6 +19423,16 @@
     const operations=[];
     let gridScale=1, gridX=0, gridY=0;
     let shiftX=0, shiftY=0, fixed=null, direction=0, motionTimer=null;
+    function toggleDigits() {
+      showBitDigits=!showBitDigits;
+      if (showBitDigits) showBitCenters=false;
+      if (!hubSnapshot) {
+        try { localStorage.setItem(hubDigitKey,showBitDigits ? "on" : "off"); } catch { /* Optional. */ }
+      }
+      sync();
+      syncEdgeButtons();
+      redraw();
+    }
     let pinGrid, autoGrid, digitToggle;
     const arrows=[];
     const directions=[[0,-1,"вверх","▲"],[-1,0,"влево","◀"],[1,0,"вправо","▶"],[0,1,"вниз","▼"]];
@@ -19462,16 +19489,7 @@
       digitToggle=command("digits","Цифры 0 и 1 на поле и в лупе","01");
       digitToggle.classList.add("hub-motion");
       digitToggle.setAttribute("aria-controls","romb-field");
-      digitToggle.addEventListener("click",()=>{
-        showBitDigits=!showBitDigits;
-        if (showBitDigits) showBitCenters=false;
-        if (!hubSnapshot) {
-          try { localStorage.setItem(hubDigitKey,showBitDigits ? "on" : "off"); } catch { /* Optional. */ }
-        }
-        sync();
-        syncEdgeButtons();
-        redraw();
-      });
+      digitToggle.addEventListener("click",toggleDigits);
       pinGrid=command("pin-grid","Закрепить сетку при перемещении построения","Фикс");
       autoGrid=command("auto-grid","Автоматическое движение сетки","Авто");
       pinGrid.classList.add("hub-logic","hub-motion");
@@ -19542,6 +19560,7 @@
         button.setAttribute("aria-pressed",String(!!layer && operation===button.value));
       }
       if (hubPlayer) {
+        syncHubDigitShortcut();
         digitToggle.setAttribute("aria-pressed",String(showBitDigits));
         digitToggle.title=(showBitDigits ? "Скрыть" : "Показать")+" цифры 0 и 1 на поле и в лупе";
         const running=motionTimer!==null;
@@ -19684,6 +19703,7 @@
     }
     let automatic=null;
     screenGuide={
+      toggleDigits,
       follow(scale,x,y) {
         if (fixed) { x=fixed.x; y=fixed.y; }
         if (gridScale===scale && gridX===x && gridY===y) return;
@@ -28601,6 +28621,10 @@
       }
       if (event.data?.type === "zerk-hub-watermark") {
         hideWatermark(event.data.hidden === true);
+        return;
+      }
+      if (hubPlayer && event.data?.type === "zerk-hub-toggle-digits") {
+        screenGuide?.toggleDigits();
         return;
       }
       if (event.data?.type === "zerk-hub-zoom-request") {

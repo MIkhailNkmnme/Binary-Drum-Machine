@@ -142,6 +142,7 @@ window.HubOptics = function (options) {
   function magnify(step, cycle=false) {
     const next = cycle && zoom===32 ? 2 : clamp(zoom * (step > 0 ? 2 : .5), 2, 32);
     zoom = next;
+    options.onLensZoom?.();
     readout.textContent = "×"+zoom;
     position(cx,cy);
   }
@@ -162,6 +163,7 @@ window.HubOptics = function (options) {
       detail = detailCtx = null;
       lens.remove();
       lens = ctx = source = mainSource = otherCanvas = drag = snapshot = plane = null;
+      options.onLensZoom?.();
       window.removeEventListener("resize", resize);
       window.removeEventListener("scroll", redraw);
       redraw();
@@ -230,6 +232,7 @@ window.HubOptics = function (options) {
     position(cx ?? innerWidth / 2, cy ?? innerHeight / 2);
     window.addEventListener("pointermove", follow, {capture:true, passive:true});
     window.addEventListener("pointerdown", follow, {capture:true, passive:true});
+    options.onLensZoom?.();
     lens.focus({preventScroll:true});
     redraw();
   }
@@ -374,6 +377,7 @@ window.HubOptics = function (options) {
     setMode(value) { mode=value; redraw(); },
     setVoidColor(color) { voidColor=color; render(); },
     setBackground(value) { background=value; if (mode || lens) redraw(); },
+    get digitScaleAvailable() { return !!lens && zoom>=digitMinScale; },
     get active() { return !!(lens || (background && mode)); },
     get blending() { return !!(background && mode); },
     plane(length) {
