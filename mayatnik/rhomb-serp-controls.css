@@ -1000,9 +1000,12 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum :is(.gz-ic,.zgh-icon,.zgh-arrow,.romb-draft-hub,.romb-tab-symbol) {
     --romb-font:"Zerk Teletype",monospace;
   }
-  #rhomb-pendulum :is(.romb-draft-caption,.romb-serp-brand) {
+  #rhomb-pendulum .romb-draft-caption {
     --romb-font:"Zerk Serp","Zerk Teletype",monospace;
   }
+}
+@scope (html.romb-draft-two:not(.romb-hub-four),html.romb-hub-scene) {
+  #rhomb-pendulum .romb-serp-brand { --romb-font:"Zerk Serp","Zerk Teletype",monospace; }
   #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
     --frame-number-bg:#000;
     &::before, & #romb-frame-control::before,
@@ -1054,6 +1057,8 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       clip-path:none; cursor:ew-resize; touch-action:none; user-select:none;
     }
   }
+}
+@scope (html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)) {
   /* The heading is outside the automatic button formatter. */
   #rhomb-pendulum .romb-draft-name { width:max-content; height:16px; }
   #rhomb-pendulum .romb-draft-reload { flex:0 0 auto; }

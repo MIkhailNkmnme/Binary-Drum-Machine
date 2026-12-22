@@ -61,12 +61,13 @@
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','658');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','659');
     if (!feed && params.get('arrows')==='1') url.searchParams.set('arrows','1');
     if(fractal) url.searchParams.set('preset','fractal');
     if(feed) url.searchParams.set('triangleLayer','1');
     else if(state.preset === openingPreset) {
       // Take the frame, camera and ink from the same card as the Romb-2 gallery.
+      url.searchParams.set('phaseGrid','1');
       url.hash='preset='+openingPreset;
     } else {
       url.searchParams.set('startFrame',fractal ? fractalLink.dataset.frame : '500');

@@ -48,10 +48,13 @@
   const hubTriangleFeed = hubScene && query.get("triangleLayer") === "1";
   const hubPlayer = hubScene && !hubTriangleFeed;
   const hubPreset = hubPlayer && new URLSearchParams(location.hash.slice(1)).get("preset");
+  const hubPhasePreset = hubPreset === "level-bit-6-512" && query.get("phaseGrid") === "1";
+  const hubPhaseMenu = hubPhasePreset && window.frameElement?.ownerDocument.getElementById("hubSidebarMenu");
+  let hubMenuEdge = hubPhaseMenu?.getBoundingClientRect().right || 0;
   const fieldActions = draftTwo || hubPlayer ? byId("romb-field-actions") : null;
   const fieldActionButtons = fieldActions?.querySelectorAll("button") ?? [];
-  // The standalone player's action zones share the board background.
-  const arrowDefaults = {thickness:14, gap:70, surface:draftTwo && !hubScene ? 100 : 80, rest:92, hover:55, press:35, outline:45,
+  // Both players share the full board background, including the action zones.
+  const arrowDefaults = {thickness:14, gap:70, surface:(draftTwo || hubPlayer) ? 100 : 80, rest:92, hover:55, press:35, outline:45,
     background:"auto", marks:"auto"};
   let arrowLook = arrowDefaults;
   function applyArrowLook(values) {
@@ -358,7 +361,7 @@
   const maxDraftSize = 2 ** 14;
   const maxSliderSize = 2 ** 12;
   function validSize(n) {
-    return presetSizes.includes(n) || (draftTwo && Number.isSafeInteger(n) && n >= 8 && n <= maxDraftSize);
+    return presetSizes.includes(n) || ((draftTwo || hubPhasePreset) && Number.isSafeInteger(n) && n >= 8 && n <= maxDraftSize);
   }
   function setSize(n) {
     if (!validSize(n)) return;
@@ -7024,6 +7027,8 @@
   }
 
   function fittedPixelScale(rect, camera, bounds) {
+    if (hubPhasePreset && fitWindow && camera === view && !camera.gifCrop.enabled &&
+        !hubLayers.triangle.enabled && !hubLayers.compare.enabled) return 1;
     const dpr = devicePixelRatio || 1;
     if (camera === view && bookEnabled && frameSequenceActive()) {
       return window.MayatnikRhombBook.fitViewport(field, bookControls.projection,
@@ -12782,6 +12787,73 @@
     waveLabels.hidden = count === 0;
   }
 
+  // Each sheet contains the entire (2N-1) square. The finest grid needs
+  // seven one-pixel gutters. Compare all layouts in backing-store pixels.
+  function hubPhaseLayout(w, h, ratio) {
+    const padLeft = Math.ceil((hubMenuEdge + 4) * ratio);
+    const padRight = Math.min(Math.ceil(52 * ratio), Math.floor(w / 7));
+    const padY = Math.min(Math.ceil(40 * ratio), Math.floor(h / 10));
+    const gap = Math.ceil(6 * ratio);
+    let best;
+    for (const columns of [2,4,1]) {
+      const lines = 4 / columns;
+      const edge = Math.floor(Math.min((w - padLeft - padRight - gap*(columns-1))/columns,
+        (h - 2*padY - gap*(lines-1))/lines));
+      const rows = Math.min(512, Math.floor((edge - 6)/2));
+      if (best && rows <= best.rows) continue;
+      const slot = 2*rows + 6, stride = slot + gap;
+      const width = columns*stride - gap, height = lines*stride - gap;
+      // Keep the centre aligned with Play unless the open menu would cover a phase.
+      const left = clamp(Math.floor((w-width)/2),padLeft,w-width-padRight);
+      const top = Math.floor((h-height)/2);
+      best = {rows,columns,slot,stride,left,top,right:left+width,bottom:top+height};
+    }
+    return best.rows >= 8 ? best : null;
+  }
+
+  function hubWindowRows() {
+    const ratio = devicePixelRatio || 1;
+    return hubPhaseLayout(Math.round(innerWidth*ratio), Math.round(innerHeight*ratio), ratio)?.rows;
+  }
+
+  // Group every coordinate by its remainder, preserving the order within
+  // each phase. An incomplete final row/column must never be discarded.
+  function hubPhaseOffsets(length, factor, origin) {
+    const offsets = new Int32Array(length);
+    let position = 0;
+    for (let d = 0; d < factor; d++) {
+      for (let i = (d + origin) % factor; i < length; i += factor) offsets[i] = position++;
+      position++;
+    }
+    return offsets;
+  }
+
+  let hubPhaseBuffer;
+  function paintHubPhaseGrid(layout, w, marks) {
+    const {W,H} = field;
+    const ox = fieldColumns().origin, oy = fieldRowOrigin();
+    if (!hubPhaseBuffer || hubPhaseBuffer.W !== W || hubPhaseBuffer.H !== H ||
+        hubPhaseBuffer.ox !== ox || hubPhaseBuffer.oy !== oy) {
+      hubPhaseBuffer = {W,H,ox,oy,data:new Uint32Array(W*H),samples:createFlatSamples(W,true),
+        sheets:[1,2,4,8].map(f => ({f,cols:hubPhaseOffsets(W,f,ox),rows:hubPhaseOffsets(H,f,oy)}))};
+    }
+    const {data,samples,sheets} = hubPhaseBuffer;
+    const raster = fieldRaster(0,0,1,fullFieldBounds());
+    paintFieldColors(raster,1,W,H,marks,data,samples);
+    paintScopedStrobe(raster,0,0,1,W,H,marks,data);
+    words.fill(0);
+    const {left,top,columns,slot,stride} = layout;
+    for (let j = 0; j < sheets.length; j++) {
+      const {f,cols,rows} = sheets[j];
+      const x = left + (j % columns)*stride + Math.floor((slot-W-f+1)/2);
+      const y = top + Math.floor(j/columns)*stride + Math.floor((slot-H-f+1)/2);
+      for (let r = 0; r < H; r++) {
+        const dest = (y + rows[r])*w + x, source = r*W;
+        for (let c = 0; c < W; c++) words[dest+cols[c]] = data[source+c];
+      }
+    }
+  }
+
   function paintScene() {
     let nativeField=null, nativeEnd=0;
     const previousRows = paintScene.packed;
@@ -13161,6 +13233,9 @@
         x=Math.floor((p.x-rect.left)*ratio)-(field.W-1)/2*scale;
         y=Math.floor((p.y-rect.top)*ratio)-(field.H-1)/2*scale;
       }
+      const phaseGrid = hubPhasePreset && fitWindow && scale === 1 && !compare && !view.gifCrop.enabled &&
+        !wave && !assembly && !cycling && !hubLayers.triangle.enabled && !hubLayers.compare.enabled
+        ? hubPhaseLayout(w,h,ratio) : null;
       const grid = {x,y,scale,width:w,height:h,center,square:options.square};
       const gridKey = JSON.stringify(grid);
       // Keep the previous composite until all layers share both this step and camera.
@@ -13180,11 +13255,12 @@
       positionTransport(raster, scale, rect, w, h, wholeStudy || cycling);
       if (fieldActions) {
         const showActions = hasMainField && !editConstruction && !builder?.editing && !scenePlayer && !view.gifCrop.enabled;
-        const screen = hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
+        const screen = phaseGrid ? fieldScreenRect(rect,0,0,w,h,1,phaseGrid) :
+          hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
         playbackBounds.set(canvas, screen ?? fieldScreenRect(rect, x, y, w, h, scale, bounds));
-        if (fieldAxis) positionFieldAxes(rect, hideBuilderGuides ? null : screen, x, y, w, h, scale, axes);
+        if (fieldAxis) positionFieldAxes(rect, phaseGrid || hideBuilderGuides ? null : screen, x, y, w, h, scale, axes);
         if (fieldActions.parentElement === fieldStage)
-          positionFieldActions(rect, showActions ? screen : null, printedField, false, raster.selection);
+          positionFieldActions(rect, showActions ? screen : null, phaseGrid ? null : printedField, false, raster.selection);
       }
       if (wave) {
         combinedView.hidden = true;
@@ -13253,6 +13329,18 @@
       renderingPhaseSource = halfPhases && !cycling;
       const centerSource = assembly === "center" ? paintCenterAssembly(ratio, scale, bounds, marks) : null;
       const fillOnly = onlyContourCells();
+      if (phaseGrid && Math.max(field.W,field.H)+7 <= phaseGrid.slot) {
+        hideCornerCopies();
+        clearVertexFlash();
+        combinedView.hidden = true;
+        paintHubPhaseGrid(phaseGrid,w,marks);
+        context.putImageData(pixels,0,0);
+        triangleViewport = {x,y,scale,width:w,height:h};
+        paintTriangleLayer(context);
+        strobeRendering = false;
+        updateLabels(1,null,fillOnly);
+        return;
+      }
       if (cycling) {
         hideCornerCopies();
         clearVertexFlash();
@@ -19971,6 +20059,7 @@
   function loadShareScene(singlePendulum = false) {
     try {
       const scene = readShareScene();
+      if (hubPhasePreset && scene?.fitWindow) scene.settings.rows = hubWindowRows() ?? scene.settings.rows;
       restoreAppearance(scene?.appearance);
       if (scene?.ink) inkLab?.load(scene.ink,{persist:false});
       if (scene && hubScene && !hubPreset) {
@@ -22336,7 +22425,7 @@
     const narrowSides=sideWorkspace && !phases;
     const {axis,playEnd,arrowRatio,sideRoom,maxDiagonal,tip} =
       lowerPlayGeometry(left,right,dock,lowerEnd,dockTop,narrowSides);
-    const extend=draftTwo && mainTab && !hubPlayer && !sideWorkspace && !scenePlayer;
+    const extend=sharedPlayer && !sideWorkspace;
     const playTop = clamp(field.bottom,extend ? top : Math.max(top,tip),playEnd);
     const lowerHeight=playEnd-playTop;
     const diameter = Math.min(lowerHeight,maxDiagonal);
@@ -22344,7 +22433,7 @@
     // bottom dock, the upper control stays reachable even with no free space.
     const upperDock=topTransport?.topPlay.getBoundingClientRect();
     // The small top control overlays the main diamond, just like the bottom dock.
-    const atWindowTop = draftTwo && mainTab && !hubPlayer && !sideWorkspace && upperDock?.height;
+    const atWindowTop = extend && upperDock?.height;
     const rowBottom = upperPlayerStart();
     const upperStart = Math.max(rowBottom, atWindowTop ? 0 : Math.max(top,upperDock?.bottom ?? top));
     const upperRoom=Math.min(field.top,playTop)-upperStart;
@@ -27017,7 +27106,7 @@
       host, byId, draftTwo:modernTransport, branded:mainTab || modernTransport,
       controls:mountRhombTransport(), mountStrobeShortcuts, syncFrameSlider,
       onFrameGuide(setBottom) { setFrameGuideBottom = setBottom; },
-      fieldBoard:mainTab ? fieldBoard : null,
+      fieldBoard:mainTab || hubPlayer ? fieldBoard : null,
       getFrames() {
         if(constructionFrames)return {actual:constructionFrames.at,target:null};
         const wave = fieldWave?.values ? fieldWave : null;
@@ -27137,7 +27226,7 @@
     controls.hidden = false;
     const fieldBackgroundButton = byId("romb-hub-field-background");
     const fieldBackgroundKey = "zerk_hub_rhomb_field_background";
-    try { setHubFieldBackground(localStorage.getItem(fieldBackgroundKey) === "on"); } catch { setHubFieldBackground(false); }
+    try { setHubFieldBackground(localStorage.getItem(fieldBackgroundKey) !== "off"); } catch { setHubFieldBackground(true); }
     fieldBackgroundButton.addEventListener("click", () => {
       const enabled = fieldBackgroundButton.getAttribute("aria-pressed") !== "true";
       setHubFieldBackground(enabled);
@@ -28162,8 +28251,38 @@
     };
     document.head.append(tuning);
   }
-  const observer = new ResizeObserver(redraw);
+  function resizeViewport() {
+    if (hubPhaseMenu) hubMenuEdge = hubPhaseMenu.getBoundingClientRect().right;
+    if (hubPhasePreset && fitWindow && !libraryRestoring && field && !hubLayers.triangle.enabled &&
+        !hubLayers.compare.enabled && (view.scale === null || view.scale === 1)) {
+      const next = hubWindowRows();
+      if (next && next !== Number(size.value)) {
+        const scene = capturePathScene();
+        scene.settings.rows = next;
+        scene.fitWindow = true;
+        scene.frame = seekTarget ?? frame;
+        scene.routes = scene.routes.map(changes => new Map(changes));
+        scene.cameras = [];
+        scene.scrollTop = 0;
+        resumeHubScene = resumeHubScene || playing;
+        setSize(next);
+        reset(scene);
+        return;
+      }
+    }
+    redraw();
+  }
+  // The CSS size can stay unchanged when the window moves to another display.
+  function watchHubResolution() {
+    matchMedia("(resolution: "+devicePixelRatio+"dppx)").addEventListener("change", () => {
+      watchHubResolution();
+      resizeViewport();
+    }, {once:true});
+  }
+  if (hubPhasePreset) watchHubResolution();
+  const observer = new ResizeObserver(resizeViewport);
   observer.observe(canvas);
+  if (hubPhaseMenu) observer.observe(hubPhaseMenu);
   if (fieldTurn) observer.observe(fieldStage);
   if (!hubFour && !hubScene && !variantPane && coinSquareButton) observer.observe(combinedCanvas);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);

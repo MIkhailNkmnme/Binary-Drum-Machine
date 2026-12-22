@@ -435,7 +435,7 @@ window.RhombTransport = (() => {
     footer.setAttribute("aria-label", "Кадры и воспроизведение");
     byId("romb-speed-caption").textContent = "Скорость";
     speed.setAttribute("aria-label", "Скорость воспроизведения");
-    const serpBrand = draftTwo && document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)");
+    const serpBrand = draftTwo && (host.classList.contains("romb-hub-player") || document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)"));
     function brandArrow(name, direction, action, step) {
       const button = document.createElement("button"), label = document.createElement("span");
       button.type = "button";
@@ -486,23 +486,21 @@ window.RhombTransport = (() => {
     }
     brandRight.append(brandDomain, stepCounter, footerSpeed);
     const handset = byId("romb-handset");
-    // The Hub has no handset menu. Reuse the single-row controls on small
-    // screens while leaving the two-frame switch in the Hub footer.
+    // The Hub keeps the compact frame guide in both layouts. Only the
+    // touch sizing changes when the screen becomes narrow.
     const hubMobile = host.classList.contains("romb-hub-player") &&
       matchMedia("(max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse)");
-    let compact = !!handset;
+    const compact = !!handset || !!hubMobile;
     if (hubMobile) {
       const syncLayout = () => {
-        compact = hubMobile.matches;
-        host.classList.toggle("romb-draft-mobile", compact);
-        footer.classList.toggle("romb-compact-transport", compact);
+        host.classList.toggle("romb-draft-mobile", hubMobile.matches);
       };
       syncLayout();
       hubMobile.addEventListener("change", syncLayout);
     }
+    footer.classList.toggle("romb-compact-transport", compact);
     if (handset) {
       // Keep the two frame controls accessible without a hover menu on the transport.
-      footer.classList.add("romb-compact-transport");
       loopMenu.className = "gz-hx gz-pair gz-split romb-step-pair";
       loopMenu.setAttribute("role","group");
       loopMenu.setAttribute("aria-label","Переключение двух кадров");
