@@ -318,7 +318,7 @@ window.HubOptics = function (options) {
     const size=ctx.canvas.width, radius=(size/zoom-1)/2;
     ctx.fillStyle = voidColor || "#0b1923";
     ctx.fillRect(0,0,size,size);
-    const digits=zoom>=digitMinScale && digitLayout(zoom);
+    const digits=zoom>=digitMinScale && options.digitsEnabled() && digitLayout(zoom);
     for (let dy=-radius;dy<=radius;dy++) for (let dx=-radius;dx<=radius;dx++) {
       if (Math.abs(dx)+Math.abs(dy)>radius) continue;
       const col=x+dx, row=y+dy;

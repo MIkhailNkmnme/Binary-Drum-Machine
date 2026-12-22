@@ -1625,7 +1625,11 @@
   let holeColorFocus = null, screenHoleFocus = null;
   const holeFocusMasks = new WeakMap();
   const bitShareFormat = new Intl.NumberFormat("ru", {style:"percent", maximumFractionDigits:1});
-  let showBitDigits = autoBitDigits, showBitCenters = false, showBitGrid = false;
+  const hubDigitKey="zerk_hub_bit_digits";
+  let showBitDigits = autoBitDigits || hubPlayer, showBitCenters = false, showBitGrid = false;
+  if (hubPlayer) {
+    try { showBitDigits=localStorage.getItem(hubDigitKey)!=="off"; } catch { /* Default on. */ }
+  }
   let showBitContours = false, showCellContours = false, showContourFill = false;
   let contourFillOnly = false, contourPaletteOpen = false, contourPaletteInks;
   let cellContourBits = 0b11, contourFillBits = 0b11, contourFillColors = 0b1111;
@@ -2501,7 +2505,9 @@
     showStatistics = !fieldReadout && (saved.showStatistics === true || saved.showFrameInfo === true);
     options.showFrameInfo = showStatistics;
     showBitCenters = draftTwo && saved.showBitCenters === true;
-    showBitDigits = autoBitDigits || (!showBitCenters && saved.showBitDigits === true);
+    // Older Hub presets stored false even when the phase tree drew digits.
+    // Respect the explicit Hub preference across preset changes.
+    if (!hubPlayer) showBitDigits = autoBitDigits || (!showBitCenters && saved.showBitDigits === true);
     showBitGrid = draftTwo && saved.showBitGrid === true;
     showFieldAxisA = draftTwo && saved.showFieldAxisA === true;
     showDiagonalFill = saved.showDiagonalFill === true;
@@ -13211,11 +13217,12 @@
       hubPhaseBuffer.shape=hubTreeShape(mid+1,radius,layout.aspect);
     }
     words.fill(0);
-    if (scale>1 && hubPhaseBuffer.cells?.length!==words.length)
+    const labeled=showBitDigits && scale>1 && !hubOptics?.blending;
+    if (labeled && hubPhaseBuffer.cells?.length!==words.length)
       hubPhaseBuffer.cells=new Uint8Array(words.length);
     const shown=hubOptics?.active ? hubOptics.plane(words.length) : null;
-    const cells=hubPhaseBuffer.cells;
-    if (scale>1) cells.fill(0);
+    const cells=labeled ? hubPhaseBuffer.cells : null;
+    cells?.fill(0);
     // Use the same residue order as treeFrame. Only the visible part of
     // each tile is traversed when zoomed in. Empty cells leave neighbours intact.
     const ox=layout.x-Math.floor(scale/2), oy=layout.y-Math.floor(scale/2);
@@ -13242,13 +13249,12 @@
             words.fill(ink,line*w+start,line*w+end);
             if (shown) shown.fill(val[i],line*w+start,line*w+end);
           }
-          cells[first*w+start]=val[i]+1;
+          if (cells) cells[first*w+start]=val[i]+1;
         }
       }
     }
     // Capture the finished glyph once per phase cell. A blended cell
     // can have a different result at each pixel and needs individual bits.
-    const labeled=scale>1 && !hubOptics?.blending;
     if (labeled) drawPhaseDigits(words,cells,w,h,scale,-ox,-oy,false);
     if (shown) hubOptics.display(words,labeled ? null : shown,w,h,colorWords);
   }
@@ -19142,6 +19148,7 @@
     host.append(tab,group);
     if (hubPlayer || (draftTwo && !hubFour && !hubScene)) {
       hubOptics=window.HubOptics({canvas,host,redraw,digitLayout,digitMinScale,
+        digitsEnabled:()=>!hubPlayer || showBitDigits,
         secondary:!hubPlayer && ".romb-free-phase-surface,.romb-phase-image,.romb-assembly-field"});
     }
     const paletteKey="romb-serp-colors-v1";
@@ -19297,7 +19304,7 @@
     const operations=[];
     let gridScale=1, gridX=0, gridY=0;
     let shiftX=0, shiftY=0, fixed=null, direction=0, motionTimer=null;
-    let pinGrid, autoGrid;
+    let pinGrid, autoGrid, digitToggle;
     const arrows=[];
     const directions=[[0,-1,"вверх","▲"],[-1,0,"влево","◀"],[1,0,"вправо","▶"],[0,1,"вниз","▼"]];
     const motionKey="romb-hub-grid-motion-v1";
@@ -19350,6 +19357,19 @@
           sync();
         });
       }
+      digitToggle=command("digits","Цифры 0 и 1 на поле и в лупе","01");
+      digitToggle.classList.add("hub-motion");
+      digitToggle.setAttribute("aria-controls","romb-field");
+      digitToggle.addEventListener("click",()=>{
+        showBitDigits=!showBitDigits;
+        if (showBitDigits) showBitCenters=false;
+        if (!hubSnapshot) {
+          try { localStorage.setItem(hubDigitKey,showBitDigits ? "on" : "off"); } catch { /* Optional. */ }
+        }
+        sync();
+        syncEdgeButtons();
+        redraw();
+      });
       pinGrid=command("pin-grid","Закрепить сетку при перемещении построения","Фикс");
       autoGrid=command("auto-grid","Автоматическое движение сетки","Авто");
       pinGrid.classList.add("hub-logic","hub-motion");
@@ -19388,10 +19408,11 @@
       // Each grid track spans half a button diagonal.
       const rows=[[swatches[0],swatches[2],swatches[1]],[plain,restore],
         [buttons[9],buttons[1],rotate],[buttons[0],buttons[2]],[buttons[3],buttons[4],buttons[5]],
-        [buttons[6],buttons[8]],[buttons[7]],operations.slice(0,2),[pinGrid,arrows[0],operations[2]],
+        [buttons[6],buttons[8]],[digitToggle,buttons[7],null],operations.slice(0,2),[pinGrid,arrows[0],operations[2]],
         [],[arrows[1],autoGrid,arrows[2]],[],[arrows[3]]];
       group.classList.add("hub-diamonds");
       for (const [y,row] of rows.entries()) for (const [i,node] of row.entries()) {
+        if (!node) continue;
         node.classList.remove("gz-hx");
         node.style.gridColumn=(4-row.length+2*i)+" / span 2";
         node.style.gridRow=(y+1)+" / span 2";
@@ -19419,6 +19440,8 @@
         button.setAttribute("aria-pressed",String(!!layer && operation===button.value));
       }
       if (hubPlayer) {
+        digitToggle.setAttribute("aria-pressed",String(showBitDigits));
+        digitToggle.title=(showBitDigits ? "Скрыть" : "Показать")+" цифры 0 и 1 на поле и в лупе";
         const running=motionTimer!==null;
         pinGrid.disabled=autoGrid.disabled=!layer;
         pinGrid.setAttribute("aria-pressed",String(!!fixed));
@@ -19566,7 +19589,7 @@
         if (layer) draw(layer.width,layer.height,true);
       },
       capture() {
-        return {colors:colors.slice(),plainColor,operation,tip,turns,motion:motionState()};
+        return {colors:colors.slice(),plainColor,operation,tip,turns,motion:motionState(),digits:showBitDigits};
       },
       restore(saved) {
         const color=c=>typeof c==="string" && /^#[0-9a-f]{6}$/i.test(c);
@@ -19584,6 +19607,7 @@
         }
         applyPlain(saved.plainColor);
         hubOptics.setMode(operation=saved.operation);
+        if (typeof saved.digits==="boolean") showBitDigits=saved.digits;
         restoreMotion(saved.motion);
         turns=saved.turns;
         tip=saved.tip;
