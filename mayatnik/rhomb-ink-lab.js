@@ -425,6 +425,16 @@
       const only=o.parityOnly;
       return only && bitAt(n,only.depth)!==only.side;
     }
+    function originalInk(f,k) {
+      if (hidesBit(f.val[k])) return 0;
+      const v=f.ink[k];
+      const isNew=changed(f,k);
+      if (hiddenByStep(isNew)) return 0;
+      const offset=isNew && o.fresh ? 2 : !isNew && o.old ? 4 : 0;
+      const ink=levelWord(v,offset+f.val[k]);
+      if (!ink || isNew || o.steadyOpacity===100) return ink;
+      return ((ink&0xffffff)|(Math.round(o.steadyOpacity*255/100)<<24))>>>0;
+    }
     function hiddenByStep(isNew) {
       return (!isNew && !o.steadyOpacity) || (o.ageOnly && !(isNew?o.fresh:o.old));
     }
@@ -1749,7 +1759,7 @@
         zeroTools.append(pickerLabel,solid,linked,brightness);
         settings.append(zeroTools);
         strip=window.RhombParityStrip.mount({
-          board,settings,options:()=>o,bitAt,
+          board,settings,options:()=>o,bitAt,originalInk,
           onOpenChange(open) {
             stripButton.setAttribute('aria-pressed',String(open));
             if (open) {
@@ -2168,13 +2178,8 @@
       ink(f,k) {
         const v=f.ink?.[k];
         if (o.mode==='levels') {
-          if (v===undefined || f.val[k]<0 || hidesBit(f.val[k]) || outsideParity(v)) return 0;
-          const isNew=changed(f,k);
-          if (hiddenByStep(isNew)) return 0;
-          const offset=isNew && o.fresh ? 2 : !isNew && o.old ? 4 : 0;
-          const ink=levelWord(v,offset+f.val[k]);
-          if (!ink || isNew || o.steadyOpacity===100) return ink;
-          return ((ink&0xffffff)|(Math.round(o.steadyOpacity*255/100)<<24))>>>0;
+          if (v===undefined || f.val[k]<0 || outsideParity(v)) return 0;
+          return originalInk(f,k);
         }
         return painted(v)?(0xff000000|(v&RGB))>>>0:0;
       }};

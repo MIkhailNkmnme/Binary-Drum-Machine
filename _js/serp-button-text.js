@@ -71,7 +71,7 @@
   }
 
   // Both axis switches in a row share one caption outside the buttons.
-  const controls = '#romb-parity-strip :is(.level-parity output,.level-steps span), .romb-axis-row > span, .romb-axis-subheading, button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-title, .romb-checker-pair > .gz-pm, #romb-level-groups .level-parity output, ' +
+  const controls = '#romb-parity-strip :is(header output,tbody th,.level-parity output,.level-steps span), .romb-axis-row > span, .romb-axis-subheading, button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-title, .romb-checker-pair > .gz-pm, #romb-level-groups .level-parity output, ' +
     '#romb-level-groups :is(.level-palette-name,.level-filter label,.level-gradient,#romb-level-visibility-status,input[type=number]), ' +
     '#romb-ink-lab :is(.ink-select b,.ink-select i,.ink-result), #romb-level-list :is(form label,form output,.level-rows)';
   const skip = 'svg, .gz-ic, .zgh-icon, .zgh-pin, .zgh-arrow, .romb-draft-reload, [contenteditable], .hubPresetName';
@@ -200,7 +200,7 @@
       if (control.ownerDocument !== document || !control.isConnected || !control.clientWidth) return;
       const readout = control.matches("#romb-level-groups .level-parity output");
       const inGroup = !control.closest(".romb-top-tab") && control.closest(
-        ".romb-control-group,#romb-builder-tools,#romb-zen,#romb-parity-launcher,#romb-parity-strip header,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,.romb-links");
+        ".romb-control-group,#romb-builder-tools,#romb-zen,#romb-parity-launcher,#romb-parity-strip,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,.romb-links");
       // Numeric inputs have no text nodes. Give the table one inherited
       // face, without measuring every row whenever a colour changes.
       if (control.matches("#romb-level-groups :is(input[type=number],.level-rows)")) {
@@ -260,7 +260,7 @@
           ctx.font = faces.both.replace("16px", narrowSize + "px");
         }
         const canShorten = inGroup && !part.childElementCount && /[А-Яа-яЁё]/.test(label) &&
-          !part.matches("output,[style*='--swatches']");
+          !part.matches("output,th,[style*='--swatches']");
         let short = canShorten ? fitLabel(label, space) : "";
         if (short && part.matches(".ink-select i") && / \d+$/.test(label)) {
           const suffix=label.slice(label.lastIndexOf(" "));

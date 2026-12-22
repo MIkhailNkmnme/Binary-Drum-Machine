@@ -1,7 +1,7 @@
 /* Two complementary masks of the same source coordinates at each level bit. */
 (() => {
   'use strict';
-  function mount({board,settings,options,select,onOpenChange,colour,bitAt}) {
+  function mount({board,settings,options,select,onOpenChange,colour,bitAt,originalInk}) {
     const el=(tag,props={})=>Object.assign(document.createElement(tag),props);
     const root=el('section',{id:'romb-parity-strip'});
     root.setAttribute('aria-label','Чётные и нечётные уровни по разрядам');
@@ -157,39 +157,72 @@
         syncPlay();
       }
     }
+    const sourceRow=el('tr'), original=el('td',{className:'parity-side parity-original'});
+    original.setAttribute('aria-label','Исходное поле');
+    sourceRow.append(original);
+    body.append(sourceRow);
     let expanded=false;
+    const gallery=()=>!popup || expanded;
+    function syncLayout(){
+      root.toggleAttribute('data-gallery',gallery());
+      sourceRow.hidden=!gallery();
+      if (!gallery()) {
+        body.style.removeProperty('width');
+        body.style.removeProperty('height');
+      }
+      overview.textContent=expanded ? 'Настройки' : popup ? 'Все ромбы' : 'Во всё поле';
+      overview.title=expanded ? 'Вернуть настройки ленты' : 'Вместить все разряды на поле без панели настроек';
+      arrange();
+    }
     function setOverview(value){
       expanded=value;
       root.toggleAttribute('data-overview',value);
       overview.setAttribute('aria-pressed',String(value));
-      overview.textContent=value ? 'Лента слева' : 'Все ромбы';
-      overview.title=value ? 'Вернуть узкую ленту' : 'Вместить все разряды на поле';
       back.hidden=transport.hidden=!value;
       settings.hidden=value;
       rows.scrollTop=0;
-      arrange();
+      syncLayout();
     }
     overview.onclick=()=>setOverview(!expanded);
     back.onclick=()=>{close();showField();};
-    // Keep adjacent masks paired. Maximise their common scale over all column counts.
+    // The top row has an odd number of slots. Each lower row holds whole
+    // pairs. Half-slot grid tracks let both kinds of row share one centre.
     function arrange(){
-      if (!expanded || !cards.length || !bounds.length) return;
-      const w=rows.clientWidth-4,h=rows.clientHeight-4;
+      const count=cards.length;
+      if (!gallery() || !count || !bounds.length) return;
+      const w=rows.clientWidth-4, h=rows.clientHeight-4;
+      if (w<1 || h<1) return;
       const ratio=bounds.reduce((sum,b)=>sum+b.height/b.width,0);
-      let best=-1,columns=1;
-      for (let c=1;c<=cards.length;c++){
-        const height=h/Math.ceil(cards.length/c)-22;
-        const scale=Math.min((w/c-6)/2,height/ratio);
-        if (scale>best) {best=scale;columns=c;}
+      let best=0, columns=3, lines=1;
+      for (let c=3;c<=2*count+1;c++) {
+        const top=Math.floor((c-1)/2), below=Math.floor(c/2);
+        const n=1+Math.ceil((count-top)/below);
+        const size=Math.min(w/c,h/(ratio*n));
+        if (size>best) {best=size;columns=c;lines=n;}
       }
-      body.style.setProperty('--columns',columns);
-      body.style.setProperty('--lines',Math.ceil(cards.length/columns));
+      body.style.setProperty('--tracks',2*columns);
+      body.style.setProperty('--lines',lines);
+      body.style.width=Math.floor(best*columns)+'px';
+      body.style.height=Math.floor(best*ratio*lines)+'px';
+      const place=(box,x,y)=>{
+        box.style.gridColumn=(columns+2*x)+' / span 2';
+        box.style.gridRow=y;
+      };
+      place(original,0,1);
+      const top=Math.floor((columns-1)/2), below=Math.floor(columns/2);
+      cards.forEach(({sides},i)=>{
+        const k=i-top;
+        const row=k<0 ? 1 : 2+Math.floor(k/below);
+        const offset=k<0 ? i+1 : k%below+.5;
+        place(sides[1].box,-offset,row);
+        place(sides[0].box,offset,row);
+      });
     }
     function observeRows(view) {
       observer=new view.IntersectionObserver(visibleCards,{root:rows,rootMargin:'100px 0px'});
       resize=new view.ResizeObserver(arrange);
       resize.observe(rows);
-      for (const card of cards) observer.observe(card.node);
+      for (const card of cards) observer.observe(card.sides[1].box);
     }
     // Move the live controls and canvases together. Only viewport observers
     // and the animation clock belong to the window currently hosting them.
@@ -207,6 +240,7 @@
       move.textContent=child ? 'Вернуть слева' : 'В отдельное окно';
       move.title=child ? 'Вернуть ленту слева от основного поля' : 'Перенести ленту в отдельное окно';
       blocked.hidden=true;
+      syncLayout();
       observeRows(child || window);
       rows.scrollTop=scroll;
       settings.scrollTop=controlsScroll;
@@ -220,7 +254,7 @@
     }
     move.onclick=()=>{
       if (popup) return dock();
-      const width=Math.min(screen.availWidth,Math.max(320,root.offsetWidth));
+      const width=Math.min(screen.availWidth,expanded ? root.offsetWidth : 320);
       const height=Math.min(screen.availHeight,Math.max(360,root.offsetHeight));
       const child=window.open('','_blank','popup,resizable=yes,width='+width+',height='+height);
       if (!child) { blocked.hidden=false; return; }
@@ -274,6 +308,7 @@
     function open(){
       if (isOpen()) return close();
       root.hidden=false;
+      syncLayout();
       showField();
       root.focus({preventScroll:true});
       onOpenChange(true);
@@ -296,7 +331,7 @@
     }
     function choose(part){
       select(part);
-      if (!popup && (expanded || innerWidth<2*root.offsetWidth)) close();
+      if (!popup && part) close();
       showField();
     }
     all.onclick=()=>choose(null);
@@ -343,13 +378,14 @@
       if (raf || !nearby.size || !snapshot || !isOpen()) return;
       raf=(popup || window).requestAnimationFrame(()=>{
         raf=0;
+        // Paint small sets together, yielding between pairs on large fields.
+        const deadline=performance.now()+10;
         for (const card of nearby) if (card.generation!==generation) {
           draw(card);
           card.generation=generation;
           nearby.delete(card);
           nearby.add(card);
-          schedule();
-          break;
+          if (performance.now()>=deadline) { schedule(); break; }
         }
       });
     }
@@ -367,18 +403,18 @@
         const total=el('span',{className:'parity-total'});
         total.append(count);
         button.append(el('span',{className:'parity-name',textContent:name+' · '}),total);
-        button.dataset.short=depth+' · '+side;
-        button.title='Только '+name.toLowerCase()+' · разряд '+depth;
+        button.dataset.label='Только '+name.toLowerCase()+' · разряд '+depth;
         button.onclick=()=>choose({depth,side});
         box.append(button);
         return {box,button,count,canvases:[]};
       });
       // Keep array indices equal to the bit while matching the controls above.
       node.append(title,sides[1].box,sides[0].box);
-      const card=node.card={depth,node,sides,generation:-1};
+      const card={depth,node,sides,generation:-1};
+      sides[1].box.card=card;
       cards.push(card);
       body.append(node);
-      observer.observe(node);
+      observer.observe(sides[1].box);
     }
     function draw({depth,sides}){
       // One pass per visible pair. The full-resolution mask on the field never
@@ -395,6 +431,15 @@
           const ctx=canvas.getContext('2d'), image=ctx.createImageData(w,h);
           return {ctx,image,words:new Uint32Array(image.data.buffer)};
         });
+        // Build the unfiltered original during the first pair's scan.
+        let centre;
+        if (depth===1) {
+          const canvas=original.children[block];
+          if (canvas.width!==w) canvas.width=w;
+          if (canvas.height!==h) canvas.height=h;
+          const ctx=canvas.getContext('2d'), image=ctx.createImageData(w,h);
+          centre={ctx,image,words:new Uint32Array(image.data.buffer)};
+        }
         const totals=[0,0];
         for (let y=0;y<height;y++) {
           const row=Math.floor(y/scale)*w;
@@ -406,9 +451,12 @@
             if (word===undefined) {word=colour(n,bit);colours.set(key,word);}
             const side=bitAt(n,depth);
             totals[side]++;
-            images[side].words[row+Math.floor(x/scale)]=word;
+            const pixel=row+Math.floor(x/scale);
+            images[side].words[pixel]=word;
+            if (centre) centre.words[pixel]=originalInk(snapshot.sources[block],k);
           }
         }
+        if (centre) centre.ctx.putImageData(centre.image,0,0);
         images.forEach(({ctx,image},side)=>{
           ctx.putImageData(image,0,0);
           ctx.canvas.dataset.cells=String(totals[side]);
@@ -420,7 +468,8 @@
       nearby.clear();
       if (raf) (popup || window).cancelAnimationFrame(raf);
       raf=0;
-      body.replaceChildren();
+      original.replaceChildren();
+      body.replaceChildren(sourceRow);
       cards.length=0;
       snapshot=null;
       bounds=[];
@@ -450,19 +499,27 @@
       caption.textContent=current.kind+' '+current.number+' · 1–'+maxDepth;
       while (cards.length>maxDepth) {
         const card=cards.pop();
-        observer.unobserve(card.node);
+        observer.unobserve(card.sides[1].box);
         nearby.delete(card);
         card.node.remove();
       }
       while (cards.length<maxDepth) add(cards.length+1);
-      if (expanded && layoutChanged) arrange();
+      if (layoutChanged) {
+        while (original.children.length>bounds.length) original.lastChild.remove();
+        for (const [i,b] of bounds.entries()) {
+          if (!original.children[i]) original.append(el('canvas',{width:1,height:1}));
+          original.children[i].style.setProperty('--ratio',String(b.width/b.height));
+        }
+        body.style.setProperty('--blocks-layout',bounds.map(b=>'minmax(0,'+b.height/b.width+'fr)').join(' '));
+        arrange();
+      }
       for (const {depth,sides} of cards) {
         const counts=[0,0];
         for (const [n,pair] of current.bins) counts[bitAt(n,depth)]+=pair[0]+pair[1];
         sides.forEach(({box,button,count,canvases},side)=>{
           count.data=fmt.format(counts[side]);
           box.style.setProperty('--blocks',current.sources.length);
-          button.setAttribute('aria-label',button.title+' · '+count.data);
+          button.setAttribute('aria-label',button.dataset.label+' · '+count.data);
           button.setAttribute('aria-pressed',String(only?.depth===depth && only.side===side));
           while (canvases.length>current.sources.length) canvases.pop().remove();
           current.sources.forEach(({W,H},block)=>{
@@ -476,8 +533,7 @@
             const {width,height}=bounds[block];
             canvas.style.aspectRatio=width+' / '+height;
             canvas.style.setProperty('--ratio',String(width/height));
-            canvas.title=button.title+' · '+W+' × '+H+(current.sources.length>1?' · блок '+(block+1):'');
-            canvas.setAttribute('aria-label',canvas.title);
+            canvas.setAttribute('aria-label',button.dataset.label+' · '+W+' × '+H+(current.sources.length>1?' · блок '+(block+1):''));
           });
         });
       }
