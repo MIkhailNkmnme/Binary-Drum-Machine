@@ -2010,11 +2010,15 @@
     const text=step===117 && sharedPlayer ? "М" : rate;
     if (number.textContent!==text) number.textContent=text;
   }
+  function placeSpeedPointer(x) {
+    speedValue.style.left=x+"px";
+    if (deferredSpeed) byId("romb-hub-brand-anchor")?.style.setProperty("--speed-x",x+"px");
+  }
   function previewSpeed(step,position,width) {
     if (step===null) return updateSpeed();
     if (!speed.hasAttribute("data-speed-preview")) speed.setAttribute("data-speed-preview","");
     // Follow the pointer continuously, even between discrete speed settings.
-    speedValue.style.left=sliderThumbX(width,position*100)+"px";
+    placeSpeedPointer(sliderThumbX(width,position*100));
     showSpeedRate(step,speedRate(step,speedDelay(step)));
   }
   function updateSpeed() {
@@ -2048,7 +2052,7 @@
     const thumb = syncSliderOutline(speedDecoration, width, progress);
     speedDecoration.track.style.setProperty("--speed-progress", progress + "%");
     if (modernTransport) {
-      speedValue.style.left = thumb + "px";
+      placeSpeedPointer(thumb);
       return;
     }
     const labelWidth = speedValue.offsetWidth;

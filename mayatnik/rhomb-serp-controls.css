@@ -1008,10 +1008,12 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       :is(#romb-controls, .romb-top-tab, .romb-size-tab, #romb-level-groups,
           #romb-parity-launcher, #romb-level-color-editor, #romb-current-average,
           #romb-view-group, #romb-phase-tabs, #romb-wave-tabs, #romb-find-panel,
-          #romb-search-count, #romb-serp-group, #romb-global-history > :not(#romb-top-play),
+          #romb-search-count, #romb-serp-group,
           #romb-triangle-title, #romb-draft-tip, #romb-fit-measures, .romb-dimension-layer) {
     &, & * { visibility:hidden !important; pointer-events:none !important; }
   }
+  #rhomb-pendulum[data-strip-enlarged]:has(#romb-parity-strip[data-on-field]:not([hidden]))
+      #romb-hub-watermark.romb-standalone-transport { z-index:40; }
   /* On phones the normal controls precede the board in document flow.
      Keep just the four strip groups over the corners of the field. */
   #rhomb-pendulum.romb-draft-mobile:not(.romb-zen):has(#romb-parity-strip[data-on-field]:not([hidden]))
@@ -1297,6 +1299,29 @@ html.romb-draft-two:not(.romb-hub-scene,.romb-hub-four) #rhomb-pendulum #romb-hu
 }
 html.romb-hub-scene #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor::before {
   content:none;
+}
+/* The two outside edges meet the tips of Reset and Speed. Clip only the
+   backing, leaving the frame guide and the full speed track accessible. */
+html.romb-draft-two:not(.romb-hub-scene,.romb-hub-four) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+  --speed-half:calc(var(--edge-base,63px) / 2);
+  &[data-panel-ends] { background:transparent; }
+  &[data-panel-ends]::before {
+    inset:auto calc(var(--speed-origin-right) - var(--speed-x,0px) - var(--speed-half)) 0 var(--reset-start);
+    height:var(--edge-depth,32px);
+    clip-path:polygon(var(--reset-half) 0,calc(100% - var(--speed-half)) 0,100% 100%,0 100%);
+  }
+  & .romb-frame-speed { align-self:end; }
+  & #romb-speed-value {
+    --serp-tip:var(--serp-up);
+    --romb-pointer-width:var(--edge-base,63px);
+    height:var(--edge-depth,32px);
+    &::before {
+      background-color:#000 !important;
+      clip-path:polygon(50% 0,100% 100%,0 100%);
+      pointer-events:auto;
+    }
+    &::after { content:none; }
+  }
 }
 @scope (html.romb-draft-two:not(.romb-hub-four),html.romb-hub-scene) {
   #rhomb-pendulum:has(#romb-board[data-field-background="white"]:not(.romb-field-without-background)) {

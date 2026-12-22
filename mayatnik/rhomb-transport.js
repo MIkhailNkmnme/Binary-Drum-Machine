@@ -832,6 +832,18 @@ window.RhombTransport = (() => {
           brandAnchor.style.setProperty("--panel-guide", (guideY-anchor.top-brandAnchor.clientTop)+"px");
           brandAnchor.style.setProperty("--panel-left", (left.width ? Math.min(0,left.left-anchor.left) : 0)+"px");
           brandAnchor.style.setProperty("--panel-right", (right.width ? Math.min(0,anchor.right-right.right) : 0)+"px");
+          if (serpBrand && !hubPlayer) {
+            // Measure the track here, never on pointermove. On phones both
+            // wings use display:contents, so use the controls themselves.
+            const reset=byId("romb-reset").getBoundingClientRect();
+            const track=speed.parentElement.getBoundingClientRect();
+            brandAnchor.toggleAttribute("data-panel-ends",!!(reset.width && track.width));
+            if (reset.width && track.width) {
+              brandAnchor.style.setProperty("--reset-start", (reset.left-anchor.left-brandAnchor.clientLeft)+"px");
+              brandAnchor.style.setProperty("--reset-half", reset.width/2+"px");
+              brandAnchor.style.setProperty("--speed-origin-right", (anchor.right-track.left-brandAnchor.clientLeft)+"px");
+            }
+          }
           if (serpBrand) brandAnchor.style.setProperty("--strip-height", button.height / 2 + "px");
         }
         playBounds = {originY:anchor.top+brandAnchor.clientTop,
@@ -850,6 +862,7 @@ window.RhombTransport = (() => {
       };
       const brandResize = new ResizeObserver(positionBrandScrubber);
       for (const element of [brandName, brandDomain, brandAnchor, play]) brandResize.observe(element);
+      if (serpBrand && !hubPlayer) brandResize.observe(speed.parentElement);
       if (handset && draftTwo) for (const wing of [brandLeft, brandRight]) brandResize.observe(wing);
       window.addEventListener("resize", positionBrandScrubber);
       document.addEventListener("fullscreenchange", positionBrandScrubber);
