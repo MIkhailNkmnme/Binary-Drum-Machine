@@ -151,7 +151,65 @@
     },true);
     return ()=>{if (!drag) placePanel();};
   }
-  function mount({board,settings,previewStorage,levelGroups,afterReturn,paletteBounds,grid,gridItems,redraw,options,select,onOpenChange,colour,bitAt,originalInk}) {
+  // A band describes the first and last occupied edge in one screen row
+  // (or column). Include every source cell touched by a reduced pixel.
+  function screenBands(profile,lines,span,start,length,cross,extent) {
+    const lo=new Int32Array(lines).fill(span), hi=new Int32Array(lines);
+    if (!profile) return {lo:lo.fill(0),hi:hi.fill(span)};
+    const factor=profile.lo.length/length;
+    for (let i=0;i<lines;i++) {
+      const first=Math.max(0,Math.floor((i-start)*factor));
+      const end=Math.min(profile.lo.length,Math.ceil((i+1-start)*factor));
+      for (let n=first;n<end;n++) {
+        if (profile.hi[n]<=profile.lo[n]) continue;
+        lo[i]=Math.max(0,Math.min(lo[i],Math.floor(cross+profile.lo[n]*extent)));
+        hi[i]=Math.min(span,Math.max(hi[i],Math.ceil(cross+profile.hi[n]*extent)));
+      }
+    }
+    return {lo,hi};
+  }
+  function footprint(x,y,w,h,outline,rect={x,y,w,h}) {
+    const sx=rect.w/(outline?.cols || 1), sy=rect.h/(outline?.rows || 1);
+    return {x,y,w,h,
+      xBands:screenBands(outline?.across,h,w,rect.y-y,rect.h,rect.x-x,sx),
+      yBands:screenBands(outline?.down,w,h,rect.x-x,rect.w,rect.y-y,sy)};
+  }
+  const clearance=2;
+  // Start in disjoint slots. Slide only through free space, stopping at
+  // the first contour in the direction of travel, including diagonal tips.
+  function approach(tile,axis,goal,obstacles) {
+    const horizontal=axis==='x', cross=horizontal?'y':'x', key=horizontal?'xBands':'yBands';
+    const dir=Math.sign(goal-tile[axis]);
+    let travel=Math.abs(goal-tile[axis]);
+    const a=tile[key];
+    for (const other of obstacles) {
+      if (!travel) break;
+      if (other===tile) continue;
+      const b=other[key], offset=tile[cross]-other[cross];
+      const first=Math.max(0,-offset-clearance);
+      const end=Math.min(a.lo.length,b.lo.length-offset+clearance);
+      for (let i=first;i<end;i++) {
+        if (a.hi[i]<=a.lo[i]) continue;
+        const j0=Math.max(0,i+offset-clearance), j1=Math.min(b.lo.length-1,i+offset+clearance);
+        for (let j=j0;j<=j1;j++) {
+          if (b.hi[j]<=b.lo[j]) continue;
+          const distance=dir>0 ? other[axis]+b.lo[j]-tile[axis]-a.hi[i]
+            : tile[axis]+a.lo[i]-other[axis]-b.hi[j];
+          if (distance<0) {
+            const reverse=dir>0 ? tile[axis]+a.lo[i]-other[axis]-b.hi[j]
+              : other[axis]+b.lo[j]-tile[axis]-a.hi[i];
+            if (reverse<0) return;
+            continue;
+          }
+          travel=Math.min(travel,Math.max(0,distance-clearance));
+          if (!travel) return;
+        }
+      }
+    }
+    tile[axis]+=dir*travel;
+  }
+
+  function mount({board,settings,traceFieldOutline,previewStorage,levelGroups,afterReturn,paletteBounds,grid,gridItems,redraw,options,select,onOpenChange,colour,bitAt,originalInk}) {
     const el=(tag,props={})=>Object.assign(document.createElement(tag),props);
     const root=el('section',{id:'romb-parity-strip'});
     root.setAttribute('aria-label','Чётные и нечётные уровни по разрядам');
@@ -396,7 +454,7 @@
       root.toggleAttribute('data-on-field',onField());
       if (!onField()) {
         if (fieldArea) redraw?.();
-        fieldArea=null;
+        fieldArea=mainFrame=layout=null;
         body.querySelector('[data-in-main]')?.removeAttribute('data-in-main');
       }
       splitHeader(!popup && !expanded);
@@ -495,6 +553,68 @@
     // Reuse the real field for the current part. Thumbnails only occupy
     // the side columns and lower rows, in odd/even pairs of equal size.
     let fieldArea=null, previewLimit=2048;
+    let layout=null, mainFrame=null;
+    function setMainFrame(box,outline) {
+      if (!onField()) return;
+      if (mainFrame && mainFrame.outline===outline &&
+          ['left','top','right','bottom'].every(k=>mainFrame.box[k]===box[k])) return;
+      mainFrame={box,outline};
+      compact();
+    }
+    function compact() {
+      if (!layout || !onField() || !fieldArea) return;
+      const {slots,x,y,tw,th,middle,upper}=layout;
+      const obstacles=[], tiles=[];
+      const {box,outline}=bounds.length===1 && mainFrame || {box:fieldArea};
+      // Intersect a zoomed or panned main frame with its physical canvas clip.
+      const left=Math.floor(Math.max(box.left,fieldArea.left)-x);
+      const right=Math.ceil(Math.min(box.right,fieldArea.right)-x);
+      const top=Math.floor(Math.max(box.top,fieldArea.top)-y);
+      const bottom=Math.ceil(Math.min(box.bottom,fieldArea.bottom)-y);
+      if (right>left && bottom>top) {
+        obstacles.push(footprint(left,top,right-left,bottom-top,outline,
+          {x:box.left-x,y:box.top-y,w:box.right-box.left,h:box.bottom-box.top}));
+      }
+      const labelWidth=currentPart.offsetWidth;
+      if (labelWidth) obstacles.push(footprint(Math.floor(middle-labelWidth/2),0,labelWidth,currentPart.offsetHeight));
+      for (const slot of slots) {
+        const entry=shapes.get(slot.box);
+        const crop=bounds.length===1 && entry?.shape;
+        const empty=bounds.length===1 && entry && !crop;
+        slot.box.toggleAttribute('data-blank',!!empty);
+        if (empty) continue;
+        const profile=crop?.outline;
+        const width=Math.max(1,Math.floor((tw-clearance)*(crop ? profile.cols/crop.w : 1)));
+        const height=Math.max(1,Math.floor((th-clearance)*(crop ? profile.rows/crop.h : 1)));
+        const tile=footprint(Math.round(slot.x+(tw-width)/2),Math.round(slot.y+(th-height)/2),
+          width,height,profile);
+        tile.slot=slot;
+        tiles.push(tile);
+        obstacles.push(tile);
+      }
+      // The inner tiles settle first, then the outer ones follow. A second
+      // pass closes the space released by sliding past a sloping edge.
+      const cx=middle, cy=upper/2;
+      const distance=t=>Math.hypot(t.x+t.w/2-cx,t.y+t.h/2-cy);
+      tiles.sort((a,b)=>distance(a)-distance(b));
+      for (let pass=0;pass<2;pass++) for (const tile of tiles) {
+        const dx=Math.round(cx-tile.w/2), dy=Math.round(cy-tile.h/2);
+        if (tile.slot.below) {
+          approach(tile,'y',dy,obstacles);
+          approach(tile,'x',dx,obstacles);
+        } else {
+          approach(tile,'x',dx,obstacles);
+          approach(tile,'y',dy,obstacles);
+        }
+      }
+      for (const {slot,x,y,w,h} of tiles) {
+        const style=slot.box.style;
+        style.setProperty('--tile-x',x+'px');
+        style.setProperty('--tile-y',y+'px');
+        style.setProperty('--tile-w',w+'px');
+        style.setProperty('--tile-h',h+'px');
+      }
+    }
     function aroundField(only,w,h,ratio,pairs) {
       const chosen=only ? cards[only.depth-1].sides[only.side].box : original;
       const label=only ? 'Разряд '+only.depth+' · '+(only.side?'нечётные':'чётные') : 'Оригинал';
@@ -521,16 +641,11 @@
           if (size>best) {best=size;sides=side;perRow=n;lines=below;}
         }
       }
-      const tw=best, th=best*ratio, upper=h-th*lines;
+      const tw=Math.max(1,Math.floor(best)), th=Math.max(1,Math.floor(best*ratio)), upper=h-th*lines;
       previewLimit=Math.min(2048,Math.max(128,Math.ceil(2*Math.max(tw,th)*(devicePixelRatio||1))));
       body.style.width=w+'px';
       body.style.height=h+'px';
-      const place=(box,x,y)=>{
-        box.style.setProperty('--tile-x',x+'px');
-        box.style.setProperty('--tile-y',y+'px');
-        box.style.setProperty('--tile-w',tw+'px');
-        box.style.setProperty('--tile-h',th+'px');
-      };
+      const slots=[];
       const previous=body.querySelector('[data-in-main]');
       if (previous!==chosen) {
         previous?.removeAttribute('data-in-main');
@@ -544,22 +659,23 @@
           if (!box) return;
           const x=k<0 ? (side ? left : right-tw) :
             left+width/2+(2*(k%perRow)-cols+(side?0:1))*tw;
-          place(box===chosen ? original : box,x,y);
+          slots.push({box:box===chosen ? original : box,x,y,below:k>=0});
         });
       });
-      const margin=Math.min(18,width*.035);
       const x=frame.left+2, y=frame.top+2;
+      layout={slots,x,y,tw,th,middle:left+width/2,upper};
       currentPart.style.left=x+left+width/2+'px';
       currentPart.style.top=y+'px';
       // The canvas stops before the lower thumbnails. The player starts
       // after the whole strip, in screen coordinates even on a turned field.
-      const area={left:x+left+tw+margin,right:x+right-tw-margin,
-        top:y+Math.min(26,upper*.18),bottom:y+upper-Math.min(12,upper*.1),
+      const area={left:x+left+tw+clearance,right:x+right-tw-clearance,
+        top:y+Math.min(26,upper*.18),bottom:y+upper-clearance,
         playerTop:frame.bottom};
       if (!fieldArea || Object.keys(area).some(key=>area[key]!==fieldArea[key])) {
         fieldArea=area;
         redraw?.();
       }
+      compact();
     }
     function arrange(){
       if (!isOpen() || !cards.length || !bounds.length) return;
@@ -939,6 +1055,7 @@
           nearby.add(card);
           if (performance.now()>=deadline) { schedule(); break; }
         }
+        compact();
       });
     }
     function add(depth) {
@@ -969,6 +1086,85 @@
       body.append(node);
       observer.observe(node);
     }
+    const shapes=new WeakMap(), originalCanvases=[];
+    let shapeIndex=0;
+    function outlineFor(box) {
+      if (shapes.has(box)) return shapes.get(box);
+      const svg=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag);
+      const layer=svg('svg'), path=svg('path'), clip=svg('clipPath'), edge=svg('use');
+      const id='romb-preview-edge-'+(++shapeIndex);
+      layer.classList.add('parity-outline');
+      layer.setAttribute('aria-hidden','true');
+      layer.setAttribute('preserveAspectRatio','none');
+      path.id=id;
+      path.setAttribute('vector-effect','non-scaling-stroke');
+      clip.id=id+'-clip';
+      clip.setAttribute('clipPathUnits','objectBoundingBox');
+      edge.setAttribute('href','#'+id);
+      clip.append(edge);
+      layer.append(clip,path);
+      box.append(layer);
+      box.style.setProperty('--outline-clip','url(#'+clip.id+')');
+      const shape={layer,path,edge};
+      shapes.set(box,shape);
+      return shape;
+    }
+    // The mask has already been split by bit and filtered by the palette.
+    // Alpha, not RGB, distinguishes a black cell from an empty corner.
+    function previewOutline({image,words}) {
+      const {width:w,height:h}=image;
+      let left=w,right=0,top=h,bottom=0;
+      const start=new Int32Array(h).fill(w), end=new Int32Array(h);
+      const first=new Int32Array(w).fill(h), last=new Int32Array(w);
+      for (let y=0,k=0;y<h;y++) {
+        for (let x=0;x<w;x++,k++) {
+          if (!(words[k]>>>24)) continue;
+          if (start[y]===w) start[y]=x;
+          end[y]=x+1;
+          if (first[x]===h) first[x]=y;
+          last[x]=y+1;
+        }
+        if (!end[y]) continue;
+        left=Math.min(left,start[y]);
+        right=Math.max(right,end[y]);
+        top=Math.min(top,y);
+        bottom=y+1;
+      }
+      if (!bottom) return null;
+      // Bridge internal pattern holes without filling the open corners.
+      const outline=traceFieldOutline({left,top,right,bottom},(x,y)=>
+        x>=start[y] && x<end[y] && y>=first[x] && y<last[x]);
+      return {outline,left,top,w,h};
+    }
+    function paintPreview(target,box) {
+      const {image,ctx}=target, canvas=ctx.canvas;
+      const inline=onField() && bounds.length===1;
+      const shape=traceFieldOutline && bounds.length===1 ? previewOutline(target) : null;
+      box.toggleAttribute('data-outlined',inline && !!shape);
+      const crop=inline && shape;
+      const width=crop ? shape.outline.cols : image.width, height=crop ? shape.outline.rows : image.height;
+      if (canvas.width!==width) canvas.width=width;
+      if (canvas.height!==height) canvas.height=height;
+      ctx.putImageData(image,crop ? -shape.left : 0,crop ? -shape.top : 0);
+      if (!inline) {
+        if (shape) {
+          ctx.save();
+          ctx.translate(shape.left,shape.top);
+          ctx.strokeStyle='rgb(197 197 197 / 52%)';
+          ctx.lineWidth=Math.max(1,width/(canvas.clientWidth || width));
+          ctx.stroke(new Path2D(shape.outline.d));
+          ctx.restore();
+        }
+        return;
+      }
+      const entry=outlineFor(box);
+      entry.shape=shape;
+      if (!shape) return;
+      const {cols,rows,d}=shape.outline;
+      entry.layer.setAttribute('viewBox','0 0 '+cols+' '+rows);
+      entry.edge.setAttribute('transform','scale('+1/cols+' '+1/rows+')');
+      if (entry.path.getAttribute('d')!==d) entry.path.setAttribute('d',d);
+    }
     function draw({depth,sides}){
       // One pass per visible pair. The full-resolution mask on the field never
       // uses preview pixels. Large previews combine cells only for display.
@@ -979,17 +1175,13 @@
         const w=Math.ceil(width/scale), h=Math.ceil(height/scale);
         const images=sides.map(({canvases})=>{
           const canvas=canvases[block];
-          if (canvas.width!==w) canvas.width=w;
-          if (canvas.height!==h) canvas.height=h;
           const ctx=canvas.getContext('2d'), image=ctx.createImageData(w,h);
           return {ctx,image,words:new Uint32Array(image.data.buffer)};
         });
         // Reuse the first visible scan even when rank one is filtered out.
         let centre;
-        if (gallery() && depth===cards.find(card=>!card.node.hidden)?.depth) {
-          const canvas=original.children[block];
-          if (canvas.width!==w) canvas.width=w;
-          if (canvas.height!==h) canvas.height=h;
+        if (gallery() && (!inline || options().parityOnly) && depth===cards.find(card=>!card.node.hidden)?.depth) {
+          const canvas=originalCanvases[block];
           const ctx=canvas.getContext('2d'), image=ctx.createImageData(w,h);
           centre={ctx,image,words:new Uint32Array(image.data.buffer)};
         }
@@ -1012,10 +1204,10 @@
             }
           }
         }
-        if (centre) centre.ctx.putImageData(centre.image,0,0);
-        images.forEach(({ctx,image},side)=>{
-          ctx.putImageData(image,0,0);
-          ctx.canvas.dataset.cells=String(totals[side]);
+        if (centre) paintPreview(centre,original);
+        images.forEach((target,side)=>{
+          paintPreview(target,sides[side].box);
+          target.ctx.canvas.dataset.cells=String(totals[side]);
         });
       });
     }
@@ -1026,7 +1218,11 @@
       raf=0;
       focusBox=null;
       root.removeAttribute('data-comparing');
+      originalCanvases.length=0;
+      original.removeAttribute('data-outlined');
+      shapes.delete(original);
       original.replaceChildren();
+      mainFrame=layout=null;
       body.replaceChildren(sourceRow);
       cards.length=0;
       snapshot=null;
@@ -1064,10 +1260,10 @@
       }
       while (cards.length<maxDepth) add(cards.length+1);
       if (layoutChanged) {
-        while (original.children.length>bounds.length) original.lastChild.remove();
+        while (originalCanvases.length>bounds.length) originalCanvases.pop().remove();
         for (const [i,b] of bounds.entries()) {
-          if (!original.children[i]) original.append(el('canvas',{width:1,height:1}));
-          original.children[i].style.setProperty('--ratio',String(b.width/b.height));
+          if (!originalCanvases[i]) originalCanvases.push(original.appendChild(el('canvas',{width:1,height:1})));
+          originalCanvases[i].style.setProperty('--ratio',String(b.width/b.height));
         }
         body.style.setProperty('--blocks-layout',bounds.map(b=>'minmax(0,'+b.height/b.width+'fr)').join(' '));
       }
@@ -1099,7 +1295,7 @@
       schedule();
     }
     return {sync,clear,open,close,isOpen,setScale,showControls,togglePreview,
-      trackDepths,
+      trackDepths,setMainFrame,
       viewport:()=>onField() && rows.clientWidth ? fieldArea : null,
       reposition(){if (controlsOnly) placePanel();}
     };

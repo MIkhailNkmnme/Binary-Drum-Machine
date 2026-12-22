@@ -795,6 +795,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     & .parity-panel { display:contents; }
     & header { column-gap:1px; }
     & .parity-rows { touch-action:pan-y; }
+    & .parity-outline { display:none; }
     & header button.gz-hx {
       display:flex; align-items:center; justify-content:center; position:relative; isolation:isolate;
       color:#e1f2ec; background:#54788c; cursor:pointer; border:0; padding:0;
@@ -858,9 +859,20 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       /* Share this boundary with the player via the measured rows rectangle. */
       bottom:max(var(--romb-bottom-space,42px),min(28dvh,36dvw,clamp(88px,18dvh,192px)));
       z-index:4; background:none; pointer-events:none; touch-action:auto;
-      & .parity-side { pointer-events:auto; }
-      & .parity-side[data-in-main] { display:none; }
-      & .parity-side:is(:hover,:focus-within) { outline:1px solid var(--edge,#91f0dc); outline-offset:-1px; }
+      & .parity-side {
+        pointer-events:auto; padding:0;
+        &[data-outlined] { clip-path:var(--outline-clip); }
+      }
+      & .parity-side:is([data-in-main],[data-blank]) { display:none; }
+      & .parity-side[data-outlined] canvas { object-fit:fill; }
+      & .parity-side[data-outlined] .parity-outline {
+        display:block; position:absolute; inset:0; width:100%; height:100%;
+        overflow:visible; pointer-events:none; fill:none;
+        stroke:rgb(197 197 197 / 52%); stroke-width:2px;
+      }
+      & .parity-side:is(:hover,:focus-within) .parity-outline {
+        stroke:var(--edge,#91f0dc); stroke-width:3px;
+      }
       & .parity-current {
         position:fixed; translate:-50% 0; color:#d4eff0; text-align:center;
         font:400 16px/var(--menu-height) var(--serp-face,"Zerk Serp Mini 807"),monospace;
@@ -936,6 +948,9 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
      Detaching or closing the strip restores the user's existing layout. */
   #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)):has(#romb-parity-strip[data-on-field]:not([hidden])) {
     & #romb-field { clip-path:var(--strip-viewport,none); }
+    & #romb-motion-frame { clip-path:var(--strip-frame-clip,none); }
+    &:has(#romb-parity-strip[data-comparing] .parity-original:not([data-blank],[data-in-main]) > canvas)
+        #romb-controls .level-grid-bit .level-only[aria-pressed=true] { display:none !important; }
     & :is(#romb-controls > :not(.level-grid-item),.romb-draft-name,
         .romb-top-tab,#romb-global-history,#romb-side-controls,#romb-view-group,
         #romb-overview,#romb-phase-tabs,#romb-wave-tabs,#romb-phase-panel,

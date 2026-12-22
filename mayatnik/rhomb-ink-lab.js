@@ -629,7 +629,7 @@
       };
     }
 
-    function mount(anchor,change,levels,replayLevels,tableButton,bindWindowTab,dockTabPanel,grid=null,redraw) {
+    function mount(anchor,change,levels,replayLevels,tableButton,bindWindowTab,dockTabPanel,grid=null,redraw,traceFieldOutline) {
       previewGrid=!!grid;
       const gridItems=[];
       const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
@@ -2045,7 +2045,7 @@
         zeroTools.append(linked,brightness);
         settings.append(zeroTools);
         strip=window.RhombParityStrip.mount({
-          board,settings,levelGroups,afterReturn,paletteBounds,grid,gridItems,redraw,options:()=>o,bitAt,originalInk,
+          board,settings,levelGroups,afterReturn,paletteBounds,grid,gridItems,redraw,traceFieldOutline,options:()=>o,bitAt,originalInk,
           previewStorage:grid && storage ? storage+'.strip' : null,
           onOpenChange(open) {
             stripButton.setAttribute('aria-pressed',String(open));
@@ -2443,6 +2443,7 @@
       clearHistory,
       rememberLevel:(...args)=>rememberLevel?.(...args),
       updateTable,
+      setStripFrame:(box,outline)=>strip?.setMainFrame(box,outline),
       setStripScale:(scale,fit)=>strip?.setScale(scale,fit),
       stripViewport:()=>strip?.viewport(),
       capture:()=>({...o}),load:(value,{persist=true}={})=>{

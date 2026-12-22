@@ -13402,7 +13402,7 @@
         if (fieldAxis) positionFieldAxes(rect, phaseGrid || hideBuilderGuides ? null : screen, x, y, w, h, scale, axes);
         if (fieldActions.parentElement === fieldStage)
           positionFieldActions(rect, showActions ? screen : null, phaseGrid ? null : printedField, false,
-            raster.selection, stripBox?.playerTop);
+            raster.selection, stripBox);
       }
       if (wave) {
         combinedView.hidden = true;
@@ -22598,7 +22598,6 @@
     const {W, val} = field, {origin, band} = fieldColumns();
     const parity = renderedRowParity(), selection = projection && {...projection};
     const {left, top, right, bottom} = bounds;
-    const width = right-left, height = bottom-top;
     function occupied(x,y) {
       if (x<left || x>=right || y<top || y>=bottom) return false;
       if (selection) return selectedFieldBit(selection,y,x)>=0;
@@ -22606,10 +22605,20 @@
       const col = sourceColumn(x+origin,W,band), bit = val[y*W+col];
       return bit>=0 && !(hiddenCheckerBits && hidesCheckerCell(y,col,bit));
     }
-    // Coordinates are local to the full motion field, with exclusive ends.
+    const result=traceFieldOutline(bounds,occupied,turns);
+    motionContourCache={source:val,key,result};
+    return result;
+  }
+
+  // Both field and strip trace cell edges. Keep horizontal and vertical
+  // spans in display orientation for docking against the very same path.
+  function traceFieldOutline({left,top,right,bottom},occupied,turns=0) {
+    const width=right-left, height=bottom-top;
     const cols = turns%2 ? height : width, rows = turns%2 ? width : height;
     let x0=cols, y0=rows, x1=0, y1=0, leftY, rightY, rightEnd, topX, bottomX;
     const spans = new Map(), commands = [];
+    const across={lo:new Int32Array(rows).fill(cols),hi:new Int32Array(rows)};
+    const down={lo:new Int32Array(cols).fill(rows),hi:new Int32Array(cols)};
     const dx=[1,0,-1,0], dy=[0,1,0,-1];
     const aheadX=[0,0,-1,-1], aheadY=[-1,0,0,-1];
     function trace(startX,startY) {
@@ -22626,6 +22635,11 @@
         }
         x+=dx[dir]; y+=dy[dir];
         const rotated=(dir+turns)&3;
+        const vertical=rotated&1, bands=vertical ? across : down;
+        const line=vertical ? Math.min(v,v+dy[rotated]) : Math.min(u,u+dx[rotated]);
+        const edge=vertical ? u : v;
+        bands.lo[line]=Math.min(bands.lo[line],edge);
+        bands.hi[line]=Math.max(bands.hi[line],edge);
         u+=dx[rotated]; v+=dy[rotated];
         const next=occupied(x+aheadX[dir],y+aheadY[dir]) ? (dir+3)&3 :
           occupied(x+aheadX[(dir+1)&3],y+aheadY[(dir+1)&3]) ? dir : (dir+1)&3;
@@ -22657,9 +22671,7 @@
       }
       spans.delete(y);
     }
-    const result=commands.length ? {d:commands.join(""),cols,rows,x0,y0,x1,y1,leftY,rightY,rightEnd,topX,bottomX} : null;
-    motionContourCache={source:val,key,result};
-    return result;
+    return commands.length ? {d:commands.join(""),cols,rows,x0,y0,x1,y1,leftY,rightY,rightEnd,topX,bottomX,across,down} : null;
   }
 
   function positionMotionFrame(box, bounds, projection) {
@@ -22692,7 +22704,8 @@
     return row ? row.button.getBoundingClientRect().bottom : 0;
   }
 
-  function positionFieldActions(rect, field, dimensions, sideWorkspace = false, projection = null, stripTop = null) {
+  function positionFieldActions(rect, field, dimensions, sideWorkspace = false, projection = null, stripBox = null) {
+    const stripTop = stripBox?.playerTop;
     const inStrip = Number.isFinite(stripTop);
     const dock = field && play.getBoundingClientRect();
     const physical = !sideWorkspace && fieldTurn?.active ? fieldTurn.physicalRect() : rect;
@@ -22748,6 +22761,15 @@
     const upperCenter=upperStart+upperHeight/2;
     setFrameGuideBottom?.(sideWorkspace ? null : inStrip ? playTop : field.bottom);
     const contour = positionMotionFrame(sideWorkspace ? null : field, dimensions, projection);
+    if (inStrip) {
+      inkLab.setStripFrame(field,contour ? motionContourCache.result : null);
+      if (contour) {
+        const inset=[stripBox.top-field.top,field.right-stripBox.right,
+          field.bottom-stripBox.bottom,stripBox.left-field.left];
+        fieldActions.style.setProperty("--strip-frame-clip",
+          "inset("+inset.map(n=>Math.max(0,n)+"px").join(" ")+")");
+      }
+    }
     // Dimensions and captions may occupy the transparent tips of long players.
     const labelTop=extend ? upperStart+upperHeight*3/4 : upperEnd;
     const labelBottom=extend ? playTop+lowerHeight/4 : playTop;
@@ -27961,7 +27983,7 @@
       applyPatternSettings();
     }, byId("romb-one-levels"), replayLevels, null, bindWindowTab, dockTabPanel,
       draftTwo && mainTab && !hubScene && !hubFour && !scenePlayer && !inline && !variantPane && !ringComparisonPane
-        ? byId("romb-controls") : null, redraw);
+        ? byId("romb-controls") : null, redraw, traceFieldOutline);
     if (draftTwo && mainTab && !hubScene && !hubFour && !scenePlayer) mountInkPickers();
     mountZeroTrail(byId("romb-simple-ink"));
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
