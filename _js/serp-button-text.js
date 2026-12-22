@@ -89,45 +89,6 @@
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx || !document.fonts || !window.ResizeObserver) return;
 
-  const checkerTargets = 'button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-head, .romb-checker-pair > .gz-pm';
-  const loupe = document.getElementById("romb-loupe");
-  // Attach movement only to the hovered button while playback is stopped.
-  // Read pointer coordinates, never layout. The normal hover is the first
-  // phase; moving to the opposite parity restores the primary diagonal.
-  const playback = document.getElementById("romb-field-actions");
-  let hovered = null, checkerFrame = 0, originParity = 0, nextParity = 0;
-  function parity(event) {
-    return (Math.floor(event.clientX) + Math.floor(event.clientY)) & 1;
-  }
-  function paintChecker() {
-    checkerFrame = 0;
-    const primary = nextParity !== originParity;
-    if (hovered.hasAttribute("data-serp-primary") === primary) return;
-    hovered.toggleAttribute("data-serp-primary", primary);
-  }
-  function moveChecker(event) {
-    if (event.buttons || event.pointerType === "touch") return;
-    const cell = parity(event);
-    if (cell === nextParity) return;
-    nextParity = cell;
-    if (!checkerFrame) checkerFrame = requestAnimationFrame(paintChecker);
-  }
-  function syncChecker(control = hovered, event) {
-    if (checkerFrame) cancelAnimationFrame(checkerFrame);
-    checkerFrame = 0;
-    if (hovered) {
-      hovered.removeEventListener("pointermove", moveChecker);
-      hovered.removeAttribute("data-serp-primary");
-    }
-    hovered = control;
-    if (!hovered) return;
-    if (event) originParity = parity(event);
-    nextParity = originParity;
-    if (!playback?.hasAttribute("data-playing") && !loupe?.matches('[aria-pressed="true"]')) {
-      hovered.addEventListener("pointermove", moveChecker, {passive:true});
-    }
-  }
-
   function bindButtonEffects() {
     const power = document.getElementById("romb-serp-power");
     if (power) {
@@ -146,20 +107,6 @@
         try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* Session only. */ }
       });
     }
-    // The keyboard can switch on the loupe without moving the pointer.
-    if (playback) new MutationObserver(() => syncChecker()).observe(playback, {attributeFilter:["data-playing"]});
-    if (loupe) new MutationObserver(() => syncChecker())
-      .observe(loupe, {attributeFilter:["aria-pressed"]});
-    document.addEventListener("pointerover", event => {
-      if (event.pointerType === "touch" || event.buttons) return;
-      const control = event.target.closest(checkerTargets);
-      if (control !== hovered && control?.matches(".romb-control-group :is(button,summary,a.gz-hx,.gz-half,.zgh-head):not(.gz-pair,.romb-top-tab)")) {
-        syncChecker(control, event);
-      }
-    }, true);
-    document.addEventListener("pointerout", event => {
-      if (hovered && !hovered.contains(event.relatedTarget)) syncChecker(null);
-    }, true);
   }
 
   function fitLabel(label, space) {
@@ -317,7 +264,6 @@
     discover(document.body);
     // Captions, cloned controls and palette buttons can change after startup.
     new MutationObserver(records => {
-      if (hovered && !hovered.isConnected) syncChecker(null);
       for (const record of records) {
         const target = record.type === "characterData" ? record.target.parentElement : record.target;
         const control = target?.closest(controls);

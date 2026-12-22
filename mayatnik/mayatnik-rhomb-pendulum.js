@@ -18055,9 +18055,11 @@
     const topPlay=document.createElement("button");
     topPlay.type="button";
     topPlay.id="romb-top-play";
-    const rim = draftTwo && !hubPlayer ? "M0 0L36 36L72 0" : "M0 0H72L36 36Z";
+    const edgeTriangle = draftTwo && !hubPlayer;
+    const rim = edgeTriangle ? "M0 0L36 36L72 0" : "M0 0H72L36 36Z";
+    const pauseMark = edgeTriangle ? "" : '<path class="top-pause" d="M29 6h5v14h-5zM38 6h5v14h-5z"/>';
     topPlay.innerHTML='<svg viewBox="0 0 72 36" preserveAspectRatio="none" aria-hidden="true"><path class="top-frame" d="'+rim+'"/>'+
-      '<path class="top-start" d="M31 5L44 13L31 21Z"/><path class="top-pause" d="M29 6h5v14h-5zM38 6h5v14h-5z"/></svg>';
+      '<path class="top-start" d="M31 5L44 13L31 21Z"/>'+pauseMark+'</svg>';
     topPlay.addEventListener("click",()=>play.click());
     bar.append(topPlay);
     function syncPlay() {
@@ -18465,12 +18467,12 @@
     group.hidden = false;
     const list = byId("romb-serp-options");
     // Rows follow the physical anchors. Keep the last row in place when rotation is unavailable.
-    const CENTER = 4, CORNERS = 9, OFF = 10;
+    const CENTER = 4, OFF = -1;
     const icons = [
       ["Верхний левый угол", "↖"], ["Сверху", "↑"], ["Верхний правый угол", "↗"],
       ["Слева", "←"], ["В центре", "◈"], ["Справа", "→"],
       ["Нижний левый угол", "↙"], ["Снизу", "↓"], ["Нижний правый угол", "↘"],
-      ["Из четырёх углов", "⛶"], ["Выключить сетку", "⏻"]
+      ["Из четырёх углов", "⛶"]
     ];
     let tip = OFF, turns = 0, layer = null, observer = null;
     function command(value, title, icon) {
@@ -18488,19 +18490,21 @@
       return button;
     }
     const buttons = icons.map(([name, icon], index) => {
-      const button = command(index === OFF ? "off" : index, name, icon);
+      const button = command(index, name, icon);
+      button.setAttribute("aria-description","Повторное нажатие выключает сетку");
       button.addEventListener("click", () => {
         squareWalk?.close();
-        if (tip === index) return;
+        const turningOff = tip === index;
         close();
-        tip = index;
-        if (tip !== OFF) open();
+        if (!turningOff) {
+          tip = index;
+          open();
+        }
         sync();
       });
       return button;
     });
     const rotate = command("rotate", "Повернуть на 45°", "↻");
-    buttons[OFF].before(rotate);
     rotate.addEventListener("click", () => {
       if (tip !== CENTER || !layer) return;
       turns = (turns + 1) % 8;
@@ -18509,7 +18513,11 @@
     });
     function sync() {
       group.toggleAttribute("data-active", tip !== OFF || !!squareWalk?.active);
-      buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(index === tip && !squareWalk?.active)));
+      buttons.forEach((button, index) => {
+        const selected=index === tip && !squareWalk?.active;
+        button.setAttribute("aria-pressed", String(selected));
+        button.title=icons[index][0]+(selected ? " · нажмите ещё раз, чтобы выключить сетку" : "");
+      });
       rotate.disabled = tip !== CENTER;
       rotate.title = rotate.disabled ? "Поворот на 45° доступен для сетки в центре" :
         "Поворот на 45° по часовой стрелке. Сейчас " + (turns * 45) + "°, масштаб " +
@@ -18538,9 +18546,11 @@
       if (index < 0) return;
       event.preventDefault();
       event.stopPropagation();
+      // Keep vertical navigation in the same column across the vacant corner.
+      const count=Math.abs(delta)===3 ? Math.ceil(cells.length/3)*3 : cells.length;
       do {
-        index = (index + delta + cells.length) % cells.length;
-      } while (cells[index].disabled);
+        index = (index + delta + count) % count;
+      } while (!cells[index] || cells[index].disabled);
       cells[index].focus();
     });
     function draw(width, height, force = false) {
@@ -18578,8 +18588,46 @@
       if (left) ctx.fillRect(0, 0, 1, height);
       if (bottom) ctx.fillRect(0, height - 1, width, 1);
     }
+    // The guide is above the entire interface. Cut out only its own panel,
+    // following the bevels without altering the sampled bits or other controls.
+    const controls=byId("romb-controls");
+    let clipFrame=0;
+    function clipPanel() {
+      clipFrame=0;
+      if (!layer) return;
+      const box=group.getBoundingClientRect();
+      const head=group.querySelector(".zgh-head")?.getBoundingClientRect();
+      if (!box.width || !head?.height || getComputedStyle(group).visibility!=="visible") {
+        layer.style.clipPath="";
+        return;
+      }
+      const screen=layer.getBoundingClientRect();
+      const x=box.left-screen.left, y=box.top-screen.top;
+      const cut=Math.min(head.height/2,box.width/2);
+      const left=x+cut, right=x+box.width-cut;
+      const point=(a,b)=>a+"px "+b+"px";
+      const lhs=[point(left,y)], rhs=[point(right,y)];
+      const rows=[{box:head,hasRight:true}];
+      for (let i=0;i<list.children.length;i+=3) {
+        rows.push({box:list.children[i].getBoundingClientRect(),hasRight:i+2<list.children.length});
+      }
+      rows.sort((a,b)=>a.box.top-b.box.top);
+      for (const {box:row,hasRight} of rows) {
+        if (!row.height || row.top<box.top || row.bottom>box.bottom) continue;
+        const top=row.top-screen.top, mid=top+row.height/2, bottom=top+row.height;
+        lhs.push(point(left,top),point(x,mid),point(left,bottom));
+        if (hasRight) rhs.push(point(right,top),point(x+box.width,mid),point(right,bottom));
+      }
+      const hole=[...lhs,point(left,y+box.height),point(right,y+box.height),...rhs.reverse(),lhs[0]];
+      layer.style.clipPath="polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,"+hole.join(",")+")";
+    }
+    function queueClip() {
+      if (layer && !clipFrame) clipFrame=requestAnimationFrame(clipPanel);
+    }
+    const panelChanges=new MutationObserver(queueClip);
     function resize() {
       if (!layer) return;
+      queueClip();
       const rect = layer.getBoundingClientRect(), ratio = window.devicePixelRatio || 1;
       draw(Math.round(rect.width * ratio), Math.round(rect.height * ratio));
     }
@@ -18593,6 +18641,11 @@
     function close() {
       window.removeEventListener("resize", resize);
       document.removeEventListener("fullscreenchange", place);
+      window.removeEventListener("scroll",queueClip,true);
+      controls.removeEventListener("romb-tab-layout",queueClip);
+      panelChanges.disconnect();
+      cancelAnimationFrame(clipFrame);
+      clipFrame=0;
       observer?.disconnect();
       observer = null;
       layer?.remove();
@@ -18607,14 +18660,21 @@
       place();
       if (!layer) return;
       window.addEventListener("resize", resize);
+      window.addEventListener("scroll",queueClip,true);
+      controls.addEventListener("romb-tab-layout",queueClip);
+      panelChanges.observe(group,{attributes:true,attributeFilter:["style","class","hidden","data-romb-draft-open-up"]});
+      panelChanges.observe(root,{attributes:true,attributeFilter:["class","data-workspace","data-main-groups"]});
       document.addEventListener("fullscreenchange", place);
       if (window.ResizeObserver) {
-        observer = new ResizeObserver(([entry]) => {
-          if (entry.target !== layer) return;
+        observer = new ResizeObserver(entries => {
+          queueClip();
+          const entry=entries.find(item=>item.target===layer);
+          if (!entry) return;
           const pixels = entry.devicePixelContentBoxSize?.[0];
           if (pixels) draw(pixels.inlineSize, pixels.blockSize);
           else resize();
         });
+        observer.observe(group);
         try { observer.observe(layer, {box:"device-pixel-content-box"}); }
         catch { observer.observe(layer); }
       }

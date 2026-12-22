@@ -240,7 +240,7 @@
             color-mix(in srgb,var(--serp-accent) 26%,transparent)) 0 25%,
             var(--lamp-base,#142a36) 25% 50%) !important;
           background-size:2px 2px !important;
-          background-position:var(--serp-checker-x,0px) 0 !important;
+          background-position:0 0 !important;
           background-repeat:repeat !important;
         }
       }
@@ -249,19 +249,6 @@
         &::before { background:#111c25 !important; }
         &:is([aria-pressed=true],[aria-expanded=true],[aria-selected=true],[aria-checked=true],
             .gz-on,details[open] > summary)::before { background:#263740 !important; }
-      }
-    }
-    /* Invert the 2 × 2 tile and both ink diagonals on the same frame. */
-    #rhomb-pendulum:not([data-loupe-active]) .romb-control-group
-        :is(button,summary,a.gz-hx,.gz-half,.zgh-head):not(.gz-pair,.romb-top-tab):is(:hover,:focus-visible) {
-      --serp-checker-x:1px;
-      --serp-diagonal:1;
-      &[data-serp-primary] {
-        --serp-checker-x:0px;
-        --serp-diagonal:0;
-      }
-      &, & [data-serp-face], &[data-serp-short]::after, & [data-serp-short]::after {
-        font-feature-settings:"ss01" var(--serp-diagonal) !important;
       }
     }
     /* Keep the independent tabs and transport on their one-pixel outlines. */
@@ -446,8 +433,12 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     background:linear-gradient(#0e1116,#0e1116) center / 25% 100% no-repeat;
   }
   #rhomb-pendulum .romb-foldable > .romb-group-panel::before { content:none; }
-  /* The grid of direction keys has one opaque backing across all columns. */
-  #rhomb-pendulum #romb-serp-group > .romb-group-panel { background:#0e1116; }
+  /* The guide panel is solid between the shoulders, including row gaps. */
+  #rhomb-pendulum #romb-serp-group.romb-foldable {
+    background:linear-gradient(#0e1116,#0e1116) center / calc(100% - 2 * var(--gz-n)) 100% no-repeat;
+  }
+  #rhomb-pendulum #romb-serp-group > .romb-group-panel { background:transparent; }
+  #rhomb-pendulum #romb-serp-group > .zgh-head { background-color:#0e1116; }
   #rhomb-pendulum .romb-group-content::after {
     --cap:var(--gz-n);
     height:var(--cap);
