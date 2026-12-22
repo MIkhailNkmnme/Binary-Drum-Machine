@@ -878,6 +878,16 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
         font:400 16px/var(--menu-height) var(--serp-face,"Zerk Serp Mini 807"),monospace;
         white-space:nowrap; text-shadow:0 1px 2px black;
       }
+      &[data-column] .parity-rows {
+        margin-top:calc(var(--menu-height,15px) + 4px);
+        display:block; overflow:auto; scrollbar-gutter:stable;
+        pointer-events:auto; touch-action:pan-y;
+      }
+      &[data-column] .parity-side {
+        touch-action:pan-y;
+        & button { touch-action:pan-y; }
+        & canvas { object-fit:fill; image-rendering:pixelated; }
+      }
     }
     &:not([data-gallery]) .parity-side[data-bit="1"] { grid-column:1; }
     &:not([data-gallery]) .parity-side[data-bit="0"] { grid-column:2; }
@@ -949,6 +959,10 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)):has(#romb-parity-strip[data-on-field]:not([hidden])) {
     & #romb-field { clip-path:var(--strip-viewport,none); }
     & #romb-motion-frame { clip-path:var(--strip-frame-clip,none); }
+    /* The scrollable column includes its own copy of the field at the top. */
+    &:has(#romb-parity-strip[data-column]) :is(#romb-field,#romb-motion-frame) {
+      visibility:hidden; pointer-events:none;
+    }
     &:has(#romb-parity-strip[data-comparing] .parity-original:not([data-blank],[data-in-main]) > canvas)
         #romb-controls .level-grid-bit .level-only[aria-pressed=true] { display:none !important; }
     & :is(#romb-controls > :not(.level-grid-item),.romb-draft-name,
