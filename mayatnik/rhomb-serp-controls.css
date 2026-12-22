@@ -95,7 +95,7 @@
       text-transform:lowercase !important;
     }
     #rhomb-pendulum :is(.romb-control-group,#romb-level-groups,#romb-level-table,
-        #romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,#romb-builder-tools,#romb-parity-strip,.romb-links)
+        #romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-panel,#romb-builder-tools,#romb-parity-strip,.romb-links)
         :is(button,summary,.gz-half,.gz-nm,[data-serp-face]):not(.zgh-title,.romb-top-tab,.romb-top-tab *) {
       text-transform:none !important;
     }
@@ -443,7 +443,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   }
   /* Menu geometry is independent of the chosen face and the top tab strip. */
   #rhomb-pendulum :is(.romb-control-group,#romb-level-groups,#romb-level-table,
-      #romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-dialog,#romb-builder-tools,#romb-parity-strip,.romb-links) {
+      #romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-panel,#romb-builder-tools,#romb-parity-strip,.romb-links) {
     --serp-width:var(--menu-width);
     --serp-half:calc((var(--serp-width) - var(--serp-gap)) / 2);
     --serp-quarter:calc((var(--serp-half) - var(--serp-gap)) / 2);
@@ -455,7 +455,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     --serp-inner-cut:calc(var(--gz-n) - 1px);
     --serp-diamond:polygon(50% 0,100% 50%,50% 100%,0 50%);
   }
-  #rhomb-pendulum #romb-seed-dialog {
+  #rhomb-pendulum #romb-seed-panel {
     & :is(h2,p,textarea) { line-height:1.25; }
     & textarea::placeholder { font:inherit; letter-spacing:inherit; }
   }

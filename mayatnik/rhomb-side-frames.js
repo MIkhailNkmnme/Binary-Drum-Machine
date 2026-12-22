@@ -1,4 +1,4 @@
-// The same discrete cells feed the field and the draft in the input dialog.
+// Write the selected initial row or axis directly into frame zero.
 // x is relative to the central column. An unwritten cell stays empty.
 window.RhombSideFrames=(()=>{
   function seedCells(row,xnor,baseWidth,axis,write) {
@@ -37,51 +37,6 @@ window.RhombSideFrames=(()=>{
 
   function seed({val,W},row,xnor,center,top,baseWidth=0,axis=false) {
     seedCells(row,xnor,baseWidth,axis,(x,y,bit)=>{val[(top+y)*W+center+x]=bit;});
-  }
-
-  function preview(canvas,row,xnor,baseWidth,axis) {
-    const w=2*(baseWidth || row.length)-1, h=baseWidth ? baseWidth-row.length+1 : row.length;
-    const scale=Math.min(24,384/w,192/h);
-    const unit=scale>=1 ? Math.floor(scale) : scale;
-    canvas.width=Math.ceil(w*unit);
-    canvas.height=Math.ceil(h*unit);
-    const ctx=canvas.getContext('2d');
-    const mid=(w-1)/2;
-    if (unit<1) {
-      // Keep the preview allocation bounded even for a long column.
-      const image=ctx.createImageData(canvas.width,canvas.height);
-      seedCells(row,xnor,baseWidth,axis,(x,y,bit)=>{
-        const i=4*(Math.floor(y*unit)*canvas.width+Math.floor((mid+x)*unit));
-        if (!bit && image.data[i+3]) return;
-        image.data[i]=bit ? 122 : 29;
-        image.data[i+1]=bit ? 238 : 73;
-        image.data[i+2]=bit ? 220 : 94;
-        image.data[i+3]=255;
-      });
-      ctx.putImageData(image,0,0);
-    } else {
-      ctx.font='bold '+Math.floor(unit*.73)+'px monospace';
-      ctx.textAlign='center';
-      ctx.textBaseline='middle';
-      const size=unit-Number(unit>=8);
-      seedCells(row,xnor,baseWidth,axis,(x,y,bit)=>{
-        const left=(mid+x)*unit, top=y*unit;
-        ctx.fillStyle=bit ? '#7aeedc' : '#1d495e';
-        ctx.fillRect(left,top,size,size);
-        if (unit>=12) {
-          ctx.fillStyle=bit ? '#07141e' : '#ecfaff';
-          ctx.fillText(String(bit),left+size/2,top+size/2);
-        }
-      });
-    }
-    ctx.strokeStyle='#ffcb73';
-    if (axis) ctx.strokeRect(Math.floor(canvas.width/2-unit/2)+.5,.5,Math.max(1,unit-1),canvas.height-1);
-    else {
-      const left=(mid-row.length+1)*unit;
-      ctx.strokeRect(left+.5,baseWidth ? .5 : canvas.height-unit+.5,
-        Math.max(1,canvas.width-2*left-1),Math.max(1,unit-1));
-    }
-    return {w,h};
   }
 
   // Store a single lossless tile per pair, independent of canvas zoom.
@@ -170,5 +125,5 @@ window.RhombSideFrames=(()=>{
     }
     return {expand,paint,clear,get count(){return pairs.length;}};
   }
-  return {create,seed,preview};
+  return {create,seed};
 })();

@@ -694,6 +694,7 @@
     });
   }
   const frameStrip=draftTwo && mainTab && !scenePlayer && window.RhombSideFrames?.create();
+  let syncSeedPanel;
   let sideBuffer=null, beforeStrip=null;
   let inkLab = draftTwo && mainTab && (!scenePlayer || stackPane) ? window.RhombInkLab?.create() : null;
   // Ручной ход заменяет один автоматический проход, обе координаты относятся
@@ -26375,6 +26376,7 @@
     const blocked=!field || fourTipsActive() || fractalActive() || selectedAssembly==="four" ||
       !!fieldWave?.values || !!builder?.active || !!steering || !!fieldResize || !!recording || !!liveRecorder?.active;
     if (open.disabled!==blocked) open.disabled=blocked;
+    syncSeedPanel?.(blocked);
     const active=!!field && hasSeedRow();
     if (open.getAttribute("aria-pressed")!==String(active)) open.setAttribute("aria-pressed",String(active));
   }
@@ -26408,74 +26410,124 @@
         redraw();
       };
     }
-    const dialog=byId("romb-seed-dialog"),input=byId("romb-seed-input"),info=byId("romb-seed-info");
-    const open=byId("romb-seed-open");
+    const panel=byId("romb-seed-panel"),input=byId("romb-seed-input"),info=byId("romb-seed-info");
+    const open=byId("romb-seed-open"), modes=["base","tip","axis"];
+    let xnor=false,mode="base",pendingSeed=0,lastLimit=0;
     open.hidden=false;
-    const picture=byId("romb-seed-preview");
-    const modes=["base","tip","axis"];
-    let xnor=false,mode="base",previewFrame=0;
-    function preview() {
-      const bits=input.value.replace(/\s/g,"");
-      const fromTop=mode==="tip", axis=mode==="axis", limit=seedRowLimit(fromTop);
+    fieldBoard.append(panel);
+    const header=ZerkGroupHeader.create({title:"01 Строка",icon:"01",dualPins:true,
+      onToggle:closePanel,onPin:()=>placement.reset()});
+    panel.prepend(header.head);
+    header.head.title="Перетащить группу · Нажать, чтобы свернуть";
+    header.sync({open:true});
+    for (const pin of header.pins) {
+      pin.title="Вернуть группу к левому краю";
+      pin.setAttribute("aria-label",pin.title);
+      pin.removeAttribute("aria-pressed");
+    }
+    const placement=window.MayatnikRhombZenLayout.mountFloating(
+      fieldBoard,panel,header.head,"romb-seed-position",null,{surface:panel,ignore:"textarea"});
+    const position=()=>{if (!panel.hidden) placement.update();};
+    new ResizeObserver(position).observe(panel);
+    window.addEventListener("resize",position);
+
+    function closePanel() {
+      placement.cancel();
+      panel.hidden=true;
+      open.setAttribute("aria-expanded","false");
+    }
+    syncSeedPanel=blocked=>{
+      if (panel.hidden) return;
+      if (blocked) {
+        cancelAnimationFrame(pendingSeed);
+        pendingSeed=0;
+        closePanel();
+      } else if (lastLimit!==seedRowLimit(mode==="tip")) readSeed();
+    };
+    function readSeed() {
+      const row=input.value.replace(/\s/g,"");
+      const fromTop=mode==="tip",axis=mode==="axis",limit=seedRowLimit(fromTop);
+      lastLimit=limit;
       for (const name of modes) byId("romb-seed-"+name).setAttribute("aria-pressed",String(mode===name));
-      byId("romb-seed-hint").textContent=axis
-        ? "Ось сверху вниз. В центре остаются ваши биты, по бокам — симметричные ряды."
-        : fromTop ? "Верхняя строка слева направо. Рост вниз до "+limit+" бит."
-        : "Основание слева направо. Рост вверх до одного бита.";
+      byId("romb-seed-hint").textContent=axis ? "Ось сверху вниз" :
+        fromTop ? "Верхняя строка · рост вниз" : "Основание · рост вверх";
       input.placeholder=axis ? "01101110" : "1001100";
-      const error=/[^01]/.test(bits) ? "Допустимы только 0, 1 и пробелы." :
-        bits.length>limit ? "Не помещается. Увеличьте N или размеры поля." : "";
-      const valid=!!bits && !error;
-      const count=bits.length+" / "+limit+" бит";
-      info.textContent=(error?error+" ":"")+count;
+      const error=/[^01]/.test(row) ? "Допустимы только 0, 1 и пробелы." :
+        row.length>limit ? "Увеличьте N или размеры поля." : "";
+      const valid=!!row && !error;
+      const w=2*(fromTop?limit:row.length)-1, h=fromTop?limit-row.length+1:row.length;
+      info.textContent=(error?error+" ":"")+row.length+" / "+limit+" бит"+(valid?" · "+w+" × "+h:"");
       info.setAttribute("role",error?"alert":"status");
       input.setAttribute("aria-invalid",String(!!error));
       byId("romb-seed-show").disabled=byId("romb-seed-play").disabled=!valid;
       byId("romb-seed-xor").setAttribute("aria-pressed",String(!xnor));
       byId("romb-seed-xnor").setAttribute("aria-pressed",String(xnor));
-      cancelAnimationFrame(previewFrame);
-      picture.hidden=!valid;
-      if (!valid) return;
-      previewFrame=requestAnimationFrame(()=>{
-        const {w,h}=window.RhombSideFrames.preview(picture,bits,xnor,fromTop?limit:0,axis);
-        info.textContent=count+" · "+w+" × "+h;
-      });
+      return valid ? {row,fromTop,axis,w,h} : null;
     }
-    open.onclick=()=>{
-      input.value=options.seedRow;
-      mode=options.seedAxis ? "axis" : options.seedTop ? "tip" : "base";
-      xnor=options.seedXnor;
-      preview();
-      dialog.showModal();
-      input.select();
-    };
-    input.oninput=preview;
-    for (const name of modes) byId("romb-seed-"+name).onclick=()=>{mode=name;preview();};
-    dialog.addEventListener("keydown",e=>e.stopPropagation());
-    dialog.addEventListener("close",()=>cancelAnimationFrame(previewFrame));
-    byId("romb-seed-xor").onclick=()=>{ xnor=false;preview(); };
-    byId("romb-seed-xnor").onclick=()=>{ xnor=true;preview(); };
-    byId("romb-seed-close").onclick=()=>dialog.close();
-    function start(play,ordinary=false) {
-      const row=ordinary ? "" : input.value.replace(/\s/g,"");
-      if (!ordinary && (!/^[01]+$/.test(row) || row.length>seedRowLimit(mode==="tip"))) {
-        preview();
-        return;
-      }
-      dialog.close();
-      options.seedRow=row;
+    // A short row may occupy only a few cells in a large field. Zoom the real
+    // camera to those cells while editing, respecting the 1:1 lock.
+    function focusSeed({w,h}) {
+      if (options.sideMode!=="off" || selectedAssembly || view.gifCrop.enabled ||
+          frameSequenceActive() || rhombCopiesActive() || packedFieldRows()) return;
+      const left=horizontalCenter()-fieldColumns().origin-(w-1)/2;
+      const top=firstPaintedRow-fieldRowOrigin();
+      const box=projectBox(left,left+w,top+h,options.square,top);
+      const rect=fieldFitRect();
+      const scale=Math.floor((devicePixelRatio||1)*Math.min(
+        (rect.width-24)/(box.right-box.left),(rect.height-100)/(box.bottom-box.top)));
+      if (scale<=1 || scale<=selectedFieldScale(projectedBounds(),rect)) return;
+      view.scale=limitPixelScale(scale,view);
+      view.x=(box.left+box.right)/2;
+      view.y=(box.top+box.bottom)/2;
+      updateViewBounds();
+    }
+    function applySeed(play=false,ordinary=false) {
+      cancelAnimationFrame(pendingSeed);
+      pendingSeed=0;
+      if (!field || open.disabled) return;
+      const data=ordinary ? null : readSeed();
+      if (!ordinary && !data) return;
+      options.seedRow=data?.row || "";
       options.seedTop=mode==="tip";
-      options.seedAxis=!ordinary && mode==="axis";
+      options.seedAxis=!!data?.axis;
       options.seedXnor=xnor;
       options.salutSeed=false;
       reset();
+      if (data && !play) focusSeed(data);
       save();
       saveReloadScene();
-      if(play) beginPlayback(1);
+      if (play) beginPlayback(1);
     }
-    byId("romb-seed-default").onclick=()=>start(false,true);
-    byId("romb-seed-show").onclick=()=>start(false);
-    byId("romb-seed-play").onclick=()=>start(true);
+    // Coalesce changes from typing, pasting and switching rules in one frame.
+    function editSeed() {
+      if (!pendingSeed) pendingSeed=requestAnimationFrame(()=>applySeed());
+    }
+    open.onclick=()=>{
+      if (!panel.hidden) {closePanel();return;}
+      stop();
+      input.value=options.seedRow;
+      mode=options.seedAxis ? "axis" : options.seedTop ? "tip" : "base";
+      xnor=options.seedXnor;
+      readSeed();
+      panel.hidden=false;
+      open.setAttribute("aria-expanded","true");
+      position();
+      input.focus({preventScroll:true});
+      input.select();
+    };
+    input.oninput=editSeed;
+    for (const name of modes) byId("romb-seed-"+name).onclick=()=>{mode=name;editSeed();};
+    panel.addEventListener("keydown",e=>{
+      e.stopPropagation();
+      if (e.key==="Escape") {e.preventDefault();closePanel();}
+    });
+    panel.addEventListener("wheel",e=>e.stopPropagation(),{passive:true});
+    byId("romb-seed-xor").onclick=()=>{xnor=false;editSeed();};
+    byId("romb-seed-xnor").onclick=()=>{xnor=true;editSeed();};
+    byId("romb-seed-close").onclick=closePanel;
+    byId("romb-seed-default").onclick=()=>{applySeed(false,true);closePanel();};
+    byId("romb-seed-show").onclick=()=>applySeed();
+    byId("romb-seed-play").onclick=()=>applySeed(true);
   }
   byId("romb-bottom-triangle")?.addEventListener("click", () => {
     if (!bottomTriangleAvailable() || steering) return;
