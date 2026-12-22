@@ -10,10 +10,15 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
   overflow:visible; pointer-events:none;
 }
 #hubSidebarMenu.hubRailReady .hubRailScroll {
-  --label-width:min(342px,calc(100vw - var(--shard-nav) - 58px));
-  position:absolute; inset:0; display:grid;
-  grid-template-columns:repeat(3,44px); grid-template-rows:auto minmax(0,1fr);
-  justify-content:center; gap:4px 2px; pointer-events:none;
+  /* The centre and the four corners share a square. Diagonals and
+     displacements are integer CSS pixels at every breakpoint. */
+  --big:86px; --small:42px; --offset:35px; --dock:0px;
+  --cluster:calc(var(--small) + 2 * var(--offset));
+  --pitch:calc(var(--cluster) + 4px);
+  --label-width:min(342px,calc(100vw - 3 * var(--pitch) - 74px));
+  position:absolute; inset:0 auto 0 6px; display:grid;
+  grid-template-columns:repeat(3,var(--cluster)); grid-template-rows:16px minmax(0,1fr);
+  gap:4px; pointer-events:none;
 }
 #hubSidebarMenu.hubRailReady .hubRailScroll > .ver {
   grid-column:1/-1; grid-row:1; margin:0!important;
@@ -22,14 +27,14 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
   grid-row:2; position:relative; min-height:0; align-self:stretch;
   background:none; border:none; padding:0; overflow:visible;
 }
-#pnMain { --rail-ink:#ffa665; --rail-face:#271d17; --rail-active:#663a1b; --lead:138px; }
-#pnSign { --rail-ink:#65e2d3; --rail-face:#082526; --rail-active:#115551; --lead:92px; }
-#pnDraft { --rail-ink:#ceabff; --rail-face:#211b32; --rail-active:#4d3375; --lead:46px; }
+#pnMain { --rail-ink:#ffa665; --rail-face:#271d17; --rail-active:#663a1b; --lead:calc(3 * var(--pitch)); }
+#pnSign { --rail-ink:#65e2d3; --rail-face:#082526; --rail-active:#115551; --lead:calc(2 * var(--pitch)); }
+#pnDraft { --rail-ink:#ceabff; --rail-face:#211b32; --rail-active:#4d3375; --lead:var(--pitch); }
 #hubSidebarMenu.hubRailReady .hubRailScroll > details > summary {
-  display:grid; place-items:center; width:44px; height:23px; cursor:pointer;
+  display:grid; place-items:center; width:var(--cluster); height:23px; cursor:pointer;
   color:var(--rail-ink); background:var(--rail-face); pointer-events:auto;
   font:12px/1 HubSerp,monospace; list-style:none;
-  clip-path:polygon(0 0,100% 0,100% 17px,50% 100%,0 17px); padding-bottom:4px;
+  clip-path:polygon(0 0,100% 0,calc(100% - 17px) 17px,calc(50% + 6px) 17px,50% 100%,calc(50% - 6px) 17px,17px 17px); padding-bottom:4px;
   box-sizing:border-box;
 }
 #hubSidebarMenu.hubRailReady summary::-webkit-details-marker { display:none; }
@@ -37,18 +42,19 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
 #hubSidebarMenu.hubRailReady details > summary:is(:hover,:focus-visible) {
   color:#fff; background:var(--rail-active);
 }
-/* All labels start at one edge beyond the third diamond. Only the 44px
-   track and visible labels receive pointer events inside each scrollport. */
+/* Transparent space between the cluster and its label passes pointer
+   events through to the neighbouring columns and the field. */
 #hubSidebarMenu.hubRailReady .hubRailWindow {
-  position:absolute; inset:26px auto 0 0; width:calc(var(--lead) + var(--label-width));
+  position:absolute; inset:calc(26px + var(--dock)) auto 0 0; width:calc(var(--lead) + var(--label-width));
   overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:none;
   touch-action:pan-y; scroll-snap-type:y proximity; pointer-events:none;
 }
 #hubSidebarMenu.hubRailReady .hubRailWindow::-webkit-scrollbar { display:none; }
 body.hubShardUI #hubSidebarMenu.hubRailReady .hubRailWindow > :is(.mainrow,.row,.grid) {
-  display:grid!important; grid-template-columns:44px!important; grid-auto-rows:40px;
-  justify-content:start; align-content:start; row-gap:0!important;
-  box-sizing:border-box; width:44px!important; max-width:none!important;
+  display:grid!important; grid-template-columns:var(--cluster)!important;
+  grid-auto-rows:var(--cluster); row-gap:6px!important;
+  justify-content:start; align-content:start;
+  box-sizing:border-box; width:var(--cluster)!important; max-width:none!important;
   margin-block:0; padding-block:2px; overflow:visible; pointer-events:auto;
 }
 #hubSidebarMenu.hubRailReady .hubRailWindow[data-dragging] {
@@ -56,41 +62,54 @@ body.hubShardUI #hubSidebarMenu.hubRailReady .hubRailWindow > :is(.mainrow,.row,
 }
 #hubSidebarMenu.hubRailReady .hubRailWindow[data-dragging] * { cursor:grabbing; }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.menu-btn.hubPg.hubShardControl {
-  position:relative; scroll-snap-align:start; scroll-margin-top:2px; width:44px!important; height:40px!important; min-height:40px!important;
+  --diameter:var(--small);
+  --dx:var(--offset); --dy:var(--offset);
+  grid-column:1; place-self:center; position:relative;
   pointer-events:none!important; overflow:visible; outline:none!important;
   transform:none!important; background:transparent!important;
+  left:var(--dx); top:var(--dy);
+  width:var(--diameter)!important; height:var(--diameter)!important; min-height:var(--diameter)!important;
+  &[data-place="center"] {
+    --diameter:var(--big); --dx:0px; --dy:0px;
+    scroll-snap-align:start; scroll-margin-top:calc((var(--cluster) - var(--big)) / 2 + 2px);
+  }
+  &:is([data-place="nw"],[data-place="sw"]) { --dx:calc(-1 * var(--offset)); }
+  &:is([data-place="nw"],[data-place="ne"]) { --dy:calc(-1 * var(--offset)); }
 }
 #hubSidebarMenu.hubRailReady a.hubPg:is(:hover,:focus-visible)::before,
 #hubSidebarMenu.hubRailReady a.hubPg > :is(.hubShardSurface,.hubPgMini,.hub-navigation-outline) {
   display:none!important;
 }
 #hubSidebarMenu.hubRailReady .hubRailDiamond {
-  position:absolute; inset:-2px 0; z-index:1; background:var(--rail-ink);
+  position:absolute; inset:0; z-index:1; background:var(--rail-ink);
   clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); pointer-events:auto;
 }
 #hubSidebarMenu.hubRailReady .hubRailDiamond::before {
   content:""; position:absolute; inset:1px; clip-path:inherit; background:var(--rail-face);
 }
 body.hubShardUI #hubSidebarMenu.hubRailReady .hubShardControl > .hubPgIcon {
-  z-index:2; left:22px; width:19px; height:19px; stroke:var(--rail-ink); stroke-width:1.6;
+  z-index:2; left:50%; width:46%; height:46%; stroke:var(--rail-ink); stroke-width:1.6;
+}
+body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg[data-place="center"] > .hubPgIcon {
+  stroke-width:1.35;
 }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
-  position:absolute; inset:1px auto auto var(--lead); box-sizing:border-box;
+  /* Cancel the button's column offset so all five arrows start on one line. */
+  --button-left:calc((var(--cluster) - var(--diameter)) / 2 + var(--dx));
+  position:absolute; inset:calc(50% - 19px) auto auto calc(var(--lead) - var(--button-left));
+  box-sizing:border-box;
   display:flex; align-items:center; justify-content:flex-start; text-align:left;
   width:max-content; max-width:var(--label-width); height:38px;
   padding:0 44px 0 10px; border-left:2px solid var(--rail-ink); font:400 16px/16px HubSerp,monospace;
   letter-spacing:0; text-transform:none; white-space:normal; overflow-wrap:anywhere;
   background:var(--rail-face); color:#e1f2ec; clip-path:polygon(0 0,100% 0,calc(100% - var(--cut,38px)) 100%,0 100%);
-  transform:translateX(-10px); visibility:hidden; opacity:0; pointer-events:none;
+  transform:translateX(-4px); visibility:hidden; opacity:0; pointer-events:none;
   transition:transform .18s ease-out, opacity .14s, visibility 0s .18s;
 }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg[data-flare] > .hubPgText {
   clip-path:polygon(0 0,calc(100% - var(--cut,38px)) 0,100% 100%,0 100%);
 }
-body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],:focus-visible) > .hubPgText {
-  transform:none; visibility:visible; opacity:1; pointer-events:auto; transition-delay:0s;
-}
-body.hubShardUI #hubSidebarMenu.hubRailReady .hubRailWindow[data-preview] a.hubPg > .hubPgText {
+body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],[data-preview],:focus-visible) > .hubPgText {
   transform:none; visibility:visible; opacity:1; pointer-events:auto; transition-delay:0s;
 }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],:focus-visible,:hover) {
@@ -101,15 +120,27 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],:focus-vis
   & > .hubPgText { color:white; background:var(--rail-active); }
   &[data-pinned] > .hubPgText { color:var(--rail-ink); }
 }
-@media(max-width:439px) {
+@media(max-width:959px) {
+  #hubSidebarMenu.hubRailReady .hubRailScroll { --big:72px; --small:36px; --offset:30px; }
+}
+@media(max-width:599px) {
+  #hubSidebarMenu.hubRailReady .hubRailScroll { --big:60px; --small:30px; --offset:25px; }
   body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
     --cut:16px; font-size:14px; line-height:15px; padding-inline:6px 20px;
   }
 }
-@media(max-width:340px) {
-  body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
-    --cut:12px; font-size:12px; line-height:12px; padding-inline:4px 14px;
+@media(max-width:499px) {
+  /* Leave all three columns reachable, even on a small touch screen. */
+  #hubSidebarMenu.hubRailReady .hubRailScroll {
+    --dock:42px; --label-width:calc(3 * var(--pitch) - 4px);
   }
+  #hubSidebarMenu.hubRailReady .hubRailWindow { width:var(--cluster); }
+  body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
+    position:fixed; inset:calc(98px + env(safe-area-inset-top,0px)) auto auto 6px;
+  }
+}
+@media(max-width:309px) {
+  #hubSidebarMenu.hubRailReady .hubRailScroll { --big:52px; --small:26px; --offset:22px; }
 }
 @media(prefers-reduced-motion:reduce) {
   #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText { transition:none!important; }

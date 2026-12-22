@@ -24,14 +24,23 @@
         diamond.setAttribute("aria-hidden","true");
         link.append(diamond);
       }
+      // Keep DOM and tab order. Start a fresh group in each colour column.
+      const places=["center","nw","ne","sw","se"];
+      for (const column of rail.querySelectorAll(".hubRailWindow")) {
+        const pages=column.querySelectorAll("a.hubPg:not([hidden])");
+        pages.forEach((page,i)=>{
+          page.dataset.place=places[i%5];
+          page.style.gridRow=String(1+Math.floor(i/5));
+        });
+      }
       rail.parentElement.classList.add("hubRailReady");
     }
     let preview=null, hideTimer, switchTimer;
-    function showPreview(column) {
+    function showPreview(link) {
       clearTimeout(switchTimer);
       clearTimeout(hideTimer);
       preview?.removeAttribute("data-preview");
-      preview=column;
+      preview=link;
       preview?.setAttribute("data-preview","");
     }
     const hint="Первое нажатие закрепляет стрелку, повторное открывает страницу";
@@ -48,25 +57,22 @@
     let drag=null, suppressClick=false;
     if (live) {
       const columnOf=target=>target?.closest?.(".hubRailWindow");
+      // Two corner buttons share a height. Reveal one name at a time and
+      // leave a pinned arrow accessible across the rest of the cluster.
       rail.addEventListener("pointerover",event=>{
-        if (event.pointerType==="touch" || drag) return;
-        const column=columnOf(event.target);
-        if (!column) return;
+        if (event.pointerType==="touch" || drag || pinned) return;
+        const link=event.target.closest("a.hubPg");
+        if (!link) return;
         clearTimeout(hideTimer);
         clearTimeout(switchTimer);
-        // A pinned label must stay reachable across both neighbouring columns.
-        if (pinned && column!==columnOf(pinned)) {
-          showPreview(null);
-          return;
-        }
-        if (!preview || column===preview) showPreview(column);
-        else switchTimer=setTimeout(()=>showPreview(column),180);
+        if (!preview || link===preview) showPreview(link);
+        else switchTimer=setTimeout(()=>showPreview(link),160);
       });
       rail.addEventListener("pointerout",event=>{
-        if (!columnOf(event.target) || columnOf(event.relatedTarget)) return;
+        if (!event.target.closest("a.hubPg") || event.relatedTarget?.closest?.("a.hubPg")) return;
         clearTimeout(switchTimer);
         clearTimeout(hideTimer);
-        hideTimer=setTimeout(()=>showPreview(null),150);
+        hideTimer=setTimeout(()=>showPreview(null),220);
       });
       for (const group of rail.querySelectorAll("details")) {
         group.addEventListener("toggle",()=>{
@@ -80,7 +86,7 @@
       rail.addEventListener("pointerdown",event=>{
         suppressClick=false;
         const column=columnOf(event.target);
-        if (!column || event.button!==0 || event.pointerType!=="mouse" ||
+        if (!column || event.target.closest(".hubPgText") || event.button!==0 || event.pointerType!=="mouse" ||
             column.scrollHeight<=column.clientHeight) return;
         // Capture on the original hit target so a plain click still reaches
         // the diamond or its label when the field is a separate iframe.
