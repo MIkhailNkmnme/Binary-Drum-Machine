@@ -66,7 +66,7 @@
   }
 
   // Both axis switches in a row share one caption outside the buttons.
-  const controls = '.romb-axis-row > span, .romb-axis-subheading, button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-title, .romb-checker-pair > .gz-pm, #romb-level-groups .level-parity output, ' +
+  const controls = '#romb-parity-strip :is(.level-parity output,.level-steps span), .romb-axis-row > span, .romb-axis-subheading, button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-title, .romb-checker-pair > .gz-pm, #romb-level-groups .level-parity output, ' +
     '#romb-level-groups :is(.level-palette-name,.level-filter label,.level-gradient,#romb-level-visibility-status,input[type=number]), ' +
     '#romb-ink-lab :is(.ink-select b,.ink-select i,.ink-result), #romb-level-list :is(form label,form output,.level-rows)';
   const skip = 'svg, .gz-ic, .zgh-icon, .zgh-pin, .zgh-arrow, .romb-draft-reload, [contenteditable], .hubPresetName';
@@ -91,26 +91,6 @@
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx || !document.fonts || !window.ResizeObserver) return;
 
-  function bindButtonEffects() {
-    const power = document.getElementById("romb-serp-power");
-    if (power) {
-      const key = "romb-draft-two-serp-power";
-      function setLights(on) {
-        power.setAttribute("aria-pressed", String(on));
-        document.getElementById("rhomb-pendulum").toggleAttribute("data-serp-dark", !on);
-      }
-      let on = true;
-      try { on = localStorage.getItem(key) !== "0"; } catch { /* Default on. */ }
-      setLights(on);
-      power.hidden = false;
-      power.addEventListener("click", () => {
-        on = !on;
-        setLights(on);
-        try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* Session only. */ }
-      });
-    }
-  }
-
   function fitLabel(label, space) {
     if (space <= 0 || ctx.measureText(label).width <= space) return "";
     const letters = Array.from(label);
@@ -124,7 +104,6 @@
   }
 
   function start() {
-    bindButtonEffects();
     ctx.font = main;
     const pending = new Set();
     let frame = 0;
@@ -134,10 +113,28 @@
     }
 
     const picker = document.getElementById("romb-serp-font");
+    const key = "romb-draft-two-serp-face-894";
+    const strip = document.getElementById("romb-parity-strip");
+    if (strip) {
+      // The strip lives in its own document. Refit it when View changes.
+      function syncView() {
+        try {
+          const saved=localStorage.getItem(key);
+          groupFace=Object.hasOwn(faces,saved) ? saved : "auto";
+          const height=localStorage.getItem("romb-draft-two-button-height");
+          if (["15","24","31"].includes(height)) document.documentElement.dataset.rombButtonHeight=height;
+        } catch { /* Use the opener's initial size. */ }
+        strip.querySelector(".parity-settings").dataset.serpFace=groupFace==="auto" ? "classic-mini" : groupFace;
+        for (const control of strip.querySelectorAll(controls)) schedule(control);
+      }
+      syncView();
+      window.addEventListener("storage",event=>{
+        if (!event.key || event.key===key || event.key==="romb-draft-two-button-height") syncView();
+      });
+    }
     if (picker) {
       // Start with automatic fitting even on devices that stored a compressed face.
       // Keep the previous preference intact for older releases.
-      const key = "romb-draft-two-serp-face-894";
       const auto = picker.querySelector("[data-serp-auto]");
       const summary = picker.querySelector("summary");
       const sizes = Array.from(picker.querySelectorAll("[data-serp-choice]"));

@@ -993,7 +993,6 @@
         #romb-level-groups .level-summary[data-mask="all"]{--edge:#ff9486}
         #romb-level-groups .level-summary button{height:var(--summary-height);line-height:var(--summary-height);
           touch-action:manipulation;font-size:11px}
-        #romb-level-groups .level-summary:not([data-mask="none"])>button{background:var(--edge);--line:2px}
         #romb-level-groups .level-summary button:active{background:white;--line:3px}
         #romb-level-groups .level-summary output{color:var(--edge);font-size:11px;white-space:nowrap}
         #romb-level-groups .level-filter{grid-column:1/-1;width:100%;display:grid;grid-template-columns:repeat(6,1fr);
@@ -1202,7 +1201,7 @@
       }
       const visibilityPair=levelGroups && paletteRow('Скрыть');
       const bitVisibility=levelGroups ? [1,0].map(bit=>{
-        const button=paletteButton(visibilityPair,String(bit),'',()=>toggleVisibility(bit));
+        const button=paletteButton(visibilityPair,'','',()=>toggleVisibility(bit));
         button.setAttribute('aria-label',bit?'Скрыть все единицы':'Скрыть все нули');
         return ()=>{
           const hidden=hidesBit(bit);
@@ -1247,7 +1246,7 @@
         if (levelGroups) {
           const pair=paletteRow(name,strip);
           for (const choice of [button,zero]) {
-            choice.textContent=choice===button?'1':'0';
+            choice.textContent='';
             choice.title=name+(choice===button?' для единиц':' для нулей');
             choice.setAttribute('aria-label',choice.title);
             pair.append(choice);
@@ -1328,7 +1327,7 @@
             else selectPalette(bit,palette.value);
           };
           section.prepend(palette,solo);
-          const gradient=paletteButton(gradientPair,String(bit),'Градиент для '+name+' от левого цвета к правому',setGradient);
+          const gradient=paletteButton(gradientPair,'','Градиент для '+name+' от левого цвета к правому',setGradient);
           gradient.setAttribute('aria-label','Градиент для '+name);
           const rampRow=el('div',{className:'level-gradient'});
           const endpoints=[0,1].map(i=>{
@@ -1401,6 +1400,7 @@
             const n=choices.childElementCount+1;
             const title='Разряд '+n+' для '+name+' · шаг '+(2**n);
             const item=paletteButton(choices,String(n),title,()=>stepDepth(n-depth));
+            item.className='gz-hx';
             item.setAttribute('aria-label',title);
           }
           for (const item of choices.children)
@@ -1522,11 +1522,20 @@
       }
       if (levelGroups) {
         const bar=el('div',{className:'level-summary'});
+        const colors=el('div',{className:'romb-control-group'});
+        const levelsPanel=el('div',{className:'romb-control-group'});
+        for (const [group,id,name] of [[colors,'colors','Цвета'],[levelsPanel,'levels','Уровни']]) {
+          group.dataset.rombGroup=id;
+          group.setAttribute('role','group');
+          group.setAttribute('aria-label',name);
+          group.append(el('div',{className:'romb-group-title',textContent:name}));
+          bar.append(group);
+        }
         const status=el('output',{id:'romb-level-visibility-status'});
         status.setAttribute('aria-live','polite');
-        const all=paletteButton(bar,'Все уровни','Показать все уровни, сохранив остальные настройки',()=>setLevelRange(-1));
+        const all=paletteButton(colors,'Все уровни','Показать все уровни, сохранив остальные настройки',()=>setLevelRange(-1));
         all.setAttribute('aria-describedby',status.id);
-        bar.append(status);
+        levelsPanel.append(status);
         levelGroups.append(bar);
         const bounds=filter.cloneNode(true);
         bounds.querySelector('span').remove();
@@ -1546,7 +1555,10 @@
         const listButton=paletteButton(bounds,'Список','Цвета и видимость каждого уровня',()=>setList(!listOpen));
         listButton.setAttribute('aria-controls',editor.id);
         listButton.setAttribute('aria-expanded','false');
-        bar.append(paletteList,bounds,gradientColors);
+        colors.append(paletteList);
+        levelsPanel.append(bounds,gradientColors);
+        for (const button of [all,hide,show,listButton]) button.classList.add('gz-hx');
+        window.MayatnikRhombGroups.mount([colors,levelsPanel],'romb-level-summary');
         levelGroups.append(editor);
         editor.innerHTML=`
           <form>
@@ -1762,6 +1774,7 @@
           renderPresets();
           presetDialog.showModal();
         });
+        for (const button of actions.children) button.classList.add('gz-hx');
         stripButton=el('button',{id:'romb-parity-launcher',type:'button',hidden:true,onclick:strip.open});
         stripButton.innerHTML='<span aria-hidden="true">Л</span>';
         stripButton.dataset.rombHoverTitle='Лента';

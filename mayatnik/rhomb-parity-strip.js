@@ -44,13 +44,13 @@
       #romb-parity-strip .parity-side{background:#112633;vertical-align:top}
       #romb-parity-strip [data-bit="0"],#romb-parity-strip .parity-zero{--edge:#76cfef}
       #romb-parity-strip [data-bit="1"]{--edge:#ffcf7d}
-      #romb-parity-strip button,#romb-colour-presets button{cursor:pointer;position:relative;
+      #romb-parity-strip .parity-rows button,#romb-colour-presets button{cursor:pointer;position:relative;
         color:var(--edge,#9ce8ed);border:0;background:linear-gradient(#354c62,#121e2b 50%,#354c62);
         font:12px/1.25 "Zerk Teletype",monospace;min-height:28px;padding:4px 14px;
         clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%)}
-      #romb-parity-strip button:is(:hover,:focus-visible),#romb-colour-presets button:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1px currentColor}
-      #romb-parity-strip button[aria-pressed=true]{box-shadow:inset 0 0 0 2px currentColor}
-      #romb-parity-strip button{min-height:var(--row);padding:0 7px;min-width:0;
+      #romb-parity-strip .parity-rows button:is(:hover,:focus-visible),#romb-colour-presets button:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1px currentColor}
+      #romb-parity-strip .parity-rows button[aria-pressed=true]{box-shadow:inset 0 0 0 2px currentColor}
+      #romb-parity-strip .parity-rows button{min-height:var(--row);padding:0 7px;min-width:0;
         font:400 11px/15px "Zerk Teletype",monospace;background:#1d3646;
         clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%)}
       #romb-parity-strip .parity-side button{display:block;width:100%;margin-bottom:1px;padding-inline:5px;font:inherit}
@@ -76,14 +76,66 @@
     document.head.append(css);
     const rows=root.querySelector('.parity-rows'), body=rows.querySelector('tbody'), caption=root.querySelector('output');
     const selected=root.querySelector('[data-selected]');
-    root.querySelector('header').append(settings.querySelector('.parity-zero'));
-    rows.before(settings);
     const all=root.querySelector('[data-all]');
+    const groups=Array.from(settings.querySelectorAll('.level-branch'));
+    const odd=settings.querySelector('[data-bit="1"].level-branch');
+    const even=settings.querySelector('[data-bit="0"].level-branch');
+    odd.append(all,root.querySelector('[data-up]'),root.querySelector('[data-close]'));
+    even.append(settings.querySelector('.parity-zero'));
+    rows.before(settings);
+    // Keep the live controls, including the field's handlers and selected values.
+    const palettes=groups.map(group=>{
+      const title=group.querySelector('.level-branch-title');
+      title.classList.add('romb-group-title');
+      group.classList.add('romb-control-group');
+      group.dataset.rombGroup='bit-'+group.dataset.bit;
+      group.setAttribute('role','group');
+      group.setAttribute('aria-label',title.textContent);
+      for (const button of group.querySelectorAll('button')) button.classList.add('gz-hx');
+      const source=group.querySelector('select');
+      const picker=el('details',{className:'level-picker romb-route-picker'});
+      const summary=el('summary',{className:'gz-hx'});
+      const list=el('div',{className:'level-choices'});
+      const buttons=Array.from(source.options,option=>{
+        const item=el('button',{type:'button',className:'gz-hx',textContent:option.text,title:option.text});
+        item.onclick=()=>{
+          picker.open=false;
+          summary.focus({preventScroll:true});
+          if (source.value===option.value) return;
+          source.value=option.value;
+          source.dispatchEvent(new Event('change',{bubbles:true}));
+        };
+        list.append(item);
+        return item;
+      });
+      source.hidden=true;
+      source.after(picker);
+      picker.append(summary,list);
+      picker.addEventListener('keydown',event=>{
+        if (event.key!=='Escape' || !picker.open) return;
+        event.preventDefault();
+        event.stopPropagation();
+        picker.open=false;
+        summary.focus({preventScroll:true});
+      });
+      let last=-1;
+      return ()=>{
+        const index=source.selectedIndex;
+        if (index<0 || last===index) return;
+        last=index;
+        summary.textContent=source.options[index].text;
+        summary.title=source.getAttribute('aria-label')+' · '+summary.textContent;
+        summary.setAttribute('aria-label',summary.title);
+        buttons.forEach((item,i)=>item.setAttribute('aria-pressed',String(i===index)));
+      };
+    });
+    window.MayatnikRhombGroups.mount(groups,'romb-parity-groups');
     let popup=null, observer=null;
     const isOpen=()=>!!popup && !popup.closed;
     function release(child){
       if (popup!==child) return;
       clear();
+      for (const picker of settings.querySelectorAll('details[open]')) picker.open=false;
       observer=null;
       popup=null;
       document.adoptNode(root);
@@ -111,58 +163,48 @@
       const doc=child.document;
       doc.documentElement.lang='ru';
       doc.title='Лента разрядов · Ромб-2';
+      doc.documentElement.className='romb-draft-two';
+      doc.body.id='rhomb-pendulum';
+      doc.documentElement.dataset.rombButtonHeight=document.documentElement.dataset.rombButtonHeight || '24';
+      // Load the font descriptors before the formatter asks document.fonts for them.
+      const sheets=['../_js/grozd.css','../_js/group-header.css?v=2','rhomb-serp-controls.css?v=912'];
+      Promise.all(sheets.map(path=>new Promise(done=>{
+        const link=doc.createElement('link');
+        link.rel='stylesheet';
+        link.href=new URL(path,document.baseURI).href;
+        link.onload=link.onerror=done;
+        doc.head.append(link);
+      }))).then(()=>{
+        if (popup!==child || child.closed) return;
+        const lettering=doc.createElement('script');
+        lettering.src=new URL('../_js/serp-button-text.js?v=912',document.baseURI).href;
+        doc.head.append(lettering);
+      });
       const style=doc.createElement('style');
       style.textContent=css.textContent+`
         @font-face{font-family:"Zerk Teletype";src:url("../_fonts/ZerkTeletype.ttf") format("truetype");font-display:swap}
         html,body{height:100%;margin:0;overflow:hidden;background:#0b1721;color-scheme:dark}
-        .parity-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;
-          flex:none;max-height:48dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
-          padding:1px 2px 2px;border-bottom:1px solid #386374;text-align:center}
-        .level-branch{display:grid;grid-template-columns:minmax(147px,1fr) minmax(0,1fr) minmax(114px,1fr);align-content:start;
-          gap:1px;padding:1px;background:#102533;color:var(--edge);border-top:1px solid var(--edge)}
-        .level-branch-title{align-self:center;font-weight:400}
-        .level-branch section,.level-parity{display:contents}
-        .level-parity output{grid-column:1;grid-row:3;align-self:center}
-        .level-depth-list{grid-column:2/-1}
-        #romb-parity-strip :is(.parity-settings,.parity-zero) button[aria-pressed=true]{background:var(--edge);color:#071620;box-shadow:none}
-        #romb-parity-strip .parity-settings button:disabled{opacity:.4;cursor:default}
-        .parity-settings select,.parity-settings input[type=number]{min-width:0;color:var(--edge);
-          box-sizing:border-box;height:var(--row);padding:0;margin:0;
-          background:#0b1721;border:1px solid #426478;text-align:center;font:inherit}
-        .parity-settings select{cursor:pointer;width:100%}
-        .level-steps,.level-follow,.level-depth-list{display:grid;align-items:center;gap:1px}
-        .level-steps{grid-template-columns:21px minmax(0,1fr) 21px}
-        .level-follow{grid-template-columns:minmax(0,1fr) auto}
-        .level-follow label,.parity-zero,.parity-zero label{display:flex;align-items:center;gap:2px}
-        .level-follow input{width:30px;appearance:textfield}
+        .parity-settings{display:grid;grid-template-columns:repeat(2,minmax(var(--menu-width),1fr));
+          justify-items:center;align-items:start;gap:1px;flex:none;max-height:52dvh;overflow:auto;
+          overscroll-behavior:contain;scrollbar-width:thin;padding:2px;border-bottom:1px solid #386374}
+        .level-branch section,.level-parity,.parity-zero{display:contents}
+        .level-choices,.level-steps,.level-follow,.level-depth-list{display:grid;align-items:center;gap:1px}
+        .level-choices{margin-top:1px}
+        .level-steps{grid-template-columns:var(--serp-quarter) minmax(0,1fr) var(--serp-quarter)}
+        .level-follow{grid-template-columns:minmax(0,1fr) 44px}
+        .level-follow input{width:28px;appearance:textfield}
         .level-follow input::-webkit-inner-spin-button{appearance:none}
-        .level-depth-list{grid-template-columns:repeat(auto-fit,minmax(24px,1fr))}
-        #romb-parity-strip .level-depth-list button{padding:0 3px}
-        .parity-zero{justify-content:center;flex-wrap:wrap;color:var(--edge);gap:3px}
-        .level-zero-color{width:32px;height:var(--row);cursor:pointer;padding:0;border:0;background:transparent}
+        .level-depth-list{grid-template-columns:repeat(4,minmax(0,1fr))}
+        .level-zero-color{width:32px;height:calc(var(--menu-height) - 2px);cursor:pointer;padding:0;border:0;background:transparent}
         .level-zero-color::-webkit-color-swatch-wrapper{padding:1px}
-        .level-brightness input{width:72px;height:var(--row);accent-color:var(--edge);margin:0}
-        .level-brightness span{min-width:4ch}
-        @media(max-width:735px){
-          .level-branch{grid-template-columns:minmax(147px,1fr) minmax(0,1fr)}
-          .level-parity output{grid-row:1;grid-column:2}
-          .level-depth-list{grid-column:1/-1}
-        }
-        @media(max-width:555px){
-          .level-branch{grid-template-columns:minmax(0,1fr)}
-          .level-parity output{grid-column:auto;grid-row:auto}
-          .level-depth-list{grid-template-columns:repeat(auto-fit,minmax(26px,1fr))}
-        }
-        @media(pointer:coarse){
-          .level-steps{grid-template-columns:27px minmax(0,1fr) 27px}
-          .level-depth-list{grid-template-columns:repeat(auto-fit,minmax(29px,1fr))}
-        }
+        .level-brightness input{width:100%;height:var(--menu-height);accent-color:var(--edge);margin:0;grid-column:1/-1;grid-row:2}
       `;
       doc.head.append(style);
       doc.body.append(root);
+      for (const refresh of palettes) refresh();
       observer=new child.IntersectionObserver(visibleCards,{root:rows,rootMargin:'100px 0px'});
       doc.addEventListener('keydown',event=>{
-        if (event.key==='Escape') {event.preventDefault();close();}
+        if (!event.defaultPrevented && event.key==='Escape') {event.preventDefault();close();}
       });
       child.addEventListener('pagehide',()=>release(child),{once:true});
       root.focus({preventScroll:true});
@@ -306,6 +348,7 @@
     function sync(current,maxDepth){
       const o=options(), only=o.parityOnly;
       if (isOpen()) {
+        for (const refresh of palettes) refresh();
         selected.hidden=!only;
         if (only) {
           selected.dataset.bit=only.side;
