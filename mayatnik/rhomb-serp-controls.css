@@ -902,10 +902,10 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       & .parity-side:focus-within { outline:none; }
       & .parity-side > .parity-current {
         position:absolute; z-index:3; left:50%; top:50%; translate:-50% -50%;
-        width:88%; margin:0; padding:0; pointer-events:none; user-select:none;
+        box-sizing:border-box; width:max-content; max-width:88%; margin:0; padding:.125em .25em;
+        background:#000; pointer-events:none; user-select:none;
         font:400 min(16px,calc(var(--tile-w) / 6),calc(var(--tile-h) / 2.6))/1 var(--serp-face,"Zerk Serp Mini 807"),monospace;
         color:#fff2cf; text-align:center; white-space:normal; text-wrap:balance;
-        text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,0 0 3px #000;
       }
       &[data-column] .parity-rows {
         display:block; overflow:auto; scrollbar-gutter:stable both-edges;
