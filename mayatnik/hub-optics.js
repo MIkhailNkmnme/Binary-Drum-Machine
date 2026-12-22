@@ -7,6 +7,7 @@ window.HubOptics = function (options) {
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   // Lens position and sampling point are independent viewport coordinates.
   let aim, rays, voidColor, pending = 0;
+  let pointerMoved=false, previousPixel, diagonal=false;
   let detail, detailCtx, outline, readout, hover, projectionKey;
   // An odd number of complete source pixels keeps the sampled pixel in the middle.
   function diameter(limit,step) {
@@ -120,6 +121,7 @@ window.HubOptics = function (options) {
   function follow(event) {
     if (!event.isPrimary || drag) return;
     pointAt(event.clientX,event.clientY,event.target===lens,event.target);
+    if (event.type==="pointermove") pointerMoved=true;
     if (!pending) pending = requestAnimationFrame(() => {
       pending = 0;
       render();
@@ -150,6 +152,8 @@ window.HubOptics = function (options) {
       window.removeEventListener("pointerdown", follow, true);
       cancelAnimationFrame(pending);
       pending = 0;
+      pointerMoved=diagonal=false;
+      previousPixel=null;
       rays.remove();
       readout.remove();
       document.documentElement.classList.remove("hub-lens-active");
@@ -250,6 +254,16 @@ window.HubOptics = function (options) {
     source=(otherCanvas && aim && panelSource()) || mainSource;
     if (!source) return;
     const view=projection();
+    // Compare the projected source centres, including those of cropped panels.
+    // A stationary pointer keeps the same angle through playback and zoom.
+    if (pointerMoved && aim && !drag) {
+      if (previousPixel && (previousPixel.x!==view.x || previousPixel.y!==view.y)) {
+        diagonal=!diagonal;
+        lens.toggleAttribute("data-diagonal",diagonal);
+      }
+      previousPixel={x:view.x,y:view.y};
+    }
+    pointerMoved=false;
     updateRays(view);
     const size = view.half*2;
     shape(ctx,size,zoom);
@@ -284,6 +298,7 @@ window.HubOptics = function (options) {
     if (!hover && aim) {
       ctx.save();
       ctx.translate(mid,mid);
+      if (diagonal) ctx.rotate(Math.PI/4);
       ctx.beginPath();
       ctx.moveTo(-9,0);ctx.lineTo(-3,0);ctx.moveTo(3,0);ctx.lineTo(9,0);
       ctx.moveTo(0,-9);ctx.lineTo(0,-3);ctx.moveTo(0,3);ctx.lineTo(0,9);
