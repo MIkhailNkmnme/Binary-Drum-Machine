@@ -700,7 +700,7 @@
       body.style.height=(pitch*(1+Math.ceil((items.length-1)/columns))-clearance)+'px';
       items.forEach(({box},i)=>{
         box.removeAttribute('data-blank');
-        if (!mainFrame?.outline?.track) box.removeAttribute('data-outlined');
+        if (bounds.length!==1) box.removeAttribute('data-outlined');
         const row=i ? 1+Math.floor((i-1)/columns) : 0;
         const col=i ? (i-1)%columns : 0;
         const count=i ? Math.min(columns,items.length-i+col) : 1;
@@ -1240,24 +1240,37 @@
         x>=start[y] && x<end[y] && y>=first[x] && y<last[x]);
       return {outline,left,top,w,h};
     }
+    // All ranks, including an empty one, have the same outer boundary.
+    // Before the main camera is ready use the unsplit source, never a rank mask.
+    const sourceOutlines=new WeakMap();
+    function fieldOutline() {
+      const area=bounds[0], outline=mainFrame?.outline;
+      if (area===outline?.track) return outline;
+      if (!sourceOutlines.has(area)) {
+        const {left,top,width,height}=area, {W,val}=snapshot.sources[0];
+        const right=left+width,bottom=top+height;
+        const edge=traceFieldOutline({left,top,right,bottom},(x,y)=>
+          x>=left && x<right && y>=top && y<bottom && val[y*W+x]>=0);
+        sourceOutlines.set(area,edge);
+      }
+      return sourceOutlines.get(area);
+    }
     function paintPreview(target,box) {
       const {image,ctx}=target, canvas=ctx.canvas;
-      const common=onField() && bounds.length===1 && bounds[0]===mainFrame?.outline?.track ? mainFrame.outline : null;
-      const inline=onField() && (!stacked() || !!common) && bounds.length===1;
-      const shape=common ? {outline:common,w:common.cols,h:common.rows} :
+      const inline=onField() && bounds.length===1 && !!traceFieldOutline;
+      const common=inline && fieldOutline();
+      const shape=inline ? (common ? {outline:common,w:common.cols,h:common.rows} : null) :
         traceFieldOutline && bounds.length===1 ? previewOutline(target) : null;
       box.toggleAttribute('data-outlined',inline && !!shape);
-      const crop=inline && !common && shape;
-      const width=crop ? shape.outline.cols : image.width, height=crop ? shape.outline.rows : image.height;
-      if (canvas.width!==width) canvas.width=width;
-      if (canvas.height!==height) canvas.height=height;
-      ctx.putImageData(image,crop ? -shape.left : 0,crop ? -shape.top : 0);
+      if (canvas.width!==image.width) canvas.width=image.width;
+      if (canvas.height!==image.height) canvas.height=image.height;
+      ctx.putImageData(image,0,0);
       if (!inline) {
         if (shape) {
           ctx.save();
           ctx.translate(shape.left,shape.top);
           ctx.strokeStyle='rgb(197 197 197 / 52%)';
-          ctx.lineWidth=Math.max(1,width/(canvas.clientWidth || width));
+          ctx.lineWidth=Math.max(1,image.width/(canvas.clientWidth || image.width));
           ctx.stroke(new Path2D(shape.outline.d));
           ctx.restore();
         }
@@ -1406,12 +1419,17 @@
           if (!originalCanvases[i]) originalCanvases.push(original.appendChild(el('canvas',{width:1,height:1})));
           originalCanvases[i].style.setProperty('--ratio',String(b.width/b.height));
         }
-        body.style.setProperty('--blocks-layout',bounds.map(b=>'minmax(0,'+b.height/b.width+'fr)').join(' '));
+        // A total below 1fr leaves the rest of the cell unused. Normalise
+        // relative to the shortest block to fill every available row.
+        const weights=bounds.map(b=>b.turns%2 ? b.width/b.height : b.height/b.width);
+        const minWeight=Math.min(...weights);
+        body.style.setProperty('--blocks-layout',weights.map(weight=>'minmax(0,'+weight/minWeight+'fr)').join(' '));
       }
       for (const {depth,sides} of cards) {
         sides.forEach(({box,button,canvases},side)=>{
           box.style.setProperty('--blocks',current.sources.length);
           const pressed=String(only?.depth===depth && only.side===side);
+          box.toggleAttribute('data-selected',pressed==='true');
           if (button.getAttribute('aria-pressed')!==pressed) button.setAttribute('aria-pressed',pressed);
           if (!layoutChanged) return;
           while (canvases.length>current.sources.length) canvases.pop().remove();

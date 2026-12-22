@@ -868,22 +868,30 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       top:calc(var(--tab-row-top,env(safe-area-inset-top,0px)) + max(36px,var(--strip-player-height)));
       bottom:max(var(--romb-bottom-space,42px),var(--strip-player-height));
       z-index:4; background:none; pointer-events:none; touch-action:auto;
-      & .parity-side {
-        pointer-events:auto; padding:0;
-        &[data-outlined] { clip-path:var(--outline-clip); }
-      }
+      & .parity-side { pointer-events:auto; padding:0; }
       & .parity-side:is([data-in-main],[data-blank]) { display:none; }
-      & .parity-side[data-outlined] canvas { object-fit:fill; }
-      & .parity-side[data-outlined] .parity-outline {
-        display:block; position:absolute; inset:0; width:100%; height:100%;
-        overflow:visible; pointer-events:none; fill:none;
-        stroke:rgb(197 197 197 / 52%); stroke-width:2px;
+      /* One coordinate system for the bitmap, hit target and outline.
+         Clip only the bitmap and target so the whole stroke stays visible. */
+      & .parity-side[data-outlined] {
+        grid-template: minmax(0,1fr) / minmax(0,1fr);
+        pointer-events:none; overflow:visible;
+        & > :is(canvas,button,.parity-outline) {
+          display:block; position:absolute; inset:0; box-sizing:border-box;
+          width:100%; height:100%; max-width:none; max-height:none;
+          min-width:0; min-height:0; margin:0; padding:0; border:0;
+        }
+        & > canvas { object-fit:fill; pointer-events:none; clip-path:var(--outline-clip); }
+        & > button { pointer-events:auto; clip-path:var(--outline-clip); z-index:1; }
+        &.parity-original > canvas { pointer-events:auto; }
+        & > .parity-outline {
+          overflow:visible; pointer-events:none; fill:none; z-index:2;
+          stroke:#a4b9c3; stroke-width:1px; stroke-linejoin:round;
+        }
       }
-      /* The clip cuts off the outer half of the non-scaling stroke. */
-      & .parity-side:is(:hover,:focus-within) .parity-outline { stroke:#9ceaff; }
-      & .parity-side:has(> button[aria-pressed=true]) .parity-outline,
-      &[data-column][data-comparing] .parity-original .parity-outline {
-        stroke:#ffcc68; stroke-width:4px;
+      & .parity-side:is(:hover,:focus-within) > .parity-outline { stroke:#9ceaff; }
+      & .parity-side[data-selected] > .parity-outline,
+      &[data-column][data-comparing] .parity-original > .parity-outline {
+        stroke:#ffcc68; stroke-width:2px;
       }
       & .parity-side:focus-within { outline:none; }
       & .parity-current {
@@ -973,7 +981,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
      layout slots, saved positions or expanded state. */
   #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)):has(#romb-parity-strip[data-on-field]:not([hidden])) {
     & #romb-field { clip-path:var(--strip-viewport,none); }
-    & #romb-motion-frame { clip-path:var(--strip-frame-clip,none); stroke-width:1px; }
+    & #romb-motion-frame { clip-path:var(--strip-frame-clip,none); stroke:#a4b9c3; stroke-width:1px; }
     &:has(#romb-parity-strip[data-comparing]) #romb-motion-frame { stroke:#ffcc68; }
     /* The scrollable column includes its own copy of the field at the top. */
     &:has(#romb-parity-strip[data-column]) :is(#romb-field,#romb-motion-frame) {
