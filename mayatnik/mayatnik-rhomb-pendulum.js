@@ -84,6 +84,7 @@
   const fieldHeightRuler = fieldActions?.querySelector("#romb-field-height");
   const fitMeasures = fieldActions?.querySelector("#romb-fit-measures");
   const motionFrame = fieldActions?.querySelector("#romb-motion-frame");
+  let motionContourCache;
   const dimensionLines = new Map();
   let fieldDimensions, measurePointer, highlightedMeasure;
   let draftZoomBounds, playSteps;
@@ -14444,6 +14445,7 @@
   }
 
   function invalidateContourRegions() {
+    motionContourCache = null;
     for (const scratch of contourScratch) scratch.region = null;
   }
 
@@ -22395,7 +22397,7 @@
     return 0;
   }
 
-  function positionFitMeasures(box, bounds, viewport, upperIconEnd, projection) {
+  function positionFitMeasures(box, bounds, viewport, upperIconEnd, projection, contour) {
     if (!fitMeasures) return;
     const {left, right, top, bottom} = box;
     if (!bounds || fieldFramesVisible() || options.square || builder?.active ||
@@ -22405,11 +22407,11 @@
     }
     const turns = fieldTurn?.turns ?? 0;
     const w = bounds.right - bounds.left, h = bounds.bottom - bounds.top;
-    const width = turns % 2 ? h : w, height = turns % 2 ? w : h;
+    const width = contour?.width ?? (turns % 2 ? h : w), height = contour?.height ?? (turns % 2 ? w : h);
     const [guides, arrows, across, full, part] = fitMeasures.children;
     let dashed = "", solid = "";
     // Leave a transparent opening in each line for the horizontal number.
-    function ruler(text, value, vertical, from, to, edge, space, side) {
+    function ruler(text, value, vertical, from, to, edge, space, side, contacts) {
       const label = formatter.format(value);
       const half = 5 + label.length * 4;
       const gap = vertical ? 12 : half;
@@ -22420,7 +22422,8 @@
       const at = edge + side * offset, mid = (from + to) / 2;
       const point = (a, b) => vertical ? [b, a] : [a, b];
       for (const [tip, dir] of [[from, 1], [to, -1]]) {
-        dashed += `M${point(tip, edge + side * 3)}L${point(tip, at + side * 5)}`;
+        const contact = contacts?.[dir===1 ? 0 : 1] ?? edge;
+        dashed += `M${point(tip, contact + side * 3)}L${point(tip, at + side * 5)}`;
         solid += `M${point(tip, at)}L${point(mid - dir * gap, at)}` +
           `M${point(tip + dir * 7, at - 3)}L${point(tip, at)}L${point(tip + dir * 7, at + 3)}`;
       }
@@ -22429,10 +22432,10 @@
       text.setAttribute("y", y);
       setReadoutText(text, label);
     }
-    ruler(across, width, false, left, right, top, top - upperIconEnd, -1);
-    ruler(full, height, true, top, bottom, right, viewport.right - right, 1);
+    ruler(across, width, false, left, right, top, top - upperIconEnd, -1, contour?.across);
+    ruler(full, height, true, top, bottom, right, viewport.right - right, 1, contour?.full);
     const room = left - viewport.left;
-    const count = room >= 29 && bottom - top >= 44 ? firstLeftContact(bounds, turns, height, projection) : 0;
+    const count = contour?.count ?? (room >= 29 && bottom - top >= 44 ? firstLeftContact(bounds, turns, height, projection) : 0);
     ruler(part, count < height ? count : 0, true, top, top + (bottom - top) * count / height, left, room, -1);
     if (guides.getAttribute("d") !== dashed) guides.setAttribute("d", dashed);
     if (arrows.getAttribute("d") !== solid) arrows.setAttribute("d", solid);
@@ -22505,16 +22508,101 @@
     put("--construction-bottom", box.bottom);
   }
 
-  // A non-interactive outline outside the actual field pixels. Use the same
-  // screen projection as the rulers, including pan, zoom and quarter turns.
-  function positionMotionFrame(box) {
+  // Walk the exterior on cell edges, keeping occupied cells on the right.
+  // At a shared corner take the left turn to follow both diagonal neighbours.
+  // Paired crossings skip the enclosed area (including holes) on later scans.
+  function motionContour(bounds, projection) {
+    const turns = fieldTurn?.turns ?? 0;
+    const key = [sideFrameKey(), statisticsPaintRevision, turns, bounds.left, bounds.top,
+      bounds.right, bounds.bottom, rowVisibility, columnParity, hiddenCheckerBits].join("/");
+    if (motionContourCache?.source === field.val && motionContourCache.key === key)
+      return motionContourCache.result;
+    const {W, val} = field, {origin, band} = fieldColumns();
+    const parity = renderedRowParity(), selection = projection && {...projection};
+    const {left, top, right, bottom} = bounds;
+    const width = right-left, height = bottom-top;
+    function occupied(x,y) {
+      if (x<left || x>=right || y<top || y>=bottom) return false;
+      if (selection) return selectedFieldBit(selection,y,x)>=0;
+      if (parity>=0 && (y&1)!==parity) return false;
+      const col = sourceColumn(x+origin,W,band), bit = val[y*W+col];
+      return bit>=0 && !(hiddenCheckerBits && hidesCheckerCell(y,col,bit));
+    }
+    // Coordinates are local to the full motion field, with exclusive ends.
+    const cols = turns%2 ? height : width, rows = turns%2 ? width : height;
+    let x0=cols, y0=rows, x1=0, y1=0, leftY, rightY, topX, bottomX;
+    const spans = new Map(), commands = [];
+    const dx=[1,0,-1,0], dy=[0,1,0,-1];
+    const aheadX=[0,0,-1,-1], aheadY=[-1,0,0,-1];
+    function trace(startX,startY) {
+      const crossings = new Map();
+      let x=startX, y=startY+1, dir=3;
+      let u=x-left, v=y-top;
+      for (let i=0;i<turns;i++) [u,v]=[(i%2 ? width : height)-v,u];
+      commands.push("M"+u+" "+v);
+      do {
+        if (dir&1) {
+          const line = dir===1 ? y : y-1;
+          if (!crossings.has(line)) crossings.set(line,[]);
+          crossings.get(line).push(x);
+        }
+        x+=dx[dir]; y+=dy[dir];
+        const rotated=(dir+turns)&3;
+        u+=dx[rotated]; v+=dy[rotated];
+        const next=occupied(x+aheadX[dir],y+aheadY[dir]) ? (dir+3)&3 :
+          occupied(x+aheadX[(dir+1)&3],y+aheadY[(dir+1)&3]) ? dir : (dir+1)&3;
+        if (next!==dir) {
+          commands.push(rotated&1 ? "V"+v : "H"+u);
+          if (u<x0 || (u===x0 && v<leftY)) { x0=u; leftY=v; }
+          if (u>x1 || (u===x1 && v<rightY)) { x1=u; rightY=v; }
+          if (v<y0 || (v===y0 && u>topX)) { y0=v; topX=u; }
+          if (v>y1 || (v===y1 && u>bottomX)) { y1=v; bottomX=u; }
+        }
+        dir=next;
+      } while (x!==startX || y!==startY+1 || dir!==3);
+      commands.push("Z");
+      for (const [line,edges] of crossings) {
+        if (!spans.has(line)) spans.set(line,new Map());
+        if (edges.length>2) edges.sort((a,b)=>a-b);
+        for (let i=0;i<edges.length;i+=2) {
+          const a=edges[i], b=edges[i+1];
+          spans.get(line).set(Math.min(a,b),Math.max(a,b));
+        }
+      }
+    }
+    for (let y=top;y<bottom;y++) {
+      for (let x=left;x<right;) {
+        if (!occupied(x,y)) { x++; continue; }
+        if (!spans.get(y)?.has(x)) trace(x,y);
+        x=spans.get(y).get(x);
+      }
+      spans.delete(y);
+    }
+    const result=commands.length ? {d:commands.join(""),cols,rows,x0,y0,x1,y1,leftY,rightY,topX,bottomX} : null;
+    motionContourCache={source:val,key,result};
+    return result;
+  }
+
+  function positionMotionFrame(box, bounds, projection) {
     if (!motionFrame) return;
-    const visible = box && !constructionBounds && fixedMotionField() && !options.square && !frameSequenceActive() &&
-      !rhombCopiesActive() && !paintScene.packed && !manualFilm?.active;
-    motionFrame.toggleAttribute("hidden", !visible);
-    if (!visible) return;
+    const enabled = box && bounds && !constructionBounds && fixedMotionField() && !options.square &&
+      !frameSequenceActive() && !rhombCopiesActive() && !paintScene.packed && !manualFilm?.active;
+    const contour = enabled && motionContour(bounds,projection);
+    motionFrame.toggleAttribute("hidden", !contour);
+    if (!enabled) return;
+    if (!contour) return null;
+    const {cols,rows,x0,y0,x1,y1,d,leftY,rightY,topX,bottomX}=contour;
+    const sx=x=>box.left+(box.right-box.left)*x/cols;
+    const sy=y=>box.top+(box.bottom-box.top)*y/rows;
     const css = `left:${box.left}px;top:${box.top}px;width:${box.right-box.left}px;height:${box.bottom-box.top}px`;
     if (motionFrame.getAttribute("style") !== css) motionFrame.setAttribute("style", css);
+    const viewBox="0 0 "+cols+" "+rows;
+    if (motionFrame.getAttribute("viewBox")!==viewBox) motionFrame.setAttribute("viewBox",viewBox);
+    const path=motionFrame.firstElementChild;
+    if (path.getAttribute("d")!==d) path.setAttribute("d",d);
+    return {left:sx(x0),right:sx(x1),top:sy(y0),bottom:sy(y1),
+      width:x1-x0,height:y1-y0,count:leftY-y0+1,
+      across:[sy(leftY),sy(rightY)],full:[sx(topX),sx(bottomX)]};
   }
 
   function upperPlayerStart() {
@@ -22574,11 +22662,12 @@
     const upperEnd=upperStart+upperHeight;
     const upperCenter=upperStart+upperHeight/2;
     setFrameGuideBottom?.(sideWorkspace ? null : field.bottom);
-    positionMotionFrame(sideWorkspace ? null : field);
+    const contour = positionMotionFrame(sideWorkspace ? null : field, dimensions, projection);
     // Dimensions and captions may occupy the transparent tips of long players.
     const labelTop=extend ? upperStart+upperHeight*3/4 : upperEnd;
     const labelBottom=extend ? playTop+lowerHeight/4 : playTop;
-    positionFitMeasures(field, dimensions, {left,right,top:upperStart,bottom:lowerEnd}, labelTop, projection);
+    positionFitMeasures(contour ?? field, contour===null ? null : dimensions,
+      {left,right,top:upperStart,bottom:lowerEnd}, labelTop, projection, contour);
     positionConstructionNames(sideWorkspace ? null : field, left, right, labelTop, labelBottom);
     const stepTop = upperWidth ? Math.min(top, upperStart) : top;
     const zones = {
