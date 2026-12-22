@@ -29,15 +29,19 @@
       for (const column of rail.querySelectorAll(".hubRailWindow")) {
         const pages=column.querySelectorAll("a.hubPg:not([hidden])");
         pages.forEach((page,i)=>{
-          page.dataset.place=places[i%5];
+          const place=places[i%5];
+          page.dataset.place=place;
+          // The next NW/NE button is three links after the current SW/SE.
+          // Leave both exposed ends and partial groups fully clickable.
+          if (place[0]==="s" && pages[i+3]) page.dataset.joint="bottom";
+          if (place[0]==="n" && i>=5) page.dataset.joint="top";
           page.style.gridRow=String(1+Math.floor(i/5));
         });
       }
       rail.parentElement.classList.add("hubRailReady");
     }
-    let preview=null, hideTimer, switchTimer;
+    let preview=null, hideTimer;
     function showPreview(link) {
-      clearTimeout(switchTimer);
       clearTimeout(hideTimer);
       preview?.removeAttribute("data-preview");
       preview=link;
@@ -63,14 +67,10 @@
         if (event.pointerType==="touch" || drag || pinned) return;
         const link=event.target.closest("a.hubPg");
         if (!link) return;
-        clearTimeout(hideTimer);
-        clearTimeout(switchTimer);
-        if (!preview || link===preview) showPreview(link);
-        else switchTimer=setTimeout(()=>showPreview(link),160);
+        showPreview(link);
       });
       rail.addEventListener("pointerout",event=>{
         if (!event.target.closest("a.hubPg") || event.relatedTarget?.closest?.("a.hubPg")) return;
-        clearTimeout(switchTimer);
         clearTimeout(hideTimer);
         hideTimer=setTimeout(()=>showPreview(null),220);
       });

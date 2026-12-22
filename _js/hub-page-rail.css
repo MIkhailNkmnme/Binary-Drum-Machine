@@ -12,7 +12,7 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
 #hubSidebarMenu.hubRailReady .hubRailScroll {
   /* The centre and the four corners share a square. Diagonals and
      displacements are integer CSS pixels at every breakpoint. */
-  --big:86px; --small:42px; --offset:35px; --dock:0px;
+  --big:86px; --small:42px; --offset:33px; --half-overlap:8px; --dock:0px;
   --cluster:calc(var(--small) + 2 * var(--offset));
   --pitch:calc(var(--cluster) + 4px);
   --label-width:min(342px,calc(100vw - 3 * var(--pitch) - 74px));
@@ -52,10 +52,10 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
 #hubSidebarMenu.hubRailReady .hubRailWindow::-webkit-scrollbar { display:none; }
 body.hubShardUI #hubSidebarMenu.hubRailReady .hubRailWindow > :is(.mainrow,.row,.grid) {
   display:grid!important; grid-template-columns:var(--cluster)!important;
-  grid-auto-rows:var(--cluster); row-gap:6px!important;
+  grid-auto-rows:calc(var(--cluster) - 2 * var(--half-overlap)); row-gap:0!important;
   justify-content:start; align-content:start;
   box-sizing:border-box; width:var(--cluster)!important; max-width:none!important;
-  margin-block:0; padding-block:2px; overflow:visible; pointer-events:auto;
+  margin-block:0; padding-block:calc(2px + var(--half-overlap)); overflow:visible; pointer-events:auto;
 }
 #hubSidebarMenu.hubRailReady .hubRailWindow[data-dragging] {
   scroll-snap-type:none; cursor:grabbing;
@@ -84,6 +84,14 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.menu-btn.hubPg.hubShardControl {
   position:absolute; inset:0; z-index:1; background:var(--rail-ink);
   clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); pointer-events:auto;
 }
+/* Split the shared tips halfway between the two small icons. Changing
+   the stacking order must never move the boundary under the pointer. */
+#hubSidebarMenu.hubRailReady [data-joint] > .hubRailDiamond {
+  pointer-events:none;
+  &::after { content:""; position:absolute; inset:0; pointer-events:auto; }
+}
+#hubSidebarMenu.hubRailReady [data-joint="top"] > .hubRailDiamond::after { top:var(--half-overlap); }
+#hubSidebarMenu.hubRailReady [data-joint="bottom"] > .hubRailDiamond::after { bottom:var(--half-overlap); }
 #hubSidebarMenu.hubRailReady .hubRailDiamond::before {
   content:""; position:absolute; inset:1px; clip-path:inherit; background:var(--rail-face);
 }
@@ -112,7 +120,7 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg[data-flare] > .hubPgText {
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],[data-preview],:focus-visible) > .hubPgText {
   transform:none; visibility:visible; opacity:1; pointer-events:auto; transition-delay:0s;
 }
-body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],:focus-visible,:hover) {
+body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],[data-preview],:focus-visible,:hover) {
   z-index:2;
   & > .hubRailDiamond { background:white; }
   & > .hubRailDiamond::before { inset:2px; background:var(--rail-active); }
@@ -120,11 +128,12 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],:focus-vis
   & > .hubPgText { color:white; background:var(--rail-active); }
   &[data-pinned] > .hubPgText { color:var(--rail-ink); }
 }
+body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is(:hover,:focus-visible) { z-index:3; }
 @media(max-width:959px) {
-  #hubSidebarMenu.hubRailReady .hubRailScroll { --big:72px; --small:36px; --offset:30px; }
+  #hubSidebarMenu.hubRailReady .hubRailScroll { --big:72px; --small:36px; --offset:28px; --half-overlap:7px; }
 }
 @media(max-width:599px) {
-  #hubSidebarMenu.hubRailReady .hubRailScroll { --big:60px; --small:30px; --offset:25px; }
+  #hubSidebarMenu.hubRailReady .hubRailScroll { --big:60px; --small:30px; --offset:24px; --half-overlap:6px; }
   body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
     --cut:16px; font-size:14px; line-height:15px; padding-inline:6px 20px;
   }
@@ -140,7 +149,7 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],:focus-vis
   }
 }
 @media(max-width:309px) {
-  #hubSidebarMenu.hubRailReady .hubRailScroll { --big:52px; --small:26px; --offset:22px; }
+  #hubSidebarMenu.hubRailReady .hubRailScroll { --big:52px; --small:26px; --offset:21px; --half-overlap:5px; }
 }
 @media(prefers-reduced-motion:reduce) {
   #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText { transition:none!important; }
