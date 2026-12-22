@@ -113,7 +113,7 @@
   <script defer src="rhomb-four-triangles.js?v=891"></script>
   <script defer src="rhomb-side-frames.js?v=001"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=897"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=898"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2263,39 +2263,21 @@
     .romb-size-triangle[data-up]::before {inset:2px 2px 1px}
     .romb-size-tab .romb-size-triangle:is(:hover,:focus-visible,[aria-pressed="true"]) {background:#aeff90; color:#fff}
     .romb-size-triangle:is(:hover,:focus-visible,[aria-pressed="true"])::before {inset:3px 5px; background:#214634}
-    .romb-size-tab form {margin:0; justify-self:center; width:127px; pointer-events:auto; color:#edfff0}
-    .romb-size-tab .romb-size-buttons {
-      display:grid; grid-template-columns:31px 63px 31px; gap:1px; height:31px; font:600 13px/31px monospace;
+    #rhomb-pendulum .romb-size-tab .romb-top-tab {cursor:ew-resize;touch-action:none}
+    .romb-size-tab .romb-size-triangle {cursor:grab;touch-action:none;user-select:none}
+    .romb-size-tab .romb-size-triangle:active {cursor:grabbing}
+    .romb-size-tab form[hidden] {display:none}
+    .romb-size-tab form {
+      position:absolute; inset:0 0 auto; z-index:2; margin:0; text-align:center;
+      pointer-events:none; color:#edfff0;
     }
-    .romb-size-tab .romb-size-buttons button,.romb-size-tab .romb-size-track {
-      position:relative; isolation:isolate; border:0; margin:0; padding:0; min-width:0;
-      background:#90dca5; color:inherit; clip-path:polygon(15px 0,calc(100% - 15px) 0,100% 50%,calc(100% - 15px) 100%,15px 100%,0 50%);
+    .romb-size-tab form input {
+      pointer-events:auto; box-sizing:border-box; width:81px; height:32px; padding:0; margin:0;
+      background:#10202b; color:inherit; border:1px solid #aeff90; text-align:center;
+      font:16px/1 monospace; appearance:textfield;
     }
-    .romb-size-tab .romb-size-buttons button {cursor:pointer; font:20px/31px monospace}
-    .romb-size-tab .romb-size-buttons button::before,.romb-size-tab .romb-size-track::before {
-      content:""; position:absolute; inset:1px; z-index:-1; background:#10202b; clip-path:inherit;
-    }
-    .romb-size-tab .romb-size-buttons :is(button,.romb-size-track):is(:hover,:focus-within) {background:#aeff90}
-    .romb-size-tab .romb-size-buttons button:disabled {opacity:.45; cursor:default}
-    .romb-size-track [hidden] {display:none}
-    .romb-size-track input,.romb-size-track output {
-      position:absolute; inset:0; box-sizing:border-box; width:100%; height:100%; padding:0; margin:0; border:0;
-      font:inherit; text-align:center; color:inherit; background:transparent; appearance:textfield;
-    }
-    .romb-size-track input::-webkit-inner-spin-button {appearance:none}
-    .romb-size-track output {cursor:text; user-select:none; touch-action:manipulation}
-    .romb-size-tab form .romb-size-range {
-      display:block; appearance:none; width:100%; height:31px; box-sizing:border-box; border:0; padding:0; margin:1px 0 0;
-      cursor:ew-resize; touch-action:none; background:linear-gradient(#10202b 1px,#90dca5 1px 2px,#10202b 2px) center/100% 3px no-repeat;
-    }
-    .romb-size-range::-webkit-slider-thumb {
-      appearance:none; width:15px; height:15px; background:#aeff90; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
-    }
-    .romb-size-range::-moz-range-thumb {
-      width:15px; height:15px; border:0; background:#aeff90; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
-    }
-    .romb-size-range:disabled {opacity:.5; cursor:default}
-    .romb-size-tab form small {display:block; text-align:center; background:#10202b; font:11px/15px monospace; white-space:normal}
+    .romb-size-tab form input::-webkit-inner-spin-button {appearance:none}
+    .romb-size-tab form small {display:block; background:#10202b; font:11px/15px monospace; white-space:normal}
     .romb-size-tab form small:empty {display:none}
     .romb-zen:not(.romb-zen-controls) .romb-size-tab .romb-route-options {display:none}
     #rhomb-pendulum [data-romb-press]:not(.romb-field-action):where(:not(#romb-play,#romb-top-play)) {
@@ -3911,8 +3893,8 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=896">
-  <script defer src="../_js/serp-button-text.js?v=896"></script>
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=898">
+  <script defer src="../_js/serp-button-text.js?v=898"></script>
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -3932,7 +3914,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=897">Инструкция</a>
+      <a href="romb-instruction.html?v=898">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

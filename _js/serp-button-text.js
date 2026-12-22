@@ -65,7 +65,7 @@
     }
   }
 
-  const controls = 'button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-title, .romb-size-track output, .romb-checker-pair > .gz-pm, #romb-level-groups .level-parity output';
+  const controls = 'button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-title, .romb-checker-pair > .gz-pm, #romb-level-groups .level-parity output';
   const skip = 'svg, .gz-ic, .zgh-icon, .zgh-pin, .zgh-arrow, .romb-draft-reload, [contenteditable], .hubPresetName';
   const main = '16px "Zerk Serp"';
   const mini = '16px "Zerk Serp Mini"';
@@ -88,7 +88,7 @@
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx || !document.fonts || !window.ResizeObserver) return;
 
-  const checkerTargets = 'button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-head, .romb-size-track output, .romb-checker-pair > .gz-pm';
+  const checkerTargets = 'button, summary, .gz-half, .gz-hx:not(.gz-pair), .zgh-head, .romb-checker-pair > .gz-pm';
   const loupe = document.getElementById("romb-loupe");
   // Attach movement only to the hovered button while playback is stopped.
   // Read pointer coordinates, never layout. The normal hover is the first
@@ -263,7 +263,7 @@
           }
         }
         // Keep ink away from the sloping tips on the small diamond and hexagon.
-        if (control.matches(".gz-half, .romb-size-track output, #romb-level-groups button")) {
+        if (control.matches(".gz-half, #romb-level-groups button")) {
           space = Math.min(space, control.clientWidth - 12);
         }
         const type = getComputedStyle(part);
@@ -276,8 +276,7 @@
         const sizeTab = control.dataset.rombTab === "size" && /^\d+$/.test(label);
         const triangle = control.matches(".romb-size-triangle") ?
           (label.length >= 3 ? "mini-narrow" : "mini") : null;
-        const fixed = triangle || control.dataset.serpChoice || (control.dataset.serpMode ? "mini" : null) || (sizeTab && label.length >= 3 ? "narrow" : null) ||
-          (control.matches(".romb-size-track output") && label.length >= 5 ? "mini" : null);
+        const fixed = triangle || control.dataset.serpChoice || (control.dataset.serpMode ? "mini" : null) || (sizeTab && label.length >= 3 ? (label.length >= 4 ? "mini-narrow" : "narrow") : null);
         // The original two proportional masters share a 16px line box.
         // Measure the real caption after subtracting icons and side controls.
         const fits = ctx.measureText(label).width <= space && control.clientHeight >= 16;

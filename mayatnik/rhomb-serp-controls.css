@@ -89,7 +89,7 @@
   /* Keep original names for search, shortcuts and saved user data. */
   @scope (html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)) {
     :is(button,summary,[role="button"],[role="tab"],.gz-half,.gz-hx,.zgh-head,
-        .romb-size-track output,.romb-checker-pair > .gz-pm,select,option),
+        .romb-checker-pair > .gz-pm,select,option),
     :is(button,summary,[role="button"],[role="tab"],.gz-half,.gz-hx,.zgh-head) *,
     [data-serp-face], [data-serp-short]::after {
       text-transform:lowercase !important;
@@ -183,7 +183,7 @@
     #rhomb-pendulum .romb-control-group :is(.gz-nm,button,summary)[data-serp-short]::after {
       vertical-align:top !important;
     }
-    #rhomb-pendulum :is(#romb-serp-options button > span,.romb-parity-swap > span,.romb-size-buttons > button) {
+    #rhomb-pendulum :is(#romb-serp-options button > span,.romb-parity-swap > span) {
       font:400 16px/15px "Zerk Serp Icons",monospace !important;
       letter-spacing:0 !important;
     }
@@ -681,39 +681,6 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     width:var(--serp-half); --gz-w:var(--serp-half);
     & > button.gz-hx { width:100%; min-width:0; padding-inline:6px; justify-content:center; }
   }
-  /* The independent size triangle keeps its own slider and arrow geometry. */
-  #rhomb-pendulum .romb-size-tab .romb-route-options { gap:var(--serp-gap); }
-  /* One diamond, with the full 127px slider crossing its horizontal
-     diagonal. The message below the control never shifts the slider. */
-  #rhomb-pendulum .romb-size-tab form {
-    position:relative;
-    --size-diameter:var(--serp-half);
-    --size-line:15px;
-  }
-  #rhomb-pendulum .romb-size-tab .romb-size-buttons {
-    grid-template-columns:var(--serp-quarter) var(--size-diameter) var(--serp-quarter);
-    height:var(--size-diameter); gap:var(--serp-gap); align-items:start;
-  }
-  #rhomb-pendulum .romb-size-buttons button {
-    height:15px; margin-top:8px; clip-path:var(--serp-hex);
-  }
-  #rhomb-pendulum .romb-size-track {
-    height:100%; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
-  }
-  #rhomb-pendulum .romb-size-track :is(input,output) {
-    --serp-face:"Zerk Serp Mini Narrow";
-    inset:10px 0 auto; height:16px; font:400 16px/16px var(--serp-face),monospace;
-  }
-  /* Both halves accept a double click. The slider owns the centre. */
-  #rhomb-pendulum .romb-size-track output {
-    inset:0; height:100%; padding-top:10px;
-  }
-  #rhomb-pendulum .romb-size-tab form .romb-size-range {
-    position:absolute; z-index:1; left:0; margin:0;
-    top:calc((var(--size-diameter) - var(--size-line)) / 2);
-    height:var(--size-line);
-  }
-
   /* Shared palette rows above the separate bit controls. */
   :scope #romb-level-groups {
     --summary-height:var(--serp-height);
