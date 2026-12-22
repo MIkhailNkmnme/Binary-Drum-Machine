@@ -7,12 +7,15 @@ window.HubOptics = function (options) {
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   // Lens position and sampling point are independent viewport coordinates.
   let aim, rays, voidColor, pending = 0;
-  let detail, detailCtx, outline, locator, readout, hover, projectionKey;
+  let detail, detailCtx, outline, readout, hover, projectionKey;
   // An odd number of complete source pixels keeps the sampled pixel in the middle.
   function diameter(limit,step) {
     return Math.max(1,2*Math.floor((limit/step-1)/2)+1)*step;
   }
-  const sizeOfLens = () => diameter(Math.min(321,innerWidth,innerHeight),zoom);
+  // The field raster and lens backing stores use device pixels. Only the
+  // viewport position, SVG and CSS box use CSS pixels.
+  const density = () => window.devicePixelRatio || 1;
+  const sizeOfLens = () => diameter(Math.min(321,innerWidth,innerHeight)*density(),zoom);
   function staircase(size,step) {
     const half=size/2, path=[];
     for (const side of [1,-1]) {
@@ -27,13 +30,15 @@ window.HubOptics = function (options) {
   }
   function shape(ctx,size,step) {
     const node=ctx.canvas;
-    if (node.width===size && node.dataset.step===String(step)) return;
+    const ratio=density();
+    if (node.width===size && node.dataset.step===String(step) && node.dataset.ratio===String(ratio)) return;
     node.width=node.height=size;
-    node.style.width=node.style.height=size+"px";
+    node.style.width=node.style.height=size/ratio+"px";
+    node.dataset.ratio=ratio;
     node.dataset.step=step;
     ctx.imageSmoothingEnabled=false;
     const points=staircase(size,step);
-    node.style.clipPath="polygon("+points.map(([x,y])=>x+"px "+y+"px").join(",")+")";
+    node.style.clipPath="polygon("+points.map(([x,y])=>x/ratio+"px "+y/ratio+"px").join(",")+")";
     const path=new Path2D();
     for (const [x,y] of points) path.lineTo(x,y);
     path.closePath();
@@ -60,13 +65,7 @@ window.HubOptics = function (options) {
     outline.setAttribute("stroke-width", "1");
     outline.setAttribute("stroke", "#c0f6ff");
     outline.style.filter = "drop-shadow(0 1px 0 #061019) drop-shadow(0 -1px 0 #061019)";
-    locator = document.createElementNS(ns, "path");
-    locator.setAttribute("d", "M-7 0H-1 M1 0H7 M0 -7V-1 M0 1V7");
-    locator.setAttribute("stroke", "#ffcd79");
-    locator.setAttribute("stroke-width", "1");
-    locator.setAttribute("stroke-dasharray", "none");
-    locator.style.filter = outline.style.filter;
-    rays.append(outline, locator);
+    rays.append(outline);
     host.insertBefore(rays, lens);
     readout = document.createElement("span");
     readout.id = "hub-lens-scale";
@@ -78,14 +77,17 @@ window.HubOptics = function (options) {
     const {rect,w,h} = source;
     const half = sizeOfLens() / 2;
     const sx = rect.width / (w * zoom), sy = rect.height / (h * zoom);
-    const x=rect.left+(Math.floor(((aim?.x ?? cx)-rect.left)*w/rect.width)+.5)*zoom*sx;
-    const y=rect.top+(Math.floor(((aim?.y ?? cy)-rect.top)*h/rect.height)+.5)*zoom*sy;
+    const col=Math.floor(((aim?.x ?? cx)-rect.left)*w/rect.width);
+    const row=Math.floor(((aim?.y ?? cy)-rect.top)*h/rect.height);
+    const x=rect.left+(col+.5)*rect.width/w;
+    const y=rect.top+(row+.5)*rect.height/h;
     const points = corners.map(([dx,dy]) => [x+dx*half*sx, y+dy*half*sy]);
-    return {half,sx,sy,x,y,points};
+    return {half,sx,sy,x,y,points,col,row};
   }
   function updateRays(view) {
     const {half,x,y,sx,sy,points} = view;
-    const key = [cx,cy,x,y,half,sx,sy,!!aim].join(",");
+    const reach=half/density();
+    const key = [cx,cy,x,y,half,reach,zoom,sx,sy,!!aim].join(",");
     if (key !== projectionKey) {
       projectionKey = key;
       rays.style.visibility = aim ? "visible" : "hidden";
@@ -96,35 +98,28 @@ window.HubOptics = function (options) {
         const line = rays.children[i];
         line.setAttribute("x1",points[i][0]);
         line.setAttribute("y1",points[i][1]);
-        line.setAttribute("x2",cx + dx * half);
-        line.setAttribute("y2",cy + dy * half);
+        line.setAttribute("x2",cx + dx * reach);
+        line.setAttribute("y2",cy + dy * reach);
       });
     }
-    // Inside the lens the pointer explores the enlarged copy; the small
-    // cross marks the corresponding position on the original field.
-    locator.style.display = hover && !drag ? "" : "none";
-    if (hover && !drag) {
-      const px=x+(hover.x-cx)*sx, py=y+(hover.y-cy)*sy;
-      locator.setAttribute("transform","translate("+px+" "+py+")");
+  }
+  // Look through both lenses. Their centres sample the same original pixel,
+  // including when the cursor enters the large diamond or the zoom changes.
+  function pointAt(x,y,inside,target) {
+    hover=inside ? {x,y} : null;
+    if (secondary) {
+      const panel=inside
+        ? document.elementsFromPoint(x,y).find(node=>node.matches(secondary))
+        : target.closest?.(secondary);
+      otherCanvas=panel?.querySelector("canvas") ?? null;
+      if (otherCanvas===canvas) otherCanvas=null;
     }
+    const rect=otherCanvas?.getBoundingClientRect() || mainSource?.rect || canvas.getBoundingClientRect();
+    if (inside || (x>=rect.left && x<rect.right && y>=rect.top && y<rect.bottom)) aim={x,y};
   }
   function follow(event) {
     if (!event.isPrimary || drag) return;
-    const {clientX:x,clientY:y} = event;
-    if (event.target === lens) {
-      aim ??= {x:cx,y:cy};
-      hover={x,y};
-    } else {
-      hover=null;
-      if (secondary) {
-        const panel=event.target.closest?.(secondary);
-        otherCanvas=panel?.querySelector("canvas") ?? null;
-        if (otherCanvas===canvas) otherCanvas=null;
-      }
-      const rect=otherCanvas?.getBoundingClientRect() || mainSource?.rect || canvas.getBoundingClientRect();
-      if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) return;
-      aim = {x,y};
-    }
+    pointAt(event.clientX,event.clientY,event.target===lens,event.target);
     if (!pending) pending = requestAnimationFrame(() => {
       pending = 0;
       render();
@@ -132,7 +127,7 @@ window.HubOptics = function (options) {
   }
   function position(x, y) {
     cx = clamp(x, 0, innerWidth);
-    const half=sizeOfLens()/2;
+    const half=sizeOfLens()/(2*density());
     cy = clamp(y, 0, innerHeight-half-22);
     lens.style.left = cx + "px";
     lens.style.top = cy + "px";
@@ -142,13 +137,6 @@ window.HubOptics = function (options) {
   }
   function magnify(step, cycle=false) {
     const next = cycle && zoom===32 ? 2 : clamp(zoom * (step > 0 ? 2 : .5), 2, 32);
-    // Keep the point under the pointer fixed when zooming within the lens.
-    if (source && hover && aim && !drag?.moved) {
-      const {x,y,sx,sy} = projection();
-      const pinned=offset=>Math.floor(offset/zoom+.5)-Math.floor(offset/next+.5);
-      aim.x=x+pinned(hover.x-cx)*sx*zoom;
-      aim.y=y+pinned(hover.y-cy)*sy*zoom;
-    }
     zoom = next;
     readout.textContent = "×"+zoom;
     position(cx,cy);
@@ -163,7 +151,7 @@ window.HubOptics = function (options) {
       rays.remove();
       readout.remove();
       document.documentElement.classList.remove("hub-lens-active");
-      outline = locator = rays = aim = hover = readout = projectionKey = null;
+      outline = rays = aim = hover = readout = projectionKey = null;
       detail.remove();
       detail = detailCtx = null;
       lens.remove();
@@ -177,12 +165,11 @@ window.HubOptics = function (options) {
     lens = document.createElement("canvas");
     lens.id = "hub-bit-lens";
     lens.tabIndex = 0;
-    lens.setAttribute("aria-label", "Лупа · малый ромб дополнительно увеличивает участок под курсором · тяните ромб · колесо, −/+ или нажатие меняют масштаб");
+    lens.setAttribute("aria-label", "Лупа · оба ромба показывают исходное поле под курсором · тяните ромб · колесо, −/+ или нажатие меняют масштаб");
     lens.setAttribute("aria-describedby","hub-lens-scale");
     document.documentElement.classList.add("hub-lens-active");
     detail=document.createElement("canvas");
     detail.id="hub-lens-detail";
-    detail.width=detail.height=105;
     detail.setAttribute("aria-hidden","true");
     detail.hidden=true;
     detailCtx=detail.getContext("2d");
@@ -195,7 +182,6 @@ window.HubOptics = function (options) {
       if (!e.isPrimary || e.button !== 0) return;
       e.stopPropagation();
       lens.setPointerCapture(e.pointerId);
-      aim ??= {x:cx,y:cy};
       drag = {id:e.pointerId, x:e.clientX, y:e.clientY, cx, cy};
     });
     lens.addEventListener("pointermove", e => {
@@ -211,7 +197,8 @@ window.HubOptics = function (options) {
       if (drag?.id !== e.pointerId) return;
       const moved=drag.moved;
       drag=null;
-      hover=e.pointerType==="touch" ? null : {x:e.clientX,y:e.clientY};
+      if (e.pointerType==="touch" || document.elementFromPoint(e.clientX,e.clientY)!==lens) hover=null;
+      else pointAt(e.clientX,e.clientY,true);
       if (!moved) magnify(1,true);
       else render();
     });
@@ -221,8 +208,7 @@ window.HubOptics = function (options) {
     lens.addEventListener("wheel", e => {
       e.preventDefault(); e.stopPropagation();
       if (e.deltaY && !drag) {
-        hover={x:e.clientX,y:e.clientY};
-        aim ??= {x:cx,y:cy};
+        pointAt(e.clientX,e.clientY,true);
         magnify(-e.deltaY);
       }
     }, {passive:false});
@@ -261,23 +247,20 @@ window.HubOptics = function (options) {
     if (!lens) return;
     source=(otherCanvas && aim && panelSource()) || mainSource;
     if (!source) return;
-    const {w,h,rect} = source;
     const view=projection();
     updateRays(view);
-    const size = sizeOfLens();
+    const size = view.half*2;
     shape(ctx,size,zoom);
-    const mid = size / 2;
-    const u=(view.x-rect.left)*w/rect.width, v=(view.y-rect.top)*h/rect.height;
-    drawCells(ctx,size,u,v,zoom);
+    const mid = view.half, ratio=density();
+    drawCells(ctx,view.col,view.row,zoom);
     detail.hidden=!hover || !!drag;
     if (!detail.hidden) {
-      const dx=hover.x-cx, dy=hover.y-cy;
       detail.style.left=hover.x+"px";
       detail.style.top=hover.y+"px";
-      // Sample the field again, without magnifying the reticle, rays or labels.
-      const enlargement=Math.min(64,zoom*4), step=Math.min(16,enlargement);
-      shape(detailCtx,diameter(113,step),step);
-      drawCells(detailCtx,detail.width,Math.floor(u+dx/zoom)+.5,Math.floor(v+dy/zoom)+.5,enlargement);
+      const enlargement=Math.min(64,zoom*4);
+      const limit=Math.min(Math.max(113*ratio,3*enlargement),size);
+      shape(detailCtx,diameter(limit,enlargement),enlargement);
+      drawCells(detailCtx,view.col,view.row,enlargement);
       border(detailCtx,"#ffcd79");
     }
     // Continue the four dashed rays faintly inside the border.
@@ -289,7 +272,7 @@ window.HubOptics = function (options) {
       ctx.setLineDash([4,5]);
       ctx.beginPath();
       corners.forEach(([dx,dy],i) => {
-        ctx.moveTo(mid+view.points[i][0]-cx,mid+view.points[i][1]-cy);
+        ctx.moveTo(mid+(view.points[i][0]-cx)*ratio,mid+(view.points[i][1]-cy)*ratio);
         ctx.lineTo(mid+dx*mid,mid+dy*mid);
       });
       ctx.stroke();
@@ -313,19 +296,15 @@ window.HubOptics = function (options) {
     ctx.lineWidth=4; ctx.strokeStyle="#091720"; ctx.stroke(path);
     ctx.lineWidth=2; ctx.strokeStyle=color; ctx.stroke(path);
   }
-  function drawCells(ctx,size,u,v,zoom) {
+  function drawCells(ctx,x,y,zoom) {
     const {w,h,bits,inks,guide}=source;
-    const mid=size/2,radius=Math.ceil(mid/zoom)+1;
-    const x=Math.floor(u), y=Math.floor(v);
-    // Project the actual cell edges, including the fractional position of
-    // the cursor. Assign each output pixel by its centre, without blending.
-    const left=Math.ceil(mid+(x-u)*zoom-.5), top=Math.ceil(mid+(y-v)*zoom-.5);
+    const size=ctx.canvas.width, radius=(size/zoom-1)/2;
     ctx.fillStyle = voidColor || "#0b1923";
     ctx.fillRect(0,0,size,size);
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.font = "bold 21px monospace";
     for (let dy=-radius;dy<=radius;dy++) for (let dx=-radius;dx<=radius;dx++) {
-      if (Math.abs(dx)+Math.abs(dy)>radius+1) continue;
+      if (Math.abs(dx)+Math.abs(dy)>radius) continue;
       const col=x+dx, row=y+dy;
       if (col<0 || col>=w || row<0 || row>=h) continue;
       const i=row*w+col, k=guide?.index(col,row);
@@ -333,12 +312,12 @@ window.HubOptics = function (options) {
       if (!ink) continue;
       const bit=inks[i] ? bits?.[i] : guide.bits[k];
       const r=ink&255,g=ink>>8&255,b=ink>>16&255;
-      const px=left+dx*zoom+zoom/2, py=top+dy*zoom+zoom/2;
+      const px=(radius+dx)*zoom, py=(radius+dy)*zoom;
       ctx.fillStyle="rgb("+r+","+g+","+b+")";
-      ctx.fillRect(px-zoom/2,py-zoom/2,zoom,zoom);
+      ctx.fillRect(px,py,zoom,zoom);
       if (zoom>=32 && bit>=0) {
         ctx.fillStyle=299*r+587*g+114*b<128000?"white":"black";
-        ctx.fillText(String(bit),px,py+1);
+        ctx.fillText(String(bit),px+zoom/2,py+zoom/2+1);
       }
     }
   }
