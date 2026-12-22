@@ -1645,6 +1645,7 @@
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
   let cellSound;
   let field, depth, frame, column, branches, routeWrap;
+  let fieldMask, maskRun=0;
   let builder, beforeBuilder, builderCamera;
   function toggleBuilderPhases() {
     if (!multiplePhaseView()) {
@@ -3712,6 +3713,7 @@
   }
 
   function initializeRun(seed=true) {
+    if (fieldMask && !privateRunDepth) maskRun++;
     if (options.passSource!=="previous" || previousPassBits?.length>field.val.length) previousPassBits=null;
     window.RhombBottomFold?.reset(field);
     inkLab?.reset(field);
@@ -10691,7 +10693,8 @@
     try {
       if (builder?.active) builder.clearCamera();
       fieldTurn?.begin();
-      paintScene();
+      const maskView=paintScene();
+      fieldMask?.paint(context,maskView);
       fieldTurn?.finish();
       if (passStrip && !privateRunDepth && !libraryRestoring) {
         const unit=passWidth();
@@ -13885,6 +13888,14 @@
       });
       if (builder?.active && !raster.unfold && !wholeStudy && !rhombLayout && !view.gifCrop.enabled) {
         builder.paint(context,frame,{x:raster.x,y:raster.y,scale,ratio,square:options.square,originX:fieldColumns().origin,playing});
+      }
+      // Only a one-to-one projection of the main field has an unambiguous
+      // inverse for manual picking. fieldRaster already includes the row origin.
+      if (fieldMask && hasMainField && !wholePair && !editConstruction && !trackEditing() &&
+          !builder?.editing && !view.gifCrop.enabled && !fieldStack?.active && !raster.selection &&
+          !paintScene.packed && !hiddenCheckerBits && rowVisibility==="all" && !windowBox) {
+        return {field,frame:maskRun+"/"+sideFrameKey(),x:raster.x,y:raster.y,scale,
+          square:options.square,origin:fieldColumns().origin,rowOrigin:fieldRowOrigin()};
       }
     } finally {
       if (nativeField) {field=nativeField;endPaintedRow=nativeEnd}
@@ -24545,6 +24556,7 @@
   play.addEventListener("click", togglePlay);
   if (draftTwo || hubPlayer) document.addEventListener("dblclick", event => {
     // Phase handles and choices cover the drawing itself. Other controls own their clicks.
+    if (event.target===canvas && canvas.hasAttribute("data-mask-edit")) return;
     const control = event.target.closest("button, input, select, textarea, label, a, summary, [role=button]");
     if (control && !control.matches(".romb-free-phase-handle, .romb-phase-choice")) return;
     const target = event.target.closest(".romb-free-phase-scroll") ?? event.target.closest("canvas, .romb-phase-choice");
@@ -28646,6 +28658,9 @@
         ? byId("romb-controls") : null, redraw, traceFieldOutline);
     if (draftTwo && mainTab && !hubScene && !hubFour && !scenePlayer) mountInkPickers();
     mountZeroTrail(byId("romb-simple-ink"));
+    if (draftTwo && mainTab && !scenePlayer && !hubScene && !hubFour && !inline && !variantPane && !ringComparisonPane) {
+      fieldMask=window.RhombSelection?.mount({anchor:byId("romb-thinning-group"),canvas,pause:pauseForPicker,redraw});
+    }
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
     const previewGroups = !ringComparisonPane && window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, startCollapsed:salutDemo, reorderTabs:!draftTwo});

@@ -92,6 +92,7 @@
   <script defer src="rhomb-transport.js?v=963"></script>
   <script defer src="rhomb-parity-strip.js?v=956"></script>
   <script defer src="rhomb-ink-lab.js?v=956"></script>
+  <script defer src="rhomb-selection.js?v=966"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=808"></script>
   <link rel="stylesheet" href="rhomb-field-stack.css?v=878">
@@ -117,7 +118,7 @@
   <script defer src="rhomb-button-search.js?v=820"></script>
   <script defer src="rhomb-pass-strip.js?v=951"></script>
   <script defer src="hub-optics.js?v=3"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=965"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=966"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1499,6 +1500,7 @@
     #romb-wave-copies .wave-match small { font:11px/13px monospace; color:#9ed9e5; }
     #romb-wave-copies [data-copy-action="delete"] { color:#ffac9a; }
     #romb-field[data-copy-edit] { cursor:move; touch-action:none; }
+    #rhomb-pendulum #romb-field[data-mask-edit] { cursor:crosshair!important; touch-action:none!important; }
     @media(max-width:640px) {
       #romb-wave-copies { left:6px; grid-template-columns:repeat(4,42px); }
       #romb-wave-copies button.gz-hx { min-height:30px; }
@@ -4001,7 +4003,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=962">Инструкция</a>
+      <a href="romb-instruction.html?v=966">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
