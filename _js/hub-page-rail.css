@@ -1,4 +1,4 @@
-/* Список прокручивается отдельно. Ширина #hubSidebarMenu остаётся
+/* Каждая гроздь прокручивается независимо. Ширина #hubSidebarMenu остаётся
    постоянной для расчёта поля, прозрачная часть пропускает указатель. */
 @font-face {
   font-family:HubSerp;
@@ -10,22 +10,53 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
   overflow:visible; pointer-events:none;
 }
 #hubSidebarMenu.hubRailReady .hubRailScroll {
-  position:absolute; inset:0 auto 0 0; width:min(384px,calc(100vw - 60px));
-  box-sizing:border-box; padding:2px 0 4px 13px;
-  overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:none;
-  display:flex; flex-direction:column; gap:12px; pointer-events:none;
+  --label-width:min(342px,calc(100vw - var(--shard-nav) - 58px));
+  position:absolute; inset:0; display:grid;
+  grid-template-columns:repeat(3,44px); grid-template-rows:auto minmax(0,1fr);
+  justify-content:center; gap:4px 2px; pointer-events:none;
 }
-#hubSidebarMenu .hubRailScroll::-webkit-scrollbar { display:none; }
-#hubSidebarMenu.hubRailReady .hubRailScroll > * { flex:none; pointer-events:none; }
+#hubSidebarMenu.hubRailReady .hubRailScroll > .ver {
+  grid-column:1/-1; grid-row:1; margin:0!important;
+}
+#hubSidebarMenu.hubRailReady .hubRailScroll > details.panel {
+  grid-row:2; position:relative; min-height:0; align-self:stretch;
+  background:none; border:none; padding:0; overflow:visible;
+}
+#pnMain { --rail-ink:#ffa665; --rail-face:#271d17; --rail-active:#663a1b; --lead:138px; }
+#pnSign { --rail-ink:#65e2d3; --rail-face:#082526; --rail-active:#115551; --lead:92px; }
+#pnDraft { --rail-ink:#ceabff; --rail-face:#211b32; --rail-active:#4d3375; --lead:46px; }
 #hubSidebarMenu.hubRailReady .hubRailScroll > details > summary {
-  width:fit-content; max-width:var(--shard-nav); cursor:pointer;
-  list-style-position:inside; color:#a7d3e5; font-weight:600; pointer-events:auto;
+  display:grid; place-items:center; width:44px; height:23px; cursor:pointer;
+  color:var(--rail-ink); background:var(--rail-face); pointer-events:auto;
+  font:12px/1 HubSerp,monospace; list-style:none;
+  clip-path:polygon(0 0,100% 0,100% 17px,50% 100%,0 17px); padding-bottom:4px;
+  box-sizing:border-box;
 }
-#hubSidebarMenu.hubRailReady :is(.mainrow,.row,.grid) {
-  row-gap:0!important; padding-block:2px; pointer-events:none;
+#hubSidebarMenu.hubRailReady summary::-webkit-details-marker { display:none; }
+#hubSidebarMenu.hubRailReady details:not([open]) > summary { background:#0a1521; }
+#hubSidebarMenu.hubRailReady details > summary:is(:hover,:focus-visible) {
+  color:#fff; background:var(--rail-active);
 }
+/* All labels start at one edge beyond the third diamond. Only the 44px
+   track and visible labels receive pointer events inside each scrollport. */
+#hubSidebarMenu.hubRailReady .hubRailWindow {
+  position:absolute; inset:26px auto 0 0; width:calc(var(--lead) + var(--label-width));
+  overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:none;
+  touch-action:pan-y; scroll-snap-type:y proximity; pointer-events:none;
+}
+#hubSidebarMenu.hubRailReady .hubRailWindow::-webkit-scrollbar { display:none; }
+body.hubShardUI #hubSidebarMenu.hubRailReady .hubRailWindow > :is(.mainrow,.row,.grid) {
+  display:grid!important; grid-template-columns:44px!important; grid-auto-rows:40px;
+  justify-content:start; align-content:start; row-gap:0!important;
+  box-sizing:border-box; width:44px!important; max-width:none!important;
+  margin-block:0; padding-block:2px; overflow:visible; pointer-events:auto;
+}
+#hubSidebarMenu.hubRailReady .hubRailWindow[data-dragging] {
+  scroll-snap-type:none; cursor:grabbing;
+}
+#hubSidebarMenu.hubRailReady .hubRailWindow[data-dragging] * { cursor:grabbing; }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.menu-btn.hubPg.hubShardControl {
-  position:relative; width:44px!important; height:40px!important; min-height:40px!important;
+  position:relative; scroll-snap-align:start; scroll-margin-top:2px; width:44px!important; height:40px!important; min-height:40px!important;
   pointer-events:none!important; overflow:visible; outline:none!important;
   transform:none!important; background:transparent!important;
 }
@@ -34,45 +65,50 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.menu-btn.hubPg.hubShardControl {
   display:none!important;
 }
 #hubSidebarMenu.hubRailReady .hubRailDiamond {
-  position:absolute; inset:-2px 0; z-index:1; background:#83c4da;
+  position:absolute; inset:-2px 0; z-index:1; background:var(--rail-ink);
   clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); pointer-events:auto;
 }
 #hubSidebarMenu.hubRailReady .hubRailDiamond::before {
-  content:""; position:absolute; inset:1px; clip-path:inherit; background:#081925;
+  content:""; position:absolute; inset:1px; clip-path:inherit; background:var(--rail-face);
 }
 body.hubShardUI #hubSidebarMenu.hubRailReady .hubShardControl > .hubPgIcon {
-  z-index:2; left:22px; width:19px; height:19px; stroke:#ffa665; stroke-width:1.6;
+  z-index:2; left:22px; width:19px; height:19px; stroke:var(--rail-ink); stroke-width:1.6;
 }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
-  position:absolute; inset:1px auto auto 22px; box-sizing:border-box;
+  position:absolute; inset:1px auto auto var(--lead); box-sizing:border-box;
   display:flex; align-items:center; justify-content:flex-start; text-align:left;
-  width:max-content; max-width:min(342px,calc(100vw - 102px)); height:38px;
-  padding:0 46px 0 31px; font:400 16px/16px HubSerp,monospace;
+  width:max-content; max-width:var(--label-width); height:38px;
+  padding:0 44px 0 10px; border-left:2px solid var(--rail-ink); font:400 16px/16px HubSerp,monospace;
   letter-spacing:0; text-transform:none; white-space:normal; overflow-wrap:anywhere;
-  background:#071925; color:#e1f2ec; clip-path:polygon(0 0,100% 0,calc(100% - 38px) 100%,0 100%);
-  transform:translateX(-22px); visibility:hidden; opacity:0; pointer-events:none;
+  background:var(--rail-face); color:#e1f2ec; clip-path:polygon(0 0,100% 0,calc(100% - var(--cut,38px)) 100%,0 100%);
+  transform:translateX(-10px); visibility:hidden; opacity:0; pointer-events:none;
   transition:transform .18s ease-out, opacity .14s, visibility 0s .18s;
 }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg[data-flare] > .hubPgText {
-  clip-path:polygon(0 0,calc(100% - 38px) 0,100% 100%,0 100%);
+  clip-path:polygon(0 0,calc(100% - var(--cut,38px)) 0,100% 100%,0 100%);
 }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],:focus-visible) > .hubPgText {
   transform:none; visibility:visible; opacity:1; pointer-events:auto; transition-delay:0s;
 }
-body.hubShardUI #hubSidebarMenu.hubRailReady .hubRailScroll[data-preview] a.hubPg > .hubPgText {
+body.hubShardUI #hubSidebarMenu.hubRailReady .hubRailWindow[data-preview] a.hubPg > .hubPgText {
   transform:none; visibility:visible; opacity:1; pointer-events:auto; transition-delay:0s;
 }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],:focus-visible,:hover) {
   z-index:2;
   & > .hubRailDiamond { background:white; }
-  & > .hubRailDiamond::before { inset:2px; background:#11597a; }
+  & > .hubRailDiamond::before { inset:2px; background:var(--rail-active); }
   & > .hubPgIcon { stroke:white; }
-  & > .hubPgText { color:white; background:#12374b; }
-  &[data-pinned] > .hubPgText { color:#ffcb8c; }
+  & > .hubPgText { color:white; background:var(--rail-active); }
+  &[data-pinned] > .hubPgText { color:var(--rail-ink); }
 }
-@media(max-width:360px) {
+@media(max-width:439px) {
   body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
-    font-size:14px; line-height:15px; padding-inline:26px 40px;
+    --cut:16px; font-size:14px; line-height:15px; padding-inline:6px 20px;
+  }
+}
+@media(max-width:340px) {
+  body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
+    --cut:12px; font-size:12px; line-height:12px; padding-inline:4px 14px;
   }
 }
 @media(prefers-reduced-motion:reduce) {

@@ -26,32 +26,99 @@
       }
       rail.parentElement.classList.add("hubRailReady");
     }
-    // Keep the preview while crossing the two-pixel gaps between arrows.
-    if (live) {
-      let hideTimer;
-      rail.addEventListener("pointerover",event=>{
-        if (event.pointerType==="touch" || !event.target.closest("a.hubPg")) return;
-        clearTimeout(hideTimer);
-        rail.setAttribute("data-preview","");
-      });
-      rail.addEventListener("pointerout",event=>{
-        if (!event.target.closest("a.hubPg") || event.relatedTarget?.closest?.("a.hubPg")) return;
-        clearTimeout(hideTimer);
-        hideTimer=setTimeout(()=>rail.removeAttribute("data-preview"),120);
-      });
-      window.addEventListener("blur",()=>rail.removeAttribute("data-preview"));
+    let preview=null, hideTimer, switchTimer;
+    function showPreview(column) {
+      clearTimeout(switchTimer);
+      clearTimeout(hideTimer);
+      preview?.removeAttribute("data-preview");
+      preview=column;
+      preview?.setAttribute("data-preview","");
     }
     const hint="Первое нажатие закрепляет стрелку, повторное открывает страницу";
     links.forEach(link=>link.setAttribute("aria-description",hint));
     let pinned=null;
     function pin(link) {
+      if (live) showPreview(null);
       pinned?.removeAttribute("data-pinned");
       pinned?.setAttribute("aria-description",hint);
       pinned=link;
       pinned?.setAttribute("data-pinned","");
       pinned?.setAttribute("aria-description","Стрелка закреплена. Нажмите, чтобы открыть страницу");
     }
+    let drag=null, suppressClick=false;
+    if (live) {
+      const columnOf=target=>target?.closest?.(".hubRailWindow");
+      rail.addEventListener("pointerover",event=>{
+        if (event.pointerType==="touch" || drag) return;
+        const column=columnOf(event.target);
+        if (!column) return;
+        clearTimeout(hideTimer);
+        clearTimeout(switchTimer);
+        // A pinned label must stay reachable across both neighbouring columns.
+        if (pinned && column!==columnOf(pinned)) {
+          showPreview(null);
+          return;
+        }
+        if (!preview || column===preview) showPreview(column);
+        else switchTimer=setTimeout(()=>showPreview(column),180);
+      });
+      rail.addEventListener("pointerout",event=>{
+        if (!columnOf(event.target) || columnOf(event.relatedTarget)) return;
+        clearTimeout(switchTimer);
+        clearTimeout(hideTimer);
+        hideTimer=setTimeout(()=>showPreview(null),150);
+      });
+      for (const group of rail.querySelectorAll("details")) {
+        group.addEventListener("toggle",()=>{
+          if (!group.open && group.contains(pinned)) pin(null);
+          if (group.contains(preview)) showPreview(null);
+        });
+      }
+      // Wheel and touch use native scrolling. A mouse drag scrolls the
+      // pressed column even if the pointer crosses its neighbour.
+      rail.addEventListener("dragstart",event=>event.preventDefault());
+      rail.addEventListener("pointerdown",event=>{
+        suppressClick=false;
+        const column=columnOf(event.target);
+        if (!column || event.button!==0 || event.pointerType!=="mouse" ||
+            column.scrollHeight<=column.clientHeight) return;
+        // Capture on the original hit target so a plain click still reaches
+        // the diamond or its label when the field is a separate iframe.
+        event.target.setPointerCapture(event.pointerId);
+        drag={column,id:event.pointerId,y:event.clientY,top:column.scrollTop};
+      });
+      window.addEventListener("pointermove",event=>{
+        if (!drag || drag.id!==event.pointerId) return;
+        const dy=event.clientY-drag.y;
+        if (!drag.moved && Math.abs(dy)<5) return;
+        if (!drag.moved) {
+          drag.moved=true;
+          drag.column.setAttribute("data-dragging","");
+        }
+        drag.column.scrollTop=drag.top-dy;
+      });
+      function finish(event) {
+        if (!drag || (event && drag.id!==event.pointerId)) return;
+        suppressClick=!!drag.moved;
+        drag.column.removeAttribute("data-dragging");
+        drag=null;
+      }
+      window.addEventListener("pointerup",finish,true);
+      window.addEventListener("pointercancel",finish,true);
+      window.addEventListener("blur",()=>{ finish(); showPreview(null); });
+      rail.addEventListener("focusin",event=>{
+        if (event.target.matches(":focus-visible")) {
+          showPreview(null);
+          if (pinned && pinned!==event.target) pin(null);
+        }
+      });
+    }
     function activate(event) {
+      if (suppressClick && event.detail) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       const link=event.target.closest("a[href]");
       if (!link || !rail.contains(link) || event.defaultPrevented) return;
       if (event.target.closest(".hubPgText,b") || link===pinned) return;
