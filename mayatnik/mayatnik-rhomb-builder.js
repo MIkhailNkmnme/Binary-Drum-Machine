@@ -1431,6 +1431,7 @@
       if (grab?.id!==e.pointerId) return;
       grab=null;
       if (!panel.style.left) return;
+      refresh();
       try {
         localStorage.setItem(key+"_panel",JSON.stringify({
           width:innerWidth,height:innerHeight,left:panel.offsetLeft,top:panel.offsetTop
@@ -1446,9 +1447,12 @@
       } catch {}
     }
     restorePanel();
+    // Font loading and the chosen button height can settle after the first
+    // paint. Position the camera before the user grabs a shape.
     new ResizeObserver(()=>{
-      if (panel.style.left && !panel.hidden && !panel.classList.contains("rb-compact"))
-        place(panel.offsetLeft,panel.offsetTop);
+      if (panel.hidden || panel.classList.contains("rb-compact")) return;
+      if (panel.style.left) place(panel.offsetLeft,panel.offsetTop);
+      if (!drag && !grab) refresh();
     }).observe(panel);
     window.addEventListener("resize",restorePanel);
     const report=document.createElement("div");
