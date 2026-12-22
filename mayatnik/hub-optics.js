@@ -1,7 +1,7 @@
 /* Хаб · экранная лупа и совмещение с сеткой Серпинского. */
 window.HubOptics = function (options) {
   "use strict";
-  const {canvas, redraw, host, secondary} = options;
+  const {canvas, redraw, host, secondary, digitLayout, digitMinScale} = options;
   let otherCanvas, mainSource;
   let background, mode = "", lens, ctx, source, zoom = 8, drag, cx, cy;
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -301,8 +301,7 @@ window.HubOptics = function (options) {
     const size=ctx.canvas.width, radius=(size/zoom-1)/2;
     ctx.fillStyle = voidColor || "#0b1923";
     ctx.fillRect(0,0,size,size);
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.font = "bold 21px monospace";
+    const digits=zoom>=digitMinScale && digitLayout(zoom);
     for (let dy=-radius;dy<=radius;dy++) for (let dx=-radius;dx<=radius;dx++) {
       if (Math.abs(dx)+Math.abs(dy)>radius) continue;
       const col=x+dx, row=y+dy;
@@ -315,9 +314,13 @@ window.HubOptics = function (options) {
       const px=(radius+dx)*zoom, py=(radius+dy)*zoom;
       ctx.fillStyle="rgb("+r+","+g+","+b+")";
       ctx.fillRect(px,py,zoom,zoom);
-      if (zoom>=32 && bit>=0) {
-        ctx.fillStyle=299*r+587*g+114*b<128000?"white":"black";
-        ctx.fillText(String(bit),px+zoom/2,py+zoom/2+1);
+      if (digits && (bit===0 || bit===1)) {
+        const {glyphs,unit,rows}=digits;
+        const left=px+Math.floor((zoom-3*unit)/2), top=py+Math.floor((zoom-rows*unit)/2);
+        ctx.fillStyle=299*r+587*g+114*b<128000?"white":"#07131e";
+        for (let line=0;line<rows;line++) for (let dot=0;dot<3;dot++) {
+          if (glyphs[bit][line] & (4>>dot)) ctx.fillRect(left+dot*unit,top+line*unit,unit,unit);
+        }
       }
     }
   }

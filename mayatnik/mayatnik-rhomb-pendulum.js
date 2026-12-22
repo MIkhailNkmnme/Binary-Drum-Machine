@@ -13245,10 +13245,11 @@
         }
       }
     }
-    if (shown) hubOptics.display(words,shown,w,h,colorWords);
-    // The guide has one bit per screen pixel. A magnified source cell
-    // may contain different results, so only the lens can label them.
-    if (scale>1 && !hubOptics?.blending) drawPhaseDigits(words,cells,w,h,scale,-ox,-oy,false);
+    // Capture the finished glyph once per phase cell. A blended cell
+    // can have a different result at each pixel and needs individual bits.
+    const labeled=scale>1 && !hubOptics?.blending;
+    if (labeled) drawPhaseDigits(words,cells,w,h,scale,-ox,-oy,false);
+    if (shown) hubOptics.display(words,labeled ? null : shown,w,h,colorWords);
   }
 
   function paintScene() {
@@ -13838,11 +13839,13 @@
         paintFieldColors(raster, scale, w, h, marks, words, flatSamples, undefined, !!hubOptics?.active);
         paintScopedStrobe(raster, x, y, scale, w, h, marks);
       }
-      if (hubOptics?.active) hubOptics.display(words,averageField ? null : paintBitPlanes.get(words),w,h,colorWords);
+      const blending=hubOptics?.blending;
+      if (blending) hubOptics.display(words,averageField ? null : paintBitPlanes.get(words),w,h,colorWords);
       if (compare && !hubScene && (averagePanel?.open || phasePanel?.open)) {
         paintSamples(Math.round(1 / selectedScale), x, y, bounds, ratio);
       }
-      if (!hubOptics?.blending && !fillOnly && (showBitDigits || (showBitCenters && !hideBuilderGuides)) && scale >= digitMinScale) paintFieldBitMarks(raster, scale);
+      const labeled=!blending && !fillOnly && (showBitDigits || (showBitCenters && !hideBuilderGuides)) && scale >= digitMinScale;
+      if (labeled) paintFieldBitMarks(raster, scale);
       if (bounds.base) {
         const layout=!fillOnly && showBitDigits && scale>=digitMinScale && digitLayout(scale);
         frameStrip.paint({base:bounds.base,mode:options.sideMode,key:sideFrameKey(),
@@ -13852,6 +13855,10 @@
         const text=frameStrip.count?"След "+frameStrip.count:"След";
         if (label.textContent!==text) label.textContent=text;
       }
+      // The lens must see the same digits as the field. Do not label
+      // each individual screen pixel inside an already marked cell.
+      if (hubOptics?.active && !blending)
+        hubOptics.display(words,averageField || labeled ? null : paintBitPlanes.get(words),w,h,colorWords);
       context.putImageData(pixels, 0, 0);
       if (!fillOnly && !hideBuilderGuides) {
         if (!windowBox) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
@@ -19133,7 +19140,7 @@
     const host=hubPlayer ? byId("romb-hub-scene-controls") : root;
     host.append(tab,group);
     if (hubPlayer || (draftTwo && !hubFour && !hubScene)) {
-      hubOptics=window.HubOptics({canvas,host,redraw,
+      hubOptics=window.HubOptics({canvas,host,redraw,digitLayout,digitMinScale,
         secondary:!hubPlayer && ".romb-free-phase-surface,.romb-phase-image,.romb-assembly-field"});
     }
     const paletteKey="romb-serp-colors-v1";
