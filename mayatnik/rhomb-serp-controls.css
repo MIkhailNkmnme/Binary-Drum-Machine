@@ -446,6 +446,8 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     background:linear-gradient(#0e1116,#0e1116) center / 25% 100% no-repeat;
   }
   #rhomb-pendulum .romb-foldable > .romb-group-panel::before { content:none; }
+  /* The grid of direction keys has one opaque backing across all columns. */
+  #rhomb-pendulum #romb-serp-group > .romb-group-panel { background:#0e1116; }
   #rhomb-pendulum .romb-group-content::after {
     --cap:var(--gz-n);
     height:var(--cap);
