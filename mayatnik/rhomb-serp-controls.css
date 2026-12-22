@@ -1588,8 +1588,7 @@ html.romb-hub-scene #rhomb-pendulum #romb-hub-presets {
 }
 html.romb-hub-scene .romb-hub-player #romb-hub-brand-anchor {
   --hub-raise:calc(var(--romb-play-size) / 2);
-  & :is(.romb-brand-frame-value,#romb-brand-frame-marker,#romb-brand-actual-frame-marker,
-      #romb-frame-control) {
+  & :is(#romb-brand-actual-frame,#romb-brand-actual-frame-marker) {
     translate:0 calc(-1 * var(--hub-raise));
   }
 }
@@ -1761,8 +1760,7 @@ html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
    foreground there. The local speed track must not isolate its backdrop. */
 html.romb-hub-scene #rhomb-pendulum:not(:has(#romb-board.romb-field-without-background)) .romb-hub-player.hub-cutouts #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
   & .romb-frame-speed .value-control { clip-path:none; }
-  & #romb-brand-target-frame > span { position:relative; inset:auto; }
-  & .romb-brand-frame-value > span {
+  & #romb-brand-actual-frame > span {
     color:transparent; text-shadow:none;
     &::after {
       content:""; position:absolute; left:0; right:0; top:calc(50% - 8px); height:16px;
@@ -1826,7 +1824,7 @@ html.hub-lens-active #rhomb-pendulum #hub-bit-lens:active { cursor:grabbing !imp
   font:bold 12px/15px monospace; text-align:center; white-space:nowrap;
 }
 html.romb-hub-scene #rhomb-pendulum .romb-hub-player #romb-hub-brand-anchor {
-  & :is(#romb-brand-frame-marker,#romb-brand-target-frame) { translate:none; }
+  & #romb-brand-frame-marker { translate:none; }
 }
 #rhomb-pendulum #hub-lens-detail {
   position:fixed; z-index:67; translate:-50% -50%; pointer-events:none;
@@ -1840,3 +1838,34 @@ html.romb-draft-two #rhomb-pendulum #romb-view-group .romb-zoom-rail > #romb-len
 }
 #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-lens { display:none; }
 #rhomb-pendulum #hub-lens-detail[hidden] { display:none; }
+
+/* The two grips share the black panel's lower edge and depth. Centre
+   their labels on its top edge, independent of the space above Play. */
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+  & #romb-brand-target-frame, & #romb-speed-value {
+    display:flex; align-items:flex-start; justify-content:center;
+    height:var(--edge-depth,32px); padding:0;
+    & > span {
+      position:relative; inset:auto; height:16px; line-height:16px;
+      margin:0; transform:none; translate:0 -50%; white-space:nowrap;
+      color:white; text-shadow:0 1px 2px #000,0 -1px 2px #000;
+      user-select:none; touch-action:none;
+    }
+  }
+  & #romb-brand-target-frame {
+    top:auto; bottom:0; transform:translateX(-50%); min-width:24px;
+    background:rgb(54 240 135 / 35%);
+  }
+  &[data-frame-drag] #romb-brand-target-frame { background:rgb(54 240 135 / 55%); }
+  /* Lower half passes taps to Play and the step labels. The transport
+     already accepts horizontal drags on all three and on the track. */
+  & #romb-brand-frame-grip { inset:0 0 50%; }
+  & #romb-speed-value {
+    top:100%;
+    &::before { background:rgb(172 105 255 / 48%) !important; }
+  }
+  & #romb-speed[data-speed-preview] ~ #romb-speed-value::before {
+    background:rgb(172 105 255 / 68%) !important;
+  }
+  & .romb-frame-speed .value-control { clip-path:none; }
+}

@@ -1,3 +1,4 @@
+<!-- ХАБ · v0.671. Цветные бегунки плеера и выход из лупы по Esc. -->
 <!-- ХАБ · v0.670. Обе лупы показывают исходное поле под курсором. -->
 <!-- ХАБ · v0.669. Ссылка и файл с кадром, нижний плеер, сетка и лупа. -->
 <!-- ХАБ · v0.668. Справа возвращены кнопки + и − для масштаба поля. -->
@@ -241,7 +242,7 @@
     <script src="_js/hub-rhomb-settings.js?v=001"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1">   <!-- v0.061: без неё телефон рисовал хаб шириной 980 px, уменьшенным — ноты мелкие, правила узкого экрана не срабатывали -->
     <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Зерклъ — Центр управления — v0.670</title>
+<title>Зерклъ — Центр управления — v0.671</title>
 <link rel="stylesheet" href="_js/hub-rhomb-ui.css?v=002">
     <!-- v0.275: «исправь при загрузке, вот вначале что показывает» — пока скрипты не собрали рейку, прежние кнопки поля не видны (hub-grozd.js снимает hubBoot; запас — 8 с) -->
     <script>try{const r=sessionStorage.getItem('zerk_hub_reset');if(r){for(const k of JSON.parse(r))localStorage.removeItem(k);sessionStorage.removeItem('zerk_hub_reset');}}catch(_){}</script>   <!-- v0.379: «↺ Сброс» — стереть настройки до того, как их прочтут модули -->
@@ -1181,7 +1182,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
       <output id="hubSceneZoomValue" aria-live="off" aria-label="Текущий масштаб" hidden></output>
       <button type="button" data-hub-view="plus" title="Увеличить поле" aria-label="Увеличить поле">+</button>
       <button type="button" data-hub-view="zen" title="Включить дзен" aria-label="Включить дзен" aria-pressed="false">Дзен</button>
-      <button type="button" data-hub-view="lens" title="Лупа · показывает точку под курсором · тяните за ромб · колесо увеличивает участок под перекрестием" aria-label="Лупа" aria-pressed="false">Лупа</button>
+      <button type="button" data-hub-view="lens" title="Лупа · показывает точку под курсором · тяните за ромб · колесо увеличивает участок под перекрестием · Esc закрывает лупу" aria-label="Лупа" aria-pressed="false">Лупа</button>
       <button type="button" data-hub-view="minus" title="Уменьшить поле" aria-label="Уменьшить поле">−</button>
       <button type="button" data-hub-view="save" title="Сохранить кадр и настройки в файл для открытия на сайте" aria-label="Сохранить кадр и настройки"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 14v11m-5-5 5 5 5-5m-12 5v4h14v-4" style="stroke-width:1.8"/></svg></button>
       <button type="button" data-hub-view="copy" title="Скопировать ссылку на кадр и настройки Хаба" aria-label="Скопировать ссылку на кадр"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M20 20l4-4a3.5 3.5 0 0 1 5 5l-4 4m-1-1-4 4a3.5 3.5 0 0 1-5-5l4-4m-1 7 8-8" style="stroke-width:1.8"/></svg></button>
@@ -1246,7 +1247,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
     <script defer src="_js/hub-rhomb-overlay.js?v=006"></script>
     <script defer src="mayatnik/mayatnik-rhomb-triangle-pair.js?v=001"></script>
     <script defer src="_js/hub-snapshot.js?v=1"></script>
-    <script defer src="_js/hub-rhomb-four.js?v=154"></script>
+    <script defer src="_js/hub-rhomb-four.js?v=155"></script>
     <!-- v0.081: одна кнопка «все 7 нот» — ромб в центральной дырке треугольника; её цветные ромбы — на холсте #hubFly (идёт сразу за кнопкой: наведение подсвечивает его) -->
     <button id="hubAll" type="button" aria-label="Все семь нот" title="Все семь нот: щелчок — звучат все (ромбы разлетаются), ещё щелчок — тишина (ромбы слетаются назад)"></button><canvas id="hubFly" aria-hidden="true"></canvas>
     <button id="hubDown" type="button" title="Вниз — к кнопкам">⌄<br>⌄</button>
@@ -1273,7 +1274,7 @@ body.hubLayerZen :is(#hubSceneButtons,#hubCompareTools,#hubLayersPanel,#hubCompa
 
     <div class="hub" id="hubSidebarMenu">
         <h1>Зерклъ</h1>
-        <div class="ver">v0.670</div>
+        <div class="ver">v0.671</div>
 
         <!-- v0.030: Треугольник — вторая главная кнопка, под Code (слово пользователя «треугольник в хаб»);
              v0.033: Code ушёл в Черновики — Треугольник первый (слово пользователя «перенеси в черновики первым») -->

@@ -711,13 +711,12 @@ window.RhombTransport = (() => {
           : fieldBottom > 0 && edge < tip ? edge : tip - playBounds.labelHeight;
         marker.style.top = top + "px";
         marker.style.height = tip - top + "px";
+        // In the Hub the number and its grip stay on the black panel.
+        // Only the dotted line follows the lower edge of the field.
+        if (hubPlayer) return;
         const length = tip - top;
-        const centered = hubPlayer ? length >= Math.max(18,playBounds.labelHeight/2)
-          : fieldBottom > 0 && edge < tip && length >= Math.max(16,playBounds.labelHeight/2);
-        if (hubPlayer && !centered) {
-          // Keep the digits in the upper strip, clear of the domain below.
-          targetFrame.style.setProperty("--frame-center-y", (tip - playBounds.bottom + playBounds.height/4)+"px");
-        } else if (centered) targetFrame.style.setProperty("--frame-center-y", (top + tip) / 2 - playBounds.bottom + "px");
+        const centered = fieldBottom > 0 && edge < tip && length >= Math.max(16,playBounds.labelHeight/2);
+        if (centered) targetFrame.style.setProperty("--frame-center-y", (top + tip) / 2 - playBounds.bottom + "px");
         else targetFrame.style.removeProperty("--frame-center-y");
         guideRoom = centered && length >= Math.max(48, playBounds.labelHeight * 2);
         sizeFrameNumber();
@@ -793,7 +792,7 @@ window.RhombTransport = (() => {
         actualMarker.style.top = (compact ? actualTop - actualHeight : actualTop) - labelLift + "px";
         actualMarker.style.height = actualHeight + (compact ? 0 : labelLift) + "px";
         targetFrame.style.left = x + "px";
-        targetFrame.style.top = targetBase + "px";
+        if (!hubPlayer) targetFrame.style.top = targetBase + "px";
         actualFrame.style.left = actualX + "px";
         actualFrame.style.top = onGuide ? "var(--panel-guide)" : actualBase - labelLift + "px";
         if (draftTwo) {

@@ -62,7 +62,7 @@
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','670');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','671');
     if (!feed && openingSnapshot) {
       const {code,grid}=openingSnapshot;
       openingSnapshot=null;
@@ -372,6 +372,12 @@
     lensButton.setAttribute('aria-pressed',String(lensOpen));
     send(rhomb,{type:'zerk-hub-view',lens:lensOpen && !zen});
   }
+  function closeLens(){
+    if (!lensOpen || zen) return false;
+    lensOpen=false;
+    syncLens();
+    return true;
+  }
   function setZen(value){
     zen=value;document.body.classList.toggle('hubLayerZen',zen);
     document.dispatchEvent(new Event('hubSceneChange'));
@@ -427,6 +433,7 @@
 
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.defaultPrevented && !event.repeat) {
+      if (closeLens()) { event.preventDefault(); return; }
       if (cropShortcutAvailable) {
         event.preventDefault();
         send(rhomb, {type:'zerk-hub-hide-crop'});
@@ -500,6 +507,7 @@
     if(event.data?.type==='zerk-hub-layer-request')requestBundle(event.data);
     if(event.data?.type==='zerk-hub-triangle-toggle')changeLayer('compare');
     if(event.data?.type==='zerk-hub-zen-toggle')setZen(!zen);
+    if(event.data?.type==='zerk-hub-lens-close')closeLens();
     if(event.data?.type==='zerk-hub-rhomb-scene-close')setZen(false);
     if(event.data?.type==='zerk-hub-rhomb-transport'){playing=event.data.playing===true;syncPlayback();}
   });

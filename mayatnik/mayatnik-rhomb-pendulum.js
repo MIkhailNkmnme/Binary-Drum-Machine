@@ -26468,6 +26468,14 @@
   byId("romb-record-lossless")?.addEventListener("click", () => startExactRecording(true));
   window.addEventListener("keydown", event => {
     if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+    if (document.documentElement.classList.contains("hub-lens-active")) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.repeat) return;
+      if (hubPlayer) window.parent.postMessage({type:"zerk-hub-lens-close"},hubTargetOrigin);
+      else byId("romb-lens")?.click();
+      return;
+    }
     if (hideLiveFrames()) { event.preventDefault(); event.stopImmediatePropagation(); }
   }, true);
   byId("romb-live-inset")?.addEventListener("click", event => {
@@ -27631,7 +27639,7 @@
       lensButton.id="romb-lens";
       lensButton.type="button";
       lensButton.className="romb-view-mode";
-      lensButton.title="Лупа · тяните ромб, колесо меняет увеличение, малый ромб показывает пиксели под курсором";
+      lensButton.title="Лупа · тяните ромб, колесо меняет увеличение, малый ромб показывает пиксели под курсором · Esc закрывает лупу";
       lensButton.setAttribute("aria-label","Лупа");
       lensButton.setAttribute("aria-pressed","false");
       lensButton.append(byId("romb-zen").querySelector("svg").cloneNode(true),"Лупа");
