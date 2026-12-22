@@ -22401,25 +22401,38 @@
     if (!fitMeasures) return;
     const {left, right, top, bottom} = box;
     if (!bounds || fieldFramesVisible() || options.square || builder?.active ||
-        left < viewport.left || right > viewport.right || top < viewport.top || bottom > viewport.bottom) {
+        (!contour && (left < viewport.left || right > viewport.right || top < viewport.top || bottom > viewport.bottom))) {
       fitMeasures.setAttribute("hidden", "");
       return;
     }
     const turns = fieldTurn?.turns ?? 0;
     const w = bounds.right - bounds.left, h = bounds.bottom - bounds.top;
     const width = contour?.width ?? (turns % 2 ? h : w), height = contour?.height ?? (turns % 2 ? w : h);
-    const [guides, arrows, across, full, part] = fitMeasures.children;
+    const [guides, arrows, across, full, part, crown, inset, reach, upper, flank, lower] = fitMeasures.children;
     let dashed = "", solid = "";
-    // Leave a transparent opening in each line for the horizontal number.
-    function ruler(text, value, vertical, from, to, edge, space, side, contacts) {
+    // Place partial dimensions nearest the drawing. Keep the outer lane for
+    // the total and reduce spacing only when the free margin is narrow.
+    function lanes(room, half, split) {
+      const outer = room-half-4;
+      const gap = Math.max(27,2*half+4);
+      if (split && outer>=16+gap) {
+        const inner = Math.min(38,outer-gap);
+        return [inner,inner+gap];
+      }
+      return [Math.min(38,outer),0];
+    }
+    function ruler(text, value, vertical, from, to, edge, offset, side, contacts) {
       const label = formatter.format(value);
       const half = 5 + label.length * 4;
       const gap = vertical ? 12 : half;
-      const offset = Math.min(38, space - (vertical ? half : 11) - 4);
-      const visible = value > 0 && offset >= 16 && to - from >= 2 * gap + 20;
-      text.toggleAttribute("hidden", !visible);
-      if (!visible) return;
       const at = edge + side * offset, mid = (from + to) / 2;
+      const visible = value>0 && offset>=16 && to-from>=2*gap+20 &&
+        (vertical ? from>=viewport.top && to<=viewport.bottom &&
+           at-half>=viewport.left && at+half<=viewport.right :
+           from>=viewport.left && to<=viewport.right &&
+           at-11>=viewport.top && at+11<=viewport.bottom);
+      text.toggleAttribute("hidden", !visible);
+      if (!visible) return false;
       const point = (a, b) => vertical ? [b, a] : [a, b];
       for (const [tip, dir] of [[from, 1], [to, -1]]) {
         const contact = contacts?.[dir===1 ? 0 : 1] ?? edge;
@@ -22431,12 +22444,47 @@
       text.setAttribute("x", x);
       text.setAttribute("y", y);
       setReadoutText(text, label);
+      return true;
     }
-    ruler(across, width, false, left, right, top, top - upperIconEnd, -1, contour?.across);
-    ruler(full, height, true, top, bottom, right, viewport.right - right, 1, contour?.full);
+    const topSpace = top - (contour ? viewport.top : upperIconEnd);
+    const [topNear,topFar] = lanes(topSpace,11,contour);
+    const [bottomNear,bottomFar] = lanes(viewport.bottom-bottom,11,contour);
+    const [rightNear,rightFar] = lanes(viewport.right-right,5+formatter.format(height).length*4,contour);
+    let hasCrown=false, hasSide=false;
+    if (contour) {
+      // The axis passes through the middle column for odd widths and between
+      // columns for even widths. Count that middle column once on the right.
+      const axis = (left+right)/2;
+      const halfWidth = Math.ceil(width/2);
+      const [topEnd,bottomEnd] = contour.full;
+      // The construction name occupies the first 17 pixels at the axis.
+      hasCrown = ruler(crown,halfWidth-contour.topInset,false,axis,topEnd,top,topNear,-1,
+        [top-Math.min(15,topNear),top]);
+      const hasInset = ruler(inset,contour.bottomInset,false,bottomEnd,right,bottom,bottomNear,1,
+        [bottom,contour.rightBottom]);
+      ruler(reach,halfWidth,false,axis,right,bottom,hasInset ? bottomFar : bottomNear,1,
+        [bottom+Math.min(15,bottomNear),contour.rightBottom]);
+
+      // A pointed side shares its tip row between the two inclusive counts.
+      // A flat side has a distinct middle span, bounded by the two slopes.
+      const tip = contour.sideRows===1;
+      const first = contour.across[1], last = contour.rightBottom;
+      const start = tip ? (first+last)/2 : first, end = tip ? start : last;
+      const up = contour.above + Number(tip), down = contour.below + Number(tip);
+      const hasUpper = ruler(upper,up<height ? up : 0,true,top,start,right,rightNear,1,[topEnd,right]);
+      const hasFlank = ruler(flank,!tip && contour.sideRows<height ? contour.sideRows : 0,
+        true,start,end,right,rightNear,1);
+      const hasLower = ruler(lower,down<height ? down : 0,true,end,bottom,right,rightNear,1,[right,bottomEnd]);
+      hasSide = hasUpper || hasFlank || hasLower;
+    } else {
+      for (const text of [crown,inset,reach,upper,flank,lower]) text.setAttribute("hidden","");
+    }
+    ruler(across,width,false,left,right,top,hasCrown ? topFar : topNear,-1,contour?.across);
+    ruler(full,height,true,top,bottom,right,hasSide ? rightFar : rightNear,1,contour?.full);
     const room = left - viewport.left;
     const count = contour?.count ?? (room >= 29 && bottom - top >= 44 ? firstLeftContact(bounds, turns, height, projection) : 0);
-    ruler(part, count < height ? count : 0, true, top, top + (bottom - top) * count / height, left, room, -1);
+    const leftOffset = Math.min(38,room-9-formatter.format(count).length*4);
+    ruler(part,count<height ? count : 0,true,top,top+(bottom-top)*count/height,left,leftOffset,-1);
     if (guides.getAttribute("d") !== dashed) guides.setAttribute("d", dashed);
     if (arrows.getAttribute("d") !== solid) arrows.setAttribute("d", solid);
     fitMeasures.toggleAttribute("hidden", !solid);
@@ -22485,9 +22533,14 @@
     const center = (box.left + box.right) / 2;
     const fits = box.right - box.left >= nameWidth && center - nameWidth / 2 >= left && center + nameWidth / 2 <= right;
     // The horizontal dimension reserves 11px on either side of its line.
-    const across = fitMeasures?.children[2];
-    if (across && !fitMeasures.hasAttribute("hidden") && !across.hasAttribute("hidden")) {
-      upperEnd = Math.max(upperEnd, Number(across.getAttribute("y")) + 11);
+    if (fitMeasures && !fitMeasures.hasAttribute("hidden")) {
+      const [,,across,,,crown,inset,reach] = fitMeasures.children;
+      for (const label of [across,crown]) {
+        if (!label.hasAttribute("hidden")) upperEnd=Math.max(upperEnd,Number(label.getAttribute("y"))+11);
+      }
+      for (const label of [inset,reach]) {
+        if (!label.hasAttribute("hidden")) playTop=Math.min(playTop,Number(label.getAttribute("y"))-11);
+      }
     }
     const above = fits && box.top - upperEnd >= 17;
     const below = fits && playTop - box.bottom >= 17;
@@ -22530,7 +22583,7 @@
     }
     // Coordinates are local to the full motion field, with exclusive ends.
     const cols = turns%2 ? height : width, rows = turns%2 ? width : height;
-    let x0=cols, y0=rows, x1=0, y1=0, leftY, rightY, topX, bottomX;
+    let x0=cols, y0=rows, x1=0, y1=0, leftY, rightY, rightEnd, topX, bottomX;
     const spans = new Map(), commands = [];
     const dx=[1,0,-1,0], dy=[0,1,0,-1];
     const aheadX=[0,0,-1,-1], aheadY=[-1,0,0,-1];
@@ -22554,7 +22607,8 @@
         if (next!==dir) {
           commands.push(rotated&1 ? "V"+v : "H"+u);
           if (u<x0 || (u===x0 && v<leftY)) { x0=u; leftY=v; }
-          if (u>x1 || (u===x1 && v<rightY)) { x1=u; rightY=v; }
+          if (u>x1) { x1=u; rightY=rightEnd=v; }
+          else if (u===x1) { rightY=Math.min(rightY,v); rightEnd=Math.max(rightEnd,v); }
           if (v<y0 || (v===y0 && u>topX)) { y0=v; topX=u; }
           if (v>y1 || (v===y1 && u>bottomX)) { y1=v; bottomX=u; }
         }
@@ -22578,7 +22632,7 @@
       }
       spans.delete(y);
     }
-    const result=commands.length ? {d:commands.join(""),cols,rows,x0,y0,x1,y1,leftY,rightY,topX,bottomX} : null;
+    const result=commands.length ? {d:commands.join(""),cols,rows,x0,y0,x1,y1,leftY,rightY,rightEnd,topX,bottomX} : null;
     motionContourCache={source:val,key,result};
     return result;
   }
@@ -22591,7 +22645,7 @@
     motionFrame.toggleAttribute("hidden", !contour);
     if (!enabled) return;
     if (!contour) return null;
-    const {cols,rows,x0,y0,x1,y1,d,leftY,rightY,topX,bottomX}=contour;
+    const {cols,rows,x0,y0,x1,y1,d,leftY,rightY,rightEnd,topX,bottomX}=contour;
     const sx=x=>box.left+(box.right-box.left)*x/cols;
     const sy=y=>box.top+(box.bottom-box.top)*y/rows;
     const css = `left:${box.left}px;top:${box.top}px;width:${box.right-box.left}px;height:${box.bottom-box.top}px`;
@@ -22602,6 +22656,8 @@
     if (path.getAttribute("d")!==d) path.setAttribute("d",d);
     return {left:sx(x0),right:sx(x1),top:sy(y0),bottom:sy(y1),
       width:x1-x0,height:y1-y0,count:leftY-y0+1,
+      topInset:x1-topX,bottomInset:x1-bottomX,rightBottom:sy(rightEnd),
+      above:rightY-y0,sideRows:rightEnd-rightY,below:y1-rightEnd,
       across:[sy(leftY),sy(rightY)],full:[sx(topX),sx(bottomX)]};
   }
 
