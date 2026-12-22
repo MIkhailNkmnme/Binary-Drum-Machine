@@ -24762,6 +24762,45 @@
         collect.innerHTML='<span class="gz-ic" aria-hidden="true">⊞</span><span class="gz-nm" data-user-label>Собрать все</span>';
         collect.addEventListener("click",collectAllPhases);
         halfPhaseLayoutPicker.after(collect,phaseFitButton);
+        if (separateHalfPhases && !scenePlayer) {
+          const treeButton=document.createElement("button");
+          treeButton.id="romb-axis-tree-open";
+          treeButton.type="button";
+          treeButton.className="gz-hx";
+          treeButton.title="Дерево 256 · сравнить четыре фазы пирамид XOR";
+          treeButton.setAttribute("aria-label",treeButton.title);
+          treeButton.setAttribute("aria-haspopup","dialog");
+          treeButton.innerHTML='<span class="gz-ic" aria-hidden="true">⋔</span><span class="gz-nm">Дерево 256</span>';
+          collect.before(treeButton);
+          async function showAxisTree(fromLink) {
+            if (treeButton.disabled) return;
+            treeButton.disabled=true;
+            try {
+              if (!window.RhombAxisTree) await new Promise((resolve,reject)=>{
+                const script=document.createElement("script");
+                script.src="rhomb-axis-tree.js?v=1";
+                script.onload=resolve;
+                script.onerror=reject;
+                document.head.append(script);
+              });
+              if (!window.RhombAxisTree) throw Error("Дерево осей не готово");
+              pauseForPicker();
+              window.RhombAxisTree.open({
+                seed:options.seedAxis && !options.seedXnor ? options.seedRow : "",
+                axis:fromLink ? query.get("tree256") : null,
+                other:/^[01]{8}$/.test(query.get("pair256")) ? parseInt(query.get("pair256"),2) : null,
+                phase:Number(query.get("phase256")), any:query.get("same256")!=="1"
+              });
+            } catch (error) {
+              console.error(error);
+              showShareStatus("Не удалось открыть дерево 256. Повторите загрузку.");
+            } finally {
+              treeButton.disabled=false;
+            }
+          }
+          treeButton.addEventListener("click",()=>showAxisTree(false));
+          if (/^[01]{8}$/.test(query.get("tree256"))) requestAnimationFrame(()=>showAxisTree(true));
+        }
         if (separateHalfPhases && window.RhombPhaseHistory) {
           phaseHistory=window.RhombPhaseHistory.mount({
             menu:halfPhaseLayoutPicker, before:freePhasePanel, maxFrame,

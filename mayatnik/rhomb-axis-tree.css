@@ -1,0 +1,104 @@
+/* Отдельное окно. Масштаб миниатюр не влияет на адреса клеток. */
+#romb-axis-tree {
+  --c:#75dce0; --gz-bg:#112131; --gz-h:28px; --gz-n:11px;
+  --line:#253e50; --muted:#9fb6c6; --gold:#ffca71;
+  box-sizing:border-box; width:min(1160px,97vw); max-width:100vw;
+  max-height:96vh; max-height:96dvh; margin:auto; padding:0; overflow:auto;
+  background:#0b151e; color:#dfedf6; border:1px solid #456a7c;
+  box-shadow:0 12px 65px #000b; color-scheme:dark; overscroll-behavior:contain;
+  font:14px/1.35 "Zerk Teletype",ui-monospace,monospace; text-align:left;
+}
+#romb-axis-tree::backdrop {background:rgba(0,6,12,.83)}
+#romb-axis-tree :is(section,div,button,p,input,canvas) {box-sizing:border-box; margin:0; min-width:0}
+#romb-axis-tree button {font:inherit; cursor:pointer; color:inherit; touch-action:manipulation}
+#romb-axis-tree button:not(.gz-hx) {padding:0; border:1px solid var(--line); border-radius:0; background:#060f17}
+#romb-axis-tree button:not(.gz-hx):is(:hover,:focus-visible) {border-color:white; outline:1px solid white; z-index:1}
+#romb-axis-tree button.gz-hx {width:46px; flex:0 0 46px; height:var(--gz-h); justify-content:center; min-width:44px; padding:0 12px; color:#cff8ff}
+#romb-axis-tree button.gz-hx:is(:hover,:focus-visible) {background:white}
+#romb-axis-tree button:disabled {opacity:.45; cursor:default}
+#romb-axis-tree canvas {display:block; width:100%; height:auto; background:none; image-rendering:auto}
+#romb-axis-tree .at-bar, #romb-axis-tree .at-line {
+  display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;
+}
+#romb-axis-tree .at-bar {
+  position:sticky; top:0; z-index:3; padding:9px 14px; border-bottom:1px solid var(--line);
+  background:#101e2b; gap:8px 18px; color:#a9bdcc;
+}
+#axis-tree-title {font-size:18px; color:#f4f8fb; margin-right:auto}
+#axis-tree-title span, #romb-axis-tree a {color:var(--c)}
+#romb-axis-tree input {
+  background:#07121c; border:1px solid #355369; border-radius:0; font:inherit; height:30px;
+  color:var(--gold); padding:2px 6px; width:7ch; text-align:center;
+}
+#romb-axis-tree [data-part=axis] {width:12ch; letter-spacing:.08em}
+#romb-axis-tree .at-desk {
+  display:grid; grid-template-columns:1.38fr 1fr; gap:18px; padding:12px 16px 6px;
+}
+#romb-axis-tree .at-desk section {padding:0; border:0; background:transparent}
+#romb-axis-tree .at-line {color:var(--muted); font-size:13px; min-height:29px}
+#romb-axis-tree .at-line b {color:#cfe4f1}
+#romb-axis-tree [data-part=route], #romb-axis-tree em {color:var(--gold); font-style:normal}
+#romb-axis-tree [data-part=tree] {background:#060f17; cursor:crosshair; touch-action:manipulation}
+#romb-axis-tree .at-line [data-part=legend], #romb-axis-tree [data-part=pair] {color:var(--match)}
+#romb-axis-tree [data-part=grid] {display:grid; grid-template-columns:repeat(16,1fr); gap:2px}
+#romb-axis-tree [data-part=grid] button {
+  display:grid; place-items:center; height:clamp(17px,2.75dvh,23px); border-color:transparent;
+}
+#romb-axis-tree [data-part=grid] canvas {
+  width:auto; max-width:100%; max-height:100%; height:clamp(14px,2.2dvh,18px);
+  aspect-ratio:15/8; image-rendering:pixelated; opacity:.5;
+}
+#romb-axis-tree [data-part=grid] .at-match {
+  border-color:var(--match); background:color-mix(in srgb,var(--match) 22%,#051018);
+}
+#romb-axis-tree [data-part=grid] :is(.at-match,[aria-pressed=true],:hover,:focus-visible) canvas {opacity:1}
+#romb-axis-tree [data-part=grid] .at-other {border-color:#fff; box-shadow:inset 0 0 0 1px white}
+#romb-axis-tree [data-part=grid] button[aria-pressed=true] {
+  background:#714c1f; border-color:var(--gold); box-shadow:inset 0 0 0 1px var(--gold);
+}
+#romb-axis-tree .at-pair, #romb-axis-tree [data-part=phases] {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
+}
+#romb-axis-tree .at-pair > *, #romb-axis-tree [data-part=phases] button {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
+  background:#060f17; color:#edf2f7; padding:7px 5px;
+}
+#romb-axis-tree .at-pair > div {border:1px solid var(--gold); color:var(--gold)}
+#romb-axis-tree [data-part=source] {cursor:crosshair}
+#romb-axis-tree .at-pair b {font-size:clamp(11px,1.18vw,14px)}
+#romb-axis-tree [data-part=phases] button {color:var(--ink); padding:4px}
+#romb-axis-tree [data-part=phases] button[aria-pressed=true] {
+  border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink);
+  background:color-mix(in srgb,var(--ink) 9%,#060f17);
+}
+#romb-axis-tree [data-part=phases] canvas {width:auto; height:clamp(58px,9dvh,86px); max-width:100%; object-fit:contain}
+#romb-axis-tree .at-filter {margin-top:8px}
+#romb-axis-tree button[data-part=mode] {width:120px; flex-basis:120px}
+#romb-axis-tree .at-walk {margin:7px 0}
+#romb-axis-tree [data-part=list] {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(73px,1fr)); gap:3px;
+  position:relative; max-height:123px; overflow:auto; overscroll-behavior:contain;
+}
+#romb-axis-tree [data-part=list] button {height:28px; font-size:12px; color:#bed2e2}
+#romb-axis-tree [data-part=list] button[aria-pressed=true] {color:var(--match); border-color:currentColor; background:#152937}
+#romb-axis-tree p {font-size:12px; color:var(--muted); padding-top:8px}
+#romb-axis-tree .at-help {border-top:1px solid var(--line); padding:9px 16px; margin-top:5px}
+@media(max-width:880px) {
+  #romb-axis-tree .at-desk {grid-template-columns:1.15fr 1fr; padding:8px; gap:9px}
+  #romb-axis-tree .at-line {font-size:12px}
+  #romb-axis-tree [data-part=route] {letter-spacing:-.06em}
+}
+@media(max-width:740px) {
+  #romb-axis-tree {width:100vw; max-height:100dvh; --gz-h:36px}
+  #romb-axis-tree .at-bar {gap:4px 10px; padding:5px 8px}
+  #axis-tree-title {font-size:15px}
+  #romb-axis-tree .at-bar label {order:2}
+  #romb-axis-tree .at-desk {display:flex; flex-direction:column-reverse}
+  #romb-axis-tree .at-pair canvas {max-width:218px}
+  #romb-axis-tree [data-part=phases] canvas {height:auto; width:86%; max-width:158px}
+  #romb-axis-tree [data-part=grid] {gap:1px}
+  #romb-axis-tree [data-part=grid] button {height:26px}
+  #romb-axis-tree [data-part=grid] canvas {width:100%; height:auto}
+  #romb-axis-tree [data-part=list] button {height:36px}
+  #romb-axis-tree [data-part=list] {max-height:153px}
+}
