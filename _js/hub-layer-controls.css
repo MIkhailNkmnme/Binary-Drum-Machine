@@ -97,9 +97,13 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
   font:13px/1.4 system-ui,sans-serif; overflow-wrap:anywhere;
 }
 #hubSnapshotStatus input { box-sizing:border-box; width:100%; margin-top:6px; color:inherit; background:#081723; }
-@media(max-height:360px) {
-  #hubSceneViewButtons { display:grid; grid-template-columns:repeat(2,44px); }
-  #hubSnapshotStatus { right:106px; max-width:calc(100vw - 118px); }
+/* Keep the link anchored to the viewport, outside the centred column.
+   On narrow screens the player occupies the bottom row. */
+#hubSceneViewButtons button[data-hub-view="copy"] {
+  position:fixed; right:var(--rail-right); bottom:max(8px,env(safe-area-inset-bottom));
+}
+@media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
+  #hubSceneViewButtons button[data-hub-view="copy"] { bottom:calc(40px + env(safe-area-inset-bottom)); }
 }
 
 /* The triangles continue the two adjoining 45-degree edges. The 4 px gap
@@ -128,14 +132,19 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
 #hubSceneZoomValue { top:22px; }
 #hubSceneViewButtons #hubSceneZoomBelow { bottom:22px; }
 #hubSceneViewButtons #hubSceneZoomBelow:not([data-unit]) { color:#ff8686; }
-@media(max-height:360px) {
-  #hubSceneViewButtons .hubZoomTools { grid-column:1; }
-  #hubSceneViewButtons [data-hub-view="zen"] { grid-column:2; grid-row:1; }
-  #hubSceneViewButtons [data-hub-view="center"] { grid-column:2; grid-row:2; }
-  #hubSceneViewButtons [data-hub-view="lens"] { grid-column:2; grid-row:3; }
-  #hubSceneViewButtons #hubZoomOut { grid-row:3; }
-  #hubSceneViewButtons [data-hub-view="save"] { grid-column:1; grid-row:2; }
-  #hubSceneViewButtons [data-hub-view="copy"] { grid-column:2; grid-row:4; }
+@media (max-height:460px) {
+  body:not(.hubLayerZen) #hubSceneViewButtons { display:grid; grid-template-columns:repeat(2,44px); }
+  #hubSnapshotStatus { right:106px; max-width:calc(100vw - 118px); }
+  /* Keep the zoom indicators next to Zen, with room for 01 on the left. */
+  #hubSceneViewButtons #hubZoomIn { grid-area:1 / 1; }
+  #hubSceneViewButtons [data-hub-view="zen"] { grid-area:2 / 1; }
+  #hubSceneViewButtons #hubZoomOut { grid-area:3 / 1; }
+  #hubSceneViewButtons [data-hub-view="center"] { grid-area:1 / 2; }
+  #hubSceneViewButtons [data-hub-view="lens"] { grid-area:2 / 2; }
+  #hubSceneViewButtons [data-hub-view="save"] { grid-area:3 / 2; }
+}
+@media (max-height:360px) {
+  body:not(.hubLayerZen) #hubSceneViewButtons { bottom:calc(40px + env(safe-area-inset-bottom)); }
 }
 
 /* Right-hand scene controls. The download and link icons are separate
