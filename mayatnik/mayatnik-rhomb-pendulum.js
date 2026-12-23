@@ -1910,7 +1910,7 @@
   let frameRequest = 0;
   let pendingSharedView = null;
   let displayedHubFrame = null, displayedHubLap = 0;
-  let fitWindow = false;
+  let fitWindow = false, mirror85 = false;
   let playing = false;
   let adjacentLoop = null;
   let manualAdjacentBase = null;
@@ -2974,7 +2974,9 @@
         return;
       }
       cards.push({button, preset});
-      const preview = window.MayatnikRhombPresetPreviews?.create(preset);
+      const preview = preset.id==="mirror-85" && !personal
+        ? Object.assign(new Image(128,128),{className:"romb-preset-preview",src:preset.preview})
+        : window.MayatnikRhombPresetPreviews?.create(preset);
       if (preview) {
         preview.alt = "";
         button.append(preview);
@@ -3421,7 +3423,8 @@
       inkLab = shared.ink?.mode === "levels" ? window.RhombInkLab.create({storage:null,levelsOnly:true}) : null;
       inkLab?.load(shared.ink,{persist:false});
     }
-    fitWindow = shared?.fitWindow === true;
+    mirror85 = draftTwo && !hubScene && !!window.RhombMirror85 && shared?.mirror85===true;
+    fitWindow = mirror85 || shared?.fitWindow === true;
     // A different viewport must not change N (and hence the saved sequence).
     if (hubPhasePreset) {
       const aspect=shared?.hubView?.aspect, rows=Number(size.value);
@@ -7178,6 +7181,7 @@
   }
 
   function limitPixelScale(scale, camera) {
+    if (camera === view && hubTreeActive() && scale === null) return null;
     if (camera === view && scale !== null && hubTreeActive())
       return scale<1 ? 1/clamp(Math.round(1/scale),1,maxFrame) : clamp(Math.round(scale),1,32);
     if (camera === view && scale !== null) scale = Math.min(scale, maxPixelScale);
@@ -7614,7 +7618,7 @@
   }
 
   function fit(scale = null) {
-    if (hubPhasePreset) hubPhasePan.x=hubPhasePan.y=0;
+    if (hubPhasePreset || mirror85) hubPhasePan.x=hubPhasePan.y=0;
     shortFieldLayout = "";
     view.scale = limitPixelScale(scale, view);
     updateViewBounds(true);
@@ -10176,7 +10180,7 @@
   });
 
   function layoutFieldHeight(bounds, selectedScale) {
-    const fullHeight = !manualFilm?.active && pageField() && !fixedVideoFormat() && !(bookEnabled && frameSequenceActive()) &&
+    const fullHeight = !hubTreeActive() && !manualFilm?.active && pageField() && !fixedVideoFormat() && !(bookEnabled && frameSequenceActive()) &&
       !fieldBoard.classList.contains("romb-phases-only") && !fieldBoard.hasAttribute("data-phase-field");
     const wave = fieldWave?.values;
     const rhombStudy = fullHeight && !wave && liveRhombStudy();
@@ -13173,6 +13177,8 @@
   let hubPhaseLimit=4, sentHubPhaseCount=null;
   function hubPhaseCount() { return hubPhaseLimit===4 ? 21 : 85; }
   function hubTreeActive() {
+    if (mirror85) return !view.gifCrop.enabled && !fieldWave?.values && !builder?.active &&
+      !fieldStack?.active && !manualFilm?.active && !selectedAssembly && field?.W===1023 && field.H===1023;
     return hubPhasePreset && fitWindow && !view.gifCrop.enabled &&
       !hubLayers.triangle.enabled && !hubLayers.compare.enabled;
   }
@@ -13404,6 +13410,11 @@
     const pad=Math.min(Math.ceil(39*ratio),Math.floor(h/10));
     const halfW=Math.max(1,Math.min(cx,w-cx)-inset);
     const halfH=Math.max(1,Math.min(cy,h-cy)-pad);
+    if (mirror85) {
+      const shape=mirrorShape ??= window.RhombMirror85(rows);
+      const {rx,ry}=shape;
+      return {rows,cx,cy,rx,ry,shape,scale:Math.min(1,halfW/rx,halfH/ry)};
+    }
     const aspect=pinnedHubLayout?.aspect ?? halfW/(halfW+halfH);
     if (hubFit?.w===w && hubFit.h===h && hubFit.inset===inset && hubFit.pad===pad &&
         hubFit.limit===hubPhaseLimit && hubFit.layout.rows===rows && hubFit.layout.aspect===aspect) return hubFit.layout;
@@ -13415,7 +13426,7 @@
     return layout;
   }
 
-  let hubPhaseBuffer;
+  let hubPhaseBuffer, mirrorShape;
   function hubPhaseScreen(w,h,ratio,scale) {
     const fit=hubPhaseLayout(w,h,ratio);
     if (!fit) return null;
@@ -13424,7 +13435,7 @@
     hubPhasePan.y=clamp(hubPhasePan.y,-ry,ry);
     const x=Math.round(cx+scale*hubPhasePan.x);
     const y=Math.round(cy+scale*hubPhasePan.y);
-    return {x,y,scale,rx,ry,aspect:fit.aspect,plan:fit.plan,left:x-rx*scale,right:x+rx*scale,top:y-ry*scale,bottom:y+ry*scale};
+    return {x,y,scale,rx,ry,shape:fit.shape,aspect:fit.aspect,plan:fit.plan,left:x-rx*scale,right:x+rx*scale,top:y-ry*scale,bottom:y+ry*scale};
   }
 
   // Draw the same residues at 1:1 in small blocks, then average their
@@ -13458,7 +13469,9 @@
             let i=(dy+(v-tile.y)*f)*W+dx+(left-tile.x)*f;
             let p=(v-by)*block.width+left-bx;
             const py=y+v*scale,sy=aligned ? y+Math.floor(v/step) : Math.floor(py);
-            for (let u=left;u<right;u++,i+=f,p++) {
+            if (tile.flip) i=data.length-1-i;
+            const stride=tile.flip ? -f : f;
+            for (let u=left;u<right;u++,i+=stride,p++) {
               if (!data[i]) continue;
               block.pixels[p]=data[i];
               // Only a uniform group has an unambiguous bit for the lens.
@@ -13486,15 +13499,22 @@
     const raster=fieldRaster(0,0,1,fullFieldBounds());
     paintFieldColors(raster,1,W,H,marks,data,samples);
     paintScopedStrobe(raster,0,0,1,W,H,marks,data);
-    // A new phase can appear without increasing the outer radius.
-    const {radius,rows}=hubTreeOccupancy(W,val,data);
-    const last=hubPhaseBuffer;
-    if (last.radius!==radius || last.aspect!==layout.aspect || last.rows.length!==rows.length ||
-        rows.some((mask,i)=>mask!==last.rows[i])) {
-      last.shape=hubTreeShape((W-1)/2,radius,rows,layout,last.shape?.positions);
-      last.aspect=layout.aspect;
-      last.radius=radius;
-      last.rows=rows;
+    if (layout.shape) {
+      // The 85 film positions reserve the full extent even on early frames.
+      hubPhaseBuffer.shape=layout.shape;
+      hubPhaseBuffer.radius=(W+1)/2;
+      hubPhaseBuffer.rows=null;
+    } else {
+      // A new phase can appear without increasing the outer radius.
+      const {radius,rows}=hubTreeOccupancy(W,val,data);
+      const last=hubPhaseBuffer;
+      if (!last.rows || last.radius!==radius || last.aspect!==layout.aspect || last.rows.length!==rows.length ||
+          rows.some((mask,i)=>mask!==last.rows[i])) {
+        last.shape=hubTreeShape((W-1)/2,radius,rows,layout,last.shape?.positions);
+        last.aspect=layout.aspect;
+        last.radius=radius;
+        last.rows=rows;
+      }
     }
     const shown=hubOptics?.active ? hubOptics.plane(words.length) : null;
     if (scale<1) {
@@ -13511,7 +13531,7 @@
     // Keep the same source residues as treeFrame. Only the visible part of
     // each tile is traversed when zoomed in. Empty cells leave neighbours intact.
     const ox=layout.x-Math.floor(scale/2), oy=layout.y-Math.floor(scale/2);
-    for (const {f,dx,dy,x,y} of hubPhaseBuffer.shape.tiles) {
+    for (const {f,dx,dy,x,y,flip} of hubPhaseBuffer.shape.tiles) {
       const px=ox+x*scale,py=oy+y*scale;
       const left=Math.max(0,Math.floor(-px/scale)),top=Math.max(0,Math.floor(-py/scale));
       const right=Math.min(Math.ceil((W-dx)/f),Math.ceil((w-px)/scale));
@@ -13520,7 +13540,7 @@
       for (let r=top;r<bottom;r++) {
         const row=(dy+r*f)*W+dx,sy=py+r*scale;
         for (let c=left;c<right;c++) {
-          const i=row+c*f, ink=data[i];
+          const i=flip ? data.length-1-row-c*f : row+c*f, ink=data[i];
           if (!ink) continue;
           const sx=px+c*scale;
           if (scale===1) {
@@ -20720,6 +20740,7 @@
     const scene = {
       version: legacyHorizontalEdges ? 1 : 2,
       ...(draftTwo && hubSide<0 ? {apexSide:-1} : {}),
+      ...(mirror85 ? {mirror85:true} : {}),
       ...(fitWindow && view.scale === null ? {fitWindow:true} : {}),
       settings: currentSettings(),
       frame: animatrix?.sourceFrame ?? frame,
