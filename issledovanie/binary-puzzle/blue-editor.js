@@ -172,6 +172,9 @@
       button("weave","Три серпа","Собрать три стороны чередованием клеток уровней 4, 16 и 64. Правая вершина 4-04 сохраняется")+
       button("sideSwap","Бока ↓","Отдельный вариант трёх серпов. Обменять верхние боковые части квадрата с наружными нижними треугольниками")+
       button("edges","Контуры","Показать или скрыть границы всех 85 мест на поле")+
+      '</div><div class="blue-tools">'+
+      button("outside","Снаружи","Копии на внешних сторонах по схеме кадра −1049")+
+      button("inside","До центра","Добавить зеркальные копии и восстановление внутри квадрата")+
       '</div><canvas data-blue="map" aria-label="Выберите деталь и второе место одинаковой формы"></canvas>'+
       '<div class="blue-legend" aria-label="Весь ромб">'+
       '<span data-blue="turned"></span><span data-blue="mirrored"></span></div>'+
@@ -505,7 +508,7 @@
         }
       }else if(el("zoom").value==="all"){
         c.textAlign="center";c.fillStyle="#a8bfcf";c.font="44px system-ui";
-        c.fillText(level?"Уровень · "+level:state.sideSwap?"Бока ↓ · 85":state.weave?"Три серпа · 85":original?"Исходная · 85":"Весь ромб · "+N,511,407,state.sideSwap?240:480);
+        c.fillText(level?"Уровень · "+level:state.copies===1?"Снаружи":state.copies===2?"До центра":state.sideSwap?"Бока ↓ · 85":state.weave?"Три серпа · 85":original?"Исходная · 85":"Весь ромб · "+N,511,407,state.sideSwap?240:480);
         c.fillStyle="#ddf9f8";c.font="bold 54px system-ui";
         c.fillText("↑ "+count[0]+"    ↓ "+count[2],511,484);
         c.fillText("← "+count[3]+"    → "+count[1],511,555);
@@ -542,7 +545,10 @@
       for(const key of ["source","square","reset","original"])el(key).disabled=!!moving;
       el("square").disabled=!!moving||!!state.weave;
       el("weave").disabled=el("sideSwap").disabled=el("edges").disabled=!!moving;
-      el("sideSwap").setAttribute("aria-pressed",String(!!state.sideSwap));
+      el("sideSwap").setAttribute("aria-pressed",String(!!state.sideSwap&&!state.copies));
+      el("outside").disabled=el("inside").disabled=!!moving;
+      el("outside").setAttribute("aria-pressed",String(state.copies===1));
+      el("inside").setAttribute("aria-pressed",String(state.copies===2));
       el("weave").setAttribute("aria-pressed",String(!!state.weave&&!state.sideSwap));
       el("weave").title=state.weave&&!state.sideSwap?"Вернуть обычное содержимое деталей":"Чередовать клетки трёх уровней в исходных 85 местах карты с 22 нижними деталями";
       el("weave").setAttribute("aria-label",el("weave").title);
@@ -574,7 +580,7 @@
       const key=JSON.stringify(next);
       if(stamp===key&&frame===frameKey&&layout===projection)return;
       if(state&&state!==next&&(state.square!==next.square||state.slots.some((id,i)=>id!==next.slots[i])||
-          !!state.weave!==!!next.weave||!!state.sideSwap!==!!next.sideSwap||JSON.stringify(api.bluePlaces(state))!==JSON.stringify(api.bluePlaces(next)))){
+          (state.copies||0)!==(next.copies||0)||!!state.weave!==!!next.weave||!!state.sideSwap!==!!next.sideSwap||JSON.stringify(api.bluePlaces(state))!==JSON.stringify(api.bluePlaces(next)))){
         past.length=future.length=0;selected=-1;moving=held=null;
       }
       state=next;layout=projection;stamp=key;frameKey=frame;
@@ -640,15 +646,24 @@
       selected=-1;el("zoom").value="all";
       const plain=state.weave&&!state.sideSwap;
       notice=plain?"":"Клетки трёх уровней · номера показывают места. ↶ вернёт прежнюю сборку.";
-      commit(plain?{...state,weave:false}:state.sideSwap?{...state,sideSwap:false}:{...initial(),square:true,weave:true});
+      commit(plain?{...state,weave:false}:state.sideSwap?{...state,sideSwap:false,copies:0}:{...initial(),square:true,weave:true});
     };
     el("sideSwap").onclick=()=>{
       if(!layout||moving||held)return;
       selected=-1;el("zoom").value="all";
-      notice=state.sideSwap?"":"Две пары треугольников · поворот на 180°. ↶ вернёт предыдущую сборку.";
+      notice=state.sideSwap&&!state.copies?"":"Две пары треугольников · поворот на 180°. ↶ вернёт предыдущую сборку.";
       const base=state.weave?state:{...initial(),square:true,weave:true};
-      commit({...base,sideSwap:!state.sideSwap});
+      commit({...base,sideSwap:!!state.copies||!state.sideSwap,copies:0});
     };
+    function setCopies(mode){
+      if(!state||moving||held)return;
+      selected=-1;el("zoom").value="all";
+      const next=state.copies===mode?0:mode;
+      notice=next?"Схема −1049 · цвета текущего кадра. ↶ вернёт предыдущую сборку.":"Бока ↓ · без копий";
+      commit(state.sideSwap?{...state,copies:next}:api.copies(next));
+    }
+    el("outside").onclick=()=>setCopies(1);
+    el("inside").onclick=()=>setCopies(2);
     el("edges").onclick=()=>{
       if(!layout||moving||held)return;
       commit({...state,diagram:!(state.diagram||state.lines),lines:false});
@@ -670,7 +685,7 @@
       };
       for(const evt of ["pointerdown","click","wheel","keydown","touchstart"])panel.addEventListener(evt,e=>e.stopPropagation());
     }
-    return {sync,choose,select,hit,startDrag,moveDrag,endDrag,paintField};
+    return {sync,choose,select,hit,startDrag,moveDrag,endDrag,paintField,setCopies};
   }
   window.RhombBlueEditor=editor;
 })();

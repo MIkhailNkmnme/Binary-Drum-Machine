@@ -8,15 +8,15 @@
   const tierLabels=["Центральный квадрат","Уровень 1","Уровень 4","Уровень 16","Уровень 64"];
   const tierColors=["#25394c","#89aecc","#ffd079","#c3a6fb","#58dfc2"];
   const fields=["repeat-all-1049-join.png","inwards-1049-join.png"];
-  const addresses=new Uint16Array(N),groups=new Uint8Array(N);
+  const groups=new Uint8Array(N);
   const atlas=map.createImageData(W,W),shade=overlay.createImageData(W,W);
   const pixels=new Uint32Array(atlas.data.buffer),mask=new Uint32Array(shade.data.buffer);
   const api=window.RhombTipLayout;
   const layout=api.make({...api.initial(),square:true});
-  const {tag,sideMap}=window.RhombThreeSides(),swaps=sideMap();
+  const {tag,sideMap,origins,donor,mirror}=window.RhombThreeSides(),swaps=sideMap(),addresses=origins();
   const tiers=[0,...api.pieces.map(p=>1+Math.log2(p[0]))];
   const names=["Центр",...api.pieces.map(([f],i)=>f===1?"Оригинал":f*f+"-"+String(i+1-api.pieces.findIndex(p=>p[0]===f)).padStart(2,"0"))];
-  let inside=true,slots=false,ready=false,selected=-1,filter=-1;
+  let inside=true,slots=false,selected=-1,filter=-1;
   const composition=Array.from({length:86},()=>new Uint32Array(5));
   const within=(x,y)=>Math.abs(x-C)+Math.abs(y-C)<=C;
   function each(fn){
@@ -24,11 +24,6 @@
   }
   function code(j){const n=addresses[j];return !inside&&n>32768?0:n;}
   function type(n){return !n?0:n<=16384?1:n<=32768?2:n-32766;}
-  function donor(n){
-    const local=(n-1)%16384,v=Math.floor(Math.sqrt(local)),u=local-v*v-v;
-    return n<=16384?(639-u)*W+128+v:(639+u)*W+894-v;
-  }
-  function mirror(k){const x=k%W;return k+(x<511?512:1534)-2*x;}
   function word(hex){
     const rgba=new Uint8Array([parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5),16),255]);
     return new Uint32Array(rgba.buffer)[0];
@@ -48,7 +43,6 @@
     map.fillText(side?"П":"Л",side?810:213,639);
   }
   function render(){
-    if(!ready)return;
     const labels=slots?tierLabels:sourceLabels,colors=slots?tierColors:originColors;
     const inks=colors.map(word),counts=labels.map(()=>0);
     composition.forEach(row=>row.fill(0));
@@ -91,7 +85,6 @@
     ctx.lineWidth=ctx===marks?7:4;ctx.strokeStyle=color;ctx.stroke();
   }
   function focus(){
-    if(!ready)return;
     overlay.clearRect(0,0,W,W);marks.clearRect(0,0,W,W);
     by("clear").hidden=filter<0&&selected<0;
     for(const b of by("legend").children)b.setAttribute("aria-pressed",String(+b.dataset.group===filter));
@@ -156,7 +149,7 @@
     for(const ctx of [overlay,marks])dot(ctx,j,"#ffffff");
   }
   function choose(x,y){
-    if(!ready||!within(x,y))return;
+    if(!within(x,y))return;
     selected=y*W+x;filter=-1;focus();
   }
   for(const canvas of [by("map"),by("overlay")]){
@@ -185,6 +178,7 @@
     inside=location.hash!=="#outside";filter=-1;
     by("tab-inside").setAttribute("aria-current",String(inside));
     by("tab-outside").setAttribute("aria-current",String(!inside));
+    by("play").href="../../../mayatnik/romb-2.html?v=1024#preset="+(inside?"inside":"outside")+"-1049";
     by("picture").src=by("full").href=fields[+inside];
     by("picture").alt=inside?"Ромб с заполнением до центра":"Ромб с копиями на четырёх внешних сторонах";
     by("intro").textContent=inside?"Ещё 29 632 белые клетки заполнены внутри центрального квадрата.":"Копии на четырёх сторонах занимают 192 398 клеток. Внутренние треугольники пока белые.";
@@ -194,16 +188,4 @@
   window.addEventListener("hashchange",variant);
   for(const link of document.querySelectorAll(".steps a[href^='#']"))link.addEventListener("click",()=>window.scrollTo(0,0));
   variant();
-  fetch("origins.bin").then(response=>{
-    if(!response.ok)throw Error("map");
-    return response.arrayBuffer();
-  }).then(bytes=>{
-    if(bytes.byteLength!==523265*2)throw Error("length");
-    const view=new DataView(bytes);let i=0;
-    each(j=>{addresses[j]=view.getUint16(i,true);i+=2;});
-    ready=true;render();
-  }).catch(()=>{
-    by("title").textContent="Не удалось открыть карту.";
-    by("route").textContent="Обновите страницу для загрузки данных. Обе картинки доступны ниже.";
-  });
 })();

@@ -3,7 +3,34 @@
 (() => {
   "use strict";
   const W=1023,C=511,area=W*W,cap=256*256;
-  let cached;
+  let cached,addresses;
+  function origins(){
+    if(addresses)return addresses;
+    const bytes=atob(window.RhombCopyRuns),out=new Uint16Array(area);
+    let offset=0,remaining=0,code=0;
+    for(let y=0;y<W;y++)for(let x=Math.abs(y-C);x<W-Math.abs(y-C);x++){
+      if(!remaining){
+        if(offset+2>bytes.length)throw Error("Неполная карта источников");
+        const n=bytes.charCodeAt(offset)|(bytes.charCodeAt(offset+1)<<8);
+        offset+=2;
+        if(n<32768){code=n+1;remaining=1;}
+        else{
+          const kind=(n-32768)>>13;
+          code=kind?32768+kind:0;
+          remaining=(n&8191)+1;
+        }
+      }
+      out[y*W+x]=code;remaining--;
+    }
+    if(remaining||offset!==bytes.length)throw Error("Размер карты источников не совпал");
+    addresses=out;
+    return out;
+  }
+  function donor(n){
+    const local=(n-1)%16384,v=Math.floor(Math.sqrt(local)),u=local-v*v-v;
+    return n<=16384?(639-u)*W+128+v:(639+u)*W+894-v;
+  }
+  function mirror(k){const x=k%W;return k+(x<C?512:1534)-2*x;}
   function create(){
     if(cached)return cached;
     const tag=new Int32Array(area).fill(-1),seen=new Uint8Array(3*cap);
@@ -67,20 +94,27 @@
       sides=map;
       return sides;
     }
-    function exchangeCenter(dest){
-      for(const [a,b] of sideMap())if(a<W*C)dest[a]=tag[b]%area;
-    }
-    function source(i,u,v,swap){
-      const [k,dx,dy]=basis[i],cell=k+u*dx+v*dy;
-      if(swap&&cell>W*C){
-        const other=sideMap().get(cell);
-        if(other!==undefined)return other;
+    // Resolve once when the layout changes. Playback reads the original
+    // frame through these addresses, without copying colours between frames.
+    function resolve(cell,swap,copies){
+      if(copies){
+        const map=origins(),code=map[cell];
+        if(code===32770&&copies===2)return cell;
+        if(code===32769&&copies===2)cell=mirror(cell);
+        const n=map[cell];
+        if(n&&n<=32768)cell=donor(n);
       }
-      const key=tag[cell];
-      if(key<0)throw Error("Нет адреса клетки");
-      return key%area;
+      if(swap)cell=sideMap().get(cell)??cell;
+      return tag[cell]<0?cell:tag[cell]%area;
     }
-    cached={source,tag,counts,exchangeCenter,sideMap};
+    function exchangeCenter(dest,copies){
+      for(const a of sideMap().keys())if(a<W*C)dest[a]=resolve(a,true,copies);
+    }
+    function source(i,u,v,swap,copies){
+      const [k,dx,dy]=basis[i];
+      return resolve(k+u*dx+v*dy,swap,copies);
+    }
+    cached={source,tag,counts,exchangeCenter,sideMap,origins,donor,mirror};
     return cached;
   }
   window.RhombThreeSides=create;

@@ -1290,6 +1290,7 @@
     const phaseOverlay=overlayAnchor ? window.RhombPhaseOverlay?.(overlayAnchor,schedule) : null;
     let fitTask, fitStatus, fitButtons, fitAt, fitView, seamButton, tipsButton;
     const serpButtons=[],tipOptions=[];
+    const copyButtons=[];
     let blueButton,bluePanel,blueEditor,blueView;
     function syncBlue(value){
       if(!bluePanel)return;
@@ -1359,6 +1360,24 @@
             options.editBlue(snapshot.tipView==="blue"?null:{...window.RhombTipLayout.initial(),diagram:true});
           };
           layout.parentElement.append(blueButton);
+          for(const [mode,label,title] of [
+            [1,"Снаружи","Заполнить четыре внешние стороны копиями боковых треугольников"],
+            [2,"До центра","Заполнить также два внутренних треугольника отражением и клетками из трёх серпов"]
+          ]){
+            const button=document.createElement("button");
+            button.type="button";button.className="gz-hx";
+            button.innerHTML='<span class="gz-nm">'+label+'</span>';
+            button.title=title+" · схема −1049 на текущем кадре";
+            button.setAttribute("aria-label",button.title);
+            button.onclick=()=>{
+              if(!snapshot||fitTask||drag||pan)return;
+              options.pause();resetFit();
+              if(snapshot.tipView==="blue"&&!bluePanel.hidden)blueEditor.setCopies(mode);
+              else options.editBlue(window.RhombTipLayout.copies(mode));
+            };
+            copyButtons.push({mode,button});
+            layout.parentElement.append(button);
+          }
         }
         for(const [key,label,title] of [
           ["lower","↘ ↓ ↙","Поворот к низу · 48 деталей под квадрат и 4-04 в нижний кончик. Повторно — прежний порядок сторон"],
@@ -2441,6 +2460,10 @@
           blueButton.hidden=tipsButton.hidden;
           blueButton.disabled=tipsButton.disabled;
           blueButton.setAttribute("aria-pressed",String(snapshot?.tipView==="blue"));
+          for(const {mode,button} of copyButtons){
+            button.hidden=blueButton.hidden;button.disabled=blueButton.disabled;
+            button.setAttribute("aria-pressed",String(snapshot?.tipState?.copies===mode));
+          }
         }
         for(const {button,key,title} of tipOptions){
           if(key==="diagram"){
