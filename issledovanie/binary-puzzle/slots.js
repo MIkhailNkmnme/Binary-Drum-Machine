@@ -21,7 +21,7 @@
       halfPhaseLayout:"free",seedAxis:false,passSource:"normal",step:16};
     const draft={...scene,settings,frame,lap:0,apexSide:-1,phase:{factor:2,page:1},scrollTop:0,cameras:[]};
     const raw=new TextEncoder().encode(JSON.stringify(draft));
-    return "../../mayatnik/romb-2.html?v=1019#romb="+btoa(String.fromCharCode(...raw))
+    return "../../mayatnik/romb-2.html?v=1020#romb="+btoa(String.fromCharCode(...raw))
       .replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   }
   function edit4112(pic,bitPic,scene){
@@ -31,16 +31,35 @@
     const colors=sourcePixels(pic);
     // The palette does not uniquely identify the bit. Count seams from the binary mask.
     const cells=Uint8Array.from(sourcePixels(bitPic),c=>!c?0:c===0xffecf2e1?2:1);
-    const frame=ctx.createImageData(1023,1023),words=new Uint32Array(frame.data.buffer);
-    const editor=window.RhombBlueEditor(document.getElementById("blue-controls"),paint);
+    const buffer=document.createElement("canvas"),ink=buffer.getContext("2d");
+    const editor=window.RhombBlueEditor(document.getElementById("blue-controls"),paint,false,redraw);
     const params=new URLSearchParams(location.search);
-    let projection;
+    let projection,drag,scale,ox,oy;
+    function redraw(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(buffer,0,0);
+      editor.paintField(ctx,projection,false,true,scale,ox,oy,canvas.width/(canvas.clientWidth||canvas.width));
+    }
     function paint(state,first=false){
       projection=api.make(state);
       const result=projection.apply(colors,cells);
-      words.set(result.words);
-      ctx.putImageData(frame,0,0);
+      const tiles=[{...result,at:[0,0],width:1023,height:1023},...projection.extras];
+      const x=Math.min(...tiles.map(t=>t.at[0])),y=Math.min(...tiles.map(t=>t.at[1]));
+      const w=Math.max(...tiles.map(t=>t.at[0]+t.width))-x,h=Math.max(...tiles.map(t=>t.at[1]+t.height))-y;
+      scale=Math.min(1,2048/Math.max(w,h));ox=x*scale;oy=y*scale;
+      canvas.width=buffer.width=Math.ceil(w*scale);
+      canvas.height=buffer.height=Math.ceil(h*scale);
+      ink.imageSmoothingEnabled=false;
+      const tile=document.createElement("canvas");
+      for(const t of tiles){
+        tile.width=t.width;tile.height=t.height;
+        const layer=tile.getContext("2d"),image=layer.createImageData(t.width,t.height);
+        new Uint32Array(image.data.buffer).set(t.words);
+        layer.putImageData(image,0,0);
+        ink.drawImage(tile,(t.at[0]-x)*scale,(t.at[1]-y)*scale,t.width*scale,t.height*scale);
+      }
       editor.sync(state,projection,result.freeCells,4112);
+      redraw();
       link.href=playerLink(scene,state,4112);
       link.hidden=false;
       if(!first){
@@ -50,10 +69,29 @@
         history.replaceState(history.state,"",url);
       }
     }
-    canvas.onclick=e=>{
-      const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*1023/r.width),
-        y=Math.floor((e.clientY-r.top)*1023/r.height);
-      editor.choose((projection.owner[y*1023+x]||0)-1);
+    function point(e){
+      const r=canvas.getBoundingClientRect();
+      return [Math.floor((ox+(e.clientX-r.left)*canvas.width/r.width)/scale),
+        Math.floor((oy+(e.clientY-r.top)*canvas.height/r.height)/scale)];
+    }
+    canvas.onpointerdown=e=>{
+      if(drag||e.button!==0)return;
+      const start=point(e),i=editor.hit(start);
+      drag={id:e.pointerId,i,start,x:e.clientX,y:e.clientY};
+      canvas.setPointerCapture(e.pointerId);
+    };
+    canvas.onpointermove=e=>{
+      if(drag?.id!==e.pointerId||drag.i<0)return;
+      if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;
+      if(!drag.moved)editor.startDrag(drag.i,drag.start);
+      drag.moved=true;
+      editor.moveDrag(point(e));
+    };
+    canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+      if(drag?.id!==e.pointerId)return;
+      const {moved,i}=drag;drag=null;
+      if(moved)editor.endDrag(e.type==="pointerup"?point(e):null);
+      else if(e.type==="pointerup")editor.choose(i);
     };
     let restored;
     try{restored=api.valid(JSON.parse(atob(params.get("map")||"")));}catch{}

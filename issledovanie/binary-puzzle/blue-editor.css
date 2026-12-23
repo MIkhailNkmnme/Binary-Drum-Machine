@@ -1,7 +1,7 @@
 #edit4112{scroll-margin-top:6px}
 #edit4112 h2{margin-top:.3em}
 .blue-pair{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(358px,1fr);align-items:center;gap:clamp(12px,2.1vw,30px);margin:20px 0}
-#blue-field{display:block;width:100%;height:auto;cursor:crosshair;background:#0b1b23;touch-action:manipulation}
+#blue-field{display:block;width:100%;height:auto;cursor:crosshair;background:#0b1b23;touch-action:none}
 .blue-work{--blue-line:#365566;box-sizing:border-box;background:#0c1722;color:#e0ebf0;border:1px solid var(--blue-line);padding:10px;font:15px/1.36 system-ui,sans-serif;min-width:0}
 .blue-work[hidden],.blue-work.blue-folded .blue-body,.blue-work.blue-folded .blue-tools>:not([data-blue=fold]){display:none!important}
 .blue-work .blue-tools{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
@@ -39,3 +39,6 @@
 .romb-zen:not(.romb-zen-controls) #romb-free-phases .blue-floating{display:none!important}
 @media(max-width:620px){#romb-free-phases .blue-floating:not(.blue-expanded):not(.blue-folded){--blue-size:225px}}
 #romb-free-phases .blue-floating canvas[data-blue=map].blue-portrait{width:auto;height:min(46vh,calc(var(--blue-size)*2 - 40px));max-width:100%}
+#romb-free-phases .blue-floating .blue-grip{display:flex;position:sticky;top:-6px;z-index:1;align-items:center;justify-content:center;gap:8px;height:26px;margin:-5px 0 4px;background:#091521;color:#9edbd7;cursor:grab;touch-action:none;white-space:nowrap}
+#romb-free-phases .blue-floating .blue-grip::before,#romb-free-phases .blue-floating .blue-grip::after{content:"";flex:1;min-width:8px;border-block:1px solid #467482;height:3px}
+#romb-free-phases .blue-floating .blue-grip:active{cursor:grabbing;color:#fff}

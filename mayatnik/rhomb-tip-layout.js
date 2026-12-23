@@ -93,37 +93,104 @@
   ];
   const fits=(i,j)=>pieces[i][3]===pieces[j][3] && pieces[i][4]===pieces[j][4];
   const initial=()=>({view:"blue",slots:pieces.map((_,i)=>i),square:false,diagram:false,lines:false});
+  // Before sorting by stripe direction, each tier occupies one entire side.
+  // Convert the source rectangle's corner into the first occupied cell.
+  function original(){
+    const places22=pieces.map(([,,,w,h,l,t,d])=>{
+      const q=d/90;
+      return [l+cos[q]*(h-1),t+sin[q]*(h-1),q];
+    });
+    return {...initial(),square:true,places22};
+  }
   // The two square modes have different footprints. Each stores its own
   // rigid placements. A placement is the first live cell and quarter turn.
   function bluePlaces(state){
     return (state.square?state.places22:state.places24) ??
       window.RhombBlueLayout.map(([k,q,s,r])=>state.square&&s!==undefined?[s,r]:[k,q]);
   }
+  // Older links use [linear cell, turn]. A detached tip may be anywhere
+  // on the desk, so store its two signed coordinates separately.
+  const cos=[1,0,-1,0],sin=[0,1,0,-1];
+  function blueTriangle(p,i){
+    const [x,y,q]=p.length===2?[p[0]%W,Math.floor(p[0]/W),p[1]]:p;
+    const [,,,w,h]=pieces[i],e=w-2*h+1,a=cos[q],b=sin[q];
+    const point=(u,v)=>[x+a*u-b*v,y+b*u+a*v];
+    const corners=[[0,0],[e,0],[1-h,h-1],[h-1+e,h-1]].map(([u,v])=>point(u,v));
+    const xs=corners.map(t=>t[0]),ys=corners.map(t=>t[1]);
+    const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+    // Inclusive cell intervals, including the second apex bit of an even width.
+    function span(row){
+      if(a){
+        const v=a*(row-y);
+        return [x-v-(a<0?e:0),x+v+(a>0?e:0)];
+      }
+      const u=b*(row-y),v=Math.max(-u,u-e);
+      return b>0?[x-h+1,x-v]:[x+v,x+h-1];
+    }
+    function intersects(t){
+      if(left>t.right||right<t.left)return false;
+      for(let r=Math.max(top,t.top);r<=Math.min(bottom,t.bottom);r++){
+        const [l1,r1]=span(r),[l2,r2]=t.span(r);
+        if(l1<=r2&&l2<=r1)return true;
+      }
+      return false;
+    }
+    function contains([cx,cy]){
+      const u=a*(cx-x)+b*(cy-y),v=a*(cy-y)-b*(cx-x);
+      return v>=0&&v<h&&u>=-v&&u<=v+e;
+    }
+    return {x,y,q,w,h,left,top,right,bottom,span,intersects,contains,corners,
+      center:point(e/2,(h-1)*2/3),area:h*(h+e)};
+  }
+  const cores=new Map();
+  function blueCore(square){
+    if(cores.has(square))return cores.get(square);
+    const base=new Int32Array(W*W).fill(-1);
+    for(let y=256;y<=766;y++)for(let x=256;x<=766;x++)base[y*W+x]=y*W+x;
+    if(!square)window.RhombBlueLayout.forEach(([home,r,side,s],i)=>{
+      if(side===undefined)return;
+      const [,,,w,h]=pieces[i];
+      for(let v=0;v<h;v++)for(let u=-v;u<=v+w-2*h+1;u++){
+        const j=home+(cos[r]+W*sin[r])*u+(W*cos[r]-sin[r])*v;
+        const k=side+(cos[s]+W*sin[s])*u+(W*cos[s]-sin[s])*v;
+        base[j]=-1;
+        base[k]=j;
+      }
+    });
+    const rows=[];
+    for(let y=0;y<W;y++){
+      const intervals=rows[y]=[];
+      for(let x=0;x<W;x++)if(base[y*W+x]>=0){
+        const l=x;
+        while(x+1<W&&base[y*W+x+1]>=0)x++;
+        intervals.push([l,x]);
+      }
+    }
+    function blocked(t){
+      for(let r=Math.max(0,t.top);r<=Math.min(W-1,t.bottom);r++){
+        if(!rows[r].length)continue;
+        const [l,h]=t.span(r);
+        if(rows[r].some(([a,b])=>l<=b&&h>=a))return true;
+      }
+      return false;
+    }
+    const core={base,blocked};
+    cores.set(square,core);
+    return core;
+  }
   function validPlaces(places,square){
     if(!Array.isArray(places)||places.length!==pieces.length)return false;
-    const free=new Uint8Array(W*W);
-    function cover(list,take){
-      for(let i=0;i<pieces.length;i++){
-        const p=list[i];
-        if(!Array.isArray(p)||p.length!==2)return false;
-        const [k,q]=p;
-        if(!Number.isInteger(k)||k<0||k>=W*W||!Number.isInteger(q)||q<0||q>3)return false;
-        const [,,,w,h]=pieces[i],x=k%W,y=Math.floor(k/W);
-        const a=[1,0,-1,0][q],b=[0,1,0,-1][q];
-        for(let v=0;v<h;v++){
-          for(let u=-v;u<=v+w-2*h+1;u++){
-            const col=x+a*u-b*v,row=y+b*u+a*v;
-            if(col<0||row<0||col>=W||row>=W)return false;
-            const j=row*W+col;
-            if(free[j]!==take)return false;
-            free[j]=1-take;
-          }
-        }
-      }
-      return true;
+    const shapes=[],core=blueCore(square);
+    for(let i=0;i<pieces.length;i++){
+      const p=places[i];
+      if(!Array.isArray(p)||![2,3].includes(p.length)||!p.every(Number.isInteger))return false;
+      if(p.length===2&&(p[0]<0||p[0]>=W*W))return false;
+      if(p[p.length-1]<0||p[p.length-1]>3)return false;
+      const t=blueTriangle(p,i);
+      if(Math.abs(t.x)>32768||Math.abs(t.y)>32768||core.blocked(t)||shapes.some(t.intersects))return false;
+      shapes.push(t);
     }
-    // Both passes enumerate the very same 85 shapes, hence equal areas.
-    return cover(bluePlaces({square}),0)&&cover(places,1);
+    return true;
   }
   function validateBlue(o){
     const a=o.slots,n=pieces.length;
@@ -155,38 +222,45 @@
   }
   // The two pieces above the lower base exchange exact cell lists with the
   // square. The unmodified input buffer supplies both sides of the exchange.
-  function blueGrid(state,source,owner,place){
-    const map=window.RhombBlueLayout;
-    const positions=bluePlaces(state);
-    for(let y=256;y<=766;y++)for(let x=256;x<=766;x++)source[y*W+x]=y*W+x;
-    for(const [i,position] of map.entries()){
-      const [home,rotation,side,sideTurn]=position;
-      const [anchor,angle]=positions[i];
+  function blueGrid(state,source,owner,place,extras=[]){
+    source.set(blueCore(state.square).base);
+    const shapes=bluePlaces(state).map(blueTriangle);
+    for(const [i,t] of shapes.entries()){
       const code=state.slots[i],id=code%pieces.length,reflect=code>=pieces.length;
-      const [f,x,y,w,h]=pieces[id],sx=[1,W,-1,-W][angle],sy=[W,-1,-W,1][angle];
-      const start=anchor-(h-1)*sx;
-      place[i]=[start%W,Math.floor(start/W),90*angle];
+      const [f,x,y,w,h]=pieces[id],a=cos[t.q],b=sin[t.q];
+      const l=t.x-(h-1)*a,top=t.y-(h-1)*b;
+      place[i]=[l,top,90*t.q];
+      // Only allocate a small auxiliary tile when crossing the original frame.
+      // Its transparent cells inside the frame avoid double composition.
+      let tile;
+      if(t.left<0||t.top<0||t.right>=W||t.bottom>=W){
+        const width=t.right-t.left+1,height=t.bottom-t.top+1,n=width*height;
+        tile={at:[t.left,t.top],width,height,source:new Int32Array(n).fill(-1),
+          words:new Uint32Array(n),freeCells:new Uint8Array(n)};
+        extras.push(tile);
+      }
       for(let v=0;v<h;v++){
         const pad=h-1-v;
         for(let u=pad;u<w-pad;u++){
-          const j=start+sx*u+sy*v;
-          source[j]=(y+f*v)*W+x+f*(reflect?w-1-u:u);
-          owner[j]=i+1;
-          if(!state.square && side!==undefined){
-            const q=side+[1,W,-1,-W][sideTurn]*(u-h+1)+[W,-1,-W,1][sideTurn]*v;
-            // The square cutout stays in its original side pocket even if
-            // the triangle now occupies a different part of the board.
-            source[q]=home+[1,W,-1,-W][rotation]*(u-h+1)+[W,-1,-W,1][rotation]*v;
+          const col=l+a*u-b*v,row=top+b*u+a*v;
+          const k=(y+f*v)*W+x+f*(reflect?w-1-u:u);
+          if(col<0||row<0||col>=W||row>=W){
+            tile.source[(row-t.top)*tile.width+col-t.left]=k;
+          }else{
+            source[row*W+col]=k;
+            owner[row*W+col]=i+1;
           }
         }
       }
     }
+    return shapes;
   }
   function make(state) {
     const {order,view,lines,diagram}=state;
     const source=new Int32Array(W*W).fill(-1),owner=new Uint8Array(W*W),seams=[],overlaps=new Map();
     const place=[],folded=view==="fold",tiled=view==="assembly"||view==="corners"||view==="blue";
-    let bounds;
+    const extras=[];
+    let bounds,shapes;
     if(view==="puzzle"){
       if(state.kind==="division"||state.kind==="lower")blueGrid(initial(),source,owner,place);
       bounds=window.RhombPuzzle.make(state,source,place);
@@ -204,7 +278,7 @@
     }else if(view==="source"){
       for(let k=0;k<source.length;k++)source[k]=k;
     }else if(view==="blue"){
-      blueGrid(state,source,owner,place);
+      shapes=blueGrid(state,source,owner,place,extras);
     }else{
       if(view==="assembly")for(let y=256;y<=766;y++)
         for(let x=256;x<=766;x++)source[y*W+x]=y*W+x;
@@ -251,9 +325,15 @@
           ids.some(k=>(cells[k]&3)!==(cells[ids[0]]&3));
         if(words[i]||freeCells[i])words[i]=bad?0xff5977fa:0xffb6ef60;
       }
+      for(const tile of extras)for(let j=0;j<tile.source.length;j++){
+        const k=tile.source[j];
+        if(k<0)continue;
+        tile.words[j]=colors[k];
+        if(cells)tile.freeCells[j]=cells[k];
+      }
       return {words,freeCells};
     }
-    return {apply,owner,place,tiled,folded,bounds};
+    return {apply,owner,place,tiled,folded,bounds,shapes,extras};
   }
-  window.RhombTipLayout={make,valid,initial,fits,pieces,bluePlaces};
+  window.RhombTipLayout={make,valid,initial,original,fits,pieces,bluePlaces,blueTriangle,blueCore};
 })();

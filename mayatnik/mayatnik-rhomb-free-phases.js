@@ -1295,7 +1295,10 @@
       if(!bluePanel)return;
       const blue=value?.tipView==="blue";
       bluePanel.hidden=!blue || value.viewOnly || value.playing;
-      if(pan?.piece!=null && (bluePanel.hidden || pan.projection!==value.tipProjection))pan=null;
+      if(pan?.piece!=null && (bluePanel.hidden || pan.projection!==value.tipProjection)){
+        pan=null;
+        blueEditor.endDrag(null);
+      }
       if(bluePanel.hidden)blueView=null;
       if(!blue)blueEditor.sync(null);
       else if(!bluePanel.hidden)blueEditor.sync(value.tipState,value.tipProjection,value.tiles[0].freeCells,value.at);
@@ -3070,7 +3073,7 @@
       cells.fill(0);
       const slots=snapshot.fixedSlots ?? snapshot.indices;
       for (const slot of slots) {
-        const i=snapshot.fixedSlots ? slot.i : slot, source=tiles[i];
+        const i=snapshot.fixedSlots ? slot.i : slot, source=slot.tile??tiles[i];
         const state=snapshot.fixedSlots ? 0 : orientation[i];
         const [width,height]=snapshot.fixedSlots ? [source.width,source.height] : tileSize(i);
         const transpose=state&4,flipX=state&1,flipY=state&2;
@@ -3349,7 +3352,7 @@
         const editable=!bluePanel.hidden;
         blueView=editable ? {scale:pixelsPerCell,originX,originY,projection:snapshot.tipProjection} : null;
         blueEditor.paintField(context,snapshot.tipProjection,snapshot.tipState.diagram||snapshot.tipState.lines,
-          editable,pixelsPerCell,originX,originY,ratio,pan?.piece!=null && pan.moved ? pan : null);
+          editable,pixelsPerCell,originX,originY,ratio);
       }
       if (!snapshot.fixedSlots) phaseOverlay?.outlines(context);
       if (multiple && !snapshot.fixedSlots) placePhaseNote();
@@ -3562,15 +3565,16 @@
       markPicked(items);
       marquee.textContent=String(picked.size);
     }
-    function blueHit(event){
-      if(!blueView || bluePanel.hidden || snapshot?.tipProjection!==blueView.projection)return -1;
+    function bluePoint(event){
+      if(!blueView || bluePanel.hidden || snapshot?.tipProjection!==blueView.projection)return null;
       const rect=canvas.getBoundingClientRect();
-      if(!rect.width || !rect.height)return -1;
-      const {scale,originX,originY,projection}=blueView;
-      const x=Math.floor((originX+(event.clientX-rect.left)*canvas.width/rect.width)/scale);
-      const y=Math.floor((originY+(event.clientY-rect.top)*canvas.height/rect.height)/scale);
-      if(x<0||y<0||x>=snapshot.width||y>=snapshot.height)return -1;
-      return projection.owner[y*snapshot.width+x]-1;
+      if(!rect.width || !rect.height)return null;
+      const {scale,originX,originY}=blueView;
+      return [Math.floor((originX+(event.clientX-rect.left)*canvas.width/rect.width)/scale),
+        Math.floor((originY+(event.clientY-rect.top)*canvas.height/rect.height)/scale)];
+    }
+    function blueHit(event){
+      return blueView?blueEditor.hit(bluePoint(event)):-1;
     }
     viewport.addEventListener("dblclick",event=>{
       if(blueHit(event)>=0)event.stopPropagation();
@@ -3578,16 +3582,17 @@
     viewport.addEventListener("pointerdown", event => {
       if (!snapshot || drag || motionDrag || sourceDrag || pan || (event.button !== 0 && !(sides && event.button===1))) return;
       const action = options.onFieldView && event.target.closest("[data-romb-field-action]");
-      if (action?.dataset.rombFieldAction === "play") return;
       // Only actual triangle cells own the gesture. The middle square, empty
       // space and Alt-drag still move the camera.
-      const piece=event.altKey || action ? -1 : blueHit(event);
+      const piece=event.altKey ? -1 : blueHit(event);
       if(piece>=0){
         event.preventDefault();
-        pan={piece,pointer:event.pointerId,x:event.clientX,y:event.clientY,projection:blueView.projection};
+        action?.setAttribute("data-field-action-dragged","");
+        pan={piece,point:bluePoint(event),pointer:event.pointerId,x:event.clientX,y:event.clientY,projection:blueView.projection};
         viewport.setPointerCapture(event.pointerId);
         return;
       }
+      if (action?.dataset.rombFieldAction === "play") return;
       // A short click in an outside zone still steps through frames.
       if (!action || event.button===1) event.preventDefault();
       const box=sides && event.button===0 && !event.altKey && !hand && !snapshot.playing && !!positions;
@@ -3601,12 +3606,9 @@
       const dx = event.clientX-pan.x, dy = event.clientY-pan.y;
       if(pan.piece!=null){
         if(!pan.moved && Math.hypot(dx,dy)<4)return;
-        if(!pan.moved)blueEditor.select(pan.piece);
+        if(!pan.moved)blueEditor.startDrag(pan.piece,pan.point);
         pan.moved=true;
-        pan.dx=dx*snapshot.ratio;
-        pan.dy=dy*snapshot.ratio;
-        pan.target=blueHit(event);
-        schedule();
+        blueEditor.moveDrag(bluePoint(event));
         return;
       }
       if (pan.action && !pan.moved) {
@@ -3630,10 +3632,8 @@
       const state=pan;
       pan=null;
       if(state.piece!=null){
-        if(event.type==="pointerup"){
-          if(state.moved)blueEditor.drop(state.piece,blueHit(event));
-          else blueEditor.choose(state.piece);
-        }
+        if(state.moved)blueEditor.endDrag(event.type==="pointerup"?bluePoint(event):null);
+        else if(event.type==="pointerup")blueEditor.choose(state.piece);
         schedule();
         return;
       }
@@ -3719,6 +3719,7 @@
         markPicked([]);
       }
       drag = null;
+      if(pan?.piece!=null)blueEditor.endDrag(null);
       pan = null;
       if (sourceDrag) {
         const {pointer} = sourceDrag;
@@ -3782,6 +3783,11 @@
         if (value.tipView) {
           snapshot.fixedSlots=[{i:0,at:[0,0],cap:0}];
           snapshot.fixedBoxes=[value.tipProjection?.bounds ?? (value.tipView==="fold" ? [256,256,767,767] : [0,0,1023,1023])];
+          for(const tile of value.tipProjection?.extras??[]){
+            const [x,y]=tile.at;
+            snapshot.fixedSlots.push({tile,at:tile.at,cap:0});
+            snapshot.fixedBoxes.push([x,y,x+tile.width,y+tile.height]);
+          }
         } else if (phaseMap && value.serp) {
           snapshot.fixedSlots=window.RhombPhaseMap.serpLayout(value.width,value.serp);
           snapshot.fixedBoxes=snapshot.fixedSlots.map(({i,at:[x,y]})=>{

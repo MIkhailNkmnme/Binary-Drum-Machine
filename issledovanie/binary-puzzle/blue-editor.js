@@ -10,16 +10,107 @@
   const inks=["#89aecc","#ffd079","#c3a6fb","#58dfc2"];
   const directions=["↑","→","↓","←"];
   const cos=[1,0,-1,0],sin=[0,1,0,-1];
-  function triangle([k,q],i){
-    const [,,,w,h]=pieces[i],e=w-2*h+1,x=k%W,y=Math.floor(k/W);
-    const a=cos[q],b=sin[q];
-    const point=(u,v)=>[x+a*u-b*v,y+b*u+a*v];
-    return {x,y,q,w,h,area:h*(h+e),center:point(e/2,(h-1)*2/3),
-      corners:[[0,0],[e,0],[1-h,h-1],[h-1+e,h-1]].map(([u,v])=>point(u,v)),
-      contains([cx,cy]){
-        const u=a*(cx-x)+b*(cy-y),v=a*(cy-y)-b*(cx-x);
-        return v>=0&&v<h&&u>=-v&&u<=v+e;
-      }};
+  const triangle=api.blueTriangle;
+  // Dragging keeps the grabbed bit under the pointer. All collisions are
+  // determined from complete integer row intervals, never the painted outline.
+  function landing(state,shapes,from,dx,dy){
+    const home=shapes[from],core=api.blueCore(state.square);
+    const t=triangle([home.x+dx,home.y+dy,home.q],from);
+    const valid=p=>Math.abs(p.x)<=32768&&Math.abs(p.y)<=32768&&!core.blocked(p);
+    if(!valid(t))return {t};
+    const ids=[],occupied=[t],parked=[];
+    shapes.forEach((p,i)=>{
+      if(i===from)return;
+      if(t.intersects(p))ids.push(i);
+      else occupied.push(p);
+    });
+    const next=api.bluePlaces(state).slice();
+    next[from]=[t.x,t.y,t.q];
+    const clear=p=>valid(p)&&!occupied.some(p.intersects);
+    // Translate a whole group into the vacated triangle whenever it fits.
+    // Otherwise keep each triangle intact, starting with the largest one.
+    ids.sort((i,j)=>shapes[j].area-shapes[i].area);
+    for(const i of ids){
+      const old=shapes[i];
+      let p=triangle([old.x-dx,old.y-dy,old.q],i);
+      if(!clear(p)){
+        if(fits(from,i))p=home;
+        else p=null;
+        if(!p||!clear(p)){
+          p=null;
+          // Try spare space around the former position. These are candidate
+          // translations only. Every accepted spot is checked cell for cell.
+          const step=old.h,cx=home.x-Math.floor((old.left+old.right)/2)+old.x,
+            cy=home.y-Math.floor((old.top+old.bottom)/2)+old.y;
+          for(let ring=0;ring<=12&&!p;ring++){
+            for(let a=-ring;a<=ring&&!p;a++)for(let b=-ring;b<=ring;b++){
+              if(Math.max(Math.abs(a),Math.abs(b))!==ring)continue;
+              const candidate=triangle([cx+a*step,cy+b*step,old.q],i);
+              if(clear(candidate)){p=candidate;break;}
+            }
+          }
+          if(!p){
+            // Detached cells have no fixed frame edge. Use a clear strip
+            // beyond the occupied extent if the immediate area is full.
+            const right=Math.max(W,...occupied.map(s=>s.right+1));
+            p=triangle([right+old.x-old.left,old.y,old.q],i);
+            if(!clear(p))return {t};
+          }
+        }
+      }
+      occupied.push(p);parked.push(p);
+      next[i]=[p.x,p.y,p.q];
+    }
+    return {t,ids,parked,next};
+  }
+  // A separate grip keeps map selection and panel movement independent.
+  function movable(panel,grip){
+    const key="romb.blue.map.position.v1";
+    let pos,drag;
+    try{
+      const v=JSON.parse(localStorage.getItem(key));
+      if(Array.isArray(v)&&v.length===2&&v.every(Number.isFinite))pos=v;
+    }catch{}
+    function place(){
+      const root=panel.offsetParent;
+      if(!root||!pos)return;
+      const x=Math.max(0,Math.min(pos[0],root.clientWidth-panel.offsetWidth));
+      const y=Math.max(0,Math.min(pos[1],root.clientHeight-panel.offsetHeight));
+      Object.assign(panel.style,{left:x+"px",top:y+"px",right:"auto",bottom:"auto"});
+    }
+    grip.onpointerdown=e=>{
+      if(e.button!==0||drag)return;
+      e.preventDefault();
+      drag={id:e.pointerId,x:e.clientX-panel.offsetLeft,y:e.clientY-panel.offsetTop,prev:pos};
+      grip.setPointerCapture(e.pointerId);
+    };
+    grip.onpointermove=e=>{
+      if(drag?.id!==e.pointerId)return;
+      pos=[e.clientX-drag.x,e.clientY-drag.y];
+      place();
+    };
+    function reset(){
+      pos=null;
+      for(const prop of ["left","top","right","bottom"])panel.style.removeProperty(prop);
+      try{localStorage.removeItem(key);}catch{}
+    }
+    function stop(e){
+      if(drag?.id!==e.pointerId)return;
+      const prev=drag.prev;
+      drag=null;
+      if(e.type!=="pointerup"){pos=prev;return pos?place():reset();}
+      if(!pos)return;
+      pos=[panel.offsetLeft,panel.offsetTop];
+      try{localStorage.setItem(key,JSON.stringify(pos));}catch{}
+    }
+    grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=stop;
+    grip.ondblclick=reset;
+    if(window.ResizeObserver){
+      const observer=new ResizeObserver(place);
+      observer.observe(panel);observer.observe(panel.parentElement);
+    }
+    window.addEventListener("resize",place);
+    return place;
   }
   function destinations(state,from){
     const places=api.bluePlaces(state),shapes=places.map(triangle),home=shapes[from];
@@ -29,10 +120,10 @@
     for(const shape of shapes){
       if(shape.area>home.area)continue;
       for(const [x,y] of shape.corners)for(let q=0;q<4;q++){
-        const key=(y*W+x)*4+q;
+        const key=[x,y,q].join(',');
         if(seen.has(key))continue;
         seen.add(key);
-        const t=triangle([y*W+x,q],from),ids=[];
+        const t=triangle([x,y,q],from),ids=[];
         let area=0;
         for(let i=0;i<N;i++){
           const item=shapes[i];
@@ -50,18 +141,18 @@
   function exchange(state,move,target){
     const {home,from,places}=move;
     const next=places.slice(),q=(home.q-target.q+4)%4;
-    next[from]=[target.y*W+target.x,target.q];
+    next[from]=[target.x,target.y,target.q];
     for(const i of target.ids){
-      const [k,r]=places[i],dx=k%W-target.x,dy=Math.floor(k/W)-target.y;
+      const {x:tx,y:ty,q:r}=triangle(places[i],i),dx=tx-target.x,dy=ty-target.y;
       const x=home.x+cos[q]*dx-sin[q]*dy,y=home.y+sin[q]*dx+cos[q]*dy;
-      next[i]=[y*W+x,(r+q)%4];
+      next[i]=[x,y,(r+q)%4];
     }
     return api.valid({...state,[state.square?"places22":"places24"]:next});
   }
   function editor(panel,onEdit,draft=false,refreshField){
     panel.classList.add("blue-work");
     const button=(id,text,title)=>'<button type="button" class="gz-hx" data-blue="'+id+'" title="'+title+'" aria-label="'+title+'"><span class="gz-nm">'+text+'</span></button>';
-    panel.innerHTML='<div class="blue-tools">'+
+    panel.innerHTML=(draft?'<div class="blue-grip" data-blue="grip" title="Перетащите миникарту · двойной щелчок возвращает её вправо">✥ Карта 85</div>':"")+'<div class="blue-tools">'+
       '<select data-blue="zoom" aria-label="Участок миникарты"><option value="all">Весь ромб</option><option value="bottom">Низ</option><option value="left">Слева</option><option value="right">Справа</option></select>'+
       button("square","22 / 24","Оставить целый квадрат или собрать 24 детали снизу")+
       (draft?button("expand","⤢","Увеличить или уменьшить миникарту")+button("fold","−","Свернуть или развернуть миникарту"):"")+
@@ -73,12 +164,13 @@
       '<div class="blue-tools">'+button("move","Перенос","Временно снять деталь и выбрать место для обмена с одной или несколькими деталями")+
       button("mirror","↔","Отразить выбранную деталь относительно её оси")+
       button("undo","↶","Отменить изменение")+button("redo","↷","Вернуть изменение")+
-      button("reset","Сброс","Вернуть начальную сборку из 24 деталей")+'</div>'+
+      button("original","Исходная","Все 85 деталей до перестановок · 1 + 4 + 16 + 64")+
+      button("reset","Сброс","Вернуть сборку по полосам с 24 деталями внизу")+'</div>'+
       '<div class="blue-hint" data-blue="message" aria-live="polite"></div></div>';
     const el=k=>panel.querySelector('[data-blue="'+k+'"]'),canvas=el("map"),c=canvas.getContext("2d");
     let state,layout,selected=-1,frameKey,viewBox,notice="",stamp="",seams=0,actual=0;
     const past=[],future=[];
-    let moving=null;
+    let moving=null,held=null,placePanel;
     const backdrop=document.createElement("canvas");
     const mirrored=i=>state.slots[i]>=N;
     const name=i=>names[state.slots[i]%N]+(mirrored(i)?" ↔":"");
@@ -114,12 +206,31 @@
       moving=null;
       selected=i;notice="";draw();
     }
-    function drop(from,to){
-      if(!layout)return;
-      selected=from;
-      if(to>=0 && to!==from && fits(from,to))return choose(to);
-      notice=to>=0&&to!==from?"Размер не подходит. Выберите светлый контур.":"";
-      draw();
+    function startDrag(i,point){
+      if(!layout||!point)return;
+      held={from:i,point};
+      select(i);
+    }
+    function moveDrag(point){
+      if(!held||!point)return;
+      const dx=point[0]-held.point[0],dy=point[1]-held.point[1];
+      if(dx===held.dx&&dy===held.dy)return;
+      const result=landing(state,layout.shapes,held.from,dx,dy);
+      Object.assign(held,{dx,dy,result});
+      el("message").textContent=!result.next?"Сюда перенести нельзя."
+        :result.ids.length?"В свободное место перейдёт деталей · "+result.ids.length
+        :"Свободно · отпустите деталь";
+      refreshField?.();
+    }
+    function endDrag(point){
+      if(!held)return;
+      if(point)moveDrag(point);
+      const {result,dx,dy,from}=held;
+      held=null;
+      const next=point&&(dx||dy)&&result?.next&&api.valid({...state,[state.square?"places22":"places24"]:result.next});
+      if(!next){notice=point&&(dx||dy)?"Перенос отменён.":"";draw();return;}
+      notice=name(from)+" · "+(result.ids.length?"перемещено вместе с ней "+result.ids.length:"перенесена");
+      commit(next);
     }
     function cancelMove(){
       moving=null;notice="";draw();
@@ -166,41 +277,43 @@
     }
     // Use the same placements as the map, but stroke in screen pixels. The
     // camera's rounded origin is also used for picking the exact source cell.
-    function paintField(ctx,projection,show,editable,scale,ox,oy,ratio,drag){
-      const active=editable ? drag?.piece ?? selected : -1;
-      if(!show && active<0)return;
-      const target=drag?.target ?? -1;
+    function paintField(ctx,projection,show,editable,scale,ox,oy,ratio){
+      const active=editable?selected:-1;
+      const move=editable&&held?.result;
+      if(!show&&active<0&&!move)return;
       ctx.save();
       ctx.setTransform(scale,0,0,scale,-ox,-oy);
       ctx.lineJoin="round";
-      function path(i){
-        const [l,t,d]=projection.place[i], [,,,w,h]=pieces[i];
+      const shapes=projection.shapes;
+      function path(t){
+        const e=t.w-2*t.h+1;
         ctx.save();
-        ctx.translate(l+.5,t+.5);
-        ctx.rotate(d*Math.PI/180);
-        ctx.beginPath();
-        ctx.moveTo((w-1)/2,-.5);
-        ctx.lineTo(w-.5,h-.5);
-        ctx.lineTo(-.5,h-.5);
-        ctx.closePath();
+        ctx.translate(t.x+.5,t.y+.5);ctx.rotate(t.q*Math.PI/2);
+        ctx.beginPath();ctx.moveTo(e/2,-.5);
+        ctx.lineTo(t.h-.5+e,t.h-.5);ctx.lineTo(.5-t.h,t.h-.5);ctx.closePath();
         ctx.restore();
       }
-      function stroke(i,color,width){
-        path(i);
-        ctx.lineWidth=(width+1.4)*ratio/scale;
+      function stroke(t,color,width,dash=false){
+        path(t);
+        const unit=ratio/scale;
+        ctx.setLineDash(dash?[6*unit,4*unit]:[]);
+        ctx.lineWidth=(width+1.4)*unit;
         ctx.strokeStyle="#061520";ctx.stroke();
-        ctx.lineWidth=width*ratio/scale;
+        ctx.lineWidth=width*unit;
         ctx.strokeStyle=color;ctx.stroke();
       }
-      if(show)for(let i=0;i<N;i++)stroke(i,inks[Math.log2(pieces[i][0])],1);
-      if(active>=0){
-        for(let i=0;i<N;i++)if(i!==active&&(moving?moving.targets.some(t=>t.ids.includes(i)):fits(active,i)))stroke(i,"#fff5bc",1.4);
-        stroke(active,"#ff8165",2.6);
-        if(target>=0&&target!==active)stroke(target,fits(active,target)?"#65ffab":"#ff5268",2.8);
-        if(drag){
-          ctx.translate(drag.dx/scale,drag.dy/scale);
-          stroke(active,"#ffffff",1.7);
-        }
+      if(show)for(let i=0;i<N;i++)stroke(shapes[i],inks[Math.log2(pieces[i][0])],1);
+      if(move){
+        const src=shapes[held.from];
+        ctx.save();path(src);ctx.clip();
+        ctx.clearRect(src.left,src.top,src.right-src.left+1,src.bottom-src.top+1);ctx.restore();
+        stroke(src,"#ffb670",2,true);
+        for(const i of move.ids||[])stroke(shapes[i],"#ffb670",2);
+        for(const p of move.parked||[])stroke(p,"#7adfff",2,true);
+        stroke(move.t,move.next?"#65ffab":"#ff5268",2.8);
+      }else if(active>=0){
+        for(let i=0;i<N;i++)if(i!==active&&(moving?moving.targets.some(t=>t.ids.includes(i)):fits(active,i)))stroke(shapes[i],"#fff5bc",1.4);
+        stroke(shapes[active],"#ff8165",2.6);
       }
       ctx.restore();
     }
@@ -240,7 +353,13 @@
     }
     function draw(refresh=true){
       if(!layout)return;
-      const [x,y,w,h]=windows[el("zoom").value];
+      let [x,y,w,h]=windows[el("zoom").value];
+      if(el("zoom").value==="all"){
+        x=Math.min(0,...layout.shapes.map(t=>t.left));
+        y=Math.min(0,...layout.shapes.map(t=>t.top));
+        w=Math.max(W,...layout.shapes.map(t=>t.right+1))-x;
+        h=Math.max(W,...layout.shapes.map(t=>t.bottom+1))-y;
+      }
       // Keep each side fully accessible on a narrow screen.
       const zoom=Math.min(1024/w,1024/h);
       canvas.classList.toggle("blue-portrait",h>w);
@@ -248,6 +367,7 @@
       viewBox=[x,y,zoom];
       c.setTransform(zoom,0,0,zoom,-x*zoom,-y*zoom);
       c.fillStyle="#101e2b";c.fillRect(256,256,511,511);
+      const original=state.square&&state.slots.every((id,i)=>id===i&&layout.place[i].every((v,j)=>v===pieces[i][j+5]));
       let match=0,up=0,down=0;
       const options=[],count=[0,0,0,0],turned=[],reflected=[];
       for(let i=0;i<N;i++){
@@ -258,7 +378,10 @@
         if(mirrored(i))reflected.push(names[state.slots[i]%N]);
         const candidate=moving?moving.targets.some(t=>t.ids.includes(i)):selected>=0&&fits(i,selected);
         if(candidate&&i!==selected){match++;options.push(i);}
-        if(t>=703&&angle%2===0){if(angle===0)up++;else down++;}
+        const shape=layout.shapes[i];
+        if(shape.top>=703&&shape.bottom<W&&shape.left>=256&&shape.right<=766&&angle%2===0){
+          if(angle===0)up++;else down++;
+        }
         if(moving?.from===i)continue;
         c.save();c.translate(l+.5,t+.5);c.rotate(angle*Math.PI/2);
         c.beginPath();c.moveTo((width-1)/2,-.5);c.lineTo(width-.5,height-.5);c.lineTo(-.5,height-.5);c.closePath();
@@ -282,10 +405,17 @@
         }
       }else if(el("zoom").value==="all"){
         c.textAlign="center";c.fillStyle="#a8bfcf";c.font="44px system-ui";
-        c.fillText("Весь ромб · "+N,511,407);
+        c.fillText(original?"Исходная · 85":"Весь ромб · "+N,511,407);
         c.fillStyle="#ddf9f8";c.font="bold 54px system-ui";
         c.fillText("↑ "+count[0]+"    ↓ "+count[2],511,484);
         c.fillText("← "+count[3]+"    → "+count[1],511,555);
+        if(original&&selected<0){
+          c.font="bold 48px system-ui";
+          ["1","4","16","64"].forEach((n,j)=>{
+            c.fillStyle=inks[j];c.fillText(n,349+108*j,639);
+            if(j<3){c.fillStyle="#a8bfcf";c.fillText("+",403+108*j,639);}
+          });
+        }
         if(selected>=0){c.fillStyle="#ffb598";c.font="bold 43px system-ui";c.fillText(describe(selected),511,641,470);}
       }
       el("turned").textContent="180° · "+turned.length;
@@ -308,9 +438,10 @@
       el("mirror").disabled=selected<0||!!moving;
       el("mirror").setAttribute("aria-pressed",String(selected>=0&&state.slots[selected]>=N));
       el("undo").disabled=!past.length||!!moving;el("redo").disabled=!future.length||!!moving;
-      for(const key of ["source","square","reset"])el(key).disabled=!!moving;
+      for(const key of ["source","square","reset","original"])el(key).disabled=!!moving;
       el("square").setAttribute("aria-pressed",String(state.square));
-      el("square").querySelector("span").textContent=state.square?"22 ↓":"24 ↓";
+      el("original").setAttribute("aria-pressed",String(original));
+      el("square").querySelector("span").textContent=(up+down)+" ↓";
       const hint=selected<0
         ? (draft?"Перетащите треугольник на поле или выберите на карте.":"Выберите треугольник на карте.")
         : match?"Светлые места — для обмена. «Перенос» ищет и группы.":"Нажмите «Перенос» для поиска группы.";
@@ -324,18 +455,19 @@
         backdrop.getContext("2d").drawImage(canvas,0,0);
         preview(null);
       }
+      placePanel?.();
       if(refresh)refreshField?.();
     }
     function sync(next,projection,cells,frame){
       if(!next||!projection){
-        if(state){state=layout=moving=null;selected=-1;stamp="";past.length=future.length=0;}
+        if(state){state=layout=moving=held=null;selected=-1;stamp="";past.length=future.length=0;}
         return;
       }
       const key=JSON.stringify(next);
       if(stamp===key&&frame===frameKey&&layout===projection)return;
       if(state&&state!==next&&(state.square!==next.square||state.slots.some((id,i)=>id!==next.slots[i])||
           JSON.stringify(api.bluePlaces(state))!==JSON.stringify(api.bluePlaces(next)))){
-        past.length=future.length=0;selected=-1;moving=null;
+        past.length=future.length=0;selected=-1;moving=held=null;
       }
       state=next;layout=projection;stamp=key;frameKey=frame;
       seams=actual=0;
@@ -352,9 +484,9 @@
       const r=canvas.getBoundingClientRect(),[x,y,k]=viewBox;
       const col=Math.floor(x+(e.clientX-r.left)*canvas.width/r.width/k);
       const row=Math.floor(y+(e.clientY-r.top)*canvas.height/r.height/k);
-      return col>=0&&col<W&&row>=0&&row<W?[col,row]:null;
+      return [col,row];
     }
-    const hit=p=>p?layout.owner[p[1]*W+p[0]]-1:-1;
+    const hit=p=>p&&layout?layout.shapes.findIndex(t=>t.contains(p)):-1;
     canvas.addEventListener("click",e=>{
       const point=mapPoint(e);
       if(!moving)return choose(hit(point));
@@ -378,8 +510,8 @@
       draw();
     };
     panel.ownerDocument.addEventListener("keydown",e=>{
-      if(!moving||e.key!=="Escape"||panel.hidden)return;
-      e.preventDefault();e.stopPropagation();cancelMove();
+      if((!moving&&!held)||e.key!=="Escape"||panel.hidden)return;
+      e.preventDefault();e.stopPropagation();held=null;cancelMove();
     },true);
     el("zoom").onchange=draw;
     el("source").onchange=e=>select(Number(e.target.value));
@@ -395,10 +527,16 @@
     }
     el("undo").onclick=()=>travel(past,future);
     el("redo").onclick=()=>travel(future,past);
+    el("original").onclick=()=>{
+      if(!layout||moving)return;
+      selected=-1;notice="";el("zoom").value="all";
+      commit({...api.original(),diagram:state.diagram,lines:state.lines});
+    };
     el("reset").onclick=()=>{selected=-1;notice="";commit(draft?{...initial(),diagram:state.diagram}:initial());};
     el("square").onclick=()=>{selected=-1;notice="";commit({...state,square:!state.square});};
     if(draft){
       panel.classList.add("blue-floating");
+      placePanel=movable(panel,el("grip"));
       el("expand").onclick=()=>{panel.classList.remove("blue-folded");panel.classList.toggle("blue-expanded");};
       el("fold").onclick=()=>{
         const folded=panel.classList.toggle("blue-folded");
@@ -406,7 +544,7 @@
       };
       for(const evt of ["pointerdown","click","wheel","keydown","touchstart"])panel.addEventListener(evt,e=>e.stopPropagation());
     }
-    return {sync,choose,select,drop,paintField};
+    return {sync,choose,select,hit,startDrag,moveDrag,endDrag,paintField};
   }
   window.RhombBlueEditor=editor;
 })();

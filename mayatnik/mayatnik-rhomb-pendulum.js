@@ -21196,7 +21196,8 @@
       return validateSharedScene(window.RhombPuzzle.scene(params));
     if(code===null && draftTwo && params.get("preset")==="blue-4112" && window.RhombBlueScene){
       const scene=window.RhombBlueScene();
-      scene.settings.phaseTips={...window.RhombTipLayout.initial(),diagram:true};
+      const tips=window.RhombTipLayout;
+      scene.settings.phaseTips={...(params.get("layout")==="original"?tips.original():tips.initial()),diagram:true};
       return validateSharedScene(scene);
     }
     if (code === null) {
