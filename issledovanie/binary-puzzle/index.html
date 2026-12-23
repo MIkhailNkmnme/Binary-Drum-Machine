@@ -9,13 +9,13 @@
 <script defer src="seams.js?v=3"></script>
 <link rel="stylesheet" href="slots.css?v=2">
 <link rel="stylesheet" href="blue-editor.css?v=1012">
-<script defer src="../../mayatnik/rhomb-blue-layout.js?v=1012"></script>
+<script defer src="../../mayatnik/rhomb-blue-layout.js?v=1013"></script>
 <script defer src="../../mayatnik/rhomb-tip-layout.js?v=1012"></script>
 <script defer src="blue-editor.js?v=1012"></script>
-<script defer src="slots.js?v=1012"></script>
+<script defer src="slots.js?v=1013"></script>
 </head>
 <body>
-<nav><a href="../Zerkalius-issledovanie.html?v=223">← Исследования</a><a href="#assemble">Сборка фаз ↓</a><a href="#seams">Стыки ↓</a><a href="#serp">Серп ↓</a><a href="#slots">85 деталей ↓</a><a href="#edit4112">Миникарта ↓</a><a href="https://youtu.be/uLW4ONMzoZs">Фильм ↗</a><a href="../../mayatnik/romb-2.html?v=1012#preset=mirror-85">Ромб‑2 ↗</a></nav>
+<nav><a href="../Zerkalius-issledovanie.html?v=223">← Исследования</a><a href="#assemble">Сборка фаз ↓</a><a href="#seams">Стыки ↓</a><a href="#serp">Серп ↓</a><a href="#slots">85 деталей ↓</a><a href="#edit4112">Миникарта ↓</a><a href="https://youtu.be/uLW4ONMzoZs">Фильм ↗</a><a href="../../mayatnik/romb-2.html?v=1013#preset=mirror-85">Ромб‑2 ↗</a></nav>
 <main>
 <header>
 <small>ЗЕРКАЛИУС　/　ОПЫТ 01　/　23.12.2026</small>
@@ -124,7 +124,7 @@
 </section>
 <section id="edit4112">
 <small>КАДР 4 112　 /　85 ДЕТАЛЕЙ</small>
-<h2>Сборка по синим полосам</h2>
+<h2>Сборка по полосам · палитра фильма</h2>
 <p>Выберите треугольник на карте или рисунке. Светлые треугольники подходят для обмена. Нажмите на один из них, чтобы поменять детали местами. Стрелка указывает вершину, красная точка отмечает отражение.</p>
 <div class="blue-pair">
 <div><canvas id="blue-field" width="1023" height="1023" aria-label="Кадр 4112 с выбранной сборкой"></canvas></div>
@@ -134,7 +134,7 @@
 </div>
 </div>
 <p class="fine">«24 ↓» собирает все полосатые детали вместе. Нажмите, чтобы оставить снизу 22 и сохранить центральный квадрат целым. Для мелких деталей выберите «Низ», «Слева» или «Справа». Счётчик показывает разные биты у горизонтальных соседей на швах нижней группы.</p>
-<div class="blue-links"><a href="blue-map.png">Исходная схема</a><a href="blue-compare.png">22 и 24 рядом</a><a href="blue-bottom.png">Низ крупно</a><a href="blue-levels.json">Расчёт</a></div>
+<div class="blue-links"><a href="levels-4112.png">Исходная палитра</a><a href="blue-4112.png">Два цвета</a><a href="blue-map.png">Исходная схема</a><a href="blue-compare.png">22 и 24 рядом</a><a href="blue-bottom.png">Низ крупно</a><a href="blue-levels.json">Расчёт</a></div>
 </section>
 <section id="slots">
 <p><a href="#edit4112">↑ Редактировать миникарту 4112</a></p>
@@ -144,7 +144,7 @@
 <div class="sl-grid">
 <div><canvas id="sl-board" width="1023" height="1023" aria-label="Сборка, выберите треугольник или воспользуйтесь списком"></canvas></div>
 <div>
-<label>Кадр<select id="sl-frame"><option value="7840">−7 840 · 01:38</option><option value="9920">−9 920 · 02:04</option><option value="4112">4 112 · два цвета</option></select></label>
+<label>Кадр<select id="sl-frame"><option value="7840">−7 840 · 01:38</option><option value="9920">−9 920 · 02:04</option><option value="4112">4 112 · палитра фильма</option></select></label>
 <label>Вид<select id="sl-view"><option value="assembly">85 деталей внутри ромба</option><option value="source">Исходный ромб</option><option value="corners">85 деталей без центра</option><option value="fold">Сгиб к центру</option></select></label>
 <label><input type="checkbox" id="sl-lower"> ↘ ↓ ↙ Повернуть к низу</label>
 <label><input type="checkbox" id="sl-diagram"> Схема деталей по цветам</label>
@@ -173,7 +173,7 @@
 <h3>Что осталось</h3>
 <a href="cut.png"><img class="sl-wide" loading="lazy" src="cut.png" width="2400" height="1350" alt="Остатки ромбов без треугольных верхушек"></a>
 </details>
-<p><b>На кадре 4 112</b> при двух цветах у 61 детали есть хотя бы один точный дубль. Снимите «Отразить вторую», чтобы сравнить прямые совпадения со знаком = в списке. <a href="before-4112.png">До поворота</a> · <a href="lower-4112.png">После поворота</a>.</p>
+<p><b>На кадре 4 112</b> у 61 детали есть хотя бы один дубль по битам. При этом цвета уровней могут отличаться. Снимите «Отразить вторую», чтобы сравнить прямые совпадения со знаком = в списке. <a href="before-4112.png">Два цвета до поворота</a> · <a href="lower-4112.png">После поворота</a>.</p>
 <p>На кадрах −7 840 и −9 920 после разворота всех вершин вверх полных повторов без отражения нет. Найдено <b>28 зеркальных пар</b> и 29 деталей с собственной осью симметрии. Сравнивались контур, все нули, единицы и цвета. У номеров до дефиса указан размер уровня, после него — номер фазы. <a href="twins.png">Примеры пар</a>.</p>
 <h3>Что означает белая линия</h3>
 <p>В исходном ромбе она проходит по X = 511 с Y = 0 до 256 включительно. Все эти 257 клеток — единицы с первым уровнем краски. При делении ось попадает в 2, 4 и 8 фаз. Вместе с оригиналом непрерывная линия есть у 15 деталей. Треугольник заканчивается строкой 255. На строке 256 зеркальная симметрия уже нарушена в 508 клетках по битам.</p>

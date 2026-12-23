@@ -192,7 +192,7 @@ fs.writeFileSync(path.join(__dirname,"../../mayatnik/rhomb-blue-layout.js"),
 // A compact public #preset=blue-4112 entry uses the same scene as the study.
 const scene=require("../../tools/mayatnik-journal/level-bit-6-512/scene.json");
 const draft={...scene,frame:4112,lap:0,apexSide:-1,phase:{factor:2,page:1},scrollTop:0,cameras:[],
-  ink:{...scene.ink,mode:"off"},settings:{...scene.settings,phaseEditing:true,phaseTree:true,
+  settings:{...scene.settings,phaseEditing:true,phaseTree:true,
     phaseDefault:false,treeLevels:3,phaseRecolor:false,allowReducedZoom:true,plainReducedZoom:false,
     fixedExactZoom:false,halfPhaseLayout:"free",seedAxis:false,passSource:"normal",step:16}};
 fs.appendFileSync(path.join(__dirname,"../../mayatnik/rhomb-blue-layout.js"),

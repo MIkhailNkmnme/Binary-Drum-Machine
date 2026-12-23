@@ -20,17 +20,17 @@
       treeLevels:3,phaseRecolor:false,allowReducedZoom:true,plainReducedZoom:false,fixedExactZoom:false,
       halfPhaseLayout:"free",seedAxis:false,passSource:"normal",step:16};
     const draft={...scene,settings,frame,lap:0,apexSide:-1,phase:{factor:2,page:1},scrollTop:0,cameras:[]};
-    if(frame===4112)draft.ink={...scene.ink,mode:"off"};
     const raw=new TextEncoder().encode(JSON.stringify(draft));
-    return "../../mayatnik/romb-2.html?v=1012#romb="+btoa(String.fromCharCode(...raw))
+    return "../../mayatnik/romb-2.html?v=1013#romb="+btoa(String.fromCharCode(...raw))
       .replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   }
-  function edit4112(pic,scene){
+  function edit4112(pic,bitPic,scene){
     const api=window.RhombTipLayout;
     const canvas=document.getElementById("blue-field"),ctx=canvas.getContext("2d");
     const link=document.getElementById("blue-open");
     const colors=sourcePixels(pic);
-    const cells=Uint8Array.from(colors,c=>!c?0:c===0xffecf2e1?2:1);
+    // The palette does not uniquely identify the bit. Count seams from the binary mask.
+    const cells=Uint8Array.from(sourcePixels(bitPic),c=>!c?0:c===0xffecf2e1?2:1);
     const frame=ctx.createImageData(1023,1023),words=new Uint32Array(frame.data.buffer);
     const editor=window.RhombBlueEditor(document.getElementById("blue-controls"),paint);
     const params=new URLSearchParams(location.search);
@@ -112,9 +112,11 @@
       detail("a",a,false);detail("b",b,mirror);
       el("note").textContent=a===b?"Собственная симметрия · 0 различий":
         mirror?"Зеркальная пара · 0 различий":record.direct?"Прямое совпадение · 0 различий":"Различаются без отражения";
+      if(el("frame").value==="4112")el("note").textContent+=" по битам";
       el("info").textContent=a.count.toLocaleString("ru-RU")+" клеток · "+
         (a.flip?"В фильме вершина снизу. ":"В фильме вершина сверху. ")+
-        (record.slit?"Белая ось ромба — "+record.slit+" кл.":"Без непрерывной белой оси.");
+        (el("frame").value==="4112"?"Единиц подряд от вершины по оси ромба — "+record.slit+".":
+          record.slit?"Белая ось ромба — "+record.slit+" кл.":"Без непрерывной белой оси.");
     }
     function rebuild(event){
       const frame=+el("frame").value,which=frame===4112?2:Number(frame===9920),view=el("view").value;
@@ -191,8 +193,8 @@
     input.oninput=paint;paint();
   }
   const sceneRequest=fetch("../../tools/mayatnik-journal/level-bit-6-512/scene.json").then(r=>r.json());
-  const frame4112=image("data/original-4112");
-  Promise.all([frame4112,sceneRequest]).then(([pic,scene])=>edit4112(pic,scene)).catch(()=>{
+  const frame4112=image("data/levels-4112");
+  Promise.all([frame4112,image("data/original-4112"),sceneRequest]).then(([pic,mask,scene])=>edit4112(pic,mask,scene)).catch(()=>{
     document.getElementById("blue-controls").textContent="Не удалось открыть миникарту. Исходная схема доступна ниже.";
   });
   Promise.all([fetch("data/slots.json").then(r=>r.json()),fetch("data/second.json").then(r=>r.json()),

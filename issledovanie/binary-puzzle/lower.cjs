@@ -61,7 +61,7 @@ text("16 деталей снизу займут свободные места п
 fs.writeFileSync(path.join(__dirname,"lower.png"),page.toBuffer("image/png"));
 
 // Draft 2 numbers the passes without the Hub sign. Keep the film's apex side.
-const {bits}=require("./slots.cjs")(4112);
+const {bits,ink}=require("./slots.cjs")(4112);
 const cells=Uint8Array.from(bits,b=>b+1);
 const colors=Uint32Array.from(bits,b=>b===-1 ? 0 : b ? 0xffecf2e1 : 0xff7e6221);
 function writeField(file,words){
@@ -103,3 +103,18 @@ for(let y=0;y<W;y++)for(let x=Math.abs(C-y);x<W-Math.abs(C-y);x++){
 for(const [i,v] of target.entries())if(v===3)conflicts.push(i);
 console.log("4112 · self, with mirror, with direct match, fold conflicts",pairs.filter(p=>p.self).length,pairs.filter(p=>p.partner).length,pairs.filter(p=>p.direct).length,conflicts.length);
 fs.writeFileSync(path.join(__dirname,"data/4112.json"),JSON.stringify({info:pairs,conflicts}));
+
+// The level colours are sampled before any permutation or reflection.
+// Keep the binary mask separate, since different bits can share a colour.
+require("../../mayatnik/rhomb-blue-layout.js");
+const source=Uint32Array.from(ink,(word,i)=>bits[i]<0?0:word||0xff070707);
+writeField("data/levels-4112",source);
+const tips=window.RhombTipLayout;
+const film=tips.make(tips.initial()).apply(source,cells).words;
+for(let j=0;j<film.length;j++)if(!film[j])film[j]=0xff070707;
+writeField("levels-4112",film);
+if(process.argv[2]){
+  const recorded=require("node:zlib").inflateRawSync(fs.readFileSync(process.argv[2]));
+  if(!recorded.equals(Buffer.from(ink.buffer)))throw Error("RGBA mismatch");
+  console.log("Matching uncompressed RGBA on movie frame 257");
+}
