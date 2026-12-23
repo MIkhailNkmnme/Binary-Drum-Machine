@@ -372,10 +372,10 @@
   let lensOpen=false;
   function syncLens(){
     lensButton.setAttribute('aria-pressed',String(lensOpen));
-    send(rhomb,{type:'zerk-hub-view',lens:lensOpen && !zen});
+    send(rhomb,{type:'zerk-hub-view',lens:lensOpen});
   }
   function closeLens(){
-    if (!lensOpen || zen) return false;
+    if (!lensOpen) return false;
     lensOpen=false;
     syncLens();
     return true;
@@ -424,7 +424,8 @@
     zenButton.setAttribute('aria-pressed',String(zen));
     zenButton.title=zen?'Выйти из Дзена':'Включить Дзен на весь экран';
     zenButton.setAttribute('aria-label',zenButton.title);
-    send(rhomb,{type:'zerk-hub-view',zen}); syncLens();
+    // Zen hides the control only. Closing the lens would clear its pinned point.
+    send(rhomb,{type:'zerk-hub-view',zen});
   }
   rhomb.addEventListener('load',()=>document.body.classList.remove('hubPhaseView'));
   // The rail catches the first click during capture. Only a real navigation
@@ -608,7 +609,7 @@
     if(event.data?.type==='zerk-hub-rhomb-scene-close')setZen(false);
     if(event.data?.type==='zerk-hub-rhomb-transport'){playing=event.data.playing===true;syncPlayback();}
   });
-  rhomb.addEventListener('load',()=>{sync();setZen(zen);syncWatermark();window.HubRhombTriangles?.update();});
+  rhomb.addEventListener('load',()=>{sync();setZen(zen);syncLens();syncWatermark();window.HubRhombTriangles?.update();});
   triangle.addEventListener('load',()=>{
     triangleReady=true;
     if(triangleSettings)send(triangle,{type:'zerk-hub-frame-library-triangle-settings',settings:triangleSettings});
