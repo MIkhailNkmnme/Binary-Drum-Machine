@@ -1874,9 +1874,11 @@ html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hu
     --origin:var(--hub-fill-left);
     bottom:0; left:var(--origin); width:var(--hub-fill-width,0px);
     clip-path:polygon(0 0,100% 0,calc(100% - var(--hub-fill-end-inset)) 100%,var(--hub-fill-start-inset) 100%);
+    --green:rgb(54 240 135 / var(--hub-progress-alpha,35%));
     background:linear-gradient(to right,
-      rgb(54 240 135 / var(--hub-progress-alpha,35%)) var(--tip-x),
-      rgb(172 105 255 / var(--hub-seek-alpha,48%)) var(--tip-x));
+      var(--green) var(--tip-x),
+      rgb(172 105 255 / var(--hub-seek-alpha,48%)) var(--tip-x) var(--small-tip-x),
+      var(--green) var(--small-tip-x));
   }
   &[data-frame-drag]::after { --hub-progress-alpha:55%; --hub-seek-alpha:68%; }
   & #romb-brand-target-frame, & #romb-brand-actual-frame:not([hidden]), & #romb-speed-value {
@@ -1892,6 +1894,7 @@ html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hu
   & #romb-brand-target-frame, & #romb-brand-actual-frame {
     top:auto; bottom:0; transform:translateX(-50%); min-width:24px;
   }
+  & .romb-brand-frame-value[data-small-tip] > span { align-self:flex-end; }
   /* Lower half passes taps to Play and the step labels. The transport
      already accepts horizontal drags on all three and on the track. */
   & #romb-brand-frame-grip { inset:0 0 50%; }
