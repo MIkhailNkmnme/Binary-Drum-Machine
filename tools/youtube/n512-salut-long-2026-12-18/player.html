@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>РомбоМаятник N=512 · 4 и 16 фаз под «Салют» | Лайм и голубой · 4K</title>
+<style>
+/*CONTROLS*/
+:root{color-scheme:dark;--lime:#98f75d;--sky:#66aaff;--ink:#040912;--fog:#9aafc8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:#eaf2ff;font:15px system-ui,sans-serif;overflow:hidden}
+main{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-width:100%;margin:auto}
+header,footer{padding:0 clamp(14px,3vw,72px)}
+header,.line,.tools,nav{display:flex;align-items:center;gap:12px}
+header,.line{justify-content:space-between}
+header{height:clamp(54px,8vh,86px)}
+h1{font-size:clamp(16px,2vw,26px);font-weight:550;letter-spacing:-.025em;margin:0}
+b{color:var(--lime);font-weight:600}
+small,output,.mono{font:clamp(12px,1.05vw,16px) ui-monospace,monospace;color:var(--fog);font-variant-numeric:tabular-nums}
+small{color:var(--sky)}
+a{color:#b6d8ff;text-underline-offset:4px}
+#screen{width:100%;height:100%;object-fit:contain;display:block;cursor:pointer;min-height:0}
+footer{padding-bottom:clamp(10px,2.1vh,26px)}
+.line{min-height:26px;flex-wrap:wrap;gap:4px 16px}
+#chapter{font-weight:500}#time{color:#dceaff}
+nav{margin:7px 0 12px;gap:4px}
+nav button{cursor:pointer;border:0;background:none;flex:1;min-width:0;color:var(--fog);font:13px monospace;position:relative;padding:10px 0 2px}
+nav button:before,nav button:after{content:"";position:absolute;top:0;left:0;width:100%;height:4px;background:#20324a}
+nav button:after{background:var(--sky);width:var(--done,0%)}
+nav button[aria-current]{color:var(--lime)}
+nav button[aria-current]:after{background:currentColor}
+nav button:hover,nav button:focus-visible{color:white}
+nav button:hover:before{background:#4e6993}
+.tools{gap:4px;flex-wrap:wrap}
+.tools .gz-hx{--gz-h:32px;--gz-n:12px;--c:var(--sky);justify-content:center;width:60px;color:#dfedff;font:600 17px system-ui}
+.tools .gz-hx:before{background:linear-gradient(#273a50,#121e32 57%,#233449)!important}
+.tools .gz-hx:is(:hover,:focus-visible,[aria-pressed=true],:active){background:var(--c)!important}
+.tools .gz-hx[aria-pressed=true]:before{inset:2px!important}
+.tools .gz-hx:active:before{inset:3px!important}
+#play{width:120px;--c:var(--lime);color:var(--lime);background:var(--c)!important}
+#info{margin-left:auto;color:var(--fog);font-size:14px;text-align:right}
+#warn{color:#ffda9f}
+#save{font-size:14px}
+[hidden]{display:none!important}
+body.cinema main{display:block}
+body.cinema #screen{height:100dvh}
+body.cinema header,body.cinema footer{position:fixed;left:0;right:0;background:#040912ed;transition:opacity .2s}
+body.cinema header{top:0}
+body.cinema footer{bottom:0;padding-top:12px}
+body.quiet :is(header,footer){opacity:0;pointer-events:none}
+body.quiet #screen{cursor:none}
+@media(max-width:800px){
+  header{gap:6px}small,#counter{display:none}
+  #info{width:100%;text-align:center;font-size:12px;margin:6px 0 0}
+  .tools{justify-content:center}.tools .gz-hx{width:46px}#play{width:78px}
+  #chapter,#save{font-size:12px}.line{justify-content:center}
+}
+@media(max-height:500px){header{display:none}main{grid-template-rows:minmax(0,1fr) auto}nav{margin:2px 0 4px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1><b>Салют</b> · РомбоМаятник N=512</h1>
+<small>4 и 16 фаз · Лайм и голубой · 3840 × 2160</small>
+<a id="save" href="index.html" download="N512-Salut-4K.html">Скачать HTML ↓</a>
+</header>
+<canvas id="screen" width="3840" height="2160" aria-label="РомбоМаятник. Нажмите для пуска или паузы"></canvas>
+<footer>
+<div class="line"><span id="chapter">4 и 16 фаз под «Салют»</span><output id="counter"></output><output id="time">0:00 / 8:32</output></div>
+<nav id="chapters" aria-label="Перейти к началу прохода"></nav>
+<div class="tools">
+<button id="play" class="gz-hx" title="Пуск или пауза · пробел" aria-label="Пуск или пауза"><span>▶</span></button>
+<button id="home" class="gz-hx" title="В начало" aria-label="В начало"><span>↤</span></button>
+<button id="repeat" class="gz-hx" aria-pressed="false" title="Повторять фильм" aria-label="Повторять фильм"><span>↻</span></button>
+<button id="invert" class="gz-hx" aria-pressed="true" title="Контрастная инверсия как в ролике" aria-label="Контрастная инверсия как в ролике"><span>◐</span></button>
+<button id="full" class="gz-hx" title="Полный экран · F" aria-label="Полный экран"><span>⛶</span></button>
+<div id="info"><span id="warn">Есть контрастное мигание. Отключить — ◐</span><br>
+<span id="status" role="status">Подготовка построения и музыки…</span></div>
+</div>
+</footer>
+</main>
+<script id="synth" type="text/plain">
+'use strict';
+const rate=48000, total=512*rate, size=4*rate;
+let begin,end,pcm,peak,blocks;
+/*EMIT*/
+onmessage=({data})=>{
+  if(typeof data!=='number'){
+    peak=data.peak;
+    blocks=Array.from({length:total/size},()=>[]);
+    for(const note of data.notes){
+      const start=Math.round(note[1]*rate);
+      for(let i=Math.floor(start/size);i<blocks.length && i*size<start+note[4]*rate;i++)
+        blocks[i].push(note);
+    }
+    pcm=new Float64Array(size*2);
+    return;
+  }
+  begin=data*size;end=begin+size;
+  pcm.fill(0);
+  for(const note of blocks[data]) emit(...note);
+  const left=new Float32Array(size),right=new Float32Array(size);
+  for(let n=0;n<size;n++){
+    const fade=Math.min(1,(total-begin-n)/(.015*rate));
+    left[n]=Math.round(pcm[n*2]*.8/peak*fade*8388607)/8388608;
+    right[n]=Math.round(pcm[n*2+1]*.8/peak*fade*8388607)/8388608;
+  }
+  postMessage({id:data,left,right},[left.buffer,right.buffer]);
+};
+</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const canvas=$('screen'),ctx=canvas.getContext('2d',{alpha:false});
+const frameNumbers=/*FRAMES*/;
+const descriptions=[
+  'Два одинаковых квадрата','Инверсия слева на нечётных снимках','Инверсия справа на нечётных снимках',
+  'Квадрат и четыре копии одной фазы','Квадрат и четыре разные фазы',
+  '4 фазы · инверсия на нечётных','4 фазы · инверсия на чётных',
+  '4 фазы в центре и 16 по бокам','4 + 16 фаз · инверсия на нечётных','4 + 16 фаз · инверсия на чётных'
+];
+const plain=[0,0,0,3,4,4,4,7,7,7];
+const chapters=descriptions.map((name,i)=>{
+  const b=document.createElement('button');
+  b.textContent=String(i+1).padStart(2,'0');
+  b.title='Проход '+(i+1)+' · '+name;
+  b.setAttribute('aria-label',b.title);
+  b.onclick=()=>seek(i*256/5);
+  $('chapters').append(b);
+  return b;
+});
+function mapOfFilm(){
+/*FOLD*/
+}
+const side=1659, stride=511*511;
+let fields,refs,image,pixels,shown=-1;
+const palette=new Uint32Array(new Uint8Array([
+  8,15,32,255, 102,170,255,255, 152,247,93,255, 239,255,172,255, 28,41,70,255, 4,9,18,255
+]).buffer);
+function prepareImage(){
+  const {index,square}=mapOfFilm();
+  refs=index.map(k=>square[k]);
+  image=ctx.createImageData(3840,2160);
+  pixels=new Uint32Array(image.data.buffer);
+}
+function paint(tick){
+  if(!fields || tick===shown)return;
+  const shot=tick%256,pass=Math.floor(tick/256),cycle=invert?pass:plain[pass];
+  if(shown<0 || (shown>>8)!==pass)pixels.fill(palette[5]);
+  shown=tick;
+  const offset=shot*stride;
+  // Sample the unscaled square at (bx + x*step, by + y*step).
+  function put(left,top,step=1,bx=0,by=0,negative=false){
+    const width=Math.ceil((side-bx)/step);
+    for(let y=by;y<side;y+=step){
+      let src=y*side+bx,dst=top++*3840+left;
+      if(!negative){
+        for(let x=0;x<width;x++,src+=step)
+          pixels[dst++]=palette[fields[offset+refs[src]]];
+      }else{
+        let prev=0;
+        for(let x=0;x<width;x++,src+=step){
+          const a=fields[offset+refs[src]];
+          const next=x+1<width && fields[offset+refs[src+step]]===0?1:0;
+          pixels[dst++]=palette[a>=4?a:a===0?1+prev+next:0];
+          prev=Number(a===0);
+        }
+      }
+    }
+  }
+  const flashing=[1,2,5,6,8,9].includes(cycle);
+  const flip=flashing && ((shot%2===0)===[1,5,8].includes(cycle));
+  if(cycle<3){
+    put(237,250,1,0,0,flip);
+    put(1944,250,1,0,0,flashing && !flip);
+  }else{
+    const n=cycle<7?2:4,center=n===2?1090:1086;
+    if(n===2)put(center,250);
+    else for(let y=0;y<2;y++)for(let x=0;x<2;x++)put(center+838*x,246+838*y,2,x,y);
+    const order=n===2?[0,1]:[0,2,1,3],sizes=order.map(k=>Math.ceil((side-k)/n));
+    const sum=a=>a.reduce((s,v)=>s+v,0);
+    let top=cycle===3?246:Math.floor((2160-sum(sizes)-8*(n-1))/2);
+    for(let y=0;y<n;y++){
+      let left=center-48-sum(sizes.slice(0,n/2))-8*(n/2-1);
+      for(let x=0;x<n;x++){
+        if(x===n/2)left=center+1659+(n===4?8:0)+48;
+        put(left,top,n,cycle===3?0:order[x],cycle===3?0:order[y],flip);
+        left+=8+sizes[x];
+      }
+      top+=cycle===3?838:sizes[y]+8;
+    }
+  }
+  ctx.putImageData(image,0,0);
+  $('chapter').textContent='AAAABBBCCC'[pass]+' · '+descriptions[cycle];
+  $('counter').textContent='Снимок '+(shot+1)+' / 256 · кадр '+frameNumbers[shot];
+  chapters.forEach((b,i)=>{
+    if(i===pass)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
+    b.style.setProperty('--done',(i<pass?100:i===pass?100*(shot+1)/256:0)+'%');
+  });
+}
+const duration=512,block=4,rate=48000;
+const cache=new Map(),pending=new Set(),sources=new Map();
+let worker,audio,invert=true,repeat=false,ready=false,playing=false,position=0,epoch=null;
+let failed=false,hideTimer;
+function message(s){$('status').textContent=s}
+function refresh(){
+  const seconds=Math.floor(position);
+  $('time').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' / 8:32';
+  paint(Math.min(2559,Math.floor(position*5)));
+}
+function showControls(){
+  document.body.classList.remove('quiet');
+  clearTimeout(hideTimer);
+  if(playing && epoch!==null)hideTimer=setTimeout(()=>document.body.classList.add('quiet'),2300);
+}
+function state(){
+  $('play').firstElementChild.textContent=playing?'Ⅱ':'▶';
+  document.body.classList.toggle('cinema',playing || !!document.fullscreenElement);
+  if(!failed && ready)message(playing?(epoch===null?'Готовлю звук…':'Пробел — пауза · F — полный экран'):
+    'Пробел — пуск · ← → по снимкам · F — полный экран');
+  showControls();
+}
+function stopSources(){
+  for(const s of sources.values()){s.onended=null;s.stop()}
+  sources.clear();
+  epoch=null;
+}
+function fail(e){
+  console.error(e);
+  failed=true;playing=false;stopSources();state();
+  message('Не удалось запустить плеер. Откройте файл в актуальном Chrome или Firefox.');
+}
+function request(id){
+  if(!cache.has(id) && !pending.has(id)){
+    pending.add(id);worker.postMessage(id);
+  }
+}
+function schedule(){
+  if(!ready || failed)return;
+  const first=Math.min(duration/block-1,Math.floor(position/block));
+  const last=Math.min(duration/block,first+4);
+  for(const id of cache.keys())if(id<first-1 || id>=last)cache.delete(id);
+  for(let id=first;id<last;id++)request(id);
+  if(!playing || !cache.has(first) || audio.state!=='running')return;
+  // A seek close to a boundary must also have its first full block ready.
+  if(epoch===null && first+1<last && !cache.has(first+1))return;
+  if(epoch===null){
+    epoch=audio.currentTime+.06-position;
+    state();
+  }
+  for(let id=first;id<last;id++){
+    if(sources.has(id) || !cache.has(id))continue;
+    const at=epoch+id*block;
+    const skip=Math.max(0,(id===first?position:id*block)-id*block,audio.currentTime-at);
+    if(skip>=block)continue;
+    const s=audio.createBufferSource();
+    s.buffer=cache.get(id);s.connect(audio.destination);
+    s.onended=()=>{if(sources.get(id)===s)sources.delete(id)};
+    sources.set(id,s);
+    s.start(at+skip,skip);
+  }
+}
+function advance(){
+  if(!playing)return;
+  if(epoch===null){schedule();return}
+  position=Math.min(duration,Math.max(position,audio.currentTime-epoch));
+  if(position>=duration){
+    stopSources();
+    if(repeat)position=0;else playing=false;
+    state();
+  }
+  if(Math.min(2559,Math.floor(position*5))!==shown || position===duration)refresh();
+  schedule();
+}
+function loop(){
+  if(!playing)return;
+  advance();
+  if(playing)animation=requestAnimationFrame(loop);
+}
+let animation;
+function toggle(){
+  if(failed)return;
+  if(playing){
+    advance();playing=false;cancelAnimationFrame(animation);stopSources();state();return;
+  }
+  try{
+    if(!audio)audio=new AudioContext({sampleRate:rate});
+    audio.resume().then(schedule).catch(fail);
+    if(position===duration)position=0;
+    playing=true;
+    refresh();state();schedule();loop();
+  }catch(e){fail(e)}
+}
+function seek(t){
+  if(failed)return;
+  stopSources();
+  position=Math.min(duration-.2,Math.max(0,t));
+  refresh();state();schedule();
+}
+function preference(id,initial,apply){
+  const key='zerkalius.n512.salut.'+id;
+  let on=initial;
+  try{const v=localStorage.getItem(key);if(v!==null)on=v==='true'}catch{}
+  function change(){
+    $(id).setAttribute('aria-pressed',String(on));apply(on);
+  }
+  $(id).onclick=()=>{on=!on;change();try{localStorage.setItem(key,String(on))}catch{}};
+  change();
+}
+preference('repeat',false,value=>repeat=value);
+preference('invert',true,value=>{
+  invert=value;shown=-1;
+  $('warn').textContent=invert?'Есть контрастное мигание. Отключить — ◐':'Инверсия отключена · ◐';
+  refresh();
+});
+$('play').onclick=canvas.onclick=toggle;
+$('home').onclick=()=>seek(0);
+$('save').hidden=location.protocol==='file:';
+$('full').onclick=async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  }catch{message('Для полноэкранного просмотра нажмите F11.')}
+};
+document.addEventListener('fullscreenchange',state);
+document.addEventListener('pointermove',showControls);
+document.addEventListener('focusin',showControls);
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
+  if(e.code==='KeyF' && !e.repeat)$('full').click();
+  if(e.code==='Home')seek(0);
+  if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
+    e.preventDefault();
+    seek((Math.floor(position*5)+(e.code==='ArrowLeft'?-1:1)*(e.shiftKey?25:1))/5);
+  }
+});
+// Timers continue to queue audio when animation frames are throttled.
+setInterval(()=>{if(document.hidden && playing)advance()},800);
+async function unpack(text){
+  const bytes=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(text):
+    Uint8Array.from(atob(text),c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function init(){
+  const url=URL.createObjectURL(new Blob([$('synth').textContent],{type:'text/javascript'}));
+  worker=new Worker(url);URL.revokeObjectURL(url);
+  worker.onerror=fail;
+  worker.onmessage=({data:{id,left,right}})=>{
+    pending.delete(id);
+    const buffer=new AudioBuffer({numberOfChannels:2,length:left.length,sampleRate:rate});
+    buffer.copyToChannel(left,0);buffer.copyToChannel(right,1);
+    cache.set(id,buffer);schedule();
+  };
+  const [score,data]=await Promise.all([unpack('/*SCORE*/'),unpack('/*FIELDS*/')]);
+  worker.postMessage(JSON.parse(new TextDecoder().decode(score)));
+  prepareImage();fields=data;ready=true;
+  refresh();state();schedule();
+}
+init().catch(fail);
+</script>
+</body>
+</html>
