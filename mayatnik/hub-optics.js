@@ -365,7 +365,7 @@ window.HubOptics = function (options) {
   return {
     show,
     capture() {
-      return {zoom,center:cx==null ? null : [cx/innerWidth,cy/innerHeight],
+      return {visible:!!lens,zoom,center:cx==null ? null : [cx/innerWidth,cy/innerHeight],
         aim:aim ? [aim.x/innerWidth,aim.y/innerHeight] : null};
     },
     restore(saved) {
@@ -373,6 +373,10 @@ window.HubOptics = function (options) {
       if ([2,4,8,16,32].includes(saved?.zoom)) zoom=saved.zoom;
       if (point(saved?.center)) { cx=saved.center[0]*innerWidth; cy=saved.center[1]*innerHeight; }
       if (point(saved?.aim)) aim={x:saved.aim[0]*innerWidth,y:saved.aim[1]*innerHeight};
+      if (lens) {
+        readout.textContent="×"+zoom;
+        position(cx,cy);
+      }
     },
     setMode(value) { mode=value; redraw(); },
     setVoidColor(color) { voidColor=color; render(); },

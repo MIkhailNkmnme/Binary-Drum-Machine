@@ -1923,3 +1923,6 @@ html.romb-hub-scene #rhomb-pendulum #romb-top-anti {
   &:disabled { opacity:.4; cursor:default; }
 }
 html.romb-hub-zen #romb-top-anti { visibility:hidden; }
+
+/* A transferred scene may have the Hub's board background switched off. */
+html.romb-draft-two #rhomb-pendulum #romb-board.romb-field-without-background { background:transparent; }
