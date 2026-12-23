@@ -31,6 +31,14 @@
     function add(id,name,preview,createScene,theme="puzzles") {
       result.push({id:"draft-"+id,name,preview,createScene,theme,sharedSnapshot:true});
     }
+    // The badge shows one period of the third bit, with its even half lit.
+    const evenThird=svg("0 0 96 96",
+      '<path d="M48 2 79 33V63L48 94 17 63V33Z" fill="#08131b" stroke="#99c5d9"/>'+
+      '<path d="M48 10 72 34 48 58 24 34Z" fill="#29485b" stroke="#ffce79"/>'+
+      '<path d="M41 26H55V42H41M46 34H55" stroke="#fff" stroke-width="3" fill="none"/>'+
+      Array.from({length:8},(_,i)=>'<rect x="'+(20+7*i)+'" y="60" width="6" height="6" fill="'+
+        (i<4 ? "#82efce" : "#314859")+'"/>').join(""));
+    add("even-3-5","−5 · Разряд 3 · чётные",evenThird,()=>copy(data.evenThird));
     const shared=code=>()=>read("#preset="+code);
     const base=id=>copy(window.MayatnikRhombVideoPresets.find(p=>p.id===id).scene);
     const puzzle=(kind,n,at)=>()=>window.RhombPuzzle.scene(new URLSearchParams({kind,n,at}));
