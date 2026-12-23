@@ -21194,11 +21194,11 @@
     const code = params.get("romb");
     if(code===null && draftTwo && params.get("preset")==="puzzle" && window.RhombPuzzle)
       return validateSharedScene(window.RhombPuzzle.scene(params));
-    if(code===null && draftTwo && ["three-1049","before-1049"].includes(params.get("preset")) && window.RhombBlueScene){
+    if(code===null && draftTwo && ["three-1049","before-1049","sides-1049"].includes(params.get("preset")) && window.RhombBlueScene){
       const scene=window.RhombBlueScene();
       scene.frame=1049;
       scene.apexSide=-1;
-      scene.settings.phaseTips={...window.RhombTipLayout.initial(),square:true,weave:params.get("preset")==="three-1049"};
+      scene.settings.phaseTips={...window.RhombTipLayout.initial(),square:true,weave:params.get("preset")!=="before-1049",sideSwap:params.get("preset")==="sides-1049"};
       return validateSharedScene(scene);
     }
     if(code===null && draftTwo && params.get("preset")==="blue-4112" && window.RhombBlueScene){

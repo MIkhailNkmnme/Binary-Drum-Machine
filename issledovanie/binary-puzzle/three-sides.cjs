@@ -110,7 +110,16 @@ if(require.main===module){
       }
     },colors.map((c,i)=>[266+i*533,35,rgb(c)+"  ·  "+[...colorsByTier[i].values()].filter(v=>v===c).length]));
     const assembled=render(frame,{...state,weave:true},raw,"three-1049");
-    const {tag}=window.RhombThreeSides(),old=new Map(),now=new Map();
+    const changed=render(frame,{...state,weave:true,sideSwap:true},raw,"sides-1049");
+    const {tag,sideMap}=window.RhombThreeSides(),old=new Map(),now=new Map();
+    const pair=sideMap();
+    let unequal=0,unpaired=0;
+    for(let k=0;k<W*W;k++){
+      const j=pair.get(k)??k;
+      if((pair.get(j)??j)!==k)unpaired++;
+      if(changed[k]!==assembled[j])unequal++;
+    }
+    fs.writeFileSync(path.join(dir,"exchange.json"),JSON.stringify({cells:pair.size,pairs:pair.size/2,unpaired,unequal},null,2)+"\n");
     const cells=Uint8Array.from(raw.bits,b=>b+1);
     const indices=Uint32Array.from(raw.bits,(_,k)=>k);
     const projected=api.make({...state,weave:true}).apply(indices,cells);

@@ -52,3 +52,7 @@
 .blue-work .blue-levels [data-blue=tiers] button.gz-hx[aria-pressed=true]:enabled{color:#071520;background:#fff;font-weight:bold}
 .blue-work .blue-levels [data-blue=tiers] button.gz-hx[aria-pressed=true]:enabled::before{background:var(--tier)}
 @media(max-width:620px){#romb-free-phases .blue-floating .blue-tools.blue-levels{flex-wrap:wrap}#romb-free-phases .blue-floating .blue-levels [data-blue=tiers]{flex-basis:100%}#romb-free-phases .blue-floating .blue-tools.blue-levels button[data-blue=levels]{flex:1}}
+
+.blue-work .blue-weave button.gz-hx,#romb-free-phases .blue-floating .blue-weave button.gz-hx{flex:1 0 auto;padding-inline:4px}
+.blue-work .blue-weave button[data-blue=sideSwap][aria-pressed=true]:enabled{background:#ffa078}
+.blue-work .blue-weave button[data-blue=sideSwap][aria-pressed=true]:enabled::before{background:#522a20}

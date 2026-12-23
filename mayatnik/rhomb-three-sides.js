@@ -50,12 +50,37 @@
       const a=s??k,b=r??q;
       return [a,[1,W,-1,-W][b],[W,-1,-W,1][b]];
     });
-    function source(i,u,v){
-      const [k,dx,dy]=basis[i],key=tag[k+u*dx+v*dy];
+    // Optional second layout. Rotate each inner triangle by 180 degrees
+    // into the opposite half of the same flank. The middle row stays put.
+    // Precompute the two-way exchange before editing any of the 85 slots.
+    let sides;
+    function sideMap(){
+      if(sides)return sides;
+      const map=new Map();
+      for(const sign of [-1,1])for(let d=0;d<128;d++){
+        const inside=C+sign*(255-d),outside=C+sign*(256+d);
+        for(let row=256+d;row<=510-d;row++){
+          const a=row*W+inside,b=(2*C-row)*W+outside;
+          map.set(a,b);map.set(b,a);
+        }
+      }
+      sides=map;
+      return sides;
+    }
+    function exchangeCenter(dest){
+      for(const [a,b] of sideMap())if(a<W*C)dest[a]=tag[b]%area;
+    }
+    function source(i,u,v,swap){
+      const [k,dx,dy]=basis[i],cell=k+u*dx+v*dy;
+      if(swap&&cell>W*C){
+        const other=sideMap().get(cell);
+        if(other!==undefined)return other;
+      }
+      const key=tag[cell];
       if(key<0)throw Error("Нет адреса клетки");
       return key%area;
     }
-    cached={source,tag,counts};
+    cached={source,tag,counts,exchangeCenter,sideMap};
     return cached;
   }
   window.RhombThreeSides=create;

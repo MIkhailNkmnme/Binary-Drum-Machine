@@ -8,12 +8,12 @@
 <script defer src="study.js"></script>
 <script defer src="seams.js?v=3"></script>
 <link rel="stylesheet" href="slots.css?v=2">
-<link rel="stylesheet" href="blue-editor.css?v=1021">
+<link rel="stylesheet" href="blue-editor.css?v=1023">
 <script defer src="../../mayatnik/rhomb-blue-layout.js?v=1013"></script>
-<script defer src="../../mayatnik/rhomb-tip-layout.js?v=1022"></script>
-  <script defer src="../../mayatnik/rhomb-three-sides.js?v=1022"></script>
-<script defer src="blue-editor.js?v=1022"></script>
-<script defer src="slots.js?v=1022"></script>
+<script defer src="../../mayatnik/rhomb-tip-layout.js?v=1023"></script>
+  <script defer src="../../mayatnik/rhomb-three-sides.js?v=1023"></script>
+<script defer src="blue-editor.js?v=1023"></script>
+<script defer src="slots.js?v=1023"></script>
 </head>
 <body>
 <nav><a href="../Zerkalius-issledovanie.html?v=225">← Исследования</a><a href="#assemble">Сборка фаз ↓</a><a href="#seams">Стыки ↓</a><a href="#serp">Серп ↓</a><a href="#slots">85 деталей ↓</a><a href="#edit4112">Миникарта ↓</a><a href="rules.html">Правила полос ↗</a><a href="phase256.html">256 фаз ↗</a><a href="axis.html">Белая ось ↗</a><a href="https://youtu.be/uLW4ONMzoZs">Фильм ↗</a><a href="../../mayatnik/romb-2.html?v=1015#preset=mirror-85">Ромб‑2 ↗</a></nav>
@@ -126,12 +126,20 @@
 <section id="three-1049">
 <small>КАДР −1 049　 /　85 МЕСТ</small>
 <h2>Три Серпинских из клеток трёх уровней</h2>
-<div class="blue-links"><a href="../../mayatnik/romb-2.html?v=1022#preset=three-1049">Открыть сборку в Ромб‑2 ↗</a><a href="../../mayatnik/romb-2.html?v=1022#preset=before-1049">До сборки ↗</a></div>
+<div class="blue-links"><a href="../../mayatnik/romb-2.html?v=1023#preset=three-1049">Открыть сборку в Ромб‑2 ↗</a><a href="../../mayatnik/romb-2.html?v=1023#preset=before-1049">До сборки ↗</a></div>
 <p>В каждой из трёх сторон 65 536 клеток. Если вернуть клетки уровней 4, 16 и 64 на их исходные координаты, каждый уровень даёт целую копию верхнего треугольника. Вершина 4‑04 справа остаётся на месте. Две такие же части из уровней 16 и 64 лежат ближе к центру.</p>
 <a href="three-sides/frame-three-1049.png"><img class="sl-wide" loading="lazy" src="three-sides/parts-three-1049.png" width="1599" height="334" alt="Три стороны после сборки, вершинами вверх"></a>
 <p>Исходные координаты считаются от нуля, ось проходит через столбец 511. На каждой строке v от 0 до 127 берём две строки 2v и 2v+1. Нечётная строка на чётных смещениях от оси идёт вправо. Чётная на чётных смещениях образует перевёрнутую середину. Нечётные смещения делим попарно между низом и левой стороной. При нечётном v и на краях чётная строка идёт вниз, в остальных парах влево. Две крайние клетки длинной строки занимают оси этих двух частей.</p>
 <p>Получается 196 608 разных адресов с учётом уровня. Номера миникарты теперь отмечают места, в одном месте могут встречаться клетки разных исходных деталей. Перестановка сохраняется при воспроизведении. Разделение цветов относится к кадру −1049.</p>
 <div class="blue-links"><a href="three-sides/frame-1049.png">Исходный кадр</a><a href="three-sides/parts-1049.png">До сборки</a><a href="three-sides/layers-1049.png">Три цвета</a><a href="three-sides/counts.json">Подсчёт клеток</a><a href="three-sides/frame-1033.png">Кадр −1033</a></div>
+</section>
+<section id="sides-1049">
+<small>КАДР −1 049　 /　ОТДЕЛЬНЫЙ ВАРИАНТ</small>
+<h2>Бока ↓</h2>
+<div class="blue-links"><a href="../../mayatnik/romb-2.html?v=1023#preset=sides-1049">Открыть обмен в Ромб‑2 ↗</a><a href="../../mayatnik/romb-2.html?v=1023#preset=three-1049">Три серпа без обмена ↗</a></div>
+<p>Два треугольника внутри верхней половины квадрата меняются с нижними треугольниками на внешних боковых сторонах. Каждый повёрнут на 180°. Вершина 4‑04, строка 511 и нижний серп остаются на месте.</p>
+<a href="three-sides/frame-sides-1049.png"><img class="sl-wide" loading="lazy" src="three-sides/frame-sides-1049.png" width="1023" height="1023" alt="Ромб после двух обменов с внешними боковинами"></a>
+<p>Для d от 0 до 127 внутри берём столбцы 256 + d и 766 − d на строках от 256 + d до 510 − d. Снаружи им соответствуют столбцы 255 − d и 767 + d на строке 1022 − y. В четырёх участках по 16 384 клетки. <a href="three-sides/exchange.json">Итоги подсчёта</a>.</p>
 </section>
 <section id="stripes-1049">
 <small>КАДР −1 049　 /　ЦЕНТР</small>
@@ -146,7 +154,7 @@
 <small>КАДР 4 112　 /　85 ДЕТАЛЕЙ</small>
 <h2>Сборка по полосам · палитра фильма</h2>
 <div class="blue-links"><a href="../../mayatnik/romb-2.html?v=1015#preset=puzzle&amp;kind=division&amp;n=3">94 разрыва · Ромб‑2 ↗</a><a href="../../mayatnik/romb-2.html?v=1015#preset=puzzle&amp;kind=division&amp;n=16">256 фаз · Ромб‑2 ↗</a><a href="../../mayatnik/romb-2.html?v=1015#preset=puzzle&amp;kind=halves&amp;n=1&amp;at=1024">Две половины · Ромб‑2 ↗</a></div>
-<p><a href="../../mayatnik/romb-2.html?v=1022#preset=blue-4112&amp;layout=original">Исходная миникарта в Черновике 2 ↗</a> · <a href="original-85.svg">Схема с номерами</a></p>
+<p><a href="../../mayatnik/romb-2.html?v=1023#preset=blue-4112&amp;layout=original">Исходная миникарта в Черновике 2 ↗</a> · <a href="original-85.svg">Схема с номерами</a></p>
 <p>В строке «Уровни» выберите 1, 4, 16 или 64. На поле и миникарте приглушатся остальные детали. Счётчики поворотов и отражений покажут выбранный уровень. «Все» вернёт полную яркость.</p>
 <p>Кнопка «Исходная» возвращает все детали на места до перестановок. По часовой стрелке от верхней вершины идут 1, 4, 16 и 64 детали. Чтобы вернуться к своей сборке, нажмите ↶.</p>
 <p>Стрелка указывает вершину. Белая стрелка вниз в тёмном круге означает поворот на 180°, розовая точка отмечает зеркальное отражение. У одной детали могут быть обе метки. Углы отсчитываются по часовой стрелке от вершины вверх.</p>
