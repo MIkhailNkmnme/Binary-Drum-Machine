@@ -6,9 +6,10 @@
 <title>Бинарный пазл · Два обхода и сборка фаз · Зеркалиус</title>
 <link rel="stylesheet" href="study.css">
 <script defer src="study.js"></script>
+<script defer src="seams.js?v=1"></script>
 </head>
 <body>
-<nav><a href="../Zerkalius-issledovanie.html?v=223">← Исследования</a><a href="#assemble">Сборка фаз ↓</a><a href="https://youtu.be/uLW4ONMzoZs">Фильм ↗</a><a href="../../mayatnik/romb-2.html?v=1007#preset=mirror-85">Ромб‑2 ↗</a></nav>
+<nav><a href="../Zerkalius-issledovanie.html?v=223">← Исследования</a><a href="#assemble">Сборка фаз ↓</a><a href="#seams">Стыки ↓</a><a href="https://youtu.be/uLW4ONMzoZs">Фильм ↗</a><a href="../../mayatnik/romb-2.html?v=1008#preset=mirror-85">Ромб‑2 ↗</a></nav>
 <main>
 <header>
 <small>ЗЕРКАЛИУС　/　ОПЫТ 01　/　23.12.2026</small>
@@ -77,6 +78,30 @@
 <div class="callout">В контрольном опыте 64 фазы перемешаны, повёрнуты и отражены, 22 инвертированы. Решатель получил истории самих кусочков, геометрию маршрута и правило первых двух ходов. Готовое исходное поле использовалось только для проверки результата. Расхождений по значениям и пустотам — 0.</div>
 <h3>Следующие опыты</h3>
 <p>Когда есть один неподписанный снимок, проверить двусмысленные стыки по следующему ходу. Для каждой перестановки рассчитать только изменяемые клетки и отбрасывать вариант после первого противоречия. Для смешанных уровней сначала собрать четыре дочерние фазы в одну родительскую. Отдельный вопрос — какое минимальное число снимков различает все ориентации. Один контур не даёт такого обещания.</p>
+</section>
+<section id="seams">
+<h2>04　Внутренние диагонали · −2 153</h2>
+<p>На ручной раскладке уберите фазу 2. Число единиц при И вырастет с 1 940 до 3 937, граница останется на месте. После автоматической стыковки так можно убрать любую одну фазу из четырёх. Каждую из четырёх границ задают две детали.</p>
+<div id="seam-controls" class="controls">
+<label>Раскладка <select id="seam-position">
+<option value="0">Ручная</option><option value="1" selected>Авто 1 · 72 380</option><option value="2">Авто 2 · 72 369</option><option value="3">Авто 3 · 71 995</option><option value="4">Авто 4 · 71 995</option>
+</select></label>
+<label><input type="checkbox" id="seam-original" checked> Оригинал</label>
+<label>Убрать <select id="seam-omit"><option value="0">—</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+<span>Инверсия　<label><input type="checkbox" id="inv0"> 1</label>　<label><input type="checkbox" id="inv1"> 2</label>　<label><input type="checkbox" id="inv2"> 3</label>　<label><input type="checkbox" id="inv3"> 4</label></span>
+</div>
+<div class="triplet">
+<figure><figcaption>Общая область</figcaption><canvas id="seam-region" width="1023" height="1023"></canvas></figure>
+<figure><figcaption id="seam-a">И</figcaption><canvas id="seam-and" width="1023" height="1023"></canvas></figure>
+<figure><figcaption id="seam-x">XOR</figcaption><canvas id="seam-xor" width="1023" height="1023"></canvas></figure>
+</div>
+<p id="seam-result" aria-live="polite">Загрузка…</p>
+<p id="seam-open" hidden>Открыть четыре фазы в Ромб-2　<a data-mode="and">И ↗</a>　<a data-mode="xor">XOR ↗</a></p>
+<p class="fine">Мятным выделено пересечение четырёх фаз. Оранжевым показаны добавленные клетки после снятия одной фазы. Счётчики единиц относятся только к мятной области. Изображения справа показывают всё наложение. Каждая клетка учитывает только занятые слои. В черновик передаются варианты с четырьмя фазами.</p>
+<h3>Сдвиги от ручной раскладки в клетках</h3>
+<p id="seam-shifts"></p>
+<p>Ось X направлена вправо, Y вниз. Все четыре решения дают минимальную сумму квадратов сдвигов 411. Для каждой пары совмещаем внутренние диагонали по X + Y либо X − Y. Разрешены только целые сдвиги. Оригинал остаётся на месте. Стыковка границ не гарантирует совпадения битов.</p>
+<p><a href="data/seams.csv">Все варианты в CSV</a> · <a href="seams.py">Расчёт</a> · <a href="README.md">Методика</a></p>
 </section>
 <footer>
 <h2>Материалы опыта</h2>

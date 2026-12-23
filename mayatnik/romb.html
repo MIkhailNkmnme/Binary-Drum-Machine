@@ -75,7 +75,8 @@
   <script defer src="mayatnik-rhomb-wave-match.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-copies.js?v=766"></script>
   <script defer src="rhomb-phase-overlay.js?v=761"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=1007"></script>
+  <script defer src="rhomb-phase-map.js?v=1008"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=1008"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
   <script defer src="mayatnik-side-phase-board.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
@@ -119,7 +120,7 @@
   <script defer src="rhomb-button-search.js?v=820"></script>
   <script defer src="rhomb-pass-strip.js?v=951"></script>
   <script defer src="hub-optics.js?v=12"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1007"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1008"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2980,6 +2981,24 @@
     }
     #romb-board[data-phase-editor] #romb-free-phases { width:100%; min-width:0; }
     #romb-free-phases { position:relative; }
+    #romb-free-phases .romb-phase-map {
+      --map-side:clamp(110px,24vmin,232px);
+      position:absolute; z-index:3; right:calc(8px + env(safe-area-inset-right,0px));
+      bottom:calc(var(--romb-bottom-space,42px) + 8px); width:var(--map-side);
+      background:#0c131bec; border:1px solid #354c60; border-radius:5px;
+      pointer-events:none; user-select:none; text-align:center;
+    }
+    #romb-free-phases .romb-phase-map[hidden],
+    #romb-free-phases:is([data-phase-running],[data-phase-view]) .romb-phase-map,
+    .romb-zen:not(.romb-zen-controls) #romb-free-phases .romb-phase-map { display:none!important; }
+    #romb-free-phases .romb-phase-map canvas { display:block; width:var(--map-side); height:var(--map-side); }
+    #romb-free-phases .romb-phase-map output {
+      display:block; margin:0; padding:0 2px 5px; color:#9de8da;
+      font:600 clamp(10px,1.55vmin,13px)/1.3 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+    }
+    @media (max-height:510px) {
+      #romb-free-phases .romb-phase-map { --map-side:clamp(92px,25vh,122px); right:52px; }
+    }
     #romb-free-phases .romb-free-phase-scroll {
       position:relative; height:100vh; height:100dvh; border:0;
     }
@@ -5930,6 +5949,10 @@
               <div class="romb-free-phase-surface">
                 <canvas role="img" aria-label="Результат побитового наложения фаз"></canvas>
               </div>
+            </div>
+            <div class="romb-phase-map" hidden>
+              <canvas role="img" aria-label="Расположение фаз"></canvas>
+              <output aria-live="off"></output>
             </div>
           </div>
           <div id="romb-phase-depth" role="group" aria-label="Вложенность фаз" hidden>

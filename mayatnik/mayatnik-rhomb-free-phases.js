@@ -1285,9 +1285,10 @@
       layout.classList.add("romb-layout-pair");
     }
     const fieldFit=!sides && multiple && menu && options.setBlend && window.RhombPhaseFit?.();
+    const phaseMap=multiple ? window.RhombPhaseMap?.(root,outline) : null;
     const overlayAnchor=fieldFit && menu.querySelector("#romb-phases-fit");
     const phaseOverlay=overlayAnchor ? window.RhombPhaseOverlay?.(overlayAnchor,schedule) : null;
-    let fitTask, fitStatus, fitButtons, fitAt, fitView;
+    let fitTask, fitStatus, fitButtons, fitAt, fitView, seamButton;
     if (fieldFit) {
       fitStatus=document.createElement("output");
       fitStatus.className="romb-fit-status";
@@ -1305,6 +1306,16 @@
         layout.parentElement.append(button);
         return button;
       });
+      if (phaseMap) {
+        seamButton=document.createElement("button");
+        seamButton.type="button";
+        seamButton.className="gz-hx";
+        seamButton.title="Автоматически совместить внутренние диагонали четырёх фаз целыми сдвигами. 1 снизу, 2 справа, 3 слева, 4 сверху. Отменить ↶";
+        seamButton.setAttribute("aria-label",seamButton.title);
+        seamButton.innerHTML='<span class="gz-nm">Автостык</span>';
+        seamButton.onclick=fitSeams;
+        layout.parentElement.append(seamButton);
+      }
       fitView=document.createElement("button");
       fitView.type="button";
       fitView.className="gz-hx";
@@ -2336,7 +2347,25 @@
       }
       fitStatus.hidden=!visible;
       fitView.hidden=!visible;
+      if (seamButton) {
+        seamButton.hidden=!visible || !(snapshot.treeMask&2);
+        seamButton.disabled=!!fitTask || !!snapshot?.windowed;
+      }
       if (visible && snapshot.windowed) fitStatus.textContent="Нужно полное поле";
+    }
+    function fitSeams() {
+      if (!snapshot || !positions || fitTask || drag || pan || snapshot.windowed || snapshot.viewOnly) return;
+      options.pause();
+      const result=phaseMap.fit(snapshot,positions,orientation,tileSize);
+      if (result.error) { fitStatus.textContent=result.error; return; }
+      if (result.points.some(([x,y],j)=>positions[j+1][0]!==x || positions[j+1][1]!==y)) {
+        remember();
+        result.points.forEach((point,j)=>{ positions[j+1]=point; });
+        phaseOverview();
+        commit();
+      }
+      fitAt=snapshot.at;
+      fitStatus.textContent="Уровень 4 · стык 4/4 · общих клеток "+result.count;
     }
     // Read the same cells as the renderer, including the user's existing
     // transpositions and reflections. Only translations are changed by fit.
@@ -3019,6 +3048,7 @@
       if (snapshot.phaseZoom) options.onScale?.();
       constrainDesk?.();
       const points = shownPositions(undefined,true);
+      phaseMap?.paint(snapshot,points,orientation,tileSize,active);
       const [x,y,right,bottom]=tileBox(active,points[active]);
       const scaleLabel = pixelsPerCell < snapshot.cellSize ? " · обзор " + Math.round(100 * pixelsPerCell / snapshot.cellSize) + "%" : "";
       const activeW=right-x,activeH=bottom-y;
@@ -3543,6 +3573,7 @@
       snapshot = raster = null;
       if (multiple) { info.hidden=true;hoveredPhase=null; }
       phaseOverlay?.update(null);
+      phaseMap?.paint(null);
       lastFit=null;
       previewIndex = null;
       followMotionFrame = undefined;
