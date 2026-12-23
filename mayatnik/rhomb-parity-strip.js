@@ -598,10 +598,27 @@
     const currentPart=el('output',{className:'parity-current'});
     currentPart.setAttribute('aria-live','polite');
     const onField=()=>!!grid && !popup && !expanded && isOpen();
-    let columnMode=false, stack=null;
-    const stacked=()=>columnMode && onField();
-    // The rail stores two independent unsigned masks. They never filter the
-    // miniature list. A deliberate queue step temporarily overrides the field.
+    let columnMode=false, stack=null, mixOnly=false;
+    const stacked=()=>columnMode && onField() && !mixOnly;
+    function syncMixLayout(mixing) {
+      const only=onField() && mixing;
+      if (mixOnly===only) return;
+      mixOnly=only;
+      root.toggleAttribute('data-mix-only',only);
+      root.toggleAttribute('data-column',stacked());
+      stackButton.disabled=only;
+      stackButton.setAttribute('aria-pressed',String(stacked()));
+      stack=null;
+      inlineKey='';
+      panX=scrollHeightKey=0;
+      rows.scrollTop=0;
+      if (only) {
+        currentPart.remove();
+        nearby.clear();
+      }
+    }
+    // Two independent masks select the union on the main field. A deliberate
+    // queue step temporarily restores the individual previews.
     const rankRows=[];
     let mixButton, rankState;
     const marked=(masks,side,n)=>!!bitAt(masks[side],n);
@@ -620,8 +637,8 @@
       const o=rankState=options();
       if (mixButton.getAttribute('aria-pressed')!==String(o.mixing)) {
         mixButton.setAttribute('aria-pressed',String(o.mixing));
-        mixButton.title=o.mixing ? 'Вернуться к одной миниатюре' :
-          'Объединить отмеченные чётные и нечётные разряды на основном поле';
+        mixButton.title=o.mixing ? 'Вернуть миниатюры и одиночный разряд' :
+          'Скрыть миниатюры и показать только отмеченные разряды';
       }
       for (const row of rankRows) row.refresh();
     }
@@ -634,12 +651,7 @@
       mixButton.onclick=()=>{
         const enable=!options().mixing;
         queue?.stop();
-        const o=options(), masks=o.rankMix.masks.slice();
-        if (enable && !masks[0] && !masks[1]) {
-          const part=o.parityOnly || {side:1,depth:1};
-          masks[part.side]=(1<<(part.depth-1))>>>0;
-        }
-        setMix(masks,enable);
+        setMix(options().rankMix.masks.slice(),enable);
       };
       for (const side of [1,0]) {
         const label=side ? 'Нечётные' : 'Чётные';
@@ -726,6 +738,7 @@
       panel.hidden=onField();
       if (!onField()) currentPart.remove();
       root.toggleAttribute('data-on-field',onField());
+      syncMixLayout(options().mixing);
       if (levelRail) {
         if (onField() || popup) {
           rows.before(levelRail);
@@ -988,9 +1001,9 @@
         if (currentPart.textContent!==label) currentPart.textContent=label;
       } else currentPart.remove();
       const frame=rows.getBoundingClientRect();
-      // Reserve the two remaining palette groups, including dragged positions.
+      // A mix occupies the space otherwise reserved for the palette groups.
       let gutter=0;
-      for (const group of gridItems) {
+      for (const group of mixOnly ? [] : gridItems) {
         if (group.hidden || group.parentElement!==grid) continue;
         const r=group.getBoundingClientRect();
         if (!r.width || r.bottom<=frame.top || r.top>=frame.bottom) continue;
@@ -1004,48 +1017,56 @@
       if (stacked()) return stackColumns(chosen,frame,left,right,w,h,ratio);
       // The camera's fit box stays independent of the number of thumbnails.
       const width=Math.max(1,right-left), cx=w/2;
-      const fitWidth=Math.min(width*.48,h*.74/ratio), fitHeight=fitWidth*ratio;
-      const fieldW=Math.min(width,displayW ? displayW+2 : fitWidth);
+      const fitWidth=mixOnly ? Math.max(1,width-2) : Math.min(width*.48,h*.74/ratio);
+      const fitHeight=mixOnly ? Math.max(1,h-2) : fitWidth*ratio;
+      const fieldW=displayW ? displayW+2 : fitWidth;
       const fieldH=displayH ? displayH+2 : fitHeight;
-      panLimit=Math.max(0,(displayW+2-fieldW)/2);
+      // Reserve stable thumbnail slots. The main raster may extend under
+      // them, and every edge can still be panned back into the clear opening.
+      panLimit=Math.max(0,(fieldW-(mixOnly ? width : fitWidth))/2);
       panX=Math.max(-panLimit,Math.min(panLimit,panX));
-      const {cols,rows:sideRows,pitch,sideCount,lower,perRow}=
-        fitThumbnails(pairs.length,width,h,fieldW,fieldH,ratio);
+      const {cols,rows:sideRows,pitch,sideCount,lower,perRow}=mixOnly
+        ? {rows:0,pitch:0,lower:0}
+        : fitThumbnails(pairs.length,width,h,fitWidth,fitHeight,ratio);
       const rowH=pitch*ratio;
-      const below=Math.max(fieldH,h-lower*rowH);
-      const top=(below-fieldH)/2;
+      const below=Math.max(fitHeight,h-lower*rowH);
+      const top=Math.max(0,(below-fieldH)/2);
       const limit=Math.min(2048,Math.max(128,Math.ceil(2*Math.max(pitch,rowH)*(devicePixelRatio||1))));
       if (previewLimit!==limit || lastPitch!==pitch) generation++;
       previewLimit=limit;
       lastPitch=pitch;
       body.style.width=w+'px';
-      body.style.height=Math.max(h,Math.ceil(fieldH+lower*rowH))+'px';
-      if (scrollHeightKey!==fieldH) {
-        scrollHeightKey=fieldH;
-        rows.scrollTop=Math.max(0,(fieldH-h)/2);
+      const scrollHeight=Math.ceil(Math.max(h,Math.max(fieldH,below)+lower*rowH));
+      body.style.height=scrollHeight+'px';
+      if (scrollHeightKey!==scrollHeight) {
+        scrollHeightKey=scrollHeight;
+        rows.scrollTop=Math.max(0,(fieldH-below)/2);
       }
-      const sideTop=(Math.min(h,below)-sideRows*rowH)/2+(fieldH>h ? rows.scrollTop : 0);
+      const offsetY=Math.min(rows.scrollTop,Math.max(0,fieldH-below));
+      const sideTop=(Math.min(h,below)-sideRows*rowH)/2+offsetY;
       function tile(box,centre,y) {
         const size=Math.max(1,pitch-clearance/Math.min(1,ratio));
         placeTile(box,centre-size/2,y+(pitch-size)*ratio/2,size,Math.max(1,size*ratio));
       }
       function placeSide(box,i,sign) {
-        const offset=fieldW/2+(i%cols+.5)*pitch;
+        const offset=fitWidth/2+(i%cols+.5)*pitch;
         tile(box,cx+sign*offset,sideTop+Math.floor(i/cols)*rowH);
       }
-      if (lower) tile(original,cx,below);
-      else placeSide(original,pairs.length,1);
-      pairs.forEach((pair,i)=>{
-        if (i<sideCount) {
-          placeSide(pair[1],i,-1);
-          placeSide(pair[0],i,1);
-        } else {
-          const k=i-sideCount, y=below+Math.floor(k/perRow)*rowH;
-          const distance=(k%perRow+1)*pitch;
-          tile(pair[1],cx-distance,y);
-          tile(pair[0],cx+distance,y);
-        }
-      });
+      if (!mixOnly) {
+        if (lower) tile(original,cx,below+offsetY);
+        else placeSide(original,pairs.length,1);
+        pairs.forEach((pair,i)=>{
+          if (i<sideCount) {
+            placeSide(pair[1],i,-1);
+            placeSide(pair[0],i,1);
+          } else {
+            const k=i-sideCount, y=below+offsetY+Math.floor(k/perRow)*rowH;
+            const distance=(k%perRow+1)*pitch;
+            tile(pair[1],cx-distance,y);
+            tile(pair[0],cx+distance,y);
+          }
+        });
+      }
       scrollBar.hidden=rows.scrollHeight<=rows.clientHeight;
       if (!scrollBar.hidden) {
         scrollBar.style.height=rows.clientHeight+'px';
@@ -1054,7 +1075,8 @@
       }
       const x=frame.left+rows.clientLeft+2+cx, y=frame.top+2+top-rows.scrollTop;
       const visibleTop=Math.max(frame.top+2,y);
-      updateArea({column:false,left:x-fieldW/2,right:x+fieldW/2,top:visibleTop,
+      const halfView=Math.min(width/2,fieldW/2+Math.abs(panX));
+      updateArea({column:false,mixOnly,left:x-halfView,right:x+halfView,top:visibleTop,
         bottom:Math.max(visibleTop,Math.min(frame.bottom-2,y+fieldH)),playerTop:frame.bottom,
         fitWidth,fitHeight,centerX:x+panX,centerY:y+fieldH/2});
     }
@@ -1063,7 +1085,7 @@
       const only=options().parityOnly;
       const compare=!!(only && cards[only.depth-1]);
       if (!gallery()) return;
-      if (!stacked()) for (const card of cards) nearby.add(card);
+      if (!stacked() && !mixOnly) for (const card of cards) nearby.add(card);
       schedule();
       const count=cards.length;
       const pairs=cards.map(card=>card.sides.map(side=>side.box));
@@ -1320,7 +1342,7 @@
       schedule();
     }
     function schedule(){
-      if (raf || !nearby.size || !snapshot || !isOpen()) return;
+      if (mixOnly || raf || !nearby.size || !snapshot || !isOpen()) return;
       raf=(popup || window).requestAnimationFrame(()=>{
         raf=0;
         // Paint small sets together, yielding between pairs on large fields.
@@ -1603,6 +1625,7 @@
     const fmt=new Intl.NumberFormat('ru-RU');
     function sync(current,maxDepth,refreshTrack=false){
       const o=options(), only=o.parityOnly;
+      syncMixLayout(o.mixing);
       refreshRanks();
       if (!root.hidden) {
         selected.hidden=!only;

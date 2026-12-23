@@ -13871,7 +13871,8 @@
       paintScene.packed = packedFieldRows();
       const assembly = layoutAssembly(ratio);
       const isolated = isolatedAssembly();
-      const bounds = projectedBounds();
+      const projected = projectedBounds();
+      const bounds = projected.base && inkLab?.stripViewport?.()?.mixOnly ? projected.base : projected;
       const shared = seekTarget === null && !pendingAnimatrix && !fieldWave?.computing ? pendingSharedView : null;
       if (shared) {
         restoreSharedView(shared);
@@ -14238,7 +14239,7 @@
       const raster = wave ? {x, y, bounds} : fieldRaster(x, y, scale, bounds);
       positionTransport(raster, scale, rect, w, h, wholeStudy || cycling);
       if (fieldActions) {
-        const showActions = hasMainField && !editConstruction && !builder?.editing && !scenePlayer && !view.gifCrop.enabled;
+        const showActions = hasMainField && (!editConstruction || stripBox) && !builder?.editing && !scenePlayer && !view.gifCrop.enabled;
         const screen = phaseGrid ? fieldScreenRect(rect,0,0,w,h,1,phaseGrid) :
           hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
         // Editing hides the motion frame and its action zones, but the
@@ -14420,13 +14421,13 @@
       if (hubOptics?.active && !blending)
         hubOptics.display(words,averageField || labeled ? null : paintBitPlanes.get(words),w,h,colorWords);
       context.putImageData(pixels, 0, 0);
-      if (!fillOnly && !hideBuilderGuides) {
+      if (!fillOnly && !hideBuilderGuides && !stripBox?.mixOnly) {
         if (!windowBox) paintFieldGuides(context, raster.x, raster.y, scale, ratio, styles);
         if (!wholePair && !wholeStudy && !rhombLayout) paintBitCenterGrid(context, raster, scale);
       }
       triangleViewport = {x, y, scale, width: w, height: h};
-      paintTriangleLayer(context);
-      const phases = !compare && options.cornerPhases && !view.gifCrop.enabled;
+      if (!stripBox?.mixOnly) paintTriangleLayer(context);
+      const phases = !stripBox?.mixOnly && !compare && options.cornerPhases && !view.gifCrop.enabled;
       const phaseGeometry = {width:w, height:h, scale, bounds, x, y, wholeSingle, wholePair, cornersStudy,
         rhombPair:liveRhombPair(),
         mirrorRhombCrop:rhombLayout && !wholeSingle};
@@ -14449,9 +14450,9 @@
       paintGifCrop(context, canvas, view, x, y, scale, ratio);
       if (editConstruction) {
         clearVertexFlash();
-        if (stripBox?.column) constructionEditor.hide();
+        if (stripBox?.column || stripBox?.mixOnly) constructionEditor.hide();
         else fourTips.drawBounds(context,depth,frame,options,field,x,y,scale,ratio,constructionEditor);
-      } else if (paintScene.packed || builder?.active || compare || wholeStudy || (options.cornerPhases && options.cornerRhombs)) clearVertexFlash();
+      } else if (stripBox?.mixOnly || paintScene.packed || builder?.active || compare || wholeStudy || (options.cornerPhases && options.cornerRhombs)) clearVertexFlash();
       else paintVertexFlash({x, y, scale, width:w, height:h}, rect);
       if (assembly === "sides" && !compare) paintSideAssemblies(ratio, scale, x, y, marks, sideStrobePhase);
       paintOverview(overviewFrame, marks, styles);
@@ -24406,7 +24407,7 @@
         motionContourCache=trackContourCache;
         return contour;
       }
-      const track=trackContour(bounds,turns);
+      const track=fixedMotionField() && trackContour(bounds,turns);
       if (track) return track;
     }
     const key = [sideFrameKey(), statisticsPaintRevision, turns, bounds.left, bounds.top,
@@ -24414,14 +24415,15 @@
     if (motionContourCache?.source === field.val && motionContourCache.key === key)
       return motionContourCache.result;
     const {W, val} = field, {origin, band} = fieldColumns();
-    const parity = renderedRowParity(), selection = projection && {...projection};
+    const rowOrigin=fieldRowOrigin(), parity=renderedRowParity(rowOrigin), selection=projection && {...projection};
     const {left, top, right, bottom} = bounds;
     function occupied(x,y) {
       if (x<left || x>=right || y<top || y>=bottom) return false;
-      if (selection) return selectedFieldBit(selection,y,x)>=0;
-      if (parity>=0 && (y&1)!==parity) return false;
-      const col = sourceColumn(x+origin,W,band), bit = val[y*W+col];
-      return bit>=0 && !(hiddenCheckerBits && hidesCheckerCell(y,col,bit));
+      const row=y+rowOrigin;
+      if (selection) return selectedFieldBit(selection,row,x)>=0;
+      if (parity>=0 && (row&1)!==parity) return false;
+      const col = sourceColumn(x+origin,W,band), bit = val[row*W+col];
+      return bit>=0 && !(hiddenCheckerBits && hidesCheckerCell(row,col,bit));
     }
     const result=traceFieldOutline(bounds,occupied,turns);
     motionContourCache={source:val,key,result};
@@ -24497,22 +24499,26 @@
 
   function positionMotionFrame(box, bounds, projection, strip) {
     if (!motionFrame) return;
-    const enabled = box && bounds && !constructionBounds && fixedMotionField() && !options.square &&
-      !frameSequenceActive() && !rhombCopiesActive() && !paintScene.packed && !manualFilm?.active;
-    const contour = enabled && motionContour(bounds,projection,strip);
-    motionFrame.toggleAttribute("hidden", !contour);
+    const enabled = box && bounds && (strip || (!constructionBounds && fixedMotionField())) &&
+      !frameSequenceActive() && !rhombCopiesActive() && !manualFilm?.active;
+    const contour = enabled && !options.square && !paintScene.packed && motionContour(bounds,projection,strip);
+    // The strip also supports empty fields and projections without a cell
+    // contour. Outline their projected viewport without inventing a bit mask.
+    const visible=!!contour || (enabled && strip);
+    motionFrame.toggleAttribute("hidden", !visible);
     motionHitBox=contour ? box : null;
-    if (!enabled) return;
-    if (!contour) return null;
-    const {cols,rows,x0,y0,x1,y1,d,leftY,rightY,rightEnd,topX,bottomX}=contour;
-    const sx=x=>box.left+(box.right-box.left)*x/cols;
-    const sy=y=>box.top+(box.bottom-box.top)*y/rows;
+    if (!visible) return;
+    const {cols,rows,d}=contour || {cols:1,rows:1,d:"M0 0H1V1H0Z"};
     const css = `left:${box.left}px;top:${box.top}px;width:${box.right-box.left}px;height:${box.bottom-box.top}px`;
     if (motionFrame.getAttribute("style") !== css) motionFrame.setAttribute("style", css);
     const viewBox="0 0 "+cols+" "+rows;
     if (motionFrame.getAttribute("viewBox")!==viewBox) motionFrame.setAttribute("viewBox",viewBox);
     const path=motionFrame.firstElementChild;
     if (path.getAttribute("d")!==d) path.setAttribute("d",d);
+    if (!contour) return null;
+    const {x0,y0,x1,y1,leftY,rightY,rightEnd,topX,bottomX}=contour;
+    const sx=x=>box.left+(box.right-box.left)*x/cols;
+    const sy=y=>box.top+(box.bottom-box.top)*y/rows;
     return {left:sx(x0),right:sx(x1),top:sy(y0),bottom:sy(y1),
       width:x1-x0,height:y1-y0,count:leftY-y0+1,
       topInset:x1-topX,bottomInset:x1-bottomX,rightBottom:sy(rightEnd),
@@ -24599,7 +24605,7 @@
     };
     draftZoomBounds = sideWorkspace ? null : inStrip && !stripBox.column ? stripBox :
       {left:from, right:to, top:field.top, bottom:field.bottom};
-    if (inStrip && !stripBox.column && contour)
+    if (inStrip && !stripBox.column)
       fieldStage.style.setProperty("--strip-frame-clip",stripClip(stripBox,field));
     fieldActions.hidden = false;
     fieldStage.toggleAttribute("data-romb-field-actions", !sideWorkspace);

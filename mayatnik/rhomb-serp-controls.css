@@ -888,6 +888,10 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
         }
       }
       & .parity-side { pointer-events:auto; padding:0; }
+      &[data-mix-only] .parity-side { display:none !important; }
+      /* Keep the backing inside the same silhouette as the preview. Empty
+         cells must not reveal the independently zoomed field underneath. */
+      &:not([data-column]) .parity-side > canvas { background:var(--romb-field-background,#0b1620); }
       &:not([data-column]) .parity-side > button { touch-action:none; }
       &:not([data-column]) .parity-original::after {
         content:"ЧБ"; position:absolute; left:50%; bottom:5%; translate:-50% 0;
@@ -1005,10 +1009,16 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   /* Keep the top tabs live. Hide other groups without changing their
      layout slots, saved positions or expanded state. */
   #rhomb-pendulum:not(.romb-zen:not(.romb-zen-controls)):has(#romb-parity-strip[data-on-field]:not([hidden])) {
-    & #romb-motion-frame { stroke:#a4b9c3; stroke-width:1px; }
+    & #romb-motion-frame:not([hidden]) {
+      display:block; stroke:#a4e4ee; stroke-width:1.5px;
+      filter:drop-shadow(0 0 1px #06101b);
+    }
+    &:has(#romb-parity-strip[data-mix-only]) :is(#romb-field-axis,#romb-vertex-overlay,#romb-construction-editor,#romb-controls > .level-grid-item) {
+      &, & * { visibility:hidden !important; pointer-events:none !important; }
+    }
     & .romb-field-action-zone:not([data-lower-zone]) > .romb-field-action { z-index:5; }
     & .romb-field-action-zone:not([data-lower-zone]) > .romb-field-shade { z-index:6; }
-    &:has(#romb-parity-strip[data-comparing]) #romb-motion-frame { stroke:#ffcc68; }
+    &:has(#romb-parity-strip[data-comparing]) #romb-motion-frame:not([hidden]) { stroke:#ffcc68; }
     /* The scrollable column includes its own copy of the field at the top. */
     &:has(#romb-parity-strip[data-column]) :is(#romb-field,#romb-motion-frame) {
       visibility:hidden; pointer-events:none;
