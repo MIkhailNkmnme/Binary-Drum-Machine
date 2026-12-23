@@ -1733,8 +1733,7 @@ html.romb-hub-scene #rhomb-pendulum #romb-hub-presets {
 html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
   --hub-digit:12px;
   &.romb-draft-mobile { --hub-digit:10px; }
-  & .hub-digit-measure { position:absolute; width:1ch; height:0; visibility:hidden; pointer-events:none; }
-  & .hub-digit-measure, & #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) > span {
+  & #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) > span {
     font:600 var(--hub-digit)/14px monospace; font-variant-numeric:tabular-nums;
   }
   & #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
@@ -1858,9 +1857,10 @@ html.hub-lens-pinned #rhomb-pendulum #hub-lens-scale { color:#ffcd79; }
   display:block; padding:1px 5px; color:#a6efff; background:#081723;
   font:bold 12px/15px monospace; text-align:center; white-space:nowrap;
 }
-html.romb-hub-scene #rhomb-pendulum .romb-hub-player #romb-hub-brand-anchor {
-  & #romb-brand-frame-marker { translate:none; }
-}
+/* The embedded grid assigns the old transport to Play. The measured
+   scrubber uses coordinates relative to the entire strip on every screen. */
+html.romb-hub-scene #romb-hub-brand-anchor #romb-frame-control.romb-brand-frame-scrubber { grid-area:auto; }
+html.romb-hub-scene #rhomb-pendulum .romb-hub-player #romb-hub-brand-anchor #romb-brand-frame-marker { translate:none; }
 #rhomb-pendulum #hub-lens-detail {
   position:fixed; z-index:67; translate:-50% -50%; pointer-events:none;
   width:105px; height:105px; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
@@ -1876,75 +1876,79 @@ html.romb-draft-two #rhomb-pendulum #romb-view-group .romb-zoom-rail > #romb-len
 
 /* Cut both pointers and the Play diamond out of the black backing
    and the progress layer. Their left edges have different origins. */
-html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
   --hub-depth:var(--hub-strip-depth,var(--romb-play-size,36px));
   --speed-half:var(--hub-depth);
   --hub-tip-depth:50%;
-  /* Keep the top notch fixed. Only a lone marker extends a line below it. */
-  &:has(#romb-brand-actual-frame[hidden]) #romb-brand-target-frame {
-    background:linear-gradient(white,white) center bottom / 1px calc(100% - var(--hub-tip-depth)) no-repeat;
+}
+/* Only a lone marker extends a line below the notch. */
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor:has(#romb-brand-actual-frame[hidden]) #romb-brand-target-frame { background:linear-gradient(white,white) center bottom / 1px calc(100% - var(--hub-tip-depth)) no-repeat; }
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor:has(#romb-brand-actual-frame:not([hidden])) { --hub-pair-mask:#000; }
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor[data-panel-ends]::before,
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor::after {
+  height:var(--hub-depth);
+  --tip-x:calc(var(--hub-fill-tip) - var(--origin));
+  --small-tip-x:calc(var(--hub-small-tip) - var(--origin));
+  --play-x:calc(var(--hub-play-left) - var(--origin));
+  mask:
+    conic-gradient(from -45deg at var(--tip-x) var(--hub-tip-depth),transparent 0deg 90deg,#000 90deg 360deg),
+    repeating-conic-gradient(from -45deg at var(--small-tip-x) var(--hub-tip-depth),
+      var(--hub-pair-mask,transparent) 0deg 90deg,transparent 90deg 180deg),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2' preserveAspectRatio='none'%3E%3Cpath d='M1 0L2 1 1 2 0 1Z'/%3E%3C/svg%3E")
+    var(--play-x) bottom / var(--hub-play-width) var(--hub-play-height) no-repeat;
+  mask-composite:subtract,add;
+}
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor[data-panel-ends]::before { --origin:var(--reset-start); }
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-play::after { background:transparent; }
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor::after {
+  content:""; position:absolute; pointer-events:none; z-index:4;
+  --origin:var(--hub-fill-left);
+  bottom:0; left:var(--origin); width:var(--hub-fill-width,0px);
+  clip-path:polygon(0 0,100% 0,calc(100% - var(--hub-fill-end-inset)) 100%,var(--hub-fill-start-inset) 100%);
+  --green:rgb(54 240 135 / var(--hub-progress-alpha,20%));
+  background:linear-gradient(to right,
+    var(--green) var(--tip-x),
+    rgb(172 105 255 / var(--hub-seek-alpha,28%)) var(--tip-x) var(--small-tip-x),
+    var(--green) var(--small-tip-x));
+}
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor[data-frame-drag]::after { --hub-progress-alpha:32%; --hub-seek-alpha:42%; }
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-actual-frame:not([hidden]),#romb-speed-value) {
+  display:flex; align-items:flex-start; justify-content:center;
+  height:var(--hub-depth); padding:0;
+}
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-actual-frame:not([hidden]),#romb-speed-value) > span {
+  position:relative; inset:auto; height:var(--strip-height); line-height:var(--strip-height);
+  margin:0; padding:0; transform:none; translate:none; white-space:nowrap;
+  color:white; text-shadow:0 1px 2px #000,0 -1px 2px #000;
+  user-select:none; touch-action:none;
+}
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-actual-frame) { top:auto; bottom:0; transform:translateX(-50%); min-width:24px; }
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor:has(#romb-brand-actual-frame:not([hidden])) :is(#romb-brand-target-frame,#romb-brand-actual-frame) > span {
+  display:block; height:auto; line-height:1;
+  text-box:trim-both cap alphabetic;
+}
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-actual-frame)[data-lower-label] > span { align-self:flex-end; translate:var(--hub-label-shift) 0; }
+/* Leave the lower half available for Play and the step labels. */
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-brand-frame-grip { inset:0 0 50%; }
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-speed-value { top:100%; --romb-pointer-width:calc(2 * var(--hub-depth)); }
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-speed-value::before { background:rgb(172 105 255 / 48%) !important; }
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-speed[data-speed-preview] ~ #romb-speed-value::before { background:rgb(172 105 255 / 68%) !important; }
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor .romb-frame-speed .value-control { clip-path:none; }
+
+/* Older WebKit skips the scoped transport reset and CSS nesting. */
+@supports not selector(&) {
+  html.romb-hub-scene #rhomb-pendulum #romb-hub-brand-anchor .romb-brand-label {
+    align-items:center; padding-block:0;
   }
-  &:has(#romb-brand-actual-frame:not([hidden])) { --hub-pair-mask:#000; }
-  &[data-panel-ends]::before, &::after {
-    height:var(--hub-depth);
-    --tip-x:calc(var(--hub-fill-tip) - var(--origin));
-    --small-tip-x:calc(var(--hub-small-tip) - var(--origin));
-    --play-x:calc(var(--hub-play-left) - var(--origin));
-    mask:
-      conic-gradient(from -45deg at var(--tip-x) var(--hub-tip-depth),transparent 0deg 90deg,#000 90deg 360deg),
-      repeating-conic-gradient(from -45deg at var(--small-tip-x) var(--hub-tip-depth),
-        var(--hub-pair-mask,transparent) 0deg 90deg,transparent 90deg 180deg),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2' preserveAspectRatio='none'%3E%3Cpath d='M1 0L2 1 1 2 0 1Z'/%3E%3C/svg%3E")
-      var(--play-x) bottom / var(--hub-play-width) var(--hub-play-height) no-repeat;
-    mask-composite:subtract,add;
+  html.romb-hub-scene #rhomb-pendulum #romb-hub-brand-anchor #romb-frame-control::before,
+  html.romb-hub-scene #rhomb-pendulum #romb-hub-brand-anchor #romb-frame-control::after,
+  html.romb-hub-scene #rhomb-pendulum #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-actual-frame)::before,
+  html.romb-hub-scene #rhomb-pendulum #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-actual-frame)::after {
+    content:none;
   }
-  &[data-panel-ends]::before { --origin:var(--reset-start); }
-  & #romb-play::after { background:transparent; }
-  &::after {
-    content:""; position:absolute; pointer-events:none; z-index:4;
-    --origin:var(--hub-fill-left);
-    bottom:0; left:var(--origin); width:var(--hub-fill-width,0px);
-    clip-path:polygon(0 0,100% 0,calc(100% - var(--hub-fill-end-inset)) 100%,var(--hub-fill-start-inset) 100%);
-    --green:rgb(54 240 135 / var(--hub-progress-alpha,35%));
-    background:linear-gradient(to right,
-      var(--green) var(--tip-x),
-      rgb(172 105 255 / var(--hub-seek-alpha,48%)) var(--tip-x) var(--small-tip-x),
-      var(--green) var(--small-tip-x));
+  html.romb-hub-scene #rhomb-pendulum #romb-hub-brand-anchor .romb-brand-frame-value > span {
+    background:transparent; font:bold 10px/1 monospace;
   }
-  &[data-frame-drag]::after { --hub-progress-alpha:55%; --hub-seek-alpha:68%; }
-  & #romb-brand-target-frame, & #romb-brand-actual-frame:not([hidden]), & #romb-speed-value {
-    display:flex; align-items:flex-start; justify-content:center;
-    height:var(--hub-depth); padding:0;
-    & > span {
-      position:relative; inset:auto; height:var(--strip-height); line-height:var(--strip-height);
-      margin:0; padding:0; transform:none; translate:none; white-space:nowrap;
-      color:white; text-shadow:0 1px 2px #000,0 -1px 2px #000;
-      user-select:none; touch-action:none;
-    }
-  }
-  & #romb-brand-target-frame, & #romb-brand-actual-frame {
-    top:auto; bottom:0; transform:translateX(-50%); min-width:24px;
-  }
-  /* Align the visible digits to the strip edges, leaving the space
-     between the two labels. The grip stays on the full-size output. */
-  &:has(#romb-brand-actual-frame:not([hidden])) :is(#romb-brand-target-frame,#romb-brand-actual-frame) > span {
-    display:block; height:auto; line-height:1;
-    text-box:trim-both cap alphabetic;
-  }
-  & :is(#romb-brand-target-frame,#romb-brand-actual-frame)[data-lower-label] > span {
-    align-self:flex-end; translate:var(--hub-label-shift) 0;
-  }
-  /* Lower half passes taps to Play and the step labels. The transport
-     already accepts horizontal drags on all three and on the track. */
-  & #romb-brand-frame-grip { inset:0 0 50%; }
-  & #romb-speed-value {
-    top:100%; --romb-pointer-width:calc(2 * var(--hub-depth));
-    &::before { background:rgb(172 105 255 / 48%) !important; }
-  }
-  & #romb-speed[data-speed-preview] ~ #romb-speed-value::before {
-    background:rgb(172 105 255 / 68%) !important;
-  }
-  & .romb-frame-speed .value-control { clip-path:none; }
 }
 
 /* The two time directions share the reserved space between the Hub tabs. */

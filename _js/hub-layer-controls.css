@@ -108,27 +108,26 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
 
 /* The triangles continue the two adjoining 45-degree edges. The 4 px gap
    adds 2 px to the half-width, keeping the vertical edge inside the rail. */
-#hubSceneViewButtons .hubZoomTools {
-  position:relative; display:flex; width:44px; height:44px;
-  & [hidden] { display:none!important; }
-  & [data-hub-view="digits"] {
-    position:absolute; right:calc(100% + 2px); top:0;
-    font:16px/1 HubSerp,monospace;
-    & polygon + polygon { visibility:hidden; }
-    &:is(:active,[aria-pressed="true"]) polygon + polygon { visibility:visible; }
-    &[aria-pressed="true"] { background:#11597a; color:white; }
-  }
-  & output {
-    position:absolute; right:0; z-index:2; width:24px; height:48px; box-sizing:border-box; padding-left:6px;
-    pointer-events:none; user-select:none; isolation:isolate;
-    display:grid; place-items:center; font:bold 14px/1 monospace;
-    color:#44ed96; background:currentColor; clip-path:polygon(0 50%,100% 0,100% 100%);
-    &::before { content:""; position:absolute; inset:2px 1px 2px 1.5px; z-index:-1; background:#09161e; clip-path:inherit; }
-    &[data-unit] { color:#94a2ab; }
-    &[data-pair] { font-size:11px; }
-    &[data-long] { font-size:8px; }
-  }
+#hubSceneViewButtons .hubZoomTools { position:relative; display:flex; width:44px; height:44px; }
+#hubSceneViewButtons .hubZoomTools [hidden] { display:none!important; }
+#hubSceneViewButtons .hubZoomTools [data-hub-view="digits"] {
+  position:absolute; right:calc(100% + 2px); top:0;
+  font:16px/1 HubSerp,monospace;
 }
+#hubSceneViewButtons .hubZoomTools [data-hub-view="digits"] polygon + polygon { visibility:hidden; }
+#hubSceneViewButtons .hubZoomTools [data-hub-view="digits"]:is(:active,[aria-pressed="true"]) polygon + polygon { visibility:visible; }
+#hubSceneViewButtons .hubZoomTools [data-hub-view="digits"][aria-pressed="true"] { background:#11597a; color:white; }
+#hubSceneViewButtons .hubZoomTools output {
+  position:absolute; right:0; z-index:2; width:24px; height:48px; box-sizing:border-box; padding-left:6px;
+  pointer-events:none; user-select:none; isolation:isolate;
+  display:grid; place-items:center; font:bold 14px/1 monospace;
+  color:#44ed96; background:currentColor; clip-path:polygon(0 50%,100% 0,100% 100%);
+}
+#hubSceneViewButtons .hubZoomTools output::before { content:""; position:absolute; inset:2px 1px 2px 1.5px; z-index:-1; background:#09161e; clip-path:inherit; }
+#hubSceneViewButtons .hubZoomTools output[data-unit] { color:#94a2ab; }
+#hubSceneViewButtons .hubZoomTools output[data-pair] { font-size:11px; }
+#hubSceneViewButtons .hubZoomTools output[data-long] { font-size:8px; }
+
 #hubSceneZoomValue { top:22px; }
 #hubSceneViewButtons #hubSceneZoomBelow { bottom:22px; }
 #hubSceneViewButtons #hubSceneZoomBelow:not([data-unit]) { color:#ff8686; }
@@ -160,9 +159,9 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
   --view-edge:color-mix(in srgb,var(--view-accent) 52%,#08121d);
   color:#fff;
   background:linear-gradient(var(--view-edge),color-mix(in srgb,var(--view-accent) 30%,#08121d) 50%,var(--view-edge));
-  & polygon { stroke:var(--view-accent); }
-  & polygon + polygon { visibility:hidden; }
-  &:is(:hover,:focus-visible,:active,[aria-pressed="true"]) polygon:first-child { stroke:#fff; }
-  &:is(:active,[aria-pressed="true"]) polygon + polygon { visibility:visible; }
-  &:focus-visible polygon:first-child { stroke-dasharray:4 2; }
 }
+#hubSceneViewButtons button[data-hub-view]:not([data-hub-view="digits"]) polygon { stroke:var(--view-accent); }
+#hubSceneViewButtons button[data-hub-view]:not([data-hub-view="digits"]) polygon + polygon { visibility:hidden; }
+#hubSceneViewButtons button[data-hub-view]:not([data-hub-view="digits"]):is(:hover,:focus-visible,:active,[aria-pressed="true"]) polygon:first-child { stroke:#fff; }
+#hubSceneViewButtons button[data-hub-view]:not([data-hub-view="digits"]):is(:active,[aria-pressed="true"]) polygon + polygon { visibility:visible; }
+#hubSceneViewButtons button[data-hub-view]:not([data-hub-view="digits"]):focus-visible polygon:first-child { stroke-dasharray:4 2; }

@@ -31,13 +31,6 @@ window.RhombTransport = (() => {
       back, forward, grip, gripWindow:svg.querySelector("rect"), stroke, thumbX:hubSliderThumbHalf};
   }
 
-  // One Hub transport per embedded scene. Quantise presentation only.
-  let hubDigitWidth=0;
-  function snapHubLabel(x,origin=hubSliderThumbHalf) {
-    const step=hubDigitWidth/4;
-    return step ? origin+Math.round((x-origin)/step)*step : x;
-  }
-
   function sliderThumbX(width, percent) {
     return hubSliderThumbHalf + Math.max(0, width - hubSliderThumbWidth) * percent / 100;
   }
@@ -618,12 +611,11 @@ window.RhombTransport = (() => {
           updateBrandFramePresentation(x,origin + clamp((actual-min)/scale,0,travel),{actual,target});
         };
         surface.addEventListener("pointermove", moveFrame);
-        surface.addEventListener("pointerup", moveFrame);
-        surface.addEventListener("pointercancel", event => {
-          if (drag?.id === event.pointerId) scrubPreview = null;
-        });
-        surface.addEventListener("lostpointercapture", event => {
-          if (event.pointerId !== drag?.id || event.target !== drag.source) return;
+        const finishDrag = event => {
+          if (event.pointerId !== drag?.id) return;
+          if (event.type === "lostpointercapture" && event.target !== drag.source) return;
+          if (event.type === "pointerup") moveFrame(event);
+          if (event.type === "pointercancel") scrubPreview = null;
           skipClick = drag.active;
           const target = scrubPreview?.target ?? drag.value;
           const changed = target !== drag.value;
@@ -639,7 +631,11 @@ window.RhombTransport = (() => {
             syncFrameSlider();
             frameSlider.dispatchEvent(new Event("change",{bubbles:true}));
           }
-        });
+        };
+        // Commit on release even if the browser never reports capture loss.
+        for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
+          surface.addEventListener(type, finishDrag);
+        }
         if (surface === brandAnchor) surface.addEventListener("click", event => {
           if (!compact || !event.detail) return;
           if (!skipClick && !targetFrame.contains(event.target)) return;
@@ -670,12 +666,6 @@ window.RhombTransport = (() => {
         return {svg, diamond, box, geometry:null};
       }).filter(Boolean);
       let playBounds;
-      const digitMeasure=hubPlayer && document.createElement("span");
-      if (digitMeasure) {
-        digitMeasure.className="hub-digit-measure";
-        digitMeasure.setAttribute("aria-hidden","true");
-        brandAnchor.append(digitMeasure);
-      }
       // The lower field edge and the anchor are in viewport coordinates.
       // Keep the tip fixed at its original position, independent of stem length.
       const fieldGuide = serpBrand && compact && fieldBoard && onFrameGuide;
@@ -743,26 +733,8 @@ window.RhombTransport = (() => {
         actualMarker.hidden = target === null || target === actual;
         actualFrame.hidden = actualMarker.hidden;
         if (!playBounds) return;
-        if (hubPlayer && hubDigitWidth) {
-          const origin=playBounds.trackLeft+hubSliderThumbHalf;
-          x=snapHubLabel(x,origin);
-          actualX=snapHubLabel(actualX,origin);
-          const targetHalf=targetValue.length*hubDigitWidth/2;
-          const actualHalf=actualValue.length*hubDigitWidth/2;
-          if (!actualFrame.hidden) {
-            // Reserve the two 45° tips as well as the text, even one frame apart.
-            const step=hubDigitWidth/4;
-            const tipGap=Math.ceil(1.5*playBounds.stripDepth/step)*step;
-            const gap=Math.max(targetHalf+actualHalf+hubDigitWidth/2,tipGap);
-            if (Math.abs(actualX-x)<gap) {
-              const side=actual<target ? -1 : 1;
-              const edge=x+side*(gap+actualHalf);
-              const overflow=side<0 ? playBounds.trackLeft-edge : edge-playBounds.trackRight;
-              if (overflow>0) x-=side*Math.ceil(overflow/step)*step;
-              actualX=x+side*gap;
-            }
-          }
-          // Follow the visible label after snapping and separating the two numbers.
+        if (hubPlayer) {
+          // Stack the labels without displacing either point on the timeline.
           const tip=actualFrame.hidden ? x : Math.min(x,actualX);
           brandAnchor.style.setProperty("--hub-fill-tip",tip+"px");
           // When the labels merge, the small cutout fits inside the large one.
@@ -883,9 +855,7 @@ window.RhombTransport = (() => {
           }
           if (serpBrand) brandAnchor.style.setProperty("--strip-height", button.height / 2 + "px");
         }
-        if (digitMeasure) hubDigitWidth=digitMeasure.getBoundingClientRect().width;
-        playBounds = {stripDepth:button.height,playTop:button.top-anchor.top-brandAnchor.clientTop,
-          trackRight:frameControl.offsetLeft+frameControl.clientWidth,
+        playBounds = {playTop:button.top-anchor.top-brandAnchor.clientTop,
           originY:anchor.top+brandAnchor.clientTop,
           originX:anchor.left+brandAnchor.clientLeft, viewportWidth:document.documentElement.clientWidth,
           trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
@@ -903,8 +873,7 @@ window.RhombTransport = (() => {
       const brandResize = new ResizeObserver(positionBrandScrubber);
       for (const element of [brandName, brandDomain, brandAnchor, play]) brandResize.observe(element);
       if (serpBrand) brandResize.observe(speed.parentElement);
-      if (digitMeasure) {
-        brandResize.observe(digitMeasure);
+      if (hubPlayer) {
         brandResize.observe(byId("romb-reset"));
         brandResize.observe(stepCounter);
       }
@@ -923,6 +892,6 @@ window.RhombTransport = (() => {
       : Math.round(115 * (position <= 0 ? 16 ** -position : (16 / 115) ** position));
   }
 
-  return {delayAt,snapHubLabel,hubSliderThumbWidth,hubSliderThumbHalf,sliderThumbX,syncSliderOutline,
+  return {delayAt,hubSliderThumbWidth,hubSliderThumbHalf,sliderThumbX,syncSliderOutline,
           mountControls,mountStrobe,mountBrand,mountStepEditor,bindSpeed};
 })();
