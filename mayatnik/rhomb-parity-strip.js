@@ -1,62 +1,6 @@
 /* Two complementary masks of the same source coordinates at each level bit. */
 (() => {
   'use strict';
-  function bindRectangle(list,buttons,apply){
-    let drag, suppressClick=false;
-    list.addEventListener('click',event=>{
-      if (!suppressClick || !event.detail) return;
-      suppressClick=false;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    },true);
-    list.addEventListener('pointerdown',event=>{
-      if (!event.isPrimary || event.button!==0) return;
-      suppressClick=false;
-      const target=event.target.closest('button') || list;
-      target.setPointerCapture(event.pointerId);
-      list.dataset.selecting='';
-      drag={id:event.pointerId,x:event.clientX,y:event.clientY,
-        add:event.ctrlKey || event.metaKey || event.shiftKey};
-    });
-    function update(event){
-      if (!drag || event.pointerId!==drag.id) return;
-      const x=event.clientX,y=event.clientY;
-      if (!drag.frame) {
-        if (Math.hypot(x-drag.x,y-drag.y)<4) return;
-        const doc=list.ownerDocument;
-        drag.frame=doc.createElement('div');
-        drag.frame.className='level-selection-frame';
-        (doc.fullscreenElement || doc.body).append(drag.frame);
-      }
-      const left=Math.min(x,drag.x), top=Math.min(y,drag.y);
-      const right=Math.max(x,drag.x), bottom=Math.max(y,drag.y);
-      Object.assign(drag.frame.style,{left:left+'px',top:top+'px',
-        width:Math.max(1,right-left)+'px',height:Math.max(1,bottom-top)+'px'});
-      drag.next=new Set();
-      for (const {button,key} of buttons()) {
-        const r=button.getBoundingClientRect();
-        const hit=r.width && r.height && r.right>left && r.left<right && r.bottom>top && r.top<bottom;
-        if (hit) drag.next.add(key);
-        button.toggleAttribute('data-brushed',!!hit);
-      }
-    }
-    function finish(event){
-      if (!drag || drag.id!==event.pointerId) return;
-      const commit=event.type==='pointerup';
-      if (commit) update(event);
-      const done=drag;
-      drag=null;
-      delete list.dataset.selecting;
-      if (!done.frame) return;
-      done.frame.remove();
-      for (const {button} of buttons()) button.removeAttribute('data-brushed');
-      suppressClick=true;
-      if (commit && done.next.size) apply(done.next,done.add);
-    }
-    list.addEventListener('pointermove',update);
-    for (const type of ['pointerup','pointercancel','lostpointercapture']) list.addEventListener(type,finish);
-  }
-
   // Store a joined pair as a single point, or two points when pulled apart.
   function bindPair({panel,columns,container=panel,key,frame,handle,onPlace}) {
     const homes=new Map();
@@ -153,7 +97,7 @@
   }
   const clearance=2;
 
-  // Both rows use the same one-digit pitch. The logical range can be much
+  // All rows use the same one-digit pitch. The logical range can be much
   // larger than the screen, so keep only the visible checkboxes in the DOM.
   function numberRow(rail,{label,name,min,max,state,apply,active,moveRange,queue}) {
     const row=document.createElement('div'), cells=document.createElement('div');
@@ -496,7 +440,7 @@
     };
   }
 
-  function mount({board,settings,traceFieldOutline,previewStorage,levelGroups,levelDock,afterReturn,levelRail,activateStep,paletteBounds,grid,gridItems,redraw,options,select,onOpenChange,colour,bitAt,originalInk}) {
+  function mount({board,settings,traceFieldOutline,previewStorage,levelGroups,levelDock,afterReturn,levelRail,activateStep,paletteBounds,grid,gridItems,redraw,options,select,setMix,setActive,onOpenChange,colour,bitAt,originalInk,outsideParity}) {
     const el=(tag,props={})=>Object.assign(document.createElement(tag),props);
     const root=el('section',{id:'romb-parity-strip'});
     root.setAttribute('aria-label','Чётные и нечётные уровни по разрядам');
@@ -578,15 +522,16 @@
     const selected=root.querySelector('[data-selected]');
     const all=root.querySelector('[data-all]');
     const groups=Array.from(settings.querySelectorAll('.level-branch'));
-    const odd=settings.querySelector('[data-bit="1"].level-branch');
-    const even=settings.querySelector('[data-bit="0"].level-branch');
-    odd.append(all);
     const up=root.querySelector('[data-up]'), closeButton=root.querySelector('[data-close]');
     if (grid) {
+      all.remove();
       up.remove();
       closeButton.remove();
-    } else odd.append(up,closeButton);
-    even.append(settings.querySelector('.parity-zero'));
+      settings.hidden=true;
+    } else {
+      groups[0].append(all,up,closeButton);
+      groups[1].append(settings.querySelector('.parity-zero'));
+    }
     const panel=el('div',{className:'parity-panel'});
     panel.append(root.querySelector('header'),settings);
     rows.before(panel);
@@ -655,23 +600,62 @@
     const onField=()=>!!grid && !popup && !expanded && isOpen();
     let columnMode=false, stack=null;
     const stacked=()=>columnMode && onField();
-    const ranks=levelRail && numberRow(levelRail,{
-      label:'Разряды',name:'Разряд',min:1,max:()=>cards.length,
-      active:()=>options().parityOnly?.depth,
-      state(depth){
-        const a=previews.has(keyOf(0,depth)), b=previews.has(keyOf(1,depth));
-        return a===b ? a : 'mixed';
-      },
-      apply(lo,hi,add){
-        const next=new Set(previews);
-        for (let n=lo;n<=hi;n++) for (const side of [0,1]) {
-          const key=keyOf(side,n);
-          if (add) next.add(key);
-          else next.delete(key);
-        }
-        setPreviews(next);
+    // The rail stores two independent unsigned masks. They never filter the
+    // miniature list. A deliberate queue step temporarily overrides the field.
+    const rankRows=[];
+    let mixButton, rankState;
+    const marked=(masks,side,n)=>!!bitAt(masks[side],n);
+    function changeRanks(side,lo,hi,add) {
+      queue?.stop();
+      const {masks,enabled}=options().rankMix;
+      const next=masks.slice();
+      for (let n=lo;n<=hi;n++) {
+        const bit=1<<(n-1);
+        next[side]=(add ? next[side]|bit : next[side]&~bit)>>>0;
       }
-    });
+      setMix(next,enabled);
+    }
+    function refreshRanks() {
+      if (!mixButton) return;
+      const o=rankState=options();
+      if (mixButton.getAttribute('aria-pressed')!==String(o.mixing)) {
+        mixButton.setAttribute('aria-pressed',String(o.mixing));
+        mixButton.title=o.mixing ? 'Вернуться к одной миниатюре' :
+          'Объединить отмеченные чётные и нечётные разряды на основном поле';
+      }
+      for (const row of rankRows) row.refresh();
+    }
+    if (levelRail) {
+      rankState=options();
+      const scales=el('div',{className:'rank-scales'});
+      levelRail.append(scales);
+      mixButton=el('button',{type:'button',className:'rank-mix gz-hx',textContent:'Микс'});
+      mixButton.setAttribute('aria-label','Микс разрядов на основном поле');
+      mixButton.onclick=()=>{
+        const enable=!options().mixing;
+        queue?.stop();
+        const o=options(), masks=o.rankMix.masks.slice();
+        if (enable && !masks[0] && !masks[1]) {
+          const part=o.parityOnly || {side:1,depth:1};
+          masks[part.side]=(1<<(part.depth-1))>>>0;
+        }
+        setMix(masks,enable);
+      };
+      for (const side of [1,0]) {
+        const label=side ? 'Нечётные' : 'Чётные';
+        const row=numberRow(scales,{
+          label,name:label+' · разряд',min:1,max:()=>cards.length,
+          active:()=>{
+            const part=rankState.parityOnly;
+            return part?.side===side ? part.depth : null;
+          },
+          state:n=>marked(rankState.rankMix.masks,side,n),
+          apply:(lo,hi,add)=>changeRanks(side,lo,hi,add)
+        });
+        rankRows.push(row);
+        if (side) scales.append(mixButton);
+      }
+    }
     const queue=levelRail && createQueue(levelRail,previewStorage,activateStep);
     stackButton.onclick=()=>{
       columnMode=!columnMode;
@@ -682,10 +666,10 @@
       else syncLayout();
     };
     const gallery=()=>!controlsOnly && (!popup || expanded);
-    // Both columns stay in the same layout slots. Only their painted
+    // Floating columns stay in the same layout slots. Only their painted
     // positions change, so dragging does not move or resize the rhombs.
     const header=panel.querySelector('header'), filter=selected.parentElement;
-    const columns=[odd,even].map(group=>{
+    const columns=groups.map(group=>{
       const column=el('div',{className:'parity-column'});
       group.before(column);
       column.append(el('header'),group);
@@ -735,13 +719,18 @@
       }
     });
     function syncLayout(){
+      setActive(isOpen());
       root.toggleAttribute('data-controls-only',controlsOnly);
+      root.toggleAttribute('data-external',!!popup);
       rows.hidden=controlsOnly;
       panel.hidden=onField();
       if (!onField()) currentPart.remove();
       root.toggleAttribute('data-on-field',onField());
       if (levelRail) {
-        if (onField()) rows.before(levelRail);
+        if (onField() || popup) {
+          rows.before(levelRail);
+          if (popup) levelRail.style.removeProperty('--rail-gutter');
+        }
         else afterReturn.before(levelRail);
       }
       root.toggleAttribute('data-column',stacked());
@@ -790,7 +779,7 @@
       root.toggleAttribute('data-overview',value);
       overview.setAttribute('aria-pressed',String(value));
       back.hidden=transport.hidden=!value;
-      settings.hidden=value;
+      settings.hidden=!!grid || value;
       rows.scrollTop=0;
       syncLayout();
     }
@@ -959,6 +948,37 @@
       updateArea({column:true,left:frame.left+rows.clientLeft+2+left,right:frame.left+rows.clientLeft+2+right,
         top:viewport.top+2,bottom:viewport.bottom-2,playerTop:root.getBoundingClientRect().bottom});
     }
+    // Compare full rows on both sides with layouts that also use the space
+    // below the drawing. Count the B/W reference as one extra slot.
+    function fitThumbnails(count,width,height,fieldW,fieldH,ratio) {
+      const side=(width-fieldW)/2;
+      let best={pitch:0};
+      for (let cols=1;cols<=count+1;cols++) {
+        const rows=Math.ceil((count+1)/cols);
+        const pitch=Math.min(side/cols,height/(rows*ratio));
+        if (pitch>best.pitch) best={cols,rows,pitch,sideCount:count,lower:0};
+      }
+      if (height>fieldH) for (let cols=0;cols<=count;cols++) {
+        const across=cols ? side/cols : Infinity;
+        if (across<=best.pitch) continue;
+        for (let rows=cols ? 1 : 0;rows<=(cols ? Math.ceil(count/cols) : 0);rows++) {
+          const sideCount=Math.min(count,cols*rows), rest=count-sideCount;
+          for (let lower=1;lower<=Math.max(1,rest);lower++) {
+            const perRow=Math.ceil(rest/lower);
+            const pitch=Math.min(across,width/(2*perRow+1),
+              (height-fieldH)/(lower*ratio),height/((rows+lower)*ratio));
+            if (pitch>=best.pitch) best={cols,rows,pitch,sideCount,lower,perRow};
+          }
+        }
+      }
+      if (best.pitch*Math.min(1,ratio)>clearance+1) return best;
+      // No room beside or under a full-width 1:1 field. Keep the zoom and
+      // scroll to whole rows below it, preserving a hit target on every tile.
+      const perRow=Math.max(1,Math.min(count,Math.floor((width/64-1)/2)));
+      return {cols:0,rows:0,sideCount:0,perRow,lower:Math.ceil(count/perRow),
+        pitch:Math.min(width/(2*perRow+1),height/ratio)};
+    }
+    let lastPitch=0;
     function aroundField(only,w,h,ratio,pairs) {
       const chosen=only ? cards[only.depth-1].sides[only.side].box : original;
       // The caption stays on the selected tile in both inline layouts.
@@ -968,7 +988,7 @@
         if (currentPart.textContent!==label) currentPart.textContent=label;
       } else currentPart.remove();
       const frame=rows.getBoundingClientRect();
-      // Leave the outer grid columns available for the four control groups.
+      // Reserve the two remaining palette groups, including dragged positions.
       let gutter=0;
       for (const group of gridItems) {
         if (group.hidden || group.parentElement!==grid) continue;
@@ -982,43 +1002,50 @@
       if (levelRail) levelRail.style.setProperty('--rail-gutter',Math.max(0,gutter)+'px');
       const left=gutter, right=w-gutter;
       if (stacked()) return stackColumns(chosen,frame,left,right,w,h,ratio);
-      // Only the main picture follows the camera. Derive the thumbnail
-      // pitch and the fit scale from the unzoomed slot to avoid feedback.
+      // The camera's fit box stays independent of the number of thumbnails.
       const width=Math.max(1,right-left), cx=w/2;
       const fitWidth=Math.min(width*.48,h*.74/ratio), fitHeight=fitWidth*ratio;
-      const pitch=Math.min(fitWidth/4,(width-fitWidth)/4,width/9), rowH=pitch*ratio;
-      const fieldW=Math.min(width,Math.max(fitWidth,displayW+2));
-      const fieldH=Math.max(fitHeight,displayH+2);
+      const fieldW=Math.min(width,displayW ? displayW+2 : fitWidth);
+      const fieldH=displayH ? displayH+2 : fitHeight;
       panLimit=Math.max(0,(displayW+2-fieldW)/2);
       panX=Math.max(-panLimit,Math.min(panLimit,panX));
-      const top=Math.max(0,(h-fieldH-rowH)*.2), below=top+fieldH;
+      const {cols,rows:sideRows,pitch,sideCount,lower,perRow}=
+        fitThumbnails(pairs.length,width,h,fieldW,fieldH,ratio);
+      const rowH=pitch*ratio;
+      const below=Math.max(fieldH,h-lower*rowH);
+      const top=(below-fieldH)/2;
       const limit=Math.min(2048,Math.max(128,Math.ceil(2*Math.max(pitch,rowH)*(devicePixelRatio||1))));
-      if (previewLimit!==limit) generation++;
+      if (previewLimit!==limit || lastPitch!==pitch) generation++;
       previewLimit=limit;
-      const columns=Math.min(2,Math.floor((width-fieldW)/(2*pitch)));
-      const sideRows=Math.max(4,Math.floor(fieldH/rowH)), sideCount=sideRows*columns;
-      const sideTop=top+(fieldH-sideRows*rowH)/2;
-      const lowerRows=Math.max(1,Math.ceil((pairs.length-sideCount)/4));
+      lastPitch=pitch;
       body.style.width=w+'px';
-      body.style.height=Math.ceil(Math.max(h,below+lowerRows*rowH))+'px';
-      function tile(box,centre,y) {
-        if (!box) return;
-        const size=Math.max(1,pitch-clearance/Math.min(1,ratio));
-        placeTile(box,centre-size/2,y+(pitch-size)*ratio/2,size,Math.max(1,size*ratio));
-      }
-      // Move whole columns below the picture if they no longer fit beside it.
-      tile(original,cx,below);
-      pairs.forEach((pair,i)=>{
-        const k=i-sideCount;
-        const distance=k<0 ? fieldW/2+(i%columns+.5)*pitch : (k%4+1)*pitch;
-        const y=k<0 ? sideTop+Math.floor(i/columns)*rowH : below+Math.floor(k/4)*rowH;
-        tile(pair[1],cx-distance,y);
-        tile(pair[0],cx+distance,y);
-      });
+      body.style.height=Math.max(h,Math.ceil(fieldH+lower*rowH))+'px';
       if (scrollHeightKey!==fieldH) {
         scrollHeightKey=fieldH;
         rows.scrollTop=Math.max(0,(fieldH-h)/2);
       }
+      const sideTop=(Math.min(h,below)-sideRows*rowH)/2+(fieldH>h ? rows.scrollTop : 0);
+      function tile(box,centre,y) {
+        const size=Math.max(1,pitch-clearance/Math.min(1,ratio));
+        placeTile(box,centre-size/2,y+(pitch-size)*ratio/2,size,Math.max(1,size*ratio));
+      }
+      function placeSide(box,i,sign) {
+        const offset=fieldW/2+(i%cols+.5)*pitch;
+        tile(box,cx+sign*offset,sideTop+Math.floor(i/cols)*rowH);
+      }
+      if (lower) tile(original,cx,below);
+      else placeSide(original,pairs.length,1);
+      pairs.forEach((pair,i)=>{
+        if (i<sideCount) {
+          placeSide(pair[1],i,-1);
+          placeSide(pair[0],i,1);
+        } else {
+          const k=i-sideCount, y=below+Math.floor(k/perRow)*rowH;
+          const distance=(k%perRow+1)*pitch;
+          tile(pair[1],cx-distance,y);
+          tile(pair[0],cx+distance,y);
+        }
+      });
       scrollBar.hidden=rows.scrollHeight<=rows.clientHeight;
       if (!scrollBar.hidden) {
         scrollBar.style.height=rows.clientHeight+'px';
@@ -1035,38 +1062,21 @@
       if (!isOpen() || !cards.length || !bounds.length) return;
       const only=options().parityOnly;
       const compare=!!(only && cards[only.depth-1]);
-      const columnsBySide=[[],[]];
-      for (const card of cards) {
-        card.sides.forEach(({box},side)=>{
-          // The selected rank must stay available for a second click.
-          const main=gallery() && compare && only.side===side && only.depth===card.depth;
-          const hidden=!!previews.size && !main && !previews.has(keyOf(side,card.depth));
-          if (box.hidden!==hidden) {
-            box.hidden=hidden;
-            card.generation=-1;
-          }
-          if (!hidden) columnsBySide[side].push(box);
-        });
-        const empty=card.sides.every(({box})=>box.hidden);
-        if (card.node.hidden!==empty) card.node.hidden=empty;
-        if (card.node.hidden) nearby.delete(card);
-        else if (gallery() && !stacked()) nearby.add(card);
-      }
       if (!gallery()) return;
+      if (!stacked()) for (const card of cards) nearby.add(card);
       schedule();
-      const count=Math.max(...columnsBySide.map(column=>column.length));
-      if (!count) return;
-      const pairs=Array.from({length:count},(_,i)=>columnsBySide.map(column=>column[i]));
+      const count=cards.length;
+      const pairs=cards.map(card=>card.sides.map(side=>side.box));
       const w=rows.clientWidth-4;
       const h=(stacked() ? root.clientHeight-(levelRail?.offsetHeight || 0) : rows.clientHeight)-4;
       if (w<1 || h<1) return;
       const ratio=bounds.reduce((sum,b)=>sum+(b.turns%2 ? b.width/b.height : b.height/b.width),0);
       root.toggleAttribute('data-comparing',compare);
-      original.tabIndex=compare || options().queueLevel!==undefined ? 0 : -1;
       const mono=onField() && !stacked();
-      original.title=mono ? 'ЧБ · все исходные биты без раскраски'+(compare ? ' · снять выделение' : '') :
-        'Вернуть оригинал на основное поле';
-      original.setAttribute('aria-label',mono ? original.title : compare ? 'Снять выделение разряда' : 'Исходное поле');
+      original.tabIndex=!grid && compare ? 0 : -1;
+      original.title=mono ? 'ЧБ · все исходные биты без раскраски' :
+        grid ? 'Основное поле' : 'Вернуть оригинал на основное поле';
+      original.setAttribute('aria-label',original.title);
       if (onField()) {
         focusBox?.removeAttribute('data-focus-size');
         focusBox=null;
@@ -1118,14 +1128,6 @@
       raf=0;
       popup=child;
       stackButton.hidden=!!child;
-      if (grid) {
-        groups.forEach((group,i)=>{
-          if (child) {
-            group.before(homes[i]);
-            columns[i].append(group);
-          } else homes[i].replaceWith(group);
-        });
-      }
       if (!child && expanded) setOverview(false);
       (child ? child.document.body : board).append(root);
       move.removeAttribute('data-serp-short');
@@ -1207,6 +1209,7 @@
       const wasOpen=isOpen();
       queue?.enable(false);
       if (expanded) setOverview(false);
+      setActive(false);
       clear();
       root.hidden=true;
       if (levelRail) afterReturn.before(levelRail);
@@ -1250,110 +1253,19 @@
         rows.scrollTop=Math.max(0,(scrollHeightKey-rows.clientHeight+4)/2);
       }
       queue?.stop();
-      select(gallery() && part && old?.depth===part.depth && old.side===part.side ? null : part);
+      if (grid && part && options().mixing) {
+        const {side,depth}=part;
+        changeRanks(side,depth,depth,!marked(options().rankMix.masks,side,depth));
+      } else {
+        select(!grid && gallery() && part && old?.depth===part.depth && old.side===part.side ? null : part);
+      }
       showField();
     }
-    // A thumbnail selection belongs to the strip, never to the field's
-    // parityOnly mask or the palette's tracked depth. Empty means show all.
-    let previews=new Set(), highest=1;
-    const keyOf=(side,depth)=>2*depth+side;
-    // null locks rank numbers. Relative offsets survive a temporary drop
-    // to just one rank and expand again as the frame grows.
-    const offsets=[null,null];
-    if (previewStorage) try {
-      const saved=JSON.parse(localStorage.getItem(previewStorage));
-      if (Array.isArray(saved?.keys)) {
-        previews=new Set(saved.keys.filter(key=>Number.isInteger(key) && key>=2 && key<=65));
-        for (const side of [0,1]) {
-          const deltas=saved.offsets?.[side];
-          if (Array.isArray(deltas)) offsets[side]=deltas.filter(n=>Number.isInteger(n) && Math.abs(n)<=31);
-        }
-        highest=0; // Resolve saved distances against the first available frame.
-      }
-    } catch {}
-    function savePreviews(){
-      if (previewStorage) try {
-        localStorage.setItem(previewStorage,JSON.stringify({keys:[...previews],offsets}));
-      } catch {}
-    }
-    const sideKeys=side=>Array.from(previews).filter(key=>(key&1)===side);
-    const distances=side=>sideKeys(side).map(key=>highest-(key>>1));
-    function trackDepths(limit){
-      if (highest!==limit) {
-        highest=limit;
-        offsets.forEach((deltas,side)=>{
-          if (!deltas) return;
-          for (const key of sideKeys(side)) previews.delete(key);
-          for (const delta of deltas)
-            previews.add(keyOf(side,Math.min(32,Math.max(1,highest-delta))));
-        });
-      }
-      return Math.max(limit,Math.floor(Math.max(0,...previews)/2));
-    }
-    function bindTracking(button,side){
-      const refresh=()=>{
-        const shift=!!offsets[side];
-        button.textContent=shift ? 'Следить · Сдвиг' : 'Следить · №';
-        button.title=shift ? 'Сдвигать выбранные номера за старшим разрядом. Нажмите для фиксации номеров.' :
-          'Обновлять миниатюры выбранных номеров. Нажмите для сдвига за старшим разрядом.';
-        button.setAttribute('aria-label',(side?'Нечётные':'Чётные')+' · '+button.title);
-        button.setAttribute('aria-pressed',String(shift));
-      };
-      button.onclick=()=>{
-        offsets[side]=offsets[side] ? null : distances(side);
-        savePreviews();
-        refresh();
-      };
-      refresh();
-    }
-    const buttons=()=>groups.flatMap(group=>Array.from(group.querySelectorAll('.level-depth-list button'),
-      button=>({button,key:keyOf(+group.dataset.bit,+button.dataset.depth)})));
-    function markPreviews(){
-      if (!grid) return;
-      for (const {button,key} of buttons()) {
-        const pressed=String(previews.has(key));
-        if (button.getAttribute('aria-pressed')!==pressed) button.setAttribute('aria-pressed',pressed);
-      }
-      ranks?.refresh();
-      const allPressed=String(!previews.size);
-      if (all.getAttribute('aria-pressed')!==allPressed) all.setAttribute('aria-pressed',allPressed);
-    }
-    function setPreviews(next){
-      const before=previews;
-      previews=next;
-      offsets.forEach((deltas,side)=>{
-        if (!deltas) return;
-        const changed=key=>(key&1)===side && before.has(key)!==next.has(key);
-        if ([...before,...next].some(changed)) offsets[side]=distances(side);
-      });
-      savePreviews();
-      // Rebuild slots when the set of visible ranks changes.
-      generation++;
-      markPreviews();
-      arrange();
-    }
-    function togglePreview(side,depth){
-      const key=keyOf(side,depth), next=new Set(previews);
-      if (!next.delete(key)) next.add(key);
-      setPreviews(next);
-    }
-    if (grid) {
-      all.textContent='Все разряды';
-      all.title='Показать все миниатюры, сохранив рисунок на поле';
-      all.onclick=()=>setPreviews(new Set());
-      for (const group of groups) {
-        const list=group.querySelector('.level-depth-list');
-        bindTracking(group.querySelector('.level-track-previews'),+group.dataset.bit);
-        bindRectangle(list,buttons,(hits,add)=>{
-          setPreviews(add ? new Set([...previews,...hits]) : hits);
-        });
-      }
-    } else all.onclick=()=>choose(null);
-
-    original.setAttribute('role','button');
-    original.onclick=()=>{
-      if (gallery() && (options().parityOnly || options().queueLevel!==undefined)) choose(null);
-    };
+    if (!grid) {
+      all.onclick=()=>choose(null);
+      original.setAttribute('role','button');
+      original.onclick=()=>{ if (gallery() && options().parityOnly) choose(null); };
+    } else original.setAttribute('role','img');
     original.addEventListener('keydown',event=>{
       if (event.key==='Enter' || event.key===' ') {
         event.preventDefault();
@@ -1365,13 +1277,7 @@
       up.onclick=()=>{close();showField();};
       closeButton.onclick=()=>root.hidden ? open() : close();
     }
-    const homes=groups.map(()=>document.createComment('parity-grid-home'));
     if (grid) {
-      for (const group of groups) {
-        group.classList.add('level-grid-item','level-grid-bit');
-        gridItems.push(group);
-        grid.append(group);
-      }
       const updateGrid=()=>{if (onField()) arrange();};
       grid.addEventListener('romb-tab-layout',updateGrid);
       grid.addEventListener('scroll',updateGrid);
@@ -1442,8 +1348,8 @@
         const total=el('span',{className:'parity-total'});
         total.append(count);
         button.append(el('span',{className:'parity-name',textContent:name+' · '}),total);
-        button.dataset.label='Только '+name.toLowerCase()+' · разряд '+depth;
-        button.title=button.dataset.label+(queue ? ' · перетащите в очередь' : '');
+        button.dataset.label=name+' · разряд '+depth;
+        button.title=button.dataset.label+(queue ? ' · выбрать для поля или микса, перетащить в очередь' : '');
         queue?.bindDrag(button,{depth,side});
         button.onclick=()=>choose({depth,side});
         box.append(button);
@@ -1621,10 +1527,10 @@
         const {left,top,width,height,turns=0}=bounds[block];
         const images=sides.map(({box,canvases},side)=>box.hidden ? null :
           previewTarget(canvases[block],box,side,width,height,turns));
-        // Reuse the first visible scan even when rank one is filtered out.
+        // Draw the reference during the same scan as the first pair.
         let centre;
-        const sourceDepth=stacked() ? stack?.items[0].card.depth : cards.find(card=>!card.node.hidden)?.depth;
-        const selected=stacked() ? options().parityOnly : null;
+        const sourceDepth=stacked() ? stack?.items[0].card.depth : cards[0]?.depth;
+        const mainCopy=stacked();
         const level=stacked() ? options().queueLevel : undefined;
         const mono=inline && !stacked();
         if (gallery() && depth===sourceDepth) {
@@ -1647,7 +1553,7 @@
               totals[side]++;
               if (word) addPreview(target,px,py,word);
             }
-            if (centre && (level===undefined || n===level) && (!selected || selected.side===side)) {
+            if (centre && (!mainCopy || !outsideParity(n))) {
               // Read the binary source even when the palette hides this level.
               const sourceWord=mono ? (bit ? 0xffffffff : 0xff000000) :
                 level!==undefined ? originalInk(snapshot.sources[block],k,true) :
@@ -1697,7 +1603,7 @@
     const fmt=new Intl.NumberFormat('ru-RU');
     function sync(current,maxDepth,refreshTrack=false){
       const o=options(), only=o.parityOnly;
-      markPreviews();
+      refreshRanks();
       if (!root.hidden) {
         selected.hidden=!only;
         if (only) {
@@ -1723,7 +1629,7 @@
       if (!onField()) caption.textContent=current.kind+' '+current.number+' · 1–'+maxDepth;
       // Moving a drawing inside an unchanged extent does not move the
       // control groups. Resizes and group drags already call arrange().
-      const key=onField() ? [Number(columnMode),only?.side,only?.depth,...previews].join('/') : '';
+      const key=onField() ? [Number(columnMode),only?.side,only?.depth,o.queueLevel,o.mixing,...o.rankMix.masks].join('/') : '';
       if (key && key===inlineKey && !layoutChanged && (stacked() ? stack : fieldArea && !fieldArea.column)) {
         schedule();
         return;
@@ -1736,8 +1642,8 @@
         card.node.remove();
       }
       while (cards.length<maxDepth) add(cards.length+1);
-      if (layoutChanged) ranks?.refresh();
       if (layoutChanged) {
+        refreshRanks();
         while (originalCanvases.length>bounds.length) originalCanvases.pop().remove();
         for (const [i,b] of bounds.entries()) {
           if (!originalCanvases[i]) originalCanvases.push(original.appendChild(el('canvas',{width:1,height:1})));
@@ -1752,7 +1658,7 @@
       for (const {depth,sides} of cards) {
         sides.forEach(({box,button,canvases},side)=>{
           box.style.setProperty('--blocks',current.sources.length);
-          const pressed=String(only?.depth===depth && only.side===side);
+          const pressed=String(o.mixing ? marked(o.rankMix.masks,side,depth) : only?.depth===depth && only.side===side);
           box.toggleAttribute('data-selected',pressed==='true');
           if (button.getAttribute('aria-pressed')!==pressed) button.setAttribute('aria-pressed',pressed);
           if (!layoutChanged) return;
@@ -1775,11 +1681,10 @@
       if (grid || layoutChanged || only || focusBox || gallery()) arrange();
       schedule();
     }
-    return {sync,clear,open,close,isOpen,setScale,pan,showControls,togglePreview,
-      trackDepths,setMainOutline,queue,
+    return {sync,clear,open,close,isOpen,setScale,pan,showControls,setMainOutline,queue,
       viewport:()=>onField() && rows.clientWidth ? fieldArea : null,
       reposition(){if (controlsOnly) placePanel();}
     };
   }
-  window.RhombParityStrip={mount,bindPair,bindRectangle,numberRow};
+  window.RhombParityStrip={mount,bindPair,numberRow};
 })();

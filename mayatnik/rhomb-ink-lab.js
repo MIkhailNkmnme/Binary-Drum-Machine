@@ -175,7 +175,11 @@
     const only=saved?.parityOnly;
     const parityOnly=Number.isInteger(only?.depth) && only.depth>=1 && only.depth<=32 && [0,1].includes(only.side)
       ? {depth:only.depth,side:only.side,fixed:only.fixed===true} : null;
-    return {followDepth,followMinus,gradients,parityOnly,levelPalette,nestedParity,parityDepth,zeroNestedParity,zeroParityDepth,
+    const rankMix={enabled:saved?.rankMix?.enabled===true,masks:[0,1].map(side=>{
+      const mask=saved?.rankMix?.masks?.[side];
+      return Number.isInteger(mask) && mask>=0 && mask<=lastLevel ? mask : 0;
+    })};
+    return {followDepth,followMinus,gradients,parityOnly,rankMix,levelPalette,nestedParity,parityDepth,zeroNestedParity,zeroParityDepth,
       hiddenBits,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
       fresh,old,ageOnly,ageRule,steadyOpacity,freshColor,oldColor,...ageSettings};
   }
@@ -207,13 +211,29 @@
 
   function create({storage='zerk.romb2.ink.v1',levelsOnly=false}={}) {
     let o=settings(), branch=0, at=0, drew=false, refreshControls;
-    if (storage) try { o=settings(JSON.parse(localStorage.getItem(storage))); } catch {}
+    if (storage) try {
+      const saved=JSON.parse(localStorage.getItem(storage));
+      o=settings(saved);
+      // Import the old preview checkmarks once, keeping their absolute ranks.
+      if (!saved?.rankMix) {
+        const previous=JSON.parse(localStorage.getItem(storage+'.strip'));
+        if (Array.isArray(previous?.keys)) for (const key of previous.keys) {
+          if (!Number.isInteger(key) || key<2 || key>65) continue;
+          const masks=o.rankMix.masks, side=key&1;
+          masks[side]=(masks[side] | 1<<((key>>1)-1))>>>0;
+        }
+      }
+    } catch {}
     if (levelsOnly && o.mode!=='levels') o.mode='off';
     const levelInks=new Map();
     let table, paintTable, current, exportJob, historyJob, rememberLevel;
     let tableOpen=()=>false, needsDepths=()=>false, refreshDepths, strip, previewGrid=false;
     const grayShades=new Map(), limits=[1,1];
-    let five=false, stripStep=null;
+    let five=false, stripStep=null, stripActive=false;
+    const firstPart={side:1,depth:1};
+    const mixing=()=>stripActive && !stripStep && o.rankMix.enabled;
+    const singlePart=()=>stripStep ? (stripStep.depth ? stripStep : null) :
+      mixing() ? null : o.parityOnly || (stripActive ? firstPart : null);
     const recent=new Map();
     function stopHistory() {
       historyJob?.abort();
@@ -439,7 +459,12 @@
     }
     function outsideParity(n) {
       if (stripStep?.level!==undefined) return n!==stripStep.level;
-      const only=stripStep || o.parityOnly;
+      if (mixing()) {
+        // Each source cell is included once if any selected bit matches.
+        const masks=o.rankMix.masks;
+        return ((~n & masks[0]) | (n & masks[1]))===0;
+      }
+      const only=singlePart();
       return only && bitAt(n,only.depth)!==only.side;
     }
     function originalInk(f,k,force=false) {
@@ -1321,7 +1346,7 @@
         // can show both halves of every rank, including higher empty bits.
         let maxDepth=Math.max(...limits);
         if (current && (grid || strip?.isOpen())) for (const n of current.bins.keys()) maxDepth=Math.max(maxDepth,32-Math.clz32(n));
-        if (grid && strip) maxDepth=strip.trackDepths(maxDepth);
+        if (grid) maxDepth=Math.max(maxDepth,32-Math.clz32(o.rankMix.masks[0] | o.rankMix.masks[1]));
         maxDepth=Math.max(maxDepth,o.parityOnly?.depth || 1,stripStep?.depth || 1);
         const depths=[syncZeroParity(maxDepth),syncOneParity(maxDepth)];
         strip?.sync(current,maxDepth);
@@ -1343,7 +1368,7 @@
         for (const button of [toggle,minus,plus])
           button.setAttribute('aria-label',button.getAttribute('aria-label')+' для '+name);
         const output=panel.querySelector('output');
-        const depthLabel=grid ? el('button',{type:'button',className:'level-rank gz-hx'}) : output;
+        const depthLabel=output;
         const strideLabel=panel.querySelector('span');
         follow.title='Следить за последним разрядом для '+name+' с заданным отступом. Повторное нажатие фиксирует текущий разряд.';
         follow.setAttribute('aria-label','Следить за разрядом для '+name);
@@ -1389,6 +1414,8 @@
             gradient.setAttribute('aria-pressed',String(!hidesBit(bit) && o[paletteKey]==='gradient'));
           });
         }
+        // The shared grid uses the two fixed rank scales, not branch panels.
+        if (grid) return ()=>o[enabledKey] ? Math.min(selectedDepth(bit),limits[bit]) : 0;
         function setOffset(n) {
           if (o.followMinus[bit]===n) return;
           o.followMinus[bit]=n;
@@ -1396,7 +1423,7 @@
           saveColors();
         }
         const offsetSteps=[];
-        if (levelGroups && !grid) for (const delta of [-1,1]) {
+        if (levelGroups) for (const delta of [-1,1]) {
           const title=(delta<0 ? 'Уменьшить' : 'Увеличить')+' отступ для '+name;
           const arrow=el('button',{type:'button',title,textContent:delta<0 ? '◀' : '▶'});
           arrow.setAttribute('aria-label',title);
@@ -1415,10 +1442,7 @@
             offset.blur();
           }
         };
-        if (grid) {
-          follow.classList.add("level-track-previews");
-          follow.parentElement.replaceWith(follow);
-        } else follow.onclick=()=>{
+        follow.onclick=()=>{
           o.followDepth[bit]=!following(bit);
           if (o.parityOnly?.side===bit) o.parityOnly={depth,side:bit};
           setParity(true,depth);
@@ -1440,26 +1464,9 @@
         panel.hidden=levelsOnly;
         if (levelsOnly) return ()=>0;
         const steps=output.parentElement;
-        if (grid) {
-          steps.replaceWith(depthLabel);
-          strideLabel.remove();
-          depthLabel.dataset.userLabel='';
-          depthLabel.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight');
-          depthLabel.onclick=event=>{
-            const rect=depthLabel.getBoundingClientRect();
-            stepDepth(event.detail && event.clientX<rect.left+rect.width/2 ? -1 : 1);
-          };
-          depthLabel.onkeydown=event=>{
-            if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
-            event.preventDefault();
-            event.stopPropagation();
-            stepDepth(event.key==='ArrowLeft' ? -1 : 1);
-          };
-        } else {
-          steps.className='level-steps';
-          output.replaceWith(strideLabel);
-          steps.before(output);
-        }
+        steps.className='level-steps';
+        output.replaceWith(strideLabel);
+        steps.before(output);
         const choices=el('div',{className:'level-depth-list'});
         choices.setAttribute('role','group');
         choices.setAttribute('aria-label','Разряды для '+name);
@@ -1469,13 +1476,12 @@
           while (choices.childElementCount<count) {
             const n=choices.childElementCount+1;
             const title='Разряд '+n+' для '+name+' · шаг '+(2**n);
-            const item=paletteButton(choices,String(n),grid ? title+' · отбор миниатюр щелчком или рамкой' : title,
-              ()=>grid ? strip.togglePreview(bit,n) : stepDepth(n-depth));
+            const item=paletteButton(choices,String(n),title,()=>stepDepth(n-depth));
             item.dataset.depth=n;
             item.className='gz-hx';
             item.setAttribute('aria-label',title);
           }
-          if (!grid) for (const item of choices.children)
+          for (const item of choices.children)
             item.setAttribute('aria-pressed',String(item===choices.children[depth-1]));
         }
         return maxDepth=>{
@@ -1489,8 +1495,8 @@
             'Показать только '+(bit?'нечётные':'чётные')+' уровни в разряде '+depth;
           solo.setAttribute('aria-pressed',String(selected));
           toggle.setAttribute('aria-pressed',String(o[enabledKey]));
-          if (!grid) follow.setAttribute('aria-pressed',String(following(bit)));
-          if (!grid && offset.ownerDocument.activeElement!==offset && offset.valueAsNumber!==o.followMinus[bit])
+          follow.setAttribute('aria-pressed',String(following(bit)));
+          if (offset.ownerDocument.activeElement!==offset && offset.valueAsNumber!==o.followMinus[bit])
             offset.value=o.followMinus[bit];
           if (offsetSteps.length) {
             offsetSteps[0].disabled=o.followMinus[bit]===0;
@@ -1500,17 +1506,13 @@
           if (depthLabel.textContent!==label) {
             depthLabel.textContent=label;
             depthLabel.setAttribute('aria-label',label+' для '+name);
-            if (grid) {
-              depthLabel.title='Разряд раскраски для '+name+'. Слева уменьшить, справа увеличить. Шаг '+(2**depth);
-            } else {
-              minus.disabled=depth<=1;
-              plus.disabled=depth>=limit;
-              strideLabel.textContent=depth>13 ? '2^'+depth : 'Шаг '+(2**depth);
-              plus.title=plus.disabled ? 'Максимальный разряд для '+name+' сейчас — '+limit :
-                'Увеличить разряд до '+(depth+1)+' из '+limit;
-            }
+            minus.disabled=depth<=1;
+            plus.disabled=depth>=limit;
+            strideLabel.textContent=depth>13 ? '2^'+depth : 'Шаг '+(2**depth);
+            plus.title=plus.disabled ? 'Максимальный разряд для '+name+' сейчас — '+limit :
+              'Увеличить разряд до '+(depth+1)+' из '+limit;
           }
-          if (!grid || choices.childElementCount!==maxDepth) syncChoices(grid ? maxDepth : limit);
+          syncChoices(limit);
           return o[enabledKey] ? depth : 0;
         };
       }
@@ -1636,8 +1638,7 @@
         afterReturn=show;
         bindFilter(bounds);
         const [from,to]=bounds.querySelectorAll('input');
-        const stats=grid ? el('button',{type:'button',className:'gz-hx level-stats'}) :
-          el('output',{className:'level-stats'});
+        const stats=el('output',{className:'level-stats'});
         status.after(stats);
         const track=el('div',{className:'level-interval',title:'Уровни между бегунками скрываются сразу. Крайнее правое положение — без верхней границы.'});
         show.before(track);
@@ -1674,7 +1675,7 @@
             const info=bins?.size ? 'Ур. '+bins.size+' макс. '+peak : 'Нет уровней';
             if (stats.textContent!==info) {
               stats.textContent=info;
-              stats.title=(grid ? 'Сетка уровней. Нажмите для выбора номеров. ' : '')+(bins?.size ? 'Разных уровней в кадре с учётом скрытых — '+bins.size+'. Наибольший номер — '+peak : info);
+              stats.title=bins?.size ? 'Разных уровней в кадре с учётом скрытых — '+bins.size+'. Наибольший номер — '+peak : info;
             }
           }
           if (pointer) return;
@@ -1789,8 +1790,7 @@
           showQueue(visible);
         }
         const editor=el('div',{id:'romb-level-list',hidden:true});
-        let discrete=false;
-        const listButton=paletteButton(bounds,'Список','Цвета и видимость каждого уровня',()=>setList(!listOpen || discrete));
+        const listButton=paletteButton(bounds,'Список','Цвета и видимость каждого уровня',()=>setList(!listOpen));
         listButton.setAttribute('aria-controls',editor.id);
         listButton.setAttribute('aria-expanded','false');
         colors.append(paletteList);
@@ -1811,7 +1811,7 @@
         levelGroups.append(editor);
         editor.setAttribute('role','dialog');
         editor.innerHTML=`
-          <div class="level-grip"><span>Уровни</span><button type="button" aria-label="Свернуть список уровней">×</button></div>
+          <div class="level-grip"><span>Список уровней</span><button type="button" aria-label="Свернуть список уровней">×</button></div>
           <form>
             <button type="button" aria-label="Предыдущие уровни">‹</button>
             <label>№ <input type="number" min="0" step="1" value="0" inputmode="numeric" aria-label="Перейти к уровню"></label>
@@ -1830,89 +1830,8 @@
         // Keep DOM size bounded even if a preset contains a very high isolated level.
         const rows=new Map(), pageSize=64;
         let selected=0, highest=0;
-        // The colour table covers every number. Its second view pages through
-        // the keys actually present, including levels hidden by the filter.
-        const tilePanel=el('div',{className:'level-tile-panel',hidden:true});
-        const tiles=el('div',{className:'level-tiles',role:'group'});
-        tiles.setAttribute('aria-label','Уровни кадра. Выберите номера, чтобы скрыть или вернуть их');
-        const tileNav=el('div',{className:'level-tile-nav'});
-        const tilePage=el('output');
-        let page=0, tileBins, numbers=[], tileShape;
-        function turnPage(delta) {
-          page+=delta;
-          syncTiles();
-          tilePanel.scrollTop=0;
-        }
-        const back=paletteButton(tileNav,'‹','Предыдущая страница уровней',()=>turnPage(-1));
-        tileNav.append(tilePage);
-        const forward=paletteButton(tileNav,'›','Следующая страница уровней',()=>turnPage(1));
-        for (const button of [back,forward]) button.className='gz-hx';
-        function applyTiles(hits) {
-          const ids=[...hits];
-          const restore=ids.every(levelHidden);
-          const intervals=mergeRanges(ids.map(n=>[n,n]));
-          const update=ranges=>restore
-            ? intervals.reduce((mask,[a,b])=>withoutRange(mask,a,b),ranges)
-            : mergeRanges([...ranges,...intervals]);
-          // Retain isolated picks when either continuous handle moves again.
-          fixedRanges=update(fixedRanges);
-          liveMask=o.hiddenLevels=update(o.hiddenLevels);
-          levelInks.clear();
-          saveColors();
-        }
-        function syncTiles() {
-          if (tiles.hasAttribute('data-selecting')) return;
-          if (tileBins!==current?.bins) {
-            tileBins=current?.bins;
-            numbers=tileBins ? Array.from(tileBins.keys()).sort((a,b)=>a-b) : [];
-          }
-          const pages=Math.max(1,Math.ceil(numbers.length/pageSize));
-          page=Math.min(pages-1,Math.max(0,page));
-          const part=numbers.slice(page*pageSize,(page+1)*pageSize);
-          const label=part.length ? (page*pageSize+1)+'–'+(page*pageSize+part.length)+' из '+numbers.length : 'Нет уровней';
-          if (tilePage.textContent!==label) tilePage.textContent=label;
-          back.disabled=page===0;
-          forward.disabled=page===pages-1;
-          const digits=String(part.at(-1) ?? 0).length;
-          const columns=digits<=3 ? 8 : digits<=6 ? 4 : 2;
-          const shape=columns+'/'+Math.ceil(part.length/columns);
-          if (shape!==tileShape) tiles.style.setProperty('--level-columns',columns);
-          while (tiles.childElementCount>part.length) tiles.lastChild.remove();
-          for (const [i,n] of part.entries()) {
-            let button=tiles.children[i];
-            if (!button) {
-              button=el('button',{type:'button',className:'gz-hx'});
-              button.dataset.userLabel='';
-              button.onclick=()=>applyTiles([Number(button.dataset.level)]);
-              tiles.append(button);
-            }
-            const hidden=levelHidden(n);
-            if (button.dataset.level!==String(n) || button.getAttribute('aria-pressed')!==String(hidden)) {
-              button.dataset.level=n;
-              button.textContent=String(n);
-              button.title=(hidden?'Вернуть':'Скрыть')+' уровень '+n;
-              button.setAttribute('aria-label',button.title);
-              button.setAttribute('aria-pressed',String(hidden));
-            }
-          }
-          if (tileShape!==shape) {
-            tileShape=shape;
-            placeLevelList();
-          }
-        }
-        if (grid) {
-          stats.dataset.userLabel='';
-          stats.setAttribute('aria-controls',editor.id);
-          stats.setAttribute('aria-expanded','false');
-          stats.onclick=()=>setList(!listOpen || !discrete,true);
-          tilePanel.append(tileNav,tiles);
-          editor.append(tilePanel);
-          window.RhombParityStrip.bindRectangle(tiles,
-            ()=>Array.from(tiles.children,button=>({button,key:Number(button.dataset.level)})),applyTiles);
-        }
         syncLevelList=()=>{
           if (!listOpen || levelGroups.hidden) return;
-          if (discrete) return syncTiles();
           highest=0;
           if (current) for (const n of current.bins.keys()) highest=Math.max(highest,n);
           for (const colors of [o.zeroColors,o.colors])
@@ -1942,7 +1861,7 @@
           }
         };
         function go(n) {
-          if (!listOpen || discrete || levelGroups.hidden || !Number.isInteger(n)) return;
+          if (!listOpen || levelGroups.hidden || !Number.isInteger(n)) return;
           selected=Math.max(0,Math.min(n,highest));
           syncLevelList();
           jump.value=selected;
@@ -1957,7 +1876,7 @@
         jump.onchange=()=>{if (jump.value!=='' && jump.validity.valid) go(jump.valueAsNumber);};
         const grip=editor.querySelector('.level-grip');
         grip.querySelector('button').onclick=()=>closeLevelList();
-        const windows=new Map();
+        let savedWindow;
         function placeWindow({left,top,width,height}) {
           width=Math.min(innerWidth,Math.max(238,width));
           height=Math.min(innerHeight,Math.max(110,height));
@@ -1982,7 +1901,7 @@
               if (edge.includes('s')) bottom=Math.min(innerHeight,Math.max(top+110,bottom+dy));
               if (!edge) {left+=dx;right+=dx;top+=dy;bottom+=dy;}
               placeWindow({left,top,width:right-left,height:bottom-top});
-              windows.set(discrete,editor.getBoundingClientRect());
+              savedWindow=editor.getBoundingClientRect();
             };
             handle.onlostpointercapture=()=>{handle.onpointermove=null;};
           });
@@ -1995,20 +1914,13 @@
           editor.append(handle);
           dragWindow(handle,edge);
         }
-        function setList(open,asGrid=false) {
+        function setList(open) {
           listOpen=open;
-          discrete=open && asGrid;
           editor.hidden=!open;
           editor.style.width='';
-          grip.querySelector('span').textContent=discrete?'Сетка уровней':'Список уровней';
-          nav.hidden=scroll.hidden=discrete;
-          tilePanel.hidden=!discrete;
-          editor.toggleAttribute('data-discrete',discrete);
-          if (discrete) editor.setAttribute('aria-label','Сетка уровней текущего кадра');
-          else editor.setAttribute('aria-label','Цвета и видимость каждого уровня');
-          if (grid) stats.setAttribute('aria-expanded',String(discrete));
-          listButton.setAttribute('aria-expanded',String(open && !discrete));
-          listButton.textContent=open && !discrete?'Свернуть':'Список';
+          editor.setAttribute('aria-label','Цвета и видимость каждого уровня');
+          listButton.setAttribute('aria-expanded',String(open));
+          listButton.textContent=open?'Свернуть':'Список';
           if (levelDock) listButton.dataset.rombHoverTitle=listButton.textContent;
           if (open) {
             change(true);
@@ -2017,9 +1929,8 @@
           positionGroups();
         }
         closeLevelList=()=>{
-          const opener=discrete ? stats : listButton;
           setList(false);
-          opener.focus({preventScroll:true});
+          listButton.focus({preventScroll:true});
         };
         paletteBounds=()=>{
           const b=levelsPanel.getBoundingClientRect();
@@ -2030,17 +1941,16 @@
         };
         placeLevelList=()=>{
           if (!listOpen) return;
-          if (windows.has(discrete)) return placeWindow(windows.get(discrete));
+          if (savedWindow) return placeWindow(savedWindow);
           const box=paletteBounds(), width=editor.offsetWidth, room=innerWidth-width;
           const right=box.right+2<=room, left=box.left>=width+2;
           const below=innerHeight-box.bottom-2, above=box.top-2;
           const space=right || left ? innerHeight : Math.max(below,above,140);
-          const desired=discrete ? grip.offsetHeight+tileNav.offsetHeight+tiles.offsetHeight+8 : 440;
-          const h=Math.min(desired,innerHeight,space);
+          const h=Math.min(440,innerHeight,space);
           const x=right ? box.right+2 : left ? box.left-width-2 : box.right-width;
           const y=right || left ? box.top : below>=above ? box.bottom+2 : box.top-h-2;
           placeWindow({left:x,top:y,width,height:h});
-          if (editor.offsetWidth) windows.set(discrete,editor.getBoundingClientRect());
+          if (editor.offsetWidth) savedWindow=editor.getBoundingClientRect();
         };
         if (grid) {
           repositionPalettes=placeLevelList;
@@ -2146,7 +2056,10 @@
         const board=document.getElementById('romb-board');
         // These are the original controls, shared with the field and its palettes.
         const settings=el('div',{className:'parity-settings'});
-        for (const bit of [1,0]) {
+        if (grid) {
+          presets.remove();
+          zeros.remove();
+        } else for (const bit of [1,0]) {
           const section=bit ? presets : zeros;
           const title=section.querySelector('b');
           title.className='level-branch-title';
@@ -2163,10 +2076,19 @@
         zeroTools.append(pickerLabel);
         if (!grid) zeroTools.append(zeros.querySelector('[data-zero-palette="solid"]'));
         zeroTools.append(linked,brightness);
-        settings.append(zeroTools);
+        if (grid) {
+          linked.classList.add('gz-hx');
+          paletteList.after(zeroTools);
+        } else settings.append(zeroTools);
         strip=window.RhombParityStrip.mount({
           board,settings,levelGroups,levelDock,afterReturn,levelRail,paletteBounds,grid,gridItems,redraw,traceFieldOutline,bitAt,originalInk,
-          options:()=>stripStep ? {...o,parityOnly:stripStep.depth ? stripStep : null,queueLevel:stripStep.level} : o,
+          outsideParity,
+          setActive(active){ stripActive=!!grid && active; },
+          options:()=>({...o,parityOnly:singlePart(),mixing:mixing(),queueLevel:stripStep?.level}),
+          setMix(masks,enabled){
+            o.rankMix={masks,enabled};
+            saveColors();
+          },
           activateStep(step,inFrame){
             if (step===stripStep) return;
             stripStep=step;
