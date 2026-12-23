@@ -199,6 +199,22 @@
     }
     return {left,bottom,bit};
   }
+  // Signed XY cuts. Negative means inward. Index zero is the uncut grid,
+  // then ±1, ±2, ±4 ... in either direction. Count may be a whole seek.
+  function serpStep(offset,count,limit) {
+    const size=Math.abs(offset);
+    let rank=32-Math.clz32(size);
+    if (offset*count<0 && (size & (size-1))) rank++;
+    const bound=32-Math.clz32(limit);
+    const next=Math.max(-bound,Math.min(bound,Math.sign(offset)*rank+count));
+    return next===0 ? 0 : Math.sign(next)*2**(Math.abs(next)-1);
+  }
+  // Same translation on both axes. The cell at zero belongs to the
+  // positive half. An outward cut leaves its central cross empty.
+  function serpXY(bit,cx,cy,x,y,offset) {
+    if (Math.abs(x)<offset || Math.abs(y)<offset) return -1;
+    return bit(cx+x+(x<0 ? offset : -offset),cy+y+(y<0 ? offset : -offset));
+  }
   function sourceRecord(s) {
     if (!s || ![s.width,s.height,s.tip,s.turns,s.cx,s.cy,s.rotation].every(Number.isSafeInteger) ||
         s.tip<0 || s.tip>9 || s.turns<0 || s.turns>7 || s.rotation<0 || s.rotation>3 ||
@@ -709,6 +725,6 @@
     }
   }
   window.RhombFourTriangles = {dimensions, distance, advance, phase, period, shapes, drawBounds, paths,arrows,directions,validOrder,
-    trackBounds, createEditor, colors, heights, forms, extent, screenSampler, sourceRecord,
+    trackBounds, createEditor, colors, heights, forms, extent, screenSampler, serpStep, serpXY, sourceRecord,
     rebuild, fixedTip, axial, movement};
 })();

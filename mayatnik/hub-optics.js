@@ -7,6 +7,7 @@ window.HubOptics = function (options) {
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   // Lens position and sampling point are independent viewport coordinates.
   let aim, rays, voidColor, pending = 0;
+  let pinned=false, fieldPress, marker;
   let pointerMoved=false, previousPixel, diagonal=false;
   let detail, detailCtx, outline, readout, hover, projectionKey;
   // An odd number of complete source pixels keeps the sampled pixel in the middle.
@@ -16,7 +17,23 @@ window.HubOptics = function (options) {
   // The field raster and lens backing stores use device pixels. Only the
   // viewport position, SVG and CSS box use CSS pixels.
   const density = () => window.devicePixelRatio || 1;
-  const sizeOfLens = () => diameter(Math.min(321,innerWidth,innerHeight)*density(),zoom);
+  const sizeKey="zerk-lens-diameter";
+  let preferredSize=321;
+  try {
+    const value=Number(localStorage.getItem(sizeKey));
+    if (Number.isFinite(value) && value>=113) preferredSize=value;
+  } catch { /* Optional. */ }
+  const sizeOfLens = () => diameter(Math.min(preferredSize,innerWidth,innerHeight)*density(),zoom);
+  const gripRadius=()=>Math.min(sizeOfLens()/4,Math.max(25*density(),zoom));
+  function lensCorner(x,y) {
+    const half=sizeOfLens()/2, ratio=density(), reach=gripRadius();
+    return corners.find(([dx,dy])=>Math.abs((x-cx)*ratio-dx*half)<=reach &&
+      Math.abs((y-cy)*ratio-dy*half)<=reach);
+  }
+  function markCorner(corner) {
+    if (corner) lens.dataset.resizeAxis=corner[0] ? "x" : "y";
+    else delete lens.dataset.resizeAxis;
+  }
   function staircase(size,step) {
     const half=size/2, path=[];
     for (const side of [1,-1]) {
@@ -67,6 +84,12 @@ window.HubOptics = function (options) {
     outline.setAttribute("stroke", "#c0f6ff");
     outline.style.filter = "drop-shadow(0 1px 0 #061019) drop-shadow(0 -1px 0 #061019)";
     rays.append(outline);
+    marker=document.createElementNS(ns,"path");
+    marker.setAttribute("d","M-9 0H-3M3 0H9M0 -9V-3M0 3V9");
+    marker.setAttribute("stroke","#ffcd79");
+    marker.setAttribute("stroke-dasharray","none");
+    marker.style.filter=outline.style.filter;
+    rays.append(marker);
     host.insertBefore(rays, lens);
     readout = document.createElement("span");
     readout.id = "hub-lens-scale";
@@ -88,10 +111,12 @@ window.HubOptics = function (options) {
   function updateRays(view) {
     const {half,x,y,sx,sy,points} = view;
     const reach=half/density();
-    const key = [cx,cy,x,y,half,reach,zoom,sx,sy,!!aim].join(",");
+    const key = [cx,cy,x,y,half,reach,zoom,sx,sy,!!aim,pinned,diagonal].join(",");
     if (key !== projectionKey) {
       projectionKey = key;
       rays.style.visibility = aim ? "visible" : "hidden";
+      marker.style.visibility=pinned && aim ? "visible" : "hidden";
+      marker.setAttribute("transform","translate("+x+" "+y+") rotate("+(diagonal ? 45 : 0)+")");
       outline.setAttribute("shape-rendering","crispEdges");
       outline.setAttribute("points",staircase(half*2,zoom)
         .map(([u,v])=>(x+(u-half)*sx)+","+(y+(v-half)*sy)).join(" "));
@@ -107,6 +132,7 @@ window.HubOptics = function (options) {
   // Look through both lenses. Their centres sample the same original pixel,
   // including when the cursor enters the large diamond or the zoom changes.
   function pointAt(x,y,inside,target) {
+    if (pinned) return;
     hover=inside ? {x,y} : null;
     if (secondary) {
       const panel=inside
@@ -118,8 +144,47 @@ window.HubOptics = function (options) {
     const rect=otherCanvas?.getBoundingClientRect() || mainSource?.rect || canvas.getBoundingClientRect();
     if (inside || (x>=rect.left && x<rect.right && y>=rect.top && y<rect.bottom)) aim={x,y};
   }
+  function updateScale() {
+    document.documentElement.classList.toggle("hub-lens-pinned",pinned);
+    readout.textContent="×"+zoom+(pinned ? " · Фикс" : "");
+  }
+  function togglePin() {
+    if (!aim) return;
+    pinned=!pinned;
+    hover=null;
+    pointerMoved=false;
+    updateScale();
+    position(cx,cy);
+  }
+  function onField(target) {
+    return target===canvas || target.id==="romb-field-stage" ||
+      target.closest?.("#romb-field-actions .romb-field-action") ||
+      (secondary && target.tagName==="CANVAS" && target.closest(secondary));
+  }
+  // Transparent transport zones cover part of the field. Reserve a single
+  // pointer click there for the lens, leaving controls and pan gestures alone.
+  function fieldClick(event) {
+    if (event.button!==0 || !event.detail || !onField(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const press=fieldPress;
+    fieldPress=null;
+    if (event.type!=="click" || !press || press.moved) return;
+    pointAt(event.clientX,event.clientY,false,event.target);
+    togglePin();
+  }
   function follow(event) {
     if (!event.isPrimary || drag) return;
+    if (event.type==="pointerdown") {
+      fieldPress=event.button===0 && onField(event.target) ? {x:event.clientX,y:event.clientY} : null;
+    } else if (fieldPress && Math.hypot(event.clientX-fieldPress.x,event.clientY-fieldPress.y)>3) {
+      fieldPress.moved=true;
+    }
+    const corner=event.target===lens && lensCorner(event.clientX,event.clientY);
+    markCorner(corner);
+    if (pinned) return;
+    // Keep the source pixel fixed and leave the double outline accessible.
+    if (corner) { hover=null; render(); return; }
     pointAt(event.clientX,event.clientY,event.target===lens,event.target);
     if (event.type==="pointermove") pointerMoved=true;
     if (!pending) pending = requestAnimationFrame(() => {
@@ -135,15 +200,15 @@ window.HubOptics = function (options) {
     const height=readout.offsetHeight, below=cy+half+3, above=cy-half-3-height;
     lens.style.left = cx + "px";
     lens.style.top = cy + "px";
-    readout.style.left = clamp(cx,17,innerWidth-17)+"px";
+    readout.style.left = clamp(cx,readout.offsetWidth/2,innerWidth-readout.offsetWidth/2)+"px";
     readout.style.top = (below+height<=innerHeight ? below : Math.max(0,above))+"px";
     render();
   }
-  function magnify(step, cycle=false) {
-    const next = cycle && zoom===32 ? 2 : clamp(zoom * (step > 0 ? 2 : .5), 2, 32);
+  function magnify(step) {
+    const next = clamp(zoom * (step > 0 ? 2 : .5), 2, 32);
     zoom = next;
     options.onLensZoom?.();
-    readout.textContent = "×"+zoom;
+    updateScale();
     position(cx,cy);
   }
   function show(open) {
@@ -151,13 +216,16 @@ window.HubOptics = function (options) {
     if (!open) {
       window.removeEventListener("pointermove", follow, true);
       window.removeEventListener("pointerdown", follow, true);
+      for (const name of ["click","dblclick"]) window.removeEventListener(name,fieldClick,true);
+      pinned=false;
+      fieldPress=marker=null;
       cancelAnimationFrame(pending);
       pending = 0;
       pointerMoved=diagonal=false;
       previousPixel=null;
       rays.remove();
       readout.remove();
-      document.documentElement.classList.remove("hub-lens-active");
+      document.documentElement.classList.remove("hub-lens-active","hub-lens-pinned");
       outline = rays = aim = hover = readout = projectionKey = null;
       detail.remove();
       detail = detailCtx = null;
@@ -173,7 +241,7 @@ window.HubOptics = function (options) {
     lens = document.createElement("canvas");
     lens.id = "hub-bit-lens";
     lens.tabIndex = 0;
-    lens.setAttribute("aria-label", "Лупа · оба ромба показывают исходное поле под курсором · тяните ромб · колесо, −/+ или нажатие меняют масштаб");
+    lens.setAttribute("aria-label", "Лупа · оба ромба показывают исходное поле под курсором · тяните угол для изменения размера, середину для перемещения · клик фиксирует или отпускает точку, колесо и −/+ меняют масштаб");
     lens.setAttribute("aria-describedby","hub-lens-scale");
     document.documentElement.classList.add("hub-lens-active");
     detail=document.createElement("canvas");
@@ -184,13 +252,14 @@ window.HubOptics = function (options) {
     host.append(lens,detail);
     mountRays();
     rays.style.visibility="hidden";
-    readout.textContent="×"+zoom;
+    updateScale();
     ctx = lens.getContext("2d");
     lens.addEventListener("pointerdown", e => {
       if (!e.isPrimary || e.button !== 0) return;
       e.stopPropagation();
       lens.setPointerCapture(e.pointerId);
-      drag = {id:e.pointerId, x:e.clientX, y:e.clientY, cx, cy};
+      const corner=lensCorner(e.clientX,e.clientY);
+      drag = {id:e.pointerId, x:e.clientX, y:e.clientY, cx, cy, corner, size:sizeOfLens()/density()};
     });
     lens.addEventListener("pointermove", e => {
       if (drag?.id !== e.pointerId) return;
@@ -198,19 +267,34 @@ window.HubOptics = function (options) {
       if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
       if (drag.moved) {
         hover=null;
-        position(drag.cx + dx, drag.cy + dy);
+        if (drag.corner) {
+          const [ax,ay]=drag.corner;
+          // Change the radius along the grabbed axis, never the pixel pitch.
+          preferredSize=clamp(drag.size+2*(ax*dx+ay*dy),113,Math.min(innerWidth,innerHeight));
+          position(drag.cx,drag.cy);
+        } else position(drag.cx + dx, drag.cy + dy);
       }
     });
     lens.addEventListener("pointerup", e => {
       if (drag?.id !== e.pointerId) return;
-      const moved=drag.moved;
+      const {moved,corner}=drag;
       drag=null;
+      if (corner) {
+        if (moved) {
+          try { localStorage.setItem(sizeKey,String(preferredSize)); } catch { /* Optional. */ }
+        }
+        markCorner(e.pointerType==="touch" ? null : lensCorner(e.clientX,e.clientY));
+        render();
+        return;
+      }
       if (e.pointerType==="touch" || document.elementFromPoint(e.clientX,e.clientY)!==lens) hover=null;
       else pointAt(e.clientX,e.clientY,true);
-      if (!moved) magnify(1,true);
+      if (!moved) togglePin();
       else render();
     });
-    lens.addEventListener("lostpointercapture", () => { drag = null; });
+    lens.addEventListener("lostpointercapture", () => {
+      if (drag) { drag=null; markCorner(null); render(); }
+    });
     lens.addEventListener("pointerleave", () => { hover=null; render(); });
     for (const name of ["click","dblclick"]) lens.addEventListener(name, e => e.stopPropagation());
     lens.addEventListener("wheel", e => {
@@ -221,7 +305,8 @@ window.HubOptics = function (options) {
       }
     }, {passive:false});
     lens.addEventListener("keydown", e => {
-      if (["+", "=", "-"].includes(e.key)) magnify(e.key === "-" ? -1 : 1);
+      if (e.key===" " || e.key==="Enter") { if (!e.repeat) togglePin(); }
+      else if (["+", "=", "-"].includes(e.key)) magnify(e.key === "-" ? -1 : 1);
       else if (e.key.startsWith("Arrow")) position(cx + (e.key === "ArrowRight") - (e.key === "ArrowLeft"),
         cy + (e.key === "ArrowDown") - (e.key === "ArrowUp"));
       else return;
@@ -230,6 +315,7 @@ window.HubOptics = function (options) {
     window.addEventListener("resize", resize);
     window.addEventListener("scroll", redraw, {passive:true});
     position(cx ?? innerWidth / 2, cy ?? innerHeight / 2);
+    for (const name of ["click","dblclick"]) window.addEventListener(name,fieldClick,true);
     window.addEventListener("pointermove", follow, {capture:true, passive:true});
     window.addEventListener("pointerdown", follow, {capture:true, passive:true});
     options.onLensZoom?.();
@@ -237,7 +323,11 @@ window.HubOptics = function (options) {
     redraw();
   }
   function resize() {
-    if (aim && (aim.x >= innerWidth || aim.y >= innerHeight)) aim = null;
+    if (aim && (aim.x >= innerWidth || aim.y >= innerHeight)) {
+      aim=null;
+      pinned=false;
+      updateScale();
+    }
     position(cx, cy);
   }
   // Phase panels have their own raster. Only read the area covered by the lens.
@@ -297,6 +387,18 @@ window.HubOptics = function (options) {
       ctx.stroke();
       ctx.restore();
     }
+    // Widen only the four ends of the same staircase. The canvas clip
+    // keeps the two parallel strokes inside the diamond.
+    const reach=gripRadius();
+    ctx.save();
+    ctx.beginPath();
+    for (const [dx,dy] of corners)
+      ctx.rect(mid+dx*mid-reach,mid+dy*mid-reach,2*reach,2*reach);
+    ctx.clip();
+    ctx.lineWidth=12*ratio; ctx.strokeStyle="#091720"; ctx.stroke(lens.borderPath);
+    ctx.lineWidth=9*ratio; ctx.strokeStyle="#96ebff"; ctx.stroke(lens.borderPath);
+    ctx.lineWidth=6*ratio; ctx.strokeStyle="#091720"; ctx.stroke(lens.borderPath);
+    ctx.restore();
     border(ctx,"#96ebff");
     if (!hover && aim) {
       ctx.save();
@@ -365,16 +467,19 @@ window.HubOptics = function (options) {
   return {
     show,
     capture() {
-      return {visible:!!lens,zoom,center:cx==null ? null : [cx/innerWidth,cy/innerHeight],
+      return {visible:!!lens,zoom,pinned,diameter:preferredSize,center:cx==null ? null : [cx/innerWidth,cy/innerHeight],
         aim:aim ? [aim.x/innerWidth,aim.y/innerHeight] : null};
     },
     restore(saved) {
       const point=p=>Array.isArray(p) && p.length===2 && p.every(v=>Number.isFinite(v) && v>=0 && v<=1);
       if ([2,4,8,16,32].includes(saved?.zoom)) zoom=saved.zoom;
+      if (Number.isFinite(saved?.diameter) && saved.diameter>=113) preferredSize=saved.diameter;
       if (point(saved?.center)) { cx=saved.center[0]*innerWidth; cy=saved.center[1]*innerHeight; }
       if (point(saved?.aim)) aim={x:saved.aim[0]*innerWidth,y:saved.aim[1]*innerHeight};
+      pinned=saved?.pinned===true && point(saved.aim);
+      hover=null;
       if (lens) {
-        readout.textContent="×"+zoom;
+        updateScale();
         position(cx,cy);
       }
     },

@@ -19536,6 +19536,9 @@
       redraw();
     }
     let pinGrid, autoGrid, syncGrid, unitGrid, ratioGrid, axisGrid, orderGrid, resetGrid, digitToggle;
+    let stepGrid,stepValue,autoOffset=null;
+    const autoStepActive=()=>autoOffset!==null && tip===CENTER && turns%2===0 && (hubPlayer || !constructionActive());
+    const stepLimit=()=>Math.max(1,Math.floor((Math.min(layer.width,layer.height)-1)/(2*gridScale)));
     const arrows=[];
     // Keep the first four indices compatible with saved Hub links.
     const directions=[
@@ -19554,7 +19557,7 @@
     let lastPosition=null, stride=0, elapsed=0;
     const motionKey=draftGuide ? "romb-draft-grid-motion-v1" : "romb-hub-grid-motion-v1";
     function motionState() {
-      return {fixed,direction,shiftX,shiftY,cuts:cuts.slice(),axis,alternate,second,rate,linked,elapsed,stride};
+      return {fixed,direction,shiftX,shiftY,cuts:cuts.slice(),axis,alternate,second,rate,linked,elapsed,stride,autoOffset};
     }
     function restoreMotion(value) {
       const valid=n=>Number.isSafeInteger(n) && Math.abs(n)<=0x3fffffff;
@@ -19563,6 +19566,7 @@
       shiftX=valid(value?.shiftX) ? value.shiftX : 0;
       shiftY=valid(value?.shiftY) ? value.shiftY : 0;
       for (let i=0;i<cuts.length;i++) cuts[i]=valid(value?.cuts?.[i]) ? value.cuts[i] : 0;
+      autoOffset=valid(value?.autoOffset) ? window.RhombFourTriangles.serpStep(value.autoOffset,0,0x3fffffff) : null;
       alternate=value?.alternate===true;
       second=value?.second===true;
       axis=Number.isInteger(value?.axis) && axes[value.axis] ? value.axis : 0;
@@ -19578,6 +19582,17 @@
     }
     function advanceGrid(count) {
       const [dx,dy,,,radial]=directions[direction];
+      if (radial && autoStepActive()) {
+        const next=window.RhombFourTriangles.serpStep(autoOffset,count*radial,stepLimit());
+        if (next===autoOffset && motionTimer!==null) {
+          stopGrid();
+          saveMotion();
+          sync();
+        }
+        autoOffset=next;
+        showStep();
+        return;
+      }
       if (radial) {
         const [,,a,b]=axes[axis];
         if (b===undefined) cuts[a]+=count*radial;
@@ -19594,6 +19609,11 @@
       } else {
         shiftX+=dx*count; shiftY+=dy*count;
       }
+    }
+    function showStep() {
+      if (!stepValue) return;
+      stepValue.hidden=!autoStepActive();
+      if (!stepValue.hidden) stepValue.textContent=autoOffset>0 ? "+"+autoOffset : String(autoOffset);
     }
     function moveGrid() {
       if (!layer) return;
@@ -19676,6 +19696,21 @@
       orderGrid=padButton("order-grid","Вместе или по очереди","Оба");
       axisGrid=padButton("axis-grid","Оси движения частей узора","XY");
       resetGrid=padButton("reset-grid","Остановить сетку и вернуть в центр экрана без сдвигов и разрезов","0");
+      stepGrid=padButton("auto-step","Автошаг частей сетки по обеим осям","Авто\nшаг");
+      stepValue=document.createElement("output");
+      stepValue.setAttribute("aria-label","Сдвиг сетки в клетках, минус к центру, плюс от центра");
+      stepValue.title="К центру −, от центра +";
+      stepGrid.addEventListener("click",()=>{
+        if (autoOffset===null) {
+          // Keep independent cuts intact for switching back to ordinary steps.
+          const common=cuts[0]===cuts[1] && !cuts[2] && !cuts[3] ? cuts[0] : 0;
+          autoOffset=window.RhombFourTriangles.serpStep(common,0,stepLimit());
+          if (!directions[direction][4]) direction=9;
+        } else autoOffset=null;
+        draw(layer.width,layer.height,true);
+        saveMotion();
+        sync();
+      });
       pinGrid.addEventListener("click",()=>{
         // Freeze only the camera translation. Grid steps and zoom stay available.
         fixed=fixed ? null : {x:gridX,y:gridY};
@@ -19740,6 +19775,7 @@
         tip=CENTER;
         shiftX=shiftY=0;
         cuts.fill(0);
+        if (autoOffset!==null) autoOffset=0;
         second=false;
         // Cancel a panned camera without moving the actual field.
         if (fixed || gridX || gridY) fixed={x:0,y:0};
@@ -19764,7 +19800,7 @@
         [buttons[9],buttons[1],rotate],[buttons[0],buttons[2]],[buttons[3],buttons[4],buttons[5]],
         [buttons[6],buttons[8]],[digitToggle,buttons[7],operations[2]],operations.slice(0,2)]);
       pack(pad,[[pinGrid,arrows[0],syncGrid],[arrows[4],arrows[5]],[arrows[1],autoGrid,arrows[2]],
-        [arrows[6],arrows[7]],[arrows[8],arrows[3],arrows[9]],[axisGrid,orderGrid],[unitGrid,resetGrid,ratioGrid]]);
+        [arrows[6],arrows[7]],[arrows[8],arrows[3],arrows[9]],[axisGrid,orderGrid],[unitGrid,resetGrid,ratioGrid],[stepGrid,stepValue]]);
       list.append(pad);
     }
     rotate.addEventListener("click", () => {
@@ -19793,7 +19829,10 @@
         digitToggle.title=(showBitDigits ? "Скрыть" : "Показать")+" цифры 0 и 1 на поле и в лупе";
         const running=motionTimer!==null;
         for (const button of [pinGrid,autoGrid,syncGrid,resetGrid,axisGrid,unitGrid,ratioGrid]) button.disabled=!layer;
-        orderGrid.disabled=!layer || axes[axis].length<4;
+        const stepping=autoStepActive();
+        stepGrid.disabled=!layer || tip!==CENTER || !!(turns%2) || (!hubPlayer && constructionActive());
+        axisGrid.disabled=!layer || stepping;
+        orderGrid.disabled=!layer || stepping || axes[axis].length<4;
         function describe(button,pressed,title,label) {
           button.setAttribute("aria-pressed",String(pressed));
           button.setAttribute("aria-label",title);
@@ -19807,12 +19846,22 @@
           " · "+directions[direction][2]+" · шаг сетки "+(rate ? fraction : "1:1"));
         describe(unitGrid,!rate,"Один шаг сетки за шаг плеера · включается кнопкой Синх");
         describe(ratioGrid,!!rate,"Дробный шаг "+fraction+" · повтор меняет дробь · Shift в обратную сторону · включается кнопкой Синх",fraction);
-        describe(axisGrid,axis!==0,"Оси для От и К · "+axes[axis][1]+" · нажмите для смены",axes[axis][0]);
+        describe(stepGrid,stepping,stepGrid.disabled ? "Автошаг доступен для центральной сетки без диагонального поворота" :
+          "Автошаг · К и От по обеим осям через 0, 1, 2, 4, 8… · повтор вернёт обычные срезы");
+        showStep();
+        describe(axisGrid,!stepping && axis!==0,stepping ? "Автошаг по X и Y" :
+          "Оси для От и К · "+axes[axis][1]+" · нажмите для смены",stepping ? "XY" : axes[axis][0]);
         const sequence=axis===1 ? "Д1 → Д2" : "вертикаль → горизонталь";
         describe(orderGrid,!orderGrid.disabled && alternate,axes[axis].length<4 ? "Выбрана одна ось" :
           (alternate ? "По очереди · "+sequence+" · нажмите для одновременного шага" : "Обе оси сразу · нажмите для чередования "+sequence),
           axes[axis].length<4 ? "—" : !alternate ? "Оба" : axis===1 ? "1–2" : "ВГ");
+        if (stepping) describe(orderGrid,false,"Автошаг по обеим осям сразу","Оба");
         for (const [i,arrow] of arrows.entries()) {
+          if (directions[i][4]) {
+            arrow.title="Сдвинуть части узора "+directions[i][2]+(stepping ? " до следующего уровня" : " на одну клетку")+
+              " · при движении изменить направление";
+            arrow.setAttribute("aria-label",arrow.title);
+          }
           arrow.disabled=!layer;
           arrow.setAttribute("aria-pressed",String(direction===i));
         }
@@ -19882,7 +19931,9 @@
         guide={layer,bits:new Int8Array(width*height),pixels:new Uint32Array(width*height)};
       // Project every enlarged square back to a single original raster cell.
       // All nine anchors and the four-corner pattern use this same viewport.
-      const [spreadY,spreadX,d1,d2]=cuts;
+      const [spreadY,spreadX,d1,d2]=autoStepActive() ? [autoOffset,autoOffset,0,0] : cuts;
+      const {serpXY}=window.RhombFourTriangles;
+      const together=spreadX===spreadY && !d1 && !d2;
       const split=project && (spreadX || spreadY || d1 || d2);
       const scaled=project && (gridScale!==1 || gridX!==0 || gridY!==0 || shiftX!==0 || shiftY!==0 || split);
       const cx=Math.floor(width/2), cy=Math.floor((height-1)/2), half=Math.floor(gridScale/2);
@@ -19890,6 +19941,7 @@
       // a void, inward motion crops at the axis instead of crossing it.
       const cols=scaled && Int32Array.from({length:width},(_,x)=>-shiftX+Math.floor((x-cx-gridX+half)/gridScale));
       function splitBit(x,y) {
+        if (together) return serpXY(bit,cx,cy,x,y,spreadX);
         if (Math.abs(x)<spreadX || Math.abs(y)<spreadY) return -1;
         let sx=x+(x<0 ? spreadX : -spreadX), sy=y+(y<0 ? spreadY : -spreadY);
         if (d1 || d2) {
@@ -28181,7 +28233,7 @@
       lensButton.id="romb-lens";
       lensButton.type="button";
       lensButton.className="romb-view-mode";
-      lensButton.title="Лупа · тяните ромб, колесо меняет увеличение, малый ромб показывает пиксели под курсором · Esc закрывает лупу";
+      lensButton.title="Лупа · клик на поле или в лупе закрепляет точку, повтор отпускает · тяните угол для изменения размера, середину для перемещения, колесо меняет увеличение, малый ромб показывает пиксели под курсором · Esc закрывает лупу";
       lensButton.setAttribute("aria-label","Лупа");
       lensButton.setAttribute("aria-pressed","false");
       lensButton.append(byId("romb-zen").querySelector("svg").cloneNode(true),"Лупа");
