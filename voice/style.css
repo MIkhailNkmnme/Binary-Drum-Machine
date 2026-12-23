@@ -52,6 +52,10 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 18px; }
   border-width: 0 1px 1px;
   padding: 10px 12px 0;
 }
+.robot-lab { display: none; margin: 0 0 12px; padding-left: 12px; border-left: 2px solid var(--engine-accent); }
+.voice-layout[data-engine=robot] .robot-lab { display: block; }
+.robot-lab strong { color: var(--gz-txt); }
+.robot-lab a { display: block; width: fit-content; margin-top: 3px; text-underline-offset: 3px; }
 .topic-tabs { --tab-line: var(--voice-edge); }
 [role=tabpanel] > section:first-child { border-top: 0; }
 .command-groups { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; margin: 12px 0; }
