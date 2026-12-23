@@ -1850,7 +1850,7 @@ html.romb-draft-two #rhomb-pendulum #romb-view-group .romb-zoom-rail > #romb-len
 #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-lens { display:none; }
 #rhomb-pendulum #hub-lens-detail[hidden] { display:none; }
 
-/* Cut the pointer and the Play diamond out of both the black backing
+/* Cut both pointers and the Play diamond out of the black backing
    and the progress layer. Their left edges have different origins. */
 html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
   --hub-depth:var(--hub-strip-depth,var(--romb-play-size,36px));
@@ -1858,12 +1858,14 @@ html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hu
   &[data-panel-ends]::before, &::after {
     height:var(--hub-depth);
     --tip-x:calc(var(--hub-fill-tip) - var(--origin));
+    --small-tip-x:calc(var(--hub-small-tip) - var(--origin));
     --play-x:calc(var(--hub-play-left) - var(--origin));
     mask:
       conic-gradient(from -45deg at var(--tip-x) 100%,transparent 0deg 90deg,#000 90deg 360deg),
+      conic-gradient(from -45deg at var(--small-tip-x) 50%,#000 0deg 90deg,transparent 90deg 360deg),
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2' preserveAspectRatio='none'%3E%3Cpath d='M1 0L2 1 1 2 0 1Z'/%3E%3C/svg%3E")
       var(--play-x) bottom / var(--hub-play-width) var(--hub-play-height) no-repeat;
-    mask-composite:subtract;
+    mask-composite:subtract,add;
   }
   &[data-panel-ends]::before { --origin:var(--reset-start); }
   & #romb-play::after { background:transparent; }

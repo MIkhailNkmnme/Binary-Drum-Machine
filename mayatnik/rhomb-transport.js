@@ -747,11 +747,12 @@ window.RhombTransport = (() => {
           const targetHalf=targetValue.length*hubDigitWidth/2;
           const actualHalf=actualValue.length*hubDigitWidth/2;
           if (!actualFrame.hidden) {
-            // Keep both values readable on one line, even one frame apart.
-            const gap=targetHalf+actualHalf+hubDigitWidth/2;
+            // Reserve the two 45° tips as well as the text, even one frame apart.
+            const step=hubDigitWidth/4;
+            const tipGap=Math.ceil(1.5*playBounds.stripDepth/step)*step;
+            const gap=Math.max(targetHalf+actualHalf+hubDigitWidth/2,tipGap);
             if (Math.abs(actualX-x)<gap) {
               const side=actual<target ? -1 : 1;
-              const step=hubDigitWidth/4;
               const edge=x+side*(gap+actualHalf);
               const overflow=side<0 ? playBounds.trackLeft-edge : edge-playBounds.trackRight;
               if (overflow>0) x-=side*Math.ceil(overflow/step)*step;
@@ -761,6 +762,9 @@ window.RhombTransport = (() => {
           // Follow the visible label after snapping and separating the two numbers.
           const tip=actualFrame.hidden ? x : Math.min(x,actualX);
           brandAnchor.style.setProperty("--hub-fill-tip",tip+"px");
+          // When the labels merge, the small cutout fits inside the large one.
+          const smallTip=actualFrame.hidden ? tip : Math.max(x,actualX);
+          brandAnchor.style.setProperty("--hub-small-tip",smallTip+"px");
         }
         if (draftTwo) {
           // Both positions already include the half-thumb inset and share the anchor origin.
@@ -873,7 +877,7 @@ window.RhombTransport = (() => {
           if (serpBrand) brandAnchor.style.setProperty("--strip-height", button.height / 2 + "px");
         }
         if (digitMeasure) hubDigitWidth=digitMeasure.getBoundingClientRect().width;
-        playBounds = {playTop:button.top-anchor.top-brandAnchor.clientTop,
+        playBounds = {stripDepth:button.height,playTop:button.top-anchor.top-brandAnchor.clientTop,
           trackRight:frameControl.offsetLeft+frameControl.clientWidth,
           originY:anchor.top+brandAnchor.clientTop,
           originX:anchor.left+brandAnchor.clientLeft, viewportWidth:document.documentElement.clientWidth,
