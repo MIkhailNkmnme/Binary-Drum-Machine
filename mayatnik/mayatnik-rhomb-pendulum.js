@@ -1917,7 +1917,10 @@
   let playDirection = 1;
   // Frame indices inside the engine stay nonnegative. Each half of the Hub
   // timeline has its own run from the seed, with opposite apex displacements.
-  let hubSide=1, hubSigned=false, displayedHubSide=1;
+  let hubSide=1, hubReverse=false, displayedHubSide=1;
+  // A signed playback destination is separate from the individual replay
+  // step, which is always a nonnegative frame on one side of the seed.
+  let hubReverseGoal=null;
   const signedFrame=n=>!hubPlayer || n===null || n===0 ? n : hubSide*n;
   let pending = 0;
   // Only an explicit scrub has two-stage pause. Internal seeks, manual steps
@@ -3463,7 +3466,7 @@
     if (hubPlayer) {
       hubSide=shared?.hubView?.side===-1 ? -1 : 1;
       playDirection=shared?.hubView?.direction===-1 ? -1 : 1;
-      hubSigned=hubSide<0 || playDirection<0;
+      hubReverse=playDirection<0;
     } else if (draftTwo) {
       // The draft edits the selected route using its own nonnegative slider.
       hubSide=shared?.apexSide===-1 ? -1 : 1;
@@ -6501,9 +6504,10 @@
 
   function stepHubFrame(direction,keepPlayback=false) {
     const at=signedFrame((seekTarget ?? frame)+(cycle?.period || 0)*(cycle?.lap || 0));
-    const next=at+direction*stepCount();
+    const requested=at+direction*stepCount();
+    const next=hubReverseGoal!==null ? Math.max(hubReverseGoal,requested)
+      : !hubReverse && direction<0 && at>=0 ? Math.max(0,requested) : requested;
     // Show the seed even when the stride does not divide the distance to zero.
-    if (direction<0) hubSigned=true;
     seekHubFrame(at && Math.sign(at)!==Math.sign(next) ? 0 : next,keepPlayback);
   }
 
@@ -16559,7 +16563,7 @@
       return Number.isSafeInteger(at) && at >= 0 && at <= maxFrame ? [{id:item.libraryId, frame:at}] : [];
     });
     const actualFrame = constructionFrames ? constructionFrames.at : wave ? wave.transportFrame : signedFrame(frame);
-    const targetFrame = constructionFrames ? null : wave ? wave.target : signedFrame(sliderDestination());
+    const targetFrame = constructionFrames ? null : wave ? wave.target : (hubReverseGoal ?? signedFrame(sliderDestination()));
     if (!wave && frame > normalSliderMax) {
       const span = 2 * (isVertical() ? field.H : field.W) + 1;
       const limit = Math.min(maxFrame, Math.ceil(frame / span) * span);
@@ -16581,7 +16585,7 @@
         : Math.max(normalSliderMax, expectedEnd <= maxFrame ? expectedEnd : 0));
     const limit = String(end);
     if (hubPlayer && !constructionFrames) {
-      const first=String(hubSigned && hubTimelineAvailable() ? -end : 0);
+      const first=String((hubReverse || hubSide<0) && hubTimelineAvailable() ? -end : 0);
       if (frameSlider.min!==first) frameSlider.min=first;
     }
     if (frameSlider.max !== limit) frameSlider.max = limit;
@@ -18912,40 +18916,26 @@
       anti.querySelector(".top-start").setAttribute("d","M41 5L28 13L41 21Z");
       anti.addEventListener("click",()=>{
         resumeHubScene=false;
-        if (playing && playDirection<0) { togglePlay(); return; }
-        hubSigned=true;
-        if (playing && pending) {
-          playDirection=-1;
-          syncTransport();
-          return;
-        }
-        stop();
-        beginPlayback(-1);
+        hubReverse=!hubReverse;
+        hubReverseGoal=null;
+        playDirection=hubReverse ? -1 : 1;
+        syncTransport();
         syncFrameSlider();
+        if (playing) schedule();
       });
       bar.append(anti);
     }
-    topPlay.addEventListener("click",()=>{
-      if (anti && playing && playDirection<0 && hubTimelineAvailable()) {
-        if (pending) {
-          // Keep the step target while its checkpoint replay is still running.
-          playDirection=1;
-          syncTransport();
-        } else beginPlayback(1);
-      } else play.click();
-    });
+    topPlay.addEventListener("click",()=>play.click());
     bar.append(topPlay);
     function syncPlay() {
-      const backward=anti && playing && playDirection<0;
       if (anti) {
-        anti.disabled=!hubTimelineAvailable() || !!fieldResize || !!pendingSharedView ||
-          (!playing && hubSide<0 && frame===maxFrame);
-        anti.setAttribute("aria-pressed",String(!!backward));
-        anti.title=backward ? "Пауза антихода" : "Антиход · назад через ноль, затем в обратную сторону";
-        anti.setAttribute("aria-label",anti.title);
+        anti.disabled=!hubTimelineAvailable() || !!fieldResize || !!pendingSharedView;
+        anti.setAttribute("aria-pressed",String(hubReverse));
+        anti.title=hubReverse ? "Обратный ход маятника включён · выключить" : "Обратный ход маятника · от текущего кадра назад";
+        anti.setAttribute("aria-label","Обратный ход маятника");
       }
-      const pressed=backward ? "false" : play.getAttribute("aria-pressed") || "false";
-      const label=backward ? "Воспроизводить вперёд" : play.hasAttribute("data-manual-locked") ? "Пуск и пауза в пульте «Р»" :
+      const pressed=play.getAttribute("aria-pressed") || "false";
+      const label=play.hasAttribute("data-manual-locked") ? "Пуск и пауза в пульте «Р»" :
         play.title || (pressed==="true" ? "Пауза" : "Пуск");
       if (topPlay.disabled!==play.disabled) topPlay.disabled=play.disabled;
       if (topPlay.getAttribute("aria-pressed")!==pressed) topPlay.setAttribute("aria-pressed",pressed);
@@ -22475,7 +22465,7 @@
     backButton.disabled = wave ? wave.busy || (wave.target ?? wave.transportFrame) === 0 : resizing || firstStep;
     const signed=hubTimelineAvailable();
     if (signed) {
-      backButton.disabled=resizing || (hubSide<0 && lastStep);
+      backButton.disabled=resizing || (hubSide<0 && lastStep) || (!hubReverse && firstStep);
       stepButton.disabled=resizing || (hubSide>0 && lastStep);
     }
     if(constructionFrames){
@@ -22501,7 +22491,7 @@
       zone.disabled = blocked || (hubZen && zone.classList.contains("romb-brand-label"));
     }
     let blocked = wave ? wave.suspended || (!moving && wave.transportFrame >= maxFrame) : resizing || (noMotion && !cycling) || (!moving && (hubFour && playDirection < 0 ? firstStep : lastStep));
-    if (signed) blocked=resizing || (!moving && hubSide>0 && lastStep);
+    if (signed) blocked=resizing || (!moving && hubSide===(hubReverse ? -1 : 1) && lastStep);
     if (manualTransport && handLoop) blocked=!playing && !manualSegment && !manualLoopReady() && !(handLoop.recording && handLoop.last>handLoop.first);
     if (groupActive() && !wave) blocked=!playing && !groupReady();
     play.disabled = !constructionFrames&&(manualTransport || blocked);
@@ -22617,6 +22607,7 @@
   }
 
   function stop() {
+    hubReverseGoal=null;
     sliderSeek = null;
     updateStrobe(performance.now());
     strobe.lastTime = 0;
@@ -22736,7 +22727,7 @@
       } else if (passWidth()) {
         nextPass(frame,playDirection,true);
       } else if (bookEnabled && frameSequenceActive()) pending = 1;
-      else if (hubPlayer && playDirection!==hubSide) {
+      else if (hubPlayer && (hubReverseGoal!==null || playDirection!==hubSide)) {
         // Replay from the closest checkpoint. retreatHubFrame assumes the
         // fixed legacy wrap route and cannot undo an arbitrary Hub scene.
         stepHubFrame(playDirection,true);
@@ -22818,6 +22809,11 @@
         nextPaintAt = now + 80;
       }
     }
+    if (hubReverseGoal!==null && !pending && signedFrame(frame)===hubReverseGoal) {
+      stop();
+      announcePosition();
+      dirty=true;
+    }
     if (restorePendingAnimatrix()) {
       schedule();
       return;
@@ -22837,7 +22833,7 @@
       !recording && !liveRecorder?.active && !waitingForErasure;
     const shouldPaint = !seekingStrip && !fieldResize && !pendingAnimatrix && dirty &&
       (preview || (!preparingHubScene && !waitingForStep));
-    if ((!shouldPaint || preview) && modernTransport && pending && seekTarget !== null) showSeekProgress(signedFrame(frame), signedFrame(seekTarget));
+    if (hubReverseGoal===null && (!shouldPaint || preview) && modernTransport && pending && seekTarget !== null) showSeekProgress(signedFrame(frame), signedFrame(seekTarget));
     if (shouldPaint) {
       dirty = false;
       paint();
@@ -25165,7 +25161,7 @@
       return;
     }
     if (!canAdvanceFrames() && !frameSequenceActive()) return;
-    if (frame === maxFrame && hubSide>0 && !playing && !pending && !queuedSearchStep &&
+    if (frame === maxFrame && hubSide===(hubReverse && hubTimelineAvailable() ? -1 : 1) && !playing && !pending && !queuedSearchStep &&
         !(frameSequenceActive() && (subframe < lastSubframe() || bookHoldsFrame() || !canAdvanceFrames()))) return;
     if (playing && pending && !adjacentLoop) {
       // Finish the current group of passes before presenting the paused frame.
@@ -25178,7 +25174,7 @@
       announcePosition();
       redraw();
     } else {
-      beginPlayback(1);
+      beginPlayback(hubReverse && hubTimelineAvailable() ? -1 : 1);
       if (frameSequenceActive()) nextBatchAt = performance.now() + delay;
     }
   }
@@ -27127,8 +27123,18 @@
       sequenceSearch.resetErasures(0);
       configureCycle();
     }
-    if (hubSigned && hubTimelineAvailable()) seekHubFrame(target);
-    else seek(target);
+    if (hubTimelineAvailable()) {
+      if (hubReverse && target<signedFrame(frame)) {
+        stop();
+        hubReverseGoal=target;
+        beginPlayback(-1);
+        syncFrameSlider();
+        return;
+      }
+      // Normal scrubbing jumps directly to the requested position. Reuse a
+      // checkpoint on its seed route instead of playing every intervening step.
+      seekHubFrame(target);
+    } else seek(target);
     if (modernTransport && pending && !steering && !groupActive()) {
       sliderSeek = {pauseAtTarget:false};
       syncTransport();
@@ -28793,7 +28799,7 @@
       getFrames() {
         if(constructionFrames)return {actual:constructionFrames.at,target:null};
         const wave = fieldWave?.values ? fieldWave : null;
-        return {actual:wave ? wave.transportFrame : signedFrame(frame), target:wave ? wave.target : signedFrame(sliderDestination())};
+        return {actual:wave ? wave.transportFrame : signedFrame(frame), target:wave ? wave.target : (hubReverseGoal ?? signedFrame(sliderDestination()))};
       },
       onAnchor(brandAnchor) {
         if (draftTwo && mainTab && !hubScene) {

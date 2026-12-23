@@ -49,12 +49,32 @@
     function lift(link,attribute,on) {
       for (const peer of clusters.get(link) || []) peer.toggleAttribute(attribute,on);
     }
+    // The live columns scroll independently. Keep a label attached to the
+    // visible diamond even when its own column is narrower than the text.
+    function placeLabel(link) {
+      if (!live || !link) return;
+      const label=link.querySelector(".hubPgText");
+      if (!label) return;
+      const box=link.getBoundingClientRect(), windowBox=link.closest(".hubRailWindow").getBoundingClientRect();
+      const middle=box.top+box.height/2;
+      label.toggleAttribute("data-offscreen",middle<windowBox.top || middle>windowBox.bottom);
+      const right=innerWidth-box.right-8, left=box.left-8;
+      // Measure before wrapping so a later scroll cannot flip the same label.
+      label.style.maxWidth="";
+      const flip=left>right && right<label.getBoundingClientRect().width;
+      label.toggleAttribute("data-left",flip);
+      label.style.maxWidth=Math.min(342,flip ? left : right)+"px";
+      const size=label.getBoundingClientRect();
+      label.style.left=(flip ? box.left-4-size.width : box.right+4)+"px";
+      label.style.top=(middle-size.height/2)+"px";
+    }
     function showPreview(link) {
       clearTimeout(hideTimer);
       lift(preview,"data-front",false);
       lift(link,"data-front",true);
       preview?.removeAttribute("data-preview");
       preview=link;
+      placeLabel(preview);
       preview?.setAttribute("data-preview","");
     }
     const hint="Первое нажатие закрепляет стрелку, повторное открывает страницу";
@@ -67,11 +87,18 @@
       pinned?.removeAttribute("data-pinned");
       pinned?.setAttribute("aria-description",hint);
       pinned=link;
+      placeLabel(pinned);
       pinned?.setAttribute("data-pinned","");
       pinned?.setAttribute("aria-description","Стрелка закреплена. Нажмите, чтобы открыть страницу");
     }
     let drag=null, suppressClick=false;
     if (live) {
+      function reposition() {
+        placeLabel(pinned || preview || rail.querySelector("a:focus-visible"));
+      }
+      rail.addEventListener("scroll",reposition,true);
+      window.addEventListener("resize",reposition);
+      new ResizeObserver(reposition).observe(rail);
       const columnOf=target=>target?.closest?.(".hubRailWindow");
       // Two corner buttons share a height. Reveal one name at a time and
       // leave a pinned arrow accessible across the rest of the cluster.
@@ -127,6 +154,7 @@
       rail.addEventListener("focusin",event=>{
         if (event.target.matches(":focus-visible")) {
           lift(event.target,"data-key-group",true);
+          placeLabel(event.target);
           showPreview(null);
           if (pinned && pinned!==event.target) pin(null);
         }

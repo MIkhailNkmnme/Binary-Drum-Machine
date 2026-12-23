@@ -1961,17 +1961,22 @@ html.romb-hub-scene #rhomb-pendulum :is(#romb-top-play,#romb-top-anti) {
   padding:0; margin:0; border:0; transform:none; background:transparent;
   clip-path:polygon(0 0,100% 0,50% 100%); pointer-events:auto; cursor:pointer;
   touch-action:manipulation;
-  & svg { display:block; width:100%; height:100%; fill:currentColor; pointer-events:none; }
-  & .top-start, & .top-pause { transform:scaleX(1.5); transform-origin:50% 0; }
+}
+html.romb-hub-scene #rhomb-pendulum :is(#romb-top-play,#romb-top-anti) svg {
+  display:block; width:100%; height:100%; fill:currentColor; pointer-events:none;
+}
+html.romb-hub-scene #rhomb-pendulum :is(#romb-top-play,#romb-top-anti) :is(.top-start,.top-pause) {
+  transform:scaleX(1.5); transform-origin:50% 0;
 }
 html.romb-hub-scene #rhomb-pendulum #romb-top-play { left:calc(50% + 1px); }
 html.romb-hub-scene #rhomb-pendulum #romb-top-anti {
   left:calc(50% - var(--half) - 1px); color:#ffcf9f;
-  & .top-frame { fill:#33251f; stroke:#efac72; }
-  &:is(:hover,:focus-visible,[aria-pressed="true"]) .top-frame { fill:#764321; stroke:white; }
-  &[aria-pressed="true"] .top-start, &[aria-pressed="false"] .top-pause { display:none; }
-  &:disabled { opacity:.4; cursor:default; }
 }
+html.romb-hub-scene #rhomb-pendulum #romb-top-anti .top-frame { fill:#33251f; stroke:#efac72; }
+html.romb-hub-scene #rhomb-pendulum #romb-top-anti:is(:hover,:focus-visible) .top-frame { fill:#764321; stroke:white; }
+html.romb-hub-scene #rhomb-pendulum #romb-top-anti[aria-pressed="true"] .top-frame { fill:#a54912; stroke:white; stroke-width:3; }
+html.romb-hub-scene #rhomb-pendulum #romb-top-anti .top-pause { display:none; }
+html.romb-hub-scene #rhomb-pendulum #romb-top-anti:disabled { opacity:.4; cursor:default; }
 html.romb-hub-zen #romb-top-anti { visibility:hidden; }
 
 /* A transferred scene may have the Hub's board background switched off. */

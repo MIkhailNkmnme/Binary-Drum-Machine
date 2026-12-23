@@ -15,8 +15,6 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
      displacements are integer CSS pixels at every breakpoint. */
   --big:86px; --small:42px; --offset:33px; --half-overlap:8px;
   --cluster:calc(var(--small) + 2 * var(--offset));
-  --pitch:calc(var(--cluster) + 4px);
-  --label-width:min(342px,calc(100vw - 3 * var(--pitch) - 74px));
   position:absolute; inset:0 auto 0 calc(6px + env(safe-area-inset-left,0px)); display:grid;
   grid-template-columns:repeat(3,var(--cluster)); grid-template-rows:minmax(0,1fr);
   gap:4px; pointer-events:none;
@@ -39,9 +37,9 @@ body.hubMenuOpen #hubMenuHandle { width:100%; height:calc(var(--menu-width) / 2)
   grid-row:1; position:relative; min-height:0; align-self:stretch;
   background:none; border:none; padding:0; overflow:visible;
 }
-#pnMain { --rail-ink:#ffa665; --rail-face:#271d17; --rail-active:#663a1b; --lead:calc(3 * var(--pitch)); }
-#pnSign { --rail-ink:#65e2d3; --rail-face:#082526; --rail-active:#115551; --lead:calc(2 * var(--pitch)); }
-#pnDraft { --rail-ink:#ceabff; --rail-face:#211b32; --rail-active:#4d3375; --lead:var(--pitch); }
+#pnMain { --rail-ink:#ffa665; --rail-face:#271d17; --rail-active:#663a1b; }
+#pnSign { --rail-ink:#65e2d3; --rail-face:#082526; --rail-active:#115551; }
+#pnDraft { --rail-ink:#ceabff; --rail-face:#211b32; --rail-active:#4d3375; }
 #hubSidebarMenu.hubRailReady .hubRailScroll > details > summary {
   display:grid; place-items:center; width:var(--cluster); height:23px; cursor:pointer;
   color:var(--rail-ink); background:var(--rail-face); pointer-events:auto;
@@ -54,10 +52,9 @@ body.hubMenuOpen #hubMenuHandle { width:100%; height:calc(var(--menu-width) / 2)
 #hubSidebarMenu.hubRailReady details > summary:is(:hover,:focus-visible) {
   color:#fff; background:var(--rail-active);
 }
-/* Transparent space between the cluster and its label passes pointer
-   events through to the neighbouring columns and the field. */
+/* Only the diamonds scroll. Their fixed labels can extend across columns. */
 #hubSidebarMenu.hubRailReady .hubRailWindow {
-  position:absolute; inset:26px auto 0 0; width:calc(var(--lead) + var(--label-width));
+  position:absolute; inset:26px auto 0 0; width:var(--cluster);
   overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:none;
   touch-action:pan-y; scroll-snap-type:y proximity; pointer-events:none;
 }
@@ -114,12 +111,10 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg[data-place="center"] > .hub
   stroke-width:1.35;
 }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
-  /* Cancel the button's column offset so all five arrows start on one line. */
-  --button-left:calc((var(--cluster) - var(--diameter)) / 2 + var(--dx));
-  position:absolute; inset:calc(50% - 19px) auto auto calc(var(--lead) - var(--button-left));
+  position:fixed; inset:auto;
   box-sizing:border-box;
   display:flex; align-items:center; justify-content:flex-start; text-align:left;
-  width:max-content; max-width:var(--label-width); height:38px;
+  width:max-content; max-width:342px; min-height:38px; height:auto;
   padding:0 44px 0 10px; border-left:2px solid var(--rail-ink); font:400 16px/16px HubSerp,monospace;
   letter-spacing:0; text-transform:none; white-space:normal; overflow-wrap:anywhere;
   background:var(--rail-face); color:#e1f2ec; clip-path:polygon(0 0,100% 0,calc(100% - var(--cut,38px)) 100%,0 100%);
@@ -131,6 +126,13 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg[data-flare] > .hubPgText {
 }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],[data-preview],:focus-visible) > .hubPgText {
   transform:none; visibility:visible; opacity:1; pointer-events:auto; transition-delay:0s;
+}
+body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText[data-offscreen] {
+  visibility:hidden; pointer-events:none;
+}
+body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText[data-left] {
+  padding:0 10px 0 var(--cut,38px); border-left:0; border-right:2px solid var(--rail-ink);
+  clip-path:polygon(0 0,100% 0,100% 100%,var(--cut,38px) 100%);
 }
 /* Raise the whole cluster while revealing only its selected label. */
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-front],[data-raised],[data-key-group]) { z-index:2; }
@@ -160,17 +162,6 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is(:hover,:focus-visible) {
   #hubSidebarMenu.hubRailReady .hubRailScroll { --big:60px; --small:30px; --offset:24px; --half-overlap:6px; }
   body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
     --cut:16px; font-size:14px; line-height:15px; padding-inline:6px 20px;
-  }
-}
-@media(max-width:499px) {
-  /* Leave all three columns reachable, even on a small touch screen. */
-  #hubSidebarMenu.hubRailReady .hubRailScroll {
-    --label-width:calc(3 * var(--pitch) - 4px);
-  }
-  #hubSidebarMenu.hubRailReady .hubRailWindow { width:var(--cluster); }
-  body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
-    /* The rail ends 104px above the bottom, leaving a row above the player. */
-    position:fixed; inset:auto auto calc(60px + env(safe-area-inset-bottom,0px)) calc(6px + env(safe-area-inset-left,0px));
   }
 }
 @media(max-width:309px) {
