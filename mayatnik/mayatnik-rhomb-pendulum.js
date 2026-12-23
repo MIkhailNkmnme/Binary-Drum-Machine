@@ -24237,7 +24237,9 @@
         const ratio=devicePixelRatio || 1;
         const layout=hubPhaseLayout(Math.round(rect.width*ratio),Math.round(rect.height*ratio),ratio);
         if (layout && camera.scale===layout.scale) camera.scale=null;
-        if (layout && camera.scale!==null) {
+        // Every reduced zoom step returns the whole tree to the screen centre.
+        // Keep explicit drags between zoom steps and cursor anchoring at 1:1 and above.
+        if (layout && camera.scale!==null && camera.scale>=1) {
           hubPhasePan.x-=(px+rect.width/2-layout.cx/ratio)*shift;
           hubPhasePan.y-=(py+rect.height/2-layout.cy/ratio)*shift;
         } else hubPhasePan.x=hubPhasePan.y=0;
