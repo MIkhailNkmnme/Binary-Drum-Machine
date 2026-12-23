@@ -106,7 +106,7 @@
       if (!event.isPrimary || event.button!==0) return;
       moved=false;
       const column=columns.find(c=>c.contains(event.target));
-      if (!column || event.target.closest('input,select,textarea,.level-interval,.level-depth-list,.level-choices')) return;
+      if (!column || event.target.closest('input,select,textarea,.level-interval,.level-depth-list')) return;
       const start=placePanel();
       const index=columns.indexOf(column);
       if (!start) return;
@@ -591,7 +591,7 @@
     panel.append(root.querySelector('header'),settings);
     rows.before(panel);
     // Keep the live controls, including the field's handlers and selected values.
-    const palettes=groups.map(group=>{
+    for (const group of groups) {
       const title=group.querySelector('.level-branch-title');
       title.classList.add('romb-group-title');
       group.classList.add('romb-control-group');
@@ -599,49 +599,7 @@
       group.setAttribute('role','group');
       group.setAttribute('aria-label',title.textContent);
       for (const button of group.querySelectorAll('button')) button.classList.add('gz-hx');
-      const source=group.querySelector('select');
-      const picker=el('details',{className:'level-picker romb-route-picker'});
-      const summary=el('summary',{className:'gz-hx'});
-      const label=el('span',{className:'gz-nm'});
-      const arrow=el('span',{className:'gz-ic',textContent:'⌄'});
-      arrow.setAttribute('aria-hidden','true');
-      summary.append(label,arrow);
-      const list=el('div',{className:'level-choices',role:'group'});
-      list.setAttribute('aria-label',source.getAttribute('aria-label'));
-      const buttons=Array.from(source.options,option=>{
-        const item=el('button',{type:'button',className:'gz-hx',title:option.text});
-        item.append(el('span',{className:'gz-nm',textContent:option.text}));
-        item.onclick=()=>{
-          picker.open=false;
-          summary.focus({preventScroll:true});
-          if (source.value===option.value) return;
-          source.value=option.value;
-          source.dispatchEvent(new Event('change',{bubbles:true}));
-        };
-        list.append(item);
-        return item;
-      });
-      source.hidden=true;
-      source.after(picker);
-      picker.append(summary,list);
-      picker.addEventListener('keydown',event=>{
-        if (event.key!=='Escape' || !picker.open) return;
-        event.preventDefault();
-        event.stopPropagation();
-        picker.open=false;
-        summary.focus({preventScroll:true});
-      });
-      let last=-1;
-      return ()=>{
-        const index=source.selectedIndex;
-        if (index<0 || last===index) return;
-        last=index;
-        label.textContent=source.options[index].text;
-        summary.title=source.getAttribute('aria-label')+' · '+label.textContent;
-        summary.setAttribute('aria-label',summary.title);
-        buttons.forEach((item,i)=>item.setAttribute('aria-pressed',String(i===index)));
-      };
-    });
+    }
     if (!grid) window.MayatnikRhombGroups.mount(groups,'romb-parity-groups');
     root.hidden=true;
     board.append(root);
@@ -1158,7 +1116,6 @@
       nearby.clear();
       if (raf) (popup || window).cancelAnimationFrame(raf);
       raf=0;
-      for (const group of groups) group.querySelector('.level-picker').open=false;
       popup=child;
       stackButton.hidden=!!child;
       if (grid) {
@@ -1251,7 +1208,6 @@
       queue?.enable(false);
       if (expanded) setOverview(false);
       clear();
-      for (const picker of settings.querySelectorAll('details[open]')) picker.open=false;
       root.hidden=true;
       if (levelRail) afterReturn.before(levelRail);
       blocked.hidden=true;
@@ -1270,11 +1226,6 @@
       root.focus({preventScroll:true});
       onOpenChange(true);
     }
-    root.addEventListener('pointerdown',event=>{
-      if (!popup) return;
-      for (const picker of settings.querySelectorAll('.level-picker[open]'))
-        if (!picker.contains(event.target)) picker.open=false;
-    },true);
     root.addEventListener('keydown',event=>{
       if (event.key==='Escape' && !event.defaultPrevented) {
         event.preventDefault();
@@ -1747,7 +1698,6 @@
     function sync(current,maxDepth,refreshTrack=false){
       const o=options(), only=o.parityOnly;
       markPreviews();
-      if (grid || !root.hidden) for (const refresh of palettes) refresh();
       if (!root.hidden) {
         selected.hidden=!only;
         if (only) {

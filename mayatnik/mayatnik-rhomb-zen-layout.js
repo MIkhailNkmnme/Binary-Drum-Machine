@@ -282,7 +282,7 @@
       if (!group || group.parentElement !== draftControls) return null;
       // These controls use the same gesture to edit their own value or order.
       if (target.closest("input:not([type=checkbox],[type=radio],[type=button]),select,textarea,[contenteditable=true]," +
-          "[role=slider],.level-interval,.level-depth-list,.level-choices,.gz-sl .gz-mid,.romb-color-plane,.romb-side-tile,.romb-size-tab,dialog")) return null;
+          "[role=slider],.level-interval,.level-depth-list,.gz-sl .gz-mid,.romb-color-plane,.romb-side-tile,.romb-size-tab,dialog")) return null;
       return handles.get(group.querySelector(":scope > .zgh-head"));
     }
 

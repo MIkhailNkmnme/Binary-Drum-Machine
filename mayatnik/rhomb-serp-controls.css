@@ -981,8 +981,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   }
   #rhomb-pendulum :is(#romb-parity-strip,#romb-controls) .level-branch {
     section,.level-parity,.parity-zero{display:contents}
-    .level-choices,.level-steps,.level-follow,.level-depth-list{display:grid;align-items:center;gap:1px}
-    .level-choices{margin-top:1px}
+    .level-steps,.level-follow,.level-depth-list{display:grid;align-items:center;gap:1px}
     .level-steps{grid-template-columns:var(--serp-quarter) minmax(0,1fr) var(--serp-quarter)}
     .level-follow{grid-template-columns:minmax(0,1fr) 19px 32px 19px}
     .level-follow input{width:22px;appearance:textfield}
@@ -1054,24 +1053,13 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     & .zgh-head { cursor:pointer; }
     & :is(.level-steps,.level-depth-list,.level-follow) button.gz-hx { padding:0; }
     & .romb-group-content { justify-items:stretch; }
-    & :is(.level-picker,.level-steps,.level-follow,.level-depth-list,.level-parity > output,.parity-zero > label) {
+    & :is(.level-steps,.level-follow,.level-depth-list,.level-parity > output,.parity-zero > label) {
       width:100%; min-width:0; box-sizing:border-box;
     }
     & .level-follow button:not(:first-child) { --gz-n:5px; --serp-inner-cut:4px;
       clip-path:polygon(0 50%,5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%) }
     & .level-follow button:not(:first-child)::before { --cut:4px; }
     & button.level-rank.gz-hx { color:var(--edge); }
-    & .level-picker summary::-webkit-details-marker { display:none; }
-    & .level-picker summary.gz-hx { justify-content:space-between; }
-    & .level-picker .gz-nm { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    & .level-picker[open] .gz-ic { transform:rotate(180deg); }
-    & .level-choices.romb-route-options {
-      box-sizing:border-box; position:fixed; inset:auto; margin:0;
-      grid-template-columns:minmax(0,1fr); width:var(--serp-width);
-      overflow:auto; overscroll-behavior:contain; z-index:10;
-    }
-    & .level-choices.romb-route-options:not(:popover-open,[data-popup-visible]) { display:none; }
-    & .level-picker summary::after { flex:none; }
     & .level-parity > output, & .level-steps span, & label {
       box-sizing:border-box; display:flex; align-items:center; justify-content:center; gap:3px;
       min-height:var(--serp-height); background:var(--romb-button-fill); color:var(--edge);
@@ -1079,8 +1067,6 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     & .level-steps span { min-width:0; white-space:nowrap; }
     & .level-follow label { clip-path:none; }
-    & .level-choices:not(.romb-route-options) { padding-block:var(--serp-gap); }
-    & .level-picker:not([open]) > .level-choices { display:none; }
     & input[type=number] {
       height:var(--serp-height); border:1px solid #426478; padding:0; box-sizing:border-box;
       color:var(--edge); background:#0b1721; font:inherit;

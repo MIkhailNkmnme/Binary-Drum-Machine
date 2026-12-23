@@ -1358,7 +1358,6 @@
         }
         let depth=1, limit=1;
         const section=bit ? presets : zeros;
-        const palette=el('select',{className:'level-branch-palette'});
         const setGradient=()=>{
           o[enabledKey]=true;
           selectPalette(bit,'gradient');
@@ -1368,21 +1367,7 @@
         solo.dataset.userLabel='';
         solo.onclick=()=>togglePart(o.parityOnly?.side===bit ? null : {depth,side:bit});
         if (levelGroups) {
-          palette.setAttribute('aria-label','Палитра для '+name);
-          palette.add(new Option('скрыть','hidden'));
-          for (const [key,[label]] of Object.entries(palettes))
-            palette.add(new Option(label.toLowerCase(),key));
-          palette.add(new Option('градиент','gradient'));
-          if (!bit) {
-            palette.add(new Option('один цвет','solid'));
-            palette.add(new Option('0 от 1','linked'));
-          }
-          palette.onchange=()=>{
-            if (palette.value==='hidden') toggleVisibility(bit);
-            else if (palette.value==='gradient') setGradient();
-            else selectPalette(bit,palette.value);
-          };
-          section.prepend(palette,solo);
+          section.prepend(solo);
           const gradient=paletteButton(gradientPair,'','Градиент для '+name+' от левого цвета к правому',setGradient);
           gradient.setAttribute('aria-label','Градиент для '+name);
           const rampRow=el('div',{className:'level-gradient'});
@@ -1494,8 +1479,6 @@
             item.setAttribute('aria-pressed',String(item===choices.children[depth-1]));
         }
         return maxDepth=>{
-          const key=hidesBit(bit)?'hidden':o[paletteKey];
-          if (palette.value!==key) palette.value=key;
           limit=limits[bit];
           depth=Math.min(selectedDepth(bit),limit);
           const selected=o.parityOnly?.side===bit;
@@ -2325,6 +2308,7 @@
         for (const b of zeroButtons)
           b.setAttribute('aria-pressed',String(!hidesBit(0) && b.dataset.zeroPalette===o.zeroPalette));
         if (picker.value!==o.zeroColor) picker.value=o.zeroColor;
+        picker.toggleAttribute('data-apply-solid',o.zeroPalette!=='solid' || hidesBit(0));
         brightness.hidden=o.zeroPalette!=='linked';
         slider.value=o.zeroBrightness;
         brightness.querySelector('span').textContent=o.zeroBrightness+'%';

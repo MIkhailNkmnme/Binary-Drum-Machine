@@ -18363,11 +18363,6 @@
         if (picker.open) panel.querySelector(".romb-color-plane").focus({preventScroll:true});
       });
     }
-    for (const picker of root.querySelectorAll("#romb-controls .level-picker")) {
-      const list = picker.querySelector(".level-choices");
-      list.classList.add("romb-route-options");
-      mountPickerPopup(picker, picker.querySelector("summary"), list, {pause: () => {}});
-    }
     // Keep the lab's select as the source of values and change events.
     for (const select of root.querySelectorAll("#romb-ink-lab .ink-select > select")) {
       const wrapper = select.parentElement;
@@ -18764,7 +18759,8 @@
           picker.open = false;
           return;
         }
-        if (tone === input.value) return;
+        // Confirming the saved zero swatch can also switch back from a palette.
+        if (tone === input.value && !input.hasAttribute("data-apply-solid")) return;
         input.value = tone;
         if (level) input.dispatchEvent(new Event("input", {bubbles: true}));
         input.dispatchEvent(new Event("change", {bubbles: true}));
