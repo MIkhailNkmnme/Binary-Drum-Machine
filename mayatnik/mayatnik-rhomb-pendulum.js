@@ -19941,8 +19941,9 @@
             return;
           }
         }
-        if (!layer) buttons[CENTER].click();
-        else if (!repaint) repaint=requestAnimationFrame(()=>{
+        if (!layer) {
+          if (!draftGuide) buttons[CENTER].click();
+        } else if (!repaint) repaint=requestAnimationFrame(()=>{
           repaint=0;
           if (layer) draw(layer.width,layer.height,true);
         });
@@ -19961,6 +19962,8 @@
       if (group.hidden) return;
       const pos=dockTabPanel(tab,group.offsetWidth,group.offsetHeight);
       group.style.left=pos.x+"px";
+      // The standalone grid always opens below the top row of tabs.
+      if (draftGuide) return;
       group.style.top=pos.y+"px";
       if (fullGuide) return;
       // The two inverted triangles fit the gaps beside the tab on any edge.
@@ -20370,6 +20373,7 @@
     });
     function sync() {
       group.toggleAttribute("data-active", tip !== OFF || !!squareWalk?.active);
+      if (draftGuide) list.hidden=!layer || tip===OFF;
       tab.setAttribute("aria-pressed",String(tip !== OFF || !!squareWalk?.active));
       buttons.forEach((button, index) => {
         const selected=index === tip && !squareWalk?.active;

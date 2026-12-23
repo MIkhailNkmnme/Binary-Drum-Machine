@@ -1872,9 +1872,14 @@ html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
   }
   &.romb-grid-tools {
     --d:max(28px,var(--edge-depth,32px));
-    display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:center;
-    width:max-content; max-width:100%; gap:2px;
-    & .romb-grid-layout { --romb-group-color:#a9bdc8; }
+    --grid-top:calc(var(--tab-row-top,env(safe-area-inset-top,0px)) + 36px);
+    top:var(--grid-top); max-height:calc(100dvh - var(--grid-top) - 2px);
+    display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:flex-start;
+    /* Keep the header stationary. The empty pad slot passes input through. */
+    width:calc(var(--menu-width,127px) + 3 * var(--d) + 4px);
+    max-width:100%; gap:2px; pointer-events:none;
+    & .romb-grid-layout { --romb-group-color:#a9bdc8; pointer-events:auto; }
+    & #romb-serp-options[hidden] { display:none; }
     & .romb-grid-row {
       display:grid; width:100%; gap:var(--serp-gap); grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
       & :is(button.gz-hx,.romb-serp-color) {
