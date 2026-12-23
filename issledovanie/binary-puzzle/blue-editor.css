@@ -1,0 +1,33 @@
+#edit4112{scroll-margin-top:6px}
+#edit4112 h2{margin-top:.3em}
+.blue-pair{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(358px,1fr);align-items:center;gap:clamp(12px,2.1vw,30px);margin:20px 0}
+#blue-field{display:block;width:100%;height:auto;cursor:crosshair;background:#0b1b23;touch-action:manipulation}
+.blue-work{--blue-line:#365566;box-sizing:border-box;background:#0c1722;color:#e0ebf0;border:1px solid var(--blue-line);padding:10px;font:15px/1.36 system-ui,sans-serif;min-width:0}
+.blue-work[hidden],.blue-work.blue-folded .blue-body,.blue-work.blue-folded .blue-tools>:not([data-blue=fold]){display:none!important}
+.blue-work .blue-tools{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.blue-work .blue-tools+.blue-tools{margin-top:6px}
+.blue-work .blue-tools select{min-width:0;flex:1 0 34%;max-width:100%;padding:4px;color:#dfedf6;border:1px solid var(--blue-line);background:#132435;font:inherit;line-height:1.2;height:34px}
+.blue-work canvas[data-blue=map]{width:100%;height:auto;max-height:none;max-width:100%;display:block;margin:8px auto;cursor:crosshair;touch-action:manipulation;aspect-ratio:auto}
+.blue-work canvas[data-blue=map].blue-portrait{width:auto;max-width:100%;height:min(60vh,570px)}
+.blue-work .blue-tools button.gz-hx{position:relative;display:flex;box-sizing:border-box;align-items:center;justify-content:center;flex:1 1 auto;min-width:36px;width:auto;min-height:32px;height:34px;margin:0;cursor:pointer;padding:2px 9px;clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,7px 100%,0 calc(100% - 7px));color:#d5f4f1;background:#497386;border:0;font:inherit;isolation:isolate}
+.blue-work .blue-tools button.gz-hx::before{content:"";position:absolute;inset:1px;clip-path:inherit;background:#112937;z-index:-1}
+.blue-work .blue-tools button.gz-hx .gz-nm{display:block;position:static;transform:none;line-height:1.1;white-space:nowrap;color:inherit;font:inherit}
+.blue-work .blue-tools button.gz-hx:is(:hover,:focus-visible,[aria-pressed=true]):enabled{background:#91e6d6;color:white}
+.blue-work .blue-tools button.gz-hx:is(:hover,:focus-visible,[aria-pressed=true]):enabled::before{background:#1f535a}
+.blue-work .blue-tools button.gz-hx:disabled{opacity:.42;cursor:default}
+.blue-work .blue-stats{color:#80ead2;white-space:pre-wrap;font-weight:600;font-variant-numeric:tabular-nums;text-align:center;margin:6px 0 9px}
+.blue-work .blue-hint{font-size:.92em;min-height:1.4em;margin-top:8px;color:#c3d8e3}
+.blue-links{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px 21px}
+#blue-open:not([hidden]){display:block;margin-top:10px;background:#14393d;padding:10px 12px;border-left:3px solid #8deed0;font-weight:650}
+@media(max-width:820px){.blue-pair{grid-template-columns:1fr}.blue-pair>div{min-width:0}.blue-work canvas[data-blue=map]{max-height:none}}
+#romb-free-phases .blue-floating{--blue-size:clamp(252px,25vw,355px);position:absolute;z-index:5;right:calc(9px + env(safe-area-inset-right,0px));bottom:calc(var(--romb-bottom-space,42px) + 8px);width:min(var(--blue-size),calc(100vw - 24px));max-height:calc(100vh - 112px);max-height:calc(100dvh - 112px);padding:6px;overflow:auto;overscroll-behavior:contain;background:#091521f7;font-size:12px;pointer-events:auto;user-select:none}
+#romb-free-phases .blue-floating.blue-expanded{--blue-size:min(84vw,64vh,650px)}
+#romb-free-phases .blue-floating.blue-folded{width:auto;overflow:hidden}
+#romb-free-phases .blue-floating .blue-tools select{height:30px;flex-basis:28%;font:inherit}
+#romb-free-phases .blue-floating .blue-tools button.gz-hx{min-height:30px;height:30px;min-width:28px;flex:1 1 auto;padding:2px 6px}
+#romb-free-phases .blue-floating canvas[data-blue=map]{width:100%;max-height:none;height:auto;position:static;pointer-events:auto}
+#romb-free-phases .blue-floating .blue-stats{margin:4px 0 6px}
+#romb-free-phases .blue-floating .blue-hint{margin-top:4px}
+.romb-zen:not(.romb-zen-controls) #romb-free-phases .blue-floating{display:none!important}
+@media(max-width:620px){#romb-free-phases .blue-floating:not(.blue-expanded):not(.blue-folded){--blue-size:225px}}
+#romb-free-phases .blue-floating canvas[data-blue=map].blue-portrait{width:auto;height:min(46vh,calc(var(--blue-size)*2 - 40px));max-width:100%}

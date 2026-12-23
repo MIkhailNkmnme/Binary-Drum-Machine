@@ -9681,7 +9681,7 @@
     tipProjection ??= window.RhombTipLayout.make(phaseTips);
     const original=tree.tiles[0],tiles=tree.tiles.slice();
     tiles[0]={...original,...tipProjection.apply(original.words,original.freeCells)};
-    return {...tree,tiles,tipView:phaseTips.view,tipState:phaseTips,layoutRadius:512};
+    return {...tree,tiles,tipView:phaseTips.view,tipState:phaseTips,tipProjection,layoutRadius:512};
   }
   function serpLayoutMode() {
     return phaseEditing && phaseSerp && field && field.W===field.H && field.W<=2047 &&
@@ -21160,6 +21160,11 @@
   function readShareScene(hash = location.hash) {
     const params = new URLSearchParams(hash.slice(1));
     const code = params.get("romb");
+    if(code===null && draftTwo && params.get("preset")==="blue-4112" && window.RhombBlueScene){
+      const scene=window.RhombBlueScene();
+      scene.settings.phaseTips=window.RhombTipLayout.initial();
+      return validateSharedScene(scene);
+    }
     if (code === null) {
       if ((!draftTwo && !hubPlayer) || !params.has("preset")) return;
       const preset = window.MayatnikRhombVideoPresets?.find(item => item.id === params.get("preset"));
@@ -26050,6 +26055,16 @@
         onScale:()=>updateZoomReadout(1), lockedAtOne:()=>zoomLocks.phases,
         layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
         pause() { if (playing || pending) {stop();redraw();} },
+        editBlue:separateHalfPhases && (state=>{
+          const next=state ? window.RhombTipLayout.valid(state) : null;
+          if(state&&!next)return;
+          phaseSerp=0;
+          phaseDefault=false;
+          phaseTips=next;
+          tipProjection=null;
+          save();
+          redraw();
+        }),
         toggleTipOption:separateHalfPhases && (key=>{
           if(!tipMode() || !["lower","diagram"].includes(key)) return;
           phaseTips={...phaseTips,[key]:!phaseTips[key]};

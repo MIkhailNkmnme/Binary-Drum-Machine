@@ -22,8 +22,42 @@
     const draft={...scene,settings,frame,lap:0,apexSide:-1,phase:{factor:2,page:1},scrollTop:0,cameras:[]};
     if(frame===4112)draft.ink={...scene.ink,mode:"off"};
     const raw=new TextEncoder().encode(JSON.stringify(draft));
-    return "../../mayatnik/romb-2.html?v=1011#romb="+btoa(String.fromCharCode(...raw))
+    return "../../mayatnik/romb-2.html?v=1012#romb="+btoa(String.fromCharCode(...raw))
       .replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  }
+  function edit4112(pic,scene){
+    const api=window.RhombTipLayout;
+    const canvas=document.getElementById("blue-field"),ctx=canvas.getContext("2d");
+    const link=document.getElementById("blue-open");
+    const colors=sourcePixels(pic);
+    const cells=Uint8Array.from(colors,c=>!c?0:c===0xffecf2e1?2:1);
+    const frame=ctx.createImageData(1023,1023),words=new Uint32Array(frame.data.buffer);
+    const editor=window.RhombBlueEditor(document.getElementById("blue-controls"),paint);
+    const params=new URLSearchParams(location.search);
+    let projection;
+    function paint(state,first=false){
+      projection=api.make(state);
+      const result=projection.apply(colors,cells);
+      words.set(result.words);
+      ctx.putImageData(frame,0,0);
+      editor.sync(state,projection,result.freeCells,4112);
+      link.href=playerLink(scene,state,4112);
+      link.hidden=false;
+      if(!first){
+        const url=new URL(location.href);
+        url.searchParams.set("map",btoa(JSON.stringify(state)));
+        url.hash="edit4112";
+        history.replaceState(history.state,"",url);
+      }
+    }
+    canvas.onclick=e=>{
+      const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*1023/r.width),
+        y=Math.floor((e.clientY-r.top)*1023/r.height);
+      editor.choose((projection.owner[y*1023+x]||0)-1);
+    };
+    let restored;
+    try{restored=api.valid(JSON.parse(atob(params.get("map")||"")));}catch{}
+    paint(restored?.view==="blue"?restored:api.initial(),true);
   }
   function board([data,second,firstPic,secondPic,scene,thirdPic,third]){
     const cv=el("board"),ctx=cv.getContext("2d"),pick=el("pick"),order=el("order");
@@ -156,10 +190,14 @@
     }
     input.oninput=paint;paint();
   }
+  const sceneRequest=fetch("../../tools/mayatnik-journal/level-bit-6-512/scene.json").then(r=>r.json());
+  const frame4112=image("data/original-4112");
+  Promise.all([frame4112,sceneRequest]).then(([pic,scene])=>edit4112(pic,scene)).catch(()=>{
+    document.getElementById("blue-controls").textContent="Не удалось открыть миникарту. Исходная схема доступна ниже.";
+  });
   Promise.all([fetch("data/slots.json").then(r=>r.json()),fetch("data/second.json").then(r=>r.json()),
     image("data/original-7840"),image("data/original-9920"),
-    fetch("../../tools/mayatnik-journal/level-bit-6-512/scene.json").then(r=>r.json()),
-    image("data/original-4112"),fetch("data/4112.json").then(r=>r.json())])
+    sceneRequest,frame4112,fetch("data/4112.json").then(r=>r.json())])
     .then(board).catch(()=>{el("note").textContent="Не удалось загрузить сборку. Отдельные PNG доступны выше.";});
   Promise.all([image("data/slit-up"),image("data/slit-down")]).then(joints)
     .catch(()=>{el("fit-note").textContent="Не удалось загрузить ромбы";});

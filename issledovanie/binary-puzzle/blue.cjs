@@ -151,14 +151,15 @@ const remaining=pieces.filter(p=>p.f!==1&&!stripes.includes(p));
 
 
 const palette=Uint32Array.from(bits,b=>b<0?dark:b?white:blue);
-const placements=[];
+const placements=[],fixedPlacements=new Map();
 function scene(exchange){
   function record(p,dest){
-    if(!exchange||!p)return;
+    if(!p)return;
     const step=dest.at(-1)-dest.at(-2);
     const turn=[1,W,-1,-W].indexOf(step);
     if(turn<0)throw Error("Unexpected row direction");
-    placements.push({p,turn,dest});
+    if(exchange)placements.push({p,turn,dest});
+    else fixedPlacements.set(p.id,[dest[0],turn]);
   }
   const out=new Uint32Array(W*W);
   const occurrences=new Uint8Array(W*W);
@@ -249,4 +250,4 @@ cg.fillText("Все 24 вместе  ·  обмен с квадратом",1595,
 cg.drawImage(fixed,24,100);cg.drawImage(swapped,1084,100);
 save("blue-compare",comparison);
 
-module.exports={placements,order,who,offset,best,bits,colors,split,bitmap,save};
+module.exports={fixedPlacements,placements,order,who,offset,best,bits,colors,split,bitmap,save};

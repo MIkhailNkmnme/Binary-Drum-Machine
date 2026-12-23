@@ -8,11 +8,14 @@
 <script defer src="study.js"></script>
 <script defer src="seams.js?v=3"></script>
 <link rel="stylesheet" href="slots.css?v=2">
-<script defer src="../../mayatnik/rhomb-tip-layout.js?v=1011"></script>
-<script defer src="slots.js?v=2"></script>
+<link rel="stylesheet" href="blue-editor.css?v=1012">
+<script defer src="../../mayatnik/rhomb-blue-layout.js?v=1012"></script>
+<script defer src="../../mayatnik/rhomb-tip-layout.js?v=1012"></script>
+<script defer src="blue-editor.js?v=1012"></script>
+<script defer src="slots.js?v=1012"></script>
 </head>
 <body>
-<nav><a href="../Zerkalius-issledovanie.html?v=223">← Исследования</a><a href="#assemble">Сборка фаз ↓</a><a href="#seams">Стыки ↓</a><a href="#serp">Серп ↓</a><a href="#slots">85 деталей ↓</a><a href="https://youtu.be/uLW4ONMzoZs">Фильм ↗</a><a href="../../mayatnik/romb-2.html?v=1011#preset=mirror-85">Ромб‑2 ↗</a></nav>
+<nav><a href="../Zerkalius-issledovanie.html?v=223">← Исследования</a><a href="#assemble">Сборка фаз ↓</a><a href="#seams">Стыки ↓</a><a href="#serp">Серп ↓</a><a href="#slots">85 деталей ↓</a><a href="#edit4112">Миникарта ↓</a><a href="https://youtu.be/uLW4ONMzoZs">Фильм ↗</a><a href="../../mayatnik/romb-2.html?v=1012#preset=mirror-85">Ромб‑2 ↗</a></nav>
 <main>
 <header>
 <small>ЗЕРКАЛИУС　/　ОПЫТ 01　/　23.12.2026</small>
@@ -119,7 +122,22 @@
 <p class="fine">Верхний ряд использует фазы 1 и 4. В следующем ряду слева направо идут 3, 1, 4 и 2. В третьей раскладке видны оба ряда. Однотонные участки соответствуют исходным фазам. Это расчётная иллюстрация. <a href="serp.cjs">Исходник</a></p>
 <p>В разделе «Раскладка» нажмите активный «Серп» ещё раз для возврата к ручной сборке. В разделе «Наложение» можно сменить операцию. XNOR инвертирует итог XOR один раз, если в клетке встретились как минимум два слоя.</p>
 </section>
+<section id="edit4112">
+<small>КАДР 4 112　 /　85 ДЕТАЛЕЙ</small>
+<h2>Сборка по синим полосам</h2>
+<p>Выберите треугольник на карте или рисунке. Светлые треугольники подходят для обмена. Нажмите на один из них, чтобы поменять детали местами. Стрелка указывает вершину, красная точка отмечает отражение.</p>
+<div class="blue-pair">
+<div><canvas id="blue-field" width="1023" height="1023" aria-label="Кадр 4112 с выбранной сборкой"></canvas></div>
+<div>
+<div id="blue-controls">Загрузка миникарты…</div>
+<a id="blue-open" hidden>Открыть эту сборку в Черновике 2 ↗</a>
+</div>
+</div>
+<p class="fine">«24 ↓» собирает все полосатые детали вместе. Нажмите, чтобы оставить снизу 22 и сохранить центральный квадрат целым. Для мелких деталей выберите «Низ», «Слева» или «Справа». Счётчик показывает разные биты у горизонтальных соседей на швах нижней группы.</p>
+<div class="blue-links"><a href="blue-map.png">Исходная схема</a><a href="blue-compare.png">22 и 24 рядом</a><a href="blue-bottom.png">Низ крупно</a><a href="blue-levels.json">Расчёт</a></div>
+</section>
 <section id="slots">
+<p><a href="#edit4112">↑ Редактировать миникарту 4112</a></p>
 <h2>06　85 треугольников внутри ромба</h2>
 <p>Начальная раскладка · кадр −7 840 · <a href="https://youtu.be/uLW4ONMzoZs?t=98">01:38 фильма</a>. У каждого ромба снята вершина со стороны исходного верха. Сверху осталась одна деталь, справа помещены четыре, снизу шестнадцать, слева шестьдесят четыре. Центральный квадрат 511 × 511 сохранён. На каждой стороне ровно 65 536 клеток, все детали видны целиком.</p>
 <div class="sl-files"><a href="#sl-cuts">Что срезано и куда повёрнуто ↓</a><a href="triangles-7840.zip" download>Скачать 85 деталей · ZIP</a><a href="inside.png">Сборка 1:1</a><a href="inside-lines.png">Схема швов</a><a href="tips.png">Номера</a><a href="only-tips.png">Вырезанные части</a><a href="cut.png">Остаток кадра</a></div>

@@ -1290,6 +1290,14 @@
     const phaseOverlay=overlayAnchor ? window.RhombPhaseOverlay?.(overlayAnchor,schedule) : null;
     let fitTask, fitStatus, fitButtons, fitAt, fitView, seamButton, tipsButton;
     const serpButtons=[],tipOptions=[];
+    let blueButton,bluePanel,blueEditor;
+    function syncBlue(value){
+      if(!bluePanel)return;
+      const blue=value?.tipView==="blue";
+      bluePanel.hidden=!blue || value.viewOnly || value.playing;
+      if(!blue)blueEditor.sync(null);
+      else if(!bluePanel.hidden)blueEditor.sync(value.tipState,value.tipProjection,value.tiles[0].freeCells,value.at);
+    }
     if (fieldFit) {
       fitStatus=document.createElement("output");
       fitStatus.className="romb-fit-status";
@@ -1325,9 +1333,28 @@
         tipsButton.onclick=()=>{
           if (!snapshot || fitTask || drag || pan) return;
           resetFit();
-          options.setTips(!snapshot.tipView);
+          options.setTips(!snapshot.tipView || snapshot.tipView==="blue");
         };
         layout.parentElement.append(tipsButton);
+        if(options.editBlue&&window.RhombBlueEditor){
+          bluePanel=document.createElement("div");
+          bluePanel.hidden=true;
+          root.append(bluePanel);
+          blueEditor=window.RhombBlueEditor(bluePanel,options.editBlue,true);
+          blueButton=document.createElement("button");
+          blueButton.type="button";
+          blueButton.className="gz-hx";
+          blueButton.title="Интерактивная миникарта 85 деталей · сборка по синим полосам. Повторно — обычное поле фаз";
+          blueButton.setAttribute("aria-label",blueButton.title);
+          blueButton.innerHTML='<span class="gz-nm">Карта 85</span>';
+          blueButton.onclick=()=>{
+            if(!snapshot||fitTask||drag||pan)return;
+            options.pause();
+            resetFit();
+            options.editBlue(snapshot.tipView==="blue"?null:window.RhombTipLayout.initial());
+          };
+          layout.parentElement.append(blueButton);
+        }
         for(const [key,label,title] of [
           ["lower","↘ ↓ ↙","Поворот к низу · 48 деталей под квадрат и 4-04 в нижний кончик. Повторно — прежний порядок сторон"],
           ["diagram","Схема","Схема деталей по цветам уровней. Повторно — рисунок текущего кадра"]
@@ -2401,9 +2428,15 @@
         }
         tipsButton.hidden=!visible || snapshot.width!==1023 || snapshot.height!==1023 || snapshot.windowed;
         tipsButton.disabled=!!fitTask;
-        tipsButton.setAttribute("aria-pressed",String(!!snapshot?.tipView));
+        tipsButton.setAttribute("aria-pressed",String(!!snapshot?.tipView&&snapshot.tipView!=="blue"));
+        if(blueButton){
+          blueButton.hidden=tipsButton.hidden;
+          blueButton.disabled=tipsButton.disabled;
+          blueButton.setAttribute("aria-pressed",String(snapshot?.tipView==="blue"));
+        }
         for(const {button,key} of tipOptions){
-          button.hidden=tipsButton.hidden || !["assembly","corners"].includes(snapshot?.tipView);
+          button.hidden=tipsButton.hidden || (!["assembly","corners"].includes(snapshot?.tipView)&&
+            !(key==="diagram"&&snapshot?.tipView==="blue"));
           button.disabled=!!fitTask;
           button.setAttribute("aria-pressed",String(!!snapshot?.tipState?.[key]));
         }
@@ -3640,6 +3673,7 @@
       if (multiple) { info.hidden=true;hoveredPhase=null; }
       phaseOverlay?.update(null);
       phaseMap?.paint(null);
+      syncBlue(null);
       lastFit=null;
       previewIndex = null;
       followMotionFrame = undefined;
@@ -3703,6 +3737,7 @@
           applyPhaseBits();
         }
         phaseOverlay?.update(snapshot.fixedSlots ? null : snapshot);
+        syncBlue(snapshot);
         syncFit();
         root.toggleAttribute("data-phase-running",!!value.playing);
         if (multiple) {

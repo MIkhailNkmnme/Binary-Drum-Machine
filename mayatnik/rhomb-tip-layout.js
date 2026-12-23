@@ -91,7 +91,16 @@
     [8,262,7,64,32,224,382,270],
     [8,263,7,63,32,96,446,270]
   ];
-  const valid=o=>o && ["assembly","corners","source","fold"].includes(o.view) &&
+  const fits=(i,j)=>pieces[i][3]===pieces[j][3] && pieces[i][4]===pieces[j][4];
+  const initial=()=>({view:"blue",slots:pieces.map((_,i)=>i),square:false,diagram:false,lines:false});
+  function validateBlue(o){
+    const a=o.slots,n=pieces.length;
+    if(!window.RhombBlueLayout || !Array.isArray(a) || a.length!==n ||
+      !a.every((id,i)=>Number.isInteger(id)&&id>=0&&id<2*n&&fits(i,id%n)) ||
+      new Set(a.map(id=>id%n)).size!==n)return null;
+    return {view:"blue",slots:a.slice(),square:o.square===true,diagram:o.diagram===true,lines:o.lines===true};
+  }
+  const valid=o=>o?.view==="blue" ? validateBlue(o) : o && ["assembly","corners","source","fold"].includes(o.view) &&
     typeof o.order==="string" && /^[0123]{4}$/.test(o.order) && new Set(o.order).size===4 ?
     {view:o.view,order:o.order,lines:o.lines===true,lower:o.lower===true,diagram:o.diagram===true} : null;
   const turn=(x,y,n)=>{
@@ -107,10 +116,37 @@
     if(id===4) return [1,128,128];
     return [0,0,0];
   }
+  // The two pieces above the lower base exchange exact cell lists with the
+  // square. The unmodified input buffer supplies both sides of the exchange.
+  function blueGrid(state,source,owner,place){
+    const map=window.RhombBlueLayout;
+    for(let y=256;y<=766;y++)for(let x=256;x<=766;x++)source[y*W+x]=y*W+x;
+    for(const [i,position] of map.entries()){
+      const [home,rotation,side,sideTurn]=position;
+      const local=state.square && side!==undefined;
+      const anchor=local?side:home,angle=local?sideTurn:rotation;
+      const code=state.slots[i],id=code%pieces.length,reflect=code>=pieces.length;
+      const [f,x,y,w,h]=pieces[id],sx=[1,W,-1,-W][angle],sy=[W,-1,-W,1][angle];
+      const start=anchor-(h-1)*sx;
+      place[i]=[start%W,Math.floor(start/W),90*angle];
+      for(let v=0;v<h;v++){
+        const pad=h-1-v;
+        for(let u=pad;u<w-pad;u++){
+          const j=start+sx*u+sy*v;
+          source[j]=(y+f*v)*W+x+f*(reflect?w-1-u:u);
+          owner[j]=i+1;
+          if(!state.square && side!==undefined){
+            const q=side+[1,W,-1,-W][sideTurn]*(u-h+1)+[W,-1,-W,1][sideTurn]*v;
+            source[q]=j;
+          }
+        }
+      }
+    }
+  }
   function make(state) {
     const {order,view,lines,diagram}=state;
     const source=new Int32Array(W*W).fill(-1),owner=new Uint8Array(W*W),seams=[],overlaps=new Map();
-    const place=[],folded=view==="fold",tiled=view==="assembly"||view==="corners";
+    const place=[],folded=view==="fold",tiled=view==="assembly"||view==="corners"||view==="blue";
     if(folded){
       const fold=x=>x<256?511-x:x>766?1533-x:x;
       for(let y=0;y<W;y++)for(let x=Math.abs(y-mid);x<W-Math.abs(y-mid);x++){
@@ -124,6 +160,8 @@
       }
     }else if(view==="source"){
       for(let k=0;k<source.length;k++)source[k]=k;
+    }else if(view==="blue"){
+      blueGrid(state,source,owner,place);
     }else{
       if(view==="assembly")for(let y=256;y<=766;y++)
         for(let x=256;x<=766;x++)source[y*W+x]=y*W+x;
@@ -143,10 +181,10 @@
           }
         }
       }
-      if(lines || diagram)for(let k=0;k<owner.length;k++){
+    }
+    if(tiled && (lines || diagram))for(let k=0;k<owner.length;k++){
         const i=owner[k];
         if(i && (owner[k-1]!==i||owner[k+1]!==i||owner[k-W]!==i||owner[k+W]!==i))seams.push(k);
-      }
     }
     const edge=[0xffbed888,0xff72aaff,0xfff6aff1,0xffffbc86];
     // A schematic is display ink. It does not change a bit or fill a hole in the field.
@@ -174,5 +212,5 @@
     }
     return {apply,owner,place,tiled,folded};
   }
-  window.RhombTipLayout={make,valid};
+  window.RhombTipLayout={make,valid,initial,fits,pieces};
 })();
