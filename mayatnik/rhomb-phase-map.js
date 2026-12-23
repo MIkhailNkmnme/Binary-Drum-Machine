@@ -101,10 +101,10 @@
     const canvas=panel.querySelector("canvas"),g=canvas.getContext("2d"),note=panel.querySelector("output");
     function pieces(snapshot,points,orientation,tileSize) {
       const cache=snapshot.mapProfiles??=[];
-      const placements=snapshot.serpLayout ?? snapshot.indices.map(i=>({i,at:points[i]}));
+      const placements=snapshot.fixedSlots ?? snapshot.indices.map(i=>({i,at:points[i]}));
       return placements.map(({i,at})=>{
-        const tile=snapshot.tiles[i],flip=snapshot.serpLayout ? 0 : orientation[i];
-        if (cache[i]?.flip!==flip) cache[i]=profile(tile,flip,...(snapshot.serpLayout ? [tile.width,tile.height] : tileSize(i)),outline);
+        const tile=snapshot.tiles[i],flip=snapshot.fixedSlots ? 0 : orientation[i];
+        if (cache[i]?.flip!==flip) cache[i]=profile(tile,flip,...(snapshot.fixedSlots ? [tile.width,tile.height] : tileSize(i)),outline);
         const source=snapshot.treeMask && tile.factor===1;
         const number=snapshot.treeMask ? tile.id+1 : i+1;
         const color=source ? "#7995aa" : colors[(number-1)%4];
@@ -112,7 +112,7 @@
       });
     }
     function paint(snapshot,points,orientation,tileSize,active) {
-      panel.hidden=!snapshot || snapshot.viewOnly || snapshot.playing || !!snapshot.waveTree;
+      panel.hidden=!snapshot || !!snapshot.tipView || snapshot.viewOnly || snapshot.playing || !!snapshot.waveTree;
       if (panel.hidden) return;
       const size=canvas.clientWidth;
       if (!size) return;
@@ -177,7 +177,7 @@
       const signed=n=>n>0 ? "+"+n : String(n);
       const offset=common && original ? "ΔX "+signed(common.x-original.cx)+"  ΔY "+signed(common.y-original.cy) :
         common ? common.count+" кл." : parts.length>=2 ? "Нет пересечения" : "Фазы";
-      const text=snapshot.serpLayout ? "Серп "+["","2","4","2+4"][snapshot.serp]+" · "+snapshot.mode.toUpperCase()
+      const text=snapshot.fixedSlots ? "Серп "+["","2","4","2+4"][snapshot.serp]+" · "+snapshot.mode.toUpperCase()
         : common && original ? offset+" · "+common.count : offset;
       if (note.textContent!==text) note.textContent=text;
       canvas.setAttribute("aria-label","Расположение фаз. Плюс — центр оригинала, точка — центр границ пересечения фаз. "+offset+(common ? ". Клеток в пересечении "+common.count : ""));

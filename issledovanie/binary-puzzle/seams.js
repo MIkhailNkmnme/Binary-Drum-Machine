@@ -15,7 +15,7 @@
     const draft={...scene,settings,frame:2153,apexSide:-1,phase:{factor:2,page:1},ink:phaseSerp ? scene.ink : {...scene.ink,mode:'off'}};
     const bytes=new TextEncoder().encode(JSON.stringify(draft));
     const code=btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-    return '../../mayatnik/romb-2.html?v=1009#romb='+code;
+    return '../../mayatnik/romb-2.html?v=1010#romb='+code;
   }
   function mount([bytes,layouts]) {
     const source=new Uint8Array(W*W), packed=new Uint8Array(bytes);

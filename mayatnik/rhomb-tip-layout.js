@@ -1,0 +1,159 @@
+// Fixed lattice for Binary Puzzle, N=512. The placement table is the rigid
+// decomposition in issledovanie/binary-puzzle/slots.cjs (see data/slots.json).
+(() => {
+  "use strict";
+  const W=1023,mid=511;
+  // stride, source x/y, width, height, placement x/y, clockwise degrees.
+  const pieces=[
+    [1,256,0,511,256,256,0,0],
+    [2,258,2,254,127,768,638,270],
+    [2,257,0,255,128,1022,384,90],
+    [2,256,1,256,128,894,256,90],
+    [2,257,1,255,128,894,512,90],
+    [4,260,4,126,63,448,896,0],
+    [4,261,4,126,63,448,768,0],
+    [4,262,4,126,63,573,893,180],
+    [4,259,0,127,64,574,1022,180],
+    [4,260,1,127,64,384,831,0],
+    [4,261,5,126,63,320,768,0],
+    [4,258,1,127,64,511,831,0],
+    [4,259,1,127,64,510,958,180],
+    [4,260,2,127,64,446,894,180],
+    [4,257,2,128,64,638,958,180],
+    [4,258,2,127,64,382,830,180],
+    [4,259,2,127,64,766,830,180],
+    [4,256,3,128,64,702,894,180],
+    [4,257,3,128,64,575,767,0],
+    [4,258,3,128,64,510,830,180],
+    [4,259,3,127,64,637,830,180],
+    [8,264,8,62,31,62,480,90],
+    [8,265,8,62,31,126,480,90],
+    [8,266,8,62,31,65,541,270],
+    [8,267,8,62,31,126,416,90],
+    [8,268,8,62,31,254,672,90],
+    [8,269,8,62,31,254,543,90],
+    [8,270,8,62,31,254,480,90],
+    [8,263,0,63,32,0,542,270],
+    [8,264,1,63,32,160,702,270],
+    [8,265,9,62,31,193,541,270],
+    [8,266,9,62,31,129,478,270],
+    [8,267,9,62,31,129,541,270],
+    [8,268,9,62,31,190,480,90],
+    [8,269,9,62,31,129,605,270],
+    [8,262,1,63,32,160,637,270],
+    [8,263,1,63,32,32,510,270],
+    [8,264,2,63,32,192,734,270],
+    [8,265,2,63,32,224,702,270],
+    [8,266,10,62,31,190,352,90],
+    [8,267,10,62,31,254,352,90],
+    [8,268,10,62,31,193,413,270],
+    [8,261,2,63,32,223,575,90],
+    [8,262,2,63,32,223,640,90],
+    [8,263,2,63,32,96,638,270],
+    [8,264,3,63,32,192,605,270],
+    [8,265,3,63,32,224,573,270],
+    [8,266,3,63,32,223,448,90],
+    [8,267,11,62,31,254,288,90],
+    [8,260,3,63,32,223,511,90],
+    [8,261,3,63,32,191,416,90],
+    [8,262,3,63,32,159,448,90],
+    [8,263,3,63,32,96,573,270],
+    [8,264,4,63,32,160,573,270],
+    [8,265,4,63,32,160,510,270],
+    [8,266,4,63,32,191,543,90],
+    [8,259,4,64,32,32,574,270],
+    [8,260,4,63,32,159,575,90],
+    [8,261,4,63,32,128,414,270],
+    [8,262,4,63,32,160,382,270],
+    [8,263,4,63,32,95,448,90],
+    [8,264,5,63,32,224,510,270],
+    [8,265,5,63,32,224,445,270],
+    [8,258,5,64,32,64,606,270],
+    [8,259,5,64,32,127,543,90],
+    [8,260,5,64,32,96,510,270],
+    [8,261,5,63,32,223,320,90],
+    [8,262,5,63,32,223,383,90],
+    [8,263,5,63,32,95,511,90],
+    [8,264,6,63,32,192,350,270],
+    [8,257,6,64,32,128,670,270],
+    [8,258,6,64,32,191,607,90],
+    [8,259,6,64,32,224,766,270],
+    [8,260,6,64,32,255,607,90],
+    [8,261,6,64,32,192,670,270],
+    [8,262,6,63,32,224,318,270],
+    [8,263,6,63,32,64,478,270],
+    [8,256,7,64,32,224,637,270],
+    [8,257,7,64,32,159,384,90],
+    [8,258,7,64,32,159,511,90],
+    [8,259,7,64,32,160,446,270],
+    [8,260,7,64,32,192,478,270],
+    [8,261,7,64,32,255,415,90],
+    [8,262,7,64,32,224,382,270],
+    [8,263,7,63,32,96,446,270]
+  ];
+  const valid=o=>o && ["assembly","corners","source","fold"].includes(o.view) &&
+    typeof o.order==="string" && /^[0123]{4}$/.test(o.order) && new Set(o.order).size===4 ?
+    {view:o.view,order:o.order,lines:o.lines===true} : null;
+  const turn=(x,y,n)=>{
+    for(let k=0;k<(n&3);k++)[x,y]=[-y,x];
+    return [x,y];
+  };
+  function make(state) {
+    const {order,view,lines}=state;
+    const source=new Int32Array(W*W).fill(-1),owner=new Uint8Array(W*W),seams=[],overlaps=new Map();
+    const place=[],folded=view==="fold",tiled=view==="assembly"||view==="corners";
+    if(folded){
+      const fold=x=>x<256?511-x:x>766?1533-x:x;
+      for(let y=0;y<W;y++)for(let x=Math.abs(y-mid);x<W-Math.abs(y-mid);x++){
+        if(x>=256&&x<=766&&y>=256&&y<=766)continue;
+        const j=fold(y)*W+fold(x);
+        if(source[j]>=0){
+          if(!overlaps.has(j))overlaps.set(j,[source[j]]);
+          overlaps.get(j).push(y*W+x);
+        }
+        source[j]=y*W+x;
+      }
+    }else if(view==="source"){
+      for(let k=0;k<source.length;k++)source[k]=k;
+    }else{
+      if(view==="assembly")for(let y=256;y<=766;y++)
+        for(let x=256;x<=766;x++)source[y*W+x]=y*W+x;
+      for(const [id,[f,sx,sy,w,h,l,t,degrees]] of pieces.entries()){
+        const side=Math.log2(f),delta=(order.indexOf(String(side))-side+4)%4;
+        const angle=(degrees/90+delta)%4,[dx,dy]=turn(l-mid,t-mid,delta);
+        const base=(dy+mid)*W+dx+mid;
+        place.push([dx+mid,dy+mid,angle*90]);
+        const stepX=[1,W,-1,-W][angle],stepY=[W,-1,-W,1][angle];
+        for(let v=0;v<h;v++){
+          const inset=h-1-v;
+          for(let u=inset;u<w-inset;u++){
+            const j=base+v*stepY+u*stepX;
+            source[j]=(sy+v*f)*W+sx+u*f;owner[j]=id+1;
+          }
+        }
+      }
+      if(lines)for(let k=0;k<owner.length;k++){
+        const i=owner[k];
+        if(i && (owner[k-1]!==i||owner[k+1]!==i||owner[k-W]!==i||owner[k+W]!==i))seams.push(k);
+      }
+    }
+    const edge=[0xffbed888,0xff72aaff,0xfff6aff1,0xffffbc86];
+    const words=new Uint32Array(W*W),freeCells=new Uint8Array(W*W);
+    function apply(colors,cells,conflicts){
+      for(let i=0;i<source.length;i++){
+        const k=source[i];
+        words[i]=k<0?0:colors[k];
+        if(cells)freeCells[i]=k<0?0:cells[k];
+      }
+      for(const i of seams)if(words[i]||freeCells[i])words[i]=edge[Math.log2(pieces[owner[i]-1][0])];
+      for(const [i,ids] of overlaps){
+        const bad=conflicts?conflicts.has((Math.floor(i/W)-256)*511+(i%W-256)):
+          ids.some(k=>(cells[k]&3)!==(cells[ids[0]]&3));
+        if(words[i]||freeCells[i])words[i]=bad?0xff5977fa:0xffb6ef60;
+      }
+      return {words,freeCells};
+    }
+    return {apply,owner,place,tiled,folded};
+  }
+  window.RhombTipLayout={make,valid};
+})();

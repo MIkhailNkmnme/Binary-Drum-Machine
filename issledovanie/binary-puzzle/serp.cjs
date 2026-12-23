@@ -24,7 +24,7 @@ function levelInk() {
     for(let row=1;row<511;row++){
       const radius=row<d?row:510-row,center=at+row*W;
       for(let j=center-radius;j<=center+radius;j+=2){
-        const add=(bits[j-W-1]===1)^(bits[j-W+1]===1);
+        const add=(x+j-center>0 && bits[j-W-1]===1)^(x+j-center<W-1 && bits[j-W+1]===1);
         levels[j]+=add;
         bits[j]=(bits[j]===1)^add;
       }

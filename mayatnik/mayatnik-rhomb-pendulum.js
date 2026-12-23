@@ -253,6 +253,7 @@
   const phaseCounts=new Map();
   let phaseTabGrid, phaseHistory, waveTab, waveTabDock, editHistory, topTransport;
   let phaseTree=draftTwo, treeLevels=15, treeToggle, treeOriginal, treeControls;
+  let phaseTips=null,tipProjection=null;
   let phaseSerp=0, phaseEditing=false, phaseFitButton, phaseDefault=false;
   let waveLevels=15, waveEditorActive=false, parkedPhases=null;
   function waveTreeActive() {
@@ -2485,7 +2486,9 @@
     halfPhaseLayout = ["column", "grid", "free", "manual"].includes(saved.halfPhaseLayout) ? saved.halfPhaseLayout
       : saved.halfPhasesAroundCenter === true ? "grid" : "column";
     phaseEditing=saved.phaseEditing===true;
-    phaseSerp=draftTwo && [1,2,3].includes(saved.phaseSerp) ? saved.phaseSerp : 0;
+    phaseTips=draftTwo ? window.RhombTipLayout?.valid(saved.phaseTips) : null;
+    tipProjection=null;
+    phaseSerp=!phaseTips && draftTwo && [1,2,3].includes(saved.phaseSerp) ? saved.phaseSerp : 0;
     phaseHistory?.restore(saved.phaseHistory);
     phaseTree=draftTwo && (saved.phaseTree===true || (saved.phaseTree==null && halfPhaseLayout==="column" && !saved.freePhasePositions));
     treeLevels=Number.isInteger(saved.treeLevels) && saved.treeLevels>0 && saved.treeLevels<=15 ? saved.treeLevels : 15;
@@ -2598,7 +2601,7 @@
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       halfPhaseLayout, freePhaseBlend, freePhasePositions:regular?.points,
       freePhaseLinks:regular?.links,
-      freePhaseLevels:regular?.levels, phaseTree, treeLevels, phaseEditing, phaseDefault, ...(phaseSerp ? {phaseSerp} : {}),
+      freePhaseLevels:regular?.levels, phaseTree, treeLevels, phaseEditing, phaseDefault, ...(phaseSerp ? {phaseSerp} : {}), ...(phaseTips ? {phaseTips} : {}),
       waveLevels, wavePhasePositions:waveEditorActive ? activePhases.points : parkedPhases?.points,
       ...(separateHalfPhases ? {phaseHistory:phaseHistory?.capture(), phaseRecolor, phaseZeroTrail, phaseLayers, phaseLayerMode, phaseTableEnd:phaseTableLimit?.valueAsNumber,
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
@@ -9669,11 +9672,23 @@
   function treeActive() {
     return phaseTree && halfPhaseLayout==="free" && !fieldWave?.values && !activeWaveBlock;
   }
+  function tipMode() {
+    return phaseTips && treeActive() && field?.W===1023 && field.H===1023 && !constructorSideView();
+  }
+  // Only the output tile changes. The evolving field and all manual positions survive.
+  function arrangeTips(tree) {
+    if (!tree || !tipMode() || tree.width!==1023 || tree.height!==1023) return tree;
+    tipProjection ??= window.RhombTipLayout.make(phaseTips);
+    const original=tree.tiles[0],tiles=tree.tiles.slice();
+    tiles[0]={...original,...tipProjection.apply(original.words,original.freeCells)};
+    return {...tree,tiles,tipView:phaseTips.view,layoutRadius:512};
+  }
   function serpLayoutMode() {
     return phaseEditing && phaseSerp && field && field.W===field.H && field.W<=2047 &&
       (field.W+1)%16===0 && !fieldWave?.values && !activeWaveBlock ? phaseSerp : 0;
   }
   function visibleTreeLevels() {
+    if (tipMode()) return 1;
     if (serpLayoutMode()) return 3;
     const max=maxNestedPhaseFactor();
     return treeLevels & (max>=8 ? 15 : max>=4 ? 7 : 3) || 1;
@@ -9724,6 +9739,7 @@
   }
   function changeTree(level) {
     phaseDefault=false;
+    if (tipMode()) { phaseTips=tipProjection=null; treeLevels=1; }
     if (serpLayoutMode()) { phaseSerp=0; treeLevels=3; }
     if (waveTreeActive()) {
       if (!level) waveLevels=waveLevels===15 ? 1 : 15;
@@ -9981,7 +9997,7 @@
       }
       return;
     }
-    const tree=treeActive() ? phaseLayerFrame(treeFrame()) : null;
+    const tree=treeActive() ? arrangeTips(phaseLayerFrame(treeFrame())) : null;
     if (!tree) treeTiles=null;
     if (!tree) sampleTiles(factor, width, height, ratio, false);
     else phaseWindow=null;
@@ -13710,7 +13726,7 @@
       if (!halfPhases) phaseExportOpen=false;
       fieldBoard.toggleAttribute("data-phase-export",phaseExportOpen);
       for (const group of phaseMenuGroups) {
-        const manualOnly=treeActive() && serpLayoutMode() && ["move","arrows","shape","rhomb"].includes(group.dataset.rombPhaseMenu);
+        const manualOnly=treeActive() && (serpLayoutMode() || tipMode()) && ["move","arrows","shape","rhomb"].includes(group.dataset.rombPhaseMenu);
         const visible=manualOnly ? false : ["preview","gif"].includes(group.dataset.rombPhaseMenu) ? halfPhases && phaseExportOpen
           : ["layout","depth"].includes(group.dataset.rombPhaseMenu) ? halfPhases
           : group.dataset.rombPhaseMenu==="blend" ? editing : phaseField && editing;
@@ -26034,7 +26050,16 @@
         onScale:()=>updateZoomReadout(1), lockedAtOne:()=>zoomLocks.phases,
         layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
         pause() { if (playing || pending) {stop();redraw();} },
+        setTips:separateHalfPhases && (enabled=>{
+          phaseSerp=0;
+          phaseDefault=false;
+          phaseTips=enabled ? {view:"assembly",order:"0123",lines:false} : null;
+          tipProjection=null;
+          save();
+          redraw();
+        }),
         setSerp:separateHalfPhases && (variant=>{
+          phaseTips=tipProjection=null;
           phaseSerp=variant;
           phaseDefault=false;
           save();

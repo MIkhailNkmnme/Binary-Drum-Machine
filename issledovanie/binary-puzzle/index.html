@@ -6,10 +6,13 @@
 <title>Бинарный пазл · Два обхода и сборка фаз · Зеркалиус</title>
 <link rel="stylesheet" href="study.css">
 <script defer src="study.js"></script>
-<script defer src="seams.js?v=2"></script>
+<script defer src="seams.js?v=3"></script>
+<link rel="stylesheet" href="slots.css?v=1">
+<script defer src="../../mayatnik/rhomb-tip-layout.js?v=1010"></script>
+<script defer src="slots.js?v=1"></script>
 </head>
 <body>
-<nav><a href="../Zerkalius-issledovanie.html?v=223">← Исследования</a><a href="#assemble">Сборка фаз ↓</a><a href="#seams">Стыки ↓</a><a href="#serp">Серп ↓</a><a href="https://youtu.be/uLW4ONMzoZs">Фильм ↗</a><a href="../../mayatnik/romb-2.html?v=1009#preset=mirror-85">Ромб‑2 ↗</a></nav>
+<nav><a href="../Zerkalius-issledovanie.html?v=223">← Исследования</a><a href="#assemble">Сборка фаз ↓</a><a href="#seams">Стыки ↓</a><a href="#serp">Серп ↓</a><a href="#slots">85 деталей ↓</a><a href="https://youtu.be/uLW4ONMzoZs">Фильм ↗</a><a href="../../mayatnik/romb-2.html?v=1010#preset=mirror-85">Ромб‑2 ↗</a></nav>
 <main>
 <header>
 <small>ЗЕРКАЛИУС　/　ОПЫТ 01　/　23.12.2026</small>
@@ -112,9 +115,52 @@
 <tr><td>Серп 4</td><td><a data-mode="xor" data-serp="2" aria-label="Серп 4, XOR">XOR ↗</a></td><td><a data-mode="and" data-serp="2" aria-label="Серп 4, AND">AND ↗</a></td><td><a data-mode="xnor" data-serp="2" aria-label="Серп 4, XNOR">XNOR ↗</a></td></tr>
 <tr><td>Серп 2+4</td><td><a data-mode="xor" data-serp="3" aria-label="Серп 2+4, XOR">XOR ↗</a></td><td><a data-mode="and" data-serp="3" aria-label="Серп 2+4, AND">AND ↗</a></td><td><a data-mode="xnor" data-serp="3" aria-label="Серп 2+4, XNOR">XNOR ↗</a></td></tr></tbody>
 </table>
-<a href="serp.png"><img src="serp.png" style="width:100%;height:auto" width="1500" height="1316" loading="lazy" alt="Три раскладки ромбов. Слева XOR, в середине AND, справа XNOR"></a>
+<a href="serp.png"><img src="serp.png?v=2" style="width:100%;height:auto" width="1500" height="1316" loading="lazy" alt="Три раскладки ромбов. Слева XOR, в середине AND, справа XNOR"></a>
 <p class="fine">Верхний ряд использует фазы 1 и 4. В следующем ряду слева направо идут 3, 1, 4 и 2. В третьей раскладке видны оба ряда. Однотонные участки соответствуют исходным фазам. Это расчётная иллюстрация. <a href="serp.cjs">Исходник</a></p>
 <p>В разделе «Раскладка» нажмите активный «Серп» ещё раз для возврата к ручной сборке. В разделе «Наложение» можно сменить операцию. XNOR инвертирует итог XOR один раз, если в клетке встретились как минимум два слоя.</p>
+</section>
+<section id="slots">
+<h2>06　85 треугольников внутри ромба</h2>
+<p>Начальная раскладка · кадр −7 840 · <a href="https://youtu.be/uLW4ONMzoZs?t=98">01:38 фильма</a>. У каждого ромба снята вершина со стороны исходного верха. Сверху осталась одна деталь, справа помещены четыре, снизу шестнадцать, слева шестьдесят четыре. Центральный квадрат 511 × 511 сохранён. На каждой стороне ровно 65 536 клеток, все детали видны целиком.</p>
+<div class="sl-files"><a href="triangles-7840.zip" download>Скачать 85 деталей · ZIP</a><a href="inside.png">Сборка 1:1</a><a href="inside-lines.png">Схема швов</a><a href="tips.png">Номера</a><a href="only-tips.png">Вырезанные части</a><a href="cut.png">Остаток кадра</a></div>
+<div class="sl-grid">
+<div><canvas id="sl-board" width="1023" height="1023" aria-label="Сборка, выберите треугольник или воспользуйтесь списком"></canvas></div>
+<div>
+<label>Кадр<select id="sl-frame"><option value="7840">−7 840 · 01:38</option><option value="9920">−9 920 · 02:04</option></select></label>
+<label>Вид<select id="sl-view"><option value="assembly">85 деталей внутри ромба</option><option value="source">Исходный ромб</option><option value="corners">85 деталей без центра</option><option value="fold">Сгиб к центру</option></select></label>
+<label>Порядок от верха по часовой стрелке<select id="sl-order"></select></label>
+<a id="sl-player" hidden>Открыть в Черновике 2</a>
+<p class="fine">В плеере сохранены кадр, вид, порядок и швы. Выделение пары остаётся в исследовании. Для возврата к обычным фазам нажмите «Пазл 85» в группе «Раскладка».</p>
+<label>Выберите треугольник на ромбе или в списке<select id="sl-pick"></select></label>
+<label><input type="checkbox" id="sl-lines"> Границы деталей</label>
+<label><input type="checkbox" id="sl-mark" checked> Выделить выбор и пару</label>
+<div class="sl-compare">
+<figure><figcaption id="sl-first"></figcaption><canvas id="sl-a"></canvas></figure>
+<figure><figcaption id="sl-second"></figcaption><canvas id="sl-b"></canvas></figure>
+</div>
+<label><input type="checkbox" id="sl-mirror" checked> Отразить вторую по горизонтали</label>
+<output id="sl-note" aria-live="polite">Загрузка…</output>
+<p class="fine" id="sl-info"></p>
+</div>
+</div>
+<p>После разворота всех вершин вверх полных повторов без отражения нет. Найдено <b>28 зеркальных пар</b> и 29 деталей с собственной осью симметрии. Сравнивались контур, все нули, единицы и цвета. У номеров до дефиса указан размер уровня, после него — номер фазы. <a href="twins.png">Примеры пар</a>.</p>
+<h3>Что означает белая линия</h3>
+<p>В исходном ромбе она проходит по X = 511 с Y = 0 до 256 включительно. Все эти 257 клеток — единицы с первым уровнем краски. При делении ось попадает в 2, 4 и 8 фаз. Вместе с оригиналом непрерывная линия есть у 15 деталей. Треугольник заканчивается строкой 255. На строке 256 зеркальная симметрия уже нарушена в 508 клетках по битам.</p>
+<div class="sl-grid">
+<canvas id="sl-fit" width="680" height="670" aria-label="Модель соединения двух ромбов во взаимно перпендикулярных плоскостях"></canvas>
+<div>
+<h3>Встречные прорези</h3>
+<p>Фаза 4-02 идёт снизу, 4-04 сверху. Для опыта считаем их осевые белые клетки вырезанными. Сдвигайте детали навстречу друг другу.</p>
+<label for="sl-slide">Длина общей оси в клетках</label>
+<input id="sl-slide" type="range" min="0" max="310" value="257" step="1">
+<output id="sl-fit-note" aria-live="polite"></output>
+<p class="fine">При 129 + 128 = 257 одна прорезь заканчивается там, где начинается другая. Модель учитывает один столбец клеток по оси. Толщина материала и прочность физического соединения не исследованы.</p>
+</div>
+</div>
+<h3>Что делать с квадратом</h3>
+<a href="fold.png"><img class="sl-wide" loading="lazy" src="fold.png" width="1590" height="632" alt="Кадр −9920, сборка по четырём сторонам и сгиб к центру"></a>
+<p>У четырёх наружных частей на 1 023 клетки больше, чем у квадрата. При сгибе внутрь 1 020 позиций получают по два бита, центр — четыре. В этих 1 021 позициях у кадра −7 840 обнаружено 513 конфликтов, у −9 920 их 771. Справа коралловый цвет показывает расхождения, зелёный — совпадения. Для показа всех деталей по отдельности подходит укладка по сторонам.</p>
+<div class="sl-files"><a href="inside-9920.png">Сборка −9 920</a><a href="assembly.png">Сборка −7 840 и швы</a><a href="data/slots.csv">Координаты и пары · CSV</a><a href="slots.cjs">Расчёт и сборка архива</a></div>
 </section>
 <footer>
 <h2>Материалы опыта</h2>
