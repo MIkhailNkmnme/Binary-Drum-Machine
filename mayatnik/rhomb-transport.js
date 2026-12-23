@@ -442,7 +442,8 @@ window.RhombTransport = (() => {
     footer.setAttribute("aria-label", "Кадры и воспроизведение");
     byId("romb-speed-caption").textContent = "Скорость";
     speed.setAttribute("aria-label", "Скорость воспроизведения");
-    const serpBrand = draftTwo && (host.classList.contains("romb-hub-player") || document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)"));
+    const hubPlayer = host.classList.contains("romb-hub-player");
+    const serpBrand = draftTwo && (hubPlayer || document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)"));
     function brandArrow(name, direction, action, step) {
       const button = document.createElement("button"), label = document.createElement("span");
       button.type = "button";
@@ -457,14 +458,17 @@ window.RhombTransport = (() => {
         const svg = document.createElementNS(ns, "svg");
         const text = document.createElementNS(ns, "text");
         const width = direction === "back" ? 108 : 146;
-        svg.setAttribute("viewBox", "0 0 " + width + " 16");
+        // With baseline 14, the Serp name spans y=0…16 and the domain
+        // spans −1…14. Centre the ink of each in its own 16-unit view.
+        const top = hubPlayer && direction === "forward" ? -1.5 : 0;
+        svg.setAttribute("viewBox", "0 " + top + " " + width + " 16");
         svg.setAttribute("width", width);
         svg.setAttribute("height", 16);
         text.setAttribute("y", 14);
         text.textContent = name;
         svg.append(text);
         label.className = "romb-serp-brand";
-        label.style.width = width + "px";
+        label.style.width = (hubPlayer ? width * 20 / 16 : width) + "px";
         label.append(svg);
       } else window.ZerkaliusWatermark.mountPixelBrand(label, name);
       label.setAttribute("aria-hidden", "true");
@@ -495,7 +499,6 @@ window.RhombTransport = (() => {
     const handset = byId("romb-handset");
     // The Hub keeps the compact frame guide and the left reset button. Only the
     // touch sizing changes when the screen becomes narrow.
-    const hubPlayer = host.classList.contains("romb-hub-player");
     const hubMobile = hubPlayer &&
       matchMedia("(max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse)");
     const compact = !!handset || !!hubMobile;

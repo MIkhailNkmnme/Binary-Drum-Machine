@@ -1738,6 +1738,15 @@ html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
     font:600 var(--hub-digit)/14px monospace; font-variant-numeric:tabular-nums;
   }
   & #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+    /* Both labels use the full height of the strip. Let the SVG shrink
+       proportionally when the mobile grid offers less than its ideal width. */
+    & .romb-brand-label:has(.romb-serp-brand) {
+      padding-block:0; align-items:center; justify-content:center;
+    }
+    & .romb-brand-label > span.romb-serp-brand {
+      height:var(--hub-strip-depth,var(--romb-play-size));
+      & svg { max-height:none; }
+    }
     --frame-number-bg:transparent;
     & #romb-frame-control::after, & #romb-brand-actual-frame::before { content:none; }
     & :is(.romb-brand-frame-value,#romb-speed-value) > span {
@@ -1747,6 +1756,13 @@ html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
       opacity:1;
       background:repeating-linear-gradient(to top,#fff 0 5px,transparent 5px 8px) center bottom / 2px 100% no-repeat;
     }
+  }
+}
+
+@media (min-width:901px) {
+  /* 146 units at 20 / 16 scale plus the existing 22 + 4 px insets. */
+  html.romb-hub-scene #rhomb-pendulum .romb-hub-player:not(.romb-draft-mobile) #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor .romb-brand-label {
+    width:208.5px;
   }
 }
 
