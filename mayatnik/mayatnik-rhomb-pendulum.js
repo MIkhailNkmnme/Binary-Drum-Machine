@@ -1820,7 +1820,7 @@
     redraw();
   }
 
-  function rebuildBuilder() {
+  function rebuildBuilder(poseFrame) {
     stop();
     pinnedRows = pendingRowPin = null;
     field.val.fill(-1);
@@ -1830,6 +1830,11 @@
     initializeRun();
     configureCycle();
     advanceFrame();
+    if (poseFrame>1) {
+      // Replay the edited construction to the frame grabbed by the user.
+      seek(poseFrame);
+      return;
+    }
     syncEdgeButtons();
     syncTransport();
     announcePosition();
@@ -14046,12 +14051,15 @@
       const cssScale = scale / ratio;
       if (inkLab?.levels && !compact) inkLab.setStripScale(selectedScale / ratio,view.scale===null);
       const canPan = canPanDraftField();
+      // In the free builder only horizontal panning is independent of page scrolling.
+      const panBuilder = draftTwo && mainTab && builder?.editing && !wave && !phaseField &&
+        !assembly && !view.gifCrop.enabled && !fixedVideoFormat() && !fieldTurn?.active;
       const centerLimit = canPan ? panCenter : boundCenter;
       let centerOffset = 0, liftStop = null;
       if (!fixedVideoFormat() && fieldTurn?.active) {
         fieldTurn.positionCamera(view,bounds,cssScale,fullHeight,fieldTopScrollSpace,boundCenter,fieldBottomScrollSpace);
       } else if (!fixedVideoFormat()) {
-        view.x = bounds.left + centerLimit(view.x - bounds.left, viewWidth, rect.width / cssScale);
+        view.x = bounds.left + (panBuilder ? panCenter : centerLimit)(view.x - bounds.left, viewWidth, rect.width / cssScale);
         if (bookCamera) {
           // This viewport has its own centred origin, independent of page scrolling.
           view.y = bounds.top + boundCenter(view.y - bounds.top, viewHeight, rect.height / cssScale);
@@ -14121,7 +14129,7 @@
           view.x = axes.x + (rect.left + rect.width / 2 - (visible.left + visible.right) / 2) / cssScale;
         }
       }
-      canvas.classList.toggle("romb-zoomed", !wholeStudy && (compact || hubTreeActive() || canPan || (wave && draftTwo && mainTab) ||
+      canvas.classList.toggle("romb-zoomed", !wholeStudy && (compact || hubTreeActive() || canPan || panBuilder || (wave && draftTwo && mainTab) ||
         viewWidth * cssScale > rect.width + 0.5 ||
         viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5));
       if ((wholeStudy || rhombLayout) && fieldStage.dataset.scrollSide !== "center") delete fieldStage.dataset.scrollSide;
@@ -14154,7 +14162,7 @@
         if (clip.right>clip.left && clip.bottom>clip.top) {
           const visible=fieldTurn?.active ? fieldTurn.logicalBox(clip) : clip;
           if (viewWidth*cssScale<=visible.right-visible.left && viewHeight*cssScale<=visible.bottom-visible.top) {
-            view.x=(bounds.left+bounds.right)/2+(rect.left+rect.right-visible.left-visible.right)/(2*cssScale);
+            if (!panBuilder) view.x=(bounds.left+bounds.right)/2+(rect.left+rect.right-visible.left-visible.right)/(2*cssScale);
             view.y=(bounds.top+bounds.bottom)/2+(rect.top+rect.bottom-visible.top-visible.bottom)/(2*cssScale);
             centerOffset=0;
           }
@@ -14471,7 +14479,7 @@
         })
       });
       if (builder?.active && !raster.unfold && !wholeStudy && !rhombLayout && !view.gifCrop.enabled) {
-        builder.paint(context,frame,{x:raster.x,y:raster.y,scale,ratio,square:options.square,originX:fieldColumns().origin,playing});
+        builder.paint(context,frame,{x:raster.x,y:raster.y,scale,ratio,square:options.square,originX:fieldColumns().origin,playing:playing || !!pending});
       }
       // Only a one-to-one projection of the main field has an unambiguous
       // inverse for manual picking. fieldRaster already includes the row origin.
@@ -19841,7 +19849,8 @@
     tab.setAttribute("aria-expanded","false");
     topTabOrder.push("background");
     if (draftGuide) {
-      mountTopTab(tab,"background","Сетка");
+      mountTopTab(tab,"background","Сетка",tab,"Сет.");
+      tab.dataset.serpChoice="mini";
       group.setAttribute("aria-label","Сетка Серпинского");
       group.querySelector(".romb-group-title").textContent="Сетка";
     } else mountTopTab(tab,"background","Фон",tab,"Ф");
@@ -19975,7 +19984,7 @@
     }
     tab.addEventListener("click",()=>showPanel(group.hidden));
     group.addEventListener("keydown",event=>{
-      if (event.key!=="Escape") return;
+      if (event.key!=="Escape" || event.defaultPrevented) return;
       event.stopPropagation();
       showPanel(false);
       tab.focus({preventScroll:true});
@@ -20312,17 +20321,42 @@
         }
       }
       group.classList.add("hub-diamonds");
-      const layout=draftGuide ? document.createElement("div") : list;
       if (draftGuide) {
-        layout.className="romb-grid-layout";
+        group.classList.add("romb-grid-tools");
+        const layout=document.createElement("div");
+        layout.className="romb-control-group romb-grid-layout";
+        layout.dataset.rombGroup="grid";
         layout.setAttribute("role","group");
-        layout.setAttribute("aria-label","Цвета, положение и совмещение сетки");
-        list.append(layout);
+        layout.setAttribute("aria-label","Сетка · цвета, положение и совмещение");
+        layout.append(group.querySelector(".romb-group-title"));
+        function row(...nodes) {
+          const line=document.createElement("div");
+          line.className="romb-grid-row";
+          line.append(...nodes);
+          layout.append(line);
+        }
+        row(swatches[0],swatches[2],swatches[1]);
+        for (let i=0;i<9;i+=3) row(...buttons.slice(i,i+3));
+        row(buttons[9],rotate);
+        row(...operations);
+        plain.firstElementChild.textContent="Фон";
+        restore.firstElementChild.textContent="Сброс";
+        row(plain,restore);
+        group.append(layout);
+        window.MayatnikRhombGroups.mount([layout],"romb-screen-grid-groups",
+          {tabGrid:true,flowTabs:true,reorderTabs:false});
+        list.setAttribute("aria-label","Пульт движения сетки");
+        group.append(list);
+        for (const [button,short,label] of [[pinGrid,"Ф","Фикс"],[syncGrid,"С","Синхронизация"],
+          [autoGrid,"А","Авто"],[stepGrid,"Шаг","Автошаг"]]) {
+          button.dataset.gridLabel=label;
+          button.firstElementChild.textContent=short;
+        }
+      } else {
+        pack(list,[[swatches[0],swatches[2],swatches[1]],[plain,restore],
+          [buttons[9],buttons[1],rotate],[buttons[0],buttons[2]],[buttons[3],buttons[4],buttons[5]],
+          [buttons[6],buttons[8]],[digitToggle,buttons[7],operations[2]],operations.slice(0,2)]);
       }
-      pack(layout,[[swatches[0],swatches[2],swatches[1]],[plain,restore],
-        [buttons[9],buttons[1],rotate],[buttons[0],buttons[2]],[buttons[3],buttons[4],buttons[5]],
-        [buttons[6],buttons[8]],...(draftGuide ? [[buttons[7]],operations.slice(0,2),[operations[2]]]
-          : [[digitToggle,buttons[7],operations[2]],operations.slice(0,2)])]);
       pack(pad,[[pinGrid,arrows[0],syncGrid],[arrows[4],arrows[5]],[arrows[1],autoGrid,arrows[2]],
         [arrows[6],arrows[7]],[arrows[8],arrows[3],arrows[9]],[axisGrid,orderGrid],[unitGrid,resetGrid,ratioGrid],[stepGrid,stepValue]]);
       list.append(pad);
@@ -20361,6 +20395,7 @@
         orderGrid.disabled=!layer || stepping || axes[axis].length<4;
         function describe(button,pressed,title,label) {
           button.setAttribute("aria-pressed",String(pressed));
+          if (draftGuide && button.dataset.gridLabel) title=button.dataset.gridLabel+" · "+title;
           button.setAttribute("aria-label",title);
           button.title=title;
           if (label) button.firstElementChild.textContent=label;
@@ -20412,13 +20447,16 @@
         release() { setConstruction(0); sync(); }
       });
     }
-    list.addEventListener("keydown", event => {
+    const commandArea=draftGuide ? group : list;
+    commandArea.addEventListener("keydown", event => {
+      if (event.target.closest(".zgh-head")) return;
       const delta = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-3, ArrowDown:3}[event.key];
       if (!delta || event.altKey || event.ctrlKey || event.metaKey) return;
       if (fullGuide) {
         const current=event.target.getBoundingClientRect(), dx=Math.abs(delta)===1 ? delta : 0, dy=dx ? 0 : delta/3;
         let nearest=null, distance=Infinity;
-        for (const node of list.querySelectorAll("button:enabled,input")) {
+        for (const node of commandArea.querySelectorAll("button:enabled,input")) {
+          if (node.closest(".zgh-head") || !node.getClientRects().length) continue;
           const box=node.getBoundingClientRect(), x=box.left-current.left, y=box.top-current.top;
           if (dx*x+dy*y<=0) continue;
           const d=x*x+y*y+4*(dy*x-dx*y)**2;

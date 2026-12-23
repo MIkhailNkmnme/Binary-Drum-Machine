@@ -204,6 +204,16 @@
       font:400 16px/15px "Zerk Serp Icons",monospace !important;
       letter-spacing:0 !important;
     }
+    /* The pad uses half-diagonal rows. Its small labels must clear both slopes. */
+    #rhomb-pendulum .romb-grid-tools #romb-serp-options .hub-grid-pad button > span {
+      font:400 calc(var(--d) * .36)/1 "Zerk Serp Icons",sans-serif !important;
+    }
+    #rhomb-pendulum .romb-grid-tools #romb-serp-options .hub-grid-pad button.hub-logic > span {
+      font:600 calc(var(--d) * .28)/1 Arial,sans-serif !important;
+    }
+    #rhomb-pendulum .romb-grid-tools .romb-grid-row button:not(.hub-logic,[value="plain"],[value="gradient"]) > span {
+      font:400 12px/1 "Zerk Serp Icons",monospace !important;
+    }
     #rhomb-pendulum .romb-top-tab[data-romb-press] {
       outline:none !important;
       filter:none !important;
@@ -1850,14 +1860,34 @@ html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
       &[value="reset-grid"]:enabled { color:#ffe4ae; background:#e4b66e; }
     }
   }
-  &:has(.romb-grid-layout) {
-    width:max-content; max-width:100%;
-    & #romb-serp-options {
-      display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-start;
-      gap:calc(var(--d) / 2);
+  &.romb-grid-tools {
+    --d:max(28px,var(--edge-depth,32px));
+    display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:center;
+    width:max-content; max-width:100%; gap:2px;
+    & .romb-grid-layout { --romb-group-color:#a9bdc8; }
+    & .romb-grid-row {
+      display:grid; width:100%; gap:var(--serp-gap); grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
+      & :is(button.gz-hx,.romb-serp-color) {
+        display:grid; place-items:center; position:relative; inset:auto; translate:none;
+        width:100%; min-width:0; height:var(--serp-height); padding:0; margin:0;
+        clip-path:var(--serp-hex);
+      }
+      & .romb-serp-color {
+        background:#77858f;
+        &::before { inset:1px; }
+        &:is(:hover,:focus-within) { background:white; }
+      }
+      & button.gz-hx {
+        color:#bbc2c9;
+        &.hub-logic { color:#d4dde4; }
+        &:enabled:is(:hover,:focus-visible) { color:white; --romb-button-outline:#d9e5eb; }
+        &[aria-pressed="true"] { --romb-button-outline:#81e5f5; color:white; }
+      }
     }
-    & .romb-grid-layout {
-      display:grid; grid-template:repeat(10,calc(var(--d) / 2)) / repeat(6,calc(var(--d) / 2));
+    & #romb-serp-options {
+      display:block; width:calc(3 * var(--d)); flex:none;
+      & .hub-grid-pad button:enabled { color:#bbd9d3; }
+      & .hub-grid-pad button:enabled:is(:hover,:focus-visible,[aria-pressed="true"]) { color:white; }
     }
   }
   & #romb-serp-options :is(button,.romb-serp-color) {

@@ -19,6 +19,18 @@
     return {l:p.cut==="right"?0:r, r:p.cut==="left"?0:r,
       t:p.cut==="bottom"?-gap:b, b:p.cut==="top"?-gap:b};
   }
+  // Keep the whole stroke in bounds when moving a paused pose. Shortening
+  // the stroke would also change the period and displace the grabbed pose.
+  function strokeExtent(p) {
+    const e=extent(p);
+    if (joint(p)) {
+      const r=p.mode.startsWith("spiral") ? Math.abs(p.dx)+Math.abs(p.dy) : length(p);
+      return {l:e.l+r,r:e.r+r,t:e.t+r,b:e.b+r};
+    }
+    const both=symmetric(p);
+    const reach=d=>both ? Math.abs(d) : Math.max(0,d);
+    return {l:e.l+reach(-p.dx),r:e.r+reach(p.dx),t:e.t+reach(-p.dy),b:e.b+reach(p.dy)};
+  }
   const limit = ({W,H}) => Math.min(4096, W + W%2, H);
   // A complete upper triangle has 2^k rows, including the shared middle row.
   function triangleHeight(value, field, step=0) {
@@ -667,9 +679,9 @@
     function sync() {
       const assembly=!active && motion.active();
       const editing = (active || assembly) && !readOnly && !projectId;
-      root.classList.toggle("rb-editing",active && editing && guides && !phases() && !inWave());
+      root.classList.toggle("rb-editing",active && editing && !phases() && !inWave());
       root.classList.toggle("rb-focus", editing && !phases());
-      if (!editing || !guides || phases() || inWave()) canvas.style.cursor="";
+      if (!editing || phases() || inWave()) canvas.style.cursor="";
       toggle.setAttribute("aria-pressed",String(editing));
       for (const button of root.querySelectorAll("[data-builder-project]")) {
         const pressed = String(button.dataset.builderProject===projectId);
@@ -721,7 +733,7 @@
     function hint() {
       tip.textContent = snap?.label || hovered || (drag?.moved && drag.kind.startsWith("size")
         ? "Серпинский · строк до середины "+((current().h+1)/2)
-        : guides ? "Грань — сдвиг · вершина — размер · → ход" : "Включите «Разметку» в группе «Оси»");
+        : guides ? "Грань — сдвиг · вершина — размер · → ход" : "Тяните ромб для переноса · фон для сдвига обзора");
     }
     function button(id,label,name,action) {
       const el = document.createElement("button");
@@ -739,7 +751,7 @@
       buttons[id] = el;
       return el;
     }
-    function changed(before) {
+    function changed(before,poseFrame) {
       const resized=(before.extraRows||0)!==extraRows;
       if (resized) resize();
       else fit();
@@ -748,7 +760,7 @@
         if (undo.length>80) undo.shift();
         redo=[];
         // Fixing a pair is an editor operation, keep the displayed frame.
-        if (!resized && JSON.stringify(before.items)!==JSON.stringify(items)) change();
+        if (!resized && JSON.stringify(before.items)!==JSON.stringify(items)) change(poseFrame);
       }
       sync(); persist(); refresh();
     }
@@ -829,10 +841,10 @@
       if (current() && !locked() && e.deltaY) {e.preventDefault();resizeTo(current().h,-Math.sign(e.deltaY));}
     },{passive:false});
     canvas.addEventListener("keydown",e=>{
-      if (readOnly || !active || projectId || !guides || locked() || drag || phases() || inWave()) return;
-      if (e.key==="Delete" && items.length>1) {e.preventDefault();buttons.remove.click();}
+      if (readOnly || !active || projectId || locked() || drag || phases() || inWave()) return;
+      if (guides && e.key==="Delete" && items.length>1) {e.preventDefault();buttons.remove.click();}
       if (e.ctrlKey || e.metaKey) {
-        const id=e.code==="KeyZ" ? (e.shiftKey?"redo":"undo") : e.code==="KeyY"?"redo":e.code==="KeyD"?"copy":"";
+        const id=e.code==="KeyZ" ? (e.shiftKey?"redo":"undo") : e.code==="KeyY"?"redo":guides && e.code==="KeyD"?"copy":"";
         if (id) {e.preventDefault();buttons[id].click();}
       }
     });
@@ -1105,7 +1117,7 @@
         canvas.style.cursor="";
         return;
       }
-      if (readOnly || !active || projectId || !guides || phases() || locked()) {camera=null; return;}
+      if (readOnly || !active || projectId || phases() || inWave() || locked()) {camera=null; return;}
       const unit = scale/ratio, {W,H} = field();
       function project({x:a,y:b}) {
         a = a+.5-originX; b+=.5;
@@ -1115,8 +1127,10 @@
         const a=(p.x-x/ratio)/unit, b=(p.y-y/ratio)/unit;
         return point((square?(a-b)*Math.SQRT1_2:a)+originX-.5,(square?(a+b)*Math.SQRT1_2:b)-.5);
       }
-      camera={unit,project,unproject,ratio};
+      camera=items.length ? {unit,project,unproject,ratio,frame} : null;
       handles=[];
+      if (!guides && !(drag?.kind==="move" && drag.moved)) return;
+      const showPoses=frame>1 && (!drag || drag.poseFrame>1);
       ctx.save();
       ctx.setTransform(ratio,0,0,ratio,0,0);
       ctx.lineJoin="round"; ctx.lineCap="round";
@@ -1159,6 +1173,15 @@
         for (let i=n;i<2*n;i++) marker(a[i],color,Math.min(2.5,p.h*unit/10));
         return a;
       }
+      if (!guides) {
+        // Only the moving contour is temporary. Hidden handles stay inactive.
+        for (const i of drag.group ?? [index]) {
+          const route=editable(items[i]);
+          for (const pos of showPoses ? positions(route,frame-1) : [route]) outline(route,pos,cyan,[]);
+        }
+        ctx.restore();
+        return;
+      }
       const border=[point(-.5,-.5),point(W-.5,-.5),point(W-.5,H-.5),point(-.5,H-.5)];
       line([...border,border[0]],"#8394a8",[3,5],1);
       if (!items.length) {
@@ -1197,13 +1220,13 @@
           const secondary = selected ? "#b6a7ff" : "#8892ae";
           if (other.x!==q.x || other.y!==q.y) outline(other,other,secondary,[3,4]);
           line([other,end(other)],secondary,[5,4]);
-          if (frame>1 && !drag) for (const pos of positions(other,frame-1)) {
+          if (showPoses) for (const pos of positions(other,frame-1)) {
             if (pos.x!==other.x || pos.y!==other.y) outline(other,pos,secondary,[2,5]);
           }
           if (selected) label(end(other),other===item ? "Нечёт" : "Чёт",secondary,0,20);
         }
         outline(q,q,color,selected?[]:[5,4]);
-        if (frame>1 && !drag) for (const pos of positions(q,frame-1)) {
+        if (showPoses) for (const pos of positions(q,frame-1)) {
           if (pos.x!==q.x || pos.y!==q.y) outline(q,pos,pink,[3,3]);
         }
         if (!selected) {
@@ -1213,13 +1236,12 @@
         const e=extent(q);
         label(point(q.x,q.y-e.t),"№"+(i+1)+"  "+(e.l+e.r+1)+" × "+(e.t+e.b+1),color,0,-18);
       }
-      // Show the same poses as the outlines: initial geometry while dragging,
-      // current frame otherwise. Coincident odd/even paths share one contour.
+      // Seams follow the same poses as the outlines, including during a move.
       const shapes=[];
       for (const item of items) {
         const seen=new Set();
         for (const route of paths(item)) {
-          const poses=frame>1 && !drag ? positions(route,frame-1) : [route];
+          const poses=showPoses ? positions(route,frame-1) : [route];
           for (const pos of poses) {
             const key=pos.x+","+pos.y;
             if (!seen.has(key)) shapes.push(footprint(route,pos));
@@ -1283,9 +1305,20 @@
     function hit(v,touch) {
       const distance=h=>Math.hypot(h.x-v.x,h.y-v.y);
       const near=handles.filter(h=>distance(h)<(touch?18:11)).sort((a,b)=>distance(a)-distance(b));
-      if (near.length) return {kind:near[0].kind,index};
+      if (guides && near.length) return {kind:near[0].kind,index};
       const q=camera.unproject(v);
       const order=[index,...items.map((_,i)=>i).reverse().filter(i=>i!==index)];
+      const x=Math.floor(q.x+.5),y=Math.floor(q.y+.5);
+      // Pick the actual cells of the paused frame before checking starting outlines.
+      if (camera.frame>1) for (const i of order) {
+        const route=editable(items[i]);
+        if (positions(route,camera.frame-1).some(pos=>containsCell(footprint(route,pos),x,y)))
+          return {kind:"move",index:i,poseFrame:camera.frame};
+      }
+      for (const i of order) {
+        if (containsCell(footprint(editable(items[i])),x,y)) return {kind:"move",index:i};
+      }
+      if (!guides) return;
       for (const i of order) {
         const p=editable(items[i]), span=radius(p), bounds=extent(p);
         const pad=6/camera.unit;
@@ -1313,14 +1346,14 @@
     }
     const consume=e=>{e.preventDefault();e.stopImmediatePropagation();};
     canvas.addEventListener("pointerdown",e=>{
-      if (!active || !guides || !camera || locked() || drag || e.button!==0) return;
+      if (!active || !camera || locked() || drag || e.button!==0) return;
       const v=pointer(e), pick=hit(v,e.pointerType==="touch");
-      if (!pick) return;
+      if (!pick || (pick.kind==="move" && e.shiftKey)) return;
       consume(e); stop();
       index=pick.index;
       canvas.style.cursor=cursor(pick.kind);
       canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);
-      drag={id:e.pointerId,kind:pick.kind,start:camera.unproject(v),original:{...current()},before:snapshot()};
+      drag={id:e.pointerId,kind:pick.kind,poseFrame:pick.poseFrame,start:camera.unproject(v),original:{...current()},before:snapshot()};
       if (pick.kind==="move") {
         const group=linkedGroup(index);
         if (group.size>1) drag.group=group;
@@ -1328,7 +1361,7 @@
       sync();refresh();
     },true);
     canvas.addEventListener("pointermove",e=>{
-      if (!active || !guides || !camera) return;
+      if (!active || !camera) return;
       const v=pointer(e);
       if (!drag) {
         canvas.style.cursor=cursor(hit(v,false)?.kind);
@@ -1374,20 +1407,20 @@
         }
       }
       const initial=drag.before.items[index];
-      if (drag.group) {
-        // Clamp one integer displacement for the entire component. Use the
-        // original paths on every move so clipping never accumulates.
-        const {W,H}=field();
+      if (drag.group || drag.poseFrame>1) {
+        // Clamp one integer displacement from the original paths on every move.
+        const {W,H}=field(), group=drag.group ?? [index];
+        const movedRoutes=item=>drag.group ? paths(item) : [editable(item)];
         let tx=integer(p.x-o.x),ty=integer(p.y-o.y);
-        for (const i of drag.group) for (const route of paths(drag.before.items[i])) {
-          const e=extent(route);
+        for (const i of group) for (const route of movedRoutes(drag.before.items[i])) {
+          const e=drag.poseFrame>1 ? strokeExtent(route) : extent(route);
           tx=clamp(tx,e.l-route.x,W-1-e.r-route.x);
           ty=clamp(ty,e.t-route.y,H-1-e.b-route.y);
         }
         if (tx!==integer(p.x-o.x) || ty!==integer(p.y-o.y)) snap=null;
-        for (const i of drag.group) {
+        for (const i of group) {
           const item=copyItem(drag.before.items[i]);
-          for (const route of paths(item)) {route.x+=tx; route.y+=ty;}
+          for (const route of movedRoutes(item)) {route.x+=tx; route.y+=ty;}
           items[i]=normalize(item,field());
         }
       } else {
@@ -1403,11 +1436,11 @@
     },true);
     function finish(e) {
       if (!drag || drag.id!==e.pointerId) return;
-      const {before}=drag;
+      const {before,poseFrame}=drag;
       drag=snap=null;
       if (e.type==="pointercancel") read(before);
       if (e.pointerType==="touch" || e.type==="pointercancel") canvas.style.cursor="";
-      changed(before);
+      changed(before,poseFrame);
     }
     for (const type of ["pointerup","pointercancel","lostpointercapture"]) canvas.addEventListener(type,finish,true);
     let grab;
