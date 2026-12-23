@@ -1,0 +1,90 @@
+{
+  "diffBefore": 154636,
+  "diffOriginal": 147956,
+  "stats": [
+    {
+      "level": 1,
+      "cells": 65536,
+      "marked": 1,
+      "white": 352,
+      "misplaced": 0,
+      "wrongColor": 0,
+      "axis": 256,
+      "order": [
+        0
+      ]
+    },
+    {
+      "level": 4,
+      "cells": 65536,
+      "marked": 2,
+      "white": 352,
+      "misplaced": 65536,
+      "wrongColor": 0,
+      "axis": 256,
+      "order": [
+        2,
+        4
+      ]
+    },
+    {
+      "level": 16,
+      "cells": 65536,
+      "marked": 4,
+      "white": 352,
+      "misplaced": 65535,
+      "wrongColor": 0,
+      "axis": 256,
+      "order": [
+        4,
+        8,
+        12,
+        16
+      ]
+    },
+    {
+      "level": 64,
+      "cells": 65536,
+      "marked": 8,
+      "white": 352,
+      "misplaced": 65536,
+      "wrongColor": 0,
+      "axis": 256,
+      "order": [
+        8,
+        16,
+        24,
+        32,
+        40,
+        48,
+        56,
+        64
+      ]
+    }
+  ],
+  "pieces": [
+    0,
+    2,
+    4,
+    8,
+    12,
+    16,
+    20,
+    28,
+    36,
+    44,
+    52,
+    60,
+    68,
+    76,
+    84
+  ],
+  "core": 261121,
+  "centerMoved": 8128,
+  "coreDiff": 0,
+  "whites": 1409,
+  "moved": 204735,
+  "gaps": 0,
+  "outside": 0,
+  "filled": 523265
+}

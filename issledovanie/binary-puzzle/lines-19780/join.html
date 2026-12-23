@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сборка по белым линиям · −19 780 · Зеркалиус</title>
+<meta property="og:image" content="https://1001100.online/issledovanie/binary-puzzle/lines-19780/compare.png">
+<style>
+*{box-sizing:border-box}
+body{background:#081521;color:#e3eff6;margin:0;font:16px/1.52 system-ui,sans-serif}
+main{max-width:1280px;padding:24px clamp(14px,3vw,48px) 62px;margin:auto}
+header,nav,footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+header{justify-content:space-between;font:14px monospace;color:#9ebdd1}
+a{color:#78dfcf;text-underline-offset:4px}
+h1{font-size:clamp(30px,4vw,54px);line-height:1.1;letter-spacing:-.035em;margin:.75em 0 .35em}
+h2{font-size:22px;line-height:1.25;margin:1.35em 0 .4em}
+p{margin:0 0 1em;color:#b8cfdd;max-width:78ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:clamp(22px,3vw,42px)}
+nav{gap:6px;margin:8px 0 14px}
+button{background:#102637;color:#dceaf2;border:1px solid #325367;font:inherit;font-size:15px;padding:9px 14px;cursor:pointer;border-radius:4px}
+button[aria-pressed=true]{background:#78dfcf;color:#072222;border-color:#78dfcf}
+button:hover{border-color:#78dfcf}
+figure{margin:0}#pic{display:block;width:100%;aspect-ratio:1;cursor:crosshair;background:#091321 url('joined.png') center / contain no-repeat;border:1px solid #223747}
+figcaption,small{font-size:14px;color:#a5bece}figcaption{margin-top:8px}
+#info{background:#0e2535;padding:15px 18px;border-left:3px solid #ffd592;min-height:122px;font-size:15px}
+output{display:block;font:15px/1.7 monospace;margin-top:8px;color:#ffe2a9;white-space:pre-line}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:15px}
+td,th{padding:7px 4px;border-bottom:1px solid #284153;text-align:left}
+th{font-weight:500;color:#a5bece}
+strong{color:#8deaDA}footer{margin-top:28px;border-top:1px solid #284153;padding-top:18px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}button{padding:8px 10px}main{padding-top:14px}}
+</style>
+<script src="../../../mayatnik/rhomb-blue-layout.js"></script>
+<script src="../../../mayatnik/rhomb-tip-layout.js"></script>
+</head>
+<body><main>
+<header><a href="./">← Белые линии</a><span>РОМБ-2　/　−19 780　/　N = 512</span><a href="../">Бинарный пазл</a></header>
+<h1>Сборка по белым линиям</h1>
+<p>На каждом уровне фазы хранят разные клетки одной верхушки. Если чередовать их по исходным координатам, по краям ромба получаются четыре одинаковых треугольника с белыми осями.</p>
+<nav aria-label="Этап сборки">
+<button aria-pressed="false">Карта 85</button><button aria-pressed="false">15 с метками</button><button aria-pressed="true">Все 85</button><button aria-pressed="false">Оригинал</button>
+</nav>
+<div class="grid">
+<figure><canvas id="pic" width="1023" height="1023" aria-label="Сборка ромба"></canvas>
+<figcaption id="caption">Справа собраны 4 фазы, внизу 16, слева 64. Верхушка остаётся на месте.</figcaption>
+<a id="full" href="joined.png">Открыть в масштабе 1:1 ↗</a></figure>
+<aside>
+<div id="info">Нажмите на клетку ромба. Переключайте этапы, чтобы проследить её путь.<output id="coords">Можно начать с любой из четырёх вершин.</output></div>
+<h2>Где проходят оси</h2>
+<table><thead><tr><th>Сторона</th><th>Уровень</th><th>Детали с метками</th></tr></thead>
+<tbody>
+<tr><td>Верх</td><td>1</td><td>Верхушка</td></tr>
+<tr><td>Правая</td><td>4</td><td>2, 4</td></tr>
+<tr><td>Низ</td><td>16</td><td>4, 8, 12, 16</td></tr>
+<tr><td>Левая</td><td>64</td><td>8, 16, 24, …, 64</td></tr>
+</tbody></table>
+<p><small>Номера считаются внутри уровня. В каждой вершине 256 белых клеток подряд. Сверху к ним примыкает ещё одна клетка центрального квадрата.</small></p>
+<h2>Что удалось собрать</h2>
+<p><strong>523 265 клеток, без пропусков и наложений.</strong> Метки задают порядок строк в 15 деталях. Для 70 остальных использованы адреса клеток из карты фаз. В центр вернулись 8 128 перемещённых клеток.</p>
+<p>В исходной карте 154 636 клеток отличались цветом от полного оригинала. После сборки осталось 147 956 отличий. Все они за пределами верхушки и центра.</p>
+</aside></div>
+<h2>Как повторить</h2>
+<p>Сетка идёт от 0 до 1022, центр в (511, 511). Сначала восстанавливаем строки верхушки от 0 до 255. Уровень 4 чередует две части оси по 128 клеток. Уровень 16 берёт по клетке из четырёх частей, уровень 64 — из восьми. Для каждой клетки сохраняем её смещение от оси X = 511.</p>
+<p>Затем поворачиваем собранные треугольники вокруг центра на 90°, 180° и 270° по часовой стрелке. У каждого свой набор из 65 536 клеток. Это один вариант размещения. Белые оси сами по себе допускают обмен сторон и зеркальное отражение.</p>
+<footer><a href="compare.png">Три этапа на одной схеме</a><a href="join.json">Числа</a><a href="join.cjs">Расчёт</a><a href="./">Исследование осей</a></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),c=$('pic'),ctx=c.getContext('2d'),buttons=[...document.querySelectorAll('nav button')];
+const files=['field.png','guide.png','joined.png','original.png'],notes=[
+ 'Как в присланной сцене. Горизонтальные линии составлены из частей верхней оси.',
+ 'Виден центральный квадрат и только детали с белыми метками. Промежутки показывают места остальных 70 деталей.',
+ $('caption').textContent,
+ 'Исходное поле до выделения фаз. Здесь отметка показывает источник выбранной клетки.'
+];
+let mode=2,chosen=-1,trace;
+const images=files.map((name,i)=>{const im=new Image();im.onload=()=>{if(mode===i)paint()};im.src=name;return im});
+function paint(){
+ if(!images[mode].naturalWidth)return;
+ ctx.drawImage(images[mode],0,0);
+ if(!trace||chosen<0)return;
+ const {src,owner,end,marked}=trace,j=chosen,k=src[j]-1,id=owner[j]-1;
+ const hidden=mode===1&&id>=0&&!marked.has(id);
+ const index=mode===0?j:mode===3?k:end[j],x=index%1023,y=Math.floor(index/1023);
+ const f=id<0?0:window.RhombTipLayout.pieces[id][0],n=id-({1:-1,2:0,4:4,8:20}[f]);
+ const pair=z=>'('+z%1023+', '+Math.floor(z/1023)+')';
+ $('coords').textContent=(id<0?'Центральный квадрат':id===0?'Верхушка':'Уровень '+f*f+' · деталь №'+n)+'\nКарта '+pair(j)+' → сборка '+pair(end[j])+'\nИсточник '+pair(k)+(hidden?' · деталь скрыта':'');
+ for(const [size,col] of [[7,'#07131e'],[3,'#ffcf76']]){
+  ctx.strokeStyle=col;ctx.lineWidth=size;ctx.beginPath();ctx.arc(x+.5,y+.5,14,0,2*Math.PI);ctx.stroke();
+ }
+}
+buttons.forEach((btn,i)=>btn.onclick=()=>{
+ mode=i;buttons.forEach((b,r)=>b.setAttribute('aria-pressed',String(r===i)));
+ $('caption').textContent=notes[i];$('full').href=files[i];paint();
+});
+Promise.all(['scene.json','join.json'].map(f=>fetch(f).then(r=>r.json()))).then(([scene,data])=>{
+ const T=window.RhombTipLayout,M=T.make(scene.settings.phaseTips),W=1023,N=W*W;
+ const src=M.apply(Uint32Array.from({length:N},(_,i)=>i+1)).words;
+ const end=new Int32Array(N),reverse=new Int32Array(N).fill(-1),original=new Int32Array(N).fill(-1);
+ for(let j=0;j<N;j++){
+   if(!src[j])continue;
+   const k=src[j]-1,id=M.owner[j]-1,u=k%W-511,v=Math.floor(k/W);
+   const f=id<0?0:T.pieces[id][0];
+   const d=f===2?(511+u)*W+1022-v:f===4?(1022-v)*W+511-u:f===8?(511-u)*W+v:k;
+   end[j]=d;reverse[d]=j;if(f<=1)original[k]=j;
+ }
+ trace={src,owner:M.owner,end,marked:new Set(data.pieces)};
+ c.onclick=e=>{
+   const box=c.getBoundingClientRect(),x=Math.floor((e.clientX-box.left-c.clientLeft)*W/c.clientWidth),y=Math.floor((e.clientY-box.top-c.clientTop)*W/c.clientHeight);
+   if(Math.abs(x-511)+Math.abs(y-511)>511)return;
+   const a=y*W+x;
+   chosen=mode===0?a:mode===3?original[a]:reverse[a];
+   if(chosen<0)$('coords').textContent='Этот участок оригинала не входит в набор фаз.';
+   paint();
+ };
+}).catch(()=>{$('coords').textContent='Не удалось загрузить адреса клеток.'});
+</script></body></html>
