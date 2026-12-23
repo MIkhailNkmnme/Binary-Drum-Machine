@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Белые линии · Ромб-2 · −19 780</title>
+<meta property="og:image" content="https://1001100.online/issledovanie/binary-puzzle/lines-19780/axes.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07141e;color:#e1edf4;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1140px;margin:auto;padding:24px clamp(12px,3vw,40px) 60px}
+header,nav{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+header{justify-content:space-between;font:14px monospace}a{color:#76e0d4;text-underline-offset:4px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.1;letter-spacing:-.035em;margin:35px 0 14px}
+h2{font-size:24px;margin:28px 0 8px}p{color:#b4cbd8;margin:8px 0 16px;max-width:82ch}
+b{color:#ffe1a4}button,select{color:#d6e6f1;background:#122835;border:1px solid #36586a;border-radius:4px;padding:8px 12px;cursor:pointer;font:inherit}
+[aria-pressed=true]{color:#07141e;background:#72e2cf;border-color:#72e2cf}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(314px,1fr);gap:22px;margin:18px 0}
+figure{margin:0}#map{display:block;background:#0a1924;width:100%;aspect-ratio:1;border:1px solid #254151;cursor:crosshair}
+aside{min-width:0}aside p,small{font-size:14px}small{color:#92acbd}nav{margin-bottom:12px}output{display:block;background:#0d2331;padding:12px;border-left:3px solid #ffbf62;min-height:110px}
+output div{font:14px/1.5 monospace;margin-top:6px}
+.list{max-height:302px;overflow:auto;scrollbar-color:#346172 #0d2331}
+table{width:100%;border-collapse:collapse;font:14px/1.6 monospace;font-variant-numeric:tabular-nums}
+th,td{padding:6px 5px;text-align:left;border-bottom:1px solid #23404e}
+th{position:sticky;top:0;background:#142a38}td button{font:inherit;display:block;width:100%;padding:3px}
+tr.active{background:#264054}footer{border-top:1px solid #244050;padding-top:16px;display:flex;gap:18px;flex-wrap:wrap}
+@media(max-width:800px){.grid{grid-template-columns:1fr;gap:12px}.list{max-height:254px}button,select{font-size:14px;padding:7px 10px}header{font-size:13px}}
+</style></head>
+<body><main>
+<header><a href="../">← Бинарный пазл</a><span>N = 512　 /　 −19 780</span><a id="play" hidden>В плеер ↗</a></header>
+<h1>Откуда берутся белые линии</h1>
+<p>Верхняя вертикаль X = 511 содержит <b>257 клеток</b>. Первые 256 расходятся по бокам трижды. Каждый уровень читает их с разным шагом. Последняя клетка остаётся на верхней границе центрального квадрата.</p>
+<div class="grid"><figure>
+<nav><button id="built" aria-pressed="true">Карта 85</button><button id="initial" aria-pressed="false">Оригинал</button>
+<label><input id="texture" type="checkbox"> Цветной фон</label></nav>
+<canvas id="map" width="1023" height="1023" aria-label="Карта белых клеток и выбранного отрезка"></canvas>
+<small>Нажмите на отрезок или выберите его в таблице. Жёлтым показана выбранная линия. Толщина увеличена только на схеме.</small>
+</figure>
+<aside>
+<nav><select id="direction" aria-label="Направление"><option value="0">Горизонтали</option><option value="1">Вертикали</option></select>
+<select id="length" aria-label="Минимальная длина"><option value="2">От 2 клеток</option><option value="3" selected>От 3</option><option value="8">От 8</option><option value="32">От 32</option></select></nav>
+<output id="detail" aria-live="polite">Загрузка данных…</output>
+<p id="summary"></p>
+<div class="list"><table><thead><tr><th>Длина</th><th>Ось</th><th>Откуда → куда</th></tr></thead><tbody id="items"></tbody></table></div>
+</aside></div>
+<h2>Как восстановить верхнюю ось</h2>
+<p>На строке Y = 511 слева лежат чётные строки исходной оси, справа — нечётные. Читайте от обоих краёв к центру по очереди. Пара X = 0 и 1022 даёт строки 0 и 1. Пара X = 127 и 895 даёт строки 254 и 255. Добавьте клетку (511, 256), и вертикаль восстановлена.</p>
+<table><thead><tr><th>Уровень</th><th>Части оси</th><th>Шаг по Y</th><th>Сумма</th></tr></thead><tbody>
+<tr><td>4</td><td>2 × 128</td><td>2</td><td>256</td></tr><tr><td>16</td><td>4 × 64</td><td>4</td><td>256</td></tr><tr><td>64</td><td>8 × 32</td><td>8</td><td>256</td></tr></tbody></table>
+<h2>Боковые вертикали</h2>
+<p>До и после сборки совпадают все 15 вертикальных отрезков длиной от двух клеток. Помимо оси есть две линии по 14, четыре по 7 и восемь по 3. Вертикали X = 383 и X = 639 идут от Y = 128 до 141. На уровне 4 каждая даёт по две горизонтали длиной 7.</p>
+<h2>Два стыка</h2>
+<p>Слева на Y = 479 соприкасаются две части по 32 клетки, справа на Y = 415 к 32 клеткам оси примыкают ещё 4 из столбца X = 639. Поэтому вместо 14 отдельных горизонталей от верхней оси видны 13 длинных отрезков.</p>
+<nav><button id="join64">32 + 32 слева</button><button id="join36">4 + 32 справа</button><button id="stem">257 сверху</button></nav>
+<h2>Что устойчиво</h2>
+<p>На отрицательном ходе линия X = 511 от Y = 0 до 256 целиком белая с −1 024 по −19 796 включительно. Для всей карты проверено 33 кадра от −19 764 до −19 796. Во всех совпали координаты всех 1 409 белых клеток.</p>
+<p>У оригинала 414 белых клеток. В сборку попали 353 разные исходные белые клетки, из них 352 повторяются по четыре раза и одна встречается один раз. На кадре −19 780 все белые клетки имеют бит 1 и уровень краски 1. Отключение фильтра шестого разряда не меняет их расположения.</p>
+<small>Сетка 0…1022 по обеим осям. Отсчёт слева сверху, центр (511, 511). Измерены непрерывные отрезки #FFFFFF шириной в одну клетку, включая обе крайние клетки. Серые оттенки, фон, лупа и интерфейс исключены. Номер детали отсчитывается с единицы внутри её уровня.</small>
+<footer><a href="axes.png">Схема PNG</a><a href="field.png">Карта 1:1</a><a href="original.png">Оригинал 1:1</a><a href="lines.json">Измерения</a><a href="measure.cjs">Расчёт</a></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id),c=el('map'),ctx=c.getContext('2d'),dir=el('direction'),len=el('length');
+const images=[new Image(),new Image()];
+let data,mode=0,selected,visible=[];
+function current(){return mode?data.original:data.assembled}
+function stroke(s,color,w){
+ ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();
+ if(s.dir){ctx.moveTo(s.line+.5,s.a);ctx.lineTo(s.line+.5,s.end+1)}
+ else{ctx.moveTo(s.a,s.line+.5);ctx.lineTo(s.end+1,s.line+.5)}
+ ctx.stroke();
+}
+function paint(){
+ if(!data)return;
+ ctx.fillStyle='#091621';ctx.fillRect(0,0,1023,1023);
+ if(el('texture').checked&&images[mode].naturalWidth)ctx.drawImage(images[mode],0,0);
+ else{
+ ctx.beginPath();ctx.moveTo(511,1);ctx.lineTo(1022,511);ctx.lineTo(511,1022);ctx.lineTo(1,511);ctx.closePath();
+ ctx.fillStyle='#102836';ctx.fill();ctx.strokeStyle='#416377';ctx.lineWidth=2;ctx.stroke();
+ ctx.fillStyle='#d5e7f1';for(const [i] of current().pixels)ctx.fillRect(i%1023-1,Math.floor(i/1023)-1,3,3);
+ for(const s of current().segments)stroke(s,'#ffffff',4);
+ }
+ if(selected){
+ stroke(selected,'#06101b',10);stroke(selected,'#ffc75e',6);
+ if(selected.parts.length>1){
+ let x=selected.a;for(const p of selected.parts.slice(0,-1)){
+ x+=p.n;ctx.fillStyle='#f16eaa';ctx.fillRect(x-2,selected.line-9,4,18);
+ }}
+ }
+}
+function describe(p){
+ const label=p.id<0?(mode?'Оригинал':'Центр'):p.f===1?'Верхушка':('Уровень '+p.f**2+' · №'+(p.id-({2:0,4:4,8:20}[p.f])));
+ return '<div>'+label+' · '+p.n+' кл.<br>('+p.x+', '+p.y+') → ('+p.x1+', '+p.y1+')</div>';
+}
+function refresh(want){
+ const d=current(),axis=+dir.value;
+ visible=d.segments.filter(s=>s.dir===axis&&s.len>=+len.value);
+ selected=visible.includes(want)?want:visible[0];
+ el('built').setAttribute('aria-pressed',String(!mode));el('initial').setAttribute('aria-pressed',String(!!mode));
+ el('summary').textContent='Отрезков в списке — '+visible.length+' · белых клеток на поле — '+d.pixels.length;
+ el('detail').innerHTML=selected?'<b>'+(axis?'X':'Y')+' = '+selected.line+' · '+selected.len+' кл.</b> · источники'+selected.parts.map(describe).join(''):'При этой длине отрезков нет. Попробуйте меньшую длину.';
+ const body=el('items');body.replaceChildren();
+ for(const s of visible){
+ const row=body.insertRow();row.classList.toggle('active',selected===s);
+ const b=document.createElement('button');b.textContent=s.len;b.setAttribute('aria-pressed',String(s===selected));b.onclick=()=>refresh(s);
+ row.insertCell().append(b);row.insertCell().textContent=(axis?'X ':'Y ')+s.line;row.insertCell().textContent=s.a+' → '+s.end;
+ }
+ const active=body.querySelector('.active');if(active){const list=body.closest('.list');list.scrollTop+=active.getBoundingClientRect().top-list.getBoundingClientRect().top-36}
+ paint();
+}
+function choose(s){dir.value=s.dir;if(s.len<+len.value)len.value='2';refresh(s)}
+function jump(y,length){mode=0;choose(current().segments.find(s=>s.line===y&&s.len===length))}
+fetch('lines.json').then(r=>r.json()).then(d=>{
+ data=d;images.forEach((im,i)=>{im.onload=paint;im.src=i?'original.png':'field.png'});
+ el('built').onclick=()=>{mode=0;dir.value=0;refresh()};
+ el('initial').onclick=()=>{mode=1;dir.value=1;refresh()};
+ dir.onchange=len.onchange=()=>refresh();el('texture').onchange=paint;
+ el('join64').onclick=()=>jump(479,64);el('join36').onclick=()=>jump(415,36);el('stem').onclick=()=>jump(511,257);
+ c.onclick=e=>{
+ const b=c.getBoundingClientRect(),x=(e.clientX-b.left)*1023/b.width,y=(e.clientY-b.top)*1023/b.height;
+ let nearest,dist=24;
+ for(const s of current().segments){
+ const a=s.dir?y:x,t=s.dir?x:y,r=Math.hypot(t-s.line,Math.max(0,s.a-a,a-s.end));
+ if(r<dist){dist=r;nearest=s}
+ }
+ if(nearest)choose(nearest);
+ };refresh();
+}).catch(()=>{el('detail').textContent='Не удалось загрузить карту.'});
+fetch('scene.json').then(r=>r.text()).then(t=>{
+ el('play').href='../../../mayatnik/romb-2.html#romb='+btoa(t.trim()).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+ el('play').hidden=false;
+});
+</script></body></html>
