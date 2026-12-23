@@ -62,7 +62,7 @@
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','686');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','689');
     if (!feed && openingSnapshot) {
       const {code,grid}=openingSnapshot;
       openingSnapshot=null;
@@ -387,17 +387,24 @@
   }
   rhomb.addEventListener('load',()=>document.body.classList.remove('hubPhaseView'));
   const zoomReadout = document.getElementById('hubSceneZoomValue');
-  let zoomLabel = '';
-  function updateZoomReadout() {
-    zoomReadout.textContent = zoomLabel;
-    const [numerator,denominator] = zoomLabel.split('/').map(Number);
-    zoomReadout.dataset.reduced = String(numerator < denominator);
-    zoomReadout.hidden = !zoomLabel;
-    zoomReadout.setAttribute('aria-label', 'Масштаб ' + zoomLabel);
+  const zoomBelow = document.getElementById('hubSceneZoomBelow');
+  function updateZoomReadout(label) {
+    const [n,d] = label.endsWith('%') ? [parseFloat(label),100] : label.split('/').map(Number);
+    const unit=n===d;
+    for (const [output,visible,value] of [[zoomReadout,n>=d,n/d],[zoomBelow,n<=d,d/n]]) {
+      output.hidden=!visible;
+      if (!visible) continue;
+      const text=String(Number(value.toFixed(1)));
+      output.textContent=text;
+      output.toggleAttribute('data-unit',unit);
+      output.toggleAttribute('data-pair',text.length===2);
+      output.toggleAttribute('data-long',text.length>2);
+      output.setAttribute('aria-label','Масштаб '+label);
+    }
   }
   for(const button of document.querySelectorAll('#hubSceneViewButtons button')) {
     if (['plus','minus'].includes(button.dataset.hubView)) {
-      button.setAttribute('aria-describedby', 'hubSceneZoomValue');
+      button.setAttribute('aria-describedby', 'hubSceneZoomValue hubSceneZoomBelow');
     }
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 44 44');svg.setAttribute('aria-hidden','true');
     for(const points of ['22,1 43,22 22,43 1,22','22,5 39,22 22,39 5,22']){const p=document.createElementNS(svg.namespaceURI,'polygon');p.setAttribute('points',points);svg.append(p);}button.prepend(svg);
@@ -498,9 +505,9 @@
       return;
     }
     if(event.data?.type==='zerk-hub-zoom-value') {
-      if (typeof event.data.label !== 'string' || !/^\d+\/[1-9]\d*$/.test(event.data.label)) return;
-      zoomLabel = event.data.label;
-      updateZoomReadout();
+      const label=event.data.label;
+      if (typeof label !== 'string' || !/^(?:[1-9]\d*\/[1-9]\d*|\d+(?:\.\d+)?%)$/.test(label) || !parseFloat(label)) return;
+      updateZoomReadout(label);
       return;
     }
     if(event.data?.type==='zerk-hub-crop-shortcut'){cropShortcutAvailable=event.data.available===true;return;}

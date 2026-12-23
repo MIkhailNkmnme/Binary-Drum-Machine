@@ -120,8 +120,10 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg[data-flare] > .hubPgText {
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],[data-preview],:focus-visible) > .hubPgText {
   transform:none; visibility:visible; opacity:1; pointer-events:auto; transition-delay:0s;
 }
+/* Raise the whole cluster while revealing only its selected label. */
+body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-front],[data-raised],[data-key-group]) { z-index:2; }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],[data-preview],:focus-visible,:hover) {
-  z-index:2;
+  z-index:3;
   & > .hubRailDiamond { background:white; }
   & > .hubRailDiamond::before { inset:2px; background:var(--rail-active); }
   & > .hubPgIcon { stroke:white; }

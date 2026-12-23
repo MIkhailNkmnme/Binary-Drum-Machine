@@ -11,6 +11,7 @@
     const live=rail.classList.contains("hubRailScroll");
     const links=[...rail.querySelectorAll("a[href]")];
     if (!links.length) return;
+    const clusters=new WeakMap();
     if (live) {
       for (const link of links) {
         const label=link.querySelector(".hubPgText");
@@ -28,7 +29,11 @@
       const places=["center","nw","ne","sw","se"];
       for (const column of rail.querySelectorAll(".hubRailWindow")) {
         const pages=column.querySelectorAll("a.hubPg:not([hidden])");
+        let cluster;
         pages.forEach((page,i)=>{
+          if (i%5===0) cluster=[];
+          cluster.push(page);
+          clusters.set(page,cluster);
           const place=places[i%5];
           page.dataset.place=place;
           // The next NW/NE button is three links after the current SW/SE.
@@ -41,8 +46,13 @@
       rail.parentElement.classList.add("hubRailReady");
     }
     let preview=null, hideTimer;
+    function lift(link,attribute,on) {
+      for (const peer of clusters.get(link) || []) peer.toggleAttribute(attribute,on);
+    }
     function showPreview(link) {
       clearTimeout(hideTimer);
+      lift(preview,"data-front",false);
+      lift(link,"data-front",true);
       preview?.removeAttribute("data-preview");
       preview=link;
       preview?.setAttribute("data-preview","");
@@ -52,6 +62,8 @@
     let pinned=null;
     function pin(link) {
       if (live) showPreview(null);
+      lift(pinned,"data-raised",false);
+      lift(link,"data-raised",true);
       pinned?.removeAttribute("data-pinned");
       pinned?.setAttribute("aria-description",hint);
       pinned=link;
@@ -114,10 +126,12 @@
       window.addEventListener("blur",()=>{ finish(); showPreview(null); });
       rail.addEventListener("focusin",event=>{
         if (event.target.matches(":focus-visible")) {
+          lift(event.target,"data-key-group",true);
           showPreview(null);
           if (pinned && pinned!==event.target) pin(null);
         }
       });
+      rail.addEventListener("focusout",event=>lift(event.target,"data-key-group",false));
     }
     function activate(event) {
       if (suppressClick && event.detail) {

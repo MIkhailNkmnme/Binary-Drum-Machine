@@ -57,7 +57,7 @@ window.HubSnapshot=(()=>{
   }
   async function save(action,getData) {
     try {
-      const data=getData(), frame=data.scene.frame;
+      const data=getData(), frame=data.scene.frame*(data.scene.hubView?.side===-1 ? -1 : 1);
       const base=location.protocol==="file:" ? "https://1001100.online/" : location.origin+location.pathname;
       const url=base+"#hub="+await pack(data);
       if (action==="copy") {

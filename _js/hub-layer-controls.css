@@ -2,7 +2,7 @@
 body.hubShardUI { --shard-nav:138px; overflow:hidden; height:100dvh; margin:0; padding:0 }
 body:not(.hubMenuOpen) #hubSidebarMenu,body.hubLayerZen #hubSidebarMenu,
 #hubSceneButtons,#hubLayersToggle,#hubLayersPanel,#hubCompareViewDrawer,
-#hubSceneZoomValue,body.hubLayerZen #hubSceneViewButtons > :not([data-hub-view="zen"]){display:none!important}
+body.hubLayerZen #hubSceneViewButtons > :not([data-hub-view="zen"]){display:none!important}
 body.hubShardUI #hubSidebarMenu {
   position:fixed; z-index:66; top:calc(52px + env(safe-area-inset-top,0px)); bottom:calc(104px + env(safe-area-inset-bottom,0px));
   margin:0; padding:0; height:auto; max-height:none; overflow:hidden auto; overscroll-behavior:contain; touch-action:pan-y;
@@ -102,15 +102,39 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
   #hubSnapshotStatus { right:106px; max-width:calc(100vw - 118px); }
 }
 
-/* Anchor the duplicate to the lens in both layouts, including landscape phones. */
-#hubLensTools { position:relative; display:flex; width:44px; height:44px; }
-#hubSceneViewButtons #hubLensTools [data-hub-view="digits"] {
-  position:absolute; right:calc(100% + 2px); top:0;
-  font:16px/1 HubSerp,monospace;
+/* The triangles continue the two adjoining 45-degree edges. The 4 px gap
+   adds 2 px to the half-width, keeping the vertical edge inside the rail. */
+#hubSceneViewButtons .hubZoomTools {
+  position:relative; display:flex; width:44px; height:44px;
+  & [hidden] { display:none!important; }
+  & [data-hub-view="digits"] {
+    position:absolute; right:calc(100% + 2px); top:0;
+    font:16px/1 HubSerp,monospace;
+    & polygon + polygon { visibility:hidden; }
+    &:is(:active,[aria-pressed="true"]) polygon + polygon { visibility:visible; }
+    &[aria-pressed="true"] { background:#11597a; color:white; }
+  }
+  & output {
+    position:absolute; right:0; z-index:2; width:24px; height:48px; box-sizing:border-box; padding-left:6px;
+    pointer-events:none; user-select:none; isolation:isolate;
+    display:grid; place-items:center; font:bold 14px/1 monospace;
+    color:#44ed96; background:currentColor; clip-path:polygon(0 50%,100% 0,100% 100%);
+    &::before { content:""; position:absolute; inset:2px 1px 2px 1.5px; z-index:-1; background:#09161e; clip-path:inherit; }
+    &[data-unit] { color:#94a2ab; }
+    &[data-pair] { font-size:11px; }
+    &[data-long] { font-size:8px; }
+  }
 }
-#hubLensTools [hidden] { display:none!important; }
-#hubSceneViewButtons #hubLensTools [data-hub-view="digits"][aria-pressed="true"] {
-  background:#11597a; color:white;
+#hubSceneZoomValue { top:22px; }
+#hubSceneViewButtons #hubSceneZoomBelow { bottom:22px; }
+#hubSceneViewButtons #hubSceneZoomBelow:not([data-unit]) { color:#ff8686; }
+@media(max-height:360px) {
+  #hubSceneViewButtons .hubZoomTools { grid-column:1; }
+  #hubSceneViewButtons [data-hub-view="zen"] { grid-column:2; grid-row:1; }
+  #hubSceneViewButtons [data-hub-view="lens"] { grid-column:2; grid-row:2; }
+  #hubSceneViewButtons #hubZoomOut { grid-row:3; }
+  #hubSceneViewButtons [data-hub-view="save"] { grid-column:1; grid-row:2; }
+  #hubSceneViewButtons [data-hub-view="copy"] { grid-column:2; grid-row:3; }
 }
 
 /* Right-hand scene controls. The download and link icons are separate
