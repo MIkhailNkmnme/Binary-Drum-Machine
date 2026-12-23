@@ -62,7 +62,12 @@ def fields():
 if __name__ == '__main__':
     score, emit = music()
     html = (here / 'player.html').read_text()
+    wave = (root / 'mayatnik/mayatnik-rhomb-animatrix.js').read_text()
+    rule = wave[wave.index('function nextValue('):wave.index('  if (typeof module')].strip()
     for key, value in {
+        'TRAIL': (root / 'issledovanie/romb-down-256/n512/ticks-data.js').read_text().split(",'")[1].split("'")[0],
+        'WAVE_RULE': rule,
+        'EDITOR': (root / '_js/inline-color.js').read_text(),
         'CONTROLS': (root / '_js/grozd.css').read_text(),
         'FOLD': folding(), 'EMIT': emit, 'SCORE': score, 'FIELDS': fields(),
         'FRAMES': json.dumps([e['frame'] for e in film])

@@ -56,6 +56,55 @@ body.quiet #screen{cursor:none}
   #chapter,#save{font-size:12px}.line{justify-content:center}
 }
 @media(max-height:500px){header{display:none}main{grid-template-rows:minmax(0,1fr) auto}nav{margin:2px 0 4px}}
+.tools .mode{width:68px;font:600 14px monospace}
+#logic,#tones,#presets{display:flex;align-items:center;gap:2px;flex-wrap:wrap;justify-content:center}
+#logic,#tones{margin-left:8px}
+.tools .chip{width:66px;font:600 14px monospace}
+.chip i{border:1px solid #a2b2c494;display:inline-block;width:17px;height:17px;background:var(--ink)}
+.tools .sample{width:72px;padding:0 9px}
+.sample span{display:flex;gap:0}
+.sample i{width:12px;height:17px;background:var(--ink)}
+#options{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 8px}
+#options small{font-size:13px}
+#info{font-size:12px}
+#meeting{min-width:154px;font:13px monospace;text-align:center;color:var(--lime)}
+#side{position:fixed;right:5px;top:50%;transform:translateY(-50%);z-index:2}
+#side .gz-hx{width:58px;--c:var(--lime)}
+body.quiet #side{opacity:0;pointer-events:none}
+#meeting:empty{display:none}
+#meeting{font-variant-numeric:tabular-nums}
+body.cinema header{z-index:1}
+body.cinema footer{z-index:3;max-height:65dvh;overflow-y:auto}
+@media(max-width:1050px){
+  .tools{justify-content:center}
+  #info{margin:2px 0 0;width:100%;text-align:center}
+  #logic,#tones{margin-left:0}
+  .tools .mode{width:62px}
+}
+@media(max-width:600px){
+  .tools .gz-hx{padding:0 7px}
+  .tools .chip{width:54px}
+  .tools .sample{width:64px}
+  #side{top:28%}
+  footer{max-height:55dvh;overflow-y:auto}
+}
+#side{flex-direction:column}
+#sourceDialog{width:min(850px,96vw);max-height:92dvh;overflow:auto;background:#0b1627;color:#e6efff;border:1px solid #44628a}
+#sourceDialog::backdrop{background:#020915bf}
+#sourceDialog h2{font-size:18px;color:var(--lime);margin:0}
+#sourceDialog .line{margin:0 0 14px}
+#sourceDialog .wide{width:120px;font-size:15px}
+#sourceDialog button:disabled{opacity:.4}
+#closeSource{--gz-n:10px;--gz-h:28px;--gz-bg:#172943;--c:var(--sky)}
+.sourceBody{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.sourceBody>*{min-width:0}
+.sourceBody label{display:grid;gap:5px;color:var(--sky)}
+.sourceBody :is(select,input,textarea){width:100%;font:14px monospace;padding:7px;color:#dcecff;background:#050b16;border:1px solid #355274;margin-bottom:10px}
+#raw{height:150px;resize:vertical}
+#preview{display:block;width:100%;background:var(--ink)}
+#summary{font:13px monospace;color:var(--lime)}
+.sourceBody p{font-size:14px;line-height:1.5}
+@media(max-width:660px){.sourceBody{grid-template-columns:1fr;gap:4px}#preview{width:min(50vw,180px);margin:auto}}
 </style>
 </head>
 <body>
@@ -66,7 +115,14 @@ body.quiet #screen{cursor:none}
 <a id="save" href="index.html" download="N512-Salut-4K.html">Скачать HTML ↓</a>
 </header>
 <canvas id="screen" width="3840" height="2160" aria-label="РомбоМаятник. Нажмите для пуска или паузы"></canvas>
+<div id="side" class="tools">
+<button id="source" class="gz-hx" title="Исходный ромб · кадр Маятника или текст" aria-label="Выбрать исходный ромб"><span>◇</span></button>
+<button id="wave" class="gz-hx" aria-pressed="false" title="Аниматрица вниз по исходному ромбу · A" aria-label="Аниматрица вниз по исходному ромбу"><span>А↓</span></button>
+</div>
 <footer>
+<div id="options" class="tools" hidden>
+<small>Неон</small><div id="presets"></div><small>Единица по числу соседей</small><div id="shades" class="tools"></div>
+</div>
 <div class="line"><span id="chapter">4 и 16 фаз под «Салют»</span><output id="counter"></output><output id="time">0:00 / 8:32</output></div>
 <nav id="chapters" aria-label="Перейти к началу прохода"></nav>
 <div class="tools">
@@ -74,12 +130,46 @@ body.quiet #screen{cursor:none}
 <button id="home" class="gz-hx" title="В начало" aria-label="В начало"><span>↤</span></button>
 <button id="repeat" class="gz-hx" aria-pressed="false" title="Повторять фильм" aria-label="Повторять фильм"><span>↻</span></button>
 <button id="invert" class="gz-hx" aria-pressed="true" title="Контрастная инверсия как в ролике" aria-label="Контрастная инверсия как в ролике"><span>◐</span></button>
+<div id="logic">
+<button class="gz-hx" id="motion" title="Встречное движение в проходах 01–03 · M" aria-label="Встречное движение" aria-pressed="true"><span>⇄</span></button>
+<button class="gz-hx" id="meet" title="Пауза в точке встречи. Из проходов 04–10 перейти в 01" aria-label="Остановить в точке полного совмещения"><span>◎</span></button>
+</div>
+<div id="tones"><button class="gz-hx mode" id="colors" aria-expanded="false" aria-controls="options" title="Неоновые палитры и исходные цвета" aria-label="Неоновые палитры и исходные цвета"><span>NEON</span></button></div>
 <button id="full" class="gz-hx" title="Полный экран · F" aria-label="Полный экран"><span>⛶</span></button>
-<div id="info"><span id="warn">Есть контрастное мигание. Отключить — ◐</span><br>
+<span id="meeting"></span><div id="info"><span id="warn">Есть контрастное мигание. Отключить — ◐</span><br>
 <span id="status" role="status">Подготовка построения и музыки…</span></div>
 </div>
 </footer>
 </main>
+<dialog id="sourceDialog" aria-labelledby="sourceTitle">
+<div class="line"><h2 id="sourceTitle">Исходный ромб · N=512</h2><button class="gz-hx" id="closeSource" aria-label="Закрыть"><span>×</span></button></div>
+<div class="sourceBody">
+<div><canvas width="511" height="511" id="preview"></canvas><p id="summary" role="status"></p></div>
+<div>
+<label>Источник <select id="kind">
+<option value="film">256 снимков фильма</option>
+<option value="frame">Кадр РомбоМаятника N=512</option>
+<option value="bits">Ромб из битов</option>
+<option value="text">Повтор строки битов или текста UTF-8</option>
+</select></label>
+<div id="byFrame" hidden>
+<label>Кадр от 767 до 131834 <input id="frame" type="number" min="767" max="131834" step="1" value="3833"></label>
+<div class="tools"><button class="gz-hx" id="prevFrame" aria-label="Предыдущий кадр"><span>−1</span></button><button class="gz-hx" id="nextFrame" aria-label="Следующий кадр"><span>+1</span></button></div>
+</div>
+<div id="byText" hidden>
+<p id="format"></p>
+<textarea id="raw" spellcheck="false" wrap="off" aria-label="Текст ромба"></textarea>
+</div>
+<div class="tools"><button class="gz-hx wide" id="toBits" title="Перенести ромб из предпросмотра в текст для правки"><span>◇ → 0101</span></button>
+<button class="gz-hx wide" aria-label="Вернуть снимки фильма" id="restore" title="Вернуть последовательность фильма"><span>↺ 256</span></button></div>
+<p>Показан ромб до волны. Один выбранный ромб заменяет все снимки. Нажмите А↓ для волны. Музыка остаётся от фильма. Выбор и введённый текст сохраняются в этом браузере.</p>
+<div class="tools"><button class="gz-hx wide" id="use" aria-label="Применить источник" title="Применить источник"><span>✓ OK</span></button></div>
+</div>
+</div>
+</dialog>
+<script>
+/*EDITOR*/
+</script>
 <script id="synth" type="text/plain">
 'use strict';
 const rate=48000, total=512*rate, size=4*rate;
@@ -115,7 +205,7 @@ const $=id=>document.getElementById(id);
 const canvas=$('screen'),ctx=canvas.getContext('2d',{alpha:false});
 const frameNumbers=/*FRAMES*/;
 const descriptions=[
-  'Два одинаковых квадрата','Инверсия слева на нечётных снимках','Инверсия справа на нечётных снимках',
+  'Два одинаковых квадрата','Инверсия первого квадрата на нечётных','Инверсия второго квадрата на нечётных',
   'Квадрат и четыре копии одной фазы','Квадрат и четыре разные фазы',
   '4 фазы · инверсия на нечётных','4 фазы · инверсия на чётных',
   '4 фазы в центре и 16 по бокам','4 + 16 фаз · инверсия на нечётных','4 + 16 фаз · инверсия на чётных'
@@ -144,12 +234,92 @@ function prepareImage(){
   image=ctx.createImageData(3840,2160);
   pixels=new Uint32Array(image.data.buffer);
 }
+// Two symmetric trips between the film's original left, centre and right anchors.
+// Each quarter lasts 32 shots. Substeps affect translation only, never the source bits.
+const cells=side*side, positive=new Uint8Array(cells),negative=new Uint8Array(cells);
+let firstTile,secondTile,subframe=-1;
+function preparePair(source,flip,flashing){
+  for(let i=0;i<cells;i++)positive[i]=source[refs[i]];
+  if(flashing){
+    for(let j=0;j<cells;j+=side){
+      for(let i=j;i<j+side;i++){
+        const a=positive[i];
+        negative[i]=a>=4?a:a?0:1+Number(i>j && positive[i-1]===0)+Number(i+1<j+side && positive[i+1]===0);
+      }
+    }
+  }
+  firstTile=flip?negative:positive;
+  secondTile=flashing && !flip?negative:positive;
+  subframe=-1;
+}
+const truth={XOR:[0,1,1,0],NXOR:[1,0,0,1],AND:[0,0,0,1]};
+function overlapTable(op){
+  const table=new Uint8Array(64);
+  for(let a=0;a<=5;a++)for(let b=0;b<=5;b++)
+    table[a*8+b]=a>=4?b:b>=4?a:truth[op][(a?2:0)+(b?1:0)]?(a===b && a?a:2):0;
+  return table;
+}
+const rules=Object.fromEntries(Object.keys(truth).map(key=>[key,overlapTable(key)]));
+function drawPair(){
+  const t=Math.floor(position*25)%640;
+  if(t===subframe)return;
+  subframe=t;
+  const travel=Math.abs(t-320),outward=Math.abs(travel-160);
+  // A whole-cell staircase with slower turnarounds. The central anchor is
+  // the same x=1090 used by pass 04. Both limits are reached exactly.
+  const dist=outward*(320-outward);
+  const left=1090-Math.floor(853*dist/25600),right=1090+Math.floor(854*dist/25600);
+  const a=travel>=160?firstTile:secondTile,b=travel>=160?secondTile:firstTile;
+  const gap=right-left,solo=Math.min(side,gap),table=rules[operation];
+  for(let y=0,j=0;y<side;y++,j+=side){
+    const row=(250+y)*3840,L=row+left,R=row+right;
+    pixels.fill(palette[5],row+237,L);
+    pixels.fill(palette[5],R+side,row+1944+side);
+    if(gap>side)pixels.fill(palette[5],L+side,R);
+    for(let x=0;x<solo;x++){
+      pixels[L+x]=palette[a[j+x]];
+      pixels[R+side-solo+x]=palette[b[j+side-solo+x]];
+    }
+    for(let x=0;x<side-gap;x++){
+      pixels[R+x]=palette[table[a[j+gap+x]*8+b[j+x]]];
+    }
+  }
+  ctx.putImageData(image,0,0,237,250,3366,side);
+  $('meeting').textContent=operation+' · '+Math.max(0,side-gap)+' / '+side;
+}
+
+/*WAVE_RULE*/
+const waveField=new Uint8Array(stride),bank=new Int8Array(511);
+const isOne=v=>Number(v>0 && v<4);
+function colourRow(grid,j,lo,hi){
+  for(let i=j+lo;i<=j+hi;i++)if(isOne(grid[i]))
+    grid[i]=1+(i>j?isOne(grid[i-1]):0)+(i<j+510?isOne(grid[i+1]):0);
+}
+function downward(seed,tick){
+  // Code, open upper boundary. -1 is absence, 0 is an actual written bit.
+  const front=Math.floor((tick%64)*510/63);
+  waveField.set(seed);bank.fill(-1);
+  for(let y=0;y<=front;y++){
+    const cut=Math.abs(255-y),j=y*511;
+    for(let x=cut;x<=510-cut;x++){
+      const value=seed[j+x];
+      const bit=nextValue(bank[x],value>=4?-1:isOne(value),'xor');
+      bank[x]=bit;
+      waveField[j+x]=bit<0?4:bit;
+    }
+    colourRow(waveField,j,cut,510-cut);
+  }
+  return waveField;
+}
+
 function paint(tick){
   if(!fields || tick===shown)return;
   const shot=tick%256,pass=Math.floor(tick/256),cycle=invert?pass:plain[pass];
-  if(shown<0 || (shown>>8)!==pass)pixels.fill(palette[5]);
+  const forceFull=shown<0 || (shown>>8)!==pass;
+  if(forceFull)pixels.fill(palette[5]);
   shown=tick;
-  const offset=shot*stride;
+  const seed=selectedField||original(),source=wave?downward(seed,tick):seed;
+  $('meeting').textContent=cycle>=3 && motion?'⇄ · 01–03':'';
   // Sample the unscaled square at (bx + x*step, by + y*step).
   function put(left,top,step=1,bx=0,by=0,negative=false){
     const width=Math.ceil((side-bx)/step);
@@ -157,12 +327,12 @@ function paint(tick){
       let src=y*side+bx,dst=top++*3840+left;
       if(!negative){
         for(let x=0;x<width;x++,src+=step)
-          pixels[dst++]=palette[fields[offset+refs[src]]];
+          pixels[dst++]=palette[source[refs[src]]];
       }else{
         let prev=0;
         for(let x=0;x<width;x++,src+=step){
-          const a=fields[offset+refs[src]];
-          const next=x+1<width && fields[offset+refs[src+step]]===0?1:0;
+          const a=source[refs[src]];
+          const next=x+1<width && source[refs[src+step]]===0?1:0;
           pixels[dst++]=palette[a>=4?a:a===0?1+prev+next:0];
           prev=Number(a===0);
         }
@@ -171,7 +341,10 @@ function paint(tick){
   }
   const flashing=[1,2,5,6,8,9].includes(cycle);
   const flip=flashing && ((shot%2===0)===[1,5,8].includes(cycle));
-  if(cycle<3){
+  if(cycle<3 && motion){
+    preparePair(source,flip,flashing);
+    drawPair();
+  }else if(cycle<3){
     put(237,250,1,0,0,flip);
     put(1944,250,1,0,0,flashing && !flip);
   }else{
@@ -191,9 +364,10 @@ function paint(tick){
       top+=cycle===3?838:sizes[y]+8;
     }
   }
-  ctx.putImageData(image,0,0);
+  if(cycle>=3 || !motion || forceFull)ctx.putImageData(image,0,0);
   $('chapter').textContent='AAAABBBCCC'[pass]+' · '+descriptions[cycle];
-  $('counter').textContent='Снимок '+(shot+1)+' / 256 · кадр '+frameNumbers[shot];
+  const name=seedMode==='film'?'кадр '+frameNumbers[shot]:seedMode==='frame'?'ромб '+sourceFrame:'свой ромб';
+  $('counter').textContent=(shot+1)+' / 256 · '+name+(wave?' · А↓ '+(1+Math.floor((tick%64)*510/63))+'/511':'');
   chapters.forEach((b,i)=>{
     if(i===pass)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
     b.style.setProperty('--done',(i<pass?100:i===pass?100*(shot+1)/256:0)+'%');
@@ -212,7 +386,10 @@ function refresh(){
 function showControls(){
   document.body.classList.remove('quiet');
   clearTimeout(hideTimer);
-  if(playing && epoch!==null)hideTimer=setTimeout(()=>document.body.classList.add('quiet'),2300);
+  if(playing && epoch!==null)hideTimer=setTimeout(()=>{
+    if(!document.querySelector('[data-zerk-color]') && $('options').hidden)
+      document.body.classList.add('quiet');
+  },2300);
 }
 function state(){
   $('play').firstElementChild.textContent=playing?'Ⅱ':'▶';
@@ -271,6 +448,7 @@ function advance(){
     state();
   }
   if(Math.min(2559,Math.floor(position*5))!==shown || position===duration)refresh();
+  if(motion && shown>=0 && shown<768 && !document.hidden)drawPair();
   schedule();
 }
 function loop(){
@@ -308,6 +486,221 @@ function preference(id,initial,apply){
   $(id).onclick=()=>{on=!on;change();try{localStorage.setItem(key,String(on))}catch{}};
   change();
 }
+const W=511,period=131068;
+const preview=$('preview').getContext('2d'),previewImage=preview.createImageData(W,W);
+const previewPixels=new Uint32Array(previewImage.data.buffer);
+let candidate,typed='',candidateMode;
+function fromFrame(frame){
+  if(!Number.isInteger(frame)||frame<767||frame>=767+period)throw Error('Допустимы кадры 767…131834.');
+  const grid=new Uint8Array(stride);
+  for(let y=0;y<W;y++){
+    const base=((frame-767-W+y+period)%period)*32,j=y*W,cut=Math.abs(y-255);
+    for(let x=0;x<=255;x++)grid[j+x]=grid[j+510-x]=(trail[base+(x>>3)]>>(7-(x&7)))&1;
+    colourRow(grid,j,0,510);
+    grid.fill(5,j,j+cut);grid.fill(5,j+511-cut,j+511);
+  }
+  return grid;
+}
+function toText(grid){
+  const rows=[];
+  for(let y=0;y<W;y++){
+    const cut=Math.abs(255-y);
+    let str='';
+    for(let x=cut;x<W-cut;x++){
+      const v=grid[y*W+x];str+=v>=4?'.':v?'1':'0';
+    }
+    rows.push(str);
+  }
+  return rows.join('\n');
+}
+function fromText(text,repeatString){
+  if(!text.trim())throw Error('Введите текст или биты.');
+  let pattern,lines;
+  if(repeatString){
+    pattern=/^[01\s]+$/.test(text)?text.replace(/\s/g,''):
+      Array.from(new TextEncoder().encode(text),v=>v.toString(2).padStart(8,'0')).join('');
+    if(pattern.length>130561)throw Error('Строка длиннее ромба. Максимум 130561 бит.');
+  }else{
+    lines=text.trim().split(/\r?\n/).map(s=>s.replace(/\s/g,''));
+    if(lines.some(s=>/[^01.]/.test(s)))throw Error('Разрешены 0, 1 и точка для пустоты.');
+    if(lines.length===1 && lines[0].length===130561){
+      const data=lines[0];let start=0;
+      lines=Array.from({length:W},(_,y)=>{const len=W-2*Math.abs(y-255);start+=len;return data.slice(start-len,start)});
+    }
+    if(lines.length>W || lines.length%2===0)throw Error('Нужно нечётное число строк от 1 до 511.');
+  }
+  const grid=new Uint8Array(stride).fill(5);
+  const n=pattern?W:lines.length,edge=(W-n)/2;
+  let k=0;
+  for(let y=0;y<W;y++){
+    const j=y*W,cut=Math.abs(255-y);
+    grid.fill(4,j+cut,j+W-cut);
+    if(y<edge||y>=W-edge)continue;
+    const width=n-2*cut,start=(W-width)/2;
+    const line=lines?.[y-edge];
+    if(!pattern && line.length!==width && !(line.length===n && /^[.]*$/.test(line.slice(0,cut)+line.slice(n-cut))))
+      throw Error('Строка '+(y-edge+1)+' · требуется '+width+' клеток.');
+    for(let x=0;x<width;x++){
+      const bit=pattern?pattern[(k++)%pattern.length]:line[x+(line.length===n?cut:0)];
+      grid[j+start+x]=bit==='.'?4:Number(bit);
+    }
+    colourRow(grid,j,cut,510-cut);
+  }
+  return grid;
+}
+function original(){
+  const at=shown%256;
+  return fields.subarray(at*stride,(at+1)*stride);
+}
+function updatePreview(){
+  candidateMode=$('kind').value;
+  $('byFrame').hidden=candidateMode!=='frame';
+  $('byText').hidden=!['text','bits'].includes(candidateMode);
+  $('format').textContent=candidateMode==='text'?
+    'Строка 0 и 1 повторяется по строкам ромба сверху вниз. Для обычного текста берутся биты UTF-8 со старшего бита.':
+    'По строкам от вершины, длины 1, 3, 5, … и обратно до 1. Точка — пустота. Малый ромб ставится в центре без растяжения.';
+  try{
+    candidate=candidateMode==='film'?original():candidateMode==='frame'?fromFrame($('frame').valueAsNumber):
+      fromText($('raw').value,candidateMode==='text');
+    let zero=0,one=0;
+    for(let i=0;i<stride;i++){
+      const a=candidate[i];previewPixels[i]=palette[a];
+      if(!a)zero++;else if(a<4)one++;
+    }
+    preview.putImageData(previewImage,0,0);
+    $('summary').textContent='0 × '+zero+' · 1 × '+one+' · пустых '+(130561-zero-one);
+  }catch(e){
+    candidate=null;preview.clearRect(0,0,W,W);$('summary').textContent=e.message;
+  }
+  $('use').disabled=$('toBits').disabled=!candidate;
+}
+function selectSource(mode,frame,text,data){
+  seedMode=mode;sourceFrame=frame;typed=text;selectedField=data;
+  $('source').setAttribute('aria-pressed',String(mode!=='film'));
+  save('source',{mode,frame,text});repaint();
+}
+function restoreSource(){
+  const value=load('source',null);
+  if(!value)return;
+  const {mode,frame,text}=value;
+  try{
+    if(mode==='frame')selectSource(mode,frame,'',fromFrame(frame));
+    if(mode==='text'||mode==='bits')selectSource(mode,frame,text,fromText(text,mode==='text'));
+  }catch{message('Источник не восстановлен. Выбраны снимки фильма.')}
+}
+$('source').onclick=()=>{
+  if(!ready)return;
+  if(playing)toggle();
+  $('kind').value=seedMode;
+  $('frame').value=seedMode==='film'?frameNumbers[shown%256]:sourceFrame;
+  $('raw').value=typed;updatePreview();$('sourceDialog').showModal();
+};
+$('closeSource').onclick=()=>$('sourceDialog').close();
+$('kind').onchange=$('raw').oninput=$('frame').oninput=updatePreview;
+for(const [id,d] of [['prevFrame',-1],['nextFrame',1]])$(id).onclick=()=>{
+  const n=$('frame').valueAsNumber;
+  $('frame').value=767+(((Number.isInteger(n)?n:767)-767+d)%period+period)%period;updatePreview();
+};
+$('toBits').onclick=()=>{
+  $('raw').value=toText(candidate);$('kind').value='bits';updatePreview();
+  $('raw').focus();$('raw').select();
+};
+$('restore').onclick=()=>{$('kind').value='film';updatePreview()};
+$('use').onclick=()=>{
+  if(!candidate)return;
+  selectSource(candidateMode,candidateMode==='frame'?$('frame').valueAsNumber:sourceFrame,
+    $('byText').hidden?'':$('raw').value,candidateMode==='film'?null:candidate);
+  $('sourceDialog').close();
+};
+
+let motion=true,wave=false,operation='XOR',seedMode='film',selectedField,sourceFrame=3833,trail;
+function repaint(){
+  shown=-1;subframe=-1;refresh();
+}
+function load(key,otherwise){
+  try{return JSON.parse(localStorage.getItem('zerkalius.n512.'+key))??otherwise}catch{return otherwise}
+}
+function save(key,value){
+  try{localStorage.setItem('zerkalius.n512.'+key,JSON.stringify(value))}catch{}
+}
+const opNames={XOR:'Различия',NXOR:'Совпадения нулей и единиц',AND:'Общие единицы'};
+function button(parent,label,title,action,style='mode'){
+  const b=document.createElement('button');
+  b.className='gz-hx '+style;b.type='button';
+  b.title=title;b.setAttribute('aria-label',title);
+  const span=document.createElement('span');
+  span.textContent=label;b.append(span);
+  b.onclick=action;$(parent).append(b);
+  return b;
+}
+function enableMotion(){
+  if(!motion)$('motion').click();
+}
+const ops=Object.keys(truth).map(name=>button('logic',name,opNames[name]+' в пересечении',()=>{
+  setOp(name);enableMotion();
+}));
+function setOp(key){
+  operation=Object.hasOwn(truth,key)?key:'XOR';
+  ops.forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===operation)));
+  save('logic',operation);repaint();
+}
+setOp(load('logic','XOR'));
+preference('motion',true,v=>{motion=v;repaint()});
+preference('wave',false,v=>{wave=v;repaint()});
+$('meet').onclick=()=>{
+  if(playing)toggle();
+  enableMotion();
+  const group=position>=768/5?0:Math.floor(position*5/64);
+  seek((group*64+32)/5);
+};
+const palettes=[
+  ['Лайм и голубой · исходные цвета','#080f20','#66aaff','#98f75d','#efffac'],
+  ['Неон · бирюза и фуксия','#08051c','#00fff7','#ff26cd','#fff4fe'],
+  ['Неон · лазурь и ультрафиолет','#030921','#2582ff','#00eaff','#bc6cff'],
+  ['Неон · мята и лайм','#031611','#00ffab','#acff00','#ffff83'],
+  ['Неон · мандарин и розовый','#180616','#ff245f','#ff8c00','#ffeb61'],
+  ['Чёрный и белый','#000000','#ffffff','#ffffff','#ffffff']
+];
+const defaults=palettes[0].slice(1);
+const samples=palettes.map(([name,...colors],k)=>{
+  const b=button('presets','',name,()=>applyColors(colors),'sample');
+  for(const c of colors){
+    const i=document.createElement('i');i.style.setProperty('--ink',c);
+    b.firstChild.append(i);
+  }
+  if(k===0)b.firstChild.prepend('↺');
+  return b;
+});
+let colors;
+function chip(parent,label,title,index){
+  const input=document.createElement('input');input.type='hidden';input.setAttribute('aria-label',title);
+  const b=button(parent,label,title,()=>ZerkColor.open(input,b,showControls),'chip');
+  const i=document.createElement('i');b.append(i,input);
+  input.onchange=()=>{
+    const next=colors.slice();
+    if(index===-1)next.fill(input.value,1);else next[index]=input.value;
+    applyColors(next);
+  };
+  return ()=>{const c=colors[index===-1?2:index];input.value=c;i.style.setProperty('--ink',c);b.title=title+' · '+c};
+}
+const chips=[chip('tones','0','Цвет нулей',0),chip('tones','1','Один цвет всех единиц',-1),
+  ...[0,1,2].map(n=>chip('shades',String(n),'Единица · соседей '+n,n+1))];
+function applyColors(values){
+  colors=Array.isArray(values)&&values.length===4&&values.every(c=>/^#[0-9a-f]{6}$/i.test(c))?values.slice():defaults.slice();
+  const rgba=new Uint8Array(palette.buffer);
+  colors.forEach((c,k)=>{
+    for(let j=0;j<3;j++)rgba[4*k+j]=parseInt(c.slice(1+j*2,3+j*2),16);
+  });
+  samples.forEach((b,k)=>b.setAttribute('aria-pressed',String(colors.every((c,i)=>c===palettes[k][i+1]))));
+  chips.forEach(fn=>fn());save('colors',colors);repaint();
+}
+applyColors(load('colors',defaults));
+$('colors').onclick=()=>{
+  $('options').hidden=!$('options').hidden;
+  $('colors').setAttribute('aria-expanded',String(!$('options').hidden));
+  $('colors').setAttribute('aria-pressed',String(!$('options').hidden));showControls();
+};
+
 preference('repeat',false,value=>repeat=value);
 preference('invert',true,value=>{
   invert=value;shown=-1;
@@ -327,8 +720,11 @@ document.addEventListener('fullscreenchange',state);
 document.addEventListener('pointermove',showControls);
 document.addEventListener('focusin',showControls);
 document.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.ctrlKey||e.altKey||e.metaKey||$('sourceDialog').open||e.target.closest('[data-zerk-color]'))return;
+  if(e.code==='Space' && e.target.closest('.chip'))return;
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
+  if(e.code==='KeyA' && !e.repeat)$('wave').click();
+  if(e.code==='KeyM' && !e.repeat)$('motion').click();
   if(e.code==='KeyF' && !e.repeat)$('full').click();
   if(e.code==='Home')seek(0);
   if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
@@ -354,7 +750,8 @@ async function init(){
     buffer.copyToChannel(left,0);buffer.copyToChannel(right,1);
     cache.set(id,buffer);schedule();
   };
-  const [score,data]=await Promise.all([unpack('/*SCORE*/'),unpack('/*FIELDS*/')]);
+  const [score,data,cycle]=await Promise.all([unpack('/*SCORE*/'),unpack('/*FIELDS*/'),unpack('/*TRAIL*/')]);
+  trail=cycle;restoreSource();
   worker.postMessage(JSON.parse(new TextDecoder().decode(score)));
   prepareImage();fields=data;ready=true;
   refresh();state();schedule();
