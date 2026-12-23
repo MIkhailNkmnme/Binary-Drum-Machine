@@ -1,3 +1,4 @@
+/* v27 · Центрирование видимых панелей без изменения масштаба. */
 /* v26 · М, Ч и Б на общей оси в слое Треугъ. */
 /* v19 (Хаб v0.478). Пинг-понг показывает и кадры ниже стартовых 8 — отскок
    доходит до центра, а не стоит на кадре 8.
@@ -190,7 +191,13 @@
     } else measureSnapshot();
   }
   if (pauseButton) pauseButton.addEventListener('click', togglePause);
-  window.HubTrianglePlayback = {zoomBy(factor) {
+  window.HubTrianglePlayback = {centerView() {
+    for (const key of view.mode === 'split' ? ['left','pair','right'] : ['blend']) {
+      view.pan[key].x = view.pan[key].y = 0;
+    }
+    applyPan(true);
+    saveView();
+  }, zoomBy(factor) {
     view.zoom = Math.max(1, Math.min(64, view.zoom * factor));
     changeView();
   }, setPlaying(value) {

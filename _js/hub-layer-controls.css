@@ -131,16 +131,18 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
 @media(max-height:360px) {
   #hubSceneViewButtons .hubZoomTools { grid-column:1; }
   #hubSceneViewButtons [data-hub-view="zen"] { grid-column:2; grid-row:1; }
-  #hubSceneViewButtons [data-hub-view="lens"] { grid-column:2; grid-row:2; }
+  #hubSceneViewButtons [data-hub-view="center"] { grid-column:2; grid-row:2; }
+  #hubSceneViewButtons [data-hub-view="lens"] { grid-column:2; grid-row:3; }
   #hubSceneViewButtons #hubZoomOut { grid-row:3; }
   #hubSceneViewButtons [data-hub-view="save"] { grid-column:1; grid-row:2; }
-  #hubSceneViewButtons [data-hub-view="copy"] { grid-column:2; grid-row:3; }
+  #hubSceneViewButtons [data-hub-view="copy"] { grid-column:2; grid-row:4; }
 }
 
 /* Right-hand scene controls. The download and link icons are separate
    SVG paths, so only the diamond polygons take the button accent. */
 #hubSceneViewButtons [data-hub-view="plus"]  { --view-accent:#44ed96; }
 #hubSceneViewButtons [data-hub-view="zen"]   { --view-accent:#c08aff; }
+#hubSceneViewButtons [data-hub-view="center"] { --view-accent:#b6ed54; }
 #hubSceneViewButtons [data-hub-view="lens"]  { --view-accent:#32e3ef; }
 #hubSceneViewButtons [data-hub-view="minus"] { --view-accent:#ff7078; }
 #hubSceneViewButtons [data-hub-view="save"]  { --view-accent:#ffbd42; }

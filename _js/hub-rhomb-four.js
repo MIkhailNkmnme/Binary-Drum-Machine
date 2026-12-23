@@ -62,7 +62,7 @@
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','695');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','696');
     if (!feed && openingSnapshot) {
       const {code,grid}=openingSnapshot;
       openingSnapshot=null;
@@ -436,6 +436,13 @@
         return;
       }
       if(button.dataset.hubView==='zen'){setZen(!zen);return;}
+      if(button.dataset.hubView==='center'){
+        send(rhomb,{type:'zerk-hub-view',center:true});
+        if(state.layers.triangle.enabled)send(triangle,{type:'zerk-hub-view',center:true});
+        if(state.layers.compare.enabled)window.HubTrianglePlayback?.centerView();
+        invalidate();
+        return;
+      }
       if(button===digitButton){
         send(rhomb,{type:'zerk-hub-toggle-digits'});
         return;

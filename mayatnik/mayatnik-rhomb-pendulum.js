@@ -28936,6 +28936,10 @@
         return;
       }
       if (event.data?.type === "zerk-hub-view") {
+        if (event.data.center === true && field) {
+          if (hubTreeActive()) hubPhasePan.x=hubPhasePan.y=0;
+          else updateViewBounds(true);
+        }
         if (typeof event.data.lens === "boolean") hubOptics?.show(event.data.lens);
         if (typeof event.data.zen === "boolean") {
           document.documentElement.classList.toggle("romb-hub-zen", event.data.zen);
