@@ -1,7 +1,8 @@
+<!-- v0.032 · 23.12.2026 · Начало пазла, три фильма и опорные кадры Ромба‑2. -->
 <!-- v0.031 · PAGES-MEDIA: video and ZIP links point to immutable R2 copies; originals remain in Git. -->
 <!-- ИСС-БИТ-ВИДЕО-20261130 · v0.031. Ромбовый Маятник Вертикальный XOR, части 1 и 2 на YouTube. -->
 <!-- ЗВК-001 · 2026-11-18: заимствованный звук снят с пяти роликов; видеопоток скопирован без перекодирования. -->
-<!-- Zerkalius Битмультфильмы — v0.031 (до v0.004 — «Результаты»). Витрина: что получилось у треугольника Аниматрицы, готовым к просмотру — анимации и
+<!-- Zerkalius Битмультфильмы — v0.032 (до v0.004 — «Результаты»). Витрина: что получилось у треугольника Аниматрицы, готовым к просмотру — анимации и
      картинки с короткой подписью, у каждой ссылка на разбор в «Исследовании». Считается не здесь: всё собрано заранее
      (Python по тем же правилам, что в Треугольнике), страница только показывает.
      v0.001: заведена 2026-09-25 по слову пользователя («это в методичку, может и в хаб? все результаты — очень интересное
@@ -40,7 +41,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Битмультфильмы — v0.031</title>
+<title>Zerkalius Битмультфильмы — v0.032</title>
 <style>
   :root{ --bg:#12141a; --panel:#1a1d26; --line:#2b3040; --fg:#d8dce6; --dim:#7d8598;
     --up:#7cd4ff; --gold:#ffcc00; }
@@ -85,6 +86,13 @@
   .film video{ display:block; width:100%; height:auto; background:#000; }
   .film iframe.youtube-film{ display:block; width:100%; height:auto; aspect-ratio:16 / 9; border:0; background:#000; }
   .film figcaption{ display:flex; flex-wrap:wrap; gap:8px 20px; line-height:1.6; }
+  .puzzle-films{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  .puzzle-films .film{margin:0;min-width:0;background:var(--panel);border:1px solid var(--line);padding:12px;border-radius:6px}
+  .puzzle-films h3{display:flex;justify-content:space-between;gap:8px;margin:0 0 10px;font-size:16px}
+  .puzzle-films h3 time{font:14px monospace;color:var(--up)}
+  .puzzle-films .film figcaption{margin-top:10px;gap:6px 16px;font-size:14px}
+  .puzzle-films figcaption span{width:100%;color:var(--fg)}
+  @media(max-width:1000px){.puzzle-films{grid-template-columns:minmax(0,1fr)}}
   #viewer{ position:fixed; inset:0; z-index:50; display:none; background:rgba(5,7,11,.94); overflow:auto; }
   #viewer.on{ display:block; }
   #viewer .bar{ position:sticky; top:0; left:0; display:flex; gap:6px; align-items:center; padding:8px 12px;
@@ -115,6 +123,41 @@
 Разбор каждого пункта — в <a href="../issledovanie/Zerkalius-issledovanie.html">«Исследовании»</a>, сделать то же самому — в
 <a href="../Zerkalius-treugolnik.html">«Треугольнике»</a>. У каждого случая — <b>▶ в Треугольнике</b>: откроет Треугольник
 с этой заготовкой и уже запущенной Аниматрицей (твоё состояние Треугольника при этом не трогается).</p>
+
+<section id="three-serps-9216">
+<h2>Начало пазла · РомбоМаятник</h2>
+<p class="lead">Три записи одного хода от 0 до −9216. Сравните, как меняется рисунок при смене разряда и палитры. Ритм ударных задают переходы клеток между нулём и единицей.</p>
+<div class="puzzle-films">
+  <figure class="film" id="serps-8">
+    <h3>Три серпа <time datetime="PT3M53S">3:53</time></h3>
+    <iframe class="youtube-film" src="https://www.youtube-nocookie.com/embed/rv3RF1BRjYo" title="Начало пазла · Три серпа" width="640" height="360" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+    <figcaption><span>Шаг 8 · шестой разряд равен 0</span>
+      <a href="https://youtu.be/rv3RF1BRjYo">YouTube</a>
+      <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/three-serps-9216/serps-step8.mp4">Скачать MP4</a>
+      <a href="../mayatnik/romb-2.html?v=1026#preset=serps-8-9216">Финал в Ромбе‑2</a>
+    </figcaption>
+  </figure>
+  <figure class="film" id="serps-16">
+    <h3>Третий разряд <time datetime="PT1M57S">1:57</time></h3>
+    <iframe class="youtube-film" src="https://www.youtube-nocookie.com/embed/R8okIW6V1Xo" title="Начало пазла · Третий разряд" width="640" height="360" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+    <figcaption><span>Шаг 16 · третий разряд равен 1</span>
+      <a href="https://youtu.be/R8okIW6V1Xo">YouTube</a>
+      <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/three-serps-9216/serps-step16.mp4">Скачать MP4</a>
+      <a href="../mayatnik/romb-2.html?v=1026#preset=serps-16-9216">Финал в Ромбе‑2</a>
+    </figcaption>
+  </figure>
+  <figure class="film" id="serps-fire">
+    <h3>Огонь и лёд <time datetime="PT1M57S">1:57</time></h3>
+    <iframe class="youtube-film" src="https://www.youtube-nocookie.com/embed/OmjbqCvsUPw" title="Начало пазла · Огонь и лёд" width="640" height="360" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+    <figcaption><span>Шаг 16 · тёплые единицы и холодные нули</span>
+      <a href="https://youtu.be/OmjbqCvsUPw">YouTube</a>
+      <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/three-serps-9216/serps-fire-ice.mp4">Скачать MP4</a>
+      <a href="../mayatnik/romb-2.html?v=1026#preset=serps-fire-9216">Финал в Ромбе‑2</a>
+    </figcaption>
+  </figure>
+</div>
+<p><a href="../issledovanie/binary-puzzle/three-serps-9216/">Сравнить 30 опорных кадров</a> · <a href="../issledovanie/binary-puzzle/#three-1049">Как собраны три треугольника Серпинского</a></p>
+</section>
 
 <section id="rhomb-vertical-xor">
 <h2>Ромбовый Маятник · Вертикальный XOR</h2>
