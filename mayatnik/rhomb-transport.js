@@ -852,6 +852,12 @@ window.RhombTransport = (() => {
               const origin=anchor.left+brandAnchor.clientLeft;
               const from=stepOnRight && reset.width ? reset.left+reset.width/2 : start;
               const to=stepOnRight ? step.left+step.width/2 : Math.max(name.right,domain.right);
+              // The Hub uses the actual footer buttons, which need not be
+              // the same size as the tabs at the top of the viewport.
+              brandAnchor.style.setProperty("--hub-strip-depth",button.height+"px");
+              brandAnchor.style.setProperty("--hub-play-left",button.left-origin+"px");
+              brandAnchor.style.setProperty("--hub-play-width",button.width+"px");
+              brandAnchor.style.setProperty("--hub-play-height",button.height+"px");
               brandAnchor.style.setProperty("--hub-fill-left",from-origin+"px");
               brandAnchor.style.setProperty("--hub-fill-width",to-from+"px");
               brandAnchor.style.setProperty("--hub-fill-start-inset",stepOnRight ? reset.width/2+"px" : "0px");

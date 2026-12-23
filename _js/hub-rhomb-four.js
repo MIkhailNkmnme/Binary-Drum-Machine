@@ -62,7 +62,7 @@
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','689');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','690');
     if (!feed && openingSnapshot) {
       const {code,grid}=openingSnapshot;
       openingSnapshot=null;
@@ -386,6 +386,22 @@
     send(rhomb,{type:'zerk-hub-view',zen}); syncLens();
   }
   rhomb.addEventListener('load',()=>document.body.classList.remove('hubPhaseView'));
+  // The rail catches the first click during capture. Only a real navigation
+  // reaches the link, so a pinned label never freezes the frame too early.
+  const draftLink=document.getElementById('hubDraftSceneLink');
+  function transferToDraft(event) {
+    if (event.defaultPrevented || (event.type==='auxclick' && event.button!==1)) return;
+    try {
+      const hash=rhomb.contentWindow?.captureHubDraftHash?.();
+      if (!hash) throw Error('Дождитесь загрузки кадра Хаба');
+      draftLink.hash=hash;
+    } catch (error) {
+      event.preventDefault();
+      window.HubSnapshot.notify(error.message || 'Не удалось передать кадр в Черновик 2');
+    }
+  }
+  draftLink.addEventListener('click',transferToDraft);
+  draftLink.addEventListener('auxclick',transferToDraft);
   const zoomReadout = document.getElementById('hubSceneZoomValue');
   const zoomBelow = document.getElementById('hubSceneZoomBelow');
   function updateZoomReadout(label) {

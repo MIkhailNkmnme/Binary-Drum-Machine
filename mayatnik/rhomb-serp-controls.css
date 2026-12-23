@@ -1850,24 +1850,36 @@ html.romb-draft-two #rhomb-pendulum #romb-view-group .romb-zoom-rail > #romb-len
 #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-lens { display:none; }
 #rhomb-pendulum #hub-lens-detail[hidden] { display:none; }
 
-/* Clip the strip to the inner slopes of Reset and Step. The downward
-   triangle and both sides share one paint layer, including during a drag. */
+/* Cut the pointer and the Play diamond out of both the black backing
+   and the progress layer. Their left edges have different origins. */
 html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+  --hub-depth:var(--hub-strip-depth,var(--romb-play-size,36px));
+  --speed-half:var(--hub-depth);
+  &[data-panel-ends]::before, &::after {
+    height:var(--hub-depth);
+    --tip-x:calc(var(--hub-fill-tip) - var(--origin));
+    --play-x:calc(var(--hub-play-left) - var(--origin));
+    mask:
+      conic-gradient(from -45deg at var(--tip-x) 100%,transparent 0deg 90deg,#000 90deg 360deg),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2' preserveAspectRatio='none'%3E%3Cpath d='M1 0L2 1 1 2 0 1Z'/%3E%3C/svg%3E")
+      var(--play-x) bottom / var(--hub-play-width) var(--hub-play-height) no-repeat;
+    mask-composite:subtract;
+  }
+  &[data-panel-ends]::before { --origin:var(--reset-start); }
+  & #romb-play::after { background:transparent; }
   &::after {
     content:""; position:absolute; pointer-events:none; z-index:4;
-    bottom:0; height:var(--edge-depth,32px);
-    left:var(--hub-fill-left); width:var(--hub-fill-width,0px);
+    --origin:var(--hub-fill-left);
+    bottom:0; left:var(--origin); width:var(--hub-fill-width,0px);
     clip-path:polygon(0 0,100% 0,calc(100% - var(--hub-fill-end-inset)) 100%,var(--hub-fill-start-inset) 100%);
-    --tip-x:calc(var(--hub-fill-tip) - var(--hub-fill-left));
-    background:conic-gradient(from -45deg at var(--tip-x) 100%,
-      rgb(172 105 255 / calc(var(--hub-seek-alpha,48%) + 20%)) 0deg 90deg,
-      rgb(172 105 255 / var(--hub-seek-alpha,48%)) 90deg 225deg,
-      rgb(54 240 135 / var(--hub-progress-alpha,35%)) 225deg 360deg);
+    background:linear-gradient(to right,
+      rgb(54 240 135 / var(--hub-progress-alpha,35%)) var(--tip-x),
+      rgb(172 105 255 / var(--hub-seek-alpha,48%)) var(--tip-x));
   }
   &[data-frame-drag]::after { --hub-progress-alpha:55%; --hub-seek-alpha:68%; }
   & #romb-brand-target-frame, & #romb-brand-actual-frame:not([hidden]), & #romb-speed-value {
     display:flex; align-items:flex-start; justify-content:center;
-    height:var(--edge-depth,32px); padding:0;
+    height:var(--hub-depth); padding:0;
     & > span {
       position:relative; inset:auto; height:var(--strip-height); line-height:var(--strip-height);
       margin:0; padding:0; transform:none; translate:none; white-space:nowrap;
@@ -1882,7 +1894,7 @@ html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hu
      already accepts horizontal drags on all three and on the track. */
   & #romb-brand-frame-grip { inset:0 0 50%; }
   & #romb-speed-value {
-    top:100%;
+    top:100%; --romb-pointer-width:calc(2 * var(--hub-depth));
     &::before { background:rgb(172 105 255 / 48%) !important; }
   }
   & #romb-speed[data-speed-preview] ~ #romb-speed-value::before {

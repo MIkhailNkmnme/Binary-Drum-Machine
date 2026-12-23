@@ -1918,7 +1918,7 @@
   // Frame indices inside the engine stay nonnegative. Each half of the Hub
   // timeline has its own run from the seed, with opposite apex displacements.
   let hubSide=1, hubSigned=false, displayedHubSide=1;
-  const signedFrame=n=>n===null || n===0 ? n : hubSide*n;
+  const signedFrame=n=>!hubPlayer || n===null || n===0 ? n : hubSide*n;
   let pending = 0;
   // Only an explicit scrub has two-stage pause. Internal seeks, manual steps
   // and ordinary playback keep their own cancellation rules.
@@ -3465,6 +3465,9 @@
       hubSide=shared?.hubView?.side===-1 ? -1 : 1;
       playDirection=shared?.hubView?.direction===-1 ? -1 : 1;
       hubSigned=hubSide<0 || playDirection<0;
+    } else if (draftTwo) {
+      // The draft edits the selected route using its own nonnegative slider.
+      hubSide=shared?.apexSide===-1 ? -1 : 1;
     }
     fieldResize = null;
     if (!wallpaper) stop();
@@ -20470,6 +20473,7 @@
     const animatrix = pendingAnimatrix ?? fieldWave?.captureState();
     const scene = {
       version: legacyHorizontalEdges ? 1 : 2,
+      ...(draftTwo && hubSide<0 ? {apexSide:-1} : {}),
       ...(fitWindow && view.scale === null ? {fitWindow:true} : {}),
       settings: currentSettings(),
       frame: animatrix?.sourceFrame ?? frame,
@@ -29726,6 +29730,14 @@
   updateSpeed();
   reset(referenceFrame ? undefined : sharedScene);
   if (hubPlayer) {
+    window.captureHubDraftHash=()=>{
+      const scene=window.captureHubSnapshot();
+      if (scene.hubView.side<0) scene.apexSide=-1;
+      delete scene.fitWindow;
+      delete scene.hubView;
+      scene.scrollTop=null;
+      return new URL(sceneUrl(scene)).hash;
+    };
     window.captureHubSnapshot=()=>{
       if (displayedHubFrame===null || fieldResize || pendingSharedView || libraryRestoring || layerWaiting)
         throw Error("Дождитесь отображения кадра");
