@@ -733,9 +733,9 @@ window.RhombTransport = (() => {
         actualMarker.hidden = target === null || target === actual;
         actualFrame.hidden = actualMarker.hidden;
         if (!playBounds) return;
+        if (serpBrand) brandAnchor.style.setProperty("--hub-target-x",x+"px");
         if (hubPlayer) {
           // Only the calculated tip travels. Both readouts stay at the destination.
-          brandAnchor.style.setProperty("--hub-target-x",x+"px");
           brandAnchor.style.setProperty("--hub-actual-x",(actualFrame.hidden ? x : actualX)+"px");
           targetFrame.toggleAttribute("data-lower-label",!actualFrame.hidden && x<actualX);
           actualFrame.toggleAttribute("data-lower-label",!actualFrame.hidden && actualX<x);
@@ -810,6 +810,13 @@ window.RhombTransport = (() => {
         frameControl.style.height = Math.max(name.bottom, domain.bottom, playRect.bottom) - top + "px";
         // The mobile anchor has a border and the labels can be taller than Play.
         const button=play.getBoundingClientRect();
+        if (serpBrand) {
+          // Keep the large diamond centred on the measured footer cell, including mobile borders.
+          brandAnchor.style.setProperty("--hub-strip-depth",button.height+"px");
+          brandAnchor.style.setProperty("--hub-play-left",button.left-anchor.left-brandAnchor.clientLeft+"px");
+          brandAnchor.style.setProperty("--hub-play-width",button.width+"px");
+          brandAnchor.style.setProperty("--draft-play-top",button.top-anchor.top-brandAnchor.clientTop+"px");
+        }
         const guideY = button.top + button.height / 2;
         frameControl.style.setProperty("--brand-guide-y", (guideY-frameControl.getBoundingClientRect().top)+"px");
         if (compact && draftTwo) {
@@ -830,11 +837,6 @@ window.RhombTransport = (() => {
               const origin=anchor.left+brandAnchor.clientLeft;
               const from=stepOnRight && reset.width ? reset.left+reset.width/2 : start;
               const to=stepOnRight ? step.left+step.width/2 : Math.max(name.right,domain.right);
-              // The Hub uses the actual footer buttons, which need not be
-              // the same size as the tabs at the top of the viewport.
-              brandAnchor.style.setProperty("--hub-strip-depth",button.height+"px");
-              brandAnchor.style.setProperty("--hub-play-left",button.left-origin+"px");
-              brandAnchor.style.setProperty("--hub-play-width",button.width+"px");
               brandAnchor.style.setProperty("--hub-play-height",button.height+"px");
               brandAnchor.style.setProperty("--hub-fill-left",from-origin+"px");
               brandAnchor.style.setProperty("--hub-fill-width",to-from+"px");

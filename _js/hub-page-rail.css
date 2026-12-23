@@ -40,6 +40,11 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
   color:var(--rail-ink); background:currentColor; font:12px/1 HubSerp,monospace;
   clip-path:polygon(0 0,100% 0,50% 100%);
 }
+/* Keep the long name above the narrowing sides, including the 68px tab. */
+#hubSidebarMenu.hubRailReady .hubRailScroll > #pnMain > summary {
+  font-size:min(12px,calc(var(--cluster) / 8));
+  padding-bottom:calc(var(--cluster) / 4);
+}
 #hubSidebarMenu.hubRailReady .hubRailScroll > details > summary::before {
   content:""; position:absolute; z-index:-1; inset:1px 2px 1px;
   background:#000; clip-path:inherit; pointer-events:none;

@@ -1475,6 +1475,7 @@
   }
   const modernTransport = (draftTwo && mainTab) || hubPlayer;
   const sharedPlayer = modernTransport && !scenePlayer;
+  const draftTimeline = sharedPlayer && !hubPlayer && !hubScene && !hubFour;
   const mobileDraft = draftTwo && mainTab
     ? window.matchMedia?.(tabletCompat ? "all" : "(max-width: 640px), (max-width: 900px) and (pointer: coarse), (max-width: 1024px) and (max-height: 640px) and (pointer: coarse)")
     : null;
@@ -1916,13 +1917,13 @@
   let adjacentLoop = null;
   let manualAdjacentBase = null;
   let playDirection = 1;
-  // Frame indices inside the engine stay nonnegative. Each half of the Hub
+  // Frame indices inside the engine stay nonnegative. Each half of the shared
   // timeline has its own run from the seed, with opposite apex displacements.
   let hubSide=1, hubReverse=false, displayedHubSide=1;
   // A signed playback destination is separate from the individual replay
   // step, which is always a nonnegative frame on one side of the seed.
   let hubReverseGoal=null;
-  const signedFrame=n=>!hubPlayer || n===null || n===0 ? n : hubSide*n;
+  const signedFrame=n=>n && hubSide<0 && (hubPlayer || hubTimelineAvailable()) ? -n : n;
   let pending = 0;
   // Only an explicit scrub has two-stage pause. Internal seeks, manual steps
   // and ordinary playback keep their own cancellation rules.
@@ -3474,8 +3475,11 @@
       playDirection=shared?.hubView?.direction===-1 ? -1 : 1;
       hubReverse=playDirection<0;
     } else if (draftTwo) {
-      // The draft edits the selected route using its own nonnegative slider.
       hubSide=shared?.apexSide===-1 ? -1 : 1;
+      if (draftTimeline) {
+        playDirection=hubSide;
+        hubReverse=hubSide<0;
+      }
     }
     fieldResize = null;
     if (!wallpaper) stop();
@@ -6479,13 +6483,20 @@
   }
 
   function hubTimelineAvailable() {
-    return hubPlayer && !constructionFrames && !fieldWave?.values && !passWidth() &&
+    const draft=draftTimeline && !steering && !handLoop && !manualSegment && !manualFilm?.active && !fieldStack?.active;
+    return (hubPlayer || draft) && !constructionFrames && !fieldWave?.values && !passWidth() &&
       !frameSequenceActive() && !builder?.active && !groupActive() && !fourTipsActive() &&
       selectedAssembly!=="four" && !fractalActive() && (isHorizontal() || isVertical());
   }
 
   function seekHubFrame(target,keepPlayback=false) {
     const side=target<0 ? -1 : 1;
+    const at=Math.min(maxFrame,Math.abs(target));
+    if (draftTimeline && !keepPlayback) {
+      const period=side===hubSide ? cycle?.period || 0 : 0;
+      const lap=period ? Math.max(0,Math.floor((at-cycle.start)/period)) : 0;
+      editHistory?.move(at-lap*period,lap,side);
+    }
     if (side!==hubSide) {
       // Never restore a checkpoint (or a frame difference) from the other route.
       hubSide=side;
@@ -6501,7 +6512,6 @@
       initializeRun();
       invalidateLayerFrame();
     }
-    const at=Math.min(maxFrame,Math.abs(target));
     const period=cycle?.period || 0;
     const lap=period ? Math.max(0,Math.floor((at-cycle.start)/period)) : 0;
     seek(at-lap*period,lap,keepPlayback);
@@ -6549,7 +6559,7 @@
     if(constructionFrames)return moveConstruction(constructionFrames.at-1);
     if (fieldWave?.values) return fieldWave.manualSeek(Math.max(0, (fieldWave.target ?? fieldWave.transportFrame) - stepCount()));
     if (deferStepForSearch(stepBack)) return;
-    if (hubTimelineAvailable()) return stepHubFrame(-1);
+    if (hubTimelineAvailable() && (hubPlayer || hubSide<0 || hubReverse)) return stepHubFrame(-1);
     if (draftTwo && mainTab && (handLoop?.bits || !frameSequenceActive())) return stepBy(-1);
     const cycling = frameSequenceActive();
     if (cycling) {
@@ -16756,7 +16766,7 @@
       : Math.max(savedEnd, cycle?.period ? cycle.start + cycle.period - 1
         : Math.max(normalSliderMax, expectedEnd <= maxFrame ? expectedEnd : 0));
     const limit = String(end);
-    if (hubPlayer && !constructionFrames) {
+    if ((hubPlayer || draftTimeline) && !constructionFrames) {
       const first=String((hubReverse || hubSide<0) && hubTimelineAvailable() ? -end : 0);
       if (frameSlider.min!==first) frameSlider.min=first;
     }
@@ -16805,7 +16815,8 @@
     }
     if (wave||constructionFrames) return end;
     if (reportedCycle) {
-      const progress = (frameSlider.valueAsNumber / end * 100) + "%";
+      const start=Number(frameSlider.min);
+      const progress = ((frameSlider.valueAsNumber-start) / Math.max(1,end-start) * 100) + "%";
       if (root.style.getPropertyValue("--frame-progress") !== progress) root.style.setProperty("--frame-progress", progress);
     }
     syncCycleMarks(end);
@@ -16813,7 +16824,9 @@
   }
 
   function syncCycleMarks(limit) {
-    const key = reportedCycle ? [reportedCycle.start, reportedCycle.returned, limit, !!cycle?.period].join("|") : "";
+    const origin=Number(frameSlider.min);
+    const position=n=>clamp(100*(n-origin)/Math.max(1,limit-origin),0,100)+"%";
+    const key = reportedCycle ? [reportedCycle.start, reportedCycle.returned, origin, limit, !!cycle?.period].join("|") : "";
     if (cycleMarkKey === key) return;
     cycleMarkKey = key;
     for (const control of frameControls) {
@@ -16825,8 +16838,8 @@
       const outside = returned > limit + Number(!!cycle?.period);
       const first = values.querySelector(".romb-cycle-start");
       const last = values.querySelector(".romb-cycle-return");
-      risks.style.setProperty("--romb-cycle-start", Math.min(100, 100 * start / limit) + "%");
-      risks.style.setProperty("--romb-cycle-return", Math.min(100, 100 * returned / limit) + "%");
+      risks.style.setProperty("--romb-cycle-start", position(start));
+      risks.style.setProperty("--romb-cycle-return", position(returned));
       risks.classList.toggle("romb-cycle-outside", outside);
       first.textContent = "Начало " + formatter.format(start);
       last.textContent = "Повтор " + formatter.format(returned) + (outside ? " →" : "");
@@ -19150,11 +19163,14 @@
     }
     topPlay.addEventListener("click",()=>play.click());
     bar.append(topPlay);
-    const syncDiamond=hubPlayer && mountHubPlayDiamond();
+    // Draft history and the footer are mounted separately, in either order.
+    let syncDiamond;
     function syncPlay() {
+      if (!syncDiamond && (hubPlayer || draftTimeline) && byId("romb-hub-brand-anchor"))
+        syncDiamond=mountHubPlayDiamond();
+      const available=!!syncDiamond && hubTimelineAvailable();
+      syncDiamond?.(available,play.getAttribute("aria-pressed")==="true");
       if (anti) {
-        const available=hubTimelineAvailable();
-        syncDiamond(available,play.getAttribute("aria-pressed")==="true");
         anti.disabled=!available || !!fieldResize || !!pendingSharedView;
         anti.setAttribute("aria-pressed",String(hubReverse));
         anti.title=hubReverse ? "Обратный ход маятника включён · выключить" : "Обратный ход маятника · от текущего кадра назад";
@@ -19250,11 +19266,14 @@
       }
       sync();
     }
-    function position() {return {frame:seekTarget ?? frame,lap:cycle?.lap ?? 0};}
-    function move(target,lap=cycle && target>=cycle.start ? cycle.lap : 0) {
+    function position() {return {frame:seekTarget ?? frame,lap:cycle?.lap ?? 0,side:hubSide};}
+    function move(target,lap=cycle && target>=cycle.start ? cycle.lap : 0,side=hubSide) {
       const before=position();
-      if (!beforePath && (before.frame!==target || before.lap!==lap))
-        record(fieldEdits,{before,after:{frame:target,lap},apply:p=>seek(p.frame,p.lap)});
+      if (!beforePath && (before.frame!==target || before.lap!==lap || before.side!==side))
+        record(fieldEdits,{before,after:{frame:target,lap,side},apply:p=>{
+          if (draftTimeline && p.side!==hubSide) seekHubFrame(p.side*p.frame);
+          else seek(p.frame,p.lap);
+        }});
     }
     function path() {
       // Turn tuples are immutable. The group and the loop are edited in place.
@@ -19266,6 +19285,8 @@
     function applyPath(saved) {
       const scene=captureShareScene();
       scene.frame=saved.frame;
+      if (saved.side<0) scene.apexSide=-1;
+      else delete scene.apexSide;
       scene.lap=saved.lap;
       scene.routes=scene.routes.map(entries=>new Map(entries));
       scene.manual={...JSON.parse(saved.state),turns:saved.turns,enabled:steering};
@@ -22958,7 +22979,7 @@
       } else if (passWidth()) {
         nextPass(frame,playDirection,true);
       } else if (bookEnabled && frameSequenceActive()) pending = 1;
-      else if (hubPlayer && (hubReverseGoal!==null || playDirection!==hubSide)) {
+      else if ((hubReverseGoal!==null || playDirection!==hubSide) && (hubPlayer || hubTimelineAvailable())) {
         // Replay from the closest checkpoint. retreatHubFrame assumes the
         // fixed legacy wrap route and cannot undo an arbitrary Hub scene.
         stepHubFrame(playDirection,true);
@@ -27389,7 +27410,7 @@
     if (hubPlayer) resumeHubScene = false;
     if (modernTransport) showSeekProgress(fieldWave?.values ? fieldWave.transportFrame : signedFrame(frame), target);
     if (fieldWave?.values) return fieldWave.manualSeek(target);
-    editHistory?.move(target);
+    if (!hubTimelineAvailable()) editHistory?.move(target);
     if (draftTwo && target === 0 && sequenceSearch) {
       if (erasureOrigin) discardCheckpointsFrom(erasureOrigin.at);
       sequenceSearch.resetErasures(0);
@@ -27397,6 +27418,7 @@
     }
     if (hubTimelineAvailable()) {
       if (hubReverse && target<signedFrame(frame)) {
+        if (draftTimeline) editHistory?.move(Math.abs(target),0,target<0 ? -1 : 1);
         stop();
         hubReverseGoal=target;
         beginPlayback(-1);
@@ -27411,7 +27433,7 @@
       sliderSeek = {pauseAtTarget:false};
       syncTransport();
     }
-    if (hubScene) syncFrameSlider();
+    if (hubScene || draftTimeline) syncFrameSlider();
   });
   for (const [key, button] of Object.entries(edgeButtons)) {
     if (!button) continue;
@@ -29540,8 +29562,10 @@
     }
     byId("romb-paint-group").append(byId("romb-area-fill-controls"), byId("romb-adjacent-fill-controls"));
     if (!variantPane) mountCoinControls();
-    if (mainTab) mountBrandedTransport(fieldStage);
-    else {
+    if (mainTab) {
+      mountBrandedTransport(fieldStage);
+      topTransport?.syncPlay();
+    } else {
       const {loopMenu} = mountRhombTransport();
       frameControl.querySelector(".romb-frame-row").append(loopMenu);
     }

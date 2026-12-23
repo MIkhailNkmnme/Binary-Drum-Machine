@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Откуда берутся полосы · Бинарный пазл · Зеркалиус</title>
+<link rel="stylesheet" href="study.css">
+<style>
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,4vw,60px);align-items:start}
+.layout>*{min-width:0} .layout h3{margin-top:0}
+#grid,#children{display:grid;gap:1px;background:#070e13;max-width:100%;aspect-ratio:1}
+#grid{grid-template-columns:repeat(var(--f),minmax(0,1fr));grid-auto-rows:1fr}
+#children{grid-template-columns:1fr 1fr;aspect-ratio:3/1;margin:12px 0 20px}
+#grid button,#children button{position:relative;font:500 clamp(11px,1.5vw,17px) ui-monospace,monospace;background:#152837;color:#afc4ce;cursor:pointer;border:0;padding:0;min-width:0;min-height:0;touch-action:manipulation}
+#grid .stripe,#children .stripe{background:#80ddcf;color:#041d22;font-weight:700}
+#grid button:is(:focus-visible,:hover,[aria-pressed=true]),#children button:is(:focus-visible,:hover){outline:2px solid #ffb469;outline-offset:-2px;color:white;background:#643821;z-index:1}
+#grid.dense button{font-size:0}
+#children button:disabled{cursor:default}
+#selection{font-variant-numeric:tabular-nums;color:#ffbd79}
+#desc{min-height:3.5em}
+#counts{margin-top:18px}
+.formula{color:var(--ice);overflow-wrap:anywhere}
+.illustration{display:block;width:100%;height:auto}
+@media(max-width:760px){.layout{grid-template-columns:1fr}#grid{max-width:520px;margin:auto}#desc{min-height:0}.layout>div{margin-bottom:12px}}
+</style>
+</head>
+<body>
+<nav><a href="./?v=1014#edit4112">← Миникарта 85</a><a href="#joints">Стыки ↓</a><a href="../../mayatnik/romb-2.html?v=1014#preset=blue-4112">Открыть в Ромбе‑2 ↗</a></nav>
+<main>
+<header><small>БИНАРНЫЙ ПАЗЛ　/　−4 112　/　ИССЛЕДОВАНИЕ</small>
+<h1>Откуда берутся полосы</h1>
+<p class="lead">У полосатой фазы обычно две полосатые дочерние фазы. В предпоследнем ряду их четыре. На этом кадре так можно заранее выбрать все 24 детали для нижней вершины.</p>
+</header>
+<section>
+<h2>01　Выберите фазу</h2>
+<p>Бирюзовые клетки обозначают фазы, где нашлись хотя бы три нуля подряд по горизонтали. Каждая клетка на карте представляет целый треугольник. Верхний левый угол имеет координаты (0, 0). Номер фазы начинается с 1.</p>
+<div class="controls"><label>Уровень <select id="level">
+<option value="2">4 фазы</option><option value="4">16 фаз</option><option value="8" selected>64 фазы</option><option value="16">256 фаз</option><option value="32">1 024 фазы</option><option value="64">4 096 фаз</option>
+</select></label><label>№ <input id="num" type="number" min="1" max="64" value="49" style="font:inherit;width:6em;background:#10212d;color:white;padding:7px;border:1px solid #638497"></label><output id="count" aria-live="polite">Загрузка…</output></div>
+<div class="layout">
+<div><div id="grid" role="group" aria-label="Фазы по остаткам координат"></div><p class="fine">По горизонтали растёт остаток x, по вертикали вниз растёт остаток y. Стрелки клавиатуры перемещают выбор.</p></div>
+<div><h3 id="selection">Фаза 64-49</h3><p id="desc" aria-live="polite"></p>
+<div id="children" role="group" aria-label="Четыре дочерние фазы"></div>
+<p class="fine" id="hint"></p>
+<h3>Почему 40 на следующем уровне</h3>
+<p>В сетке 8 × 8 подходят столбцы 0, 2, 4, 6 и ряды 2, 4, 5, 6. Из 16 отмеченных фаз двенадцать дают по две, ещё четыре в ряду 6 дают по четыре.</p>
+<p class="formula">12 × 2 + 4 × 4 = 40</p>
+<p>Для сравнения выберите № 17 и № 49. У них одинаковый столбец и разное продолжение.</p></div>
+</div>
+</section>
+<section>
+<h2>02　Как предсказать номер</h2>
+<div class="layout"><div>
+<p>Берём вершину исходного ромба до поворота. В поле 1 023 × 1 023 это строки 0…255 от x = 511 − y до x = 511 + y. При шаге f каждая фаза берёт каждый f-й столбец в каждой f-й строке.</p>
+<p>Пусть a и b — остатки x и y при делении на f. Номер внутри уровня равен <b>1 + a + f × b</b>. Подходят чётные a. Поэтому все номера нечётные, но этого условия мало.</p>
+<p>От предпоследнего ряда f − 2 отступаем вверх на 0, 1, 2, 4, …, f/2 строк. Если вышли за край, продолжаем с другой стороны. Так получаются все подходящие b.</p>
+<p class="formula">При f = 2ᵏ получается (k + 1) × f/2 полосатых фаз.</p>
+</div><div>
+<table><thead><tr><th>Фаз</th><th>Прогноз</th><th>Измерено</th><th>Расхождений</th></tr></thead><tbody id="levels"></tbody></table>
+<p class="fine">В сборке 85 деталей оставляем исходную вершину сверху. От трёх следующих уровней вниз идут 2 + 6 + 16 = 24 детали. Следующие уровни показаны для исследования.</p>
+</div></div>
+<details><summary>Как связаны родитель и четыре потомка</summary>
+<p>При удвоении шага a превращается в a или a + f, а b — в b или b + f. Чётность столбца сохраняется. Новый отступ f при делении на старый шаг даёт тот же остаток, что и 0. Поэтому у предпоследнего ряда подходят обе дочерние строки. У остальных отмеченных рядов подходит одна.</p>
+</details>
+<h3>Где правило перестаёт работать</h3>
+<p>Сверили каждый номер на восьми отдельных кадрах отрицательной ветви от −4 095 до −4 200. На шести уровнях от 4 до 4 096 фаз расхождений нет. На −7 840 и −9 920 уже все 84 детали первых трёх уровней содержат полосы. Для произвольного кадра нужно смотреть на биты.</p>
+<p>На самом кадре −4 112 при шаге 128 недостаёт 22 фаз в ряду 62. При шаге 256 даже в самой широкой строке треугольника помещается не более двух отсчётов. Трёх нулей подряд уже быть не может.</p>
+<details><summary>Данные по кадрам</summary>
+<table id="counts"><thead><tr><th>Кадр</th><th>Из 4</th><th>Из 16</th><th>Из 64</th><th>Из 256</th><th>Из 1 024</th><th>Из 4 096</th></tr></thead><tbody></tbody></table></details>
+</section>
+<section id="joints">
+<h2>03　Можно ли убрать разрывы перестановкой?</h2>
+<div class="layout"><div>
+<a href="blue-bottom.png"><img class="illustration" src="blue-bottom.png" alt="24 треугольника в нижней группе, увеличенный вид"></a>
+<p class="fine">Синий обозначает 0, светлый обозначает 1. Цвета уровней фильма в оценке шва не участвуют.</p></div>
+<div>
+<p>Для нижней группы из 24 деталей зафиксировали места и повороты. Меняли местами только равные по контуру детали без дополнительных отражений. Копии с одинаковыми битами считали один раз.</p>
+<p><b>Все 7 257 600 вариантов дали 123 несовпадения</b> у соседей слева и справа на швах. Сверху и снизу — 249. Пар из двух нулей по горизонтали — 641. Это счёт только между деталями нижней группы.</p>
+<p>Из 52 упорядоченных пар соседних мест у 41 оценка неизменна. У остальных 11 местные различия компенсируются. Например, у десяти деталей 63 × 32 четыре разных рисунка, но все три края у них одинаковы.</p>
+</div></div>
+<h3>Что ещё можно менять</h3>
+<p>Проверенный перебор относится к одной схеме из 128 вариантов разбиения. Он не устанавливает лучший контур. Есть более полезный ход — поделить одну деталь на четыре. В предыдущем опыте замена 64-19 или 64-21 по отдельности снизила число несовпадений со 123 до 109 с учётом новых швов.</p>
+<p><a href="./?v=1014#edit4112">Перейти в редактор сборки</a>　·　<a href="blue-levels.json">Опыт с делением</a>　·　<a href="rules.json">Все результаты</a></p>
+</section>
+<footer>Черновик исследования. Закономерность проверена на перечисленных кадрах. Причина её появления в динамике маятника пока не установлена.</footer>
+</main>
+<script>
+"use strict";
+const el=id=>document.getElementById(id), grid=el("grid"), level=el("level"), num=el("num");
+const fmt=n=>n.toLocaleString("ru-RU");
+function row(body,values){
+  const tr=body.insertRow();
+  for(const value of values)tr.insertCell().textContent=fmt(value);
+}
+fetch("rules.json?v=1014").then(r=>r.json()).then(data=>{
+  const levels=new Map(data.levels.map(l=>[l.f,{...l,bits:new Set(l.actual)}]));
+  for(const l of data.levels)row(el("levels"),[l.f*l.f,l.expected,l.count,l.missing.length+l.extra.length]);
+  for(const r of data.frames)row(document.querySelector("#counts tbody"),[-r.frame,...r.found]);
+  let f=0,n=0;
+  function cell(l,id){
+    const b=document.createElement("button"),yes=l.bits.has(id);
+    b.type="button";b.textContent=id;
+    b.title=fmt(l.f*l.f)+"-"+id+" · "+(yes?"есть полоса":"нет полосы");
+    b.setAttribute("aria-label",b.title);
+    b.classList.toggle("stripe",yes);
+    b.onclick=()=>choose(l.f,id,true);
+    return b;
+  }
+  function choose(step,id,focus=false){
+    const l=levels.get(step);
+    if(f!==step){
+      f=step;n=0;level.value=String(f);num.max=f*f;
+      grid.style.setProperty("--f",f);
+      grid.classList.toggle("dense",f>8);
+      const fragment=document.createDocumentFragment();
+      for(let i=1;i<=f*f;i++){
+        const b=cell(l,i);b.tabIndex=-1;fragment.append(b);
+      }
+      grid.replaceChildren(fragment);
+      el("count").textContent=fmt(l.count)+" из "+fmt(f*f)+" с полосой";
+    }
+    if(n){const prev=grid.children[n-1];prev.removeAttribute("aria-pressed");prev.tabIndex=-1;}
+    n=id;num.value=n;
+    const active=grid.children[n-1];active.tabIndex=0;active.setAttribute("aria-pressed","true");
+    if(focus)active.focus({preventScroll:true});
+    const a=(id-1)%f,b=Math.floor((id-1)/f);
+    el("selection").textContent="Фаза "+fmt(f*f)+"-"+String(id).padStart(2,"0")+" · ("+a+", "+b+")";
+    const child=levels.get(2*f),ids=[0,f,2*f*f,2*f*f+f].map(i=>1+a+2*f*b+i);
+    const count=ids.filter(i=>child.bits.has(i)).length;
+    el("desc").textContent=(l.bits.has(id)?"Есть полоса. ":"Без полосы. ")+"Дочерних фаз с полосой — "+count+" из 4. Следующий уровень — "+fmt(4*f*f)+".";
+    el("children").replaceChildren(...ids.map(i=>{const c=cell(child,i);c.disabled=f===64;return c;}));
+    el("hint").textContent=f===64?"Показаны измерения при шаге 128. Здесь правило уже даёт пропуски.":"Нажмите на номер потомка, чтобы перейти к нему. В каждой строке две фазы с одинаковым остатком y.";
+  }
+  level.onchange=()=>choose(+level.value,levels.get(+level.value).actual[0]);
+  num.onchange=()=>choose(f,Math.min(f*f,Math.max(1,Math.round(+num.value))));
+  grid.onkeydown=e=>{
+    const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-f,ArrowDown:f}[e.key];
+    if(delta){e.preventDefault();choose(f,Math.max(1,Math.min(f*f,n+delta)),true);}
+  };
+  choose(8,49);
+}).catch(()=>{el("count").textContent="Не удалось загрузить карту. Откройте данные внизу страницы.";});
+</script>
+</body>
+</html>

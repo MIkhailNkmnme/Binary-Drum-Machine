@@ -1955,6 +1955,16 @@ html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-
 
 /* Keep the measured play cell at strip height. The larger control extends
    one strip above it, with its horizontal diagonal on the strip edge. */
+html.romb-draft-two:not(.romb-hub-scene) #romb-hub-brand-anchor[data-split-play] {
+  --hub-depth:var(--hub-strip-depth,var(--edge-depth,32px));
+}
+html.romb-draft-two:not(.romb-hub-scene) #romb-hub-brand-anchor[data-split-play] .romb-play-cell > .romb-plain-phase {
+  bottom:calc(100% + var(--hub-depth) + 1px);
+}
+html.romb-draft-two:not(.romb-hub-scene) #romb-hub-play-diamond {
+  top:calc(var(--draft-play-top,0px) - var(--hub-depth)); bottom:auto;
+}
+html.romb-draft-two:not(.romb-hub-scene) #romb-hub-brand-anchor[data-split-play] #romb-play,
 html.romb-hub-scene:not(.romb-hub-zen) #romb-hub-brand-anchor[data-split-play] #romb-play {
   visibility:hidden; pointer-events:none;
 }
@@ -1991,8 +2001,8 @@ html.romb-hub-zen #romb-hub-play-diamond,
 
 /* Keep the numbers readable over the diamond. Only the part of the grip
    outside it can intercept a tap. Horizontal scrubbing works on both. */
-html.romb-hub-scene #rhomb-pendulum #romb-hub-brand-anchor[data-split-play] #romb-brand-actual-frame { z-index:7; }
-html.romb-hub-scene #rhomb-pendulum #romb-hub-brand-anchor[data-split-play] #romb-brand-target-frame > span { pointer-events:none; }
+html:is(.romb-draft-two,.romb-hub-scene) #rhomb-pendulum #romb-hub-brand-anchor[data-split-play] #romb-brand-actual-frame { z-index:7; }
+html:is(.romb-draft-two,.romb-hub-scene) #rhomb-pendulum #romb-hub-brand-anchor[data-split-play] #romb-brand-target-frame > span { pointer-events:none; }
 #romb-hub-brand-anchor[data-split-play] #romb-brand-frame-grip {
   --cx:calc(50% + var(--hub-play-left) + var(--hub-play-width) / 2 - var(--hub-target-x));
   clip-path:polygon(0 0,calc(var(--cx) - var(--hub-depth)) 0,var(--cx) var(--hub-depth),
