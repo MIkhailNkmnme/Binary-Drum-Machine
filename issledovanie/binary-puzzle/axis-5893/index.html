@@ -16,9 +16,19 @@ b{color:#ffc578}#edit{display:inline-block;margin:8px 0}td{white-space:nowrap}#c
 <h1>Белые метки на склонах</h1>
 <p class="lead">Когда вершина фазы 4 находится в вершине оригинала, все её краевые отрезки ложатся на белые линии. Стоит опустить её на клетку, и остаётся только ось.</p>
 <a href="edges.svg"><img width="1216" height="475" src="edges.svg" alt="Сравнение верхушек фаз 4 и 2 с оригиналом. Оранжевым отмечены выступающие концы фазы 2."></a>
-<div class="controls"><a href="#move">Попробовать сдвиг ↓</a><a href="#length">Все длины ↓</a><a id="open" hidden>Исходный кадр в Ромбе‑2 ↗</a><a id="pair" hidden>Собрать ось из 4 и 2 ↗</a></div>
+<div class="controls"><a href="#stack">Две фазы на оригинале ↓</a><a href="#move">Попробовать сдвиг ↓</a><a href="#length">Все длины ↓</a><a id="open" hidden>Исходный кадр в Ромбе‑2 ↗</a><a id="pair" hidden>Собрать ось из 4 и 2 ↗</a></div>
 <p class="fine">Цвета на схеме обозначают совпадения. В плеере сохраняются палитра из ссылки, фильтр пятого разряда и операция AND.</p>
 </header>
+<section id="stack">
+<h2>Две фазы на оригинале · AND</h2>
+<p>В присланной сборке фаза 2 стоит у вершины, фаза 4 начинается на 109 клеток ниже. Их белые участки пересекаются в строках 109…128. Чтобы убрать перекрытие, достаточно опустить фазу 4 на 20 клеток.</p>
+<div class="scroll"><table><thead><tr><th>Открыть в Ромбе‑2</th><th>Y₂</th><th>Y₄</th><th>Единицы</th><th>Белые</th><th>От вершины подряд</th></tr></thead>
+<tbody id="pairs"></tbody></table></div>
+<p class="fine">На полосах ось идёт слева направо от вершины до строки 256. Белый — белая единица, золотой — единица другого цвета, тёмный — ноль. Y₂ и Y₄ отсчитаны от вершины оригинала.</p>
+<p>В первых двух вариантах на строке 129 у фазы 2 уже ноль. При AND он обрывает белую линию даже там, где фаза 4 даёт единицу. Если одну вершину оставить наверху, сдвиг второй на 20 вниз относительно присланной сборки даёт самое большое число белых клеток на оси среди 258 таких положений.</p>
+<p>Из 16 770 пар сдвигов вдоль оси, при которых оба белых отрезка помещаются в строки 0…256, только (128, 129) оставляет все 257 клеток белыми. Верхние 128 строк принадлежат одному оригиналу, внизу отрезки перекрываются. Это другой способ сохранить линию. О совпадении остальных частей он ничего не говорит.</p>
+<p class="fine"><a href="stack.json">Данные оси</a> · <a href="stack.cjs">Перебор сдвигов</a></p>
+</section>
 <section id="move"><h2>Проверка крепления</h2>
 <p>Тяните верхушку по сетке или нажмите на схему и используйте стрелки. С Shift шаг равен 16. Одна единица сдвига соответствует одной клетке поля.</p>
 <div class="controls"><a href="#4,0,0">Фаза 4 сверху</a><a href="#2,0,0">Фаза 2 сверху</a><a href="#4,0,1">На клетку вниз</a><a href="#4,-64,64">Левый склон</a><a href="#4,64,64">Правый склон</a><a href="#2,0,128">Фаза 2 снизу</a><a href="#2,4,4">Максимум линий фазы 2</a></div>
@@ -62,13 +72,28 @@ Promise.all(['lines.json','scene.json'].map(path=>fetch(path).then(r=>r.json()))
   $('coords').textContent+=name+' · X от оси фазы, Y от её верха\n'+p.lines.map(l=>[l.x,l.y+'…'+(l.y+l.n-1),l.n+' кл.',l.edge?'край':'внутри'].join('\t')).join('\n')+'\n\n';
  }
  let phase=4,x=0,y=0,drag=null;
- function link(id,moves){
+ function link(id,moves,positions){
   const d=JSON.parse(JSON.stringify(scene)),pos=d.settings.freePhasePositions;
+  if(positions)positions.forEach((xy,i)=>pos[i]=xy.slice());
   for(const [i,dx,dy] of moves)pos[i]=[pos[0][0]+256+dx,pos[0][1]+dy];
   const s=String.fromCharCode(...new TextEncoder().encode(JSON.stringify(d)));
   $(id).href='../../../mayatnik/romb-2.html?v=1026#romb='+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   $(id).hidden=false;
  }
+ fetch('stack.json').then(r=>r.json()).then(stack=>{
+   const labels=['Присланная сборка','Фаза 4 ниже на 20','Фаза 4 сверху','Вся ось белая'];
+   stack.cases.forEach((s,i)=>{
+    const tr=$('pairs').insertRow(),a=document.createElement('a');a.textContent=labels[i]+' ↗';a.id='stack'+i;
+    tr.insertCell().appendChild(a);link(a.id,[[2,0,s.p],[4,0,s.q]],stack.positions);
+    for(const n of [s.p,s.q,s.ones,s.lit,s.prefix])tr.insertCell().textContent=n;
+    const bar=$('pairs').insertRow().insertCell();bar.colSpan=6;
+    const strip=document.createElement('canvas');strip.width=1028;strip.height=14;
+    strip.style.cssText='aspect-ratio:auto;height:14px;width:100%';
+    const brush=strip.getContext('2d');
+    [...s.line].forEach((v,j)=>{brush.fillStyle=v==='W'?'white':v==='1'?'#ffba55':'#21384b';brush.fillRect(j*4,0,4,14)});
+    bar.appendChild(strip);
+   });
+ }).catch(()=>{$('pairs').insertRow().insertCell().textContent='Не удалось загрузить данные оси.'});
  link('open',[]);link('pair',[[4,0,0],[2,0,128]]);
  function shape(a,b,h,color){
   g.beginPath();g.moveTo(a,b);g.lineTo(a+h,b+h);g.lineTo(a-h,b+h);g.closePath();g.strokeStyle=color;g.lineWidth=.68;g.stroke();
