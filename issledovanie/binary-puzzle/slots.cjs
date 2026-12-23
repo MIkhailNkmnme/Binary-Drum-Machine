@@ -4,21 +4,21 @@ const fs=require("node:fs"),path=require("node:path"),zlib=require("node:zlib");
 const JSZip=require("jszip"),{createCanvas}=require("@napi-rs/canvas");
 const movie=require("../../mayatnik/rhomb-85.js")(512,true);
 const W=1023,mid=511,H=256;
-global.window={};
+global.window??={};
 // Derive the original level colours from the two manual moves and the CW route.
 // Recurrence shared with tools/youtube/hub-85-2026-12-23/frames.cjs.
-function levelInk(frameCount) {
+function levelInk(frameCount,side=-1,manual=true) {
   const scene=require("../../tools/mayatnik-journal/level-bit-6-512/scene.json");
   const {mapColumn}=require("../../mayatnik/mayatnik-edge-flow.js");
   require("../../mayatnik/rhomb-ink-lab.js");
   const palette=window.RhombInkLab.create({storage:null,levelsOnly:true});
   palette.load(scene.ink,{persist:false});
   const bits=new Int8Array(W*W).fill(-1),levels=new Uint32Array(W*W),d=256;
-  const turns=new Map(scene.manual.turns.map(t=>[t[0],t]));
+  const turns=new Map(manual ? scene.manual.turns.map(t=>[t[0],t]) : []);
   for (let frame=0;frame<frameCount;frame++) {
     const t=turns.get(frame+1),r=Math.ceil(frame/4),a=(frame-1)&3;
     const dx=t?t[1]:a===1?r:a===3?-r:0,dy=t?t[2]:a===0?-r:a===2?r:0;
-    const x=d-1+mapColumn(d-dx,513,true),y=mapColumn(d-dy,513,true),at=y*W+x;
+    const x=d-1+mapColumn(d+side*dx,513,true),y=mapColumn(d+side*dy,513,true),at=y*W+x;
     if(bits[at]===-1){bits[at]=1;levels[at]++;}
     const saved=bits[at];bits[at]=1;
     for(let row=1;row<511;row++){
@@ -35,6 +35,7 @@ function levelInk(frameCount) {
   for(let i=0;i<bits.length;i++)if(bits[i]>=0)result[i]=palette.ink(field,i);
   return {ink:result,bits,levels};
 }
+if(require.main!==module){module.exports=levelInk;return;}
 function write(name,bytes){fs.writeFileSync(path.join(__dirname,name),bytes);}
 const {ink,bits,levels}=levelInk(7840);
 if(process.argv[2]){

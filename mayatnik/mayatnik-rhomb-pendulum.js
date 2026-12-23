@@ -9681,7 +9681,7 @@
     tipProjection ??= window.RhombTipLayout.make(phaseTips);
     const original=tree.tiles[0],tiles=tree.tiles.slice();
     tiles[0]={...original,...tipProjection.apply(original.words,original.freeCells)};
-    return {...tree,tiles,tipView:phaseTips.view,layoutRadius:512};
+    return {...tree,tiles,tipView:phaseTips.view,tipState:phaseTips,layoutRadius:512};
   }
   function serpLayoutMode() {
     return phaseEditing && phaseSerp && field && field.W===field.H && field.W<=2047 &&
@@ -26050,6 +26050,13 @@
         onScale:()=>updateZoomReadout(1), lockedAtOne:()=>zoomLocks.phases,
         layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
         pause() { if (playing || pending) {stop();redraw();} },
+        toggleTipOption:separateHalfPhases && (key=>{
+          if(!tipMode() || !["lower","diagram"].includes(key)) return;
+          phaseTips={...phaseTips,[key]:!phaseTips[key]};
+          tipProjection=null;
+          save();
+          redraw();
+        }),
         setTips:separateHalfPhases && (enabled=>{
           phaseSerp=0;
           phaseDefault=false;

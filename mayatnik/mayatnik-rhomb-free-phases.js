@@ -1289,7 +1289,7 @@
     const overlayAnchor=fieldFit && menu.querySelector("#romb-phases-fit");
     const phaseOverlay=overlayAnchor ? window.RhombPhaseOverlay?.(overlayAnchor,schedule) : null;
     let fitTask, fitStatus, fitButtons, fitAt, fitView, seamButton, tipsButton;
-    const serpButtons=[];
+    const serpButtons=[],tipOptions=[];
     if (fieldFit) {
       fitStatus=document.createElement("output");
       fitStatus.className="romb-fit-status";
@@ -1328,6 +1328,23 @@
           options.setTips(!snapshot.tipView);
         };
         layout.parentElement.append(tipsButton);
+        for(const [key,label,title] of [
+          ["lower","↘ ↓ ↙","Поворот к низу · 48 деталей под квадрат и 4-04 в нижний кончик. Повторно — прежний порядок сторон"],
+          ["diagram","Схема","Схема деталей по цветам уровней. Повторно — рисунок текущего кадра"]
+        ]){
+          const button=document.createElement("button");
+          button.type="button";
+          button.className="gz-hx";
+          button.title=title;
+          button.setAttribute("aria-label",title);
+          button.innerHTML='<span class="gz-nm">'+label+'</span>';
+          button.onclick=()=>{
+            if(!snapshot?.tipState || fitTask || drag || pan)return;
+            options.toggleTipOption(key);
+          };
+          tipOptions.push({button,key});
+          layout.parentElement.append(button);
+        }
         for (const [index,label] of ["2","4","2+4"].entries()) {
           const button=document.createElement("button"), variant=index+1;
           button.type="button";
@@ -2385,6 +2402,11 @@
         tipsButton.hidden=!visible || snapshot.width!==1023 || snapshot.height!==1023 || snapshot.windowed;
         tipsButton.disabled=!!fitTask;
         tipsButton.setAttribute("aria-pressed",String(!!snapshot?.tipView));
+        for(const {button,key} of tipOptions){
+          button.hidden=tipsButton.hidden || !["assembly","corners"].includes(snapshot?.tipView);
+          button.disabled=!!fitTask;
+          button.setAttribute("aria-pressed",String(!!snapshot?.tipState?.[key]));
+        }
         layout.hidden=!!snapshot?.serp || !!snapshot?.tipView;
         seamButton.hidden=!visible || !!snapshot.serp || !(snapshot.treeMask&2);
         seamButton.disabled=!!fitTask || !!snapshot?.windowed;

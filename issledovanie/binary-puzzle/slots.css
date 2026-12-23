@@ -13,3 +13,6 @@
 @media(max-width:780px){#slots .sl-grid{grid-template-columns:1fr}#slots .sl-compare figcaption{font-size:14px}}
 #sl-player:not([hidden]){display:block;margin:14px 0;padding:10px 12px;border-left:3px solid #8deed0;background:#15383e;font-weight:650}
 #sl-mirror{margin-bottom:6px}
+
+#slots [hidden]{display:none!important}
+#sl-cuts summary{cursor:pointer;color:#8deed0;font-size:1.1em;padding:12px 0}

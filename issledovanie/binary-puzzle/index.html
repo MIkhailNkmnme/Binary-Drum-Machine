@@ -7,12 +7,12 @@
 <link rel="stylesheet" href="study.css">
 <script defer src="study.js"></script>
 <script defer src="seams.js?v=3"></script>
-<link rel="stylesheet" href="slots.css?v=1">
-<script defer src="../../mayatnik/rhomb-tip-layout.js?v=1010"></script>
-<script defer src="slots.js?v=1"></script>
+<link rel="stylesheet" href="slots.css?v=2">
+<script defer src="../../mayatnik/rhomb-tip-layout.js?v=1011"></script>
+<script defer src="slots.js?v=2"></script>
 </head>
 <body>
-<nav><a href="../Zerkalius-issledovanie.html?v=223">← Исследования</a><a href="#assemble">Сборка фаз ↓</a><a href="#seams">Стыки ↓</a><a href="#serp">Серп ↓</a><a href="#slots">85 деталей ↓</a><a href="https://youtu.be/uLW4ONMzoZs">Фильм ↗</a><a href="../../mayatnik/romb-2.html?v=1010#preset=mirror-85">Ромб‑2 ↗</a></nav>
+<nav><a href="../Zerkalius-issledovanie.html?v=223">← Исследования</a><a href="#assemble">Сборка фаз ↓</a><a href="#seams">Стыки ↓</a><a href="#serp">Серп ↓</a><a href="#slots">85 деталей ↓</a><a href="https://youtu.be/uLW4ONMzoZs">Фильм ↗</a><a href="../../mayatnik/romb-2.html?v=1011#preset=mirror-85">Ромб‑2 ↗</a></nav>
 <main>
 <header>
 <small>ЗЕРКАЛИУС　/　ОПЫТ 01　/　23.12.2026</small>
@@ -122,13 +122,16 @@
 <section id="slots">
 <h2>06　85 треугольников внутри ромба</h2>
 <p>Начальная раскладка · кадр −7 840 · <a href="https://youtu.be/uLW4ONMzoZs?t=98">01:38 фильма</a>. У каждого ромба снята вершина со стороны исходного верха. Сверху осталась одна деталь, справа помещены четыре, снизу шестнадцать, слева шестьдесят четыре. Центральный квадрат 511 × 511 сохранён. На каждой стороне ровно 65 536 клеток, все детали видны целиком.</p>
-<div class="sl-files"><a href="triangles-7840.zip" download>Скачать 85 деталей · ZIP</a><a href="inside.png">Сборка 1:1</a><a href="inside-lines.png">Схема швов</a><a href="tips.png">Номера</a><a href="only-tips.png">Вырезанные части</a><a href="cut.png">Остаток кадра</a></div>
+<div class="sl-files"><a href="#sl-cuts">Что срезано и куда повёрнуто ↓</a><a href="triangles-7840.zip" download>Скачать 85 деталей · ZIP</a><a href="inside.png">Сборка 1:1</a><a href="inside-lines.png">Схема швов</a><a href="tips.png">Номера</a><a href="only-tips.png">Вырезанные части</a><a href="cut.png">Остаток кадра</a></div>
 <div class="sl-grid">
 <div><canvas id="sl-board" width="1023" height="1023" aria-label="Сборка, выберите треугольник или воспользуйтесь списком"></canvas></div>
 <div>
-<label>Кадр<select id="sl-frame"><option value="7840">−7 840 · 01:38</option><option value="9920">−9 920 · 02:04</option></select></label>
+<label>Кадр<select id="sl-frame"><option value="7840">−7 840 · 01:38</option><option value="9920">−9 920 · 02:04</option><option value="4112">4 112 · два цвета</option></select></label>
 <label>Вид<select id="sl-view"><option value="assembly">85 деталей внутри ромба</option><option value="source">Исходный ромб</option><option value="corners">85 деталей без центра</option><option value="fold">Сгиб к центру</option></select></label>
-<label>Порядок от верха по часовой стрелке<select id="sl-order"></select></label>
+<label><input type="checkbox" id="sl-lower"> ↘ ↓ ↙ Повернуть к низу</label>
+<label><input type="checkbox" id="sl-diagram"> Схема деталей по цветам</label>
+<label id="sl-order-label">Порядок от верха по часовой стрелке<select id="sl-order"></select></label>
+<p class="fine" id="sl-turn-note" hidden>Под квадратом 48 деталей слева, внизу 4-04 справа. Снимите «Повернуть к низу», чтобы вернуться к своему порядку сторон.</p>
 <a id="sl-player" hidden>Открыть в Черновике 2</a>
 <p class="fine">В плеере сохранены кадр, вид, порядок и швы. Выделение пары остаётся в исследовании. Для возврата к обычным фазам нажмите «Пазл 85» в группе «Раскладка».</p>
 <label>Выберите треугольник на ромбе или в списке<select id="sl-pick"></select></label>
@@ -143,7 +146,17 @@
 <p class="fine" id="sl-info"></p>
 </div>
 </div>
-<p>После разворота всех вершин вверх полных повторов без отражения нет. Найдено <b>28 зеркальных пар</b> и 29 деталей с собственной осью симметрии. Сравнивались контур, все нули, единицы и цвета. У номеров до дефиса указан размер уровня, после него — номер фазы. <a href="twins.png">Примеры пар</a>.</p>
+<details id="sl-cuts"><summary>Схема поворота и срезы всех 85 ромбов</summary>
+<a href="lower.png"><img class="sl-wide" loading="lazy" src="lower.png" width="1480" height="940" alt="Слева исходная укладка. Справа 48 мелких треугольников под квадратом и деталь 4-04 на нижнем конце."></a>
+<p>Бирюзовые и жёлтая детали поворачиваются к низу. Из нижней группы 12 фиолетовых уходят влево и 4 вправо. Включите «Схему» в «Раскладке» Черновика 2, чтобы проследить обмен на своём кадре.</p>
+<h3>Что срезано на кадре −7840</h3>
+<p>С каждого ромба снята только вершина со стороны исходного верха. У 42 перевёрнутых ромбов она внизу. В оригинале срезаны строки 0…255. Белые оси остались внутри деталей.</p>
+<a href="only-tips.png"><img class="sl-wide" loading="lazy" src="only-tips.png" width="2400" height="1350" alt="Срезанные верхушки на своих местах в фильме"></a>
+<h3>Что осталось</h3>
+<a href="cut.png"><img class="sl-wide" loading="lazy" src="cut.png" width="2400" height="1350" alt="Остатки ромбов без треугольных верхушек"></a>
+</details>
+<p><b>На кадре 4 112</b> при двух цветах у 61 детали есть хотя бы один точный дубль. Снимите «Отразить вторую», чтобы сравнить прямые совпадения со знаком = в списке. <a href="before-4112.png">До поворота</a> · <a href="lower-4112.png">После поворота</a>.</p>
+<p>На кадрах −7 840 и −9 920 после разворота всех вершин вверх полных повторов без отражения нет. Найдено <b>28 зеркальных пар</b> и 29 деталей с собственной осью симметрии. Сравнивались контур, все нули, единицы и цвета. У номеров до дефиса указан размер уровня, после него — номер фазы. <a href="twins.png">Примеры пар</a>.</p>
 <h3>Что означает белая линия</h3>
 <p>В исходном ромбе она проходит по X = 511 с Y = 0 до 256 включительно. Все эти 257 клеток — единицы с первым уровнем краски. При делении ось попадает в 2, 4 и 8 фаз. Вместе с оригиналом непрерывная линия есть у 15 деталей. Треугольник заканчивается строкой 255. На строке 256 зеркальная симметрия уже нарушена в 508 клетках по битам.</p>
 <div class="sl-grid">

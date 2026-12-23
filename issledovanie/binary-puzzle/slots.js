@@ -7,6 +7,9 @@
     img.onerror=reject;
     img.src=file+".png";
   });
+  const showCuts=()=>{if(location.hash==="#sl-cuts")el("cuts").open=true;};
+  showCuts();
+  window.addEventListener("hashchange",showCuts);
   function sourcePixels(img){
     const canvas=document.createElement("canvas");canvas.width=canvas.height=1023;
     const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0);
@@ -17,14 +20,15 @@
       treeLevels:3,phaseRecolor:false,allowReducedZoom:true,plainReducedZoom:false,fixedExactZoom:false,
       halfPhaseLayout:"free",seedAxis:false,passSource:"normal",step:16};
     const draft={...scene,settings,frame,lap:0,apexSide:-1,phase:{factor:2,page:1},scrollTop:0,cameras:[]};
+    if(frame===4112)draft.ink={...scene.ink,mode:"off"};
     const raw=new TextEncoder().encode(JSON.stringify(draft));
-    return "../../mayatnik/romb-2.html?v=1010#romb="+btoa(String.fromCharCode(...raw))
+    return "../../mayatnik/romb-2.html?v=1011#romb="+btoa(String.fromCharCode(...raw))
       .replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   }
-  function board([data,second,firstPic,secondPic,scene]){
+  function board([data,second,firstPic,secondPic,scene,thirdPic,third]){
     const cv=el("board"),ctx=cv.getContext("2d"),pick=el("pick"),order=el("order");
     const byId=new Map(data.pieces.map(p=>[p.id,p]));
-    const sources=[sourcePixels(firstPic),sourcePixels(secondPic)];
+    const sources=[sourcePixels(firstPic),sourcePixels(secondPic),sourcePixels(thirdPic)];
     const buffers=ctx.createImageData(1023,1023),paint=new Uint32Array(buffers.data.buffer);
     let projection,source,info;
     function permutations(prefix,tail){
@@ -37,11 +41,13 @@
       const control=el(name),value=params.get(name);
       if([...control.options].some(o=>o.value===value))control.value=value;
     }
-    if(params.has("lines"))el("lines").checked=params.get("lines")==="1";
+    for(const name of ["lines","lower","diagram"])
+      if(params.has(name))el(name).checked=params.get(name)==="1";
+
+    if(params.get("mark")==="0")el("mark").checked=false;
     data.pieces.forEach((p,i)=>{
       p.index=i;
-      pick.add(new Option((p.id==="O"?"Оригинал":p.id)+" · "+p.w+" × "+p.h+
-        (p.partner?" ↔ "+p.partner:" · симметрия"),p.id));
+      pick.add(new Option(p.id,p.id));
     });
     function highlight(p,color) {
       const [x,y,deg]=projection.place[p.index],{w,h}=p;
@@ -59,7 +65,8 @@
       c.putImageData(image,0,0);
     }
     function render(){
-      const a=byId.get(pick.value),record=info[a.index],b=byId.get(record.partner)||a,mirror=el("mirror").checked;
+      const a=byId.get(pick.value),record=info[a.index],mirror=el("mirror").checked;
+      const b=byId.get(!mirror&&record.direct ? record.direct : record.partner)||a;
       if(projection.folded){
         ctx.clearRect(0,0,1023,1023);ctx.putImageData(buffers,-256,-256,256,256,511,511);
       }else ctx.putImageData(buffers,0,0);
@@ -70,28 +77,39 @@
       el("first").textContent=a.id;el("second").textContent=b.id+(mirror?" ↔":"");
       detail("a",a,false);detail("b",b,mirror);
       el("note").textContent=a===b?"Собственная симметрия · 0 различий":
-        mirror?"Зеркальная пара · 0 различий":"Различаются без отражения";
+        mirror?"Зеркальная пара · 0 различий":record.direct?"Прямое совпадение · 0 различий":"Различаются без отражения";
       el("info").textContent=a.count.toLocaleString("ru-RU")+" клеток · "+
         (a.flip?"В фильме вершина снизу. ":"В фильме вершина сверху. ")+
         (record.slit?"Белая ось ромба — "+record.slit+" кл.":"Без непрерывной белой оси.");
     }
     function rebuild(event){
-      const frame=+el("frame").value,which=Number(frame===9920),view=el("view").value;
-      const state={view,order:order.value,lines:el("lines").checked};
+      const frame=+el("frame").value,which=frame===4112?2:Number(frame===9920),view=el("view").value;
+      const state={view,order:order.value,lines:el("lines").checked,
+        lower:el("lower").checked,diagram:el("diagram").checked};
+      if(event?.target===el("lower") && state.lower)pick.value="4-04";
       if(event){
         const url=new URL(location.href);
         url.hash="slots";
-        for(const [key,value] of Object.entries({frame,view,order:state.order,lines:+state.lines}))
+        for(const [key,value] of Object.entries({frame,view,order:state.order,lines:+state.lines,lower:+state.lower,diagram:+state.diagram}))
           url.searchParams.set(key,value);
         history.replaceState(history.state,"",url);
       }
       projection=window.RhombTipLayout.make(state);
       cv.width=cv.height=projection.folded?511:1023;
-      order.disabled=el("lines").disabled=el("mark").disabled=!projection.tiled;
-      source=sources[which];info=which?second.info:data.pieces;
-      paint.set(projection.apply(source,null,new Set(second.conflicts[which])).words);
+      el("lower").disabled=el("diagram").disabled=el("mark").disabled=!projection.tiled;
+      order.disabled=!projection.tiled||state.lower;
+      el("order-label").hidden=projection.tiled && state.lower;
+      el("turn-note").hidden=!projection.tiled || !state.lower;
+      el("lines").disabled=!projection.tiled || state.diagram;
+      source=sources[which];info=[data.pieces,second.info,third.info][which];
+      data.pieces.forEach((p,i)=>{
+        const r=info[i];
+        pick.options[i].text=(p.id==="O"?"Оригинал":p.id)+" · "+p.w+" × "+p.h+
+          (r.partner?" ↔ "+r.partner:" · симметрия")+(r.direct?" = "+r.direct:"");
+      });
+      paint.set(projection.apply(source,null,new Set(which===2?third.conflicts:second.conflicts[which])).words);
       el("player").href=playerLink(scene,state,frame);el("player").hidden=false;
-      el("player").textContent="Открыть в Черновике 2 · −"+frame+" ↗";
+      el("player").textContent="Открыть в Черновике 2 · "+(which===2?"":"−")+frame+" ↗";
       render();
     }
     cv.addEventListener("click",event=>{
@@ -101,9 +119,9 @@
       const hit=data.pieces[projection.owner[y*1023+x]-1];
       if(hit){pick.value=hit.id;el("mark").checked=true;render();}
     });
-    pick.value="16-01";
+    pick.value=el("lower").checked?"4-04":"16-01";
     for(const input of [pick,el("mark"),el("mirror")])input.onchange=render;
-    for(const input of [order,el("frame"),el("view"),el("lines")])input.onchange=rebuild;
+    for(const input of [order,el("frame"),el("view"),el("lines"),el("lower"),el("diagram")])input.onchange=rebuild;
     rebuild();
   }
   function joints([up,down]){
@@ -140,7 +158,8 @@
   }
   Promise.all([fetch("data/slots.json").then(r=>r.json()),fetch("data/second.json").then(r=>r.json()),
     image("data/original-7840"),image("data/original-9920"),
-    fetch("../../tools/mayatnik-journal/level-bit-6-512/scene.json").then(r=>r.json())])
+    fetch("../../tools/mayatnik-journal/level-bit-6-512/scene.json").then(r=>r.json()),
+    image("data/original-4112"),fetch("data/4112.json").then(r=>r.json())])
     .then(board).catch(()=>{el("note").textContent="Не удалось загрузить сборку. Отдельные PNG доступны выше.";});
   Promise.all([image("data/slit-up"),image("data/slit-down")]).then(joints)
     .catch(()=>{el("fit-note").textContent="Не удалось загрузить ромбы";});

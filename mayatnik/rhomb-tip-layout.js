@@ -93,13 +93,22 @@
   ];
   const valid=o=>o && ["assembly","corners","source","fold"].includes(o.view) &&
     typeof o.order==="string" && /^[0123]{4}$/.test(o.order) && new Set(o.order).size===4 ?
-    {view:o.view,order:o.order,lines:o.lines===true} : null;
+    {view:o.view,order:o.order,lines:o.lines===true,lower:o.lower===true,diagram:o.diagram===true} : null;
   const turn=(x,y,n)=>{
     for(let k=0;k<(n&3);k++)[x,y]=[-y,x];
     return [x,y];
   };
+  // Top stays fixed. Exchange the inner three quarters of the left and
+  // bottom groups, then the bottom tip with the lower right piece 4-04.
+  // The two right triangles 4-02 and 4-04 differ in position by (-128,+128).
+  function lowerSlot(id,side,x,y) {
+    if(side===3 && x>=128) return [3,0,0];
+    if(side===2) return y<895 ? [1,0,0] : [3,-128,128];
+    if(id===4) return [1,128,128];
+    return [0,0,0];
+  }
   function make(state) {
-    const {order,view,lines}=state;
+    const {order,view,lines,diagram}=state;
     const source=new Int32Array(W*W).fill(-1),owner=new Uint8Array(W*W),seams=[],overlaps=new Map();
     const place=[],folded=view==="fold",tiled=view==="assembly"||view==="corners";
     if(folded){
@@ -119,10 +128,12 @@
       if(view==="assembly")for(let y=256;y<=766;y++)
         for(let x=256;x<=766;x++)source[y*W+x]=y*W+x;
       for(const [id,[f,sx,sy,w,h,l,t,degrees]] of pieces.entries()){
-        const side=Math.log2(f),delta=(order.indexOf(String(side))-side+4)%4;
+        const side=Math.log2(f);
+        const [delta,tx,ty]=state.lower ? lowerSlot(id,side,l,t) :
+          [(order.indexOf(String(side))-side+4)%4,0,0];
         const angle=(degrees/90+delta)%4,[dx,dy]=turn(l-mid,t-mid,delta);
-        const base=(dy+mid)*W+dx+mid;
-        place.push([dx+mid,dy+mid,angle*90]);
+        const base=(dy+mid+ty)*W+dx+mid+tx;
+        place.push([dx+mid+tx,dy+mid+ty,angle*90]);
         const stepX=[1,W,-1,-W][angle],stepY=[W,-1,-W,1][angle];
         for(let v=0;v<h;v++){
           const inset=h-1-v;
@@ -132,20 +143,28 @@
           }
         }
       }
-      if(lines)for(let k=0;k<owner.length;k++){
+      if(lines || diagram)for(let k=0;k<owner.length;k++){
         const i=owner[k];
         if(i && (owner[k-1]!==i||owner[k+1]!==i||owner[k-W]!==i||owner[k+W]!==i))seams.push(k);
       }
     }
     const edge=[0xffbed888,0xff72aaff,0xfff6aff1,0xffffbc86];
+    // A schematic is display ink. It does not change a bit or fill a hole in the field.
+    const scheme=diagram && tiled ? new Uint32Array(W*W) : null;
+    if(scheme){
+      const colors=[0xffab9170,0xff5dc0ff,0xfff79ab7,0xffbfdb4c];
+      const byId=pieces.map(p=>colors[Math.log2(p[0])]);
+      for(let k=0;k<owner.length;k++)if(owner[k])scheme[k]=byId[owner[k]-1];
+      for(const k of seams)scheme[k]=0xff201509;
+    }
     const words=new Uint32Array(W*W),freeCells=new Uint8Array(W*W);
     function apply(colors,cells,conflicts){
       for(let i=0;i<source.length;i++){
         const k=source[i];
-        words[i]=k<0?0:colors[k];
+        words[i]=k<0?0:scheme?.[i]||colors[k];
         if(cells)freeCells[i]=k<0?0:cells[k];
       }
-      for(const i of seams)if(words[i]||freeCells[i])words[i]=edge[Math.log2(pieces[owner[i]-1][0])];
+      if(!scheme)for(const i of seams)if(words[i]||freeCells[i])words[i]=edge[Math.log2(pieces[owner[i]-1][0])];
       for(const [i,ids] of overlaps){
         const bad=conflicts?conflicts.has((Math.floor(i/W)-256)*511+(i%W-256)):
           ids.some(k=>(cells[k]&3)!==(cells[ids[0]]&3));
