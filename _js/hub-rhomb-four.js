@@ -62,7 +62,7 @@
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','715');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','717');
     if (!feed && openingSnapshot) {
       const {code,grid}=openingSnapshot;
       openingSnapshot=null;
@@ -609,7 +609,13 @@
     if(event.data?.type==='zerk-hub-rhomb-scene-close')setZen(false);
     if(event.data?.type==='zerk-hub-rhomb-transport'){playing=event.data.playing===true;syncPlayback();}
   });
-  rhomb.addEventListener('load',()=>{sync();setZen(zen);syncLens();syncWatermark();window.HubRhombTriangles?.update();});
+  // Only the top-level visual viewport reports the browser's pinch scale.
+  function syncPageZoom() {
+    const scene = rhomb.contentDocument?.getElementById('rhomb-pendulum');
+    scene?.toggleAttribute('data-romb-page-zoomed', window.visualViewport?.scale > 1);
+  }
+  window.visualViewport?.addEventListener('resize', syncPageZoom);
+  rhomb.addEventListener('load',()=>{syncPageZoom();sync();setZen(zen);syncLens();syncWatermark();window.HubRhombTriangles?.update();});
   triangle.addEventListener('load',()=>{
     triangleReady=true;
     if(triangleSettings)send(triangle,{type:'zerk-hub-frame-library-triangle-settings',settings:triangleSettings});

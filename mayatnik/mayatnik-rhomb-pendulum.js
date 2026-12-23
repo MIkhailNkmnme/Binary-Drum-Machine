@@ -25025,7 +25025,7 @@
       if (action && !onFieldBackground(action)) return;
       const passTop = nextLift;
       nextLift = false;
-      if (element === canvas && event.pointerType === "touch" && mobileDraft?.matches &&
+      if (element === canvas && event.pointerType === "touch" && (hubPlayer || mobileDraft?.matches) &&
           root.hasAttribute("data-romb-page-zoomed")) return;
       if (!action && canEditCrop() && camera.raster && !event.shiftKey) {
         const crop = startGifCropDrag(event, element, camera);

@@ -131,7 +131,7 @@
   <script defer src="rhomb-button-search.js?v=820"></script>
   <script defer src="rhomb-pass-strip.js?v=951"></script>
   <script defer src="hub-optics.js?v=15"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1044"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1046"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -3584,14 +3584,19 @@
       grid-column:1 / -1; justify-content:space-between; width:100%; height:auto; min-width:0;
       margin:0; padding:0; overflow:visible;
     }
+    .romb-hub-scene #rhomb-pendulum,
     .romb-draft-mobile {
       --romb-touch-drag:pinch-zoom;
       --romb-touch-pan-y:pan-y pinch-zoom;
     }
+    .romb-hub-scene #rhomb-pendulum[data-romb-page-zoomed],
     .romb-draft-mobile[data-romb-page-zoomed] {
       --romb-touch-drag:manipulation;
       --romb-touch-pan-y:manipulation;
     }
+    .romb-hub-scene #rhomb-pendulum #romb-hub-brand-anchor :is(
+      #romb-frame-control, .romb-brand-label, #romb-play, .romb-wave-row-steps button, #romb-brand-target-frame
+    ) { touch-action:pinch-zoom; }
     .romb-draft-mobile .gz-sl .gz-mid { touch-action:var(--romb-touch-drag); }
     .romb-draft-controls[data-romb-draft-flow] #romb-controls :is(button, summary) {
       touch-action:var(--romb-touch-pan-y, pan-y);
