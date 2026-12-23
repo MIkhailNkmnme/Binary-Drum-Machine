@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Откуда взялись копии · Кадр −1049 · Зеркалиус</title>
+<link rel="stylesheet" href="map.css">
+<script defer src="../../../mayatnik/rhomb-blue-layout.js?v=1013"></script>
+<script defer src="../../../mayatnik/rhomb-tip-layout.js?v=1023"></script>
+<script defer src="../../../mayatnik/rhomb-three-sides.js?v=1023"></script>
+<script defer src="map.js"></script>
+</head>
+<body>
+<main>
+<nav><a href="../../Zerkalius-issledovanie.html?v=226">← Исследования</a><a href="../?v=1024#copies-1049">Бинарный пазл</a><a href="../../../mayatnik/romb-2.html?v=1023#preset=sides-1049">«Бока ↓» в Ромб‑2 ↗</a></nav>
+<header>
+<div><small>ЗЕРКАЛИУС　 /　 КАДР −1 049</small><h1>Как заполнены треугольники</h1></div>
+<div class="tabs" role="group" aria-label="Вариант копирования">
+<a href="#outside" id="tab-outside">01　Снаружи</a><a href="#inside" id="tab-inside" aria-current="true">02　До центра</a>
+</div>
+</header>
+<p id="intro">Во втором варианте заполнены ещё 29 632 белые клетки внутри центрального квадрата.</p>
+<div class="workspace">
+<div class="main-view">
+<div class="view" id="field">
+<img src="inwards-1049-join.png" alt="Ромб с дополнительным заполнением внутренних треугольников" width="1023" height="1023" id="picture">
+<canvas width="1023" height="1023" id="overlay" tabindex="0" aria-label="Выберите клетку на поле. Стрелки перемещают указатель по клеткам."></canvas>
+</div>
+<div class="foot"><a id="full" href="inwards-1049-join.png">Открыть PNG · 1023 × 1023 ↗</a><span id="white"></span></div>
+</div>
+<aside>
+<div class="head"><h2>Миникарта</h2><div class="tabs" role="group" aria-label="Разметка миникарты"><button id="sources" aria-pressed="true">Источники</button><button id="slots" aria-pressed="false">85 мест</button></div></div>
+<div class="view mini">
+<canvas width="1023" height="1023" id="map" tabindex="0" aria-label="Миникарта. Выберите место мышью, касанием или стрелками."></canvas>
+<canvas width="1023" height="1023" id="marks" aria-hidden="true"></canvas>
+</div>
+<div class="legend" id="legend" aria-label="Выделить на поле"></div>
+<div class="readout" aria-live="polite"><b id="title">Выберите клетку на карте или поле</b><p id="route">Стрелки на клавиатуре двигают указатель по одной клетке.</p>
+<button id="clear" hidden>Снять выделение ×</button></div>
+</aside>
+</div>
+<section>
+<h2>Из чего состоит рисунок</h2>
+<div class="steps">
+<figure><a href="../three-sides/frame-sides-1049.png"><img src="../three-sides/frame-sides-1049.png" alt="Начальная раскладка с двумя образцами" loading="lazy"></a><figcaption><b>Исходная сборка «Бока ↓»</b>Под горизонтальной осью есть два цветных треугольника. Из каждого берём фрагменты для копий.</figcaption></figure>
+<figure><a href="#outside"><img src="repeat-all-1049-join.png" alt="Треугольники на четырёх сторонах" loading="lazy"></a><figcaption><b>01　Снаружи</b>Копии занимают 192 398 клеток. Для двух больших боковых стыков половины образцов развёрнуты отдельно. На каждом стыке совпадают 128 из 128 вертикальных пар.</figcaption></figure>
+<figure><a href="#inside"><img src="inwards-1049-join.png" alt="Заполнены белые клетки во внутренних треугольниках" loading="lazy"></a><figcaption><b>02　До центра</b>В двух внутренних треугольниках 27 318 клеток взяты зеркально с боков. Ещё 2 314 при отражении остались бы белыми. Для них возвращены значения из <a href="../three-sides/frame-three-1049.png">«Трёх серпов»</a>.</figcaption></figure>
+</div>
+<details><summary>Как читать карту и считать стыки</summary>
+<p>На карте «Источники» цвета показывают способ заполнения. Нажмите строку легенды, чтобы выделить все клетки этого типа. В режиме «85 мест» цвет показывает размер исходного места. Номер относится к месту, внутри него могут быть копии из разных участков. Центральный квадрат лежит отдельно.</p>
+<p>Координаты отсчитываются от левого верхнего угла с нуля. Центр поля находится в (511, 511). Белая отметка указывает выбранную клетку, жёлтая — откуда взята копия. Если была промежуточная копия, карта показывает её голубым. Внутренние треугольники отражены относительно прямых x = 255,5 и x = 766,5.</p>
+<p>У каждой ступеньки бокового стыка есть два соседних цвета. Если они разные, одновременно совпасть с обоими невозможно. Добавляя горизонтальные совпадения к вертикальным, получаем 159 из 256 слева и 168 из 256 справа. Это предел для этих двух границ при фиксированных соседях. Глобальный оптимум раскладки не установлен.</p>
+<p>Копирование использует одно место несколько раз. Числа показывают количество клеток результата. Всего в ромбе 523 265 клеток. Неокрашенный фон за ромбом в подсчёт не входит.</p>
+</details>
+</section>
+</main>
+</body></html>
