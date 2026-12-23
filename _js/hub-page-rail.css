@@ -81,13 +81,13 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.menu-btn.hubPg.hubShardControl {
   transform:none!important; background:transparent!important;
   left:var(--dx); top:var(--dy);
   width:var(--diameter)!important; height:var(--diameter)!important; min-height:var(--diameter)!important;
-  &[data-place="center"] {
-    --diameter:var(--big); --dx:0px; --dy:0px;
-    scroll-snap-align:start; scroll-margin-top:calc((var(--cluster) - var(--big)) / 2 + 2px);
-  }
-  &:is([data-place="nw"],[data-place="sw"]) { --dx:calc(-1 * var(--offset)); }
-  &:is([data-place="nw"],[data-place="ne"]) { --dy:calc(-1 * var(--offset)); }
 }
+body.hubShardUI #hubSidebarMenu.hubRailReady a.menu-btn.hubPg.hubShardControl[data-place="center"] {
+  --diameter:var(--big); --dx:0px; --dy:0px;
+  scroll-snap-align:start; scroll-margin-top:calc((var(--cluster) - var(--big)) / 2 + 2px);
+}
+body.hubShardUI #hubSidebarMenu.hubRailReady a.menu-btn.hubPg.hubShardControl:is([data-place="nw"],[data-place="sw"]) { --dx:calc(-1 * var(--offset)); }
+body.hubShardUI #hubSidebarMenu.hubRailReady a.menu-btn.hubPg.hubShardControl:is([data-place="nw"],[data-place="ne"]) { --dy:calc(-1 * var(--offset)); }
 #hubSidebarMenu.hubRailReady a.hubPg:is(:hover,:focus-visible)::before,
 #hubSidebarMenu.hubRailReady a.hubPg > :is(.hubShardSurface,.hubPgMini,.hub-navigation-outline) {
   display:none!important;
@@ -100,8 +100,8 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.menu-btn.hubPg.hubShardControl {
    the stacking order must never move the boundary under the pointer. */
 #hubSidebarMenu.hubRailReady [data-joint] > .hubRailDiamond {
   pointer-events:none;
-  &::after { content:""; position:absolute; inset:0; pointer-events:auto; }
 }
+#hubSidebarMenu.hubRailReady [data-joint] > .hubRailDiamond::after { content:""; position:absolute; inset:0; pointer-events:auto; }
 #hubSidebarMenu.hubRailReady [data-joint="top"] > .hubRailDiamond::after { top:var(--half-overlap); }
 #hubSidebarMenu.hubRailReady [data-joint="bottom"] > .hubRailDiamond::after { bottom:var(--half-overlap); }
 #hubSidebarMenu.hubRailReady .hubRailDiamond::before {
@@ -136,12 +136,12 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],[data-prev
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-front],[data-raised],[data-key-group]) { z-index:2; }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],[data-preview],:focus-visible,:hover) {
   z-index:3;
-  & > .hubRailDiamond { background:white; }
-  & > .hubRailDiamond::before { inset:2px; background:var(--rail-active); }
-  & > .hubPgIcon { stroke:white; }
-  & > .hubPgText { color:white; background:var(--rail-active); }
-  &[data-pinned] > .hubPgText { color:var(--rail-ink); }
 }
+body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],[data-preview],:focus-visible,:hover) > .hubRailDiamond { background:white; }
+body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],[data-preview],:focus-visible,:hover) > .hubRailDiamond::before { inset:2px; background:var(--rail-active); }
+body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],[data-preview],:focus-visible,:hover) > .hubPgIcon { stroke:white; }
+body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],[data-preview],:focus-visible,:hover) > .hubPgText { color:white; background:var(--rail-active); }
+body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is([data-pinned],[data-preview],:focus-visible,:hover)[data-pinned] > .hubPgText { color:var(--rail-ink); }
 body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is(:hover,:focus-visible) { z-index:3; }
 @media(max-width:959px) {
   #hubSidebarMenu.hubRailReady .hubRailScroll { --big:72px; --small:36px; --offset:28px; --half-overlap:7px; }
