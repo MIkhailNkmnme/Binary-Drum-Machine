@@ -16,7 +16,11 @@
 .blue-work .blue-tools button.gz-hx:is(:hover,:focus-visible,[aria-pressed=true]):enabled::before{background:#1f535a}
 .blue-work .blue-tools button.gz-hx:disabled{opacity:.42;cursor:default}
 .blue-work .blue-stats{color:#80ead2;white-space:pre-wrap;font-weight:600;font-variant-numeric:tabular-nums;text-align:center;margin:6px 0 9px}
-.blue-work .blue-hint{font-size:.92em;min-height:1.4em;margin-top:8px;color:#c3d8e3}
+.blue-work .blue-hint{font-size:.92em;min-height:1.4em;margin-top:8px;color:#c3d8e3;white-space:pre-line}
+.blue-work .blue-legend{display:flex;flex-wrap:wrap;gap:3px 1em;justify-content:center;align-items:center;font-weight:600;font-variant-numeric:tabular-nums}
+.blue-work .blue-legend span{display:inline-flex;align-items:center;gap:.38em;white-space:nowrap}
+.blue-work .blue-legend span::before{content:"↓";display:grid;place-items:center;border-radius:50%;color:#fff;background:#071520;width:1.08em;height:1.08em;line-height:1;box-shadow:0 0 0 1px #a7bfcd}
+.blue-work .blue-legend [data-blue=mirrored]::before{content:"";width:.8em;height:.8em;background:#ff3786;box-shadow:0 0 0 1px #40102e}
 .blue-links{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px 21px}
 #blue-open:not([hidden]){display:block;margin-top:10px;background:#14393d;padding:10px 12px;border-left:3px solid #8deed0;font-weight:650}
 @media(max-width:820px){.blue-pair{grid-template-columns:1fr}.blue-pair>div{min-width:0}.blue-work canvas[data-blue=map]{max-height:none}}

@@ -17,6 +17,8 @@
       button("square","22 / 24","Оставить целый квадрат или собрать 24 детали снизу")+
       (draft?button("expand","⤢","Увеличить или уменьшить миникарту")+button("fold","−","Свернуть или развернуть миникарту"):"")+
       '</div><div class="blue-body"><canvas data-blue="map" aria-label="Выберите деталь и второе место одинаковой формы"></canvas>'+
+      '<div class="blue-legend" aria-label="Весь ромб">'+
+      '<span data-blue="turned"></span><span data-blue="mirrored"></span></div>'+
       '<div class="blue-stats" data-blue="stats"></div><div class="blue-tools">'+
       '<select data-blue="source" aria-label="Выбранная деталь"></select><select data-blue="target" aria-label="С какой деталью поменять местами"></select></div>'+
       '<div class="blue-tools">'+button("mirror","↔","Отразить выбранную деталь относительно её оси")+
@@ -26,8 +28,10 @@
     const el=k=>panel.querySelector('[data-blue="'+k+'"]'),canvas=el("map"),c=canvas.getContext("2d");
     let state,layout,selected=-1,frameKey,viewBox,notice="",stamp="",seams=0,actual=0;
     const past=[],future=[];
-    const name=i=>names[state.slots[i]%N]+(state.slots[i]>=N?" ↔":"");
-    const describe=i=>name(i)+" "+directions[layout.place[i][2]/90];
+    const mirrored=i=>state.slots[i]>=N;
+    const name=i=>names[state.slots[i]%N]+(mirrored(i)?" ↔":"");
+    const describe=i=>name(i)+" "+directions[layout.place[i][2]/90]+" "+layout.place[i][2]+"°";
+    const detail=i=>describe(i)+(mirrored(i)?" · зеркально":" · без отражения");
     function commit(next,keep=false){
       if(!keep){
         past.push(state);if(past.length>60)past.shift();
@@ -97,6 +101,40 @@
       }
       ctx.restore();
     }
+    // Arrows describe the slot. The mirror mark travels with the source
+    // triangle, even when it moves to a slot pointing the other way.
+    function mark(i,angle,width,height,small,wide){
+      const flipped=angle===2, reflected=mirrored(i);
+      const radius=small?(wide?5.5:8.6):height<100?13:19;
+      c.globalAlpha=1;
+      c.translate((width-1)/2,height*.66);
+      if(reflected){
+        c.beginPath();
+        // A sideways label runs along the altitude. Keep its dot to one side.
+        const side=angle%2===1;
+        c.arc(side?-height*.41:0,side?0:-height*.4,Math.min(15,height*.15),0,Math.PI*2);
+        c.lineWidth=small?2:3;c.strokeStyle="#40102e";c.stroke();
+        c.fillStyle="#ff3786";c.fill();
+      }
+      c.rotate(-angle*Math.PI/2);
+      const label=small&&!wide?"":names[state.slots[i]%N].split("-").pop().replace(/^0/,"");
+      const size=small?10:height<100?18:30;
+      c.font="bold "+size+"px system-ui";
+      c.fillStyle="#071520";c.textAlign="right";c.textBaseline="middle";
+      if(label && angle%2===1)c.translate((angle===1?1:-1)*height*.1,0);
+      const offset=label?(c.measureText(label).width+size*.14)/2:0;
+      if(label)c.fillText(label,offset-radius-size*.14,0);
+      c.translate(offset,0);
+      c.rotate(angle*Math.PI/2);
+      if(flipped){
+        c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fill();
+      }
+      const r=radius*(flipped ? .58 : .78);
+      c.strokeStyle=flipped?"#ffffff":"#071520";
+      c.lineWidth=radius*.24;c.lineCap=c.lineJoin="round";
+      c.beginPath();c.moveTo(0,r);c.lineTo(0,-r);
+      c.moveTo(-r*.75,-r*.12);c.lineTo(0,-r);c.lineTo(r*.75,-r*.12);c.stroke();
+    }
     function draw(refresh=true){
       if(!layout)return;
       const [x,y,w,h]=windows[el("zoom").value];
@@ -108,10 +146,13 @@
       c.setTransform(zoom,0,0,zoom,-x*zoom,-y*zoom);
       c.fillStyle="#101e2b";c.fillRect(256,256,511,511);
       let match=0,up=0,down=0;
-      const options=[];
+      const options=[],count=[0,0,0,0],turned=[],reflected=[];
       for(let i=0;i<N;i++){
         const [l,t,d]=layout.place[i],angle=d/90;
         const [f,,,width,height]=pieces[i];
+        count[angle]++;
+        if(angle===2)turned.push(names[state.slots[i]%N]);
+        if(mirrored(i))reflected.push(names[state.slots[i]%N]);
         const candidate=selected>=0&&fits(i,selected);
         if(candidate&&i!==selected){match++;options.push(i);}
         if(t>=703&&angle%2===0){if(angle===0)up++;else down++;}
@@ -119,22 +160,23 @@
         c.beginPath();c.moveTo((width-1)/2,-.5);c.lineTo(width-.5,height-.5);c.lineTo(-.5,height-.5);c.closePath();
         c.fillStyle=i===selected?"#ff8165":candidate?"#fff5bc":inks[Math.log2(f)];
         c.globalAlpha=selected<0||candidate?1:.39;c.fill();
-        c.strokeStyle=i===selected?"white":"#05111b";c.lineWidth=i===selected?3:1.4;c.stroke();
-        c.translate((width-1)/2,height*.66);c.rotate(-angle*Math.PI/2);
-        c.fillStyle="#071520";c.textAlign="center";c.textBaseline="middle";
-        const small=f===8,wide=el("zoom").value!=="all";
-        c.font="bold "+(small?(wide?10:15):f===4?17:24)+"px system-ui";
-        const label=small&&!wide?"":names[state.slots[i]%N].split("-").pop().replace(/^0/,"");
-        c.fillText(label+directions[angle],0,0);
-        if(state.slots[i]>=N){c.fillStyle="#cf3047";c.beginPath();c.arc(0,-height*.27,2.8,0,Math.PI*2);c.fill();}
+        c.strokeStyle=i===selected?"white":mirrored(i)?"#ff3786":"#05111b";
+        c.lineWidth=i===selected||mirrored(i)?3:1.4;c.stroke();
+        mark(i,angle,width,height,f===8,el("zoom").value!=="all");
         c.restore();
       }
       if(el("zoom").value==="all"){
-        c.fillStyle="#ddf9f8";c.font="bold 58px system-ui";c.textAlign="center";
-        c.fillText("↑ "+up+"   ↓ "+down,511,487);
-        c.fillStyle="#a8bfcf";c.font="42px system-ui";c.fillText("внизу",511,552);
-        if(selected>=0){c.fillStyle="#ffb598";c.fillText(describe(selected),511,621);}
+        c.textAlign="center";c.fillStyle="#a8bfcf";c.font="44px system-ui";
+        c.fillText("Весь ромб · "+N,511,407);
+        c.fillStyle="#ddf9f8";c.font="bold 54px system-ui";
+        c.fillText("↑ "+count[0]+"    ↓ "+count[2],511,484);
+        c.fillText("← "+count[3]+"    → "+count[1],511,555);
+        if(selected>=0){c.fillStyle="#ffb598";c.font="bold 43px system-ui";c.fillText(describe(selected),511,641,470);}
       }
+      el("turned").textContent="180° · "+turned.length;
+      el("turned").title="Вершиной вниз · "+(turned.join(", ")||"нет");
+      el("mirrored").textContent="Зеркально · "+reflected.length;
+      el("mirrored").title="Отражены · "+(reflected.join(", ")||"нет");
       const a=el("source"),b=el("target");
       a.length=b.length=0;
       a.add(new Option("Деталь…",-1));
@@ -148,12 +190,12 @@
       el("undo").disabled=!past.length;el("redo").disabled=!future.length;
       el("square").setAttribute("aria-pressed",String(state.square));
       el("square").querySelector("span").textContent=state.square?"22 ↓":"24 ↓";
-      el("message").textContent=notice||(selected<0?(draft?"Перетащите треугольник на поле или выберите на карте.":"Выберите треугольник на карте."):match?
-        "Светлые места подходят для обмена.":"Такой контур один. Можно отразить деталь.");
+      const hint=selected<0
+        ? (draft?"Перетащите треугольник на поле или выберите на карте.":"Выберите треугольник на карте.")
+        : match?"Светлые места подходят для обмена.":"Такой контур один. Можно отразить деталь.";
+      el("message").textContent=(selected>=0?detail(selected)+"\n":"")+(notice||hint);
       el("stats").textContent="Низ  ↑ "+up+"  ↓ "+down+"   ·   Разрывы  "+(actual?seams:"—");
       if(!draft){
-        const count=[0,0,0,0];
-        layout.place.forEach(p=>count[p[2]/90]++);
         el("stats").textContent+="\nВесь ромб  "+count.map((n,i)=>directions[i]+" "+n).join("    ");
       }
       if(refresh)refreshField?.();
@@ -178,12 +220,18 @@
       }
       draw(false);
     }
-    canvas.addEventListener("click",e=>{
-      if(!layout)return;
+    function hit(e){
+      if(!layout)return -1;
       const r=canvas.getBoundingClientRect(),[x,y,k]=viewBox;
       const col=Math.floor(x+(e.clientX-r.left)*canvas.width/r.width/k);
       const row=Math.floor(y+(e.clientY-r.top)*canvas.height/r.height/k);
-      choose((layout.owner[row*W+col]||0)-1);
+      return col>=0&&col<W&&row>=0&&row<W?layout.owner[row*W+col]-1:-1;
+    }
+    canvas.addEventListener("click",e=>choose(hit(e)));
+    canvas.addEventListener("pointermove",e=>{
+      const i=hit(e);
+      const tip=i>=0?detail(i):"";
+      if(canvas.title!==tip)canvas.title=tip;
     });
     el("zoom").onchange=draw;
     el("source").onchange=e=>select(Number(e.target.value));
