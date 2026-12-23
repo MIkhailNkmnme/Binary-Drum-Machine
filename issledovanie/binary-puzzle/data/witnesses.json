@@ -1,0 +1,29 @@
+{
+ "2": {
+  "fixed": [
+   3
+  ],
+  "turns": [
+   3,
+   6
+  ],
+  "unique_pose_full": 4
+ },
+ "4": {
+  "fixed": [
+   1,
+   64
+  ],
+  "turns": null,
+  "unique_pose_full": 16
+ },
+ "8": {
+  "fixed": [
+   1,
+   64,
+   336
+  ],
+  "turns": null,
+  "unique_pose_full": 64
+ }
+}
