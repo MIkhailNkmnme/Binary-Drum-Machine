@@ -168,7 +168,10 @@
       button("levels","Уровни","Развернуть или свернуть выбор уровня")+
       '<div data-blue="tiers" role="group" aria-label="Выделение уровня">'+
       levels.map(n=>button("level-"+n,n||"Все",n?"Выделить уровень "+n+" на карте и на поле":"Показать все 85 деталей с обычной яркостью")).join("")+
-      '</div></div><canvas data-blue="map" aria-label="Выберите деталь и второе место одинаковой формы"></canvas>'+
+      '</div></div><div class="blue-tools blue-weave">'+
+      button("weave","Три серпа","Собрать три стороны чередованием клеток уровней 4, 16 и 64. Правая вершина 4-04 сохраняется")+
+      button("edges","Контуры","Показать или скрыть границы всех 85 мест на поле")+
+      '</div><canvas data-blue="map" aria-label="Выберите деталь и второе место одинаковой формы"></canvas>'+
       '<div class="blue-legend" aria-label="Весь ромб">'+
       '<span data-blue="turned"></span><span data-blue="mirrored"></span></div>'+
       '<div class="blue-stats" data-blue="stats"></div><div class="blue-tools">'+
@@ -207,7 +210,24 @@
       showLevels();draw();
     };
     showLevels();
-    const backdrop=document.createElement("canvas");
+    const backdrop=document.createElement("canvas"),texture=document.createElement("canvas");
+    const tex=texture.getContext("2d");
+    let fieldImage;
+    function mapTexture(){
+      if(!fieldImage){
+        texture.width=texture.height=W;
+        fieldImage=tex.createImageData(W,W);
+      }
+      new Uint32Array(fieldImage.data.buffer).set(layout.words);
+      tex.putImageData(fieldImage,0,0);
+      for(const t of layout.extras){
+        const image=tex.createImageData(t.width,t.height);
+        new Uint32Array(image.data.buffer).set(t.words);
+        t.preview??=document.createElement("canvas");
+        t.preview.width=t.width;t.preview.height=t.height;
+        t.preview.getContext("2d").putImageData(image,0,0);
+      }
+    }
     const mirrored=i=>state.slots[i]>=N;
     const name=i=>names[state.slots[i]%N]+(mirrored(i)?" ↔":"");
     const describe=i=>name(i)+" "+directions[layout.place[i][2]/90]+" "+layout.place[i][2]+"°";
@@ -410,7 +430,8 @@
       viewBox=[x,y,zoom];
       c.setTransform(zoom,0,0,zoom,-x*zoom,-y*zoom);
       c.fillStyle="#101e2b";c.fillRect(256,256,511,511);
-      const original=state.square&&state.slots.every((id,i)=>id===i&&layout.place[i].every((v,j)=>v===pieces[i][j+5]));
+      if(state.weave)mapTexture();
+      const original=!state.weave&&state.square&&state.slots.every((id,i)=>id===i&&layout.place[i].every((v,j)=>v===pieces[i][j+5]));
       let match=0,up=0,down=0;
       const options=[],count=[0,0,0,0],turned=[],reflected=[];
       for(let i=0;i<N;i++){
@@ -432,6 +453,14 @@
         c.beginPath();c.moveTo((width-1)/2,-.5);c.lineTo(width-.5,height-.5);c.lineTo(-.5,height-.5);c.closePath();
         c.fillStyle=i===selected?"#ff8165":candidate?"#fff5bc":inks[Math.log2(f)];
         c.globalAlpha=!bright(i) ? .18 : (level||selected<0||candidate||i===selected ? 1 : .39);c.fill();
+        if(state.weave&&i!==selected&&!candidate){
+          c.save();c.clip();
+          c.setTransform(zoom,0,0,zoom,-x*zoom,-y*zoom);
+          c.globalAlpha*=.88;
+          c.drawImage(texture,0,0);
+          for(const t of layout.extras)c.drawImage(t.preview,...t.at);
+          c.restore();
+        }
         c.strokeStyle=i===selected?"white":mirrored(i)?"#ff3786":"#05111b";
         c.lineWidth=i===selected||mirrored(i)?3:1.4;c.stroke();
         mark(i,angle,width,height,f===8,el("zoom").value!=="all");
@@ -450,7 +479,7 @@
         }
       }else if(el("zoom").value==="all"){
         c.textAlign="center";c.fillStyle="#a8bfcf";c.font="44px system-ui";
-        c.fillText(level?"Уровень · "+level:original?"Исходная · 85":"Весь ромб · "+N,511,407);
+        c.fillText(level?"Уровень · "+level:state.weave?"Три серпа · 85":original?"Исходная · 85":"Весь ромб · "+N,511,407);
         c.fillStyle="#ddf9f8";c.font="bold 54px system-ui";
         c.fillText("↑ "+count[0]+"    ↓ "+count[2],511,484);
         c.fillText("← "+count[3]+"    → "+count[1],511,555);
@@ -485,6 +514,12 @@
       el("mirror").setAttribute("aria-pressed",String(selected>=0&&state.slots[selected]>=N));
       el("undo").disabled=!past.length||!!moving;el("redo").disabled=!future.length||!!moving;
       for(const key of ["source","square","reset","original"])el(key).disabled=!!moving;
+      el("square").disabled=!!moving||!!state.weave;
+      el("weave").disabled=el("edges").disabled=!!moving;
+      el("weave").setAttribute("aria-pressed",String(!!state.weave));
+      el("weave").title=state.weave?"Вернуть обычное содержимое деталей":"Чередовать клетки трёх уровней в исходных 85 местах карты с 22 нижними деталями";
+      el("weave").setAttribute("aria-label",el("weave").title);
+      el("edges").setAttribute("aria-pressed",String(!!(state.lines||state.diagram)));
       el("square").setAttribute("aria-pressed",String(state.square));
       el("original").setAttribute("aria-pressed",String(original));
       el("square").querySelector("span").textContent=(up+down)+" ↓";
@@ -512,7 +547,7 @@
       const key=JSON.stringify(next);
       if(stamp===key&&frame===frameKey&&layout===projection)return;
       if(state&&state!==next&&(state.square!==next.square||state.slots.some((id,i)=>id!==next.slots[i])||
-          JSON.stringify(api.bluePlaces(state))!==JSON.stringify(api.bluePlaces(next)))){
+          !!state.weave!==!!next.weave||JSON.stringify(api.bluePlaces(state))!==JSON.stringify(api.bluePlaces(next)))){
         past.length=future.length=0;selected=-1;moving=held=null;
       }
       state=next;layout=projection;stamp=key;frameKey=frame;
@@ -573,6 +608,16 @@
     }
     el("undo").onclick=()=>travel(past,future);
     el("redo").onclick=()=>travel(future,past);
+    el("weave").onclick=()=>{
+      if(!layout||moving||held)return;
+      selected=-1;el("zoom").value="all";
+      notice=state.weave?"":"Клетки трёх уровней · номера показывают места. ↶ вернёт прежнюю сборку.";
+      commit(state.weave?{...state,weave:false}:{...initial(),square:true,weave:true});
+    };
+    el("edges").onclick=()=>{
+      if(!layout||moving||held)return;
+      commit({...state,diagram:!(state.diagram||state.lines),lines:false});
+    };
     el("original").onclick=()=>{
       if(!layout||moving)return;
       selected=-1;notice="";el("zoom").value="all";

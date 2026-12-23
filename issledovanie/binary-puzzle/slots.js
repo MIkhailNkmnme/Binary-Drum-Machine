@@ -21,7 +21,7 @@
       halfPhaseLayout:"free",seedAxis:false,passSource:"normal",step:16};
     const draft={...scene,settings,frame,lap:0,apexSide:-1,phase:{factor:2,page:1},scrollTop:0,cameras:[]};
     const raw=new TextEncoder().encode(JSON.stringify(draft));
-    return "../../mayatnik/romb-2.html?v=1021#romb="+btoa(String.fromCharCode(...raw))
+    return "../../mayatnik/romb-2.html?v=1022#romb="+btoa(String.fromCharCode(...raw))
       .replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   }
   function edit4112(pic,bitPic,scene){
@@ -34,14 +34,15 @@
     const buffer=document.createElement("canvas"),ink=buffer.getContext("2d");
     const editor=window.RhombBlueEditor(document.getElementById("blue-controls"),paint,false,redraw);
     const params=new URLSearchParams(location.search);
-    let projection,drag,scale,ox,oy;
+    let projection,drag,scale,ox,oy,edges;
     function redraw(){
       ctx.clearRect(0,0,canvas.width,canvas.height);
       ctx.drawImage(buffer,0,0);
-      editor.paintField(ctx,projection,false,true,scale,ox,oy,canvas.width/(canvas.clientWidth||canvas.width));
+      editor.paintField(ctx,projection,edges,true,scale,ox,oy,canvas.width/(canvas.clientWidth||canvas.width));
     }
     function paint(state,first=false){
-      projection=api.make(state);
+      edges=state.diagram||state.lines;
+      projection=api.make({...state,diagram:false,lines:false});
       const result=projection.apply(colors,cells);
       const tiles=[{...result,at:[0,0],width:1023,height:1023},...projection.extras];
       const x=Math.min(...tiles.map(t=>t.at[0])),y=Math.min(...tiles.map(t=>t.at[1]));

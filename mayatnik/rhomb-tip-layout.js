@@ -198,6 +198,10 @@
       !a.every((id,i)=>Number.isInteger(id)&&id>=0&&id<2*n&&fits(i,id%n)) ||
       new Set(a.map(id=>id%n)).size!==n)return null;
     const state={view:"blue",slots:a.slice(),square:o.square===true,diagram:o.diagram===true,lines:o.lines===true};
+    if(o.weave===true){
+      if(!state.square||!window.RhombThreeSides)return null;
+      state.weave=true;
+    }
     for(const key of ["places22","places24"])if(o[key]!=null){
       if(!validPlaces(o[key],key==="places22"))return null;
       state[key]=o[key].map(pair=>pair.slice());
@@ -225,6 +229,7 @@
   function blueGrid(state,source,owner,place,extras=[]){
     source.set(blueCore(state.square).base);
     const shapes=bluePlaces(state).map(blueTriangle);
+    const weave=state.weave?window.RhombThreeSides():null;
     for(const [i,t] of shapes.entries()){
       const code=state.slots[i],id=code%pieces.length,reflect=code>=pieces.length;
       const [f,x,y,w,h]=pieces[id],a=cos[t.q],b=sin[t.q];
@@ -243,7 +248,8 @@
         const pad=h-1-v;
         for(let u=pad;u<w-pad;u++){
           const col=l+a*u-b*v,row=top+b*u+a*v;
-          const k=(y+f*v)*W+x+f*(reflect?w-1-u:u);
+          const colInPiece=reflect?w-1-u:u;
+          const k=weave&&id!==0?weave.source(id,colInPiece-h+1,v):(y+f*v)*W+x+f*colInPiece;
           if(col<0||row<0||col>=W||row>=W){
             tile.source[(row-t.top)*tile.width+col-t.left]=k;
           }else{
@@ -333,7 +339,7 @@
       }
       return {words,freeCells};
     }
-    return {apply,owner,place,tiled,folded,bounds,shapes,extras};
+    return {apply,owner,place,tiled,folded,bounds,shapes,extras,words};
   }
   window.RhombTipLayout={make,valid,initial,original,fits,pieces,bluePlaces,blueTriangle,blueCore};
 })();
