@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Четыре фазы на оригинале · −2880 · Зеркалиус</title>
+<link rel="stylesheet" href="../study.css">
+<style>
+.intro{display:grid;grid-template-columns:1.25fr 1fr;gap:25px;align-items:center}
+h1{font-size:clamp(2rem,4.5vw,3.8rem)}.wide{overflow:auto}table{min-width:540px;width:100%}td{white-space:nowrap}
+#go{font-size:1.15rem;display:inline-block;margin-top:15px}a[aria-current]{color:#ffc578}
+#map{width:100%;height:auto;display:block;max-width:480px;margin:auto}
+#strip{aspect-ratio:auto;height:20px;margin:10px 0}
+#stat{color:#ffd086;font-variant-numeric:tabular-nums}figure{padding:10px}
+@media(max-width:720px){.intro{grid-template-columns:1fr}#map{max-width:320px}body{font-size:15px}}
+</style></head><body>
+<nav><a href="../#around-2880">← Бинарный пазл</a><a href="../axis-5893/#stack">Две фазы · −5893</a><a href="../../Zerkalius-issledovanie.html?v=230#around-2880">Исследования</a></nav>
+<main><header class="intro">
+<div><small>РОМБ‑2　 /　 −2 880　 /　 AND</small>
+<h1>Четыре фазы на оригинале</h1>
+<p class="lead">У боковых фаз шесть общих клеток. Если сдвинуть правую фазу 1 на одну клетку вправо, а левую 3 на две влево, они встретятся без перекрытия и останутся внутри ромба.</p>
+<div id="choices" class="controls"><a href="#source">Как в ссылке</a><a href="#sides">Только бока</a><a href="#small">Малый сдвиг</a><a href="#join">Встык</a><a href="#flip">Фаза 4 сверху</a><a href="#wide">До 16 клеток</a></div>
+<p id="stat" aria-live="polite"></p><a id="go" hidden>Открыть в Ромбе‑2 ↗</a>
+</div>
+<figure><svg id="map" viewBox="-32 -32 1086 1086" aria-label="Схема расположения четырёх фаз на оригинале"></svg>
+<canvas width="1028" height="20" id="strip" aria-label="Результат AND на верхней оси"></canvas>
+<p class="fine">Ниже схемы — ось от вершины до строки 256. Белым отмечены белые единицы, золотым остальные единицы, тёмным нули. Цифры на схеме — номера фаз.</p></figure>
+</header>
+<section><h2>Что меняется на верхней оси</h2>
+<p>Нажмите название, чтобы открыть вариант в плеере. У всех поправок боковые фазы раздвинуты. Палитра и AND сохранены. Y₂ и Y₄ отсчитаны вниз от вершины исходного ромба.</p>
+<div class="wide"><table><thead><tr><th>Ромб‑2 ↗</th><th>Y₂</th><th>Y₄</th><th>Белые из 257</th><th>От вершины подряд</th><th>Все единицы</th></tr></thead><tbody id="cases"></tbody></table></div>
+<p>В исходной сцене фаза 2 начинается на строке 3 и заканчивает белую линию на 131. У фазы 4 отрезок занимает строки 110…237. Пересечение — 22 клетки. Вариант «Встык» распределяет отрезки по строкам 0…128 и 129…256. Ниже своей белой линии фаза 2 продолжает участвовать в AND, поэтому на оси остаются нули.</p>
+<p>Если важна длина непрерывной линии от вершины, стоит сравнить малый сдвиг и сдвиг до 16. Во втором случае сверху открываются 19 строк оригинала. Увеличение числа белых клеток само по себе не доказывает совпадения остальных линий.</p>
+<details><summary>Ближайшие положения по числу белых клеток</summary>
+<p>Сдвигаем только фазы 2 и 4 по вертикали, каждую в пределах своего радиуса. Оба белых отрезка остаются внутри строк 0…256. При равенстве выбираем длиннейшее белое начало, затем меньшую сумму сдвигов.</p>
+<div class="wide"><table><thead><tr><th>Радиус</th><th>Проверено</th><th>Y₂</th><th>Y₄</th><th>Белых</th><th>Ромб‑2</th></tr></thead><tbody id="search"></tbody></table></div></details>
+</section>
+<section><h2>Соседние кадры</h2>
+<p>Соседние состояния и шаг плеера в 16 кадров в обе стороны. В таблице показано число белых клеток из 257. Каждое число открывает соответствующий кадр и раскладку.</p>
+<div class="wide"><table><thead><tr><th>Кадр</th><th>Исходная</th><th>Малый сдвиг</th><th>Встык</th><th>До 16</th></tr></thead><tbody id="near"></tbody></table></div>
+<p class="fine">Границы оригинала 0…1022 по обеим осям, центр (511, 511). В координатах сцены вершина находится в (720, 152). Счётчик пересечений учитывает только общие занятые клетки фаз 1 и 3, включая нули. Их общее покрытие меняется с 261 626 до 261 632 позиций. На оси в верхних 257 строках участвуют только фазы 2 и 4 и оригинал.</p>
+</section>
+<footer class="controls"><a href="scene.json">Исходная сцена</a><a href="result.json">Данные</a><a href="measure.cjs">Расчёт</a></footer></main>
+<script>
+const $=id=>document.getElementById(id);
+Promise.all(['scene.json','result.json'].map(p=>fetch(p).then(r=>r.json()))).then(([scene,data])=>{
+ const choices=Array.from($('choices').children),variants=[data.cases[0],...data.cases];
+ function preset(s,fix,at){
+  const d=JSON.parse(JSON.stringify(scene)),p=d.settings.freePhasePositions;
+  d.frame=Math.abs(at||scene.frame);
+  if(fix){p[1][0]++;p[3][0]-=2}
+  p[2][1]=p[0][1]+s.p;p[4][1]=p[0][1]+s.q;
+  const b=new TextEncoder().encode(JSON.stringify(d));
+  return {p,url:'../../../mayatnik/romb-2.html?v=1026#romb='+btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+ }
+ function link(row,title,s,fix,at){
+  const a=document.createElement('a');a.textContent=title;a.href=preset(s,fix,at).url;row.insertCell().appendChild(a);
+ }
+ function cells(row,values){for(const v of values)row.insertCell().textContent=v}
+ function show(){
+  const i=Math.max(0,choices.findIndex(a=>a.hash===location.hash)),s=variants[i],{p,url}=preset(s,i);
+  choices.forEach((a,j)=>{if(i===j)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')});
+  $('go').href=url;$('go').hidden=false;
+  $('stat').textContent=choices[i].textContent+' · Белых '+s.lit+' из 257 · Общих клеток по бокам '+(i?0:6);
+  const colors=['#98b5c6','#ffba77','#8deed0','#c9a3ff','#72bfff'];
+  let svg='';
+  for(const j of [0,1,3,2,4]){
+    const x=p[j][0]-209+[511,255.5,255,255.5,255][j], y=p[j][1]-152+[511,255.5,255.5,255,255][j];
+    const r=[511,255,255.5,255.5,255][j],c=colors[j];
+    svg+='<path d="M'+x+' '+(y-r)+'l'+r+' '+r+' -'+r+' '+r+' -'+r+' -'+r+'Z" fill="'+c+'" fill-opacity=".09" stroke="'+c+'" stroke-width="3"/>';
+    if(j===2||j===4)svg+='<path d="M511 '+(p[j][1]-152)+'v'+(j===2?129:128)+'" stroke="'+c+'" stroke-width="7"/>';
+    if(j)svg+='<text x="'+(x+(j===2?-70:j===4?70:0))+'" y="'+(y+19)+'" text-anchor="middle" fill="'+c+'" font-size="56">'+j+'</text>';
+  }
+  $('map').innerHTML=svg;
+  const g=$('strip').getContext('2d');
+  Array.from(s.line).forEach((v,j)=>{g.fillStyle=v==='W'?'white':v==='1'?'#ffb560':'#203448';g.fillRect(4*j,0,4,20)});
+ }
+ variants.forEach((s,i)=>{const row=$('cases').insertRow();link(row,choices[i].textContent,s,i);cells(row,[s.p,s.q,s.lit,s.prefix,s.ones])});
+ for(const {r,n,best:s} of data.search){const row=$('search').insertRow();cells(row,[r,n,s.p,s.q,s.lit]);link(row,'Открыть ↗',s,true)}
+ for(const item of data.near){const row=$('near').insertRow();cells(row,[item.frame]);for(const k of ['base','small','end','wide'])link(row,item[k].lit,item[k],k!=='base',item.frame)}
+ window.addEventListener('hashchange',show);show();
+}).catch(()=>{$('stat').textContent='Не удалось загрузить сцену и измерения.'});
+</script></body></html>
