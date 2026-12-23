@@ -6,10 +6,10 @@
 <title>Бинарный пазл · Два обхода и сборка фаз · Зеркалиус</title>
 <link rel="stylesheet" href="study.css">
 <script defer src="study.js"></script>
-<script defer src="seams.js?v=1"></script>
+<script defer src="seams.js?v=2"></script>
 </head>
 <body>
-<nav><a href="../Zerkalius-issledovanie.html?v=223">← Исследования</a><a href="#assemble">Сборка фаз ↓</a><a href="#seams">Стыки ↓</a><a href="https://youtu.be/uLW4ONMzoZs">Фильм ↗</a><a href="../../mayatnik/romb-2.html?v=1008#preset=mirror-85">Ромб‑2 ↗</a></nav>
+<nav><a href="../Zerkalius-issledovanie.html?v=223">← Исследования</a><a href="#assemble">Сборка фаз ↓</a><a href="#seams">Стыки ↓</a><a href="#serp">Серп ↓</a><a href="https://youtu.be/uLW4ONMzoZs">Фильм ↗</a><a href="../../mayatnik/romb-2.html?v=1009#preset=mirror-85">Ромб‑2 ↗</a></nav>
 <main>
 <header>
 <small>ЗЕРКАЛИУС　/　ОПЫТ 01　/　23.12.2026</small>
@@ -102,6 +102,19 @@
 <p id="seam-shifts"></p>
 <p>Ось X направлена вправо, Y вниз. Все четыре решения дают минимальную сумму квадратов сдвигов 411. Для каждой пары совмещаем внутренние диагонали по X + Y либо X − Y. Разрешены только целые сдвиги. Оригинал остаётся на месте. Стыковка границ не гарантирует совпадения битов.</p>
 <p><a href="data/seams.csv">Все варианты в CSV</a> · <a href="seams.py">Расчёт</a> · <a href="README.md">Методика</a></p>
+</section>
+<section id="serp">
+<h2>05　Продолжение Серпинского целыми ромбами</h2>
+<p>Выберите строку и операцию для открытия кадра −2 153 в Ромб-2. Вершины задают продолжение от верхнего треугольника. Каждая деталь входит целиком. В своей верхушке она сохраняет исходный рисунок, ниже в местах наложения срабатывает выбранная операция.</p>
+<table id="serp-links" hidden>
+<caption>Открыть в черновике</caption>
+<tbody><tr><td>Серп 2</td><td><a data-mode="xor" data-serp="1" aria-label="Серп 2, XOR">XOR ↗</a></td><td><a data-mode="and" data-serp="1" aria-label="Серп 2, AND">AND ↗</a></td><td><a data-mode="xnor" data-serp="1" aria-label="Серп 2, XNOR">XNOR ↗</a></td></tr>
+<tr><td>Серп 4</td><td><a data-mode="xor" data-serp="2" aria-label="Серп 4, XOR">XOR ↗</a></td><td><a data-mode="and" data-serp="2" aria-label="Серп 4, AND">AND ↗</a></td><td><a data-mode="xnor" data-serp="2" aria-label="Серп 4, XNOR">XNOR ↗</a></td></tr>
+<tr><td>Серп 2+4</td><td><a data-mode="xor" data-serp="3" aria-label="Серп 2+4, XOR">XOR ↗</a></td><td><a data-mode="and" data-serp="3" aria-label="Серп 2+4, AND">AND ↗</a></td><td><a data-mode="xnor" data-serp="3" aria-label="Серп 2+4, XNOR">XNOR ↗</a></td></tr></tbody>
+</table>
+<a href="serp.png"><img src="serp.png" style="width:100%;height:auto" width="1500" height="1316" loading="lazy" alt="Три раскладки ромбов. Слева XOR, в середине AND, справа XNOR"></a>
+<p class="fine">Верхний ряд использует фазы 1 и 4. В следующем ряду слева направо идут 3, 1, 4 и 2. В третьей раскладке видны оба ряда. Однотонные участки соответствуют исходным фазам. Это расчётная иллюстрация. <a href="serp.cjs">Исходник</a></p>
+<p>В разделе «Раскладка» нажмите активный «Серп» ещё раз для возврата к ручной сборке. В разделе «Наложение» можно сменить операцию. XNOR инвертирует итог XOR один раз, если в клетке встретились как минимум два слоя.</p>
 </section>
 <footer>
 <h2>Материалы опыта</h2>

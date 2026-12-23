@@ -253,7 +253,7 @@
   const phaseCounts=new Map();
   let phaseTabGrid, phaseHistory, waveTab, waveTabDock, editHistory, topTransport;
   let phaseTree=draftTwo, treeLevels=15, treeToggle, treeOriginal, treeControls;
-  let phaseEditing=false, phaseFitButton, phaseDefault=false;
+  let phaseSerp=0, phaseEditing=false, phaseFitButton, phaseDefault=false;
   let waveLevels=15, waveEditorActive=false, parkedPhases=null;
   function waveTreeActive() {
     return !!(draftTwo && fieldWave?.values && freeHalfPhases && halfPhaseLayout==="free" && halfPhaseMode());
@@ -2485,6 +2485,7 @@
     halfPhaseLayout = ["column", "grid", "free", "manual"].includes(saved.halfPhaseLayout) ? saved.halfPhaseLayout
       : saved.halfPhasesAroundCenter === true ? "grid" : "column";
     phaseEditing=saved.phaseEditing===true;
+    phaseSerp=draftTwo && [1,2,3].includes(saved.phaseSerp) ? saved.phaseSerp : 0;
     phaseHistory?.restore(saved.phaseHistory);
     phaseTree=draftTwo && (saved.phaseTree===true || (saved.phaseTree==null && halfPhaseLayout==="column" && !saved.freePhasePositions));
     treeLevels=Number.isInteger(saved.treeLevels) && saved.treeLevels>0 && saved.treeLevels<=15 ? saved.treeLevels : 15;
@@ -2597,7 +2598,7 @@
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       halfPhaseLayout, freePhaseBlend, freePhasePositions:regular?.points,
       freePhaseLinks:regular?.links,
-      freePhaseLevels:regular?.levels, phaseTree, treeLevels, phaseEditing, phaseDefault,
+      freePhaseLevels:regular?.levels, phaseTree, treeLevels, phaseEditing, phaseDefault, ...(phaseSerp ? {phaseSerp} : {}),
       waveLevels, wavePhasePositions:waveEditorActive ? activePhases.points : parkedPhases?.points,
       ...(separateHalfPhases ? {phaseHistory:phaseHistory?.capture(), phaseRecolor, phaseZeroTrail, phaseLayers, phaseLayerMode, phaseTableEnd:phaseTableLimit?.valueAsNumber,
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
@@ -9668,7 +9669,12 @@
   function treeActive() {
     return phaseTree && halfPhaseLayout==="free" && !fieldWave?.values && !activeWaveBlock;
   }
+  function serpLayoutMode() {
+    return phaseEditing && phaseSerp && field && field.W===field.H && field.W<=2047 &&
+      (field.W+1)%16===0 && !fieldWave?.values && !activeWaveBlock ? phaseSerp : 0;
+  }
   function visibleTreeLevels() {
+    if (serpLayoutMode()) return 3;
     const max=maxNestedPhaseFactor();
     return treeLevels & (max>=8 ? 15 : max>=4 ? 7 : 3) || 1;
   }
@@ -9718,6 +9724,7 @@
   }
   function changeTree(level) {
     phaseDefault=false;
+    if (serpLayoutMode()) { phaseSerp=0; treeLevels=3; }
     if (waveTreeActive()) {
       if (!level) waveLevels=waveLevels===15 ? 1 : 15;
       else if (waveLevels!==level) waveLevels^=level;
@@ -9992,6 +9999,7 @@
     if (free) freeHalfPhases.paint({width, height, ratio, fitAfterPlacement:!!sample.sides, playing:fieldWave?.values ? fieldWave.moving : playing,
       tiles:activeWaveBlock ? phaseTiles.map(tile => ({...tile, words:tile.words.slice(), freeCells:tile.freeCells.slice()})) : phaseTiles,
       palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize, at:frame, gray:phaseZeroTrail && !sample.sides && !activeWaveBlock, ...tree,
+      serp:tree && !tree.windowed && tree.width===field.W && tree.height===field.H ? serpLayoutMode() : 0,
       viewOnly:compactPhaseView() && !phaseEditing,
       phaseZoom:compactPhaseView(), maxPixelScale, digitMinScale, digits:showBitDigits ? drawPhaseDigits : null});
     if (!activeWaveBlock && !fieldWave?.values && separateHalfPhases && phaseDepthGroup) {
@@ -13702,7 +13710,8 @@
       if (!halfPhases) phaseExportOpen=false;
       fieldBoard.toggleAttribute("data-phase-export",phaseExportOpen);
       for (const group of phaseMenuGroups) {
-        const visible=["preview","gif"].includes(group.dataset.rombPhaseMenu) ? halfPhases && phaseExportOpen
+        const manualOnly=treeActive() && serpLayoutMode() && ["move","arrows","shape","rhomb"].includes(group.dataset.rombPhaseMenu);
+        const visible=manualOnly ? false : ["preview","gif"].includes(group.dataset.rombPhaseMenu) ? halfPhases && phaseExportOpen
           : ["layout","depth"].includes(group.dataset.rombPhaseMenu) ? halfPhases
           : group.dataset.rombPhaseMenu==="blend" ? editing : phaseField && editing;
         if (!visible && !group.hidden) for (const picker of group.querySelectorAll("details[open]")) picker.open=false;
@@ -26025,6 +26034,12 @@
         onScale:()=>updateZoomReadout(1), lockedAtOne:()=>zoomLocks.phases,
         layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
         pause() { if (playing || pending) {stop();redraw();} },
+        setSerp:separateHalfPhases && (variant=>{
+          phaseSerp=variant;
+          phaseDefault=false;
+          save();
+          redraw();
+        }),
         setBlend:separateHalfPhases && (mode=>{
           freePhaseBlend=freePhaseBlendSelect.value=mode;
           syncEdgeButtons();

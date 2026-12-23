@@ -101,13 +101,14 @@
     const canvas=panel.querySelector("canvas"),g=canvas.getContext("2d"),note=panel.querySelector("output");
     function pieces(snapshot,points,orientation,tileSize) {
       const cache=snapshot.mapProfiles??=[];
-      return snapshot.indices.map(i=>{
-        const tile=snapshot.tiles[i],flip=orientation[i];
-        if (cache[i]?.flip!==flip) cache[i]=profile(tile,flip,...tileSize(i),outline);
+      const placements=snapshot.serpLayout ?? snapshot.indices.map(i=>({i,at:points[i]}));
+      return placements.map(({i,at})=>{
+        const tile=snapshot.tiles[i],flip=snapshot.serpLayout ? 0 : orientation[i];
+        if (cache[i]?.flip!==flip) cache[i]=profile(tile,flip,...(snapshot.serpLayout ? [tile.width,tile.height] : tileSize(i)),outline);
         const source=snapshot.treeMask && tile.factor===1;
         const number=snapshot.treeMask ? tile.id+1 : i+1;
         const color=source ? "#7995aa" : colors[(number-1)%4];
-        return {...cache[i],i,x:points[i][0],y:points[i][1],number,source,color,level:tile.factor};
+        return {...cache[i],i,x:at[0],y:at[1],number,source,color,level:tile.factor};
       });
     }
     function paint(snapshot,points,orientation,tileSize,active) {
@@ -176,7 +177,8 @@
       const signed=n=>n>0 ? "+"+n : String(n);
       const offset=common && original ? "ΔX "+signed(common.x-original.cx)+"  ΔY "+signed(common.y-original.cy) :
         common ? common.count+" кл." : parts.length>=2 ? "Нет пересечения" : "Фазы";
-      const text=common && original ? offset+" · "+common.count : offset;
+      const text=snapshot.serpLayout ? "Серп "+["","2","4","2+4"][snapshot.serp]+" · "+snapshot.mode.toUpperCase()
+        : common && original ? offset+" · "+common.count : offset;
       if (note.textContent!==text) note.textContent=text;
       canvas.setAttribute("aria-label","Расположение фаз. Плюс — центр оригинала, точка — центр границ пересечения фаз. "+offset+(common ? ". Клеток в пересечении "+common.count : ""));
     }
@@ -184,5 +186,26 @@
       const all=pieces(snapshot,points,orientation,tileSize);
       return align(all.filter(p=>p.level===2),all.find(p=>p.source));
     }};
+  };
+  // Coordinates are anchored to the full source grid, never to the viewport.
+  // For N=512 the two rows begin at y=256,384. At a double tip choose the
+  // inner occupied cell, leaving the even-width axis between the two cells.
+  window.RhombPhaseMap.serpLayout=function(width,variant) {
+    const n=(width+1)/2, mid=n-1, h=n/4;
+    const slots=[{i:0,at:[0,0],cap:0}];
+    function put(i,x,y) {
+      const dx=(i-1)%2,dy=(i-1)>>1;
+      const first=dx || dy ? 0 : 1;
+      const anchor=dx ? mid>>1 : x<mid ? n/2 : n/2-1;
+      slots.push({i,at:[x-anchor,y-first],cap:h});
+    }
+    if (variant!==2) {
+      put(1,mid-2*h,2*h);
+      put(4,mid+2*h,2*h);
+    }
+    if (variant!==1) {
+      for (const [j,id] of [3,1,4,2].entries()) put(id,mid+(2*j-3)*h,3*h);
+    }
+    return slots;
   };
 })();

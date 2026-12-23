@@ -4,18 +4,18 @@
   const el=id=>document.getElementById(id), W=1023, fmt=n=>n.toLocaleString('ru-RU');
   const controls=el('seam-controls'), result=el('seam-result'), link=el('seam-open');
   const directions=['вниз','вправо','влево','вверх'];
-  function sceneLink(scene,points,mask,original,mode) {
+  function sceneLink(scene,points,mask,original,mode,phaseSerp=0) {
     // Retain 85 fixed slots, with the two hidden generations arranged in separate grids.
     const slots=[[0,0],...points.map(([x,y],i)=>[x,y,(mask>>i&1)*8])];
     for (const f of [4,8]) for (let i=0;i<f*f;i++)
       slots.push([(i%f)*(1024/f+2),1026*(f===4?1:2)+Math.floor(i/f)*(1024/f+2)]);
     const settings={...scene.settings,freePhasePositions:slots,treeLevels:original?3:2,
-      phaseEditing:true,phaseDefault:false,phaseTree:true,phaseRecolor:false,freePhaseBlend:mode,
+      phaseSerp,phaseEditing:true,phaseDefault:false,phaseTree:true,phaseRecolor:false,freePhaseBlend:mode,
       allowReducedZoom:true,halfPhaseLayout:'free',seedAxis:false,passSource:'normal',step:16};
-    const draft={...scene,settings,frame:2153,apexSide:-1,phase:{factor:2,page:1},ink:{...scene.ink,mode:'off'}};
+    const draft={...scene,settings,frame:2153,apexSide:-1,phase:{factor:2,page:1},ink:phaseSerp ? scene.ink : {...scene.ink,mode:'off'}};
     const bytes=new TextEncoder().encode(JSON.stringify(draft));
     const code=btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-    return '../../mayatnik/romb-2.html?v=1008#romb='+code;
+    return '../../mayatnik/romb-2.html?v=1009#romb='+code;
   }
   function mount([bytes,layouts]) {
     const source=new Uint8Array(W*W), packed=new Uint8Array(bytes);
@@ -77,7 +77,14 @@
     }
     controls.addEventListener('change',render);
     render();
-    fetch('../../tools/mayatnik-journal/level-bit-6-512/scene.json').then(r=>r.json()).then(s=>{scene=s;render();})
+    fetch('../../tools/mayatnik-journal/level-bit-6-512/scene.json').then(r=>r.json()).then(s=>{
+      scene=s;
+      for (const anchor of el('serp-links').querySelectorAll('a')) {
+        anchor.href=sceneLink(scene,layouts[0],0,true,anchor.dataset.mode,+anchor.dataset.serp);
+      }
+      el('serp-links').hidden=false;
+      render();
+    })
       .catch(()=>{el('seam-shifts').textContent+=' · Исходная сцена для перехода недоступна';});
   }
   Promise.all([fetch('data/seams.bin').then(r=>r.arrayBuffer()),fetch('data/seams.json').then(r=>r.json())])

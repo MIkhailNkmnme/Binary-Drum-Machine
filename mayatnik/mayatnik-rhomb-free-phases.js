@@ -1289,6 +1289,7 @@
     const overlayAnchor=fieldFit && menu.querySelector("#romb-phases-fit");
     const phaseOverlay=overlayAnchor ? window.RhombPhaseOverlay?.(overlayAnchor,schedule) : null;
     let fitTask, fitStatus, fitButtons, fitAt, fitView, seamButton;
+    const serpButtons=[];
     if (fieldFit) {
       fitStatus=document.createElement("output");
       fitStatus.className="romb-fit-status";
@@ -1315,6 +1316,21 @@
         seamButton.innerHTML='<span class="gz-nm">Автостык</span>';
         seamButton.onclick=fitSeams;
         layout.parentElement.append(seamButton);
+        for (const [index,label] of ["2","4","2+4"].entries()) {
+          const button=document.createElement("button"), variant=index+1;
+          button.type="button";
+          button.className="gz-hx";
+          button.title="Серпинский · целые ромбы "+label+". Верхние треугольники сохраняются, ниже действует выбранное наложение. Повторно — ручная раскладка";
+          button.setAttribute("aria-label",button.title);
+          button.innerHTML='<span class="gz-nm">Серп '+label+'</span>';
+          button.onclick=()=>{
+            if (!snapshot || fitTask || drag || pan) return;
+            resetFit();
+            options.setSerp(snapshot.serp===variant ? 0 : variant);
+          };
+          serpButtons.push(button);
+          layout.parentElement.append(button);
+        }
       }
       fitView=document.createElement("button");
       fitView.type="button";
@@ -1946,7 +1962,7 @@
       return areas;
     }
     function layoutBounds(points) {
-      const areas=sides ? sideAreas(points) : snapshot.indices.map(i=>diamondBox(i,points[i]));
+      const areas=snapshot.serpBoxes ?? (sides ? sideAreas(points) : snapshot.indices.map(i=>diamondBox(i,points[i])));
       if (!areas.length) return null;
       return {
         left:Math.min(...areas.map(area=>area[0])), right:Math.max(...areas.map(area=>area[2])),
@@ -2342,13 +2358,20 @@
       if (!fieldFit) return;
       const visible=!!snapshot?.treeMask && !snapshot.waveTree;
       for (const b of fitButtons) {
-        b.hidden=!visible;
+        b.hidden=!visible || !!snapshot.serp;
         b.disabled=!!fitTask || !visible || snapshot.windowed || snapshot.indices.length<2;
       }
       fitStatus.hidden=!visible;
       fitView.hidden=!visible;
       if (seamButton) {
-        seamButton.hidden=!visible || !(snapshot.treeMask&2);
+        for (const [index,button] of serpButtons.entries()) {
+          button.hidden=!visible;
+          button.disabled=!visible || !!fitTask || snapshot.windowed || snapshot.width!==snapshot.height ||
+            snapshot.width>2047 || (snapshot.width+1)%16!==0;
+          button.setAttribute("aria-pressed",String(snapshot?.serp===index+1));
+        }
+        layout.hidden=!!snapshot?.serp;
+        seamButton.hidden=!visible || !!snapshot.serp || !(snapshot.treeMask&2);
         seamButton.disabled=!!fitTask || !!snapshot?.windowed;
       }
       if (visible && snapshot.windowed) fitStatus.textContent="Нужно полное поле";
@@ -2963,10 +2986,13 @@
       const inks = [words, oneInks], inputMask = [16, 32], overlap = 64;
       words.fill(0);
       cells.fill(0);
-      for (const i of snapshot.indices) {
-        const [width,height]=tileSize(i), transpose=orientation[i]&4;
-        const [x,y] = positions[i];
-        const source = tiles[i], flipX = orientation[i] & 1, flipY = orientation[i] & 2;
+      const slots=snapshot.serpLayout ?? snapshot.indices;
+      for (const slot of slots) {
+        const i=snapshot.serpLayout ? slot.i : slot, source=tiles[i];
+        const state=snapshot.serpLayout ? 0 : orientation[i];
+        const [width,height]=snapshot.serpLayout ? [source.width,source.height] : tileSize(i);
+        const transpose=state&4,flipX=state&1,flipY=state&2;
+        const [x,y]=snapshot.serpLayout ? slot.at : positions[i];
         let left = 0, endX = viewWidth;
         while (left < endX && columns[left] < x) left++;
         while (endX > left && columns[endX-1] >= x + width) endX--;
@@ -2984,7 +3010,10 @@
             const cell = source.freeCells[sourceIndex];
             const at = dst + col;
             const ink = source.words[sourceIndex];
-            const covered = cells[at];
+            // A real upper triangle takes precedence over lower parts already drawn.
+            // Outside the cap use the same truth table as the manual editor.
+            const cap=snapshot.serpLayout && sourceRow<slot.cap && (cell&3) && !(cell&16);
+            const covered=cap ? 0 : cells[at];
             if (!cell) {
               // A fill on an empty cell has a colour but contributes no bit.
               if (ink && !covered) words[at] = ink;
@@ -3022,7 +3051,7 @@
       if (root.hidden || !snapshot) return;
       const {width, height, ratio, mode} = snapshot;
       applyPhaseBits();
-      if (snapshot.treeMask && compactTree && !drag && !pan &&
+      if (snapshot.treeMask && !snapshot.serpLayout && compactTree && !drag && !pan &&
           (!snapshot.packed || viewport.clientWidth!==lastWidth || viewport.clientHeight!==lastHeight)) {
         snapshot.packed=true;
         positions=treeLayout();
@@ -3161,7 +3190,7 @@
         surface.style.setProperty("--romb-free-grid-size", gridSize + "px");
         surface.style.backgroundPosition = (-originX / ratio % gridSize) + "px " + (-originY / ratio % gridSize) + "px";
       }
-      if (!snapshot.playing && !snapshot.waveTree && (!snapshot.treeMask || drag)) paintInteraction(points,zoom,originX/ratio,originY/ratio,w,h);
+      if (!snapshot.serpLayout && !snapshot.playing && !snapshot.waveTree && (!snapshot.treeMask || drag)) paintInteraction(points,zoom,originX/ratio,originY/ratio,w,h);
       if (options.onFieldView) {
         const rect = viewport.getBoundingClientRect();
         const occupied = bounds ? {
@@ -3212,7 +3241,7 @@
       if (snapshot.phaseZoom && pixelsPerCell<1) {
         cells.fill(0);
         averageColors({width:viewWidth,height:viewHeight,scale:pixelsPerCell,x:-originX,y:-originY,words,
-          boxes:snapshot.indices.map(i=>tileBox(i,positions[i])),
+          boxes:snapshot.serpBoxes ?? snapshot.indices.map(i=>tileBox(i,positions[i])),
           paint(tile,bx,by) {
             tile.words=tile.pixels;
             tile.oneInks??=new Uint32Array(tile.words.length);
@@ -3222,20 +3251,20 @@
             for (let i=0; i<tile.width; i++) tile.columns[i]=bx+i;
             for (let i=0; i<tile.height; i++) tile.rows[i]=by+i;
             composePhaseGrid(tile,tile.width,tile.height);
-            phaseOverlay?.paint(snapshot,positions,orientation,tileSize,1,bx,by,canvas,tile,true);
+            if (!snapshot.serpLayout) phaseOverlay?.paint(snapshot,positions,orientation,tileSize,1,bx,by,canvas,tile,true);
           }});
-        phaseOverlay?.paint(snapshot,positions,orientation,tileSize,pixelsPerCell,originX,originY,canvas,null);
+        if (!snapshot.serpLayout) phaseOverlay?.paint(snapshot,positions,orientation,tileSize,pixelsPerCell,originX,originY,canvas,null);
       } else {
         for (let col = 0; col < viewWidth; col++) columns[col] = Math.floor((originX + col + 0.5) / pixelsPerCell);
         for (let row = 0; row < viewHeight; row++) rows[row] = Math.floor((originY + row + 0.5) / pixelsPerCell);
         composePhaseGrid(raster,viewWidth,viewHeight);
         if (snapshot.phaseZoom && pixelsPerCell>=snapshot.digitMinScale && snapshot.digits)
           snapshot.digits(words,cells,viewWidth,viewHeight,pixelsPerCell,originX,originY,mode==="xnor");
-        phaseOverlay?.paint(snapshot,positions,orientation,tileSize,pixelsPerCell,originX,originY,canvas,raster);
+        if (!snapshot.serpLayout) phaseOverlay?.paint(snapshot,positions,orientation,tileSize,pixelsPerCell,originX,originY,canvas,raster);
       }
       context.putImageData(raster.image, 0, 0);
-      phaseOverlay?.outlines(context);
-      if (multiple) placePhaseNote();
+      if (!snapshot.serpLayout) phaseOverlay?.outlines(context);
+      if (multiple && !snapshot.serpLayout) placePhaseNote();
     }
 
     function schedule() {
@@ -3605,19 +3634,35 @@
         if (value.treeMask) for (let i=count-1;i>=0;i--) if (handles[i].hidden) indices.splice(i,1);
         const previousChanged = snapshot && (snapshot.counts.length !== counts.length ||
           snapshot.counts.some((n,i) => counts[i] !== n));
-        const reframe = !snapshot || snapshot.treeMask!==value.treeMask || (!sides && snapshot.count !== count) || snapshot.ratio !== value.ratio ||
+        const switchedSerp=(snapshot?.serp||0)!==(value.serp||0);
+        if (switchedSerp) {
+          resetFit();
+          fitRequested=true;
+          overview=true;
+          hoveredPhase=null;
+          info.hidden=true;
+        }
+        const reframe = !snapshot || switchedSerp || snapshot.treeMask!==value.treeMask || (!sides && snapshot.count !== count) || snapshot.ratio !== value.ratio ||
           snapshot.width !== value.width || snapshot.height !== value.height;
         if (!snapshot && resizeObserver) resizeObserver.observe(viewport);
         if (sides && reframe) sideProfiles.clear();
         if (fieldFit && (reframe || value.at!==fitAt || value.playing || value.viewOnly)) resetFit();
         snapshot = {...value, cellSize, count, counts, indices};
+        if (phaseMap && value.serp) {
+          snapshot.serpLayout=window.RhombPhaseMap.serpLayout(value.width,value.serp);
+          snapshot.serpBoxes=snapshot.serpLayout.map(({i,at:[x,y]})=>{
+            const t=value.tiles[i];
+            return [x,y,x+t.width,y+t.height];
+          });
+        }
+        if (phaseMap) root.toggleAttribute("data-serp-layout",!!snapshot.serpLayout);
         if (multiple) {
           snapshot.originalTiles=value.tiles;
           snapshot.tiles=value.tiles.slice();
           snapshot.applied=new Uint8Array(count);
           applyPhaseBits();
         }
-        phaseOverlay?.update(snapshot);
+        phaseOverlay?.update(snapshot.serpLayout ? null : snapshot);
         syncFit();
         root.toggleAttribute("data-phase-running",!!value.playing);
         if (multiple) {

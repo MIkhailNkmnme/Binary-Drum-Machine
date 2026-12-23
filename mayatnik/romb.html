@@ -75,8 +75,8 @@
   <script defer src="mayatnik-rhomb-wave-match.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-copies.js?v=766"></script>
   <script defer src="rhomb-phase-overlay.js?v=761"></script>
-  <script defer src="rhomb-phase-map.js?v=1008"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=1008"></script>
+  <script defer src="rhomb-phase-map.js?v=1009"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=1009"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
   <script defer src="mayatnik-side-phase-board.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
@@ -120,7 +120,7 @@
   <script defer src="rhomb-button-search.js?v=820"></script>
   <script defer src="rhomb-pass-strip.js?v=951"></script>
   <script defer src="hub-optics.js?v=12"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1008"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1009"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2981,6 +2981,9 @@
     }
     #romb-board[data-phase-editor] #romb-free-phases { width:100%; min-width:0; }
     #romb-free-phases { position:relative; }
+    #romb-free-phases[data-serp-layout] .romb-free-phase-surface > :not(canvas),
+    #romb-free-phases[data-serp-layout] .phase-desk { display:none!important; }
+    #romb-free-phases[data-serp-layout] .romb-free-phase-scroll { cursor:grab; }
     #romb-free-phases .romb-phase-map {
       --map-side:clamp(110px,24vmin,232px);
       position:absolute; z-index:3; right:calc(8px + env(safe-area-inset-right,0px));
