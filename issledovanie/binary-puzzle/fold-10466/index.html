@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Серп 2+4 · Два слоя кадра −10 466 · Зеркалиус</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:22px 4vw 50px;max-width:1250px;color:#def0f5;background:#08121b;font:16px/1.52 system-ui,sans-serif}a{color:#87dfd4;text-underline-offset:4px}nav,footer{display:flex;gap:8px 22px;flex-wrap:wrap}h1{letter-spacing:-.045em;font-size:clamp(1.9rem,4vw,3.1rem);line-height:1.1;margin:28px 0 12px}p{max-width:76ch}h2{margin:32px 0 10px;font-size:1.28em}small,aside,footer{color:#9cb4c4}main{display:grid;grid-template-columns:1fr minmax(260px,30%);gap:24px;align-items:start;margin:24px 0}figure{margin:0;min-width:0}img{display:block;width:100%;height:auto;background:#0b2531}figcaption{padding-top:10px;color:#b5cddc}aside h2{margin:0 0 8px;font-size:1em;color:#e1edf8}aside nav{margin:0 0 20px;gap:7px 16px}a[aria-current]{color:#ffda86;text-decoration-thickness:2px}strong{color:#ffda86}.scroll{overflow:auto}table{border-collapse:collapse;font:15px/1.5 ui-monospace,monospace;width:100%;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid #254051;padding:8px}td:first-child,th:first-child{text-align:left}th{color:#99b9cc;font-weight:400}footer{margin-top:32px;padding-top:14px;border-top:1px solid #254051}code{color:#bfadff}@media(max-width:760px){main{grid-template-columns:100%;gap:16px}body{font-size:15px}aside nav{margin-bottom:10px}}
+</style>
+<nav><a href="../../Zerkalius-issledovanie.html?v=228#fold-10466">Исследования</a><a href="../#serp">Бинарный пазл</a><a href="../three-serps-9216/">Фильмы</a></nav>
+<h1>Два слоя кадра −10 466</h1>
+<small>Серп 2+4 · XOR · 23 декабря 2026 · Опыт 01</small>
+<p>Один фильтр оставляет видимыми 375 865 позиций. Если открыть обе части шестого разряда, проявятся ещё <strong>279 239</strong>. Положение фаз и все биты останутся прежними.</p>
+<main>
+<figure><a id="raw" href="unfold.png"><img id="view" width="1281" height="1023" src="unfold.png" alt="Полный рисунок без фильтра"></a><figcaption aria-live="polite" id="caption">Без фильтра · 655 104 позиции. Нажмите на рисунок для полного размера.</figcaption></figure>
+<aside>
+<h2>Шестой разряд счётчика</h2>
+<nav><a href="#base">В ссылке · 0</a><a href="#other">Вторая часть · 1</a><a href="#unfold">Обе части</a><a href="#occupancy">Карта наложений</a></nav>
+<h2>Повторные фазы 1 и 4</h2>
+<nav><a href="#prev">Кадр −10 450</a><a href="#one">Шаг −10 465</a><a href="#mirror">Зеркало</a><a href="#ccw">Против часовой</a><a href="#both">Против + зеркало</a></nav>
+<h2>Вся сборка раньше</h2>
+<nav><a href="#prev-full">−10 450</a><a href="#one-full">−10 465</a></nav>
+<h2>Открыть в Ромбе‑2</h2>
+<nav id="editor"></nav>
+<small>В Ромбе‑2 открываются целые кадры. Совмещения двух моментов показаны только в этом опыте.</small>
+</aside></main>
+<h2>Откуда берутся слои</h2>
+<p>В исходном ромбе 523 265 занятых клеток. У 269 746 шестой разряд счётчика равен 0, у 253 519 равен 1. Проверка по всем координатам исходника дала ноль пропусков и ноль пересечений. Значение разряда и сам бит клетки — разные величины.</p>
+<p>Раскладка задана заранее. Сначала идёт целый ромб, затем пара <code>1 4</code>, ниже четвёрка <code>3 1 4 2</code>. Четвёрка точно восстанавливает исходник чередованием чётных и нечётных строк и столбцов. Пара сверху добавляет 261 121 повторное вхождение. Первые 128 строк каждой фазы перекрывают нижние слои в занятых клетках. Дальше используется XOR. В результате на одной позиции могут встретиться до четырёх входов.</p>
+<p>После наложения в двух отдельных видах видны 375 865 и 352 672 позиции. 73 433 видны в обоих. Объединение по видимости даёт 655 104, в том числе нули. Для полного цвета рисунок пересчитан со снятым фильтром. Простая склейка изображений могла бы изменить цвета в пересечениях.</p>
+<h2>Если заменить только нижние 1 и 4</h2>
+<p>Опорный ромб, верхняя пара и нижние 3 и 2 остаются на −10 466. Считаем расхождения с исходной сборкой. Последние два столбца показывают появившиеся и исчезнувшие видимые клетки при исходном фильтре. Нажмите на число после XOR, чтобы увидеть карту различий.</p>
+<div class="scroll"><table>
+<thead><tr><th>Источник</th><th>В паре</th><th>После XOR</th><th>Видно</th><th>Открылись</th><th>Скрылись</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<p>При переходе с −10 465 к −10 466 в фазе 1 меняются 16 392 бита, в фазе 4 ещё 16 335. В фазах 2 и 3 совпадают и биты, и краска. Причина в шаге построения. На этом проходе вершина стоит в (511, 199). При радиусе 2617 координата Y после отражения равна 1024 − ((256 + 2617) mod 1024) = 199. Обе координаты нечётные. Диагональный переход меняет обе чётности сразу, поэтому попасть можно только в фазы 4 и 1. За 16 проходов меняются все четыре фазы.</p>
+<h2>Условия опыта</h2>
+<p>Оси исходного поля от 0 до 1022, центр (511, 511). Координаты отсчитываются от левого верхнего угла. Отражение по X заменяет x на 1022 − x до выделения фаз. Оба обхода сохраняют первые две ручные поправки на шагах 2 и 3. Фазы ставятся автоматически по схеме. Подбор по цвету или поиск лучшего стыка здесь не выполняется.</p>
+<p>Для полной замены кадра меняются и оригинал, и все шесть наложений. Предыдущий кадр плеера даёт <b>155 002</b> отличия после XOR, соседний шаг — <b>71 799</b>. Это число изменившихся битов, а не число разрывов. Для оценки швов нужно отдельно задать, какие края должны совпадать.</p>
+<footer><a href="result.json">Все числа</a><a href="case.json">Сцена</a><a href="replay.cjs">Ход</a><a href="measure.py">Измерение</a><a href="../../../mayatnik/rhomb-phase-map.js">Схема</a></footer>
+<script>
+const names={base:'В ссылке · 375 865 видимых позиций',other:'Вторая часть · 352 672 видимые позиции',unfold:'Без фильтра · 655 104 видимые позиции',occupancy:'Число входов после перекрытия верхушками. Тёмный — 1, бирюзовый — 2, сиреневый — 3, золотой — 4.',prev:'−10 450',one:'−10 465',mirror:'Зеркало',ccw:'Против часовой',both:'Против + зеркало','prev-full':'Весь кадр −10 450','one-full':'Весь кадр −10 465'};
+const ids=['prev','one','mirror','ccw','both'];
+const fmt=v=>v.toLocaleString('ru-RU');
+const by=id=>document.getElementById(id);
+function select(){
+  const candidate=location.hash.slice(1),diff=candidate.endsWith('-diff');
+  const key=diff?candidate.slice(0,-5):candidate;
+  const id=Object.prototype.hasOwnProperty.call(names,key)&&(!diff||ids.includes(key))?candidate:'unfold';
+  const label=(ids.includes(key)?diff?'Изменённые биты показаны золотым · ':'Нижние 1 и 4 · ':'')+names[id.replace('-diff','')];
+  by('view').alt=label;by('view').src=by('raw').href=id+'.png';by('caption').textContent=label;
+  document.querySelectorAll('a[href^="#"]').forEach(a=>{if(a.hash==='#'+id)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')});
+}
+window.addEventListener('hashchange',select);select();
+fetch('result.json').then(r=>r.json()).then(d=>{
+ for(const k of ['base',...ids]){
+   const m=d.variants[k],row=by('rows').insertRow();
+   row.insertCell().innerHTML='<a href="#'+k+'">'+(k==='base'?'В ссылке':names[k])+'</a>';
+   for(const field of ['pairDiff','xorDiff','visible','appear','lost']){
+     const td=row.insertCell(),s=fmt(m[field]);td.innerHTML=field==='xorDiff'&&k!=='base'?'<a href="#'+k+'-diff">'+s+'</a>':s;
+   }
+ }
+ by('rows').onclick=e=>{if(e.target.closest('a'))by('view').scrollIntoView({block:'start'})};select();
+});
+fetch('case.json').then(r=>r.json()).then(scene=>{
+ for(const [title,frame,side] of [['Как в ссылке',10466,0],['Без фильтра',10466,null],['Вторая часть',10466,1],['−10 450',10450,0],['−10 465',10465,0]]){
+   const d=JSON.parse(JSON.stringify(scene));d.frame=frame;
+   if(side===null)d.ink.parityOnly=null;else d.ink.parityOnly.side=side;
+   const bytes=new TextEncoder().encode(JSON.stringify(d));
+   const a=document.createElement('a');a.textContent=title;
+   a.href='../../../mayatnik/romb-2.html?v=1026#romb='+btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+   by('editor').appendChild(a);
+ }
+});
+</script>
+</html>
