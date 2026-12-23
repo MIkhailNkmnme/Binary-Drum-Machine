@@ -99,7 +99,7 @@
 
   // All rows use the same one-digit pitch. The logical range can be much
   // larger than the screen, so keep only the visible checkboxes in the DOM.
-  function numberRow(rail,{label,name,min,max,state,apply,active,moveRange,queue}) {
+  function numberRow(rail,{label,name,min,max,state,apply,active,moveRange,queue,startFresh}) {
     const row=document.createElement('div'), cells=document.createElement('div');
     row.className='number-row';
     row.setAttribute('role','group');
@@ -120,7 +120,8 @@
       for (let i=0;i<count;i++) {
         const cell=cells.children[i], n=first+i;
         const touched=drag && n>=drag.lo && n<=drag.hi;
-        const checked=String(touched ? drag.add : state(n));
+        const leaving=drag?.move && n>=drag.move[0] && n<=drag.move[1];
+        const checked=String(touched ? drag.add : !drag?.fresh && !leaving && state(n));
         if (cell.dataset.number!==String(n)) {
           cell.dataset.number=n;
           cell.textContent=String(n).split('').join('\n');
@@ -186,7 +187,8 @@
       e.stopPropagation();
       const start=at(e.clientX);
       const move=e.altKey && moveRange?.(start);
-      drag={id:e.pointerId,start,lo:start,hi:start,move,add:!!move || (!e.shiftKey && state(start)!==true)};
+      const fresh=!move && !e.shiftKey && !!startFresh?.();
+      drag={id:e.pointerId,start,lo:start,hi:start,move,fresh,add:!!move || fresh || (!e.shiftKey && state(start)!==true)};
       focus=start;
       cells.setPointerCapture(e.pointerId);
       cells.children[start-first].focus({preventScroll:true});
@@ -226,7 +228,11 @@
       if (!Number.isFinite(dest) && ![' ','Enter'].includes(e.key)) return;
       e.preventDefault();
       e.stopPropagation();
-      if (dest===undefined) { apply(n,n,state(n)!==true); refresh(); return; }
+      if (dest===undefined) {
+        apply(n,n,!e.shiftKey && (!!startFresh?.() || state(n)!==true));
+        refresh();
+        return;
+      }
       focus=Math.max(min,Math.min(last,dest));
       if (focus<first || focus>=first+count) reveal(focus);
       else paint();

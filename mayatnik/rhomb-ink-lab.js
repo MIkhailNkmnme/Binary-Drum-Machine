@@ -125,6 +125,18 @@
     }
     return result;
   }
+  // Stored palettes use inclusive hidden intervals. The grid edits their
+  // complement, including future levels, without enumerating the 32-bit axis.
+  function complementRanges(ranges) {
+    const result=[];
+    let start=0;
+    for (const [lo,hi] of ranges) {
+      if (start<lo) result.push([start,lo-1]);
+      start=hi+1;
+    }
+    if (start<=lastLevel) result.push([start,lastLevel]);
+    return result;
+  }
   // Two adjacent entries per group, indexed by the displayed bit.
   const ageKeys=['freshZero','freshOne','oldZero','oldOne'];
   function colorSettings(saved) {
@@ -1223,6 +1235,11 @@
       const filter=tools.querySelector('.level-filter');
       const filters=[];
       let syncRange;
+      function restoreRangeInputs(hidden) {
+        const ranges=grid ? complementRanges(hidden) : hidden;
+        if (ranges.length===1 && (!grid || hidden.length)) setBounds(...ranges[0]);
+        else setBounds('','');
+      }
       function setBounds(lo,hi) {
         for (const [from,to] of filters) {
           if (from.value!==String(lo)) from.value=lo;
@@ -1601,8 +1618,8 @@
       const visibility=tools.querySelector('.level-visibility');
       function setLevelRange(limit) {
         // The palette shortcut and the table share the same filter and reset path.
-        setBounds(limit<0?'':'0',limit<0?'':String(limit));
         o.hiddenLevels=limit<0?[]:[[0,limit]];
+        restoreRangeInputs(o.hiddenLevels);
         levelInks.clear();
         saveColors();
       }
@@ -1634,13 +1651,19 @@
         }
         const [hide,show]=bounds.querySelectorAll('button');
         hide.remove();
-        show.title='Вернуть видимость только в указанном диапазоне';
+        if (grid) {
+          show.value='hide';
+          show.textContent='Убрать';
+          show.title='Исключить указанный диапазон из видимых уровней';
+        } else show.title='Вернуть видимость только в указанном диапазоне';
         afterReturn=show;
         bindFilter(bounds);
         const [from,to]=bounds.querySelectorAll('input');
         const stats=el('output',{className:'level-stats'});
         status.after(stats);
-        const track=el('div',{className:'level-interval',title:'Уровни между бегунками скрываются сразу. Крайнее правое положение — без верхней границы.'});
+        const track=el('div',{className:'level-interval',title:grid ?
+          'Показать уровни между бегунками. Крайнее правое положение включает будущие уровни.' :
+          'Уровни между бегунками скрываются сразу. Крайнее правое положение — без верхней границы.'});
         show.before(track);
         const handles=[from,to].map((field,i)=>{
           const handle=el('input',{type:'range',step:'1',min:'0'});
@@ -1688,7 +1711,7 @@
         // Rebuild from the independent filters on every change, never from
         // the previous drag position. Coalesce expensive repaints per frame.
         let fixedRanges=[], liveMask, rangePaint;
-        function hideSelection() {
+        function applySelection() {
           to.setCustomValidity('');
           if (!from.validity.valid || !to.validity.valid) return;
           const lo=from.valueAsNumber || 0, hi=to.value==='' ? lastLevel : to.valueAsNumber;
@@ -1696,7 +1719,8 @@
             to.setCustomValidity('Конец диапазона меньше начала');
             return;
           }
-          const next=from.value==='' && to.value==='' ? fixedRanges.slice() : mergeRanges([...fixedRanges,[lo,hi]]);
+          const selected=from.value==='' && to.value==='' ? fixedRanges.slice() : mergeRanges([...fixedRanges,[lo,hi]]);
+          const next=grid ? complementRanges(selected) : selected;
           setBounds(from.value,to.value);
           if (next.length===o.hiddenLevels.length &&
               next.every(([a,b],i)=>o.hiddenLevels[i][0]===a && o.hiddenLevels[i][1]===b)) return;
@@ -1708,7 +1732,7 @@
           });
         }
         for (const field of [from,to]) field.addEventListener('input',()=>{
-          hideSelection();
+          applySelection();
           if (field.value!=='') revealLevel?.(field.valueAsNumber);
         });
         // Enter in a number input must not trigger the remaining submit button.
@@ -1725,7 +1749,7 @@
           else to.value=value===limit ? '' : value;
           if (from.value==='') from.value=0;
           drawRange();
-          hideSelection();
+          applySelection();
           revealLevel?.(value);
         }
         function levelAt(e) {
@@ -1759,12 +1783,14 @@
           levelRail=el('div',{className:'level-rail'});
           const numbers=window.RhombParityStrip.numberRow(levelRail,{
             label:'Уровни',name:'Уровень',min:0,max:()=>Math.max(99,limit-1),
-            state:levelHidden,active:()=>stripStep?.level,queue:()=>strip?.queue,
-            moveRange:n=>o.hiddenLevels.find(([a,b])=>a<=n && n<=b),
+            state:n=>!levelHidden(n),active:()=>stripStep?.level,queue:()=>strip?.queue,
+            startFresh:()=>!o.hiddenLevels.length,
+            moveRange:n=>o.hiddenLevels.length && complementRanges(o.hiddenLevels).find(([a,b])=>a<=n && n<=b),
             apply(lo,hi,add,move){
-              const mask=move ? withoutRange(o.hiddenLevels,...move) : o.hiddenLevels;
-              fixedRanges=withoutRange(mask,lo,hi);
-              liveMask=o.hiddenLevels=add ? mergeRanges([...fixedRanges,[lo,hi]]) : fixedRanges.slice();
+              const marked=add && !o.hiddenLevels.length ? [] : complementRanges(o.hiddenLevels);
+              const others=move ? withoutRange(marked,...move) : marked;
+              fixedRanges=withoutRange(others,lo,hi);
+              liveMask=o.hiddenLevels=complementRanges(add ? mergeRanges([...fixedRanges,[lo,hi]]) : fixedRanges);
               setBounds(add ? lo : '',add && hi!==lastLevel ? hi : '');
               levelInks.clear();
               saveColors();
@@ -1971,21 +1997,29 @@
           syncRange();
           const ranges=o.hiddenLevels;
           if (previous===ranges) return;
-          if (previousSettings!==o) {
-            setBounds(...(ranges.length===1 ? ranges[0] : ['','']));
+          const selected=grid ? complementRanges(ranges) : ranges;
+          if (previousSettings!==o || (grid && ranges!==liveMask)) {
+            restoreRangeInputs(ranges);
             previousSettings=o;
           }
           if (ranges!==liveMask) {
-            // A preset or the table may also contain other hidden intervals.
+            // Preserve all independent intervals outside the editable one.
             const lo=from.valueAsNumber || 0, hi=to.value==='' ? lastLevel : to.valueAsNumber;
-            fixedRanges=ranges.some(([a,b])=>a<=lo && hi<=b) ? withoutRange(ranges,lo,hi) : ranges;
+            fixedRanges=selected.some(([a,b])=>a<=lo && hi<=b) ? withoutRange(selected,lo,hi) : selected;
             liveMask=ranges;
           }
           previous=ranges;
           const full=ranges.length===1 && ranges[0][0]===0 && ranges[0][1]===lastLevel;
           bar.dataset.mask=full?'all':ranges.length?'some':'none';
           if (grid) colors.dataset.mask=levelsPanel.dataset.mask=bar.dataset.mask;
-          const list=ranges.map(([a,b])=>a===b ? String(a) : a+'–'+(b===lastLevel?'∞':b)).join(', ');
+          const list=selected.map(([a,b])=>a===b ? String(a) : a+'–'+(b===lastLevel?'∞':b)).join(', ');
+          if (grid) {
+            status.textContent=full ? 'Нет видимых' : !ranges.length ? 'Видны все' :
+              list.length<=9 ? 'Видны '+list : 'Видна часть';
+            status.title=full ? 'Нет видимых уровней. Нажмите «Все уровни» или отметьте номера на шкале.' :
+              ranges.length ? 'Видимые уровни — '+list : 'Видны все уровни. Выделите первый диапазон на шкале.';
+            return;
+          }
           const short=(ranges.length===1 && ranges[0][0]===ranges[0][1] ? 'Скрыт ' : 'Скрыты ')+list;
           status.textContent=full ? 'Скрыты все' : !ranges.length ? 'Нет скрытых' :
             short.length<=15 ? short : 'Часть скрыта';
@@ -2023,7 +2057,7 @@
             const group=el('span');
             const apply=paletteButton(group,item.name,'Применить палитры, разряды, градиенты и видимость',()=>{
               Object.assign(o,colorSettings(item));
-              setBounds(...(o.hiddenLevels.length===1 ? o.hiddenLevels[0] : ['','']));
+              restoreRangeInputs(o.hiddenLevels);
               levelInks.clear();
               saveColors();
               if (list===quickList) closePresetMenu();
