@@ -3335,6 +3335,13 @@
     return "(" + numerator + "/" + denominator + ")N" + (adjustment ? signedAdjustment(adjustment) : "");
   }
 
+  // The drawing and the menu store the same exact ratio when N changes.
+  function travelFraction(rows, travel) {
+    let a = travel, b = rows;
+    while (b) [a, b] = [b, a % b];
+    return {numerator: travel / a, denominator: rows / a, adjustment: 0};
+  }
+
   function fractionLength(rows, fraction) {
     const {numerator, denominator} = fraction;
     if (typeof BigInt !== "function") {
@@ -17200,43 +17207,94 @@
     const numerator = form.elements.numerator;
     const denominator = form.elements.denominator;
     const adjustment = form.elements.adjustment;
+    const travel = form.elements.travel;
     const status = form.querySelector("[role=status]");
-    adjustment.setAttribute("aria-label", axis === "x" ? "Поправка к числу столбцов" : "Поправка к числу строк");
-    let choice;
+    adjustment.setAttribute("aria-label", travel ? "Поправка к длине хода" :
+      axis === "x" ? "Поправка к числу столбцов" : "Поправка к числу строк");
+    let choice, edited;
+    function writeFraction(fraction) {
+      numerator.value = fraction.numerator;
+      denominator.value = fraction.denominator;
+      adjustment.value = signedAdjustment(fraction.adjustment);
+    }
+    function readFraction() {
+      if (travel && edited === travel) {
+        const value = travel.value.trim();
+        const cells = /^\d+$/.test(value) ? Number(value) : NaN;
+        return Number.isSafeInteger(cells) && cells > 0 ? travelFraction(Number(size.value), cells) : null;
+      }
+      const signed = adjustment.value.trim().replace(/^−/, "-");
+      return {numerator: numerator.valueAsNumber, denominator: denominator.valueAsNumber,
+        adjustment: /^[+-]?\d+$/.test(signed) ? Number(signed) : NaN};
+    }
+    if (travel) {
+      form.hidden = false;
+      numerator.parentElement.prepend("N×");
+      denominator.parentElement.prepend("÷");
+      form.addEventListener("focusin", event => {
+        if (event.target.matches("input")) event.target.select();
+      });
+      form.addEventListener("input", event => {
+        edited = event.target;
+        const fraction = readFraction();
+        if (edited === travel) {
+          if (fraction) writeFraction(fraction);
+        } else {
+          const cells = validFraction(fraction) ? fractionLength(Number(size.value), fraction) : NaN;
+          travel.value = Number.isSafeInteger(cells) ? cells : "";
+        }
+        if (status.textContent) {
+          status.textContent = "";
+          position();
+        }
+      });
+    }
     function hide() {
       form.hidden = true;
       choice?.setAttribute("aria-expanded", "false");
       if (picker.open) position();
     }
     picker.addEventListener("toggle", () => {
-      if (!picker.open) hide();
+      if (!travel) {
+        if (!picker.open) hide();
+        return;
+      }
+      if (!picker.open) return;
+      // Start from the active preset, including the special 1.5N without −1.
+      const factor = Number(heightFactor.value);
+      const current = heightFactor.value === "fraction" ? fractions.y : factor === 1.5
+        ? {numerator: 3, denominator: 2, adjustment: 0}
+        : {numerator: factor, denominator: 1, adjustment: -1};
+      edited = null;
+      writeFraction(current);
+      travel.value = fractionLength(Number(size.value), current);
+      status.textContent = "";
+      position();
     });
     form.addEventListener("submit", event => {
       event.preventDefault();
-      const signed = adjustment.value.trim().replace(/^−/, "-");
-      const fraction = {numerator: numerator.valueAsNumber, denominator: denominator.valueAsNumber,
-        adjustment: /^[+-]?\d+$/.test(signed) ? Number(signed) : NaN};
+      const fraction = readFraction();
       if (validFraction(fraction)) {
         const {widthError, heightError, error} = fieldSize(axis, "fraction", fraction);
         status.textContent = (axis === "x" ? widthError : heightError) || error;
-      } else status.textContent = "Введите два положительных целых числа и целую поправку.";
+      } else status.textContent = travel && edited === travel ? "Ход задаётся целым числом клеток от 1." :
+        "Введите два положительных целых числа и целую поправку.";
       if (status.textContent) {
         position();
         return;
       }
       picker.open = false;
       summary.focus({preventScroll: true});
-      chooseFieldDimension(axis, "fraction", fraction);
+      if (!travel || edited) chooseFieldDimension(axis, "fraction", fraction);
     });
+    if (travel) return null;
     return button => {
       choice = button;
       if (!form.hidden) {
         hide();
         return;
       }
-      numerator.value = fractions[axis].numerator;
-      denominator.value = fractions[axis].denominator;
-      adjustment.value = signedAdjustment(fractions[axis].adjustment);
+      writeFraction(fractions[axis]);
       status.textContent = "";
       form.hidden = false;
       button.setAttribute("aria-expanded", "true");
@@ -17593,9 +17651,12 @@
     const motionList = draftTwo && mainTab && (select === horizontalMotion || select === verticalMotion);
     const toggleMotion = motionList && document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)");
     const position = motionList ? null : mountPickerPopup(picker, summary, list, {fieldTarget: container === root ? fieldStage : combinedCanvas, pause});
+    const travelRow = picker === tipDistance && form && list.querySelector(".romb-number-pair");
+    if (travelRow) form.prepend(travelRow);
     const editFraction = form ? mountFractionEditor(picker, summary, form, axis, position) : null;
     const availableOptions = Array.from(select.options).filter(option =>
       !(picker===tipDistance && option.value==="unlimited") &&
+      !(travelRow && option.value === "fraction") &&
       !(toggleMotion && option.value === "off") &&
       !(picker.classList.contains("romb-size-tab") && option.value==="4096") &&
       !option.hasAttribute("data-custom-size") && (select!==colorPreset || option.value!=="") &&
@@ -17649,7 +17710,10 @@
         const buttons = choices.slice(first, first + (select === size && first === 0 ? 3 : 2));
         first += buttons.length;
         if (buttons.length === 1) {
-          rows.push(buttons[0]);
+          if (travelRow) {
+            buttons[0].className = "gz-half gz-h0";
+            travelRow.prepend(buttons[0]);
+          } else rows.push(buttons[0]);
           continue;
         }
         const row = document.createElement("div");
@@ -17688,7 +17752,7 @@
       else pause();
     }, true);
     picker.addEventListener("keydown", event => {
-      if (event.target.closest(".romb-size-fraction, .romb-size-tab form")) return;
+      if (event.target.closest(".romb-size-fraction input, .romb-size-fraction [type=submit], .romb-size-tab form")) return;
       if (select.disabled) return;
       const direction = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
       if (!direction) return;
@@ -27122,10 +27186,7 @@
     let choice=heightFactor.value, fraction=fractions.y;
     if (travel!=null && travel!==fourTips.distance(depth,field,options)) {
       if (!Number.isSafeInteger(travel) || travel<1) return showShareStatus("Ход задаётся целым числом клеток от 1.");
-      // Store an exact multiple of N for later height edits.
-      let a=travel,b=rows;
-      while (b) [a,b]=[b,a%b];
-      fraction={numerator:travel/a,denominator:rows/a,adjustment:0};
+      fraction=travelFraction(rows,travel);
       choice="fraction";
     } else if (rows===depth && next===options.fourDirections && fourForms===options.fourForms &&
         fourHeights.every((h,i)=>(h??rows)===(options.fourHeights[i]??rows))) return;

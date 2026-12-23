@@ -21,7 +21,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.1029</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.1030</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -129,7 +129,7 @@
   <script defer src="rhomb-button-search.js?v=820"></script>
   <script defer src="rhomb-pass-strip.js?v=951"></script>
   <script defer src="hub-optics.js?v=12"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1029"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1030"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -1136,6 +1136,8 @@
     .romb-side-tile:is([aria-pressed="true"],[data-drop-target])::before { background:#2b4658; }
     .romb-size-fraction { display: grid; gap: 2px; width: var(--gz-w); }
     .romb-size-fraction[hidden], .romb-size-fraction [role="status"]:empty { display: none; }
+    #rhomb-pendulum #romb-four-distance .romb-number-pair label { padding-inline:var(--gz-n); cursor:text; }
+    #romb-four-distance [role="status"] { padding-inline:var(--gz-n); white-space:normal; overflow-wrap:anywhere; }
     #romb-four-moves:not([hidden]) { display:grid; gap:1px; }
     #romb-four-moves .romb-size-row { --romb-row-columns:12px 34px 17px repeat(4,minmax(0,1fr)); align-items:center; text-align:center; }
     #romb-four-moves [data-all-tips] { --romb-row-columns:32px 35px 1fr 1fr; --tip-color:var(--c); }
@@ -4047,7 +4049,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=991">Инструкция</a>
+      <a href="romb-instruction.html?v=1030">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -4063,7 +4065,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.1003</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.1030</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -5364,7 +5366,14 @@
         </div>
         <details id="romb-four-distance" class="romb-route-picker" hidden>
           <summary class="gz-hx"><span class="gz-nm">Длина хода</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
-          <div class="romb-route-options" role="group" aria-label="Длина хода от N"></div>
+          <div class="romb-route-options" role="group" aria-label="Длина хода в клетках или долях N">
+            <div class="gz-hx gz-pair gz-split romb-number-pair">
+              <label class="gz-half gz-h1" title="Длина хода в клетках. Введите целое число от 1 и нажмите Enter.">
+                <span class="gz-nm" aria-hidden="true">L=</span>
+                <input name="travel" type="text" inputmode="numeric" autocomplete="off" aria-label="Длина хода в клетках">
+              </label>
+            </div>
+          </div>
         </details>
         <div id="romb-four-moves" role="group" aria-label="Высота, форма и направления четырёх фигур" hidden></div>
         <button type="button" class="gz-hx" data-four-path="in" hidden><span class="gz-nm">к центру</span></button>
