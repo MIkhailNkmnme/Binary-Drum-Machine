@@ -765,7 +765,8 @@ window.RhombTransport = (() => {
           // When the labels merge, the small cutout fits inside the large one.
           const smallTip=actualFrame.hidden ? tip : Math.max(x,actualX);
           brandAnchor.style.setProperty("--hub-small-tip",smallTip+"px");
-          // Lower the left label of the pair, regardless of the seek direction.
+          // Stack just the text. The markers and the drag grip keep their positions.
+          brandAnchor.style.setProperty("--hub-label-shift",smallTip-tip+"px");
           targetFrame.toggleAttribute("data-lower-label",!actualFrame.hidden && x<actualX);
           actualFrame.toggleAttribute("data-lower-label",!actualFrame.hidden && actualX<x);
         }
