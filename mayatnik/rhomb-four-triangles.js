@@ -301,10 +301,7 @@
   }
 
   function createEditor(layer,canvas,menu,{stop,redraw,apply,moveCenter}) {
-    const form=layer.querySelector(".tip-edit");
-    const height=layer.querySelector("[data-rows]"), length=layer.querySelector("[data-travel]");
-    const individual=layer.querySelector("[data-individual]"), number=layer.querySelector("[data-number]");
-    const shape=layer.querySelector("[data-shape]");
+    const length=menu.querySelector("[data-travel]");
     const keys=["ArrowUp","ArrowRight","ArrowDown","ArrowLeft"];
     let selected=0, state, drag, pivot;
     const handleCenter=layer.querySelector("[data-center]");
@@ -357,30 +354,6 @@
     function locate(node,x,y) {
       node.style.left=x+"px";
       node.style.top=y+"px";
-    }
-    shape.addEventListener("click",()=>{
-      if (state) apply({side:selected,form:state.parts[selected].spec.diamond ? "T" : "D"});
-    });
-    for (const [input,key] of [[height,"rows"],[length,"travel"],[individual,"individual"]]) {
-      let confirmed=false, side;
-      input.addEventListener("focus",()=>{stop();side=selected;input.select();});
-      input.addEventListener("keydown",event=>{
-        event.stopPropagation();
-        if (event.key==="Escape" && state) input.value=state[key];
-        if (event.key==="Enter" || event.key==="Escape") {
-          confirmed=event.key==="Enter";
-          event.preventDefault();input.blur();
-        }
-      });
-      input.addEventListener("blur",()=>{
-        if (!state) return;
-        const value=/^[0-9]+$/.test(input.value.trim()) ? Number(input.value) : NaN;
-        input.value=state[key];
-        if (value!==state[key] || (confirmed && key==="rows"))
-          apply(key==="individual" ? {side,individual:value} : {[key]:value});
-        confirmed=false;
-        redraw();
-      });
     }
 
     function handle(i,end) {
@@ -454,26 +427,10 @@
       layer.style.height=h+"px";
       const groups=normals.map(()=>({ids:[]}));
       const current=initial[selected];
-      state={rows,travel,cx,cy,cell,groups,parts,originX:field.W/2,originY:field.H/2,individual:current.height,
+      state={cx,cy,cell,groups,parts,originX:field.W/2,originY:field.H/2,
         fixed,starts,live:live ? field : null};
       locate(handleCenter,cx,cy);
-      if (document.activeElement!==individual) individual.value=current.height;
-      const label="№ "+(selected+1);
-      if (number.textContent!==label) number.textContent=label;
-      number.style.color=colors[selected];
-      shape.style.setProperty("--tip-color",colors[selected]);
-      shape.dataset.symbol=current.diamond ? "◇" : "△";
-      shape.title="Фигура "+(selected+1)+(current.diamond ? " · Заменить ромб треугольником" : " · Заменить треугольник ромбом");
-      shape.setAttribute("aria-label",shape.title);
-      if (document.activeElement!==height) height.value=rows;
       if (document.activeElement!==length) length.value=span;
-      const box=trackBounds(rows,options,field);
-      const right=(x+box.right*scale)/ratio, left=(x+box.left*scale)/ratio;
-      const top=(y+box.top*scale)/ratio, panel=form.offsetWidth;
-      // Keep the two editors beside the drawing whenever the viewport allows it.
-      const edge=right+panel+16<width ? right+10 : left>panel+16 ? left-panel-10 : 4;
-      const space=form.offsetHeight+6;
-      locate(form,edge,Math.max(4,Math.min(h-space,top-(edge===4 ? space : 0))));
 
       ctx.save();
       ctx.setTransform(ratio,0,0,ratio,0,0);

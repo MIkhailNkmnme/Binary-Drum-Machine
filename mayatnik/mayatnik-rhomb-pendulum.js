@@ -27203,6 +27203,8 @@
     rebuildForParameters();
   }
   function syncConstructionShapes() {
+    const travel=tipMoves.querySelector("[data-travel]");
+    if (travel && field && travel!==document.activeElement) travel.value=fourTips.distance(depth,field,options);
     for (const input of tipMoves.querySelectorAll("[data-tip-height]")) {
       const i=Number(input.dataset.tipHeight);
       if (input!==document.activeElement) input.value=options.fourHeights[i] ?? size.value;
@@ -27224,19 +27226,15 @@
     const sides=["Верхняя","Правая","Нижняя","Левая"];
     const names=["вверх","вправо","вниз","влево"];
     const colors=fourTips.colors;
-    constructionEditor=fourTips.createEditor(byId("romb-construction-editor"),canvas,tipMoves,
-      {apply:applyConstruction,stop,redraw,moveCenter:moveConstructionCenter});
-    function heightBox(i) {
+    function numberBox(title,current,commit,side=-1) {
       const input=document.createElement("input");
       input.inputMode="numeric";
       input.autocomplete="off";
-      input.dataset.tipHeight=i;
-      input.title=i<0 ? "Задать высоту N всем фигурам" : "Высота фигуры "+(i+1)+" в клетках";
-      input.setAttribute("aria-label",input.title);
-      const current=()=>String(options.fourHeights[i] ?? size.value);
+      input.title=title;
+      input.setAttribute("aria-label",title);
       input.addEventListener("focus",()=>{
         stop();
-        if (i>=0) constructionEditor.select(i);
+        if (side>=0) constructionEditor.select(side);
         input.select();
       });
       let confirmed=false;
@@ -27254,8 +27252,15 @@
         input.value=current();
         if (!changed) return;
         const value=/^[0-9]+$/.test(next) ? Number(next) : NaN;
-        applyConstruction(i<0 ? {rows:value} : {side:i,individual:value});
+        commit(value);
       });
+      return input;
+    }
+    function heightBox(i) {
+      const input=numberBox(i<0 ? "Задать высоту N всем фигурам" : "Высота фигуры "+(i+1)+" в клетках",
+        ()=>String(options.fourHeights[i] ?? size.value),
+        value=>applyConstruction(i<0 ? {rows:value} : {side:i,individual:value}),i);
+      input.dataset.tipHeight=i;
       return input;
     }
     function formButton(i,value) {
@@ -27281,9 +27286,16 @@
     const all=document.createElement("div");
     all.className="gz-hx gz-pair romb-size-row";
     all.dataset.allTips="";
-    const allLabel=document.createElement("span");
-    allLabel.textContent="Все";
-    all.append(allLabel,heightBox(-1),formButton(-1,"T"),formButton(-1,"D"));
+    const allLabel=document.createElement("label"), height=heightBox(-1);
+    allLabel.textContent="N все";
+    allLabel.htmlFor=height.id="romb-four-height";
+    const travelLabel=document.createElement("label");
+    const travel=numberBox("Общая длина хода в клетках",()=>String(fourTips.distance(depth,field,options)),
+      value=>applyConstruction({travel:value}));
+    travel.dataset.travel="";
+    travelLabel.textContent="Ход";
+    travelLabel.htmlFor=travel.id="romb-four-travel";
+    all.append(allLabel,height,formButton(-1,"T"),formButton(-1,"D"),travelLabel,travel);
     tipMoves.append(all);
     for (const [side,name] of sides.entries()) {
       const row=document.createElement("div");
@@ -27292,6 +27304,7 @@
       row.setAttribute("role","group");
       row.setAttribute("aria-label",name+" фигура");
       row.dataset.figure=side;
+      row.toggleAttribute("data-selected",side===0);
       const number=document.createElement("span");
       number.textContent=side+1;
       number.style.color=colors[side];
@@ -27318,6 +27331,8 @@
       }
       tipMoves.append(row);
     }
+    constructionEditor=fourTips.createEditor(byId("romb-construction-editor"),canvas,tipMoves,
+      {apply:applyConstruction,stop,redraw,moveCenter:moveConstructionCenter});
     tipOrder.addEventListener("focus",()=>{pauseForPicker();tipOrder.select();});
     tipOrder.addEventListener("input",()=>{
       const valid=fourTips.validOrder(tipOrder.value);

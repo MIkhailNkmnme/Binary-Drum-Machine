@@ -211,7 +211,9 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
 #romb-builder-tools #romb-four-moves .romb-size-row {
   width:100%;height:var(--menu-height);grid-template-columns:21px 52px 36px repeat(4,minmax(0,1fr));gap:1px;
 }
-#romb-builder-tools #romb-four-moves .romb-size-row[data-all-tips] {grid-template-columns:38px 52px 1fr 1fr}
+#romb-builder-tools #romb-four-moves .romb-size-row[data-all-tips] {
+  grid-template-columns:38px 52px 1fr 1fr 32px 52px;
+}
 #romb-builder-tools #romb-four-moves input {width:100%;height:var(--menu-height);padding:0;min-width:0}
 #romb-builder-tools #romb-four-moves button.gz-half {width:100%;height:var(--menu-height);touch-action:manipulation}
 #romb-builder-tools #romb-four-moves .gz-ic {font:18px/1 system-ui;color:inherit}
