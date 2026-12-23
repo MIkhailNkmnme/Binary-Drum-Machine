@@ -2733,12 +2733,13 @@
       if (!Array.isArray(entries)) throw Error("Не удалось прочитать заготовки.");
       return entries;
     }
-    function open(trigger, personal=false) {
+    function open(trigger, personal=false, category=null) {
       if (gallery.open) return;
       opener = trigger ?? document.activeElement;
       openerExpanded = opener?.getAttribute("aria-expanded");
       status.hidden = true;
-      if (builder) {
+      if (category) selectTab(category);
+      else if (builder) {
         const id=personal ? "builder" : tabOptions.find(t=>t.tab.getAttribute("aria-selected")==="true")?.id;
         selectTab(id);
       }
@@ -3147,13 +3148,15 @@
     });
     let savedTab = "all";
     try { savedTab = localStorage.getItem(tabKey) ?? savedTab; } catch { /* Optional preferences. */ }
+    for(const button of tipPresets?.querySelectorAll("[data-four-gallery]") ?? [])
+      button.hidden=!tabOptions.some(t=>t.id===button.dataset.fourGallery);
     const requested=draftTwo && mainTab && !location.hash && query.get("presets");
     const direct=["puzzles","films"].includes(requested) && tabOptions.some(t=>t.id===requested);
     selectTab(direct ? requested : savedTab);
     group.hidden = false;
     if(direct) requestAnimationFrame(()=>{
       if(document.querySelector("dialog[open]")) return;
-      open(launcher);
+      open(launcher,false,requested);
       const url=new URL(location.href);
       url.searchParams.delete("presets");
       history.replaceState(history.state,"",url);
@@ -18343,7 +18346,10 @@
           if (!button || !constructionActive()) return;
           picker.open=false;
           summary.focus({preventScroll:true});
-          chooseConstructionMode(button.dataset);
+          if (button.dataset.fourGallery) {
+            stop();
+            presetGallery?.open(summary,false,button.dataset.fourGallery);
+          } else chooseConstructionMode(button.dataset);
         });
       }
     }

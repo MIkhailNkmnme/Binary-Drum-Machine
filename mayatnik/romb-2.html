@@ -21,7 +21,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.1032</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.1033</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -131,7 +131,7 @@
   <script defer src="rhomb-button-search.js?v=820"></script>
   <script defer src="rhomb-pass-strip.js?v=951"></script>
   <script defer src="hub-optics.js?v=12"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1032"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1033"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -4040,7 +4040,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=1032">Инструкция</a>
+      <a href="romb-instruction.html?v=1033">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>
@@ -4056,7 +4056,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.1032</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label>Бит-маятник <small data-romb-draft-version>0.1033</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -5328,13 +5328,15 @@
         <button type="button" class="gz-hx" id="romb-construction-reset" hidden
           aria-label="Сбросить сборку на начальные значения" title="Исходные размеры, четыре треугольника в центре, вверх по очереди 1234"><span class="gz-nm">Сброс</span></button>
         <details id="romb-four-presets" class="romb-route-picker" hidden>
-          <summary class="gz-hx" title="Готовые направления и порядок движения четырёх фигур"><span class="gz-nm">Заготовки</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
-          <div class="romb-route-options" role="group" aria-label="Заготовки движения четырёх фигур">
+          <summary class="gz-hx" title="Движение четырёх фигур, битовые пазлы и кадры фильмов"><span class="gz-nm">Заготовки</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
+          <div class="romb-route-options" role="group" aria-label="Заготовки движения и сцены">
             <button type="button" class="gz-hx" data-four-preset="through" title="Все вместе по осям ↓ ← ↑ → через центр в обе стороны. Длина хода сохраняется."><span class="gz-nm">Через центр</span></button>
             <button type="button" class="gz-hx" data-four-preset="clockwise" title="Все вместе по сторонам → ↓ ← ↑ по часовой, через центр и обратно"><span class="gz-nm">Вбок по часовой</span></button>
             <button type="button" class="gz-hx" data-four-preset="1234" aria-label="По очереди 1234" title="По очереди 1234. Верхняя, правая, нижняя, левая."><span class="gz-nm">1 → 2 → 3 → 4</span></button>
             <button type="button" class="gz-hx" data-four-preset="1324" aria-label="По очереди 1324" title="По очереди 1324. Верхняя, нижняя, правая, левая."><span class="gz-nm">1 → 3 → 2 → 4</span></button>
             <button type="button" class="gz-hx" data-four-preset="together" title="Все четыре фигуры делают шаг на одном кадре"><span class="gz-nm">Одновременно</span></button>
+            <button type="button" class="gz-hx" data-four-gallery="puzzles" hidden aria-haspopup="dialog" aria-controls="romb-presets-gallery" title="Открыть заготовки битовых пазлов"><span class="gz-nm">Битовые пазлы</span></button>
+            <button type="button" class="gz-hx" data-four-gallery="films" hidden aria-haspopup="dialog" aria-controls="romb-presets-gallery" title="Открыть кадры пяти фильмов за 23 декабря"><span class="gz-nm">Видео · 23.12</span></button>
           </div>
         </details>
         <details id="romb-four-rebuild" class="romb-route-picker" hidden>
