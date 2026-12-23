@@ -868,6 +868,15 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       top:calc(var(--tab-row-top,env(safe-area-inset-top,0px)) + max(36px,var(--strip-player-height)));
       bottom:max(var(--romb-bottom-space,42px),var(--strip-player-height));
       z-index:4; background:none; pointer-events:none; touch-action:auto;
+      &:not([data-column]) {
+        --strip-player-height:46px;
+        & .parity-rows { display:block; }
+        & .parity-scroll {
+          position:absolute; right:0; bottom:0; width:12px; overflow-y:auto;
+          overscroll-behavior:contain; pointer-events:auto; touch-action:pan-y;
+          scrollbar-width:thin; scrollbar-color:#54788c #0c1721;
+        }
+      }
       & .parity-side { pointer-events:auto; padding:0; }
       &:not([data-column]) .parity-side > button { touch-action:none; }
       &:not([data-column]) .parity-original::after {
@@ -1102,12 +1111,25 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     container-type:inline-size;
     margin-inline:max(2px,var(--rail-gutter,0px)); padding-bottom:2px;
     pointer-events:auto; touch-action:none; user-select:none;
-    & .level-interval { height:var(--serp-height); }
-    & .level-interval > .level-window {
-      position:absolute; bottom:0; height:2px; background:#e6f5ff; pointer-events:none;
-      left:calc(8px + (100% - 16px) * var(--first));
-      width:max(2px,calc((100% - 16px) * var(--span)));
+    & .number-row {
+      display:flex; align-items:center; justify-content:center; gap:4px;
+      min-width:0; touch-action:none; font:12px/12px monospace;
+      & > span { color:#c6cbd0; text-align:right; flex:none; }
     }
+    & .number-cells {
+      display:flex; flex:none; align-items:stretch; touch-action:none; cursor:crosshair;
+      & [role=checkbox] {
+        display:flex; align-items:flex-end; justify-content:center; flex:none;
+        box-sizing:border-box; width:var(--number-step); min-height:26px; border-right:1px solid #14171a;
+        margin:0; padding:1px 0; white-space:pre; font:12px/12px monospace; text-align:center;
+        color:#fff; background:#45484c; touch-action:none;
+        &[aria-checked=true] { color:#121418; background:#ffd073; }
+        &[aria-checked=mixed] { background:linear-gradient(90deg,#97652b 50%,#45484c 50%); }
+        &[data-current] { box-shadow:inset 0 -2px #65dfff; }
+        &:is(:hover,:focus-visible) { outline:1px solid #a1ffe7; outline-offset:-1px; }
+      }
+    }
+    &:not([data-queue]) > .level-queue { display:none; }
     & .level-queue {
       display:flex; align-items:stretch; min-width:0; height:var(--serp-height); gap:1px;
       & button {
@@ -1140,24 +1162,6 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       & .level-queue { height:auto; flex-wrap:wrap; justify-content:center; }
       & .level-queue > button { height:var(--serp-height); }
       & .level-lane { order:1; flex:0 0 100%; height:var(--serp-height); }
-    }
-    & .level-cells {
-      display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
-      height:var(--serp-height); gap:1px; touch-action:none;
-    }
-    & .level-cells button {
-      position:relative; min-width:0; width:100%; padding:0; margin:0; height:100%; border:0;
-      background:#54788c; color:#d5eff8; cursor:crosshair; isolation:isolate;
-      clip-path:var(--serp-hex); touch-action:none; white-space:nowrap;
-      font:400 var(--serp-height)/1 var(--serp-face,"Zerk Serp Mini 807"),monospace;
-      &::before { content:""; position:absolute; inset:1px; clip-path:inherit; z-index:-1; background:var(--romb-button-fill); }
-      &[aria-pressed=true] { background:#ffcf7d; color:#ffdb90; cursor:grab; }
-      &[aria-pressed=true]::before { background:#442b10; }
-      &:is(:hover,:focus-visible) { color:white; background:#91f0dc; }
-      &[data-current] { background:white; color:white; }
-      &[data-current]::before { background:#125666; }
-      &[data-brushed] { color:#071620; background:#91f0dc; }
-      &[data-brushed]::before { background:inherit; }
     }
   }
   :scope #rhomb-pendulum #romb-level-groups:has(#romb-level-list:not([hidden])) { z-index:68; }
@@ -1193,8 +1197,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       display:grid; width:100%; gap:var(--serp-gap); grid-auto-rows:var(--summary-height);
     }
     .level-filter { grid-column:1; }
-    .level-rail { display:contents; }
-    .level-rail > :is(.level-cells,.level-queue) { display:none; }
+    .level-rail { display:none; }
     .level-filter, .level-gradient-colors { grid-template-columns:repeat(2,var(--serp-half)); }
     .level-filter label {
       grid-column:auto; gap:2px; min-width:0; padding-inline:5px;

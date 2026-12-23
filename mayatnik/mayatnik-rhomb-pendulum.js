@@ -13964,7 +13964,7 @@
       const hasMainField = fieldActions && (mainTab || hubPlayer) && !wave && !compare && !phaseField && !assembly && !isolated && !four && !wholeStudy && !rhombLayout && !cycling;
       const printedField = hasMainField ? motionFieldBounds() : null;
       const axes = printedField && fieldAxesOrigin(printedField);
-      const stripBox = inkLab?.levels && hasMainField && !view.gifCrop.enabled && !builder?.active &&
+      let stripBox = inkLab?.levels && hasMainField && !view.gifCrop.enabled && !builder?.active &&
         !manualFilm?.active && !fixedVideoFormat() && inkLab.stripViewport?.();
       const pageFieldHeight = layoutFieldHeight(bounds, selectedScale,stripBox);
       if (assembly === "sides") {
@@ -13991,12 +13991,20 @@
       renderRhombs = four ? [] : sourceRhombs();
       const viewWidth = bounds.right - bounds.left;
       const viewHeight = bounds.bottom - bounds.top;
-      const middle = stripBox && (fieldTurn?.active ? fieldTurn.logicalBox(stripBox) : stripBox);
+      let middle = stripBox && (fieldTurn?.active ? fieldTurn.logicalBox(stripBox) : stripBox);
       const compact=middle && !stripBox.column;
-      const stripFit=middle ? stripFitScale(middle,bounds,ratio) : Infinity;
+      const fitBox=compact ? {left:0,top:0,
+        right:fieldTurn?.odd ? stripBox.fitHeight : stripBox.fitWidth,
+        bottom:fieldTurn?.odd ? stripBox.fitWidth : stripBox.fitHeight} : middle;
+      const stripFit=fitBox ? stripFitScale(fitBox,bounds,ratio) : Infinity;
       if (compact) {
         if (stripZoom!==null) stripZoom=limitPixelScale(stripZoom,view);
         selectedScale=stripShownScale=stripZoom ?? stripFit;
+        const unit=selectedScale/ratio;
+        inkLab.setStripScale(unit,view.scale===null,(fieldTurn?.odd ? viewHeight : viewWidth)*unit,
+          (fieldTurn?.odd ? viewWidth : viewHeight)*unit);
+        stripBox=inkLab.stripViewport() || stripBox;
+        middle=fieldTurn?.active ? fieldTurn.logicalBox(stripBox) : stripBox;
         // The raster turns with the field. The axis and outline use screen coordinates.
         fieldStage.style.setProperty("--strip-raster-clip",stripClip(middle,rect));
         fieldStage.style.setProperty("--strip-axis-clip",stripClip(stripBox,
@@ -14038,7 +14046,7 @@
       }
       const scale = compare ? 1 : selectedScale;
       const cssScale = scale / ratio;
-      if (inkLab?.levels) inkLab.setStripScale(selectedScale / ratio,view.scale===null);
+      if (inkLab?.levels && !compact) inkLab.setStripScale(selectedScale / ratio,view.scale===null);
       const canPan = canPanDraftField();
       const centerLimit = canPan ? panCenter : boundCenter;
       let centerOffset = 0, liftStop = null;
@@ -14115,7 +14123,7 @@
           view.x = axes.x + (rect.left + rect.width / 2 - (visible.left + visible.right) / 2) / cssScale;
         }
       }
-      canvas.classList.toggle("romb-zoomed", !wholeStudy && (hubTreeActive() || canPan || (wave && draftTwo && mainTab) ||
+      canvas.classList.toggle("romb-zoomed", !wholeStudy && (compact || hubTreeActive() || canPan || (wave && draftTwo && mainTab) ||
         viewWidth * cssScale > rect.width + 0.5 ||
         viewHeight * cssScale > (fullHeight ? Math.min(innerHeight, rect.height) : rect.height) + 0.5));
       if ((wholeStudy || rhombLayout) && fieldStage.dataset.scrollSide !== "center") delete fieldStage.dataset.scrollSide;
@@ -14177,8 +14185,12 @@
         y=Math.floor((p.y-rect.top)*ratio)-(field.H-1)/2*scale;
       }
       if (middle) {
-        const cx=(middle.left+middle.right-2*rect.left)*w/(2*rect.width);
-        const cy=(middle.top+middle.bottom-2*rect.top)*h/(2*rect.height);
+        // The visible intersection can be smaller than the requested 1:1
+        // picture. Its midpoint must never recenter a scrolled picture.
+        const anchor=compact ? {x:stripBox.centerX,y:stripBox.centerY} : null;
+        const point=anchor && (fieldTurn?.active ? fieldTurn.logicalPoint(anchor) : anchor);
+        const cx=((point?.x ?? (middle.left+middle.right)/2)-rect.left)*w/rect.width;
+        const cy=((point?.y ?? (middle.top+middle.bottom)/2)-rect.top)*h/rect.height;
         // Centre the strip independently of the saved pan of the standalone field.
         x=Math.round(cx-(bounds.left+bounds.right)/2*scale);
         y=Math.round(cy-(bounds.top+bounds.bottom)/2*scale);
@@ -24937,6 +24949,11 @@
       }
       const scrollBuilder=element===canvas && builder?.editing && event.pointerType==="touch" &&
         fieldBoard.classList.contains("romb-full-height");
+      if (element===canvas && stripShownScale!==null) {
+        const area=inkLab.stripViewport();
+        const p=fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
+        if (!area || p.x<area.left || p.x>=area.right || p.y<area.top || p.y>=area.bottom) return;
+      }
       if (!scrollBuilder && !element.classList.contains("romb-zoomed")) return;
       if (!action && element === canvas && (canPanDraftField() || hubTreeActive())) {
         event.preventDefault();
@@ -24983,7 +25000,11 @@
       const rect = element.getBoundingClientRect();
       const scale = scaleFor(rect, camera, box);
       const dx = event.clientX - drag.x;
-      if (element===canvas && hubTreeActive()) {
+      if (element===canvas && stripShownScale!==null) {
+        const dy=event.clientY-drag.y;
+        const delta=fieldTurn?.active ? fieldTurn.vector(dx,dy) : {x:dx,y:dy};
+        inkLab.panStrip(delta.x,delta.y);
+      } else if (element===canvas && hubTreeActive()) {
         hubPhasePan.x+=dx/scale;
         hubPhasePan.y+=(event.clientY-drag.y)/scale;
       } else if (element===canvas && fieldStack?.active) {

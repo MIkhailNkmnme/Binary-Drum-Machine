@@ -153,11 +153,150 @@
   }
   const clearance=2;
 
+  // Both rows use the same one-digit pitch. The logical range can be much
+  // larger than the screen, so keep only the visible checkboxes in the DOM.
+  function numberRow(rail,{label,name,min,max,state,apply,active,moveRange,queue}) {
+    const row=document.createElement('div'), cells=document.createElement('div');
+    row.className='number-row';
+    row.setAttribute('role','group');
+    row.setAttribute('aria-label',label);
+    const caption=document.createElement('span');
+    caption.textContent=label;
+    caption.setAttribute('aria-hidden','true');
+    cells.className='number-cells';
+    row.append(caption,cells);
+    rail.append(row);
+    let first=min, count=0, last=min, drag, edgeTimer, focus=min;
+    const pitch=11;
+    row.style.setProperty('--number-step',pitch+'px');
+    const clamp=n=>Math.max(min,Math.min(last-count+1,n));
+    const at=x=>first+Math.min(count-1,Math.max(0,Math.floor((x-cells.getBoundingClientRect().left)/pitch)));
+    function paint() {
+      const current=active();
+      for (let i=0;i<count;i++) {
+        const cell=cells.children[i], n=first+i;
+        const touched=drag && n>=drag.lo && n<=drag.hi;
+        const checked=String(touched ? drag.add : state(n));
+        if (cell.dataset.number!==String(n)) {
+          cell.dataset.number=n;
+          cell.textContent=String(n).split('').join('\n');
+          cell.title=name+' '+n;
+          cell.setAttribute('aria-label',cell.title);
+        }
+        if (cell.getAttribute('aria-checked')!==checked) cell.setAttribute('aria-checked',checked);
+        cell.toggleAttribute('data-current',current===n);
+        const tab=n===focus ? 0 : -1;
+        if (cell.tabIndex!==tab) cell.tabIndex=tab;
+      }
+    }
+    function refresh() {
+      if (drag || !row.clientWidth) return;
+      last=Math.max(min,max());
+      count=Math.min(last-min+1,100,Math.max(1,Math.floor((row.clientWidth-caption.offsetWidth-4)/pitch)));
+      first=clamp(first);
+      if (focus<first || focus>=first+count) focus=first;
+      while (cells.childElementCount>count) cells.lastChild.remove();
+      while (cells.childElementCount<count) {
+        const cell=document.createElement('span');
+        cell.setAttribute('role','checkbox');
+        cells.append(cell);
+      }
+      paint();
+    }
+    new ResizeObserver(refresh).observe(row);
+    function reveal(n) {
+      if (drag || !count || !Number.isFinite(n)) return;
+      first=clamp(n-Math.floor(count/2));
+      refresh();
+    }
+    function extend(n) {
+      if (drag.move) {
+        const [a,b]=drag.move;
+        const dx=Math.max(min-a,Math.min(n-drag.start,Math.max(0,last-(b===0xffffffff ? a : b))));
+        drag.lo=a+dx;
+        drag.hi=b===0xffffffff ? b : b+dx;
+      } else {
+        // Include skipped cells on fast pointer moves, also on reversing direction.
+        drag.lo=Math.min(drag.lo,n);
+        drag.hi=Math.max(drag.hi,n);
+      }
+      paint();
+    }
+    function scroll(by,x) {
+      const next=clamp(first+by);
+      if (next===first) return;
+      first=next;
+      if (drag) extend(at(x));
+      else refresh();
+    }
+    cells.addEventListener('wheel',e=>{
+      const delta=e.deltaX || e.deltaY;
+      if (!delta || !count) return;
+      e.preventDefault();
+      e.stopPropagation();
+      scroll(Math.sign(delta)*Math.min(10,count),e.clientX);
+    },{passive:false});
+    cells.onpointerdown=e=>{
+      if (!e.isPrimary || e.button!==0 || drag || !count) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const start=at(e.clientX);
+      const move=e.altKey && moveRange?.(start);
+      drag={id:e.pointerId,start,lo:start,hi:start,move,add:!!move || (!e.shiftKey && state(start)!==true)};
+      focus=start;
+      cells.setPointerCapture(e.pointerId);
+      cells.children[start-first].focus({preventScroll:true});
+      extend(start);
+    };
+    cells.onpointermove=e=>{
+      if (drag?.id!==e.pointerId) return;
+      clearInterval(edgeTimer);
+      if (queue?.()?.over(e)) return;
+      const box=cells.getBoundingClientRect(), x=e.clientX;
+      const dir=x<box.left ? -1 : x>=box.right ? 1 : 0;
+      if (dir) edgeTimer=setInterval(()=>scroll(dir,x),60);
+      extend(at(x));
+    };
+    function finish(e) {
+      if (!drag || (e.pointerId!==undefined && e.pointerId!==drag.id)) return;
+      clearInterval(edgeTimer);
+      const done=drag;
+      if (e.type==='pointerup' && !queue?.()?.drop(e,{level:done.start})) {
+        extend(at(e.clientX));
+        apply(done.lo,done.hi,done.add,done.move);
+      }
+      drag=null;
+      queue?.()?.cancelDrop();
+      if (cells.hasPointerCapture(done.id)) cells.releasePointerCapture(done.id);
+      refresh();
+    }
+    cells.onpointerup=cells.onpointercancel=cells.onlostpointercapture=finish;
+    cells.onkeydown=e=>{
+      if (drag) {
+        if (e.key==='Escape') { e.preventDefault(); finish(e); }
+        return;
+      }
+      const n=Number(e.target.dataset.number);
+      if (!Number.isInteger(n)) return;
+      const dest={ArrowLeft:n-1,ArrowRight:n+1,Home:min,End:last,PageUp:n-count,PageDown:n+count}[e.key];
+      if (!Number.isFinite(dest) && ![' ','Enter'].includes(e.key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (dest===undefined) { apply(n,n,state(n)!==true); refresh(); return; }
+      focus=Math.max(min,Math.min(last,dest));
+      if (focus<first || focus>=first+count) reveal(focus);
+      else paint();
+      cells.children[focus-first].focus({preventScroll:true});
+    };
+    return {refresh,reveal};
+  }
+
   // Keep the display sequence independent of the saved palette and of the
   // simulation clock. Player mode advances only when a new frame is displayed.
   function createQueue(rail,storage,activate) {
     const bar=document.createElement('div');
     bar.className='level-queue';
+    bar.id='romb-level-queue';
     bar.setAttribute('role','group');
     bar.setAttribute('aria-label','Очередь показа уровней и разрядов');
     const lane=document.createElement('div');
@@ -542,17 +681,39 @@
     sourceRow.append(original);
     body.append(sourceRow);
     let expanded=false, fieldScale=1, autoFit=true, focusBox=null;
-    function setScale(scale,fit) {
-      if (!(scale>0) || !Number.isFinite(scale) || (fieldScale===scale && autoFit===fit)) return;
+    let displayW=0, displayH=0, panX=0, panLimit=0, scrollHeightKey=0;
+    function setScale(scale,fit,width=0,height=0) {
+      if (!(scale>0) || !Number.isFinite(scale)) return;
+      if (fieldScale===scale && autoFit===fit && displayW===width && displayH===height) return;
+      if (width!==displayW) panX=0;
+      displayW=width;
+      displayH=height;
       fieldScale=scale;
       autoFit=fit;
-      if (isOpen() && (stacked() || (!onField() && options().parityOnly))) arrange();
+      if (isOpen() && (onField() || options().parityOnly)) arrange();
     }
     const currentPart=el('output',{className:'parity-current'});
     currentPart.setAttribute('aria-live','polite');
     const onField=()=>!!grid && !popup && !expanded && isOpen();
     let columnMode=false, stack=null;
     const stacked=()=>columnMode && onField();
+    const ranks=levelRail && numberRow(levelRail,{
+      label:'Разряды',name:'Разряд',min:1,max:()=>cards.length,
+      active:()=>options().parityOnly?.depth,
+      state(depth){
+        const a=previews.has(keyOf(0,depth)), b=previews.has(keyOf(1,depth));
+        return a===b ? a : 'mixed';
+      },
+      apply(lo,hi,add){
+        const next=new Set(previews);
+        for (let n=lo;n<=hi;n++) for (const side of [0,1]) {
+          const key=keyOf(side,n);
+          if (add) next.add(key);
+          else next.delete(key);
+        }
+        setPreviews(next);
+      }
+    });
     const queue=levelRail && createQueue(levelRail,previewStorage,activateStep);
     stackButton.onclick=()=>{
       columnMode=!columnMode;
@@ -626,6 +787,11 @@
         else afterReturn.before(levelRail);
       }
       root.toggleAttribute('data-column',stacked());
+      if (!onField() || stacked()) {
+        scrollBar.hidden=true;
+        scrollHeightKey=0;
+        panX=0;
+      }
       if (!stacked()) stack=null;
       if (!onField()) {
         if (fieldArea) redraw?.();
@@ -729,7 +895,9 @@
       mainOutline=outline;
       if (resetTrack && snapshot) sync(snapshot,cards.length,true);
     }
+    const tileSizes=new WeakMap();
     function placeTile(box,x,y,w,h) {
+      tileSizes.set(box,{w,h});
       box.style.setProperty('--tile-x',x+'px');
       box.style.setProperty('--tile-y',y+'px');
       box.style.setProperty('--tile-w',w+'px');
@@ -762,7 +930,30 @@
       for (const card of visible) nearby.add(card);
       schedule();
     }
-    rows.addEventListener('scroll',visibleStack,{passive:true});
+    // The transparent centre passes input through to the canvas. Keep the
+    // scrollbar interactive without adding an input layer over the drawing.
+    const scrollBar=el('div',{className:'parity-scroll',hidden:true,title:'Прокрутить поле и миниатюры'});
+    const scrollSpace=scrollBar.appendChild(el('div'));
+    root.append(scrollBar);
+    scrollBar.addEventListener('scroll',()=>{
+      if (!scrollBar.hidden) rows.scrollTop=scrollBar.scrollTop;
+    },{passive:true});
+    rows.addEventListener('scroll',()=>{
+      if (stacked()) visibleStack();
+      else if (onField()) arrange();
+    },{passive:true});
+    rows.addEventListener('wheel',e=>{
+      if (!onField() || stacked() || e.ctrlKey || scrollBar.hidden) return;
+      e.preventDefault();
+      e.stopPropagation();
+      rows.scrollTop+=e.deltaY*(e.deltaMode===1 ? 16 : e.deltaMode===2 ? rows.clientHeight : 1);
+    },{passive:false});
+    function pan(dx,dy) {
+      if (!onField() || stacked()) return;
+      panX=Math.max(-panLimit,Math.min(panLimit,panX+dx));
+      rows.scrollTop-=dy;
+      arrange();
+    }
     function stackColumns(chosen,frame,left,right,w,h,ratio) {
       // The column keeps the original as its first row.
       const items=[];
@@ -833,49 +1024,54 @@
       if (levelRail) levelRail.style.setProperty('--rail-gutter',Math.max(0,gutter)+'px');
       const left=gutter, right=w-gutter;
       if (stacked()) return stackColumns(chosen,frame,left,right,w,h,ratio);
-      // Reserve the same cells for a given viewport and path, regardless of
-      // the current rank count, selected rank or zoom of the real field.
+      // Only the main picture follows the camera. Derive the thumbnail
+      // pitch and the fit scale from the unzoomed slot to avoid feedback.
       const width=Math.max(1,right-left), cx=w/2;
-      const fieldW=Math.min(width*.48,h*.74/ratio), fieldH=fieldW*ratio;
-      const pitch=Math.min(fieldW/4,(width-fieldW)/4,width/9), rowH=pitch*ratio;
-      const top=(h-fieldH-rowH)*.2;
-      const below=top+fieldH;
+      const fitWidth=Math.min(width*.48,h*.74/ratio), fitHeight=fitWidth*ratio;
+      const pitch=Math.min(fitWidth/4,(width-fitWidth)/4,width/9), rowH=pitch*ratio;
+      const fieldW=Math.min(width,Math.max(fitWidth,displayW+2));
+      const fieldH=Math.max(fitHeight,displayH+2);
+      panLimit=Math.max(0,(displayW+2-fieldW)/2);
+      panX=Math.max(-panLimit,Math.min(panLimit,panX));
+      const top=Math.max(0,(h-fieldH-rowH)*.2), below=top+fieldH;
       const limit=Math.min(2048,Math.max(128,Math.ceil(2*Math.max(pitch,rowH)*(devicePixelRatio||1))));
       if (previewLimit!==limit) generation++;
       previewLimit=limit;
-      body.style.width=w+'px';
-      body.style.height=h+'px';
-      function tile(box,centre,y,step) {
-        if (!box) return;
-        const size=Math.max(1,step-clearance/Math.min(1,ratio));
-        placeTile(box,centre-size/2,y+(step-size)*ratio/2,size,Math.max(1,size*ratio));
-      }
-      // Fill two columns on each side from the centre out, top to bottom.
-      // The next row grows outwards from the single uncoloured source.
-      tile(original,cx,below,pitch);
-      const sideRows=4, sideCount=sideRows*2, lowerCount=4;
+      const columns=Math.min(2,Math.floor((width-fieldW)/(2*pitch)));
+      const sideRows=Math.max(4,Math.floor(fieldH/rowH)), sideCount=sideRows*columns;
       const sideTop=top+(fieldH-sideRows*rowH)/2;
-      // Reserve the remaining rows for the upper bits of a 32-bit level.
-      // Their capacity is fixed too, so appending a pair cannot reflow a row.
-      const extra=32-sideCount-lowerCount;
-      let small=0, perRow=1;
-      for (let n=1;n<=extra;n++) {
-        const size=Math.min(pitch,width/(2*n),(h-below-rowH)/(Math.ceil(extra/n)*ratio));
-        if (size>small) { small=size; perRow=n; }
+      const lowerRows=Math.max(1,Math.ceil((pairs.length-sideCount)/4));
+      body.style.width=w+'px';
+      body.style.height=Math.ceil(Math.max(h,below+lowerRows*rowH))+'px';
+      function tile(box,centre,y) {
+        if (!box) return;
+        const size=Math.max(1,pitch-clearance/Math.min(1,ratio));
+        placeTile(box,centre-size/2,y+(pitch-size)*ratio/2,size,Math.max(1,size*ratio));
       }
+      // Move whole columns below the picture if they no longer fit beside it.
+      tile(original,cx,below);
       pairs.forEach((pair,i)=>{
-        const k=i-sideCount, j=k-lowerCount;
-        const step=j<0 ? pitch : small;
-        const distance=k<0 ? fieldW/2+(i%2+.5)*pitch :
-          j<0 ? (k+1)*pitch : (j%perRow+.5)*step;
-        const y=k<0 ? sideTop+Math.floor(i/2)*rowH :
-          j<0 ? below : below+rowH+Math.floor(j/perRow)*step*ratio;
-        tile(pair[1],cx-distance,y,step);
-        tile(pair[0],cx+distance,y,step);
+        const k=i-sideCount;
+        const distance=k<0 ? fieldW/2+(i%columns+.5)*pitch : (k%4+1)*pitch;
+        const y=k<0 ? sideTop+Math.floor(i/columns)*rowH : below+Math.floor(k/4)*rowH;
+        tile(pair[1],cx-distance,y);
+        tile(pair[0],cx+distance,y);
       });
-      const x=frame.left+rows.clientLeft+2+cx, y=frame.top+2+top;
-      updateArea({column:false,left:x-fieldW/2,right:x+fieldW/2,
-        top:y,bottom:y+fieldH,playerTop:frame.bottom});
+      if (scrollHeightKey!==fieldH) {
+        scrollHeightKey=fieldH;
+        rows.scrollTop=Math.max(0,(fieldH-h)/2);
+      }
+      scrollBar.hidden=rows.scrollHeight<=rows.clientHeight;
+      if (!scrollBar.hidden) {
+        scrollBar.style.height=rows.clientHeight+'px';
+        scrollSpace.style.height=rows.scrollHeight+'px';
+        scrollBar.scrollTop=rows.scrollTop;
+      }
+      const x=frame.left+rows.clientLeft+2+cx, y=frame.top+2+top-rows.scrollTop;
+      const visibleTop=Math.max(frame.top+2,y);
+      updateArea({column:false,left:x-fieldW/2,right:x+fieldW/2,top:visibleTop,
+        bottom:Math.max(visibleTop,Math.min(frame.bottom-2,y+fieldH)),playerTop:frame.bottom,
+        fitWidth,fitHeight,centerX:x+panX,centerY:y+fieldH/2});
     }
     function arrange(){
       if (!isOpen() || !cards.length || !bounds.length) return;
@@ -1097,6 +1293,11 @@
     }
     function choose(part){
       const old=options().parityOnly;
+      // A click in a lower row must bring the chosen picture back into view.
+      if (onField() && !stacked() && fieldArea &&
+          (fieldArea.centerY<fieldArea.top || fieldArea.centerY>=fieldArea.bottom)) {
+        rows.scrollTop=Math.max(0,(scrollHeightKey-rows.clientHeight+4)/2);
+      }
       queue?.stop();
       select(gallery() && part && old?.depth===part.depth && old.side===part.side ? null : part);
       showField();
@@ -1162,6 +1363,7 @@
         const pressed=String(previews.has(key));
         if (button.getAttribute('aria-pressed')!==pressed) button.setAttribute('aria-pressed',pressed);
       }
+      ranks?.refresh();
       const allPressed=String(!previews.size);
       if (all.getAttribute('aria-pressed')!==allPressed) all.setAttribute('aria-pressed',allPressed);
     }
@@ -1369,7 +1571,69 @@
       }
       return sourceOutlines.get(area);
     }
+    // A preview pixel may span several source cells. Measure intersections in
+    // integer units of the two grids, before rounding the final colour channels.
+    const sumsBySide=[];
+    function previewTarget(canvas,box,index,width,height,turns) {
+      const rotated=turns%2;
+      const W=rotated ? height : width, H=rotated ? width : height;
+      const size=onField() && !stacked() && tileSizes.get(box);
+      const ctx=canvas.getContext('2d');
+      if (!size) {
+        // Preserve the column and separate-window raster, including its
+        // sampling origin before a quarter turn. No colour buffers here.
+        const sample=Math.max(1,Math.ceil(Math.max(W,H)/(onField() ? previewLimit : 2048)));
+        const w=Math.ceil(W/sample), h=Math.ceil(H/sample), image=ctx.createImageData(w,h);
+        return {ctx,image,words:new Uint32Array(image.data.buffer),W,H,w,h,sample,turns};
+      }
+      const dpr=devicePixelRatio || 1;
+      const span=bounds.length>1 ? size.h*H/W/bounds.reduce((total,b)=>
+        total+(b.turns%2 ? b.width/b.height : b.height/b.width),0) : size.h;
+      const w=Math.min(W,previewLimit,Math.max(1,Math.round(size.w*dpr)));
+      const h=Math.min(H,previewLimit,Math.max(1,Math.round(span*dpr)));
+      const image=ctx.createImageData(w,h);
+      const target={ctx,image,words:new Uint32Array(image.data.buffer),W,H,w,h};
+      if (w<W || h<H) {
+        const length=w*h*5;
+        let sums=sumsBySide[index];
+        if (!sums || sums.length<length) sums=sumsBySide[index]=new Float64Array(length);
+        else sums.fill(0,0,length);
+        target.sums=sums;
+      }
+      return target;
+    }
+    function addPreview(target,x,y,word) {
+      const {W,H,w,h,sums}=target;
+      if (!sums) {
+        const {sample,turns}=target;
+        if (sample>1) {
+          x=turns===1 || turns===2 ? w-1-Math.floor((W-1-x)/sample) : Math.floor(x/sample);
+          y=turns===2 || turns===3 ? h-1-Math.floor((H-1-y)/sample) : Math.floor(y/sample);
+        }
+        target.words[y*w+x]=word;
+        return;
+      }
+      const x0=x*w, y0=y*h, x1=x0+w, y1=y0+h;
+      for (let v=Math.floor(y0/H);v*H<y1;v++) {
+        const dy=Math.min(y1,(v+1)*H)-Math.max(y0,v*H);
+        for (let u=Math.floor(x0/W);u*W<x1;u++) {
+          const weight=dy*(Math.min(x1,(u+1)*W)-Math.max(x0,u*W));
+          const a=weight*(word>>>24), p=(v*w+u)*5;
+          sums[p]+=(word&255)*a;
+          sums[p+1]+=((word>>>8)&255)*a;
+          sums[p+2]+=((word>>>16)&255)*a;
+          sums[p+3]+=a;
+          sums[p+4]+=weight;
+        }
+      }
+    }
     function paintPreview(target,box) {
+      const {sums,words}=target;
+      if (sums) for (let p=0,i=0;p<words.length;p++,i+=5) {
+        const a=sums[i+3];
+        if (a) words[p]=Math.round(sums[i]/a) | Math.round(sums[i+1]/a)<<8 |
+          Math.round(sums[i+2]/a)<<16 | Math.round(a/sums[i+4])<<24;
+      }
       const {image,ctx}=target, canvas=ctx.canvas;
       const inline=onField() && bounds.length===1 && !!traceFieldOutline;
       const common=inline && fieldOutline();
@@ -1404,15 +1668,8 @@
       const counts=[0,0];
       snapshot.sources.forEach(({W,val,ink},block)=>{
         const {left,top,width,height,turns=0}=bounds[block];
-        const scale=Math.max(1,Math.ceil(Math.max(width,height)/(inline ? previewLimit : 2048)));
-        const cols=Math.ceil(width/scale),lines=Math.ceil(height/scale);
-        const w=turns%2 ? lines : cols,h=turns%2 ? cols : lines;
-        const images=sides.map(({box,canvases})=>{
-          if (box.hidden) return null;
-          const canvas=canvases[block];
-          const ctx=canvas.getContext('2d'), image=ctx.createImageData(w,h);
-          return {ctx,image,words:new Uint32Array(image.data.buffer)};
-        });
+        const images=sides.map(({box,canvases},side)=>box.hidden ? null :
+          previewTarget(canvases[block],box,side,width,height,turns));
         // Reuse the first visible scan even when rank one is filtered out.
         let centre;
         const sourceDepth=stacked() ? stack?.items[0].card.depth : cards.find(card=>!card.node.hidden)?.depth;
@@ -1420,14 +1677,11 @@
         const level=stacked() ? options().queueLevel : undefined;
         const mono=inline && !stacked();
         if (gallery() && depth===sourceDepth) {
-          const canvas=originalCanvases[block];
-          const ctx=canvas.getContext('2d'), image=ctx.createImageData(w,h);
-          centre={ctx,image,words:new Uint32Array(image.data.buffer)};
+          centre=previewTarget(originalCanvases[block],original,2,width,height,turns);
         }
         if (!centre && !images[0] && !images[1]) return;
         const totals=[0,0];
         for (let y=0;y<height;y++) {
-          const py=Math.floor(y/scale);
           for (let x=0,k=(top+y)*W+left;x<width;x++,k++) {
             const bit=val[k];
             if (bit<0) continue;
@@ -1436,19 +1690,18 @@
             const key=n*2+bit;
             let word=inline ? originalInk(snapshot.sources[block],k) : colours.get(key);
             if (word===undefined) {word=colour(n,bit);colours.set(key,word);}
-            const px=Math.floor(x/scale);
-            const pixel=turns===1 ? px*w+w-1-py : turns===2 ? (h-1-py)*w+w-1-px :
-              turns===3 ? (h-1-px)*w+py : py*w+px;
+            const px=turns===1 ? height-1-y : turns===2 ? width-1-x : turns===3 ? y : x;
+            const py=turns===1 ? x : turns===2 ? height-1-y : turns===3 ? width-1-x : y;
             if (target) {
               totals[side]++;
-              if (word) target.words[pixel]=word;
+              if (word) addPreview(target,px,py,word);
             }
             if (centre && (level===undefined || n===level) && (!selected || selected.side===side)) {
               // Read the binary source even when the palette hides this level.
               const sourceWord=mono ? (bit ? 0xffffffff : 0xff000000) :
                 level!==undefined ? originalInk(snapshot.sources[block],k,true) :
                 inline ? word : originalInk(snapshot.sources[block],k);
-              if (sourceWord) centre.words[pixel]=sourceWord;
+              if (sourceWord) addPreview(centre,px,py,sourceWord);
             }
           }
         }
@@ -1477,6 +1730,7 @@
       focusBox=null;
       root.removeAttribute('data-comparing');
       currentPart.remove();
+      sumsBySide.length=0;
       originalCanvases.length=0;
       original.removeAttribute('data-outlined');
       shapes.delete(original);
@@ -1532,6 +1786,7 @@
         card.node.remove();
       }
       while (cards.length<maxDepth) add(cards.length+1);
+      if (layoutChanged) ranks?.refresh();
       if (layoutChanged) {
         while (originalCanvases.length>bounds.length) originalCanvases.pop().remove();
         for (const [i,b] of bounds.entries()) {
@@ -1570,11 +1825,11 @@
       if (grid || layoutChanged || only || focusBox || gallery()) arrange();
       schedule();
     }
-    return {sync,clear,open,close,isOpen,setScale,showControls,togglePreview,
+    return {sync,clear,open,close,isOpen,setScale,pan,showControls,togglePreview,
       trackDepths,setMainOutline,queue,
       viewport:()=>onField() && rows.clientWidth ? fieldArea : null,
       reposition(){if (controlsOnly) placePanel();}
     };
   }
-  window.RhombParityStrip={mount,bindPair,bindRectangle};
+  window.RhombParityStrip={mount,bindPair,bindRectangle,numberRow};
 })();

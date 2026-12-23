@@ -1665,7 +1665,7 @@
           track.append(handle);
           return handle;
         });
-        let limit=1, pointer, lastBins=null, peak=0, drawn, refreshCells, revealLevel, brush;
+        let limit=1, pointer, lastBins=null, peak=0, drawn, refreshCells, revealLevel;
         // Reserve one position after the highest level for an open upper bound.
         function drawRange() {
           const lo=Math.max(0,Math.min(limit-1,from.valueAsNumber || 0));
@@ -1694,7 +1694,7 @@
               stats.title=(grid ? 'Сетка уровней. Нажмите для выбора номеров. ' : '')+(bins?.size ? 'Разных уровней в кадре с учётом скрытых — '+bins.size+'. Наибольший номер — '+peak : info);
             }
           }
-          if (pointer || brush) return;
+          if (pointer) return;
           const high=to.valueAsNumber;
           limit=1+Math.min(lastLevel,Math.max(peak,from.valueAsNumber || 0,high===lastLevel ? 0 : high || 0));
           if (high===lastLevel) to.value='';
@@ -1772,149 +1772,38 @@
           syncRange();
         };
         if (grid) {
-          // The upper track covers all levels. Only materialise the visible
-          // integer cells below it, including gaps and hidden levels.
           levelRail=el('div',{className:'level-rail'});
-          track.before(levelRail);
-          const cells=el('div',{className:'level-cells',role:'group'});
-          cells.setAttribute('aria-label','Видимость уровней. Колесо или стрелки для прокрутки');
-          const marker=el('span',{className:'level-window'});
-          marker.setAttribute('aria-hidden','true');
-          track.prepend(marker);
-          track.title+=' Shift и щелчок на шкале переводят ряд ячеек к нужному номеру.';
-          levelRail.append(track,cells);
-          let first=0, count=0, edgeTimer, lastDraw;
-          const clampFirst=n=>Math.max(0,Math.min(n,limit-count));
-          const cellAt=x=>{
-            const box=cells.getBoundingClientRect();
-            const col=Math.floor((x-box.left)*count/Math.max(1,box.width));
-            return first+Math.min(count-1,Math.max(0,col));
-          };
-          function selection(start,end,move) {
-            if (!move || start===end) return [Math.min(start,end),Math.max(start,end)];
-            const [a,b]=move;
-            const delta=Math.max(-a,Math.min(end-start,Math.max(0,limit-1-(b===lastLevel ? a : b))));
-            return [a+delta,b===lastLevel ? b : b+delta];
-          }
-          refreshCells=()=>{
-            const width=cells.clientWidth;
-            if (!width) return;
-            const unit=Math.max(15,cells.clientHeight);
-            if (!brush) count=Math.min(limit,Math.max(1,Math.floor(width/(unit*(1.5+String(limit-1).length*.55)))));
-            const level=stripStep?.level;
-            if (!brush && !pointer && level!==undefined && level<limit && level!==lastDraw?.level &&
-                (level<first || level>=first+count)) first=level-Math.floor(count/2);
-            first=clampFirst(first);
-            const range=brush && selection(brush.start,brush.end,brush.move);
-            const key=[first,count,limit,range?.[0],range?.[1]].join('/');
-            if (lastDraw?.key===key && lastDraw.mask===o.hiddenLevels && lastDraw.level===level) return;
-            lastDraw={key,mask:o.hiddenLevels,level};
-            marker.style.setProperty('--first',first/limit);
-            marker.style.setProperty('--span',count/limit);
-            while (cells.childElementCount>count) cells.lastChild.remove();
-            for (let i=0;i<count;i++) {
-              let button=cells.children[i];
-              if (!button) {
-                button=el('button',{type:'button',className:'gz-hx'});
-                cells.append(button);
-              }
-              const n=first+i, hidden=levelHidden(n);
-              button.textContent=String(n);
-              button.dataset.level=n;
-              button.title=(hidden ? 'Вернуть' : 'Скрыть')+' уровень '+n+
-                ' · протяните для выбора, перетащите скрытый участок для сдвига, Shift для возврата';
-              button.setAttribute('aria-label','Скрыть уровень '+n);
-              button.toggleAttribute('data-current',n===level);
-              button.setAttribute('aria-pressed',String(hidden));
-              button.toggleAttribute('data-brushed',!!range && range[0]<=n && n<=range[1]);
+          const numbers=window.RhombParityStrip.numberRow(levelRail,{
+            label:'Уровни',name:'Уровень',min:0,max:()=>Math.max(99,limit-1),
+            state:levelHidden,active:()=>stripStep?.level,queue:()=>strip?.queue,
+            moveRange:n=>o.hiddenLevels.find(([a,b])=>a<=n && n<=b),
+            apply(lo,hi,add,move){
+              const mask=move ? withoutRange(o.hiddenLevels,...move) : o.hiddenLevels;
+              fixedRanges=withoutRange(mask,lo,hi);
+              liveMask=o.hiddenLevels=add ? mergeRanges([...fixedRanges,[lo,hi]]) : fixedRanges.slice();
+              setBounds(add ? lo : '',add && hi!==lastLevel ? hi : '');
+              levelInks.clear();
+              saveColors();
             }
-          };
-          revealLevel=n=>{
-            if (!Number.isFinite(n) || !count) return;
-            first=clampFirst(Math.round(n)-Math.floor(count/2));
-            refreshCells();
-          };
-          new ResizeObserver(refreshCells).observe(cells);
-          cells.addEventListener('wheel',e=>{
-            const delta=e.deltaX || e.deltaY;
-            if (!delta) return;
-            e.preventDefault();
-            e.stopPropagation();
-            first=clampFirst(first+Math.sign(delta)*Math.max(1,Math.floor(count/4)));
-            if (brush) brush.end=cellAt(e.clientX);
-            refreshCells();
-          },{passive:false});
-          function commitCells({start,end,move,restore}) {
-            const [lo,hi]=selection(start,end,move);
-            const shifting=move && start!==end;
-            let mask=o.hiddenLevels;
-            if (shifting) mask=withoutRange(mask,...move);
-            const show=!shifting && (restore || (start===end && levelHidden(start)));
-            fixedRanges=withoutRange(mask,lo,hi);
-            liveMask=o.hiddenLevels=show ? fixedRanges.slice() : mergeRanges([...fixedRanges,[lo,hi]]);
-            setBounds(show ? '' : lo,show || hi===lastLevel ? '' : hi);
-            levelInks.clear();
-            saveColors();
+          });
+          refreshCells=numbers.refresh;
+          revealLevel=numbers.reveal;
+          // Keep the normal range inputs in the palette. The field has only
+          // the two number rows until the user opens the optional queue.
+          const queueButton=paletteButton(bounds,'Очередь','Показать или скрыть очередь автошага под разрядами',()=>{
+            if (!strip?.isOpen()) strip?.open();
+            showQueue(!levelRail.hasAttribute('data-queue'));
+          });
+          queueButton.className='gz-hx';
+          queueButton.setAttribute('aria-controls','romb-level-queue');
+          function showQueue(visible) {
+            levelRail.toggleAttribute('data-queue',visible);
+            queueButton.setAttribute('aria-expanded',String(visible));
+            if (storage) try { localStorage.setItem(storage+'.queue-visible',visible ? '1' : '0'); } catch {}
           }
-          cells.onpointerdown=e=>{
-            if (!e.isPrimary || e.button!==0 || brush || pointer || !count) return;
-            e.preventDefault();
-            const target=e.target.closest('button');
-            const start=target ? Number(target.dataset.level) : cellAt(e.clientX);
-            const move=!e.shiftKey && o.hiddenLevels.find(([a,b])=>a<=start && start<=b);
-            brush={id:e.pointerId,start,end:start,move,restore:e.shiftKey};
-            cells.setPointerCapture(e.pointerId);
-            cells.children[start-first].focus({preventScroll:true});
-            refreshCells();
-          };
-          cells.onpointermove=e=>{
-            if (brush?.id!==e.pointerId) return;
-            const box=cells.getBoundingClientRect(), x=e.clientX;
-            const direction=x<box.left ? -1 : x>=box.right ? 1 : 0;
-            clearInterval(edgeTimer);
-            if (strip?.queue?.over(e)) return;
-            if (direction) edgeTimer=setInterval(()=>{
-              const next=clampFirst(first+direction);
-              if (!brush || first===next) return clearInterval(edgeTimer);
-              first=next;
-              brush.end=cellAt(x);
-              refreshCells();
-            },65);
-            brush.end=cellAt(x);
-            refreshCells();
-          };
-          function finishCells(e) {
-            if (!brush || (e.pointerId!==undefined && e.pointerId!==brush.id)) return;
-            clearInterval(edgeTimer);
-            const selected=brush;
-            brush=null;
-            if (cells.hasPointerCapture(selected.id)) cells.releasePointerCapture(selected.id);
-            if (e.type==='pointerup' && !strip?.queue?.drop(e,{level:selected.start})) {
-              const box=cells.getBoundingClientRect();
-              if (e.clientY>=box.top && e.clientY<box.bottom) commitCells(selected);
-            }
-            strip?.queue?.cancelDrop();
-            syncRange();
-          }
-          cells.onpointerup=cells.onpointercancel=cells.onlostpointercapture=finishCells;
-          cells.onclick=e=>{
-            const button=e.target.closest('button');
-            if (!button || e.detail) return;
-            const start=Number(button.dataset.level);
-            commitCells({start,end:start});
-          };
-          cells.onkeydown=e=>{
-            if (e.key==='Escape' && brush) { e.preventDefault(); finishCells(e); return; }
-            if (brush) return;
-            const n=Number(e.target.dataset.level);
-            const dest={ArrowLeft:n-1,ArrowRight:n+1,Home:0,End:limit-1,PageUp:n-count,PageDown:n+count}[e.key];
-            if (!Number.isFinite(dest)) return;
-            e.preventDefault();
-            e.stopPropagation();
-            const next=Math.min(limit-1,Math.max(0,dest));
-            if (next<first || next>=first+count) revealLevel(next);
-            cells.children[next-first]?.focus({preventScroll:true});
-          };
+          let visible=false;
+          if (storage) try { visible=localStorage.getItem(storage+'.queue-visible')==='1'; } catch {}
+          showQueue(visible);
         }
         const editor=el('div',{id:'romb-level-list',hidden:true});
         let discrete=false;
@@ -2783,7 +2672,8 @@
       rememberLevel:(...args)=>rememberLevel?.(...args),
       updateTable,
       setStripOutline:outline=>strip?.setMainOutline(outline),
-      setStripScale:(scale,fit)=>strip?.setScale(scale,fit),
+      setStripScale:(scale,fit,width,height)=>strip?.setScale(scale,fit,width,height),
+      panStrip:(dx,dy)=>strip?.pan(dx,dy),
       stripViewport:()=>strip?.viewport(),
       capture:()=>({...o}),load:(value,{persist=true}={})=>{
         o=settings(value);
