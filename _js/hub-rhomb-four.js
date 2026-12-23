@@ -379,10 +379,50 @@
     syncLens();
     return true;
   }
+  const zenButton=document.querySelector('[data-hub-view="zen"]');
+  const screenRoot=document.documentElement;
+  const fullElement=()=>document.fullscreenElement || document.webkitFullscreenElement;
+  let zenFullscreen=false;
+  async function changeZenScreen(open) {
+    if (open) {
+      // Leave a pre-existing fullscreen session under its owner's control.
+      if (fullElement() || zenFullscreen) return;
+      const request=screenRoot.requestFullscreen || screenRoot.webkitRequestFullscreen;
+      zenFullscreen=true;
+      try {
+        if (!request) throw new Error();
+        await request.call(screenRoot);
+      } catch {
+        zenFullscreen=false;
+        if (zen) window.HubSnapshot.notify('Дзен включён. Браузер не разрешил открыть страницу на весь экран.');
+      }
+    } else if (zenFullscreen && fullElement()===screenRoot) {
+      zenFullscreen=false;
+      const exit=document.exitFullscreen || document.webkitExitFullscreen;
+      try { await exit.call(document); } catch { /* The browser may already be exiting. */ }
+    }
+  }
+  function onZenScreenChange() {
+    if (!zenFullscreen) return;
+    if (!fullElement()) {
+      zenFullscreen=false;
+      if (zen) setZen(false);
+    } else if (!zen) {
+      // A second press can precede the browser's entry event.
+      changeZenScreen(false);
+    }
+  }
+  document.addEventListener('fullscreenchange',onZenScreenChange);
+  document.addEventListener('webkitfullscreenchange',onZenScreenChange);
   function setZen(value){
-    zen=value;document.body.classList.toggle('hubLayerZen',zen);
+    const changed=zen!==value;
+    zen=value;
+    if (changed) changeZenScreen(zen);
+    document.body.classList.toggle('hubLayerZen',zen);
     document.dispatchEvent(new Event('hubSceneChange'));
-    const button=document.querySelector('[data-hub-view="zen"]');button.setAttribute('aria-pressed',String(zen));button.title=zen?'Выйти из дзена':'Включить дзен';button.setAttribute('aria-label',button.title);
+    zenButton.setAttribute('aria-pressed',String(zen));
+    zenButton.title=zen?'Выйти из Дзена':'Включить Дзен на весь экран';
+    zenButton.setAttribute('aria-label',zenButton.title);
     send(rhomb,{type:'zerk-hub-view',zen}); syncLens();
   }
   rhomb.addEventListener('load',()=>document.body.classList.remove('hubPhaseView'));
