@@ -3466,7 +3466,7 @@
           cells:new Uint8Array(viewWidth * viewHeight)};
       }
       const {words, cells, columns, rows} = raster;
-      const mix=options.phaseMixer?.(canvas);
+      const mix=options.phaseMixer?.(canvas,{scale:pixelsPerCell,x:-originX,y:-originY,bounds});
       if (snapshot.phaseZoom && pixelsPerCell<1) {
         cells.fill(0);
         averageColors({width:viewWidth,height:viewHeight,scale:pixelsPerCell,x:-originX,y:-originY,words,
@@ -3770,8 +3770,9 @@
       if (pan.box) { sweep(event); return; }
       overview = false;
       const scale = snapshot.ratio / pixelsPerCell;
-      camera[0] = pan.start[0] - dx*scale;
-      camera[1] = pan.start[1] - dy*scale;
+      const cells=options.discreteGrid?.() && pixelsPerCell>=1 ? Math.trunc : value=>value;
+      camera[0] = pan.start[0] - cells(dx*scale);
+      camera[1] = pan.start[1] - cells(dy*scale);
       if (sides) limitSideCamera();
       schedule();
     });

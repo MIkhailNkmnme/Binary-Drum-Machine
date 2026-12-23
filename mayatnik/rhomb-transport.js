@@ -111,11 +111,11 @@ window.RhombTransport = (() => {
     }
   }
 
-  function bindSpeed(speed, speedValue, modern, preview = null) {
-    // The old maximum has its own landing; the final zone snaps to unlimited.
+  function bindSpeed(speed, speedValue, modern, preview = null, clickMax = false) {
+    // In Romb-2 the two fastest modes share the rightmost position.
     // Numeric values and native keyboard increments remain 0…117.
     let speedPointer = null, speedGrip = null, speedLimit = 117;
-    let geometry = null;
+    let geometry = null, fastPress = null;
     function measure() {
       const rect = speed.getBoundingClientRect();
       return {left:rect.left, width:speed.clientWidth, scale:rect.width ? speed.clientWidth / rect.width : 0};
@@ -130,7 +130,9 @@ window.RhombTransport = (() => {
       const position = clamp(speedGrip
         ? speedGrip.start + (x - speedGrip.x) / (preview && travel > 0 ? travel : Math.max(90, travel))
         : (x - hubSliderThumbHalf) / Math.max(1, travel), 0, 1);
-      const value = position >= 0.96 ? speedLimit : Math.round(Math.min(1, position / 0.92) * 116);
+      if (fastPress && Math.hypot(event.clientX-fastPress.x,event.clientY-fastPress.y)>3) fastPress=null;
+      const value = clickMax ? (fastPress ? speed.valueAsNumber : Math.round(position*116))
+        : position >= 0.96 ? speedLimit : Math.round(Math.min(1, position / 0.92) * 116);
       if (preview) {
         preview(value,position,width);
         return value;
@@ -142,16 +144,17 @@ window.RhombTransport = (() => {
     function startSpeedDrag(event) {
       if (Number(speed.max) !== 117 || event.button !== 0 || speed.disabled || speedPointer!==null) return;
       event.preventDefault();
-      // The standalone scrubber can reach maximum in one continuous drag.
       speedLimit = modern && !preview && speed.valueAsNumber < 116 ? 116 : 117;
       const bounds=measure();
       if (!bounds.scale) return;
       if (preview) geometry=bounds;
       const atScreen = modern && !preview && speed.valueAsNumber === 116;
-      if (event.currentTarget === speedValue || (atScreen &&
-          event.clientX >= speed.getBoundingClientRect().right - hubSliderThumbWidth)) {
-        speedGrip={x:(event.clientX-bounds.left)*bounds.scale,
-          start:speed.valueAsNumber===117 ? 1 : .92*speed.valueAsNumber/116};
+      const x=(event.clientX-bounds.left)*bounds.scale;
+      const onGrip=event.currentTarget===speedValue || x>=bounds.width-hubSliderThumbWidth;
+      if (clickMax && speed.valueAsNumber>=116 && onGrip) fastPress={x:event.clientX,y:event.clientY};
+      if (event.currentTarget === speedValue || fastPress || (atScreen && onGrip)) {
+        speedGrip={x,start:clickMax ? Math.min(1,speed.valueAsNumber/116)
+          : speed.valueAsNumber===117 ? 1 : .92*speed.valueAsNumber/116};
       }
       speedPointer = event.pointerId;
       speed.focus({preventScroll:true});
@@ -165,8 +168,9 @@ window.RhombTransport = (() => {
     });
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) speed.addEventListener(type, event => {
       if (event.pointerId !== speedPointer) return;
-      const value = type === "pointerup" && !speed.disabled ? moveSpeedPointer(event) : undefined;
-      speedPointer = speedGrip = geometry = null;
+      let value = type === "pointerup" && !speed.disabled ? moveSpeedPointer(event) : undefined;
+      if (fastPress && value!==undefined) value=speed.valueAsNumber===116 ? 117 : 116;
+      speedPointer = speedGrip = geometry = fastPress = null;
       if (speed.hasPointerCapture(event.pointerId)) speed.releasePointerCapture(event.pointerId);
       if (preview) {
         if (value === undefined || value === speed.valueAsNumber) {

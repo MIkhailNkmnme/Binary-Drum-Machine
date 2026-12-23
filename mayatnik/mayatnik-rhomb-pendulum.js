@@ -2030,12 +2030,13 @@
   }
 
   const deferredSpeed = hubPlayer || (draftTwo && mainTab && !hubScene && !hubFour && !scenePlayer);
+  const clickMax = deferredSpeed && !hubPlayer;
   const rateFormat = new Intl.NumberFormat("ru-RU", {maximumFractionDigits:1});
   const speedDelay = step => soundDemo && step===65 ? 1000/16 : RhombTransport.delayAt(step);
   const speedRate = (step,ms) => step===117 ? "макс." : ms>0 ? rateFormat.format(1000/ms) : "экран";
   function showSpeedRate(step,rate) {
     const number=speedValue.firstElementChild || speedValue.appendChild(document.createElement("span"));
-    const text=step===117 && sharedPlayer ? "М" : rate;
+    const text=step===117 && sharedPlayer ? (clickMax ? "Max" : "М") : rate;
     if (number.textContent!==text) number.textContent=text;
   }
   function placeSpeedPointer(x) {
@@ -2063,6 +2064,11 @@
       speed.title = unlimited ? "Неограниченная скорость · последовательный расчёт без задержки"
         : delay > 0 ? "Около " + rate + " кадр/с" : "Один шаг на обновление экрана · 0 мс. " +
           (deferredSpeed ? "Для максимума тяните до правого края" : "Для максимума отпустите и потяните вправо ещё раз");
+      if (clickMax) {
+        if (speedStep===116) speed.title="Один шаг на обновление экрана · щелчок включает максимум";
+        if (unlimited) speed.title="Неограниченная скорость · щелчок возвращает «Экран»";
+        speedValue.title=speed.title;
+      }
       speed.setAttribute("aria-valuetext", speed.title + " · " + delayText);
     } else {
       speedValue.textContent = unlimited ? "макс." : formatter.format(delay) + " мс";
@@ -2075,7 +2081,8 @@
     if (!speedDecoration || speed.hasAttribute("data-speed-preview")) return;
     const width = speed.clientWidth;
     const nativeProgress = 100 * (speed.valueAsNumber - Number(speed.min)) / Math.max(1, Number(speed.max) - Number(speed.min));
-    const progress = Number(speed.max) === 117 ? speed.valueAsNumber === 117 ? 100 : 92 * speed.valueAsNumber / 116 : nativeProgress;
+    const progress = clickMax ? 100*Math.min(116,speed.valueAsNumber)/116
+      : Number(speed.max) === 117 ? speed.valueAsNumber === 117 ? 100 : 92 * speed.valueAsNumber / 116 : nativeProgress;
     speed.style.setProperty("--speed-thumb-shift", ((progress - nativeProgress) * Math.max(0, width - hubSliderThumbWidth) / 100) + "px");
     const thumb = syncSliderOutline(speedDecoration, width, progress);
     speedDecoration.track.style.setProperty("--speed-progress", progress + "%");
@@ -2536,7 +2543,7 @@
     showBitCenters = draftTwo && saved.showBitCenters === true;
     // Older Hub presets stored false even when the phase tree drew digits.
     // Respect the explicit Hub preference across preset changes.
-    if (!hubPlayer) showBitDigits = autoBitDigits ? saved.draftDigits!==false : !showBitCenters && saved.showBitDigits===true;
+    if (!hubPlayer) showBitDigits = autoBitDigits || (!showBitCenters && saved.showBitDigits===true);
     showBitGrid = draftTwo && saved.showBitGrid === true;
     showFieldAxisA = draftTwo && saved.showFieldAxisA === true;
     showDiagonalFill = saved.showDiagonalFill === true;
@@ -7554,18 +7561,9 @@
     return id === "sides" ? "romb-draft-two-side-all-groups" : "romb-draft-two-groups-" + id;
   }
 
-  function builderMenuButton() {
-    return !fieldWave?.values && builder?.motionEditing && byId("romb-builder-tools")?.querySelector('[data-rb="menu"]');
-  }
-
   function toggleWorkspaceGroups() {
     const id = root.dataset.workspace;
-    if (!id) return;
-    const menu = builderMenuButton();
-    if (menu) {
-      menu.click();
-      return;
-    }
+    if (!id || builder?.motionEditing) return;
     const show = !root.hasAttribute("data-main-groups");
     workspaceGroups.set(id, show);
     try { localStorage.setItem(workspacePreference(id), show ? "1" : "0"); } catch {}
@@ -7616,23 +7614,20 @@
       lines = [name, "без фаз", "↓"];
       description = name + " · уменьшение без фаз";
     }
-    if (!id) {
-      if (!workspace.hidden) {
-        workspace.hidden = true;
-        delete root.dataset.workspace;
-        root.removeAttribute("data-main-groups");
-      }
+    if (id && root.dataset.workspace !== id) root.dataset.workspace = id;
+    if (!id || builder?.motionEditing) {
+      if (!workspace.hidden) workspace.hidden=true;
+      if (!id && root.hasAttribute("data-workspace")) delete root.dataset.workspace;
+      root.removeAttribute("data-main-groups");
       return;
     }
-    if (root.dataset.workspace !== id) root.dataset.workspace = id;
     if (workspace.hidden) workspace.hidden = false;
     if (!workspaceGroups.has(id)) {
       let show = false;
       try { show = localStorage.getItem(workspacePreference(id)) === "1"; } catch {}
       workspaceGroups.set(id,show);
     }
-    const menu = builderMenuButton();
-    const show = menu ? menu.getAttribute("aria-pressed") === "true" : workspaceGroups.get(id);
+    const show = workspaceGroups.get(id);
     root.toggleAttribute("data-main-groups", show);
     const label = lines.filter(Boolean).join("\n");
     if (workspaceName.textContent !== label) workspaceName.textContent = label;
@@ -10115,7 +10110,10 @@
 
   // A secondary canvas can be panned or resized independently of #romb-field.
   // Only the screen copy is blended. Other views and exports keep source bits.
-  function phaseMixer(target) {
+  function phaseMixer(target,viewport) {
+    if (viewport && !privateRunDepth && screenGuide?.discrete && fieldBoard.hasAttribute("data-phase-editor")) {
+      screenGuide.followRaster(viewport.scale,target.getBoundingClientRect(),viewport.x,viewport.y,viewport.bounds);
+    }
     return draftTwo && !privateRunDepth && !hubScene && hubOptics?.blending
       ? hubOptics.phaseMixer(target) : null;
   }
@@ -14216,7 +14214,11 @@
         }
         return;
       }
-      if (hubPlayer || (draftTwo && screenGuide && !privateRunDepth && !renderingPhaseSource)) {
+      if (screenGuide?.discrete && !privateRunDepth && !renderingPhaseSource &&
+          ((phaseField && free) || (!options.square && !fieldTurn?.active))) {
+        // A free layout owns its own raster. Do not alternate between it and the hidden field.
+        if (!(phaseField && free)) screenGuide.followRaster(scale,rect,x,y,bounds.base ?? bounds);
+      } else if (hubPlayer || (draftTwo && screenGuide && !privateRunDepth && !renderingPhaseSource)) {
         // The middle cell of the phase tree begins half a cell before its centre.
         const dx=phaseGrid ? phaseGrid.x-Math.floor(w/2) : Math.round((bounds.left+bounds.right)*scale/2+x-w/2);
         const dy=phaseGrid ? phaseGrid.y-Math.floor((h-1)/2) : Math.round((bounds.top+bounds.bottom)*scale/2+y-h/2);
@@ -19838,7 +19840,11 @@
     tab.setAttribute("aria-controls",group.id);
     tab.setAttribute("aria-expanded","false");
     topTabOrder.push("background");
-    mountTopTab(tab,"background","Фон",tab,"Ф");
+    if (draftGuide) {
+      mountTopTab(tab,"background","Сетка");
+      group.setAttribute("aria-label","Сетка Серпинского");
+      group.querySelector(".romb-group-title").textContent="Сетка";
+    } else mountTopTab(tab,"background","Фон",tab,"Ф");
     group.className="romb-background-panel";
     const host=hubPlayer ? byId("romb-hub-scene-controls") : root;
     host.append(tab,group);
@@ -20023,6 +20029,11 @@
     const operations=[];
     let gridScale=1, gridX=0, gridY=0;
     let shiftX=0, shiftY=0, fixed=null, direction=0, motionTimer=null;
+    // The pinned pixel addresses a cell on the current lattice. Retain that
+    // cell displacement on release, including after a pan or a change of zoom.
+    function pinnedSteps(anchor,origin) {
+      return Math.floor((anchor-origin+Math.floor(gridScale/2))/gridScale);
+    }
     function toggleDigits() {
       showBitDigits=!showBitDigits;
       if (showBitDigits) showBitCenters=false;
@@ -20149,7 +20160,7 @@
     }
     if (fullGuide) {
       try { restoreMotion(JSON.parse(localStorage.getItem(motionKey))); } catch { /* Optional. */ }
-      list.setAttribute("aria-label","Фон · цвета, положение, совмещение и движение сетки");
+      list.setAttribute("aria-label","Цвета, положение, совмещение и движение сетки");
       plain=command("plain","Обычный фон без узора · цвет задаёт ∅","◇");
       restore=command("gradient","Вернуть исходный фон","↶");
       plain.addEventListener("click",()=>{
@@ -20173,10 +20184,12 @@
           sync();
         });
       }
-      digitToggle=command("digits","Цифры 0 и 1 на поле и в лупе","01");
-      digitToggle.classList.add("hub-motion");
-      digitToggle.setAttribute("aria-controls","romb-field");
-      digitToggle.addEventListener("click",toggleDigits);
+      if (hubPlayer) {
+        digitToggle=command("digits","Цифры 0 и 1 на поле и в лупе","01");
+        digitToggle.classList.add("hub-motion");
+        digitToggle.setAttribute("aria-controls","romb-field");
+        digitToggle.addEventListener("click",toggleDigits);
+      }
       const pad=document.createElement("div");
       pad.className="hub-grid-pad";
       pad.setAttribute("role","group");
@@ -20211,11 +20224,15 @@
         sync();
       });
       pinGrid.addEventListener("click",()=>{
-        // Freeze only the camera translation. Grid steps and zoom stay available.
+        if (fixed && draftGuide) {
+          shiftX+=pinnedSteps(fixed.x,gridX);
+          shiftY+=pinnedSteps(fixed.y,gridY);
+        }
         fixed=fixed ? null : {x:gridX,y:gridY};
         saveMotion();
         sync();
-        redraw();
+        // Changing the lock alone has no effect on the current picture.
+        if (!draftGuide) redraw();
       });
       for (const [i,[,,name,icon,radial]] of directions.entries()) {
         const arrow=padButton("move-grid-"+i,(radial ? "Сдвинуть части узора " : "Сдвинуть сетку ")+name+
@@ -20278,7 +20295,7 @@
         second=false;
         // Cancel a panned camera without moving the actual field.
         if (fixed || gridX || gridY) fixed={x:0,y:0};
-        gridX=gridY=0;
+        if (!draftGuide) gridX=gridY=0;
         draw(layer.width,layer.height,true);
         saveMotion();
         sync();
@@ -20295,9 +20312,17 @@
         }
       }
       group.classList.add("hub-diamonds");
-      pack(list,[[swatches[0],swatches[2],swatches[1]],[plain,restore],
+      const layout=draftGuide ? document.createElement("div") : list;
+      if (draftGuide) {
+        layout.className="romb-grid-layout";
+        layout.setAttribute("role","group");
+        layout.setAttribute("aria-label","Цвета, положение и совмещение сетки");
+        list.append(layout);
+      }
+      pack(layout,[[swatches[0],swatches[2],swatches[1]],[plain,restore],
         [buttons[9],buttons[1],rotate],[buttons[0],buttons[2]],[buttons[3],buttons[4],buttons[5]],
-        [buttons[6],buttons[8]],[digitToggle,buttons[7],operations[2]],operations.slice(0,2)]);
+        [buttons[6],buttons[8]],...(draftGuide ? [[buttons[7]],operations.slice(0,2),[operations[2]]]
+          : [[digitToggle,buttons[7],operations[2]],operations.slice(0,2)])]);
       pack(pad,[[pinGrid,arrows[0],syncGrid],[arrows[4],arrows[5]],[arrows[1],autoGrid,arrows[2]],
         [arrows[6],arrows[7]],[arrows[8],arrows[3],arrows[9]],[axisGrid,orderGrid],[unitGrid,resetGrid,ratioGrid],[stepGrid,stepValue]]);
       list.append(pad);
@@ -20324,8 +20349,10 @@
       }
       if (fullGuide) {
         syncHubDigitShortcut();
-        digitToggle.setAttribute("aria-pressed",String(showBitDigits));
-        digitToggle.title=(showBitDigits ? "Скрыть" : "Показать")+" цифры 0 и 1 на поле и в лупе";
+        if (digitToggle) {
+          digitToggle.setAttribute("aria-pressed",String(showBitDigits));
+          digitToggle.title=(showBitDigits ? "Скрыть" : "Показать")+" цифры 0 и 1 на поле и в лупе";
+        }
         const running=motionTimer!==null;
         for (const button of [pinGrid,autoGrid,syncGrid,resetGrid,axisGrid,unitGrid,ratioGrid]) button.disabled=!layer;
         const stepping=autoStepActive();
@@ -20434,11 +20461,13 @@
       const {serpXY}=window.RhombFourTriangles;
       const together=spreadX===spreadY && !d1 && !d2;
       const split=project && (spreadX || spreadY || d1 || d2);
-      const scaled=project && (gridScale!==1 || gridX!==0 || gridY!==0 || shiftX!==0 || shiftY!==0 || split);
+      const dx=shiftX+(draftGuide && fixed ? pinnedSteps(fixed.x,gridX) : 0);
+      const dy=shiftY+(draftGuide && fixed ? pinnedSteps(fixed.y,gridY) : 0);
+      const scaled=project && (gridScale!==1 || gridX!==0 || gridY!==0 || dx!==0 || dy!==0 || split);
       const cx=Math.floor(width/2), cy=Math.floor((height-1)/2), half=Math.floor(gridScale/2);
       // Extend each moving sector to the axes. Only the sampler decides
       // which cells are empty, including at intersecting diagonal cuts.
-      const cols=scaled && Int32Array.from({length:width},(_,x)=>-shiftX+Math.floor((x-cx-gridX+half)/gridScale));
+      const cols=scaled && Int32Array.from({length:width},(_,x)=>Math.floor((x-cx-gridX+half)/gridScale)-dx);
       function splitBit(x,y) {
         if (together) return serpXY(bit,cx,cy,x,y,spreadX);
         let sx=x+(x<0 ? spreadX : -spreadX), sy=y+(y<0 ? spreadY : -spreadY);
@@ -20463,7 +20492,7 @@
         const rows = Math.min(band.height, height - top);
         for (let j = 0; j < rows; j++) {
           const screenY = top + j;
-          const sy=scaled ? -shiftY+Math.floor((screenY-cy-gridY+half)/gridScale) : screenY;
+          const sy=scaled ? Math.floor((screenY-cy-gridY+half)/gridScale)-dy : screenY;
           for (let col = 0; col < width; col++) {
             const value=split ? splitBit(cols[col],sy) : scaled ? bit(cx+cols[col],cy+sy) : bit(col,sy);
             const ink=pixels[value<0 ? (fullGuide?2:0) : value];
@@ -20505,6 +20534,7 @@
       fieldBoard.prepend(layer);
       resize();
       if (!layer) return;
+      if (draftGuide) redraw();
       window.addEventListener("resize",resize);
       observer=new ResizeObserver(([entry])=>{
         const pixels=entry.devicePixelContentBoxSize?.[0];
@@ -20525,9 +20555,26 @@
         revealBackground();
         sync();
       },
+      get discrete() { return draftGuide && !!layer && !constructionActive(); },
+      followRaster(scale,rect,x,y,bounds) {
+        if (!this.discrete || !bounds) return;
+        const offset=hubOptics.rasterOffset(rect,layer.getBoundingClientRect());
+        const cx=Math.floor(layer.width/2), cy=Math.floor((layer.height-1)/2);
+        const midX=(bounds.left+bounds.right)/2, midY=(bounds.top+bounds.bottom)/2;
+        if (Number.isInteger(scale) && Number.isInteger(x) && Number.isInteger(y)) {
+          // Map cell edges, using screenSampler's right/upper edge convention
+          // at a shared boundary. The field centre and its camera stay untouched.
+          const left=x+Math.floor(midX)*scale, top=y+(Math.ceil(midY)-1)*scale;
+          const half=Math.floor(scale/2);
+          this.follow(scale,offset.x+left+half-cx,offset.y+top+half-cy);
+        } else {
+          this.follow(scale,offset.x+Math.round(x+midX*scale-layer.width/2),
+            offset.y+Math.round(y+midY*scale-layer.height/2));
+        }
+      },
       follow(scale,x,y) {
         if (!fullGuide || !Number.isFinite(scale) || scale<=0) return;
-        if (fixed) { x=fixed.x; y=fixed.y; }
+        if (fixed && !draftGuide) { x=fixed.x; y=fixed.y; }
         const moved=followPlayer();
         if (!moved && gridScale===scale && gridX===x && gridY===y) return;
         gridScale=scale; gridX=x; gridY=y;
@@ -20552,7 +20599,7 @@
         }
         applyPlain(saved.plainColor);
         hubOptics.setMode(operation=saved.operation);
-        if (typeof saved.digits==="boolean") showBitDigits=saved.digits;
+        if (!draftGuide && typeof saved.digits==="boolean") showBitDigits=saved.digits;
         restoreMotion(saved.motion);
         turns=saved.turns;
         tip=saved.tip;
@@ -24995,25 +25042,36 @@
       const box = bounds();
       const rect = element.getBoundingClientRect();
       const scale = scaleFor(rect, camera, box);
-      const dx = event.clientX - drag.x;
+      let dx=event.clientX-drag.x, dy=event.clientY-drag.y;
+      if (mainDraft && !drag.moved && hubOptics?.lensVisible) {
+        if (Math.hypot(dx,dy)<=3) return;
+        drag.moved=true;
+      }
+      const pitch=mainDraft && screenGuide?.discrete ?
+        (stripShownScale===null ? scale : stripShownScale/(devicePixelRatio || 1)) : 0;
+      if (pitch && pitch*(devicePixelRatio || 1)>=1) {
+        // Consume whole cells only. Slow drags keep their remainder between events.
+        dx=Math.trunc(dx/pitch)*pitch;
+        dy=Math.trunc(dy/pitch)*pitch;
+        if (!dx && !dy) return;
+      }
       if (element===canvas && stripShownScale!==null) {
-        const dy=event.clientY-drag.y;
         const delta=fieldTurn?.active ? fieldTurn.vector(dx,dy) : {x:dx,y:dy};
         inkLab.panStrip(delta.x,delta.y);
       } else if (element===canvas && hubTreeActive()) {
         hubPhasePan.x+=dx/scale;
-        hubPhasePan.y+=(event.clientY-drag.y)/scale;
+        hubPhasePan.y+=dy/scale;
       } else if (element===canvas && fieldStack?.active) {
-        fieldStack.camera.pan(dx,event.clientY-drag.y);
+        fieldStack.camera.pan(dx,dy);
       } else if (element === canvas && fieldTurn?.active) {
-        fieldTurn.pan(camera,dx,event.clientY-drag.y,scale,
+        fieldTurn.pan(camera,dx,dy,scale,
           mainView && fieldBoard.classList.contains("romb-full-height"));
       } else {
         camera.x -= dx / scale;
         const panInside = element === canvas && canPanDraftField() && !fieldTopScrollSpace && !fieldBottomScrollSpace &&
           !fieldBoard.hasAttribute("data-assembly-stack") &&
           element.clientHeight > (box.bottom - box.top) * scale;
-        let lift = drag.y - event.clientY;
+        let lift = -dy;
         if (drag.limitTop && lift < 0) resetLift();
         if (mainView && !panInside && fieldBoard.classList.contains("romb-full-height")) {
           const delta = lift + (drag.remainder ?? 0);
@@ -25038,8 +25096,8 @@
           camera.y += lift / scale;
         }
       }
-      drag.x = event.clientX;
-      drag.y = event.clientY;
+      drag.x+=dx;
+      drag.y+=dy;
       redraw();
     }
     function endPan(event) {
@@ -26410,7 +26468,8 @@
       byId("romb-phase-preview-controls").hidden = true;
     }
     freeHalfPhases = window.MayatnikRhombFreePhases?.mount(freePhasePanel, () => { save(); redraw(); },
-      {menu:phaseMenu, multiple:true, phaseMixer, globalHistory:separateHalfPhases && !scenePlayer,
+      {menu:phaseMenu, multiple:true, phaseMixer, discreteGrid:()=>screenGuide?.discrete,
+        globalHistory:separateHalfPhases && !scenePlayer,
         onScale:()=>updateZoomReadout(1), lockedAtOne:()=>zoomLocks.phases,
         layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
         pause() { if (playing || pending) {stop();redraw();} },
@@ -28463,7 +28522,7 @@
     if (playing && !pending) nextBatchAt = performance.now() + delay;
   });
   speed.addEventListener("change", save);
-  RhombTransport.bindSpeed(speed, speedValue, modernTransport, deferredSpeed ? previewSpeed : null);
+  RhombTransport.bindSpeed(speed, speedValue, modernTransport, deferredSpeed ? previewSpeed : null, clickMax);
   for (const control of [combineMode, flipSecond]) control.addEventListener("change", () => {
     save();
     redraw();
@@ -28754,6 +28813,7 @@
       } : null,
       toggleAdjacent, stepAdjacent
     });
+    if (builder?.exit) controls.playCell.append(builder.exit);
     ({speedDecoration,frameDecoration,playSteps} = controls);
     playStepButtons.push(...controls.playStepButtons);
     return controls;
@@ -28896,7 +28956,7 @@
       lensButton.id="romb-lens";
       lensButton.type="button";
       lensButton.className="romb-view-mode";
-      lensButton.title="Лупа · клик на поле или в лупе закрепляет точку, повтор отпускает · тяните угол для изменения размера, середину для перемещения, колесо меняет увеличение, малый ромб показывает пиксели под курсором · Esc закрывает лупу";
+      lensButton.title="Лупа · клик на поле или в лупе закрепляет точку, повтор отпускает · тяните угол для изменения размера, середину для перемещения, колесо меняет увеличение · Esc закрывает лупу";
       lensButton.setAttribute("aria-label","Лупа");
       lensButton.setAttribute("aria-pressed","false");
       lensButton.append(byId("romb-zen").querySelector("svg").cloneNode(true),"Л");

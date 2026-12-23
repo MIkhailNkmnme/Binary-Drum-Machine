@@ -637,7 +637,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
           content:""; position:fixed; z-index:61; pointer-events:none;
           inset:var(--tab-row-top) 0 auto; height:36px; background:rgb(16 25 35 / 88%);
         }
-        &:has(#romb-builder.romb-top-tab) #romb-builder-tools:not(.rb-menu) {
+        &:has(#romb-builder.romb-top-tab) #romb-builder-tools:not(.rb-compact) {
           top:calc(var(--tab-row-top) + 36px) !important;
         }
       }
@@ -1848,6 +1848,16 @@ html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
       &:enabled[aria-pressed="true"] { --sample:#126154; background:#9bffde; }
       &:enabled:is(:hover,:focus-visible) { background:white; }
       &[value="reset-grid"]:enabled { color:#ffe4ae; background:#e4b66e; }
+    }
+  }
+  &:has(.romb-grid-layout) {
+    width:max-content; max-width:100%;
+    & #romb-serp-options {
+      display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-start;
+      gap:calc(var(--d) / 2);
+    }
+    & .romb-grid-layout {
+      display:grid; grid-template:repeat(10,calc(var(--d) / 2)) / repeat(6,calc(var(--d) / 2));
     }
   }
   & #romb-serp-options :is(button,.romb-serp-color) {

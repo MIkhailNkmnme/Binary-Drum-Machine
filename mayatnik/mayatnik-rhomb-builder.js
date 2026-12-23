@@ -12,7 +12,6 @@
   const symmetric = p => joint(p) || ["pendulum","double","inward"].includes(p.mode);
   const modes = {sync:"Подряд", pendulum:"Маятник", double:"Два подряд", inward:"Навстречу", wrap:"Перескок", stop:"Стоп",
     cw:"По часовой",ccw:"Против часовой",cross:"Крестом","spiral-cw":"Спираль ↻","spiral-ccw":"Спираль ↺"};
-  const glyphs = {sync:"⇄", pendulum:"±", double:"⇇", inward:"⇥⇤", wrap:"↦", stop:"Ⅱ",cw:"↻",ccw:"↺",cross:"✛","spiral-cw":"◎↻","spiral-ccw":"◎↺"};
   const cuts = {top:["▲","верхнюю"],bottom:["▼","нижнюю"],left:["◀","левую"],right:["▶","правую"]};
   const cornersOf = {full:[0,1,2,3],top:[0,1,3],bottom:[1,2,3],left:[0,2,3],right:[0,1,2]};
   function extent(p) {
@@ -480,7 +479,7 @@
     panel.hidden = true;
     panel.innerHTML = `<div class="rb-grip" title="Переместить инструменты">⠿ <output></output> <span class="rb-motion"></span></div>
       <div class="rb-strip rb-routes" role="group" aria-label="Ход выбранного ромба" hidden></div>
-      <div class="rb-tools"><div class="rb-groups"></div><div class="rb-info"><label>↕ <input type="number" min="3" step="1" aria-label="Высота ромба в строках"></label><div class="rb-tip"></div></div></div>`;
+      <div class="rb-tools"><div class="rb-groups"></div><div class="rb-info"><label>Высота <input type="number" min="3" step="1" aria-label="Высота ромба в строках"></label><div class="rb-tip"></div></div></div>`;
     board.append(panel);
     const groups = panel.querySelector(".rb-groups"), info = panel.querySelector(".rb-motion");
     const height = panel.querySelector("input"), title = panel.querySelector("output"), tip = panel.querySelector(".rb-tip");
@@ -492,7 +491,7 @@
     bar.setAttribute("role","group");
     bar.setAttribute("aria-label","Конструктор хода");
     const fourPanel=document.createElement("div");
-    fourPanel.className="rb-four romb-control-group";
+    fourPanel.className="rb-four";
     fourPanel.hidden=true;
     const fourCommands=document.createElement("div");
     fourCommands.className="rb-four-commands";
@@ -514,10 +513,9 @@
       ()=>motion.select("four"),motion.button);
     const projects=command("Проекты","Сохранить или открыть проект",el=>{stop();openPresets(el);});
     projects.setAttribute("aria-haspopup","dialog");
-    const menuButton=command("☰","Показать или скрыть обычные группы",()=>buttons.menu.click());
-    const fold=command("▴","Свернуть инструменты",()=>{
+    const fold=command("Свернуть","Свернуть инструменты",()=>{
       const folded=panel.classList.toggle("rb-folded");
-      fold.textContent=folded ? "▾" : "▴";
+      fold.textContent=folded ? "Развернуть" : "Свернуть";
       fold.title=folded ? "Развернуть инструменты" : "Свернуть инструменты";
       fold.setAttribute("aria-label",fold.title);
       fold.setAttribute("aria-expanded",String(!folded));
@@ -525,7 +523,8 @@
     });
     fold.setAttribute("aria-expanded","true");
     panel.querySelector(".rb-grip").after(bar);
-    fourPanel.append(fourCommands,motion.moves);
+    fourPanel.append(makeGroup("assembly","Построение",fourCommands),
+      makeGroup("directions","Ход четырёх фигур",motion.moves));
     panel.append(fourPanel);
     for (const control of motion.controls) {
       // The non-editable four-triangle route also uses the two pace buttons.
@@ -540,7 +539,6 @@
     function syncPanel(assembly,visible) {
       panel.hidden=!visible;
       panel.classList.toggle("rb-four-mode",assembly);
-      panel.classList.toggle("rb-menu",menu);
       panel.classList.toggle("rb-compact",!assembly && visible && (phases() || inWave()));
       fourPanel.hidden=!assembly;
       for (const {home,slot,control} of paceSlots) {
@@ -549,8 +547,8 @@
       }
       free.setAttribute("aria-pressed",String(!assembly));
       four.setAttribute("aria-pressed",String(assembly));
-      menuButton.setAttribute("aria-pressed",String(menu));
-      buttons.menu.setAttribute("aria-pressed",String(menu));
+      exit.hidden=!visible;
+      projects.hidden=!assembly;
       if (assembly && visible) {
         title.textContent="Конструктор хода · 4 фигуры";
         title.title="Переместить инструменты";
@@ -560,7 +558,7 @@
     let active = false, items = [], index = 0, magnet = true, guides = true, axes = true;
     // A saved project still drives the generator while the editor is closed.
     let projectId = "";
-    let menu = false, undo = [], redo = [], drag, camera, handles = [], snap, hovered = "";
+    let undo = [], redo = [], drag, camera, handles = [], snap, hovered = "";
     let rowRoute = "odd";
     const editable = p => rowRoute === "even" && p?.evenRoute ? p.evenRoute : p;
     const current = () => editable(items[index]);
@@ -634,7 +632,6 @@
     function toggleEditor() {
       if (locked()) return;
       if (projectId) {
-        menu = false;
         guides = true;
         showProject("");
         persist();
@@ -651,7 +648,6 @@
       try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
       restore(saved);
       projectId = "";
-      menu=false;
       if (!active) addFirst();
       active = true;
       guides = true;
@@ -672,7 +668,7 @@
       const assembly=!active && motion.active();
       const editing = (active || assembly) && !readOnly && !projectId;
       root.classList.toggle("rb-editing",active && editing && guides && !phases() && !inWave());
-      root.classList.toggle("rb-focus", editing && !menu && !phases());
+      root.classList.toggle("rb-focus", editing && !phases());
       if (!editing || !guides || phases() || inWave()) canvas.style.cursor="";
       toggle.setAttribute("aria-pressed",String(editing));
       for (const button of root.querySelectorAll("[data-builder-project]")) {
@@ -680,7 +676,7 @@
         if (button.getAttribute("aria-pressed")!==pressed) button.setAttribute("aria-pressed",pressed);
       }
       syncPanel(assembly,editing);
-      if (!editing || menu || phases() || inWave()) panel.style.translate="";
+      if (!editing || phases() || inWave()) panel.style.translate="";
       if (!editing || assembly || !field()) return;
       const {W,H}=field(), empty=!items.length;
       const p=current() || {cut:"full",mode:"stop",dx:0,dy:0,h:""};
@@ -703,11 +699,11 @@
       height.max = Math.max(p.h,triangleHeight(limit(field()),field()));
       const deg = direction(p);
       const prefix = split ? (rowRoute==="even" ? "Чёт" : "Нечёт")+" · " : "";
-      info.textContent = empty ? "＋ или ▣" : prefix+modes[p.mode]+" · "+Number(Math.hypot(p.dx,p.dy).toFixed(1))+" ∠ "+deg+"°";
+      info.textContent = empty ? "Добавьте ромб или откройте проект" : prefix+modes[p.mode]+" · "+Number(Math.hypot(p.dx,p.dy).toFixed(1))+" ∠ "+deg+"°";
       for (const id of Object.keys(cuts)) buttons[id].setAttribute("aria-pressed",String(p.cut===id));
       const pressed = {phases:phases(),mode:!routes.hidden,magnet,axes,guides,xor:buildMode()==="xor",xnor:buildMode()==="xnor"};
       for (const [id,on] of Object.entries(pressed)) buttons[id].setAttribute("aria-pressed",String(on));
-      buttons.mode.querySelector("span").textContent = glyphs[p.mode];
+      buttons.mode.querySelector("span").textContent = modes[p.mode]+" ▾";
       buttons.mode.title = "Ход · "+prefix+modes[p.mode]+". Выбрать маршрут";
       buttons.mode.setAttribute("aria-expanded",String(!routes.hidden));
       for (const id of Object.keys(modes)) buttons["route-"+id].setAttribute("aria-pressed",String(p.mode===id));
@@ -725,7 +721,7 @@
     function hint() {
       tip.textContent = snap?.label || hovered || (drag?.moved && drag.kind.startsWith("size")
         ? "Серпинский · строк до середины "+((current().h+1)/2)
-        : guides ? "Грань — сдвиг · вершина — размер · → ход" : "Разметка скрыта · ◉ показать");
+        : guides ? "Грань — сдвиг · вершина — размер · → ход" : "Включите «Разметку» в группе «Оси»");
     }
     function button(id,label,name,action) {
       const el = document.createElement("button");
@@ -735,7 +731,7 @@
       el.dataset.userLabel = "";
       el.title = name;
       el.setAttribute("aria-label",name);
-      el.innerHTML = '<span aria-hidden="true"></span>';
+      el.innerHTML = '<span class="gz-nm" aria-hidden="true"></span>';
       el.querySelector("span").textContent = label;
       el.addEventListener("click",()=>{ if (!locked() && !drag) action(); });
       el.addEventListener("pointerenter",()=>{hovered=el.title;hint();});
@@ -841,30 +837,30 @@
       }
     });
     function view(action) { action(); sync(); persist(); refresh(); }
-    button("add","＋","Добавить ромб текущей высоты",()=>duplicate(false));
-    button("copy","⧉","Копировать ромб вместе с ходом",()=>duplicate(true));
-    button("next","№","Выбрать следующий ромб",()=>view(()=>index=(index+1)%items.length));
-    button("remove","−","Убрать выбранный ромб",()=>edit(()=>{items.splice(index,1);
+    button("add","Добавить","Добавить ромб текущей высоты",()=>duplicate(false));
+    button("copy","Копировать","Копировать ромб вместе с ходом",()=>duplicate(true));
+    button("next","Следующая","Выбрать следующий ромб",()=>view(()=>index=(index+1)%items.length));
+    button("remove","Удалить","Убрать выбранный ромб",()=>edit(()=>{items.splice(index,1);
       links=links.filter(pair=>!pair.includes(index)).map(pair=>pair.map(i=>i>index ? i-1 : i));
       index=Math.max(0,Math.min(index,items.length-1));
       if (!items.length) routes.hidden=true;
     }));
-    button("clear","∅","Очистить поле · отмена ↶",()=>edit(()=>{
+    button("clear","Очистить","Очистить поле · отмена ↶",()=>edit(()=>{
       items=[];links=[];index=0;routes.hidden=true;
     }));
-    button("presets","▣","Заготовки · сохранить или открыть в конструкторе",()=>{
+    button("presets","Проекты","Заготовки · сохранить или открыть в конструкторе",()=>{
       stop();openPresets(buttons.presets);
     });
     buttons.presets.setAttribute("aria-haspopup","dialog");
-    button("axes","⊥","Перпендикулярные оси и центр отражения",()=>view(()=>axes=!axes));
-    button("magnet","⊙","Привязка к осям, граням, вершинам, битам и перевёрнутым треугольникам · Alt для свободного движения",()=>view(()=>magnet=!magnet));
+    button("axes","Оси","Перпендикулярные оси и центр отражения",()=>view(()=>axes=!axes));
+    button("magnet","Привязка","Привязка к осям, граням, вершинам, битам и перевёрнутым треугольникам · Alt для свободного движения",()=>view(()=>magnet=!magnet));
     const linkList=document.createElement("div"), linkStatus=document.createElement("span");
     linkList.className="rb-links";
     linkList.setAttribute("role","group");
     linkList.setAttribute("aria-label","Магниты выбранной фигуры");
     linkList.append(linkStatus);
     panel.append(linkList);
-    tip.before(button("links","⛓","Магниты выбранной фигуры · закрепить или отцепить для совместного переноса",()=>view(()=>{
+    tip.before(button("links","Магниты","Магниты выбранной фигуры · закрепить или отцепить для совместного переноса",()=>view(()=>{
       showLinks=!showLinks;
       if (showLinks) {guides=true;routes.hidden=true;}
     })));
@@ -874,7 +870,7 @@
       if (!item) return {error:"Сначала добавьте ромб"};
       let dx=0,dy=0, margin=2*Math.ceil(item.h/2), target;
       if (direction) {
-        if (links.some(pair=>pair.includes(index))) return {error:"Сначала отцепите фигуру кнопкой ⛓"};
+        if (links.some(pair=>pair.includes(index))) return {error:"Сначала отцепите фигуру в «Магнитах»"};
         let best=Infinity;
         for (const [i,other] of items.entries()) if (i!==index) {
           const q=editable(other), distance=Math.hypot(p.x-q.x,p.y-q.y);
@@ -908,7 +904,7 @@
         }
       });
     }
-    const placementButtons=[["above","↑",-1],["grow","↕",0],["below","↓",1]];
+    const placementButtons=[["above","Сверху",-1],["grow","Расширить",0],["below","Снизу",1]];
     for (const [id,sign,direction] of placementButtons) tip.before(button(id,sign,"",()=>placeVertically(direction)));
     function updatePlacement() {
       for (const [id,,direction] of placementButtons) {
@@ -945,7 +941,7 @@
         if (!contact && !pinned) continue;
         shownLinks.push({i,contact,pinned});
       }
-      linkStatus.textContent=shownLinks.length ? "№"+(index+1)+" · ⊙ закрепить · ⛓ отцепить" : "У выбранной фигуры нет магнитов";
+      linkStatus.textContent=shownLinks.length ? "Магниты №"+(index+1) : "У выбранной фигуры нет магнитов";
       for (const child of linkList.querySelectorAll("button"))
         child.hidden=!shownLinks.some(({i})=>child.dataset.rb==="link-"+i);
       for (const {i,contact,pinned} of shownLinks) {
@@ -958,15 +954,15 @@
         el.title=name;
         el.setAttribute("aria-label",el.title);
         el.setAttribute("aria-pressed",String(pinned));
-        el.querySelector("span").textContent=(pinned?"⛓":indirect?"⋯":"⊙")+(i+1);
+        el.querySelector("span").textContent=(pinned?"Отцепить":indirect?"Связаны":"Сцепить")+" №"+(i+1);
         el.disabled=indirect;
         el.hidden=false;
       }
     }
-    button("mirrorX","↔","Отразить слева направо через центр осей",()=>edit(p=>{p.x=2*p.ox-p.x;p.dx=-p.dx;p.flipX=!p.flipX;
+    button("mirrorX","Отразить ↔","Отразить слева направо через центр осей",()=>edit(p=>{p.x=2*p.ox-p.x;p.dx=-p.dx;p.flipX=!p.flipX;
       if(p.cut==="left"||p.cut==="right") p.cut=p.cut==="left"?"right":"left";
       reflectTurn(p);}));
-    button("mirrorY","↕","Отразить сверху вниз через центр осей",()=>edit(p=>{p.y=2*p.oy-p.y;p.dy=-p.dy;p.flipY=!p.flipY;
+    button("mirrorY","Отразить ↕","Отразить сверху вниз через центр осей",()=>edit(p=>{p.y=2*p.oy-p.y;p.dy=-p.dy;p.flipY=!p.flipY;
       if(p.cut==="top"||p.cut==="bottom") p.cut=p.cut==="top"?"bottom":"top";
       reflectTurn(p);}));
     function reflectTurn(p) {
@@ -976,29 +972,27 @@
     function cut(side) {
       if (current() && !locked() && !inWave()) edit(p=>{p.cut=p.cut===side ? "full" : side;});
     }
-    for(const [id,[sign,label]] of Object.entries(cuts)) {
-      button(id,sign,"Оставить "+label+" половину. Повтор — целый ромб",()=>cut(id));
+    for(const [id,[,label]] of Object.entries(cuts)) {
+      button(id,{top:"Верх",bottom:"Низ",left:"Слева",right:"Справа"}[id],"Оставить "+label+" половину. Повтор — целый ромб",()=>cut(id));
     }
-    button("phases","Ф","Фазы общего поля · повтор для возврата к редактированию",togglePhases);
+    button("phases","Фазы","Фазы общего поля · повтор для возврата к редактированию",togglePhases);
     const waveButtons=[...root.querySelectorAll('[data-romb-wave-start]')];
     const waveControl=()=>waveButtons.find(b=>b.getAttribute("aria-pressed")==="true") ?? waveButtons[0];
     const inWave=()=>root.hasAttribute("data-romb-wave");
-    button("wave","АМ","Аниматрица из кадров конструкции",()=>{
+    button("wave","Аниматрица","Аниматрица из кадров конструкции",()=>{
       if (!inWave()) stop();
       waveControl().click();
-      if (!inWave() && root.querySelector("#romb-wave-status")?.hasAttribute("data-error")) {
-        menu=true;
-        sync();
-      }
+      const status=root.querySelector("#romb-wave-status");
+      if (!inWave() && status?.hasAttribute("data-error")) tip.textContent=status.textContent;
     });
     const search=root.querySelector("#romb-side-search");
     const paintControl=root.querySelector("#romb-pattern-colors");
     const axisControl=root.querySelector("#romb-axis-search");
-    button("search","⌕","Поиск последовательностей на поле и в фазах",()=>{
+    button("search","Поиск","Поиск последовательностей на поле и в фазах",()=>{
       search.querySelector("summary").click();
     });
-    button("paint","◐","Раскраска в два цвета · остальные параметры в меню ☰",()=>paintControl.click());
-    button("findAxes","╫","Поиск осей и раскраска найденных узоров",()=>axisControl.click());
+    button("paint","Раскраска","Раскраска в два цвета",()=>paintControl.click());
+    button("findAxes","Найти оси","Поиск осей и раскраска найденных узоров",()=>axisControl.click());
     function syncAnalysis() {
       buttons.wave.disabled=waveControl().disabled;
       buttons.wave.setAttribute("aria-pressed",String(inWave()));
@@ -1024,7 +1018,7 @@
         if (!length(p) && p.mode!=="stop") p.dx=n;
       });
     }
-    button("mode","⇄","Ход",()=>{routes.hidden=!routes.hidden;sync();});
+    button("mode","Маршрут","Ход",()=>{routes.hidden=!routes.hidden;sync();});
     function selectRows(key) {
       if (!current()) return;
       if (items[index].evenRoute) {
@@ -1034,8 +1028,8 @@
         edit(p=>{p.evenRoute={...p};rowRoute=key;});
       }
     }
-    button("rows-even","Чёт","Задать ход чётных строк поля · 2, 4, 6 и далее",()=>selectRows("even"));
-    button("rows-odd","Нечёт","Задать ход нечётных строк поля · 1, 3, 5 и далее",()=>selectRows("odd"));
+    button("rows-even","Чётные","Задать ход чётных строк поля · 2, 4, 6 и далее",()=>selectRows("even"));
+    button("rows-odd","Нечётные","Задать ход нечётных строк поля · 1, 3, 5 и далее",()=>selectRows("odd"));
     button("rows-all","Все","Применить выбранный ход ко всем строкам ромба",()=>{
       if (!items[index]?.evenRoute) return;
       edit(p=>{
@@ -1044,7 +1038,7 @@
         rowRoute="odd";
       });
     });
-    button("rows-swap","⇅","Поменять местами ходы чётных и нечётных строк",()=>{
+    button("rows-swap","Обменять","Поменять местами ходы чётных и нечётных строк",()=>{
       const item=items[index];
       if (!item?.evenRoute) return;
       edit(()=>{
@@ -1053,42 +1047,55 @@
       });
     });
     for (const [id,name] of Object.entries(modes)) {
-      button("route-"+id,glyphs[id],name,()=>pickRoute(id));
+      button("route-"+id,name,name,()=>pickRoute(id));
       routes.append(buttons["route-"+id]);
     }
-    button("reverse","⇆","Поменять начало и конец хода",()=>edit(p=>{if(!symmetric(p))Object.assign(p,end(p));p.dx=-p.dx;p.dy=-p.dy;}));
+    button("reverse","Обратить ход","Поменять начало и конец хода",()=>edit(p=>{if(!symmetric(p))Object.assign(p,end(p));p.dx=-p.dx;p.dy=-p.dy;}));
     for (const mode of ["xor","xnor"]) button(mode,mode.toUpperCase(),"Накопление "+mode.toUpperCase(),()=>{chooseMode(mode);sync();});
-    button("undo","↶","Отменить изменение",()=>history(undo,redo));
-    button("redo","↷","Вернуть изменение",()=>history(redo,undo));
-    button("guides","◉","Показать или скрыть разметку",()=>view(()=>guides=!guides));
-    button("center","⌖","Совместить центр осей с центром ромба",()=>edit(p=>{p.ox=p.x;p.oy=p.y;}));
-    button("menu","☰","Показать или скрыть обычные группы",()=>view(()=>menu=!menu));
+    button("undo","Отменить","Отменить изменение",()=>history(undo,redo));
+    button("redo","Повторить","Вернуть изменение",()=>history(redo,undo));
+    button("guides","Разметка","Показать или скрыть разметку",()=>view(()=>guides=!guides));
+    button("center","По центру","Совместить центр осей с центром ромба",()=>edit(p=>{p.ox=p.x;p.oy=p.y;}));
     button("close","×","Вернуться к обычному маятнику, сохранив конструкцию",toggleEditor);
 
-    // Keep the command order stable for keyboard navigation.
-    function group(name,...ids) {
+    // Both editors use the same collapsible headers as the main grid.
+    function makeGroup(id,name,...controls) {
       const box=document.createElement("div");
-      box.className="rb-group";
+      box.className="rb-group romb-control-group";
+      box.dataset.rombGroup="builder-"+id;
       box.setAttribute("role","group");
       box.setAttribute("aria-label",name);
       const heading=document.createElement("span");
-      heading.className="rb-heading";
+      heading.className="romb-group-title";
       heading.textContent=name;
-      box.append(heading,...ids.map(id=>buttons[id]));
-      groups.append(box);
+      box.append(heading,...controls);
+      return box;
+    }
+    function group(name,...ids) {
+      groups.append(makeGroup(ids[0],name,...ids.map(id=>typeof id==="string" ? buttons[id] : id)));
     }
     group("Фигура","add","copy","next","remove");
+    group("Размер","grow",height.parentElement,"above","below");
     group("Обрезка","top","left","right","bottom");
     group("Оси","axes","magnet","center","guides");
     group("Ход","mode","mirrorX","mirrorY","reverse");
     group("Строки","rows-all","rows-even","rows-odd","rows-swap");
     group("Поле","phases","xor","xnor","wave");
-    group("Анализ","search","findAxes","paint","menu");
+    group("Анализ","search","findAxes","paint","links");
     group("Проект","presets","undo","redo","clear");
 
-    // Keep the same close action and accessible name outside the tool grid.
-    buttons.close.className="gz-hx rb-tool rb-close";
-    panel.append(buttons.close);
+    for (const [container,key] of [[groups,"romb-builder-groups"],[fourPanel,"romb-builder-four-groups"]]) {
+      window.MayatnikRhombGroups.mount([...container.children],key,{tabGrid:true,flowTabs:true});
+    }
+    // Attach the exit to the lower player, independent of the movable groups.
+    const exit=document.createElement("div");
+    exit.id="romb-builder-exit";
+    exit.hidden=true;
+    const caption=document.createElement("strong");
+    caption.textContent="Конструктор";
+    buttons.close.className="gz-hx rb-close";
+    buttons.close.setAttribute("aria-label","Выйти из конструктора");
+    exit.append(caption,buttons.close);
 
     const touch=matchMedia("(pointer: coarse)");
     const cyan = "#70f4ed", gold = "#ffd471", white = "#e7f1ff", pink = "#ff92cb";
@@ -1404,7 +1411,7 @@
     }
     for (const type of ["pointerup","pointercancel","lostpointercapture"]) canvas.addEventListener(type,finish,true);
     let grab;
-    const canGrab=target=>!panel.classList.contains("rb-compact") && !target.closest("button,input,label,details,.rb-four,.rb-modes");
+    const canGrab=target=>!panel.classList.contains("rb-compact") && !target.closest("button,input,label,details,.rb-four,.rb-modes,.zgh-head");
     // Leave native scroll available on controls when the route list overflows.
     panel.addEventListener("touchstart",e=>{
       if (canGrab(e.target) && e.cancelable) e.preventDefault();
@@ -1504,14 +1511,14 @@
       });
     }
     const render=makeRenderer();
-    return {historyButtons:buttons,restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,showProject,leave,startFree,
+    return {historyButtons:buttons,exit,restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,showProject,leave,startFree,
       get motionEditing(){return (active || motion.active()) && !readOnly && !projectId;},
       get edits(){return {undo,redo};},
       restoreEdits(edits){if (edits) {undo=edits.undo;redo=edits.redo;sync();}},
       get projectId(){return projectId;}, get editing(){return active && !readOnly && !projectId;},
       get motionPeriod(){return commonPeriod;},
       get inset() {
-        if (projectId || menu || panel.hidden || panel.classList.contains("rb-compact")) return 0;
+        if (projectId || panel.hidden || panel.classList.contains("rb-compact")) return 0;
         const rect=panel.getBoundingClientRect();
         if (!rect.height || rect.top>innerHeight/3 || getComputedStyle(panel).getPropertyValue("--rb-side-panel")) return 0;
         return Math.ceil(rect.bottom)+6;

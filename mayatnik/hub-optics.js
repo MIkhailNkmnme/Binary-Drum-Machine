@@ -6,7 +6,7 @@ window.HubOptics = function (options) {
   let background, mode = "", lens, ctx, source, zoom = 8, drag, cx, cy;
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   // Lens position and sampling point are independent viewport coordinates.
-  let aim, rays, voidColor, pending = 0;
+  let aim, rays, sampleLayer, voidColor, pending = 0;
   let pinned=false, fieldPress, marker;
   let pointerMoved=false, previousPixel, diagonal=false;
   let detail, detailCtx, outline, readout, hover, projectionKey;
@@ -83,13 +83,20 @@ window.HubOptics = function (options) {
     outline.setAttribute("stroke-width", "1");
     outline.setAttribute("stroke", "#c0f6ff");
     outline.style.filter = "drop-shadow(0 1px 0 #061019) drop-shadow(0 -1px 0 #061019)";
-    rays.append(outline);
+    // Keep the same stepped contour on both sides of the lens edge.
+    // The dashed rays stay below the glass and continue on its canvas.
+    sampleLayer = options.singleLens ? rays.cloneNode(false) : rays;
+    if (sampleLayer !== rays) {
+      sampleLayer.style.zIndex = "66";
+      host.insertBefore(sampleLayer, lens);
+    }
+    sampleLayer.append(outline);
     marker=document.createElementNS(ns,"path");
     marker.setAttribute("d","M-9 0H-3M3 0H9M0 -9V-3M0 3V9");
     marker.setAttribute("stroke","#ffcd79");
     marker.setAttribute("stroke-dasharray","none");
     marker.style.filter=outline.style.filter;
-    rays.append(marker);
+    sampleLayer.append(marker);
     host.insertBefore(rays, lens);
     readout = document.createElement("span");
     readout.id = "hub-lens-scale";
@@ -101,8 +108,9 @@ window.HubOptics = function (options) {
     const {rect,w,h} = source;
     const half = sizeOfLens() / 2;
     const sx = rect.width / (w * zoom), sy = rect.height / (h * zoom);
-    const col=Math.floor(((aim?.x ?? cx)-rect.left)*w/rect.width);
-    const row=Math.floor(((aim?.y ?? cy)-rect.top)*h/rect.height);
+    // A panel crop is already centred on an integer source pixel.
+    const col=source.cropCenter ?? Math.floor(((aim?.x ?? cx)-rect.left)*w/rect.width);
+    const row=source.cropCenter ?? Math.floor(((aim?.y ?? cy)-rect.top)*h/rect.height);
     const x=rect.left+(col+.5)*rect.width/w;
     const y=rect.top+(row+.5)*rect.height/h;
     const points = corners.map(([dx,dy]) => [x+dx*half*sx, y+dy*half*sy]);
@@ -114,7 +122,7 @@ window.HubOptics = function (options) {
     const key = [cx,cy,x,y,half,reach,zoom,sx,sy,!!aim,pinned,diagonal].join(",");
     if (key !== projectionKey) {
       projectionKey = key;
-      rays.style.visibility = aim ? "visible" : "hidden";
+      sampleLayer.style.visibility = rays.style.visibility = aim ? "visible" : "hidden";
       marker.style.visibility=pinned && aim ? "visible" : "hidden";
       marker.setAttribute("transform","translate("+x+" "+y+") rotate("+(diagonal ? 45 : 0)+")");
       outline.setAttribute("shape-rendering","crispEdges");
@@ -170,16 +178,18 @@ window.HubOptics = function (options) {
     const press=fieldPress;
     fieldPress=null;
     if (event.type!=="click" || !press || press.moved) return;
-    pointAt(event.clientX,event.clientY,false,event.target);
+    // Freeze the pixel chosen on pointerdown. A click may carry rounded coordinates.
+    if (!options.singleLens) pointAt(event.clientX,event.clientY,false,event.target);
     togglePin();
   }
   function follow(event) {
     if (!event.isPrimary || drag) return;
+    if (options.singleLens && event.target.closest?.("#romb-serp-group,#romb-background-tab")) return;
     if (event.type==="pointerdown") {
       fieldPress=event.button===0 && onField(event.target) ? {x:event.clientX,y:event.clientY} : null;
     } else if (fieldPress && Math.hypot(event.clientX-fieldPress.x,event.clientY-fieldPress.y)>3) {
       fieldPress.moved=true;
-    }
+    } else if (options.singleLens && fieldPress && !fieldPress.moved && (event.buttons & 1)) return;
     const corner=event.target===lens && lensCorner(event.clientX,event.clientY);
     markCorner(corner);
     if (pinned) return;
@@ -223,10 +233,11 @@ window.HubOptics = function (options) {
       pending = 0;
       pointerMoved=diagonal=false;
       previousPixel=null;
+      if (sampleLayer !== rays) sampleLayer.remove();
       rays.remove();
       readout.remove();
       document.documentElement.classList.remove("hub-lens-active","hub-lens-pinned");
-      outline = rays = aim = hover = readout = projectionKey = null;
+      outline = sampleLayer = rays = aim = hover = readout = projectionKey = null;
       detail?.remove();
       detail = detailCtx = null;
       lens.remove();
@@ -254,7 +265,7 @@ window.HubOptics = function (options) {
       host.append(detail);
     }
     mountRays();
-    rays.style.visibility="hidden";
+    sampleLayer.style.visibility=rays.style.visibility="hidden";
     updateScale();
     ctx = lens.getContext("2d");
     lens.addEventListener("pointerdown", e => {
@@ -291,7 +302,7 @@ window.HubOptics = function (options) {
         return;
       }
       if (e.pointerType==="touch" || document.elementFromPoint(e.clientX,e.clientY)!==lens) hover=null;
-      else pointAt(e.clientX,e.clientY,true);
+      else if (moved || !options.singleLens) pointAt(e.clientX,e.clientY,true);
       if (!moved) togglePin();
       else render();
     });
@@ -346,7 +357,9 @@ window.HubOptics = function (options) {
     const crop={left:rect.left+x*sx,top:rect.top+y*sy,width:w*sx,height:h*sy};
     // The panel already contains the screen operation. The background only
     // fills transparent pixels, exactly as it does outside the magnifier.
-    return {w,h,inks,rect:crop,guide:project(crop,w,h)};
+    const guide=nativeRaster(rect,panel.width,panel.height)
+      ? project(rect,panel.width,panel.height,x,y) : project(crop,w,h);
+    return {w,h,inks,rect:crop,guide,cropCenter:Math.floor(w/2)};
   }
   function render() {
     if (!lens) return;
@@ -456,13 +469,31 @@ window.HubOptics = function (options) {
   }
   // Read the exact displayed raster of the guide. Its origin can differ from
   // the field's origin. Neither operand is ever used as the output buffer.
-  function project(rect,w,h) {
+  // A native canvas and the viewport differ by a single device-pixel translation.
+  // Never re-scale each column independently because of a fractional CSS box.
+  function rasterOffset(rect,box) {
+    const ratio=density();
+    return {x:Math.round(rect.left*ratio)-Math.round(box.left*ratio),
+      y:Math.round(rect.top*ratio)-Math.round(box.top*ratio)};
+  }
+  function nativeRaster(rect,w,h) {
+    return options.singleLens && w===Math.round(rect.width*density()) && h===Math.round(rect.height*density());
+  }
+  function project(rect,w,h,ox=0,oy=0) {
     if (!background) return null;
     const {layer,bits,pixels}=background, box=layer.getBoundingClientRect();
     if (!box.width || !box.height) return null;
     const width=layer.width,height=layer.height;
-    if (width===w && height===h && rect.left===box.left && rect.top===box.top &&
+    if (!ox && !oy && width===w && height===h && rect.left===box.left && rect.top===box.top &&
         rect.width===box.width && rect.height===box.height) return {bits,pixels,index:(x,y)=>y*w+x};
+    if (nativeRaster(rect,w,h)) {
+      const offset=rasterOffset(rect,box);
+      const dx=offset.x+ox, dy=offset.y+oy;
+      return {bits,pixels,index(x,y) {
+        const col=x+dx,row=y+dy;
+        return col<0 || row<0 || col>=width || row>=height ? -1 : row*width+col;
+      }};
+    }
     const cols=new Int32Array(w), rows=new Int32Array(h);
     for(let x=0;x<w;x++) cols[x]=Math.floor(((rect.left-box.left)+(x+.5)*rect.width/w)*width/box.width);
     for(let y=0;y<h;y++) rows[y]=Math.floor(((rect.top-box.top)+(y+.5)*rect.height/h)*height/box.height);
@@ -528,6 +559,7 @@ window.HubOptics = function (options) {
     setMode(value) { mode=value; redraw(); },
     setVoidColor(color) { voidColor=color; render(); },
     setBackground(value) { background=value; if (mode || lens) redraw(); },
+    get lensVisible() { return !!lens; },
     get digitScaleAvailable() { return !!lens && zoom>=digitMinScale; },
     get active() { return !!(lens || (background && mode)); },
     get blending() { return !!(background && mode); },
@@ -536,7 +568,7 @@ window.HubOptics = function (options) {
       plane.fill(-1);
       return plane;
     },
-    phaseMixer,
+    phaseMixer, rasterOffset,
     beginFrame() { sampled=false; },
     finishFrame(context,rotated) {
       if (!lens || (sampled && !rotated)) return;
