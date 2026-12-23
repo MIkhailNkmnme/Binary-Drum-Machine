@@ -1908,7 +1908,8 @@
   let transitionLevels = 0;
   let firstPaintedRow, endPaintedRow, previousPassBits;
   let renderRhombs = [];
-  let stripStartScale = null;
+  // Compact mode has its own zoom. The normal field retains its saved scale.
+  let stripZoom = null, stripShownScale = null;
   let combinedPixels, combinedWords;
   let frameRequest = 0;
   let pendingSharedView = null;
@@ -7419,7 +7420,8 @@
     if (!exactZoomButton) return;
     const workspace=zoomWorkspace();
     const active = allowsReduction(workspace);
-    const hidden = !workspace && (zoomMode === "compare" || !!fieldStack?.active || !(offerReducedZoom || active));
+    const hidden = !workspace && (zoomMode === "compare" || !!fieldStack?.active ||
+      !(offerReducedZoom || active || stripShownScale!==null));
     const controls = workspace==="phases" ? "romb-free-phases" : workspace==="sides" ? "romb-board" : "romb-field";
     if (exactZoomButton.hidden===hidden && exactZoomButton.getAttribute("aria-controls")===controls &&
         exactZoomButton.getAttribute("aria-pressed")===String(active) && exactZoomButton.dataset.zoomReady) return;
@@ -7506,12 +7508,16 @@
   }
 
   function stripFitScale(area,bounds,ratio) {
-    if (!area || zoomMode==="locked") return Infinity;
     const fit=Math.min((area.right-area.left)*ratio/(bounds.right-bounds.left),
       (area.bottom-area.top)*ratio/(bounds.bottom-bounds.top));
-    return fit>=1 ? Math.floor(fit) : fit>0 ? 1/Math.ceil(1/fit) : Infinity;
+    const step=fit>=1 ? Math.floor(fit) : fit>0 ? 1/Math.ceil(1/fit) : 1;
+    return limitPixelScale(step,view);
   }
 
+  function stripClip(area,box) {
+    const inset=[area.top-box.top,box.right-area.right,box.bottom-area.bottom,area.left-box.left];
+    return "inset("+inset.map(value=>value+"px").join(" ")+")";
+  }
   function selectedFieldScale(bounds, rect) {
     if (stackPane || fieldStack?.active) {
       if (stackCamera) return Math.min(stackCamera.scale,maxPixelScale);
@@ -7685,6 +7691,7 @@
   }
 
   function fit(scale = null) {
+    if (stripShownScale!==null) stripZoom=null;
     if (hubPhasePreset || mirror85) hubPhasePan.x=hubPhasePan.y=0;
     shortFieldLayout = "";
     view.scale = limitPixelScale(scale, view);
@@ -10368,7 +10375,7 @@
     redraw();
   });
 
-  function layoutFieldHeight(bounds, selectedScale) {
+  function layoutFieldHeight(bounds, selectedScale, stripBox) {
     const fullHeight = !hubTreeActive() && !manualFilm?.active && pageField() && !fixedVideoFormat() && !(bookEnabled && frameSequenceActive()) &&
       !fieldBoard.classList.contains("romb-phases-only") && !fieldBoard.hasAttribute("data-phase-field");
     const wave = fieldWave?.values;
@@ -10380,7 +10387,10 @@
     let cssHeight = null;
     let minHeight = "";
     let topScrollSpace = 0, bottomScrollSpace = 0;
-    if (fullHeight) {
+    if (fullHeight && stripBox && !stripBox.column) {
+      // A change of centre magnification must not resize the scrolling page.
+      cssHeight=innerHeight-(parseFloat(fieldBoard.style.getPropertyValue("--romb-bottom-space")) || 42);
+    } else if (fullHeight) {
       const rect = fieldStage.getBoundingClientRect(), ratio = devicePixelRatio || 1;
       const scale = scaleFor(rect, view, bounds);
       cssHeight = (fieldTurn?.odd ? bounds.right - bounds.left : bounds.bottom - bounds.top) * scale;
@@ -13954,7 +13964,9 @@
       const hasMainField = fieldActions && (mainTab || hubPlayer) && !wave && !compare && !phaseField && !assembly && !isolated && !four && !wholeStudy && !rhombLayout && !cycling;
       const printedField = hasMainField ? motionFieldBounds() : null;
       const axes = printedField && fieldAxesOrigin(printedField);
-      const pageFieldHeight = layoutFieldHeight(bounds, selectedScale);
+      const stripBox = inkLab?.levels && hasMainField && !view.gifCrop.enabled && !builder?.active &&
+        !manualFilm?.active && !fixedVideoFormat() && inkLab.stripViewport?.();
+      const pageFieldHeight = layoutFieldHeight(bounds, selectedScale,stripBox);
       if (assembly === "sides") {
         const value = Math.max(1, Math.ceil((bounds.bottom - bounds.top) * (compare ? 1 : selectedScale))) / ratio + "px";
         if (fieldBoard.style.getPropertyValue("--romb-side-source-height") !== value) {
@@ -13979,30 +13991,30 @@
       renderRhombs = four ? [] : sourceRhombs();
       const viewWidth = bounds.right - bounds.left;
       const viewHeight = bounds.bottom - bounds.top;
-      // The centre slot sets fit and alignment. Zoom may extend under
-      // either player, so never use the slot or strip as a clipping mask.
-      const stripBox = inkLab?.levels && hasMainField && !view.gifCrop.enabled && !builder?.active &&
-        !manualFilm?.active && !fixedVideoFormat() && inkLab.stripViewport?.();
       const middle = stripBox && (fieldTurn?.active ? fieldTurn.logicalBox(stripBox) : stripBox);
-      // A strip can open at a saved scale larger than fit. Keep the controls
-      // available until the user actually enlarges that view.
-      if (!middle || view.scale===null) stripStartScale=null;
-      else if (!canvas.hasAttribute("data-strip-camera")) stripStartScale=selectedScale;
+      const compact=middle && !stripBox.column;
       const stripFit=middle ? stripFitScale(middle,bounds,ratio) : Infinity;
-      // A saved standalone zoom is not a request to enlarge the strip.
-      const fitConstruction=middle && constructionActive() && (view.scale===null || selectedScale<=stripStartScale);
-      if (middle && (view.scale===null || fitConstruction)) selectedScale=Math.min(selectedScale,stripFit);
-      const enlarged=!!middle && view.scale!==null && selectedScale>(stripStartScale ?? stripFit);
+      if (compact) {
+        if (stripZoom!==null) stripZoom=limitPixelScale(stripZoom,view);
+        selectedScale=stripShownScale=stripZoom ?? stripFit;
+        // The raster turns with the field. The axis and outline use screen coordinates.
+        fieldStage.style.setProperty("--strip-raster-clip",stripClip(middle,rect));
+        fieldStage.style.setProperty("--strip-axis-clip",stripClip(stripBox,
+          {left:0,top:0,right:innerWidth,bottom:innerHeight}));
+      } else {
+        stripZoom=stripShownScale=null;
+        if (middle && view.scale===null) selectedScale=Math.min(selectedScale,stripFit);
+      }
+      const enlarged=!!compact && selectedScale>stripFit;
       if (root.hasAttribute("data-strip-enlarged")!==enlarged) {
         root.toggleAttribute("data-strip-enlarged",enlarged);
         root.querySelector(".romb-draft-reload")?.setAttribute("aria-description",
           enlarged ? "Вернуть исходный масштаб ленты" : "Обновить страницу");
       }
-      canvas.toggleAttribute("data-strip-camera",!!middle);
+      canvas.toggleAttribute("data-strip-camera",!!compact);
       const reducedTree = hubTreeActive() && selectedScale<1;
       const plainFactor = reducedTree ? 0 : plainPhaseFactor(selectedScale);
-      // Fitting the strip can reduce the image independently of the normal
-      // zoom setting. Sampling a single phase can miss every occupied cell.
+      // A single sampled phase can miss every occupied cell in a reduced strip.
       const stripReduction = !!middle && selectedScale < 1 && !compare;
       const averageField = (!!plainFactor || stripReduction || reducedTree) && !manualFilm?.active && !stackPane && !fieldStack?.active &&
         (!!wave || (!isolated && !four && !wholeStudy && !rhombLayout &&
@@ -14026,7 +14038,7 @@
       }
       const scale = compare ? 1 : selectedScale;
       const cssScale = scale / ratio;
-      if (inkLab?.levels) inkLab.setStripScale(selectedScale / ratio,view.scale===null || !!fitConstruction);
+      if (inkLab?.levels) inkLab.setStripScale(selectedScale / ratio,view.scale===null);
       const canPan = canPanDraftField();
       const centerLimit = canPan ? panCenter : boundCenter;
       let centerOffset = 0, liftStop = null;
@@ -14212,7 +14224,7 @@
         if (stripBox && screen && constructionActive()) {
           const contour=!options.square && !paintScene.packed && !rhombCopiesActive()
             ? constructionContour(printedField,fieldTurn?.turns ?? 0) : null;
-          inkLab.setStripFrame(screen,contour);
+          inkLab.setStripOutline(contour);
         }
         playbackBounds.set(canvas, screen ?? fieldScreenRect(rect, x, y, w, h, scale, bounds));
         if (fieldAxis) positionFieldAxes(rect, phaseGrid || hideBuilderGuides ? null : screen, x, y, w, h, scale, axes);
@@ -24478,7 +24490,7 @@
     const upperCenter=upperStart+upperHeight/2;
     setFrameGuideBottom?.(sideWorkspace ? null : inStrip ? playTop : field.bottom);
     const contour = positionMotionFrame(sideWorkspace ? null : field, dimensions, projection, inStrip);
-    if (inStrip && !constructionActive()) inkLab.setStripFrame(field,contour ? motionContourCache.result : null);
+    if (inStrip && !constructionActive()) inkLab.setStripOutline(contour ? motionContourCache.result : null);
     // Dimensions and captions may occupy the transparent tips of long players.
     const labelTop=extend ? upperStart+upperHeight*3/4 : upperEnd;
     const labelBottom=extend ? playTop+lowerHeight/4 : playTop;
@@ -24492,7 +24504,10 @@
       upper:[axis-upperWidth/2,upperStart,axis+upperWidth/2,upperEnd],
       play:[axis - diameter / 2, playTop, axis + diameter / 2, playEnd]
     };
-    draftZoomBounds = sideWorkspace ? null : {left:from, right:to, top:field.top, bottom:field.bottom};
+    draftZoomBounds = sideWorkspace ? null : inStrip && !stripBox.column ? stripBox :
+      {left:from, right:to, top:field.top, bottom:field.bottom};
+    if (inStrip && !stripBox.column && contour)
+      fieldStage.style.setProperty("--strip-frame-clip",stripClip(stripBox,field));
     fieldActions.hidden = false;
     fieldStage.toggleAttribute("data-romb-field-actions", !sideWorkspace);
     for (const button of fieldActionButtons) {
@@ -24679,6 +24694,11 @@
     }
     function zoomTo(physicalScale, px = 0, py = 0, anchorPointer = false) {
       if (element===canvas && fieldStack?.active) return fieldStack.camera.zoom(physicalScale,px,py,true);
+      if (element===canvas && stripShownScale!==null) {
+        stripZoom=stripShownScale=limitPixelScale(physicalScale,view);
+        redraw();
+        return;
+      }
       releaseSamplePhase();
       const rect = element.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
@@ -24740,11 +24760,8 @@
       releaseSamplePhase();
       const box = bounds();
       const fitScale = fittedPixelScale(mainView && phaseList ? fieldFitRect() : element.getBoundingClientRect(), camera, box);
-      const strip = camera===view && inkLab?.levels && canvas.hasAttribute("data-strip-camera") &&
-        inkLab.stripViewport?.();
-      const area=strip && (fieldTurn?.active ? fieldTurn.logicalBox(strip) : strip);
-      const fitted=Math.min(fitScale,stripFitScale(area,box,devicePixelRatio||1));
-      const current = (camera===view && zoomWorkspace() ? limitPixelScale(camera.scale,camera) : camera.scale) ?? fitted;
+      const current = element===canvas && stripShownScale!==null ? stripShownScale :
+        (camera===view && zoomWorkspace() ? limitPixelScale(camera.scale,camera) : camera.scale) ?? fitScale;
       if (factor === 1) return;
       // Adjacent steps: … 1/3, 1/2, 1/1, 2/1, 3/1 …
       const direction = factor > 1 ? 1 : -1;
@@ -24759,11 +24776,6 @@
       const crossesFit=direction>0 ? current<fitScale && fitScale<=nextScale
         : current>fitScale && fitScale>=nextScale;
       const scale = tree && crossesFit ? fitScale : limitPixelScale(nextScale,camera);
-      if (area && direction<0 && nextScale<1 && scale>=1) {
-        // Return to the strip's fit without changing the normal zoom lock.
-        if (current===1 && fitted<1) { fitView(); return true; }
-        return false;
-      }
       if (scale === current) return false;
       zoomTo(scale, px, py, anchorPointer);
       return true;
@@ -24780,9 +24792,18 @@
     function wheelZoom(event) {
       if (compactPhaseView() && phaseActionViewport.contains(event.target)) return;
       const ctrlZoom = draftTwo && event.ctrlKey;
-      const stripTile = event.currentTarget === fieldBoard;
+      const stripCenter=element===canvas && stripShownScale!==null;
+      const screen = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
+      if (stripCenter) {
+        const area=inkLab.stripViewport();
+        if (!area || screen.x<area.left || screen.x>=area.right || screen.y<area.top || screen.y>=area.bottom) {
+          wheelDistance=0;
+          if (event.ctrlKey) event.preventDefault();
+          return;
+        }
+      }
       const sideEditorViewport = event.currentTarget === sideEditorPanel;
-      if (mainView && !stripTile && !sideEditorViewport && sideScrollWithoutZoom() &&
+      if (mainView && !stripCenter && !sideEditorViewport && sideScrollWithoutZoom() &&
           (!ctrlZoom || event.currentTarget.hasAttribute("data-romb-field-action"))) {
         wheelDistance = 0;
         return;
@@ -24793,9 +24814,8 @@
       const delta = event.deltaY * unit;
       const phaseArea = event.currentTarget === comparison;
       const overviewZoom = event.currentTarget === overviewMap && (ctrlZoom || !!fieldWave?.values);
-      const screen = fieldTurn?.physicalPoint(event) ?? {x:event.clientX,y:event.clientY};
-      const action = event.currentTarget.dataset.rombFieldAction && !overDraftDrawing(screen);
-      const side = element === canvas && !stripTile && !phaseArea && !action && !overviewZoom && !sideEditorViewport
+      const action = !stripCenter && event.currentTarget.dataset.rombFieldAction && !overDraftDrawing(screen);
+      const side = element === canvas && !stripCenter && !phaseArea && !action && !overviewZoom && !sideEditorViewport
         ? scrollSideAt(screen.x, event.currentTarget === canvas ? screen.y : undefined) : "";
       if (!ctrlZoom && side === "center") {
         wheelDistance = 0;
@@ -24832,7 +24852,7 @@
       wheelDistance = 0;
       if (sideEditorViewport) {
         if (zoomBy(factor)) sideEditor.anchorZoom(event.clientX,event.clientY);
-      } else if (stripTile || backgroundZoom || phaseArea || overviewZoom || (ctrlZoom && action)) zoomBy(factor);
+      } else if (stripCenter || backgroundZoom || phaseArea || overviewZoom || (ctrlZoom && action)) zoomBy(factor);
       else {
         const source = element === canvas && fieldTurn?.active ? fieldTurn.logicalPoint(screen) : {x:event.clientX,y:event.clientY};
         zoomBy(factor,source.x-rect.left-rect.width/2,source.y-rect.top-rect.height/2,true);
@@ -24842,7 +24862,8 @@
     if (element === canvas) {
       for (const button of fieldActionButtons) button.addEventListener("wheel", wheelZoom, {passive:false});
       if (draftTwo && mainTab) fieldBoard.addEventListener("wheel",event=>{
-        if (event.target.closest?.("#romb-parity-strip[data-on-field]:not([data-column]) .parity-side")) wheelZoom(event);
+        if (event.ctrlKey && event.target.closest?.("#romb-parity-strip[data-on-field]:not([data-column]) .parity-side"))
+          event.preventDefault();
       },{passive:false});
     }
     if (element === canvas) overviewMap?.addEventListener("wheel", wheelZoom, {passive: false});
@@ -25639,7 +25660,7 @@
       if (separateHalfPhases && zoomMode !== "compare" && !fieldStack?.active && !zoomWorkspace()) {
         offerReducedZoom = factor < 1;
         if (factor > 1 && zoomMode === "plain") {
-          const reduced = selectedFieldScale(projectedBounds()) < 1;
+          const reduced = (stripShownScale ?? selectedFieldScale(projectedBounds())) < 1;
           if (reduced) zoomTo(1);
           setFieldZoomMode("fixed");
           syncEdgeButtons();
@@ -25988,7 +26009,7 @@
       return;
     }
     if (!separateHalfPhases || zoomMode === "compare" || fieldStack?.active) return restoreExactScale();
-    const scale = selectedFieldScale(projectedBounds());
+    const scale = stripShownScale ?? selectedFieldScale(projectedBounds());
     const enable = zoomMode !== "fixed";
     setFieldZoomMode(enable ? "fixed" : "plain");
     if (enable && scale < 1) zoomTo(1);
@@ -28861,7 +28882,7 @@
       lensButton.title="Лупа · клик на поле или в лупе закрепляет точку, повтор отпускает · тяните угол для изменения размера, середину для перемещения, колесо меняет увеличение, малый ромб показывает пиксели под курсором · Esc закрывает лупу";
       lensButton.setAttribute("aria-label","Лупа");
       lensButton.setAttribute("aria-pressed","false");
-      lensButton.append(byId("romb-zen").querySelector("svg").cloneNode(true),"Лупа");
+      lensButton.append(byId("romb-zen").querySelector("svg").cloneNode(true),"Л");
       rail.append(lensButton);
       lensButton.addEventListener("click",()=>{
         const show=lensButton.getAttribute("aria-pressed")!=="true";
@@ -28870,6 +28891,7 @@
       });
     }
     byId("romb-zoom-out").after(exactZoomButton);
+    if (averageZoom) rail.append(averageZoom);
     syncReducedZoomButton();
     const shortcuts = byId("romb-bit-mark-shortcuts");
     for (const [button, label] of [[bitCentersButton,"Метки"], [bitGridButton,"Сетка"]]) {
@@ -29920,9 +29942,9 @@
         }, true);
       }
       reload.addEventListener("click", event => {
-        // Touch users need a way back while the zoom rail is out of sight.
+        // Return the compact centre to its own fit, preserving the normal field.
         if (root.hasAttribute("data-strip-enlarged") && inkLab?.stripViewport?.()) {
-          fit(stripStartScale);
+          stripZoom=null;
           redraw();
           return;
         }

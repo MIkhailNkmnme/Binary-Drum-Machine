@@ -151,65 +151,213 @@
     },true);
     return ()=>{if (!drag) placePanel();};
   }
-  // A band describes the first and last occupied edge in one screen row
-  // (or column). Include every source cell touched by a reduced pixel.
-  function screenBands(profile,lines,span,start,length,cross,extent) {
-    const lo=new Int32Array(lines).fill(span), hi=new Int32Array(lines);
-    if (!profile) return {lo:lo.fill(0),hi:hi.fill(span)};
-    const factor=profile.lo.length/length;
-    for (let i=0;i<lines;i++) {
-      const first=Math.max(0,Math.floor((i-start)*factor));
-      const end=Math.min(profile.lo.length,Math.ceil((i+1-start)*factor));
-      for (let n=first;n<end;n++) {
-        if (profile.hi[n]<=profile.lo[n]) continue;
-        lo[i]=Math.max(0,Math.min(lo[i],Math.floor(cross+profile.lo[n]*extent)));
-        hi[i]=Math.min(span,Math.max(hi[i],Math.ceil(cross+profile.hi[n]*extent)));
-      }
-    }
-    return {lo,hi};
-  }
-  function footprint(x,y,w,h,outline,rect={x,y,w,h}) {
-    const sx=rect.w/(outline?.cols || 1), sy=rect.h/(outline?.rows || 1);
-    return {x,y,w,h,
-      xBands:screenBands(outline?.across,h,w,rect.y-y,rect.h,rect.x-x,sx),
-      yBands:screenBands(outline?.down,w,h,rect.x-x,rect.w,rect.y-y,sy)};
-  }
   const clearance=2;
-  // Start in disjoint slots. Slide only through free space, stopping at
-  // the first contour in the direction of travel, including diagonal tips.
-  function approach(tile,axis,goal,obstacles) {
-    const horizontal=axis==='x', cross=horizontal?'y':'x', key=horizontal?'xBands':'yBands';
-    const dir=Math.sign(goal-tile[axis]);
-    let travel=Math.abs(goal-tile[axis]);
-    const a=tile[key];
-    for (const other of obstacles) {
-      if (!travel) break;
-      if (other===tile) continue;
-      const b=other[key], offset=tile[cross]-other[cross];
-      const first=Math.max(0,-offset-clearance);
-      const end=Math.min(a.lo.length,b.lo.length-offset+clearance);
-      for (let i=first;i<end;i++) {
-        if (a.hi[i]<=a.lo[i]) continue;
-        const j0=Math.max(0,i+offset-clearance), j1=Math.min(b.lo.length-1,i+offset+clearance);
-        for (let j=j0;j<=j1;j++) {
-          if (b.hi[j]<=b.lo[j]) continue;
-          const distance=dir>0 ? other[axis]+b.lo[j]-tile[axis]-a.hi[i]
-            : tile[axis]+a.lo[i]-other[axis]-b.hi[j];
-          if (distance<0) {
-            const reverse=dir>0 ? tile[axis]+a.lo[i]-other[axis]-b.hi[j]
-              : other[axis]+b.lo[j]-tile[axis]-a.hi[i];
-            if (reverse<0) return;
-            continue;
-          }
-          travel=Math.min(travel,Math.max(0,distance-clearance));
-          if (!travel) return;
-        }
-      }
+
+  // Keep the display sequence independent of the saved palette and of the
+  // simulation clock. Player mode advances only when a new frame is displayed.
+  function createQueue(rail,storage,activate) {
+    const bar=document.createElement('div');
+    bar.className='level-queue';
+    bar.setAttribute('role','group');
+    bar.setAttribute('aria-label','Очередь показа уровней и разрядов');
+    const lane=document.createElement('div');
+    lane.className='level-lane';
+    lane.dataset.hint='Перетащите сюда уровни и разряды';
+    lane.title='Перетащите номер уровня или миниатюру разряда. Можно повторять и менять порядок.';
+    const key=storage && storage+'.queue';
+    let items=[], index=-1, running=false, timed=false, timer, stamp, enabled=false;
+    const valid=part=>part && (Number.isInteger(part.level) && part.level>=0 && part.level<=0xffffffff ||
+      Number.isInteger(part.depth) && part.depth>=1 && part.depth<=32 && [0,1].includes(part.side));
+    if (key) try {
+      const saved=JSON.parse(localStorage.getItem(key));
+      if (Array.isArray(saved?.items)) items=saved.items.filter(valid).map(part=>
+        part.level===undefined ? {depth:part.depth,side:part.side} : {level:part.level});
+      timed=!!saved?.timed;
+      running=!!saved?.running && !!items.length;
+      if (running) index=0;
+    } catch {}
+    function save() {
+      if (key) try { localStorage.setItem(key,JSON.stringify({items,timed,running})); } catch {}
     }
-    tile[axis]+=dir*travel;
+    function control(label,title,click) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='gz-hx';
+      button.title=title;
+      button.setAttribute('aria-label',title);
+      button.textContent=label;
+      button.onclick=click;
+      bar.append(button);
+      return button;
+    }
+    const auto=control('Автошаг','Включить или выключить циклический показ очереди',()=>{
+      running=!running;
+      show(running ? Math.max(0,index) : -1);
+      clock();
+      save();
+    });
+    const mode=control('Плеер','Выбрать такт очереди',()=>{
+      timed=!timed;
+      clock();
+      save();
+    });
+    const prev=control('‹','Предыдущий элемент очереди',()=>step(-1));
+    bar.append(lane);
+    const next=control('›','Следующий элемент очереди',()=>step(1));
+    const remove=control('×','Убрать выбранный элемент или последний, если ничего не выбрано',()=>erase(index));
+    rail.append(bar);
+    lane.addEventListener('wheel',e=>{
+      if (lane.scrollWidth<=lane.clientWidth) return;
+      e.preventDefault();
+      lane.scrollLeft+=(e.deltaX || e.deltaY)*(e.deltaMode===1 ? 16 : 1);
+    },{passive:false});
+    function reveal(chosen) {
+      if (!chosen) return;
+      const dx=chosen.offsetLeft-lane.scrollLeft;
+      if (dx<0) lane.scrollLeft=chosen.offsetLeft;
+      else if (dx+chosen.offsetWidth>lane.clientWidth) lane.scrollLeft+=dx+chosen.offsetWidth-lane.clientWidth;
+    }
+    function show(i,inFrame=false) {
+      const old=lane.children[index];
+      if (old) old.setAttribute('aria-pressed','false');
+      index=i;
+      const chosen=lane.children[index];
+      if (chosen) {
+        chosen.setAttribute('aria-pressed','true');
+        reveal(chosen);
+      }
+      activate(enabled ? items[index] ?? null : null,inFrame);
+    }
+    function step(by,inFrame=false) {
+      if (!items.length) return;
+      const start=index<0 && by<0 ? 0 : index;
+      show((start+by+items.length)%items.length,inFrame);
+    }
+    function clock() {
+      clearInterval(timer);
+      if (running && timed && enabled) timer=setInterval(()=>step(1),1000);
+      auto.setAttribute('aria-pressed',String(running));
+      mode.textContent=timed ? 'Кадр' : 'Плеер';
+      mode.title=timed ? 'Кадр · смена раз в секунду. Нажмите для синхронизации с плеером' :
+        'Плеер · следующий элемент при смене кадра. Нажмите для показа на одном кадре';
+      mode.setAttribute('aria-label',mode.title);
+    }
+    function erase(i) {
+      if (!items.length) return;
+      if (i<0) i=items.length-1;
+      items.splice(i,1);
+      if (index>i) index--;
+      if (!items.length) running=false;
+      rebuild(Math.min(index,items.length-1));
+    }
+    function rebuild(active) {
+      lane.replaceChildren();
+      for (const [i,part] of items.entries()) {
+        const b=document.createElement('button');
+        b.type='button';
+        b.className='gz-hx';
+        b.textContent=part.depth ? 'Р'+part.depth+(part.side ? 'Н' : 'Ч') : 'У'+part.level;
+        b.title=(part.depth ? 'Разряд '+part.depth+' · '+(part.side ? 'нечётные' : 'чётные') :
+          'Уровень '+part.level)+' · нажмите для показа, перетащите для перестановки, Delete убирает из очереди';
+        b.setAttribute('aria-label',b.title);
+        b.setAttribute('aria-pressed','false');
+        b.onclick=()=>show(index===i && !running ? -1 : i);
+        b.onkeydown=e=>{
+          if (e.key==='Delete') {e.preventDefault(); e.stopPropagation(); erase(i);}
+        };
+        bindDrag(b,part,i);
+        lane.append(b);
+      }
+      for (const button of [prev,next,remove,auto]) button.disabled=!items.length;
+      show(active);
+      clock();
+      if (enabled) save();
+    }
+    function over(e) {
+      const box=lane.getBoundingClientRect();
+      const hit=enabled && e.clientX>=box.left && e.clientX<box.right && e.clientY>=box.top && e.clientY<box.bottom;
+      lane.toggleAttribute('data-drop',hit);
+      return hit;
+    }
+    function drop(e,part,from=-1) {
+      const hit=over(e);
+      lane.removeAttribute('data-drop');
+      if (!hit) return false;
+      const current=items[index];
+      const before=Array.from(lane.children).findIndex(b=>{
+        const rect=b.getBoundingClientRect();
+        return e.clientX<rect.left+rect.width/2;
+      });
+      let at=before<0 ? items.length : before;
+      if (from>=0) {
+        items.splice(from,1);
+        if (from<at) at--;
+      }
+      items.splice(at,0,from<0 ? {...part} : part);
+      rebuild(items.indexOf(current));
+      if (!running) reveal(lane.children[at]);
+      return true;
+    }
+    function bindDrag(button,part,from=-1) {
+      let drag, suppress=false;
+      button.addEventListener('click',e=>{
+        if (suppress && e.detail) { e.preventDefault(); e.stopImmediatePropagation(); }
+        suppress=false;
+      },true);
+      button.addEventListener('pointerdown',e=>{
+        if (!enabled || e.button!==0 || !e.isPrimary) return;
+        suppress=false;
+        drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+        button.setPointerCapture(e.pointerId);
+      });
+      button.addEventListener('pointermove',e=>{
+        if (drag?.id!==e.pointerId || Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4) return;
+        suppress=true;
+        over(e);
+      });
+      button.addEventListener('pointerup',e=>{
+        if (drag?.id!==e.pointerId) return;
+        drag=null;
+        if (suppress || (from<0 && over(e))) {
+          suppress=true;
+          drop(e,part,from);
+        }
+      });
+      button.addEventListener('lostpointercapture',()=>{
+        drag=null;
+        lane.removeAttribute('data-drop');
+      });
+    }
+    rebuild(index);
+    return {
+      over,drop,bindDrag,
+      cancelDrop(){lane.removeAttribute('data-drop');},
+      stop(){
+        if (!running && index<0) return;
+        running=false;
+        show(-1);
+        clock();
+        save();
+      },
+      enable(value){
+        if (enabled===value) return;
+        enabled=value;
+        stamp=null;
+        show(index);
+        clock();
+      },
+      frame(kind,number,revision) {
+        if (!enabled) return;
+        const next=kind+'/'+number+'/'+(kind==='Кадр' ? revision : '');
+        if (next===stamp) return;
+        const first=stamp===null;
+        stamp=next;
+        if (!first && !timed && running) step(1,true);
+      }
+    };
   }
 
-  function mount({board,settings,traceFieldOutline,previewStorage,levelGroups,levelDock,afterReturn,paletteBounds,grid,gridItems,redraw,options,select,onOpenChange,colour,bitAt,originalInk}) {
+  function mount({board,settings,traceFieldOutline,previewStorage,levelGroups,levelDock,afterReturn,levelRail,activateStep,paletteBounds,grid,gridItems,redraw,options,select,onOpenChange,colour,bitAt,originalInk}) {
     const el=(tag,props={})=>Object.assign(document.createElement(tag),props);
     const root=el('section',{id:'romb-parity-strip'});
     root.setAttribute('aria-label','Чётные и нечётные уровни по разрядам');
@@ -398,13 +546,14 @@
       if (!(scale>0) || !Number.isFinite(scale) || (fieldScale===scale && autoFit===fit)) return;
       fieldScale=scale;
       autoFit=fit;
-      if (isOpen() && (stacked() || options().parityOnly)) arrange();
+      if (isOpen() && (stacked() || (!onField() && options().parityOnly))) arrange();
     }
     const currentPart=el('output',{className:'parity-current'});
     currentPart.setAttribute('aria-live','polite');
     const onField=()=>!!grid && !popup && !expanded && isOpen();
     let columnMode=false, stack=null;
     const stacked=()=>columnMode && onField();
+    const queue=levelRail && createQueue(levelRail,previewStorage,activateStep);
     stackButton.onclick=()=>{
       columnMode=!columnMode;
       stackButton.setAttribute('aria-pressed',String(columnMode));
@@ -472,16 +621,20 @@
       panel.hidden=onField();
       if (!onField()) currentPart.remove();
       root.toggleAttribute('data-on-field',onField());
+      if (levelRail) {
+        if (onField()) rows.before(levelRail);
+        else afterReturn.before(levelRail);
+      }
       root.toggleAttribute('data-column',stacked());
       if (!stacked()) stack=null;
       if (!onField()) {
         if (fieldArea) redraw?.();
-        fieldArea=mainFrame=layout=null;
-        body.querySelector('[data-in-main]')?.removeAttribute('data-in-main');
+        fieldArea=mainOutline=null;
       }
       splitHeader(!popup && !expanded);
       root.toggleAttribute('data-gallery',gallery());
       sourceRow.hidden=!gallery();
+      queue?.enable(onField());
       if (!gallery()) {
         focusBox?.removeAttribute('data-focus-size');
         focusBox=null;
@@ -569,71 +722,12 @@
     // Reuse the real field for the current part. Thumbnails only occupy
     // the side columns and lower rows, in odd/even pairs of equal size.
     let fieldArea=null, previewLimit=2048;
-    let layout=null, mainFrame=null, inlineKey='';
-    function setMainFrame(box,outline) {
-      if (!onField()) return;
-      if (mainFrame && mainFrame.outline===outline &&
-          ['left','top','right','bottom'].every(k=>mainFrame.box[k]===box[k])) return;
-      const resetTrack=mainFrame?.outline?.track!==outline?.track;
-      mainFrame={box,outline};
+    let mainOutline=null, inlineKey='';
+    function setMainOutline(outline) {
+      if (!onField() || mainOutline===outline) return;
+      const resetTrack=mainOutline?.track!==outline?.track;
+      mainOutline=outline;
       if (resetTrack && snapshot) sync(snapshot,cards.length,true);
-      else compact();
-    }
-    function compact() {
-      if (!layout || !onField() || !fieldArea) return;
-      const {slots,x,y,tw,th}=layout;
-      const obstacles=[], tiles=[];
-      const {box,outline}=bounds.length===1 && mainFrame || {box:fieldArea};
-      // Pack in the fitted camera first. Zoom all centres and sizes about
-      // the same anchor, including tiles beyond the edges of the viewport.
-      const cx=(box.left+box.right)/2-x,cy=(box.top+box.bottom)/2-y;
-      const width=box.right-box.left,height=box.bottom-box.top;
-      let zoom=1;
-      if (outline && (!autoFit || width>fieldArea.right-fieldArea.left || height>fieldArea.bottom-fieldArea.top) && width>0 && height>0) {
-        const dpr=devicePixelRatio||1;
-        const fit=Math.min((fieldArea.right-fieldArea.left)/outline.cols,
-          (fieldArea.bottom-fieldArea.top)/outline.rows)*dpr;
-        const step=fit>=1 ? Math.floor(fit) : fit>0 ? 1/Math.ceil(1/fit) : 1;
-        zoom=width*dpr/(outline.cols*step);
-      }
-      const bw=Math.max(1,Math.round(width/zoom)),bh=Math.max(1,Math.round(height/zoom));
-      obstacles.push(footprint(Math.round(cx-bw/2),Math.round(cy-bh/2),bw,bh,outline));
-      // A construction has one swept contour for all ranks. Use it even
-      // before the first raster pass and when the previous frame is cached.
-      const path=outline?.track?.construction ? {outline,w:outline.cols,h:outline.rows} : null;
-      for (const slot of slots) {
-        const entry=shapes.get(slot.box);
-        const crop=path || (bounds.length===1 && entry?.shape);
-        const empty=bounds.length===1 && entry && !crop;
-        slot.box.toggleAttribute('data-blank',!!empty);
-        if (empty) continue;
-        const profile=crop?.outline;
-        const width=Math.max(1,Math.floor((tw-clearance)*(crop ? profile.cols/crop.w : 1)));
-        const height=Math.max(1,Math.floor((th-clearance)*(crop ? profile.rows/crop.h : 1)));
-        const tile=footprint(Math.round(slot.x+(tw-width)/2),Math.round(slot.y+(th-height)/2),
-          width,height,profile);
-        tile.slot=slot;
-        tiles.push(tile);
-        obstacles.push(tile);
-      }
-      // The inner tiles settle first, then the outer ones follow. A second
-      // pass closes the space released by sliding past a sloping edge.
-      const distance=t=>Math.hypot(t.x+t.w/2-cx,t.y+t.h/2-cy);
-      tiles.sort((a,b)=>distance(a)-distance(b));
-      for (let pass=0;pass<2;pass++) for (const tile of tiles) {
-        const dx=Math.round(cx-tile.w/2), dy=Math.round(cy-tile.h/2);
-        if (tile.slot.below) {
-          approach(tile,'y',dy,obstacles);
-          approach(tile,'x',dx,obstacles);
-        } else {
-          approach(tile,'x',dx,obstacles);
-          approach(tile,'y',dy,obstacles);
-        }
-      }
-      for (const {slot,x,y,w,h} of tiles) {
-        placeTile(slot.box,Math.round(cx+(x-cx)*zoom),Math.round(cy+(y-cy)*zoom),
-          Math.max(1,Math.round(w*zoom)),Math.max(1,Math.round(h*zoom)));
-      }
     }
     function placeTile(box,x,y,w,h) {
       box.style.setProperty('--tile-x',x+'px');
@@ -670,8 +764,7 @@
     }
     rows.addEventListener('scroll',visibleStack,{passive:true});
     function stackColumns(chosen,frame,left,right,w,h,ratio) {
-      layout=null;
-      body.querySelector('[data-in-main]')?.removeAttribute('data-in-main');
+      // The column keeps the original as its first row.
       const items=[];
       for (const card of cards) for (const side of [1,0]) {
         const {box}=card.sides[side];
@@ -704,7 +797,6 @@
       body.style.width=w+'px';
       body.style.height=(pitch*lines-clearance)+'px';
       items.forEach(({box},i)=>{
-        box.removeAttribute('data-blank');
         if (bounds.length!==1) box.removeAttribute('data-outlined');
         const row=i ? 1+Math.floor((i-1)/columns) : 0;
         const col=i ? (i-1)%columns : 0;
@@ -720,7 +812,7 @@
     }
     function aroundField(only,w,h,ratio,pairs) {
       const chosen=only ? cards[only.depth-1].sides[only.side].box : original;
-      // The caption follows the selected tile through zoom, packing and scroll.
+      // The caption stays on the selected tile in both inline layouts.
       if (only) {
         const label='Разряд '+only.depth+' · '+(only.side?'нечётные':'чётные');
         if (currentPart.parentElement!==chosen) chosen.append(currentPart);
@@ -738,46 +830,52 @@
         if (a>=w*.68) gutter=Math.max(gutter,w-a+3);
       }
       // Unequal control columns must not pull the main drawing off axis.
+      if (levelRail) levelRail.style.setProperty('--rail-gutter',Math.max(0,gutter)+'px');
       const left=gutter, right=w-gutter;
       if (stacked()) return stackColumns(chosen,frame,left,right,w,h,ratio);
-      const width=right-left, count=pairs.length;
-      let best=0, sides=1, perRow=1, lines=0;
-      for (let side=1;side<=Math.max(1,count-1);side++) {
-        const rest=count-side;
-        for (let n=1;n<=Math.max(1,rest);n++) {
-          const below=Math.ceil(rest/n);
-          const size=Math.min(width*.2,width/(2*n),h/(ratio*(side+below)),
-            h*.43/(ratio*Math.max(1,below)),h*.26/ratio);
-          if (size>best) {best=size;sides=side;perRow=n;lines=below;}
-        }
-      }
-      const tw=Math.max(1,Math.floor(best)), th=Math.max(1,Math.floor(best*ratio)), upper=h-th*lines;
-      previewLimit=Math.min(2048,Math.max(128,Math.ceil(2*Math.max(tw,th)*(devicePixelRatio||1))));
+      // Reserve the same cells for a given viewport and path, regardless of
+      // the current rank count, selected rank or zoom of the real field.
+      const width=Math.max(1,right-left), cx=w/2;
+      const fieldW=Math.min(width*.48,h*.74/ratio), fieldH=fieldW*ratio;
+      const pitch=Math.min(fieldW/4,(width-fieldW)/4,width/9), rowH=pitch*ratio;
+      const top=(h-fieldH-rowH)*.2;
+      const below=top+fieldH;
+      const limit=Math.min(2048,Math.max(128,Math.ceil(2*Math.max(pitch,rowH)*(devicePixelRatio||1))));
+      if (previewLimit!==limit) generation++;
+      previewLimit=limit;
       body.style.width=w+'px';
       body.style.height=h+'px';
-      const slots=[];
-      // The chosen rank stays selectable in its slot. The field is the
-      // only copy of the original and returns when that rank is deselected.
-      original.setAttribute('data-in-main','');
+      function tile(box,centre,y,step) {
+        if (!box) return;
+        const size=Math.max(1,step-clearance/Math.min(1,ratio));
+        placeTile(box,centre-size/2,y+(step-size)*ratio/2,size,Math.max(1,size*ratio));
+      }
+      // Fill two columns on each side from the centre out, top to bottom.
+      // The next row grows outwards from the single uncoloured source.
+      tile(original,cx,below,pitch);
+      const sideRows=4, sideCount=sideRows*2, lowerCount=4;
+      const sideTop=top+(fieldH-sideRows*rowH)/2;
+      // Reserve the remaining rows for the upper bits of a 32-bit level.
+      // Their capacity is fixed too, so appending a pair cannot reflow a row.
+      const extra=32-sideCount-lowerCount;
+      let small=0, perRow=1;
+      for (let n=1;n<=extra;n++) {
+        const size=Math.min(pitch,width/(2*n),(h-below-rowH)/(Math.ceil(extra/n)*ratio));
+        if (size>small) { small=size; perRow=n; }
+      }
       pairs.forEach((pair,i)=>{
-        const k=i-sides, row=Math.floor(k/perRow);
-        const cols=Math.min(perRow,count-sides-row*perRow);
-        const y=k<0 ? (upper-sides*th)/2+i*th : upper+row*th;
-        pair.forEach((box,side)=>{
-          if (!box) return;
-          const x=k<0 ? (side ? left : right-tw) :
-            left+width/2+(2*(k%perRow)-cols+(side?0:1))*tw;
-          slots.push({box,x,y,below:k>=0});
-        });
+        const k=i-sideCount, j=k-lowerCount;
+        const step=j<0 ? pitch : small;
+        const distance=k<0 ? fieldW/2+(i%2+.5)*pitch :
+          j<0 ? (k+1)*pitch : (j%perRow+.5)*step;
+        const y=k<0 ? sideTop+Math.floor(i/2)*rowH :
+          j<0 ? below : below+rowH+Math.floor(j/perRow)*step*ratio;
+        tile(pair[1],cx-distance,y,step);
+        tile(pair[0],cx+distance,y,step);
       });
-      const x=frame.left+rows.clientLeft+2, y=frame.top+2;
-      layout={slots,x,y,tw,th};
-      // The slot controls fitting, never clipping.
-      const area={column:false,left:x+left+tw+clearance,right:x+right-tw-clearance,
-        top:y,bottom:y+upper-clearance,
-        playerTop:frame.bottom};
-      updateArea(area);
-      compact();
+      const x=frame.left+rows.clientLeft+2+cx, y=frame.top+2+top;
+      updateArea({column:false,left:x-fieldW/2,right:x+fieldW/2,
+        top:y,bottom:y+fieldH,playerTop:frame.bottom});
     }
     function arrange(){
       if (!isOpen() || !cards.length || !bounds.length) return;
@@ -805,12 +903,16 @@
       const count=Math.max(...columnsBySide.map(column=>column.length));
       if (!count) return;
       const pairs=Array.from({length:count},(_,i)=>columnsBySide.map(column=>column[i]));
-      const w=rows.clientWidth-4, h=(stacked() ? root : rows).clientHeight-4;
+      const w=rows.clientWidth-4;
+      const h=(stacked() ? root.clientHeight-(levelRail?.offsetHeight || 0) : rows.clientHeight)-4;
       if (w<1 || h<1) return;
       const ratio=bounds.reduce((sum,b)=>sum+(b.turns%2 ? b.width/b.height : b.height/b.width),0);
       root.toggleAttribute('data-comparing',compare);
-      original.tabIndex=compare && (!onField() || stacked()) ? 0 : -1;
-      original.setAttribute('aria-label',stacked() && compare ? 'Снять выделение разряда' : 'Исходное поле');
+      original.tabIndex=compare || options().queueLevel!==undefined ? 0 : -1;
+      const mono=onField() && !stacked();
+      original.title=mono ? 'ЧБ · все исходные биты без раскраски'+(compare ? ' · снять выделение' : '') :
+        'Вернуть оригинал на основное поле';
+      original.setAttribute('aria-label',mono ? original.title : compare ? 'Снять выделение разряда' : 'Исходное поле');
       if (onField()) {
         focusBox?.removeAttribute('data-focus-size');
         focusBox=null;
@@ -950,10 +1052,12 @@
     function close(){
       if (root.hidden) return;
       const wasOpen=isOpen();
+      queue?.enable(false);
       if (expanded) setOverview(false);
       clear();
       for (const picker of settings.querySelectorAll('details[open]')) picker.open=false;
       root.hidden=true;
+      if (levelRail) afterReturn.before(levelRail);
       blocked.hidden=true;
       dock();
       if (wasOpen) {
@@ -993,6 +1097,7 @@
     }
     function choose(part){
       const old=options().parityOnly;
+      queue?.stop();
       select(gallery() && part && old?.depth===part.depth && old.side===part.side ? null : part);
       showField();
     }
@@ -1093,8 +1198,9 @@
     } else all.onclick=()=>choose(null);
 
     original.setAttribute('role','button');
-    original.title='Вернуть оригинал на основное поле';
-    original.onclick=()=>{if (gallery() && options().parityOnly) choose(null);};
+    original.onclick=()=>{
+      if (gallery() && (options().parityOnly || options().queueLevel!==undefined)) choose(null);
+    };
     original.addEventListener('keydown',event=>{
       if (event.key==='Enter' || event.key===' ') {
         event.preventDefault();
@@ -1167,7 +1273,6 @@
           nearby.add(card);
           if (performance.now()>=deadline) { schedule(); break; }
         }
-        compact();
       });
     }
     function add(depth) {
@@ -1185,7 +1290,8 @@
         total.append(count);
         button.append(el('span',{className:'parity-name',textContent:name+' · '}),total);
         button.dataset.label='Только '+name.toLowerCase()+' · разряд '+depth;
-        button.title=button.dataset.label;
+        button.title=button.dataset.label+(queue ? ' · перетащите в очередь' : '');
+        queue?.bindDrag(button,{depth,side});
         button.onclick=()=>choose({depth,side});
         box.append(button);
         return {box,button,count,canvases:[]};
@@ -1252,7 +1358,7 @@
     // Before the main camera is ready use the unsplit source, never a rank mask.
     const sourceOutlines=new WeakMap();
     function fieldOutline() {
-      const area=bounds[0], outline=mainFrame?.outline;
+      const area=bounds[0], outline=mainOutline;
       if (area===outline?.track) return outline;
       if (!sourceOutlines.has(area)) {
         const {left,top,width,height}=area, {W,val}=snapshot.sources[0];
@@ -1285,7 +1391,6 @@
         return;
       }
       const entry=outlineFor(box);
-      entry.shape=shape;
       if (!shape) return;
       const {cols,rows,d}=shape.outline;
       entry.layer.setAttribute('viewBox','0 0 '+cols+' '+rows);
@@ -1303,7 +1408,7 @@
         const cols=Math.ceil(width/scale),lines=Math.ceil(height/scale);
         const w=turns%2 ? lines : cols,h=turns%2 ? cols : lines;
         const images=sides.map(({box,canvases})=>{
-          if (box.hidden || (inline && box.hasAttribute('data-in-main'))) return null;
+          if (box.hidden) return null;
           const canvas=canvases[block];
           const ctx=canvas.getContext('2d'), image=ctx.createImageData(w,h);
           return {ctx,image,words:new Uint32Array(image.data.buffer)};
@@ -1312,7 +1417,9 @@
         let centre;
         const sourceDepth=stacked() ? stack?.items[0].card.depth : cards.find(card=>!card.node.hidden)?.depth;
         const selected=stacked() ? options().parityOnly : null;
-        if (gallery() && (!inline || stacked()) && depth===sourceDepth) {
+        const level=stacked() ? options().queueLevel : undefined;
+        const mono=inline && !stacked();
+        if (gallery() && depth===sourceDepth) {
           const canvas=originalCanvases[block];
           const ctx=canvas.getContext('2d'), image=ctx.createImageData(w,h);
           centre={ctx,image,words:new Uint32Array(image.data.buffer)};
@@ -1336,8 +1443,11 @@
               totals[side]++;
               if (word) target.words[pixel]=word;
             }
-            if (centre && (!selected || selected.side===side)) {
-              const sourceWord=inline ? word : originalInk(snapshot.sources[block],k);
+            if (centre && (level===undefined || n===level) && (!selected || selected.side===side)) {
+              // Read the binary source even when the palette hides this level.
+              const sourceWord=mono ? (bit ? 0xffffffff : 0xff000000) :
+                level!==undefined ? originalInk(snapshot.sources[block],k,true) :
+                inline ? word : originalInk(snapshot.sources[block],k);
               if (sourceWord) centre.words[pixel]=sourceWord;
             }
           }
@@ -1351,7 +1461,7 @@
         });
       });
       sides.forEach(({box,button,count},side)=>{
-        if (box.hidden || box.hasAttribute('data-in-main')) return;
+        if (box.hidden) return;
         const value=fmt.format(counts[side]);
         if (count.data!==value) {
           count.data=value;
@@ -1371,7 +1481,7 @@
       original.removeAttribute('data-outlined');
       shapes.delete(original);
       original.replaceChildren();
-      mainFrame=layout=stack=null;
+      mainOutline=stack=null;
       inlineKey='';
       body.replaceChildren(sourceRow);
       cards.length=0;
@@ -1398,7 +1508,7 @@
         return;
       }
       const previous=bounds;
-      const track=onField() && current.sources.length===1 && mainFrame?.outline?.track;
+      const track=onField() && current.sources.length===1 && mainOutline?.track;
       const source=current.sources[0];
       if (track && track.left+track.width<=source.W && track.top+track.height<=source.H) bounds=[track];
       else if (current!==snapshot || refreshTrack || previous[0]?.turns!==undefined) bounds=current.sources.map(extent);
@@ -1410,7 +1520,7 @@
       // Moving a drawing inside an unchanged extent does not move the
       // control groups. Resizes and group drags already call arrange().
       const key=onField() ? [Number(columnMode),only?.side,only?.depth,...previews].join('/') : '';
-      if (key && key===inlineKey && !layoutChanged && (layout || stack)) {
+      if (key && key===inlineKey && !layoutChanged && (stacked() ? stack : fieldArea && !fieldArea.column)) {
         schedule();
         return;
       }
@@ -1461,7 +1571,7 @@
       schedule();
     }
     return {sync,clear,open,close,isOpen,setScale,showControls,togglePreview,
-      trackDepths,setMainFrame,
+      trackDepths,setMainOutline,queue,
       viewport:()=>onField() && rows.clientWidth ? fieldArea : null,
       reposition(){if (controlsOnly) placePanel();}
     };

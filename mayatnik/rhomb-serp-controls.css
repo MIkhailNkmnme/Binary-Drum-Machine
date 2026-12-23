@@ -868,14 +868,15 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       top:calc(var(--tab-row-top,env(safe-area-inset-top,0px)) + max(36px,var(--strip-player-height)));
       bottom:max(var(--romb-bottom-space,42px),var(--strip-player-height));
       z-index:4; background:none; pointer-events:none; touch-action:auto;
-      /* Player space is reserved for fitting only. The column layout
-         keeps its own scroll viewport. */
-      &:not([data-column]) {
-        overflow:visible;
-        & .parity-rows { overflow:visible; }
-      }
       & .parity-side { pointer-events:auto; padding:0; }
-      & .parity-side:is([data-in-main],[data-blank]) { display:none; }
+      &:not([data-column]) .parity-side > button { touch-action:none; }
+      &:not([data-column]) .parity-original::after {
+        content:"ЧБ"; position:absolute; left:50%; bottom:5%; translate:-50% 0;
+        padding:0 .25em; pointer-events:none; z-index:3;
+        font:400 min(14px,calc(var(--tile-w) / 4),calc(var(--tile-h) / 4))/1 var(--serp-face,"Zerk Serp Mini 807"),monospace;
+        color:#fff; background:#070c10;
+      }
+      &:not([data-column])[data-comparing] .parity-original canvas { cursor:pointer; }
       /* One coordinate system for the bitmap, hit target and outline.
          Clip only the bitmap and target so the whole stroke stays visible. */
       & .parity-side[data-outlined] {
@@ -1005,18 +1006,19 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
   }
   #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-parity-strip { display:none; }
-  /* Keep the measured slots for the strip and its players. Removing the
-     controls from layout would change the fitted scale while zooming. */
-  #rhomb-pendulum[data-strip-enlarged]:has(#romb-parity-strip[data-on-field]:not([hidden]))
-      :is(#romb-controls, .romb-top-tab, .romb-size-tab, #romb-level-groups,
-          #romb-parity-launcher, #romb-level-color-editor, #romb-current-average,
-          #romb-view-group, #romb-phase-tabs, #romb-wave-tabs, #romb-find-panel,
-          #romb-search-count, #romb-serp-group,
-          #romb-triangle-title, #romb-draft-tip, #romb-fit-measures, .romb-dimension-layer) {
-    &, & * { visibility:hidden !important; pointer-events:none !important; }
+  /* Restrict the magnified drawing and its overlays, never the controls. */
+  #rhomb-pendulum:has(#romb-parity-strip[data-on-field]:not([hidden],[data-column]))
+      #romb-field-stage:has(#romb-field[data-strip-camera]) {
+    & :is(#romb-field,#romb-vertex-overlay,#romb-construction-editor) { clip-path:var(--strip-raster-clip); }
+    & #romb-motion-frame { clip-path:var(--strip-frame-clip); }
+    & #romb-field-axis { clip-path:var(--strip-axis-clip); }
   }
-  #rhomb-pendulum[data-strip-enlarged]:has(#romb-parity-strip[data-on-field]:not([hidden]))
-      #romb-hub-watermark.romb-standalone-transport { z-index:40; }
+  #rhomb-pendulum #romb-view-group .romb-zoom-rail > #romb-current-average {
+    position:absolute; left:auto; top:auto; transform:none; pointer-events:auto;
+    right:calc(100% + var(--romb-mode-size) + 4px);
+    bottom:calc((var(--romb-mode-size) - var(--serp-height)) / 2);
+    height:var(--serp-height); margin:0; white-space:nowrap;
+  }
   /* On phones the normal controls precede the board in document flow.
      Keep just the four strip groups over the corners of the field. */
   #rhomb-pendulum.romb-draft-mobile:not(.romb-zen):has(#romb-parity-strip[data-on-field]:not([hidden]))
@@ -1076,6 +1078,88 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     & label.level-brightness { display:grid; grid-template-columns:auto auto; justify-content:stretch; gap:1px; padding-inline:7px; }
   }
+  #rhomb-pendulum .level-interval {
+    --start:calc(8px + (100% - 16px) * var(--lo,0));
+    --end:calc(8px + (100% - 16px) * var(--hi,1));
+    grid-column:1/-1; position:relative; touch-action:none; cursor:ew-resize;
+    clip-path:var(--serp-hex);
+    background:linear-gradient(90deg,#435867 var(--start),#91f0dc var(--start) var(--end),#435867 var(--end))
+      center / 100% 2px no-repeat,var(--romb-button-fill);
+    & input[type=range] {
+      position:absolute; inset:0; margin:0; padding:0; height:100%; width:100%;
+      opacity:0; pointer-events:none;
+    }
+    &::before, &::after {
+      content:""; position:absolute; width:10px; height:65%; translate:-50% 0;
+      clip-path:polygon(0 0,100% 0,50% 100%); pointer-events:none;
+    }
+    &::before { left:var(--start); top:0; background:#ffcf7d; }
+    &::after { left:var(--end); bottom:0; background:#76cfef; scale:1 -1; }
+    &:has(input:first-of-type:focus-visible)::before, &:has(input:last-of-type:focus-visible)::after { background:white; }
+  }
+  #rhomb-pendulum #romb-parity-strip[data-on-field] > .level-rail {
+    flex:none; display:grid; grid-template-columns:minmax(0,1fr); gap:1px;
+    container-type:inline-size;
+    margin-inline:max(2px,var(--rail-gutter,0px)); padding-bottom:2px;
+    pointer-events:auto; touch-action:none; user-select:none;
+    & .level-interval { height:var(--serp-height); }
+    & .level-interval > .level-window {
+      position:absolute; bottom:0; height:2px; background:#e6f5ff; pointer-events:none;
+      left:calc(8px + (100% - 16px) * var(--first));
+      width:max(2px,calc((100% - 16px) * var(--span)));
+    }
+    & .level-queue {
+      display:flex; align-items:stretch; min-width:0; height:var(--serp-height); gap:1px;
+      & button {
+        flex:none; position:relative; isolation:isolate; margin:0; height:100%; min-width:var(--serp-height);
+        width:auto; padding-inline:calc(var(--serp-height) * .6); border:0;
+        font:400 var(--serp-height)/1 var(--serp-face,"Zerk Serp Mini 807"),monospace;
+        clip-path:var(--serp-hex); color:#d6e8f1; background:#50738a; cursor:pointer; touch-action:none;
+        &::before { content:""; position:absolute; inset:1px; clip-path:inherit; z-index:-1; background:var(--romb-button-fill); }
+        &:disabled { opacity:.55; cursor:default; }
+        &:is(:hover,:focus-visible):enabled { background:#91f0dc; color:white; }
+        &[aria-pressed=true] { color:#ffdb90; background:#ffcf7d; }
+        &[aria-pressed=true]::before { background:#442b10; }
+      }
+      & > button:first-child[aria-pressed=true] { color:#91f0dc; background:#91f0dc; }
+      & > button:first-child[aria-pressed=true]::before { background:#093630; }
+    }
+    & .level-lane {
+      display:flex; align-items:stretch; position:relative; flex:1; min-width:0; gap:1px;
+      overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior:contain;
+      background:#0b1b26; box-shadow:inset 0 0 0 1px #436579;
+      & button { cursor:grab; }
+      &:empty::before {
+        content:attr(data-hint); align-self:center; color:#99becd; margin-inline:auto; padding-inline:5px;
+        white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none;
+        font:400 var(--serp-height)/1 var(--serp-face,"Zerk Serp Mini 807"),monospace;
+      }
+      &[data-drop] { box-shadow:inset 0 0 0 2px #91f0dc; background:#154743; }
+    }
+    @container (width < 310px) {
+      & .level-queue { height:auto; flex-wrap:wrap; justify-content:center; }
+      & .level-queue > button { height:var(--serp-height); }
+      & .level-lane { order:1; flex:0 0 100%; height:var(--serp-height); }
+    }
+    & .level-cells {
+      display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
+      height:var(--serp-height); gap:1px; touch-action:none;
+    }
+    & .level-cells button {
+      position:relative; min-width:0; width:100%; padding:0; margin:0; height:100%; border:0;
+      background:#54788c; color:#d5eff8; cursor:crosshair; isolation:isolate;
+      clip-path:var(--serp-hex); touch-action:none; white-space:nowrap;
+      font:400 var(--serp-height)/1 var(--serp-face,"Zerk Serp Mini 807"),monospace;
+      &::before { content:""; position:absolute; inset:1px; clip-path:inherit; z-index:-1; background:var(--romb-button-fill); }
+      &[aria-pressed=true] { background:#ffcf7d; color:#ffdb90; cursor:grab; }
+      &[aria-pressed=true]::before { background:#442b10; }
+      &:is(:hover,:focus-visible) { color:white; background:#91f0dc; }
+      &[data-current] { background:white; color:white; }
+      &[data-current]::before { background:#125666; }
+      &[data-brushed] { color:#071620; background:#91f0dc; }
+      &[data-brushed]::before { background:inherit; }
+    }
+  }
   :scope #rhomb-pendulum #romb-level-groups:has(#romb-level-list:not([hidden])) { z-index:68; }
   :scope #rhomb-pendulum #romb-level-groups .level-summary {
     background:none; align-items:start; pointer-events:none; overflow:visible; grid-auto-rows:max-content;
@@ -1109,25 +1193,8 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       display:grid; width:100%; gap:var(--serp-gap); grid-auto-rows:var(--summary-height);
     }
     .level-filter { grid-column:1; }
-    .level-interval {
-      --start:calc(8px + (100% - 16px) * var(--lo,0));
-      --end:calc(8px + (100% - 16px) * var(--hi,1));
-      grid-column:1/-1; position:relative; touch-action:none; cursor:ew-resize;
-      clip-path:var(--serp-hex);
-      background:linear-gradient(90deg,#435867 var(--start),#91f0dc var(--start) var(--end),#435867 var(--end))
-        center / 100% 2px no-repeat,var(--romb-button-fill);
-      & input[type=range] {
-        position:absolute; inset:0; margin:0; padding:0; height:100%; width:100%;
-        opacity:0; pointer-events:none;
-      }
-      &::before, &::after {
-        content:""; position:absolute; width:10px; height:65%; translate:-50% 0;
-        clip-path:polygon(0 0,100% 0,50% 100%); pointer-events:none;
-      }
-      &::before { left:var(--start); top:0; background:#ffcf7d; }
-      &::after { left:var(--end); bottom:0; background:#76cfef; scale:1 -1; }
-      &:has(input:first-child:focus-visible)::before, &:has(input:last-child:focus-visible)::after { background:white; }
-    }
+    .level-rail { display:contents; }
+    .level-rail > :is(.level-cells,.level-queue) { display:none; }
     .level-filter, .level-gradient-colors { grid-template-columns:repeat(2,var(--serp-half)); }
     .level-filter label {
       grid-column:auto; gap:2px; min-width:0; padding-inline:5px;
