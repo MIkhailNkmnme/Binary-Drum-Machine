@@ -10106,6 +10106,27 @@
     });
   }
 
+  // A secondary canvas can be panned or resized independently of #romb-field.
+  // Only the screen copy is blended. Other views and exports keep source bits.
+  function phaseMixer(target) {
+    return draftTwo && !privateRunDepth && !hubScene && hubOptics?.blending
+      ? hubOptics.phaseMixer(target) : null;
+  }
+  let phaseDisplay;
+  function displayPhaseTiles(tiles,palette) {
+    for (const tile of tiles) {
+      const mix=phaseMixer(tile.canvas);
+      if (!mix) { tile.ctx.putImageData(tile.image,0,0); continue; }
+      const {width,height}=tile.image;
+      if (phaseDisplay?.image.width!==width || phaseDisplay.image.height!==height) {
+        const image=tile.ctx.createImageData(width,height);
+        phaseDisplay={image,words:new Uint32Array(image.data.buffer)};
+      }
+      phaseDisplay.words.set(tile.words);
+      mix(phaseDisplay.words,tile.freeCells,palette,false);
+      tile.ctx.putImageData(phaseDisplay.image,0,0);
+    }
+  }
   function paintHalfPhases(ratio) {
     const free = halfPhaseLayout === "free";
     const factor = phaseViewFactor(!!activeWaveBlock);
@@ -10133,7 +10154,11 @@
     if (!tree) treeTiles=null;
     if (!tree) sampleTiles(factor, width, height, ratio, false);
     else phaseWindow=null;
-    const palette = tree ? tree.palette : paintSampledTiles(phaseTiles, sample, free);
+    // In grid and manual list layouts request the cell plane as well as
+    // colours, then wait for the final canvas rectangles before projection.
+    const mixList=!free && draftTwo && !hubScene && !privateRunDepth && hubOptics?.blending &&
+      screenDifference?.field!==field;
+    const palette = tree ? tree.palette : paintSampledTiles(phaseTiles, sample, free || mixList);
     const cellSize = phaseCellSize(factor);
     if (!free) for (const tile of phaseTiles) {
       tile.canvas.style.width = width * cellSize / ratio + "px";
@@ -10144,6 +10169,7 @@
       }
     }
     if (phaseWindow) layoutPhaseWindow(width, height, cellSize, ratio);
+    if (mixList) displayPhaseTiles(phaseTiles,palette);
     if (free) freeHalfPhases.paint({width, height, ratio, fitAfterPlacement:!!sample.sides, playing:fieldWave?.values ? fieldWave.moving : playing,
       tiles:activeWaveBlock ? phaseTiles.map(tile => ({...tile, words:tile.words.slice(), freeCells:tile.freeCells.slice()})) : phaseTiles,
       palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize, at:frame, gray:phaseZeroTrail && !sample.sides && !activeWaveBlock, ...tree,
@@ -10260,6 +10286,11 @@
     return inset + clamp(innerHeight * .17, 48, 160) + phasePages.parentElement.offsetHeight + 8;
   }
 
+  function redrawPhaseGrid() {
+    if (draftTwo && hubOptics?.blending && halfPhaseLayout!=="free" && halfPhaseMode()) redraw();
+  }
+  phasePanel?.addEventListener("scroll",redrawPhaseGrid,{passive:true});
+  comparison?.addEventListener("scroll",redrawPhaseGrid,{passive:true});
   function followPhaseScroll() {
     const view = phaseWindow;
     if (!view?.pitch || view.measure || phaseJump || scrollToHalfPhases ||
@@ -26326,7 +26357,7 @@
       byId("romb-phase-preview-controls").hidden = true;
     }
     freeHalfPhases = window.MayatnikRhombFreePhases?.mount(freePhasePanel, () => { save(); redraw(); },
-      {menu:phaseMenu, multiple:true, globalHistory:separateHalfPhases && !scenePlayer,
+      {menu:phaseMenu, multiple:true, phaseMixer, globalHistory:separateHalfPhases && !scenePlayer,
         onScale:()=>updateZoomReadout(1), lockedAtOne:()=>zoomLocks.phases,
         layout:halfPhaseLayoutPicker, blend:freePhaseBlendPicker, mountGroups:mountPhaseMenu,
         pause() { if (playing || pending) {stop();redraw();} },

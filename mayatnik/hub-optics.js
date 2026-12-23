@@ -463,6 +463,40 @@ window.HubOptics = function (options) {
       return col<0 || row<0 || col>=width || row>=height ? -1 : row*width+col;
     }};
   }
+  function combine(a,b) {
+    return mode==="AND" ? a & b : (a ^ b) ^ Number(mode==="XNOR");
+  }
+  // Phase canvases have their own viewport. Never infer a bit from the
+  // displayed colour. In a reduced view the caller supplies a source block
+  // before averaging and its transform to the visible phase canvas.
+  function phaseMixer(target) {
+    if (!mode || !background) return null;
+    const rect=target.getBoundingClientRect(), w=target.width, h=target.height;
+    if (!rect.width || !rect.height || !w || !h) return null;
+    const guide=project(rect,w,h);
+    if (!guide) return null;
+    return function mix(words,cells,palette,composed,xnor=false,block=null) {
+      const width=block ? block.width : w, height=block ? block.height : h;
+      // 16 marks an empty search hit in a source tile. The composed raster
+      // uses that bit for colour provenance and 128 for an empty hit.
+      const virtual=composed ? 128 : 16;
+      for (let y=0;y<height;y++) {
+        const py=block ? Math.floor((block.y+y+.5)*block.scale-block.oy) : y;
+        if (py<0 || py>=h) continue;
+        for (let x=0,i=y*width;x<width;x++,i++) {
+          const cell=cells[i];
+          if (!(cell&3) || (cell&virtual) || !words[i]) continue;
+          const px=block ? Math.floor((block.x+x+.5)*block.scale-block.ox) : x;
+          if (px<0 || px>=w) continue;
+          const b=guide.bits[guide.index(px,py)];
+          if (b!==0 && b!==1) continue;
+          // XNOR between phases inverts only their occupied overlaps.
+          const a=((cell&3)-1) ^ (xnor && (cell&64) ? 1 : 0);
+          words[i]=palette[combine(a,b)];
+        }
+      }
+    };
+  }
   let plane, snapshot, sampled=false;
   return {
     show,
@@ -494,6 +528,7 @@ window.HubOptics = function (options) {
       plane.fill(-1);
       return plane;
     },
+    phaseMixer,
     beginFrame() { sampled=false; },
     finishFrame(context,rotated) {
       if (!lens || (sampled && !rotated)) return;
@@ -514,7 +549,7 @@ window.HubOptics = function (options) {
           if (a<0 || !inks[i]) continue;
           const b=guide.bits[guide.index(x,y)];
           if (b!==0 && b!==1) continue;
-          const result=mode==="AND" ? a & b : (a ^ b) ^ Number(mode==="XNOR");
+          const result=combine(a,b);
           bits[i]=result;
           inks[i]=palette[result];
         }

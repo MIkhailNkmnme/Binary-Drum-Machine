@@ -3197,7 +3197,7 @@
 
     function composePhaseGrid({words,oneInks,cells,columns,rows},viewWidth,viewHeight) {
       const {tiles,palette,highlights,mode}=snapshot;
-      const inks = [words, oneInks], inputMask = [16, 32], overlap = 64;
+      const inks = [words, oneInks], inputMask = [16, 32], overlap = 64, virtual = 128;
       words.fill(0);
       cells.fill(0);
       const slots=snapshot.fixedSlots ?? (snapshot.stackExtra?.length
@@ -3243,7 +3243,7 @@
             const bit = (cell & 3) === 2 ? 1 : 0;
             if (!covered) {
               words[at] = oneInks[at] = 0;
-              cells[at] = (cell & 12) | (bit + 1) | inputMask[bit];
+              cells[at] = (cell & 12) | (bit + 1) | inputMask[bit] | (cell&16 ? virtual : 0);
             } else {
               // In a fold the last slot combines the completed upper pattern
               // with the reflected original. XNOR finalises the upper layer once.
@@ -3252,7 +3252,10 @@
               let combined = (slot.fold ?? mode) === "and" ? previous & bit : previous ^ bit;
               // Both the pixel and digit passes invert XNOR overlaps on output.
               if (slot.fold && mode==="xnor") combined^=1;
-              cells[at] = ((covered | cell) & ~3) | (combined + 1) | overlap | inputMask[bit];
+              // A genuine input makes this a real site even if a search
+              // previously placed a virtual zero here.
+              const flags=(covered | cell) & ~(3 | virtual);
+              cells[at] = flags | (combined + 1) | overlap | inputMask[bit] | (cell&16 ? covered&virtual : 0);
             }
             // Retain a locally painted colour for each possible result. A plain
             // or hidden sample cannot erase an overlapping painted sample.
@@ -3463,6 +3466,7 @@
           cells:new Uint8Array(viewWidth * viewHeight)};
       }
       const {words, cells, columns, rows} = raster;
+      const mix=options.phaseMixer?.(canvas);
       if (snapshot.phaseZoom && pixelsPerCell<1) {
         cells.fill(0);
         averageColors({width:viewWidth,height:viewHeight,scale:pixelsPerCell,x:-originX,y:-originY,words,
@@ -3476,6 +3480,8 @@
             for (let i=0; i<tile.width; i++) tile.columns[i]=bx+i;
             for (let i=0; i<tile.height; i++) tile.rows[i]=by+i;
             composePhaseGrid(tile,tile.width,tile.height);
+            mix?.(tile.words,tile.cells,snapshot.palette,true,mode==="xnor",
+              {width:tile.width,height:tile.height,x:bx,y:by,scale:pixelsPerCell,ox:originX,oy:originY});
             if (!snapshot.fixedSlots) phaseOverlay?.paint(snapshot,positions,orientation,tileSize,1,bx,by,canvas,tile,true);
           }});
         if (!snapshot.fixedSlots) phaseOverlay?.paint(snapshot,positions,orientation,tileSize,pixelsPerCell,originX,originY,canvas,null);
@@ -3483,7 +3489,9 @@
         for (let col = 0; col < viewWidth; col++) columns[col] = Math.floor((originX + col + 0.5) / pixelsPerCell);
         for (let row = 0; row < viewHeight; row++) rows[row] = Math.floor((originY + row + 0.5) / pixelsPerCell);
         composePhaseGrid(raster,viewWidth,viewHeight);
-        if (snapshot.phaseZoom && pixelsPerCell>=snapshot.digitMinScale && snapshot.digits)
+        // Apply the guide once to the assembled view, never to its inputs.
+        if (mix) mix(words,cells,snapshot.palette,true,mode==="xnor");
+        else if (snapshot.phaseZoom && pixelsPerCell>=snapshot.digitMinScale && snapshot.digits)
           snapshot.digits(words,cells,viewWidth,viewHeight,pixelsPerCell,originX,originY,mode==="xnor");
         if (!snapshot.fixedSlots) phaseOverlay?.paint(snapshot,positions,orientation,tileSize,pixelsPerCell,originX,originY,canvas,raster);
       }
