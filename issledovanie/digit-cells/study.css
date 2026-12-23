@@ -1,0 +1,57 @@
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:0 18px 44px;max-width:1040px;background:black;color:white;font:16px/1.55 system-ui,sans-serif}
+a{color:white;text-underline-offset:4px}
+nav,footer,.controls,.coords,.scales{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+nav,footer{padding:16px 0;justify-content:space-between}
+nav{border-bottom:1px solid}
+footer,section+section{border-top:1px solid}
+header{padding:clamp(16px,4vw,45px) 0 16px}
+h1,h2,h3{line-height:1.1;text-wrap:balance;letter-spacing:-.035em}
+h1{margin:0;font-size:clamp(2.4rem,7vw,5rem)}
+h2{margin:0 0 20px;font-size:clamp(1.55rem,4vw,2.4rem)}
+header p:first-child,figcaption,table,output,button,select,input{font:500 .94rem/1.45 ui-monospace,monospace}
+header p:last-child{font-size:1.13rem;max-width:62ch}
+section{padding:30px 0}
+section:first-of-type{padding-top:0}
+p{max-width:78ch}
+.controls{align-items:flex-end}
+.controls label{display:grid;gap:5px;flex:auto;font-size:14px}
+button,select,input{color:white;background:black;border:1px solid;border-radius:0;padding:8px;min-height:40px;min-width:0;max-width:100%}
+button,select,input[type=range],input[type=checkbox]{cursor:pointer}
+button:hover,button[aria-pressed=true]{color:black;background:white;border-color:white}
+:focus-visible{outline:2px dashed white;outline-offset:3px}
+input[type=range]{flex:1 1 150px;accent-color:white;margin:0}
+input[type=checkbox]{vertical-align:middle;width:19px;height:19px;min-height:0;accent-color:white}
+.scales{margin:16px 0 26px}
+.board,.tables,.sample{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+figure{display:flex;flex-direction:column;align-items:center;text-align:center;margin:0;gap:14px}
+figcaption{font-weight:bold}
+canvas{display:block;image-rendering:pixelated;outline:1px solid white;width:min(100%,384px)}
+#change,#fragment{cursor:crosshair}
+#chooseNeighbor{display:flex;gap:6px;flex-wrap:wrap}
+#chooseNeighbor button{min-width:46px}
+figure p{margin:0}
+#pixel{margin-top:24px}
+.coords input{width:64px}
+.coords{padding-bottom:18px;border-bottom:1px dashed}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 4px;border-bottom:1px dotted;text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:700}
+td button,th button{min-width:44px}
+.sample{grid-template-columns:minmax(180px,300px) minmax(0,1fr)}
+.sample p:first-child{margin-top:0}
+#fragment{max-width:240px}
+@media(max-width:720px){
+  body{padding-inline:14px}
+  .tables,.sample{grid-template-columns:1fr}
+  .board{gap:14px}
+  figcaption{font-size:13px;min-height:3em}
+  figure p,table{font-size:13px}
+  .controls{gap:8px}
+  .controls label{width:calc(50% - 4px)}
+  .scales input[type=range]{flex-basis:100%;width:100%}
+  .scales{font-size:14px;gap:6px}
+  table{overflow-wrap:anywhere}
+}
