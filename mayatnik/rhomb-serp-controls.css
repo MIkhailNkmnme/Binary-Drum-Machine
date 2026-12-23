@@ -1909,6 +1909,12 @@ html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hu
   & #romb-brand-target-frame, & #romb-brand-actual-frame {
     top:auto; bottom:0; transform:translateX(-50%); min-width:24px;
   }
+  /* Align the visible digits to the strip edges, leaving the space
+     between the two labels. The grip stays on the full-size output. */
+  &:has(#romb-brand-actual-frame:not([hidden])) :is(#romb-brand-target-frame,#romb-brand-actual-frame) > span {
+    display:block; height:auto; line-height:1;
+    text-box:trim-both cap alphabetic;
+  }
   & :is(#romb-brand-target-frame,#romb-brand-actual-frame)[data-lower-label] > span {
     align-self:flex-end; translate:var(--hub-label-shift) 0;
   }
