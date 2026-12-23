@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:image" content="https://1001100.online/issledovanie/binary-puzzle/mark-7521/compare-7521.png">
+<title>«1/2» под лупой · Ромб-2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08121b;color:#e3eef3;font:16px/1.45 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:24px clamp(12px,4vw,38px)}
+header,nav,section,footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+header,footer{justify-content:space-between}header,button,select,footer{font:14px/1.35 monospace}
+a{color:#85ebde;text-underline-offset:4px}
+h1{font-size:clamp(28px,5vw,42px);letter-spacing:-.04em;margin:24px 0 8px}p{color:#b6ccd6;margin:6px 0 20px;max-width:74ch}
+section{flex-wrap:nowrap;align-items:start;gap:3%;margin:16px 0 8px}
+figure{margin:0;width:48.5%}figcaption{font-size:clamp(12px,2.6vw,17px);color:#cbd8e4;margin-bottom:7px}
+canvas{display:block;width:100%;image-rendering:pixelated;outline:1px solid #395265;aspect-ratio:1}
+b,output{color:#ffda83}button,select{background:#132633;color:inherit;border:1px solid #345566;cursor:pointer;padding:8px;border-radius:4px}
+button[aria-pressed=true]{background:#88ebdc;color:#08121b}button:disabled{opacity:.4}
+nav{margin:14px 0}input{accent-color:#83e6d3}input[type=range]{width:100%;margin:12px 0}
+output{display:block;min-height:2.5em;font:15px/1.5 monospace}
+footer{border-top:1px solid #2a4353;padding:16px 0;color:#9db3c4}
+@media(max-width:540px){main{padding-top:15px}nav{gap:4px}button,select{padding:7px 5px;font-size:13px}}
+</style>
+<main>
+<header><a href="../">Бинарный пазл</a><span>РОМБ-2 · N = 512</span></header>
+<h1>«1/2» под лупой</h1>
+<p>На кадрах −7 520 и −7 521 рисунок совпадает целиком. На −7 522 меняется фаза 4. Белая вертикаль проходит через столбец X = 511, который остаётся прежним до −7 523 включительно.</p>
+<nav><select id="mode" aria-label="Что сравнивать">
+<option>Цвет в лупе</option><option>Итоговый бит</option><option>Фаза 2</option><option>Фаза 4</option><option>Оригинал ↑</option>
+</select><label><input type="checkbox" id="diff"> Только изменения</label></nav>
+<section>
+<figure><figcaption>Образец <b>−7 521</b></figcaption><canvas id="ref" width="36" height="36" aria-label="Исходный участок"></canvas></figure>
+<figure><figcaption>Сравнение <b id="number"></b></figcaption><canvas id="compare" width="36" height="36" aria-label="Выбранный участок"></canvas></figure>
+</section>
+<input id="slider" aria-label="Кадр сравнения" type="range" min="0" max="32" value="17">
+<nav id="choices"><button id="left" aria-label="На один кадр ближе к нулю">◀</button><button id="right" aria-label="На один кадр дальше от нуля">▶</button></nav>
+<output id="result"></output>
+<p>В режиме изменений бирюзовым отмечены клетки, которые отличаются от образца. В режиме битов светлое означает 1, тёмное — 0.</p>
+<footer><span>36 × 36 · X 500…535 · Y 155…190</span><a href="../../../mayatnik/romb-2.html?v=1029#preset=stack-5488&layout=axis&dir=same&fold=xor">Сборка в Ромбе-2 с −5 488 ↗</a></footer>
+<p>Координаты от верхнего левого угла сетки 1023 × 1023. В этом участке фазы 2 и 4 объединены через AND, затем отражённый оригинал наложен через XOR. Цвета рассчитаны по уровням. Линии лупы и красный круг исключены. Сравнение проверяет совпадение клеток. Прочтение узора как «1/2» остаётся зрительной интерпретацией.</p>
+</main>
+<script src="data.js"></script>
+<script>
+const get=id=>document.getElementById(id);
+const {frames,palette,size}=mark, base=frames[16], slider=get('slider'),mode=get('mode'),diff=get('diff');
+const fmt=n=>'−'+Math.abs(n).toLocaleString('ru-RU');
+const buttons=[0,15,16,17,32].map(n=>{
+ const b=document.createElement('button');b.textContent=fmt(frames[n].n);b.onclick=()=>show(n);
+ get('choices').insertBefore(b,get('right'));return [b,n];
+});
+function read(f,i){
+ const m=mode.selectedIndex;
+ return m===0?'#'+palette[f.rgb.charCodeAt(i)-65]:(parseInt(f.bits[i],16)>>(m-1))&1?'#eaf6f6':'#0b1923';
+}
+function show(n){
+ slider.value=n;const f=frames[n];get('number').textContent=fmt(f.n);
+ const a=get('ref').getContext('2d'),b=get('compare').getContext('2d');
+ let count=0,axis=0;
+ for(let i=0;i<size*size;i++){
+  const x=i%size,y=Math.floor(i/size),v=read(base,i),w=read(f,i),change=v!==w;
+  a.fillStyle=v;b.fillStyle=diff.checked?(change?'#79f6dc':'#102431'):w;
+  a.fillRect(x,y,1,1);b.fillRect(x,y,1,1);
+  if(change){count++;if(x+mark.x0===511)axis++;}
+ }
+ get('result').textContent='Изменилось '+count+' из 1 296 · на оси '+axis+' из 36';
+ for(const [button,k] of buttons)button.setAttribute('aria-pressed',String(k===n));
+ get('left').disabled=n===0;get('right').disabled=n===32;
+}
+get('left').onclick=()=>show(+slider.value-1);get('right').onclick=()=>show(+slider.value+1);
+slider.oninput=mode.onchange=diff.onchange=()=>show(+slider.value);
+show(17);
+</script>
+</html>
