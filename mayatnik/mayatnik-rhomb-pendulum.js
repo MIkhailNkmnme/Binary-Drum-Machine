@@ -254,6 +254,7 @@
   let phaseTabGrid, phaseHistory, waveTab, waveTabDock, editHistory, topTransport;
   let phaseTree=draftTwo, treeLevels=15, treeToggle, treeOriginal, treeControls;
   let phaseTips=null,tipProjection=null;
+  let phaseStack=null, stackMemory=null, stackWaiting=null;
   let phaseSerp=0, phaseEditing=false, phaseFitButton, phaseDefault=false;
   let waveLevels=15, waveEditorActive=false, parkedPhases=null;
   function waveTreeActive() {
@@ -2490,6 +2491,8 @@
     phaseTips=draftTwo ? window.RhombTipLayout?.valid(saved.phaseTips) : null;
     tipProjection=null;
     phaseSerp=!phaseTips && draftTwo && [1,2,3].includes(saved.phaseSerp) ? saved.phaseSerp : 0;
+    phaseStack=draftTwo && !phaseTips && !phaseSerp && [-1,0,1].includes(saved.phaseStack?.dir)
+      ? {dir:saved.phaseStack.dir,rows:[4,6,8].includes(saved.phaseStack.rows)?saved.phaseStack.rows:2} : null;
     phaseHistory?.restore(saved.phaseHistory);
     phaseTree=draftTwo && (saved.phaseTree===true || (saved.phaseTree==null && halfPhaseLayout==="column" && !saved.freePhasePositions));
     treeLevels=Number.isInteger(saved.treeLevels) && saved.treeLevels>0 && saved.treeLevels<=15 ? saved.treeLevels : 15;
@@ -2602,7 +2605,7 @@
       allowReducedZoom: zoomMode === "compare", plainReducedZoom: zoomMode === "plain", fixedExactZoom: zoomMode === "locked", phaseFullSize, samplePhaseFactor,
       halfPhaseLayout, freePhaseBlend, freePhasePositions:regular?.points,
       freePhaseLinks:regular?.links,
-      freePhaseLevels:regular?.levels, phaseTree, treeLevels, phaseEditing, phaseDefault, ...(phaseSerp ? {phaseSerp} : {}), ...(phaseTips ? {phaseTips} : {}),
+      freePhaseLevels:regular?.levels, phaseTree, treeLevels, phaseEditing, phaseDefault, ...(phaseStack ? {phaseStack} : {}), ...(phaseSerp ? {phaseSerp} : {}), ...(phaseTips ? {phaseTips} : {}),
       waveLevels, wavePhasePositions:waveEditorActive ? activePhases.points : parkedPhases?.points,
       ...(separateHalfPhases ? {phaseHistory:phaseHistory?.capture(), phaseRecolor, phaseZeroTrail, phaseLayers, phaseLayerMode, phaseTableEnd:phaseTableLimit?.valueAsNumber,
         manualPhaseOrders:Object.fromEntries(manualPhaseOrders), phaseGifOrder:phasePreviews?.captureOrder()} : {}),
@@ -3419,7 +3422,7 @@
       sideBuffer=beforeStrip=null;
     }
     guideStrip=guidePast=null;
-    layerMemory=null;
+    layerMemory=stackWaiting=stackMemory=null;
     phaseHistory?.reset();
     if (!keepFilm) manualFilm?.off();
     inkLab?.clearHistory();
@@ -6397,7 +6400,7 @@
     sliderSeek = null;
     guideStrip=guidePast=null;
     if (cellSound?.enabled) cellSound.clear();
-    layerMemory=null;
+    layerMemory=stackWaiting=stackMemory=null;
     phaseHistory?.reset();
     if (pendingRowPin !== target) pendingRowPin = null;
     if (!keepPlayback) phasePreviews?.clear();
@@ -9713,9 +9716,60 @@
     return phaseEditing && phaseSerp && field && field.W===field.H && field.W<=2047 &&
       (field.W+1)%16===0 && !fieldWave?.values && !activeWaveBlock ? phaseSerp : 0;
   }
+  function stackAvailable() {
+    return draftTwo && treeActive() && !pendingPhaseLayout && !phaseTips && !phaseSerp &&
+      field?.W===1023 && field.H===1023 && !constructorSideView() && !phaseLayers && !historyVisible();
+  }
+  function stackActive() {
+    return !!phaseStack && stackAvailable();
+  }
+  // Row zero keeps the four live phases. Read the other rows on a private
+  // pendulum with the same route, apex side and ink as the main transport.
+  function stackFrame(tree) {
+    const {dir,rows}=phaseStack, stride=dir*stepCount();
+    const targets=Array.from({length:rows},(_,i)=>frame+i*stride);
+    const valid=targets.filter(n=>n>=0 && n<=maxFrame);
+    const result={...tree,tiles:tree.tiles.slice(),stack:phaseStack,stackExtra:[],
+      stackNumbers:valid.map(signedFrame)};
+    if (!dir) return result;
+    const key=[stride,rows,hubSide,statisticsPaintRevision,colorKey,phaseZeroTrail,phaseRecolor,phaseStrobe()].join("/");
+    if (!stackMemory || stackMemory.key!==key || stackMemory.field!==field)
+      stackMemory={key,field,cache:new Map()};
+    const m=stackMemory, deadline=performance.now()+14;
+    for (const n of m.cache.keys()) if (!valid.includes(n)) m.cache.delete(n);
+    // Each group owns its pixels. The live tree is overwritten on every paint.
+    function group(factor,empty=false) {
+      const start=phaseBase(factor), width=Math.ceil(tree.width/factor), height=Math.ceil(tree.height/factor);
+      const tiles=tree.tiles.slice(start,start+factor*factor).map(t=>({...t,
+        words:new Uint32Array(width*height),freeCells:new Uint8Array(width*height)}));
+      if (!empty) paintSampledTiles(tiles,{width,height,left:0,top:0,factor},true);
+      return tiles;
+    }
+    for (const n of valid.slice(1).sort((a,b)=>a-b)) {
+      if (m.cache.has(n)) continue;
+      if (!m.reader || m.reader.at()>n) m.reader=historyReader(n);
+      if (!m.reader.read(n,deadline,()=>{
+        m.cache.set(n,{original:group(1),phases:rows>2 ? group(2) : null});
+      })) return null;
+      if (performance.now()>=deadline && valid.slice(1).some(t=>!m.cache.has(t))) return null;
+    }
+    // Keep the live pixels for the next step away from zero.
+    if (dir<0 && !m.cache.has(frame)) {
+      const copy=t=>({...t,words:t.words.slice(),freeCells:t.freeCells.slice()});
+      m.cache.set(frame,{original:[copy(tree.tiles[0])],phases:rows>2 ? tree.tiles.slice(1,5).map(copy) : null});
+    }
+    result.tiles[0]=(m.cache.get(targets[1])?.original ?? group(1,true))[0];
+    for (let j=2;j<valid.length;j++) {
+      const row=m.cache.get(targets[j]), original=j%2;
+      (original ? row.original : row.phases).forEach((tile,k)=>{
+        result.stackExtra.push({i:original ? 0 : k+1,tile,pair:Math.floor(j/2)});
+      });
+    }
+    return result;
+  }
   function visibleTreeLevels() {
     if (tipMode()) return 1;
-    if (serpLayoutMode()) return 3;
+    if (serpLayoutMode() || stackActive()) return 3;
     const max=maxNestedPhaseFactor();
     return treeLevels & (max>=8 ? 15 : max>=4 ? 7 : 3) || 1;
   }
@@ -9766,6 +9820,7 @@
   function changeTree(level) {
     phaseDefault=false;
     if (tipMode()) { phaseTips=tipProjection=null; treeLevels=1; }
+    if (phaseStack && !waveTreeActive()) phaseStack=stackWaiting=stackMemory=null;
     if (serpLayoutMode()) { phaseSerp=0; treeLevels=3; }
     if (waveTreeActive()) {
       if (!level) waveLevels=waveLevels===15 ? 1 : 15;
@@ -10023,7 +10078,13 @@
       }
       return;
     }
-    const tree=treeActive() ? arrangeTips(phaseLayerFrame(treeFrame())) : null;
+    let tree=treeActive() ? arrangeTips(phaseLayerFrame(treeFrame())) : null;
+    stackWaiting=null;
+    if (tree && stackActive() && !privateRunDepth) {
+      if (seekTarget!==null || pending) return;
+      tree=stackFrame(tree);
+      if (!tree) { stackWaiting=frame; redraw(); return; }
+    } else if (!privateRunDepth) stackMemory=null;
     if (!tree) treeTiles=null;
     if (!tree) sampleTiles(factor, width, height, ratio, false);
     else phaseWindow=null;
@@ -10041,6 +10102,7 @@
     if (free) freeHalfPhases.paint({width, height, ratio, fitAfterPlacement:!!sample.sides, playing:fieldWave?.values ? fieldWave.moving : playing,
       tiles:activeWaveBlock ? phaseTiles.map(tile => ({...tile, words:tile.words.slice(), freeCells:tile.freeCells.slice()})) : phaseTiles,
       palette, highlights:sequenceInks, mode:freePhaseBlend, cellSize, at:frame, gray:phaseZeroTrail && !sample.sides && !activeWaveBlock, ...tree,
+      stackAvailable:tree && stackAvailable(), stackStep:stepCount(), stackAt:signedFrame(frame),
       serp:tree && !tree.windowed && tree.width===field.W && tree.height===field.H ? serpLayoutMode() : 0,
       viewOnly:compactPhaseView() && !phaseEditing,
       phaseZoom:compactPhaseView(), maxPixelScale, digitMinScale, digits:showBitDigits ? drawPhaseDigits : null});
@@ -21195,6 +21257,22 @@
   function readShareScene(hash = location.hash) {
     const params = new URLSearchParams(hash.slice(1));
     const code = params.get("romb");
+    if (code===null && draftTwo && params.get("preset")==="stack-5488" && window.RhombBlueScene) {
+      const scene=window.RhombBlueScene();
+      Object.assign(scene,{"frame":5488,"apexSide":-1,"mirror85":true,"cameras":[{"x":511.5000585508257,"y":146.80001068115234,"scale":1},{"x":255.5,"y":255.5,"scale":null}],"optics":{"guide":{"colors":["#444b4e","#000000","#060606"],"plainColor":null,"operation":"","tip":-1,"turns":0,"motion":{"fixed":null,"direction":0,"shiftX":0,"shiftY":0,"cuts":[0,0,0,0],"axis":0,"alternate":false,"second":false,"rate":0,"linked":false,"elapsed":0,"stride":0,"autoOffset":null},"auto":false,"digits":true},"lens":{"visible":false,"zoom":2,"pinned":false,"diameter":623.2133008612961,"center":[0.8461761939344067,0.2783568251403628],"aim":null},"background":true},"appearance":{"buttons":15,"face":"both","sizes":{}}});
+      scene.ink.parityOnly={depth:5,side:0,fixed:true};
+      // Preserve the hidden levels 16 and 64 from the manual scene.
+      const rest=[[308,84],[683,308],[233,9],[759,233],[84,459],[459,683],[9,535],[535,759],[84,308],[459,84],[9,233],[535,9],[308,684],[683,460],[233,759],[759,535],[448,110],[786,448],[486,71],[824,486],[409,71],[824,409],[448,33],[863,448],[110,448],[448,786],[71,409],[409,824],[71,486],[486,824],[33,448],[448,863],[33,371],[525,33],[-6,332],[563,-6],[-6,409],[486,-6],[-44,371],[525,-44],[371,863],[863,525],[332,901],[901,563],[409,901],[901,486],[371,940],[940,525],[371,33],[863,371],[409,-6],[901,409],[332,-6],[901,332],[371,-44],[940,371],[33,525],[525,863],[-6,486],[486,901],[-6,563],[563,901],[-44,525],[525,940],[-44,448],[448,-44],[-83,409],[486,-83],[-83,486],[409,-83],[-121,448],[448,-121],[448,940],[940,448],[409,979],[978,487],[486,979],[978,410],[448,1017],[1017,448]];
+      const layout=params.get("layout");
+      const name=layout==="manual" || layout==="axis" ? layout : "join";
+      const points=window.MayatnikRhombFreePhases.stackPoints(name).concat(rest);
+      const dir=params.get("dir")==="next" ? 1 : params.get("dir")==="same" ? 0 : -1;
+      const rows=Number(params.get("rows"));
+      Object.assign(scene.settings,{speed:116,step:16,freePhaseBlend:"and",draftDigits:true,
+        phaseEditing:true,phaseTree:true,treeLevels:3,halfPhaseLayout:"free",phaseTips:null,
+        freePhasePositions:points,phaseStack:{dir,rows:dir && [4,6,8].includes(rows) ? rows : 2}});
+      return validateSharedScene(scene);
+    }
     if(code===null && draftTwo && window.RhombThreeFilm){
       const match=/^serps-(8|16|fire)-(\d{1,4})$/.exec(params.get("preset"));
       if(match && +match[2]<=9216 && +match[2]%1024===0)
@@ -22988,7 +23066,8 @@
     const continuingStep = pending !== 0;
     layerCommit = false;
     if (committingLayers) nextBatchAt = now + delay;
-    const readyForStep = !fieldStack?.waiting() && !committingLayers && !pending && !sequenceJustEnabled && (queuedSearchStep !== null || (playing && now >= nextBatchAt));
+    const readingStack=dirty && stackWaiting===frame && halfPhaseMode() && stackActive();
+    const readyForStep = !readingStack && !fieldStack?.waiting() && !committingLayers && !pending && !sequenceJustEnabled && (queuedSearchStep !== null || (playing && now >= nextBatchAt));
     sequenceJustEnabled = false;
     const waitingForSearch = readyForStep && searchBlocksStep();
     if (readyForStep && !waitingForSearch) {
@@ -26111,6 +26190,7 @@
         editBlue:separateHalfPhases && (state=>{
           const next=state ? window.RhombTipLayout.valid(state) : null;
           if(state&&!next)return;
+          phaseStack=stackWaiting=stackMemory=null;
           phaseSerp=0;
           phaseDefault=false;
           phaseTips=next;
@@ -26126,6 +26206,7 @@
           redraw();
         }),
         setTips:separateHalfPhases && (enabled=>{
+          phaseStack=stackWaiting=stackMemory=null;
           phaseSerp=0;
           phaseDefault=false;
           phaseTips=enabled ? {view:"assembly",order:"0123",lines:false} : null;
@@ -26133,7 +26214,16 @@
           save();
           redraw();
         }),
+        setStack:draftTwo && ((dir,rows)=>{
+          phaseStack={dir,rows};
+          stackWaiting=stackMemory=null;
+          treeLevels=3;
+          phaseDefault=false;
+          save();
+          redraw();
+        }),
         setSerp:separateHalfPhases && (variant=>{
+          phaseStack=stackWaiting=stackMemory=null;
           phaseTips=tipProjection=null;
           phaseSerp=variant;
           phaseDefault=false;

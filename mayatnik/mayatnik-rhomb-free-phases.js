@@ -2,6 +2,14 @@
 (() => {
   "use strict";
 
+  // Top-left corners of the five source grids, in cells. The first phase
+  // lacks a diagonal of 256 cells on the right. The fourth covers it.
+  function stackPoints(layout) {
+    if (layout==="manual") return [[211,664],[719,408],[465,155],[211,408],[465,262]];
+    if (layout==="axis") return [[209,664],[720,408],[465,152],[209,408],[465,262]];
+    return [[209,663],[465,262],[465,152],[209,408],[721,408]];
+  }
+
   // Convex boundary of the occupied cells, including diagonal edges of the phase.
   function outline(rows, width, height) {
     const points = [];
@@ -1289,7 +1297,36 @@
     const overlayAnchor=fieldFit && menu.querySelector("#romb-phases-fit");
     const phaseOverlay=overlayAnchor ? window.RhombPhaseOverlay?.(overlayAnchor,schedule) : null;
     let fitTask, fitStatus, fitButtons, fitAt, fitView, seamButton, tipsButton;
-    const serpButtons=[],tipOptions=[];
+    const serpButtons=[],tipOptions=[],stackButtons=[];
+    function stackLayout() {
+      return ["manual","axis","join"].find(name=>stackPoints(name).every(([x,y],i)=>
+        positions?.[i]?.[0]===x && positions[i][1]===y && !orientation[i]));
+    }
+    function setStackLayout(name) {
+      remember();
+      stackPoints(name).forEach((point,i)=>{
+        positions[i]=point;
+        orientation[i]=muted[i]=0;
+      });
+      fitRequested=overview=true;
+      lastWidth=lastHeight=0;
+    }
+    function addStackButton(label,title,click,dir) {
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="gz-hx";
+      button.innerHTML='<span class="gz-nm">'+label+'</span>';
+      button.title=title;
+      button.setAttribute("aria-label",title);
+      button.onclick=()=>{
+        if (!snapshot?.stackAvailable || !positions || fitTask || drag || pan) return;
+        options.pause();
+        resetFit();
+        click();
+      };
+      stackButtons.push({button,dir});
+      layout.parentElement.append(button);
+    }
     const copyButtons=[];
     let blueButton,bluePanel,blueEditor,blueView;
     function syncBlue(value){
@@ -1322,6 +1359,24 @@
         return button;
       });
       if (phaseMap) {
+        if (options.setStack) {
+          addStackButton("4 над 1","Четыре фазы над оригиналом. По очереди ручная расстановка −5488, выравнивание оси и стык с обменом 1 и 4",()=>{
+            const next={manual:"axis",axis:"join",join:"manual"}[stackLayout()] ?? "manual";
+            setStackLayout(next);
+            options.setStack(snapshot.stack?.dir ?? 0,snapshot.stack?.rows ?? 2);
+          },"layout");
+          for (const [dir,label,detail] of [[-1,"Предыдущий","на шаг ближе к нулю"],
+            [0,"Текущий","того же кадра"],[1,"Следующий","на шаг дальше от нуля"]]) {
+            addStackButton(label,"Нижний оригинал "+detail+" при неизменных верхних фазах",()=>{
+              if (compactTree) setStackLayout("manual");
+              options.setStack(dir,dir ? snapshot.stack?.rows ?? 2 : 2);
+            },dir);
+          }
+          addStackButton("Рядов 2","Чередовать четыре фазы и оригинал через шаг плеера. Два, четыре, шесть или восемь рядов",()=>{
+            const {dir,rows}=snapshot.stack;
+            options.setStack(dir,rows===8 ? 2 : rows+2);
+          },"rows");
+        }
         seamButton=document.createElement("button");
         seamButton.type="button";
         seamButton.className="gz-hx";
@@ -2044,8 +2099,21 @@
       }
       return areas;
     }
+    function stackPoint({i,pair},points) {
+      const [x,y]=points[i];
+      const distance=points[0][1]-points[2][1];
+      const spacing=distance===511 ? 511 : 512;
+      return [x,y+2*pair*spacing];
+    }
+    function phaseBoxes(points,box) {
+      const boxes=snapshot.indices.map(i=>box(i,points[i]));
+      for (const item of snapshot.stackExtra ?? []) {
+        if (!handles[item.i].hidden) boxes.push(box(item.i,stackPoint(item,points)));
+      }
+      return boxes;
+    }
     function layoutBounds(points) {
-      const areas=snapshot.fixedBoxes ?? (sides ? sideAreas(points) : snapshot.indices.map(i=>diamondBox(i,points[i])));
+      const areas=snapshot.fixedBoxes ?? (sides ? sideAreas(points) : phaseBoxes(points,diamondBox));
       if (!areas.length) return null;
       return {
         left:Math.min(...areas.map(area=>area[0])), right:Math.max(...areas.map(area=>area[2])),
@@ -2447,6 +2515,31 @@
       fitStatus.hidden=!visible;
       fitView.hidden=!visible;
       if (seamButton) {
+        for (const {button,dir} of stackButtons) {
+          button.hidden=!visible || !snapshot.stackAvailable || (dir==="rows" && !snapshot.stack?.dir);
+          if (button.hidden) continue;
+          button.disabled=!!fitTask;
+          const label=button.firstElementChild;
+          if (dir==="layout") {
+            label.textContent=({manual:"Ручная",axis:"По оси",join:"Стык 1↔4"})[stackLayout()] ?? "4 над 1";
+          } else if (dir==="rows") label.textContent="Рядов "+snapshot.stack.rows;
+          else {
+            const target=Math.abs(snapshot.stackAt)+dir*snapshot.stackStep;
+            const at=target<0 ? "—" : (snapshot.stackAt<0 ? -target : target);
+            label.textContent=["Пред.","Тот же","След."][dir+1]+" "+at;
+            button.setAttribute("aria-pressed",String((snapshot.stack?.dir ?? 0)===dir));
+          }
+        }
+        if (!snapshot?.stack && fitStatus.dataset.stack) {
+          delete fitStatus.dataset.stack;
+          fitStatus.textContent="";
+        }
+        if (snapshot?.stack && !fitTask) {
+          fitStatus.dataset.stack="1";
+          fitStatus.textContent="Фазы "+snapshot.stackNumbers[0]+" · низ "+(snapshot.stackNumbers[1] ??
+            (snapshot.stack.dir ? "за границей" : snapshot.stackNumbers[0]))+
+            (snapshot.stackNumbers.length>2 ? " · "+snapshot.stackNumbers.slice(2).join(" · ") : "");
+        }
         for (const [index,button] of serpButtons.entries()) {
           button.hidden=!visible;
           button.disabled=!visible || !!fitTask || snapshot.windowed || snapshot.width!==snapshot.height ||
@@ -3094,13 +3187,14 @@
       const inks = [words, oneInks], inputMask = [16, 32], overlap = 64;
       words.fill(0);
       cells.fill(0);
-      const slots=snapshot.fixedSlots ?? snapshot.indices;
+      const slots=snapshot.fixedSlots ?? (snapshot.stackExtra?.length
+        ? snapshot.indices.concat(snapshot.stackExtra.filter(item=>!handles[item.i].hidden)) : snapshot.indices);
       for (const slot of slots) {
-        const i=snapshot.fixedSlots ? slot.i : slot, source=slot.tile??tiles[i];
+        const i=slot.i ?? slot, source=slot.tile??tiles[i];
         const state=snapshot.fixedSlots ? 0 : orientation[i];
         const [width,height]=snapshot.fixedSlots ? [source.width,source.height] : tileSize(i);
         const transpose=state&4,flipX=state&1,flipY=state&2;
-        const [x,y]=snapshot.fixedSlots ? slot.at : positions[i];
+        const [x,y]=snapshot.fixedSlots ? slot.at : slot.pair ? stackPoint(slot,positions) : positions[i];
         let left = 0, endX = viewWidth;
         while (left < endX && columns[left] < x) left++;
         while (endX > left && columns[endX-1] >= x + width) endX--;
@@ -3115,9 +3209,14 @@
             const sourceCol = columns[col] - x;
             const u=flipX ? width-1-sourceCol : sourceCol;
             const sourceIndex = transpose ? u*(source.pitch??height)+v : v*(source.pitch??width)+u;
-            const cell = source.freeCells[sourceIndex];
+            let cell = source.freeCells[sourceIndex];
             const at = dst + col;
-            const ink = source.words[sourceIndex];
+            let ink = source.words[sourceIndex];
+            if (slot.pair && inverted[i] && (cell&3) && !(cell&16)) {
+              cell^=3;
+              const bit=(cell&3)-1;
+              ink=cell&4 ? highlights[bit+(cell&8 ? 2 : 0)] : palette[bit];
+            }
             // A real upper triangle takes precedence over lower parts already drawn.
             // Outside the cap use the same truth table as the manual editor.
             const cap=snapshot.fixedSlots && sourceRow<slot.cap && (cell&3) && !(cell&16);
@@ -3349,7 +3448,7 @@
       if (snapshot.phaseZoom && pixelsPerCell<1) {
         cells.fill(0);
         averageColors({width:viewWidth,height:viewHeight,scale:pixelsPerCell,x:-originX,y:-originY,words,
-          boxes:snapshot.fixedBoxes ?? snapshot.indices.map(i=>tileBox(i,positions[i])),
+          boxes:snapshot.fixedBoxes ?? phaseBoxes(positions,tileBox),
           paint(tile,bx,by) {
             tile.words=tile.pixels;
             tile.oneInks??=new Uint32Array(tile.words.length);
@@ -3788,7 +3887,9 @@
         if (value.treeMask) for (let i=count-1;i>=0;i--) if (handles[i].hidden) indices.splice(i,1);
         const previousChanged = snapshot && (snapshot.counts.length !== counts.length ||
           snapshot.counts.some((n,i) => counts[i] !== n));
-        const switchedSerp=(snapshot?.serp||0)!==(value.serp||0) || snapshot?.tipView!==value.tipView ||
+        const switchedSerp=snapshot?.stack?.rows!==value.stack?.rows ||
+          snapshot?.stackExtra?.length!==value.stackExtra?.length ||
+          (snapshot?.serp||0)!==(value.serp||0) || snapshot?.tipView!==value.tipView ||
           (value.tipView==="puzzle" && snapshot?.tipProjection!==value.tipProjection);
         if (switchedSerp) {
           resetFit();
@@ -3944,5 +4045,5 @@
     };
   }
 
-  window.MayatnikRhombFreePhases = {averageColors, mount, validPositions, diamond, seamMarkers, sideCut, groupOrigins};
+  window.MayatnikRhombFreePhases = {stackPoints, averageColors, mount, validPositions, diamond, seamMarkers, sideCut, groupOrigins};
 })();
