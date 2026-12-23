@@ -563,7 +563,7 @@
       Number.isSafeInteger(point[0]) && Number.isSafeInteger(point[1]) &&
       (split ? point.length === 4 && [-2,-1,1,2].includes(point[3]) && point[3] === value[i%20][3]
         : point.length === 2 || point.length === 3) &&
-      (point.length === 2 || Number.isInteger(point[2]) && point[2] >= 0 && point[2] <= (sides || multiple ? 7 : 3)));
+      (point.length === 2 || Number.isInteger(point[2]) && point[2] >= 0 && point[2] <= (sides ? 7 : multiple ? 15 : 3)));
   }
 
 
@@ -966,6 +966,35 @@
       return grid;
     }
     const orientation = coordinates.map(() => 0);
+    // Keep the complement separate from geometric transforms, including their mute switch.
+    // In saved phase positions bit 8 accompanies the old orientation bits 0..7.
+    const inverted = new Uint8Array(coordinates.length);
+    function applyPhaseBits() {
+      if (!multiple) return;
+      for (const i of snapshot.indices) {
+        const original=snapshot.originalTiles[i];
+        if (!original?.freeCells) continue;
+        if (snapshot.applied[i]===inverted[i]) continue;
+        snapshot.applied[i]=inverted[i];
+        if (snapshot.shapes) snapshot.shapes[i]=null;
+        if (!inverted[i]) {
+          snapshot.tiles[i]=original;
+          continue;
+        }
+        // Never write through shared tree tiles or cached colours. The resulting
+        // cells feed blending, digits, reduced views, fitting and overlay alike.
+        const freeCells=original.freeCells.slice(), words=original.words.slice();
+        for (let k=0;k<freeCells.length;k++) {
+          const cell=freeCells[k];
+          // A search can mark an absent cell as a virtual zero (flag 16).
+          if (!(cell&3) || (cell&16)) continue;
+          freeCells[k]=cell^3;
+          const bit=(freeCells[k]&3)-1;
+          words[k]=(cell&4) ? snapshot.highlights[bit+(cell&8 ? 2 : 0)] : snapshot.palette[bit];
+        }
+        snapshot.tiles[i]={...original,freeCells,words};
+      }
+    }
     // Bit 4 transposes the source before reflections in screen coordinates.
     // Old positions 0–3 keep their meaning, including the old half turn.
     const orientationMarks = [null, ["↔","отражён слева направо"], ["↕","отражён сверху вниз"], ["↻","повёрнут на 180°"],
@@ -1119,6 +1148,15 @@
       showLinks = !showLinks;
       commit();
     });
+    const invertButton=multiple && menu && diamond(flip,"0↔1",
+      "Инвертировать выбранную фазу целиком · поменять 0 и 1, сохранить пустые клетки",()=>{
+        if (!positions || !snapshot || drag || pan || motionDrag || sourceDrag) return;
+        remember();
+        // Magnetic links move neighbours together, but do not change their values.
+        inverted[active]^=1;
+        commit();
+      });
+    if (invertButton) invertButton.dataset.phaseAction="invert";
     // A wave card may be cloned from the main editor with an open panel.
     root.querySelector(":scope > .phase-links")?.remove();
     const inspector = document.createElement("section");
@@ -1498,6 +1536,7 @@
       linkButton.setAttribute("aria-expanded",String(showLinks));
       linkButton.setAttribute("aria-pressed",String(showLinks));
       snapButton.setAttribute("aria-pressed",String(magnet));
+      if (invertButton) invertButton.setAttribute("aria-pressed",String(!!inverted[index]));
       actions.all?.setAttribute("aria-pressed",String(together && !hand));
       actions.pan?.setAttribute("aria-pressed",String(hand));
       back.disabled = !undo.length;
@@ -1633,12 +1672,16 @@
 
     function capture(points = positions) {
       return points?.map((p,i) => cuts ? [p[0],p[1],orientation[i],cuts[i%20]]
-        : orientation[i] ? [p[0],p[1],orientation[i]] : p.slice(0,2)) ?? null;
+        : orientation[i] || inverted[i] ? [p[0],p[1],orientation[i] | (inverted[i]<<3)] : p.slice(0,2)) ?? null;
     }
     function load(value) {
       cuts = sides && value?.length===40 ? value.slice(0,20).map(p=>p[3]) : null;
       positions = value?.map(point => point.slice(0,2)) ?? null;
-      orientation.forEach((_,i) => { orientation[i] = value?.[i]?.[2] ?? 0; });
+      orientation.forEach((_,i) => {
+        const state=value?.[i]?.[2] ?? 0;
+        orientation[i]=state&7;
+        inverted[i]=multiple ? (state&8)>>3 : 0;
+      });
     }
     // Positions and reflections are local to their own sampling lattice.
     // A depth switch must never turn a 2×2 layout into a partial 8×8 one.
@@ -2350,7 +2393,7 @@
         sourcePosition = [Math.round(x + width / 2 - anchor[0]), Math.round(y + height / 2 - anchor[1])];
       }
       const target = sides ? positionAt(active) : positions[active];
-      if (snapshot.treeMask && !overlap) { compactTree=true; orientation.fill(0); muted.fill(0); }
+      if (snapshot.treeMask && !overlap) { compactTree=true; orientation.fill(0); muted.fill(0); inverted.fill(0); }
       const points = initialLayout(snapshot);
       if (sides) {
         const span = Math.max(...points.map(([x],i) => x+tileSize(i)[0])) - Math.min(...points.map(([x]) => x));
@@ -2949,6 +2992,7 @@
     function render() {
       if (root.hidden || !snapshot) return;
       const {width, height, ratio, mode} = snapshot;
+      applyPhaseBits();
       if (snapshot.treeMask && compactTree && !drag && !pan &&
           (!snapshot.packed || viewport.clientWidth!==lastWidth || viewport.clientHeight!==lastHeight)) {
         snapshot.packed=true;
@@ -3536,6 +3580,12 @@
         if (sides && reframe) sideProfiles.clear();
         if (fieldFit && (reframe || value.at!==fitAt || value.playing || value.viewOnly)) resetFit();
         snapshot = {...value, cellSize, count, counts, indices};
+        if (multiple) {
+          snapshot.originalTiles=value.tiles;
+          snapshot.tiles=value.tiles.slice();
+          snapshot.applied=new Uint8Array(count);
+          applyPhaseBits();
+        }
         phaseOverlay?.update(snapshot);
         syncFit();
         root.toggleAttribute("data-phase-running",!!value.playing);

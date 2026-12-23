@@ -9388,7 +9388,8 @@
             const matchedZero = bit < 0 && emptyMatches?.has(index);
             const matched = (bit >= 0 || matchedZero) && sequenceSearch?.has(source, atFrame, index, true, factor);
             const selected = matched && sequenceSearch.selected(index, source, factor);
-            if (free) tile.freeCells[at] = (matchedZero ? 1 : bit + 1) | (matched ? 4 : 0) | (selected ? 8 : 0);
+            // Search-only zero (flag 16) remains empty when a phase is inverted.
+            if (free) tile.freeCells[at] = (matchedZero ? (16 | 1) : bit + 1) | (matched ? 4 : 0) | (selected ? 8 : 0);
             if (inkLab?.hidesBit(bit)) continue;
             if (matched) {
               tile.words[at] = screenInk(sequenceInks[(matchedZero ? 0 : bit) + (selected ? 2 : 0)], true);

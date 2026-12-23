@@ -45,7 +45,8 @@
     };
 
     function scan({width: columns, height: rows, step = 1, left = 0, top = 0, flip = 0}, skip, onProgress) {
-      const transpose=!!(flip&4);
+      const transpose=!!(flip&4), inverted=!!(flip&8);
+      const phaseBit=value=>inverted && value>=0 ? value^1 : value;
       if (transpose) [columns,rows]=[rows,columns];
       const stride = Math.ceil(columns / 32);
       const bits = new Uint32Array(stride * rows), present = new Uint32Array(bits.length);
@@ -57,7 +58,7 @@
           const u=((flip & 1) ? columns-1-c : c)*step;
           const column=left+(transpose ? v : u), row=top+(transpose ? u : v);
           const zeroParity=parity?.[row] ?? -1;
-          const bit = values[row*width + column];
+          const bit = phaseBit(values[row*width + column]);
           if (bit < 0 && !allEmptyReadAsZero && (column & 1) !== zeroParity) continue;
           const at = r * stride + (c >>> 5), mask = 1 << (c & 31);
           present[at] |= mask;
@@ -81,7 +82,8 @@
           hit.emptyAsZero = (hit.cells || cells).some(cell => values[cell] < 0);
         }
         // Every absent cell present in a hit was explicitly packed as zero.
-        hit.text = (hit.cells || cells).map(cell => Math.max(0, values[cell])).join("");
+        if (inverted) hit.inverted=true;
+        hit.text = (hit.cells || cells).map(cell => Math.max(0, phaseBit(values[cell]))).join("");
       }
       return result;
     }
@@ -1232,7 +1234,10 @@
           const source=many.blocks[chosen.block]?.source;
           if (source) {
             const cells=currentCells(chosen);
-            const text = cells.map(cell => chosen.emptyAsZero ? Math.max(0, source.val[cell]) : source.val[cell]).join("");
+            const text = cells.map(cell => {
+              const bit=source.val[cell];
+              return bit<0 ? (chosen.emptyAsZero ? 0 : bit) : bit^Number(!!chosen.inverted);
+            }).join("");
             if (chosen.erased || text === chosen.text) {
               markWaveCells(source,cells,chosen,true);
               focusPending=false;

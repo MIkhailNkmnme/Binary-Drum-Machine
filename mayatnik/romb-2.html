@@ -21,7 +21,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.1006</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.1007</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -49,7 +49,7 @@
   <script defer src="mayatnik-fill-palette.js?v=647"></script>
   <script defer src="mayatnik-rhomb-axis-search.js?v=001"></script>
   <script defer src="../_js/initial-rows.js"></script>
-  <script defer src="mayatnik-rhomb-sequence-search.js?v=036"></script>
+  <script defer src="mayatnik-rhomb-sequence-search.js?v=1007"></script>
   <script defer src="mayatnik-rhomb-corner-phases.js?v=014"></script>
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=858"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
@@ -75,7 +75,7 @@
   <script defer src="mayatnik-rhomb-wave-match.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-copies.js?v=766"></script>
   <script defer src="rhomb-phase-overlay.js?v=761"></script>
-  <script defer src="mayatnik-rhomb-free-phases.js?v=885"></script>
+  <script defer src="mayatnik-rhomb-free-phases.js?v=1007"></script>
   <link rel="stylesheet" href="mayatnik-side-phase-board.css?v=001">
   <script defer src="mayatnik-side-phase-board.js?v=002"></script>
   <script defer src="mayatnik-rhomb-wave-export.js?v=001"></script>
@@ -119,7 +119,7 @@
   <script defer src="rhomb-button-search.js?v=820"></script>
   <script defer src="rhomb-pass-strip.js?v=951"></script>
   <script defer src="hub-optics.js?v=12"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1006"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1007"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -3039,6 +3039,7 @@
     [data-romb-phase-menu] .romb-route-options { pointer-events:auto; }
     #romb-gif-phase-order [data-phase-gif-editor] { padding:0; }
     #romb-gif-phase-order form { margin:0; border:0; }
+    [data-romb-phase-menu="shape"] .romb-side-command-grid > button[data-phase-action="invert"] {grid-area:5/3/7/5}
     .romb-side-command-grid .romb-view-mode:focus-visible svg { stroke-dasharray:4 2; }
     .romb-side-command-grid .romb-view-mode:disabled { opacity:.35; cursor:default; }
     #romb-free-sides .phase-desk {
