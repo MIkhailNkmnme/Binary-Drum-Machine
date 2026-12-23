@@ -42,3 +42,13 @@
 #romb-free-phases .blue-floating .blue-grip{display:flex;position:sticky;top:-6px;z-index:1;align-items:center;justify-content:center;gap:8px;height:26px;margin:-5px 0 4px;background:#091521;color:#9edbd7;cursor:grab;touch-action:none;white-space:nowrap}
 #romb-free-phases .blue-floating .blue-grip::before,#romb-free-phases .blue-floating .blue-grip::after{content:"";flex:1;min-width:8px;border-block:1px solid #467482;height:3px}
 #romb-free-phases .blue-floating .blue-grip:active{cursor:grabbing;color:#fff}
+.blue-work .blue-levels{margin-top:6px;flex-wrap:nowrap}
+.blue-work .blue-levels [data-blue=tiers]{display:flex;flex:1;gap:3px;min-width:0}
+.blue-work .blue-levels [data-blue=tiers][hidden]{display:none}
+.blue-work .blue-tools.blue-levels button.gz-hx,#romb-free-phases .blue-floating .blue-tools.blue-levels button.gz-hx{min-width:0;padding:1px 4px;flex:1 1 0}
+.blue-work .blue-tools.blue-levels button[data-blue=levels],#romb-free-phases .blue-floating .blue-tools.blue-levels button[data-blue=levels]{flex:0 0 auto;padding:1px 7px}
+.blue-work .blue-tools.blue-levels button[data-blue=levels][aria-expanded=false],#romb-free-phases .blue-floating .blue-tools.blue-levels button[data-blue=levels][aria-expanded=false]{flex:1}
+.blue-work .blue-levels [data-blue=tiers] button.gz-hx{color:var(--tier);background:var(--tier)}
+.blue-work .blue-levels [data-blue=tiers] button.gz-hx[aria-pressed=true]:enabled{color:#071520;background:#fff;font-weight:bold}
+.blue-work .blue-levels [data-blue=tiers] button.gz-hx[aria-pressed=true]:enabled::before{background:var(--tier)}
+@media(max-width:620px){#romb-free-phases .blue-floating .blue-tools.blue-levels{flex-wrap:wrap}#romb-free-phases .blue-floating .blue-levels [data-blue=tiers]{flex-basis:100%}#romb-free-phases .blue-floating .blue-tools.blue-levels button[data-blue=levels]{flex:1}}

@@ -152,11 +152,23 @@
   function editor(panel,onEdit,draft=false,refreshField){
     panel.classList.add("blue-work");
     const button=(id,text,title)=>'<button type="button" class="gz-hx" data-blue="'+id+'" title="'+title+'" aria-label="'+title+'"><span class="gz-nm">'+text+'</span></button>';
+    const levels=[0,1,4,16,64],key="romb.blue.level."+(draft?"draft":"study");
+    let level=0,expanded=true;
+    try{
+      const saved=Number(localStorage.getItem(key));
+      if(levels.includes(saved))level=saved;
+      expanded=localStorage.getItem(key+".open")!=="0";
+    }catch{}
+    const bright=i=>!level||pieces[i][0]**2===level;
     panel.innerHTML=(draft?'<div class="blue-grip" data-blue="grip" title="Перетащите миникарту · двойной щелчок возвращает её вправо">✥ Карта 85</div>':"")+'<div class="blue-tools">'+
       '<select data-blue="zoom" aria-label="Участок миникарты"><option value="all">Весь ромб</option><option value="bottom">Низ</option><option value="left">Слева</option><option value="right">Справа</option></select>'+
       button("square","22 / 24","Оставить целый квадрат или собрать 24 детали снизу")+
       (draft?button("expand","⤢","Увеличить или уменьшить миникарту")+button("fold","−","Свернуть или развернуть миникарту"):"")+
-      '</div><div class="blue-body"><canvas data-blue="map" aria-label="Выберите деталь и второе место одинаковой формы"></canvas>'+
+      '</div><div class="blue-body"><div class="blue-tools blue-levels">'+
+      button("levels","Уровни","Развернуть или свернуть выбор уровня")+
+      '<div data-blue="tiers" role="group" aria-label="Выделение уровня">'+
+      levels.map(n=>button("level-"+n,n||"Все",n?"Выделить уровень "+n+" на карте и на поле":"Показать все 85 деталей с обычной яркостью")).join("")+
+      '</div></div><canvas data-blue="map" aria-label="Выберите деталь и второе место одинаковой формы"></canvas>'+
       '<div class="blue-legend" aria-label="Весь ромб">'+
       '<span data-blue="turned"></span><span data-blue="mirrored"></span></div>'+
       '<div class="blue-stats" data-blue="stats"></div><div class="blue-tools">'+
@@ -171,6 +183,30 @@
     let state,layout,selected=-1,frameKey,viewBox,notice="",stamp="",seams=0,actual=0;
     const past=[],future=[];
     let moving=null,held=null,placePanel;
+    function showLevels(){
+      el("tiers").hidden=!expanded;
+      el("levels").setAttribute("aria-expanded",String(expanded));
+      el("levels").querySelector("span").textContent=expanded?"Уровни":"Уровни · "+(level||"Все");
+      for(const [j,n] of levels.entries()){
+        const item=el("level-"+n);
+        item.setAttribute("aria-pressed",String(n===level));
+        item.style.setProperty("--tier",j?inks[j-1]:"#ecf6ff");
+      }
+    }
+    el("levels").onclick=()=>{
+      expanded=!expanded;showLevels();
+      try{localStorage.setItem(key+".open",expanded?"1":"0");}catch{}
+      placePanel?.();
+    };
+    for(const n of levels)el("level-"+n).onclick=()=>{
+      if(held)return;
+      level=n;
+      if(!moving&&selected>=0&&!bright(selected))selected=-1;
+      notice="";
+      try{localStorage.setItem(key,String(n));}catch{}
+      showLevels();draw();
+    };
+    showLevels();
     const backdrop=document.createElement("canvas");
     const mirrored=i=>state.slots[i]>=N;
     const name=i=>names[state.slots[i]%N]+(mirrored(i)?" ↔":"");
@@ -280,7 +316,7 @@
     function paintField(ctx,projection,show,editable,scale,ox,oy,ratio){
       const active=editable?selected:-1;
       const move=editable&&held?.result;
-      if(!show&&active<0&&!move)return;
+      if(!show&&active<0&&!move&&!level)return;
       ctx.save();
       ctx.setTransform(scale,0,0,scale,-ox,-oy);
       ctx.lineJoin="round";
@@ -302,7 +338,14 @@
         ctx.lineWidth=width*unit;
         ctx.strokeStyle=color;ctx.stroke();
       }
-      if(show)for(let i=0;i<N;i++)stroke(shapes[i],inks[Math.log2(pieces[i][0])],1);
+      // Display-only tint after composition, including playback. The binary
+      // mask, palette, positions and count of seams stay untouched.
+      for(let i=0;i<N;i++){
+        if(!bright(i)){
+          path(shapes[i]);ctx.fillStyle="rgba(5,16,26,.80)";ctx.fill();
+        }
+        if(show)stroke(shapes[i],bright(i)?inks[Math.log2(pieces[i][0])]:"#344b58",1);
+      }
       if(move){
         const src=shapes[held.from];
         ctx.save();path(src);ctx.clip();
@@ -322,7 +365,7 @@
     function mark(i,angle,width,height,small,wide){
       const flipped=angle===2, reflected=mirrored(i);
       const radius=small?(wide?5.5:8.6):height<100?13:19;
-      c.globalAlpha=1;
+      c.globalAlpha=bright(i) ? 1 : .24;
       c.translate((width-1)/2,height*.66);
       if(reflected){
         c.beginPath();
@@ -373,9 +416,11 @@
       for(let i=0;i<N;i++){
         const [l,t,d]=layout.place[i],angle=d/90;
         const [f,,,width,height]=pieces[i];
-        count[angle]++;
-        if(angle===2)turned.push(names[state.slots[i]%N]);
-        if(mirrored(i))reflected.push(names[state.slots[i]%N]);
+        if(bright(i)){
+          count[angle]++;
+          if(angle===2)turned.push(names[state.slots[i]%N]);
+          if(mirrored(i))reflected.push(names[state.slots[i]%N]);
+        }
         const candidate=moving?moving.targets.some(t=>t.ids.includes(i)):selected>=0&&fits(i,selected);
         if(candidate&&i!==selected){match++;options.push(i);}
         const shape=layout.shapes[i];
@@ -386,7 +431,7 @@
         c.save();c.translate(l+.5,t+.5);c.rotate(angle*Math.PI/2);
         c.beginPath();c.moveTo((width-1)/2,-.5);c.lineTo(width-.5,height-.5);c.lineTo(-.5,height-.5);c.closePath();
         c.fillStyle=i===selected?"#ff8165":candidate?"#fff5bc":inks[Math.log2(f)];
-        c.globalAlpha=selected<0||candidate?1:.39;c.fill();
+        c.globalAlpha=!bright(i) ? .18 : (level||selected<0||candidate||i===selected ? 1 : .39);c.fill();
         c.strokeStyle=i===selected?"white":mirrored(i)?"#ff3786":"#05111b";
         c.lineWidth=i===selected||mirrored(i)?3:1.4;c.stroke();
         mark(i,angle,width,height,f===8,el("zoom").value!=="all");
@@ -405,19 +450,20 @@
         }
       }else if(el("zoom").value==="all"){
         c.textAlign="center";c.fillStyle="#a8bfcf";c.font="44px system-ui";
-        c.fillText(original?"Исходная · 85":"Весь ромб · "+N,511,407);
+        c.fillText(level?"Уровень · "+level:original?"Исходная · 85":"Весь ромб · "+N,511,407);
         c.fillStyle="#ddf9f8";c.font="bold 54px system-ui";
         c.fillText("↑ "+count[0]+"    ↓ "+count[2],511,484);
         c.fillText("← "+count[3]+"    → "+count[1],511,555);
         if(original&&selected<0){
           c.font="bold 48px system-ui";
           ["1","4","16","64"].forEach((n,j)=>{
-            c.fillStyle=inks[j];c.fillText(n,349+108*j,639);
+            c.fillStyle=level&&Number(n)!==level?"#506071":inks[j];c.fillText(n,349+108*j,639);
             if(j<3){c.fillStyle="#a8bfcf";c.fillText("+",403+108*j,639);}
           });
         }
         if(selected>=0){c.fillStyle="#ffb598";c.font="bold 43px system-ui";c.fillText(describe(selected),511,641,470);}
       }
+      panel.querySelector(".blue-legend").setAttribute("aria-label",level?"Уровень "+level:"Весь ромб");
       el("turned").textContent="180° · "+turned.length;
       el("turned").title="Вершиной вниз · "+(turned.join(", ")||"нет");
       el("mirrored").textContent="Зеркально · "+reflected.length;
@@ -448,7 +494,7 @@
       el("message").textContent=(selected>=0?detail(selected)+"\n":"")+(notice||hint);
       el("stats").textContent="Низ  ↑ "+up+"  ↓ "+down+"   ·   Разрывы  "+(actual?seams:"—");
       if(!draft){
-        el("stats").textContent+="\nВесь ромб  "+count.map((n,i)=>directions[i]+" "+n).join("    ");
+        el("stats").textContent+="\n"+(level?"Уровень "+level:"Весь ромб")+"  "+count.map((n,i)=>directions[i]+" "+n).join("    ");
       }
       if(moving){
         backdrop.width=canvas.width;backdrop.height=canvas.height;
