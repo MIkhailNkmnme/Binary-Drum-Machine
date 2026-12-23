@@ -1290,11 +1290,13 @@
     const phaseOverlay=overlayAnchor ? window.RhombPhaseOverlay?.(overlayAnchor,schedule) : null;
     let fitTask, fitStatus, fitButtons, fitAt, fitView, seamButton, tipsButton;
     const serpButtons=[],tipOptions=[];
-    let blueButton,bluePanel,blueEditor;
+    let blueButton,bluePanel,blueEditor,blueView;
     function syncBlue(value){
       if(!bluePanel)return;
       const blue=value?.tipView==="blue";
       bluePanel.hidden=!blue || value.viewOnly || value.playing;
+      if(pan?.piece!=null && (bluePanel.hidden || pan.projection!==value.tipProjection))pan=null;
+      if(bluePanel.hidden)blueView=null;
       if(!blue)blueEditor.sync(null);
       else if(!bluePanel.hidden)blueEditor.sync(value.tipState,value.tipProjection,value.tiles[0].freeCells,value.at);
     }
@@ -1340,7 +1342,7 @@
           bluePanel=document.createElement("div");
           bluePanel.hidden=true;
           root.append(bluePanel);
-          blueEditor=window.RhombBlueEditor(bluePanel,options.editBlue,true);
+          blueEditor=window.RhombBlueEditor(bluePanel,options.editBlue,true,schedule);
           blueButton=document.createElement("button");
           blueButton.type="button";
           blueButton.className="gz-hx";
@@ -1351,7 +1353,7 @@
             if(!snapshot||fitTask||drag||pan)return;
             options.pause();
             resetFit();
-            options.editBlue(snapshot.tipView==="blue"?null:window.RhombTipLayout.initial());
+            options.editBlue(snapshot.tipView==="blue"?null:{...window.RhombTipLayout.initial(),diagram:true});
           };
           layout.parentElement.append(blueButton);
         }
@@ -1369,7 +1371,7 @@
             if(!snapshot?.tipState || fitTask || drag || pan)return;
             options.toggleTipOption(key);
           };
-          tipOptions.push({button,key});
+          tipOptions.push({button,key,title});
           layout.parentElement.append(button);
         }
         for (const [index,label] of ["2","4","2+4"].entries()) {
@@ -2437,7 +2439,14 @@
           blueButton.disabled=tipsButton.disabled;
           blueButton.setAttribute("aria-pressed",String(snapshot?.tipView==="blue"));
         }
-        for(const {button,key} of tipOptions){
+        for(const {button,key,title} of tipOptions){
+          if(key==="diagram"){
+            const hint=snapshot?.tipView==="blue" ? "Обвести треугольники на поле без заливки. Повторно — убрать контуры" : title;
+            if(button.title!==hint){
+              button.title=hint;
+              button.setAttribute("aria-label",hint);
+            }
+          }
           button.hidden=tipsButton.hidden || (!["assembly","corners"].includes(snapshot?.tipView)&&
             !(key==="diagram"&&snapshot?.tipView==="blue"));
           button.disabled=!!fitTask;
@@ -3336,6 +3345,12 @@
         if (!snapshot.fixedSlots) phaseOverlay?.paint(snapshot,positions,orientation,tileSize,pixelsPerCell,originX,originY,canvas,raster);
       }
       context.putImageData(raster.image, 0, 0);
+      if(blueEditor && snapshot.tipView==="blue"){
+        const editable=!bluePanel.hidden;
+        blueView=editable ? {scale:pixelsPerCell,originX,originY,projection:snapshot.tipProjection} : null;
+        blueEditor.paintField(context,snapshot.tipProjection,snapshot.tipState.diagram||snapshot.tipState.lines,
+          editable,pixelsPerCell,originX,originY,ratio,pan?.piece!=null && pan.moved ? pan : null);
+      }
       if (!snapshot.fixedSlots) phaseOverlay?.outlines(context);
       if (multiple && !snapshot.fixedSlots) placePhaseNote();
     }
@@ -3547,10 +3562,32 @@
       markPicked(items);
       marquee.textContent=String(picked.size);
     }
+    function blueHit(event){
+      if(!blueView || bluePanel.hidden || snapshot?.tipProjection!==blueView.projection)return -1;
+      const rect=canvas.getBoundingClientRect();
+      if(!rect.width || !rect.height)return -1;
+      const {scale,originX,originY,projection}=blueView;
+      const x=Math.floor((originX+(event.clientX-rect.left)*canvas.width/rect.width)/scale);
+      const y=Math.floor((originY+(event.clientY-rect.top)*canvas.height/rect.height)/scale);
+      if(x<0||y<0||x>=snapshot.width||y>=snapshot.height)return -1;
+      return projection.owner[y*snapshot.width+x]-1;
+    }
+    viewport.addEventListener("dblclick",event=>{
+      if(blueHit(event)>=0)event.stopPropagation();
+    });
     viewport.addEventListener("pointerdown", event => {
       if (!snapshot || drag || motionDrag || sourceDrag || pan || (event.button !== 0 && !(sides && event.button===1))) return;
       const action = options.onFieldView && event.target.closest("[data-romb-field-action]");
       if (action?.dataset.rombFieldAction === "play") return;
+      // Only actual triangle cells own the gesture. The middle square, empty
+      // space and Alt-drag still move the camera.
+      const piece=event.altKey || action ? -1 : blueHit(event);
+      if(piece>=0){
+        event.preventDefault();
+        pan={piece,pointer:event.pointerId,x:event.clientX,y:event.clientY,projection:blueView.projection};
+        viewport.setPointerCapture(event.pointerId);
+        return;
+      }
       // A short click in an outside zone still steps through frames.
       if (!action || event.button===1) event.preventDefault();
       const box=sides && event.button===0 && !event.altKey && !hand && !snapshot.playing && !!positions;
@@ -3562,6 +3599,16 @@
       if (sides && event.pointerType !== "touch" && !pan) wheelZone(event.clientX, event.clientY);
       if (!snapshot || pan?.pointer !== event.pointerId) return;
       const dx = event.clientX-pan.x, dy = event.clientY-pan.y;
+      if(pan.piece!=null){
+        if(!pan.moved && Math.hypot(dx,dy)<4)return;
+        if(!pan.moved)blueEditor.select(pan.piece);
+        pan.moved=true;
+        pan.dx=dx*snapshot.ratio;
+        pan.dy=dy*snapshot.ratio;
+        pan.target=blueHit(event);
+        schedule();
+        return;
+      }
       if (pan.action && !pan.moved) {
         if (Math.hypot(dx,dy) <= 6) return;
         pan.moved = true;
@@ -3582,6 +3629,14 @@
       if (pan?.pointer!==event.pointerId) return;
       const state=pan;
       pan=null;
+      if(state.piece!=null){
+        if(event.type==="pointerup"){
+          if(state.moved)blueEditor.drop(state.piece,blueHit(event));
+          else blueEditor.choose(state.piece);
+        }
+        schedule();
+        return;
+      }
       if (!state.box) {
         if (!state.moved && event.type==="pointerup" && phaseOverlay?.pick(event))
           state.action?.setAttribute("data-field-action-dragged","");
@@ -3622,6 +3677,7 @@
     }
     viewport.addEventListener("wheel", event => {
       if (!snapshot) return;
+      if(pan?.piece!=null){event.preventDefault();event.stopPropagation();return;}
       if (snapshot.phaseZoom) {
         event.preventDefault();
         event.stopPropagation();

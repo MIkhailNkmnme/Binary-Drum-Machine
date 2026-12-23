@@ -9,7 +9,7 @@
   const windows={all:[0,0,W,W],bottom:[256,703,511,320],left:[0,256,256,511],right:[767,256,256,511]};
   const inks=["#89aecc","#ffd079","#c3a6fb","#58dfc2"];
   const directions=["↑","→","↓","←"];
-  function editor(panel,onEdit,draft=false){
+  function editor(panel,onEdit,draft=false,refreshField){
     panel.classList.add("blue-work");
     const button=(id,text,title)=>'<button type="button" class="gz-hx" data-blue="'+id+'" title="'+title+'" aria-label="'+title+'"><span class="gz-nm">'+text+'</span></button>';
     panel.innerHTML='<div class="blue-tools">'+
@@ -47,7 +47,57 @@
       selected=-1;
       commit({...state,slots});
     }
-    function draw(){
+    function select(i){
+      selected=i;notice="";draw();
+    }
+    function drop(from,to){
+      if(!layout)return;
+      selected=from;
+      if(to>=0 && to!==from && fits(from,to))return choose(to);
+      notice=to>=0&&to!==from?"Размер не подходит. Выберите светлый контур.":"";
+      draw();
+    }
+    // Use the same placements as the map, but stroke in screen pixels. The
+    // camera's rounded origin is also used for picking the exact source cell.
+    function paintField(ctx,projection,show,editable,scale,ox,oy,ratio,drag){
+      const active=editable ? drag?.piece ?? selected : -1;
+      if(!show && active<0)return;
+      const target=drag?.target ?? -1;
+      ctx.save();
+      ctx.setTransform(scale,0,0,scale,-ox,-oy);
+      ctx.lineJoin="round";
+      function path(i){
+        const [l,t,d]=projection.place[i], [,,,w,h]=pieces[i];
+        ctx.save();
+        ctx.translate(l+.5,t+.5);
+        ctx.rotate(d*Math.PI/180);
+        ctx.beginPath();
+        ctx.moveTo((w-1)/2,-.5);
+        ctx.lineTo(w-.5,h-.5);
+        ctx.lineTo(-.5,h-.5);
+        ctx.closePath();
+        ctx.restore();
+      }
+      function stroke(i,color,width){
+        path(i);
+        ctx.lineWidth=(width+1.4)*ratio/scale;
+        ctx.strokeStyle="#061520";ctx.stroke();
+        ctx.lineWidth=width*ratio/scale;
+        ctx.strokeStyle=color;ctx.stroke();
+      }
+      if(show)for(let i=0;i<N;i++)stroke(i,inks[Math.log2(pieces[i][0])],1);
+      if(active>=0){
+        for(let i=0;i<N;i++)if(i!==active&&fits(active,i))stroke(i,"#fff5bc",1.4);
+        stroke(active,"#ff8165",2.6);
+        if(target>=0&&target!==active)stroke(target,fits(active,target)?"#65ffab":"#ff5268",2.8);
+        if(drag){
+          ctx.translate(drag.dx/scale,drag.dy/scale);
+          stroke(active,"#ffffff",1.7);
+        }
+      }
+      ctx.restore();
+    }
+    function draw(refresh=true){
       if(!layout)return;
       const [x,y,w,h]=windows[el("zoom").value];
       // Keep each side fully accessible on a narrow screen.
@@ -98,7 +148,7 @@
       el("undo").disabled=!past.length;el("redo").disabled=!future.length;
       el("square").setAttribute("aria-pressed",String(state.square));
       el("square").querySelector("span").textContent=state.square?"22 ↓":"24 ↓";
-      el("message").textContent=notice||(selected<0?"Выберите треугольник на карте.":match?
+      el("message").textContent=notice||(selected<0?(draft?"Перетащите треугольник на поле или выберите на карте.":"Выберите треугольник на карте."):match?
         "Светлые места подходят для обмена.":"Такой контур один. Можно отразить деталь.");
       el("stats").textContent="Низ  ↑ "+up+"  ↓ "+down+"   ·   Разрывы  "+(actual?seams:"—");
       if(!draft){
@@ -106,6 +156,7 @@
         layout.place.forEach(p=>count[p[2]/90]++);
         el("stats").textContent+="\nВесь ромб  "+count.map((n,i)=>directions[i]+" "+n).join("    ");
       }
+      if(refresh)refreshField?.();
     }
     function sync(next,projection,cells,frame){
       if(!next||!projection){
@@ -114,7 +165,9 @@
       }
       const key=JSON.stringify(next);
       if(stamp===key&&frame===frameKey&&layout===projection)return;
-      if(state&&state!==next&&JSON.stringify(state)!==key){past.length=future.length=0;selected=-1;}
+      if(state&&state!==next&&(state.square!==next.square||state.slots.some((id,i)=>id!==next.slots[i]))){
+        past.length=future.length=0;selected=-1;
+      }
       state=next;layout=projection;stamp=key;frameKey=frame;
       seams=actual=0;
       const owner=layout.owner;
@@ -123,7 +176,7 @@
         const a=cells[j]&3,b=cells[j+1]&3;
         if(a&&b){actual++;if(a!==b)seams++;}
       }
-      draw();
+      draw(false);
     }
     canvas.addEventListener("click",e=>{
       if(!layout)return;
@@ -133,7 +186,7 @@
       choose((layout.owner[row*W+col]||0)-1);
     });
     el("zoom").onchange=draw;
-    el("source").onchange=e=>{selected=Number(e.target.value);notice="";draw();};
+    el("source").onchange=e=>select(Number(e.target.value));
     el("target").onchange=e=>choose(Number(e.target.value));
     el("mirror").onclick=()=>{
       if(selected<0)return;
@@ -146,7 +199,7 @@
     }
     el("undo").onclick=()=>travel(past,future);
     el("redo").onclick=()=>travel(future,past);
-    el("reset").onclick=()=>{selected=-1;notice="";commit(initial());};
+    el("reset").onclick=()=>{selected=-1;notice="";commit(draft?{...initial(),diagram:state.diagram}:initial());};
     el("square").onclick=()=>{selected=-1;notice="";commit({...state,square:!state.square});};
     if(draft){
       panel.classList.add("blue-floating");
@@ -157,7 +210,7 @@
       };
       for(const evt of ["pointerdown","click","wheel","keydown","touchstart"])panel.addEventListener(evt,e=>e.stopPropagation());
     }
-    return {sync,choose};
+    return {sync,choose,select,drop,paintField};
   }
   window.RhombBlueEditor=editor;
 })();

@@ -8,6 +8,8 @@
   const inks=[[6,12,18],[66,83,94],[96,244,212]];
   const name=value=>value ? (value<0 ? "К " : "От ")+Math.abs(value) : "Центр";
   let offset=Number(slider.value), stepping=false;
+  const shift=new URLSearchParams(location.search).get("shift");
+  if(shift && Number.isInteger(+shift) && Math.abs(+shift)<=limit) offset=+shift;
   function draw(key,s) {
     const ctx=id(key).getContext("2d");
     const frame=ctx.createImageData(side,side);
@@ -32,7 +34,7 @@
     const first=2*(s & -s);
     id(key+"Info").textContent=s<0 ? "Следующая вершина при X = "+first+
       (first<-s ? " · внутри треугольника" : " · за пределами треугольника") :
-      s>0 ? "Ширина пустой полосы · "+(2*s-1) : "Исходная сетка";
+      s>0 ? "Ширина достроенной полосы · "+(2*s-1) : "Исходная сетка";
     return crop;
   }
   function render() {

@@ -9698,7 +9698,10 @@
   // Only the output tile changes. The evolving field and all manual positions survive.
   function arrangeTips(tree) {
     if (!tree || !tipMode() || tree.width!==1023 || tree.height!==1023) return tree;
-    tipProjection ??= window.RhombTipLayout.make(phaseTips);
+    // In the map editor the outlines are drawn in viewport pixels after
+    // zooming. Keep the cell colours intact under them, including during play.
+    tipProjection ??= window.RhombTipLayout.make(phaseTips.view==="blue"
+      ? {...phaseTips,diagram:false,lines:false} : phaseTips);
     const original=tree.tiles[0],tiles=tree.tiles.slice();
     tiles[0]={...original,...tipProjection.apply(original.words,original.freeCells)};
     return {...tree,tiles,tipView:phaseTips.view,tipState:phaseTips,tipProjection,layoutRadius:512};
@@ -20183,18 +20186,16 @@
       const split=project && (spreadX || spreadY || d1 || d2);
       const scaled=project && (gridScale!==1 || gridX!==0 || gridY!==0 || shiftX!==0 || shiftY!==0 || split);
       const cx=Math.floor(width/2), cy=Math.floor((height-1)/2), half=Math.floor(gridScale/2);
-      // Sample each sector on its own side of the cut. Outward motion opens
-      // a void, inward motion crops at the axis instead of crossing it.
+      // Extend each moving sector to the axes. Only the sampler decides
+      // which cells are empty, including at intersecting diagonal cuts.
       const cols=scaled && Int32Array.from({length:width},(_,x)=>-shiftX+Math.floor((x-cx-gridX+half)/gridScale));
       function splitBit(x,y) {
         if (together) return serpXY(bit,cx,cy,x,y,spreadX);
-        if (Math.abs(x)<spreadX || Math.abs(y)<spreadY) return -1;
         let sx=x+(x<0 ? spreadX : -spreadX), sy=y+(y<0 ? spreadY : -spreadY);
         if (d1 || d2) {
           // One diagonal step shifts both raster coordinates by one, so
           // the unnormalised projection along its diagonal changes by two.
           const u=x+y, v=x-y;
-          if (Math.abs(u)<2*d1 || Math.abs(v)<2*d2) return -1;
           const a=u<0 ? d1 : -d1, b=v<0 ? d2 : -d2;
           sx+=a+b;
           sy+=a-b;
@@ -21195,7 +21196,7 @@
       return validateSharedScene(window.RhombPuzzle.scene(params));
     if(code===null && draftTwo && params.get("preset")==="blue-4112" && window.RhombBlueScene){
       const scene=window.RhombBlueScene();
-      scene.settings.phaseTips=window.RhombTipLayout.initial();
+      scene.settings.phaseTips={...window.RhombTipLayout.initial(),diagram:true};
       return validateSharedScene(scene);
     }
     if (code === null) {

@@ -209,10 +209,9 @@
     const next=Math.max(-bound,Math.min(bound,Math.sign(offset)*rank+count));
     return next===0 ? 0 : Math.sign(next)*2**(Math.abs(next)-1);
   }
-  // Same translation on both axes. The cell at zero belongs to the
-  // positive half. An outward cut leaves its central cross empty.
+  // Continue each translated sector through the space between the tips.
+  // The sampler reflects signed distances and keeps the lattice parity.
   function serpXY(bit,cx,cy,x,y,offset) {
-    if (Math.abs(x)<offset || Math.abs(y)<offset) return -1;
     return bit(cx+x+(x<0 ? offset : -offset),cy+y+(y<0 ? offset : -offset));
   }
   function sourceRecord(s) {
