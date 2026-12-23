@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>256 фаз · Разрывы по уровням · Зеркалиус</title>
+<link rel="stylesheet" href="study.css">
+<style>
+img{display:block;width:100%;height:auto}#graph{max-width:1000px;margin:24px auto}
+.work{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(284px,1fr);gap:24px;align-items:start}
+#picture{aspect-ratio:511/320;image-rendering:pixelated;background:#070707}
+#slider{width:100%;accent-color:#77ead3;margin:15px 0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.tabs a{padding:6px 12px;border:1px solid #53717e;text-decoration:none}
+.tabs [aria-current=true]{background:#8ae1d1;color:#06141f}
+#score{display:block;font-size:2rem;font-weight:700;line-height:1.2}
+.controls{margin:14px 0}
+select{font-size:.94rem}
+.orange{color:#ffb060}.pink{color:#ff7abd}.mint{color:#7aead3}
+.scroll{overflow-x:auto}table{font-variant-numeric:tabular-nums;margin:14px 0}
+#levels tr:nth-child(3),#levels tr:nth-child(4){background:#122634}
+small{letter-spacing:.04em}
+@media(max-width:800px){.work{grid-template-columns:1fr;gap:14px}.controls{gap:8px}#score{font-size:1.6rem}.tabs a{font-size:14px;padding:5px}#levels{min-width:480px}}
+</style>
+<script defer src="../../mayatnik/rhomb-blue-layout.js?v=1013"></script>
+<script defer src="../../mayatnik/rhomb-tip-layout.js?v=1012"></script>
+<script defer src="phase256.js"></script>
+</head>
+<body>
+<nav><a href="./?v=256#edit4112">← Миникарта 85</a><a href="rules.html">Отбор фаз</a><a href="#depth">Все уровни ↓</a><a href="phase256-levels.png">Ромб 1:1 ↗</a></nav>
+<main>
+<header><small>БИНАРНЫЙ ПАЗЛ　 /　 КАДР −4 112</small>
+<h1>Что дают 256 фаз</h1>
+<p class="lead">В нижней группе было 123 разрыва. Если разделить три детали, остаётся 94. Если разделить все, получается 213. У новых швов есть своя цена.</p>
+</header>
+<section id="experiment">
+<h2>01　Сколько деталей разделить</h2>
+<p>Двигайте ползунок от 0 до 16. Для каждого числа делений показана лучшая найденная сборка при тех же внешних контурах. Состав деталей на соседних шагах может меняться.</p>
+<div class="tabs"><a href="?k=0#experiment" data-k="0">Исходные 85</a><a href="?k=3#experiment" data-k="3">Минимум · 3</a><a href="?k=7#experiment" data-k="7">7 делений</a><a href="?k=16#experiment" data-k="16">Все 256 фаз</a></div>
+<div class="work">
+<div>
+<canvas id="picture" width="1022" height="640" aria-label="Ромб в палитре фильма и места несовпадений"></canvas>
+<p class="fine"><span class="orange">■ Между исходными деталями</span>　 <span class="pink">■ Внутри разделённых</span>. Цветные метки лежат поверх изображения. Один маркер соответствует паре соседних клеток.</p>
+</div>
+<div>
+<output id="score" aria-live="polite">Загрузка…</output>
+<label for="slider">Делений внизу　<b id="amount"></b></label>
+<input type="range" min="0" max="16" step="1" value="3" id="slider">
+<div id="info"></div>
+<div class="controls"><label>Масштаб <select id="zoom"><option value="lower">Низ крупно</option><option value="all">Весь ромб</option></select></label>
+<label>Цвет <select id="palette"><option>Палитра фильма</option><option>Биты 0 и 1</option><option>Миникарта</option></select></label>
+<label>Метки <select id="marks"><option>Все разрывы</option><option>Только новые швы</option><option>37 неизбежных</option><option>Без меток</option></select></label></div>
+<p class="fine" id="list"></p>
+</div>
+</div>
+<details><summary>Номера фаз в выбранном варианте</summary>
+<p>Порядок внутри родителя до его поворота — верх, слева, середина с поворотом на 180°, справа. Номера дочерних фаз идут от 1 до 256.</p>
+<div id="orders"></div></details>
+<h3>Где получилось лучше всего</h3>
+<p>Для 64-19, 64-21 и 64-51 исчезли 77 из прежних разрывов и появились 48 других. Из 94 оставшихся разрывов 77 лежат на границах родителей, 17 — внутри них. При делении от трёх до семи деталей минимум одинаков.</p>
+<p>У 37 соседних пар биты остаются разными при любом допустимом выборе этих делений. Для каждой такой пары проверены возможные значения каждой стороны. Чтобы убрать и эти разрывы, придётся изменить способ укладки.</p>
+<p><a href="phase256.png">Три варианта рядом</a>　·　<a href="phase256-levels.png">Полное деление в палитре фильма</a></p>
+</section>
+<section id="depth">
+<h2>02　Что меняется от уровня к уровню</h2>
+<p>Разрыв — это пара разных битов слева и справа от шва. Внутри одной детали соседей не считаем. На каждом уровне смотрим и на число разрывов, и на долю среди всех горизонтальных пар на швах.</p>
+<a href="phase-depth.png"><img src="phase-depth.png" id="graph" width="1320" height="770" alt="На одной вершине доля снижается с 25,10 до 3,55 процента. Внизу она растёт до уровня 1024, затем снижается."></a>
+<div class="controls"><label>Участок <select id="series"><option value="lower">Нижняя группа</option><option value="triangle">Одна вершина</option></select></label></div>
+<div class="scroll"><table id="levels"><thead><tr><th>Уровень</th><th>Пар на швах</th><th>На прежних</th><th>На новых</th><th>Разрывов</th><th>Доля</th></tr></thead><tbody></tbody></table></div>
+<p id="method"></p>
+<p>Уровень 65 536 — предел деления по строкам. На всей вершине непустых фаз 49 152. У 16 384 групп нет ни одной исходной клетки. Пустые позиции не считаются нулями.</p>
+<details><summary>Как получены результаты и что проверено</summary>
+<p>Поле от 0 до 1 022 по обеим осям с центром (511, 511). Вершина занимает строки y от 0 до 255, x от 511 − y до 511 + y включительно. Центр ограничивающего прямоугольника вершины равен (511, 255/2). Уровень f² определяется остатками координат по модулю f. Номер равен 1 + (x mod f) + f × (y mod f).</p>
+<p>При делении 64 → 256 внизу меняются только 16 деталей из 24. Каждая допускает 12 укладок четырёх потомков или сохранение целиком. Соседства образуют шесть независимых групп. Внутри каждой перебраны все сочетания. Минимумы объединены по числу делений. При равенстве предпочтение отдано большему числу стыков 00. При выборе «Все 256 фаз» остальные 48 родителей разделены вне зоны счёта. Вся новая раскладка накладывается на прежние места уровня 64. Одновременно видим 1 + 4 + 16 + 256 = 277 деталей. Исходные 85 доступны отдельно.</p>
+<p>На каждом из 17 шагов восстановлены все 65 536 исходных клеток уровня 64 с проверкой координат, битов и пустот. Расхождений нет. Палитра не влияет на счёт. В сравнении по глубине каждый следующий уровень оптимизирован при фиксированной предыдущей укладке. Общий минимум по всем возможным историям деления не установлен.</p>
+</details>
+</section>
+<footer>Черновик исследования　·　<a href="phase256.json">Укладки и координаты</a>　·　<a href="phase-depth.json">Данные по уровням</a>　·　<a href="rules.html">Почему 40 фаз с полосами</a></footer>
+</main>
+<script>
+document.addEventListener("DOMContentLoaded",async()=>{
+  const el=id=>document.getElementById(id),fmt=n=>n.toLocaleString("ru-RU");
+  const json=async path=>(await fetch(path)).json();
+  const percent=r=>r.contacts?(100*r.breaks/r.contacts).toFixed(2).replace(".",",")+"%":"—";
+  const canvas=el("picture"),view=canvas.getContext("2d");
+  const tile=document.createElement("canvas");tile.width=tile.height=1023;
+  const ctx=tile.getContext("2d",{willReadFrequently:true});
+  async function pixels(path){
+    const img=new Image();img.src=path;await img.decode();
+    ctx.clearRect(0,0,1023,1023);ctx.drawImage(img,0,0);
+    return new Uint32Array(ctx.getImageData(0,0,1023,1023).data.buffer);
+  }
+  try{
+    const [data,depth]=await Promise.all([json("phase256.json"),json("phase-depth.json")]);
+    function table(){
+      const key=el("series").value,body=el("levels").tBodies[0];body.replaceChildren();
+      for(const r of depth[key]){
+        const tr=body.insertRow();
+        for(const v of [r.level,r.contacts,r.old,r.added,r.breaks,percent(r)])
+          tr.insertCell().textContent=typeof v==="string"?v:fmt(v);
+      }
+      el("method").textContent=key==="lower"?"Внизу делим только 16 малых деталей и их потомков. Две крупные и шесть средних остаются целыми. На первом шаге их общие швы уже существуют. С уровня 256 каждый раз делим всех потомков.":"Здесь отдельно делим одну верхнюю вершину целиком. На первом уровне швов ещё нет. Число разрывов растёт, но на каждую сотню соседних пар их становится меньше.";
+    }
+    el("series").onchange=table;table();
+    const geom=phase256Geometry(window.RhombTipLayout,data.layout);
+    const film=await pixels("data/levels-4112.png"),bits=await pixels("data/original-4112.png");
+    const slider=el("slider"),tabs=document.querySelectorAll("[data-k]");
+    const init=new URLSearchParams(location.search).get("k");
+    slider.value=init!==null&&/^([0-9]|1[0-6])$/.test(init)?init:data.best;
+    const frame=ctx.createImageData(1023,1023),words=new Uint32Array(frame.data.buffer);
+    const scheme=[0xffab9170,0xff5dc0ff,0xfff6aabc,0xffbfdc4c,0xff75bdff];
+    function update(){
+      const k=+slider.value,r=data.results[k],{src,ids}=geom.draw(r.choices);
+      const palette=el("palette").selectedIndex,marks=el("marks").selectedIndex;
+      const colors=palette===0?film:bits;
+      for(let i=0;i<src.length;i++){
+        const id=ids[i];
+        if(palette!==2)words[i]=src[i]<0?0xff070707:colors[src[i]]||0xff070707;
+        else if(!id)words[i]=src[i]<0?0xff070707:0xff332517;
+        else if([i-1,i+1,i-1023,i+1023].some(j=>ids[j]!==id))words[i]=0xff1c1109;
+        else words[i]=scheme[id>85?4:id>21?3:id>5?2:id>1?1:0];
+      }
+      ctx.putImageData(frame,0,0);
+      const [x,y,w,h,z]=el("zoom").value==="lower"?[256,703,511,320,3]:[0,0,1023,1023,2];
+      canvas.width=z*w;canvas.height=z*h;canvas.style.aspectRatio=w+"/"+h;
+      view.imageSmoothingEnabled=false;view.drawImage(tile,x,y,w,h,0,0,w*z,h*z);
+      if(marks!==3)for(const i of marks===2?data.forced:r.errors){
+        const internal=geom.owner[i]===geom.owner[i+1];
+        if(marks===1&&!internal)continue;
+        view.fillStyle=internal?"#ff66ad":"#ffb060";
+        view.fillRect((i%1023-x+1)*z-z,(Math.floor(i/1023)-y)*z-z/2,2*z,2*z);
+      }
+      el("score").textContent=r.breaks+" / "+fmt(r.contacts)+" · "+percent(r);
+      el("amount").textContent=k+" из 16";
+      el("info").textContent="На прежних швах — "+r.old+", на новых — "+r.added+". Внизу "+(24+3*k)+" деталей.";
+      el("list").textContent=k?"Разделены внизу — "+r.orders.filter(([id])=>data.layout.some(p=>p.bottom&&p.id===id)).map(([id])=>id).join(", ")+".":"Исходная сборка без деления.";
+      el("orders").textContent=r.orders.map(([id,a])=>id+" → "+a.join(", ")).join("　·　")||"Все родители целые.";
+      tabs.forEach(a=>a.setAttribute("aria-current",String(+a.dataset.k===k)));
+    }
+    for(const a of tabs)a.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();slider.value=a.dataset.k;change();};
+    function change(){update();history.replaceState(null,"","?k="+slider.value+"#experiment");}
+    slider.oninput=change;
+    for(const id of ["zoom","palette","marks"])el(id).onchange=update;
+    update();
+  }catch(e){el("score").textContent="Не удалось загрузить карту. Откройте три варианта рядом.";console.error(e);}
+});
+</script>
+</body>
+</html>

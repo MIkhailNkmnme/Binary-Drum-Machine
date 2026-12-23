@@ -7,7 +7,7 @@ const W=1023,mid=511,H=256;
 global.window??={};
 // Derive the original level colours from the two manual moves and the CW route.
 // Recurrence shared with tools/youtube/hub-85-2026-12-23/frames.cjs.
-function levelInk(frameCount,side=-1,manual=true) {
+function levelInk(frameCount,side=-1,manual=true,observe=null) {
   const scene=require("../../tools/mayatnik-journal/level-bit-6-512/scene.json");
   const {mapColumn}=require("../../mayatnik/mayatnik-edge-flow.js");
   require("../../mayatnik/rhomb-ink-lab.js");
@@ -30,6 +30,7 @@ function levelInk(frameCount,side=-1,manual=true) {
       }
     }
     bits[at]=saved;
+    if(observe)observe(frame+1,bits,levels,palette);
   }
   const field={val:bits,ink:levels},result=new Uint32Array(W*W);
   for(let i=0;i<bits.length;i++)if(bits[i]>=0)result[i]=palette.ink(field,i);

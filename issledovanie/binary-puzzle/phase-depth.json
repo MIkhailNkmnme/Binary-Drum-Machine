@@ -1,0 +1,156 @@
+{
+  "triangle": [
+    {
+      "level": 1,
+      "occupied": 1,
+      "contacts": 0,
+      "old": 0,
+      "added": 0,
+      "breaks": 0,
+      "joined": 0,
+      "differences": 0
+    },
+    {
+      "level": 4,
+      "occupied": 4,
+      "contacts": 255,
+      "old": 0,
+      "added": 64,
+      "breaks": 64,
+      "joined": 191,
+      "differences": 0
+    },
+    {
+      "level": 16,
+      "occupied": 16,
+      "contacts": 764,
+      "old": 66,
+      "added": 64,
+      "breaks": 130,
+      "joined": 382,
+      "differences": 0
+    },
+    {
+      "level": 64,
+      "occupied": 64,
+      "contacts": 1776,
+      "old": 111,
+      "added": 142,
+      "breaks": 253,
+      "joined": 608,
+      "differences": 0
+    },
+    {
+      "level": 256,
+      "occupied": 256,
+      "contacts": 3776,
+      "old": 119,
+      "added": 160,
+      "breaks": 279,
+      "joined": 1040,
+      "differences": 0
+    },
+    {
+      "level": 1024,
+      "occupied": 1024,
+      "contacts": 7680,
+      "old": 210,
+      "added": 238,
+      "breaks": 448,
+      "joined": 1518,
+      "differences": 0
+    },
+    {
+      "level": 4096,
+      "occupied": 4096,
+      "contacts": 15104,
+      "old": 366,
+      "added": 389,
+      "breaks": 755,
+      "joined": 2073,
+      "differences": 0
+    },
+    {
+      "level": 16384,
+      "occupied": 16384,
+      "contacts": 28416,
+      "old": 665,
+      "added": 582,
+      "breaks": 1247,
+      "joined": 2749,
+      "differences": 0
+    },
+    {
+      "level": 65536,
+      "occupied": 49152,
+      "contacts": 48896,
+      "old": 946,
+      "added": 792,
+      "breaks": 1738,
+      "joined": 3807,
+      "differences": 0
+    }
+  ],
+  "lower": [
+    {
+      "level": 64,
+      "occupied": 16,
+      "contacts": 764,
+      "old": 123,
+      "added": 0,
+      "breaks": 123,
+      "joined": 641,
+      "differences": 0
+    },
+    {
+      "level": 256,
+      "occupied": 64,
+      "contacts": 1264,
+      "old": 129,
+      "added": 84,
+      "breaks": 213,
+      "joined": 1013,
+      "differences": 0
+    },
+    {
+      "level": 1024,
+      "occupied": 256,
+      "contacts": 2242,
+      "old": 205,
+      "added": 194,
+      "breaks": 399,
+      "joined": 1488,
+      "differences": 0
+    },
+    {
+      "level": 4096,
+      "occupied": 1024,
+      "contacts": 4102,
+      "old": 348,
+      "added": 337,
+      "breaks": 685,
+      "joined": 2047,
+      "differences": 0
+    },
+    {
+      "level": 16384,
+      "occupied": 4096,
+      "contacts": 7438,
+      "old": 603,
+      "added": 501,
+      "breaks": 1104,
+      "joined": 2721,
+      "differences": 0
+    },
+    {
+      "level": 65536,
+      "occupied": 12320,
+      "contacts": 12574,
+      "old": 778,
+      "added": 673,
+      "breaks": 1451,
+      "joined": 3764,
+      "differences": 0
+    }
+  ]
+}

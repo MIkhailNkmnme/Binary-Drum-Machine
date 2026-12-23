@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Белая ось и стык половинок · Зеркалиус</title>
+<link rel="stylesheet" href="study.css">
+<style>
+img{width:100%;height:auto;display:block} .wide{overflow:auto}
+table{font-variant-numeric:tabular-nums;min-width:480px}
+#pair{aspect-ratio:254/128;image-rendering:pixelated;max-width:762px;margin:auto;background:#070707}
+#read{display:block;text-align:center;margin:12px auto}
+#ranges{margin:20px 0} #ranges p{font-variant-numeric:tabular-nums}
+@media(max-width:600px){.wide table{font-size:14px}h1{font-size:2.3rem}}
+</style>
+</head>
+<body>
+<nav><a href="./?v=225#slots">← 85 деталей</a><a href="#join">Стык ↓</a><a href="#curve">Другие кадры ↓</a><a href="phase256.html">256 фаз ↗</a></nav>
+<main>
+<header>
+<small>БИНАРНЫЙ ПАЗЛ　 /　 ОТРИЦАТЕЛЬНАЯ ВЕТВЬ</small>
+<h1>Белая ось и две половины</h1>
+<p class="lead">Уберите центральный столбец внутри верхушки, и две половины сойдутся без разрыва. В оригинале граница проходит точно перед первой строкой центрального квадрата.</p>
+</header>
+<section>
+<h2>01　Когда появляется линия</h2>
+<div class="facts"><div><strong>1 × 257</strong>оригинал · с −1 024</div><div><strong>1 × 129</strong>4-02 · с −1 024</div><div><strong>1 × 128</strong>4-04 · с −1 020</div></div>
+<p>Размеры в клетках своего уровня. На шаге −1 первая белая клетка появляется в (511, 256). Каждые четыре шага добавляется клетка сверху. На −1 000 длина уже 251, но ещё нет шести верхних клеток. На −1 020 заполнены строки 1…256. На −1 024 линия впервые доходит до y = 0.</p>
+<p>Из четырёх фаз ось попадает только в две. У 4-02 это строки 0, 2, …, 256. У 4-04 это строки 1, 3, …, 255. Длины дополняют друг друга, 129 + 128 = 257. При шаге фильма 16 обе полные линии впервые видны вместе на 65-м кадре, через 12,8 секунды от начала при 5 кадрах в секунду.</p>
+<p>От −1 024 до −47 984 включительно проверен каждый шаг. На всех 46 961 состояниях все три белые длины постоянны. Биты 1 могут продолжаться дальше в другом цвете. Например, на −4 112 длина серии единиц в оригинале 258, белых среди них 257.</p>
+</section>
+<section id="join">
+<h2>02　Убираем только ось</h2>
+<p>На рисунке верхушка исходного поля до строки 255 включительно. В каждом ряду центральная клетка вынесена из сборки. Правую половину ставим вплотную к левой. Все исходные клетки остаются доступны, и ось можно вставить обратно.</p>
+<a href="axis.png"><img width="1212" height="818" src="axis.png" alt="Оригинал и две фазы на шаге −4112 с осью и после сближения половинок"></a>
+<p>На −4 112 у оригинала совпадают все 32 640 зеркальных пар клеток. У 4-02 и 4-04 по 8 128 пар в каждой. Исходная верхушка после удаления столбца имеет габариты 510 × 255, каждая фазовая — 254 × 127. Первая строка исчезает вместе с единственной клеткой. Новая ось проходит между соседями.</p>
+<p class="callout">У строки 256 другой результат. В оригинале клетки (510, 256) и (512, 256) различаются по биту на всех 46 961 шагах. Поэтому для точной склейки вершины берём 256 белых клеток, а 257-ю оставляем квадрату.</p>
+<h3>Поменять правую половину · −4 112</h3>
+<div class="controls">
+<label>Слева <select id="left"><option value="0">4-02</option><option value="1">4-04</option></select></label>
+<label>Справа <select id="right"><option value="0">4-02</option><option value="1" selected>4-04</option></select></label>
+<label>Сравнение <select id="mode"><option>Палитра фильма</option><option>Различия битов</option><option>Различия цветов</option></select></label>
+</div>
+<canvas id="pair" width="254" height="128" aria-label="Половины двух фаз без осевого столбца"></canvas>
+<output id="read" aria-live="polite"></output>
+<p class="fine">В режиме различий розовым выделены несовпадающие пары справа. Для сравнения берём равное расстояние от оси. В палитре сохраняется исходный цвет каждого бита.</p>
+</section>
+<section id="curve">
+<h2>03　Половины разных фаз</h2>
+<p>Левая половина 4-02 и правая 4-04 дают точное зеркальное совпадение на −1 024. На −4 112 в рисунке расходятся 121 из 8 128 пар по биту. Вдоль линии стыка отличается только одна пара из 127. В палитре расхождений больше.</p>
+<p class="callout">Точное совпадение двух половин по цвету и битам длится четыре шага, с −1 024 по −1 027. На −1 028 оно нарушается. Дальше совпадение битов возвращается. Последний интервал в фильме — от −3 050 до −3 057.</p>
+<div id="ranges"></div>
+<div class="wide"><table><thead><tr><th>Кадр</th><th>Бит на шве<br>из 127</th><th>Цвет на шве<br>из 127</th><th>Бит во всей<br>половине</th><th>Цвет во всей<br>половине</th></tr></thead><tbody id="table"></tbody></table></div>
+<p class="fine">Числа в таблице — несовпадения. Шаг отсчитывается от нуля на отрицательной ветви, до поворотов в фильме. Финальная картинка ролика соответствует −47 984.</p>
+<h3>Почему ось сохраняется</h3>
+<p>Границы поля 0…1 022, центр (511, 511). В строки выше центрального квадрата рисунок приходит от вертикальных шагов по оси x = 511. Внешние точки симметричны. У осевой клетки два равных родителя, их XOR равен 0. При проходе она сохраняет первое значение 1 и первый уровень белой краски. В строке 256 действуют и горизонтальные шаги. Их влияние различается по сторонам.</p>
+<p>Эта симметрия объясняет ровный шов своих половинок. Она не гарантирует взаимозаменяемость разных фаз в произвольный момент.</p>
+</section>
+<footer><a href="axis.json">Размеры, интервалы и замеры</a>　·　<a href="axis.png">Сравнение в полном размере</a>　·　<a href="rules.html">Карта фаз</a></footer>
+</main>
+<script>
+"use strict";
+const el=id=>document.getElementById(id),fmt=n=>n.toLocaleString("ru-RU");
+const frame=n=>"−"+fmt(n);
+fetch("axis.json").then(r=>r.json()).then(data=>{
+  for(const [key,label] of [["wholeInk","Вся половина, цвет"],["wholeBits","Вся половина, бит"],["edgeInk","Шов, цвет"],["edgeBits","Шов, бит"]]){
+    const c=data.cross[key],p=document.createElement("p");
+    p.textContent=label+" · первое различие на "+frame(c.firstMismatch)+". Полное совпадение на "+fmt(c.equal)+" шагах из 46 961.";
+    el("ranges").append(p);
+  }
+  for(const s of data.comparisons){
+    const r=s.trials[3],tr=el("table").insertRow();
+    for(const v of [frame(s.step),r.bad,r.inkBad,r.diff,r.colors])tr.insertCell().textContent=typeof v==="number"?fmt(v):v;
+  }
+}).catch(()=>{el("ranges").textContent="Расчёт доступен в файле замеров.";});
+async function load(file){
+  const img=new Image();img.src="data/"+file+".png";await img.decode();
+  const canvas=document.createElement("canvas");canvas.width=1023;canvas.height=256;
+  const g=canvas.getContext("2d");g.drawImage(img,0,0);
+  return new Uint32Array(g.getImageData(0,0,1023,256).data.buffer);
+}
+Promise.all([load("levels-4112"),load("original-4112")]).then(([colors,bits])=>{
+  const g=el("pair").getContext("2d"),im=g.createImageData(254,128),pix=new Uint32Array(im.data.buffer);
+  function render(){
+    const L=+el("left").value,R=+el("right").value,mode=el("mode").selectedIndex;
+    const source=mode===1?bits:colors;
+    let mismatch=0,edge=0;
+    pix.fill(0xff070707);
+    for(let r=1;r<=127;r++)for(let d=1;d<=r;d++){
+      const a=(r*2+L)*1023+511-2*d,b=(r*2+R)*1023+511+2*d;
+      const diff=source[a]!==source[b];
+      if(diff){mismatch++;if(d===1)edge++;}
+      pix[254*r+127-d]=mode?0xff574029:colors[a];
+      pix[254*r+126+d]=mode?(diff?0xff9962ff:0xff574029):colors[b];
+    }
+    g.putImageData(im,0,0);
+    el("read").textContent=(mode===1?"По биту":"По цвету")+" · на стыке "+edge+" / 127 · во всей половине "+fmt(mismatch)+" / 8 128";
+  }
+  for(const id of ["left","right","mode"])el(id).onchange=render;
+  render();
+}).catch(()=>el("read").textContent="Сравнение доступно на рисунке выше.");
+</script>
+</body>
+</html>
