@@ -35,3 +35,7 @@ bash "$src/encode.sh" "$out"
 [Фильм в GitHub Releases](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/hub-85-2026-12-23/zerkalius-85.mp4) · [фрагмент 01:14,4–01:22,4](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/download/hub-85-2026-12-23/transition-393.mp4)
 
 При сборке проверены две раскладки на границе перехода и конечное состояние поля. В исходном WAV длительность 600 секунд, пик −1,6 dBFS. На слух дорожка не проверялась. Фрагмент в 40 кадров выводится из тех же данных со значениями FROM=372 и UNTIL=412 для compose.cjs и отрезком синхронной дорожки от 74,4 до 82,4 секунды.
+
+## YouTube
+
+[Бинарный пазл · РомбоМаятник | 85 фаз · Техно 150 BPM](https://youtu.be/uLW4ONMzoZs) опубликован на резервном канале @BinaryDrumMachineZerkalius. На YouTube отправлен файл zerkalius-85.mp4 с AAC, 1 668 763 212 байт. Название и описание сохранены рядом, значок снят на 78,4 с. YouTube Studio показывает 10:01 и подтверждает «Для всех», SD и HD. Длительность исходных потоков — ровно 600 секунд.
