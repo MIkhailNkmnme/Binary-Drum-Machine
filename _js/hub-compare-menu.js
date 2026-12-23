@@ -1,8 +1,7 @@
-/* Меню страниц открыто при входе. Кнопка и Escape одинаковы для телефона и компьютера. */
+/* Escape folds the page columns while leaving their headings accessible. */
 (() => {
   'use strict';
   const drawers = [...document.querySelectorAll('.hubCompareDrawer')].filter(drawer => drawer.querySelector('.hubCompareDrawerBody'));
-  const menuHandle = document.getElementById('hubMenuHandle');
   let keyboard = false;
 
   function openDrawer(drawer, value) {
@@ -21,18 +20,13 @@
     handle.addEventListener('click', () => openDrawer(drawer, !drawer.hasAttribute('data-open')));
   });
 
-  function menuOpen() { return document.body.classList.contains('hubMenuOpen'); }
-  function setMenu(open) {
-    document.body.classList.toggle('hubMenuOpen',open);
-    menuHandle.setAttribute('aria-expanded',String(open));
-    menuHandle.title = open ? 'Свернуть меню страниц' : 'Развернуть меню страниц';
-  }
-  menuHandle.addEventListener('click', () => setMenu(!menuOpen()));
-
   document.addEventListener('keydown', event => {
     keyboard = true;
     if (event.key !== 'Escape') return;
-    if (menuOpen()) { setMenu(false); menuHandle.focus(); }
+    for (const group of document.querySelectorAll('#hubSidebarMenu .hubRailScroll > details[open]')) {
+      if (group.contains(document.activeElement)) group.querySelector('summary').focus();
+      group.open=false;
+    }
     const active = document.activeElement?.closest?.('.hubCompareDrawer');
     active?.querySelector('.hubCompareHandle').focus();
     closeDrawers();

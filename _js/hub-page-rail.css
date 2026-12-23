@@ -19,19 +19,12 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
   grid-template-columns:repeat(3,var(--cluster)); grid-template-rows:minmax(0,1fr);
   gap:4px; pointer-events:none;
 }
-/* Leave all three headings at the safe top edge. The open menu has
-   its own folding control, with the version just below its tip. */
-body.hubMenuOpen {
-  --menu-edge:calc(6px + env(safe-area-inset-right,0px));
-  --menu-width:min(96px,calc(100vw - 258px));
-}
-body.hubMenuOpen #hubMenuDrawer {
-  left:auto; right:var(--menu-edge); width:var(--menu-width);
-}
-body.hubMenuOpen #hubMenuHandle { width:100%; height:calc(var(--menu-width) / 2); }
+/* Keep the old handle in the DOM for the sidebar initialiser. */
+#hubMenuDrawer[hidden] { display:none!important; }
 #hubSidebarMenu.hubRailReady .hubRailScroll > .ver {
-  position:fixed!important; top:calc(env(safe-area-inset-top,0px) + var(--menu-width) / 2 + 2px); left:auto;
-  right:var(--menu-edge)!important; width:var(--menu-width); margin:0!important; text-align:center; pointer-events:none;
+  position:absolute!important; top:0; left:calc(100% + 6px); right:auto!important;
+  width:max-content; margin:0!important; white-space:nowrap; pointer-events:none;
+  font:11px/24px HubSerp,monospace; letter-spacing:0;
 }
 #hubSidebarMenu.hubRailReady .hubRailScroll > details.panel {
   grid-row:1; position:relative; min-height:0; align-self:stretch;
@@ -41,20 +34,26 @@ body.hubMenuOpen #hubMenuHandle { width:100%; height:calc(var(--menu-width) / 2)
 #pnSign { --rail-ink:#65e2d3; --rail-face:#082526; --rail-active:#115551; }
 #pnDraft { --rail-ink:#ceabff; --rail-face:#211b32; --rail-active:#4d3375; }
 #hubSidebarMenu.hubRailReady .hubRailScroll > details > summary {
-  display:grid; place-items:center; width:var(--cluster); height:23px; cursor:pointer;
-  color:var(--rail-ink); background:var(--rail-face); pointer-events:auto;
-  font:12px/1 HubSerp,monospace; list-style:none;
-  clip-path:polygon(0 0,100% 0,calc(100% - 17px) 17px,calc(50% + 6px) 17px,50% 100%,calc(50% - 6px) 17px,17px 17px); padding-bottom:4px;
-  box-sizing:border-box;
+  position:relative; isolation:isolate; display:grid; place-items:center;
+  width:var(--cluster); height:calc(var(--cluster) / 2); padding:0 0 calc(var(--cluster) / 6);
+  cursor:pointer; pointer-events:auto; list-style:none; box-sizing:border-box;
+  color:var(--rail-ink); background:currentColor; font:12px/1 HubSerp,monospace;
+  clip-path:polygon(0 0,100% 0,50% 100%);
+}
+#hubSidebarMenu.hubRailReady .hubRailScroll > details > summary::before {
+  content:""; position:absolute; z-index:-1; inset:1px 2px 1px;
+  background:#000; clip-path:inherit; pointer-events:none;
 }
 #hubSidebarMenu.hubRailReady summary::-webkit-details-marker { display:none; }
-#hubSidebarMenu.hubRailReady details:not([open]) > summary { background:#0a1521; }
-#hubSidebarMenu.hubRailReady details > summary:is(:hover,:focus-visible) {
-  color:#fff; background:var(--rail-active);
+#hubSidebarMenu.hubRailReady .hubRailScroll > details[open] > summary::before {
+  inset:2px 4px 2px;
+}
+#hubSidebarMenu.hubRailReady .hubRailScroll > details > summary:is(:hover,:focus-visible,:active) {
+  color:#fff;
 }
 /* Only the diamonds scroll. Their fixed labels can extend across columns. */
 #hubSidebarMenu.hubRailReady .hubRailWindow {
-  position:absolute; inset:26px auto 0 0; width:var(--cluster);
+  position:absolute; inset:calc(var(--cluster) / 2 + 3px) auto 0 0; width:var(--cluster);
   overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:none;
   touch-action:pan-y; scroll-snap-type:y proximity; pointer-events:none;
 }
@@ -148,24 +147,26 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is(:hover,:focus-visible) {
 @media(max-width:959px) {
   #hubSidebarMenu.hubRailReady .hubRailScroll { --big:72px; --small:36px; --offset:28px; --half-overlap:7px; }
 }
-@media(max-width:779px) {
-  /* On narrow displays the scene tabs share this row with the open menu. */
-  body.hubMenuOpen #hubSidebarMenu.hubRailReady::before {
-    content:""; position:fixed; inset:0 0 auto; height:calc(38px + env(safe-area-inset-top,0px));
-    background:#091923; pointer-events:auto;
+/* On narrow screens the scene controls need their own row now that
+   there is no separate button to hide the page headings. */
+@media(max-width:1119px) {
+  body.hubMenuOpen:not(.hubLayerZen):not(.hubPhaseView) #hubRhombSceneFrame:not(.hub-presets-open) {
+    --rail-depth:56px;
+    top:var(--rail-depth); height:calc(100% - var(--rail-depth));
   }
 }
-@media(max-width:359px) {
-  body.hubMenuOpen #hubMenuHandle { font-size:10px; padding-top:2px; }
+@media(max-width:959px) {
+  body.hubMenuOpen:not(.hubLayerZen):not(.hubPhaseView) #hubRhombSceneFrame:not(.hub-presets-open) { --rail-depth:48px; }
 }
 @media(max-width:599px) {
+  body.hubMenuOpen:not(.hubLayerZen):not(.hubPhaseView) #hubRhombSceneFrame:not(.hub-presets-open) { --rail-depth:41px; }
   #hubSidebarMenu.hubRailReady .hubRailScroll { --big:60px; --small:30px; --offset:24px; --half-overlap:6px; }
   body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
     --cut:16px; font-size:14px; line-height:15px; padding-inline:6px 20px;
   }
 }
 @media(max-width:309px) {
-  body.hubMenuOpen { --menu-width:clamp(58px,calc(100vw - 228px),80px); }
+  #hubSidebarMenu.hubRailReady .hubRailScroll > .ver { left:calc(100% + 2px); font-size:9px; }
   #hubSidebarMenu.hubRailReady .hubRailScroll { --big:52px; --small:26px; --offset:21px; --half-overlap:5px; }
 }
 @media(prefers-reduced-motion:reduce) {

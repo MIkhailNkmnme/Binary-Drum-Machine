@@ -2018,9 +2018,15 @@ html.romb-hub-scene #rhomb-pendulum #romb-top-play { left:calc(50% + 1px); }
 html.romb-hub-scene #rhomb-pendulum #romb-top-anti {
   left:calc(50% - var(--half) - 1px); color:#ffcf9f;
 }
-html.romb-hub-scene #rhomb-pendulum #romb-top-anti .top-frame { fill:#33251f; stroke:#efac72; }
-html.romb-hub-scene #rhomb-pendulum #romb-top-anti:is(:hover,:focus-visible) .top-frame { fill:#764321; stroke:white; }
-html.romb-hub-scene #rhomb-pendulum #romb-top-anti[aria-pressed="true"] .top-frame { fill:#a54912; stroke:white; stroke-width:3; }
+html.romb-hub-scene #rhomb-pendulum :is(#romb-top-play,#romb-top-anti) .top-frame {
+  fill:#000; stroke:currentColor; stroke-width:2px; vector-effect:non-scaling-stroke;
+}
+html.romb-hub-scene #rhomb-pendulum :is(#romb-top-play,#romb-top-anti):is(:hover,:focus-visible) .top-frame {
+  stroke:white;
+}
+html.romb-hub-scene #rhomb-pendulum :is(#romb-top-play,#romb-top-anti)[aria-pressed="true"] .top-frame {
+  stroke-width:4px;
+}
 html.romb-hub-scene #rhomb-pendulum #romb-top-anti .top-pause { display:none; }
 html.romb-hub-scene #rhomb-pendulum #romb-top-anti:disabled { opacity:.4; cursor:default; }
 html.romb-hub-zen #romb-top-anti { visibility:hidden; }
