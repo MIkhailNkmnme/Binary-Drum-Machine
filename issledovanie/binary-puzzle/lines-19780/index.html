@@ -79,8 +79,10 @@ function paint(){
  if(selected){
  stroke(selected,'#06101b',10);stroke(selected,'#ffc75e',6);
  if(selected.parts.length>1){
- let x=selected.a;for(const p of selected.parts.slice(0,-1)){
- x+=p.n;ctx.fillStyle='#f16eaa';ctx.fillRect(x-2,selected.line-9,4,18);
+ let offset=selected.a;for(const p of selected.parts.slice(0,-1)){
+ offset+=p.n;ctx.fillStyle='#f16eaa';
+ if(selected.dir)ctx.fillRect(selected.line-9,offset-2,18,4);
+ else ctx.fillRect(offset-2,selected.line-9,4,18);
  }}
  }
 }
