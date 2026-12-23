@@ -1863,16 +1863,21 @@ html.romb-draft-two #rhomb-pendulum #romb-view-group .romb-zoom-rail > #romb-len
 html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
   --hub-depth:var(--hub-strip-depth,var(--romb-play-size,36px));
   --speed-half:var(--hub-depth);
-  /* The two tips meet halfway down the strip only while both numbers show. */
-  &:has(#romb-brand-actual-frame:not([hidden])) { --hub-pair-mask:#000; }
+  --hub-tip-depth:100%;
+  /* In a pair both top notches end at mid-height. Only the labelled
+     one has a matching lower notch. A lone marker keeps its full depth. */
+  &:has(#romb-brand-actual-frame:not([hidden])) {
+    --hub-pair-mask:#000;
+    --hub-tip-depth:50%;
+  }
   &[data-panel-ends]::before, &::after {
     height:var(--hub-depth);
     --tip-x:calc(var(--hub-fill-tip) - var(--origin));
     --small-tip-x:calc(var(--hub-small-tip) - var(--origin));
     --play-x:calc(var(--hub-play-left) - var(--origin));
     mask:
-      conic-gradient(from -45deg at var(--tip-x) 100%,transparent 0deg 90deg,#000 90deg 360deg),
-      repeating-conic-gradient(from -45deg at var(--small-tip-x) 50%,
+      conic-gradient(from -45deg at var(--tip-x) var(--hub-tip-depth),transparent 0deg 90deg,#000 90deg 360deg),
+      repeating-conic-gradient(from -45deg at var(--small-tip-x) var(--hub-tip-depth),
         var(--hub-pair-mask,transparent) 0deg 90deg,transparent 90deg 180deg),
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2' preserveAspectRatio='none'%3E%3Cpath d='M1 0L2 1 1 2 0 1Z'/%3E%3C/svg%3E")
       var(--play-x) bottom / var(--hub-play-width) var(--hub-play-height) no-repeat;
