@@ -19826,7 +19826,22 @@
       hubOptics=window.HubOptics({canvas,host,redraw,digitLayout,digitMinScale,
         digitsEnabled:()=>!fullGuide || showBitDigits,
         onLensZoom:hubPlayer ? syncHubDigitShortcut : null,
-        secondary:!hubPlayer && ".romb-free-phase-surface,.romb-phase-image,.romb-assembly-field"});
+        singleLens:draftTwo && !hubPlayer,
+        secondary:!hubPlayer && ".romb-free-phase-surface,.romb-free-phase-scroll,.romb-phase-image,#romb-phase-list figure,.romb-assembly-field",
+        phaseCanvasAt(x,y) {
+          if (!draftTwo || hubPlayer || !fieldBoard.hasAttribute("data-phase-field")) return null;
+          // The visible phase surface can be inert or covered by transparent
+          // player controls. The original field behind it remains measurable.
+          const contains=node=>{
+            const box=node?.getBoundingClientRect();
+            return box && x>=box.left && x<box.right && y>=box.top && y<box.bottom;
+          };
+          if (fieldBoard.hasAttribute("data-phase-editor")) {
+            const layer=freePhasePanel?.querySelector(".romb-free-phase-surface > canvas");
+            return contains(layer) ? layer : null;
+          }
+          return phaseTiles.find(tile=>contains(tile.canvas))?.canvas ?? null;
+        }});
     }
     const paletteKey=draftGuide ? "romb-draft-serp-colors-v1" : "romb-serp-colors-v1";
     const colors=["#21627e","#e1f2ec"];

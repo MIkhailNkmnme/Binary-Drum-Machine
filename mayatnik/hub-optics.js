@@ -129,16 +129,15 @@ window.HubOptics = function (options) {
       });
     }
   }
-  // Look through both lenses. Their centres sample the same original pixel,
-  // including when the cursor enters the large diamond or the zoom changes.
+  // Keep sampling the underlying field when the pointer enters the lens.
   function pointAt(x,y,inside,target) {
     if (pinned) return;
-    hover=inside ? {x,y} : null;
+    hover=detail && inside ? {x,y} : null;
     if (secondary) {
       const panel=inside
         ? document.elementsFromPoint(x,y).find(node=>node.matches(secondary))
-        : target.closest?.(secondary);
-      otherCanvas=panel?.querySelector("canvas") ?? null;
+        : target?.closest?.(secondary);
+      otherCanvas=options.phaseCanvasAt?.(x,y) ?? panel?.querySelector("canvas") ?? null;
       if (otherCanvas===canvas) otherCanvas=null;
     }
     const rect=otherCanvas?.getBoundingClientRect() || mainSource?.rect || canvas.getBoundingClientRect();
@@ -159,6 +158,7 @@ window.HubOptics = function (options) {
   function onField(target) {
     return target===canvas || target.id==="romb-field-stage" ||
       target.closest?.("#romb-field-actions .romb-field-action") ||
+      (options.singleLens && target.matches?.("#romb-free-phases .romb-free-phase-scroll,#romb-free-phases .romb-free-phase-surface")) ||
       (secondary && target.tagName==="CANVAS" && target.closest(secondary));
   }
   // Transparent transport zones cover part of the field. Reserve a single
@@ -227,7 +227,7 @@ window.HubOptics = function (options) {
       readout.remove();
       document.documentElement.classList.remove("hub-lens-active","hub-lens-pinned");
       outline = rays = aim = hover = readout = projectionKey = null;
-      detail.remove();
+      detail?.remove();
       detail = detailCtx = null;
       lens.remove();
       lens = ctx = source = mainSource = otherCanvas = drag = snapshot = plane = null;
@@ -241,15 +241,18 @@ window.HubOptics = function (options) {
     lens = document.createElement("canvas");
     lens.id = "hub-bit-lens";
     lens.tabIndex = 0;
-    lens.setAttribute("aria-label", "Лупа · оба ромба показывают исходное поле под курсором · тяните угол для изменения размера, середину для перемещения · клик фиксирует или отпускает точку, колесо и −/+ меняют масштаб");
+    lens.setAttribute("aria-label", "Лупа · поле под указателем · тяните угол для изменения размера, середину для перемещения · клик фиксирует или отпускает точку, колесо и −/+ меняют масштаб");
     lens.setAttribute("aria-describedby","hub-lens-scale");
     document.documentElement.classList.add("hub-lens-active");
-    detail=document.createElement("canvas");
-    detail.id="hub-lens-detail";
-    detail.setAttribute("aria-hidden","true");
-    detail.hidden=true;
-    detailCtx=detail.getContext("2d");
-    host.append(lens,detail);
+    host.append(lens);
+    if (!options.singleLens) {
+      detail=document.createElement("canvas");
+      detail.id="hub-lens-detail";
+      detail.setAttribute("aria-hidden","true");
+      detail.hidden=true;
+      detailCtx=detail.getContext("2d");
+      host.append(detail);
+    }
     mountRays();
     rays.style.visibility="hidden";
     updateScale();
@@ -331,20 +334,25 @@ window.HubOptics = function (options) {
     position(cx, cy);
   }
   // Phase panels have their own raster. Only read the area covered by the lens.
-  function panelSource() {
-    const rect=otherCanvas.getBoundingClientRect();
-    const context=otherCanvas.getContext("2d");
-    if (!context || !rect.width || !rect.height || !otherCanvas.width || !otherCanvas.height) return;
-    const sx=rect.width/otherCanvas.width, sy=rect.height/otherCanvas.height;
+  function panelSource(panel,px,py) {
+    const rect=panel.getBoundingClientRect();
+    const context=panel.getContext("2d");
+    if (!context || !rect.width || !rect.height || !panel.width || !panel.height) return;
+    const sx=rect.width/panel.width, sy=rect.height/panel.height;
     const w=sizeOfLens()/zoom, h=w;
-    const x=Math.floor((aim.x-rect.left)/sx)-Math.floor(w/2);
-    const y=Math.floor((aim.y-rect.top)/sy)-Math.floor(h/2);
+    const x=Math.floor((px-rect.left)/sx)-Math.floor(w/2);
+    const y=Math.floor((py-rect.top)/sy)-Math.floor(h/2);
     const inks=new Uint32Array(context.getImageData(x,y,w,h).data.buffer);
-    return {w,h,inks,rect:{left:rect.left+x*sx,top:rect.top+y*sy,width:w*sx,height:h*sy}};
+    const crop={left:rect.left+x*sx,top:rect.top+y*sy,width:w*sx,height:h*sy};
+    // The panel already contains the screen operation. The background only
+    // fills transparent pixels, exactly as it does outside the magnifier.
+    return {w,h,inks,rect:crop,guide:project(crop,w,h)};
   }
   function render() {
     if (!lens) return;
-    source=(otherCanvas && aim && panelSource()) || mainSource;
+    const px=aim?.x ?? cx, py=aim?.y ?? cy;
+    const panel=options.phaseCanvasAt?.(px,py) ?? (aim && otherCanvas);
+    source=(panel && panelSource(panel,px,py)) || mainSource;
     if (!source) return;
     const view=projection();
     // Compare the projected source centres, including those of cropped panels.
@@ -362,8 +370,8 @@ window.HubOptics = function (options) {
     shape(ctx,size,zoom);
     const mid = view.half, ratio=density();
     drawCells(ctx,view.col,view.row,zoom);
-    detail.hidden=!hover || !!drag;
-    if (!detail.hidden) {
+    if (detail) detail.hidden=!hover || !!drag;
+    if (detail && !detail.hidden) {
       detail.style.left=hover.x+"px";
       detail.style.top=hover.y+"px";
       const enlargement=Math.min(64,zoom*4);
