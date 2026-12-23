@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Белые метки · Кадр −5 893 · Зеркалиус</title>
+<link rel="stylesheet" href="../study.css">
+<style>
+img{width:100%;height:auto;display:block;margin:22px 0}.scroll{overflow:auto}.scroll table{min-width:525px}
+#plot{width:100%;height:auto;aspect-ratio:640/416;touch-action:none;cursor:move;background:#091d2b;outline-offset:4px}
+#plot:focus-visible{outline:2px solid #8deed0}a[aria-current]{color:#ffc578}#read{display:block;min-height:3em;margin:14px 0}
+b{color:#ffc578}#edit{display:inline-block;margin:8px 0}td{white-space:nowrap}#coords{font:14px/1.6 monospace;max-height:300px;overflow:auto}
+@media(max-width:650px){body{font-size:15px}h1{font-size:2rem}.controls{gap:10px 14px}td,th{padding:5px}}
+</style></head><body>
+<nav><a href="../#white-5893">← Бинарный пазл</a><a href="../axis.html">Белая ось</a><a href="../../Zerkalius-issledovanie.html?v=229#axis-5893">Исследования</a></nav>
+<main><header>
+<small>РОМБ‑2　 /　 КАДР −5 893　 /　 ОПЫТ 01</small>
+<h1>Белые метки на склонах</h1>
+<p class="lead">Когда вершина фазы 4 находится в вершине оригинала, все её краевые отрезки ложатся на белые линии. Стоит опустить её на клетку, и остаётся только ось.</p>
+<a href="edges.svg"><img width="1216" height="475" src="edges.svg" alt="Сравнение верхушек фаз 4 и 2 с оригиналом. Оранжевым отмечены выступающие концы фазы 2."></a>
+<div class="controls"><a href="#move">Попробовать сдвиг ↓</a><a href="#length">Все длины ↓</a><a id="open" hidden>Исходный кадр в Ромбе‑2 ↗</a><a id="pair" hidden>Собрать ось из 4 и 2 ↗</a></div>
+<p class="fine">Цвета на схеме обозначают совпадения. В плеере сохраняются палитра из ссылки, фильтр пятого разряда и операция AND.</p>
+</header>
+<section id="move"><h2>Проверка крепления</h2>
+<p>Тяните верхушку по сетке или нажмите на схему и используйте стрелки. С Shift шаг равен 16. Одна единица сдвига соответствует одной клетке поля.</p>
+<div class="controls"><a href="#4,0,0">Фаза 4 сверху</a><a href="#2,0,0">Фаза 2 сверху</a><a href="#4,0,1">На клетку вниз</a><a href="#4,-64,64">Левый склон</a><a href="#4,64,64">Правый склон</a><a href="#2,0,128">Фаза 2 снизу</a><a href="#2,4,4">Максимум линий фазы 2</a></div>
+<figure><canvas width="1920" height="1248" tabindex="0" id="plot" aria-label="Сдвиг фазы по клеткам с помощью стрелок"></canvas><figcaption id="read" aria-live="polite">Загрузка координат…</figcaption></figure>
+<p class="fine">Белые линии принадлежат оригиналу. Зелёным показаны совпадения, оранжевым — расхождения. Краевые линии сравниваются с краевыми, внутренние — со всеми белыми клетками. Счётчик засчитывает только целый отрезок. Верхушки показаны в одном масштабе. Отрезки утолщены для чтения.</p>
+<a id="edit" hidden>Открыть это положение в Ромбе‑2 ↗</a>
+<p>В исходной раскладке ось оригинала начинается в (846, 80), ось фазы 2 в (1626, 170), фазы 4 в (1224, 216). Для совмещения вершин фазу 4 надо передвинуть на 378 клеток влево и на 136 вверх. Ссылка на положение меняет только выбранную фазу.</p>
+</section>
+<section id="length"><h2>Длины от вершины и склонов</h2>
+<p>Координаты исходника от 0 до 1022, центр (511, 511). Измерена верхняя часть от Y = 0 до 256 включительно. Считаем подряд идущие белые клетки #FFFFFF по вертикали до наложения AND. Одиночная точка не считается линией.</p>
+<div class="scroll"><table><thead><tr><th>Начало Y</th><th>Число линий</th><th>Оригинал</th><th>Фаза 2</th><th>Фаза 4</th></tr></thead>
+<tbody><tr><td>0 · ось</td><td>1</td><td>257</td><td>129</td><td>128</td></tr>
+<tr><td>128</td><td>2</td><td>63</td><td>32</td><td>31</td></tr>
+<tr><td>64, 192</td><td>4</td><td>31</td><td>16</td><td>15</td></tr>
+<tr><td>32, 96, 160, 224</td><td>8</td><td>15</td><td>8</td><td>7</td></tr>
+<tr><td>16, 48, …, 240</td><td>16</td><td>7</td><td>4</td><td>3</td></tr>
+<tr><td>8, 24, …, 248</td><td>32</td><td>3</td><td>2</td><td>1 точка</td></tr></tbody></table></div>
+<p>На каждом склоне X = 511 ± Y. Например, длинные боковые линии идут при X = 383 и 639 от Y = 128 до 190. В фазу 2 попадают чётные строки, в фазу 4 — нечётные. Вместе они дают каждую клетку исходного отрезка ровно один раз. Фазы 1 и 3 берут чётные столбцы и таких линий не содержат.</p>
+<p>При совмещении вершин действует ещё одно правило. На половинном расстоянии от оси у оригинала боковая метка имеет длину 31. Фаза 4 попадает в неё своими 31 клетками, а фаза 2 приносит 32. Та же разница в одну клетку повторяется на меньших масштабах. Это сравнение положения на поле, отдельно от разбиения исходной линии.</p>
+<details><summary>Все отрезки, включая внутренние</summary><div id="list"></div><details><summary>Координаты по каждой фазе</summary><pre id="coords"></pre></details></details>
+</section>
+<section><h2>Какой ход возможен</h2>
+<p>Если совместить только центральные линии, верхний конец фазы 2 можно перемещать от 0 до 128, фазы 4 от 0 до 129. Это 128 и 129 шагов соответственно. Для двух отрезков без зазора можно поставить фазу 4 в строки 0…127, фазу 2 в 128…256. Так заполняется ось, но это ещё не совпадение всей фигуры.</p>
+<p>Если требовать совпадения всех краевых линий фазы 4, остаётся <b>единственная посадка (511, 0)</b>. Свободный вертикальный ход равен нулю. Здесь 354 из 354 клеток краевых линий белые. Из шести внутренних линий совпадают четыре. Две трёхклеточные линии на X = 495 и 527, Y = 120…122, остаются вне белого. Всего совпало 35 из 37 линий.</p>
+<p>Для фазы 2 максимум равен 20 из 63 краевых линий при сдвиге по X на ±4 и по Y на 4 или 5. Все 20 короткие, по две клетки. При совмещении вершин совпадает одна ось длиной 129, у каждой боковой линии выступает одна клетка. Выбор зависит от того, сколько нужно совместить целых линий или отдельных клеток.</p>
+<p class="fine">Перебраны все целочисленные переносы без поворота и отражения, при которых хотя бы одна краевая линия целиком входит в краевую линию оригинала. Верхние линии проверены на −5 877, −5 892 и −5 893. Их набор одинаков на этих трёх кадрах. Это геометрическая гипотеза крепления. Связь с реальным ходом маятника пока не установлена.</p>
+</section>
+<footer class="controls"><a href="lines.json">Измерения</a><a href="scene.json">Сцена</a><a href="measure.cjs">Расчёт</a><a href="edges.svg">Схема SVG</a></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),canvas=$('plot'),g=canvas.getContext('2d');
+Promise.all(['lines.json','scene.json'].map(path=>fetch(path).then(r=>r.json()))).then(([data,scene])=>{
+ const list=data.scans,white=new Set(),edges=new Set();
+ for(const p of list[0].lines)for(let j=0;j<p.n;j++){const key=[p.x,p.y+j].join();white.add(key);if(p.edge)edges.add(key)}
+ for(const a of list[0].dots)white.add(a.join());
+ for(const p of list){
+  const name=p.i?'Фаза '+p.i:'Оригинал';
+  const el=document.createElement('p');
+  el.textContent=name+' · '+p.lines.length+' линий, из них от края и оси '+p.edgeCount+'. '+Object.entries(p.hist).reverse().map(([n,q])=>n+' кл. × '+q).join(', ');
+  $('list').appendChild(el);
+  $('coords').textContent+=name+' · X от оси фазы, Y от её верха\n'+p.lines.map(l=>[l.x,l.y+'…'+(l.y+l.n-1),l.n+' кл.',l.edge?'край':'внутри'].join('\t')).join('\n')+'\n\n';
+ }
+ let phase=4,x=0,y=0,drag=null;
+ function link(id,moves){
+  const d=JSON.parse(JSON.stringify(scene)),pos=d.settings.freePhasePositions;
+  for(const [i,dx,dy] of moves)pos[i]=[pos[0][0]+256+dx,pos[0][1]+dy];
+  const s=String.fromCharCode(...new TextEncoder().encode(JSON.stringify(d)));
+  $(id).href='../../../mayatnik/romb-2.html?v=1026#romb='+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  $(id).hidden=false;
+ }
+ link('open',[]);link('pair',[[4,0,0],[2,0,128]]);
+ function shape(a,b,h,color){
+  g.beginPath();g.moveTo(a,b);g.lineTo(a+h,b+h);g.lineTo(a-h,b+h);g.closePath();g.strokeStyle=color;g.lineWidth=.68;g.stroke();
+ }
+ function draw(save){
+  x=Math.max(-191,Math.min(191,x));y=Math.max(0,Math.min(256,y));
+  g.setTransform(3,0,0,3,960,48);g.clearRect(-320,-16,640,416);
+  shape(0,0,256,'#6b8ea2');shape(x,y,128,'#77bfb5');
+  g.fillStyle='#dfeaf8';
+  for(const p of list[0].lines)g.fillRect(p.x-1,p.y,2,p.n);
+  for(const [a,b] of list[0].dots)g.fillRect(a-.5,b,1,1);
+  let edge=0,inside=0,hits=0,count=0;
+  for(const p of list[phase].lines){
+   let matched=true;
+   for(let i=0;i<p.n;i++){
+    const a=p.x+x,b=p.y+y+i,ok=(p.edge?edges:white).has([a,b].join());
+    g.fillStyle=ok?'#22d6a7':'#ff894a';g.fillRect(a-.75,b,1.5,1);
+    if(!ok)matched=false;else hits++;count++;
+   }
+   if(matched){if(p.edge)edge++;else inside++}
+  }
+  const s=list[phase];
+  $('read').textContent='Фаза '+phase+' · Вершина ('+(x+511)+', '+y+') · Край и ось '+edge+'/'+s.edgeCount+' · Внутри '+inside+'/'+(s.lines.length-s.edgeCount)+' · Белые клетки линий '+hits+'/'+count;
+  if(save){link('edit',[[phase,x,y]]);history.replaceState(null,'','#'+[phase,x,y].join(','))}
+ }
+ function preset(){
+  const v=location.hash.slice(1).split(',').map(Number);
+  if(v.length===3&&[2,4].includes(v[0])&&v.every(Number.isSafeInteger))[phase,x,y]=v;
+  draw(false);link('edit',[[phase,x,y]]);
+ }
+ window.addEventListener('hashchange',preset);preset();
+ canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[x,y,e.clientX,e.clientY]};
+ canvas.onpointermove=e=>{
+  if(!drag)return;
+  const scale=640/canvas.getBoundingClientRect().width;
+  x=drag[0]+Math.round((e.clientX-drag[2])*scale);y=drag[1]+Math.round((e.clientY-drag[3])*scale);draw(false);
+ };
+ canvas.onlostpointercapture=()=>{drag=null;draw(true)};
+ canvas.onkeydown=e=>{
+  const dir={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(!dir)return;e.preventDefault();const step=e.shiftKey?16:1;
+  x+=step*dir[0];y+=step*dir[1];draw(true);
+ };
+}).catch(()=>{$('read').textContent='Не удалось загрузить координаты. Откройте схему SVG выше.'});
+</script></body></html>
