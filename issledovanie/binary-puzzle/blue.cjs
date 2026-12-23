@@ -151,7 +151,15 @@ const remaining=pieces.filter(p=>p.f!==1&&!stripes.includes(p));
 
 
 const palette=Uint32Array.from(bits,b=>b<0?dark:b?white:blue);
+const placements=[];
 function scene(exchange){
+  function record(p,dest){
+    if(!exchange||!p)return;
+    const step=dest.at(-1)-dest.at(-2);
+    const turn=[1,W,-1,-W].indexOf(step);
+    if(turn<0)throw Error("Unexpected row direction");
+    placements.push({p,turn,dest});
+  }
   const out=new Uint32Array(W*W);
   const occurrences=new Uint8Array(W*W);
   function paint(k,src){
@@ -167,7 +175,7 @@ function scene(exchange){
     for(let v=0;v<p.h;v++)
       for(let u=p.h-1-v;u<p.w-p.h+1+v;u++)list.push((y+p.f*v)*W+x+p.f*u);
     if(k!==undefined&&k!==list.length)throw Error("piece area");
-    return {key:[256/p.f,p.w-512/p.f+1].join(),list};
+    return {p,key:[256/p.f,p.w-512/p.f+1].join(),list};
   };
   for(let y=0;y<767;y++)for(let x=256;x<=766;x++){
     const k=y*W+x;
@@ -175,9 +183,11 @@ function scene(exchange){
     if(exchange&&y>=703&&who[(y-703)*width+x-256]>=0)continue;
     paint(k,k);
   }
+  record(pieces[0],part(pieces[0]).list);
   for(const [i,p] of order.entries()){
     const dest=best.slots[i].rows.flat().map(inside);
     const item=part(p,dest.length);
+    record(p,dest);
     if(i<22 || exchange)dest.forEach((k,n)=>paint(k,item.list[n]));
     if(i>=22)extras.push(exchange?{key:item.key,list:dest}:item);
   }
@@ -195,6 +205,7 @@ function scene(exchange){
   function fill(s,p){
     const dest=s.rows.flat();
     if(!p||p.list.length!==dest.length)throw Error('shape '+slotKey(s));
+    record(p.p,dest);
     dest.forEach((k,n)=>paint(k,p.list[n]));
   }
   const bottom=s=>Math.max(...s.rows.flat().map(k=>Math.floor(k/W)));
@@ -237,3 +248,5 @@ cg.fillText("22 внизу  ·  квадрат целиком",535,62);
 cg.fillText("Все 24 вместе  ·  обмен с квадратом",1595,62);
 cg.drawImage(fixed,24,100);cg.drawImage(swapped,1084,100);
 save("blue-compare",comparison);
+
+module.exports={placements,order,who,offset,best,bits,colors,split,bitmap,save};
