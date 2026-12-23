@@ -21181,6 +21181,8 @@
   function readShareScene(hash = location.hash) {
     const params = new URLSearchParams(hash.slice(1));
     const code = params.get("romb");
+    if(code===null && draftTwo && params.get("preset")==="puzzle" && window.RhombPuzzle)
+      return validateSharedScene(window.RhombPuzzle.scene(params));
     if(code===null && draftTwo && params.get("preset")==="blue-4112" && window.RhombBlueScene){
       const scene=window.RhombBlueScene();
       scene.settings.phaseTips=window.RhombTipLayout.initial();

@@ -100,7 +100,7 @@
       new Set(a.map(id=>id%n)).size!==n)return null;
     return {view:"blue",slots:a.slice(),square:o.square===true,diagram:o.diagram===true,lines:o.lines===true};
   }
-  const valid=o=>o?.view==="blue" ? validateBlue(o) : o && ["assembly","corners","source","fold"].includes(o.view) &&
+  const valid=o=>o?.view==="puzzle" ? window.RhombPuzzle?.valid(o) || null : o?.view==="blue" ? validateBlue(o) : o && ["assembly","corners","source","fold"].includes(o.view) &&
     typeof o.order==="string" && /^[0123]{4}$/.test(o.order) && new Set(o.order).size===4 ?
     {view:o.view,order:o.order,lines:o.lines===true,lower:o.lower===true,diagram:o.diagram===true} : null;
   const turn=(x,y,n)=>{
@@ -147,7 +147,11 @@
     const {order,view,lines,diagram}=state;
     const source=new Int32Array(W*W).fill(-1),owner=new Uint8Array(W*W),seams=[],overlaps=new Map();
     const place=[],folded=view==="fold",tiled=view==="assembly"||view==="corners"||view==="blue";
-    if(folded){
+    let bounds;
+    if(view==="puzzle"){
+      if(state.kind==="division"||state.kind==="lower")blueGrid(initial(),source,owner,place);
+      bounds=window.RhombPuzzle.make(state,source,place);
+    }else if(folded){
       const fold=x=>x<256?511-x:x>766?1533-x:x;
       for(let y=0;y<W;y++)for(let x=Math.abs(y-mid);x<W-Math.abs(y-mid);x++){
         if(x>=256&&x<=766&&y>=256&&y<=766)continue;
@@ -210,7 +214,7 @@
       }
       return {words,freeCells};
     }
-    return {apply,owner,place,tiled,folded};
+    return {apply,owner,place,tiled,folded,bounds};
   }
   window.RhombTipLayout={make,valid,initial,fits,pieces};
 })();

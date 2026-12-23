@@ -1992,8 +1992,11 @@
       const sidePad=snapshot.treeMask ? Math.max(pad,Math.min(60,w/8)) : pad;
       const bar = parseFloat(root.closest("#romb-board")?.style.getPropertyValue("--romb-bottom-space")) || 42;
       const bottomPad = Math.max(pad, Math.min(h / 4, bar + 6));
-      const fit = Math.min(cellSize, snapshot.maxPixelScale ?? Infinity, (w - 2 * sidePad) * ratio / (right - left),
-        (h - pad - bottomPad) * ratio / (bottom - top));
+      // Isolated puzzle halves use a small part of the source tile.
+      const puzzle=snapshot.tipView==="puzzle";
+      const available = Math.min(puzzle ? Infinity : cellSize, snapshot.maxPixelScale ?? Infinity,
+        (w - 2 * sidePad) * ratio / (right - left), (h - pad - bottomPad) * ratio / (bottom - top));
+      const fit=puzzle && available>=1 ? Math.floor(available) : available;
       // Keep the pointer scale stable during a gesture. On release move only
       // the edges that would hide a phase, including its coordinate label.
       if (snapshot.phaseZoom && !fitRequested) {
@@ -3705,7 +3708,8 @@
         if (value.treeMask) for (let i=count-1;i>=0;i--) if (handles[i].hidden) indices.splice(i,1);
         const previousChanged = snapshot && (snapshot.counts.length !== counts.length ||
           snapshot.counts.some((n,i) => counts[i] !== n));
-        const switchedSerp=(snapshot?.serp||0)!==(value.serp||0) || snapshot?.tipView!==value.tipView;
+        const switchedSerp=(snapshot?.serp||0)!==(value.serp||0) || snapshot?.tipView!==value.tipView ||
+          (value.tipView==="puzzle" && snapshot?.tipProjection!==value.tipProjection);
         if (switchedSerp) {
           resetFit();
           fitRequested=true;
@@ -3721,7 +3725,7 @@
         snapshot = {...value, cellSize, count, counts, indices};
         if (value.tipView) {
           snapshot.fixedSlots=[{i:0,at:[0,0],cap:0}];
-          snapshot.fixedBoxes=[value.tipView==="fold" ? [256,256,767,767] : [0,0,1023,1023]];
+          snapshot.fixedBoxes=[value.tipProjection?.bounds ?? (value.tipView==="fold" ? [256,256,767,767] : [0,0,1023,1023])];
         } else if (phaseMap && value.serp) {
           snapshot.fixedSlots=window.RhombPhaseMap.serpLayout(value.width,value.serp);
           snapshot.fixedBoxes=snapshot.fixedSlots.map(({i,at:[x,y]})=>{

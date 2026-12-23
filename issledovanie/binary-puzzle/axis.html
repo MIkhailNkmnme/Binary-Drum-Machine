@@ -21,6 +21,12 @@ table{font-variant-numeric:tabular-nums;min-width:480px}
 <small>БИНАРНЫЙ ПАЗЛ　 /　 ОТРИЦАТЕЛЬНАЯ ВЕТВЬ</small>
 <h1>Белая ось и две половины</h1>
 <p class="lead">Уберите центральный столбец внутри верхушки, и две половины сойдутся без разрыва. В оригинале граница проходит точно перед первой строкой центрального квадрата.</p>
+<div class="controls">
+<a href="../../mayatnik/romb-2.html?v=1015#preset=puzzle&amp;kind=original&amp;at=1000">Ромб‑2 · появление оси с −1 000 ↗</a>
+<a href="../../mayatnik/romb-2.html?v=1015#preset=puzzle&amp;kind=join&amp;at=4112">Вершина без оси ↗</a>
+<a href="../../mayatnik/romb-2.html?v=1015#preset=puzzle&amp;kind=halves&amp;n=1&amp;at=1024">4-02 + 4-04 с −1 024 ↗</a>
+</div>
+<p class="fine">В нижнем ромбе нажмите оранжевую ◀ для хода фильма к более отрицательным кадрам. Бирюзовая ▶ ведёт к нулю. Один шаг равен одному кадру поля.</p>
 </header>
 <section>
 <h2>01　Когда появляется линия</h2>
@@ -41,6 +47,7 @@ table{font-variant-numeric:tabular-nums;min-width:480px}
 <label>Справа <select id="right"><option value="0">4-02</option><option value="1" selected>4-04</option></select></label>
 <label>Сравнение <select id="mode"><option>Палитра фильма</option><option>Различия битов</option><option>Различия цветов</option></select></label>
 </div>
+<p><a id="openPair" href="../../mayatnik/romb-2.html?v=1015#preset=puzzle&amp;kind=halves&amp;n=1&amp;at=4112">Выбранные половины в Ромбе‑2 · −4 112 ↗</a></p>
 <canvas id="pair" width="254" height="128" aria-label="Половины двух фаз без осевого столбца"></canvas>
 <output id="read" aria-live="polite"></output>
 <p class="fine">В режиме различий розовым выделены несовпадающие пары справа. Для сравнения берём равное расстояние от оси. В палитре сохраняется исходный цвет каждого бита.</p>
@@ -83,6 +90,7 @@ Promise.all([load("levels-4112"),load("original-4112")]).then(([colors,bits])=>{
   const g=el("pair").getContext("2d"),im=g.createImageData(254,128),pix=new Uint32Array(im.data.buffer);
   function render(){
     const L=+el("left").value,R=+el("right").value,mode=el("mode").selectedIndex;
+    el("openPair").href="../../mayatnik/romb-2.html?v=1015#preset=puzzle&kind=halves&n="+(L*2+R)+"&at=4112";
     const source=mode===1?bits:colors;
     let mismatch=0,edge=0;
     pix.fill(0xff070707);

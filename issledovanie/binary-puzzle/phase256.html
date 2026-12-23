@@ -47,6 +47,8 @@ small{letter-spacing:.04em}
 <label for="slider">Делений внизу　<b id="amount"></b></label>
 <input type="range" min="0" max="16" step="1" value="3" id="slider">
 <div id="info"></div>
+<p><a id="openRun" href="../../mayatnik/romb-2.html?v=1015#preset=puzzle&amp;kind=division&amp;n=3">Эта сборка в Ромбе‑2 ↗</a></p>
+<p class="fine">Старт с −4 112. Оранжевая ◀ продолжает фильм с шагом 16, бирюзовая ▶ идёт к нулю. Сборка сохраняется, рисунок меняется. Числа разрывов относятся к стартовому кадру.</p>
 <div class="controls"><label>Масштаб <select id="zoom"><option value="lower">Низ крупно</option><option value="all">Весь ромб</option></select></label>
 <label>Цвет <select id="palette"><option>Палитра фильма</option><option>Биты 0 и 1</option><option>Миникарта</option></select></label>
 <label>Метки <select id="marks"><option>Все разрывы</option><option>Только новые швы</option><option>37 неизбежных</option><option>Без меток</option></select></label></div>
@@ -66,7 +68,7 @@ small{letter-spacing:.04em}
 <p>Разрыв — это пара разных битов слева и справа от шва. Внутри одной детали соседей не считаем. На каждом уровне смотрим и на число разрывов, и на долю среди всех горизонтальных пар на швах.</p>
 <a href="phase-depth.png"><img src="phase-depth.png" id="graph" width="1320" height="770" alt="На одной вершине доля снижается с 25,10 до 3,55 процента. Внизу она растёт до уровня 1024, затем снижается."></a>
 <div class="controls"><label>Участок <select id="series"><option value="lower">Нижняя группа</option><option value="triangle">Одна вершина</option></select></label></div>
-<div class="scroll"><table id="levels"><thead><tr><th>Уровень</th><th>Пар на швах</th><th>На прежних</th><th>На новых</th><th>Разрывов</th><th>Доля</th></tr></thead><tbody></tbody></table></div>
+<div class="scroll"><table id="levels"><thead><tr><th>В Ромб‑2 ↗</th><th>Пар на швах</th><th>На прежних</th><th>На новых</th><th>Разрывов</th><th>Доля</th></tr></thead><tbody></tbody></table></div>
 <p id="method"></p>
 <p>Уровень 65 536 — предел деления по строкам. На всей вершине непустых фаз 49 152. У 16 384 групп нет ни одной исходной клетки. Пустые позиции не считаются нулями.</p>
 <details><summary>Как получены результаты и что проверено</summary>
@@ -96,7 +98,11 @@ document.addEventListener("DOMContentLoaded",async()=>{
       const key=el("series").value,body=el("levels").tBodies[0];body.replaceChildren();
       for(const r of depth[key]){
         const tr=body.insertRow();
-        for(const v of [r.level,r.contacts,r.old,r.added,r.breaks,percent(r)])
+        const link=document.createElement("a");
+        link.href="../../mayatnik/romb-2.html?v=1015#preset=puzzle&kind="+key+"&n="+r.level;
+        link.textContent=fmt(r.level);link.title="Открыть уровень "+fmt(r.level)+" в Ромбе-2";
+        tr.insertCell().append(link);
+        for(const v of [r.contacts,r.old,r.added,r.breaks,percent(r)])
           tr.insertCell().textContent=typeof v==="string"?v:fmt(v);
       }
       el("method").textContent=key==="lower"?"Внизу делим только 16 малых деталей и их потомков. Две крупные и шесть средних остаются целыми. На первом шаге их общие швы уже существуют. С уровня 256 каждый раз делим всех потомков.":"Здесь отдельно делим одну верхнюю вершину целиком. На первом уровне швов ещё нет. Число разрывов растёт, но на каждую сотню соседних пар их становится меньше.";
@@ -111,6 +117,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
     const scheme=[0xffab9170,0xff5dc0ff,0xfff6aabc,0xffbfdc4c,0xff75bdff];
     function update(){
       const k=+slider.value,r=data.results[k],{src,ids}=geom.draw(r.choices);
+      el("openRun").href="../../mayatnik/romb-2.html?v=1015#preset=puzzle&kind=division&n="+k;
       const palette=el("palette").selectedIndex,marks=el("marks").selectedIndex;
       const colors=palette===0?film:bits;
       for(let i=0;i<src.length;i++){
