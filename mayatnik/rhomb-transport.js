@@ -765,9 +765,9 @@ window.RhombTransport = (() => {
           // When the labels merge, the small cutout fits inside the large one.
           const smallTip=actualFrame.hidden ? tip : Math.max(x,actualX);
           brandAnchor.style.setProperty("--hub-small-tip",smallTip+"px");
-          // The right-hand number belongs below the small tip in either direction.
-          targetFrame.toggleAttribute("data-small-tip",!actualFrame.hidden && x>actualX);
-          actualFrame.toggleAttribute("data-small-tip",!actualFrame.hidden && actualX>x);
+          // Lower the left label of the pair, regardless of the seek direction.
+          targetFrame.toggleAttribute("data-lower-label",!actualFrame.hidden && x<actualX);
+          actualFrame.toggleAttribute("data-lower-label",!actualFrame.hidden && actualX<x);
         }
         if (draftTwo) {
           // Both positions already include the half-thumb inset and share the anchor origin.

@@ -1894,7 +1894,7 @@ html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hu
   & #romb-brand-target-frame, & #romb-brand-actual-frame {
     top:auto; bottom:0; transform:translateX(-50%); min-width:24px;
   }
-  & .romb-brand-frame-value[data-small-tip] > span { align-self:flex-end; }
+  & .romb-brand-frame-value[data-lower-label] > span { align-self:flex-end; }
   /* Lower half passes taps to Play and the step labels. The transport
      already accepts horizontal drags on all three and on the track. */
   & #romb-brand-frame-grip { inset:0 0 50%; }
