@@ -93,12 +93,49 @@
   ];
   const fits=(i,j)=>pieces[i][3]===pieces[j][3] && pieces[i][4]===pieces[j][4];
   const initial=()=>({view:"blue",slots:pieces.map((_,i)=>i),square:false,diagram:false,lines:false});
+  // The two square modes have different footprints. Each stores its own
+  // rigid placements. A placement is the first live cell and quarter turn.
+  function bluePlaces(state){
+    return (state.square?state.places22:state.places24) ??
+      window.RhombBlueLayout.map(([k,q,s,r])=>state.square&&s!==undefined?[s,r]:[k,q]);
+  }
+  function validPlaces(places,square){
+    if(!Array.isArray(places)||places.length!==pieces.length)return false;
+    const free=new Uint8Array(W*W);
+    function cover(list,take){
+      for(let i=0;i<pieces.length;i++){
+        const p=list[i];
+        if(!Array.isArray(p)||p.length!==2)return false;
+        const [k,q]=p;
+        if(!Number.isInteger(k)||k<0||k>=W*W||!Number.isInteger(q)||q<0||q>3)return false;
+        const [,,,w,h]=pieces[i],x=k%W,y=Math.floor(k/W);
+        const a=[1,0,-1,0][q],b=[0,1,0,-1][q];
+        for(let v=0;v<h;v++){
+          for(let u=-v;u<=v+w-2*h+1;u++){
+            const col=x+a*u-b*v,row=y+b*u+a*v;
+            if(col<0||row<0||col>=W||row>=W)return false;
+            const j=row*W+col;
+            if(free[j]!==take)return false;
+            free[j]=1-take;
+          }
+        }
+      }
+      return true;
+    }
+    // Both passes enumerate the very same 85 shapes, hence equal areas.
+    return cover(bluePlaces({square}),0)&&cover(places,1);
+  }
   function validateBlue(o){
     const a=o.slots,n=pieces.length;
     if(!window.RhombBlueLayout || !Array.isArray(a) || a.length!==n ||
       !a.every((id,i)=>Number.isInteger(id)&&id>=0&&id<2*n&&fits(i,id%n)) ||
       new Set(a.map(id=>id%n)).size!==n)return null;
-    return {view:"blue",slots:a.slice(),square:o.square===true,diagram:o.diagram===true,lines:o.lines===true};
+    const state={view:"blue",slots:a.slice(),square:o.square===true,diagram:o.diagram===true,lines:o.lines===true};
+    for(const key of ["places22","places24"])if(o[key]!=null){
+      if(!validPlaces(o[key],key==="places22"))return null;
+      state[key]=o[key].map(pair=>pair.slice());
+    }
+    return state;
   }
   const valid=o=>o?.view==="puzzle" ? window.RhombPuzzle?.valid(o) || null : o?.view==="blue" ? validateBlue(o) : o && ["assembly","corners","source","fold"].includes(o.view) &&
     typeof o.order==="string" && /^[0123]{4}$/.test(o.order) && new Set(o.order).size===4 ?
@@ -120,11 +157,11 @@
   // square. The unmodified input buffer supplies both sides of the exchange.
   function blueGrid(state,source,owner,place){
     const map=window.RhombBlueLayout;
+    const positions=bluePlaces(state);
     for(let y=256;y<=766;y++)for(let x=256;x<=766;x++)source[y*W+x]=y*W+x;
     for(const [i,position] of map.entries()){
       const [home,rotation,side,sideTurn]=position;
-      const local=state.square && side!==undefined;
-      const anchor=local?side:home,angle=local?sideTurn:rotation;
+      const [anchor,angle]=positions[i];
       const code=state.slots[i],id=code%pieces.length,reflect=code>=pieces.length;
       const [f,x,y,w,h]=pieces[id],sx=[1,W,-1,-W][angle],sy=[W,-1,-W,1][angle];
       const start=anchor-(h-1)*sx;
@@ -137,7 +174,9 @@
           owner[j]=i+1;
           if(!state.square && side!==undefined){
             const q=side+[1,W,-1,-W][sideTurn]*(u-h+1)+[W,-1,-W,1][sideTurn]*v;
-            source[q]=j;
+            // The square cutout stays in its original side pocket even if
+            // the triangle now occupies a different part of the board.
+            source[q]=home+[1,W,-1,-W][rotation]*(u-h+1)+[W,-1,-W,1][rotation]*v;
           }
         }
       }
@@ -216,5 +255,5 @@
     }
     return {apply,owner,place,tiled,folded,bounds};
   }
-  window.RhombTipLayout={make,valid,initial,fits,pieces};
+  window.RhombTipLayout={make,valid,initial,fits,pieces,bluePlaces};
 })();

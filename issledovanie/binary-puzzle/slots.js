@@ -21,7 +21,7 @@
       halfPhaseLayout:"free",seedAxis:false,passSource:"normal",step:16};
     const draft={...scene,settings,frame,lap:0,apexSide:-1,phase:{factor:2,page:1},scrollTop:0,cameras:[]};
     const raw=new TextEncoder().encode(JSON.stringify(draft));
-    return "../../mayatnik/romb-2.html?v=1013#romb="+btoa(String.fromCharCode(...raw))
+    return "../../mayatnik/romb-2.html?v=1019#romb="+btoa(String.fromCharCode(...raw))
       .replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   }
   function edit4112(pic,bitPic,scene){

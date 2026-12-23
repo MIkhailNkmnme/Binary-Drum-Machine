@@ -15,6 +15,10 @@
 .blue-work .blue-tools button.gz-hx:is(:hover,:focus-visible,[aria-pressed=true]):enabled{background:#91e6d6;color:white}
 .blue-work .blue-tools button.gz-hx:is(:hover,:focus-visible,[aria-pressed=true]):enabled::before{background:#1f535a}
 .blue-work .blue-tools button.gz-hx:disabled{opacity:.42;cursor:default}
+.blue-work .blue-tools button[data-blue=move]{flex:1 0 100%;border:0;background:#71d9bd}
+.blue-work .blue-tools button[data-blue=move][aria-pressed=true]{background:#ffbb75;color:#ffdbaf}
+.blue-work .blue-tools button[data-blue=move][aria-pressed=true]::before{background:#482e21}
+#romb-free-phases .blue-floating .blue-tools button[data-blue=move]{flex-basis:100%}
 .blue-work .blue-stats{color:#80ead2;white-space:pre-wrap;font-weight:600;font-variant-numeric:tabular-nums;text-align:center;margin:6px 0 9px}
 .blue-work .blue-hint{font-size:.92em;min-height:1.4em;margin-top:8px;color:#c3d8e3;white-space:pre-line}
 .blue-work .blue-legend{display:flex;flex-wrap:wrap;gap:3px 1em;justify-content:center;align-items:center;font-weight:600;font-variant-numeric:tabular-nums}
