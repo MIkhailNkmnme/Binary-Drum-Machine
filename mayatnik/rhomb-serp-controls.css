@@ -908,10 +908,13 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
         color:#fff2cf; text-align:center; white-space:normal; text-wrap:balance;
       }
       &[data-column] .parity-rows {
-        display:block; overflow:auto; scrollbar-gutter:stable both-edges;
+        display:block; flex:none; height:min(100%,var(--stack-height,100%)); margin-block:auto;
+        overflow-x:hidden; overflow-y:auto; scrollbar-gutter:stable both-edges;
+        scroll-snap-type:y mandatory; scroll-padding-block:2px;
         pointer-events:auto; touch-action:pan-y;
       }
       &[data-column] .parity-side {
+        scroll-snap-align:start;
         touch-action:pan-y;
         & button { touch-action:pan-y; }
         & canvas { object-fit:fill; image-rendering:pixelated; }

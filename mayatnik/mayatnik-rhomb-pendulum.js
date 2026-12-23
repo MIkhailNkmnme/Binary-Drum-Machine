@@ -1913,7 +1913,7 @@
   let frameRequest = 0;
   let pendingSharedView = null;
   let displayedHubFrame = null, displayedHubLap = 0;
-  let fitWindow = false, mirror85 = false;
+  let fitWindow = false, mirror85 = false, mirrorFilm = false;
   let playing = false;
   let adjacentLoop = null;
   let manualAdjacentBase = null;
@@ -2678,6 +2678,7 @@
     switchBuilderScene(true);
   }
 
+  const researchPresets=new Map();
   function mountVideoPresets() {
     const group = byId("romb-video-presets");
     if (!group) return;
@@ -2846,8 +2847,10 @@
       return result;
     };
     function addCard(preset, personal=false) {
-      if (!preset?.scene?.settings || typeof preset.name !== "string") return;
-      const projectMode=motionMode(preset.scene.settings);
+      const catalog=!personal && typeof preset?.createScene==="function";
+      if ((!catalog && !preset?.scene?.settings) || typeof preset.name !== "string") return;
+      const replay=catalog || (!personal && (preset.id==="mirror-85" || preset.theme==="serps"));
+      const projectMode=motionMode(preset.scene?.settings);
       const sidePreset = personal && preset.theme === "motion" && preset.scene.settings.selectedAssembly === "sides";
       const button = document.createElement("button");
       button.type = "button";
@@ -2891,7 +2894,13 @@
         status.textContent = "Открывается заготовка…";
         cards.forEach(card => { card.button.disabled = true; });
         try {
-          const source = JSON.parse(JSON.stringify(preset.scene));
+          const source = catalog ? preset.createScene() : JSON.parse(JSON.stringify(preset.scene));
+          // A grid or magnifier from the preceding film must not obscure
+          // a puzzle whose original snapshot predates the optics controls.
+          if (replay && !source.optics && window.RhombPuzzleScenes) {
+            source.optics=structuredClone(window.RhombPuzzleScenes.lines.optics);
+            source.optics.guide.motion.cuts=[0,0,0,0];
+          }
           const scene = preset.sharedSnapshot ? validateSharedScene(source) : migratePreset(source,onField);
           stop();
           resumeHubScene = false;
@@ -2902,7 +2911,7 @@
           liveRecorder?.dismiss();
           stop();
           resumeHubScene = false;
-          const adapt=builder?.motionEditing && !projectMode && !sidePreset;
+          const adapt=builder?.motionEditing && !projectMode && !sidePreset && !replay;
           if (builder && !builder.active && !constructionActive() && projectMode) switchBuilderScene(null);
           if (constructionActive()) screenGuide?.release();
           freeEdits=motionDraft=null;
@@ -2986,8 +2995,8 @@
         return;
       }
       cards.push({button, preset});
-      const preview = (preset.id==="mirror-85" || preset.theme==="serps") && !personal
-        ? Object.assign(new Image(128,128),{className:"romb-preset-preview",src:preset.preview})
+      const preview = replay
+        ? Object.assign(new Image(128,128),{className:"romb-preset-preview",loading:"lazy",decoding:"async",src:preset.preview})
         : window.MayatnikRhombPresetPreviews?.create(preset);
       if (preview) {
         preview.alt = "";
@@ -3065,6 +3074,12 @@
         }
       });
     }
+    if(draftTwo && window.RhombPuzzlePresets) {
+      for(const preset of window.RhombPuzzlePresets.cards(readShareScene)) {
+        researchPresets.set(preset.id,preset);
+        addCard(preset);
+      }
+    }
     if(draftTwo && window.RhombThreeFilm) {
       for(const preset of window.RhombThreeFilm.cards()) addCard(preset);
     }
@@ -3073,11 +3088,13 @@
       ["phases", "Фазы"], ["animatrix", "Аниматрица"], ["binoculars", "Бинокли"], ["axes", "Оси"]
     ];
     const filters = [
-      ["all", "Все", preset => preset.theme!=="serps"],
-      ["builder","Конструктор",preset=>!!motionMode(preset.scene.settings)],
+      ["all", "Все", () => true],
+      ["builder","Конструктор",preset=>!!motionMode(preset.scene?.settings)],
+      ["puzzles","Битовые пазлы",preset=>preset.theme==="puzzles"],
+      ["films","Видео · 23.12",preset=>draftTwo && (preset.theme==="films" || preset.theme==="serps")],
       ...themes.map(([id, label]) => [id, label, preset => preset.theme === id]),
-      ["holes", "Дырки", ({scene:{settings}}) => settings.colorHoleCounts || settings.fillHoles],
-      ["strobe", "Стробоскоп", ({scene:{settings}}) => settings.strobeBits || settings.strobePaint]
+      ["holes", "Дырки", p => p.scene?.settings.colorHoleCounts || p.scene?.settings.fillHoles],
+      ["strobe", "Стробоскоп", p => p.scene?.settings.strobeBits || p.scene?.settings.strobePaint]
     ];
     if (hubCards.length) filters.splice(1,0,["hub","Хаб",()=>false]);
     const tabOptions = filters.filter(([id, , matches]) => id==="builder" ? !!builder : id==="hub" || cards.some(({preset}) => matches(preset)))
@@ -3106,6 +3123,10 @@
       form.hidden=!sidePresetDraft && !builder?.motionEditing && selected.id!=="builder";
       name.hidden=submitPreset.hidden=!sidePresetDraft && (selected.id!=="builder" || !builder?.motionEditing);
       hint.textContent=sidePresetDraft ? "Заготовка сохранится в этом браузере, во вкладке «Движение»."
+        : selected.id==="all" && draftTwo
+          ? "Пазлы и фильмы открываются на указанном кадре. Из остальных заготовок в конструктор загружается начальная схема."
+        : ["puzzles","films","serps"].includes(selected.id)
+          ? "Карточка открывает сцену на указанном кадре вместе с палитрой и раскладкой."
         : selected.id!=="builder"
           ? "В конструктор загружается начальная схема с размерами и настройками, без монтажа и готовых кадров."
           : builder?.motionEditing ? "Проект сохраняется в этом браузере вместе с обеими настроенными раскладками."
@@ -3126,8 +3147,17 @@
     });
     let savedTab = "all";
     try { savedTab = localStorage.getItem(tabKey) ?? savedTab; } catch { /* Optional preferences. */ }
-    selectTab(savedTab);
+    const requested=draftTwo && mainTab && !location.hash && query.get("presets");
+    const direct=["puzzles","films"].includes(requested) && tabOptions.some(t=>t.id===requested);
+    selectTab(direct ? requested : savedTab);
     group.hidden = false;
+    if(direct) requestAnimationFrame(()=>{
+      if(document.querySelector("dialog[open]")) return;
+      open(launcher);
+      const url=new URL(location.href);
+      url.searchParams.delete("presets");
+      history.replaceState(history.state,"",url);
+    });
   }
 
   function fractalActive() {
@@ -3446,6 +3476,7 @@
       inkLab?.load(shared.ink,{persist:false});
     }
     mirror85 = draftTwo && !hubScene && !!window.RhombMirror85 && shared?.mirror85===true;
+    mirrorFilm = mirror85 && shared?.mirrorFilm===true;
     fitWindow = mirror85 || shared?.fitWindow === true;
     // A different viewport must not change N (and hence the saved sequence).
     if (hubPhasePreset) {
@@ -13535,7 +13566,10 @@
     const halfW=Math.max(1,Math.min(cx,w-cx)-inset);
     const halfH=Math.max(1,Math.min(cy,h-cy)-pad);
     if (mirror85) {
-      const shape=mirrorShape ??= window.RhombMirror85(rows);
+      // Film frame 393 begins at step 6272. Seeking back restores the
+      // first arrangement. The standalone mirror preset stays exchanged.
+      const exchanged=!mirrorFilm || frame>=6272;
+      const shape=mirrorShapes[Number(exchanged)] ??= window.RhombMirror85(rows,exchanged);
       const {rx,ry}=shape;
       return {rows,cx,cy,rx,ry,shape,scale:Math.min(1,halfW/rx,halfH/ry)};
     }
@@ -13550,7 +13584,8 @@
     return layout;
   }
 
-  let hubPhaseBuffer, mirrorShape;
+  const mirrorShapes=[];
+  let hubPhaseBuffer;
   function hubPhaseScreen(w,h,ratio,scale) {
     const fit=hubPhaseLayout(w,h,ratio);
     if (!fit) return null;
@@ -13920,7 +13955,9 @@
       if (!middle || view.scale===null) stripStartScale=null;
       else if (!canvas.hasAttribute("data-strip-camera")) stripStartScale=selectedScale;
       const stripFit=middle ? stripFitScale(middle,bounds,ratio) : Infinity;
-      if (middle && view.scale===null) selectedScale=Math.min(selectedScale,stripFit);
+      // A saved standalone zoom is not a request to enlarge the strip.
+      const fitConstruction=middle && constructionActive() && (view.scale===null || selectedScale<=stripStartScale);
+      if (middle && (view.scale===null || fitConstruction)) selectedScale=Math.min(selectedScale,stripFit);
       const enlarged=!!middle && view.scale!==null && selectedScale>(stripStartScale ?? stripFit);
       if (root.hasAttribute("data-strip-enlarged")!==enlarged) {
         root.toggleAttribute("data-strip-enlarged",enlarged);
@@ -13955,7 +13992,7 @@
       }
       const scale = compare ? 1 : selectedScale;
       const cssScale = scale / ratio;
-      if (inkLab?.levels) inkLab.setStripScale(selectedScale / ratio,view.scale===null);
+      if (inkLab?.levels) inkLab.setStripScale(selectedScale / ratio,view.scale===null || !!fitConstruction);
       const canPan = canPanDraftField();
       const centerLimit = canPan ? panCenter : boundCenter;
       let centerOffset = 0, liftStop = null;
@@ -14136,6 +14173,13 @@
         const showActions = hasMainField && !editConstruction && !builder?.editing && !scenePlayer && !view.gifCrop.enabled;
         const screen = phaseGrid ? fieldScreenRect(rect,0,0,w,h,1,phaseGrid) :
           hasMainField ? fieldScreenRect(rect, x, y, w, h, scale, printedField) : null;
+        // Editing hides the motion frame and its action zones, but the
+        // palette must still reserve the whole path, even on frame zero.
+        if (stripBox && screen && constructionActive()) {
+          const contour=!options.square && !paintScene.packed && !rhombCopiesActive()
+            ? constructionContour(printedField,fieldTurn?.turns ?? 0) : null;
+          inkLab.setStripFrame(screen,contour);
+        }
         playbackBounds.set(canvas, screen ?? fieldScreenRect(rect, x, y, w, h, scale, bounds));
         if (fieldAxis) positionFieldAxes(rect, phaseGrid || hideBuilderGuides ? null : screen, x, y, w, h, scale, axes);
         if (fieldActions.parentElement === fieldStage)
@@ -14337,7 +14381,8 @@
       paintGifCrop(context, canvas, view, x, y, scale, ratio);
       if (editConstruction) {
         clearVertexFlash();
-        fourTips.drawBounds(context,depth,frame,options,field,x,y,scale,ratio,constructionEditor);
+        if (stripBox?.column) constructionEditor.hide();
+        else fourTips.drawBounds(context,depth,frame,options,field,x,y,scale,ratio,constructionEditor);
       } else if (paintScene.packed || builder?.active || compare || wholeStudy || (options.cornerPhases && options.cornerRhombs)) clearVertexFlash();
       else paintVertexFlash({x, y, scale, width:w, height:h}, rect);
       if (assembly === "sides" && !compare) paintSideAssemblies(ratio, scale, x, y, marks, sideStrobePhase);
@@ -20932,6 +20977,7 @@
       version: legacyHorizontalEdges ? 1 : 2,
       ...(draftTwo && hubSide<0 ? {apexSide:-1} : {}),
       ...(mirror85 ? {mirror85:true} : {}),
+      ...(mirrorFilm ? {mirrorFilm:true} : {}),
       ...(fitWindow && view.scale === null ? {fitWindow:true} : {}),
       settings: currentSettings(),
       frame: animatrix?.sourceFrame ?? frame,
@@ -21325,6 +21371,8 @@
   function readShareScene(hash = location.hash) {
     const params = new URLSearchParams(hash.slice(1));
     const code = params.get("romb");
+    if (code===null && draftTwo && researchPresets.has(params.get("preset")))
+      return validateSharedScene(researchPresets.get(params.get("preset")).createScene());
     if (code===null && draftTwo && params.get("preset")==="stack-5488" && window.RhombBlueScene) {
       const scene=window.RhombBlueScene();
       Object.assign(scene,{"frame":5488,"apexSide":-1,"mirror85":true,"cameras":[{"x":511.5000585508257,"y":146.80001068115234,"scale":1},{"x":255.5,"y":255.5,"scale":null}],"optics":{"guide":{"colors":["#444b4e","#000000","#060606"],"plainColor":null,"operation":"","tip":-1,"turns":0,"motion":{"fixed":null,"direction":0,"shiftX":0,"shiftY":0,"cuts":[0,0,0,0],"axis":0,"alternate":false,"second":false,"rate":0,"linked":false,"elapsed":0,"stride":0,"autoOffset":null},"auto":false,"digits":true},"lens":{"visible":false,"zoom":2,"pinned":false,"diameter":623.2133008612961,"center":[0.8461761939344067,0.2783568251403628],"aim":null},"background":true},"appearance":{"buttons":15,"face":"both","sizes":{}}});
@@ -24151,6 +24199,19 @@
   }
 
   let trackContourCache;
+  function constructionContour(bounds,turns) {
+    const {left,top,right,bottom}=bounds;
+    const key=["construction",field.W,field.H,depth,left,top,right,bottom,turns,
+      options.fourDirections,options.fourForms,options.fourHeights.join(","),options.fourRebuild,options.fourPace].join("/");
+    if (trackContourCache?.key!==key) {
+      const covers=fourTips.trackCoverage(depth,options,field);
+      const result=traceFieldOutline(bounds,(x,y)=>
+        x>=left && x<right && y>=top && y<bottom && covers(x,y),turns);
+      if (result) result.track={left,top,width:right-left,height:bottom-top,turns,construction:true};
+      trackContourCache={key,result};
+    }
+    return trackContourCache.result;
+  }
   // Sweep a whole rhomb over its allowed apex positions. The widest
   // cross-section reaching a row determines both edges, even on frame one.
   function trackContour(bounds,turns) {
@@ -24183,6 +24244,11 @@
   function motionContour(bounds, projection, strip) {
     const turns = fieldTurn?.turns ?? 0;
     if (strip) {
+      if (constructionActive()) {
+        const contour=constructionContour(bounds,turns);
+        motionContourCache=trackContourCache;
+        return contour;
+      }
       const track=trackContour(bounds,turns);
       if (track) return track;
     }
@@ -24360,7 +24426,7 @@
     const upperCenter=upperStart+upperHeight/2;
     setFrameGuideBottom?.(sideWorkspace ? null : inStrip ? playTop : field.bottom);
     const contour = positionMotionFrame(sideWorkspace ? null : field, dimensions, projection, inStrip);
-    if (inStrip) inkLab.setStripFrame(field,contour ? motionContourCache.result : null);
+    if (inStrip && !constructionActive()) inkLab.setStripFrame(field,contour ? motionContourCache.result : null);
     // Dimensions and captions may occupy the transparent tips of long players.
     const labelTop=extend ? upperStart+upperHeight*3/4 : upperEnd;
     const labelBottom=extend ? playTop+lowerHeight/4 : playTop;

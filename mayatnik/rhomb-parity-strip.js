@@ -589,7 +589,7 @@
       const cx=(box.left+box.right)/2-x,cy=(box.top+box.bottom)/2-y;
       const width=box.right-box.left,height=box.bottom-box.top;
       let zoom=1;
-      if (outline && !autoFit && width>0 && height>0) {
+      if (outline && (!autoFit || width>fieldArea.right-fieldArea.left || height>fieldArea.bottom-fieldArea.top) && width>0 && height>0) {
         const dpr=devicePixelRatio||1;
         const fit=Math.min((fieldArea.right-fieldArea.left)/outline.cols,
           (fieldArea.bottom-fieldArea.top)/outline.rows)*dpr;
@@ -598,9 +598,12 @@
       }
       const bw=Math.max(1,Math.round(width/zoom)),bh=Math.max(1,Math.round(height/zoom));
       obstacles.push(footprint(Math.round(cx-bw/2),Math.round(cy-bh/2),bw,bh,outline));
+      // A construction has one swept contour for all ranks. Use it even
+      // before the first raster pass and when the previous frame is cached.
+      const path=outline?.track?.construction ? {outline,w:outline.cols,h:outline.rows} : null;
       for (const slot of slots) {
         const entry=shapes.get(slot.box);
-        const crop=bounds.length===1 && entry?.shape;
+        const crop=path || (bounds.length===1 && entry?.shape);
         const empty=bounds.length===1 && entry && !crop;
         slot.box.toggleAttribute('data-blank',!!empty);
         if (empty) continue;
@@ -676,22 +679,30 @@
         items.push({box,card});
       }
       if (!items.length) return;
-      const first=chosen===original ? items[0].card : items.find(item=>item.box===chosen).card;
+      const first=items.find(item=>item.box===chosen)?.card ?? items[0].card;
       items.unshift({box:original,card:first});
       // Every canvas uses the full source extent, including transparent
       // corners. Narrow ranks therefore retain the original cell size.
-      const width=Math.max(1,Math.floor(autoFit ? Math.min(right-left,h/ratio) :
-        Math.max(...bounds.map(b=>b.turns%2 ? b.height : b.width))*fieldScale));
+      const requested=autoFit ? Infinity : Math.max(...bounds.map(b=>b.turns%2 ? b.height : b.width))*fieldScale;
+      const width=Math.max(1,Math.floor(Math.min(right-left,h/ratio,requested)));
       const height=Math.max(1,Math.round(width*ratio)), pitch=height+clearance;
       const x=Math.max(0,Math.round((left+right-width)/2));
       const limit=Math.min(2048,Math.max(128,Math.ceil(Math.max(width,height)*(devicePixelRatio||1))));
       if (limit!==previewLimit || stack?.items[0].card!==first) generation++;
       previewLimit=limit;
-      if (stack?.chosen!==chosen) rows.scrollTop=0;
       const columns=Math.max(1,Math.min(4,Math.floor((right-left+clearance)/(width+clearance))));
+      const lines=1+Math.ceil((items.length-1)/columns);
+      const visibleLines=Math.min(lines,Math.max(1,Math.floor((h+clearance)/pitch)));
+      const resized=stack?.pitch!==pitch || stack?.columns!==columns;
+      const oldRow=stack ? Math.round(rows.scrollTop/stack.pitch) : 0;
+      const anchor=stack?.chosen!==chosen ? 0 : resized ?
+        (oldRow ? 1+Math.floor((oldRow-1)*stack.columns/columns) : 0) : null;
       stack={items,pitch,columns,chosen};
-      body.style.width=Math.max(w,x+width)+'px';
-      body.style.height=(pitch*(1+Math.ceil((items.length-1)/columns))-clearance)+'px';
+      // Reserve whole rows between the two players. The scroll viewport
+      // must not be used as the available height on the next resize.
+      rows.style.setProperty('--stack-height',(visibleLines*pitch-clearance+4)+'px');
+      body.style.width=w+'px';
+      body.style.height=(pitch*lines-clearance)+'px';
       items.forEach(({box},i)=>{
         box.removeAttribute('data-blank');
         if (bounds.length!==1) box.removeAttribute('data-outlined');
@@ -701,9 +712,11 @@
         const dx=(col-(count-1)/2)*(width+clearance);
         placeTile(box,Math.round(x+dx),row*pitch,width,height);
       });
+      if (anchor!==null) rows.scrollTop=Math.min(anchor,lines-visibleLines)*pitch;
       visibleStack();
-      updateArea({left:frame.left+rows.clientLeft+2+left,right:frame.left+rows.clientLeft+2+right,
-        top:frame.top+2,bottom:frame.bottom-2,playerTop:frame.bottom});
+      const viewport=rows.getBoundingClientRect();
+      updateArea({column:true,left:frame.left+rows.clientLeft+2+left,right:frame.left+rows.clientLeft+2+right,
+        top:viewport.top+2,bottom:viewport.bottom-2,playerTop:root.getBoundingClientRect().bottom});
     }
     function aroundField(only,w,h,ratio,pairs) {
       const chosen=only ? cards[only.depth-1].sides[only.side].box : original;
@@ -760,7 +773,7 @@
       const x=frame.left+rows.clientLeft+2, y=frame.top+2;
       layout={slots,x,y,tw,th};
       // The slot controls fitting, never clipping.
-      const area={left:x+left+tw+clearance,right:x+right-tw-clearance,
+      const area={column:false,left:x+left+tw+clearance,right:x+right-tw-clearance,
         top:y,bottom:y+upper-clearance,
         playerTop:frame.bottom};
       updateArea(area);
@@ -792,7 +805,7 @@
       const count=Math.max(...columnsBySide.map(column=>column.length));
       if (!count) return;
       const pairs=Array.from({length:count},(_,i)=>columnsBySide.map(column=>column[i]));
-      const w=rows.clientWidth-4, h=rows.clientHeight-4;
+      const w=rows.clientWidth-4, h=(stacked() ? root : rows).clientHeight-4;
       if (w<1 || h<1) return;
       const ratio=bounds.reduce((sum,b)=>sum+(b.turns%2 ? b.width/b.height : b.height/b.width),0);
       root.toggleAttribute('data-comparing',compare);
@@ -835,6 +848,7 @@
       observer=new view.IntersectionObserver(visibleCards,{root:rows,rootMargin:'100px 0px'});
       resize=new view.ResizeObserver(arrange);
       resize.observe(rows);
+      resize.observe(root);
       for (const card of cards) observer.observe(card.node);
     }
     // Move the live controls and canvases together. Only viewport observers

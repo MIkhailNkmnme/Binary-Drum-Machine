@@ -78,9 +78,11 @@
   <link rel="stylesheet" href="../issledovanie/binary-puzzle/blue-editor.css?v=1024">
   <script defer src="rhomb-blue-layout.js?v=1013"></script>
   <script defer src="rhomb-puzzle-plans.js?v=1015"></script>
-  <script defer src="rhomb-puzzle.js?v=1015"></script>
+  <script defer src="rhomb-puzzle.js?v=1032"></script>
   <script defer src="rhomb-tip-layout.js?v=1024"></script>
   <script defer src="rhomb-three-film.js?v=1025"></script>
+  <script defer src="rhomb-puzzle-scenes.js?v=1032"></script>
+  <script defer src="rhomb-puzzle-presets.js?v=1032"></script>
   <script defer src="rhomb-three-sides.js?v=1024"></script>
   <script defer src="../issledovanie/binary-puzzle/copies-1049/origins.js?v=1024"></script>
   <script defer src="../issledovanie/binary-puzzle/blue-editor.js?v=1024"></script>
@@ -101,7 +103,7 @@
   <script defer src="mayatnik-rhomb-builder.js?v=917"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
   <script defer src="rhomb-transport.js?v=1014"></script>
-  <script defer src="rhomb-parity-strip.js?v=956"></script>
+  <script defer src="rhomb-parity-strip.js?v=1032"></script>
   <script defer src="rhomb-ink-lab.js?v=1016"></script>
   <script defer src="rhomb-selection.js?v=966"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
@@ -124,12 +126,12 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-serp-squares.js?v=839"></script>
-  <script defer src="rhomb-four-triangles.js?v=1031"></script>
+  <script defer src="rhomb-four-triangles.js?v=1032"></script>
   <script defer src="rhomb-side-frames.js?v=004"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
   <script defer src="rhomb-pass-strip.js?v=951"></script>
   <script defer src="hub-optics.js?v=12"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1031"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1032"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -817,7 +819,7 @@
       color:inherit; background:transparent; cursor:pointer; user-select:none;
     }
     .romb-preset-card[hidden] { display:none; }
-    #romb-presets-gallery .romb-preset-preview { display:block; width:128px; height:128px; max-width:none; image-rendering:pixelated; }
+    #romb-presets-gallery .romb-preset-preview { display:block; object-fit:contain; width:128px; height:128px; max-width:none; image-rendering:pixelated; }
     .romb-preset-caption { grid-row:2; text-align:center; padding:2px 5px; font:11px/1.25 system-ui,sans-serif; }
     .romb-preset-card:is(:hover,:focus-visible) { border-color:var(--c); color:var(--c); background:#15232d; }
     .romb-preset-card:focus-visible { outline:none; }
@@ -4006,7 +4008,7 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=1014">
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=1032">
   <script defer src="../_js/serp-button-text.js?v=948"></script>
 </head>
 <body>
@@ -4027,7 +4029,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=1031">Инструкция</a>
+      <a href="romb-instruction.html?v=1032">Инструкция</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
       <a href="romb-motion-256.html">Движение по двум осям · 256</a>

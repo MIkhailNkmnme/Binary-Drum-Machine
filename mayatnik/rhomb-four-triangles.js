@@ -157,6 +157,36 @@
     return {left,right,top,bottom};
   }
 
+  // Union of the cells reached during a full trip, relative to the fixed
+  // centre of the odd W × H field. Each move is along one lattice axis.
+  function trackCoverage(rows,options,field) {
+    const cx=(field.W-1)/2,cy=(field.H-1)/2,span=distance(rows,field,options);
+    const from=options.fourPace==="through" ? -span : 0;
+    const moves=movement(options), sweep=[];
+    for (const [i,spec] of figures(rows,options).entries()) {
+      const [mx,my]=normals[arrows.indexOf(moves[i])];
+      if (fixedTip(options)) {
+        // On each side of zero depth the smaller figures are nested.
+        for (const t of [from,0,span]) sweep.push({spec:movingEdge(spec,mx,my,t),a:0,b:0,c:0,e:0});
+      } else {
+        const along=spec.dx*mx+spec.dy*my,across=spec.dx*my-spec.dy*mx;
+        sweep.push({spec,a:Math.min(along*from,along*span),b:Math.max(along*from,along*span),
+          c:Math.min(across*from,across*span),e:Math.max(across*from,across*span)});
+      }
+    }
+    return (x,y)=>{
+      const u=x-cx,v=y-cy;
+      for (const {spec:{dx,dy,height,diamond,radius},a,b,c,e} of sweep) {
+        const d=u*dx+v*dy,q=v*dx-u*dy;
+        // Either d or q varies, never both. Intersect the reachable depths
+        // with the complete integer section of the triangle or rhombus.
+        const r=Math.max(0,q-e,c-q);
+        if (r<=radius && d-a>=r && d-b<=height-1-(diamond ? r : 0)) return true;
+      }
+      return false;
+    };
+  }
+
   // Pascal mod 2. The set bits in row d are exactly the submasks of d.
   // Cache the unscaled mask and its actual lit border cells together.
   const masks=new Map();
@@ -681,6 +711,6 @@
     }
   }
   window.RhombFourTriangles = {dimensions, distance, advance, phase, period, shapes, drawBounds, paths,arrows,directions,validOrder,
-    trackBounds, createEditor, colors, heights, forms, extent, screenSampler, serpStep, serpXY, sourceRecord,
+    trackBounds, trackCoverage, createEditor, colors, heights, forms, extent, screenSampler, serpStep, serpXY, sourceRecord,
     rebuild, fixedTip, axial, movement};
 })();

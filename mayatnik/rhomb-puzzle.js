@@ -18,6 +18,7 @@
     if(kind==="division"?n>=0&&n<=16:
         kind==="lower"?top.includes(n)&&n>=64:
         kind==="triangle"?top.includes(n):
+        kind==="axes"?n===15||n===85:
         kind==="halves"?n>=0&&n<=3:
         (kind==="join"||kind==="original")&&n===0)
       return {view:"puzzle",kind,n};
@@ -95,6 +96,25 @@
       for(let f=2;f*f<=n;f*=2)tiles=tiles.flatMap(t=>children(t,f,plans.triangle));
       write(tiles,source);
       return [256,0,767,256];
+    }
+    if(kind==="axes"){
+      // lines-19780/join.cjs, join.json. The 15 pieces with white marks
+      // are a separate view. Unselected addresses remain empty (-1).
+      const marked=new Set([0,2,4,8,12,16,20,28,36,44,52,60,68,76,84]);
+      for(let y=256;y<=766;y++)for(let x=256;x<=766;x++)source[y*W+x]=y*W+x;
+      for(const [id,[f,sx,sy,w,h]] of window.RhombTipLayout.pieces.entries()){
+        if(n===15&&!marked.has(id))continue;
+        for(let r=0;r<h;r++){
+          const y=sy+r*f,pad=h-1-r;
+          for(let col=pad;col<w-pad;col++){
+            const x=sx+col*f,u=x-C;
+            const dest=f===1?y*W+x:f===2?(C+u)*W+2*C-y:
+              f===4?(2*C-y)*W+C-u:(C-u)*W+y;
+            source[dest]=y*W+x;
+          }
+        }
+      }
+      return [0,0,W,W];
     }
     if(kind==="original"){
       for(let k=0;k<source.length;k++)source[k]=k;
