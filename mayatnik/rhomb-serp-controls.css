@@ -1863,13 +1863,12 @@ html.romb-draft-two #rhomb-pendulum #romb-view-group .romb-zoom-rail > #romb-len
 html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum .romb-hub-player #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
   --hub-depth:var(--hub-strip-depth,var(--romb-play-size,36px));
   --speed-half:var(--hub-depth);
-  --hub-tip-depth:100%;
-  /* In a pair both top notches end at mid-height. Only the labelled
-     one has a matching lower notch. A lone marker keeps its full depth. */
-  &:has(#romb-brand-actual-frame:not([hidden])) {
-    --hub-pair-mask:#000;
-    --hub-tip-depth:50%;
+  --hub-tip-depth:50%;
+  /* Keep the top notch fixed. Only a lone marker extends a line below it. */
+  &:has(#romb-brand-actual-frame[hidden]) #romb-brand-target-frame {
+    background:linear-gradient(white,white) center bottom / 1px calc(100% - var(--hub-tip-depth)) no-repeat;
   }
+  &:has(#romb-brand-actual-frame:not([hidden])) { --hub-pair-mask:#000; }
   &[data-panel-ends]::before, &::after {
     height:var(--hub-depth);
     --tip-x:calc(var(--hub-fill-tip) - var(--origin));
