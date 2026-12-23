@@ -18901,6 +18901,65 @@
     group.addEventListener("keydown",escape);
   }
 
+  function setHubReverse(enabled) {
+    resumeHubScene=false;
+    hubReverse=enabled;
+    hubReverseGoal=null;
+    playDirection=enabled ? -1 : 1;
+    syncTransport();
+    syncFrameSlider();
+    if (playing) schedule();
+  }
+
+  function mountHubPlayDiamond() {
+    const anchor=byId("romb-hub-brand-anchor");
+    const diamond=document.createElement("div");
+    diamond.id="romb-hub-play-diamond";
+    diamond.setAttribute("role","group");
+    diamond.setAttribute("aria-label","Ход маятника");
+    function button(name,label,path,action) {
+      const part=document.createElement("button");
+      part.type="button";
+      part.dataset.motion=name;
+      part.setAttribute("aria-label",label);
+      part.title=label;
+      const box=name==="pause" ? "0 0 64 64" : "0 0 32 64";
+      part.innerHTML='<svg viewBox="'+box+'" aria-hidden="true"><path d="'+path+'"/></svg>';
+      part.addEventListener("click",action);
+      diamond.append(part);
+      return part;
+    }
+    function start(reverse) {
+      if (playing || pending) return;
+      if (sliderSeek?.paused) stop();
+      setHubReverse(reverse);
+      togglePlay();
+    }
+    const back=button("back","Пуск назад","M12 32L26 21V43Z",()=>start(true));
+    const forward=button("forward","Пуск вперёд","M20 32L6 21V43Z",()=>start(false));
+    const pause=button("pause","Пауза","M23 20H29V44H23Z M35 20H41V44H35Z",()=>{
+      // A single tap pauses an active scrub too.
+      if (sliderSeek && !sliderSeek.paused) sliderSeek.pauseAtTarget=true;
+      togglePlay();
+    });
+    anchor.append(diamond);
+    return function syncDiamond(available,running) {
+      const enabled=available && !play.hasAttribute("data-manual-locked");
+      diamond.hidden=!enabled;
+      anchor.toggleAttribute("data-split-play",enabled);
+      if (!enabled) return;
+      const focused=diamond.contains(document.activeElement) && (running ? document.activeElement!==pause : document.activeElement===pause);
+      if (back.hidden!==running) back.hidden=forward.hidden=running;
+      if (pause.hidden===running) pause.hidden=!running;
+      back.disabled=!!fieldResize || !!pendingSharedView || (hubSide<0 && frame===maxFrame);
+      forward.disabled=!!fieldResize || !!pendingSharedView || (hubSide>0 && frame===maxFrame);
+      pause.disabled=play.disabled;
+      if (focused) {
+        (running ? pause : hubReverse ? back : forward).focus({preventScroll:true});
+      }
+    };
+  }
+
   function mountTopTransport(bar) {
     const topPlay=document.createElement("button");
     topPlay.type="button";
@@ -18914,22 +18973,17 @@
     if (anti) {
       anti.id="romb-top-anti";
       anti.querySelector(".top-start").setAttribute("d","M41 5L28 13L41 21Z");
-      anti.addEventListener("click",()=>{
-        resumeHubScene=false;
-        hubReverse=!hubReverse;
-        hubReverseGoal=null;
-        playDirection=hubReverse ? -1 : 1;
-        syncTransport();
-        syncFrameSlider();
-        if (playing) schedule();
-      });
+      anti.addEventListener("click",()=>setHubReverse(!hubReverse));
       bar.append(anti);
     }
     topPlay.addEventListener("click",()=>play.click());
     bar.append(topPlay);
+    const syncDiamond=hubPlayer && mountHubPlayDiamond();
     function syncPlay() {
       if (anti) {
-        anti.disabled=!hubTimelineAvailable() || !!fieldResize || !!pendingSharedView;
+        const available=hubTimelineAvailable();
+        syncDiamond(available,play.getAttribute("aria-pressed")==="true");
+        anti.disabled=!available || !!fieldResize || !!pendingSharedView;
         anti.setAttribute("aria-pressed",String(hubReverse));
         anti.title=hubReverse ? "Обратный ход маятника включён · выключить" : "Обратный ход маятника · от текущего кадра назад";
         anti.setAttribute("aria-label","Обратный ход маятника");

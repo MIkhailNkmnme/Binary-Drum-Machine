@@ -579,7 +579,7 @@ window.RhombTransport = (() => {
         surface.addEventListener("pointerdown", event => {
           if (event.button || !event.isPrimary || drag) return;
           skipClick = false;
-          const source = event.target.closest("#romb-brand-target-frame, .romb-brand-label, #romb-play, .romb-wave-row-steps button, #romb-frame-control");
+          const source = event.target.closest("#romb-brand-target-frame, .romb-brand-label, #romb-play, #romb-hub-play-diamond button, .romb-wave-row-steps button, #romb-frame-control");
           if (!source || (!compact && source !== targetFrame) || frameSlider.disabled) return;
           const travel = frameSlider.clientWidth - hubSliderThumbWidth;
           const min = Number(frameSlider.min), max = Number(frameSlider.max);
