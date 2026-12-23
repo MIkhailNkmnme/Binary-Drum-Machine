@@ -1369,8 +1369,14 @@
             [0,"Текущий","того же кадра"],[1,"Следующий","на шаг дальше от нуля"]]) {
             addStackButton(label,"Нижний оригинал "+detail+" при неизменных верхних фазах",()=>{
               if (compactTree) setStackLayout("manual");
-              options.setStack(dir,dir ? snapshot.stack?.rows ?? 2 : 2);
+              options.setStack(dir,dir ? snapshot.stack?.rows ?? 2 : 2,snapshot.stack?.fold);
             },dir);
+          }
+          for (const op of ["xor","and"]) {
+            addStackButton("↑ "+op.toUpperCase(),"Отразить нижний оригинал вверх по оси. В общей области "+
+              op.toUpperCase()+" с готовой сборкой четырёх фаз. Повторно развернуть",()=>{
+              options.setStack(snapshot.stack?.dir ?? 0,2,snapshot.stack?.fold===op ? null : op);
+            },op);
           }
           addStackButton("Рядов 2","Чередовать четыре фазы и оригинал через шаг плеера. Два, четыре, шесть или восемь рядов",()=>{
             const {dir,rows}=snapshot.stack;
@@ -2508,19 +2514,25 @@
     function syncFit() {
       if (!fieldFit) return;
       const visible=!!snapshot?.treeMask && !snapshot.waveTree;
+      const folded=snapshot?.stack?.fold;
       for (const b of fitButtons) {
-        b.hidden=!visible || !!snapshot.serp || !!snapshot.tipView;
+        b.hidden=!visible || !!snapshot.serp || !!snapshot.tipView || !!folded;
         b.disabled=!!fitTask || !visible || snapshot.windowed || snapshot.indices.length<2;
       }
       fitStatus.hidden=!visible;
       fitView.hidden=!visible;
       if (seamButton) {
         for (const {button,dir} of stackButtons) {
-          button.hidden=!visible || !snapshot.stackAvailable || (dir==="rows" && !snapshot.stack?.dir);
+          const operation=dir==="xor" || dir==="and";
+          button.hidden=!visible || !snapshot.stackAvailable ||
+            (dir==="rows" && (!snapshot.stack?.dir || !!folded)) ||
+            (dir==="layout" && !!folded) || (operation && !folded && stackLayout()!=="axis");
           if (button.hidden) continue;
           button.disabled=!!fitTask;
           const label=button.firstElementChild;
-          if (dir==="layout") {
+          if (operation) {
+            button.setAttribute("aria-pressed",String(folded===dir));
+          } else if (dir==="layout") {
             label.textContent=({manual:"Ручная",axis:"По оси",join:"Стык 1↔4"})[stackLayout()] ?? "4 над 1";
           } else if (dir==="rows") label.textContent="Рядов "+snapshot.stack.rows;
           else {
@@ -2536,7 +2548,8 @@
         }
         if (snapshot?.stack && !fitTask) {
           fitStatus.dataset.stack="1";
-          fitStatus.textContent="Фазы "+snapshot.stackNumbers[0]+" · низ "+(snapshot.stackNumbers[1] ??
+          fitStatus.textContent="Фазы "+snapshot.stackNumbers[0]+
+            (folded ? " · ↑ "+folded.toUpperCase()+" " : " · низ ")+(snapshot.stackNumbers[1] ??
             (snapshot.stack.dir ? "за границей" : snapshot.stackNumbers[0]))+
             (snapshot.stackNumbers.length>2 ? " · "+snapshot.stackNumbers.slice(2).join(" · ") : "");
         }
@@ -2571,8 +2584,8 @@
           button.disabled=!!fitTask;
           button.setAttribute("aria-pressed",String(!!snapshot?.tipState?.[key]));
         }
-        layout.hidden=!!snapshot?.serp || !!snapshot?.tipView;
-        seamButton.hidden=!visible || !!snapshot.serp || !(snapshot.treeMask&2);
+        layout.hidden=!!snapshot?.serp || !!snapshot?.tipView || !!folded;
+        seamButton.hidden=!visible || !!snapshot.serp || !!folded || !(snapshot.treeMask&2);
         seamButton.disabled=!!fitTask || !!snapshot?.windowed;
       }
       if (visible && snapshot.windowed) fitStatus.textContent="Нужно полное поле";
@@ -3191,7 +3204,7 @@
         ? snapshot.indices.concat(snapshot.stackExtra.filter(item=>!handles[item.i].hidden)) : snapshot.indices);
       for (const slot of slots) {
         const i=slot.i ?? slot, source=slot.tile??tiles[i];
-        const state=snapshot.fixedSlots ? 0 : orientation[i];
+        const state=snapshot.fixedSlots ? (slot.fold ? 2 : 0) : orientation[i];
         const [width,height]=snapshot.fixedSlots ? [source.width,source.height] : tileSize(i);
         const transpose=state&4,flipX=state&1,flipY=state&2;
         const [x,y]=snapshot.fixedSlots ? slot.at : slot.pair ? stackPoint(slot,positions) : positions[i];
@@ -3232,8 +3245,13 @@
               words[at] = oneInks[at] = 0;
               cells[at] = (cell & 12) | (bit + 1) | inputMask[bit];
             } else {
-              const previous = (covered & 3) - 1;
-              const combined = mode === "and" ? previous & bit : previous ^ bit;
+              // In a fold the last slot combines the completed upper pattern
+              // with the reflected original. XNOR finalises the upper layer once.
+              let previous = (covered & 3) - 1;
+              if (slot.fold && mode==="xnor" && (covered&overlap)) previous^=1;
+              let combined = (slot.fold ?? mode) === "and" ? previous & bit : previous ^ bit;
+              // Both the pixel and digit passes invert XNOR overlaps on output.
+              if (slot.fold && mode==="xnor") combined^=1;
               cells[at] = ((covered | cell) & ~3) | (combined + 1) | overlap | inputMask[bit];
             }
             // Retain a locally painted colour for each possible result. A plain
@@ -3887,7 +3905,8 @@
         if (value.treeMask) for (let i=count-1;i>=0;i--) if (handles[i].hidden) indices.splice(i,1);
         const previousChanged = snapshot && (snapshot.counts.length !== counts.length ||
           snapshot.counts.some((n,i) => counts[i] !== n));
-        const switchedSerp=snapshot?.stack?.rows!==value.stack?.rows ||
+        const switchedSerp=!!snapshot?.stack?.fold!==!!value.stack?.fold ||
+          snapshot?.stack?.rows!==value.stack?.rows ||
           snapshot?.stackExtra?.length!==value.stackExtra?.length ||
           (snapshot?.serp||0)!==(value.serp||0) || snapshot?.tipView!==value.tipView ||
           (value.tipView==="puzzle" && snapshot?.tipProjection!==value.tipProjection);
@@ -3904,7 +3923,15 @@
         if (sides && reframe) sideProfiles.clear();
         if (fieldFit && (reframe || value.at!==fitAt || value.playing || value.viewOnly)) resetFit();
         snapshot = {...value, cellSize, count, counts, indices};
-        if (value.tipView) {
+        if (value.stack?.fold) {
+          // In the aligned layout the horizontal crease is Y=919. Map the
+          // bottom grid [664,1686] to [1174,152] without moving the saved tiles.
+          const points=stackPoints("axis"), [x]=points[0];
+          const top=points[2][1];
+          snapshot.fixedSlots=[1,2,3,4].map(i=>({i,at:points[i],cap:0}));
+          snapshot.fixedSlots.push({i:0,at:[x,top],cap:0,fold:value.stack.fold});
+          snapshot.fixedBoxes=[[x,top,x+value.width,top+value.height]];
+        } else if (value.tipView) {
           snapshot.fixedSlots=[{i:0,at:[0,0],cap:0}];
           snapshot.fixedBoxes=[value.tipProjection?.bounds ?? (value.tipView==="fold" ? [256,256,767,767] : [0,0,1023,1023])];
           for(const tile of value.tipProjection?.extras??[]){

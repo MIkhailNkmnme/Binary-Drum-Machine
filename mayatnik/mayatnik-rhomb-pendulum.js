@@ -2493,6 +2493,10 @@
     phaseSerp=!phaseTips && draftTwo && [1,2,3].includes(saved.phaseSerp) ? saved.phaseSerp : 0;
     phaseStack=draftTwo && !phaseTips && !phaseSerp && [-1,0,1].includes(saved.phaseStack?.dir)
       ? {dir:saved.phaseStack.dir,rows:[4,6,8].includes(saved.phaseStack.rows)?saved.phaseStack.rows:2} : null;
+    if (phaseStack && ["xor","and"].includes(saved.phaseStack.fold)) {
+      phaseStack.fold=saved.phaseStack.fold;
+      phaseStack.rows=2;
+    }
     phaseHistory?.restore(saved.phaseHistory);
     phaseTree=draftTwo && (saved.phaseTree===true || (saved.phaseTree==null && halfPhaseLayout==="column" && !saved.freePhasePositions));
     treeLevels=Number.isInteger(saved.treeLevels) && saved.treeLevels>0 && saved.treeLevels<=15 ? saved.treeLevels : 15;
@@ -13814,7 +13818,7 @@
       if (!halfPhases) phaseExportOpen=false;
       fieldBoard.toggleAttribute("data-phase-export",phaseExportOpen);
       for (const group of phaseMenuGroups) {
-        const manualOnly=treeActive() && (serpLayoutMode() || tipMode()) && ["move","arrows","shape","rhomb"].includes(group.dataset.rombPhaseMenu);
+        const manualOnly=treeActive() && (serpLayoutMode() || tipMode() || (stackActive() && phaseStack.fold)) && ["move","arrows","shape","rhomb"].includes(group.dataset.rombPhaseMenu);
         const visible=manualOnly ? false : ["preview","gif"].includes(group.dataset.rombPhaseMenu) ? halfPhases && phaseExportOpen
           : ["layout","depth"].includes(group.dataset.rombPhaseMenu) ? halfPhases
           : group.dataset.rombPhaseMenu==="blend" ? editing : phaseField && editing;
@@ -21264,13 +21268,16 @@
       // Preserve the hidden levels 16 and 64 from the manual scene.
       const rest=[[308,84],[683,308],[233,9],[759,233],[84,459],[459,683],[9,535],[535,759],[84,308],[459,84],[9,233],[535,9],[308,684],[683,460],[233,759],[759,535],[448,110],[786,448],[486,71],[824,486],[409,71],[824,409],[448,33],[863,448],[110,448],[448,786],[71,409],[409,824],[71,486],[486,824],[33,448],[448,863],[33,371],[525,33],[-6,332],[563,-6],[-6,409],[486,-6],[-44,371],[525,-44],[371,863],[863,525],[332,901],[901,563],[409,901],[901,486],[371,940],[940,525],[371,33],[863,371],[409,-6],[901,409],[332,-6],[901,332],[371,-44],[940,371],[33,525],[525,863],[-6,486],[486,901],[-6,563],[563,901],[-44,525],[525,940],[-44,448],[448,-44],[-83,409],[486,-83],[-83,486],[409,-83],[-121,448],[448,-121],[448,940],[940,448],[409,979],[978,487],[486,979],[978,410],[448,1017],[1017,448]];
       const layout=params.get("layout");
-      const name=layout==="manual" || layout==="axis" ? layout : "join";
+      const fold=["xor","and"].includes(params.get("fold")) ? params.get("fold") : null;
+      const name=fold ? "axis" : layout==="manual" || layout==="axis" ? layout : "join";
+      if (params.get("at")==="2895") scene.frame=2895;
       const points=window.MayatnikRhombFreePhases.stackPoints(name).concat(rest);
       const dir=params.get("dir")==="next" ? 1 : params.get("dir")==="same" ? 0 : -1;
       const rows=Number(params.get("rows"));
-      Object.assign(scene.settings,{speed:116,step:16,freePhaseBlend:"and",draftDigits:true,
+      const upper=params.get("upper")==="xor" ? "xor" : "and";
+      Object.assign(scene.settings,{speed:116,step:16,freePhaseBlend:upper,draftDigits:true,
         phaseEditing:true,phaseTree:true,treeLevels:3,halfPhaseLayout:"free",phaseTips:null,
-        freePhasePositions:points,phaseStack:{dir,rows:dir && [4,6,8].includes(rows) ? rows : 2}});
+        freePhasePositions:points,phaseStack:{dir,fold,rows:!fold && dir && [4,6,8].includes(rows) ? rows : 2}});
       return validateSharedScene(scene);
     }
     if(code===null && draftTwo && window.RhombThreeFilm){
@@ -26214,8 +26221,8 @@
           save();
           redraw();
         }),
-        setStack:draftTwo && ((dir,rows)=>{
-          phaseStack={dir,rows};
+        setStack:draftTwo && ((dir,rows,fold=null)=>{
+          phaseStack={dir,rows:fold ? 2 : rows,fold};
           stackWaiting=stackMemory=null;
           treeLevels=3;
           phaseDefault=false;
