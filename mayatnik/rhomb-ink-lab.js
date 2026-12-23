@@ -632,6 +632,14 @@
     function mount(anchor,change,levels,replayLevels,tableButton,bindWindowTab,dockTabPanel,grid=null,redraw,traceFieldOutline) {
       previewGrid=!!grid;
       const gridItems=[];
+      // Folding the draft's palette is a UI action, independent of the
+      // simulation mode and its per-cell counters.
+      let folded=false;
+      if (grid && storage) try { folded=localStorage.getItem(storage+'.folded')==='1'; } catch {}
+      function foldPalette(value) {
+        folded=value;
+        if (storage) try { localStorage.setItem(storage+'.folded',value?'1':'0'); } catch {}
+      }
       const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
       const box=el('div',{id:'romb-ink-lab',className:'romb-control-group'});
       box.dataset.rombGroup='pigment';
@@ -689,7 +697,10 @@
       function update(next) {
         const prior=o.mode;
         o=settings(next);
-        if (!levelsOnly && prior!=='levels' && o.mode==='levels') previousMode=prior;
+        if (!levelsOnly && prior!=='levels' && o.mode==='levels') {
+          previousMode=prior;
+          if (grid) foldPalette(false);
+        }
         levelInks.clear();
         try { localStorage.setItem(storage,JSON.stringify(o)); } catch {}
         render();
@@ -737,17 +748,19 @@
         body.hidden=o.mode==='off' || enabled;
         levels.setAttribute('aria-pressed',String(enabled));
         if (levelGroups) {
-          stripButton.hidden=!enabled;
-          const justEnabled=enabled && levelGroups.hidden;
-          levelGroups.hidden=!enabled;
-          if (!enabled) closePresetMenu?.();
-          for (const group of gridItems) group.hidden=!enabled;
-          if (enabled) {
-            if (justEnabled) strip.showControls();
+          const visible=enabled && !folded;
+          stripButton.hidden=!visible;
+          const opening=visible && levelGroups.hidden;
+          levelGroups.hidden=!visible;
+          if (!visible) closePresetMenu?.();
+          for (const group of gridItems) group.hidden=!visible;
+          if (visible) {
+            if (opening) strip.showControls();
             stripButton.setAttribute('aria-pressed',String(strip.isOpen()));
             syncPalettes();
             positionGroups();
-          }
+          } else if (enabled) strip.close();
+          syncTableButton();
         }
         if (!enabled) {
           strip?.close();
@@ -2543,7 +2556,7 @@
       const tableTrigger=levelsOnly ? tableButton : levels;
       function syncTableButton() {
         const open=isOpen();
-        tableTrigger.setAttribute('aria-expanded',String(open));
+        tableTrigger.setAttribute('aria-expanded',String(open || (!!grid && levelGroups?.hidden===false)));
         if (levelsOnly) tableButton.setAttribute('aria-pressed',String(open));
       }
       tableTrigger.setAttribute('aria-controls',levelGroups ? table.id+' '+levelGroups.id : table.id);
@@ -2566,7 +2579,13 @@
         if (o.mode==='levels') change(true);
         else enableLevels();
       }
-      const single=()=>o.mode==='levels' ? update({...o,mode:previousMode}) : enableLevels();
+      function single() {
+        if (o.mode!=='levels') return enableLevels();
+        if (!grid) return update({...o,mode:previousMode});
+        foldPalette(!folded);
+        render();
+        redraw();
+      }
       if (levelsOnly) {
         const toggleTable=()=>isOpen() ? closeTable() : showTable();
         levels.setAttribute('aria-description','Включить или выключить окраску. Двойной щелчок или ромб рядом открывает и закрывает таблицу.');
@@ -2577,7 +2596,9 @@
         });
         tableButton.onclick=()=>{ cancelTabClick(); toggleTable(); };
       } else {
-        levels.setAttribute('aria-description','Нажатие переключает окраску и группы 0 · Чёт и 1 · Нечёт. Двойной щелчок или удержание пальцем открывает таблицу уровней.');
+        levels.setAttribute('aria-description',grid
+          ? 'Нажатие открывает или сворачивает палитру, сохраняя окраску. Выключить её можно в группе «Краска». Двойной щелчок или удержание пальцем открывает таблицу уровней.'
+          : 'Нажатие переключает окраску и группы 0 · Чёт и 1 · Нечёт. Двойной щелчок или удержание пальцем открывает таблицу уровней.');
         bindWindowTab(levels,{
           defer:()=>o.mode==='levels',
           single,

@@ -6325,6 +6325,8 @@
     for (const [at, saved] of checkpoints) {
       if (at > start && at <= target) {
         if (hasFieldAxisA && at % 2 === 1 && saved.fieldAxisAOffset == null) continue;
+        // A bit-only snapshot cannot reconstruct the level of each cell.
+        if (inkLab?.levels && !(saved.ink ?? saved.field?.ink)) continue;
         start = at;
         checkpoint = {at, saved};
       }
@@ -9368,10 +9370,16 @@
     const colorize = !gray && !difference && phasePaintEnabled();
     const localColors = colorize && phaseRecolor;
     const selection = !difference && (fieldUnfold.enabled || trimColumns || columnParity !== "all" || (colorize && emptyFillEnabled())) ? fieldSelection() : null;
+    // The puzzle moves source cells, not just their bits. Read the current
+    // level and last-step flags before remapping, also on a restored frame.
+    // Keep the full paint path for overlays and transformed coordinates.
+    const puzzleInk = free && factor===1 && tipMode() && inkLab?.levels && source.ink &&
+      !gray && !selection && !alternateRowColors && !alternateFractalTiers &&
+      !showDiagonalFill && !contourFillEnabled() && !hasSeedRow();
     // Inherit colors at the full-resolution coordinates. Preview frames use
     // a private source, so their pattern buffer must not reuse the live marks.
     let inherited = null;
-    if (colorize && !localColors) {
+    if (colorize && !localColors && !puzzleInk) {
       const marks = privateRunDepth && (options.patternColors || options.searchAxes)
         ? updatePatternMarks(createPatternPainter()) : livePatternMarks();
       inherited = prepareAssemblyPaint(marks,true,selection);
@@ -9407,6 +9415,8 @@
             if (inkLab?.hidesBit(bit)) continue;
             if (matched) {
               tile.words[at] = screenInk(sequenceInks[(matchedZero ? 0 : bit) + (selected ? 2 : 0)], true);
+            } else if (puzzleInk) {
+              if (bit>=0) tile.words[at]=screenLabInk(source,index);
             } else if (gray) {
               if (bit===0) tile.words[at]=zeroGrays[source.phaseZeroAge?.[index]] ?? palette[0];
               else if (bit===1) tile.words[at]=palette[1];
@@ -9419,7 +9429,7 @@
           }
         }
       }
-      if (localColors) paintReducedField(source, factor, offsetX, offsetY, draw, selection);
+      if (localColors && !puzzleInk) paintReducedField(source, factor, offsetX, offsetY, draw, selection);
       else draw(inherited);
       if (!free && tile.ctx) tile.ctx.putImageData(tile.image, 0, 0);
     }
