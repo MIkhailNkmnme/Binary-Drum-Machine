@@ -2979,7 +2979,7 @@
         return;
       }
       cards.push({button, preset});
-      const preview = preset.id==="mirror-85" && !personal
+      const preview = (preset.id==="mirror-85" || preset.theme==="serps") && !personal
         ? Object.assign(new Image(128,128),{className:"romb-preset-preview",src:preset.preview})
         : window.MayatnikRhombPresetPreviews?.create(preset);
       if (preview) {
@@ -3058,12 +3058,15 @@
         }
       });
     }
+    if(draftTwo && window.RhombThreeFilm) {
+      for(const preset of window.RhombThreeFilm.cards()) addCard(preset);
+    }
     const themes = [
-      ["motion", "Движение"], ["color", "Раскраска"], ["fractal", "Фракталы"],
+      ["serps","Три серпа"], ["motion", "Движение"], ["color", "Раскраска"], ["fractal", "Фракталы"],
       ["phases", "Фазы"], ["animatrix", "Аниматрица"], ["binoculars", "Бинокли"], ["axes", "Оси"]
     ];
     const filters = [
-      ["all", "Все", () => true],
+      ["all", "Все", preset => preset.theme!=="serps"],
       ["builder","Конструктор",preset=>!!motionMode(preset.scene.settings)],
       ...themes.map(([id, label]) => [id, label, preset => preset.theme === id]),
       ["holes", "Дырки", ({scene:{settings}}) => settings.colorHoleCounts || settings.fillHoles],
@@ -21192,6 +21195,11 @@
   function readShareScene(hash = location.hash) {
     const params = new URLSearchParams(hash.slice(1));
     const code = params.get("romb");
+    if(code===null && draftTwo && window.RhombThreeFilm){
+      const match=/^serps-(8|16|fire)-(\d{1,4})$/.exec(params.get("preset"));
+      if(match && +match[2]<=9216 && +match[2]%1024===0)
+        return validateSharedScene(window.RhombThreeFilm.sceneAt(match[1]==="fire"?"fire":+match[1],+match[2]));
+    }
     if(code===null && draftTwo && params.get("preset")==="puzzle" && window.RhombPuzzle)
       return validateSharedScene(window.RhombPuzzle.scene(params));
     if(code===null && draftTwo && ["three-1049","before-1049","sides-1049","outside-1049","inside-1049"].includes(params.get("preset")) && window.RhombBlueScene){
