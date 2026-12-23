@@ -13169,6 +13169,9 @@
   }
 
   const hubPhasePan = {x:0,y:0};
+  // The last subdivision has 4×4 or 8×8 residues. Keep the source intact.
+  let hubPhaseLimit=4, sentHubPhaseCount=null;
+  function hubPhaseCount() { return hubPhaseLimit===4 ? 21 : 85; }
   function hubTreeActive() {
     return hubPhasePreset && fitWindow && !view.gifCrop.enabled &&
       !hubLayers.triangle.enabled && !hubLayers.compare.enabled;
@@ -13201,9 +13204,26 @@
     [23,8,8,4,  [[14,2,2],[14,6,2],[19,3,2],[20,6,2]]]
   ];
 
+  // With 16 leaves, move the groups along the diagonals in integer cells.
+  // As d increases, the long side shrinks by 2d and the short grows by d.
+  // Try both neighbours of the balanced fit, retaining the L1 clearance.
+  function hubSmallPlan(q,aspect) {
+    const k=Math.min(aspect,1-aspect);
+    const balance=clamp(q*(12*k-4)/(1+k),0,q);
+    const cost=d=>Math.max((8*q-2*d)/(1-k),(4*q+d)/k);
+    const lo=Math.floor(balance),hi=Math.ceil(balance);
+    const d=cost(lo)<=cost(hi) ? lo : hi;
+    return [8*q-2*d,4*q+d,4*q-d,2*q+d,
+      [[2*q-d,3*q+d],[6*q-2*d,q],[6*q-d,3*q+d],[7*q-2*d,2*q]]];
+  }
+
   function hubTreeFit(rows,aspect) {
     const {rx,ry,radii}=hubTreeBounds(rows,aspect), pitch=radii[3];
     const portrait=aspect<.5;
+    if (hubPhaseLimit===4) {
+      const plan=hubSmallPlan(radii[2],aspect);
+      return {rx:plan[portrait ? 1 : 0],ry:plan[portrait ? 0 : 1],plan};
+    }
     const cost=(u,v)=>Math.max(u/aspect,v/(1-aspect));
     let best={rx,ry,plan:null}, score=cost(rx,ry);
     for (const plan of hubQuadrants) {
@@ -13223,6 +13243,7 @@
     return {slots:signs.map(([sx,sy])=>{
       const offset=(x,y)=>portrait ? [y*sy*pitch,x*sx*pitch] : [x*sx*pitch,y*sy*pitch];
       const slots=groups.map(([x,y,u])=>{
+        if (u===undefined) return offset(x-a,y-b);
         const leaves=signs.map(([i,j])=>offset(i*u,j*(3-u)));
         return [...offset(x-a,y-b),{slots:leaves}];
       });
@@ -13230,10 +13251,11 @@
     })};
   }
 
-  // Each bit of a row mask represents a residue modulo 8, including zeros.
+  // Each bit of a row mask represents a residue modulo 4 or 8, including zeros.
   // The outermost cells of a row also determine its maximum L1 distance.
   function hubTreeOccupancy(W,val,data) {
-    const mid=(W-1)/2, rows=new Uint8Array(8);
+    const mid=(W-1)/2, rows=new Uint8Array(hubPhaseLimit);
+    const indexMask=hubPhaseLimit-1,fullMask=(1<<hubPhaseLimit)-1;
     let radius=1;
     for (let y=0;y<W;y++) {
       const row=y*W;
@@ -13242,10 +13264,10 @@
       if (l>r) continue;
       while (r>l && val[row+r]<0 && !data[row+r]) r--;
       radius=Math.max(radius,1+Math.abs(y-mid)+Math.max(mid-l,r-mid));
-      let mask=rows[y&7];
-      for (let x=l;x<=r && mask!==255;x++)
-        if (val[row+x]>=0 || data[row+x]) mask|=1<<(x&7);
-      rows[y&7]=mask;
+      let mask=rows[y&indexMask];
+      for (let x=l;x<=r && mask!==fullMask;x++)
+        if (val[row+x]>=0 || data[row+x]) mask|=1<<(x&indexMask);
+      rows[y&indexMask]=mask;
     }
     return {radius,rows};
   }
@@ -13256,7 +13278,7 @@
   function hubTreePacking(radii,counts,level,width,height,narrow="") {
     const r=radii[level];
     if (width<r || height<r) return null;
-    if (level===3) return {x:r,y:r,d:r};
+    if (level===counts.length) return {x:r,y:r,d:r};
     if (counts[level]<=2 || (level===0 && counts[0]===3)) {
       // Keep the two main branches on the same axis throughout growth.
       // Three branches can retain one mirror axis by splitting one side.
@@ -13318,11 +13340,11 @@
   }
 
   function hubTreeShape(mid,radius,rows,layout,previous) {
-    const counts=[0,0,0];
+    const counts=Array(hubPhaseLimit===4 ? 2 : 3).fill(0);
     function branch(level,dx,dy) {
       const f=1<<level, id=phaseBase(f)+dy*f+dx;
       const children=[];
-      if (f===8) {
+      if (f===hubPhaseLimit) {
         if (!(rows[dy] & (1<<dx))) return null;
       } else {
         for (const a of [0,1]) for (const b of [0,1]) {
@@ -13339,14 +13361,17 @@
     const {radii,rx,ry}=hubTreeBounds(radius,layout.aspect);
     // A sparse layout at a deeper level can require more room along an
     // axis than four corners. Preserve the root pair when that happens.
-    const compact=layout.plan && hubQuadrantPacking(layout.plan,radii[3],layout.aspect<.5);
+    const compact=hubPhaseLimit===4
+      ? hubQuadrantPacking(hubSmallPlan(radii[2],layout.aspect),1,layout.aspect<.5)
+      : layout.plan && hubQuadrantPacking(layout.plan,radii[3],layout.aspect<.5);
+    const dense=counts.map((n,i)=>i ? 4 : n);
     const pack=(counts[0]===4 && compact)
       || hubTreePacking(radii,counts,0,layout.rx,layout.ry)
-      || hubTreePacking(radii,[counts[0],4,4],0,layout.rx,layout.ry)
+      || hubTreePacking(radii,dense,0,layout.rx,layout.ry)
       || compact
       || hubTreePacking(radii,[4,4,4],0,layout.rx,layout.ry)
       // An overlay may extend past the source diamond.
-      || hubTreePacking(radii,[counts[0],4,4],0,rx,ry)
+      || hubTreePacking(radii,dense,0,rx,ry)
       || hubTreePacking(radii,[4,4,4],0,rx,ry);
     function place(node,box,cx,cy) {
       const {f,dx,dy,children}=node;
@@ -13381,12 +13406,12 @@
     const halfH=Math.max(1,Math.min(cy,h-cy)-pad);
     const aspect=pinnedHubLayout?.aspect ?? halfW/(halfW+halfH);
     if (hubFit?.w===w && hubFit.h===h && hubFit.inset===inset && hubFit.pad===pad &&
-        hubFit.layout.rows===rows && hubFit.layout.aspect===aspect) return hubFit.layout;
+        hubFit.limit===hubPhaseLimit && hubFit.layout.rows===rows && hubFit.layout.aspect===aspect) return hubFit.layout;
     const {rx,ry,plan}=hubTreeFit(rows,aspect);
     // The lattice stays native. Only its projection can be fractional.
     const scale=Math.min(1,halfW/rx,halfH/ry);
     const layout={rows,cx,cy,rx,ry,aspect,scale,plan};
-    hubFit={w,h,inset,pad,layout};
+    hubFit={w,h,inset,pad,layout,limit:hubPhaseLimit};
     return layout;
   }
 
@@ -13464,7 +13489,7 @@
     // A new phase can appear without increasing the outer radius.
     const {radius,rows}=hubTreeOccupancy(W,val,data);
     const last=hubPhaseBuffer;
-    if (last.radius!==radius || last.aspect!==layout.aspect ||
+    if (last.radius!==radius || last.aspect!==layout.aspect || last.rows.length!==rows.length ||
         rows.some((mask,i)=>mask!==last.rows[i])) {
       last.shape=hubTreeShape((W-1)/2,radius,rows,layout,last.shape?.positions);
       last.aspect=layout.aspect;
@@ -13932,6 +13957,13 @@
       }
       const phaseGrid = hubTreeActive() && !compare && !wave && !assembly && !cycling
         ? hubPhaseScreen(w,h,ratio,scale) : null;
+      if (hubPlayer) {
+        const count=phaseGrid ? hubPhaseCount() : 0;
+        if (sentHubPhaseCount!==count) {
+          sentHubPhaseCount=count;
+          window.parent.postMessage({type:"zerk-hub-phase-count",count},hubTargetOrigin);
+        }
+      }
       const grid = {x,y,scale,width:w,height:h,center,square:options.square};
       const gridKey = JSON.stringify(grid);
       // Keep the previous composite until all layers share both this step and camera.
@@ -28193,6 +28225,9 @@
       if (sharedScene.ink) inkLab?.load(sharedScene.ink);
       restore(sharedScene.settings);
     } else sharedScene = loadShareScene(hubPlayer && query.get("preset") === "pendulum");
+    // Snapshots saved before the switch used the full tree.
+    if (hubPhasePreset && hubSnapshot && sharedScene?.hubView)
+      hubPhaseLimit=sharedScene.hubView.phaseCount===21 ? 4 : 8;
     if (!sharedScene && !variantPane && !scenePlayer) {
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey)) ??
@@ -29149,7 +29184,9 @@
         return;
       }
       if (event.data?.type === "zerk-hub-view") {
-        if (event.data.center === true && field) {
+        const toggle=event.data.togglePhases===true && hubTreeActive();
+        if (toggle) hubPhaseLimit=hubPhaseLimit===4 ? 8 : 4;
+        if ((toggle || event.data.center === true) && field) {
           if (hubTreeActive()) {
             pinnedHubLayout=null;
             fit();
@@ -30010,7 +30047,8 @@
       if (fitWindow) scene.fitWindow=true;
       scene.hubView={
         side:displayedHubSide,direction:playDirection,
-        grid:hubPhasePreset,aspect:(pinnedHubLayout || hubFit?.layout)?.aspect,
+        grid:hubPhasePreset,phaseCount:hubPhasePreset ? hubPhaseCount() : undefined,
+        aspect:(pinnedHubLayout || hubFit?.layout)?.aspect,
         panX:hubPhasePan.x,panY:hubPhasePan.y,
         background:!fieldBoard.classList.contains("romb-field-without-background"),
         guide:screenGuide?.capture(),lens:hubOptics?.capture()

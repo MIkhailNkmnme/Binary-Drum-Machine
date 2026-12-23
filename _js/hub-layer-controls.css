@@ -131,7 +131,15 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
 #hubSceneZoomValue { top:22px; }
 #hubSceneViewButtons #hubSceneZoomBelow { bottom:22px; }
 #hubSceneViewButtons #hubSceneZoomBelow:not([data-unit]) { color:#ff8686; }
-@media (max-height:460px) {
+#hubSceneViewButtons [data-hub-view="phases"] { --view-accent:#ff93cf; }
+#hubSceneViewButtons [data-hub-view="phases"] span {
+  display:block; width:18px; margin:auto; font:700 12px/12px monospace;
+  text-align:center; opacity:.58;
+}
+#hubSceneViewButtons [data-hub-view="phases"] span + span { border-top:1px solid var(--view-accent); }
+#hubSceneViewButtons [data-hub-view="phases"][aria-pressed="false"] span:first-of-type,
+#hubSceneViewButtons [data-hub-view="phases"][aria-pressed="true"] span:last-of-type { opacity:1; }
+@media (max-height:520px) {
   body:not(.hubLayerZen) #hubSceneViewButtons { display:grid; grid-template-columns:repeat(2,44px); }
   #hubSnapshotStatus { right:106px; max-width:calc(100vw - 118px); }
   /* Keep the zoom indicators next to Zen, with room for 01 on the left. */
@@ -141,6 +149,7 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
   #hubSceneViewButtons [data-hub-view="center"] { grid-area:1 / 2; }
   #hubSceneViewButtons [data-hub-view="lens"] { grid-area:2 / 2; }
   #hubSceneViewButtons [data-hub-view="save"] { grid-area:3 / 2; }
+  #hubSceneViewButtons [data-hub-view="phases"] { grid-area:4 / 1; }
 }
 @media (max-height:360px) {
   body:not(.hubLayerZen) #hubSceneViewButtons { bottom:calc(40px + env(safe-area-inset-bottom)); }

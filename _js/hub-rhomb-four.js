@@ -62,7 +62,7 @@
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','712');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','713');
     if (!feed && openingSnapshot) {
       const {code,grid}=openingSnapshot;
       openingSnapshot=null;
@@ -367,6 +367,7 @@
   blendMenu.addEventListener('keydown',event=>{if(event.key==='Escape'){blendMenu.open=false;event.stopPropagation();blendMenu.querySelector('summary').focus();}});
   toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));});
   const lensButton=document.querySelector('[data-hub-view="lens"]');
+  const phaseCountButton=document.querySelector('[data-hub-view="phases"]');
   const digitButton=document.querySelector('[data-hub-view="digits"]');
   let lensOpen=false;
   function syncLens(){
@@ -476,6 +477,10 @@
         return;
       }
       if(button.dataset.hubView==='zen'){setZen(!zen);return;}
+      if(button===phaseCountButton){
+        send(rhomb,{type:'zerk-hub-view',togglePhases:true});
+        return;
+      }
       if(button.dataset.hubView==='center'){
         send(rhomb,{type:'zerk-hub-view',center:true});
         if(state.layers.triangle.enabled)send(triangle,{type:'zerk-hub-view',center:true});
@@ -558,6 +563,14 @@
     }
     if(event.data?.type==='zerk-hub-fractal-state'){fractalActive=event.data.active===true;fractalButton.setAttribute('aria-pressed',String(state.layers.rhomb.enabled&&fractalActive));buttons.find(button=>button.dataset.hubScene==='rhomb')?.setAttribute('aria-pressed',String(state.layers.rhomb.enabled&&!fractalActive));return;}
     if(event.data?.type==='zerk-hub-phase-view') { document.body.classList.toggle('hubPhaseView',event.data.open===true); return; }
+    if(event.data?.type==='zerk-hub-phase-count') {
+      const {count}=event.data;
+      phaseCountButton.hidden=count!==21 && count!==85;
+      phaseCountButton.setAttribute('aria-pressed',String(count===85));
+      phaseCountButton.title=count===85 ? 'Оставить 21 фазу' : 'Показать все 85 фаз';
+      phaseCountButton.setAttribute('aria-label','21 / 85 · '+phaseCountButton.title);
+      return;
+    }
     if(event.data?.type==='zerk-hub-digit-state') {
       const {available,enabled}=event.data;
       if (typeof available!=='boolean' || typeof enabled!=='boolean') return;
