@@ -1,6 +1,6 @@
 # Зеркалиус · Хаб · 0–1024
 
-[Два MP4 в GitHub Releases](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/hub-336-1024-2026-12-23)
+[Смотреть на YouTube · Mikhail Nikname](https://youtu.be/vjKL29YyYUs) · [Два MP4 в GitHub Releases](https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases/tag/hub-336-1024-2026-12-23)
 
 На отметке 00:14 виден кадр 336, из которого сохранены [настройки Хаба](scene.json). По вертикали маятник идёт в режиме «Подряд», горизонтальный ход выключен. N = 512, высота равна 3N/2. Сетка Серпинского движется к центру по двум осям. С полем её объединяет XOR.
 
