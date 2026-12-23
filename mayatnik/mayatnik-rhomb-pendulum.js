@@ -9725,7 +9725,7 @@
   }
   // Row zero keeps the four live phases. Read the other rows on a private
   // pendulum with the same route, apex side and ink as the main transport.
-  function stackFrame(tree) {
+  function composeAlternatingPhaseRows(tree) {
     const {dir,rows}=phaseStack, stride=dir*stepCount();
     const targets=Array.from({length:rows},(_,i)=>frame+i*stride);
     const valid=targets.filter(n=>n>=0 && n<=maxFrame);
@@ -10082,7 +10082,7 @@
     stackWaiting=null;
     if (tree && stackActive() && !privateRunDepth) {
       if (seekTarget!==null || pending) return;
-      tree=stackFrame(tree);
+      tree=composeAlternatingPhaseRows(tree);
       if (!tree) { stackWaiting=frame; redraw(); return; }
     } else if (!privateRunDepth) stackMemory=null;
     if (!tree) treeTiles=null;
