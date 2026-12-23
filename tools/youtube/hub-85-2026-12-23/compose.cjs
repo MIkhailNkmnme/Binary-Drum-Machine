@@ -6,19 +6,26 @@ const W=2400,H=1350,N=1023,mid=511;
 for (const font of ['ZerkSerp','IBMPlexMono-Bold'])
   if(!GlobalFonts.registerFromPath(path.resolve(__dirname,'../../../_fonts',font+'.ttf'),font))throw Error(font);
 const canvas=createCanvas(W,H),ctx=canvas.getContext('2d'),img=ctx.createImageData(W,H);
-const raster=new Uint32Array(img.data.buffer),map=new Int32Array(W*H).fill(-1);
-const layout=require('../../../mayatnik/rhomb-85.js')(mid+1);
-for(const {f,dx,dy,x,y,flip} of layout.tiles){
-  for(let r=dy,Y=H/2+y;r<N;r+=f,Y++){
-    for(let c=dx,X=W/2+x;c<N;c+=f,X++){
-      if(Math.abs(c-mid)+Math.abs(r-mid)>mid)continue;
-      const i=Y*W+X;
-      if(X<0||Y<0||X>=W||Y>=H||map[i]!==-1)throw Error('Phase overlap or overflow '+[X,Y,f]);
-      map[i]=flip ? N*N-1-r*N-c : r*N+c;
+const raster=new Uint32Array(img.data.buffer);
+function phaseMap(exchanged){
+  const map=new Int32Array(W*H).fill(-1);
+  const layout=require('../../../mayatnik/rhomb-85.js')(mid+1,exchanged);
+  for(const {f,dx,dy,x,y,flip} of layout.tiles){
+    for(let r=dy,Y=H/2+y;r<N;r+=f,Y++){
+      for(let c=dx,X=W/2+x;c<N;c+=f,X++){
+        if(Math.abs(c-mid)+Math.abs(r-mid)>mid)continue;
+        const i=Y*W+X;
+        if(X<0||Y<0||X>=W||Y>=H||map[i]!==-1)throw Error('Phase overlap or overflow '+[X,Y,f]);
+        map[i]=flip ? N*N-1-r*N-c : r*N+c;
+      }
     }
   }
+  return map;
 }
+const layouts=[phaseMap(false),phaseMap(true)];
 function draw(i,buf){
+  // Sample zero starts the film. The 393rd picture starts at 78.4 s.
+  const map=layouts[Number(i>=392||!!process.env.CARD)];
   const pixels=new Uint32Array(buf.buffer,buf.byteOffset,N*N);
   for(let j=0;j<map.length;j++)raster[j]=map[j]===-1?0xff070707:pixels[map[j]]||0xff070707;
   ctx.putImageData(img,0,0);
@@ -38,7 +45,7 @@ function draw(i,buf){
   ctx.fillStyle='#d6c3ee';ctx.fillText('1001100.online',x+68,H-14);
 }
 async function main(){
-  for(let i=sample!==undefined?Number(sample):0;i<count;i++){
+  for(let i=sample!==undefined?Number(sample):Number(process.env.FROM||0);i<Math.min(count,Number(process.env.UNTIL||count));i++){
     const file=path.join(base,'source',String(i).padStart(4,'0')+'.rgba.deflate');
     let wait=0;
     while(!fs.existsSync(file)){
@@ -55,7 +62,7 @@ async function main(){
       fs.writeFileSync(name+'-preview.png',small.toBuffer('image/png'));
       return;
     }
-    if(!process.stdout.write(ctx.getImageData(0,0,W,H).data))await new Promise(resolve=>process.stdout.once('drain',resolve));
+    await new Promise((resolve,reject)=>process.stdout.write(canvas.data(),err=>err?reject(err):resolve()));
   }
 }
 main().catch(err=>{console.error(err);process.exitCode=1});

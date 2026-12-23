@@ -1,10 +1,12 @@
 // One set of integer sample coordinates shared by Romb-2 and the movie.
-// The virtual field for a lower tile is the source traversed in reverse.
+// The virtual field for a rotated tile is the source traversed in reverse.
 (function () {
   'use strict';
-  function layout(rows) {
+  function layout(rows,exchanged=true) {
     const mid=rows-1, q=Math.ceil(rows/8)+1, tiles=[];
     function tile(f,dx,dy,cx,cy) {
+      // Exchange the centres across the horizontal axis. Keep the original
+      // phase and its orientation together, including the old lower group's turn.
       const flip=cy>0;
       function axis(d,c) {
         const anchor=Math.floor((mid-d+f/2)/f);
@@ -12,7 +14,7 @@
         const last=2*mid-d;
         return [last%f,c-(Math.floor(last/f)-anchor)];
       }
-      const [u,x]=axis(dx,cx*q), [v,y]=axis(dy,cy*q);
+      const [u,x]=axis(dx,cx*q), [v,y]=axis(dy,(exchanged ? -cy : cy)*q);
       tiles.push({f,dx:u,dy:v,x,y,flip});
     }
     // A quarter uses 18 by 10 pitches. Keep the same residue at each
@@ -41,8 +43,8 @@
   Object.assign(scene.settings,{step:16,speed:40});
   presets.unshift({
     id:'mirror-85',theme:'phases',name:'85 фаз · Зеркало по горизонтали',shortName:'85 · Зеркало',
-    description:'N = 512. Отрицательная ветвь маятника. Центральный ромб и 42 верхние фазы прямые, 42 нижние повёрнуты на 180°. Шаг 16, интервал 200 мс. Все центры неподвижны.',
-    source:base.source,sharedSnapshot:true,scene,preview:'preset-previews/mirror-85.png',
+    description:'N = 512. Отрицательная ветвь маятника. Центральный ромб и 42 нижние фазы прямые, 42 верхние повёрнуты на 180°. Шаг 16, интервал 200 мс. Все центры неподвижны.',
+    source:base.source,sharedSnapshot:true,scene,preview:'preset-previews/mirror-85.png?v=2',
     provenance:{kind:'adapted',base:base.id,overrides:{mirror85:true,apexSide:-1,frame:16,'settings.step':16,'settings.speed':40}}
   });
 })();
