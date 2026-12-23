@@ -13186,6 +13186,50 @@
     return {rx,ry:span[0]-rx,radii};
   }
 
+  // One quadrant of the full tree. The pitch is the inclusive radius of a
+  // leaf, so radii at successive levels fit in 8, 4, 2 and 1 pitches.
+  // For each quadrant size: branch centre, then four child centres with
+  // their horizontal leaf offset (vertical offset is its complement to 3).
+  // Each reflected group fits inside its quadrant. The L1 distance
+  // between any two centres is at least the sum of their radii.
+  const hubQuadrants=[
+    [13,13,6,6, [[2,10,1],[7,11,2],[10,2,2],[11,7,1]]],
+    [14,12,4,8, [[8,4,1],[9,9,1],[11,3,1],[12,8,1]]],
+    [16,11,7,5, [[3,9,2],[11,9,2],[12,2,2],[13,5,2]]],
+    [18,10,9,5, [[4,8,2],[14,2,2],[14,8,2],[15,5,2]]],
+    [20,9,7,5,  [[12,2,2],[12,6,1],[16,6,2],[17,3,2]]],
+    [23,8,8,4,  [[14,2,2],[14,6,2],[19,3,2],[20,6,2]]]
+  ];
+
+  function hubTreeFit(rows,aspect) {
+    const {rx,ry,radii}=hubTreeBounds(rows,aspect), pitch=radii[3];
+    const portrait=aspect<.5;
+    const cost=(u,v)=>Math.max(u/aspect,v/(1-aspect));
+    let best={rx,ry,plan:null}, score=cost(rx,ry);
+    for (const plan of hubQuadrants) {
+      const x=pitch*plan[portrait ? 1 : 0], y=pitch*plan[portrait ? 0 : 1];
+      const next=cost(x,y);
+      if (next<score) {
+        best={rx:x,ry:y,plan};
+        score=next;
+      }
+    }
+    return best;
+  }
+
+  function hubQuadrantPacking(plan,pitch,portrait) {
+    const [,,a,b,groups]=plan;
+    const signs=[[-1,-1],[-1,1],[1,-1],[1,1]];
+    return {slots:signs.map(([sx,sy])=>{
+      const offset=(x,y)=>portrait ? [y*sy*pitch,x*sx*pitch] : [x*sx*pitch,y*sy*pitch];
+      const slots=groups.map(([x,y,u])=>{
+        const leaves=signs.map(([i,j])=>offset(i*u,j*(3-u)));
+        return [...offset(x-a,y-b),{slots:leaves}];
+      });
+      return [...offset(a,b),{slots}];
+    })};
+  }
+
   // Each bit of a row mask represents a residue modulo 8, including zeros.
   // The outermost cells of a row also determine its maximum L1 distance.
   function hubTreeOccupancy(W,val,data) {
@@ -13295,8 +13339,11 @@
     const {radii,rx,ry}=hubTreeBounds(radius,layout.aspect);
     // A sparse layout at a deeper level can require more room along an
     // axis than four corners. Preserve the root pair when that happens.
-    const pack=hubTreePacking(radii,counts,0,layout.rx,layout.ry)
+    const compact=layout.plan && hubQuadrantPacking(layout.plan,radii[3],layout.aspect<.5);
+    const pack=(counts[0]===4 && compact)
+      || hubTreePacking(radii,counts,0,layout.rx,layout.ry)
       || hubTreePacking(radii,[counts[0],4,4],0,layout.rx,layout.ry)
+      || compact
       || hubTreePacking(radii,[4,4,4],0,layout.rx,layout.ry)
       // An overlay may extend past the source diamond.
       || hubTreePacking(radii,[counts[0],4,4],0,rx,ry)
@@ -13310,9 +13357,9 @@
       if (!children.length) return;
       const order=hubTreeAssignment(children,box.slots,previous);
       children.forEach((child,i)=>{
-        const [u,v]=order[i];
+        const [u,v,branchBox=box.child]=order[i];
         positions[child.id]={u,v};
-        place(child,box.child,cx+u,cy+v);
+        place(child,branchBox,cx+u,cy+v);
       });
     }
     place(root,pack,0,0);
@@ -13335,9 +13382,10 @@
     const aspect=pinnedHubLayout?.aspect ?? halfW/(halfW+halfH);
     if (hubFit?.w===w && hubFit.h===h && hubFit.inset===inset && hubFit.pad===pad &&
         hubFit.layout.rows===rows && hubFit.layout.aspect===aspect) return hubFit.layout;
-    const {rx,ry}=hubTreeBounds(rows,aspect);
-    const scale=1/Math.ceil(Math.max(rx/halfW,ry/halfH));
-    const layout={rows,cx,cy,rx,ry,aspect,scale};
+    const {rx,ry,plan}=hubTreeFit(rows,aspect);
+    // The lattice stays native. Only its projection can be fractional.
+    const scale=Math.min(1,halfW/rx,halfH/ry);
+    const layout={rows,cx,cy,rx,ry,aspect,scale,plan};
     hubFit={w,h,inset,pad,layout};
     return layout;
   }
@@ -13351,7 +13399,7 @@
     hubPhasePan.y=clamp(hubPhasePan.y,-ry,ry);
     const x=Math.round(cx+scale*hubPhasePan.x);
     const y=Math.round(cy+scale*hubPhasePan.y);
-    return {x,y,scale,rx,ry,aspect:fit.aspect,left:x-rx*scale,right:x+rx*scale,top:y-ry*scale,bottom:y+ry*scale};
+    return {x,y,scale,rx,ry,aspect:fit.aspect,plan:fit.plan,left:x-rx*scale,right:x+rx*scale,top:y-ry*scale,bottom:y+ry*scale};
   }
 
   // Draw the same residues at 1:1 in small blocks, then average their
@@ -13363,7 +13411,15 @@
       x+Math.ceil((lo-dx)/f),y+Math.ceil((lo-dy)/f),
       x+Math.ceil((hi-dx)/f),y+Math.ceil((hi-dy)/f)
     ]);
-    const step=Math.round(1/scale);
+    // Match averageColors: a fractional cell can cover two pixels per axis.
+    // Feed the lens every contributing bit, not just the top-left sample.
+    const step=1/scale, aligned=Number.isInteger(step);
+    function mark(sx,sy,bit) {
+      if (sx<0 || sx>=width || sy<0 || sy>=height) return;
+      const at=sy*width+sx;
+      if (shown[at]===-1) shown[at]=bit;
+      else if (shown[at]!==bit) shown[at]=-2;
+    }
     window.MayatnikRhombFreePhases.averageColors({width,height,scale,x,y,words,boxes,
       paint(block,bx,by) {
         block.pixels.fill(0);
@@ -13376,17 +13432,20 @@
           for (let v=top;v<bottom;v++) {
             let i=(dy+(v-tile.y)*f)*W+dx+(left-tile.x)*f;
             let p=(v-by)*block.width+left-bx;
-            const sy=y+Math.floor(v/step);
+            const py=y+v*scale,sy=aligned ? y+Math.floor(v/step) : Math.floor(py);
             for (let u=left;u<right;u++,i+=f,p++) {
               if (!data[i]) continue;
               block.pixels[p]=data[i];
               // Only a uniform group has an unambiguous bit for the lens.
-              if (!shown || sy<0 || sy>=height) continue;
-              const sx=x+Math.floor(u/step);
-              if (sx<0 || sx>=width) continue;
-              const at=sy*width+sx, bit=val[i];
-              if (shown[at]===-1) shown[at]=bit;
-              else if (shown[at]!==bit) shown[at]=-2;
+              if (!shown) continue;
+              if (aligned) { mark(x+Math.floor(u/step),sy,val[i]); continue; }
+              const px=x+u*scale,sx=Math.floor(px);
+              mark(sx,sy,val[i]);
+              if (px+scale>sx+1) mark(sx+1,sy,val[i]);
+              if (py+scale>sy+1) {
+                mark(sx,sy+1,val[i]);
+                if (px+scale>sx+1) mark(sx+1,sy+1,val[i]);
+              }
             }
           }
         }
@@ -24236,7 +24295,7 @@
       if (mainView && hubTreeActive()) {
         const ratio=devicePixelRatio || 1;
         const layout=hubPhaseLayout(Math.round(rect.width*ratio),Math.round(rect.height*ratio),ratio);
-        if (layout && camera.scale===layout.scale) camera.scale=null;
+        if (layout && physicalScale===layout.scale) camera.scale=null;
         // Every reduced zoom step returns the whole tree to the screen centre.
         // Keep explicit drags between zoom steps and cursor anchoring at 1:1 and above.
         if (layout && camera.scale!==null && camera.scale>=1) {
@@ -24284,11 +24343,17 @@
       if (factor === 1) return;
       // Adjacent steps: … 1/3, 1/2, 1/1, 2/1, 3/1 …
       const direction = factor > 1 ? 1 : -1;
+      const tree=mainView && hubTreeActive();
       const level = current >= 1 ? current : 2 - Math.round(1 / current);
-      const next = level + direction;
+      // A fitted tree can lie between adjacent reciprocal zoom steps.
+      const next = tree && current<1 && current===fitScale
+        ? 2-(direction>0 ? Math.ceil(1/current) : Math.floor(1/current))+direction
+        : level+direction;
       const maxDivisor = Math.ceil(Math.max(box.right - box.left, box.bottom - box.top));
       const nextScale = next >= 1 ? Math.min(next, Math.max(32, fitScale)) : 1 / Math.min(2 - next, maxDivisor);
-      const scale = limitPixelScale(nextScale, camera);
+      const crossesFit=direction>0 ? current<fitScale && fitScale<=nextScale
+        : current>fitScale && fitScale>=nextScale;
+      const scale = tree && crossesFit ? fitScale : limitPixelScale(nextScale,camera);
       if (area && direction<0 && nextScale<1 && scale>=1) {
         // Return to the strip's fit without changing the normal zoom lock.
         if (current===1 && fitted<1) { fitView(); return true; }
@@ -29085,8 +29150,10 @@
       }
       if (event.data?.type === "zerk-hub-view") {
         if (event.data.center === true && field) {
-          if (hubTreeActive()) hubPhasePan.x=hubPhasePan.y=0;
-          else updateViewBounds(true);
+          if (hubTreeActive()) {
+            pinnedHubLayout=null;
+            fit();
+          } else updateViewBounds(true);
         }
         if (typeof event.data.lens === "boolean") hubOptics?.show(event.data.lens);
         if (typeof event.data.zen === "boolean") {
