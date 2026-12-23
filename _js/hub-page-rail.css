@@ -7,24 +7,36 @@
 }
 .hubRailScroll { display:contents; }
 body.hubShardUI #hubSidebarMenu.hubRailReady {
+  top:env(safe-area-inset-top,0px);
   overflow:visible; pointer-events:none;
 }
 #hubSidebarMenu.hubRailReady .hubRailScroll {
   /* The centre and the four corners share a square. Diagonals and
      displacements are integer CSS pixels at every breakpoint. */
-  --big:86px; --small:42px; --offset:33px; --half-overlap:8px; --dock:0px;
+  --big:86px; --small:42px; --offset:33px; --half-overlap:8px;
   --cluster:calc(var(--small) + 2 * var(--offset));
   --pitch:calc(var(--cluster) + 4px);
   --label-width:min(342px,calc(100vw - 3 * var(--pitch) - 74px));
-  position:absolute; inset:0 auto 0 6px; display:grid;
-  grid-template-columns:repeat(3,var(--cluster)); grid-template-rows:16px minmax(0,1fr);
+  position:absolute; inset:0 auto 0 calc(6px + env(safe-area-inset-left,0px)); display:grid;
+  grid-template-columns:repeat(3,var(--cluster)); grid-template-rows:minmax(0,1fr);
   gap:4px; pointer-events:none;
 }
+/* Leave all three headings at the safe top edge. The open menu has
+   its own folding control, with the version just below its tip. */
+body.hubMenuOpen {
+  --menu-edge:calc(6px + env(safe-area-inset-right,0px));
+  --menu-width:min(96px,calc(100vw - 258px));
+}
+body.hubMenuOpen #hubMenuDrawer {
+  left:auto; right:var(--menu-edge); width:var(--menu-width);
+}
+body.hubMenuOpen #hubMenuHandle { width:100%; height:calc(var(--menu-width) / 2); }
 #hubSidebarMenu.hubRailReady .hubRailScroll > .ver {
-  grid-column:1/-1; grid-row:1; margin:0!important;
+  position:fixed!important; top:calc(env(safe-area-inset-top,0px) + var(--menu-width) / 2 + 2px); left:auto;
+  right:var(--menu-edge)!important; width:var(--menu-width); margin:0!important; text-align:center; pointer-events:none;
 }
 #hubSidebarMenu.hubRailReady .hubRailScroll > details.panel {
-  grid-row:2; position:relative; min-height:0; align-self:stretch;
+  grid-row:1; position:relative; min-height:0; align-self:stretch;
   background:none; border:none; padding:0; overflow:visible;
 }
 #pnMain { --rail-ink:#ffa665; --rail-face:#271d17; --rail-active:#663a1b; --lead:calc(3 * var(--pitch)); }
@@ -45,7 +57,7 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
 /* Transparent space between the cluster and its label passes pointer
    events through to the neighbouring columns and the field. */
 #hubSidebarMenu.hubRailReady .hubRailWindow {
-  position:absolute; inset:calc(26px + var(--dock)) auto 0 0; width:calc(var(--lead) + var(--label-width));
+  position:absolute; inset:26px auto 0 0; width:calc(var(--lead) + var(--label-width));
   overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:none;
   touch-action:pan-y; scroll-snap-type:y proximity; pointer-events:none;
 }
@@ -134,6 +146,16 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is(:hover,:focus-visible) {
 @media(max-width:959px) {
   #hubSidebarMenu.hubRailReady .hubRailScroll { --big:72px; --small:36px; --offset:28px; --half-overlap:7px; }
 }
+@media(max-width:779px) {
+  /* On narrow displays the scene tabs share this row with the open menu. */
+  body.hubMenuOpen #hubSidebarMenu.hubRailReady::before {
+    content:""; position:fixed; inset:0 0 auto; height:calc(38px + env(safe-area-inset-top,0px));
+    background:#091923; pointer-events:auto;
+  }
+}
+@media(max-width:359px) {
+  body.hubMenuOpen #hubMenuHandle { font-size:10px; padding-top:2px; }
+}
 @media(max-width:599px) {
   #hubSidebarMenu.hubRailReady .hubRailScroll { --big:60px; --small:30px; --offset:24px; --half-overlap:6px; }
   body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
@@ -143,14 +165,16 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg:is(:hover,:focus-visible) {
 @media(max-width:499px) {
   /* Leave all three columns reachable, even on a small touch screen. */
   #hubSidebarMenu.hubRailReady .hubRailScroll {
-    --dock:42px; --label-width:calc(3 * var(--pitch) - 4px);
+    --label-width:calc(3 * var(--pitch) - 4px);
   }
   #hubSidebarMenu.hubRailReady .hubRailWindow { width:var(--cluster); }
   body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
-    position:fixed; inset:calc(98px + env(safe-area-inset-top,0px)) auto auto 6px;
+    /* The rail ends 104px above the bottom, leaving a row above the player. */
+    position:fixed; inset:auto auto calc(60px + env(safe-area-inset-bottom,0px)) calc(6px + env(safe-area-inset-left,0px));
   }
 }
 @media(max-width:309px) {
+  body.hubMenuOpen { --menu-width:clamp(58px,calc(100vw - 228px),80px); }
   #hubSidebarMenu.hubRailReady .hubRailScroll { --big:52px; --small:26px; --offset:21px; --half-overlap:5px; }
 }
 @media(prefers-reduced-motion:reduce) {

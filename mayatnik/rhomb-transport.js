@@ -734,14 +734,9 @@ window.RhombTransport = (() => {
         actualFrame.hidden = actualMarker.hidden;
         if (!playBounds) return;
         if (hubPlayer) {
-          // Stack the labels without displacing either point on the timeline.
-          const tip=actualFrame.hidden ? x : Math.min(x,actualX);
-          brandAnchor.style.setProperty("--hub-fill-tip",tip+"px");
-          // When the labels merge, the small cutout fits inside the large one.
-          const smallTip=actualFrame.hidden ? tip : Math.max(x,actualX);
-          brandAnchor.style.setProperty("--hub-small-tip",smallTip+"px");
-          // Stack just the text. The markers and the drag grip keep their positions.
-          brandAnchor.style.setProperty("--hub-label-shift",smallTip-tip+"px");
+          // Only the calculated tip travels. Both readouts stay at the destination.
+          brandAnchor.style.setProperty("--hub-target-x",x+"px");
+          brandAnchor.style.setProperty("--hub-actual-x",(actualFrame.hidden ? x : actualX)+"px");
           targetFrame.toggleAttribute("data-lower-label",!actualFrame.hidden && x<actualX);
           actualFrame.toggleAttribute("data-lower-label",!actualFrame.hidden && actualX<x);
         }
@@ -781,7 +776,7 @@ window.RhombTransport = (() => {
         actualMarker.style.height = actualHeight + (compact ? 0 : labelLift) + "px";
         targetFrame.style.left = x + "px";
         if (!hubPlayer) targetFrame.style.top = targetBase + "px";
-        actualFrame.style.left = actualX + "px";
+        actualFrame.style.left = (hubPlayer ? x : actualX) + "px";
         if (!hubPlayer) actualFrame.style.top = onGuide ? "var(--panel-guide)" : actualBase - labelLift + "px";
         if (draftTwo) {
           if (!compact) targetFrame.style.setProperty("--romb-stem-height", height + "px");

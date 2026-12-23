@@ -1887,12 +1887,12 @@ html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-
 html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor[data-panel-ends]::before,
 html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor::after {
   height:var(--hub-depth);
-  --tip-x:calc(var(--hub-fill-tip) - var(--origin));
-  --small-tip-x:calc(var(--hub-small-tip) - var(--origin));
+  --actual-x:calc(var(--hub-actual-x) - var(--origin));
+  --target-x:calc(var(--hub-target-x) - var(--origin));
   --play-x:calc(var(--hub-play-left) - var(--origin));
   mask:
-    conic-gradient(from -45deg at var(--tip-x) var(--hub-tip-depth),transparent 0deg 90deg,#000 90deg 360deg),
-    repeating-conic-gradient(from -45deg at var(--small-tip-x) var(--hub-tip-depth),
+    conic-gradient(from -45deg at var(--actual-x) var(--hub-tip-depth),transparent 0deg 90deg,#000 90deg 360deg),
+    repeating-conic-gradient(from -45deg at var(--target-x) var(--hub-tip-depth),
       var(--hub-pair-mask,transparent) 0deg 90deg,transparent 90deg 180deg),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2' preserveAspectRatio='none'%3E%3Cpath d='M1 0L2 1 1 2 0 1Z'/%3E%3C/svg%3E")
     var(--play-x) bottom / var(--hub-play-width) var(--hub-play-height) no-repeat;
@@ -1905,11 +1905,13 @@ html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-
   --origin:var(--hub-fill-left);
   bottom:0; left:var(--origin); width:var(--hub-fill-width,0px);
   clip-path:polygon(0 0,100% 0,calc(100% - var(--hub-fill-end-inset)) 100%,var(--hub-fill-start-inset) 100%);
+  --from-x:min(var(--actual-x),var(--target-x));
+  --to-x:max(var(--actual-x),var(--target-x));
   --green:rgb(54 240 135 / var(--hub-progress-alpha,20%));
   background:linear-gradient(to right,
-    var(--green) var(--tip-x),
-    rgb(172 105 255 / var(--hub-seek-alpha,28%)) var(--tip-x) var(--small-tip-x),
-    var(--green) var(--small-tip-x));
+    var(--green) var(--from-x),
+    rgb(172 105 255 / var(--hub-seek-alpha,28%)) var(--from-x) var(--to-x),
+    var(--green) var(--to-x));
 }
 html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor[data-frame-drag]::after { --hub-progress-alpha:32%; --hub-seek-alpha:42%; }
 html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-actual-frame:not([hidden]),#romb-speed-value) {
@@ -1927,7 +1929,7 @@ html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-
   display:block; height:auto; line-height:1;
   text-box:trim-both cap alphabetic;
 }
-html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-actual-frame)[data-lower-label] > span { align-self:flex-end; translate:var(--hub-label-shift) 0; }
+html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor :is(#romb-brand-target-frame,#romb-brand-actual-frame)[data-lower-label] > span { align-self:flex-end; }
 /* Leave the lower half available for Play and the step labels. */
 html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-brand-frame-grip { inset:0 0 50%; }
 html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-speed-value { top:100%; --romb-pointer-width:calc(2 * var(--hub-depth)); }
