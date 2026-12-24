@@ -254,7 +254,6 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   }
   & .ls-direction [data-search-toggle][aria-expanded=true] { background:#84ede1; color:#07252e; }
   & .ls-field { display:flex; flex:1 1 0; position:relative; min-height:48px; }
-  &[data-excel] .ls-caption { grid-template-columns:30px 40px auto 1fr; }
   /* The row labels and both sliders share the sheet's square-cell coordinates. */
   & .ls-stage {
     --run:calc(var(--limit) * var(--rail-step));
@@ -309,12 +308,6 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       &:focus-visible { outline:1px solid white; outline-offset:1px; }
     }
   }
-  & .ls-caption {
-    display:grid; flex:none; grid-template-columns:30px 40px 1fr; margin-bottom:-4px; text-align:center;
-    padding-left:var(--sheet-inset,0px); color:#adbfca; font-size:11px; line-height:15px;
-  }
-  & [data-stage-text] { padding-inline:6px; color:var(--gold); font-weight:700; white-space:nowrap; }
-  & [data-span] { text-align:right; }
   &[data-vertical][data-excel] .ls-stage {
     writing-mode:vertical-lr; inset-inline-start:12px; cursor:ew-resize;
     --toward:to right; background-size:100% 2px;
@@ -829,7 +822,6 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   }
   &[data-row-sync] [data-pane] {
     & .ls-pane-title { flex:none; white-space:nowrap; }
-    & .ls-caption { height:15px; white-space:nowrap; }
     & footer { height:36px; overflow:auto; scrollbar-width:thin; }
     & .ls-sheet { margin-block:0; }
     & .ls-field::after {
@@ -931,7 +923,6 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     & .ls-group input[type=number] { font-size:13px; }
     & .ls-group input[type=checkbox] { margin:0; }
     & .ls-group:has([data-count]) { flex-basis:120px; }
-    & .ls-caption { overflow:hidden; margin:0; }
     & footer { min-height:36px; gap:1px 6px; font-size:12px; }
     & [data-detail] { overflow:hidden; text-overflow:ellipsis; font-size:12px; }
     & .ls-key-target { clip-path:inset(100%); pointer-events:none; }

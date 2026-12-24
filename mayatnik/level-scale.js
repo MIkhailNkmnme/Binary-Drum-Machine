@@ -833,7 +833,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1170" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1171" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -959,10 +959,6 @@
         </div>
         <div data-lines role="group" aria-label="Все введённые строки"></div>
       </div>
-      <div class="ls-caption">
-        <span>Ряд</span><span title="Чисел в ряду по всей шкале">Всего</span>
-        <output data-stage-text aria-live="polite" hidden></output><span data-span></span>
-      </div>
       <div class="ls-field">
         <div class="ls-view" role="region" aria-label="Числа и ряды вложенной чётности">
           <div class="ls-sheet">
@@ -1039,7 +1035,7 @@
     const levelBar=get('.ls-levels'), allButton=get('[data-all]');
     const hasSelection=()=>total>0 || (editor && zero.checked);
     const step=get('[data-step]'), stepRange=get('[data-step-range]');
-    const rowLabels=get('.ls-row-labels'), stageText=get('[data-stage-text]'), stageRails=[];
+    const rowLabels=get('.ls-row-labels'), stageRails=[];
     // The first number reaching row k is 2^k - 1.
     const maxStage=()=>31-Math.clz32(n+1);
     function setStage(value) {
@@ -1116,7 +1112,7 @@
           tick.toggleAttribute('data-current',Number(tick.textContent)===stage);
         rail.setAttribute('aria-valuemax',limit);
         rail.setAttribute('aria-valuenow',stage);
-        rail.setAttribute('aria-valuetext',stageText.title);
+        rail.setAttribute('aria-valuetext','Уровень '+stage+' из '+limit);
       }
       if(display==='excel') {
         labels.style.setProperty('--limit',maxStage());
@@ -2075,7 +2071,6 @@
       board.toggleAttribute('data-excel',excel);
       board.toggleAttribute('data-unsplit',unsplit());
       levelBar.firstElementChild.textContent=excel ? 'Выделить ряды' : 'Уровни дерева';
-      stageText.hidden=!excel;
       parityButton.setAttribute('aria-pressed',String(bitParity));
       accumulateButton.setAttribute('aria-pressed',String(accumulationOpen));
       board.toggleAttribute('data-accumulating',accumulate);
@@ -2090,13 +2085,6 @@
       trailButton.hidden=!primary || !excel;
       if(main) bitControls.hidden=!showTrail();
       trailButton.setAttribute('aria-pressed',String(excel && trail));
-      if(excel) {
-        const lastStage=maxStage();
-        const text='Уровень '+stage+' из '+lastStage;
-        const short=stage+' / '+lastStage;
-        if(stageText.textContent!==short) stageText.textContent=short;
-        stageText.title=text;
-      }
       stair.setAttribute('aria-pressed',String(showStair));
       board.toggleAttribute('data-highlight-added',display==='mirror' && added.checked);
       for(const button of displays) button.setAttribute('aria-pressed',String(display===button.dataset.display));
@@ -2122,10 +2110,6 @@
       size.value=side;
       if(sizeRange.valueAsNumber!==sizes.indexOf(side)) sizeRange.value=sizes.indexOf(side);
       sizeRange.setAttribute('aria-valuetext',side+' × '+side+' пикс.');
-      const margin=vertical ? (across-plan.lines*side)/2 : (along-(perBand+1)*side)/2;
-      const inset=board.hasAttribute('data-inward-left') ? 0 :
-        board.hasAttribute('data-inward-right') ? margin*2 : margin;
-      board.style.setProperty('--sheet-inset',Math.max(0,inset)+'px');
       sheet.style.setProperty('--rows',plan.lines);
       sheet.style.setProperty('--side',side+'px');
       sheet.style.setProperty('--rail-step',side*axisPitch()+'px');
@@ -2307,10 +2291,6 @@
       const complete=compact || bands>1;
       first=complete ? 1 : clamp(start,1,n);
       last=complete ? n : clamp(end,first,n);
-      const tail=n%perBand;
-      get('[data-span]').textContent=bands>1
-        ? '1–'+n+'  ·  '+Math.floor(n/perBand)+' × '+perBand+(tail?' + '+tail:'')
-        : first+'–'+last+' / '+n;
       const lo=Math.max(1,first-2), hi=Math.min(n,last+2);
       for(const [i,cell] of columns) if(i<lo || i>hi) {
         cell.parentElement.remove();
