@@ -1966,7 +1966,6 @@
           editor.setAttribute('aria-label','Цвета и видимость каждого уровня');
           listButton.setAttribute('aria-expanded',String(open));
           listButton.textContent=open?'Свернуть':'Список';
-          if (levelDock) listButton.dataset.rombHoverTitle=listButton.textContent;
           if (open) {
             change(true);
             syncLevelList();
@@ -2087,11 +2086,11 @@
             });
             remove.setAttribute('aria-label',remove.title);
             if (levelDock && list===quickList) {
-              apply.title=apply.dataset.rombHoverTitle=item.name;
+              apply.removeAttribute('title');
               apply.setAttribute('aria-label',item.name);
               const label=item.name.replace(/^Схема (\d+)$/, '$1');
               apply.replaceChildren(el('span',{textContent:label}));
-              remove.dataset.rombHoverTitle=remove.title;
+              remove.removeAttribute('title');
             }
             list.append(group);
           }
@@ -2174,7 +2173,7 @@
           const save=paletteButton(menu,'','Сохранить текущую палитру',savePalette.onclick);
           save.append(el('span',{textContent:'Сохр.'}));
           save.setAttribute('aria-label',save.title);
-          save.dataset.rombHoverTitle=save.title;
+          save.removeAttribute('title');
           menu.append(quickList);
           levelGroups.append(menu);
           const presetsButton=paletteButton(actions,'Пресеты','Список палитр в этом браузере',()=>{
@@ -2190,7 +2189,8 @@
           presetsButton.dataset.mark='★';
           for (const item of actions.children) {
             item.dataset.userLabel='';
-            item.dataset.rombHoverTitle=item.textContent;
+            if (item.title) item.setAttribute('aria-description',item.title);
+            item.removeAttribute('title');
           }
           closePresetMenu=()=>{
             menu.hidden=true;
@@ -2241,7 +2241,6 @@
         stripButton=el('button',{id:'romb-parity-launcher',type:'button',hidden:true,onclick:strip.open});
         stripButton.toggleAttribute('data-level-pair',!!grid);
         stripButton.innerHTML='<span aria-hidden="true">Л</span>';
-        stripButton.dataset.rombHoverTitle='Лента';
         stripButton.dataset.userLabel='';
         stripButton.setAttribute('aria-label','Показать или скрыть ленту разрядов на поле');
         if (grid) stripButton.setAttribute('aria-description','Esc — выйти из ленты, сохранив палитру.');
@@ -2539,11 +2538,15 @@
             // one follows the sloping side of the strip half of the diamond.
             const space=side ? innerHeight : document.documentElement.clientWidth;
             const actions=[...levelDock.children].filter(item=>!item.hidden);
-            const count=actions.length, gap=2, tail=space-start-span;
+            const count=actions.length, preferred=Math.ceil(count/2), gap=2, tail=space-start-span;
+            // Keep both pairs balanced unless an edge would cut off a button.
             let before=0, pitch=0;
             for (let i=0;i<=count;i++) {
               const fits=Math.min(span/2+gap,i ? start/i : Infinity,i<count ? tail/(count-i) : Infinity);
-              if (fits>pitch || (fits===pitch && i===count-1)) { before=i; pitch=fits; }
+              if (fits>pitch || (fits===pitch && Math.abs(i-preferred)<Math.abs(before-preferred))) {
+                before=i;
+                pitch=fits;
+              }
             }
             // Keep the diamond full size even if a narrow viewport limits
             // the width of the four actions. Only subsequent steps get shorter.

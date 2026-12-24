@@ -1160,7 +1160,10 @@
       (child ? child.document.body : board).append(root);
       move.removeAttribute('data-serp-short');
       move.textContent=child ? 'Вернуть на поле' : 'В отдельное окно';
-      move.title=child ? 'Вернуть ленту на основное поле' : 'Перенести ленту в отдельное окно';
+      const action=child ? 'Вернуть ленту на основное поле' : 'Перенести ленту в отдельное окно';
+      if (levelDock) move.setAttribute('aria-description',action);
+      if (levelDock && !child) move.removeAttribute('title');
+      else move.title=action;
       blocked.hidden=true;
       syncLayout();
       observeRows(child || window);
