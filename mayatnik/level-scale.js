@@ -44,7 +44,7 @@
       const s=resume.settings;
       for(const [name,value] of Object.entries({
         n:s.n,h:s.h,fit:+s.fit,vertical:+s.vertical,up:+s.upward,display:s.display,stage:s.stage,
-        binary:+s.binary,serial:+!!s.serial,ones:+!!s.ones,powers:+!!s.powers,onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
+        binary:+s.binary,serial:+!!s.serial,ones:+!!s.ones,oddRows:+!!(s.oddRows ?? s.powers),onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
         funnel:+s.funnel,pack:+s.packed,added:+s.added,stair:+s.stair,colors:+s.colors,
         bands:s.bands,step:s.step
       })) query.set(name,value);
@@ -85,7 +85,7 @@
           <button type="button" data-trail hidden title="Первый бит у оси. Следующий появляется только при переходе в новый ряд">След битов</button>
           <button type="button" data-binary aria-pressed="false" title="Показать биты под числами и выбрать направление проекции">Биты</button>
           <button type="button" data-ones aria-pressed="false" title="Таблица единиц. У 1 одна клетка, у остальных на одну больше номера">1111</button>
-          <button type="button" data-powers aria-pressed="false" title="В каждой строке 1111 начинать заново с 1, 3, 7, 15…">1, 3, 7…</button>
+          <button type="button" data-odd-rows aria-pressed="false" title="В каждой строке 1111 начинать заново с 1, 3, 5, 7…">1, 3, 5…</button>
           <button type="button" data-serial aria-pressed="false" title="Сквозная нумерация в Битах. Единицы — 1, 3, 5… Нули — 2, 4, 6…">1, 3 / 2, 4</button>
           <button type="button" data-display="parity" title="1 — нечётные, 0 — чётные">0/1</button>
           <button type="button" data-display="mask" title="1 — есть номер, 0 — пусто внутри границ">Маска</button>
@@ -105,7 +105,7 @@
           <input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric">
           <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
         </div>
-        <a class="gz-hx" href="romb-2.html?v=1144" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1145" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -366,16 +366,17 @@
       resize(n);
       save();
     };
-    const powersButton=get('[data-powers]'), bitTotal=get('[data-bit-total]'), onesTotal=get('[data-ones-total]');
-    let powers=query?.has('powers') ? query.get('powers')==='1' : !query?.has('display') && !!saved.powers;
+    const oddRowsButton=get('[data-odd-rows]'), bitTotal=get('[data-bit-total]'), onesTotal=get('[data-ones-total]');
+    const oddOption=query?.get('oddRows') ?? query?.get('powers');
+    let oddRows=oddOption!=null ? oddOption==='1' : !query?.has('display') && !!(saved.oddRows ?? saved.powers);
     const onesButton=get('[data-ones]'), onesControl=get('.ls-ones-control');
     const onesSlider=get('[data-ones-step]'), onesCount=get('[data-ones-count]');
     const onesLength=i=>i===1 ? 1 : i+1;
     let ones=query?.has('ones') ? query.get('ones')==='1' : !query?.has('display') && !!saved.ones;
-    if(query?.get('powers')==='1' && !query.has('ones')) ones=true;
-    powersButton.onclick=()=>{
+    if(oddOption==='1' && !query.has('ones')) ones=true;
+    oddRowsButton.onclick=()=>{
       if(drag) return;
-      powers=!ones || !powers;
+      oddRows=!ones || !oddRows;
       ones=true;
       layout();
       save();
@@ -384,7 +385,7 @@
     let onesStep=integer(query?.get('onesStep') ?? (query?.has('ones')?0:saved.onesStep),0,maximum+1,0);
     function syncOnes() {
       onesButton.setAttribute('aria-pressed',String(ones));
-      powersButton.setAttribute('aria-pressed',String(ones && powers));
+      oddRowsButton.setAttribute('aria-pressed',String(ones && oddRows));
       onesControl.hidden=!ones;
       onesTotal.hidden=!ones;
       bitTotal.hidden=!projectBits();
@@ -525,7 +526,7 @@
       };
     }
     function settings() {
-      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,binary,serial,ones,powers,onesStep,flow,crossAxis,
+      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,binary,serial,ones,oddRows,onesStep,flow,crossAxis,
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
         bands:mode,step:stride};
     }
@@ -544,8 +545,9 @@
         else url.searchParams.delete('serial');
         if(ones) url.searchParams.set('ones','1');
         else url.searchParams.delete('ones');
-        if(ones && powers) url.searchParams.set('powers','1');
-        else url.searchParams.delete('powers');
+        url.searchParams.delete('powers');
+        if(ones && oddRows) url.searchParams.set('oddRows','1');
+        else url.searchParams.delete('oddRows');
         if(ones && onesStep) url.searchParams.set('onesStep',onesStep);
         else url.searchParams.delete('onesStep');
         if(binary) {
@@ -733,7 +735,7 @@
         const extent=ones ? onesLength(Math.min(n,(b+1)*length)) : 0;
         groups.push({offset,order,depth:order.filter(r=>r>=0).length,bitEnd,onesStart,extent});
         // Reserve the full width even when the trace is only one cell long.
-        offset+=onesStart+(ones ? 2+extent+(powers?2:0) : 0)+(showIndex()?0:1);
+        offset+=onesStart+(ones ? 2+extent+(oddRows?2:0) : 0)+(showIndex()?0:1);
       }
       return {groups,lines:showIndex()?offset:offset-1};
     }
@@ -898,8 +900,8 @@
       col.append(stack);
     }
     const formatCount=new Intl.NumberFormat('ru-RU');
-    const powerCell=k=>(1n<<BigInt(k))-1n;
-    const powerSum=k=>(2n<<BigInt(k))-2n-BigInt(k);
+    // The sum of the first k odd numbers is k².
+    const sumOfSquares=k=>k*(k+1)*(2*k+1)/6;
     function showTotal(out,name,count,sum) {
       const label=name+' · единиц '+formatCount.format(count);
       const text=sum===null?'':formatCount.format(sum);
@@ -922,8 +924,8 @@
       // Rows 2..a are complete. Remaining rows stop at the trace limit.
       const a=Math.max(1,Math.min(n,limit-1));
       const count=1+(a-1)*(a+4)/2+(n-a)*limit;
-      const sum=powers ? 1n+(1n<<BigInt(a+3))-16n-BigInt(2*(a-1)+(a+1)*(a+2)/2-3)
-        +BigInt(n-a)*powerSum(limit) : null;
+      // Complete lengths are 1, 3, 4, …, a+1. Skip the missing length 2.
+      const sum=oddRows ? sumOfSquares(a+1)-4+(n-a)*limit*limit : null;
       showTotal(onesTotal,'1111',count,sum);
     }
     function totalsFor({bitEnd,onesStart,extent}) {
@@ -933,7 +935,7 @@
         if(numbered) fields.push({at:at+1,key:source+'Sum',label:'Σ',title:'Сумма подписей',width:2});
       }
       if(projectBits()) add(bitEnd,'bits',serial);
-      if(ones) add(onesStart+1+extent,'ones',powers);
+      if(ones) add(onesStart+1+extent,'ones',oddRows);
       return fields;
     }
     function writeNumber(el,value) {
@@ -976,11 +978,11 @@
       if(col.dataset.shown!==String(length)) {
         col.dataset.shown=length;
         writeNumber(col.querySelector('[data-sum="ones"]'),length);
-        if(powers) writeNumber(col.querySelector('[data-sum="onesSum"]'),powerSum(length));
+        if(oddRows) writeNumber(col.querySelector('[data-sum="onesSum"]'),length*length);
       }
-      if(!powers) return;
+      if(!oddRows) return;
       // Only materialise visible labels, even when the table contains 65536 rows.
-      const run=col.querySelector('.ls-powers');
+      const run=col.querySelector('.ls-odd-rows');
       const scroll=vertical?view.scrollLeft:view.scrollTop;
       const room=vertical?view.clientWidth:view.clientHeight;
       const base=section.offset+section.onesStart+1;
@@ -995,14 +997,8 @@
         cell.dataset.n=i;
         cell.style.setProperty('--k',k-1);
         const number=document.createElement('b');
-        if(k<=26) {
-          writeNumber(number,powerCell(k));
-          cell.title=number.title;
-        } else {
-          number.textContent='2^'+k+'−1';
-          number.style.setProperty('--chars',number.textContent.length);
-          cell.onpointerenter=()=>{ cell.title=String(powerCell(k)); };
-        }
+        writeNumber(number,2*k-1);
+        cell.title=number.title;
         cell.append(number);
         run.append(cell);
       }
@@ -1033,7 +1029,7 @@
       number.textContent=i;
       const run=document.createElement('div');
       run.className='ls-ones-run';
-      if(powers) run.classList.add('ls-powers');
+      if(oddRows) run.classList.add('ls-odd-rows');
       run.style.setProperty('--start',section.onesStart+1);
       run.style.setProperty('--count',length);
       run.dataset.parity=i%2?'odd':'even';
@@ -1177,7 +1173,7 @@
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
-      const key=[vertical,upward,compact,perBand,bands,display,ones,powers,serial,showTrail(),projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
+      const key=[vertical,upward,compact,perBand,bands,display,ones,oddRows,serial,showTrail(),projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
         sections=plan.groups;
