@@ -121,7 +121,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     & .ls-direction { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; background:#273f50; }
     & .ls-direction button { min-width:0; padding:2px 0; font:500 12px/17px system-ui,sans-serif; }
     & [data-axes] { grid-template-columns:repeat(3,minmax(0,1fr)); }
-    & [data-edges], & [data-clear-search] { grid-column:1 / -1; }
+    & [data-scope=all], & [data-edges], & [data-clear-search] { grid-column:1 / -1; }
     & .ls-direction:has([data-result]) { grid-template-columns:22px minmax(0,1fr) 22px; }
     & button:disabled { opacity:.48; cursor:default; }
     & .ls-direction :is([data-back],[data-next]) { font:18px/1 monospace; }
@@ -139,6 +139,27 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       flex:1 0 76px; overflow:auto; scrollbar-width:thin; gap:1px;
     }
     & [data-lines]:empty { display:none; }
+    &[data-matrix] { flex-basis:190px; }
+    & [data-match-info] {
+      min-height:2.5em; padding:2px 4px; font:12px/1.25 system-ui,sans-serif;
+      color:#c6eaff; background:#112431; overflow-wrap:anywhere;
+    }
+    & .ls-match-row {
+      display:grid; grid-template-columns:minmax(0,1fr) repeat(4,23px);
+      width:100%; gap:1px; flex:none; align-items:stretch;
+      font:13px/18px Consolas,monospace; color:var(--match,#d5ecfa);
+      & > span { min-width:0; padding:0 2px; overflow-wrap:anywhere; background:#102432; }
+    }
+    & .ls-match-head {
+      position:sticky; top:0; z-index:1; background:#09151e; text-align:center;
+      font:600 11px/20px system-ui,sans-serif;
+      & span:first-child { text-align:left; }
+      & span { background:#1b3748; }
+    }
+    & [data-lines] .ls-match-row button {
+      min-width:0; text-align:center; padding:0; font:700 16px/18px monospace;
+      &:disabled { color:#77909f; background:#0c1a25; border-color:#1a3344; }
+    }
     & [data-lines] button {
       flex:none; max-width:100%; min-width:3ch; text-align:left; cursor:pointer;
       font:13px/16px Consolas,monospace; padding:0 4px; overflow-wrap:anywhere;
@@ -153,8 +174,8 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   &[data-excel] .ls-caption { grid-template-columns:30px 40px auto 1fr; }
   /* The row labels and both sliders share the sheet's square-cell coordinates. */
   & .ls-stage {
-    --run:calc(var(--limit) * var(--side));
-    --reach:calc(var(--stage) * var(--side));
+    --run:calc(var(--limit) * var(--rail-step));
+    --reach:calc(var(--stage) * var(--rail-step));
     --toward:to bottom;
     position:absolute; z-index:5; touch-action:none; cursor:ns-resize;
     inset-inline-start:23px; inline-size:14px;
@@ -177,7 +198,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     position:absolute; pointer-events:none; writing-mode:horizontal-tb;
     font:600 min(11px,calc(.78 * var(--side)))/1 Consolas,monospace;
     color:#b8d2e1; white-space:nowrap; text-align:center;
-    --pos:calc(50% + var(--tick) * var(--side));
+    --pos:calc(50% + var(--tick) * var(--rail-step));
     top:clamp(.5em,var(--pos),100% - .5em); right:100%; width:22px;
     transform:translateY(-50%);
     &[data-current] { color:var(--gold); }
@@ -404,6 +425,12 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     font:inherit; color:var(--strong,#e4f1f5); border-bottom:1px solid #274353;
     overflow:hidden;
   }
+  &[data-checkered]:not([data-vertical]) .ls-weight:not(.ls-weight-title,.ls-sum-heading) {
+    height:calc(2 * var(--side));
+  }
+  &[data-checkered][data-vertical] .ls-weight:not(.ls-weight-title,.ls-sum-heading) {
+    width:calc(2 * var(--side));
+  }
   & .ls-weight[data-inactive] { color:#829bad; }
   & .ls-weight-title { --digits:2; --strong:#d8edf3; background:#193141; }
   &[data-vertical] .ls-weight {
@@ -511,6 +538,10 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     }
   }
   & .ls-column:has(button[aria-pressed=false]) .ls-bit-stack:not(.ls-funnel) { opacity:.44; }
+  &[data-checkered] .ls-bit-stack:not(.ls-funnel) {
+    gap:var(--side); pointer-events:none;
+    & span { pointer-events:auto; }
+  }
   & .ls-bit-stack.ls-funnel {
     pointer-events:none;
     & span { position:absolute; top:calc(var(--row) * var(--side)); left:0; pointer-events:auto; cursor:crosshair; }

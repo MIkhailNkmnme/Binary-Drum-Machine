@@ -220,8 +220,8 @@
       if(!team.ready) return;
       sync(source);
       const s=scale.settings(),b=bits.settings(),o=ones.settings();
-      const {binary,serial,flow,packed,funnel,crossAxis,msb}=b;
-      const state={...s,binary,serial,flow,packed,funnel,crossAxis,msb,ones:o.ones,
+      const {binary,serial,checker,flow,packed,funnel,crossAxis,msb}=b;
+      const state={...s,binary,serial,checker,flow,packed,funnel,crossAxis,msb,ones:o.ones,
         oddRows:o.oddRows,byBits:o.byBits,onesStep:o.onesStep,
         bitsView:{bands:b.bands,step:b.step},onesView:{bands:o.bands,step:o.step},widths:weights};
       try { localStorage.setItem(key,JSON.stringify(state)); } catch {}
@@ -235,7 +235,7 @@
       q.set('widths',weights.map(w=>Number(w.toFixed(6))).join(','));
       q.delete('powers');
       for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,binary:+binary,
-        serial:+serial,flow,pack:+packed,funnel:+funnel,cross:+crossAxis,first:msb?'msb':'lsb',
+        serial:+serial,checker:+checker,flow,pack:+packed,funnel:+funnel,cross:+crossAxis,first:msb?'msb':'lsb',
         ones:+o.ones,oddRows:+o.oddRows,byBits:+o.byBits,onesStep:o.onesStep,
         added:+s.added,stair:+s.stair,colors:+s.colors})) q.set(k,v);
       try { history.replaceState(history.state,'',url); } catch {}
@@ -271,7 +271,7 @@
       const s=resume.settings;
       for(const [name,value] of Object.entries({
         n:s.n,h:s.h,fit:+s.fit,vertical:+s.vertical,up:+s.upward,display:s.display,stage:s.stage,
-        binary:+s.binary,serial:+!!s.serial,ones:+!!s.ones,byBits:+!!s.byBits,oddRows:+!!(s.oddRows ?? s.powers),onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
+        binary:+s.binary,serial:+!!s.serial,checker:+!!s.checker,ones:+!!s.ones,byBits:+!!s.byBits,oddRows:+!!(s.oddRows ?? s.powers),onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
         funnel:+s.funnel,pack:+s.packed,added:+s.added,stair:+s.stair,colors:+s.colors,
         bands:s.bands,step:s.step
       })) query.set(name,value);
@@ -311,7 +311,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1149" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1150" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -349,6 +349,7 @@
           <strong>Проекция</strong>
           <button type="button" data-binary aria-pressed="false" title="Показать биты под числами и выбрать направление проекции">Биты</button>
           <button type="button" data-serial aria-pressed="false" title="Сквозная нумерация в Битах. Единицы — 1, 3, 5… Нули — 2, 4, 6…">1, 3 / 2, 4</button>
+          <button type="button" data-checker aria-pressed="false" title="Биты через клетку, каждый второй ряд со сдвигом на одну клетку">Шахматка</button>
           <button type="button" data-trail hidden title="Первый бит у оси. Следующий появляется только при переходе в новый ряд">След битов</button>
           <div class="ls-first" hidden>
             <button type="button" data-first="lsb">С младшего</button>
@@ -387,6 +388,7 @@
       <div class="ls-search" role="search" aria-label="Поиск по строкам" hidden>
         <strong class="ls-pane-title">Поиск</strong>
         <div class="ls-direction" role="group" aria-label="Где искать">
+          <button type="button" data-scope="all" title="По всем режимам, направлениям и шагам">Все</button>
           <button type="button" data-scope="grid">Проекция</button>
           <button type="button" data-scope="snake" title="Сквозной поиск по рядам проекции без пустот">Змейка</button>
           <button type="button" data-scope="word" title="От старшего бита к младшему без ведущих нулей">В числе</button>
@@ -412,6 +414,7 @@
           <button type="button" data-next aria-label="Следующее совпадение">›</button>
         </div>
         <div class="ls-direction"><button type="button" data-clear-search>Очистить</button></div>
+        <small data-match-info hidden></small>
         <div data-lines role="group" aria-label="Все введённые строки"></div>
       </div>
       <div class="ls-caption">
@@ -512,7 +515,7 @@
         e.preventDefault();
         const box=rail.getBoundingClientRect();
         horizontal=vertical;
-        pitch=side;
+        pitch=side*bitPitch();
         origin=horizontal?box.left+box.width/2:box.top+box.height/2;
         const delta=(horizontal?e.clientX:e.clientY)-origin;
         const grab=delta-Math.sign(delta||1)*stage*pitch;
@@ -565,7 +568,7 @@
         labels.style.setProperty('--stage',stage);
         for(const {offset,depth,order} of sections) {
           if(main) place(offset+depth,'Уровень чисел');
-          if(projectBits() && !packed) place(offset+order.length+1+projectionRadius(),'Уровень двоичной проекции');
+          if(projectBits() && !packed) place(offset+order.length+1+projectionRadius()*bitPitch(),'Уровень двоичной проекции');
         }
       }
       while(stageRails.length>index) stageRails.pop().remove();
@@ -636,6 +639,15 @@
     };
     const serialButton=get('[data-serial]');
     let serial=query?.has('serial') ? query.get('serial')==='1' : !query?.has('display') && !!saved.serial;
+    const checkerButton=get('[data-checker]');
+    checkerButton.hidden=!bitPane;
+    let checker=bitPane && (query?.has('checker') ? query.get('checker')==='1' : !query?.has('display') && !!saved.checker);
+    checkerButton.onclick=()=>{
+      if(drag) return;
+      checker=!checker;
+      layout();
+      save();
+    };
     let serials=null;
     serialButton.onclick=()=>{
       if(drag) return;
@@ -820,7 +832,7 @@
       };
     }
     function settings() {
-      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,binary,serial,ones,byBits,oddRows,onesStep,flow,crossAxis,
+      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,binary,serial,checker,ones,byBits,oddRows,onesStep,flow,crossAxis,
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
         bands:mode,step:stride};
     }
@@ -955,6 +967,13 @@
     // Reserve the largest possible translation even at level zero. Moving
     // either slider must not move the axis, resize the grid or clip a digit.
     const projectionRadius=()=>bitCount()+(display==='excel' ? maxStage() : 0);
+    // Only spread physical cells. Search, serials and sums keep logical bit addresses.
+    const bitPitch=()=>checker ? 2 : 1;
+    function bitPosition(i,row) {
+      const slot=slotOf(i);
+      const visible=upward ? Math.min(perBand,n-bandOf(i)*perBand)-1-slot : slot;
+      return 1+(projectionRadius()+row)*bitPitch()+(checker ? visible%2 : 0);
+    }
     function stackShift(i) {
       if(display!=='excel') return 0;
       const r=rowOf[i];
@@ -989,7 +1008,7 @@
           order=[...new Set([...order,...order.map(r=>-r)])].sort((a,b)=>b-a);
         }
         if(!main) order=[];
-        const bitEnd=order.length+(projectBits() ? 1+(packed?bitCount():2*projectionRadius()) : 0)
+        const bitEnd=order.length+(projectBits() ? 1+bitPitch()*(packed?bitCount():2*projectionRadius()) : 0)
           +(showIndex()?indexWidth():0);
         const onesStart=bitEnd+(projectBits() ? (serial?3:1) : 0);
         const extent=ones ? onesLength(Math.min(n,(b+1)*length)) : 0;
@@ -1017,18 +1036,18 @@
       const grid=document.createElement('div');
       grid.className='ls-bit-grid';
       grid.style.setProperty('--at',at);
-      grid.style.setProperty('--bits',projectionRadius());
+      grid.style.setProperty('--bits',projectionRadius()*bitPitch());
       grid.setAttribute('aria-hidden','true');
       plane.append(grid);
       if(packed) {
         grid.classList.add('ls-packed');
-        grid.style.setProperty('--bits',bits/2);
+        grid.style.setProperty('--bits',bitPitch()*bits/2);
         caption.textContent='№';
         caption.title='Позиция от начала записи';
         for(let k=1;k<=bits;k++) {
           const label=document.createElement('span');
           label.className='ls-weight';
-          label.style.setProperty('--at',at+k);
+          label.style.setProperty('--at',at+1+(k-1)*bitPitch());
           label.textContent=k;
           rowLabels.append(label);
         }
@@ -1043,7 +1062,7 @@
           if(!r) continue;
           const marker=document.createElement('span');
           marker.className='ls-weight';
-          marker.style.setProperty('--at',at+1+projectionRadius()+(r>0 ? -r : -r-1));
+          marker.style.setProperty('--at',at+1+(projectionRadius()+(r>0 ? -r : -r-1))*bitPitch());
           marker.textContent=arrow(r);
           marker.style.setProperty('--digits',String(Math.abs(r)).length);
           marker.toggleAttribute('data-inactive',!rows.has(r));
@@ -1059,7 +1078,7 @@
         const up=towardTop(odd);
         const label=document.createElement('span');
         label.className='ls-weight';
-        label.style.setProperty('--at',at+1+projectionRadius()+bitSlot(k,odd));
+        label.style.setProperty('--at',at+1+(projectionRadius()+bitSlot(k,odd))*bitPitch());
         // Unpadded numbers have different highest weights in the same row.
         const value=msb ? k+1 : 2**k;
         label.style.setProperty('--digits',String(value).length);
@@ -1126,7 +1145,7 @@
       const stack=document.createElement('div');
       stack.className='ls-bit-stack ls-funnel';
       stack.setAttribute('aria-hidden','true');
-      stack.style.setProperty('--start',1+projectionRadius());
+      stack.style.setProperty('--start',bitPosition(i,0));
       eachPackedBit(i,(row,id,digit)=>{
         const square=document.createElement('span');
         const source=id>>5;
@@ -1134,7 +1153,7 @@
         square.dataset.code=id;
         square.dataset.parity=source&1?'odd':'even';
         square.title=description(source);
-        square.style.setProperty('--row',row);
+        square.style.setProperty('--row',row*bitPitch());
         labelBit(square,source,id&31,digit);
         stack.append(square);
       });
@@ -1150,10 +1169,11 @@
       stack.title=description(i);
       stack.setAttribute('aria-hidden','true');
       const {digits,start,reversed}=stackInfo(i);
-      stack.style.setProperty('--start',1+projectionRadius()+start);
+      stack.style.setProperty('--start',bitPosition(i,start));
       const ordered=reversed ? [...digits].reverse() : digits;
       for(let j=0;j<ordered.length;j++) {
         const square=document.createElement('span');
+        if(checker) square.dataset.n=i;
         labelBit(square,i,j,ordered[j]);
         stack.append(square);
       }
@@ -1399,6 +1419,7 @@
     function layout() {
       if(drag) return;
       if(!main && !(bitPane ? binary : ones)) {
+        if(bitPane) clearTimeout(searchTimer);
         sections=[]; previousLayout='';
         if(bitPane) binaryButton.setAttribute('aria-pressed','false');
         else onesButton.setAttribute('aria-pressed','false');
@@ -1409,6 +1430,8 @@
       const excel=display==='excel';
       syncBitControls();
       syncOnes();
+      board.toggleAttribute('data-checkered',checker);
+      checkerButton.setAttribute('aria-pressed',String(checker));
       serialButton.setAttribute('aria-pressed',String(serial && projectBits()));
       board.toggleAttribute('data-excel',excel);
       board.toggleAttribute('data-unsplit',unsplit());
@@ -1454,11 +1477,12 @@
       board.style.setProperty('--sheet-inset',Math.max(0,inset)+'px');
       sheet.style.setProperty('--rows',plan.lines);
       sheet.style.setProperty('--side',side+'px');
+      sheet.style.setProperty('--rail-step',side*bitPitch()+'px');
       sheet.style.setProperty('--index-width',indexWidth());
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
-      const key=[vertical,upward,compact,perBand,bands,display,ones,byBits,oddRows,serial,showTrail(),projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
+      const key=[vertical,upward,compact,perBand,bands,display,ones,byBits,oddRows,serial,checker,showTrail(),projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
         sections=plan.groups;
@@ -1658,8 +1682,8 @@
       if(!sections.length || board.hidden) return;
       focus=i;
       const section=sections[bandOf(i)];
-      const line=section.offset+(bitRow===null ? (main ? section.order.indexOf(rowOf[i]) : bitPane && !packed ? projectionRadius()+1 : 0)
-        : section.order.length+1+projectionRadius()+bitRow);
+      const line=section.offset+(bitRow===null ? (main ? section.order.indexOf(rowOf[i]) : bitPane && !packed ? projectionRadius()*bitPitch()+1 : 0)
+        : section.order.length+bitPosition(i,bitRow));
       if(!compact) {
         const x=(vertical?line:slotOf(i))*side;
         const y=(upward?perBand-slotOf(i):vertical?slotOf(i):line)*side;
@@ -1850,76 +1874,17 @@
     const traces=searchBox.querySelectorAll('[data-trace]');
     let byColumn=query?.get('trace')==='columns';
     let fromRight=query?.get('side')!=='left', edges=query?.get('edges')==='1';
-    let scope=['parity','word','snake','grid'].includes(query?.get('scope'))?query.get('scope'):(projectBits()?'grid':'word');
+    let scope=['all','parity','word','snake','grid'].includes(query?.get('scope'))?query.get('scope'):(projectBits()?'grid':'word');
     let axis='both',hits=[],hit=0;
-    const needsGrid=()=>scope==='grid'||scope==='snake';
+    const needsGrid=()=>scope==='grid'||scope==='snake'||scope==='all';
     const markedBits=new Map(), markedNumbers=new Map();
     function stackInfo(i) {
       const odd=!!(i&1), digits=i.toString(2), up=towardTop(odd);
       return {digits,start:packed ? -projectionRadius() : bitSlot(up ? digits.length-1 : 0,odd)+stackShift(i),
         reversed:up===msb};
     }
-    function highlightCurrent() {
-      if(bitPane) team.search(markedNumbers,hits[hit]);
-      back.disabled=nextHit.disabled=hits.length<2;
-      for(const row of hits) row.button.setAttribute('aria-current',String(row===hits[hit]));
-      const item=hits[hit]?.button;
-      if(item) {
-        const y=item.offsetTop;
-        if(y<lineResults.scrollTop) lineResults.scrollTop=y;
-        else if(y+item.offsetHeight>lineResults.scrollTop+lineResults.clientHeight)
-          lineResults.scrollTop=y+item.offsetHeight-lineResults.clientHeight;
-      }
-    }
-    function findAll() {
-      if(!bitPane) return;
-      hits=[]; hit=0; markedBits.clear(); markedNumbers.clear();
-      lineResults.replaceChildren();
-      if(searchBox.hidden) { team.search(markedNumbers,null); return; }
-      for(const b of scopes) b.setAttribute('aria-pressed',String(b.dataset.scope===scope));
-      searchBox.querySelector('[data-axes]').hidden=scope!=='grid';
-      searchBox.querySelector('[data-snake-options]').hidden=scope!=='snake';
-      for(const b of traces) b.setAttribute('aria-pressed',String((b.dataset.trace==='columns')===byColumn));
-      for(const b of sides) b.setAttribute('aria-pressed',String((b.dataset.side==='right')===fromRight));
-      edgeButton.setAttribute('aria-pressed',String(edges));
-      for(const b of axes) b.setAttribute('aria-pressed',String(b.dataset.axis===axis));
-      const gap=clamp(Math.trunc(gapInput.valueAsNumber)||1,1,65536);
-      const lines=pattern.value.split(/\r?\n/).map((text,index)=>{
-        const q=text.replace(/\s/g,'');
-        return {q,index,reverse:[...q].reverse().join(''),color:'hsl('+index*137.508+'deg 88% 73%)'};
-      }).filter(row=>row.q);
-      highlightCurrent();
-      if(!lines.length) { result.textContent='По одной в строке'; return; }
-      if(needsGrid() && !projectBits()) { result.textContent='Включите «Биты»'; return; }
-
-      // Prefer the earliest number, even for grid lanes completed out of order.
-      // Low five bits encode the displayed digit within its own stack.
-      function scan(text,code,both=false) {
-        for(const row of lines) {
-          const {q,reverse}=row, limit=text.length-(q.length-1)*gap;
-          if(limit<=0 || (row.ids && (row.ids[0]>>5)<=(code(0)>>5))) continue;
-          let best=limit;
-          if(q.length===1) {
-            const pos=text.indexOf(q);
-            if(pos!==-1) best=pos;
-          } else {
-            // Test each phase and retain the earliest start, not the first phase.
-            for(let phase=0;phase<Math.min(gap,best);phase++) {
-              let lane=gap===1?text:'';
-              if(gap>1) for(let j=phase;j<text.length;j+=gap) lane+=text[j];
-              const pos=lane.indexOf(q);
-              if(pos!==-1) best=Math.min(best,phase+pos*gap);
-              if(both && reverse!==q) {
-                const rev=lane.indexOf(reverse);
-                if(rev!==-1) best=Math.min(best,phase+rev*gap);
-              }
-            }
-          }
-          if(best<limit && (!row.ids || (code(best)>>5)<(row.ids[0]>>5)))
-            row.ids=Array.from(q,(_,j)=>code(best+j*gap));
-        }
-      }
-      if(scope==='snake') {
+    function* searchSources(mode,axis,byColumn,fromRight,edges) {
+      if(mode==='snake') {
         // Traverse occupied cells in screen order. The stride is continuous.
         const ids=[];
         let text='',reverseLine=byColumn?false:fromRight;
@@ -1961,13 +1926,14 @@
             }
           }
         }
-        scan(text,j=>ids[j]);
-      } else if(scope==='parity') {
-        scan('10'.repeat(Math.ceil(n/2)).slice(0,n),j=>(j+1)*32);
-      } else if(scope==='word') {
+        const route=(byColumn?'столбцы':'ряды')+(fromRight?' справа':' слева')+(edges?' · с краёв':'');
+        yield {text,code:j=>ids[j],route};
+      } else if(mode==='parity') {
+        yield {text:'10'.repeat(Math.ceil(n/2)).slice(0,n),code:j=>(j+1)*32,route:'по порядку'};
+      } else if(mode==='word') {
         for(let i=1;i<=n;i++) {
           const {digits,reversed}=stackInfo(i);
-          scan(digits,j=>i*32+(reversed?digits.length-1-j:j));
+          yield {text:digits,code:j=>i*32+(reversed?digits.length-1-j:j),route:'со старшего'};
         }
       } else {
         const within=axis==='both'||axis===(vertical?'x':'y');
@@ -1978,17 +1944,228 @@
               let word='';
               const ids=[];
               eachPackedBit(i,(_,id,digit)=>{ word+=digit; ids.push(id); });
-              scan(word,j=>ids[j],true);
+              yield {text:word,code:j=>ids[j],both:true,route:vertical?'по горизонтали':'по вертикали'};
             } else {
               const {digits,reversed}=stackInfo(i);
-              scan(reversed?[...digits].reverse().join(''):digits,j=>i*32+j,true);
+              yield {text:reversed?[...digits].reverse().join(''):digits,code:j=>i*32+j,both:true,route:vertical?'по горизонтали':'по вертикали'};
             }
           }
           // Empty cells never enter a lane. Count the stride in actual bits.
           if(across) for(const [,lane] of sections[bandOf(base)].lanes || collectLanes(base))
-            scan(lane.text,j=>lane.ids[j],true);
+            yield {text:lane.text,code:j=>lane.ids[j],both:true,route:vertical?'по вертикали':'по горизонтали'};
         }
       }
+    }
+    const modesToCheck=[
+      ['grid','Пр','Проекция'],['snake','Зм','Змейка'],
+      ['word','Чс','В числе'],['parity','Чт','Чётность']
+    ];
+    let searchTimer=0;
+    const matchInfo=searchBox.querySelector('[data-match-info]');
+
+    // Try just the strides that fit. In the parity stream every odd stride
+    // gives the same alternating sequence, and every even stride repeats.
+    function* firstMatch(source,row,maxGap) {
+      const {text,code,both,route}=source;
+      const {q,reverse}=row;
+      if(text.length<q.length) return;
+      const last=q.length===1 ? 1 : Math.min(maxGap,Math.floor((text.length-1)/(q.length-1)));
+      let work=0;
+      for(let step=1;step<=last;step++) {
+        const end=text.length-(q.length-1)*step;
+        const left=step===1 ? text.indexOf(q) : -1;
+        const right=step===1 && both && reverse!==q ? text.indexOf(reverse) : -1;
+        if(step===1 && left<0 && right<0) continue;
+        const start=step>1 ? 0 : left<0 ? right : right<0 ? left : Math.min(left,right);
+        for(let pos=start;pos<end;pos++) {
+          if(++work>=16384) { work=0; yield; }
+          let direct=true,backward=both && q!==reverse;
+          for(let j=0;j<q.length && (direct||backward);j++) {
+            const digit=text[pos+j*step];
+            direct=direct && digit===q[j];
+            backward=backward && digit===reverse[j];
+          }
+          if(!direct && !backward) continue;
+          const ids=Array.from(q,(_,j)=>code(pos+j*step));
+          if(!direct) ids.reverse();
+          return {ids,step,route:route+(!direct?' · обратно':'')};
+        }
+      }
+    }
+    function* sourcesFor(mode) {
+      if(mode!=='snake') {
+        yield* searchSources(mode,'both',false,false,false);
+        return;
+      }
+      for(const columns of [false,true]) for(const right of [false,true]) for(const alternate of [false,true])
+        yield* searchSources(mode,'both',columns,right,alternate);
+    }
+    function runMatrix(lines) {
+      const head=document.createElement('div');
+      head.className='ls-match-row ls-match-head';
+      head.innerHTML='<span>Строка</span>';
+      for(const [,short,title] of modesToCheck) {
+        const label=document.createElement('span');
+        label.textContent=short;
+        label.title=title;
+        head.append(label);
+      }
+      lineResults.append(head);
+      const unique=new Map();
+      for(const row of lines) {
+        const box=document.createElement('div');
+        box.className='ls-match-row';
+        box.style.setProperty('--match',row.color);
+        const word=document.createElement('span');
+        word.textContent=row.q;
+        box.append(word);
+        row.buttons={};
+        const valid=/^[01]+$/.test(row.q);
+        for(const [mode,,title] of modesToCheck) {
+          const btn=document.createElement('button');
+          btn.type='button';
+          btn.disabled=true;
+          btn.textContent=valid?'·':'';
+          btn.title=valid?title+' · поиск':'Только 0 и 1';
+          row.buttons[mode]=btn;
+          box.append(btn);
+        }
+        lineResults.append(box);
+        if(!valid) continue;
+        if(!unique.has(row.q)) unique.set(row.q,[]);
+        unique.get(row.q).push(row);
+      }
+      function record(row,mode,name,match) {
+        const button=row.buttons[mode];
+        const info=name+' · '+match.route+' · шаг '+match.step;
+        const entry={...match,mode,button,info,color:row.color,
+          numbers:new Set(match.ids.map(id=>id>>5)),
+          bitSet:new Set(mode==='parity'?[]:match.ids)};
+        for(const id of entry.bitSet) markedBits.set(id,entry);
+        for(const i of entry.numbers) markedNumbers.set(i,entry);
+        button.disabled=false;
+        button.textContent='+';
+        button.title=info;
+        button.setAttribute('aria-label',row.q+' · '+info);
+        button.onclick=()=>{hit=hits.indexOf(entry);showHit();};
+        hits.push(entry);
+      }
+      function* column(mode,short,name) {
+        const pending=new Set(unique.values());
+        if(!pending.size) return;
+        const maxGap=mode==='parity'?2:Number(gapInput.max);
+        let batch=0;
+        for(const source of sourcesFor(mode)) {
+          for(const rows of pending) {
+            const match=yield* firstMatch(source,rows[0],maxGap);
+            if(match) {
+              for(const row of rows) record(row,mode,name,match);
+              pending.delete(rows);
+              // Stop here, before asking for another lane or snake.
+              if(!pending.size) return;
+            }
+            if(++batch===256) { batch=0; yield; }
+          }
+        }
+        for(const rows of pending) for(const row of rows) {
+          const btn=row.buttons[mode];
+          btn.textContent='';
+          btn.title=name+' · не найдено';
+        }
+      }
+      const jobs=modesToCheck.map(args=>column(...args));
+      let previous=-1;
+      function advance() {
+        searchTimer=0;
+        if(!board.isConnected || searchBox.hidden) return;
+        const until=performance.now()+9;
+        do {
+          const task=jobs.shift();
+          if(!task.next().done) jobs.push(task);
+        } while(jobs.length && performance.now()<until);
+        result.textContent=hits.length+' / '+(lines.length*modesToCheck.length);
+        result.title='Плюсов в таблице'+(jobs.length?' · поиск продолжается':'');
+        if(previous!==hits.length) {
+          previous=hits.length;
+          highlightCurrent();
+          paint();
+        }
+        if(jobs.length) searchTimer=setTimeout(advance,0);
+      }
+      advance();
+    }
+    function highlightCurrent() {
+      matchInfo.hidden=scope!=='all' || !hits.length;
+      matchInfo.textContent=hits[hit]?.info || '';
+      if(bitPane) team.search(markedNumbers,hits[hit]);
+      back.disabled=nextHit.disabled=hits.length<2;
+      for(const row of hits) row.button.setAttribute('aria-current',String(row===hits[hit]));
+      const item=hits[hit]?.button;
+      if(item) {
+        const y=item.offsetTop;
+        const sticky=lineResults.querySelector('.ls-match-head')?.offsetHeight || 0;
+        if(y<lineResults.scrollTop+sticky) lineResults.scrollTop=y-sticky;
+        else if(y+item.offsetHeight>lineResults.scrollTop+lineResults.clientHeight)
+          lineResults.scrollTop=y+item.offsetHeight-lineResults.clientHeight;
+      }
+    }
+    function findAll() {
+      if(!bitPane) return;
+      clearTimeout(searchTimer);
+      searchTimer=0;
+      hits=[]; hit=0; markedBits.clear(); markedNumbers.clear();
+      searchBox.toggleAttribute('data-matrix',scope==='all');
+      gapInput.parentElement.hidden=scope==='all';
+      result.title='';
+      lineResults.replaceChildren();
+      if(searchBox.hidden) { team.search(markedNumbers,null); return; }
+      for(const b of scopes) b.setAttribute('aria-pressed',String(b.dataset.scope===scope));
+      searchBox.querySelector('[data-axes]').hidden=scope!=='grid';
+      searchBox.querySelector('[data-snake-options]').hidden=scope!=='snake';
+      for(const b of traces) b.setAttribute('aria-pressed',String((b.dataset.trace==='columns')===byColumn));
+      for(const b of sides) b.setAttribute('aria-pressed',String((b.dataset.side==='right')===fromRight));
+      edgeButton.setAttribute('aria-pressed',String(edges));
+      for(const b of axes) b.setAttribute('aria-pressed',String(b.dataset.axis===axis));
+      const gap=clamp(Math.trunc(gapInput.valueAsNumber)||1,1,65536);
+      const lines=pattern.value.split(/\r?\n/).map((text,index)=>{
+        const q=text.replace(/\s/g,'');
+        return {q,index,reverse:[...q].reverse().join(''),color:'hsl('+index*137.508+'deg 88% 73%)'};
+      }).filter(row=>row.q);
+      highlightCurrent();
+      if(!lines.length) { result.textContent='По одной в строке'; return; }
+      if(needsGrid() && !projectBits()) { result.textContent='Включите «Биты»'; return; }
+
+      if(scope==='all') { runMatrix(lines); return; }
+
+      // Prefer the earliest number, even for grid lanes completed out of order.
+      // Low five bits encode the displayed digit within its own stack.
+      function scan(text,code,both=false) {
+        for(const row of lines) {
+          const {q,reverse}=row, limit=text.length-(q.length-1)*gap;
+          if(limit<=0 || (row.ids && (row.ids[0]>>5)<=(code(0)>>5))) continue;
+          let best=limit;
+          if(q.length===1) {
+            const pos=text.indexOf(q);
+            if(pos!==-1) best=pos;
+          } else {
+            // Test each phase and retain the earliest start, not the first phase.
+            for(let phase=0;phase<Math.min(gap,best);phase++) {
+              let lane=gap===1?text:'';
+              if(gap>1) for(let j=phase;j<text.length;j+=gap) lane+=text[j];
+              const pos=lane.indexOf(q);
+              if(pos!==-1) best=Math.min(best,phase+pos*gap);
+              if(both && reverse!==q) {
+                const rev=lane.indexOf(reverse);
+                if(rev!==-1) best=Math.min(best,phase+rev*gap);
+              }
+            }
+          }
+          if(best<limit && (!row.ids || (code(best)>>5)<(row.ids[0]>>5)))
+            row.ids=Array.from(q,(_,j)=>code(best+j*gap));
+        }
+      }
+      for(const source of searchSources(scope,axis,byColumn,fromRight,edges))
+        scan(source.text,source.code,source.both);
       for(const row of lines) {
         const btn=document.createElement('button');
         btn.type='button';
@@ -2036,7 +2213,7 @@
       hit=(hit+delta+hits.length)%hits.length;
       highlightCurrent();
       const code=hits[hit].ids[0],i=code>>5;
-      const row=projectBits() && scope!=='parity' ? stackInfo(i).start+(code&31) : null;
+      const row=projectBits() && (hits[hit].mode || scope)!=='parity' ? stackInfo(i).start+(code&31) : null;
       let column=i;
       if(funnel && row!==null) {
         const lane=sections[bandOf(i)].lanes.find(([r])=>r===row)[1];
@@ -2047,7 +2224,9 @@
       if(column!==i) describe(i);
     }
     function searchNow() {
-      findAll(); showHit();
+      findAll();
+      if(scope==='all') paint();
+      else showHit();
       if(query?.has('search')) {
         const url=new URL(location.href);
         if(searchBox.hidden) {
@@ -2166,6 +2345,7 @@
     if(editor) host.addEventListener('close',()=>{
       window.removeEventListener('resize',layout);
       observer.disconnect();
+      clearTimeout(searchTimer);
       if(animation) cancelAnimationFrame(animation);
       if(drag) clearInterval(drag.timer);
       if(main) host.remove();
