@@ -76,20 +76,38 @@
     board.innerHTML=`
       <header>
         <h1 id="ls-title">Шкала вложенной чётности</h1>
-        <div class="ls-direction" role="group" aria-label="Направление шкалы">
+        <div class="ls-level-bar">
+          <div class="ls-levels" role="group" aria-label="Уровни дерева"><span>Уровни дерева</span></div>
+          <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
+        </div>
+        <button class="gz-hx" data-peak type="button"><span></span></button>
+        <a class="gz-hx" href="romb-2.html?v=1147" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
+      </header>
+      <div class="ls-tools">
+        <div class="ls-direction ls-group" role="group" aria-label="Размер">
+          <strong>Размер</strong>
+          <label title="Количество чисел">N <input type="number" aria-label="Количество чисел" data-count min="1" max="${maximum}" step="1" inputmode="numeric"><input type="range" data-count-range min="1" max="256" aria-label="Количество чисел до 256"></label>
+          <label>Высота <input data-height type="number" min="12" max="256" step="1" inputmode="numeric" title="Высота ячейки в пикселях"><input type="range" data-height-range min="12" max="256" aria-label="Высота ячейки"></label>
+        </div>
+        <div class="ls-direction ls-group" role="group" aria-label="Вид">
+          <strong>Вид</strong>
           <button type="button" data-direction="horizontal">Горизонтально</button>
           <button type="button" data-direction="vertical">Вертикально</button>
+          <button type="button" data-up title="Вертикальные полосы с началом внизу">↑ Снизу вверх</button>
+          <label title="Подобрать ширину и высоту по размеру окна"><input type="checkbox" data-fit>Вписать</label>
         </div>
-        <div class="ls-direction" role="group" aria-label="Отображение клеток">
+        <div class="ls-direction ls-group ls-layout" role="group" aria-label="Полосы">
+          <strong>Полосы</strong>
+          <button type="button" data-bands="single" title="Одна полоса от 1 до N">Одна</button>
+          <button type="button" data-bands="auto" title="Подобрать число полос по размеру окна">Авто</button>
+          <div class="ls-pair"><button type="button" data-bands="step" title="Задать количество чисел в каждой полосе">Шаг</button><input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric"></div>
+          <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
+        </div>
+        <div class="ls-direction ls-group" role="group" aria-label="Ячейки">
+          <strong>Ячейки</strong>
           <button type="button" data-display="excel" title="Начать с уровня 0 — все числа подряд">Excel</button>
-          <button type="button" data-trail hidden title="Первый бит у оси. Следующий появляется только при переходе в новый ряд">След битов</button>
-          <button type="button" data-binary aria-pressed="false" title="Показать биты под числами и выбрать направление проекции">Биты</button>
-          <button type="button" data-ones aria-pressed="false" title="Показать или скрыть таблицу единиц">1111</button>
-          <button type="button" data-by-bits aria-pressed="false" title="По клетке на каждый бит, включая нули. Выключите для прежней длины строк">По битам</button>
-          <button type="button" data-odd-rows aria-pressed="false" title="В каждой строке 1111 начинать заново с 1, 3, 5, 7…">1, 3, 5…</button>
-          <button type="button" data-serial aria-pressed="false" title="Сквозная нумерация в Битах. Единицы — 1, 3, 5… Нули — 2, 4, 6…">1, 3 / 2, 4</button>
-          <button type="button" data-display="parity" title="1 — нечётные, 0 — чётные">0/1</button>
-          <button type="button" data-display="mask" title="1 — есть номер, 0 — пусто внутри границ">Маска</button>
+          <div class="ls-pair"><button type="button" data-display="parity" title="1 — нечётные, 0 — чётные">0/1</button><button type="button" data-display="mask" title="1 — есть номер, 0 — пусто внутри границ">Маска</button></div>
           <div class="ls-mirror">
             <button type="button" data-display="mirror" title="Красный пунктир — ось симметрии, тёмная граница — зеркальный контур">Симметрия</button>
             <label title="Подсветить добавленные при отражении биты"><input type="checkbox" data-added aria-label="Подсветить добавленные при отражении биты"></label>
@@ -97,25 +115,44 @@
           <button type="button" data-digit-colors aria-pressed="false" title="Закрасить области до границ. На уровне 0 — свой цвет у каждого числа, далее по разрядам">Цвета разрядов</button>
           <button type="button" data-stair title="Синяя линия по серединам исходных строк" aria-pressed="false">Лесенка</button>
         </div>
-        <div class="ls-layout" role="group" aria-label="Разбивка шкалы">
-          <div class="ls-direction">
-            <button type="button" data-bands="single" title="Одна полоса от 1 до N">Одна</button>
-            <button type="button" data-bands="auto" title="Подобрать число полос по размеру окна">Авто</button>
-            <button type="button" data-bands="step" title="Задать количество чисел в каждой полосе">Шаг</button>
+        <div class="ls-direction ls-group" role="group" aria-label="Проекция">
+          <strong>Проекция</strong>
+          <button type="button" data-binary aria-pressed="false" title="Показать биты под числами и выбрать направление проекции">Биты</button>
+          <button type="button" data-serial aria-pressed="false" title="Сквозная нумерация в Битах. Единицы — 1, 3, 5… Нули — 2, 4, 6…">1, 3 / 2, 4</button>
+          <button type="button" data-trail hidden title="Первый бит у оси. Следующий появляется только при переходе в новый ряд">След битов</button>
+          <div class="ls-first" hidden>
+            <button type="button" data-first="lsb">С младшего</button>
+            <button type="button" data-first="msb">Со старшего</button>
           </div>
-          <input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric">
-          <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
         </div>
-        <a class="gz-hx" href="romb-2.html?v=1146" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
-        <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
-      </header>
-      <div class="ls-tools">
-        <label title="Количество чисел">N <input type="number" aria-label="Количество чисел" data-count min="1" max="${maximum}" step="1" inputmode="numeric"><input type="range" data-count-range min="1" max="256" aria-label="Количество чисел до 256"></label>
-        <button class="gz-hx" data-peak type="button"><span></span></button>
-        <label title="Подобрать ширину и высоту по размеру окна"><input type="checkbox" data-fit>Вписать</label>
-        <label>Высота <input data-height type="number" min="12" max="256" step="1" inputmode="numeric" title="Высота ячейки в пикселях"><input type="range" data-height-range min="12" max="256" aria-label="Высота ячейки"></label>
-        <label>К числу <input type="number" data-jump min="1" inputmode="numeric" placeholder="№"><input type="range" data-jump-range min="1" max="256" value="1" aria-label="Перейти к числу"></label>
-        <div class="ls-direction"><button type="button" data-search-toggle aria-expanded="false">Поиск</button></div>
+        <div class="ls-direction ls-group ls-flow" role="group" aria-label="Направление">
+          <strong>Направление</strong>
+          <button type="button" data-flow="parity">Неч ↑ Чёт ↓</button>
+          <button type="button" data-flow="reverse">Неч ↓ Чёт ↑</button>
+          <button type="button" data-flow="up">Все ↑</button>
+          <button type="button" data-flow="down">Все ↓</button>
+        </div>
+        <div class="ls-direction ls-group ls-shift" role="group" aria-label="Сдвиг">
+          <strong>Сдвиг</strong>
+          <button type="button" data-funnel title="В каждом ряду сохранить первый бит и убрать промежутки между остальными">Воронка</button>
+          <button type="button" data-pack title="Убрать пустоты в начале каждой записи, сохранив все биты">К началу</button>
+          <button type="button" data-cross title="Первый бит по одну сторону оси, остальные по другую">Через ось</button>
+        </div>
+        <div class="ls-direction ls-group" role="group" aria-label="Единицы">
+          <strong>Единицы</strong>
+          <button type="button" data-ones aria-pressed="false" title="Показать или скрыть таблицу единиц">1111</button>
+          <button type="button" data-by-bits aria-pressed="false" title="По клетке на каждый бит, включая нули. Выключите для прежней длины строк">По битам</button>
+          <button type="button" data-odd-rows aria-pressed="false" title="В каждой строке 1111 начинать заново с 1, 3, 5, 7…">1, 3, 5…</button>
+          <label class="ls-ones-control" hidden>След
+            <input type="range" data-ones-step min="1" step="1" aria-label="Длина следа единиц">
+            <output data-ones-count></output>
+          </label>
+        </div>
+        <div class="ls-direction ls-group" role="group" aria-label="Переход">
+          <strong>Переход</strong>
+          <label>№ <input type="number" data-jump min="1" inputmode="numeric" aria-label="Перейти к номеру"><input type="range" data-jump-range min="1" max="256" value="1" aria-label="Перейти к числу"></label>
+          <button type="button" data-search-toggle aria-expanded="false">Поиск</button>
+        </div>
       </div>
       <div class="ls-search" role="search" hidden>
         <div class="ls-direction" role="group" aria-label="Где искать">
@@ -145,32 +182,6 @@
         </div>
         <div class="ls-direction"><button type="button" data-clear-search>Очистить</button></div>
         <div data-lines aria-label="Первые совпадения по строкам"></div>
-      </div>
-      <div class="ls-level-bar">
-        <div class="ls-levels" role="group" aria-label="Уровни дерева"><span>Уровни дерева</span></div>
-        <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
-        <label class="ls-ones-control" hidden>След 1111
-          <input type="range" data-ones-step min="1" step="1" aria-label="Длина следа единиц">
-          <output data-ones-count></output>
-        </label>
-        <div class="ls-bit-options" hidden>
-          <div class="ls-direction" role="group" aria-label="Направление битов">
-            <button type="button" data-flow="parity">Неч ↑ Чёт ↓</button>
-            <button type="button" data-flow="reverse">Неч ↓ Чёт ↑</button>
-            <button type="button" data-flow="up">Все ↑</button>
-            <button type="button" data-flow="down">Все ↓</button>
-          </div>
-          <div class="ls-direction">
-            <button type="button" data-funnel title="В каждом ряду сохранить первый бит и убрать промежутки между остальными">Воронка</button>
-            <button type="button" data-pack title="Убрать пустоты в начале каждой записи, сохранив все биты">К началу</button>
-            <button type="button" data-cross title="Первый бит по одну сторону оси, остальные по другую">Через ось</button>
-          </div>
-          <div class="ls-direction" role="group" aria-label="Первый бит числа">
-            <button type="button" data-first="lsb">С младшего</button>
-            <button type="button" data-first="msb">Со старшего</button>
-          </div>
-        </div>
-        <div class="ls-direction"><button type="button" data-up title="Вертикальные полосы с началом внизу">↑ Снизу вверх</button></div>
       </div>
       <div class="ls-caption">
         <span>Ряд</span><span title="Чисел в ряду по всей шкале">Всего</span>
@@ -301,13 +312,12 @@
       save();
     };
     const binaryButton=get('[data-binary]');
-    const flowGroup=get('.ls-bit-options');
-    const flows=flowGroup.querySelectorAll('[data-flow]');
+    const flows=board.querySelectorAll('[data-flow]');
     const crossButton=get('[data-cross]'), packButton=get('[data-pack]');
     let packed=query?.has('pack') ? query.get('pack')==='1' : !query?.has('flow') && !!saved.packed;
     const funnelButton=get('[data-funnel]');
     let funnel=!packed && (query?.has('funnel') ? query.get('funnel')==='1' : !query?.has('flow') && !!saved.funnel);
-    const orders=flowGroup.querySelectorAll('[data-first]');
+    const orders=board.querySelectorAll('[data-first]');
     // Older links used flow=cross for a downward pass from the low bit.
     const explicitFlow=query?.has('flow');
     const requestedFlow=query?.get('flow') ?? saved.flow;
@@ -316,7 +326,7 @@
     let crossAxis=query?.has('cross') ? query.get('cross')==='1' :
       requestedFlow==='cross' || (!explicitFlow && !!saved.crossAxis);
     let msb=query?.has('first') ? query.get('first')==='msb' : !explicitFlow && !!saved.msb;
-    for(const b of flowGroup.querySelectorAll('button')) b.onclick=()=>{
+    for(const b of [...flows,...orders,funnelButton,packButton,crossButton]) b.onclick=()=>{
       if(drag) return;
       if(b===packButton) { packed=!packed; funnel=false; }
       else if(b===funnelButton) { funnel=!funnel; packed=false; }
@@ -329,10 +339,10 @@
     function syncBitControls() {
       const shown=projectBits();
       binaryButton.setAttribute('aria-pressed',String(shown));
-      flowGroup.hidden=!shown && !showTrail();
+      orders[0].parentElement.hidden=!shown && !showTrail();
       flows[0].parentElement.hidden=!shown;
       packButton.parentElement.hidden=!shown;
-      if(flowGroup.hidden) return;
+      if(orders[0].parentElement.hidden) return;
       funnelButton.setAttribute('aria-pressed',String(funnel));
       packButton.setAttribute('aria-pressed',String(packed));
       crossButton.setAttribute('aria-pressed',String(!packed && crossAxis));
@@ -411,6 +421,7 @@
       onesSlider.value=onesStep || last;
       onesSlider.disabled=last===1;
       onesCount.textContent=onesSlider.value+' / '+last;
+      onesCount.toggleAttribute('data-long',last>999);
       sheet.style.setProperty('--ones-step',onesSlider.value);
       sheet.style.setProperty('--ones-digits',String(n).length);
       updateOnesTotal();
