@@ -18911,8 +18911,10 @@
     root.style.setProperty("--serp-dot",1/ratio+"px");
     const phase=topTabs.find(t=>t.name==="phase");
     // Reserve the title and version. The Hub link opens below this row.
-    const caption = root.querySelector(".romb-draft-name .romb-draft-caption");
+    const title = root.querySelector(".romb-draft-name");
+    const caption = title?.querySelector(".romb-draft-caption");
     const titleEnd = caption ? caption.getBoundingClientRect().right + 3 : 0;
+    const cornerBottom = title?.classList.contains("romb-hub-below") ? title.getBoundingClientRect().bottom + 3 : 0;
     const zoomRail=root.querySelector("#romb-view-group .romb-zoom-rail");
     const zoomBox=zoomRail?.getBoundingClientRect();
     const readout=zoomRail?.querySelector("#romb-zoom-readout");
@@ -18934,7 +18936,8 @@
       const gap=edge==="top" && !separateRow ? editHistory?.bar.offsetWidth || 0 : 0;
       const leftEnd=(length-gap)/2-3, rightStart=length-leftEnd;
       const start=gap && !compact && !mobileTop ? Math.min(203,Math.floor(width*.22)) : pad;
-      const firstSlot=edge==="top" && !separateRow ? Math.max(start,titleEnd) : start;
+      const firstSlot=edge==="top" && !separateRow ? Math.max(start,titleEnd) :
+        edge==="left" ? Math.max(start,Math.min(cornerBottom,length/2)) : start;
       let limit=Math.floor((end-firstSlot+spacing)/tabs.length)-spacing;
       if (gap) {
         // Leave room for the centred controls even if tabs have been moved by hand.
@@ -19830,23 +19833,19 @@
     };
   }
 
-  // One physical pixel per Pascal bit. The small title icon points up,
-  // the Hub link points down with only the central gap filled in black.
-  function titleTriangle(rows, hub = false) {
+  // The heading and the Hub link share the same downward Pascal triangle.
+  function titleTriangle(rows) {
     const mark = document.createElement("canvas");
     const mid = rows - 1;
     mark.width = 2 * mid + 1;
     mark.height = rows;
     const ctx = mark.getContext("2d");
     if (!ctx) return "none";
-    if (hub) {
-      // At screen row y the two inner diagonals meet x = mid ± y.
-      // Leave those dots intact, filling only the 2y-1 pixels between.
-      for (let y = 1; y < rows / 2; y++) ctx.fillRect(mid - y + 1, y, 2 * y - 1, 1);
-      ctx.fillStyle = "#e1f2ec6c";
-    }
+    // Leave the two inner diagonals intact on either side of the central gap.
+    for (let y = 1; y < rows / 2; y++) ctx.fillRect(mid - y + 1, y, 2 * y - 1, 1);
+    ctx.fillStyle = "#e1f2ec6c";
     for (let r = 0; r < rows; r++) {
-      const y = hub ? mid - r : r;
+      const y = mid - r;
       for (let x = -r; x <= r; x += 2) {
         if (serpOne(Math.abs(x), r)) ctx.fillRect(mid + x, y, 1, 1);
       }
@@ -19861,10 +19860,9 @@
     const colors = topTabs.map(({button}) => [button, getComputedStyle(button).getPropertyValue("--tab-edge").trim()]);
     root.style.setProperty("--serp-pixels", triangleInk(255)("#e1f2ec"));
     root.style.setProperty("--serp-reset", triangleInk(31, 255)("#f00"));
-    root.style.setProperty("--serp-title-mark", titleTriangle(16));
-    const hub = root.querySelector(".romb-hub-below > .romb-draft-hub");
-    if (hub) {
-      for (const rows of [64, 128]) hub.style.setProperty("--hub-ink-" + rows, titleTriangle(rows, true));
+    const title = root.querySelector(".romb-hub-below");
+    if (title) {
+      for (const rows of [64, 128]) title.style.setProperty("--hub-ink-" + rows, titleTriangle(rows));
     }
     for (const [button, color] of colors) {
       button.style.setProperty("--serp-pixels", ink(color || "#e1f2ec", button.id === "romb-one-levels"));

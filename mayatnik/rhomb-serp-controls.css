@@ -110,7 +110,13 @@
       color:var(--tab-label,var(--tab-edge,#fff)) !important;
       text-shadow:0 1px 1px #000,0 -1px 1px #000 !important;
     }
-    #rhomb-pendulum .romb-top-tab:is([data-romb-tab="builder"],[data-romb-tab="search"]) > .romb-tab-caption {
+    #rhomb-pendulum .romb-top-tab[data-romb-tab="builder"] > .romb-tab-caption {
+      /* Fit all six letters between the slopes using the regular tab face. */
+      font-size:min(14px,calc(var(--tab-depth) * .4375)) !important;
+      line-height:.875 !important;
+      letter-spacing:-.05em !important;
+    }
+    #rhomb-pendulum .romb-top-tab[data-romb-tab="search"] > .romb-tab-caption {
       font-family:"Zerk Serp Mini Narrow","Zerk Serp Mini",monospace !important;
       letter-spacing:.0625em !important;
     }
@@ -1537,33 +1543,38 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   /* The heading is outside the automatic button formatter. */
   #rhomb-pendulum .romb-draft-name { width:max-content; height:16px; }
   #rhomb-pendulum .romb-draft-reload { flex:0 0 auto; }
-  #rhomb-pendulum .romb-hub-below .romb-draft-reload::before {
-    content:""; flex:none; pointer-events:none;
-    width:calc(31 * var(--serp-dot,1px)); height:calc(16 * var(--serp-dot,1px));
-    margin-right:4px; background:currentColor;
-    mask:var(--serp-title-mark,linear-gradient(transparent,transparent)) center / 100% 100% no-repeat;
-  }
-  /* The whole top edge touches the name. No gap or layout change on hover. */
-  #rhomb-pendulum [data-romb-draft-flow] > .romb-hub-below { position:relative; }
-  #rhomb-pendulum .romb-hub-below {
+  /* The right half of a downward Pascal triangle fills the screen corner.
+     Leave the pattern below the two lines transparent to pointer events. */
+  #rhomb-pendulum .romb-draft-name.romb-hub-below {
+    --corner-width:128px; --corner-height:128px; --title-height:36px; --title-size:16px;
+    width:var(--corner-width); height:var(--corner-height); align-items:flex-start;
+    &::before {
+      content:""; position:absolute; inset:0; pointer-events:none;
+      clip-path:polygon(0 0,100% 0,0 100%); image-rendering:pixelated;
+      background:
+        linear-gradient(to bottom right,transparent calc(50% - 1px),#a3bdca 50%),
+        linear-gradient(#060e16ef,#060e16b0 var(--title-height),transparent 78%),
+        var(--hub-ink-128,none) right top / calc(200% - 1px) 100% no-repeat,#050c12;
+    }
+    & > .romb-draft-reload {
+      position:relative; width:100%; height:var(--title-height);
+      clip-path:polygon(0 0,100% 0,calc(100% - var(--title-height)) 100%,0 100%);
+      text-align:left;
+    }
     & > .romb-draft-hub {
       --romb-font:"Zerk Serp",monospace;
-      position:absolute; top:100%; left:0;
-      /* Keep the upper-left subtriangle at the original pixel pitch. */
-      --hub-rows:64; --hub-ink:var(--hub-ink-64,none);
-      @media (min-resolution:1.5dppx) { --hub-rows:128; --hub-ink:var(--hub-ink-128,none); }
-      width:calc((2 * var(--hub-rows) - 1) * var(--serp-dot,1px));
-      height:calc(var(--hub-rows) * var(--serp-dot,1px));
+      position:absolute; top:var(--title-height); left:0;
+      --hub-ink:var(--hub-ink-64,none);
+      @media (min-resolution:1.5dppx) { --hub-ink:var(--hub-ink-128,none); }
+      width:87px; height:44px;
       clip-path:polygon(0 0,100% 0,50% 100%);
       background:transparent var(--hub-ink) center / 100% 100% no-repeat;
       image-rendering:pixelated; place-items:start center;
       opacity:0; pointer-events:none;
       &::before, &::after { content:none; }
       & > span {
-        --hub-quarter:calc(var(--hub-rows) * var(--serp-dot,1px) / 4);
-        margin:var(--hub-quarter) 0 0;
-        background:transparent; color:#c3eaf0;
-        font:400 min(16px,var(--hub-quarter))/var(--hub-quarter) var(--romb-font); letter-spacing:0;
+        margin:8px 0 0; background:#000; color:#c3eaf0;
+        font:400 14px/16px var(--romb-font); letter-spacing:0;
       }
       &:is(:hover,:focus-visible) > span { color:#fff; text-decoration:underline; }
     }
@@ -1580,11 +1591,21 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     font:400 16px/16px var(--romb-font);
     font-kerning:none; font-synthesis:none; letter-spacing:0; transform:none;
   }
-  #rhomb-pendulum #romb-board[data-phase-field] .romb-draft-caption {
-    flex-direction:row; gap:4px; align-items:baseline; width:auto;
+  #rhomb-pendulum .romb-hub-below .romb-draft-reload {
+    & :is(.romb-draft-caption,small) {
+      --romb-font:"Zerk Serp Mini","Zerk Teletype",monospace;
+      font:400 var(--title-size)/1 var(--romb-font);
+      writing-mode:horizontal-tb; transform:none;
+    }
+    & .romb-draft-caption {
+      box-sizing:border-box; width:100%; padding-left:5px;
+      flex-direction:column; align-items:flex-start; gap:0;
+    }
   }
-  @media(max-width:580px) {
-    #rhomb-pendulum .romb-draft-name .romb-draft-reload .romb-draft-caption { font-size:0; gap:0; }
+  /* Keep the phone's tab row clear beneath the caption. */
+  #rhomb-pendulum [data-romb-draft-flow] > .romb-hub-below {
+    position:relative; --corner-height:36px; --corner-width:176px; --title-size:14px;
+    & > .romb-draft-reload { align-items:flex-start; padding-top:1px; }
   }
 
   #rhomb-pendulum .romb-group-panel .gz-pair > button.gz-half { height:var(--serp-height); min-height:0; }
