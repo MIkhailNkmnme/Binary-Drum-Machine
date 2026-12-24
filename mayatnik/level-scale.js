@@ -44,7 +44,7 @@
       const s=resume.settings;
       for(const [name,value] of Object.entries({
         n:s.n,h:s.h,fit:+s.fit,vertical:+s.vertical,up:+s.upward,display:s.display,stage:s.stage,
-        binary:+s.binary,serial:+!!s.serial,ones:+!!s.ones,oddRows:+!!(s.oddRows ?? s.powers),onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
+        binary:+s.binary,serial:+!!s.serial,ones:+!!s.ones,byBits:+!!s.byBits,oddRows:+!!(s.oddRows ?? s.powers),onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
         funnel:+s.funnel,pack:+s.packed,added:+s.added,stair:+s.stair,colors:+s.colors,
         bands:s.bands,step:s.step
       })) query.set(name,value);
@@ -84,7 +84,8 @@
           <button type="button" data-display="excel" title="Начать с уровня 0 — все числа подряд">Excel</button>
           <button type="button" data-trail hidden title="Первый бит у оси. Следующий появляется только при переходе в новый ряд">След битов</button>
           <button type="button" data-binary aria-pressed="false" title="Показать биты под числами и выбрать направление проекции">Биты</button>
-          <button type="button" data-ones aria-pressed="false" title="Таблица единиц. У 1 одна клетка, у остальных на одну больше номера">1111</button>
+          <button type="button" data-ones aria-pressed="false" title="Показать или скрыть таблицу единиц">1111</button>
+          <button type="button" data-by-bits aria-pressed="false" title="По клетке на каждый бит, включая нули. Выключите для прежней длины строк">По битам</button>
           <button type="button" data-odd-rows aria-pressed="false" title="В каждой строке 1111 начинать заново с 1, 3, 5, 7…">1, 3, 5…</button>
           <button type="button" data-serial aria-pressed="false" title="Сквозная нумерация в Битах. Единицы — 1, 3, 5… Нули — 2, 4, 6…">1, 3 / 2, 4</button>
           <button type="button" data-display="parity" title="1 — нечётные, 0 — чётные">0/1</button>
@@ -105,7 +106,7 @@
           <input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric">
           <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
         </div>
-        <a class="gz-hx" href="romb-2.html?v=1145" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1146" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -371,9 +372,21 @@
     let oddRows=oddOption!=null ? oddOption==='1' : !query?.has('display') && !!(saved.oddRows ?? saved.powers);
     const onesButton=get('[data-ones]'), onesControl=get('.ls-ones-control');
     const onesSlider=get('[data-ones-step]'), onesCount=get('[data-ones-count]');
-    const onesLength=i=>i===1 ? 1 : i+1;
+    const byBitsButton=get('[data-by-bits]');
+    let byBits=query?.has('byBits') ? query.get('byBits')==='1' : !query?.has('display') && !!saved.byBits;
+    const bitCount=(value=n)=>32-Math.clz32(value);
+    const onesLength=i=>byBits ? bitCount(i) : i===1 ? 1 : i+1;
     let ones=query?.has('ones') ? query.get('ones')==='1' : !query?.has('display') && !!saved.ones;
-    if(oddOption==='1' && !query.has('ones')) ones=true;
+    if((oddOption==='1' || query?.get('byBits')==='1') && !query.has('ones')) ones=true;
+    byBitsButton.onclick=()=>{
+      if(drag) return;
+      byBits=!ones || !byBits;
+      if(byBits) oddRows=true;
+      ones=true;
+      onesStep=0;
+      layout();
+      save();
+    };
     oddRowsButton.onclick=()=>{
       if(drag) return;
       oddRows=!ones || !oddRows;
@@ -386,6 +399,7 @@
     function syncOnes() {
       onesButton.setAttribute('aria-pressed',String(ones));
       oddRowsButton.setAttribute('aria-pressed',String(ones && oddRows));
+      byBitsButton.setAttribute('aria-pressed',String(ones && byBits));
       onesControl.hidden=!ones;
       onesTotal.hidden=!ones;
       bitTotal.hidden=!projectBits();
@@ -526,7 +540,7 @@
       };
     }
     function settings() {
-      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,binary,serial,ones,oddRows,onesStep,flow,crossAxis,
+      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,binary,serial,ones,byBits,oddRows,onesStep,flow,crossAxis,
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
         bands:mode,step:stride};
     }
@@ -545,6 +559,8 @@
         else url.searchParams.delete('serial');
         if(ones) url.searchParams.set('ones','1');
         else url.searchParams.delete('ones');
+        if(ones && byBits) url.searchParams.set('byBits','1');
+        else url.searchParams.delete('byBits');
         url.searchParams.delete('powers');
         if(ones && oddRows) url.searchParams.set('oddRows','1');
         else url.searchParams.delete('oddRows');
@@ -692,7 +708,6 @@
     const slotOf=i=>(i-1)%perBand;
     const numeric=()=>display==='numbers' || display==='excel';
     const projectBits=()=>binary && numeric();
-    const bitCount=()=>32-Math.clz32(n);
     // Reserve the largest possible translation even at level zero. Moving
     // either slider must not move the axis, resize the grid or clip a digit.
     const projectionRadius=()=>bitCount()+(display==='excel' ? maxStage() : 0);
@@ -921,6 +936,18 @@
     }
     function updateOnesTotal() {
       const limit=onesSlider.valueAsNumber;
+      if(byBits) {
+        // Numbers from 2^(k-1) to 2^k-1 each occupy k cells, including zero bits.
+        let count=0,sum=0;
+        for(let first=1;first<=n;first*=2) {
+          const rows=Math.min(first,n-first+1);
+          const length=Math.min(onesLength(first),limit);
+          count+=rows*length;
+          sum+=rows*length*length;
+        }
+        showTotal(onesTotal,'1111',count,oddRows ? sum : null);
+        return;
+      }
       // Rows 2..a are complete. Remaining rows stop at the trace limit.
       const a=Math.max(1,Math.min(n,limit-1));
       const count=1+(a-1)*(a+4)/2+(n-a)*limit;
@@ -1173,7 +1200,7 @@
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
-      const key=[vertical,upward,compact,perBand,bands,display,ones,oddRows,serial,showTrail(),projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
+      const key=[vertical,upward,compact,perBand,bands,display,ones,byBits,oddRows,serial,showTrail(),projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
         sections=plan.groups;
