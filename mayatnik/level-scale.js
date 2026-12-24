@@ -28,9 +28,228 @@
     element.style.setProperty('--level',level);
   }
 
+  const bandKeys=['bands','step'];
+  function viewParams(s) {
+    return {n:s.n,h:s.h,fit:+s.fit,vertical:+s.vertical,up:+s.upward,bands:s.bands,step:s.step};
+  }
+
+  // Each pane owns its viewport and cell geometry. Only the level, first
+  // bit, selection and navigation are shared across matching numbers.
   function mount(host,editor) {
+    const root=document.createElement('div');
+    root.className='level-scale-view ls-workspace';
+    const strip=document.createElement('div');
+    strip.className='ls-panes';
+    root.append(strip);
+    host.append(root);
+    const panels=[];
+    const query=editor ? null : new URLSearchParams(location.search);
+    const prefs=readSettings();
+    const initial=[4,5,4];
+    let weights=String(query?.get('widths') ?? (query?.has('display') ? initial : prefs.widths ?? initial)).split(',').map(Number);
+    if(weights.length!==3 || !weights.every(x=>Number.isFinite(x) && x>=.001 && x<=10000)) weights=[...initial];
+    const team={save,selection,jump,search,shareView};
+    for(const role of ['scale','bits','ones']) panels.push(mountPanel(host,editor,strip,team,role));
+    const [scale,bits,ones]=panels;
+    const header=scale.board.querySelector('header');
+    const switches=document.createElement('div');
+    switches.className='ls-direction ls-switches';
+    switches.append(bits.toggle,ones.toggle,bits.searchToggle);
+    const shared=document.createElement('div');
+    shared.className='ls-common';
+    shared.setAttribute('role','group');
+    shared.setAttribute('aria-label','Общие настройки всех таблиц');
+    shared.append(scale.sizeBox,scale.viewBox);
+    header.querySelector('h1').after(switches,shared,scale.jumpBox);
+    for(const p of [bits,ones]) {
+      p.sizeBox.remove();
+      p.viewBox.remove();
+    }
+    root.prepend(header,bits.searchBox);
+    root.onkeydown=e=>e.stopPropagation();
+    root.append(scale.board.querySelector('p'));
+    for(const p of [bits,ones]) {
+      p.board.querySelector('header').remove();
+      p.board.querySelector('p').remove();
+    }
+    bits.searchToggle.onclick=()=>{
+      if(!bits.settings().binary) bits.toggle.click();
+      bits.toggleSearch(bits.searchBox.hidden);
+    };
+    const bars=panels.slice(1).map((panel,index)=>{
+      const bar=document.createElement('div');
+      bar.className='ls-divider';
+      bar.tabIndex=0;
+      bar.setAttribute('role','separator');
+      bar.setAttribute('aria-orientation','vertical');
+      bar.setAttribute('aria-label','Ширина таблицы «'+panel.name+'»');
+      bar.title='Потяните для изменения ширины. Двойной щелчок возвращает исходные размеры';
+      panel.board.before(bar);
+      let drag=null;
+      function start(x) {
+        const left=index && !bits.board.hidden ? 1 : 0,right=index+1;
+        const a=panels[left].board.getBoundingClientRect().width;
+        const b=panels[right].board.getBoundingClientRect().width;
+        return {left,right,a,total:a+b,weight:weights[left]+weights[right],x};
+      }
+      function change({left,right,a,total,weight},dx) {
+        const min=Math.min(200,total/2);
+        weights[left]=weight*clamp(a+dx,min,total-min)/total;
+        weights[right]=weight-weights[left];
+        arrange();
+      }
+      bar.onpointerdown=e=>{
+        if(!e.isPrimary || e.button!==0) return;
+        e.preventDefault();
+        bar.setPointerCapture(e.pointerId);
+        drag=start(e.clientX);
+      };
+      bar.onpointermove=e=>{ if(drag && bar.hasPointerCapture(e.pointerId)) change(drag,e.clientX-drag.x); };
+      bar.onlostpointercapture=()=>{ if(drag) { drag=null; save(); } };
+      bar.ondblclick=()=>{ weights=[...initial]; save(); };
+      bar.onkeydown=e=>{
+        if(!['ArrowLeft','ArrowRight','Home'].includes(e.key)) return;
+        e.preventDefault();
+        if(e.key==='Home') weights=[...initial];
+        else change(start(0),(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?48:12));
+        save();
+      };
+      return bar;
+    });
+    // Share distance in number slots, not pixels. A pane may use a different
+    // cell pitch, start at the bottom, or run along the horizontal axis.
+    const scroller=document.createElement('div');
+    scroller.className='ls-shared-scroll';
+    scroller.tabIndex=0;
+    scroller.setAttribute('aria-label','Общая прокрутка по номерам');
+    const runway=document.createElement('div');
+    scroller.append(runway);
+    strip.append(scroller);
+    let position=null, pitch=20, extent=0, expected=0, pending=0;
+    function moveAll(next) {
+      position=clamp(next,0,extent);
+      for(const p of panels) if(!p.board.hidden) p.scrollToSlot(position);
+      scroller.scrollTop=position*pitch;
+      expected=scroller.scrollTop;
+    }
+    function measure() {
+      pending=0;
+      if(!root.isConnected) return;
+      const list=panels.filter(p=>!p.board.hidden).map(p=>p.metrics());
+      const first=list.find(x=>x.limit>0);
+      extent=Math.max(...list.map(x=>x.limit));
+      pitch=first?.side || 20;
+      scroller.hidden=!first;
+      if(first) {
+        scroller.style.marginTop=scale.field.offsetTop+'px';
+        scroller.style.height=scale.field.clientHeight+'px';
+        runway.style.height=(scroller.clientHeight+Math.ceil(extent*pitch))+'px';
+      }
+      moveAll(position ?? first?.slot ?? 0);
+    }
+    team.measure=()=>{ if(!pending) pending=requestAnimationFrame(measure); };
+    team.fromPane=(slot)=>{ if(!pending && extent) moveAll(slot); };
+    scroller.onscroll=()=>{
+      if(scroller.scrollTop!==expected) moveAll(scroller.scrollTop/pitch);
+    };
+    for(const p of panels) {
+      p.field.addEventListener('wheel',e=>{
+        if(!extent || e.ctrlKey || e.shiftKey || !e.deltaY || Math.abs(e.deltaX)>Math.abs(e.deltaY)) return;
+        e.preventDefault();
+        const unit=e.deltaMode===1 ? pitch : e.deltaMode===2 ? scroller.clientHeight : 1;
+        moveAll(position+e.deltaY*unit/pitch);
+      },{passive:false});
+      let touch;
+      p.field.addEventListener('touchstart',e=>{
+        touch=e.touches.length===1 ? {x:e.touches[0].clientX,y:e.touches[0].clientY,pos:position} : null;
+      },{passive:true});
+      p.field.addEventListener('touchmove',e=>{
+        if(!touch || !extent || e.touches.length!==1 || p.dragging()) return;
+        const dx=touch.x-e.touches[0].clientX,dy=touch.y-e.touches[0].clientY;
+        if(Math.abs(dx)>=Math.abs(dy)) return;
+        e.preventDefault();
+        moveAll(touch.pos+dy/pitch);
+      },{passive:false});
+    }
+    function arrange() {
+      panels.forEach((p,i)=>{
+        const visible=i===0 || (i===1?bits.settings().binary:ones.settings().ones);
+        p.board.hidden=!visible;
+        p.board.style.flexGrow=weights[i];
+        if(i) bars[i-1].hidden=!visible;
+      });
+      const shown=panels.filter(p=>!p.board.hidden);
+      for(const p of panels) {
+        p.board.toggleAttribute('data-inward-left',shown.length>1 && p===shown.at(-1));
+        p.board.toggleAttribute('data-inward-right',shown.length>1 && p===shown[0]);
+      }
+      team.measure();
+      for(const bar of bars) if(!bar.hidden) {
+        const x=bar.offsetLeft+bar.offsetWidth/2;
+        bar.setAttribute('aria-valuenow',Math.round(100*x/strip.scrollWidth));
+      }
+    }
+    function selection(source,marked,n) {
+      for(const p of panels) if(p.board!==source) p.receiveSelection(marked,n);
+    }
+    function jump(source,i) {
+      for(const p of panels) if(p.board!==source && !p.board.hidden) p.go(i);
+    }
+    function search(matches,current) {
+      panels[0]?.highlight(matches,current);
+    }
+    function shareView() {
+      if(!team.ready) return;
+      const state=scale.settings();
+      bits.setView(state);
+      ones.setView(state);
+    }
+    function sync(source) {
+      shareView();
+      const main=scale.settings(), b=bits.settings();
+      const stage=source===bits.board ? Math.min(b.stage,31-Math.clz32(main.n+1)) : main.stage;
+      const msb=source===scale.board ? main.msb : b.msb;
+      scale.sync(main.display,stage,msb);
+      bits.sync(main.display==='excel'?'excel':'numbers',stage,msb);
+      if(!b.binary && !bits.searchBox.hidden) bits.toggleSearch(false);
+      root.toggleAttribute('data-bits-open',b.binary);
+      arrange();
+    }
+    function save(source) {
+      if(!team.ready) return;
+      sync(source);
+      const s=scale.settings(),b=bits.settings(),o=ones.settings();
+      const {binary,serial,flow,packed,funnel,crossAxis,msb}=b;
+      const state={...s,binary,serial,flow,packed,funnel,crossAxis,msb,ones:o.ones,
+        oddRows:o.oddRows,byBits:o.byBits,onesStep:o.onesStep,
+        bitsView:{bands:b.bands,step:b.step},onesView:{bands:o.bands,step:o.step},widths:weights};
+      try { localStorage.setItem(key,JSON.stringify(state)); } catch {}
+      if(!query) return;
+      const url=new URL(location.href),q=url.searchParams;
+      for(const [k,v] of Object.entries(viewParams(s))) q.set(k,v);
+      for(const role of ['bits','ones']) {
+        for(const k of ['n','h','fit','vertical','up']) q.delete(role+'_'+k);
+        for(const k of bandKeys) q.set(role+'_'+k,state[role+'View'][k]);
+      }
+      q.set('widths',weights.map(w=>Number(w.toFixed(6))).join(','));
+      q.delete('powers');
+      for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,binary:+binary,
+        serial:+serial,flow,pack:+packed,funnel:+funnel,cross:+crossAxis,first:msb?'msb':'lsb',
+        ones:+o.ones,oddRows:+o.oddRows,byBits:+o.byBits,onesStep:o.onesStep,
+        added:+s.added,stair:+s.stair,colors:+s.colors})) q.set(k,v);
+      try { history.replaceState(history.state,'',url); } catch {}
+    }
+    team.ready=true;
+    sync();
+    panels.forEach(p=>p.layout());
+    bits.updateHighlights();
+  }
+
+  function mountPanel(host,editor,strip,team,role) {
+    const main=role==='scale', bitPane=role==='bits', onePane=role==='ones';
+    const name=main?'Шкала':bitPane?'Биты':'1111';
     // F5 restores this tab. A newly opened link keeps its own parameters.
-    const sessionKey=key+'.reload';
+    const sessionKey=key+'.reload.'+role;
     let resume=null;
     if(!editor && performance.getEntriesByType('navigation')[0]?.type==='reload') {
       try {
@@ -40,6 +259,13 @@
     }
     const saved=resume?.settings ?? readSettings();
     const query=editor ? null : new URLSearchParams(location.search);
+    const localView=!main && !resume && !query?.has('display') ? saved[role+'View'] : null;
+    if(!main && query) {
+      for(const k of bandKeys) {
+        const value=query.get(role+'_'+k) ?? localView?.[k];
+        if(value!=null) query.set(k,value);
+      }
+    }
     if(resume) {
       const s=resume.settings;
       for(const [name,value] of Object.entries({
@@ -49,6 +275,7 @@
         bands:s.bands,step:s.step
       })) query.set(name,value);
     }
+    if(localView && !query) for(const k of bandKeys) saved[k]=localView[k];
     const integer=(v,lo,hi,fallback)=>Number.isInteger(+v) && +v>=lo && +v<=hi ? +v : fallback;
     const remembered=saved.fit!==undefined;
     let n=integer(query?.get('n') ?? (remembered ? saved.n : null),1,maximum,256);
@@ -58,9 +285,10 @@
     let upward=vertical && (query?.has('up') ? query.get('up')==='1' : !!saved.upward);
     const requestedDisplay=query?.get('display') ?? saved.display;
     let display=['excel','parity','mask','mirror'].includes(requestedDisplay) ? requestedDisplay : 'numbers';
+    if(onePane || (bitPane && display!=='excel')) display='numbers';
     let stage=display==='excel' ? integer(query?.get('stage') ?? (query?.has('display') ? 0 : saved.stage),0,16,0) : 0;
     let trail=query?.has('trail') ? query.get('trail')==='1' : !query?.has('display') && !!saved.trail;
-    const showTrail=()=>display==='excel' && trail;
+    const showTrail=()=>main && display==='excel' && trail;
     const unsplit=()=>display==='excel' && stage===0;
     let rows,side,first,last,focus=1,drag,animation=0;
     let sections=[];
@@ -72,7 +300,8 @@
     const rowOf=new Int8Array(maximum+1);
     const board=document.createElement('section');
     board.className='level-scale-view';
-    board.setAttribute('aria-labelledby','ls-title');
+    board.dataset.pane=role;
+    board.setAttribute('aria-label',name);
     board.innerHTML=`
       <header>
         <h1 id="ls-title">Шкала вложенной чётности</h1>
@@ -81,7 +310,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1147" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1148" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -205,8 +434,44 @@
         <button class="gz-hx" data-apply type="button" title="Показать в Маятнике только выбранные уровни" aria-label="Показать выбранные уровни"><span>✓ Показать</span></button>
       </footer>
       <p>Щелчок — число, протягивание — диапазон, кнопка с номером ряда — весь ряд. Shift снимает выделение.</p>`;
-    host.append(board);
+    strip.append(board);
     const get=selector=>board.querySelector(selector);
+    const sizeBox=get('[data-count]').closest('.ls-group');
+    const viewBox=get('[data-direction]').closest('.ls-group');
+    const jumpBox=get('[data-jump]').closest('.ls-group');
+    jumpBox.classList.add('ls-jump');
+    const tools=get('.ls-tools');
+    const groupFor=selector=>get(selector).closest('.ls-group');
+    const cellControls=groupFor('[data-display]');
+    const bitControls=groupFor('[data-binary]');
+    const unitControls=groupFor('[data-ones]');
+    cellControls.hidden=!main;
+    bitControls.hidden=onePane;
+    unitControls.hidden=!onePane;
+    jumpBox.hidden=!main;
+    if(main) {
+      bitControls.classList.add('ls-trail-options');
+      const excel=cellControls.querySelector('[data-display="excel"]');
+      const pair=document.createElement('div');
+      pair.className='ls-excel-pair';
+      excel.before(pair);
+      pair.append(excel,get('[data-trail]'));
+      bitControls.querySelector('strong').textContent='Порядок битов';
+      get('[data-binary]').hidden=true;
+      get('[data-serial]').hidden=true;
+      get('[data-search-toggle]').hidden=true;
+    } else {
+      get('header').hidden=true;
+      get('h1').removeAttribute('id');
+      get('[data-total]').hidden=true;
+      get('[data-zero]').style.display='none';
+      get('[data-apply]').style.display='none';
+      get('p').hidden=true;
+    }
+    const paneTitle=document.createElement('strong');
+    paneTitle.className='ls-pane-title';
+    paneTitle.textContent=main?'Шкала':bitPane?'Двоичная проекция':'Единицы · 1111';
+    tools.before(paneTitle);
     const count=get('[data-count]'), size=get('[data-height]'), go=get('[data-jump]');
     const countRange=get('[data-count-range]'), sizeRange=get('[data-height-range]'), goRange=get('[data-jump-range]');
     const view=get('.ls-view'), sheet=get('.ls-sheet'), plane=get('.ls-plane'), labels=get('.ls-rows');
@@ -297,14 +562,14 @@
         labels.style.setProperty('--limit',maxStage());
         labels.style.setProperty('--stage',stage);
         for(const {offset,depth,order} of sections) {
-          place(offset+depth,'Уровень чисел');
+          if(main) place(offset+depth,'Уровень чисел');
           if(projectBits() && !packed) place(offset+order.length+1+projectionRadius(),'Уровень двоичной проекции');
         }
       }
       while(stageRails.length>index) stageRails.pop().remove();
     }
     const stair=get('[data-stair]');
-    let showStair=query?.has('stair') ? query.get('stair')==='1' : display==='excel' ? false : saved.stair ?? (display==='mirror');
+    let showStair=main && (query?.has('stair') ? query.get('stair')==='1' : display==='excel' ? false : saved.stair ?? (display==='mirror'));
     stair.onclick=()=>{
       if(drag) return;
       showStair=!showStair;
@@ -356,7 +621,8 @@
         b.setAttribute('aria-pressed',String(flow===mode));
       }
     }
-    let binary=query?.has('binary') ? query.get('binary')==='1' : !!saved.binary;
+    let binary=bitPane && (query?.has('binary') ? query.get('binary')==='1' : !!saved.binary);
+    if(bitPane && query?.has('search')) binary=true;
     binaryButton.onclick=()=>{
       if(drag) return;
       if(!numeric()) {
@@ -388,6 +654,7 @@
     const onesLength=i=>byBits ? bitCount(i) : i===1 ? 1 : i+1;
     let ones=query?.has('ones') ? query.get('ones')==='1' : !query?.has('display') && !!saved.ones;
     if((oddOption==='1' || query?.get('byBits')==='1') && !query.has('ones')) ones=true;
+    if(!onePane) ones=false;
     byBitsButton.onclick=()=>{
       if(drag) return;
       byBits=!ones || !byBits;
@@ -555,50 +822,7 @@
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
         bands:mode,step:stride};
     }
-    function save() {
-      try { localStorage.setItem(key,JSON.stringify(settings())); } catch {}
-      if (query) {
-        const url=new URL(location.href);
-        url.searchParams.set('n',n);
-        url.searchParams.set('fit',fit.checked?'1':'0');
-        url.searchParams.set('vertical',vertical?'1':'0');
-        url.searchParams.set('up',upward?'1':'0');
-        url.searchParams.set('bands',mode);
-        url.searchParams.set('display',display);
-        url.searchParams.set('binary',binary?'1':'0');
-        if(serial) url.searchParams.set('serial','1');
-        else url.searchParams.delete('serial');
-        if(ones) url.searchParams.set('ones','1');
-        else url.searchParams.delete('ones');
-        if(ones && byBits) url.searchParams.set('byBits','1');
-        else url.searchParams.delete('byBits');
-        url.searchParams.delete('powers');
-        if(ones && oddRows) url.searchParams.set('oddRows','1');
-        else url.searchParams.delete('oddRows');
-        if(ones && onesStep) url.searchParams.set('onesStep',onesStep);
-        else url.searchParams.delete('onesStep');
-        if(binary) {
-          url.searchParams.set('flow',flow);
-          url.searchParams.set('funnel',funnel?'1':'0');
-          url.searchParams.set('pack',packed?'1':'0');
-          url.searchParams.set('cross',crossAxis?'1':'0');
-        } else for(const name of ['flow','cross','pack','funnel']) url.searchParams.delete(name);
-        if(binary || showTrail()) url.searchParams.set('first',msb?'msb':'lsb');
-        else url.searchParams.delete('first');
-        if(showTrail()) url.searchParams.set('trail','1');
-        else url.searchParams.delete('trail');
-        if(display==='excel') url.searchParams.set('stage',stage);
-        else url.searchParams.delete('stage');
-        url.searchParams.set('added',added.checked?'1':'0');
-        url.searchParams.set('stair',showStair?'1':'0');
-        url.searchParams.set('colors',board.hasAttribute('data-colored')?'1':'0');
-        if(mode==='step') url.searchParams.set('step',stride);
-        else url.searchParams.delete('step');
-        if(fit.checked) url.searchParams.delete('h');
-        else url.searchParams.set('h',height);
-        try { history.replaceState(history.state,'',url); } catch {}
-      }
-    }
+    function save() { team.save(board); }
     const arrow=r=>r===0 ? '0' : (vertical ? (r>0?'←':'→') : (r>0?'↑':'↓'))+Math.abs(r);
     const isMask=()=>display==='mask' || display==='mirror';
     function description(i) {
@@ -611,9 +835,11 @@
       colorLevel(detail,r);
       detail.textContent=description(i)+'   '+arrow(r);
     }
+    let dirtySelection=false;
     function mark(i,value) {
       const delta=Number(value)-marked[i];
       if (!delta) return;
+      dirtySelection=true;
       marked[i]=Number(value);
       total+=delta;
       rows.get(rowOf[i]).selected+=delta;
@@ -669,8 +895,13 @@
           button.setAttribute('aria-label','Ряд '+button.firstElementChild.textContent+'. '+button.title);
         }
       }
+      allButton.setAttribute('aria-pressed',String(total===n && (!editor || zero.checked)));
       allButton.title=hasSelection()?'Снять выделение':'Выделить всё';
       amount.textContent='Выбрано '+total+' из '+n;
+      if(dirtySelection) {
+        dirtySelection=false;
+        team.selection(board,marked,n);
+      }
     }
     function selectGroups(groups,remove,wholeLevel=false) {
       if(drag) return;
@@ -713,12 +944,12 @@
       previousLayout='';
       describe(focus);
       layout();
-      if(upward && !compact && !keepPosition) reveal(focus);
+      if(upward && !compact && !keepPosition && sections.length) reveal(focus);
     }
     const bandOf=i=>Math.floor((i-1)/perBand);
     const slotOf=i=>(i-1)%perBand;
     const numeric=()=>display==='numbers' || display==='excel';
-    const projectBits=()=>binary && numeric();
+    const projectBits=()=>bitPane && binary;
     // Reserve the largest possible translation even at level zero. Moving
     // either slider must not move the axis, resize the grid or clip a digit.
     const projectionRadius=()=>bitCount()+(display==='excel' ? maxStage() : 0);
@@ -729,7 +960,7 @@
       // by exactly the distance travelled by its corresponding number.
       return r>0 ? 1-r : -r;
     }
-    const showIndex=()=>vertical && !numeric();
+    const showIndex=()=>main && vertical && !numeric();
     const indexWidth=()=>Math.ceil(String(n).length/2);
     function arrangeRows(length,trim) {
       const ordered=[...rows.keys()].sort((a,b)=>b-a);
@@ -755,6 +986,7 @@
           // Pair levels around the axis, even in a short final band.
           order=[...new Set([...order,...order.map(r=>-r)])].sort((a,b)=>b-a);
         }
+        if(!main) order=[];
         const bitEnd=order.length+(projectBits() ? 1+(packed?bitCount():2*projectionRadius()) : 0)
           +(showIndex()?indexWidth():0);
         const onesStart=bitEnd+(projectBits() ? (serial?3:1) : 0);
@@ -973,7 +1205,10 @@
         if(numbered) fields.push({at:at+1,key:source+'Sum',label:'Σ',title:'Сумма подписей',width:2});
       }
       if(projectBits()) add(bitEnd,'bits',serial);
-      if(ones) add(onesStart+1+extent,'ones',oddRows);
+      if(ones) {
+        fields.push({at:onesStart+1,key:'ones',label:'Σ1',title:'Количество единиц',width:1});
+        if(oddRows) fields.push({at:onesStart+2+extent,key:'onesSum',label:'Σ',title:'Сумма подписей',width:2});
+      }
       return fields;
     }
     function writeNumber(el,value) {
@@ -1023,7 +1258,7 @@
       const run=col.querySelector('.ls-odd-rows');
       const scroll=vertical?view.scrollLeft:view.scrollTop;
       const room=vertical?view.clientWidth:view.clientHeight;
-      const base=section.offset+section.onesStart+1;
+      const base=section.offset+section.onesStart+2;
       const lo=Math.max(1,Math.floor(scroll/side)-base);
       const hi=side<5?0:Math.min(length,Math.ceil((scroll+room)/side)-base+1);
       const range=lo+'/'+hi;
@@ -1046,14 +1281,14 @@
       const grid=document.createElement('div');
       grid.className='ls-ones-grid';
       grid.style.setProperty('--at',at);
-      grid.style.setProperty('--extent',extent);
+      grid.style.setProperty('--extent',extent+1);
       plane.append(grid);
       // Keep the header bounded for the long, scrollable scale.
       const stride=Math.max(1,Math.ceil(extent/256));
       for(let k=0;k<=extent;k+=stride) {
         const label=document.createElement('span');
         label.className='ls-weight ls-ones-label';
-        label.style.setProperty('--at',at+k);
+        label.style.setProperty('--at',at+(k?k+1:0));
         label.style.setProperty('--digits',String(k).length);
         label.textContent=k || '№';
         rowLabels.append(label);
@@ -1068,7 +1303,7 @@
       const run=document.createElement('div');
       run.className='ls-ones-run';
       if(oddRows) run.classList.add('ls-odd-rows');
-      run.style.setProperty('--start',section.onesStart+1);
+      run.style.setProperty('--start',section.onesStart+2);
       run.style.setProperty('--count',length);
       run.dataset.parity=i%2?'odd':'even';
       // A repeating cell keeps even the largest table linear in the number of rows.
@@ -1118,6 +1353,7 @@
           rule.textContent=(b*perBand+1)+'–'+Math.min(n,(b+1)*perBand);
           plane.append(rule);
         }
+        if(!main) continue;
         // Position the fine rules with the same coordinates as the outlines.
         // A repeating bitmap rounds each tile and can drift across a long band.
         for (let i=0;i<=order.length;i++) {
@@ -1160,6 +1396,12 @@
     }
     function layout() {
       if(drag) return;
+      if(!main && !(bitPane ? binary : ones)) {
+        sections=[]; previousLayout='';
+        if(bitPane) binaryButton.setAttribute('aria-pressed','false');
+        else onesButton.setAttribute('aria-pressed','false');
+        return;
+      }
       compact=fit.checked && n<=1024;
       board.toggleAttribute('data-fitting',compact);
       const excel=display==='excel';
@@ -1170,7 +1412,8 @@
       board.toggleAttribute('data-unsplit',unsplit());
       levelBar.firstElementChild.textContent=excel ? 'Выделить ряды' : 'Уровни дерева';
       stageText.hidden=!excel;
-      trailButton.hidden=!excel;
+      trailButton.hidden=!main || !excel;
+      if(main) bitControls.hidden=!showTrail();
       trailButton.setAttribute('aria-pressed',String(showTrail()));
       if(excel) {
         const lastStage=maxStage();
@@ -1204,7 +1447,9 @@
       if(document.activeElement!==size || fit.checked) size.value=rounded;
       sizeRange.value=rounded;
       const margin=vertical ? (across-plan.lines*side)/2 : (along-(perBand+1)*side)/2;
-      board.style.setProperty('--sheet-inset',Math.max(0,margin)+'px');
+      const inset=board.hasAttribute('data-inward-left') ? 0 :
+        board.hasAttribute('data-inward-right') ? margin*2 : margin;
+      board.style.setProperty('--sheet-inset',Math.max(0,inset)+'px');
       sheet.style.setProperty('--rows',plan.lines);
       sheet.style.setProperty('--side',side+'px');
       sheet.style.setProperty('--index-width',indexWidth());
@@ -1221,6 +1466,7 @@
         describe(focus);
       }
       paint();
+      team.measure?.();
     }
     // k counts moves from the axis. The starting end is shared with the projection.
     const trailIndex=(i,k)=>msb ? 31-Math.clz32(i)-k : k;
@@ -1335,6 +1581,7 @@
     }
     // Only the visible columns need elements on long, unwrapped scales.
     function paint() {
+      if(!sections.length || board.hidden) return;
       const extent=vertical?view.clientHeight-labels.offsetHeight:view.clientWidth-labels.offsetWidth;
       // Logical distance from the first number, measured from the lower edge when counting up.
       const scroll=upward ? Math.max(0,(perBand+1)*side+1-view.scrollTop-extent)
@@ -1359,7 +1606,7 @@
         if(!cell) {
           const section=sections[bandOf(i)];
           const {offset,order}=section;
-          const r=rowOf[i], {line,top,bottom}=contour(i,section);
+          const r=rowOf[i], {line,top,bottom}=main?contour(i,section):{line:0,top:0,bottom:0};
           const col=document.createElement('div');
           col.className='ls-column';
           // Before the first split the number itself identifies the colour.
@@ -1380,7 +1627,9 @@
           const fillArea=document.createElement('div');
           fillArea.className='ls-area';
           fillArea.setAttribute('aria-hidden','true');
-          col.append(cell,fillArea);
+          col.append(cell);
+          if(main) col.append(fillArea);
+          else cell.classList.add('ls-key-target');
           if(showTrail()) drawTrail(col,i,r,section.depth);
           if(showIndex()) {
             const index=document.createElement('span');
@@ -1392,7 +1641,7 @@
           if(projectBits()) drawBits(col,i);
           if(ones) drawOnes(col,i,section);
           drawSums(col,i,section);
-          if(isMask() || showStair) drawMask(col,i,line);
+          if(main && (isMask() || showStair)) drawMask(col,i,line);
           plane.append(col);
           columns.set(i,cell);
         }
@@ -1404,9 +1653,10 @@
       refresh();
     }
     function reveal(i,keyboard=false,bitRow=null) {
+      if(!sections.length || board.hidden) return;
       focus=i;
       const section=sections[bandOf(i)];
-      const line=section.offset+(bitRow===null ? section.order.indexOf(rowOf[i])
+      const line=section.offset+(bitRow===null ? (main ? section.order.indexOf(rowOf[i]) : bitPane && !packed ? projectionRadius()+1 : 0)
         : section.order.length+1+projectionRadius()+bitRow);
       if(!compact) {
         const x=(vertical?line:slotOf(i))*side;
@@ -1547,7 +1797,7 @@
         input.reportValidity();
         return;
       }
-      if(input===go) { goRange.value=input.value; reveal(input.valueAsNumber); return; }
+      if(input===go) { goRange.value=input.value; reveal(input.valueAsNumber); team.jump(board,input.valueAsNumber); return; }
       if(input===size) { fit.checked=false; height=Math.max(12,size.valueAsNumber); size.value=height; }
       resize(input===count ? count.valueAsNumber : n);
       save();
@@ -1563,10 +1813,15 @@
       layout();
       reveal(go.valueAsNumber || focus);
     };
+    if(main) {
+      for(const control of [countRange,sizeRange,size])
+        control.addEventListener('input',team.shareView);
+    }
     countRange.onchange=sizeRange.onchange=save;
     goRange.oninput=()=>{
       go.value=goRange.value;
       reveal(goRange.valueAsNumber);
+      team.jump(board,goRange.valueAsNumber);
     };
     size.oninput=()=>{
       if (size.valueAsNumber>=12 && size.validity.valid) {
@@ -1603,6 +1858,7 @@
         reversed:up===msb};
     }
     function highlightCurrent() {
+      if(bitPane) team.search(markedNumbers,hits[hit]);
       back.disabled=nextHit.disabled=hits.length<2;
       for(const row of hits) row.button.setAttribute('aria-current',String(row===hits[hit]));
       const item=hits[hit]?.button;
@@ -1614,12 +1870,13 @@
       }
     }
     function findAll() {
+      if(!bitPane) return;
       hits=[]; hit=0; markedBits.clear(); markedNumbers.clear();
       lineResults.replaceChildren();
-      if(searchBox.hidden) return;
+      if(searchBox.hidden) { team.search(markedNumbers,null); return; }
       for(const b of scopes) b.setAttribute('aria-pressed',String(b.dataset.scope===scope));
-      get('[data-axes]').hidden=scope!=='grid';
-      get('[data-snake-options]').hidden=scope!=='snake';
+      searchBox.querySelector('[data-axes]').hidden=scope!=='grid';
+      searchBox.querySelector('[data-snake-options]').hidden=scope!=='snake';
       for(const b of traces) b.setAttribute('aria-pressed',String((b.dataset.trace==='columns')===byColumn));
       for(const b of sides) b.setAttribute('aria-pressed',String((b.dataset.side==='right')===fromRight));
       edgeButton.setAttribute('aria-pressed',String(edges));
@@ -1758,8 +2015,9 @@
       result.textContent='Найдено '+hits.length+' / '+lines.length;
       highlightCurrent();
     }
+    let externalHit=null;
     function paintSearch(cell,i) {
-      const current=hits[hit], selected=current?.numbers.has(i);
+      const current=main ? externalHit : hits[hit], selected=current?.numbers.has(i);
       if(!funnel && !markedNumbers.has(i) && !cell.hasAttribute('data-hit')) return;
       function light(el,row) {
         el.toggleAttribute('data-hit',!!row);
@@ -1787,6 +2045,7 @@
         column=lane.first+lane.ids.indexOf(code);
       }
       reveal(column,false,row);
+      team.jump(board,i);
       if(column!==i) describe(i);
     }
     function searchNow() {
@@ -1836,8 +2095,30 @@
     searchBox.onkeydown=e=>{
       if(e.key==='Escape') { e.preventDefault();e.stopPropagation();toggleSearch(false); }
     };
+    let expectedScroll=0;
+    function metrics() {
+      const max=vertical ? view.scrollHeight-view.clientHeight : view.scrollWidth-view.clientWidth;
+      const limit=compact || !side ? 0 : Math.max(0,max)/side;
+      const raw=vertical ? view.scrollTop : view.scrollLeft;
+      return {side,limit,slot:limit ? (upward?max-raw:raw)/side : 0};
+    }
+    function scrollToSlot(slot) {
+      if(!side || !sections.length) return;
+      const {limit}=metrics();
+      const at=Math.min(limit,slot);
+      const px=(upward?limit-at:at)*side;
+      if(vertical) view.scrollTop=px;
+      else view.scrollLeft=px;
+      expectedScroll=vertical ? view.scrollTop : view.scrollLeft;
+    }
     view.onscroll=()=>{
-      if(!compact && !animation) animation=requestAnimationFrame(()=>{animation=0;paint();});
+      if(board.hidden || compact) return;
+      const pos=vertical?view.scrollTop:view.scrollLeft;
+      if(pos!==expectedScroll) {
+        expectedScroll=pos;
+        team.fromPane?.(metrics().slot);
+      }
+      if(!animation) animation=requestAnimationFrame(()=>{animation=0;paint();});
     };
     if(resume) {
       const s=resume.search;
@@ -1854,7 +2135,7 @@
       for(let i=1;i<=initialized;i++) marked[i]=Number(resume.selection[i-1]);
     }
     resize(n);
-    if(resume) {
+    if(resume && sections.length) {
       hit=clamp(resume.search.hit,0,Math.max(0,hits.length-1));
       highlightCurrent();
       view.scrollLeft=resume.x;
@@ -1862,7 +2143,7 @@
       board.scrollTop=resume.boardY;
       lineResults.scrollTop=resume.listY;
       paint();
-    } else if(query?.has('search')) {
+    } else if(bitPane && query?.has('search')) {
       pattern.value=query.get('search');
       toggleSearch(true);
     }
@@ -1889,8 +2170,49 @@
       observer.disconnect();
       if(animation) cancelAnimationFrame(animation);
       if(drag) clearInterval(drag.timer);
-      host.remove();
+      if(main) host.remove();
     },{once:true});
+    return {
+      board,name,settings,layout,sizeBox,viewBox,jumpBox,searchBox,searchToggle,toggleSearch,
+      setView(state) {
+        if(n===state.n && height===state.h && fit.checked===state.fit &&
+            vertical===state.vertical && upward===state.upward) return;
+        height=state.h;
+        fit.checked=state.fit;
+        vertical=state.vertical;
+        upward=state.upward;
+        showDirection();
+        resize(state.n,true);
+      },
+      metrics,scrollToSlot,field:get('.ls-field'),dragging:()=>!!drag,
+      toggle:bitPane?binaryButton:onesButton,
+      updateHighlights:highlightCurrent,
+      receiveSelection(values,limit) {
+        for(let i=1;i<=Math.min(n,limit);i++) mark(i,!!values[i]);
+        dirtySelection=false;
+        edited=true;
+        refresh();
+      },
+      go(i) {
+        if(i>n) return;
+        go.value=goRange.value=i;
+        reveal(i);
+      },
+      sync(mode,nextStage,firstBit) {
+        const next=mode==='excel'?Math.min(maxStage(),nextStage):0;
+        if(display===mode && stage===next && msb===firstBit) return;
+        display=mode;
+        stage=next;
+        msb=firstBit;
+        resize(n,true);
+      },
+      highlight(matches,current) {
+        externalHit=current;
+        markedNumbers.clear();
+        for(const [i,match] of matches) if(i<=n) markedNumbers.set(i,match);
+        for(const [i,cell] of columns) paintSearch(cell,i);
+      }
+    };
   }
 
   window.RhombLevelScale={
