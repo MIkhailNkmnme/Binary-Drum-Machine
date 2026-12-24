@@ -18912,7 +18912,7 @@
     root.style.setProperty("--edge-depth",depth/ratio+"px");
     root.style.setProperty("--serp-dot",1/ratio+"px");
     const phase=topTabs.find(t=>t.name==="phase");
-    // Reserve the title and version. The Hub link opens below this row.
+    // Reserve the corner shared by the Hub triangle, title and version.
     const title = root.querySelector(".romb-draft-name");
     const caption = title?.querySelector(".romb-draft-caption");
     const titleEnd = caption ? caption.getBoundingClientRect().right + 3 : 0;
@@ -30100,25 +30100,17 @@
       const hubBelow = mainTab && !scenePlayer && !inline && !hubFour && !hubScene;
       if (hubBelow) {
         title.classList.add("romb-hub-below");
-        title.append(hubLink); // Tab from the name to the link.
+        title.append(hubLink); // Tab from the name to the always-visible Hub triangle.
         hubLink.querySelector("span").textContent = "ХАБ";
         hubLink.removeAttribute("title");
         reload.removeAttribute("title");
         reload.setAttribute("aria-description", "Обновить страницу");
-        document.addEventListener("pointerdown", event => {
-          if (!title.contains(event.target)) title.removeAttribute("data-hub-open");
-        }, true);
       }
-      reload.addEventListener("click", event => {
+      reload.addEventListener("click", () => {
         // Return the compact centre to its own fit, preserving the normal field.
         if (root.hasAttribute("data-strip-enlarged") && inkLab?.stripViewport?.()) {
           stripZoom=null;
           redraw();
-          return;
-        }
-        // Touch has no hover. A second tap on the name still reloads the page.
-        if (hubBelow && event.pointerType === "touch" && !title.hasAttribute("data-hub-open")) {
-          title.setAttribute("data-hub-open", "");
           return;
         }
         location.reload();
