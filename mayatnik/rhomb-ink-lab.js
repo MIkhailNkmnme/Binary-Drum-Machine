@@ -191,7 +191,7 @@
       const mask=saved?.rankMix?.masks?.[side];
       return Number.isInteger(mask) && mask>=0 && mask<=lastLevel ? mask : 0;
     })};
-    return {followDepth,followMinus,gradients,parityOnly,rankMix,levelPalette,nestedParity,parityDepth,zeroNestedParity,zeroParityDepth,
+    return {followDepth,followMinus,gradients,parityOnly,rankMix,scaleSelection:saved?.scaleSelection===true,levelPalette,nestedParity,parityDepth,zeroNestedParity,zeroParityDepth,
       hiddenBits,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
       fresh,old,ageOnly,ageRule,steadyOpacity,freshColor,oldColor,...ageSettings};
   }
@@ -245,7 +245,7 @@
     const firstPart={side:1,depth:1};
     const mixing=()=>stripActive && !stripStep && o.rankMix.enabled;
     const singlePart=()=>stripStep ? (stripStep.depth ? stripStep : null) :
-      mixing() ? null : o.parityOnly || (stripActive ? firstPart : null);
+      mixing() ? null : o.parityOnly || (stripActive && !o.scaleSelection ? firstPart : null);
     const recent=new Map();
     function stopHistory() {
       historyJob?.abort();
@@ -1798,6 +1798,26 @@
           });
           refreshCells=numbers.refresh;
           revealLevel=numbers.reveal;
+          if (window.RhombLevelScale) {
+            const scale=paletteButton(bounds,'Шкала','Шкала вложенной чётности. Выбрать числа или целые ряды',()=>{
+              window.RhombLevelScale.open({
+                peak, visible:n=>!levelHidden(n),
+                apply(ranges) {
+                  strip?.queue?.stop();
+                  o.rankMix.enabled=false;
+                  o.parityOnly=null;
+                  // A row selection may contain both parities. Do not apply
+                  // the strip's default odd thumbnail over this selection.
+                  o.scaleSelection=true;
+                  o.hiddenLevels=complementRanges(ranges);
+                  levelInks.clear();
+                  saveColors();
+                }
+              });
+            });
+            scale.className='gz-hx';
+            scale.setAttribute('aria-haspopup','dialog');
+          }
           // Keep the normal range inputs in the palette. The field has only
           // the two number rows until the user opens the optional queue.
           const queueButton=paletteButton(bounds,'Очередь','Показать или скрыть очередь автошага под разрядами',()=>{
@@ -2135,6 +2155,7 @@
             if (grid || (open && !current?.sources.length)) change(true);
           },
           select(part) {
+            o.scaleSelection=false;
             o.parityOnly=part && {...part,fixed:true};
             saveColors();
           },

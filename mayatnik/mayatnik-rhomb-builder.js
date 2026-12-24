@@ -525,15 +525,16 @@
       ()=>motion.select("four"),motion.button);
     const projects=command("Проекты","Сохранить или открыть проект",el=>{stop();openPresets(el);});
     projects.setAttribute("aria-haspopup","dialog");
-    const fold=command("Свернуть","Свернуть инструменты",()=>{
+    const fold=command("−","Свернуть инструменты",()=>{
       const folded=panel.classList.toggle("rb-folded");
-      fold.textContent=folded ? "Развернуть" : "Свернуть";
+      fold.textContent=folded ? "+" : "−";
       fold.title=folded ? "Развернуть инструменты" : "Свернуть инструменты";
       fold.setAttribute("aria-label",fold.title);
       fold.setAttribute("aria-expanded",String(!folded));
       refresh();
     });
     fold.setAttribute("aria-expanded","true");
+    fold.className="gz-hx rb-fold";
     panel.querySelector(".rb-grip").after(bar);
     fourPanel.append(makeGroup("assembly","Построение",fourCommands),
       makeGroup("directions","Ход четырёх фигур",motion.moves));
@@ -561,11 +562,6 @@
       four.setAttribute("aria-pressed",String(assembly));
       exit.hidden=!visible;
       projects.hidden=!assembly;
-      if (assembly && visible) {
-        title.textContent="Конструктор хода · 4 фигуры";
-        title.title="Переместить инструменты";
-        info.textContent="N = "+rows();
-      }
     }
     let active = false, items = [], index = 0, magnet = true, guides = true, axes = true;
     // A saved project still drives the generator while the editor is closed.
@@ -1099,7 +1095,7 @@
     for (const [container,key] of [[groups,"romb-builder-groups"],[fourPanel,"romb-builder-four-groups"]]) {
       window.MayatnikRhombGroups.mount([...container.children],key,{tabGrid:true,flowTabs:true});
     }
-    // Attach the exit to the lower player, independent of the movable groups.
+    // Keep the drag target and both window actions on the same heading.
     const exit=document.createElement("div");
     exit.id="romb-builder-exit";
     exit.hidden=true;
@@ -1107,7 +1103,9 @@
     caption.textContent="Конструктор";
     buttons.close.className="gz-hx rb-close";
     buttons.close.setAttribute("aria-label","Выйти из конструктора");
-    exit.append(caption,buttons.close);
+    caption.title="Переместить инструменты";
+    exit.append(fold,caption,buttons.close);
+    panel.prepend(exit);
 
     const touch=matchMedia("(pointer: coarse)");
     const cyan = "#70f4ed", gold = "#ffd471", white = "#e7f1ff", pink = "#ff92cb";
@@ -1455,7 +1453,7 @@
     }
     panel.addEventListener("pointerdown",e=>{
       if (grab || e.button!==0 || !canGrab(e.target) || browsing(e)) return;
-      if (e.pointerType==="touch" && !e.target.closest(".rb-grip")) return;
+      if (e.pointerType==="touch" && !e.target.closest(".rb-grip,#romb-builder-exit")) return;
       if (getComputedStyle(panel).getPropertyValue("--rb-docked")) return;
       const rect=panel.getBoundingClientRect();
       if (panel.scrollHeight>panel.clientHeight && e.clientX-rect.left>panel.clientWidth+1) return;
@@ -1544,7 +1542,7 @@
       });
     }
     const render=makeRenderer();
-    return {historyButtons:buttons,exit,restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,showProject,leave,startFree,
+    return {historyButtons:buttons,restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,showProject,leave,startFree,
       get motionEditing(){return (active || motion.active()) && !readOnly && !projectId;},
       get edits(){return {undo,redo};},
       restoreEdits(edits){if (edits) {undo=edits.undo;redo=edits.redo;sync();}},

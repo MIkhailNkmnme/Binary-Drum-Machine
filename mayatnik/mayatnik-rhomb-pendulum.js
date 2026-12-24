@@ -2038,7 +2038,7 @@
   const clickMax = deferredSpeed && !hubPlayer;
   const rateFormat = new Intl.NumberFormat("ru-RU", {maximumFractionDigits:1});
   const speedDelay = step => soundDemo && step===65 ? 1000/16 : RhombTransport.delayAt(step);
-  const speedRate = (step,ms) => step===117 ? "макс." : ms>0 ? rateFormat.format(1000/ms) : "экран";
+  const speedRate = (step,ms) => step===117 ? "макс." : ms>0 ? rateFormat.format(1000/ms) : clickMax ? "Кадр" : "экран";
   function showSpeedRate(step,rate) {
     const number=speedValue.firstElementChild || speedValue.appendChild(document.createElement("span"));
     const text=step===117 && sharedPlayer ? (clickMax ? "Max" : "М") : rate;
@@ -2071,7 +2071,7 @@
           (deferredSpeed ? "Для максимума тяните до правого края" : "Для максимума отпустите и потяните вправо ещё раз");
       if (clickMax) {
         if (speedStep===116) speed.title="Один шаг на обновление экрана · щелчок включает максимум";
-        if (unlimited) speed.title="Неограниченная скорость · щелчок возвращает «Экран»";
+        if (unlimited) speed.title="Неограниченная скорость · щелчок возвращает «Кадр»";
         speedValue.title=speed.title;
       }
       speed.setAttribute("aria-valuetext", speed.title + " · " + delayText);
@@ -19097,7 +19097,15 @@
     button.dataset.rombTab = name;
     button.style.setProperty("--tab-root-two", String(Math.SQRT2));
     button.removeAttribute("title");
-    if (["share","search","presets"].includes(name)) {
+    const baseCaption=draftTwo && mainTab && !hubScene && !hubFour &&
+      ({share:"Http",manual:"РУ",wave:"Аним"})[name];
+    if (baseCaption) {
+      const mark=document.createElement("span");
+      mark.className="romb-tab-caption";
+      mark.setAttribute("aria-hidden","true");
+      mark.textContent=baseCaption;
+      button.replaceChildren(mark);
+    } else if (["share","search","presets"].includes(name)) {
       const symbol = document.createElement("span");
       symbol.className = "romb-tab-symbol";
       symbol.setAttribute("aria-hidden","true");
@@ -19209,13 +19217,13 @@
     const grip=header.head;
     grip.id="romb-manual-grip";
     grip.setAttribute("aria-controls",steeringPad.id);
-    grip.title="Перетащить весь пульт · Двойной щелчок возвращает к Р · Alt + стрелки для перемещения, Alt + Home для возврата";
+    grip.title="Перетащить весь пульт · Двойной щелчок возвращает пульт к треугольнику ручного хода · Alt + стрелки для перемещения, Alt + Home для возврата";
     grip.setAttribute("aria-label",grip.title);
     group.append(grip);
     function syncPin() {
       header.sync({open:true,pinned:!group.hasAttribute("data-positioned")});
       for (const pin of header.pins) {
-        pin.title="Вернуть пульт к кнопке Р";
+        pin.title="Вернуть пульт к кнопке ручного хода";
         pin.setAttribute("aria-label",pin.title);
       }
     }
@@ -19436,7 +19444,7 @@
         anti.setAttribute("aria-label","Обратный ход маятника");
       }
       const pressed=play.getAttribute("aria-pressed") || "false";
-      const label=play.hasAttribute("data-manual-locked") ? "Пуск и пауза в пульте «Р»" :
+      const label=play.hasAttribute("data-manual-locked") ? "Пуск и пауза в пульте ручного хода" :
         play.title || (pressed==="true" ? "Пауза" : "Пуск");
       if (topPlay.disabled!==play.disabled) topPlay.disabled=play.disabled;
       if (topPlay.getAttribute("aria-pressed")!==pressed) topPlay.setAttribute("aria-pressed",pressed);
@@ -19958,12 +19966,17 @@
       group.append(swatch);
       return swatch;
     });
+    let gridPlacement;
     function positionPanel() {
       if (group.hidden) return;
       const pos=dockTabPanel(tab,group.offsetWidth,group.offsetHeight);
+      if (draftGuide) {
+        // Keep the default dock current for Alt+Home without overriding a drag.
+        group.style.setProperty("--grid-dock-left",pos.x+"px");
+        gridPlacement?.update();
+        return;
+      }
       group.style.left=pos.x+"px";
-      // The standalone grid always opens below the top row of tabs.
-      if (draftGuide) return;
       group.style.top=pos.y+"px";
       if (fullGuide) return;
       // The two inverted triangles fit the gaps beside the tab on any edge.
@@ -19982,6 +19995,7 @@
       }
     }
     function showPanel(open) {
+      if (!open) gridPlacement?.cancel();
       group.hidden=!open;
       tab.setAttribute("aria-expanded",String(open));
       positionPanel();
@@ -20349,6 +20363,14 @@
         group.append(layout);
         window.MayatnikRhombGroups.mount([layout],"romb-screen-grid-groups",
           {tabGrid:true,flowTabs:true,reorderTabs:false});
+        const grip=layout.querySelector(".zgh-head");
+        grip.title="Перетащить сетку с пультом · Alt + стрелки для перемещения, Alt + Home для возврата наверх";
+        grip.setAttribute("aria-description",grip.title);
+        grip.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Home");
+        gridPlacement=window.MayatnikRhombZenLayout.mountFloating(
+          fieldBoard,group,grip,"romb-screen-grid-position",null,{
+            surface:group,ignore:".zgh-pin,.romb-serp-color,input,select,textarea,[contenteditable=true]"
+          });
         list.setAttribute("aria-label","Пульт движения сетки");
         group.append(list);
         for (const [button,short,label] of [[pinGrid,"Ф","Фикс"],[syncGrid,"С","Синхронизация"],
@@ -23083,7 +23105,7 @@
       sliderSeek && pending ? (sliderSeek.pauseAtTarget ? "Пауза сейчас" : "Дойти до кадра " + formatter.format(seekTarget) + " и остановиться") :
       moving ? "Пауза" : "Пуск";
     if (hubScene || mainTab) {
-      play.title = manualTransport ? "Пуск и пауза в пульте «Р». Потяните для перемотки" : actionLabel;
+      play.title = manualTransport ? "Пуск и пауза в пульте ручного хода. Потяните для перемотки" : actionLabel;
       play.setAttribute("aria-label",play.title);
     }
     const noMotion = !handLoop?.bits && (bookHoldsFrame() || !canAdvanceFrames());
@@ -28861,7 +28883,6 @@
       } : null,
       toggleAdjacent, stepAdjacent
     });
-    if (builder?.exit) controls.playCell.append(builder.exit);
     ({speedDecoration,frameDecoration,playSteps} = controls);
     playStepButtons.push(...controls.playStepButtons);
     return controls;

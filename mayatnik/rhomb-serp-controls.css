@@ -100,6 +100,15 @@
       text-transform:none !important;
     }
     [data-serp-short]::after { text-transform:inherit !important; }
+    #rhomb-pendulum .romb-top-tab .romb-tab-caption {
+      text-transform:none !important;
+      font-size:min(14px,calc(var(--tab-size) * .21)) !important;
+      line-height:1 !important;
+    }
+    #rhomb-pendulum #romb-hub-brand-anchor #romb-speed-value > span { text-transform:none !important; }
+    dialog.level-scale-modal .ls-sheet :is(button,button span) {
+      font:inherit !important; font-variant-numeric:tabular-nums !important;
+    }
     #rhomb-pendulum #romb-wave-tab,
     #rhomb-pendulum #romb-zen > span,
     #rhomb-pendulum #romb-parity-launcher > span,
@@ -1875,7 +1884,12 @@ html.romb-hub-scene #rhomb-pendulum .romb-hub-player {
     --grid-top:calc(var(--tab-row-top,env(safe-area-inset-top,0px)) + 36px);
     top:var(--grid-top); max-height:calc(100dvh - var(--grid-top) - 2px);
     display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:flex-start;
-    /* Keep the header stationary. The empty pad slot passes input through. */
+    left:var(--grid-dock-left,0px);
+    &[data-positioned] { left:var(--romb-placement-left); top:var(--romb-placement-top); }
+    & .zgh-head { cursor:grab; touch-action:none; }
+    &[data-moving] .zgh-head { cursor:grabbing; }
+    & button { touch-action:none; }
+    /* Reserve the pad width so toggling a grid does not shift the header. */
     width:calc(var(--menu-width,127px) + 3 * var(--d) + 4px);
     max-width:100%; gap:2px; pointer-events:none;
     & .romb-grid-layout { --romb-group-color:#a9bdc8; pointer-events:auto; }
@@ -2142,3 +2156,35 @@ html.romb-hub-zen #romb-top-anti { visibility:hidden; }
 
 /* A transferred scene may have the Hub's board background switched off. */
 html.romb-draft-two #rhomb-pendulum #romb-board.romb-field-without-background { background:transparent; }
+
+/* Anchor the ink to the triangle base, independently of the draggable hit area. */
+html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) #rhomb-pendulum {
+  & .romb-top-tab[data-tab-edge] {
+    padding:0 !important;
+    &[data-tab-edge="top"] {
+      --tab-align:flex-start; align-items:flex-start !important;
+      & .romb-tab-symbol { top:0; bottom:auto; }
+      &[data-romb-tab="builder"]::before { margin-bottom:0; }
+    }
+    &[data-tab-edge="bottom"] { --tab-align:flex-end; align-items:flex-end !important; }
+    & .romb-tab-caption {
+      color:var(--tab-ink,var(--tab-edge)); pointer-events:none; white-space:nowrap;
+    }
+    &[data-tab-edge="left"] .romb-tab-caption,
+    &[data-tab-edge="right"] .romb-tab-caption { writing-mode:vertical-rl; text-orientation:sideways; }
+    &[data-tab-edge="left"] .romb-tab-caption { transform:rotate(180deg); }
+    &[data-feedback] .romb-tab-caption { display:none; }
+  }
+  & #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-speed-value > span {
+    bottom:0; line-height:13px; padding-inline:1px;
+  }
+  & .romb-compact-transport #romb-reset {
+    padding:0;
+    & > * { display:none; }
+    &::after {
+      content:""; position:absolute; inset:0; pointer-events:none; background:white;
+      clip-path:polygon(evenodd,50% 0,100% 100%,0 100%,50% 0,
+        50% 2px,2px calc(100% - 1px),calc(100% - 2px) calc(100% - 1px),50% 2px);
+    }
+  }
+}
