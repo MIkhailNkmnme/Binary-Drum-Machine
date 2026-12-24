@@ -624,7 +624,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1156" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1157" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2338,8 +2338,15 @@
       }
     }
     const modesToCheck=[
-      ['grid','Пр','Проекция'],['snake','Зм','Змейка'],
-      ['word','Чс','В числе'],['parity','Чт','Чётность']
+      ['x','↔','Горизонталь','По строке проекции слева направо и обратно. Пустые клетки пропускаются.'],
+      ['y','↕','Вертикаль','По столбцу проекции сверху вниз и обратно. Пустые клетки пропускаются.'],
+      ['plain','Зм','Змейка','Все линии подряд. В каждой следующей линии направление меняется.'],
+      ['edges','Кр','С краёв','По очереди берём биты с двух краёв каждой линии к середине.'],
+      ['center','Цн','Из центра','Читаем от середины каждой линии поочерёдно к обоим краям.'],
+      ['oddPaths','Нз','Нечётная змейка','По нечётным рядам или столбцам. Проверяется также нахлёст с захватом середины чётных линий.'],
+      ['evenPaths','Чз','Чётная змейка','По чётным рядам или столбцам. Проверяется также нахлёст с захватом середины нечётных линий.'],
+      ['word','Чс','В числе','Внутри двоичной записи одного числа от старшего бита к младшему, без ведущих нулей.'],
+      ['parity','Чт','Чётность','По порядку чисел. Нечётное даёт 1, чётное даёт 0.']
     ];
     let searchTimer=0;
     const matchInfo=searchBox.querySelector('[data-match-info]');
@@ -2398,21 +2405,27 @@
         }
       }
     }
-    const pairModes=[['odd','Неч','Нечётные'],['even','Чёт','Чётные']];
+    const pairModes=[['odd','Неч','Нечётные','Первая змейка идёт по нечётным линиям. При нахлёсте читает и середины чётных.'],
+      ['even','Чёт','Чётные','Вторая змейка идёт по чётным линиям. При нахлёсте читает и середины нечётных.']];
     function* sourcesFor(mode) {
       if(mode==='odd' || mode==='even') {
         yield snakePath(byColumn,fromRight,reverseY,center?'center':edges?'edges':'plain',mode==='odd'?1:2,overlap);
         return;
       }
-      if(mode!=='snake') {
+      if(mode==='x' || mode==='y') {
+        yield* searchSources('grid',mode);
+        return;
+      }
+      if(mode==='word' || mode==='parity') {
         yield* searchSources(mode,'both');
         return;
       }
-      // 2 axes × 2 horizontal directions × 2 vertical directions × 3
-      // reading orders × (one whole path + two disjoint + two overlapping).
-      for(const [group,shared] of [[0,false],[1,false],[2,false],[1,true],[2,true]])
+      // The five snake columns cover all 120 paths (3 × 8 and 2 × 48).
+      const group=mode.startsWith('odd')?1:mode.startsWith('even')?2:0;
+      const styles=group ? ['plain','edges','center'] : [mode];
+      for(const shared of group ? [false,true] : [false])
         for(const up of [false,true]) for(const columns of [false,true])
-          for(const right of [false,true]) for(const style of ['plain','edges','center'])
+          for(const right of [false,true]) for(const style of styles)
             yield snakePath(columns,right,up,style,group,shared);
     }
     function runMatrix(lines,fixedStep=0) {
@@ -2420,10 +2433,12 @@
       const head=document.createElement('div');
       head.className='ls-match-row ls-match-head';
       head.innerHTML='<span>Строка</span>';
-      for(const [,short,title] of modes) {
+      lineResults.style.setProperty('--search-cols',modes.length);
+      for(const [,short,title,help] of modes) {
         const label=document.createElement('span');
         label.textContent=short;
-        label.title=short==='Зм'?'Змейка · 120 вариантов':title;
+        label.title=title+' — '+help;
+        label.setAttribute('aria-label',label.title);
         head.append(label);
       }
       lineResults.append(head);
@@ -2455,7 +2470,7 @@
       }
       function record(row,mode,name,match) {
         const button=row.buttons[mode];
-        const info=(fixedStep?'':name+' · ')+match.route+' · шаг '+match.step;
+        const info=(fixedStep?'':name+' · ')+match.route+' · шаг '+match.step+' · начало №'+(match.ids[0]>>5);
         const entry={...match,mode,button,info,color:row.color,
           numbers:new Set(match.ids.map(id=>id>>5)),
           bitSet:new Set(mode==='parity'?[]:match.ids)};
@@ -2463,7 +2478,7 @@
         for(const i of entry.numbers) markedNumbers.set(i,entry);
         button.disabled=false;
         button.textContent='+';
-        button.title=info;
+        button.title=info+'\nНажмите, чтобы перейти к совпадению.';
         button.setAttribute('aria-label',row.q+' · '+info);
         button.onclick=()=>{hit=hits.indexOf(entry);showHit();};
         hits.push(entry);

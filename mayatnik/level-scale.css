@@ -115,11 +115,11 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   }
   & h1 small { color:var(--gold); font:600 12px/1 Consolas,monospace; white-space:nowrap; }
   & .ls-search-dock {
-    --default-width:158px;
-    display:flex; flex:none; width:clamp(calc(158px + var(--search-index,0px)),var(--panel-width,calc(var(--default-width) + var(--search-index,0px))),max(158px,100% - 100px));
+    --default-width:158px; --minimum-width:158px;
+    display:flex; flex:none; width:clamp(calc(var(--minimum-width) + var(--search-index,0px)),var(--panel-width,calc(var(--default-width) + var(--search-index,0px))),max(158px,100% - 100px));
     height:100%; background:#09151e;
     &:has(.ls-search[hidden]) { display:none; }
-    &:has([data-matrix]) { --default-width:190px; }
+    &:has([data-matrix]:not([data-pair])) { --minimum-width:254px; --default-width:314px; }
     &:has([data-pair]) { --default-width:296px; }
     &[data-place=right] { order:1; flex-direction:row-reverse; }
     &[data-place=right] .ls-search { padding:0 0 0 5px; }
@@ -185,7 +185,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       color:#c6eaff; background:#112431; overflow-wrap:anywhere;
     }
     & .ls-match-row {
-      display:grid; grid-template-columns:minmax(0,1fr) repeat(4,23px);
+      display:grid; grid-template-columns:minmax(0,1fr) repeat(var(--search-cols,9),22px);
       width:100%; gap:1px; flex:none; align-items:stretch;
       font:13px/18px Consolas,monospace; color:var(--match,#d5ecfa);
       & > span { min-width:0; padding:0 2px; overflow-wrap:anywhere; background:#102432; }
@@ -196,6 +196,8 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       font:600 11px/20px system-ui,sans-serif;
       & span:first-child { text-align:left; }
       & span { background:#1b3748; }
+      & span[title] { cursor:help; padding:0; }
+      & span[title]:hover { background:#92e7da; color:#09151e; }
     }
     & [data-lines] .ls-match-row button {
       min-width:0; text-align:center; padding:0; font:700 16px/18px monospace;
