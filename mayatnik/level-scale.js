@@ -44,7 +44,7 @@
       const s=resume.settings;
       for(const [name,value] of Object.entries({
         n:s.n,h:s.h,fit:+s.fit,vertical:+s.vertical,up:+s.upward,display:s.display,stage:s.stage,
-        binary:+s.binary,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
+        binary:+s.binary,serial:+!!s.serial,ones:+!!s.ones,onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
         funnel:+s.funnel,pack:+s.packed,added:+s.added,stair:+s.stair,colors:+s.colors,
         bands:s.bands,step:s.step
       })) query.set(name,value);
@@ -84,6 +84,8 @@
           <button type="button" data-display="excel" title="Начать с уровня 0 — все числа подряд">Excel</button>
           <button type="button" data-trail hidden title="Первый бит у оси. Следующий появляется только при переходе в новый ряд">След битов</button>
           <button type="button" data-binary aria-pressed="false" title="Показать биты под числами и выбрать направление проекции">Биты</button>
+          <button type="button" data-ones aria-pressed="false" title="Таблица единиц. У 1 одна клетка, у остальных на одну больше номера">1111</button>
+          <button type="button" data-serial aria-pressed="false" title="Сквозная нумерация в Битах. Единицы — 1, 3, 5… Нули — 2, 4, 6…">1, 3 / 2, 4</button>
           <button type="button" data-display="parity" title="1 — нечётные, 0 — чётные">0/1</button>
           <button type="button" data-display="mask" title="1 — есть номер, 0 — пусто внутри границ">Маска</button>
           <div class="ls-mirror">
@@ -102,7 +104,7 @@
           <input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric">
           <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
         </div>
-        <a class="gz-hx" href="romb-2.html?v=1142" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1143" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -145,6 +147,10 @@
       <div class="ls-level-bar">
         <div class="ls-levels" role="group" aria-label="Уровни дерева"><span>Уровни дерева</span></div>
         <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
+        <label class="ls-ones-control" hidden>След 1111
+          <input type="range" data-ones-step min="1" step="1" aria-label="Длина следа единиц">
+          <output data-ones-count></output>
+        </label>
         <div class="ls-bit-options" hidden>
           <div class="ls-direction" role="group" aria-label="Направление битов">
             <button type="button" data-flow="parity">Неч ↑ Чёт ↓</button>
@@ -346,6 +352,47 @@
       resize(n);
       save();
     };
+    const serialButton=get('[data-serial]');
+    let serial=query?.has('serial') ? query.get('serial')==='1' : !query?.has('display') && !!saved.serial;
+    let serials=null;
+    serialButton.onclick=()=>{
+      if(drag) return;
+      serial=!projectBits() || !serial;
+      if(!numeric()) display='numbers';
+      binary=true;
+      resize(n);
+      save();
+    };
+    const onesButton=get('[data-ones]'), onesControl=get('.ls-ones-control');
+    const onesSlider=get('[data-ones-step]'), onesCount=get('[data-ones-count]');
+    const onesLength=i=>i===1 ? 1 : i+1;
+    let ones=query?.has('ones') ? query.get('ones')==='1' : !query?.has('display') && !!saved.ones;
+    // Zero means the complete table, including after N changes.
+    let onesStep=integer(query?.get('onesStep') ?? (query?.has('ones')?0:saved.onesStep),0,maximum+1,0);
+    function syncOnes() {
+      onesButton.setAttribute('aria-pressed',String(ones));
+      onesControl.hidden=!ones;
+      if(!ones) return;
+      const last=onesLength(n);
+      if(onesStep>=last) onesStep=0;
+      onesSlider.max=last;
+      onesSlider.value=onesStep || last;
+      onesSlider.disabled=last===1;
+      onesCount.textContent=onesSlider.value+' / '+last;
+      sheet.style.setProperty('--ones-step',onesSlider.value);
+      sheet.style.setProperty('--ones-digits',String(n).length);
+    }
+    onesButton.onclick=()=>{
+      if(drag) return;
+      ones=!ones;
+      layout();
+      save();
+    };
+    onesSlider.oninput=()=>{
+      onesStep=onesSlider.valueAsNumber;
+      syncOnes();
+    };
+    onesSlider.onchange=save;
     const colors=get('[data-digit-colors]');
     function showColors(on) {
       board.toggleAttribute('data-colored',on);
@@ -459,7 +506,7 @@
       };
     }
     function settings() {
-      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,binary,flow,crossAxis,
+      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,binary,serial,ones,onesStep,flow,crossAxis,
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
         bands:mode,step:stride};
     }
@@ -474,6 +521,12 @@
         url.searchParams.set('bands',mode);
         url.searchParams.set('display',display);
         url.searchParams.set('binary',binary?'1':'0');
+        if(serial) url.searchParams.set('serial','1');
+        else url.searchParams.delete('serial');
+        if(ones) url.searchParams.set('ones','1');
+        else url.searchParams.delete('ones');
+        if(ones && onesStep) url.searchParams.set('onesStep',onesStep);
+        else url.searchParams.delete('onesStep');
         if(binary) {
           url.searchParams.set('flow',flow);
           url.searchParams.set('funnel',funnel?'1':'0');
@@ -653,9 +706,12 @@
           // Pair levels around the axis, even in a short final band.
           order=[...new Set([...order,...order.map(r=>-r)])].sort((a,b)=>b-a);
         }
-        groups.push({offset,order,depth:order.filter(r=>r>=0).length});
-        // Keep the projection in the same slot grid as its source band.
-        offset+=order.length+(projectBits() ? 1+(packed?bitCount():2*projectionRadius()) : 0)+(showIndex()?indexWidth():1);
+        const onesStart=order.length+(projectBits() ? 1+(packed?bitCount():2*projectionRadius()) : 0)
+          +(showIndex()?indexWidth():0);
+        const extent=ones ? onesLength(Math.min(n,(b+1)*length)) : 0;
+        groups.push({offset,order,depth:order.filter(r=>r>=0).length,onesStart,extent});
+        // Reserve the full width even when the trace is only one cell long.
+        offset+=onesStart+(ones ? 1+extent : 0)+(showIndex()?0:1);
       }
       return {groups,lines:showIndex()?offset:offset-1};
     }
@@ -753,6 +809,35 @@
         if(pos>=0 && pos<lane.ids.length) visit(row,lane.ids[pos],lane.text[pos]);
       }
     }
+    // Number the original bits before splitting into bands or closing gaps.
+    // Each word's display position may run opposite to the reading direction.
+    function numberBits() {
+      if(!serial || !projectBits()) return null;
+      const width=bitCount(), labels=new Uint32Array((n+1)*width);
+      let odd=1,even=2;
+      for(let i=1;i<=n;i++) {
+        const digits=i.toString(2),up=towardTop(!!(i&1));
+        for(let k=0;k<digits.length;k++) {
+          const bit=digits[msb?k:digits.length-1-k];
+          const pos=up?digits.length-1-k:k;
+          labels[i*width+pos]=bit==='1'?odd:even;
+          if(bit==='1') odd+=2;
+          else even+=2;
+        }
+      }
+      return labels;
+    }
+    function labelBit(square,i,pos,digit) {
+      square.classList.toggle('ls-one',digit==='1');
+      if(!serials) { square.textContent=digit; return; }
+      const label=serials[i*bitCount()+pos];
+      const text=document.createElement('b');
+      text.textContent=label;
+      text.style.setProperty('--chars',String(label).length);
+      square.dataset.n=i;
+      square.title=description(i)+' · '+digit+' → '+label;
+      square.append(text);
+    }
     function drawFunnel(col,i) {
       const stack=document.createElement('div');
       stack.className='ls-bit-stack ls-funnel';
@@ -766,8 +851,7 @@
         square.dataset.parity=source&1?'odd':'even';
         square.title=description(source);
         square.style.setProperty('--row',row);
-        square.textContent=digit;
-        square.classList.toggle('ls-one',digit==='1');
+        labelBit(square,source,id&31,digit);
         stack.append(square);
       });
       col.append(stack);
@@ -784,13 +868,48 @@
       const {digits,start,reversed}=stackInfo(i);
       stack.style.setProperty('--start',1+projectionRadius()+start);
       const ordered=reversed ? [...digits].reverse() : digits;
-      for(const digit of ordered) {
+      for(let j=0;j<ordered.length;j++) {
         const square=document.createElement('span');
-        square.textContent=digit;
-        square.classList.toggle('ls-one',digit==='1');
+        labelBit(square,i,j,ordered[j]);
         stack.append(square);
       }
       col.append(stack);
+    }
+    function buildOnes({offset,onesStart,extent}) {
+      const at=offset+onesStart;
+      const grid=document.createElement('div');
+      grid.className='ls-ones-grid';
+      grid.style.setProperty('--at',at);
+      grid.style.setProperty('--extent',extent);
+      plane.append(grid);
+      // Keep the header bounded for the long, scrollable scale.
+      const stride=Math.max(1,Math.ceil(extent/256));
+      for(let k=0;k<=extent;k+=stride) {
+        const label=document.createElement('span');
+        label.className='ls-weight ls-ones-label';
+        label.style.setProperty('--at',at+k);
+        label.style.setProperty('--digits',String(k).length);
+        label.textContent=k || '№';
+        rowLabels.append(label);
+      }
+    }
+    function drawOnes(col,i,section) {
+      const length=onesLength(i);
+      const number=document.createElement('span');
+      number.className='ls-ones-number';
+      number.style.setProperty('--start',section.onesStart);
+      number.textContent=i;
+      const run=document.createElement('div');
+      run.className='ls-ones-run';
+      run.style.setProperty('--start',section.onesStart+1);
+      run.style.setProperty('--count',length);
+      run.dataset.parity=i%2?'odd':'even';
+      // A repeating cell keeps even the largest table linear in the number of rows.
+      for(const part of [number,run]) {
+        part.dataset.n=i;
+        part.title='№ '+i+' · единиц в полной строке '+length;
+        col.append(part);
+      }
     }
     function buildBands() {
       rowLabels.replaceChildren();
@@ -804,6 +923,7 @@
           buildProjection(offset+order.length);
           if(funnel) sections[b].lanes=collectLanes(1+b*perBand);
         }
+        if(ones) buildOnes(sections[b]);
         if(showIndex()) {
           const at=offset+order.length;
           const gutter=document.createElement('div');
@@ -868,6 +988,8 @@
       board.toggleAttribute('data-fitting',compact);
       const excel=display==='excel';
       syncBitControls();
+      syncOnes();
+      serialButton.setAttribute('aria-pressed',String(serial && projectBits()));
       board.toggleAttribute('data-excel',excel);
       board.toggleAttribute('data-unsplit',unsplit());
       levelBar.firstElementChild.textContent=excel ? 'Выделить ряды' : 'Уровни дерева';
@@ -913,10 +1035,11 @@
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
-      const key=[vertical,upward,compact,perBand,bands,display,showTrail(),projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
+      const key=[vertical,upward,compact,perBand,bands,display,ones,serial,showTrail(),projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
         sections=plan.groups;
+        serials=numberBits();
         buildBands();
         findAll();
         describe(focus);
@@ -1091,6 +1214,7 @@
             col.append(index);
           }
           if(projectBits()) drawBits(col,i);
+          if(ones) drawOnes(col,i,section);
           if(isMask() || showStair) drawMask(col,i,line);
           plane.append(col);
           columns.set(i,cell);

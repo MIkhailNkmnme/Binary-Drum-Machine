@@ -407,6 +407,41 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       &[data-parity=even] { top:29px; }
     }
   }
+  & .ls-ones-control {
+    display:inline-flex; align-items:center; gap:5px; color:#9fe4e6;
+    & input { width:clamp(70px,9vw,145px); margin:0; accent-color:var(--gold); cursor:ew-resize; }
+    & output { min-width:8ch; color:var(--gold); font:12px/1 Consolas,monospace; }
+  }
+  & .ls-ones-grid {
+    position:absolute; pointer-events:none; inset-inline-start:0; inline-size:100%;
+    inset-block-start:calc(var(--at) * var(--side)); block-size:calc((1 + var(--extent)) * var(--side));
+    background:linear-gradient(to bottom,#193141 var(--side),#f3f7fa var(--side));
+  }
+  &[data-vertical] .ls-ones-grid { background:linear-gradient(to right,#193141 var(--side),#f3f7fa var(--side)); }
+  & .ls-ones-run, & .ls-ones-number {
+    position:absolute; pointer-events:auto; touch-action:none; cursor:crosshair; z-index:10;
+    inset-inline-start:0; inline-size:var(--side);
+    inset-block-start:calc(var(--start) * var(--side));
+  }
+  & .ls-ones-number {
+    display:grid; place-items:center; block-size:var(--side); color:#e7f5ff;
+    font-size:min(12px,calc(var(--side) * .62));
+  }
+  &[data-vertical] .ls-ones-number {
+    writing-mode:horizontal-tb; top:0; left:calc(var(--start) * var(--side));
+    font-size:min(12px,calc(var(--side) * 1.52 / var(--ones-digits)));
+  }
+  & .ls-ones-run {
+    block-size:calc(min(var(--count),var(--ones-step)) * var(--side));
+    background-color:var(--strong);
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M20 0H0V20' fill='none' stroke='%23688799' stroke-width='1'/%3E%3Cpath d='M6 7L10 4H11V16M6 16H15' stroke='%23123044' fill='none' stroke-width='2'/%3E%3C/svg%3E");
+    background-size:var(--side) var(--side);
+  }
+  &[data-tiny] .ls-ones-run { background-image:none; }
+  & .ls-column:has(button[aria-pressed=false]) .ls-ones-run { opacity:.44; }
+  & .ls-column:has(:is(button,.ls-ones-run,.ls-ones-number):hover,button[data-found]) .ls-ones-run {
+    outline:2px solid #00899d; outline-offset:-1px; opacity:1;
+  }
   & .ls-bit-stack {
     position:absolute; inset-inline-start:0;
     inset-block-start:calc((var(--levels) + var(--start)) * var(--side));
@@ -419,6 +454,11 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       font:600 min(18px,calc(var(--side) * .83))/1 monospace;
       box-shadow:inset 0 0 0 .5px #69879970;
       &.ls-one { background:var(--strong); }
+      &:has(> b) { pointer-events:auto; }
+      & b {
+        pointer-events:none; font:inherit;
+        font-size:min(18px,calc(var(--side) * .83),calc(var(--side) * 1.5 / var(--chars)));
+      }
     }
   }
   & .ls-column:has(button[aria-pressed=false]) .ls-bit-stack:not(.ls-funnel) { opacity:.44; }
