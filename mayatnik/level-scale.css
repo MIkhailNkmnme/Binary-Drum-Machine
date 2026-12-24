@@ -293,6 +293,17 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     &[data-found] { color:white; background:#00586c; outline:1px solid #00a8c2; outline-offset:-1px; }
     &:is(:hover,:focus-visible) { outline:2px solid #00899d; outline-offset:-2px; }
   }
+  & .ls-trail-bit {
+    position:absolute; z-index:19; pointer-events:auto; cursor:crosshair; touch-action:none;
+    inset-inline-start:1px; inset-block-start:calc(var(--trail-row) * var(--side) + 1px);
+    inline-size:calc(var(--side) - 1px); block-size:calc(var(--side) - 1px);
+    display:grid; place-items:center; color:#111719; background:#fffbd2;
+    & span { writing-mode:horizontal-tb; pointer-events:none; }
+    &:hover { outline:1px solid #00899d; outline-offset:-1px; }
+  }
+  & .ls-column:has(button[data-even]) .ls-trail-bit { background:#ededed; }
+  &[data-colored] .ls-column .ls-trail-bit { background:color-mix(in srgb,var(--level-color) 32%,white); }
+  & .ls-column:has(button[aria-pressed=false]) .ls-trail-bit { opacity:.5; }
   & .ls-column:has(button[aria-pressed=false])::before {
     border-color:color-mix(in srgb,var(--level-color) 25%,#fafcfd);
     z-index:0;

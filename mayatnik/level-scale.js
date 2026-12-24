@@ -41,6 +41,8 @@
     const requestedDisplay=query?.get('display') ?? saved.display;
     let display=['excel','parity','mask','mirror'].includes(requestedDisplay) ? requestedDisplay : 'numbers';
     let stage=display==='excel' ? integer(query?.get('stage'),0,16,0) : 0;
+    let trail=query?.has('trail') ? query.get('trail')==='1' : !query?.has('display') && !!saved.trail;
+    const showTrail=()=>display==='excel' && trail;
     const unsplit=()=>display==='excel' && stage===0;
     let rows,side,first,last,focus=1,drag,animation=0;
     let sections=[];
@@ -62,6 +64,7 @@
         </div>
         <div class="ls-direction" role="group" aria-label="Отображение клеток">
           <button type="button" data-display="excel" title="Начать с уровня 0 — все числа подряд">Excel</button>
+          <button type="button" data-trail hidden title="Младший бит у оси. Следующий появляется только при переходе в новый ряд">След битов</button>
           <button type="button" data-binary aria-pressed="false" title="Показать биты под числами и выбрать направление проекции">Биты</button>
           <button type="button" data-display="parity" title="1 — нечётные, 0 — чётные">0/1</button>
           <button type="button" data-display="mask" title="1 — есть номер, 0 — пусто внутри границ">Маска</button>
@@ -81,7 +84,7 @@
           <input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric">
           <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
         </div>
-        <a class="gz-hx" href="romb-2.html?v=1137" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1138" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -321,6 +324,13 @@
       resize(n);
       save();
     };
+    const trailButton=get('[data-trail]');
+    trailButton.onclick=()=>{
+      if(drag) return;
+      trail=!trail;
+      layout();
+      save();
+    };
     const displays=board.querySelectorAll('[data-display]');
     for(const button of displays) button.onclick=()=>{
       if(drag) return;
@@ -408,7 +418,7 @@
       };
     }
     function save() {
-      try { localStorage.setItem(key,JSON.stringify({n,h:height,fit:fit.checked,vertical,upward,display,binary,flow,crossAxis,msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),bands:mode,step:stride})); } catch {}
+      try { localStorage.setItem(key,JSON.stringify({n,h:height,fit:fit.checked,vertical,upward,display,trail,binary,flow,crossAxis,msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),bands:mode,step:stride})); } catch {}
       if (query) {
         const url=new URL(location.href);
         url.searchParams.set('n',n);
@@ -425,6 +435,8 @@
           url.searchParams.set('cross',crossAxis?'1':'0');
           url.searchParams.set('first',msb?'msb':'lsb');
         } else for(const name of ['flow','cross','first','pack','funnel']) url.searchParams.delete(name);
+        if(showTrail()) url.searchParams.set('trail','1');
+        else url.searchParams.delete('trail');
         if(display==='excel') url.searchParams.set('stage',stage);
         else url.searchParams.delete('stage');
         url.searchParams.set('added',added.checked?'1':'0');
@@ -802,6 +814,8 @@
       board.toggleAttribute('data-unsplit',unsplit());
       levelBar.firstElementChild.textContent=excel ? 'Выделить ряды' : 'Уровни дерева';
       stageText.hidden=!excel;
+      trailButton.hidden=!excel;
+      trailButton.setAttribute('aria-pressed',String(showTrail()));
       if(excel) {
         const lastStage=maxStage();
         const text='Уровень '+stage+' из '+lastStage;
@@ -827,7 +841,7 @@
       tip.hidden=true;
       board.toggleAttribute('data-small',side<8);
       board.toggleAttribute('data-tiny',side<5);
-      const digits=numeric()?String(n).length:1;
+      const digits=numeric() && !showTrail()?String(n).length:1;
       const font=Math.max(1,Math.min(20,side,Math.ceil((side-1)/(.4*digits))));
       const rounded=Math.max(1,Math.round(side));
       size.min=sizeRange.min=Math.min(12,rounded);
@@ -841,7 +855,7 @@
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
-      const key=[vertical,upward,compact,perBand,bands,display,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
+      const key=[vertical,upward,compact,perBand,bands,display,showTrail(),projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
         sections=plan.groups;
@@ -853,11 +867,27 @@
     }
     function renderNumber(cell,i,r) {
       const number=document.createElement('span');
-      number.textContent=isMask() ? 1 : display==='parity' ? i%2 : i;
+      const bit=Math.max(0,Math.abs(r)-1);
+      number.textContent=showTrail() ? (i>>>bit)&1 : isMask() ? 1 : display==='parity' ? i%2 : i;
       cell.append(number);
-      const name=projectBits() ? description(i) : numeric() ? i : description(i);
+      const name=showTrail() ? description(i)+', бит '+bit+' = '+number.textContent
+        : projectBits() ? description(i) : numeric() ? i : description(i);
       cell.setAttribute('aria-label','Число '+name+', ряд '+arrow(r));
       cell.title=description(i);
+    }
+    function drawTrail(col,i,r,depth) {
+      // Row 1 carries bit 0. The outermost digit is the existing number button.
+      for(let k=0;k<Math.abs(r)-1;k++) {
+        const square=document.createElement('div');
+        square.className='ls-trail-bit';
+        square.style.setProperty('--trail-row',r>0?depth-1-k:depth+k);
+        square.dataset.n=i;
+        square.title=description(i)+' · бит '+k+' = '+((i>>>k)&1);
+        const digit=document.createElement('span');
+        digit.textContent=(i>>>k)&1;
+        square.append(digit);
+        col.append(square);
+      }
     }
     // Each contour covers two squares along the band, including the next slot.
     function contour(i,{depth,order}) {
@@ -991,6 +1021,7 @@
           fillArea.className='ls-area';
           fillArea.setAttribute('aria-hidden','true');
           col.append(cell,fillArea);
+          if(showTrail()) drawTrail(col,i,r,section.depth);
           if(showIndex()) {
             const index=document.createElement('span');
             index.className='ls-index';
