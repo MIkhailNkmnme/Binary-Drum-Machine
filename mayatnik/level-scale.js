@@ -82,7 +82,7 @@
         </div>
         <div class="ls-direction" role="group" aria-label="Отображение клеток">
           <button type="button" data-display="excel" title="Начать с уровня 0 — все числа подряд">Excel</button>
-          <button type="button" data-trail hidden title="Младший бит у оси. Следующий появляется только при переходе в новый ряд">След битов</button>
+          <button type="button" data-trail hidden title="Первый бит у оси. Следующий появляется только при переходе в новый ряд">След битов</button>
           <button type="button" data-binary aria-pressed="false" title="Показать биты под числами и выбрать направление проекции">Биты</button>
           <button type="button" data-display="parity" title="1 — нечётные, 0 — чётные">0/1</button>
           <button type="button" data-display="mask" title="1 — есть номер, 0 — пусто внутри границ">Маска</button>
@@ -102,7 +102,7 @@
           <input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric">
           <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
         </div>
-        <a class="gz-hx" href="romb-2.html?v=1139" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1140" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -298,8 +298,10 @@
     function syncBitControls() {
       const shown=projectBits();
       binaryButton.setAttribute('aria-pressed',String(shown));
-      flowGroup.hidden=!shown;
-      if(!shown) return;
+      flowGroup.hidden=!shown && !showTrail();
+      flows[0].parentElement.hidden=!shown;
+      packButton.parentElement.hidden=!shown;
+      if(flowGroup.hidden) return;
       funnelButton.setAttribute('aria-pressed',String(funnel));
       packButton.setAttribute('aria-pressed',String(packed));
       crossButton.setAttribute('aria-pressed',String(!packed && crossAxis));
@@ -456,8 +458,9 @@
           url.searchParams.set('funnel',funnel?'1':'0');
           url.searchParams.set('pack',packed?'1':'0');
           url.searchParams.set('cross',crossAxis?'1':'0');
-          url.searchParams.set('first',msb?'msb':'lsb');
-        } else for(const name of ['flow','cross','first','pack','funnel']) url.searchParams.delete(name);
+        } else for(const name of ['flow','cross','pack','funnel']) url.searchParams.delete(name);
+        if(binary || showTrail()) url.searchParams.set('first',msb?'msb':'lsb');
+        else url.searchParams.delete('first');
         if(showTrail()) url.searchParams.set('trail','1');
         else url.searchParams.delete('trail');
         if(display==='excel') url.searchParams.set('stage',stage);
@@ -888,9 +891,11 @@
       }
       paint();
     }
+    // k counts moves from the axis. The starting end is shared with the projection.
+    const trailIndex=(i,k)=>msb ? 31-Math.clz32(i)-k : k;
     function renderNumber(cell,i,r) {
       const number=document.createElement('span');
-      const bit=Math.max(0,Math.abs(r)-1);
+      const bit=trailIndex(i,Math.max(0,Math.abs(r)-1));
       number.textContent=showTrail() ? (i>>>bit)&1 : isMask() ? 1 : display==='parity' ? i%2 : i;
       cell.append(number);
       const name=showTrail() ? description(i)+', бит '+bit+' = '+number.textContent
@@ -899,15 +904,16 @@
       cell.title=description(i);
     }
     function drawTrail(col,i,r,depth) {
-      // Row 1 carries bit 0. The outermost digit is the existing number button.
+      // The outermost digit is the existing number button.
       for(let k=0;k<Math.abs(r)-1;k++) {
         const square=document.createElement('div');
         square.className='ls-trail-bit';
         square.style.setProperty('--trail-row',r>0?depth-1-k:depth+k);
         square.dataset.n=i;
-        square.title=description(i)+' · бит '+k+' = '+((i>>>k)&1);
+        const bit=trailIndex(i,k);
+        square.title=description(i)+' · бит '+bit+' = '+((i>>>bit)&1);
         const digit=document.createElement('span');
-        digit.textContent=(i>>>k)&1;
+        digit.textContent=(i>>>bit)&1;
         square.append(digit);
         col.append(square);
       }
