@@ -689,10 +689,16 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     }
     & .ls-index, & .ls-index-title {
       position:absolute; top:0; width:calc(var(--side) * var(--index-width));
-      display:flex; align-items:center; justify-content:center; overflow:hidden;
+      display:grid; align-items:center; overflow:hidden;
       writing-mode:horizontal-tb; pointer-events:none; color:#dce9ef;
       font:500 min(13px,calc(var(--side) * .84))/1 Arial,sans-serif;
       font-variant-numeric:tabular-nums;
+      grid-template-columns:minmax(0,1fr) calc(var(--side) * var(--decimal-width));
+      text-align:center; direction:ltr;
+      & b {
+        font:inherit; color:#90e6ef; text-align:right; padding-right:calc(var(--side) * .25);
+        border-right:1px solid #365265;
+      }
     }
     & .ls-index-title {
       left:calc(var(--at) * var(--side)); height:100%; color:var(--gold);
@@ -837,6 +843,20 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       height:var(--row-px); line-height:var(--row-px); font-size:min(13px,var(--label-height));
       cursor:default;
       &:hover { color:var(--gold); background:#1f4251; }
+    }
+  }
+  & .ls-ruler.ls-number-pair {
+    --decimal:calc(12px + var(--row-digits,3) * 8px);
+    --binary:calc(12px + var(--binary-digits,9) * 8px);
+    width:min(68%,calc(var(--decimal) + var(--binary)));
+    container-type:inline-size;
+    & strong, & span {
+      display:grid; grid-template-columns:minmax(0,1fr) var(--decimal);
+      & b {
+        font-size:min(1em,calc((100cqi - var(--decimal) - 8px) * 1.6 / var(--binary-digits,9)));
+        font-weight:inherit; text-align:right; padding-right:6px;
+        color:#90e6ef; border-right:1px solid #365265;
+      }
     }
   }
   & .ls-shared-scroll {

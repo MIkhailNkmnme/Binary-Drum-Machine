@@ -219,6 +219,12 @@
     const searchRuler=rulers[0].cloneNode(true);
     searchRuler.setAttribute('aria-label','Номера строк поиска');
     bits.searchBox.after(searchRuler);
+    // Only the scale pairs a binary number with its decimal row label.
+    // Leave the shared search ruler and the other dividers narrow.
+    const scaleRuler=rulers[0];
+    scaleRuler.classList.add('ls-number-pair');
+    scaleRuler.setAttribute('aria-label','Номер строки в двоичной и десятичной записи');
+    scaleRuler.firstElementChild.innerHTML='<b>№₂</b>№';
     const allRulers=[...rulers,searchRuler];
     const listBox=bits.searchBox.querySelector('[data-lines]');
     let numbered=false,rangeKey='';
@@ -249,7 +255,17 @@
           cell.title='№ '+(i+1);
           fragment.append(cell);
         }
-        for(const ruler of allRulers) ruler.lastElementChild.replaceChildren(fragment.cloneNode(true));
+        for(const ruler of allRulers) {
+          if(ruler!==scaleRuler) ruler.lastElementChild.replaceChildren(fragment.cloneNode(true));
+        }
+        for(const cell of fragment.children) {
+          if(!cell.textContent) continue;
+          const binary=document.createElement('b');
+          binary.textContent=Number(cell.textContent).toString(2);
+          cell.title+=' = '+binary.textContent+'₂';
+          cell.prepend(binary);
+        }
+        scaleRuler.lastElementChild.replaceChildren(fragment);
       }
       for(const node of [...allRulers,bits.searchBox]) {
         node.style.setProperty('--row-px',side+'px');
@@ -335,8 +351,9 @@
       const shown=panels.filter(p=>!p.board.hidden);
       const common=scale.settings();
       numbered=common.vertical && shown.every(p=>p.singleBand());
+      scaleRuler.style.setProperty('--binary-digits',common.n.toString(2).length);
       rulers.forEach((ruler,i)=>{
-        ruler.hidden=!numbered || panels[i].board.hidden || panels[i]===shown.at(-1);
+        ruler.hidden=!numbered || panels[i].board.hidden || (i!==0 && panels[i]===shown.at(-1));
         ruler.style.setProperty('--row-digits',String(common.n).length);
       });
       searchRuler.hidden=!numbered || bits.searchBox.hidden;
@@ -810,7 +827,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1168" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1169" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1568,8 +1585,9 @@
       // by exactly the distance travelled by its corresponding number.
       return r>0 ? 1-r : -r;
     }
-    const showIndex=()=>main && vertical && !numeric() && !team.rowSync;
-    const indexWidth=()=>Math.ceil(String(n).length/2);
+    const showIndex=()=>primary && vertical && !team.rowSync;
+    const decimalWidth=()=>Math.ceil(String(n).length/2);
+    const indexWidth=()=>decimalWidth()+Math.ceil(bitCount()/2)+1;
     function arrangeRows(length,trim) {
       const ordered=[...rows.keys()].sort((a,b)=>b-a);
       const groups=[];
@@ -1980,7 +1998,7 @@
           const head=document.createElement('span');
           head.className='ls-index-title';
           head.style.setProperty('--at',at);
-          head.textContent='№';
+          head.innerHTML='<b>№₂</b>№';
           rowLabels.append(head);
         } else if(b) {
           const rule=document.createElement('div');
@@ -2106,6 +2124,7 @@
       sheet.style.setProperty('--side',side+'px');
       sheet.style.setProperty('--rail-step',side*axisPitch()+'px');
       sheet.style.setProperty('--index-width',indexWidth());
+      sheet.style.setProperty('--decimal-width',decimalWidth());
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
@@ -2323,7 +2342,9 @@
           if(showIndex()) {
             const index=document.createElement('span');
             index.className='ls-index';
-            index.textContent=i;
+            const binary=document.createElement('b');
+            binary.textContent=i.toString(2);
+            index.append(binary,String(i));
             index.setAttribute('aria-hidden','true');
             col.append(index);
           }
