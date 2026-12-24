@@ -860,6 +860,9 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   & [data-pane] {
     --accent:#93dfef; flex:1 1 0px; min-width:200px; width:auto;
     height:100%; margin:0; padding:0; gap:3px; overflow:hidden;
+    &[data-pane=trail] { --accent:#76e5bb; }
+    &[data-pane=bitParity] { --accent:#efb6ff; }
+    &[data-pane=accumulate] { --accent:#ffe589; }
     &[data-pane=bits] { --accent:#b2caff; }
     &[data-pane=ones] { --accent:#ffcd92; }
     & .ls-pane-title {
@@ -912,8 +915,8 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   & .ls-search-dock .ls-ruler { width:var(--search-index); }
   & .ls-direction button:disabled { opacity:.5; cursor:default; }
   & [data-lock-rows][aria-pressed=true] { background:#92e7da; color:#07141f; }
-  & [data-pane=scale] .ls-trail-options { display:none; }
-  &:not([data-bits-open]) [data-pane=scale] .ls-trail-options:has([data-first][aria-pressed=true]) { display:flex; }
+  & [data-pane=trail] .ls-trail-options { display:none; }
+  &:not([data-bits-open]) [data-pane=trail] .ls-trail-options:has([data-first][aria-pressed=true]) { display:flex; }
   & [data-pane=scale] .ls-excel-pair button { padding:0; font-size:11px; }
   @media (max-height:680px) { --line:19px; }
 }

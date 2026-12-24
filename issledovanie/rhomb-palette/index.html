@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Палитра Бит-маятника · Уровни, разряды и Микс</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ice:#7ce6f7;--gold:#ffcf70;--line:#294553}
+body{margin:0;background:#06121b;color:#e4f0f6;font:16px/1.58 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:0 clamp(16px,4vw,54px) 52px}
+nav,footer{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;padding:20px 0;font-size:14px}
+nav{border-bottom:1px solid var(--line)}nav a:last-child{margin-left:auto}
+a{color:var(--ice);text-underline-offset:4px}a:hover{color:white}
+h1,h2,h3{line-height:1.14;letter-spacing:-.025em;margin:0 0 .6em}
+h1{font-size:clamp(36px,5vw,62px)}h2{font-size:clamp(24px,3vw,33px)}h3{font-size:19px}
+h2 span,small{font:600 14px/1.5 Consolas,monospace;letter-spacing:.06em;color:var(--gold)}
+h2 span{display:block;margin-bottom:6px}p{margin:0 0 1em}b,strong{color:var(--gold)}
+section{padding:32px 0;border-bottom:1px solid var(--line)}
+.pair,.intro{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:clamp(16px,4vw,46px)}
+.intro{grid-template-columns:1fr 1.1fr;align-items:center}
+figure{margin:0}img{display:block;width:100%;height:auto;border:1px solid var(--line)}
+figcaption,.note{font-size:14px;color:#adcad9;margin-top:10px}
+ol{padding-left:1.4em;margin:0}li{padding-left:.25em;margin-bottom:.8em}li::marker{font-weight:bold;color:var(--ice)}
+kbd,code{color:#c2f7ff;background:#142e3b;padding:1px 5px;border-radius:3px}
+.demo{background:#0b202c;border:1px solid #345063;padding:clamp(10px,2vw,22px);margin:18px 0}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:6px 0}.row span{width:9em;font-size:14px}
+button{font:600 15px system-ui;background:#17313e;color:#d6e4ec;min-width:36px;padding:7px;border:1px solid #4f6f80;cursor:pointer;border-radius:3px}
+button[aria-pressed=true],.tile.on{background:var(--gold);color:#111b23;border-color:#ffdf9d}
+button:hover{border-color:white}button:focus-visible,a:focus-visible{outline:2px solid white;outline-offset:2px}
+#tiles{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin:18px 0 10px}
+.tile{text-align:center;font:700 18px/1.5 Consolas,monospace;background:#142c38;color:#99acb6;border:1px solid transparent;padding:5px 0}
+.tile sub{display:block;font-size:12px;font-weight:400}
+output{display:block;color:var(--ice);font-size:15px}
+@media(max-width:850px){.intro,.pair{grid-template-columns:1fr}figure{max-width:608px}#tiles{grid-template-columns:repeat(8,1fr)}nav a:last-child{margin-left:0}}
+@media(max-width:430px){#tiles{grid-template-columns:repeat(4,1fr)}.row span{width:100%}}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="../Zerkalius-issledovanie.html#rhomb-palette">← Исследования</a><a href="#mix">Попробовать «Микс»</a><a href="../../mayatnik/romb-2.html?v=1166">Открыть Бит-маятник ↗</a></nav>
+<section class="intro">
+<div>
+<small>БИТ-МАЯТНИК &nbsp; / &nbsp; РОМБ 2</small>
+<h1>Палитра</h1>
+<p>Палитра показывает, сколько единиц пришло в каждую клетку за время построения. На одном кадре можно рассмотреть отдельный слой, совместить несколько слоёв и сравнить их с исходным рисунком.</p>
+<ol>
+<li>Остановите кадр. Нажмите <b>цветную половину ромба</b> наверху. Откроется лента с миниатюрами.</li>
+<li>Нажмите одну из миниатюр. Её рисунок появится в центре. Для сравнения выберите <b>«ЧБ»</b> — это всё исходное поле с белыми единицами и чёрными нулями.</li>
+<li>Чтобы оставить выбранный вид на поле, нажмите <b>«Л»</b> или <kbd>Esc</kbd>. Чтобы выключить раскраску, снова нажмите цветную половину ромба.</li>
+</ol>
+</div>
+<figure><a href="palette.png"><img src="palette.png" alt="Лента с двумя шкалами разрядов по сторонам кнопки «Микс» и цветным рисунком в центре"></a>
+<figcaption>На снимке «Микс» выключен. Голубая черта под 5 справа указывает на пятый разряд со стороны «Чётные». Золотые номера по сторонам «Микса» пригодятся при его включении. Нажмите снимок для увеличения.</figcaption></figure>
+</section>
+<section>
+<h2><span>01 / ДВЕ ШКАЛЫ</span>Что показывает цвет</h2>
+<div class="pair">
+<div><h3>Сверху — уровень клетки</h3>
+<p>Если в клетку пришло пять единиц, её уровень равен <b>5</b>. Текущее значение в этой клетке может быть и 0, и 1. Для них в группе «Цвета» можно выбрать разные краски. На уровне 0 уже есть запись, но единиц ещё не приходило. Пустая клетка остаётся пустой.</p>
+<p>На длинной шкале золотые уровни видны, серые скрыты. Десятки стоят над единицами. Нажмите «Все уровни», протяните от 3 до 7, затем от 12 до 15. Останутся два участка. Чтобы добавить участок, начинайте с серого номера. Чтобы убрать — с золотого.</p>
+<p><kbd>Shift</kbd> снимает выделение, <kbd>Alt</kbd> переносит участок. В «Уровни → Шкала» можно выбрать большие номера и целые ряды. «Показать» применяет выбор и отключает разряды и автошаг. «Все уровни» снимает ограничение по номерам.</p></div>
+<div><h3>Снизу — разряды номера уровня</h3>
+<p>Запишем уровень <b>5</b> в двоичном виде <code>101₂</code>. Читаем справа налево. Разряд 1 равен 1, разряд 2 равен 0, разряд 3 равен 1. Значит, эта клетка входит сразу в три части ленты.</p>
+<p>Слева в «Нечётных» она встретится в частях 1 и 3, справа в «Чётных» — в части 2. Только первый разряд проверяет чётность самого уровня. Второй проверяет бит с весом 2, третий — с весом 4, пятый — с весом 16.</p>
+<p>На снимке выбран пятый разряд справа. В него попадают уровни 0–15, 32–47, 64–79 и дальше с шагом 32. Верхняя шкала дополнительно убирает скрытые уровни.</p></div>
+</div>
+</section>
+<section id="mix">
+<h2><span>02 / ИНТЕРАКТИВНЫЙ ПРИМЕР</span>Как собрать «Микс»</h2>
+<p>Отметьте номера по обе стороны кнопки и нажмите «Микс». Останутся клетки, которые подходят <b>хотя бы под одно</b> условие. Если клетка подходит дважды, она всё равно появляется один раз. Миниатюры скрываются. Повторное нажатие возвращает ленту и последнюю одиночную часть.</p>
+<p>В примере разрешены уровни от 0 до 15. Слева выбран первый разряд, справа — второй. Уровень 5 подходит по обоим условиям, а уровень 2 не подходит ни по одному.</p>
+<div class="demo" id="demo" hidden>
+<div class="row" data-side="1"><span>Нечётные · бит 1</span></div>
+<div class="row" data-side="0"><span>Чётные · бит 0</span></div>
+<div id="tiles"></div>
+<output id="result" aria-live="polite"></output>
+<div class="row"><button type="button" id="clear">Снять всё</button><button type="button" id="reset">Вернуть пример</button></div>
+</div>
+<p>Попробуйте выбрать один и тот же разряд слева и справа. У каждого уровня этот бит равен либо 1, либо 0, поэтому видны все разрешённые уровни. Именно так работают парные золотые номера на снимке. Если снять все отметки при включённом «Миксе», поле опустеет.</p>
+</section>
+<section>
+<h2><span>03 / РАБОТА С КАДРОМ</span>Как сохранить цвет и сравнить части</h2>
+<div class="pair">
+<div><h3>Своя палитра</h3>
+<p>Откройте <b>☷ «Список»</b>. Нажмите образец нужного уровня, подберите оттенок или введите HEX либо RGB. Отпустите маркер, чтобы применить цвет. В «Цветах» можно назначить палитру сразу для всех единиц и отдельно для нулей.</p>
+<p>Нажмите <b>★ → «Сохр.»</b> и дайте расцветке имя. Для повторного применения откройте ★ и нажмите треугольник с этим именем. Сохранённые палитры доступны в том же браузере.</p></div>
+<div><h3>Лента и очередь</h3>
+<p>Кнопка <b>▥</b> ставит миниатюры в столбец, <b>↗</b> открывает отдельное окно. Золотая рамка отмечает выбранную миниатюру. В компактной ленте колесо над центром увеличивает только основной рисунок.</p>
+<p>В «Уровни → Очередь» перетащите номера уровней или миниатюры разрядов на полосу. Включите «Автошаг». В режиме «Плеер» очередь меняется с каждым показанным кадром. Чтобы сравнить части одного кадра, остановите плеер и переключите «Плеер» на «Кадр». Части будут сменяться раз в секунду.</p></div>
+</div>
+</section>
+<footer><a href="../../mayatnik/romb-2.html?v=1166">Открыть Бит-маятник</a><a href="../orbit-1073/">Пример на кадре 1073</a><a href="../../mayatnik/level-scale.html?display=excel&amp;n=16&amp;stage=3&amp;binary=1">Шкала на 16 числах</a></footer>
+</main>
+<script>
+const demo=document.getElementById('demo');
+const tiles=document.getElementById('tiles');
+const picks=[];
+function paint(){
+  const active=picks.filter(p=>p.button.getAttribute('aria-pressed')==='true');
+  const visible=[];
+  tiles.replaceChildren();
+  for(let n=0;n<16;n++){
+    const hit=active.some(p=>((n>>p.shift)&1)===p.side);
+    if(hit)visible.push(n);
+    const item=document.createElement('div');
+    item.className=hit?'tile on':'tile';
+    item.append(String(n));
+    const binary=document.createElement('sub');
+    binary.textContent=n.toString(2).padStart(4,'0');
+    item.append(binary);
+    tiles.append(item);
+  }
+  document.getElementById('result').textContent=visible.length
+    ? 'Видно '+visible.length+' из 16 — '+visible.join(', ')
+    : 'Ни один разряд не выбран. Поле пустое.';
+}
+for(const row of demo.querySelectorAll('[data-side]')){
+  const side=Number(row.dataset.side);
+  for(let shift=0;shift<4;shift++){
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=shift+1;
+    button.setAttribute('aria-label',(side?'Нечётные':'Чётные')+', разряд '+(shift+1));
+    button.onclick=()=>{
+      button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed')!=='true'));
+      paint();
+    };
+    row.append(button);
+    picks.push({button,side,shift});
+  }
+}
+function preset(example){
+  for(const p of picks)p.button.setAttribute('aria-pressed',String(example && p.shift===1-p.side));
+  paint();
+}
+document.getElementById('clear').onclick=()=>preset(false);
+document.getElementById('reset').onclick=()=>preset(true);
+preset(true);
+demo.hidden=false;
+</script>
+</body>
+</html>
