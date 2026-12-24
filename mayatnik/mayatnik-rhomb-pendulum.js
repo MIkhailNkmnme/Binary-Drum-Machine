@@ -28570,7 +28570,9 @@
   if (draftTwo && mainTab && !hubScene && !hubFour) {
     const counter=stepSize.closest(".romb-step-count");
     const inDiamond=target=>target===stepSize || target.closest('label[for="romb-step-size"]');
-    stepSize.setAttribute("aria-description","Двойное нажатие переключает шаг между 1 и 2");
+    const stepHint="Тяните вправо для увеличения шага, влево для уменьшения. Двойное нажатие переключает шаг между 1 и 2.";
+    stepSize.setAttribute("aria-description",stepHint);
+    stepSize.title="Число проходов за шаг. "+stepHint;
     function toggleStep(event) {
       if (stepSize.disabled) return;
       event.preventDefault();
@@ -28578,10 +28580,64 @@
       stepSize.dispatchEvent(new Event("change",{bubbles:true}));
       stepSize.select();
     }
-    // Touch taps may both arrive as single clicks. Ignore the extra click
-    // forwarded by the label and any native double-click after a touch pair.
     let firstTap=-Infinity, lastToggle=-Infinity;
+    let drag=null, skipClick=false;
+    const pixelsPerStep=4;
+    counter.addEventListener("pointerdown",event=>{
+      if (!event.isPrimary || event.button!==0 || drag) return;
+      skipClick=false;
+      if (stepSize.disabled || !inDiamond(event.target)) return;
+      drag={id:event.pointerId,x:event.clientX,y:event.clientY,start:stepCount(),active:false};
+      event.target.setPointerCapture(event.pointerId);
+      // Delay the on-screen keyboard until this is known to be a tap.
+      if (document.activeElement!==stepSize) event.preventDefault();
+    });
+    counter.addEventListener("dragstart",event=>{ if (drag) event.preventDefault(); });
+    function previewStep(value) {
+      if (stepSize.value===String(value)) return;
+      stepSize.value=String(value);
+      stepSize.dispatchEvent(new Event("input",{bubbles:true}));
+    }
+    function moveStep(event) {
+      if (event.pointerId!==drag?.id || stepSize.disabled) return;
+      const dx=event.clientX-drag.x;
+      if (!drag.active) {
+        if (Math.abs(dx)<pixelsPerStep || Math.abs(dx)<=Math.abs(event.clientY-drag.y)) return;
+        drag.active=true;
+        firstTap=-Infinity;
+        counter.setAttribute("data-step-drag","");
+      }
+      previewStep(clamp(drag.start+Math.trunc(dx/pixelsPerStep),1,maxStep));
+    }
+    function finishStep(event) {
+      if (event.pointerId!==drag?.id) return;
+      const released=event.type==="pointerup";
+      if (released) moveStep(event);
+      const {active,start}=drag;
+      drag=null;
+      counter.removeAttribute("data-step-drag");
+      if (!active) {
+        if (released && !stepSize.disabled && document.activeElement!==stepSize) {
+          stepSize.focus({preventScroll:true});
+          stepSize.select();
+        }
+        return;
+      }
+      skipClick=true;
+      lastToggle=event.timeStamp;
+      if (!released || stepSize.disabled) previewStep(start);
+      else if (stepCount()!==start) stepSize.dispatchEvent(new Event("change",{bubbles:true}));
+    }
+    counter.addEventListener("pointermove",moveStep);
+    for (const type of ["pointerup","pointercancel","lostpointercapture"]) counter.addEventListener(type,finishStep);
+    // A drag must not trigger the tap action or the label's forwarded click.
+    // Touch taps can arrive as two single clicks followed by a native double.
     counter.addEventListener("click",event=>{
+      if (skipClick && inDiamond(event.target)) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (event.pointerType!=="touch" || !event.detail) return;
       if (!inDiamond(event.target)) { firstTap=-Infinity; return; }
       if (event.timeStamp-firstTap>400) { firstTap=event.timeStamp; return; }
@@ -28590,7 +28646,7 @@
       toggleStep(event);
     });
     counter.addEventListener("dblclick",event=>{
-      if (inDiamond(event.target) && event.timeStamp-lastToggle>400) toggleStep(event);
+      if (!skipClick && inDiamond(event.target) && event.timeStamp-lastToggle>400) toggleStep(event);
     });
   }
   stepSize.addEventListener("input", () => {

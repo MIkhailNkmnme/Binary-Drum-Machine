@@ -1589,6 +1589,10 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
 
   #rhomb-pendulum .romb-group-panel .gz-pair > button.gz-half { height:var(--serp-height); min-height:0; }
   #rhomb-pendulum #romb-zoom-readout[data-unity] > span { visibility:hidden; }
+  #rhomb-pendulum #romb-hub-brand-anchor .romb-diamond-count > :is(label[for="romb-step-size"],#romb-step-size) {
+    touch-action:none; cursor:ew-resize;
+  }
+  #rhomb-pendulum #romb-hub-brand-anchor .romb-diamond-count[data-step-drag] > label { background:#fff4ad; }
   #rhomb-pendulum :is(#romb-zoom-readout,
     #romb-axis-search-count, #romb-find-panel input, #romb-find-panel [role="status"],
     #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) > span,
