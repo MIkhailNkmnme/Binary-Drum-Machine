@@ -44,7 +44,7 @@
       const s=resume.settings;
       for(const [name,value] of Object.entries({
         n:s.n,h:s.h,fit:+s.fit,vertical:+s.vertical,up:+s.upward,display:s.display,stage:s.stage,
-        binary:+s.binary,serial:+!!s.serial,ones:+!!s.ones,onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
+        binary:+s.binary,serial:+!!s.serial,ones:+!!s.ones,powers:+!!s.powers,onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
         funnel:+s.funnel,pack:+s.packed,added:+s.added,stair:+s.stair,colors:+s.colors,
         bands:s.bands,step:s.step
       })) query.set(name,value);
@@ -85,6 +85,7 @@
           <button type="button" data-trail hidden title="Первый бит у оси. Следующий появляется только при переходе в новый ряд">След битов</button>
           <button type="button" data-binary aria-pressed="false" title="Показать биты под числами и выбрать направление проекции">Биты</button>
           <button type="button" data-ones aria-pressed="false" title="Таблица единиц. У 1 одна клетка, у остальных на одну больше номера">1111</button>
+          <button type="button" data-powers aria-pressed="false" title="В каждой строке 1111 начинать заново с 1, 3, 7, 15…">1, 3, 7…</button>
           <button type="button" data-serial aria-pressed="false" title="Сквозная нумерация в Битах. Единицы — 1, 3, 5… Нули — 2, 4, 6…">1, 3 / 2, 4</button>
           <button type="button" data-display="parity" title="1 — нечётные, 0 — чётные">0/1</button>
           <button type="button" data-display="mask" title="1 — есть номер, 0 — пусто внутри границ">Маска</button>
@@ -104,7 +105,7 @@
           <input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric">
           <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
         </div>
-        <a class="gz-hx" href="romb-2.html?v=1143" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1144" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -185,6 +186,8 @@
       <span class="ls-tip" aria-hidden="true" hidden></span>
       <footer>
         <output data-total aria-live="polite"></output>
+        <output data-bit-total hidden></output>
+        <output data-ones-total hidden></output>
         <label data-zero><input type="checkbox">Уровень 0</label>
         <output data-detail aria-live="off"></output>
         <button class="gz-hx" data-apply type="button" title="Показать в Маятнике только выбранные уровни" aria-label="Показать выбранные уровни"><span>✓ Показать</span></button>
@@ -363,15 +366,29 @@
       resize(n);
       save();
     };
+    const powersButton=get('[data-powers]'), bitTotal=get('[data-bit-total]'), onesTotal=get('[data-ones-total]');
+    let powers=query?.has('powers') ? query.get('powers')==='1' : !query?.has('display') && !!saved.powers;
     const onesButton=get('[data-ones]'), onesControl=get('.ls-ones-control');
     const onesSlider=get('[data-ones-step]'), onesCount=get('[data-ones-count]');
     const onesLength=i=>i===1 ? 1 : i+1;
     let ones=query?.has('ones') ? query.get('ones')==='1' : !query?.has('display') && !!saved.ones;
+    if(query?.get('powers')==='1' && !query.has('ones')) ones=true;
+    powersButton.onclick=()=>{
+      if(drag) return;
+      powers=!ones || !powers;
+      ones=true;
+      layout();
+      save();
+    };
     // Zero means the complete table, including after N changes.
     let onesStep=integer(query?.get('onesStep') ?? (query?.has('ones')?0:saved.onesStep),0,maximum+1,0);
     function syncOnes() {
       onesButton.setAttribute('aria-pressed',String(ones));
+      powersButton.setAttribute('aria-pressed',String(ones && powers));
       onesControl.hidden=!ones;
+      onesTotal.hidden=!ones;
+      bitTotal.hidden=!projectBits();
+      if(!bitTotal.hidden) updateBitTotal();
       if(!ones) return;
       const last=onesLength(n);
       if(onesStep>=last) onesStep=0;
@@ -381,6 +398,7 @@
       onesCount.textContent=onesSlider.value+' / '+last;
       sheet.style.setProperty('--ones-step',onesSlider.value);
       sheet.style.setProperty('--ones-digits',String(n).length);
+      updateOnesTotal();
     }
     onesButton.onclick=()=>{
       if(drag) return;
@@ -391,6 +409,7 @@
     onesSlider.oninput=()=>{
       onesStep=onesSlider.valueAsNumber;
       syncOnes();
+      paint();
     };
     onesSlider.onchange=save;
     const colors=get('[data-digit-colors]');
@@ -506,7 +525,7 @@
       };
     }
     function settings() {
-      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,binary,serial,ones,onesStep,flow,crossAxis,
+      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,binary,serial,ones,powers,onesStep,flow,crossAxis,
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
         bands:mode,step:stride};
     }
@@ -525,6 +544,8 @@
         else url.searchParams.delete('serial');
         if(ones) url.searchParams.set('ones','1');
         else url.searchParams.delete('ones');
+        if(ones && powers) url.searchParams.set('powers','1');
+        else url.searchParams.delete('powers');
         if(ones && onesStep) url.searchParams.set('onesStep',onesStep);
         else url.searchParams.delete('onesStep');
         if(binary) {
@@ -706,12 +727,13 @@
           // Pair levels around the axis, even in a short final band.
           order=[...new Set([...order,...order.map(r=>-r)])].sort((a,b)=>b-a);
         }
-        const onesStart=order.length+(projectBits() ? 1+(packed?bitCount():2*projectionRadius()) : 0)
+        const bitEnd=order.length+(projectBits() ? 1+(packed?bitCount():2*projectionRadius()) : 0)
           +(showIndex()?indexWidth():0);
+        const onesStart=bitEnd+(projectBits() ? (serial?3:1) : 0);
         const extent=ones ? onesLength(Math.min(n,(b+1)*length)) : 0;
-        groups.push({offset,order,depth:order.filter(r=>r>=0).length,onesStart,extent});
+        groups.push({offset,order,depth:order.filter(r=>r>=0).length,bitEnd,onesStart,extent});
         // Reserve the full width even when the trace is only one cell long.
-        offset+=onesStart+(ones ? 1+extent : 0)+(showIndex()?0:1);
+        offset+=onesStart+(ones ? 2+extent+(powers?2:0) : 0)+(showIndex()?0:1);
       }
       return {groups,lines:showIndex()?offset:offset-1};
     }
@@ -875,6 +897,116 @@
       }
       col.append(stack);
     }
+    const formatCount=new Intl.NumberFormat('ru-RU');
+    const powerCell=k=>(1n<<BigInt(k))-1n;
+    const powerSum=k=>(2n<<BigInt(k))-2n-BigInt(k);
+    function showTotal(out,name,count,sum) {
+      const label=name+' · единиц '+formatCount.format(count);
+      const text=sum===null?'':formatCount.format(sum);
+      out.title=label+(text?' · сумма '+text:'');
+      out.textContent=label+(text?' · Σ '+(text.length>25?text.slice(0,10)+'…'+text.slice(-6):text):'');
+    }
+    function updateBitTotal() {
+      // Count the set bits in each position over 0..N, excluding leading zeroes.
+      let set=0,length=0;
+      for(let w=1;w<=n;w*=2) {
+        const period=w*2;
+        set+=Math.floor((n+1)/period)*w+Math.max(0,(n+1)%period-w);
+        length+=n-w+1;
+      }
+      const zeros=length-set;
+      showTotal(bitTotal,'Биты',set,serial?set*set+zeros*(zeros+1):null);
+    }
+    function updateOnesTotal() {
+      const limit=onesSlider.valueAsNumber;
+      // Rows 2..a are complete. Remaining rows stop at the trace limit.
+      const a=Math.max(1,Math.min(n,limit-1));
+      const count=1+(a-1)*(a+4)/2+(n-a)*limit;
+      const sum=powers ? 1n+(1n<<BigInt(a+3))-16n-BigInt(2*(a-1)+(a+1)*(a+2)/2-3)
+        +BigInt(n-a)*powerSum(limit) : null;
+      showTotal(onesTotal,'1111',count,sum);
+    }
+    function totalsFor({bitEnd,onesStart,extent}) {
+      const fields=[];
+      function add(at,source,numbered) {
+        fields.push({at,key:source,label:'Σ1',title:'Количество единиц',width:1});
+        if(numbered) fields.push({at:at+1,key:source+'Sum',label:'Σ',title:'Сумма подписей',width:2});
+      }
+      if(projectBits()) add(bitEnd,'bits',serial);
+      if(ones) add(onesStart+1+extent,'ones',powers);
+      return fields;
+    }
+    function writeNumber(el,value) {
+      const text=String(value);
+      el.title=text;
+      if(el.dataset.sum && el.parentElement) el.parentElement.title=text;
+      el.textContent=text.length>8?text.slice(0,3)+'…'+text.slice(-2):text;
+      el.style.setProperty('--chars',el.textContent.length);
+    }
+    function drawSums(col,i,section) {
+      let bits=0,bitsSum=0;
+      if(projectBits()) {
+        const countBit=(id,digit)=>{
+          bits+=Number(digit);
+          if(serials) bitsSum+=serials[(id>>5)*bitCount()+(id&31)];
+        };
+        if(funnel) eachPackedBit(i,(_,id,digit)=>countBit(id,digit));
+        else {
+          const digits=i.toString(2);
+          for(let j=0;j<digits.length;j++) countBit(i*32+j,digits[j]);
+        }
+      }
+      for(const {at,key,width} of totalsFor(section)) {
+        const box=document.createElement('div');
+        box.className='ls-row-sum';
+        box.dataset.n=i;
+        box.style.setProperty('--at',at);
+        box.style.setProperty('--cells',width);
+        const value=document.createElement('span');
+        value.dataset.sum=key;
+        value.dataset.n=i;
+        box.append(value);
+        if(key==='bits') writeNumber(value,bits);
+        if(key==='bitsSum') writeNumber(value,bitsSum);
+        col.append(box);
+      }
+    }
+    function paintOnes(col,i,section) {
+      const length=Math.min(onesLength(i),onesSlider.valueAsNumber);
+      if(col.dataset.shown!==String(length)) {
+        col.dataset.shown=length;
+        writeNumber(col.querySelector('[data-sum="ones"]'),length);
+        if(powers) writeNumber(col.querySelector('[data-sum="onesSum"]'),powerSum(length));
+      }
+      if(!powers) return;
+      // Only materialise visible labels, even when the table contains 65536 rows.
+      const run=col.querySelector('.ls-powers');
+      const scroll=vertical?view.scrollLeft:view.scrollTop;
+      const room=vertical?view.clientWidth:view.clientHeight;
+      const base=section.offset+section.onesStart+1;
+      const lo=Math.max(1,Math.floor(scroll/side)-base);
+      const hi=side<5?0:Math.min(length,Math.ceil((scroll+room)/side)-base+1);
+      const range=lo+'/'+hi;
+      if(run.dataset.range===range) return;
+      run.dataset.range=range;
+      run.replaceChildren();
+      for(let k=lo;k<=hi;k++) {
+        const cell=document.createElement('span');
+        cell.dataset.n=i;
+        cell.style.setProperty('--k',k-1);
+        const number=document.createElement('b');
+        if(k<=26) {
+          writeNumber(number,powerCell(k));
+          cell.title=number.title;
+        } else {
+          number.textContent='2^'+k+'−1';
+          number.style.setProperty('--chars',number.textContent.length);
+          cell.onpointerenter=()=>{ cell.title=String(powerCell(k)); };
+        }
+        cell.append(number);
+        run.append(cell);
+      }
+    }
     function buildOnes({offset,onesStart,extent}) {
       const at=offset+onesStart;
       const grid=document.createElement('div');
@@ -901,6 +1033,7 @@
       number.textContent=i;
       const run=document.createElement('div');
       run.className='ls-ones-run';
+      if(powers) run.classList.add('ls-powers');
       run.style.setProperty('--start',section.onesStart+1);
       run.style.setProperty('--count',length);
       run.dataset.parity=i%2?'odd':'even';
@@ -924,6 +1057,15 @@
           if(funnel) sections[b].lanes=collectLanes(1+b*perBand);
         }
         if(ones) buildOnes(sections[b]);
+        for(const field of totalsFor(sections[b])) {
+          const title=document.createElement('span');
+          title.className='ls-weight ls-sum-heading';
+          title.style.setProperty('--at',offset+field.at);
+          title.style.setProperty('--cells',field.width);
+          title.textContent=field.label;
+          title.title=field.title;
+          rowLabels.append(title);
+        }
         if(showIndex()) {
           const at=offset+order.length;
           const gutter=document.createElement('div');
@@ -1035,7 +1177,7 @@
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
-      const key=[vertical,upward,compact,perBand,bands,display,ones,serial,showTrail(),projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
+      const key=[vertical,upward,compact,perBand,bands,display,ones,powers,serial,showTrail(),projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
         sections=plan.groups;
@@ -1215,6 +1357,7 @@
           }
           if(projectBits()) drawBits(col,i);
           if(ones) drawOnes(col,i,section);
+          drawSums(col,i,section);
           if(isMask() || showStair) drawMask(col,i,line);
           plane.append(col);
           columns.set(i,cell);
@@ -1222,6 +1365,7 @@
         cell.tabIndex=i===tab ? 0 : -1;
         cell.toggleAttribute('data-found',i===go.valueAsNumber);
         paintSearch(cell,i);
+        if(ones) paintOnes(cell.parentElement,i,sections[bandOf(i)]);
       }
       refresh();
     }
