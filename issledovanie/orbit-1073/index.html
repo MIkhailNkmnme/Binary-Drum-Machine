@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Пять ромбов · Кадр 1073 · Бит-маятник</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#03070e;color:#f0f4f9;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1240px;margin:auto;padding:32px clamp(14px,4vw,64px) 64px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1em;padding-bottom:22px;border-bottom:1px solid #233444}
+header,small,th,summary{font:normal 13px/1.5 Consolas,monospace;letter-spacing:.06em;color:#94bbcd}
+h1,h2,p{margin:0 0 .55em}h1{font-size:clamp(32px,5vw,68px);line-height:1.1;letter-spacing:-.04em;margin-top:.5em}
+h2{font-size:clamp(21px,2.7vw,32px);line-height:1.2;letter-spacing:-.025em}
+a{color:#90eadd;text-decoration-thickness:1px;text-underline-offset:4px}
+p{color:#c5d2df;max-width:74ch}section{margin:2em 0;padding-top:1.1em;border-top:1px solid #233444}
+figure{margin:0}figcaption,nav{display:flex;flex-wrap:wrap;gap:12px 26px;margin:.8em 0}
+video,figure img{display:block;width:100%;max-height:74vh;object-fit:contain;background:#03070e;aspect-ratio:16/9}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 31.64%;gap:1.5em;align-items:start;margin:1.5em 0}
+.phone{aspect-ratio:9/16}
+table{border-collapse:collapse;min-width:100%;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{padding:9px 14px 9px 0;border-bottom:1px solid #22313d}
+td:first-child{font-family:Consolas,monospace;color:#ffc58a}
+.scroll{overflow-x:auto}summary{margin:1em 0;cursor:pointer}
+b{color:#fff}mark{color:#ffc585;background:none}
+@media(max-width:650px){.pair{grid-template-columns:1fr}.phone{max-height:70vh}.pair figcaption{margin:0 0 1em}body{font-size:15px}}
+</style>
+<main>
+<header><span>ЗЕРКАЛИУС &nbsp; / &nbsp; БИТ-МАЯТНИК &nbsp; / &nbsp; <a href="../Zerkalius-issledovanie.html">ИССЛЕДОВАНИЯ</a></span><span>ДВА ФИЛЬМА &nbsp; · &nbsp; 4K</span></header>
+<h1>Пять ромбов <mark>1073</mark></h1>
+<p>Как меняется один рисунок, если показать его в пяти раскрасках одновременно? В первом фильме ход общий. Во втором у каждого ромба свой старт и темп.</p>
+<nav><a href="#one">Общий кадр</a><a href="#two">Пять темпов</a><a href="#numbers">Разбор кадра</a><a href="scene.html">Открыть кадр 1073 в конструкторе</a></nav>
+<p id="release">На странице представлены кадры 4K. Четыре оригинала MP4 размещаются в <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/releases">выпусках GitHub</a> по частям. Для сборки одного фильма скачайте все десять частей с его именем, <a href="manifest.json" download>manifest.json</a> и <a href="join.py" download>join.py</a> в одну папку. Выполните <code>python join.py</code>. Скрипт сверит контрольные суммы и соберёт MP4 без перекодирования.</p>
+<section id="one"><small>01 &nbsp; / &nbsp; 2 МИНУТЫ</small><h2>Лёд и огонь</h2>
+<p>Шаг 16 на всех пяти изображениях. Счёт идёт от 1 до 28 785. Кадр 1073 виден на отметке 00:04 и 14 кадров. Сравните шестой разряд счётчика единиц и полное поле.</p>
+<div class="pair">
+<figure><video controls playsinline preload="none" poster="first-1073.png" data-src="orbit-1.mp4"></video><figcaption><a href="orbit-1.mp4">Открыть 16:9</a><a href="first-1073.png">Кадр в 4K</a></figcaption></figure>
+<figure><video class="phone" controls playsinline preload="none" poster="mobile-1.png" data-src="mobile-1.mp4"></video><figcaption><a href="mobile-1.mp4">Для телефона 9:16</a></figcaption></figure></div>
+</section>
+<section id="two"><small>02 &nbsp; / &nbsp; 2 МИНУТЫ</small><h2>Пять темпов</h2>
+<p>В начале у центрального ромба кадр 1073, у чёрно-белого справа — кадр 1. При обмене местами каждый сохраняет свой счёт. Внизу в начале фильма показаны две стороны седьмого разряда в разные моменты.</p>
+<div class="pair">
+<figure><video controls playsinline preload="none" poster="second-1073.png" data-src="orbit-2.mp4"></video><figcaption><a href="orbit-2.mp4">Открыть 16:9</a><a href="second-1073.png">Кадр в 4K</a></figcaption></figure>
+<figure><video class="phone" controls playsinline preload="none" poster="mobile-2.png" data-src="mobile-2.mp4"></video><figcaption><a href="mobile-2.mp4">Для телефона 9:16</a></figcaption></figure></div>
+</section>
+<section><h2>Кто в центре</h2>
+<p>Для каждого вида отведено 24 секунды. Последние три столбца относятся ко второму фильму. «Старт» показывает номер в самом начале фильма, даже если ромб пока сбоку.</p>
+<div class="scroll"><table><thead><tr><th>Время</th><th>Фильм 1</th><th>Фильм 2</th><th>Старт</th><th>Шаг</th><th>В центре с кадра</th></tr></thead>
+<tbody>
+<tr><td>0:00–0:24</td><td>Цвет по уровню</td><td>8-й разряд</td><td>1073</td><td>8</td><td>1073</td></tr>
+<tr><td>0:24–0:48</td><td>6-й бит = 1</td><td>7-й бит = 1</td><td>2051</td><td>12</td><td>6371</td></tr>
+<tr><td>0:48–1:12</td><td>ЧБ</td><td>ЧБ</td><td>1</td><td>16</td><td>11 521</td></tr>
+<tr><td>1:12–1:36</td><td>6-й бит = 0</td><td>7-й бит = 0</td><td>513</td><td>24</td><td>26 433</td></tr>
+<tr><td>1:36–2:00</td><td>Обе части 6-го</td><td>Обе части 7-го</td><td>3076</td><td>32</td><td>49 156</td></tr>
+</tbody></table></div>
+<p>В каждом файле 3600 кадров при 30 кадрах/с. Каждая из 1800 картин держится два кадра. Между показанными состояниями рассчитывается каждый ход XOR. Звука нет.</p>
+</section>
+<section id="numbers"><small>ПОЛЕ &nbsp; / &nbsp; XOR</small><h2>Что происходит на кадре 1073</h2>
+<p>Рабочая область от (0, 0) до (1022, 1022) включительно. Центр (511, 511). Ромб высотой 511 клеток начинает в центре и движется вправо, вниз, влево и вверх, увеличивая вылет после каждой четвёрки. Крайний вылет 256. Маршрут повторяется через 1025 ходов. Накопленное поле сохраняется.</p>
+<p>Кадр 1024 оставляет 511 клеток ромба незаполненными. Последний ход вверх закрывает их. В кадре 1073 центр последнего прохода находится в (499, 511). Все <b>523 265</b> клеток большого ромба заняты. Среди них <b>273 700 единиц</b> и <b>249 565 нулей</b>. За контуром внутри рабочего квадрата остаются 523 264 пустых позиции.</p>
+<p>Уровень — количество поступивших единиц. Его младший бит задаёт ЧБ. В центре уровень 255, максимум 298 в (517, 512). Выбор разряда делит всё поле на две непересекающиеся части. Разряды считаются с единицы от младшего бита.</p>
+<div class="scroll"><table><tr><th>Разряд</th><th>Вес</th><th>Бит 1</th><th>Бит 0</th><th>Всего</th></tr>
+<tr><td>6</td><td>32</td><td>165 314</td><td>357 951</td><td>523 265</td></tr>
+<tr><td>7</td><td>64</td><td>94 000</td><td>429 265</td><td>523 265</td></tr>
+<tr><td>8</td><td>128</td><td>91 944</td><td>431 321</td><td>523 265</td></tr></table></div>
+<p>Ссылка сохранена с ЧБ и выключенным «Миксом». Ограничение уровней 0–99 в цветной палитре скрыло бы 128 820 клеток. В фильмах для раскраски доступны все уровни. Цвет показывает счётчик, яркость различает чётность. Центральная копия увеличена вдвое, боковые показаны 1:1.</p>
+<p>Для 48 опорных кадров с 1-го по 7200-й сопоставлены 50 233 392 позиции рабочего квадрата. Расхождений между расчётом через конструктор и ускоренным расчётом по уровням нет. ЧБ восстанавливается по чётности счётчика. Пустота хранится отдельно.</p>
+<nav><a href="scene.json">Параметры сцены</a><a href="frames.json">48 кадров</a><a href="levels.csv">Уровни 1073</a><a href="schedule.csv">Расписание двух фильмов</a></nav>
+</section></main>
+<script>
+const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname) || location.protocol==='file:';
+const note=document.getElementById('release');
+for(const movie of document.querySelectorAll('video')) {
+  if(local) {
+    movie.src=movie.dataset.src;
+    note.hidden=true;
+    continue;
+  }
+  const link=movie.nextElementSibling.querySelector('a');
+  link.href=movie.poster;
+  link.textContent=movie.dataset.src.startsWith('mobile')?'Кадр 9:16 в 4K':'Кадр 16:9 в 4K';
+  link.nextElementSibling?.remove();
+  const image=new Image();
+  image.src=movie.poster;
+  image.className=movie.className;
+  image.alt=movie.closest('section').querySelector('h2').textContent+' · '+link.textContent;
+  movie.replaceWith(image);
+}
+</script></html>
