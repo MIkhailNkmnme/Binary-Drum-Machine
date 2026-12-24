@@ -457,7 +457,7 @@ window.RhombTransport = (() => {
         const width = direction === "back" ? 108 : 146;
         // With baseline 14, the Serp name spans y=0…16 and the domain
         // spans −1…14. Centre the ink of each in its own 16-unit view.
-        const top = hubPlayer && direction === "forward" ? -1.5 : 0;
+        const top = direction === "forward" ? -1.5 : 0;
         svg.setAttribute("viewBox", "0 " + top + " " + width + " 16");
         svg.setAttribute("width", width);
         svg.setAttribute("height", 16);
@@ -465,7 +465,7 @@ window.RhombTransport = (() => {
         text.textContent = name;
         svg.append(text);
         label.className = "romb-serp-brand";
-        label.style.width = (hubPlayer ? width * 20 / 16 : width) + "px";
+        label.style.width = (width * 20 / 16) + "px";
         label.append(svg);
       } else window.ZerkaliusWatermark.mountPixelBrand(label, name);
       label.setAttribute("aria-hidden", "true");
@@ -689,16 +689,23 @@ window.RhombTransport = (() => {
         const tip = hubPlayer ? playBounds.playTop : playBounds.bottom - playBounds.labelHeight / 2;
         const top = hubPlayer ? (fieldBottom == null ? tip : Math.min(tip,Math.max(0,fieldBottom)+1-playBounds.originY))
           : fieldBottom > 0 && edge < tip ? edge : tip - playBounds.labelHeight;
-        marker.style.top = top + "px";
-        marker.style.height = tip - top + "px";
         // In the Hub the number and its grip stay on the black panel.
-        // Only the dotted line follows the lower edge of the field.
-        if (hubPlayer) return;
-        const length = tip - top;
-        const centered = fieldBottom > 0 && edge < tip && length >= Math.max(16,playBounds.labelHeight/2);
-        if (centered) targetFrame.style.setProperty("--frame-center-y", (top + tip) / 2 - playBounds.bottom + "px");
-        else targetFrame.style.removeProperty("--frame-center-y");
-        guideRoom = centered && length >= Math.max(48, playBounds.labelHeight * 2);
+        if (hubPlayer) {
+          marker.style.top = top + "px";
+          marker.style.height = tip - top + "px";
+          return;
+        }
+        // Reserve the top of the guide for the number, above the lettering.
+        // Measurements are relative to the play cell, independent of the grab area.
+        const playerTop = playBounds.playTop - (brandAnchor.hasAttribute("data-split-play") ? playBounds.height : 0);
+        const room = playerTop - top;
+        guideRoom = fieldBottom > 0 && room >= 44;
+        const half = guideRoom ? 20 : 10;
+        const center = Math.min(top + half + 2, playerTop - half - 2);
+        targetFrame.style.setProperty("--frame-center-y", center - playBounds.bottom + "px");
+        const lineTop = Math.min(tip,center + half + 2);
+        marker.style.top = lineTop + "px";
+        marker.style.height = tip - lineTop + "px";
         sizeFrameNumber();
         // Keep the grab area anchored at the bottom even when the digits move.
         const labelTop = playBounds.bottom - playBounds.labelHeight;

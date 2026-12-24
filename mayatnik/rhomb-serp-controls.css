@@ -1389,9 +1389,10 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   --speed-half:calc(var(--edge-base,63px) / 2);
   &[data-panel-ends] { background:transparent; }
   &[data-panel-ends]::before {
-    inset:auto calc(var(--speed-origin-right) - var(--speed-x,0px) - var(--speed-half)) 0 var(--reset-start);
-    height:var(--edge-depth,32px);
-    clip-path:polygon(var(--reset-half) 0,calc(100% - var(--speed-half)) 0,100% 100%,0 100%);
+    inset:auto calc(var(--speed-origin-right) - var(--speed-x,0px) - var(--speed-half)) calc(0px - var(--player-inset,0px)) var(--reset-start);
+    height:calc(var(--edge-depth,32px) + var(--player-inset,0px));
+    clip-path:polygon(var(--reset-half) 0,calc(100% - var(--speed-half)) 0,
+      100% var(--edge-depth,32px),100% 100%,0 100%,0 var(--edge-depth,32px));
   }
   & .romb-frame-speed { align-self:end; }
   & #romb-speed-value {
@@ -1425,8 +1426,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       display:block; height:var(--strip-height); background:transparent;
     }
     & .romb-serp-brand svg { position:relative; top:50%; translate:0 -50%; background:transparent; }
-    /* The track includes extra hit space. Both the green interval and
-       the inverted marker run from the top of Play to its centre line. */
+    /* The Hub keeps the short interval. The draft extends it below. */
     & #romb-frame-control::after {
       top:calc(var(--brand-guide-y) - var(--strip-height)); bottom:auto; height:var(--strip-height);
     }
@@ -1477,6 +1477,46 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   }
 }
 @scope (html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)) {
+  /* The nine N buttons and their tab use the same Serp face and baseline. */
+  #rhomb-pendulum .romb-size-triangle .gz-nm { top:0; }
+  #rhomb-pendulum .romb-size-triangle[data-up] .gz-nm { top:auto; bottom:0; }
+  #rhomb-pendulum .romb-size-tab .romb-top-tab:is([data-tab-edge="left"],[data-tab-edge="right"]) .gz-nm {
+    writing-mode:vertical-rl; text-orientation:sideways;
+  }
+  #rhomb-pendulum .romb-size-tab .romb-top-tab[data-tab-edge="left"] .gz-nm { rotate:180deg; }
+
+  /* Keep both fills flush with the lower edge. Only the artwork extends
+     into the safe area, never the buttons or the frame slider. */
+  #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+    --player-inset:env(safe-area-inset-bottom,0px);
+    --player-depth:var(--hub-strip-depth,var(--edge-depth,32px));
+    --play-cap:0px;
+    &[data-split-play] { --play-cap:var(--player-depth); }
+    --readout-limit:calc(-1 * var(--player-depth) - var(--play-cap) - 12px);
+    & #romb-frame-control::after { height:calc(var(--player-depth) + var(--player-inset)); }
+    & .romb-brand-label > span.romb-serp-brand { height:20px; }
+    & .romb-serp-brand text { fill:#edf6fa; }
+    & #romb-brand-frame-marker { mask-image:none; }
+    & :is(#romb-brand-target-frame,#romb-brand-actual-frame) > span {
+      font-size:20px; line-height:20px; height:20px;
+      text-shadow:0 0 2px var(--digit-halo,#000),0 1px 2px var(--digit-halo,#000);
+    }
+    /* While seeking, leave a second row for the calculated frame. */
+    &:has(#romb-brand-actual-frame:not([hidden])) { --readout-limit:calc(-1 * var(--player-depth) - var(--play-cap) - 44px); }
+    & #romb-brand-target-frame > span {
+      translate:0 calc(50% + min(var(--frame-center-y, var(--readout-limit)),var(--readout-limit)));
+    }
+    & #romb-brand-actual-frame > span {
+      top:auto; bottom:calc(100% + var(--play-cap) + 2px); background:transparent; color:#79ff94;
+    }
+  }
+  #rhomb-pendulum:has(#romb-board[data-field-background="white"]:not(.romb-field-without-background))
+    #romb-brand-target-frame { --digit-halo:#fff; }
+  @media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
+    #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor .romb-brand-label {
+      min-width:0; max-width:100%; box-sizing:border-box;
+    }
+  }
   /* The heading is outside the automatic button formatter. */
   #rhomb-pendulum .romb-draft-name { width:max-content; height:16px; }
   #rhomb-pendulum .romb-draft-reload { flex:0 0 auto; }

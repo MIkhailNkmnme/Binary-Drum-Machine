@@ -236,6 +236,16 @@
         }
       }
     } catch {}
+    // Older drafts could leave level colouring active behind a closed palette.
+    if (storage && !levelsOnly) try {
+      if (localStorage.getItem(storage+'.folded')==='1') {
+        if (o.mode==='levels') {
+          o.mode='off';
+          localStorage.setItem(storage,JSON.stringify(o));
+        }
+        localStorage.removeItem(storage+'.folded');
+      }
+    } catch {}
     if (levelsOnly && o.mode!=='levels') o.mode='off';
     const levelInks=new Map();
     let table, paintTable, current, exportJob, historyJob, rememberLevel;
@@ -674,14 +684,6 @@
     function mount(anchor,change,levels,replayLevels,tableButton,bindWindowTab,dockTabPanel,grid=null,redraw,traceFieldOutline) {
       previewGrid=!!grid;
       const gridItems=[];
-      // Folding the draft's palette is a UI action, independent of the
-      // simulation mode and its per-cell counters.
-      let folded=false;
-      if (grid && storage) try { folded=localStorage.getItem(storage+'.folded')==='1'; } catch {}
-      function foldPalette(value) {
-        folded=value;
-        if (storage) try { localStorage.setItem(storage+'.folded',value?'1':'0'); } catch {}
-      }
       const el=(tag,attrs={})=>Object.assign(document.createElement(tag),attrs);
       const box=el('div',{id:'romb-ink-lab',className:'romb-control-group'});
       box.dataset.rombGroup='pigment';
@@ -739,10 +741,7 @@
       function update(next) {
         const prior=o.mode;
         o=settings(next);
-        if (!levelsOnly && prior!=='levels' && o.mode==='levels') {
-          previousMode=prior;
-          if (grid) foldPalette(false);
-        }
+        if (!levelsOnly && prior!=='levels' && o.mode==='levels') previousMode=prior;
         levelInks.clear();
         try { localStorage.setItem(storage,JSON.stringify(o)); } catch {}
         render();
@@ -790,19 +789,18 @@
         body.hidden=o.mode==='off' || enabled;
         levels.setAttribute('aria-pressed',String(enabled));
         if (levelGroups) {
-          const visible=enabled && !folded;
-          stripButton.hidden=!visible;
-          levels.toggleAttribute('data-level-pair',visible && !!grid);
-          const opening=visible && levelGroups.hidden;
-          levelGroups.hidden=!visible;
-          if (!visible) closePresetMenu?.();
-          for (const group of gridItems) group.hidden=!visible;
-          if (visible) {
+          stripButton.hidden=!enabled;
+          levels.toggleAttribute('data-level-pair',enabled && !!grid);
+          const opening=enabled && levelGroups.hidden;
+          levelGroups.hidden=!enabled;
+          if (!enabled) closePresetMenu?.();
+          for (const group of gridItems) group.hidden=!enabled;
+          if (enabled) {
             if (opening) strip.showControls();
             stripButton.setAttribute('aria-pressed',String(strip.isOpen()));
             syncPalettes();
             positionGroups();
-          } else if (enabled) strip.close();
+          }
           syncTableButton();
         }
         if (!enabled) {
@@ -2246,6 +2244,7 @@
         stripButton.dataset.rombHoverTitle='Лента';
         stripButton.dataset.userLabel='';
         stripButton.setAttribute('aria-label','Показать или скрыть ленту разрядов на поле');
+        if (grid) stripButton.setAttribute('aria-description','Esc — выйти из ленты, сохранив палитру.');
         stripButton.setAttribute('aria-controls','romb-parity-strip');
         stripButton.setAttribute('aria-pressed','false');
         window.addEventListener('storage',e=>{if (e.key===presetKey) renderPresets();});
@@ -2620,10 +2619,7 @@
       }
       function single() {
         if (o.mode!=='levels') return enableLevels();
-        if (!grid) return update({...o,mode:previousMode});
-        foldPalette(!folded);
-        render();
-        redraw();
+        update({...o,mode:grid ? 'off' : previousMode});
       }
       if (levelsOnly) {
         const toggleTable=()=>isOpen() ? closeTable() : showTable();
@@ -2636,7 +2632,7 @@
         tableButton.onclick=()=>{ cancelTabClick(); toggleTable(); };
       } else {
         levels.setAttribute('aria-description',grid
-          ? 'Нажатие открывает или сворачивает палитру, сохраняя окраску. Выключить её можно в группе «Краска». Двойной щелчок или удержание пальцем открывает таблицу уровней.'
+          ? 'Нажатие включает палитру и окраску по уровням. Повторное нажатие отключает окраску и закрывает ленту. Выбранные цвета сохраняются. Двойной щелчок или удержание пальцем открывает таблицу уровней.'
           : 'Нажатие переключает окраску и группы 0 · Чёт и 1 · Нечёт. Двойной щелчок или удержание пальцем открывает таблицу уровней.');
         bindWindowTab(levels,{
           defer:()=>o.mode==='levels',

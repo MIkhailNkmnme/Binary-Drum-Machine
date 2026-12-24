@@ -199,7 +199,8 @@
     function measure(control, changes) {
       if (control.ownerDocument !== document || !control.isConnected || !control.clientWidth) return;
       const readout = control.matches("#romb-level-groups .level-parity output");
-      const inGroup = !control.closest(".romb-top-tab") && control.closest(
+      const sizeButton = control.matches('.romb-size-triangle, .romb-top-tab[data-romb-tab="size"]');
+      const inGroup = sizeButton || !control.closest(".romb-top-tab") && control.closest(
         ".romb-control-group,#romb-builder-tools,#romb-zen,#romb-parity-launcher,#romb-parity-strip,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-panel,.romb-links");
       // Numeric inputs have no text nodes. Give the table one inherited
       // face, without measuring every row whenever a colour changes.
@@ -243,11 +244,9 @@
         const label = type.textTransform === "uppercase" ? text.toUpperCase() :
           type.textTransform === "lowercase" ? text.toLowerCase() : text;
         ctx.font = inGroup ? faces.classic : main;
-        // Three or more full-width digits cross the sloping sides at mid-height.
-        const sizeTab = control.dataset.rombTab === "size" && /^\d+$/.test(label);
-        const triangle = control.matches(".romb-size-triangle") ?
-          (label.length >= 3 ? "mini-narrow" : "mini") : null;
-        const fixed = triangle || control.dataset.serpChoice || (control.dataset.serpMode ? "mini" : null) || (sizeTab && label.length >= 3 ? (label.length >= 4 ? "mini-narrow" : "narrow") : null);
+        // The caption occupies the broad half of the triangle, including on a side edge.
+        if (sizeButton) space = Math.ceil(Math.max(control.clientWidth, control.clientHeight) / 2);
+        const fixed = control.dataset.serpChoice || (control.dataset.serpMode ? "mini" : null);
         // The original two proportional masters share a 16px line box.
         // Measure the real caption after subtracting icons and side controls.
         const fits = ctx.measureText(label).width <= space && control.clientHeight >= 16;
@@ -255,6 +254,11 @@
           (groupFace === "auto" ? (fits ? "classic" : "classic-mini") : groupFace) :
           readout ? "micro" : control.offsetHeight === 15 ? "fold" : fits ? "normal" : "mini");
         ctx.font = isNarrow(face) ? faces[face].replace("16px", narrowSize + "px") : faces[face];
+        if (sizeButton && ctx.measureText(label).width > space) {
+          ctx.font = faces.mini;
+          face = ctx.measureText(label).width <= space ? "mini" : "micro";
+          ctx.font = faces[face];
+        }
         if (control.matches("#romb-parity-strip header [data-window], :is(#romb-level-groups,.level-grid-palette) [data-window]") && ctx.measureText(label).width > space - 12) {
           face = "both";
           ctx.font = faces.both.replace("16px", narrowSize + "px");

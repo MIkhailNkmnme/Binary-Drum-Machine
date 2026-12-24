@@ -1188,6 +1188,7 @@
       const doc=child.document;
       window.ZerkColor.install(doc);
       doc.title='Лента разрядов · Ромб-2';
+      if (grid) doc.addEventListener('keydown',exitStrip);
       doc.documentElement.lang='ru';
       doc.documentElement.className='romb-draft-two';
       doc.body.id='rhomb-pendulum';
@@ -1257,11 +1258,20 @@
       root.focus({preventScroll:true});
       onOpenChange(true);
     }
+    // Focus often moves to the canvas, the player or the launcher while the strip stays open.
+    function exitStrip(event){
+      if (event.key!=='Escape' || event.defaultPrevented || event.isComposing || event.repeat ||
+          !isOpen() || event.target.ownerDocument?.querySelector('dialog[open]') ||
+          board.closest('.romb-zen:not(.romb-zen-controls)')) return;
+      if (!root.contains(event.target) &&
+          event.target.closest?.('input:not([type=range]),textarea,select,[contenteditable=true],details[open]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }
+    if (grid) document.addEventListener('keydown',exitStrip);
     root.addEventListener('keydown',event=>{
-      if (event.key==='Escape' && !event.defaultPrevented) {
-        event.preventDefault();
-        close();
-      }
+      if (event.key==='Escape') exitStrip(event);
       if (event.key==='Escape' || event.target.closest('input,select,details')) event.stopPropagation();
     });
     root.addEventListener('dblclick',event=>event.stopPropagation());
