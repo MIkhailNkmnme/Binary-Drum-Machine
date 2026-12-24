@@ -812,6 +812,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   }
   /* Search emphasises results without modifying the user's selection. */
   &[data-search-active] {
+    & [data-comparing] .ls-column:has(button:not([data-hit])) .ls-row-sum { opacity:.32; }
     & [data-pane] .ls-column {
       & .ls-bit-stack, & .ls-bit-stack span, & .ls-ones-run { opacity:1; }
       & button[aria-pressed]:not([data-hit]),
@@ -917,7 +918,33 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       & .ls-column::before, & .ls-area { inline-size:calc(var(--side) + 1px); }
       & .ls-ones-run { z-index:18; }
     }
-    &[data-pane=bitParity] { --accent:#efb6ff; }
+    &[data-pane=bitParity] {
+      --accent:#efb6ff;
+      & .ls-group:has([data-parity-mode]) { flex-basis:124px; }
+      & [data-parity-mode] { white-space:nowrap; font-size:11px; }
+    }
+    &[data-comparing] {
+      & .ls-column::before, & .ls-column::after { display:none; }
+      & .ls-row-sum { background:#eaf4fd; color:#12374f; box-shadow:inset 0 0 0 .5px #b4c8d3; }
+      & .ls-row-sum[data-parity-field^="run"] { background:#fff0d8; color:#713c0f; }
+      & .ls-row-sum[data-parity-field=row] { background:#143045; color:#e1f2ff; }
+      & .ls-row-sum[data-parity-field=bitResult] { background:#92d6ff; color:#082e49; }
+      & .ls-row-sum[data-parity-field=runResult] { background:#ffd075; color:#422103; }
+      & .ls-sum-heading { color:#a7ddff; --digits:1; }
+      & .ls-sum-heading[data-parity-field^="run"] { color:#ffdb87; }
+      & .ls-row-sum span { pointer-events:none; }
+      & .ls-column:has(button[aria-pressed=false]) .ls-row-sum { opacity:.5; }
+      & .ls-column:has(button[data-found],button:focus-visible,.ls-row-sum:hover) .ls-row-sum {
+        box-shadow:inset 0 0 0 1px #008ba3;
+      }
+      & .ls-column:has(button[data-hit]) .ls-row-sum { box-shadow:inset 0 0 0 1px #07806e; }
+      & .ls-column:has(button[data-current-hit]) .ls-row-sum { box-shadow:inset 0 0 0 2px #b62252; }
+      &:not([data-vertical]) .ls-row-sum span {
+        writing-mode:vertical-rl;
+        font-size:min(16px,calc(var(--side) * .82),calc(var(--side) * 1.55 * var(--cells) / var(--chars)));
+      }
+      &[data-tiny] .ls-row-sum span { visibility:hidden; }
+    }
     &[data-pane=accumulate] { --accent:#ffe589; }
     &[data-pane=bits] { --accent:#b2caff; }
     &[data-pane=ones] { --accent:#ffcd92; }
