@@ -65,7 +65,8 @@
       p.sizeBox.remove();
       p.viewBox.remove();
     }
-    root.prepend(header,bits.searchBox);
+    root.prepend(header);
+    strip.prepend(bits.searchBox);
     root.onkeydown=e=>e.stopPropagation();
     root.append(scale.board.querySelector('p'));
     for(const p of [bits,ones]) {
@@ -310,7 +311,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1148" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1149" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -383,7 +384,8 @@
           <button type="button" data-search-toggle aria-expanded="false">Поиск</button>
         </div>
       </div>
-      <div class="ls-search" role="search" hidden>
+      <div class="ls-search" role="search" aria-label="Поиск по строкам" hidden>
+        <strong class="ls-pane-title">Поиск</strong>
         <div class="ls-direction" role="group" aria-label="Где искать">
           <button type="button" data-scope="grid">Проекция</button>
           <button type="button" data-scope="snake" title="Сквозной поиск по рядам проекции без пустот">Змейка</button>
@@ -395,8 +397,8 @@
         <div class="ls-direction" data-snake-options role="group" aria-label="Порядок чтения рядов" hidden>
           <button type="button" data-trace="rows">По рядам</button>
           <button type="button" data-trace="columns" title="Первый столбец сверху вниз, следующий снизу вверх">По столбцам</button>
-          <button type="button" data-side="left">Слева направо →</button>
-          <button type="button" data-side="right">Справа налево ←</button>
+          <button type="button" data-side="left" aria-label="Слева направо">Слева →</button>
+          <button type="button" data-side="right" aria-label="Справа налево">Справа ←</button>
           <button type="button" data-edges title="Брать по одному биту с противоположных концов каждого ряда">С краёв</button>
         </div>
         <div class="ls-direction" data-axes role="group" aria-label="Направление поиска">
@@ -410,7 +412,7 @@
           <button type="button" data-next aria-label="Следующее совпадение">›</button>
         </div>
         <div class="ls-direction"><button type="button" data-clear-search>Очистить</button></div>
-        <div data-lines aria-label="Первые совпадения по строкам"></div>
+        <div data-lines role="group" aria-label="Все введённые строки"></div>
       </div>
       <div class="ls-caption">
         <span>Ряд</span><span title="Чисел в ряду по всей шкале">Всего</span>
@@ -1990,14 +1992,10 @@
       for(const row of lines) {
         const btn=document.createElement('button');
         btn.type='button';
-        const label='Строка '+(row.index+1);
-        const found=/[^01]/.test(row.q)?'Только 0 и 1':row.ids?'№ '+(row.ids[0]>>5):'Не найдено';
-        for(const value of [label,row.q,found]) {
-          const part=document.createElement('span');
-          part.textContent=value;
-          btn.append(part);
-        }
-        btn.title=label+' · '+row.q+' · '+found;
+        const status=/[^01]/.test(row.q)?'Только 0 и 1':row.ids?'Найдено':'Не найдено';
+        btn.textContent=row.q;
+        btn.title=row.q+' · '+status;
+        btn.setAttribute('aria-label',btn.title);
         btn.disabled=!row.ids;
         btn.style.setProperty('--match',row.color);
         lineResults.append(btn);
