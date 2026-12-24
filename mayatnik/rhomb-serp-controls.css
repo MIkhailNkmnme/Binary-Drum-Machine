@@ -1459,9 +1459,6 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     & #romb-brand-target-frame { background:transparent; }
     & #romb-brand-target-frame::before, & #romb-brand-target-frame::after { content:none; }
-    &:has(#romb-brand-target-frame[data-frame-large]) #romb-brand-frame-marker {
-      --frame-gap:calc(var(--strip-height) + 1px);
-    }
     & #romb-brand-frame-marker {
       width:4px; border:0; opacity:.55;
       --frame-gap:calc(.5 * var(--strip-height) + 1px);
@@ -1482,7 +1479,6 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       translate:0 var(--frame-line-y,calc(50% - 1.5 * var(--strip-height)));
       color:var(--frame-number-ink,#fff); background:transparent; text-shadow:none;
     }
-    & #romb-brand-target-frame[data-frame-large] > span { scale:2; }
     & #romb-brand-target-frame:has(#romb-brand-frame-grip:not([hidden])) > span {
       pointer-events:auto; touch-action:none; cursor:inherit;
     }
@@ -1530,7 +1526,6 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       font-size:20px; line-height:1; height:.625em; height:1cap;
       color:#fff; background:#000; text-shadow:none;
     }
-    & #romb-brand-target-frame > span { transform-origin:center bottom; }
     /* The calculated pointer's top coincides with the rim. */
     & #romb-brand-actual-frame > span { top:0; bottom:auto; color:#79ff94; }
   }

@@ -681,14 +681,7 @@ window.RhombTransport = (() => {
         panel.append(document.createElementNS(ns, "path"));
         brandAnchor.prepend(panel);
       }
-      let fieldBottom = null, guideRoom = false, guideX = 0, numberWidth = 0;
-      function sizeFrameNumber() {
-        if (!playBounds) return;
-        const center = guideX + playBounds.originX;
-        // Scaling around the centre needs one unscaled width on each side.
-        targetFrame.toggleAttribute("data-frame-large", guideRoom && numberWidth > 0 &&
-          numberWidth <= Math.min(center, playBounds.viewportWidth - center));
-      }
+      let fieldBottom = null;
       function positionFrameGuide() {
         if (!playBounds) return;
         // Work in anchor coordinates. In the draft, the line runs from the
@@ -703,18 +696,12 @@ window.RhombTransport = (() => {
         // Align the target's bottom with the same horizontal edge as the backing.
         // The dotted guide can grow independently when the field moves.
         brandAnchor.style.setProperty("--frame-line-y", playBounds.playTop - playBounds.bottom + "px");
-        guideRoom = tip - top >= 60;
-        sizeFrameNumber();
         // Keep the grab area anchored at the bottom even when the digits move.
         const labelTop = playBounds.bottom - playBounds.labelHeight;
         grip.style.top = Math.min(0, top - labelTop) + "px";
       }
       if (fieldGuide) {
         if (!hubPlayer) marker.style.translate = "none";
-        new ResizeObserver(([entry]) => {
-          numberWidth = entry.contentRect.width;
-          sizeFrameNumber();
-        }).observe(targetFrame);
         onFrameGuide(bottom => {
           if (bottom === fieldBottom) return;
           fieldBottom = bottom;
@@ -760,10 +747,6 @@ window.RhombTransport = (() => {
         const height = frameMarkerHeight(x);
         const markerTop = playBounds.bottom - height, y = markerTop + height / 2;
         marker.style.left = x - (fieldGuide ? 2 : 1) + "px";
-        if (fieldGuide) {
-          guideX = x;
-          sizeFrameNumber();
-        }
         if (!fieldGuide) {
           marker.style.top = (compact ? markerTop - height : markerTop) + "px";
           marker.style.height = height + "px";
@@ -877,7 +860,6 @@ window.RhombTransport = (() => {
         }
         playBounds = {playTop:button.top-anchor.top-brandAnchor.clientTop,
           originY:anchor.top+brandAnchor.clientTop,
-          originX:anchor.left+brandAnchor.clientLeft, viewportWidth:document.documentElement.clientWidth,
           trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
           bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
