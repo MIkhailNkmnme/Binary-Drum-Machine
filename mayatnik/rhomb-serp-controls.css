@@ -102,23 +102,27 @@
     [data-serp-short]::after { text-transform:inherit !important; }
     #rhomb-pendulum .romb-top-tab[data-romb-tab],
     #rhomb-pendulum .romb-zoom-rail #romb-exact > span { text-transform:none !important; }
-    #rhomb-pendulum .romb-top-tab .romb-tab-caption {
+    /* Mini has ten pixels of capital ink per 16px em, with three blank rows
+       on either side. Fit the line to the ink at every edge of the screen. */
+    #rhomb-pendulum .romb-size-triangle > .gz-nm,
+    #rhomb-pendulum .romb-top-tab > :is(.romb-tab-caption,.gz-nm),
+    #rhomb-pendulum .romb-top-tab:is([data-romb-tab="stack"],[data-romb-tab="relief"],[data-romb-tab="find"]) {
       text-transform:none !important;
-      font-family:"Zerk Serp Mini","Zerk Teletype",monospace !important;
-      font-size:min(16px,calc(var(--tab-depth) * .5)) !important;
-      line-height:1 !important;
+      font:400 min(16px,calc(var(--tab-depth,32px) * .5))/.625 "Zerk Serp Mini","Zerk Teletype",monospace !important;
+      font-synthesis:none; letter-spacing:0 !important; text-align:center;
+    }
+    #rhomb-pendulum .romb-top-tab .romb-tab-caption {
       color:var(--tab-label,var(--tab-edge,#fff)) !important;
       text-shadow:0 1px 1px #000,0 -1px 1px #000 !important;
     }
     #rhomb-pendulum .romb-top-tab[data-romb-tab="builder"] > .romb-tab-caption {
-      /* Fit all six letters between the slopes using the regular tab face. */
-      font-size:min(14px,calc(var(--tab-depth) * .4375)) !important;
-      line-height:.875 !important;
-      letter-spacing:-.05em !important;
+      /* Tighten only the spaces. Compensate for the last letter's tracking. */
+      letter-spacing:-.0625em !important;
+      padding-inline-end:.0625em;
     }
-    #rhomb-pendulum .romb-top-tab[data-romb-tab="search"] > .romb-tab-caption {
-      font-family:"Zerk Serp Mini Narrow","Zerk Serp Mini",monospace !important;
-      letter-spacing:.0625em !important;
+    #rhomb-pendulum .romb-top-tab[data-tab-edge="bottom"]:is([data-romb-tab="builder"],[data-romb-tab="share"]) > .romb-tab-caption {
+      /* Leave room for the two pixels below the baseline of р and p. */
+      padding-block-end:.125em;
     }
     #rhomb-pendulum #romb-hub-brand-anchor .romb-serp-brand text,
     #rhomb-pendulum #romb-hub-brand-anchor #romb-speed-value > span { text-transform:none !important; }
@@ -1503,6 +1507,8 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
 }
 @scope (html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)) {
   /* The nine N buttons and their tab use the same Serp face and baseline. */
+  #rhomb-pendulum .romb-size-triangle:not([data-up])::before { top:0; }
+  #rhomb-pendulum .romb-size-triangle[data-up]::before { bottom:0; }
   #rhomb-pendulum .romb-size-triangle .gz-nm { top:0; }
   #rhomb-pendulum .romb-size-triangle[data-up] .gz-nm { top:auto; bottom:0; }
   #rhomb-pendulum .romb-size-tab .romb-top-tab:is([data-tab-edge="left"],[data-tab-edge="right"]) .gz-nm {
@@ -2318,16 +2324,14 @@ html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) #rhomb-pendulum {
       --tab-muted-opacity:1;
       --tab-ink:#fff !important;
       &[data-feedback]::before { color:#fff; }
-      &[data-tab-edge="top"] { --caption-base:0 1px; }
-      &[data-tab-edge="bottom"] { --caption-base:0 -1px; }
-      &[data-tab-edge="left"] { --caption-base:1px 0; }
-      &[data-tab-edge="right"] { --caption-base:-1px 0; }
-      box-shadow:inset var(--caption-base) #fff;
+      /* The two sloping sides meet the background directly at the base. */
+      box-shadow:none;
       &:is([aria-pressed=true],[aria-expanded=true],:focus-visible,:active) {
         background-color:color-mix(in srgb,var(--tab-edge) 26%,#000) !important;
       }
     }
-    & .romb-tab-caption { pointer-events:none; white-space:nowrap; }
+    &:is([data-tab-edge="top"],[data-tab-edge="bottom"]) { justify-content:center; }
+    & .romb-tab-caption { flex:none; pointer-events:none; white-space:nowrap; }
     &[data-tab-edge="left"] .romb-tab-caption,
     &[data-tab-edge="right"] .romb-tab-caption { writing-mode:vertical-rl; text-orientation:sideways; }
     &[data-tab-edge="left"] .romb-tab-caption { transform:rotate(180deg); }
@@ -2336,10 +2340,7 @@ html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) #rhomb-pendulum {
   @media (pointer:coarse) {
     /* The touch target can extend beyond the painted triangle. */
     &.romb-draft-mobile .romb-top-tab:has(> .romb-tab-caption) {
-      box-shadow:none;
       &:is([aria-pressed=true],[aria-expanded=true],:focus-visible,:active) { background-color:transparent !important; }
-      &::after { box-shadow:inset 0 1px #fff; }
-      &:is([data-tab-edge="left"],[data-tab-edge="right"])::after { box-shadow:inset 1px 0 #fff; }
     }
   }
   & #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-speed-value > span {
