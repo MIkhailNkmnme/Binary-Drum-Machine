@@ -187,27 +187,6 @@
     };
   }
 
-  // Pascal mod 2. The set bits in row d are exactly the submasks of d.
-  // Cache the unscaled mask and its actual lit border cells together.
-  const masks=new Map();
-  function pattern({height,diamond}) {
-    const key=(diamond ? "D" : "T")+height;
-    if (masks.has(key)) return masks.get(key);
-    const path=new Path2D(), border=[];
-    for (let down=0;down<height;down++) {
-      const d=diamond ? Math.min(down,height-1-down) : down;
-      for (let k=d;;k=(k-1)&d) {
-        const across=2*k-d;
-        path.rect(across-.5,down-.5,1,1);
-        if (!k || k===d || (!diamond && down===height-1)) border.push([across,down]);
-        if (!k) break;
-      }
-    }
-    if (masks.size>=4) masks.delete(masks.keys().next().value);
-    masks.set(key,{path,border});
-    return masks.get(key);
-  }
-
   // One raster definition for the screen guide and its frozen cutouts.
   function screenSampler({width,height,tip,turns,extend=false}) {
     const middleX=tip<9 && tip%3===1, middleY=tip>=3 && tip<=5;
@@ -258,47 +237,21 @@
       store={...screenSampler(source),figures:[]};
       cutouts.set(source,store);
     }
-    const {height,diamond,radius,dx,dy}=spec;
+    const {height,diamond,dx,dy}=spec;
     const prior=store.figures[i];
     if (prior?.height===height && prior.diamond===diamond && prior.dx===dx && prior.dy===dy) return prior;
     const [a,b]=[[1,0],[0,1],[-1,0],[0,-1]][source.rotation];
-    const rows=[],border=[];
+    const rows=[];
     for (let d=0;d<height;d++) {
       const half=diamond ? Math.min(d,height-1-d) : d;
       const line=new Int8Array(2*half+1);
       for (let k=-half;k<=half;k++) {
         const x=dx*d-dy*k,y=dy*d+dx*k;
-        const bit=store.bit(source.cx+a*x-b*y,source.cy+b*x+a*y);
-        line[k+half]=bit;
-        if (bit===1 && (Math.abs(k)===half || (!diamond && d===height-1))) border.push([k,d]);
+        line[k+half]=store.bit(source.cx+a*x-b*y,source.cy+b*x+a*y);
       }
       rows.push(line);
     }
-    return store.figures[i]={height,diamond,radius,dx,dy,rows,border};
-  }
-  function cutoutImage(figure,i) {
-    if (figure.image) return figure.image;
-    const {radius,rows}=figure;
-    const canvas=document.createElement("canvas");
-    canvas.width=2*radius+1;
-    canvas.height=rows.length;
-    const ctx=canvas.getContext("2d");
-    const ink=parseInt(colors[i].slice(1),16);
-    const pixels=ctx.createImageData(canvas.width,1);
-    for (const [d,row] of rows.entries()) {
-      const left=radius-(row.length-1)/2;
-      pixels.data.fill(0);
-      for (let j=0;j<row.length;j++) {
-        if (row[j]<0) continue;
-        const at=(left+j)*4;
-        pixels.data[at]=ink>>16;
-        pixels.data[at+1]=(ink>>8)&255;
-        pixels.data[at+2]=ink&255;
-        pixels.data[at+3]=row[j] ? 255 : 56;
-      }
-      ctx.putImageData(pixels,0,d);
-    }
-    return figure.image=canvas;
+    return store.figures[i]={height,diamond,dx,dy,rows};
   }
 
   function* liveBorder({height,diamond}) {
@@ -313,12 +266,11 @@
     const [mx,my]=normals[arrows.indexOf(arrow)];
     const along=dx*mx+dy*my;
     let best,nearest=(7/cell)**2;
-    for (const {points,spec,cutout} of parts) {
+    for (const {points,spec} of parts) {
       const [[u,v]]=points;
-      const rim=live ? liveBorder(spec) : (cutout ?? pattern(spec)).border;
-      for (const [a,d] of rim) {
+      for (const [a,d] of liveBorder(spec)) {
         const bx=u-originX+spec.dx*d-spec.dy*a, by=v-originY+spec.dy*d+spec.dx*a;
-        if (live && live.val[(originY-.5+by)*live.W+originX-.5+bx]!==1) continue;
+        if (live.val[(originY-.5+by)*live.W+originX-.5+bx]!==1) continue;
         const travel=mx*(bx-sx)+my*(by-sy);
         if (travel<1) continue;
         // Preserve the chosen axis. A bit next to it supplies an exact
@@ -440,7 +392,7 @@
     const labels=normals.map((_,i)=>handle(i,false));
     const ends=normals.map((_,i)=>handle(i,true));
 
-    function paint(ctx,rows,options,field,x,y,scale,ratio,parts,live) {
+    function paint(ctx,rows,options,field,x,y,scale,ratio,parts) {
       const travel=distance(rows,field,options), cell=scale/ratio;
       const cx=(x+field.W/2*scale)/ratio, cy=(y+field.H/2*scale)/ratio;
       const moves=Array.from(movement(options));
@@ -458,7 +410,7 @@
       const groups=normals.map(()=>({ids:[]}));
       const current=initial[selected];
       state={cx,cy,cell,groups,parts,originX:field.W/2,originY:field.H/2,
-        fixed,starts,live:live ? field : null};
+        fixed,starts,live:field};
       locate(handleCenter,cx,cy);
       if (document.activeElement!==length) length.value=span;
 
@@ -541,6 +493,7 @@
     return {paint,hide,select,center};
   }
 
+  // The main renderer already painted the actual bits, including on frame one.
   // Boundary mode uses the centres of the real apex and base cells.
   // A shared apex gets one marker, even when all four cones meet.
   function drawBounds(ctx,rows,frame,options,field,x,y,scale,ratio,editor) {
@@ -548,28 +501,8 @@
     const tips = new Map();
     ctx.save();
     ctx.setTransform(1,0,0,1,0,0);
-    // Only the initial layout is a template. After a step the main renderer
-    // has already painted the calculated bits, including the return sweep.
-    const live=frame>1;
-    if (!live) {
-      ctx.fillStyle = "#081922";
-      ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
-    }
-    if (!live) for (const [i,{points,spec,flash}] of parts.entries()) {
-      const [[u,v]]=points, {dx,dy}=spec;
-      ctx.save();
-      ctx.setTransform(-dy*scale,dx*scale,dx*scale,dy*scale,x+u*scale,y+v*scale);
-      ctx.fillStyle=colors[i];
-      ctx.globalAlpha=flash ? .87 : .6;
-      if (options.fourSource) {
-        const cutout=parts[i].cutout=capture(options.fourSource,spec,i);
-        ctx.imageSmoothingEnabled=scale<1;
-        ctx.drawImage(cutoutImage(cutout,i),-spec.radius-.5,-.5);
-      } else ctx.fill(pattern(spec).path);
-      ctx.restore();
-    }
     ctx.lineJoin = "round";
-    if (live && options.fourRebuild==="center") {
+    if (frame>1 && options.fourRebuild==="center") {
       ctx.save();
       ctx.setLineDash([4*ratio,4*ratio]);
       ctx.globalAlpha=.52;
@@ -605,7 +538,7 @@
       ctx.fill();
     }
     ctx.restore();
-    editor?.paint(ctx,rows,options,field,x,y,scale,ratio,parts,live);
+    editor?.paint(ctx,rows,options,field,x,y,scale,ratio,parts);
   }
 
   function advance(field, frame, options, counts, accumulateBit, rows) {

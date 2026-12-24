@@ -101,7 +101,7 @@
     }
     [data-serp-short]::after { text-transform:inherit !important; }
     #rhomb-pendulum .romb-top-tab .romb-tab-caption {
-      text-transform:uppercase !important;
+      text-transform:none !important;
       font-family:"Zerk Serp Mini","Zerk Teletype",monospace !important;
       font-size:min(16px,calc(var(--tab-depth) * .5)) !important;
       line-height:1 !important;
@@ -116,7 +116,6 @@
       font-size:min(16px,calc(var(--pair-depth) * .65)) !important;
       line-height:1 !important;
     }
-    #rhomb-pendulum #romb-wave-tab,
     #rhomb-pendulum #romb-zen > span,
     #rhomb-pendulum #romb-parity-launcher > span,
     #rhomb-pendulum .zgh-head > .zgh-title,
@@ -1053,11 +1052,23 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     & #romb-motion-frame { clip-path:var(--strip-frame-clip); }
     & #romb-field-axis { clip-path:var(--strip-axis-clip); }
   }
-  #rhomb-pendulum #romb-view-group .romb-zoom-rail > #romb-current-average {
-    position:absolute; left:auto; top:auto; transform:none; pointer-events:auto;
-    right:calc(100% + var(--romb-mode-size) + 4px);
-    bottom:calc((var(--romb-mode-size) - var(--serp-height)) / 2);
-    height:var(--serp-height); margin:0; white-space:nowrap;
+  #rhomb-pendulum #romb-view-group .romb-zoom-rail {
+    --rail-half-step:calc((var(--romb-mode-size) + var(--zoom-gap)) / 2);
+    /* Put the two side diamonds in the spaces between the three main controls. */
+    & > #romb-lens, & > #romb-exact {
+      position:absolute; right:var(--rail-half-step); margin:0;
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    }
+    & > #romb-lens { top:var(--rail-half-step); }
+    & > #romb-exact { bottom:var(--rail-half-step); }
+    & > #romb-current-average {
+      position:absolute; left:auto; top:auto; transform:none; pointer-events:auto;
+      right:calc(100% + var(--rail-half-step) + 2px);
+      bottom:calc(var(--rail-half-step) + (var(--romb-mode-size) - var(--serp-height)) / 2);
+      width:max-content; height:var(--serp-height); margin:0; white-space:nowrap;
+      padding-inline:calc(var(--gz-n) + 3px);
+      & > span { flex:none; }
+    }
   }
   /* On phones the normal controls precede the board in document flow.
      Keep just the four strip groups over the corners of the field. */
@@ -1490,28 +1501,30 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
     --player-inset:env(safe-area-inset-bottom,0px);
     --player-depth:var(--hub-strip-depth,var(--edge-depth,32px));
-    --play-cap:0px;
-    &[data-split-play] { --play-cap:var(--player-depth); }
-    --readout-limit:calc(-1 * var(--player-depth) - var(--play-cap) - 12px);
+    /* Keep one continuous rim, including the slope beyond the speed scale. */
+    & > .romb-player-backing {
+      display:none; position:absolute; z-index:-1; pointer-events:none;
+      inset:0; width:100%; height:100%; overflow:visible;
+      fill:#000; stroke:#8ca6b4; stroke-width:1px; stroke-linejoin:round;
+    }
+    &[data-panel-ends]:has(> .romb-player-backing)::before { content:none; }
+    &[data-panel-ends] > .romb-player-backing { display:block; }
     & #romb-frame-control::after { height:calc(var(--player-depth) + var(--player-inset)); }
     & .romb-brand-label > span.romb-serp-brand { height:20px; }
     & .romb-serp-brand text { fill:#edf6fa; }
-    & #romb-brand-frame-marker { mask-image:none; }
+    & #romb-brand-frame-marker { --frame-gap:10px; }
+    &:has(#romb-brand-target-frame[data-frame-large]) #romb-brand-frame-marker { --frame-gap:20px; }
     & :is(#romb-brand-target-frame,#romb-brand-actual-frame) > span {
       font-size:20px; line-height:20px; height:20px;
-      text-shadow:0 0 2px var(--digit-halo,#000),0 1px 2px var(--digit-halo,#000);
+      color:#fff; background:#000; text-shadow:none;
     }
-    /* While seeking, leave a second row for the calculated frame. */
-    &:has(#romb-brand-actual-frame:not([hidden])) { --readout-limit:calc(-1 * var(--player-depth) - var(--play-cap) - 44px); }
-    & #romb-brand-target-frame > span {
-      translate:0 calc(50% + min(var(--frame-center-y, var(--readout-limit)),var(--readout-limit)));
-    }
+    /* Only the calculated number moves to a second line while seeking. */
+    &:has(#romb-brand-target-frame[data-frame-large]) { --number-half:20px; }
     & #romb-brand-actual-frame > span {
-      top:auto; bottom:calc(100% + var(--play-cap) + 2px); background:transparent; color:#79ff94;
+      top:auto; bottom:calc(var(--number-half,10px) - var(--frame-center-y) - var(--strip-height));
+      color:#79ff94;
     }
   }
-  #rhomb-pendulum:has(#romb-board[data-field-background="white"]:not(.romb-field-without-background))
-    #romb-brand-target-frame { --digit-halo:#fff; }
   @media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
     #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor .romb-brand-label {
       min-width:0; max-width:100%; box-sizing:border-box;
@@ -2059,10 +2072,6 @@ html.romb-hub-scene #rhomb-pendulum .romb-hub-player #romb-hub-brand-anchor #rom
   image-rendering:pixelated;
 }
 
-html.romb-draft-two #rhomb-pendulum #romb-view-group .romb-zoom-rail > #romb-lens {
-  position:absolute; right:calc(100% + 2px); top:0; margin:0;
-  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
-}
 #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-lens { display:none; }
 #rhomb-pendulum #hub-lens-detail[hidden] { display:none; }
 

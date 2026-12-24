@@ -673,6 +673,14 @@ window.RhombTransport = (() => {
       // The lower field edge and the anchor are in viewport coordinates.
       // Keep the tip fixed at its original position, independent of stem length.
       const fieldGuide = serpBrand && compact && fieldBoard && onFrameGuide;
+      // The right slope belongs to the end of the scale, not the moving thumb.
+      const panel = fieldGuide && !hubPlayer ? document.createElementNS(ns, "svg") : null;
+      if (panel) {
+        panel.classList.add("romb-player-backing");
+        panel.setAttribute("aria-hidden", "true");
+        panel.append(document.createElementNS(ns, "path"));
+        brandAnchor.prepend(panel);
+      }
       let fieldBottom = null, guideRoom = false, guideX = 0, numberWidth = 0;
       function sizeFrameNumber() {
         if (!playBounds) return;
@@ -683,29 +691,19 @@ window.RhombTransport = (() => {
       }
       function positionFrameGuide() {
         if (!playBounds) return;
-        // Hub guides use the same viewport bounds as the lower player.
-        // Never extend a minimum-length line through the visible field.
-        const edge = fieldBottom - playBounds.originY;
+        // Work in anchor coordinates. In the draft, the line runs from the
+        // field edge (at least the upper vertex) to the frame track.
         const tip = hubPlayer ? playBounds.playTop : playBounds.bottom - playBounds.labelHeight / 2;
+        const panelTop = playBounds.playTop - playBounds.height;
         const top = hubPlayer ? (fieldBottom == null ? tip : Math.min(tip,Math.max(0,fieldBottom)+1-playBounds.originY))
-          : fieldBottom > 0 && edge < tip ? edge : tip - playBounds.labelHeight;
-        // In the Hub the number and its grip stay on the black panel.
-        if (hubPlayer) {
-          marker.style.top = top + "px";
-          marker.style.height = tip - top + "px";
-          return;
-        }
-        // Reserve the top of the guide for the number, above the lettering.
-        // Measurements are relative to the play cell, independent of the grab area.
-        const playerTop = playBounds.playTop - (brandAnchor.hasAttribute("data-split-play") ? playBounds.height : 0);
-        const room = playerTop - top;
-        guideRoom = fieldBottom > 0 && room >= 44;
-        const half = guideRoom ? 20 : 10;
-        const center = Math.min(top + half + 2, playerTop - half - 2);
-        targetFrame.style.setProperty("--frame-center-y", center - playBounds.bottom + "px");
-        const lineTop = Math.min(tip,center + half + 2);
-        marker.style.top = lineTop + "px";
-        marker.style.height = tip - lineTop + "px";
+          : fieldBottom > 0 ? Math.min(panelTop,fieldBottom-playBounds.originY) : panelTop;
+        marker.style.top = top + "px";
+        marker.style.height = tip - top + "px";
+        if (hubPlayer) return;
+        // Mask the middle of the line rather than shortening either end.
+        const center = (top + tip) / 2;
+        brandAnchor.style.setProperty("--frame-center-y", center - playBounds.bottom + "px");
+        guideRoom = tip - top >= 60;
         sizeFrameNumber();
         // Keep the grab area anchored at the bottom even when the digits move.
         const labelTop = playBounds.bottom - playBounds.labelHeight;
@@ -809,8 +807,11 @@ window.RhombTransport = (() => {
         const anchor = brandAnchor.getBoundingClientRect(), playRect = playCell.getBoundingClientRect();
         const start = Math.min(name.left, domain.left), top = Math.min(name.top, domain.top, playRect.top);
         if (!name.width || !domain.width) return;
+        const button=play.getBoundingClientRect();
         if (draftTwo && fieldBoard) {
-          const clearance = Math.max(42, Math.ceil(innerHeight - anchor.top) + 6);
+          // The draft's backing reaches the upper vertex of the play diamond.
+          const panelTop = panel ? Math.min(anchor.top,button.top-button.height) : anchor.top;
+          const clearance = Math.max(42, Math.ceil(innerHeight - panelTop) + 6);
           const value = clearance + "px";
           if (fieldBoard.style.getPropertyValue("--romb-bottom-space") !== value)
             fieldBoard.style.setProperty("--romb-bottom-space", value);
@@ -820,7 +821,6 @@ window.RhombTransport = (() => {
         frameControl.style.width = Math.max(name.right, domain.right) - start + "px";
         frameControl.style.height = Math.max(name.bottom, domain.bottom, playRect.bottom) - top + "px";
         // The mobile anchor has a border and the labels can be taller than Play.
-        const button=play.getBoundingClientRect();
         if (serpBrand) {
           // Keep the large diamond centred on the measured footer cell, including mobile borders.
           brandAnchor.style.setProperty("--hub-strip-depth",button.height+"px");
@@ -856,9 +856,23 @@ window.RhombTransport = (() => {
             }
             brandAnchor.toggleAttribute("data-panel-ends",!!(reset.width && track.width));
             if (reset.width && track.width) {
-              brandAnchor.style.setProperty("--reset-start", (reset.left-anchor.left-brandAnchor.clientLeft)+"px");
-              brandAnchor.style.setProperty("--reset-half", reset.width/2+"px");
-              brandAnchor.style.setProperty("--speed-origin-right", (anchor.right-track.left-brandAnchor.clientLeft)+"px");
+              const left=reset.left-anchor.left-brandAnchor.clientLeft;
+              if (panel) {
+                // All vertices share the anchor origin. The upper edge is level
+                // with the play diamond and the lower ends follow the side buttons.
+                const x1=left+reset.width/2, x2=track.left-anchor.left-brandAnchor.clientLeft;
+                const x3=x2+sliderThumbX(track.width,100), right=x3+reset.width/2;
+                const y=button.top-anchor.top-brandAnchor.clientTop, bottom=y+button.height;
+                const edge=Math.max(bottom,innerHeight-anchor.top-brandAnchor.clientTop);
+                panel.firstElementChild.setAttribute("d",
+                  "M"+left+" "+edge+" V"+bottom+" L"+x1+" "+y+
+                  " V"+(y-button.height)+" H"+x2+" V"+y+" H"+x3+
+                  " L"+right+" "+bottom+" V"+edge+" Z");
+              } else {
+                brandAnchor.style.setProperty("--reset-start", left+"px");
+                brandAnchor.style.setProperty("--reset-half", reset.width/2+"px");
+                brandAnchor.style.setProperty("--speed-origin-right", (anchor.right-track.left-brandAnchor.clientLeft)+"px");
+              }
             }
           }
           if (serpBrand) brandAnchor.style.setProperty("--strip-height", button.height / 2 + "px");
@@ -881,7 +895,7 @@ window.RhombTransport = (() => {
       const brandResize = new ResizeObserver(positionBrandScrubber);
       for (const element of [brandName, brandDomain, brandAnchor, play]) brandResize.observe(element);
       if (serpBrand) brandResize.observe(speed.parentElement);
-      if (hubPlayer) {
+      if (hubPlayer || panel) {
         brandResize.observe(byId("romb-reset"));
         brandResize.observe(stepCounter);
       }
