@@ -406,10 +406,17 @@
       for(const p of panels) if(p.board!==source) p.receiveSelection(marked,n);
     }
     function jump(source,i) {
-      for(const p of panels) if(p.board!==source && !p.board.hidden) p.go(i);
+      for(const p of panels) if(p.board!==source && !p.board.hidden) p.go(i,source===null);
+      // Keep the pending workspace measurement from restoring an older scroll offset.
+      if(source===null && bits.singleBand() && bits.metrics().limit) {
+        position=bits.metrics().slot;
+        if(!pending) moveAll(position);
+      }
     }
-    function search(matches,current) {
+    function search(matches,current,active) {
+      root.toggleAttribute('data-search-active',active);
       panels[0]?.highlight(matches,current);
+      panels[2]?.highlight(matches,current);
     }
     function shareView() {
       if(!team.ready) return;
@@ -433,7 +440,7 @@
       sync(source);
       const s=scale.settings(),b=bits.settings(),o=ones.settings();
       const {binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb}=b;
-      const state={...s,lockRows:team.lockRows,binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb,ones:o.ones,
+      const state={...s,lockRows:team.lockRows,topRow:b.topRow,binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb,ones:o.ones,
         oddRows:o.oddRows,byBits:o.byBits,onesStep:o.onesStep,
         bitsView:{bands:b.bands,step:b.step},onesView:{bands:o.bands,step:o.step},widths:weights};
       try { localStorage.setItem(key,JSON.stringify(state)); } catch {}
@@ -447,7 +454,7 @@
       q.set('lockRows',Number(team.lockRows));
       q.set('widths',weights.map(w=>Number(w.toFixed(6))).join(','));
       q.delete('powers');
-      for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,binary:+binary,
+      for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,topRow:b.topRow,bitParity:+s.bitParity,accumulate:+s.accumulate,binary:+binary,
         serial:+serial,checker:+checker,lift:+lift,flow,pack:+packed,funnel:+funnel,cross:+crossAxis,first:msb?'msb':'lsb',
         ones:+o.ones,oddRows:+o.oddRows,byBits:+o.byBits,onesStep:o.onesStep,
         added:+s.added,stair:+s.stair,colors:+s.colors})) q.set(k,v);
@@ -558,6 +565,152 @@
     };
   }
 
+  function lightMatch(el,row,current) {
+    el.toggleAttribute('data-hit',!!row);
+    el.toggleAttribute('data-current-hit',!!row && row===current);
+    if(row) el.style.setProperty('--match',row.color);
+    else el.style.removeProperty('--match');
+  }
+
+  // Read the same occupied cells as the projection. Empty slots are distinct
+  // from zero, including where two ones have cancelled each other.
+  function mountTopView(strip,initial,jump,save) {
+    const panel=document.createElement('section');
+    panel.className='ls-top-view';
+    panel.hidden=true;
+    panel.setAttribute('aria-label','Шахматка — вид сверху');
+    panel.innerHTML=`
+      <div class="ls-top-controls">
+        <strong>Шахматка · Вид сверху</strong>
+        <div class="ls-direction">
+          <button type="button" data-prev title="Предыдущая строка" aria-label="Предыдущая строка">‹</button>
+          <button type="button" data-play title="Пуск по кругу" aria-label="Пуск по кругу" aria-pressed="false">▶</button>
+          <button type="button" data-next title="Следующая строка" aria-label="Следующая строка">›</button>
+        </div>
+        <input type="range" min="1" max="256" step="1" aria-label="Строка для вида сверху" title="Выберите строку ползунком или колёсиком">
+        <output></output>
+      </div>
+      <div class="ls-top-scroll">
+      <div class="ls-top-line"><strong></strong><div></div></div>
+      <div class="ls-top-line" title="Сложение по столбцам. Нечётное количество единиц даёт 1, чётное — 0"><strong></strong><div></div></div>
+      </div>`;
+    strip.after(panel);
+    const slider=panel.querySelector('input'), counter=panel.querySelector('output');
+    const lines=panel.querySelectorAll('.ls-top-line');
+    let selected=initial, rows=[],radius=0, matches, current;
+    function draw() {
+      const sum=new Map();
+      const matchOf=id=>current?.bitSet.has(id) ? current : matches?.get(id);
+      for(let i=1;i<=selected;i++) {
+        for(const [x,{bit,id}] of rows[i]) {
+          const entry=sum.get(x) || {bit:0};
+          entry.bit^=bit;
+          const match=matchOf(id);
+          if(match && (!entry.match || match===current)) entry.match=match;
+          sum.set(x,entry);
+        }
+      }
+      counter.textContent=selected+' / '+slider.max;
+      function line(el,label,values) {
+        el.firstElementChild.textContent=label;
+        const cells=document.createDocumentFragment();
+        for(const [x,{bit,id,match}] of values) {
+          const cell=document.createElement('span');
+          cell.style.gridColumn=x+radius+1;
+          cell.textContent=bit;
+          cell.dataset.bit=bit;
+          lightMatch(cell,id===undefined ? match : matchOf(id),current);
+          cells.append(cell);
+        }
+        el.lastElementChild.replaceChildren(cells);
+      }
+      line(lines[0],'Строка '+selected,rows[selected]);
+      line(lines[1],'XOR 1–'+selected,sum);
+    }
+    const scroll=panel.querySelector('.ls-top-scroll'), play=panel.querySelector('[data-play]');
+    let timer=0, wheel=0, lastWheel=0;
+    function select(next) {
+      selected=clamp(next,1,rows.length-1);
+      slider.value=selected;
+      draw();
+      jump(null,selected);
+    }
+    function pause() {
+      clearInterval(timer);
+      timer=0;
+      play.textContent='▶';
+      play.title='Пуск по кругу';
+      play.setAttribute('aria-label',play.title);
+      play.setAttribute('aria-pressed','false');
+    }
+    function step(delta) {
+      pause();
+      select(selected+delta);
+      save();
+    }
+    slider.oninput=()=>{ pause(); select(slider.valueAsNumber); };
+    slider.onchange=save;
+    panel.querySelector('[data-prev]').onclick=()=>step(-1);
+    panel.querySelector('[data-next]').onclick=()=>step(1);
+    play.onclick=()=>{
+      if(timer) { pause(); save(); return; }
+      play.textContent='Ⅱ';
+      play.title='Пауза';
+      play.setAttribute('aria-label',play.title);
+      play.setAttribute('aria-pressed','true');
+      select(selected);
+      timer=setInterval(()=>{
+        if(!panel.isConnected || panel.hidden) { pause(); return; }
+        if(!document.hidden) select(selected===rows.length-1 ? 1 : selected+1);
+      },125);
+    };
+    panel.addEventListener('wheel',e=>{
+      if(e.ctrlKey || e.shiftKey || !e.deltaY || Math.abs(e.deltaX)>Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      if(e.timeStamp-lastWheel>200 || wheel*e.deltaY<0) wheel=0;
+      lastWheel=e.timeStamp;
+      wheel+=e.deltaMode ? Math.sign(e.deltaY) : e.deltaY/60;
+      if(Math.abs(wheel)>=1) {
+        const delta=Math.trunc(wheel);
+        wheel-=delta;
+        step(delta);
+      }
+    },{passive:false});
+    return {
+      selected:()=>selected,
+      highlight(bits,hit) {
+        matches=bits;
+        current=hit;
+        if(!panel.hidden) draw();
+      },
+      hide(){ pause(); panel.hidden=true; },
+      update(n,visit) {
+        const last=Math.min(256,n);
+        const previousRadius=radius;
+        if(last===1) pause();
+        play.disabled=last===1;
+        selected=Math.min(selected,last);
+        slider.max=last;
+        slider.value=selected;
+        rows=[null];
+        radius=4;
+        for(let i=1;i<=last;i++) {
+          const row=new Map();
+          visit(i,(x,bit,id)=>{
+            row.set(x,{bit:Number(bit),id});
+            radius=Math.max(radius,-x,x+1);
+          });
+          rows.push(row);
+        }
+        panel.style.setProperty('--slots',radius*2);
+        const recenter=panel.hidden || previousRadius!==radius;
+        panel.hidden=false;
+        draw();
+        if(recenter) scroll.scrollLeft=(scroll.scrollWidth-scroll.clientWidth)/2;
+      }
+    };
+  }
+
   function mountPanel(host,editor,strip,team,role) {
     const main=role==='scale', bitPane=role==='bits', onePane=role==='ones';
     const name=main?'Шкала':bitPane?'Биты':'1111';
@@ -583,6 +736,7 @@
       const s=resume.settings;
       for(const [name,value] of Object.entries({
         n:s.n,h:s.h,fit:+s.fit,vertical:+s.vertical,up:+s.upward,display:s.display,stage:s.stage,
+        topRow:s.topRow||1,bitParity:+!!s.bitParity,accumulate:+!!s.accumulate,
         binary:+s.binary,serial:+!!s.serial,checker:+!!s.checker,lift:+!!s.lift,ones:+!!s.ones,byBits:+!!s.byBits,oddRows:+!!(s.oddRows ?? s.powers),onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
         funnel:+s.funnel,pack:+s.packed,added:+s.added,stair:+s.stair,colors:+s.colors,
         bands:s.bands,step:s.step
@@ -602,7 +756,12 @@
     if(onePane || (bitPane && display!=='excel')) display='numbers';
     let stage=display==='excel' ? integer(query?.get('stage') ?? (query?.has('display') ? 0 : saved.stage),0,16,0) : 0;
     let trail=query?.has('trail') ? query.get('trail')==='1' : !query?.has('display') && !!saved.trail;
-    const showTrail=()=>main && display==='excel' && trail;
+    let bitParity=main && (query?.has('bitParity') ? query.get('bitParity')==='1' : !query?.has('display') && !!saved.bitParity);
+    let accumulate=main && (display==='excel' || display==='numbers') &&
+      (query?.has('accumulate') ? query.get('accumulate')==='1' : !query?.has('display') && !!saved.accumulate);
+    if(accumulate) bitParity=trail=false;
+    const showBitParity=()=>accumulate || (bitParity && (display==='excel' || display==='numbers'));
+    const showTrail=()=>main && display==='excel' && trail && !showBitParity();
     const unsplit=()=>display==='excel' && stage===0;
     let rows,side,first,last,focus=1,drag,animation=0;
     let sections=[];
@@ -624,7 +783,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1158" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1165" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -650,18 +809,22 @@
         <div class="ls-direction ls-group" role="group" aria-label="Ячейки">
           <strong>Ячейки</strong>
           <button type="button" data-display="excel" title="Начать с уровня 0 — все числа подряд">Excel</button>
+          <button type="button" data-bit-parity aria-pressed="false" title="Считаем единицы во всей двоичной записи числа. Нечётное количество — 1, чётное — 0">Чётность единиц</button>
           <div class="ls-pair"><button type="button" data-display="parity" title="1 — нечётные, 0 — чётные">0/1</button><button type="button" data-display="mask" title="1 — есть номер, 0 — пусто внутри границ">Маска</button></div>
           <div class="ls-mirror">
             <button type="button" data-display="mirror" title="Красный пунктир — ось симметрии, тёмная граница — зеркальный контур">Симметрия</button>
             <label title="Подсветить добавленные при отражении биты"><input type="checkbox" data-added aria-label="Подсветить добавленные при отражении биты"></label>
           </div>
           <button type="button" data-digit-colors aria-pressed="false" title="Закрасить области до границ. На уровне 0 — свой цвет у каждого числа, далее по разрядам">Цвета разрядов</button>
-          <button type="button" data-stair title="Синяя линия по серединам исходных строк" aria-pressed="false">Лесенка</button>
+          <div class="ls-pair">
+            <button type="button" data-stair title="Синяя линия по серединам исходных строк" aria-pressed="false">Лесенка</button>
+            <button type="button" data-accumulate aria-pressed="false" title="Накопление. Каждое следующее число добавляет единицу. В рамке — чётность всей записи">1, 11, 111…</button>
+          </div>
         </div>
         <div class="ls-direction ls-group" role="group" aria-label="Проекция">
           <strong>Проекция</strong>
           <button type="button" data-binary aria-pressed="false" title="Показать биты под числами и выбрать направление проекции">Биты</button>
-          <button type="button" data-serial aria-pressed="false" title="Сквозная нумерация в Битах. Единицы — 1, 3, 5… Нули — 2, 4, 6…">1, 3 / 2, 4</button>
+          <button type="button" data-serial aria-pressed="false" title="Сверху бит, снизу сквозной номер. Единицы — 1, 3, 5… Нули — 2, 4, 6…">1, 3 / 2, 4</button>
           <button type="button" data-checker aria-pressed="false" title="Биты через клетку, каждый второй ряд со сдвигом на одну клетку">Шахматка</button>
           <button type="button" data-trail hidden title="Первый бит у оси. Следующий появляется только при переходе в новый ряд">След битов</button>
           <div class="ls-first" hidden>
@@ -687,7 +850,7 @@
           <strong>Единицы</strong>
           <button type="button" data-ones aria-pressed="false" title="Показать или скрыть таблицу единиц">1111</button>
           <button type="button" data-by-bits aria-pressed="false" title="По клетке на каждый бит, включая нули. Выключите для прежней длины строк">По битам</button>
-          <button type="button" data-odd-rows aria-pressed="false" title="В каждой строке 1111 начинать заново с 1, 3, 5, 7…">1, 3, 5…</button>
+          <button type="button" data-odd-rows aria-pressed="false" title="Сверху единица, снизу нечётный номер. В каждой строке снова с 1, 3, 5…">1, 3, 5…</button>
           <label class="ls-ones-control" hidden>След
             <input type="range" data-ones-step min="1" step="1" aria-label="Длина следа единиц">
             <output data-ones-count></output>
@@ -731,6 +894,9 @@
           <button type="button" data-axis="both" title="По обеим осям">Обе</button>
           <button type="button" data-axis="x" aria-label="По горизонтали">↔</button>
           <button type="button" data-axis="y" aria-label="По вертикали">↕</button>
+          <button type="button" data-axis="diagonals" title="Обе диагонали в обоих направлениях">Диаг.</button>
+          <button type="button" data-axis="dr" aria-label="Диагональ ↘ и обратно" title="Слева сверху направо вниз и обратно">↘</button>
+          <button type="button" data-axis="dl" aria-label="Диагональ ↙ и обратно" title="Справа сверху налево вниз и обратно">↙</button>
         </div>
         <div class="ls-direction">
           <button type="button" data-back aria-label="Предыдущее совпадение">‹</button>
@@ -840,7 +1006,7 @@
         e.preventDefault();
         const box=rail.getBoundingClientRect();
         horizontal=vertical;
-        pitch=side*bitPitch();
+        pitch=side*axisPitch();
         origin=horizontal?box.left+box.width/2:box.top+box.height/2;
         const delta=(horizontal?e.clientX:e.clientY)-origin;
         const grab=delta-Math.sign(delta||1)*stage*pitch;
@@ -893,7 +1059,7 @@
         labels.style.setProperty('--stage',stage);
         for(const {offset,depth,order} of sections) {
           if(main) place(offset+depth,'Уровень чисел');
-          if(projectBits() && !packed && !lift) place(offset+order.length+1+projectionRadius()*bitPitch(),'Уровень двоичной проекции');
+          if(projectBits()) place(offset+order.length+projectionOrigin(),'Уровень двоичной проекции');
         }
       }
       while(stageRails.length>index) stageRails.pop().remove();
@@ -978,6 +1144,8 @@
     };
     const serialButton=get('[data-serial]');
     let serial=query?.has('serial') ? query.get('serial')==='1' : !query?.has('display') && !!saved.serial;
+    const topView=bitPane ? mountTopView(strip,
+      integer(query?.get('topRow') ?? (query?.has('display') ? 1 : saved.topRow),1,256,1),team.jump,save) : null;
     const checkerButton=get('[data-checker]');
     checkerButton.hidden=!bitPane;
     let checker=bitPane && (query?.has('checker') ? query.get('checker')==='1' : !query?.has('display') && !!saved.checker);
@@ -1074,14 +1242,25 @@
     added.checked=query?.has('added') ? query.get('added')==='1' : !!saved.added;
     added.onchange=()=>{
       if(drag) { added.checked=!added.checked; return; }
-      if(added.checked) display='mirror';
+      if(added.checked) { display='mirror'; bitParity=accumulate=false; }
       resize(n);
+      save();
+    };
+    const parityButton=get('[data-bit-parity]'), accumulateButton=get('[data-accumulate]');
+    for(const button of [parityButton,accumulateButton]) button.onclick=()=>{
+      if(drag) return;
+      accumulate=button===accumulateButton && !accumulate;
+      bitParity=button===parityButton && !bitParity;
+      trail=false;
+      if(!numeric()) { display='numbers'; resize(n); }
+      else layout();
       save();
     };
     const trailButton=get('[data-trail]');
     trailButton.onclick=()=>{
       if(drag) return;
-      trail=!trail;
+      trail=!showTrail();
+      bitParity=accumulate=false;
       layout();
       save();
     };
@@ -1089,6 +1268,7 @@
     for(const button of displays) button.onclick=()=>{
       if(drag) return;
       display=display===button.dataset.display ? 'numbers' : button.dataset.display;
+      if(!numeric()) bitParity=accumulate=false;
       if(display==='excel') {
         stage=0;
         showStair=false;
@@ -1172,14 +1352,20 @@
       };
     }
     function settings() {
-      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,binary,serial,checker,lift,ones,byBits,oddRows,onesStep,flow,crossAxis,
+      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,bitParity,accumulate,topRow:topView?.selected(),binary,serial,checker,lift,ones,byBits,oddRows,onesStep,flow,crossAxis,
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
         bands:mode,step:stride};
     }
     function save() { team.save(board); }
     const arrow=r=>r===0 ? '0' : (vertical ? (r>0?'←':'→') : (r>0?'↑':'↓'))+Math.abs(r);
     const isMask=()=>display==='mask' || display==='mirror';
+    const countOnes=i=>i.toString(2).replaceAll('0','').length;
     function description(i) {
+      if(accumulate) return '№ '+i+' · единиц '+i+' · чётность '+(i&1);
+      if(showBitParity()) {
+        const count=countOnes(i);
+        return i+' = '+i.toString(2)+'₂ · единиц '+count+' · чётность '+(count&1);
+      }
       if(isMask()) return i+' · есть номер · 1';
       if(display==='parity') return i+(i%2?' · нечётное · 1':' · чётное · 0');
       return i+' = '+i.toString(2)+'₂';
@@ -1306,13 +1492,18 @@
     const projectBits=()=>bitPane && binary;
     // Reserve the largest possible translation even at level zero. Moving
     // either slider must not move the axis, resize the grid or clip a digit.
-    const projectionRadius=()=>bitCount()+(display==='excel' ? maxStage() : 0);
+    const axisPitch=()=>checker ? 2 : 1;
+    // Reserve space for the staggered lift even when it is off. Only bit
+    // positions depend on the shift mode, never the rail or the grid bounds.
+    const projectionRadius=()=>Math.max(2*bitCount(),
+      (bitCount()+(display==='excel' ? maxStage() : 0))*axisPitch());
+    const projectionOrigin=()=>1+projectionRadius();
     // Only spread physical cells. Search, serials and sums keep logical bit addresses.
     const bitPitch=()=>checker || lift ? 2 : 1;
     function bitPosition(i,row) {
       const slot=slotOf(i);
       const visible=upward ? Math.min(perBand,n-bandOf(i)*perBand)-1-slot : slot;
-      return 1+(projectionRadius()+row)*bitPitch()+(lift ? (i-1)%2 : checker ? visible%2 : 0);
+      return projectionOrigin()+row*bitPitch()+(lift ? (i-1)%2 : checker ? visible%2 : 0);
     }
     function stackShift(i) {
       if(display!=='excel') return 0;
@@ -1348,15 +1539,17 @@
           order=[...new Set([...order,...order.map(r=>-r)])].sort((a,b)=>b-a);
         }
         if(!main) order=[];
-        const bitEnd=order.length+(projectBits() ? 1+bitPitch()*(packed || lift ? bitCount():2*projectionRadius()) : 0)
+        const bitEnd=order.length+(projectBits() ? 1+2*projectionRadius() : 0)
           +(showIndex()?indexWidth():0);
         const onesStart=bitEnd+(projectBits() ? (serial?3:1) : 0);
         const extent=ones ? onesLength(Math.min(n,(b+1)*length)) : 0;
         // Row numbers already occupy the gap before the ones table.
         const onesData=onesStart+(team.rowSync ? 1 : 2);
-        groups.push({offset,order,depth:order.filter(r=>r>=0).length,bitEnd,onesStart,onesData,extent});
+        // Leave room on both sides for the full run at every Excel stage.
+        const wing=accumulate ? Math.min(n,(b+1)*length) : 0;
+        groups.push({offset:offset+wing,wing,order,depth:order.filter(r=>r>=0).length,bitEnd,onesStart,onesData,extent});
         // Reserve the full width even when the trace is only one cell long.
-        offset+=(ones ? onesData+extent+(oddRows?2:0) : onesStart)+(showIndex()?0:1);
+        offset+=2*wing+(ones ? onesData+extent+(oddRows?2:0) : onesStart)+(showIndex()?0:1);
       }
       return {groups,lines:showIndex()?offset:offset-1};
     }
@@ -1378,18 +1571,16 @@
       const grid=document.createElement('div');
       grid.className='ls-bit-grid';
       grid.style.setProperty('--at',at);
-      grid.style.setProperty('--bits',projectionRadius()*bitPitch());
+      grid.style.setProperty('--bits',projectionRadius());
       grid.setAttribute('aria-hidden','true');
       plane.append(grid);
-      if(packed || lift) {
-        grid.classList.add('ls-packed');
-        grid.style.setProperty('--bits',bitPitch()*bits/2);
+      if(display!=='excel' && (packed || lift)) {
         caption.textContent='№';
         caption.title='Позиция от начала записи';
         for(let k=1;k<=bits;k++) {
           const label=document.createElement('span');
           label.className='ls-weight';
-          label.style.setProperty('--at',at+1+(k-1)*bitPitch());
+          label.style.setProperty('--at',at+projectionOrigin()+(k-1)*bitPitch());
           label.textContent=k;
           rowLabels.append(label);
         }
@@ -1404,7 +1595,7 @@
           if(!r) continue;
           const marker=document.createElement('span');
           marker.className='ls-weight';
-          marker.style.setProperty('--at',at+1+(projectionRadius()+(r>0 ? -r : -r-1))*bitPitch());
+          marker.style.setProperty('--at',at+projectionOrigin()+(r>0 ? -r : -r-1)*axisPitch());
           marker.textContent=arrow(r);
           marker.style.setProperty('--digits',String(Math.abs(r)).length);
           marker.toggleAttribute('data-inactive',!rows.has(r));
@@ -1420,7 +1611,7 @@
         const up=towardTop(odd);
         const label=document.createElement('span');
         label.className='ls-weight';
-        label.style.setProperty('--at',at+1+(projectionRadius()+bitSlot(k,odd))*bitPitch());
+        label.style.setProperty('--at',at+projectionOrigin()+bitSlot(k,odd)*bitPitch());
         // Unpadded numbers have different highest weights in the same row.
         const value=msb ? k+1 : 2**k;
         label.style.setProperty('--digits',String(value).length);
@@ -1435,12 +1626,11 @@
     // From destination row i and position k recover the original number i+k.
     // k starts at zero. No bit can move above row 1 since k < bitCount(i+k) <= i+k.
     function eachLiftedBit(i,visit) {
-      const radius=projectionRadius();
       for(let k=0;k<bitCount() && i+k<=n;k++) {
         const source=i+k, width=bitCount(source);
         if(k>=width) break;
         const digit=String((source >>> (msb ? width-1-k : k)) & 1);
-        visit(k-radius,source*32+k,digit);
+        visit(k,source*32+k,digit);
       }
     }
     // Keep original bit IDs for selection and search after rearranging cells.
@@ -1489,16 +1679,21 @@
       }
       return labels;
     }
+    function labelWithBit(cell,digit,label) {
+      cell.classList.add('ls-numbered-bit');
+      const bit=document.createElement('strong');
+      bit.textContent=digit;
+      const number=document.createElement('b');
+      writeNumber(number,label);
+      cell.append(bit,number);
+    }
     function labelBit(square,i,pos,digit) {
       square.classList.toggle('ls-one',digit==='1');
       if(!serials) { square.textContent=digit; return; }
       const label=serials[i*bitCount()+pos];
-      const text=document.createElement('b');
-      text.textContent=label;
-      text.style.setProperty('--chars',String(label).length);
       square.dataset.n=i;
-      square.title=description(i)+' · '+digit+' → '+label;
-      square.append(text);
+      square.title=description(i)+' · бит '+digit+' · № '+label;
+      labelWithBit(square,digit,label);
     }
     function drawMovedBits(col,i) {
       const stack=document.createElement('div');
@@ -1650,10 +1845,8 @@
         const cell=document.createElement('span');
         cell.dataset.n=i;
         cell.style.setProperty('--k',k-1);
-        const number=document.createElement('b');
-        writeNumber(number,2*k-1);
-        cell.title=number.title;
-        cell.append(number);
+        cell.title='Бит 1 · № '+(2*k-1);
+        labelWithBit(cell,1,2*k-1);
         run.append(cell);
       }
     }
@@ -1735,7 +1928,7 @@
         } else if(b) {
           const rule=document.createElement('div');
           rule.className='ls-split';
-          rule.style.setProperty('--at',offset-1);
+          rule.style.setProperty('--at',offset-sections[b].wing-1);
           rule.textContent=(b*perBand+1)+'–'+Math.min(n,(b+1)*perBand);
           plane.append(rule);
         }
@@ -1780,10 +1973,11 @@
       }
       return best;
     }
+    let centeredView='';
     function layout() {
       if(drag) return;
       if(!main && !(bitPane ? binary : ones)) {
-        if(bitPane) clearTimeout(searchTimer);
+        if(bitPane) { clearTimeout(searchTimer); topView.hide(); }
         sections=[]; previousLayout='';
         if(bitPane) binaryButton.setAttribute('aria-pressed','false');
         else onesButton.setAttribute('aria-pressed','false');
@@ -1793,13 +1987,16 @@
       const excel=display==='excel';
       syncBitControls();
       syncOnes();
-      board.toggleAttribute('data-checkered',checker || lift);
+      board.toggleAttribute('data-checkered',checker || (lift && !excel));
       checkerButton.setAttribute('aria-pressed',String(checker && !lift));
       serialButton.setAttribute('aria-pressed',String(serial && projectBits()));
       board.toggleAttribute('data-excel',excel);
       board.toggleAttribute('data-unsplit',unsplit());
       levelBar.firstElementChild.textContent=excel ? 'Выделить ряды' : 'Уровни дерева';
       stageText.hidden=!excel;
+      parityButton.setAttribute('aria-pressed',String(showBitParity() && !accumulate));
+      accumulateButton.setAttribute('aria-pressed',String(accumulate));
+      board.toggleAttribute('data-accumulating',accumulate);
       trailButton.hidden=!main || !excel;
       if(main) bitControls.hidden=!showTrail();
       trailButton.setAttribute('aria-pressed',String(showTrail()));
@@ -1830,7 +2027,7 @@
       tip.hidden=true;
       board.toggleAttribute('data-small',side<8);
       board.toggleAttribute('data-tiny',side<5);
-      const digits=numeric() && !showTrail()?String(n).length:1;
+      const digits=numeric() && !showTrail() && !showBitParity()?String(n).length:1;
       const font=Math.max(1,Math.min(20,side,Math.ceil((side-1)/(.4*digits))));
       size.value=side;
       sizeRange.value=sizes.indexOf(side);
@@ -1841,20 +2038,35 @@
       board.style.setProperty('--sheet-inset',Math.max(0,inset)+'px');
       sheet.style.setProperty('--rows',plan.lines);
       sheet.style.setProperty('--side',side+'px');
-      sheet.style.setProperty('--rail-step',side*bitPitch()+'px');
+      sheet.style.setProperty('--rail-step',side*axisPitch()+'px');
       sheet.style.setProperty('--index-width',indexWidth());
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
-      const key=[vertical,upward,compact,perBand,bands,team.rowSync,display,ones,byBits,oddRows,serial,checker,lift,showTrail(),projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
+      const key=[vertical,upward,compact,perBand,bands,team.rowSync,display,ones,byBits,oddRows,serial,checker,lift,showTrail(),showBitParity(),accumulate,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
         sections=plan.groups;
         serials=numberBits();
         buildBands();
+        if(bitPane) {
+          if(checker || lift) topView.update(n,(i,put)=>{
+            eachProjectedBit(i,(row,id,digit)=>put(bitPosition(i,row)-projectionOrigin(),digit,id));
+          });
+          else topView.hide();
+        }
         findAll();
         describe(focus);
       }
+      // Start at the centre, but leave manual scrolling alone while the levels change.
+      const origin=bitPane ? projectionOrigin() : accumulate ? sections[0].offset+sections[0].depth : 0;
+      const geometry=origin ? [vertical,side,across,origin].join('/') : '';
+      if(geometry && geometry!==centeredView && !compact) {
+        const start=origin*side-across/2;
+        if(vertical) view.scrollLeft=start;
+        else view.scrollTop=start;
+      }
+      centeredView=geometry;
       paint();
       team.measure?.();
     }
@@ -1863,12 +2075,24 @@
     function renderNumber(cell,i,r) {
       const number=document.createElement('span');
       const bit=trailIndex(i,Math.max(0,Math.abs(r)-1));
-      number.textContent=showTrail() ? (i>>>bit)&1 : isMask() ? 1 : display==='parity' ? i%2 : i;
+      number.textContent=showBitParity() ? (accumulate ? i : countOnes(i))&1 : showTrail() ? (i>>>bit)&1 : isMask() ? 1 : display==='parity' ? i%2 : i;
       cell.append(number);
       const name=showTrail() ? description(i)+', бит '+bit+' = '+number.textContent
-        : projectBits() ? description(i) : numeric() ? i : description(i);
+        : numeric() && !showBitParity() && !projectBits() ? i : description(i);
       cell.setAttribute('aria-label','Число '+name+', ряд '+arrow(r));
       cell.title=description(i);
+    }
+    function drawAccumulation(col,i,line) {
+      // One new 1 per number, independent of its binary length or current level.
+      // Use the existing repeating square so a long run only needs one element.
+      const run=document.createElement('div');
+      run.className='ls-ones-run ls-accumulation';
+      run.dataset.n=i;
+      run.dataset.parity=i%2 ? 'odd' : 'even';
+      run.style.setProperty('--start',i%2 ? line-i : line+1);
+      run.style.setProperty('--count',i);
+      run.title=description(i);
+      col.append(run);
     }
     function drawTrail(col,i,r,depth) {
       // The outermost digit is the existing number button.
@@ -2020,6 +2244,7 @@
           col.append(cell);
           if(main) col.append(fillArea);
           else cell.classList.add('ls-key-target');
+          if(accumulate) drawAccumulation(col,i,line);
           if(showTrail()) drawTrail(col,i,r,section.depth);
           if(showIndex()) {
             const index=document.createElement('span');
@@ -2046,7 +2271,7 @@
       if(!sections.length || board.hidden) return;
       focus=i;
       const section=sections[bandOf(i)];
-      const line=section.offset+(bitRow===null ? (main ? section.order.indexOf(rowOf[i]) : bitPane && !packed && !lift ? projectionRadius()*bitPitch()+1 : 0)
+      const line=section.offset+(bitRow===null ? (main ? section.order.indexOf(rowOf[i]) : bitPane ? projectionOrigin() : 0)
         : section.order.length+bitPosition(i,bitRow));
       if(!compact) {
         const x=(vertical?line:slotOf(i))*side;
@@ -2075,7 +2300,7 @@
       const box=plane.getBoundingClientRect();
       const line=(vertical?x-box.left:y-box.top)/side;
       let b=0;
-      while(b+1<bands && line>=sections[b+1].offset) b++;
+      while(b+1<bands && line>=sections[b+1].offset-sections[b+1].wing) b++;
       const distance=upward ? box.height-1-(y-box.top) : vertical ? y-box.top : x-box.left;
       const slot=clamp(Math.floor(distance/side),0,perBand-1);
       return Math.min(n,b*perBand+slot+1);
@@ -2085,7 +2310,7 @@
     }
     function showTip(i,x,y) {
       colorLevel(tip,rowOf[i]);
-      tip.textContent=(projectBits()?description(i):i)+'  '+arrow(rowOf[i]);
+      tip.textContent=(projectBits() || showBitParity()?description(i):i)+'  '+arrow(rowOf[i]);
       tip.hidden=false;
       tip.style.left=clamp(x+12,4,window.innerWidth-tip.offsetWidth-4)+'px';
       tip.style.top=Math.max(4,y-34)+'px';
@@ -2255,13 +2480,19 @@
     if(scope==='pair' && !query?.has('side')) fromRight=false;
     if(scope==='pair' && !query?.has('gap')) gapInput.value=1;
     if(center) edges=false;
-    let axis='both',hits=[],hit=0;
+    let axis=Array.from(axes).find(b=>b.dataset.axis===query?.get('axis'))?.dataset.axis || 'both',hits=[],hit=0;
     const needsGrid=()=>scope==='grid'||scope==='snake'||scope==='pair'||scope==='all';
     const markedBits=new Map(), markedNumbers=new Map();
     function stackInfo(i) {
       const odd=!!(i&1), digits=i.toString(2), up=towardTop(odd);
-      return {digits,start:packed || lift ? -projectionRadius() : bitSlot(up ? digits.length-1 : 0,odd)+stackShift(i),
+      return {digits,start:packed || lift ? 0 : bitSlot(up ? digits.length-1 : 0,odd)+stackShift(i),
         reversed:up===msb};
+    }
+    function eachProjectedBit(i,visit) {
+      if(funnel || lift) return eachMovedBit(i,visit);
+      const {start,digits,reversed}=stackInfo(i);
+      for(let j=0;j<digits.length;j++)
+        visit(start+j,i*32+j,digits[reversed?digits.length-1-j:j]);
     }
     function rowBits(i) {
       const ids=[];
@@ -2333,11 +2564,48 @@
         (group===1?' · нечётные':group===2?' · чётные':'')+(shared?' · нахлёст':'');
       return {text,code:j=>ids[j],route};
     }
+    // Use the occupied squares on screen. The index along a diagonal skips holes,
+    // while the bit ID still refers to its original number after any shifts.
+    function* diagonals(direction) {
+      const falling=direction==='dr';
+      const route=falling?'диагональ ↘':'диагональ ↙';
+      const reverse=vertical ? upward : !falling;
+      for(let base=1;base<=n;base+=perBand) {
+        const lines=new Map();
+        const end=Math.min(n,base+perBand-1);
+        for(let k=base;k<=end;k++) {
+          const i=reverse ? end-(k-base) : k;
+          const along=slotOf(i);
+          function add(row,id,digit) {
+            const cross=bitPosition(i,row);
+            const x=vertical ? cross : along;
+            const y=vertical ? (upward ? -along : along) : cross;
+            const key=falling ? y-x : y+x;
+            if(!lines.has(key)) lines.set(key,{text:'',ids:[]});
+            const lane=lines.get(key);
+            lane.text+=digit;
+            lane.ids.push(id);
+          }
+          eachProjectedBit(i,add);
+        }
+        for(const {text,ids} of lines.values())
+          yield {text,code:j=>ids[j],both:true,route};
+      }
+    }
     function* searchSources(mode,axis) {
+      if(mode==='grid' && ['dr','dl','diagonals'].includes(axis)) {
+        if(axis!=='dl') yield* diagonals('dr');
+        if(axis!=='dr') yield* diagonals('dl');
+        return;
+      }
       if(mode==='snake') {
         yield snakePath(byColumn,fromRight,reverseY,center?'center':edges?'edges':'plain');
       } else if(mode==='parity') {
-        yield {text:'10'.repeat(Math.ceil(n/2)).slice(0,n),code:j=>(j+1)*32,route:'по порядку'};
+        // Parity corresponds to the low bit, even when the word is reversed.
+        yield {text:'10'.repeat(Math.ceil(n/2)).slice(0,n),code:j=>{
+          const i=j+1;
+          return i*32+(stackInfo(i).reversed ? 0 : bitCount(i)-1);
+        },route:'по порядку'};
       } else if(mode==='word') {
         for(let i=1;i<=n;i++) {
           const {digits,reversed}=stackInfo(i);
@@ -2360,6 +2628,8 @@
     const modesToCheck=[
       ['x','↔','Горизонталь','По строке проекции слева направо и обратно. Пустые клетки пропускаются.'],
       ['y','↕','Вертикаль','По столбцу проекции сверху вниз и обратно. Пустые клетки пропускаются.'],
+      ['dr','↘','Диагональ ↘','Слева сверху направо вниз и обратно. Учитывается расположение клеток на экране, пустоты пропускаются.'],
+      ['dl','↙','Диагональ ↙','Справа сверху налево вниз и обратно. Учитывается расположение клеток на экране, пустоты пропускаются.'],
       ['plain','Зм','Змейка','Все линии подряд. В каждой следующей линии направление меняется.'],
       ['edges','Кр','С краёв','По очереди берём биты с двух краёв каждой линии к середине.'],
       ['center','Цн','Из центра','Читаем от середины каждой линии поочерёдно к обоим краям.'],
@@ -2368,7 +2638,7 @@
       ['word','Чс','В числе','Внутри двоичной записи одного числа от старшего бита к младшему, без ведущих нулей.'],
       ['parity','Чт','Чётность','По порядку чисел. Нечётное даёт 1, чётное даёт 0.']
     ];
-    let searchTimer=0;
+    let searchTimer=0, searchActive=false;
     const matchInfo=searchBox.querySelector('[data-match-info]');
 
     // Try just the strides that fit. In the parity stream every odd stride
@@ -2432,7 +2702,7 @@
         yield snakePath(byColumn,fromRight,reverseY,center?'center':edges?'edges':'plain',mode==='odd'?1:2,overlap);
         return;
       }
-      if(mode==='x' || mode==='y') {
+      if(['x','y','dr','dl'].includes(mode)) {
         yield* searchSources('grid',mode);
         return;
       }
@@ -2492,7 +2762,7 @@
         const info=(fixedStep?'':name+' · ')+match.route+' · шаг '+match.step+' · начало №'+(match.ids[0]>>5);
         const entry={...match,mode,button,info,color:row.color,
           numbers:new Set(match.ids.map(id=>id>>5)),
-          bitSet:new Set(mode==='parity'?[]:match.ids)};
+          bitSet:new Set(match.ids)};
         for(const id of entry.bitSet) markedBits.set(id,entry);
         for(const i of entry.numbers) markedNumbers.set(i,entry);
         button.disabled=false;
@@ -2549,7 +2819,10 @@
     function highlightCurrent() {
       matchInfo.hidden=!searchBox.hasAttribute('data-matrix') || !hits.length;
       matchInfo.textContent=hits[hit]?.info || '';
-      if(bitPane) team.search(markedNumbers,hits[hit]);
+      if(bitPane) {
+        team.search(markedNumbers,hits[hit],searchActive);
+        topView.highlight(markedBits,hits[hit]);
+      }
       back.disabled=nextHit.disabled=hits.length<2;
       for(const row of hits) row.button.setAttribute('aria-current',String(row===hits[hit]));
       const item=hits[hit]?.button;
@@ -2573,7 +2846,7 @@
       gapInput.parentElement.hidden=scope==='all';
       result.title='';
       lineResults.replaceChildren();
-      if(searchBox.hidden) { team.search(markedNumbers,null); return; }
+      if(searchBox.hidden) { searchActive=false; highlightCurrent(); return; }
       for(const b of scopes) b.setAttribute('aria-pressed',String(b.dataset.scope===scope));
       searchBox.querySelector('[data-axes]').hidden=scope!=='grid';
       searchBox.querySelector('[data-snake-options]').hidden=scope!=='snake' && scope!=='pair';
@@ -2594,6 +2867,7 @@
         const issue=invalid?'Только 0 и 1':!q?'После пропуска первого бита строка пуста':'';
         return {q,raw,index,invalid,issue,reverse:[...q].reverse().join(''),color:'hsl('+index*137.508+'deg 88% 73%)'};
       }).filter(row=>row.raw);
+      searchActive=lines.some(row=>!row.issue);
       highlightCurrent();
       if(!lines.length) { result.textContent='По одной в строке'; return; }
       if(needsGrid() && !projectBits()) { result.textContent='Включите «Биты»'; return; }
@@ -2656,20 +2930,17 @@
     }
     let externalHit=null;
     function paintSearch(cell,i) {
-      const current=main ? externalHit : hits[hit], selected=current?.numbers.has(i);
-      if(!funnel && !lift && !markedNumbers.has(i) && !cell.hasAttribute('data-hit')) return;
-      function light(el,row) {
-        el.toggleAttribute('data-hit',!!row);
-        el.toggleAttribute('data-current-hit',!!row && row===current);
-        if(row) el.style.setProperty('--match',row.color);
-        else el.style.removeProperty('--match');
-      }
-      light(cell,selected?current:markedNumbers.get(i));
+      const current=bitPane ? hits[hit] : externalHit;
+      const match=current?.numbers.has(i) ? current : markedNumbers.get(i);
+      if(!(bitPane && (funnel || lift)) && !match && !cell.hasAttribute('data-hit')) return;
+      lightMatch(cell,match,current);
+      if(onePane || accumulate) lightMatch(cell.parentElement.querySelector('.ls-ones-run'),match,current);
+      if(!bitPane) return;
       const stack=cell.parentElement.querySelector('.ls-bit-stack');
       if(!stack) return;
       for(let j=0;j<stack.children.length;j++) {
         const id=funnel || lift ? Number(stack.children[j].dataset.code):i*32+j;
-        light(stack.children[j],scope==='parity'?null:current?.bitSet.has(id)?current:markedBits.get(id));
+        lightMatch(stack.children[j],current?.bitSet.has(id)?current:markedBits.get(id),current);
       }
     }
     function showHit(delta=0) {
@@ -2677,7 +2948,7 @@
       hit=(hit+delta+hits.length)%hits.length;
       highlightCurrent();
       const code=hits[hit].ids[0],i=code>>5;
-      const row=projectBits() && (hits[hit].mode || scope)!=='parity' ? stackInfo(i).start+(code&31) : null;
+      const row=projectBits() ? stackInfo(i).start+(code&31) : null;
       let column=i;
       if(lift && row!==null) column=i-(code&31);
       else if(funnel && row!==null) {
@@ -2695,10 +2966,11 @@
       if(query?.has('search')) {
         const url=new URL(location.href);
         if(searchBox.hidden) {
-          for(const name of ['search','scope','gap','side','edges','trace','overlap','center','reverseY']) url.searchParams.delete(name);
+          for(const name of ['search','scope','axis','gap','side','edges','trace','overlap','center','reverseY']) url.searchParams.delete(name);
         } else {
           url.searchParams.set('search',pattern.value);
           url.searchParams.set('scope',scope);
+          url.searchParams.set('axis',axis);
           url.searchParams.set('trace',byColumn?'columns':'rows');
           url.searchParams.set('side',fromRight?'right':'left');
           url.searchParams.set('edges',edges?'1':'0');
@@ -2877,10 +3149,16 @@
         edited=true;
         refresh();
       },
-      go(i) {
+      go(i,fromTop=false) {
         if(i>n) return;
         go.value=goRange.value=i;
-        reveal(i);
+        let row=null;
+        if(fromTop && bitPane && sections.length) {
+          let lo=Infinity,hi=-Infinity;
+          eachProjectedBit(i,k=>{ lo=Math.min(lo,k); hi=Math.max(hi,k); });
+          if(lo<=hi) row=(lo+hi)/2;
+        }
+        reveal(i,false,row);
       },
       sync(mode,nextStage,firstBit) {
         const next=mode==='excel'?Math.min(maxStage(),nextStage):0;

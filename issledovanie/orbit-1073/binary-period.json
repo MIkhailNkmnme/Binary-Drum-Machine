@@ -1,0 +1,108 @@
+{
+  "frame": 1073,
+  "period": 1025,
+  "N": 1023,
+  "empty": 523264,
+  "ones": 273700,
+  "zeros": 249565,
+  "passes": 1024,
+  "frames": 1049600,
+  "samples": [
+    {
+      "pass": 1,
+      "frame": 2098,
+      "changed": 225355,
+      "first": [
+        510,
+        1
+      ]
+    },
+    {
+      "pass": 2,
+      "frame": 3123,
+      "changed": 257261,
+      "first": [
+        509,
+        2
+      ]
+    },
+    {
+      "pass": 4,
+      "frame": 5173,
+      "changed": 261353,
+      "first": [
+        507,
+        4
+      ]
+    },
+    {
+      "pass": 8,
+      "frame": 9273,
+      "changed": 260595,
+      "first": [
+        503,
+        8
+      ]
+    },
+    {
+      "pass": 16,
+      "frame": 17473,
+      "changed": 259454,
+      "first": [
+        495,
+        16
+      ]
+    },
+    {
+      "pass": 32,
+      "frame": 33873,
+      "changed": 256679,
+      "first": [
+        479,
+        32
+      ]
+    },
+    {
+      "pass": 64,
+      "frame": 66673,
+      "changed": 249932,
+      "first": [
+        447,
+        64
+      ]
+    },
+    {
+      "pass": 128,
+      "frame": 132273,
+      "changed": 236023,
+      "first": [
+        383,
+        128
+      ]
+    },
+    {
+      "pass": 256,
+      "frame": 263473,
+      "changed": 216460,
+      "first": [
+        257,
+        257
+      ]
+    },
+    {
+      "pass": 512,
+      "frame": 525873,
+      "changed": 111167,
+      "first": [
+        507,
+        513
+      ]
+    },
+    {
+      "pass": 1024,
+      "frame": 1050673,
+      "changed": 0,
+      "first": null
+    }
+  ]
+}
