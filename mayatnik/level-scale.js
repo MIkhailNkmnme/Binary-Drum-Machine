@@ -808,6 +808,14 @@
     let unitStep=unitPane ? integer(query?.get('unitStep') ?? (query?.has('display') ? 0 : saved.unitStep),0,maximum+1,0) : 0;
     const unitLength=i=>i===1 ? 1 : i+1;
     const unitCount=i=>Math.min(unitLength(i),Math.max(1,unitStep || stage));
+    // Even rows first cross the axis, leaving a zero at the origin. The
+    // second one refills that cell before the right edge can advance again.
+    const originVacant=i=>stage>0 && i%2===0 && unitCount(i)===1;
+    function unitRow(i) {
+      if(!stage) return 0;
+      const count=unitCount(i);
+      return i%2 ? count : -Math.max(1,count-1);
+    }
     let bitParity=primary && (query?.has('bitParity') ? query.get('bitParity')==='1' : !query?.has('display') && !!saved.bitParity);
     let accumulationOpen=primary &&
       (query?.has('accumulate') ? query.get('accumulate')==='1' : !query?.has('display') && !!saved.accumulate);
@@ -849,7 +857,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1174" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1175" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1496,7 +1504,7 @@
         const word=moves%2 ? zeroes+'1' : '1'+zeroes;
         return '№ '+i+' · ход '+moves+' из '+(unitLength(i)-1)+' · '+word;
       }
-      if(unitPane) return '№ '+i+' · единиц '+unitCount(i)+' из '+unitLength(i);
+      if(unitPane) return '№ '+i+(originVacant(i)?' · 01':'')+' · единиц '+unitCount(i)+' из '+unitLength(i);
       if(accumulate) return '№ '+i+' · единиц '+i+' · чётность '+(i&1);
       if(showBitParity()) {
         const count=countOnes(i);
@@ -1615,7 +1623,7 @@
       for(let i=1;i<=n;i++) {
         // Fold deeper branches into the current outer pair, never hide a number.
         const depth=branch(i);
-        const r=rowOf[i]=swinging() ? (stage ? swingRow(i) : 0) : unitPane ? (stage===0 ? 0 : (i%2 ? 1 : -1)*unitCount(i))
+        const r=rowOf[i]=swinging() ? (stage ? swingRow(i) : 0) : unitPane ? unitRow(i)
           : display==='excel' ? clamp(depth,-stage,stage) : depth;
         if (!rows.has(r)) rows.set(r,{items:[],selected:0,buttons:[]});
         const group=rows.get(r);
@@ -1968,7 +1976,7 @@
         caption=description(i);
         const bitCount=countOnes(i), runCount=unitCount(i);
         comparison={row:i,word:i.toString(2),bitCount,bitResult:bitCount&1,
-          run:runCount<=6?'1'.repeat(runCount):'1×'+runCount,runCount,runResult:runCount&1};
+          run:originVacant(i)?'01':runCount<=6?'1'.repeat(runCount):'1×'+runCount,runCount,runResult:runCount&1};
       }
       let bits=0,bitsSum=0;
       if(projectBits()) {
@@ -2103,7 +2111,8 @@
       // Before the first move both views see the same single cell.
       const start=section.depth-1;
       const cells=section.edges.map((strip,end)=>{
-        const bit=unitPane ? 1 : (end ? line<start : line>start) ? 0 : trailHead(i);
+        const bit=unitPane ? Number(end || !originVacant(i))
+          : (end ? line<start : line>start) ? 0 : trailHead(i);
         const digit=document.createElement('span');
         digit.style.setProperty('--index',slotOf(i));
         digit.dataset.bit=bit;
@@ -2348,6 +2357,17 @@
       run.title=description(i);
       col.append(run);
     }
+    function drawVacatedCell(col,i,row) {
+      const square=document.createElement('div');
+      square.className='ls-trail-bit';
+      square.style.setProperty('--trail-row',row);
+      square.dataset.n=i;
+      square.title='№ '+i+' · пройденная клетка · 0';
+      const digit=document.createElement('span');
+      digit.textContent='0';
+      square.append(digit);
+      col.append(square);
+    }
     function drawTrail(col,i,r,depth) {
       if(swinging()) {
         const length=unitCount(i);
@@ -2365,17 +2385,7 @@
       }
       // All numbers start in the future +1 slot. Crossing to -1 is already a move.
       const moves=r>0 ? r-1 : -r;
-      for(let k=0;k<moves;k++) {
-        const square=document.createElement('div');
-        square.className='ls-trail-bit';
-        square.style.setProperty('--trail-row',depth-1+(r>0 ? -k : k));
-        square.dataset.n=i;
-        square.title='№ '+i+' · пройденная клетка · 0';
-        const digit=document.createElement('span');
-        digit.textContent='0';
-        square.append(digit);
-        col.append(square);
-      }
+      for(let k=0;k<moves;k++) drawVacatedCell(col,i,depth-1+(r>0 ? -k : k));
     }
     // Each contour covers two squares along the band, including the next slot.
     function contour(i,{depth,order}) {
@@ -2385,9 +2395,9 @@
         return {line:length%2 ? top : bottom-1,top,bottom};
       }
       if(unitPane) {
-        const length=unitCount(i), left=unsplit() || i%2===1;
-        const top=left ? depth-length : depth;
-        return {line:left ? top : top+length-1,top,bottom:top+length};
+        const row=unitRow(i);
+        const line=depth+(row<0 ? -row-1 : -Math.max(1,row));
+        return {line,top:Math.min(line,depth-1),bottom:Math.max(line+1,depth)};
       }
       const line=order.indexOf(rowOf[i]);
       if(unsplit()) return {line,top:line,bottom:line+1};
@@ -2529,6 +2539,7 @@
           if(main && !comparing()) col.append(fillArea);
           else cell.classList.add('ls-key-target');
           if(accumulate || unitPane) drawAccumulation(col,i,line);
+          if(unitPane && originVacant(i)) drawVacatedCell(col,i,section.depth-1);
           if(showTrail()) drawTrail(col,i,r,section.depth);
           if(section.edges) drawEdges(section,i,line);
           if(showIndex()) {
