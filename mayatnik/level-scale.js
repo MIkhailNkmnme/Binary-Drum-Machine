@@ -29,8 +29,26 @@
   }
 
   function mount(host,editor) {
-    const saved=readSettings();
+    // F5 restores this tab. A newly opened link keeps its own parameters.
+    const sessionKey=key+'.reload';
+    let resume=null;
+    if(!editor && performance.getEntriesByType('navigation')[0]?.type==='reload') {
+      try {
+        const state=JSON.parse(sessionStorage.getItem(sessionKey));
+        if(state?.url===location.href) resume=state;
+      } catch {}
+    }
+    const saved=resume?.settings ?? readSettings();
     const query=editor ? null : new URLSearchParams(location.search);
+    if(resume) {
+      const s=resume.settings;
+      for(const [name,value] of Object.entries({
+        n:s.n,h:s.h,fit:+s.fit,vertical:+s.vertical,up:+s.upward,display:s.display,stage:s.stage,
+        binary:+s.binary,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
+        funnel:+s.funnel,pack:+s.packed,added:+s.added,stair:+s.stair,colors:+s.colors,
+        bands:s.bands,step:s.step
+      })) query.set(name,value);
+    }
     const integer=(v,lo,hi,fallback)=>Number.isInteger(+v) && +v>=lo && +v<=hi ? +v : fallback;
     const remembered=saved.fit!==undefined;
     let n=integer(query?.get('n') ?? (remembered ? saved.n : null),1,maximum,256);
@@ -40,7 +58,7 @@
     let upward=vertical && (query?.has('up') ? query.get('up')==='1' : !!saved.upward);
     const requestedDisplay=query?.get('display') ?? saved.display;
     let display=['excel','parity','mask','mirror'].includes(requestedDisplay) ? requestedDisplay : 'numbers';
-    let stage=display==='excel' ? integer(query?.get('stage'),0,16,0) : 0;
+    let stage=display==='excel' ? integer(query?.get('stage') ?? (query?.has('display') ? 0 : saved.stage),0,16,0) : 0;
     let trail=query?.has('trail') ? query.get('trail')==='1' : !query?.has('display') && !!saved.trail;
     const showTrail=()=>display==='excel' && trail;
     const unsplit=()=>display==='excel' && stage===0;
@@ -84,7 +102,7 @@
           <input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric">
           <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
         </div>
-        <a class="gz-hx" href="romb-2.html?v=1138" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1139" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -417,8 +435,13 @@
         host.close();
       };
     }
+    function settings() {
+      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,binary,flow,crossAxis,
+        msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
+        bands:mode,step:stride};
+    }
     function save() {
-      try { localStorage.setItem(key,JSON.stringify({n,h:height,fit:fit.checked,vertical,upward,display,trail,binary,flow,crossAxis,msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),bands:mode,step:stride})); } catch {}
+      try { localStorage.setItem(key,JSON.stringify(settings())); } catch {}
       if (query) {
         const url=new URL(location.href);
         url.searchParams.set('n',n);
@@ -1476,10 +1499,47 @@
     view.onscroll=()=>{
       if(!compact && !animation) animation=requestAnimationFrame(()=>{animation=0;paint();});
     };
+    if(resume) {
+      const s=resume.search;
+      scope=s.scope; axis=s.axis; fromRight=s.fromRight; edges=s.edges; byColumn=s.byColumn;
+      gapInput.value=s.gap;
+      pattern.value=s.pattern;
+      searchBox.hidden=!s.open;
+      searchToggle.setAttribute('aria-expanded',String(s.open));
+      go.value=resume.go;
+      focus=resume.focus;
+      edited=resume.edited;
+      selectingLevels=resume.selectingLevels;
+      initialized=resume.selection.length;
+      for(let i=1;i<=initialized;i++) marked[i]=Number(resume.selection[i-1]);
+    }
     resize(n);
-    if(query?.has('search')) {
+    if(resume) {
+      hit=clamp(resume.search.hit,0,Math.max(0,hits.length-1));
+      highlightCurrent();
+      view.scrollLeft=resume.x;
+      view.scrollTop=resume.y;
+      board.scrollTop=resume.boardY;
+      lineResults.scrollTop=resume.listY;
+      paint();
+    } else if(query?.has('search')) {
       pattern.value=query.get('search');
       toggleSearch(true);
+    }
+    if(!editor) {
+      const rememberTab=()=>{
+        try {
+          sessionStorage.setItem(sessionKey,JSON.stringify({
+            url:location.href,settings:settings(),edited,selectingLevels,focus,go:go.value,
+            selection:marked.subarray(1,initialized+1).join(''),
+            x:view.scrollLeft,y:view.scrollTop,boardY:board.scrollTop,listY:lineResults.scrollTop,
+            search:{open:!searchBox.hidden,pattern:pattern.value,gap:gapInput.value,scope,axis,
+              fromRight,edges,byColumn,hit}
+          }));
+        } catch {}
+      };
+      window.addEventListener('pagehide',rememberTab);
+      document.addEventListener('visibilitychange',()=>{ if(document.hidden) rememberTab(); });
     }
     const observer=new ResizeObserver(layout);
     observer.observe(view);
