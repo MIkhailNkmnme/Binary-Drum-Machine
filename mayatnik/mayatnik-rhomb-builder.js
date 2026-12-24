@@ -8,10 +8,10 @@
   const point = (x, y) => ({x, y});
   const end = p => point(p.x + p.dx, p.y + p.dy);
   const length = p => Math.max(Math.abs(p.dx), Math.abs(p.dy));
-  const joint = p => ["cw","ccw","cross","spiral-cw","spiral-ccw"].includes(p.mode);
+  const joint = p => ["cw","ccw","cross","spiral-cw","spiral-ccw","square"].includes(p.mode);
   const symmetric = p => joint(p) || ["pendulum","double","inward"].includes(p.mode);
   const modes = {sync:"Подряд", pendulum:"Маятник", double:"Два подряд", inward:"Навстречу", wrap:"Перескок", stop:"Стоп",
-    cw:"По часовой",ccw:"Против часовой",cross:"Крестом","spiral-cw":"Спираль ↻","spiral-ccw":"Спираль ↺"};
+    square:"По квадрату",cw:"По часовой",ccw:"Против часовой",cross:"Крестом","spiral-cw":"Спираль ↻","spiral-ccw":"Спираль ↺"};
   const cuts = {top:["▲","верхнюю"],bottom:["▼","нижнюю"],left:["◀","левую"],right:["▶","правую"]};
   const cornersOf = {full:[0,1,2,3],top:[0,1,3],bottom:[1,2,3],left:[0,2,3],right:[0,1,2]};
   function extent(p) {
@@ -61,6 +61,10 @@
       cut:Object.hasOwn(cuts,item.cut) ? item.cut : "full",
       mode:Object.hasOwn(modes,item.mode) ? item.mode : "sync",
       flipX:item.flipX === true, flipY:item.flipY === true};
+    if(item.levels && typeof item.levels==="object" && ["ccw","square"].includes(p.mode)) {
+      p.levels=cleanLevels(item.levels,p.mode==="square"?"square":"radial");
+      p.mode=p.levels.rules[0].shape==="square" ? "square" : "ccw";
+    }
     const e=extent(p), b=half(p);
     p.x = clamp(integer(item.x), e.l, W-1-e.r);
     p.y = clamp(integer(item.y-b)+b, e.t, H-1-e.b);
@@ -82,9 +86,101 @@
     return p;
   }
 
+  // Nested motion uses the same coordinate system and first heading as the editor.
+  // Level 1 runs fastest. Only a completed inner cycle advances the next level.
+  const graded=p=>p.mode==="square" || (p.mode==="ccw" && p.levels);
+  function cleanRule(source,shape="square") {
+    const input=source?.layers;
+    const layers=Array.isArray(input) && input.length ? input.slice(0,8) : [{}];
+    return {
+      shape:["square","radial"].includes(source?.shape) ? source.shape : shape,
+      clockwise:source?.clockwise===true,
+      passes:Array.from({length:4},(_,i)=>clamp(integer(source?.passes?.[i]),1,99)|1),
+      layers:layers.map(l=>({step:clamp(integer(l?.step),1,4096),loops:clamp(integer(l?.loops),1,99)}))
+    };
+  }
+  function cleanLevels(source,shape) {
+    const split=["frame","row"].includes(source?.split)?source.split:"all";
+    const rules={0:cleanRule(source?.rules?.[0],shape)};
+    for(let k=1;k<=16;k++) if(source?.rules?.[k]) rules[k]=cleanRule(source.rules[k],rules[0].shape);
+    return {split,rules};
+  }
+  // 1,2 -> 1; 3,4 -> 2; 5,6 -> 1; 7,8 -> 3. As in level-scale.js.
+  function motionDigit(number) {
+    const n=number+(number&1);
+    return 31-Math.clz32(n & -n);
+  }
+  const compiled=new WeakMap();
+  function levelPlan(p) {
+    const n=length(p);
+    const found=compiled.get(p);
+    if(found && found.n===n && found.source===p.levels) return found;
+    const {split,rules}=cleanLevels(p.levels,p.mode==="ccw"?"radial":"square");
+    const keys=split==="all" ? [0] : Object.keys(rules).map(Number);
+    const plans={};
+    let cycle=1;
+    for(const key of keys) {
+      const rule=rules[key], box=rule.shape==="square";
+      const total=rule.passes.reduce((a,b)=>a+b);
+      const parts=rule.layers.slice(0,n);
+      let duration=1;
+      const layers=parts.map(({step,loops},i)=>{
+        const radius=Math.floor(n*(i+1)/parts.length)-Math.floor(n*i/parts.length);
+        // A diagonal side runs from one axis tip to the next in r steps.
+        const stride=box && Math.abs(p.dx)===Math.abs(p.dy) ? step*2 : step;
+        const steps=Math.ceil((box?2:1)*radius/stride);
+        const count=box ? total*steps : 1+total*steps;
+        const part={step:stride,radius,steps,count,interval:duration};
+        duration*=count*loops;
+        return part;
+      });
+      plans[key]={layers,box,total,passes:rule.passes,clockwise:rule.clockwise};
+      // Digit k owns two frames every 2^(k+1) frames.
+      if(key && split==="frame") duration*=2**key*(duration%2 ? 2 : 1);
+      if(Number.isSafeInteger(duration) && Number.isSafeInteger(cycle)) {
+        let a=duration,b=cycle;
+        while(b) [a,b]=[b,a%b];
+        cycle=cycle/a*duration;
+      } else cycle=Infinity;
+    }
+    const plan={n,source:p.levels,keys,plans,split,cycle:Number.isSafeInteger(cycle)?cycle:Infinity};
+    compiled.set(p,plan);
+    return plan;
+  }
+  function levelPositions(p,frame) {
+    const {n,split,plans,keys}=levelPlan(p);
+    const digit=split==="frame" ? motionDigit(frame+1) : 0;
+    const selected=split==="row" ? keys : [plans[digit]?digit:0];
+    return selected.map(key=>{
+      const {layers,box,total,passes}=plans[key];
+      const time=split==="frame" && key ? 2*Math.floor(frame/2**(key+1))+frame%2 : frame;
+      let a=0,b=0;
+      for(const {step,radius:r,steps,count,interval} of layers) {
+        const t=Math.floor(time/interval)%count;
+        if(!box && !t) continue;
+        let pass=box ? Math.floor(t/steps) : (t-1)%total,side=0;
+        while(pass>=passes[side]) pass-=passes[side++];
+        if(box) {
+          const d=(Math.min(2*r,(t%steps)*step)-r)*(pass%2 ? -1 : 1);
+          a+=[d,r,-d,-r][side];
+          b+=[r,-d,-r,d][side];
+        } else {
+          const d=Math.min(r,(1+Math.floor((t-1)/total))*step)*(pass%2 ? -1 : 1);
+          a+=[d,0,-d,0][side];b+=[0,-d,0,d][side];
+        }
+      }
+      if(plans[key].clockwise) b=-b;
+      const scale=box ? Math.abs(p.dx)+Math.abs(p.dy) : n;
+      const pos=point(p.x+Math.round((a*p.dx-b*p.dy)/scale),p.y+Math.round((a*p.dy+b*p.dx)/scale));
+      if(split==="row" && keys.length>1) pos.rowRule=key;
+      return pos;
+    });
+  }
+
   function period(p) {
     const n = length(p);
     if (!n || p.mode === "stop") return 1;
+    if (graded(p)) return levelPlan(p).cycle;
     if (p.mode.startsWith("spiral")) return (2*n+1)**2;
     if (joint(p)) return 4*n+1;
     if (p.mode === "wrap") return n+1;
@@ -96,6 +192,7 @@
   }
   // Period of the motion phases only. Accumulated bit patterns can differ on the next pass.
   function motionPeriod(items) {
+    if (items.flatMap(paths).some(p=>!Number.isFinite(period(p)))) return null;
     if (typeof BigInt !== "function") {
       const integers = window.JSBI;
       return items.flatMap(paths).reduce((cycle, route) => {
@@ -119,6 +216,7 @@
     const n = length(p), t = frame % period(p);
     const at = d => point(p.x + Math.round(p.dx*d/n), p.y + Math.round(p.dy*d/n));
     if (!n || p.mode === "stop") return [point(p.x,p.y)];
+    if (graded(p)) return levelPositions(p,frame);
     if (joint(p)) {
       // Work in the two perpendicular axes of the stroke. A closed formula
       // for a square spiral keeps backward seeks independent of playback.
@@ -284,7 +382,7 @@
     return function advance(field, items, at, mode, draw, corners, offsets, seeds, rowOrigin=0, zeroPairEmpty=false, gateZeros=false, zeroVoidEmpty=false, zeroPairOne=false, counts=null) {
       const {W,H,val} = field;
       const single=items.length===1 && !items[0].evenRoute && corners.size===1 && offsets.length===1 &&
-        !["double","inward"].includes(items[0].mode);
+        !["double","inward"].includes(items[0].mode) && items[0].levels?.split!=="row";
       if (!single && result?.length !== val.length) result = new Int8Array(val.length);
       const output=single ? val : result;
       if (!single) output.set(val);
@@ -301,6 +399,12 @@
         const sx = p.flipX ? -1 : 1, sy = p.flipY ? -1 : 1;
         const now=positions(p,at), prior=gateZeros && at ? positions(p,at-1) : null;
         for (const pos of now) for (const offset of offsets) {
+          const acceptsRow=row=>{
+            if(rowParity>=0 && (row&1)!==rowParity) return false;
+            if(pos.rowRule===undefined) return true;
+            const digit=motionDigit(Math.abs(row-rowOrigin)+1);
+            return (p.levels.rules[digit] ? digit : 0)===pos.rowRule;
+          };
           const x = clamp(pos.x+offset,e.l,W-e.r-1), top = pos.y-half(p);
           let lo = pos.y-e.t, hi = pos.y+e.b;
           if (rowParity >= 0) {
@@ -333,14 +437,14 @@
               const ay = corner === 3 ? h-1 : corner ? r : 0;
               const dy=(ay-half(p))*sy;
               if (dy>=-e.t && dy<=e.b && ax*sx>=-e.l && ax*sx<=e.r &&
-                  (rowParity < 0 || ((startRow + ay*sy) & 1) === rowParity)) seeds.add(origin+ay*sy*W+ax*sx);
+                  acceptsRow(startRow+ay*sy)) seeds.add(origin+ay*sy*W+ax*sx);
             }
             for (let y=0; y<h; y++) {
               const row = origin+y*sy*W, start = y*w+r+1, span = Math.min(r,y,h-1-y);
               // Crop the contribution itself. Hidden cells never enter the field,
               // its checkpoints, phase samples or the sequence search.
               const dy=(y-half(p))*sy;
-              if (dy < -e.t || dy > e.b || (rowParity >= 0 && ((startRow + y*sy) & 1) !== rowParity)) continue;
+              if (dy < -e.t || dy > e.b || !acceptsRow(startRow+y*sy)) continue;
               const left=Math.min(span,p.flipX?e.r:e.l), right=Math.min(span,p.flipX?e.l:e.r);
               for (let j=-left;j<=right;j++) {
                 const i = row+sx*j, next = tile[start+j], old = val[i];
@@ -483,8 +587,8 @@
     return best;
   }
 
-  function mount({root,board,canvas,toggle,field,rows,motion,readOnly=false,openPresets,refresh,change,resize,maxHeight,save,stop,switchScene,buildMode,chooseMode,locked,phases,togglePhases}) {
-    const key = "zerk_romb_builder_v1";
+  function mount({root,board,canvas,toggle,field,rows,motion,readOnly=false,openPresets,refresh,change,resize,maxHeight,sample,save,stop,switchScene,buildMode,chooseMode,locked,phases,togglePhases,storageSuffix=""}) {
+    const key = "zerk_romb_builder_v1"+storageSuffix;
     const panel = document.createElement("section");
     panel.id = "romb-builder-tools";
     panel.setAttribute("aria-label","Конструктор хода");
@@ -520,21 +624,51 @@
       bar.append(el);
       return el;
     }
-    const free=command("Свободно","Свободные фигуры и оси",()=>motion.select("free"));
-    const four=command("4 фигуры","Сборка построений · четыре фигуры с общей вершиной",
-      ()=>motion.select("four"),motion.button);
+    function toggleGroups(mode) {
+      if((mode==="free")===active) {
+        if(!panel.classList.contains("rb-compact")) toggleEditor();
+        return;
+      }
+      if(previewWalk) {previewWalk=false;guides=true;}
+      panel.classList.remove("rb-folded");
+      motion.select(mode);
+      sync();
+      refresh();
+    }
+    const free=command("С","Свободно · открыть или свернуть группы",()=>toggleGroups("free"));
+    const four=command("4","4 фигуры · открыть или свернуть группы",
+      ()=>toggleGroups("four"),motion.button);
     const projects=command("Проекты","Сохранить или открыть проект",el=>{stop();openPresets(el);});
     projects.setAttribute("aria-haspopup","dialog");
-    const fold=command("−","Свернуть инструменты",()=>{
-      const folded=panel.classList.toggle("rb-folded");
-      fold.textContent=folded ? "+" : "−";
-      fold.title=folded ? "Развернуть инструменты" : "Свернуть инструменты";
-      fold.setAttribute("aria-label",fold.title);
-      fold.setAttribute("aria-expanded",String(!folded));
-      refresh();
+    let showMaps=true, previewWalk=false;
+    function showWalk(editing) {
+      if(editing) {
+        levelOpen=true;
+        showMaps=true;
+        sync();
+        return;
+      }
+      previewWalk=true;
+      showMaps=false;
+      guides=false;
+      panel.classList.add("rb-folded");
+      sync();
+    }
+    const mapsButton=command("40 карт","Показать или скрыть пять форм с восемью направлениями",()=>{
+      showMaps=!showMaps;
+      sync();refresh();
     });
-    fold.setAttribute("aria-expanded","true");
-    fold.className="gz-hx rb-fold";
+    command("В новом окне ↗","Открыть построение в новом окне",motion.openWindow);
+    const maps=window.RhombFreeMaps({root,panel,sample,normalize:normalizeRoute,choose:({cut,x,y})=>{
+      if(!active || !current() || locked() || drag || readOnly || projectId || phases() || inWave()) return;
+      edit(p=>{
+        const n=length(p)||Math.max(1,radius(p));
+        p.cut=cut;
+        p.dx=x*n;p.dy=y*n;
+        if(p.mode==="stop") p.mode="sync";
+      });
+    }});
+    toggle.setAttribute("aria-controls",panel.id);
     panel.querySelector(".rb-grip").after(bar);
     fourPanel.append(makeGroup("assembly","Построение",fourCommands),
       makeGroup("directions","Ход четырёх фигур",motion.moves));
@@ -560,8 +694,15 @@
       }
       free.setAttribute("aria-pressed",String(!assembly));
       four.setAttribute("aria-pressed",String(assembly));
+      const opened=visible && !panel.classList.contains("rb-folded");
+      free.setAttribute("aria-expanded",String(!assembly && opened));
+      four.setAttribute("aria-expanded",String(assembly && opened));
       exit.hidden=!visible;
       projects.hidden=!assembly;
+      mapsButton.hidden=assembly;
+      mapsButton.disabled=!items.length;
+      mapsButton.setAttribute("aria-pressed",String(showMaps));
+      if(!visible || assembly || !showMaps || !items.length || phases() || inWave()) maps.hide();
     }
     let active = false, items = [], index = 0, magnet = true, guides = true, axes = true;
     // A saved project still drives the generator while the editor is closed.
@@ -626,8 +767,17 @@
       routes.hidden = true;
       sync();
     }
+    function keepOnField() {
+      if(locked() || drag || (!active && !motion.active())) return;
+      stop();
+      if(previewWalk) {previewWalk=false; showMaps=true; guides=true;}
+      showProject(motion.fieldId);
+      persist();
+      refresh();
+    }
     function leave() {
       if (locked() || (!active && !motion.active())) return;
+      if(previewWalk) {previewWalk=false; showMaps=true; guides=true;}
       stop();
       persist();
       motion.remember();
@@ -646,7 +796,19 @@
         refresh();
         return;
       }
-      if (active || motion.active()) return leave();
+      if ((active || motion.active()) && root.classList.contains("rb-focus") && !panel.classList.contains("rb-compact")) {
+        const folded=panel.classList.toggle("rb-folded");
+        if(previewWalk && !folded) {
+          previewWalk=false;
+          levelOpen=true;
+          guides=true;
+        }
+        sync();
+        toggle.setAttribute("aria-expanded",String(!folded));
+        refresh();
+        return;
+      }
+      if (active || motion.active()) return keepOnField();
       stop();
       switchScene(null);
       if (!motion.resume()) startFree();
@@ -683,7 +845,10 @@
         const pressed = String(button.dataset.builderProject===projectId);
         if (button.getAttribute("aria-pressed")!==pressed) button.setAttribute("aria-pressed",pressed);
       }
+      if (!editing) panel.classList.remove("rb-folded");
+      toggle.setAttribute("aria-expanded",String(editing && !panel.classList.contains("rb-folded")));
       syncPanel(assembly,editing);
+      syncLevels();
       if (!editing || phases() || inWave()) panel.style.translate="";
       if (!editing || assembly || !field()) return;
       const {W,H}=field(), empty=!items.length;
@@ -707,12 +872,15 @@
       height.max = Math.max(p.h,triangleHeight(limit(field()),field()));
       const deg = direction(p);
       const prefix = split ? (rowRoute==="even" ? "Чёт" : "Нечёт")+" · " : "";
-      info.textContent = empty ? "Добавьте ромб или откройте проект" : prefix+modes[p.mode]+" · "+Number(Math.hypot(p.dx,p.dy).toFixed(1))+" ∠ "+deg+"°";
+      const routeName=p.mode==="square" && Math.abs(p.dx)===Math.abs(p.dy) ? "По ромбу" :
+        p.mode==="ccw" && p.levels ? "От центра" : modes[p.mode];
+      const distance=graded(p) ? length(p)*(p.mode==="square" && (!p.dx || !p.dy) ? 2 : 1) : Number(Math.hypot(p.dx,p.dy).toFixed(1));
+      info.textContent = empty ? "Добавьте ромб или откройте проект" : prefix+routeName+" · "+distance+" ∠ "+deg+"°";
       for (const id of Object.keys(cuts)) buttons[id].setAttribute("aria-pressed",String(p.cut===id));
       const pressed = {phases:phases(),mode:!routes.hidden,magnet,axes,guides,xor:buildMode()==="xor",xnor:buildMode()==="xnor"};
       for (const [id,on] of Object.entries(pressed)) buttons[id].setAttribute("aria-pressed",String(on));
-      buttons.mode.querySelector("span").textContent = modes[p.mode]+" ▾";
-      buttons.mode.title = "Ход · "+prefix+modes[p.mode]+". Выбрать маршрут";
+      buttons.mode.querySelector("span").textContent = routeName+" ▾";
+      buttons.mode.title = "Ход · "+prefix+routeName+". Выбрать маршрут";
       buttons.mode.setAttribute("aria-expanded",String(!routes.hidden));
       for (const id of Object.keys(modes)) buttons["route-"+id].setAttribute("aria-pressed",String(p.mode===id));
       buttons.mode.setAttribute("aria-label",buttons.mode.title);
@@ -974,6 +1142,11 @@
       if(p.cut==="top"||p.cut==="bottom") p.cut=p.cut==="top"?"bottom":"top";
       reflectTurn(p);}));
     function reflectTurn(p) {
+      if(p.levels || p.mode==="square") {
+        p.levels=cleanLevels(p.levels,p.mode==="ccw"?"radial":"square");
+        for(const rule of Object.values(p.levels.rules)) rule.clockwise=!rule.clockwise;
+        return;
+      }
       const reflected={cw:"ccw",ccw:"cw","spiral-cw":"spiral-ccw","spiral-ccw":"spiral-cw"};
       p.mode=reflected[p.mode]||p.mode;
     }
@@ -1020,6 +1193,7 @@
       routes.hidden=true;
       edit(p=>{
         const n=length(p)||Math.max(1,radius(p));
+        delete p.levels;
         p.mode=mode==="off" ? "stop" : mode==="recenter" ? "pendulum" : mode;
         if (axis==="x") {p.dx=p.dx<0?-n:n;p.dy=0;}
         if (axis==="y") {p.dy=p.dy<0?-n:n;p.dx=0;}
@@ -1064,7 +1238,155 @@
     button("redo","Повторить","Вернуть изменение",()=>history(redo,undo));
     button("guides","Разметка","Показать или скрыть разметку",()=>view(()=>guides=!guides));
     button("center","По центру","Совместить центр осей с центром ромба",()=>edit(p=>{p.ox=p.x;p.oy=p.y;}));
-    button("close","×","Вернуться к обычному маятнику, сохранив конструкцию",toggleEditor);
+    button("close","×","Закрыть конструктор и оставить построение на поле",keepOnField);
+
+    // The settings follow the selected odd/even path. Changes use the same undo
+    // stack and scene snapshots as dragging the arrow on the board.
+    let levelOpen=false, levelKey=0, levelIndex=0;
+    const settings=document.createElement("div");
+    settings.className="rb-walk-body";
+    settings.innerHTML=`
+      <div class="rb-walk-choices">
+        <button type="button" data-kind="square">Квадрат</button>
+        <button type="button" data-kind="radial">От центра</button>
+      </div>
+      <div class="rb-walk-choices" data-headings></div>
+      <div class="rb-walk-choices">
+        <button type="button" data-turn="left">↺ Против</button>
+        <button type="button" data-turn="right">↻ По часовой</button>
+      </div>
+      <div class="rb-walk-choices">
+        <button type="button" data-split="all">Общий</button>
+        <button type="button" data-split="frame">Кадры</button>
+        <button type="button" data-split="row">Строки</button>
+      </div>
+      <div class="rb-walk-choices" data-rules>
+        <select aria-label="Разряд вложенной чётности"><option value="0">Основной</option></select>
+        <button type="button" data-inherit>Как основной</button>
+      </div>
+      <div class="rb-walk-hint">Проходы по сторонам</div>
+      <div class="rb-walk-choices" data-passes></div>
+      <div class="rb-walk-choices">
+        <button type="button" data-once>Все ×1</button>
+        <button type="button" data-thrice>Все ×3</button>
+      </div>
+      <div class="rb-walk-choices">
+        <select data-layer aria-label="Уровень хода"></select>
+        <button type="button" data-plus aria-label="Вложить цикл">+</button>
+        <button type="button" data-minus aria-label="Убрать уровень">−</button>
+      </div>
+      <div class="rb-walk-choices">
+        <label>Шаг<input type="number" data-step min="1" max="4096"></label>
+        <label>Циклов<input type="number" data-loops min="1" max="99"></label>
+      </div>
+      <output class="rb-walk-hint"></output>`;
+    const dock=document.createElement("div");
+    dock.id="rb-walk";
+    dock.hidden=true;
+    root.append(dock);
+    const walkGroup=makeGroup("levels","Уровни хода",settings);
+    dock.append(walkGroup);
+    const $walk=selector=>settings.querySelector(selector);
+    const digitSelect=$walk("select"), layerSelect=$walk("[data-layer]");
+    const compass=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+    const headings=compass.map(([x,y],k)=>{
+      const el=document.createElement("button");
+      el.type="button";
+      el.textContent="→↘↓↙←↖↑↗"[k];
+      el.title="Первый ход "+el.textContent;
+      el.onclick=()=>setRule((rule,spec,p)=>{
+        const n=length(p)||Math.max(1,radius(p));
+        p.dx=n*x;p.dy=n*y;
+      });
+      $walk("[data-headings]").append(el);
+      return el;
+    });
+    for(const b of settings.querySelectorAll("[data-turn]")) b.onclick=()=>setRule(rule=>rule.clockwise=b.dataset.turn==="right");
+    const arrowInputs=Array.from({length:4},(_,side)=>{
+      const label=document.createElement("label");
+      const input=document.createElement("input");
+      input.type="number";input.min=1;input.max=99;input.step=2;
+      input.title="Нечётное число проходов с возвратом";
+      label.append(document.createElement("span"),input);
+      $walk("[data-passes]").append(label);
+      input.onchange=()=>setRule(rule=>rule.passes[side]=input.valueAsNumber);
+      return input;
+    });
+    for(let i=1;i<=16;i++) digitSelect.add(new Option("Разряд "+i,i));
+    digitSelect.onchange=()=>{levelKey=Number(digitSelect.value);levelIndex=0;syncLevels();};
+    layerSelect.onchange=()=>{levelIndex=Number(layerSelect.value);syncLevels();};
+    function setRule(action,split) {
+      if(!current() || locked() || drag || !active || projectId || readOnly) return;
+      edit(p=>{
+        const spec=cleanLevels(p.levels,p.mode==="ccw"?"radial":"square");
+        if(split) {spec.split=split;levelKey=levelIndex=0;}
+        if(action) {
+          if(!spec.rules[levelKey]) spec.rules[levelKey]=cleanRule(spec.rules[0]);
+          action(spec.rules[levelKey],spec,p);
+        }
+        p.levels=spec;
+        p.mode=spec.rules[0].shape==="radial"?"ccw":"square";
+        if(!length(p)) p.dx=-Math.max(1,radius(p));
+      });
+    }
+    for(const b of settings.querySelectorAll("[data-kind]")) b.onclick=()=>setRule(rule=>rule.shape=b.dataset.kind);
+    for(const b of settings.querySelectorAll("[data-split]")) b.onclick=()=>setRule(null,b.dataset.split);
+    $walk("[data-inherit]").onclick=()=>setRule((_,spec)=>{if(levelKey) delete spec.rules[levelKey];});
+    $walk("[data-once]").onclick=()=>setRule(rule=>rule.passes.fill(1));
+    $walk("[data-thrice]").onclick=()=>setRule(rule=>rule.passes.fill(3));
+    $walk("[data-plus]").onclick=()=>setRule(rule=>{
+      rule.layers.push({step:1,loops:1});
+      levelIndex=rule.layers.length-1;
+    });
+    $walk("[data-minus]").onclick=()=>setRule(rule=>rule.layers.splice(levelIndex,1));
+    for(const key of ["step","loops"]) {
+      const el=$walk("[data-"+key+"]");
+      el.onchange=()=>setRule(rule=>rule.layers[levelIndex][key]=el.valueAsNumber);
+    }
+    function syncLevels() {
+      const p=current();
+      buttons.levels.disabled=!p;
+      dock.hidden=!levelOpen || !p || panel.hidden || !active || panel.classList.contains("rb-folded") || panel.classList.contains("rb-compact");
+      buttons.levels.setAttribute("aria-pressed",String(!dock.hidden));
+      if(dock.hidden) return;
+      const spec=cleanLevels(p.levels,p.mode==="ccw"?"radial":"square");
+      if(spec.split==="all") levelKey=0;
+      const rule=spec.rules[levelKey] || spec.rules[0];
+      for(const b of settings.querySelectorAll("[data-kind]"))
+        b.setAttribute("aria-pressed",String(!!graded(p) && rule.shape===b.dataset.kind));
+      for(const b of settings.querySelectorAll("[data-split]"))
+        b.setAttribute("aria-pressed",String(!!graded(p) && spec.split===b.dataset.split));
+      $walk("[data-rules]").hidden=spec.split==="all";
+      digitSelect.value=levelKey;
+      for(let k=1;k<=16;k++) digitSelect.options[k].text="Разряд "+k+(spec.rules[k]?" •":"");
+      $walk("[data-inherit]").disabled=!levelKey || !spec.rules[levelKey];
+      const first=Math.round(Math.atan2(p.dy,p.dx)*4/Math.PI);
+      headings.forEach((el,i)=>el.setAttribute("aria-pressed",String(!!length(p) && i===(first+8)%8)));
+      for(const b of settings.querySelectorAll("[data-turn]")) b.setAttribute("aria-pressed",String(rule.clockwise===(b.dataset.turn==="right")));
+      arrowInputs.forEach((input,i)=>{
+        input.previousElementSibling.textContent="→↘↓↙←↖↑↗"[(first+(rule.clockwise?2:-2)*i+16)%8];
+        input.value=rule.passes[i];
+      });
+      const count=rule.layers.length;
+      levelIndex=Math.min(levelIndex,count-1);
+      if(layerSelect.options.length!==count) {
+        layerSelect.replaceChildren();
+        for(let i=0;i<count;i++) layerSelect.add(new Option("Уровень "+(i+1)+" из "+count,i));
+      }
+      layerSelect.value=levelIndex;
+      $walk("[data-plus]").disabled=count>=Math.min(8,length(p));
+      $walk("[data-minus]").disabled=count<=1;
+      $walk("[data-step]").value=rule.layers[levelIndex].step;
+      $walk("[data-loops]").value=rule.layers[levelIndex].loops;
+      $walk("output").textContent=!graded(p) ? "Выберите маршрут" : !length(p) ? "Нет места для хода" :
+        "Период · "+(Number.isFinite(period(p))?period(p).toLocaleString("ru-RU"):"больше 2⁵³");
+    }
+    button("levels","Уровни","Настроить ход по уровням и разрядам",()=>{
+      levelOpen=!levelOpen;
+      if(levelOpen) routes.hidden=true;
+      sync();refresh();
+    });
+    buttons.levels.setAttribute("aria-controls",dock.id);
 
     // Both editors use the same collapsible headers as the main grid.
     function makeGroup(id,name,...controls) {
@@ -1086,36 +1408,76 @@
     group("Размер","grow",height.parentElement,"above","below");
     group("Обрезка","top","left","right","bottom");
     group("Оси","axes","magnet","center","guides");
-    group("Ход","mode","mirrorX","mirrorY","reverse");
+    group("Ход","mode","mirrorX","mirrorY","reverse","levels");
     group("Строки","rows-all","rows-even","rows-odd","rows-swap");
     group("Поле","phases","xor","xnor","wave");
     group("Анализ","search","findAxes","paint","links");
     group("Проект","presets","undo","redo","clear");
 
-    for (const [container,key] of [[groups,"romb-builder-groups"],[fourPanel,"romb-builder-four-groups"]]) {
-      window.MayatnikRhombGroups.mount([...container.children],key,{tabGrid:true,flowTabs:true});
+    const groupOptions={tabGrid:true,flowTabs:true,reorderTabs:false};
+    window.MayatnikRhombGroups.mount([...groups.children],"romb-builder-groups",groupOptions);
+    window.MayatnikRhombGroups.mount([...fourPanel.children],"romb-builder-four-groups",groupOptions);
+    window.MayatnikRhombGroups.mount([walkGroup],"romb-builder-level-group",groupOptions);
+    const walkPlacement=window.MayatnikRhombZenLayout.mountFloating(board,dock,walkGroup.querySelector(".zgh-head"),
+      "romb-position-builder-levels",null,{surface:walkGroup,ignore:".zgh-pin,.romb-group-panel"});
+    new ResizeObserver(()=>{if(!dock.hidden) walkPlacement.update();}).observe(dock);
+    window.addEventListener("resize",()=>{if(!dock.hidden) walkPlacement.update();});
+    // A slot preserves each original column when its group moves across the field.
+    const floatingGroups=[...groups.children,...fourPanel.children].map(group=>{
+      const slot=document.createElement("div");
+      slot.className="rb-home";
+      group.before(slot);
+      slot.append(group);
+      const grip=group.querySelector(".zgh-head");
+      grip.setAttribute("aria-description","Тяните за заголовок. Alt и стрелки перемещают группу. Alt и Home возвращают её на место.");
+      grip.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Home");
+      const home=()=>{
+        const rect=slot.getBoundingClientRect();
+        group.style.setProperty("--rb-home-x",rect.left+"px");
+        group.style.setProperty("--rb-home-y",rect.top+"px");
+      };
+      const placement=window.MayatnikRhombZenLayout.mountFloating(
+        board,group,grip,"romb-position-"+group.dataset.rombGroup,
+        point=>{home();return point;},{surface:group,ignore:".zgh-pin,.romb-group-panel"});
+      const update=()=>{ if(slot.offsetWidth) placement.update(); };
+      new ResizeObserver(update).observe(slot);
+      return {group,placement,home,update};
+    });
+    function positionGroups() {
+      if (panel.hidden || panel.classList.contains("rb-compact")) return;
+      for (const item of floatingGroups) {
+        if (item.group.hasAttribute("data-positioned")) item.home();
+        item.update();
+      }
     }
-    // Keep the drag target and both window actions on the same heading.
+    window.addEventListener("resize",positionGroups);
+    // The exit stays attached to the upper tab, even with the tools folded.
     const exit=document.createElement("div");
     exit.id="romb-builder-exit";
     exit.hidden=true;
-    const caption=document.createElement("strong");
-    caption.textContent="Конструктор";
     buttons.close.className="gz-hx rb-close";
-    buttons.close.setAttribute("aria-label","Выйти из конструктора");
-    caption.title="Переместить инструменты";
-    exit.append(fold,caption,buttons.close);
-    panel.prepend(exit);
+    buttons.close.setAttribute("aria-label","Закрыть конструктор и оставить построение на поле");
+    for(const el of [four,free]) {
+      el.className="rb-diamond";
+      el.setAttribute("aria-controls",panel.id);
+    }
+    exit.append(four,buttons.close,free);
+    root.append(exit);
+    const handle=document.createElement("div");
+    handle.className="rb-handle";
+    handle.title="Переместить инструменты";
+    panel.prepend(handle);
 
     const touch=matchMedia("(pointer: coarse)");
     const cyan = "#70f4ed", gold = "#ffd471", white = "#e7f1ff", pink = "#ff92cb";
     function paint(ctx,frame,{x,y,scale,ratio,square,originX,playing}) {
       if (playing) {
+        maps.hide();
         camera=null;
         canvas.style.cursor="";
         return;
       }
-      if (readOnly || !active || projectId || phases() || inWave() || locked()) {camera=null; return;}
+      if (readOnly || !active || projectId || phases() || inWave() || locked()) {maps.hide();camera=null; return;}
       const unit = scale/ratio, {W,H} = field();
       function project({x:a,y:b}) {
         a = a+.5-originX; b+=.5;
@@ -1126,9 +1488,14 @@
         return point((square?(a-b)*Math.SQRT1_2:a)+originX-.5,(square?(a+b)*Math.SQRT1_2:b)-.5);
       }
       camera=items.length ? {unit,project,unproject,ratio,frame} : null;
+      if (showMaps && current() && !drag) {
+        const poses=frame ? positions(current(),frame-1).map(project) : [];
+        maps.paint(current(),field(),project,unit,square,buildMode(),poses,dock);
+      }
+      else maps.hide();
       handles=[];
       if (!guides && !(drag?.kind==="move" && drag.moved)) return;
-      const showPoses=frame>1 && (!drag || drag.poseFrame>1);
+      const showPoses=(frame>1 || (frame===1 && items.some(q=>paths(q).some(graded)))) && (!drag || drag.poseFrame>1);
       ctx.save();
       ctx.setTransform(ratio,0,0,ratio,0,0);
       ctx.lineJoin="round"; ctx.lineCap="round";
@@ -1232,7 +1599,8 @@
           dot(q,null,white,3);
         }
         const e=extent(q);
-        label(point(q.x,q.y-e.t),"№"+(i+1)+"  "+(e.l+e.r+1)+" × "+(e.t+e.b+1),color,0,-18);
+        const labelCenter=showPoses && graded(q) ? positions(q,frame-1)[0] : q;
+        label(point(labelCenter.x,labelCenter.y-e.t),"№"+(i+1)+"  "+(e.l+e.r+1)+" × "+(e.t+e.b+1),color,0,-18);
       }
       // Seams follow the same poses as the outlines, including during a move.
       const shapes=[];
@@ -1263,7 +1631,11 @@
       dot(p,"move",cyan,4);
       const target=end(p);
       if (symmetric(p)) line([point(p.x-p.dx,p.y-p.dy),p],pink,[4,4]);
-      if (joint(p)) {
+      if(p.mode==="square") {
+        const s=length(p)/(Math.abs(p.dx)+Math.abs(p.dy)||1);
+        const box=[[-1,1],[1,1],[1,-1],[-1,-1],[-1,1]];
+        line(box.map(([u,v])=>point(p.x+(u*p.dx-v*p.dy)*s,p.y+(u*p.dy+v*p.dx)*s)),pink,[4,4],1);
+      } else if (joint(p)) {
         line([point(p.x-p.dy,p.y+p.dx),point(p.x+p.dy,p.y-p.dx)],pink,[4,4]);
         if (p.mode.startsWith("spiral")) {
           const box=[[1,1],[1,-1],[-1,-1],[-1,1],[1,1]];
@@ -1444,16 +1816,17 @@
     }
     for (const type of ["pointerup","pointercancel","lostpointercapture"]) canvas.addEventListener(type,finish,true);
     let grab;
-    const canGrab=target=>!panel.classList.contains("rb-compact") && !target.closest("button,input,label,details,.rb-four,.rb-modes,.zgh-head");
+    const canGrab=target=>!panel.classList.contains("rb-compact") && !target.closest("button,input,label,details,.rb-four,.rb-modes,.rb-group");
     function place(left,top) {
       panel.style.left=clamp(left,0,Math.max(0,innerWidth-panel.offsetWidth))+"px";
       panel.style.top=clamp(top,0,Math.max(0,innerHeight-panel.offsetHeight))+"px";
       panel.style.transform="none";
       panel.style.bottom="auto";
+      positionGroups();
     }
     panel.addEventListener("pointerdown",e=>{
       if (grab || e.button!==0 || !canGrab(e.target) || browsing(e)) return;
-      if (e.pointerType==="touch" && !e.target.closest(".rb-grip,#romb-builder-exit")) return;
+      if (e.pointerType==="touch" && !e.target.closest(".rb-grip,.rb-handle")) return;
       if (getComputedStyle(panel).getPropertyValue("--rb-docked")) return;
       const rect=panel.getBoundingClientRect();
       if (panel.scrollHeight>panel.clientHeight && e.clientX-rect.left>panel.clientWidth+1) return;
@@ -1490,6 +1863,7 @@
     new ResizeObserver(()=>{
       if (panel.hidden || panel.classList.contains("rb-compact")) return;
       if (panel.style.left) place(panel.offsetLeft,panel.offsetTop);
+      else positionGroups();
       if (!drag && !grab) refresh();
     }).observe(panel);
     window.addEventListener("resize",restorePanel);
@@ -1542,7 +1916,7 @@
       });
     }
     const render=makeRenderer();
-    return {historyButtons:buttons,restore,fit,capture,sync,paint,pickRoute,cut,describe,persist,showProject,leave,startFree,
+    return {historyButtons:buttons,restore,fit,capture,sync,paint,hideMaps:maps.hide,showWalk,pickRoute,cut,describe,persist,showProject,leave,startFree,
       get motionEditing(){return (active || motion.active()) && !readOnly && !projectId;},
       get edits(){return {undo,redo};},
       restoreEdits(edits){if (edits) {undo=edits.undo;redo=edits.redo;sync();}},

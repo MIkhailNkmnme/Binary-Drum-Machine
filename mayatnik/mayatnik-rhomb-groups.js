@@ -298,13 +298,14 @@
       const floating = desktop?.closest("[data-romb-stack],[data-manual-film]");
       const slots = Array.from({length:columns}, () => []);
       const title = desktop?.querySelector(":scope > .romb-draft-name");
-      if (title) slots[0].push({top:0, end:Math.ceil(title.getBoundingClientRect().height)});
+      const hub=title?.matches(".romb-hub-below") && title.querySelector(".romb-draft-hub");
+      if (title && !hub) slots[0].push({top:0, end:Math.ceil(title.getBoundingClientRect().height)});
       const sideFocus = desktop?.closest("[data-side-focus]");
       if (sideFocus || (draftTwo && desktop)) {
-        // Only columns beneath the caption or a top tab need extra space.
+        // The patterned corner and caption can sit behind panels. Keep the Hub free.
         const box=grid.getBoundingClientRect();
         const pitch=columns>1 ? (available-trackWidth)/(columns-1) : trackWidth;
-        const obstacles=[title?.querySelector(".romb-draft-caption"),
+        const obstacles=[hub || title?.querySelector(".romb-draft-caption"),
           ...document.querySelectorAll("#rhomb-pendulum .romb-top-tab, #romb-phase-tabs:not([hidden]), #romb-wave-tabs:not([hidden]), #romb-global-history"),
           ...(sideFocus?.querySelectorAll("#romb-side-source,.romb-side-scheme,.romb-side-map-panel") ?? [])];
         for (const node of obstacles) {
@@ -313,9 +314,11 @@
           for (let i=0;i<columns;i++) {
             const x=box.left+(axis ? axis.start(i) : i*pitch);
             if (x+trackWidth>rect.left && x<rect.right) {
-              const end=Math.ceil(rect.bottom-box.top+grid.scrollTop);
+              const bottom=rect.bottom-box.top+grid.scrollTop;
+              const end=axis ? bottom : Math.ceil(bottom);
               const edge=node.dataset.tabEdge;
-              const top=edge && edge!=="top" ? Math.max(0,Math.floor(rect.top-box.top+grid.scrollTop)) : 0;
+              const edgeTop=rect.top-box.top+grid.scrollTop;
+              const top=edge && edge!=="top" ? Math.max(0,axis ? edgeTop : Math.floor(edgeTop)) : 0;
               slots[i].push({top,end});
             }
           }
@@ -325,16 +328,24 @@
 
       // Find the nearest start that fits the entire panel between occupied intervals.
       // The last interval is unbounded so crowded columns remain scrollable.
+      const snapDistance = draftTwo && desktop && !gap ? 3 : 0;
       function freeTop(column, desired, height) {
         let start = 0, best = Infinity;
+        // Close only small clearances inside an already free interval.
+        // A stored anchor stays unchanged when its neighbour moves away.
+        function fit(end) {
+          const top = Math.max(start, Math.min(desired, end));
+          if (top-start <= snapDistance && top-start <= end-top) return start;
+          return end-top <= snapDistance ? end : top;
+        }
         for (const slot of slots[column]) {
           if (start + height <= slot.top) {
-            const top = Math.max(start, Math.min(desired, slot.top - height));
+            const top = fit(slot.top - height);
             if (Math.abs(top - desired) < Math.abs(best - desired)) best = top;
           }
           start = Math.max(start,slot.end);
         }
-        const tail = Math.max(desired, start);
+        const tail = fit(Infinity);
         return Math.abs(tail - desired) < Math.abs(best - desired) ? tail : best;
       }
 
@@ -347,7 +358,8 @@
       }
       for (const group of grid.children) {
         if (!byGroup.has(group) || group.hidden) continue;
-        const height = Math.ceil(group.getBoundingClientRect().height);
+        const measured = group.getBoundingClientRect().height;
+        const height = axis ? measured : Math.ceil(measured);
         if (!height) continue;
         const manual = !!desktop && group.classList.contains("romb-draft-positioned");
         const home = useHome && !manual && homes.get(group.dataset.rombGroup);
@@ -423,7 +435,7 @@
           // CSS grid lines use integer indices. Keep the fractional part of the
           // anchor separately so even a half-pixel centre survives placement.
           const line = Math.floor(top);
-          item.group.style.gridRow = `${line + 1} / span ${h}`;
+          item.group.style.gridRow = `${line + 1} / span ${Math.ceil(h)}`;
           if (axis) {
             item.group.style.setProperty("--romb-grid-dx", (axis.start(column)-column*trackWidth)+"px");
             item.group.style.setProperty("--romb-grid-dy", (top-line)+"px");

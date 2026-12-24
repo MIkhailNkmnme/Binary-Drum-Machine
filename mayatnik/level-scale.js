@@ -16,18 +16,38 @@
     return odd ? depth : -depth;
   }
 
+  // The sign selects the side of the axis. Both sides share a colour at the same depth.
+  const levelColors=[
+    '#1162ce','#da480c','#00915c','#9139ce','#cf1561','#0089a6','#aa7300','#44339f',
+    '#587f10','#ac3625','#007676','#7553ac','#c45189','#386b98','#725536','#384558'
+  ];
+  const hueStep=180*(3-Math.sqrt(5));
+  function colorLevel(element,row) {
+    const level=Math.abs(row);
+    element.style.setProperty('--level-color',level===0 ? '#657783' : levelColors[level-1]);
+    element.style.setProperty('--level',level);
+  }
+
   function mount(host,editor) {
     const saved=readSettings();
     const query=editor ? null : new URLSearchParams(location.search);
     const integer=(v,lo,hi,fallback)=>Number.isInteger(+v) && +v>=lo && +v<=hi ? +v : fallback;
     const remembered=saved.fit!==undefined;
     let n=integer(query?.get('n') ?? (remembered ? saved.n : null),1,maximum,256);
-    let height=integer(query?.get('h') ?? saved.h,12,96,20);
-    let rowHeight=height, perBand=n, bands=1, compact=false, previousLayout='';
-    let rows,width,first,last,focus=1,drag,animation=0;
+    let height=integer(query?.get('h') ?? saved.h,12,256,20);
+    let perBand=n, bands=1, compact=false, previousLayout='';
+    let vertical=query?.has('vertical') ? query.get('vertical')==='1' : query?.get('display')!=='excel' && !!saved.vertical;
+    let upward=vertical && (query?.has('up') ? query.get('up')==='1' : !!saved.upward);
+    const requestedDisplay=query?.get('display') ?? saved.display;
+    let display=['excel','parity','mask','mirror'].includes(requestedDisplay) ? requestedDisplay : 'numbers';
+    let stage=display==='excel' ? integer(query?.get('stage'),0,16,0) : 0;
+    const unsplit=()=>display==='excel' && stage===0;
+    let rows,side,first,last,focus=1,drag,animation=0;
     let sections=[];
-    let total=0, edited=false;
+    let total=0, edited=false, initialized=0;
     const columns=new Map();
+    const levels=new Map();
+    let selectingLevels=false;
     const marked=new Uint8Array(maximum+1);
     const rowOf=new Int8Array(maximum+1);
     const board=document.createElement('section');
@@ -36,40 +56,333 @@
     board.innerHTML=`
       <header>
         <h1 id="ls-title">Шкала вложенной чётности</h1>
-        <a class="gz-hx" href="romb-2.html?v=1050" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <div class="ls-direction" role="group" aria-label="Направление шкалы">
+          <button type="button" data-direction="horizontal">Горизонтально</button>
+          <button type="button" data-direction="vertical">Вертикально</button>
+        </div>
+        <div class="ls-direction" role="group" aria-label="Отображение клеток">
+          <button type="button" data-display="excel" title="Начать с уровня 0 — все числа подряд">Excel</button>
+          <button type="button" data-binary aria-pressed="false" title="Показать биты под числами и выбрать направление проекции">Биты</button>
+          <button type="button" data-display="parity" title="1 — нечётные, 0 — чётные">0/1</button>
+          <button type="button" data-display="mask" title="1 — есть номер, 0 — пусто внутри границ">Маска</button>
+          <div class="ls-mirror">
+            <button type="button" data-display="mirror" title="Красный пунктир — ось симметрии, тёмная граница — зеркальный контур">Симметрия</button>
+            <label title="Подсветить добавленные при отражении биты"><input type="checkbox" data-added aria-label="Подсветить добавленные при отражении биты"></label>
+          </div>
+          <button type="button" data-digit-colors aria-pressed="false" title="Закрасить области до границ. На уровне 0 — свой цвет у каждого числа, далее по разрядам">Цвета разрядов</button>
+          <button type="button" data-stair title="Синяя линия по серединам исходных строк" aria-pressed="false">Лесенка</button>
+        </div>
+        <div class="ls-layout" role="group" aria-label="Разбивка шкалы">
+          <div class="ls-direction">
+            <button type="button" data-bands="single" title="Одна полоса от 1 до N">Одна</button>
+            <button type="button" data-bands="auto" title="Подобрать число полос по размеру окна">Авто</button>
+            <button type="button" data-bands="step" title="Задать количество чисел в каждой полосе">Шаг</button>
+          </div>
+          <input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric">
+          <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
+        </div>
+        <a class="gz-hx" href="romb-2.html?v=1135" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
-        <label title="Количество чисел">N <input type="number" aria-label="Количество чисел" data-count min="1" max="${maximum}" step="1" inputmode="numeric"></label>
+        <label title="Количество чисел">N <input type="number" aria-label="Количество чисел" data-count min="1" max="${maximum}" step="1" inputmode="numeric"><input type="range" data-count-range min="1" max="256" aria-label="Количество чисел до 256"></label>
         <button class="gz-hx" data-peak type="button"><span></span></button>
         <label title="Подобрать ширину и высоту по размеру окна"><input type="checkbox" data-fit>Вписать</label>
-        <label>Высота <input data-height type="number" min="12" max="96" step="1" inputmode="numeric" title="Высота ряда в пикселях"></label>
-        <label>К числу <input type="number" data-jump min="1" inputmode="numeric" placeholder="№"></label>
-        <button class="gz-hx" data-all type="button" title="Выделить все числа" aria-label="Выделить все числа"><span>✓ Все</span></button>
-        <button class="gz-hx" data-none type="button" title="Снять выделение" aria-label="Снять выделение"><span>× Снять</span></button>
+        <label>Высота <input data-height type="number" min="12" max="256" step="1" inputmode="numeric" title="Высота ячейки в пикселях"><input type="range" data-height-range min="12" max="256" aria-label="Высота ячейки"></label>
+        <label>К числу <input type="number" data-jump min="1" inputmode="numeric" placeholder="№"><input type="range" data-jump-range min="1" max="256" value="1" aria-label="Перейти к числу"></label>
+        <div class="ls-direction"><button type="button" data-search-toggle aria-expanded="false">Поиск</button></div>
       </div>
-      <div class="ls-caption"><span>Ряд</span><span title="Чисел в ряду по всей шкале">Всего</span><span data-span></span></div>
-      <div class="ls-view" role="region" aria-label="Числа и ряды вложенной чётности">
-        <div class="ls-sheet">
-          <div class="ls-rows"></div>
-          <div class="ls-plane" role="group" aria-label="Числа по порядку"></div>
+      <div class="ls-search" role="search" hidden>
+        <div class="ls-direction" role="group" aria-label="Где искать">
+          <button type="button" data-scope="grid">Проекция</button>
+          <button type="button" data-scope="snake" title="Сквозной поиск по рядам проекции без пустот">Змейка</button>
+          <button type="button" data-scope="word" title="От старшего бита к младшему без ведущих нулей">В числе</button>
+          <button type="button" data-scope="parity" title="По порядку чисел, нечётное — 1, чётное — 0">Чётность</button>
+        </div>
+        <textarea rows="2" cols="14" data-pattern aria-label="По одной последовательности в строке" autocomplete="off" spellcheck="false" placeholder="111&#10;00"></textarea>
+        <label>Шаг <input type="number" min="1" max="65536" value="2" data-gap title="1 — подряд, 2 — через один"></label>
+        <div class="ls-direction" data-snake-options role="group" aria-label="Порядок чтения рядов" hidden>
+          <button type="button" data-side="right">Справа ←</button>
+          <button type="button" data-side="left">Слева →</button>
+          <button type="button" data-edges title="Брать по одному биту с противоположных концов каждого ряда">С краёв</button>
+        </div>
+        <div class="ls-direction" data-axes role="group" aria-label="Направление поиска">
+          <button type="button" data-axis="both" title="По обеим осям">Обе</button>
+          <button type="button" data-axis="x" aria-label="По горизонтали">↔</button>
+          <button type="button" data-axis="y" aria-label="По вертикали">↕</button>
+        </div>
+        <div class="ls-direction">
+          <button type="button" data-back aria-label="Предыдущее совпадение">‹</button>
+          <output data-result aria-live="polite"></output>
+          <button type="button" data-next aria-label="Следующее совпадение">›</button>
+        </div>
+        <div class="ls-direction"><button type="button" data-clear-search>Очистить</button></div>
+        <div data-lines aria-label="Первые совпадения по строкам"></div>
+      </div>
+      <div class="ls-level-bar">
+        <div class="ls-levels" role="group" aria-label="Уровни дерева"><span>Уровни дерева</span></div>
+        <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
+        <div class="ls-bit-options" hidden>
+          <div class="ls-direction" role="group" aria-label="Направление битов">
+            <button type="button" data-flow="parity">Неч ↑ Чёт ↓</button>
+            <button type="button" data-flow="reverse">Неч ↓ Чёт ↑</button>
+            <button type="button" data-flow="up">Все ↑</button>
+            <button type="button" data-flow="down">Все ↓</button>
+          </div>
+          <div class="ls-direction">
+            <button type="button" data-funnel title="В каждом ряду сохранить первый бит и убрать промежутки между остальными">Воронка</button>
+            <button type="button" data-pack title="Убрать пустоты в начале каждой записи, сохранив все биты">К началу</button>
+            <button type="button" data-cross title="Первый бит по одну сторону оси, остальные по другую">Через ось</button>
+          </div>
+          <div class="ls-direction" role="group" aria-label="Первый бит числа">
+            <button type="button" data-first="lsb">С младшего</button>
+            <button type="button" data-first="msb">Со старшего</button>
+          </div>
+        </div>
+        <div class="ls-direction"><button type="button" data-up title="Вертикальные полосы с началом внизу">↑ Снизу вверх</button></div>
+      </div>
+      <div class="ls-caption">
+        <span>Ряд</span><span title="Чисел в ряду по всей шкале">Всего</span>
+        <output data-stage-text aria-live="polite" hidden></output><span data-span></span>
+      </div>
+      <div class="ls-field">
+        <div class="ls-view" role="region" aria-label="Числа и ряды вложенной чётности">
+          <div class="ls-sheet">
+            <div class="ls-rows"><div class="ls-row-labels"></div></div>
+            <div class="ls-plane" role="group" aria-label="Числа по порядку"></div>
+          </div>
         </div>
       </div>
+      <span class="ls-tip" aria-hidden="true" hidden></span>
       <footer>
         <output data-total aria-live="polite"></output>
         <label data-zero><input type="checkbox">Уровень 0</label>
         <output data-detail aria-live="off"></output>
         <button class="gz-hx" data-apply type="button" title="Показать в Маятнике только выбранные уровни" aria-label="Показать выбранные уровни"><span>✓ Показать</span></button>
       </footer>
-      <p>Щелчок — число, протягивание — диапазон, кнопка слева — весь ряд. Shift снимает выделение.</p>`;
+      <p>Щелчок — число, протягивание — диапазон, кнопка с номером ряда — весь ряд. Shift снимает выделение.</p>`;
     host.append(board);
     const get=selector=>board.querySelector(selector);
     const count=get('[data-count]'), size=get('[data-height]'), go=get('[data-jump]');
+    const countRange=get('[data-count-range]'), sizeRange=get('[data-height-range]'), goRange=get('[data-jump-range]');
     const view=get('.ls-view'), sheet=get('.ls-sheet'), plane=get('.ls-plane'), labels=get('.ls-rows');
     const zero=get('[data-zero] input'), detail=get('[data-detail]'), amount=get('[data-total]');
-    const peak=get('[data-peak]'), fit=get('[data-fit]');
+    const peak=get('[data-peak]'), fit=get('[data-fit]'), tip=get('.ls-tip');
     fit.checked=query?.has('fit') ? query.get('fit')!=='0' : query?.has('h') ? false : saved.fit!==false;
-    fit.onchange=()=>{ layout(); save(); };
+    const levelBar=get('.ls-levels'), allButton=get('[data-all]');
+    const hasSelection=()=>total>0 || (editor && zero.checked);
+    const step=get('[data-step]'), stepRange=get('[data-step-range]');
+    const rowLabels=get('.ls-row-labels'), stageText=get('[data-stage-text]'), stageRails=[];
+    // The first number reaching row k is 2^k - 1.
+    const maxStage=()=>31-Math.clz32(n+1);
+    function setStage(value) {
+      if(drag || display!=='excel') return;
+      const next=clamp(value,0,maxStage());
+      if(stage===next) return;
+      stage=next;
+      resize(n);
+      save();
+    }
+    function makeRail() {
+      const rail=document.createElement('div');
+      rail.className='ls-stage';
+      rail.tabIndex=0;
+      rail.setAttribute('role','slider');
+      rail.setAttribute('aria-valuemin','0');
+      // The two ends share one value. At zero either direction starts a drag.
+      function move(e) {
+        if(!rail.hasPointerCapture(e.pointerId)) return;
+        const box=rail.getBoundingClientRect();
+        const distance=vertical ? e.clientX-box.left-box.width/2 : e.clientY-box.top-box.height/2;
+        setStage(Math.round(Math.abs(distance)/side));
+      }
+      rail.onpointerdown=e=>{
+        if(e.button!==0 || !e.isPrimary || drag) return;
+        e.preventDefault();
+        rail.focus({preventScroll:true});
+        rail.setPointerCapture(e.pointerId);
+        move(e);
+      };
+      rail.onpointermove=move;
+      rail.onpointerup=move;
+      rail.onkeydown=e=>{
+        const values={ArrowUp:stage+1,ArrowRight:stage+1,ArrowDown:stage-1,ArrowLeft:stage-1,
+          Home:0,End:maxStage(),PageUp:stage+2,PageDown:stage-2};
+        if(!Object.hasOwn(values,e.key)) return;
+        e.preventDefault();
+        setStage(values[e.key]);
+      };
+      labels.append(rail);
+      return rail;
+    }
+    // Keep the controls mounted while rebuilding the rows during a drag.
+    function syncRails() {
+      let index=0;
+      function place(axis,name) {
+        const rail=stageRails[index] ??= makeRail();
+        index++;
+        rail.style.setProperty('--axis',axis);
+        rail.setAttribute('aria-label',name);
+        rail.setAttribute('aria-orientation',vertical ? 'horizontal' : 'vertical');
+        rail.setAttribute('aria-valuemax',maxStage());
+        rail.setAttribute('aria-valuenow',stage);
+        rail.setAttribute('aria-valuetext',stageText.title);
+      }
+      if(display==='excel') {
+        labels.style.setProperty('--limit',maxStage());
+        labels.style.setProperty('--stage',stage);
+        for(const {offset,depth,order} of sections) {
+          place(offset+depth,'Уровень чисел');
+          if(projectBits() && !packed) place(offset+order.length+1+projectionRadius(),'Уровень двоичной проекции');
+        }
+      }
+      while(stageRails.length>index) stageRails.pop().remove();
+    }
+    const stair=get('[data-stair]');
+    let showStair=query?.has('stair') ? query.get('stair')==='1' : display==='excel' ? false : saved.stair ?? (display==='mirror');
+    stair.onclick=()=>{
+      if(drag) return;
+      showStair=!showStair;
+      layout();
+      save();
+    };
+    const binaryButton=get('[data-binary]');
+    const flowGroup=get('.ls-bit-options');
+    const flows=flowGroup.querySelectorAll('[data-flow]');
+    const crossButton=get('[data-cross]'), packButton=get('[data-pack]');
+    let packed=query?.has('pack') ? query.get('pack')==='1' : !query?.has('flow') && !!saved.packed;
+    const funnelButton=get('[data-funnel]');
+    let funnel=!packed && (query?.has('funnel') ? query.get('funnel')==='1' : !query?.has('flow') && !!saved.funnel);
+    const orders=flowGroup.querySelectorAll('[data-first]');
+    // Older links used flow=cross for a downward pass from the low bit.
+    const explicitFlow=query?.has('flow');
+    const requestedFlow=query?.get('flow') ?? saved.flow;
+    let flow=requestedFlow==='cross' ? 'down' :
+      ['up','down','reverse'].includes(requestedFlow) ? requestedFlow : 'parity';
+    let crossAxis=query?.has('cross') ? query.get('cross')==='1' :
+      requestedFlow==='cross' || (!explicitFlow && !!saved.crossAxis);
+    let msb=query?.has('first') ? query.get('first')==='msb' : !explicitFlow && !!saved.msb;
+    for(const b of flowGroup.querySelectorAll('button')) b.onclick=()=>{
+      if(drag) return;
+      if(b===packButton) { packed=!packed; funnel=false; }
+      else if(b===funnelButton) { funnel=!funnel; packed=false; }
+      else if(b===crossButton) { packed=false; crossAxis=!crossAxis; }
+      else if(b.dataset.flow) flow=b.dataset.flow;
+      else msb=b.dataset.first==='msb';
+      layout();
+      save();
+    };
+    function syncBitControls() {
+      const shown=projectBits();
+      binaryButton.setAttribute('aria-pressed',String(shown));
+      flowGroup.hidden=!shown;
+      if(!shown) return;
+      funnelButton.setAttribute('aria-pressed',String(funnel));
+      packButton.setAttribute('aria-pressed',String(packed));
+      crossButton.setAttribute('aria-pressed',String(!packed && crossAxis));
+      for(const b of orders) b.setAttribute('aria-pressed',String(b.dataset.first===(msb?'msb':'lsb')));
+      const names=vertical
+        ? {parity:'Неч ← Чёт →',reverse:'Неч → Чёт ←',up:'Все ←',down:'Все →'}
+        : {parity:'Неч ↑ Чёт ↓',reverse:'Неч ↓ Чёт ↑',up:'Все ↑',down:'Все ↓'};
+      for(const b of flows) {
+        const mode=b.dataset.flow;
+        if(b.textContent!==names[mode]) b.textContent=names[mode];
+        b.setAttribute('aria-pressed',String(flow===mode));
+      }
+    }
+    let binary=query?.has('binary') ? query.get('binary')==='1' : !!saved.binary;
+    binaryButton.onclick=()=>{
+      if(drag) return;
+      if(!numeric()) {
+        display='numbers';
+        binary=true;
+      } else binary=!binary;
+      resize(n);
+      save();
+    };
+    const colors=get('[data-digit-colors]');
+    function showColors(on) {
+      board.toggleAttribute('data-colored',on);
+      colors.setAttribute('aria-pressed',String(on));
+    }
+    showColors(query?.has('colors') ? query.get('colors')==='1' : !!saved.colors);
+    colors.onclick=()=>{
+      if(drag) return;
+      showColors(!board.hasAttribute('data-colored'));
+      save();
+    };
+    const added=get('[data-added]');
+    added.checked=query?.has('added') ? query.get('added')==='1' : !!saved.added;
+    added.onchange=()=>{
+      if(drag) { added.checked=!added.checked; return; }
+      if(added.checked) display='mirror';
+      resize(n);
+      save();
+    };
+    const displays=board.querySelectorAll('[data-display]');
+    for(const button of displays) button.onclick=()=>{
+      if(drag) return;
+      display=display===button.dataset.display ? 'numbers' : button.dataset.display;
+      if(display==='excel') {
+        stage=0;
+        showStair=false;
+        vertical=upward=false;
+        showDirection();
+      }
+      resize(n);
+      if(display==='excel') reveal(go.valueAsNumber || 1);
+      save();
+    };
+    const modes=board.querySelectorAll('[data-bands]');
+    const requested=query?.get('bands') ?? saved.bands;
+    let mode=['single','auto','step'].includes(requested) ? requested : fit.checked ? 'auto' : 'single';
+    let stride=integer(query?.get('step') ?? saved.step,1,256,32);
+    function arrange(modeName) {
+      mode=modeName;
+      layout();
+      reveal(go.valueAsNumber || focus);
+      save();
+    }
+    fit.onchange=()=>arrange(mode);
+    for(const button of modes) button.onclick=()=>arrange(button.dataset.bands);
+    stepRange.oninput=()=>{
+      stride=stepRange.valueAsNumber;
+      mode='step';
+      layout();
+      reveal(go.valueAsNumber || focus);
+    };
+    stepRange.onchange=save;
+    step.oninput=()=>{
+      if(!step.value || !step.validity.valid) return;
+      stride=step.valueAsNumber;
+      arrange('step');
+    };
+    step.onchange=()=>{ step.value=stride; };
+    step.onkeydown=e=>{ if(e.key==='Enter') step.blur(); };
+    const directions=board.querySelectorAll('[data-direction]');
+    const up=get('[data-up]');
+    up.onclick=()=>{
+      if(drag) return;
+      upward=!upward;
+      vertical=true;
+      showDirection();
+      arrange(mode);
+    };
+    function showDirection() {
+      up.setAttribute('aria-pressed',String(upward));
+      board.toggleAttribute('data-up',upward);
+      board.toggleAttribute('data-vertical',vertical);
+      for(const button of directions)
+        button.setAttribute('aria-pressed',String((button.dataset.direction==='vertical')===vertical));
+    }
+    for(const button of directions) button.onclick=()=>{
+      if(drag || button.getAttribute('aria-pressed')==='true') return;
+      vertical=button.dataset.direction==='vertical';
+      upward=false;
+      showDirection();
+      arrange(mode);
+    };
+    showDirection();
     for (const attr of ['close','apply','zero','peak']) get('[data-'+attr+']').hidden=!editor;
     get('a').hidden=!!editor;
     if (editor) {
@@ -93,20 +406,46 @@
       };
     }
     function save() {
-      try { localStorage.setItem(key,JSON.stringify({n,h:height,fit:fit.checked})); } catch {}
+      try { localStorage.setItem(key,JSON.stringify({n,h:height,fit:fit.checked,vertical,upward,display,binary,flow,crossAxis,msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),bands:mode,step:stride})); } catch {}
       if (query) {
         const url=new URL(location.href);
         url.searchParams.set('n',n);
         url.searchParams.set('fit',fit.checked?'1':'0');
+        url.searchParams.set('vertical',vertical?'1':'0');
+        url.searchParams.set('up',upward?'1':'0');
+        url.searchParams.set('bands',mode);
+        url.searchParams.set('display',display);
+        url.searchParams.set('binary',binary?'1':'0');
+        if(binary) {
+          url.searchParams.set('flow',flow);
+          url.searchParams.set('funnel',funnel?'1':'0');
+          url.searchParams.set('pack',packed?'1':'0');
+          url.searchParams.set('cross',crossAxis?'1':'0');
+          url.searchParams.set('first',msb?'msb':'lsb');
+        } else for(const name of ['flow','cross','first','pack','funnel']) url.searchParams.delete(name);
+        if(display==='excel') url.searchParams.set('stage',stage);
+        else url.searchParams.delete('stage');
+        url.searchParams.set('added',added.checked?'1':'0');
+        url.searchParams.set('stair',showStair?'1':'0');
+        url.searchParams.set('colors',board.hasAttribute('data-colored')?'1':'0');
+        if(mode==='step') url.searchParams.set('step',stride);
+        else url.searchParams.delete('step');
         if(fit.checked) url.searchParams.delete('h');
         else url.searchParams.set('h',height);
         try { history.replaceState(history.state,'',url); } catch {}
       }
     }
-    const arrow=r=>(r>0?'↑':'↓')+Math.abs(r);
+    const arrow=r=>r===0 ? '0' : (vertical ? (r>0?'←':'→') : (r>0?'↑':'↓'))+Math.abs(r);
+    const isMask=()=>display==='mask' || display==='mirror';
+    function description(i) {
+      if(isMask()) return i+' · есть номер · 1';
+      if(display==='parity') return i+(i%2?' · нечётное · 1':' · чётное · 0');
+      return i+' = '+i.toString(2)+'₂';
+    }
     function describe(i) {
       const r=rowOf[i];
-      detail.textContent=i+' = '+i.toString(2)+'₂   '+arrow(r);
+      colorLevel(detail,r);
+      detail.textContent=description(i)+'   '+arrow(r);
     }
     function mark(i,value) {
       const delta=Number(value)-marked[i];
@@ -117,11 +456,40 @@
     }
     function fill(value) {
       edited=true;
+      selectingLevels=false;
       zero.checked=value;
       for(let i=1;i<=n;i++) mark(i,value);
     }
+    function buildLevels() {
+      levels.clear();
+      levelBar.replaceChildren(levelBar.firstElementChild);
+      for(const [row,group] of rows) {
+        const depth=Math.abs(row);
+        if(!levels.has(depth)) levels.set(depth,{groups:[]});
+        levels.get(depth).groups.push(group);
+      }
+      for(const [depth,level] of levels) {
+        const button=level.button=document.createElement('button');
+        button.type='button';
+        button.textContent=depth;
+        button.setAttribute('aria-label','Уровень дерева '+depth);
+        colorLevel(button,depth);
+        button.onclick=e=>selectGroups(level.groups,e.shiftKey,true);
+        levelBar.append(button);
+      }
+    }
     function refresh() {
-      for(const [i,cell] of columns) cell.setAttribute('aria-pressed',String(!!marked[i]));
+      for(const [depth,{groups,button}] of levels) {
+        const count=groups.reduce((sum,g)=>sum+g.items.length,0);
+        const chosen=groups.reduce((sum,g)=>sum+g.selected,0);
+        button.setAttribute('aria-pressed',!chosen?'false':chosen===count?'true':'mixed');
+        button.title='Уровень '+depth+' · выбрано '+chosen+' из '+count;
+      }
+      for(const [i,cell] of columns) {
+        cell.setAttribute('aria-pressed',String(!!marked[i]));
+        if(funnel) for(const bit of cell.parentElement.querySelectorAll('[data-code]'))
+          bit.toggleAttribute('data-muted',!marked[bit.dataset.n]);
+      }
       for(const group of rows.values()) {
         const {selected,items,buttons}=group;
         for (const button of buttons) {
@@ -130,142 +498,464 @@
           button.setAttribute('aria-label','Ряд '+button.firstElementChild.textContent+'. '+button.title);
         }
       }
+      allButton.title=hasSelection()?'Снять выделение':'Выделить всё';
       amount.textContent='Выбрано '+total+' из '+n;
     }
-    function selectRow(group,remove) {
+    function selectGroups(groups,remove,wholeLevel=false) {
+      if(drag) return;
       edited=true;
-      if (total===n && !remove) fill(false);
-      const add=!remove && group.selected!==group.items.length;
-      for (const i of group.items) mark(i,add);
+      // The first level isolates a branch pair. Selecting all levels one by
+      // one must still let the next click remove just that level.
+      if(total===n && !remove && !unsplit() && !(wholeLevel && selectingLevels)) fill(false);
+      selectingLevels=wholeLevel;
+      const add=!remove && groups.some(group=>group.selected!==group.items.length);
+      for(const group of groups) for(const i of group.items) mark(i,add);
       refresh();
     }
     function resize(next) {
       if(drag) return;
       const previous=rows ? n : 0, all=previous>0 && total===previous;
       n=next;
+      stage=clamp(stage,0,maxStage());
       count.value=n;
-      size.value=height;
+      countRange.value=n;
       go.max=n;
+      goRange.max=Math.min(n,256);
       if (go.valueAsNumber>n) go.value='';
-      focus=Math.min(focus,n);
+      focus=go.valueAsNumber || Math.min(focus,n);
+      goRange.value=focus;
       rows=new Map();
       total=0;
       for(let i=1;i<=n;i++) {
-        const r=rowOf[i]=branch(i);
+        // Fold deeper branches into the current outer pair, never hide a number.
+        const depth=branch(i);
+        const r=rowOf[i]=display==='excel' ? clamp(depth,-stage,stage) : depth;
         if (!rows.has(r)) rows.set(r,{items:[],selected:0});
         const group=rows.get(r);
         group.items.push(i);
-        if(i>previous) marked[i]=Number(edited ? all : !editor || editor.visible(i));
+        if(i>initialized) marked[i]=Number(edited ? all : !editor || editor.visible(i));
         group.selected+=marked[i];
         total+=marked[i];
       }
+      initialized=Math.max(initialized,n);
+      buildLevels();
       previousLayout='';
       describe(focus);
       layout();
+      if(upward && !compact) reveal(focus);
     }
     const bandOf=i=>Math.floor((i-1)/perBand);
-    const slotOf=i=>(i-1)%perBand+(compact?1:0);
-    function arrangeRows(trim) {
+    const slotOf=i=>(i-1)%perBand;
+    const numeric=()=>display==='numbers' || display==='excel';
+    const projectBits=()=>binary && numeric();
+    const bitCount=()=>32-Math.clz32(n);
+    // Reserve the largest possible translation even at level zero. Moving
+    // either slider must not move the axis, resize the grid or clip a digit.
+    const projectionRadius=()=>bitCount()+(display==='excel' ? maxStage() : 0);
+    function stackShift(i) {
+      if(display!=='excel') return 0;
+      const r=rowOf[i];
+      // Row zero occupies the future +1 slot. Translate the complete word
+      // by exactly the distance travelled by its corresponding number.
+      return r>0 ? 1-r : -r;
+    }
+    const showIndex=()=>vertical && !numeric();
+    const indexWidth=()=>Math.ceil(String(n).length/2);
+    function arrangeRows(length,trim) {
       const ordered=[...rows.keys()].sort((a,b)=>b-a);
+      const groups=[];
       let offset=0;
-      sections=[];
-      for (let b=0;b<bands;b++) {
+      for (let b=0;b*length<n;b++) {
         // When height is scarce, omit only rows with no numbers in this band.
         // Keep the original row identifiers and totals for selection.
         const present=new Set();
-        if(trim) for(let i=b*perBand+1;i<=Math.min(n,(b+1)*perBand);i++) present.add(rowOf[i]);
-        const order=trim ? ordered.filter(r=>present.has(r)) : ordered;
-        sections.push({offset,order,depth:order.filter(r=>r>0).length});
-        offset+=order.length+1;
+        let order;
+        if(display==='excel') {
+          // Reserve the final rows now, keeping the scale, bands and columns fixed.
+          // Every band needs room for the full shared slider on either side.
+          const low=Math.max(2,maxStage()), high=Math.max(low,n>=3 ? 3 : 2);
+          order=Array.from({length:high+low},(_,j)=>j<high ? high-j : high-j-1);
+          // Keep the initial sequence in the slots that will hold odd numbers.
+          if(unsplit()) order[high-1]=0;
+        } else {
+          if(trim) for(let i=b*length+1;i<=Math.min(n,(b+1)*length);i++) present.add(rowOf[i]);
+          order=trim ? ordered.filter(r=>present.has(r)) : ordered;
+        }
+        if(display==='mirror') {
+          // Pair levels around the axis, even in a short final band.
+          order=[...new Set([...order,...order.map(r=>-r)])].sort((a,b)=>b-a);
+        }
+        groups.push({offset,order,depth:order.filter(r=>r>=0).length});
+        // Keep the projection in the same slot grid as its source band.
+        offset+=order.length+(projectBits() ? 1+(packed?bitCount():2*projectionRadius()) : 0)+(showIndex()?indexWidth():1);
       }
-      return offset-1;
+      return {groups,lines:showIndex()?offset:offset-1};
+    }
+    // Offsets are measured from the common edge between slots -1 and 0.
+    const towardTop=odd=>flow==='up' || flow===(odd?'parity':'reverse');
+    // k is the distance from the starting bit, regardless of its weight.
+    function bitSlot(k,odd) {
+      const distance=crossAxis ? k-1 : k;
+      return towardTop(odd) ? -1-distance : distance;
+    }
+    function buildProjection(at) {
+      const bits=bitCount();
+      const caption=document.createElement('span');
+      caption.className='ls-weight ls-weight-title';
+      caption.style.setProperty('--at',at);
+      caption.textContent=msb?'№':'Вес';
+      caption.title=msb?'Позиция от старшего бита каждого числа':'Вес бита';
+      rowLabels.append(caption);
+      const grid=document.createElement('div');
+      grid.className='ls-bit-grid';
+      grid.style.setProperty('--at',at);
+      grid.style.setProperty('--bits',projectionRadius());
+      grid.setAttribute('aria-hidden','true');
+      plane.append(grid);
+      if(packed) {
+        grid.classList.add('ls-packed');
+        grid.style.setProperty('--bits',bits/2);
+        caption.textContent='№';
+        caption.title='Позиция от начала записи';
+        for(let k=1;k<=bits;k++) {
+          const label=document.createElement('span');
+          label.className='ls-weight';
+          label.style.setProperty('--at',at+k);
+          label.textContent=k;
+          rowLabels.append(label);
+        }
+        return;
+      }
+      if(display==='excel' && stage>0) {
+        // Multiple words with different shifts no longer share bit weights.
+        caption.textContent='Ряд';
+        caption.title='Ряд исходного числа';
+        for(const r of rows.keys()) {
+          const marker=document.createElement('span');
+          marker.className='ls-weight';
+          marker.style.setProperty('--at',at+1+projectionRadius()+(r>0 ? -r : -r-1));
+          marker.textContent=arrow(r);
+          marker.title='Ряд '+arrow(r);
+          colorLevel(marker,r);
+          rowLabels.append(marker);
+        }
+        return;
+      }
+      const split=flow==='parity' || flow==='reverse';
+      const sides=split ? [true,false] : [false];
+      for(let k=0;k<bits;k++) for(const odd of sides) {
+        const up=towardTop(odd);
+        const label=document.createElement('span');
+        label.className='ls-weight';
+        label.style.setProperty('--at',at+1+projectionRadius()+bitSlot(k,odd));
+        // Unpadded numbers have different highest weights in the same row.
+        const value=msb ? k+1 : 2**k;
+        label.style.setProperty('--digits',String(value).length);
+        if(split) label.dataset.parity=odd?'odd':'even';
+        if(split && crossAxis && bits>1 && k<2) label.classList.add('ls-paired-weight');
+        label.textContent=(vertical ? (up?'←':'→') : (up?'↑':'↓'))+value;
+        label.title=(split ? (odd?'Нечётные':'Чётные') : 'Все числа')+
+          (msb ? ' · позиция от старшего бита '+value : ' · бит '+k+' · вес '+value);
+        rowLabels.append(label);
+      }
+    }
+    // Each lane belongs to one row in one band. Keep source identifiers
+    // after packing so selection, search and hover still refer to the same bit.
+    function collectLanes(base) {
+      const lanes=new Map();
+      for(let i=base;i<=Math.min(n,base+perBand-1);i++) {
+        const {digits,start,reversed}=stackInfo(i);
+        for(let j=0;j<digits.length;j++) {
+          const row=start+j;
+          if(!lanes.has(row)) lanes.set(row,{first:i,ids:[],text:''});
+          const lane=lanes.get(row);
+          lane.ids.push(i*32+j);
+          lane.text+=digits[reversed?digits.length-1-j:j];
+        }
+      }
+      return [...lanes].sort(([a],[b])=>a-b);
+    }
+    function eachPackedBit(i,visit) {
+      for(const [row,lane] of sections[bandOf(i)].lanes) {
+        const pos=i-lane.first;
+        if(pos>=0 && pos<lane.ids.length) visit(row,lane.ids[pos],lane.text[pos]);
+      }
+    }
+    function drawFunnel(col,i) {
+      const stack=document.createElement('div');
+      stack.className='ls-bit-stack ls-funnel';
+      stack.setAttribute('aria-hidden','true');
+      stack.style.setProperty('--start',1+projectionRadius());
+      eachPackedBit(i,(row,id,digit)=>{
+        const square=document.createElement('span');
+        const source=id>>5;
+        square.dataset.n=source;
+        square.dataset.code=id;
+        square.dataset.parity=source&1?'odd':'even';
+        square.title=description(source);
+        square.style.setProperty('--row',row);
+        square.textContent=digit;
+        square.classList.toggle('ls-one',digit==='1');
+        stack.append(square);
+      });
+      col.append(stack);
+    }
+    function drawBits(col,i) {
+      if(funnel) return drawFunnel(col,i);
+      const odd=i%2===1;
+      const stack=document.createElement('div');
+      stack.className='ls-bit-stack';
+      stack.dataset.parity=odd?'odd':'even';
+      stack.dataset.n=i;
+      stack.title=description(i);
+      stack.setAttribute('aria-hidden','true');
+      const {digits,start,reversed}=stackInfo(i);
+      stack.style.setProperty('--start',1+projectionRadius()+start);
+      const ordered=reversed ? [...digits].reverse() : digits;
+      for(const digit of ordered) {
+        const square=document.createElement('span');
+        square.textContent=digit;
+        square.classList.toggle('ls-one',digit==='1');
+        stack.append(square);
+      }
+      col.append(stack);
     }
     function buildBands() {
-      labels.replaceChildren();
+      rowLabels.replaceChildren();
+      syncRails();
       plane.replaceChildren();
       columns.clear();
       for (const group of rows.values()) group.buttons=[];
       for(let b=0;b<bands;b++) {
         const {offset,depth,order}=sections[b];
-        if(b) {
+        if(projectBits()) {
+          buildProjection(offset+order.length);
+          if(funnel) sections[b].lanes=collectLanes(1+b*perBand);
+        }
+        if(showIndex()) {
+          const at=offset+order.length;
+          const gutter=document.createElement('div');
+          gutter.className='ls-split ls-index-strip';
+          gutter.style.setProperty('--at',at);
+          plane.append(gutter);
+          const head=document.createElement('span');
+          head.className='ls-index-title';
+          head.style.setProperty('--at',at);
+          head.textContent='№';
+          rowLabels.append(head);
+        } else if(b) {
           const rule=document.createElement('div');
           rule.className='ls-split';
           rule.style.setProperty('--at',offset-1);
           rule.textContent=(b*perBand+1)+'–'+Math.min(n,(b+1)*perBand);
           plane.append(rule);
         }
-        const axis=document.createElement('div');
-        axis.className='ls-axis';
-        axis.style.setProperty('--at',offset+depth);
-        plane.append(axis);
+        // Position the fine rules with the same coordinates as the outlines.
+        // A repeating bitmap rounds each tile and can drift across a long band.
+        for (let i=0;i<=order.length;i++) {
+          const rule=document.createElement('div');
+          rule.className=i===depth?'ls-axis':'ls-rule';
+          if(i===depth && display==='mirror') rule.classList.add('ls-mirror-axis');
+          rule.style.setProperty('--at',offset+i);
+          plane.append(rule);
+        }
         for(const [row,r] of order.entries()) {
           const group=rows.get(r);
+          if(!group) continue;
           const button=document.createElement('button');
           group.buttons.push(button);
           button.type='button';
-          button.style.gridRow=String(offset+row+1);
-          button.dataset.sign=r>0?'up':'down';
+          button.style.setProperty('--at',offset+row);
+          colorLevel(button,r);
           for(const text of [arrow(r),group.items.length]) {
             const part=document.createElement('span');
             part.textContent=text;
             button.append(part);
           }
-          button.onclick=e=>selectRow(group,e.shiftKey);
-          labels.append(button);
+          button.onclick=e=>selectGroups([group],e.shiftKey);
+          rowLabels.append(button);
         }
       }
     }
+    // Each number advances one square. The last outline extends one square further.
+    function planBands(along,across) {
+      const auto=mode==='auto' && n<=1024;
+      const length=mode==='step' && n<=1024 ? Math.min(stride,n) : n;
+      let best;
+      for(let k=length;;k=Math.ceil(k/2)) {
+        const {groups,lines}=arrangeRows(k,k<n);
+        const side=Math.min(along/(k+1),across/lines,256);
+        if(!best || side>best.side) best={length:k,groups,lines,side};
+        if(!auto || k<=4) break;
+      }
+      return best;
+    }
     function layout() {
       if(drag) return;
-      const room=Math.max(1,view.clientWidth-labels.offsetWidth-1);
-      const digits=String(n).length;
-      const available=parseFloat(getComputedStyle(board).maxHeight)-board.offsetHeight+view.offsetHeight-6;
-      // In one row consecutive numbers are at least four columns apart.
-      // Fit a horizontal label over up to three slots, keeping its centre fixed.
       compact=fit.checked && n<=1024;
-      bands=1;
-      perBand=n;
-      rowHeight=height;
-      let font=14;
-      if(compact) {
-        const capacity=step=>Math.max(4,4*Math.floor((room/step-2)/4));
-        const minBands=Math.ceil(n/capacity((digits*5.6+3)/3));
-        const idealBands=Math.ceil(n/capacity(Math.max(9,3*digits)));
-        const maxBands=Math.max(1,Math.floor((available+12)/(12*(rows.size+1))));
-        bands=Math.max(minBands,Math.min(idealBands,maxBands));
-        if(bands>1) perBand=4*Math.ceil(n/(4*bands));
-        bands=Math.ceil(n/perBand);
-        width=Math.min(36,Math.floor(100*room/(perBand+2))/100);
-        font=clamp(Math.floor((3*width-3)/(.62*digits)),9,14);
-      } else {
-        width=Math.max(28,digits*9+10,Math.min(46,Math.floor(room/(n+1))));
+      board.toggleAttribute('data-fitting',compact);
+      const excel=display==='excel';
+      syncBitControls();
+      board.toggleAttribute('data-excel',excel);
+      board.toggleAttribute('data-unsplit',unsplit());
+      levelBar.firstElementChild.textContent=excel ? 'Выделить ряды' : 'Уровни дерева';
+      stageText.hidden=!excel;
+      if(excel) {
+        const lastStage=maxStage();
+        const text='Уровень '+stage+' из '+lastStage;
+        const short=stage+' / '+lastStage;
+        if(stageText.textContent!==short) stageText.textContent=short;
+        stageText.title=text;
       }
-      const trim=compact && bands>1 && (bands*(rows.size+1)-1)*12>available;
-      const lines=arrangeRows(trim);
-      if(fit.checked) rowHeight=clamp(Math.floor(available/lines),12,26);
-      font=Math.min(font,rowHeight-3);
-      if(document.activeElement!==size || fit.checked) size.value=rowHeight;
-      sheet.style.setProperty('--rows',lines);
-      sheet.style.setProperty('--row',rowHeight+'px');
-      sheet.style.setProperty('--col',width+'px');
+      stair.setAttribute('aria-pressed',String(showStair));
+      board.toggleAttribute('data-highlight-added',display==='mirror' && added.checked);
+      for(const button of displays) button.setAttribute('aria-pressed',String(display===button.dataset.display));
+      get('.ls-layout').hidden=n>1024;
+      for(const button of modes) button.setAttribute('aria-pressed',String(button.dataset.bands===mode));
+      if(document.activeElement!==step) step.value=stride;
+      stepRange.value=stride;
+      const along=Math.max(1,(vertical ? view.clientHeight-labels.offsetHeight : view.clientWidth-labels.offsetWidth)-1);
+      const across=Math.max(1,(vertical ? view.clientWidth : view.clientHeight)-1);
+      const plan=planBands(along,across);
+      perBand=plan.length;
+      bands=plan.groups.length;
+      // Use the full length of one unbroken scale, including subpixel steps.
+      const unit=bands===1 || plan.side<5 ? 64 : 1;
+      side=compact ? Math.max(1,Math.floor(plan.side*unit))/unit : height;
+      tip.hidden=true;
+      board.toggleAttribute('data-small',side<8);
+      board.toggleAttribute('data-tiny',side<5);
+      const digits=numeric()?String(n).length:1;
+      const font=Math.max(1,Math.min(20,side,Math.ceil((side-1)/(.4*digits))));
+      const rounded=Math.max(1,Math.round(side));
+      size.min=sizeRange.min=Math.min(12,rounded);
+      if(document.activeElement!==size || fit.checked) size.value=rounded;
+      sizeRange.value=rounded;
+      const margin=vertical ? (across-plan.lines*side)/2 : (along-(perBand+1)*side)/2;
+      board.style.setProperty('--sheet-inset',Math.max(0,margin)+'px');
+      sheet.style.setProperty('--rows',plan.lines);
+      sheet.style.setProperty('--side',side+'px');
+      sheet.style.setProperty('--index-width',indexWidth());
       sheet.style.setProperty('--number-size',font+'px');
-      const labelWidth=Math.min(3*width-1,Math.max(width-1,Math.ceil(digits*font*.62)+2));
-      sheet.style.setProperty('--number-width',labelWidth+'px');
-      plane.style.width=((perBand+(compact?2:1))*width+1)+'px';
-      const key=[compact,perBand,bands,trim].join('/');
+      sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
+      sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
+      const key=[vertical,upward,compact,perBand,bands,display,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
+        sections=plan.groups;
         buildBands();
+        findAll();
+        describe(focus);
       }
       paint();
     }
+    function renderNumber(cell,i,r) {
+      const number=document.createElement('span');
+      number.textContent=isMask() ? 1 : display==='parity' ? i%2 : i;
+      cell.append(number);
+      const name=projectBits() ? description(i) : numeric() ? i : description(i);
+      cell.setAttribute('aria-label','Число '+name+', ряд '+arrow(r));
+      cell.title=description(i);
+    }
+    // Each contour covers two squares along the band, including the next slot.
+    function contour(i,{depth,order}) {
+      const line=order.indexOf(rowOf[i]);
+      if(unsplit()) return {line,top:line,bottom:line+1};
+      const base=depth+(display==='excel' && stage===1 ? -1 : [-2,-1,-3,0][(i-1)%4]);
+      const top=Math.max(0,Math.min(line,base));
+      const bottom=Math.min(order.length,Math.max(line+1,base+2));
+      return {line,top,bottom};
+    }
+    // Union of the two overlapping contours at this slot. Outside the band
+    // there are no neighbours. Reflection is across the edge between rows.
+    function maskRows(slot,band) {
+      const section=sections[band], start=band*perBand+1;
+      // A real square in either overlapping contour wins over a reflection.
+      const result=new Map();
+      for(const j of unsplit() ? [slot] : [slot-1,slot]) {
+        if(j<0 || j>=perBand || start+j>n) continue;
+        const {top,bottom}=contour(start+j,section);
+        for(let row=top;row<bottom;row++) {
+          result.set(row,false);
+          if(display==='mirror') {
+            const reflected=2*section.depth-1-row;
+            if(!result.has(reflected)) result.set(reflected,true);
+          }
+        }
+      }
+      return result;
+    }
+    // Measure the outer edges of the original row. Reflected filler would
+    // put every midpoint back on the fixed axis. Keep half-cell positions.
+    function rowMiddle(mask) {
+      let lo=Infinity,hi=-Infinity;
+      for(const [row,reflected] of mask) {
+        if(reflected) continue;
+        lo=Math.min(lo,row);
+        hi=Math.max(hi,row+1);
+      }
+      return lo<hi ? (lo+hi)/2 : null;
+    }
+    function drawStep(col,extra,before,here) {
+      const middle=rowMiddle(here);
+      if(middle===null) return;
+      const previous=rowMiddle(before) ?? middle;
+      const step=document.createElement('div');
+      step.className='ls-stair';
+      step.setAttribute('aria-hidden','true');
+      step.style.setProperty('--extra',extra);
+      step.style.setProperty('--middle',middle);
+      if(middle!==previous) {
+        step.classList.add('ls-bend');
+        step.style.setProperty('--bend',Math.min(middle,previous));
+        step.style.setProperty('--rise',Math.abs(middle-previous));
+      }
+      col.append(step);
+    }
+    function drawMask(col,i,line) {
+      const slot=slotOf(i), band=bandOf(i);
+      let before=maskRows(slot-1,band), here=maskRows(slot,band);
+      // The final square of the last contour has no number of its own.
+      const tail=!unsplit() && (i===n || slot===perBand-1);
+      for(let extra=0;extra<=(tail?1:0);extra++) {
+        const after=maskRows(slot+extra+1,band);
+        if(isMask()) for(const [row,reflected] of here) {
+          const square=document.createElement('div');
+          square.className=reflected?'ls-bit ls-added':'ls-bit';
+          square.setAttribute('aria-hidden','true');
+          square.style.setProperty('--bit-row',row);
+          square.style.setProperty('--extra',extra);
+          if(!before.has(row)) square.style.borderInlineStartStyle='solid';
+          if(!after.has(row)) square.style.borderInlineEndStyle='solid';
+          if(!here.has(row-1)) square.style.borderBlockStartStyle='solid';
+          if(!here.has(row+1)) square.style.borderBlockEndStyle='solid';
+          if(extra || row!==line) {
+            const zero=document.createElement('span');
+            zero.textContent='0';
+            square.append(zero);
+          }
+          col.append(square);
+        }
+        if(showStair) drawStep(col,extra,before,here);
+        before=here;
+        here=after;
+      }
+    }
     // Only the visible columns need elements on long, unwrapped scales.
     function paint() {
-      const start=1+Math.floor(view.scrollLeft/width);
-      const end=Math.ceil((view.scrollLeft+view.clientWidth-labels.offsetWidth)/width);
-      first=compact ? 1 : clamp(start,1,n);
-      last=compact ? n : clamp(end,first,n);
-      get('[data-span]').textContent=compact ? '1–'+perBand+(bands>1?'  /  '+n:'') : first+'–'+last+' / '+n;
+      const extent=vertical?view.clientHeight-labels.offsetHeight:view.clientWidth-labels.offsetWidth;
+      // Logical distance from the first number, measured from the lower edge when counting up.
+      const scroll=upward ? Math.max(0,(perBand+1)*side+1-view.scrollTop-extent)
+        : vertical ? view.scrollTop : view.scrollLeft;
+      const start=1+Math.floor(scroll/side);
+      const end=Math.ceil((scroll+extent)/side);
+      const complete=compact || bands>1;
+      first=complete ? 1 : clamp(start,1,n);
+      last=complete ? n : clamp(end,first,n);
+      const tail=n%perBand;
+      get('[data-span]').textContent=bands>1
+        ? '1–'+n+'  ·  '+Math.floor(n/perBand)+' × '+perBand+(tail?' + '+tail:'')
+        : first+'–'+last+' / '+n;
       const lo=Math.max(1,first-2), hi=Math.min(n,last+2);
       for(const [i,cell] of columns) if(i<lo || i>hi) {
         cell.parentElement.remove();
@@ -275,13 +965,15 @@
       for(let i=lo;i<=hi;i++) {
         let cell=columns.get(i);
         if(!cell) {
-          const {offset,depth,order}=sections[bandOf(i)];
-          const r=rowOf[i], line=order.indexOf(r);
-          const base=depth+[-2,0,-3,1][(i-1)%4];
-          const top=Math.max(0,Math.min(line,base));
-          const bottom=Math.min(order.length,Math.max(line+1,base+2));
+          const section=sections[bandOf(i)];
+          const {offset,order}=section;
+          const r=rowOf[i], {line,top,bottom}=contour(i,section);
           const col=document.createElement('div');
           col.className='ls-column';
+          // Before the first split the number itself identifies the colour.
+          // Spread adjacent slots apart and keep their colours stable as N changes.
+          colorLevel(col,branch(i));
+          if(unsplit()) col.style.setProperty('--level-color',`hsl(${(i-1)*hueStep%360} 78% 44%)`);
           col.style.setProperty('--index',slotOf(i));
           col.style.setProperty('--offset',offset);
           col.style.setProperty('--levels',order.length);
@@ -291,28 +983,43 @@
           cell=document.createElement('button');
           cell.type='button';
           cell.dataset.n=i;
-          cell.textContent=i;
-          cell.setAttribute('aria-label','Число '+i+', ряд '+arrow(r));
-          cell.title=i+' = '+i.toString(2)+'₂';
-          col.append(cell);
+          cell.toggleAttribute('data-even',i%2===0);
+          renderNumber(cell,i,r);
+          const fillArea=document.createElement('div');
+          fillArea.className='ls-area';
+          fillArea.setAttribute('aria-hidden','true');
+          col.append(cell,fillArea);
+          if(showIndex()) {
+            const index=document.createElement('span');
+            index.className='ls-index';
+            index.textContent=i;
+            index.setAttribute('aria-hidden','true');
+            col.append(index);
+          }
+          if(projectBits()) drawBits(col,i);
+          if(isMask() || showStair) drawMask(col,i,line);
           plane.append(col);
           columns.set(i,cell);
         }
         cell.tabIndex=i===tab ? 0 : -1;
         cell.toggleAttribute('data-found',i===go.valueAsNumber);
+        paintSearch(cell,i);
       }
       refresh();
     }
-    function reveal(i,keyboard=false) {
+    function reveal(i,keyboard=false,bitRow=null) {
       focus=i;
       const section=sections[bandOf(i)];
-      const line=section.offset+section.order.indexOf(rowOf[i]);
-      const room=view.clientWidth-labels.offsetWidth;
-      const x=slotOf(i)*width;
-      if(x<view.scrollLeft || x+width>view.scrollLeft+room)
-        view.scrollLeft=x-(room-width)/2;
-      if(line*rowHeight<view.scrollTop || (line+1)*rowHeight>view.scrollTop+view.clientHeight)
-        view.scrollTop=line*rowHeight-(view.clientHeight-rowHeight)/2;
+      const line=section.offset+(bitRow===null ? section.order.indexOf(rowOf[i])
+        : section.order.length+1+projectionRadius()+bitRow);
+      if(!compact) {
+        const x=(vertical?line:slotOf(i))*side;
+        const y=(upward?perBand-slotOf(i):vertical?slotOf(i):line)*side;
+        const w=view.clientWidth-(vertical?0:labels.offsetWidth);
+        const h=view.clientHeight-(vertical?labels.offsetHeight:0);
+        if(x<view.scrollLeft || x+side>view.scrollLeft+w) view.scrollLeft=x-(w-side)/2;
+        if(y<view.scrollTop || y+side>view.scrollTop+h) view.scrollTop=y-(h-side)/2;
+      }
       paint();
       describe(i);
       if(keyboard) columns.get(i).focus({preventScroll:true});
@@ -327,16 +1034,25 @@
       describe(i);
       refresh();
     }
-    function move(x,y) {
-      // A label in compact mode can be wider than its numbered column.
-      const hit=document.elementFromPoint(x,y);
-      if(hit?.dataset.n && plane.contains(hit)) return preview(Number(hit.dataset.n));
+    function numberAt(x,y,hit) {
+      if(hit?.dataset.n && plane.contains(hit)) return Number(hit.dataset.n);
       const box=plane.getBoundingClientRect();
-      const line=(y-box.top)/rowHeight;
+      const line=(vertical?x-box.left:y-box.top)/side;
       let b=0;
       while(b+1<bands && line>=sections[b+1].offset) b++;
-      const slot=clamp(Math.floor((x-box.left)/width)-(compact?1:0),0,perBand-1);
-      preview(Math.min(n,b*perBand+slot+1));
+      const distance=upward ? box.height-1-(y-box.top) : vertical ? y-box.top : x-box.left;
+      const slot=clamp(Math.floor(distance/side),0,perBand-1);
+      return Math.min(n,b*perBand+slot+1);
+    }
+    function move(x,y) {
+      preview(numberAt(x,y,document.elementFromPoint(x,y)));
+    }
+    function showTip(i,x,y) {
+      colorLevel(tip,rowOf[i]);
+      tip.textContent=(projectBits()?description(i):i)+'  '+arrow(rowOf[i]);
+      tip.hidden=false;
+      tip.style.left=clamp(x+12,4,window.innerWidth-tip.offsetWidth-4)+'px';
+      tip.style.top=Math.max(4,y-34)+'px';
     }
     function end(cancel) {
       if(!drag) return;
@@ -344,6 +1060,7 @@
         for(let k=1;k<=n;k++) mark(k,!!drag.before[k]);
         zero.checked=drag.zero;
         edited=drag.edited;
+        selectingLevels=drag.selectingLevels;
         focus=drag.start;
       }
       const id=drag.id;
@@ -353,36 +1070,42 @@
       layout();
       describe(focus);
     }
+    plane.onpointerleave=()=>{ tip.hidden=true; };
     plane.onpointerdown=e=>{
-      const i=Number(e.target.dataset.n);
+      const i=side<8 ? numberAt(e.clientX,e.clientY,e.target) : Number(e.target.dataset.n);
       if(!i || !e.isPrimary || drag || e.button!==0) return;
       e.preventDefault();
       const fresh=total===n && !e.shiftKey;
-      drag={id:e.pointerId,start:i,low:i,high:i,fresh,add:fresh || (!e.shiftKey && !marked[i]),before:marked.slice(),zero:zero.checked,edited};
+      drag={id:e.pointerId,start:i,low:i,high:i,fresh,add:fresh || (!e.shiftKey && !marked[i]),before:marked.slice(),zero:zero.checked,edited,selectingLevels};
+      selectingLevels=false;
       edited=true;
       if(fresh) fill(false);
       plane.setPointerCapture(e.pointerId);
-      columns.get(i).focus({preventScroll:true});
+      columns.get(i)?.focus({preventScroll:true});
       preview(i);
+      if(side<8) showTip(i,e.clientX,e.clientY);
     };
     plane.onpointermove=e=>{
       if(!drag) {
-        const i=Number(e.target.dataset.n);
+        const i=side<8 ? numberAt(e.clientX,e.clientY,e.target) : Number(e.target.dataset.n);
         if(i) describe(i);
+        if(i && side<8) showTip(i,e.clientX,e.clientY);
+        else tip.hidden=true;
         return;
       }
       if(e.pointerId!==drag.id) return;
       clearInterval(drag.timer);
       const x=e.clientX, y=e.clientY, box=view.getBoundingClientRect();
-      const dx=x<box.left+labels.offsetWidth+4 ? -1 : x>=box.right-4 ? 1 : 0;
-      const dy=y<box.top+3 ? -1 : y>=box.bottom-3 ? 1 : 0;
-      if(dx || dy) drag.timer=setInterval(()=>{
+      const dx=x<box.left+(vertical?0:labels.offsetWidth)+4 ? -1 : x>=box.right-4 ? 1 : 0;
+      const dy=y<box.top+(vertical?labels.offsetHeight:0)+3 ? -1 : y>=box.bottom-3 ? 1 : 0;
+      if(!compact && (dx || dy)) drag.timer=setInterval(()=>{
         const left=view.scrollLeft, top=view.scrollTop;
-        view.scrollBy(dx*width,dy*rowHeight);
+        view.scrollBy(dx*side,dy*side);
         if(left===view.scrollLeft && top===view.scrollTop) clearInterval(drag.timer);
         else move(x,y);
       },60);
       move(x,y);
+      if(side<8) showTip(focus,x,y);
     };
     plane.onpointerup=event=>{
       if(event.pointerId!==drag?.id) return;
@@ -395,6 +1118,7 @@
     plane.onclick=e=>{
       const i=Number(e.target.dataset.n);
       if(e.detail!==0 || !i || drag) return;
+      selectingLevels=false;
       edited=true;
       if(total===n && !e.shiftKey) fill(false);
       mark(i,!e.shiftKey && !marked[i]);
@@ -403,7 +1127,10 @@
     plane.onkeydown=e=>{
       if (drag) return;
       const i=Number(e.target.dataset.n);
-      const to={ArrowLeft:i-1,ArrowRight:i+1,Home:1,End:n,PageUp:i-(compact?perBand:last-first+1),PageDown:i+(compact?perBand:last-first+1)}[e.key];
+      const page=compact || bands>1 ? perBand : last-first+1;
+      const to={ArrowLeft:i-(vertical?page:1),ArrowRight:i+(vertical?page:1),
+        ArrowUp:i+(upward?1:vertical?-1:-page),ArrowDown:i+(upward?-1:vertical?1:page),
+        Home:1,End:n,PageUp:i-page,PageDown:i+page}[e.key];
       if(!Number.isInteger(to)) return;
       e.preventDefault();
       reveal(clamp(to,1,n),true);
@@ -412,24 +1139,45 @@
       e.stopPropagation();
       if(e.key==='Escape' && drag) { e.preventDefault(); end(true); }
     };
-    get('[data-all]').onclick=()=>{fill(true);refresh();};
-    get('[data-none]').onclick=()=>{fill(false);refresh();};
+    zero.onchange=refresh;
+    allButton.onclick=()=>{
+      if(drag) return;
+      fill(!hasSelection());
+      refresh();
+    };
     function commit(input) {
-      if(input===go && !input.value) { paint(); return; }
+      if(input===go && !input.value) { goRange.value=focus; paint(); return; }
       if(!input.value || !input.validity.valid) {
         input.reportValidity();
         return;
       }
-      if(input===go) { reveal(input.valueAsNumber); return; }
-      if(input===size) { fit.checked=false; height=size.valueAsNumber; }
+      if(input===go) { goRange.value=input.value; reveal(input.valueAsNumber); return; }
+      if(input===size) { fit.checked=false; height=Math.max(12,size.valueAsNumber); size.value=height; }
       resize(input===count ? count.valueAsNumber : n);
       save();
     }
+    // Update while moving the thumb, but only persist the finished gesture.
+    countRange.oninput=()=>{
+      resize(countRange.valueAsNumber);
+      if(go.value) reveal(go.valueAsNumber);
+    };
+    sizeRange.oninput=()=>{
+      fit.checked=false;
+      height=Math.max(12,sizeRange.valueAsNumber);
+      layout();
+      reveal(go.valueAsNumber || focus);
+    };
+    countRange.onchange=sizeRange.onchange=save;
+    goRange.oninput=()=>{
+      go.value=goRange.value;
+      reveal(goRange.valueAsNumber);
+    };
     size.oninput=()=>{
-      if (size.value && size.validity.valid) {
+      if (size.valueAsNumber>=12 && size.validity.valid) {
         fit.checked=false;
         height=size.valueAsNumber;
         layout();
+        reveal(go.valueAsNumber || focus);
       }
     };
     for(const field of [count,size,go]) {
@@ -438,10 +1186,240 @@
         if(e.key==='Enter') { e.preventDefault(); commit(field); }
       };
     }
+    // Search the whole scale, including cells outside the virtual viewport.
+    const searchBox=get('.ls-search'), searchToggle=get('[data-search-toggle]');
+    const pattern=get('[data-pattern]'), result=get('[data-result]');
+    const back=get('[data-back]'), nextHit=get('[data-next]');
+    const scopes=searchBox.querySelectorAll('[data-scope]'), axes=searchBox.querySelectorAll('[data-axis]');
+    const gapInput=get('[data-gap]'), lineResults=get('[data-lines]');
+    if(query?.has('gap')) gapInput.value=clamp(Math.trunc(Number(query.get('gap')))||1,1,65536);
+    const sides=searchBox.querySelectorAll('[data-side]'), edgeButton=get('[data-edges]');
+    let fromRight=query?.get('side')!=='left', edges=query?.get('edges')==='1';
+    let scope=['parity','word','snake','grid'].includes(query?.get('scope'))?query.get('scope'):(projectBits()?'grid':'word');
+    let axis='both',hits=[],hit=0;
+    const needsGrid=()=>scope==='grid'||scope==='snake';
+    const markedBits=new Map(), markedNumbers=new Map();
+    function stackInfo(i) {
+      const odd=!!(i&1), digits=i.toString(2), up=towardTop(odd);
+      return {digits,start:packed ? -projectionRadius() : bitSlot(up ? digits.length-1 : 0,odd)+stackShift(i),
+        reversed:up===msb};
+    }
+    function highlightCurrent() {
+      back.disabled=nextHit.disabled=hits.length<2;
+      for(const row of hits) row.button.setAttribute('aria-current',String(row===hits[hit]));
+    }
+    function findAll() {
+      hits=[]; hit=0; markedBits.clear(); markedNumbers.clear();
+      lineResults.replaceChildren();
+      if(searchBox.hidden) return;
+      for(const b of scopes) b.setAttribute('aria-pressed',String(b.dataset.scope===scope));
+      get('[data-axes]').hidden=scope!=='grid';
+      get('[data-snake-options]').hidden=scope!=='snake';
+      for(const b of sides) b.setAttribute('aria-pressed',String((b.dataset.side==='right')===fromRight));
+      edgeButton.setAttribute('aria-pressed',String(edges));
+      for(const b of axes) b.setAttribute('aria-pressed',String(b.dataset.axis===axis));
+      const gap=clamp(Math.trunc(gapInput.valueAsNumber)||1,1,65536);
+      const lines=pattern.value.split(/\r?\n/).map((text,index)=>{
+        const q=text.replace(/\s/g,'');
+        return {q,index,reverse:[...q].reverse().join(''),color:'hsl('+index*137.508+'deg 88% 73%)'};
+      }).filter(row=>row.q);
+      highlightCurrent();
+      if(!lines.length) { result.textContent='По одной в строке'; return; }
+      if(needsGrid() && !projectBits()) { result.textContent='Включите «Биты»'; return; }
+
+      // Prefer the earliest number, even for grid lanes completed out of order.
+      // Low five bits encode the displayed digit within its own stack.
+      function scan(text,code,both=false) {
+        for(const row of lines) {
+          const {q,reverse}=row, limit=text.length-(q.length-1)*gap;
+          if(limit<=0 || (row.ids && (row.ids[0]>>5)<=(code(0)>>5))) continue;
+          let best=limit;
+          if(q.length===1) {
+            const pos=text.indexOf(q);
+            if(pos!==-1) best=pos;
+          } else {
+            // Test each phase and retain the earliest start, not the first phase.
+            for(let phase=0;phase<Math.min(gap,best);phase++) {
+              let lane=gap===1?text:'';
+              if(gap>1) for(let j=phase;j<text.length;j+=gap) lane+=text[j];
+              const pos=lane.indexOf(q);
+              if(pos!==-1) best=Math.min(best,phase+pos*gap);
+              if(both && reverse!==q) {
+                const rev=lane.indexOf(reverse);
+                if(rev!==-1) best=Math.min(best,phase+rev*gap);
+              }
+            }
+          }
+          if(best<limit && (!row.ids || (code(best)>>5)<(row.ids[0]>>5)))
+            row.ids=Array.from(q,(_,j)=>code(best+j*gap));
+        }
+      }
+      if(scope==='snake') {
+        // Read physical rows in screen order within each band. The cursor
+        // and the stride continue across row boundaries and empty cells.
+        const ids=[];
+        let text='',right=fromRight;
+        function appendRow(bits,codes) {
+          if(!bits.length) return;
+          let lo=0,hi=bits.length-1,reverse=right;
+          while(lo<=hi) {
+            const k=reverse?hi--:lo++;
+            text+=bits[k];
+            ids.push(codes[k]);
+            if(edges) reverse=!reverse;
+          }
+          if(!edges) right=!right;
+        }
+        for(let base=1;base<=n;base+=perBand) {
+          if(!vertical) {
+            for(const [,lane] of sections[bandOf(base)].lanes || collectLanes(base))
+              appendRow(lane.text,lane.ids);
+          } else {
+            const end=Math.min(n,base+perBand-1);
+            for(let j=base;j<=end;j++) {
+              const i=upward?end-(j-base):j;
+              let bits='';
+              const codes=[];
+              if(funnel) eachPackedBit(i,(_,id,digit)=>{bits+=digit; codes.push(id);});
+              else {
+                const {digits,reversed}=stackInfo(i);
+                bits=reversed?[...digits].reverse().join(''):digits;
+                for(let k=0;k<bits.length;k++) codes.push(i*32+k);
+              }
+              appendRow(bits,codes);
+            }
+          }
+        }
+        scan(text,j=>ids[j]);
+      } else if(scope==='parity') {
+        scan('10'.repeat(Math.ceil(n/2)).slice(0,n),j=>(j+1)*32);
+      } else if(scope==='word') {
+        for(let i=1;i<=n;i++) {
+          const {digits,reversed}=stackInfo(i);
+          scan(digits,j=>i*32+(reversed?digits.length-1-j:j));
+        }
+      } else {
+        const within=axis==='both'||axis===(vertical?'x':'y');
+        const across=axis==='both'||!within;
+        for(let base=1;base<=n;base+=perBand) {
+          if(within) for(let i=base;i<=Math.min(n,base+perBand-1);i++) {
+            if(funnel) {
+              let word='';
+              const ids=[];
+              eachPackedBit(i,(_,id,digit)=>{ word+=digit; ids.push(id); });
+              scan(word,j=>ids[j],true);
+            } else {
+              const {digits,reversed}=stackInfo(i);
+              scan(reversed?[...digits].reverse().join(''):digits,j=>i*32+j,true);
+            }
+          }
+          // Empty cells never enter a lane. Count the stride in actual bits.
+          if(across) for(const [,lane] of sections[bandOf(base)].lanes || collectLanes(base))
+            scan(lane.text,j=>lane.ids[j],true);
+        }
+      }
+      for(const row of lines) {
+        const btn=document.createElement('button');
+        btn.type='button';
+        btn.textContent=(row.index+1)+' · '+(/[^01]/.test(row.q)?'только 0 и 1':row.ids?'№'+(row.ids[0]>>5):'—');
+        btn.title=row.q;
+        btn.disabled=!row.ids;
+        btn.style.setProperty('--match',row.color);
+        lineResults.append(btn);
+        if(!row.ids) continue;
+        row.button=btn;
+        row.bitSet=new Set(row.ids);
+        row.numbers=new Set(row.ids.map(id=>id>>5));
+        for(const id of row.ids) {
+          markedBits.set(id,row);
+          markedNumbers.set(id>>5,row);
+        }
+        hits.push(row);
+        btn.onclick=()=>{hit=hits.indexOf(row);showHit();};
+      }
+      result.textContent='Найдено '+hits.length+' / '+lines.length;
+      highlightCurrent();
+    }
+    function paintSearch(cell,i) {
+      const current=hits[hit], selected=current?.numbers.has(i);
+      if(!funnel && !markedNumbers.has(i) && !cell.hasAttribute('data-hit')) return;
+      function light(el,row) {
+        el.toggleAttribute('data-hit',!!row);
+        el.toggleAttribute('data-current-hit',!!row && row===current);
+        if(row) el.style.setProperty('--match',row.color);
+        else el.style.removeProperty('--match');
+      }
+      light(cell,selected?current:markedNumbers.get(i));
+      const stack=cell.parentElement.querySelector('.ls-bit-stack');
+      if(!stack) return;
+      for(let j=0;j<stack.children.length;j++) {
+        const id=funnel?Number(stack.children[j].dataset.code):i*32+j;
+        light(stack.children[j],scope==='parity'?null:current?.bitSet.has(id)?current:markedBits.get(id));
+      }
+    }
+    function showHit(delta=0) {
+      if(!hits.length) { paint(); return; }
+      hit=(hit+delta+hits.length)%hits.length;
+      highlightCurrent();
+      const code=hits[hit].ids[0],i=code>>5;
+      const row=projectBits() && scope!=='parity' ? stackInfo(i).start+(code&31) : null;
+      let column=i;
+      if(funnel && row!==null) {
+        const lane=sections[bandOf(i)].lanes.find(([r])=>r===row)[1];
+        column=lane.first+lane.ids.indexOf(code);
+      }
+      reveal(column,false,row);
+      if(column!==i) describe(i);
+    }
+    function searchNow() {
+      findAll(); showHit();
+      if(query?.has('search')) {
+        const url=new URL(location.href);
+        if(searchBox.hidden) {
+          for(const name of ['search','scope','gap','side','edges']) url.searchParams.delete(name);
+        } else {
+          url.searchParams.set('search',pattern.value);
+          url.searchParams.set('scope',scope);
+          url.searchParams.set('side',fromRight?'right':'left');
+          url.searchParams.set('edges',edges?'1':'0');
+          url.searchParams.set('gap',gapInput.value);
+        }
+        try { history.replaceState(history.state,'',url); } catch {}
+      }
+    }
+    function toggleSearch(open) {
+      searchBox.hidden=!open;
+      searchToggle.setAttribute('aria-expanded',String(open));
+      layout();
+      searchNow();
+      if(open) pattern.focus({preventScroll:true});
+      else searchToggle.focus({preventScroll:true});
+    }
+    searchToggle.onclick=()=>toggleSearch(searchBox.hidden);
+    pattern.oninput=gapInput.oninput=searchNow;
+    gapInput.onchange=()=>{ gapInput.value=clamp(Math.trunc(gapInput.valueAsNumber)||1,1,65536); searchNow(); };
+    back.onclick=()=>showHit(-1);
+    nextHit.onclick=()=>showHit(1);
+    get('[data-clear-search]').onclick=()=>{ pattern.value=''; searchNow(); pattern.focus(); };
+    for(const b of scopes) b.onclick=()=>{
+      scope=b.dataset.scope;
+      if(needsGrid() && !projectBits()) binaryButton.click();
+      searchNow();
+    };
+    for(const b of axes) b.onclick=()=>{axis=b.dataset.axis;searchNow();};
+    for(const b of sides) b.onclick=()=>{fromRight=b.dataset.side==='right';searchNow();};
+    edgeButton.onclick=()=>{edges=!edges;searchNow();};
+    searchBox.onkeydown=e=>{
+      if(e.key==='Escape') { e.preventDefault();e.stopPropagation();toggleSearch(false); }
+    };
     view.onscroll=()=>{
       if(!compact && !animation) animation=requestAnimationFrame(()=>{animation=0;paint();});
     };
     resize(n);
+    if(query?.has('search')) {
+      pattern.value=query.get('search');
+      toggleSearch(true);
+    }
     const observer=new ResizeObserver(layout);
     observer.observe(view);
     window.addEventListener('resize',layout);

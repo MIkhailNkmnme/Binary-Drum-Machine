@@ -292,17 +292,17 @@
   }
 }
 
-/* Standalone Romb-2. One vacant pixel completes each grid slot. */
+/* Standalone Romb-2. The drag grid and each button share the same dimensions. */
 /* Keep literal pitches for the panel layout and drag grid (read with parseFloat). */
 html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) {
   --menu-width:120px; --menu-height:24px;
-  --menu-column:121px; --menu-row:25px;
+  --menu-column:120px; --menu-row:24px;
 }
 html.romb-draft-two:is([data-romb-button-height="15"],[data-romb-button-height="31"]) {
-  --menu-width:127px; --menu-column:128px;
+  --menu-width:127px; --menu-column:127px;
 }
-html.romb-draft-two[data-romb-button-height="15"] { --menu-height:15px; --menu-row:16px; }
-html.romb-draft-two[data-romb-button-height="31"] { --menu-height:31px; --menu-row:32px; }
+html.romb-draft-two[data-romb-button-height="15"] { --menu-height:15px; --menu-row:15px; }
+html.romb-draft-two[data-romb-button-height="31"] { --menu-height:31px; --menu-row:31px; }
 html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-group {
   --gz-w:var(--menu-width); --gz-h:var(--menu-height); --gz-n:calc(var(--gz-h) / 2);
   flex-basis:var(--menu-width);
@@ -316,7 +316,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     --serp-half:63px;
     --serp-quarter:31px;
     --serp-height:15px;
-    --serp-gap:1px;
+    --serp-gap:0px;
     --serp-hex:polygon(0 50%,7.5px 0,calc(100% - 7.5px) 0,100% 50%,calc(100% - 7.5px) 100%,7.5px 100%);
     --gz-w:var(--serp-width);
     --gz-h:var(--serp-height);
@@ -914,7 +914,9 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       z-index:4; background:none; pointer-events:none; touch-action:auto;
       &:not([data-column]) {
         --strip-player-height:46px;
-        & .parity-rows { display:block; }
+        /* Only the clipped cards and controls take clicks above the play diamonds. */
+        z-index:7;
+        & .parity-rows { display:block; pointer-events:none; }
         & .parity-scroll {
           position:absolute; right:0; bottom:0; width:12px; overflow-y:auto;
           overscroll-behavior:contain; pointer-events:auto; touch-action:pan-y;
@@ -933,6 +935,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
         font:400 min(14px,calc(var(--tile-w) / 4),calc(var(--tile-h) / 4))/1 var(--serp-face,"Zerk Serp Mini 807"),monospace;
         color:#fff; background:#070c10;
       }
+      & .parity-original[role=button] canvas { cursor:pointer; }
       & .parity-original[role=img], & .parity-original[role=img] canvas { cursor:default; }
       /* One coordinate system for the bitmap, hit target and outline.
          Clip only the bitmap and target so the whole stroke stays visible. */
@@ -1519,6 +1522,23 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum:is(.romb-zen:not(.romb-zen-controls),:has(#romb-board[data-romb-stack],#romb-field-stage[data-live-3d])) .romb-play-extension {
     display:none;
   }
+  /* The native thumb is 24px wide. Halve the travel between its two centres. */
+  #rhomb-pendulum #romb-hub-brand-right > .romb-frame-speed {
+    --speed-width:clamp(60px,6vw + 12px,76px);
+    width:var(--speed-width); flex-basis:var(--speed-width);
+  }
+  @media (min-width:901px) and (max-width:960px) {
+    #rhomb-pendulum #romb-hub-brand-right > .romb-frame-speed { --speed-width:56px; }
+  }
+  @media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
+    #rhomb-pendulum #romb-hub-brand-right > .romb-frame-speed { --speed-width:calc(50% + 12px); }
+  }
+  body > input.romb-speed-editor {
+    position:fixed; z-index:10000; translate:-50% 0; box-sizing:border-box;
+    width:104px; height:28px; padding:0 4px; text-align:center;
+    background:#0b201d; color:#d3ffe4; border:1px solid #80d7ae;
+    border-radius:2px; outline:none; font:16px/1.2 ui-monospace,monospace;
+  }
   /* Keep both fills flush with the lower edge. Only the artwork extends
      into the safe area, never the buttons or the frame slider. */
   #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
@@ -1536,31 +1556,68 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     &[data-panel-ends]:has(> .romb-player-backing)::before { content:none; }
     &[data-panel-ends] > .romb-player-backing { display:block; }
-    & #romb-frame-control::after { height:calc(var(--player-depth) + var(--player-inset)); }
-    /* Match the inner slopes of the two triangles, including the phone's safe area. */
-    &[data-panel-ends] #romb-frame-control[data-seek-right]::after {
-      left:calc(var(--reset-tip) - var(--frame-origin));
-      width:max(0px,calc(var(--hub-target-x) - var(--reset-tip)));
-      clip-path:polygon(0 0,100% 0,100% 100%,var(--reset-half) 100%,var(--reset-half) var(--player-depth));
+    /* The fill, moving XNOR trail and triangle are separate layers. */
+    /* At zero the moving tip replaces the red face. The reset button keeps its label. */
+    &[data-at-zero] {
+      & #romb-reset {
+        --serp-pixels:var(--serp-frame);
+        &::before { display:none; }
+        &::after { background:#a5ed8c; }
+      }
+      & #romb-frame-control::before, & #romb-frame-control > .romb-frame-bits { visibility:hidden; }
+      & #romb-brand-frame-grip { bottom:var(--player-depth); }
     }
-    &[data-panel-ends] #romb-frame-control[data-seek-left]::after {
-      --speed-tip:calc(var(--speed-track-x) + var(--speed-x,0px));
-      --foot:calc(100% - var(--speed-half));
-      left:calc(var(--hub-target-x) - var(--frame-origin));
-      width:max(0px,calc(var(--speed-tip) - var(--hub-target-x)));
-      clip-path:polygon(0 0,100% 0,var(--foot) var(--player-depth),var(--foot) 100%,0 100%);
+    & #romb-frame-control {
+      --frame-tile:calc(var(--player-depth) * 63 / 32);
+      --frame-rim:#a5ed8c calc(50% + 1px),transparent 0;
+      --frame-face:var(--serp-frame,none) center bottom / var(--frame-tile) var(--frame-tile) no-repeat var(--frame-color,#000);
+      &:not([data-frame-filling]):has(> .romb-frame-bits:not([hidden])) { --frame-face:transparent; }
+      &[data-frame-filling] {
+        --frame-color:#125136;
+        &::after {
+          content:""; height:var(--player-depth);
+          left:calc(var(--frame-fill-start) - var(--frame-origin));
+          width:max(0px,var(--hub-target-x) - var(--frame-fill-start));
+          /* Follow the inner slope of the end button, leaving its face clear. */
+          clip-path:polygon(0 0,100% 0,100% 100%,min(100%,var(--frame-tile) / 2) 100%);
+          background:#103922;
+        }
+      }
+      &::before, & > .romb-frame-bits {
+        position:absolute; top:calc(var(--brand-guide-y) - var(--strip-height)); bottom:auto;
+        height:var(--player-depth); image-rendering:pixelated; pointer-events:none;
+      }
+      & > .romb-frame-bits { z-index:0; max-width:none; }
+      &::before {
+        content:""; z-index:1; width:var(--frame-tile);
+        left:calc(var(--hub-target-x) - var(--frame-origin)); translate:-50% 0;
+        clip-path:polygon(50% 0,100% 100%,0 100%);
+        background:
+          linear-gradient(135deg,var(--frame-rim)) left / 50% 100% no-repeat,
+          linear-gradient(225deg,var(--frame-rim)) right / 50% 100% no-repeat,
+          var(--frame-face);
+      }
+      &::after { content:none; }
     }
+    & #romb-brand-actual-frame::before { content:none; }
     & .romb-brand-label > span.romb-serp-brand { height:20px; }
     & .romb-serp-brand text { fill:#edf6fa; }
-    /* The opaque number interrupts the dotted guide at the rim. */
+    /* Keep the dotted guide visible between the two readouts. */
     & #romb-brand-frame-marker { mask-image:none; }
     & :is(#romb-brand-target-frame,#romb-brand-actual-frame) > span {
       /* The digits occupy 10 of the Mini face's 16 units. Trim the line padding. */
       font-size:20px; line-height:1; height:.625em; height:1cap;
       color:#fff; background:#000; text-shadow:none;
     }
-    /* Both readouts are centred on the same guide, touching opposite sides of the rim. */
-    & #romb-brand-actual-frame > span { top:0; bottom:auto; color:#79ff94; }
+    /* The grip stays centred. Move only the text, leaving the 4px guide clear. */
+    & #romb-brand-target-frame > span { transform:translateX(calc(50% + 2px)); }
+    & #romb-brand-actual-frame > span {
+      top:auto; bottom:100%; color:#79ff94; transform:translateX(calc(-100% - 2px));
+    }
+    &[data-frame-left] #romb-brand-target-frame > span { transform:translateX(calc(-50% - 2px)); }
+    &[data-frame-left] #romb-brand-actual-frame > span { transform:translateX(2px); }
+    /* Reset already shows zero. Preserve the size and hit area of the grip. */
+    &[data-panel-ends] #romb-brand-target-frame[data-zero] > span { opacity:0; }
   }
   @media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
     #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor .romb-brand-label {
@@ -1570,15 +1627,17 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   /* The heading is outside the automatic button formatter. */
   #rhomb-pendulum .romb-draft-name { width:max-content; height:16px; }
   #rhomb-pendulum .romb-draft-reload { flex:0 0 auto; }
-  /* Crop the reflected grid in place. Only the text runs darken the pattern. */
+  /* Keep the corner lattice visible between and around the glyphs. */
   #rhomb-pendulum .romb-draft-name.romb-hub-below {
-    --corner-width:256px; --corner-height:256px; --title-height:52px; --title-size:20px;
-    --hub-side:40px;
+    --corner-width:256px; --corner-height:256px; --title-height:32px; --title-size:18px;
+    --hub-side:64px;
+    /* Let the groups above the corner share a stacking context with the Hub link. */
+    z-index:auto;
     width:var(--corner-width); height:var(--corner-height); align-items:flex-start;
     &::before {
       content:""; position:absolute; inset:0; pointer-events:none;
       clip-path:polygon(0 0,100% 0,0 100%); image-rendering:pixelated;
-      background:var(--corner-ink,none) left top no-repeat;
+      background:var(--corner-ink,none) left top no-repeat; filter:brightness(.5);
     }
     & > .romb-draft-reload {
       position:relative; width:100%; height:var(--title-height);
@@ -1586,25 +1645,30 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       pointer-events:none; text-align:left;
       & .romb-draft-caption > * { pointer-events:auto; }
     }
-    /* Keep the Hub flush with both edges. Only its triangular face is clickable. */
+    /* Two perpendicular Pascal triangles meet at (32,32). Reuse the
+       corner's lattice at its original origin, with one hit area for both. */
     & > .romb-draft-hub {
-      --romb-font:"Zerk Serp Mini","Zerk Teletype",monospace;
-      position:absolute; top:0; left:0;
+      position:absolute; top:0; left:0; z-index:100;
       width:var(--hub-side); height:var(--hub-side);
       clip-path:polygon(0 0,100% 0,0 100%);
-      background:#136960; color:#baffee; place-items:start;
+      background:transparent;
       pointer-events:auto; cursor:pointer; touch-action:manipulation;
-      &::before, &::after { content:none; }
-      & > span {
-        margin:0; color:inherit; pointer-events:none;
-        font:400 16px/10px var(--romb-font); letter-spacing:0;
-        width:calc(var(--hub-side) - 10px); text-align:center;
+      &::before {
+        clip-path:none; mask:var(--corner-ink) left top no-repeat;
+        background:#50e7d8;
       }
-      &:is(:hover,:focus-visible) { background:#62f7d8; color:#041916; }
-      &:active { background:#fff; }
+      &::after { content:none; }
+      &:is(:hover,:focus-visible)::before { background:#aafff4; }
+      &:active::before { background:#fff; }
+    }
+    & .romb-draft-caption > span {
+      background:linear-gradient(90deg,transparent,#000c 22%,#000 50%,#000c 78%,transparent)
+        center calc(50% + .375em - .5ex) / 100% 1ex no-repeat;
     }
     & .romb-draft-caption > * {
-      background:rgb(0 0 0 / 88%); padding-inline:2px;
+      width:max-content; padding:0;
+      text-shadow:-1px -1px #000,0 -1px #000,1px -1px #000,
+        -1px 0 #000,1px 0 #000,-1px 1px #000,0 1px #000,1px 1px #000;
     }
   }
   #rhomb-pendulum .romb-draft-name .romb-draft-reload :is(.romb-draft-caption,small) {
@@ -1618,29 +1682,26 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       writing-mode:horizontal-tb; transform:none;
     }
     & .romb-draft-caption {
-      box-sizing:border-box; width:100%; padding-left:3px;
-      flex-direction:column; align-items:flex-start; gap:0;
+      box-sizing:border-box; width:100%; padding:0;
+      flex-direction:column; align-items:center; text-align:center; gap:2px;
     }
   }
-  /* Keep the title and version on the centreline of the full corner. */
+  /* Use the centre of the corner's 256px base for both text runs.
+     Leave the space between them transparent. */
   #rhomb-pendulum .romb-draft-controls:not([data-romb-draft-flow]) > .romb-draft-name.romb-hub-below {
     & > .romb-draft-reload {
-      & .romb-draft-caption {
-        align-items:center; text-align:center; padding:0 calc(var(--hub-side) + 4px); gap:10px; line-height:22px;
-        & > span { width:100%; padding:0; }
-      }
-      & small { font-size:16px; line-height:20px; }
+      top:12px;
+      align-items:flex-start;
+      & .romb-draft-caption { line-height:16px; gap:10px; }
+      & small { font-size:16px; line-height:14px; }
     }
   }
   /* Keep the phone's tab row clear beneath the caption. */
   #rhomb-pendulum [data-romb-draft-flow] > .romb-hub-below {
     position:relative; --corner-height:36px; --corner-width:176px;
     --title-face:"Zerk Serp Mini"; --title-height:36px; --title-size:14px;
-    --hub-side:36px;
-    & > .romb-draft-reload {
-      align-items:flex-start; padding-top:1px;
-      & .romb-draft-caption { padding-left:calc(var(--hub-side) + 2px); }
-    }
+    --hub-side:32px;
+    & > .romb-draft-reload { align-items:flex-start; }
   }
 
   #rhomb-pendulum .romb-group-panel .gz-pair > button.gz-half { height:var(--serp-height); min-height:0; }
@@ -2210,6 +2271,16 @@ html.romb-hub-scene:not(.romb-hub-zen) #rhomb-pendulum #romb-hub-watermark.romb-
   }
 }
 
+/* The small play button must receive a tap even when the frame grip
+   crosses it. Keep the corners clear for the underlying scrubber. */
+html.romb-draft-two:not(.romb-hub-scene) #rhomb-pendulum #romb-hub-brand-anchor:not([data-split-play]) > .romb-play-cell {
+  z-index:8; pointer-events:none;
+  & > #romb-play:enabled {
+    clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    cursor:pointer; touch-action:none;
+  }
+}
+
 /* Keep the measured play cell at strip height. The larger control extends
    one strip above it, with its horizontal diagonal on the strip edge. */
 html.romb-draft-two:not(.romb-hub-scene) #romb-hub-brand-anchor[data-split-play] {
@@ -2303,8 +2374,16 @@ html.romb-draft-two #rhomb-pendulum #romb-board.romb-field-without-background { 
 
 /* Anchor the ink to the triangle base, independently of the draggable hit area. */
 html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) #rhomb-pendulum {
+  & #romb-top-play .top-frame { stroke:#fff !important; stroke-width:1px !important; }
   & .romb-top-tab[data-tab-edge] {
+    /* Keep every tab at full brightness, including the unlabelled palette.
+       White belongs to the rim only. Icons keep their own ink. */
+    --tab-muted-filter:none;
+    --tab-muted-opacity:1;
+    --tab-line:1px !important;
     padding:0 !important;
+    box-shadow:none;
+    &::after { --tab-ink:#fff; }
     &[data-tab-edge="top"] {
       --tab-align:flex-start; align-items:flex-start !important;
       & .romb-tab-symbol { top:0; bottom:auto; }
@@ -2316,16 +2395,9 @@ html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) #rhomb-pendulum {
     &[data-romb-tab="background"] { --tab-label:#79efd0; }
     &[data-romb-tab="wave"] { --tab-label:#c6acff; }
     &[data-romb-tab="manual"] { --tab-label:#ffce79; }
-    &:has(> .romb-tab-caption) {
-      --tab-muted-filter:none;
-      --tab-muted-opacity:1;
-      --tab-ink:#fff !important;
-      &[data-feedback]::before { color:#fff; }
-      /* The two sloping sides meet the background directly at the base. */
-      box-shadow:none;
-      &:is([aria-pressed=true],[aria-expanded=true],:focus-visible,:active) {
-        background-color:color-mix(in srgb,var(--tab-edge) 26%,#000) !important;
-      }
+    &[data-feedback]:has(> .romb-tab-caption)::before { color:#fff; }
+    &:is([aria-pressed=true],[aria-expanded=true],:focus-visible,:active,.romb-search-tab[open] > .romb-top-tab) {
+      background-color:color-mix(in srgb,var(--tab-edge) 26%,#000) !important;
     }
     &:is([data-tab-edge="top"],[data-tab-edge="bottom"]) { justify-content:center; }
     & .romb-tab-caption { flex:none; pointer-events:none; white-space:nowrap; }
@@ -2336,8 +2408,11 @@ html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) #rhomb-pendulum {
   }
   @media (pointer:coarse) {
     /* The touch target can extend beyond the painted triangle. */
-    &.romb-draft-mobile .romb-top-tab:has(> .romb-tab-caption) {
-      &:is([aria-pressed=true],[aria-expanded=true],:focus-visible,:active) { background-color:transparent !important; }
+    &.romb-draft-mobile .romb-top-tab[data-tab-edge] {
+      &:is([aria-pressed=true],[aria-expanded=true],:focus-visible,:active,.romb-search-tab[open] > .romb-top-tab) {
+        background-color:transparent !important;
+        &::after { background-color:color-mix(in srgb,var(--tab-edge) 26%,#000); }
+      }
     }
   }
   & #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-speed-value > span {
@@ -2347,6 +2422,12 @@ html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) #rhomb-pendulum {
   & .romb-compact-transport #romb-reset {
     padding:0;
     & > * { display:none; }
+    & > span[aria-hidden="true"] {
+      display:block; position:absolute; z-index:1; pointer-events:none;
+      left:50%; top:calc(200% / 3); translate:-50% -50%;
+      font:400 min(20px,calc(var(--edge-depth,32px) * .625))/.625 "Zerk Serp Mini","Zerk Teletype",monospace;
+      letter-spacing:0; color:white; background:black; padding-inline:2px;
+    }
     &::before, &::after {
       content:""; display:block; position:absolute; inset:0; pointer-events:none; background:#000;
     }

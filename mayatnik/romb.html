@@ -54,7 +54,7 @@
   <script defer src="mayatnik-rhomb-pattern-colors.js?v=858"></script>
   <script defer src="mayatnik-rhomb-color-presets.js?v=001"></script>
   <script defer src="../_js/group-header.js?v=2"></script>
-  <script defer src="mayatnik-rhomb-groups.js?v=933"></script>
+  <script defer src="mayatnik-rhomb-groups.js?v=1097"></script>
   <script defer src="mayatnik-rhomb-zen-layout.js?v=1039"></script>
   <link rel="stylesheet" href="../_js/zerkalius-watermark.css?v=010">
   <script defer src="../_js/zerkalius-watermark.js?v=012"></script>
@@ -99,14 +99,15 @@
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=003"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=908"></script>
-  <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=1060">
-  <script defer src="mayatnik-rhomb-builder.js?v=1048"></script>
+  <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=1123">
+  <script defer src="rhomb-free-maps.js?v=1123"></script>
+  <script defer src="mayatnik-rhomb-builder.js?v=1124"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="rhomb-transport.js?v=1065"></script>
-  <script defer src="rhomb-parity-strip.js?v=1061"></script>
-  <link rel="stylesheet" href="level-scale.css?v=1050">
-  <script defer src="level-scale.js?v=1050"></script>
-  <script defer src="rhomb-ink-lab.js?v=1061"></script>
+  <script defer src="rhomb-transport.js?v=1105"></script>
+  <script defer src="rhomb-parity-strip.js?v=1132"></script>
+  <link rel="stylesheet" href="level-scale.css?v=1135">
+  <script defer src="level-scale.js?v=1135"></script>
+  <script defer src="rhomb-ink-lab.js?v=1132"></script>
   <script defer src="rhomb-selection.js?v=966"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=808"></script>
@@ -128,12 +129,13 @@
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
   <script defer src="rhomb-3d.js?v=759"></script>
   <script defer src="rhomb-serp-squares.js?v=839"></script>
-  <script defer src="rhomb-four-triangles.js?v=1060"></script>
+  <script defer src="rhomb-four-triangles.js?v=1111"></script>
+  <script defer src="rhomb-four-maps.js?v=1114"></script>
   <script defer src="rhomb-side-frames.js?v=004"></script>
   <script defer src="rhomb-button-search.js?v=820"></script>
   <script defer src="rhomb-pass-strip.js?v=951"></script>
   <script defer src="hub-optics.js?v=15"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1071"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1135"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -4028,7 +4030,7 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=1071">
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=1132">
   <script defer src="../_js/serp-button-text.js?v=1058"></script>
 </head>
 <body>
@@ -4049,7 +4051,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=1071">Инструкция</a>
+      <a href="romb-instruction.html?v=1135">Инструкция</a>
       <a href="level-scale.html?n=256&amp;fit=1">Шкала вложенной чётности</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
@@ -5340,13 +5342,8 @@
         <button type="button" class="gz-hx" id="romb-construction-reset" hidden
           aria-label="Сбросить сборку на начальные значения" title="Исходные размеры, четыре треугольника в центре, вверх по очереди 1234"><span class="gz-nm">Сброс</span></button>
         <details id="romb-four-presets" class="romb-route-picker" hidden>
-          <summary class="gz-hx" title="Движение четырёх фигур, битовые пазлы и кадры фильмов"><span class="gz-nm">Заготовки</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
-          <div class="romb-route-options" role="group" aria-label="Заготовки движения и сцены">
-            <button type="button" class="gz-hx" data-four-preset="through" title="Все вместе по осям ↓ ← ↑ → через центр в обе стороны. Длина хода сохраняется."><span class="gz-nm">Через центр</span></button>
-            <button type="button" class="gz-hx" data-four-preset="clockwise" title="Все вместе по сторонам → ↓ ← ↑ по часовой, через центр и обратно"><span class="gz-nm">Вбок по часовой</span></button>
-            <button type="button" class="gz-hx" data-four-preset="1234" aria-label="По очереди 1234" title="По очереди 1234. Верхняя, правая, нижняя, левая."><span class="gz-nm">1 → 2 → 3 → 4</span></button>
-            <button type="button" class="gz-hx" data-four-preset="1324" aria-label="По очереди 1324" title="По очереди 1324. Верхняя, нижняя, правая, левая."><span class="gz-nm">1 → 3 → 2 → 4</span></button>
-            <button type="button" class="gz-hx" data-four-preset="together" title="Все четыре фигуры делают шаг на одном кадре"><span class="gz-nm">Одновременно</span></button>
+          <summary class="gz-hx" title="Битовые пазлы и кадры фильмов"><span class="gz-nm">Пазлы и видео</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>
+          <div class="romb-route-options" role="group" aria-label="Пазлы и видео">
             <button type="button" class="gz-hx" data-four-gallery="puzzles" hidden aria-haspopup="dialog" aria-controls="romb-presets-gallery" title="Открыть заготовки битовых пазлов"><span class="gz-nm">Битовые пазлы</span></button>
             <button type="button" class="gz-hx" data-four-gallery="films" hidden aria-haspopup="dialog" aria-controls="romb-presets-gallery" title="Открыть кадры пяти фильмов за 23 декабря"><span class="gz-nm">Видео · 23.12</span></button>
           </div>
@@ -5657,7 +5654,7 @@
           <div class="romb-step-count" role="group" aria-label="Шаги">
             <button type="button" class="romb-frame-step" id="romb-step-back" aria-label="Шаг назад" aria-keyshortcuts="ArrowLeft">◂</button>
             <button type="button" id="romb-step-minus" aria-label="Уменьшить число проходов по выбранному разряду" disabled>‹</button>
-            <input id="romb-step-size" aria-label="Проходов за шаг" type="text" inputmode="numeric" maxlength="5"
+            <input id="romb-step-size" aria-label="Проходов за шаг" type="text" inputmode="numeric" autocomplete="off" maxlength="5"
               role="spinbutton" aria-valuemin="1" aria-valuemax="16384" aria-valuenow="1" value="1"
               title="Число проходов за шаг. Стрелки и колёсико меняют выбранный разряд.">
             <button type="button" id="romb-step-plus" aria-label="Увеличить число проходов по выбранному разряду">›</button>

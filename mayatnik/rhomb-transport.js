@@ -111,6 +111,13 @@ window.RhombTransport = (() => {
     }
   }
 
+  // Keep saved step numbers compatible with the original delay curve.
+  const speedStops=[0,12,24,36,48,60,72,84,96,104,110,115,116];
+  const intervals=speedStops.length-1;
+  function speedPosition(step) {
+    const nearest=speedStops.reduce((a,b)=>Math.abs(a-step)<=Math.abs(b-step)?a:b);
+    return speedStops.indexOf(nearest)/intervals;
+  }
   function bindSpeed(speed, speedValue, modern, preview = null, clickMax = false) {
     // In Romb-2 the two fastest modes share the rightmost position.
     // Numeric values and native keyboard increments remain 0…117.
@@ -131,10 +138,11 @@ window.RhombTransport = (() => {
         ? speedGrip.start + (x - speedGrip.x) / (preview && travel > 0 ? travel : Math.max(90, travel))
         : (x - hubSliderThumbHalf) / Math.max(1, travel), 0, 1);
       if (fastPress && Math.hypot(event.clientX-fastPress.x,event.clientY-fastPress.y)>3) fastPress=null;
-      const value = clickMax ? (fastPress ? speed.valueAsNumber : Math.round(position*116))
+      const keep=fastPress || (speedGrip && Math.abs(x-speedGrip.x)<1);
+      const value = clickMax ? (keep ? speed.valueAsNumber : speedStops[Math.round(position*intervals)])
         : position >= 0.96 ? speedLimit : Math.round(Math.min(1, position / 0.92) * 116);
       if (preview) {
-        preview(value,position,width);
+        preview(value,clickMax ? speedPosition(value) : position,width);
         return value;
       }
       if (speed.valueAsNumber === value) return;
@@ -153,7 +161,7 @@ window.RhombTransport = (() => {
       const onGrip=event.currentTarget===speedValue || x>=bounds.width-hubSliderThumbWidth;
       if (clickMax && speed.valueAsNumber>=116 && onGrip) fastPress={x:event.clientX,y:event.clientY};
       if (event.currentTarget === speedValue || fastPress || (atScreen && onGrip)) {
-        speedGrip={x,start:clickMax ? Math.min(1,speed.valueAsNumber/116)
+        speedGrip={x,start:clickMax ? speedPosition(speed.valueAsNumber)
           : speed.valueAsNumber===117 ? 1 : .92*speed.valueAsNumber/116};
       }
       speedPointer = event.pointerId;
@@ -423,7 +431,7 @@ window.RhombTransport = (() => {
     return {controls, strobeManualButton, strobeAutoButton};
   }
 
-  function mountBrand({host, byId, draftTwo, branded, controls, mountStrobeShortcuts,
+  function mountBrand({host, byId, frameTriangle, draftTwo, branded, controls, mountStrobeShortcuts,
                        onAnchor, onFrameGuide, getFrames, syncFrameSlider, fieldBoard}) {
     const {transport,playCell,loopMenu,footerSpeed}=controls;
     const frameControl=byId("romb-frame-control"), frameSlider=byId("romb-frame-slider");
@@ -575,6 +583,7 @@ window.RhombTransport = (() => {
         const surface = handset || hubMobile ? brandAnchor : targetFrame;
         let drag, skipClick = false;
         function engageFrame() {
+          frameTriangle?.reset();
           drag.active = true;
           frameControl.toggleAttribute("data-scrubbing",true);
           brandAnchor.toggleAttribute("data-frame-drag",true);
@@ -621,6 +630,7 @@ window.RhombTransport = (() => {
           if (event.type === "pointerup") moveFrame(event);
           if (event.type === "pointercancel") scrubPreview = null;
           skipClick = drag.active;
+          if (drag.active) frameTriangle?.reset();
           const target = scrubPreview?.target ?? drag.value;
           const changed = target !== drag.value;
           scrubPreview = null;
@@ -676,11 +686,20 @@ window.RhombTransport = (() => {
       // The right slope belongs to the end of the scale, not the moving thumb.
       const panel = fieldGuide && !hubPlayer ? document.createElementNS(ns, "svg") : null;
       const playEdges = panel && document.createElementNS(ns, "path");
+      const speedFace = panel && document.createElementNS(ns,"path");
+      const ticks = panel && document.createElementNS(ns,"path");
       if (panel) {
+        // The reset label is fixed. Only the frame counter follows the thumb.
+        const resetIcon = byId("romb-reset").querySelector('span[aria-hidden="true"]');
+        if (resetIcon) resetIcon.textContent = "0";
         panel.classList.add("romb-player-backing");
         panel.setAttribute("aria-hidden", "true");
         playEdges.classList.add("romb-play-extension");
-        panel.append(document.createElementNS(ns, "path"), playEdges);
+        speedFace.setAttribute("fill","#0b201d");
+        speedFace.setAttribute("stroke","none");
+        ticks.setAttribute("stroke","#80b9a5");
+        ticks.setAttribute("stroke-width","1");
+        panel.append(document.createElementNS(ns, "path"), speedFace, ticks, playEdges);
         brandAnchor.prepend(panel);
       }
       let fieldBottom = null;
@@ -724,6 +743,7 @@ window.RhombTransport = (() => {
       function pointerBase(top) {
         return compact ? playBounds.bottom : top - (draftTwo ? 0 : 3);
       }
+      let lastShownFrame, movingLeft = false;
       updateBrandFramePresentation = (x, actualX = x, {actual,target} = getFrames()) => {
         if (scrubPreview) ({x,target} = scrubPreview);
         const targetValue = formatter.format(target ?? actual), actualValue = formatter.format(actual);
@@ -732,6 +752,13 @@ window.RhombTransport = (() => {
         actualMarker.hidden = target === null || target === actual;
         actualFrame.hidden = actualMarker.hidden;
         if (!playBounds) return;
+        // Dock the visible zero tip at Reset without changing the slider's range or XNOR coordinates.
+        const trackX=x;
+        if (panel) {
+          const atZero=(target ?? actual)===0 && playBounds.resetX!=null;
+          brandAnchor.toggleAttribute("data-at-zero",atZero);
+          if (atZero) x=playBounds.resetX;
+        }
         if (serpBrand) brandAnchor.style.setProperty("--hub-target-x",x+"px");
         if (hubPlayer) {
           // Only the calculated tip travels. Both readouts stay at the destination.
@@ -740,9 +767,16 @@ window.RhombTransport = (() => {
           actualFrame.toggleAttribute("data-lower-label",!actualFrame.hidden && actualX<x);
         }
         if (panel) {
-          // Use the seek direction even if the two frames round to the same pixel.
-          frameControl.toggleAttribute("data-seek-right", !actualMarker.hidden && target > actual);
-          frameControl.toggleAttribute("data-seek-left", !actualMarker.hidden && target < actual);
+          // Follow the slider, not the replay from an earlier checkpoint.
+          // Hold the last direction while the destination stays put.
+          const shown = target ?? actual;
+          targetFrame.toggleAttribute("data-zero", shown === 0);
+          const from = lastShownFrame ?? actual;
+          if (shown !== from) movingLeft = shown < from;
+          // Only the visible tip moves the XNOR cone, never the green counter.
+          frameTriangle?.position(trackX - playBounds.trackLeft - hubSliderThumbHalf, !!scrubPreview, shown !== from);
+          lastShownFrame = shown;
+          brandAnchor.toggleAttribute("data-frame-left", movingLeft);
         } else if (draftTwo) {
           // Both positions already include the half-thumb inset and share the anchor origin.
           frameControl.style.setProperty("--frame-gap-width", (actualMarker.hidden ? 0 : Math.abs(x-actualX)) + "px");
@@ -775,7 +809,7 @@ window.RhombTransport = (() => {
         actualMarker.style.height = actualHeight + (compact ? 0 : labelLift) + "px";
         targetFrame.style.left = x + "px";
         if (!hubPlayer) targetFrame.style.top = targetBase + "px";
-        // Stack the two numbers at the destination. Keep the progress marker at actualX.
+        // Both labels share the destination. The progress marker stays at actualX.
         actualFrame.style.left = (hubPlayer || (onGuide && serpBrand) ? x : actualX) + "px";
         if (!hubPlayer) actualFrame.style.top = onGuide ? "var(--panel-guide)" : actualBase - labelLift + "px";
         if (draftTwo) {
@@ -799,6 +833,7 @@ window.RhombTransport = (() => {
         const start = Math.min(name.left, domain.left), top = Math.min(name.top, domain.top, playRect.top);
         if (!name.width || !domain.width) return;
         const button=play.getBoundingClientRect();
+        let resetX;
         if (draftTwo && fieldBoard) {
           // Reserve space for the play diamond even above the filled strip.
           const controlsTop = panel ? Math.min(anchor.top,button.top-button.height) : anchor.top;
@@ -809,7 +844,11 @@ window.RhombTransport = (() => {
         }
         frameControl.style.left = start - anchor.left + "px";
         frameControl.style.top = top - anchor.top + "px";
-        frameControl.style.width = Math.max(name.right, domain.right) - start + "px";
+        // Align the thumb centre with the leading corner of Step on the desktop strip.
+        const stepRect = panel && draftTwo ? stepCounter.getBoundingClientRect() : null;
+        const end = stepRect?.width && stepRect.left >= Math.max(playRect.right, domain.right)
+          ? stepRect.left + hubSliderThumbHalf : Math.max(name.right, domain.right);
+        frameControl.style.width = end - start + "px";
         frameControl.style.height = Math.max(name.bottom, domain.bottom, playRect.bottom) - top + "px";
         // The mobile anchor has a border and the labels can be taller than Play.
         if (serpBrand) {
@@ -854,13 +893,16 @@ window.RhombTransport = (() => {
                 const from=left+reset.width/2;
                 const trackX=track.left-anchor.left-brandAnchor.clientLeft;
                 const to=trackX+sliderThumbX(track.width,100);
-                // The fill follows the moving speed triangle. The rim stays at the end of the track.
-                frameControl.style.setProperty("--reset-tip",from+"px");
-                frameControl.style.setProperty("--reset-half",reset.width/2+"px");
-                frameControl.style.setProperty("--speed-track-x",trackX+"px");
+                // Fill between the two end tips, not the edges of the slider hit area.
+                frameControl.style.setProperty("--frame-fill-start",from+"px");
+                resetX=from;
                 const right=to+reset.width/2;
                 const y=button.top-anchor.top-brandAnchor.clientTop, bottom=y+button.height;
                 const edge=Math.max(bottom,innerHeight-anchor.top-brandAnchor.clientTop);
+                const first=trackX+sliderThumbX(track.width,0);
+                speedFace.setAttribute("d",`M${first} ${y+.5} H${to} L${right-.5} ${bottom} H${first-reset.width/2} Z`);
+                ticks.setAttribute("d",Array.from({length:intervals+1},(_,i)=>
+                  `M${first+(to-first)*i/intervals} ${y+1}v${i%3?2:4}`).join(" "));
                 panel.firstElementChild.setAttribute("d",
                   "M"+left+" "+edge+" V"+bottom+" L"+from+" "+y+" H"+to+" L"+right+" "+bottom+" V"+edge+" Z");
               } else {
@@ -872,12 +914,15 @@ window.RhombTransport = (() => {
           }
           if (serpBrand) brandAnchor.style.setProperty("--strip-height", button.height / 2 + "px");
         }
-        playBounds = {playTop:button.top-anchor.top-brandAnchor.clientTop,
+        playBounds = {resetX,playTop:button.top-anchor.top-brandAnchor.clientTop,
           originY:anchor.top+brandAnchor.clientTop,
           trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
           bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
-        if (panel) frameControl.style.setProperty("--frame-origin",playBounds.trackLeft+"px");
+        if (panel) {
+          frameControl.style.setProperty("--frame-origin",playBounds.trackLeft+"px");
+          frameTriangle?.resize(frameSlider.clientWidth - hubSliderThumbWidth, button.height, hubSliderThumbHalf);
+        }
         if (fieldGuide) positionFrameGuide();
         frameControl.style.setProperty("--brand-track-height", playRect.height + "px");
         for (const entry of textMasks) {
@@ -909,6 +954,6 @@ window.RhombTransport = (() => {
       : Math.round(115 * (position <= 0 ? 16 ** -position : (16 / 115) ** position));
   }
 
-  return {delayAt,hubSliderThumbWidth,hubSliderThumbHalf,sliderThumbX,syncSliderOutline,
+  return {delayAt,speedPosition,hubSliderThumbWidth,hubSliderThumbHalf,sliderThumbX,syncSliderOutline,
           mountControls,mountStrobe,mountBrand,mountStepEditor,bindSpeed};
 })();

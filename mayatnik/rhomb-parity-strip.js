@@ -1101,8 +1101,13 @@
       const ratio=bounds.reduce((sum,b)=>sum+(b.turns%2 ? b.width/b.height : b.height/b.width),0);
       root.toggleAttribute('data-comparing',compare);
       const mono=onField() && !stacked();
-      original.tabIndex=!grid && compare ? 0 : -1;
-      original.title=mono ? 'ЧБ · все исходные биты без раскраски' :
+      const selectable=mono && !mixOnly;
+      original.tabIndex=selectable || (!grid && compare) ? 0 : -1;
+      original.setAttribute('role',selectable || !grid ? 'button' : 'img');
+      if (selectable) original.setAttribute('aria-pressed',String(options().monochrome));
+      else original.removeAttribute('aria-pressed');
+      original.toggleAttribute('data-selected',selectable && options().monochrome);
+      original.title=mono ? 'ЧБ · показать все исходные биты на основном поле' :
         grid ? 'Основное поле' : 'Вернуть оригинал на основное поле';
       original.setAttribute('aria-label',original.title);
       if (onField()) {
@@ -1239,11 +1244,12 @@
     function close(){
       if (root.hidden) return;
       const wasOpen=isOpen();
+      // Capture the centre before disabling the queue clears its current step.
+      setActive(false);
+      root.hidden=true;
       queue?.enable(false);
       if (expanded) setOverview(false);
-      setActive(false);
       clear();
-      root.hidden=true;
       if (levelRail) afterReturn.before(levelRail);
       blocked.hidden=true;
       dock();
@@ -1306,7 +1312,13 @@
       all.onclick=()=>choose(null);
       original.setAttribute('role','button');
       original.onclick=()=>{ if (gallery() && options().parityOnly) choose(null); };
-    } else original.setAttribute('role','img');
+    } else {
+      original.onclick=event=>{
+        if (!onField() || stacked() || mixOnly) return;
+        event.stopPropagation();
+        choose(null);
+      };
+    }
     original.addEventListener('keydown',event=>{
       if (event.key==='Enter' || event.key===' ') {
         event.preventDefault();
@@ -1573,7 +1585,7 @@
         const sourceDepth=stacked() ? stack?.items[0].card.depth : cards[0]?.depth;
         const mainCopy=stacked();
         const level=stacked() ? options().queueLevel : undefined;
-        const mono=inline && !stacked();
+        const mono=inline && (!stacked() || options().monochrome);
         if (gallery() && depth===sourceDepth) {
           centre=previewTarget(originalCanvases[block],original,2,width,height,turns);
         }
@@ -1671,7 +1683,7 @@
       if (!onField()) caption.textContent=current.kind+' '+current.number+' · 1–'+maxDepth;
       // Moving a drawing inside an unchanged extent does not move the
       // control groups. Resizes and group drags already call arrange().
-      const key=onField() ? [Number(columnMode),only?.side,only?.depth,o.queueLevel,o.mixing,...o.rankMix.masks].join('/') : '';
+      const key=onField() ? [Number(columnMode),only?.side,only?.depth,o.queueLevel,o.mixing,o.monochrome,...o.rankMix.masks].join('/') : '';
       if (key && key===inlineKey && !layoutChanged && (stacked() ? stack : fieldArea && !fieldArea.column)) {
         schedule();
         return;

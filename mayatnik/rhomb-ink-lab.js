@@ -191,7 +191,7 @@
       const mask=saved?.rankMix?.masks?.[side];
       return Number.isInteger(mask) && mask>=0 && mask<=lastLevel ? mask : 0;
     })};
-    return {followDepth,followMinus,gradients,parityOnly,rankMix,scaleSelection:saved?.scaleSelection===true,levelPalette,nestedParity,parityDepth,zeroNestedParity,zeroParityDepth,
+    return {followDepth,followMinus,gradients,parityOnly,rankMix,monochrome:saved?.monochrome===true,scaleSelection:saved?.scaleSelection===true,levelPalette,nestedParity,parityDepth,zeroNestedParity,zeroParityDepth,
       hiddenBits,hiddenLevels,colors,zeroPalette,zeroColor,zeroColors,zeroBrightness,
       fresh,old,ageOnly,ageRule,steadyOpacity,freshColor,oldColor,...ageSettings};
   }
@@ -253,9 +253,14 @@
     const grayShades=new Map(), limits=[1,1];
     let five=false, stripStep=null, stripActive=false;
     const firstPart={side:1,depth:1};
-    const mixing=()=>stripActive && !stripStep && o.rankMix.enabled;
-    const singlePart=()=>stripStep ? (stripStep.depth ? stripStep : null) :
-      mixing() ? null : o.parityOnly || (stripActive && !o.scaleSelection ? firstPart : null);
+    // Closing the strip hides controls only. Keep the effective filter on the
+    // live field without replacing the user's saved ranges or queue.
+    let heldView=null;
+    const soloLevel=()=>heldView ? heldView.level : stripStep?.level;
+    const mixing=()=>heldView ? heldView.mix : stripActive && !stripStep && o.rankMix.enabled;
+    const monochrome=()=>o.mode==='levels' && o.monochrome && (heldView ? heldView.mono : !stripStep && !mixing());
+    const singlePart=()=>heldView ? heldView.part : stripStep ? (stripStep.depth ? stripStep : null) :
+      mixing() || monochrome() ? null : o.parityOnly || (stripActive && !o.scaleSelection ? firstPart : null);
     const recent=new Map();
     function stopHistory() {
       historyJob?.abort();
@@ -477,10 +482,14 @@
     }
     // Visibility applies to the final bit, independently of level numbers and colours.
     function hidesBit(bit) {
+      return !monochrome() && paletteHidesBit(bit);
+    }
+    function paletteHidesBit(bit) {
       return o.mode==='levels' && bit>=0 && !!(o.hiddenBits & (1<<bit));
     }
     function outsideParity(n) {
-      if (stripStep?.level!==undefined) return n!==stripStep.level;
+      const level=soloLevel();
+      if (level!==undefined) return n!==level;
       if (mixing()) {
         // Each source cell is included once if any selected bit matches.
         const masks=o.rankMix.masks;
@@ -490,7 +499,7 @@
       return only && bitAt(n,only.depth)!==only.side;
     }
     function originalInk(f,k,force=false) {
-      if (hidesBit(f.val[k])) return 0;
+      if (paletteHidesBit(f.val[k])) return 0;
       const v=f.ink[k];
       const isNew=changed(f,k);
       if (hiddenByStep(isNew)) return 0;
@@ -740,6 +749,7 @@
       }
       function update(next) {
         const prior=o.mode;
+        heldView=null;
         o=settings(next);
         if (!levelsOnly && prior!=='levels' && o.mode==='levels') previousMode=prior;
         levelInks.clear();
@@ -1170,7 +1180,12 @@
         levelInks.delete(n); levelInks.delete(-1-n);
         saveColors();
       }
-      function saveColors() {
+      function saveColors(showOriginal=false) {
+        // Changing a colour or filter returns to the palette without modifying
+        // its saved values when the original bitmap is selected.
+        o.monochrome=showOriginal;
+        if (heldView && (heldView.ranges!==o.hiddenLevels || heldView.selection!==o.parityOnly ||
+            heldView.ranks!==o.rankMix)) heldView=null;
         preparePalettes();
         renderTable();
         try { localStorage.setItem(storage,JSON.stringify(o)); } catch {}
@@ -2135,8 +2150,15 @@
         strip=window.RhombParityStrip.mount({
           board,settings,levelGroups,levelDock,afterReturn,levelRail,paletteBounds,grid,gridItems,redraw,traceFieldOutline,bitAt,originalInk,
           outsideParity,
-          setActive(active){ stripActive=!!grid && active; },
-          options:()=>({...o,parityOnly:singlePart(),mixing:mixing(),queueLevel:stripStep?.level}),
+          setActive(active){
+            if (active) heldView=null;
+            else if (stripActive && o.mode==='levels') {
+              heldView={mono:monochrome(),level:stripStep?.level,part:singlePart(),mix:mixing(),
+                ranges:o.hiddenLevels,selection:o.parityOnly,ranks:o.rankMix};
+            }
+            stripActive=!!grid && active;
+          },
+          options:()=>({...o,monochrome:monochrome(),parityOnly:singlePart(),mixing:mixing(),queueLevel:stripStep?.level}),
           setMix(masks,enabled){
             o.rankMix={masks,enabled};
             saveColors();
@@ -2155,7 +2177,10 @@
           select(part) {
             o.scaleSelection=false;
             o.parityOnly=part && {...part,fixed:true};
-            saveColors();
+            // In the on-field grid, the unfiltered card is the raw B/W source.
+            const showOriginal=!!grid && part===null;
+            if (showOriginal) o.rankMix.enabled=false;
+            saveColors(showOriginal);
           },
           colour(n,bit) {
             const one=colorAt(n);
@@ -2243,7 +2268,7 @@
         stripButton.innerHTML='<span aria-hidden="true">Л</span>';
         stripButton.dataset.userLabel='';
         stripButton.setAttribute('aria-label','Показать или скрыть ленту разрядов на поле');
-        if (grid) stripButton.setAttribute('aria-description','Esc — выйти из ленты, сохранив палитру.');
+        if (grid) stripButton.setAttribute('aria-description','Esc — закрыть ленту и оставить выбранную раскраску на поле.');
         stripButton.setAttribute('aria-controls','romb-parity-strip');
         stripButton.setAttribute('aria-pressed','false');
         window.addEventListener('storage',e=>{if (e.key===presetKey) renderPresets();});
@@ -2660,6 +2685,7 @@
       panStrip:(dx,dy)=>strip?.pan(dx,dy),
       stripViewport:()=>strip?.viewport(),
       capture:()=>({...o}),load:(value,{persist=true}={})=>{
+        heldView=null;
         o=settings(value);
         clearHistory();
         levelInks.clear();
@@ -2674,14 +2700,16 @@
       get bytes(){return o.mode==='off'?0:o.mode==='levels'||o.clock!=='row'?8:4;},
       hidesBit,
       hides(f,k) {
-        return o.mode==='levels' && f.ink && (outsideParity(f.ink[k]) || (stripStep?.level===undefined && o.hiddenLevels.length>0 && levelWord(f.ink[k])===0) ||
+        return o.mode==='levels' && !monochrome() && f.ink && (outsideParity(f.ink[k]) || (soloLevel()===undefined && o.hiddenLevels.length>0 && levelWord(f.ink[k])===0) ||
           ((o.ageOnly || !o.steadyOpacity) && hiddenByStep(changed(f,k))));
       },
       ink(f,k) {
         const v=f.ink?.[k];
         if (o.mode==='levels') {
-          if (v===undefined || f.val[k]<0 || outsideParity(v)) return 0;
-          return originalInk(f,k,stripStep?.level!==undefined);
+          if (f.val[k]<0) return 0;
+          if (monochrome()) return f.val[k] ? 0xffffffff : 0xff000000;
+          if (v===undefined || outsideParity(v)) return 0;
+          return originalInk(f,k,soloLevel()!==undefined);
         }
         return painted(v)?(0xff000000|(v&RGB))>>>0:0;
       }};

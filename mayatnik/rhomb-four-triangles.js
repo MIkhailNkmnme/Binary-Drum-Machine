@@ -9,8 +9,16 @@
   const rebuild = value => value==="center" || value==="edge" ? value : "tip";
   const fixedTip = options => options?.vertexRoute==="construction" && options.fourRebuild==="edge";
   const axial = (side,arrow) => arrows.indexOf(arrow)%2===side%2;
-  function movement(options) {
-    const moves=directions(options.fourDirections);
+  const paired = options => options?.vertexRoute==="construction" && options.fourLayout==="pair" && !!options.fourB;
+  function layout(value) {
+    return value==="full" || value==="pair" ? value : "pin";
+  }
+  function second(value) {
+    return Number.isSafeInteger(value?.travel) && value.travel>0 && value.travel<=1000000
+      ? {travel:value.travel,directions:directions(value.directions)} : null;
+  }
+  function movement(options,bank=0) {
+    const moves=directions(bank && paired(options) ? options.fourB.directions : options.fourDirections);
     // A moving base has one degree of freedom. Keep the original lateral
     // arrows for when the user switches back to moving the tip.
     return fixedTip(options) ? Array.from(moves,(a,i)=>axial(i,a) ? a : arrows[(i+2)%4]).join("") : moves;
@@ -53,7 +61,9 @@
   function dimensions(rows, travel = 0, moves, options) {
     // Reserve both margins of each used axis to keep the apex in the
     // middle cell. The initial square has exactly 2N-1 cells per side.
-    const axes=fixedTip(options) ? arrows : directions(moves), side=2*rows-1;
+    const twin=paired(options);
+    if (twin) travel=Math.max(travel,options.fourB.travel);
+    const axes=fixedTip(options) ? arrows : directions(moves)+(twin ? movement(options,1) : ""), side=2*rows-1;
     const columns = travel ? side+(/[←→]/.test(axes) ? 2*travel : 0) : 4*rows-3;
     const height = travel ? side+(/[↑↓]/.test(axes) ? 2*travel : 0) : columns;
     return {rows, columns, height, openWidth:false, openHeight:false,
@@ -65,13 +75,22 @@
     return r - Math.abs(t % (2*r) - r);
   }
 
-  function distance(rows,{W,H},options) {
+  function distance(rows,{W,H,fourTravel},options,bank=0) {
+    if (paired(options)) return bank ? options.fourB.travel : fourTravel;
     return (Math.max(W,H)-(2*extent(rows,options)-1))/2;
   }
 
   function period(rows, options, field) {
     const {fourPath,fourPace}=options;
-    if (fourPath === "vertical") return distance(rows,field,options) * (fourPace==="through" ? 4 : fourPace==="together" ? 2 : 8);
+    if (fourPath === "vertical") {
+      let length=distance(rows,field,options);
+      if (paired(options)) {
+        let a=length,b=options.fourB.travel;
+        while (b) [a,b]=[b,a%b];
+        length=length/a*options.fourB.travel;
+      }
+      return length * (fourPace==="through" ? 4 : fourPace==="together" ? 2 : 8);
+    }
     return (rows-1) * (fourPath === "sides" ? 4 : 2) * (fourPace === "turns" ? 4 : 1);
   }
 
@@ -90,11 +109,19 @@
 
   // n=0 is the common initial construction. The last step back to the
   // centre still belongs to the moving triangle, never to its neighbour.
-  function positions(r, n, options, field) {
+  function positions(r,n,options,field) {
+    const poses=groupPositions(r,n,options,field,0);
+    if (!paired(options)) return poses;
+    const mirror=groupPositions(r,n,options,field,1);
+    for (const pose of poses) pose.spec.half=-1;
+    for (const pose of mirror) pose.spec.half=1;
+    return poses.concat(mirror);
+  }
+  function groupPositions(r, n, options, field, bank) {
     const specs=figures(r+1,options);
     if (options.fourPath === "vertical") {
-      const travel = distance(r+1,field,options);
-      const moves = movement(options);
+      const travel = distance(r+1,field,options,bank);
+      const moves = movement(options,bank);
       const order = validOrder(options.fourOrder) ? options.fourOrder : "1234";
       const through=options.fourPace==="through";
       const active = !n || through || options.fourPace==="together" ? -1 : Number(order[Math.floor((n-1)/(2*travel))%4])-1;
@@ -120,8 +147,13 @@
     });
   }
 
-  function outline({radius,lower,diamond,height},edge=0) {
+  function outline({radius,lower,diamond,height,half},edge=0) {
     const a=radius+edge;
+    if (half) {
+      const far=height-1+edge;
+      if (!diamond) return [[-edge,0],[a,half*a],[a,0]];
+      return [[-edge,0],[radius,half*a],...(radius===lower ? [] : [[lower,half*a]]),[far,0]];
+    }
     if (!diamond) return [[-edge,0],[a,-a],[a,a]];
     const tip=height-1+edge;
     if (radius===lower) return [[-edge,0],[radius,-a],[tip,0],[radius,a]];
@@ -146,7 +178,12 @@
     const span=distance(rows,field,options);
     const through=options.fourPace==="through";
     const all=through ? options : {...options,fourPace:"together"};
-    for (const frame of through ? [1,span+1,3*span+1] : [1,span+1]) {
+    const frames=through ? [1,span+1,3*span+1] : [1,span+1];
+    if (paired(options)) {
+      frames.push(options.fourB.travel+1);
+      if (through) frames.push(3*options.fourB.travel+1);
+    }
+    for (const frame of frames) {
       for (const {points} of shapes(rows,frame,all,field,true)) {
         for (const [x,y] of points) {
           left=Math.min(left,x-.5); right=Math.max(right,x+.5);
@@ -160,26 +197,32 @@
   // Union of the cells reached during a full trip, relative to the fixed
   // centre of the odd W × H field. Each move is along one lattice axis.
   function trackCoverage(rows,options,field) {
-    const cx=(field.W-1)/2,cy=(field.H-1)/2,span=distance(rows,field,options);
-    const from=options.fourPace==="through" ? -span : 0;
-    const moves=movement(options), sweep=[];
-    for (const [i,spec] of figures(rows,options).entries()) {
-      const [mx,my]=normals[arrows.indexOf(moves[i])];
-      if (fixedTip(options)) {
-        // On each side of zero depth the smaller figures are nested.
-        for (const t of [from,0,span]) sweep.push({spec:movingEdge(spec,mx,my,t),a:0,b:0,c:0,e:0});
-      } else {
-        const along=spec.dx*mx+spec.dy*my,across=spec.dx*my-spec.dy*mx;
-        sweep.push({spec,a:Math.min(along*from,along*span),b:Math.max(along*from,along*span),
-          c:Math.min(across*from,across*span),e:Math.max(across*from,across*span)});
+    const cx=(field.W-1)/2,cy=(field.H-1)/2,sweep=[];
+    const twin=paired(options);
+    for (let bank=0;bank<=(twin?1:0);bank++) {
+      const span=distance(rows,field,options,bank);
+      const from=options.fourPace==="through" ? -span : 0;
+      const moves=movement(options,bank);
+      const half=twin ? (bank ? 1 : -1) : 0;
+      for (const [i,spec] of figures(rows,options).entries()) {
+        const [mx,my]=normals[arrows.indexOf(moves[i])];
+        if (fixedTip(options)) {
+          // On each side of zero depth the smaller figures are nested.
+          for (const t of [from,0,span]) sweep.push({spec:{...movingEdge(spec,mx,my,t),half},a:0,b:0,c:0,e:0});
+        } else {
+          const along=spec.dx*mx+spec.dy*my,across=spec.dx*my-spec.dy*mx;
+          sweep.push({spec:{...spec,half},a:Math.min(along*from,along*span),b:Math.max(along*from,along*span),
+            c:Math.min(across*from,across*span),e:Math.max(across*from,across*span)});
+        }
       }
     }
     return (x,y)=>{
       const u=x-cx,v=y-cy;
-      for (const {spec:{dx,dy,height,diamond,radius},a,b,c,e} of sweep) {
+      for (const {spec:{dx,dy,height,diamond,radius,half},a,b,c,e} of sweep) {
         const d=u*dx+v*dy,q=v*dx-u*dy;
         // Either d or q varies, never both. Intersect the reachable depths
         // with the complete integer section of the triangle or rhombus.
+        if ((half===-1 && q>e) || (half===1 && q<c)) continue;
         const r=Math.max(0,q-e,c-q);
         if (r<=radius && d-a>=r && d-b<=height-1-(diamond ? r : 0)) return true;
       }
@@ -254,12 +297,13 @@
     return store.figures[i]={height,diamond,dx,dy,rows};
   }
 
-  function* liveBorder({height,diamond}) {
+  function* liveBorder({height,diamond,half:sector}) {
     for (let d=0;d<height;d++) {
       const half=diamond ? Math.min(d,height-1-d) : d;
-      yield [-half,d];
-      if (!diamond && d===height-1) for (let a=1-half;a<half;a++) yield [a,d];
-      if (half) yield [half,d];
+      const lo=sector===1 ? 0 : -half, hi=sector===-1 ? 0 : half;
+      yield [lo,d];
+      if (!diamond && d===height-1) for (let a=lo+1;a<hi;a++) yield [a,d];
+      if (lo!==hi) yield [hi,d];
     }
   }
   function edgeTarget({parts,cell,originX,originY,live},dx,dy,arrow,sx,sy) {
@@ -282,7 +326,7 @@
     return best;
   }
 
-  function createEditor(layer,canvas,menu,{stop,redraw,apply,moveCenter}) {
+  function createEditor(layer,canvas,menu,{stop,redraw,apply,moveCenter,activeBank}) {
     const length=menu.querySelector("[data-travel]");
     const keys=["ArrowUp","ArrowRight","ArrowDown","ArrowLeft"];
     let selected=0, state, drag, pivot;
@@ -393,9 +437,10 @@
     const ends=normals.map((_,i)=>handle(i,true));
 
     function paint(ctx,rows,options,field,x,y,scale,ratio,parts) {
-      const travel=distance(rows,field,options), cell=scale/ratio;
+      const bank=paired(options) ? activeBank() : 0;
+      const travel=distance(rows,field,options,bank), cell=scale/ratio;
       const cx=(x+field.W/2*scale)/ratio, cy=(y+field.H/2*scale)/ratio;
-      const moves=Array.from(movement(options));
+      const moves=Array.from(movement(options,bank));
       const fixed=fixedTip(options);
       const initial=figures(rows,options);
       const starts=initial.map(({dx,dy,height})=>fixed ? [dx*(height-1),dy*(height-1)] : [0,0]);
@@ -421,6 +466,7 @@
       // The preview follows the same outline as the selected figure.
       const [mx,my]=normals[arrows.indexOf(moves[selected])];
       const target=fixed ? movingEdge(current,mx,my,span) : current;
+      if (paired(options)) target.half=bank ? 1 : -1;
       const {dx:nx,dy:ny}=target;
       const ex=cx+(starts[selected][0]+mx*span)*cell, ey=cy+(starts[selected][1]+my*span)*cell;
       ctx.save();
@@ -436,12 +482,12 @@
       ctx.stroke();
       ctx.restore();
       for (const [i,label] of labels.entries()) {
-        const [[u,v]]=parts[i].points;
+        const [[u,v]]=parts[i+4*bank].points;
         const {height,diamond,radius,dx,dy}=initial[i];
-        const d=(height-1)*(diamond ? .5 : .6), a=radius*.2;
+        const d=(height-1)*(diamond ? .5 : .6), a=radius*(paired(options) ? (bank ? .32 : -.32) : .2);
         locate(label,(x+(u+dx*d-dy*a)*scale)/ratio,(y+(v+dy*d+dx*a)*scale)/ratio);
         label.style.setProperty("--tip-color",colors[i]);
-        const name=(i+1)+" "+moves[i];
+        const name=(paired(options) ? (bank ? "Б" : "А") : "")+(i+1)+" "+moves[i];
         if (label.textContent!==name) label.textContent=name;
         label.title=(diamond ? "Ромб " : "Треугольник ")+(i+1)+" · N "+height+" · "+moves[i]+" "+span+" клеток. Перетащите к конечной клетке или нажмите стрелку на клавиатуре.";
         label.setAttribute("aria-pressed",String(i===selected));
@@ -513,7 +559,7 @@
         ctx.beginPath();
         for (const [px,py] of points) ctx.lineTo(x+px*scale,y+py*scale);
         ctx.closePath();
-        ctx.strokeStyle=colors[i];
+        ctx.strokeStyle=colors[i%4];
         ctx.stroke();
       }
       ctx.restore();
@@ -525,7 +571,8 @@
       ctx.beginPath();
       for (const [a,b] of points) ctx.lineTo(x+a*scale,y+b*scale);
       ctx.closePath();
-      ctx.strokeStyle = colors[i];
+      ctx.strokeStyle = colors[i%4];
+      ctx.setLineDash(i<4 ? [] : [4*ratio,3*ratio]);
       ctx.lineWidth = ratio;
       ctx.globalAlpha = active ? .72 : .42;
       ctx.stroke();
@@ -551,7 +598,8 @@
         reach<1 || W!==expected.columns || H!==expected.height)
       throw new Error("Неверный размер поля четырёх треугольников");
     let cache = work.get(field);
-    const width=2*(fixedTip(options) ? reach+travel : reach)+1;
+    const maxTravel=paired(options) ? Math.max(travel,options.fourB.travel) : travel;
+    const width=2*(fixedTip(options) ? reach+maxTravel : reach)+1;
     if (!cache || cache.line.length!==width || cache.before && cache.before.length!==field.val.length) {
       cache = {line:new Uint8Array(width)};
       work.set(field,cache);
@@ -580,7 +628,7 @@
       if (!pose.flash) continue;
       const {height,radius,lower,diamond,dx,dy}=pose.spec;
       if (source) {
-        const frozen=capture(source,pose.spec,i);
+        const frozen=capture(source,pose.spec,i%4);
         const down=dx+dy*W, across=-dy+dx*W;
         for (const [d,row] of frozen.rows.entries()) {
           // Reflect the captured rows along the local axis, without taking a new sample.
@@ -588,6 +636,7 @@
           const half=(row.length-1)/2, trim=Math.max(0,half-depth);
           let at=pose.y*W+pose.x+depth*down+(trim-half)*across;
           for (let j=trim;j<row.length-trim;j++,at+=across) {
+            if (pose.spec.half && (j-half)*pose.spec.half<0) continue;
             const bit=row[j];
             if (bit<0) continue;
             const before=old[at];
@@ -608,17 +657,22 @@
       }
       // Reverse only the local construction. Motion, handles and outline keep
       // their original coordinate system, including during an edge crossing.
-      const inner={x:pose.x,y:pose.y,dx,dy,along:pose.along};
+      const half=pose.spec.half || 0;
+      const inner={x:pose.x,y:pose.y,dx,dy,along:pose.along,half};
       const outer={x:pose.x+dx*(height-1),y:pose.y+dy*(height-1),
-        dx:-dx,dy:-dy,along:-pose.along};
+        dx:-dx,dy:-dy,along:-pose.along,half:-half};
       passes.push({...(flip ? outer : inner),r:radius,clip:flip && !diamond});
       // Build the opposite half from its own tip. The halves are disjoint,
       // so an odd centre row is accumulated exactly once.
       if (lower) passes.push({...(flip ? inner : outer),r:lower-1});
     }
-    for (const {x:ax,y:ay,dx,dy,along,r,clip} of passes) {
+    for (const {x:ax,y:ay,dx,dy,along,r,clip,half} of passes) {
       const down = dx+dy*W, across = -dy+dx*W;
       const span = ((dx ? H : W)-1)/2;
+      // Sample the previous row in the same direction as the mirrored write.
+      const step=half===1 ? -across : across;
+      const offset=half===1 ? -along : along;
+      const stride=options.fourLayout==="full" && options.vertexRoute==="construction" ? 2 : 1;
       const tip = ay*W+ax;
       if (val[tip] === -1) {
         val[tip] = 1;
@@ -632,9 +686,11 @@
         // At depth y the reflected cone spans ±y, the original outline
         // spans ±(r-y). Keep their intersection on the same parity lattice.
         const edge = clip && 2*y>r ? r-y-(r&1) : y;
-        const left = edge===y && along-y > -span && old[mid-down-(y+1)*across] === 1;
-        const right = edge===y && along+y < span && old[mid-down+(y+1)*across] === 1;
-        for (let x=-edge, i=mid-edge*across; x<=edge; x+=2, i+=across) {
+        const left = edge===y && offset-y > -span && old[mid-down-(y+1)*step] === 1;
+        const right = edge===y && offset+y < span && old[mid-down+(y+1)*step] === 1;
+        // Full cones use alternate lattice sites. A vane packs the same
+        // Pascal row from the left or right edge up to the common seam.
+        for (let x=-edge, i=mid-edge*step; x<=edge; x+=2, i+=stride*step) {
           const bit = (x===-y ? left : line[r+x-1]) ^ (x===y ? right : line[r+x+1]);
           const before = old[i];
           const next = accumulateBit(before,bit,options.buildMode,options.zeroPairEmpty,
@@ -656,5 +712,5 @@
   }
   window.RhombFourTriangles = {dimensions, distance, advance, phase, period, shapes, drawBounds, paths,arrows,directions,validOrder,
     trackBounds, trackCoverage, createEditor, colors, heights, forms, extent, screenSampler, serpStep, serpXY, sourceRecord,
-    rebuild, fixedTip, axial, movement};
+    rebuild, fixedTip, axial, movement, layout, second, paired};
 })();
