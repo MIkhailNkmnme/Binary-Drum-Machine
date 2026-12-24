@@ -678,7 +678,7 @@ window.RhombTransport = (() => {
       if (panel) {
         panel.classList.add("romb-player-backing");
         panel.setAttribute("aria-hidden", "true");
-        panel.append(document.createElementNS(ns, "path"), document.createElementNS(ns, "path"));
+        panel.append(document.createElementNS(ns, "path"));
         brandAnchor.prepend(panel);
       }
       let fieldBottom = null, guideRoom = false, guideX = 0, numberWidth = 0;
@@ -809,9 +809,9 @@ window.RhombTransport = (() => {
         if (!name.width || !domain.width) return;
         const button=play.getBoundingClientRect();
         if (draftTwo && fieldBoard) {
-          // The draft's backing reaches the upper vertex of the play diamond.
-          const panelTop = panel ? Math.min(anchor.top,button.top-button.height) : anchor.top;
-          const clearance = Math.max(42, Math.ceil(innerHeight - panelTop) + 6);
+          // Reserve space for the play diamond even above the filled strip.
+          const controlsTop = panel ? Math.min(anchor.top,button.top-button.height) : anchor.top;
+          const clearance = Math.max(42, Math.ceil(innerHeight - controlsTop) + 6);
           const value = clearance + "px";
           if (fieldBoard.style.getPropertyValue("--romb-bottom-space") !== value)
             fieldBoard.style.setProperty("--romb-bottom-space", value);
@@ -858,17 +858,14 @@ window.RhombTransport = (() => {
             if (reset.width && track.width) {
               const left=reset.left-anchor.left-brandAnchor.clientLeft;
               if (panel) {
-                // All vertices share the anchor origin. The upper edge is level
-                // with the play diamond and the lower ends follow the side buttons.
-                const x1=left+reset.width/2, x2=track.left-anchor.left-brandAnchor.clientLeft;
-                const x3=x2+sliderThumbX(track.width,100), right=x3+reset.width/2;
+                // One closed shape fills and outlines only the lower strip.
+                const from=left+reset.width/2;
+                const to=track.left-anchor.left-brandAnchor.clientLeft+sliderThumbX(track.width,100);
+                const right=to+reset.width/2;
                 const y=button.top-anchor.top-brandAnchor.clientTop, bottom=y+button.height;
                 const edge=Math.max(bottom,innerHeight-anchor.top-brandAnchor.clientTop);
-                // Fill up to the frame number. Only the lower band has a rim.
-                const start="M"+left+" "+edge+" V"+bottom+" L"+x1+" "+y;
-                const end=" H"+x3+" L"+right+" "+bottom+" V"+edge+" Z";
-                panel.firstElementChild.setAttribute("d",start+" V"+(y-button.height)+" H"+x2+" V"+y+end);
-                panel.lastElementChild.setAttribute("d",start+end);
+                panel.firstElementChild.setAttribute("d",
+                  "M"+left+" "+edge+" V"+bottom+" L"+from+" "+y+" H"+to+" L"+right+" "+bottom+" V"+edge+" Z");
               } else {
                 brandAnchor.style.setProperty("--reset-start", left+"px");
                 brandAnchor.style.setProperty("--reset-half", reset.width/2+"px");

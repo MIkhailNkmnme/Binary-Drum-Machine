@@ -19878,7 +19878,7 @@
     tab.setAttribute("aria-expanded","false");
     topTabOrder.push("background");
     if (draftGuide) {
-      mountTopTab(tab,"background","Сетка",tab,"Сет.");
+      mountTopTab(tab,"background","Сетка",tab,"Сетк");
       tab.dataset.serpChoice="mini";
       group.setAttribute("aria-label","Сетка Серпинского");
       group.querySelector(".romb-group-title").textContent="Сетка";

@@ -110,6 +110,7 @@
       color:var(--tab-label,var(--tab-edge,#fff)) !important;
       text-shadow:0 1px 1px #000,0 -1px 1px #000 !important;
     }
+    #rhomb-pendulum #romb-hub-brand-anchor .romb-serp-brand text,
     #rhomb-pendulum #romb-hub-brand-anchor #romb-speed-value > span { text-transform:none !important; }
     dialog.level-scale-modal .ls-sheet :is(button,button span) {
       font:inherit !important; font-variant-numeric:tabular-nums !important;
@@ -1507,8 +1508,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     & > .romb-player-backing {
       display:none; position:absolute; z-index:-1; pointer-events:none;
       inset:0; width:100%; height:100%; overflow:visible;
-      fill:#000;
-      & > path:last-child { fill:none; stroke:#8ca6b4; stroke-width:1px; stroke-linejoin:round; }
+      fill:#000; stroke:#8ca6b4; stroke-width:.5px; stroke-linejoin:round;
     }
     &[data-panel-ends]:has(> .romb-player-backing)::before { content:none; }
     &[data-panel-ends] > .romb-player-backing { display:block; }
