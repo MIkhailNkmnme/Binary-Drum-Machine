@@ -1479,7 +1479,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     & #romb-brand-target-frame > span {
       margin-bottom:0;
-      translate:0 calc(50% + var(--frame-center-y, -1.5 * var(--strip-height)));
+      translate:0 var(--frame-line-y,calc(50% - 1.5 * var(--strip-height)));
       color:var(--frame-number-ink,#fff); background:transparent; text-shadow:none;
     }
     & #romb-brand-target-frame[data-frame-large] > span { scale:2; }
@@ -1523,18 +1523,16 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     & #romb-frame-control::after { height:calc(var(--player-depth) + var(--player-inset)); }
     & .romb-brand-label > span.romb-serp-brand { height:20px; }
     & .romb-serp-brand text { fill:#edf6fa; }
-    & #romb-brand-frame-marker { --frame-gap:10px; }
-    &:has(#romb-brand-target-frame[data-frame-large]) #romb-brand-frame-marker { --frame-gap:20px; }
+    /* The opaque number interrupts the dotted guide at the rim. */
+    & #romb-brand-frame-marker { mask-image:none; }
     & :is(#romb-brand-target-frame,#romb-brand-actual-frame) > span {
-      font-size:20px; line-height:20px; height:20px;
+      /* The digits occupy 10 of the Mini face's 16 units. Trim the line padding. */
+      font-size:20px; line-height:1; height:.625em; height:1cap;
       color:#fff; background:#000; text-shadow:none;
     }
-    /* Only the calculated number moves to a second line while seeking. */
-    &:has(#romb-brand-target-frame[data-frame-large]) { --number-half:20px; }
-    & #romb-brand-actual-frame > span {
-      top:auto; bottom:calc(var(--number-half,10px) - var(--frame-center-y) - var(--strip-height));
-      color:#79ff94;
-    }
+    & #romb-brand-target-frame > span { transform-origin:center bottom; }
+    /* The calculated pointer's top coincides with the rim. */
+    & #romb-brand-actual-frame > span { top:0; bottom:auto; color:#79ff94; }
   }
   @media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
     #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor .romb-brand-label {

@@ -700,9 +700,9 @@ window.RhombTransport = (() => {
         marker.style.top = top + "px";
         marker.style.height = tip - top + "px";
         if (hubPlayer) return;
-        // Mask the middle of the line rather than shortening either end.
-        const center = (top + tip) / 2;
-        brandAnchor.style.setProperty("--frame-center-y", center - playBounds.bottom + "px");
+        // Align the target's bottom with the same horizontal edge as the backing.
+        // The dotted guide can grow independently when the field moves.
+        brandAnchor.style.setProperty("--frame-line-y", playBounds.playTop - playBounds.bottom + "px");
         guideRoom = tip - top >= 60;
         sizeFrameNumber();
         // Keep the grab area anchored at the bottom even when the digits move.
