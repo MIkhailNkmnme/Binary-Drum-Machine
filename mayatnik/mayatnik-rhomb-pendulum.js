@@ -29307,8 +29307,6 @@
         button.getAttribute("aria-label")?.trim().split(/\s+/u)[0];
       if (!label) return;
       current = button;
-      const style = getComputedStyle(button);
-      title.style.color = style.getPropertyValue("--tab-label").trim() || style.getPropertyValue("--tab-edge").trim() || "#e1f2ec";
       title.textContent = label.toUpperCase();
       (document.fullscreenElement || root).append(title);
       title.showPopover?.();
