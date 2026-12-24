@@ -1573,7 +1573,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   /* Crop the reflected grid in place. Only the text runs darken the pattern. */
   #rhomb-pendulum .romb-draft-name.romb-hub-below {
     --corner-width:256px; --corner-height:256px; --title-height:52px; --title-size:20px;
-    --hub-start:32px; --hub-depth:32px;
+    --hub-side:40px;
     width:var(--corner-width); height:var(--corner-height); align-items:flex-start;
     &::before {
       content:""; position:absolute; inset:0; pointer-events:none;
@@ -1586,18 +1586,19 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       pointer-events:none; text-align:left;
       & .romb-draft-caption > * { pointer-events:auto; }
     }
-    /* Fill the upright gap in the reflected grid, apex (64,0), base (32,32)–(96,32). */
+    /* Keep the Hub flush with both edges. Only its triangular face is clickable. */
     & > .romb-draft-hub {
       --romb-font:"Zerk Serp Mini","Zerk Teletype",monospace;
-      position:absolute; top:0; left:var(--hub-start);
-      width:calc(2 * var(--hub-depth)); height:var(--hub-depth);
-      clip-path:polygon(50% 0,100% 100%,0 100%);
-      background:#136960; color:#baffee; place-items:end center;
+      position:absolute; top:0; left:0;
+      width:var(--hub-side); height:var(--hub-side);
+      clip-path:polygon(0 0,100% 0,0 100%);
+      background:#136960; color:#baffee; place-items:start;
       pointer-events:auto; cursor:pointer; touch-action:manipulation;
       &::before, &::after { content:none; }
       & > span {
         margin:0; color:inherit; pointer-events:none;
         font:400 16px/10px var(--romb-font); letter-spacing:0;
+        width:calc(var(--hub-side) - 10px); text-align:center;
       }
       &:is(:hover,:focus-visible) { background:#62f7d8; color:#041916; }
       &:active { background:#fff; }
@@ -1621,13 +1622,11 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       flex-direction:column; align-items:flex-start; gap:0;
     }
   }
-  /* Start the name at the left foot of the Hub triangle. Centre the version
-     on the name and keep both lines clear of the long diagonal. */
+  /* Keep the title and version on the centreline of the full corner. */
   #rhomb-pendulum .romb-draft-controls:not([data-romb-draft-flow]) > .romb-draft-name.romb-hub-below {
     & > .romb-draft-reload {
-      top:var(--hub-depth);
       & .romb-draft-caption {
-        align-items:center; text-align:center; padding:0 56px 0 var(--hub-start); gap:10px; line-height:22px;
+        align-items:center; text-align:center; padding:0 calc(var(--hub-side) + 4px); gap:10px; line-height:22px;
         & > span { width:100%; padding:0; }
       }
       & small { font-size:16px; line-height:20px; }
@@ -1637,8 +1636,11 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum [data-romb-draft-flow] > .romb-hub-below {
     position:relative; --corner-height:36px; --corner-width:176px;
     --title-face:"Zerk Serp Mini"; --title-height:36px; --title-size:14px;
-    --hub-start:96px;
-    & > .romb-draft-reload { align-items:flex-start; padding-top:1px; }
+    --hub-side:36px;
+    & > .romb-draft-reload {
+      align-items:flex-start; padding-top:1px;
+      & .romb-draft-caption { padding-left:calc(var(--hub-side) + 2px); }
+    }
   }
 
   #rhomb-pendulum .romb-group-panel .gz-pair > button.gz-half { height:var(--serp-height); min-height:0; }
