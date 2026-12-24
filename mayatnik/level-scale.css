@@ -116,7 +116,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   & h1 small { color:var(--gold); font:600 12px/1 Consolas,monospace; white-space:nowrap; }
   & .ls-search-dock {
     --default-width:158px;
-    display:flex; flex:none; width:clamp(158px,var(--panel-width,var(--default-width)),max(158px,100% - 100px));
+    display:flex; flex:none; width:clamp(calc(158px + var(--search-index,0px)),var(--panel-width,calc(var(--default-width) + var(--search-index,0px))),max(158px,100% - 100px));
     height:100%; background:#09151e;
     &:has(.ls-search[hidden]) { display:none; }
     &:has([data-matrix]) { --default-width:190px; }
@@ -825,6 +825,9 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     & input[type=range] { flex:1; }
   }
   & .ls-switches button { padding:4px 10px; }
+  & .ls-search-dock .ls-ruler { width:var(--search-index); }
+  & .ls-direction button:disabled { opacity:.5; cursor:default; }
+  & [data-lock-rows][aria-pressed=true] { background:#92e7da; color:#07141f; }
   & [data-pane=scale] .ls-trail-options { display:none; }
   &:not([data-bits-open]) [data-pane=scale] .ls-trail-options:has([data-first][aria-pressed=true]) { display:flex; }
   & [data-pane=scale] .ls-excel-pair button { padding:0; font-size:11px; }

@@ -147,13 +147,32 @@
     const initial=[4,5,4];
     let weights=String(query?.get('widths') ?? (query?.has('display') ? initial : prefs.widths ?? initial)).split(',').map(Number);
     if(weights.length!==3 || !weights.every(x=>Number.isFinite(x) && x>=.001 && x<=10000)) weights=[...initial];
-    const team={save,selection,jump,search,shareView};
+    const lockRows=query?.has('lockRows') ? query.get('lockRows')==='1'
+      : !query?.has('vertical') && !query?.has('bands') && !!prefs.lockRows;
+    const team={save,selection,jump,search,shareView,lockRows};
     for(const role of ['scale','bits','ones']) panels.push(mountPanel(host,editor,strip,team,role));
     const [scale,bits,ones]=panels;
     const header=scale.board.querySelector('header');
     const switches=document.createElement('div');
     switches.className='ls-direction ls-switches';
-    switches.append(bits.toggle,ones.toggle,bits.searchToggle);
+    const lock=document.createElement('button');
+    lock.type='button';
+    lock.dataset.lockRows='';
+    lock.textContent='Строка в строку';
+    lock.title='Закрепить одну вертикальную полосу и общий масштаб во всех полях и поиске';
+    switches.append(bits.toggle,ones.toggle,bits.searchToggle,lock);
+    function applyRowLock(enable,openAll=false) {
+      team.lockRows=enable;
+      lock.setAttribute('aria-pressed',String(enable));
+      for(const p of panels) p.lockView(enable,openAll);
+      if(openAll && bits.searchBox.hidden) bits.toggleSearch(true);
+    }
+    lock.onclick=()=>{
+      if(panels.some(p=>p.dragging())) return;
+      const enable=!team.lockRows;
+      applyRowLock(enable,enable);
+      save();
+    };
     const shared=document.createElement('div');
     shared.className='ls-common';
     shared.setAttribute('role','group');
@@ -192,6 +211,10 @@
       panel.field.append(ruler);
       return ruler;
     });
+    const searchRuler=rulers[0].cloneNode(true);
+    searchRuler.setAttribute('aria-label','Номера строк поиска');
+    bits.searchBox.after(searchRuler);
+    const allRulers=[...rulers,searchRuler];
     const listBox=bits.searchBox.querySelector('[data-lines]');
     let numbered=false,rangeKey='';
     function alignRows() {
@@ -221,9 +244,9 @@
           cell.title='№ '+(i+1);
           fragment.append(cell);
         }
-        for(const ruler of rulers) ruler.lastElementChild.replaceChildren(fragment.cloneNode(true));
+        for(const ruler of allRulers) ruler.lastElementChild.replaceChildren(fragment.cloneNode(true));
       }
-      for(const node of [...rulers,bits.searchBox]) {
+      for(const node of [...allRulers,bits.searchBox]) {
         node.style.setProperty('--row-px',side+'px');
         node.style.setProperty('--row-start',start+'px');
         node.style.setProperty('--row-step',step+'px');
@@ -236,6 +259,8 @@
       if(bits.searchBox.hidden) return;
       const head=bits.searchBox.hasAttribute('data-matrix')?20:0;
       const offset=scale.field.getBoundingClientRect().top-bits.searchBox.getBoundingClientRect().top;
+      searchRuler.style.setProperty('--row-top',(top+offset)+'px');
+      searchRuler.style.setProperty('--label-height',labelsEvery*side+'px');
       bits.searchBox.style.setProperty('--row-top',(top+offset-head)+'px');
       bits.searchBox.style.setProperty('--row-header',head+'px');
       listBox.scrollTop=0;
@@ -307,6 +332,8 @@
         ruler.hidden=!numbered || panels[i].board.hidden || panels[i]===shown.at(-1);
         ruler.style.setProperty('--row-digits',String(common.n).length);
       });
+      searchRuler.hidden=!numbered || bits.searchBox.hidden;
+      searchRuler.parentElement.style.setProperty('--search-index',searchRuler.hidden?'0px':(12+String(common.n).length*8)+'px');
       root.toggleAttribute('data-row-sync',numbered);
       bits.searchBox.toggleAttribute('data-aligned',numbered && !bits.searchBox.hidden);
       const commonSide=numbered && common.fit ? Math.min(...shown.map(p=>p.autoSide())) : null;
@@ -406,7 +433,7 @@
       sync(source);
       const s=scale.settings(),b=bits.settings(),o=ones.settings();
       const {binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb}=b;
-      const state={...s,binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb,ones:o.ones,
+      const state={...s,lockRows:team.lockRows,binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb,ones:o.ones,
         oddRows:o.oddRows,byBits:o.byBits,onesStep:o.onesStep,
         bitsView:{bands:b.bands,step:b.step},onesView:{bands:o.bands,step:o.step},widths:weights};
       try { localStorage.setItem(key,JSON.stringify(state)); } catch {}
@@ -417,6 +444,7 @@
         for(const k of ['n','h','fit','vertical','up']) q.delete(role+'_'+k);
         for(const k of bandKeys) q.set(role+'_'+k,state[role+'View'][k]);
       }
+      q.set('lockRows',Number(team.lockRows));
       q.set('widths',weights.map(w=>Number(w.toFixed(6))).join(','));
       q.delete('powers');
       for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,binary:+binary,
@@ -425,6 +453,7 @@
         added:+s.added,stair:+s.stair,colors:+s.colors})) q.set(k,v);
       try { history.replaceState(history.state,'',url); } catch {}
     }
+    applyRowLock(lockRows);
     team.ready=true;
     sync();
     panels.forEach(p=>p.layout());
@@ -595,7 +624,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1155" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1156" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1062,7 +1091,7 @@
       if(display==='excel') {
         stage=0;
         showStair=false;
-        vertical=upward=false;
+        if(!team.lockRows) vertical=upward=false;
         showDirection();
       }
       resize(n);
@@ -2770,6 +2799,18 @@
     },{once:true});
     return {
       board,name,settings,layout,sizeBox,viewBox,jumpBox,searchBox,searchToggle,toggleSearch,
+      lockView(enable,openAll) {
+        for(const control of board.querySelectorAll('[data-bands]:not([data-bands="single"]),[data-step],[data-step-range]'))
+          control.disabled=enable;
+        for(const button of directions) if(button.dataset.direction==='horizontal') button.disabled=enable;
+        if(!enable) return;
+        if(openAll && bitPane) binary=true;
+        if(openAll && onePane) ones=true;
+        vertical=true;
+        mode='single';
+        showDirection();
+        resize(n,true);
+      },
       setView(state) {
         if(n===state.n && height===state.h && fit.checked===state.fit &&
             vertical===state.vertical && upward===state.upward) return;
