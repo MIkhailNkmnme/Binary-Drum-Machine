@@ -1509,6 +1509,9 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   }
   #rhomb-pendulum .romb-size-tab .romb-top-tab[data-tab-edge="left"] .gz-nm { rotate:180deg; }
 
+  #rhomb-pendulum:is(.romb-zen:not(.romb-zen-controls),:has(#romb-board[data-romb-stack],#romb-field-stage[data-live-3d])) .romb-play-extension {
+    display:none;
+  }
   /* Keep both fills flush with the lower edge. Only the artwork extends
      into the safe area, never the buttons or the frame slider. */
   #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
@@ -1519,10 +1522,27 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       display:none; position:absolute; z-index:-1; pointer-events:none;
       inset:0; width:100%; height:100%; overflow:visible;
       fill:#000; stroke:#8ca6b4; stroke-width:.5px; stroke-linejoin:round;
+      & > .romb-play-extension {
+        fill:none; stroke:rgb(255 255 255 / var(--romb-play-outline,55%));
+        stroke-width:1.5px; stroke-dasharray:4 3;
+      }
     }
     &[data-panel-ends]:has(> .romb-player-backing)::before { content:none; }
     &[data-panel-ends] > .romb-player-backing { display:block; }
     & #romb-frame-control::after { height:calc(var(--player-depth) + var(--player-inset)); }
+    /* Match the inner slopes of the two triangles, including the phone's safe area. */
+    &[data-panel-ends] #romb-frame-control[data-seek-right]::after {
+      left:calc(var(--reset-tip) - var(--frame-origin));
+      width:max(0px,calc(var(--hub-target-x) - var(--reset-tip)));
+      clip-path:polygon(0 0,100% 0,100% 100%,var(--reset-half) 100%,var(--reset-half) var(--player-depth));
+    }
+    &[data-panel-ends] #romb-frame-control[data-seek-left]::after {
+      --speed-tip:calc(var(--speed-track-x) + var(--speed-x,0px));
+      --foot:calc(100% - var(--speed-half));
+      left:calc(var(--hub-target-x) - var(--frame-origin));
+      width:max(0px,calc(var(--speed-tip) - var(--hub-target-x)));
+      clip-path:polygon(0 0,100% 0,var(--foot) var(--player-depth),var(--foot) 100%,0 100%);
+    }
     & .romb-brand-label > span.romb-serp-brand { height:20px; }
     & .romb-serp-brand text { fill:#edf6fa; }
     /* The opaque number interrupts the dotted guide at the rim. */
@@ -1532,7 +1552,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       font-size:20px; line-height:1; height:.625em; height:1cap;
       color:#fff; background:#000; text-shadow:none;
     }
-    /* The calculated pointer's top coincides with the rim. */
+    /* Both readouts are centred on the same guide, touching opposite sides of the rim. */
     & #romb-brand-actual-frame > span { top:0; bottom:auto; color:#79ff94; }
   }
   @media (max-width:900px), (max-width:1024px) and (max-height:640px) and (pointer:coarse) {
@@ -2312,6 +2332,7 @@ html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) #rhomb-pendulum {
   }
   & #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-speed-value > span {
     bottom:0; line-height:13px; padding-inline:1px;
+    &[data-speed-max] { color:#f00; }
   }
   & .romb-compact-transport #romb-reset {
     padding:0;

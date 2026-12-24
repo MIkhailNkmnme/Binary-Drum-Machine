@@ -62,6 +62,7 @@
     const {thickness, gap, background, marks, ...tints} = values;
     const resize = thickness !== arrowLook.thickness || gap !== arrowLook.gap;
     arrowLook = values;
+    root.style.setProperty("--romb-play-outline", (100 - tints.outline) + "%");
     for (const [name, value] of Object.entries(tints))
       fieldActions.style.setProperty("--romb-tint-" + name, (100 - value) + "%");
     for (const [key,color] of [["surface",background],["mark",marks]]) {
@@ -2042,7 +2043,8 @@
   const speedRate = (step,ms) => step===117 ? "макс." : ms>0 ? rateFormat.format(1000/ms) : clickMax ? "Кадр" : "экран";
   function showSpeedRate(step,rate) {
     const number=speedValue.firstElementChild || speedValue.appendChild(document.createElement("span"));
-    const text=step===117 && sharedPlayer ? (clickMax ? "Max" : "М") : rate;
+    const text=step===117 && sharedPlayer ? (clickMax ? "max" : "М") : rate;
+    number.toggleAttribute("data-speed-max", clickMax && step===117);
     if (number.textContent!==text) number.textContent=text;
   }
   function placeSpeedPointer(x) {
@@ -24639,7 +24641,15 @@
     const upperWidth=Math.min(upperHeight,maxDiagonal);
     const upperEnd=upperStart+upperHeight;
     const upperCenter=upperStart+upperHeight/2;
-    setFrameGuideBottom?.(sideWorkspace ? null : inStrip ? playTop : field.bottom);
+    // Continue only the two lower edges hidden behind the player strip.
+    // Use the same width and stretch as the large play button, in viewport pixels.
+    let playEdges = "";
+    if (draftTwo && !sideWorkspace && diameter > 0 && dock?.height && playEnd > dock.top) {
+      const rise = Math.min(lowerHeight / 2, playEnd - dock.top);
+      const run = rise * diameter / lowerHeight;
+      playEdges = `M${axis-run} ${playEnd-rise} L${axis} ${playEnd} L${axis+run} ${playEnd-rise}`;
+    }
+    setFrameGuideBottom?.(sideWorkspace ? null : inStrip ? playTop : field.bottom, playEdges);
     const contour = positionMotionFrame(sideWorkspace ? null : field, dimensions, projection, inStrip);
     if (inStrip && !constructionActive()) inkLab.setStripOutline(contour ? motionContourCache.result : null);
     // Dimensions and captions may occupy the transparent tips of long players.

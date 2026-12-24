@@ -675,10 +675,12 @@ window.RhombTransport = (() => {
       const fieldGuide = serpBrand && compact && fieldBoard && onFrameGuide;
       // The right slope belongs to the end of the scale, not the moving thumb.
       const panel = fieldGuide && !hubPlayer ? document.createElementNS(ns, "svg") : null;
+      const playEdges = panel && document.createElementNS(ns, "path");
       if (panel) {
         panel.classList.add("romb-player-backing");
         panel.setAttribute("aria-hidden", "true");
-        panel.append(document.createElementNS(ns, "path"));
+        playEdges.classList.add("romb-play-extension");
+        panel.append(document.createElementNS(ns, "path"), playEdges);
         brandAnchor.prepend(panel);
       }
       let fieldBottom = null;
@@ -702,7 +704,8 @@ window.RhombTransport = (() => {
       }
       if (fieldGuide) {
         if (!hubPlayer) marker.style.translate = "none";
-        onFrameGuide(bottom => {
+        onFrameGuide((bottom, edges = "") => {
+          if (playEdges && playEdges.getAttribute("d") !== edges) playEdges.setAttribute("d", edges);
           if (bottom === fieldBottom) return;
           fieldBottom = bottom;
           positionFrameGuide();
@@ -736,7 +739,11 @@ window.RhombTransport = (() => {
           targetFrame.toggleAttribute("data-lower-label",!actualFrame.hidden && x<actualX);
           actualFrame.toggleAttribute("data-lower-label",!actualFrame.hidden && actualX<x);
         }
-        if (draftTwo) {
+        if (panel) {
+          // Use the seek direction even if the two frames round to the same pixel.
+          frameControl.toggleAttribute("data-seek-right", !actualMarker.hidden && target > actual);
+          frameControl.toggleAttribute("data-seek-left", !actualMarker.hidden && target < actual);
+        } else if (draftTwo) {
           // Both positions already include the half-thumb inset and share the anchor origin.
           frameControl.style.setProperty("--frame-gap-width", (actualMarker.hidden ? 0 : Math.abs(x-actualX)) + "px");
           if (!actualMarker.hidden) {
@@ -768,7 +775,8 @@ window.RhombTransport = (() => {
         actualMarker.style.height = actualHeight + (compact ? 0 : labelLift) + "px";
         targetFrame.style.left = x + "px";
         if (!hubPlayer) targetFrame.style.top = targetBase + "px";
-        actualFrame.style.left = (hubPlayer ? x : actualX) + "px";
+        // Stack the two numbers at the destination. Keep the progress marker at actualX.
+        actualFrame.style.left = (hubPlayer || (onGuide && serpBrand) ? x : actualX) + "px";
         if (!hubPlayer) actualFrame.style.top = onGuide ? "var(--panel-guide)" : actualBase - labelLift + "px";
         if (draftTwo) {
           if (!compact) targetFrame.style.setProperty("--romb-stem-height", height + "px");
@@ -841,9 +849,15 @@ window.RhombTransport = (() => {
             if (reset.width && track.width) {
               const left=reset.left-anchor.left-brandAnchor.clientLeft;
               if (panel) {
+                playEdges.setAttribute("transform", `translate(${-anchor.left-brandAnchor.clientLeft} ${-anchor.top-brandAnchor.clientTop})`);
                 // One closed shape fills and outlines only the lower strip.
                 const from=left+reset.width/2;
-                const to=track.left-anchor.left-brandAnchor.clientLeft+sliderThumbX(track.width,100);
+                const trackX=track.left-anchor.left-brandAnchor.clientLeft;
+                const to=trackX+sliderThumbX(track.width,100);
+                // The fill follows the moving speed triangle. The rim stays at the end of the track.
+                frameControl.style.setProperty("--reset-tip",from+"px");
+                frameControl.style.setProperty("--reset-half",reset.width/2+"px");
+                frameControl.style.setProperty("--speed-track-x",trackX+"px");
                 const right=to+reset.width/2;
                 const y=button.top-anchor.top-brandAnchor.clientTop, bottom=y+button.height;
                 const edge=Math.max(bottom,innerHeight-anchor.top-brandAnchor.clientTop);
@@ -863,6 +877,7 @@ window.RhombTransport = (() => {
           trackLeft:frameControl.offsetLeft, left:playRect.left-anchor.left, right:playRect.right-anchor.left,
           bottom:playRect.bottom-anchor.top, height:playRect.height, labelHeight:targetFrame.offsetHeight, trackTop:top-anchor.top,
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
+        if (panel) frameControl.style.setProperty("--frame-origin",playBounds.trackLeft+"px");
         if (fieldGuide) positionFrameGuide();
         frameControl.style.setProperty("--brand-track-height", playRect.height + "px");
         for (const entry of textMasks) {
