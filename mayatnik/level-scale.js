@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const revision=document.currentScript && new URL(document.currentScript.src).searchParams.get('v');
+  const sizes=[1,4,16,64,256];
   const maximum=65536;
   const key='zerk.romb.level-scale.1';
   const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
@@ -384,7 +385,8 @@
     const integer=(v,lo,hi,fallback)=>Number.isInteger(+v) && +v>=lo && +v<=hi ? +v : fallback;
     const remembered=saved.fit!==undefined;
     let n=integer(query?.get('n') ?? (remembered ? saved.n : null),1,maximum,256);
-    let height=integer(query?.get('h') ?? saved.h,12,256,20);
+    const requestedSide=integer(query?.get('h') ?? saved.h,1,256,16);
+    let height=sizes.reduce((a,b)=>Math.abs(b-requestedSide)<Math.abs(a-requestedSide)?b:a);
     let perBand=n, bands=1, compact=false, previousLayout='';
     let vertical=query?.has('vertical') ? query.get('vertical')==='1' : query?.get('display')!=='excel' && !!saved.vertical;
     let upward=vertical && (query?.has('up') ? query.get('up')==='1' : !!saved.upward);
@@ -415,14 +417,14 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1151" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1152" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
         <div class="ls-direction ls-group" role="group" aria-label="Размер">
           <strong>Размер</strong>
           <label title="Количество чисел">N <input type="number" aria-label="Количество чисел" data-count min="1" max="${maximum}" step="1" inputmode="numeric"><input type="range" data-count-range min="1" max="256" aria-label="Количество чисел до 256"></label>
-          <label>Высота <input data-height type="number" min="12" max="256" step="1" inputmode="numeric" title="Высота ячейки в пикселях"><input type="range" data-height-range min="12" max="256" aria-label="Высота ячейки"></label>
+          <label>Масштаб <select data-height aria-label="Размер клетки в пикселях">${sizes.map(x=>'<option value="'+x+'">'+x+'×'+x+'</option>').join('')}</select><input type="range" data-height-range min="0" max="4" step="1" aria-label="Масштаб клеток"></label>
         </div>
         <div class="ls-direction ls-group" role="group" aria-label="Вид">
           <strong>Вид</strong>
@@ -1533,8 +1535,7 @@
         else onesButton.setAttribute('aria-pressed','false');
         return;
       }
-      compact=fit.checked && n<=1024;
-      board.toggleAttribute('data-fitting',compact);
+      const autoFit=fit.checked && n<=1024;
       const excel=display==='excel';
       syncBitControls();
       syncOnes();
@@ -1567,18 +1568,18 @@
       const plan=planBands(along,across);
       perBand=plan.length;
       bands=plan.groups.length;
-      // Use the full length of one unbroken scale, including subpixel steps.
-      const unit=bands===1 || plan.side<5 ? 64 : 1;
-      side=compact ? Math.max(1,Math.floor(plan.side*unit))/unit : height;
+      // Never shrink a cell below one pixel. Keep overflow reachable at the minimum.
+      compact=autoFit && plan.side>=1;
+      board.toggleAttribute('data-fitting',compact);
+      side=autoFit ? sizes.findLast(x=>x<=plan.side) ?? 1 : height;
       tip.hidden=true;
       board.toggleAttribute('data-small',side<8);
       board.toggleAttribute('data-tiny',side<5);
       const digits=numeric() && !showTrail()?String(n).length:1;
       const font=Math.max(1,Math.min(20,side,Math.ceil((side-1)/(.4*digits))));
-      const rounded=Math.max(1,Math.round(side));
-      size.min=sizeRange.min=Math.min(12,rounded);
-      if(document.activeElement!==size || fit.checked) size.value=rounded;
-      sizeRange.value=rounded;
+      size.value=side;
+      sizeRange.value=sizes.indexOf(side);
+      sizeRange.setAttribute('aria-valuetext',side+' × '+side+' пикс.');
       const margin=vertical ? (across-plan.lines*side)/2 : (along-(perBand+1)*side)/2;
       const inset=board.hasAttribute('data-inward-left') ? 0 :
         board.hasAttribute('data-inward-right') ? margin*2 : margin;
@@ -1932,7 +1933,6 @@
         return;
       }
       if(input===go) { goRange.value=input.value; reveal(input.valueAsNumber); team.jump(board,input.valueAsNumber); return; }
-      if(input===size) { fit.checked=false; height=Math.max(12,size.valueAsNumber); size.value=height; }
       resize(input===count ? count.valueAsNumber : n);
       save();
     }
@@ -1941,9 +1941,9 @@
       resize(countRange.valueAsNumber);
       if(go.value) reveal(go.valueAsNumber);
     };
-    sizeRange.oninput=()=>{
+    size.oninput=sizeRange.oninput=e=>{
       fit.checked=false;
-      height=Math.max(12,sizeRange.valueAsNumber);
+      height=e.target===size ? Number(size.value) : sizes[sizeRange.valueAsNumber];
       layout();
       reveal(go.valueAsNumber || focus);
     };
@@ -1951,21 +1951,13 @@
       for(const control of [countRange,sizeRange,size])
         control.addEventListener('input',team.shareView);
     }
-    countRange.onchange=sizeRange.onchange=save;
+    countRange.onchange=sizeRange.onchange=size.onchange=save;
     goRange.oninput=()=>{
       go.value=goRange.value;
       reveal(goRange.valueAsNumber);
       team.jump(board,goRange.valueAsNumber);
     };
-    size.oninput=()=>{
-      if (size.valueAsNumber>=12 && size.validity.valid) {
-        fit.checked=false;
-        height=size.valueAsNumber;
-        layout();
-        reveal(go.valueAsNumber || focus);
-      }
-    };
-    for(const field of [count,size,go]) {
+    for(const field of [count,go]) {
       field.onchange=()=>commit(field);
       field.onkeydown=e=>{
         if(e.key==='Enter') { e.preventDefault(); commit(field); }
