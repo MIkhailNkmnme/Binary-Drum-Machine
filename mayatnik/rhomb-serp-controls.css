@@ -138,6 +138,7 @@
       text-transform:uppercase !important;
     }
     #rhomb-pendulum .romb-draft-reload > .romb-draft-caption,
+    #rhomb-pendulum .romb-draft-caption > span,
     #romb-serp-font [data-serp-mode] > .gz-nm {
       text-transform:none !important;
     }
@@ -1563,40 +1564,37 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   /* The heading is outside the automatic button formatter. */
   #rhomb-pendulum .romb-draft-name { width:max-content; height:16px; }
   #rhomb-pendulum .romb-draft-reload { flex:0 0 auto; }
-  /* The right half of a downward Pascal triangle fills the screen corner.
-     Leave the pattern below the two lines transparent to pointer events. */
+  /* Crop the reflected grid in place. Only the text runs darken the pattern. */
   #rhomb-pendulum .romb-draft-name.romb-hub-below {
-    --corner-width:128px; --corner-height:128px; --title-height:36px; --title-size:16px;
+    --corner-width:256px; --corner-height:256px; --title-height:36px; --title-size:16px;
     width:var(--corner-width); height:var(--corner-height); align-items:flex-start;
     &::before {
       content:""; position:absolute; inset:0; pointer-events:none;
       clip-path:polygon(0 0,100% 0,0 100%); image-rendering:pixelated;
-      background:
-        linear-gradient(to bottom right,transparent calc(50% - 1px),#a3bdca 50%),
-        linear-gradient(#060e16ef,#060e16b0 var(--title-height),transparent 78%),
-        var(--hub-ink-128,none) right top / calc(200% - 1px) 100% no-repeat,#050c12;
+      background:var(--corner-ink,none) left top no-repeat;
     }
     & > .romb-draft-reload {
       position:relative; width:100%; height:var(--title-height);
-      clip-path:polygon(0 0,100% 0,calc(100% - var(--title-height)) 100%,0 100%);
+      /* Reserve the corner for layout, limiting reload clicks to the caption. */
+      clip-path:inset(0 max(0px,100% - 108px) 0 0);
       text-align:left;
     }
     & > .romb-draft-hub {
       --romb-font:"Zerk Serp",monospace;
       position:absolute; top:var(--title-height); left:0;
-      --hub-ink:var(--hub-ink-64,none);
-      @media (min-resolution:1.5dppx) { --hub-ink:var(--hub-ink-128,none); }
       width:87px; height:44px;
       clip-path:polygon(0 0,100% 0,50% 100%);
-      background:transparent var(--hub-ink) center / 100% 100% no-repeat;
-      image-rendering:pixelated; place-items:start center;
+      background:transparent; place-items:start center;
       opacity:0; pointer-events:none;
       &::before, &::after { content:none; }
       & > span {
-        margin:8px 0 0; background:#000; color:#c3eaf0;
+        margin:8px 0 0; color:#c3eaf0;
         font:400 14px/16px var(--romb-font); letter-spacing:0;
       }
       &:is(:hover,:focus-visible) > span { color:#fff; text-decoration:underline; }
+    }
+    & :is(.romb-draft-caption > *, .romb-draft-hub > span) {
+      background:rgb(0 0 0 / 88%); padding-inline:2px;
     }
     &:is(:has(:focus-visible),[data-hub-open]) > .romb-draft-hub {
       opacity:1; pointer-events:auto;
@@ -1618,7 +1616,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       writing-mode:horizontal-tb; transform:none;
     }
     & .romb-draft-caption {
-      box-sizing:border-box; width:100%; padding-left:5px;
+      box-sizing:border-box; width:100%; padding-left:3px;
       flex-direction:column; align-items:flex-start; gap:0;
     }
   }

@@ -19835,37 +19835,18 @@
     };
   }
 
-  // The heading and the Hub link share the same downward Pascal triangle.
-  function titleTriangle(rows) {
-    const mark = document.createElement("canvas");
-    const mid = rows - 1;
-    mark.width = 2 * mid + 1;
-    mark.height = rows;
-    const ctx = mark.getContext("2d");
-    if (!ctx) return "none";
-    // Leave the two inner diagonals intact on either side of the central gap.
-    for (let y = 1; y < rows / 2; y++) ctx.fillRect(mid - y + 1, y, 2 * y - 1, 1);
-    ctx.fillStyle = "#e1f2ec6c";
-    for (let r = 0; r < rows; r++) {
-      const y = mid - r;
-      for (let x = -r; x <= r; x += 2) {
-        if (serpOne(Math.abs(x), r)) ctx.fillRect(mid + x, y, 1, 1);
-      }
-    }
-    return 'url("' + mark.toDataURL() + '")';
-  }
-
   function mountTriangleInk() {
     // Movable tabs and reset span at most 63 physical pixels. Only one
     // shared image is needed for the wider fixed-size group headers.
     const ink = triangleInk(31);
     const colors = topTabs.map(({button}) => [button, getComputedStyle(button).getPropertyValue("--tab-edge").trim()]);
-    root.style.setProperty("--serp-pixels", triangleInk(255)("#e1f2ec"));
+    const sheet = triangleInk(255, 255);
+    root.style.setProperty("--serp-pixels", sheet("#e1f2ec6c"));
     root.style.setProperty("--serp-reset", triangleInk(31, 255)("#f00"));
     const title = root.querySelector(".romb-hub-below");
-    if (title) {
-      for (const rows of [64, 128]) title.style.setProperty("--hub-ink-" + rows, titleTriangle(rows));
-    }
+    // The reference is the upper-left corner of the reflected grid. Both axes
+    // start at its outer edge. CSS cuts the diagonal without rescaling the dots.
+    if (title) title.style.setProperty("--corner-ink", sheet("#fff"));
     for (const [button, color] of colors) {
       button.style.setProperty("--serp-pixels", ink(color || "#e1f2ec", button.id === "romb-one-levels"));
     }
