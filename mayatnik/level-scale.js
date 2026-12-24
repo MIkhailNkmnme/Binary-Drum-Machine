@@ -810,7 +810,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1167" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1168" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -854,7 +854,7 @@
           <button type="button" data-serial aria-pressed="false" title="Сверху бит, снизу сквозной номер. Единицы — 1, 3, 5… Нули — 2, 4, 6…">1, 3 / 2, 4</button>
           <button type="button" data-checker aria-pressed="false" title="Биты через клетку, каждый второй ряд со сдвигом на одну клетку">Шахматка</button>
           <button type="button" data-unit-trace hidden aria-pressed="false" title="След единиц. На каждом шаге добавляется одна единица. У 1 остаётся 1, у 2 предел 111, у 3 — 1111">След единиц</button>
-          <button type="button" data-trail hidden title="Первый бит у оси. Следующий появляется только при переходе в новый ряд">След битов</button>
+          <button type="button" data-trail hidden title="При разъезде на месте числа стоит 1, во всех пройденных клетках остаётся 0">След битов</button>
           <div class="ls-first" hidden>
             <button type="button" data-first="lsb">С младшего</button>
             <button type="button" data-first="msb">Со старшего</button>
@@ -1209,8 +1209,9 @@
     const oddRowsButton=get('[data-odd-rows]'), bitTotal=get('[data-bit-total]'), onesTotal=get('[data-ones-total]');
     const oddOption=query?.get('oddRows') ?? query?.get('powers');
     let oddRows=oddOption!=null ? oddOption==='1' : !query?.has('display') && !!(saved.oddRows ?? saved.powers);
-    const onesButton=get('[data-ones]'), onesControl=get('.ls-ones-control');
+    const onesButton=get('[data-ones]');
     const onesSlider=get('[data-ones-step]'), onesCount=get('[data-ones-count]');
+    const onesControl=onesSlider.closest('.ls-ones-control');
     const byBitsButton=get('[data-by-bits]');
     let byBits=query?.has('byBits') ? query.get('byBits')==='1' : !query?.has('display') && !!saved.byBits;
     const bitCount=(value=n)=>32-Math.clz32(value);
@@ -2135,14 +2136,14 @@
       paint();
       team.measure?.();
     }
-    // k counts moves from the axis. The starting end is shared with the projection.
-    const trailIndex=(i,k)=>msb ? 31-Math.clz32(i)-k : k;
+    // At level zero keep the starting bit shared with the binary projection.
+    // Once split, only the current position is occupied. Vacated slots stay zero.
+    const trailHead=i=>unsplit() && !msb ? i&1 : 1;
     function renderNumber(cell,i,r) {
       const number=document.createElement('span');
-      const bit=trailIndex(i,Math.max(0,Math.abs(r)-1));
-      number.textContent=unitPane ? 1 : showBitParity() ? (accumulate ? i : countOnes(i))&1 : showTrail() ? (i>>>bit)&1 : isMask() ? 1 : display==='parity' ? i%2 : i;
+      number.textContent=unitPane ? 1 : showBitParity() ? (accumulate ? i : countOnes(i))&1 : showTrail() ? trailHead(i) : isMask() ? 1 : display==='parity' ? i%2 : i;
       cell.append(number);
-      const name=showTrail() ? description(i)+', бит '+bit+' = '+number.textContent
+      const name=showTrail() ? description(i)+(unsplit() ? ', начальный бит ' : ', текущая позиция ')+number.textContent
         : numeric() && !unitPane && !showBitParity() && !projectBits() ? i : description(i);
       cell.setAttribute('aria-label','Число '+name+', ряд '+arrow(r));
       cell.title=description(i);
@@ -2163,16 +2164,16 @@
       col.append(run);
     }
     function drawTrail(col,i,r,depth) {
-      // The outermost digit is the existing number button.
-      for(let k=0;k<Math.abs(r)-1;k++) {
+      // All numbers start in the future +1 slot. Crossing to -1 is already a move.
+      const moves=r>0 ? r-1 : -r;
+      for(let k=0;k<moves;k++) {
         const square=document.createElement('div');
         square.className='ls-trail-bit';
-        square.style.setProperty('--trail-row',r>0?depth-1-k:depth+k);
+        square.style.setProperty('--trail-row',depth-1+(r>0 ? -k : k));
         square.dataset.n=i;
-        const bit=trailIndex(i,k);
-        square.title=description(i)+' · бит '+bit+' = '+((i>>>bit)&1);
+        square.title='№ '+i+' · пройденная клетка · 0';
         const digit=document.createElement('span');
-        digit.textContent=(i>>>bit)&1;
+        digit.textContent='0';
         square.append(digit);
         col.append(square);
       }
