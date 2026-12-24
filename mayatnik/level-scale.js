@@ -816,8 +816,8 @@
     let unitTrace=primary && (query?.has('unitTrace') ? query.get('unitTrace')==='1' : !query?.has('display') && !!saved.unitTrace);
     // Above the last Excel level only the trace continues. Zero means follow Excel.
     let unitStep=unitPane ? integer(query?.get('unitStep') ?? (query?.has('display') ? 0 : saved.unitStep),0,maximum+1,0) : 0;
-    const unitLength=i=>i===1 ? 1 : i+1;
-    const unitCount=i=>Math.min(unitLength(i),Math.max(1,unitStep || stage));
+    // Row i has exactly i available units, shared by the trace, comparison and full table.
+    const unitCount=i=>Math.min(i,Math.max(1,unitStep || stage));
     // Even rows first cross the axis, leaving a zero at the origin. The
     // second one refills that cell before the right edge can advance again.
     const originVacant=i=>stage>0 && i%2===0 && unitCount(i)===1;
@@ -870,7 +870,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1177" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1178" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -913,7 +913,7 @@
           <button type="button" data-binary aria-pressed="false" title="Показать биты под числами и выбрать направление проекции">Биты</button>
           <button type="button" data-serial aria-pressed="false" title="Сверху бит, снизу сквозной номер. Единицы — 1, 3, 5… Нули — 2, 4, 6…">1, 3 / 2, 4</button>
           <button type="button" data-checker aria-pressed="false" title="Биты через клетку, каждый второй ряд со сдвигом на одну клетку">Шахматка</button>
-          <button type="button" data-unit-trace hidden aria-pressed="false" title="След единиц. На каждом шаге добавляется одна единица. У 1 остаётся 1, у 2 предел 111, у 3 — 1111">След единиц</button>
+          <button type="button" data-unit-trace hidden aria-pressed="false" title="След единиц. На каждом шаге добавляется одна единица. Предел равен номеру строки. У 1 остаётся 1, у 2 предел 11, у 3 — 111">След единиц</button>
           <button type="button" data-trail hidden title="При разъезде на месте числа стоит 1, во всех пройденных клетках остаётся 0">След битов</button>
           <div class="ls-first" hidden>
             <button type="button" data-first="lsb">С младшего</button>
@@ -937,7 +937,7 @@
         <div class="ls-direction ls-group" role="group" aria-label="Единицы">
           <strong>Единицы</strong>
           <button type="button" data-ones aria-pressed="false" title="Показать или скрыть таблицу единиц">1111</button>
-          <button type="button" data-by-bits aria-pressed="false" title="По клетке на каждый бит, включая нули. Выключите для прежней длины строк">По битам</button>
+          <button type="button" data-by-bits aria-pressed="false" title="По клетке на каждый бит, включая нули. Выключите для длины по номеру строки">По битам</button>
           <button type="button" data-odd-rows aria-pressed="false" title="Сверху единица, снизу нечётный номер. В каждой строке снова с 1, 3, 5…">1, 3, 5…</button>
           <label class="ls-ones-control" hidden>След
             <input type="range" data-ones-step min="1" step="1" aria-label="Длина следа единиц">
@@ -1123,7 +1123,7 @@
       if(drag || display!=='excel') return;
       if(parityPane || swinging()) return team.moveUnit(value);
       const next=clamp(value,0,maxStage());
-      const extra=unitPane && value>next ? Math.min(value,unitLength(n)) : 0;
+      const extra=unitPane && value>next ? Math.min(value,n) : 0;
       if(stage===next && unitStep===extra) return;
       unitStep=extra;
       stage=next;
@@ -1316,7 +1316,7 @@
     const byBitsButton=get('[data-by-bits]');
     let byBits=query?.has('byBits') ? query.get('byBits')==='1' : !query?.has('display') && !!saved.byBits;
     const bitCount=(value=n)=>32-Math.clz32(value);
-    const onesLength=i=>byBits ? bitCount(i) : unitLength(i);
+    const onesLength=i=>byBits ? bitCount(i) : i;
     let ones=query?.has('ones') ? query.get('ones')==='1' : !query?.has('display') && !!saved.ones;
     if((oddOption==='1' || query?.get('byBits')==='1') && !query.has('ones')) ones=true;
     if(!onePane) ones=false;
@@ -1518,7 +1518,7 @@
         const word=move%2 ? zeroes+'1' : '1'+zeroes;
         return '№ '+i+' · ход '+move+' из '+swingLimit(i)+' · '+word;
       }
-      if(unitPane) return '№ '+i+(originVacant(i)?' · 01':'')+' · единиц '+unitCount(i)+' из '+unitLength(i);
+      if(unitPane) return '№ '+i+(originVacant(i)?' · 01':'')+' · единиц '+unitCount(i)+' из '+i;
       if(accumulate) return '№ '+i+' · единиц '+i+' · чётность '+(i&1);
       if(showBitParity()) {
         const count=countOnes(i);
@@ -1623,7 +1623,7 @@
       stage=clamp(stage,0,maxStage());
       if(unitPane || parityPane || swinging()) {
         if(stage!==maxStage() || unitStep<=stage) unitStep=0;
-        else unitStep=Math.min(unitStep,unitLength(n));
+        else unitStep=Math.min(unitStep,n);
       }
       count.value=n;
       if(countRange.valueAsNumber!==Math.min(n,256)) countRange.value=n;
@@ -1938,11 +1938,9 @@
         showTotal(onesTotal,'1111',count,oddRows ? sum : null);
         return;
       }
-      // Rows 2..a are complete. Remaining rows stop at the trace limit.
-      const a=Math.max(1,Math.min(n,limit-1));
-      const count=1+(a-1)*(a+4)/2+(n-a)*limit;
-      // Complete lengths are 1, 3, 4, …, a+1. Skip the missing length 2.
-      const sum=oddRows ? sumOfSquares(a+1)-4+(n-a)*limit*limit : null;
+      // Rows 1..limit are full. Each remaining row shows exactly limit cells.
+      const count=limit*(limit+1)/2+(n-limit)*limit;
+      const sum=oddRows ? sumOfSquares(limit)+(n-limit)*limit*limit : null;
       showTotal(onesTotal,'1111',count,sum);
     }
     // Both calculations keep the same column widths as the step changes.
@@ -2270,10 +2268,10 @@
         paneTitle.textContent=swinging() ? 'След битов · Маятник'+(move?' '+direction:'') : 'След битов';
       }
       if(unitPane || parityPane) {
-        unitSlider.max=unitLength(n);
+        unitSlider.max=n;
         unitSlider.value=unitStep || stage;
         unitOutput.textContent=unitSlider.value+' / '+unitSlider.max;
-        unitOutput.toggleAttribute('data-long',unitLength(n)>999);
+        unitOutput.toggleAttribute('data-long',n>999);
       }
       trailButton.hidden=!primary || !excel;
       if(main) bitControls.hidden=!showTrail() || swinging();
