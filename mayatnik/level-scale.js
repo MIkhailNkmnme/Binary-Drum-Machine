@@ -1,6 +1,7 @@
 /* Keep every positive level in order. The palette handles zero separately. */
 (() => {
   'use strict';
+  const revision=document.currentScript && new URL(document.currentScript.src).searchParams.get('v');
   const maximum=65536;
   const key='zerk.romb.level-scale.1';
   const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
@@ -33,6 +34,103 @@
     return {n:s.n,h:s.h,fit:+s.fit,vertical:+s.vertical,up:+s.upward,bands:s.bands,step:s.step};
   }
 
+  function dockSearch(strip,box) {
+    const storageKey=key+'.searchPanel';
+    let prefs;
+    try { prefs=JSON.parse(localStorage.getItem(storageKey)); } catch {}
+    let position=Number.isFinite(prefs?.position) ? clamp(prefs.position,0,1) : 0;
+    let width=Number.isFinite(prefs?.width) ? prefs.width : null;
+    const dock=document.createElement('div');
+    dock.className='ls-search-dock';
+    const edge=document.createElement('div');
+    edge.className='ls-divider';
+    edge.tabIndex=0;
+    edge.setAttribute('role','separator');
+    edge.setAttribute('aria-orientation','vertical');
+    edge.setAttribute('aria-label','Ширина поиска');
+    edge.title='Ширина поиска. Двойной щелчок возвращает исходную ширину';
+    dock.append(box,edge);
+    strip.prepend(dock);
+    const title=box.querySelector('.ls-search-title strong');
+    const buttons=box.querySelectorAll('[data-dock]');
+    const limit=()=>Math.max(158,strip.clientWidth-100);
+    function apply() {
+      const side=position===0?'left':position===1?'right':'free';
+      dock.dataset.place=side;
+      dock.style.setProperty('--place',(position*100)+'%');
+      if(width===null) dock.style.removeProperty('--panel-width');
+      else dock.style.setProperty('--panel-width',width+'px');
+      for(const b of buttons) b.setAttribute('aria-pressed',String(b.dataset.dock===side));
+      edge.setAttribute('aria-valuemin',158);
+      edge.setAttribute('aria-valuemax',limit());
+      edge.setAttribute('aria-valuenow',dock.offsetWidth);
+    }
+    function remember() {
+      try { localStorage.setItem(storageKey,JSON.stringify({position,width})); } catch {}
+    }
+    function pin(next) {
+      position=next;
+      apply();
+      if(next===0 || next===1) strip.scrollLeft=next===1 ? strip.scrollWidth : 0;
+      remember();
+    }
+    for(const b of buttons) b.onclick=()=>pin(b.dataset.dock==='left'?0:1);
+    function handle(node,resize) {
+      let drag=null;
+      node.onpointerdown=e=>{
+        if(!e.isPrimary || e.button!==0) return;
+        e.preventDefault();
+        const rect=dock.getBoundingClientRect();
+        drag={x:e.clientX,grab:e.clientX-rect.left,width:rect.width,position};
+        node.setPointerCapture(e.pointerId);
+      };
+      node.onpointermove=e=>{
+        if(!drag || !node.hasPointerCapture(e.pointerId)) return;
+        const dx=e.clientX-drag.x;
+        if(resize) {
+          const left=drag.position*(strip.clientWidth-drag.width);
+          const free=drag.position>0 && drag.position<1;
+          const max=free ? Math.max(158,strip.clientWidth-left-1) : limit();
+          width=clamp(Math.round(drag.width+dx*(drag.position===1?-1:1)),158,max);
+          if(free) position=clamp(left/Math.max(1,strip.clientWidth-width),0,.999);
+        } else {
+          if(Math.abs(dx)<3 && !drag.moved) return;
+          drag.moved=true;
+          const x=e.clientX-strip.getBoundingClientRect().left-drag.grab;
+          const room=Math.max(1,strip.clientWidth-drag.width);
+          position=x<=12?0:x>=room-12?1:x/room;
+          strip.scrollLeft=0;
+        }
+        apply();
+      };
+      node.onlostpointercapture=()=>{
+        if(!drag) return;
+        drag=null;
+        pin(position);
+      };
+    }
+    handle(title,false);
+    handle(edge,true);
+    edge.ondblclick=()=>{width=null;apply();remember();};
+    edge.onkeydown=e=>{
+      if(!['Home','ArrowLeft','ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      const delta=(e.key==='ArrowLeft'?-1:1)*(position===1?-1:1)*(e.shiftKey?48:12);
+      width=e.key==='Home'?null:clamp(dock.offsetWidth+delta,158,limit());
+      apply();
+      remember();
+    };
+    apply();
+    const observer=new ResizeObserver(()=>{
+      if(!dock.offsetWidth) return;
+      edge.setAttribute('aria-valuemax',limit());
+      edge.setAttribute('aria-valuenow',dock.offsetWidth);
+      if(position===1) strip.scrollLeft=strip.scrollWidth;
+    });
+    observer.observe(dock);
+    strip.closest('dialog')?.addEventListener('close',()=>observer.disconnect(),{once:true});
+  }
+
   // Each pane owns its viewport and cell geometry. Only the level, first
   // bit, selection and navigation are shared across matching numbers.
   function mount(host,editor) {
@@ -60,13 +158,19 @@
     shared.setAttribute('role','group');
     shared.setAttribute('aria-label','Общие настройки всех таблиц');
     shared.append(scale.sizeBox,scale.viewBox);
-    header.querySelector('h1').after(switches,shared,scale.jumpBox);
+    const heading=header.querySelector('h1');
+    if(/^\d+$/.test(revision)) {
+      const version=document.createElement('small');
+      version.textContent='v0.'+revision;
+      heading.append(' ',version);
+    }
+    heading.after(switches,shared,scale.jumpBox);
     for(const p of [bits,ones]) {
       p.sizeBox.remove();
       p.viewBox.remove();
     }
     root.prepend(header);
-    strip.prepend(bits.searchBox);
+    dockSearch(strip,bits.searchBox);
     root.onkeydown=e=>e.stopPropagation();
     root.append(scale.board.querySelector('p'));
     for(const p of [bits,ones]) {
@@ -311,7 +415,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1150" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1151" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -386,7 +490,11 @@
         </div>
       </div>
       <div class="ls-search" role="search" aria-label="Поиск по строкам" hidden>
-        <strong class="ls-pane-title">Поиск</strong>
+        <div class="ls-search-title">
+          <button type="button" data-dock="left" aria-label="Закрепить поиск слева" title="Закрепить слева">◀</button>
+          <strong title="Перетащите панель поиска">Поиск</strong>
+          <button type="button" data-dock="right" aria-label="Закрепить поиск справа" title="Закрепить справа">▶</button>
+        </div>
         <div class="ls-direction" role="group" aria-label="Где искать">
           <button type="button" data-scope="all" title="По всем режимам, направлениям и шагам">Все</button>
           <button type="button" data-scope="grid">Проекция</button>
