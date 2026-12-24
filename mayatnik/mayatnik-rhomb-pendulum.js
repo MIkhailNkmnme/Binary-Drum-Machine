@@ -7664,7 +7664,7 @@
     syncWorkspace(scale, factor);
     const readout = byId("romb-zoom-readout");
     if (readout && autoBitDigits && !hubScene && !hubFour) {
-      // Show both terms even at 1/1. A rounded phase percentage is only a caption.
+      // Keep the rail stationary when the two terms disappear at native scale.
       const fraction = shownScaleLabel.endsWith("%") ? scaleLabel(scale) : shownScaleLabel;
       const description = "Масштаб " + fraction;
       if (readout.getAttribute("aria-label") !== description || !readout.firstElementChild) {
@@ -7676,6 +7676,7 @@
         }
         readout.firstElementChild.textContent = numerator;
         readout.lastElementChild.textContent = denominator;
+        readout.toggleAttribute("data-unity", fraction === "1/1");
         readout.toggleAttribute("data-wide", Math.max(numerator.length, denominator.length) > 4);
         readout.setAttribute("aria-label", description);
       }
@@ -29048,7 +29049,10 @@
       lensButton.title="Лупа · клик на поле или в лупе закрепляет точку, повтор отпускает · тяните угол для изменения размера, середину для перемещения, колесо меняет увеличение · Esc закрывает лупу";
       lensButton.setAttribute("aria-label","Лупа");
       lensButton.setAttribute("aria-pressed","false");
-      lensButton.append(byId("romb-zen").querySelector("svg").cloneNode(true),"Л");
+      const lensLabel=document.createElement("span");
+      lensLabel.setAttribute("aria-hidden","true");
+      lensLabel.textContent="Л";
+      lensButton.append(byId("romb-zen").querySelector("svg").cloneNode(true),lensLabel);
       rail.append(lensButton);
       lensButton.addEventListener("click",()=>{
         const show=lensButton.getAttribute("aria-pressed")!=="true";

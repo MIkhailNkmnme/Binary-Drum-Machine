@@ -101,7 +101,7 @@
     }
     [data-serp-short]::after { text-transform:inherit !important; }
     #rhomb-pendulum .romb-top-tab[data-romb-tab],
-    #rhomb-pendulum .romb-zoom-rail :is(#romb-lens,#romb-exact > span) { text-transform:none !important; }
+    #rhomb-pendulum .romb-zoom-rail #romb-exact > span { text-transform:none !important; }
     #rhomb-pendulum .romb-top-tab .romb-tab-caption {
       text-transform:none !important;
       font-family:"Zerk Serp Mini","Zerk Teletype",monospace !important;
@@ -119,6 +119,7 @@
       font-size:min(16px,calc(var(--pair-depth) * .65)) !important;
       line-height:1 !important;
     }
+    #rhomb-pendulum #romb-lens > span,
     #rhomb-pendulum #romb-zen > span,
     #rhomb-pendulum #romb-parity-launcher > span,
     #rhomb-pendulum .zgh-head > .zgh-title,
@@ -1587,6 +1588,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   }
 
   #rhomb-pendulum .romb-group-panel .gz-pair > button.gz-half { height:var(--serp-height); min-height:0; }
+  #rhomb-pendulum #romb-zoom-readout[data-unity] > span { visibility:hidden; }
   #rhomb-pendulum :is(#romb-zoom-readout,
     #romb-axis-search-count, #romb-find-panel input, #romb-find-panel [role="status"],
     #romb-hub-brand-anchor :is(.romb-brand-frame-value,#romb-speed-value) > span,
