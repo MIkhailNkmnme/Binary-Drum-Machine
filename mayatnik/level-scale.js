@@ -828,11 +828,14 @@
     let swing=trailPane && (query?.has('swing') ? query.get('swing')==='1' : !query?.has('display') && !!saved.swing);
     const showTrail=()=>trailPane && display==='excel';
     const swinging=()=>swing && showTrail();
-    // The initial cell is immediately left of the axis. Every crossing adds
-    // a new endpoint, alternating right, left, right, ... until this row is full.
-    function swingRow(i) {
-      const length=unitCount(i);
-      return length%2 ? (length+1)/2 : -length/2;
+    // On the first return the initial cell is already present: 1, 01, 10.
+    // Subsequent crossings extend the destination side by one cell.
+    const swingLimit=i=>i===1 ? 0 : i;
+    function swingState(i) {
+      const move=Math.min(unitStep || stage,swingLimit(i));
+      const left=Math.max(1,Math.floor(move/2)), right=Math.ceil(move/2);
+      const row=move===0 ? 0 : move%2 ? -right : left;
+      return {move,left,right,row};
     }
     const readEdges=()=>showTrail() || unitPane;
     const unsplit=()=>display==='excel' && stage===0;
@@ -857,7 +860,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1175" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1176" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1047,7 +1050,7 @@
       unitSlider.oninput=()=>setStage(unitSlider.valueAsNumber);
       if(trailPane) {
         progress.querySelector('strong').remove();
-        progress.insertAdjacentHTML('afterbegin','<button type="button" data-swing title="Поочерёдно расширять правый и левый край. Повторное нажатие возвращает обычный след">Маятник</button><div class="ls-pair"><button type="button" data-swing-back aria-label="Предыдущий ход">−</button><button type="button" data-swing-next aria-label="Следующий ход">+</button></div>');
+        progress.insertAdjacentHTML('afterbegin','<button type="button" data-swing title="Ходы 1 → 01 → 10 → 001 → 1000. Строка останавливается на своём номере, № 1 неподвижен. Повторное нажатие возвращает обычный след">Маятник</button><div class="ls-pair"><button type="button" data-swing-back aria-label="Предыдущий ход">−</button><button type="button" data-swing-next aria-label="Следующий ход">+</button></div>');
         swingButton=get('[data-swing]');
         swingBack=get('[data-swing-back]');
         swingNext=get('[data-swing-next]');
@@ -1060,7 +1063,7 @@
           resize(n,true);
           save();
         };
-        const moveTo=move=>setStage(clamp(move,0,unitLength(n)-1)+1);
+        const moveTo=move=>setStage(clamp(move,0,swingLimit(n)));
         swingBack.onclick=()=>moveTo(unitSlider.valueAsNumber-1);
         swingNext.onclick=()=>moveTo(unitSlider.valueAsNumber+1);
         unitSlider.oninput=()=>moveTo(unitSlider.valueAsNumber);
@@ -1499,10 +1502,11 @@
     const countOnes=i=>i.toString(2).replaceAll('0','').length;
     function description(i) {
       if(swinging()) {
-        const length=unitCount(i), moves=length-1;
-        const zeroes=moves<=16 ? '0'.repeat(moves) : '('+moves+' нулей)';
-        const word=moves%2 ? zeroes+'1' : '1'+zeroes;
-        return '№ '+i+' · ход '+moves+' из '+(unitLength(i)-1)+' · '+word;
+        const {move,left,right}=swingState(i);
+        const count=left+right-1;
+        const zeroes=count<=16 ? '0'.repeat(count) : '('+count+' нулей)';
+        const word=move%2 ? zeroes+'1' : '1'+zeroes;
+        return '№ '+i+' · ход '+move+' из '+swingLimit(i)+' · '+word;
       }
       if(unitPane) return '№ '+i+(originVacant(i)?' · 01':'')+' · единиц '+unitCount(i)+' из '+unitLength(i);
       if(accumulate) return '№ '+i+' · единиц '+i+' · чётность '+(i&1);
@@ -1623,7 +1627,7 @@
       for(let i=1;i<=n;i++) {
         // Fold deeper branches into the current outer pair, never hide a number.
         const depth=branch(i);
-        const r=rowOf[i]=swinging() ? (stage ? swingRow(i) : 0) : unitPane ? unitRow(i)
+        const r=rowOf[i]=swinging() ? swingState(i).row : unitPane ? unitRow(i)
           : display==='excel' ? clamp(depth,-stage,stage) : depth;
         if (!rows.has(r)) rows.set(r,{items:[],selected:0,buttons:[]});
         const group=rows.get(r);
@@ -1700,7 +1704,7 @@
         // Row numbers already occupy the gap before the ones table.
         const onesData=onesStart+(team.rowSync ? 1 : 2);
         // Leave room on both sides for the full run at every Excel stage.
-        const extra=swinging() ? Math.max(0,Math.ceil(unitCount(Math.min(n,(b+1)*length))/2)-Math.floor(order.length/2))
+        const extra=swinging() ? Math.max(0,swingState(Math.min(n,(b+1)*length)).right-Math.floor(order.length/2))
           : unitPane ? Math.max(0,unitCount(Math.min(n,(b+1)*length))-Math.floor(order.length/2))
           : accumulate ? Math.min(n,(b+1)*length) : 0;
         const wing=comparing() ? Math.max(0,comparisonHalf-order.length/2) : extra+Number(readEdges());
@@ -2106,12 +2110,13 @@
       plane.append(container);
     }
     const edgeCells=new Map();
-    function drawEdges(section,i,line) {
+    function drawEdges(section,i,line,top,bottom) {
       // After any crossing the moving bit is at the outer edge of its side.
       // Before the first move both views see the same single cell.
       const start=section.depth-1;
       const cells=section.edges.map((strip,end)=>{
         const bit=unitPane ? Number(end || !originVacant(i))
+          : swinging() ? Number(line===(end ? bottom-1 : top))
           : (end ? line<start : line>start) ? 0 : trailHead(i);
         const digit=document.createElement('span');
         digit.style.setProperty('--index',slotOf(i));
@@ -2241,14 +2246,14 @@
         unitSlider.disabled=!excel;
       }
       if(trailPane) {
-        const move=Math.max(0,(unitStep || stage)-1);
+        const {move}=swingState(n);
         board.toggleAttribute('data-swinging',swinging());
         swingButton.setAttribute('aria-pressed',String(swinging()));
-        unitSlider.max=unitLength(n)-1;
+        unitSlider.max=swingLimit(n);
         unitSlider.value=move;
         unitSlider.disabled=!swinging() || n===1;
         swingBack.disabled=!swinging() || !move;
-        swingNext.disabled=!swinging() || move>=unitLength(n)-1;
+        swingNext.disabled=!swinging() || move>=swingLimit(n);
         unitOutput.textContent=swinging() ? move+' / '+unitSlider.max : '—';
         unitOutput.toggleAttribute('data-long',n>999);
         const direction=move%2 ? (vertical?'→':'↓') : (vertical?'←':'↑');
@@ -2368,11 +2373,12 @@
       square.append(digit);
       col.append(square);
     }
-    function drawTrail(col,i,r,depth) {
+    function drawTrail(col,i,r,depth,top,bottom) {
       if(swinging()) {
-        const length=unitCount(i);
+        const length=bottom-top;
         if(length===1) return;
-        const start=depth-Math.ceil(length/2)+(length%2);
+        const start=r<0 ? top : top+1;
+        if(length===2) return drawVacatedCell(col,i,start);
         // Keep even the longest zero trail a single tiled element.
         const zeros=document.createElement('div');
         zeros.className='ls-ones-run ls-accumulation ls-swing-zeros';
@@ -2390,9 +2396,9 @@
     // Each contour covers two squares along the band, including the next slot.
     function contour(i,{depth,order}) {
       if(swinging()) {
-        const length=unitCount(i);
-        const top=depth-Math.ceil(length/2), bottom=top+length;
-        return {line:length%2 ? top : bottom-1,top,bottom};
+        const {left,right,row}=swingState(i);
+        const top=depth-left, bottom=depth+right;
+        return {line:row<0 ? bottom-1 : top,top,bottom};
       }
       if(unitPane) {
         const row=unitRow(i);
@@ -2540,8 +2546,8 @@
           else cell.classList.add('ls-key-target');
           if(accumulate || unitPane) drawAccumulation(col,i,line);
           if(unitPane && originVacant(i)) drawVacatedCell(col,i,section.depth-1);
-          if(showTrail()) drawTrail(col,i,r,section.depth);
-          if(section.edges) drawEdges(section,i,line);
+          if(showTrail()) drawTrail(col,i,r,section.depth,top,bottom);
+          if(section.edges) drawEdges(section,i,line,top,bottom);
           if(showIndex()) {
             const index=document.createElement('span');
             index.className='ls-index';
