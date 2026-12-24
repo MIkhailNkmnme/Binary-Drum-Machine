@@ -1762,28 +1762,29 @@ html.romb-hub-scene #rhomb-pendulum #romb-hub-presets {
   & span::before { content:none; }
 }
 #rhomb-pendulum #romb-level-dock {
-  position:fixed; display:flex; gap:2px; z-index:3;
-  --slot:var(--action-span); --tall:var(--action-depth);
-  --triangle:polygon(50% 0,100% 100%,0 100%);
-  & > button[data-after-pair] { margin-left:calc(var(--launcher-size) + 2px); }
+  position:fixed; width:0; height:0; z-index:3; overflow:visible; pointer-events:none;
+  --dock-turn:0deg;
+  &[data-edge=bottom] { --dock-turn:180deg; }
+  &[data-edge=left] { --dock-turn:-90deg; }
+  &[data-edge=right] { --dock-turn:90deg; }
   & > button:not([hidden]) {
-    position:relative; isolation:isolate; box-sizing:border-box; flex:none; display:block;
-    width:var(--slot); height:var(--tall); border:0; margin-block:0; padding:0;
-    clip-path:var(--triangle); background:#ffcf7d; pointer-events:auto;
+    --turn:var(--dock-turn);
+    &[data-inward] { --turn:calc(var(--dock-turn) + 180deg); }
+    position:absolute; left:var(--along); top:0; translate:-50% -50%; rotate:var(--turn);
+    isolation:isolate; box-sizing:border-box; display:block;
+    width:var(--action-span); height:var(--action-depth); border:0; margin:0; padding:0;
+    clip-path:polygon(50% 0,100% 100%,0 100%); background:#ffcf7d; pointer-events:auto;
     font-size:0 !important; color:#ffdf9c; cursor:pointer; touch-action:manipulation;
     &::before { content:""; position:absolute; inset:1.5px 3px 1px; clip-path:inherit; background:#091722; }
     &::after {
-      content:attr(data-mark); position:absolute; inset:30% 0 0;
+      content:attr(data-mark); position:absolute; inset:30% 0 0; rotate:calc(-1 * var(--turn));
       display:grid; place-items:center; font:600 min(15px,calc(var(--action-depth) * .55))/1 system-ui,sans-serif;
     }
-    &:nth-child(n+4) { background:#76cfef; color:#a5eaff; }
+    &[aria-controls="romb-palette-menu"] { background:#76cfef; color:#a5eaff; }
     &:is(:hover,:focus-visible,[aria-pressed=true],[aria-expanded=true])::before { background:#235770; }
     &:is([aria-pressed=true],[aria-expanded=true]) { color:white; background:white; }
   }
-  &:is([data-edge=left],[data-edge=right]) {
-    flex-direction:column; --slot:var(--action-depth); --tall:var(--action-span);
-    & > button[data-after-pair] { margin-left:0; margin-top:calc(var(--launcher-size) + 2px); }
-  }
+  &:is([data-edge=left],[data-edge=right]) > button:not([hidden]) { left:0; top:var(--along); }
 }
 
 #rhomb-pendulum #romb-palette-menu:not([hidden]) {

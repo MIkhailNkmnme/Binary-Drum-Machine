@@ -2536,24 +2536,29 @@
             stripButton.style.left=(side ? cross+depth/2 : start+span/2)+'px';
             stripButton.style.top=(side ? start+span/2 : cross+depth/2)+'px';
 
-            // Prefer three actions before the diamond and the star after it.
-            // At a viewport edge, move actions across the gap, never the diamond.
+            // Alternate the triangles at half-width intervals. The nearest
+            // one follows the sloping side of the strip half of the diamond.
             const space=side ? innerHeight : document.documentElement.clientWidth;
             const actions=[...levelDock.children].filter(item=>!item.hidden);
             const count=actions.length, gap=2, tail=space-start-span;
             let before=0, pitch=0;
             for (let i=0;i<=count;i++) {
-              const fits=Math.min(span+gap,i ? start/i : Infinity,i<count ? tail/(count-i) : Infinity);
+              const fits=Math.min(span/2+gap,i ? start/i : Infinity,i<count ? tail/(count-i) : Infinity);
               if (fits>pitch || (fits===pitch && i===count-1)) { before=i; pitch=fits; }
             }
-            const origin=start-before*pitch;
-            actions.forEach((button,i)=>button.toggleAttribute('data-after-pair',i===before));
-            levelDock.style.setProperty('--action-span',Math.max(1,pitch-gap)+'px');
+            // Keep the diamond full size even if a narrow viewport limits
+            // the width of the four actions. Only subsequent steps get shorter.
+            actions.forEach((button,i)=>{
+              const left=i<before, step=left ? before-1-i : i-before;
+              const distance=span/2+gap+step*pitch;
+              button.style.setProperty('--along',(left ? -distance : distance)+'px');
+              button.toggleAttribute('data-inward',step%2===1);
+            });
+            levelDock.style.setProperty('--action-span',Math.max(1,2*(pitch-gap))+'px');
             levelDock.style.setProperty('--action-depth',depth+'px');
-            levelDock.style.setProperty('--launcher-size',span+'px');
             levelDock.dataset.edge=edge;
-            levelDock.style.left=(side ? cross : origin)+'px';
-            levelDock.style.top=(side ? origin : cross)+'px';
+            levelDock.style.left=stripButton.style.left;
+            levelDock.style.top=stripButton.style.top;
             placePresetMenu();
             placeLevelList();
             return;
@@ -2573,6 +2578,10 @@
         const groupSize=new ResizeObserver(positionGroups);
         groupSize.observe(levelGroups);
         groupSize.observe(stripButton);
+        // Opening a separate window hides one action. Close its slot immediately.
+        if (levelDock) new MutationObserver(positionGroups).observe(levelDock,{
+          childList:true,subtree:true,attributes:true,attributeFilter:['hidden']
+        });
         document.getElementById('romb-controls').addEventListener('romb-top-tabs-moved',positionGroups);
         for (const group of [levelGroups,...gridItems]) group.addEventListener('keydown',e=>{
           if (e.target.matches('input,select')) e.stopPropagation();
