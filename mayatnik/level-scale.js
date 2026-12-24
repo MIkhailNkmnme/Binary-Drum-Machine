@@ -153,7 +153,7 @@
     if(weights.length!==roles.length || !weights.every(x=>Number.isFinite(x) && x>=.001 && x<=10000)) weights=[...initial];
     const lockRows=query?.has('lockRows') ? query.get('lockRows')==='1'
       : !query?.has('vertical') && !query?.has('bands') && !!prefs.lockRows;
-    const team={save,selection,jump,search,shareView,lockRows};
+    const team={save,selection,jump,search,shareView,syncOnesProgress,lockRows};
     for(const role of roles) panels.push(mountPanel(host,editor,strip,team,role));
     const [scale,trace,unitTrace,parity,run,bits,ones]=panels;
     const companions=[unitTrace,trace,parity,run];
@@ -455,6 +455,15 @@
       root.toggleAttribute('data-search-active',active);
       for(const p of panels) if(p.board.dataset.pane!=='bits') p.highlight(matches,current);
     }
+    // The right pane keeps its own visible length and sums. The unit trace
+    // changes only the painted prefix of each run, including in split bands.
+    function syncOnesProgress() {
+      const main=scale.settings(), trace=unitTrace.settings();
+      const active=main.display==='excel' && main.unitTrace;
+      const length=Math.max(1,trace.unitStep || trace.stage);
+      ones.board.toggleAttribute('data-trace-progress',active);
+      ones.board.style.setProperty('--trace-cells',length);
+    }
     function shareView() {
       if(!team.ready) return;
       const state=scale.settings();
@@ -471,6 +480,7 @@
       bits.sync(mode,stage,msb);
       // Sync the trace before its dependent pane, including steps beyond the last split.
       for(const pane of companions) pane.sync(mode,stage,msb,main,unitTrace.settings().unitStep);
+      syncOnesProgress();
       if(!b.binary && !bits.searchBox.hidden) bits.toggleSearch(false);
       root.toggleAttribute('data-bits-open',b.binary);
       arrange();
@@ -860,7 +870,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1176" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1177" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2733,6 +2743,7 @@
         else if(nextHeight!==null) layout();
         nextCount=nextHeight=null;
         team.shareView();
+        team.syncOnesProgress();
         team.flushMeasure();
       } finally { team.sizing=false; }
     }

@@ -820,6 +820,18 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       & .ls-top-controls input { order:1; flex-basis:100%; }
     }
   }
+  /* Keep future digits visible. Logical block size follows the growth
+     direction in both orientations, independent of upward row numbering. */
+  & [data-pane=ones][data-trace-progress] .ls-ones-run {
+    background-color:#f5f9fc;
+    &::before {
+      content:""; position:absolute; pointer-events:none;
+      inset-block-start:0; inset-inline-start:0; inline-size:100%;
+      block-size:min(100%,calc(var(--trace-cells) * var(--side)));
+      background-color:var(--strong);
+      background-image:inherit; background-size:inherit;
+    }
+  }
   /* Search emphasises results without modifying the user's selection. */
   &[data-search-active] {
     & [data-comparing] .ls-column:has(button:not([data-hit])) .ls-row-sum { opacity:.32; }
@@ -832,6 +844,9 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
         background-color:#6a7d8a; color:#233847;
       }
       & .ls-ones-run:not([data-hit]) { background-blend-mode:soft-light; }
+      & .ls-ones-run:not([data-hit])::before { background-color:#566b77; background-blend-mode:soft-light; }
+      & .ls-ones-run[data-hit]::before { background-color:var(--match); box-shadow:inset 0 0 0 1px #08776f; }
+      & .ls-ones-run[data-current-hit]::before { box-shadow:inset 0 0 0 2px #a9094c; }
       & .ls-ones-run:not([data-hit]) span { color:#233847; }
       &:has(button:not([data-hit])) .ls-area { background-color:#c4cdd3; }
       &:has(button:not([data-hit])) .ls-bit { color:#8799a4; }
