@@ -1,6 +1,6 @@
 html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
 .romb-zen:not(.romb-zen-controls) #romb-builder-tools {display:none!important}
-.rb-editing #romb-field {touch-action:none}
+.rb-editing #romb-field {touch-action:var(--romb-touch-drag, pinch-zoom)}
 #romb-builder-tools {
   --rb-pair:calc(2 * var(--menu-width) + 1px);
   position:fixed; cursor:move; margin:0; z-index:15; left:50%; top:calc(6px + env(safe-area-inset-top,0px));
@@ -10,7 +10,7 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
   max-height:calc(100dvh - 110px); overflow:auto; scrollbar-width:thin;
 }
 #romb-builder-tools .rb-grip {
-  text-align:center; cursor:move; touch-action:none; color:#70f4ed; font-weight:650;
+  text-align:center; cursor:move; touch-action:var(--romb-touch-drag, pinch-zoom); color:#70f4ed; font-weight:650;
   padding:2px 12px; overflow-wrap:anywhere; min-height:var(--menu-height);
 }
 #romb-builder-tools :is(.rb-grip,.rb-tip,.rb-links > span) {
@@ -244,4 +244,49 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
   #romb-builder-tools .rb-four {grid-template-columns:var(--rb-pair);gap:5px}
   #romb-builder-tools .rb-modes {padding:4px 0}
   #romb-builder-tools:not(.rb-compact) {overscroll-behavior:contain}
+}
+
+/* Keep the builder between the tab row and the transport. On a phone
+   the zoom controls have one column of their own beside the two tool columns. */
+#rhomb-pendulum.romb-draft-mobile.rb-focus:not(.romb-zen) {
+  --rb-top:calc(var(--tab-row-top, env(safe-area-inset-top,0px)) + 36px);
+  --rb-right:calc(48px + env(safe-area-inset-right,0px));
+  --rb-bottom:calc(64px + env(safe-area-inset-bottom,0px));
+  & #romb-builder-tools:not(.rb-compact) {
+    top:var(--rb-top);
+    max-height:calc(100dvh - var(--rb-top) - var(--rb-bottom));
+    overscroll-behavior:contain;
+    background:#0b1119f2;
+    html[data-romb-button-height="15"] & { --menu-height:24px; }
+    --menu-row:calc(var(--menu-height) + 1px);
+  }
+  & #romb-view-group {
+    --romb-rail-recess:0px;
+    right:env(safe-area-inset-right,0px);
+    /* Override the previous orientation's inline rail position. */
+    top:50% !important; transform:translateY(-50%) !important;
+  }
+  & #romb-view-group .romb-zoom-rail > #romb-current-average {
+    width:44px; height:32px; padding:0; display:grid; place-items:center;
+    bottom:6px;
+    & > span {font-size:0; line-height:1}
+    & strong {font:600 13px/1 monospace}
+  }
+  @media (max-width:540px), (max-width:790px) and (min-height:561px) {
+    & #romb-builder-tools:not(.rb-compact) {
+      --rb-docked:1; cursor:auto;
+      & .rb-grip {cursor:auto; touch-action:manipulation}
+      left:calc((100% - var(--rb-right)) / 2) !important;
+      transform:translateX(-50%) !important;
+      top:var(--rb-top) !important;
+      width:min(310px,100% - var(--rb-right));
+    }
+    & #romb-view-group .romb-zoom-rail {
+      & > #romb-lens {right:0; top:auto; bottom:calc(100% + 28px)}
+      & > #romb-exact {right:0; bottom:auto; top:calc(100% + 28px)}
+      & > #romb-current-average {
+        top:calc(100% + 76px); bottom:auto; right:0;
+      }
+    }
+  }
 }

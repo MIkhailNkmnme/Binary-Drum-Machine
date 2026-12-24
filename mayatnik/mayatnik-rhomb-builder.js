@@ -1345,7 +1345,9 @@
       return ["ew-resize","nwse-resize","ns-resize","nesw-resize"][(octant+4)%4];
     }
     const consume=e=>{e.preventDefault();e.stopImmediatePropagation();};
+    const browsing=e=>e.pointerType==="touch" && (!e.isPrimary || root.hasAttribute("data-romb-page-zoomed"));
     canvas.addEventListener("pointerdown",e=>{
+      if (browsing(e)) return;
       if (!active || !camera || locked() || drag || e.button!==0) return;
       const v=pointer(e), pick=hit(v,e.pointerType==="touch");
       if (!pick || (pick.kind==="move" && e.shiftKey)) return;
@@ -1445,10 +1447,6 @@
     for (const type of ["pointerup","pointercancel","lostpointercapture"]) canvas.addEventListener(type,finish,true);
     let grab;
     const canGrab=target=>!panel.classList.contains("rb-compact") && !target.closest("button,input,label,details,.rb-four,.rb-modes,.zgh-head");
-    // Leave native scroll available on controls when the route list overflows.
-    panel.addEventListener("touchstart",e=>{
-      if (canGrab(e.target) && e.cancelable) e.preventDefault();
-    },{passive:false});
     function place(left,top) {
       panel.style.left=clamp(left,0,Math.max(0,innerWidth-panel.offsetWidth))+"px";
       panel.style.top=clamp(top,0,Math.max(0,innerHeight-panel.offsetHeight))+"px";
@@ -1456,7 +1454,9 @@
       panel.style.bottom="auto";
     }
     panel.addEventListener("pointerdown",e=>{
-      if (grab || e.button!==0 || !canGrab(e.target)) return;
+      if (grab || e.button!==0 || !canGrab(e.target) || browsing(e)) return;
+      if (e.pointerType==="touch" && !e.target.closest(".rb-grip")) return;
+      if (getComputedStyle(panel).getPropertyValue("--rb-docked")) return;
       const rect=panel.getBoundingClientRect();
       if (panel.scrollHeight>panel.clientHeight && e.clientX-rect.left>panel.clientWidth+1) return;
       panel.style.translate="";
