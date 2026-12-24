@@ -1572,7 +1572,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   #rhomb-pendulum .romb-draft-reload { flex:0 0 auto; }
   /* Crop the reflected grid in place. Only the text runs darken the pattern. */
   #rhomb-pendulum .romb-draft-name.romb-hub-below {
-    --corner-width:256px; --corner-height:256px; --title-height:36px; --title-size:16px;
+    --corner-width:256px; --corner-height:256px; --title-height:60px; --title-size:24px;
     width:var(--corner-width); height:var(--corner-height); align-items:flex-start;
     &::before {
       content:""; position:absolute; inset:0; pointer-events:none;
@@ -1617,7 +1617,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   }
   #rhomb-pendulum .romb-hub-below .romb-draft-reload {
     & :is(.romb-draft-caption,small) {
-      --romb-font:"Zerk Serp Mini","Zerk Teletype",monospace;
+      --romb-font:var(--title-face,"Zerk Serp"),"Zerk Teletype",monospace;
       font:400 var(--title-size)/1 var(--romb-font);
       writing-mode:horizontal-tb; transform:none;
     }
@@ -1629,20 +1629,20 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   /* Centre both lines within the upper part of the 256px triangle.
      The caption keeps the full width so the neighbouring tabs still clear it. */
   #rhomb-pendulum .romb-draft-controls:not([data-romb-draft-flow]) > .romb-draft-name.romb-hub-below {
-    --title-height:62px; --title-size:32px;
     & > .romb-draft-reload {
       /* A narrow bridge from the name to the version keeps Hub reachable on hover. */
-      clip-path:polygon(16px 0,232px 0,232px 26px,168px 26px,168px 100%,80px 100%,80px 26px,16px 26px);
+      clip-path:polygon(20px 0,236px 0,236px 26px,172px 26px,172px 100%,84px 100%,84px 26px,20px 26px);
       & .romb-draft-caption {
-        align-items:center; padding:0 8px 0 0; gap:16px; line-height:26px;
+        align-items:center; text-align:center; padding:0; gap:14px; line-height:26px;
       }
-      & small { font-size:24px; line-height:20px; }
+      & small { font-size:16px; line-height:20px; }
     }
-    & > .romb-draft-hub { left:calc(50% - 4px); translate:-50% 0; }
+    & > .romb-draft-hub { left:50%; translate:-50% 0; }
   }
   /* Keep the phone's tab row clear beneath the caption. */
   #rhomb-pendulum [data-romb-draft-flow] > .romb-hub-below {
-    position:relative; --corner-height:36px; --corner-width:176px; --title-size:14px;
+    position:relative; --corner-height:36px; --corner-width:176px;
+    --title-face:"Zerk Serp Mini"; --title-height:36px; --title-size:14px;
     & > .romb-draft-reload { align-items:flex-start; padding-top:1px; }
   }
 
