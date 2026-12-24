@@ -120,6 +120,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     height:100%; background:#09151e;
     &:has(.ls-search[hidden]) { display:none; }
     &:has([data-matrix]) { --default-width:190px; }
+    &:has([data-pair]) { --default-width:296px; }
     &[data-place=right] { order:1; flex-direction:row-reverse; }
     &[data-place=right] .ls-search { padding:0 0 0 5px; }
     &[data-place=free] {
@@ -146,7 +147,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     & .ls-direction { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; background:#273f50; }
     & .ls-direction button { min-width:0; padding:2px 0; font:500 12px/17px system-ui,sans-serif; }
     & [data-axes] { grid-template-columns:repeat(3,minmax(0,1fr)); }
-    & [data-scope=all], & [data-edges], & [data-clear-search] { grid-column:1 / -1; }
+    & [data-reverse]:has(+ [data-overlap][hidden]), & [data-clear-search] { grid-column:1 / -1; }
     & .ls-direction:has([data-result]) { grid-template-columns:22px minmax(0,1fr) 22px; }
     & button:disabled { opacity:.48; cursor:default; }
     & .ls-direction :is([data-back],[data-next]) { font:18px/1 monospace; }
@@ -189,6 +190,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       font:13px/18px Consolas,monospace; color:var(--match,#d5ecfa);
       & > span { min-width:0; padding:0 2px; overflow-wrap:anywhere; background:#102432; }
     }
+    &[data-pair] .ls-match-row { grid-template-columns:minmax(0,1fr) repeat(2,35px); }
     & .ls-match-head {
       position:sticky; top:0; z-index:1; background:#09151e; text-align:center;
       font:600 11px/20px system-ui,sans-serif;
@@ -212,7 +214,20 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     gap:0; overflow:hidden;
     & .ls-search-options {
       display:flex; flex-direction:column; gap:1px; flex:0 0 var(--row-top);
-      min-height:0; overflow:auto; scrollbar-width:thin;
+      min-height:0; overflow:auto; scrollbar-width:thin; container-type:inline-size;
+    }
+    @container (min-width:270px) {
+      & .ls-direction:has([data-scope]) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+      & [data-snake-options] {
+        grid-template-columns:repeat(4,minmax(0,1fr));
+        & button { font-size:11px; }
+        & [data-reverse]:has(+ [data-overlap][hidden]) { grid-column:span 2; }
+      }
+      & .ls-sequences {
+        grid-template-columns:minmax(0,1fr) 146px;
+        & [data-custom], & small { grid-column:1/-1; }
+        & .ls-sequence-actions { grid-area:1/2; }
+      }
     }
     & textarea { height:39px; }
     & .ls-direction button { padding:0; line-height:18px; }
