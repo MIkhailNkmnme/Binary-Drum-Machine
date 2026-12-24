@@ -678,7 +678,7 @@ window.RhombTransport = (() => {
       if (panel) {
         panel.classList.add("romb-player-backing");
         panel.setAttribute("aria-hidden", "true");
-        panel.append(document.createElementNS(ns, "path"));
+        panel.append(document.createElementNS(ns, "path"), document.createElementNS(ns, "path"));
         brandAnchor.prepend(panel);
       }
       let fieldBottom = null, guideRoom = false, guideX = 0, numberWidth = 0;
@@ -864,10 +864,11 @@ window.RhombTransport = (() => {
                 const x3=x2+sliderThumbX(track.width,100), right=x3+reset.width/2;
                 const y=button.top-anchor.top-brandAnchor.clientTop, bottom=y+button.height;
                 const edge=Math.max(bottom,innerHeight-anchor.top-brandAnchor.clientTop);
-                panel.firstElementChild.setAttribute("d",
-                  "M"+left+" "+edge+" V"+bottom+" L"+x1+" "+y+
-                  " V"+(y-button.height)+" H"+x2+" V"+y+" H"+x3+
-                  " L"+right+" "+bottom+" V"+edge+" Z");
+                // Fill up to the frame number. Only the lower band has a rim.
+                const start="M"+left+" "+edge+" V"+bottom+" L"+x1+" "+y;
+                const end=" H"+x3+" L"+right+" "+bottom+" V"+edge+" Z";
+                panel.firstElementChild.setAttribute("d",start+" V"+(y-button.height)+" H"+x2+" V"+y+end);
+                panel.lastElementChild.setAttribute("d",start+end);
               } else {
                 brandAnchor.style.setProperty("--reset-start", left+"px");
                 brandAnchor.style.setProperty("--reset-half", reset.width/2+"px");

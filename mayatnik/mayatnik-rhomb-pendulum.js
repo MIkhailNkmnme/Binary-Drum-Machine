@@ -7663,7 +7663,23 @@
       ? Math.max(.1,Math.round(1000*scale)/10)+"%" : scaleLabel(scale);
     syncWorkspace(scale, factor);
     const readout = byId("romb-zoom-readout");
-    if (readout) {
+    if (readout && autoBitDigits && !hubScene && !hubFour) {
+      // Show both terms even at 1/1. A rounded phase percentage is only a caption.
+      const fraction = shownScaleLabel.endsWith("%") ? scaleLabel(scale) : shownScaleLabel;
+      const description = "Масштаб " + fraction;
+      if (readout.getAttribute("aria-label") !== description || !readout.firstElementChild) {
+        const [numerator, denominator = "—"] = fraction.split("/");
+        if (!readout.firstElementChild) {
+          const terms = [document.createElement("span"), document.createElement("span")];
+          for (const term of terms) term.setAttribute("aria-hidden", "true");
+          readout.replaceChildren(...terms);
+        }
+        readout.firstElementChild.textContent = numerator;
+        readout.lastElementChild.textContent = denominator;
+        readout.toggleAttribute("data-wide", Math.max(numerator.length, denominator.length) > 4);
+        readout.setAttribute("aria-label", description);
+      }
+    } else if (readout) {
       const label = draftTwo ? shownScaleLabel.replace(/^1\/(\d+)$|^(\d+)\/1$/, "$1$2") : shownScaleLabel;
       if (readout.textContent !== label) readout.textContent = label;
       if (draftTwo) {
@@ -18889,7 +18905,11 @@
     // Reserve the title and version. The Hub link opens below this row.
     const caption = root.querySelector(".romb-draft-name .romb-draft-caption");
     const titleEnd = caption ? caption.getBoundingClientRect().right + 3 : 0;
-    const zoomBox=root.querySelector("#romb-view-group .romb-zoom-rail")?.getBoundingClientRect();
+    const zoomRail=root.querySelector("#romb-view-group .romb-zoom-rail");
+    const zoomBox=zoomRail?.getBoundingClientRect();
+    const readout=zoomRail?.querySelector("#romb-zoom-readout");
+    const fractionBox=readout?.firstElementChild ? readout.getBoundingClientRect() : zoomBox;
+    const zoomInset=zoomBox?.width ? Math.max(0,width-Math.min(zoomBox.left,fractionBox.left)+4) : 0;
     const dockBoxes = topTabs.some(t => t.edge === "bottom")
       ? dockParts.map(part => part.getBoundingClientRect()).filter(box => box.width && box.height) : [];
     for(const edge of tabEdges){
@@ -18949,11 +18969,11 @@
       } else pack(tabs,edge==="top" && compact && !separateRow ? Math.max(firstSlot,clamp(end-rowWidth,0,203)) : firstSlot,end);
       for(const t of tabs){
         t.button.style.setProperty("--tab-at",t.left+"px");
-        const atZoom=edge==="right" && zoomBox?.width && zoomBox.top<t.left+t.width && zoomBox.bottom>t.left;
+        const atZoom=edge==="right" && zoomInset && fractionBox.top<t.left+t.width && fractionBox.bottom>t.left;
         const atPlayer=edge==="bottom" && dockBoxes.some(box =>
           t.left < box.right && t.left + t.width > box.left &&
           box.bottom > innerHeight - rows/ratio && box.top < innerHeight);
-        const inset=atZoom?Math.max(0,width-zoomBox.left+4):atPlayer?Math.max(35,depth/ratio):0;
+        const inset=atZoom?zoomInset:atPlayer?Math.max(35,depth/ratio):0;
         t.button.style.setProperty("--tab-inset",inset+"px");
       }
     }
@@ -29288,7 +29308,7 @@
       if (!label) return;
       current = button;
       const style = getComputedStyle(button);
-      title.style.color = style.getPropertyValue("--tab-edge").trim() || "#e1f2ec";
+      title.style.color = style.getPropertyValue("--tab-label").trim() || style.getPropertyValue("--tab-edge").trim() || "#e1f2ec";
       title.textContent = label.toUpperCase();
       (document.fullscreenElement || root).append(title);
       title.showPopover?.();

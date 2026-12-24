@@ -102,7 +102,7 @@
   <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=1048">
   <script defer src="mayatnik-rhomb-builder.js?v=1048"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
-  <script defer src="rhomb-transport.js?v=1053"></script>
+  <script defer src="rhomb-transport.js?v=1055"></script>
   <script defer src="rhomb-parity-strip.js?v=1052"></script>
   <link rel="stylesheet" href="level-scale.css?v=1050">
   <script defer src="level-scale.js?v=1050"></script>
@@ -133,7 +133,7 @@
   <script defer src="rhomb-button-search.js?v=820"></script>
   <script defer src="rhomb-pass-strip.js?v=951"></script>
   <script defer src="hub-optics.js?v=15"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1054"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1055"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2124,7 +2124,7 @@
       pointer-events: none;
     }
     .romb-draft-two .romb-view-modes {
-      --romb-rail-recess: calc(var(--romb-mode-size) / 4);
+      --romb-rail-recess:max(0px,calc(var(--romb-mode-size) / 2 - 17px));
       right:calc(env(safe-area-inset-right, 0px) - var(--romb-rail-recess));
     }
     #romb-zoom-readout {
@@ -2137,7 +2137,8 @@
     /* Hit areas follow the sloping edges. Keep the Zen button's own box intact. */
     .romb-draft-two #romb-view-group .romb-zoom-rail {
       position:relative; flex:none; overflow:visible; pointer-events:none; align-self:flex-end;
-      --zoom-gap:2px; gap:var(--zoom-gap); margin-block:10px;
+      --zoom-gap:2px; --zoom-number:32px; gap:var(--zoom-gap);
+      margin-block:calc(var(--zoom-number) + var(--zoom-gap));
       --outer-gap:calc(var(--romb-mode-size) / 2);
     }
     /* One backing behind the three diamonds, including the two gaps. */
@@ -2176,16 +2177,30 @@
     .romb-zoom-bars { stroke-width:2; stroke-linecap:butt; }
     .romb-zoom-rail #romb-zoom-in { --above:var(--outer-gap); --below:var(--zoom-gap); }
     .romb-zoom-rail #romb-zoom-out { --above:var(--zoom-gap); --below:var(--outer-gap); }
-    .romb-draft-two .romb-zoom-rail #romb-zoom-readout {
-      position:absolute; right:50%; translate:50% 0; bottom:calc(100% + 8px); top:auto;
-      min-width:18px; width:max-content; padding:0 4px; background:#060c12f5;
-      font:700 13px/16px monospace; text-shadow:0 1px 2px #000,0 0 3px #000;
+    /* The two terms share one column. Long fractions grow into the field,
+       keeping the right edge and the zoom controls fixed. */
+    .romb-draft-two .romb-zoom-rail #romb-zoom-readout:has(> span) {
+      display:grid; grid-template-rows:var(--zoom-number) 1fr var(--zoom-number);
+      inset-block:calc(-1 * (var(--zoom-number) + var(--zoom-gap)));
+      right:calc((var(--romb-mode-size) - var(--zoom-number)) / 2);
+      min-width:var(--zoom-number); width:max-content; padding:0;
+      background:none; z-index:2; pointer-events:none;
     }
-    .romb-draft-two .romb-zoom-rail #romb-zoom-readout[data-reduced="true"] {
-      top:calc(100% + 8px); bottom:auto;
+    .romb-zoom-rail #romb-zoom-readout > span {
+      position:relative; isolation:isolate; display:grid; place-items:center;
+      padding-inline:8px; color:#83e78f;
     }
-    .romb-draft-two .romb-zoom-rail #romb-zoom-readout[data-long] { font-size:10px; }
-    .romb-zoom-rail:has(#romb-zoom-readout[data-reduced="true"]) ~ #romb-workspace { margin-top:24px; }
+    .romb-zoom-rail #romb-zoom-readout[data-wide] > span { padding-inline:24px; }
+    .romb-zoom-rail #romb-zoom-readout > span:last-child { grid-row:3; color:#ff7272; }
+    .romb-zoom-rail #romb-zoom-readout > span::before,
+    .romb-zoom-rail #romb-zoom-readout > span::after {
+      content:""; position:absolute; inset:0; background:currentColor; z-index:-2;
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    }
+    .romb-zoom-rail #romb-zoom-readout > span::after { inset:1.5px; z-index:-1; background:#101a24; }
+    @media (max-width:540px), (max-height:540px) {
+      .romb-draft-two #romb-view-group .romb-zoom-rail { --zoom-number:26px; }
+    }
     .romb-draft-two #rhomb-pendulum[data-workspace] #romb-view-group {
       max-height:calc(100dvh - 104px - env(safe-area-inset-bottom,0px));
     }
@@ -4014,8 +4029,8 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=1054">
-  <script defer src="../_js/serp-button-text.js?v=1052"></script>
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=1055">
+  <script defer src="../_js/serp-button-text.js?v=1055"></script>
 </head>
 <body>
   <main id="rhomb-pendulum">
@@ -4035,7 +4050,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=1054">Инструкция</a>
+      <a href="romb-instruction.html?v=1055">Инструкция</a>
       <a href="level-scale.html?n=256&amp;fit=1">Шкала вложенной чётности</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>

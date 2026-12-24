@@ -200,6 +200,7 @@
       if (control.ownerDocument !== document || !control.isConnected || !control.clientWidth) return;
       const readout = control.matches("#romb-level-groups .level-parity output");
       const sizeButton = control.matches('.romb-size-triangle, .romb-top-tab[data-romb-tab="size"]');
+      const edgeLabel = sizeButton || control.matches(".romb-top-tab, .romb-zoom-rail > .romb-view-mode");
       const inGroup = sizeButton || !control.closest(".romb-top-tab") && control.closest(
         ".romb-control-group,#romb-builder-tools,#romb-zen,#romb-parity-launcher,#romb-parity-strip,#romb-level-groups,#romb-level-table,#romb-manual-menu,#romb-phase-panel,#romb-ink-lab,#romb-seed-panel,.romb-links");
       // Numeric inputs have no text nodes. Give the table one inherited
@@ -246,7 +247,8 @@
         ctx.font = inGroup ? faces.classic : main;
         // The caption occupies the broad half of the triangle, including on a side edge.
         if (sizeButton) space = Math.ceil(Math.max(control.clientWidth, control.clientHeight) / 2);
-        const fixed = control.dataset.serpChoice || (control.dataset.serpMode ? "mini" : null);
+        // Match the step counter on the lower player, independently of the menu face.
+        const fixed = edgeLabel ? "mini" : control.dataset.serpChoice || (control.dataset.serpMode ? "mini" : null);
         // The original two proportional masters share a 16px line box.
         // Measure the real caption after subtracting icons and side controls.
         const fits = ctx.measureText(label).width <= space && control.clientHeight >= 16;
