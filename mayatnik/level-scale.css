@@ -734,6 +734,20 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
 /* Independent tables keep their own axes, zoom and scroll position. */
 .level-scale-view.ls-workspace {
   --line:21px;
+  overflow-anchor:none;
+  scrollbar-gutter:stable;
+  /* The number of level buttons must not move a range under the pointer. */
+  & > header {
+    justify-content:flex-start;
+    & .ls-level-bar { flex:1 1 420px; flex-wrap:nowrap; min-width:0; }
+    & .ls-levels {
+      flex:1 1 0; min-width:0; flex-wrap:nowrap; overflow-x:auto;
+      height:34px; scrollbar-width:thin; scrollbar-color:#446376 #09151e;
+      & span { flex:none; white-space:nowrap; }
+      & button { min-width:22px; }
+    }
+    & [data-all] { flex:none; }
+  }
   & .ls-top-view {
     flex:none; background:#0d202d; border-top:2px solid #b2caff;
     padding:3px 6px 5px; color:#b2caff; font-size:12px;
@@ -895,11 +909,24 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       border-top:2px solid var(--accent); font-size:12px;
     }
     & .ls-tools {
-      --line:inherit; height:calc(40px + var(--line) * 6);
+      --line:19px;
+      --group-height:calc(5 * var(--line) + 6px);
+      height:calc(var(--group-height) + 10px);
       gap:2px; scrollbar-width:thin; scroll-snap-type:x proximity;
+      overflow-y:hidden;
+      @media (max-height:680px) { --line:17px; }
     }
-    & .ls-group { flex-basis:110px; }
-    & .ls-group > strong { color:var(--accent); }
+    & .ls-group {
+      flex-basis:110px; height:var(--group-height);
+      & > strong { flex:none; height:var(--line); color:var(--accent); }
+      & > .ls-pair, & > button, & > input { flex:none; }
+      & > .ls-first { flex:1; grid-auto-rows:1fr; }
+      & > .ls-first button { height:100%; }
+      & > .ls-ones-control {
+        flex:1; grid-template-rows:1fr 1fr;
+      }
+    }
+    & .ls-layout { flex-basis:94px; max-width:132px; }
     & .ls-group button { padding-inline:1px; font-size:12px; }
     & .ls-group input[type=number] { font-size:13px; }
     & .ls-group input[type=checkbox] { margin:0; }
@@ -942,8 +969,12 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   & [data-lock-rows][aria-pressed=true] { background:#92e7da; color:#07141f; }
   & [data-pane=trail] .ls-trail-options { display:none; }
   &:not([data-bits-open]) [data-pane=trail] .ls-trail-options:has([data-first][aria-pressed=true]) { display:flex; }
-  & [data-pane=scale][data-excel] .ls-group:has(.ls-excel-pair) {
-    flex-basis:192px; max-width:206px;
+  & [data-pane=scale] .ls-group:has(.ls-excel-pair) {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-rows:repeat(5,var(--line));
+    flex-basis:216px; max-width:246px;
+    & > strong, & > .ls-excel-pair, & > .ls-pair:last-child { grid-column:1 / -1; }
+    & button { font-size:11px; white-space:nowrap; }
   }
   & [data-pane=scale] .ls-excel-pair button { padding:0; font-size:11px; }
   @media (max-height:680px) { --line:19px; }

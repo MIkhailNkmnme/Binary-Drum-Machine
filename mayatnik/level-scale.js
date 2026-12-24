@@ -351,13 +351,15 @@
       const shown=panels.filter(p=>!p.board.hidden);
       const common=scale.settings();
       numbered=common.vertical && shown.every(p=>p.singleBand());
-      scaleRuler.style.setProperty('--binary-digits',common.n.toString(2).length);
+      // Reserve 1–256 for the whole travel of N. Larger typed values still fit.
+      const digits=Math.max(3,String(common.n).length);
+      scaleRuler.style.setProperty('--binary-digits',Math.max(9,common.n.toString(2).length));
       rulers.forEach((ruler,i)=>{
         ruler.hidden=!numbered || panels[i].board.hidden || (i!==0 && panels[i]===shown.at(-1));
-        ruler.style.setProperty('--row-digits',String(common.n).length);
+        ruler.style.setProperty('--row-digits',digits);
       });
       searchRuler.hidden=!numbered || bits.searchBox.hidden;
-      searchRuler.parentElement.style.setProperty('--search-index',searchRuler.hidden?'0px':(12+String(common.n).length*8)+'px');
+      searchRuler.parentElement.style.setProperty('--search-index',searchRuler.hidden?'0px':(12+digits*8)+'px');
       root.toggleAttribute('data-row-sync',numbered);
       bits.searchBox.toggleAttribute('data-aligned',numbered && !bits.searchBox.hidden);
       const commonSide=numbered && common.fit ? Math.min(...shown.map(p=>p.autoSide())) : null;
@@ -370,7 +372,7 @@
       const first=list.find(x=>x.limit>0);
       extent=Math.max(...list.map(x=>x.limit));
       pitch=first?.side || 20;
-      scroller.hidden=!first;
+      scroller.style.visibility=first?'visible':'hidden';
       if(first) {
         scroller.style.marginTop=scale.field.offsetTop+'px';
         scroller.style.height=scale.field.clientHeight+'px';
@@ -379,6 +381,10 @@
       moveAll(position ?? first?.slot ?? 0);
     }
     team.measure=()=>{ if(!pending) pending=requestAnimationFrame(measure); };
+    team.flushMeasure=()=>{
+      if(pending) cancelAnimationFrame(pending);
+      measure();
+    };
     team.fromPane=(slot)=>{ if(!pending && extent) moveAll(slot); };
     scroller.onscroll=()=>{
       if(scroller.scrollTop!==expected) moveAll(scroller.scrollTop/pitch);
@@ -827,7 +833,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1169" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1170" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1532,7 +1538,7 @@
         else unitStep=Math.min(unitStep,unitLength(n));
       }
       count.value=n;
-      countRange.value=n;
+      if(countRange.valueAsNumber!==Math.min(n,256)) countRange.value=n;
       go.max=n;
       goRange.max=Math.min(n,256);
       if (go.valueAsNumber>n) go.value='';
@@ -2114,7 +2120,7 @@
       const digits=numeric() && !unitPane && !showTrail() && !showBitParity()?String(n).length:1;
       const font=Math.max(1,Math.min(20,side,Math.ceil((side-1)/(.4*digits))));
       size.value=side;
-      sizeRange.value=sizes.indexOf(side);
+      if(sizeRange.valueAsNumber!==sizes.indexOf(side)) sizeRange.value=sizes.indexOf(side);
       sizeRange.setAttribute('aria-valuetext',side+' × '+side+' пикс.');
       const margin=vertical ? (across-plan.lines*side)/2 : (along-(perBand+1)*side)/2;
       const inset=board.hasAttribute('data-inward-left') ? 0 :
@@ -2140,7 +2146,10 @@
           });
           else topView.hide();
         }
-        findAll();
+        if(bitPane && team.sizing && !searchBox.hidden) {
+          clearTimeout(searchTimer);
+          searchTimer=setTimeout(()=>{ findAll(); paint(); },120);
+        } else findAll();
         describe(focus);
       }
       // Start at the centre, but leave manual scrolling alone while the levels change.
@@ -2511,22 +2520,34 @@
       resize(input===count ? count.valueAsNumber : n);
       save();
     }
-    // Update while moving the thumb, but only persist the finished gesture.
-    countRange.oninput=()=>{
-      resize(countRange.valueAsNumber);
-      if(go.value) reveal(go.valueAsNumber);
-    };
-    size.oninput=sizeRange.oninput=e=>{
-      fit.checked=false;
-      height=e.target===size ? Number(size.value) : sizes[sizeRange.valueAsNumber];
-      layout();
-      reveal(go.valueAsNumber || focus);
-    };
-    if(main) {
-      for(const control of [countRange,sizeRange,size])
-        control.addEventListener('input',team.shareView);
+    // Coalesce native range events. Update the fields and the shared scroll
+    // position together, without first scrolling to an unrelated focused row.
+    let dimensionFrame=0, nextCount=null, nextHeight=null;
+    function applyDimensions() {
+      dimensionFrame=0;
+      if(!board.isConnected) return;
+      team.sizing=true;
+      try {
+        if(nextHeight!==null) { fit.checked=false; height=nextHeight; }
+        if(nextCount!==null && nextCount!==n) resize(nextCount,true);
+        else if(nextHeight!==null) layout();
+        nextCount=nextHeight=null;
+        team.shareView();
+        team.flushMeasure();
+      } finally { team.sizing=false; }
     }
-    countRange.onchange=sizeRange.onchange=size.onchange=save;
+    countRange.oninput=sizeRange.oninput=size.oninput=e=>{
+      if(e.target===countRange) nextCount=countRange.valueAsNumber;
+      else nextHeight=e.target===size ? Number(size.value) : sizes[sizeRange.valueAsNumber];
+      if(!dimensionFrame) dimensionFrame=requestAnimationFrame(applyDimensions);
+    };
+    countRange.onchange=sizeRange.onchange=size.onchange=()=>{
+      if(dimensionFrame) {
+        cancelAnimationFrame(dimensionFrame);
+        applyDimensions();
+      }
+      save();
+    };
     goRange.oninput=()=>{
       go.value=goRange.value;
       reveal(goRange.valueAsNumber);
@@ -3138,6 +3159,7 @@
       if(vertical) view.scrollTop=px;
       else view.scrollLeft=px;
       expectedScroll=vertical ? view.scrollTop : view.scrollLeft;
+      if(team.sizing && !compact) paint();
     }
     view.onscroll=()=>{
       if(board.hidden || compact) return;
@@ -3197,6 +3219,7 @@
     if(editor) host.addEventListener('close',()=>{
       window.removeEventListener('resize',layout);
       observer.disconnect();
+      if(dimensionFrame) cancelAnimationFrame(dimensionFrame);
       clearTimeout(searchTimer);
       if(animation) cancelAnimationFrame(animation);
       if(drag) clearInterval(drag.timer);
@@ -3219,8 +3242,10 @@
       setView(state) {
         if(n===state.n && height===state.h && fit.checked===state.fit &&
             vertical===state.vertical && upward===state.upward) return;
+        const sameRows=n===state.n && vertical===state.vertical && upward===state.upward;
         height=state.h;
         fit.checked=state.fit;
+        if(sameRows) { layout(); return; }
         vertical=state.vertical;
         upward=state.upward;
         showDirection();
