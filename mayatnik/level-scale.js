@@ -102,7 +102,7 @@
           <input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric">
           <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
         </div>
-        <a class="gz-hx" href="romb-2.html?v=1140" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1141" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -247,7 +247,21 @@
         rail.style.setProperty('--axis',axis);
         rail.setAttribute('aria-label',name);
         rail.setAttribute('aria-orientation',vertical ? 'horizontal' : 'vertical');
-        rail.setAttribute('aria-valuemax',maxStage());
+        const limit=maxStage();
+        if(rail.childElementCount!==2*limit+1) {
+          rail.style.setProperty('--tick-digits',String(limit).length);
+          rail.replaceChildren();
+          for(let k=-limit;k<=limit;k++) {
+            const tick=document.createElement('span');
+            tick.setAttribute('aria-hidden','true');
+            tick.style.setProperty('--tick',k);
+            tick.textContent=Math.abs(k);
+            rail.append(tick);
+          }
+        }
+        for(const tick of rail.children)
+          tick.toggleAttribute('data-current',Number(tick.textContent)===stage);
+        rail.setAttribute('aria-valuemax',limit);
         rail.setAttribute('aria-valuenow',stage);
         rail.setAttribute('aria-valuetext',stageText.title);
       }

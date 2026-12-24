@@ -145,6 +145,22 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     &:is(:hover,:focus-visible) { --gold:#fff1b8; }
     &:focus-visible { outline:1px solid #87dcfb; }
   }
+  /* A graduation belongs to the slider position, between adjacent cells. */
+  & .ls-stage > span {
+    position:absolute; pointer-events:none; writing-mode:horizontal-tb;
+    font:600 min(11px,calc(.78 * var(--side)))/1 Consolas,monospace;
+    color:#b8d2e1; white-space:nowrap; text-align:center;
+    --pos:calc(50% + var(--tick) * var(--side));
+    top:clamp(.5em,var(--pos),100% - .5em); right:100%; width:22px;
+    transform:translateY(-50%);
+    &[data-current] { color:var(--gold); }
+  }
+  &[data-excel] .ls-rows button span:first-child { visibility:hidden; }
+  &[data-vertical][data-excel] .ls-stage > span {
+    font-size:min(11px,calc(.78 * var(--side) / var(--tick-digits)));
+    right:auto; top:-12px; width:auto; line-height:12px;
+    left:clamp(.65em,var(--pos),100% - .65em); transform:translateX(-50%);
+  }
   & .ls-levels {
     display:flex; max-width:100%; flex:none; align-items:center; flex-wrap:wrap; gap:4px;
     font:500 12px/1 system-ui,sans-serif; color:#b7cbd6;
@@ -377,10 +393,17 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   &[data-excel]:not([data-vertical]) .ls-weight:not(.ls-paired-weight) {
     left:32px; width:38px; font-size:min(12px,calc(var(--side) * .9),calc(55px / (1 + var(--digits))));
   }
+  &[data-excel]:not([data-vertical]) .ls-weight.ls-paired-weight {
+    left:32px; width:38px; font-size:min(10px,calc(.84 * var(--side)));
+  }
   &[data-vertical][data-excel] .ls-weight {
     height:18px; font-size:min(10px,calc(var(--side) * .85),calc(26px / (1 + var(--digits))));
     &[data-parity=even], &:not(.ls-paired-weight) { top:20px; }
-    &.ls-paired-weight { justify-items:center; padding:0; }
+    &.ls-paired-weight {
+      writing-mode:horizontal-tb; justify-items:center; padding:0;
+      height:9px; top:20px; font-size:min(9px,calc(.72 * var(--side)));
+      &[data-parity=even] { top:29px; }
+    }
   }
   & .ls-bit-stack {
     position:absolute; inset-inline-start:0;
