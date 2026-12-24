@@ -146,6 +146,8 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     & .ls-search-options > * { flex-shrink:0; }
     & .ls-direction { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; background:#273f50; }
     & .ls-direction button { min-width:0; padding:2px 0; font:500 12px/17px system-ui,sans-serif; }
+    & [data-skip-first] { grid-column:1/-1; }
+    & [data-lines] s { opacity:.65; text-decoration:line-through 2px; }
     & [data-axes] { grid-template-columns:repeat(3,minmax(0,1fr)); }
     & [data-reverse]:has(+ [data-overlap][hidden]), & [data-clear-search] { grid-column:1 / -1; }
     & .ls-direction:has([data-result]) { grid-template-columns:22px minmax(0,1fr) 22px; }

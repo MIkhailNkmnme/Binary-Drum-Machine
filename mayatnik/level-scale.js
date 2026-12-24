@@ -624,7 +624,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1157" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1158" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -707,6 +707,7 @@
           <button type="button" data-dock="right" aria-label="Закрепить поиск справа" title="Закрепить справа">▶</button>
         </div>
         <div class="ls-direction" role="group" aria-label="Где искать">
+          <button type="button" data-skip-first aria-pressed="false" title="Искать каждую введённую строку со второго бита. Например, 10110 → 0110">Без 1-го бита</button>
           <button type="button" data-scope="all" title="По всем режимам, направлениям и шагам, включая 120 вариантов змейки">Все</button>
           <button type="button" data-scope="pair" title="Две змейки от середины. Отдельный поиск по нечётным и чётным линиям">Две змейки</button>
           <button type="button" data-scope="grid">Проекция</button>
@@ -2223,6 +2224,25 @@
     const back=get('[data-back]'), nextHit=get('[data-next]');
     const scopes=searchBox.querySelectorAll('[data-scope]'), axes=searchBox.querySelectorAll('[data-axis]');
     const gapInput=get('[data-gap]'), lineResults=get('[data-lines]');
+    const skipButton=get('[data-skip-first]');
+    let skipFirst=resume?.search?.skipFirst ?? query?.get('skipFirst')==='1';
+    skipButton.onclick=()=>{
+      skipFirst=!skipFirst;
+      if(query) {
+        const url=new URL(location.href);
+        url.searchParams.set('skipFirst',Number(skipFirst));
+        try { history.replaceState(history.state,'',url); } catch {}
+      }
+      searchNow();
+    };
+    function printPattern(node,row) {
+      if(skipFirst && !row.invalid) {
+        const first=document.createElement('s');
+        first.textContent=row.raw[0];
+        node.append(first,row.q);
+      } else node.textContent=row.raw;
+      node.title=row.raw+' · '+(row.issue || 'Ищем '+row.q);
+    }
     if(query?.has('gap')) gapInput.value=clamp(Math.trunc(Number(query.get('gap')))||1,1,65536);
     const sides=searchBox.querySelectorAll('[data-side]'), edgeButton=get('[data-edges]');
     const traces=searchBox.querySelectorAll('[data-trace]');
@@ -2449,17 +2469,16 @@
         box.style.setProperty('--i',row.index);
         box.style.setProperty('--match',row.color);
         const word=document.createElement('span');
-        word.textContent=row.q;
-        word.title=row.q;
+        printPattern(word,row);
         box.append(word);
         row.buttons={};
-        const valid=/^[01]+$/.test(row.q);
+        const valid=!row.issue;
         for(const [mode,,title] of modes) {
           const btn=document.createElement('button');
           btn.type='button';
           btn.disabled=true;
           btn.textContent=valid?'·':'';
-          btn.title=valid?title+' · поиск':'Только 0 и 1';
+          btn.title=valid?title+' · поиск':row.issue;
           row.buttons[mode]=btn;
           box.append(btn);
         }
@@ -2547,6 +2566,7 @@
       clearTimeout(searchTimer);
       searchTimer=0;
       hits=[]; hit=0; markedBits.clear(); markedNumbers.clear();
+      skipButton.setAttribute('aria-pressed',String(skipFirst));
       searchBox.toggleAttribute('data-matrix',scope==='all' || scope==='pair');
       searchBox.toggleAttribute('data-pair',scope==='pair');
       team.measure?.();
@@ -2568,9 +2588,12 @@
       for(const b of axes) b.setAttribute('aria-pressed',String(b.dataset.axis===axis));
       const gap=clamp(Math.trunc(gapInput.valueAsNumber)||1,1,65536);
       const lines=pattern.value.split(/\r?\n/).map((text,index)=>{
-        const q=text.replace(/\s/g,'');
-        return {q,index,reverse:[...q].reverse().join(''),color:'hsl('+index*137.508+'deg 88% 73%)'};
-      }).filter(row=>row.q);
+        const raw=text.replace(/\s/g,'');
+        const invalid=/[^01]/.test(raw);
+        const q=skipFirst ? raw.slice(1) : raw;
+        const issue=invalid?'Только 0 и 1':!q?'После пропуска первого бита строка пуста':'';
+        return {q,raw,index,invalid,issue,reverse:[...q].reverse().join(''),color:'hsl('+index*137.508+'deg 88% 73%)'};
+      }).filter(row=>row.raw);
       highlightCurrent();
       if(!lines.length) { result.textContent='По одной в строке'; return; }
       if(needsGrid() && !projectBits()) { result.textContent='Включите «Биты»'; return; }
@@ -2581,6 +2604,7 @@
       // Low five bits encode the displayed digit within its own stack.
       function scan(text,code,both=false) {
         for(const row of lines) {
+          if(row.issue) continue;
           const {q,reverse}=row, limit=text.length-(q.length-1)*gap;
           if(limit<=0 || (row.ids && (row.ids[0]>>5)<=(code(0)>>5))) continue;
           let best=limit;
@@ -2609,10 +2633,9 @@
       for(const row of lines) {
         const btn=document.createElement('button');
         btn.type='button';
-        const status=/[^01]/.test(row.q)?'Только 0 и 1':row.ids?'Найдено':'Не найдено';
-        btn.textContent=row.q;
+        printPattern(btn,row);
         btn.style.setProperty('--i',row.index);
-        btn.title=row.q+' · '+status;
+        if(!row.issue) btn.title+=row.ids?' · Найдено':' · Не найдено';
         btn.setAttribute('aria-label',btn.title);
         btn.disabled=!row.ids;
         btn.style.setProperty('--match',row.color);
@@ -2793,7 +2816,7 @@
             url:location.href,settings:settings(),edited,selectingLevels,focus,go:go.value,
             selection:marked.subarray(1,initialized+1).join(''),
             x:view.scrollLeft,y:view.scrollTop,boardY:board.scrollTop,listY:lineResults.scrollTop,
-            search:{open:!searchBox.hidden,pattern:pattern.value,picker:pickerState?.(),gap:gapInput.value,scope,axis,
+            search:{open:!searchBox.hidden,skipFirst,pattern:pattern.value,picker:pickerState?.(),gap:gapInput.value,scope,axis,
               fromRight,edges,byColumn,reverseY,center,overlap,hit}
           }));
         } catch {}
