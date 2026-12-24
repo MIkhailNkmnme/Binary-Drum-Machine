@@ -2292,7 +2292,7 @@ html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) #rhomb-pendulum {
     padding:0;
     & > * { display:none; }
     &::before, &::after {
-      content:""; display:block; position:absolute; inset:0; pointer-events:none; background:#fff;
+      content:""; display:block; position:absolute; inset:0; pointer-events:none; background:#000;
     }
     /* The inverted gap joins the midpoints of the three outer edges. */
     &::before {

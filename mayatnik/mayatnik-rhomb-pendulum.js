@@ -19098,7 +19098,7 @@
     button.style.setProperty("--tab-root-two", String(Math.SQRT2));
     button.removeAttribute("title");
     const baseCaption=draftTwo && mainTab && !hubScene && !hubFour &&
-      ({share:"Http",manual:"РУ",wave:"Аним",background:caption})[name];
+      ({share:"Http",manual:"РУ",wave:"Аним",phase:"Фаз",background:caption})[name];
     if (baseCaption) {
       const mark=document.createElement("span");
       mark.className="romb-tab-caption";
@@ -19770,7 +19770,7 @@
 
   // One native-size tile covers each edge button, including the wide
   // triangular headers. CSS anchors the centre pixel to the actual tip.
-  function triangleInk(radius) {
+  function triangleInk(radius, alpha = 108) {
     const tile = document.createElement("canvas");
     tile.width = tile.height = 2 * radius + 1;
     const ctx = tile.getContext("2d");
@@ -19779,7 +19779,7 @@
     for (let y = -radius; y <= radius; y++) {
       for (let x = -radius; x <= radius; x++) {
         if (((x + y) & 1) || !serpOne(Math.abs(x), Math.abs(y))) continue;
-        dots.data[4 * ((y + radius) * tile.width + x + radius) + 3] = 108;
+        dots.data[4 * ((y + radius) * tile.width + x + radius) + 3] = alpha;
       }
     }
     ctx.globalCompositeOperation = "source-in";
@@ -19832,7 +19832,7 @@
     const ink = triangleInk(31);
     const colors = topTabs.map(({button}) => [button, getComputedStyle(button).getPropertyValue("--tab-edge").trim()]);
     root.style.setProperty("--serp-pixels", triangleInk(255)("#e1f2ec"));
-    root.style.setProperty("--serp-reset", ink("#ff7378"));
+    root.style.setProperty("--serp-reset", triangleInk(31, 255)("#f00"));
     root.style.setProperty("--serp-title-mark", titleTriangle(16));
     const hub = root.querySelector(".romb-hub-below > .romb-draft-hub");
     if (hub) {

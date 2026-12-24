@@ -133,7 +133,7 @@
   <script defer src="rhomb-button-search.js?v=820"></script>
   <script defer src="rhomb-pass-strip.js?v=951"></script>
   <script defer src="hub-optics.js?v=15"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1053"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1054"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2346,7 +2346,7 @@
     }
     .romb-size-tab .romb-size-triangle[hidden] {display:none}
     .romb-size-tab .romb-size-triangle {
-      position:relative; isolation:isolate; pointer-events:auto; cursor:pointer; touch-action:manipulation;
+      position:relative; isolation:isolate; pointer-events:auto; cursor:pointer; touch-action:none; user-select:none;
       border:0; padding:0; margin:0; min-width:0; color:#dfecf1; font:600 11px/1 monospace;
       background:#609474; clip-path:polygon(0 0,100% 0,50% 100%);
     }
@@ -2357,9 +2357,8 @@
     .romb-size-triangle[data-up]::before {inset:2px 2px 1px}
     .romb-size-tab .romb-size-triangle:is(:hover,:focus-visible,[aria-pressed="true"]) {background:#aeff90; color:#fff}
     .romb-size-triangle:is(:hover,:focus-visible,[aria-pressed="true"])::before {inset:3px 5px; background:#214634}
-    #rhomb-pendulum .romb-size-tab .romb-top-tab {cursor:grab;touch-action:none}
-    #rhomb-pendulum .romb-size-tab .romb-top-tab:active {cursor:grabbing}
-    .romb-size-tab .romb-size-triangle {cursor:ew-resize;touch-action:none;user-select:none}
+    #rhomb-pendulum .romb-size-tab .romb-top-tab {cursor:pointer;touch-action:none}
+    #rhomb-pendulum .romb-size-tab :is(.romb-top-tab,.romb-size-triangle):active {cursor:grabbing}
     .romb-size-tab form[hidden] {display:none}
     .romb-size-tab form {
       position:absolute; inset:0 0 auto; z-index:2; margin:0; text-align:center;
@@ -4015,7 +4014,7 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=1053">
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=1054">
   <script defer src="../_js/serp-button-text.js?v=1052"></script>
 </head>
 <body>
@@ -4036,7 +4035,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=1053">Инструкция</a>
+      <a href="romb-instruction.html?v=1054">Инструкция</a>
       <a href="level-scale.html?n=256&amp;fit=1">Шкала вложенной чётности</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
