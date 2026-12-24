@@ -901,7 +901,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1181" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1182" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1771,7 +1771,8 @@
         const wing=comparing() ? Math.max(0,comparisonHalf-order.length/2) : extra+Number(readEdges());
         groups.push({offset:offset+wing,wing,order,depth:order.filter(r=>r>=0).length,bitEnd,onesStart,onesData,extent,gap});
         // Reserve the full width even when the trace is only one cell long.
-        offset+=2*wing+(ones ? onesData+extent+(oddRows?2:0) : onesStart)+(showIndex()?0:1);
+        // The parity column belongs to the far edge of each bit-trail band.
+        offset+=2*wing+Number(showTrail())+(ones ? onesData+extent+(oddRows?2:0) : onesStart)+(showIndex()?0:1);
       }
       return {groups,lines:showIndex()?offset:offset-1};
     }
@@ -2201,7 +2202,7 @@
       container.className='ls-edge-pair';
       const start=offset-wing, width=order.length+2*wing;
       container.style.setProperty('--at',start);
-      container.style.setProperty('--span',width);
+      container.style.setProperty('--span',width+Number(showTrail()));
       section.edges=[0,1].map(end=>{
         const caption=vertical ? (end?'Справа':'Слева') : (end?'Снизу':'Сверху');
         const head=document.createElement('span');
@@ -2215,6 +2216,15 @@
         container.append(strip);
         return strip;
       });
+      if(showTrail()) {
+        const heading=document.createElement('span');
+        heading.className='ls-weight ls-weight-title ls-edge-title ls-trail-parity';
+        heading.style.setProperty('--at',start+width);
+        heading.textContent='Ч';
+        heading.title='Чётность единиц в текущем следе строки. 1 — нечётное количество, 0 — чётное. Пустые клетки не считаются.';
+        rowLabels.append(heading);
+        section.edges[1].classList.add('ls-with-parity');
+      }
       plane.append(container);
     }
     const edgeCells=new Map();
@@ -2235,6 +2245,18 @@
         strip.append(digit);
         return digit;
       });
+      if(showTrail()) {
+        // drawTrail writes only zeros behind the head. The head is the only
+        // possible 1, including at step zero when it can itself be 0.
+        const ones=trailHead(i);
+        const parity=document.createElement('span');
+        parity.className='ls-trail-parity';
+        parity.style.setProperty('--index',slotOf(i));
+        parity.textContent=parity.dataset.bit=String(ones & 1);
+        parity.title='№ '+i+' · единиц в следе '+ones+' · '+(ones & 1 ? 'нечётно' : 'чётно');
+        section.edges[1].append(parity);
+        cells.push(parity);
+      }
       edgeCells.set(i,cells);
     }
     function buildBands() {
