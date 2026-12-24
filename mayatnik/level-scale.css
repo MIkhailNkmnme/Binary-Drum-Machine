@@ -158,6 +158,21 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       font:14px/17px Consolas,monospace;
     }
     & textarea { width:100%; height:72px; resize:vertical; min-height:38px; max-height:25vh; }
+    & .ls-sequences {
+      display:grid; gap:2px; flex:none;
+      & select, & button {
+        height:22px; min-width:0; width:100%; cursor:pointer; border:1px solid #527686;
+        border-radius:2px; background:#112b3a; color:#d6edf7; font:12px system-ui,sans-serif;
+      }
+      & button { color:#9ff5ea; padding:0 2px; }
+      & button:hover { background:#22475c; }
+      & select, & input { grid-column:auto; }
+      & input { width:100%; padding:0 2px; font-size:12px; }
+      & [data-custom], & .ls-sequence-actions { display:grid; grid-template-columns:1fr 1fr; gap:2px; }
+      & .ls-sequence-actions { grid-template-columns:minmax(81px,1fr) minmax(58px,1fr); }
+      & label { display:grid; grid-template-columns:auto 1fr; gap:2px; font-size:11px; }
+      & small { color:#ffcda0; }
+    }
     & input[data-gap] { width:76px; }
     & [data-lines] {
       position:relative; display:flex; flex-direction:column; align-items:flex-start;
@@ -693,8 +708,22 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     &::before { content:""; position:absolute; inset:0 -5px; }
     &:is(:hover,:focus-visible,:active) { background:var(--gold); }
   }
-  &[data-row-sync] [data-pane] .ls-sheet { margin-block:0; }
-  &[data-row-sync] [data-pane]:not([data-fitting]) .ls-view { overflow-x:scroll; }
+  &[data-row-sync] [data-pane] {
+    & .ls-pane-title { flex:none; white-space:nowrap; }
+    & .ls-caption { height:15px; white-space:nowrap; }
+    & footer { height:36px; overflow:auto; scrollbar-width:thin; }
+    & .ls-sheet { margin-block:0; }
+    & .ls-field::after {
+      content:""; position:absolute; inset-inline:0; top:var(--stripe-top);
+      height:var(--stripe-height); pointer-events:none; z-index:5;
+      background:repeating-linear-gradient(to bottom,
+        transparent var(--stripe-offset) calc(var(--stripe-offset) + var(--stripe-step)),
+        #7897b21c calc(var(--stripe-offset) + var(--stripe-step)) calc(var(--stripe-offset) + 2 * var(--stripe-step)));
+    }
+  }
+  &[data-row-sync]:has([data-pane]:not([hidden],[data-fitting])) [data-pane] .ls-view {
+    overflow-x:scroll;
+  }
   & .ls-ruler {
     position:relative; flex:none; width:calc(12px + var(--row-digits,3) * 8px);
     background:#0e222f; color:#c5e3ee; font:12px/1 Consolas,monospace;
@@ -708,7 +737,6 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       position:absolute; left:0; width:100%; top:calc(var(--row-start) + var(--i) * var(--row-step));
       height:var(--row-px); line-height:var(--row-px); font-size:min(13px,var(--label-height));
       cursor:default;
-      &:nth-child(even) { background:#ffffff08; }
       &:hover { color:var(--gold); background:#1f4251; }
     }
   }
