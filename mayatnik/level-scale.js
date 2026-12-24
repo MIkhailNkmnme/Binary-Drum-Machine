@@ -811,6 +811,7 @@
     const accumulate=role==='accumulate';
     const showBitParity=()=>accumulate || role==='bitParity';
     const showTrail=()=>role==='trail' && display==='excel';
+    const readEdges=()=>showTrail() || unitPane;
     const unsplit=()=>display==='excel' && stage===0;
     let rows,side,first,last,focus=1,drag,animation=0;
     let sections=[];
@@ -833,7 +834,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1171" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1172" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1622,8 +1623,9 @@
         // Row numbers already occupy the gap before the ones table.
         const onesData=onesStart+(team.rowSync ? 1 : 2);
         // Leave room on both sides for the full run at every Excel stage.
-        const wing=unitPane ? Math.max(0,unitCount(Math.min(n,(b+1)*length))-Math.floor(order.length/2))
+        const extra=unitPane ? Math.max(0,unitCount(Math.min(n,(b+1)*length))-Math.floor(order.length/2))
           : accumulate ? Math.min(n,(b+1)*length) : 0;
+        const wing=extra+Number(readEdges());
         groups.push({offset:offset+wing,wing,order,depth:order.filter(r=>r>=0).length,bitEnd,onesStart,onesData,extent});
         // Reserve the full width even when the trace is only one cell long.
         offset+=2*wing+(ones ? onesData+extent+(oddRows?2:0) : onesStart)+(showIndex()?0:1);
@@ -1969,11 +1971,51 @@
         col.append(part);
       }
     }
+    // Stick to the visible edges of this band, even for a long run of ones.
+    function buildEdgeStrips(section) {
+      const {offset,wing,order}=section;
+      const container=document.createElement('div');
+      container.className='ls-edge-pair';
+      const start=offset-wing, width=order.length+2*wing;
+      container.style.setProperty('--at',start);
+      container.style.setProperty('--span',width);
+      section.edges=[0,1].map(end=>{
+        const caption=vertical ? (end?'Справа':'Слева') : (end?'Снизу':'Сверху');
+        const head=document.createElement('span');
+        head.className='ls-weight ls-weight-title ls-edge-title';
+        head.style.setProperty('--at',end ? start+width-1 : start);
+        head.textContent=vertical ? (end?'П':'Л') : (end?'Н':'В');
+        head.title=caption+' · первый видимый бит, пропуская пустые клетки';
+        rowLabels.append(head);
+        const strip=document.createElement('div');
+        strip.setAttribute('aria-label',caption);
+        container.append(strip);
+        return strip;
+      });
+      plane.append(container);
+    }
+    const edgeCells=new Map();
+    function drawEdges(section,i,line) {
+      // The trail extends from the starting slot to the current one.
+      // Empty squares outside this interval do not count as zeroes.
+      const start=section.depth-1;
+      const cells=section.edges.map((strip,end)=>{
+        const bit=unitPane ? 1 : (end ? line<start : line>start) ? 0 : trailHead(i);
+        const digit=document.createElement('span');
+        digit.style.setProperty('--index',slotOf(i));
+        digit.dataset.bit=bit;
+        digit.textContent=bit;
+        strip.append(digit);
+        return digit;
+      });
+      edgeCells.set(i,cells);
+    }
     function buildBands() {
       rowLabels.replaceChildren();
       syncRails();
       plane.replaceChildren();
       columns.clear();
+      edgeCells.clear();
       for (const group of rows.values()) group.buttons=[];
       for(let b=0;b<bands;b++) {
         const {offset,depth,order}=sections[b];
@@ -2010,6 +2052,7 @@
           plane.append(rule);
         }
         if(!main) continue;
+        if(readEdges()) buildEdgeStrips(sections[b]);
         // Position the fine rules with the same coordinates as the outlines.
         // A repeating bitmap rounds each tile and can drift across a long band.
         for (let i=0;i<=order.length;i++) {
@@ -2295,6 +2338,10 @@
       for(const [i,cell] of columns) if(i<lo || i>hi) {
         cell.parentElement.remove();
         columns.delete(i);
+        if(edgeCells.has(i)) {
+          for(const digit of edgeCells.get(i)) digit.remove();
+          edgeCells.delete(i);
+        }
       }
       const tab=focus>=first && focus<=last ? focus : first;
       for(let i=lo;i<=hi;i++) {
@@ -2328,6 +2375,7 @@
           else cell.classList.add('ls-key-target');
           if(accumulate || unitPane) drawAccumulation(col,i,line);
           if(showTrail()) drawTrail(col,i,r,section.depth);
+          if(section.edges) drawEdges(section,i,line);
           if(showIndex()) {
             const index=document.createElement('span');
             index.className='ls-index';

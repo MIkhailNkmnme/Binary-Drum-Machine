@@ -434,6 +434,31 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     &[data-found] { color:white; background:#00586c; outline:1px solid #00a8c2; outline-offset:-1px; }
     &:is(:hover,:focus-visible) { outline:2px solid #00899d; outline-offset:-2px; }
   }
+  & .ls-edge-pair {
+    position:absolute; z-index:25; pointer-events:none; display:flex;
+    flex-direction:column; justify-content:space-between;
+    inset-inline-start:0; inset-block-start:calc(var(--at) * var(--side));
+    inline-size:100%; block-size:calc(var(--span) * var(--side) + 1px);
+    & > div {
+      position:sticky; flex:none; block-size:var(--side); background:#112431;
+      &:first-child { inset-block-start:0; }
+      &:last-child { inset-block-end:0; }
+    }
+    & span {
+      position:absolute; left:calc(var(--side) * var(--index)); top:0;
+      width:var(--side); height:var(--side); display:grid; place-items:center;
+      writing-mode:horizontal-tb; color:#b5cada; background:#203847;
+      font:600 min(14px,calc(var(--side) * .84))/1 ui-monospace,Consolas,monospace;
+      &[data-bit="1"] { color:var(--accent); background:#102432; }
+    }
+  }
+  &[data-vertical] .ls-edge-pair span { left:0; top:calc(var(--side) * var(--index)); }
+  &[data-up] .ls-edge-pair span { top:auto; bottom:calc(var(--side) * var(--index)); }
+  &[data-tiny] .ls-edge-pair span {
+    color:transparent;
+    &[data-bit="1"] { background:var(--accent); }
+  }
+  & .ls-rows .ls-weight.ls-edge-title { writing-mode:horizontal-tb; color:var(--accent); }
   & .ls-trail-bit {
     position:absolute; z-index:19; pointer-events:auto; cursor:crosshair; touch-action:none;
     inset-inline-start:1px; inset-block-start:calc(var(--trail-row) * var(--side) + 1px);
