@@ -101,13 +101,20 @@
     }
     [data-serp-short]::after { text-transform:inherit !important; }
     #rhomb-pendulum .romb-top-tab .romb-tab-caption {
-      text-transform:none !important;
-      font-size:min(14px,calc(var(--tab-size) * .21)) !important;
+      text-transform:uppercase !important;
+      font-family:"Zerk Serp Mini","Zerk Teletype",monospace !important;
+      font-size:min(16px,calc(var(--tab-depth) * .5)) !important;
       line-height:1 !important;
+      color:#fff !important;
+      text-shadow:0 1px 1px #000,0 -1px 1px #000 !important;
     }
     #rhomb-pendulum #romb-hub-brand-anchor #romb-speed-value > span { text-transform:none !important; }
     dialog.level-scale-modal .ls-sheet :is(button,button span) {
       font:inherit !important; font-variant-numeric:tabular-nums !important;
+    }
+    #rhomb-pendulum #romb-parity-launcher[data-level-pair] > span {
+      font-size:min(16px,calc(var(--pair-depth) * .65)) !important;
+      line-height:1 !important;
     }
     #rhomb-pendulum #romb-wave-tab,
     #rhomb-pendulum #romb-zen > span,
@@ -1723,11 +1730,42 @@ html.romb-hub-scene #rhomb-pendulum #romb-hub-presets {
   }
 }
 
+/* Flip the palette towards the edge. Only the inward half controls the strip. */
+#rhomb-pendulum #romb-one-levels[data-level-pair] {
+  --tab-ink:#fff !important;
+  --tab-muted-filter:none;
+  scale:1 -1;
+  &:is([data-tab-edge="left"],[data-tab-edge="right"]) { scale:-1 1; }
+}
+@media (pointer:coarse) {
+  #rhomb-pendulum.romb-draft-mobile #romb-one-levels[data-level-pair][data-tab-edge="top"]::after {
+    width:100%;
+  }
+}
+#rhomb-pendulum #romb-parity-launcher[data-level-pair][data-tab-edge] {
+  --turn:0deg;
+  &[data-tab-edge="bottom"] { --turn:180deg; }
+  &[data-tab-edge="left"] { --turn:-90deg; }
+  &[data-tab-edge="right"] { --turn:90deg; }
+  width:var(--pair-span); height:var(--pair-depth);
+  translate:-50% -50%; rotate:var(--turn);
+  clip-path:polygon(0 0,100% 0,50% 100%);
+  background:white; color:white;
+  &::before { inset:0 2px 2px; background:#091722; }
+  &[aria-pressed="true"]::before { background:#16516a; }
+  &:is(:hover,:focus-visible,:active)::before { background:#29748a; }
+  & span {
+    position:absolute; inset:28% auto auto 50%; translate:-50% -50%; rotate:calc(-1 * var(--turn));
+    background:none; clip-path:none; pointer-events:none;
+    line-height:1; white-space:nowrap;
+  }
+  & span::before { content:none; }
+}
 #rhomb-pendulum #romb-level-dock {
   position:fixed; display:flex; gap:2px; z-index:3;
   --slot:var(--action-span); --tall:var(--action-depth);
   --triangle:polygon(50% 0,100% 100%,0 100%);
-  & > button:nth-child(4) { margin-left:calc(var(--launcher-size) + 2px); }
+  & > button[data-after-pair] { margin-left:calc(var(--launcher-size) + 2px); }
   & > button:not([hidden]) {
     position:relative; isolation:isolate; box-sizing:border-box; flex:none; display:block;
     width:var(--slot); height:var(--tall); border:0; margin-block:0; padding:0;
@@ -1744,7 +1782,7 @@ html.romb-hub-scene #rhomb-pendulum #romb-hub-presets {
   }
   &:is([data-edge=left],[data-edge=right]) {
     flex-direction:column; --slot:var(--action-depth); --tall:var(--action-span);
-    & > button:nth-child(4) { margin-left:0; margin-top:calc(var(--launcher-size) + 2px); }
+    & > button[data-after-pair] { margin-left:0; margin-top:calc(var(--launcher-size) + 2px); }
   }
 }
 
@@ -2167,13 +2205,35 @@ html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) #rhomb-pendulum {
       &[data-romb-tab="builder"]::before { margin-bottom:0; }
     }
     &[data-tab-edge="bottom"] { --tab-align:flex-end; align-items:flex-end !important; }
-    & .romb-tab-caption {
-      color:var(--tab-ink,var(--tab-edge)); pointer-events:none; white-space:nowrap;
+    /* Only the rim and label are white. --tab-edge still colours the pattern. */
+    &:has(> .romb-tab-caption) {
+      --tab-muted-filter:none;
+      --tab-muted-opacity:1;
+      --tab-ink:#fff !important;
+      &[data-feedback]::before { color:#fff; }
+      &[data-tab-edge="top"] { --caption-base:0 1px; }
+      &[data-tab-edge="bottom"] { --caption-base:0 -1px; }
+      &[data-tab-edge="left"] { --caption-base:1px 0; }
+      &[data-tab-edge="right"] { --caption-base:-1px 0; }
+      box-shadow:inset var(--caption-base) #fff;
+      &:is([aria-pressed=true],[aria-expanded=true],:focus-visible,:active) {
+        background-color:color-mix(in srgb,var(--tab-edge) 26%,#000) !important;
+      }
     }
+    & .romb-tab-caption { pointer-events:none; white-space:nowrap; }
     &[data-tab-edge="left"] .romb-tab-caption,
     &[data-tab-edge="right"] .romb-tab-caption { writing-mode:vertical-rl; text-orientation:sideways; }
     &[data-tab-edge="left"] .romb-tab-caption { transform:rotate(180deg); }
     &[data-feedback] .romb-tab-caption { display:none; }
+  }
+  @media (pointer:coarse) {
+    /* The touch target can extend beyond the painted triangle. */
+    &.romb-draft-mobile .romb-top-tab:has(> .romb-tab-caption) {
+      box-shadow:none;
+      &:is([aria-pressed=true],[aria-expanded=true],:focus-visible,:active) { background-color:transparent !important; }
+      &::after { box-shadow:inset 0 1px #fff; }
+      &:is([data-tab-edge="left"],[data-tab-edge="right"])::after { box-shadow:inset 1px 0 #fff; }
+    }
   }
   & #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor #romb-speed-value > span {
     bottom:0; line-height:13px; padding-inline:1px;
@@ -2181,8 +2241,16 @@ html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) #rhomb-pendulum {
   & .romb-compact-transport #romb-reset {
     padding:0;
     & > * { display:none; }
+    &::before, &::after {
+      content:""; display:block; position:absolute; inset:0; pointer-events:none; background:#fff;
+    }
+    /* The inverted gap joins the midpoints of the three outer edges. */
+    &::before {
+      inset:50% 25% 0;
+      clip-path:polygon(evenodd,0 0,100% 0,50% 100%,0 0,
+        2px 1px,calc(100% - 2px) 1px,50% calc(100% - 2px),2px 1px);
+    }
     &::after {
-      content:""; position:absolute; inset:0; pointer-events:none; background:white;
       clip-path:polygon(evenodd,50% 0,100% 100%,0 100%,50% 0,
         50% 2px,2px calc(100% - 1px),calc(100% - 2px) calc(100% - 1px),50% 2px);
     }

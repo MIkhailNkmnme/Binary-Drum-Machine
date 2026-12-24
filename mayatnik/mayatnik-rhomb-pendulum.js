@@ -19098,7 +19098,7 @@
     button.style.setProperty("--tab-root-two", String(Math.SQRT2));
     button.removeAttribute("title");
     const baseCaption=draftTwo && mainTab && !hubScene && !hubFour &&
-      ({share:"Http",manual:"РУ",wave:"Аним"})[name];
+      ({share:"HTTP",manual:"РУ",wave:"АНИМ",background:caption})[name];
     if (baseCaption) {
       const mark=document.createElement("span");
       mark.className="romb-tab-caption";
@@ -19858,7 +19858,7 @@
     tab.setAttribute("aria-expanded","false");
     topTabOrder.push("background");
     if (draftGuide) {
-      mountTopTab(tab,"background","Сетка",tab,"Сет.");
+      mountTopTab(tab,"background","Сетка",tab,"СЕТ.");
       tab.dataset.serpChoice="mini";
       group.setAttribute("aria-label","Сетка Серпинского");
       group.querySelector(".romb-group-title").textContent="Сетка";

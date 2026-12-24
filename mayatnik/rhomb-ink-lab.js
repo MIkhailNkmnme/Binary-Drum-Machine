@@ -792,6 +792,7 @@
         if (levelGroups) {
           const visible=enabled && !folded;
           stripButton.hidden=!visible;
+          levels.toggleAttribute('data-level-pair',visible && !!grid);
           const opening=visible && levelGroups.hidden;
           levelGroups.hidden=!visible;
           if (!visible) closePresetMenu?.();
@@ -2240,6 +2241,7 @@
           for (const button of actions.children) button.classList.add('gz-hx');
         }
         stripButton=el('button',{id:'romb-parity-launcher',type:'button',hidden:true,onclick:strip.open});
+        stripButton.toggleAttribute('data-level-pair',!!grid);
         stripButton.innerHTML='<span aria-hidden="true">Л</span>';
         stripButton.dataset.rombHoverTitle='Лента';
         stripButton.dataset.userLabel='';
@@ -2520,32 +2522,45 @@
           if (levelGroups.hidden || !levels.offsetWidth) return;
           const edge=levels.dataset.tabEdge;
           levelGroups.dataset.edge=stripButton.dataset.tabEdge=edge;
-          // Dock the diamond on the inward tip, then the palette on the diamond.
-          const tip=dockTabPanel(levels,stripButton.offsetWidth,stripButton.offsetHeight);
           if (levelDock) {
+            // The two halves share a base even when the tab is dragged to a corner.
             const side=edge==='left' || edge==='right';
-            const {width,height}=levels.getBoundingClientRect();
-            const span=side ? height : width, depth=side ? width : height;
-            const gap=2, pitch=span+gap;
-            const middle=side ? stripButton.offsetHeight : stripButton.offsetWidth;
+            const box=levels.getBoundingClientRect();
+            const span=side ? box.height : box.width;
+            const depth=parseFloat(levels.style.getPropertyValue('--tab-depth')) || (side ? box.width : box.height);
+            const start=side ? box.top : box.left;
+            const cross=edge==='top' ? box.bottom : edge==='bottom' ? box.top-depth :
+              edge==='left' ? box.right : box.left-depth;
+            stripButton.style.setProperty('--pair-span',span+'px');
+            stripButton.style.setProperty('--pair-depth',depth+'px');
+            stripButton.style.left=(side ? cross+depth/2 : start+span/2)+'px';
+            stripButton.style.top=(side ? start+span/2 : cross+depth/2)+'px';
+
+            // Prefer three actions before the diamond and the star after it.
+            // At a viewport edge, move actions across the gap, never the diamond.
             const space=side ? innerHeight : document.documentElement.clientWidth;
-            const start=side ? tip.y : tip.x;
-            const origin=Math.max(0,Math.min(start-3*pitch,space-middle-4*pitch));
-            // Keep three slots before the diamond and the star after it.
-            const centre=origin+3*pitch;
-            if (side) tip.y=centre; else tip.x=centre;
-            levelDock.style.setProperty('--action-span',span+'px');
+            const actions=[...levelDock.children].filter(item=>!item.hidden);
+            const count=actions.length, gap=2, tail=space-start-span;
+            let before=0, pitch=0;
+            for (let i=0;i<=count;i++) {
+              const fits=Math.min(span+gap,i ? start/i : Infinity,i<count ? tail/(count-i) : Infinity);
+              if (fits>pitch || (fits===pitch && i===count-1)) { before=i; pitch=fits; }
+            }
+            const origin=start-before*pitch;
+            actions.forEach((button,i)=>button.toggleAttribute('data-after-pair',i===before));
+            levelDock.style.setProperty('--action-span',Math.max(1,pitch-gap)+'px');
             levelDock.style.setProperty('--action-depth',depth+'px');
+            levelDock.style.setProperty('--launcher-size',span+'px');
             levelDock.dataset.edge=edge;
-            const cross=side ? tip.x+(stripButton.offsetWidth-depth)/2 : tip.y+(stripButton.offsetHeight-depth)/2;
             levelDock.style.left=(side ? cross : origin)+'px';
             levelDock.style.top=(side ? origin : cross)+'px';
-            levelDock.style.setProperty('--launcher-size',middle+'px');
             placePresetMenu();
+            placeLevelList();
+            return;
           }
+          const tip=dockTabPanel(levels,stripButton.offsetWidth,stripButton.offsetHeight);
           stripButton.style.left=tip.x+'px';
           stripButton.style.top=tip.y+'px';
-          if (grid) { placeLevelList(); return; }
           const free=edge==='bottom' ? tip.y-2 : edge==='top' ? innerHeight-tip.y-stripButton.offsetHeight-2 : innerHeight;
           levelGroups.style.setProperty('--level-space',Math.max(0,free)+'px');
           const pos=dockTabPanel(stripButton,levelGroups.offsetWidth,levelGroups.offsetHeight);
