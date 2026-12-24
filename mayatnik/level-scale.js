@@ -81,7 +81,7 @@
           <input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric">
           <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
         </div>
-        <a class="gz-hx" href="romb-2.html?v=1135" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1136" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -102,8 +102,10 @@
         <textarea rows="2" cols="14" data-pattern aria-label="По одной последовательности в строке" autocomplete="off" spellcheck="false" placeholder="111&#10;00"></textarea>
         <label>Шаг <input type="number" min="1" max="65536" value="2" data-gap title="1 — подряд, 2 — через один"></label>
         <div class="ls-direction" data-snake-options role="group" aria-label="Порядок чтения рядов" hidden>
-          <button type="button" data-side="right">Справа ←</button>
-          <button type="button" data-side="left">Слева →</button>
+          <button type="button" data-trace="rows">По рядам</button>
+          <button type="button" data-trace="columns" title="Первый столбец сверху вниз, следующий снизу вверх">По столбцам</button>
+          <button type="button" data-side="left">Слева направо →</button>
+          <button type="button" data-side="right">Справа налево ←</button>
           <button type="button" data-edges title="Брать по одному биту с противоположных концов каждого ряда">С краёв</button>
         </div>
         <div class="ls-direction" data-axes role="group" aria-label="Направление поиска">
@@ -1194,6 +1196,8 @@
     const gapInput=get('[data-gap]'), lineResults=get('[data-lines]');
     if(query?.has('gap')) gapInput.value=clamp(Math.trunc(Number(query.get('gap')))||1,1,65536);
     const sides=searchBox.querySelectorAll('[data-side]'), edgeButton=get('[data-edges]');
+    const traces=searchBox.querySelectorAll('[data-trace]');
+    let byColumn=query?.get('trace')==='columns';
     let fromRight=query?.get('side')!=='left', edges=query?.get('edges')==='1';
     let scope=['parity','word','snake','grid'].includes(query?.get('scope'))?query.get('scope'):(projectBits()?'grid':'word');
     let axis='both',hits=[],hit=0;
@@ -1215,6 +1219,7 @@
       for(const b of scopes) b.setAttribute('aria-pressed',String(b.dataset.scope===scope));
       get('[data-axes]').hidden=scope!=='grid';
       get('[data-snake-options]').hidden=scope!=='snake';
+      for(const b of traces) b.setAttribute('aria-pressed',String((b.dataset.trace==='columns')===byColumn));
       for(const b of sides) b.setAttribute('aria-pressed',String((b.dataset.side==='right')===fromRight));
       edgeButton.setAttribute('aria-pressed',String(edges));
       for(const b of axes) b.setAttribute('aria-pressed',String(b.dataset.axis===axis));
@@ -1255,29 +1260,35 @@
         }
       }
       if(scope==='snake') {
-        // Read physical rows in screen order within each band. The cursor
-        // and the stride continue across row boundaries and empty cells.
+        // Traverse occupied cells in screen order. The stride is continuous.
         const ids=[];
-        let text='',right=fromRight;
-        function appendRow(bits,codes) {
+        let text='',reverseLine=byColumn?false:fromRight;
+        function appendLine(bits,codes,inverted=false) {
           if(!bits.length) return;
-          let lo=0,hi=bits.length-1,reverse=right;
+          let lo=0,hi=bits.length-1,reverse=reverseLine!==inverted;
           while(lo<=hi) {
             const k=reverse?hi--:lo++;
             text+=bits[k];
             ids.push(codes[k]);
             if(edges) reverse=!reverse;
           }
-          if(!edges) right=!right;
+          if(!edges) reverseLine=!reverseLine;
         }
-        for(let base=1;base<=n;base+=perBand) {
-          if(!vertical) {
-            for(const [,lane] of sections[bandOf(base)].lanes || collectLanes(base))
-              appendRow(lane.text,lane.ids);
+        for(let band=0;band<bands;band++) {
+          const backwards=vertical && byColumn && fromRight;
+          const b=backwards?bands-1-band:band;
+          const base=b*perBand+1;
+          if(vertical===byColumn) {
+            const lanes=sections[b].lanes || collectLanes(base);
+            for(let k=0;k<lanes.length;k++) {
+              const [,lane]=lanes[backwards?lanes.length-1-k:k];
+              appendLine(lane.text,lane.ids,vertical && upward);
+            }
           } else {
             const end=Math.min(n,base+perBand-1);
             for(let j=base;j<=end;j++) {
-              const i=upward?end-(j-base):j;
+              const reverseOrder=byColumn?fromRight:upward;
+              const i=reverseOrder?end-(j-base):j;
               let bits='';
               const codes=[];
               if(funnel) eachPackedBit(i,(_,id,digit)=>{bits+=digit; codes.push(id);});
@@ -1286,7 +1297,7 @@
                 bits=reversed?[...digits].reverse().join(''):digits;
                 for(let k=0;k<bits.length;k++) codes.push(i*32+k);
               }
-              appendRow(bits,codes);
+              appendLine(bits,codes);
             }
           }
         }
@@ -1376,10 +1387,11 @@
       if(query?.has('search')) {
         const url=new URL(location.href);
         if(searchBox.hidden) {
-          for(const name of ['search','scope','gap','side','edges']) url.searchParams.delete(name);
+          for(const name of ['search','scope','gap','side','edges','trace']) url.searchParams.delete(name);
         } else {
           url.searchParams.set('search',pattern.value);
           url.searchParams.set('scope',scope);
+          url.searchParams.set('trace',byColumn?'columns':'rows');
           url.searchParams.set('side',fromRight?'right':'left');
           url.searchParams.set('edges',edges?'1':'0');
           url.searchParams.set('gap',gapInput.value);
@@ -1407,6 +1419,11 @@
       searchNow();
     };
     for(const b of axes) b.onclick=()=>{axis=b.dataset.axis;searchNow();};
+    for(const b of traces) b.onclick=()=>{
+      byColumn=b.dataset.trace==='columns';
+      if(byColumn) fromRight=false;
+      searchNow();
+    };
     for(const b of sides) b.onclick=()=>{fromRight=b.dataset.side==='right';searchNow();};
     edgeButton.onclick=()=>{edges=!edges;searchNow();};
     searchBox.onkeydown=e=>{
