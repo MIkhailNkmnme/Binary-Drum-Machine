@@ -1,4 +1,4 @@
-/* One unshifted column per positive level. The palette's level zero is separate. */
+/* Keep every positive level in order. The palette handles zero separately. */
 (() => {
   'use strict';
   const maximum=65536;
@@ -20,9 +20,12 @@
     const saved=readSettings();
     const query=editor ? null : new URLSearchParams(location.search);
     const integer=(v,lo,hi,fallback)=>Number.isInteger(+v) && +v>=lo && +v<=hi ? +v : fallback;
-    let n=integer(query?.get('n') ?? saved.n,1,maximum,32);
-    let height=integer(query?.get('h') ?? saved.h,18,96,32);
-    let rows,depth,width,first,last,focus=1,drag,animation=0;
+    const remembered=saved.fit!==undefined;
+    let n=integer(query?.get('n') ?? (remembered ? saved.n : null),1,maximum,256);
+    let height=integer(query?.get('h') ?? saved.h,12,96,20);
+    let rowHeight=height, perBand=n, bands=1, compact=false, previousLayout='';
+    let rows,width,first,last,focus=1,drag,animation=0;
+    let sections=[];
     let total=0, edited=false;
     const columns=new Map();
     const marked=new Uint8Array(maximum+1);
@@ -32,19 +35,20 @@
     board.setAttribute('aria-labelledby','ls-title');
     board.innerHTML=`
       <header>
-        <div><div class="ls-origin">Бит-маятник</div><h1 id="ls-title">Шкала вложенной чётности</h1></div>
-        <a class="gz-hx" href="romb-2.html?v=1048" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <h1 id="ls-title">Шкала вложенной чётности</h1>
+        <a class="gz-hx" href="romb-2.html?v=1050" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
-        <label>Чисел <b>N</b> <input type="number" data-count min="1" max="${maximum}" step="1" inputmode="numeric"></label>
+        <label title="Количество чисел">N <input type="number" aria-label="Количество чисел" data-count min="1" max="${maximum}" step="1" inputmode="numeric"></label>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <label>Высота ряда <input data-height type="number" min="18" max="96" step="1" inputmode="numeric"> px</label>
+        <label title="Подобрать ширину и высоту по размеру окна"><input type="checkbox" data-fit>Вписать</label>
+        <label>Высота <input data-height type="number" min="12" max="96" step="1" inputmode="numeric" title="Высота ряда в пикселях"></label>
         <label>К числу <input type="number" data-jump min="1" inputmode="numeric" placeholder="№"></label>
         <button class="gz-hx" data-all type="button" title="Выделить все числа" aria-label="Выделить все числа"><span>✓ Все</span></button>
         <button class="gz-hx" data-none type="button" title="Снять выделение" aria-label="Снять выделение"><span>× Снять</span></button>
       </div>
-      <div class="ls-caption"><span>Ряд</span><span>Чисел</span><span data-span></span></div>
+      <div class="ls-caption"><span>Ряд</span><span title="Чисел в ряду по всей шкале">Всего</span><span data-span></span></div>
       <div class="ls-view" role="region" aria-label="Числа и ряды вложенной чётности">
         <div class="ls-sheet">
           <div class="ls-rows"></div>
@@ -57,13 +61,15 @@
         <output data-detail aria-live="off"></output>
         <button class="gz-hx" data-apply type="button" title="Показать в Маятнике только выбранные уровни" aria-label="Показать выбранные уровни"><span>✓ Показать</span></button>
       </footer>
-      <p>Нажмите число или проведите вдоль шкалы. Слева можно выбрать весь ряд. Shift снимает выделение.</p>`;
+      <p>Щелчок — число, протягивание — диапазон, кнопка слева — весь ряд. Shift снимает выделение.</p>`;
     host.append(board);
     const get=selector=>board.querySelector(selector);
     const count=get('[data-count]'), size=get('[data-height]'), go=get('[data-jump]');
     const view=get('.ls-view'), sheet=get('.ls-sheet'), plane=get('.ls-plane'), labels=get('.ls-rows');
     const zero=get('[data-zero] input'), detail=get('[data-detail]'), amount=get('[data-total]');
-    const peak=get('[data-peak]');
+    const peak=get('[data-peak]'), fit=get('[data-fit]');
+    fit.checked=query?.has('fit') ? query.get('fit')!=='0' : query?.has('h') ? false : saved.fit!==false;
+    fit.onchange=()=>{ layout(); save(); };
     for (const attr of ['close','apply','zero','peak']) get('[data-'+attr+']').hidden=!editor;
     get('a').hidden=!!editor;
     if (editor) {
@@ -87,16 +93,17 @@
       };
     }
     function save() {
-      try { localStorage.setItem(key,JSON.stringify({n,h:height})); } catch {}
+      try { localStorage.setItem(key,JSON.stringify({n,h:height,fit:fit.checked})); } catch {}
       if (query) {
         const url=new URL(location.href);
         url.searchParams.set('n',n);
-        url.searchParams.set('h',height);
+        url.searchParams.set('fit',fit.checked?'1':'0');
+        if(fit.checked) url.searchParams.delete('h');
+        else url.searchParams.set('h',height);
         try { history.replaceState(history.state,'',url); } catch {}
       }
     }
     const arrow=r=>(r>0?'↑':'↓')+Math.abs(r);
-    const rowIndex=r=>r>0 ? depth-r : depth-r-1;
     function describe(i) {
       const r=rowOf[i];
       detail.textContent=i+' = '+i.toString(2)+'₂   '+arrow(r);
@@ -116,10 +123,12 @@
     function refresh() {
       for(const [i,cell] of columns) cell.setAttribute('aria-pressed',String(!!marked[i]));
       for(const group of rows.values()) {
-        const {selected,items,button}=group;
-        button.setAttribute('aria-pressed',!selected ? 'false' : selected===items.length ? 'true' : 'mixed');
-        button.title='Выбрано '+selected+' из '+items.length+' чисел';
-        button.setAttribute('aria-label','Ряд '+button.firstElementChild.textContent+'. '+button.title);
+        const {selected,items,buttons}=group;
+        for (const button of buttons) {
+          button.setAttribute('aria-pressed',!selected ? 'false' : selected===items.length ? 'true' : 'mixed');
+          button.title='Во всех полосах выбрано '+selected+' из '+items.length+' чисел';
+          button.setAttribute('aria-label','Ряд '+button.firstElementChild.textContent+'. '+button.title);
+        }
       }
       amount.textContent='Выбрано '+total+' из '+n;
     }
@@ -134,7 +143,6 @@
       if(drag) return;
       const previous=rows ? n : 0, all=previous>0 && total===previous;
       n=next;
-      depth=31-Math.clz32(n+1);
       count.value=n;
       size.value=height;
       go.max=n;
@@ -151,43 +159,113 @@
         group.selected+=marked[i];
         total+=marked[i];
       }
-      labels.replaceChildren();
-      for (const [r,group] of [...rows].sort(([a],[b])=>b-a)) {
-        const button=group.button=document.createElement('button');
-        button.type='button';
-        button.style.gridRow=String(rowIndex(r)+1);
-        button.dataset.sign=r>0?'up':'down';
-        for(const text of [arrow(r),group.items.length]) {
-          const part=document.createElement('span');
-          part.textContent=text;
-          button.append(part);
-        }
-        button.onclick=e=>selectRow(group,e.shiftKey);
-        labels.append(button);
-      }
-      sheet.style.setProperty('--depth',depth);
-      sheet.style.setProperty('--rows',rows.size);
-      sheet.style.setProperty('--row',height+'px');
-      plane.replaceChildren();
-      columns.clear();
+      previousLayout='';
       describe(focus);
       layout();
     }
-    // Scroll the real column positions. Keep only the visible numbers and
-    // one neighbouring outline on each side in the document.
+    const bandOf=i=>Math.floor((i-1)/perBand);
+    const slotOf=i=>(i-1)%perBand+(compact?1:0);
+    function arrangeRows(trim) {
+      const ordered=[...rows.keys()].sort((a,b)=>b-a);
+      let offset=0;
+      sections=[];
+      for (let b=0;b<bands;b++) {
+        // When height is scarce, omit only rows with no numbers in this band.
+        // Keep the original row identifiers and totals for selection.
+        const present=new Set();
+        if(trim) for(let i=b*perBand+1;i<=Math.min(n,(b+1)*perBand);i++) present.add(rowOf[i]);
+        const order=trim ? ordered.filter(r=>present.has(r)) : ordered;
+        sections.push({offset,order,depth:order.filter(r=>r>0).length});
+        offset+=order.length+1;
+      }
+      return offset-1;
+    }
+    function buildBands() {
+      labels.replaceChildren();
+      plane.replaceChildren();
+      columns.clear();
+      for (const group of rows.values()) group.buttons=[];
+      for(let b=0;b<bands;b++) {
+        const {offset,depth,order}=sections[b];
+        if(b) {
+          const rule=document.createElement('div');
+          rule.className='ls-split';
+          rule.style.setProperty('--at',offset-1);
+          rule.textContent=(b*perBand+1)+'–'+Math.min(n,(b+1)*perBand);
+          plane.append(rule);
+        }
+        const axis=document.createElement('div');
+        axis.className='ls-axis';
+        axis.style.setProperty('--at',offset+depth);
+        plane.append(axis);
+        for(const [row,r] of order.entries()) {
+          const group=rows.get(r);
+          const button=document.createElement('button');
+          group.buttons.push(button);
+          button.type='button';
+          button.style.gridRow=String(offset+row+1);
+          button.dataset.sign=r>0?'up':'down';
+          for(const text of [arrow(r),group.items.length]) {
+            const part=document.createElement('span');
+            part.textContent=text;
+            button.append(part);
+          }
+          button.onclick=e=>selectRow(group,e.shiftKey);
+          labels.append(button);
+        }
+      }
+    }
     function layout() {
-      const room=view.clientWidth-labels.offsetWidth;
-      width=Math.max(28,String(n).length*9+10,Math.min(54,Math.floor((room-1)/(n+1))));
+      if(drag) return;
+      const room=Math.max(1,view.clientWidth-labels.offsetWidth-1);
+      const digits=String(n).length;
+      const available=parseFloat(getComputedStyle(board).maxHeight)-board.offsetHeight+view.offsetHeight-6;
+      // In one row consecutive numbers are at least four columns apart.
+      // Fit a horizontal label over up to three slots, keeping its centre fixed.
+      compact=fit.checked && n<=1024;
+      bands=1;
+      perBand=n;
+      rowHeight=height;
+      let font=14;
+      if(compact) {
+        const capacity=step=>Math.max(4,4*Math.floor((room/step-2)/4));
+        const minBands=Math.ceil(n/capacity((digits*5.6+3)/3));
+        const idealBands=Math.ceil(n/capacity(Math.max(9,3*digits)));
+        const maxBands=Math.max(1,Math.floor((available+12)/(12*(rows.size+1))));
+        bands=Math.max(minBands,Math.min(idealBands,maxBands));
+        if(bands>1) perBand=4*Math.ceil(n/(4*bands));
+        bands=Math.ceil(n/perBand);
+        width=Math.min(36,Math.floor(100*room/(perBand+2))/100);
+        font=clamp(Math.floor((3*width-3)/(.62*digits)),9,14);
+      } else {
+        width=Math.max(28,digits*9+10,Math.min(46,Math.floor(room/(n+1))));
+      }
+      const trim=compact && bands>1 && (bands*(rows.size+1)-1)*12>available;
+      const lines=arrangeRows(trim);
+      if(fit.checked) rowHeight=clamp(Math.floor(available/lines),12,26);
+      font=Math.min(font,rowHeight-3);
+      if(document.activeElement!==size || fit.checked) size.value=rowHeight;
+      sheet.style.setProperty('--rows',lines);
+      sheet.style.setProperty('--row',rowHeight+'px');
       sheet.style.setProperty('--col',width+'px');
-      plane.style.width=((n+1)*width+1)+'px';
+      sheet.style.setProperty('--number-size',font+'px');
+      const labelWidth=Math.min(3*width-1,Math.max(width-1,Math.ceil(digits*font*.62)+2));
+      sheet.style.setProperty('--number-width',labelWidth+'px');
+      plane.style.width=((perBand+(compact?2:1))*width+1)+'px';
+      const key=[compact,perBand,bands,trim].join('/');
+      if(key!==previousLayout) {
+        previousLayout=key;
+        buildBands();
+      }
       paint();
     }
+    // Only the visible columns need elements on long, unwrapped scales.
     function paint() {
       const start=1+Math.floor(view.scrollLeft/width);
       const end=Math.ceil((view.scrollLeft+view.clientWidth-labels.offsetWidth)/width);
-      first=clamp(start,1,n);
-      last=clamp(end,first,n);
-      get('[data-span]').textContent=first+'–'+last+' / '+n;
+      first=compact ? 1 : clamp(start,1,n);
+      last=compact ? n : clamp(end,first,n);
+      get('[data-span]').textContent=compact ? '1–'+perBand+(bands>1?'  /  '+n:'') : first+'–'+last+' / '+n;
       const lo=Math.max(1,first-2), hi=Math.min(n,last+2);
       for(const [i,cell] of columns) if(i<lo || i>hi) {
         cell.parentElement.remove();
@@ -197,13 +275,16 @@
       for(let i=lo;i<=hi;i++) {
         let cell=columns.get(i);
         if(!cell) {
-          const r=rowOf[i], line=rowIndex(r);
+          const {offset,depth,order}=sections[bandOf(i)];
+          const r=rowOf[i], line=order.indexOf(r);
           const base=depth+[-2,0,-3,1][(i-1)%4];
           const top=Math.max(0,Math.min(line,base));
-          const bottom=Math.min(rows.size,Math.max(line+1,base+2));
+          const bottom=Math.min(order.length,Math.max(line+1,base+2));
           const col=document.createElement('div');
           col.className='ls-column';
-          col.style.setProperty('--index',i-1);
+          col.style.setProperty('--index',slotOf(i));
+          col.style.setProperty('--offset',offset);
+          col.style.setProperty('--levels',order.length);
           col.style.setProperty('--top',top);
           col.style.setProperty('--lines',bottom-top);
           col.style.setProperty('--line',line);
@@ -218,18 +299,20 @@
           columns.set(i,cell);
         }
         cell.tabIndex=i===tab ? 0 : -1;
+        cell.toggleAttribute('data-found',i===go.valueAsNumber);
       }
       refresh();
     }
     function reveal(i,keyboard=false) {
       focus=i;
-      const line=rowIndex(rowOf[i]);
+      const section=sections[bandOf(i)];
+      const line=section.offset+section.order.indexOf(rowOf[i]);
       const room=view.clientWidth-labels.offsetWidth;
-      const x=(i-1)*width;
+      const x=slotOf(i)*width;
       if(x<view.scrollLeft || x+width>view.scrollLeft+room)
         view.scrollLeft=x-(room-width)/2;
-      if(line*height<view.scrollTop || (line+1)*height>view.scrollTop+view.clientHeight)
-        view.scrollTop=line*height-(view.clientHeight-height)/2;
+      if(line*rowHeight<view.scrollTop || (line+1)*rowHeight>view.scrollTop+view.clientHeight)
+        view.scrollTop=line*rowHeight-(view.clientHeight-rowHeight)/2;
       paint();
       describe(i);
       if(keyboard) columns.get(i).focus({preventScroll:true});
@@ -244,9 +327,16 @@
       describe(i);
       refresh();
     }
-    function move(x) {
+    function move(x,y) {
+      // A label in compact mode can be wider than its numbered column.
+      const hit=document.elementFromPoint(x,y);
+      if(hit?.dataset.n && plane.contains(hit)) return preview(Number(hit.dataset.n));
       const box=plane.getBoundingClientRect();
-      preview(clamp(1+Math.floor((x-box.left)/width),1,n));
+      const line=(y-box.top)/rowHeight;
+      let b=0;
+      while(b+1<bands && line>=sections[b+1].offset) b++;
+      const slot=clamp(Math.floor((x-box.left)/width)-(compact?1:0),0,perBand-1);
+      preview(Math.min(n,b*perBand+slot+1));
     }
     function end(cancel) {
       if(!drag) return;
@@ -260,7 +350,7 @@
       clearInterval(drag.timer);
       drag=null;
       if(plane.hasPointerCapture(id)) plane.releasePointerCapture(id);
-      paint();
+      layout();
       describe(focus);
     }
     plane.onpointerdown=e=>{
@@ -283,19 +373,20 @@
       }
       if(e.pointerId!==drag.id) return;
       clearInterval(drag.timer);
-      const x=e.clientX, box=view.getBoundingClientRect();
-      const dir=x<box.left+labels.offsetWidth+4 ? -1 : x>=box.right-4 ? 1 : 0;
-      if(dir) drag.timer=setInterval(()=>{
-        const previous=view.scrollLeft;
-        view.scrollLeft+=dir*width;
-        if(previous===view.scrollLeft) clearInterval(drag.timer);
-        else move(x);
+      const x=e.clientX, y=e.clientY, box=view.getBoundingClientRect();
+      const dx=x<box.left+labels.offsetWidth+4 ? -1 : x>=box.right-4 ? 1 : 0;
+      const dy=y<box.top+3 ? -1 : y>=box.bottom-3 ? 1 : 0;
+      if(dx || dy) drag.timer=setInterval(()=>{
+        const left=view.scrollLeft, top=view.scrollTop;
+        view.scrollBy(dx*width,dy*rowHeight);
+        if(left===view.scrollLeft && top===view.scrollTop) clearInterval(drag.timer);
+        else move(x,y);
       },60);
-      move(x);
+      move(x,y);
     };
     plane.onpointerup=event=>{
       if(event.pointerId!==drag?.id) return;
-      move(event.clientX);
+      move(event.clientX,event.clientY);
       end(false);
     };
     plane.onpointercancel=plane.onlostpointercapture=event=>{
@@ -312,7 +403,7 @@
     plane.onkeydown=e=>{
       if (drag) return;
       const i=Number(e.target.dataset.n);
-      const to={ArrowLeft:i-1,ArrowRight:i+1,Home:1,End:n,PageUp:i-(last-first+1),PageDown:i+(last-first+1)}[e.key];
+      const to={ArrowLeft:i-1,ArrowRight:i+1,Home:1,End:n,PageUp:i-(compact?perBand:last-first+1),PageDown:i+(compact?perBand:last-first+1)}[e.key];
       if(!Number.isInteger(to)) return;
       e.preventDefault();
       reveal(clamp(to,1,n),true);
@@ -324,19 +415,21 @@
     get('[data-all]').onclick=()=>{fill(true);refresh();};
     get('[data-none]').onclick=()=>{fill(false);refresh();};
     function commit(input) {
+      if(input===go && !input.value) { paint(); return; }
       if(!input.value || !input.validity.valid) {
         input.reportValidity();
         return;
       }
       if(input===go) { reveal(input.valueAsNumber); return; }
-      if(input===size) height=size.valueAsNumber;
+      if(input===size) { fit.checked=false; height=size.valueAsNumber; }
       resize(input===count ? count.valueAsNumber : n);
       save();
     }
     size.oninput=()=>{
       if (size.value && size.validity.valid) {
+        fit.checked=false;
         height=size.valueAsNumber;
-        sheet.style.setProperty('--row',height+'px');
+        layout();
       }
     };
     for(const field of [count,size,go]) {
@@ -346,12 +439,14 @@
       };
     }
     view.onscroll=()=>{
-      if(!animation) animation=requestAnimationFrame(()=>{animation=0;paint();});
+      if(!compact && !animation) animation=requestAnimationFrame(()=>{animation=0;paint();});
     };
     resize(n);
     const observer=new ResizeObserver(layout);
     observer.observe(view);
+    window.addEventListener('resize',layout);
     if(editor) host.addEventListener('close',()=>{
+      window.removeEventListener('resize',layout);
       observer.disconnect();
       if(animation) cancelAnimationFrame(animation);
       if(drag) clearInterval(drag.timer);
