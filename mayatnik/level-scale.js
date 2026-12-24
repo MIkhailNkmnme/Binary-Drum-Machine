@@ -81,7 +81,7 @@
           <input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric">
           <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
         </div>
-        <a class="gz-hx" href="romb-2.html?v=1136" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1137" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1211,6 +1211,13 @@
     function highlightCurrent() {
       back.disabled=nextHit.disabled=hits.length<2;
       for(const row of hits) row.button.setAttribute('aria-current',String(row===hits[hit]));
+      const item=hits[hit]?.button;
+      if(item) {
+        const y=item.offsetTop;
+        if(y<lineResults.scrollTop) lineResults.scrollTop=y;
+        else if(y+item.offsetHeight>lineResults.scrollTop+lineResults.clientHeight)
+          lineResults.scrollTop=y+item.offsetHeight-lineResults.clientHeight;
+      }
     }
     function findAll() {
       hits=[]; hit=0; markedBits.clear(); markedNumbers.clear();
@@ -1332,8 +1339,14 @@
       for(const row of lines) {
         const btn=document.createElement('button');
         btn.type='button';
-        btn.textContent=(row.index+1)+' · '+(/[^01]/.test(row.q)?'только 0 и 1':row.ids?'№'+(row.ids[0]>>5):'—');
-        btn.title=row.q;
+        const label='Строка '+(row.index+1);
+        const found=/[^01]/.test(row.q)?'Только 0 и 1':row.ids?'№ '+(row.ids[0]>>5):'Не найдено';
+        for(const value of [label,row.q,found]) {
+          const part=document.createElement('span');
+          part.textContent=value;
+          btn.append(part);
+        }
+        btn.title=label+' · '+row.q+' · '+found;
         btn.disabled=!row.ids;
         btn.style.setProperty('--match',row.color);
         lineResults.append(btn);
