@@ -173,7 +173,8 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
         border-width:3px;
       }
       &[aria-pressed=mixed] { border-width:2px; border-style:dashed; }
-      &:hover { color:white; }
+      &:disabled { color:#829bad; cursor:default; }
+      &:enabled:hover { color:white; }
       &:focus-visible { outline:1px solid white; outline-offset:1px; }
     }
   }
@@ -189,7 +190,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   }
   & .ls-view {
     display:flex; flex:1 1 0; min-width:0; position:relative; overflow:auto;
-    overscroll-behavior:contain; min-height:48px;
+    overscroll-behavior:contain; overflow-anchor:none; min-height:48px;
     border:1px solid #314555; background:#101f2a; scrollbar-color:#548097 #0c1a25;
   }
   & .ls-sheet {
@@ -376,6 +377,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     font:inherit; color:var(--strong,#e4f1f5); border-bottom:1px solid #274353;
     overflow:hidden;
   }
+  & .ls-weight[data-inactive] { color:#829bad; }
   & .ls-weight-title { --digits:2; --strong:#d8edf3; background:#193141; }
   &[data-vertical] .ls-weight {
     left:calc(var(--at) * var(--side)); top:0; width:var(--side); height:100%;

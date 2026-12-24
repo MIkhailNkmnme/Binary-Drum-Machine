@@ -102,7 +102,7 @@
           <input type="number" data-step min="1" max="256" aria-label="Чисел в полосе" inputmode="numeric">
           <input type="range" data-step-range min="1" max="256" aria-label="Шаг разбивки">
         </div>
-        <a class="gz-hx" href="romb-2.html?v=1141" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1142" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -203,7 +203,7 @@
       const next=clamp(value,0,maxStage());
       if(stage===next) return;
       stage=next;
-      resize(n);
+      resize(n,true);
       save();
     }
     function makeRail() {
@@ -212,16 +212,23 @@
       rail.tabIndex=0;
       rail.setAttribute('role','slider');
       rail.setAttribute('aria-valuemin','0');
-      // The two ends share one value. At zero either direction starts a drag.
+      // Keep the origin and pitch fixed throughout a drag, even during reflow.
+      let origin,pitch,horizontal;
       function move(e) {
         if(!rail.hasPointerCapture(e.pointerId)) return;
-        const box=rail.getBoundingClientRect();
-        const distance=vertical ? e.clientX-box.left-box.width/2 : e.clientY-box.top-box.height/2;
-        setStage(Math.round(Math.abs(distance)/side));
+        const distance=(horizontal?e.clientX:e.clientY)-origin;
+        setStage(Math.round(Math.abs(distance)/pitch));
       }
       rail.onpointerdown=e=>{
         if(e.button!==0 || !e.isPrimary || drag) return;
         e.preventDefault();
+        const box=rail.getBoundingClientRect();
+        horizontal=vertical;
+        pitch=side;
+        origin=horizontal?box.left+box.width/2:box.top+box.height/2;
+        const delta=(horizontal?e.clientX:e.clientY)-origin;
+        const grab=delta-Math.sign(delta||1)*stage*pitch;
+        if(Math.abs(grab)<=Math.min(3,pitch/2)) origin+=grab;
         rail.focus({preventScroll:true});
         rail.setPointerCapture(e.pointerId);
         move(e);
@@ -517,6 +524,8 @@
     function buildLevels() {
       levels.clear();
       levelBar.replaceChildren(levelBar.firstElementChild);
+      // Reserve the full set of controls from level zero so nothing wraps mid-drag.
+      if(display==='excel') for(let k=0;k<=maxStage();k++) levels.set(k,{groups:[]});
       for(const [row,group] of rows) {
         const depth=Math.abs(row);
         if(!levels.has(depth)) levels.set(depth,{groups:[]});
@@ -526,6 +535,7 @@
         const button=level.button=document.createElement('button');
         button.type='button';
         button.textContent=depth;
+        button.disabled=!level.groups.length;
         button.setAttribute('aria-label','Уровень дерева '+depth);
         colorLevel(button,depth);
         button.onclick=e=>selectGroups(level.groups,e.shiftKey,true);
@@ -534,6 +544,10 @@
     }
     function refresh() {
       for(const [depth,{groups,button}] of levels) {
+        if(!groups.length) {
+          button.title='Уровень '+depth+' · нет чисел на этом шаге';
+          continue;
+        }
         const count=groups.reduce((sum,g)=>sum+g.items.length,0);
         const chosen=groups.reduce((sum,g)=>sum+g.selected,0);
         button.setAttribute('aria-pressed',!chosen?'false':chosen===count?'true':'mixed');
@@ -566,7 +580,7 @@
       for(const group of groups) for(const i of group.items) mark(i,add);
       refresh();
     }
-    function resize(next) {
+    function resize(next,keepPosition=false) {
       if(drag) return;
       const previous=rows ? n : 0, all=previous>0 && total===previous;
       n=next;
@@ -596,7 +610,7 @@
       previousLayout='';
       describe(focus);
       layout();
-      if(upward && !compact) reveal(focus);
+      if(upward && !compact && !keepPosition) reveal(focus);
     }
     const bandOf=i=>Math.floor((i-1)/perBand);
     const slotOf=i=>(i-1)%perBand;
@@ -680,15 +694,19 @@
         }
         return;
       }
-      if(display==='excel' && stage>0) {
-        // Multiple words with different shifts no longer share bit weights.
+      if(display==='excel') {
+        // Label both sides before the first split. Do not change scales at level 1.
         caption.textContent='Ряд';
         caption.title='Ряд исходного числа';
-        for(const r of rows.keys()) {
+        const limit=maxStage();
+        for(let r=limit;r>=-limit;r--) {
+          if(!r) continue;
           const marker=document.createElement('span');
           marker.className='ls-weight';
           marker.style.setProperty('--at',at+1+projectionRadius()+(r>0 ? -r : -r-1));
           marker.textContent=arrow(r);
+          marker.style.setProperty('--digits',String(Math.abs(r)).length);
+          marker.toggleAttribute('data-inactive',!rows.has(r));
           marker.title='Ряд '+arrow(r);
           colorLevel(marker,r);
           rowLabels.append(marker);
