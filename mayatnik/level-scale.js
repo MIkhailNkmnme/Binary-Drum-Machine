@@ -8,10 +8,13 @@
   const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
   // Step one starts at the rightmost cell. Only visited cells have a value.
   function ringRow(width,tick) {
-    if(tick===0) return {head:0,blank:width,at:k=>k===0 ? 1 : ''};
+    if(tick===0) return {head:0,blank:width,gap:-1,at:k=>k===0 ? 1 : ''};
     const head=width-1-(tick-1)%width;
     const blank=Math.max(0,width-tick);
-    return {head,blank,at:k=>k<blank ? '' : Number(k===head)};
+    // The rightmost slot can hold 1 or be empty, never 0. In a pair
+    // the only other slot is always empty, including after wrapping.
+    const gap=width===2 ? 1-head : head===width-1 ? -1 : width-1;
+    return {head,blank,gap,at:k=>k===head ? 1 : k<blank || k===gap ? '' : 0};
   }
   function readSettings() {
     try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
@@ -898,7 +901,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1180" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1181" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2043,6 +2046,13 @@
       el.textContent=text.length>8?text.slice(0,3)+'…'+text.slice(-2):text;
       el.style.setProperty('--chars',el.textContent.length);
     }
+    function drawRingGap(col,index) {
+      const slot=document.createElement('div');
+      slot.className='ls-ring-gap';
+      slot.setAttribute('aria-hidden','true');
+      slot.style.setProperty('--anchor',index);
+      col.append(slot);
+    }
     function drawGap(col,anchor,occupied,initial=false) {
       const gap=document.createElement('div');
       gap.className=initial ? 'ls-initial-gap' : 'ls-first-gap';
@@ -2101,13 +2111,16 @@
       const length=Math.min(onesLength(i),onesSlider.valueAsNumber);
       const ring=rotating() ? ringRow(i,traceTick) : null;
       const vacant=originVacant(i);
-      const key=length+'/'+(ring ? ring.head+'/'+ring.blank : Number(vacant));
+      const key=length+'/'+(ring ? ring.head+'/'+ring.blank+'/'+ring.gap : Number(vacant));
       if(col.dataset.shown!==key) {
         col.dataset.shown=key;
         const run=col.querySelector('.ls-ones-run');
         run.toggleAttribute('data-vacant',vacant);
+        col.querySelector('.ls-ring-gap')?.remove();
+        if(ring && ring.gap>=0 && ring.gap<length) drawRingGap(col,section.onesData+ring.gap);
         if(ring) {
           run.style.setProperty('--ring-blank',ring.blank);
+          run.style.setProperty('--ring-limit',i===2 ? 0 : i-1);
           run.style.setProperty('--ring-head',ring.head);
         }
         const count=ring ? Number(ring.head<length) : length-Number(vacant);
@@ -2651,9 +2664,12 @@
           if(main && !comparing() && !(unitPane && rotating())) col.append(fillArea);
           else if(!main || comparing()) cell.classList.add('ls-key-target');
           if(unitPane && rotating()) {
-            const {blank,head}=ringRow(i,unitTick());
-            drawZeros(col,i,top+blank,head-blank);
-            drawZeros(col,i,line+1,bottom-line-1);
+            const {blank,head,gap}=ringRow(i,unitTick());
+            if(gap>=0) drawRingGap(col,top+gap);
+            if(i>2) {
+              drawZeros(col,i,top+blank,head-blank);
+              drawZeros(col,i,line+1,i-head-2);
+            }
           } else {
             if((accumulate && (i!==1 || display!=='excel')) || unitPane) drawAccumulation(col,i,line);
             if(unitPane && originVacant(i)) drawVacatedCell(col,i,section.depth-1);
@@ -2672,10 +2688,7 @@
           if(projectBits()) drawBits(col,i);
           if(ones) drawOnes(col,i,section);
           drawSums(col,i,section);
-          // Row 2 has exactly two slots. The first is blank only before its first visit.
-          if(i===2 && (onePane || unitPane || primary)) {
-            drawGap(col,onePane ? section.onesData+1 : line,null,true);
-          }
+          if(i===2 && primary) drawGap(col,line,null,true);
           if(i===1 && !comparing()) {
             if(main) drawGap(col,line);
             else if(ones) drawGap(col,section.onesData);

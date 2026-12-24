@@ -847,7 +847,8 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     background-image:none;
     &::before {
       inset-block-start:calc(var(--ring-blank) * var(--side));
-      block-size:100%; background-color:#eef4f6;
+      block-size:max(0px,calc((var(--ring-limit) - var(--ring-blank)) * var(--side)));
+      background-color:#eef4f6;
       background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M20 0H0V20' fill='none' stroke='%23aebec9'/%3E%3Cellipse cx='10' cy='10' rx='3.8' ry='6' fill='none' stroke='%23435e70' stroke-width='2'/%3E%3C/svg%3E");
     }
     &::after {
@@ -869,6 +870,8 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   &[data-empty-side=after] [data-gap-edge=after] { visibility:hidden; }
   &[data-empty-side=before] { --empty-shift:-1; }
   &[data-empty-side=after] { --empty-shift:1; }
+  & .ls-ring-gap { --empty-shift:0; }
+  & .ls-ring-gap,
   &[data-initial-gap] .ls-initial-gap,
   &[data-empty-side=before] .ls-first-gap:not([data-before-full]),
   &[data-empty-side=after] .ls-first-gap:not([data-after-full]) {
