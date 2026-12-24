@@ -465,7 +465,18 @@
     // Mirror the current prefix without changing the right pane's length control.
     function syncOnesProgress() {
       const main=scale.settings(), trace=unitTrace.settings();
-      const active=main.display==='excel' && main.unitTrace;
+      const excel=main.display==='excel';
+      const active=excel && main.unitTrace;
+      // The first row has one stationary digit. Its neighbour is a visual
+      // marker, never an input to bit arithmetic, search or selection.
+      const step=trace.unitStep || main.stage;
+      root.toggleAttribute('data-initial-gap',active && trace.cycle && step===1);
+      if(excel) root.dataset.emptySide=step%2 ? 'before' : 'after';
+      else delete root.dataset.emptySide;
+      if(team.firstGap!==excel) {
+        team.firstGap=excel;
+        ones.layout();
+      }
       ones.setTraceProgress(active ? trace.unitStep || trace.stage : null,active && trace.cycle);
     }
     function shareView() {
@@ -887,7 +898,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1179" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1180" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1746,15 +1757,16 @@
         const bitEnd=order.length+(projectBits() ? 1+2*projectionRadius() : 0)
           +(showIndex()?indexWidth():0);
         const onesStart=bitEnd+(projectBits() ? (serial?3:1) : 0);
-        const extent=ones ? onesLength(Math.min(n,(b+1)*length)) : 0;
+        const gap=Number(ones && !!team.firstGap && b===0);
+        const extent=ones ? Math.max(2*gap,onesLength(Math.min(n,(b+1)*length))) : 0;
         // Row numbers already occupy the gap before the ones table.
-        const onesData=onesStart+(team.rowSync ? 1 : 2);
+        const onesData=onesStart+(team.rowSync ? 1 : 2)+gap;
         // Leave room on both sides for the full run at every Excel stage.
         const extra=swinging() ? Math.max(0,swingState(Math.min(n,(b+1)*length)).right-Math.floor(order.length/2))
           : unitPane ? Math.max(0,unitLength(Math.min(n,(b+1)*length))-Math.floor(order.length/2))
           : accumulate ? Math.min(n,(b+1)*length) : 0;
         const wing=comparing() ? Math.max(0,comparisonHalf-order.length/2) : extra+Number(readEdges());
-        groups.push({offset:offset+wing,wing,order,depth:order.filter(r=>r>=0).length,bitEnd,onesStart,onesData,extent});
+        groups.push({offset:offset+wing,wing,order,depth:order.filter(r=>r>=0).length,bitEnd,onesStart,onesData,extent,gap});
         // Reserve the full width even when the trace is only one cell long.
         offset+=2*wing+(ones ? onesData+extent+(oddRows?2:0) : onesStart)+(showIndex()?0:1);
       }
@@ -2003,7 +2015,7 @@
       ['runResult',1,'Ч','По следу. Нечётное количество единиц даёт 1, чётное даёт 0']
     ];
     const comparisonHalf=comparisonFields.reduce((size,field)=>size+field[1],0)/2;
-    function totalsFor({bitEnd,onesData,extent,depth}) {
+    function totalsFor({bitEnd,onesData,extent,depth,gap}) {
       if(comparing()) {
         let at=depth-comparisonHalf;
         return comparisonFields.map(([key,width,label,title])=>{
@@ -2019,7 +2031,7 @@
       }
       if(projectBits()) add(bitEnd,'bits',serial);
       if(ones) {
-        fields.push({at:onesData-1,key:'ones',label:'Σ1',title:'Количество единиц',width:1});
+        fields.push({at:onesData-1-gap,key:'ones',label:'Σ1',title:'Количество единиц',width:1});
         if(oddRows) fields.push({at:onesData+extent,key:'onesSum',label:'Σ',title:'Сумма подписей',width:2});
       }
       return fields;
@@ -2030,6 +2042,17 @@
       if(el.dataset.sum && el.parentElement) el.parentElement.title=text;
       el.textContent=text.length>8?text.slice(0,3)+'…'+text.slice(-2):text;
       el.style.setProperty('--chars',el.textContent.length);
+    }
+    function drawGap(col,anchor,occupied,initial=false) {
+      const gap=document.createElement('div');
+      gap.className=initial ? 'ls-initial-gap' : 'ls-first-gap';
+      gap.setAttribute('aria-hidden','true');
+      gap.style.setProperty('--anchor',anchor);
+      if(occupied) {
+        gap.toggleAttribute('data-before-full',occupied.has(anchor-1));
+        gap.toggleAttribute('data-after-full',occupied.has(anchor+1));
+      }
+      col.append(gap);
     }
     function drawSums(col,i,section) {
       let comparison,caption;
@@ -2054,6 +2077,7 @@
       for(const {at,key,width} of totalsFor(section)) {
         const box=document.createElement('div');
         box.className='ls-row-sum';
+        if(i===1 && key==='run') drawGap(col,at+(width-1)/2);
         box.dataset.n=i;
         box.style.setProperty('--at',at);
         box.style.setProperty('--cells',width);
@@ -2124,7 +2148,7 @@
       plane.append(grid);
       // Keep the header bounded for the long, scrollable scale.
       const stride=Math.max(1,Math.ceil(extent/256));
-      for(let k=0;k<=extent;k+=stride) {
+      for(let k=0;k<=Math.min(extent,onesLength(n));k+=stride) {
         if(!k && team.rowSync) continue;
         const label=document.createElement('span');
         label.className='ls-weight ls-ones-label';
@@ -2171,7 +2195,7 @@
         head.className='ls-weight ls-weight-title ls-edge-title';
         head.style.setProperty('--at',end ? start+width-1 : start);
         head.textContent=vertical ? (end?'П':'Л') : (end?'Н':'В');
-        head.title=caption+' · первый видимый бит, пропуская пустые клетки';
+        head.title=caption+' · крайняя клетка строки, пустота остаётся пустой';
         rowLabels.append(head);
         const strip=document.createElement('div');
         strip.setAttribute('aria-label',caption);
@@ -2193,6 +2217,7 @@
         const digit=document.createElement('span');
         digit.style.setProperty('--index',slotOf(i));
         digit.dataset.bit=bit;
+        if(i===1) digit.dataset.gapEdge=end ? 'after' : 'before';
         digit.textContent=bit;
         strip.append(digit);
         return digit;
@@ -2379,7 +2404,7 @@
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
-      const key=[vertical,upward,compact,perBand,bands,team.rowSync,display,ones,byBits,oddRows,serial,checker,lift,showTrail(),swinging(),showBitParity(),accumulate,unitStep,cycle,parityMode,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
+      const key=[vertical,upward,compact,perBand,bands,team.rowSync,onePane && team.firstGap,display,ones,byBits,oddRows,serial,checker,lift,showTrail(),swinging(),showBitParity(),accumulate,unitStep,cycle,parityMode,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
         sections=plan.groups;
@@ -2630,7 +2655,7 @@
             drawZeros(col,i,top+blank,head-blank);
             drawZeros(col,i,line+1,bottom-line-1);
           } else {
-            if(accumulate || unitPane) drawAccumulation(col,i,line);
+            if((accumulate && (i!==1 || display!=='excel')) || unitPane) drawAccumulation(col,i,line);
             if(unitPane && originVacant(i)) drawVacatedCell(col,i,section.depth-1);
           }
           if(showTrail()) drawTrail(col,i,r,section.depth,top,bottom);
@@ -2647,6 +2672,25 @@
           if(projectBits()) drawBits(col,i);
           if(ones) drawOnes(col,i,section);
           drawSums(col,i,section);
+          // Row 2 has exactly two slots. The first is blank only before its first visit.
+          if(i===2 && (onePane || unitPane || primary)) {
+            drawGap(col,onePane ? section.onesData+1 : line,null,true);
+          }
+          if(i===1 && !comparing()) {
+            if(main) drawGap(col,line);
+            else if(ones) drawGap(col,section.onesData);
+            else if(projectBits()) {
+              // Packed projections can already contain a bit from another row.
+              const occupied=new Set();
+              let anchor;
+              eachProjectedBit(i,(row,id)=>{
+                const position=bitPosition(i,row);
+                occupied.add(position);
+                if((id>>5)===1) anchor=position;
+              });
+              if(anchor!==undefined) drawGap(col,anchor,occupied);
+            }
+          }
           if(main && !comparing() && (isMask() || showStair)) drawMask(col,i,line);
           plane.append(col);
           columns.set(i,cell);

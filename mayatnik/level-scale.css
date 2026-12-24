@@ -863,6 +863,21 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   & [data-pane=ones][data-ring][data-tiny] .ls-ones-run {
     &::before, &::after { background-image:none; }
   }
+  /* A neighbour of the stationary 1. Logical axes follow the table rotation. */
+  & .ls-first-gap, & .ls-initial-gap { display:none; }
+  &[data-empty-side=before] [data-gap-edge=before],
+  &[data-empty-side=after] [data-gap-edge=after] { visibility:hidden; }
+  &[data-empty-side=before] { --empty-shift:-1; }
+  &[data-empty-side=after] { --empty-shift:1; }
+  &[data-initial-gap] .ls-initial-gap,
+  &[data-empty-side=before] .ls-first-gap:not([data-before-full]),
+  &[data-empty-side=after] .ls-first-gap:not([data-after-full]) {
+    display:block; position:absolute; pointer-events:none; z-index:21;
+    inset-inline-start:0;
+    inset-block-start:calc((var(--anchor) + var(--empty-shift)) * var(--side));
+    box-sizing:border-box; inline-size:var(--side); block-size:var(--side);
+    border:1px dashed #087d94; background:#edfcff;
+  }
   /* Search emphasises results without modifying the user's selection. */
   &[data-search-active] {
     & [data-comparing] .ls-column:has(button:not([data-hit])) .ls-row-sum { opacity:.32; }
