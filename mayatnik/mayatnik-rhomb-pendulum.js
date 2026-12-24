@@ -527,6 +527,7 @@
   const constructionView = byId("romb-construction-view");
   const constructionReset = byId("romb-construction-reset");
   const constructionSource = byId("romb-construction-source");
+  const constructionFlip = byId("romb-construction-flip");
   let screenGuide, centerPreview, hubOptics;
   let constructionStart;
   let constructionBounds = false, constructionEditor, constructionDraft;
@@ -664,7 +665,7 @@
     zeroBottomTip: false, alternateXor: false, buildMode: "xor", bottomTriangle:false, seedRow:"", seedTop:false, seedAxis:false, seedXnor:false, passSource:"normal", sideMode:"off", foldMode:"off", foldHold:-1, foldFrom:-1, salutSeed:false, zeroPairEmpty:false, zeroPairOne:false, zeroVoidEmpty:false, zeroNeedsOne:false, zeroFrontOne:false, emptyStart:false,
     fourPath:"vertical", fourPace:"turns", fourSpin:"cw", fourOrder:"1234", fourDirections:"↑↑↑↑",
     fourForms:"TTTT", fourHeights:[null,null,null,null], fourRebuild:"tip",
-    fourSource:null, fourCenter:null,
+    fourSource:null, fourCenter:null, fourFlip:false,
     vertexRoute: "ordinary", vertexAntistep: false, vertexBothSides: false,
     fractalUpper: false, fractalLower: false, fractalRhombs: false, fractalLevel: 1, fractalDownMode: "off"};
   const overviewContext = !hubScene && !hubFour ? overviewCanvas?.getContext("2d") : null;
@@ -2392,6 +2393,7 @@
     if (tipRoute(options.vertexRoute) && tipDimensions(Number(size.value)).error) options.vertexRoute = "ordinary";
     constructionBounds = options.vertexRoute==="construction" && saved.constructionBounds !== false;
     options.fourSource=options.vertexRoute==="construction" ? fourTips.sourceRecord(saved.fourSource) : null;
+    options.fourFlip=options.vertexRoute==="construction" && saved.fourFlip===true;
     options.fourCenter=options.vertexRoute==="construction" && Number.isSafeInteger(saved.fourCenter?.x) &&
       Number.isSafeInteger(saved.fourCenter?.y) ? {x:saved.fourCenter.x,y:saved.fourCenter.y} : null;
     centerPreview=null;
@@ -3330,7 +3332,7 @@
       ...(options.zeroVoidEmpty ? ["0-void"] : []), ...(options.zeroNeedsOne ? ["zero-push"] : []), ...(options.zeroFrontOne ? ["zero-front"] : []),
       ...(fourTipsActive() ? [options.fourPath, options.fourPace, options.fourSpin] : []),
       ...(fourTipsActive() && options.fourPath==="vertical" ? [options.fourOrder,options.fourDirections] : []),
-      ...(constructionActive() ? [options.fourRebuild,options.fourForms,options.fourHeights.join(","),JSON.stringify(options.fourSource)] : []),
+      ...(constructionActive() ? [options.fourRebuild,options.fourForms,options.fourHeights.join(","),JSON.stringify(options.fourSource),options.fourFlip] : []),
       options.vertexRoute, options.vertexAntistep, options.vertexBothSides,
       options.fractalUpper, options.fractalLevel, options.fractalDownMode, ...(options.fractalLower ? ["lower", fractalLowerRate.numerator, fractalLowerRate.denominator] : []),
       ...(options.lowerLeftTurn && canTurnLowerLeft() ? ["turn-lower-left"] : []),
@@ -4396,6 +4398,10 @@
     if (tipButton) tipButton.hidden = !fourTips;
     const customTips = constructionActive(), pendulumTips = four && options.fourPath==="vertical";
     if (constructionReset) constructionReset.hidden=!customTips;
+    if (constructionFlip) {
+      constructionFlip.hidden=!customTips;
+      constructionFlip.setAttribute("aria-pressed",String(customTips && options.fourFlip));
+    }
     if (constructionSource) {
       constructionSource.hidden=!customTips;
       constructionSource.setAttribute("aria-pressed",String(customTips && !!options.fourSource));
@@ -16222,6 +16228,7 @@
 
   function constructionName() {
     if (constructionActive()) return "Конструктор · 4 фигуры · "+fourTips.movement(options)+
+      (options.fourFlip ? " · вершины наружу" : "")+
       (options.fourRebuild==="edge" ? " · от центра" : options.fourRebuild==="center" ? " · ход + центр" : " · от вершины")+
       (options.fourPace==="turns" ? " · "+options.fourOrder : options.fourPace==="through" ? " · через центр" : " · одновременно");
     if (fourTipsActive()) return "4 треугольника, " + fourTips.paths[options.fourPath] +
@@ -19119,7 +19126,7 @@
     button.style.setProperty("--tab-root-two", String(Math.SQRT2));
     button.removeAttribute("title");
     const baseCaption=draftTwo && mainTab && !hubScene && !hubFour &&
-      ({share:"Http",manual:"РУ",wave:"Аним",phase:"Фаз",background:caption})[name];
+      ({builder:"Констр",search:"Поиск",share:"Http",manual:"РУ",wave:"Аним",phase:"Фаз",background:caption})[name];
     if (baseCaption) {
       const mark=document.createElement("span");
       mark.className="romb-tab-caption";
@@ -25742,7 +25749,7 @@
       motion:{
         active:constructionActive, select:selectMotionMode, remember:rememberMotion, resume:resumeMotion,
         leave:()=>switchBuilderScene(false), button:constructionButton, moves:tipMoves,
-        controls:[constructionView,constructionSource,constructionReset,tipPresets,tipRebuild,tipDistance,
+        controls:[constructionView,constructionSource,constructionFlip,constructionReset,tipPresets,tipRebuild,tipDistance,
           ...Array.from(tipSettings).filter(button=>button.dataset.fourPace),byId("romb-four-sequence")]
       },
       rows:()=>Number(size.value),openPresets:trigger=>presetGallery?.open(trigger,true),
@@ -27178,20 +27185,23 @@
     lowerLeftTurnButton.addEventListener("click", () => {
       options.lowerLeftTurn = !options.lowerLeftTurn;
       save();
-      const scene = captureShareScene();
-      if (scene.animatrix) {
-        rebuildForParameters(undefined, {keepRoutes:true, savedErasures:scene.animatrix.erasures});
-      } else {
-        scene.frame = seekTarget ?? frame;
-        if (pendingSharedView) {
-          scene.cameras = pendingSharedView.cameras;
-          scene.phase = pendingSharedView.phase;
-          scene.scrollTop = pendingSharedView.scrollTop;
-        }
-        scene.routes = scene.routes.map(changes => new Map(changes));
-        reset(scene, {keepScale:true, legacyEdges:legacyHorizontalEdges});
-      }
+      rebuildAtCurrentFrame();
     });
+  }
+  function rebuildAtCurrentFrame() {
+    const scene = captureShareScene();
+    if (scene.animatrix) {
+      rebuildForParameters(undefined, {keepRoutes:true, savedErasures:scene.animatrix.erasures});
+      return;
+    }
+    scene.frame = seekTarget ?? frame;
+    if (pendingSharedView) {
+      scene.cameras = pendingSharedView.cameras;
+      scene.phase = pendingSharedView.phase;
+      scene.scrollTop = pendingSharedView.scrollTop;
+    }
+    scene.routes = scene.routes.map(changes => new Map(changes));
+    reset(scene, {keepScale:true, legacyEdges:legacyHorizontalEdges});
   }
   for (const [button, inverse] of [[reflectedLowerButton, false], [reflectedLowerInverseButton, true]]) {
     button.addEventListener("click", () => {
@@ -27249,6 +27259,7 @@
     if (route!=="construction") {
       constructionBounds=false;
       options.fourCenter=options.fourSource=centerPreview=null;
+      options.fourFlip=false;
     }
     if (options.vertexRoute === "cwRhomb" && triangleBeforeClockwiseRhomb) {
       options.triangleOnly = true;
@@ -27320,6 +27331,7 @@
       options.fourForms=fourTips.forms(draft?.fourForms);
       options.fourCenter=draft?.fourCenter ?? null;
       options.fourSource=fourTips.sourceRecord(draft?.fourSource);
+      options.fourFlip=custom && draft?.fourFlip===true;
       if (options.fourSource) screenGuide?.enable(options.fourSource);
       options.fourPace=custom && draft?.fourPace==="through" ? "through" : draft?.fourPace==="together" ? "together" : "turns";
       options.fourSpin="cw";
@@ -27388,6 +27400,13 @@
     }
     save();
   }
+  constructionFlip?.addEventListener("click",()=>{
+    if (!constructionActive()) return;
+    options.fourFlip=!options.fourFlip;
+    save();
+    rebuildAtCurrentFrame();
+    syncEdgeButtons();
+  });
   constructionSource?.addEventListener("click",()=>{
     if (!constructionActive() || !screenGuide) return;
     stop();
@@ -27416,7 +27435,7 @@
     heightFactor.value=String(constructionStart.heightFactor);
     fractions.y=restoreFraction(constructionStart.heightFraction);
     Object.assign(options,{fourDirections:"↑↑↑↑",fourOrder:"1234",fourPace:"turns",fourForms:"TTTT",fourRebuild:"tip",
-      fourHeights:[null,null,null,null],fourPath:"vertical",square:false,fourSource:null,fourCenter:null});
+      fourHeights:[null,null,null,null],fourPath:"vertical",square:false,fourSource:null,fourCenter:null,fourFlip:false});
     centerPreview=null;
     screenGuide?.release();
     constructionBounds=true;
@@ -28878,7 +28897,7 @@
     } else if (triangleDemo && mainTab && !reloadScene) {
       const n=Number(query.get("triangles")), factor=Number(query.get("heightFactor"));
       const geometry={vertexRoute:query.has("path") ? "fourTips" : "construction",
-        fourRebuild:fourTips.rebuild(query.get("rebuild")),
+        fourRebuild:fourTips.rebuild(query.get("rebuild")),fourFlip:query.get("flip")==="1",
         fourHeights:fourTips.heights(query.get("heights")?.split(",").map(Number),tipLimit)};
       const height=fieldSizeOptions.includes(factor) &&
         !tipDimensions(n,"vertical",String(factor),fractions.y,query.get("moves"),geometry).error ? factor : 2;
@@ -29343,71 +29362,8 @@
     if (libraryShareButton) mountLibraryShortcut();
   }
 
-  // This is the name of a collapsed control, independent of detailed hints.
-  const triangleSelector = ".romb-top-tab,#romb-parity-launcher";
-  function mountTriangleTitles() {
-    const names = {size:"Высота N",manual:"Ручной", wave:"Аниматрица", phase:"Фазы", builder:"Конструктор",
-      levels:"Палитра", share:"Ссылка", stack:"Сравнение", search:"Поиск",
-      presets:"Заготовки", find:"Кнопки", relief:"3D"};
-    const title = document.createElement("div");
-    title.id = "romb-triangle-title";
-    if (title.showPopover) title.popover = "manual";
-    title.setAttribute("aria-hidden", "true");
-    const loupe = byId("romb-loupe");
-    let current;
-    function hide() {
-      current = null;
-      title.remove();
-    }
-    function show(event) {
-      const button = event.target.closest?.(triangleSelector);
-      if (!button || button === current || event.pointerType === "touch" || event.buttons ||
-          loupe?.matches('[aria-pressed="true"]')) return;
-      const label = names[button.dataset.rombTab] || button.dataset.rombHoverTitle ||
-        button.getAttribute("aria-label")?.trim().split(/\s+/u)[0];
-      if (!label) return;
-      current = button;
-      title.textContent = label.toUpperCase();
-      (document.fullscreenElement || root).append(title);
-      title.showPopover?.();
-      position(button);
-    }
-    function position(button) {
-      const box = button.getBoundingClientRect();
-      // Leave the triangle visible, including on the second mobile row.
-      const width = title.offsetWidth, height = title.offsetHeight;
-      title.style.left = clamp((box.left + box.right - width) / 2, 0, Math.max(0, innerWidth - width)) + "px";
-      title.style.top = Math.max(0,box.bottom+height+3<=innerHeight ? box.bottom+3 : box.top-height-3) + "px";
-    }
-    function refresh() {
-      if (!current) return;
-      if (current.matches(":hover,:focus-visible") && current.getClientRects().length) position(current);
-      else hide();
-    }
-    root.addEventListener("pointerover", show, true);
-    // Re-enter after a drag, key press or a late mount under the pointer.
-    // Listen on the small tabs only, never on the moving field.
-    for (const {button} of topTabs) {
-      button.addEventListener("pointermove", event => {
-        if (button !== current && !event.buttons) show(event);
-      }, {passive:true});
-      button.addEventListener("focusin", event => {
-        if (button.matches(":focus-visible")) show(event);
-      });
-      button.addEventListener("focusout", () => { if (current === button) hide(); });
-    }
-    root.addEventListener("pointerout", event => {
-      if (current?.contains(event.target) && !current.contains(event.relatedTarget)) hide();
-    }, true);
-    root.addEventListener("pointerdown", hide, true);
-    root.addEventListener("pointercancel", hide, true);
-    window.addEventListener("blur", hide);
-    window.addEventListener("resize", refresh);
-    window.addEventListener("scroll", refresh, true);
-    document.addEventListener("fullscreenchange", hide);
-    document.addEventListener("keydown", hide, true);
-    if (loupe) new MutationObserver(hide).observe(loupe, {attributeFilter:["aria-pressed"]});
-  }
+  // Keep accessible names on triangles even when detailed tips are enabled elsewhere.
+  const triangleSelector = ".romb-top-tab,.romb-size-triangle,#romb-parity-launcher";
 
   function suppressPlayerTitles(players,keepTitle) {
     function clearPlayerTitle(element) {
@@ -29443,7 +29399,6 @@
     let current, timer, placementFrame;
     const toggle = byId("romb-show-tips");
     const standalone = document.documentElement.matches("html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)");
-    if (standalone) mountTriangleTitles();
     if (toggle && standalone) {
       const key = "romb-draft-two-show-tips";
       showDraftTips = false;
@@ -29537,7 +29492,7 @@
       }
       const sideControl = sideCaptionButton(event.target);
       if ((!sideControl && players.some(player => player.contains(event.target))) ||
-          (toggle && !toggle.hidden && event.target.closest?.(triangleSelector))) { leave(); return; }
+          (standalone && event.target.closest?.(triangleSelector))) { leave(); return; }
       const control = event.target.closest?.("[title], [data-hub-tip]");
       if (!control) return;
       if (control === current) {

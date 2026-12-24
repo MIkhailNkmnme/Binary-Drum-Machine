@@ -568,6 +568,7 @@
 
   function sweep(field,frame,options,counts,accumulateBit,cache,poses,source) {
     const {W,H,val}=field;
+    const flip=options.vertexRoute==="construction" && options.fourFlip;
     const together=poses.filter(pose=>pose.flash).length>1;
     // All simultaneous cones read the same previous frame. A solitary
     // cone can read in place, since its rows are visited only once.
@@ -577,13 +578,16 @@
     const passes=[];
     for (const [i,pose] of poses.entries()) {
       if (!pose.flash) continue;
-      const {height,radius,lower,dx,dy}=pose.spec;
+      const {height,radius,lower,diamond,dx,dy}=pose.spec;
       if (source) {
         const frozen=capture(source,pose.spec,i);
         const down=dx+dy*W, across=-dy+dx*W;
         for (const [d,row] of frozen.rows.entries()) {
-          let at=pose.y*W+pose.x+d*down-(row.length-1)/2*across;
-          for (let j=0;j<row.length;j++,at+=across) {
+          // Reflect the captured rows along the local axis, without taking a new sample.
+          const depth=flip ? height-1-d : d;
+          const half=(row.length-1)/2, trim=Math.max(0,half-depth);
+          let at=pose.y*W+pose.x+depth*down+(trim-half)*across;
+          for (let j=trim;j<row.length-trim;j++,at+=across) {
             const bit=row[j];
             if (bit<0) continue;
             const before=old[at];
@@ -602,13 +606,17 @@
         }
         continue;
       }
-      passes.push({...pose,dx,dy,r:radius});
+      // Reverse only the local construction. Motion, handles and outline keep
+      // their original coordinate system, including during an edge crossing.
+      const inner={x:pose.x,y:pose.y,dx,dy,along:pose.along};
+      const outer={x:pose.x+dx*(height-1),y:pose.y+dy*(height-1),
+        dx:-dx,dy:-dy,along:-pose.along};
+      passes.push({...(flip ? outer : inner),r:radius,clip:flip && !diamond});
       // Build the opposite half from its own tip. The halves are disjoint,
       // so an odd centre row is accumulated exactly once.
-      if (lower) passes.push({x:pose.x+dx*(height-1),y:pose.y+dy*(height-1),
-        dx:-dx,dy:-dy,along:-pose.along,r:lower-1});
+      if (lower) passes.push({...(flip ? inner : outer),r:lower-1});
     }
-    for (const {x:ax,y:ay,dx,dy,along,r} of passes) {
+    for (const {x:ax,y:ay,dx,dy,along,r,clip} of passes) {
       const down = dx+dy*W, across = -dy+dx*W;
       const span = ((dx ? H : W)-1)/2;
       const tip = ay*W+ax;
@@ -621,9 +629,12 @@
       line[r] = 1;
       for (let y=1; y<=r; y++) {
         const mid = tip + y*down;
-        const left = along-y > -span && old[mid-down-(y+1)*across] === 1;
-        const right = along+y < span && old[mid-down+(y+1)*across] === 1;
-        for (let x=-y, i=mid-y*across; x<=y; x+=2, i+=across) {
+        // At depth y the reflected cone spans ±y, the original outline
+        // spans ±(r-y). Keep their intersection on the same parity lattice.
+        const edge = clip && 2*y>r ? r-y-(r&1) : y;
+        const left = edge===y && along-y > -span && old[mid-down-(y+1)*across] === 1;
+        const right = edge===y && along+y < span && old[mid-down+(y+1)*across] === 1;
+        for (let x=-edge, i=mid-edge*across; x<=edge; x+=2, i+=across) {
           const bit = (x===-y ? left : line[r+x-1]) ^ (x===y ? right : line[r+x+1]);
           const before = old[i];
           const next = accumulateBit(before,bit,options.buildMode,options.zeroPairEmpty,

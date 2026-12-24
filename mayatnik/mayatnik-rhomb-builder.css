@@ -274,12 +274,6 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
     /* Override the previous orientation's inline rail position. */
     top:50% !important; transform:translateY(-50%) !important;
   }
-  & #romb-view-group .romb-zoom-rail > #romb-current-average {
-    width:44px; height:32px; padding:0; display:grid; place-items:center;
-    bottom:6px;
-    & > span {font-size:0; line-height:1}
-    & strong {font:600 13px/1 monospace}
-  }
   @media (max-width:540px), (max-width:790px) and (min-height:561px) {
     & #romb-builder-tools:not(.rb-compact) {
       --rb-docked:1; cursor:auto;
