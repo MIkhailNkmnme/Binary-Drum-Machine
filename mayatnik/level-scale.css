@@ -131,6 +131,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     display:flex; flex:1; flex-direction:column; gap:3px;
     min-width:0; height:100%; padding-right:5px; overflow:auto;
     scrollbar-width:thin; scrollbar-color:#548097 #0c1a25;
+    & .ls-search-options { display:contents; }
     & .ls-search-title {
       position:sticky; top:0; z-index:2; display:grid; grid-template-columns:24px 1fr 24px;
       border-top:2px solid #92e7da; background:#112431;
@@ -141,7 +142,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       & button[aria-pressed=true] { background:#92e7da; color:#112431; }
       & button:hover { color:var(--gold); background:#234353; }
     }
-    & > :not([data-lines]) { flex-shrink:0; }
+    & .ls-search-options > * { flex-shrink:0; }
     & .ls-direction { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; background:#273f50; }
     & .ls-direction button { min-width:0; padding:2px 0; font:500 12px/17px system-ui,sans-serif; }
     & [data-axes] { grid-template-columns:repeat(3,minmax(0,1fr)); }
@@ -190,6 +191,31 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       &:disabled { opacity:1; color:#9baeb9; border-color:#344d5a; background:#10202b; }
       &:enabled:hover { border-color:white; }
       &[aria-current=true] { background:var(--match); color:#07141f; }
+    }
+  }
+  & .ls-search[data-aligned] {
+    gap:0; overflow:hidden;
+    & .ls-search-options {
+      display:flex; flex-direction:column; gap:1px; flex:0 0 var(--row-top);
+      min-height:0; overflow:auto; scrollbar-width:thin;
+    }
+    & textarea { height:39px; }
+    & .ls-direction button { padding:0; line-height:18px; }
+    & [data-match-info] { font-size:11px; min-height:0; padding:0 2px; }
+    & [data-lines] {
+      display:block; flex:0 0 calc(var(--row-room) + var(--row-header));
+      overflow:clip; background:#0d1e29;
+    }
+    & [data-lines]:empty { display:none; }
+    & [data-lines] > :not(.ls-match-head) {
+      position:absolute; left:0; width:100%; overflow:hidden; white-space:nowrap;
+      top:calc(var(--row-header) + var(--row-start) + var(--i) * var(--row-step));
+      height:var(--row-px); line-height:var(--row-px); font-size:min(14px,calc(.86 * var(--row-px)));
+    }
+    & .ls-match-head { position:absolute; inset:0 0 auto; height:var(--row-header); }
+    & [data-lines] .ls-match-row :is(button,span) {
+      min-height:0; height:100%; overflow:hidden; text-overflow:ellipsis;
+      font:inherit; line-height:inherit;
     }
   }
   & .ls-direction [data-search-toggle][aria-expanded=true] { background:#84ede1; color:#07252e; }
@@ -666,6 +692,25 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     touch-action:none; cursor:col-resize; user-select:none;
     &::before { content:""; position:absolute; inset:0 -5px; }
     &:is(:hover,:focus-visible,:active) { background:var(--gold); }
+  }
+  &[data-row-sync] [data-pane] .ls-sheet { margin-block:0; }
+  &[data-row-sync] [data-pane]:not([data-fitting]) .ls-view { overflow-x:scroll; }
+  & .ls-ruler {
+    position:relative; flex:none; width:calc(12px + var(--row-digits,3) * 8px);
+    background:#0e222f; color:#c5e3ee; font:12px/1 Consolas,monospace;
+    text-align:center; overflow:hidden; user-select:none;
+    & strong {
+      position:absolute; bottom:calc(100% - var(--row-top)); left:0; width:100%;
+      background:#193141; color:var(--gold); line-height:20px;
+    }
+    & div { position:absolute; top:var(--row-top); height:var(--row-room); width:100%; overflow:clip; }
+    & span {
+      position:absolute; left:0; width:100%; top:calc(var(--row-start) + var(--i) * var(--row-step));
+      height:var(--row-px); line-height:var(--row-px); font-size:min(13px,var(--label-height));
+      cursor:default;
+      &:nth-child(even) { background:#ffffff08; }
+      &:hover { color:var(--gold); background:#1f4251; }
+    }
   }
   & .ls-shared-scroll {
     order:2; flex:0 0 16px; overflow-y:scroll; overflow-x:hidden; overscroll-behavior:contain;

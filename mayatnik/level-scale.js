@@ -182,6 +182,53 @@
       if(!bits.settings().binary) bits.toggle.click();
       bits.toggleSearch(bits.searchBox.hidden);
     };
+    const ruler=document.createElement('div');
+    ruler.className='ls-ruler';
+    ruler.hidden=true;
+    ruler.setAttribute('aria-label','Общие номера строк');
+    ruler.innerHTML='<strong>№</strong><div></div>';
+    scale.field.append(ruler);
+    const rowWindow=ruler.lastElementChild;
+    const listBox=bits.searchBox.querySelector('[data-lines]');
+    let numbered=false,rangeKey='';
+    function alignRows() {
+      if(!numbered) return;
+      const {n,upward}=scale.settings();
+      const {side,top,room,origin}=scale.rowGeometry();
+      const start=upward?origin-side:origin;
+      const step=upward?-side:side;
+      const low=clamp(Math.floor((upward?origin-room:-origin)/side),0,n-1);
+      const high=clamp(Math.ceil((upward?origin:room-origin)/side),low+1,n);
+      const labelsEvery=side>=12 ? 1 : Math.ceil(12/side);
+      const next=[low,high,side,upward].join('/');
+      if(rangeKey!==next) {
+        rangeKey=next;
+        const fragment=document.createDocumentFragment();
+        for(let i=low;i<high;i++) {
+          const cell=document.createElement('span');
+          cell.style.setProperty('--i',i);
+          if(i%labelsEvery===0) cell.textContent=i+1;
+          cell.title='№ '+(i+1);
+          fragment.append(cell);
+        }
+        rowWindow.replaceChildren(fragment);
+      }
+      for(const node of [ruler,bits.searchBox]) {
+        node.style.setProperty('--row-px',side+'px');
+        node.style.setProperty('--row-start',start+'px');
+        node.style.setProperty('--row-step',step+'px');
+        node.style.setProperty('--row-room',room+'px');
+      }
+      ruler.style.setProperty('--row-top',top+'px');
+      ruler.style.setProperty('--row-digits',String(n).length);
+      ruler.style.setProperty('--label-height',labelsEvery*side+'px');
+      if(bits.searchBox.hidden) return;
+      const head=bits.searchBox.hasAttribute('data-matrix')?20:0;
+      const offset=scale.field.getBoundingClientRect().top-bits.searchBox.getBoundingClientRect().top;
+      bits.searchBox.style.setProperty('--row-top',(top+offset-head)+'px');
+      bits.searchBox.style.setProperty('--row-header',head+'px');
+      listBox.scrollTop=0;
+    }
     const bars=panels.slice(1).map((panel,index)=>{
       const bar=document.createElement('div');
       bar.className='ls-divider';
@@ -237,11 +284,23 @@
       for(const p of panels) if(!p.board.hidden) p.scrollToSlot(position);
       scroller.scrollTop=position*pitch;
       expected=scroller.scrollTop;
+      alignRows();
     }
     function measure() {
       pending=0;
       if(!root.isConnected) return;
-      const list=panels.filter(p=>!p.board.hidden).map(p=>p.metrics());
+      const shown=panels.filter(p=>!p.board.hidden);
+      const common=scale.settings();
+      numbered=common.vertical && shown.every(p=>p.singleBand());
+      ruler.hidden=!numbered;
+      root.toggleAttribute('data-row-sync',numbered);
+      bits.searchBox.toggleAttribute('data-aligned',numbered && !bits.searchBox.hidden);
+      const commonSide=numbered && common.fit ? Math.min(...shown.map(p=>p.autoSide())) : null;
+      if(commonSide!==team.commonSide) {
+        team.commonSide=commonSide;
+        for(const p of shown) p.layout();
+      }
+      const list=shown.map(p=>p.metrics());
       const first=list.find(x=>x.limit>0);
       extent=Math.max(...list.map(x=>x.limit));
       pitch=first?.side || 20;
@@ -258,6 +317,12 @@
     scroller.onscroll=()=>{
       if(scroller.scrollTop!==expected) moveAll(scroller.scrollTop/pitch);
     };
+    listBox.addEventListener('wheel',e=>{
+      if(!numbered || !extent || e.ctrlKey || e.shiftKey || !e.deltaY) return;
+      e.preventDefault();
+      const unit=e.deltaMode===1 ? pitch : e.deltaMode===2 ? scroller.clientHeight : 1;
+      moveAll(position+e.deltaY*unit/pitch);
+    },{passive:false});
     for(const p of panels) {
       p.field.addEventListener('wheel',e=>{
         if(!extent || e.ctrlKey || e.shiftKey || !e.deltaY || Math.abs(e.deltaX)>Math.abs(e.deltaY)) return;
@@ -387,7 +452,7 @@
     let n=integer(query?.get('n') ?? (remembered ? saved.n : null),1,maximum,256);
     const requestedSide=integer(query?.get('h') ?? saved.h,1,256,16);
     let height=sizes.reduce((a,b)=>Math.abs(b-requestedSide)<Math.abs(a-requestedSide)?b:a);
-    let perBand=n, bands=1, compact=false, previousLayout='';
+    let perBand=n, bands=1, compact=false, previousLayout='',autoSide=height;
     let vertical=query?.has('vertical') ? query.get('vertical')==='1' : query?.get('display')!=='excel' && !!saved.vertical;
     let upward=vertical && (query?.has('up') ? query.get('up')==='1' : !!saved.upward);
     const requestedDisplay=query?.get('display') ?? saved.display;
@@ -417,7 +482,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1152" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1153" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -492,6 +557,7 @@
         </div>
       </div>
       <div class="ls-search" role="search" aria-label="Поиск по строкам" hidden>
+        <div class="ls-search-options">
         <div class="ls-search-title">
           <button type="button" data-dock="left" aria-label="Закрепить поиск слева" title="Закрепить слева">◀</button>
           <strong title="Перетащите панель поиска">Поиск</strong>
@@ -525,6 +591,7 @@
         </div>
         <div class="ls-direction"><button type="button" data-clear-search>Очистить</button></div>
         <small data-match-info hidden></small>
+        </div>
         <div data-lines role="group" aria-label="Все введённые строки"></div>
       </div>
       <div class="ls-caption">
@@ -1571,7 +1638,8 @@
       // Never shrink a cell below one pixel. Keep overflow reachable at the minimum.
       compact=autoFit && plan.side>=1;
       board.toggleAttribute('data-fitting',compact);
-      side=autoFit ? sizes.findLast(x=>x<=plan.side) ?? 1 : height;
+      autoSide=autoFit ? (sizes.findLast(x=>x<=plan.side) ?? 1) : height;
+      side=autoFit && team.commonSide ? Math.min(autoSide,team.commonSide) : autoSide;
       tip.hidden=true;
       board.toggleAttribute('data-small',side<8);
       board.toggleAttribute('data-tiny',side<5);
@@ -2115,9 +2183,11 @@
       for(const row of lines) {
         const box=document.createElement('div');
         box.className='ls-match-row';
+        box.style.setProperty('--i',row.index);
         box.style.setProperty('--match',row.color);
         const word=document.createElement('span');
         word.textContent=row.q;
+        word.title=row.q;
         box.append(word);
         row.buttons={};
         const valid=/^[01]+$/.test(row.q);
@@ -2201,7 +2271,7 @@
       back.disabled=nextHit.disabled=hits.length<2;
       for(const row of hits) row.button.setAttribute('aria-current',String(row===hits[hit]));
       const item=hits[hit]?.button;
-      if(item) {
+      if(item && !searchBox.hasAttribute('data-aligned')) {
         const y=item.offsetTop;
         const sticky=lineResults.querySelector('.ls-match-head')?.offsetHeight || 0;
         if(y<lineResults.scrollTop+sticky) lineResults.scrollTop=y-sticky;
@@ -2215,6 +2285,7 @@
       searchTimer=0;
       hits=[]; hit=0; markedBits.clear(); markedNumbers.clear();
       searchBox.toggleAttribute('data-matrix',scope==='all');
+      team.measure?.();
       gapInput.parentElement.hidden=scope==='all';
       result.title='';
       lineResults.replaceChildren();
@@ -2271,6 +2342,7 @@
         btn.type='button';
         const status=/[^01]/.test(row.q)?'Только 0 и 1':row.ids?'Найдено':'Не найдено';
         btn.textContent=row.q;
+        btn.style.setProperty('--i',row.index);
         btn.title=row.q+' · '+status;
         btn.setAttribute('aria-label',btn.title);
         btn.disabled=!row.ids;
@@ -2325,7 +2397,7 @@
     }
     function searchNow() {
       findAll();
-      if(scope==='all') paint();
+      if(scope==='all' || searchBox.hasAttribute('data-aligned')) paint();
       else showHit();
       if(query?.has('search')) {
         const url=new URL(location.href);
@@ -2463,6 +2535,15 @@
         resize(state.n,true);
       },
       metrics,scrollToSlot,field:get('.ls-field'),dragging:()=>!!drag,
+      singleBand:()=>bands===1,
+      autoSide:()=>autoSide,
+      rowGeometry() {
+        const head=labels.offsetHeight;
+        const edge=view.getBoundingClientRect().top+view.clientTop+head;
+        const bounds=plane.getBoundingClientRect();
+        return {side,top:head+view.clientTop,room:Math.max(0,view.clientHeight-head),
+          origin:(upward?bounds.bottom:bounds.top)-edge};
+      },
       toggle:bitPane?binaryButton:onesButton,
       updateHighlights:highlightCurrent,
       receiveSelection(values,limit) {
