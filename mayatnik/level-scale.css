@@ -861,6 +861,11 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     --accent:#93dfef; flex:1 1 0px; min-width:200px; width:auto;
     height:100%; margin:0; padding:0; gap:3px; overflow:hidden;
     &[data-pane=trail] { --accent:#76e5bb; }
+    &[data-pane=unitTrace] {
+      --accent:#ffd481;
+      & .ls-column::before, & .ls-area { inline-size:calc(var(--side) + 1px); }
+      & .ls-ones-run { z-index:18; }
+    }
     &[data-pane=bitParity] { --accent:#efb6ff; }
     &[data-pane=accumulate] { --accent:#ffe589; }
     &[data-pane=bits] { --accent:#b2caff; }
@@ -917,6 +922,9 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   & [data-lock-rows][aria-pressed=true] { background:#92e7da; color:#07141f; }
   & [data-pane=trail] .ls-trail-options { display:none; }
   &:not([data-bits-open]) [data-pane=trail] .ls-trail-options:has([data-first][aria-pressed=true]) { display:flex; }
+  & [data-pane=scale][data-excel] .ls-group:has(.ls-excel-pair) {
+    flex-basis:192px; max-width:206px;
+  }
   & [data-pane=scale] .ls-excel-pair button { padding:0; font-size:11px; }
   @media (max-height:680px) { --line:19px; }
 }

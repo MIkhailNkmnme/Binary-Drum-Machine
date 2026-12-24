@@ -144,18 +144,19 @@
     const panels=[];
     const query=editor ? null : new URLSearchParams(location.search);
     const prefs=readSettings();
-    const roles=['scale','trail','bitParity','accumulate','bits','ones'];
-    const initial=[4,3,3,4,5,4];
+    const roles=['scale','trail','unitTrace','bitParity','accumulate','bits','ones'];
+    const initial=[4,3,3,3,4,5,4];
     let weights=String(query?.get('widths') ?? (query?.has('display') ? initial : prefs.widths ?? initial)).split(',').map(Number);
     // Keep widths saved when there were only three panes.
-    if(weights.length===3) weights.splice(1,0,...initial.slice(1,4));
+    if(weights.length===3) weights.splice(1,0,...initial.slice(1,5));
+    if(weights.length===6) weights.splice(2,0,initial[2]);
     if(weights.length!==roles.length || !weights.every(x=>Number.isFinite(x) && x>=.001 && x<=10000)) weights=[...initial];
     const lockRows=query?.has('lockRows') ? query.get('lockRows')==='1'
       : !query?.has('vertical') && !query?.has('bands') && !!prefs.lockRows;
     const team={save,selection,jump,search,shareView,lockRows};
     for(const role of roles) panels.push(mountPanel(host,editor,strip,team,role));
-    const [scale,trace,parity,run,bits,ones]=panels;
-    const companions=[trace,parity,run];
+    const [scale,trace,unitTrace,parity,run,bits,ones]=panels;
+    const companions=[trace,unitTrace,parity,run];
     const header=scale.board.querySelector('header');
     const switches=document.createElement('div');
     switches.className='ls-direction ls-switches';
@@ -393,6 +394,7 @@
     function arrange() {
       const state=scale.settings();
       const visibleRoles={scale:true,trail:state.display==='excel' && state.trail,
+        unitTrace:state.display==='excel' && state.unitTrace,
         bitParity:state.bitParity,accumulate:state.accumulate,bits:bits.settings().binary,ones:ones.settings().ones};
       panels.forEach((p,i)=>{
         const visible=visibleRoles[roles[i]];
@@ -452,7 +454,7 @@
       sync(source);
       const s=scale.settings(),b=bits.settings(),o=ones.settings();
       const {binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb}=b;
-      const state={...s,lockRows:team.lockRows,topRow:b.topRow,binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb,ones:o.ones,
+      const state={...s,unitStep:unitTrace.settings().unitStep,lockRows:team.lockRows,topRow:b.topRow,binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb,ones:o.ones,
         oddRows:o.oddRows,byBits:o.byBits,onesStep:o.onesStep,
         widths:weights};
       for(const pane of panels.slice(1)) {
@@ -470,7 +472,7 @@
       q.set('lockRows',Number(team.lockRows));
       q.set('widths',weights.map(w=>Number(w.toFixed(6))).join(','));
       q.delete('powers');
-      for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,topRow:b.topRow,bitParity:+s.bitParity,accumulate:+s.accumulate,binary:+binary,
+      for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,unitTrace:+s.unitTrace,unitStep:state.unitStep,topRow:b.topRow,bitParity:+s.bitParity,accumulate:+s.accumulate,binary:+binary,
         serial:+serial,checker:+checker,lift:+lift,flow,pack:+packed,funnel:+funnel,cross:+crossAxis,first:msb?'msb':'lsb',
         ones:+o.ones,oddRows:+o.oddRows,byBits:+o.byBits,onesStep:o.onesStep,
         added:+s.added,stair:+s.stair,colors:+s.colors})) q.set(k,v);
@@ -728,9 +730,10 @@
   }
 
   function mountPanel(host,editor,strip,team,role) {
+    const unitPane=role==='unitTrace';
     const primary=role==='scale', bitPane=role==='bits', onePane=role==='ones';
     const main=!bitPane && !onePane, companion=main && !primary;
-    const name={scale:'Шкала',trail:'След битов',bitParity:'Чётность единиц',
+    const name={scale:'Шкала',trail:'След битов',unitTrace:'След единиц',bitParity:'Чётность единиц',
       accumulate:'Накопление · 1, 11, 111…',bits:'Биты',ones:'1111'}[role];
     // F5 restores this tab. A newly opened link keeps its own parameters.
     const sessionKey=key+'.reload.'+role;
@@ -754,7 +757,7 @@
       const s=resume.settings;
       for(const [name,value] of Object.entries({
         n:s.n,h:s.h,fit:+s.fit,vertical:+s.vertical,up:+s.upward,display:s.display,stage:s.stage,
-        topRow:s.topRow||1,bitParity:+!!s.bitParity,accumulate:+!!s.accumulate,
+        topRow:s.topRow||1,unitTrace:+!!s.unitTrace,unitStep:s.unitStep||0,bitParity:+!!s.bitParity,accumulate:+!!s.accumulate,
         binary:+s.binary,serial:+!!s.serial,checker:+!!s.checker,lift:+!!s.lift,ones:+!!s.ones,byBits:+!!s.byBits,oddRows:+!!(s.oddRows ?? s.powers),onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
         funnel:+s.funnel,pack:+s.packed,added:+s.added,stair:+s.stair,colors:+s.colors,
         bands:s.bands,step:s.step
@@ -774,6 +777,11 @@
     if(onePane || (!primary && display!=='excel')) display='numbers';
     let stage=display==='excel' ? integer(query?.get('stage') ?? (query?.has('display') ? 0 : saved.stage),0,16,0) : 0;
     let trail=primary && (query?.has('trail') ? query.get('trail')==='1' : !query?.has('display') && !!saved.trail);
+    let unitTrace=primary && (query?.has('unitTrace') ? query.get('unitTrace')==='1' : !query?.has('display') && !!saved.unitTrace);
+    // Above the last Excel level only the trace continues. Zero means follow Excel.
+    let unitStep=unitPane ? integer(query?.get('unitStep') ?? (query?.has('display') ? 0 : saved.unitStep),0,maximum+1,0) : 0;
+    const unitLength=i=>i===1 ? 1 : i+1;
+    const unitCount=i=>Math.min(unitLength(i),Math.max(1,unitStep || stage));
     let bitParity=primary && (query?.has('bitParity') ? query.get('bitParity')==='1' : !query?.has('display') && !!saved.bitParity);
     let accumulationOpen=primary &&
       (query?.has('accumulate') ? query.get('accumulate')==='1' : !query?.has('display') && !!saved.accumulate);
@@ -788,7 +796,7 @@
     const levels=new Map();
     let selectingLevels=false;
     const marked=new Uint8Array(maximum+1);
-    const rowOf=new Int8Array(maximum+1);
+    const rowOf=unitPane ? new Int32Array(maximum+1) : new Int8Array(maximum+1);
     const board=document.createElement('section');
     board.className='level-scale-view';
     board.dataset.pane=role;
@@ -802,7 +810,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1165" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1167" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -845,6 +853,7 @@
           <button type="button" data-binary aria-pressed="false" title="Показать биты под числами и выбрать направление проекции">Биты</button>
           <button type="button" data-serial aria-pressed="false" title="Сверху бит, снизу сквозной номер. Единицы — 1, 3, 5… Нули — 2, 4, 6…">1, 3 / 2, 4</button>
           <button type="button" data-checker aria-pressed="false" title="Биты через клетку, каждый второй ряд со сдвигом на одну клетку">Шахматка</button>
+          <button type="button" data-unit-trace hidden aria-pressed="false" title="След единиц. На каждом шаге добавляется одна единица. У 1 остаётся 1, у 2 предел 111, у 3 — 1111">След единиц</button>
           <button type="button" data-trail hidden title="Первый бит у оси. Следующий появляется только при переходе в новый ряд">След битов</button>
           <div class="ls-first" hidden>
             <button type="button" data-first="lsb">С младшего</button>
@@ -970,7 +979,7 @@
       const pair=document.createElement('div');
       pair.className='ls-excel-pair';
       excel.before(pair);
-      pair.append(excel,get('[data-trail]'));
+      pair.append(excel,get('[data-trail]'),get('[data-unit-trace]'));
       bitControls.querySelector('strong').textContent='Порядок битов';
       get('[data-binary]').hidden=true;
       get('[data-serial]').hidden=true;
@@ -982,6 +991,16 @@
       get('[data-zero]').style.display='none';
       get('[data-apply]').style.display='none';
       get('p').hidden=true;
+    }
+    let unitSlider,unitOutput;
+    if(unitPane) {
+      const progress=document.createElement('div');
+      progress.className='ls-direction ls-group';
+      progress.innerHTML='<strong>След единиц</strong><label class="ls-ones-control">Шаг <output></output><input type="range" min="0" step="1" aria-label="Шаг следа единиц"></label>';
+      tools.prepend(progress);
+      unitSlider=progress.querySelector('input');
+      unitOutput=progress.querySelector('output');
+      unitSlider.oninput=()=>setStage(unitSlider.valueAsNumber);
     }
     const paneTitle=document.createElement('strong');
     paneTitle.className='ls-pane-title';
@@ -1003,7 +1022,9 @@
     function setStage(value) {
       if(drag || display!=='excel') return;
       const next=clamp(value,0,maxStage());
-      if(stage===next) return;
+      const extra=unitPane && value>next ? Math.min(value,unitLength(n)) : 0;
+      if(stage===next && unitStep===extra) return;
+      unitStep=extra;
       stage=next;
       resize(n,true);
       save();
@@ -1193,7 +1214,7 @@
     const byBitsButton=get('[data-by-bits]');
     let byBits=query?.has('byBits') ? query.get('byBits')==='1' : !query?.has('display') && !!saved.byBits;
     const bitCount=(value=n)=>32-Math.clz32(value);
-    const onesLength=i=>byBits ? bitCount(i) : i===1 ? 1 : i+1;
+    const onesLength=i=>byBits ? bitCount(i) : unitLength(i);
     let ones=query?.has('ones') ? query.get('ones')==='1' : !query?.has('display') && !!saved.ones;
     if((oddOption==='1' || query?.get('byBits')==='1') && !query.has('ones')) ones=true;
     if(!onePane) ones=false;
@@ -1271,6 +1292,13 @@
       if(drag) return;
       if(button===parityButton) bitParity=!bitParity;
       else accumulationOpen=!accumulationOpen;
+      layout();
+      save();
+    };
+    const unitButton=get('[data-unit-trace]');
+    unitButton.onclick=()=>{
+      if(drag) return;
+      unitTrace=!unitTrace;
       layout();
       save();
     };
@@ -1372,7 +1400,7 @@
       };
     }
     function settings() {
-      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,bitParity,accumulate:accumulationOpen,topRow:topView?.selected(),binary,serial,checker,lift,ones,byBits,oddRows,onesStep,flow,crossAxis,
+      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,unitTrace,unitStep,bitParity,accumulate:accumulationOpen,topRow:topView?.selected(),binary,serial,checker,lift,ones,byBits,oddRows,onesStep,flow,crossAxis,
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
         bands:mode,step:stride};
     }
@@ -1381,6 +1409,7 @@
     const isMask=()=>display==='mask' || display==='mirror';
     const countOnes=i=>i.toString(2).replaceAll('0','').length;
     function description(i) {
+      if(unitPane) return '№ '+i+' · единиц '+unitCount(i)+' из '+unitLength(i);
       if(accumulate) return '№ '+i+' · единиц '+i+' · чётность '+(i&1);
       if(showBitParity()) {
         const count=countOnes(i);
@@ -1392,7 +1421,7 @@
     }
     function describe(i) {
       const r=rowOf[i];
-      colorLevel(detail,r);
+      colorLevel(detail,unitPane ? branch(i) : r);
       detail.textContent=description(i)+'   '+arrow(r);
     }
     let dirtySelection=false;
@@ -1412,6 +1441,7 @@
     }
     function buildLevels() {
       levels.clear();
+      if(unitPane) return; // No level buttons in this companion header.
       levelBar.replaceChildren(levelBar.firstElementChild);
       // Reserve the full set of controls from level zero so nothing wraps mid-drag.
       if(display==='excel') for(let k=0;k<=maxStage();k++) levels.set(k,{groups:[]});
@@ -1479,6 +1509,10 @@
       const previous=rows ? n : 0, all=previous>0 && total===previous;
       n=next;
       stage=clamp(stage,0,maxStage());
+      if(unitPane) {
+        if(stage!==maxStage() || unitStep<=stage) unitStep=0;
+        else unitStep=Math.min(unitStep,unitLength(n));
+      }
       count.value=n;
       countRange.value=n;
       go.max=n;
@@ -1491,7 +1525,8 @@
       for(let i=1;i<=n;i++) {
         // Fold deeper branches into the current outer pair, never hide a number.
         const depth=branch(i);
-        const r=rowOf[i]=display==='excel' ? clamp(depth,-stage,stage) : depth;
+        const r=rowOf[i]=unitPane ? (stage===0 ? 0 : (i%2 ? 1 : -1)*unitCount(i))
+          : display==='excel' ? clamp(depth,-stage,stage) : depth;
         if (!rows.has(r)) rows.set(r,{items:[],selected:0,buttons:[]});
         const group=rows.get(r);
         group.items.push(i);
@@ -1546,7 +1581,7 @@
         if(display==='excel') {
           // Reserve the final rows now, keeping the scale, bands and columns fixed.
           // Every band needs room for the full shared slider on either side.
-          const low=Math.max(2,maxStage()), high=Math.max(low,n>=3 ? 3 : 2);
+          const low=Math.max(unitPane && n>=3 ? 3 : 2,maxStage()), high=Math.max(low,n>=3 ? 3 : 2);
           order=Array.from({length:high+low},(_,j)=>j<high ? high-j : high-j-1);
           // Keep the initial sequence in the slots that will hold odd numbers.
           if(unsplit()) order[high-1]=0;
@@ -1566,7 +1601,8 @@
         // Row numbers already occupy the gap before the ones table.
         const onesData=onesStart+(team.rowSync ? 1 : 2);
         // Leave room on both sides for the full run at every Excel stage.
-        const wing=accumulate ? Math.min(n,(b+1)*length) : 0;
+        const wing=unitPane ? Math.max(0,unitCount(Math.min(n,(b+1)*length))-Math.floor(order.length/2))
+          : accumulate ? Math.min(n,(b+1)*length) : 0;
         groups.push({offset:offset+wing,wing,order,depth:order.filter(r=>r>=0).length,bitEnd,onesStart,onesData,extent});
         // Reserve the full width even when the trace is only one cell long.
         offset+=2*wing+(ones ? onesData+extent+(oddRows?2:0) : onesStart)+(showIndex()?0:1);
@@ -2018,6 +2054,14 @@
       parityButton.setAttribute('aria-pressed',String(bitParity));
       accumulateButton.setAttribute('aria-pressed',String(accumulationOpen));
       board.toggleAttribute('data-accumulating',accumulate);
+      unitButton.hidden=!primary || !excel;
+      unitButton.setAttribute('aria-pressed',String(excel && unitTrace));
+      if(unitPane) {
+        unitSlider.max=unitLength(n);
+        unitSlider.value=unitStep || stage;
+        unitOutput.textContent=unitSlider.value+' / '+unitSlider.max;
+        unitOutput.toggleAttribute('data-long',unitLength(n)>999);
+      }
       trailButton.hidden=!primary || !excel;
       if(main) bitControls.hidden=!showTrail();
       trailButton.setAttribute('aria-pressed',String(excel && trail));
@@ -2048,7 +2092,7 @@
       tip.hidden=true;
       board.toggleAttribute('data-small',side<8);
       board.toggleAttribute('data-tiny',side<5);
-      const digits=numeric() && !showTrail() && !showBitParity()?String(n).length:1;
+      const digits=numeric() && !unitPane && !showTrail() && !showBitParity()?String(n).length:1;
       const font=Math.max(1,Math.min(20,side,Math.ceil((side-1)/(.4*digits))));
       size.value=side;
       sizeRange.value=sizes.indexOf(side);
@@ -2064,7 +2108,7 @@
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
-      const key=[vertical,upward,compact,perBand,bands,team.rowSync,display,ones,byBits,oddRows,serial,checker,lift,showTrail(),showBitParity(),accumulate,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
+      const key=[vertical,upward,compact,perBand,bands,team.rowSync,display,ones,byBits,oddRows,serial,checker,lift,showTrail(),showBitParity(),accumulate,unitStep,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
         sections=plan.groups;
@@ -2080,7 +2124,7 @@
         describe(focus);
       }
       // Start at the centre, but leave manual scrolling alone while the levels change.
-      const origin=bitPane ? projectionOrigin() : accumulate ? sections[0].offset+sections[0].depth : 0;
+      const origin=bitPane ? projectionOrigin() : (unitPane || accumulate) ? sections[0].offset+sections[0].depth : 0;
       const geometry=origin ? [vertical,side,across,origin].join('/') : '';
       if(geometry && geometry!==centeredView && !compact) {
         const start=origin*side-across/2;
@@ -2096,22 +2140,25 @@
     function renderNumber(cell,i,r) {
       const number=document.createElement('span');
       const bit=trailIndex(i,Math.max(0,Math.abs(r)-1));
-      number.textContent=showBitParity() ? (accumulate ? i : countOnes(i))&1 : showTrail() ? (i>>>bit)&1 : isMask() ? 1 : display==='parity' ? i%2 : i;
+      number.textContent=unitPane ? 1 : showBitParity() ? (accumulate ? i : countOnes(i))&1 : showTrail() ? (i>>>bit)&1 : isMask() ? 1 : display==='parity' ? i%2 : i;
       cell.append(number);
       const name=showTrail() ? description(i)+', бит '+bit+' = '+number.textContent
-        : numeric() && !showBitParity() && !projectBits() ? i : description(i);
+        : numeric() && !unitPane && !showBitParity() && !projectBits() ? i : description(i);
       cell.setAttribute('aria-label','Число '+name+', ряд '+arrow(r));
       cell.title=description(i);
     }
     function drawAccumulation(col,i,line) {
-      // One new 1 per number, independent of its binary length or current level.
+      // In the trace, the outer digit is the button itself. The run fills back to the axis.
+      const count=unitPane ? unitCount(i)-1 : i;
+      if(!count) return;
       // Use the existing repeating square so a long run only needs one element.
       const run=document.createElement('div');
       run.className='ls-ones-run ls-accumulation';
       run.dataset.n=i;
       run.dataset.parity=i%2 ? 'odd' : 'even';
-      run.style.setProperty('--start',i%2 ? line-i : line+1);
-      run.style.setProperty('--count',i);
+      const before=unitPane ? i%2===0 : i%2===1;
+      run.style.setProperty('--start',before ? line-count : line+1);
+      run.style.setProperty('--count',count);
       run.title=description(i);
       col.append(run);
     }
@@ -2132,6 +2179,11 @@
     }
     // Each contour covers two squares along the band, including the next slot.
     function contour(i,{depth,order}) {
+      if(unitPane) {
+        const length=unitCount(i), left=unsplit() || i%2===1;
+        const top=left ? depth-length : depth;
+        return {line:left ? top : top+length-1,top,bottom:top+length};
+      }
       const line=order.indexOf(rowOf[i]);
       if(unsplit()) return {line,top:line,bottom:line+1};
       const base=depth+(display==='excel' && stage===1 ? -1 : [-2,-1,-3,0][(i-1)%4]);
@@ -2265,7 +2317,7 @@
           col.append(cell);
           if(main) col.append(fillArea);
           else cell.classList.add('ls-key-target');
-          if(accumulate) drawAccumulation(col,i,line);
+          if(accumulate || unitPane) drawAccumulation(col,i,line);
           if(showTrail()) drawTrail(col,i,r,section.depth);
           if(showIndex()) {
             const index=document.createElement('span');
@@ -2292,7 +2344,7 @@
       if(!sections.length || board.hidden) return;
       focus=i;
       const section=sections[bandOf(i)];
-      const line=section.offset+(bitRow===null ? (main ? section.order.indexOf(rowOf[i]) : bitPane ? projectionOrigin() : 0)
+      const line=section.offset+(bitRow===null ? (unitPane ? contour(i,section).line : main ? section.order.indexOf(rowOf[i]) : bitPane ? projectionOrigin() : 0)
         : section.order.length+bitPosition(i,bitRow));
       if(!compact) {
         const x=(vertical?line:slotOf(i))*side;
@@ -2330,8 +2382,8 @@
       preview(numberAt(x,y,document.elementFromPoint(x,y)));
     }
     function showTip(i,x,y) {
-      colorLevel(tip,rowOf[i]);
-      tip.textContent=(projectBits() || showBitParity()?description(i):i)+'  '+arrow(rowOf[i]);
+      colorLevel(tip,unitPane ? branch(i) : rowOf[i]);
+      tip.textContent=(projectBits() || unitPane || showBitParity()?description(i):i)+'  '+arrow(rowOf[i]);
       tip.hidden=false;
       tip.style.left=clamp(x+12,4,window.innerWidth-tip.offsetWidth-4)+'px';
       tip.style.top=Math.max(4,y-34)+'px';
@@ -2955,7 +3007,7 @@
       const match=current?.numbers.has(i) ? current : markedNumbers.get(i);
       if(!(bitPane && (funnel || lift)) && !match && !cell.hasAttribute('data-hit')) return;
       lightMatch(cell,match,current);
-      if(onePane || accumulate) lightMatch(cell.parentElement.querySelector('.ls-ones-run'),match,current);
+      if(onePane || accumulate || unitPane) lightMatch(cell.parentElement.querySelector('.ls-ones-run'),match,current);
       if(!bitPane) return;
       const stack=cell.parentElement.querySelector('.ls-bit-stack');
       if(!stack) return;
@@ -3184,8 +3236,10 @@
       sync(mode,nextStage,firstBit,source) {
         const next=mode==='excel'?Math.min(maxStage(),nextStage):0;
         if(source) showColors(source.colors);
-        if(display===mode && stage===next && msb===firstBit && (!source || showStair===source.stair)) return;
-        if(source) showStair=source.stair;
+        if(unitPane && stage!==next) unitStep=0;
+        const stairOn=source && !unitPane && source.stair;
+        if(display===mode && stage===next && msb===firstBit && (!source || showStair===stairOn)) return;
+        if(source) showStair=stairOn;
         display=mode;
         stage=next;
         msb=firstBit;
