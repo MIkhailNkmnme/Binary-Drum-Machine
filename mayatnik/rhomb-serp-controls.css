@@ -1858,6 +1858,29 @@ html.romb-hub-scene #rhomb-pendulum #romb-hub-presets {
   pointer-events:auto; color:#a7edff; touch-action:none; cursor:grab;
 }
 #rhomb-pendulum #romb-background-tab[aria-pressed="true"] { --tab-fill:#185670; color:white; }
+#rhomb-pendulum #romb-grid-shortcuts {
+  position:fixed; z-index:68; display:flex; pointer-events:none;
+  &[data-side] {flex-direction:column}
+  & button {
+    position:relative; isolation:isolate; display:grid; place-items:center;
+    width:var(--d); height:var(--d); margin:0; padding:0; border:0;
+    clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    pointer-events:auto; touch-action:manipulation; cursor:pointer;
+    color:#a7edff; background:currentColor; font:600 calc(var(--d) * .31)/1 system-ui,sans-serif;
+    &::before {content:""; position:absolute; z-index:-1; inset:1px; clip-path:inherit; background:#102633}
+    &:first-child {color:#ffaaa2; font-size:calc(var(--d) * .52)}
+    &[aria-pressed="true"] {color:#ffd081}
+    &[aria-pressed="true"]::before {background:#503918}
+    &:enabled:is(:hover,:focus-visible) {color:white}
+    &:disabled {color:#6a8891; cursor:default}
+  }
+}
+#rhomb-pendulum #romb-grid-shortcuts[hidden],
+#rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-grid-shortcuts,
+#rhomb-pendulum.rb-focus #romb-background-tab[data-tab-edge="top"] + #romb-grid-shortcuts {display:none}
+#rhomb-pendulum:has(#romb-background-tab[data-tab-edge="top"][aria-pressed="true"]) #romb-serp-group.romb-grid-tools {
+  --grid-top:calc(var(--tab-row-top,env(safe-area-inset-top,0px)) + max(38px,1.5 * var(--edge-depth,32px) + 2px));
+}
 #rhomb-pendulum #romb-serp-group[hidden],
 #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-serp-group { display:none !important; }
 #rhomb-pendulum #romb-serp-group.romb-background-panel {

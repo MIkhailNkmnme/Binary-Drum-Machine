@@ -20171,8 +20171,21 @@
       group.append(swatch);
       return swatch;
     });
-    let gridPlacement;
+    let gridPlacement, shortcuts, quickStep;
+    function dockGridShortcuts() {
+      if (!shortcuts || shortcuts.hidden) return;
+      const edge=tab.dataset.tabEdge, r=tab.getBoundingClientRect();
+      const side=sideEdge(edge), size=Math.max(24,side ? r.width : r.height);
+      const width=side ? size : 2*size, height=side ? 2*size : size;
+      const x=side ? (edge==="left" ? r.right : r.left) : (r.left+r.right)/2;
+      const y=side ? (r.top+r.bottom)/2 : (edge==="top" ? r.bottom : r.top);
+      shortcuts.style.setProperty("--d",size+"px");
+      shortcuts.style.left=clamp(x-width/2,0,document.documentElement.clientWidth-width)+"px";
+      shortcuts.style.top=clamp(y-height/2,0,innerHeight-height)+"px";
+      shortcuts.toggleAttribute("data-side",side);
+    }
     function positionPanel() {
+      dockGridShortcuts();
       if (group.hidden) return;
       const pos=dockTabPanel(tab,group.offsetWidth,group.offsetHeight);
       if (draftGuide) {
@@ -20546,6 +20559,27 @@
       group.classList.add("hub-diamonds");
       if (draftGuide) {
         group.classList.add("romb-grid-tools");
+        shortcuts=document.createElement("div");
+        shortcuts.id="romb-grid-shortcuts";
+        shortcuts.setAttribute("role","group");
+        shortcuts.setAttribute("aria-label","Быстрые команды сетки");
+        shortcuts.hidden=true;
+        function shortcut(label,title,action) {
+          const b=document.createElement("button");
+          b.type="button";
+          b.textContent=label;
+          b.title=title;
+          b.setAttribute("aria-label",title);
+          b.addEventListener("click",action);
+          shortcuts.append(b);
+          return b;
+        }
+        shortcut("×","Отключить сетку",()=>{
+          buttons[tip]?.click();
+          tab.focus({preventScroll:true});
+        });
+        quickStep=shortcut("Шаг","Автошаг сетки",()=>stepGrid.click());
+        tab.after(shortcuts);
         const layout=document.createElement("div");
         layout.className="romb-control-group romb-grid-layout";
         layout.dataset.rombGroup="grid";
@@ -20641,6 +20675,12 @@
         describe(ratioGrid,!!rate,"Дробный шаг "+fraction+" · повтор меняет дробь · Shift в обратную сторону · включается кнопкой Синх",fraction);
         describe(stepGrid,stepping,stepGrid.disabled ? "Автошаг доступен для центральной сетки без диагонального поворота" :
           "Автошаг · К и От по обеим осям через 0, 1, 2, 4, 8… · повтор вернёт обычные срезы");
+        if (shortcuts) {
+          shortcuts.hidden=!layer || tip===OFF;
+          quickStep.disabled=stepGrid.disabled;
+          describe(quickStep,stepping,stepGrid.getAttribute("aria-label"));
+          dockGridShortcuts();
+        }
         showStep();
         describe(axisGrid,!stepping && axis!==0,stepping ? "Автошаг по X и Y" :
           "Оси для От и К · "+axes[axis][1]+" · нажмите для смены",stepping ? "XY" : axes[axis][0]);
