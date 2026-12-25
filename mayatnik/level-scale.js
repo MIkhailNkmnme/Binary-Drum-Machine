@@ -1520,7 +1520,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1218" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1219" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2175,7 +2175,8 @@
     // The four-column path shares the original row IDs. Only the
     // separate square at the right follows the current step.
     const pathColumns=[1,4,2,3];
-    const movingSquare=pathColumns.length, stepsWidth=movingSquare+2;
+    const stepGap=1;
+    const movingSquare=pathColumns.length+stepGap, stepsWidth=movingSquare+2+stepGap;
     // The zero above 2 is a label outside the searchable data and totals.
     function addScaleZero() {
       if(n<2) return;
@@ -3554,7 +3555,10 @@
       sheet.style.setProperty('--side',side+'px');
       sheet.style.setProperty('--rail-step',side*axisPitch()+'px');
       sheet.style.setProperty('--index-width',indexWidth());
-      if(primary) sheet.style.setProperty('--steps-width',stepsWidth);
+      if(primary) {
+        sheet.style.setProperty('--steps-width',stepsWidth);
+        sheet.style.setProperty('--path-width',pathColumns.length);
+      }
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
