@@ -712,6 +712,18 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   }
   &[data-vertical] .ls-bit-stack.ls-funnel span { top:0; left:calc(var(--row) * var(--side)); }
   &[data-tiny] .ls-bit-stack span { color:transparent; box-shadow:none; }
+  /* The stripe runs perpendicular to the gradient. Use the original number
+     even after packing or moving a bit. Keep the fill and text independent. */
+  &[data-pane=scale]:not([data-tiny]), &[data-pane=bits]:not([data-tiny]) {
+    & :is([data-even],[data-parity=even]) { --line-angle:135deg; }
+    & :is(.ls-column > button,.ls-step-cell,.ls-bit-stack > span,.ls-packed-cell,.ls-bit[data-scale-id]) {
+      /* Selection, search and editing reset the background shorthand. */
+      background-image:linear-gradient(var(--line-angle,45deg),
+        transparent calc(50% - 1px),rgb(3 32 55 / 55%) calc(50% - .25px) calc(50% + .25px),
+        transparent calc(50% + 1px)) !important;
+      &.ls-added::before { background-image:inherit; }
+    }
+  }
   & .ls-tip {
     position:fixed; z-index:10; pointer-events:none; white-space:pre;
     padding:4px 8px; border:1px solid var(--c); background:#09151e; color:var(--gold);

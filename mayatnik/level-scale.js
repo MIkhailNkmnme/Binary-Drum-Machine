@@ -1520,7 +1520,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1212" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1213" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2200,6 +2200,7 @@
           box.hidden=i>n;
           if(box.hidden) continue;
           cell.dataset.n=i;
+          cell.toggleAttribute('data-even',i%2===0);
           cell.toggleAttribute('data-muted',!marked[i]);
           cell.firstElementChild.textContent=i;
           cell.title='Шаг '+i+' · строка '+i+(rowOf[i]>0?' · слева':' · справа');
@@ -2229,6 +2230,7 @@
         const cell=document.createElement('span');
         cell.className='ls-step-cell';
         cell.dataset.n=i;
+        cell.toggleAttribute('data-even',i%2===0);
         cell.style.setProperty('--slot',slotOf(i));
         cell.style.setProperty('--x',Number(rowOf[i]<0));
         cell.append(document.createElement('span'));
@@ -3778,6 +3780,7 @@
             const zero=document.createElement('span');
             zero.textContent='0';
             square.dataset.scaleId=scaleId(i,row,extra);
+            square.toggleAttribute('data-even',i%2===0);
             square.append(zero);
           }
           col.append(square);
