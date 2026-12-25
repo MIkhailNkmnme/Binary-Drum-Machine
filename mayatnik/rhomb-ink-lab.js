@@ -2721,6 +2721,11 @@
       get changesBits(){return o.mode==='bits';},
       get bytes(){return o.mode==='off'?0:o.mode==='levels'||o.clock!=='row'?8:4;},
       hidesBit,
+      // Colour, opacity and the level palette never change the sound.
+      soundBit(f,k){
+        if (o.mode==="levels" && !monochrome() && !f.rankComposite && f.ink && outsideParity(f.ink[k])) return -1;
+        return f.val[k];
+      },
       hides(f,k) {
         return o.mode==='levels' && !monochrome() && f.ink && ((!f.rankComposite && outsideParity(f.ink[k])) || (soloLevel()===undefined && o.hiddenLevels.length>0 && levelWord(f.ink[k])===0) ||
           ((o.ageOnly || !o.steadyOpacity) && hiddenByStep(changed(f,k))));

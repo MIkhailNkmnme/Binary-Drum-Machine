@@ -23,7 +23,7 @@
         const bytes=new TextEncoder().encode(JSON.stringify(scene));
         hash="#romb="+btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
       }
-      const url=new URL("romb-2.html?player=ranks&v=1198",location.href);
+      const url=new URL("romb-2.html?player=ranks&v=1199",location.href);
       url.hash=hash;
       stage.src=url.href;
     }

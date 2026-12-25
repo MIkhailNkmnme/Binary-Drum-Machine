@@ -14675,16 +14675,19 @@
       if (builder?.active && !raster.unfold && !wholeStudy && !rhombLayout && !view.gifCrop.enabled) {
         builder.paint(context,frame,{x:raster.x,y:raster.y,scale,ratio,square:options.square,originX:fieldColumns().origin,playing:playing || !!pending});
       } else builder?.hideMaps();
-      if (rankSource && compact && !privateRunDepth) {
+      const scanLine=cellSound?.line.active && !privateRunDepth && !recording && !liveRecorder?.active;
+      const scanField=scanLine && hasMainField && !stripBox?.column && !view.gifCrop.enabled;
+      if (scanLine && !scanField) cellSound.line.scan(null);
+      if ((rankSource && compact && !privateRunDepth) || scanField) {
         // Sample projected cells using the very same row map and unfolding
         // as the central raster. A held segment never reads the moving mix.
-        const raw=rankSource, square=options.square, range=fieldColumns(raw.W);
+        const raw=rankSource || field, square=options.square, range=fieldColumns(raw.W);
         const selection=raster.selection && {...raster.selection};
         if (selection?.unfold) {
           const u=selection.unfold;
           selection.unfold={...u,block:{...u.block,source:raw}};
         }
-        rankDesk.paintTape({
+        const camera={
           box:stripBox,x:raster.x,y:raster.y,scale,
           point(p) {
             const q=fieldTurn?.active ? fieldTurn.logicalPoint(p) : p;
@@ -14702,7 +14705,31 @@
             if (!(row>=0 && row<raw.H) || column<range.start || column>=range.end) return -1;
             return row*raw.W+sourceColumn(column+range.origin,raw.W,range.band);
           }
-        },context,inkLab.ink);
+        };
+        const tapeHere=rankSource && compact;
+        if (tapeHere) rankDesk.paintTape(camera,context,inkLab.ink);
+        if (scanField && !pending && seekTarget===null && !fieldResize) {
+          const area=compact ? stripBox : fieldScreenRect(rect,x,y,w,h,scale,bounds);
+          const visible={
+            left:Math.max(0,area.left),right:Math.min(innerWidth,area.right),
+            top:Math.max(0,area.top),bottom:Math.min(innerHeight,area.bottom)
+          };
+          // Read in the drawing pass, while the shared XOR view still exists.
+          // A tape gap (-1) masks the field. Only undefined is outside the tape.
+          cellSound.line.scan(camera,visible,(u,v)=>{
+            if (tapeHere) {
+              const bit=rankDesk.tapeBit(u,v);
+              if (bit!==undefined) return bit;
+            }
+            const k=camera.index(u,v);
+            if (k<0) return -1;
+            const value=inkLab ? inkLab.soundBit(field,k) : field.val[k];
+            if (value<0 || !raster.selection?.unfold?.xor) return value;
+            const column=square ? Math.floor((u-v)*Math.SQRT1_2) : u;
+            const row=square ? Math.floor((u+v+1)*Math.SQRT1_2) : v;
+            return selectedFieldBit(raster.selection,row,column);
+          },frame,tapeHere ? rankDesk.motionStep : 0);
+        }
       }
       // Only a one-to-one projection of the main field has an unambiguous
       // inverse for manual picking. fieldRaster already includes the row origin.
@@ -30522,7 +30549,7 @@
     }
     splitPaintGroups(byId("romb-controls"));
     if (draftTwo && mainTab && window.RhombCellSound && byId("romb-sound-toggle")) {
-      cellSound = window.RhombCellSound.mount(() => field,soundDemo);
+      cellSound = window.RhombCellSound.mount(() => field,soundDemo,redraw);
       byId("romb-sound-toggle").hidden = false;
     }
     if (draftTwo && mainTab) mountThinningGroup();
@@ -31092,7 +31119,7 @@
     rankDesk.connect({
       presets:(window.MayatnikRhombVideoPresets || []).filter(p=>p.sharedSnapshot && p.scene?.settings && !p.scene.animatrix && !p.scene.settings.selectedAssembly)
         .map(({name,id})=>({name,id})),
-      stop,redraw,maxFrame,seek:n=>{stop();seek(n,0);redraw();},
+      stop,redraw,maxFrame,sound:cellSound,seek:n=>{stop();seek(n,0);redraw();},
       visible:()=>{const box=inkLab?.levels && inkLab.stripViewport();return !!box && !box.column && !fieldWave?.values && !selectedAssembly;},
       link:()=>new URL(sceneUrl(capturePathScene(true))).hash
     });

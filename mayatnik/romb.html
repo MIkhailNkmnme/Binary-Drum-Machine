@@ -109,7 +109,7 @@
   <script defer src="mayatnik-ochki-method.js?v=652"></script>
   <script defer src="mayatnik-sequences.js?v=1000"></script>
   <script defer src="level-scale.js?v=1189"></script>
-  <script defer src="rhomb-ink-lab.js?v=1198"></script>
+  <script defer src="rhomb-ink-lab.js?v=1199"></script>
   <script defer src="rhomb-selection.js?v=966"></script>
   <link rel="stylesheet" href="rhomb-field-analysis.css?v=599">
   <script defer src="rhomb-field-analysis.js?v=808"></script>
@@ -123,7 +123,8 @@
   <script defer src="rhomb-manual-bits.js?v=766"></script>
   <link rel="stylesheet" href="rhomb-manual-tracks.css?v=913">
   <script defer src="rhomb-manual-tracks.js?v=735"></script>
-  <script defer src="rhomb-cell-sound.js?v=707"></script>
+  <script defer src="rhomb-sound-line.js?v=1199"></script>
+  <script defer src="rhomb-cell-sound.js?v=1199"></script>
   <link rel="stylesheet" href="rhomb-phase-history.css?v=706">
   <link rel="stylesheet" href="rhomb-axis-tree.css?v=2">
   <script defer src="rhomb-phase-fit.js?v=706"></script>
@@ -139,9 +140,9 @@
   <script defer src="hub-optics.js?v=1198"></script>
   <link rel="stylesheet" href="rhomb-bit-tape.css?v=1194">
   <script defer src="rhomb-bit-tape.js?v=1194"></script>
-  <script defer src="rhomb-rank-tape.js?v=1198"></script>
-  <script defer src="rhomb-ranks.js?v=1198"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1198"></script>
+  <script defer src="rhomb-rank-tape.js?v=1199"></script>
+  <script defer src="rhomb-ranks.js?v=1199"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1199"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -4036,7 +4037,7 @@
     #romb-sound-panel output {font:11px monospace;color:#a2e1db;text-align:center;white-space:nowrap}
     #romb-sound-note {line-height:19px!important}
   </style>
-  <link rel="stylesheet" href="rhomb-serp-controls.css?v=1198">
+  <link rel="stylesheet" href="rhomb-serp-controls.css?v=1199">
   <script defer src="../_js/serp-button-text.js?v=1058"></script>
 </head>
 <body>
@@ -4057,7 +4058,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=1198">Инструкция</a>
+      <a href="romb-instruction.html?v=1199">Инструкция</a>
       <a href="level-scale.html?v=1189&amp;n=256&amp;fit=1">Шкала вложенной чётности</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
@@ -4843,10 +4844,15 @@
         </div>
         <button type="button" id="romb-field-axis-a" class="gz-hx" data-user-label aria-pressed="false" aria-controls="romb-field-axis" hidden
           title="Показать ось А между клетками. На нечётном шаге ось сохраняет положение чётного шага"><span class="gz-ic" aria-hidden="true">│</span><span class="gz-nm">Ось А</span></button>
+        <button type="button" class="gz-hx" id="romb-sound-line" aria-pressed="false" hidden
+          title="Слушать биты под линией. Тяните середину, концы или дугу поворота" aria-label="Звук по линии">
+          <span class="gz-ic" aria-hidden="true">♫</span><span class="gz-nm">Линия</span></button>
         <button type="button" class="gz-hx" id="romb-sound-toggle" aria-label="Звук из битов" hidden
           title="Звук из битов. При воспроизведении частоту задают появления единицы в одной и той же клетке исходного поля."
           aria-pressed="false" aria-expanded="false" aria-controls="romb-sound-panel"><span class="gz-ic" aria-hidden="true">♫</span><span class="gz-nm">Звук</span></button>
         <div id="romb-sound-panel" hidden role="group" aria-label="Звук из битов">
+          <button type="button" class="gz-hx" id="romb-sound-line-center" hidden
+            title="Вернуть вертикальную линию в центр поля"><span class="gz-nm">По центру</span></button>
           <div class="gz-hx gz-pair gz-split romb-pattern-pair" role="group" aria-label="Количество клеток">
             <button type="button" class="gz-half gz-h0" id="romb-sound-one" aria-label="Одна клетка" title="Слушать только выбранную клетку" aria-pressed="false">1</button>
             <button type="button" class="gz-half gz-h1" id="romb-sound-five" aria-label="До пяти клеток" title="Добавить четыре точки по осям" aria-pressed="true">5</button>

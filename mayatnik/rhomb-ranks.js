@@ -12,6 +12,7 @@
     return b;
   };
   const layers=[];
+  let motionStep=0;
   let controls,engine,source,scratch,tape,xor=false,armed=false,solo=false,opening=false;
   const prefKey="zerk.ranks."+ (dedicated?"player":"main");
   let prefs={};
@@ -42,6 +43,7 @@
     last=now;
     const cells=Math.floor(fraction);
     if (cells>0) {
+      motionStep++;
       fraction-=cells;
       const [x,y]=directions[direction];
       if (tape.active) {
@@ -351,6 +353,8 @@
       if (source) source.busy=true;
     },
     paintTape(camera,ctx,colour){tape?.paint(camera,ctx,colour,xor);},
+    tapeBit:(u,v)=>tape?.bitAt(u,v),
+    get motionStep(){return motionStep;},
     clearScene(){
       source=scratch=null;
       if (!controls) return;
@@ -365,6 +369,7 @@
     connect(api){
       if (!controls) return;
       engine=api;
+      api.sound?.bindStrip(rail,button);
       at.max=api.maxFrame;
       document.addEventListener("keydown",e=>{if(e.key==="Escape" && armed) disarm();});
     }

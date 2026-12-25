@@ -2407,6 +2407,27 @@ html.romb-hub-zen #romb-top-anti { visibility:hidden; }
 
 /* A transferred scene may have the Hub's board background switched off. */
 html.romb-draft-two #rhomb-pendulum #romb-board.romb-field-without-background { background:transparent; }
+#romb-sound-probe {
+  position:fixed; inset:0; z-index:59; width:100%; height:100%;
+  pointer-events:none; touch-action:none; user-select:none; overflow:hidden;
+  & [data-grip] { pointer-events:all; touch-action:none; cursor:crosshair; outline:none; }
+  & [data-grip="move"] { cursor:move; }
+  & [data-grip="turn"] { cursor:grab; }
+  & [data-grip="turn"]:active { cursor:grabbing; }
+  & g:is(:hover,:focus-visible) circle { stroke:#a1efff; stroke-width:1; fill:#12466788; }
+}
+#rhomb-pendulum #romb-sound-panel[data-sound-line] > label:has(input[type=number]),
+#rhomb-pendulum #romb-sound-panel #romb-sound-line-center[hidden] {display:none!important;}
+#rhomb-pendulum #romb-parity-strip .level-rail .rank-commands {
+  & .rank-sound-info {cursor:default; color:#9afaff; white-space:nowrap; padding-inline:4px;}
+  & label.rank-sound-volume {
+    cursor:pointer;
+    & input[type=range] {
+      appearance:auto!important; position:relative; z-index:1; width:80%; height:100%;
+      margin:0; accent-color:#85d6dc; touch-action:none;
+    }
+  }
+}
 .rank-region-picker {
   position:fixed; z-index:10001; cursor:crosshair; touch-action:none; user-select:none;
   outline:1px dashed #9be8ff; background:#5aa8eb0a;

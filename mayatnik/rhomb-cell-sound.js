@@ -1,9 +1,9 @@
-// Ромб‑2. One voice per physical cell. Read only committed, uncoloured frames.
-// No samples, score, metronome or scale. A held 1 is a single continuous tone.
+// Ромб‑2. Single-cell and five-cell modes use physical bits. The line reads
+// the composite bit plane through the same audio output and volume control.
 window.RhombCellSound = (() => {
   "use strict";
 
-  function mount(getField, demo=false) {
+  function mount(getField, demo=false, redraw) {
     const el = id => document.getElementById("romb-sound-" + id);
     const toggle = el("toggle"), panel = el("panel"), readout = el("note");
     const col = el("x"), row = el("y"), octave = el("octave"), volume = el("volume");
@@ -11,6 +11,16 @@ window.RhombCellSound = (() => {
     let suspendTimer;
     let context, master, enabled = demo, voices = [], lastFrame, lastTime;
     let width, height, five = true, shift = 7;
+    let lineMode=false, stripButton, stripCenter, stripMeter, stripVolume;
+    const lineButton=el("line"), centerButton=el("line-center");
+    const line=window.RhombSoundLine.create({
+      redraw, resume, audio:()=>({context,master,shift}),
+      report(value){
+        if (readout.textContent!==value) readout.textContent=value;
+        if (stripMeter && stripMeter.textContent!==value) stripMeter.textContent=value;
+      }
+    });
+    lineButton.hidden=false;
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
     if (Number.isInteger(saved.shift)) shift = Math.max(0, Math.min(10, saved.shift));
@@ -42,6 +52,7 @@ window.RhombCellSound = (() => {
     }
 
     function clear(keepReading = false) {
+      line.clear();
       for (const v of voices) release(v);
       voices = [];
       lastFrame = lastTime = undefined;
@@ -52,7 +63,7 @@ window.RhombCellSound = (() => {
 
     function setup(field) {
       clear();
-      if (!field) return;
+      if (!field || lineMode) return;
       const {W,H} = field;
       if (W !== width || H !== height) {
         width = W; height = H;
@@ -95,7 +106,7 @@ window.RhombCellSound = (() => {
     }
 
     function sample(field, frame, now, frameMs=0) {
-      if (!enabled || !field || document.hidden || context?.state !== "running") return;
+      if (lineMode || !enabled || !field || document.hidden || context?.state !== "running") return;
       if (!voices.length || width !== field.W || height !== field.H || frame < lastFrame) {
         setup(field);
         lastFrame = frame; lastTime = now;
@@ -131,8 +142,19 @@ window.RhombCellSound = (() => {
       toggle.setAttribute("aria-expanded", String(enabled));
       panel.hidden = !enabled;
       octave.value = "+" + shift;
-      el("one").setAttribute("aria-pressed",String(!five));
-      el("five").setAttribute("aria-pressed",String(five));
+      const active=enabled && lineMode;
+      line.set(active);
+      lineButton.setAttribute("aria-pressed",String(active));
+      centerButton.hidden=!active;
+      panel.toggleAttribute("data-sound-line",active);
+      if (active) readout.title="Единиц на линии / всего клеток · угол на экране";
+      if (stripButton) {
+        stripButton.setAttribute("aria-pressed",String(active));
+        stripCenter.hidden=stripMeter.hidden=stripVolume.parentElement.hidden=!active;
+        stripVolume.value=volume.value;
+      }
+      el("one").setAttribute("aria-pressed",String(!active && !five));
+      el("five").setAttribute("aria-pressed",String(!active && five));
       el("less").disabled = !shift;
       el("more").disabled = shift === 10;
       if (master) master.gain.setTargetAtTime(+volume.value/100, context.currentTime, .008);
@@ -142,6 +164,7 @@ window.RhombCellSound = (() => {
       setup(getField());
       sync();
       save();
+      if (lineMode) redraw();
     }
 
     function failure() {
@@ -161,11 +184,12 @@ window.RhombCellSound = (() => {
       }
       if (context.state !== "running") context.resume().catch(failure);
     }
-    toggle.addEventListener("click", () => {
-      if (!enabled) {
+    function switchSound(on,asLine) {
+      lineMode=on && asLine;
+      if (on) {
         try {
           enabled = true;
-          toggle.title = "Выключить звук. Частота каждой клетки измеряется между двумя появлениями единицы.";
+          toggle.title = "Выключить звук";
           resume();
           setup(getField());
         } catch { failure(); return; }
@@ -176,13 +200,32 @@ window.RhombCellSound = (() => {
         suspendTimer = setTimeout(() => { if (!enabled && context) context.suspend().catch(() => {}); }, 40);
       }
       sync();
-    });
+    }
+    toggle.addEventListener("click",()=>switchSound(!enabled,false));
+    lineButton.addEventListener("click",()=>switchSound(!line.active,true));
+    centerButton.addEventListener("click",line.center);
+    function bindStrip(rail,button) {
+      const commands=rail.querySelector(".rank-commands");
+      stripButton=button("♫ Линия","Слушать биты вдоль линии",()=>lineButton.click());
+      stripCenter=button("По центру","Вернуть линию в центр поля",line.center);
+      stripMeter=document.createElement("output");
+      stripMeter.className="rank-mix rank-sound-info";
+      stripMeter.title="Единиц / клеток · угол линии";
+      const label=document.createElement("label");
+      label.className="rank-mix rank-sound-volume";
+      stripVolume=volume.cloneNode();
+      stripVolume.removeAttribute("id");
+      stripVolume.oninput=()=>{volume.value=stripVolume.value;volume.oninput();};
+      label.append("♪",stripVolume);
+      commands.append(stripButton,stripCenter,stripMeter,label);
+      sync();
+    }
     for (const input of [col,row]) {
       input.addEventListener("change", change);
       input.addEventListener("keydown", e => { if (e.key === "Enter") input.blur(); });
     }
-    el("one").onclick = () => { five = false; change(); };
-    el("five").onclick = () => { five = true; change(); };
+    el("one").onclick = () => { lineMode=false;five=false;change(); };
+    el("five").onclick = () => { lineMode=false;five=true;change(); };
     el("less").onclick = () => { shift--; change(); };
     el("more").onclick = () => { shift++; change(); };
     volume.oninput = () => { sync(); save(); };
@@ -194,7 +237,7 @@ window.RhombCellSound = (() => {
       setup(getField());
     }
     function pause() { clear(true); }
-    return {sample, begin, clear, pause, prepare:()=>setup(getField()), get enabled() { return enabled; }};
+    return {sample,begin,clear,pause,line,bindStrip,prepare:()=>setup(getField()),get enabled(){return enabled;}};
   }
   return {mount};
 })();

@@ -184,7 +184,12 @@
     }
     append.hidden=base.hidden=edit.hidden=true;
     pressed(draw,false);
-    return {paint,advance,clear,cancel,center(){offset=0;},get active(){return !!area;},
+    function bitAt(u,v){
+      if (!area || !output) return;
+      const i=u-area.x,j=v-area.y;
+      if (i>=0 && j>=0 && i<area.w && j<area.h) return output.val[j*area.w+i];
+    }
+    return {paint,bitAt,advance,clear,cancel,center(){offset=0;},get active(){return !!area;},
       get canMove(){return parts.some(p=>!p.still);}};
   }
   window.RhombRankTape={create};
