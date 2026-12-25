@@ -476,10 +476,6 @@
       root.toggleAttribute('data-initial-gap',active && trace.cycle && step===1);
       if(excel) root.dataset.emptySide=step%2 ? 'before' : 'after';
       else delete root.dataset.emptySide;
-      if(team.firstGap!==excel) {
-        team.firstGap=excel;
-        ones.layout();
-      }
       ones.setTraceProgress(active ? trace.unitStep || trace.stage : null,active && trace.cycle);
     }
     function shareView() {
@@ -664,33 +660,42 @@
         <input type="range" min="1" max="256" step="1" aria-label="Строка для вида сверху" title="Выберите строку ползунком или колёсиком">
         <output></output>
       </div>
-      <div class="ls-top-scroll">
+      <div class="ls-top-scroll"><div class="ls-crosses">
       <div class="ls-top-line"><strong></strong><div></div></div>
-      <div class="ls-top-line" title="Сложение по столбцам. Нечётное количество единиц даёт 1, чётное — 0"><strong></strong><div></div></div>
-      </div>`;
+      <div class="ls-top-line" title="XOR по каждому лучу на одинаковом расстоянии от центра. Пустые клетки пропускаются."><strong></strong><div></div></div>
+      </div></div>`;
     strip.after(panel);
     const slider=panel.querySelector('input'), counter=panel.querySelector('output');
     const lines=panel.querySelectorAll('.ls-top-line');
+    const arms=[[1,0,'→'],[0,1,'↓'],[-1,0,'←'],[0,-1,'↑']];
     let selected=initial, rows=[],radius=0, matches, current;
     function draw() {
       const sum=new Map();
       const matchOf=id=>current?.bitSet.has(id) ? current : matches?.get(id);
       for(let i=1;i<=selected;i++) {
-        for(const [x,{bit,id}] of rows[i]) {
-          const entry=sum.get(x) || {bit:0};
+        for(const [position,{bit,id}] of rows[i]) {
+          const entry=sum.get(position) || {bit:0};
           entry.bit^=bit;
           const match=matchOf(id);
           if(match && (!entry.match || match===current)) entry.match=match;
-          sum.set(x,entry);
+          sum.set(position,entry);
         }
       }
       counter.textContent=selected+' / '+slider.max;
       function line(el,label,values) {
         el.firstElementChild.textContent=label;
         const cells=document.createDocumentFragment();
-        for(const [x,{bit,id,match}] of values) {
+        const center=radius+1;
+        const origin=document.createElement('i');
+        origin.title='Центр';
+        origin.setAttribute('aria-hidden','true');
+        cells.append(origin);
+        for(const [position,{bit,id,match}] of values) {
+          const [dx,dy,arrow]=arms[position%4],distance=1+Math.floor(position/4);
           const cell=document.createElement('span');
-          cell.style.gridColumn=x+radius+1;
+          cell.style.gridColumn=center+dx*distance;
+          cell.style.gridRow=center+dy*distance;
+          cell.title=label+' · '+arrow+' '+distance+' · '+bit;
           cell.textContent=bit;
           cell.dataset.bit=bit;
           lightMatch(cell,id===undefined ? match : matchOf(id),current);
@@ -698,7 +703,7 @@
         }
         el.lastElementChild.replaceChildren(cells);
       }
-      line(lines[0],'Строка '+selected,rows[selected]);
+      line(lines[0],'Строка '+selected+' '+arms[(selected-1)%4][2],rows[selected]);
       line(lines[1],'XOR 1–'+selected,sum);
     }
     const scroll=panel.querySelector('.ls-top-scroll'), play=panel.querySelector('[data-play]');
@@ -758,7 +763,7 @@
         if(!panel.hidden) draw();
       },
       hide(){ pause(); panel.hidden=true; },
-      update(n,visit) {
+      update(n,visit,reverseRow) {
         const last=Math.min(256,n);
         const previousRadius=radius;
         if(last===1) pause();
@@ -769,14 +774,22 @@
         rows=[null];
         radius=4;
         for(let i=1;i<=last;i++) {
-          const row=new Map();
-          visit(i,(x,bit,id)=>{
-            row.set(x,{bit:Number(bit),id});
-            radius=Math.max(radius,-x,x+1);
-          });
+          // Rotate whole rows around a common empty centre. Preserve spacing
+          // between bits and keep different arms disjoint in the XOR sum.
+          const cells=[];
+          visit(i,(x,bit,id)=>cells.push({x,bit:Number(bit),id}));
+          const direction=reverseRow(i) ? -1 : 1;
+          cells.sort((a,b)=>direction*(a.x-b.x));
+          const row=new Map(), arm=(i-1)%4;
+          for(const {x,bit,id} of cells) {
+            const offset=Math.abs(x-cells[0].x);
+            row.set(4*offset+arm,{bit,id});
+            radius=Math.max(radius,offset+1);
+          }
           rows.push(row);
         }
-        panel.style.setProperty('--slots',radius*2);
+        panel.style.setProperty('--slots',radius*2+1);
+        panel.style.setProperty('--center',radius+1);
         const recenter=panel.hidden || previousRadius!==radius;
         panel.hidden=false;
         draw();
@@ -901,7 +914,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1182" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1183" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1760,16 +1773,18 @@
         const bitEnd=order.length+(projectBits() ? 1+2*projectionRadius() : 0)
           +(showIndex()?indexWidth():0);
         const onesStart=bitEnd+(projectBits() ? (serial?3:1) : 0);
-        const gap=Number(ones && !!team.firstGap && b===0);
-        const extent=ones ? Math.max(2*gap,onesLength(Math.min(n,(b+1)*length))) : 0;
+        const units=ones ? onesLength(Math.min(n,(b+1)*length)) : 0;
+        // Runs alternate digits and blue spaces. A moving 1 uses the next
+        // existing slot (even a zero), with room for one extra at the end.
+        const extent=ones ? (rotating() ? units+1 : units*2) : 0;
         // Row numbers already occupy the gap before the ones table.
-        const onesData=onesStart+(team.rowSync ? 1 : 2)+gap;
+        const onesData=onesStart+(team.rowSync ? 1 : 2);
         // Leave room on both sides for the full run at every Excel stage.
         const extra=swinging() ? Math.max(0,swingState(Math.min(n,(b+1)*length)).right-Math.floor(order.length/2))
           : unitPane ? Math.max(0,unitLength(Math.min(n,(b+1)*length))-Math.floor(order.length/2))
           : accumulate ? Math.min(n,(b+1)*length) : 0;
         const wing=comparing() ? Math.max(0,comparisonHalf-order.length/2) : extra+Number(readEdges());
-        groups.push({offset:offset+wing,wing,order,depth:order.filter(r=>r>=0).length,bitEnd,onesStart,onesData,extent,gap});
+        groups.push({offset:offset+wing,wing,order,depth:order.filter(r=>r>=0).length,bitEnd,onesStart,onesData,extent,units});
         // Reserve the full width even when the trace is only one cell long.
         // The parity column belongs to the far edge of each bit-trail band.
         offset+=2*wing+Number(showTrail())+(ones ? onesData+extent+(oddRows?2:0) : onesStart)+(showIndex()?0:1);
@@ -2019,7 +2034,7 @@
       ['runResult',1,'Ч','По следу. Нечётное количество единиц даёт 1, чётное даёт 0']
     ];
     const comparisonHalf=comparisonFields.reduce((size,field)=>size+field[1],0)/2;
-    function totalsFor({bitEnd,onesData,extent,depth,gap}) {
+    function totalsFor({bitEnd,onesData,extent,depth}) {
       if(comparing()) {
         let at=depth-comparisonHalf;
         return comparisonFields.map(([key,width,label,title])=>{
@@ -2035,7 +2050,7 @@
       }
       if(projectBits()) add(bitEnd,'bits',serial);
       if(ones) {
-        fields.push({at:onesData-1-gap,key:'ones',label:'Σ1',title:'Количество единиц',width:1});
+        fields.push({at:onesData-1,key:'ones',label:'Σ1',title:'Количество единиц',width:1});
         if(oddRows) fields.push({at:onesData+extent,key:'onesSum',label:'Σ',title:'Сумма подписей',width:2});
       }
       return fields;
@@ -2108,6 +2123,23 @@
         col.append(box);
       }
     }
+    function drawBlueSpace(col,i,section,ring,length) {
+      if(ring.head>=length) return;
+      const next=ring.head+1;
+      const zero=next<length && ring.at(next)===0;
+      if(zero && oddRows) return; // tint the numbered cell itself
+      const slot=document.createElement('div');
+      slot.className='ls-blue-space';
+      slot.style.setProperty('--at',section.onesData+next);
+      slot.dataset.n=i;
+      slot.title=zero ? 'Пустота на нуле' : 'Пустота после единицы';
+      if(zero) {
+        const digit=document.createElement('span');
+        digit.textContent='0';
+        slot.append(digit);
+      }
+      col.append(slot);
+    }
     function paintOnes(col,i,section) {
       const length=Math.min(onesLength(i),onesSlider.valueAsNumber);
       const ring=rotating() ? ringRow(i,traceTick) : null;
@@ -2117,9 +2149,12 @@
         col.dataset.shown=key;
         const run=col.querySelector('.ls-ones-run');
         run.toggleAttribute('data-vacant',vacant);
+        col.querySelector('.ls-blue-space')?.remove();
         col.querySelector('.ls-ring-gap')?.remove();
-        if(ring && ring.gap>=0 && ring.gap<length) drawRingGap(col,section.onesData+ring.gap);
         if(ring) {
+          if(ring.gap>=0 && ring.gap<length && ring.gap!==ring.head+1)
+            drawRingGap(col,section.onesData+ring.gap);
+          drawBlueSpace(col,i,section,ring,length);
           run.style.setProperty('--ring-blank',ring.blank);
           run.style.setProperty('--ring-limit',i===2 ? 0 : i-1);
           run.style.setProperty('--ring-head',ring.head);
@@ -2136,8 +2171,9 @@
       const scroll=vertical?view.scrollLeft:view.scrollTop;
       const room=vertical?view.clientWidth:view.clientHeight;
       const base=section.offset+section.onesData;
-      const lo=Math.max(1,Math.floor(scroll/side)-base);
-      const hi=side<5?0:Math.min(length,Math.ceil((scroll+room)/side)-base+1);
+      const pitch=ring ? 1 : 2;
+      const lo=Math.max(1,Math.floor((scroll/side-base)/pitch));
+      const hi=side<5?0:Math.min(length,Math.ceil(((scroll+room)/side-base+1)/pitch)+1);
       const range=lo+'/'+hi+'/'+key;
       if(run.dataset.range===range) return;
       run.dataset.range=range;
@@ -2145,15 +2181,17 @@
       for(let k=lo;k<=hi;k++) {
         const cell=document.createElement('span');
         cell.dataset.n=i;
-        cell.style.setProperty('--k',k-1);
+        const slot=pitch*(k-1)-Number(vacant && k>1);
+        cell.style.setProperty('--k',slot);
         const bit=ring ? ring.at(k-1) : vacant && k===1 ? 0 : 1;
         if(bit==='') continue;
+        if(ring && slot===ring.head+1) cell.classList.add('ls-blue-zero');
         cell.title='Бит '+bit+' · № '+(2*k-1);
         labelWithBit(cell,bit,bit*(2*k-1));
         run.append(cell);
       }
     }
-    function buildOnes({offset,onesStart,onesData,extent}) {
+    function buildOnes({offset,onesStart,onesData,extent,units}) {
       const at=offset+onesStart;
       const grid=document.createElement('div');
       grid.className='ls-ones-grid';
@@ -2161,12 +2199,12 @@
       grid.style.setProperty('--extent',extent+onesData-onesStart-1);
       plane.append(grid);
       // Keep the header bounded for the long, scrollable scale.
-      const stride=Math.max(1,Math.ceil(extent/256));
-      for(let k=0;k<=Math.min(extent,onesLength(n));k+=stride) {
+      const stride=Math.max(1,Math.ceil(units/256));
+      for(let k=0;k<=units;k+=stride) {
         if(!k && team.rowSync) continue;
         const label=document.createElement('span');
         label.className='ls-weight ls-ones-label';
-        label.style.setProperty('--at',k ? offset+onesData+k-1 : at);
+        label.style.setProperty('--at',k ? offset+onesData+(k-1)*(rotating()?1:2) : at);
         label.style.setProperty('--digits',String(k).length);
         label.textContent=k || '№';
         rowLabels.append(label);
@@ -2439,7 +2477,7 @@
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
-      const key=[vertical,upward,compact,perBand,bands,team.rowSync,onePane && team.firstGap,display,ones,byBits,oddRows,serial,checker,lift,showTrail(),swinging(),showBitParity(),accumulate,unitStep,cycle,parityMode,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
+      const key=[vertical,upward,compact,perBand,bands,team.rowSync,onePane && rotating(),display,ones,byBits,oddRows,serial,checker,lift,showTrail(),swinging(),showBitParity(),accumulate,unitStep,cycle,parityMode,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
         sections=plan.groups;
@@ -2448,7 +2486,7 @@
         if(bitPane) {
           if(checker || lift) topView.update(n,(i,put)=>{
             eachProjectedBit(i,(row,id,digit)=>put(bitPosition(i,row)-projectionOrigin(),digit,id));
-          });
+          },i=>!packed && !lift && towardTop(!!(i&1)));
           else topView.hide();
         }
         if(bitPane && team.sizing && !searchBox.hidden) {
@@ -2713,7 +2751,6 @@
           if(i===2 && primary) drawGap(col,line,null,true);
           if(i===1 && !comparing()) {
             if(main) drawGap(col,line);
-            else if(ones) drawGap(col,section.onesData);
             else if(projectBits()) {
               // Packed projections can already contain a bit from another row.
               const occupied=new Set();
@@ -3598,13 +3635,15 @@
       board,name,settings,layout,sizeBox,viewBox,jumpBox,searchBox,searchToggle,toggleSearch,setStage,
       setTraceProgress(tick,traceCycle) {
         if(traceTick===tick && cycle===traceCycle) return;
-        const redraw=rotating() || traceTick===1 || tick===1;
+        const previousRing=rotating();
+        const redraw=previousRing || traceTick===1 || tick===1;
         traceTick=tick;
         cycle=traceCycle;
         board.toggleAttribute('data-ring',rotating());
         board.toggleAttribute('data-trace-progress',tick!==null);
         board.style.setProperty('--trace-cells',Math.max(1,tick || 0));
-        if(ones && (redraw || rotating())) {
+        if(ones && previousRing!==rotating()) layout();
+        else if(ones && (redraw || rotating())) {
           updateOnesTotal();
           paint();
         }
