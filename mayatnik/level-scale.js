@@ -1521,7 +1521,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1224" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1225" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2173,14 +2173,9 @@
     const firstLevel=()=>showSteps() && stage===1;
     let currentStep=integer(resume?.settings.currentStep ?? query?.get('currentStep'),1,n,1);
     let stepPreview=null;
-    // The four-column path shares the original row IDs. Only the
-    // separate square at the right follows the current step.
-    const pathColumns=[1,4,2,3];
-    const stepGap=1;
-    // Balance the two central blocks with the same space on both outer sides.
+    // The assembly and the scale use the same local column coordinates.
+    const stepGap=1, assemblyGap=12;
     const stepMargin=stepGap+2+stepGap;
-    // Reserve the same 12 cells before the first split and at every level.
-    const scaleStart=stepMargin+pathColumns.length+12;
     let movingSquare=0;
     // The scale starts in row 0, the separate step square in row 1.
     function addScaleZeros() {
@@ -2189,7 +2184,9 @@
       const section=sections[bandOf(2)];
       const line=contour(2,section).line;
       const moved=section.aligned?.locate(scaleId(2,line));
-      placeZero(section.offset+(moved?.p ?? line));
+      const at=moved?.p ?? line;
+      placeZero(section.offset+at);
+      if(stepPreview) placeZero(stepMargin+at).classList.add('ls-step-zero');
     }
     function placeZero(at,slot=0) {
       const cell=document.createElement('span');
@@ -2208,7 +2205,7 @@
     function mountSteps() {
       const head=document.createElement('div');
       head.className='ls-steps-head';
-      head.innerHTML='<b class="ls-path-title" title="Столбцы по кругу: 1, 4, 2, 3">'+pathColumns.join('·')+'</b>'+
+      head.innerHTML='<b class="ls-path-title" title="Положения чисел и нулей основной шкалы в квадратах 2×2">Сборка</b>'+
         '<div><output aria-live="polite"></output>'+
         '<button type="button" title="Предыдущий шаг" aria-label="Предыдущий шаг без следа">‹</button>'+
         '<button type="button" title="Следующий шаг" aria-label="Следующий шаг без следа">›</button></div>';
@@ -2225,19 +2222,19 @@
         parent.append(cell);
         return cell;
       }
-      function makeSquare(start,tag='div') {
+      function makeSquare(start,tag='div',parent=track) {
         const box=document.createElement(tag);
         box.className='ls-step-square';
         box.style.setProperty('--start',start);
-        track.append(box);
+        parent.append(box);
         return box;
       }
-      function setCell(cell,i) {
+      function setCell(cell,i,x=Number(i%2===0),value=i) {
         cell.dataset.n=i;
         cell.toggleAttribute('data-even',i%2===0);
         cell.toggleAttribute('data-muted',!marked[i]);
-        cell.firstElementChild.textContent=i;
-        cell.style.setProperty('--x',Number(i%2===0));
+        cell.firstElementChild.textContent=value;
+        cell.style.setProperty('--x',x);
         colorLevel(cell,branch(i));
       }
       const square=makeSquare(movingSquare-stepMargin,'button');
@@ -2264,15 +2261,33 @@
       square.onpointerdown=e=>e.stopPropagation();
       forward.onclick=square.onclick=()=>move(1);
       update();
-      function addRow(i) {
-        // Even numbers occupy the lower right corner, odd ones the lower left.
-        const column=pathColumns[(i-1)%pathColumns.length];
-        const box=makeSquare(column-1-Number(i%2===0));
-        box.style.setProperty('--y',slotOf(i)-1);
-        const framed=makeCell(box);
-        setCell(framed,i);
-        framed.title='№ '+i+' · столбец '+column;
-        return {box,framed};
+      function addRow(i,line,section) {
+        const row=document.createElement('div');
+        const cells=[], slot=slotOf(i);
+        function place(p,id,number) {
+          const source=owner(id);
+          let digit;
+          if(number) {
+            const corner=Number(p>=section.depth);
+            const start=clamp(p-corner,0,section.order.length-2);
+            const box=makeSquare(start,'div',row);
+            box.style.setProperty('--y',slot-1);
+            digit=makeCell(box);
+            setCell(digit,source,p-start);
+            digit.title='№ '+source+' · столбец '+(p+1);
+          } else {
+            digit=makeCell(row);
+            setCell(digit,source,p,0);
+            digit.style.setProperty('--slot',slot);
+            digit.setAttribute('data-zero','');
+            digit.title='№ '+source+' · пройденная клетка · 0';
+          }
+          cells.push(digit);
+        }
+        if(section.aligned) section.aligned.each(slot,place);
+        else eachScaleCell(i,line,section,place);
+        track.append(row);
+        return {row,cells};
       }
       return {movingCell,update,addRow};
     }
@@ -2484,7 +2499,8 @@
       }
       for(const [i,cell] of columns) {
         cell.setAttribute('aria-pressed',String(!!marked[i]));
-        cell.stepRow?.framed.toggleAttribute('data-muted',!marked[i]);
+        if(cell.stepRow) for(const digit of cell.stepRow.cells)
+          digit.toggleAttribute('data-muted',!marked[digit.dataset.n]);
         if(cell.parentElement.tinyStrip) cell.parentElement.tinyStrip.paint();
         else if(movedGrid() || align) for(const bit of cell.parentElement.querySelectorAll('[data-code],.ls-packed-cell'))
           bit.toggleAttribute('data-muted',!marked[bit.dataset.n]);
@@ -2651,6 +2667,11 @@
     // numbers, p across it. Arrows always refer to the screen, even with №1 below.
     const alongNumbers=()=>!centeredOnes() && (vertical ? align==='up' : align!=='up');
     const fromEnd=()=>align==='right' || (vertical && upward && align==='up');
+    function eachScaleCell(i,line,section,visit) {
+      const start=section.depth-1;
+      for(let p=Math.min(start,line);p<=Math.max(start,line);p++)
+        visit(p,scaleId(i,p),p===line);
+    }
     function alignedBand(section,base) {
       const count=Math.min(perBand,n-base+1);
       const along=alongNumbers(), reverse=fromEnd();
@@ -2683,10 +2704,7 @@
             for(const [p,reflected] of [...maskRows(slot,bandOf(base))].sort(([a],[b])=>a-b))
               add(p,scaleId(i,p,extra),!extra && p===line,reflected);
           } else if(scaleTrail()) {
-            // Pack the visited cells in spatial order. Only the head carries the number.
-            const start=section.depth-1;
-            for(let p=Math.min(start,line);p<=Math.max(start,line);p++)
-              add(p,scaleId(i,p),p===line);
+            eachScaleCell(i,line,section,add);
           } else add(line,scaleId(i,line),i&1);
         }
         if(!along && reverse && used<width) {
@@ -2843,7 +2861,7 @@
     function arrangeRows(length,trim) {
       const ordered=[...rows.keys()].sort((a,b)=>b-a);
       const groups=[];
-      let offset=showSteps() ? scaleStart : 0;
+      let offset=0;
       for (let b=0;b*length<n;b++) {
         if(bitPane && showIndex()) offset+=indexWidth();
         // When height is scarce, omit only rows with no numbers in this band.
@@ -2867,6 +2885,7 @@
           order=[...new Set([...order,...order.map(r=>-r)])].sort((a,b)=>b-a);
         }
         if(!main) order=[];
+        if(showSteps()) offset=stepMargin+order.length+assemblyGap;
         const bitEnd=order.length+(projectBits() ? 1+2*projectionRadius() : 0)
           +(primary && showIndex()?indexWidth():0);
         const onesStart=bitEnd+(projectBits() ? (serial?3:1) : 0);
@@ -3574,7 +3593,7 @@
       if(showSteps()) {
         movingSquare=plan.lines-stepMargin+stepGap;
         sheet.style.setProperty('--path-start',stepMargin);
-        sheet.style.setProperty('--path-width',pathColumns.length);
+        sheet.style.setProperty('--path-width',plan.groups[0].order.length);
         sheet.style.setProperty('--step-at',movingSquare-stepMargin);
       }
       sheet.style.setProperty('--number-size',font+'px');
@@ -3950,7 +3969,7 @@
       last=complete ? n : clamp(end,first,n);
       const lo=Math.max(1,first-2), hi=Math.min(n,last+2);
       for(const [i,cell] of columns) if(i<lo || i>hi) {
-        cell.stepRow?.box.remove();
+        cell.stepRow?.row.remove();
         cell.parentElement.remove();
         columns.delete(i);
         if(edgeCells.has(i)) {
@@ -3980,7 +3999,7 @@
           cell=document.createElement('button');
           cell.type='button';
           cell.dataset.n=i;
-          if(stepPreview) cell.stepRow=stepPreview.addRow(i);
+          if(stepPreview) cell.stepRow=stepPreview.addRow(i,line,section);
           if(hasScaleBits() && !align) cell.dataset.scaleId=scaleId(i,line);
           cell.toggleAttribute('data-even',i%2===0);
           renderNumber(cell,i,r);
@@ -4001,7 +4020,10 @@
             if((accumulate && (i!==1 || display!=='excel')) || unitPane) drawAccumulation(col,i,line);
             if(unitPane && originVacant(i)) drawVacatedCell(col,i,section.depth-1);
           }
-          if((scaleTrail() || showTrail()) && !align) drawTrail(col,i,r,section.depth,top,bottom);
+          if(scaleTrail() && !align) eachScaleCell(i,line,section,(p,id,number)=>{
+            if(!number) drawVacatedCell(col,i,p);
+          });
+          if(showTrail() && !align) drawTrail(col,i,r,section.depth,top,bottom);
           if(section.edges) drawEdges(section,i,line,top,bottom);
           if(showIndex()) {
             const index=document.createElement('span');
@@ -4880,7 +4902,7 @@
     }
     function paintSearch(cell,i) {
       if(onePane) return;
-      if(cell.stepRow) paintStep(cell.stepRow.framed,i);
+      if(cell.stepRow) for(const digit of cell.stepRow.cells) paintStep(digit,Number(digit.dataset.n));
       const current=bitPane ? hoveredHit || hits[hit] : externalHit;
       if(primary && (externalScale || cell.hasAttribute('data-scale-search'))) {
         cell.toggleAttribute('data-scale-search',!!externalScale);
