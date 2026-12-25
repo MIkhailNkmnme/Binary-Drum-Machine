@@ -167,6 +167,7 @@ window.HubOptics = function (options) {
     return target===canvas || target.id==="romb-field-stage" ||
       target.closest?.("#romb-field-actions .romb-field-action") ||
       (options.singleLens && target.matches?.("#romb-free-phases .romb-free-phase-scroll,#romb-free-phases .romb-free-phase-surface")) ||
+      (options.singleLens && target.closest?.("#romb-parity-strip .parity-side")) ||
       (secondary && target.tagName==="CANVAS" && target.closest(secondary));
   }
   // Transparent transport zones cover part of the field. Reserve a single
@@ -221,7 +222,7 @@ window.HubOptics = function (options) {
     updateScale();
     position(cx,cy);
   }
-  function show(open) {
+  function show(open,anchor) {
     if (!open && !lens) return;
     if (!open) {
       window.removeEventListener("pointermove", follow, true);
@@ -328,7 +329,12 @@ window.HubOptics = function (options) {
     });
     window.addEventListener("resize", resize);
     window.addEventListener("scroll", redraw, {passive:true});
-    position(cx ?? innerWidth / 2, cy ?? innerHeight / 2);
+    if (anchor?.width) {
+      const half=sizeOfLens()/(2*density());
+      const fit=(n,limit)=>clamp(n,half,Math.max(half,limit-half));
+      position(fit(anchor.left-6-half,innerWidth),fit(anchor.top+anchor.height/2,innerHeight));
+      if (!pinned) aim={x:innerWidth/2,y:innerHeight/2};
+    } else position(cx ?? innerWidth / 2, cy ?? innerHeight / 2);
     for (const name of ["click","dblclick"]) window.addEventListener(name,fieldClick,true);
     window.addEventListener("pointermove", follow, {capture:true, passive:true});
     window.addEventListener("pointerdown", follow, {capture:true, passive:true});
@@ -364,7 +370,7 @@ window.HubOptics = function (options) {
   function render() {
     if (!lens) return;
     const px=aim?.x ?? cx, py=aim?.y ?? cy;
-    const panel=options.phaseCanvasAt?.(px,py) ?? (aim && otherCanvas);
+    const panel=options.phaseCanvasAt?.(px,py) ?? (aim && otherCanvas?.isConnected && otherCanvas);
     source=(panel && panelSource(panel,px,py)) || mainSource;
     if (!source) return;
     const view=projection();
@@ -571,7 +577,7 @@ window.HubOptics = function (options) {
     phaseMixer, rasterOffset,
     beginFrame() { sampled=false; },
     finishFrame(context,rotated) {
-      if (!lens || (sampled && !rotated)) return;
+      if (!lens || (sampled && !rotated && !options.overlayActive?.())) return;
       if (otherCanvas && aim) { render(); return; }
       if (!canvas.width || !canvas.height || !canvas.getClientRects().length) return;
       const image=context.getImageData(0,0,canvas.width,canvas.height);

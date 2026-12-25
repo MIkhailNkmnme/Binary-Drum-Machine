@@ -448,6 +448,7 @@
 
   function mount({board,settings,traceFieldOutline,previewStorage,levelGroups,levelDock,afterReturn,levelRail,activateStep,paletteBounds,grid,gridItems,redraw,options,select,setMix,setActive,onOpenChange,colour,bitAt,originalInk,outsideParity}) {
     const el=(tag,props={})=>Object.assign(document.createElement(tag),props);
+    const desk=grid ? window.RhombRanks : null;
     const root=el('section',{id:'romb-parity-strip'});
     root.setAttribute('aria-label','Чётные и нечётные уровни по разрядам');
     root.setAttribute('role','region');
@@ -608,7 +609,7 @@
     let columnMode=false, stack=null, mixOnly=false;
     const stacked=()=>columnMode && onField() && !mixOnly;
     function syncMixLayout(mixing) {
-      const only=onField() && mixing;
+      const only=onField() && (desk ? desk.solo || (columnMode && mixing) : mixing);
       if (mixOnly===only) return;
       mixOnly=only;
       root.toggleAttribute('data-mix-only',only);
@@ -627,7 +628,7 @@
     // Two independent masks select the union on the main field. A deliberate
     // queue step temporarily restores the individual previews.
     const rankRows=[];
-    let mixButton, rankState;
+    let mixButton, rankState, lockedGrid=null;
     const marked=(masks,side,n)=>!!bitAt(masks[side],n);
     function changeRanks(side,lo,hi,add) {
       queue?.stop();
@@ -637,14 +638,14 @@
         const bit=1<<(n-1);
         next[side]=(add ? next[side]|bit : next[side]&~bit)>>>0;
       }
-      setMix(next,enabled);
+      setMix(next,enabled || !!desk);
     }
     function refreshRanks() {
       if (!mixButton) return;
       const o=rankState=options();
       if (mixButton.getAttribute('aria-pressed')!==String(o.mixing)) {
         mixButton.setAttribute('aria-pressed',String(o.mixing));
-        mixButton.title=o.mixing ? 'Вернуть миниатюры и одиночный разряд' :
+        mixButton.title=desk ? 'Выбирать несколько разрядов для общего поля' : o.mixing ? 'Вернуть миниатюры и одиночный разряд' :
           'Скрыть миниатюры и показать только отмеченные разряды';
       }
       for (const row of rankRows) row.refresh();
@@ -658,7 +659,9 @@
       mixButton.onclick=()=>{
         const enable=!options().mixing;
         queue?.stop();
-        setMix(options().rankMix.masks.slice(),enable);
+        const masks=options().rankMix.masks.slice(), part=options().parityOnly;
+        if (desk && enable && part && !masks.some(Boolean)) masks[part.side]=(1<<(part.depth-1))>>>0;
+        setMix(masks,enable);
       };
       for (const side of [1,0]) {
         const label=side ? 'Нечётные' : 'Чётные';
@@ -672,7 +675,35 @@
           apply:(lo,hi,add)=>changeRanks(side,lo,hi,add)
         });
         rankRows.push(row);
-        if (side) scales.append(mixButton);
+        if (side) {
+          const tools=el('div',{className:'rank-actions'});
+          const lock=el('button',{type:'button',className:'rank-mix gz-hx',textContent:'Фикс'});
+          lock.setAttribute('aria-label','Закрепить размеры и места миниатюр при воспроизведении');
+          lock.setAttribute('aria-pressed',String(!!desk?.dedicated));
+          lock.onclick=()=>{
+            if (!snapshot) return;
+            lockedGrid=lockedGrid ? null : {depth:cards.length,ratio:aspect()};
+            lock.setAttribute('aria-pressed',String(!!lockedGrid));
+            root.toggleAttribute('data-grid-fixed',!!lockedGrid);
+            inlineKey='';
+            if (!lockedGrid) sync(snapshot,unlockedDepth);
+            else arrange();
+            redraw?.();
+          };
+          const openRanks=el('button',{type:'button',className:'rank-mix gz-hx',textContent:'Разряды ↗'});
+          openRanks.setAttribute('aria-label','Открыть это поле в плеере разрядов и XOR');
+          openRanks.onclick=()=>board.dispatchEvent(new CustomEvent('romb-open-ranks'));
+          tools.append(lock,mixButton);
+          if (desk) desk.mount({tools,levelRail,options,setMix,lock,openRanks,
+            resetGeometry(){lockedGrid=null;inlineKey='';},
+            refresh(){
+            inlineKey='';
+            if (snapshot) sync(snapshot,unlockedDepth);
+            redraw?.();
+          }});
+          else lock.remove();
+          scales.append(tools);
+        }
       }
     }
     const queue=levelRail && createQueue(levelRail,previewStorage,activateStep);
@@ -1026,8 +1057,9 @@
       const width=Math.max(1,right-left), cx=w/2;
       const fitWidth=mixOnly ? Math.max(1,width-2) : Math.min(width*.48,h*.74/ratio);
       const fitHeight=mixOnly ? Math.max(1,h-2) : fitWidth*ratio;
-      const fieldW=displayW ? displayW+2 : fitWidth;
-      const fieldH=displayH ? displayH+2 : fitHeight;
+      const fixed=!!lockedGrid && !mixOnly;
+      const fieldW=displayW && !(fixed && autoFit) ? displayW+2 : fitWidth;
+      const fieldH=displayH && !(fixed && autoFit) ? displayH+2 : fitHeight;
       // Reserve stable thumbnail slots. The main raster may extend under
       // them, and every edge can still be panned back into the clear opening.
       panLimit=Math.max(0,(fieldW-(mixOnly ? width : fitWidth))/2);
@@ -1083,10 +1115,11 @@
       const x=frame.left+rows.clientLeft+2+cx, y=frame.top+2+top-rows.scrollTop;
       const visibleTop=Math.max(frame.top+2,y);
       const halfView=Math.min(width/2,fieldW/2+Math.abs(panX));
-      updateArea({column:false,mixOnly,left:x-halfView,right:x+halfView,top:visibleTop,
+      updateArea({column:false,mixOnly,fixed,left:x-halfView,right:x+halfView,top:visibleTop,
         bottom:Math.max(visibleTop,Math.min(frame.bottom-2,y+fieldH)),playerTop:frame.bottom,
         fitWidth,fitHeight,viewportHeight:Math.max(1,Math.min(h,below)-2),centerX:x+panX,centerY:y+fieldH/2});
     }
+    const aspect=()=>bounds.reduce((sum,b)=>sum+(b.turns%2 ? b.width/b.height : b.height/b.width),0);
     function arrange(){
       if (!isOpen() || !cards.length || !bounds.length) return;
       const only=options().parityOnly;
@@ -1099,7 +1132,7 @@
       const w=rows.clientWidth-4;
       const h=(stacked() ? root.clientHeight-(levelRail?.offsetHeight || 0) : rows.clientHeight)-4;
       if (w<1 || h<1) return;
-      const ratio=bounds.reduce((sum,b)=>sum+(b.turns%2 ? b.width/b.height : b.height/b.width),0);
+      const ratio=lockedGrid?.ratio || aspect();
       root.toggleAttribute('data-comparing',compare);
       const mono=onField() && !stacked();
       const selectable=mono && !mixOnly;
@@ -1260,7 +1293,7 @@
       }
     }
     function open(){
-      if (isOpen()) return close();
+      if (isOpen()) return desk?.dedicated ? desk.toggleGallery() : close();
       controlsOnly=false;
       root.hidden=false;
       syncLayout();
@@ -1270,6 +1303,7 @@
     }
     // Focus often moves to the canvas, the player or the launcher while the strip stays open.
     function exitStrip(event){
+      if (desk?.dedicated) return;
       if (event.key!=='Escape' || event.defaultPrevented || event.isComposing || event.repeat ||
           !isOpen() || event.target.ownerDocument?.querySelector('dialog[open]') ||
           board.closest('.romb-zen:not(.romb-zen-controls)')) return;
@@ -1294,6 +1328,7 @@
       }
     }
     function choose(part){
+      if (desk?.take(part)) return;
       const old=options().parityOnly;
       // A click in a lower row must bring the chosen picture back into view.
       if (onField() && !stacked() && fieldArea &&
@@ -1655,7 +1690,14 @@
       caption.textContent='Ожидание кадра';
     }
     const fmt=new Intl.NumberFormat('ru-RU');
+    let unlockedDepth=1;
     function sync(current,maxDepth,refreshTrack=false){
+      if (!refreshTrack) unlockedDepth=maxDepth;
+      if (desk && !lockedGrid && desk.fixed && current?.sources.length) {
+        lockedGrid={depth:Math.max(8,maxDepth),ratio:0};
+        root.setAttribute('data-grid-fixed','');
+      }
+      if (lockedGrid) maxDepth=lockedGrid.depth;
       const o=options(), only=o.parityOnly;
       syncMixLayout(o.mixing);
       refreshRanks();
@@ -1677,6 +1719,9 @@
       const source=current.sources[0];
       if (track && track.left+track.width<=source.W && track.top+track.height<=source.H) bounds=[track];
       else if (current!==snapshot || refreshTrack || previous[0]?.turns!==undefined) bounds=current.sources.map(extent);
+      if (lockedGrid && !lockedGrid.ratio) {
+        lockedGrid.ratio=track || (bounds[0].width>1 && bounds[0].height>1) ? aspect() : source.H/source.W;
+      }
       const layoutChanged=refreshTrack || cards.length!==maxDepth || previous.length!==bounds.length ||
         bounds.some((b,i)=>b.width!==previous[i].width || b.height!==previous[i].height);
       snapshot=current;

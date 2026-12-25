@@ -908,7 +908,7 @@
     .romb-draft-two .romb-compact-transport #romb-frame-control::after {
       content:""; position:absolute; z-index:-1; pointer-events:none; inset-block:0;
       left:var(--frame-gap-left,0px); width:var(--frame-gap-width,0px);
-      background:rgb(67 232 134 / 24%);
+      background:rgb(77 166 227 / 24%);
     }
     .romb-compact-transport :is(.romb-frame-progress,.romb-speed-progress) { background:none; }
     #rhomb-pendulum .romb-compact-transport #romb-hub-brand-anchor .romb-brand-frame-value::before {

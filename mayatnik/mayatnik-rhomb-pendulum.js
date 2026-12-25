@@ -42,6 +42,9 @@
   let constructionWidthCache = null;
   const inline = root.hasAttribute("data-romb-inline");
   const query = new URLSearchParams(location.search);
+  const rankDesk=draftTwo && window.RhombRanks;
+  const rankPlayer=rankDesk?.dedicated ? rankDesk : null;
+  if (rankPlayer) document.documentElement.classList.add("romb-rank-player");
   const hubMode = query.get("hub");
   const hubFour = !inline && hubMode === "four";
   const hubScene = !inline && window.parent !== window && hubMode === "scene";
@@ -695,7 +698,7 @@
   }
   const scenePlayer = stackPane || draftTwo && query.get("player") === "universal" &&
     window.frameElement?.id === "universalStage";
-  const mainTab = pairwiseLowerByDefault && (window.parent === window || scenePlayer) && !assemblyFormat;
+  const mainTab = pairwiseLowerByDefault && (window.parent === window || scenePlayer || !!rankPlayer) && !assemblyFormat;
   // The field and grid are interactive canvases. Leave the browser's
   // link and editing menus and the group header's own right click intact.
   if (draftTwo && mainTab && !scenePlayer) {
@@ -707,7 +710,7 @@
   const frameStrip=draftTwo && mainTab && !scenePlayer && window.RhombSideFrames?.create();
   let syncSeedPanel;
   let sideBuffer=null, beforeStrip=null;
-  let inkLab = draftTwo && mainTab && (!scenePlayer || stackPane) ? window.RhombInkLab?.create() : null;
+  let inkLab = draftTwo && mainTab && (!scenePlayer || stackPane) ? window.RhombInkLab?.create(rankPlayer ? {storage:"zerk.romb2.ranks.ink"} : {}) : null;
   // Ручной ход заменяет один автоматический проход, обе координаты относятся
   // к одному кадру. Позиции сохраняются относительно середины поля.
   let manualTurns=[],manualFilm,manualRoute,manualSegment,triangleGuides=true,guideButton,guideStrip,guidePast;
@@ -2675,7 +2678,7 @@
 
   function save() {
     statisticsPaintRevision++;
-    if (assemblyFormat || variantPane || scenePlayer) return;
+    if (assemblyFormat || variantPane || scenePlayer || rankPlayer) return;
     if (hubFour) {
       try { localStorage.setItem(hubStepKey, String(stepCount())); } catch { /* Optional preferences. */ }
       return;
@@ -3509,6 +3512,7 @@
   }
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, keepFilm = false, wallpaper = false} = {}) {
+    if (rankDesk && shared?.settings && !privateRunDepth && !keepScale) rankDesk.clearScene();
     if (frameStrip && !privateRunDepth) {
       frameStrip.clear();
       sideBuffer=beforeStrip=null;
@@ -13890,7 +13894,7 @@
   }
 
   function paintScene() {
-    let nativeField=null, nativeEnd=0;
+    let nativeField=null, nativeEnd=0, rankSource=null;
     const previousRows = paintScene.packed;
     const previousSource = renderingPhaseSource;
     renderingPhaseSource = false;
@@ -13951,6 +13955,12 @@
         if (hold && !hold.hidden && options.foldHold<0) hold.disabled=!frame || !!recording || !!liveRecorder?.active || !!fieldResize;
       }
       // Share the visible fold before the finally block restores the physical field.
+      const rankArea=rankDesk && inkLab?.levels && !privateRunDepth && !wave && !selectedAssembly && field?.ink && inkLab.stripViewport();
+      if (rankArea && !rankArea.column) {
+        // Previews above retain the live source. Only the displayed field is composed.
+        rankSource=field;
+        field=rankDesk.compose(field,frame,fieldColumns().origin,fieldRowOrigin(),seekTarget);
+      }
       if (!privateRunDepth) liveRelief?.update(!!nativeField);
       if (hubFour) {
         hubRenderer?.render(field, branches[1].column, branches[0].column, hubAxes && frame > 0, hubVertical);
@@ -14090,7 +14100,7 @@
       const hasMainField = fieldActions && (mainTab || hubPlayer) && !wave && !compare && !phaseField && !assembly && !isolated && !four && !wholeStudy && !rhombLayout && !cycling;
       const printedField = hasMainField ? motionFieldBounds() : null;
       const axes = printedField && fieldAxesOrigin(printedField);
-      let stripBox = inkLab?.levels && hasMainField && !view.gifCrop.enabled && !builder?.active &&
+      let stripBox = inkLab?.levels && hasMainField && !view.gifCrop.enabled && (!builder?.active || rankDesk) &&
         !manualFilm?.active && !fixedVideoFormat() && inkLab.stripViewport?.();
       let pinned=null, tapeTop=0;
       if (!privateRunDepth && (hubPlayer || (draftTwo && mainTab)) && !hubSnapshot && window.RhombBitTape) {
@@ -14144,12 +14154,16 @@
         // the players even when the standalone camera defaults to 1:1.
         const rows=fieldTurn?.odd ? viewWidth : viewHeight;
         const room=Math.max(1,Math.floor(stripBox.viewportHeight*ratio));
+        if (stripBox.fixed) {
+          const fit=Math.min(fitBox.right*ratio/viewWidth,fitBox.bottom*ratio/viewHeight);
+          if (fit>0) stripFit=fit>=1 ? Math.floor(fit) : 1/Math.ceil(1/fit);
+        }
         if (zoomMode!=="locked" && !zoomLocks[zoomWorkspace()] && rows*stripFit>room)
           stripFit=1/Math.ceil(rows/room);
         if (stripZoom!==null) stripZoom=limitPixelScale(stripZoom,view);
         selectedScale=stripShownScale=stripZoom ?? stripFit;
         const unit=selectedScale/ratio;
-        inkLab.setStripScale(unit,view.scale===null,(fieldTurn?.odd ? viewHeight : viewWidth)*unit,
+        inkLab.setStripScale(unit,stripBox.fixed ? stripZoom===null : view.scale===null,(fieldTurn?.odd ? viewHeight : viewWidth)*unit,
           (fieldTurn?.odd ? viewWidth : viewHeight)*unit);
         stripBox=inkLab.stripViewport() || stripBox;
         middle=fieldTurn?.active ? fieldTurn.logicalBox(stripBox) : stripBox;
@@ -14661,6 +14675,35 @@
       if (builder?.active && !raster.unfold && !wholeStudy && !rhombLayout && !view.gifCrop.enabled) {
         builder.paint(context,frame,{x:raster.x,y:raster.y,scale,ratio,square:options.square,originX:fieldColumns().origin,playing:playing || !!pending});
       } else builder?.hideMaps();
+      if (rankSource && compact && !privateRunDepth) {
+        // Sample projected cells using the very same row map and unfolding
+        // as the central raster. A held segment never reads the moving mix.
+        const raw=rankSource, square=options.square, range=fieldColumns(raw.W);
+        const selection=raster.selection && {...raster.selection};
+        if (selection?.unfold) {
+          const u=selection.unfold;
+          selection.unfold={...u,block:{...u.block,source:raw}};
+        }
+        rankDesk.paintTape({
+          box:stripBox,x:raster.x,y:raster.y,scale,
+          point(p) {
+            const q=fieldTurn?.active ? fieldTurn.logicalPoint(p) : p;
+            return {x:((q.x-rect.left)*w/rect.width-raster.x)/scale,
+              y:((q.y-rect.top)*h/rect.height-raster.y)/scale};
+          },
+          index(u,v) {
+            const column=square ? Math.floor((u-v)*Math.SQRT1_2) : u;
+            let row=square ? Math.floor((u+v+1)*Math.SQRT1_2) : v;
+            if (selection) {
+              if (selectedFieldBit(selection,row,column)===-2 || selection.old) return -1;
+              return selection.row*raw.W+selection.col;
+            }
+            if (raster.bounds.rowMap) row=raster.bounds.rowMap[row];
+            if (!(row>=0 && row<raw.H) || column<range.start || column>=range.end) return -1;
+            return row*raw.W+sourceColumn(column+range.origin,raw.W,range.band);
+          }
+        },context,inkLab.ink);
+      }
       // Only a one-to-one projection of the main field has an unambiguous
       // inverse for manual picking. fieldRaster already includes the row origin.
       if (fieldMask && hasMainField && !wholePair && !editConstruction && !trackEditing() &&
@@ -14670,6 +14713,7 @@
           square:options.square,origin:fieldColumns().origin,rowOrigin:fieldRowOrigin()};
       }
     } finally {
+      if (rankSource) field=rankSource;
       if (nativeField) {field=nativeField;endPaintedRow=nativeEnd}
       renderingPhaseSource = previousSource;
       paintScene.plainSample = previousSample;
@@ -19083,7 +19127,7 @@
     const dockBoxes = topTabs.some(t => t.edge === "bottom")
       ? dockParts.map(part => part.getBoundingClientRect()).filter(box => box.width && box.height) : [];
     for(const edge of tabEdges){
-      const tabs=topTabs.filter(t=>t.edge===edge);
+      const tabs=topTabs.filter(t=>t.edge===edge && (!rankPlayer || t.name==="levels"));
       if(!tabs.length)continue;
       const side=sideEdge(edge), length=side?innerHeight:width;
       const pad=side?Math.min(40,length/6):0;
@@ -19125,6 +19169,7 @@
         const offset=topTabOrder.indexOf(t.name)*pitch-phaseOffset;
         t.left=t.position===null ? (hubPlayer ? Math.round(width/2-span-42) : phaseLeft+offset)
           : Math.round(t.position*(length-t.width));
+        if (rankPlayer && t.position===null) t.left=Math.round(256/ratio-span/2);
       }
       tabs.sort((a,b)=>a.left-b.left);
       function pack(list,lo,hi) {
@@ -19305,7 +19350,7 @@
   }
 
   function mountTopTab(button,name,label,container=button,caption=label) {
-    const key = (hubPlayer ? "hub-" : "")+"romb-"+name+"-tab-position";
+    const key = (rankPlayer ? "ranks-" : hubPlayer ? "hub-" : "")+"romb-"+name+"-tab-position";
     button.className = "romb-top-tab";
     button.dataset.userLabel = "";
     button.dataset.rombTab = name;
@@ -20064,15 +20109,21 @@
         digitsEnabled:()=>!fullGuide || showBitDigits,
         onLensZoom:hubPlayer ? syncHubDigitShortcut : null,
         singleLens:draftTwo && !hubPlayer,
-        secondary:!hubPlayer && ".romb-free-phase-surface,.romb-free-phase-scroll,.romb-phase-image,#romb-phase-list figure,.romb-assembly-field",
+        secondary:!hubPlayer && ".romb-free-phase-surface,.romb-free-phase-scroll,.romb-phase-image,#romb-phase-list figure,.romb-assembly-field,#romb-parity-strip .parity-side",
+        overlayActive:()=>rankDesk?.tapeActive,
         phaseCanvasAt(x,y) {
-          if (!draftTwo || hubPlayer || !fieldBoard.hasAttribute("data-phase-field")) return null;
+          if (!draftTwo || hubPlayer) return null;
           // The visible phase surface can be inert or covered by transparent
           // player controls. The original field behind it remains measurable.
           const contains=node=>{
             const box=node?.getBoundingClientRect();
             return box && x>=box.left && x<box.right && y>=box.top && y<box.bottom;
           };
+          if (inkLab?.stripViewport?.()) {
+            const tile=document.elementsFromPoint(x,y).find(node=>node.matches("#romb-parity-strip .parity-side"));
+            if (tile) return Array.from(tile.querySelectorAll("canvas")).find(contains) ?? null;
+          }
+          if (!fieldBoard.hasAttribute("data-phase-field")) return null;
           if (fieldBoard.hasAttribute("data-phase-editor")) {
             const layer=freePhasePanel?.querySelector(".romb-free-phase-surface > canvas");
             return contains(layer) ? layer : null;
@@ -21608,7 +21659,7 @@
   }
 
   function saveReloadScene() {
-    if (scenePlayer) return;
+    if (scenePlayer || rankPlayer) return;
     try {
       const scene = capturePathScene();
       if (!scene.animatrix) scene.frame = draftTwo && mainTab && !frameSequenceActive()
@@ -22194,6 +22245,19 @@
   function loadShareScene(singlePendulum = false) {
     try {
       const scene = readShareScene();
+      if (rankPlayer) {
+        if (!scene || scene.animatrix || scene.settings.selectedAssembly)
+          throw Error("Выберите одиночное поле Ромба‑2.");
+        const ink=scene.ink || {};
+        scene.ink={...ink,mode:"levels",monochrome:false,scaleSelection:false};
+        if (!ink.rankMix?.enabled) {
+          const {depth,side}=ink.parityOnly || {depth:1,side:1}, masks=[0,0];
+          masks[side]=(1<<(depth-1))>>>0;
+          scene.ink.rankMix={enabled:true,masks};
+        }
+        scene.settings={...scene.settings,plainReducedZoom:true,allowReducedZoom:false,constructionBounds:false,
+          fixedExactZoom:false,byPass:false,showOverview:false,showStatistics:false,cornerPhases:false};
+      }
       restoreAppearance(scene?.appearance);
       if (scene?.ink) inkLab?.load(scene.ink,{persist:false});
       if (scene && hubScene && !hubPreset) {
@@ -23736,6 +23800,7 @@
       !recording && !liveRecorder?.active && !waitingForErasure;
     const shouldPaint = !seekingStrip && !fieldResize && !pendingAnimatrix && dirty &&
       (preview || (!preparingHubScene && !waitingForStep));
+    if (rankDesk && seekingStrip && !privateRunDepth) rankDesk.progress(frame);
     if (hubReverseGoal===null && (!shouldPaint || preview) && modernTransport && pending && seekTarget !== null) showSeekProgress(signedFrame(frame), signedFrame(seekTarget));
     if (shouldPaint) {
       dirty = false;
@@ -29210,7 +29275,7 @@
     });
   } else {
     forgetStoredTurns();
-    const reloadScene = mainTab && !scenePlayer && !copyDemo && !soundDemo ? readReloadScene() : null;
+    const reloadScene = mainTab && !rankPlayer && !scenePlayer && !copyDemo && !soundDemo ? readReloadScene() : null;
     if (copyDemo) {
       // Generate the original with the normal pendulum and Code engines before taking a snapshot.
       sharedScene=validateSharedScene({
@@ -29493,7 +29558,7 @@
       lensButton.addEventListener("click",()=>{
         const show=lensButton.getAttribute("aria-pressed")!=="true";
         lensButton.setAttribute("aria-pressed",String(show));
-        hubOptics.show(show);
+        hubOptics.show(show,lensButton.getBoundingClientRect());
       });
     }
     byId("romb-zoom-out").after(exactZoomButton);
@@ -31010,6 +31075,29 @@
   }
   mountTogglePointerState();
   updateSpeed();
+  fieldBoard.addEventListener("romb-open-ranks",()=>{
+    try {
+      if (!canShareScene() || fieldWave?.values || selectedAssembly)
+        throw Error("Для разрядов откройте одиночное поле.");
+      const link=new URL("razryady.html",location.href);
+      link.hash=new URL(sceneUrl(capturePathScene(true))).hash;
+      window.open(link.href,"_blank","noopener");
+    } catch (e) {showShareStatus(e.message);}
+  });
+  if (rankDesk) {
+    if (rankPlayer && !sharedScene) {
+      rankPlayer.error(shareStatus.textContent || "Не удалось открыть поле.");
+      return;
+    }
+    rankDesk.connect({
+      presets:(window.MayatnikRhombVideoPresets || []).filter(p=>p.sharedSnapshot && p.scene?.settings && !p.scene.animatrix && !p.scene.settings.selectedAssembly)
+        .map(({name,id})=>({name,id})),
+      stop,redraw,maxFrame,seek:n=>{stop();seek(n,0);redraw();},
+      visible:()=>{const box=inkLab?.levels && inkLab.stripViewport();return !!box && !box.column && !fieldWave?.values && !selectedAssembly;},
+      link:()=>new URL(sceneUrl(capturePathScene(true))).hash
+    });
+    if (rankPlayer) inkLab.ensureStrip();
+  }
   reset(referenceFrame ? undefined : sharedScene);
   if (hubPlayer) {
     window.captureHubDraftHash=()=>{
