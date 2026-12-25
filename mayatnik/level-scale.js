@@ -8,7 +8,10 @@
   // own range, with room for 34 levels and the final contour's extra row.
   const scaleBase=1<<24;
   const scaleId=(i,row,tail=0)=>scaleBase+i*128+row+64*tail;
-  const owner=id=>id>=scaleBase ? (id-scaleBase)>>7 : id>>5;
+  // Reserve a separate address range for temporary zeros in the projection.
+  // The widest projection (N=65536, staggered Excel) fits in 8 position bits.
+  const paddingBase=1<<26;
+  const owner=id=>id>=paddingBase ? (id-paddingBase)>>8 : id>=scaleBase ? (id-scaleBase)>>7 : id>>5;
   const key='zerk.romb.level-scale.1';
   const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
   // Step one starts at the rightmost cell. Only visited cells have a value.
@@ -583,8 +586,8 @@
       if(!team.ready) return;
       sync(source);
       const s=scale.settings(),b=bits.settings(),o=ones.settings();
-      const {binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb}=b;
-      const state={...s,cycle:unitTrace.settings().cycle,swing:trace.settings().swing,parityMode:parity.settings().parityMode,unitStep:unitTrace.settings().unitStep,lockRows:team.lockRows,topRow:b.topRow,topMode:b.topMode,binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb,ones:o.ones,
+      const {binary,serial,padZeros,checker,lift,flow,packed,funnel,crossAxis,msb}=b;
+      const state={...s,cycle:unitTrace.settings().cycle,swing:trace.settings().swing,parityMode:parity.settings().parityMode,unitStep:unitTrace.settings().unitStep,lockRows:team.lockRows,topRow:b.topRow,topMode:b.topMode,binary,serial,padZeros,checker,lift,flow,packed,funnel,crossAxis,msb,ones:o.ones,
         oddRows:o.oddRows,byBits:o.byBits,onesStep:o.onesStep,
         widths:weights};
       for(const pane of panels.slice(1)) {
@@ -603,7 +606,7 @@
       q.set('widths',weights.map(w=>Number(w.toFixed(6))).join(','));
       q.delete('powers');
       for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,swing:+state.swing,cycle:+state.cycle,unitTrace:+s.unitTrace,unitStep:state.unitStep,topRow:b.topRow,topMode:b.topMode,bitParity:+s.bitParity,parityMode:state.parityMode,accumulate:+s.accumulate,binary:+binary,
-        serial:+serial,checker:+checker,lift:+lift,flow,pack:+packed,funnel:+funnel,cross:+crossAxis,first:msb?'msb':'lsb',
+        serial:+serial,padZeros:+padZeros,checker:+checker,lift:+lift,flow,pack:+packed,funnel:+funnel,cross:+crossAxis,first:msb?'msb':'lsb',
         ones:+o.ones,oddRows:+o.oddRows,byBits:+o.byBits,onesStep:o.onesStep,
         added:+s.added,stair:+s.stair,colors:+s.colors})) q.set(k,v);
       try { history.replaceState(history.state,'',url); } catch {}
@@ -1384,7 +1387,7 @@
       for(const [name,value] of Object.entries({
         n:s.n,h:s.h,fit:+s.fit,vertical:+s.vertical,up:+s.upward,display:s.display,stage:s.stage,swing:+!!s.swing,cycle:+(s.cycle!==false),
         topRow:s.topRow||1,topMode:s.topMode||'triangle',unitTrace:+!!s.unitTrace,unitStep:s.unitStep||0,bitParity:+!!s.bitParity,parityMode:s.parityMode || 'both',accumulate:+!!s.accumulate,
-        binary:+s.binary,serial:+!!s.serial,checker:+!!s.checker,lift:+!!s.lift,ones:+!!s.ones,byBits:+!!s.byBits,oddRows:+!!(s.oddRows ?? s.powers),onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
+        binary:+s.binary,serial:+!!s.serial,padZeros:+!!s.padZeros,checker:+!!s.checker,lift:+!!s.lift,ones:+!!s.ones,byBits:+!!s.byBits,oddRows:+!!(s.oddRows ?? s.powers),onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
         funnel:+s.funnel,pack:+s.packed,added:+s.added,stair:+s.stair,colors:+s.colors,
         bands:s.bands,step:s.step
       })) query.set(name,value);
@@ -1471,7 +1474,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1186" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1189" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1915,6 +1918,26 @@
       query?.get('topMode') ?? (query?.has('display') ? 'triangle' : saved.topMode)) : null;
     const checkerButton=get('[data-checker]');
     checkerButton.hidden=!bitPane;
+    let padZeros=bitPane && (query?.has('padZeros') ? query.get('padZeros')==='1'
+      : !query?.has('display') && !!saved.padZeros);
+    if(bitPane) {
+      const pair=document.createElement('div');
+      pair.className='ls-pair ls-projection-fill';
+      const zeros=document.createElement('button');
+      zeros.type='button';
+      zeros.textContent='Нули';
+      zeros.title='Заполнить нулями всё поле между крайними битами. Повторное нажатие убирает добавленные нули.';
+      zeros.setAttribute('aria-pressed',String(padZeros));
+      zeros.onclick=()=>{
+        if(drag || manual.dragging()) return;
+        padZeros=!padZeros;
+        zeros.setAttribute('aria-pressed',String(padZeros));
+        layout();
+        save();
+      };
+      checkerButton.before(pair);
+      pair.append(checkerButton,zeros);
+    }
     let checker=bitPane && (query?.has('checker') ? query.get('checker')==='1' : !query?.has('display') && !!saved.checker);
     checkerButton.onclick=()=>{
       if(drag) return;
@@ -2127,7 +2150,7 @@
       };
     }
     function settings() {
-      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,swing,unitTrace,unitStep,cycle,bitParity,parityMode,accumulate:accumulationOpen,topRow:topView?.selected(),topMode:topView?.mode(),binary,serial,checker,lift,ones,byBits,oddRows,onesStep,flow,crossAxis,
+      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,swing,unitTrace,unitStep,cycle,bitParity,parityMode,accumulate:accumulationOpen,topRow:topView?.selected(),topMode:topView?.mode(),binary,serial,padZeros,checker,lift,ones,byBits,oddRows,onesStep,flow,crossAxis,
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
         bands:mode,step:stride};
     }
@@ -2302,12 +2325,39 @@
       previousLayout='';
       layout();
     },resume?.manual,query?.get('manual')==='1') : null;
-    function eachGridBit(i,visit) {
+    function eachPlacedBit(i,visit) {
       if(manual?.active()) {
         for(const {p,id,digit} of manual.row(i)) visit(p,id,digit);
       } else eachProjectedBit(i,(row,id,digit)=>visit(bitPosition(i,row),id,digit));
     }
-    const movedGrid=()=>funnel || lift || manual?.active();
+    // Compute one pair of bounds from all N rows, not just the rendered
+    // viewport. Padding never feeds back into the bounds or the editor.
+    let padLeft=0,padRight=-1;
+    function measurePadding() {
+      padLeft=Infinity;
+      padRight=-Infinity;
+      const include=p=>{
+        if(p<padLeft) padLeft=p;
+        if(p>padRight) padRight=p;
+      };
+      for(let i=1;i<=n;i++) eachPlacedBit(i,include);
+    }
+    function eachGridBit(i,visit) {
+      if(!padZeros) return eachPlacedBit(i,visit);
+      // Each layout supplies its occupied cells in ascending physical order.
+      let next=padLeft;
+      const padUntil=end=>{
+        for(;next<end;next++) visit(next,paddingBase+i*256+next,'0');
+      };
+      eachPlacedBit(i,(p,id,digit)=>{
+        padUntil(p);
+        visit(p,id,digit);
+        next=p+1;
+      });
+      padUntil(padRight+1);
+    }
+    const physicalGrid=()=>padZeros || manual?.active();
+    const movedGrid=()=>funnel || lift || physicalGrid();
     function gridLanes(base) {
       const lanes=new Map();
       for(let i=base;i<=Math.min(n,base+perBand-1);i++) eachGridBit(i,(p,id,digit)=>{
@@ -2530,14 +2580,20 @@
       stack.style.setProperty('--start',0);
       eachGridBit(i,(p,id,digit)=>{
         const square=document.createElement('span');
-        const source=id>>5;
+        const source=owner(id);
         square.dataset.n=source;
         square.dataset.code=id;
         square.dataset.parity=source&1?'odd':'even';
         square.title=description(source);
         square.style.setProperty('--row',p);
-        square.toggleAttribute('data-picked',manual.picked(id));
-        labelBit(square,source,id&31,digit);
+        if(id>=paddingBase) {
+          square.className='ls-padding-zero';
+          square.title='Заполнение · 0';
+          square.textContent='0';
+        } else {
+          square.toggleAttribute('data-picked',manual.picked(id));
+          labelBit(square,source,id&31,digit);
+        }
         stack.append(square);
       });
       col.append(stack);
@@ -2683,7 +2739,7 @@
       if(projectBits()) {
         const countBit=(id,digit)=>{
           bits+=Number(digit);
-          if(serials) bitsSum+=serials[(id>>5)*bitCount()+(id&31)];
+          if(serials && id<paddingBase) bitsSum+=serials[(id>>5)*bitCount()+(id&31)];
         };
         if(movedGrid()) eachGridBit(i,(_,id,digit)=>countBit(id,digit));
         else {
@@ -3082,13 +3138,14 @@
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
-      const key=[vertical,upward,compact,perBand,bands,team.rowSync,onePane && rotating(),display,ones,byBits,oddRows,serial,checker,lift,showTrail(),swinging(),showBitParity(),accumulate,unitStep,cycle,parityMode,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
+      const key=[vertical,upward,compact,perBand,bands,team.rowSync,onePane && rotating(),display,ones,byBits,oddRows,serial,padZeros,checker,lift,showTrail(),swinging(),showBitParity(),accumulate,unitStep,cycle,parityMode,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
         sections=plan.groups;
         serials=numberBits();
         if(bitPane) manual.sync([n,perBand,display,stage,msb,flow,crossAxis,packed,funnel,lift,checker,checker && upward].join('/'));
         buildBands();
+        if(padZeros) measurePadding();
         if(primary) team.refreshScaleSearch?.();
         if(bitPane) {
           if(checker || lift) topView.update(n,(i,put)=>{
@@ -3405,7 +3462,7 @@
           if(i===2 && primary) drawGap(col,line,null,true);
           if(i===1 && !comparing()) {
             if(main) drawGap(col,line);
-            else if(projectBits()) {
+            else if(projectBits() && !padZeros) {
               // Packed projections can already contain a bit from another row.
               const occupied=new Set();
               let anchor;
@@ -3699,10 +3756,10 @@
         const b=reverse?bands-1-band:band;
         const base=b*perBand+1, end=Math.min(n,base+perBand-1);
         if(across) {
-          const lanes=manual.active() ? gridLanes(base) : checker && !lift ? collectLanes(base,true) : sections[b].lanes || collectLanes(base);
+          const lanes=physicalGrid() ? gridLanes(base) : checker && !lift ? collectLanes(base,true) : sections[b].lanes || collectLanes(base);
           for(let j=0;j<lanes.length;j++) {
             const [row,lane]=lanes[reverse?lanes.length-1-j:j];
-            const index=manual.active() || lift || checker ? row : bitPosition(base,row);
+            const index=physicalGrid() || lift || checker ? row : bitPosition(base,row);
             yield {index,line:lane,inverted:vertical && upward};
           }
         } else {
@@ -3805,7 +3862,7 @@
             yield {text,code:j=>ids[j],both:true,route:vertical?'по горизонтали':'по вертикали'};
           }
           // Empty cells never enter a lane. Count the stride in actual bits.
-          if(across) for(const [,lane] of manual.active() ? gridLanes(base) : sections[bandOf(base)].lanes || collectLanes(base))
+          if(across) for(const [,lane] of physicalGrid() ? gridLanes(base) : sections[bandOf(base)].lanes || collectLanes(base))
             yield {text:lane.text,code:j=>lane.ids[j],both:true,route:vertical?'по вертикали':'по горизонтали'};
         }
       }
@@ -4149,6 +4206,11 @@
         team.showScale?.();
         team.jump(team.scale.board,i);
         team.scale.revealScale(i,code);
+        return;
+      }
+      if(code>=paddingBase) {
+        reveal(i,false,code&255,true);
+        team.jump(board,i);
         return;
       }
       const moved=manual.position(code);

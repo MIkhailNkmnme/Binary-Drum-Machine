@@ -1127,6 +1127,12 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     &[data-pane=bits] {
       --accent:#b2caff;
       & .ls-pane-title { padding-inline:65px 44px; }
+      & .ls-pair.ls-projection-fill {
+        grid-template-columns:minmax(0,1.6fr) minmax(38px,1fr);
+        & button { font-size:11px; white-space:nowrap; }
+      }
+      & .ls-bit-stack .ls-padding-zero { --paper:#e5edf2; --ink:#667c89; }
+      &[data-editing] .ls-bit-stack.ls-funnel .ls-padding-zero { pointer-events:none; }
       & .ls-edit-toggle {
         position:absolute; left:1px; top:0; height:20px; padding:0 7px;
         color:var(--accent); background:#102432; cursor:pointer;
