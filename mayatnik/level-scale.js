@@ -405,8 +405,8 @@
         return {left,right,a,total:a+b,weight:weights[left]+weights[right],x};
       }
       function change({left,right,a,total,weight},dx) {
-        const min=Math.min(162,total/2);
-        weights[left]=weight*clamp(a+dx,min,total-min)/total;
+        const minimum=i=>parseFloat(getComputedStyle(panels[i].board).minWidth);
+        weights[left]=weight*clamp(a+dx,minimum(left),total-minimum(right))/total;
         weights[right]=weight-weights[left];
         arrange();
       }
@@ -486,6 +486,11 @@
       if(pending) cancelAnimationFrame(pending);
       measure();
     };
+    team.startColumn=()=>{
+      team.flushMeasure();
+      moveAll(0);
+    };
+    team.busy=()=>panels.some(p=>p.dragging());
     team.fromPane=(slot)=>{ if(!pending && extent) moveAll(slot); };
     scroller.onscroll=()=>{
       if(scroller.scrollTop!==expected) moveAll(scroller.scrollTop/pitch);
@@ -620,6 +625,8 @@
       }
       q.set('lockRows',Number(team.lockRows));
       q.set('mini',Number(folded));
+      if(s.building) q.set('build','1');
+      else q.delete('build');
       for(const [name,mode] of Object.entries(state.alignments)) {
         if(mode) q.set(name+'_align',mode);
         else q.delete(name+'_align');
@@ -1500,7 +1507,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1205" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1207" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2138,6 +2145,51 @@
     const requested=query?.get('bands') ?? saved.bands;
     let mode=['single','auto','step'].includes(requested) ? requested : fit.checked ? 'auto' : 'single';
     let stride=integer(query?.get('step') ?? saved.step,1,256,32);
+    // Only a click starts a construction. An ordinary N=256 must still start at 1.
+    let building=primary && (n & (n-1))===0 && (resume?.settings.building ??
+      (query?.has('build') ? query.get('build')==='1' : !query?.has('n') && !query?.has('display') && !!saved.building));
+    const build=primary ? document.createElement('button') : null;
+    const firstLevel=()=>display==='excel' && stage===1 && vertical && !upward && mode==='single';
+    const nextSize=()=>building && n<maximum ? 2*n : 1;
+    function showBuild() {
+      if(!build) return;
+      if(!firstLevel()) building=false;
+      const next=nextSize();
+      const text=building ? n+' → '+next : 'Построить';
+      if(build.textContent===text) return;
+      build.textContent=text;
+      build.title=next===1 ? 'Построить столбец с 1. Каждое следующее нажатие удваивает число строк.'
+        : 'Построить столбец от 1 до '+next+'. Сейчас показано '+n+'.';
+      build.setAttribute('aria-label',build.title);
+    }
+    if(build) {
+      build.type='button';
+      build.className='ls-build';
+      build.dataset.build='';
+      alignment.before(build);
+      build.onclick=()=>{
+        if(team.busy()) return;
+        if(dimensionFrame) { cancelAnimationFrame(dimensionFrame); applyDimensions(); }
+        const next=nextSize();
+        if(next===1) {
+          display='excel';
+          stage=1;
+          vertical=true;
+          upward=showStair=false;
+          mode='single';
+          align='';
+          priorScroll=null;
+          showDirection();
+          showColors(true);
+          go.value='';
+          focus=1;
+        }
+        resize(next,true,true);
+        save();
+        if(next===1) team.startColumn();
+        reveal(1);
+      };
+    }
     function arrange(modeName) {
       mode=modeName;
       layout();
@@ -2213,7 +2265,7 @@
     function settings() {
       return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,swing,unitTrace,unitStep,cycle,bitParity,parityMode,accumulate:accumulationOpen,topRow:topView?.selected(),topMode:topView?.mode(),binary,serial,padZeros,checker,lift,ones,byBits,oddRows,onesStep,flow,crossAxis,
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
-        bands:mode,step:stride,align};
+        bands:mode,step:stride,align,building};
     }
     function save() { team.save(board); }
     const arrow=r=>r===0 ? '0' : (vertical ? (r>0?'←':'→') : (r>0?'↑':'↓'))+Math.abs(r);
@@ -2329,8 +2381,10 @@
       for(const group of groups) for(const i of group.items) mark(i,add);
       refresh();
     }
-    function resize(next,keepPosition=false) {
+    function resize(next,keepPosition=false,buildStep=false) {
       if(drag) return;
+      if(primary && (next!==n || buildStep)) building=buildStep;
+      if(primary && !firstLevel()) building=false;
       const previous=rows ? n : 0, all=previous>0 && total===previous;
       n=next;
       stage=clamp(stage,0,maxStage());
@@ -2350,7 +2404,10 @@
       for(let i=1;i<=n;i++) {
         // Fold deeper branches into the current outer pair, never hide a number.
         const depth=branch(i);
-        const r=rowOf[i]=swinging() ? swingState(i).row : unitPane ? unitRow(i)
+        // At the first split +1 is left, −1 is right. Start with a single
+        // seed, then mirror the previous cell about the same grid line.
+        const r=rowOf[i]=building ? (i===1 ? 1 : -rowOf[i-1])
+          : swinging() ? swingState(i).row : unitPane ? unitRow(i)
           : display==='excel' ? clamp(depth,-stage,stage) : depth;
         if (!rows.has(r)) rows.set(r,{items:[],selected:0,buttons:[]});
         const group=rows.get(r);
@@ -3320,6 +3377,7 @@
       }
       const autoFit=fit.checked && n<=1024;
       const excel=display==='excel';
+      showBuild();
       for(const button of alignment.children)
         button.setAttribute('aria-pressed',String(button.dataset.align===align));
       if(align) board.dataset.align=align;

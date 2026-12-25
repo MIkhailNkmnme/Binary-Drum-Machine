@@ -1104,6 +1104,16 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     --accent:#93dfef; flex:1 1 0px; min-width:162px; width:auto;
     height:100%; margin:0; padding:0; gap:1px; overflow:hidden;
     &[data-pane=trail] { --accent:#76e5bb; }
+    &[data-pane=scale] {
+      min-width:211px;
+      & .ls-build {
+        flex:none; height:17px; min-width:72px; padding:0 6px; margin-right:2px;
+        border:0; cursor:pointer; background:#174454; color:#acffef;
+        font:600 11px/17px system-ui,sans-serif; font-variant-numeric:tabular-nums;
+        clip-path:polygon(0 50%,4px 0,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,4px 100%);
+        &:is(:hover,:focus-visible) { background:var(--gold); color:#09151e; }
+      }
+    }
     &[data-pane=unitTrace] {
       --accent:#ffd481;
       & .ls-column::before, & .ls-area { inline-size:calc(var(--side) + 1px); }
