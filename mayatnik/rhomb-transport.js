@@ -431,7 +431,7 @@ window.RhombTransport = (() => {
     return {controls, strobeManualButton, strobeAutoButton};
   }
 
-  function mountBrand({host, byId, frameTriangle, draftTwo, branded, controls, mountStrobeShortcuts,
+  function mountBrand({host, byId, draftTwo, branded, controls, mountStrobeShortcuts,
                        onAnchor, onFrameGuide, getFrames, syncFrameSlider, fieldBoard}) {
     const {transport,playCell,loopMenu,footerSpeed}=controls;
     const frameControl=byId("romb-frame-control"), frameSlider=byId("romb-frame-slider");
@@ -583,7 +583,6 @@ window.RhombTransport = (() => {
         const surface = handset || hubMobile ? brandAnchor : targetFrame;
         let drag, skipClick = false;
         function engageFrame() {
-          frameTriangle?.reset();
           drag.active = true;
           frameControl.toggleAttribute("data-scrubbing",true);
           brandAnchor.toggleAttribute("data-frame-drag",true);
@@ -630,7 +629,6 @@ window.RhombTransport = (() => {
           if (event.type === "pointerup") moveFrame(event);
           if (event.type === "pointercancel") scrubPreview = null;
           skipClick = drag.active;
-          if (drag.active) frameTriangle?.reset();
           const target = scrubPreview?.target ?? drag.value;
           const changed = target !== drag.value;
           scrubPreview = null;
@@ -755,8 +753,7 @@ window.RhombTransport = (() => {
         actualMarker.hidden = target === null || target === actual;
         actualFrame.hidden = actualMarker.hidden;
         if (!playBounds) return;
-        // Dock the visible zero tip at Reset without changing the slider's range or XNOR coordinates.
-        const trackX=x;
+        // Dock the visible zero tip at Reset without changing the slider's range.
         if (panel) {
           const atZero=(target ?? actual)===0 && playBounds.resetX!=null;
           brandAnchor.toggleAttribute("data-at-zero",atZero);
@@ -776,8 +773,6 @@ window.RhombTransport = (() => {
           targetFrame.toggleAttribute("data-zero", shown === 0);
           const from = lastShownFrame ?? actual;
           if (shown !== from) movingLeft = shown < from;
-          // Only the visible tip moves the XNOR cone, never the green counter.
-          frameTriangle?.position(trackX - playBounds.trackLeft - hubSliderThumbHalf, !!scrubPreview, shown !== from);
           lastShownFrame = shown;
           brandAnchor.toggleAttribute("data-frame-left", movingLeft);
         } else if (draftTwo) {
@@ -947,7 +942,6 @@ window.RhombTransport = (() => {
           trackCenter:(top+Math.max(name.bottom, domain.bottom, playRect.bottom))/2-anchor.top};
         if (panel) {
           frameControl.style.setProperty("--frame-origin",playBounds.trackLeft+"px");
-          frameTriangle?.resize(frameSlider.clientWidth - hubSliderThumbWidth, button.height, hubSliderThumbHalf);
         }
         if (fieldGuide) positionFrameGuide();
         frameControl.style.setProperty("--brand-track-height", playRect.height + "px");

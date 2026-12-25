@@ -332,21 +332,6 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     background:var(--romb-button-fill);
   }
 
-  #romb-field-stage:not([data-live-3d]) > #romb-field-actions[data-construction]:not([hidden]) {
-    &[data-name-above]::before, &[data-name-below]::after {
-      content:attr(data-construction);
-      z-index:3; position:fixed; left:var(--construction-x);
-      width:max-content; max-width:100vw; overflow:hidden; white-space:nowrap;
-      pointer-events:none; user-select:none; padding-inline:4px; box-sizing:border-box;
-      /* Same ink and shadow as #romb-fit-measures. */
-      background:transparent; color:#c5c5c5; opacity:.52; filter:drop-shadow(0 -1px 0 #0009);
-      --romb-font:var(--serp-face,"Zerk Serp Mini 807"),"Zerk Teletype",monospace;
-      font:400 16px/15px var(--romb-font);
-      text-align:center; text-transform:none;
-    }
-    &[data-name-above]::before { top:calc(var(--construction-top) - 2px); translate:-50% -100%; }
-    &[data-name-below]::after { top:calc(var(--construction-bottom) + 2px); translate:-50% 0; }
-  }
   /* Native-resolution square construction, below the controls and transport. */
   #rhomb-pendulum #romb-serp-squares {
     position:fixed; inset:0; z-index:4; width:100%; height:100%; max-width:none; max-height:none;
@@ -1556,7 +1541,6 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     &[data-panel-ends]:has(> .romb-player-backing)::before { content:none; }
     &[data-panel-ends] > .romb-player-backing { display:block; }
-    /* The fill, moving XNOR trail and triangle are separate layers. */
     /* At zero the moving tip replaces the red face. The reset button keeps its label. */
     &[data-at-zero] {
       & #romb-reset {
@@ -1564,31 +1548,29 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
         &::before { display:none; }
         &::after { background:#a5ed8c; }
       }
-      & #romb-frame-control::before, & #romb-frame-control > .romb-frame-bits { visibility:hidden; }
+      & #romb-frame-control::before { visibility:hidden; }
       & #romb-brand-frame-grip { bottom:var(--player-depth); }
     }
     & #romb-frame-control {
       --frame-tile:calc(var(--player-depth) * 63 / 32);
       --frame-rim:#a5ed8c calc(50% + 1px),transparent 0;
-      --frame-face:var(--serp-frame,none) center bottom / var(--frame-tile) var(--frame-tile) no-repeat var(--frame-color,#000);
-      &:not([data-frame-filling]):has(> .romb-frame-bits:not([hidden])) { --frame-face:transparent; }
-      &[data-frame-filling] {
-        --frame-color:#125136;
+      --frame-blue:rgb(60 148 255 / 28%);
+      --frame-face:var(--frame-blue);
+      &:is([data-frame-filling],[data-scrubbing]) {
+        /* The progress strip already covers the left half of the thumb. */
+        --frame-face:linear-gradient(to right,transparent 50%,var(--frame-blue) 50%);
         &::after {
           content:""; height:var(--player-depth);
           left:calc(var(--frame-fill-start) - var(--frame-origin));
           width:max(0px,var(--hub-target-x) - var(--frame-fill-start));
           /* Follow the inner slope of the end button, leaving its face clear. */
           clip-path:polygon(0 0,100% 0,100% 100%,min(100%,var(--frame-tile) / 2) 100%);
-          background:#103922;
+          background:var(--frame-blue);
         }
       }
-      &::before, & > .romb-frame-bits {
-        position:absolute; top:calc(var(--brand-guide-y) - var(--strip-height)); bottom:auto;
-        height:var(--player-depth); image-rendering:pixelated; pointer-events:none;
-      }
-      & > .romb-frame-bits { z-index:0; max-width:none; }
       &::before {
+        position:absolute; top:calc(var(--brand-guide-y) - var(--strip-height)); bottom:auto;
+        height:var(--player-depth); pointer-events:none;
         content:""; z-index:1; width:var(--frame-tile);
         left:calc(var(--hub-target-x) - var(--frame-origin)); translate:-50% 0;
         clip-path:polygon(50% 0,100% 100%,0 100%);
@@ -1760,8 +1742,6 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   /* Suppress field annotations without altering the camera or the controls. */
   #rhomb-pendulum.romb-zen :is(#romb-wave-labels,#romb-fit-measures,.romb-dimension-layer,
       .romb-zen-watermark,.romb-phase-list figcaption:not(:has(button,input))),
-  #rhomb-pendulum.romb-zen #romb-field-actions[data-construction]::before,
-  #rhomb-pendulum.romb-zen #romb-field-actions[data-construction]::after,
   #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-zen > span,
   #rhomb-pendulum [data-romb-group="animatrix"][hidden] {
     display:none !important;

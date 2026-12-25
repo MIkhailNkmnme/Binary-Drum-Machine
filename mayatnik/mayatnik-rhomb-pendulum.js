@@ -424,7 +424,7 @@
   const {hubSliderThumbWidth,hubSliderThumbHalf,sliderThumbX,syncSliderOutline} = window.RhombTransport;
   const hubSliderLabelGap = 4;
   let frameDecoration, speedDecoration;
-  let updateBrandFramePresentation, setFrameGuideBottom, frameTriangle;
+  let updateBrandFramePresentation, setFrameGuideBottom, frameFillEnabled=false;
   const centerScrollBandMaxWidth = 128;
   let fieldCenterReferenceHeight = 0, shortFieldLayout = "";
   let fieldTopScrollSpace = 0, fieldBottomScrollSpace = 0;
@@ -20005,89 +20005,6 @@
     };
   }
 
-  // One independent XNOR field covers the whole slider. The first and last
-  // legal apex columns each have a 31-cell margin for the base of the cone.
-  function mountFrameTriangle() {
-    const rows = 32, radius = rows - 1;
-    const strip = document.createElement("canvas");
-    strip.className = "romb-frame-bits";
-    strip.hidden = true;
-    strip.height = rows;
-    strip.setAttribute("aria-hidden", "true");
-    const ctx = strip.getContext("2d");
-    if (!ctx) return null;
-    frameControl.append(strip);
-
-    let field, image, pitch, apex, running = false, idleTimer;
-    function reset() {
-      clearTimeout(idleTimer);
-      if (strip.hidden) return;
-      strip.hidden = true;
-      field.val.fill(-1);
-    }
-    function resize(travel, depth, inset) {
-      if (depth <= 0 || travel < 0) return;
-      const cell = depth / rows;
-      const width = Math.round(travel / cell) + 2 * radius + 1;
-      if (field?.W === width && pitch === cell) return;
-      reset();
-      pitch = cell;
-      apex = null;
-      strip.width = width;
-      strip.style.width = width * cell + "px";
-      strip.style.left = inset - (radius + .5) * cell + "px";
-      field = MAYATNIK.field(width, rows);
-      image = ctx.createImageData(width, rows);
-    }
-    function paint() {
-      // Empty cells stay transparent. A recorded zero is dark green.
-      const pixels = image.data;
-      for (let i = 0, p = 0; i < field.val.length; i++, p += 4) {
-        const bit = field.val[i];
-        pixels[p] = bit === 1 ? 165 : 15;
-        pixels[p+1] = bit === 1 ? 237 : 64;
-        pixels[p+2] = bit === 1 ? 140 : 41;
-        pixels[p+3] = bit < 0 ? 0 : 190;
-      }
-      ctx.putImageData(image, 0, 0);
-      strip.hidden = false;
-    }
-    function pass(column) {
-      MAYATNIK.cone(field, column, rows, null, undefined, null, undefined, "xnor");
-    }
-    return {
-      resize, reset,
-      setRunning(active) {
-        if (active === running) return;
-        running = active;
-        reset();
-      },
-      position(distance, dragging, frameChanged) {
-        if (!field) return;
-        const next = clamp(radius + Math.round(distance / pitch), radius, field.W - radius - 1);
-        if (next === apex) return;
-        if (apex == null || (!dragging && (!running || !frameChanged))) {
-          reset();
-          apex = next;
-          return;
-        }
-        // Seed once at departure. A fast drag must visit every crossed
-        // column in order, including when it turns back over its own trail.
-        if (strip.hidden) pass(apex);
-        const direction = Math.sign(next - apex);
-        while (apex !== next) {
-          apex += direction;
-          pass(apex);
-        }
-        paint();
-        if (dragging) {
-          clearTimeout(idleTimer);
-          idleTimer = setTimeout(reset, 80);
-        }
-      }
-    };
-  }
-
   function mountTriangleInk() {
     // Movable tabs and reset span at most 63 physical pixels. Only one
     // shared image is needed for the wider fixed-size group headers.
@@ -20096,7 +20013,7 @@
     const sheet = triangleInk(255, 255);
     root.style.setProperty("--serp-pixels", sheet("#e1f2ec6c"));
     root.style.setProperty("--serp-reset", triangleInk(31, 255)("#f00"));
-    // The resting frame marker uses the original green triangle.
+    // The reset control still has its own artwork at frame zero.
     root.style.setProperty("--serp-frame", ink("#a5ed8c"));
     const title = root.querySelector(".romb-hub-below");
     // The reference is the upper-left corner of the reflected grid. Both axes
@@ -23383,12 +23300,9 @@
   function syncFieldPlayback() {
     const running=constructionFrames ? constructionFrames.running : fieldWave?.values ? fieldWave.playbackState().running :
       playing || !!(sliderSeek?.pauseAtTarget && pending);
-    if (frameTriangle) {
-      // The counter can advance under a stationary destination. Keep the
-      // fill visible then, but only actual tip motion writes the XNOR field.
+    if (frameFillEnabled) {
       const computing = fieldWave?.values ? fieldWave.moving : pending && seekTarget !== null;
       frameControl.toggleAttribute("data-frame-filling", !!(running || computing));
-      frameTriangle.setRunning(running && hubReverseGoal === null);
     }
     fieldActions?.toggleAttribute("data-playing",running);
     topTransport?.topPlay.toggleAttribute("data-playing",running);
@@ -24646,53 +24560,6 @@
     return Math.max(0,tip);
   }
 
-  // Use the projected field edges, never the viewport or the transport.
-  // The labels leave the screen with the drawing and cannot intercept a drag.
-  let constructionMeasure, measuredName, nameWidth;
-  function positionConstructionNames(box, left, right, upperEnd, playTop) {
-    if (!draftTwo || !mainTab || hubFour || hubScene || scenePlayer) return;
-    if (!box) {
-      fieldActions.removeAttribute("data-construction");
-      return;
-    }
-    const name = constructionName();
-    if (name !== measuredName) {
-      constructionMeasure ??= document.createElement("canvas").getContext("2d");
-      constructionMeasure.font = '400 16px "Zerk Serp Mini",monospace';
-      nameWidth = constructionMeasure.measureText(name).width + 8; // 4px padding on either side
-      measuredName = document.fonts.check(constructionMeasure.font, name) ? name : null;
-    }
-    const center = (box.left + box.right) / 2;
-    const fits = box.right - box.left >= nameWidth && center - nameWidth / 2 >= left && center + nameWidth / 2 <= right;
-    // The horizontal dimension reserves 11px on either side of its line.
-    if (fitMeasures && !fitMeasures.hasAttribute("hidden")) {
-      const [,,across,,,crown,inset,reach] = fitMeasures.children;
-      for (const label of [across,crown]) {
-        if (!label.hasAttribute("hidden")) upperEnd=Math.max(upperEnd,Number(label.getAttribute("y"))+11);
-      }
-      for (const label of [inset,reach]) {
-        if (!label.hasAttribute("hidden")) playTop=Math.min(playTop,Number(label.getAttribute("y"))-11);
-      }
-    }
-    const above = fits && box.top - upperEnd >= 17;
-    const below = fits && playTop - box.bottom >= 17;
-    fieldActions.toggleAttribute("data-name-above", above);
-    fieldActions.toggleAttribute("data-name-below", below);
-    if (!above && !below) {
-      fieldActions.removeAttribute("data-construction");
-      return;
-    }
-    if (fieldActions.dataset.construction !== name) fieldActions.dataset.construction = name;
-    const style = fieldActions.style;
-    const put = (key, value) => {
-      const px = value + "px";
-      if (style.getPropertyValue(key) !== px) style.setProperty(key, px);
-    };
-    put("--construction-x", center);
-    put("--construction-top", box.top);
-    put("--construction-bottom", box.bottom);
-  }
-
   let trackContourCache;
   function constructionContour(bounds,turns) {
     const {left,top,right,bottom}=bounds;
@@ -24935,12 +24802,10 @@
     setFrameGuideBottom?.(sideWorkspace ? null : inStrip ? playTop : field.bottom, playEdges);
     const contour = positionMotionFrame(sideWorkspace ? null : field, dimensions, projection, inStrip);
     if (inStrip && !constructionActive()) inkLab.setStripOutline(contour ? motionContourCache.result : null);
-    // Dimensions and captions may occupy the transparent tips of long players.
+    // Dimensions may occupy the transparent tips of long players.
     const labelTop=extend ? upperStart+upperHeight*3/4 : upperEnd;
-    const labelBottom=extend ? playTop+lowerHeight/4 : playTop;
     positionFitMeasures(contour ?? field, inStrip || contour===null ? null : dimensions,
       {left,right,top:upperStart,bottom:lowerEnd}, labelTop, projection, contour);
-    positionConstructionNames(sideWorkspace || inStrip ? null : field, left, right, labelTop, labelBottom);
     const stepTop = inStrip ? upperStart : upperWidth ? Math.min(top, upperStart) : top;
     const zones = {
       back:[left, stepTop, axis, sideEnd],
@@ -30096,11 +29961,9 @@
       host.append(skin);
       host = skin;
     }
-    if (draftTwo && mainTab && !hubFour && !hubScene && !scenePlayer && !inline) {
-      frameTriangle = mountFrameTriangle();
-    }
+    frameFillEnabled=draftTwo && mainTab && !hubFour && !hubScene && !scenePlayer && !inline;
     updateBrandFramePresentation = RhombTransport.mountBrand({
-      host, byId, frameTriangle, draftTwo:modernTransport, branded:mainTab || modernTransport,
+      host, byId, draftTwo:modernTransport, branded:mainTab || modernTransport,
       controls:mountRhombTransport(), mountStrobeShortcuts, syncFrameSlider,
       onFrameGuide(setBottom) { setFrameGuideBottom = setBottom; },
       fieldBoard:mainTab || hubPlayer ? fieldBoard : null,
