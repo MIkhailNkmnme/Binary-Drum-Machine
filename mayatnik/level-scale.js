@@ -1520,7 +1520,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1221" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1222" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2168,7 +2168,7 @@
     let building=primary && (n & (n-1))===0 && (resume?.settings.building ??
       (query?.has('build') ? query.get('build')==='1' : !query?.has('n') && !query?.has('display') && !!saved.building));
     const build=primary ? document.createElement('button') : null;
-    const showSteps=()=>primary && display==='excel' && stage>=1 && vertical && !upward && mode==='single';
+    const showSteps=()=>primary && display==='excel' && vertical && !upward && mode==='single';
     const firstLevel=()=>showSteps() && stage===1;
     let currentStep=integer(resume?.settings.currentStep ?? query?.get('currentStep'),1,n,1);
     let stepPreview=null;
@@ -2178,7 +2178,8 @@
     const stepGap=1;
     // Balance the two central blocks with the same space on both outer sides.
     const stepMargin=stepGap+2+stepGap;
-    const scaleStart=()=>stepMargin+pathColumns.length+(stage>=2 ? 12 : stepGap);
+    // Reserve the same 12 cells before the first split and at every level.
+    const scaleStart=stepMargin+pathColumns.length+12;
     let movingSquare=0;
     // The zero above 2 is a label outside the searchable data and totals.
     function addScaleZero() {
@@ -2832,7 +2833,7 @@
     function arrangeRows(length,trim) {
       const ordered=[...rows.keys()].sort((a,b)=>b-a);
       const groups=[];
-      let offset=showSteps() ? scaleStart() : 0;
+      let offset=showSteps() ? scaleStart : 0;
       for (let b=0;b*length<n;b++) {
         if(bitPane && showIndex()) offset+=indexWidth();
         // When height is scarce, omit only rows with no numbers in this band.
@@ -2842,7 +2843,8 @@
         if(display==='excel') {
           // Reserve the final rows now, keeping the scale, bands and columns fixed.
           // Every band needs room for the full shared slider on either side.
-          const low=Math.max(unitPane && n>=3 ? 3 : 2,maxStage()), high=Math.max(low,n>=3 ? 3 : 2);
+          const low=Math.max((unitPane || showSteps()) && n>=3 ? 3 : 2,maxStage());
+          const high=Math.max(low,n>=3 ? 3 : 2);
           order=Array.from({length:high+low},(_,j)=>j<high ? high-j : high-j-1);
           // Keep the initial sequence in the slots that will hold odd numbers.
           if(unsplit()) order[high-1]=0;
@@ -4001,7 +4003,7 @@
           if(ones) drawOnes(col,i,section);
           drawSums(col,i,section);
           if(!align && i===2 && primary) drawGap(col,line,null,true);
-          if(!align && i===1 && !comparing()) {
+          if(!align && i===1 && !primary && !comparing()) {
             if(main) drawGap(col,line);
             else if(projectBits() && !padZeros) {
               // Packed projections can already contain a bit from another row.
@@ -4026,7 +4028,7 @@
       }
       refresh();
     }
-    function reveal(i,keyboard=false,bitRow=null,physical=false,span=1,includeAbove=false) {
+    function reveal(i,keyboard=false,bitRow=null,physical=false,span=1,followSquare=false) {
       if(!sections.length || board.hidden) return;
       focus=i;
       const section=sections[bandOf(i)];
@@ -4047,11 +4049,12 @@
         : (physical?bitRow:section.order.length+bitPosition(i,bitRow)));
       if(!compact) {
         const x=(vertical?line:slotOf(i)+1)*side;
-        const y=(upward?perBand-slotOf(i):vertical?slotOf(i)+1-Number(includeAbove):line)*side;
+        const y=(upward?perBand-slotOf(i):vertical?slotOf(i)+1-Number(followSquare):line)*side;
         const w=view.clientWidth-(vertical?0:labels.offsetWidth);
         const h=view.clientHeight-(vertical?labels.offsetHeight:0);
         const width=w>=span*side ? span*side : side, height=h>=span*side ? span*side : side;
-        if(x<view.scrollLeft || x+width>view.scrollLeft+w) view.scrollLeft=x-(w-width)/2;
+        // Advancing the step square follows its row without panning the scale.
+        if(!followSquare && (x<view.scrollLeft || x+width>view.scrollLeft+w)) view.scrollLeft=x-(w-width)/2;
         if(y<view.scrollTop || y+height>view.scrollTop+h) view.scrollTop=y-(h-height)/2;
       }
       paint();
