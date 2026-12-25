@@ -627,6 +627,8 @@
       q.set('mini',Number(folded));
       if(s.building) q.set('build','1');
       else q.delete('build');
+      if(s.currentStep>=3 && s.currentStep!==s.n) q.set('currentStep',s.currentStep);
+      else q.delete('currentStep');
       for(const [name,mode] of Object.entries(state.alignments)) {
         if(mode) q.set(name+'_align',mode);
         else q.delete(name+'_align');
@@ -1507,7 +1509,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1207" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1208" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2150,6 +2152,72 @@
       (query?.has('build') ? query.get('build')==='1' : !query?.has('n') && !query?.has('display') && !!saved.building));
     const build=primary ? document.createElement('button') : null;
     const firstLevel=()=>display==='excel' && stage===1 && vertical && !upward && mode==='single';
+    const showSteps=()=>primary && firstLevel();
+    let currentStep=integer(resume?.settings.currentStep ?? query?.get('currentStep') ??
+      (!query?.has('n') && saved.currentStep),3,n,n);
+    let stepPreview=null;
+    // The three snapshots share the plane's origin and cell pitch. They are
+    // separate from the accumulated contours, selection counts and search.
+    function mountSteps() {
+      const head=document.createElement('div');
+      head.className='ls-steps-head';
+      head.innerHTML='<b title="Первая клетка">1</b><b title="Второй шаг">2</b>'+
+        '<div><output aria-live="polite"></output>'+
+        '<button type="button" title="Предыдущий шаг" aria-label="Предыдущий шаг без следа">‹</button>'+
+        '<button type="button" title="Следующий шаг" aria-label="Следующий шаг без следа">›</button></div>';
+      rowLabels.append(head);
+      const [back,forward]=head.querySelectorAll('button');
+      const output=head.querySelector('output');
+      const track=document.createElement('div');
+      track.className='ls-steps';
+      track.setAttribute('aria-hidden','true');
+      plane.append(track);
+      const cells=Array.from({length:3},()=>{
+        const cell=document.createElement('div');
+        cell.append(document.createElement('span'));
+        track.append(cell);
+        return cell;
+      });
+      function update() {
+        for(const [column,cell] of cells.entries()) {
+          cell.hidden=column>=n;
+          if(cell.hidden) continue;
+          const i=column===2 ? currentStep : column+1;
+          cell.dataset.n=i;
+          cell.firstElementChild.textContent=i;
+          cell.title='Шаг '+i+' · строка '+i+(rowOf[i]>0?' · слева':' · справа');
+          cell.style.setProperty('--x',2*column+Number(rowOf[i]<0));
+          cell.style.setProperty('--y',slotOf(i));
+          colorLevel(cell,branch(i));
+        }
+        output.textContent=n>=3 ? currentStep : '–';
+        output.title=n>=3 ? 'Шаг '+currentStep+' из '+n : 'Текущий шаг появится после второго';
+        output.style.setProperty('--digits',output.textContent.length);
+        back.disabled=currentStep<=3;
+        forward.disabled=currentStep>=n;
+      }
+      function move(delta) {
+        if(team.busy() || n<3) return;
+        currentStep=clamp(currentStep+delta,3,n);
+        goRange.value=currentStep;
+        if(go.value) go.value=currentStep;
+        update();
+        const p=4+Number(rowOf[currentStep]<0);
+        reveal(currentStep,false,p-sections[0].offset,true);
+        team.jump(board,currentStep);
+        save();
+      }
+      back.onclick=()=>move(-1);
+      forward.onclick=()=>move(1);
+      update();
+      return {cells,update};
+    }
+    function followStep(i) {
+      if(!stepPreview || i<3 || i>n || i===currentStep) return false;
+      currentStep=i;
+      stepPreview.update();
+      return true;
+    }
     const nextSize=()=>building && n<maximum ? 2*n : 1;
     function showBuild() {
       if(!build) return;
@@ -2265,7 +2333,7 @@
     function settings() {
       return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,swing,unitTrace,unitStep,cycle,bitParity,parityMode,accumulate:accumulationOpen,topRow:topView?.selected(),topMode:topView?.mode(),binary,serial,padZeros,checker,lift,ones,byBits,oddRows,onesStep,flow,crossAxis,
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
-        bands:mode,step:stride,align,building};
+        bands:mode,step:stride,align,building,currentStep};
     }
     function save() { team.save(board); }
     const arrow=r=>r===0 ? '0' : (vertical ? (r>0?'←':'→') : (r>0?'↑':'↓'))+Math.abs(r);
@@ -2338,6 +2406,9 @@
       }
     }
     function refresh() {
+      if(stepPreview) for(const cell of stepPreview.cells) {
+        if(!cell.hidden) cell.toggleAttribute('data-muted',!marked[cell.dataset.n]);
+      }
       for(const [depth,{groups,button}] of levels) {
         if(!groups.length) {
           button.title='Уровень '+depth+' · нет чисел на этом шаге';
@@ -2383,7 +2454,10 @@
     }
     function resize(next,keepPosition=false,buildStep=false) {
       if(drag) return;
-      if(primary && (next!==n || buildStep)) building=buildStep;
+      if(primary && (next!==n || buildStep)) {
+        currentStep=next;
+        building=buildStep;
+      }
       if(primary && !firstLevel()) building=false;
       const previous=rows ? n : 0, all=previous>0 && total===previous;
       n=next;
@@ -2695,7 +2769,8 @@
     function arrangeRows(length,trim) {
       const ordered=[...rows.keys()].sort((a,b)=>b-a);
       const groups=[];
-      let offset=0;
+      // Each snapshot reserves the pair of slots bordering its own axis.
+      let offset=showSteps() ? 6 : 0;
       for (let b=0;b*length<n;b++) {
         // When height is scarce, omit only rows with no numbers in this band.
         // Keep the original row identifiers and totals for selection.
@@ -3270,6 +3345,7 @@
       rowLabels.replaceChildren();
       syncRails();
       plane.replaceChildren();
+      stepPreview=showSteps() ? mountSteps() : null;
       columns.clear();
       edgeCells.clear();
       for (const group of rows.values()) group.buttons=[];
@@ -3465,7 +3541,7 @@
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
-      const key=[align,onePane && align && onesStep,onePane && align && traceTick,vertical,upward,compact,perBand,bands,team.rowSync,onePane && rotating(),display,ones,byBits,oddRows,serial,padZeros,checker,lift,showTrail(),swinging(),showBitParity(),accumulate,unitStep,cycle,parityMode,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
+      const key=[showSteps(),align,onePane && align && onesStep,onePane && align && traceTick,vertical,upward,compact,perBand,bands,team.rowSync,onePane && rotating(),display,ones,byBits,oddRows,serial,padZeros,checker,lift,showTrail(),swinging(),showBitParity(),accumulate,unitStep,cycle,parityMode,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
         sections=plan.groups;
@@ -3991,11 +4067,13 @@
         focus=drag.start;
       }
       const id=drag.id;
+      const movedStep=!cancel && focus===drag.start && followStep(focus);
       clearInterval(drag.timer);
       drag=null;
       if(plane.hasPointerCapture(id)) plane.releasePointerCapture(id);
       layout();
       describe(focus);
+      if(movedStep) save();
     }
     plane.onpointerleave=()=>{ tip.hidden=true; };
     plane.onpointerdown=e=>{
@@ -4080,7 +4158,13 @@
         input.reportValidity();
         return;
       }
-      if(input===go) { goRange.value=input.value; reveal(input.valueAsNumber); team.jump(board,input.valueAsNumber); return; }
+      if(input===go) {
+        goRange.value=input.value;
+        if(followStep(input.valueAsNumber)) save();
+        reveal(input.valueAsNumber);
+        team.jump(board,input.valueAsNumber);
+        return;
+      }
       resize(input===count ? count.valueAsNumber : n);
       save();
     }
@@ -4115,9 +4199,11 @@
     };
     goRange.oninput=()=>{
       go.value=goRange.value;
+      followStep(goRange.valueAsNumber);
       reveal(goRange.valueAsNumber);
       team.jump(board,goRange.valueAsNumber);
     };
+    goRange.onchange=()=>{ if(stepPreview) save(); };
     for(const field of [count,go]) {
       field.onchange=()=>commit(field);
       field.onkeydown=e=>{
