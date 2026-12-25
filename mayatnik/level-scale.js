@@ -1507,7 +1507,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1210" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1211" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2163,30 +2163,30 @@
       const track=document.createElement('div');
       track.className='ls-steps';
       plane.append(track);
-      const square=document.createElement('button');
-      square.type='button';
-      square.className='ls-step-square';
-      const cells=Array.from({length:3},(_,column)=>{
+      const frames=Array.from({length:3},(_,column)=>{
+        const box=document.createElement(column===2 ? 'button' : 'div');
+        box.className='ls-step-square';
+        box.style.setProperty('--start',2*column);
         const cell=document.createElement('span');
         cell.className='ls-step-cell';
         cell.append(document.createElement('span'));
-        (column===2 ? square : track).append(cell);
-        return cell;
+        box.append(cell);
+        track.append(box);
+        return {box,cell};
       });
-      track.append(square);
+      const square=frames[2].box;
+      square.type='button';
       function update() {
-        for(const [column,cell] of cells.entries()) {
+        for(const [column,{box,cell}] of frames.entries()) {
           const i=column===2 ? currentStep : column+1;
-          cell.hidden=i>n;
-          if(cell.hidden) continue;
+          box.hidden=i>n;
+          if(box.hidden) continue;
           cell.dataset.n=i;
           cell.toggleAttribute('data-muted',!marked[i]);
           cell.firstElementChild.textContent=i;
           cell.title='Шаг '+i+' · строка '+i+(rowOf[i]>0?' · слева':' · справа');
-          const moving=column===2;
-          const box=moving ? square : cell;
           box.style.setProperty('--y',slotOf(i));
-          cell.style.setProperty('--x',(moving ? 0 : 2*column)+Number(rowOf[i]<0));
+          cell.style.setProperty('--x',Number(rowOf[i]<0));
           colorLevel(box,branch(i));
         }
         output.textContent=currentStep;
@@ -2206,7 +2206,7 @@
       square.onpointerdown=e=>e.stopPropagation();
       forward.onclick=square.onclick=()=>move(1);
       update();
-      return {cells,update};
+      return {frames,update};
     }
     function revealStep() {
       goRange.value=currentStep;
@@ -2403,8 +2403,8 @@
       }
     }
     function refresh() {
-      if(stepPreview) for(const cell of stepPreview.cells) {
-        if(!cell.hidden) cell.toggleAttribute('data-muted',!marked[cell.dataset.n]);
+      if(stepPreview) for(const {box,cell} of stepPreview.frames) {
+        if(!box.hidden) cell.toggleAttribute('data-muted',!marked[cell.dataset.n]);
       }
       for(const [depth,{groups,button}] of levels) {
         if(!groups.length) {
