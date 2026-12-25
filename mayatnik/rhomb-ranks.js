@@ -224,7 +224,6 @@
     const combo=el("select");
     combo.setAttribute("aria-label","Заготовки Ромба-2");
     combo.append(new Option("Заготовки Ромба-2",""));
-    combo.append(new Option("Скейтборды · кадр 8460","skate-8460"));
     for(const {id,name} of engine.presets) combo.append(new Option(name,id));
     const url=el("textarea",{rows:3,placeholder:"Вставьте ссылку из Ромба-2"});
     url.setAttribute("aria-label",url.placeholder);

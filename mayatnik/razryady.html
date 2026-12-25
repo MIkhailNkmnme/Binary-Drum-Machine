@@ -13,27 +13,10 @@
   <script>
     // Use the actual second draft, including its player, controls and skin.
     const stage=document.getElementById("rankStage");
-    async function loadField(){
-      let hash=location.hash || "#preset=even-wave-512-317";
-      if (hash==="#preset=skate-8460") {
-        const response=await fetch("../issledovanie/skate-8460/scene.json");
-        if (!response.ok) throw Error("Сцена недоступна");
-        const scene=await response.json();
-        scene.frame=8460;
-        const bytes=new TextEncoder().encode(JSON.stringify(scene));
-        hash="#romb="+btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
-      }
-      const url=new URL("romb-2.html?player=ranks&v=1200",location.href);
-      url.hash=hash;
-      stage.src=url.href;
-    }
+    const url=new URL("romb-2.html?player=ranks&v=1201",location.href);
+    url.hash=location.hash || "#preset=even-wave-512-317";
+    stage.src=url.href;
     window.addEventListener("hashchange",()=>location.reload());
-    loadField().catch(()=>{
-      const link=document.createElement("a");
-      link.href="razryady.html";link.style.color="#8adbff";
-      link.textContent="Сцена не загружена. Открыть пример";
-      stage.replaceWith(link);
-    });
   </script>
 </body>
 </html>

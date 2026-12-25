@@ -22276,8 +22276,8 @@
         if (!scene || scene.animatrix || scene.settings.selectedAssembly)
           throw Error("Выберите одиночное поле Ромба‑2.");
         const ink=scene.ink || {};
-        scene.ink={...ink,mode:"levels",monochrome:false,scaleSelection:false};
-        if (!ink.rankMix?.enabled) {
+        if (ink.mode!=="levels") {
+          scene.ink={...ink,mode:"levels",monochrome:false,scaleSelection:false};
           const {depth,side}=ink.parityOnly || {depth:1,side:1}, masks=[0,0];
           masks[side]=(1<<(depth-1))>>>0;
           scene.ink.rankMix={enabled:true,masks};
@@ -31125,12 +31125,7 @@
         // Level counters do not change the physical bits. Leave the live run,
         // its frame and the in-memory tape in place, without a seek from zero.
         if (seekTarget===null) stop();
-        inkLab.load({...inkLab.capture(),mode:"off"});
-        if (field) {
-          inkLab.reset(field);
-          checkpoints.clear();
-          updateCheckpointBudget();
-        }
+        inkLab.showPlainField();
         stripZoom=stripShownScale=null;
         placeTopTabs();
         syncEdgeButtons();
@@ -31138,11 +31133,11 @@
       },
       link(){
         const scene=capturePathScene(true);
-        scene.ink={...scene.ink,mode:"off"};
-        return new URL(sceneUrl(scene)).hash;
+        return "?view=field"+new URL(sceneUrl(scene)).hash;
       }
     });
     if (rankPlayer) inkLab.ensureStrip();
+    else if (sharedScene && query.get("view")==="field" && inkLab?.levels) inkLab.showPlainField();
   }
   reset(referenceFrame ? undefined : sharedScene);
   if (hubPlayer) {

@@ -1184,7 +1184,7 @@
         // Changing a colour or filter returns to the palette without modifying
         // its saved values when the original bitmap is selected.
         o.monochrome=showOriginal;
-        if (heldView && (heldView.ranges!==o.hiddenLevels || heldView.selection!==o.parityOnly ||
+        if (heldView && !heldView.plain && (heldView.ranges!==o.hiddenLevels || heldView.selection!==o.parityOnly ||
             heldView.ranks!==o.rankMix)) heldView=null;
         preparePalettes();
         renderTable();
@@ -2150,10 +2150,12 @@
         strip=window.RhombParityStrip.mount({
           board,settings,levelGroups,levelDock,afterReturn,levelRail,paletteBounds,grid,gridItems,redraw,traceFieldOutline,bitAt,originalInk,
           outsideParity,
-          setActive(active){
+          setActive(active,plain=false){
             if (active) heldView=null;
             else if (stripActive && o.mode==='levels') {
-              heldView={mono:monochrome(),level:stripStep?.level,part:singlePart(),mix:mixing(),
+              // Show the full coloured field without changing the live strip selection.
+              heldView=plain ? {plain:true,part:null,mono:false,mix:false} :
+                {mono:monochrome(),level:stripStep?.level,part:singlePart(),mix:mixing(),
                 ranges:o.hiddenLevels,selection:o.parityOnly,ranks:o.rankMix};
             }
             stripActive=!!grid && active;
@@ -2662,6 +2664,7 @@
         else enableLevels();
       }
       function single() {
+        if (heldView?.plain) return strip.open();
         if (window.RhombRanks?.focused && grid && o.mode==='levels') {
           document.documentElement.classList.toggle('rank-palette-hidden');
           redraw();
@@ -2703,6 +2706,7 @@
       updateTable,
       setStripOutline:outline=>strip?.setMainOutline(outline),
       ensureStrip(){if (strip && !strip.isOpen()) strip.open();},
+      showPlainField(){strip?.close(true);},
       setStripScale:(scale,fit,width,height)=>strip?.setScale(scale,fit,width,height),
       panStrip:(dx,dy)=>strip?.pan(dx,dy),
       stripViewport:()=>strip?.viewport(),
