@@ -172,6 +172,12 @@
     const lockRows=query?.has('lockRows') ? query.get('lockRows')==='1'
       : !query?.has('vertical') && !query?.has('bands') && !!prefs.lockRows;
     const team={save,selection,jump,search,shareView,syncOnesProgress,lockRows};
+    root.addEventListener('keydown',e=>{
+      if(e.key!=='Escape' || !team.range) return;
+      e.preventDefault();
+      e.stopPropagation();
+      team.range.clear();
+    },true);
     for(const role of roles) {
       const panel=mountPanel(host,editor,strip,team,role);
       panels.push(panel);
@@ -314,13 +320,15 @@
     const searchRuler=rulers[0].cloneNode(true);
     searchRuler.setAttribute('aria-label','Номера строк поиска');
     bits.searchBox.after(searchRuler);
-    // Only the scale pairs a binary number with its decimal row label.
-    // Leave the shared search ruler and the other dividers narrow.
-    const scaleRuler=rulers[0];
-    scaleRuler.classList.add('ls-number-pair');
-    scaleRuler.setAttribute('aria-label','Номер строки в двоичной и десятичной записи');
-    scaleRuler.firstElementChild.innerHTML='<b>№₂</b>№';
-    const allRulers=[...rulers,searchRuler];
+    // Keep decimal labels at the right of the scale. The binary ruler
+    // travels with the projection, even when the scale pane is closed.
+    const binaryRuler=rulers[0].cloneNode(true);
+    binaryRuler.classList.add('ls-binary-ruler');
+    binaryRuler.setAttribute('aria-label','Двоичные номера строк');
+    binaryRuler.firstElementChild.textContent='№₂';
+    bits.field.prepend(binaryRuler);
+    const projectionSheet=bits.field.querySelector('.ls-sheet');
+    const allRulers=[...rulers,searchRuler,binaryRuler];
     const listBox=bits.searchBox.querySelector('[data-lines]');
     let anchorPane=scale;
     let numbered=false,rangeKey='';
@@ -331,13 +339,14 @@
       const start=upward?origin-side:origin;
       const step=upward?-side:side;
       // Anchor the stripe pattern to row 1 even when the viewport starts mid-row.
-      const firstEdge=Math.max(0,upward ? origin-n*side : origin);
-      const lastEdge=Math.min(room,upward ? origin : origin+n*side);
+      const firstEdge=Math.max(0,upward ? origin-n*side : origin-side);
+      const lastEdge=Math.min(room,upward ? origin+side : origin+n*side);
       strip.style.setProperty('--stripe-top',(top+firstEdge)+'px');
       strip.style.setProperty('--stripe-height',Math.max(0,lastEdge-firstEdge)+'px');
       strip.style.setProperty('--stripe-offset',((start-firstEdge)%(2*side))+'px');
       strip.style.setProperty('--stripe-step',side+'px');
-      const low=clamp(Math.floor((upward?origin-room:-origin)/side),0,n-1);
+      // Slot 0 belongs to number 1. Only the row labels include slot −1.
+      const low=clamp(Math.floor((upward?origin-room:-origin)/side),-1,n-1);
       const high=clamp(Math.ceil((upward?origin:room-origin)/side),low+1,n);
       const labelsEvery=side>=12 ? 1 : Math.ceil(12/side);
       const next=[low,high,side,upward].join('/');
@@ -347,21 +356,19 @@
         for(let i=low;i<high;i++) {
           const cell=document.createElement('span');
           cell.style.setProperty('--i',i);
-          if(i%labelsEvery===0) cell.textContent=i+1;
+          if((i+1)%labelsEvery===0) cell.textContent=i+1;
           cell.title='№ '+(i+1);
           fragment.append(cell);
         }
         for(const ruler of allRulers) {
-          if(ruler!==scaleRuler) ruler.lastElementChild.replaceChildren(fragment.cloneNode(true));
+          if(ruler!==binaryRuler) ruler.lastElementChild.replaceChildren(fragment.cloneNode(true));
         }
         for(const cell of fragment.children) {
           if(!cell.textContent) continue;
-          const binary=document.createElement('b');
-          binary.textContent=Number(cell.textContent).toString(2);
-          cell.title+=' = '+binary.textContent+'₂';
-          cell.prepend(binary);
+          cell.textContent=Number(cell.textContent).toString(2);
+          cell.title+=' = '+cell.textContent+'₂';
         }
-        scaleRuler.lastElementChild.replaceChildren(fragment);
+        binaryRuler.lastElementChild.replaceChildren(fragment);
       }
       for(const node of [...allRulers,bits.searchBox]) {
         node.style.setProperty('--row-px',side+'px');
@@ -369,7 +376,7 @@
         node.style.setProperty('--row-step',step+'px');
         node.style.setProperty('--row-room',room+'px');
       }
-      for(const ruler of rulers) {
+      for(const ruler of [...rulers,binaryRuler]) {
         ruler.style.setProperty('--row-top',top+'px');
         ruler.style.setProperty('--label-height',labelsEvery*side+'px');
       }
@@ -450,9 +457,11 @@
       numbered=shown.length>0 && common.vertical && shown.every(p=>p.singleBand());
       // Reserve 1–256 for the whole travel of N. Larger typed values still fit.
       const digits=Math.max(3,String(common.n).length);
-      scaleRuler.style.setProperty('--binary-digits',Math.max(9,common.n.toString(2).length));
+      binaryRuler.hidden=!numbered || bits.board.hidden;
+      binaryRuler.style.setProperty('--binary-digits',Math.max(9,common.n.toString(2).length));
       rulers.forEach((ruler,i)=>{
         ruler.hidden=!numbered || panels[i].board.hidden || (i!==0 && panels[i]===shown.at(-1));
+        panels[i].board.toggleAttribute('data-row-ruler',!ruler.hidden || (panels[i]===bits && !binaryRuler.hidden));
         ruler.style.setProperty('--row-digits',digits);
       });
       searchRuler.hidden=!numbered || bits.searchBox.hidden;
@@ -467,6 +476,8 @@
       }
       // Keep the row rulers in sync, reserving a scrollbar only for wide fields.
       root.toggleAttribute('data-wide',numbered && shown.some(p=>p.overflowsWidth()));
+      // Use the free left margin of a centred sheet, or stay at the viewport edge.
+      if(!binaryRuler.hidden) binaryRuler.style.left=projectionSheet.offsetLeft+'px';
       const list=shown.map(p=>p.metrics());
       const first=list.find(x=>x.limit>0);
       extent=Math.max(0,...list.map(x=>x.limit));
@@ -528,6 +539,7 @@
       let previous=false;
       panels.forEach((p,i)=>{
         const visible=visibleRoles[roles[i]] && (!maximized || maximized===p);
+        if(!visible && team.range?.board===p.board) team.range.clear();
         p.setWindowState(maximized===p);
         const opening=visible && p.board.hidden;
         p.board.hidden=!visible;
@@ -560,7 +572,8 @@
     }
     function search(matches,current,active,scaleHits,scaleSearch) {
       root.toggleAttribute('data-search-active',active);
-      for(const p of panels) if(p.board.dataset.pane!=='bits') p.highlight(matches,current,scaleHits,scaleSearch);
+      for(const p of panels) if(p.board.dataset.pane!=='bits' && p.board.dataset.pane!=='ones')
+        p.highlight(matches,current,scaleHits,scaleSearch);
     }
     // Mirror the current prefix without changing the right pane's length control.
     function syncOnesProgress() {
@@ -1507,7 +1520,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1211" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1212" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1600,6 +1613,7 @@
         </div>
         <div class="ls-direction" role="group" aria-label="Где искать">
           <button type="button" data-skip-first aria-pressed="false" title="Искать каждую введённую строку со второго бита. Например, 10110 → 0110">Без 1-го бита</button>
+          <button type="button" data-color-hits aria-pressed="true" title="Сразу закрашивать найденные строки и совпадения их цветом">Цвет строки</button>
           <button type="button" data-scope="all" title="По всем режимам, направлениям и шагам, включая 120 вариантов змейки">Все</button>
           <button type="button" data-scope="pair" title="Две змейки от середины. Отдельный поиск по нечётным и чётным линиям">Две змейки</button>
           <button type="button" data-scope="scale" title="По клеткам шкалы в режимах «Симметрия», «Маска» и «0/1». Пустоты пропускаются.">Шкала</button>
@@ -1642,7 +1656,8 @@
         <div class="ls-view" role="region" aria-label="Числа и ряды вложенной чётности">
           <div class="ls-sheet">
             <div class="ls-rows"><div class="ls-row-labels"></div></div>
-            <div class="ls-plane" role="group" aria-label="Числа по порядку"></div>
+            <div class="ls-zero-row" aria-label="Строка 0, пусто"></div>
+            <div class="ls-plane" tabindex="-1" role="group" aria-label="Числа по порядку"></div>
           </div>
         </div>
       </div>
@@ -1802,6 +1817,7 @@
     const count=get('[data-count]'), size=get('[data-height]'), go=get('[data-jump]');
     const countRange=get('[data-count-range]'), sizeRange=get('[data-height-range]'), goRange=get('[data-jump-range]');
     const view=get('.ls-view'), sheet=get('.ls-sheet'), plane=get('.ls-plane'), labels=get('.ls-rows');
+    const zeroRow=get('.ls-zero-row');
     if(companion) view.setAttribute('aria-label',name);
     const zero=get('[data-zero] input');
     const peak=get('[data-peak]'), fit=get('[data-fit]'), tip=get('.ls-tip');
@@ -2148,12 +2164,14 @@
     const showSteps=()=>primary && firstLevel();
     let currentStep=integer(resume?.settings.currentStep ?? query?.get('currentStep'),1,n,1);
     let stepPreview=null;
-    // The three snapshots share the plane's origin and cell pitch. They are
-    // separate from the accumulated contours, selection counts and search.
+    // Two alternating columns followed by three 2×2 snapshots. All use the
+    // original row IDs, so they never add extra bits to totals or searches.
+    const leadWidth=2, movingSquare=leadWidth+4, stepsWidth=movingSquare+2;
     function mountSteps() {
       const head=document.createElement('div');
       head.className='ls-steps-head';
-      head.innerHTML='<b title="Первая клетка">1</b><b title="Второй шаг">2</b>'+
+      head.innerHTML='<b title="Шахматка. Нечётные слева, чётные справа">1·2</b>'+
+        '<b title="Первая клетка">1</b><b title="Второй шаг">2</b>'+
         '<div><output aria-live="polite"></output>'+
         '<button type="button" title="Предыдущий шаг" aria-label="Предыдущий шаг без следа">‹</button>'+
         '<button type="button" title="Следующий шаг" aria-label="Следующий шаг без следа">›</button></div>';
@@ -2166,7 +2184,7 @@
       const frames=Array.from({length:3},(_,column)=>{
         const box=document.createElement(column===2 ? 'button' : 'div');
         box.className='ls-step-square';
-        box.style.setProperty('--start',2*column);
+        box.style.setProperty('--start',leadWidth+2*column);
         const cell=document.createElement('span');
         cell.className='ls-step-cell';
         cell.append(document.createElement('span'));
@@ -2185,9 +2203,10 @@
           cell.toggleAttribute('data-muted',!marked[i]);
           cell.firstElementChild.textContent=i;
           cell.title='Шаг '+i+' · строка '+i+(rowOf[i]>0?' · слева':' · справа');
-          box.style.setProperty('--y',slotOf(i));
+          box.style.setProperty('--y',slotOf(i)-1);
           cell.style.setProperty('--x',Number(rowOf[i]<0));
           colorLevel(box,branch(i));
+          paintStep(cell,i);
         }
         output.textContent=currentStep;
         output.title='Шаг '+currentStep+' из '+n;
@@ -2206,12 +2225,25 @@
       square.onpointerdown=e=>e.stopPropagation();
       forward.onclick=square.onclick=()=>move(1);
       update();
-      return {frames,update};
+      function addRow(i) {
+        const cell=document.createElement('span');
+        cell.className='ls-step-cell';
+        cell.dataset.n=i;
+        cell.style.setProperty('--slot',slotOf(i));
+        cell.style.setProperty('--x',Number(rowOf[i]<0));
+        cell.append(document.createElement('span'));
+        cell.firstElementChild.textContent=i;
+        cell.title='№ '+i+(rowOf[i]>0?' · слева':' · справа');
+        colorLevel(cell,branch(i));
+        track.append(cell);
+        return cell;
+      }
+      return {frames,update,addRow};
     }
     function revealStep() {
       goRange.value=currentStep;
       if(go.value) go.value=currentStep;
-      reveal(currentStep,false,4-sections[0].offset,true,2);
+      reveal(currentStep,false,movingSquare-sections[0].offset,true,2,true);
       team.jump(board,currentStep);
     }
     function followStep(i) {
@@ -2418,6 +2450,7 @@
       }
       for(const [i,cell] of columns) {
         cell.setAttribute('aria-pressed',String(!!marked[i]));
+        cell.leadBit?.toggleAttribute('data-muted',!marked[i]);
         if(cell.parentElement.tinyStrip) cell.parentElement.tinyStrip.paint();
         else if(movedGrid() || align) for(const bit of cell.parentElement.querySelectorAll('[data-code],.ls-packed-cell'))
           bit.toggleAttribute('data-muted',!marked[bit.dataset.n]);
@@ -2766,15 +2799,14 @@
         }
       }};
     }
-    const showIndex=()=>primary && vertical && !team.rowSync;
-    const decimalWidth=()=>Math.ceil(String(n).length/2);
-    const indexWidth=()=>decimalWidth()+Math.ceil(bitCount()/2)+1;
+    const showIndex=()=>vertical && !team.rowSync && (primary || bitPane);
+    const indexWidth=()=>Math.ceil((bitPane ? bitCount() : String(n).length)/2)+1;
     function arrangeRows(length,trim) {
       const ordered=[...rows.keys()].sort((a,b)=>b-a);
       const groups=[];
-      // Each snapshot reserves the pair of slots bordering its own axis.
-      let offset=showSteps() ? 6 : 0;
+      let offset=showSteps() ? stepsWidth : 0;
       for (let b=0;b*length<n;b++) {
+        if(bitPane && showIndex()) offset+=indexWidth();
         // When height is scarce, omit only rows with no numbers in this band.
         // Keep the original row identifiers and totals for selection.
         const present=new Set();
@@ -2796,7 +2828,7 @@
         }
         if(!main) order=[];
         const bitEnd=order.length+(projectBits() ? 1+2*projectionRadius() : 0)
-          +(showIndex()?indexWidth():0);
+          +(primary && showIndex()?indexWidth():0);
         const onesStart=bitEnd+(projectBits() ? (serial?3:1) : 0);
         const units=ones ? onesLength(Math.min(n,(b+1)*length)) : 0;
         // Runs alternate digits and blue spaces. A moving 1 uses the next
@@ -3293,7 +3325,9 @@
       edgeCells.set(i,cells);
     }
     function buildBands() {
+      if(team.range?.board===board) team.range.clear();
       rowLabels.replaceChildren();
+      zeroRow.replaceChildren();
       syncRails();
       plane.replaceChildren();
       stepPreview=showSteps() ? mountSteps() : null;
@@ -3329,7 +3363,7 @@
           rowLabels.append(title);
         }
         if(showIndex()) {
-          const at=offset+order.length;
+          const at=bitPane ? offset-indexWidth() : offset+order.length;
           const gutter=document.createElement('div');
           gutter.className='ls-split ls-index-strip';
           gutter.style.setProperty('--at',at);
@@ -3337,8 +3371,15 @@
           const head=document.createElement('span');
           head.className='ls-index-title';
           head.style.setProperty('--at',at);
-          head.innerHTML='<b>№₂</b>№';
+          head.textContent=bitPane?'№₂':'№';
           rowLabels.append(head);
+          if(!b) {
+            const label=document.createElement('span');
+            label.className='ls-index-title';
+            label.style.setProperty('--at',at);
+            label.textContent='0';
+            zeroRow.append(label);
+          }
         } else if(b) {
           const rule=document.createElement('div');
           rule.className='ls-split';
@@ -3375,14 +3416,14 @@
         }
       }
     }
-    // Each number advances one square. The last outline extends one square further.
+    // Reserve the blank origin before 1 and the last outline after N.
     function planBands(along,across) {
       const auto=mode==='auto' && n<=1024;
       const length=mode==='step' && n<=1024 ? Math.min(stride,n) : n;
       let best;
       for(let k=length;;k=Math.ceil(k/2)) {
         const {groups,lines}=arrangeRows(k,k<n);
-        const side=Math.min(along/(k+1),across/lines,256);
+        const side=Math.min(along/(k+2),across/lines,256);
         if(!best || side>best.side) best={length:k,groups,lines,side};
         if(!auto || k<=4) break;
       }
@@ -3488,7 +3529,7 @@
       sheet.style.setProperty('--side',side+'px');
       sheet.style.setProperty('--rail-step',side*axisPitch()+'px');
       sheet.style.setProperty('--index-width',indexWidth());
-      sheet.style.setProperty('--decimal-width',decimalWidth());
+      if(primary) sheet.style.setProperty('--steps-width',stepsWidth);
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
@@ -3517,7 +3558,7 @@
       }
       // Start at the centre, but leave manual scrolling alone while the levels change.
       const origin=centeredOnes() ? sections[0].offset+sections[0].onesData+sections[0].extent/2
-        : bitPane ? projectionOrigin() : (unitPane || swinging() || accumulate || comparing()) ? sections[0].offset+sections[0].depth : 0;
+        : bitPane ? sections[0].offset+projectionOrigin() : (unitPane || swinging() || accumulate || comparing()) ? sections[0].offset+sections[0].depth : 0;
       const geometry=origin || align ? [vertical,side,across,origin,align,align==='right' && plan.lines].join('/') : '';
       if(geometry && geometry!==centeredView && !compact) {
         const start=align && !alongNumbers() && !centeredOnes() ? (align==='right' ? plan.lines*side : 0) : origin*side-across/2;
@@ -3777,7 +3818,7 @@
         paint(){
           ctx.clearRect(0,0,canvas.width,canvas.height);
           const colored=!onePane && board.hasAttribute('data-colored');
-          const searching=strip.closest('.ls-workspace').hasAttribute('data-search-active');
+          const searching=!onePane && strip.closest('.ls-workspace').hasAttribute('data-search-active');
           for(let k=0;k<size;k++) {
             const source=sources[k];
             if(!source) continue;
@@ -3851,7 +3892,7 @@
       const extent=vertical?view.clientHeight-labels.offsetHeight:view.clientWidth-labels.offsetWidth;
       // Logical distance from the first number, measured from the lower edge when counting up.
       const scroll=upward ? Math.max(0,(perBand+1)*side+1-view.scrollTop-extent)
-        : vertical ? view.scrollTop : view.scrollLeft;
+        : (vertical ? view.scrollTop : view.scrollLeft)-side;
       const start=1+Math.floor(scroll/side);
       const end=Math.ceil((scroll+extent)/side);
       const complete=compact || bands>1;
@@ -3859,6 +3900,7 @@
       last=complete ? n : clamp(end,first,n);
       const lo=Math.max(1,first-2), hi=Math.min(n,last+2);
       for(const [i,cell] of columns) if(i<lo || i>hi) {
+        cell.leadBit?.remove();
         cell.parentElement.remove();
         columns.delete(i);
         if(edgeCells.has(i)) {
@@ -3888,6 +3930,7 @@
           cell=document.createElement('button');
           cell.type='button';
           cell.dataset.n=i;
+          if(stepPreview) cell.leadBit=stepPreview.addRow(i);
           if(hasScaleBits() && !align) cell.dataset.scaleId=scaleId(i,line);
           cell.toggleAttribute('data-even',i%2===0);
           renderNumber(cell,i,r);
@@ -3913,9 +3956,7 @@
           if(showIndex()) {
             const index=document.createElement('span');
             index.className='ls-index';
-            const binary=document.createElement('b');
-            binary.textContent=i.toString(2);
-            index.append(binary,String(i));
+            index.textContent=bitPane ? i.toString(2) : String(i);
             index.setAttribute('aria-hidden','true');
             col.append(index);
           }
@@ -3948,7 +3989,7 @@
       }
       refresh();
     }
-    function reveal(i,keyboard=false,bitRow=null,physical=false,span=1) {
+    function reveal(i,keyboard=false,bitRow=null,physical=false,span=1,includeAbove=false) {
       if(!sections.length || board.hidden) return;
       focus=i;
       const section=sections[bandOf(i)];
@@ -3968,8 +4009,8 @@
       const line=section.offset+(bitRow===null ? (comparing() ? section.depth : (unitPane || swinging()) ? contour(i,section).line : main ? section.order.indexOf(rowOf[i]) : bitPane ? projectionOrigin() : 0)
         : (physical?bitRow:section.order.length+bitPosition(i,bitRow)));
       if(!compact) {
-        const x=(vertical?line:slotOf(i))*side;
-        const y=(upward?perBand-slotOf(i):vertical?slotOf(i):line)*side;
+        const x=(vertical?line:slotOf(i)+1)*side;
+        const y=(upward?perBand-slotOf(i):vertical?slotOf(i)+1-Number(includeAbove):line)*side;
         const w=view.clientWidth-(vertical?0:labels.offsetWidth);
         const h=view.clientHeight-(vertical?labels.offsetHeight:0);
         const width=w>=span*side ? span*side : side, height=h>=span*side ? span*side : side;
@@ -3997,12 +4038,78 @@
       const box=plane.getBoundingClientRect();
       const line=(vertical?x-box.left:y-box.top)/side;
       let b=0;
-      while(b+1<bands && line>=sections[b+1].offset-sections[b+1].wing) b++;
+      const prefix=bitPane && showIndex() ? indexWidth() : 0;
+      while(b+1<bands && line>=sections[b+1].offset-sections[b+1].wing-prefix) b++;
       const distance=upward ? box.height-1-(y-box.top) : vertical ? y-box.top : x-box.left;
       const slot=clamp(Math.floor(distance/side),0,perBand-1);
       return Math.min(n,b*perBand+slot+1);
     }
+    // Cell selection is a visual rectangle on the sheet. Its coordinates
+    // include gaps and row 0, independent of the virtualised number buttons.
+    const rangeFrame=document.createElement('div');
+    rangeFrame.className='ls-cell-range';
+    rangeFrame.setAttribute('aria-hidden','true');
+    function rangePoint(x,y) {
+      const rect=plane.getBoundingClientRect();
+      const lines=Number(sheet.style.getPropertyValue('--rows'));
+      const col=Math.floor((x-rect.left)/side);
+      const row=Math.floor((y-rect.top-(upward ? 1 : 0))/side);
+      return {
+        x:vertical ? clamp(col,0,lines-1) : clamp(col,-1,perBand),
+        y:vertical ? clamp(row,upward ? 0 : -1,perBand+Number(upward)) : clamp(row,0,lines-1)
+      };
+    }
+    function drawRange(point) {
+      const start=drag.anchor;
+      const left=Math.min(start.x,point.x), top=Math.min(start.y,point.y);
+      const right=Math.max(start.x,point.x), bottom=Math.max(start.y,point.y);
+      team.range.bounds={left,top,right,bottom};
+      const style=rangeFrame.style;
+      style.left='calc('+left+' * var(--side))';
+      style.top='calc('+top+' * var(--side) + '+(upward?1:0)+'px)';
+      style.width='calc('+(right-left+1)+' * var(--side))';
+      style.height='calc('+(bottom-top+1)+' * var(--side))';
+      if(!rangeFrame.parentNode) plane.append(rangeFrame);
+    }
+    function releaseDrag() {
+      const {id,timer}=drag;
+      drag=null;
+      clearInterval(timer);
+      if(plane.hasPointerCapture(id)) plane.releasePointerCapture(id);
+    }
+    function clearRange() {
+      if(drag?.anchor) releaseDrag();
+      rangeFrame.remove();
+      if(team.range?.board===board) team.range=null;
+    }
+    function startRange(e) {
+      if(e.ctrlKey || e.metaKey || e.shiftKey || manual?.editing() ||
+          !e.isPrimary || e.button!==0 || drag || team.busy()) return false;
+      e.preventDefault();
+      const previous=team.range?.board===board ? team.range.bounds : null;
+      team.range?.clear();
+      team.range={board,clear:clearRange};
+      const anchor=rangePoint(e.clientX,e.clientY);
+      drag={id:e.pointerId,anchor,previous,number:Number(e.target.dataset.n)};
+      tip.hidden=true;
+      plane.focus({preventScroll:true});
+      plane.setPointerCapture(e.pointerId);
+      drawRange(anchor);
+      return true;
+    }
+    function endRange(cancel) {
+      const {previous,number}=drag;
+      const {left,top,right,bottom}=team.range.bounds;
+      const single=left===right && top===bottom;
+      const repeat=previous && (single
+        ? left>=previous.left && left<=previous.right && top>=previous.top && top<=previous.bottom
+        : left===previous.left && top===previous.top && right===previous.right && bottom===previous.bottom);
+      releaseDrag();
+      if(cancel || repeat) clearRange();
+      else if(single && number && followStep(number)) save();
+    }
     function move(x,y) {
+      if(drag?.anchor) return drawRange(rangePoint(x,y));
       preview(numberAt(x,y,document.elementFromPoint(x,y)));
     }
     function showTip(i,x,y) {
@@ -4014,6 +4121,7 @@
     }
     function end(cancel) {
       if(!drag) return;
+      if(drag.anchor) return endRange(cancel);
       if(cancel) {
         for(let k=1;k<=n;k++) mark(k,!!drag.before[k]);
         zero.checked=drag.zero;
@@ -4021,18 +4129,18 @@
         selectingLevels=drag.selectingLevels;
         focus=drag.start;
       }
-      const id=drag.id;
       const movedStep=!cancel && focus===drag.start && followStep(focus);
-      clearInterval(drag.timer);
-      drag=null;
-      if(plane.hasPointerCapture(id)) plane.releasePointerCapture(id);
+      releaseDrag();
       layout();
       if(movedStep) save();
     }
     plane.onpointerleave=()=>{ tip.hidden=true; };
+    zeroRow.onpointerdown=startRange;
     plane.onpointerdown=e=>{
+      if(startRange(e)) return;
       const i=side<8 ? numberAt(e.clientX,e.clientY,e.target) : Number(e.target.dataset.n);
       if(!i || !e.isPrimary || drag || e.button!==0) return;
+      team.range?.clear();
       e.preventDefault();
       const fresh=total===n && !e.shiftKey;
       drag={id:e.pointerId,start:i,low:i,high:i,fresh,add:fresh || (!e.shiftKey && !marked[i]),before:marked.slice(),zero:zero.checked,edited,selectingLevels};
@@ -4064,7 +4172,7 @@
         else move(x,y);
       },60);
       move(x,y);
-      if(side<8) showTip(focus,x,y);
+      if(!drag.anchor && side<8) showTip(focus,x,y);
     };
     plane.onpointerup=event=>{
       if(event.pointerId!==drag?.id) return;
@@ -4170,6 +4278,24 @@
     const scopes=searchBox.querySelectorAll('[data-scope]'), axes=searchBox.querySelectorAll('[data-axis]');
     const gapInput=get('[data-gap]'), lineResults=get('[data-lines]');
     const skipButton=get('[data-skip-first]');
+    const colorButton=get('[data-color-hits]');
+    let colorHits=resume?.search?.colorHits ?? query?.get('colorHits')!=='0';
+    function setHitColors(on) {
+      colorHits=on;
+      colorButton.setAttribute('aria-pressed',String(on));
+      strip.closest('.ls-workspace').toggleAttribute('data-colored-results',on);
+    }
+    if(bitPane) {
+      setHitColors(colorHits);
+      colorButton.onclick=()=>{
+        setHitColors(!colorHits);
+        if(query) {
+          const url=new URL(location.href);
+          url.searchParams.set('colorHits',Number(colorHits));
+          try { history.replaceState(history.state,'',url); } catch {}
+        }
+      };
+    }
     let skipFirst=resume?.search?.skipFirst ?? query?.get('skipFirst')==='1';
     skipButton.onclick=()=>{
       skipFirst=!skipFirst;
@@ -4204,6 +4330,27 @@
     const needsGrid=()=>scope==='grid'||scope==='snake'||scope==='pair'||scope==='all';
     if(scope==='scale' && !resume && !query?.has('gap')) gapInput.value=1;
     const markedBits=new Map(), markedNumbers=new Map(), markedScale=new Map();
+    const noMatches=new Map();
+    let hoveredHit=null, currentButton=null;
+    function registerHit(entry) {
+      const index=hits.push(entry)-1;
+      entry.button.dataset.hitIndex=index;
+      entry.button.onclick=()=>{ hit=index; showHit(); };
+      markMatch(entry);
+    }
+    // Preview one result without navigating or changing the committed hit.
+    function previewHit(entry) {
+      if(hoveredHit===entry) return;
+      hoveredHit=entry;
+      highlightCurrent(false);
+      for(const [i,cell] of columns) paintSearch(cell,i);
+    }
+    lineResults.onpointerover=e=>{
+      if(e.pointerType==='touch') return;
+      const button=e.target.closest('button[data-hit-index]');
+      previewHit(button ? hits[button.dataset.hitIndex] : null);
+    };
+    lineResults.onpointerleave=()=>previewHit(null);
     let externalScale=null;
     const scaleMode=['scale','Шк','Шкала','Все направления по клеткам шкалы, включая нули маски и симметрии.'];
     function markMatch(entry) {
@@ -4495,12 +4642,10 @@
         const button=row.buttons[mode];
         const info=(fixedStep?'':name+' · ')+match.route+' · шаг '+match.step+' · начало №'+owner(match.ids[0]);
         const entry={...match,mode,button,info,color:row.color};
-        markMatch(entry);
+        registerHit(entry);
         button.disabled=false;
         button.title=info+'\nНажмите, чтобы перейти к совпадению.';
         button.setAttribute('aria-label',row.q+' · '+info);
-        button.onclick=()=>{hit=hits.indexOf(entry);showHit();};
-        hits.push(entry);
       }
       function* column(mode,short,name) {
         const pending=new Set(unique.values());
@@ -4545,18 +4690,24 @@
       }
       advance();
     }
-    function highlightCurrent() {
+    function highlightCurrent(scroll=true) {
+      const current=hoveredHit || hits[hit];
       matchInfo.hidden=!searchBox.hasAttribute('data-matrix') || !hits.length;
-      matchInfo.textContent=hits[hit]?.info || '';
+      matchInfo.textContent=current?.info || '';
       if(bitPane) {
-        team.search(markedNumbers,hits[hit],searchActive,markedScale,
-          searchActive && team.scale.hasScaleBits() && (scope==='scale' || scope==='all'));
-        topView.highlight(markedBits,hits[hit]);
+        const onScale=hoveredHit ? hoveredHit.mode==='scale' : scope==='scale' || scope==='all';
+        team.search(hoveredHit ? noMatches : markedNumbers,current,searchActive,hoveredHit ? noMatches : markedScale,
+          searchActive && team.scale.hasScaleBits() && onScale);
+        topView.highlight(hoveredHit ? noMatches : markedBits,current);
       }
       back.disabled=nextHit.disabled=hits.length<2;
-      for(const row of hits) row.button.setAttribute('aria-current',String(row===hits[hit]));
-      const item=hits[hit]?.button;
-      if(item && !searchBox.hasAttribute('data-aligned')) {
+      const item=current?.button;
+      if(currentButton!==item) {
+        currentButton?.removeAttribute('aria-current');
+        item?.setAttribute('aria-current','true');
+        currentButton=item;
+      }
+      if(scroll && !hoveredHit && item && !searchBox.hasAttribute('data-aligned')) {
         const y=item.offsetTop;
         const sticky=lineResults.querySelector('.ls-match-head')?.offsetHeight || 0;
         if(y<lineResults.scrollTop+sticky) lineResults.scrollTop=y-sticky;
@@ -4568,7 +4719,7 @@
       if(!bitPane) return;
       clearTimeout(searchTimer);
       searchTimer=0;
-      hits=[]; hit=0; markedBits.clear(); markedNumbers.clear(); markedScale.clear();
+      hits=[]; hit=0; hoveredHit=null; markedBits.clear(); markedNumbers.clear(); markedScale.clear();
       const canSearchScale=team.scale.hasScaleBits();
       searchBox.querySelector('[data-scope="scale"]').disabled=!canSearchScale;
       if(scope==='scale' && !canSearchScale) scope='grid';
@@ -4650,16 +4801,20 @@
         if(!row.ids) continue;
         row.button=btn;
         row.mode=scope;
-        markMatch(row);
-        hits.push(row);
-        btn.onclick=()=>{hit=hits.indexOf(row);showHit();};
+        registerHit(row);
       }
       result.textContent='Найдено '+hits.length+' / '+lines.length;
       highlightCurrent();
     }
     let externalHit=null;
+    function paintStep(cell,i) {
+      const match=externalHit?.numbers.has(i) ? externalHit : markedNumbers.get(i);
+      lightMatch(cell,match,externalHit);
+    }
     function paintSearch(cell,i) {
-      const current=bitPane ? hits[hit] : externalHit;
+      if(onePane) return;
+      if(cell.leadBit) paintStep(cell.leadBit,i);
+      const current=bitPane ? hoveredHit || hits[hit] : externalHit;
       if(primary && (externalScale || cell.hasAttribute('data-scale-search'))) {
         cell.toggleAttribute('data-scale-search',!!externalScale);
         for(const node of cell.parentElement.querySelectorAll('[data-scale-id]')) {
@@ -4668,14 +4823,14 @@
         }
         if(externalScale) return;
       }
-      const match=current?.numbers.has(i) ? current : markedNumbers.get(i);
+      const match=current?.numbers.has(i) ? current : !hoveredHit && markedNumbers.get(i);
       if(align && !bitPane) for(const square of cell.parentElement.querySelectorAll('.ls-packed-cell')) {
         const source=Number(square.dataset.n);
         lightMatch(square,current?.numbers.has(source) ? current : markedNumbers.get(source),current);
       }
       if(!(bitPane && movedGrid()) && !match && !cell.hasAttribute('data-hit')) return;
       lightMatch(cell,match,current);
-      if(onePane || accumulate || unitPane || swinging()) {
+      if(accumulate || unitPane || swinging()) {
         for(const run of cell.parentElement.querySelectorAll('.ls-ones-run')) lightMatch(run,match,current);
       }
       if(!bitPane) return;
@@ -4683,7 +4838,7 @@
       if(!stack) return;
       for(let j=0;j<stack.children.length;j++) {
         const id=movedGrid() ? Number(stack.children[j].dataset.code) : i*32+j;
-        lightMatch(stack.children[j],current?.bitSet.has(id)?current:markedBits.get(id),current);
+        lightMatch(stack.children[j],current?.bitSet.has(id)?current:!hoveredHit && markedBits.get(id),current);
       }
     }
     function showHit(delta=0) {
@@ -4864,7 +5019,7 @@
             url:location.href,settings:settings(),manual:manual?.snapshot(),edited,selectingLevels,focus,go:go.value,
             selection:marked.subarray(1,initialized+1).join(''),
             x:view.scrollLeft,y:view.scrollTop,boardY:board.scrollTop,listY:lineResults.scrollTop,
-            search:{open:!searchBox.hidden,skipFirst,pattern:pattern.value,picker:pickerState?.(),gap:gapInput.value,scope,axis,
+            search:{open:!searchBox.hidden,skipFirst,colorHits,pattern:pattern.value,picker:pickerState?.(),gap:gapInput.value,scope,axis,
               fromRight,edges,byColumn,reverseY,center,overlap,hit}
           }));
         } catch {}
@@ -5016,6 +5171,9 @@
         externalHit=current;
         markedNumbers.clear();
         for(const [i,match] of matches) if(i<=n) markedNumbers.set(i,match);
+        if(stepPreview) for(const {box,cell} of stepPreview.frames) {
+          if(!box.hidden) paintStep(cell,Number(cell.dataset.n));
+        }
         for(const [i,cell] of columns) {
           if(cell.parentElement.tinyStrip) cell.parentElement.tinyStrip.paint();
           else paintSearch(cell,i);
