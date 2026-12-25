@@ -1520,7 +1520,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1213" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1214" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2164,14 +2164,15 @@
     const showSteps=()=>primary && firstLevel();
     let currentStep=integer(resume?.settings.currentStep ?? query?.get('currentStep'),1,n,1);
     let stepPreview=null;
-    // Two alternating columns followed by three 2×2 snapshots. All use the
-    // original row IDs, so they never add extra bits to totals or searches.
-    const leadWidth=2, movingSquare=leadWidth+4, stepsWidth=movingSquare+2;
+    // The two-column sequence and the four-column path share the original
+    // row IDs. Only the separate square at the right follows the current step.
+    const pathColumns=[1,4,2,3];
+    const leadWidth=2, movingSquare=leadWidth+pathColumns.length, stepsWidth=movingSquare+2;
     function mountSteps() {
       const head=document.createElement('div');
       head.className='ls-steps-head';
       head.innerHTML='<b title="Шахматка. Нечётные слева, чётные справа">1·2</b>'+
-        '<b title="Первая клетка">1</b><b title="Второй шаг">2</b>'+
+        '<b class="ls-path-title" title="Столбцы по кругу: 1, 4, 2, 3">'+pathColumns.join('·')+'</b>'+
         '<div><output aria-live="polite"></output>'+
         '<button type="button" title="Предыдущий шаг" aria-label="Предыдущий шаг без следа">‹</button>'+
         '<button type="button" title="Следующий шаг" aria-label="Следующий шаг без следа">›</button></div>';
@@ -2181,34 +2182,35 @@
       const track=document.createElement('div');
       track.className='ls-steps';
       plane.append(track);
-      const frames=Array.from({length:3},(_,column)=>{
-        const box=document.createElement(column===2 ? 'button' : 'div');
-        box.className='ls-step-square';
-        box.style.setProperty('--start',leadWidth+2*column);
+      function makeCell(parent) {
         const cell=document.createElement('span');
         cell.className='ls-step-cell';
         cell.append(document.createElement('span'));
-        box.append(cell);
+        parent.append(cell);
+        return cell;
+      }
+      function makeSquare(start,tag='div') {
+        const box=document.createElement(tag);
+        box.className='ls-step-square';
+        box.style.setProperty('--start',start);
         track.append(box);
-        return {box,cell};
-      });
-      const square=frames[2].box;
+        return box;
+      }
+      function setCell(cell,i) {
+        cell.dataset.n=i;
+        cell.toggleAttribute('data-even',i%2===0);
+        cell.toggleAttribute('data-muted',!marked[i]);
+        cell.firstElementChild.textContent=i;
+        cell.style.setProperty('--x',Number(i%2===0));
+        colorLevel(cell,branch(i));
+      }
+      const square=makeSquare(movingSquare,'button');
+      const movingCell=makeCell(square);
       square.type='button';
       function update() {
-        for(const [column,{box,cell}] of frames.entries()) {
-          const i=column===2 ? currentStep : column+1;
-          box.hidden=i>n;
-          if(box.hidden) continue;
-          cell.dataset.n=i;
-          cell.toggleAttribute('data-even',i%2===0);
-          cell.toggleAttribute('data-muted',!marked[i]);
-          cell.firstElementChild.textContent=i;
-          cell.title='Шаг '+i+' · строка '+i+(rowOf[i]>0?' · слева':' · справа');
-          box.style.setProperty('--y',slotOf(i)-1);
-          cell.style.setProperty('--x',Number(rowOf[i]<0));
-          colorLevel(box,branch(i));
-          paintStep(cell,i);
-        }
+        setCell(movingCell,currentStep);
+        square.style.setProperty('--y',slotOf(currentStep)-1);
+        paintStep(movingCell,currentStep);
         output.textContent=currentStep;
         output.title='Шаг '+currentStep+' из '+n;
         output.style.setProperty('--digits',output.textContent.length);
@@ -2227,20 +2229,20 @@
       forward.onclick=square.onclick=()=>move(1);
       update();
       function addRow(i) {
-        const cell=document.createElement('span');
-        cell.className='ls-step-cell';
-        cell.dataset.n=i;
-        cell.toggleAttribute('data-even',i%2===0);
-        cell.style.setProperty('--slot',slotOf(i));
-        cell.style.setProperty('--x',Number(rowOf[i]<0));
-        cell.append(document.createElement('span'));
-        cell.firstElementChild.textContent=i;
-        cell.title='№ '+i+(rowOf[i]>0?' · слева':' · справа');
-        colorLevel(cell,branch(i));
-        track.append(cell);
-        return cell;
+        const lead=makeCell(track);
+        setCell(lead,i);
+        lead.style.setProperty('--slot',slotOf(i));
+        lead.title='№ '+i+(i%2 ? ' · слева' : ' · справа');
+        // Even numbers occupy the lower right corner, odd ones the lower left.
+        const column=pathColumns[(i-1)%pathColumns.length];
+        const box=makeSquare(leadWidth+column-1-Number(i%2===0));
+        box.style.setProperty('--y',slotOf(i)-1);
+        const framed=makeCell(box);
+        setCell(framed,i);
+        framed.title='№ '+i+' · столбец '+column;
+        return {lead,box,framed};
       }
-      return {frames,update,addRow};
+      return {movingCell,update,addRow};
     }
     function revealStep() {
       goRange.value=currentStep;
@@ -2437,9 +2439,7 @@
       }
     }
     function refresh() {
-      if(stepPreview) for(const {box,cell} of stepPreview.frames) {
-        if(!box.hidden) cell.toggleAttribute('data-muted',!marked[cell.dataset.n]);
-      }
+      stepPreview?.movingCell.toggleAttribute('data-muted',!marked[currentStep]);
       for(const [depth,{groups,button}] of levels) {
         if(!groups.length) {
           button.title='Уровень '+depth+' · нет чисел на этом шаге';
@@ -2452,7 +2452,10 @@
       }
       for(const [i,cell] of columns) {
         cell.setAttribute('aria-pressed',String(!!marked[i]));
-        cell.leadBit?.toggleAttribute('data-muted',!marked[i]);
+        if(cell.stepRow) {
+          cell.stepRow.lead.toggleAttribute('data-muted',!marked[i]);
+          cell.stepRow.framed.toggleAttribute('data-muted',!marked[i]);
+        }
         if(cell.parentElement.tinyStrip) cell.parentElement.tinyStrip.paint();
         else if(movedGrid() || align) for(const bit of cell.parentElement.querySelectorAll('[data-code],.ls-packed-cell'))
           bit.toggleAttribute('data-muted',!marked[bit.dataset.n]);
@@ -3903,7 +3906,10 @@
       last=complete ? n : clamp(end,first,n);
       const lo=Math.max(1,first-2), hi=Math.min(n,last+2);
       for(const [i,cell] of columns) if(i<lo || i>hi) {
-        cell.leadBit?.remove();
+        if(cell.stepRow) {
+          cell.stepRow.lead.remove();
+          cell.stepRow.box.remove();
+        }
         cell.parentElement.remove();
         columns.delete(i);
         if(edgeCells.has(i)) {
@@ -3933,7 +3939,7 @@
           cell=document.createElement('button');
           cell.type='button';
           cell.dataset.n=i;
-          if(stepPreview) cell.leadBit=stepPreview.addRow(i);
+          if(stepPreview) cell.stepRow=stepPreview.addRow(i);
           if(hasScaleBits() && !align) cell.dataset.scaleId=scaleId(i,line);
           cell.toggleAttribute('data-even',i%2===0);
           renderNumber(cell,i,r);
@@ -4816,7 +4822,10 @@
     }
     function paintSearch(cell,i) {
       if(onePane) return;
-      if(cell.leadBit) paintStep(cell.leadBit,i);
+      if(cell.stepRow) {
+        paintStep(cell.stepRow.lead,i);
+        paintStep(cell.stepRow.framed,i);
+      }
       const current=bitPane ? hoveredHit || hits[hit] : externalHit;
       if(primary && (externalScale || cell.hasAttribute('data-scale-search'))) {
         cell.toggleAttribute('data-scale-search',!!externalScale);
@@ -5174,9 +5183,7 @@
         externalHit=current;
         markedNumbers.clear();
         for(const [i,match] of matches) if(i<=n) markedNumbers.set(i,match);
-        if(stepPreview) for(const {box,cell} of stepPreview.frames) {
-          if(!box.hidden) paintStep(cell,Number(cell.dataset.n));
-        }
+        if(stepPreview) paintStep(stepPreview.movingCell,currentStep);
         for(const [i,cell] of columns) {
           if(cell.parentElement.tinyStrip) cell.parentElement.tinyStrip.paint();
           else paintSearch(cell,i);

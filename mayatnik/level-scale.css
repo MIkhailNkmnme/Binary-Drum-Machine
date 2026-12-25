@@ -1159,6 +1159,9 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
           display:grid; place-items:center; min-width:0; overflow:hidden;
           box-shadow:inset -1px 0 #406478;
         }
+        & .ls-path-title {
+          grid-column:span 2; font-size:min(11px,calc(.8 * var(--side)));
+        }
         & > div { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:1fr 1fr; }
         & output {
           grid-column:1/-1; color:var(--gold);
@@ -1196,9 +1199,11 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
             linear-gradient(#8c9aa5 0 0) var(--side) 0 / 1px 100% no-repeat,
             linear-gradient(#8c9aa5 0 0) 0 var(--side) / 100% 1px no-repeat,
             linear-gradient(#d5ebff 0 0) 0 0 / 100% var(--side) no-repeat;
-          & .ls-step-cell { top:var(--side); }
+          /* Adjacent squares share cells. Keep every number above the next
+             pale top edge, including rows mounted in reverse scroll order. */
+          & .ls-step-cell { top:var(--side); z-index:2; }
           &::after {
-            content:""; position:absolute; inset:0; pointer-events:none; box-shadow:inset 0 0 0 1px #111719;
+            content:""; position:absolute; inset:0; z-index:1; pointer-events:none; box-shadow:inset 0 0 0 1px #111719;
           }
         }
         & button.ls-step-square {
