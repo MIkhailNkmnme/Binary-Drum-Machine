@@ -1,9 +1,15 @@
-// Квадротрон v0.004 · таблица и пространственные проекции.
+// Квадротрон v0.005 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
 const modeButtons=[...host.querySelectorAll('[data-mode]')],space=host.querySelector('#sq-space'),volume=host.querySelector('#sq-volume');
 const depth=host.querySelector('#sq-depth'),home=host.querySelector('#sq-home'),zoomTools=host.querySelector('#sq-zoom-tools');
+const depthValue=host.querySelector('#sq-depth-value');
+function syncDepth(){
+ const fraction=(depth.valueAsNumber-Number(depth.min))/(Number(depth.max)-Number(depth.min));
+ depthValue.textContent=depth.value;
+ depthValue.style.setProperty('--position',fraction*100+'%');
+}
 const shapeButtons=[...host.querySelectorAll('[data-shape]')];
 let shape='cross';
 const validMode=v=>['space','top','side'].includes(v)?v:'grid';
@@ -71,7 +77,7 @@ for(const row of host.querySelectorAll('[data-sizes]')){
  sizes.forEach((size,i)=>{
   if(!(phasesFor(size)&phase))return;
   const b=document.createElement('button');
-  b.type='button';b.className='btn gz-hx';b.textContent='×'+size;
+  b.type='button';b.className='btn gz-hx';b.textContent=String(size);
   b.dataset.size=size;b.dataset.phase=phase;
   if(i===0)b.dataset.boxes=phase;
   b.setAttribute('aria-label','Рамки '+size+'×'+size+', шахматка '+phase);
@@ -87,7 +93,7 @@ let boxMask=3,layerMask=3;
 const soloRow=host.querySelector('#sq-solo');
 const soloButtons=sizes.map((size,i)=>{
  const b=document.createElement('button');
- b.type='button';b.className='btn gz-hx';b.textContent='×'+size;
+ b.type='button';b.className='btn gz-hx';b.textContent=String(size);
  b.dataset.solo=size;
  const label='Только '+size+'×'+size+(size===256?' · одна рамка на 256 рядов':' · обе шахматки');
  b.setAttribute('aria-label',label);
@@ -155,11 +161,19 @@ function* squares(size,mask,first,last,raw=false){
   }
  }
 }
+const frameColor=(size,p)=>kvPalette.get(size,p)?.frame??ink(p,sizes.indexOf(size));
+const bitColor=(size,p,bit,fallback)=>kvPalette.get(size,p)?.[bit?'one':'zero']??fallback;
+host.addEventListener('palettechange',()=>renderFrames());
 function renderFrames(){
  volumeData=null;
  scheduleSpace();
  if(zoom)scheduleZoom();
  const topIndex=frameMasks.findLastIndex(mask=>!!(mask&layerMask));
+ for(const phase of [1,2]){
+  const fill=kvPalette.get(sizes[topIndex]||2,phase)?.fill;
+  const name='--top-fill-'+phase;
+  if(fill)grid.style.setProperty(name,fill);else grid.style.removeProperty(name);
+ }
  const count=topIndex>=0||!result.hidden?sourceCounts():null;
  if(!result.hidden)foldLevel(count);
  const batch=document.createDocumentFragment(),paths=[],fills=document.createDocumentFragment(),digits=document.createDocumentFragment();
@@ -184,7 +198,7 @@ function renderFrames(){
    const digit=document.createElement('span');
    digit.className=size>=16?'sq-bit wide-bit':'sq-bit';digit.dataset.size=size;digit.dataset.phase=phase;
    digit.textContent=toBit(count(x,y,size),size);
-   digit.style.cssText='--x:'+x+';--y:'+(low-start)+';--size:'+size+';--h:'+(high-low)+';--glyph:'+Math.min(glyph,high-low)+';--ink:'+ink(phase,0);
+   digit.style.cssText='--x:'+x+';--y:'+(low-start)+';--size:'+size+';--h:'+(high-low)+';--glyph:'+Math.min(glyph,high-low)+';--ink:'+bitColor(size,phase,Number(digit.textContent),ink(phase,0));
    digits.append(digit);
   }
  }
@@ -196,7 +210,7 @@ function renderFrames(){
    for(const {phase,x,y} of squares(size,mask,start,start+32)){
     const box=document.createElement('div');
     box.className=i===topIndex?'sq-frame':'sq-frame sublevel';box.dataset.phase=phase;box.dataset.size=size;
-    box.style.cssText='--x:'+x+';--y:'+(y-start)+';--size:'+size+';--gap:'+gap+'px;--stroke:'+([1.5,2.5][i]??3)+'px;--ink:'+ink(phase,i);
+    box.style.cssText='--x:'+x+';--y:'+(y-start)+';--size:'+size+';--gap:'+gap+'px;--stroke:'+([1.5,2.5][i]??3)+'px;--ink:'+frameColor(size,phase);
     batch.append(box);
    }
   }
@@ -208,7 +222,7 @@ function renderFrames(){
    if(!data[phase].length)continue;
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
    path.setAttribute('d',data[phase].join(''));path.setAttribute('fill','none');
-   path.style.stroke=ink(phase,i);path.style.strokeWidth=String([.19,.38,.8,1.1,1.4,1.6,1.9,2.2][i]);
+   path.style.stroke=frameColor(size,phase);path.style.strokeWidth=String([.19,.38,.8,1.1,1.4,1.6,1.9,2.2][i]);
    if(phase===2)path.setAttribute('stroke-dasharray',size<8?'1 .5':'3 1.5');
    paths.push(path);
   }
@@ -220,11 +234,11 @@ function renderFrames(){
 }
 function showEntry(){
  enter.setAttribute('aria-expanded',String(!result.hidden));
- enter.title=result.hidden?'Перейти в уровень ×'+target:'К исходной пирамиде';
+ enter.title=result.hidden?'Перейти в уровень '+target:'К исходной пирамиде';
  enter.setAttribute('aria-label',enter.title);
  const caption=document.createElement('span');
  caption.textContent=result.hidden?'Перейти':'Назад';
- enter.replaceChildren(caption,'×'+target);
+ enter.replaceChildren(caption,String(target));
 }
 function setResult(open){
  result.hidden=!open;
@@ -310,7 +324,7 @@ function paintLevel(){
    if(seen.has(k))continue;
    seen.add(k);
    const phase=(r+c)%2?1:2;
-   if(active[phase]){ctx.fillStyle=bg[phase];ctx.fillRect(c*u,r*u,u,u)}
+   if(active[phase]){ctx.fillStyle=kvPalette.get(target,phase)?.fill??bg[phase];ctx.fillRect(c*u,r*u,u,u)}
   }
  }
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 '+Math.min(21,Math.max(7,u*.74))+'px system-ui';
@@ -318,13 +332,13 @@ function paintLevel(){
  for(const [i,row] of folded.entries())for(const a of row||[]){
   if(!(layerMask&a.phase))continue;
   const x=a.col*u,y=i*u,p=a.phase,pad=p===2&&layerMask===3?Math.min(1.5,u*.09):0;
-  ctx.strokeStyle=palette[p];ctx.lineWidth=Math.min(1.4,u*.075);
+  ctx.strokeStyle=kvPalette.get(target,p)?.frame??palette[p];ctx.lineWidth=Math.min(1.4,u*.075);
   ctx.setLineDash(p===2?[Math.min(4,u*.28),Math.min(3,u*.2)]:[]);
   ctx.globalAlpha=u<10?.6:1;ctx.strokeRect(x+pad,y+pad,2*(u-pad),2*(u-pad));
-  ctx.globalAlpha=a.bit?1:.56;ctx.fillStyle=palette[p];
+  ctx.globalAlpha=(a.bit||kvPalette.get(target,p))?1:.56;ctx.fillStyle=bitColor(target,p,a.bit,palette[p]);
   if(u>=7)ctx.fillText(String(a.bit),x+u*.5,y+u*1.5);
   else if(a.bit)ctx.fillRect(x+u*.14,y+u*1.14,u*.72,u*.72);
-  else{ctx.setLineDash([]);ctx.strokeRect(x+u*.23,y+u*1.23,u*.54,u*.54)}
+  else{ctx.setLineDash([]);ctx.strokeStyle=ctx.fillStyle;ctx.strokeRect(x+u*.23,y+u*1.23,u*.54,u*.54)}
   ctx.globalAlpha=1;
  }
  const [r,j]=picked,a=folded[r-1]?.[j-1];
@@ -424,7 +438,7 @@ function draw(k){
  cell.inert=off||hidden;
  if(cell.textContent!==v)cell.textContent=v;
  cell.classList.toggle('digit',v!==''&&k%N!==parity);
- if(unit)unitBox(cell,k);
+ if(unit){cell.toggleAttribute('data-zero',v==='0');unitBox(cell,k)}
 }
 function frame(p){
  [p,p+1,p+N,p+N+1].forEach((k,i)=>{
@@ -503,12 +517,14 @@ function paintCross(c,list,w,h,palette,bg,ratio){
    for(const b of bins.values()){
     const x=ox+b.u*scale-edge/2,y=oy+b.v*scale-edge/2;
     if(x>w||y>h||x+edge<0||y+edge<0)continue;
-    const color=palette[b.odd*2>=b.total?1:2];
-    c.fillStyle=color;c.globalAlpha=.22+.78*b.ones/b.total;
+    const phase=b.odd*2>=b.total?1:2,custom=kvPalette.get(layer.size,phase);
+    const color=palette[phase];
+    c.fillStyle=custom?kvPalette.projection(custom,b.ones/b.total):color;
+    c.globalAlpha=custom?1:.22+.78*b.ones/b.total;
     c.fillRect(x,y,edge,edge);
     if(edge>=3){
      c.lineWidth=Math.min(1.5,edge*.14);
-     c.strokeStyle=b.ones?bg:color;c.globalAlpha=.78;
+     c.strokeStyle=custom?.frame??(b.ones?bg:color);c.globalAlpha=.78;
      c.strokeRect(x+c.lineWidth/2,y+c.lineWidth/2,edge-c.lineWidth,edge-c.lineWidth);
     }
    }
@@ -530,11 +546,12 @@ function paintCross(c,list,w,h,palette,bg,ratio){
   path.closePath();
   faces.push({path,shade:[.24,sign<0?0:.45,.12][i]});
  }
- function cube(ctx,edge,phase,bit){
+ function cube(ctx,edge,phase,bit,size){
+  const custom=kvPalette.get(size,phase);
   ctx.lineWidth=Math.min(.15,1/edge);
-  ctx.strokeStyle=bit?bg:palette[phase];
+  ctx.strokeStyle=custom?.frame??(bit?bg:palette[phase]);
   for(const {path,shade} of faces){
-   ctx.fillStyle=palette[phase];ctx.globalAlpha=bit?1:.09;ctx.fill(path);
+   ctx.fillStyle=bitColor(size,phase,bit,palette[phase]);ctx.globalAlpha=bit?1:custom ? .42 : .09;ctx.fill(path);
    if(bit&&shade){ctx.fillStyle=bg;ctx.globalAlpha=shade;ctx.fill(path)}
    ctx.globalAlpha=bit ? .82 : .62;ctx.stroke(path);
   }
@@ -546,14 +563,14 @@ function paintCross(c,list,w,h,palette,bg,ratio){
    const z=d.x*sa+d.z*ca;
    const x=ox+(d.x*ca-d.z*sa)*scale,y=oy+(d.y*ce+z*se)*scale;
    if(x+edge*rx<0||x-edge*rx>w||y+edge*ry<0||y-edge*ry>h)continue;
-   visible.push({x,y,depth:z*ce-d.y*se,edge,sprites,d});
+   visible.push({x,y,depth:z*ce-d.y*se,edge,sprites,d,size:layer.size});
   }
  }
  visible.sort((p,q)=>p.depth-q.depth||q.edge-p.edge);
- for(const {x,y,d,edge,sprites} of visible){
+ for(const {x,y,d,edge,sprites,size} of visible){
   if(edge>48){
    c.save();c.translate(x,y);c.scale(edge,edge);
-   cube(c,edge,d.phase,d.bit);c.restore();
+   cube(c,edge,d.phase,d.bit,size);c.restore();
    continue;
   }
   const id=d.phase*2+d.bit;
@@ -563,7 +580,7 @@ function paintCross(c,list,w,h,palette,bg,ratio){
    sprite.width=sprite.height=length;
    const ctx=sprite.getContext('2d');
    ctx.translate(length/2,length/2);ctx.scale(edge*ratio,edge*ratio);
-   cube(ctx,edge,d.phase,d.bit);sprites[id]=sprite;
+   cube(ctx,edge,d.phase,d.bit,size);sprites[id]=sprite;
   }
   const sprite=sprites[id],length=sprite.width/ratio;
   c.drawImage(sprite,x-length/2,y-length/2,length,length);
@@ -579,16 +596,15 @@ function paintSpace(){
  const c=volume.getContext('2d');c.scale(ratio,ratio);
  const probe=host.querySelector('.sq-result-color');
  const resolve=v=>{probe.style.color=v;return getComputedStyle(probe).color};
- const fg=resolve('var(--foreground)'),bg=resolve('var(--background)'),muted=resolve('var(--muted-foreground)');
+ const fg=resolve('var(--foreground)'),bg=kvPalette.field,muted=resolve('var(--muted-foreground)');
  const palette=[bg,resolve(ink(1,1)),resolve(ink(2,1))];
  const side=mode==='side',top=mode==='top',flat=side||top;
- host.querySelector('#sq-depth-value').textContent=gap;
  const total=list.reduce((sum,L)=>sum+L.dots.length,0);
  const cross=shape==='cross';
  const summary=cross?'Крест · Уровней '+n+' · Кубиков '+list.reduce((sum,l)=>sum+crossCells(l).length,0).toLocaleString('ru-RU'):
   'Слоёв '+n+' · Битов '+total.toLocaleString('ru-RU');
  host.querySelector('#sq-volume-info').textContent=summary+' · '+Math.round(100*magnify)+'%';
- host.querySelector('#sq-view-note').textContent=flat?'Яркость показывает долю единиц в проекции':'■ 1   □ 0   ·   Вращение мышью, масштаб колёсиком';
+ host.querySelector('#sq-view-note').textContent=flat?(kvPalette.get(2,1)?'Цвет показывает долю единиц в проекции':'Яркость показывает долю единиц в проекции'):'■ 1   □ 0   ·   Вращение мышью, масштаб колёсиком';
  volume.setAttribute('aria-label',(top?'Вид сверху':side?'Вид сбоку':'Объёмная пирамида')+'. '+summary);
  c.textAlign='center';c.textBaseline='middle';c.font='500 13px system-ui';
  if(!n){c.fillStyle=fg;c.fillText('Включите размер рамок',w/2,h/2);return}
@@ -631,9 +647,11 @@ function paintSpace(){
      const lo=Math.max(0,Math.floor(pos-size/4)),hi=Math.min(length,Math.ceil(pos+size/4));
      for(let j=lo;j<hi;j++){sum[j]++;ones[j]+=d.bit}
     }
+    const custom=kvPalette.get(size,phase);
     c.fillStyle=palette[phase];
     for(let j=0;j<length;j++)if(sum[j]){
-     c.globalAlpha=.23+.77*ones[j]/sum[j];
+     if(custom)c.fillStyle=kvPalette.projection(custom,ones[j]/sum[j]);
+     c.globalAlpha=custom?1:.23+.77*ones[j]/sum[j];
      const k=(phase-2)*breadth;
      if(side)c.fillRect(p[0]+k,p[1]+j*scale,breadth,scale+.25);
      else c.fillRect(p[0]+j*scale,p[1]+k,scale+.25,breadth);
@@ -658,7 +676,7 @@ function paintSpace(){
   for(let g=0;g<4;g++){
    const set=groups[g];if(!set.length)continue;
    const phase=1+(g>>1),solid=!!(g%2);
-   c.fillStyle=c.strokeStyle=palette[phase];
+   c.fillStyle=c.strokeStyle=bitColor(size,phase,solid,palette[phase]);
    c.globalAlpha=solid ? .95 : .60;
    c.beginPath();
    const r=Math.max(.68,radius*scale);
@@ -674,6 +692,8 @@ function paintSpace(){
     }
    }
    if(solid||r<1.4||edgeOn)c.fill();else c.stroke();
+   const custom=kvPalette.get(size,phase);
+   if(custom&&solid&&r>=2&&!edgeOn){c.strokeStyle=custom.frame;c.stroke()}
   }
   tags.push([size,...vs[1]]);
  }
@@ -689,8 +709,8 @@ for(const b of shapeButtons)b.onclick=()=>{
  shape=b.dataset.shape;
  switchMode(mode==='grid'?'top':mode);
 };
-depth.oninput=()=>{scheduleSpace();save()};
-home.onclick=()=>{yaw=-.73;pitch=.47;magnify=1;depth.value=64;scheduleSpace();save()};
+depth.oninput=()=>{syncDepth();scheduleSpace();save()};
+home.onclick=()=>{yaw=-.73;pitch=.47;magnify=1;depth.value=64;syncDepth();scheduleSpace();save()};
 volume.onpointerdown=e=>{
  if(e.button!==0)return;
  volume.setPointerCapture(e.pointerId);
@@ -754,9 +774,15 @@ function drawZoom(){
  const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
  const probe=host.querySelector('.sq-result-color');
  const css=value=>{probe.style.color=value;return getComputedStyle(probe).color};
- const fg=css('var(--foreground)'),bg=css('var(--background)'),muted=css('var(--muted-foreground)');
+ const fg=css('var(--foreground)'),bg=kvPalette.field,muted=css('var(--muted-foreground)');
  const colors=[bg,css(ink(1,0)),css(ink(2,0))];
- const fills=[bg,left.checked&&layerMask&1?css('color-mix(in srgb,var(--viz-series-1) 28%,var(--background))'):bg,right.checked&&layerMask&2?css('color-mix(in srgb,var(--viz-series-3) 16%,var(--background))'):bg];
+ const high=frameMasks.findLastIndex(m=>m&layerMask);
+ const fills=[bg,bg,bg];
+ for(const p of [1,2])if((layerMask&p)&&(p===1?left:right).checked){
+  fills[p]=kvPalette.get(sizes[high]||2,p)?.fill??css(p===1?
+   'color-mix(in srgb,var(--viz-series-1) 28%,var(--background))':
+   'color-mix(in srgb,var(--viz-series-3) 16%,var(--background))');
+ }
  const first=Math.max(0,Math.floor(-y0/u)),last=Math.min(256,Math.ceil((h-y0)/u)-1);
  pixels.textContent=(u===1||zoom>1?zoom:u.toFixed(2).replace('.',','))+' пикс. / яч.';
  extent.textContent='Ряды '+first+'–'+last;
@@ -784,7 +810,6 @@ function drawZoom(){
   }else ctx.fillRect(32+col*side,y,side,u);
  }
  ctx.save();ctx.beginPath();ctx.rect(bar,0,W,h);ctx.clip();ctx.translate(x0,y0);
- const high=frameMasks.findLastIndex(m=>m&layerMask);
  const count=sourceCounts(),layers=[];
  for(let i=0;i<sizes.length;i++){
   const mask=frameMasks[i]&layerMask;
@@ -807,7 +832,7 @@ function drawZoom(){
    for(let j=mid-r;j<mid+r;j++){
     ctx.fillStyle=fills[(r+j)%2?1:2];ctx.fillRect(j*u,r*u,u,u);
     if(!count(j,r,1))continue;
-    ctx.fillStyle=colors[phase];
+    ctx.fillStyle=bitColor(2,phase,1,colors[phase]);
     if(u<9)ctx.fillRect(j*u,r*u,u,u);
     else {ctx.font='600 '+Math.max(8,u*.55)+'px system-ui';ctx.fillText('1',(j+.5)*u,(r+.5)*u)}
    }
@@ -819,7 +844,7 @@ function drawZoom(){
   ctx.globalAlpha=size===sizes[high] ? .92 : .38;
   ctx.lineWidth=Math.min(2,t*.07);
   for(const phase of [1,2]){
-   ctx.strokeStyle=colors[phase];ctx.setLineDash(phase===1?[]:[Math.min(4,t*.23),Math.min(3,t*.14)]);
+   ctx.strokeStyle=kvPalette.get(size,phase)?.frame??colors[phase];ctx.setLineDash(phase===1?[]:[Math.min(4,t*.23),Math.min(3,t*.14)]);
    ctx.beginPath();
    for(const a of boxes)if(a.phase===phase)ctx.rect(a.x*u,a.y*u,t,t);
    ctx.stroke();
@@ -833,10 +858,10 @@ function drawZoom(){
   for(const a of boxes){
    const x=a.x*u+t/2,y=a.y*u+t*1.5;
    const bit=toBit(count(a.x,a.y,size),size);
-   ctx.fillStyle=colors[a.phase];
+   ctx.fillStyle=bitColor(size,a.phase,bit,colors[a.phase]);
    if(font<7){
     const dot=Math.max(1,Math.floor(font*.7));
-    ctx.globalAlpha=bit?1:.27;ctx.fillRect(Math.floor(x-dot/2),Math.floor(y-dot/2),dot,dot);
+    ctx.globalAlpha=(bit||kvPalette.get(size,a.phase))?1:.27;ctx.fillRect(Math.floor(x-dot/2),Math.floor(y-dot/2),dot,dot);
    }else{
     ctx.globalAlpha=1;ctx.fillText(bit,x,y);
    }
@@ -1090,6 +1115,7 @@ function restore(state){
  pitch=Number.isFinite(m?.pitch)?m.pitch:.47;
  magnify=m?.magnify>=.45&&m.magnify<=32?m.magnify:1;
  depth.value=m?.depth??64;
+ syncDepth();
  zoom=scales.includes(m?.zoom)?m.zoom:0;
  zx=Number.isFinite(m?.zx)?m.zx:256;zy=Number.isFinite(m?.zy)?m.zy:0;
  zoomUI();
