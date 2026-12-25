@@ -1,10 +1,11 @@
-// Квадротрон v0.005 · таблица и пространственные проекции.
+// Квадротрон v0.006 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
 const modeButtons=[...host.querySelectorAll('[data-mode]')],space=host.querySelector('#sq-space'),volume=host.querySelector('#sq-volume');
 const depth=host.querySelector('#sq-depth'),home=host.querySelector('#sq-home'),zoomTools=host.querySelector('#sq-zoom-tools');
 const depthValue=host.querySelector('#sq-depth-value');
+let layerGap=depth.valueAsNumber;
 function syncDepth(){
  const fraction=(depth.valueAsNumber-Number(depth.min))/(Number(depth.max)-Number(depth.min));
  depthValue.textContent=depth.value;
@@ -409,7 +410,7 @@ function value(k){
  return base[k]??'';
 }
 function save(){
- const snapshot={modelContent:{level,left:left.checked,right:right.checked,start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,yaw,pitch,magnify,depth:depth.valueAsNumber},privateContent:{changes}};
+ const snapshot={modelContent:{level,left:left.checked,right:right.checked,start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,yaw,pitch,magnify,depth:layerGap},privateContent:{changes}};
  try{localStorage.setItem('kvadrotron:v1',JSON.stringify(snapshot))}catch{}
 }
 function clearHot(){
@@ -588,7 +589,7 @@ function paintCross(c,list,w,h,palette,bg,ratio){
 }
 function paintSpace(){
  const w=volume.clientWidth;if(!w)return;
- const list=spatialData(),gap=depth.valueAsNumber,n=list.length;
+ const list=spatialData(),gap=layerGap,n=list.length;
  const h=space.clientHeight;
  if(!h)return;
  const ratio=Math.min(2,devicePixelRatio||1);
@@ -709,8 +710,14 @@ for(const b of shapeButtons)b.onclick=()=>{
  shape=b.dataset.shape;
  switchMode(mode==='grid'?'top':mode);
 };
-depth.oninput=()=>{syncDepth();scheduleSpace();save()};
-home.onclick=()=>{yaw=-.73;pitch=.47;magnify=1;depth.value=64;syncDepth();scheduleSpace();save()};
+// Во время перетаскивания обновляем только бегунок. Сцена использует последнее принятое значение.
+depth.oninput=syncDepth;
+depth.onchange=()=>{
+ if(layerGap===depth.valueAsNumber)return;
+ layerGap=depth.valueAsNumber;
+ scheduleSpace();save();
+};
+home.onclick=()=>{yaw=-.73;pitch=.47;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
 volume.onpointerdown=e=>{
  if(e.button!==0)return;
  volume.setPointerCapture(e.pointerId);
@@ -1115,6 +1122,7 @@ function restore(state){
  pitch=Number.isFinite(m?.pitch)?m.pitch:.47;
  magnify=m?.magnify>=.45&&m.magnify<=32?m.magnify:1;
  depth.value=m?.depth??64;
+ layerGap=depth.valueAsNumber;
  syncDepth();
  zoom=scales.includes(m?.zoom)?m.zoom:0;
  zx=Number.isFinite(m?.zx)?m.zx:256;zy=Number.isFinite(m?.zy)?m.zy:0;
