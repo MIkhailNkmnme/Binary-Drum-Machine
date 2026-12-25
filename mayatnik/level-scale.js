@@ -1520,7 +1520,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1219" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1220" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2168,15 +2168,17 @@
     let building=primary && (n & (n-1))===0 && (resume?.settings.building ??
       (query?.has('build') ? query.get('build')==='1' : !query?.has('n') && !query?.has('display') && !!saved.building));
     const build=primary ? document.createElement('button') : null;
-    const firstLevel=()=>display==='excel' && stage===1 && vertical && !upward && mode==='single';
-    const showSteps=()=>primary && firstLevel();
+    const showSteps=()=>primary && display==='excel' && stage>=1 && vertical && !upward && mode==='single';
+    const firstLevel=()=>showSteps() && stage===1;
     let currentStep=integer(resume?.settings.currentStep ?? query?.get('currentStep'),1,n,1);
     let stepPreview=null;
     // The four-column path shares the original row IDs. Only the
     // separate square at the right follows the current step.
     const pathColumns=[1,4,2,3];
     const stepGap=1;
-    const movingSquare=pathColumns.length+stepGap, stepsWidth=movingSquare+2+stepGap;
+    const movingSquare=pathColumns.length+stepGap, squareEnd=movingSquare+2;
+    // Keep the controls centred on the square when the main scale moves right.
+    const scaleStart=()=>squareEnd+(stage>=2 ? 12 : stepGap);
     // The zero above 2 is a label outside the searchable data and totals.
     function addScaleZero() {
       if(n<2) return;
@@ -2829,7 +2831,7 @@
     function arrangeRows(length,trim) {
       const ordered=[...rows.keys()].sort((a,b)=>b-a);
       const groups=[];
-      let offset=showSteps() ? stepsWidth : 0;
+      let offset=showSteps() ? scaleStart() : 0;
       for (let b=0;b*length<n;b++) {
         if(bitPane && showIndex()) offset+=indexWidth();
         // When height is scarce, omit only rows with no numbers in this band.
@@ -3556,7 +3558,7 @@
       sheet.style.setProperty('--rail-step',side*axisPitch()+'px');
       sheet.style.setProperty('--index-width',indexWidth());
       if(primary) {
-        sheet.style.setProperty('--steps-width',stepsWidth);
+        sheet.style.setProperty('--steps-width',squareEnd+stepGap);
         sheet.style.setProperty('--path-width',pathColumns.length);
       }
       sheet.style.setProperty('--number-size',font+'px');
