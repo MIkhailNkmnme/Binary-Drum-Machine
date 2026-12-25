@@ -195,7 +195,23 @@
     reopen.textContent='Шкала';
     reopen.title='Вернуть окно шкалы';
     reopen.hidden=true;
-    switches.append(reopen,bits.toggle,ones.toggle,bits.searchToggle,bits.topRestore,lock);
+    const fold=document.createElement('button');
+    fold.type='button';
+    let folded=query?.has('mini') ? query.get('mini')==='1' : !query?.has('display') && !!prefs.folded;
+    function foldTools() {
+      root.toggleAttribute('data-folded',folded);
+      fold.textContent=folded?'⌄':'⌃';
+      fold.title=folded?'Развернуть все настройки':'Свернуть все настройки';
+      fold.setAttribute('aria-label',fold.title);
+      fold.setAttribute('aria-expanded',String(!folded));
+    }
+    fold.onclick=()=>{
+      folded=!folded;
+      foldTools();
+      save();
+    };
+    foldTools();
+    switches.append(fold,reopen,bits.toggle,ones.toggle,bits.searchToggle,bits.topRestore,lock);
     let maximized=null, scaleClosed=false;
     const paneToggles=[null,...['trail','unit-trace','bit-parity','accumulate'].map(key=>
       scale.board.querySelector('[data-'+key+']')),bits.toggle,ones.toggle];
@@ -362,7 +378,7 @@
         ruler.style.setProperty('--label-height',labelsEvery*side+'px');
       }
       if(bits.searchBox.hidden) return;
-      const head=bits.searchBox.hasAttribute('data-matrix')?20:0;
+      const head=bits.searchBox.hasAttribute('data-matrix')?16:0;
       const offset=anchorPane.field.getBoundingClientRect().top-bits.searchBox.getBoundingClientRect().top;
       searchRuler.style.setProperty('--row-top',(top+offset)+'px');
       searchRuler.style.setProperty('--label-height',labelsEvery*side+'px');
@@ -389,7 +405,7 @@
         return {left,right,a,total:a+b,weight:weights[left]+weights[right],x};
       }
       function change({left,right,a,total,weight},dx) {
-        const min=Math.min(200,total/2);
+        const min=Math.min(162,total/2);
         weights[left]=weight*clamp(a+dx,min,total-min)/total;
         weights[right]=weight-weights[left];
         arrange();
@@ -444,7 +460,7 @@
         ruler.style.setProperty('--row-digits',digits);
       });
       searchRuler.hidden=!numbered || bits.searchBox.hidden;
-      searchRuler.parentElement.style.setProperty('--search-index',searchRuler.hidden?'0px':(12+digits*8)+'px');
+      searchRuler.parentElement.style.setProperty('--search-index',searchRuler.hidden?'0px':(6+digits*7)+'px');
       root.toggleAttribute('data-row-sync',numbered);
       bits.searchBox.toggleAttribute('data-aligned',numbered && !bits.searchBox.hidden);
       const commonSide=numbered && common.fit ? Math.min(...shown.map(p=>p.autoSide())) : null;
@@ -589,7 +605,7 @@
       const {binary,serial,padZeros,checker,lift,flow,packed,funnel,crossAxis,msb}=b;
       const state={...s,cycle:unitTrace.settings().cycle,swing:trace.settings().swing,parityMode:parity.settings().parityMode,unitStep:unitTrace.settings().unitStep,lockRows:team.lockRows,topRow:b.topRow,topMode:b.topMode,binary,serial,padZeros,checker,lift,flow,packed,funnel,crossAxis,msb,ones:o.ones,
         oddRows:o.oddRows,byBits:o.byBits,onesStep:o.onesStep,
-        widths:weights};
+        widths:weights,folded,alignments:Object.fromEntries(panels.map(p=>[p.board.dataset.pane,p.settings().align]))};
       for(const pane of panels.slice(1)) {
         const {bands,step}=pane.settings();
         state[pane.board.dataset.pane+'View']={bands,step};
@@ -603,6 +619,11 @@
         for(const k of bandKeys) q.set(role+'_'+k,state[role+'View'][k]);
       }
       q.set('lockRows',Number(team.lockRows));
+      q.set('mini',Number(folded));
+      for(const [name,mode] of Object.entries(state.alignments)) {
+        if(mode) q.set(name+'_align',mode);
+        else q.delete(name+'_align');
+      }
       q.set('widths',weights.map(w=>Number(w.toFixed(6))).join(','));
       q.delete('powers');
       for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,swing:+state.swing,cycle:+state.cycle,unitTrace:+s.unitTrace,unitStep:state.unitStep,topRow:b.topRow,topMode:b.topMode,bitParity:+s.bitParity,parityMode:state.parityMode,accumulate:+s.accumulate,binary:+binary,
@@ -1353,6 +1374,11 @@
     buttons();
     return {
       active, row, sync, position:id=>positions.get(id), picked:id=>selected.has(id),
+      stopEditing() {
+        editing=boxMode=false;
+        selected.clear();
+        buttons();
+      },
       editing:()=>editing, dragging:()=>!!gesture,
       snapshot:()=>({editing,signature,rows:[...changed]})
     };
@@ -1474,7 +1500,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1189" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1205" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1730,8 +1756,42 @@
     const paneTitle=document.createElement('strong');
     paneTitle.className='ls-pane-title';
     const caption=document.createElement('span');
+    caption.className='ls-caption';
     paneTitle.append(caption);
     caption.textContent=main?name:bitPane?'Двоичная проекция':'Единицы · 1111';
+    caption.title=caption.textContent;
+    const requestedAlign=resume?.settings.align ?? query?.get(role+'_align') ??
+      (!query?.has('display') && saved.alignments?.[role]);
+    let align=['left','right','up'].includes(requestedAlign) ? requestedAlign : '';
+    let priorScroll=null;
+    const alignment=document.createElement('span');
+    alignment.className='ls-align';
+    alignment.setAttribute('role','group');
+    alignment.setAttribute('aria-label','Выравнивание ячеек · '+name);
+    for(const [mode,icon,label] of [['left','←','Строки влево'],['right','→','Строки вправо'],['up','↑','Столбцы вверх']]) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.align=mode;
+      button.textContent=icon;
+      button.title=label+' · собрать ячейки без пропусков. Повторное нажатие вернёт исходное расположение';
+      button.setAttribute('aria-label',name+' · '+label);
+      button.onclick=()=>{
+        if(drag || manual?.dragging()) return;
+        if(manual?.editing()) manual.stopEditing();
+        if(!align) priorScroll=vertical ? view.scrollLeft : view.scrollTop;
+        align=align===mode?'':mode;
+        layout();
+        if(!align) {
+          if(vertical) view.scrollLeft=priorScroll ?? (bitPane ? view.scrollLeft : 0);
+          else view.scrollTop=priorScroll ?? (bitPane ? view.scrollTop : 0);
+          priorScroll=null;
+          paint();
+        }
+        save();
+      };
+      alignment.append(button);
+    }
+    paneTitle.append(alignment);
     tools.before(paneTitle);
     const count=get('[data-count]'), size=get('[data-height]'), go=get('[data-jump]');
     const countRange=get('[data-count-range]'), sizeRange=get('[data-height-range]'), goRange=get('[data-jump-range]');
@@ -2014,6 +2074,7 @@
     };
     onesSlider.oninput=()=>{
       onesStep=onesSlider.valueAsNumber;
+      if(align) { layout(); return; }
       syncOnes();
       paint();
     };
@@ -2152,7 +2213,7 @@
     function settings() {
       return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,swing,unitTrace,unitStep,cycle,bitParity,parityMode,accumulate:accumulationOpen,topRow:topView?.selected(),topMode:topView?.mode(),binary,serial,padZeros,checker,lift,ones,byBits,oddRows,onesStep,flow,crossAxis,
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
-        bands:mode,step:stride};
+        bands:mode,step:stride,align};
     }
     function save() { team.save(board); }
     const arrow=r=>r===0 ? '0' : (vertical ? (r>0?'←':'→') : (r>0?'↑':'↓'))+Math.abs(r);
@@ -2237,7 +2298,8 @@
       }
       for(const [i,cell] of columns) {
         cell.setAttribute('aria-pressed',String(!!marked[i]));
-        if(movedGrid()) for(const bit of cell.parentElement.querySelectorAll('[data-code]'))
+        if(cell.parentElement.tinyStrip) cell.parentElement.tinyStrip.paint();
+        else if(movedGrid() || align) for(const bit of cell.parentElement.querySelectorAll('[data-code],.ls-packed-cell'))
           bit.toggleAttribute('data-muted',!marked[bit.dataset.n]);
       }
       for(const group of rows.values()) {
@@ -2322,9 +2384,12 @@
       return cells;
     },()=>({n,perBand,sections,side,vertical,upward,width:2*projectionRadius()}),()=>{
       // Invalidate the virtual rows, their sums and every current search route together.
+        const unalign=manual.editing() && align;
+        if(unalign) align='';
       previousLayout='';
       layout();
-    },resume?.manual,query?.get('manual')==='1') : null;
+        if(unalign) save();
+    },resume?.manual,!align && query?.get('manual')==='1') : null;
     function eachPlacedBit(i,visit) {
       if(manual?.active()) {
         for(const {p,id,digit} of manual.row(i)) visit(p,id,digit);
@@ -2342,7 +2407,7 @@
       };
       for(let i=1;i<=n;i++) eachPlacedBit(i,include);
     }
-    function eachGridBit(i,visit) {
+    function eachRawBit(i,visit) {
       if(!padZeros) return eachPlacedBit(i,visit);
       // Each layout supplies its occupied cells in ascending physical order.
       let next=padLeft;
@@ -2356,7 +2421,12 @@
       });
       padUntil(padRight+1);
     }
-    const physicalGrid=()=>padZeros || manual?.active();
+    function eachGridBit(i,visit) {
+      const grid=sections[bandOf(i)]?.aligned;
+      if(!grid) return eachRawBit(i,visit);
+      grid.each(slotOf(i),(p,id,value)=>visit(p,id,String(value)));
+    }
+    const physicalGrid=()=>padZeros || manual?.active() || (bitPane && !!align);
     const movedGrid=()=>funnel || lift || physicalGrid();
     function gridLanes(base) {
       const lanes=new Map();
@@ -2381,6 +2451,186 @@
       // Row zero occupies the future +1 slot. Translate the complete word
       // by exactly the distance travelled by its corresponding number.
       return r>0 ? 1-r : -r;
+    }
+    // Work in the band's own coordinates. Slot runs along the sequence of
+    // numbers, p across it. Arrows always refer to the screen, even with №1 below.
+    const alongNumbers=()=>vertical ? align==='up' : align!=='up';
+    const fromEnd=()=>align==='right' || (vertical && upward && align==='up');
+    function alignedBand(section,base) {
+      const count=Math.min(perBand,n-base+1);
+      const along=alongNumbers(), reverse=fromEnd();
+      const tail=primary && isMask() && hasTail(base+count-1);
+      const length=count+Number(tail);
+      const left=bitPane ? 1 : onePane ? section.onesData : -section.wing+Number(readEdges());
+      const right=bitPane ? 2*projectionRadius()+1 : onePane ? left+section.extent
+        : section.order.length+section.wing-Number(readEdges());
+      const width=right-left;
+      if(!bitPane && !primary) return alignedRuns(section,base,count,left,right,along,reverse);
+
+      // The scale and projection have a bounded width. Keep the original
+      // address and two flags in each occupied square. Zero means empty only.
+      const cells=new Uint32Array(length*width);
+      const cursor=new Uint32Array(width);
+      for(let k=0;k<length;k++) {
+        const slot=along && reverse ? length-1-k : k;
+        const i=base+Math.min(slot,count-1);
+        let used=0;
+        const add=(p,id,value,reflected=false)=>{
+          const x=p-left;
+          const dest=along ? (reverse ? length-1-cursor[x]++ : cursor[x]++) : slot;
+          cells[dest*width+(along?x:used++)]=id*4+2*Number(reflected)+Number(value);
+        };
+        if(bitPane) eachRawBit(i,add);
+        else {
+          const line=contour(i,section).line;
+          if(isMask()) {
+            const extra=Number(slot===count);
+            for(const [p,reflected] of [...maskRows(slot,bandOf(base))].sort(([a],[b])=>a-b))
+              add(p,scaleId(i,p,extra),!extra && p===line,reflected);
+          } else add(line,scaleId(i,line),i&1);
+        }
+        if(!along && reverse && used<width) {
+          const start=slot*width;
+          cells.copyWithin(start+width-used,start,start+used);
+          cells.fill(0,start,start+width-used);
+        }
+      }
+      return {left,right,length,each(slot,visit){
+        for(let x=0;x<width;x++) {
+          const word=cells[slot*width+x];
+          if(word) visit(left+x,word>>>2,word&1,!!(word&2));
+        }
+      },locate(id){
+        for(let j=0;j<cells.length;j++) if((cells[j]>>>2)===id)
+          return {i:base+Math.min(count-1,Math.floor(j/width)),p:left+j%width};
+      }};
+    }
+
+    // The long traces and 1111 can contain billions of cells. Describe
+    // each row by its occupied interval, without expanding the triangle.
+    function alignedRuns(section,base,length,left,right,along,reverse) {
+      const limit=onesSlider.valueAsNumber;
+      const runs=Array.from({length},(_,k)=>{
+        const i=base+k;
+        if(onePane) {
+          const len=Math.min(onesLength(i),limit);
+          if(rotating()) {
+            const {blank,head}=ringRow(i,traceTick);
+            const lo=i===2 || !traceTick ? head : blank;
+            const hi=Math.min(len,i===2 || !traceTick ? head+1 : Math.max(i-1,head+1));
+            return {lo:left+lo,size:Math.max(0,hi-lo),head:left+head};
+          }
+          return {lo:left,size:len,vacant:originVacant(i),pairs:true};
+        }
+        const {top,bottom,line}=contour(i,section);
+        if(unitPane && rotating()) {
+          const {blank,head}=ringRow(i,unitTick());
+          const lo=i===2 ? head : blank;
+          return {lo:top+lo,size:i===2 ? 1 : Math.max(i-1,head+1)-lo,head:line};
+        }
+        if(accumulate) {
+          const size=i===1 && display==='excel' ? 1 : i+1;
+          return {lo:i&1 ? line+1-size : line,size,head:line};
+        }
+        if(swinging() || unitPane) return {lo:top,size:bottom-top,head:line};
+        const origin=showTrail() ? section.depth-1 : line;
+        return {lo:Math.min(line,origin),size:Math.abs(line-origin)+1,head:line};
+      });
+      // Row totals include off-screen digits. For vertical packing, count
+      // complete runs by length, separately for the two blue-gap patterns.
+      const totals=[];
+      if(onePane) {
+        for(const {lo,size,head,vacant} of runs) {
+          const seen=head>=lo && head<lo+size;
+          const count=rotating() ? Number(seen) : size-Number(vacant);
+          const sum=rotating() ? count*(2*(head-left)+1) : size*size-Number(vacant);
+          totals.push(along ? [0,0] : [count,sum]);
+        }
+        if(along && !rotating()) {
+          const ranks=[0,0];
+          for(let j=0;j<length;j++) if(!runs[j].vacant) totals[j]=[1,1];
+          for(let j=length-1;j>=0;j--) {
+            const {size,vacant}=runs[j];
+            const rank=ranks[Number(vacant)]++;
+            const pair=totals[reverse ? length-1-rank : rank];
+            pair[0]+=size-1;
+            pair[1]+=size*size-1;
+          }
+        } else if(along) {
+          // The rank of each moving 1 is the number of earlier occupied
+          // intervals covering it. A difference tree counts these in O(log N).
+          const diff=new Int32Array(right-left+2);
+          const add=(p,delta)=>{ for(let x=p-left+1;x<diff.length;x+=x&-x) diff[x]+=delta; };
+          for(let j=0;j<length;j++) {
+            const {lo,size,head}=runs[reverse?length-1-j:j];
+            if(!size) continue;
+            if(head>=lo && head<lo+size) {
+              let rank=0;
+              for(let x=head-left+1;x>0;x-=x&-x) rank+=diff[x];
+              const pair=totals[reverse ? length-1-rank : rank];
+              pair[0]++;
+              pair[1]+=2*(head-left)+1;
+            }
+            add(lo,1);
+            add(lo+size,-1);
+          }
+        }
+      }
+      // Cache only visible ranks in a tall band. Scanning in the packing
+      // direction makes those ranks independent of the rest of the column.
+      const lanes=new Map();
+      function lane(p) {
+        const lo=length<=1024 ? 0 : Math.max(0,first-base-2);
+        const hi=length<=1024 ? length : Math.min(length,last-base+3);
+        const cached=lanes.get(p);
+        if(cached && cached.start<=lo && cached.end>=hi) return cached;
+        const start=Math.max(0,lo-64), end=Math.min(length,hi+64);
+        const slots=new Uint32Array(end-start);
+        let j=reverse ? length-1 : 0;
+        for(let s=0;s<length;s++) {
+          const k=reverse ? length-1-s : s;
+          const {lo,size:count,pairs,vacant}=runs[k];
+          const delta=p-lo;
+          if(delta<0) continue;
+          const index=pairs && delta ? (delta+Number(vacant))/2 : delta;
+          if(!Number.isInteger(index) || index>=count) continue;
+          if(j>=start && j<end) slots[j-start]=k+1;
+          j+=reverse?-1:1;
+          if(reverse ? j<start : j>=end) break;
+        }
+        if(lanes.size>=Math.max(256,Math.ceil((vertical?view.clientWidth:view.clientHeight)/side)+16))
+          lanes.delete(lanes.keys().next().value);
+        const item={slots,start,end};
+        lanes.set(p,item);
+        return item;
+      }
+      function emit(k,p,src,visit) {
+        const i=base+k, run=runs[k];
+        let value;
+        if(run.pairs) value=Number(!run.vacant || src!==left);
+        else if(onePane || (unitPane && rotating())) value=Number(src===run.head);
+        else if(unitPane) value=Number(!originVacant(i) || src!==section.depth-1);
+        else if(showTrail()) value=src===run.head ? trailHead(i) : 0;
+        else if(accumulate) value=src===run.head ? i&1 : 1;
+        else value=(activeParity()==='trace' ? unitCount(i) : countOnes(i))&1;
+        visit(p,i,value,false,src);
+      }
+      return {left,right,length,totals,each(slot,visit,start=left,end=right){
+        if(along) {
+          for(let p=Math.max(start,left);p<Math.min(end,right);p++) {
+            const lookup=lane(p);
+            const index=lookup.slots[slot-lookup.start];
+            if(index) emit(index-1,p,p,visit);
+          }
+        } else {
+          const {lo,size,pairs,vacant}=runs[slot];
+          const first=reverse ? right-size : left;
+          for(let j=Math.max(0,start-first);j<Math.min(size,end-first);j++) {
+            const src=lo+(pairs ? 2*j-Number(vacant && j>0) : j);
+            emit(slot,first+j,src,visit);
+          }
+        }
+      }};
     }
     const showIndex=()=>primary && vertical && !team.rowSync;
     const decimalWidth=()=>Math.ceil(String(n).length/2);
@@ -2416,7 +2666,8 @@
         const units=ones ? onesLength(Math.min(n,(b+1)*length)) : 0;
         // Runs alternate digits and blue spaces. A moving 1 uses the next
         // existing slot (even a zero), with room for one extra at the end.
-        const extent=ones ? (rotating() ? units+1 : units*2) : 0;
+        const extent=ones ? (align && !alongNumbers() ? Math.min(units,onesSlider.valueAsNumber)
+          : rotating() ? units+1 : units*2) : 0;
         // Row numbers already occupy the gap before the ones table.
         const onesData=onesStart+(team.rowSync ? 1 : 2);
         // Leave room on both sides for the full run at every Excel stage.
@@ -2452,6 +2703,18 @@
       grid.style.setProperty('--bits',projectionRadius());
       grid.setAttribute('aria-hidden','true');
       plane.append(grid);
+      if(align && !alongNumbers()) {
+        caption.textContent='№';
+        caption.title='Место в выровненной строке';
+        for(let j=0;j<2*projectionRadius();j++) {
+          const label=document.createElement('span');
+          label.className='ls-weight';
+          label.style.setProperty('--at',at+1+j);
+          label.textContent=j+1;
+          rowLabels.append(label);
+        }
+        return;
+      }
       if(display!=='excel' && (packed || lift)) {
         caption.textContent='№';
         caption.title='Позиция от начала записи';
@@ -2846,12 +3109,13 @@
       grid.style.setProperty('--extent',extent+onesData-onesStart-1);
       plane.append(grid);
       // Keep the header bounded for the long, scrollable scale.
+      if(align && !alongNumbers()) units=extent;
       const stride=Math.max(1,Math.ceil(units/256));
       for(let k=0;k<=units;k+=stride) {
         if(!k && team.rowSync) continue;
         const label=document.createElement('span');
         label.className='ls-weight ls-ones-label';
-        label.style.setProperty('--at',k ? offset+onesData+(k-1)*(rotating()?1:2) : at);
+        label.style.setProperty('--at',k ? offset+onesData+(k-1)*(rotating() || (align && !alongNumbers())?1:2) : at);
         label.style.setProperty('--digits',String(k).length);
         label.textContent=k || '№';
         rowLabels.append(label);
@@ -2867,6 +3131,7 @@
         number.textContent=i;
         parts.push(number);
       }
+      if(align) { col.append(...parts); return; }
       const run=document.createElement('div');
       run.className='ls-ones-run';
       if(oddRows) run.classList.add('ls-odd-rows');
@@ -3055,9 +3320,13 @@
       }
       const autoFit=fit.checked && n<=1024;
       const excel=display==='excel';
+      for(const button of alignment.children)
+        button.setAttribute('aria-pressed',String(button.dataset.align===align));
+      if(align) board.dataset.align=align;
+      else delete board.dataset.align;
       syncBitControls();
       syncOnes();
-      board.toggleAttribute('data-checkered',checker || (lift && !excel));
+      board.toggleAttribute('data-checkered',(!align || alongNumbers()) && (checker || (lift && !excel)));
       checkerButton.setAttribute('aria-pressed',String(checker && !lift));
       serialButton.setAttribute('aria-pressed',String(serial && projectBits()));
       board.toggleAttribute('data-excel',excel);
@@ -3138,7 +3407,7 @@
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
       sheet.style.setProperty('--length',((perBand+1)*side+1)+'px');
-      const key=[vertical,upward,compact,perBand,bands,team.rowSync,onePane && rotating(),display,ones,byBits,oddRows,serial,padZeros,checker,lift,showTrail(),swinging(),showBitParity(),accumulate,unitStep,cycle,parityMode,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
+      const key=[align,onePane && align && onesStep,onePane && align && traceTick,vertical,upward,compact,perBand,bands,team.rowSync,onePane && rotating(),display,ones,byBits,oddRows,serial,padZeros,checker,lift,showTrail(),swinging(),showBitParity(),accumulate,unitStep,cycle,parityMode,projectBits()?flow:null,crossAxis,msb,packed,funnel,showStair,excel ? stage : 0].join('/');
       if(key!==previousLayout) {
         previousLayout=key;
         sections=plan.groups;
@@ -3146,6 +3415,9 @@
         if(bitPane) manual.sync([n,perBand,display,stage,msb,flow,crossAxis,packed,funnel,lift,checker,checker && upward].join('/'));
         buildBands();
         if(padZeros) measurePadding();
+        if(align && !comparing()) sections.forEach((section,b)=>{
+          section.aligned=alignedBand(section,1+b*perBand);
+        });
         if(primary) team.refreshScaleSearch?.();
         if(bitPane) {
           if(checker || lift) topView.update(n,(i,put)=>{
@@ -3161,9 +3433,9 @@
       }
       // Start at the centre, but leave manual scrolling alone while the levels change.
       const origin=bitPane ? projectionOrigin() : (unitPane || swinging() || accumulate || comparing()) ? sections[0].offset+sections[0].depth : 0;
-      const geometry=origin ? [vertical,side,across,origin].join('/') : '';
+      const geometry=origin || align ? [vertical,side,across,origin,align,align==='right' && plan.lines].join('/') : '';
       if(geometry && geometry!==centeredView && !compact) {
-        const start=origin*side-across/2;
+        const start=align && !alongNumbers() ? (align==='right' ? plan.lines*side : 0) : origin*side-across/2;
         if(vertical) view.scrollLeft=start;
         else view.scrollTop=start;
       }
@@ -3329,17 +3601,24 @@
             for(let j=0;j<=(tail?1:0);j++) {
               const extra=tail && reverse ? 1-j : j;
               const along=slot+extra;
-              const rows=isMask() ? [...maskRows(along,band).keys()].sort((a,b)=>a-b) : [line];
-              for(const row of rows) {
+              const grid=sections[band].aligned;
+              let populated=false;
+              function add(row,id,value) {
                 const x=vertical ? row : along, y=vertical ? (upward ? -along : along) : row;
                 const key=dir==='x'?y:dir==='y'?x:dir==='dr'?y-x:y+x;
                 if(!lines.has(key)) lines.set(key,{text:'',ids:[]});
                 const lane=lines.get(key);
-                lane.text+=isMask() ? (!extra && row===line ? '1':'0') : String(i&1);
-                lane.ids.push(scaleId(i,row,extra));
+                lane.text+=value;
+                lane.ids.push(id);
+                populated=true;
+              }
+              if(grid) grid.each(along,add);
+              else {
+                const rows=isMask() ? [...maskRows(along,band).keys()].sort((a,b)=>a-b) : [line];
+                for(const row of rows) add(row,scaleId(i,row,extra),isMask() ? Number(!extra && row===line) : i&1);
               }
               // A complete row can be searched immediately on large scales.
-              if(within && rows.length) {
+              if(within && populated) {
                 const key=vertical && upward ? -along : along;
                 const {text,ids}=lines.get(key);
                 lines.delete(key);
@@ -3381,6 +3660,100 @@
         before=here;
         here=after;
       }
+    }
+    // At 1 and 4 px there is no glyph. Use one raster strip per visible
+    // row instead of creating up to half a million invisible text nodes.
+    function tinyAlignedStrip(col,grid,slot,lo,hi) {
+      const canvas=document.createElement('canvas');
+      canvas.className='ls-packed-strip';
+      canvas.style.setProperty('--p',lo);
+      const size=hi-lo;
+      canvas.width=vertical ? size : 1;
+      canvas.height=vertical ? 1 : size;
+      canvas.style.width=canvas.width*side+'px';
+      canvas.style.height=canvas.height*side+'px';
+      const ctx=canvas.getContext('2d');
+      const sources=new Uint32Array(size), values=new Uint8Array(size);
+      grid.each(slot,(p,source,value)=>{
+        sources[p-lo]=source;
+        values[p-lo]=value;
+      },lo,hi);
+      col.append(canvas);
+      col.tinyStrip={
+        sourceAt(x,y){
+          const rect=canvas.getBoundingClientRect();
+          return sources[Math.floor((vertical?x-rect.left:y-rect.top)/side)];
+        },
+        paint(){
+          ctx.clearRect(0,0,canvas.width,canvas.height);
+          const colored=!onePane && board.hasAttribute('data-colored');
+          const searching=strip.closest('.ls-workspace').hasAttribute('data-search-active');
+          for(let k=0;k<size;k++) {
+            const source=sources[k];
+            if(!source) continue;
+            const hit=externalHit?.numbers.has(source) ? externalHit : markedNumbers.get(source);
+            const odd=source&1;
+            ctx.globalAlpha=hit || (marked[source] && !searching) ? 1 : .42;
+            ctx.fillStyle=hit?.color || (colored && values[k] ? levelColors[Math.abs(branch(source))-1]
+              : values[k] ? (odd?'#8dd6ff':'#ffb979') : (odd?'#deeffb':'#ffefdf'));
+            ctx.fillRect(vertical?k:0,vertical?0:k,1,1);
+          }
+        }
+      };
+    }
+    function paintAligned(col,i,section) {
+      const grid=section.aligned, slot=slotOf(i);
+      const scroll=vertical ? view.scrollLeft : view.scrollTop;
+      const room=vertical ? view.clientWidth : view.clientHeight;
+      const lo=Math.max(grid.left,Math.floor(scroll/side)-section.offset-2);
+      const hi=Math.min(grid.right,Math.ceil((scroll+room)/side)-section.offset+2);
+      const range=lo+'/'+hi+'/'+side;
+      if(col.dataset.painted===range) return;
+      col.dataset.painted=range;
+      col.tinyStrip=null;
+      for(const el of col.querySelectorAll('.ls-packed-cell,.ls-packed-strip')) el.remove();
+      if(onePane) {
+        const [count,sum]=grid.totals[slot];
+        writeNumber(col.querySelector('[data-sum="ones"]'),count);
+        if(oddRows) writeNumber(col.querySelector('[data-sum="onesSum"]'),sum);
+      }
+      if(!primary && side<5 && hi>lo) return tinyAlignedStrip(col,grid,slot,lo,hi);
+      if(!primary && hi<=lo) return;
+      const fragment=document.createDocumentFragment();
+      function draw(p,id,value,reflected,src) {
+        const source=primary ? owner(id) : id;
+        const square=document.createElement('div');
+        square.className='ls-packed-cell';
+        square.style.setProperty('--p',p);
+        square.style.setProperty('--extra',extra);
+        square.dataset.n=source;
+        square.dataset.parity=source&1?'odd':'even';
+        square.classList.toggle('ls-added',reflected);
+        if(hasScaleBits()) square.dataset.scaleId=id;
+        colorLevel(square,branch(source));
+        if(unsplit()) square.style.setProperty('--level-color',`hsl(${(source-1)*hueStep%360} 78% 44%)`);
+        if(primary && numeric()) value=source;
+        square.title=description(source);
+        square.toggleAttribute('data-zero',value===0);
+        const digit=document.createElement('span');
+        if(onePane) {
+          const k=rotating() ? src-grid.left : Math.ceil((src-grid.left)/2);
+          if(oddRows) labelWithBit(digit,value,value*(2*k+1));
+          else digit.textContent=value;
+          square.title='№ '+source+' · бит '+value+' · позиция '+(k+1);
+          if(traceTick!==null && !rotating() && k>=Math.max(1,traceTick) && !(originVacant(source) && k===1))
+            square.setAttribute('data-future','');
+        } else digit.textContent=value;
+        square.append(digit);
+        fragment.append(square);
+      }
+      let extra=0;
+      grid.each(slot,draw,lo,hi);
+      if(primary && isMask() && hasTail(i)) {
+        extra=1;
+        grid.each(slot+1,draw,lo,hi);
+      }
+      col.append(fragment);
     }
     // Only the visible columns need elements on long, unwrapped scales.
     function paint() {
@@ -3425,27 +3798,27 @@
           cell=document.createElement('button');
           cell.type='button';
           cell.dataset.n=i;
-          if(hasScaleBits()) cell.dataset.scaleId=scaleId(i,line);
+          if(hasScaleBits() && !align) cell.dataset.scaleId=scaleId(i,line);
           cell.toggleAttribute('data-even',i%2===0);
           renderNumber(cell,i,r);
           const fillArea=document.createElement('div');
           fillArea.className='ls-area';
           fillArea.setAttribute('aria-hidden','true');
           col.append(cell);
-          if(main && !comparing() && !(unitPane && rotating())) col.append(fillArea);
-          else if(!main || comparing()) cell.classList.add('ls-key-target');
-          if(unitPane && rotating()) {
+          if(main && !align && !comparing() && !(unitPane && rotating())) col.append(fillArea);
+          else if(!main || comparing() || align) cell.classList.add('ls-key-target');
+          if(!align && unitPane && rotating()) {
             const {blank,head,gap}=ringRow(i,unitTick());
             if(gap>=0) drawRingGap(col,top+gap);
             if(i>2) {
               drawZeros(col,i,top+blank,head-blank);
               drawZeros(col,i,line+1,i-head-2);
             }
-          } else {
+          } else if(!align) {
             if((accumulate && (i!==1 || display!=='excel')) || unitPane) drawAccumulation(col,i,line);
             if(unitPane && originVacant(i)) drawVacatedCell(col,i,section.depth-1);
           }
-          if(showTrail()) drawTrail(col,i,r,section.depth,top,bottom);
+          if(showTrail() && !align) drawTrail(col,i,r,section.depth,top,bottom);
           if(section.edges) drawEdges(section,i,line,top,bottom);
           if(showIndex()) {
             const index=document.createElement('span');
@@ -3459,8 +3832,8 @@
           if(projectBits()) drawBits(col,i);
           if(ones) drawOnes(col,i,section);
           drawSums(col,i,section);
-          if(i===2 && primary) drawGap(col,line,null,true);
-          if(i===1 && !comparing()) {
+          if(!align && i===2 && primary) drawGap(col,line,null,true);
+          if(!align && i===1 && !comparing()) {
             if(main) drawGap(col,line);
             else if(projectBits() && !padZeros) {
               // Packed projections can already contain a bit from another row.
@@ -3473,14 +3846,15 @@
               if(anchor!==undefined) drawGap(col,anchor,occupied);
             }
           }
-          if(main && !comparing() && (isMask() || showStair)) drawMask(col,i,line);
+          if(!align && main && !comparing() && (isMask() || showStair)) drawMask(col,i,line);
           plane.append(col);
           columns.set(i,cell);
         }
         cell.tabIndex=i===tab ? 0 : -1;
         cell.toggleAttribute('data-found',i===go.valueAsNumber);
+        if(!bitPane && sections[bandOf(i)].aligned) paintAligned(cell.parentElement,i,sections[bandOf(i)]);
+        else if(ones) paintOnes(cell.parentElement,i,sections[bandOf(i)]);
         paintSearch(cell,i);
-        if(ones) paintOnes(cell.parentElement,i,sections[bandOf(i)]);
       }
       refresh();
     }
@@ -3488,8 +3862,21 @@
       if(!sections.length || board.hidden) return;
       focus=i;
       const section=sections[bandOf(i)];
+      const grid=section.aligned;
+      if(grid && bitRow===null) {
+        const position=align==='right'?grid.right-1:grid.left;
+        if(primary || bitPane) {
+          let nearest=Infinity;
+          grid.each(slotOf(i),p=>{
+            const distance=Math.abs(position-p);
+            if(distance<nearest) { nearest=distance; bitRow=p; }
+          });
+        }
+        if(bitRow===null) bitRow=position;
+        physical=true;
+      }
       const line=section.offset+(bitRow===null ? (comparing() ? section.depth : (unitPane || swinging()) ? contour(i,section).line : main ? section.order.indexOf(rowOf[i]) : bitPane ? projectionOrigin() : 0)
-        : section.order.length+(physical?bitRow:bitPosition(i,bitRow)));
+        : (physical?bitRow:section.order.length+bitPosition(i,bitRow)));
       if(!compact) {
         const x=(vertical?line:slotOf(i))*side;
         const y=(upward?perBand-slotOf(i):vertical?slotOf(i):line)*side;
@@ -3513,6 +3900,10 @@
       refresh();
     }
     function numberAt(x,y,hit) {
+      if(hit?.classList.contains('ls-packed-strip')) {
+        const source=hit.parentElement.tinyStrip.sourceAt(x,y);
+        if(source) return source;
+      }
       if(hit?.dataset.n && plane.contains(hit)) return Number(hit.dataset.n);
       const box=plane.getBoundingClientRect();
       const line=(vertical?x-box.left:y-box.top)/side;
@@ -3994,7 +4385,6 @@
           const btn=document.createElement('button');
           btn.type='button';
           btn.disabled=true;
-          btn.textContent=valid?'·':'';
           btn.title=valid?title+' · поиск':row.issue;
           row.buttons[mode]=btn;
           box.append(btn);
@@ -4010,7 +4400,6 @@
         const entry={...match,mode,button,info,color:row.color};
         markMatch(entry);
         button.disabled=false;
-        button.textContent='+';
         button.title=info+'\nНажмите, чтобы перейти к совпадению.';
         button.setAttribute('aria-label',row.q+' · '+info);
         button.onclick=()=>{hit=hits.indexOf(entry);showHit();};
@@ -4035,7 +4424,6 @@
         }
         for(const rows of pending) for(const row of rows) {
           const btn=row.buttons[mode];
-          btn.textContent='';
           btn.title=name+' · не найдено';
         }
       }
@@ -4049,8 +4437,8 @@
           const task=jobs.shift();
           if(!task.next().done) jobs.push(task);
         } while(jobs.length && performance.now()<until);
-        result.textContent=hits.length+' / '+(lines.length*modes.length);
-        result.title='Плюсов в таблице'+(jobs.length?' · поиск продолжается':'');
+        result.textContent=hits.length+' / '+(lines.length*modes.length)+(jobs.length?' …':'');
+        result.title='Совпадений в таблице'+(jobs.length?' · поиск продолжается':'');
         if(previous!==hits.length) {
           previous=hits.length;
           highlightCurrent();
@@ -4184,6 +4572,10 @@
         if(externalScale) return;
       }
       const match=current?.numbers.has(i) ? current : markedNumbers.get(i);
+      if(align && !bitPane) for(const square of cell.parentElement.querySelectorAll('.ls-packed-cell')) {
+        const source=Number(square.dataset.n);
+        lightMatch(square,current?.numbers.has(source) ? current : markedNumbers.get(source),current);
+      }
       if(!(bitPane && movedGrid()) && !match && !cell.hasAttribute('data-hit')) return;
       lightMatch(cell,match,current);
       if(onePane || accumulate || unitPane || swinging()) {
@@ -4204,8 +4596,18 @@
       const code=hits[hit].ids[0],i=owner(code);
       if(hits[hit].mode==='scale') {
         team.showScale?.();
-        team.jump(team.scale.board,i);
-        team.scale.revealScale(i,code);
+        const target=team.scale.revealScale(i,code);
+        team.jump(team.scale.board,target);
+        return;
+      }
+      if(align && projectBits()) {
+        const moved=manual.position(code);
+        const source=moved?.i ?? (lift && code<paddingBase ? i-(code&31) : i);
+        const target=sections[bandOf(source)]?.aligned?.locate(code);
+        if(!target) return;
+        reveal(target.i,false,target.p,true);
+        team.jump(board,target.i);
+        if(target.i!==i) describe(i);
         return;
       }
       if(code>=paddingBase) {
@@ -4399,7 +4801,7 @@
         board.toggleAttribute('data-ring',rotating());
         board.toggleAttribute('data-trace-progress',tick!==null);
         board.style.setProperty('--trace-cells',Math.max(1,tick || 0));
-        if(ones && previousRing!==rotating()) layout();
+        if(ones && (align || previousRing!==rotating())) layout();
         else if(ones && (redraw || rotating())) {
           updateOnesTotal();
           paint();
@@ -4499,6 +4901,12 @@
         searchTimer=setTimeout(()=>{ findAll(); paint(); },team.sizing?120:0);
       },
       revealScale(i,code) {
+        const moved=sections[bandOf(i)]?.aligned?.locate(code);
+        if(moved) {
+          reveal(moved.i,false,moved.p,true);
+          if(moved.i!==i) describe(i);
+          return moved.i;
+        }
         reveal(i);
         const target=columns.get(i)?.parentElement.querySelector('[data-scale-id="'+code+'"]');
         if(target) {
@@ -4508,13 +4916,17 @@
           if(!vertical && (box.top<bounds.top || box.bottom>bounds.bottom))
             view.scrollTop+=box.top-bounds.top-(bounds.height-box.height)/2;
         }
+        return i;
       },
       highlight(matches,current,scaleHits,scaleSearch) {
         externalScale=primary && scaleSearch ? scaleHits : null;
         externalHit=current;
         markedNumbers.clear();
         for(const [i,match] of matches) if(i<=n) markedNumbers.set(i,match);
-        for(const [i,cell] of columns) paintSearch(cell,i);
+        for(const [i,cell] of columns) {
+          if(cell.parentElement.tinyStrip) cell.parentElement.tinyStrip.paint();
+          else paintSearch(cell,i);
+        }
       }
     };
   }
