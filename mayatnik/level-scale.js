@@ -4,6 +4,11 @@
   const revision=document.currentScript && new URL(document.currentScript.src).searchParams.get('v');
   const sizes=[1,4,16,64,256];
   const maximum=65536;
+  // Projection addresses use 5 bits per digit. Scale addresses have their
+  // own range, with room for 34 levels and the final contour's extra row.
+  const scaleBase=1<<24;
+  const scaleId=(i,row,tail=0)=>scaleBase+i*128+row+64*tail;
+  const owner=id=>id>=scaleBase ? (id-scaleBase)>>7 : id>>5;
   const key='zerk.romb.level-scale.1';
   const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
   // Step one starts at the rightmost cell. Only visited cells have a value.
@@ -164,9 +169,14 @@
     const lockRows=query?.has('lockRows') ? query.get('lockRows')==='1'
       : !query?.has('vertical') && !query?.has('bands') && !!prefs.lockRows;
     const team={save,selection,jump,search,shareView,syncOnesProgress,lockRows};
-    for(const role of roles) panels.push(mountPanel(host,editor,strip,team,role));
+    for(const role of roles) {
+      const panel=mountPanel(host,editor,strip,team,role);
+      panels.push(panel);
+      if(role==='scale') team.scale=panel;
+    }
     const [scale,trace,unitTrace,parity,run,bits,ones]=panels;
     const companions=[trace,parity,run];
+    team.refreshScaleSearch=bits.refreshScaleSearch;
     team.moveUnit=unitTrace.setStage;
     team.enableExcel=scale.enableExcel;
     const header=scale.board.querySelector('header');
@@ -177,7 +187,52 @@
     lock.dataset.lockRows='';
     lock.textContent='Строка в строку';
     lock.title='Закрепить одну вертикальную полосу и общий масштаб во всех полях и поиске';
-    switches.append(bits.toggle,ones.toggle,bits.searchToggle,lock);
+    const reopen=document.createElement('button');
+    reopen.type='button';
+    reopen.textContent='Шкала';
+    reopen.title='Вернуть окно шкалы';
+    reopen.hidden=true;
+    switches.append(reopen,bits.toggle,ones.toggle,bits.searchToggle,bits.topRestore,lock);
+    let maximized=null, scaleClosed=false;
+    const paneToggles=[null,...['trail','unit-trace','bit-parity','accumulate'].map(key=>
+      scale.board.querySelector('[data-'+key+']')),bits.toggle,ones.toggle];
+    function showScale() {
+      maximized=null;
+      scaleClosed=false;
+      arrange();
+    }
+    reopen.onclick=showScale;
+    team.showScale=()=>{ if(scaleClosed || (maximized && maximized!==scale)) showScale(); };
+    panels.forEach((p,i)=>{
+      const actions=document.createElement('span');
+      actions.className='ls-window-actions';
+      const expand=document.createElement('button'), close=document.createElement('button');
+      expand.type=close.type='button';
+      expand.onclick=()=>{
+        maximized=maximized===p ? null : p;
+        arrange();
+      };
+      close.textContent='×';
+      close.title='Закрыть окно «'+p.name+'»';
+      close.setAttribute('aria-label',close.title);
+      close.onclick=()=>{
+        maximized=null;
+        if(i===0) { scaleClosed=true; arrange(); }
+        else paneToggles[i].click();
+      };
+      p.setWindowState=full=>{
+        if(expand.getAttribute('aria-pressed')===String(full)) return;
+        expand.textContent=full?'❐':'□';
+        expand.title=full?'Вернуть прежние размеры':'Развернуть окно «'+p.name+'»';
+        expand.setAttribute('aria-label',expand.title);
+        expand.setAttribute('aria-pressed',String(full));
+      };
+      actions.append(expand,close);
+      p.board.querySelector('.ls-pane-title').append(actions);
+    });
+    for(const button of paneToggles.slice(1)) button.addEventListener('click',()=>{
+      maximized=null;
+    },true);
     function applyRowLock(enable,openAll=false) {
       team.lockRows=enable;
       lock.setAttribute('aria-pressed',String(enable));
@@ -208,6 +263,16 @@
     }
     root.prepend(header);
     dockSearch(strip,bits.searchBox);
+    const dock=bits.searchBox.parentElement;
+    const searchExpand=dock.querySelector('[data-search-expand]');
+    searchExpand.onclick=()=>{
+      const full=dock.toggleAttribute('data-full');
+      searchExpand.textContent=full?'❐':'□';
+      searchExpand.title=full?'Вернуть размер поиска':'Развернуть поиск';
+      searchExpand.setAttribute('aria-label',searchExpand.title);
+      strip.scrollLeft=0;
+    };
+    dock.querySelector('[data-search-close]').onclick=()=>bits.toggleSearch(false);
     root.onkeydown=e=>e.stopPropagation();
     root.append(scale.board.querySelector('p'));
     for(const p of panels.slice(1)) {
@@ -215,7 +280,10 @@
       p.board.querySelector('p').remove();
     }
     bits.searchToggle.onclick=()=>{
-      if(!bits.settings().binary) bits.toggle.click();
+      if(!bits.settings().binary && bits.searchBox.hidden) {
+        if(scale.hasScaleBits()) bits.useScale();
+        else bits.toggle.click();
+      }
       bits.toggleSearch(bits.searchBox.hidden);
     };
     // The right edge of each pane except the last is a shared row ruler.
@@ -239,11 +307,12 @@
     scaleRuler.firstElementChild.innerHTML='<b>№₂</b>№';
     const allRulers=[...rulers,searchRuler];
     const listBox=bits.searchBox.querySelector('[data-lines]');
+    let anchorPane=scale;
     let numbered=false,rangeKey='';
     function alignRows() {
       if(!numbered) return;
       const {n,upward}=scale.settings();
-      const {side,top,room,origin}=scale.rowGeometry();
+      const {side,top,room,origin}=anchorPane.rowGeometry();
       const start=upward?origin-side:origin;
       const step=upward?-side:side;
       // Anchor the stripe pattern to row 1 even when the viewport starts mid-row.
@@ -291,7 +360,7 @@
       }
       if(bits.searchBox.hidden) return;
       const head=bits.searchBox.hasAttribute('data-matrix')?20:0;
-      const offset=scale.field.getBoundingClientRect().top-bits.searchBox.getBoundingClientRect().top;
+      const offset=anchorPane.field.getBoundingClientRect().top-bits.searchBox.getBoundingClientRect().top;
       searchRuler.style.setProperty('--row-top',(top+offset)+'px');
       searchRuler.style.setProperty('--label-height',labelsEvery*side+'px');
       bits.searchBox.style.setProperty('--row-top',(top+offset-head)+'px');
@@ -362,7 +431,8 @@
       if(!root.isConnected) return;
       const shown=panels.filter(p=>!p.board.hidden);
       const common=scale.settings();
-      numbered=common.vertical && shown.every(p=>p.singleBand());
+      anchorPane=shown[0] || scale;
+      numbered=shown.length>0 && common.vertical && shown.every(p=>p.singleBand());
       // Reserve 1–256 for the whole travel of N. Larger typed values still fit.
       const digits=Math.max(3,String(common.n).length);
       scaleRuler.style.setProperty('--binary-digits',Math.max(9,common.n.toString(2).length));
@@ -382,12 +452,12 @@
       }
       const list=shown.map(p=>p.metrics());
       const first=list.find(x=>x.limit>0);
-      extent=Math.max(...list.map(x=>x.limit));
+      extent=Math.max(0,...list.map(x=>x.limit));
       pitch=first?.side || 20;
       scroller.style.visibility=first?'visible':'hidden';
       if(first) {
-        scroller.style.marginTop=scale.field.offsetTop+'px';
-        scroller.style.height=scale.field.clientHeight+'px';
+        scroller.style.marginTop=anchorPane.field.offsetTop+'px';
+        scroller.style.height=anchorPane.field.clientHeight+'px';
         runway.style.height=(scroller.clientHeight+Math.ceil(extent*pitch))+'px';
       }
       moveAll(position ?? first?.slot ?? 0);
@@ -428,16 +498,21 @@
     }
     function arrange() {
       const state=scale.settings();
-      const visibleRoles={scale:true,trail:state.display==='excel' && state.trail,
+      const visibleRoles={scale:!scaleClosed,trail:state.display==='excel' && state.trail,
         unitTrace:state.display==='excel' && state.unitTrace,
         bitParity:state.bitParity,accumulate:state.accumulate,bits:bits.settings().binary,ones:ones.settings().ones};
+      if(maximized && !visibleRoles[maximized.board.dataset.pane]) maximized=null;
+      reopen.hidden=!scaleClosed;
+      let previous=false;
       panels.forEach((p,i)=>{
-        const visible=visibleRoles[roles[i]];
+        const visible=visibleRoles[roles[i]] && (!maximized || maximized===p);
+        p.setWindowState(maximized===p);
         const opening=visible && p.board.hidden;
         p.board.hidden=!visible;
         if(opening) p.layout();
         p.board.style.flexGrow=weights[i];
-        if(i) bars[i-1].hidden=!visible;
+        if(i) bars[i-1].hidden=!visible || !previous;
+        if(visible) previous=true;
       });
       const shown=panels.filter(p=>!p.board.hidden);
       for(const p of panels) {
@@ -461,9 +536,9 @@
         if(!pending) moveAll(position);
       }
     }
-    function search(matches,current,active) {
+    function search(matches,current,active,scaleHits,scaleSearch) {
       root.toggleAttribute('data-search-active',active);
-      for(const p of panels) if(p.board.dataset.pane!=='bits') p.highlight(matches,current);
+      for(const p of panels) if(p.board.dataset.pane!=='bits') p.highlight(matches,current,scaleHits,scaleSearch);
     }
     // Mirror the current prefix without changing the right pane's length control.
     function syncOnesProgress() {
@@ -497,7 +572,10 @@
       const {unitStep,cycle}=unitTrace.settings();
       for(const pane of companions) pane.sync(mode,stage,msb,main,unitStep,main.unitTrace && cycle);
       syncOnesProgress();
-      if(!b.binary && !bits.searchBox.hidden) bits.toggleSearch(false);
+      if(!b.binary && !bits.searchBox.hidden) {
+        if(scale.hasScaleBits()) bits.useScale();
+        else bits.toggleSearch(false);
+      }
       root.toggleAttribute('data-bits-open',b.binary);
       arrange();
     }
@@ -651,7 +729,12 @@
     panel.setAttribute('aria-label','Шахматка — вид сверху');
     panel.innerHTML=`
       <div class="ls-top-controls">
-        <strong>Шахматка · Вид сверху</strong>
+        <strong title="Потяните за заголовок, чтобы переместить окно. Двойной щелчок вернёт его вниз">Шахматка · Вид сверху</strong>
+        <div class="ls-direction">
+          <button type="button" data-smaller title="Уменьшить клетки" aria-label="Уменьшить клетки">−</button>
+          <button type="button" data-fit-top title="Автомасштаб" aria-label="Автомасштаб">Авто</button>
+          <button type="button" data-larger title="Увеличить клетки" aria-label="Увеличить клетки">+</button>
+        </div>
         <div class="ls-direction ls-top-mode">
           <button type="button" data-mode="triangle" title="Единицы через клетку, внизу XOR по столбцам">Треугольник</button>
           <button type="button" data-mode="cross" title="Биты по четырём лучам от центра">Крест</button>
@@ -663,6 +746,11 @@
         </div>
         <input type="range" min="1" max="256" step="1" aria-label="Строка для вида сверху" title="Выберите строку ползунком или колёсиком">
         <output></output>
+        <span class="ls-window-actions">
+          <button type="button" data-pin-top title="Вернуть вниз" aria-label="Вернуть вниз">↓</button>
+          <button type="button" data-expand-top title="Развернуть вид сверху" aria-label="Развернуть вид сверху">□</button>
+          <button type="button" data-close-top title="Закрыть вид сверху" aria-label="Закрыть вид сверху">×</button>
+        </span>
       </div>
       <div class="ls-top-scroll">
       <div class="ls-triangle" title="XOR по столбцам. Две единицы дают 0. Пустые клетки пропускаются.">
@@ -680,12 +768,21 @@
     const triangle=panel.querySelector('.ls-triangle'), canvas=triangle.querySelector('canvas');
     const modes=panel.querySelectorAll('.ls-top-mode button');
     let mode=initialMode==='cross' ? 'cross' : 'triangle';
+    let zoom=1, collapsed=false;
+    const restore=document.createElement('button');
+    restore.type='button';
+    restore.textContent='Вид сверху';
+    restore.hidden=true;
+    const floating=()=>panel.hasAttribute('data-floating') || panel.hasAttribute('data-full');
+    const availableHeight=()=>floating() ? Math.max(32,scroll.clientHeight-22) : window.innerHeight*.32;
     function drawTriangle() {
       const width=2*selected-1, xor=new Uint8Array(width);
-      const size=Math.max(1,Math.min(18,Math.floor((scroll.clientWidth-144)/width),
-        Math.floor(window.innerHeight*0.32/(selected+1))));
+      const fit=Math.max(1,Math.min(floating()?32:18,Math.floor((scroll.clientWidth-144)/width),
+        Math.floor(availableHeight()/(selected+1))));
+      const size=Math.max(1,Math.round(fit*zoom));
       const resultY=selected*size+4, resultH=Math.max(size,12);
-      const w=width*size, h=resultY+resultH, ratio=Math.ceil(window.devicePixelRatio || 1);
+      const w=width*size, h=resultY+resultH;
+      const ratio=Math.max(1,Math.min(Math.ceil(window.devicePixelRatio || 1),Math.floor(4096/w)));
       canvas.width=w*ratio;
       canvas.height=h*ratio;
       canvas.style.width=w+'px';
@@ -762,16 +859,104 @@
       line(lines[1],'XOR 1–'+selected,sum);
     }
     const scroll=panel.querySelector('.ls-top-scroll'), play=panel.querySelector('[data-play]');
+    const expand=panel.querySelector('[data-expand-top]');
+    const title=panel.querySelector('strong');
+    const pin=panel.querySelector('[data-pin-top]');
+    const smaller=panel.querySelector('[data-smaller]'), larger=panel.querySelector('[data-larger]');
+    const auto=panel.querySelector('[data-fit-top]');
+    function resizeDrawing(center=false) {
+      if(panel.hidden || !scroll.clientWidth) return;
+      const unit=Math.min(floating()?48:16,Math.floor(availableHeight()/(2*radius+1)),
+        Math.floor((scroll.clientWidth-68)/(2*(2*radius+1))));
+      panel.style.setProperty('--cross-size',Math.max(3,Math.round(Math.max(9,unit)*zoom))+'px');
+      if(mode==='triangle') drawTriangle();
+      if(center) {
+        scroll.scrollLeft=(scroll.scrollWidth-scroll.clientWidth)/2;
+        scroll.scrollTop=mode==='cross' ? (scroll.scrollHeight-scroll.clientHeight)/2 : 0;
+      }
+    }
+    function setZoom(value) {
+      zoom=clamp(value,.5,4);
+      smaller.disabled=zoom===.5;
+      larger.disabled=zoom===4;
+      auto.textContent=zoom===1?'Авто':Math.round(zoom*100)+'%';
+      resizeDrawing(true);
+    }
+    smaller.onclick=()=>setZoom(zoom/2);
+    larger.onclick=()=>setZoom(zoom*2);
+    auto.onclick=()=>setZoom(1);
+    function fullScreen(full) {
+      panel.toggleAttribute('data-full',full);
+      expand.textContent=full?'❐':'□';
+      expand.title=full?'Вернуть прежний размер':'Развернуть вид сверху';
+      expand.setAttribute('aria-label',expand.title);
+      resizeDrawing(true);
+    }
+    expand.onclick=()=>fullScreen(!panel.hasAttribute('data-full'));
+    title.ondblclick=pin.onclick=()=>{
+      panel.removeAttribute('data-floating');
+      fullScreen(false);
+    };
+    panel.querySelector('[data-close-top]').onclick=()=>{
+      pause();
+      collapsed=panel.hidden=true;
+      restore.hidden=false;
+    };
+    restore.onclick=()=>{
+      collapsed=panel.hidden=false;
+      restore.hidden=true;
+      draw();
+      resizeDrawing(true);
+    };
+    // Pulling the top edge floats the view above the tables. The opposite
+    // edge stays fixed, even when the tables take back the space underneath.
+    function dragWindow(handle,edge) {
+      handle.onpointerdown=e=>{
+        if(e.button!==0 || !e.isPrimary || panel.hasAttribute('data-full')) return;
+        const box=panel.getBoundingClientRect();
+        handle.setPointerCapture(e.pointerId);
+        handle.onpointermove=move=>{
+          if(!handle.hasPointerCapture(move.pointerId)) return;
+          const dx=move.clientX-e.clientX, dy=move.clientY-e.clientY;
+          if(Math.abs(dx)+Math.abs(dy)<2 && !panel.hasAttribute('data-floating')) return;
+          const w=window.innerWidth,h=window.innerHeight;
+          let {left,right,top,bottom}=box;
+          if(edge==='move') {
+            left=clamp(left+dx,0,Math.max(0,w-box.width));
+            top=clamp(top+dy,0,Math.max(0,h-box.height));
+            right=left+box.width;
+            bottom=top+box.height;
+          } else {
+            if(edge.includes('n')) top=clamp(top+dy,0,bottom-132);
+            if(edge.includes('s')) bottom=clamp(bottom+dy,top+132,h);
+            if(edge.includes('w')) left=clamp(left+dx,0,right-300);
+            if(edge.includes('e')) right=clamp(right+dx,left+300,w);
+          }
+          panel.setAttribute('data-floating','');
+          for(const [key,value] of Object.entries({left,top,width:right-left,height:bottom-top}))
+            panel.style.setProperty('--float-'+key,value+'px');
+        };
+        handle.onlostpointercapture=()=>{ handle.onpointermove=null; };
+      };
+    }
+    dragWindow(title,'move');
+    for(const edge of ['n','s','w','e','nw','ne','sw','se']) {
+      const handle=document.createElement('i');
+      handle.className='ls-resize-edge';
+      handle.dataset.edge=edge;
+      handle.title='Потяните границу, чтобы изменить размер окна';
+      handle.style.cursor=edge+'-resize';
+      panel.append(handle);
+      dragWindow(handle,edge);
+    }
     for(const button of modes) button.onclick=()=>{
       pause();
       mode=button.dataset.mode;
       draw();
-      scroll.scrollLeft=(scroll.scrollWidth-scroll.clientWidth)/2;
+      resizeDrawing(true);
       save();
     };
-    new ResizeObserver(()=>{
-      if(!panel.hidden && mode==='triangle' && scroll.clientWidth) drawTriangle();
-    }).observe(scroll);
+    new ResizeObserver(()=>resizeDrawing(mode==='cross')).observe(scroll);
     let timer=0, wheel=0, lastWheel=0;
     function select(next) {
       selected=clamp(next,1,rows.length-1);
@@ -809,6 +994,7 @@
       },125);
     };
     panel.addEventListener('wheel',e=>{
+      if(scroll.contains(e.target) && scroll.scrollHeight>scroll.clientHeight) return;
       if(e.ctrlKey || e.shiftKey || !e.deltaY || Math.abs(e.deltaX)>Math.abs(e.deltaY)) return;
       e.preventDefault();
       if(e.timeStamp-lastWheel>200 || wheel*e.deltaY<0) wheel=0;
@@ -821,6 +1007,7 @@
       }
     },{passive:false});
     return {
+      restore,
       selected:()=>selected,
       mode:()=>mode,
       highlight(bits,hit) {
@@ -828,7 +1015,7 @@
         current=hit;
         if(!panel.hidden) draw();
       },
-      hide(){ pause(); panel.hidden=true; },
+      hide(){ pause(); panel.hidden=restore.hidden=true; },
       update(n,visit,reverseRow) {
         const last=Math.min(256,n);
         const previousRadius=radius;
@@ -857,9 +1044,11 @@
         panel.style.setProperty('--slots',radius*2+1);
         panel.style.setProperty('--center',radius+1);
         const recenter=panel.hidden || previousRadius!==radius;
+        restore.hidden=!collapsed;
+        if(collapsed) return;
         panel.hidden=false;
         draw();
-        if(recenter) scroll.scrollLeft=(scroll.scrollWidth-scroll.clientWidth)/2;
+        resizeDrawing(recenter);
       }
     };
   }
@@ -980,7 +1169,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1184" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1185" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1066,11 +1255,16 @@
           <button type="button" data-dock="left" aria-label="Закрепить поиск слева" title="Закрепить слева">◀</button>
           <strong title="Перетащите панель поиска">Поиск</strong>
           <button type="button" data-dock="right" aria-label="Закрепить поиск справа" title="Закрепить справа">▶</button>
+          <span class="ls-window-actions">
+            <button type="button" data-search-expand title="Развернуть поиск" aria-label="Развернуть поиск">□</button>
+            <button type="button" data-search-close title="Закрыть поиск" aria-label="Закрыть поиск">×</button>
+          </span>
         </div>
         <div class="ls-direction" role="group" aria-label="Где искать">
           <button type="button" data-skip-first aria-pressed="false" title="Искать каждую введённую строку со второго бита. Например, 10110 → 0110">Без 1-го бита</button>
           <button type="button" data-scope="all" title="По всем режимам, направлениям и шагам, включая 120 вариантов змейки">Все</button>
           <button type="button" data-scope="pair" title="Две змейки от середины. Отдельный поиск по нечётным и чётным линиям">Две змейки</button>
+          <button type="button" data-scope="scale" title="По клеткам шкалы в режимах «Симметрия», «Маска» и «0/1». Пустоты пропускаются.">Шкала</button>
           <button type="button" data-scope="grid">Проекция</button>
           <button type="button" data-scope="snake" title="Сквозной поиск по рядам проекции без пустот">Змейка</button>
           <button type="button" data-scope="word" title="От старшего бита к младшему без ведущих нулей">В числе</button>
@@ -1230,7 +1424,9 @@
     }
     const paneTitle=document.createElement('strong');
     paneTitle.className='ls-pane-title';
-    paneTitle.textContent=main?name:bitPane?'Двоичная проекция':'Единицы · 1111';
+    const caption=document.createElement('span');
+    paneTitle.append(caption);
+    caption.textContent=main?name:bitPane?'Двоичная проекция':'Единицы · 1111';
     tools.before(paneTitle);
     const count=get('[data-count]'), size=get('[data-height]'), go=get('[data-jump]');
     const countRange=get('[data-count-range]'), sizeRange=get('[data-height-range]'), goRange=get('[data-jump-range]');
@@ -1400,7 +1596,7 @@
     }
     let binary=bitPane && (query?.has('binary') ? query.get('binary')==='1' : !!saved.binary);
     const defaultSearch=bitPane && !editor && !resume && !query.has('search') && query.get('binary')!=='0';
-    if(defaultSearch || (bitPane && query?.has('search'))) binary=true;
+    if(defaultSearch || (bitPane && query?.has('search') && query.get('scope')!=='scale')) binary=true;
     binaryButton.onclick=()=>{
       if(drag) return;
       if(!numeric()) {
@@ -2453,7 +2649,10 @@
       if(drag) return;
       if(companion && board.hidden) { previousLayout=''; return; }
       if(!main && !(bitPane ? binary : ones)) {
-        if(bitPane) { clearTimeout(searchTimer); topView.hide(); }
+        if(bitPane) {
+          if(scope!=='scale') clearTimeout(searchTimer);
+          topView.hide();
+        }
         sections=[]; previousLayout='';
         if(bitPane) binaryButton.setAttribute('aria-pressed','false');
         else onesButton.setAttribute('aria-pressed','false');
@@ -2494,7 +2693,7 @@
         unitOutput.textContent=swinging() ? move+' / '+unitSlider.max : '—';
         unitOutput.toggleAttribute('data-long',n>999);
         const direction=move%2 ? (vertical?'→':'↓') : (vertical?'←':'↑');
-        paneTitle.textContent=swinging() ? 'След битов · Маятник'+(move?' '+direction:'') : 'След битов';
+        caption.textContent=swinging() ? 'След битов · Маятник'+(move?' '+direction:'') : 'След битов';
       }
       if(unitPane) {
         board.toggleAttribute('data-ring',rotating());
@@ -2550,6 +2749,7 @@
         sections=plan.groups;
         serials=numberBits();
         buildBands();
+        if(primary) team.refreshScaleSearch?.();
         if(bitPane) {
           if(checker || lift) topView.update(n,(i,put)=>{
             eachProjectedBit(i,(row,id,digit)=>put(bitPosition(i,row)-projectionOrigin(),digit,id));
@@ -2710,11 +2910,56 @@
       }
       col.append(step);
     }
+    const hasScaleBits=()=>primary && (isMask() || display==='parity');
+    const hasTail=i=>!unsplit() && !swinging() && (i===n || slotOf(i)===perBand-1);
+
+    // Read the same occupied cells as drawMask, including reflected zeros.
+    // Coordinates are local to a band so separate bands never join.
+    function* scaleSources(axis) {
+      if(!hasScaleBits()) return;
+      const axes=axis==='both'?['x','y']:axis==='diagonals'?['dr','dl']:[axis];
+      const routes={x:'по горизонтали',y:'по вертикали',dr:'диагональ ↘',dl:'диагональ ↙'};
+      for(let base=1;base<=n;base+=perBand) {
+        const band=bandOf(base), end=Math.min(base+perBand-1,n);
+        for(const dir of axes) {
+          const lines=new Map();
+          const within=dir===(vertical?'x':'y');
+          const reverse=vertical ? upward : dir==='dl';
+          for(let k=base;k<=end;k++) {
+            const i=reverse ? end-(k-base) : k;
+            const slot=slotOf(i), line=contour(i,sections[band]).line;
+            const tail=isMask() && hasTail(i);
+            for(let j=0;j<=(tail?1:0);j++) {
+              const extra=tail && reverse ? 1-j : j;
+              const along=slot+extra;
+              const rows=isMask() ? [...maskRows(along,band).keys()].sort((a,b)=>a-b) : [line];
+              for(const row of rows) {
+                const x=vertical ? row : along, y=vertical ? (upward ? -along : along) : row;
+                const key=dir==='x'?y:dir==='y'?x:dir==='dr'?y-x:y+x;
+                if(!lines.has(key)) lines.set(key,{text:'',ids:[]});
+                const lane=lines.get(key);
+                lane.text+=isMask() ? (!extra && row===line ? '1':'0') : String(i&1);
+                lane.ids.push(scaleId(i,row,extra));
+              }
+              // A complete row can be searched immediately on large scales.
+              if(within && rows.length) {
+                const key=vertical && upward ? -along : along;
+                const {text,ids}=lines.get(key);
+                lines.delete(key);
+                yield {text,code:j=>ids[j],both:true,route:routes[dir]};
+              }
+            }
+          }
+          for(const {text,ids} of lines.values())
+            yield {text,code:j=>ids[j],both:true,route:routes[dir]};
+        }
+      }
+    }
     function drawMask(col,i,line) {
       const slot=slotOf(i), band=bandOf(i);
       let before=maskRows(slot-1,band), here=maskRows(slot,band);
       // The final square of the last contour has no number of its own.
-      const tail=!unsplit() && !swinging() && (i===n || slot===perBand-1);
+      const tail=hasTail(i);
       for(let extra=0;extra<=(tail?1:0);extra++) {
         const after=maskRows(slot+extra+1,band);
         if(isMask()) for(const [row,reflected] of here) {
@@ -2730,6 +2975,7 @@
           if(extra || row!==line) {
             const zero=document.createElement('span');
             zero.textContent='0';
+            square.dataset.scaleId=scaleId(i,row,extra);
             square.append(zero);
           }
           col.append(square);
@@ -2782,6 +3028,7 @@
           cell=document.createElement('button');
           cell.type='button';
           cell.dataset.n=i;
+          if(hasScaleBits()) cell.dataset.scaleId=scaleId(i,line);
           cell.toggleAttribute('data-even',i%2===0);
           renderNumber(cell,i,r);
           const fillArea=document.createElement('div');
@@ -3061,7 +3308,7 @@
     const reverseButton=get('[data-reverse]'), overlapButton=get('[data-overlap]'), centerButton=get('[data-center]');
     let byColumn=query?.get('trace')==='columns';
     let fromRight=query?.get('side')!=='left', edges=query?.get('edges')==='1';
-    let scope=['all','parity','word','snake','pair','grid'].includes(query?.get('scope'))?query.get('scope'):'all';
+    let scope=['all','parity','word','snake','pair','grid','scale'].includes(query?.get('scope'))?query.get('scope'):'all';
     let reverseY=query?.get('reverseY')==='1', overlap=query?.get('overlap')!=='0';
     let center=query?.has('center') ? query.get('center')==='1' : scope==='pair' && !edges;
     if(scope==='pair' && !query?.has('side')) fromRight=false;
@@ -3069,7 +3316,17 @@
     if(center) edges=false;
     let axis=Array.from(axes).find(b=>b.dataset.axis===query?.get('axis'))?.dataset.axis || 'both',hits=[],hit=0;
     const needsGrid=()=>scope==='grid'||scope==='snake'||scope==='pair'||scope==='all';
-    const markedBits=new Map(), markedNumbers=new Map();
+    if(scope==='scale' && !resume && !query?.has('gap')) gapInput.value=1;
+    const markedBits=new Map(), markedNumbers=new Map(), markedScale=new Map();
+    let externalScale=null;
+    const scaleMode=['scale','Шк','Шкала','Все направления по клеткам шкалы, включая нули маски и симметрии.'];
+    function markMatch(entry) {
+      entry.numbers=new Set(entry.ids.map(owner));
+      entry.bitSet=new Set(entry.ids);
+      const target=entry.mode==='scale' ? markedScale : markedBits;
+      for(const id of entry.bitSet) target.set(id,entry);
+      for(const i of entry.numbers) markedNumbers.set(i,entry);
+    }
     function stackInfo(i) {
       const odd=!!(i&1), digits=i.toString(2), up=towardTop(odd);
       return {digits,start:packed || lift ? 0 : bitSlot(up ? digits.length-1 : 0,odd)+stackShift(i),
@@ -3180,6 +3437,7 @@
       }
     }
     function* searchSources(mode,axis) {
+      if(mode==='scale') { yield* team.scale.scaleSources(axis); return; }
       if(mode==='grid' && ['dr','dl','diagonals'].includes(axis)) {
         if(axis!=='dl') yield* diagonals('dr');
         if(axis!=='dr') yield* diagonals('dl');
@@ -3285,6 +3543,11 @@
     const pairModes=[['odd','Неч','Нечётные','Первая змейка идёт по нечётным линиям. При нахлёсте читает и середины чётных.'],
       ['even','Чёт','Чётные','Вторая змейка идёт по чётным линиям. При нахлёсте читает и середины нечётных.']];
     function* sourcesFor(mode) {
+      if(mode==='scale') {
+        yield* team.scale.scaleSources('both');
+        yield* team.scale.scaleSources('diagonals');
+        return;
+      }
       if(mode==='odd' || mode==='even') {
         yield snakePath(byColumn,fromRight,reverseY,center?'center':edges?'edges':'plain',mode==='odd'?1:2,overlap);
         return;
@@ -3306,7 +3569,7 @@
             yield snakePath(columns,right,up,style,group,shared);
     }
     function runMatrix(lines,fixedStep=0) {
-      const modes=fixedStep ? pairModes : modesToCheck;
+      const modes=fixedStep ? pairModes : team.scale.hasScaleBits() ? [scaleMode,...modesToCheck] : modesToCheck;
       const head=document.createElement('div');
       head.className='ls-match-row ls-match-head';
       head.innerHTML='<span>Строка</span>';
@@ -3346,12 +3609,9 @@
       }
       function record(row,mode,name,match) {
         const button=row.buttons[mode];
-        const info=(fixedStep?'':name+' · ')+match.route+' · шаг '+match.step+' · начало №'+(match.ids[0]>>5);
-        const entry={...match,mode,button,info,color:row.color,
-          numbers:new Set(match.ids.map(id=>id>>5)),
-          bitSet:new Set(match.ids)};
-        for(const id of entry.bitSet) markedBits.set(id,entry);
-        for(const i of entry.numbers) markedNumbers.set(i,entry);
+        const info=(fixedStep?'':name+' · ')+match.route+' · шаг '+match.step+' · начало №'+owner(match.ids[0]);
+        const entry={...match,mode,button,info,color:row.color};
+        markMatch(entry);
         button.disabled=false;
         button.textContent='+';
         button.title=info+'\nНажмите, чтобы перейти к совпадению.';
@@ -3407,7 +3667,8 @@
       matchInfo.hidden=!searchBox.hasAttribute('data-matrix') || !hits.length;
       matchInfo.textContent=hits[hit]?.info || '';
       if(bitPane) {
-        team.search(markedNumbers,hits[hit],searchActive);
+        team.search(markedNumbers,hits[hit],searchActive,markedScale,
+          searchActive && team.scale.hasScaleBits() && (scope==='scale' || scope==='all'));
         topView.highlight(markedBits,hits[hit]);
       }
       back.disabled=nextHit.disabled=hits.length<2;
@@ -3425,7 +3686,10 @@
       if(!bitPane) return;
       clearTimeout(searchTimer);
       searchTimer=0;
-      hits=[]; hit=0; markedBits.clear(); markedNumbers.clear();
+      hits=[]; hit=0; markedBits.clear(); markedNumbers.clear(); markedScale.clear();
+      const canSearchScale=team.scale.hasScaleBits();
+      searchBox.querySelector('[data-scope="scale"]').disabled=!canSearchScale;
+      if(scope==='scale' && !canSearchScale) scope='grid';
       skipButton.setAttribute('aria-pressed',String(skipFirst));
       searchBox.toggleAttribute('data-matrix',scope==='all' || scope==='pair');
       searchBox.toggleAttribute('data-pair',scope==='pair');
@@ -3435,7 +3699,7 @@
       lineResults.replaceChildren();
       if(searchBox.hidden) { searchActive=false; highlightCurrent(); return; }
       for(const b of scopes) b.setAttribute('aria-pressed',String(b.dataset.scope===scope));
-      searchBox.querySelector('[data-axes]').hidden=scope!=='grid';
+      searchBox.querySelector('[data-axes]').hidden=scope!=='grid' && scope!=='scale';
       searchBox.querySelector('[data-snake-options]').hidden=scope!=='snake' && scope!=='pair';
       overlapButton.hidden=scope!=='pair';
       overlapButton.setAttribute('aria-pressed',String(overlap));
@@ -3467,7 +3731,7 @@
         for(const row of lines) {
           if(row.issue) continue;
           const {q,reverse}=row, limit=text.length-(q.length-1)*gap;
-          if(limit<=0 || (row.ids && (row.ids[0]>>5)<=(code(0)>>5))) continue;
+          if(limit<=0 || (row.ids && owner(row.ids[0])<=owner(code(0)))) continue;
           let best=limit;
           if(q.length===1) {
             const pos=text.indexOf(q);
@@ -3485,7 +3749,7 @@
               }
             }
           }
-          if(best<limit && (!row.ids || (code(best)>>5)<(row.ids[0]>>5)))
+          if(best<limit && (!row.ids || owner(code(best))<owner(row.ids[0])))
             row.ids=Array.from(q,(_,j)=>code(best+j*gap));
         }
       }
@@ -3503,12 +3767,8 @@
         lineResults.append(btn);
         if(!row.ids) continue;
         row.button=btn;
-        row.bitSet=new Set(row.ids);
-        row.numbers=new Set(row.ids.map(id=>id>>5));
-        for(const id of row.ids) {
-          markedBits.set(id,row);
-          markedNumbers.set(id>>5,row);
-        }
+        row.mode=scope;
+        markMatch(row);
         hits.push(row);
         btn.onclick=()=>{hit=hits.indexOf(row);showHit();};
       }
@@ -3518,6 +3778,14 @@
     let externalHit=null;
     function paintSearch(cell,i) {
       const current=bitPane ? hits[hit] : externalHit;
+      if(primary && (externalScale || cell.hasAttribute('data-scale-search'))) {
+        cell.toggleAttribute('data-scale-search',!!externalScale);
+        for(const node of cell.parentElement.querySelectorAll('[data-scale-id]')) {
+          const id=Number(node.dataset.scaleId);
+          lightMatch(node,externalScale && (current?.bitSet.has(id) ? current : externalScale.get(id)),current);
+        }
+        if(externalScale) return;
+      }
       const match=current?.numbers.has(i) ? current : markedNumbers.get(i);
       if(!(bitPane && (funnel || lift)) && !match && !cell.hasAttribute('data-hit')) return;
       lightMatch(cell,match,current);
@@ -3536,7 +3804,13 @@
       if(!hits.length) { paint(); return; }
       hit=(hit+delta+hits.length)%hits.length;
       highlightCurrent();
-      const code=hits[hit].ids[0],i=code>>5;
+      const code=hits[hit].ids[0],i=owner(code);
+      if(hits[hit].mode==='scale') {
+        team.showScale?.();
+        team.jump(team.scale.board,i);
+        team.scale.revealScale(i,code);
+        return;
+      }
       const row=projectBits() ? stackInfo(i).start+(code&31) : null;
       let column=i;
       if(lift && row!==null) column=i-(code&31);
@@ -3572,6 +3846,8 @@
       }
     }
     function toggleSearch(open) {
+      if(!open && searchBox.parentElement.hasAttribute('data-full'))
+        searchBox.querySelector('[data-search-expand]').click();
       searchBox.hidden=!open;
       searchToggle.setAttribute('aria-expanded',String(open));
       layout();
@@ -3598,6 +3874,10 @@
         byColumn=fromRight=reverseY=edges=false;
         center=overlap=true;
         gapInput.value=1;
+      }
+      if(b.dataset.scope==='scale') {
+        team.showScale?.();
+        if(scope!=='scale') gapInput.value=1;
       }
       scope=b.dataset.scope;
       if(needsGrid() && !projectBits()) binaryButton.click();
@@ -3659,7 +3939,8 @@
       for(let i=1;i<=initialized;i++) marked[i]=Number(resume.selection[i-1]);
     }
     resize(n);
-    if(resume && sections.length) {
+    if(resume && (sections.length || (bitPane && scope==='scale' && !searchBox.hidden))) {
+      if(!sections.length) findAll();
       hit=clamp(resume.search.hit,0,Math.max(0,hits.length-1));
       highlightCurrent();
       view.scrollLeft=resume.x;
@@ -3699,7 +3980,7 @@
       if(primary) host.remove();
     },{once:true});
     return {
-      board,name,settings,layout,sizeBox,viewBox,jumpBox,searchBox,searchToggle,toggleSearch,setStage,
+      board,name,settings,layout,sizeBox,viewBox,jumpBox,searchBox,searchToggle,toggleSearch,setStage,topRestore:topView?.restore,
       setTraceProgress(tick,traceCycle) {
         if(traceTick===tick && cycle===traceCycle) return;
         const previousRing=rotating();
@@ -3795,7 +4076,32 @@
         msb=firstBit;
         resize(n,true);
       },
-      highlight(matches,current) {
+      hasScaleBits,scaleSources,
+      useScale() {
+        if(scope==='scale') return;
+        scope='scale';
+        gapInput.value=1;
+        if(!searchBox.hidden) searchNow();
+      },
+      refreshScaleSearch() {
+        searchBox.querySelector('[data-scope="scale"]').disabled=!team.scale.hasScaleBits();
+        if(searchBox.hidden || (scope!=='all' && scope!=='scale')) return;
+        clearTimeout(searchTimer);
+        searchTimer=setTimeout(()=>{ findAll(); paint(); },team.sizing?120:0);
+      },
+      revealScale(i,code) {
+        reveal(i);
+        const target=columns.get(i)?.parentElement.querySelector('[data-scale-id="'+code+'"]');
+        if(target) {
+          const box=target.getBoundingClientRect(), bounds=view.getBoundingClientRect();
+          if(vertical && (box.left<bounds.left || box.right>bounds.right))
+            view.scrollLeft+=box.left-bounds.left-(bounds.width-box.width)/2;
+          if(!vertical && (box.top<bounds.top || box.bottom>bounds.bottom))
+            view.scrollTop+=box.top-bounds.top-(bounds.height-box.height)/2;
+        }
+      },
+      highlight(matches,current,scaleHits,scaleSearch) {
+        externalScale=primary && scaleSearch ? scaleHits : null;
         externalHit=current;
         markedNumbers.clear();
         for(const [i,match] of matches) if(i<=n) markedNumbers.set(i,match);
