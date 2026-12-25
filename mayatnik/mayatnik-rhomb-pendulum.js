@@ -7599,8 +7599,8 @@
         !fieldWave?.values && !view.gifCrop.enabled && !fieldTurn?.active && !inkLab?.stripViewport?.()) {
       const area=constructionMaps?.available();
       if (area) {
-        const span=2*fourTips.extent(Number(size.value),options)-1;
-        const fit=Math.min(area.end-area.start,area.width)*(devicePixelRatio||1)/span;
+        // The tips travel outside the initial square. Fit both axes of the full run.
+        const fit=Math.min((area.end-area.start)/field.H,area.width/field.W)*(devicePixelRatio||1);
         return Math.min(scale,fit>=1 ? Math.floor(fit) : 1/Math.ceil(1/fit));
       }
     }
@@ -14375,7 +14375,7 @@
           y:Math.round(rect.top*ratio+y+(field.H-1)/2*scale)
         } : null;
       if (mapScene && constructionOrigin) {
-        const radius=Math.max(depth,...options.fourHeights.map(h=>h||0))*scale/ratio;
+        const radius=field.W*scale/(2*ratio);
         constructionMaps?.paint(options,activeBank(),constructionOrigin.x/ratio,constructionOrigin.y/ratio,radius);
       } else constructionMaps?.hide();
       const grid = {x,y,scale,width:w,height:h,center,square:options.square};
@@ -19152,8 +19152,9 @@
             const x=edge==="left" ? box.right+15 : edge==="right" ? box.left-15 : (box.left+box.right)/2;
             const y=edge==="top" ? box.bottom : edge==="bottom" ? box.top-30 : (box.top+box.bottom)/2-15;
             exit.dataset.edge=edge;
-            exit.style.left=(x-15)+"px";
-            exit.style.top=y+"px";
+            const side=edge==="left" || edge==="right";
+            exit.style.left=clamp(x-15,side?0:32,width-(side?30:62))+"px";
+            exit.style.top=clamp(y,side?32:0,innerHeight-(side?62:30))+"px";
           }
         }
       }

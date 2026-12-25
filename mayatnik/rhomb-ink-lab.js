@@ -2551,9 +2551,25 @@
             const box=levels.getBoundingClientRect();
             const span=side ? box.height : box.width;
             const depth=parseFloat(levels.style.getPropertyValue('--tab-depth')) || (side ? box.width : box.height);
-            const start=side ? box.top : box.left;
-            const cross=edge==='top' ? box.bottom : edge==='bottom' ? box.top-depth :
+            let start=side ? box.top : box.left;
+            let cross=edge==='top' ? box.bottom : edge==='bottom' ? box.top-depth :
               edge==='left' ? box.right : box.left-depth;
+            const space=side ? innerHeight : document.documentElement.clientWidth;
+            const actions=[...levelDock.children].filter(item=>!item.hidden);
+            // The three diamonds of the constructor extend 32px beyond the exit on each side.
+            // Keep the palette together and clear of them, even after dragging either tab.
+            const exit=document.getElementById('romb-builder-exit');
+            if(exit && !exit.hidden && exit.dataset.edge===edge) {
+              const rect=exit.getBoundingClientRect();
+              const lo=(side?rect.top:rect.left)-36,hi=(side?rect.bottom:rect.right)+36;
+              const pad=Math.ceil(actions.length/2)*(span/2+2);
+              if(start-pad<hi && start+span+pad>lo) {
+                const right=hi+pad,left=lo-pad-span;
+                if(right+span+pad<=space && (left<pad || start>=lo)) start=right;
+                else if(left>=pad) start=left;
+                else cross+=(edge==='top' || edge==='left' ? 1 : -1)*34;
+              }
+            }
             stripButton.style.setProperty('--pair-span',span+'px');
             stripButton.style.setProperty('--pair-depth',depth+'px');
             stripButton.style.left=(side ? cross+depth/2 : start+span/2)+'px';
@@ -2561,8 +2577,6 @@
 
             // Alternate the triangles at half-width intervals. The nearest
             // one follows the sloping side of the strip half of the diamond.
-            const space=side ? innerHeight : document.documentElement.clientWidth;
-            const actions=[...levelDock.children].filter(item=>!item.hidden);
             const count=actions.length, preferred=Math.ceil(count/2), gap=2, tail=space-start-span;
             // Keep both pairs balanced unless an edge would cut off a button.
             let before=0, pitch=0;
@@ -2610,6 +2624,8 @@
           childList:true,subtree:true,attributes:true,attributeFilter:['hidden']
         });
         document.getElementById('romb-controls').addEventListener('romb-top-tabs-moved',positionGroups);
+        const builderExit=document.getElementById('romb-builder-exit');
+        if(builderExit) groupSize.observe(builderExit);
         for (const group of [levelGroups,...gridItems]) group.addEventListener('keydown',e=>{
           if (e.target.matches('input,select')) e.stopPropagation();
           if (e.key==='Escape' && listOpen && !e.target.matches('select')) {

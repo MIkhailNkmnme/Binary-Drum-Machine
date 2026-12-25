@@ -36,8 +36,111 @@ window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw})
     root.append(box);
     return box;
   });
-  let mode=new URLSearchParams(location.search).get("maps")==="patterns" ? "patterns" : "all";
+  const requested=new URLSearchParams(location.search).get("maps");
+  let mode=["basic","patterns","all"].includes(requested) ? requested : "all";
+  if(!requested) try {
+    const saved=localStorage.getItem("romb-four-maps-mode");
+    if(["basic","patterns","all","off"].includes(saved)) mode=saved;
+  } catch {}
   let lastGrid="",lastSelection="",lastPosition="",buttons=[],selected=null;
+  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+  const gripHeight=24, layouts=new Map();
+  const key=(i)=>"romb-four-maps-1-"+mode+"-"+i;
+  function layout(i) {
+    const name=key(i);
+    if(!layouts.has(name)) {
+      let value;
+      try { value=JSON.parse(localStorage.getItem(name)); } catch {}
+      layouts.set(name,value && typeof value==="object" && !Array.isArray(value) ? value : {});
+    }
+    return layouts.get(name);
+  }
+  function remember(i) {
+    try {localStorage.setItem(key(i),JSON.stringify(layout(i)));} catch {}
+  }
+  function change(i,values) {
+    layouts.set(key(i),values);
+    remember(i);
+    lastPosition="";
+    redraw();
+  }
+  const handles=tables.map((box,i)=>{
+    const head=document.createElement("div"),grip=document.createElement("button"),reset=document.createElement("button");
+    head.className="rb-map-head";
+    grip.type=reset.type="button";
+    const side=i ? "правую" : "левую";
+    grip.className="rb-map-grip";
+    grip.title="Переместить "+side+" панель · нажатие сворачивает · двойное возвращает на место";
+    grip.setAttribute("aria-label",grip.title);
+    reset.title="Вернуть "+side+" панель на место";
+    reset.setAttribute("aria-label",reset.title);
+    reset.textContent="↺";
+    head.append(grip,reset);
+    const home=()=>change(i,{});
+    reset.onclick=home;
+    let toggleTimer;
+    grip.ondblclick=()=>{clearTimeout(toggleTimer);home();};
+    const move=(x,y)=>{
+      const dx=Math.max(0,document.documentElement.clientWidth-box.offsetWidth-4);
+      const dy=Math.max(0,innerHeight-box.offsetHeight-4);
+      x=clamp(Math.round(x)-2,0,dx);y=clamp(Math.round(y)-2,0,dy);
+      Object.assign(box.style,{left:(x+2)+"px",top:(y+2)+"px"});
+      Object.assign(layout(i),{x:dx ? x/dx : 0,y:dy ? y/dy : 0,fold:box.hasAttribute("data-folded")});
+      box.toggleAttribute("data-manual",true);
+    };
+    let drag=null,blockClick=false;
+    box.addEventListener("pointerdown",e=>{
+      if(e.button!==0 || !e.isPrimary || e.target===reset) return;
+      blockClick=false;
+      if(e.target!==grip && (e.pointerType!=="mouse" || !e.target.closest(".rb-map"))) return;
+      const rect=box.getBoundingClientRect();
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:rect.left,top:rect.top,old:{...layout(i)},mode};
+      if(e.target===grip) grip.setPointerCapture(e.pointerId);
+    });
+    box.addEventListener("pointermove",e=>{
+      if(!drag || drag.id!==e.pointerId || drag.mode!==mode || !e.buttons) return;
+      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(!drag.moved && Math.hypot(dx,dy)<5) return;
+      if(!drag.moved) {
+        drag.moved=blockClick=true;
+        box.toggleAttribute("data-moving",true);
+        if(!grip.hasPointerCapture(e.pointerId)) box.setPointerCapture(e.pointerId);
+      }
+      move(drag.left+dx,drag.top+dy);
+    });
+    function end(e) {
+      if(!drag || drag.id!==e.pointerId) return;
+      const old=drag;drag=null;
+      box.removeAttribute("data-moving");
+      if(!old.moved || mode!==old.mode) return;
+      if(e.type==="pointercancel") change(i,old.old);
+      else remember(i);
+    }
+    for(const event of ["pointerup","pointercancel","lostpointercapture"]) box.addEventListener(event,end);
+    box.addEventListener("click",e=>{
+      if(blockClick && e.detail){e.stopImmediatePropagation();e.preventDefault();blockClick=false;}
+    },true);
+    grip.onclick=e=>{
+      clearTimeout(toggleTimer);
+      const group=mode;
+      const toggle=()=>{
+        if(mode===group && !box.hidden) change(i,{...layout(i),fold:!box.hasAttribute("data-folded")});
+      };
+      // Do not move the grip out from under the second click.
+      if(e.detail===0) toggle();
+      else if(e.detail===1) toggleTimer=setTimeout(toggle,320);
+    };
+    grip.onkeydown=e=>{
+      const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+      if(!dir && e.key!=="Home") return;
+      e.preventDefault();e.stopPropagation();
+      if(!dir) return home();
+      const rect=box.getBoundingClientRect(),step=e.shiftKey?1:10;
+      move(rect.left+step*dir[0],rect.top+step*dir[1]);
+      remember(i);
+    };
+    return {head,grip,reset};
+  });
   for (const [id,text] of [["all","256 ходов"],["patterns","Узоры"],["basic","24 карты"],["off","Скрыть"]]) {
     const b=document.createElement("button");
     b.type="button";
@@ -54,6 +157,7 @@ window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw})
     b.setAttribute("aria-pressed",String(mode===id));
     b.addEventListener("click",()=>{
       mode=id;
+      try {localStorage.setItem("romb-four-maps-mode",mode);} catch {}
       for(const tab of bar.children) tab.setAttribute("aria-pressed",String(tab===b));
       if (mode==="off") hide();
       redraw();
@@ -151,24 +255,23 @@ window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw})
         fragment.append(b);
         buttons.push({b,item});
       }
-      box.replaceChildren(fragment);
+      box.replaceChildren(handles[index].head,fragment);
     }
   }
   function hide() {
     for(const box of tables) if(!box.hidden) box.hidden=true;
   }
   const panel=menu.closest("#romb-builder-tools");
-  const average=document.getElementById("romb-current-average");
   function available() {
     if (mode==="off" || !panel || panel.hidden ||
         !root.classList.contains("rb-focus")) return null;
     const width=document.documentElement.clientWidth;
     const box=panel.getBoundingClientRect();
     const above=box.height>0 && box.top<innerHeight/3 && box.left<width*.55 && box.right>width*.45;
-    const start=above ? Math.ceil(box.bottom)+6 : 36;
+    const start=above ? Math.max(72,Math.ceil(box.bottom)+6) : 72;
     const end=innerHeight-84;
     if(end-start<115) return null;
-    return {start,end,width:Math.max(80,width-2*Math.min(Math.floor(width*.23),248))};
+    return {start,end,width:Math.max(80,width-2*(mode==="basic" ? 68 : 128))};
   }
   function paint(options,bank,cx,cy,radius) {
     if(mode==="off" || !panel || !root.classList.contains("rb-focus")) return hide();
@@ -195,61 +298,82 @@ window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw})
       lastSelection=current;
     }
     const width=document.documentElement.clientWidth,h=innerHeight;
-    const zoom=average?.getBoundingClientRect();
     const tools=panel.getBoundingClientRect();
-    const centered=tools.width && Math.abs((tools.left+tools.right)/2-cx)<12;
-    const side=centered ? Math.max(radius,tools.width/2) : radius;
-    const inset=Math.max(zoom?.width && zoom.left>width/2 ? width-zoom.left+12 : 72,width>=1000 ? 212 : 72);
-    const pos=[width,h,Math.round(cx),Math.round(cy),Math.ceil(side),inset,mode].join("/");
+    const gap=width<760 ? 3 : 8;
+    const dock=document.getElementById("romb-builder-exit")?.getBoundingClientRect();
+    const top=Math.max(40,Math.ceil(dock?.bottom<h/3 ? dock.bottom+6 : 0));
+    const rail=root.querySelector("#romb-view-group .romb-zoom-rail");
+    const zoom=rail && getComputedStyle(rail).visibility!=="hidden" ? rail.getBoundingClientRect() : null;
+    const lens=zoom?.width && document.getElementById("romb-current-average")?.getBoundingClientRect();
+    const railLeft=lens?.width ? Math.min(lens.left,zoom.left) : zoom?.left;
+    const pos=[width,h,Math.round(cx),Math.round(cy),Math.ceil(radius),top,tools.left,tools.top,tools.width,tools.height,
+      railLeft,zoom?.width,zoom?.top,zoom?.bottom,mode].join("/");
     const moved=lastPosition!==pos;
     if(moved) {
       lastPosition=pos;
-      const full=mode==="all", pattern=mode==="patterns", top=36, height=Math.max(44,h-top-76);
-      // The cards stay attached to the field when its centre or scale changes.
-      // On tight screens the two strips scroll vertically, never across the field.
-      const minCard=full ? 21 : pattern ? 25 : 60, count=buttons.length/2, label=mode==="basic" ? 17 : 0;
+      const full=mode==="all",pattern=mode==="patterns";
+      const minCard=full ? 24 : pattern ? 26 : 42, count=buttons.length/2, label=mode==="basic" ? 17 : 0;
       const headings=pattern ? 3*16 : 0;
-      const gap=width<760 ? 3 : 8;
-      const free=Math.floor(width/2-side-2*gap);
-      const room=Math.max(minCard,free-(free-inset>=(full?152:126) ? inset : 0));
-      let cols=1,cell=minCard,visible=0;
-      if (pattern) {
-        // Keep the 16 shape combinations together, in identical order on each side.
-        cols=room>=4*minCard ? 4 : room>=2*minCard ? 2 : 1;
-        cell=Math.max(minCard,Math.min(80,Math.floor(room/cols),Math.floor((height-headings)*cols/count)));
-      } else for(let n=1;n<=(full?16:4);n++) {
-        const size=Math.min(full?52:84,Math.floor(room/n));
-        if(size<minCard) break;
-        const fit=Math.min(size,Math.floor(height/Math.ceil(count/n))-label);
-        const shown=Math.min(count,Math.floor(height/(minCard+label))*n);
-        if (shown>visible || (shown===visible && fit>cell)) {
-          cols=n;
-          cell=Math.max(minCard,fit);
-          visible=shown;
-        }
-      }
-      // Keep each group of 16 related combinations on two complete rows.
-      if(full && room>=8*minCard && height>=16*minCard) {
-        cols=8;
-        cell=Math.min(52,Math.floor(room/cols),Math.floor(height/16));
-      }
-      const block=cols*cell, rows=Math.ceil(count/cols);
-      const contentHeight=rows*(cell+label)+headings;
-      const tall=Math.min(height,contentHeight);
-      const y=Math.max(top,Math.min(top+height-tall,Math.round(cy-tall/2)));
       for(const [i,box] of tables.entries()) {
-        const anchor=i ? cx+side+gap : cx-side-block-gap;
-        const x=Math.max(gap,Math.min(width-block-gap,Math.round(anchor)));
+        const state=layout(i),manual=Number.isFinite(state.x) && Number.isFinite(state.y);
+        const free=Math.floor((i ? width-cx : cx)-radius-2*gap);
+        const reserve=i && zoom?.width && railLeft>width/2 ? Math.ceil(width-railLeft)+gap : 0;
+        const inset=free>=reserve+minCard ? reserve : 0;
+        const room=clamp(free-inset,minCard,Math.max(minCard,Math.min(248,Math.floor(width*.23))));
+        const folded=state.fold ?? (free<minCard && !manual);
+        // Reserve the entire sweep. The two panels can have different widths after panning.
+        const edge=i ? width-gap-inset-room : gap;
+        let start=top,end=Math.max(top+gripHeight+minCard+label,h-76);
+        if(!manual && reserve && !inset) {
+          if(zoom.top-start>end-zoom.bottom) end=zoom.top-gap;
+          else start=zoom.bottom+gap;
+        }
+        if(!manual && tools.width && edge<tools.right+gap && edge+room>tools.left-gap &&
+           tools.bottom>start && tools.top<end) {
+          if(tools.top-start>end-tools.bottom) end=tools.top-gap;
+          else start=tools.bottom+gap;
+        }
+        const tight=end-start<gripHeight+minCard+label;
+        if(tight){start=top;end=h-42;}
+        const height=Math.max(minCard+label,Math.floor(end-start-gripHeight));
+        let cols=1,cell=minCard,visible=0;
+        if(pattern) {
+          cols=room>=4*minCard ? 4 : room>=2*minCard ? 2 : 1;
+          cell=Math.max(minCard,Math.min(80,Math.floor(room/cols),Math.floor((height-headings)*cols/count)));
+        } else for(let n=1;n<=(full?16:4);n++) {
+          const size=Math.min(full?52:84,Math.floor(room/n));
+          if(size<minCard) break;
+          const fit=Math.min(size,Math.floor(height/Math.ceil(count/n))-label);
+          const shown=Math.min(count,Math.floor(height/(minCard+label))*n);
+          if(shown>visible || (shown===visible && fit>cell)) {
+            cols=n;cell=Math.max(minCard,fit);visible=shown;
+          }
+        }
+        if(full && room>=8*minCard && height>=16*minCard) {
+          cols=8;cell=Math.min(52,Math.floor(room/cols),Math.floor(height/16));
+        }
+        const block=folded ? Math.min(62,Math.max(30,free)) : cols*cell;
+        const contentHeight=Math.ceil(count/cols)*(cell+label)+headings;
+        const tall=gripHeight+(folded ? 0 : Math.min(height,contentHeight));
+        const x=manual ? 2+state.x*(width-block-4) : i ? width-block-gap-inset : gap;
+        const y=manual ? 2+state.y*(h-tall-4) : folded ? start : clamp(cy-tall/2,start,end-tall);
         box.style.cssText="--cells:"+cols+";--card:"+cell+"px;width:"+block+"px;height:"+tall+
-          "px;left:"+x+"px;top:"+y+"px";
-        box.classList.toggle("rb-map-dock",tall<contentHeight);
+          "px;left:"+clamp(Math.round(x),2,width-block-2)+"px;top:"+clamp(Math.round(y),2,h-tall-2)+"px";
+        box.classList.toggle("rb-map-dock",height<contentHeight);
+        box.toggleAttribute("data-folded",folded);
+        box.toggleAttribute("data-manual",manual);
+        const {grip,reset}=handles[i];
+        grip.setAttribute("aria-expanded",String(!folded));
+        reset.hidden=block<60;
+        if(folded) box.scrollTop=0;
       }
     }
     for(const box of tables) if(box.hidden) box.hidden=false;
     if(selected && (changed || moved)) {
       const parent=selected.parentElement;
-      if (selected.offsetTop<parent.scrollTop || selected.offsetTop+selected.offsetHeight>parent.scrollTop+parent.clientHeight)
-        parent.scrollTop=selected.offsetTop;
+      if (parent.hasAttribute("data-folded")) return;
+      if (selected.offsetTop<parent.scrollTop+gripHeight || selected.offsetTop+selected.offsetHeight>parent.scrollTop+parent.clientHeight)
+        parent.scrollTop=selected.offsetTop-gripHeight;
     }
   }
   return {paint,hide,available};
