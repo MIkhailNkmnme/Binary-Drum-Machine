@@ -1153,17 +1153,20 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     &[data-pane=trail] { --accent:#76e5bb; }
     &[data-pane=scale] {
       min-width:211px;
+      & :is(.ls-steps-head,.ls-steps) {
+        position:absolute; top:0; left:calc(var(--path-start) * var(--side));
+        width:calc(var(--path-width) * var(--side)); height:100%;
+      }
       & .ls-steps-head {
-        position:absolute; top:0; left:0; width:calc(var(--steps-width) * var(--side)); height:100%;
-        display:grid; grid-template-columns:calc(var(--path-width) * var(--side)) 1fr;
         background:#102432; color:var(--accent); font:600 11px/1 Consolas,monospace;
         & > * {
           display:grid; place-items:center; min-width:0; overflow:hidden;
           box-shadow:inset -1px 0 #406478;
         }
-        & .ls-path-title { font-size:min(11px,calc(.8 * var(--side))); }
+        & .ls-path-title { height:100%; font-size:min(11px,calc(.8 * var(--side))); }
         & > div {
-          justify-self:center; width:calc(2 * var(--side));
+          position:absolute; top:0; left:calc(var(--step-at) * var(--side));
+          height:100%; width:calc(2 * var(--side));
           grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:1fr 1fr;
         }
         & output {
@@ -1193,11 +1196,9 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
         }
       }
       & .ls-steps {
-        position:absolute; top:0; left:0; height:100%; width:calc(var(--steps-width) * var(--side));
         writing-mode:horizontal-tb; pointer-events:none;
         background:repeating-linear-gradient(to right,
-          transparent 0 calc(2 * var(--side) - 1px),#95aebd calc(2 * var(--side) - 1px) calc(2 * var(--side)))
-          left top / calc(var(--path-width) * var(--side)) 100% no-repeat;
+          transparent 0 calc(2 * var(--side) - 1px),#95aebd calc(2 * var(--side) - 1px) calc(2 * var(--side)));
         & .ls-step-square {
           position:absolute; left:calc(var(--start) * var(--side)); top:calc(var(--y) * var(--side));
           width:calc(2 * var(--side)); height:calc(2 * var(--side));

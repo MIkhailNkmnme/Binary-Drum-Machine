@@ -1520,7 +1520,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1220" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1221" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2176,9 +2176,10 @@
     // separate square at the right follows the current step.
     const pathColumns=[1,4,2,3];
     const stepGap=1;
-    const movingSquare=pathColumns.length+stepGap, squareEnd=movingSquare+2;
-    // Keep the controls centred on the square when the main scale moves right.
-    const scaleStart=()=>squareEnd+(stage>=2 ? 12 : stepGap);
+    // Balance the two central blocks with the same space on both outer sides.
+    const stepMargin=stepGap+2+stepGap;
+    const scaleStart=()=>stepMargin+pathColumns.length+(stage>=2 ? 12 : stepGap);
+    let movingSquare=0;
     // The zero above 2 is a label outside the searchable data and totals.
     function addScaleZero() {
       if(n<2) return;
@@ -2233,7 +2234,7 @@
         cell.style.setProperty('--x',Number(i%2===0));
         colorLevel(cell,branch(i));
       }
-      const square=makeSquare(movingSquare,'button');
+      const square=makeSquare(movingSquare-stepMargin,'button');
       const movingCell=makeCell(square);
       square.type='button';
       function update() {
@@ -2874,7 +2875,8 @@
         // The parity column belongs to the far edge of each bit-trail band.
         offset+=2*wing+Number(showTrail())+(ones ? onesData+extent+(oddRows?2:0) : onesStart)+(showIndex()?0:1);
       }
-      return {groups,lines:showIndex()?offset:offset-1};
+      const lines=showIndex()?offset:offset-1;
+      return {groups,lines:lines+(showSteps() ? stepMargin : 0)};
     }
     // Offsets are measured from the common edge between slots -1 and 0.
     const towardTop=odd=>!lift && (flow==='up' || flow===(odd?'parity':'reverse'));
@@ -3557,9 +3559,11 @@
       sheet.style.setProperty('--side',side+'px');
       sheet.style.setProperty('--rail-step',side*axisPitch()+'px');
       sheet.style.setProperty('--index-width',indexWidth());
-      if(primary) {
-        sheet.style.setProperty('--steps-width',squareEnd+stepGap);
+      if(showSteps()) {
+        movingSquare=plan.lines-stepMargin+stepGap;
+        sheet.style.setProperty('--path-start',stepMargin);
         sheet.style.setProperty('--path-width',pathColumns.length);
+        sheet.style.setProperty('--step-at',movingSquare-stepMargin);
       }
       sheet.style.setProperty('--number-size',font+'px');
       sheet.style.setProperty('--number-scale',clamp((side-1)/(.56*digits*font),.1,1));
