@@ -42,7 +42,6 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   }
   &[data-fitting] .ls-view { overflow:hidden; }
   & h1 { margin:0; padding:0; color:#e4f1f5; font:600 clamp(14px,1.25vw,18px)/1.25 system-ui,sans-serif; }
-  & p { flex:none; margin:0; color:#a4bbc8; font-size:12px; }
   & label { display:inline-flex; align-items:center; gap:5px; margin:0; white-space:nowrap; color:#b7cbd6; }
   & input[type=number] {
     background:#0a151f; border:1px solid #456476; width:76px; height:var(--gz-h);
@@ -630,8 +629,6 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   & .ls-column:has(:is(button,.ls-ones-run,.ls-ones-number):hover,button[data-found]) .ls-ones-run {
     outline:2px solid #00899d; outline-offset:-1px; opacity:1;
   }
-  & [data-bit-total], & [data-ones-total] { font-variant-numeric:tabular-nums; color:#9fe4e6; }
-  & [data-ones-total] { color:#ffd28c; }
   & .ls-weight.ls-sum-heading {
     color:#ffdf73; background:#173245; --digits:2;
   }
@@ -771,13 +768,10 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     color:#062227; background:var(--match); box-shadow:inset 0 0 0 1px #08776f;
     &[data-current-hit] { box-shadow:inset 0 0 0 2px #a9094c; }
   }
-  & [data-total] { color:var(--gold); font-weight:600; }
-  & [data-detail], & .ls-tip { border-inline-start:4px solid var(--level-color); padding-inline-start:6px; }
-  & [data-detail] { color:var(--c); font:14px/1.2 ui-monospace,Consolas,monospace; white-space:pre; }
+  & .ls-tip { border-inline-start:4px solid var(--level-color); padding-inline-start:6px; }
 }
 @media (max-width:680px), (max-height:480px) {
   .level-scale-view { --gz-h:28px; --gz-n:14px; gap:5px; padding:4px; }
-  .level-scale-view p { display:none; }
   .level-scale-view header { gap:4px; }
   .level-scale-view .ls-tools { justify-content:flex-start; }
   .level-scale-view input[type=number] { font-size:16px; }
@@ -791,6 +785,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   scrollbar-gutter:stable;
   /* The number of level buttons must not move a range under the pointer. */
   & > header {
+    position:sticky; bottom:0; z-index:8; background:#09151e;
     justify-content:flex-start; gap:2px 5px;
     & h1 { font-size:14px; }
     & .gz-hx { font-size:12px; }
@@ -1049,7 +1044,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
         #7897b21c calc(var(--stripe-offset) + var(--stripe-step)) calc(var(--stripe-offset) + 2 * var(--stripe-step)));
     }
   }
-  &[data-row-sync]:has([data-pane]:not([hidden],[data-fitting])) [data-pane] .ls-view {
+  &[data-row-sync][data-wide] [data-pane] .ls-view {
     overflow-x:scroll;
   }
   & .ls-ruler {
@@ -1301,6 +1296,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
           border:0; padding:0; width:18px; height:17px; background:#193648; color:inherit;
           cursor:pointer; font:600 14px/16px Arial,sans-serif;
           clip-path:polygon(0 50%,2px 0,calc(100% - 2px) 0,100% 50%,calc(100% - 2px) 100%,2px 100%);
+          &[data-align=center] { width:28px; font:600 11px/16px system-ui,sans-serif; }
           &:is(:hover,:focus-visible) { background:#35617a; color:white; }
           &[aria-pressed=true] { color:#07141f; background:var(--gold); }
         }
@@ -1329,7 +1325,6 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     & .ls-group input[type=checkbox] { margin:0; }
     & .ls-group:has([data-count]) { flex-basis:120px; }
     & footer { min-height:26px; gap:0 4px; font-size:11px; }
-    & [data-detail] { overflow:hidden; text-overflow:ellipsis; font-size:11px; }
     & .ls-key-target { clip-path:inset(100%); pointer-events:none; }
     & .ls-column:has(.ls-key-target:focus-visible) :is(.ls-ones-run,.ls-bit-stack) {
       outline:2px solid #00899d; outline-offset:-1px;
@@ -1372,8 +1367,8 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   & .ls-switches button { padding:2px 6px; font-size:12px; }
   & .ls-switches button:first-child { font:bold 15px/15px system-ui,sans-serif; color:var(--gold); }
   &[data-folded] {
-    & > header > :is(.ls-common,.ls-jump,.ls-level-bar,[data-peak]), & > p,
-    & [data-pane] .ls-tools, & [data-pane] footer:not(:has([data-apply]:not([hidden]))),
+    & > header > :is(.ls-common,.ls-jump,.ls-level-bar,[data-peak]),
+    & [data-pane] .ls-tools,
     & .ls-search-options > :not(.ls-search-title,:has([data-result])) { display:none; }
     & .ls-search[data-aligned] .ls-search-options { overflow:auto; }
   }

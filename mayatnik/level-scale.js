@@ -280,7 +280,7 @@
       p.sizeBox.remove();
       p.viewBox.remove();
     }
-    root.prepend(header);
+    root.append(header);
     dockSearch(strip,bits.searchBox);
     const dock=bits.searchBox.parentElement;
     const searchExpand=dock.querySelector('[data-search-expand]');
@@ -293,11 +293,7 @@
     };
     dock.querySelector('[data-search-close]').onclick=()=>bits.toggleSearch(false);
     root.onkeydown=e=>e.stopPropagation();
-    root.append(scale.board.querySelector('p'));
-    for(const p of panels.slice(1)) {
-      p.board.querySelector('header').remove();
-      p.board.querySelector('p').remove();
-    }
+    for(const p of panels.slice(1)) p.board.querySelector('header').remove();
     bits.searchToggle.onclick=()=>{
       if(!bits.settings().binary && bits.searchBox.hidden) {
         if(scale.hasScaleBits()) bits.useScale();
@@ -469,6 +465,8 @@
         team.commonSide=commonSide;
         for(const p of shown) p.layout();
       }
+      // Keep the row rulers in sync, reserving a scrollbar only for wide fields.
+      root.toggleAttribute('data-wide',numbered && shown.some(p=>p.overflowsWidth()));
       const list=shown.map(p=>p.metrics());
       const first=list.find(x=>x.limit>0);
       extent=Math.max(0,...list.map(x=>x.limit));
@@ -1509,7 +1507,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1209" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1210" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1650,16 +1648,12 @@
       </div>
       <span class="ls-tip" aria-hidden="true" hidden></span>
       <footer>
-        <output data-total aria-live="polite"></output>
-        <output data-bit-total hidden></output>
-        <output data-ones-total hidden></output>
         <label data-zero><input type="checkbox">Уровень 0</label>
-        <output data-detail aria-live="off"></output>
         <button class="gz-hx" data-apply type="button" title="Показать в Маятнике только выбранные уровни" aria-label="Показать выбранные уровни"><span>✓ Показать</span></button>
-      </footer>
-      <p>Щелчок — число, протягивание — диапазон, кнопка с номером ряда — весь ряд. Shift снимает выделение.</p>`;
+      </footer>`;
     strip.append(board);
     const get=selector=>board.querySelector(selector);
+    get('footer').hidden=!primary || !editor;
     const sizeBox=get('[data-count]').closest('.ls-group');
     const viewBox=get('[data-direction]').closest('.ls-group');
     const jumpBox=get('[data-jump]').closest('.ls-group');
@@ -1687,10 +1681,6 @@
     } else {
       get('header').hidden=true;
       get('h1').removeAttribute('id');
-      get('[data-total]').hidden=true;
-      get('[data-zero]').style.display='none';
-      get('[data-apply]').style.display='none';
-      get('p').hidden=true;
     }
     let unitSlider,unitOutput,swingButton,swingBack,swingNext,cycleButton,unitPrev,unitNext;
     const parityButtons=[];
@@ -1771,18 +1761,25 @@
     caption.title=caption.textContent;
     const requestedAlign=resume?.settings.align ?? query?.get(role+'_align') ??
       (!query?.has('display') && saved.alignments?.[role]);
-    let align=['left','right','up'].includes(requestedAlign) ? requestedAlign : '';
+    const alignModes=[['left','←','Строки влево'],['right','→','Строки вправо'],['up','↑','Столбцы вверх']];
+    if(onePane) alignModes.push(
+      ['center','Бит','По центру через клетку. Шаг края — один бит'],
+      ['half','½','По центру вплотную. Шаг края — полбита']
+    );
+    let align=alignModes.some(([mode])=>mode===requestedAlign) ? requestedAlign : '';
+    const centeredOnes=()=>align==='center' || align==='half';
+    const cellPitch=()=>align==='center' ? 2 : 1;
     let priorScroll=null;
     const alignment=document.createElement('span');
     alignment.className='ls-align';
     alignment.setAttribute('role','group');
     alignment.setAttribute('aria-label','Выравнивание ячеек · '+name);
-    for(const [mode,icon,label] of [['left','←','Строки влево'],['right','→','Строки вправо'],['up','↑','Столбцы вверх']]) {
+    for(const [mode,icon,label] of alignModes) {
       const button=document.createElement('button');
       button.type='button';
       button.dataset.align=mode;
       button.textContent=icon;
-      button.title=label+' · собрать ячейки без пропусков. Повторное нажатие вернёт исходное расположение';
+      button.title=label+'. Повторное нажатие вернёт исходное расположение';
       button.setAttribute('aria-label',name+' · '+label);
       button.onclick=()=>{
         if(drag || manual?.dragging()) return;
@@ -1806,7 +1803,7 @@
     const countRange=get('[data-count-range]'), sizeRange=get('[data-height-range]'), goRange=get('[data-jump-range]');
     const view=get('.ls-view'), sheet=get('.ls-sheet'), plane=get('.ls-plane'), labels=get('.ls-rows');
     if(companion) view.setAttribute('aria-label',name);
-    const zero=get('[data-zero] input'), detail=get('[data-detail]'), amount=get('[data-total]');
+    const zero=get('[data-zero] input');
     const peak=get('[data-peak]'), fit=get('[data-fit]'), tip=get('.ls-tip');
     fit.checked=query?.has('fit') ? query.get('fit')!=='0' : query?.has('h') ? false : saved.fit!==false;
     const levelBar=get('.ls-levels'), allButton=get('[data-all]');
@@ -2024,7 +2021,7 @@
       resize(n);
       save();
     };
-    const oddRowsButton=get('[data-odd-rows]'), bitTotal=get('[data-bit-total]'), onesTotal=get('[data-ones-total]');
+    const oddRowsButton=get('[data-odd-rows]');
     const oddOption=query?.get('oddRows') ?? query?.get('powers');
     let oddRows=oddOption!=null ? oddOption==='1' : !query?.has('display') && !!(saved.oddRows ?? saved.powers);
     const onesButton=get('[data-ones]');
@@ -2060,9 +2057,6 @@
       oddRowsButton.setAttribute('aria-pressed',String(ones && oddRows));
       byBitsButton.setAttribute('aria-pressed',String(ones && byBits));
       onesControl.hidden=!ones;
-      onesTotal.hidden=!ones;
-      bitTotal.hidden=!projectBits();
-      if(!bitTotal.hidden) updateBitTotal();
       if(!ones) return;
       const last=onesLength(n);
       if(onesStep>=last) onesStep=0;
@@ -2073,7 +2067,6 @@
       onesCount.toggleAttribute('data-long',last>999);
       sheet.style.setProperty('--ones-step',onesSlider.value);
       sheet.style.setProperty('--ones-digits',String(n).length);
-      updateOnesTotal();
     }
     onesButton.onclick=()=>{
       if(drag) return;
@@ -2372,11 +2365,6 @@
       if(display==='parity') return i+(i%2?' · нечётное · 1':' · чётное · 0');
       return i+' = '+i.toString(2)+'₂';
     }
-    function describe(i) {
-      const r=rowOf[i];
-      colorLevel(detail,unitPane || swinging() ? branch(i) : r);
-      detail.textContent=description(i)+(comparing() ? '' : '   '+arrow(r));
-    }
     let dirtySelection=false;
     function mark(i,value) {
       const delta=Number(value)-marked[i];
@@ -2444,7 +2432,7 @@
       }
       allButton.setAttribute('aria-pressed',String(total===n && (!editor || zero.checked)));
       allButton.title=hasSelection()?'Снять выделение':'Выделить всё';
-      amount.textContent='Выбрано '+total+' из '+n;
+      allButton.setAttribute('aria-label','Выбрано '+total+' из '+n+'. '+allButton.title);
       if(dirtySelection) {
         dirtySelection=false;
         team.selection(board,marked,n);
@@ -2503,7 +2491,6 @@
       initialized=Math.max(initialized,n);
       buildLevels();
       previousLayout='';
-      describe(focus);
       layout();
       if(upward && !compact && !keepPosition && sections.length) reveal(focus);
     }
@@ -2595,7 +2582,7 @@
     }
     // Work in the band's own coordinates. Slot runs along the sequence of
     // numbers, p across it. Arrows always refer to the screen, even with №1 below.
-    const alongNumbers=()=>vertical ? align==='up' : align!=='up';
+    const alongNumbers=()=>!centeredOnes() && (vertical ? align==='up' : align!=='up');
     const fromEnd=()=>align==='right' || (vertical && upward && align==='up');
     function alignedBand(section,base) {
       const count=Math.min(perBand,n-base+1);
@@ -2756,6 +2743,11 @@
         else value=(activeParity()==='trace' ? unitCount(i) : countOnes(i))&1;
         visit(p,i,value,false,src);
       }
+      // Position by the distance between the first and last cell centres.
+      // The half-bit mode retains exact half-integers, including for even N.
+      const pitch=cellPitch();
+      const origin=size=>centeredOnes() ? left+(right-left-1-(size-1)*pitch)/2
+        : reverse ? right-size : left;
       return {left,right,length,totals,each(slot,visit,start=left,end=right){
         if(along) {
           for(let p=Math.max(start,left);p<Math.min(end,right);p++) {
@@ -2765,10 +2757,11 @@
           }
         } else {
           const {lo,size,pairs,vacant}=runs[slot];
-          const first=reverse ? right-size : left;
-          for(let j=Math.max(0,start-first);j<Math.min(size,end-first);j++) {
+          const first=origin(size);
+          // Only the source index is integral. Never round the displayed position.
+          for(let j=Math.max(0,Math.ceil((start-first)/pitch));j<size && first+j*pitch<end;j++) {
             const src=lo+(pairs ? 2*j-Number(vacant && j>0) : j);
-            emit(slot,first+j,src,visit);
+            emit(slot,first+j*pitch,src,visit);
           }
         }
       }};
@@ -2808,7 +2801,7 @@
         const units=ones ? onesLength(Math.min(n,(b+1)*length)) : 0;
         // Runs alternate digits and blue spaces. A moving 1 uses the next
         // existing slot (even a zero), with room for one extra at the end.
-        const extent=ones ? (align && !alongNumbers() ? Math.min(units,onesSlider.valueAsNumber)
+        const extent=ones ? (align && !alongNumbers() ? 1+(Math.min(units,onesSlider.valueAsNumber)-1)*cellPitch()
           : rotating() ? units+1 : units*2) : 0;
         // Row numbers already occupy the gap before the ones table.
         const onesData=onesStart+(team.rowSync ? 1 : 2);
@@ -3022,58 +3015,6 @@
         stack.append(square);
       }
       col.append(stack);
-    }
-    const formatCount=new Intl.NumberFormat('ru-RU');
-    // The sum of the first k odd numbers is k².
-    const sumOfSquares=k=>k*(k+1)*(2*k+1)/6;
-    function showTotal(out,name,count,sum) {
-      const label=name+' · единиц '+formatCount.format(count);
-      const text=sum===null?'':formatCount.format(sum);
-      out.title=label+(text?' · сумма '+text:'');
-      out.textContent=label+(text?' · Σ '+(text.length>25?text.slice(0,10)+'…'+text.slice(-6):text):'');
-    }
-    function updateBitTotal() {
-      // Count the set bits in each position over 0..N, excluding leading zeroes.
-      let set=0,length=0;
-      for(let w=1;w<=n;w*=2) {
-        const period=w*2;
-        set+=Math.floor((n+1)/period)*w+Math.max(0,(n+1)%period-w);
-        length+=n-w+1;
-      }
-      const zeros=length-set;
-      showTotal(bitTotal,'Биты',set,serial?set*set+zeros*(zeros+1):null);
-    }
-    function updateOnesTotal() {
-      const limit=onesSlider.valueAsNumber;
-      if(rotating()) {
-        let count=0,sum=0;
-        for(let i=1;i<=n;i++) {
-          const {head}=ringRow(i,traceTick);
-          if(head>=Math.min(limit,onesLength(i))) continue;
-          count++;
-          sum+=2*head+1;
-        }
-        showTotal(onesTotal,'1111',count,oddRows ? sum : null);
-        return;
-      }
-      // Each vacated origin replaces one displayed unit with weight 1.
-      const zeros=originVacant(2) ? Math.floor(n/2) : 0;
-      if(byBits) {
-        // Numbers from 2^(k-1) to 2^k-1 each occupy k cells, including zero bits.
-        let count=0,sum=0;
-        for(let first=1;first<=n;first*=2) {
-          const rows=Math.min(first,n-first+1);
-          const length=Math.min(onesLength(first),limit);
-          count+=rows*length;
-          sum+=rows*length*length;
-        }
-        showTotal(onesTotal,'1111',count-zeros,oddRows ? sum-zeros : null);
-        return;
-      }
-      // Rows 1..limit are full. Each remaining row shows exactly limit cells.
-      const count=limit*(limit+1)/2+(n-limit)*limit;
-      const sum=oddRows ? sumOfSquares(limit)+(n-limit)*limit*limit : null;
-      showTotal(onesTotal,'1111',count-zeros,oddRows ? sum-zeros : null);
     }
     // Both calculations keep the same column widths as the step changes.
     const comparisonFields=[
@@ -3573,13 +3514,13 @@
           clearTimeout(searchTimer);
           searchTimer=setTimeout(()=>{ findAll(); paint(); },120);
         } else findAll();
-        describe(focus);
       }
       // Start at the centre, but leave manual scrolling alone while the levels change.
-      const origin=bitPane ? projectionOrigin() : (unitPane || swinging() || accumulate || comparing()) ? sections[0].offset+sections[0].depth : 0;
+      const origin=centeredOnes() ? sections[0].offset+sections[0].onesData+sections[0].extent/2
+        : bitPane ? projectionOrigin() : (unitPane || swinging() || accumulate || comparing()) ? sections[0].offset+sections[0].depth : 0;
       const geometry=origin || align ? [vertical,side,across,origin,align,align==='right' && plan.lines].join('/') : '';
       if(geometry && geometry!==centeredView && !compact) {
-        const start=align && !alongNumbers() ? (align==='right' ? plan.lines*side : 0) : origin*side-across/2;
+        const start=align && !alongNumbers() && !centeredOnes() ? (align==='right' ? plan.lines*side : 0) : origin*side-across/2;
         if(vertical) view.scrollLeft=start;
         else view.scrollTop=start;
       }
@@ -3811,22 +3752,27 @@
       const canvas=document.createElement('canvas');
       canvas.className='ls-packed-strip';
       canvas.style.setProperty('--p',lo);
-      const size=hi-lo;
+      // Half-bit starts need two samples per cell for both paint and picking.
+      const samples=align==='half' ? 2 : 1;
+      const size=(hi-lo)*samples;
       canvas.width=vertical ? size : 1;
       canvas.height=vertical ? 1 : size;
-      canvas.style.width=canvas.width*side+'px';
-      canvas.style.height=canvas.height*side+'px';
+      canvas.style.width=(vertical ? hi-lo : 1)*side+'px';
+      canvas.style.height=(vertical ? 1 : hi-lo)*side+'px';
       const ctx=canvas.getContext('2d');
       const sources=new Uint32Array(size), values=new Uint8Array(size);
       grid.each(slot,(p,source,value)=>{
-        sources[p-lo]=source;
-        values[p-lo]=value;
+        const start=(p-lo)*samples;
+        for(let j=0;j<samples;j++) {
+          sources[start+j]=source;
+          values[start+j]=value;
+        }
       },lo,hi);
       col.append(canvas);
       col.tinyStrip={
         sourceAt(x,y){
           const rect=canvas.getBoundingClientRect();
-          return sources[Math.floor((vertical?x-rect.left:y-rect.top)/side)];
+          return sources[Math.floor((vertical?x-rect.left:y-rect.top)*samples/side)];
         },
         paint(){
           ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -4008,7 +3954,7 @@
       const section=sections[bandOf(i)];
       const grid=section.aligned;
       if(grid && bitRow===null) {
-        const position=align==='right'?grid.right-1:grid.left;
+        const position=centeredOnes() ? (grid.left+grid.right-1)/2 : align==='right'?grid.right-1:grid.left;
         if(primary || bitPane) {
           let nearest=Infinity;
           grid.each(slotOf(i),p=>{
@@ -4031,7 +3977,6 @@
         if(y<view.scrollTop || y+height>view.scrollTop+h) view.scrollTop=y-(h-height)/2;
       }
       paint();
-      describe(i);
       if(keyboard) columns.get(i).focus({preventScroll:true});
     }
     function preview(i) {
@@ -4041,7 +3986,6 @@
       drag.low=low;
       drag.high=high;
       focus=i;
-      describe(i);
       refresh();
     }
     function numberAt(x,y,hit) {
@@ -4083,7 +4027,6 @@
       drag=null;
       if(plane.hasPointerCapture(id)) plane.releasePointerCapture(id);
       layout();
-      describe(focus);
       if(movedStep) save();
     }
     plane.onpointerleave=()=>{ tip.hidden=true; };
@@ -4105,7 +4048,6 @@
       if(!drag) {
         if(manual?.editing()) return;
         const i=side<8 ? numberAt(e.clientX,e.clientY,e.target) : Number(e.target.dataset.n);
-        if(i) describe(i);
         if(i && side<8) showTip(i,e.clientX,e.clientY);
         else tip.hidden=true;
         return;
@@ -4762,7 +4704,6 @@
         if(!target) return;
         reveal(target.i,false,target.p,true);
         team.jump(board,target.i);
-        if(target.i!==i) describe(i);
         return;
       }
       if(code>=paddingBase) {
@@ -4774,7 +4715,6 @@
       if(moved) {
         reveal(moved.i,false,moved.p,true);
         team.jump(board,moved.i);
-        if(moved.i!==i) describe(i);
         return;
       }
       const row=projectBits() ? stackInfo(i).start+(code&31) : null;
@@ -4786,7 +4726,6 @@
       }
       reveal(column,false,row);
       team.jump(board,lift ? column : i);
-      if(column!==i) describe(i);
     }
     function searchNow() {
       findAll();
@@ -4958,7 +4897,6 @@
         board.style.setProperty('--trace-cells',Math.max(1,tick || 0));
         if(ones && (align || previousRing!==rotating())) layout();
         else if(ones && (redraw || rotating())) {
-          updateOnesTotal();
           paint();
         }
       },
@@ -4995,6 +4933,7 @@
         resize(state.n,true);
       },
       metrics,scrollToSlot,field:get('.ls-field'),dragging:()=>!!drag || !!manual?.dragging(),
+      overflowsWidth:()=>!compact && view.scrollWidth>view.clientWidth,
       singleBand:()=>bands===1,
       autoSide:()=>autoSide,
       rowGeometry() {
@@ -5059,7 +4998,6 @@
         const moved=sections[bandOf(i)]?.aligned?.locate(code);
         if(moved) {
           reveal(moved.i,false,moved.p,true);
-          if(moved.i!==i) describe(i);
           return moved.i;
         }
         reveal(i);
