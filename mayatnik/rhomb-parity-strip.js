@@ -768,6 +768,12 @@
         initial:controlsOnly ? besideLevels() : {x:0,y:0}
       }
     });
+    function resetRail(){
+      root.removeAttribute("data-rail-below");
+      levelRail.style.removeProperty('--rail-gutter');
+      levelRail.style.removeProperty('margin-top');
+      levelRail.style.removeProperty('margin-right');
+    }
     function syncLayout(){
       setActive(isOpen());
       root.toggleAttribute('data-controls-only',controlsOnly);
@@ -778,9 +784,9 @@
       root.toggleAttribute('data-on-field',onField());
       syncMixLayout(options().mixing);
       if (levelRail) {
+        if (!onField()) resetRail();
         if (onField() || popup) {
           rows.before(levelRail);
-          if (popup) levelRail.style.removeProperty('--rail-gutter');
         }
         else afterReturn.before(levelRail);
       }
@@ -1044,17 +1050,30 @@
       } else currentPart.remove();
       const frame=rows.getBoundingClientRect();
       // A mix occupies the space otherwise reserved for the palette groups.
-      let gutter=0;
+      // Short panels can end above the thumbnails but still cover the number rail.
+      const railTop=root.getBoundingClientRect().top;
+      let gutter=0,railGutter=0,belowPanels=0;
       for (const group of mixOnly ? [] : gridItems) {
         if (group.hidden || group.parentElement!==grid) continue;
         const r=group.getBoundingClientRect();
-        if (!r.width || r.bottom<=frame.top || r.top>=frame.bottom) continue;
+        if (!r.width || r.bottom<=railTop || r.top>=frame.bottom) continue;
         const a=r.left-frame.left-rows.clientLeft-2, b=r.right-frame.left-rows.clientLeft-2;
-        if (b<=w*.32) gutter=Math.max(gutter,b+3);
-        if (a>=w*.68) gutter=Math.max(gutter,w-a+3);
+        const inset=Math.min(b+3,w-a+3);
+        railGutter=Math.max(railGutter,inset);
+        belowPanels=Math.max(belowPanels,Math.ceil(r.bottom-railTop)+2);
+        if (r.bottom>frame.top && inset<=w*.32+3) gutter=Math.max(gutter,inset);
       }
       // Unequal control columns must not pull the main drawing off axis.
-      if (levelRail) levelRail.style.setProperty('--rail-gutter',Math.max(0,gutter)+'px');
+      if (levelRail) {
+        // Keep room for two 127px buttons. On phones start below both panels.
+        const wrap=railGutter>0 && w-2*railGutter<254;
+        root.toggleAttribute("data-rail-below",wrap);
+        const lens=wrap && document.getElementById('romb-lens')?.getBoundingClientRect();
+        const zoomSpace=lens?.width ? Math.max(0,frame.right-lens.left+2) : 0;
+        levelRail.style.marginRight=zoomSpace ? zoomSpace+'px' : '';
+        levelRail.style.setProperty('--rail-gutter',(wrap ? 0 : railGutter)+'px');
+        levelRail.style.marginTop=(wrap ? belowPanels : 0)+'px';
+      }
       const left=gutter, right=w-gutter;
       if (stacked()) return stackColumns(chosen,frame,left,right,w,h,ratio);
       // The camera's fit box stays independent of the number of thumbnails.
@@ -1134,7 +1153,8 @@
       const count=cards.length;
       const pairs=cards.map(card=>card.sides.map(side=>side.box));
       const w=rows.clientWidth-4;
-      const h=(stacked() ? root.clientHeight-(levelRail?.offsetHeight || 0) : rows.clientHeight)-4;
+      const railHeight=(levelRail?.offsetHeight || 0)+(parseFloat(levelRail?.style.marginTop)||0);
+      const h=(stacked() ? root.clientHeight-railHeight : rows.clientHeight)-4;
       if (w<1 || h<1) return;
       const ratio=lockedGrid?.ratio || aspect();
       root.toggleAttribute('data-comparing',compare);
@@ -1186,6 +1206,7 @@
       resize=new view.ResizeObserver(arrange);
       resize.observe(rows);
       resize.observe(root);
+      if (levelRail) resize.observe(levelRail);
       for (const card of cards) observer.observe(card.node);
     }
     // Move the live controls and canvases together. Only viewport observers
@@ -1288,7 +1309,10 @@
       queue?.enable(false);
       if (expanded) setOverview(false);
       clear();
-      if (levelRail) afterReturn.before(levelRail);
+      if (levelRail) {
+        resetRail();
+        afterReturn.before(levelRail);
+      }
       blocked.hidden=true;
       dock();
       if (wasOpen) {

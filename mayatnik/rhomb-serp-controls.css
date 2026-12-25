@@ -2534,3 +2534,15 @@ html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) #rhomb-pendulum {
     }
   }
 }
+
+/* The return-to-unity control fits in the next gap of the zoom rail
+   when the level commands occupy the full phone width beside it. */
+#rhomb-pendulum:has(#romb-parity-strip[data-rail-below]:not([hidden]))
+    #romb-view-group .romb-zoom-rail > #romb-current-average {
+  right:var(--rail-half-step);
+  bottom:calc(-1 * var(--rail-half-step));
+  width:var(--romb-mode-size); padding:0; box-sizing:border-box;
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  & > span {display:none}
+  &::after {content:"1:1"; position:absolute; inset:0; z-index:3; display:grid; place-items:center; color:white; font:14px/1 monospace;}
+}
