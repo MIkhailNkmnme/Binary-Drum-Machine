@@ -1521,7 +1521,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1226" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1227" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2206,7 +2206,6 @@
     }
     // The scale starts in row 0, the separate step square in row 1.
     function addScaleZeros() {
-      if(stepPreview) placeZero(movingSquare+1,1).classList.add('ls-step-zero');
       if(n<2) return;
       const section=sections[bandOf(2)];
       const line=contour(2,section).line;
@@ -2216,18 +2215,18 @@
       if(stepPreview && !inAssemblySquare(-1,at,section))
         placeZero(stepMargin+at).classList.add('ls-step-zero');
     }
-    function placeZero(at,slot=0) {
+    function placeZero(at,parent=zeroRow) {
       const cell=document.createElement('span');
       cell.className='ls-step-cell';
       cell.setAttribute('data-even','');
       cell.style.setProperty('--x',vertical ? at : 0);
-      cell.style.setProperty('--slot',vertical ? slot : at);
+      cell.style.setProperty('--slot',vertical ? 0 : at);
       cell.title='№ 0';
       const digit=document.createElement('span');
       digit.textContent='0';
       cell.append(digit);
       colorLevel(cell,0);
-      zeroRow.append(cell);
+      parent.append(cell);
       return cell;
     }
     function mountSteps() {
@@ -2265,6 +2264,8 @@
         cell.style.setProperty('--x',x);
         colorLevel(cell,branch(i));
       }
+      // The fixed zero shares the square's layer so the hover tint reaches it.
+      placeZero(movingSquare-stepMargin+1,track).classList.add('ls-step-zero');
       const square=makeSquare(movingSquare-stepMargin,'button');
       const movingCell=makeCell(square);
       square.type='button';
@@ -4014,6 +4015,8 @@
           const r=rowOf[i], {line,top,bottom}=main?contour(i,section):{line:0,top:0,bottom:0};
           const col=document.createElement('div');
           col.className='ls-column';
+          if(primary && numeric() && !align && !unsplit() && bottom-top===2)
+            col.setAttribute('data-square','');
           // Before the first split the number itself identifies the colour.
           // Spread adjacent slots apart and keep their colours stable as N changes.
           colorLevel(col,branch(i));
