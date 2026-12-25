@@ -1118,6 +1118,16 @@
   width:var(--romb-play-side);height:var(--romb-play-side);box-sizing:border-box;
   transform:scaleY(var(--romb-play-stretch,1)) rotate(45deg);border:2px solid rgb(var(--romb-mark-ink,var(--romb-zone-ink)) / var(--romb-tint-outline));
 }
+/* Both large play zones have a uniform face. Keep the rim and the small transport icons. */
+:is(html.romb-draft-two,html.romb-hub-scene):not(.romb-hub-four,:has(#romb-tune))
+    #romb-field-actions [data-romb-field-action="play"]::before {
+  content:none;
+}
+:is(html.romb-draft-two,html.romb-hub-scene):not(.romb-hub-four,:has(#romb-tune))
+    #romb-field-actions [data-romb-field-action="play"] + .romb-field-shade {
+  mask:none;
+  background:rgb(var(--romb-mark-ink,var(--romb-zone-ink)) / 3%);
+}
 @media(any-hover:hover) {
   /* Keep one quarter of the increase over the resting opacity. */
   :is(html.romb-draft-two,html.romb-hub-scene):not(.romb-hub-four) #romb-field-actions {
