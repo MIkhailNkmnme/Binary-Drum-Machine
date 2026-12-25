@@ -627,7 +627,7 @@
       q.set('mini',Number(folded));
       if(s.building) q.set('build','1');
       else q.delete('build');
-      if(s.currentStep>=3 && s.currentStep!==s.n) q.set('currentStep',s.currentStep);
+      if(s.currentStep>1) q.set('currentStep',s.currentStep);
       else q.delete('currentStep');
       for(const [name,mode] of Object.entries(state.alignments)) {
         if(mode) q.set(name+'_align',mode);
@@ -1509,7 +1509,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1208" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1209" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2153,8 +2153,7 @@
     const build=primary ? document.createElement('button') : null;
     const firstLevel=()=>display==='excel' && stage===1 && vertical && !upward && mode==='single';
     const showSteps=()=>primary && firstLevel();
-    let currentStep=integer(resume?.settings.currentStep ?? query?.get('currentStep') ??
-      (!query?.has('n') && saved.currentStep),3,n,n);
+    let currentStep=integer(resume?.settings.currentStep ?? query?.get('currentStep'),1,n,1);
     let stepPreview=null;
     // The three snapshots share the plane's origin and cell pitch. They are
     // separate from the accumulated contours, selection counts and search.
@@ -2170,50 +2169,60 @@
       const output=head.querySelector('output');
       const track=document.createElement('div');
       track.className='ls-steps';
-      track.setAttribute('aria-hidden','true');
       plane.append(track);
-      const cells=Array.from({length:3},()=>{
-        const cell=document.createElement('div');
+      const square=document.createElement('button');
+      square.type='button';
+      square.className='ls-step-square';
+      const cells=Array.from({length:3},(_,column)=>{
+        const cell=document.createElement('span');
+        cell.className='ls-step-cell';
         cell.append(document.createElement('span'));
-        track.append(cell);
+        (column===2 ? square : track).append(cell);
         return cell;
       });
+      track.append(square);
       function update() {
         for(const [column,cell] of cells.entries()) {
-          cell.hidden=column>=n;
-          if(cell.hidden) continue;
           const i=column===2 ? currentStep : column+1;
+          cell.hidden=i>n;
+          if(cell.hidden) continue;
           cell.dataset.n=i;
+          cell.toggleAttribute('data-muted',!marked[i]);
           cell.firstElementChild.textContent=i;
           cell.title='Шаг '+i+' · строка '+i+(rowOf[i]>0?' · слева':' · справа');
-          cell.style.setProperty('--x',2*column+Number(rowOf[i]<0));
-          cell.style.setProperty('--y',slotOf(i));
-          colorLevel(cell,branch(i));
+          const moving=column===2;
+          const box=moving ? square : cell;
+          box.style.setProperty('--y',slotOf(i));
+          cell.style.setProperty('--x',(moving ? 0 : 2*column)+Number(rowOf[i]<0));
+          colorLevel(box,branch(i));
         }
-        output.textContent=n>=3 ? currentStep : '–';
-        output.title=n>=3 ? 'Шаг '+currentStep+' из '+n : 'Текущий шаг появится после второго';
+        output.textContent=currentStep;
+        output.title='Шаг '+currentStep+' из '+n;
         output.style.setProperty('--digits',output.textContent.length);
-        back.disabled=currentStep<=3;
-        forward.disabled=currentStep>=n;
+        back.disabled=currentStep<=1;
+        forward.disabled=square.disabled=currentStep>=n;
+        square.title=output.title+(square.disabled ? '' : ' · Перейти на строку '+(currentStep+1));
+        square.setAttribute('aria-label',square.title);
       }
       function move(delta) {
-        if(team.busy() || n<3) return;
-        currentStep=clamp(currentStep+delta,3,n);
-        goRange.value=currentStep;
-        if(go.value) go.value=currentStep;
-        update();
-        const p=4+Number(rowOf[currentStep]<0);
-        reveal(currentStep,false,p-sections[0].offset,true);
-        team.jump(board,currentStep);
+        if(team.busy() || !followStep(currentStep+delta)) return;
+        revealStep();
         save();
       }
       back.onclick=()=>move(-1);
-      forward.onclick=()=>move(1);
+      square.onpointerdown=e=>e.stopPropagation();
+      forward.onclick=square.onclick=()=>move(1);
       update();
       return {cells,update};
     }
+    function revealStep() {
+      goRange.value=currentStep;
+      if(go.value) go.value=currentStep;
+      reveal(currentStep,false,4-sections[0].offset,true,2);
+      team.jump(board,currentStep);
+    }
     function followStep(i) {
-      if(!stepPreview || i<3 || i>n || i===currentStep) return false;
+      if(!stepPreview || i<1 || i>n || i===currentStep) return false;
       currentStep=i;
       stepPreview.update();
       return true;
@@ -2227,7 +2236,7 @@
       if(build.textContent===text) return;
       build.textContent=text;
       build.title=next===1 ? 'Построить столбец с 1. Каждое следующее нажатие удваивает число строк.'
-        : 'Построить столбец от 1 до '+next+'. Сейчас показано '+n+'.';
+        : 'Удвоить число строк до '+next+' и передвинуть квадрат на одну строку вниз.';
       build.setAttribute('aria-label',build.title);
     }
     if(build) {
@@ -2255,7 +2264,7 @@
         resize(next,true,true);
         save();
         if(next===1) team.startColumn();
-        reveal(1);
+        revealStep();
       };
     }
     function arrange(modeName) {
@@ -2455,7 +2464,8 @@
     function resize(next,keepPosition=false,buildStep=false) {
       if(drag) return;
       if(primary && (next!==n || buildStep)) {
-        currentStep=next;
+        // The scale doubles, but the square moves only one row per press.
+        currentStep=buildStep ? (next===1 ? 1 : currentStep+1) : Math.min(currentStep,next);
         building=buildStep;
       }
       if(primary && !firstLevel()) building=false;
@@ -3992,7 +4002,7 @@
       }
       refresh();
     }
-    function reveal(i,keyboard=false,bitRow=null,physical=false) {
+    function reveal(i,keyboard=false,bitRow=null,physical=false,span=1) {
       if(!sections.length || board.hidden) return;
       focus=i;
       const section=sections[bandOf(i)];
@@ -4016,8 +4026,9 @@
         const y=(upward?perBand-slotOf(i):vertical?slotOf(i):line)*side;
         const w=view.clientWidth-(vertical?0:labels.offsetWidth);
         const h=view.clientHeight-(vertical?labels.offsetHeight:0);
-        if(x<view.scrollLeft || x+side>view.scrollLeft+w) view.scrollLeft=x-(w-side)/2;
-        if(y<view.scrollTop || y+side>view.scrollTop+h) view.scrollTop=y-(h-side)/2;
+        const width=w>=span*side ? span*side : side, height=h>=span*side ? span*side : side;
+        if(x<view.scrollLeft || x+width>view.scrollLeft+w) view.scrollLeft=x-(w-width)/2;
+        if(y<view.scrollTop || y+height>view.scrollTop+h) view.scrollTop=y-(h-height)/2;
       }
       paint();
       describe(i);
