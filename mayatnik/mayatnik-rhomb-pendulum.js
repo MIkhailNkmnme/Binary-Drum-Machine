@@ -1499,11 +1499,6 @@
   const fieldTurn = draftTwo && (mainTab || ringComparisonPane)
     ? window.MayatnikRhombViewTurn?.mount({root, board:fieldBoard, stage:fieldStage, canvas,
       getTurns:() => fieldQuarterTurns}) : null;
-  const loupeButton = byId("romb-loupe");
-  const loupe = draftTwo && mainTab && !scenePlayer && loupeButton
-    ? window.MayatnikRhombLoupe?.mount({button:loupeButton, orientation:fieldTurn})
-    : null;
-  if (loupe) loupeButton.hidden = false;
   const hasFieldAxisA = Boolean(fieldAxisAButton && mainTab);
   const separateHalfPhases = draftTwo && mainTab;
   const autoBitDigits = draftTwo && mainTab;
@@ -17687,7 +17682,7 @@
       pause();
     }
     summary.addEventListener("pointerenter", event => {
-      if (event.pointerType !== "mouse" || event.buttons || loupeButton?.matches('[aria-pressed="true"]') ||
+      if (event.pointerType !== "mouse" || event.buttons || root.hasAttribute("data-loupe-active") ||
           summary.matches('[aria-disabled="true"],:disabled') || (picker.classList.contains("romb-size-tab") && size.disabled) ||
           root.hasAttribute("data-find-results")) return;
       stay();
@@ -29574,7 +29569,8 @@
       lensButton.id="romb-lens";
       lensButton.type="button";
       lensButton.className="romb-view-mode";
-      lensButton.title="Лупа · клик на поле или в лупе закрепляет точку, повтор отпускает · тяните угол для изменения размера, середину для перемещения, колесо меняет увеличение · Esc закрывает лупу";
+      lensButton.title="Лупа · L / Д · клик закрепляет или отпускает точку · тяните угол для изменения размера, середину для перемещения · колесо меняет увеличение · Esc закрывает · Shift + L для всей вкладки с запросом доступа";
+      lensButton.setAttribute("aria-keyshortcuts","L Д Shift+L Shift+Д Escape");
       lensButton.setAttribute("aria-label","Лупа");
       lensButton.setAttribute("aria-pressed","false");
       const lensLabel=document.createElement("span");
@@ -29582,7 +29578,9 @@
       lensLabel.textContent="Л";
       lensButton.append(byId("romb-zen").querySelector("svg").cloneNode(true),lensLabel);
       rail.append(lensButton);
+      const tabLoupe=!scenePlayer && window.MayatnikRhombLoupe?.mount({button:lensButton,orientation:fieldTurn});
       lensButton.addEventListener("click",()=>{
+        if (tabLoupe?.active) return tabLoupe.stop();
         const show=lensButton.getAttribute("aria-pressed")!=="true";
         lensButton.setAttribute("aria-pressed",String(show));
         hubOptics.show(show,lensButton.getBoundingClientRect());

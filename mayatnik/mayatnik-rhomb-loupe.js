@@ -1,4 +1,4 @@
-// Обычная лупа читает холст поля. Только Shift включает захват всей вкладки.
+// L использует правый ромб «Л». Только Shift+L запрашивает захват вкладки.
 (() => {
   "use strict";
 
@@ -7,7 +7,6 @@
   function mount({button, orientation}) {
     const page = document.documentElement;
     const controls = document.getElementById("rhomb-pendulum");
-    const field = document.getElementById("romb-field");
     const scaleBar = document.getElementById("romb-loupe-scale");
     const [minus, plus] = scaleBar.querySelectorAll("button");
     const label = scaleBar.querySelector("output");
@@ -73,9 +72,9 @@
     function paint() {
       request = 0;
       if (!pointer || !session || document.hidden) return hide();
-      const {video, local} = session;
-      if (!local && (!video || video.readyState < 2 || !nativeSize)) return hide();
-      if (video && (nativeSize.inlineSize !== video.videoWidth || nativeSize.blockSize !== video.videoHeight)) {
+      const {video} = session;
+      if (!video || video.readyState < 2 || !nativeSize) return hide();
+      if (nativeSize.inlineSize !== video.videoWidth || nativeSize.blockSize !== video.videoHeight) {
         // During a resize Chrome may still deliver an old frame. Never
         // silently magnify a rescaled frame as if it were native pixels.
         hide();
@@ -91,18 +90,7 @@
       // The pointer selects a discrete source pixel, including at fractional
       // browser zoom. Never resize the captured tab to make it fit the lens.
       const x = Math.floor(pointer.x * ratio), y = Math.floor(pointer.y * ratio);
-      let sx = x, sy = y;
-      if (local) {
-        if (pointer.overTools || !field.width || !field.height || getComputedStyle(field).visibility !== "visible") return hide();
-        const rect = orientation?.logicalRect() ?? field.getBoundingClientRect();
-        if (!rect.width || !rect.height) return hide();
-        // Sample the centre of the screen pixel, including on reversed axes.
-        const point = {x:(x + .5) / ratio, y:(y + .5) / ratio};
-        const p = orientation?.logicalPoint(point) ?? point;
-        sx = Math.floor((p.x - rect.left) * field.width / rect.width);
-        sy = Math.floor((p.y - rect.top) * field.height / rect.height);
-        if (sx < 0 || sy < 0 || sx >= field.width || sy >= field.height) return hide();
-      } else if (x < 0 || y < 0 || x >= video.videoWidth || y >= video.videoHeight) return hide();
+      if (x < 0 || y < 0 || x >= video.videoWidth || y >= video.videoHeight) return hide();
       if (canvas.width !== size) {
         canvas.width = canvas.height = size;
         context.imageSmoothingEnabled = false;
@@ -111,8 +99,7 @@
       context.fillRect(0, 0, size, size);
       context.save();
       context.translate(size / 2, size / 2);
-      if (local && orientation?.active) context.rotate(orientation.turns * Math.PI / 2);
-      context.drawImage(local ? field : video, sx - radius, sy - radius, cells, cells,
+      context.drawImage(video, x - radius, y - radius, cells, cells,
         -size / 2, -size / 2, size, size);
       context.restore();
       lens.style.width = lens.style.height = size / ratio + "px";
@@ -121,11 +108,9 @@
       lens.style.setProperty("--loupe-cell", zoom / ratio + "px");
       if (!lens.matches(":popover-open")) lens.showPopover();
       page.toggleAttribute("data-page-loupe", true);
-      // A running field can change without any movement of the pointer.
-      if (local) refresh();
     }
     function refresh() {
-      if ((session?.local || session?.video) && pointer && !request) request = requestAnimationFrame(paint);
+      if (session?.video && pointer && !request) request = requestAnimationFrame(paint);
     }
     function setScale(delta) {
       scaleIndex = Math.max(0, Math.min(scales.length - 1, scaleIndex + delta));
@@ -135,25 +120,13 @@
       refresh();
     }
 
-    async function toggle(event) {
-      if (session) return stop();
-      if (!event.shiftKey) {
-        if (!lens.showPopover || !context || !field) return notify("Лупа поля недоступна в этом браузере.");
-        if (field.closest("[data-live-3d]")) return notify("В 3D используйте Shift + L для лупы всей вкладки.");
-        session = {local:true};
-        button.setAttribute("aria-pressed", "true");
-        controls.toggleAttribute("data-loupe-active", true);
-        scaleBar.hidden = false;
-        pointer ??= {x:innerWidth / 2, y:innerHeight / 2};
-        notify("");
-        setScale(0);
-        return;
-      }
+    async function openTabLoupe() {
       if (!navigator.mediaDevices?.getDisplayMedia || !window.RestrictionTarget?.fromElement ||
           !HTMLVideoElement.prototype.requestVideoFrameCallback || !lens.showPopover || !context || !nativeSize) {
         notify("Для живой лупы нужен настольный Chrome с захватом элемента.");
         return;
       }
+      if (button.getAttribute("aria-pressed")==="true") button.click();
       const active = session = {};
       notify("");
       button.setAttribute("aria-pressed", "true");
@@ -215,14 +188,13 @@
     function trackPointer(event) {
       if (!event.isPrimary) return;
       const point = orientation?.physicalPoint(event) ?? {x:event.clientX, y:event.clientY};
-      pointer = {x:point.x, y:point.y, overTools:button.contains(event.target) || scaleBar.contains(event.target)};
+      pointer = {x:point.x, y:point.y};
       refresh();
     }
     function leave() {
       pointer = null;
       if (session) hide();
     }
-    button.addEventListener("click", toggle);
     minus.addEventListener("click", () => setScale(-1));
     plus.addEventListener("click", () => setScale(1));
     window.addEventListener("wheel", event => {
@@ -247,7 +219,9 @@
           event.target?.isContentEditable || event.target?.closest?.("input, textarea, select, [role=textbox]")) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      toggle(event);
+      if (session) stop();
+      else if (event.shiftKey) openTabLoupe();
+      else button.click();
     }, true);
     // Some field tools act on press, others on release or on a subsequent
     // click. Intercept all three before they reach the page, keeping motion
@@ -270,10 +244,10 @@
     }, passive);
     page.addEventListener("pointercancel", leave, passive);
     window.addEventListener("blur", leave);
-    window.addEventListener("pagehide", () => stop());
+    window.addEventListener("pagehide", () => { if (session) stop(); });
     document.addEventListener("fullscreenchange", refresh);
     document.addEventListener("visibilitychange", () => { if (document.hidden) leave(); });
-    return true;
+    return {get active(){return !!session;},stop};
   }
 
   window.MayatnikRhombLoupe = {mount};

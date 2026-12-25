@@ -1383,7 +1383,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   :scope #rhomb-pendulum #romb-ink-lab .ink-result { line-height:var(--serp-height); }
 
   #rhomb-pendulum #romb-loupe-tools { display:grid; gap:1px; }
-  #rhomb-pendulum #romb-loupe-tools:has(> button[hidden]) { display:none; }
+  #rhomb-pendulum #romb-loupe-tools:has(> #romb-loupe-scale[hidden]) { display:none; }
   #romb-loupe-scale:not([hidden]) {
     display:grid; grid-template-columns:var(--serp-quarter) var(--serp-half) var(--serp-quarter); gap:1px; align-items:center; text-align:center;
     font:16px/1 "Zerk Serp Mini",monospace; color:#cef3ff;
