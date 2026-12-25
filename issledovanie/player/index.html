@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081922">
+<title>Универсальный проигрыватель · Зеркалиус</title>
+<link rel="stylesheet" href="../../_js/grozd.css">
+<link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=918">
+<link rel="stylesheet" href="player.css?v=1">
+<script defer src="../../mayatnik/rhomb-transport.js?v=1105"></script>
+<script defer src="player.js?v=1"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><a href="../orbit-1073/" title="Перейти к исследованию «Пять ромбов»"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path fill="#68e8e3" d="M15 1 29 15 15 29 1 15z"/><path fill="#0b2836" d="M15 5 25 15 15 25 5 15z"/><path fill="#ffcd78" d="M12 10 20 15 12 20z"/></svg>Зеркалиус</a><h1>Ромб‑2</h1></div>
+  <nav aria-label="Варианты показа">
+    <button class="gz-hx" data-mode="ranks" title="Все кадры подряд. Выберите любой ромб для центра"><span>Разряды</span></button>
+    <button class="gz-hx" data-mode="one" title="Первый фильм. Пять видов, общий шаг 16"><span>Общий ход</span></button>
+    <button class="gz-hx" data-mode="five" title="Второй фильм. У каждого вида свой старт и шаг"><span>Пять темпов</span></button>
+  </nav>
+  <div class="tools">
+    <select id="paint" title="Наложить палитру Ромба-2" aria-label="Палитра Ромба-2"><option value="mono">ЧБ</option><option value="classic">Исходная</option><option value="rainbow">Радуга</option><option value="ice">Лёд</option><option value="fire">Огонь</option><option value="saved">Из Ромба‑2</option></select>
+    <button class="gz-hx" id="save" title="Сохранить или открыть прогон"><span>↧ Запись</span></button>
+    <button class="gz-hx" id="screen" title="На весь экран (F)" aria-label="На весь экран"><span>⛶</span></button>
+    <button class="gz-hx" id="help" aria-label="Справка"><span>?</span></button>
+  </div>
+</header>
+<main id="field" aria-label="Ромбы. Нажмите на любой боковой, чтобы поставить его в центр">
+  <canvas id="view" aria-hidden="true"></canvas>
+  <div id="targets"></div>
+  <div id="message" role="status">Открываю кадр 1…</div>
+</main>
+<footer>
+  <div class="info">
+    <strong id="center">Основной ромб</strong>
+    <output id="detail">Кадр 1</output>
+    <div class="row">
+      <button id="home" class="gz-hx" title="Вернуть основной ромб в центр, в фильмах восстановить порядок смены"><span>◎ Центр</span></button>
+      <button id="solo" class="gz-hx" title="Показать только центральный ромб"><span>◇ Один</span></button>
+      <label id="depthLabel">Пар <select id="depth" aria-label="Число пар разрядов"><option value="0">Авто</option></select></label>
+    </div>
+  </div>
+  <div class="transport" id="romb-frame-control">
+    <div class="row">
+      <div class="romb-play-reset">
+        <button id="romb-play" title="Пуск и пауза (пробел)" aria-label="Пуск и пауза" aria-pressed="false"></button>
+        <button id="romb-reset" title="К началу"><span aria-hidden="true">↺</span></button>
+      </div>
+      <div class="romb-frame-scrubber">
+        <div class="romb-frame-track">
+          <input id="romb-frame-slider" class="romb-frame-slider" type="range" min="1" max="1050673" value="1" aria-label="Кадр">
+        </div>
+      </div>
+      <div class="romb-step-count" id="strideLabel">
+        <button id="romb-step-back" aria-label="Шаг назад"></button>
+        <button id="romb-step-minus"></button>
+        <input id="stride" value="1" inputmode="numeric" maxlength="7" aria-label="Проходов за шаг">
+        <button id="romb-step-plus"></button>
+        <button id="romb-step" aria-label="Шаг вперёд"></button>
+      </div>
+    </div>
+    <div class="row"><label id="numberLabel" for="number">Кадр</label><input type="number" id="number" value="1" min="1" max="1050673"><span id="total">/ 1 050 673</span></div>
+    <div class="row">
+      <button id="back" class="gz-hx" title="Сменить направление"><span>→</span></button>
+      <label class="romb-frame-speed"><span>Скорость <span id="romb-speed-value"></span></span>
+        <span class="value-control"><input id="romb-speed" type="range" min="0" max="117" value="50" aria-label="Скорость Ромба-2"></span>
+      </label>
+      <output id="delay"></output>
+    </div>
+  </div>
+  <div class="options">
+    <div class="row">
+      <button class="gz-hx" id="cycle" title="Повторять запись"><span>↻ Цикл</span></button>
+    </div>
+    <div class="row">
+      <button class="gz-hx" id="start" title="К началу"><span>1</span></button>
+      <button class="gz-hx" id="key" title="Перейти к кадру 1073 в непрерывной записи"><span>1073</span></button>
+    </div>
+    <output id="stamp"></output>
+  </div>
+</footer>
+<dialog id="records">
+  <form method="dialog"><button aria-label="Закрыть">×</button></form>
+  <h2>Запись прогона</h2>
+  <p>«Пять ромбов» · кадры 1–1 050 673. Каждый проход сохранён, включая промежуточные кадры между шагами фильмов.</p>
+  <p><a href="../orbit-1073/track/orbit-1073.zkr" download>Кадры обоих фильмов · 1–60 644 · ZKR</a></p>
+  <p><a href="../orbit-1073/period/orbit-full.zkr" download>Весь прогон · 1–1 050 673 · ZKR</a></p>
+  <p><a id="partial" href="#" download>Скачать до текущего кадра</a></p>
+  <p><a href="../orbit-1073/track/frames.csv.gz" download>Таблица кадров 1–60 644 · CSV.GZ</a></p>
+  <label>Открыть запись ZKR на этом устройстве<input type="file" id="file" accept=".zkr"></label>
+  <p><button class="gz-hx" id="reset"><span>Вернуть исходную запись</span></button></p>
+  <output id="recordStatus" role="status"></output>
+</dialog>
+<dialog id="guide">
+  <form method="dialog"><button aria-label="Закрыть">×</button></form>
+  <h2>Универсальный проигрыватель</h2>
+  <p>Нажмите на боковой ромб, чтобы поменять его с центральным. Нажмите на большой, чтобы развернуть его отдельно. Ещё одно нажатие вернёт соседей.</p>
+  <p>В «Разрядах» каждый разряд разделён на два ромба. Пары стоят друг напротив друга. Подпись появляется при наведении. Номер считается от младшего бита. ЧБ показывает чётность всего поля. При выборе «Авто» пары появляются по мере роста уровней.</p>
+  <p>Оба фильма следуют <a href="../orbit-1073/schedule.csv">расписанию</a>. Одно положение занимает два видеокадра. Время указано при 15 положениях в секунду. По умолчанию включён ЧБ. В списке «Из Ромба‑2» используются сохранённые цвета уровней из этого браузера. «Центр» возвращает автоматическую смену каждые 360 положений.</p>
+  <p>Пробел — пуск или пауза. ← и → — один шаг. Home и End — начало и конец. F — полный экран. Ввод номера кадра подтверждается клавишей Enter.</p>
+  <a href="../orbit-1073/">Исследование и четыре фильма</a> · <a href="../orbit-1073/scene.html">Конструктор</a> · <a href="../../universal-player.html">Открыть другую сцену Ромба‑2</a>
+</dialog>
+</body>
+</html>

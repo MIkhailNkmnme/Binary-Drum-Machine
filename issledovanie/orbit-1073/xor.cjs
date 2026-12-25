@@ -6,20 +6,21 @@
 const builder=require('../../mayatnik/mayatnik-rhomb-builder.js');
 const p=require('./scene.json').settings.rhombBuilder.items[0];
 const W=1025,flag=1<<17,mask=flag-1;
-function create(){
+function create(wide=false){
+ const occupied=wide?1<<22:flag;
  const a=new Uint32Array(1023*W);
  let current=0;
  function advanceTo(t){
-  if(t<current||t>=flag)throw RangeError(t);
+  if(t<current||t>=occupied)throw RangeError(t);
   while(current<t){
    const {x,y}=builder.positions(p,current++)[0];
    const tip=(y-255)*W+x+1;
-   const saved=a[tip]||(flag+1);
-   a[tip]=flag+1;
+   const saved=a[tip]||(occupied+1);
+   a[tip]=occupied+1;
    for(let r=1;r<511;r++){
     const radius=r<256?r:510-r,center=tip+r*W;
     for(let k=center-radius,end=center+radius;k<=end;k+=2)
-      a[k]=(a[k]|flag)+((a[k-W-1]^a[k-W+1])&1);
+      a[k]=(a[k]|occupied)+((a[k-W-1]^a[k-W+1])&1);
    }
    a[tip]=saved;
   }
