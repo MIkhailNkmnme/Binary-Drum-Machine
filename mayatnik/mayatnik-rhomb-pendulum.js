@@ -7828,6 +7828,11 @@
       !fieldBoard.classList.contains("romb-phases-only");
   }
 
+  function canPanBuilderField() {
+    return draftTwo && mainTab && builder?.editing && !fieldWave?.values && !multiplePhaseView() &&
+      !selectedAssembly && !view.gifCrop.enabled && !fixedVideoFormat() && !fieldTurn?.active;
+  }
+
   function panCenter(center, extent, visible, allowBottomCenter = false) {
     // Keep the centre of a small drawing reachable, even at the edge of the viewport.
     const radius = Math.max(0, (extent - visible) / 2) + .4 * visible;
@@ -10504,7 +10509,9 @@
       const normalDraftField = draftTwo && mainTab && !wave && !selectedAssembly && !options.cornerPhases &&
         !view.gifCrop.enabled && !rhombCopiesActive();
       const visibleHeight = innerHeight - (parseFloat(fieldBoard.style.getPropertyValue("--romb-bottom-space")) || 42);
-      if (normalDraftField && !builder?.editing && !frameSequenceActive() && cssHeight >= visibleHeight) {
+      if (normalDraftField && canPanBuilderField() && cssHeight >= visibleHeight) {
+        bottomScrollSpace = Math.ceil(visibleHeight / 2);
+      } else if (normalDraftField && !builder?.editing && !frameSequenceActive() && cssHeight >= visibleHeight) {
         const stop = fieldLiftStop(rect);
         bottomScrollSpace = stop === null ? Math.ceil(Math.max(0, visibleHeight) / 2)
           : Math.max(0, visibleHeight - stop);
@@ -14215,15 +14222,14 @@
       const cssScale = scale / ratio;
       if (inkLab?.levels && !compact) inkLab.setStripScale(selectedScale / ratio,view.scale===null);
       const canPan = canPanDraftField();
-      // In the free builder only horizontal panning is independent of page scrolling.
-      const panBuilder = draftTwo && mainTab && builder?.editing && !wave && !phaseField &&
-        !assembly && !view.gifCrop.enabled && !fixedVideoFormat() && !fieldTurn?.active;
-      const centerLimit = canPan ? panCenter : boundCenter;
+      // The free builder consumes figure hits first. Its background moves the camera.
+      const panBuilder = canPanBuilderField();
+      const centerLimit = canPan || panBuilder ? panCenter : boundCenter;
       let centerOffset = 0, liftStop = null;
       if (!fixedVideoFormat() && fieldTurn?.active) {
         fieldTurn.positionCamera(view,bounds,cssScale,fullHeight,fieldTopScrollSpace,boundCenter,fieldBottomScrollSpace);
       } else if (!fixedVideoFormat()) {
-        view.x = bounds.left + (panBuilder ? panCenter : centerLimit)(view.x - bounds.left, viewWidth, rect.width / cssScale);
+        view.x = bounds.left + centerLimit(view.x - bounds.left, viewWidth, rect.width / cssScale);
         if (bookCamera) {
           // This viewport has its own centred origin, independent of page scrolling.
           view.y = bounds.top + boundCenter(view.y - bounds.top, viewHeight, rect.height / cssScale);
@@ -14239,7 +14245,7 @@
                 : centerLimit(view.y - bounds.top, viewHeight, rect.height / cssScale, hasMainField && scale >= 1));
           // A layout inset must not accumulate in a movable camera on each repaint.
           centerOffset = Math.max(0, fieldCenterReferenceHeight - rect.height) / 2;
-          if (!canPan) { view.y -= centerOffset / cssScale; centerOffset = 0; }
+          if (!canPan && !panBuilder) { view.y -= centerOffset / cssScale; centerOffset = 0; }
           // Zen uses a fixed canvas. It has no page-height reference or
           // scroll padding, and the lower player must never push its field down.
           const movableField = !scrollsWithPage && canPan && printedField;
@@ -14315,7 +14321,7 @@
           if (origin != null) view.x = origin + (rect.left + rect.width / 2 - dock.left - dock.width / 2) * w / rect.width / scale;
         }
       }
-      if (averageField && builder?.active && !assembly && !view.gifCrop.enabled && !fixedVideoFormat()) {
+      if (averageField && builder?.active && !panBuilder && !assembly && !view.gifCrop.enabled && !fixedVideoFormat()) {
         // Keep the construction's field stable while its individual pieces move.
         const screen=fieldTurn?.active ? fieldTurn.physicalRect() : rect;
         const footer=parseFloat(fieldBoard.style.getPropertyValue("--romb-bottom-space")) || 42;
@@ -14326,7 +14332,7 @@
         if (clip.right>clip.left && clip.bottom>clip.top) {
           const visible=fieldTurn?.active ? fieldTurn.logicalBox(clip) : clip;
           if (viewWidth*cssScale<=visible.right-visible.left && viewHeight*cssScale<=visible.bottom-visible.top) {
-            if (!panBuilder) view.x=(bounds.left+bounds.right)/2+(rect.left+rect.right-visible.left-visible.right)/(2*cssScale);
+            view.x=(bounds.left+bounds.right)/2+(rect.left+rect.right-visible.left-visible.right)/(2*cssScale);
             view.y=(bounds.top+bounds.bottom)/2+(rect.top+rect.bottom-visible.top-visible.bottom)/(2*cssScale);
             centerOffset=0;
           }
@@ -25351,7 +25357,7 @@
         if (!area || p.x<area.left || p.x>=area.right || p.y<area.top || p.y>=area.bottom) return;
       }
       if (!scrollBuilder && !element.classList.contains("romb-zoomed")) return;
-      if (!action && element === canvas && (canPanDraftField() || hubTreeActive())) {
+      if (!action && element === canvas && (canPanDraftField() || canPanBuilderField() || hubTreeActive())) {
         event.preventDefault();
         if (mainDraft) element.setAttribute("data-pan-focus", "");
         element.focus({preventScroll:true});
@@ -25429,7 +25435,7 @@
           mainView && fieldBoard.classList.contains("romb-full-height"));
       } else {
         camera.x -= dx / scale;
-        const panInside = element === canvas && canPanDraftField() && !fieldTopScrollSpace && !fieldBottomScrollSpace &&
+        const panInside = element === canvas && (canPanDraftField() || canPanBuilderField()) && !fieldTopScrollSpace && !fieldBottomScrollSpace &&
           !fieldBoard.hasAttribute("data-assembly-stack") &&
           element.clientHeight > (box.bottom - box.top) * scale;
         let lift = -dy;

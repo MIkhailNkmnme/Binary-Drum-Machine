@@ -593,12 +593,11 @@
     panel.id = "romb-builder-tools";
     panel.setAttribute("aria-label","Конструктор хода");
     panel.hidden = true;
-    panel.innerHTML = `<div class="rb-grip" title="Переместить инструменты">⠿ <output></output> <span class="rb-motion"></span></div>
-      <div class="rb-strip rb-routes" role="group" aria-label="Ход выбранного ромба" hidden></div>
+    panel.innerHTML = `<div class="rb-strip rb-routes" role="group" aria-label="Ход выбранного ромба" hidden></div>
       <div class="rb-tools"><div class="rb-groups"></div><div class="rb-info"><label>Высота <input type="number" min="3" step="1" aria-label="Высота ромба в строках"></label><div class="rb-tip"></div></div></div>`;
     board.append(panel);
-    const groups = panel.querySelector(".rb-groups"), info = panel.querySelector(".rb-motion");
-    const height = panel.querySelector("input"), title = panel.querySelector("output"), tip = panel.querySelector(".rb-tip");
+    const groups = panel.querySelector(".rb-groups");
+    const height = panel.querySelector("input"), tip = panel.querySelector(".rb-tip");
     const buttons = {}, routes=panel.querySelector(".rb-routes");
     // The same movable panel owns both sets of tools. Move the original
     // controls, keeping their popup, input and pointer handlers intact.
@@ -654,7 +653,7 @@
       panel.classList.add("rb-folded");
       sync();
     }
-    const mapsButton=command("40 карт","Показать или скрыть пять форм с восемью направлениями",()=>{
+    const mapsButton=button("maps","40 карт","Показать или скрыть пять форм с восемью направлениями",()=>{
       showMaps=!showMaps;
       sync();refresh();
     });
@@ -669,7 +668,7 @@
       });
     }});
     toggle.setAttribute("aria-controls",panel.id);
-    panel.querySelector(".rb-grip").after(bar);
+    panel.prepend(bar);
     fourPanel.append(makeGroup("assembly","Построение",fourCommands),
       makeGroup("directions","Ход четырёх фигур",motion.moves));
     panel.append(fourPanel);
@@ -707,7 +706,7 @@
     let active = false, items = [], index = 0, magnet = true, guides = true, axes = true;
     // A saved project still drives the generator while the editor is closed.
     let projectId = "";
-    let undo = [], redo = [], drag, camera, handles = [], snap, hovered = "";
+    let undo = [], redo = [], drag, camera, handles = [], snap;
     let rowRoute = "odd";
     const editable = p => rowRoute === "even" && p?.evenRoute ? p.evenRoute : p;
     const current = () => editable(items[index]);
@@ -851,7 +850,8 @@
       syncLevels();
       if (!editing || phases() || inWave()) panel.style.translate="";
       if (!editing || assembly || !field()) return;
-      const {W,H}=field(), empty=!items.length;
+      const empty=!items.length;
+      panel.toggleAttribute("data-empty",empty);
       const p=current() || {cut:"full",mode:"stop",dx:0,dy:0,h:""};
       height.disabled=empty;
       for (const id of ["remove","mode","reverse","mirrorX","mirrorY","center","top","bottom","left","right","clear","rows-all","rows-even","rows-odd"])
@@ -866,16 +866,11 @@
         const el=root.querySelector("#romb-triangle"+(id==="top"?"":"-"+id));
         el?.setAttribute("aria-pressed",String(p.cut===id));
       }
-      title.textContent = (empty?"Пусто":"№"+(index+1)+"/"+items.length)+"  ·  "+W+" × "+H;
-      title.title="N = "+rows()+" · ширина "+inRows(W,rows())+" · высота "+inRows(H,rows());
       if (document.activeElement !== height) height.value = p.h;
       height.max = Math.max(p.h,triangleHeight(limit(field()),field()));
-      const deg = direction(p);
       const prefix = split ? (rowRoute==="even" ? "Чёт" : "Нечёт")+" · " : "";
       const routeName=p.mode==="square" && Math.abs(p.dx)===Math.abs(p.dy) ? "По ромбу" :
         p.mode==="ccw" && p.levels ? "От центра" : modes[p.mode];
-      const distance=graded(p) ? length(p)*(p.mode==="square" && (!p.dx || !p.dy) ? 2 : 1) : Number(Math.hypot(p.dx,p.dy).toFixed(1));
-      info.textContent = empty ? "Добавьте ромб или откройте проект" : prefix+routeName+" · "+distance+" ∠ "+deg+"°";
       for (const id of Object.keys(cuts)) buttons[id].setAttribute("aria-pressed",String(p.cut===id));
       const pressed = {phases:phases(),mode:!routes.hidden,magnet,axes,guides,xor:buildMode()==="xor",xnor:buildMode()==="xnor"};
       for (const [id,on] of Object.entries(pressed)) buttons[id].setAttribute("aria-pressed",String(on));
@@ -887,6 +882,7 @@
       buttons.undo.disabled = !undo.length;
       buttons.redo.disabled = !redo.length;
       buttons.next.disabled=items.length<2;
+      buttons.links.disabled=items.length<2;
       buttons.add.disabled=items.length>=64;
       buttons.copy.disabled=empty || items.length>=64;
       updatePlacement();
@@ -895,9 +891,9 @@
       if (!drag) describe();
     }
     function hint() {
-      tip.textContent = snap?.label || hovered || (drag?.moved && drag.kind.startsWith("size")
+      tip.textContent = snap?.label || (drag?.moved && drag.kind.startsWith("size")
         ? "Серпинский · строк до середины "+((current().h+1)/2)
-        : guides ? "Грань — сдвиг · вершина — размер · → ход" : "Тяните ромб для переноса · фон для сдвига обзора");
+        : "");
     }
     function button(id,label,name,action) {
       const el = document.createElement("button");
@@ -910,8 +906,6 @@
       el.innerHTML = '<span class="gz-nm" aria-hidden="true"></span>';
       el.querySelector("span").textContent = label;
       el.addEventListener("click",()=>{ if (!locked() && !drag) action(); });
-      el.addEventListener("pointerenter",()=>{hovered=el.title;hint();});
-      el.addEventListener("pointerleave",()=>{hovered="";hint();});
       buttons[id] = el;
       return el;
     }
@@ -1104,9 +1098,9 @@
     function syncLinks() {
       buttons.links.setAttribute("aria-pressed",String(showLinks));
       buttons.links.setAttribute("aria-expanded",String(showLinks));
-      linkList.hidden=!showLinks;
+      linkList.hidden=!showLinks || items.length<2;
       shownLinks=[];
-      if (!showLinks) return;
+      if (linkList.hidden) return;
       const group=linkedGroup(index);
       // Limit the list to the selected figure, even in a 64-figure project.
       for (let i=0;i<items.length;i++) {
@@ -1126,7 +1120,6 @@
         if (!el.parentNode) linkList.append(el);
         const action=indirect?"Уже связаны через другие фигуры":pinned?"Отцепить":"Закрепить для переноса";
         const name="№"+(index+1)+" ↔ №"+(i+1)+" · "+(contact?.name || "Смещены")+" · "+action;
-        if (hovered && hovered===el.title) hovered=name;
         el.title=name;
         el.setAttribute("aria-label",el.title);
         el.setAttribute("aria-pressed",String(pinned));
@@ -1408,11 +1401,13 @@
     group("Размер","grow",height.parentElement,"above","below");
     group("Обрезка","top","left","right","bottom");
     group("Оси","axes","magnet","center","guides");
-    group("Ход","mode","mirrorX","mirrorY","reverse","levels");
+    group("Ход","mode","maps","mirrorX","mirrorY","reverse","levels");
     group("Строки","rows-all","rows-even","rows-odd","rows-swap");
     group("Поле","phases","xor","xnor","wave");
     group("Анализ","search","findAxes","paint","links");
-    group("Проект","presets","undo","redo","clear");
+    // The top undo/redo diamonds and keyboard shortcuts use historyButtons.
+    button("window","В новом окне ↗","Открыть построение в новом окне",()=>motion.openWindow());
+    group("Проект","presets","window","clear");
 
     const groupOptions={tabGrid:true,flowTabs:true,reorderTabs:false};
     window.MayatnikRhombGroups.mount([...groups.children],"romb-builder-groups",groupOptions);
@@ -1826,7 +1821,7 @@
     }
     panel.addEventListener("pointerdown",e=>{
       if (grab || e.button!==0 || !canGrab(e.target) || browsing(e)) return;
-      if (e.pointerType==="touch" && !e.target.closest(".rb-grip,.rb-handle")) return;
+      if (e.pointerType==="touch" && !e.target.closest(".rb-handle")) return;
       if (getComputedStyle(panel).getPropertyValue("--rb-docked")) return;
       const rect=panel.getBoundingClientRect();
       if (panel.scrollHeight>panel.clientHeight && e.clientX-rect.left>panel.clientWidth+1) return;

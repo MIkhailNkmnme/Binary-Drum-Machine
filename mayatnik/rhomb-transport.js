@@ -901,23 +901,22 @@ window.RhombTransport = (() => {
                 const first=trackX+sliderThumbX(track.width,0);
                 ticks.setAttribute("d",Array.from({length:intervals+1},(_,i)=>
                   `M${first+(to-first)*i/intervals} ${y+1}v${i%3?2:4}`).join(" "));
-                // Follow the upper halves of the two diamonds. The spaces above
-                // their sloping sides show the field, the lower strip stays solid.
+                // The black backing runs to the top of Step. Keep the gap before П.
                 const ox=anchor.left+brandAnchor.clientLeft;
-                const tips=[stepCounter.querySelector("label"),byId("romb-pass-diamond")]
-                  .map(node=>node?.getBoundingClientRect())
+                const step=stepCounter.querySelector("label")?.getBoundingClientRect();
+                const tips=[step,byId("romb-pass-diamond")?.getBoundingClientRect()]
                   .filter(r=>r?.width && r.left-ox>=from && r.right-ox<=to &&
                     Math.abs(r.top-button.top)<2);
                 let rim="",previousRight;
                 for(const r of tips){
-                  if(previousRight==null || Math.abs(previousRight-r.left)>1)
+                  if(r===step) rim+=" H"+(r.left-ox+r.width/2);
+                  else if(previousRight==null || Math.abs(previousRight-r.left)>1)
                     rim+=" V"+y+" H"+(r.left-ox)+" v"+(r.height/2);
-                  rim+=" L"+(r.left-ox+r.width/2)+" "+y+" L"+(r.right-ox)+" "+(y+r.height/2);
+                  if(r!==step) rim+=" L"+(r.left-ox+r.width/2)+" "+y;
+                  rim+=" L"+(r.right-ox)+" "+(y+r.height/2);
                   previousRight=r.right;
                 }
-                // Extend only the stroke above the left half of Step.
-                const step=tips[0],last=tips[tips.length-1];
-                const cap=step ? " M"+(step.left-ox)+" "+y+" h"+(step.width/2) : "";
+                const last=tips[tips.length-1];
                 // Cut both backing layers to the same slope from the right-hand
                 // tip of П to the first tick. The speed and frame hit areas stay put.
                 const shoulder=last && first>last.right-ox;
@@ -925,7 +924,7 @@ window.RhombTransport = (() => {
                 if(rim)rim+=shoulder ? " L"+first+" "+y : " V"+y;
                 speedFace.setAttribute("d",`M${first} ${y+.5} H${to} L${right-.5} ${bottom} H${first-reset.width/2}${corner} Z`);
                 panel.firstElementChild.setAttribute("d",
-                  "M"+left+" "+edge+" V"+bottom+" L"+from+" "+y+rim+" H"+to+" L"+right+" "+bottom+" V"+edge+" Z"+cap);
+                  "M"+left+" "+edge+" V"+bottom+" L"+from+" "+y+rim+" H"+to+" L"+right+" "+bottom+" V"+edge+" Z");
               } else {
                 brandAnchor.style.setProperty("--reset-start", left+"px");
                 brandAnchor.style.setProperty("--reset-half", reset.width/2+"px");
