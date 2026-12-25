@@ -1521,7 +1521,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1223" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1224" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2182,21 +2182,21 @@
     // Reserve the same 12 cells before the first split and at every level.
     const scaleStart=stepMargin+pathColumns.length+12;
     let movingSquare=0;
-    // Both zero labels stay in row 0, outside the searchable data and totals.
+    // The scale starts in row 0, the separate step square in row 1.
     function addScaleZeros() {
-      if(stepPreview) placeZero(movingSquare+1).classList.add('ls-step-zero');
+      if(stepPreview) placeZero(movingSquare+1,1).classList.add('ls-step-zero');
       if(n<2) return;
       const section=sections[bandOf(2)];
       const line=contour(2,section).line;
       const moved=section.aligned?.locate(scaleId(2,line));
       placeZero(section.offset+(moved?.p ?? line));
     }
-    function placeZero(at) {
+    function placeZero(at,slot=0) {
       const cell=document.createElement('span');
       cell.className='ls-step-cell';
       cell.setAttribute('data-even','');
       cell.style.setProperty('--x',vertical ? at : 0);
-      cell.style.setProperty('--slot',vertical ? 0 : at);
+      cell.style.setProperty('--slot',vertical ? slot : at);
       cell.title='№ 0';
       const digit=document.createElement('span');
       digit.textContent='0';
@@ -2245,7 +2245,7 @@
       square.type='button';
       function update() {
         setCell(movingCell,currentStep);
-        square.style.setProperty('--y',slotOf(currentStep)-1);
+        square.style.setProperty('--y',slotOf(currentStep));
         paintStep(movingCell,currentStep);
         output.textContent=currentStep;
         output.title='Шаг '+currentStep+' из '+n;
@@ -4060,7 +4060,7 @@
         : (physical?bitRow:section.order.length+bitPosition(i,bitRow)));
       if(!compact) {
         const x=(vertical?line:slotOf(i)+1)*side;
-        const y=(upward?perBand-slotOf(i):vertical?slotOf(i)+1-Number(followSquare):line)*side;
+        const y=(upward?perBand-slotOf(i):vertical?slotOf(i)+1:line)*side;
         const w=view.clientWidth-(vertical?0:labels.offsetWidth);
         const h=view.clientHeight-(vertical?labels.offsetHeight:0);
         const width=w>=span*side ? span*side : side, height=h>=span*side ? span*side : side;
