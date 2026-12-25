@@ -1004,8 +1004,10 @@
     function fitThumbnails(count,width,height,fieldW,fieldH,ratio) {
       const side=(width-fieldW)/2;
       let best={pitch:0};
-      // Keep tall strips in reading order if a full row is almost as large.
+      // Keep tall strips in one row while each tile has at least 48px plus its gap.
       const singlePitch=Math.min(side/(count+1),height/ratio);
+      if (ratio>=2 && singlePitch>=48+clearance)
+        return {cols:count+1,rows:1,pitch:singlePitch,sideCount:count,lower:0};
       for (let cols=1;cols<=count+1;cols++) {
         const rows=Math.ceil((count+1)/cols);
         const pitch=Math.min(side/cols,height/(rows*ratio));
@@ -1024,8 +1026,6 @@
           }
         }
       }
-      if (ratio>=2 && singlePitch>=Math.max(64,best.pitch*.8))
-        return {cols:count+1,rows:1,pitch:singlePitch,sideCount:count,lower:0};
       if (best.pitch*Math.min(1,ratio)>clearance+1) return best;
       // No room beside or under a full-width 1:1 field. Keep the zoom and
       // scroll to whole rows below it, preserving a hit target on every tile.
