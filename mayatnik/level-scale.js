@@ -506,7 +506,7 @@
       sync(source);
       const s=scale.settings(),b=bits.settings(),o=ones.settings();
       const {binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb}=b;
-      const state={...s,cycle:unitTrace.settings().cycle,swing:trace.settings().swing,parityMode:parity.settings().parityMode,unitStep:unitTrace.settings().unitStep,lockRows:team.lockRows,topRow:b.topRow,binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb,ones:o.ones,
+      const state={...s,cycle:unitTrace.settings().cycle,swing:trace.settings().swing,parityMode:parity.settings().parityMode,unitStep:unitTrace.settings().unitStep,lockRows:team.lockRows,topRow:b.topRow,topMode:b.topMode,binary,serial,checker,lift,flow,packed,funnel,crossAxis,msb,ones:o.ones,
         oddRows:o.oddRows,byBits:o.byBits,onesStep:o.onesStep,
         widths:weights};
       for(const pane of panels.slice(1)) {
@@ -524,7 +524,7 @@
       q.set('lockRows',Number(team.lockRows));
       q.set('widths',weights.map(w=>Number(w.toFixed(6))).join(','));
       q.delete('powers');
-      for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,swing:+state.swing,cycle:+state.cycle,unitTrace:+s.unitTrace,unitStep:state.unitStep,topRow:b.topRow,bitParity:+s.bitParity,parityMode:state.parityMode,accumulate:+s.accumulate,binary:+binary,
+      for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,swing:+state.swing,cycle:+state.cycle,unitTrace:+s.unitTrace,unitStep:state.unitStep,topRow:b.topRow,topMode:b.topMode,bitParity:+s.bitParity,parityMode:state.parityMode,accumulate:+s.accumulate,binary:+binary,
         serial:+serial,checker:+checker,lift:+lift,flow,pack:+packed,funnel:+funnel,cross:+crossAxis,first:msb?'msb':'lsb',
         ones:+o.ones,oddRows:+o.oddRows,byBits:+o.byBits,onesStep:o.onesStep,
         added:+s.added,stair:+s.stair,colors:+s.colors})) q.set(k,v);
@@ -644,7 +644,7 @@
 
   // Read the same occupied cells as the projection. Empty slots are distinct
   // from zero, including where two ones have cancelled each other.
-  function mountTopView(strip,initial,jump,save) {
+  function mountTopView(strip,initial,jump,save,initialMode) {
     const panel=document.createElement('section');
     panel.className='ls-top-view';
     panel.hidden=true;
@@ -652,6 +652,10 @@
     panel.innerHTML=`
       <div class="ls-top-controls">
         <strong>Шахматка · Вид сверху</strong>
+        <div class="ls-direction ls-top-mode">
+          <button type="button" data-mode="triangle" title="Единицы через клетку, внизу XOR по столбцам">Треугольник</button>
+          <button type="button" data-mode="cross" title="Биты по четырём лучам от центра">Крест</button>
+        </div>
         <div class="ls-direction">
           <button type="button" data-prev title="Предыдущая строка" aria-label="Предыдущая строка">‹</button>
           <button type="button" data-play title="Пуск по кругу" aria-label="Пуск по кругу" aria-pressed="false">▶</button>
@@ -660,7 +664,11 @@
         <input type="range" min="1" max="256" step="1" aria-label="Строка для вида сверху" title="Выберите строку ползунком или колёсиком">
         <output></output>
       </div>
-      <div class="ls-top-scroll"><div class="ls-crosses">
+      <div class="ls-top-scroll">
+      <div class="ls-triangle" title="XOR по столбцам. Две единицы дают 0. Пустые клетки пропускаются.">
+        <strong></strong><canvas role="img"></canvas>
+      </div>
+      <div class="ls-crosses">
       <div class="ls-top-line"><strong></strong><div></div></div>
       <div class="ls-top-line" title="XOR по каждому лучу на одинаковом расстоянии от центра. Пустые клетки пропускаются."><strong></strong><div></div></div>
       </div></div>`;
@@ -669,7 +677,55 @@
     const lines=panel.querySelectorAll('.ls-top-line');
     const arms=[[1,0,'→'],[0,1,'↓'],[-1,0,'←'],[0,-1,'↑']];
     let selected=initial, rows=[],radius=0, matches, current;
+    const triangle=panel.querySelector('.ls-triangle'), canvas=triangle.querySelector('canvas');
+    const modes=panel.querySelectorAll('.ls-top-mode button');
+    let mode=initialMode==='cross' ? 'cross' : 'triangle';
+    function drawTriangle() {
+      const width=2*selected-1, xor=new Uint8Array(width);
+      const size=Math.max(1,Math.min(18,Math.floor((scroll.clientWidth-144)/width),
+        Math.floor(window.innerHeight*0.32/(selected+1))));
+      const resultY=selected*size+4, resultH=Math.max(size,12);
+      const w=width*size, h=resultY+resultH, ratio=Math.ceil(window.devicePixelRatio || 1);
+      canvas.width=w*ratio;
+      canvas.height=h*ratio;
+      canvas.style.width=w+'px';
+      canvas.style.height=h+'px';
+      const ctx=canvas.getContext('2d');
+      ctx.scale(ratio,ratio);
+      ctx.fillStyle='#193442';
+      ctx.fillRect(0,0,w,resultY-4);
+      ctx.font='bold '+Math.floor(size*.8)+'px monospace';
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      function cell(col,y,height,bit,color) {
+        const x=col*size;
+        ctx.fillStyle=color;
+        ctx.fillRect(x,y,size-(size>=6 ? 1 : 0),height);
+        if(size>=8) {
+          ctx.fillStyle='#071a27';
+          ctx.fillText(bit,x+size/2,y+height/2);
+        }
+      }
+      // The first 1 is centred over the gap in row 2. Blank cells never enter XOR.
+      for(let row=1;row<=selected;row++) {
+        for(let col=selected-row;col<selected+row;col+=2) {
+          xor[col]^=1;
+          cell(col,(row-1)*size,size,1,row===selected ? '#79f0d4' : '#8dd6ff');
+        }
+      }
+      for(let col=0;col<width;col++) {
+        cell(col,resultY,resultH,xor[col],xor[col] ? '#ffdf70' : '#94a9b8');
+      }
+      const label=selected===1 ? 'XOR 1' : 'XOR 1–'+selected;
+      triangle.firstElementChild.textContent=label;
+      triangle.firstElementChild.style.lineHeight=resultH+'px';
+      canvas.setAttribute('aria-label','Треугольник из '+selected+' стр. '+label+' = '+xor.join(''));
+    }
     function draw() {
+      counter.textContent=selected+' / '+slider.max;
+      panel.dataset.topMode=mode;
+      for(const button of modes) button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
+      if(mode==='triangle') { drawTriangle(); return; }
       const sum=new Map();
       const matchOf=id=>current?.bitSet.has(id) ? current : matches?.get(id);
       for(let i=1;i<=selected;i++) {
@@ -681,7 +737,6 @@
           sum.set(position,entry);
         }
       }
-      counter.textContent=selected+' / '+slider.max;
       function line(el,label,values) {
         el.firstElementChild.textContent=label;
         const cells=document.createDocumentFragment();
@@ -707,6 +762,16 @@
       line(lines[1],'XOR 1–'+selected,sum);
     }
     const scroll=panel.querySelector('.ls-top-scroll'), play=panel.querySelector('[data-play]');
+    for(const button of modes) button.onclick=()=>{
+      pause();
+      mode=button.dataset.mode;
+      draw();
+      scroll.scrollLeft=(scroll.scrollWidth-scroll.clientWidth)/2;
+      save();
+    };
+    new ResizeObserver(()=>{
+      if(!panel.hidden && mode==='triangle' && scroll.clientWidth) drawTriangle();
+    }).observe(scroll);
     let timer=0, wheel=0, lastWheel=0;
     function select(next) {
       selected=clamp(next,1,rows.length-1);
@@ -757,6 +822,7 @@
     },{passive:false});
     return {
       selected:()=>selected,
+      mode:()=>mode,
       highlight(bits,hit) {
         matches=bits;
         current=hit;
@@ -826,7 +892,7 @@
       const s=resume.settings;
       for(const [name,value] of Object.entries({
         n:s.n,h:s.h,fit:+s.fit,vertical:+s.vertical,up:+s.upward,display:s.display,stage:s.stage,swing:+!!s.swing,cycle:+(s.cycle!==false),
-        topRow:s.topRow||1,unitTrace:+!!s.unitTrace,unitStep:s.unitStep||0,bitParity:+!!s.bitParity,parityMode:s.parityMode || 'both',accumulate:+!!s.accumulate,
+        topRow:s.topRow||1,topMode:s.topMode||'triangle',unitTrace:+!!s.unitTrace,unitStep:s.unitStep||0,bitParity:+!!s.bitParity,parityMode:s.parityMode || 'both',accumulate:+!!s.accumulate,
         binary:+s.binary,serial:+!!s.serial,checker:+!!s.checker,lift:+!!s.lift,ones:+!!s.ones,byBits:+!!s.byBits,oddRows:+!!(s.oddRows ?? s.powers),onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
         funnel:+s.funnel,pack:+s.packed,added:+s.added,stair:+s.stair,colors:+s.colors,
         bands:s.bands,step:s.step
@@ -914,7 +980,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1183" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1184" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1347,7 +1413,8 @@
     const serialButton=get('[data-serial]');
     let serial=query?.has('serial') ? query.get('serial')==='1' : !query?.has('display') && !!saved.serial;
     const topView=bitPane ? mountTopView(strip,
-      integer(query?.get('topRow') ?? (query?.has('display') ? 1 : saved.topRow),1,256,1),team.jump,save) : null;
+      integer(query?.get('topRow') ?? (query?.has('display') ? 1 : saved.topRow),1,256,1),team.jump,save,
+      query?.get('topMode') ?? (query?.has('display') ? 'triangle' : saved.topMode)) : null;
     const checkerButton=get('[data-checker]');
     checkerButton.hidden=!bitPane;
     let checker=bitPane && (query?.has('checker') ? query.get('checker')==='1' : !query?.has('display') && !!saved.checker);
@@ -1562,7 +1629,7 @@
       };
     }
     function settings() {
-      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,swing,unitTrace,unitStep,cycle,bitParity,parityMode,accumulate:accumulationOpen,topRow:topView?.selected(),binary,serial,checker,lift,ones,byBits,oddRows,onesStep,flow,crossAxis,
+      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,swing,unitTrace,unitStep,cycle,bitParity,parityMode,accumulate:accumulationOpen,topRow:topView?.selected(),topMode:topView?.mode(),binary,serial,checker,lift,ones,byBits,oddRows,onesStep,flow,crossAxis,
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
         bands:mode,step:stride};
     }

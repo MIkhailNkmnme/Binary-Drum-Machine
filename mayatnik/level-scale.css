@@ -800,6 +800,14 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     & .ls-top-scroll {
       overflow-x:auto; scrollbar-width:thin; scrollbar-color:#548097 #0c1a25;
     }
+    & .ls-top-controls .ls-top-mode button { width:auto; padding-inline:7px; }
+    &[data-top-mode="triangle"] .ls-crosses, &[data-top-mode="cross"] .ls-triangle { display:none; }
+    & .ls-triangle {
+      position:relative; width:max-content; margin-inline:auto; padding-inline:72px;
+      & canvas { display:block; image-rendering:pixelated; }
+      & strong { position:absolute; bottom:0; left:0; width:66px; text-align:right;
+        color:var(--gold); font:600 11px monospace; white-space:nowrap; }
+    }
     & .ls-crosses {
       --unit:clamp(9px,calc(32dvh / var(--slots)),16px);
       @supports (width:round(down,15px,1px)) {
