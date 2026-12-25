@@ -1520,7 +1520,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1217" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1218" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2172,37 +2172,33 @@
     const showSteps=()=>primary && firstLevel();
     let currentStep=integer(resume?.settings.currentStep ?? query?.get('currentStep'),1,n,1);
     let stepPreview=null;
-    // The two-column sequence and the four-column path share the original
-    // row IDs. Only the separate square at the right follows the current step.
+    // The four-column path shares the original row IDs. Only the
+    // separate square at the right follows the current step.
     const pathColumns=[1,4,2,3];
-    const leadWidth=2, movingSquare=leadWidth+pathColumns.length, stepsWidth=movingSquare+2;
-    // Both zeros are labels in row 0, outside the searchable data and totals.
-    function addScaleZeros() {
-      function place(at) {
-        const cell=document.createElement('span');
-        cell.className='ls-step-cell';
-        cell.setAttribute('data-even','');
-        cell.style.setProperty('--x',vertical ? at : 0);
-        cell.style.setProperty('--slot',vertical ? 0 : at);
-        cell.title='№ 0';
-        const digit=document.createElement('span');
-        digit.textContent='0';
-        cell.append(digit);
-        colorLevel(cell,0);
-        zeroRow.append(cell);
-      }
-      if(stepPreview) place(1);
+    const movingSquare=pathColumns.length, stepsWidth=movingSquare+2;
+    // The zero above 2 is a label outside the searchable data and totals.
+    function addScaleZero() {
       if(n<2) return;
       const section=sections[bandOf(2)];
       const line=contour(2,section).line;
       const moved=section.aligned?.locate(scaleId(2,line));
-      place(section.offset+(moved?.p ?? line));
+      const at=section.offset+(moved?.p ?? line);
+      const cell=document.createElement('span');
+      cell.className='ls-step-cell';
+      cell.setAttribute('data-even','');
+      cell.style.setProperty('--x',vertical ? at : 0);
+      cell.style.setProperty('--slot',vertical ? 0 : at);
+      cell.title='№ 0';
+      const digit=document.createElement('span');
+      digit.textContent='0';
+      cell.append(digit);
+      colorLevel(cell,0);
+      zeroRow.append(cell);
     }
     function mountSteps() {
       const head=document.createElement('div');
       head.className='ls-steps-head';
-      head.innerHTML='<b title="Шахматка. Нечётные слева, чётные справа">1·2</b>'+
-        '<b class="ls-path-title" title="Столбцы по кругу: 1, 4, 2, 3">'+pathColumns.join('·')+'</b>'+
+      head.innerHTML='<b class="ls-path-title" title="Столбцы по кругу: 1, 4, 2, 3">'+pathColumns.join('·')+'</b>'+
         '<div><output aria-live="polite"></output>'+
         '<button type="button" title="Предыдущий шаг" aria-label="Предыдущий шаг без следа">‹</button>'+
         '<button type="button" title="Следующий шаг" aria-label="Следующий шаг без следа">›</button></div>';
@@ -2259,18 +2255,14 @@
       forward.onclick=square.onclick=()=>move(1);
       update();
       function addRow(i) {
-        const lead=makeCell(track);
-        setCell(lead,i);
-        lead.style.setProperty('--slot',slotOf(i));
-        lead.title='№ '+i+(i%2 ? ' · слева' : ' · справа');
         // Even numbers occupy the lower right corner, odd ones the lower left.
         const column=pathColumns[(i-1)%pathColumns.length];
-        const box=makeSquare(leadWidth+column-1-Number(i%2===0));
+        const box=makeSquare(column-1-Number(i%2===0));
         box.style.setProperty('--y',slotOf(i)-1);
         const framed=makeCell(box);
         setCell(framed,i);
         framed.title='№ '+i+' · столбец '+column;
-        return {lead,box,framed};
+        return {box,framed};
       }
       return {movingCell,update,addRow};
     }
@@ -2482,10 +2474,7 @@
       }
       for(const [i,cell] of columns) {
         cell.setAttribute('aria-pressed',String(!!marked[i]));
-        if(cell.stepRow) {
-          cell.stepRow.lead.toggleAttribute('data-muted',!marked[i]);
-          cell.stepRow.framed.toggleAttribute('data-muted',!marked[i]);
-        }
+        cell.stepRow?.framed.toggleAttribute('data-muted',!marked[i]);
         if(cell.parentElement.tinyStrip) cell.parentElement.tinyStrip.paint();
         else if(movedGrid() || align) for(const bit of cell.parentElement.querySelectorAll('[data-code],.ls-packed-cell'))
           bit.toggleAttribute('data-muted',!marked[bit.dataset.n]);
@@ -3580,7 +3569,7 @@
         if(align && !comparing()) sections.forEach((section,b)=>{
           section.aligned=alignedBand(section,1+b*perBand);
         });
-        if(primary && numeric()) addScaleZeros();
+        if(primary && numeric()) addScaleZero();
         if(primary) team.refreshScaleSearch?.();
         if(bitPane) {
           if(checker || lift) topView.update(n,(i,put)=>{
@@ -3938,10 +3927,7 @@
       last=complete ? n : clamp(end,first,n);
       const lo=Math.max(1,first-2), hi=Math.min(n,last+2);
       for(const [i,cell] of columns) if(i<lo || i>hi) {
-        if(cell.stepRow) {
-          cell.stepRow.lead.remove();
-          cell.stepRow.box.remove();
-        }
+        cell.stepRow?.box.remove();
         cell.parentElement.remove();
         columns.delete(i);
         if(edgeCells.has(i)) {
@@ -4870,10 +4856,7 @@
     }
     function paintSearch(cell,i) {
       if(onePane) return;
-      if(cell.stepRow) {
-        paintStep(cell.stepRow.lead,i);
-        paintStep(cell.stepRow.framed,i);
-      }
+      if(cell.stepRow) paintStep(cell.stepRow.framed,i);
       const current=bitPane ? hoveredHit || hits[hit] : externalHit;
       if(primary && (externalScale || cell.hasAttribute('data-scale-search'))) {
         cell.toggleAttribute('data-scale-search',!!externalScale);
