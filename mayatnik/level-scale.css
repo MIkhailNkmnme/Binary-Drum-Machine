@@ -1176,11 +1176,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
           &:enabled:is(:hover,:focus-visible) { background:var(--gold); color:#09151e; }
         }
       }
-      & .ls-steps {
-        position:absolute; top:0; left:0; height:100%; width:calc(var(--steps-width) * var(--side));
-        writing-mode:horizontal-tb; pointer-events:none;
-        background:repeating-linear-gradient(to right,
-          transparent 0 calc(2 * var(--side) - 1px),#95aebd calc(2 * var(--side) - 1px) calc(2 * var(--side)));
+      & :is(.ls-steps,.ls-zero-row) {
         & .ls-step-cell {
           position:absolute; left:calc(var(--x) * var(--side)); top:calc(var(--slot,0) * var(--side));
           width:var(--side); height:var(--side); display:grid; place-items:center;
@@ -1192,6 +1188,12 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
           &[data-muted] { opacity:.44; }
           &:hover { outline:2px solid #00899d; outline-offset:-2px; }
         }
+      }
+      & .ls-steps {
+        position:absolute; top:0; left:0; height:100%; width:calc(var(--steps-width) * var(--side));
+        writing-mode:horizontal-tb; pointer-events:none;
+        background:repeating-linear-gradient(to right,
+          transparent 0 calc(2 * var(--side) - 1px),#95aebd calc(2 * var(--side) - 1px) calc(2 * var(--side)));
         & .ls-step-square {
           position:absolute; left:calc(var(--start) * var(--side)); top:calc(var(--y) * var(--side));
           width:calc(2 * var(--side)); height:calc(2 * var(--side));

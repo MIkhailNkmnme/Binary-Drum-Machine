@@ -1520,7 +1520,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1215" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1216" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2168,6 +2168,28 @@
     // row IDs. Only the separate square at the right follows the current step.
     const pathColumns=[1,4,2,3];
     const leadWidth=2, movingSquare=leadWidth+pathColumns.length, stepsWidth=movingSquare+2;
+    // Both zeros are labels in row 0, outside the searchable data and totals.
+    function addScaleZeros() {
+      function place(at) {
+        const cell=document.createElement('span');
+        cell.className='ls-step-cell';
+        cell.setAttribute('data-even','');
+        cell.style.setProperty('--x',vertical ? at : 0);
+        cell.style.setProperty('--slot',vertical ? 0 : at);
+        cell.title='№ 0';
+        const digit=document.createElement('span');
+        digit.textContent='0';
+        cell.append(digit);
+        colorLevel(cell,0);
+        zeroRow.append(cell);
+      }
+      if(stepPreview) place(1);
+      if(n<2) return;
+      const section=sections[bandOf(2)];
+      const line=contour(2,section).line;
+      const moved=section.aligned?.locate(scaleId(2,line));
+      place(section.offset+(moved?.p ?? line));
+    }
     function mountSteps() {
       const head=document.createElement('div');
       head.className='ls-steps-head';
@@ -2199,17 +2221,11 @@
       function setCell(cell,i) {
         cell.dataset.n=i;
         cell.toggleAttribute('data-even',i%2===0);
-        cell.toggleAttribute('data-muted',i!==0 && !marked[i]);
+        cell.toggleAttribute('data-muted',!marked[i]);
         cell.firstElementChild.textContent=i;
         cell.style.setProperty('--x',Number(i%2===0));
-        colorLevel(cell,i===0 ? 0 : branch(i));
+        colorLevel(cell,branch(i));
       }
-      // Only the leading pair has a visible zero, one row before number 1.
-      // Keep it outside the collection of positive rows and search matches.
-      const originCell=makeCell(track);
-      setCell(originCell,0);
-      originCell.style.setProperty('--slot',-1);
-      originCell.title='№ 0 · справа над 2';
       const square=makeSquare(movingSquare,'button');
       const movingCell=makeCell(square);
       square.type='button';
@@ -3555,6 +3571,7 @@
         if(align && !comparing()) sections.forEach((section,b)=>{
           section.aligned=alignedBand(section,1+b*perBand);
         });
+        if(primary && numeric()) addScaleZeros();
         if(primary) team.refreshScaleSearch?.();
         if(bitPane) {
           if(checker || lift) topView.update(n,(i,put)=>{
