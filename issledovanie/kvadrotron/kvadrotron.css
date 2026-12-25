@@ -1,4 +1,44 @@
-/* Кватротрон v0.001 · стили поля и пространственных видов. */
+/* Квадротрон v0.002 · таблица и пространственные виды. */
+:root{
+  color-scheme:dark;
+  --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
+  --secondary:#1b2c3b;--secondary-foreground:#d4e3f1;
+  --viz-series-1:#83baff;--viz-series-2:#ffbd78;--viz-series-3:#83deac;
+  --viz-series-4:#d5adff;--viz-series-5:#ffd975;
+  --gz-w:120px;--gz-h:24px;--gz-n:10px;--gz-bg:var(--secondary);--c:var(--viz-series-1)
+}
+*{box-sizing:border-box}
+body{margin:auto;max-width:1920px;padding:0 clamp(10px,2vw,32px) 24px;background:var(--background);color:var(--foreground);font:14px/1.4 "Segoe UI",system-ui,sans-serif}
+nav{display:flex;align-items:center;gap:18px;padding:12px 0;border-bottom:1px solid #2c4052;margin-bottom:12px;font-size:13px}
+nav a{color:#9ccfff;text-underline-offset:3px}
+nav span{margin-left:auto;color:var(--muted-foreground)}
+h1{font-size:clamp(20px,2vw,26px);line-height:1.2;margin:0 10px 0 0}
+.text-small,.form-label{color:var(--muted-foreground);font-size:12px}
+.tabular-nums{font-variant-numeric:tabular-nums}
+.viz-row,.form-check{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.form-label{display:block;max-width:100%}
+.form-check{cursor:pointer}
+select,input{accent-color:var(--c);max-width:100%;margin:0}
+select,input[type=number]{display:block;margin-top:3px;background:var(--secondary);color:var(--foreground);border:1px solid #395168;padding:3px 6px;border-radius:4px;font:inherit;font-size:13px;height:28px}
+input[type=number]{width:6em}
+input[type=range]{display:block;width:100%}
+.table-responsive{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.btn.gz-hx{isolation:isolate;justify-content:center;font-size:12px;font-weight:600;min-width:var(--gz-w);padding-inline:14px}
+.btn.gz-hx::before{z-index:-1}
+.btn.gz-hx:disabled{opacity:.45;cursor:default}
+.btn.gz-hx:focus-visible{background:var(--foreground)}
+.btn.gz-hx:is([aria-pressed=true],[aria-expanded=true]){background:var(--c);color:#081520}
+.btn.gz-hx:is([aria-pressed=true],[aria-expanded=true])::before{background:color-mix(in srgb,var(--c) 88%,white)}
+.btn.gz-hx:active::before{background:color-mix(in srgb,var(--c) 48%,var(--gz-bg))}
+.sq-group:has([data-layer="2"]){--c:var(--viz-series-3)}
+#sq-solo{--c:var(--viz-series-5)}
+.btn.gz-hx:is([data-size],[data-solo],#sq-more,#sq-less){min-width:54px;padding-inline:8px;--gz-n:7px}
+#sq-enter{min-width:190px}
+#sq-zoom-tools{padding-top:9px;border-top:1px solid #2c4052}
+#sq-pixels{min-width:82px;text-align:center}
+#sq-range{margin-left:auto}
+@media(pointer:coarse){:root{--gz-h:40px}select,input[type=number]{min-height:38px}}
+@media(max-width:560px){.viz-row{gap:5px}.sq-heading .viz-row{width:100%}.btn.gz-hx[data-mode]{min-width:0;flex:auto;padding-inline:9px;--gz-n:6px}}
 #scale-squares-25{--rule:color-mix(in srgb,var(--foreground) 18%,var(--background));--edge:color-mix(in srgb,var(--foreground) 75%,var(--background));--side:color-mix(in srgb,var(--viz-series-1) 75%,var(--foreground));--unit:27px}
 #scale-squares-25 .sq-grid{position:relative;width:calc(80px + (var(--cols) + 524) * var(--unit));margin-top:10px;isolation:isolate;font-size:12px;text-align:center;color:var(--foreground);background:var(--background)}
 #scale-squares-25 .sq-heading{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}

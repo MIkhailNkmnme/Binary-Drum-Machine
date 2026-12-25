@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101820">
+  <meta name="description" content="Пирамида из 256 рядов. Две шахматки, свёртка битов и пространственные проекции уровней от 2×2 до 256×256.">
+  <title>Квадротрон · Исследования Зеркалиуса · v0.002</title>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
+  <link rel="stylesheet" href="../../_js/grozd.css">
+  <link rel="stylesheet" href="kvadrotron.css?v=002">
+  <script defer src="kvadrotron.js?v=002"></script>
+</head>
+<body>
+<nav aria-label="Навигация">
+  <a href="../../">← Хаб</a>
+  <a href="../Zerkalius-issledovanie.html#kvadrotron">Исследования</a>
+  <span>v0.002</span>
+</nav>
+<main id="scale-squares-25">
+  <div class="sq-heading">
+    <h1>Квадротрон</h1>
+    <div class="viz-row" role="group" aria-label="Вид пирамиды">
+      <button type="button" class="btn gz-hx" data-mode="grid" aria-pressed="true">Таблица</button>
+      <button type="button" class="btn gz-hx" data-mode="top" aria-pressed="false">Сверху</button>
+      <button type="button" class="btn gz-hx" data-mode="side" aria-pressed="false">Сбоку</button>
+      <button type="button" class="btn gz-hx" data-mode="space" aria-pressed="false">3D</button>
+    </div>
+  </div>
+  <div class="viz-row">
+    <label class="form-label">Уровень
+      <select class="form-select" aria-label="Уровень">
+        <option selected>0</option><option>1</option><option>2</option>
+        <option>3</option><option>4</option><option>5</option>
+      </select>
+    </label>
+    <label class="form-label">Ряды
+      <select class="form-select" aria-label="Ряды" id="rows-256"></select>
+    </label>
+    <label class="form-label">Перейти к
+      <select class="form-select" aria-label="Позиции" id="columns-256"></select>
+    </label>
+    <label class="form-label">Шаг рамок
+      <select class="form-select" id="sq-step">
+        <option value="half" selected>Половина стороны</option>
+        <option value="full">Без перекрытия</option>
+        <option value="custom">Свой шаг</option>
+      </select>
+    </label>
+    <div id="sq-offsets" hidden>
+      <div class="viz-row">
+        <label class="form-label">Вниз, клеток
+          <input type="number" class="form-control" id="sq-dy" min="1" max="256" step="1" value="2">
+        </label>
+        <label class="form-label">Вбок, клеток
+          <input type="number" class="form-control" id="sq-dx" min="1" max="256" step="1" value="2">
+        </label>
+      </div>
+    </div>
+    <label class="form-label">Правило бита
+      <select class="form-select" id="sq-rule">
+        <option value="any">Хотя бы одна 1</option>
+        <option value="parity">Нечётное число единиц</option>
+        <option value="half">Не меньше половины</option>
+      </select>
+    </label>
+    <button type="button" class="btn gz-hx" id="sq-undo" disabled>↶ Отменить</button>
+    <button type="button" class="btn gz-hx" data-overview aria-pressed="false" aria-controls="sq-overview">Обзор рамок</button>
+    <output class="text-small tabular-nums"></output>
+  </div>
+  <div class="sq-options">
+    <div class="sq-group" role="group" aria-label="Первая шахматка в пирамиде">
+      <button type="button" class="btn gz-hx" data-layer="1" aria-pressed="true">1 · Нечётная</button>
+      <label class="form-check"><input type="checkbox" class="form-check-input" checked><span class="form-check-label">Фон 1</span></label>
+      <span class="sq-sample" data-board="1">Рамки</span>
+      <div class="viz-row" data-sizes="1"></div>
+    </div>
+    <div class="sq-group" role="group" aria-label="Вторая шахматка в пирамиде">
+      <button type="button" class="btn gz-hx" data-layer="2" aria-pressed="true">2 · Чётная</button>
+      <label class="form-check"><input type="checkbox" class="form-check-input" checked><span class="form-check-label">Фон 2</span></label>
+      <span class="sq-sample" data-board="2">Рамки</span>
+      <div class="viz-row" data-sizes="2"></div>
+    </div>
+    <div class="sq-group" role="group" aria-label="Один размер рамок для обеих шахматок">
+      <div class="sq-solo-label">
+        <button type="button" class="btn gz-hx" id="sq-enter" aria-expanded="false" aria-controls="sq-result">Перейти в уровень</button>
+      </div>
+      <div class="viz-row" id="sq-solo"></div>
+    </div>
+  </div>
+  <section id="sq-result" hidden aria-label="Пирамида выбранного уровня">
+    <div class="viz-row">
+      <strong id="sq-result-name"></strong>
+      <span class="text-small tabular-nums" id="sq-count" aria-live="polite"></span>
+    </div>
+    <span class="sq-result-color" hidden></span>
+    <canvas id="sq-map" class="cursor-interaction" role="img" aria-label="Все ряды в двух шахматках"></canvas>
+    <div class="viz-row text-small tabular-nums">
+      <label class="form-label">Ряд
+        <input type="number" min="1" max="256" step="1" value="1" class="form-control" id="sq-pick-row">
+      </label>
+      <label class="form-label">Бит
+        <input type="number" min="1" max="1" step="1" value="1" class="form-control" id="sq-pick-col">
+      </label>
+      <span id="sq-info" aria-live="polite"></span>
+    </div>
+  </section>
+  <div id="sq-overview" hidden>
+    <svg role="img" aria-label="Рамки пирамиды на всех 256 рядах" viewBox="-2 -2 516 261"></svg>
+  </div>
+  <section id="sq-space" hidden>
+    <div class="viz-row">
+      <label class="form-label">Расстояние между слоями <span id="sq-depth-value" class="tabular-nums"></span>
+        <input type="range" min="12" max="160" step="4" value="64" id="sq-depth" class="form-range">
+      </label>
+      <button type="button" class="btn gz-hx" id="sq-home">Исходный вид</button>
+      <span id="sq-volume-info" class="text-small tabular-nums" aria-live="polite"></span>
+    </div>
+    <canvas id="sq-volume" role="img" aria-label="Слои пирамиды"></canvas>
+    <div class="viz-row text-small">
+      <span class="sq-key" data-board="1">Шахматка 1</span>
+      <span class="sq-key" data-board="2">Шахматка 2</span>
+      <span id="sq-view-note"></span>
+    </div>
+  </section>
+  <div class="viz-row" id="sq-zoom-tools" role="group" aria-label="Масштаб пирамиды">
+    <button type="button" class="btn gz-hx" title="Уменьшить масштаб" id="sq-less" aria-label="Уменьшить масштаб">−</button>
+    <span id="sq-pixels" class="text-small tabular-nums" aria-live="polite"></span>
+    <button type="button" class="btn gz-hx" title="Увеличить масштаб" id="sq-more" aria-label="Увеличить масштаб">+</button>
+    <button type="button" class="btn gz-hx" title="Показать все 256 рядов" id="sq-fit">Вся пирамида</button>
+    <button type="button" class="btn gz-hx" title="Вернуться к редактированию ячеек" id="sq-edit">К таблице</button>
+    <span class="text-small tabular-nums" id="sq-range"></span>
+  </div>
+  <div id="sq-zoom" hidden><canvas role="img" aria-label="Пирамида с масштабированием"></canvas></div>
+  <div class="table-responsive">
+    <div role="grid" aria-label="Шкала. Редактируемые клетки" class="sq-grid tabular-nums"></div>
+  </div>
+</main>
+</body>
+</html>

@@ -1,6 +1,6 @@
-// Кватротрон v0.001 · черновик. Подключать после создания панели и таблицы.
+// Квадротрон v0.002 · таблица и пространственные проекции.
 (()=>{
-function savedState(){try{return JSON.parse(localStorage.getItem('kvatrotron:v1'))}catch{return null}}
+function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
 const modeButtons=[...host.querySelectorAll('[data-mode]')],space=host.querySelector('#sq-space'),volume=host.querySelector('#sq-volume');
 const depth=host.querySelector('#sq-depth'),home=host.querySelector('#sq-home'),zoomTools=host.querySelector('#sq-zoom-tools');
@@ -69,7 +69,7 @@ for(const row of host.querySelectorAll('[data-sizes]')){
  sizes.forEach((size,i)=>{
   if(!(phasesFor(size)&phase))return;
   const b=document.createElement('button');
-  b.type='button';b.className='btn';b.textContent='×'+size;
+  b.type='button';b.className='btn gz-hx';b.textContent='×'+size;
   b.dataset.size=size;b.dataset.phase=phase;
   if(i===0)b.dataset.boxes=phase;
   b.setAttribute('aria-label','Рамки '+size+'×'+size+', шахматка '+phase);
@@ -85,7 +85,7 @@ let boxMask=3,layerMask=3;
 const soloRow=host.querySelector('#sq-solo');
 const soloButtons=sizes.map((size,i)=>{
  const b=document.createElement('button');
- b.type='button';b.className='btn';b.textContent='×'+size;
+ b.type='button';b.className='btn gz-hx';b.textContent='×'+size;
  b.dataset.solo=size;
  const label='Только '+size+'×'+size+(size===256?' · одна рамка на 256 рядов':' · обе шахматки');
  b.setAttribute('aria-label',label);
@@ -384,7 +384,7 @@ function value(k){
 }
 function save(){
  const snapshot={modelContent:{level,left:left.checked,right:right.checked,start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,yaw,pitch,magnify,depth:depth.valueAsNumber},privateContent:{changes}};
- try{localStorage.setItem('kvatrotron:v1',JSON.stringify(snapshot))}catch{}
+ try{localStorage.setItem('kvadrotron:v1',JSON.stringify(snapshot))}catch{}
 }
 function clearHot(){
  hot?.classList.remove('box-start');
