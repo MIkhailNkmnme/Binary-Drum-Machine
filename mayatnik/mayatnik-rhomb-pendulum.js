@@ -53,6 +53,8 @@
   const hubSnapshot = hubPlayer && query.get("snapshot") === "1";
   const hubPreset = hubPlayer && new URLSearchParams(location.hash.slice(1)).get("preset");
   const hubPhasePreset = hubPreset === "level-bit-6-512" && query.get("phaseGrid") === "1";
+  // Speed 116 advances one step per screen refresh. Saved Hub links own their settings.
+  const hubStart = hubPhasePreset && !hubSnapshot ? {scale:1, step:4, speed:116} : null;
   const hubPhaseMenu = hubPhasePreset ? window.frameElement?.ownerDocument.getElementById("hubSidebarMenu") : null;
   let hubMenuEdge = hubPhaseMenu?.getBoundingClientRect().right || 0;
   const fieldActions = draftTwo || hubPlayer ? byId("romb-field-actions") : null;
@@ -3631,6 +3633,8 @@
       if (cycle && savedRun.cycle) Object.assign(cycle, savedRun.cycle, {lap: shared.lap});
     }
     if (bookEnabled && frameSequenceActive() && !keepScale && !shared?.cameras?.[0]) fitBook();
+    // Keep fitWindow for the phase tree and the Centre button, but open at native scale.
+    else if (hubStart && shared && shared === sharedScene && !keepScale) fit(hubStart.scale);
     else fit(fitWindow || (!shared && !keepScale && hasSeedRow()) ? null : initialScale);
     fitCoin(keepScale ? coinView.scale : null);
     if (savedRun) {
@@ -21918,7 +21922,12 @@
       const preset = window.MayatnikRhombVideoPresets?.find(item => item.id === params.get("preset"));
       // Only complete shared snapshots can bypass the legacy preset migrations.
       if (!preset?.sharedSnapshot) return;
-      return validateSharedScene(structuredClone(preset.scene));
+      const scene = validateSharedScene(structuredClone(preset.scene));
+      if (hubStart && preset.id === hubPreset) {
+        scene.settings.step = hubStart.step;
+        scene.settings.speed = hubStart.speed;
+      }
+      return scene;
     }
     if (code.length > shareCodeLimit || !/^[A-Za-z0-9_-]+$/.test(code)) throw Error("Ссылка повреждена.");
     const binary = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
