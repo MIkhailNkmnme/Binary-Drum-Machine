@@ -7,7 +7,7 @@
   const sizeKey='kvadrotron:buttons';
   try{
     const side=localStorage.getItem(sizeKey);
-    if(['32','64','128'].includes(side))buttons.value=side;
+    if(['16','32','64','128'].includes(side))buttons.value=side;
   }catch{}
   function buttonSize(){
     host.dataset.buttons=buttons.value;
@@ -19,9 +19,15 @@
     try{localStorage.setItem(sizeKey,buttons.value)}catch{}
   };
   const icons={
+    diamond:'M8 1L15 8L8 15L1 8Z',
+    'sq-axes':'M1 15L8 8H15M13 6L15 8L13 10M8 8V1M6 3L8 1L10 3M1 12V15H4',
     grid:'M1 1H15V15H1Z M1 6H15M1 10H15M6 1V15M10 1V15',
     top:'M2 7H14V15H2Z M8 0V5M5 2L8 5L11 2',
     side:'M7 2H15V14H7Z M0 8H5M2 5L5 8L2 11',
+    right:'M1 2H9V14H1Z M16 8H11M14 5L11 8L14 11',
+    bottom:'M2 1H14V9H2Z M8 16V11M5 14L8 11L11 14',
+    front:'M1 1H15V15H1Z M5 8H11M8 5V11',
+    rear:'M1 1H15V15H1Z M5 5L11 11M11 5L5 11',
     space:'M8 1L15 5V12L8 15L1 12V5Z M1 5L8 8L15 5M8 8V15',
     layers:'M1 2H15M1 6H15M1 10H15M1 14H15',
     cross:'M6 1H10V6H15V10H10V15H6V10H1V6H6Z',
@@ -36,7 +42,7 @@
     if(b.id==='sq-enter')continue;
     const label=b.getAttribute('aria-label')||b.title||b.textContent;
     b.title=label;b.setAttribute('aria-label',label);
-    const key=b.dataset.mode||b.dataset.shape||(b.hasAttribute('data-overview')?'overview':
+    const key=b.dataset.mode==='back'?'rear':b.dataset.mode||b.dataset.shape||(b.hasAttribute('data-overview')?'overview':
       ['sq-back','sq-hide-overview'].includes(b.id)?'back':b.id);
     if(!icons[key]&&!b.dataset.layer)continue;
     const caption=document.createElement('span');
@@ -54,6 +60,51 @@
     }
     b.append(caption);
   }
+  // Списки хранят значения и прежние обработчики. Все варианты видны одновременно.
+  const captions={
+    'sq-step':['Половина\nстороны','Без\nперекрытия','Свой\nшаг'],
+    'sq-rule':['Хотя бы\nодна 1','Нечётное\nчисло\nединиц','Не меньше\nполовины'],
+    'color-mode':['Исходная','ЧБ-серая','Своя'],
+    'color-board':['1\nНечётная','2\nЧётная']
+  };
+  for(const field of host.querySelectorAll('#controls-settings select')){
+    const label=field.labels[0],id=field.id;
+    const title=id==='columns-256'?'Столбцы':label.firstChild.textContent.trim();
+    const group=document.createElement('div'),heading=document.createElement('span');
+    const row=document.createElement('div');
+    group.className='sq-setting';
+    group.hidden=label.hidden;
+    group.setAttribute('role','group');
+    group.setAttribute('aria-label',title);
+    heading.className='sq-setting-name';heading.textContent=title;
+    row.className='sq-choices';
+    const range=id==='rows-256'||id==='columns-256';
+    row.toggleAttribute('data-range',range);
+    row.toggleAttribute('data-wide',!!captions[id]);
+    label.replaceWith(group);
+    field.hidden=true;
+    group.append(heading,field,row);
+    for(const [i,option] of Array.from(field.options).entries()){
+      const button=document.createElement('button');
+      button.type='button';button.className='btn';
+      button.title=title+' · '+option.text;
+      button.setAttribute('aria-label',button.title);
+      button.textContent=captions[id]?.[i]??(id==='color-size'?option.value:
+        range?option.text.replace('–','–\n'):option.text);
+      button.onclick=()=>{
+        if(field.selectedIndex===i)return;
+        field.selectedIndex=i;
+        field.dispatchEvent(new Event('change',{bubbles:true}));
+      };
+      row.append(button);
+    }
+    const sync=()=>Array.from(row.children).forEach((button,i)=>{
+      button.setAttribute('aria-pressed',String(i===field.selectedIndex));
+    });
+    field.addEventListener('change',sync);
+    if(range)host.addEventListener('positionsync',sync);
+    sync();
+  }
   const fieldTitle=host.querySelector('.sq-field-title');
   const panels=[...host.querySelectorAll('.sq-panel')];
   const limit=n=>Math.max(0,Math.min(1,n));
@@ -61,7 +112,8 @@
   let front=20;
   for(const panel of panels){
     const id=panel.dataset.panel;
-    const handle=panel.querySelector('.sq-handle');
+    const views=id==='views';
+    const handle=views?panel:panel.querySelector('.sq-handle');
     const grip=panel.querySelector('.sq-grip');
     const toggle=panel.querySelector('.sq-toggle');
     const tray=panel.querySelector('.sq-tray');
@@ -80,6 +132,14 @@
       return [w,Math.max(0,host.clientHeight-handle.offsetHeight-top),top];
     };
     function layout(){
+      if(views){
+        const [w,,top]=area();
+        panel.style.maxHeight='calc(100% - '+top+'px)';
+        panel.style.left=Math.round(w*pos.x)+'px';
+        panel.style.top=(top+Math.round(pos.y*Math.max(0,host.clientHeight-panel.offsetHeight-top)))+'px';
+        panel.style.right=panel.style.bottom='auto';
+        return;
+      }
       const [w,h,top]=area();
       // Координаты относятся только к заголовку, независимо от высоты содержимого.
       const above=Math.round(h*pos.y),below=h-above;
@@ -92,6 +152,7 @@
       panel.style.right='auto';
     }
     function fold(){
+      if(views){pos.closed=false;layout();return}
       tray.hidden=pos.closed;
       if(!pos.headerAnchor){
         // Перенос сохранённых позиций из прежней системы координат.
@@ -126,26 +187,37 @@
     const raise=()=>panel.style.zIndex=String(++front);
     panel.addEventListener('pointerdown',raise);
     panel.addEventListener('focusin',raise);
-    toggle.onclick=()=>{pos.closed=!pos.closed;fold();save()};
+    if(toggle)toggle.onclick=()=>{pos.closed=!pos.closed;fold();save()};
+    let moved=false;
+    if(views)panel.addEventListener('click',e=>{
+      if(moved&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+      moved=false;
+    },true);
     handle.onpointerdown=e=>{
-      if(toggle.contains(e.target))return;
+      if(toggle?.contains(e.target)||e.target.closest('a'))return;
       if(e.button!==0||drag)return;
-      drag={id:e.pointerId,x:e.clientX-panel.offsetLeft,y:e.clientY-handle.getBoundingClientRect().top};
-      handle.setPointerCapture(e.pointerId);
+      moved=false;
+      drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX-panel.offsetLeft,y:e.clientY-handle.getBoundingClientRect().top};
+      const target=views?e.target.closest('button')||panel:handle;
+      target.setPointerCapture(e.pointerId);
     };
     handle.onpointermove=e=>{
-      if(drag?.id===e.pointerId)move(e.clientX-drag.x,e.clientY-drag.y);
+      if(drag?.id!==e.pointerId)return;
+      if(views&&!moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return;
+      moved=true;
+      move(e.clientX-drag.x,e.clientY-drag.y);
     };
     handle.onlostpointercapture=()=>{drag=null;save()};
-    grip.onkeydown=e=>{
+    (grip||panel).onkeydown=e=>{
+      if(views&&!e.altKey)return;
       const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
       if(!v)return;
       e.preventDefault();
       const d=e.shiftKey?1:16;
       move(panel.offsetLeft+d*v[0],handle.getBoundingClientRect().top+d*v[1]);save();
     };
-    handle.ondblclick=e=>{if(!toggle.contains(e.target)){pos=initial();fold();save()}};
-    grip.onclick=e=>{if(e.detail===0)toggle.click()};
+    if(!views)handle.ondblclick=e=>{if(!toggle.contains(e.target)){pos=initial();fold();save()}};
+    if(grip)grip.onclick=e=>{if(e.detail===0)toggle.click()};
     load();
     compact.addEventListener('change',load);
     const observer=new ResizeObserver(layout);
