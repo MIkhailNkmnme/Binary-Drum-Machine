@@ -144,7 +144,7 @@
   <script defer src="rhomb-bit-tape.js?v=1194"></script>
   <script defer src="rhomb-rank-tape.js?v=1199"></script>
   <script defer src="rhomb-ranks.js?v=1201"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1228"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1229"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -4040,6 +4040,16 @@
     #romb-sound-note {line-height:19px!important}
   </style>
   <link rel="stylesheet" href="rhomb-serp-controls.css?v=1203">
+  <style>
+    @supports not (color:color-mix(in srgb,black,white)) {
+      .romb-draft-two .romb-control-group::before { background:#182735; }
+      .romb-draft-two .romb-foldable .zgh-head:focus-visible { background:#304354; }
+      .romb-draft-two .gz-ic, .romb-draft-two .gz-sl .gz-a { color:var(--c); }
+      .romb-draft-two .gz-hx.gz-pair:not(.gz-rainbow) { background:#465460 !important; }
+      .romb-draft-two .gz-hx.gz-pair.romb-bit-palette::before { background:var(--c) !important; }
+      .romb-draft-two .romb-bit-palette > :is(button,details:last-of-type) { border-inline-start:1px solid #54788c; }
+    }
+  </style>
   <script defer src="../_js/serp-button-text.js?v=1058"></script>
 </head>
 <body>

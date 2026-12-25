@@ -281,6 +281,7 @@ def main():
                     str(draft), str(draft.parent)], cwd=root, check=True)
     from player_offline import build_reader
     build_reader(output, draft)
+    subprocess.run(['node', str(root / 'tools/romb-tablet/flat-css.cjs'), str(draft.parent)], cwd=root, check=True)
     icon_pages = site_icons(output)
     redirects = {('/' + name): item['url'] for name, item in excluded.items()}
     (output / 'asset-redirects.json').write_text(json.dumps(redirects, ensure_ascii=False) + '\n', encoding='utf-8')
