@@ -7531,14 +7531,20 @@
         Math.max(1,(page ? innerHeight : screen.height)-100)*dpr/height);
       return limitPixelScale(available>=1 ? Math.floor(available) : 1/Math.ceil(1/available),view);
     }
-    if (fitWindow && camera === view && camera.scale === null && zoomMode === "plain" && !camera.gifCrop.enabled) {
+    const fitConstruction = page && constructionActive() && camera.scale === null && !camera.gifCrop.enabled &&
+      !options.fourSource && !options.fourCenter && !fieldWave?.values && !turn;
+    if (fitConstruction || (fitWindow && camera === view && camera.scale === null && zoomMode === "plain" && !camera.gifCrop.enabled)) {
       // A scrolling page normally fits width only. Use viewport height here,
       // independent of the canvas height left by the previous scene.
       const footer = page ? parseFloat(fieldBoard.style.getPropertyValue("--romb-bottom-space")) || 42 : 0;
-      const height = page ? innerHeight - footer : screen.height;
+      const header = fitConstruction ? Math.max(0,byId("romb-top-play")?.getBoundingClientRect().bottom || 0)+2 : 0;
+      const height = page ? Math.max(1,innerHeight - footer - header) : screen.height;
       const span = turn && fieldTurn.odd ? bounds.right - bounds.left : bounds.bottom - bounds.top;
       const available = Math.min(across, Math.floor(height * dpr) / span);
-      if (available > 0) return available >= 1 ? Math.min(maxPixelScale,Math.floor(available)) : 1 / Math.ceil(1 / available);
+      if (available > 0) {
+        const scale=available >= 1 ? Math.min(maxPixelScale,Math.floor(available)) : 1 / Math.ceil(1 / available);
+        return fitConstruction ? limitPixelScale(scale,camera) : scale;
+      }
     }
     const available = page && !constructionActive() && !camera.gifCrop.enabled && !isolatedAssembly() && selectedAssembly !== "four" ? across
       : Math.min(across, Math.round((page ? innerHeight : screen.height) * dpr) /
@@ -14132,8 +14138,14 @@
       const fitBox=compact ? {left:0,top:0,
         right:fieldTurn?.odd ? stripBox.fitHeight : stripBox.fitWidth,
         bottom:fieldTurn?.odd ? stripBox.fitWidth : stripBox.fitHeight} : middle;
-      const stripFit=fitBox ? stripFitScale(fitBox,bounds,ratio) : Infinity;
+      let stripFit=fitBox ? stripFitScale(fitBox,bounds,ratio) : Infinity;
       if (compact) {
+        // The strip has its own zoom. Its initial preview must fit between
+        // the players even when the standalone camera defaults to 1:1.
+        const rows=fieldTurn?.odd ? viewWidth : viewHeight;
+        const room=Math.max(1,Math.floor(stripBox.viewportHeight*ratio));
+        if (zoomMode!=="locked" && !zoomLocks[zoomWorkspace()] && rows*stripFit>room)
+          stripFit=1/Math.ceil(rows/room);
         if (stripZoom!==null) stripZoom=limitPixelScale(stripZoom,view);
         selectedScale=stripShownScale=stripZoom ?? stripFit;
         const unit=selectedScale/ratio;

@@ -595,6 +595,7 @@
       if (!(scale>0) || !Number.isFinite(scale)) return;
       if (fieldScale===scale && autoFit===fit && displayW===width && displayH===height) return;
       if (width!==displayW) panX=0;
+      if (height!==displayH) scrollHeightKey=0;
       displayW=width;
       displayH=height;
       fieldScale=scale;
@@ -1084,7 +1085,7 @@
       const halfView=Math.min(width/2,fieldW/2+Math.abs(panX));
       updateArea({column:false,mixOnly,left:x-halfView,right:x+halfView,top:visibleTop,
         bottom:Math.max(visibleTop,Math.min(frame.bottom-2,y+fieldH)),playerTop:frame.bottom,
-        fitWidth,fitHeight,centerX:x+panX,centerY:y+fieldH/2});
+        fitWidth,fitHeight,viewportHeight:Math.max(1,Math.min(h,below)-2),centerX:x+panX,centerY:y+fieldH/2});
     }
     function arrange(){
       if (!isOpen() || !cards.length || !bounds.length) return;
