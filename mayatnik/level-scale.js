@@ -1520,7 +1520,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1214" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1215" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1656,7 +1656,7 @@
         <div class="ls-view" role="region" aria-label="Числа и ряды вложенной чётности">
           <div class="ls-sheet">
             <div class="ls-rows"><div class="ls-row-labels"></div></div>
-            <div class="ls-zero-row" aria-label="Строка 0, пусто"></div>
+            <div class="ls-zero-row" aria-label="Строка 0"></div>
             <div class="ls-plane" tabindex="-1" role="group" aria-label="Числа по порядку"></div>
           </div>
         </div>
@@ -2199,11 +2199,17 @@
       function setCell(cell,i) {
         cell.dataset.n=i;
         cell.toggleAttribute('data-even',i%2===0);
-        cell.toggleAttribute('data-muted',!marked[i]);
+        cell.toggleAttribute('data-muted',i!==0 && !marked[i]);
         cell.firstElementChild.textContent=i;
         cell.style.setProperty('--x',Number(i%2===0));
-        colorLevel(cell,branch(i));
+        colorLevel(cell,i===0 ? 0 : branch(i));
       }
+      // Only the leading pair has a visible zero, one row before number 1.
+      // Keep it outside the collection of positive rows and search matches.
+      const originCell=makeCell(track);
+      setCell(originCell,0);
+      originCell.style.setProperty('--slot',-1);
+      originCell.title='№ 0 · справа над 2';
       const square=makeSquare(movingSquare,'button');
       const movingCell=makeCell(square);
       square.type='button';
