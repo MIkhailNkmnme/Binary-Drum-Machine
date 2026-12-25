@@ -904,7 +904,6 @@ window.RhombTransport = (() => {
                 const y=button.top-anchor.top-brandAnchor.clientTop, bottom=y+button.height;
                 const edge=Math.max(bottom,innerHeight-anchor.top-brandAnchor.clientTop);
                 const first=trackX+sliderThumbX(track.width,0);
-                speedFace.setAttribute("d",`M${first} ${y+.5} H${to} L${right-.5} ${bottom} H${first-reset.width/2} Z`);
                 ticks.setAttribute("d",Array.from({length:intervals+1},(_,i)=>
                   `M${first+(to-first)*i/intervals} ${y+1}v${i%3?2:4}`).join(" "));
                 // Follow the upper halves of the two diamonds. The spaces above
@@ -921,9 +920,17 @@ window.RhombTransport = (() => {
                   rim+=" L"+(r.left-ox+r.width/2)+" "+y+" L"+(r.right-ox)+" "+(y+r.height/2);
                   previousRight=r.right;
                 }
-                if(rim)rim+=" V"+y;
+                // Extend only the stroke above the left half of Step.
+                const step=tips[0],last=tips[tips.length-1];
+                const cap=step ? " M"+(step.left-ox)+" "+y+" h"+(step.width/2) : "";
+                // Cut both backing layers to the same slope from the right-hand
+                // tip of П to the first tick. The speed and frame hit areas stay put.
+                const shoulder=last && first>last.right-ox;
+                const corner=shoulder ? " L"+(last.right-ox)+" "+(y+last.height/2) : "";
+                if(rim)rim+=shoulder ? " L"+first+" "+y : " V"+y;
+                speedFace.setAttribute("d",`M${first} ${y+.5} H${to} L${right-.5} ${bottom} H${first-reset.width/2}${corner} Z`);
                 panel.firstElementChild.setAttribute("d",
-                  "M"+left+" "+edge+" V"+bottom+" L"+from+" "+y+rim+" H"+to+" L"+right+" "+bottom+" V"+edge+" Z");
+                  "M"+left+" "+edge+" V"+bottom+" L"+from+" "+y+rim+" H"+to+" L"+right+" "+bottom+" V"+edge+" Z"+cap);
               } else {
                 brandAnchor.style.setProperty("--reset-start", left+"px");
                 brandAnchor.style.setProperty("--reset-half", reset.width/2+"px");
