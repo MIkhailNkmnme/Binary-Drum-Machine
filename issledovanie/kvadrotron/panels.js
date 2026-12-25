@@ -2,6 +2,58 @@
 (()=>{
   'use strict';
   const host=document.getElementById('scale-squares-25');
+  // 1 px разделитель, шаг 4, знак 16, ручки 32. Размер включает обе стороны рамки.
+  const buttons=host.querySelector('#sq-buttons');
+  const sizeKey='kvadrotron:buttons';
+  try{
+    const side=localStorage.getItem(sizeKey);
+    if(['32','64','128'].includes(side))buttons.value=side;
+  }catch{}
+  function buttonSize(){
+    host.dataset.buttons=buttons.value;
+    host.style.setProperty('--button',buttons.value+'px');
+  }
+  buttonSize();
+  buttons.onchange=()=>{
+    buttonSize();
+    try{localStorage.setItem(sizeKey,buttons.value)}catch{}
+  };
+  const icons={
+    grid:'M1 1H15V15H1Z M1 6H15M1 10H15M6 1V15M10 1V15',
+    top:'M2 7H14V15H2Z M8 0V5M5 2L8 5L11 2',
+    side:'M7 2H15V14H7Z M0 8H5M2 5L5 8L2 11',
+    space:'M8 1L15 5V12L8 15L1 12V5Z M1 5L8 8L15 5M8 8V15',
+    layers:'M1 2H15M1 6H15M1 10H15M1 14H15',
+    cross:'M6 1H10V6H15V10H10V15H6V10H1V6H6Z',
+    'sq-home':'M3 7A6 6 0 1 1 4 13M3 2V7H8',
+    'sq-undo':'M1 6H10A5 5 0 0 1 10 16M6 1L1 6L6 11',
+    'sq-fit':'M1 6V1H6M10 1H15V6M15 10V15H10M6 15H1V10M5 11L8 5L11 11Z',
+    'sq-edit':'M2 10L11 1L15 5L6 14L1 15Z M9 3L13 7',
+    overview:'M1 1H10V10H1Z M6 6H15V15H6Z',
+    back:'M8 2L2 8L8 14M2 8H15'
+  };
+  for(const b of host.querySelectorAll('button.btn')){
+    if(b.id==='sq-enter')continue;
+    const label=b.getAttribute('aria-label')||b.title||b.textContent;
+    b.title=label;b.setAttribute('aria-label',label);
+    const key=b.dataset.mode||b.dataset.shape||(b.hasAttribute('data-overview')?'overview':
+      ['sq-back','sq-hide-overview'].includes(b.id)?'back':b.id);
+    if(!icons[key]&&!b.dataset.layer)continue;
+    const caption=document.createElement('span');
+    caption.textContent=b.textContent;
+    b.replaceChildren();
+    if(b.dataset.layer){
+      const n=document.createElement('b');
+      n.textContent=b.dataset.layer;
+      b.append(n);
+    }else{
+      const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+      svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');
+      const path=document.createElementNS(ns,'path');
+      path.setAttribute('d',icons[key]);svg.append(path);b.append(svg);
+    }
+    b.append(caption);
+  }
   const panels=[...host.querySelectorAll('.sq-panel')];
   const limit=n=>Math.max(0,Math.min(1,n));
   const compact=matchMedia('(max-width: 860px), (max-height: 530px)');
@@ -15,7 +67,7 @@
     const initial=()=>({
       x:Number(id==='settings'||id==='scale'),
       y:Number(id==='levels'||id==='scale'),
-      closed:compact.matches||id==='settings'||(id==='levels'&&host.clientWidth<1100)
+      closed:compact.matches||id==='settings'||(id==='levels'&&host.clientWidth<(host.querySelector('#sq-space').hidden?1100:1460))
     });
     let pos,drag;
     const area=()=>[Math.max(0,host.clientWidth-panel.offsetWidth-12),Math.max(0,host.clientHeight-panel.offsetHeight-12)];
@@ -54,15 +106,17 @@
     panel.addEventListener('pointerdown',raise);
     panel.addEventListener('focusin',raise);
     toggle.onclick=()=>{pos.closed=!pos.closed;fold();save()};
-    grip.onpointerdown=e=>{
+    const handle=panel.querySelector('.sq-handle');
+    handle.onpointerdown=e=>{
+      if(toggle.contains(e.target))return;
       if(e.button!==0||drag)return;
       drag={id:e.pointerId,x:e.clientX-panel.offsetLeft,y:e.clientY-panel.offsetTop};
-      grip.setPointerCapture(e.pointerId);
+      handle.setPointerCapture(e.pointerId);
     };
-    grip.onpointermove=e=>{
+    handle.onpointermove=e=>{
       if(drag?.id===e.pointerId)move(e.clientX-drag.x,e.clientY-drag.y);
     };
-    grip.onlostpointercapture=()=>{drag=null;save()};
+    handle.onlostpointercapture=()=>{drag=null;save()};
     grip.onkeydown=e=>{
       const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
       if(!v)return;
@@ -70,7 +124,7 @@
       const d=e.shiftKey?1:16;
       move(panel.offsetLeft+d*v[0],panel.offsetTop+d*v[1]);save();
     };
-    grip.ondblclick=()=>{pos=initial();fold();save()};
+    handle.ondblclick=e=>{if(!toggle.contains(e.target)){pos=initial();fold();save()}};
     grip.onclick=e=>{if(e.detail===0)toggle.click()};
     load();
     compact.addEventListener('change',load);

@@ -4,42 +4,46 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
-  <meta name="description" content="Пирамида из 256 рядов. Две шахматки, свёртка битов и пространственные проекции уровней от 2×2 до 256×256.">
-  <title>Квадротрон · Исследования Зеркалиуса · v0.003</title>
+  <meta name="description" content="Пирамида из 256 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
+  <title>Квадротрон · Исследования Зеркалиуса · v0.004</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=003">
-  <script defer src="kvadrotron.js?v=003"></script>
-  <script defer src="panels.js?v=003"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=004">
+  <script defer src="kvadrotron.js?v=004"></script>
+  <script defer src="panels.js?v=004"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <section class="sq-panel" data-panel="views" aria-label="Виды">
     <header class="sq-handle">
-      <button class="sq-grip" type="button" title="Переместить группу «Виды» мышью или стрелками" aria-label="Переместить группу «Виды»"><span aria-hidden="true">⠿</span> Виды</button>
+      <button class="sq-grip" type="button" title="Переместить группу «Виды» мышью или стрелками" aria-label="Переместить группу «Виды»"><span aria-hidden="true">⠿</span></button>
+      <strong>Виды</strong>
       <button class="sq-toggle" type="button" aria-expanded="true" aria-controls="controls-views" aria-label="Свернуть группу «Виды»">−</button>
     </header>
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
     <h1>Квадротрон</h1>
-    <div class="viz-row" role="group" aria-label="Вид пирамиды">
+    <div class="viz-row" role="group" aria-label="Проекция и форма пирамиды">
       <button type="button" class="btn gz-hx" data-mode="grid" aria-pressed="true">Таблица</button>
       <button type="button" class="btn gz-hx" data-mode="top" aria-pressed="false">Сверху</button>
       <button type="button" class="btn gz-hx" data-mode="side" aria-pressed="false">Сбоку</button>
       <button type="button" class="btn gz-hx" data-mode="space" aria-pressed="false">3D</button>
+      <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" title="Полосы сверху, разнесённые слои в 3D">Полосы</button>
+      <button type="button" class="btn gz-hx" data-shape="cross" aria-pressed="false" title="Две пирамиды из кубиков на общей вертикальной оси">Крест</button>
     </div>
   </div>
 <nav aria-label="Навигация">
   <a href="../../">← Хаб</a>
   <a href="../Zerkalius-issledovanie.html#kvadrotron">Исследования</a>
-  <span>v0.003</span>
+  <span>v0.004</span>
 </nav>
     </div>
   </section>
   <section class="sq-panel" data-panel="settings" aria-label="Настройки">
     <header class="sq-handle">
-      <button class="sq-grip" type="button" title="Переместить группу «Настройки» мышью или стрелками" aria-label="Переместить группу «Настройки»"><span aria-hidden="true">⠿</span> Настройки</button>
+      <button class="sq-grip" type="button" title="Переместить группу «Настройки» мышью или стрелками" aria-label="Переместить группу «Настройки»"><span aria-hidden="true">⠿</span></button>
+      <strong>Настройки</strong>
       <button class="sq-toggle" type="button" aria-expanded="true" aria-controls="controls-settings" aria-label="Свернуть группу «Настройки»">−</button>
     </header>
     <div class="sq-tray" id="controls-settings">
@@ -80,34 +84,39 @@
         <option value="half">Не меньше половины</option>
       </select>
     </label>
-    <button type="button" class="btn gz-hx" id="sq-undo" disabled>↶ Отменить</button>
-    <button type="button" class="btn gz-hx" data-overview aria-pressed="false" aria-controls="sq-overview">Обзор рамок</button>
+    <label class="form-label">Кнопки
+      <select class="form-select" id="sq-buttons" aria-label="Сторона кнопки в пикселях">
+        <option value="32">32 × 32</option><option value="64" selected>64 × 64</option><option value="128">128 × 128</option>
+      </select>
+    </label>
+    <button type="button" class="btn gz-hx" id="sq-undo" disabled>Отменить</button>
+    <button type="button" class="btn gz-hx" data-overview aria-pressed="false" aria-controls="sq-overview" title="Обзор рамок">Рамки</button>
     <output class="text-small tabular-nums"></output>
   </div>
     </div>
   </section>
   <section class="sq-panel" data-panel="levels" aria-label="Уровни">
     <header class="sq-handle">
-      <button class="sq-grip" type="button" title="Переместить группу «Уровни» мышью или стрелками" aria-label="Переместить группу «Уровни»"><span aria-hidden="true">⠿</span> Уровни</button>
+      <button class="sq-grip" type="button" title="Переместить группу «Уровни» мышью или стрелками" aria-label="Переместить группу «Уровни»"><span aria-hidden="true">⠿</span></button>
+      <strong>Уровни</strong>
       <button class="sq-toggle" type="button" aria-expanded="true" aria-controls="controls-levels" aria-label="Свернуть группу «Уровни»">−</button>
     </header>
     <div class="sq-tray" id="controls-levels">
   <div class="sq-options">
     <div class="sq-group" role="group" aria-label="Первая шахматка в пирамиде">
-      <button type="button" class="btn gz-hx" data-layer="1" aria-pressed="true">1 · Нечётная</button>
-      <label class="form-check"><input type="checkbox" class="form-check-input" checked><span class="form-check-label">Фон 1</span></label>
-      <span class="sq-sample" data-board="1">Рамки</span>
+      <button type="button" class="btn gz-hx" data-layer="1" aria-pressed="true" title="Шахматка 1 · Нечётные ряды">Нечётная</button>
+      <label class="form-check" title="Фон шахматки 1"><input aria-label="Фон шахматки 1" type="checkbox" class="form-check-input" checked><span class="form-check-label">Фон 1</span></label>
       <div class="viz-row" data-sizes="1"></div>
     </div>
     <div class="sq-group" role="group" aria-label="Вторая шахматка в пирамиде">
-      <button type="button" class="btn gz-hx" data-layer="2" aria-pressed="true">2 · Чётная</button>
-      <label class="form-check"><input type="checkbox" class="form-check-input" checked><span class="form-check-label">Фон 2</span></label>
-      <span class="sq-sample" data-board="2">Рамки</span>
+      <button type="button" class="btn gz-hx" data-layer="2" aria-pressed="true" title="Шахматка 2 · Чётные ряды">Чётная</button>
+      <label class="form-check" title="Фон шахматки 2"><input aria-label="Фон шахматки 2" type="checkbox" class="form-check-input" checked><span class="form-check-label">Фон 2</span></label>
       <div class="viz-row" data-sizes="2"></div>
     </div>
     <div class="sq-group" role="group" aria-label="Один размер рамок для обеих шахматок">
       <div class="sq-solo-label">
         <button type="button" class="btn gz-hx" id="sq-enter" aria-expanded="false" aria-controls="sq-result">Перейти в уровень</button>
+        <span>Один<br>размер</span>
       </div>
       <div class="viz-row" id="sq-solo"></div>
     </div>
@@ -116,16 +125,17 @@
   </section>
   <section class="sq-panel" data-panel="scale" aria-label="Масштаб">
     <header class="sq-handle">
-      <button class="sq-grip" type="button" title="Переместить группу «Масштаб» мышью или стрелками" aria-label="Переместить группу «Масштаб»"><span aria-hidden="true">⠿</span> Масштаб</button>
+      <button class="sq-grip" type="button" title="Переместить группу «Масштаб» мышью или стрелками" aria-label="Переместить группу «Масштаб»"><span aria-hidden="true">⠿</span></button>
+      <strong>Масштаб</strong>
       <button class="sq-toggle" type="button" aria-expanded="true" aria-controls="controls-scale" aria-label="Свернуть группу «Масштаб»">−</button>
     </header>
     <div class="sq-tray" id="controls-scale">
   <div class="viz-row" id="sq-zoom-tools" role="group" aria-label="Масштаб пирамиды">
     <button type="button" class="btn gz-hx" title="Уменьшить масштаб" id="sq-less" aria-label="Уменьшить масштаб">−</button>
-    <span id="sq-pixels" class="text-small tabular-nums" aria-live="polite"></span>
     <button type="button" class="btn gz-hx" title="Увеличить масштаб" id="sq-more" aria-label="Увеличить масштаб">+</button>
-    <button type="button" class="btn gz-hx" title="Показать все 256 рядов" id="sq-fit">Вся пирамида</button>
-    <button type="button" class="btn gz-hx" title="Вернуться к редактированию ячеек" id="sq-edit">К таблице</button>
+    <button type="button" class="btn gz-hx" title="Показать все 256 рядов" id="sq-fit">Целиком</button>
+    <button type="button" class="btn gz-hx" title="Вернуться к редактированию ячеек" id="sq-edit">Правка</button>
+    <span id="sq-pixels" class="text-small tabular-nums" aria-live="polite"></span>
     <span class="text-small tabular-nums" id="sq-range"></span>
   </div>
     <div id="sq-space-tools" hidden>
@@ -133,7 +143,9 @@
       <label class="form-label">Расстояние между слоями <span id="sq-depth-value" class="tabular-nums"></span>
         <input type="range" min="12" max="160" step="4" value="64" id="sq-depth" class="form-range">
       </label>
-      <button type="button" class="btn gz-hx" id="sq-home">Исходный вид</button>
+      <button type="button" class="btn gz-hx" id="sq-out" aria-label="Уменьшить проекцию">−</button>
+      <button type="button" class="btn gz-hx" id="sq-in" aria-label="Увеличить проекцию">+</button>
+      <button type="button" class="btn gz-hx" id="sq-home" title="Исходный вид">Сброс</button>
       <span id="sq-volume-info" class="text-small tabular-nums" aria-live="polite"></span>
     </div>
     <div class="viz-row text-small">

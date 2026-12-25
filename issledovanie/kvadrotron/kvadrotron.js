@@ -1,9 +1,11 @@
-// Квадротрон v0.003 · таблица и пространственные проекции.
+// Квадротрон v0.004 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
 const modeButtons=[...host.querySelectorAll('[data-mode]')],space=host.querySelector('#sq-space'),volume=host.querySelector('#sq-volume');
 const depth=host.querySelector('#sq-depth'),home=host.querySelector('#sq-home'),zoomTools=host.querySelector('#sq-zoom-tools');
+const shapeButtons=[...host.querySelectorAll('[data-shape]')];
+let shape='cross';
 const validMode=v=>['space','top','side'].includes(v)?v:'grid';
 let mode='grid',yaw=-.73,pitch=.47,magnify=1,volumeData=null,orbit=null,flight=0;
 const units=512,mid=units/2,tab=String.fromCharCode(9),lf=String.fromCharCode(10);
@@ -218,7 +220,11 @@ function renderFrames(){
 }
 function showEntry(){
  enter.setAttribute('aria-expanded',String(!result.hidden));
- enter.textContent=result.hidden?'Перейти в уровень ×'+target:'К исходной пирамиде';
+ enter.title=result.hidden?'Перейти в уровень ×'+target:'К исходной пирамиде';
+ enter.setAttribute('aria-label',enter.title);
+ const caption=document.createElement('span');
+ caption.textContent=result.hidden?'Перейти':'Назад';
+ enter.replaceChildren(caption,'×'+target);
 }
 function setResult(open){
  result.hidden=!open;
@@ -389,7 +395,7 @@ function value(k){
  return base[k]??'';
 }
 function save(){
- const snapshot={modelContent:{level,left:left.checked,right:right.checked,start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,yaw,pitch,magnify,depth:depth.valueAsNumber},privateContent:{changes}};
+ const snapshot={modelContent:{level,left:left.checked,right:right.checked,start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,yaw,pitch,magnify,depth:depth.valueAsNumber},privateContent:{changes}};
  try{localStorage.setItem('kvadrotron:v1',JSON.stringify(snapshot))}catch{}
 }
 function clearHot(){
@@ -450,6 +456,119 @@ function spatialData(){
 function scheduleSpace(){
  if(mode!=='grid'&&!flight)flight=requestAnimationFrame(()=>{flight=0;if(mode!=='grid')paintSpace()});
 }
+// У крестовой сборки ось проходит через центры рамок. Поворот на 90°
+// переводит (x,y,0) в (0,y,-x). Куб на оси принадлежит обеим пирамидам.
+function crossCells(layer){
+ if(layer.cubes)return layer.cubes;
+ const cubes=[];
+ for(const d of layer.dots){
+  const x=d.x+layer.size/4;
+  cubes.push({x,y:d.y,z:0,phase:d.phase,bit:d.bit});
+  if(x!==0)cubes.push({x:0,y:d.y,z:-x,phase:d.phase,bit:d.bit});
+ }
+ return layer.cubes=cubes;
+}
+function paintCross(c,list,w,h,palette,bg,ratio){
+ const top=mode==='top',side=mode==='side';
+ const ca=top?1:side?0:Math.cos(yaw),sa=top?0:side?-1:Math.sin(yaw);
+ const ce=top?0:side?1:Math.cos(pitch),se=top?1:side?0:Math.sin(pitch);
+ // Три ортонормированных направления в координатах экрана и глубины.
+ const axes=[[ca,sa*se,sa*ce],[0,ce,-se],[-sa,ca*se,ca*ce]];
+ const extent=i=>axes.reduce((v,a)=>v+Math.abs(a[i]),0)/2;
+ const rx=extent(0),ry=extent(1);
+ let xmax=0,ymin=Infinity,ymax=-Infinity;
+ for(const layer of list){
+  const edge=layer.size/2;
+  for(const d of crossCells(layer)){
+   const u=d.x*ca-d.z*sa,v=d.y*ce+(d.x*sa+d.z*ca)*se;
+   xmax=Math.max(xmax,Math.abs(u)+edge*rx);
+   ymin=Math.min(ymin,v-edge*ry);ymax=Math.max(ymax,v+edge*ry);
+  }
+ }
+ if(!xmax)return;
+ const scale=.9*magnify*Math.min(w/(2*xmax),h/(ymax-ymin));
+ const ox=w/2,oy=h/2-(ymin+ymax)*scale/2;
+ if(top||side){
+  // Совпавшие проекции одного размера показывают долю единиц.
+  // Младшие размеры рисуем поверх старших, сохраняя их контур.
+  for(const layer of [...list].reverse()){
+   const bins=new Map(),edge=scale*layer.size/2;
+   for(const d of layer.cubes){
+    const u=top?d.x:d.z,v=top?d.z:d.y;
+    const key=(u+mid)*1024+v+mid;
+    if(!bins.has(key))bins.set(key,{u,v,total:0,ones:0,odd:0});
+    const b=bins.get(key);
+    b.total++;b.ones+=d.bit;b.odd+=Number(d.phase===1);
+   }
+   for(const b of bins.values()){
+    const x=ox+b.u*scale-edge/2,y=oy+b.v*scale-edge/2;
+    if(x>w||y>h||x+edge<0||y+edge<0)continue;
+    const color=palette[b.odd*2>=b.total?1:2];
+    c.fillStyle=color;c.globalAlpha=.22+.78*b.ones/b.total;
+    c.fillRect(x,y,edge,edge);
+    if(edge>=3){
+     c.lineWidth=Math.min(1.5,edge*.14);
+     c.strokeStyle=b.ones?bg:color;c.globalAlpha=.78;
+     c.strokeRect(x+c.lineWidth/2,y+c.lineWidth/2,edge-c.lineWidth,edge-c.lineWidth);
+    }
+   }
+  }
+  c.globalAlpha=1;return;
+ }
+ // Для одинаковых кубов проекции видимых граней совпадают с точностью до переноса.
+ // На малых масштабах сохраняем рисунок одного куба на кадр и тип бита.
+ const faces=[];
+ for(let i=0;i<3;i++){
+  const a=axes[i],b=axes[(i+1)%3],d=axes[(i+2)%3];
+  if(Math.abs(a[2])<1e-8)continue;
+  const sign=Math.sign(a[2]);
+  const path=new Path2D();
+  for(const [j,k] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+   const coord=t=>(sign*a[t]+j*b[t]+k*d[t])/2;
+   path.lineTo(coord(0),coord(1));
+  }
+  path.closePath();
+  faces.push({path,shade:[.24,sign<0?0:.45,.12][i]});
+ }
+ function cube(ctx,edge,phase,bit){
+  ctx.lineWidth=Math.min(.15,1/edge);
+  ctx.strokeStyle=bit?bg:palette[phase];
+  for(const {path,shade} of faces){
+   ctx.fillStyle=palette[phase];ctx.globalAlpha=bit?1:.09;ctx.fill(path);
+   if(bit&&shade){ctx.fillStyle=bg;ctx.globalAlpha=shade;ctx.fill(path)}
+   ctx.globalAlpha=bit ? .82 : .62;ctx.stroke(path);
+  }
+ }
+ const visible=[];
+ for(const layer of list){
+  const edge=scale*layer.size/2,sprites=[];
+  for(const d of layer.cubes){
+   const z=d.x*sa+d.z*ca;
+   const x=ox+(d.x*ca-d.z*sa)*scale,y=oy+(d.y*ce+z*se)*scale;
+   if(x+edge*rx<0||x-edge*rx>w||y+edge*ry<0||y-edge*ry>h)continue;
+   visible.push({x,y,depth:z*ce-d.y*se,edge,sprites,d});
+  }
+ }
+ visible.sort((p,q)=>p.depth-q.depth||q.edge-p.edge);
+ for(const {x,y,d,edge,sprites} of visible){
+  if(edge>48){
+   c.save();c.translate(x,y);c.scale(edge,edge);
+   cube(c,edge,d.phase,d.bit);c.restore();
+   continue;
+  }
+  const id=d.phase*2+d.bit;
+  if(!sprites[id]){
+   const sprite=document.createElement('canvas');
+   const length=2*Math.ceil(edge*ratio+1);
+   sprite.width=sprite.height=length;
+   const ctx=sprite.getContext('2d');
+   ctx.translate(length/2,length/2);ctx.scale(edge*ratio,edge*ratio);
+   cube(ctx,edge,d.phase,d.bit);sprites[id]=sprite;
+  }
+  const sprite=sprites[id],length=sprite.width/ratio;
+  c.drawImage(sprite,x-length/2,y-length/2,length,length);
+ }
+}
 function paintSpace(){
  const w=volume.clientWidth;if(!w)return;
  const list=spatialData(),gap=depth.valueAsNumber,n=list.length;
@@ -465,12 +584,18 @@ function paintSpace(){
  const side=mode==='side',top=mode==='top',flat=side||top;
  host.querySelector('#sq-depth-value').textContent=gap;
  const total=list.reduce((sum,L)=>sum+L.dots.length,0);
- const summary='Слоёв '+n+' · Битов '+total.toLocaleString('ru-RU');
- host.querySelector('#sq-volume-info').textContent=summary;
+ const cross=shape==='cross';
+ const summary=cross?'Крест · Уровней '+n+' · Кубиков '+list.reduce((sum,l)=>sum+crossCells(l).length,0).toLocaleString('ru-RU'):
+  'Слоёв '+n+' · Битов '+total.toLocaleString('ru-RU');
+ host.querySelector('#sq-volume-info').textContent=summary+' · '+Math.round(100*magnify)+'%';
  host.querySelector('#sq-view-note').textContent=flat?'Яркость показывает долю единиц в проекции':'■ 1   □ 0   ·   Вращение мышью, масштаб колёсиком';
  volume.setAttribute('aria-label',(top?'Вид сверху':side?'Вид сбоку':'Объёмная пирамида')+'. '+summary);
  c.textAlign='center';c.textBaseline='middle';c.font='500 13px system-ui';
  if(!n){c.fillStyle=fg;c.fillText('Включите размер рамок',w/2,h/2);return}
+ if(cross){
+  paintCross(c,list,w,h,palette,bg,ratio);
+  return;
+ }
  const a=side?-Math.PI/2:top?0:yaw,e=side?0:top?Math.PI/2:pitch;
  const ca=Math.cos(a),sa=Math.sin(a),ce=Math.cos(e),se=Math.sin(e);
  const deep=(n-1)*gap;
@@ -560,6 +685,10 @@ function switchMode(next){
  save();
 }
 for(const b of modeButtons)b.onclick=()=>switchMode(b.dataset.mode);
+for(const b of shapeButtons)b.onclick=()=>{
+ shape=b.dataset.shape;
+ switchMode(mode==='grid'?'top':mode);
+};
 depth.oninput=()=>{scheduleSpace();save()};
 home.onclick=()=>{yaw=-.73;pitch=.47;magnify=1;depth.value=64;scheduleSpace();save()};
 volume.onpointerdown=e=>{
@@ -575,10 +704,15 @@ volume.onpointermove=e=>{
  scheduleSpace();
 };
 volume.onlostpointercapture=()=>{orbit=null;save()};
+function magnifyBy(factor){
+ magnify=Math.max(.45,Math.min(32,magnify*factor));
+ scheduleSpace();save();
+}
+host.querySelector('#sq-out').onclick=()=>magnifyBy(.5);
+host.querySelector('#sq-in').onclick=()=>magnifyBy(2);
 volume.addEventListener('wheel',e=>{
  if(e.ctrlKey||e.metaKey)return;
- e.preventDefault();magnify=Math.max(.45,Math.min(8,magnify*Math.exp(-e.deltaY*.0015)));
- scheduleSpace();save();
+ e.preventDefault();magnifyBy(Math.exp(-e.deltaY*.0015));
 },{passive:false});
 new ResizeObserver(scheduleSpace).observe(space);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',scheduleSpace);
@@ -590,6 +724,8 @@ function zoomUI(){
  scroller.hidden=spatial||!!zoom;zoomPane.hidden=spatial||!zoom;
  space.hidden=!spatial;zoomTools.hidden=spatial;
  host.querySelector('#sq-space-tools').hidden=!spatial;
+ depth.parentElement.hidden=shape==='cross';
+ for(const b of shapeButtons)b.setAttribute('aria-pressed',String(spatial&&b.dataset.shape===shape));
  for(const b of modeButtons)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  rows.parentElement.hidden=cols.parentElement.hidden=spatial||!!zoom;
  less.disabled=zoom===1;more.disabled=edit.disabled=!zoom;
@@ -943,11 +1079,16 @@ grid.onkeydown=e=>{
 function restore(state){
  const n=state?.modelContent?.level,data=state?.privateContent?.changes;
  level=Number.isInteger(n)&&n>=0&&n<=5?n:0;
- const m=state?.modelContent;
+ const m={...state?.modelContent};
+ const requested=new URLSearchParams(location.search).get('view');
+ if(requested==='cross'||requested==='layers'){
+  Object.assign(m,{mode:'top',shape:requested,magnify:1,fold:false,overview:false});
+ }
  mode=validMode(m?.mode);
+ shape=m?.shape==='layers'?'layers':'cross';
  yaw=Number.isFinite(m?.yaw)?m.yaw:-.73;
  pitch=Number.isFinite(m?.pitch)?m.pitch:.47;
- magnify=m?.magnify>=.45&&m.magnify<=8?m.magnify:1;
+ magnify=m?.magnify>=.45&&m.magnify<=32?m.magnify:1;
  depth.value=m?.depth??64;
  zoom=scales.includes(m?.zoom)?m.zoom:0;
  zx=Number.isFinite(m?.zx)?m.zx:256;zy=Number.isFinite(m?.zy)?m.zy:0;
