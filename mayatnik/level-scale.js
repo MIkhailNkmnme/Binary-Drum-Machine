@@ -1520,7 +1520,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1216" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1217" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1618,6 +1618,7 @@
           <button type="button" data-scope="pair" title="Две змейки от середины. Отдельный поиск по нечётным и чётным линиям">Две змейки</button>
           <button type="button" data-scope="scale" title="По клеткам шкалы в режимах «Симметрия», «Маска» и «0/1». Пустоты пропускаются.">Шкала</button>
           <button type="button" data-scope="grid">Проекция</button>
+          <button type="button" data-scope="diagonals" title="Четыре направления по диагоналям видимых битов. Пустые клетки пропускаются.">Диагонали</button>
           <button type="button" data-scope="snake" title="Сквозной поиск по рядам проекции без пустот">Змейка</button>
           <button type="button" data-scope="word" title="От старшего бита к младшему без ведущих нулей">В числе</button>
           <button type="button" data-scope="parity" title="По порядку чисел, нечётное — 1, чётное — 0">Чётность</button>
@@ -1999,10 +2000,17 @@
       integer(query?.get('topRow') ?? (query?.has('display') ? 1 : saved.topRow),1,256,1),team.jump,save,
       query?.get('topMode') ?? (query?.has('display') ? 'triangle' : saved.topMode)) : null;
     const checkerButton=get('[data-checker]');
+    const diagonalButton=document.createElement('button');
     checkerButton.hidden=!bitPane;
     let padZeros=bitPane && (query?.has('padZeros') ? query.get('padZeros')==='1'
       : !query?.has('display') && !!saved.padZeros);
     if(bitPane) {
+      diagonalButton.type='button';
+      diagonalButton.className='ls-diagonal-search';
+      diagonalButton.textContent='↘↙';
+      diagonalButton.title='Поиск по диагоналям шахматки в четырёх направлениях';
+      diagonalButton.setAttribute('aria-label',diagonalButton.title);
+      bitControls.querySelector('strong').append(diagonalButton);
       const pair=document.createElement('div');
       pair.className='ls-pair ls-projection-fill';
       const zeros=document.createElement('button');
@@ -3481,6 +3489,7 @@
       syncOnes();
       board.toggleAttribute('data-checkered',(!align || alongNumbers()) && (checker || (lift && !excel)));
       checkerButton.setAttribute('aria-pressed',String(checker && !lift));
+      diagonalButton.hidden=!(checker || lift);
       serialButton.setAttribute('aria-pressed',String(serial && projectBits()));
       board.toggleAttribute('data-excel',excel);
       board.toggleAttribute('data-unsplit',unsplit());
@@ -4352,14 +4361,15 @@
     const reverseButton=get('[data-reverse]'), overlapButton=get('[data-overlap]'), centerButton=get('[data-center]');
     let byColumn=query?.get('trace')==='columns';
     let fromRight=query?.get('side')!=='left', edges=query?.get('edges')==='1';
-    let scope=['all','parity','word','snake','pair','grid','scale'].includes(query?.get('scope'))?query.get('scope'):'all';
+    const requestedScope=query?.get('scope');
+    let scope=Array.from(scopes).some(b=>b.dataset.scope===requestedScope) ? requestedScope : 'all';
     let reverseY=query?.get('reverseY')==='1', overlap=query?.get('overlap')!=='0';
     let center=query?.has('center') ? query.get('center')==='1' : scope==='pair' && !edges;
     if(scope==='pair' && !query?.has('side')) fromRight=false;
-    if(scope==='pair' && !query?.has('gap')) gapInput.value=1;
+    if((scope==='pair' || scope==='diagonals') && !query?.has('gap')) gapInput.value=1;
     if(center) edges=false;
     let axis=Array.from(axes).find(b=>b.dataset.axis===query?.get('axis'))?.dataset.axis || 'both',hits=[],hit=0;
-    const needsGrid=()=>scope==='grid'||scope==='snake'||scope==='pair'||scope==='all';
+    const needsGrid=()=>['grid','snake','pair','diagonals','all'].includes(scope);
     if(scope==='scale' && !resume && !query?.has('gap')) gapInput.value=1;
     const markedBits=new Map(), markedNumbers=new Map(), markedScale=new Map();
     const noMatches=new Map();
@@ -4475,10 +4485,17 @@
     }
     // Use the occupied squares on screen. The index along a diagonal skips holes,
     // while the bit ID still refers to its original number after any shifts.
-    function* diagonals(direction) {
-      const falling=direction==='dr';
-      const route=falling?'диагональ ↘':'диагональ ↙';
-      const reverse=vertical ? upward : !falling;
+    const diagonalModes=[
+      ['dr','↘','Вниз вправо','От левого верхнего края к правому нижнему.'],
+      ['dl','↙','Вниз влево','От правого верхнего края к левому нижнему.'],
+      ['ur','↗','Вверх вправо','От левого нижнего края к правому верхнему.'],
+      ['ul','↖','Вверх влево','От правого нижнего края к левому верхнему.']
+    ];
+    function* diagonals(direction,both=true) {
+      const falling=direction==='dr' || direction==='ul';
+      const route='диагональ '+diagonalModes.find(([key])=>key===direction)[1];
+      // Visit cells in screen order, so a reverse hit starts at its own end.
+      const reverse=(vertical ? upward : !falling)!==(direction==='ul' || direction==='ur');
       for(let base=1;base<=n;base+=perBand) {
         const lines=new Map();
         const end=Math.min(n,base+perBand-1);
@@ -4497,7 +4514,7 @@
           eachGridBit(i,add);
         }
         for(const {text,ids} of lines.values())
-          yield {text,code:j=>ids[j],both:true,route};
+          yield {text,code:j=>ids[j],both,route};
       }
     }
     function* searchSources(mode,axis) {
@@ -4607,6 +4624,10 @@
     const pairModes=[['odd','Неч','Нечётные','Первая змейка идёт по нечётным линиям. При нахлёсте читает и середины чётных.'],
       ['even','Чёт','Чётные','Вторая змейка идёт по чётным линиям. При нахлёсте читает и середины нечётных.']];
     function* sourcesFor(mode) {
+      if(scope==='diagonals') {
+        yield* diagonals(mode,false);
+        return;
+      }
       if(mode==='scale') {
         yield* team.scale.scaleSources('both');
         yield* team.scale.scaleSources('diagonals');
@@ -4633,7 +4654,8 @@
             yield snakePath(columns,right,up,style,group,shared);
     }
     function runMatrix(lines,fixedStep=0) {
-      const modes=fixedStep ? pairModes : team.scale.hasScaleBits() ? [scaleMode,...modesToCheck] : modesToCheck;
+      const modes=scope==='diagonals' ? diagonalModes : scope==='pair' ? pairModes
+        : team.scale.hasScaleBits() ? [scaleMode,...modesToCheck] : modesToCheck;
       const head=document.createElement('div');
       head.className='ls-match-row ls-match-head';
       head.innerHTML='<span>Строка</span>';
@@ -4756,8 +4778,11 @@
       searchBox.querySelector('[data-scope="scale"]').disabled=!canSearchScale;
       if(scope==='scale' && !canSearchScale) scope='grid';
       skipButton.setAttribute('aria-pressed',String(skipFirst));
-      searchBox.toggleAttribute('data-matrix',scope==='all' || scope==='pair');
+      const matrix=scope==='all' || scope==='pair' || scope==='diagonals';
+      searchBox.toggleAttribute('data-matrix',matrix);
       searchBox.toggleAttribute('data-pair',scope==='pair');
+      searchBox.toggleAttribute('data-diagonals',scope==='diagonals');
+      diagonalButton.setAttribute('aria-pressed',String(!searchBox.hidden && scope==='diagonals'));
       team.measure?.();
       gapInput.parentElement.hidden=scope==='all';
       result.title='';
@@ -4788,7 +4813,7 @@
       if(!lines.length) { result.textContent='По одной в строке'; return; }
       if(needsGrid() && !projectBits()) { result.textContent='Включите «Биты»'; return; }
 
-      if(scope==='all' || scope==='pair') { runMatrix(lines,scope==='pair'?gap:0); return; }
+      if(matrix) { runMatrix(lines,scope==='all'?0:gap); return; }
 
       // Prefer the earliest number, even for grid lanes completed out of order.
       // Low five bits encode the displayed digit within its own stack.
@@ -4964,19 +4989,26 @@
     back.onclick=()=>showHit(-1);
     nextHit.onclick=()=>showHit(1);
     get('[data-clear-search]').onclick=()=>{ pattern.value=''; searchNow(); pattern.focus(); };
-    for(const b of scopes) b.onclick=()=>{
-      if(b.dataset.scope==='pair' && scope!=='pair') {
+    function selectScope(nextScope) {
+      if(nextScope==='diagonals' && scope!=='diagonals') gapInput.value=1;
+      if(nextScope==='pair' && scope!=='pair') {
         byColumn=fromRight=reverseY=edges=false;
         center=overlap=true;
         gapInput.value=1;
       }
-      if(b.dataset.scope==='scale') {
+      if(nextScope==='scale') {
         team.showScale?.();
         if(scope!=='scale') gapInput.value=1;
       }
-      scope=b.dataset.scope;
+      scope=nextScope;
       if(needsGrid() && !projectBits()) binaryButton.click();
-      searchNow();
+      if(searchBox.hidden) toggleSearch(true);
+      else searchNow();
+    }
+    for(const b of scopes) b.onclick=()=>selectScope(b.dataset.scope);
+    diagonalButton.onclick=()=>{
+      if(!searchBox.hidden && scope==='diagonals') toggleSearch(false);
+      else selectScope('diagonals');
     };
     for(const b of axes) b.onclick=()=>{axis=b.dataset.axis;searchNow();};
     for(const b of traces) b.onclick=()=>{

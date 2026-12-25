@@ -118,8 +118,9 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     display:flex; flex:none; width:clamp(calc(var(--minimum-width) + var(--search-index,0px)),var(--panel-width,calc(var(--default-width) + var(--search-index,0px))),max(158px,100% - 100px));
     height:100%; background:#09151e;
     &:has(.ls-search[hidden]) { display:none; }
-    &:has([data-matrix]:not([data-pair])) { --minimum-width:222px; --default-width:270px; }
+    &:has([data-matrix]:not([data-pair],[data-diagonals])) { --minimum-width:222px; --default-width:270px; }
     &:has([data-pair]) { --default-width:192px; }
+    &:has([data-diagonals]) { --minimum-width:172px; --default-width:212px; }
     &[data-full][data-place] {
       position:absolute; z-index:60; inset:0; width:100%; transform:none;
       & .ls-divider { display:none; }
@@ -197,6 +198,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       &:not(.ls-match-head):hover { background:#173444; }
     }
     &[data-pair] .ls-match-row { grid-template-columns:minmax(0,1fr) repeat(2,23px); }
+    &[data-diagonals] .ls-match-row { grid-template-columns:minmax(0,1fr) repeat(4,21px); }
     & .ls-match-head {
       position:sticky; top:0; z-index:1; background:#09151e; text-align:center;
       font:600 10px/16px Arial,sans-serif;
@@ -1265,6 +1267,12 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     &[data-pane=accumulate] { --accent:#ffe589; }
     &[data-pane=bits] {
       --accent:#b2caff;
+      & .ls-group > strong:has(.ls-diagonal-search:not([hidden])) {
+        grid-template-columns:1fr 31px;
+      }
+      & .ls-group .ls-diagonal-search {
+        width:100%; padding:0; font:600 13px/1 system-ui,sans-serif;
+      }
       & .ls-pair.ls-projection-fill {
         grid-template-columns:minmax(0,1.6fr) minmax(38px,1fr);
         & button { font-size:11px; white-space:nowrap; }
