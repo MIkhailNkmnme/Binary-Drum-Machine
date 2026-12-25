@@ -43,6 +43,8 @@ const kvPalette=(()=>{
  let hasCustom=!!saved.colors;
  const key=()=>size.value+'-'+board.value;
  const get=(n,p)=>mode.value==='original'?null:presets[mode.value][n+'-'+p];
+ const original=(n,p)=>presets.original[n+'-'+p];
+ const nativeMix=CSS.supports('color','color-mix(in srgb,black,white)');
  // В исходной схеме одинаковый цвет обоих битов различается яркостью в проекции.
  function projection(colors,t){
   if(colors.zero===colors.one)return mix(fields[mode.value],colors.one,.22+.78*t);
@@ -60,7 +62,7 @@ const kvPalette=(()=>{
   byId('color-custom').hidden=mode.value!=='custom';
   host.style.setProperty('--field-color',fields[mode.value]);
   for(const p of [1,2]){
-   const colors=get(2,p);
+   const colors=get(2,p)??(nativeMix?null:original(2,p));
    for(const item of ['fill','frame','one','zero']){
     const name='--cell-'+item+'-'+p;
     if(colors)host.style.setProperty(name,colors[item]);else host.style.removeProperty(name);
@@ -156,5 +158,5 @@ const kvPalette=(()=>{
   previous=mode.value;show();save();publish();
  };
  show();publish();
- return {get,projection,get field(){return fields[mode.value]}};
+ return {get,original,nativeMix,projection,get field(){return fields[mode.value]}};
 })();

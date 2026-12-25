@@ -1,4 +1,4 @@
-/* Кватроскоп v0.011 · таблица и пространственные виды. */
+/* Кватроскоп v0.012 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -52,8 +52,8 @@ input[type=range]{display:block;width:100%}
 #scale-squares-25 .sq-frame.sublevel,#scale-squares-25 .subunits .unit-box:before{opacity:.56}
 #scale-squares-25 .sq-frames.sq-underlay{z-index:-1}
 #scale-squares-25 .sq-grid{--fill-one:var(--background);--fill-two:var(--background)}
-#scale-squares-25 .sq-grid.left-on{--fill-one:var(--top-fill-1,color-mix(in srgb,var(--viz-series-1) 28%,var(--background)))}
-#scale-squares-25 .sq-grid.right-on{--fill-two:var(--top-fill-2,color-mix(in srgb,var(--viz-series-3) 16%,var(--background)))}
+#scale-squares-25 .sq-grid.left-on{--fill-one:var(--top-fill-1)}
+#scale-squares-25 .sq-grid.right-on{--fill-two:var(--top-fill-2)}
 #scale-squares-25 .sq-wash{position:absolute;left:calc(var(--x)*var(--unit));top:calc(var(--y)*var(--unit));width:calc(var(--size)*var(--unit));height:calc(var(--size)*var(--unit));background:conic-gradient(var(--fill-two) 0 25%,var(--fill-one) 0 50%,var(--fill-two) 0 75%,var(--fill-one) 0)}
 #scale-squares-25 .sq-grid.scaled-bits [role=gridcell].unit-cell{background:transparent;box-shadow:none;-webkit-text-fill-color:transparent}
 #scale-squares-25 .sq-grid.scaled-bits [role=gridcell].unit-cell:is(:focus,.marked){z-index:5;background:var(--background);-webkit-text-fill-color:currentColor}
@@ -86,7 +86,8 @@ input[type=range]{display:block;width:100%}
 #scale-squares-25 [role=gridcell]{position:relative;min-width:0;line-height:var(--unit);white-space:nowrap;overflow:hidden;background:var(--bg,var(--background));box-shadow:inset 1px 0 var(--rule),inset 0 1px var(--rule);cursor:cell}
 #scale-squares-25 [role=row]:nth-child(even){--bg:color-mix(in srgb,var(--foreground) 4%,var(--background))}
 #scale-squares-25 .sq-grid .digit{color:color-mix(in srgb,var(--tone) 36%,var(--foreground));font-weight:650}
-#scale-squares-25 .sq-grid .left-dark,#scale-squares-25 .sq-grid .right-dark{background:color-mix(in srgb,var(--foreground) 21%,var(--background))}
+#scale-squares-25{--sq-shade:color-mix(in srgb,var(--foreground) 21%,var(--background))}
+#scale-squares-25 .sq-grid .left-dark,#scale-squares-25 .sq-grid .right-dark{background:var(--sq-shade)}
 #scale-squares-25 .sq-grid .left-light,#scale-squares-25 .sq-grid .right-light{background:var(--background)}
 #scale-squares-25 .sq-grid .axis{box-shadow:inset -1px 0 var(--side),inset 1px 0 var(--rule),inset 0 1px var(--rule)}
 #scale-squares-25 [role=gridcell]:after{content:"";position:absolute;inset:0;pointer-events:none;border:solid var(--edge);border-width:var(--t,0) var(--r,0) var(--b,0) var(--l,0)}
@@ -376,8 +377,17 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #controls-levels .sq-options{touch-action:none;user-select:none}
 #controls-levels .sq-row-count{
  position:sticky;left:0;display:flex;align-items:center;margin-top:var(--group-gap);
+ cursor:ew-resize;touch-action:pan-y;user-select:none;
  --c:#81c9ff;background:color-mix(in srgb,var(--c) 18%,#091423)
 }
+#sq-row-slider{pointer-events:none}
+#sq-row-ticks{
+ position:absolute;inset:0 calc(var(--cell) / 2);pointer-events:none;
+ color:var(--foreground);font:600 9px/12px "Segoe UI",system-ui,sans-serif;
+ font-variant-numeric:tabular-nums
+}
+#sq-row-ticks span{position:absolute;top:0;transform:translateX(-50%)}
+#sq-row-ticks span::after{content:"";display:block;width:2px;height:10px;margin:auto;background:var(--c)}
 #sq-row-input{
  position:absolute;left:var(--position,100%);transform:translateX(calc(-1 * var(--position,100%)));
  box-sizing:border-box;width:var(--cell);height:var(--cell);min-width:0;min-height:0;
@@ -388,6 +398,32 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-row-input::-webkit-inner-spin-button,#sq-row-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 #sq-row-input:focus{outline:1px solid white;outline-offset:-4px;background:#101b29}
 #sq-row-input:invalid{border-color:#ff978f}
+
+/* В старых браузерах var() может принять неподдерживаемый color-mix и
+   обнулить всю рамку или заливку. Заменяем также сами переменные групп. */
+@supports not (color:color-mix(in srgb,black,white)){
+ #scale-squares-25 button{border:2px solid #57718b}
+ #scale-squares-25 :is(.btn[aria-pressed=true],.btn[aria-expanded=true]){
+  background:var(--c);color:#071728;border-color:var(--c)
+ }
+ .sq-group{--group-bg:#19283b}
+ .sq-group:nth-child(2){--group-bg:#233e3f}
+ .sq-group:last-child{--group-bg:#252b2d}
+ #controls-settings .sq-setting,#sq-offsets,#controls-settings>.viz-row>.viz-row{--group-bg:#233147}
+ #controls-settings .sq-setting-name{color:var(--c)}
+ #scale-squares-25 .sq-key{color:var(--board)}
+ #controls-levels .sq-row-count{background:#1f354b}
+ #scale-squares-25{--rule:#373f48;--edge:#b1bbc5;--side:#9cc8fe;--sq-shade:#3d464e}
+ :root[data-palette=gray] #scale-squares-25{--rule:#3a3a3a;--edge:#c0c0c0;--side:#fafafa;--sq-shade:#414141}
+ #scale-squares-25 [role=row]:nth-child(even){--bg:var(--secondary)}
+ #scale-squares-25 .sq-grid .digit{color:var(--tone)}
+ #scale-squares-25 .sq-grid [role=row]:nth-child(2) [role=columnheader],
+ #scale-squares-25 .sq-grid [role=row]:first-child>[role=columnheader]{background:var(--secondary)}
+ #scale-squares-25 .sq-grid [role=row]:first-child>[role=columnheader][data-board],
+ #scale-squares-25 .sq-grid [data-board] [role=rowheader],
+ #scale-squares-25 .sq-grid .board-index{color:var(--board);background:var(--secondary)}
+}
+
 /* В мобильном обзоре оставляем поле между закреплёнными пультами. */
 @media (max-width:1080px), (max-height:530px){
  #scale-squares-25 :is(#sq-zoom[data-fit],#sq-space){

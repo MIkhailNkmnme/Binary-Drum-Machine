@@ -1,4 +1,4 @@
-// Кватроскоп v0.011 · таблица и пространственные проекции.
+// Кватроскоп v0.012 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -43,10 +43,24 @@ const scales=[1,2,3,4,6,8,10,13,16,20,24];
 let zoom=0,zx=256,zy=0,view=null,grab=null,paintId=0;
 let start=0,offset=-1;
 const lastPage=()=>32*Math.floor((rowLimit-1)/32);
+// Равные интервалы между удвоениями. Правая граница 256 остаётся без засечки.
+const rowTrack=rowSlider.parentElement,rowTicks=host.querySelector('#sq-row-ticks');
+const rowStops=[1,2,4,8,16,32,64,128,256];
+const intervals=rowStops.length-1;
+function rowPosition(n){
+ const i=rowStops.findIndex(v=>v>n)-1;
+ return i<0?1:(i+(n-rowStops[i])/(rowStops[i+1]-rowStops[i]))/intervals;
+}
+for(const n of rowStops.slice(0,-1)){
+ const tick=document.createElement('span');
+ tick.style.left=rowPosition(n)*100+'%';
+ tick.textContent=n;
+ rowTicks.append(tick);
+}
 function showRowCount(n){
  rowInput.value=n;
  rowSlider.value=Math.min(256,n);
- const pos=(rowSlider.valueAsNumber-1)/255;
+ const pos=rowPosition(rowSlider.valueAsNumber);
  rowInput.style.setProperty('--position',(100*pos)+'%');
  rowSlider.setAttribute('aria-valuetext',String(n));
 }
@@ -74,26 +88,53 @@ function resizeRows(n){
  dimensions(n);
  syncFrames();build();save();
 }
-// Бегунок перемещает сам браузер. Щелчок без сдвига открывает ввод поверх него.
-let editThumb=false;
-rowSlider.onpointerdown=e=>{
+// Щелчок притягивается к засечке. Перетаскивание и клавиши оставляют промежуточные числа.
+function rowsAt(x,snap){
+ const {left,width}=rowTicks.getBoundingClientRect();
+ const pitch=width/intervals;
+ if(!pitch)return rowLimit;
+ const position=Math.max(0,Math.min(intervals,(x-left)/pitch));
+ const nearest=Math.round(position);
+ if(snap&&nearest<intervals&&Math.abs(position-nearest)*pitch<=Math.min(snap,pitch/3))
+  return rowStops[nearest];
+ const i=Math.min(intervals-1,Math.floor(position));
+ return Math.round(rowStops[i]+(position-i)*(rowStops[i+1]-rowStops[i]));
+}
+let rowDrag=null;
+rowTrack.onpointerdown=e=>{
+ if(e.button!==0||rowDrag||!e.isPrimary)return;
+ e.preventDefault();
+ rowSlider.focus({preventScroll:true});
  const rect=rowInput.getBoundingClientRect();
- editThumb=e.button===0&&e.clientX>=rect.left&&e.clientX<=rect.right;
+ const thumb=e.clientX>=rect.left&&e.clientX<=rect.right;
+ rowDrag={id:e.pointerId,x:e.clientX,thumb,moved:false,offset:thumb?e.clientX-rect.left-rect.width/2:0};
+ rowTrack.setPointerCapture(e.pointerId);
+ if(!thumb)showRowCount(rowsAt(e.clientX,e.pointerType==='touch'?14:9));
 };
-rowSlider.onpointercancel=()=>{editThumb=false};
-rowSlider.oninput=()=>{editThumb=false;showRowCount(rowSlider.valueAsNumber)};
+rowTrack.onpointermove=e=>{
+ if(rowDrag?.id!==e.pointerId)return;
+ if(!rowDrag.moved&&Math.abs(e.clientX-rowDrag.x)<4)return;
+ rowDrag.moved=true;
+ showRowCount(rowsAt(e.clientX-rowDrag.offset,0));
+};
+rowTrack.onpointerup=e=>{
+ if(rowDrag?.id!==e.pointerId)return;
+ const edit=rowDrag.thumb&&!rowDrag.moved;
+ rowDrag=null;
+ if(edit)editRowCount();
+ else resizeRows(rowSlider.valueAsNumber);
+};
+rowTrack.onpointercancel=rowTrack.onlostpointercapture=e=>{
+ if(rowDrag?.id!==e.pointerId)return;
+ rowDrag=null;
+ showRowCount(rowLimit);
+};
+rowSlider.oninput=()=>showRowCount(rowSlider.valueAsNumber);
 rowSlider.onchange=()=>resizeRows(rowSlider.valueAsNumber);
 function editRowCount(){
  rowInput.focus({preventScroll:true});
  rowInput.select();
 }
-// Chrome на телефоне для range может пропустить click после касания.
-rowSlider.onpointerup=e=>{
- if(e.pointerType==='mouse')return;
- if(editThumb)editRowCount();
- editThumb=false;
-};
-rowSlider.onclick=()=>{if(editThumb)editRowCount();editThumb=false};
 rowSlider.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();editRowCount()}};
 rowInput.onfocus=()=>rowInput.select();
 rowInput.onblur=()=>resizeRows(rowInput.valueAsNumber);
@@ -228,7 +269,11 @@ function visibleBand(){
  plane.style.setProperty('--view-r',(scroller.scrollLeft+scroller.clientWidth-34-width*unit)+'px');
 }
 scroller.addEventListener('scroll',visibleBand,{passive:true});
-const ink=(phase,i)=>'color-mix(in srgb,var(--viz-series-'+(phase===1?1:3)+') '+(i===0?49:i%2?85:62)+'%,var(--foreground))';
+// Use the same sRGB values as the palette editor when CSS cannot mix colours.
+const ink=(phase,i)=>kvPalette.nativeMix
+ ? 'color-mix(in srgb,var(--viz-series-'+(phase===1?1:3)+') '+(i===0?49:i%2?85:62)+'%,var(--foreground))'
+ : kvPalette.original(sizes[i],phase).frame;
+const fillColor=(size,p)=>(kvPalette.get(size,p)??kvPalette.original(size,p)).fill;
 function* squares(size,mask,first,last,raw=false){
  // Keep the first frame centred. Each tier grows symmetrically about that axis.
  const across=stepMode==='custom'?stepX:size/2;
@@ -259,9 +304,7 @@ function renderFrames(){
  if(zoom)scheduleZoom();
  const topIndex=topFrame();
  for(const phase of [1,2]){
-  const fill=kvPalette.get(sizes[topIndex]||2,phase)?.fill;
-  const name='--top-fill-'+phase;
-  if(fill)grid.style.setProperty(name,fill);else grid.style.removeProperty(name);
+  grid.style.setProperty('--top-fill-'+phase,fillColor(sizes[topIndex]||2,phase));
  }
  const count=topIndex>=0||!result.hidden?sourceCounts():null;
  if(!result.hidden)foldLevel(count);
@@ -402,7 +445,7 @@ function paintLevel(){
  const probe=host.querySelector('.sq-result-color');
  const resolve=css=>{probe.style.color=css;return getComputedStyle(probe).color};
  const palette=[null,resolve(ink(1,0)),resolve(ink(2,0))];
- const bg=[null,resolve('color-mix(in srgb,var(--viz-series-1) 28%,var(--background))'),resolve('color-mix(in srgb,var(--viz-series-3) 16%,var(--background))')];
+ const bg=[null,fillColor(target,1),fillColor(target,2)];
  const active=[false,fillEnabled[1]&&!!(layerMask&1),fillEnabled[2]&&!!(layerMask&2)];
  const seen=new Set();
  for(const [i,row] of folded.entries())for(const a of row||[]){
@@ -412,7 +455,7 @@ function paintLevel(){
    if(seen.has(k))continue;
    seen.add(k);
    const phase=(r+c)%2?1:2;
-   if(active[phase]){ctx.fillStyle=kvPalette.get(target,phase)?.fill??bg[phase];ctx.fillRect(c*u,r*u,u,u)}
+   if(active[phase]){ctx.fillStyle=bg[phase];ctx.fillRect(c*u,r*u,u,u)}
   }
  }
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=kvFonts.canvas(Math.min(21,Math.max(7,u*.74)),600);
@@ -958,9 +1001,7 @@ function drawZoom(){
  const high=topFrame();
  const fills=[bg,bg,bg];
  for(const p of [1,2])if((layerMask&p)&&fillEnabled[p]){
-  fills[p]=kvPalette.get(sizes[high]||2,p)?.fill??css(p===1?
-   'color-mix(in srgb,var(--viz-series-1) 28%,var(--background))':
-   'color-mix(in srgb,var(--viz-series-3) 16%,var(--background))');
+  fills[p]=fillColor(sizes[high]||2,p);
  }
  const first=Math.max(0,Math.floor(-y0/u)),last=Math.min(rowLimit,Math.ceil((h-y0)/u)-1);
  pixels.textContent=(u===1||zoom>1?zoom:u.toFixed(2).replace('.',','))+' пикс. / яч.';
@@ -968,7 +1009,7 @@ function drawZoom(){
  extent.textContent='Ряды '+first+'–'+last;
  canvas.setAttribute('aria-label','Пирамида. '+extent.textContent+', '+pixels.textContent);
  ctx.textAlign='center';ctx.textBaseline='middle';
- const shade=css('color-mix(in srgb,var(--foreground) 21%,var(--background))');
+ const shade=css('var(--sq-shade)');
  const labelStep=[1,2,4,8,16,32,64].find(k=>k*u>=15)||64;
  for(let r=first;r<=last;r++){
   const y=y0+r*u,n=r+r%2,d=31-Math.clz32(n&-n),s=Math.min(d,level);
