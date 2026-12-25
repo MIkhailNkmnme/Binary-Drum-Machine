@@ -11,17 +11,16 @@ html.romb-draft-two:not(.romb-hub-scene) #rhomb-pendulum #romb-hub-watermark.rom
 }
 #rhomb-pendulum #romb-tape-tools {
   position:fixed; left:max(8px,env(safe-area-inset-left)); bottom:calc(66px + env(safe-area-inset-bottom));
-  display:flex; flex-wrap:wrap; gap:2px; z-index:60; pointer-events:auto;
-  max-width:calc(100vw - 16px);
+  z-index:60; pointer-events:auto; --gz-bg:var(--romb-button-fill);
+  max-width:calc(100vw - 16px); max-height:calc(100dvh - 112px); overflow:auto; scrollbar-width:none;
+  font:400 16px/1 var(--romb-font,monospace);
+  & .zgh-head { cursor:grab; touch-action:none; }
+  & .zgh-head:active { cursor:grabbing; }
+  & .zgh-title { transform:none; }
+  &[data-positioned] { left:var(--romb-placement-left); top:var(--romb-placement-top); bottom:auto; }
 }
 #rhomb-pendulum #romb-tape-tools[hidden], #romb-tape-tools [hidden], #romb-bit-tape [hidden],
 #rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-tape-tools { display:none!important }
-#romb-tape-tools button.gz-hx {
-  width:var(--gz-w,86px); height:var(--gz-h,24px); cursor:pointer;
-  display:grid; place-items:center; color:#dbf6fb; font:13px/1 monospace;
-}
-#romb-tape-tools button[aria-pressed=true] { --gz-bg:#16464c; --line:#ffc46e; color:#ffc46e }
-#romb-tape-tools button[aria-pressed=true] span { color:#ffc46e }
 #romb-bit-tape {
   width:min(610px,94vw); max-height:92dvh; box-sizing:border-box; overflow:auto;
   color-scheme:dark; color:#daf7fa; border:1px solid #488da0; padding:16px;
@@ -47,6 +46,5 @@ html.romb-draft-two:not(.romb-hub-scene) #rhomb-pendulum #romb-hub-watermark.rom
 #romb-bit-tape [data-period] { font:13px/1.4 monospace; user-select:all }
 #romb-bit-tape [role=status] { color:#ffb190 }
 @media (max-width:600px) {
-  #rhomb-pendulum #romb-tape-tools { bottom:calc(100px + env(safe-area-inset-bottom)) }
-  #romb-tape-tools button.gz-hx { width:76px }
+  #rhomb-pendulum #romb-tape-tools:not([data-positioned]) { bottom:calc(100px + env(safe-area-inset-bottom)) }
 }

@@ -50,14 +50,60 @@
   function mount({host,stop,redraw}){
     const tools=document.createElement('div');
     tools.id='romb-tape-tools';
+    tools.className='romb-control-group romb-edge-group romb-foldable';
+    tools.dataset.rombGroup='tape';
     tools.hidden=true;
     tools.setAttribute('role','group');
     tools.setAttribute('aria-label','Рамка и битовая лента');
-    tools.innerHTML=`<button type="button" class="gz-hx" title="Удерживать верхний край поля под кнопками"><span>Рамка</span></button>
-      <button type="button" class="gz-hx" title="Просмотреть и сохранить ленту в битах"><span>Лента ↓</span></button>
-      <button type="button" class="gz-hx" title="Период двоичного узора"><span>Цикл</span></button>`;
-    const [lock,open,cycle]=tools.children;
+    const panel=document.createElement('div'),content=document.createElement('div');
+    panel.className='romb-group-panel';
+    panel.id='romb-tape-panel';
+    content.className='romb-group-content';
+    function command(id,icon,name,hint){
+      const b=document.createElement('button');
+      b.type='button';b.className='gz-hx';b.id='romb-tape-'+id;
+      b.title=hint;b.setAttribute('aria-label',name+' · '+hint);
+      const glyph=document.createElement('span'),label=document.createElement('span');
+      glyph.className='gz-ic';glyph.setAttribute('aria-hidden','true');glyph.textContent=icon;
+      label.className='gz-nm';label.textContent=name;
+      b.append(glyph,label);content.append(b);
+      return b;
+    }
+    const lock=command('frame','▯','Рамка','Удерживать верхний край поля под кнопками');
+    const open=command('open','↓','Лента','Просмотреть и сохранить ленту в битах');
+    const cycle=command('cycle','↻','Цикл','Период двоичного узора');
+    for(const b of [open,cycle]) {
+      b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-controls','romb-bit-tape');
+    }
+    try{panel.hidden=localStorage.getItem('romb-tape-folded')==='1';}catch{}
+    const header=ZerkGroupHeader.create({title:'Биты',icon:'▯',dualPins:true,
+      onToggle:()=>{
+        panel.hidden=!panel.hidden;
+        try{localStorage.setItem('romb-tape-folded',panel.hidden?'1':'0');}catch{}
+        syncHeader();
+        placement.update();
+      },
+      onPin:()=>placement.reset()
+    });
+    header.head.setAttribute('aria-controls',panel.id);
+    header.head.title='Битовая лента · переместить за заголовок · Alt + Home вернёт на место';
+    panel.append(content);
+    tools.append(header.head,panel);
     host.append(tools);
+    const placement=MayatnikRhombZenLayout.mountFloating(document.getElementById('romb-board'),tools,
+      header.head,'romb-tape-position',null,{surface:tools,ignore:'.zgh-pin,.romb-group-panel'});
+    function syncHeader(){
+      header.sync({open:!panel.hidden,pinned:!tools.hasAttribute('data-positioned')});
+      for(const pin of header.pins){
+        pin.title='Вернуть группу на исходное место';
+        pin.setAttribute('aria-label',pin.title);
+      }
+    }
+    syncHeader();
+    new MutationObserver(syncHeader).observe(tools,{attributes:true,attributeFilter:['data-positioned']});
+    const position=()=>{if(!tools.hidden)placement.update();};
+    new ResizeObserver(position).observe(tools);
+    window.addEventListener('resize',position);
     const modal=document.createElement('dialog');
     modal.id='romb-bit-tape';
     modal.innerHTML=`<form method="dialog"><button aria-label="Закрыть">×</button></form>
