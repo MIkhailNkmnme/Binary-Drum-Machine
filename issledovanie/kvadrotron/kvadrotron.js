@@ -1,4 +1,4 @@
-// Кватроскоп v0.010 · таблица и пространственные проекции.
+// Кватроскоп v0.011 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -1179,7 +1179,12 @@ function build(){
  base[k]=n;cells[k].style.setProperty('--tone',tones[Math.min(5,d)]);
  }
  }
- if(!start){const p=N+parity+1;frame(p);base[p+1]=0;base[p+N]=1;cells[p+N].style.setProperty('--tone',tones[1])}
+ if(!start){
+  // При одном ряде доступны только строки 0 и 1. Квадрат 0/1 целиком помещается в них.
+  const p=(rowLimit>1?N:0)+parity+1;
+  frame(p);base[p+1]=0;base[p+N]=1;
+  cells[p+N].style.setProperty('--tone',tones[1]);
+ }
  else for(const x of [0,main])frames[x+(!level?4:4+level)]=undefined;
  cells.forEach((c,k)=>draw(k));
  for(const row of grid.children){
