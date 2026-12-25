@@ -177,6 +177,7 @@
     });
     pressed(pin,false);
     openButton=button("Открыть","Открыть ссылку или заготовку Ромба-2",openScene);
+    actions.append(button("Обычное поле","Выйти из разрядов в обычное поле Ромба-2 на текущем кадре",leave));
     actions.append(dedicated ? openButton : api.openRanks,field,pin,button("Сброс","Убрать закреплённые слои и вернуть первый нечётный разряд",()=>{
       disarm();
       tape.clear();layers.length=0;chips();chooseLayer(null);
@@ -201,6 +202,14 @@
       }
     });
     rail.append(layerBar,note);
+  }
+  function leave(){
+    stopScroll();
+    tape?.cancel();
+    disarm();
+    solo=false;
+    document.documentElement.classList.remove("romb-rank-player","rank-palette-hidden");
+    engine.plain();
   }
   function toggleGallery(){
     solo=!solo;
@@ -230,7 +239,7 @@
       else if (parent.location.hash===hash) parent.location.reload();
       else parent.location.assign(dest);
     });
-    const original=button("В Ромб-2 ↗","Открыть этот кадр в Ромбе-2",()=>{
+    const original=button("В Ромб-2 ↗","Открыть обычное поле с этим кадром в новой вкладке",()=>{
       try { window.open("romb-2.html"+engine.link(),"_blank","noopener"); }
       catch(e){ feedback.textContent=e.message; }
     });
@@ -344,7 +353,10 @@
     message.append(el("a",{href:"razryady.html",target:"_top",textContent:"Открыть пример"}));
     document.getElementById("rhomb-pendulum").append(message);
   }
-  window.RhombRanks={dedicated,mount,compose,take,toggleGallery,error,
+  window.RhombRanks={dedicated,mount,compose,take,toggleGallery,error,leave,
+    get focused(){return dedicated && document.documentElement.classList.contains("romb-rank-player");},
+    get pinning(){return armed;},
+    cancelPin:disarm,
     progress(frame){
       if (at && document.activeElement!==at) at.value=frame;
       // A shared scene can paint a single seed row before reaching its

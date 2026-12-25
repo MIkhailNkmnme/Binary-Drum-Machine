@@ -19154,7 +19154,7 @@
     const dockBoxes = topTabs.some(t => t.edge === "bottom")
       ? dockParts.map(part => part.getBoundingClientRect()).filter(box => box.width && box.height) : [];
     for(const edge of tabEdges){
-      const tabs=topTabs.filter(t=>t.edge===edge && (!rankPlayer || t.name==="levels"));
+      const tabs=topTabs.filter(t=>t.edge===edge && (!rankPlayer?.focused || t.name==="levels"));
       if(!tabs.length)continue;
       const side=sideEdge(edge), length=side?innerHeight:width;
       const pad=side?Math.min(40,length/6):0;
@@ -19196,7 +19196,7 @@
         const offset=topTabOrder.indexOf(t.name)*pitch-phaseOffset;
         t.left=t.position===null ? (hubPlayer ? Math.round(width/2-span-42) : phaseLeft+offset)
           : Math.round(t.position*(length-t.width));
-        if (rankPlayer && t.position===null) t.left=Math.round(256/ratio-span/2);
+        if (rankPlayer?.focused && t.position===null) t.left=Math.round(256/ratio-span/2);
       }
       tabs.sort((a,b)=>a.left-b.left);
       function pack(list,lo,hi) {
@@ -31121,7 +31121,26 @@
         .map(({name,id})=>({name,id})),
       stop,redraw,maxFrame,sound:cellSound,seek:n=>{stop();seek(n,0);redraw();},
       visible:()=>{const box=inkLab?.levels && inkLab.stripViewport();return !!box && !box.column && !fieldWave?.values && !selectedAssembly;},
-      link:()=>new URL(sceneUrl(capturePathScene(true))).hash
+      plain(){
+        // Level counters do not change the physical bits. Leave the live run,
+        // its frame and the in-memory tape in place, without a seek from zero.
+        if (seekTarget===null) stop();
+        inkLab.load({...inkLab.capture(),mode:"off"});
+        if (field) {
+          inkLab.reset(field);
+          checkpoints.clear();
+          updateCheckpointBudget();
+        }
+        stripZoom=stripShownScale=null;
+        placeTopTabs();
+        syncEdgeButtons();
+        redraw();
+      },
+      link(){
+        const scene=capturePathScene(true);
+        scene.ink={...scene.ink,mode:"off"};
+        return new URL(sceneUrl(scene)).hash;
+      }
     });
     if (rankPlayer) inkLab.ensureStrip();
   }

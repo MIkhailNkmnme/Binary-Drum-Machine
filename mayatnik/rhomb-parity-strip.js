@@ -1293,7 +1293,7 @@
       }
     }
     function open(){
-      if (isOpen()) return desk?.dedicated ? desk.toggleGallery() : close();
+      if (isOpen()) return desk?.focused ? desk.toggleGallery() : close();
       controlsOnly=false;
       root.hidden=false;
       syncLayout();
@@ -1303,7 +1303,6 @@
     }
     // Focus often moves to the canvas, the player or the launcher while the strip stays open.
     function exitStrip(event){
-      if (desk?.dedicated) return;
       if (event.key!=='Escape' || event.defaultPrevented || event.isComposing || event.repeat ||
           !isOpen() || event.target.ownerDocument?.querySelector('dialog[open]') ||
           board.closest('.romb-zen:not(.romb-zen-controls)')) return;
@@ -1311,7 +1310,9 @@
           event.target.closest?.('input:not([type=range]),textarea,select,[contenteditable=true],details[open]')) return;
       event.preventDefault();
       event.stopPropagation();
-      close();
+      if (desk?.pinning) desk.cancelPin();
+      else if (desk?.focused) desk.leave();
+      else close();
     }
     if (grid) document.addEventListener('keydown',exitStrip);
     root.addEventListener('keydown',event=>{

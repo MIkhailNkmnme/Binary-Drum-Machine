@@ -2662,7 +2662,7 @@
         else enableLevels();
       }
       function single() {
-        if (window.RhombRanks?.dedicated && grid && o.mode==='levels') {
+        if (window.RhombRanks?.focused && grid && o.mode==='levels') {
           document.documentElement.classList.toggle('rank-palette-hidden');
           redraw();
           return;
