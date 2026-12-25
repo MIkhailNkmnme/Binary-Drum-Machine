@@ -1,4 +1,4 @@
-// Квадротрон v0.002 · таблица и пространственные проекции.
+// Квадротрон v0.003 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -226,6 +226,7 @@ function setResult(open){
  if(open)foldLevel();
 }
 enter.onclick=()=>{setResult(result.hidden);save()};
+host.querySelector('#sq-back').onclick=()=>{setResult(false);save()};
 let countCache;
 function sourceCounts(){
  if(countCache?.level===level&&countCache.changes===changes)return countCache.count;
@@ -342,6 +343,11 @@ function setOverview(on){
  overview.hidden=!on;overviewButton.setAttribute('aria-pressed',String(on));
 }
 overviewButton.onclick=()=>{setOverview(overview.hidden);renderFrames();save()};
+host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
+host.addEventListener('keydown',e=>{
+ if(e.key!=='Escape')return;
+ if(!result.hidden||!overview.hidden){setResult(false);setOverview(false);save()}
+});
 function unitBox(cell,k){
  const phase=Number(cell.dataset.line);
  const enabled=anchoredUnits()&&(boxMask&layerMask&phase)!==0&&k>=N&&k%N<main-1&&cell.textContent.trim()==='1'&&!!cells[k-N]&&!!cells[k-N+1];
@@ -447,7 +453,8 @@ function scheduleSpace(){
 function paintSpace(){
  const w=volume.clientWidth;if(!w)return;
  const list=spatialData(),gap=depth.valueAsNumber,n=list.length;
- const h=Math.max(320,Math.min(760,Math.round(w*(mode==='top' ? .52 : .65))));
+ const h=space.clientHeight;
+ if(!h)return;
  const ratio=Math.min(2,devicePixelRatio||1);
  volume.style.height=h+'px';volume.width=Math.round(w*ratio);volume.height=Math.round(h*ratio);
  const c=volume.getContext('2d');c.scale(ratio,ratio);
@@ -582,6 +589,7 @@ function zoomUI(){
  const spatial=mode!=='grid';
  scroller.hidden=spatial||!!zoom;zoomPane.hidden=spatial||!zoom;
  space.hidden=!spatial;zoomTools.hidden=spatial;
+ host.querySelector('#sq-space-tools').hidden=!spatial;
  for(const b of modeButtons)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  rows.parentElement.hidden=cols.parentElement.hidden=spatial||!!zoom;
  less.disabled=zoom===1;more.disabled=edit.disabled=!zoom;
@@ -593,8 +601,8 @@ function bounds(scale){
  const w=canvas.clientWidth||host.clientWidth;
  const side=Math.min(scale,Math.max(1,Math.floor((w-160)/width)));
  const bar=32+side*width+4;
- const u=scale===1?Math.min(1,(w-bar-2)/512):scale;
- const h=Math.min(810,Math.ceil(257*u));
+ const h=zoomPane.clientHeight||host.clientHeight;
+ const u=scale===1?Math.min(1,(w-bar-2)/512,h/257):scale;
  return {w,h,bar,u,side};
 }
 function drawZoom(){
@@ -604,7 +612,7 @@ function drawZoom(){
  const W=w-bar,half=W/(2*u);
  zx=half>=256?256:Math.min(512-half,Math.max(half,zx));
  zy=Math.min(Math.max(0,257-h/u),Math.max(0,zy));
- const x0=Math.round(bar+W/2-zx*u),y0=-Math.round(zy*u);
+ const x0=Math.round(bar+W/2-zx*u),y0=h>=257*u?Math.floor((h-257*u)/2):-Math.round(zy*u);
  view={x0,y0,u,w,h,bar};
  canvas.style.height=h+'px';canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
  const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
@@ -717,13 +725,14 @@ function setZoom(next,point){
  }else{
   zoom=0;zoomUI();
   if(point&&old){
-   const row=(point.y-old.y0)/old.u;
-   const col=(point.x-old.x0)/old.u;
+  const row=Math.min(256,Math.max(0,(point.y-old.y0)/old.u));
+  const col=Math.min(512,Math.max(0,(point.x-old.x0)/old.u));
    const unit=parseInt(getComputedStyle(host).getPropertyValue('--unit'));
    start=Math.min(224,Math.max(0,Math.floor((row-Math.max(0,point.y/unit-2)+16)/32)*32));
    if(row<start||row>=start+33)start=Math.min(224,Math.floor(row/32)*32);
    build();
    scroller.scrollLeft=34+(width+col)*unit-point.x;
+   scroller.scrollTop=(row-start+2)*unit-point.y;
   }else positionGrid();
  }
  save();

@@ -1,4 +1,4 @@
-/* Квадротрон v0.002 · таблица и пространственные виды. */
+/* Квадротрон v0.003 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -115,3 +115,45 @@ input[type=range]{display:block;width:100%}
 #scale-squares-25 .sq-grid .marked{outline:2px solid var(--side);outline-offset:-2px}
 #scale-squares-25 .sq-grid [role=gridcell]:focus{z-index:2;cursor:text}
 @media(pointer:coarse){#scale-squares-25{--unit:44px}#scale-squares-25 .sq-grid{font-size:16px}}
+
+/* Поле не меняет размер при перемещении и сворачивании панелей. */
+html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidden}
+#scale-squares-25{position:fixed;inset:0;isolation:isolate}
+#scale-squares-25 :is(.table-responsive,#sq-zoom,#sq-space){position:absolute;inset:0;max-width:none;margin:0;z-index:0}
+#scale-squares-25 .table-responsive{overflow:auto;overscroll-behavior:contain}
+#scale-squares-25 :is(.sq-grid,#sq-volume,#sq-zoom canvas){margin:0}
+#scale-squares-25 :is(#sq-overview,#sq-result){
+ position:absolute;inset:0;z-index:1000000;overflow:auto;margin:0;padding:12px;
+ background:var(--background)
+}
+#sq-back,#sq-hide-overview{position:sticky;top:0;z-index:1;margin:0 0 6px auto}
+.sq-panel{
+ position:absolute;z-index:10;max-width:calc(100% - 12px);max-height:calc(100% - 12px);
+ display:flex;flex-direction:column;overflow:hidden;color:var(--foreground);
+ border:1px solid #48627c;background:#101b27f5;box-shadow:0 5px 20px #0005;
+ border-radius:6px;--c:var(--viz-series-1)
+}
+.sq-panel[data-panel="views"]{width:278px;left:8px;top:8px}
+.sq-panel[data-panel="settings"]{width:304px;right:8px;top:8px;--c:#c6b6ff}
+.sq-panel[data-panel="levels"]{width:786px;left:8px;bottom:8px;--c:#83deac}
+.sq-panel[data-panel="scale"]{width:278px;right:8px;bottom:8px;--c:#ffd975}
+.sq-panel[data-closed]{width:max-content}
+.sq-handle{display:flex;flex:none;background:color-mix(in srgb,var(--c) 10%,#101924)}
+.sq-handle button{border:0;border-radius:0;background:transparent;color:var(--foreground);font:600 13px system-ui;min-height:30px}
+.sq-handle button:hover{background:#ffffff13}
+.sq-handle button:focus-visible{outline:2px solid var(--c);outline-offset:-2px}
+.sq-grip{flex:1;padding:0 10px;text-align:left;cursor:grab;touch-action:none;user-select:none;white-space:nowrap}
+.sq-grip span{color:var(--c);margin-right:5px;font-size:17px;vertical-align:middle}
+.sq-grip:active{cursor:grabbing}
+.sq-toggle{cursor:pointer;width:34px}
+.sq-tray{overflow:auto;min-height:0;padding:9px;overscroll-behavior:contain}
+.sq-tray nav{margin:0;padding:7px 0 0;border-bottom:none;border-top:1px solid #354858;font-size:12px;gap:10px}
+.sq-tray h1{font-size:17px}
+.sq-tray .form-label{max-width:100%}
+.sq-tray .form-label select{max-width:100%}
+#scale-squares-25 .sq-panel .sq-options,#scale-squares-25 #sq-zoom-tools{margin:0;padding:0;border:none}
+#sq-space-tools>.viz-row+.viz-row{margin-top:8px}
+#sq-range{margin-left:0}
+#sq-zoom-tools{justify-content:center}
+@media(pointer:coarse){.sq-handle button{min-height:42px}.sq-toggle{width:44px}}
+@media(max-width:420px){.sq-grip{padding:0 6px}.sq-grip span{margin-right:2px}.sq-handle .sq-toggle{width:36px}}
