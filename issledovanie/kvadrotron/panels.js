@@ -113,7 +113,27 @@
   const fieldTitle=host.querySelector('.sq-field-title');
   const panels=[...host.querySelectorAll('.sq-panel')];
   const limit=n=>Math.max(0,Math.min(1,n));
-  const compact=matchMedia('(max-width: 860px), (max-height: 530px)');
+  const compact=matchMedia('(max-width: 1080px), (max-height: 530px)');
+  const settings=host.querySelector('[data-panel="settings"]');
+  const rail=host.querySelector('#sq-rail');
+  const fieldPanel=host.querySelector('[data-panel="scale"]');
+  const portrait=()=>host.clientWidth<=host.clientHeight;
+  const bottomViews=()=>portrait()||Number(buttons.value)>32;
+  function fieldInsets(){
+    const levels=panels.find(p=>p.dataset.panel==='levels');
+    const views=panels.find(p=>p.dataset.panel==='views');
+    const top=levels.hasAttribute('data-docked')?levels.offsetTop+levels.offsetHeight+6:0;
+    const lower=bottomViews()&&views.hasAttribute('data-docked')?host.clientHeight-views.offsetTop+6:8;
+    const right=!bottomViews()&&views.hasAttribute('data-docked')?host.clientWidth-views.offsetLeft+6:rail.offsetWidth+6;
+    const room=host.clientHeight-top-lower;
+    host.style.setProperty('--field-top',(room>=64?top:0)+'px');
+    host.style.setProperty('--field-bottom',(room>=64?lower:0)+'px');
+    host.style.setProperty('--field-right',(right<host.clientWidth/2?right:38)+'px');
+  }
+  let insetFrame;
+  function refreshInsets(){
+    if(!insetFrame)insetFrame=requestAnimationFrame(()=>{insetFrame=0;fieldInsets()});
+  }
   let front=20;
   for(const panel of panels){
     const id=panel.dataset.panel;
@@ -122,12 +142,44 @@
     const grip=panel.querySelector('.sq-grip');
     const toggle=panel.querySelector('.sq-toggle');
     const tray=panel.querySelector('.sq-tray');
-    const key=()=> 'kvadrotron:panel:'+id+(compact.matches?':compact':':wide');
+    // Прежние координаты остаются в отдельном ключе. Новые запоминаются после перетаскивания.
+    const key=()=> 'kvadrotron:panel:layout2:'+id+(compact.matches?(portrait()?':portrait':':landscape'):':wide');
     const initial=()=>({
-      x:Number(id==='settings'||id==='scale'),
-      y:Number(id==='levels'||id==='scale'),
-      closed:!headerless&&(compact.matches||id==='settings')
+      x:1,y:id==='scale'?1:0,docked:headerless,
+      closed:!headerless&&compact.matches
     });
+    function dock(){
+      const free=host.clientWidth-panel.offsetWidth;
+      const height=host.clientHeight;
+      let x,y;
+      if(id==='levels'){
+        // Центр поля с учётом полосы сборки слева.
+        const right=free-settings.offsetWidth-6;
+        x=Math.max(0,Math.min(Math.round(free/2)+32,right));
+        const titleEnd=fieldTitle.offsetLeft+fieldTitle.offsetWidth;
+        y=6+(x<titleEnd?fieldTitle.offsetTop+fieldTitle.offsetHeight:0);
+        if(right<0){
+          const settingsTop=host.clientWidth-settings.offsetWidth<titleEnd
+            ?fieldTitle.offsetTop+fieldTitle.offsetHeight:0;
+          y=Math.max(y,settingsTop+32+6);
+          x=Number(buttons.value)>32?0:Math.max(0,Math.round(free/2));
+        }
+      }else if(compact.matches&&bottomViews()){
+        x=Math.max(0,free-(Number(buttons.value)>32?38:6));
+        const bottom=fieldPanel.offsetLeft+fieldPanel.offsetWidth>=x&&fieldPanel.offsetLeft<x+panel.offsetWidth
+          ?Math.max(32,Math.min(fieldPanel.offsetHeight,height-fieldPanel.offsetTop)):32;
+        y=Math.max(0,height-panel.offsetHeight-bottom-8);
+      }else{
+        x=Math.max(0,free-rail.offsetWidth-(compact.matches?6:32));
+        y=Math.max(0,Math.round((height-panel.offsetHeight)/2));
+      }
+      panel.style.left=x+'px';
+      panel.style.top=y+'px';
+      panel.style.right=panel.style.bottom='auto';
+      const maxH=compact.matches&&id==='levels'&&Number(buttons.value)>32
+        ?Math.max(80,height-y-Number(buttons.value)-168):height-y;
+      panel.style.maxHeight=Math.max(0,maxH)+'px';
+    }
     let pos,drag;
     const area=()=>{
       const w=Math.max(0,host.clientWidth-panel.offsetWidth);
@@ -137,6 +189,11 @@
       return [w,Math.max(0,host.clientHeight-handle.offsetHeight-top),top];
     };
     function layout(){
+      if(headerless){
+        panel.toggleAttribute('data-docked',!!pos.docked);
+        refreshInsets();
+      }
+      if(pos.docked){dock();return}
       if(headerless){
         const [w,,top]=area();
         panel.style.maxHeight='calc(100% - '+top+'px)';
@@ -159,13 +216,6 @@
     function fold(){
       if(headerless){pos.closed=false;layout();return}
       tray.hidden=pos.closed;
-      if(!pos.headerAnchor){
-        // Перенос сохранённых позиций из прежней системы координат.
-        const [,h]=area();
-        panel.style.maxHeight='100%';
-        if(h&&!pos.closed)pos.y*=Math.max(0,h+handle.offsetHeight-panel.offsetHeight)/h;
-        pos.headerAnchor=true;
-      }
       toggle.textContent=pos.closed?'+':'−';
       toggle.setAttribute('aria-expanded',String(!pos.closed));
       toggle.title=(pos.closed?'Развернуть':'Свернуть')+' группу «'+panel.getAttribute('aria-label')+'»';
@@ -177,12 +227,13 @@
       try{
         const data=JSON.parse(localStorage.getItem(key()));
         if(data&&Number.isFinite(data.x)&&Number.isFinite(data.y))
-          pos={x:limit(data.x),y:limit(data.y),closed:!!data.closed,headerAnchor:!!data.headerAnchor};
+          pos={x:limit(data.x),y:limit(data.y),closed:!!data.closed,docked:headerless&&data.docked===true};
       }catch{}
       fold();
     }
     function save(){try{localStorage.setItem(key(),JSON.stringify(pos))}catch{}}
     function move(x,y){
+      pos.docked=false;
       const w=Math.max(0,host.clientWidth-panel.offsetWidth);
       if(w)pos.x=limit(x/w);
       const [,h,top]=area();
@@ -200,6 +251,7 @@
     },true);
     handle.onpointerdown=e=>{
       if(id==='levels'&&!e.target.closest('.sq-options')){moved=false;return}
+
       if(toggle?.contains(e.target)||e.target.closest('a'))return;
       if(e.button!==0||drag)return;
       moved=false;
@@ -209,11 +261,15 @@
     };
     handle.onpointermove=e=>{
       if(drag?.id!==e.pointerId)return;
+      if(headerless&&e.pointerType==='touch'&&!moved){
+        const horizontal=Math.abs(e.clientX-drag.startX)>=Math.abs(e.clientY-drag.startY);
+        if(tray.hasAttribute(horizontal?'data-scroll-x':'data-scroll-y'))return;
+      }
       if(headerless&&!moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return;
       moved=true;
       move(e.clientX-drag.x,e.clientY-drag.y);
     };
-    handle.onlostpointercapture=()=>{drag=null;save()};
+    handle.onlostpointercapture=()=>{drag=null;if(moved)save()};
     (grip||panel).onkeydown=e=>{
       if(headerless&&(!e.altKey||e.target.closest('input')))return;
       const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
@@ -226,7 +282,16 @@
     if(grip)grip.onclick=e=>{if(e.detail===0)toggle.click()};
     load();
     compact.addEventListener('change',load);
-    const observer=new ResizeObserver(layout);
+    matchMedia('(orientation:portrait)').addEventListener('change',()=>{if(compact.matches)load()});
+    const observer=new ResizeObserver(()=>{
+      layout();
+      if(headerless){
+        tray.toggleAttribute('data-scroll-x',tray.scrollWidth>tray.clientWidth);
+        tray.toggleAttribute('data-scroll-y',tray.scrollHeight>tray.clientHeight);
+      }
+    });
     observer.observe(panel);observer.observe(host);observer.observe(fieldTitle);
+    if(headerless)observer.observe(tray.firstElementChild);
+    if(id==='views')observer.observe(fieldPanel);
   }
 })();

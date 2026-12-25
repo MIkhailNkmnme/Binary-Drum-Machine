@@ -1,4 +1,4 @@
-/* Кватроскоп v0.009 · таблица и пространственные виды. */
+/* Кватроскоп v0.010 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -115,7 +115,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 .sq-panel::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px #48627c}
 /* Размеры заданы по внешней стороне. Фокус и обводка всегда внутри. */
-#scale-squares-25{--button:64px;--label:11px}
+#scale-squares-25{--button:32px;--label:11px}
 #scale-squares-25[data-buttons="128"]{--label:15px}
 #scale-squares-25 button{
  box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex-direction:column;
@@ -147,7 +147,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 .sq-handle{
  display:grid;grid-template-columns:var(--cell) minmax(0,1fr) var(--cell);height:var(--cell);
  align-items:center;flex:none;gap:var(--group-gap);cursor:grab;touch-action:none;user-select:none;
- background:color-mix(in srgb,var(--c) 10%,#101924);font-size:12px
+ font-size:12px
 }
 .sq-handle strong{white-space:nowrap;font-size:11px;color:var(--c)}
 #scale-squares-25 .sq-handle button{width:var(--cell);height:var(--cell);font-size:17px}
@@ -259,13 +259,13 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 /* Общий интервал по обеим осям, без уменьшения самих кнопок. */
 #scale-squares-25{--band-dark:#101b29;--band-light:#27394e;--group-gap:2px;--divider:#080f18}
 .sq-panel{--group-bg:var(--band-dark);background:var(--group-bg)}
-.sq-handle{--group-bg:color-mix(in srgb,var(--c) 17%,#101924);background:var(--divider)}
+.sq-handle{--group-bg:var(--divider);background:var(--divider)}
 .sq-handle strong,.sq-solo-label>span,#controls-settings .sq-setting-name{
  display:flex;align-items:center;justify-content:flex-start;align-self:stretch;
  box-sizing:border-box;padding-inline:4px;text-align:left;background:var(--group-bg)
 }
 .sq-solo-label>span{padding-inline:clamp(1px,calc(var(--button) / 16),4px)}
-#controls-settings .sq-choices button{text-align:center;align-items:center;justify-content:center}
+#controls-settings .sq-choices button{text-transform:lowercase;text-align:center;align-items:center;justify-content:center}
 #controls-settings .sq-setting,#controls-settings .sq-choices{gap:var(--group-gap)}
 #controls-settings .sq-setting-name{min-height:var(--cell)}
 #controls-settings .sq-choices{background:var(--divider)}
@@ -388,3 +388,28 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-row-input::-webkit-inner-spin-button,#sq-row-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 #sq-row-input:focus{outline:1px solid white;outline-offset:-4px;background:#101b29}
 #sq-row-input:invalid{border-color:#ff978f}
+/* В мобильном обзоре оставляем поле между закреплёнными пультами. */
+@media (max-width:1080px), (max-height:530px){
+ #scale-squares-25 :is(#sq-zoom[data-fit],#sq-space){
+  inset:var(--field-top,0px) var(--field-right,0px) var(--field-bottom,0px) 0;
+  overflow:hidden
+ }
+ #sq-rail{z-index:9}
+ #sq-row-input,#sq-row-slider{touch-action:pan-y}
+}
+@media (max-width:1080px) and (orientation:portrait){
+ #scale-squares-25:is([data-buttons="16"],[data-buttons="32"]) [data-panel="views"]{--view-cols:6}
+}
+@media (max-width:337px){
+ #scale-squares-25[data-buttons="32"] [data-panel="levels"]{--button:calc((100vw - 18px) / 10)}
+ #scale-squares-25[data-buttons="32"] .btn:is([data-size],[data-solo],#sq-enter){font-size:9px}
+}
+/* Если кнопки не помещаются, свайп прокручивает ряд. */
+#controls-levels[data-scroll-x] .sq-options,#controls-views[data-scroll-x] .viz-row{touch-action:pan-x;justify-content:start}
+#controls-levels[data-scroll-y] .sq-options,#controls-views[data-scroll-y] .viz-row{touch-action:pan-y;justify-content:start}
+#controls-levels[data-scroll-y][data-scroll-x] .sq-options,#controls-views[data-scroll-y][data-scroll-x] .viz-row{touch-action:pan-x pan-y}
+@media (max-width:1080px), (max-height:530px){
+ #scale-squares-25:is([data-buttons="64"],[data-buttons="128"]) [data-panel="views"]{--view-cols:12}
+ #controls-levels[data-scroll-y] .sq-row-count{bottom:0}
+ #scale-squares-25:is([data-buttons="64"],[data-buttons="128"]) :is([data-panel="levels"],[data-panel="views"]){max-width:calc(100% - 38px)}
+}

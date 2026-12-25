@@ -1,4 +1,4 @@
-// Кватроскоп v0.009 · таблица и пространственные проекции.
+// Кватроскоп v0.010 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -87,6 +87,12 @@ function editRowCount(){
  rowInput.focus({preventScroll:true});
  rowInput.select();
 }
+// Chrome на телефоне для range может пропустить click после касания.
+rowSlider.onpointerup=e=>{
+ if(e.pointerType==='mouse')return;
+ if(editThumb)editRowCount();
+ editThumb=false;
+};
 rowSlider.onclick=()=>{if(editThumb)editRowCount();editThumb=false};
 rowSlider.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();editRowCount()}};
 rowInput.onfocus=()=>rowInput.select();
@@ -859,6 +865,8 @@ depth.onchange=()=>{
  scheduleSpace();save();
 };
 home.onclick=()=>{yaw=-.73;pitch=.47;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
+// Для плотной сцены объединяем частые движения пальца в один полный пересчёт.
+let orbitTimer=0;
 volume.onpointerdown=e=>{
  if(e.button!==0)return;
  volume.setPointerCapture(e.pointerId);
@@ -870,9 +878,15 @@ volume.onpointermove=e=>{
  if(mode!=='space'){mode='space';zoomUI()}
  yaw=orbit.yaw+(e.clientX-orbit.x)*.009;
  pitch=Math.max(-1.57,Math.min(1.57,orbit.pitch-(e.clientY-orbit.y)*.009));
- scheduleSpace();
+ if(e.pointerType==='touch'&&shape==='cross'&&rowLimit>=192){
+  clearTimeout(orbitTimer);
+  orbitTimer=setTimeout(()=>{orbitTimer=0;scheduleSpace()},120);
+ }else scheduleSpace();
 };
-volume.onlostpointercapture=()=>{orbit=null;save()};
+volume.onlostpointercapture=()=>{
+ if(orbitTimer){clearTimeout(orbitTimer);orbitTimer=0;scheduleSpace()}
+ orbit=null;save();
+};
 function magnifyBy(factor){
  magnify=Math.max(.45,Math.min(32,magnify*factor));
  scheduleSpace();save();
@@ -904,6 +918,7 @@ factor.onclick=()=>{
 };
 function zoomUI(){
  const spatial=mode!=='grid';
+ zoomPane.toggleAttribute('data-fit',zoom===1);
  axesButton.setAttribute('aria-pressed',String(spatial&&showAxes));
  scroller.hidden=spatial||!!zoom;zoomPane.hidden=spatial||!zoom;
  space.hidden=!spatial;zoomTools.hidden=spatial;
@@ -1308,7 +1323,9 @@ function restore(state){
  build();
 }
 host.addEventListener('typechange',()=>{scheduleZoom();scheduleSpace();paintLevel()});
-restore(savedState()??{modelContent:{level:0,right:false,frameMasks:[3,3,3,3,3,0,0,0],target:32,rule:'parity'}});
+// При первом открытии показываем всю пирамиду, оставляя место для панели уровней.
+const initialZoom=[3,2].find(u=>host.clientWidth>=36+521*u && host.clientHeight>=2*144+257*u)??1;
+restore(savedState()??{modelContent:{level:0,zoom:initialZoom,right:false,frameMasks:[3,3,3,3,3,0,0,0],target:32,rule:'parity'}});
 let lastWidth=scroller.clientWidth;
 new ResizeObserver(()=>{if(lastWidth!==scroller.clientWidth){lastWidth=scroller.clientWidth;positionGrid()}}).observe(scroller);
 })();
