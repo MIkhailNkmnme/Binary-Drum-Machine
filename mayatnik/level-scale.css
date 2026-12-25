@@ -1124,7 +1124,47 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       &[data-tiny] .ls-row-sum span { visibility:hidden; }
     }
     &[data-pane=accumulate] { --accent:#ffe589; }
-    &[data-pane=bits] { --accent:#b2caff; }
+    &[data-pane=bits] {
+      --accent:#b2caff;
+      & .ls-pane-title { padding-inline:65px 44px; }
+      & .ls-edit-toggle {
+        position:absolute; left:1px; top:0; height:20px; padding:0 7px;
+        color:var(--accent); background:#102432; cursor:pointer;
+        border:1px solid #4d7085; font:600 12px/18px system-ui,sans-serif;
+        &:hover, &:focus-visible { border-color:var(--gold); }
+        &[aria-pressed=true] { background:var(--gold); color:#102432; }
+      }
+      &[data-editing] {
+        & .ls-tools { justify-content:start; }
+        & .ls-plane { cursor:crosshair; touch-action:none; user-select:none; outline:none; }
+        & .ls-bit-stack.ls-funnel { outline:none; }
+        & .ls-bit-stack.ls-funnel span { cursor:grab; }
+        & .ls-bit-stack.ls-funnel:has([data-picked]) { z-index:35; }
+        & .ls-bit-stack.ls-funnel span[data-picked] {
+          z-index:1; outline:2px solid #007c66; outline-offset:-1px; opacity:1;
+          box-shadow:inset 0 0 0 2px #80ffe0; cursor:move;
+          color:#062227; background:var(--match,#7df9d2);
+          &[data-current-hit] { box-shadow:inset 0 0 0 3px #a9094c; }
+          &[data-blocked] { outline-color:#b71732; box-shadow:none; background:#ffa9ad; }
+        }
+        & .ls-edit-tools > strong { color:var(--gold); }
+      }
+      & .ls-edit-mesh {
+        position:absolute; pointer-events:none; z-index:12;
+        inset-inline-start:calc(var(--begin) * var(--side)); inset-block-start:calc(var(--at) * var(--side));
+        inline-size:calc(var(--along) * var(--side)); block-size:calc(var(--across) * var(--side));
+        --grid-line:#31587240;
+        background-image:linear-gradient(to right,var(--grid-line) 1px,transparent 1px),
+          linear-gradient(to bottom,var(--grid-line) 1px,transparent 1px);
+        background-size:var(--side) var(--side);
+        box-shadow:inset -1px -1px var(--grid-line);
+      }
+      &[data-tiny] .ls-edit-mesh { --grid-line:#3158721c; }
+      & .ls-pick-box {
+        position:absolute; pointer-events:none; z-index:36; box-sizing:border-box;
+        border:1px solid #00775f; background:#00cc9126;
+      }
+    }
     &[data-pane=ones] { --accent:#ffcd92; }
     & .ls-pane-title {
       position:relative; flex:none; padding-inline:40px 44px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
