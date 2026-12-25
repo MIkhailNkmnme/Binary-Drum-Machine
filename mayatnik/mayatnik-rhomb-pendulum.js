@@ -10459,7 +10459,7 @@
     redraw();
   });
 
-  function layoutFieldHeight(bounds, selectedScale, stripBox) {
+  function layoutFieldHeight(bounds, selectedScale, stripBox, pinned=false) {
     const fullHeight = !hubTreeActive() && !manualFilm?.active && pageField() && !fixedVideoFormat() && !(bookEnabled && frameSequenceActive()) &&
       !fieldBoard.classList.contains("romb-phases-only") && !fieldBoard.hasAttribute("data-phase-field");
     const wave = fieldWave?.values;
@@ -10471,7 +10471,7 @@
     let cssHeight = null;
     let minHeight = "";
     let topScrollSpace = 0, bottomScrollSpace = 0;
-    if (fullHeight && stripBox && !stripBox.column) {
+    if (fullHeight && (pinned || (stripBox && !stripBox.column))) {
       // A change of centre magnification must not resize the scrolling page.
       cssHeight=innerHeight-(parseFloat(fieldBoard.style.getPropertyValue("--romb-bottom-space")) || 42);
     } else if (fullHeight) {
@@ -13851,6 +13851,38 @@
     if (shown) hubOptics.display(words,labeled ? null : shown,w,h,colorWords);
   }
 
+  let followTape;
+  function tapeWindow() {
+    if (!field || !frame || options.square || fieldTurn?.active || view.gifCrop.enabled ||
+        fieldWave?.values || fieldStack?.active || selectedAssembly || manualFilm?.active ||
+        options.foldMode!=="off" || hubTreeActive() || rhombCopiesActive() || multiplePhaseView() || privateRunDepth ||
+        inkLab?.stripViewport?.() || frameDifferenceEnabled()) return null;
+    const plain=options.buildMode==="xor" && !options.zeroPairEmpty && !options.zeroPairOne &&
+      !options.zeroVoidEmpty && !options.zeroNeedsOne && !options.zeroFrontOne &&
+      !options.vertexAntistep && !options.vertexBothSides && !options.alternateXor &&
+      !options.seedRow && !options.salutSeed && options.passSource==="normal" &&
+      !manualTurns.length && !sequenceSearch?.altersField() && (!inkLab?.active || inkLab.levels);
+    if (builder?.active) {
+      if (builder.editing || builder.count!==1 || field.W!==1023 || field.H!==1023) return null;
+      const p=builder.capture().items[0];
+      if (p.h!==511 || p.cut!=="full" || p.mode!=="cw" || p.dx!==256 || p.dy!==0 ||
+          p.x!==511 || p.y!==511 || p.flipX || p.flipY || p.evenRoute) return null;
+      return {field,frame,left:0,top:0,width:1023,height:1023,fixed:true,
+        orbit:plain && !options.emptyStart && options.vertexRoute==="ordinary" &&
+          options.lowerPairXor && options.middleRowMode==="single"};
+    }
+    if (!openFieldHeight || !isVertical() || isHorizontal() || verticalMotion.value!=="sync" ||
+        hubSide<0 || verticalParts() || (!options.triangleOnly && splitAxis("y")) || fractalActive() || fourTipsActive() ||
+        endPaintedRow<=firstPaintedRow) return null;
+    const height=endPaintedRow-firstPaintedRow;
+    const up=options.triangleOnly && options.vertexRoute==="baseUp" && triangleSide()==="both" &&
+      height===frame+depth-1 && field.W>=2*depth-1;
+    const width=Math.min(field.W,depth*2-1);
+    return {field,frame,top:firstPaintedRow,origin:fieldRowOrigin(),height,
+      left:horizontalCenter()-Math.floor(width/2),width,depth:up ? depth : 0,
+      baseUp:up && plain && options.emptyStart && depth===256 && !options.apexPaint && !options.wrapY};
+  }
+
   function paintScene() {
     let nativeField=null, nativeEnd=0;
     const previousRows = paintScene.packed;
@@ -14054,7 +14086,16 @@
       const axes = printedField && fieldAxesOrigin(printedField);
       let stripBox = inkLab?.levels && hasMainField && !view.gifCrop.enabled && !builder?.active &&
         !manualFilm?.active && !fixedVideoFormat() && inkLab.stripViewport?.();
-      const pageFieldHeight = layoutFieldHeight(bounds, selectedScale,stripBox);
+      let pinned=null, tapeTop=0;
+      if (!privateRunDepth && (hubPlayer || (draftTwo && mainTab)) && !hubSnapshot && window.RhombBitTape) {
+        const tape=compare || wave || phaseField || stripBox || cycling || wholeStudy || wholePair ||
+          rhombLayout || fixedVideoFormat() ? null : tapeWindow();
+        if (tape && !followTape) followTape=window.RhombBitTape.mount({
+          host:hubPlayer ? byId("romb-hub-scene-controls") : root,stop,redraw
+        });
+        if (followTape?.(tape)) pinned=tape;
+      }
+      const pageFieldHeight = layoutFieldHeight(bounds, selectedScale,stripBox,pinned);
       if (assembly === "sides") {
         const value = Math.max(1, Math.ceil((bounds.bottom - bounds.top) * (compare ? 1 : selectedScale))) / ratio + "px";
         if (fieldBoard.style.getPropertyValue("--romb-side-source-height") !== value) {
@@ -14115,10 +14156,20 @@
           enlarged ? "Вернуть исходный масштаб ленты" : "Обновить страницу");
       }
       canvas.toggleAttribute("data-strip-camera",!!compact);
+      if (pinned) {
+        const margin=Math.max(upperPlayerStart(),byId("romb-top-play")?.getBoundingClientRect().bottom||0,36);
+        tapeTop=Math.max(rect.top,margin+8);
+        const bottom=Math.min(rect.bottom,innerHeight,play.getBoundingClientRect().top||innerHeight);
+        const fit=Math.min(rect.width*ratio/pinned.width,
+          Math.max(1,bottom-tapeTop)*ratio/(pinned.fixed?pinned.height:pinned.depth||depth));
+        if (!pinned.fixed && view.scale===null) selectedScale=1;
+        if (bottom>tapeTop && selectedScale>fit)
+          selectedScale=fit>=1 ? Math.floor(fit) : 1/Math.ceil(1/fit);
+      }
       const reducedTree = hubTreeActive() && selectedScale<1;
       const plainFactor = reducedTree ? 0 : plainPhaseFactor(selectedScale);
       // A single sampled phase can miss every occupied cell in a reduced strip.
-      const stripReduction = !!middle && selectedScale < 1 && !compare;
+      const stripReduction = (!!middle || !!pinned) && selectedScale < 1 && !compare;
       const averageField = (!!plainFactor || stripReduction || reducedTree) && !manualFilm?.active && !stackPane && !fieldStack?.active &&
         (!!wave || (!isolated && !four && !wholeStudy && !rhombLayout &&
           (!assembly || assembly==="sides") && !rhombCopiesActive()));
@@ -14273,6 +14324,13 @@
         Math.round((windowBox.right-windowBox.left)*scale),Math.round((windowBox.bottom-windowBox.top)*scale));
       let x = Math.round(w / 2 - view.x * scale)+(placement?.dx||0);
       let y = Math.round(h / 2 - view.y * scale + centerOffset * ratio)+(placement?.dy||0);
+      // Pin the first painted row, not the top of the growing backing array.
+      // All output below the viewport stays in the field, including skipped passes.
+      if (pinned && !placement) {
+        const head=paintScene.packed ? 0 : pinned.top-(pinned.origin||0);
+        y=Math.round((tapeTop-rect.top)*ratio-head*scale);
+        x=Math.round(w/2-(field.W/2-fieldColumns().origin)*scale);
+      }
       const pivot=constructionActive() && !wave && !compare && !cycling && !paintScene.packed &&
         !placement && (centerPreview || options.fourCenter);
       if (!pivot && mapScene && view.scale===null && zoomMode==="plain" && !options.fourSource) {

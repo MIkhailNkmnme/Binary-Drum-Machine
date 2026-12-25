@@ -711,8 +711,11 @@ window.RhombTransport = (() => {
         const panelTop = playBounds.playTop - playBounds.height;
         const top = hubPlayer ? (fieldBottom == null ? tip : Math.min(tip,Math.max(0,fieldBottom)+1-playBounds.originY))
           : fieldBottom > 0 ? Math.min(panelTop,fieldBottom-playBounds.originY) : panelTop;
-        marker.style.top = top + "px";
-        marker.style.height = tip - top + "px";
+        // Shorten only the visible guide above the strip. Keep the grab zone.
+        const base=hubPlayer ? tip : playBounds.playTop;
+        const lineTop=base-Math.round(Math.max(0,base-top)/4);
+        marker.style.top = lineTop + "px";
+        marker.style.height = Math.max(0,tip-lineTop) + "px";
         if (hubPlayer) return;
         // Align the target's bottom with the same horizontal edge as the backing.
         // The dotted guide can grow independently when the field moves.
@@ -787,6 +790,7 @@ window.RhombTransport = (() => {
         }
         const height = frameMarkerHeight(x);
         const markerTop = playBounds.bottom - height, y = markerTop + height / 2;
+        if (panel) x=Math.round(x);
         marker.style.left = x - (fieldGuide ? 2 : 1) + "px";
         if (!fieldGuide) {
           marker.style.top = (compact ? markerTop - height : markerTop) + "px";
@@ -903,8 +907,23 @@ window.RhombTransport = (() => {
                 speedFace.setAttribute("d",`M${first} ${y+.5} H${to} L${right-.5} ${bottom} H${first-reset.width/2} Z`);
                 ticks.setAttribute("d",Array.from({length:intervals+1},(_,i)=>
                   `M${first+(to-first)*i/intervals} ${y+1}v${i%3?2:4}`).join(" "));
+                // Follow the upper halves of the two diamonds. The spaces above
+                // their sloping sides show the field, the lower strip stays solid.
+                const ox=anchor.left+brandAnchor.clientLeft;
+                const tips=[stepCounter.querySelector("label"),byId("romb-pass-diamond")]
+                  .map(node=>node?.getBoundingClientRect())
+                  .filter(r=>r?.width && r.left-ox>=from && r.right-ox<=to &&
+                    Math.abs(r.top-button.top)<2);
+                let rim="",previousRight;
+                for(const r of tips){
+                  if(previousRight==null || Math.abs(previousRight-r.left)>1)
+                    rim+=" V"+y+" H"+(r.left-ox)+" v"+(r.height/2);
+                  rim+=" L"+(r.left-ox+r.width/2)+" "+y+" L"+(r.right-ox)+" "+(y+r.height/2);
+                  previousRight=r.right;
+                }
+                if(rim)rim+=" V"+y;
                 panel.firstElementChild.setAttribute("d",
-                  "M"+left+" "+edge+" V"+bottom+" L"+from+" "+y+" H"+to+" L"+right+" "+bottom+" V"+edge+" Z");
+                  "M"+left+" "+edge+" V"+bottom+" L"+from+" "+y+rim+" H"+to+" L"+right+" "+bottom+" V"+edge+" Z");
               } else {
                 brandAnchor.style.setProperty("--reset-start", left+"px");
                 brandAnchor.style.setProperty("--reset-half", reset.width/2+"px");

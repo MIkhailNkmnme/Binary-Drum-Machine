@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Рамка · Битовая лента 1–2853 · Зеркалиус</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081923;color:#d5eef0;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:clamp(14px,4vw,54px)}
+header,nav,.range{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+header{justify-content:space-between;border-bottom:1px solid #286071;padding-bottom:15px}
+a,summary{color:#82e4e4;text-underline-offset:4px;cursor:pointer}a:hover,summary:hover{color:#fff}
+h1,h2,strong,output{color:#ffce8b}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-.04em;margin:.4em 0 0;line-height:1.2}
+h2{font-size:22px;margin:22px 0 8px}p{margin:8px 0 16px}
+section{display:grid;grid-template-columns:minmax(0,511px) minmax(270px,1fr);gap:28px;align-items:start}
+canvas{width:100%;height:auto;display:block;image-rendering:pixelated;border:1px solid #275b6d}
+figure{margin:0}figcaption,small,header{color:#99bec8;font-size:14px}figcaption{margin:8px 0}
+input{width:100%;accent-color:#ffce8b;cursor:pointer}output{font:15px monospace}details{margin:16px 0;border-top:1px solid #285664;padding:10px 0}
+code{font:14px/1.55 monospace;overflow-wrap:anywhere}#period{display:block;user-select:all;color:#ffda99}
+nav a:first-child{background:#124153;color:#fff;padding:6px 10px}aside h2:first-child{margin-top:0}
+@media(max-width:800px){section{grid-template-columns:1fr}figure{max-width:511px}}
+</style>
+<main>
+<header><a href="../">Зеркалиус · Исследования</a><a href="../../mayatnik/romb-2.html#preset=base-up-512-69">Открыть «Снизу вверх» в Ромбе‑2 ↗</a></header>
+<h1>Битовая лента</h1>
+<p>Треугольник снизу вверх · N = 512 · кадры 1–2853 · 511 клеток в строке</p>
+<section>
+<figure>
+<canvas width="511" height="420" aria-label="Запись поля на кадре 2853"></canvas>
+<figcaption>Белый — единица, чёрный — ноль, синий — пустая клетка. Новые строки сверху. Прокручивайте колесом или ползунком.</figcaption>
+<label class="range">Строки поля <output>Загрузка…</output><input type="range" min="0" max="2688" value="0" disabled></label>
+</figure>
+<aside>
+<h2>Что хранит «Рамка»</h2>
+<p>Верхушка остаётся под кнопками. Каждый проход сдвигает узор вниз на одну строку. При шаге 4 на экран попадает каждый четвёртый кадр, в ленту — все четыре строки.</p>
+<p>В «Ромбе‑2» нажмите «Лента ↓», чтобы остановить ход и сохранить поле. «Открыть .rbt» покажет запись отдельно от текущей сцены.</p>
+<nav><a href="frame-2853.rbt" download>Поле 511 × 3108</a><a href="rows-2853.bits" download>Биты</a><a href="rows-2853.mask" download>Маска</a></nav>
+<h2>Цикл готовых строк</h2>
+<p>Начиная с прохода <strong>207</strong> последовательность готовых строк имеет период около <strong>3,70128 × 10<sup>715</sup></strong> проходов. Длина всей ленты растёт, поэтому полное поле к прежнему размеру не возвращается.</p>
+<details><summary>Точный период · 716 цифр</summary><code id="period"></code><a href="period.json">Полное число и шаг 4 в JSON</a></details>
+</aside>
+</section>
+<details><summary>Как читать запись</summary>
+<p>Верхние 255 строк поля ещё меняются. Остальные 2853 строки окончательны. «Биты» и «Маска» идут с первого прохода до последнего, в каждой строке слева направо. Обе последовательности занимают по 1 457 883 бита. Первый бит младший, выравнивания между строками нет. В маске 1 означает записанную клетку. Палитра и счётчики уровней в запись не входят.</p>
+<p>Файл .rbt хранит поле сверху вниз. После восьми байтов ROMBTAP1 идут шесть целых int32 LE — ширина, высота, кадр, левая колонка, верхняя строка и высота треугольника. Далее для каждой строки по 64 байта маски и 64 байта значений. Для другой ширины размер каждой части равен ширине в битах с округлением вверх до байта.</p>
+<a href="record.cjs">Запись средствами Маятника</a> · <a href="../../mayatnik/rhomb-bit-tape.js">Код чтения</a>
+</details>
+<details><summary>Откуда взялся период</summary>
+<p>В координатах движущейся вершины каждый цвет шахматной сетки обновляется через проход. В строке r одного цвета лежат r + 1 битов. Получаем состояния Aₖ на проходах 2k + 2 и 2k + 3. Пустой старт стирает нули первого прохода. У A₀ в основании 256 единиц, выше все биты нулевые.</p>
+<p>Пусть a и b — старые и новые строки, крайний левый бит младший. Основание b[255] получает a[253] со сдвигом на одну позицию и две крайние единицы. Для r от 254 до 0 берём младшие r + 1 битов выражения</p>
+<code>(a[r−2] &lt;&lt; 1) XOR b[r+1] XOR (b[r+1] &gt;&gt; 1)</code>
+<p>Строки с отрицательными индексами нулевые. Добавив постоянную единицу к состояниям, получаем линейное преобразование над полем из двух элементов. Первая линейная зависимость имеет степень 2528. Она даёт множитель x¹⁰² и многочлен p степени 2426 с ненулевым свободным членом. Период P состояния после 102 переходов равен порядку x по модулю p. Для каждого неприводимого множителя степени d берём делитель 2ᵈ − 1, учитываем кратность, затем находим НОК. Использованы <a href="https://homes.cerias.purdue.edu/~ssw/cun/pmain1126a.txt">таблицы проекта Каннингема</a>.</p>
+<p>В готовой строке чередуются 256 бит основания и 255 бит предпоследнего ряда с предыдущего прохода. Последовательные основания и предпоследние ряды позволяют восстановить более высокие ряды обратной подстановкой в формулу. Нечётный период невозможен, так как основания идут одинаковыми парами и меняются. Поэтому период строк равен 2P. На проходе 206 ещё остаются 60 несовпадающих битов предпоследнего ряда A₁₀₁. С прохода 207 обе части строки уже в цикле.</p>
+<p>Это расчёт для указанного правила XOR и пустого старта. Он не требует воспроизведения всего периода.</p>
+<a href="period.py">Расчёт на Python</a> · <a href="period.json">Многочлен и порядки</a>
+</details>
+<h2>«Пять ромбов» · кадр 1073</h2>
+<p>У этой сцены поле фиксировано. Двоичное поле и ход совпадут с исходными на кадре 1 050 673, через 1 049 600 проходов. При шаге 16 это 65 600 переключений. Счётчики уровней продолжают расти.</p>
+<nav><a href="../orbit-1073/">Исследование</a><a href="../orbit-1073/period/orbit-full.zkr" download>Полный прогон ZKR</a></nav>
+</main>
+<script src="../../mayatnik/rhomb-bit-tape.js?v=1190"></script>
+<script>
+const canvas=document.querySelector('canvas'),slider=document.querySelector('input'),info=document.querySelector('output');
+async function load(name){
+  const response=await fetch(name);
+  if(!response.ok)throw Error(name);
+  return response;
+}
+load('period.json').then(r=>r.json()).then(data=>document.querySelector('#period').textContent=data.period)
+  .catch(()=>document.querySelector('#period').textContent='Откройте данные по ссылке ниже.');
+load('frame-2853.rbt').then(r=>r.arrayBuffer()).then(buffer=>{
+  const tape=RhombBitTape.read(new Uint8Array(buffer)),ctx=canvas.getContext('2d');
+  const image=ctx.createImageData(tape.width,canvas.height);
+  function draw(){
+    const start=Number(slider.value);
+    for(let y=0,i=0;y<canvas.height;y++)for(let x=0;x<tape.width;x++,i+=4){
+      const b=tape.bit(start+y,x);
+      image.data[i]=b<0?14:b*255;image.data[i+1]=b<0?51:b*255;
+      image.data[i+2]=b<0?68:b*255;image.data[i+3]=255;
+    }
+    ctx.putImageData(image,0,0);
+    info.value=(start+1)+'–'+(start+canvas.height)+' / '+tape.height;
+  }
+  slider.max=tape.height-canvas.height;slider.disabled=false;slider.oninput=draw;draw();
+  canvas.addEventListener('wheel',e=>{
+    const old=slider.value;slider.value=Number(old)+Math.sign(e.deltaY)*(e.shiftKey?1:32);
+    if(old!==slider.value){e.preventDefault();draw();}
+  },{passive:false});
+}).catch(()=>info.value='Не удалось загрузить поле');
+</script>
+</html>

@@ -1,0 +1,52 @@
+/* Keep the Mini glyphs on their native 16-unit grid, with no fractional half-width offset. */
+html.romb-draft-two:not(.romb-hub-scene) #rhomb-pendulum #romb-hub-watermark.romb-compact-transport #romb-hub-brand-anchor {
+  & :is(#romb-brand-target-frame,#romb-brand-actual-frame) > span {
+    --romb-font:"Zerk Serp Mini","Zerk Teletype",monospace;
+    font-size:16px; line-height:16px; height:10px;
+    font-synthesis:none; text-shadow:none; letter-spacing:0; text-rendering:optimizeSpeed;
+    background:#000; padding-inline:2px;
+  }
+  & #romb-brand-target-frame > span { color:#fff; }
+  & #romb-brand-actual-frame > span { color:#79ff94; }
+}
+#rhomb-pendulum #romb-tape-tools {
+  position:fixed; left:max(8px,env(safe-area-inset-left)); bottom:calc(66px + env(safe-area-inset-bottom));
+  display:flex; flex-wrap:wrap; gap:2px; z-index:60; pointer-events:auto;
+  max-width:calc(100vw - 16px);
+}
+#rhomb-pendulum #romb-tape-tools[hidden], #romb-tape-tools [hidden], #romb-bit-tape [hidden],
+#rhomb-pendulum.romb-zen:not(.romb-zen-controls) #romb-tape-tools { display:none!important }
+#romb-tape-tools button.gz-hx {
+  width:var(--gz-w,86px); height:var(--gz-h,24px); cursor:pointer;
+  display:grid; place-items:center; color:#dbf6fb; font:13px/1 monospace;
+}
+#romb-tape-tools button[aria-pressed=true] { --gz-bg:#16464c; --line:#ffc46e; color:#ffc46e }
+#romb-tape-tools button[aria-pressed=true] span { color:#ffc46e }
+#romb-bit-tape {
+  width:min(610px,94vw); max-height:92dvh; box-sizing:border-box; overflow:auto;
+  color-scheme:dark; color:#daf7fa; border:1px solid #488da0; padding:16px;
+  margin:auto; background:#081e29; font:14px/1.4 system-ui,sans-serif; overscroll-behavior:contain;
+}
+#romb-bit-tape::backdrop { background:#010e18b8 }
+#romb-bit-tape h2 { font:600 18px/1.4 system-ui; color:#ffcd86; margin:0 }
+#romb-bit-tape p { margin:8px 0; overflow-wrap:anywhere }
+#romb-bit-tape p:empty { display:none }
+#romb-bit-tape form { float:right }
+#romb-bit-tape canvas { display:block; width:auto; height:auto; max-width:100%; max-height:38dvh; margin:auto; image-rendering:pixelated }
+#romb-bit-tape > label { display:block; margin:8px 0; font:13px monospace }
+#romb-bit-tape input[type=range] { display:block; margin:4px 0; width:100%; accent-color:#ffc36e }
+#romb-bit-tape .tape-links { display:flex; flex-wrap:wrap; gap:4px }
+#romb-bit-tape :is(button,a,.tape-links label) {
+  position:relative; border:1px solid #438496; background:#103644; color:#c5faff;
+  text-decoration:none; padding:5px 8px; font:inherit; cursor:pointer;
+}
+#romb-bit-tape :is(button,a,.tape-links label):is(:hover,:focus-within) { border-color:#ffc36e }
+#romb-bit-tape [data-result] a { display:inline-block; margin-top:4px }
+#romb-bit-tape input[type=file] { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
+#romb-bit-tape summary { cursor:pointer; color:#ffd087 }
+#romb-bit-tape [data-period] { font:13px/1.4 monospace; user-select:all }
+#romb-bit-tape [role=status] { color:#ffb190 }
+@media (max-width:600px) {
+  #rhomb-pendulum #romb-tape-tools { bottom:calc(100px + env(safe-area-inset-bottom)) }
+  #romb-tape-tools button.gz-hx { width:76px }
+}
