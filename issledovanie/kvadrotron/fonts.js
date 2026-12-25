@@ -1,4 +1,4 @@
-// Шрифты «Ромба-2». Выбор Квадротрона хранится отдельно.
+// Шрифты «Ромба-2». Выбор Кватроскопа хранится отдельно.
 const kvFonts=(()=>{
  const host=document.getElementById('scale-squares-25');
  const key='kvadrotron:type';
@@ -24,14 +24,15 @@ const kvFonts=(()=>{
    if(!b.clientWidth)continue;
    const parts=b.innerText.trim().split(/\n/);
    if(!parts[0])continue;
+   const available=b.clientWidth-(b.matches('.sq-handle strong,.sq-setting-name')?8:0);
    let name=choices[0],width=0;
    for(name of choices){
     measure.font='16px '+name+',monospace';
     width=Math.max(...parts.map(line=>measure.measureText(line).width));
-    if(width<=b.clientWidth)break;
+    if(width<=available)break;
    }
    const height=b.clientHeight-(b.querySelector('svg')?20:0);
-   const px=Math.max(6,Math.min(16,Math.floor(16*b.clientWidth/Math.max(1,width)),Math.floor(height/parts.length)));
+   const px=Math.max(6,Math.min(16,Math.floor(16*available/Math.max(1,width)),Math.floor(height/parts.length)));
    changes.push([b,name,px]);
   }
   for(const [b,name,px] of changes){

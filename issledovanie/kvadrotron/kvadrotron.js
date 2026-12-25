@@ -1,4 +1,4 @@
-// Квадротрон v0.008 · таблица и пространственные проекции.
+// Кватроскоп v0.009 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -29,7 +29,9 @@ function camera(){
  return {a,e,ca:exact(Math.cos(a)),sa:exact(Math.sin(a)),ce:exact(Math.cos(e)),se:exact(Math.sin(e))};
 }
 let mode='grid',yaw=-.73,pitch=.47,magnify=1,volumeData=null,orbit=null,flight=0;
-const units=512,mid=units/2,tab=String.fromCharCode(9),lf=String.fromCharCode(10);
+const rowInput=host.querySelector('#sq-row-input'),rowSlider=host.querySelector('#sq-row-slider');
+let rowLimit=256,units=512,mid=256,halfHeight=257/2;
+const tab=String.fromCharCode(9),lf=String.fromCharCode(10);
 let width,main,parity,N,count;
 const letter=c=>{let n=c+2,s='';while(n){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26)}return s};
 const rows=host.querySelector('#rows-256'),cols=host.querySelector('#columns-256');
@@ -39,11 +41,64 @@ const less=host.querySelector('#sq-less'),more=host.querySelector('#sq-more'),fi
 const pixels=host.querySelector('#sq-pixels'),extent=host.querySelector('#sq-range');
 const scales=[1,2,3,4,6,8,10,13,16,20,24];
 let zoom=0,zx=256,zy=0,view=null,grab=null,paintId=0;
-let start=0,offset=224;
-cols.add(new Option('Центр','224'));
-for(let i=0;i<8;i++){
- rows.add(new Option((32*i)+'–'+(32*i+32),String(32*i)));
- cols.add(new Option((64*i+1)+'–'+(64*i+64),String(64*i)));
+let start=0,offset=-1;
+const lastPage=()=>32*Math.floor((rowLimit-1)/32);
+function showRowCount(n){
+ rowInput.value=n;
+ rowSlider.value=Math.min(256,n);
+ const pos=(rowSlider.valueAsNumber-1)/255;
+ rowInput.style.setProperty('--position',(100*pos)+'%');
+ rowSlider.setAttribute('aria-valuetext',String(n));
+}
+function dimensions(n){
+ rowLimit=n;mid=n;units=2*n;halfHeight=(n+1)/2;
+ grid.style.setProperty('--units',units);
+ showRowCount(n);
+ rows.replaceChildren();cols.replaceChildren(new Option('Центр','-1'));
+ for(let i=0;i<n;i+=32)rows.add(new Option(i+'–'+Math.min(i+32,n),String(i)));
+ for(let i=0;i<units;i+=64)cols.add(new Option((i+1)+'–'+Math.min(i+64,units),String(i)));
+ start=Math.min(start,lastPage());
+ if(offset>=units)offset=-1;
+ const svg=overview.querySelector('svg');
+ svg.setAttribute('viewBox','-2 -2 '+(units+4)+' '+(n+5));
+ svg.setAttribute('aria-label','Рамки пирамиды, ряды 0–'+n);
+ fit.title='Показать все ряды от 0 до '+n;
+ fit.setAttribute('aria-label',fit.title);
+ host.dispatchEvent(new Event('rangeschange'));
+}
+function resizeRows(n){
+ if(!Number.isInteger(n)||n<1||n>512||n===rowLimit){
+  showRowCount(rowLimit);return;
+ }
+ zx+=n-mid;
+ dimensions(n);
+ syncFrames();build();save();
+}
+// Бегунок перемещает сам браузер. Щелчок без сдвига открывает ввод поверх него.
+let editThumb=false;
+rowSlider.onpointerdown=e=>{
+ const rect=rowInput.getBoundingClientRect();
+ editThumb=e.button===0&&e.clientX>=rect.left&&e.clientX<=rect.right;
+};
+rowSlider.onpointercancel=()=>{editThumb=false};
+rowSlider.oninput=()=>{editThumb=false;showRowCount(rowSlider.valueAsNumber)};
+rowSlider.onchange=()=>resizeRows(rowSlider.valueAsNumber);
+function editRowCount(){
+ rowInput.focus({preventScroll:true});
+ rowInput.select();
+}
+rowSlider.onclick=()=>{if(editThumb)editRowCount();editThumb=false};
+rowSlider.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();editRowCount()}};
+rowInput.onfocus=()=>rowInput.select();
+rowInput.onblur=()=>resizeRows(rowInput.valueAsNumber);
+rowInput.onkeydown=e=>{
+ if(e.key==='Escape')rowInput.value=rowLimit;
+ if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();rowInput.blur()}
+};
+// Старые ключи 256-рядной пирамиды сохраняются. Новые столбцы адресуем от оси.
+function centerPrefix(j){
+ const x=j-mid;
+ return 'center-'+level+'-'+(x>=-256&&x<256?letter(266+x):'x'+x+':');
 }
 const originalColumn=c=>c<width?c:c+10-width;
 const label=k=>letter(originalColumn(k%N))+(3+start+Math.floor(k/N));
@@ -69,6 +124,7 @@ function changeSteps(){
  if(dx.validity.valid&&Number.isInteger(dx.valueAsNumber))stepX=dx.valueAsNumber;
  if(dy.validity.valid&&Number.isInteger(dy.valueAsNumber))stepY=dy.valueAsNumber;
  offsets.hidden=stepMode!=='custom';
+ syncFrames();
  for(const cell of grid.querySelectorAll('.unit-cell'))unitBox(cell,Number(cell.dataset.k));
  renderFrames();save();
 }
@@ -84,14 +140,21 @@ const rule=host.querySelector('#sq-rule'),pickRow=host.querySelector('#sq-pick-r
 const validRule=v=>['any','parity','half'].includes(v)?v:'any';
 let target=8,folded=[],picked=[1,1],mapUnit=0,mapLeft=0;
 const validMask=(mask,fallback)=>Number.isInteger(mask)&&mask>=0&&mask<=3?mask:fallback;
-const phasesFor=size=>size===256?1:3;
-const readMasks=m=>sizes.map((s,i)=>validMask(m?.frameMasks?.[i],i===0?validMask(m?.boxMask,3):i===1?3:0)&phasesFor(s));
+function phasesFor(size){
+ const first=size===2?1:size;
+ if(first>rowLimit)return 0;
+ const dy=stepMode==='custom'?stepY:stepMode==='full'?size:size/2;
+ const dx=stepMode==='custom'?stepX:size/2;
+ return first+dy<=rowLimit&&size/2+dx<=mid?3:1;
+}
+const visibleMask=i=>frameMasks[i]&layerMask&phasesFor(sizes[i]);
+const topFrame=()=>sizes.findLastIndex((size,i)=>visibleMask(i));
+const readMasks=m=>sizes.map((s,i)=>validMask(m?.frameMasks?.[i],i===0?validMask(m?.boxMask,3):i===1?3:0));
 let frameMasks=readMasks(null);
 const controls=[];
 for(const row of host.querySelectorAll('[data-sizes]')){
  const phase=Number(row.dataset.sizes);
  sizes.forEach((size,i)=>{
-  if(!(phasesFor(size)&phase))return;
   const b=document.createElement('button');
   b.type='button';b.className='btn gz-hx';b.textContent=String(size);
   b.dataset.size=size;b.dataset.phase=phase;
@@ -111,7 +174,7 @@ const soloButtons=sizes.map((size,i)=>{
  const b=document.createElement('button');
  b.type='button';b.className='btn gz-hx';b.textContent=String(size);
  b.dataset.solo=size;
- const label='Только '+size+'×'+size+(size===256?' · одна рамка на 256 рядов':' · обе шахматки');
+ const label='Только '+size+'×'+size;
  b.setAttribute('aria-label',label);
  b.setAttribute('title',label);
  b.onclick=()=>{
@@ -130,16 +193,20 @@ function applyFrames(){
  renderFrames();save();
 }
 function syncFrames(){
- boxMask=frameMasks[0];
+ boxMask=frameMasks[0]&phasesFor(2);
  for(const {b,i,phase} of controls){
-  b.setAttribute('aria-pressed',String(!!(frameMasks[i]&phase)));
-  b.disabled=!(layerMask&phase);
+  const available=phasesFor(sizes[i])&phase;
+  b.setAttribute('aria-pressed',String(!!(available&frameMasks[i])));
+  b.disabled=!available||!(layerMask&phase);
+  b.hidden=phase===2&&sizes[i]===256&&!available;
  }
- const active=frameMasks.filter(Boolean).length;
- const tallest=frameMasks.findLastIndex(mask=>mask&layerMask);
+ const active=sizes.filter((size,i)=>visibleMask(i)).length;
+ const tallest=topFrame();
  if(tallest>=0)target=sizes[tallest];
+ else if(!phasesFor(target))target=2;
+ soloButtons.forEach((b,i)=>{b.disabled=!phasesFor(sizes[i])});
  showEntry();
- soloButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(layerMask===3&&active===1&&frameMasks[i]===phasesFor(sizes[i]))));
+ soloButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(layerMask===3&&active===1&&visibleMask(i)!==0&&visibleMask(i)===phasesFor(sizes[i]))));
  grid.classList.toggle('both-boxes',(boxMask&layerMask)===3);
 }
 const plane=document.createElement('div');
@@ -161,16 +228,16 @@ function* squares(size,mask,first,last,raw=false){
  const across=stepMode==='custom'?stepX:size/2;
  const down=stepMode==='custom'?stepY:stepMode==='full'?size:size/2;
  const top=size===2?0:1,anchored=!raw&&size===2&&anchoredUnits();
- for(let block=1;block<=256;block++){
+ for(let block=1;block<=rowLimit;block++){
   const phase=block%2?1:2;
   const y=top+(block-1)*down;
-  if(y>last||y+size>257)break;
+  if(y>last||y+size>rowLimit+1)break;
   if(y+size<=first||!(mask&phase))continue;
   const leftEdge=mid-size/2-(block-1)*across;
   const pitch=anchored?1:2*across;
   for(let x=leftEdge+Math.max(0,Math.ceil(-leftEdge/pitch))*pitch;x<=units-Math.max(0,leftEdge)-size;x+=pitch){
    if(anchored){
-    const id='center-'+level+'-'+letter(10+x)+(3+block);
+    const id=centerPrefix(x)+(3+block);
     if(Object.hasOwn(changes,id)?String(changes[id]).trim()!=='1':(x-leftEdge)%2)continue;
    }
    yield {phase,x,y,block,slot:(x-leftEdge)/pitch};
@@ -184,7 +251,7 @@ function renderFrames(){
  volumeData=null;
  scheduleSpace();
  if(zoom)scheduleZoom();
- const topIndex=frameMasks.findLastIndex(mask=>!!(mask&layerMask));
+ const topIndex=topFrame();
  for(const phase of [1,2]){
   const fill=kvPalette.get(sizes[topIndex]||2,phase)?.fill;
   const name='--top-fill-'+phase;
@@ -195,19 +262,19 @@ function renderFrames(){
  const batch=document.createDocumentFragment(),paths=[],fills=document.createDocumentFragment(),digits=document.createDocumentFragment();
  grid.classList.toggle('scaled-bits',topIndex>=0);
  grid.classList.toggle('subunits',topIndex>0);
- const stacked=frameMasks.filter(mask=>mask&layerMask).length>1;
+ const stacked=sizes.filter((size,i)=>visibleMask(i)).length>1;
  grid.classList.toggle('stacked',stacked);
  for(let i=topIndex;i>=0;i--){
-  const size=sizes[i],mask=frameMasks[i]&layerMask;
+  const size=sizes[i],mask=visibleMask(i);
   if(!mask)continue;
-  for(const {phase,x,y} of squares(size,mask,start,start+32)){
+  for(const {phase,x,y} of squares(size,mask,start,Math.min(rowLimit,start+32))){
    if(i===topIndex){
     const wash=document.createElement('div');
     wash.className='sq-wash';wash.dataset.size=size;
     wash.style.cssText='--x:'+x+';--y:'+(y-start)+';--size:'+size;
     fills.append(wash);
    }
-   const high=Math.min(start+33,y+size);
+   const high=Math.min(start+33,rowLimit+1,y+size);
    const low=size>=64&&y===1&&high<=y+size/2?Math.max(start,y):Math.max(start,y+size/2);
    if(high<=low)continue;
    const glyph=stepMode==='custom'?Math.min(size/2,stepX,stepY):size/2;
@@ -220,10 +287,10 @@ function renderFrames(){
  }
  let gap=0;
  sizes.forEach((size,i)=>{
-  const mask=frameMasks[i]&layerMask;
+  const mask=visibleMask(i);
   if(!mask)return;
   if(i>0||!anchoredUnits()){
-   for(const {phase,x,y} of squares(size,mask,start,start+32)){
+   for(const {phase,x,y} of squares(size,mask,start,Math.min(rowLimit,start+32))){
     const box=document.createElement('div');
     box.className=i===topIndex?'sq-frame':'sq-frame sublevel';box.dataset.phase=phase;box.dataset.size=size;
     box.style.cssText='--x:'+x+';--y:'+(y-start)+';--size:'+size+';--gap:'+gap+'px;--stroke:'+([1.5,2.5][i]??3)+'px;--ink:'+frameColor(size,phase);
@@ -233,7 +300,7 @@ function renderFrames(){
   gap=Math.min(7,gap+(i===0?1:3));
   if(overview.hidden)return;
   const data=[[],[],[]];
-  for(const {phase,x,y} of squares(size,mask,0,256))data[phase].push('M'+x+' '+y+'h'+size+'v'+size+'h-'+size+'Z');
+  for(const {phase,x,y} of squares(size,mask,0,rowLimit))data[phase].push('M'+x+' '+y+'h'+size+'v'+size+'h-'+size+'Z');
   for(const phase of [1,2]){
    if(!data[phase].length)continue;
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
@@ -265,13 +332,12 @@ enter.onclick=()=>{setResult(result.hidden);save()};
 host.querySelector('#sq-back').onclick=()=>{setResult(false);save()};
 let countCache;
 function sourceCounts(){
- if(countCache?.level===level&&countCache.changes===changes)return countCache.count;
- const stride=units+1,sums=new Uint32Array(stride*258);
- const prefix='center-'+level+'-';
- const cols=Array.from({length:units},(_,i)=>prefix+letter(10+i));
- for(let r=0;r<=256;r++){
+ if(countCache?.level===level&&countCache.rowLimit===rowLimit&&countCache.changes===changes)return countCache.count;
+ const stride=units+1,sums=new Uint32Array(stride*(rowLimit+2));
+ const cols=Array.from({length:units},(_,i)=>centerPrefix(i));
+ for(let r=0;r<=rowLimit;r++){
   let sum=0;
-  const edge=Math.min(256,r+1);
+  const edge=Math.min(mid,r+1);
   for(let j=0;j<units;j++){
    if(j>=mid-edge&&j<mid+edge){
     const id=cols[j]+(r+3);
@@ -285,7 +351,7 @@ function sourceCounts(){
   const a=y*stride+x,b=a+s*stride;
   return sums[b+s]-sums[b]-sums[a+s]+sums[a];
  };
- countCache={level,changes,count};
+ countCache={level,rowLimit,changes,count};
  return count;
 }
 function toBit(n,size){
@@ -294,7 +360,7 @@ function toBit(n,size){
 function foldLevel(count=sourceCounts()){
  folded=[];
  let total=0,ones=0;
- for(const {block,phase,x,y,slot} of squares(target,3,0,256,true)){
+ for(const {block,phase,x,y,slot} of squares(target,3,0,rowLimit,true)){
   const n=count(x,y,target);
   const bit=toBit(n,target);
   (folded[block-1]??=[]).push({phase,x,y,n,bit,col:2*slot-block});
@@ -419,9 +485,10 @@ function applyLayers(mask){
 }
 layerButtons.forEach((button,i)=>button.onclick=()=>applyLayers(layerMask^(1<<i)));
 function key(k){
- const r=start+Math.floor(k/N),c=originalColumn(k%N);
- if(c>=10&&c<522)return 'center-'+level+'-'+label(k);
- if(r>32)return level+'-'+label(k);
+ const r=start+Math.floor(k/N),j=k%N;
+ if(j>=width&&j<main)return centerPrefix(j-width)+(r+3);
+ const c=j>=main?522+j-main:j;
+ if(r>32)return level+'-'+letter(c)+(r+3);
  return (level*33+r)*35+(c>=522?c-500:c);
 }
 function value(k){
@@ -430,7 +497,7 @@ function value(k){
  return base[k]??'';
 }
 function save(){
- const snapshot={modelContent:{level,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,showAxes,yaw,pitch,magnify,depth:layerGap},privateContent:{changes}};
+ const snapshot={modelContent:{level,rowLimit,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,showAxes,yaw,pitch,magnify,depth:layerGap},privateContent:{changes}};
  try{localStorage.setItem('kvadrotron:v1',JSON.stringify(snapshot))}catch{}
 }
 function clearHot(){
@@ -453,7 +520,7 @@ function draw(k){
  const v=off?'':String(value(k));
  // Each 2×2 square spans the digit row and the row above it.
  const r=start+Math.floor(k/N);
- const span=unit&&r<256&&(layerMask&(3-phase))?r+1:off?0:r;
+ const span=unit&&r<rowLimit&&(layerMask&(3-phase))?r+1:off?0:r;
  const hidden=unit?v===''&&(c<width+mid-span||c>=width+mid+span):off;
  cell.classList.toggle('layer-hidden',hidden);
  cell.inert=off||hidden;
@@ -469,17 +536,17 @@ function frame(p){
  if(frames[k]===undefined)frames[k]=p;
  });
 }
-// Границы 512 столбцов и 257 рядов (включая ряд 0) проходят по целым координатам.
+// При N строках ширина равна 2N, по высоте учитываем дополнительный ряд 0.
 // Бит находится в центре нижней левой четверти квадрата. Начало осей — центр поля.
-const halfHeight=257/2;
+
 function spatialData(){
  if(volumeData)return volumeData;
  const count=sourceCounts(),list=[];
  sizes.forEach((size,i)=>{
-  const mask=frameMasks[i]&layerMask;
+  const mask=visibleMask(i);
   if(!mask)return;
   const dots=[],groups=[[],[],[],[]];
-  for(const {x,y,phase} of squares(size,mask,0,256,true)){
+  for(const {x,y,phase} of squares(size,mask,0,rowLimit,true)){
    const bit=toBit(count(x,y,size),size);
    const dot={x:x+size/4-mid,y:y+size*.75-halfHeight,bit,phase};
    dots.push(dot);groups[2*(phase-1)+bit].push(dot);
@@ -571,7 +638,7 @@ function paintCross(c,list,w,h,palette,bg,ratio){
    for(const d of layer.cubes){
     // Для ромба объединяем клетки до поворота, в целых координатах XZ.
     const u=diamond?d.x:d.x*ca-d.z*sa,v=diamond?d.z:d.y*ce+(d.x*sa+d.z*ca)*se;
-    const key=(u+mid)*1024+v+mid;
+    const key=(u+mid)*(units+1)+v+mid;
     if(!bins.has(key))bins.set(key,{u,v,total:0,ones:0,odd:0});
     const b=bins.get(key);
     b.total++;b.ones+=d.bit;b.odd+=Number(d.phase===1);
@@ -667,11 +734,12 @@ function paintSpace(){
  const cross=shape==='cross';
  const summary=cross?'Крест · Уровней '+n+' · Кубиков '+list.reduce((sum,l)=>sum+crossCells(l).length,0).toLocaleString('ru-RU'):
   'Слоёв '+n+' · Битов '+total.toLocaleString('ru-RU');
- host.querySelector('#sq-volume-info').textContent=summary+' · '+Math.round(100*magnify)+'%';
+ updateRail();
+ host.querySelector('#sq-volume-info').textContent=summary;
  host.querySelector('#sq-view-note').textContent=combined?(kvPalette.get(2,1)?'Цвет показывает долю единиц в проекции':'Яркость показывает долю единиц в проекции'):'■ 1   □ 0   ·   Вращение мышью, масштаб колёсиком';
  volume.setAttribute('aria-label',(directions[mode]?.[2]||'Объёмная пирамида')+'. '+summary);
  c.textAlign='center';c.textBaseline='middle';c.font=kvFonts.canvas(13,500);
- if(!n){c.fillStyle=fg;c.fillText('Включите размер рамок',w/2,h/2);return}
+ if(!n){c.fillStyle=fg;c.fillText('Выберите доступный размер рамки',w/2,h/2);return}
  if(cross){
   paintCross(c,list,w,h,palette,bg,ratio);
   return;
@@ -698,7 +766,7 @@ function paintSpace(){
  c.setLineDash([]);
  const layers=list.map((l,i)=>({...l,z:i*gap-deep/2}));
  if(flat){
-  const length=side?257:512;
+  const length=side?rowLimit+1:units;
   const breadth=Math.max(2,Math.min(20,gap*scale*.34));
   for(const {dots,size,z} of layers){
    const p=pt(side?0:-mid,side?-halfHeight:0,z);
@@ -809,8 +877,7 @@ function magnifyBy(factor){
  magnify=Math.max(.45,Math.min(32,magnify*factor));
  scheduleSpace();save();
 }
-host.querySelector('#sq-out').onclick=()=>magnifyBy(.5);
-host.querySelector('#sq-in').onclick=()=>magnifyBy(2);
+
 volume.addEventListener('wheel',e=>{
  if(e.ctrlKey||e.metaKey)return;
  e.preventDefault();magnifyBy(Math.exp(-e.deltaY*.0015));
@@ -820,6 +887,21 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',scheduleSpa
 function scheduleZoom(){
  if(mode==='grid'&&zoom&&!paintId)paintId=requestAnimationFrame(()=>{paintId=0;if(mode==='grid'&&zoom)drawZoom()});
 }
+const factor=host.querySelector('#sq-factor');
+function updateRail(unit){
+ const spatial=mode!=='grid';
+ less.disabled=spatial?magnify<=.45:zoom===1;
+ more.disabled=spatial?magnify>=32:!zoom;
+ const value=spatial?Math.round(100*magnify)+'%':String(unit??(zoom||parseInt(getComputedStyle(host).getPropertyValue('--unit')))).replace('.',',');
+ factor.textContent=spatial?value:value+'\nпикс.';
+ factor.toggleAttribute('data-long',value.length>4);
+ factor.title=spatial?'Масштаб '+value+' · Вернуть 100%':value+' пикс. / яч. · Показать всю пирамиду';
+ factor.setAttribute('aria-label',factor.title);
+}
+factor.onclick=()=>{
+ if(mode==='grid')setZoom(1);
+ else{magnify=1;updateRail();scheduleSpace();save()}
+};
 function zoomUI(){
  const spatial=mode!=='grid';
  axesButton.setAttribute('aria-pressed',String(spatial&&showAxes));
@@ -830,7 +912,7 @@ function zoomUI(){
  for(const b of shapeButtons)b.setAttribute('aria-pressed',String(spatial&&b.dataset.shape===shape));
  for(const b of modeButtons)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  rows.parentElement.hidden=cols.parentElement.hidden=spatial||!!zoom;
- less.disabled=zoom===1;more.disabled=edit.disabled=!zoom;
+ edit.disabled=!zoom;updateRail();
  fit.setAttribute('aria-pressed',String(zoom===1));
  pixels.textContent=(zoom||parseInt(getComputedStyle(host).getPropertyValue('--unit')))+' пикс. / яч.';
  if(!zoom){extent.textContent='';view=null}
@@ -840,7 +922,7 @@ function bounds(scale){
  const side=Math.min(scale,Math.max(1,Math.floor((w-160)/width)));
  const bar=32+side*width+4;
  const h=zoomPane.clientHeight||host.clientHeight;
- const u=scale===1?Math.min(1,(w-bar-2)/512,h/257):scale;
+ const u=scale===1?Math.min(1,(w-bar-2)/units,h/(rowLimit+1)):scale;
  return {w,h,bar,u,side};
 }
 function drawZoom(){
@@ -848,9 +930,9 @@ function drawZoom(){
  if(!w)return;
  const ratio=Math.min(2,window.devicePixelRatio||1);
  const W=w-bar,half=W/(2*u);
- zx=half>=256?256:Math.min(512-half,Math.max(half,zx));
- zy=Math.min(Math.max(0,257-h/u),Math.max(0,zy));
- const x0=Math.round(bar+W/2-zx*u),y0=h>=257*u?Math.floor((h-257*u)/2):-Math.round(zy*u);
+ zx=half>=mid?mid:Math.min(units-half,Math.max(half,zx));
+ zy=Math.min(Math.max(0,rowLimit+1-h/u),Math.max(0,zy));
+ const x0=Math.round(bar+W/2-zx*u),y0=h>=(rowLimit+1)*u?Math.floor((h-(rowLimit+1)*u)/2):-Math.round(zy*u);
  view={x0,y0,u,w,h,bar};
  canvas.style.height=h+'px';canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
  const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
@@ -858,15 +940,16 @@ function drawZoom(){
  const css=value=>{probe.style.color=value;return getComputedStyle(probe).color};
  const fg=css('var(--foreground)'),bg=kvPalette.field,muted=css('var(--muted-foreground)');
  const colors=[bg,css(ink(1,0)),css(ink(2,0))];
- const high=frameMasks.findLastIndex(m=>m&layerMask);
+ const high=topFrame();
  const fills=[bg,bg,bg];
  for(const p of [1,2])if((layerMask&p)&&fillEnabled[p]){
   fills[p]=kvPalette.get(sizes[high]||2,p)?.fill??css(p===1?
    'color-mix(in srgb,var(--viz-series-1) 28%,var(--background))':
    'color-mix(in srgb,var(--viz-series-3) 16%,var(--background))');
  }
- const first=Math.max(0,Math.floor(-y0/u)),last=Math.min(256,Math.ceil((h-y0)/u)-1);
+ const first=Math.max(0,Math.floor(-y0/u)),last=Math.min(rowLimit,Math.ceil((h-y0)/u)-1);
  pixels.textContent=(u===1||zoom>1?zoom:u.toFixed(2).replace('.',','))+' пикс. / яч.';
+ updateRail(Number(u.toFixed(2)));
  extent.textContent='Ряды '+first+'–'+last;
  canvas.setAttribute('aria-label','Пирамида. '+extent.textContent+', '+pixels.textContent);
  ctx.textAlign='center';ctx.textBaseline='middle';
@@ -877,7 +960,7 @@ function drawZoom(){
   const col=r===0?5:!s?4:r%2?5-s:4+s;
   ctx.fillStyle=shade;
   for(let j=(r+width+1)%2;j<width;j+=2)ctx.fillRect(32+j*side,y,side,u);
-  if(r%labelStep===0||r===256){
+  if(r%labelStep===0||r===rowLimit){
    ctx.fillStyle=muted;ctx.font=kvFonts.canvas(11,400);
    ctx.fillText(r,15,Math.max(6,Math.min(h-6,y+u/2)));
   }
@@ -894,7 +977,7 @@ function drawZoom(){
  ctx.save();ctx.beginPath();ctx.rect(bar,0,W,h);ctx.clip();ctx.translate(x0,y0);
  const count=sourceCounts(),layers=[];
  for(let i=0;i<sizes.length;i++){
-  const mask=frameMasks[i]&layerMask;
+  const mask=visibleMask(i);
   if(!mask)continue;
   const size=sizes[i],boxes=[];
   for(const a of squares(size,mask,first,last)){
@@ -912,7 +995,7 @@ function drawZoom(){
    const phase=r%2?1:2;
    if(!(phase&layerMask))continue;
    for(let j=mid-r;j<mid+r;j++){
-    ctx.fillStyle=fills[(r+j)%2?1:2];ctx.fillRect(j*u,r*u,u,u);
+    ctx.fillStyle=fills[(r+j+mid)%2?1:2];ctx.fillRect(j*u,r*u,u,u);
     if(!count(j,r,1))continue;
     ctx.fillStyle=bitColor(2,phase,1,colors[phase]);
     if(u<9)ctx.fillRect(j*u,r*u,u,u);
@@ -968,11 +1051,11 @@ function setZoom(next,point){
  }else{
   zoom=0;zoomUI();
   if(point&&old){
-  const row=Math.min(256,Math.max(0,(point.y-old.y0)/old.u));
-  const col=Math.min(512,Math.max(0,(point.x-old.x0)/old.u));
+  const row=Math.min(rowLimit,Math.max(0,(point.y-old.y0)/old.u));
+  const col=Math.min(units,Math.max(0,(point.x-old.x0)/old.u));
    const unit=parseInt(getComputedStyle(host).getPropertyValue('--unit'));
-   start=Math.min(224,Math.max(0,Math.floor((row-Math.max(0,point.y/unit-2)+16)/32)*32));
-   if(row<start||row>=start+33)start=Math.min(224,Math.floor(row/32)*32);
+   start=Math.min(lastPage(),Math.max(0,Math.floor((row-Math.max(0,point.y/unit-2)+16)/32)*32));
+   if(row<start||row>=start+33)start=Math.min(lastPage(),Math.floor(row/32)*32);
    build();
    scroller.scrollLeft=34+(width+col)*unit-point.x;
    scroller.scrollTop=(row-start+2)*unit-point.y;
@@ -984,7 +1067,8 @@ function shiftZoom(direction,point){
  const at=zoom?scales.indexOf(zoom):scales.length;
  setZoom(scales[Math.max(0,Math.min(scales.length,at+direction))]||0,point);
 }
-less.onclick=()=>shiftZoom(-1);more.onclick=()=>shiftZoom(1);
+less.onclick=()=>mode==='grid'?shiftZoom(-1):magnifyBy(.5);
+more.onclick=()=>mode==='grid'?shiftZoom(1):magnifyBy(2);
 edit.onclick=()=>setZoom(0);fit.onclick=()=>setZoom(1);
 let wheelSum=0,wheelTime=0;
 for(const place of [scroller,canvas])place.addEventListener('wheel',e=>{
@@ -1017,14 +1101,14 @@ function positionGrid(){
  const pin=scroller.clientWidth>34+(width+10)*unit;
  const panel=pin?width*unit:0;
  for(const cell of grid.querySelectorAll('[data-pin]'))cell.classList.toggle('pinned',pin);
- const x=offset===224?mid*unit-(scroller.clientWidth-34-panel)/2:offset*unit;
+ const x=offset===-1?mid*unit-(scroller.clientWidth-34-panel)/2:offset*unit;
  scroller.style.scrollBehavior='auto';
  scroller.scrollLeft=width*unit-panel+x;
  visibleBand();
 }
 function build(){
  width=level===5?10:9;
- main=width+units;parity=main+10;N=parity+3;count=33*N;
+ main=width+units;parity=main+10;N=parity+3;count=(Math.min(32,rowLimit-start)+1)*N;
  grid.style.setProperty('--cols',String(width));
  clearHot();grid.replaceChildren();cells=[];frames=[];base=[];anchor=end=-1;out.value='';select.value=String(level);
  rows.value=String(start);cols.value=String(offset);
@@ -1035,12 +1119,12 @@ function build(){
  const head=el('row',grid);
  for(const [name,w,board] of [['№',1],['1 · Сборка · нечётные ряды',width,1],['Единицы по рядам',units],['2 · Шкала · чётные ряды',10,2],['Шахм.',1],['Шаг',2]]){
  const h=el('columnheader',head,name);h.style.gridColumn='span '+w;if(board)h.dataset.board=board;
- if(w===units)h.classList.add('units-title');
+ if(name==='Единицы по рядам')h.classList.add('units-title');
  }
  const sub=el('row',grid),seq=[5,4,3,2,1,1,2,3,4,5];
  for(const s of ['Ряд',...seq.slice(0,width),...Array.from({length:units},(_,i)=>i+1),...seq,'№','Л','П'])el('columnheader',sub,s);
  sub.children[width+mid].classList.add('pivot');
- for(let i=0;i<=32;i++){
+ for(let i=0;i<=32&&start+i<=rowLimit;i++){
  const r=start+i;
  const span=Math.min(mid,r+1);
  const lo=width+mid-span,hi=width+mid+span;
@@ -1055,7 +1139,7 @@ function build(){
  if(c===parity){cell.classList.add('board-index');base[k]=board;cell.setAttribute('aria-label','Ряд '+r+', номер шахматки')}
  if(c>=width&&c<main){
  const j=c-width;
- const phase=(r+j)%2?1:2;
+ const phase=(r+j+mid)%2?1:2;
  cell.dataset.board=String(phase);
  cell.dataset.line=String(board);
  cell.classList.add('unit-cell');
@@ -1072,7 +1156,7 @@ function build(){
  }
  for(const x of [0,main]){
  if(!start){base[x+5]=0;frames[x+5]=x+4}
- for(let i=start?0:1;i<=32;i++){
+ for(let i=start?0:1;i<=32&&start+i<=rowLimit;i++){
  const n=start+i;
  const even=n+n%2,d=31-Math.clz32(even&-even),s=Math.min(d,level);
  const col=!s?4:n%2?5-s:4+s,k=i*N+x+col,p=k-N-Number(col>=5);
@@ -1111,7 +1195,7 @@ function mark(k,extend=false){
 function update(pairs){
  pairs=pairs.filter(([k])=>available(k));
  if(!pairs.length)return;
- history.push([level,changes,start,offset]);if(history.length>60)history.shift();undo.disabled=false;
+ history.push([level,changes,start,offset,rowLimit]);if(history.length>60)history.shift();undo.disabled=false;
  changes={...changes};
  for(const [k,v] of pairs)changes[key(k)]=v;
  for(const [k] of pairs){draw(k);if(k%N>=main&&k%N<main+width)draw(k-main)}
@@ -1120,7 +1204,10 @@ function update(pairs){
 }
 function back(){
  if(!history.length)return;
- [level,changes,start,offset]=history.pop();undo.disabled=!history.length;build();save();
+ const previous=history.pop();
+ [level,changes,start,offset]=previous;
+ if(previous[4]!==rowLimit){zx+=previous[4]-mid;dimensions(previous[4]);syncFrames()}
+ undo.disabled=!history.length;build();save();
 }
 undo.onclick=back;
 select.onchange=()=>{level=Number(select.value);build();save()};
@@ -1163,7 +1250,7 @@ grid.onpaste=e=>{
  e.preventDefault();
  const [x,y]=rect(),pairs=[],txt=e.clipboardData.getData('text/plain').replaceAll(String.fromCharCode(13),'');
  const rows=txt.split(lf);if(rows.length>1&&rows.at(-1)==='')rows.pop();
- rows.forEach((row,i)=>row.split(tab).forEach((v,j)=>{if(x+j<N&&y+i<33)pairs.push([(y+i)*N+x+j,v])}));
+ rows.forEach((row,i)=>row.split(tab).forEach((v,j)=>{if(x+j<N&&(y+i)*N<count)pairs.push([(y+i)*N+x+j,v])}));
  update(pairs);show(anchor);
 };
 grid.onkeydown=e=>{
@@ -1188,6 +1275,7 @@ function restore(state){
  const n=state?.modelContent?.level,data=state?.privateContent?.changes;
  level=Number.isInteger(n)&&n>=0&&n<=5?n:0;
  const m={...state?.modelContent};
+ dimensions(Number.isInteger(m.rowLimit)&&m.rowLimit>=1&&m.rowLimit<=512?m.rowLimit:256);
  const requested=new URLSearchParams(location.search).get('view');
  if(requested==='cross'||requested==='layers'){
   Object.assign(m,{mode:'top',shape:requested,magnify:1,fold:false,overview:false});
@@ -1203,7 +1291,7 @@ function restore(state){
  layerGap=depth.valueAsNumber;
  syncDepth();
  zoom=scales.includes(m?.zoom)?m.zoom:0;
- zx=Number.isFinite(m?.zx)?m.zx:256;zy=Number.isFinite(m?.zy)?m.zy:0;
+ zx=Number.isFinite(m?.zx)?m.zx:mid;zy=Number.isFinite(m?.zy)?m.zy:0;
  zoomUI();
  stepMode=readMode(m?.stepMode);stepX=readStep(m?.stepX);stepY=readStep(m?.stepY);
  showSteps();
@@ -1211,8 +1299,8 @@ function restore(state){
  target=sizes.includes(m?.target)?m.target:sizes[frameMasks.findLastIndex(Boolean)]||8;
  rule.value=validRule(m?.rule);result.hidden=m?.fold!==true;
  setOverview(m?.overview===true);
- start=m?.start>=0&&m.start<=224&&m.start%32===0?Number(m.start):0;
- offset=m?.centered&&m.offset>=0&&m.offset<=448&&m.offset%64===0?Number(m.offset):224;
+ start=m?.start>=0&&m.start<=lastPage()&&m.start%32===0?Number(m.start):0;
+ offset=m?.centered&&m.offset>=0&&m.offset<units&&m.offset%64===0?Number(m.offset):-1;
  fillEnabled[1]=state?.modelContent?.left!==false;
  fillEnabled[2]=state?.modelContent?.right!==false;
  setLayers(m?.layerMask);

@@ -62,10 +62,10 @@
   }
   // Списки хранят значения и прежние обработчики. Все варианты видны одновременно.
   const captions={
-    'sq-step':['Половина\nстороны','Без\nперекрытия','Свой\nшаг'],
-    'sq-rule':['Хотя бы\nодна 1','Нечётное\nчисло\nединиц','Не меньше\nполовины'],
+    'sq-step':['½ стороны','Без перекр.','Свой шаг'],
+    'sq-rule':['Хотя бы 1','Нечёт.','≥ ½'],
     'color-mode':['Исходная','ЧБ-серая','Своя'],
-    'color-board':['1\nНечётная','2\nЧётная']
+    'color-board':['1 · Нечёт.','2 · Чёт.']
   };
   for(const field of host.querySelectorAll('#controls-settings select')){
     const label=field.labels[0],id=field.id;
@@ -84,7 +84,9 @@
     label.replaceWith(group);
     field.hidden=true;
     group.append(heading,field,row);
-    for(const [i,option] of Array.from(field.options).entries()){
+    function populate(){
+     row.replaceChildren();
+     for(const [i,option] of Array.from(field.options).entries()){
       const button=document.createElement('button');
       button.type='button';button.className='btn';
       button.title=title+' · '+option.text;
@@ -97,7 +99,10 @@
         field.dispatchEvent(new Event('change',{bubbles:true}));
       };
       row.append(button);
+     }
     }
+    populate();
+    if(range)host.addEventListener('rangeschange',populate);
     const sync=()=>Array.from(row.children).forEach((button,i)=>{
       button.setAttribute('aria-pressed',String(i===field.selectedIndex));
     });
@@ -112,8 +117,8 @@
   let front=20;
   for(const panel of panels){
     const id=panel.dataset.panel;
-    const views=id==='views';
-    const handle=views?panel:panel.querySelector('.sq-handle');
+    const headerless=!panel.querySelector('.sq-handle');
+    const handle=headerless?panel:panel.querySelector('.sq-handle');
     const grip=panel.querySelector('.sq-grip');
     const toggle=panel.querySelector('.sq-toggle');
     const tray=panel.querySelector('.sq-tray');
@@ -121,7 +126,7 @@
     const initial=()=>({
       x:Number(id==='settings'||id==='scale'),
       y:Number(id==='levels'||id==='scale'),
-      closed:compact.matches||id==='settings'||(id==='levels'&&host.clientWidth<(host.querySelector('#sq-space').hidden?1100:1460))
+      closed:!headerless&&(compact.matches||id==='settings')
     });
     let pos,drag;
     const area=()=>{
@@ -132,7 +137,7 @@
       return [w,Math.max(0,host.clientHeight-handle.offsetHeight-top),top];
     };
     function layout(){
-      if(views){
+      if(headerless){
         const [w,,top]=area();
         panel.style.maxHeight='calc(100% - '+top+'px)';
         panel.style.left=Math.round(w*pos.x)+'px';
@@ -152,7 +157,7 @@
       panel.style.right='auto';
     }
     function fold(){
-      if(views){pos.closed=false;layout();return}
+      if(headerless){pos.closed=false;layout();return}
       tray.hidden=pos.closed;
       if(!pos.headerAnchor){
         // Перенос сохранённых позиций из прежней системы координат.
@@ -189,34 +194,35 @@
     panel.addEventListener('focusin',raise);
     if(toggle)toggle.onclick=()=>{pos.closed=!pos.closed;fold();save()};
     let moved=false;
-    if(views)panel.addEventListener('click',e=>{
+    if(headerless)panel.addEventListener('click',e=>{
       if(moved&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
       moved=false;
     },true);
     handle.onpointerdown=e=>{
+      if(id==='levels'&&!e.target.closest('.sq-options')){moved=false;return}
       if(toggle?.contains(e.target)||e.target.closest('a'))return;
       if(e.button!==0||drag)return;
       moved=false;
       drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX-panel.offsetLeft,y:e.clientY-handle.getBoundingClientRect().top};
-      const target=views?e.target.closest('button')||panel:handle;
+      const target=headerless?e.target.closest('button')||panel:handle;
       target.setPointerCapture(e.pointerId);
     };
     handle.onpointermove=e=>{
       if(drag?.id!==e.pointerId)return;
-      if(views&&!moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return;
+      if(headerless&&!moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return;
       moved=true;
       move(e.clientX-drag.x,e.clientY-drag.y);
     };
     handle.onlostpointercapture=()=>{drag=null;save()};
     (grip||panel).onkeydown=e=>{
-      if(views&&!e.altKey)return;
+      if(headerless&&(!e.altKey||e.target.closest('input')))return;
       const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
       if(!v)return;
       e.preventDefault();
       const d=e.shiftKey?1:16;
       move(panel.offsetLeft+d*v[0],handle.getBoundingClientRect().top+d*v[1]);save();
     };
-    if(!views)handle.ondblclick=e=>{if(!toggle.contains(e.target)){pos=initial();fold();save()}};
+    if(!headerless)handle.ondblclick=e=>{if(!toggle.contains(e.target)){pos=initial();fold();save()}};
     if(grip)grip.onclick=e=>{if(e.detail===0)toggle.click()};
     load();
     compact.addEventListener('change',load);
