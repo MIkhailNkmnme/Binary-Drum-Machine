@@ -690,7 +690,7 @@
   // Hub layers, comparison panes and the wallpaper engine retain their own modes.
   const stackPane=draftTwo && query.get("player")==="stack" && window.frameElement?.hasAttribute("data-romb-stack-pane");
   if (stackPane) document.documentElement.classList.add("romb-stack-pane");
-  let fieldStack=null, stackCamera=null;
+  let fieldStack=null, stackCamera=null, frameMix=null;
   function applyStackCamera(camera) {
     stackCamera=camera;
     if (!camera) updateViewBounds(true);
@@ -3508,6 +3508,7 @@
 
   function reset(shared, {legacyEdges = hubFour || shared?.version === 1, preparedField, savedRun, keepScale = false, keepFilm = false, wallpaper = false} = {}) {
     if (rankDesk && shared?.settings && !privateRunDepth && !keepScale) rankDesk.clearScene();
+    if (shared?.settings && !privateRunDepth && !keepScale) frameMix?.clear();
     if (frameStrip && !privateRunDepth) {
       frameStrip.clear();
       sideBuffer=beforeStrip=null;
@@ -11071,6 +11072,7 @@
   }
 
   function paint() {
+    if (!privateRunDepth) frameMix?.sync(frame,playing || !!pending || seekTarget!=null);
     if (!pending && !fieldResize && !pendingAnimatrix) fieldStack?.sync(stackFrame());
     beginStrobeFrame(performance.now());
     // Each committed wave block installs its own previous-pass comparison.
@@ -19155,7 +19157,7 @@
     const dockBoxes = topTabs.some(t => t.edge === "bottom")
       ? dockParts.map(part => part.getBoundingClientRect()).filter(box => box.width && box.height) : [];
     for(const edge of tabEdges){
-      const tabs=topTabs.filter(t=>t.edge===edge && (!rankPlayer?.focused || t.name==="levels"));
+      const tabs=topTabs.filter(t=>t.edge===edge && (!rankPlayer?.focused || t.name==="levels" || t.name==="frames"));
       if(!tabs.length)continue;
       const side=sideEdge(edge), length=side?innerHeight:width;
       const pad=side?Math.min(40,length/6):0;
@@ -19197,7 +19199,7 @@
         const offset=topTabOrder.indexOf(t.name)*pitch-phaseOffset;
         t.left=t.position===null ? (hubPlayer ? Math.round(width/2-span-42) : phaseLeft+offset)
           : Math.round(t.position*(length-t.width));
-        if (rankPlayer?.focused && t.position===null) t.left=Math.round(256/ratio-span/2);
+        if (rankPlayer?.focused && t.position===null) t.left=Math.round(256/ratio-span/2+(t.name==="frames" ? pitch : 0));
       }
       tabs.sort((a,b)=>a.left-b.left);
       function pack(list,lo,hi) {
@@ -19385,7 +19387,7 @@
     button.style.setProperty("--tab-root-two", String(Math.SQRT2));
     button.removeAttribute("title");
     const baseCaption=draftTwo && mainTab && !hubScene && !hubFour &&
-      ({builder:"Констр",search:"Поиск",share:"Http",manual:"РУ",wave:"Аним",phase:"Фаз",background:caption})[name];
+      ({builder:"Констр",search:"Поиск",share:"Http",manual:"РУ",wave:"Аним",phase:"Фаз",background:caption,frames:"Кадры"})[name];
     if (baseCaption) {
       const mark=document.createElement("span");
       mark.className="romb-tab-caption";
@@ -22595,7 +22597,41 @@
     } finally { run.close?.(); }
   }
 
-  // Shared by 3D playback and the table of levels.
+  // Read native cells in a private run. Palette masks are applied before composing bits.
+  function beginFrameMix(first) {
+    if (!field || pending || seekTarget!=null || fieldResize || pendingSharedView || recording || liveRecorder?.active)
+      throw Error("Дождитесь конца расчёта или записи");
+    if (fieldStack?.active || fieldWave?.values || selectedAssembly || builder?.editing || manualFilm?.active)
+      throw Error("Откройте одиночное поле");
+    stop();
+    syncPalette(getComputedStyle(root));
+    const source=field, start=frame, replay=reliefReplay(first<frame);
+    const colors=colorWords.slice(0,2), palette=JSON.stringify(inkLab?.capture());
+    return {
+      seek(target) {
+        if (field!==source || frame!==start || playing || pending || seekTarget!=null ||
+            JSON.stringify(inkLab?.capture())!==palette)
+          throw Error("Поле изменилось. Соберите заново");
+        return replay.seek(target,12);
+      },
+      read(remaining) {
+        const view=replay.read(true), f={...view,ink:view.paint};
+        if (f.W*f.H>remaining) throw Error("Уменьшите число кадров или поле");
+        const bits=new Int8Array(f.W*f.H).fill(-1), rgba=new Uint32Array(bits.length);
+        for (let i=0;i<bits.length;i++) {
+          const bit=f.val[i];
+          if (bit<0) continue;
+          const ink=inkLab?.active && f.ink ? inkLab.ink(f,i) : 0;
+          if (!ink && inkLab?.levels) continue;
+          bits[i]=bit;
+          rgba[i]=ink || colors[bit];
+        }
+        return {w:f.W,h:f.H,bits,rgba,zero:inkLab?.hidesBit(0) ? 0 : colors[0]};
+      }
+    };
+  }
+
+  // Shared by 3D playback, the table of levels and frame composition.
   function reliefReplay(fromZero=false) {
     const start=frame, live=field, job={};
     const routes=manualTurns.slice(), loop=handLoop && {...handLoop};
@@ -22640,10 +22676,11 @@
           if (frame===start && field.W===live.W && field.H===live.H) {
             field.val.set(live.val);
             if (inkLab?.levels && live.ink) field.ink.set(live.ink);
+            if (live.inkInput && field.inkInput) field.inkInput.set(live.inkInput);
           }
           const projection=fold && foldedBottom();
           const f=projection?.view ?? field;
-          return {W:f.W,H:f.H,val:f.val,ink:f.relief ?? f.ink,paint:f.ink,baseRows:rhombRows(),filled:projection?.filled ?? 0,rest:projection?.rest ?? 0};
+          return {W:f.W,H:f.H,val:f.val,ink:f.relief ?? f.ink,paint:f.ink,inkInput:f.inkInput,baseRows:rhombRows(),filled:projection?.filled ?? 0,rest:projection?.rest ?? 0};
         });
       }
     };
@@ -31177,6 +31214,13 @@
   }
   if (soundDemo) cellSound?.prepare();
   if (draftTwo && mainTab && !scenePlayer) {
+    const framesTab=document.createElement("button");
+    framesTab.type="button";
+    framesTab.id="romb-frames-tab";
+    topTabOrder.push("frames");
+    mountTopTab(framesTab,"frames","Сборка кадров",framesTab,"Кадры");
+    frameMix=window.RhombFrameMix.mount({root,board:fieldBoard,toggle:framesTab,
+      position:()=>frame,step:stepCount,maxFrame,begin:beginFrameMix,stop});
     fieldStack=window.RhombFieldStack.mount({
       toggle:byId("romb-stack-toggle"),board:fieldBoard,
       read:()=>JSON.parse(JSON.stringify({...capturePathScene(),ink:inkLab?.capture()})),

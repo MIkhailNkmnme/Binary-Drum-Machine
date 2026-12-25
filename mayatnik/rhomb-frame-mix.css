@@ -1,0 +1,79 @@
+html.romb-rank-player #rhomb-pendulum #romb-frames-tab.romb-top-tab[data-romb-tab="frames"] {
+  display:flex!important;
+}
+#rhomb-pendulum #romb-frames-tab.romb-top-tab {
+  --tab-edge:#6ce5dc;
+  --tab-fill:rgb(23 120 126 / 30%);
+}
+#rhomb-pendulum #romb-frame-preview {
+  position:fixed;
+  inset:calc(var(--tab-row-top,0px) + 36px) 0 var(--romb-bottom-space,42px);
+  width:100%;
+  height:calc(100dvh - var(--tab-row-top,0px) - 36px - var(--romb-bottom-space,42px));
+  background:radial-gradient(ellipse at center,#0b3a49,#091923);
+  z-index:69;
+  pointer-events:auto;
+  cursor:grab;
+  touch-action:none;
+  image-rendering:pixelated;
+  &:active {cursor:grabbing}
+}
+#rhomb-pendulum.romb-mixing-frames {
+  & #romb-parity-strip, & #romb-parity-strip * {visibility:hidden!important}
+  & #romb-frames-tab.romb-top-tab {z-index:71}
+}
+#rhomb-pendulum #romb-frame-preview[hidden],
+#rhomb-pendulum #romb-frame-mix[hidden],
+#rhomb-pendulum #romb-frame-mix [hidden] {display:none!important}
+
+#rhomb-pendulum #romb-frame-mix {
+  --romb-group-color:#66e5da;
+  --c:var(--romb-group-color);
+  --gz-bg:#132633;
+  --gz-w:127px;
+  --gz-h:15px;
+  --gz-n:7px;
+  position:fixed;
+  z-index:90;
+  left:8px;
+  top:82px;
+  width:var(--gz-w);
+  max-height:calc(100dvh - 126px);
+  overflow:auto;
+  scrollbar-width:none;
+  pointer-events:auto;
+  user-select:none;
+  color-scheme:dark;
+  color:#e1eff4;
+  font:11px/15px system-ui,sans-serif;
+  &[data-positioned] {left:var(--romb-placement-left);top:var(--romb-placement-top)}
+  & .zgh-head {cursor:grab;touch-action:none}
+  & :is(.romb-control-group,.zgh-head,.romb-group-panel,.romb-group-content,.fm-body) {
+    width:100%;max-width:none;box-sizing:border-box;
+  }
+  & .fm-body, & .fm-body > div, & [data-editor] {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:1px;
+  }
+  & .gz-hx {
+    width:100%;height:var(--gz-h);justify-content:center;
+    padding:0 9px;gap:2px;
+  }
+  & .gz-hx::before {inset:1px}
+  & .gz-hx[aria-pressed=true], & .gz-hx:focus-within {
+    color:#ffda81;background:var(--c);
+  }
+  & .gz-hx[aria-pressed=true]::before {background:#143f4c}
+  & :is(input,textarea,select,output) {
+    box-sizing:border-box;display:block;min-width:0;width:100%;
+    background:#081922;color:#a4e8f8;text-align:center;
+    border:0;border-radius:0;font:11px/15px monospace;padding:0;
+    font-variant-numeric:tabular-nums;
+  }
+  & label .gz-nm {flex:none}
+  & input {height:13px;flex:1;appearance:textfield}
+  & input::-webkit-inner-spin-button {appearance:none}
+  & textarea {resize:vertical;min-height:30px;max-height:105px}
+  & select {height:var(--gz-h);color:#ffda81}
+  & output {overflow-wrap:anywhere;white-space:normal}
+  & :disabled {opacity:.55}
+}
