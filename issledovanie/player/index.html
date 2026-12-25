@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" class="romb-draft-two">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -7,12 +7,16 @@
 <title>Универсальный проигрыватель · Зеркалиус</title>
 <link rel="stylesheet" href="../../_js/grozd.css">
 <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=918">
-<link rel="stylesheet" href="player.css?v=1">
+<link rel="stylesheet" href="../../mayatnik/rhomb-serp-controls.css?v=1132">
+<link rel="stylesheet" href="player.css?v=2">
 <script defer src="../../mayatnik/rhomb-transport.js?v=1105"></script>
-<script defer src="player.js?v=1"></script>
+<script defer src="player.js?v=2"></script>
 </head>
 <body>
-<header>
+<main id="field" aria-label="Ромбы. Нажмите на любой боковой, чтобы поставить его в центр">
+  <canvas id="view" aria-hidden="true"></canvas>
+  <div id="targets"></div>
+  <div id="message" role="status">Открываю кадр 1…</div>
   <div class="brand"><a href="../orbit-1073/" title="Перейти к исследованию «Пять ромбов»"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path fill="#68e8e3" d="M15 1 29 15 15 29 1 15z"/><path fill="#0b2836" d="M15 5 25 15 15 25 5 15z"/><path fill="#ffcd78" d="M12 10 20 15 12 20z"/></svg>Зеркалиус</a><h1>Ромб‑2</h1></div>
   <nav aria-label="Варианты показа">
     <button class="gz-hx" data-mode="ranks" title="Все кадры подряд. Выберите любой ромб для центра"><span>Разряды</span></button>
@@ -25,13 +29,6 @@
     <button class="gz-hx" id="screen" title="На весь экран (F)" aria-label="На весь экран"><span>⛶</span></button>
     <button class="gz-hx" id="help" aria-label="Справка"><span>?</span></button>
   </div>
-</header>
-<main id="field" aria-label="Ромбы. Нажмите на любой боковой, чтобы поставить его в центр">
-  <canvas id="view" aria-hidden="true"></canvas>
-  <div id="targets"></div>
-  <div id="message" role="status">Открываю кадр 1…</div>
-</main>
-<footer>
   <div class="info">
     <strong id="center">Основной ромб</strong>
     <output id="detail">Кадр 1</output>
@@ -41,45 +38,47 @@
       <label id="depthLabel">Пар <select id="depth" aria-label="Число пар разрядов"><option value="0">Авто</option></select></label>
     </div>
   </div>
-  <div class="transport" id="romb-frame-control">
-    <div class="row">
-      <div class="romb-play-reset">
-        <button id="romb-play" title="Пуск и пауза (пробел)" aria-label="Пуск и пауза" aria-pressed="false"></button>
-        <button id="romb-reset" title="К началу"><span aria-hidden="true">↺</span></button>
-      </div>
-      <div class="romb-frame-scrubber">
-        <div class="romb-frame-track">
-          <input id="romb-frame-slider" class="romb-frame-slider" type="range" min="1" max="1050673" value="1" aria-label="Кадр">
-        </div>
-      </div>
-      <div class="romb-step-count" id="strideLabel">
-        <button id="romb-step-back" aria-label="Шаг назад"></button>
-        <button id="romb-step-minus"></button>
-        <input id="stride" value="1" inputmode="numeric" maxlength="7" aria-label="Проходов за шаг">
-        <button id="romb-step-plus"></button>
-        <button id="romb-step" aria-label="Шаг вперёд"></button>
-      </div>
-    </div>
+  <div class="options">
     <div class="row"><label id="numberLabel" for="number">Кадр</label><input type="number" id="number" value="1" min="1" max="1050673"><span id="total">/ 1 050 673</span></div>
     <div class="row">
-      <button id="back" class="gz-hx" title="Сменить направление"><span>→</span></button>
-      <label class="romb-frame-speed"><span>Скорость <span id="romb-speed-value"></span></span>
-        <span class="value-control"><input id="romb-speed" type="range" min="0" max="117" value="50" aria-label="Скорость Ромба-2"></span>
-      </label>
       <output id="delay"></output>
-    </div>
-  </div>
-  <div class="options">
-    <div class="row">
+      <button id="back" class="gz-hx" title="Сменить направление"><span>→</span></button>
       <button class="gz-hx" id="cycle" title="Повторять запись"><span>↻ Цикл</span></button>
-    </div>
-    <div class="row">
       <button class="gz-hx" id="start" title="К началу"><span>1</span></button>
       <button class="gz-hx" id="key" title="Перейти к кадру 1073 в непрерывной записи"><span>1073</span></button>
     </div>
     <output id="stamp"></output>
   </div>
-</footer>
+  <div id="rhomb-pendulum">
+    <div id="romb-handset" hidden></div>
+    <div class="romb-frame-control" id="romb-frame-control">
+      <div class="romb-frame-row">
+        <div class="romb-run-steps">
+          <div class="romb-play-reset">
+            <button id="romb-play" title="Пуск и пауза (пробел)" aria-label="Пуск и пауза" aria-pressed="false"></button>
+            <button id="romb-reset" title="К началу"><span aria-hidden="true">1</span></button>
+          </div>
+          <div class="romb-step-count" id="strideLabel">
+            <button id="romb-step-back" aria-label="Шаг назад"></button>
+            <button id="romb-step-minus" aria-label="Уменьшить шаг"></button>
+            <input id="romb-step-size" type="text" title="Проходов за шаг" value="1" inputmode="numeric" maxlength="7" aria-label="Проходов за шаг">
+            <button id="romb-step-plus" aria-label="Увеличить шаг"></button>
+            <button id="romb-step" aria-label="Шаг вперёд"></button>
+          </div>
+        </div>
+        <div class="romb-frame-scrubber">
+          <div class="romb-frame-track">
+            <input id="romb-frame-slider" class="romb-frame-slider" type="range" min="1" max="1050673" value="1" aria-label="Кадр">
+          </div>
+          <p id="romb-frame" hidden></p>
+        </div>
+        <label class="romb-frame-speed"><span><span id="romb-speed-caption">Скорость</span><span id="romb-speed-value"></span></span>
+          <span class="value-control"><input id="romb-speed" type="range" min="0" max="117" value="50" aria-label="Скорость Ромба-2"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+</main>
 <dialog id="records">
   <form method="dialog"><button aria-label="Закрыть">×</button></form>
   <h2>Запись прогона</h2>

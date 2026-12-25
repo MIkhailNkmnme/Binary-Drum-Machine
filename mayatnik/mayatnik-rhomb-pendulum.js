@@ -1671,20 +1671,20 @@
   let cellSound;
   let field, depth, frame, column, branches, routeWrap;
   let fieldMask, maskRun=0;
-  let builder, beforeBuilder, builderCamera;
+  let builder, beforeBuilder, builderCamera, pendingBuilderScroll;
   function toggleBuilderPhases() {
     if (!multiplePhaseView()) {
-      builderCamera = {scale:view.scale,x:view.x,y:view.y,top:window.scrollY};
       reducedZoomButton.click();
       return;
     }
     scrollToHalfPhases = false;
-    setFieldZoomMode("plain");
+    setFieldZoomMode(builderCamera?.mode ?? "plain");
     samplePhaseFactor = 0;
     if (builderCamera) {
       const {x,y,scale,top} = builderCamera;
+      builderCamera = null;
       Object.assign(view,{x,y,scale});
-      window.scrollTo({top,behavior:"instant"});
+      pendingBuilderScroll = top;
     } else {
       fit();
       fieldStage.scrollIntoView({block:"start"});
@@ -1808,6 +1808,7 @@
       return;
     }
     builderCamera = null;
+    pendingBuilderScroll = null;
     if (enter) {
       if (mode==="xor" || mode==="xnor") options.buildMode=mode;
       selectedAssembly = "";
@@ -14061,6 +14062,13 @@
         }
       }
       const fullHeight = pageFieldHeight !== null;
+      // The phase page has different scroll limits. Restore the field row only
+      // after layoutFieldHeight has reinstated the builder's scroll space.
+      if (pendingBuilderScroll != null) {
+        if (!shared && builder?.motionEditing && !halfPhases)
+          window.scrollTo({top:pendingBuilderScroll + fieldTopScrollSpace,behavior:"instant"});
+        pendingBuilderScroll = null;
+      }
       if (shared && Number.isFinite(shared.scrollTop)) {
         window.scrollTo({top: shared.scrollTop + fieldTopScrollSpace + mobileFieldOffset(), behavior: "instant"});
       }
@@ -19332,7 +19340,8 @@
         event.stopImmediatePropagation();
       } else if (name==="phase" && button.getAttribute("aria-pressed")==="true") {
         event.stopImmediatePropagation();
-        restoreExactScale();
+        if (builder?.motionEditing && multiplePhaseView()) toggleBuilderPhases();
+        else restoreExactScale();
       }
     }, {capture:true});
     placeTopTabs();
@@ -26386,6 +26395,10 @@
   reducedZoomButton?.addEventListener("click", () => {
     if (fieldStack?.active) return fieldStack.camera.zoom(.5,0,0,true);
     if (separateHalfPhases) {
+      // Both entry points must restore the builder's viewport, including automatic fit.
+      if (builder?.motionEditing && !multiplePhaseView()) {
+        builderCamera = {mode:zoomMode,scale:view.scale,x:view.x,y:view.y,top:window.scrollY-fieldTopScrollSpace};
+      }
       leaveBook();
       phaseExportOpen=false;
       phaseCycleEnabled = false;

@@ -180,8 +180,8 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
 .rb-saved small {color:#aac0cf}
 .rb-preset-form button:hover,.rb-saved button:hover {border-color:#70f4ed}
 
-/* Only the shared constructor tab remains in the upper row. */
-#rhomb-pendulum.rb-focus .romb-top-tab[data-tab-edge="top"]:not(#romb-builder),
+/* Both builders use the same phase and palette tabs, including the four-figure view. */
+#rhomb-pendulum.rb-focus .romb-top-tab[data-tab-edge="top"]:not(#romb-builder,#romb-reduced-zoom,#romb-one-levels),
 #rhomb-pendulum.rb-focus #romb-top-play { visibility:hidden!important; pointer-events:none!important; }
 #rhomb-pendulum.rb-focus .romb-draft-controls .romb-draft-name.romb-hub-below {
   visibility:visible!important; pointer-events:none!important;
@@ -376,6 +376,7 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
   &.rb-map-dock { background:#08161f; overflow-x:hidden; scrollbar-width:none; }
 }
 #rhomb-pendulum:not(.rb-focus) .rb-map-table,
+#rhomb-pendulum:has(#romb-one-levels[aria-pressed="true"]) .rb-map-table,
 #rhomb-pendulum:has(#romb-builder-tools[hidden]) .rb-map-table { display:none!important; }
 #rhomb-pendulum.rb-focus #romb-builder-tools:not(.rb-compact) { z-index:80!important; }
 #rhomb-pendulum .rb-map-table .rb-map {

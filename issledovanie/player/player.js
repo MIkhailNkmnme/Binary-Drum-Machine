@@ -2,7 +2,7 @@
   'use strict';
   const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('ru-RU');
   const field=$('field'),canvas=$('view'),ctx=canvas.getContext('2d'),tiles=$('targets');
-  const speed=$('romb-speed'),slider=$('romb-frame-slider'),step=$('stride'),number=$('number');
+  const speed=$('romb-speed'),slider=$('romb-frame-slider'),step=$('romb-step-size'),number=$('number');
   const worker=new Worker('reader.js?v=1');
   const query=new URLSearchParams(location.search);
   let position=1,source=1050673,mode='ranks',running=false,direction=1,loop=false,pick=null,solo=false;
@@ -13,7 +13,38 @@
   const limit=()=>mode==='ranks'?source:1800;
   const distance=()=>mode==='ranks'?bounded(Number(step.value),source):1;
   RhombTransport.mountStepEditor(step,$('romb-step-minus'),$('romb-step-plus'),true,distance,()=>source);
-  RhombTransport.bindSpeed(speed,$('romb-speed-value'),true);
+  const frames=()=>({actual:shown?.mode===mode?shown.position:position,target:position});
+  let updateBrand;
+  function syncFrameSlider(){
+    const {actual,target}=frames(),w=slider.clientWidth;
+    const percent=n=>100*(n-1)/Math.max(1,limit()-1);
+    const left=$('romb-frame-control').offsetLeft;
+    const x=RhombTransport.syncSliderOutline(controls.frameDecoration,w,percent(target));
+    updateBrand?.(left+x,left+RhombTransport.sliderThumbX(w,percent(actual)));
+  }
+  updateBrand=RhombTransport.mountBrand({
+    host:$('rhomb-pendulum'),byId:$,draftTwo:true,branded:true,controls,
+    mountStrobeShortcuts:()=>null,fieldBoard:field,onFrameGuide:set=>set(0),
+    getFrames:frames,syncFrameSlider
+  });
+  $('romb-reset').textContent='1';
+  $('romb-reset').title='Сброс к началу записи';
+  for(const [dir,b] of controls.playStepButtons){
+    b.title=dir<0?'Шаг назад':'Шаг вперёд';
+    b.setAttribute('aria-label',b.title);
+  }
+  const speedLabel=$('romb-speed-value');
+  const speedText=speedLabel.appendChild(document.createElement('span'));
+  function paintSpeed(value,x){
+    const delay=RhombTransport.delayAt(value);
+    speedText.textContent=value===117?'max':delay?fmt(+(1000/delay).toFixed(1)):'Кадр';
+    speedLabel.style.left=x+'px';
+    $('romb-hub-brand-anchor').style.setProperty('--speed-x',x+'px');
+  }
+  RhombTransport.bindSpeed(speed,speedLabel,true,(value,fraction,w)=>{
+    if(value===null)setSpeed();
+    else paintSpeed(value,RhombTransport.sliderThumbX(w,100*fraction));
+  },true);
   function mark(button,value){
     button.classList.toggle('gz-on',value);
     button.setAttribute('aria-pressed',String(value));
@@ -25,7 +56,10 @@
   function setSpeed(){
     const delay=RhombTransport.delayAt(+speed.value);
     $('delay').textContent=delay?delay+' мс':'макс.';
-    RhombTransport.syncSliderOutline(controls.speedDecoration,speed.clientWidth,100*speed.value/117);
+    const percent=100*RhombTransport.speedPosition(+speed.value),w=speed.clientWidth;
+    const x=RhombTransport.syncSliderOutline(controls.speedDecoration,w,percent);
+    speed.style.setProperty('--speed-thumb-shift',((percent-100*speed.value/117)*Math.max(0,w-RhombTransport.hubSliderThumbWidth)/100)+'px');
+    paintSpeed(+speed.value,x);
     try{localStorage.setItem('zerk.orbit.speed',speed.value);}catch{}
   }
   function sync(){
@@ -38,6 +72,7 @@
     $('key').disabled=source<1073;
     $('depthLabel').hidden=film;
     $('strideLabel').hidden=film;
+    step.style.setProperty('--romb-step-digits',String(step.value.length));
     $('numberLabel').textContent=film?'Позиция':'Кадр';
     $('total').textContent='/ '+fmt(limit());
     slider.max=number.max=limit();
@@ -45,8 +80,7 @@
     if(document.activeElement!==number)number.value=position;
     $('romb-step-minus').disabled=distance()===1;
     $('romb-step-plus').disabled=distance()>=source;
-    RhombTransport.syncSliderOutline(controls.frameDecoration,slider.clientWidth,
-      100*(position-1)/Math.max(1,limit()-1));
+    syncFrameSlider();
   }
   function request(){
     clearTimeout(timeout);
@@ -92,9 +126,12 @@
     tiles.append(b);return b;
   }
   function display(msg){
+    msg.mode=mode;
     shown=msg;
+    syncFrameSlider();
     const {width,height,bitmap,views}=msg;
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+    tiles.hidden=false;
     ctx.clearRect(0,0,width,height);ctx.drawImage(bitmap,0,0);bitmap.close();
     while(tiles.childElementCount>views.length)tiles.lastChild.remove();
     views.forEach(({x,y,r,name,frame},i)=>{
@@ -163,6 +200,7 @@
   number.onfocus=()=>play(false);
   number.onchange=()=>go(+number.value);
   for(const input of [step,number])input.onkeydown=e=>{if(e.key==='Enter')input.blur();};
+  step.oninput=()=>step.style.setProperty('--romb-step-digits',String(Math.max(1,step.value.length)));
   step.onchange=()=>{step.value=distance();sync();};
   speed.oninput=setSpeed;
   for(let n=1;n<=20;n++)$('depth').add(new Option(String(n),String(n)));
@@ -188,14 +226,14 @@
     if(action){e.preventDefault();action();}
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false);});
-  const header=document.querySelector('header'),footer=document.querySelector('footer');
   function resize(){
-    const edge=Math.max(header.offsetHeight,footer.offsetHeight);
-    document.body.style.setProperty('--edge',edge+'px');
+    // A long seek may still be drawing the old viewport when the phone rotates.
+    tiles.hidden=true;
     setSpeed();request();
   }
   const observer=new ResizeObserver(resize);
-  for(const n of [header,footer,document.body])observer.observe(n);
+  observer.observe(field);
+  new ResizeObserver(setSpeed).observe(speed);
   try{speed.value=localStorage.getItem('zerk.orbit.speed')||'50';}catch{}
   if(['one','five'].includes(query.get('mode')))mode=query.get('mode');
   position=bounded(Number(query.get('frame')),limit());
