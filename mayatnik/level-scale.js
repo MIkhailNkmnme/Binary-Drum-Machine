@@ -1486,6 +1486,7 @@
     const activeParity=()=>display==='excel' ? parityMode : 'bits';
     const comparing=()=>parityPane && activeParity()==='both';
     let swing=trailPane && (query?.has('swing') ? query.get('swing')==='1' : !query?.has('display') && !!saved.swing);
+    const scaleTrail=()=>primary && display==='excel';
     const showTrail=()=>trailPane && display==='excel';
     const swinging=()=>swing && showTrail();
     // On the first return the initial cell is already present: 1, 01, 10.
@@ -1520,7 +1521,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1222" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1223" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2181,13 +2182,16 @@
     // Reserve the same 12 cells before the first split and at every level.
     const scaleStart=stepMargin+pathColumns.length+12;
     let movingSquare=0;
-    // The zero above 2 is a label outside the searchable data and totals.
-    function addScaleZero() {
+    // Both zero labels stay in row 0, outside the searchable data and totals.
+    function addScaleZeros() {
+      if(stepPreview) placeZero(movingSquare+1).classList.add('ls-step-zero');
       if(n<2) return;
       const section=sections[bandOf(2)];
       const line=contour(2,section).line;
       const moved=section.aligned?.locate(scaleId(2,line));
-      const at=section.offset+(moved?.p ?? line);
+      placeZero(section.offset+(moved?.p ?? line));
+    }
+    function placeZero(at) {
       const cell=document.createElement('span');
       cell.className='ls-step-cell';
       cell.setAttribute('data-even','');
@@ -2199,6 +2203,7 @@
       cell.append(digit);
       colorLevel(cell,0);
       zeroRow.append(cell);
+      return cell;
     }
     function mountSteps() {
       const head=document.createElement('div');
@@ -2677,6 +2682,11 @@
             const extra=Number(slot===count);
             for(const [p,reflected] of [...maskRows(slot,bandOf(base))].sort(([a],[b])=>a-b))
               add(p,scaleId(i,p,extra),!extra && p===line,reflected);
+          } else if(scaleTrail()) {
+            // Pack the visited cells in spatial order. Only the head carries the number.
+            const start=section.depth-1;
+            for(let p=Math.min(start,line);p<=Math.max(start,line);p++)
+              add(p,scaleId(i,p),p===line);
           } else add(line,scaleId(i,line),i&1);
         }
         if(!along && reverse && used<width) {
@@ -3581,7 +3591,7 @@
         if(align && !comparing()) sections.forEach((section,b)=>{
           section.aligned=alignedBand(section,1+b*perBand);
         });
-        if(primary && numeric()) addScaleZero();
+        if(primary && numeric()) addScaleZeros();
         if(primary) team.refreshScaleSearch?.();
         if(bitPane) {
           if(checker || lift) topView.update(n,(i,put)=>{
@@ -3902,8 +3912,9 @@
         if(hasScaleBits()) square.dataset.scaleId=id;
         colorLevel(square,branch(source));
         if(unsplit()) square.style.setProperty('--level-color',`hsl(${(source-1)*hueStep%360} 78% 44%)`);
-        if(primary && numeric()) value=source;
-        square.title=description(source);
+        const vacated=scaleTrail() && !value;
+        if(primary && numeric() && !vacated) value=source;
+        square.title=vacated ? '№ '+source+' · пройденная клетка · 0' : description(source);
         square.toggleAttribute('data-zero',value===0);
         const digit=document.createElement('span');
         if(onePane) {
@@ -3990,7 +4001,7 @@
             if((accumulate && (i!==1 || display!=='excel')) || unitPane) drawAccumulation(col,i,line);
             if(unitPane && originVacant(i)) drawVacatedCell(col,i,section.depth-1);
           }
-          if(showTrail() && !align) drawTrail(col,i,r,section.depth,top,bottom);
+          if((scaleTrail() || showTrail()) && !align) drawTrail(col,i,r,section.depth,top,bottom);
           if(section.edges) drawEdges(section,i,line,top,bottom);
           if(showIndex()) {
             const index=document.createElement('span');

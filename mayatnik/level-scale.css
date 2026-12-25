@@ -1195,6 +1195,9 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
           &:hover { outline:2px solid #00899d; outline-offset:-2px; }
         }
       }
+      /* Keep the zero visible through the top row of the first square. */
+      & .ls-zero-row .ls-step-zero { z-index:1; pointer-events:none; }
+      &[data-tiny] .ls-trail-bit span { visibility:hidden; }
       & .ls-steps {
         writing-mode:horizontal-tb; pointer-events:none;
         background:repeating-linear-gradient(to right,
