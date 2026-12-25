@@ -1521,7 +1521,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1225" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1226" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -2177,6 +2177,33 @@
     const stepGap=1, assemblyGap=12;
     const stepMargin=stepGap+2+stepGap;
     let movingSquare=0;
+    // A left frame ends on the number's row. A scale frame starts there.
+    // Check both possible neighbours, even outside the rendered viewport.
+    function assemblyStart(p,section) {
+      return clamp(p-Number(p>=section.depth),0,section.order.length-2);
+    }
+    function inAssemblySquare(slot,p,section) {
+      for(let k=Math.max(0,slot);k<=slot+1 && k<n;k++) {
+        let covered=false;
+        function check(line,id,number) {
+          if(!number) return;
+          const start=assemblyStart(line,section);
+          if(p===start || p===start+1) covered=true;
+        }
+        if(section.aligned) section.aligned.each(k,check);
+        else check(contour(k+1,section).line,null,true);
+        if(covered) return true;
+      }
+      return false;
+    }
+    function inScaleSquare(i,p,section) {
+      if(unsplit()) return false;
+      for(let k=slotOf(i) ? i-1 : i;k<=i;k++) {
+        const {top,bottom}=contour(k,section);
+        if(bottom-top===2 && p>=top && p<bottom) return true;
+      }
+      return false;
+    }
     // The scale starts in row 0, the separate step square in row 1.
     function addScaleZeros() {
       if(stepPreview) placeZero(movingSquare+1,1).classList.add('ls-step-zero');
@@ -2186,7 +2213,8 @@
       const moved=section.aligned?.locate(scaleId(2,line));
       const at=moved?.p ?? line;
       placeZero(section.offset+at);
-      if(stepPreview) placeZero(stepMargin+at).classList.add('ls-step-zero');
+      if(stepPreview && !inAssemblySquare(-1,at,section))
+        placeZero(stepMargin+at).classList.add('ls-step-zero');
     }
     function placeZero(at,slot=0) {
       const cell=document.createElement('span');
@@ -2205,7 +2233,7 @@
     function mountSteps() {
       const head=document.createElement('div');
       head.className='ls-steps-head';
-      head.innerHTML='<b class="ls-path-title" title="Положения чисел и нулей основной шкалы в квадратах 2×2">Сборка</b>'+
+      head.innerHTML='<b class="ls-path-title" title="Числа основной шкалы в квадратах 2×2">Сборка</b>'+
         '<div><output aria-live="polite"></output>'+
         '<button type="button" title="Предыдущий шаг" aria-label="Предыдущий шаг без следа">‹</button>'+
         '<button type="button" title="Следующий шаг" aria-label="Следующий шаг без следа">›</button></div>';
@@ -2268,14 +2296,14 @@
           const source=owner(id);
           let digit;
           if(number) {
-            const corner=Number(p>=section.depth);
-            const start=clamp(p-corner,0,section.order.length-2);
+            const start=assemblyStart(p,section);
             const box=makeSquare(start,'div',row);
             box.style.setProperty('--y',slot-1);
             digit=makeCell(box);
             setCell(digit,source,p-start);
             digit.title='№ '+source+' · столбец '+(p+1);
           } else {
+            if(inAssemblySquare(slot,p,section)) return;
             digit=makeCell(row);
             setCell(digit,source,p,0);
             digit.style.setProperty('--slot',slot);
@@ -4021,7 +4049,7 @@
             if(unitPane && originVacant(i)) drawVacatedCell(col,i,section.depth-1);
           }
           if(scaleTrail() && !align) eachScaleCell(i,line,section,(p,id,number)=>{
-            if(!number) drawVacatedCell(col,i,p);
+            if(!number && !inScaleSquare(i,p,section)) drawVacatedCell(col,i,p);
           });
           if(showTrail() && !align) drawTrail(col,i,r,section.depth,top,bottom);
           if(section.edges) drawEdges(section,i,line,top,bottom);
