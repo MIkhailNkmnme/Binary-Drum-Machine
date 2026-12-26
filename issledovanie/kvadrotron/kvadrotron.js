@@ -1,4 +1,4 @@
-// Кватроскоп v0.032 · таблица и пространственные проекции.
+// Кватроскоп v0.033 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -93,7 +93,7 @@ function camera(state=cameraState()){
  const [a,e]=directions[mode]||[yaw,pitch];
  // У ортогональных видов координаты должны совпадать точно при суммировании битов.
  if(mode==='diamond')return {a,e,ca:Math.SQRT1_2,sa:Math.SQRT1_2,ce:0,se:1};
- const exact=v=>mode==='space'?v:Math.round(v);
+ const exact=v=>mode==='space'&&(a%(Math.PI/2)||e%(Math.PI/2))?v:Math.round(v);
  return {a,e,ca:exact(Math.cos(a)),sa:exact(Math.sin(a)),ce:exact(Math.cos(e)),se:exact(Math.sin(e))};
 }
 let mode='grid',yaw=-.73,pitch=.47,roll=0,magnify=1,volumeData=null,orbit=null,flight=0;
@@ -1321,7 +1321,7 @@ host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
 // После клика по canvas фокус может остаться на body. Сначала снимаем
 // выделение видимой грани, сохраняя открытые настройки и выбор рядов.
 window.addEventListener('keydown',e=>{
- if(e.key!=='Escape'||e.isComposing||!selectedFace||!result.hidden||!overview.hidden||
+ if(e.key!=='Escape'||e.isComposing||(!selectedFace&&!selectedPlane)||!result.hidden||!overview.hidden||
     host.querySelector('#sq-catalog').open||e.target.matches?.('input[type=text],#color-hex'))return;
  e.preventDefault();e.stopImmediatePropagation();clearFace();
 },true);
@@ -1527,13 +1527,54 @@ function projectedAxes(state=cameraState()){
  const {ca,sa,ce,se}=camera(state);
  const basis=[[ca,sa*se,sa*ce],[0,ce,-se],[-sa,ca*se,ca*ce]];
  if(mode!=='space'||!roll)return basis;
- const cos=Math.cos(roll),sin=Math.sin(roll);
+ const quarter=roll/(Math.PI/2),idx=(quarter%4+4)%4;
+ const cos=Number.isInteger(quarter)?[1,0,-1,0][idx]:Math.cos(roll);
+ const sin=Number.isInteger(quarter)?[0,1,0,-1][idx]:Math.sin(roll);
  return basis.map(([x,y,z])=>[x*cos-y*sin,x*sin+y*cos,z]);
 }
 // Сдвиги в пикселях, независимо от вращения камеры и выбранной клетки.
 const pan3={x:0,y:0},pan2={x:0,y:0,left:0};
 function centerField(pan){pan.x=pan.y=0;if(pan===pan2)pan.left=0}
-const axisHits=[];
+const axisHits=[],planeBar=host.querySelector('#sq-axis-planes'),planeButtons=[];
+let selectedPlane=null;
+function selectPlane(p){
+ if(selectedPlane===p)return;
+ selectedPlane=p;
+ for(const item of planeButtons)item.button.setAttribute('aria-pressed',String(p===item));
+}
+for(const [axis,name] of [...'XYZ'].entries())for(const sign of [-1,1]){
+ const button=document.createElement('button'),item={axis,sign,button};
+ const label=(sign>0?'+':'−')+name;
+ button.type='button';button.toggleAttribute('data-negative',sign<0);
+ button.title=label+' · '+facePlanes[axis]+' · Выделить, повторно — вид на плоскость. С параллельной гранью — вид сбоку';
+ button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed','false');
+ button.innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true"><path/></svg><span>'+label+'</span>';
+ button.onclick=()=>{
+  lastTap=null;
+  if(selectedPlane===item){
+   centerField(pan3);switchMode(normalViews[axis][Number(sign>0)]);return;
+  }
+  selectPlane(item);layFace();
+ };
+ planeBar.append(button);planeButtons.push(item);
+}
+// Плоскость параллельна грани только при совпадении осей нормалей.
+// Выбираем ближайшую из четырёх боковых камер. Внешняя нормаль смотрит вниз.
+function layFace(){
+ if(!selectedFace||!selectedPlane)return;
+ const {axis}=selectedPlane,face=selectedFace;
+ const normal=face.axis===3?section.n:planes[facePlanes[face.axis]].map(v=>v*face.sign);
+ if(!normal[axis]||normal.some((v,i)=>i!==axis&&v))return;
+ const basis=projectedAxes(),a=(axis+1)%3,b=(axis+2)%3;
+ const side=Math.abs(basis[a][2])>=Math.abs(basis[b][2])?a:b;
+ const next=normalViews[side][Number(basis[side][2]>=0)];
+ clearTimeout(orbitTimer);orbitTimer=0;pendingSnap=null;exactView=null;roll=0;
+ mode='space';[yaw,pitch]=directions[next];
+ const [u,v]=projectedAxes()[axis],sign=Math.sign(normal[axis]);
+ roll=Math.atan2(sign*u,sign*v);
+ face.laid=true;focusFace=true;
+ zoomUI();scheduleSpace();showViewIcon(next);save();
+}
 // Выбор выполняется по геометрии последнего кадра основной камеры.
 // Координаты миникарт не меняют этот снимок.
 const faceMarker=host.querySelector('#sq-face-marker');
@@ -1687,6 +1728,7 @@ function sectionMesh(t,axes){
  return mesh;
 }
 function clearFace(){
+ selectPlane(null);
  byFace.disabled=true;
  selectedFace=null;focusFace=false;syncBranch();
  faceMarker.style.display='none';
@@ -1745,7 +1787,7 @@ function drawFaceMarker(){
  const {axes,list,scale,ox,oy}=faceScene;
  const {layer,d,axis,sign,points}=selectedFace;
  const depth=axis===3?projectPart(section.n,axes,2):sign*axes[axis][2];
- if(!list.includes(layer)||!shownPoint(d)||depth<1e-8){clearFace();return}
+ if(!list.includes(layer)||!shownPoint(d)||(depth<1e-8&&!(selectedFace.laid&&depth===0))){clearFace();return}
  const screen=(p,k)=>scale*(d.x*axes[0][k]+d.y*axes[1][k]+d.z*axes[2][k]+layer.size/2*projectPart(p,axes,k));
  const path=points.map(p=>(ox+screen(p,0))+','+(oy+screen(p,1))).join(' ');
  for(const polygon of faceMarker.children)polygon.setAttribute('points',path);
@@ -1755,7 +1797,7 @@ function chooseFace(hit){
  if(!hit){clearFace();return}
  const {layer,d,axis,sign}=hit;
  if(selectedFace?.layer===layer&&selectedFace.d===d&&selectedFace.axis===axis&&selectedFace.sign===sign){
-  clearTimeout(orbitTimer);orbitTimer=0;axisHits.length=0;
+  selectPlane(null);clearTimeout(orbitTimer);orbitTimer=0;axisHits.length=0;
   exactView=null;roll=0;
   if(axis===3){
    const n=section.n.map(Math.sign);
@@ -1768,7 +1810,7 @@ function chooseFace(hit){
   }else mode=normalViews[axis][Number(sign>0)];
   focusFace=true;zoomUI();scheduleSpace();showViewIcon();
  }else{
-  selectedFace=hit;syncBranch();byFace.disabled=axis===3;drawFaceMarker();
+  selectedFace=hit;syncBranch();byFace.disabled=axis===3;drawFaceMarker();layFace();
  }
 }
 function clickVolume(e){
@@ -1788,7 +1830,7 @@ function clickVolume(e){
  }
 }
 function pickAxis(e,precise=false){
- if(!showAxes||!axisHits.length)return null;
+ if(!showAxes||!axisHits.length||host.hasAttribute('data-zen'))return null;
  const box=volume.getBoundingClientRect();
  const x=e.clientX-box.left,y=e.clientY-box.top;
  let closest=null,dist=e.pointerType==='touch'?18:9;
@@ -1823,44 +1865,52 @@ function alignAxis(hit){
 }
 function sceneSize(){return locked||{mid,halfHeight,units,rowLimit}}
 function paintAxes(c,w,h,ox,oy,scale){
- const {mid,halfHeight}=sceneSize();
- if(!showAxes)return;
- const [X,Y,Z]=projectedAxes();
- const mono=document.documentElement.dataset.palette==='gray';
- const axes=[
-  ['X',X[0],X[1],mid,'#ff9285'],
-  ['Y',Y[0],Y[1],halfHeight,'#8bea9b'],
-  ['Z',Z[0],Z[1],mid,'#84c8ff']
- ];
- c.save();c.font=kvFonts.canvas(14,700);c.textAlign='center';c.textBaseline='middle';
- for(const [name,u,v,extent,color] of axes){
-  const norm=Math.hypot(u,v);
-  if(norm<.01)continue;
-  const dx=u/norm,dy=v/norm;
-  const length=Math.max(44,extent*scale*norm+20);
-  c.strokeStyle=c.fillStyle=mono?'#eee':color;
-  c.lineWidth=1;
-  for(const sign of [-1,1]){
-   const x=dx*sign,y=dy*sign;
-   // Совпадающие лучи не перекрываем чужим пунктиром, буквы разводим поперёк оси.
-   const same=exactView?.kind==='edge'&&axes.find(([id,s,t])=>id!==name&&s===u&&t===v);
-   if(sign<0&&exactView?.kind==='edge'&&axes.some(([id,s,t])=>id!==name&&s===-u&&t===-v))continue;
-   const shift=same?(name<same[0]?-8:8):0;
-   const end=Math.min(length,x>0?(w-18-ox)/x:x<0?(18-ox)/x:Infinity,
-     y>0?(h-18-oy)/y:y<0?(18-oy)/y:Infinity);
-   if(end<=0)continue;
-   const px=ox+x*end,py=oy+y*end;
-   axisHits.push({mode,name,ox,oy,x,y,length:end+(sign>0?12:0)});
-   c.globalAlpha=.78;c.setLineDash(sign<0?[3,5]:[]);
-   c.beginPath();c.moveTo(ox,oy);c.lineTo(px,py);c.stroke();
-   if(sign<0)continue;
-   c.setLineDash([]);c.globalAlpha=1;
-   c.beginPath();c.moveTo(px,py);c.lineTo(px-8*x+3*y,py-8*y-3*x);
-   c.lineTo(px-8*x-3*y,py-8*y+3*x);c.closePath();c.fill();
-   c.save();c.strokeStyle='#111923';c.lineWidth=3;
-   const tx=px+10*x-shift*y,ty=py+10*y+shift*x;
-   c.strokeText(name,tx,ty);c.fillText(name,tx,ty);c.restore();
+ if(!showAxes||host.hasAttribute('data-zen'))return;
+ const {mid,halfHeight}=sceneSize(),basis=projectedAxes();
+ const mono=document.documentElement.dataset.palette==='gray',placed=[];
+ const box=volume.getBoundingClientRect();
+ const panels=[...host.querySelectorAll('.sq-panel:not([hidden]),#sq-rail,#sq-corner')].map(el=>el.getBoundingClientRect());
+ planeBar.hidden=false;c.save();
+ for(const {button,axis,sign} of planeButtons){
+  const [u,v,depth]=basis[axis],norm=Math.hypot(u,v),name='XYZ'[axis];
+  const color=mono?'#eee':['#ff9285','#8bea9b','#84c8ff'][axis];
+  const x=norm?sign*u/norm:sign,y=norm?sign*v/norm:0;
+  const length=Math.max(56,(axis===1?halfHeight:mid)*scale*norm+42);
+  const end=Math.max(0,Math.min(length,x>0?(w-23-ox)/x:x<0?(23-ox)/x:Infinity,
+   y>0?(h-23-oy)/y:y<0?(23-oy)/y:Infinity));
+  // В торцевом виде две метки оси, направленной в камеру, разводим у начала.
+  const px=norm<.01?ox+sign*24:ox+x*end,py=norm<.01?oy+28:oy+y*end;
+  let tx,ty,cost=Infinity;
+  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+   const a=Math.max(21,Math.min(w-21,px+i*42)),b=Math.max(21,Math.min(h-21,py+j*42));
+   const overlap=placed.some(([s,t])=>Math.abs(a-s)<40&&Math.abs(b-t)<40);
+   const covered=panels.some(r=>a+box.left>r.left-20&&a+box.left<r.right+20&&b+box.top>r.top-20&&b+box.top<r.bottom+20);
+   const score=(a-px)**2+(b-py)**2+(overlap?1e7:0)+(covered?1e6:0);
+   if(score<cost){cost=score;tx=a;ty=b}
   }
+  placed.push([tx,ty]);
+  button.style.left=tx+'px';button.style.top=ty+'px';button.style.setProperty('--axis-color',color);
+  // При виде с ребра оставляем минимальную толщину только у пиктограммы.
+  const factor=Math.max(.57,Math.abs(depth));
+  const polygon=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{
+   const a=basis[(axis+1)%3],b=basis[(axis+2)%3];
+   const r=i*a[0]+j*b[0],s=i*a[1]+j*b[1];
+   const shift=(factor-Math.abs(depth))*(i*a[2]+j*b[2])*(depth<0?1:-1)*sign;
+   return [20+13*(r+x*shift),20+13*(s+y*shift)].join(',');
+  });
+  button.querySelector('path').setAttribute('d','M'+polygon.join('L')+'Z');
+  if(norm<.01)continue;
+  const reach=Math.max(0,end-19),ex=ox+x*reach,ey=oy+y*reach;
+  axisHits.push({mode,name,ox,oy,x,y,length:reach});
+  c.strokeStyle=c.fillStyle=color;c.lineWidth=1;c.globalAlpha=.8;
+  c.setLineDash(sign<0?[3,5]:[]);c.beginPath();c.moveTo(ox,oy);c.lineTo(ex,ey);c.stroke();
+  c.setLineDash([]);
+  if(Math.hypot(tx-px,ty-py)>2){
+   c.globalAlpha=.55;c.beginPath();c.moveTo(ex,ey);c.lineTo(tx,ty);c.stroke();
+  }
+  if(sign<0||reach<8)continue;
+  c.globalAlpha=1;c.beginPath();c.moveTo(ex,ey);c.lineTo(ex-8*x+3*y,ey-8*y-3*x);
+  c.lineTo(ex-8*x-3*y,ey-8*y+3*x);c.closePath();c.fill();
  }
  c.setLineDash([]);c.globalAlpha=1;c.fillStyle='#101820';c.strokeStyle='#fff';
  c.beginPath();c.arc(ox,oy,3,0,Math.PI*2);c.fill();c.stroke();c.restore();
@@ -1984,7 +2034,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   focusFace=false;
   if(selectedFace&&list.includes(selectedFace.layer)){
    const [cx,cy]=faceCenter(selectedFace,axes,scale);
-   pan3.x=w/2-baseX-cx;pan3.y=h/2-baseY-cy;save();
+   pan3.x=w/2-baseX-cx;pan3.y=h*(selectedFace.laid ? .72 : .5)-baseY-cy;save();
   }
  }
  const ox=baseX+pan3.x,oy=baseY+pan3.y;
@@ -2165,7 +2215,7 @@ function paintSpace(state=cameraState()){
  const {mode,exactView,magnify,pan3,canvas:preview}=state;
  const output=preview||volume;
  if(!preview){
-  axisHits.length=0;fieldContours.length=0;faceScene=null;
+  planeBar.hidden=true;axisHits.length=0;fieldContours.length=0;faceScene=null;
   faceMarker.style.display='none';
  }
  const w=output.clientWidth;if(!w)return;
@@ -2312,18 +2362,20 @@ function paintSpace(state=cameraState()){
  if(!preview)paintAxes(c,w,h,ox,oy,scale);
 }
 // Даём тяжёлому 3D-кадру отрисоваться до начала отсчёта секунды.
-const viewTitle=host.querySelector('.sq-field-title');
 let iconFrame=0,iconTimer=0;
-function showViewIcon(){
+function showViewIcon(key=activeView()){
  cancelAnimationFrame(iconFrame);
  clearTimeout(iconTimer);
- viewTitle.querySelector('.sq-view-icon')?.remove();
+ host.querySelector('.sq-view-icon')?.remove();
  iconFrame=requestAnimationFrame(()=>{
-  const source=modeButtons.find(button=>button.dataset.mode===activeView())?.querySelector('svg');
+  const source=modeButtons.find(button=>button.dataset.mode===key)?.querySelector('svg');
   if(!source)return;
   const icon=source.cloneNode(true);
   icon.classList.add('sq-view-icon');
-  viewTitle.append(icon);
+  const field=mode!=='grid'?space:zoom?zoomPane:scroller;
+  const box=field.getBoundingClientRect();
+  icon.style.left=(box.left+box.width/2)+'px';icon.style.top=(box.top+box.height/2)+'px';
+  host.append(icon);
   iconTimer=setTimeout(()=>icon.remove(),1000);
  });
 }
@@ -2352,7 +2404,7 @@ function switchMode(next,keepDirection=false){
 for(const b of modeButtons)b.onclick=()=>switchMode(b.dataset.mode);
 axesButton.onclick=()=>{
  if(mode==='grid'){showAxes=true;switchMode('top');return}
- showAxes=!showAxes;zoomUI();scheduleSpace();save();
+ showAxes=!showAxes;selectPlane(null);zoomUI();scheduleSpace();save();
 };
 for(const b of shapeButtons)b.onclick=()=>{
  shape=b.dataset.shape;
@@ -2719,7 +2771,7 @@ function startPinch(e){
  const rect=surface.getBoundingClientRect(),at=touchPair(e.touches);
  const x=at.x-rect.left,y=at.y-rect.top;
  const g=pinch={spatial,editing,surface,rect,at,x,y,ratio:1,dx:0,dy:0,
-  previews:spatial?[volume,faceMarker]:[surface]};
+  previews:spatial?[volume,faceMarker,planeBar]:[surface]};
  if(!spatial){
   if(editing){
    const base=cells[width+mid].getBoundingClientRect();
@@ -2986,10 +3038,28 @@ function previewPan(g,dx,dy){
   // В движении сдвигаем готовый кадр, полную сцену пересчитываем после отпускания.
   g.dx=dx;g.dy=dy;
   g.surface.style.transform='translate('+dx+'px,'+dy+'px)';
-  if(g.surface===volume)faceMarker.style.transform=g.surface.style.transform;
+  if(g.surface===volume)faceMarker.style.transform=planeBar.style.transform=g.surface.style.transform;
  }
 }
 // Захват указателя позволяет продолжать движение за границами кнопки.
+const zenButton=host.querySelector('#sq-zen');
+function toggleZen(){
+ const on=host.toggleAttribute('data-zen');
+ zenButton.setAttribute('aria-pressed',String(on));
+ zenButton.title=on?'Вернуть панели · Esc или нажатие колёсика':'Дзен · скрыть панели или нажать колёсико';
+ if(on)selectPlane(null);
+ scheduleSpace();scheduleZoom();
+}
+zenButton.onclick=toggleZen;
+host.addEventListener('mousedown',e=>{
+ if(e.button!==1||e.target.closest('a,dialog,input,textarea')||!result.hidden||!overview.hidden)return;
+ e.preventDefault();toggleZen();
+});
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&host.hasAttribute('data-zen')&&!host.querySelector('#sq-catalog').open){
+  e.preventDefault();e.stopImmediatePropagation();toggleZen();
+ }
+},true);
 const panButton=host.querySelector('#sq-pan');
 let panDrag=null,panMoved=false;
 panButton.onpointerdown=e=>{
@@ -3097,7 +3167,7 @@ function finishPan(g,commit){
   if(!commit)g.scroll.scrollTo(g.left,g.top);
  }else if(g.surface){
   g.surface.style.removeProperty('transform');
-  if(g.surface===volume)faceMarker.style.removeProperty('transform');
+  if(g.surface===volume)for(const el of [faceMarker,planeBar])el.style.removeProperty('transform');
   if(commit){
    const offset=g.surface===volume?pan3:pan2;
    offset.x+=g.dx;offset.y+=g.dy;

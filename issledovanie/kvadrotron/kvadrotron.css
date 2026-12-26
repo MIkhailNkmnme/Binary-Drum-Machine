@@ -1,4 +1,4 @@
-/* Кватроскоп v0.032 · таблица и пространственные виды. */
+/* Кватроскоп v0.033 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -21,11 +21,12 @@ nav span{margin-left:auto;color:var(--muted-foreground)}
 .sq-field-title,.sq-handle strong,.sq-setting-name,.sq-solo-label>span,#sq-result-name{
  text-transform:uppercase;text-align:left
 }
-.sq-field-title .sq-view-icon{
- position:absolute;top:0;left:calc(100% + 4px);width:24px;height:24px;
- padding:2px;fill:none;stroke:var(--foreground);stroke-width:1.5;
- background:var(--background);opacity:.68;pointer-events:none
+#scale-squares-25 .sq-view-icon{
+ position:absolute;z-index:999998;transform:translate(-50%,-50%);width:clamp(64px,16vmin,144px);height:auto;
+ fill:none;stroke:var(--foreground);stroke-width:1;opacity:.46;pointer-events:none;
+ filter:drop-shadow(0 1px 3px #001528);animation:sq-view-flash 1s ease-out forwards
 }
+@keyframes sq-view-flash{0%,35%{opacity:.46}100%{opacity:0}}
 .sq-field-title span{text-transform:none;font-size:12px;color:var(--viz-series-1);font-variant-numeric:tabular-nums}
 .text-small,.form-label{color:var(--muted-foreground);font-size:12px}
 .tabular-nums{font-variant-numeric:tabular-nums}
@@ -492,15 +493,21 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 /* Рукоятка сдвига остаётся на месте, пока перемещается поле. */
 #scale-squares-25 #sq-pan{
- position:absolute;z-index:9;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));
  width:32px;height:32px;--c:#a9d7ff;color:var(--c);background:#172536;
  cursor:grab;opacity:.58;touch-action:none;user-select:none;-webkit-touch-callout:none
 }
-#sq-pan svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.5;fill:none;pointer-events:none}
+#sq-pan svg,#sq-zen svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.5;fill:none;pointer-events:none}
 #scale-squares-25 #sq-pan:is(:hover,:focus-visible,:active){opacity:.95}
 #scale-squares-25 #sq-pan:active{cursor:grabbing}
 :root[data-palette=gray] #sq-pan{filter:grayscale(1)}
-@media(pointer:coarse){#scale-squares-25 #sq-pan{width:44px;height:44px}}
+#scale-squares-25 #sq-rail #sq-zen{--c:#d4bdff}
+#scale-squares-25[data-zen] :is(.sq-panel,.sq-field-title,#sq-corner,#sq-axis-planes,#sq-row-readout),
+#scale-squares-25[data-zen] #sq-rail button:not(#sq-zen){visibility:hidden;pointer-events:none}
+#scale-squares-25[data-zen] #sq-rail{background:none;box-shadow:none;pointer-events:none}
+#scale-squares-25[data-zen] #sq-rail #sq-zen{pointer-events:auto;opacity:.42}
+#scale-squares-25[data-zen] #sq-rail #sq-zen:hover{opacity:1}
+#scale-squares-25[data-zen] :is(#sq-space,#sq-zoom){inset:0}
+@media(pointer:coarse){#scale-squares-25 #sq-rail button{width:40px;height:40px}}
 /* Постоянные кнопки и окна поверх поля. */
 #sq-corner{
  position:absolute;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);
@@ -654,7 +661,20 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  #scale-squares-25 :is(#sq-overview,#sq-result){padding-top:calc(38px + env(safe-area-inset-top,0px))}
 }
 #sq-face-marker{display:none;position:absolute;inset:0;overflow:hidden;pointer-events:none;stroke-linejoin:round}
-:root[data-palette=gray] #sq-face-marker{filter:grayscale(1)}
+#sq-axis-planes{position:absolute;inset:0;pointer-events:none}
+#scale-squares-25 #sq-axis-planes button{
+ position:absolute;transform:translate(-50%,-50%);width:40px;height:40px;
+ border:0;background:transparent;pointer-events:auto;touch-action:manipulation;
+ color:var(--axis-color);font:700 12px/1 system-ui;user-select:none
+}
+#sq-axis-planes svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#sq-axis-planes path{stroke:currentColor;stroke-width:1.4;fill:#101b27;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#sq-axis-planes button[data-negative] path{stroke-dasharray:4 2}
+#sq-axis-planes span{position:relative;text-shadow:0 0 3px #081019,0 0 3px #081019}
+#sq-axis-planes button:is(:hover,:focus-visible) path{fill:#284258;stroke-width:2}
+#scale-squares-25 #sq-axis-planes [aria-pressed=true]{color:#ffe47a}
+#sq-axis-planes [aria-pressed=true] path{fill:#59471b;stroke-width:2.5}
+:root[data-palette=gray] :is(#sq-face-marker,#sq-axis-planes){filter:grayscale(1)}
 #scale-squares-25 .sq-bit[data-size="1"]{width:var(--unit)}
 #scale-squares-25 .sq-wash[data-size="1"][data-phase="1"]{background:var(--fill-one)}
 #scale-squares-25 .sq-wash[data-size="1"][data-phase="2"]{background:var(--fill-two)}

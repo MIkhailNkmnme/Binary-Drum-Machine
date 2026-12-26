@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.032</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.033</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=032">
-  <script defer src="catalog.js?v=032"></script>
-  <script defer src="palette.js?v=032"></script>
-  <script defer src="fonts.js?v=032"></script>
-  <script defer src="kvadrotron.js?v=032"></script>
-  <script defer src="panels.js?v=032"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=033">
+  <script defer src="catalog.js?v=033"></script>
+  <script defer src="palette.js?v=033"></script>
+  <script defer src="fonts.js?v=033"></script>
+  <script defer src="kvadrotron.js?v=033"></script>
+  <script defer src="panels.js?v=033"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title">Кватроскоп <span>· v0.032</span></h1>
+  <h1 class="sq-field-title">Кватроскоп <span>· v0.033</span></h1>
   <section class="sq-panel" data-panel="views" id="sq-views-panel" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -41,7 +41,7 @@
       </div>
       <div class="sq-view-pair" role="group" aria-label="Ромб и оси">
         <button type="button" class="btn gz-hx" data-mode="diamond" title="Ромбический вид сверху под 45°" aria-pressed="false">45°</button>
-        <button type="button" class="btn gz-hx" id="sq-axes" title="Оси X, Y, Z · Двойной щелчок по оси или её букве выравнивает вид" aria-pressed="true">Оси</button>
+        <button type="button" class="btn gz-hx" id="sq-axes" title="Оси X, Y, Z · Щелчок по плоскости выделяет её, повторный открывает вид. Двойной щелчок по линии выравнивает ось" aria-pressed="true">Оси</button>
       </div>
       <div class="sq-view-pair" role="group" aria-label="Ребро и изометрия">
         <button type="button" class="btn gz-hx" data-mode="edge" aria-pressed="false" title="Ребро · X и Z на одной прямой · 45° без наклона">Ребро</button>
@@ -306,16 +306,19 @@
     </div>
   </section>
   <span id="sq-row-readout" hidden></span>
+  <div id="sq-rail" role="group" aria-label="Масштаб и вид">
+    <button type="button" id="sq-more" title="Увеличить масштаб" aria-label="Увеличить масштаб">+</button>
+    <button type="button" id="sq-factor" aria-live="polite"></button>
+    <button type="button" id="sq-less" title="Уменьшить масштаб" aria-label="Уменьшить масштаб">−</button>
   <button type="button" id="sq-pan" aria-label="Переместить вид перетаскиванием или вернуть в центр нажатием" title="Потяните, чтобы сдвинуть вид. Нажмите, чтобы вернуть в центр">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="3"/>
       <path d="M12 9V2m-3 3 3-3 3 3M12 15v7m-3-3 3 3 3-3M9 12H2m3-3-3 3 3 3M15 12h7m-3-3 3 3-3 3"/>
     </svg>
   </button>
-  <div id="sq-rail" role="group" aria-label="Масштаб">
-    <button type="button" id="sq-more" title="Увеличить масштаб" aria-label="Увеличить масштаб">+</button>
-    <button type="button" id="sq-factor" aria-live="polite"></button>
-    <button type="button" id="sq-less" title="Уменьшить масштаб" aria-label="Уменьшить масштаб">−</button>
+    <button type="button" id="sq-zen" aria-label="Дзен" aria-pressed="false" title="Дзен · скрыть панели или нажать колёсико">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10V5h5m4 0h5v5m0 4v5h-5m-4 0H5v-5"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
   </div>
   <section class="sq-panel" data-panel="scale" id="sq-scale-panel" aria-label="Поле">
     <header class="sq-handle">
@@ -397,6 +400,7 @@
       <polygon stroke="#081019" stroke-width="4" fill="none"/>
       <polygon stroke="#ffe47a" stroke-width="2" fill="#ffdb4b" fill-opacity=".36"/>
     </svg>
+    <div id="sq-axis-planes" role="group" aria-label="Плоскости на концах осей" hidden></div>
   </section>
   <div id="sq-zoom" hidden><canvas role="img" aria-label="Пирамида с масштабированием"></canvas></div>
   <div class="table-responsive">
