@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.022</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.024</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=022">
-  <script defer src="catalog.js?v=022"></script>
-  <script defer src="palette.js?v=022"></script>
-  <script defer src="fonts.js?v=022"></script>
-  <script defer src="kvadrotron.js?v=022"></script>
-  <script defer src="panels.js?v=022"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=024">
+  <script defer src="catalog.js?v=024"></script>
+  <script defer src="palette.js?v=024"></script>
+  <script defer src="fonts.js?v=024"></script>
+  <script defer src="kvadrotron.js?v=024"></script>
+  <script defer src="panels.js?v=024"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title">Кватроскоп <span>· v0.022</span></h1>
+  <h1 class="sq-field-title">Кватроскоп <span>· v0.024</span></h1>
   <section class="sq-panel" data-panel="views" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -66,6 +66,8 @@
     <input id="sq-url" readonly hidden aria-label="Ссылка на построение">
     <div id="sq-saved"></div>
     <a id="sq-example" target="_blank" rel="noopener">Пример · Изометрия +−− · 16 рядов ↗</a>
+    <a id="sq-example-rows" target="_blank" rel="noopener">Пример · Ряды 4–8 из 16 ↗</a>
+    <a id="sq-example-down" target="_blank" rel="noopener">Пример · Достройка вниз ↗</a>
     <a id="sq-example-mirror" target="_blank" rel="noopener">Пример · Достройка и отражение ↗</a>
     <a id="sq-example-maps" target="_blank" rel="noopener">Сравнить уровни 2, 4, 8, 16 ↗</a>
     <a id="sq-example-views" target="_blank" rel="noopener">Сравнить четыре ракурса ↗</a>
@@ -202,9 +204,13 @@
     </div>
     <div id="sq-build-tools" hidden>
       <div class="sq-build-row">
+        <div id="sq-grow-ui">
         <button class="btn" id="sq-grow" type="button" aria-label="Достроить вниз" title="Достроить вниз до одной клетки, без повтора основания">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 7 8 1l7 6H1zm0 2 7 6 7-6" /></svg>
-        </button><label for="sq-grow">Достроить вниз</label>
+          Достроить вниз
+        </button>
+        <button id="sq-grow-tint" type="button" aria-label="Цвет достройки вниз" title="Цвет достройки вниз" aria-controls="sq-m-color" aria-expanded="false"></button>
+        </div>
         <button class="btn" type="button" id="sq-reflect" aria-controls="sq-mirror-config" title="Отразить по плоскости" aria-label="Отразить по плоскости">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0v16M5 3v10H1zm6 0v10h4z"/></svg>
         </button><label for="sq-reflect">Отразить</label>
@@ -229,18 +235,20 @@
     </div>
   </div>
   <div id="sq-m-color" hidden>
+    <strong id="sq-tint-label"></strong>
     <div id="sq-m-presets"></div>
     <div id="sq-m-channels"></div>
     <label>HEX <input type="text" id="sq-m-hex" maxlength="7" spellcheck="false"></label>
   </div>
-    <div class="sq-setting sq-row-count" title="Нажмите рядом с засечкой или тяните до 256. Нажмите на число для ввода до 512">
-      <div id="sq-row-ticks" aria-hidden="true"></div>
-      <input id="sq-row-slider" aria-label="Число строк" type="range" min="1" max="256" step="1" value="256">
+    <div class="sq-setting sq-row-count">
+      <button type="button" id="sq-row-all" class="btn" title="Показать все ряды" aria-label="Показать все ряды">Все</button>
+      <div id="sq-row-slider" role="listbox" tabindex="0" aria-label="Видимые ряды. Потяните для выбора диапазона, Ctrl добавляет ряды" aria-multiselectable="true"></div>
       <input id="sq-row-input" class="form-control" type="number" min="1" max="512" step="1" value="256"
-        inputmode="numeric" required aria-label="Число строк от 1 до 512" title="От 1 до 512 строк">
+        inputmode="numeric" required aria-label="Т — число рядов от 1 до 512" title="Т · максимум рядов от 1 до 512">
     </div>
     </div>
   </section>
+  <span id="sq-row-readout" hidden></span>
   <button type="button" id="sq-pan" aria-label="Переместить вид перетаскиванием или вернуть в центр нажатием" title="Потяните, чтобы сдвинуть вид. Нажмите, чтобы вернуть в центр">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="3"/>

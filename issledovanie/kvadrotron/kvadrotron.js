@@ -1,4 +1,4 @@
-// Кватроскоп v0.022 · таблица и пространственные проекции.
+// Кватроскоп v0.024 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -111,29 +111,145 @@ const scales=[1,2,3,4,6,8,10,13,16,20,24];
 let zoom=0,zx=256,zy=0,view=null,grab=null,paintId=0;
 let start=0,offset=-1;
 const lastPage=()=>32*Math.floor((rowLimit-1)/32);
-// Равные интервалы между удвоениями. Правая граница 256 остаётся без засечки.
-const rowTrack=rowSlider.parentElement,rowTicks=host.querySelector('#sq-row-ticks');
-const rowStops=[1,2,4,8,16,32,64,128,256];
-const intervals=rowStops.length-1;
-function rowPosition(n){
- const i=rowStops.findIndex(v=>v>n)-1;
- return i<0?1:(i+(n-rowStops[i])/(rowStops[i+1]-rowStops[i]))/intervals;
+// T задаёт геометрию. Выбор видимых рядов не меняет ни T, ни суммы битов.
+const rowTrack=rowSlider.parentElement,rowAll=host.querySelector('#sq-row-all');
+const rowReadout=host.querySelector('#sq-row-readout');
+let rowFilter=null,rowDrag=null,rowCursor=1,rowAnchor=1,rowColumns=1;
+const rowSelected=r=>!rowFilter||rowFilter.has(r);
+function visibleBandRow(low,high){
+ if(!rowFilter)return true;
+ for(let r=low;r<=high;r++)if(rowFilter.has(r))return true;
+ return false;
 }
-for(const n of rowStops.slice(0,-1)){
- const tick=document.createElement('span');
- tick.style.left=rowPosition(n)*100+'%';
- tick.textContent=n;
- rowTicks.append(tick);
+function arrangeRows(){
+ const width=rowSlider.clientWidth;
+ if(!width)return;
+ const max=Math.max(1,Math.floor(width/2));
+ const lines=Math.max(1,Math.ceil(rowLimit/max));
+ rowColumns=Math.ceil(rowLimit/lines);
+ rowSlider.style.setProperty('--slots',rowColumns);
+ rowSlider.style.setProperty('--slot-height',lines===1?'32px':'16px');
+ rowSlider.toggleAttribute('data-labels',width/rowColumns>=21);
+}
+new ResizeObserver(arrangeRows).observe(rowSlider);
+function paintSelection(selected){
+ rowAll.setAttribute('aria-pressed',String(!selected||selected.size===rowLimit));
+ rowSlider.setAttribute('aria-activedescendant','sq-slot-'+rowCursor);
+ for(let i=0;i<rowSlider.children.length;i++){
+  const el=rowSlider.children[i],on=!selected||selected.has(i+1);
+  if(el.getAttribute('aria-selected')!==String(on))el.setAttribute('aria-selected',String(on));
+  el.toggleAttribute('data-cursor',rowCursor===i+1);
+ }
 }
 function showRowCount(n){
  rowInput.value=n;
- rowSlider.value=Math.min(256,n);
- const pos=rowPosition(rowSlider.valueAsNumber);
- rowInput.style.setProperty('--position',(100*pos)+'%');
- rowSlider.setAttribute('aria-valuetext',String(n));
+ if(rowSlider.children.length!==n){
+  const batch=document.createDocumentFragment();
+  for(let i=1;i<=n;i++){
+   const el=document.createElement('span');
+   el.id='sq-slot-'+i;el.setAttribute('role','option');
+   el.setAttribute('aria-label','Ряд '+i);el.textContent=i;
+   batch.append(el);
+  }
+  rowSlider.replaceChildren(batch);
+ }
+ rowCursor=Math.min(rowCursor,n);rowAnchor=Math.min(rowAnchor,n);
+ arrangeRows();paintSelection(rowFilter);
 }
-function dimensions(n){
- rowLimit=n;mid=n;units=2*n;halfHeight=(n+1)/2;
+function readRows(values){
+ if(!Array.isArray(values))return null;
+ const set=new Set(values.filter(v=>Number.isInteger(v)&&v>=1&&v<=rowLimit));
+ return !set.size||set.size===rowLimit?null:set;
+}
+function commitRows(selected){
+ rowFilter=selected?readRows([...selected]):null;
+ paintSelection(rowFilter);
+ if(rowFilter&&!zoom&&mode==='grid'&&![...rowFilter].some(n=>n>=start&&n<=start+32)){
+  start=Math.min(lastPage(),32*Math.floor((Math.min(...rowFilter)-1)/32));
+  build();
+ }else{
+  for(const node of grid.querySelectorAll('[data-source-row]')){
+   const hide=!rowSelected(Number(node.dataset.sourceRow));
+   node.toggleAttribute('data-excluded',hide);node.inert=hide;
+  }
+  renderFrames();
+ }
+ save();
+}
+function rowsAt(clientX,clientY){
+ const rect=rowSlider.getBoundingClientRect();
+ const column=Math.min(rowColumns-1,Math.max(0,Math.floor((clientX-rect.left)*rowColumns/Math.max(1,rect.width))));
+ const lines=Math.ceil(rowLimit/rowColumns);
+ const line=Math.min(lines-1,Math.max(0,Math.floor((clientY-rect.top)*lines/Math.max(1,rect.height))));
+ return Math.min(rowLimit,line*rowColumns+column+1);
+}
+function showPointerRow(to,from=to){
+ const r=rowSlider.getBoundingClientRect();
+ rowReadout.hidden=false;
+ rowReadout.textContent=from===to?String(to):Math.min(from,to)+'–'+Math.max(from,to);
+ const x=r.left+((to-1)%rowColumns+.5)*r.width/rowColumns;
+ rowReadout.style.left=Math.max(40,Math.min(host.clientWidth-40,x))+'px';
+ rowReadout.style.top=(r.bottom+27<host.clientHeight?r.bottom+2:r.top-26)+'px';
+}
+function intervalRows(a,b,add=false){
+ const set=new Set(add&&rowFilter?rowFilter:[]);
+ for(let i=Math.min(a,b);i<=Math.max(a,b);i++)set.add(i);
+ return set;
+}
+function updateDrag(e){
+ if(rowDrag?.id!==e.pointerId)return;
+ const to=rowsAt(e.clientX,e.clientY);
+ if(rowDrag.end===to)return;
+ rowCursor=rowDrag.end=to;
+ rowDrag.next=intervalRows(rowDrag.start,to,rowDrag.add);
+ paintSelection(rowDrag.next);showPointerRow(to,rowDrag.start);
+}
+rowSlider.onpointerdown=e=>{
+ if(e.button!==0||rowDrag||!e.isPrimary)return;
+ e.preventDefault();rowSlider.focus({preventScroll:true});
+ if(!e.shiftKey)rowAnchor=rowsAt(e.clientX,e.clientY);
+ rowDrag={id:e.pointerId,start:rowAnchor,add:e.ctrlKey||e.metaKey};
+ rowSlider.setPointerCapture(e.pointerId);updateDrag(e);
+};
+rowSlider.onpointermove=e=>{
+ if(rowDrag)updateDrag(e);else showPointerRow(rowsAt(e.clientX,e.clientY));
+};
+rowSlider.onpointerup=e=>{
+ if(rowDrag?.id!==e.pointerId)return;
+ updateDrag(e);
+ const next=rowDrag.next;rowDrag=null;rowReadout.hidden=true;
+ commitRows(next);
+};
+rowSlider.onpointerleave=()=>{if(!rowDrag)rowReadout.hidden=true};
+function cancelRows(){
+ if(rowDrag){rowDrag=null;paintSelection(rowFilter)}
+ rowReadout.hidden=true;
+}
+rowSlider.onpointercancel=rowSlider.onlostpointercapture=e=>{if(rowDrag?.id===e.pointerId)cancelRows()};
+window.addEventListener('blur',cancelRows);
+rowSlider.onblur=cancelRows;
+rowSlider.onkeydown=e=>{
+ if(e.key==='Escape'){cancelRows();commitRows(null);return}
+ if(e.key==='Enter'){e.preventDefault();editRowCount();return}
+ const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-rowColumns,ArrowDown:rowColumns,Home:1-rowCursor,End:rowLimit-rowCursor,' ':0}[e.key];
+ if(step===undefined)return;
+ e.preventDefault();rowCursor=Math.min(rowLimit,Math.max(1,rowCursor+step));
+ if(!e.shiftKey)rowAnchor=rowCursor;
+ showPointerRow(rowCursor,rowAnchor);
+ commitRows(intervalRows(rowAnchor,rowCursor,e.ctrlKey||e.metaKey));
+};
+rowAll.onclick=()=>{cancelRows();commitRows(null)};
+function editRowCount(){
+ rowInput.focus({preventScroll:true});rowInput.select();
+}
+rowInput.onfocus=()=>rowInput.select();
+rowInput.onblur=()=>resizeRows(rowInput.valueAsNumber);
+rowInput.onkeydown=e=>{
+ if(e.key==='Escape')rowInput.value=rowLimit;
+ if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();rowInput.blur()}
+};
+function dimensions(n,visibleRows){
+ rowLimit=n;rowFilter=readRows(visibleRows);mid=n;units=2*n;halfHeight=(n+1)/2;
  grid.style.setProperty('--units',units);
  showRowCount(n);
  rows.replaceChildren();cols.replaceChildren(new Option('Центр','-1'));
@@ -156,60 +272,6 @@ function resizeRows(n){
  dimensions(n);
  syncFrames();build();save();
 }
-// Щелчок притягивается к засечке. Перетаскивание и клавиши оставляют промежуточные числа.
-function rowsAt(x,snap){
- const {left,width}=rowTicks.getBoundingClientRect();
- const pitch=width/intervals;
- if(!pitch)return rowLimit;
- const position=Math.max(0,Math.min(intervals,(x-left)/pitch));
- const nearest=Math.round(position);
- if(snap&&nearest<intervals&&Math.abs(position-nearest)*pitch<=Math.min(snap,pitch/3))
-  return rowStops[nearest];
- const i=Math.min(intervals-1,Math.floor(position));
- return Math.round(rowStops[i]+(position-i)*(rowStops[i+1]-rowStops[i]));
-}
-let rowDrag=null;
-rowTrack.onpointerdown=e=>{
- if(e.button!==0||rowDrag||!e.isPrimary)return;
- e.preventDefault();
- rowSlider.focus({preventScroll:true});
- const rect=rowInput.getBoundingClientRect();
- const thumb=e.clientX>=rect.left&&e.clientX<=rect.right;
- rowDrag={id:e.pointerId,x:e.clientX,thumb,moved:false,offset:thumb?e.clientX-rect.left-rect.width/2:0};
- rowTrack.setPointerCapture(e.pointerId);
- if(!thumb)showRowCount(rowsAt(e.clientX,e.pointerType==='touch'?14:9));
-};
-rowTrack.onpointermove=e=>{
- if(rowDrag?.id!==e.pointerId)return;
- if(!rowDrag.moved&&Math.abs(e.clientX-rowDrag.x)<4)return;
- rowDrag.moved=true;
- showRowCount(rowsAt(e.clientX-rowDrag.offset,0));
-};
-rowTrack.onpointerup=e=>{
- if(rowDrag?.id!==e.pointerId)return;
- const edit=rowDrag.thumb&&!rowDrag.moved;
- rowDrag=null;
- if(edit)editRowCount();
- else resizeRows(rowSlider.valueAsNumber);
-};
-rowTrack.onpointercancel=rowTrack.onlostpointercapture=e=>{
- if(rowDrag?.id!==e.pointerId)return;
- rowDrag=null;
- showRowCount(rowLimit);
-};
-rowSlider.oninput=()=>showRowCount(rowSlider.valueAsNumber);
-rowSlider.onchange=()=>resizeRows(rowSlider.valueAsNumber);
-function editRowCount(){
- rowInput.focus({preventScroll:true});
- rowInput.select();
-}
-rowSlider.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();editRowCount()}};
-rowInput.onfocus=()=>rowInput.select();
-rowInput.onblur=()=>resizeRows(rowInput.valueAsNumber);
-rowInput.onkeydown=e=>{
- if(e.key==='Escape')rowInput.value=rowLimit;
- if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();rowInput.blur()}
-};
 // Старые ключи 256-рядной пирамиды сохраняются. Новые столбцы адресуем от оси.
 function centerPrefix(j){
  const x=j-mid;
@@ -277,21 +339,25 @@ const planes={
 const buildTools=host.querySelector('#sq-build-tools'),growButton=host.querySelector('#sq-grow');
 const reflectButton=host.querySelector('#sq-reflect'),mirrorConfig=host.querySelector('#sq-mirror-config');
 const mirrorEditor=host.querySelector('#sq-m-color'),mirrorHex=host.querySelector('#sq-m-hex');
-const defaultTints=['#FFAA62','#DA91FF'];
+const growTintButton=host.querySelector('#sq-grow-tint');
+const defaultTints=['#FFAA62','#DA91FF','#FF8195'];
 let growDown=false,reflect=false,planeName='XZ',planeEdge=1,mirrorBits=3,mirrorBoards=3;
-let mirrorMasks=null,mirrorTints=defaultTints.slice(),editingTint=0,assembly=null;
+let mirrorMasks=null,buildTints=defaultTints.slice(),editingTint=0,assembly=null;
 function restoreTools(m){
  growDown=m.growDown===true;reflect=m.reflect===true;
  planeName=typeof m.planeName==='string'&&Object.hasOwn(planes,m.planeName)?m.planeName:'XZ';
  planeEdge=[-1,0,1].includes(m.planeEdge)?m.planeEdge:1;
  mirrorBoards=validMask(m.mirrorBoards,3);mirrorBits=validMask(m.mirrorBits,3);
  mirrorMasks=Array.isArray(m.mirrorMasks)?sizes.map((_,i)=>validMask(m.mirrorMasks[i],0)):null;
- mirrorTints=defaultTints.map((value,i)=>validTint(m['mirrorColor'+i])?m['mirrorColor'+i]:value);
+ buildTints=defaultTints.map((value,i)=>{
+  const saved=i===2?m.growColor:m['mirrorColor'+i];
+  return validTint(saved)?saved:value;
+ });
  assembly=null;
 }
 function toolState(){
  return {growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
-  mirrorColor0:mirrorTints[0],mirrorColor1:mirrorTints[1]};
+  mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2]};
 }
 function copyLevels(){
  const m=locked?.state.modelContent;
@@ -303,7 +369,9 @@ function syncTools(){
  growButton.setAttribute('aria-pressed',String(growDown));
  reflectButton.setAttribute('aria-pressed',String(reflect));
  mirrorConfig.hidden=!reflect;
- mirrorEditor.hidden=buildTools.hidden||!reflect||!editingTint;
+ growTintButton.style.setProperty('--grow-tint',buildTints[2]);
+ growTintButton.setAttribute('aria-expanded',String(editingTint===3));
+ mirrorEditor.hidden=buildTools.hidden||!editingTint||(editingTint!==3&&!reflect);
  if(!reflect)return;
  if(!mirrorMasks)copyLevels();
  const layout=locked?.layout??frameLayout();
@@ -312,7 +380,7 @@ function syncTools(){
  for(const b of mirrorConfig.querySelectorAll('[data-mbit]'))b.setAttribute('aria-pressed',String(!!(mirrorBits&(1<<Number(b.dataset.mbit)))));
  for(const row of mirrorConfig.querySelectorAll('[data-mrow]')){
   const p=Number(row.dataset.mrow),active=!!(mirrorBoards&p);
-  row.style.setProperty('--c',mirrorTints[p-1]);
+  row.style.setProperty('--c',buildTints[p-1]);
   row.children[0].setAttribute('aria-pressed',String(active));
   row.children[1].setAttribute('aria-expanded',String(editingTint===p));
   sizes.forEach((size,i)=>{
@@ -330,6 +398,15 @@ function addTool(parent,text,title,run){
  b.className='btn';b.type='button';b.textContent=text;b.title=title;
  b.setAttribute('aria-label',title);b.onclick=run;parent.append(b);return b;
 }
+function toggleTint(p){
+ editingTint=editingTint===p?0:p;
+ syncTools();
+ if(!editingTint)return;
+ host.querySelector('#sq-tint-label').textContent=p===3?'Цвет достройки вниз':'Цвет отражения · '+p;
+ showTint(buildTints[p-1]);
+ mirrorEditor.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+growTintButton.onclick=()=>toggleTint(3);
 growButton.onclick=()=>{growDown=!growDown;changeConstruction()};
 reflectButton.onclick=()=>{
  reflect=!reflect;editingTint=0;
@@ -354,13 +431,7 @@ host.querySelector('#sq-m-none').onclick=()=>{mirrorMasks=sizes.map(()=>0);chang
 for(const row of mirrorConfig.querySelectorAll('[data-mrow]')){
  const p=Number(row.dataset.mrow);
  addTool(row,String(p),'Шахматка '+p+' в отражении',()=>{mirrorBoards^=p;changeConstruction()});
- const swatch=addTool(row,'','Цвет отражения шахматки '+p,()=>{
-  editingTint=editingTint===p?0:p;syncTools();
-  if(editingTint){
-   showTint(mirrorTints[p-1]);
-   mirrorEditor.scrollIntoView({block:'nearest',inline:'nearest'});
-  }
- });
+ const swatch=addTool(row,'','Цвет отражения шахматки '+p,()=>toggleTint(p));
  swatch.classList.add('sq-swatch');
  sizes.forEach((size,i)=>addTool(row,String(size),'Отражение · шахматка '+p+' · '+size+'×'+size,()=>{
   mirrorMasks[i]^=p;changeConstruction();
@@ -374,7 +445,7 @@ function showTint(v){
 }
 function commitTint(v){
  if(!editingTint||!validTint(v))return;
- mirrorTints[editingTint-1]=v;showTint(v);syncTools();scheduleSpace();save();
+ buildTints[editingTint-1]=v;showTint(v);syncTools();scheduleSpace();save();
 }
 for(const tint of [...defaultTints,'#FF6688','#FFD860','#94E890','#70CCFF','#F3F8FF','#999999']){
  const b=addTool(host.querySelector('#sq-m-presets'),'',tint,()=>commitTint(tint));
@@ -386,7 +457,7 @@ for(const [i,key] of ['R','G','B'].entries()){
  range.type='range';num.type='number';tintRanges.push(range);tintNumbers.push(num);
  for(const field of [range,num]){
   field.min=0;field.max=255;field.step=1;
-  field.setAttribute('aria-label','Отражение · '+key);
+  field.setAttribute('aria-label','Цвет · '+key);
   field.oninput=()=>{
    if(!field.validity.valid||!Number.isInteger(field.valueAsNumber))return;
    range.value=num.value=field.value;
@@ -403,7 +474,7 @@ mirrorHex.onchange=()=>{
 };
 mirrorHex.onkeydown=e=>{
  if(e.key==='Enter')mirrorHex.blur();
- if(e.key==='Escape'){e.stopPropagation();showTint(mirrorTints[editingTint-1])}
+ if(e.key==='Escape'){e.stopPropagation();showTint(buildTints[editingTint-1])}
 };
 
 const controls=[];
@@ -494,6 +565,11 @@ function* squares(size,mask,first,last,raw=false,layout=frameLayout()){
   const y=top+(block-1)*down;
   if(y>last||y+size>rowLimit+1)break;
   if(y+size<=first||!(mask&phase))continue;
+  // Уровень 2 соответствует одному ряду. Старшие уровни охватывают
+  // ряды от предыдущего шага до нижней границы текущей рамки.
+  const bottom=y+size-1;
+  const band={first:block===1?1:bottom-down+1,last:bottom+down>rowLimit?rowLimit:bottom};
+  if(!raw&&!visibleBandRow(band.first,band.last))continue;
   const leftEdge=mid-size/2-(block-1)*across;
   const pitch=anchored?1:2*across;
   for(let x=leftEdge+Math.max(0,Math.ceil(-leftEdge/pitch))*pitch;x<=units-Math.max(0,leftEdge)-size;x+=pitch){
@@ -501,14 +577,25 @@ function* squares(size,mask,first,last,raw=false,layout=frameLayout()){
     const id=centerPrefix(x)+(3+block);
     if(Object.hasOwn(changes,id)?String(changes[id]).trim()!=='1':(x-leftEdge)%2)continue;
    }
-   yield {phase,x,y,block,slot:(x-leftEdge)/pitch};
+   yield {phase,x,y,block,band,slot:(x-leftEdge)/pitch};
   }
  }
 }
 const frameColor=(size,p)=>kvPalette.get(size,p)?.frame??ink(p,sizes.indexOf(size));
 const bitColor=(size,p,bit,fallback)=>kvPalette.get(size,p)?.[bit?'one':'zero']??fallback;
 host.addEventListener('palettechange',()=>renderFrames());
+function clipTableRows(){
+ const points=[];
+ if(rowFilter)for(let i=0;i<=32&&start+i<=rowLimit;i++){
+  if(!rowSelected(start+i))continue;
+  const top='calc('+i+' * var(--unit))',end='calc('+(i+1)+' * var(--unit))';
+  points.push('0 '+top,'100% '+top,'100% '+end,'0 '+end);
+ }
+ const clip=!rowFilter?'':points.length?'polygon('+points.join(',')+')':'inset(100%)';
+ plane.style.clipPath=underlay.style.clipPath=clip;
+}
 function renderFrames(){
+ clipTableRows();
  if(!locked)assembly=null;
  volumeData=null;
  scheduleSpace();
@@ -656,14 +743,18 @@ function labelFor(key){
 function availableMaps(){
  return mapKind==='views'?viewKeys:sizes.filter(s=>phasesFor(s));
 }
+function shownPoint(d){return !rowFilter||visibleBandRow(d.band.first,d.band.last)}
 function levelMap(size){
  if(levelMaps.has(size))return levelMaps.get(size);
  const rows=[];
  let total=0,ones=0;
- for(const {block,phase,x,y,slot} of squares(size,3,0,rowLimit,true)){
+ for(const {block,phase,x,y,slot,band} of squares(size,3,0,rowLimit,true)){
   const n=mapCount(x,y,size),bit=toBit(n,size);
-  (rows[block-1]??=[]).push({phase,x,y,n,bit,col:2*slot-block});
-  total++;ones+=bit;
+  const row=rows[block-1]??=[];
+  if(visibleBandRow(band.first,band.last)){
+   row.push({phase,x,y,n,bit,col:2*slot-block});
+   total++;ones+=bit;
+  }
  }
  const data={rows,total,ones,size};
  levelMaps.set(size,data);
@@ -679,9 +770,9 @@ function setMapFocus(key){
 }
 function chooseBit(r,j){
  r=Math.max(1,Math.min(folded.length,r));
- while(r>1&&!folded[r-1])r--;
+ if(!folded[r-1]?.length)r=folded.findIndex(row=>row?.length)+1;
  const row=folded[r-1];
- if(!row)return;
+ if(!row?.length){host.querySelector('#sq-info').textContent='Нет выбранных рядов';return}
  j=Math.max(1,Math.min(row.length,j));
  picked=[r,j];pickCol.max=row.length;
  pickRow.value=r;pickCol.value=j;
@@ -974,7 +1065,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,showAxes,yaw,pitch,roll,direction:exactView?.key,magnify,depth:layerGap,faceOpacity,...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,showAxes,yaw,pitch,roll,direction:exactView?.key,magnify,depth:layerGap,faceOpacity,...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),locked:locked?.state,gallery:gallerySnapshot()};
@@ -995,7 +1086,7 @@ function show(k){
  hot=cells[p];
  hot.classList.add('box-start');
 }
-function available(k){return !!cells[k]&&!cells[k].inert}
+function available(k){return !!cells[k]&&!cells[k].inert&&rowSelected(start+Math.floor(k/N))}
 function draw(k){
  const cell=cells[k],c=k%N,unit=c>=width&&c<main;
  const phase=unit?Number(cell.dataset.line):0;
@@ -1033,9 +1124,9 @@ function makeLayers(layout,count,method,masks,boards){
   const mask=masks[i]&boards&phasesFor(size,layout);
   if(!mask)return;
   const dots=[],groups=[[],[],[],[]];
-  for(const {x,y,phase} of squares(size,mask,0,rowLimit,true,layout)){
+  for(const {x,y,phase,band} of squares(size,mask,0,rowLimit,true,layout)){
    const bit=toBit(count(x,y,size),size,method);
-   const dot={x:x+size/4-mid,y:y+size*.75-halfHeight,bit,phase};
+   const dot={x:x+size/4-mid,y:y+size*.75-halfHeight,bit,phase,band};
    dots.push(dot);groups[2*(phase-1)+bit].push(dot);
   }
   if(dots.length)list.push({size,dots,groups});
@@ -1074,7 +1165,7 @@ function extendLayer(layer){
  // Самый широкий ряд общий, поэтому начинаем с предпоследнего.
  for(let i=layer.dots.length-1;i>=0;i--){
   const d=layer.dots[i];
-  if(d.y<end)dots.push({...d,y:2*end-d.y});
+  if(d.y<end)dots.push({...d,y:2*end-d.y,lower:true});
  }
  const next={size:layer.size,dots};
  crossCells(next);return next;
@@ -1093,7 +1184,7 @@ function construct(original){
    for(const d of layer.cubes){
     if(!(mirrorBits&(1<<d.bit)))continue;
     const [x,y,z]=transform(d.x,d.y,d.z);
-    cubes.push({x,y,z,phase:d.phase,bit:d.bit});
+    cubes.push({x,y,z,phase:d.phase,bit:d.bit,band:d.band,lower:d.lower});
    }
    if(cubes.length)list.push({size:layer.size,dots:layer.dots,cubes,transform,mirrored:true});
   }
@@ -1112,8 +1203,8 @@ function crossCells(layer){
  const cubes=[];
  for(const d of layer.dots){
   const x=d.x+layer.size/4;
-  cubes.push({x,y:d.y,z:0,phase:d.phase,bit:d.bit});
-  if(x!==0)cubes.push({x:0,y:d.y,z:-x,phase:d.phase,bit:d.bit});
+  cubes.push({x,y:d.y,z:0,phase:d.phase,bit:d.bit,band:d.band,lower:d.lower});
+  if(x!==0)cubes.push({x:0,y:d.y,z:-x,phase:d.phase,bit:d.bit,band:d.band,lower:d.lower});
  }
  return layer.cubes=cubes;
 }
@@ -1233,10 +1324,11 @@ function cubeContours(list,axes,ox,oy,scale){
  const outlines=[[[],[]],[[],[]]];
  for(const layer of list){
   const arms=outlines[layer.mirrored?1:0];
-  if(!layer.outline){
+  if(!layer.outline||layer.outlineFilter!==rowFilter){
+   layer.outlineFilter=rowFilter;
    // Достаточно крайних центров каждого ряда. При вращении их не пересчитываем.
    const ends=[];
-   const dots=layer.mirrored&&mirrorBits!==3?layer.dots.filter(d=>mirrorBits&(1<<d.bit)):layer.dots;
+   const dots=layer.dots.filter(d=>shownPoint(d)&&(!layer.mirrored||mirrorBits&(1<<d.bit)));
    dots.forEach((d,i,row)=>{
     if(row[i-1]?.y!==d.y||row[i+1]?.y!==d.y)ends.push([d.x+layer.size/4,d.y]);
    });
@@ -1259,6 +1351,9 @@ function overModel(e){
   const next=points[(i+1)%points.length],dx=next[0]-u,dy=next[1]-v;
   return dx*(y-v)-dy*(x-u)>=-1e-6;
  }));
+}
+function constructionTint(mirrored,lower,phase){
+ return mirrored?buildTints[phase-1]:lower?buildTints[2]:null;
 }
 function paintCross(c,list,w,h,palette,bg,ratio,state){
  const {mode,exactView,magnify,pan3,canvas:preview}=state;
@@ -1286,6 +1381,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
  if(preview?.mini&&list.reduce((n,l)=>n+l.cubes.length,0)>12000){
   const depth=new Float32Array(w*h).fill(-Infinity),pixels=new Array(w*h),owners=new Array(w*h);
   for(const layer of list)for(const d of layer.cubes){
+   if(!shownPoint(d))continue;
    const x=Math.floor(ox+(d.x*X[0]+d.y*Y[0]+d.z*Z[0])*scale);
    const y=Math.floor(oy+(d.x*X[1]+d.y*Y[1]+d.z*Z[1])*scale);
    if(x<0||x>=w||y<0||y>=h)continue;
@@ -1296,9 +1392,10 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   pixels.forEach((d,i)=>{
    const layer=owners[i];
    const {phase,bit}=d,custom=kvPalette.get(layer.size,phase);
-   const base=layer.mirrored?mirrorTints[phase-1]:custom?.frame??palette[phase];
+   const tint=constructionTint(layer.mirrored,d.lower,phase);
+   const base=tint??custom?.frame??palette[phase];
    c.globalAlpha=bit?1:.35;
-   c.fillStyle=!faceOpacity||layer.mirrored?base:bitColor(layer.size,phase,bit,base);
+   c.fillStyle=!faceOpacity||tint?base:bitColor(layer.size,phase,bit,base);
    c.fillRect(i%w,Math.floor(i/w),1,1);
   });
   return;
@@ -1314,27 +1411,29 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   for(const layer of [...list].sort((a,b)=>b.size-a.size)){
    const bins=new Map(),edge=scale*layer.size/2;
    for(const d of layer.cubes){
+    if(!shownPoint(d))continue;
     // Для ромба объединяем клетки до поворота, в целых координатах XZ.
     const u=diamond?d.x:d.x*ca-d.z*sa,v=diamond?d.z:d.y*ce+(d.x*sa+d.z*ca)*se;
     // Продолжение и копия могут выходить далеко за исходные габариты.
     const key=u+','+v;
-    if(!bins.has(key))bins.set(key,{u,v,total:0,ones:0,odd:0});
+    if(!bins.has(key))bins.set(key,{u,v,total:0,ones:0,odd:0,lower:0});
     const b=bins.get(key);
-    b.total++;b.ones+=d.bit;b.odd+=Number(d.phase===1);
+    b.total++;b.ones+=d.bit;b.odd+=Number(d.phase===1);if(d.lower)b.lower++;
    }
    for(const b of bins.values()){
     const x=ox+b.u*scale-edge/2,y=oy+b.v*scale-edge/2;
     if(!diamond&&(x>w||y>h||x+edge<0||y+edge<0))continue;
     const phase=b.odd*2>=b.total?1:2,custom=kvPalette.get(layer.size,phase);
-    const color=layer.mirrored?mirrorTints[phase-1]:palette[phase];
-    c.fillStyle=!layer.mirrored&&custom?kvPalette.projection(custom,b.ones/b.total):color;
+    const tint=constructionTint(layer.mirrored,b.lower*2>b.total,phase);
+    const color=tint??palette[phase];
+    c.fillStyle=!tint&&custom?kvPalette.projection(custom,b.ones/b.total):color;
     if(faceOpacity){
-     c.globalAlpha=faceOpacity*(!layer.mirrored&&custom?1:.22+.78*b.ones/b.total);
+     c.globalAlpha=faceOpacity*(!tint&&custom?1:.22+.78*b.ones/b.total);
      c.fillRect(x,y,edge,edge);
     }
     if(edge>=3||faceOpacity<1){
      c.lineWidth=Math.min(1.5,edge*.38);
-     c.strokeStyle=layer.mirrored?color:custom?.frame??kvPalette.original(layer.size,phase).frame;
+     c.strokeStyle=tint??custom?.frame??kvPalette.original(layer.size,phase).frame;
      c.globalAlpha=.30+.6*b.ones/b.total;
      c.strokeRect(x+c.lineWidth/2,y+c.lineWidth/2,edge-c.lineWidth,edge-c.lineWidth);
     }
@@ -1371,9 +1470,9 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
    path.lineTo((x+a[0])/2,(y+a[1])/2);
   }
  }
- function cube(ctx,edge,phase,bit,size,mirrored){
-  const custom=mirrored?null:kvPalette.get(size,phase);
-  const frame=mirrored?mirrorTints[phase-1]:custom?.frame??kvPalette.original(size,phase).frame;
+ function cube(ctx,edge,phase,bit,size,tint){
+  const custom=tint?null:kvPalette.get(size,phase);
+  const frame=tint??custom?.frame??kvPalette.original(size,phase).frame;
   const alpha=faceOpacity*(bit?1:custom ? .42 : .09);
   ctx.lineWidth=Math.min(.21,1/edge);
   ctx.strokeStyle=frame;
@@ -1381,7 +1480,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
    ctx.globalAlpha=bit ? .6 : .25;ctx.stroke(backLines);
   }
   if(alpha){
-   const fill=mirrored?frame:bitColor(size,phase,bit,palette[phase]);
+   const fill=tint??bitColor(size,phase,bit,palette[phase]);
    for(const {path,shade} of faces){
     ctx.fillStyle=fill;ctx.globalAlpha=alpha;ctx.fill(path);
     if(bit&&shade){ctx.fillStyle=bg;ctx.globalAlpha=shade*alpha;ctx.fill(path)}
@@ -1398,6 +1497,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
  for(const layer of list){
   const edge=scale*layer.size/2,sprites=[];
   for(const d of layer.cubes){
+   if(!shownPoint(d))continue;
    const depth=exactView?exactView.depth(d.x,d.y,d.z):(d.x*sa+d.z*ca)*ce-d.y*se;
    const x=ox+(exactView?exactView.u(d.x,d.y,d.z):d.x*X[0]+d.y*Y[0]+d.z*Z[0])*scale;
    const y=oy+(exactView?exactView.v(d.x,d.y,d.z):d.x*X[1]+d.y*Y[1]+d.z*Z[1])*scale;
@@ -1407,19 +1507,20 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
  }
  visible.sort((p,q)=>p.depth-q.depth||q.edge-p.edge);
  for(const {x,y,d,edge,sprites,size,mirrored} of visible){
+  const tint=constructionTint(mirrored,d.lower,d.phase);
   if(edge>48){
    c.save();c.translate(x,y);c.scale(edge,edge);
-   cube(c,edge,d.phase,d.bit,size,mirrored);c.restore();
+   cube(c,edge,d.phase,d.bit,size,tint);c.restore();
    continue;
   }
-  const id=d.phase*2+d.bit;
+  const id=d.phase*2+d.bit+(d.lower?4:0);
   if(!sprites[id]){
    const sprite=document.createElement('canvas');
    const length=2*Math.ceil(edge*ratio+1);
    sprite.width=sprite.height=length;
    const ctx=sprite.getContext('2d');
    ctx.translate(length/2,length/2);ctx.scale(edge*ratio,edge*ratio);
-   cube(ctx,edge,d.phase,d.bit,size,mirrored);sprites[id]=sprite;
+   cube(ctx,edge,d.phase,d.bit,size,tint);sprites[id]=sprite;
   }
   const sprite=sprites[id],length=sprite.width/ratio;
   c.drawImage(sprite,x-length/2,y-length/2,length,length);
@@ -1446,11 +1547,11 @@ function paintSpace(state=cameraState()){
  const palette=[bg,resolve(ink(1,1)),resolve(ink(2,1))];
  const side=mode==='side'||mode==='right',flat=side||mode==='top'||mode==='bottom';
  const combined=flat||(shape==='cross'&&mode!=='space');
- const total=list.reduce((sum,L)=>sum+L.dots.length,0);
+ const countShown=points=>rowFilter?points.reduce((n,d)=>n+Number(shownPoint(d)),0):points.length;
  const cross=shape==='cross';
  if(!preview){
- const summary=cross?'Крест · Уровней '+new Set(list.map(l=>l.size)).size+' · Кубиков '+list.reduce((sum,l)=>sum+crossCells(l).length,0).toLocaleString('ru-RU'):
-  'Слоёв '+n+' · Битов '+total.toLocaleString('ru-RU');
+ const summary=cross?'Крест · Уровней '+new Set(list.map(l=>l.size)).size+' · Кубиков '+list.reduce((sum,l)=>sum+countShown(crossCells(l)),0).toLocaleString('ru-RU'):
+  'Слоёв '+n+' · Битов '+list.reduce((sum,l)=>sum+countShown(l.dots),0).toLocaleString('ru-RU');
  updateRail();
  host.querySelector('#sq-volume-info').textContent=(locked?'Фиксация · ':'')+summary;
  host.querySelector('#sq-view-note').textContent=cross&&!faceOpacity?'Цветные рёбра · без заливки':combined?(kvPalette.get(2,1)?'Цвет показывает долю единиц в проекции':'Яркость показывает долю единиц в проекции'):'■ 1   □ 0   ·   На фигуре — вращение, на фоне — сдвиг';
@@ -1502,7 +1603,7 @@ function paintSpace(state=cameraState()){
    c.strokeStyle=muted;c.globalAlpha=.42;line(p,pt(side?0:mid,side?halfHeight:0,z));
    for(const phase of [1,2]){
     const sum=new Uint32Array(length),ones=new Uint32Array(length);
-    for(const d of dots)if(d.phase===phase){
+    for(const d of dots)if(d.phase===phase&&shownPoint(d)){
      const pos=(side?d.y:d.x)+length/2;
      const lo=Math.max(0,Math.floor(pos-size/4)),hi=Math.min(length,Math.ceil(pos+size/4));
      for(let j=lo;j<hi;j++){sum[j]++;ones[j]+=d.bit}
@@ -1543,6 +1644,7 @@ function paintSpace(state=cameraState()){
    const r=Math.max(.68,radius*scale);
    c.lineWidth=Math.min(2,Math.max(.65,r*.19));
    for(const d of set){
+    if(!shownPoint(d))continue;
     const x=exactView?ox+exactView.u(d.x,d.y,z)*scale:x0+(d.x*X[0]+d.y*Y[0])*scale;
     const y=exactView?oy+exactView.v(d.x,d.y,z)*scale:y0+(d.x*X[1]+d.y*Y[1])*scale;
     if(x<-r||y<-r||x>w+r||y>h+r)continue;
@@ -1764,12 +1866,13 @@ function drawZoom(){
  const first=Math.max(0,Math.floor(-y0/u)),last=Math.min(rowLimit,Math.ceil((h-y0)/u)-1);
  pixels.textContent=(u===1||zoom>1?zoom:u.toFixed(2).replace('.',','))+' пикс. / яч.';
  updateRail(Number(u.toFixed(2)));
- extent.textContent='Ряды '+first+'–'+last;
+ extent.textContent=rowFilter?'Выбрано '+rowFilter.size+' из '+rowLimit:'Ряды '+first+'–'+last;
  canvas.setAttribute('aria-label','Пирамида. '+extent.textContent+', '+pixels.textContent);
  ctx.textAlign='center';ctx.textBaseline='middle';
  const shade=css('var(--sq-shade)');
  const labelStep=[1,2,4,8,16,32,64].find(k=>k*u>=15)||64;
  for(let r=first;r<=last;r++){
+  if(!rowSelected(r))continue;
   const y=y0+r*u,n=r+r%2,d=31-Math.clz32(n&-n),s=Math.min(d,level);
   const col=r===0?5:!s?4:r%2?5-s:4+s;
   ctx.fillStyle=shade;
@@ -1788,7 +1891,11 @@ function drawZoom(){
    }
   }else ctx.fillRect(32+col*side,y,side,u);
  }
- ctx.save();ctx.beginPath();ctx.rect(bar,0,W,h);ctx.clip();ctx.translate(x0,y0);
+ ctx.save();ctx.beginPath();
+ if(rowFilter){
+  for(let r=first;r<=last;r++)if(rowSelected(r))ctx.rect(bar,y0+r*u,W,u);
+ }else ctx.rect(bar,0,W,h);
+ ctx.clip();ctx.translate(x0,y0);
  const count=sourceCounts(),layers=[];
  for(let i=0;i<sizes.length;i++){
   const mask=visibleMask(i);
@@ -1943,6 +2050,8 @@ function build(){
  const span=Math.min(mid,r+1);
  const lo=width+mid-span,hi=width+mid+span;
  const row=el('row',grid),board=r%2?1:2;row.dataset.board=board;el('rowheader',row,r);
+ row.dataset.sourceRow=r;row.inert=!rowSelected(r);
+ row.toggleAttribute('data-excluded',row.inert);
  for(let c=0;c<N;c++){
  if(c>=width&&c<main&&(c<lo||c>=hi))continue;
  const k=i*N+c,cell=el('gridcell',row);
@@ -2166,7 +2275,10 @@ function activateAt(el,pt){
  if(rowTrack.contains(el)){
   const b=rowInput.getBoundingClientRect();
   if(pt.clientX>=b.left&&pt.clientX<=b.right)editRowCount();
-  else{rowSlider.focus({preventScroll:true});resizeRows(rowsAt(pt.clientX,9))}
+  else{
+   rowSlider.focus({preventScroll:true});rowCursor=rowAnchor=rowsAt(pt.clientX,pt.clientY);
+   commitRows(new Set([rowCursor]));
+  }
   return;
  }
  if(el.matches('input')){
@@ -2249,7 +2361,7 @@ function restore(state,useQuery=true){
  const n=state?.modelContent?.level,data=state?.privateContent?.changes;
  level=Number.isInteger(n)&&n>=0&&n<=5?n:0;
  const m={...state?.modelContent};
- dimensions(Number.isInteger(m.rowLimit)&&m.rowLimit>=1&&m.rowLimit<=512?m.rowLimit:256);
+ dimensions(Number.isInteger(m.rowLimit)&&m.rowLimit>=1&&m.rowLimit<=512?m.rowLimit:256,m.visibleRows);
  const requested=useQuery?new URLSearchParams(location.search).get('view'):null;
  exactView=null;restoreGallery(state?.gallery);
  setOpacity(m.faceOpacity);restoreTools(m);

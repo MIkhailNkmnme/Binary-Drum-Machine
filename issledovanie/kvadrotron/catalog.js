@@ -5,10 +5,12 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=022';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=024';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example').href=home+'#iso16';
+ id('sq-example-rows').href=home+'#rows16';
+ id('sq-example-down').href=home+'#down16';
  id('sq-example-mirror').href=home+'#mirror16';
  id('sq-example-maps').href=home+'#maps16';
  id('sq-example-views').href=home+'#views16';
@@ -30,7 +32,7 @@ const kvCatalog=(()=>{
    for(const [k,v] of Object.entries(m)){
     if(['pan2','pan3'].includes(k)){
      if(!Number.isFinite(v?.x)||!Number.isFinite(v?.y))throw Error();
-    }else if(['picked','frameMasks','scroll','mirrorMasks'].includes(k)){
+    }else if(['picked','frameMasks','scroll','mirrorMasks','visibleRows'].includes(k)){
      if(!Array.isArray(v)||!v.every(Number.isFinite))throw Error();
     }else if(!['number','string','boolean'].includes(typeof v))throw Error();
    }
@@ -41,7 +43,7 @@ const kvCatalog=(()=>{
   return state;
  }
  let initial=null,badLink=false;
- const examples=['#iso16','#mirror16','#maps16','#views16'];
+ const examples=['#iso16','#mirror16','#maps16','#views16','#rows16','#down16'];
  if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'original'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
@@ -53,6 +55,14 @@ const kvCatalog=(()=>{
    initial.build.gallery={mapKind:views?'views':'levels',mapLayout:'many',
     selections:{levels:[2,4,8,16],views:['front','top','side','iso+--']},
     focusMap:{levels:4,views:'iso+--'}};
+  }
+  if(location.hash==='#rows16'){
+   initial.name='Ряды 4–8 из 16';
+   initial.build.modelContent.visibleRows=[4,5,6,7,8];
+  }
+  if(location.hash==='#down16'){
+   initial.name='Достройка вниз · 16 рядов';
+   Object.assign(initial.build.modelContent,{growDown:true,direction:'xz++'});
   }
   if(location.hash==='#mirror16'){
    initial.name='Достройка и отражение · 16 рядов';
