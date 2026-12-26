@@ -1,4 +1,4 @@
-// Кватроскоп v0.103 · таблица и пространственные проекции.
+// Кватроскоп v0.104 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -5529,7 +5529,7 @@ function projectTable(levels,count){
  const lastRow=rowFilter?Math.max(...rowFilter):rowLimit;
  const rows=new Uint16Array(rowLimit+2);
  for(let r=0;r<=rowLimit;r++)rows[r+1]=rows[r]+Number(rowSelected(r));
- let endX=0;
+ let startX=units,endX=0;
  function bins(n){return {sum:new Int32Array(n),ones:new Int32Array(n)}}
  // Разности на границах дают один проход по рамкам даже при шаге 1.
  function add({sum,ones},a,b,bit){
@@ -5554,18 +5554,20 @@ function projectTable(levels,count){
    add(phases[phase].right,row*factor,(row+span)*factor,bit);
   });
   for(const {x,y,phase} of squares(size,mask,0,lastRow)){
-   endX=Math.max(endX,x+size);
+   startX=Math.min(startX,x);endX=Math.max(endX,x+size);
    projection.add(x,y+size-span,phase,toBit(count(x,y,size),size));
   }
   projection.finish();
   for(const p of phases)if(p){finish(p.top,false,factor);finish(p.right,true,factor)}
   strips.push({size,phases,factor});
  }
- return {strips,endX,endY:lastRow+1};
+ return {strips,startX,endX,startY:rowFilter?Math.min(...rowFilter):0,endY:lastRow+1};
 }
 function drawTableStrips(c,{strips,endX,endY},pitch,colors,bg,muted){
  const {x0,y0,u,w,h,edge}=view;
- const right=Math.min(w,Math.max(edge,x0+endX*u)),bottom=Math.min(h,Math.max(0,y0+endY*u));
+ // Полосы идут за границами таблицы, даже когда те выходят за экран.
+ const right=Math.max(edge,x0+endX*u),bottom=Math.max(0,y0+endY*u);
+ if(right>=w&&bottom>=h)return;
  const gap=6,band=pitch-(pitch>=10?2:1);
  c.save();
  for(const side of [false,true]){
@@ -5618,19 +5620,39 @@ function anchorTable(col,row,x,y){
  pan2.x=x-col*u-((bar+w)/2-mid*u);
  pan2.y=y-row*u-Math.max(0,h/2-halfHeight*u);
 }
+// Если поле с полосами помещается по этой оси, ограничиваем только сдвиг.
+// Для крупного поля сохраняем точку зума и используем весь холст до края.
+function tableAxis(key,base,low,high){
+ const wanted=base+pan2[key];
+ if(low===undefined||low>high)return {origin:wanted,pixel:Math.round(wanted)};
+ const limit=value=>Math.max(low,Math.min(high,value));
+ const origin=limit(wanted);
+ if(origin!==wanted)pan2[key]=origin-base;
+ return {origin,pixel:limit(Math.round(origin))};
+}
 function drawZoom(){
- const {w,h,bar,u,side,fullW,fullH,levels,pitch}=bounds(zoom);
- if(w<=0||h<=0)return;
+ const {w:fitW,h:fitH,bar,u,side,fullW:w,fullH:h,levels,pitch}=bounds(zoom);
+ if(fitW<=0||fitH<=0)return;
  const ratio=Math.min(2,window.devicePixelRatio||1);
- const W=w-bar,half=W/(2*u);
+ const count=sourceCounts();
+ const projection=levels.length?(tableStrips[frameStep]??=projectTable(levels,count)):null;
+ const W=fitW-bar,half=W/(2*u);
  zx=half>=mid?mid:Math.min(units-half,Math.max(half,zx));
- zy=Math.min(Math.max(0,rowLimit+1-h/u),Math.max(0,zy));
- const originX=bar+W/2-zx*u+pan2.x;
- const originY=Math.max(0,h/2-halfHeight*u)-zy*u+pan2.y;
- const x0=Math.round(originX),y0=Math.round(originY);
+ zy=Math.min(Math.max(0,rowLimit+1-fitH/u),Math.max(0,zy));
+ if(projection?.endX&&!hideLeft){
+  const room=W-(projection.endX-projection.startX)*u;
+  if(room>=0)pan2.left=Math.min(pan2.left,Math.floor(room));
+ }
  const left=hideLeft?0:Math.round(pan2.left),edge=Math.max(0,Math.min(w,bar+left));
+ const baseX=bar+W/2-zx*u,baseY=Math.max(0,fitH/2-halfHeight*u)-zy*u;
+ const {origin:originX,pixel:x0}=projection?.endX
+  ?tableAxis('x',baseX,edge-projection.startX*u,fitW-projection.endX*u)
+  :tableAxis('x',baseX);
+ const {origin:originY,pixel:y0}=projection?.endX
+  ?tableAxis('y',baseY,-projection.startY*u,fitH-projection.endY*u)
+  :tableAxis('y',baseY);
  view={x0,y0,originX,originY,u,w,h,bar,edge,left};
- canvas.style.height=fullH+'px';canvas.width=Math.round(fullW*ratio);canvas.height=Math.round(fullH*ratio);
+ canvas.style.height=h+'px';canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
  const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
  const probe=host.querySelector('.sq-result-color');
  const css=value=>{probe.style.color=value;return getComputedStyle(probe).color};
@@ -5680,7 +5702,7 @@ function drawZoom(){
   for(let r=first;r<=last;r++)if(rowSelected(r))ctx.rect(edge,y0+r*u,w-edge,u);
  }else ctx.rect(edge,0,w-edge,h);
  ctx.clip();ctx.translate(x0,y0);
- const count=sourceCounts(),layers=[];
+ const layers=[];
  for(let i=0;i<sizes.length;i++){
   const mask=visibleMask(i);
   if(!mask)continue;
@@ -5749,11 +5771,7 @@ function drawZoom(){
  }
  ctx.restore();
  ctx.restore();
- if(levels.length){
-  const frame=frameStep;
-  if(!tableStrips[frame])tableStrips[frame]=projectTable(levels,count);
-  drawTableStrips(ctx,tableStrips[frame],pitch,colors,bg,muted);
- }
+ if(projection)drawTableStrips(ctx,projection,pitch,colors,bg,muted);
 }
 function setZoom(next,point){
  if(next===zoom)return;
