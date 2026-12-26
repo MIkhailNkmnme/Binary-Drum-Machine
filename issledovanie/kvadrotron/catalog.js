@@ -5,10 +5,13 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=019';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=022';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example').href=home+'#iso16';
+ id('sq-example-mirror').href=home+'#mirror16';
+ id('sq-example-maps').href=home+'#maps16';
+ id('sq-example-views').href=home+'#views16';
  const shareIcon='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6l3-3a4.24 4.24 0 0 1 6 6l-3 3M12 14l-3 3a4.24 4.24 0 0 1-6-6l3-3M6 14l8-8"/></svg>';
  const encode=data=>{
   const bytes=new TextEncoder().encode(JSON.stringify(data));
@@ -27,7 +30,7 @@ const kvCatalog=(()=>{
    for(const [k,v] of Object.entries(m)){
     if(['pan2','pan3'].includes(k)){
      if(!Number.isFinite(v?.x)||!Number.isFinite(v?.y))throw Error();
-    }else if(['picked','frameMasks','scroll'].includes(k)){
+    }else if(['picked','frameMasks','scroll','mirrorMasks'].includes(k)){
      if(!Array.isArray(v)||!v.every(Number.isFinite))throw Error();
     }else if(!['number','string','boolean'].includes(typeof v))throw Error();
    }
@@ -38,10 +41,24 @@ const kvCatalog=(()=>{
   return state;
  }
  let initial=null,badLink=false;
- if(location.hash==='#iso16'){
+ const examples=['#iso16','#mirror16','#maps16','#views16'];
+ if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'original'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
     frameMasks:[3,0,0,0,0,0,0,0],stepMode:'half',rule:'any',showAxes:true,faceOpacity:1}}};
+  if(location.hash==='#maps16'||location.hash==='#views16'){
+   const views=location.hash==='#views16';
+   initial.name=views?'Ракурсы · 16 рядов':'Уровни · 16 рядов';
+   Object.assign(initial.build.modelContent,{fold:true,frameMasks:views?[3,0,0,0,0,0,0,0]:[0,3,0,0,0,0,0,0]});
+   initial.build.gallery={mapKind:views?'views':'levels',mapLayout:'many',
+    selections:{levels:[2,4,8,16],views:['front','top','side','iso+--']},
+    focusMap:{levels:4,views:'iso+--'}};
+  }
+  if(location.hash==='#mirror16'){
+   initial.name='Достройка и отражение · 16 рядов';
+   Object.assign(initial.build.modelContent,{growDown:true,reflect:true,planeName:'YZ',planeEdge:1,
+    mirrorMasks:[3,0,0,0,0,0,0,0],direction:'xz++'});
+  }
  }else if(location.hash.startsWith(prefix)){
   try{initial=decode(location.hash.slice(prefix.length))}catch{badLink=true}
  }
@@ -59,7 +76,8 @@ const kvCatalog=(()=>{
  }
  // Миниатюра остаётся в этом браузере, ссылка содержит только параметры.
  function preview(){
-  const src=document.querySelector('#sq-result:not([hidden]) canvas, #sq-space:not([hidden]) canvas, #sq-zoom:not([hidden]) canvas');
+  const src=document.querySelector('#sq-result:not([hidden]) #sq-map-stage article[data-current] canvas')||
+   document.querySelector('#sq-space:not([hidden]) canvas, #sq-zoom:not([hidden]) canvas');
   if(!src?.width||!src.height||!id('sq-overview').hidden)return;
   try{
    const thumb=document.createElement('canvas');thumb.width=128;thumb.height=96;
@@ -140,7 +158,7 @@ const kvCatalog=(()=>{
  });
  // Ссылка может измениться без загрузки документа, если её вставили в адресную строку.
  window.addEventListener('hashchange',e=>{
-  if([location.hash,new URL(e.oldURL).hash].some(h=>h.startsWith(prefix)||h==='#iso16'))location.reload();
+  if([location.hash,new URL(e.oldURL).hash].some(h=>h.startsWith(prefix)||examples.includes(h)))location.reload();
  });
  return api;
 })();

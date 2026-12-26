@@ -280,7 +280,7 @@
       if(e.button!==0||drag)return;
       moved=false;
       drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX-panel.offsetLeft,y:e.clientY-handle.getBoundingClientRect().top};
-      const target=headerless?e.target.closest('button')||panel:handle;
+      const target=headerless?e.target.closest('button,label')||panel:handle;
       target.setPointerCapture(e.pointerId);
     };
     handle.onpointermove=e=>{
