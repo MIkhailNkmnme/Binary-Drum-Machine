@@ -5,10 +5,13 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=024';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=026';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example').href=home+'#iso16';
+ id('sq-example-branch').href=home+'#branch16';
+ id('sq-example-centers').href=home+'#centers16';
+ id('sq-example-cut').href=home+'#cut16';
  id('sq-example-rows').href=home+'#rows16';
  id('sq-example-down').href=home+'#down16';
  id('sq-example-mirror').href=home+'#mirror16';
@@ -32,7 +35,7 @@ const kvCatalog=(()=>{
    for(const [k,v] of Object.entries(m)){
     if(['pan2','pan3'].includes(k)){
      if(!Number.isFinite(v?.x)||!Number.isFinite(v?.y))throw Error();
-    }else if(['picked','frameMasks','scroll','mirrorMasks','visibleRows'].includes(k)){
+    }else if(['picked','frameMasks','scroll','mirrorMasks','visibleRows','branches'].includes(k)){
      if(!Array.isArray(v)||!v.every(Number.isFinite))throw Error();
     }else if(!['number','string','boolean'].includes(typeof v))throw Error();
    }
@@ -43,7 +46,7 @@ const kvCatalog=(()=>{
   return state;
  }
  let initial=null,badLink=false;
- const examples=['#iso16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const examples=['#iso16','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'original'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
@@ -55,6 +58,18 @@ const kvCatalog=(()=>{
    initial.build.gallery={mapKind:views?'views':'levels',mapLayout:'many',
     selections:{levels:[2,4,8,16],views:['front','top','side','iso+--']},
     focusMap:{levels:4,views:'iso+--'}};
+  }
+  if(location.hash==='#branch16'){
+   initial.name='Пирамида от куба · X+';
+   Object.assign(initial.build.modelContent,{direction:'iso+-+',branchLength:7,branches:[10,5,0,0,1,2,7,13,13]});
+  }
+  if(location.hash==='#centers16'){
+   initial.name='Центры кубиков';
+   Object.assign(initial.build.modelContent,{marksOnly:true,frameMasks:[0,3,3,0,0,0,0,0,0]});
+  }
+  if(location.hash==='#cut16'){
+   initial.name='Вырез · уровни 1 и 4';
+   Object.assign(initial.build.modelContent,{cutOn:true,cutName:'X=Z',cutShift:1,frameMasks:[3,0,3,0,0,0,0,0,0]});
   }
   if(location.hash==='#rows16'){
    initial.name='Ряды 4–8 из 16';

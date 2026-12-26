@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.024</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.026</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=024">
-  <script defer src="catalog.js?v=024"></script>
-  <script defer src="palette.js?v=024"></script>
-  <script defer src="fonts.js?v=024"></script>
-  <script defer src="kvadrotron.js?v=024"></script>
-  <script defer src="panels.js?v=024"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=026">
+  <script defer src="catalog.js?v=026"></script>
+  <script defer src="palette.js?v=026"></script>
+  <script defer src="fonts.js?v=026"></script>
+  <script defer src="kvadrotron.js?v=026"></script>
+  <script defer src="panels.js?v=026"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title">Кватроскоп <span>· v0.024</span></h1>
+  <h1 class="sq-field-title">Кватроскоп <span>· v0.026</span></h1>
   <section class="sq-panel" data-panel="views" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -66,6 +66,9 @@
     <input id="sq-url" readonly hidden aria-label="Ссылка на построение">
     <div id="sq-saved"></div>
     <a id="sq-example" target="_blank" rel="noopener">Пример · Изометрия +−− · 16 рядов ↗</a>
+    <a id="sq-example-branch" target="_blank" rel="noopener">Пирамида от выбранного куба ↗</a>
+    <a id="sq-example-centers" target="_blank" rel="noopener">Центры кубиков · уровень 0 ↗</a>
+    <a id="sq-example-cut" target="_blank" rel="noopener">Вырез · уровни 1 и 4 ↗</a>
     <a id="sq-example-rows" target="_blank" rel="noopener">Пример · Ряды 4–8 из 16 ↗</a>
     <a id="sq-example-down" target="_blank" rel="noopener">Пример · Достройка вниз ↗</a>
     <a id="sq-example-mirror" target="_blank" rel="noopener">Пример · Достройка и отражение ↗</a>
@@ -215,6 +218,23 @@
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0v16M5 3v10H1zm6 0v10h4z"/></svg>
         </button><label for="sq-reflect">Отразить</label>
       </div>
+      <div id="sq-branch-bar" class="sq-build-row" role="group" aria-label="Построения от выбранного куба">
+        <button type="button" class="btn" id="sq-branch-add" disabled>+ Пирамида от куба</button>
+        <button type="button" class="btn" id="sq-branch-less" title="Убрать один ряд">−</button>
+        <input id="sq-branch-rows" type="number" min="2" max="512" step="1" value="5" inputmode="numeric" aria-label="Рядов в добавленной пирамиде">
+        <button type="button" class="btn" id="sq-branch-more" title="Добавить один ряд">+</button>
+        <span id="sq-branch-count" title="Добавлено пирамид"></span>
+        <button type="button" class="btn" id="sq-branch-undo" title="Убрать последнюю добавленную пирамиду">↶</button>
+      </div>
+      <div class="sq-build-row" id="sq-cut-bar" role="group" aria-label="Вырез по плоскости">
+        <button class="btn wide" type="button" id="sq-cut" aria-controls="sq-cut-planes" title="Включить или выключить вырез">ВЫРЕЗ</button>
+        <button class="btn wide" type="button" id="sq-cut-face" title="Провести срез по выбранной грани кубика" disabled>По грани</button>
+        <button class="btn" type="button" id="sq-cut-less" aria-label="Сместить срез на минус один" title="Сместить на −1">−</button>
+        <button class="btn" type="button" id="sq-cut-step" title="Обнулить смещение">0</button>
+        <button class="btn" type="button" id="sq-cut-more" aria-label="Сместить срез на плюс один" title="Сместить на +1">+</button>
+        <button class="btn" type="button" id="sq-cut-flip" aria-label="Поменять сторону выреза" title="Оставить другую сторону">⇄</button>
+      </div>
+      <div class="sq-build-row" id="sq-cut-planes" role="group" aria-label="Плоскость выреза через центр" hidden><span></span></div>
       <div id="sq-mirror-config" hidden>
         <div id="sq-plane" class="sq-build-row" role="group" aria-label="Плоскость отражения"><span title="Плоскость отражения">Пл.</span></div>
         <div id="sq-plane-edge" class="sq-build-row" role="group" aria-label="Положение плоскости">
@@ -332,6 +352,10 @@
   <div id="sq-space-margin" aria-hidden="true" hidden></div>
   <section id="sq-space" hidden>
     <canvas id="sq-volume" role="img" aria-label="Слои пирамиды"></canvas>
+    <svg id="sq-face-marker" width="100%" height="100%" aria-hidden="true">
+      <polygon stroke="#081019" stroke-width="4" fill="none"/>
+      <polygon stroke="#ffe47a" stroke-width="2" fill="#ffdb4b" fill-opacity=".36"/>
+    </svg>
   </section>
   <div id="sq-zoom" hidden><canvas role="img" aria-label="Пирамида с масштабированием"></canvas></div>
   <div class="table-responsive">

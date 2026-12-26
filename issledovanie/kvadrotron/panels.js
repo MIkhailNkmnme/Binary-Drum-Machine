@@ -274,7 +274,7 @@
       moved=false;
     },true);
     handle.onpointerdown=e=>{
-      if(id==='levels'&&!e.target.closest('.sq-options')){moved=false;return}
+      if(id==='levels'&&(!e.target.closest('.sq-options')||e.target.closest('input'))){moved=false;return}
 
       if(toggle?.contains(e.target)||e.target.closest('a'))return;
       if(e.button!==0||drag)return;

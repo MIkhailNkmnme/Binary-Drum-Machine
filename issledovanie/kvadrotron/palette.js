@@ -12,7 +12,7 @@ const kvPalette=(()=>{
   const end=rgb(b);
   return toHex(rgb(a).map((n,i)=>n+(end[i]-n)*t));
  }
- const levels=[2,4,8,16,32,64,128,256];
+ const levels=[1,2,4,8,16,32,64,128,256];
  const parts={frame:'Рамка',fill:'Фон',one:'Бит 1',zero:'Бит 0',field:'Поле'};
  const presets={original:{},gray:{},custom:{}};
  const fields={original:'#101820',gray:'#101010'};
@@ -25,7 +25,7 @@ const kvPalette=(()=>{
   for(const p of [1,2]){
    const key=n+'-'+p,accent=p===1?'#83BAFF':'#83DEAC';
    const tint=t=>mix('#E7F1FC',accent,t);
-   presets.original[key]={frame:tint(i===0 ? .49 : i%2 ? .85 : .62),fill:mix(fields.original,accent,p===1 ? .28 : .16),one:tint(.49),zero:tint(.49)};
+   presets.original[key]={frame:tint(i<=1 ? .49 : i%2 ? .62 : .85),fill:mix(fields.original,accent,p===1 ? .28 : .16),one:tint(.49),zero:tint(.49)};
    presets.gray[key]=p===1
     ?{frame:'#E5E5E5',fill:'#353535',one:'#FFFFFF',zero:'#AAAAAA'}
     :{frame:'#999999',fill:'#232323',one:'#DDDDDD',zero:'#888888'};
@@ -37,7 +37,7 @@ const kvPalette=(()=>{
   }
  }
  mode.value=['original','gray','custom'].includes(saved.mode)?saved.mode:'original';
- if(levels.includes(Number(saved.size)))size.value=saved.size;
+ size.value=levels.includes(Number(saved.size))?saved.size:2;
  board.value=saved.board==='2'?'2':'1';
  let part=Object.hasOwn(parts,saved.part)?saved.part:'frame';
  let hasCustom=!!saved.colors;
