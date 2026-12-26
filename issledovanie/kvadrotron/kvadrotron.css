@@ -1,4 +1,4 @@
-/* Кватроскоп v0.079 · таблица и пространственные виды. */
+/* Кватроскоп v0.080 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -447,12 +447,24 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 :root[data-palette=gray] #sq-rail{filter:grayscale(1)}
 #sq-row-all,:is(#controls-levels,#controls-build,#controls-section) .sq-options{touch-action:none;user-select:none}
 #controls-levels .sq-row-count{
- position:sticky;left:0;display:grid;grid-template-columns:repeat(3,32px) minmax(0,1fr) 32px auto;
+ position:sticky;left:0;display:grid;grid-template-columns:66px 32px minmax(0,1fr) 32px auto;
  align-items:center;gap:2px;margin-bottom:var(--group-gap);user-select:none;
  --c:#81c9ff;background:#142638
 }
 .sq-row-count[data-tight] #sq-row-slider{grid-area:2/1/3/-1}
-.sq-row-count[data-tight] #sq-row-input{grid-column:5}
+.sq-row-count[data-tight] #sq-row-input{grid-column:4}
+#sq-frame-keys{display:grid;grid-template-columns:repeat(2,32px);gap:2px}
+#sq-strobe-play[aria-pressed=false] .sq-pause,#sq-strobe-play[aria-pressed=true] .sq-play{display:none}
+#scale-squares-25 #sq-strobe-play{--c:#8cd5b1}
+#scale-squares-25 #sq-solid{--c:#81c9ff}
+#scale-squares-25 .sq-grid[data-solid] .unit-box:before{display:none}
+#scale-squares-25 .sq-grid[data-solid] .sq-bit{background:var(--ink)}
+#scale-squares-25 .sq-grid[data-solid]:not(.scaled-bits) .unit-cell:not(:focus):not(.marked){
+ background:transparent;box-shadow:none;-webkit-text-fill-color:transparent
+}
+#scale-squares-25 .sq-grid[data-solid]:not(.scaled-bits) .unit-cell[data-one]:not(:focus):not(.marked){
+ background:var(--cell-ink,var(--ink))
+}
 #sq-row-slider{
  display:grid;grid-template-columns:repeat(var(--slots,1),minmax(0,1fr));
  grid-auto-rows:var(--slot-height,32px);min-width:0;touch-action:none;
@@ -480,7 +492,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 #sq-strobe svg{width:21px;height:21px}
 #sq-strobe[aria-pressed=true] .sq-one{transform:translate(9px,-9px)}
 #sq-strobe[aria-pressed=true] .sq-next{transform:translate(20px,20px) rotate(180deg)}
-#scale-squares-25 #sq-enter,#scale-squares-25 #sq-strobe,#scale-squares-25 #sq-row-all,#scale-squares-25 #sq-row-input{
+#scale-squares-25 #sq-frame-keys button,#scale-squares-25 #sq-row-all,#scale-squares-25 #sq-row-input{
  box-sizing:border-box;width:32px;height:32px;min-width:32px;min-height:32px;
  margin:0;padding:0;border-radius:0;font:600 11px/1 system-ui
 }

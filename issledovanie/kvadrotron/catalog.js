@@ -5,11 +5,13 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=079';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=080';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example').href=home+'#iso16';
  id('sq-example-strobe').href=home+'#strobe4';
+ id('sq-example-solid').href=home+'#solid4';
+ id('sq-example-strips').href=home+'#strips';
  id('sq-example-branch').href=home+'#branch16';
  id('sq-example-centers').href=home+'#centers16';
  id('sq-example-cut').href=home+'#cut16';
@@ -47,7 +49,7 @@ const kvCatalog=(()=>{
   return state;
  }
  let initial=null,badLink=false;
- const examples=['#iso16','#strobe4','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const examples=['#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'original'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
@@ -60,9 +62,20 @@ const kvCatalog=(()=>{
     selections:{levels:[2,4,8,16],views:['front','top','side','iso+--']},
     focusMap:{levels:4,views:'iso+--'}};
   }
-  if(location.hash==='#strobe4'){
+  if(location.hash==='#strobe4'||location.hash==='#solid4'){
    initial.name='Кадропускатор · 4×4';
    Object.assign(initial.build.modelContent,{direction:'iso+-+',frameMasks:[0,0,3,0,0,0,0,0,0],target:4,showAxes:false});
+   if(location.hash==='#solid4'){
+    initial.name='Кадропуск · только единицы';
+    const zoom=Math.max(2,Math.min(24,Math.floor((innerWidth-76)/41),Math.floor((innerHeight-180)/17)));
+    Object.assign(initial.build.modelContent,{mode:'grid',solidBits:true,zoom,rule:'parity'});
+   }
+  }
+  if(location.hash==='#strips'){
+   initial.name='Таблица · виды сверху и справа';
+   const zoom=Math.max(2,Math.min(20,Math.floor((innerWidth-48)/55),Math.floor((innerHeight-160)/26)));
+   Object.assign(initial.build.modelContent,{mode:'grid',zoom,rowLimit:32,visibleRows:Array.from({length:18},(_,i)=>i+1),
+    frameMasks:[0,0,3,3,3,3,0,0,0],target:32,rule:'parity',right:false});
   }
   if(location.hash==='#branch16'){
    initial.name='Пирамида от куба · X+';
