@@ -5,7 +5,7 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=099';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=100';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -64,7 +64,7 @@ const kvCatalog=(()=>{
    for(const [k,v] of Object.entries(m)){
     if(['pan2','pan3'].includes(k)){
      if(!Number.isFinite(v?.x)||!Number.isFinite(v?.y))throw Error();
-    }else if(['picked','frameMasks','faceFills','scroll','mirrorMasks','visibleRows','branches','snapLine','placements','spinBasis','figureShift'].includes(k)){
+    }else if(['picked','frameMasks','faceFills','scroll','mirrorMasks','visibleRows','branches','snapLine','placements','spinBasis','figureShift','originSteps'].includes(k)){
      if(!Array.isArray(v)||!v.every(Number.isFinite))throw Error();
     }else if(!['number','string','boolean'].includes(typeof v))throw Error();
    }
@@ -205,7 +205,7 @@ const kvCatalog=(()=>{
   data.name='Рамка '+n+'×'+n;
   Object.assign(m,{mode:'grid',fold:false,overview:false,atlasSize:n,target:n,allFrames:true,frameStep,solidBits:true,
    frameMasks:levelsFor(n).map(s=>s===n?3:0),zoom:1,zx:m.rowLimit,zy:0,pan2:{x:0,y:0,left:0},
-   marksOnly:false,markMask:0,viewLocked:false,reflect:false,growDown:false,cutOn:false,branches:[],placements:[],figureShift:[0,0,0]});
+   marksOnly:false,markMask:0,viewLocked:false,reflect:false,growDown:false,cutOn:false,branches:[],placements:[],figureShift:[0,0,0],originSteps:[0,0,0]});
   return home+prefix+encode(data);
  };
  function entries(){

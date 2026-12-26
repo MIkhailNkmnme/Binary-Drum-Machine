@@ -1,4 +1,4 @@
-// Кватроскоп v0.099 · таблица и пространственные проекции.
+// Кватроскоп v0.100 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -41,11 +41,16 @@ function placeViewLock(){
  lockTarget=viewLocked?current: hoverView||current;
  const anchor=lockTarget||(viewLocked?presets[0]:null);
  lockButton.hidden=!anchor;
+ const p=viewPanel.getBoundingClientRect(),below=host.clientHeight-p.bottom;
+ const down=below>p.top,lockRoom=Math.min(p.height,40);
+ const sameSide=Math.min(below,p.top)<lockRoom;
+ rings.toggleAttribute('data-below',down);
+ rings.style.setProperty('--lock-room',(sameSide?lockRoom:0)+'px');
+ rings.style.setProperty('--ring-size',Math.max(46,Math.min(208,Math.max(p.top,below)-50-(sameSide?lockRoom:0)))+'px');
  if(!anchor)return;
- const r=anchor.getBoundingClientRect(),p=viewPanel.getBoundingClientRect();
- lockButton.style.left=(r.left-p.left)+'px';
- const below=host.clientHeight-p.bottom;
- lockButton.toggleAttribute('data-below',p.top<r.height || (below>=r.height&&below>p.top));
+ const r=anchor.getBoundingClientRect();
+ lockButton.style.left=(r.left-p.left+(r.width-lockRoom)/2)+'px';
+ lockButton.toggleAttribute('data-below',sameSide?down:!down);
  const name=lockTarget?.getAttribute('aria-label')?.split(' · ')[0]||'Свободный вид';
  lockButton.setAttribute('aria-label',(viewLocked?'Разблокировать':'Зафиксировать')+' ракурс и масштаб · '+name);
 }
@@ -69,7 +74,6 @@ function updateLock(){
  const fixed=viewLocked&&mode!=='grid';
  rings.hidden=mode==='grid';
  rings.toggleAttribute('data-locked',fixed);
- for(const {key} of ringParts)key.disabled=fixed;
  lockButton.setAttribute('aria-pressed',String(viewLocked));
  placeViewLock();
  for(const b of [...modeButtons,...choices.querySelectorAll('button'),home,turnButton,spinButton,factor]){
@@ -210,6 +214,7 @@ const zoomPane=host.querySelector('#sq-zoom'),canvas=zoomPane.querySelector('can
 const less=host.querySelector('#sq-less'),more=host.querySelector('#sq-more'),fit=host.querySelector('#sq-fit'),edit=host.querySelector('#sq-edit');
 const pixels=host.querySelector('#sq-pixels'),extent=host.querySelector('#sq-range');
 const scales=[1,2,3,4,6,8,10,13,16,20,24,32,48,64];
+const maxTableZoom=scales.at(-1);
 const leftToggle=host.querySelector('#sq-left-toggle');
 const tableJump=host.querySelector('#sq-table-jump'),tableRanges=host.querySelector('#sq-table-ranges');
 tableJump.onclick=()=>{
@@ -423,8 +428,9 @@ function moveNumber(e){
  const delta=d.axis==='x'?x:y;
  const ticks=Math.floor(Math.abs(delta)/d.unit);
  // Короткая протяжка по единице, длинная быстрее проходит большие диапазоны.
- const steps=ticks+Math.floor(Math.max(0,ticks-10)**2/4);
+ const steps=d.field.closest('#sq-origin')?ticks:ticks+Math.floor(Math.max(0,ticks-10)**2/4);
  d.field.value=Math.max(d.min,Math.min(d.max,d.start+Math.sign(delta)*steps*d.step));
+ if(d.field.closest('#sq-origin'))d.field.dispatchEvent(new Event('input'));
 }
 function finishNumber(e){
  const d=numberDrag;
@@ -434,8 +440,10 @@ function finishNumber(e){
  const field=d.field;
  field.removeAttribute('data-number-drag');
  if(field.hasPointerCapture(d.id))field.releasePointerCapture(d.id);
+ if(field.closest('#sq-origin')&&d.axis)scheduleSpace();
  if(e.type!=='pointerup'){
   field.value=d.original;
+  if(field.closest('#sq-origin'))field.dispatchEvent(new Event('input'));
  }else if(!d.axis&&field===rowInput){
   if(d.secondTap)editRowCount();
   else rowClickTimer=setTimeout(cycleRowCount,280);
@@ -2025,6 +2033,9 @@ host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
 // В полноэкранном режиме первый Esc оставляем браузеру, сохраняя панели и выделение.
 window.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!e.isComposing&&!host.querySelector('#sq-catalog').open){
+  if(originDrag){
+   e.preventDefault();e.stopImmediatePropagation();finishOrigin(true);return;
+  }
   if(ringDrag){
    e.preventDefault();e.stopImmediatePropagation();finishRing(true);return;
   }
@@ -2126,7 +2137,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),gallery:gallerySnapshot()};
@@ -2522,7 +2533,7 @@ host.querySelector('#sq-part-save').onclick=()=>{
   // Сохраняем исходные параметры для зависимых отражений и только выбранную ветвь.
   m.branches=partId>=4?branches[partId-4].spec.slice():[];
   if(partId>=4)slots.push([...placements[partId].slice(0,3),0]);
-  m.placements=slots.flat();m.viewLocked=false;m.fixedScale=m.viewScale=0;m.magnify=1;m.pan3={x:0,y:0};m.figureShift=[0,0,0];
+  m.placements=slots.flat();m.viewLocked=false;m.fixedScale=m.viewScale=0;m.magnify=1;m.pan3={x:0,y:0};m.figureShift=[0,0,0];m.originSteps=[0,0,0];
   const thumb=partRows.get(partId).canvas;
   paintPart(item,thumb);
   kvCatalog.savePart(item.name,build,thumb.toDataURL('image/webp',.8));
@@ -2585,7 +2596,7 @@ function scheduleSpace(){
   paintSpace();
   // Привязываемся к оси и центру уже перерисованной сцены.
   if(spinWanted&&!spin&&!viewLocked&&!document.hidden&&result.hidden&&overview.hidden&&
-     !cutDrag&&!gapDrag&&!ringDrag&&!(orbit?.moved&&!orbit.surface))startSpin();
+     !cutDrag&&!gapDrag&&!ringDrag&&!originDrag&&!numberDrag?.field.closest('#sq-origin')&&!(orbit?.moved&&!orbit.surface))startSpin();
  });
 }
 // У четвертей «01» координаты уже относятся к центрам кубиков.
@@ -2633,16 +2644,94 @@ function projectedAxes(state=cameraState()){
 // Сдвиг всей фигуры в единицах сетки, отдельно от прокрутки экрана
 // и координат отдельных построений. Экватор — XZ, вверх по рядам идёт −Y.
 const figureShift=[0,0,0];
+const originSteps=[0,0,0],originFields=[...host.querySelectorAll('#sq-origin input')];
+const originHandle=host.querySelector('#sq-origin-handle');
+let originStep=.25,originDrag=null;
+function validOriginStep(v){
+ return Number.isFinite(v)?Math.max(-4096,Math.min(4096,Math.sign(v)*Math.round(Math.abs(v)))):0;
+}
+function syncOrigin(){
+ originFields.forEach((field,i)=>field.value=originSteps[i]);
+}
+function changeOrigin(axis,v){
+ const n=validOriginStep(v);
+ if(originSteps[axis]===n)return;
+ pauseSpin();turnCycle=null;pendingSnap=null;focusFace=false;
+ originSteps[axis]=n;
+ if(!showAxes){showAxes=true;axesButton.setAttribute('aria-pressed','true')}
+ scheduleSpace();
+}
+originFields.forEach((field,i)=>{
+ field.oninput=()=>{if(Number.isInteger(field.valueAsNumber))changeOrigin(i,field.valueAsNumber)};
+ field.onchange=()=>{
+  if(Number.isFinite(field.valueAsNumber))changeOrigin(i,field.valueAsNumber);
+  field.value=originSteps[i];save();
+ };
+ field.onkeydown=e=>{if(e.key==='Enter')field.blur()};
+});
+host.querySelector('#sq-origin-reset').onclick=()=>{
+ for(let i=0;i<3;i++)changeOrigin(i,0);
+ syncOrigin();save();
+};
+// Сначала выбираем направление по проекции жеста, затем держим одну ось.
+originHandle.onpointerdown=e=>{
+ const scene=faceScene||layerScene;
+ if(!e.isPrimary||e.button!==0||originDrag||ringDrag||orbit||pinch||!scene)return;
+ e.preventDefault();pauseSpin();
+ originDrag={id:e.pointerId,x:e.clientX,y:e.clientY,basis:projectedAxes(),scale:scene.scale};
+ originHandle.setPointerCapture(e.pointerId);
+ originHandle.toggleAttribute('data-grab',true);
+};
+originHandle.onpointermove=e=>{
+ const g=originDrag;
+ if(!g||g.id!==e.pointerId)return;
+ const dx=e.clientX-g.x,dy=e.clientY-g.y;
+ if(g.axis==null){
+  if(Math.hypot(dx,dy)<(e.pointerType==='touch'?6:3))return;
+  let best=-1;
+  g.basis.forEach(([x,y],axis)=>{
+   const length=Math.hypot(x,y);
+   if(length<.01)return;
+   const ratio=Math.abs(dx*x+dy*y)/length;
+   if(ratio<=best)return;
+   best=ratio;g.axis=axis;g.start=originSteps[axis];
+   g.xUnit=x/length;g.yUnit=y/length;
+   g.spacing=Math.max(e.pointerType==='touch'?8:3,g.scale*length*originStep);
+  });
+ }
+ const distance=dx*g.xUnit+dy*g.yUnit;
+ changeOrigin(g.axis,g.start+Math.sign(distance)*Math.round(Math.abs(distance)/g.spacing));
+ syncOrigin();
+};
+function finishOrigin(cancel){
+ const g=originDrag;
+ if(!g)return;
+ originDrag=null;
+ if(cancel&&g.axis!=null)changeOrigin(g.axis,g.start);
+ originHandle.removeAttribute('data-grab');
+ if(originHandle.hasPointerCapture(g.id))originHandle.releasePointerCapture(g.id);
+ syncOrigin();scheduleSpace();
+ if(!cancel&&g.axis!=null)save();
+}
+originHandle.onpointerup=e=>{
+ if(originDrag?.id!==e.pointerId)return;
+ originHandle.onpointermove(e);finishOrigin(false);
+};
+originHandle.onpointercancel=originHandle.onlostpointercapture=()=>finishOrigin(true);
+window.addEventListener('blur',()=>finishOrigin(true));
 // Первая ячейка исходной стенки XY занимает [−1,0) × [1,2).
 // В «01» и кадропуске её начальный бит в нижней левой четверти.
 // Даже при фильтре рядов, отражении и гашении XOR начало не ищем
 // среди оставшихся кубиков и не пересчитываем по текущей фазе.
-function pyramidOrigin(){
+function baseOrigin(){
  if(shape!=='cross')return figureShift.map(v=>-v);
  const quartersOn=faceBits||allFrames;
  const half=quartersOn?1/4:1/2;
  const point=crossPoint({unitBlock:quartersOn},0,-1+half,2-half-halfHeight);
  return point.map((v,i)=>v+(placements[0]?.[i]??0)/2);
+}
+function pyramidOrigin(){
+ return baseOrigin().map((v,i)=>v+originSteps[i]*originStep);
 }
 function pivotAnchor(scene,basis,pivot){
  return scene&&[scene.ox,scene.oy].map((v,i)=>v+scene.scale*projectPart(pivot,basis,i));
@@ -2669,7 +2758,7 @@ function setFigureCoord(axis,value){
   if(shape==='cross'){
    const basis=projectedAxes(),scene=faceScene||layerScene;
    if(scene)for(let i=0;i<2;i++)spin.anchor[i]+=delta*scene.scale*basis[axis][i];
-  }else spin.pivot[axis]=-value;
+  }else spin.pivot[axis]=originSteps[axis]*originStep-value;
  }
  scheduleSpace();
 }
@@ -2678,7 +2767,7 @@ function centerField(pan,resetShift=true){
  pan.x=pan.y=0;
  if(pan===pan2)pan.left=0;
  else{
-  if(resetShift)figureShift.fill(0);
+  if(resetShift){figureShift.fill(0);originSteps.fill(0);syncOrigin()}
   if(spin?.anchor){spin.pivot=spinTarget(faceScene?.cutCenter).pivot;spin.recenter=true}
  }
 }
@@ -2698,11 +2787,11 @@ function spinTarget(cutCenter){
  if(selectedFace){
   const {d,layer,center}=selectedFace;
   const pivot=[d.x,d.y,d.z].map((v,i)=>v+layer.size*center[i]/2);
-  return {normal:faceNormal(selectedFace),pivot};
+  return {normal:faceNormal(selectedFace),pivot:originSteps.some(Boolean)?pyramidOrigin():pivot};
  }
  const origin=pyramidOrigin();
  if(selectedPlane)return {normal:faceNormal(selectedPlane),pivot:origin};
- return {normal:shape==='cross'&&section?section.n:planes[cutName],pivot:cutCenter||origin};
+ return {normal:shape==='cross'&&section?section.n:planes[cutName],pivot:originSteps.some(Boolean)?origin:cutCenter||origin};
 }
 // Нормаль либо координатная, либо диагональ грани. Для первой допустимы
 // четверть и пол-оборота, для второй только пол-оборота. Все операции точные.
@@ -3073,11 +3162,9 @@ const ringParts=[...'XYZ'].map((name,i)=>{
   ringSvg.querySelector('.ring-'+group).append(p);
   return p;
  }
- const key=document.createElement('button');
- key.type='button';key.style.color=color;key.dataset.ring=i;
- key.setAttribute('aria-label',name+' · Плоскость '+facePlanes[i]+' · Вид прямо на плоскость, повторно — с обратной стороны. Тянуть для вращения');
- key.innerHTML=name+'<small>'+facePlanes[i]+'</small>';
- rings.querySelector('.ring-keys').append(key);
+ const key=presets.find(b=>b.dataset.mode===['side','top','front'][i]);
+ key.dataset.ring=i;key.dataset.axis=name+'/'+facePlanes[i];
+ key.style.setProperty('--axis-ink',color);
  const back=path('back'),front=path('front');
  function hit(arc){
   const area=arc.cloneNode();
@@ -3090,7 +3177,7 @@ const ringParts=[...'XYZ'].map((name,i)=>{
 // показываем на разных концах осей. За одну протяжку меняется одна координата.
 const moveArrows=ringParts.map(({key},i)=>{
  const arrow=document.createElementNS(ringSvg.namespaceURI,'g');
- arrow.dataset.move=i;arrow.style.color=key.style.color;
+ arrow.dataset.move=i;arrow.style.color=key.style.getPropertyValue('--axis-ink');
  arrow.innerHTML='<path class="move-line" d="M30 0H82"/><path class="move-tip" d="M68 -7L84 0 68 7 71 0Z"/><circle cx="84" r="18"/><text x="0" y="0"></text>';
  ringSvg.querySelector('.ring-move').append(arrow);
  return arrow;
@@ -3126,7 +3213,7 @@ function figureStep(layers){
  return layers.reduce((step,l)=>Math.min(step,l.size/4),Infinity);
 }
 function moveInfo(axis){
- for(const [i,a] of moveArrows.entries())a.toggleAttribute('data-lit',i===axis);
+ highlightControl(axis==null?null:moveArrows[axis]);
  if(axis==null){ringInfo.textContent='';return}
  const scene=shape==='cross'?faceScene:layerScene;
  const step=ringDrag?.shift?ringDrag.step:scene?.shiftStep;
@@ -3146,7 +3233,7 @@ function startFigureDrag(e,arrow){
  const pixels=Math.max(e.pointerType==='touch'?8:4,step*scene.scale*(length<.01?1:length));
  ringDrag={shift:true,axis,id:e.pointerId,x:e.clientX,y:e.clientY,u,v,pixels,step,start:figureShift[axis]};
  rings.setPointerCapture(e.pointerId);
- lightRing(null);moveInfo(axis);
+ moveInfo(axis);
 }
 function dragFigure(e,g){
  const distance=(e.clientX-g.x)*g.u+(e.clientY-g.y)*g.v;
@@ -3166,7 +3253,7 @@ function paintRings(axes){
  const r=62;
  // Три грани у ближайшего угла. При виде вдоль оси две видны с ребра.
  const corners=axes.map(([x,y,z])=>[x,y].map(v=>(z>0?-27:27)*v));
- ringParts.forEach(({back,front,backHit,frontHit,plane,key},i)=>{
+ ringParts.forEach(({back,front,backHit,frontHit,plane},i)=>{
   const j=(i+1)%3,k=(i+2)%3;
   const [x,y,z]=axes[i],len=Math.hypot(x,y);
   // Большая ось эллипса — линия пересечения его плоскости с экраном.
@@ -3178,7 +3265,7 @@ function paintRings(axes){
   for(const path of [back,backHit])path.setAttribute('d',z?d+arc+(1-frontSweep)+tail:'');
   const p=corners[j],q=corners[k];
   plane.setAttribute('d','M0 0L'+p+' '+[p[0]+q[0],p[1]+q[1]]+' '+q+'Z');
-  key.setAttribute('aria-pressed',String(selectedPlane?.axis===i));
+
  });
 }
 // Угол малого куба обращён к камере. Знак глубины каждой оси
@@ -3191,16 +3278,28 @@ function ringView(target){
  // При взгляде с ребра выбираем +X, −Y либо +Z. После выравнивания
  // каждый следующий щелчок меняет только сторону этой же плоскости.
  if(views.includes(mode)||Math.abs(depth)===1)return views[Number(depth<0)];
- return views[Number(depth===0?i!==1:depth>0)];
+ return key.dataset.mode;
 }
 function openRingView(axis,view){
  const sign=normalViews[axis][1]===view?1:-1;
  switchMode(view,false,planeButtons.find(p=>p.axis===axis&&p.sign===sign));
 }
-function lightRing(axis){
- ringParts.forEach((group,i)=>{
-  for(const part of Object.values(group))part.toggleAttribute('data-lit',i===axis);
- });
+// Две дуги образуют одно кольцо. Грань и стрелка той же оси независимы.
+let litControl=null;
+function highlightControl(target){
+ const i=target?.dataset.ring,parts=ringParts[i];
+ const arc=parts&&target!==parts.plane&&target!==parts.key;
+ const control=arc?parts.front:target;
+ if(control===litControl)return;
+ litControl=control;
+ viewPanel.toggleAttribute('data-aim',!!target);
+ for(const node of viewPanel.querySelectorAll('[data-lit]'))node.removeAttribute('data-lit');
+ if(arc){
+  parts.front.setAttribute('data-lit','');parts.back.setAttribute('data-lit','');
+ }else if(target)target.setAttribute('data-lit','');
+}
+function lightRing(axis,part=ringDrag?.part){
+ highlightControl(axis==null?null:part);
  ringInfo.textContent=axis==null?'':'XYZ'[axis]+' · '+facePlanes[axis]+(ringDrag?.moved?' · '+ringDrag.angle+'°':'');
 }
 function chooseRing(axis){
@@ -3223,14 +3322,16 @@ rings.onpointerover=e=>{
  const arrow=e.target.closest('[data-move]');
  if(arrow)moveInfo(+arrow.dataset.move);
  else if(!viewLocked&&e.target.dataset.ring!=null){
-  lightRing(+e.target.dataset.ring);
+  lightRing(+e.target.dataset.ring,e.target);
   const view=ringView(e.target);
   if(view)ringInfo.textContent+=' · '+viewName(view);
  }
 };
-rings.onpointerout=e=>{if(!ringDrag){lightRing(null);moveInfo(null)}};
+rings.onpointerout=e=>{
+ if(!ringDrag&&e.target.closest('[data-ring],[data-move]'))lightRing(null);
+};
 rings.onpointerdown=e=>{
- if(mode==='grid'||ringDrag||orbit||pinch||panDrag||gapDrag||cutDrag||!e.isPrimary||e.button!==0)return;
+ if(mode==='grid'||originDrag||ringDrag||orbit||pinch||panDrag||gapDrag||cutDrag||!e.isPrimary||e.button!==0)return;
  const arrow=e.target.closest('[data-move]');
  if(arrow){e.preventDefault();startFigureDrag(e,arrow);return}
  if(viewLocked||e.target.dataset.ring==null)return;
@@ -3245,7 +3346,7 @@ rings.onpointerdown=e=>{
  const along=onArc&&Math.abs(z)<.24;
  const at=(px,py)=>Math.atan2(basis[(axis+1)%3][0]*py-basis[(axis+1)%3][1]*px,
                               basis[(axis+2)%3][1]*px-basis[(axis+2)%3][0]*py);
- ringDrag={id:e.pointerId,axis,basis,faceView:ringView(e.target),planeKey:e.target===ringParts[axis].key,x:e.clientX,y:e.clientY,cx,cy,
+ ringDrag={id:e.pointerId,axis,basis,part:e.target,faceView:ringView(e.target),planeKey:e.target===ringParts[axis].key,x:e.clientX,y:e.clientY,cx,cy,
   at:onArc&&!along?at:null,last:at(e.clientX-cx,e.clientY-cy),sum:0,angle:0,
   dx:along?y:1,dy:along?-x:-1,unit:180/(rect.width*144/208),
   anchor:pivotAnchor(scene,basis,pivot),pivot};
@@ -3296,10 +3397,17 @@ rings.onpointerup=e=>{
  finishRing();
 };
 rings.onpointercancel=rings.onlostpointercapture=e=>{if(ringDrag?.id===e.pointerId)finishRing(true)};
-window.addEventListener('blur',()=>finishRing(true));
-for(const {key} of ringParts)key.onclick=e=>{
- if(!e.detail&&!e.pointerType&&!viewLocked&&mode!=='grid')openRingView(+key.dataset.ring,ringView(key));
-};
+window.addEventListener('blur',()=>{finishRing(true);lightRing(null)});
+for(const node of viewPanel.querySelectorAll('#sq-origin label,#sq-origin-reset,#sq-lock,[data-mode]:not([data-ring])')){
+ node.addEventListener('pointerenter',()=>{if(!ringDrag)highlightControl(node)});
+ node.addEventListener('pointerleave',()=>{if(!ringDrag)highlightControl(null)});
+}
+// У общей кнопки нажатие и протяжка используют тот же захват, что кольцо.
+for(const {key} of ringParts){
+ key.onpointerdown=rings.onpointerdown;
+ key.onpointerover=rings.onpointerover;
+ key.onpointerout=rings.onpointerout;
+}
 // Плоскость параллельна грани только при совпадении осей нормалей.
 // Выбираем ближайшую из четырёх боковых камер. Внешняя нормаль смотрит вниз.
 function layFace(){
@@ -3763,6 +3871,9 @@ function paintAxes(c,w,h,ox,oy,scale,coveredByPanel){
  if(!showAxes||host.hasAttribute('data-zen'))return;
  const basis=projectedAxes();
  const origin=pyramidOrigin();
+ ox+=originStep*scale*projectPart(originSteps,basis,0);
+ oy+=originStep*scale*projectPart(originSteps,basis,1);
+ originHandle.style.left=ox+'px';originHandle.style.top=oy+'px';
  const mono=document.documentElement.dataset.palette==='gray',placed=[];
  if(!cutGuide.hasAttribute('hidden'))for(const el of [cutClose,cutReverse]){
   const {e,f}=el.transform.baseVal.getItem(0).matrix;
@@ -4233,7 +4344,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
  if(!(xmax>xmin)){if(!preview){pendingSnap=null;cutGuide.setAttribute('hidden','')}return}
  // В рабочем поле совмещаем середину верхнего бита с центром вида.
  // Габариты нужны для вписывания и миниатюр, не для выбора точки вращения.
- const pivot=pyramidOrigin();
+ const pivot=baseOrigin();
  const px=preview?(xmin+xmax)/2:projectPart(pivot,axes,0);
  const py=preview?(ymin+ymax)/2:projectPart(pivot,axes,1);
  const fitScale=.45*Math.min(w/Math.max(px-xmin,xmax-px),h/Math.max(py-ymin,ymax-py));
@@ -4688,6 +4799,7 @@ function paintSpace(state=cameraState()){
    (!section||(marksOnly?sectionDepth(d,layer.size)>=-1e-9:keptCube(d,layer.size)))),0);
  };
  if(!preview){
+ if(source.length)originStep=figureStep(source);
  faceBitsButton.disabled=marksOnly||!source.some(layer=>layer.size===1);
  if(cross)updateText(list,state,original);
  faceBitsButton.setAttribute('aria-label',marksOnly?'Покажите кубики для цифр':faceBitsButton.disabled?'Включите уровень 1×1 для цифр':'Цифры на гранях 1×1 · Четыре позиции в блоке 2×2');
@@ -4907,7 +5019,8 @@ function syncModeButtons(){
   const flipped=current===alternate;
   b.toggleAttribute('data-flipped',flipped);
   const shown=flipped?alternate:first;
-  b.setAttribute('aria-label',viewName(shown)+' · Перейти к виду «'+viewName(nextMode(b))+'»');
+  const hint=b.dataset.axis?' · '+b.dataset.axis+' · Тянуть для вращения':'';
+  b.setAttribute('aria-label',viewName(shown)+hint+' · Перейти к виду «'+viewName(nextMode(b))+'»');
  }
 }
 function updateDiamond(){
@@ -4973,7 +5086,12 @@ turnButton.onclick=e=>{
  else viewTurn=next(viewTurn);
  syncModeButtons();scheduleSpace();save();
 };
-for(const b of modeButtons)b.onclick=()=>{
+for(const b of modeButtons)b.onclick=e=>{
+ if(b.dataset.ring!=null){
+  // Мышь и касание уже обработаны при отпускании кольца.
+  if(!e.detail&&!e.pointerType&&!viewLocked&&mode!=='grid')openRingView(+b.dataset.ring,ringView(b));
+  return;
+ }
  if(!result.hidden)setResult(false);
  if(b.dataset.mode==='grid'){
   if(mode==='grid')return;
@@ -5069,7 +5187,7 @@ host.addEventListener('pointerdown',e=>{
 },true);
 spaceMargin.onpointerdown=e=>mode==='grid'?canvas.onpointerdown(e):volume.onpointerdown(e);
 volume.onpointerdown=e=>{
- if(e.button!==0||!e.isPrimary||orbit||ringDrag||panDrag||cutDrag||gapDrag)return;
+ if(e.button!==0||!e.isPrimary||orbit||ringDrag||originDrag||panDrag||cutDrag||gapDrag)return;
  volume.setPointerCapture(e.pointerId);
  const {a,e:tilt}=camera();
  // Начало жеста определяет его смысл до отпускания, даже при пересечении контура.
@@ -5095,9 +5213,10 @@ volume.onpointermove=e=>{
  orbit.moved=true;lastTap=null;
  if(orbit.surface){previewPan(orbit,dx,dy);return}
  if(viewLocked)return;
- if(shape==='cross'&&!orbit.anchor&&faceScene){
+ const scene=faceScene||layerScene;
+ if(!orbit.anchor&&scene&&(shape==='cross'||originSteps.some(Boolean))){
   orbit.pivot=pyramidOrigin();
-  orbit.anchor=pivotAnchor(faceScene,faceScene.axes,orbit.pivot);
+  orbit.anchor=pivotAnchor(scene,scene.axes||projectedAxes(),orbit.pivot);
  }
  if(spin){
   const current=camera();
@@ -5158,14 +5277,14 @@ const factor=host.querySelector('#sq-factor');
 function updateRail(unit){
  const spatial=mode!=='grid';
  less.setAttribute('aria-disabled',String(spatial?viewLocked||magnify<=.45:zoom===1));
- more.setAttribute('aria-disabled',String(spatial?viewLocked||magnify>=32:!zoom));
+ more.setAttribute('aria-disabled',String(spatial?viewLocked||magnify>=32:!zoom||zoom>=maxTableZoom));
  const value=spatial?Math.round(100*magnify)+'%':String(unit??(zoom||parseInt(getComputedStyle(host).getPropertyValue('--unit')))).replace('.',',');
  factor.textContent=spatial?value:value+'\nпикс.';
  factor.toggleAttribute('data-long',value.length>4);
  factor.setAttribute('aria-label',spatial?'Масштаб '+value+' · Вернуть 100%':value+' пикс. / яч. · Показать всю пирамиду');
 }
 function fitPyramid(){
- centerField(pan2);
+ centerField(pan2);zx=mid;zy=0;
  if(zoom===1){scheduleZoom();save()}else setZoom(1);
 }
 factor.onclick=()=>{
@@ -5282,6 +5401,14 @@ function bounds(scale){
  const u=scale<2?minimum+(scale-1)*(2-minimum):scale;
  return {w,h,bar,u,side,fullW,fullH,levels,pitch};
 }
+// Привязка к точке поля работает и когда вся таблица помещается в окне.
+// Оставляем дробную часть до отрисовки, иначе повторный зум накапливает сдвиг.
+function anchorTable(col,row,x,y){
+ const {bar,w,h,u}=bounds(zoom);
+ zx=mid;zy=0;
+ pan2.x=x-col*u-((bar+w)/2-mid*u);
+ pan2.y=y-row*u-Math.max(0,h/2-halfHeight*u);
+}
 function drawZoom(){
  const {w,h,bar,u,side,fullW,fullH,levels,pitch}=bounds(zoom);
  if(w<=0||h<=0)return;
@@ -5289,10 +5416,11 @@ function drawZoom(){
  const W=w-bar,half=W/(2*u);
  zx=half>=mid?mid:Math.min(units-half,Math.max(half,zx));
  zy=Math.min(Math.max(0,rowLimit+1-h/u),Math.max(0,zy));
- const x0=Math.round(bar+W/2-zx*u+pan2.x);
- const y0=(h>=(rowLimit+1)*u?Math.floor((h-(rowLimit+1)*u)/2):-Math.round(zy*u))+Math.round(pan2.y);
+ const originX=bar+W/2-zx*u+pan2.x;
+ const originY=Math.max(0,h/2-halfHeight*u)-zy*u+pan2.y;
+ const x0=Math.round(originX),y0=Math.round(originY);
  const left=hideLeft?0:Math.round(pan2.left),edge=Math.max(0,Math.min(w,bar+left));
- view={x0,y0,u,w,h,bar,edge,left};
+ view={x0,y0,originX,originY,u,w,h,bar,edge,left};
  canvas.style.height=fullH+'px';canvas.width=Math.round(fullW*ratio);canvas.height=Math.round(fullH*ratio);
  const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
  const probe=host.querySelector('.sq-result-color');
@@ -5420,17 +5548,11 @@ function drawZoom(){
 }
 function setZoom(next,point){
  if(next===zoom)return;
- const previous=zoom,old=view;
- const source=cells[width+mid].getBoundingClientRect();
- const rect=scroller.getBoundingClientRect();
+ const old=view;
  if(next){
-  const X=point?.x??(old?(old.w+old.bar)/2:rect.width/2),Y=point?.y??0;
-  const col=old?(X-old.x0)/old.u:mid+(X+rect.left-source.left)/source.width;
-  const row=old?(Y-old.y0)/old.u:start+Math.max(0,(Y+rect.top-source.top)/source.height);
   zoom=next;zoomUI();
-  const {bar,w,u}=bounds(next);
-  zx=point?col-(X-(bar+w)/2-pan2.x)/u:previous?zx:mid;
-  zy=point?row-(Y-pan2.y)/u:previous?zy:start;
+  if(point&&old)anchorTable((point.x-old.originX)/old.u,(point.y-old.originY)/old.u,point.x,point.y);
+  else{zx=mid;zy=next===1?0:start}
   drawZoom();
  }else{
   centerField(pan2);zoom=0;zoomUI();
@@ -5448,22 +5570,33 @@ function setZoom(next,point){
  save();
 }
 function shiftZoom(direction,point){
- const next=direction<0?scales.findLast(v=>!zoom||v<zoom):scales.find(v=>v>zoom);
- setZoom(next??(direction<0?1:0),point);
+ // Правка открывается явно, даже если колесо продолжает крутиться на пределе.
+ const current=zoom||parseFloat(getComputedStyle(host).getPropertyValue('--unit'));
+ const next=direction<0?scales.findLast(v=>v<current):scales.find(v=>v>current);
+ if(next===undefined)return;
+ if(!point&&view){
+  // Для кнопок держим середину выбранных рядов, пока она видна.
+  const x=view.originX+mid*view.u;
+  const middle=rowFilter?(Math.min(...rowFilter)+Math.max(...rowFilter)+1)/2:halfHeight;
+  const y=view.originY+middle*view.u;
+  point={x:x>=view.edge&&x<=view.w?x:(view.edge+view.w)/2,
+         y:y>=0&&y<=view.h?y:view.h/2};
+ }
+ setZoom(next,point);
 }
 less.onclick=()=>{if(less.getAttribute('aria-disabled')==='true')return;mode==='grid'?shiftZoom(-1):magnifyBy(.5)};
 more.onclick=()=>{if(more.getAttribute('aria-disabled')==='true')return;mode==='grid'?shiftZoom(1):magnifyBy(2)};
 edit.onclick=()=>setZoom(0);fit.onclick=fitPyramid;
 let wheelSum=0,wheelTime=0;
-for(const place of [scroller,canvas])place.addEventListener('wheel',e=>{
+canvas.addEventListener('wheel',e=>{
  if(e.ctrlKey||e.metaKey||e.shiftKey||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;
- if((zoom===1&&e.deltaY>0)||(!zoom&&e.deltaY<0))return;
  e.preventDefault();
+ if((zoom===1&&e.deltaY>0)||(zoom>=maxTableZoom&&e.deltaY<0)){wheelSum=0;return}
  const delta=e.deltaY*(e.deltaMode?32:1);
  if(e.timeStamp-wheelTime>180||wheelSum*delta<0)wheelSum=0;
  wheelTime=e.timeStamp;wheelSum+=delta;
  if(Math.abs(wheelSum)<30)return;
- const box=place.getBoundingClientRect();
+ const box=canvas.getBoundingClientRect();
  shiftZoom(wheelSum>0?-1:1,{x:e.clientX-box.left,y:e.clientY-box.top});wheelSum=0;
 },{passive:false});
 canvas.onpointerdown=e=>{
@@ -5533,7 +5666,7 @@ function startPinch(e){
    g.unit=base.width;g.col=mid+(at.x-base.left)/base.width;
    g.row=start+(at.y-base.top)/base.height;
   }else{
-   g.unit=view.u;g.col=(x-view.x0)/view.u;g.row=(y-view.y0)/view.u;
+   g.unit=view.u;g.col=(x-view.originX)/view.u;g.row=(y-view.originY)/view.u;
   }
   g.min=bounds(1).u;
  }
@@ -5544,7 +5677,7 @@ function movePinch(e){
  if(!g||e.touches.length!==2)return;
  if(e.cancelable)e.preventDefault();
  const now=touchPair(e.touches),initial=g.spatial?magnify:g.unit;
- const min=g.spatial ? .45 : g.min,max=g.spatial?32:64;
+ const min=g.spatial ? .45 : g.min,max=g.spatial?32:maxTableZoom;
  const value=g.spatial&&viewLocked?initial:Math.min(max,Math.max(min,initial*now.distance/g.at.distance));
  const k=g.ratio=value/initial;
  g.dx=now.x-g.at.x;g.dy=now.y-g.at.y;
@@ -5576,18 +5709,13 @@ function finishPinch(commit){
    if(scroller.contains(document.activeElement))document.activeElement.blur();
    zoom=1;zoomUI();
   }
-  const min=bounds(1).u,unit=Math.min(64,Math.max(min,g.unit*g.ratio));
+  const min=bounds(1).u,unit=Math.min(maxTableZoom,Math.max(min,g.unit*g.ratio));
   // Значение 1 всегда означает «всё поле», даже при ячейке мельче пикселя.
   zoom=unit<=min+1e-6?1:unit<2?1+(unit-min)/(2-min):unit;
   zoomUI();
-  const rect=zoomPane.getBoundingClientRect(),{bar,w,h,u}=bounds(zoom);
-  zx=mid;zy=0;
-  if(zoom===1&&g.ratio<1)centerField(pan2);
-  else{
-   pan2.x=g.at.x+g.dx-rect.left-g.col*u-((bar+w)/2-mid*u);
-   pan2.y=g.at.y+g.dy-rect.top-g.row*u-Math.max(0,Math.floor((h-(rowLimit+1)*u)/2));
-   if(!hideLeft)pan2.left+=g.dx;
-  }
+  const rect=zoomPane.getBoundingClientRect();
+  anchorTable(g.col,g.row,g.at.x+g.dx-rect.left,g.at.y+g.dy-rect.top);
+  if(!hideLeft)pan2.left+=g.dx;
   scheduleZoom();
  }
  save();
@@ -6067,7 +6195,9 @@ function restore(state,useQuery=true){
   m.snapLine.every(n=>Number.isFinite(n)&&Math.abs(n)<=1e6))snapDirection(...m.snapLine);
  magnify=Number.isFinite(m.magnify)&&m.magnify>0?m.magnify:1;
  setGap(m?.depth??64);
- zoom=Number.isFinite(m.zoom)&&m.zoom>=1&&m.zoom<=64?m.zoom:0;
+ zoom=Number.isFinite(m.zoom)&&m.zoom>=1&&m.zoom<=maxTableZoom?m.zoom:0;
+ for(let i=0;i<3;i++)originSteps[i]=validOriginStep(m.originSteps?.[i]);
+ syncOrigin();
  pan2.left=Number.isFinite(m.pan2?.left)?m.pan2.left:0;
  zx=Number.isFinite(m?.zx)?m.zx:mid;zy=Number.isFinite(m?.zy)?m.zy:0;
  zoomUI();

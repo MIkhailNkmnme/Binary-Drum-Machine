@@ -276,11 +276,11 @@
     const compactRow=w<rowWidth+fieldWidth+72;
     const right=w-34-(compactRow?0:fieldWidth);
     const separateRow=compactRow||right<rowWidth+38+spinWidth+320+72;
-    const bottom=host.clientHeight-bottomRail()-6-(separateRow?38:0);
-    const viewHeight=Math.min(size,(w-82)/7);
-    const above=bottom-viewHeight-36;
+    // С учётом второго ряда плеера и места под замок у кнопки ракурса.
+    const bottom=host.clientHeight-bottomRail()-6-(separateRow?Math.max(65,player.offsetHeight)+6:0);
     const stacked=compactRow||rowWidth+38+spinWidth+34>right;
-    return {compactRow,right,bottom,above,stacked,rowWidth,shapeWidth};
+    const above=bottom-Math.min(size,(w-130)/15)-46;
+    return {compactRow,right:stacked?w-40:right,bottom,above,stacked,rowWidth,shapeWidth};
   }
   const topPanels=panels.filter(p=>['levels','build','section'].includes(p.dataset.panel));
   const docked=p=>!p.hidden&&p.hasAttribute('data-docked');
@@ -648,20 +648,20 @@
           }
         }
       }else{
-        const {compactRow,right,bottom,above,stacked,rowWidth,shapeWidth}=bottomLayout();
-        // На узком экране ракурсы занимают нижнюю строку целиком.
+        const {right,bottom,above,stacked,rowWidth,shapeWidth}=bottomLayout();
+        // На узком экране держим объединённую панель выше остальных рядов.
         if(panel===player){
           x=34;y=height-panel.offsetHeight-4;
         }else if(panel===views){
-          x=compactRow?34:right-shapeWidth-38-panel.offsetWidth;
-          y=bottom-panel.offsetHeight;
+          x=stacked?Math.max(34,right-panel.offsetWidth):right-shapeWidth-38-panel.offsetWidth;
+          y=(stacked?above:bottom)-panel.offsetHeight;
         }else if(panel===shapes){
           x=right-panel.offsetWidth;
-          y=(compactRow?above:bottom)-panel.offsetHeight;
+          y=bottom-panel.offsetHeight;
         }else{
           const before=stacked?shapeWidth:rowWidth;
           x=right-before-38-panel.offsetWidth;
-          y=(stacked?above:bottom)-panel.offsetHeight;
+          y=bottom-panel.offsetHeight;
         }
       }
       y=Math.max(topRail(),y);
@@ -958,7 +958,7 @@
     },true);
     handle.onpointerdown=e=>{
       if(moving?.id===e.pointerId){moved=false;return}
-      if(e.target.closest('input')){moved=false;return}
+      if(e.target.closest('input,#sq-rings,button[data-ring]')){moved=false;return}
       if(topPanel&&(!e.target.closest('.sq-options,#sq-row-all')||e.target.closest('input'))){moved=false;return}
 
       if(toggle?.contains(e.target)||e.target.closest('a'))return;
@@ -1007,6 +1007,7 @@
     if(headerless)for(const child of tray.children)observer.observe(child);
     host.addEventListener('railchange',layout);
     if(panel===fieldPanel)for(const other of bottomPanels)observer.observe(other);
+    if(panel!==player&&bottomPanels.includes(panel))observer.observe(player);
     if(topPanel){
       const watchDock=new MutationObserver(layout);
       for(const [index,sibling] of topPanels.entries()){

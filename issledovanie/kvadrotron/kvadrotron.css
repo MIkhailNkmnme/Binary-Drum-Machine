@@ -1,4 +1,4 @@
-/* Кватроскоп v0.099 · таблица и пространственные виды. */
+/* Кватроскоп v0.100 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -166,8 +166,8 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25[data-buttons="128"] .btn svg{width:32px;height:32px}
 #sq-views-panel,#sq-shapes-panel,#sq-rotation-panel{width:max-content;left:0;top:0}
 #sq-views-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 16px)/7));overflow:visible}
-#sq-views-panel #sq-lock{position:absolute;z-index:2;bottom:100%}
-#sq-views-panel #sq-lock[data-below]{bottom:auto;top:100%}
+#scale-squares-25 #sq-views-panel #sq-lock{position:absolute;z-index:2;bottom:100%;width:min(var(--button),40px);height:min(var(--button),40px)}
+#scale-squares-25 #sq-views-panel #sq-lock[data-below]{bottom:auto;top:100%}
 #sq-shapes-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 6px)/3))}
 #sq-shapes-toggle,#sq-shapes-panel{--link-color:#eda8d6}
 #sq-rotation-toggle,#sq-rotation-panel{--link-color:#85e1d7}
@@ -1147,32 +1147,55 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 #sq-perimeter .sq-zoom-keys :is(#sq-more,#sq-less){color:var(--c);font-size:20px}
 #scale-squares-25[data-zen] #sq-perimeter .sq-zoom-keys{visibility:hidden;pointer-events:none}
 
-/* Вращение вокруг нормали к выбранной плоскости. Свободные промежутки
-   пропускают жесты на поле. */
-#sq-rings{
- position:absolute;z-index:6;top:50%;right:calc(var(--field-right,38px) + 5px);transform:translateY(-50%);
- width:clamp(142px,min(24vw,32vh),210px);pointer-events:none;user-select:none;touch-action:none;
- color:#d5e8f7;font:600 11px/1.25 monospace;text-align:center
+@media(max-height:530px) and (min-width:600px){
+ #sq-views-panel[data-docked]{--button:min(22px,var(--view-size))}
 }
-[data-rail=left] #sq-rings{right:auto;left:calc(var(--field-left,38px) + 5px)}
-[data-rail=top] #sq-rings{top:calc(var(--rail-clear,36px) + 18px);transform:none}
-[data-rail=bottom] #sq-rings{top:auto;bottom:calc(var(--field-bottom,36px) + 10px);transform:none}
+/* Кольца раскрываются с той стороны ряда ракурсов, где больше места. */
+#sq-rings{
+ position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:min(236px,100%);
+ padding-bottom:var(--lock-room);display:flex;flex-direction:column-reverse;align-items:center;
+ user-select:none;touch-action:none;color:#d5e8f7;font:600 11px/1.25 monospace;text-align:center
+}
+#sq-rings[data-below]{top:100%;bottom:auto;padding:var(--lock-room) 0 0;flex-direction:column}
+#sq-rings[hidden]{display:none}
+#sq-origin{
+ width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 26px;gap:1px;background:#101820de;
+ border:1px solid var(--panel-edge)
+}
+#sq-origin .origin-title{grid-column:1/-1;padding:2px 0;color:var(--muted-foreground);font-size:10px}
+#sq-origin label{display:flex;align-items:center;min-width:0;padding-left:3px;gap:2px}
+#sq-origin label:nth-of-type(1){color:#ff897e}
+#sq-origin label:nth-of-type(2){color:#82e3a8}
+#sq-origin label:nth-of-type(3){color:#7cc6ff}
+#sq-origin input{min-width:0;width:100%;height:26px;min-height:0;margin:0;padding:0;border-radius:0;text-align:center;color:inherit;font:600 11px monospace}
+#scale-squares-25 #sq-origin-reset{width:26px;height:26px;font:16px system-ui}
+#sq-axis-planes #sq-origin-handle{
+ position:absolute;z-index:2;transform:translate(-50%,-50%);width:22px;height:22px;
+ border-radius:50%;pointer-events:auto;touch-action:none;cursor:move
+}
+#sq-origin-handle::after{
+ content:"";position:absolute;inset:6px;border:1px solid white;border-radius:50%;box-shadow:0 0 0 1px #10212e
+}
+#sq-origin-handle:is(:hover,[data-grab])::after{border:2px solid #ffdb70;inset:4px}
 #scale-squares-25:is([data-table],[data-maps],[data-zen]) #sq-rings{display:none}
-#sq-rings svg{display:block;width:100%;height:auto;filter:drop-shadow(0 1px 2px #000)}
+#sq-rings svg{display:block;width:min(100%,var(--ring-size),clamp(124px,min(32vw,28vh),208px));height:auto;filter:drop-shadow(0 1px 2px #000)}
 #sq-rings path{cursor:grab;stroke:currentColor;stroke-width:2;fill:none;pointer-events:stroke;touch-action:none}
 #sq-rings .ring-back path{stroke-dasharray:4 4;opacity:.58}
 #sq-rings .ring-planes path{cursor:pointer;fill:currentColor;fill-opacity:.28;stroke-width:1;pointer-events:all}
+#sq-views-panel[data-aim] #sq-rings svg :is([data-ring],[data-move]):not([data-lit]){
+ color:#737c85!important
+}
+#scale-squares-25 #sq-views-panel[data-aim] :is(button,#sq-origin label):not([data-lit]){
+ filter:grayscale(1) brightness(.7)
+}
 #sq-rings path[data-lit]{stroke-width:3.5;opacity:1}
 #sq-rings .ring-planes path[data-lit]{fill-opacity:.65;stroke-width:1.5}
-#sq-rings .ring-keys{display:flex;justify-content:center;gap:2px;max-width:152px;margin:auto}
-#scale-squares-25 #sq-rings button{
- pointer-events:auto;cursor:pointer;touch-action:none;display:grid;place-items:center;
- width:30%;height:34px;background:#0a141feb;padding:2px 0;margin:0;
- font:700 14px/1 monospace;border:1px solid #41596c;border-radius:0
-}
-#sq-rings button small{pointer-events:none;font:500 10px/1 monospace}
-#scale-squares-25 #sq-rings button:is([data-lit],[aria-pressed=true]){border-color:currentColor}
-#sq-rings .ring-info{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;background:#0a141feb}
+#scale-squares-25 #sq-views-panel button[data-ring]{cursor:grab;touch-action:none}
+#scale-squares-25 #sq-views-panel button[data-ring] svg{pointer-events:none;width:48%;height:48%}
+#sq-views-panel button[data-ring]::after{content:attr(data-axis);color:var(--axis-ink);font:600 clamp(6px,calc(var(--button)*.27),12px)/1.1 monospace}
+#scale-squares-25 #sq-views-panel button[data-ring][data-lit]{border-color:var(--axis-ink)}
+#sq-rings .ring-info{position:absolute;top:0;left:50%;transform:translateX(-50%);white-space:nowrap;background:#0a141f;pointer-events:none;line-height:16px}
+#sq-rings[data-below] .ring-info{top:auto;bottom:28px}
 #sq-rings[data-turning]{pointer-events:auto;cursor:grabbing}
 #sq-rings path.ring-hit{stroke:transparent;stroke-width:11;stroke-dasharray:none}
 @media(pointer:coarse){#sq-rings path.ring-hit{stroke-width:18}}
