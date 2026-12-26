@@ -1,4 +1,4 @@
-/* Кватроскоп v0.058 · таблица и пространственные виды. */
+/* Кватроскоп v0.059 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -612,8 +612,12 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 #sq-grow{width:32px;height:32px}
 #scale-squares-25 #sq-grow svg{width:16px;height:16px}
 #scale-squares-25 #sq-grow-tint{
- width:30px;height:32px;background:var(--grow-tint);
+ width:32px;height:32px;background:var(--grow-tint);
  border:1px solid #0c1d2a;box-shadow:inset 0 0 0 4px var(--group-bg)
+}
+@media(hover:hover){
+ #scale-squares-25 #sq-grow-tint{position:fixed;z-index:5;visibility:hidden}
+ #scale-squares-25 #sq-grow-ui[data-swatch] #sq-grow-tint{visibility:visible}
 }
 #scale-squares-25 #sq-grow-tint:is(:hover,[aria-expanded=true]){border-color:white}
 #sq-m-color strong{font:600 10px/14px system-ui;color:var(--foreground);text-transform:uppercase}

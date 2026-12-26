@@ -1,4 +1,4 @@
-// Кватроскоп v0.058 · таблица и пространственные проекции.
+// Кватроскоп v0.059 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -14,6 +14,7 @@ function syncDepth(){
 const shapeButtons=[...host.querySelectorAll('[data-shape]')];
 const axesButton=host.querySelector('#sq-axes');
 const rotationToggle=host.querySelector('#sq-rotation-toggle');
+const fieldToggle=host.querySelector('#sq-scale-toggle');
 let shape='cross',showAxes=true;
 const lockButton=host.querySelector('#sq-lock');
 let locked=null;
@@ -468,7 +469,7 @@ const cutStep=cutBar.querySelector('#sq-cut-step'),cutFlip=cutBar.querySelector(
 const spinButton=host.querySelector('#sq-spin'),spinSpeed=host.querySelector('#sq-spin-speed');
 const spinUnit=host.querySelector('#sq-spin-unit'),spinStep=host.querySelector('#sq-spin-step');
 const waves=[...host.querySelectorAll('[data-wave]')];
-let spin=null,degreesPerSecond=30,frameSteps=0,period=360,periodCache=null;
+let spin=null,quarterCycle=null,degreesPerSecond=30,frameSteps=0,period=360,periodCache=null;
 const facePlanes=['YZ','XZ','XY'];
 let cutOn=false,cutName='XZ',cutBase=0,cutShift=0,cutSide=1,fromFace=false;
 let section=null;
@@ -1884,16 +1885,24 @@ function projectedAxes(state=cameraState()){
 const pan3={x:0,y:0},pan2={x:0,y:0,left:0};
 function centerField(pan){pan.x=pan.y=0;if(pan===pan2)pan.left=0}
 const axisHits=[],planeBar=host.querySelector('#sq-axis-planes'),planeButtons=[];
-let selectedPlane=null;
+let selectedPlane=null,selectedFace=null,layerScene=null;
 function selectPlane(p){
  if(selectedPlane===p)return;
  selectedPlane=p;
  syncSpin();scheduleSpace();
  for(const item of planeButtons)item.button.setAttribute('aria-pressed',String(p===item));
 }
-function spinNormal(){
- return selectedPlane?planes[facePlanes[selectedPlane.axis]].map(t=>t*selectedPlane.sign):
-   (shape==='cross'&&section?section.n:planes[cutName]);
+function faceNormal(face){
+ return face.axis===3?section.n:planes[facePlanes[face.axis]].map(v=>v*face.sign);
+}
+function spinTarget(cutCenter){
+ if(selectedFace){
+  const {d,layer,center}=selectedFace;
+  const pivot=[d.x,d.y,d.z].map((v,i)=>v+layer.size*center[i]/2);
+  return {normal:faceNormal(selectedFace),pivot};
+ }
+ if(selectedPlane)return {normal:faceNormal(selectedPlane),pivot:[0,0,0]};
+ return {normal:shape==='cross'&&section?section.n:planes[cutName],pivot:cutCenter||[0,0,0]};
 }
 // Нормаль либо координатная, либо диагональ грани. Для первой допустимы
 // четверть и пол-оборота, для второй только пол-оборота. Все операции точные.
@@ -1960,7 +1969,7 @@ function symmetryPeriod(list,n,pivot){
 }
 function updatePeriod(list,pivot=[0,0,0]){
  if(spin||cutDrag||mode==='grid')return;
- const n=spinNormal(),center=selectedPlane?[0,0,0]:pivot;
+ const {normal:n,pivot:center}=spinTarget(pivot);
  const key=[shape,layerGap,...n,...center,cutOn,cutName,cutShift,cutBase,cutSide,marksOnly,markMask,mirrorMarks,...buildTints,...faceFills].join('/');
  if(periodCache?.key===key&&periodCache.rows===rowFilter&&list.length===periodCache.list.length&&
     list.every((l,i)=>l===periodCache.list[i]))return;
@@ -1991,7 +2000,7 @@ function syncSpeed(){
  syncSpin();
 }
 function syncSpin(){
- const name=selectedPlane?facePlanes[selectedPlane.axis]:cutName;
+ const name=selectedFace?'выбранной грани':selectedPlane?facePlanes[selectedPlane.axis]:cutName;
  spinButton.setAttribute('aria-label',(spin?'Остановить вращение':'Вращать вокруг нормали к '+name)+(frameSteps?' · Дискретно, градусов за кадр':' · Скорость в градусах в секунду'));
  spinButton.setAttribute('aria-pressed',String(!!spin));
  spinButton.textContent=spin?'Ⅱ':'↻';
@@ -2004,7 +2013,8 @@ function spinTick(now){
  if(!spin)return;
  const g=spin;
  const step=g.single||frameSteps;
- if(step)g.turn=(g.turn+step*period)%360;
+ if(g.quarter)g.turn=(g.turn+90)%360;
+ else if(step)g.turn=(g.turn+step*period)%360;
  else{
   const delta=Math.max(0,now-g.time)*degreesPerSecond/1000;
   g.angle=(g.angle+Math.max(-2*period,Math.min(2*period,delta))*Math.PI/180)%(2*Math.PI);
@@ -2012,13 +2022,15 @@ function spinTick(now){
  g.time=now;
  // Поворачиваем исходный базис вокруг нормали в координатах модели.
  // Счёт от начального положения исключает накопление ошибки при полных оборотах.
- const c=Math.cos(g.angle),s=Math.sin(g.angle),n=g.axis;
+ // На диагональной грани среза четверть оборота не сводится к перестановке осей.
+ const diagonal=g.quarter&&g.turn%180!==0&&scalar(g.normal,g.normal)>1;
+ const c=diagonal?0:Math.cos(g.angle),s=diagonal?(g.turn===90?1:-1):Math.sin(g.angle),n=g.axis;
  const rotated=g.basis.map((row,i)=>{
   const j=(i+1)%3,k=(i+2)%3;
   return row.map((v,d)=>c*v+s*(n[k]*g.basis[j][d]-n[j]*g.basis[k][d])+(1-c)*n[i]*g.projected[d]);
  });
  // В дискретном режиме меняем знаки и переставляем оси без накопления погрешности.
- if(g.turn){
+ if(g.turn&&!diagonal){
   // Базис камеры поворачивается обратно относительно точек модели.
   const dir=g.turn===90||g.turn===-270?g.normal.map(x=>-x):g.normal;
   for(let j=0;j<3;j++){
@@ -2027,6 +2039,7 @@ function spinTick(now){
   }
  }
  spinBasis=rotated;
+ quarterCycle=g.quarter&&g.turn?{normal:g.normal,basis:g.basis,turn:g.turn,output:rotated}:null;
  const [X,Y,Z]=rotated,h=Math.hypot(X[2],Z[2]);
  pitch=Math.atan2(-Y[2],h);
  yaw=h<1e-10?0:Math.atan2(X[2],Z[2]);
@@ -2057,15 +2070,19 @@ function spinScale({axis,projected,anchor,pivot}){
  }
  return scale;
 }
-function startSpin(single=0){
+function startSpin(single=0,quarter=false){
  if(!single&&!frameSteps&&!degreesPerSecond){spinSpeed.focus();spinSpeed.select();return}
- const plane=selectedPlane,normal=spinNormal();
- const length=Math.hypot(...normal),axis=normal.map(v=>v/length),basis=projectedAxes();
- const pivot=(!plane&&faceScene?.cutCenter)||[0,0,0];
- const anchor=faceScene&&[0,1].map(i=>(i?faceScene.oy:faceScene.ox)+faceScene.scale*projectPart(pivot,basis,i));
- pendingSnap=null;clearFace();selectPlane(plane);
- spin={axis,basis,normal,single,turn:0,projected:axis.map((_,i)=>projectPart(axis,basis,i)),angle:0,pivot,anchor};
- if(anchor)spin.scale=single||frameSteps?faceScene.scale:spinScale(spin);
+ const {normal,pivot}=spinTarget(faceScene?.cutCenter);
+ const length=Math.hypot(...normal),axis=normal.map(v=>v/length),current=projectedAxes();
+ // Следующую четверть считаем от исходного базиса. Четыре нажатия
+ // возвращают его без накопления погрешности даже на диагональном срезе.
+ const cycle=quarter&&quarterCycle?.output===current&&normal.every((v,i)=>v===quarterCycle.normal[i])?quarterCycle:null;
+ const basis=cycle?.basis??current;
+ const scene=shape==='cross'?faceScene:selectedPlane?layerScene:null;
+ const anchor=scene&&[0,1].map(i=>(i?scene.oy:scene.ox)+scene.scale*projectPart(pivot,current,i));
+ pendingSnap=null;focusFace=false;
+ spin={axis,basis,normal,single,quarter,turn:cycle?.turn??0,projected:axis.map((_,i)=>projectPart(axis,basis,i)),angle:0,pivot,anchor};
+ if(anchor)spin.scale=single||frameSteps||!faceScene?scene.scale:spinScale(spin);
  spin.time=performance.now();
  exactView=null;viewTurn=0;mode='space';syncSpin();zoomUI();
  if(single)spinTick(spin.time);
@@ -2126,7 +2143,7 @@ for(const [axis,name] of [...'XYZ'].entries())for(const sign of [-1,1]){
 function layFace(){
  if(!selectedFace||!selectedPlane)return;
  const {axis}=selectedPlane,face=selectedFace;
- const normal=face.axis===3?section.n:planes[facePlanes[face.axis]].map(v=>v*face.sign);
+ const normal=faceNormal(face);
  if(!normal[axis]||normal.some((v,i)=>i!==axis&&v))return;
  const basis=projectedAxes(),a=(axis+1)%3,b=(axis+2)%3;
  const side=Math.abs(basis[a][2])>=Math.abs(basis[b][2])?a:b;
@@ -2141,7 +2158,7 @@ function layFace(){
 // Выбор выполняется по геометрии последнего кадра основной камеры.
 // Координаты миникарт не меняют этот снимок.
 const faceMarker=host.querySelector('#sq-face-marker');
-let faceScene=null,selectedFace=null,focusFace=false;
+let faceScene=null,focusFace=false;
 // Точка привязки хранится в мировой сетке. Грань задаёт одно из шести направлений.
 // У вершины уже есть куб, поэтому добавляем только ряды со второго.
 const branchAdd=host.querySelector('#sq-branch-add'),branchUndo=host.querySelector('#sq-branch-undo');
@@ -2416,10 +2433,12 @@ function sectionMesh(t,axes){
  return mesh;
 }
 function clearFace(){
+ const hadFace=!!selectedFace;
  selectPlane(null);
  byFace.disabled=true;
  selectedFace=null;focusFace=false;syncBranch();
  faceMarker.style.display='none';
+ if(hadFace){syncSpin();scheduleSpace()}
 }
 function faceAt(e){
  if(marksOnly||!faceScene||shape!=='cross'||mode==='grid')return null;
@@ -2506,7 +2525,7 @@ function chooseFace(hit){
     partRows.get(partId)?.row.scrollIntoView({block:'nearest'});
    }
   }
-  syncBranch();byFace.disabled=axis===3;drawFaceMarker();layFace();
+  syncBranch();byFace.disabled=axis===3;drawFaceMarker();layFace();scheduleSpace();
  }
 }
 function clickVolume(e){
@@ -2926,10 +2945,10 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
  centers();if(!preview)paintAxes(c,w,h,ox,oy,scale);
 }
 function paintSpace(state=cameraState()){
- const {mode,exactView,magnify,pan3,canvas:preview}=state;
+ const {mode,exactView,pan3,canvas:preview}=state;
  const output=preview||volume;
  if(!preview){
-  planeBar.hidden=true;axisHits.length=0;fieldContours.length=0;faceScene=null;
+  planeBar.hidden=true;axisHits.length=0;fieldContours.length=0;faceScene=layerScene=null;
   faceMarker.style.display='none';
  }
  const w=output.clientWidth;if(!w)return;
@@ -2974,8 +2993,16 @@ function paintSpace(state=cameraState()){
  const xs=edges.map(p=>p[0]),ys=edges.map(p=>p[1]);
  const xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys);
  const inset=preview?Math.min(35,Math.min(w,h)*.12):100;
- const scale=magnify*Math.min(Math.max(1,w-inset)/Math.max(1,xmax-xmin),Math.max(1,h-inset)/Math.max(1,ymax-ymin),flat?4:6);
+ const fitScale=Math.min(Math.max(1,w-inset)/Math.max(1,xmax-xmin),Math.max(1,h-inset)/Math.max(1,ymax-ymin),flat?4:6);
+ const turning=!preview&&spin?.anchor;
+ if(turning)magnify=Math.max(.45,Math.min(32,spin.scale/fitScale));
+ const scale=fitScale*(turning?magnify:state.magnify);
+ if(turning){
+  pan3.x=spin.anchor[0]-w/2+(xmin+xmax)*scale/2;
+  pan3.y=spin.anchor[1]-h/2+(ymin+ymax)*scale/2;
+ }
  const ox=w/2-(xmin+xmax)*scale/2+pan3.x,oy=h/2-(ymin+ymax)*scale/2+pan3.y;
+ if(!preview)layerScene={ox,oy,scale};
  const pt=(x,y,z)=>{const [u,v]=project(x,y,z);return [ox+u*scale,oy+v*scale]};
  const layers=list.map((l,i)=>({...l,z:i*gap-deep/2}));
  const layerAxes=[X,Y,Z];
@@ -3176,6 +3203,9 @@ function updateDiamond(){
 host.querySelector('#sq-diamond-turn').onclick=()=>{
  if(!result.hidden)setResult(false);
  if(mode==='grid')return;
+ if(selectedFace||selectedPlane){
+  stopSpin();startSpin(1,true);showViewIcon();return;
+ }
  if(mode==='diamond')diamondTurn=(diamondTurn+1)%4;
  else viewTurn=(viewTurn+1)%4;
  syncModeButtons();scheduleSpace();save();
@@ -3317,9 +3347,10 @@ function zoomUI(){
  axesButton.setAttribute('aria-pressed',String(spatial&&showAxes));
  scroller.hidden=spatial||!!zoom;zoomPane.hidden=spatial||!zoom;
  spaceMargin.hidden=!spatial&&!zoom;space.hidden=!spatial;zoomTools.hidden=spatial;
- host.querySelector('#sq-space-tools').hidden=!spatial;
  syncTools();
- depth.parentElement.hidden=shape==='cross'||mode==='front'||mode==='back';
+ const hasDepth=spatial&&shape==='layers'&&mode!=='front'&&mode!=='back';
+ host.querySelector('#sq-space-tools').hidden=!hasDepth;
+ fieldToggle.toggleAttribute('hidden',spatial&&!hasDepth);
  for(const b of shapeButtons)b.setAttribute('aria-pressed',String(spatial&&b.dataset.shape===shape));
  syncModeButtons();
  for(const b of choices.querySelectorAll('[data-direction]'))b.setAttribute('aria-pressed',String(b.dataset.direction===exactView?.key));

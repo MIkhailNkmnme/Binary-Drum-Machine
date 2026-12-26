@@ -119,6 +119,7 @@
   }
   function showName(b){
     if(!b||b===namedButton)return;
+    if(b.id==='sq-grow'&&canHover.matches)return;
     const text=buttonName(b);
     if(!text)return;
     namedButton=b;
@@ -148,6 +149,44 @@
   for(const event of ['pointerdown','pointercancel','focusout','scroll','click','close'])
     host.addEventListener(event,hideName,true);
   window.addEventListener('resize',hideName);
+  // Квадрат палитры не сдвигает ползунок. На сенсорном экране он остаётся в ряду.
+  const grow=host.querySelector('#sq-grow'),growUI=grow.parentElement,swatch=host.querySelector('#sq-grow-tint');
+  const canHover=matchMedia('(hover:hover)');
+  let swatchTimer=0;
+  function placeSwatch(){
+    if(!canHover.matches||!growUI.hasAttribute('data-swatch'))return;
+    const r=grow.getBoundingClientRect(),size=swatch.offsetWidth;
+    if(!r.width||!size)return;
+    const corners=[[r.right,r.top-size],[r.right,r.bottom],[r.left-size,r.top-size],[r.left-size,r.bottom]];
+    const fits=corners.filter(([x,y])=>x>=0&&y>=0&&x+size<=host.clientWidth&&y+size<=host.clientHeight);
+    const [x,y]=fits.find(([x,y])=>{
+      const hit=document.elementFromPoint(x+size/2,y+size/2);
+      return hit===swatch||!hit?.closest('button,input,.sq-panel');
+    })||fits[0]||[r.left,r.top>=size?r.top-size:r.bottom];
+    swatch.style.left=x+'px';swatch.style.top=y+'px';
+  }
+  function showSwatch(){
+    clearTimeout(swatchTimer);
+    growUI.setAttribute('data-swatch','');placeSwatch();
+  }
+  function hideSwatch(){
+    clearTimeout(swatchTimer);
+    swatchTimer=setTimeout(()=>{
+      if(!growUI.matches(':hover')&&!growUI.querySelector(':focus-visible')&&swatch.getAttribute('aria-expanded')!=='true')
+        growUI.removeAttribute('data-swatch');
+    },200);
+  }
+  growUI.addEventListener('pointerenter',showSwatch);
+  growUI.addEventListener('pointerleave',hideSwatch);
+  growUI.addEventListener('focusin',showSwatch);
+  growUI.addEventListener('focusout',hideSwatch);
+  new MutationObserver(()=>swatch.getAttribute('aria-expanded')==='true'?showSwatch():hideSwatch())
+    .observe(swatch,{attributes:true,attributeFilter:['aria-expanded']});
+  const levels=grow.closest('.sq-panel');
+  new MutationObserver(placeSwatch).observe(levels,{attributes:true,attributeFilter:['style','hidden']});
+  new ResizeObserver(placeSwatch).observe(levels);
+  levels.addEventListener('scroll',placeSwatch,true);
+  window.addEventListener('resize',placeSwatch);
   window.addEventListener('blur',hideName);
   window.addEventListener('keydown',hideName,true);
   // Списки хранят значения и прежние обработчики. Все варианты видны одновременно.
@@ -586,10 +625,11 @@
         const vw=widthOf(views),rw=widthOf(rotation);
         const gap=vw&&rw?38:0,total=vw+rw+gap,w=host.clientWidth;
         const stacked=total>w-70;
-        const fieldEdge=fieldPanel.hidden?lastSize.get(fieldPanel)?.left??w:fieldPanel.offsetLeft;
+        const oldField=host.querySelector('#sq-scale-toggle').hidden?null:lastSize.get(fieldPanel);
+        const fieldEdge=fieldPanel.hidden?oldField?.left??w:fieldPanel.offsetLeft;
         const beside=!stacked&&total<=fieldEdge-72;
         const right=beside?fieldEdge-38:w-34;
-        const fieldTop=fieldPanel.hidden?lastSize.get(fieldPanel)?.top??height:fieldPanel.offsetTop;
+        const fieldTop=fieldPanel.hidden?oldField?.top??height:fieldPanel.offsetTop;
         const bottom=beside?height-6:Math.min(height-6,fieldTop-6);
         x=Math.max(32,right-panel.offsetWidth-(panel===rotation&&!stacked?vw+gap:0));
         const viewHeight=views.offsetHeight||lastSize.get(views)?.height||0;
@@ -895,7 +935,7 @@
     if(!headerless)handle.ondblclick=e=>{if(!toggle.contains(e.target)){pos=initial();fold();save()}};
     if(grip)grip.onclick=e=>{if(e.detail===0)toggle.click()};
     load();
-    if(['build','section','views','rotation'].includes(id))new MutationObserver(fold).observe(visibility,{attributes:true,attributeFilter:['hidden']});
+    if(visibility)new MutationObserver(fold).observe(visibility,{attributes:true,attributeFilter:['hidden']});
     compact.addEventListener('change',load);
     matchMedia('(orientation:portrait)').addEventListener('change',()=>{if(compact.matches)load()});
     const observer=new ResizeObserver(()=>{
