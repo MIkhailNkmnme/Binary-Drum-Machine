@@ -275,15 +275,19 @@
   const perimeter=document.createElement('div');
   perimeter.id='sq-perimeter';host.append(perimeter);
   const zoomKeys=host.querySelector('#sq-zoom-keys');
-  const movable=[...host.querySelectorAll('#sq-corner button,#sq-rail>button,#sq-zoom-keys,#sq-views-panel button,#sq-rotation-panel button')];
+  // Ракурсы, замок и вращение всегда остаются в своих рядах, в том числе
+  // при загрузке старой раскладки с вынесенными к краям кнопками.
+  for(const b of host.querySelectorAll('#sq-views-panel button,#sq-rotation-panel button'))b.dataset.origin='view';
+  const movable=[...host.querySelectorAll('#sq-corner button,#sq-rail>button,#sq-zoom-keys')];
+  const panelGestures=new Map();
   const movableAt=el=>el.closest('.sq-zoom-keys')||el.closest('button');
   for(const b of zoomKeys.children)b.dataset.origin='rail';
   const origins=new Map();
   for(const b of movable){
-    const parent=b.closest('#sq-corner,#sq-rail,#sq-views-panel,#sq-rotation-panel');
+    const parent=b.closest('#sq-corner,#sq-rail');
     const marker=document.createComment('');b.before(marker);
     origins.set(b,{parent,marker});
-    b.dataset.origin=parent===rail?'rail':parent===corner?'menu':'view';
+    b.dataset.origin=parent===rail?'rail':'menu';
   }
   const buttonId=b=>b.id||b.dataset.mode||b.dataset.shape||'wave'+b.dataset.wave;
   const relayout=new Map();
@@ -361,6 +365,11 @@
     if(!g||e.pointerId!==g.id)return;
     moving=null;
     const b=g.button;
+    if(g.pair){
+      g.pair.finish(g,e);
+      skipClick=b;
+      return;
+    }
     if(!g.ghost){
       if(e.type==='pointerup'&&e.pointerType==='touch'&&b.dataset.origin==='menu'){b.click();skipClick=b}
       return;
@@ -385,14 +394,21 @@
     const button=movableAt(e.target);
     skipClick=null;
     if(!origins.has(button)||e.button!==0||!e.isPrimary||moving)return;
-    if(e.altKey&&button.closest('#sq-views-panel,#sq-rotation-panel'))return;
     if(button===panKey&&e.pointerType==='touch')return;
-    moving={button,id:e.pointerId,x:e.clientX,y:e.clientY,pinned:!!button.dataset.dockEdge};
+    moving={button,id:e.pointerId,x:e.clientX,y:e.clientY,pinned:!!button.dataset.dockEdge,
+      pair:panelGestures.get(button),rect:button.getBoundingClientRect()};
     (e.target.closest('button')||button).setPointerCapture(e.pointerId);
   },true);
   host.addEventListener('pointermove',e=>{
     if(moving?.id!==e.pointerId)return;
     const {button,x,y}=moving;
+    if(moving.pair){
+      const dx=e.clientX-x,dy=e.clientY-y;
+      if(!moving.dragged&&Math.hypot(dx,dy)<5)return;
+      moving.dragged=true;
+      moving.pair.move(moving.rect.left+dx,moving.rect.top+dy);
+      return;
+    }
     if(!moving.ghost){
       if(Math.hypot(e.clientX-x,e.clientY-y)<6)return;
       if(button.id==='sq-pan')button.dispatchEvent(new Event('dockpan'));
@@ -601,6 +617,30 @@
       anchor.setAttribute('data-paired','');
       anchor.style.left=(x-bar.left)+'px';anchor.style.top=(y-bar.top)+'px';
     }
+    function attachCorner(right,below){
+      if(id!=='section')return;
+      panel.toggleAttribute('data-from-right',right);
+      panel.toggleAttribute('data-from-bottom',below);
+    }
+    // При переносе за значок оставляем всю группу в окне. Если она уже
+    // не помещается с прежней стороны, пробуем противоположную.
+    function followButton(){
+      const bw=anchor.offsetWidth,bh=anchor.offsetHeight;
+      const w=host.clientWidth-bw,h=host.clientHeight-bh;
+      const x=w*pos.bx,y=h*pos.by;
+      const width=panel.offsetWidth,height=panel.offsetHeight;
+      function origin(p,available,size,button,after){
+        if(p<size&&available-p>=size)after=false;
+        else if(available-p<size&&p>=size)after=true;
+        const start=after?0:button;
+        return [Math.max(start,Math.min(available-size+start,after?p-size:p+button)),after];
+      }
+      const [left,right]=origin(x,w,width,bw,pos.right);
+      const [top,below]=origin(y,h,height,bh,pos.below);
+      panel.style.left=left+'px';panel.style.top=top+'px';
+      panel.style.right=panel.style.bottom='auto';
+      pos.right=right;pos.below=below;
+    }
     function layout(){
       if(panel===fieldPanel)refreshInsets();
       if(panel.hidden){
@@ -608,7 +648,7 @@
           const w=host.clientWidth-anchor.offsetWidth,h=host.clientHeight-anchor.offsetHeight;
           // В старых раскладках у скрытых групп ещё нет координат кнопок.
           const slot=panels.indexOf(panel);
-          placeButton(Math.round(w*(pos.bx??0)),pos.by==null?Math.min(h,34+slot*(anchor.offsetHeight+2)):Math.round(h*pos.by));
+          placeButton(w*(pos.bx??0),pos.by==null?Math.min(h,34+slot*(anchor.offsetHeight+2)):h*pos.by);
         }
         return;
       }
@@ -617,13 +657,14 @@
       }
       layoutPanel();
       if(!anchor||anchor.hidden)return;
+      if(pos.follow)followButton();
       const bw=anchor.offsetWidth,bh=anchor.offsetHeight,w=host.clientWidth,h=host.clientHeight;
       let r=panel.getBoundingClientRect();
       if(panel===fieldPanel&&!pos.detached&&r.right+bw>w){
         panel.style.left=Math.max(0,w-r.width-bw)+'px';r=panel.getBoundingClientRect();
       }
-      const atRight=(panel===fieldPanel&&!pos.detached||r.left<bw)&&r.right+bw<=w;
-      const below=r.top<bh&&r.bottom+bh<=h;
+      const atRight=((pos.right??(panel===fieldPanel&&!pos.detached))||r.left<bw)&&r.right+bw<=w;
+      const below=(pos.below||r.top<bh)&&r.bottom+bh<=h;
       if(!atRight&&r.left<bw){panel.style.left=bw+'px';r=panel.getBoundingClientRect()}
       if(!below&&r.top<bh){
         panel.style.bottom='auto';panel.style.top=bh+'px';panel.style.maxHeight=(h-bh)+'px';
@@ -631,12 +672,14 @@
       }
       const x=atRight?r.right:r.left-bw,y=below?r.bottom:r.top-bh;
       lastSize.set(panel,r);
+      attachCorner(atRight,below);
       placeButton(x,y);
       pos.bx=limit(x/Math.max(1,w-bw));pos.by=limit(y/Math.max(1,h-bh));
     }
     function layoutPanel(){
       if(panel.hasAttribute('data-attached')){
         panel.removeAttribute('data-attached');panel.style.removeProperty('max-width');
+        panel.style.removeProperty('--attached-width');
         panel.removeAttribute('data-from-right');panel.removeAttribute('data-from-bottom');
       }
       if(headerless){
@@ -644,6 +687,11 @@
         refreshInsets();
       }
       if(pos.docked){dock();return}
+      if(pos.follow){
+        panel.style.maxHeight=Math.max(0,host.clientHeight-anchor.offsetHeight)+'px';
+        panel.removeAttribute('data-up');
+        return;
+      }
       if(headerless){
         const [w,,top]=area();
         panel.style.maxHeight='calc(100% - '+(top+bottomRail())+'px)';
@@ -689,6 +737,8 @@
         const data=kvCatalog.start?kvCatalog.start.panels?.[id]:JSON.parse(localStorage.getItem(key()));
         if(data&&Number.isFinite(data.x)&&Number.isFinite(data.y))
           pos={x:limit(data.x),y:limit(data.y),closed:!!data.closed,hidden:!!data.hidden,bx:Number.isFinite(data.bx)?limit(data.bx):undefined,by:Number.isFinite(data.by)?limit(data.by):undefined,
+            right:typeof data.right==='boolean'?data.right:undefined,below:data.below===true,
+            follow:!!visibility&&!!data.follow&&Number.isFinite(data.bx)&&Number.isFinite(data.by),
             detached:!!data.detached,docked:headerless&&data.docked===true};
       }catch{}
       if(id==='settings')pos.closed=kvCatalog.resume?!kvCatalog.resume.settingsOpen:panel.hidden;
@@ -699,12 +749,19 @@
       kvCatalog.positions[id]=pos;
       if(!kvCatalog.initial)try{localStorage.setItem(key(),JSON.stringify(pos))}catch{}
     }
-    function move(x,y){
+    function detach(){
+      if(visibility&&!panel.hidden){
+        const r=panel.getBoundingClientRect(),b=anchor.getBoundingClientRect();
+        pos.right=b.left>r.left;pos.below=b.top>r.top;
+      }
       if(anchor?.dataset.dockEdge){
         pinButton(anchor,null);
         if(!kvCatalog.initial)try{localStorage.setItem(cornerKey,JSON.stringify(docks))}catch{}
       }
       pos.docked=false;pos.detached=true;
+    }
+    function move(x,y){
+      detach();pos.follow=false;
       const w=Math.max(0,host.clientWidth-panel.offsetWidth);
       if(w)pos.x=limit(x/w);
       const [,h,top]=area();
@@ -713,7 +770,7 @@
     }
     const raise=()=>panel.style.zIndex=String(++front);
     if(anchor)anchor.addEventListener('dockchange',()=>{
-      pos.detached=false;pos.docked=headerless;
+      pos.detached=false;pos.docked=headerless;pos.follow=false;
       if(id==='settings'&&!anchor.dataset.dockEdge)anchor.removeAttribute('data-paired');
       raise();layout();save();
     });
@@ -732,12 +789,68 @@
         }
       },true);
     }else if(toggle)toggle.onclick=()=>{pos.closed=!pos.closed;fold();save()};
-    if(visibility)visibility.onclick=()=>{
-      if(panel.hidden)raise();
-      if(headerless)pos.closed=!pos.closed;
-      else pos.hidden=!pos.hidden;
-      fold();save();
-    };
+    if(visibility){
+      visibility.setAttribute('aria-description','Перетащить вместе с группой. Двойное нажатие переносит значок к верхнему или нижнему углу.');
+      visibility.onclick=()=>{
+        if(panel.hidden)raise();
+        if(headerless)pos.closed=!pos.closed;
+        else pos.hidden=!pos.hidden;
+        fold();save();
+      };
+      function moveByButton(x,y){
+        if(!pos.follow){
+          detach();pos.follow=true;
+        }
+        pos.bx=limit(x/Math.max(1,host.clientWidth-anchor.offsetWidth));
+        pos.by=limit(y/Math.max(1,host.clientHeight-anchor.offsetHeight));
+        raise();layout();
+      }
+      function flipCorner(){
+        if(panel.hidden)return;
+        const r=panel.getBoundingClientRect(),b=anchor.getBoundingClientRect();
+        const below=b.top<r.top,right=b.left>r.left;
+        const y=below?r.bottom:r.top-b.height;
+        if(y<topRail()||y+b.height>host.clientHeight-bottomRail())return;
+        const obstacles=[rail,fieldTitle,...movable,...panels].filter(el=>el!==anchor&&el!==panel&&!el.hidden)
+          .map(el=>(el.hasAttribute('data-collapsed')?el.querySelector('#sq-cut'):el).getBoundingClientRect());
+        for(const side of [right,!right]){
+          const x=side?r.right:r.left-b.width;
+          if(x<0||x+b.width>host.clientWidth)continue;
+          if(obstacles.some(q=>q.width&&q.height&&x<q.right&&x+b.width>q.left&&y<q.bottom&&y+b.height>q.top))continue;
+          if(anchor.dataset.dockEdge){detach();pos.follow=true}
+          pos.below=below;pos.right=side;
+          pos.bx=limit(x/Math.max(1,host.clientWidth-b.width));
+          pos.by=limit(y/Math.max(1,host.clientHeight-b.height));
+          layout();save();return;
+        }
+      }
+      let hideTimer=0,lastOpen=-Infinity;
+      function cancelHide(){clearTimeout(hideTimer);hideTimer=0}
+      panelGestures.set(visibility,{
+        move(x,y){
+          cancelHide();lastOpen=-Infinity;
+          moveByButton(x,y);
+        },
+        finish(g,e){
+          if(g.dragged){save();return}
+          if(e.type!=='pointerup')return;
+          if(hideTimer||e.timeStamp-lastOpen<300){
+            cancelHide();lastOpen=-Infinity;
+            flipCorner();return;
+          }
+          if(panel.hidden||panel.hasAttribute('data-preview')){
+            lastOpen=e.timeStamp;visibility.click();
+          }else{
+            // Двойное нажатие меняет угол без промежуточного сворачивания.
+            hideTimer=setTimeout(()=>{
+              hideTimer=0;
+              if(!panel.hidden&&!visibility.hidden)visibility.click();
+            },300);
+          }
+        }
+      });
+      panel.addEventListener('pointerdown',cancelHide);
+    }
     let moved=false;
     if(headerless)panel.addEventListener('click',e=>{
       if(moved&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
