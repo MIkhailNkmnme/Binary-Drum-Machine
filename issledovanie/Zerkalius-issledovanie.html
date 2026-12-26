@@ -1,3 +1,4 @@
+<!-- v0.246 · 26.12.2026 · Стрелки скорости вращения в Кватроскопе. -->
 <!-- v0.245 · 26.12.2026 · Четыре позиции клетки в 3D Кватроскопа. -->
 <!-- v0.244 · 26.12.2026 · Восстановление геометрии при сбросе кадропуска. -->
 <!-- v0.243 · 26.12.2026 · Выбор заливки граней в Кватроскопе. -->
@@ -164,7 +165,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.245</title>
+<title>Zerkalius Исследования · v0.246</title>
 <style>
   :root{ --bg:#12141a; --panel:#1a1d26; --line:#2b3040; --fg:#d8dce6; --dim:#7d8598;
     --up:#7cd4ff; --dn:#ffcf6b; --mem:#ff5d5d; --pink:#ff8a8a; --gold:#ffcc00; }
@@ -346,8 +347,8 @@
 <section class="novoe" id="recent" aria-labelledby="recent-title">
   <div><h2 class="sub nv-h" id="recent-title">Новые публикации</h2>
   <ol>
-    <li><span class="nv-title"><a href="kvadrotron/?v=090#pyramid256"><img class="nv-thumb" src="kvadrotron/pyramid-256.png" width="60" height="39" alt="">Кватроскоп · Пирамида на 256 рядах и две проекции</a> · <a href="#kvadrotron-phases">Фазы обеих шахматок</a></span> <time datetime="2026-12-26">26.12.2026</time></li>
-    <li><span class="nv-title"><a href="kvadrotron/?v=090#atlas"><img class="nv-thumb" src="kvadrotron/preview.svg" width="60" height="39" loading="lazy" alt="">Кватроскоп · Карта всех рамок от 1×1 до 256×256</a></span> <time datetime="2026-12-26">26.12.2026</time></li>
+    <li><span class="nv-title"><a href="kvadrotron/?v=091#pyramid256"><img class="nv-thumb" src="kvadrotron/pyramid-256.png" width="60" height="39" alt="">Кватроскоп · Пирамида на 256 рядах и две проекции</a> · <a href="#kvadrotron-phases">Фазы обеих шахматок</a></span> <time datetime="2026-12-26">26.12.2026</time></li>
+    <li><span class="nv-title"><a href="kvadrotron/?v=091#atlas"><img class="nv-thumb" src="kvadrotron/preview.svg" width="60" height="39" loading="lazy" alt="">Кватроскоп · Карта всех рамок от 1×1 до 256×256</a></span> <time datetime="2026-12-26">26.12.2026</time></li>
     <li><span class="nv-title"><a href="kvadrotron/"><img class="nv-thumb" src="kvadrotron/preview.svg" width="60" height="39" loading="lazy" alt="">Кватроскоп · Две шахматки и слои пирамиды в 3D</a></span> <time datetime="2026-12-25">25.12.2026</time></li>
     <li><span class="nv-title"><a href="rhomb-palette/"><img class="nv-thumb" src="rhomb-palette/palette.png" width="60" height="39" loading="lazy" alt="">Палитра Бит-маятника · Уровни, разряды и «Микс»</a></span> <time datetime="2026-12-24">24.12.2026</time></li>
     <li><span class="nv-title"><a href="../mayatnik/level-scale.html?v=1166&amp;lockRows=1&amp;display=excel&amp;n=256&amp;stage=7&amp;vertical=1&amp;up=1&amp;binary=1&amp;ones=1&amp;fit=0&amp;h=16&amp;bands=single&amp;checker=1&amp;flow=up&amp;first=msb&amp;colors=1&amp;topRow=1">Шкала вложенной чётности · Шахматка и XOR</a></span> <time datetime="2026-12-24">24.12.2026</time></li>
@@ -430,7 +431,7 @@
     <li><span class="nv-title"><a href="#mayatnik-boka"><img class="nv-thumb" src="mayatnik-boka-povtor.png" width="60" height="39" loading="lazy" decoding="async" alt="">7.5. Маятник: одинаковые узоры по бокам по всей длине</a></span> <time datetime="2026-10-20">20.10.2026</time></li>
     <li><span class="nv-title"><a href="#mayatnik-zerkala"><img class="nv-thumb" src="mayatnik-podsvetka-2.png" width="60" height="39" loading="lazy" decoding="async" alt="">7.4. Маятник: подсветка, зеркало в чёрных треугольниках и застывшая зона</a></span> <time datetime="2026-10-17">17.10.2026</time></li>
   </ol></div>
-  <div class="nv-pic"><a class="nv-image-link" href="kvadrotron/?v=090#pyramid256"><img src="kvadrotron/pyramid-256.png" alt="Пирамида на 256 рядах с проекциями девяти уровней"></a><video class="nv-video" controls playsinline muted loop preload="metadata" hidden></video></div>
+  <div class="nv-pic"><a class="nv-image-link" href="kvadrotron/?v=091#pyramid256"><img src="kvadrotron/pyramid-256.png" alt="Пирамида на 256 рядах с проекциями девяти уровней"></a><video class="nv-video" controls playsinline muted loop preload="metadata" hidden></video></div>
 </section>
 
 <nav id="toc" aria-labelledby="toc-title">
@@ -467,22 +468,22 @@
     <li id="zero-pair-paint"><b><a href="zero-pair-one/paint.html">Чёткая раскраска обычного маятника</a></b> <time datetime="2026-12-18">18.12.2026</time>. На кадре 160 два правила пустоты убирают 45 402 нуля. Все 126 506 единиц остаются на месте. Сравнение четырёх вариантов.</li>
     <li id="zero-pair-one"><b><a href="zero-pair-one/">0 на 0 → 1 · другой маятник</a></b> <time datetime="2026-12-18">18.12.2026</time>. На кадре 5 первые 138 встреч нулей меняют 9 062 клетки. Карта отличий, баланс и график до кадра 2 049.</li>
     <li id="kvadrotron-phases">
-      <b><a href="kvadrotron/?v=090#pyramid256">Кватроскоп · Пирамида на 256 рядах</a></b> <time datetime="2026-12-26">26.12.2026</time> · Черновик.
+      <b><a href="kvadrotron/?v=091#pyramid256">Кватроскоп · Пирамида на 256 рядах</a></b> <time datetime="2026-12-26">26.12.2026</time> · Черновик.
       На первой шахматке видны девять уровней от 1×1 до 256×256. Снизу показан вид сверху по столбцам, справа — вид по строкам. Число на пересечении полос обозначает размер рамки. Бит равен единице при нечётном числе единиц в рамке.
       <p>Ромб‑2 · <a href="../mayatnik/romb-2.html?v=1235&amp;kvgrid=grid">Сетка от верхней вершины</a> · Сравнить с кадром без разметки
         <a href="../mayatnik/romb-2.html?v=1235&amp;kvgrid=xor">XOR</a> · <a href="../mayatnik/romb-2.html?v=1235&amp;kvgrid=and">AND</a> · <a href="../mayatnik/romb-2.html?v=1235&amp;kvgrid=xnor">XNOR</a>.</p>
       <table aria-label="Фазы кадропуска по шахматкам">
         <thead><tr><th scope="col">Фазы кадропуска</th><th scope="col">Шахматка 1</th><th scope="col">Шахматка 2</th></tr></thead>
         <tbody>
-          <tr><th scope="row">1 · Снизу слева</th><td><a href="kvadrotron/?v=090#phase-1-1">↙ Фаза 1</a></td><td><a href="kvadrotron/?v=090#phase-2-1">↙ Фаза 1</a></td></tr>
-          <tr><th scope="row">2 · Сверху справа</th><td><a href="kvadrotron/?v=090#phase-1-2">↗ Фаза 2</a></td><td><a href="kvadrotron/?v=090#phase-2-2">↗ Фаза 2</a></td></tr>
-          <tr><th scope="row">3 · Снизу справа</th><td><a href="kvadrotron/?v=090#phase-1-3">↘ Фаза 3</a></td><td><a href="kvadrotron/?v=090#phase-2-3">↘ Фаза 3</a></td></tr>
-          <tr><th scope="row">4 · Сверху слева</th><td><a href="kvadrotron/?v=090#phase-1-4">↖ Фаза 4</a></td><td><a href="kvadrotron/?v=090#phase-2-4">↖ Фаза 4</a></td></tr>
+          <tr><th scope="row">1 · Снизу слева</th><td><a href="kvadrotron/?v=091#phase-1-1">↙ Фаза 1</a></td><td><a href="kvadrotron/?v=091#phase-2-1">↙ Фаза 1</a></td></tr>
+          <tr><th scope="row">2 · Сверху справа</th><td><a href="kvadrotron/?v=091#phase-1-2">↗ Фаза 2</a></td><td><a href="kvadrotron/?v=091#phase-2-2">↗ Фаза 2</a></td></tr>
+          <tr><th scope="row">3 · Снизу справа</th><td><a href="kvadrotron/?v=091#phase-1-3">↘ Фаза 3</a></td><td><a href="kvadrotron/?v=091#phase-2-3">↘ Фаза 3</a></td></tr>
+          <tr><th scope="row">4 · Сверху слева</th><td><a href="kvadrotron/?v=091#phase-1-4">↖ Фаза 4</a></td><td><a href="kvadrotron/?v=091#phase-2-4">↖ Фаза 4</a></td></tr>
         </tbody>
       </table>
       Для сравнения фаз у обеих шахматок по 384 ряда. На второй шахматке рамка 256×256 занимает ряды 129–384. Здесь достаточно одной единицы в рамке. Цвет показывает её положение, нули остаются пустыми. Внизу слева выберите длину цикла и нажмите ▶. Кнопки по бокам от ▶ делают один шаг. Ползунок выбирает кадр и ставит воспроизведение на паузу. Крайняя левая кнопка ↺ останавливает плеер и восстанавливает исходное построение даже на отметке 1. Выбор рядов, уровни и заливка сохраняются. В 3D сохраняется тот же кадр.
     </li>
-    <li id="kvadrotron"><b><a href="kvadrotron/?v=090">Кватроскоп</a></b> <time datetime="2026-12-26">26.12.2026</time>. Пирамида от 1 до 512 рядов на двух шахматках. <a href="kvadrotron/?v=090#bits8">3D · Цифры на гранях 1×1 · 8 рядов</a>. Кнопка «01» рядом с осями показывает каждую клетку первого уровня как блок 2×2. Три свободные позиции обозначены тонкими рёбрами. В кадропуске единица движется по четырём позициям, исходный ноль остаётся внизу слева. Для выбора заливки от 0 до 100% наведите указатель на «1/2» или удерживайте эту кнопку. Она управляет всеми уровнями. Жёлтый номер меняет обе шахматки одного уровня, синий и зелёный квадраты меняют каждую отдельно. <a href="kvadrotron/?v=090#atlas">Карта всех 256 размеров рамок</a> · <a href="kvadrotron/?v=090#frames">Кадропуск на девяти уровнях</a> · <a href="kvadrotron/?v=090#transfer">Четыре положения единицы</a> · <a href="kvadrotron/?v=090#transfer8">Восемь шагов с нулями на пройденных местах</a>. Откройте миниатюру, чтобы рассмотреть выбранный размер в таблице и 3D. Центры клеток на левой и верхней границах входят в рамку, на правой и нижней остаются снаружи.</li>
+    <li id="kvadrotron"><b><a href="kvadrotron/?v=091">Кватроскоп</a></b> <time datetime="2026-12-26">26.12.2026</time>. Пирамида от 1 до 512 рядов на двух шахматках. <a href="kvadrotron/?v=091#bits8">3D · Цифры на гранях 1×1 · 8 рядов</a>. Кнопка «01» рядом с осями показывает каждую клетку первого уровня как блок 2×2. Три свободные позиции обозначены тонкими рёбрами. В кадропуске единица движется по четырём позициям, исходный ноль остаётся внизу слева. Стрелки по краям шкалы вращения и клавиши ← и → меняют скорость на 1°/с или на один шаг симметрии за кадр. Для выбора заливки от 0 до 100% наведите указатель на «1/2» или удерживайте эту кнопку. Она управляет всеми уровнями. Жёлтый номер меняет обе шахматки одного уровня, синий и зелёный квадраты меняют каждую отдельно. <a href="kvadrotron/?v=091#atlas">Карта всех 256 размеров рамок</a> · <a href="kvadrotron/?v=091#frames">Кадропуск на девяти уровнях</a> · <a href="kvadrotron/?v=091#transfer">Четыре положения единицы</a> · <a href="kvadrotron/?v=091#transfer8">Восемь шагов с нулями на пройденных местах</a>. Откройте миниатюру, чтобы рассмотреть выбранный размер в таблице и 3D. Центры клеток на левой и верхней границах входят в рамку, на правой и нижней остаются снаружи.</li>
     <li id="rhomb-palette"><b><a href="rhomb-palette/">Палитра Бит-маятника</a></b> <time datetime="2026-12-24">24.12.2026</time>. Как выбрать уровни и разряды в ленте, сохранить цвета и собрать <a href="rhomb-palette/#mix">«Микс» на 16 уровнях</a>.</li>
     <li id="level-scale"><b><a href="../mayatnik/level-scale.html?v=1166">Шкала вложенной чётности</a></b> <time datetime="2026-12-24">24.12.2026</time>. <a href="../mayatnik/level-scale.html?v=1166&amp;lockRows=1&amp;display=excel&amp;n=256&amp;stage=7&amp;vertical=1&amp;up=1&amp;binary=1&amp;ones=1&amp;fit=0&amp;h=16&amp;bands=single&amp;checker=1&amp;flow=up&amp;first=msb&amp;colors=1&amp;topRow=1">Вид сверху</a>, сложение строк XOR и поиск по диагоналям.</li>
     <li id="orbit-player"><b><a href="player/">Универсальный проигрыватель Ромба‑2</a></b> <time datetime="2026-12-25">25.12.2026</time>. ЧБ с первого кадра, разряды вокруг центрального ромба, просмотр в обе стороны. <a href="player/?frame=1073">Кадр 1073</a> и <a href="player/?frame=1050673">возврат ЧБ</a>.</li>

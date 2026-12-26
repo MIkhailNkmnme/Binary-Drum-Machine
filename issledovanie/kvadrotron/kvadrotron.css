@@ -1,4 +1,4 @@
-/* Кватроскоп v0.090 · таблица и пространственные виды. */
+/* Кватроскоп v0.091 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -171,7 +171,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-shapes-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 6px)/3))}
 #sq-shapes-toggle,#sq-shapes-panel{--link-color:#eda8d6}
 #sq-rotation-toggle,#sq-rotation-panel{--link-color:#85e1d7}
-#sq-rotation-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 12px)/8))}
+#sq-rotation-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 16px)/10))}
 #controls-rotation{overflow:hidden}
 #sq-lock svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
 
@@ -316,6 +316,10 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 .sq-view-pair:nth-child(6){--c:#83deac}
 #sq-shapes-panel .sq-view-shapes{--c:#eda8d6}
 #sq-spin-tools{--c:#85e1d7;align-items:center}
+#scale-squares-25 #sq-spin-tools [data-speed-delta][aria-disabled=true]{opacity:.45;cursor:default}
+#sq-spin-tools [data-speed-delta] svg{
+ width:60%;height:60%;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round
+}
 #sq-speed-scale{
  --mark:50%;
  display:flex;gap:var(--group-gap);position:relative;touch-action:none;

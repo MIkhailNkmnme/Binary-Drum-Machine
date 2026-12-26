@@ -1,4 +1,4 @@
-// Кватроскоп v0.090 · таблица и пространственные проекции.
+// Кватроскоп v0.091 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -703,6 +703,9 @@ const cutButton=cutBar.querySelector('#sq-cut'),byFace=cutBar.querySelector('#sq
 const cutStep=cutBar.querySelector('#sq-cut-step'),cutFlip=cutBar.querySelector('#sq-cut-flip');
 const spinButton=host.querySelector('#sq-spin'),spinSpeed=host.querySelector('#sq-spin-speed');
 const speedScale=host.querySelector('#sq-speed-scale');
+const speedArrows=host.querySelectorAll('[data-speed-delta]');
+// При переходе через ноль сохраняем выбранную единицу измерения.
+let perFrame=false;
 let speedDrag=null,suppressSpeedClick=false;
 const spinUnit=host.querySelector('#sq-spin-unit'),spinStep=host.querySelector('#sq-spin-step');
 const waves=[...host.querySelectorAll('[data-wave]')];
@@ -1008,6 +1011,7 @@ function restoreTools(m){
  degreesPerSecond=Number.isInteger(m.degreesPerSecond)&&Math.abs(m.degreesPerSecond)<=43200?m.degreesPerSecond:30;
  if(degreesPerSecond)lastSpeed=degreesPerSecond;
  frameSteps=[-2,-1,1,2].includes(m.frameSteps)?m.frameSteps:0;
+ perFrame=!!frameSteps||(m.perFrame===true&&degreesPerSecond===0);
  setTurnDegrees(Number.isInteger(m.turnDegrees)?m.turnDegrees:90);
  period=360;periodCache=null;syncSpeed();syncCut();
  growDown=m.growDown===true;reflect=m.reflect===true;
@@ -1022,7 +1026,7 @@ function restoreTools(m){
  assembly=null;
 }
 function toolState(){
- return {allFrames,frameStep,frameRange,solidBits,faceBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
+ return {allFrames,frameStep,frameRange,solidBits,faceBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,perFrame,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
   mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2]};
 }
 function copyLevels(){
@@ -2647,12 +2651,17 @@ function displaySpeed(value){
  speedScale.style.setProperty('--mark',(50+50*speed/max)+'%');
 }
 function syncSpeed(){
- const discrete=speedDrag?.discrete??!!frameSteps;
+ const discrete=perFrame;
  // В режиме °/с шкала рассчитана на 60 кадров/с. Точное совпадение привязано к кадру.
  const max=2*period*(discrete?1:60);
  spinSpeed.min=-max;spinSpeed.max=max;spinSpeed.step=discrete?period:1;
  degreesPerSecond=Math.max(-120*period,Math.min(120*period,degreesPerSecond));
  spinSpeed.value=discrete?frameSteps*period:degreesPerSecond;
+ for(const b of speedArrows){
+  const direction=Number(b.dataset.speedDelta);
+  b.setAttribute('aria-label',(direction<0?'Уменьшить':'Увеличить')+' скорость вращения на '+(discrete?period+'° за кадр':'1°/с'));
+  b.setAttribute('aria-disabled',String(direction*spinSpeed.valueAsNumber>=max));
+ }
  displaySpeed(spinSpeed.valueAsNumber);
  spinSpeed.setAttribute('aria-label',discrete?'Градусов за кадр, шаг '+period+'°, минус меняет направление':
    'Градусов в секунду, до '+max+' при 60 кадрах/с. Минус меняет направление');
@@ -2673,7 +2682,7 @@ function spinEnabled(){return spinWanted&&!!(frameSteps||degreesPerSecond)}
 function syncSpin(){
  const active=spinEnabled();
  const name=selectedFace?'выбранной грани':selectedPlane?facePlanes[selectedPlane.axis]:cutName;
- spinButton.setAttribute('aria-label',(active?'Остановить вращение':'Вращать вокруг нормали к '+name)+(frameSteps?' · Дискретно, градусов за кадр':' · Скорость в градусах в секунду'));
+ spinButton.setAttribute('aria-label',(active?'Остановить вращение':'Вращать вокруг нормали к '+name)+(perFrame?' · Дискретно, градусов за кадр':' · Скорость в градусах в секунду'));
  spinButton.setAttribute('aria-pressed',String(active));
  spinButton.textContent=active?'Ⅱ':'↻';
 }
@@ -2685,7 +2694,10 @@ function toggleSpin(){
  if(viewLocked||mode==='grid')return;
  spinWanted=!spinEnabled();
  if(spinWanted){
-  if(!frameSteps&&!degreesPerSecond){degreesPerSecond=lastSpeed;syncSpeed()}
+  if(!frameSteps&&!degreesPerSecond){
+   if(perFrame)frameSteps=1;else degreesPerSecond=lastSpeed;
+   syncSpeed();
+  }
   scheduleSpace();
  }else pauseSpin();
  syncSpin();save();
@@ -2751,7 +2763,8 @@ spinButton.onclick=toggleSpin;
 spinUnit.onclick=()=>{
  const sign=Math.sign(frameSteps||degreesPerSecond)||1;
  if(frameSteps)degreesPerSecond=sign*(Math.abs(degreesPerSecond)||30);
- frameSteps=frameSteps?0:sign;
+ perFrame=!perFrame;
+ frameSteps=perFrame?sign:0;
  commitSpeed();
 };
 function commitSpeed(){
@@ -2761,6 +2774,7 @@ function commitSpeed(){
  syncSpeed();save();
 }
 function changeSpeed(value,discrete){
+ perFrame=discrete;
  if(discrete&&value)frameSteps=Math.sign(value)*(Math.abs(value)>=period*1.5?2:1);
  else{
   frameSteps=0;degreesPerSecond=value;
@@ -2769,10 +2783,31 @@ function changeSpeed(value,discrete){
 spinSpeed.oninput=()=>displaySpeed(spinSpeed.valueAsNumber);
 spinSpeed.onchange=()=>{
  const v=spinSpeed.valueAsNumber;
- if(Number.isInteger(v))changeSpeed(Math.max(Number(spinSpeed.min),Math.min(Number(spinSpeed.max),v)),!!frameSteps);
+ if(Number.isInteger(v))changeSpeed(Math.max(Number(spinSpeed.min),Math.min(Number(spinSpeed.max),v)),perFrame);
  commitSpeed();
 };
 spinSpeed.onkeydown=e=>{if(e.key==='Enter')spinSpeed.blur()};
+function stepSpeed(direction){
+ if(speedDrag)return;
+ const value=spinSpeed.valueAsNumber;
+ const base=Number.isInteger(value)?value:(perFrame?frameSteps*period:degreesPerSecond);
+ const next=Math.max(Number(spinSpeed.min),Math.min(Number(spinSpeed.max),base+direction*Number(spinSpeed.step)));
+ if(next===value&&value===(perFrame?frameSteps*period:degreesPerSecond))return;
+ changeSpeed(next,perFrame);
+ commitSpeed();
+}
+for(const b of speedArrows)b.onclick=()=>stepSpeed(Number(b.dataset.speedDelta));
+window.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||speedDrag||
+    mode==='grid'||!result.hidden||!overview.hidden||host.querySelector('dialog[open]'))return;
+ const direction=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;
+ if(!direction)return;
+ const field=e.target===document.body||e.target===volume||e.target===space;
+ if(!field&&!e.target.closest?.('#sq-spin-tools,#sq-rotation-toggle'))return;
+ if(field&&host.querySelector('#sq-rotation-panel').hidden)return;
+ e.preventDefault();
+ stepSpeed(direction);
+});
 // Показатели шага и волн входят в общую шкалу, у них нет команды по клику.
 speedScale.onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0||speedDrag||e.altKey)return;
@@ -2781,7 +2816,7 @@ speedScale.onpointerdown=e=>{
  const key=e.target.closest('button,input')||speedScale;
  if(document.activeElement!==key&&host.contains(document.activeElement))document.activeElement.blur();
  const r=speedScale.getBoundingClientRect();
- speedDrag={id:e.pointerId,key,x:e.clientX,y:e.clientY,left:r.left,width:r.width,discrete:!!frameSteps,
+ speedDrag={id:e.pointerId,key,x:e.clientX,y:e.clientY,left:r.left,width:r.width,discrete:perFrame,
   initial:degreesPerSecond,steps:frameSteps,threshold:e.pointerType==='touch'?7:4};
  key.setPointerCapture(e.pointerId);
 };
@@ -2814,6 +2849,7 @@ function finishSpeed(e){
  speedDrag=null;
  speedScale.removeAttribute('data-dragging');
  if(d.key.hasPointerCapture(d.id))d.key.releasePointerCapture(d.id);
+ if(commit&&(d.axis||d.key!==spinSpeed))speedScale.focus({preventScroll:true});
  if(!d.axis){
   if(commit&&d.key===spinSpeed){spinSpeed.focus({preventScroll:true});spinSpeed.select()}
   return;
