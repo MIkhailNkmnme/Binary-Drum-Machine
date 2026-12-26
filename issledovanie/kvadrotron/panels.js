@@ -42,11 +42,18 @@
     overview:'M1 1H10V10H1Z M6 6H15V15H6Z',
     back:'M8 2L2 8L8 14M2 8H15'
   };
+  function buttonIcon(key){
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');
+    const path=document.createElementNS(ns,'path');
+    path.setAttribute('d',icons[key]);svg.append(path);
+    return svg;
+  }
   for(const b of host.querySelectorAll('button.btn')){
     if(b.id==='sq-enter')continue;
     const label=b.getAttribute('aria-label')||b.textContent;
     b.setAttribute('aria-label',label);
-    const key=b.dataset.mode==='back'?'rear':b.dataset.mode||b.dataset.shape||(b.hasAttribute('data-overview')?'overview':
+    const key=b.dataset.mode||b.dataset.shape||(b.hasAttribute('data-overview')?'overview':
       ['sq-back','sq-hide-overview'].includes(b.id)?'back':b.id);
     if(!icons[key]&&!b.dataset.layer)continue;
     const caption=document.createElement('span');
@@ -56,13 +63,15 @@
       const n=document.createElement('b');
       n.textContent=b.dataset.layer;
       b.append(n);
-    }else{
-      const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
-      svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');
-      const path=document.createElementNS(ns,'path');
-      path.setAttribute('d',icons[key]);svg.append(path);b.append(svg);
-    }
+    }else b.append(buttonIcon(key));
     b.append(caption);
+    if(b.dataset.alternate){
+      const alt=b.dataset.alternate,icon=buttonIcon(alt==='back'?'rear':alt);
+      const text=document.createElement('span');
+      text.textContent=b.dataset.altText;
+      icon.classList.add('sq-alt');text.classList.add('sq-alt');
+      b.append(icon,text);
+    }
   }
   // Одна подпись вне прокручиваемой панели. Длинные пояснения остаются в aria-label.
   const caption=document.createElement('span');
@@ -76,6 +85,7 @@
   function buttonName(b){
     const label=(b.getAttribute('aria-label')||b.textContent).trim().replace(/\s+/g,' ');
     if(shortNames[b.id])return shortNames[b.id];
+    if(b.dataset.alternate)return label.split(' · ')[0];
     if(b.dataset.mode==='diamond')return 'Ромб 45°';
     if(b.dataset.shape||b.dataset.mapLayout)return b.textContent.trim();
     if(b.closest('#sq-axis-planes'))return label.split(' · ').slice(0,2).join(' · ');

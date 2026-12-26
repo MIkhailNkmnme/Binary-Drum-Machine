@@ -1,4 +1,4 @@
-/* Кватроскоп v0.040 · таблица и пространственные виды. */
+/* Кватроскоп v0.041 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -288,14 +288,16 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #controls-settings .sq-choices{background:var(--divider)}
 .sq-tray{background:var(--divider)}
 .sq-options,#sq-zoom-tools,#sq-opacity+.viz-row{row-gap:var(--group-gap)}
-/* Смежные кнопки образуют пару. Заливка показывает только активный выбор. */
+/* На парной кнопке видны значок и подпись текущего ракурса. */
+#scale-squares-25 button[data-alternate]:not([data-flipped])>.sq-alt,
+#scale-squares-25 button[data-flipped]>:not(.sq-alt){display:none}
 .sq-view-pair{display:flex;--group-bg:transparent;--c:#9ed2ff}
-.sq-view-pair:nth-child(2){--c:#83dece}
-.sq-view-pair:nth-child(3){--c:#c5a7ff}
-.sq-view-pair:nth-child(4){--c:#85d4ff}
-.sq-view-pair:nth-child(5){--c:#ffce80}
-.sq-view-pair:nth-child(7){--c:#83deac}
-.sq-view-pair:nth-child(8){--c:#eda8d6}
+.sq-view-pair:nth-child(1){--c:#83dece}
+.sq-view-pair:nth-child(2){--c:#c5a7ff}
+.sq-view-pair:nth-child(3){--c:#85d4ff}
+.sq-view-pair:nth-child(4){--c:#ffce80}
+.sq-view-pair:nth-child(6){--c:#83deac}
+.sq-view-pair:nth-child(7){--c:#eda8d6}
 .sq-tray nav a{background:var(--band-light)}
 .sq-group{--group-bg:color-mix(in srgb,var(--c) 10%,#0d1825);background:var(--divider)}
 .sq-group:nth-child(2){--group-bg:color-mix(in srgb,var(--c) 19%,#0d1825)}
@@ -483,7 +485,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 :is(#controls-levels,#controls-build)[data-scroll-y] .sq-options,#controls-views[data-scroll-y] .viz-row{touch-action:pan-y;justify-content:start}
 :is(#controls-levels,#controls-build)[data-scroll-y][data-scroll-x] .sq-options,#controls-views[data-scroll-y][data-scroll-x] .viz-row{touch-action:pan-x pan-y}
 @media (max-width:1080px), (max-height:530px){
- #scale-squares-25:is([data-buttons="64"],[data-buttons="128"]) [data-panel="views"]{--view-pairs:8}
+ #scale-squares-25:is([data-buttons="64"],[data-buttons="128"]) [data-panel="views"]{--view-pairs:7}
  #controls-build[data-scroll-y] .sq-row-count{bottom:0}
  #scale-squares-25:is([data-buttons="64"],[data-buttons="128"]) :is([data-panel="levels"],[data-panel="build"],[data-panel="views"]){max-width:calc(100% - 38px)}
 }

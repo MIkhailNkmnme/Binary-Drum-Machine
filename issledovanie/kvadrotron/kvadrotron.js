@@ -1,4 +1,4 @@
-// Кватроскоп v0.040 · таблица и пространственные проекции.
+// Кватроскоп v0.041 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -2529,7 +2529,8 @@ function showViewIcon(key=activeView()){
  clearTimeout(iconTimer);
  host.querySelector('.sq-view-icon')?.remove();
  iconFrame=requestAnimationFrame(()=>{
-  const source=modeButtons.find(button=>button.dataset.mode===key)?.querySelector('svg');
+  const button=modeButtons.find(b=>b.dataset.mode===key||b.dataset.alternate===key);
+  const source=button?.querySelector(button.dataset.mode===key?'svg':'svg.sq-alt');
   if(!source)return;
   const icon=source.cloneNode(true);
   icon.classList.add('sq-view-icon');
@@ -2562,9 +2563,35 @@ function switchMode(next,keepDirection=false){
  showViewIcon();
  save();
 }
+const pairedNames={grid:'Таблица',space:'3D',xdown:'Икс снизу',xup:'Икс сверху'};
+function viewName(key){return pairedNames[key]||directions[key][2]}
+function nextMode(b){
+ const {mode:first,alternate}=b.dataset;
+ if(first==='grid')return mode==='grid'?'space':'grid';
+ return alternate&&activeView()===first?alternate:first;
+}
+function syncModeButtons(){
+ const current=activeView();
+ for(const b of modeButtons){
+  const {mode:first,alternate}=b.dataset;
+  const active=current===first||current===alternate;
+  b.setAttribute('aria-pressed',String(active));
+  if(!alternate)continue;
+  const flipped=first==='grid'?mode!=='grid':current===alternate;
+  b.toggleAttribute('data-flipped',flipped);
+  const shown=flipped?alternate:first;
+  b.setAttribute('aria-label',viewName(shown)+' · Перейти к виду «'+viewName(nextMode(b))+'»');
+ }
+}
 for(const b of modeButtons)b.onclick=()=>{
  if(!result.hidden)setResult(false);
- switchMode(b.dataset.mode);
+ if(b.dataset.mode==='xdown'&&(exactView?.kind==='xdown'||exactView?.kind==='xup')){
+  // Меняем сторону по Y, сохраняя знаки X и Z из точного ракурса.
+  const {x,y,z}=exactView;
+  const key='x'+[x,-y,z].map(n=>n>0?'+':'-').join('');
+  pendingSnap=null;selectDirection(exactViews.get(key));return;
+ }
+ switchMode(nextMode(b));
 };
 axesButton.onclick=()=>{
  if(mode==='grid'){showAxes=true;switchMode('top');return}
@@ -2684,7 +2711,7 @@ function zoomUI(){
  opacityGroup.hidden=shape!=='cross';syncTools();
  depth.parentElement.hidden=shape==='cross'||mode==='front'||mode==='back';
  for(const b of shapeButtons)b.setAttribute('aria-pressed',String(spatial&&b.dataset.shape===shape));
- for(const b of modeButtons)b.setAttribute('aria-pressed',String(b.dataset.mode===activeView()));
+ syncModeButtons();
  for(const b of choices.querySelectorAll('[data-direction]'))b.setAttribute('aria-pressed',String(b.dataset.direction===exactView?.key));
  rows.parentElement.hidden=cols.parentElement.hidden=spatial||!!zoom;
  edit.disabled=!zoom;updateRail();
