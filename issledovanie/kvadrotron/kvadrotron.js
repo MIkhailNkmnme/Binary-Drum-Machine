@@ -1,4 +1,4 @@
-// Кватроскоп v0.054 · таблица и пространственные проекции.
+// Кватроскоп v0.055 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -2552,7 +2552,7 @@ function paintAxes(c,w,h,ox,oy,scale){
   placed.push([e,f]);
  }
  const box=volume.getBoundingClientRect();
- const panels=[...host.querySelectorAll('.sq-panel:not([hidden]),#sq-parts:not([hidden]),#sq-rail,#sq-corner,#sq-corner button:is([data-paired],[data-dock-edge]),#sq-perimeter button')]
+ const panels=[...host.querySelectorAll('.sq-panel:not([hidden]),#sq-parts:not([hidden]),#sq-rail,#sq-corner,#sq-corner :is([data-paired],[data-dock-edge]),#sq-perimeter button')]
   .map(el=>(el.hasAttribute('data-collapsed')?cutButton:el).getBoundingClientRect());
  planeBar.hidden=false;c.save();
  for(const {button,axis,sign} of planeButtons){
@@ -3294,7 +3294,7 @@ function zoomUI(){
  host.toggleAttribute('data-table',!spatial);
  syncSpin();
  leftToggle.hidden=spatial;
- axesButton.hidden=lockButton.hidden=choices.hidden=!spatial;
+ home.hidden=axesButton.hidden=lockButton.hidden=choices.hidden=!spatial;
  if(rotationToggle.hidden===spatial)rotationToggle.hidden=!spatial;
  zoomPane.toggleAttribute('data-fit',zoom===1);
  axesButton.setAttribute('aria-pressed',String(spatial&&showAxes));

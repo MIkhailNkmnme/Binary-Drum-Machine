@@ -1,4 +1,4 @@
-/* Кватроскоп v0.054 · таблица и пространственные виды. */
+/* Кватроскоп v0.055 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -559,7 +559,12 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 #sq-corner button{touch-action:none;user-select:none}
 #sq-corner button[aria-disabled=true]{opacity:.45;cursor:grab}
-#sq-corner button[data-dock-edge]{position:absolute}
+#sq-corner [data-dock-edge]{position:absolute}
+.sq-history-keys{display:flex;gap:var(--group-gap);touch-action:none}
+.sq-history-keys:is([data-dock-edge=left],[data-dock-edge=right]){flex-direction:column}
+#scale-squares-25[data-maps] #sq-history-keys{display:none}
+#scale-squares-25 #sq-perimeter .sq-history-keys.sq-drag-copy{position:absolute}
+#scale-squares-25 #sq-perimeter .sq-history-keys.sq-drag-copy button{position:static;pointer-events:none}
 #scale-squares-25 #sq-corner button[data-moving]{z-index:2;cursor:grabbing;outline:2px solid var(--c);outline-offset:-2px}
 #scale-squares-25 #sq-corner button,#scale-squares-25 #sq-catalog button{width:32px;height:32px;font:600 17px/1 system-ui}
 #scale-squares-25[data-maps] #sq-corner button:not(#sq-gear){display:none}

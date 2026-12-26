@@ -275,13 +275,15 @@
   const perimeter=document.createElement('div');
   perimeter.id='sq-perimeter';host.append(perimeter);
   const zoomKeys=host.querySelector('#sq-zoom-keys');
+  const historyKeys=host.querySelector('#sq-history-keys');
   // Ракурсы, замок и вращение всегда остаются в своих рядах, в том числе
   // при загрузке старой раскладки с вынесенными к краям кнопками.
   for(const b of host.querySelectorAll('#sq-views-panel button,#sq-rotation-panel button'))b.dataset.origin='view';
-  const movable=[...host.querySelectorAll('#sq-corner button,#sq-rail>button,#sq-zoom-keys')];
+  const movable=[...host.querySelectorAll('#sq-corner>button,#sq-history-keys,#sq-rail>button,#sq-zoom-keys')];
   const panelGestures=new Map();
-  const movableAt=el=>el.closest('.sq-zoom-keys')||el.closest('button');
+  const movableAt=el=>el.closest('.sq-zoom-keys,.sq-history-keys')||el.closest('button');
   for(const b of zoomKeys.children)b.dataset.origin='rail';
+  for(const b of historyKeys.children)b.dataset.origin='menu';
   const origins=new Map();
   for(const b of movable){
     const parent=b.closest('#sq-corner,#sq-rail');
@@ -313,7 +315,9 @@
   try{
     const saved=kvCatalog.start?kvCatalog.start.panels?.corner:JSON.parse(localStorage.getItem(cornerKey));
     for(const b of movable){
-      const place=saved?.[buttonId(b)]??(b===zoomKeys&&(saved?.['sq-factor']||saved?.['sq-more']||saved?.['sq-less']));
+      let place=saved?.[buttonId(b)];
+      if(!place&&b===zoomKeys)place=saved?.['sq-factor']||saved?.['sq-more']||saved?.['sq-less'];
+      if(!place&&b===historyKeys)place=saved?.['sq-undo']||saved?.['sq-redo'];
       if(edges.includes(place?.edge)&&Number.isFinite(place.at))
         pinButton(b,{edge:place.edge,at:limit(place.at)});
     }
@@ -371,7 +375,7 @@
       return;
     }
     if(!g.ghost){
-      if(e.type==='pointerup'&&e.pointerType==='touch'&&b.dataset.origin==='menu'){b.click();skipClick=b}
+      if(e.type==='pointerup'&&e.pointerType==='touch'&&b.dataset.origin==='menu'){g.key.click();skipClick=b}
       return;
     }
     g.ghost.remove();b.removeAttribute('data-moving');
@@ -386,7 +390,7 @@
     const distance={left:x,right:w-x,top:y,bottom:h-y};
     const side=edges.reduce((a,c)=>distance[a]<=distance[c]?a:c);
     const horizontal=side==='top'||side==='bottom';
-    const size=b===zoomKeys?3*b.firstElementChild.offsetWidth:horizontal?b.offsetWidth:b.offsetHeight;
+    const size=b===zoomKeys||b===historyKeys?Math.max(b.offsetWidth,b.offsetHeight):horizontal?b.offsetWidth:b.offsetHeight;
     const at=limit(((horizontal?x:y)-size/2)/Math.max(1,(horizontal?w:h)-size));
     saveDock(b,{edge:side,at});
   }
@@ -395,9 +399,10 @@
     skipClick=null;
     if(!origins.has(button)||e.button!==0||!e.isPrimary||moving)return;
     if(button===panKey&&e.pointerType==='touch')return;
-    moving={button,id:e.pointerId,x:e.clientX,y:e.clientY,pinned:!!button.dataset.dockEdge,
+    const key=e.target.closest('button')||button;
+    moving={button,key,id:e.pointerId,x:e.clientX,y:e.clientY,pinned:!!button.dataset.dockEdge,
       pair:panelGestures.get(button),rect:button.getBoundingClientRect()};
-    (e.target.closest('button')||button).setPointerCapture(e.pointerId);
+    key.setPointerCapture(e.pointerId);
   },true);
   host.addEventListener('pointermove',e=>{
     if(moving?.id!==e.pointerId)return;
@@ -413,7 +418,7 @@
       if(Math.hypot(e.clientX-x,e.clientY-y)<6)return;
       if(button.id==='sq-pan')button.dispatchEvent(new Event('dockpan'));
       const ghost=button.cloneNode(true);
-      if(button===zoomKeys)for(const key of ghost.children)key.removeAttribute('id');
+      if(button===zoomKeys||button===historyKeys)for(const key of ghost.children)key.removeAttribute('id');
       ghost.removeAttribute('id');ghost.removeAttribute('data-dock-edge');
       ghost.setAttribute('aria-hidden','true');ghost.tabIndex=-1;
       ghost.classList.add('sq-drag-copy');ghost.style.cssText='';
