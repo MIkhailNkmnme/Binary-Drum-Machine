@@ -1,4 +1,4 @@
-/* Кватроскоп v0.053 · таблица и пространственные виды. */
+/* Кватроскоп v0.054 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -163,7 +163,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25[data-buttons="32"] .btn>span{display:none}
 #scale-squares-25[data-buttons="128"] .btn svg{width:32px;height:32px}
 #sq-views-panel,#sq-rotation-panel{width:max-content;left:0;top:0}
-#sq-views-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 26px)/10))}
+#sq-views-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 28px)/11))}
 #sq-views-panel:not([data-attached]){--attached-width:100vw}
 #sq-rotation-toggle,#sq-rotation-panel{--link-color:#85e1d7}
 #sq-rotation-panel{--button:clamp(16px,calc((var(--attached-width,100vw) - 20px)/7.5),var(--view-size))}
@@ -562,7 +562,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-corner button[data-dock-edge]{position:absolute}
 #scale-squares-25 #sq-corner button[data-moving]{z-index:2;cursor:grabbing;outline:2px solid var(--c);outline-offset:-2px}
 #scale-squares-25 #sq-corner button,#scale-squares-25 #sq-catalog button{width:32px;height:32px;font:600 17px/1 system-ui}
-#scale-squares-25[data-maps] #sq-corner button:not([data-mode="grid"]):not(#sq-gear){display:none}
+#scale-squares-25[data-maps] #sq-corner button:not(#sq-gear){display:none}
 #scale-squares-25 #sq-corner svg,#sq-catalog svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
 #sq-library{--c:#8ccaff}
 #sq-lock{--c:#ffd975}
@@ -755,7 +755,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-section-toggle,[data-panel="section"]{--link-color:#85e1d7}
 #sq-views-toggle,[data-panel="views"]{--link-color:#aebeff}
 #sq-scale-toggle,[data-panel="scale"]{--link-color:#ffd975}
-#sq-corner [data-mode="grid"]{--c:#9ed2ff}
+#sq-views-panel [data-mode="grid"]{--c:#9ed2ff}
+#scale-squares-25[data-table] #sq-views-panel .sq-view-pair:not(.sq-view-shapes),
+#scale-squares-25[data-table] #sq-views-panel .sq-view-shapes [data-shape]{display:none}
 #sq-corner button span{display:none}
 #sq-views-panel .sq-view-pair{gap:var(--group-gap)}
 #sq-views-panel button span{display:none}
