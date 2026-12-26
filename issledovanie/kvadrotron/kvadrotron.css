@@ -1,4 +1,4 @@
-/* Кватроскоп v0.085 · таблица и пространственные виды. */
+/* Кватроскоп v0.086 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -440,6 +440,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  width:32px;height:32px;box-sizing:border-box;gap:0;font:600 20px/1 system-ui;
  color:var(--c);background:#172536;font-variant-numeric:tabular-nums
 }
+#scale-squares-25 :is(#sq-rail,#sq-perimeter) #sq-face-bits{--c:#8de4cd;font:700 14px/1 monospace}
 #scale-squares-25 #sq-rail #sq-axes{--c:#ffce80}
 #scale-squares-25 #sq-rail #sq-axes[aria-pressed=true]{background:var(--c);color:#101820}
 #sq-rail #sq-axes span{display:none}
@@ -616,7 +617,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 @media(pointer:coarse){#scale-squares-25 #sq-rail button{width:40px;height:40px}}
 @media(max-height:360px){
  #sq-rail{top:calc(50% + 18px);max-height:calc(100% - 36px);overflow-y:auto;scrollbar-width:none}
- #scale-squares-25 #sq-rail button{height:clamp(28px,calc((100vh - 36px) / 7),32px)}
+ #scale-squares-25 #sq-rail button{height:clamp(28px,calc((100vh - 36px) / 8),32px)}
 }
 /* Двойное нажатие на стрелки перемещает всю полосу. */
 [data-rail=left] #sq-rail{right:auto;left:env(safe-area-inset-left,0px)}
@@ -628,11 +629,11 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 [data-rail=top] #sq-rail{top:max(var(--rail-head,0px),env(safe-area-inset-top,0px))}
 [data-rail=bottom] #sq-rail{top:auto;bottom:env(safe-area-inset-bottom,0px)}
 #scale-squares-25:is([data-rail=top],[data-rail=bottom]) #sq-rail button{
- width:min(32px,calc(100vw / 7));height:32px
+ width:min(32px,calc(100vw / 8));height:32px
 }
 @media(pointer:coarse){
  #scale-squares-25:is([data-rail=top],[data-rail=bottom]) #sq-rail button{
-  width:min(40px,calc(100vw / 7));height:40px
+  width:min(40px,calc(100vw / 8));height:40px
  }
 }
 /* Постоянные кнопки и окна поверх поля. */
@@ -929,7 +930,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 @media(max-width:540px) and (orientation:portrait){
  #scale-squares-25:is([data-rail=left],[data-rail=right]) #sq-rail button{
-  height:clamp(26px,calc((100vh - var(--field-top,0px) - var(--field-bottom,0px)) / 7),40px)
+  height:clamp(26px,calc((100vh - var(--field-top,0px) - var(--field-bottom,0px)) / 8),40px)
  }
  #scale-squares-25:is([data-rail=left],[data-rail=right]):not([data-zen]) #sq-rail{
   top:calc((100% + var(--field-top,0px) - var(--field-bottom,0px)) / 2);
@@ -1078,7 +1079,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
   top:calc(50% - 16px);max-height:calc(100% - 100px);overflow-y:auto
  }
  #scale-squares-25:is([data-rail=right],[data-rail=left]) #sq-rail button{
-  height:clamp(24px,calc((100vh - 100px) / 7),40px)
+  height:clamp(24px,calc((100vh - 100px) / 8),40px)
  }
 }
 

@@ -1,4 +1,4 @@
-// Кватроскоп v0.085 · таблица и пространственные проекции.
+// Кватроскоп v0.086 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -9,6 +9,16 @@ const gapMin=Number(gapHandle.getAttribute('aria-valuemin')),gapMax=Number(gapHa
 let layerGap=64,gapMotion=null,gapDrag=null;
 const shapeButtons=[...host.querySelectorAll('[data-shape]')];
 const axesButton=host.querySelector('#sq-axes');
+const faceBitsButton=host.querySelector('#sq-face-bits');
+let faceBits=false;
+faceBitsButton.onclick=()=>{
+ faceBits=!faceBits;
+ syncFaceBits();scheduleSpace();save();
+};
+function syncFaceBits(){
+ faceBitsButton.hidden=mode==='grid'||shape!=='cross';
+ faceBitsButton.setAttribute('aria-pressed',String(faceBits));
+}
 const spatialToggles=host.querySelectorAll('#sq-views-toggle,#sq-rotation-toggle');
 const fieldToggle=host.querySelector('#sq-scale-toggle');
 let shape='cross',showAxes=true;
@@ -969,6 +979,7 @@ function restoreTools(m){
  frameRange=m.frameRange===8?8:4;
  frameStep=readFrame(m.frameStep,m.antiFrame??m.antiFour);
  solidBits=m.solidBits===true;
+ faceBits=m.faceBits===true;
  restoreBranches(m);
  const savedParts=Array.isArray(m.placements)?m.placements:[];
  placements=Array.from({length:4+branches.length},(_,id)=>[0,1,2,3].map(k=>{
@@ -997,7 +1008,7 @@ function restoreTools(m){
  assembly=null;
 }
 function toolState(){
- return {allFrames,frameStep,frameRange,solidBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
+ return {allFrames,frameStep,frameRange,solidBits,faceBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
   mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2]};
 }
 function copyLevels(){
@@ -1005,7 +1016,7 @@ function copyLevels(){
  mirrorBoards=layerMask;mirrorMarks=markMask;
 }
 function syncTools(){
- syncMarks();
+ syncMarks();syncFaceBits();
  buildTools.hidden=mode==='grid'||shape!=='cross';
  for(const toggle of crossToggles)if(toggle.hidden!==buildTools.hidden)toggle.hidden=buildTools.hidden;
  growButton.parentElement.hidden=buildTools.hidden;
@@ -2984,7 +2995,7 @@ function sectionMesh(t,axes){
   if(depth<0){mesh.back.addPath(path);continue}
   mesh.front.addPath(path);
   if(axis===3)mesh.cap=path;
-  mesh.faces.push({path,shade:[.24,sign<0?0:.45,.12,0][axis]});
+  mesh.faces.push({path,axis,sign,shade:[.24,sign<0?0:.45,.12,0][axis]});
  }
  return mesh;
 }
@@ -3305,11 +3316,26 @@ function constructionTint(mirrored,lower,phase,branch){
  if(branch)return phase===1?'#D2A2FF':'#FFBA78';
  return mirrored?buildTints[phase-1]:lower?buildTints[2]:null;
 }
+// Контуры в координатах грани со стороной 1. Тонкая обводка сохраняет
+// контраст на прозрачном нуле и при пользовательской заливке.
+const bitGlyphs=[
+ new Path2D('M0 -.25 C.2 -.25 .2 .25 0 .25 C-.2 .25 -.2 -.25 0 -.25 Z'),
+ new Path2D('M-.14 -.12 L.02 -.25 V.25 M-.13 .25 H.17')
+];
+function paintFaceDigit(ctx,bit){
+ ctx.globalAlpha=bit?1:.85;
+ ctx.lineJoin=ctx.lineCap='round';
+ ctx.strokeStyle=bit?'#e6f6ff':'#071421';
+ ctx.lineWidth=.135;ctx.stroke(bitGlyphs[bit]);
+ ctx.strokeStyle=bit?'#102334':'#bbd4e6';
+ ctx.lineWidth=.08;ctx.stroke(bitGlyphs[bit]);
+}
 function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
  const {mode,exactView,pan3,canvas:preview}=state;
  const {ca,sa,ce,se}=camera(state);
  // Три ортонормированных направления в координатах экрана и глубины.
  const axes=projectedAxes(state),[X,Y,Z]=axes;
+ const labelUnits=faceBits&&!preview;
  const extent=i=>axes.reduce((v,a)=>v+Math.abs(a[i]),0)/2;
  const rx=extent(0),ry=extent(1);
  let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
@@ -3402,6 +3428,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
   // Младшие размеры рисуем поверх старших, сохраняя их контур.
   for(const layer of [...list].sort((a,b)=>b.size-a.size)){
    const bins=new Map(),edge=scale*layer.size/2;
+   const labels=labelUnits&&layer.size===1&&edge>=9;
    for(const d of layer.cubes){
     if(!shownPoint(d))continue;
     // Для ромба объединяем клетки до поворота, в целых координатах XZ.
@@ -3412,6 +3439,11 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
     if(!bins.has(key))bins.set(key,{u,v,total:0,ones:0,odd:0,lower:0});
     const b=bins.get(key);
     b.total++;b.ones+=d.bit;b.odd+=Number(d.phase===1);if(d.lower)b.lower++;
+    // Цвет по-прежнему показывает долю единиц, цифра принадлежит ближней грани.
+    if(labels){
+     const depth=d.x*X[2]+d.y*Y[2]+d.z*Z[2];
+     if(b.depth===undefined||depth>b.depth){b.depth=depth;b.bit=d.bit}
+    }
    }
    for(const b of bins.values()){
     const x=ox+b.u*scale-edge/2,y=oy+b.v*scale-edge/2;
@@ -3431,6 +3463,11 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
      c.globalAlpha=.30+.6*b.ones/b.total;
      c.strokeRect(x+c.lineWidth/2,y+c.lineWidth/2,edge-c.lineWidth,edge-c.lineWidth);
     }
+    if(labels){
+     c.save();c.translate(x+edge/2,y+edge/2);
+     c.scale(edge,diamond&&se<0?-edge:edge);
+     paintFaceDigit(c,b.bit);c.restore();
+    }
    }
   }
   c.restore();centers();if(!preview)paintAxes(c,w,h,ox,oy,scale);return;
@@ -3448,7 +3485,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
    path.lineTo(coord(0),coord(1));
   }
   path.closePath();
-  faces.push({path,shade:[.24,sign<0?0:.45,.12][i]});
+  faces.push({path,axis:i,sign,shade:[.24,sign<0?0:.45,.12][i]});
  }
  // Три семейства по четыре ребра. Задние видны сквозь заливку.
  const frontLines=new Path2D(),backLines=new Path2D();
@@ -3489,6 +3526,22 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
   }
   ctx.strokeStyle=frame;ctx.globalAlpha=bit?(custom?1:1-.54*alpha):.42;
   ctx.stroke(front);
+  if(labelUnits&&size===1&&edge>=9){
+   for(const {path,axis,sign} of mesh?.faces??faces){
+    if(axis===3)continue;
+    const normal=axes[axis];
+    if(Math.abs(normal[2])*edge<5)continue;
+    // Боковые грани ориентированы вдоль Y, горизонтальные — вдоль Z.
+    // Выбираем направление вправо без зеркального отражения цифры.
+    const u=axis===0?Z:X,v=axis===1?Z:Y;
+    const down=v[1]<0?-1:1;
+    const right=(u[0]*v[1]-u[1]*v[0])<0?-down:down;
+    ctx.save();
+    if(mesh)ctx.clip(path);
+    ctx.transform(right*u[0],right*u[1],down*v[0],down*v[1],sign*normal[0]/2,sign*normal[1]/2);
+    paintFaceDigit(ctx,bit);ctx.restore();
+   }
+  }
   if(mesh?.cap){ctx.strokeStyle='#ffda86';ctx.globalAlpha=.95;ctx.stroke(mesh.cap)}
  }
  const visible=[];
@@ -3647,6 +3700,8 @@ function paintSpace(state=cameraState()){
  const side=mode==='side'||mode==='right',flat=side||mode==='top'||mode==='bottom'||mode==='diamond';
  const countShown=points=>rowFilter?points.reduce((n,d)=>n+Number(shownPoint(d)),0):points.length;
  if(!preview){
+ faceBitsButton.disabled=marksOnly||!source.some(layer=>layer.size===1);
+ faceBitsButton.setAttribute('aria-label',marksOnly?'Покажите кубики для цифр':faceBitsButton.disabled?'Включите уровень 1×1 для цифр':'Цифры на гранях 1×1');
  if(cross||n<2){gapMotion=null;gapGuide.setAttribute('hidden','')}
  if(!cross||!n)updatePeriod(list);
  if(!cross||!section||!n)cutGuide.setAttribute('hidden','');
