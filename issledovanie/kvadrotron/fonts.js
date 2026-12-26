@@ -31,11 +31,7 @@ const kvFonts=(()=>{
     width=Math.max(...parts.map(line=>measure.measureText(line).width));
     if(width<=available)break;
    }
-   let height=b.clientHeight-(b.querySelector('svg')?20:0);
-   if(b.closest('#controls-levels .sq-group')){
-    const css=getComputedStyle(b);
-    height-=parseFloat(css.paddingTop)+parseFloat(css.paddingBottom);
-   }
+   const height=b.clientHeight-(b.querySelector('svg')?20:0);
    const min=b.closest('#sq-solo')?5:6;
    const px=Math.max(min,Math.min(16,Math.floor(16*available/Math.max(1,width)),Math.floor(height/parts.length)));
    changes.push([b,name,px]);

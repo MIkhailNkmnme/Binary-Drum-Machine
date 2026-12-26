@@ -76,16 +76,11 @@
     b.setAttribute('aria-label',label);
     const key=b.dataset.mode||b.dataset.shape||(b.hasAttribute('data-overview')?'overview':
       ['sq-back','sq-hide-overview'].includes(b.id)?'back':b.id);
-    if(!icons[key]&&!b.dataset.layer)continue;
+    if(!icons[key])continue;
     const caption=document.createElement('span');
     caption.textContent=b.textContent;
     b.replaceChildren();
-    if(b.dataset.layer){
-      const n=document.createElement('b');
-      n.textContent=b.dataset.layer;
-      b.append(n);
-    }else b.append(buttonIcon(key));
-    b.append(caption);
+    b.append(buttonIcon(key),caption);
     if(b.dataset.alternate){
       const alt=b.dataset.alternate,icon=buttonIcon(alt==='back'?'rear':alt);
       const text=document.createElement('span');

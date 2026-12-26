@@ -1,4 +1,4 @@
-/* Кватроскоп v0.071 · таблица и пространственные виды. */
+/* Кватроскоп v0.072 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -157,7 +157,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 button:disabled{opacity:.4;cursor:default}
 #scale-squares-25 button:focus-visible{outline:2px solid white;outline-offset:-4px}
 #scale-squares-25 button:active{filter:brightness(.78)}
-#scale-squares-25 .btn:is([data-size],#sq-enter){font-size:calc(var(--label) + 2px)}
+#scale-squares-25 .btn#sq-enter{font-size:calc(var(--label) + 2px)}
 #scale-squares-25 .btn:is(#sq-less,#sq-more,#sq-out,#sq-in){font-size:22px}
 #scale-squares-25[data-buttons="32"] .btn{font-size:10px}
 #scale-squares-25[data-buttons="32"] .btn>span{display:none}
@@ -225,6 +225,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  letter-spacing:-.04em;white-space:nowrap;
  background:#101b29;border:1px solid var(--c);box-shadow:0 0 0 1px var(--divider)
 }
+#scale-squares-25 #sq-solo #sq-both-fill{font-size:clamp(4px,calc((var(--joint) - 2px) * .44),13px)}
 #scale-squares-25 #sq-solo button[aria-pressed=true]{background:var(--c);color:#071728}
 #scale-squares-25 #sq-solo button[aria-pressed=mixed]{
  background:linear-gradient(135deg,#765218 50%,#101b29 50%);color:#fff
@@ -432,8 +433,8 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 #scale-squares-25[data-serp] .sq-panel .btn>span{font-size:inherit}
 #scale-squares-25[data-buttons="16"] .btn{border-width:1px}
-#scale-squares-25[data-buttons="16"] .btn:is([data-size],[data-fill],#sq-enter){font-size:7px;letter-spacing:-.25px}
-#scale-squares-25[data-buttons="32"] .btn:is([data-size],#sq-enter){font-size:10px}
+#scale-squares-25[data-buttons="16"] .btn#sq-enter{font-size:7px;letter-spacing:-.25px}
+#scale-squares-25[data-buttons="32"] .btn#sq-enter{font-size:10px}
 #scale-squares-25[data-buttons="16"] .btn>span{display:none}
 #scale-squares-25[data-buttons="16"] .btn svg{width:12px;height:12px}
 #scale-squares-25[data-buttons="16"] .btn b{font-size:10px}
@@ -536,7 +537,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 @media (max-width:410px){
  #scale-squares-25[data-buttons="32"] :is([data-panel="levels"],[data-panel="build"],[data-panel="section"]){--button:min(32px,calc((100vw - 26px) / 12))}
- #scale-squares-25[data-buttons="32"] .btn:is([data-size],#sq-enter){font-size:9px}
+ #scale-squares-25[data-buttons="32"] .btn#sq-enter{font-size:9px}
 }
 /* Если кнопки не помещаются, свайп прокручивает ряд. */
 :is(#controls-levels,#controls-build,#controls-section)[data-scroll-x] .sq-options,:is(#controls-views,#controls-shapes)[data-scroll-x] .viz-row{touch-action:pan-x;justify-content:start}
@@ -1003,15 +1004,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  }
 }
 
-/* Числа оставляем между общим квадратом и четырьмя делениями у внешнего края. */
-#scale-squares-25 #controls-levels .sq-group:first-child button{
- padding-top:var(--fill-space,0px);padding-bottom:calc(var(--joint) / 2)
-}
-#scale-squares-25 #controls-levels .sq-group:last-child button{
- padding-top:calc(var(--joint) / 2);padding-bottom:var(--fill-space,0px)
-}
+/* Деления заливки остаются у внешних краёв пары. */
 #scale-squares-25:not([data-table]) [data-sizes] button[data-size]:enabled[aria-pressed=true]{
- position:relative;--fill-space:calc(var(--button) * .19);touch-action:none;cursor:pointer
+ position:relative;touch-action:none;cursor:pointer
 }
 #controls-levels [data-sizes="1"]{--fill-top:0;--fill-bottom:auto}
 #scale-squares-25:not([data-table]) [data-sizes] button[data-size]:enabled[aria-pressed=true]::after{
