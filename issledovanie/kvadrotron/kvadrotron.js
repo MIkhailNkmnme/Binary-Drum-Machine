@@ -1,4 +1,4 @@
-// Кватроскоп v0.084 · таблица и пространственные проекции.
+// Кватроскоп v0.085 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -540,6 +540,7 @@ const readFrame=(n,legacy)=>Number.isInteger(n)&&n>=0&&n<8?n:Number(legacy===tru
 const nextFrame=n=>n===7?4:n+1;
 let allFrames=false,frameStep=0,frameRange=4,solidBits=false,strobeTimer=0;
 const frameSlider=host.querySelector('#sq-frame-slider'),frameTicks=host.querySelector('#sq-frame-ticks');
+const frameReset=host.querySelector('#sq-frame-reset');
 const framePrev=host.querySelector('#sq-frame-prev'),frameNext=host.querySelector('#sq-frame-next');
 const framePlay=host.querySelector('#sq-frame-play'),cycleButtons=host.querySelectorAll('#controls-player [data-cycle]');
 // Четыре положения продолжают обход с накопленными нулями.
@@ -594,7 +595,7 @@ function syncStrobe(){
   button.setAttribute('aria-pressed',String(!!strobeTimer));
   button.setAttribute('aria-label',strobeTimer?'Пауза кадров':'Пуск кадров · Все включённые уровни, два кадра в секунду');
  }
- for(const control of [strobePlay,framePlay,framePrev,frameNext,frameSlider])control.disabled=strobe.disabled;
+ for(const control of [strobePlay,framePlay,frameReset,framePrev,frameNext,frameSlider])control.disabled=strobe.disabled;
  const i=frameStep%4,q=quarters[i],number=frameStep-phaseOffset()+1;
  const description='Кадр '+number+' из '+frameRange+' · Единица '+q.name+
   (frameRange===8?(frameStep<4?' · Первый проход':' · Повторный проход'):'');
@@ -627,6 +628,8 @@ function seekFrame(step,drag=false){
  const first=!allFrames;
  useAllFrames();frameStep=step;displayFrame(first);save(drag);
 }
+// В цикле из четырёх фаз отметка 1 бывает и на повторном проходе. Сброс всегда возвращает к началу первого.
+frameReset.onclick=()=>{if(frameStep||strobeTimer)seekFrame(0)};
 strobe.onclick=frameNext.onclick=()=>seekFrame(advanceFrame());
 framePrev.onclick=()=>seekFrame(phaseOffset()+(frameStep+frameRange-1)%frameRange);
 frameSlider.onpointerdown=()=>{
