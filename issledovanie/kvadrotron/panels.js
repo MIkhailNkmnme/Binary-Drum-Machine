@@ -114,7 +114,8 @@
   }
   function showName(b){
     if(!b||b===namedButton)return;
-    if(b.id==='sq-grow'&&canHover.matches)return;
+    if(b.id==='sq-grow'&&canHover.matches||b.closest('#sq-fill-menu'))return;
+    if(b.hasAttribute('data-fill-source')&&!host.hasAttribute('data-table')&&b.getAttribute('aria-pressed')!=='false')return;
     const text=buttonName(b);
     if(!text)return;
     namedButton=b;
@@ -579,7 +580,9 @@
       else panel.style.zIndex=String(++front);
       layout();hideName();
     });
-    for(const el of [button,panel]){
+    const hoverArea=[button,panel];
+    if(panel===levels)hoverArea.push(host.querySelector('#sq-fill-menu'));
+    for(const el of hoverArea){
       el.addEventListener('pointerenter',e=>{
         clearTimeout(timer);
         if(e.pointerType!=='touch'&&!moving&&!e.buttons&&!panel.hidden)panel.style.zIndex=String(++front);

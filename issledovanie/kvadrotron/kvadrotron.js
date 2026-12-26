@@ -1,4 +1,4 @@
-// Кватроскоп v0.087 · таблица и пространственные проекции.
+// Кватроскоп v0.088 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -1153,32 +1153,102 @@ function bindFaceFill(b,size,phase,i){
  function set(value){
   faceFills[index]=value;
   b.style.setProperty('--face-fill',value*25+'%');
-  b.setAttribute('aria-label',label+' · Заливка граней '+value*25+'%. Потяните вправо или вверх для увеличения, влево или вниз для уменьшения');
+  b.setAttribute('aria-label',label+' · Заливка граней '+value*25+'%');
  }
  const fill={index,set};
  fill.consume=bindFillGesture(b,[fill]);
  return fill;
 }
-// У общей кнопки первой идёт верхняя шахматка. Для отмены храним оба исходных значения.
+// Одна шкала для отдельной шахматки, пары одного уровня или всего набора.
+const fillMenu=host.querySelector('#sq-fill-menu');
+const fillPanel=host.querySelector('[data-panel="levels"]');
+let fillOwner=null,fillCloseTimer;
+function hideFillMenu(){
+ clearTimeout(fillCloseTimer);
+ if(!fillOwner)return;
+ fillOwner.b.removeAttribute('data-picking');
+ fillOwner=null;fillMenu.hidden=true;
+}
+function leaveFillMenu(e){
+ clearTimeout(fillCloseTimer);
+ if(e.pointerType!=='touch')fillCloseTimer=setTimeout(hideFillMenu,180);
+}
+function chooseFill(value){
+ if(!fillOwner)return;
+ const {apply}=fillOwner;
+ hideFillMenu();
+ apply(value);save();
+}
+const fillChoices=[0,1,2,3,4].map(n=>{
+ const b=addTool(fillMenu,String(n*25),'Заливка '+n*25+'%',()=>chooseFill(n));
+ b.dataset.quarter=n;b.style.setProperty('--amount',n*25+'%');
+ return b;
+});
+function showFillMenu(b,fills,apply){
+ if(!b.offsetWidth||b.disabled||mode==='grid'||host.hasAttribute('data-zen'))return;
+ hideFillMenu();
+ fillOwner={b,apply};b.setAttribute('data-picking','');
+ const scope=b.dataset.size||b.dataset.solo;
+ const label=scope?'×'+scope:b.dataset.layer?'Ш'+b.dataset.layer:'Все';
+ fillMenu.firstElementChild.textContent=label;
+ fillMenu.setAttribute('aria-label','Заливка граней · '+b.getAttribute('aria-label').split(' · ')[0]);
+ fillMenu.style.setProperty('--c',getComputedStyle(b).getPropertyValue('--c'));
+ const selected=new Set(fills.map(f=>faceFills[f.index]));
+ fillChoices.forEach((choice,k)=>choice.setAttribute('aria-pressed',selected.has(k)?(selected.size===1?'true':'mixed'):'false'));
+ fillMenu.hidden=false;
+ const r=b.getBoundingClientRect(),w=fillMenu.offsetWidth,h=fillMenu.offsetHeight;
+ const below=r.top<h||((b.dataset.phase||b.dataset.layer)==='2'&&r.bottom+h<=innerHeight);
+ fillMenu.style.left=Math.max(0,Math.min(innerWidth-w,r.left+(r.width-w)/2))+'px';
+ fillMenu.style.top=(below?r.bottom:r.top-h)+'px';
+}
+fillMenu.onpointerenter=()=>clearTimeout(fillCloseTimer);
+fillMenu.onpointerleave=leaveFillMenu;
+document.addEventListener('pointerdown',e=>{if(!fillMenu.contains(e.target))hideFillMenu()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideFillMenu()},true);
+window.addEventListener('blur',hideFillMenu);
+window.addEventListener('resize',hideFillMenu);
+fillPanel.addEventListener('scroll',hideFillMenu,true);
+new MutationObserver(hideFillMenu).observe(fillPanel,{attributes:true,attributeFilter:['hidden']});
+new MutationObserver(hideFillMenu).observe(host,{attributes:true,attributeFilter:['data-table','data-zen']});
+// Для совместной протяжки исходим из значения верхней шахматки.
 function bindFillGesture(b,fills){
  const active=()=>mode!=='grid'&&!b.disabled&&b.getAttribute('aria-pressed')!=='false';
  const values=()=>fills.map(f=>faceFills[f.index]);
- let drag=null,suppress=false;
+ let drag=null,suppress=false,hoverTimer,holdTimer;
  const cycle=value=>(value%5+5)%5;
  function apply(value){
   if(fills.every(f=>faceFills[f.index]===value))return;
   for(const f of fills)f.set(value);
   scheduleSpace();
  }
+ b.dataset.fillSource='';
+ b.setAttribute('aria-controls',fillMenu.id);
+ b.setAttribute('aria-description','В 3D наведите указатель или удерживайте для выбора заливки. Стрелки меняют заливку на 25%.');
+ b.onpointerenter=e=>{
+  if(e.pointerType==='touch'||e.buttons||!active())return;
+  if(fillOwner?.b===b){clearTimeout(fillCloseTimer);return}
+  hoverTimer=setTimeout(()=>{if(active())showFillMenu(b,fills,apply)},180);
+ };
+ b.onpointerleave=e=>{
+  clearTimeout(hoverTimer);
+  if(fillOwner?.b===b)leaveFillMenu(e);
+ };
+ b.oncontextmenu=e=>{if(active())e.preventDefault()};
  b.onpointerdown=e=>{
+  clearTimeout(hoverTimer);
   suppress=false;
   if(!active()||e.altKey||!e.isPrimary||e.button!==0)return;
   e.stopPropagation();
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:values(),unit:e.pointerType==='touch'?14:10};
   b.setPointerCapture(e.pointerId);
+  holdTimer=setTimeout(()=>{
+   if(!drag||drag.axis||!active())return;
+   drag.held=suppress=true;
+   showFillMenu(b,fills,apply);
+  },380);
  };
  b.onpointermove=e=>{
-  if(drag?.id!==e.pointerId)return;
+  if(drag?.id!==e.pointerId||drag.held)return;
   const dx=e.clientX-drag.x,dy=drag.y-e.clientY;
   if(!drag.axis){
    if(Math.max(Math.abs(dx),Math.abs(dy))<drag.unit/2)return;
@@ -1190,6 +1260,14 @@ function bindFillGesture(b,fills){
  };
  function finish(e,cancel){
   if(drag?.id!==e.pointerId)return;
+  clearTimeout(holdTimer);
+  if(drag.held){
+   drag=null;
+   if(cancel){hideFillMenu();return}
+   const target=document.elementFromPoint(e.clientX,e.clientY);
+   if(fillMenu.contains(target)&&target.dataset.quarter!==undefined)chooseFill(Number(target.dataset.quarter));
+   return;
+  }
   if(!cancel)b.onpointermove(e);
   const {start}=drag;drag=null;
   if(fills.every((f,i)=>faceFills[f.index]===start[i]))return;
@@ -1201,7 +1279,7 @@ function bindFillGesture(b,fills){
   if(e.altKey||!active())return;
   const step={ArrowUp:1,ArrowRight:1,ArrowLeft:-1,ArrowDown:-1}[e.key];
   if(!step)return;
-  e.preventDefault();e.stopPropagation();
+  e.preventDefault();e.stopPropagation();hideFillMenu();
   apply(cycle(faceFills[fills[0].index]+step));save();
  };
  return e=>e.detail&&suppress;
@@ -1942,8 +2020,12 @@ function applyLayers(mask){
  renderFrames();
  save();
 }
-layerButtons.forEach((button,i)=>button.onclick=()=>applyLayers(layerMask^(1<<i)));
-bothLayers.onclick=()=>applyLayers(layerMask===3?0:3);
+layerButtons.forEach((button,i)=>{
+ const consume=bindFillGesture(button,controls.filter(c=>c.phase===(1<<i)).map(c=>c.fill));
+ button.onclick=e=>{if(!consume(e))applyLayers(layerMask^(1<<i))};
+});
+const consumeAllFills=bindFillGesture(bothLayers,controls.map(c=>c.fill));
+bothLayers.onclick=e=>{if(!consumeAllFills(e))applyLayers(layerMask===3?0:3)};
 function key(k){
  const r=start+Math.floor(k/N),j=k%N;
  if(j>=width&&j<main)return centerPrefix(j-width)+(r+3);
@@ -2469,7 +2551,7 @@ function symmetryPeriod(list,n,pivot){
     }
     const tint=constructionTint(layer.mirrored,d.lower,d.phase,d.branch);
     const mark=hasMark(d.phase,layer.mirrored);
-    const kind=(tint||d.phase)+':'+(marksOnly?'':d.bit+':'+displayFill(size,d.phase))+':'+Number(mark);
+    const kind=(tint||d.phase)+':'+(marksOnly?'':d.bit+':'+faceFill(size,d.phase))+':'+Number(mark);
     add(d.x,d.y,cross?d.z:z0,kind);
    }
   }
@@ -3407,7 +3489,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
    const tint=constructionTint(layer.mirrored,d.lower,phase,d.branch);
    const base=tint??custom?.frame??palette[phase];
    c.globalAlpha=bit?1:.35;
-   c.fillStyle=!displayFill(layer.size,phase)||tint?base:bitColor(layer.size,phase,bit,base);
+   c.fillStyle=!faceFill(layer.size,phase)||tint?base:bitColor(layer.size,phase,bit,base);
    c.fillRect(i%w,Math.floor(i/w),1,1);
   });
   centers();return;
@@ -3452,7 +3534,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
     const tint=constructionTint(layer.mirrored,b.lower*2>b.total,phase,layer.branch);
     const color=tint??palette[phase];
     c.fillStyle=!tint&&custom?kvPalette.projection(custom,b.ones/b.total):color;
-    const faceOpacity=displayFill(layer.size,phase);
+    const faceOpacity=faceFill(layer.size,phase);
     if(faceOpacity){
      c.globalAlpha=faceOpacity*(!tint&&custom?1:.22+.78*b.ones/b.total);
      c.fillRect(x,y,edge,edge);
@@ -3506,7 +3588,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
   const front=mesh?.front??frontLines;
   const custom=tint?null:kvPalette.get(size,phase);
   const frame=tint??custom?.frame??kvPalette.original(size,phase).frame;
-  const faceOpacity=displayFill(size,phase);
+  const faceOpacity=faceFill(size,phase);
   const alpha=faceOpacity*(bit?1:custom ? .42 : .09);
   const numbered=labelUnits&&size===1&&edge>=9;
   ctx.lineWidth=Math.min(.21,1/edge);
@@ -3657,7 +3739,6 @@ function paintStrip(c,{sum,ones},size,phase,side,k,breadth,scale,color,bg){
 }
 // Исходные слои остаются для расчёта масштаба. В «Кресте» кадр уже сдвинут
 // до XOR, в разнесённых слоях сдвигаем центр единицы в плоскости XY.
-const displayFill=(size,p)=>solidBits?1:faceFill(size,p);
 const displayLayers=Array.from({length:8},(_,i)=>i?new WeakMap():null);
 function displayLayer(layer,cross){
  const move=cross?0:framePosition(layer.size);
@@ -3833,7 +3914,7 @@ function paintSpace(state=cameraState()){
     }
    }
    if(!marksOnly){
-    const opacity=displayFill(size,phase);
+    const opacity=faceFill(size,phase);
     if(solid||r<1.4||edgeOn){
      c.globalAlpha*=opacity;c.fill();
      if(opacity<1){c.globalAlpha=.7;c.stroke()}

@@ -1,4 +1,4 @@
-/* Кватроскоп v0.087 · таблица и пространственные виды. */
+/* Кватроскоп v0.088 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -1083,6 +1083,30 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  }
 }
 
+/* Шкала живёт вне прокручиваемого окна уровней. */
+#sq-fill-menu{
+ position:fixed;z-index:1000011;display:flex;align-items:stretch;gap:1px;
+ --pick:min(32px,calc((100vw - 10px)/6));--group-bg:#101b29;
+ background:#060d14;box-shadow:0 4px 12px #0007;touch-action:none
+}
+@media(pointer:coarse){#sq-fill-menu{--pick:min(40px,calc((100vw - 10px)/6))}}
+#scale-squares-25 #sq-fill-menu :is(button,span){
+ width:var(--pick);height:var(--pick);display:grid;place-items:center;
+ font:600 11px/1 monospace;font-variant-numeric:tabular-nums
+}
+#scale-squares-25 #sq-fill-menu span{color:var(--c);background:#142434;font-size:10px}
+#scale-squares-25 #sq-fill-menu button{
+ border-width:1px;background:linear-gradient(to top,var(--c) 0 100%) left bottom / var(--amount) 3px no-repeat,#122231;
+ color:#e4f2ff
+}
+#scale-squares-25 #sq-fill-menu button[aria-pressed=true]{background:var(--c);color:#081522}
+#scale-squares-25 #sq-fill-menu button[aria-pressed=mixed]{border-color:var(--c)}
+#scale-squares-25 #sq-fill-menu button:hover,#scale-squares-25 [data-picking]{
+ outline:1px solid #fff;outline-offset:-1px
+}
+#scale-squares-25:not([data-table]) [data-fill-source]:not([aria-pressed=false]){
+ touch-action:none;-webkit-touch-callout:none
+}
 /* Деления заливки остаются у внешних краёв пары. */
 #scale-squares-25:not([data-table]) [data-sizes] button[data-size]:enabled[aria-pressed=true]{
  position:relative;touch-action:none;cursor:pointer
