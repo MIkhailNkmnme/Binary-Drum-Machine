@@ -12,6 +12,7 @@
   function buttonSize(){
     host.dataset.buttons=buttons.value;
     host.style.setProperty('--button',buttons.value+'px');
+    host.style.setProperty('--view-size',buttons.value+'px');
   }
   buttonSize();
   buttons.onchange=()=>{
@@ -226,21 +227,19 @@
   const fieldPanel=host.querySelector('[data-panel="scale"]');
   const space=host.querySelector('#sq-space');
   const portrait=()=>host.clientWidth<=host.clientHeight;
-  const bottomViews=()=>portrait()||Number(buttons.value)>32;
+  const views=host.querySelector('#sq-views-panel'),rotation=host.querySelector('#sq-rotation-panel');
   const topPanels=panels.filter(p=>['levels','build','section'].includes(p.dataset.panel));
   const docked=p=>!p.hidden&&p.hasAttribute('data-docked');
   function fieldInsets(){
-    const views=panels.find(p=>p.dataset.panel==='views');
     const header=Math.max(fieldTitle.offsetTop+fieldTitle.offsetHeight,corner.offsetTop+corner.offsetHeight)+4;
     const top=Math.max(topRail(),header,
       ...topPanels.map(p=>docked(p)?p.offsetTop+p.offsetHeight+6:0));
-    const dockedViews=!views.hidden&&views.hasAttribute('data-docked');
     const bottomSpace=host.clientHeight-fieldPanel.offsetTop;
     const fieldAtBottom=space.hidden&&!fieldPanel.hidden
       &&bottomSpace<=fieldPanel.offsetHeight+bottomRail()+1;
-    const lower=Math.max(bottomRail(),bottomViews()&&dockedViews?host.clientHeight-views.offsetTop+6:8,
+    const lower=Math.max(bottomRail(),docked(views)?host.clientHeight-views.offsetTop+6:8,docked(rotation)?host.clientHeight-rotation.offsetTop+6:8,
       fieldAtBottom?bottomSpace+4:0);
-    const right=!bottomViews()&&dockedViews?host.clientWidth-views.offsetLeft+6:railWidth('right');
+    const right=railWidth('right');
     const room=host.clientHeight-top-lower;
     host.style.setProperty('--field-top',(room>=64?top:header)+'px');
     host.style.setProperty('--field-bottom',(room>=64?lower:0)+'px');
@@ -266,10 +265,10 @@
   // Сохраняем сами кнопки с обработчиками. Метка помнит их исходное место.
   const perimeter=document.createElement('div');
   perimeter.id='sq-perimeter';host.append(perimeter);
-  const movable=[...host.querySelectorAll('#sq-corner button,#sq-rail button,#sq-views-panel button')];
+  const movable=[...host.querySelectorAll('#sq-corner button,#sq-rail button,#sq-views-panel button,#sq-rotation-panel button')];
   const origins=new Map();
   for(const b of movable){
-    const parent=b.closest('#sq-corner,#sq-rail,#sq-views-panel');
+    const parent=b.closest('#sq-corner,#sq-rail,#sq-views-panel,#sq-rotation-panel');
     const marker=document.createComment('');b.before(marker);
     origins.set(b,{parent,marker});
     b.dataset.origin=parent===rail?'rail':parent===corner?'menu':'view';
@@ -373,7 +372,7 @@
     const button=e.target.closest('button');
     skipClick=null;
     if(!origins.has(button)||e.button!==0||!e.isPrimary||moving)return;
-    if(e.altKey&&button.closest('#sq-views-panel'))return;
+    if(e.altKey&&button.closest('#sq-views-panel,#sq-rotation-panel'))return;
     moving={button,id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,pinned:!!button.dataset.dockEdge};
     button.setPointerCapture(e.pointerId);
   },true);
@@ -424,7 +423,16 @@
     panel.style.maxHeight=maxHeight+'px';
     panel.style.setProperty('--attached-width',maxWidth+'px');
     const width=panel.offsetWidth,height=panel.offsetHeight;
-    const x=right>=left?r.right:r.left-width,y=below>=above?r.bottom:r.top-height;
+    let x=right>=left?r.right:r.left-width,y=below>=above?r.bottom:r.top-height;
+    if(panel===rotation){
+      const other=views.getBoundingClientRect();
+      const free=(a,b)=>a+width<=other.left||a>=other.right||b+height<=other.top||b>=other.bottom;
+      if(!free(x,y)){
+        const otherX=right>=left?r.left-width:r.right,otherY=below>=above?r.top-height:r.bottom;
+        if(otherX>=0&&otherX+width<=w&&free(otherX,y))x=otherX;
+        else if(Math.min(above,below)>=height&&free(x,otherY))y=otherY;
+      }
+    }
     panel.style.left=Math.max(0,x)+'px';panel.style.top=Math.max(0,y)+'px';
     panel.style.right=panel.style.bottom='auto';
   }
@@ -480,15 +488,17 @@
         for(const previous of topPanels.slice(0,topIndex)){
           if(docked(previous))y=Math.max(y,previous.offsetTop+previous.offsetHeight+4);
         }
-      }else if(compact.matches&&bottomViews()){
-        x=Math.max(0,free-(Number(buttons.value)>32?38:6));
-        const overlaps=fieldPanel.offsetLeft+fieldPanel.offsetWidth>=x&&fieldPanel.offsetLeft<x+panel.offsetWidth;
-        const bottom=fieldPanel.hidden?0:overlaps
-          ?Math.max(32,Math.min(fieldPanel.offsetHeight,height-fieldPanel.offsetTop)):32;
-        y=Math.max(0,height-panel.offsetHeight-bottom-8);
       }else{
-        x=Math.max(0,free-railWidth('right')-(compact.matches?0:26));
-        y=Math.max(0,Math.round((height-panel.offsetHeight)/2));
+        // Виды и вращение стоят рядом. На узком экране вращение поднимается на строку.
+        const vw=docked(views)?views.offsetWidth:0,rw=docked(rotation)?rotation.offsetWidth:0;
+        const gap=vw&&rw?6:0,total=vw+rw+gap,w=host.clientWidth;
+        const stacked=total>w-8;
+        const fieldEdge=fieldPanel.hidden?w:fieldPanel.offsetLeft;
+        const beside=total<=fieldEdge-12;
+        const right=beside?fieldEdge-6:w-4;
+        const bottom=beside||fieldPanel.hidden?height-6:Math.min(height-6,fieldPanel.offsetTop-6);
+        x=Math.max(0,right-panel.offsetWidth-(panel===rotation&&!stacked?vw+gap:0));
+        y=Math.max(0,bottom-panel.offsetHeight-(panel===rotation&&stacked?views.offsetHeight+gap:0));
       }
       y=Math.max(topRail(),y);
       panel.style.left=x+'px';
@@ -513,7 +523,8 @@
     function layout(){
       if(panel===fieldPanel)refreshInsets();
       if(panel.hidden)return;
-      if(anchor&&!pos.detached&&(anchor.dataset.dockEdge||pos.attached)){
+      const bottomRow=(panel===views||panel===rotation)&&host.clientWidth<=1080;
+      if(anchor&&!pos.detached&&(anchor.dataset.dockEdge||pos.attached&&!bottomRow)){
         panel.removeAttribute('data-docked');
         attachPanel(panel,anchor);refreshInsets();return;
       }
@@ -592,7 +603,7 @@
       pos.detached=false;pos.attached=false;raise();layout();save();
     });
     function openAtButton(){
-      pos.detached=false;pos.attached=true;
+      pos.detached=false;pos.attached=true;pos.docked=headerless;
       raise();
     }
     panel.addEventListener('pointerdown',raise);
@@ -655,7 +666,7 @@
     if(!headerless)handle.ondblclick=e=>{if(!toggle.contains(e.target)){pos=initial();fold();save()}};
     if(grip)grip.onclick=e=>{if(e.detail===0)toggle.click()};
     load();
-    if(id==='section'||id==='views')new MutationObserver(fold).observe(visibility,{attributes:true,attributeFilter:['hidden']});
+    if(id==='section'||id==='views'||id==='rotation')new MutationObserver(fold).observe(visibility,{attributes:true,attributeFilter:['hidden']});
     compact.addEventListener('change',load);
     matchMedia('(orientation:portrait)').addEventListener('change',()=>{if(compact.matches)load()});
     const observer=new ResizeObserver(()=>{
@@ -669,7 +680,12 @@
     if(anchor)observer.observe(corner);
     if(headerless)observer.observe(tray.firstElementChild);
     host.addEventListener('railchange',layout);
-    if(id==='views')observer.observe(fieldPanel);
+    if(panel===views||panel===rotation){
+      observer.observe(fieldPanel);
+      const other=panel===views?rotation:views;
+      observer.observe(other);
+      new MutationObserver(layout).observe(other,{attributes:true,attributeFilter:['data-docked']});
+    }
     if(topPanel){
       const watchDock=new MutationObserver(layout);
       for(const [index,sibling] of topPanels.entries()){

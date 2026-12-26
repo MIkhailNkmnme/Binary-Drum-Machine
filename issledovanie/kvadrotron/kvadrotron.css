@@ -1,4 +1,4 @@
-/* Кватроскоп v0.049 · таблица и пространственные виды. */
+/* Кватроскоп v0.050 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -163,7 +163,14 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25[data-buttons="32"] .btn{font-size:10px}
 #scale-squares-25[data-buttons="32"] .btn>span{display:none}
 #scale-squares-25[data-buttons="128"] .btn svg{width:32px;height:32px}
-.sq-panel[data-panel="views"]{--view-pairs:1;--pair-gap:4px;width:calc(var(--view-pairs) * (2 * var(--button) + var(--pair-gap)) - var(--pair-gap));left:0;top:0}
+#sq-views-panel,#sq-rotation-panel{width:max-content;left:0;top:0}
+#sq-views-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 26px)/10))}
+#sq-views-panel:not([data-attached]){--attached-width:100vw}
+#sq-rotation-toggle,#sq-rotation-panel{--link-color:#85e1d7}
+#sq-rotation-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 8px)/3))}
+#sq-rotation-panel:not([data-attached]){--attached-width:100vw}
+#sq-lock svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
+
 .sq-panel[data-panel="settings"]{width:calc(10 * var(--cell) + 9 * var(--group-gap));right:0;top:0;--c:#c6b6ff}
 .sq-panel:is([data-panel="levels"],[data-panel="build"],[data-panel="section"]){width:calc(12 * var(--button) + 11 * var(--group-gap));left:0;bottom:0}
 .sq-panel[data-panel="scale"]{width:calc(4 * var(--button) + 3 * var(--group-gap));right:0;bottom:0;--c:#ffd975}
@@ -180,7 +187,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 .sq-tray{overflow:auto;min-height:0;padding:0;overscroll-behavior:contain}
 .sq-tray .viz-row{gap:var(--group-gap)}
 #scale-squares-25[data-buttons="32"] [data-panel="views"] .sq-handle strong{font-size:10px}
-.sq-heading .viz-row{display:grid;grid-template-columns:repeat(var(--view-pairs),calc(2 * var(--button)));gap:var(--pair-gap);touch-action:none;user-select:none;justify-content:center}
+.sq-heading .viz-row,#sq-spin-tools{display:flex;flex-wrap:nowrap;width:max-content;gap:var(--group-gap);touch-action:none;user-select:none}
 #controls-settings>.viz-row{align-items:center}
 #controls-settings .sq-setting{display:flex;align-items:center;flex-wrap:wrap;width:100%;min-width:0}
 #controls-settings .sq-setting-name{flex:1;min-width:58px;color:var(--muted-foreground);font:11px/16px system-ui}
@@ -306,9 +313,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 .sq-view-pair:nth-child(6){--c:#83deac}
 .sq-view-pair:nth-child(7){--c:#eda8d6}
 #sq-spin-tools{--c:#85e1d7}
-#scale-squares-25 #sq-views-panel #sq-spin{font:600 clamp(11px,calc(var(--button)*.7),40px)/1 system-ui}
+#scale-squares-25 #sq-rotation-panel #sq-spin{font:600 clamp(11px,calc(var(--button)*.7),40px)/1 system-ui}
 #sq-spin-speed{
- box-sizing:border-box;width:var(--button);min-width:0;height:var(--button);padding:0;
+ box-sizing:border-box;width:var(--button);min-width:0;height:var(--button);min-height:0;margin:0;padding:0;border-radius:0;
  color:var(--c);border:1px solid #45706e;background:#0e1e25;text-align:center;
  font:600 clamp(6px,calc(var(--button)*.33),17px)/1 system-ui;appearance:textfield
 }
@@ -388,12 +395,6 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25[data-buttons="16"] .sq-solo-label>span::before{content:"1×";font-size:9px}
 #scale-squares-25[data-buttons="16"] [data-panel="scale"]{width:128px}
 
-@media(max-height:800px) and (min-width:518px){
- #scale-squares-25[data-buttons="128"] [data-panel="views"]{--view-pairs:2}
-}
-@media(max-height:416px) and (min-width:262px){
- #scale-squares-25[data-buttons="64"] [data-panel="views"]{--view-pairs:2}
-}
 
 /* Масштаб закреплён независимо от перемещаемых групп. */
 #sq-rail{
@@ -487,9 +488,6 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
   overflow:hidden
  }
 }
-@media (max-width:1080px) and (orientation:portrait){
- #scale-squares-25:is([data-buttons="16"],[data-buttons="32"]) [data-panel="views"]{--view-pairs:4}
-}
 @media (max-width:410px){
  #scale-squares-25[data-buttons="32"] :is([data-panel="levels"],[data-panel="build"],[data-panel="section"]){--button:min(32px,calc((100vw - 26px) / 12))}
  #scale-squares-25[data-buttons="32"] .btn:is([data-size],[data-solo],#sq-enter){font-size:9px}
@@ -499,9 +497,8 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 :is(#controls-levels,#controls-build,#controls-section)[data-scroll-y] .sq-options,#controls-views[data-scroll-y] .viz-row{touch-action:pan-y;justify-content:start}
 :is(#controls-levels,#controls-build,#controls-section)[data-scroll-y][data-scroll-x] .sq-options,#controls-views[data-scroll-y][data-scroll-x] .viz-row{touch-action:pan-x pan-y}
 @media (max-width:1080px), (max-height:530px){
- #scale-squares-25:is([data-buttons="64"],[data-buttons="128"]) [data-panel="views"]{--view-pairs:8}
  #controls-build[data-scroll-y] .sq-row-count{bottom:0}
- #scale-squares-25:is([data-buttons="64"],[data-buttons="128"]) :is([data-panel="levels"],[data-panel="build"],[data-panel="section"],[data-panel="views"]){max-width:calc(100% - 38px)}
+ #scale-squares-25:is([data-buttons="64"],[data-buttons="128"]) :is([data-panel="levels"],[data-panel="build"],[data-panel="section"]){max-width:calc(100% - 38px)}
 }
 #scale-squares-25[data-ctrl-pan],#scale-squares-25[data-ctrl-pan] *{cursor:grabbing!important;user-select:none}
 /* Точные проекции. Пары знаков задают сторону наблюдения. */
@@ -513,9 +510,6 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 #sq-directions .sq-choices button{font:600 12px/1 monospace;text-transform:none}
 @media(max-width:335px){
  #scale-squares-25 #sq-directions .sq-choices button{width:calc((100vw - 80px)/8);font-size:10px}
-}
-@media(max-height:345px) and (orientation:landscape){
- #scale-squares-25[data-buttons="32"] [data-panel="views"]{--view-pairs:2}
 }
 /* Рукоятка сдвига остаётся на месте, пока перемещается поле. */
 #scale-squares-25 #sq-pan{
@@ -775,7 +769,13 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-scale-toggle,[data-panel="scale"]{--link-color:#ffd975}
 #sq-corner [data-mode="grid"]{--c:#9ed2ff}
 #sq-corner button span{display:none}
-#scale-squares-25 #sq-views-panel .sq-view-pair button:only-child{width:100%}
+#sq-views-panel .sq-view-pair{gap:var(--group-gap)}
+#sq-views-panel button span{display:none}
+#scale-squares-25 #sq-views-panel button svg{width:min(55%,32px);height:min(55%,32px)}
+#scale-squares-25 #sq-views-panel button{gap:0}
+#scale-squares-25 #sq-rotation-panel #sq-diamond-turn{color:#ffce80}
+#sq-spin-speed::-webkit-inner-spin-button{appearance:none}
+
 #sq-corner [aria-controls]{--c:var(--link-color)}
 #scale-squares-25 #sq-views-panel:not([data-linked]) .sq-view-pair button[aria-pressed=false]{
  border-color:#34485c
@@ -889,12 +889,12 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 .sq-view-pair:empty{display:none}
 #scale-squares-25[data-zen] #sq-perimeter #sq-zen{opacity:.48}
 @media(pointer:coarse){#scale-squares-25 #sq-perimeter button[data-origin=rail]{width:40px;height:40px}}
-#scale-squares-25 :is(#sq-corner,#sq-views-panel,#sq-rail,#sq-perimeter) button[data-origin],
+#scale-squares-25 :is(#sq-corner,#sq-views-panel,#sq-rotation-panel,#sq-rail,#sq-perimeter) button[data-origin],
 #scale-squares-25 #sq-rail #sq-axes[aria-pressed],
 #scale-squares-25 #sq-rail #sq-parts-toggle[aria-expanded]{
  background:#101820;color:var(--foreground);border-color:#34485c
 }
-#scale-squares-25 :is(#sq-corner,#sq-views-panel,#sq-rail,#sq-perimeter) button[data-origin]:is([aria-pressed=true],[aria-expanded=true],:hover),
+#scale-squares-25 :is(#sq-corner,#sq-views-panel,#sq-rotation-panel,#sq-rail,#sq-perimeter) button[data-origin]:is([aria-pressed=true],[aria-expanded=true],:hover),
 #scale-squares-25 #sq-rail :is(#sq-axes,#sq-parts-toggle):is([aria-pressed=true],[aria-expanded=true],:hover){
  background:#101820;color:var(--c);border-color:var(--c)
 }

@@ -1,4 +1,4 @@
-// Кватроскоп v0.049 · таблица и пространственные проекции.
+// Кватроскоп v0.050 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -13,7 +13,7 @@ function syncDepth(){
 }
 const shapeButtons=[...host.querySelectorAll('[data-shape]')];
 const axesButton=host.querySelector('#sq-axes');
-const viewsToggle=host.querySelector('#sq-views-toggle');
+const viewToggles=host.querySelectorAll('#sq-views-toggle,#sq-rotation-toggle');
 let shape='cross',showAxes=true;
 const opacityGroup=host.querySelector('#sq-opacity'),lockButton=host.querySelector('#sq-lock');
 let faceOpacity=1,locked=null;
@@ -1888,7 +1888,7 @@ spinSpeed.onchange=()=>{
 };
 spinSpeed.onkeydown=e=>{if(e.key==='Enter')spinSpeed.blur()};
 for(const type of ['pointerdown','click','wheel'])host.addEventListener(type,e=>{
- if(spin&&!e.target.closest('#sq-spin-tools'))stopSpin();
+ if(spin&&!e.target.closest('#sq-spin-tools,#sq-spin'))stopSpin();
 },true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpin()});
 for(const [axis,name] of [...'XYZ'].entries())for(const sign of [-1,1]){
@@ -3044,12 +3044,11 @@ factor.onclick=()=>{
 };
 function zoomUI(){
  const spatial=mode!=='grid';
- host.querySelector('#sq-spin-tools').hidden=!spatial;
  host.toggleAttribute('data-table',!spatial);
  syncSpin();
  leftToggle.hidden=spatial;
  axesButton.hidden=lockButton.hidden=choices.hidden=!spatial;
- if(viewsToggle.hidden===spatial)viewsToggle.hidden=!spatial;
+ for(const toggle of viewToggles)if(toggle.hidden===spatial)toggle.hidden=!spatial;
  zoomPane.toggleAttribute('data-fit',zoom===1);
  axesButton.setAttribute('aria-pressed',String(spatial&&showAxes));
  scroller.hidden=spatial||!!zoom;zoomPane.hidden=spatial||!zoom;
