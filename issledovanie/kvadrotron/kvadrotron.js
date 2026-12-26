@@ -1,4 +1,4 @@
-// Кватроскоп v0.101 · таблица и пространственные проекции.
+// Кватроскоп v0.102 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -3876,9 +3876,67 @@ function fieldObstacles(){
   .map(el=>(el.hasAttribute('data-collapsed')?cutButton:el).getBoundingClientRect());
  return (x,y,rx,ry)=>panels.some(r=>x+box.left>r.left-rx&&x+box.left<r.right+rx&&y+box.top>r.top-ry&&y+box.top<r.bottom+ry);
 }
+// Экранная карта только для размещения кнопок. Координаты битов,
+// длины осей и начало вращения от выбора подписи не зависят.
+let axisMask=new Uint32Array(0);
+function axisLabelSpace(w,h){
+ const step=4,cols=Math.ceil(w/step),rows=Math.ceil(h/step),stride=cols+1;
+ const length=stride*(rows+1);
+ if(axisMask.length<length)axisMask=new Uint32Array(length);
+ else axisMask.fill(0,0,length);
+ const mask=axisMask;
+ function rect(left,top,right,bottom){
+  const a=Math.max(0,Math.floor(left/step)),b=Math.min(cols,Math.ceil(right/step));
+  const end=Math.min(rows,Math.ceil(bottom/step));
+  if(b<=a)return;
+  for(let j=Math.max(0,Math.floor(top/step));j<end;j++){
+   const i=(j+1)*stride+1;
+   mask.fill(1,i+a,i+b);
+  }
+ }
+ // Для наклонных граней сохраняем свободные места по углам проекции.
+ function polygon(x,y,k,poly){
+  let top=Infinity,bottom=-Infinity;
+  for(const p of poly){top=Math.min(top,p[1]);bottom=Math.max(bottom,p[1])}
+  const end=Math.min(h,y+k*bottom);
+  for(let j=Math.max(0,Math.floor((y+k*top)/step));j*step<end;j++){
+   const lo=(j*step-y)/k,hi=lo+step/k;
+   let left=Infinity,right=-Infinity,a=poly[poly.length-1];
+   for(const b of poly){
+    if(a[1]>=lo&&a[1]<=hi){left=Math.min(left,a[0]);right=Math.max(right,a[0])}
+    const min=Math.min(a[1],b[1]),max=Math.max(a[1],b[1]);
+    if(min<lo&&max>lo){
+     const u=a[0]+(b[0]-a[0])*(lo-a[1])/(b[1]-a[1]);
+     left=Math.min(left,u);right=Math.max(right,u);
+    }
+    if(min<hi&&max>hi){
+     const u=a[0]+(b[0]-a[0])*(hi-a[1])/(b[1]-a[1]);
+     left=Math.min(left,u);right=Math.max(right,u);
+    }
+    a=b;
+   }
+   rect(x+left*k,j*step,x+right*k,(j+1)*step);
+  }
+ }
+ // Сумма по прямоугольнику позволяет оценить перекрытие за четыре чтения.
+ function prepare(){
+  for(let j=1;j<=rows;j++){
+   let sum=0;
+   for(let i=j*stride+1;i<(j+1)*stride;i++){
+    sum+=mask[i];mask[i]=sum+mask[i-stride];
+   }
+  }
+ }
+ function occupied(x,y){
+  const a=Math.max(0,Math.floor((x-20)/step)),b=Math.min(cols,Math.ceil((x+20)/step));
+  const t=Math.max(0,Math.floor((y-20)/step))*stride,d=Math.min(rows,Math.ceil((y+20)/step))*stride;
+  return mask[d+b]-mask[t+b]-mask[d+a]+mask[t+a];
+ }
+ return {rect,polygon,prepare,occupied,step};
+}
 // Длина пары определяется последним пересечением в проекции. Проверяем
 // отдельные силуэты, чтобы не соединять пустые промежутки выпуклой оболочкой.
-function measureAxes(preview,basis,ox,oy,scale){
+function measureAxes(preview,basis,ox,oy,scale,w,h){
  if(preview||!showAxes||host.hasAttribute('data-zen'))return null;
  const origin=pyramidOrigin();
  ox+=scale*projectPart(origin,basis,0);
@@ -3893,8 +3951,15 @@ function measureAxes(preview,basis,ox,oy,scale){
   points.push([projectPart(pt,basis,0),projectPart(pt,basis,1)]);
  }
  const cube=hull(points);
- function shape(x,y,size,poly=cube){
+ const space=axisLabelSpace(w,h);
+ const rx=Math.max(...cube.map(p=>p[0])),ry=Math.max(...cube.map(p=>p[1]));
+ const square=cube.length===4&&cube.every(p=>Math.abs(p[0])===rx&&Math.abs(p[1])===ry);
+ function shape(x,y,size,poly=cube,bit=true){
   if(!poly.length)return;
+  if(bit){
+   if(poly===cube&&(square||size<=space.step))space.rect(x-rx*size,y-ry*size,x+rx*size,y+ry*size);
+   else space.polygon(x,y,size||1,poly);
+  }
   x-=ox;y-=oy;
   for(const ray of lines){
    if(ray.norm<.01)continue;
@@ -3913,11 +3978,12 @@ function measureAxes(preview,basis,ox,oy,scale){
    }
   }
  }
- return {shape,lines,ox,oy,basis,scale};
+ return {shape,lines,ox,oy,basis,scale,space};
 }
 function paintAxes(c,w,h,measure,coveredByPanel){
  if(!measure)return;
- const {lines,ox,oy,basis,scale}=measure;
+ const {lines,ox,oy,basis,scale,space}=measure;
+ space.prepare();
  originHandle.style.left=ox+'px';originHandle.style.top=oy+'px';
  const mono=document.documentElement.dataset.palette==='gray',placed=[];
  if(!cutGuide.hasAttribute('hidden'))for(const el of [cutClose,cutReverse]){
@@ -3941,13 +4007,38 @@ function paintAxes(c,w,h,measure,coveredByPanel){
   const end=Math.max(0,Math.min(far+4*originStep*scale*norm+19,roomX,roomY));
   // В торцевом виде две метки оси, направленной в камеру, разводим у начала.
   const px=norm<.01?ox+sign*24:ox+x*end,py=norm<.01?oy+28:oy+y*end;
-  let tx,ty,cost=Infinity;
-  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
-   const a=Math.max(21,Math.min(w-21,px+i*42)),b=Math.max(21,Math.min(h-21,py+j*42));
+  const cx=Math.max(21,Math.min(w-21,px)),cy=Math.max(21,Math.min(h-21,py));
+  let tx=cx,ty=cy,cost=Infinity;
+  // Любое чистое место предпочтительнее занятого. Ещё важнее оставить
+  // доступ к кнопкам и центру. В 40 пикселях не более 11×11 ячеек карты.
+  const penalty=2*(w*w+h*h+1);
+  function consider(i,j){
+   const a=Math.max(21,Math.min(w-21,cx+i)),b=Math.max(21,Math.min(h-21,cy+j));
+   const dist=(a-cx)**2+(b-cy)**2;
+   if(dist>=cost)return;
+   const bits=space.occupied(a,b);
+   if(bits*penalty+dist>=cost)return;
    const overlap=placed.some(([s,t])=>Math.abs(a-s)<40&&Math.abs(b-t)<40);
+   const center=Math.abs(a-ox)<31&&Math.abs(b-oy)<31;
    const covered=coveredByPanel(a,b,20,20);
-   const score=(a-px)**2+(b-py)**2+(overlap?1e7:0)+(covered?1e6:0);
+   const wrongSide=norm<.01?sign*(a-ox)<0:x*(a-ox)+y*(b-oy)<0;
+   const score=dist+penalty*(bits+(overlap||center?512:0)+(covered?256:0)+(wrongSide ? .5 : 0));
    if(score<cost){cost=score;tx=a;ty=b}
+  }
+  // Начинаем у конца оси. Расширяем поиск до границ окна, если рядом
+  // нет свободного места. При плотном заполнении минимизируем перекрытие.
+  consider(0,0);
+  const step=space.step,limit=Math.max(cx-21,w-21-cx,cy-21,h-21-cy)+step;
+  for(let r=step;r<=limit&&r*r<=cost;r+=step){
+   for(let i=-r;i<=r;i+=step){
+    if(cx+i>=21-step&&cx+i<=w-21+step){
+     if(cy-r>=21-step)consider(i,-r);
+     if(cy+r<=h-21+step)consider(i,r);
+    }
+    if(Math.abs(i)===r||cy+i<21-step||cy+i>h-21+step)continue;
+    if(cx-r>=21-step)consider(-r,i);
+    if(cx+r<=w-21+step)consider(r,i);
+   }
   }
   placed.push([tx,ty]);
   button.style.left=tx+'px';button.style.top=ty+'px';button.style.setProperty('--axis-color',color);
@@ -4413,7 +4504,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
   drawFaceMarker();
   cubeContours(list,axes,ox,oy,scale);
  }
- const measure=measureAxes(preview,axes,ox,oy,scale);
+ const measure=measureAxes(preview,axes,ox,oy,scale,w,h);
  const centers=()=>markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,exactView,measure);
  if(marksOnly){
   centers();paintAxes(c,w,h,measure);return;
@@ -4462,7 +4553,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
    for(const d of layer.cubes){
     if(!shownPoint(d))continue;
     if(measure&&(d.bit!==null||edge>=3)){
-     measure.shape(ox+(d.x*X[0]+d.y*Y[0]+d.z*Z[0])*scale,oy+(d.x*X[1]+d.y*Y[1]+d.z*Z[1])*scale,edge);
+     measure.shape(ox+(d.x*X[0]+d.y*Y[0]+d.z*Z[0])*scale,oy+(d.x*X[1]+d.y*Y[1]+d.z*Z[1])*scale,edge,undefined,d.bit!==null);
     }
     // Для ромба объединяем клетки до поворота, в целых координатах XZ.
     const u=diamond?d.x:d.x*bx[0]+d.y*by[0]+d.z*bz[0];
@@ -4613,7 +4704,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
     if(!sections.has(key))sections.set(key,sectionMesh(t,axes));
     mesh=sections.get(key);
    }
-   measure?.shape(x,y,edge,mesh?.outline);
+   measure?.shape(x,y,edge,mesh?.outline,d.bit!==null);
    visible.push({x,y,edge,sprites,d,size:layer.size,mirrored:layer.mirrored,mesh});
   }
  }
@@ -4889,7 +4980,7 @@ function paintSpace(state=cameraState()){
  const {baseX,baseY}=placeFigure(state,layerAxes,scale,w/2-(xmin+xmax)*scale/2,h/2-(ymin+ymax)*scale/2);
  const ox=baseX+pan3.x,oy=baseY+pan3.y;
  if(!preview)layerScene={ox,oy,scale,shiftStep:figureStep(list)};
- const measure=measureAxes(preview,layerAxes,ox,oy,scale);
+ const measure=measureAxes(preview,layerAxes,ox,oy,scale,w,h);
  const pt=(x,y,z)=>{const [u,v]=project(x,y,z);return [ox+u*scale,oy+v*scale]};
  const layers=list.map((l,i)=>({...l,z:i*gap-deep/2}));
  if(!preview&&pendingSnap&&snapCenters(layers,layerAxes,scale,ox,oy,w,h))return paintSpace();
@@ -4956,7 +5047,7 @@ function paintSpace(state=cameraState()){
  for(const {size,groups,z} of layers){
   const [x0,y0]=pt(0,0,z);
   const vs=corners.map(([x,y])=>pt(x,y,z));
-  measure?.shape(0,0,0,vs);
+  measure?.shape(0,0,0,vs,false);
   c.beginPath();for(const v of vs)c.lineTo(...v);c.closePath();
   c.fillStyle=bg;c.globalAlpha=.36;c.fill();
   c.strokeStyle=fg;c.lineWidth=1;c.globalAlpha=.5;c.stroke();
@@ -4975,6 +5066,10 @@ function paintSpace(state=cameraState()){
     const x=exactView?ox+exactView.u(d.x,d.y,z)*scale:x0+(d.x*X[0]+d.y*Y[0])*scale;
     const y=exactView?oy+exactView.v(d.x,d.y,z)*scale:y0+(d.x*X[1]+d.y*Y[1])*scale;
     if(x<-r||y<-r||x>w+r||y>h+r)continue;
+    if(measure&&!marksOnly){
+     const dx=r*Math.max(1,Math.abs(X[0])+Math.abs(Y[0])),dy=r*Math.max(1,Math.abs(X[1])+Math.abs(Y[1]));
+     measure.space.rect(x-dx,y-dy,x+dx,y+dy);
+    }
     if(r<1.4||edgeOn)c.rect(x-r,y-r,2*r,2*r);
     else{
      const rx=r*X[0],ry=r*X[1],dx=r*Y[0],dy=r*Y[1];
