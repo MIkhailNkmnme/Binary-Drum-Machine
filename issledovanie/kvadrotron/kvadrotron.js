@@ -1,4 +1,4 @@
-// Кватроскоп v0.057 · таблица и пространственные проекции.
+// Кватроскоп v0.058 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -3835,11 +3835,11 @@ function previewPan(g,dx,dy){
 // Захват указателя позволяет продолжать движение за границами кнопки.
 const zenButton=host.querySelector('#sq-zen'),screenNotice=host.querySelector('#sq-screen-notice');
 const fullScreen=()=>document.fullscreenElement||document.webkitFullscreenElement;
-let zenTimer=0,zenSource='',noticeTimer=0,windowZen=false;
+let noticeTimer=0,windowZen=false;
 function syncZen(){
  const on=host.hasAttribute('data-zen'),full=!!fullScreen();
- zenButton.setAttribute('aria-pressed',String(on));
- const action=full||windowZen?(on?'Вернуть':'Скрыть')+' панели. Дважды — '+(full?'выйти из полного экрана':'повторить вход на весь экран'):'На весь экран с кнопками';
+ zenButton.setAttribute('aria-pressed',String(full||windowZen));
+ const action=on?'Вернуться в обычное окно с кнопками':full||windowZen?'Скрыть панели':'На весь экран с кнопками';
  zenButton.setAttribute('aria-label','Дзен · '+action+'. Работает и нажатием колёсика');
  zenButton.querySelector('path').setAttribute('d',full?'M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4':'M5 10V5h5m4 0h5v5m0 4v5h-5m-4 0H5v-5');
  screenNotice.hidden=true;
@@ -3863,34 +3863,29 @@ async function toggleScreen(){
  try{await action.call(exit?document:root)}catch{screenUnavailable()}
 }
 function screenChanged(){
- clearTimeout(zenTimer);zenTimer=0;windowZen=false;
+ windowZen=false;
  host.removeAttribute('data-zen');
  syncZen();scheduleSpace();scheduleZoom();
 }
 for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,screenChanged);
 for(const type of ['fullscreenerror','webkitfullscreenerror'])document.addEventListener(type,screenUnavailable);
 syncZen();
-// Вход из первого жеста пользователя. Только внутри режима различаем один и два клика.
-function zenPress(source){
+// Один цикл для кнопки и колёсика. Выход из полного экрана вернёт панели.
+function zenPress(){
  if(!fullScreen()&&!windowZen){toggleScreen();return}
- if(zenTimer){
-  clearTimeout(zenTimer);zenTimer=0;
-  if(zenSource===source){toggleScreen();return}
-  toggleZen();
- }
- zenSource=source;
- zenTimer=setTimeout(()=>{zenTimer=0;toggleZen()},350);
+ if(!host.hasAttribute('data-zen')){toggleZen();return}
+ if(fullScreen())toggleScreen();
+ else screenChanged();
 }
-zenButton.onclick=()=>zenPress('button');
+zenButton.onclick=zenPress;
 host.addEventListener('mousedown',e=>{
  if(e.button!==1||e.target.closest('a,dialog,input,textarea')||!result.hidden||!overview.hidden)return;
- e.preventDefault();zenPress('wheel');
+ e.preventDefault();zenPress();
 });
 window.addEventListener('keydown',e=>{
  if(e.key!=='Escape'||host.querySelector('#sq-catalog').open)return;
- if(zenTimer){clearTimeout(zenTimer);zenTimer=0}
- if(host.hasAttribute('data-zen')&&!fullScreen()){
-  e.preventDefault();e.stopImmediatePropagation();toggleZen();
+ if(windowZen&&!fullScreen()){
+  e.preventDefault();e.stopImmediatePropagation();screenChanged();
  }
 },true);
 const panButton=host.querySelector('#sq-pan');
