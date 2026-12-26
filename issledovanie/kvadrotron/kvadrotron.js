@@ -1,4 +1,4 @@
-// Кватроскоп v0.064 · таблица и пространственные проекции.
+// Кватроскоп v0.065 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -18,7 +18,7 @@ const fieldToggle=host.querySelector('#sq-scale-toggle');
 let shape='cross',showAxes=true;
 const lockButton=host.querySelector('#sq-lock');
 // Фиксируются камера и размер единицы модели на экране. Сама модель всегда живая.
-let viewLocked=false,fixedScale=0,lastFitScale=0,lastSpatial='space';
+let viewLocked=false,fixedScale=0,viewScale=0,lastFitScale=0,lastSpatial='space';
 function updateLock(){
  const fixed=viewLocked&&mode!=='grid';
  lockButton.setAttribute('aria-pressed',String(viewLocked));
@@ -33,20 +33,25 @@ lockButton.onclick=()=>{
  pendingSnap=null;focusFace=false;lastTap=null;
  if(viewLocked){
   // После снятия замка сохраняем видимый размер даже при новой геометрии.
-  if(lastFitScale&&fixedScale)magnify=fixedScale/lastFitScale;
+  if(fixedScale)viewScale=fixedScale/magnify;
   fixedScale=0;
  }else fixedScale=(shape==='cross'?faceScene:layerScene)?.scale||0;
  viewLocked=!viewLocked;
  updateLock();scheduleSpace();save();
 };
+// Поворот меняет габариты проекции. Сохраняем размер единицы при 100 %,
+// чтобы оставались прежними и число на кнопке, и размер модели в пикселях.
+function keepViewScale(){
+ if(!viewScale&&!viewLocked)viewScale=lastFitScale;
+}
 function projectionScale(state,fitScale){
  if(state.canvas)return fitScale*state.magnify;
- lastFitScale=fitScale;
+ lastFitScale=viewScale||fitScale;
  if(viewLocked){
-  if(!fixedScale)fixedScale=fitScale*magnify;
+  if(!fixedScale)fixedScale=lastFitScale*magnify;
   return fixedScale;
  }
- return fitScale*magnify;
+ return lastFitScale*magnify;
 }
 // Вектор (x,y,z) направлен от центра к камере. Ось Y в поле идёт вниз.
 // Сначала складываем целые компоненты направлений и только потом делим на их длины.
@@ -407,6 +412,7 @@ function resizeRows(n){
  if(!Number.isInteger(n)||n<1||n>512||n===rowLimit){
   showRowCount(rowLimit);return;
  }
+ if(!viewLocked)viewScale=lastFitScale=0;
  zx+=n-mid;
  dimensions(n,rowFilter?[...rowFilter]:null);
  syncFrames();build();save();
@@ -1539,7 +1545,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,diamondTurn,diamondBelow,viewTurn,shape,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),gallery:gallerySnapshot()};
@@ -1824,7 +1830,7 @@ host.querySelector('#sq-part-save').onclick=()=>{
   // Сохраняем исходные параметры для зависимых отражений и только выбранную ветвь.
   m.branches=partId>=4?branches[partId-4].spec.slice():[];
   if(partId>=4)slots.push([...placements[partId].slice(0,3),0]);
-  m.placements=slots.flat();m.viewLocked=false;m.fixedScale=0;m.magnify=1;m.pan3={x:0,y:0};
+  m.placements=slots.flat();m.viewLocked=false;m.fixedScale=m.viewScale=0;m.magnify=1;m.pan3={x:0,y:0};
   const thumb=partRows.get(partId).canvas;
   paintPart(item,thumb);
   kvCatalog.savePart(item.name,build,thumb.toDataURL('image/webp',.8));
@@ -2080,28 +2086,6 @@ function spinTick(now){
  if(g.single){stopSpin();return}
  g.frame=requestAnimationFrame(spinTick);
 }
-// Проекция окружности каждого центра даёт запас места на весь оборот.
-// Подбираем его один раз и только при исходном масштабе и центрировании.
-function spinScale({axis,projected,anchor,pivot}){
- let scale=faceScene.scale;
- if(magnify!==1||pan3.x||pan3.y)return scale;
- const room=[volume.clientWidth,volume.clientHeight];
- if(anchor.some((v,k)=>v<=0||v>=room[k]))return scale;
- const reach=projected.map(v=>Math.sqrt(Math.max(0,1-v*v)));
- for(const layer of faceScene.list){
-  const margin=layer.size*Math.sqrt(3)/4;
-  for(const d of layer.cubes){
-   const x=d.x-pivot[0],y=d.y-pivot[1],z=d.z-pivot[2];
-   const t=x*axis[0]+y*axis[1]+z*axis[2],r=Math.sqrt(Math.max(0,x*x+y*y+z*z-t*t));
-   for(let k=0;k<2;k++){
-    const c=t*projected[k],half=r*reach[k]+margin;
-    if(half>c)scale=Math.min(scale,.95*anchor[k]/(half-c));
-    if(half>-c)scale=Math.min(scale,.95*(room[k]-anchor[k])/(half+c));
-   }
-  }
- }
- return scale;
-}
 function startSpin(single=0,degrees=0){
  if(viewLocked)return;
  if(!single&&!frameSteps&&!degreesPerSecond){spinSpeed.focus();spinSpeed.select();return}
@@ -2114,7 +2098,7 @@ function startSpin(single=0,degrees=0){
  const anchor=scene&&[0,1].map(i=>(i?scene.oy:scene.ox)+scene.scale*projectPart(pivot,current,i));
  pendingSnap=null;focusFace=false;
  spin={axis,basis,normal,single,degrees,turn:cycle?.turn??0,projected:axis.map((_,i)=>projectPart(axis,basis,i)),angle:0,pivot,anchor};
- if(anchor)spin.scale=single||frameSteps||!faceScene?scene.scale:spinScale(spin);
+ keepViewScale();
  spin.time=performance.now();
  exactView=null;viewTurn=0;mode='space';syncSpin();zoomUI();
  if(single)spinTick(spin.time);
@@ -2241,6 +2225,7 @@ function layFace(){
  const basis=projectedAxes(),a=(axis+1)%3,b=(axis+2)%3;
  const side=Math.abs(basis[a][2])>=Math.abs(basis[b][2])?a:b;
  const next=normalViews[side][Number(basis[side][2]>=0)];
+ keepViewScale();
  clearTimeout(orbitTimer);orbitTimer=0;pendingSnap=null;spinBasis=null;exactView=null;roll=0;
  viewTurn=0;mode='space';[yaw,pitch]=directions[next];
  const [u,v]=projectedAxes()[axis],sign=Math.sign(normal[axis]);
@@ -2598,6 +2583,7 @@ function chooseFace(hit){
  const {layer,d,axis,sign}=hit;
  if(selectedFace?.layer===layer&&selectedFace.d===d&&selectedFace.axis===axis&&selectedFace.sign===sign){
   if(viewLocked)return;
+  keepViewScale();
   selectPlane(null);clearTimeout(orbitTimer);orbitTimer=0;axisHits.length=0;
   spinBasis=null;exactView=null;roll=0;viewTurn=0;
   if(axis===3){
@@ -2655,6 +2641,7 @@ function pickAxis(e,precise=false){
 }
 function alignAxis(hit){
  if(viewLocked||!hit||!showAxes||mode!==hit.mode)return;
+ keepViewScale();
  if(mode==='diamond'){
   mode=diamondBelow?'bottom':'top';zoomUI();showViewIcon();
  }else if(mode==='space'){
@@ -2843,7 +2830,6 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
  if(!(xmax>xmin)){if(!preview){pendingSnap=null;cutGuide.setAttribute('hidden','')}return}
  const fitScale=.9*Math.min(w/(xmax-xmin),h/(ymax-ymin));
  const turning=!preview&&spin?.anchor;
- if(turning)magnify=Math.max(.45,Math.min(32,spin.scale/fitScale));
  const scale=projectionScale(state,fitScale);
  const baseX=w/2-(xmin+xmax)*scale/2,baseY=h/2-(ymin+ymax)*scale/2;
  if(turning){
@@ -3093,7 +3079,6 @@ function paintSpace(state=cameraState()){
  const inset=preview?Math.min(35,Math.min(w,h)*.12):100;
  const fitScale=Math.min(Math.max(1,w-inset)/Math.max(1,xmax-xmin),Math.max(1,h-inset)/Math.max(1,ymax-ymin),flat?4:6);
  const turning=!preview&&spin?.anchor;
- if(turning)magnify=Math.max(.45,Math.min(32,spin.scale/fitScale));
  const scale=projectionScale(state,fitScale);
  if(turning){
   pan3.x=spin.anchor[0]-w/2+(xmin+xmax)*scale/2;
@@ -3241,12 +3226,13 @@ function setDirection(preset){
 }
 function selectDirection(preset,keepTurn=false){
  if(viewLocked)return;
+ keepViewScale();
  if(!keepTurn)viewTurn=0;
  clearFace();
  clearTimeout(orbitTimer);orbitTimer=0;
  axisHits.length=0;
  setDirection(preset);
- mode='space';centerField(pan3);magnify=1;
+ mode='space';
  zoomUI();scheduleSpace();showViewIcon();save();
 }
 function switchMode(next,keepTurn=false){
@@ -3256,7 +3242,8 @@ function switchMode(next,keepTurn=false){
  if(Object.hasOwn(quickViews,next)){selectDirection(exactViews.get(quickViews[next]));return}
  if(!keepTurn)viewTurn=0;
  exactView=null;spinBasis=null;
- mode=next;magnify=1;zoomUI();
+ keepViewScale();
+ mode=next;zoomUI();
  if(mode==='grid')positionGrid();else scheduleSpace();
  showViewIcon();
  save();
@@ -3358,6 +3345,7 @@ turnButton.onclick=e=>{
  if(selectedFace||selectedPlane){
   startSpin(1,turnDegrees);showViewIcon();return;
  }
+ keepViewScale();
  const next=turn=>((Math.round(turn*90)+turnDegrees+360)%360)/90;
  if(mode==='diamond')diamondTurn=next(diamondTurn);
  else viewTurn=next(viewTurn);
@@ -3369,13 +3357,13 @@ for(const b of modeButtons)b.onclick=()=>{
   // Таблица временно скрывает камеру. Не сбрасываем её ориентацию, масштаб и сдвиг.
   stopSpin();pendingSnap=null;clearFace();
   if(mode==='grid')mode=lastSpatial;
-  else{lastSpatial=mode;mode='grid'}
+  else{keepViewScale();lastSpatial=mode;mode='grid'}
   zoomUI();
   if(mode==='grid')positionGrid();else scheduleSpace();
   showViewIcon();save();return;
  }
  if(b.dataset.mode==='diamond'&&mode==='diamond'){
-  diamondBelow=!diamondBelow;
+  keepViewScale();diamondBelow=!diamondBelow;
   clearFace();updateDiamond();return;
  }
  if((b.dataset.mode==='edge'||b.dataset.mode==='iso')&&b.dataset.mode===exactView?.kind){
@@ -3397,7 +3385,7 @@ axesButton.onclick=()=>{
 for(const b of shapeButtons)b.onclick=()=>{
  if(shape===b.dataset.shape)return;
  pendingSnap=null;clearFace();
- shape=b.dataset.shape;
+ keepViewScale();shape=b.dataset.shape;
  zoomUI();scheduleSpace();save();
 };
 // Во время перетаскивания обновляем только бегунок. Сцена использует последнее принятое значение.
@@ -3407,7 +3395,7 @@ depth.onchange=()=>{
  layerGap=depth.valueAsNumber;
  scheduleSpace();save();
 };
-home.onclick=()=>{spinBasis=null;viewTurn=diamondTurn=0;diamondBelow=false;pendingSnap=null;clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
+home.onclick=()=>{viewScale=lastFitScale=0;spinBasis=null;viewTurn=diamondTurn=0;diamondBelow=false;pendingSnap=null;clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
 // Для плотной сцены объединяем частые движения пальца в один полный пересчёт.
 let orbitTimer=0,lastTap=null;
 // На узком экране между холстом и панелями также есть свободное поле.
@@ -3441,6 +3429,7 @@ volume.onpointermove=e=>{
  if(orbit.surface){previewPan(orbit,dx,dy);return}
  if(viewLocked)return;
  clearFace();
+ keepViewScale();
  const changedView=mode!=='space'||(!!exactView&&!exactView.line);
  spinBasis=null;exactView=null;
  orbit.snapRadius=e.pointerType==='touch'?6:4;
@@ -3500,7 +3489,7 @@ function fitPyramid(){
 }
 factor.onclick=()=>{
  if(mode==='grid')fitPyramid();
- else{centerField(pan3);magnify=1;updateRail();scheduleSpace();save()}
+ else{viewScale=lastFitScale=0;centerField(pan3);magnify=1;updateRail();scheduleSpace();save()}
 };
 function zoomUI(){
  const spatial=mode!=='grid';
@@ -4282,6 +4271,7 @@ function restore(state,useQuery=true){
  if(lastSpatial==='grid')lastSpatial='space';
  viewLocked=!requested&&(m.viewLocked===true||(!('viewLocked' in m)&&!!state.locked));
  fixedScale=viewLocked&&Number.isFinite(m.fixedScale)&&m.fixedScale>0?m.fixedScale:0;
+ viewScale=!requested&&Number.isFinite(m.viewScale)&&m.viewScale>0?m.viewScale:0;
  lastFitScale=0;
  const readTurn=t=>Number.isFinite(t)&&t>=0&&t<4?(Math.round(t*90)%360)/90:0;
  diamondTurn=readTurn(m.diamondTurn);
