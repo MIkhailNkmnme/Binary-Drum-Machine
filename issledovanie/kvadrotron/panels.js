@@ -127,8 +127,9 @@
     const levels=panels.find(p=>p.dataset.panel==='levels');
     const views=panels.find(p=>p.dataset.panel==='views');
     const top=levels.hidden?corner.offsetTop+corner.offsetHeight+4:levels.hasAttribute('data-docked')?levels.offsetTop+levels.offsetHeight+6:0;
-    const lower=bottomViews()&&views.hasAttribute('data-docked')?host.clientHeight-views.offsetTop+6:8;
-    const right=!bottomViews()&&views.hasAttribute('data-docked')?host.clientWidth-views.offsetLeft+6:rail.offsetWidth+6;
+    const dockedViews=!views.hidden&&views.hasAttribute('data-docked');
+    const lower=bottomViews()&&dockedViews?host.clientHeight-views.offsetTop+6:8;
+    const right=!bottomViews()&&dockedViews?host.clientWidth-views.offsetLeft+6:rail.offsetWidth+6;
     const room=host.clientHeight-top-lower;
     host.style.setProperty('--field-top',(room>=64?top:0)+'px');
     host.style.setProperty('--field-bottom',(room>=64?lower:0)+'px');
@@ -144,7 +145,8 @@
     const headerless=!panel.querySelector('.sq-handle');
     const handle=headerless?panel:panel.querySelector('.sq-handle');
     const grip=panel.querySelector('.sq-grip');
-    const toggle=id==='levels'?host.querySelector('#sq-levels-toggle'):panel.querySelector('.sq-toggle');
+    const visibility=host.querySelector('#sq-'+id+'-toggle');
+    const toggle=panel.querySelector('.sq-toggle');
     const tray=panel.querySelector('.sq-tray');
     // Прежние координаты остаются в отдельном ключе. Новые запоминаются после перетаскивания.
     const key=()=> 'kvadrotron:panel:layout2:'+id+(compact.matches?(portrait()?':portrait':':landscape'):':wide');
@@ -168,7 +170,8 @@
         }
       }else if(compact.matches&&bottomViews()){
         x=Math.max(0,free-(Number(buttons.value)>32?38:6));
-        const bottom=fieldPanel.offsetLeft+fieldPanel.offsetWidth>=x&&fieldPanel.offsetLeft<x+panel.offsetWidth
+        const overlaps=fieldPanel.offsetLeft+fieldPanel.offsetWidth>=x&&fieldPanel.offsetLeft<x+panel.offsetWidth;
+        const bottom=fieldPanel.hidden?0:overlaps
           ?Math.max(32,Math.min(fieldPanel.offsetHeight,height-fieldPanel.offsetTop)):32;
         y=Math.max(0,height-panel.offsetHeight-bottom-8);
       }else{
@@ -217,15 +220,15 @@
       panel.style.right='auto';
     }
     function fold(){
-      if(id==='levels'){
-        panel.hidden=pos.closed;
-        toggle.setAttribute('aria-expanded',String(!pos.closed));
-        toggle.setAttribute('aria-pressed',String(pos.closed));
-        toggle.title=pos.closed?'Развернуть уровни':'Свернуть уровни';
-        toggle.setAttribute('aria-label',toggle.title);
-        layout();refreshInsets();return;
+      if(visibility){
+        // Поле можно свернуть до заголовка и отдельно убрать целиком.
+        const hidden=headerless?pos.closed:!!pos.hidden;
+        panel.hidden=hidden;
+        visibility.setAttribute('aria-expanded',String(!hidden));
+        visibility.title=(hidden?'Показать':'Скрыть')+' группу «'+panel.getAttribute('aria-label')+'»';
+        visibility.setAttribute('aria-label',visibility.title);
+        if(headerless){layout();refreshInsets();return}
       }
-      if(headerless){pos.closed=false;layout();return}
       if(id==='settings'){
         panel.hidden=pos.closed;
         gear.setAttribute('aria-expanded',String(!pos.closed));
@@ -243,7 +246,7 @@
       try{
         const data=kvCatalog.initial?kvCatalog.initial.panels?.[id]:JSON.parse(localStorage.getItem(key()));
         if(data&&Number.isFinite(data.x)&&Number.isFinite(data.y))
-          pos={x:limit(data.x),y:limit(data.y),closed:!!data.closed,docked:headerless&&data.docked===true};
+          pos={x:limit(data.x),y:limit(data.y),closed:!!data.closed,hidden:!!data.hidden,docked:headerless&&data.docked===true};
       }catch{}
       if(id==='settings')pos.closed=panel.hidden;
       kvCatalog.positions[id]=pos;
@@ -276,6 +279,11 @@
         }
       },true);
     }else if(toggle)toggle.onclick=()=>{pos.closed=!pos.closed;fold();save()};
+    if(visibility)visibility.onclick=()=>{
+      if(headerless)pos.closed=!pos.closed;
+      else pos.hidden=!pos.hidden;
+      fold();save();
+    };
     let moved=false;
     if(headerless)panel.addEventListener('click',e=>{
       if(moved&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
