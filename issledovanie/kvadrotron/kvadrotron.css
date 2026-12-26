@@ -1,4 +1,4 @@
-/* Кватроскоп v0.035 · таблица и пространственные виды. */
+/* Кватроскоп v0.036 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -384,6 +384,10 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  width:32px;height:32px;box-sizing:border-box;gap:0;font:600 20px/1 system-ui;
  color:var(--c);background:#172536;font-variant-numeric:tabular-nums
 }
+#scale-squares-25 #sq-rail #sq-axes{--c:#ffce80}
+#scale-squares-25 #sq-rail #sq-axes[aria-pressed=true]{background:var(--c);color:#101820}
+#sq-rail #sq-axes span{display:none}
+#scale-squares-25 #sq-rail #sq-axes svg{width:18px;height:18px}
 #scale-squares-25 #sq-rail #sq-factor{background:#101b29;font-size:10px;color:var(--foreground);white-space:pre-line}
 #scale-squares-25 #sq-rail #sq-factor[data-long]{font-size:8px}
 :root[data-palette=gray] #sq-rail{filter:grayscale(1)}
@@ -513,6 +517,10 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25[data-zen] #sq-rail #sq-zen:hover{opacity:1}
 #scale-squares-25[data-zen] :is(#sq-space,#sq-zoom){inset:0}
 @media(pointer:coarse){#scale-squares-25 #sq-rail button{width:40px;height:40px}}
+@media(max-height:360px){
+ #sq-rail{top:calc(50% + 18px);max-height:calc(100% - 36px);overflow-y:auto;scrollbar-width:none}
+ #scale-squares-25 #sq-rail button{height:clamp(28px,calc((100vh - 36px) / 7),32px)}
+}
 /* Постоянные кнопки и окна поверх поля. */
 #sq-corner{
  position:absolute;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);
@@ -710,7 +718,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-scale-toggle,[data-panel="scale"]{--link-color:#ffd975}
 #sq-corner [data-mode="grid"]{--c:#9ed2ff}
 #sq-corner [data-mode="grid"] span{display:none}
-#scale-squares-25 #sq-views-panel [data-mode="space"]{width:100%}
+#scale-squares-25 #sq-views-panel .sq-view-pair button:only-child{width:100%}
 #sq-corner [aria-controls]{--c:var(--link-color)}
 #scale-squares-25 #sq-views-panel:not([data-linked]) .sq-view-pair button[aria-pressed=false]{
  border-color:#34485c
