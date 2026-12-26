@@ -387,7 +387,8 @@
         return spots.filter(t=>t>=0&&t<=end).sort((a,b)=>Math.abs(a-target)-Math.abs(b-target))
           .map(box).find(q=>rects.every(r=>q.right<=r.left||q.left>=r.right||q.bottom<=r.top||q.top>=r.bottom));
       }
-      const rect=free(taken.concat(avoid))||free(taken)||box(target);
+      // Раскрытие панелей не сдвигает уже закреплённые значки групп.
+      const rect=(!panelGestures.has(b)&&free(taken.concat(avoid)))||free(taken)||box(target);
       const menu=b.parentNode===corner;
       b.style.left=(rect.left-(menu?bar.left:0))+'px';b.style.top=(rect.top-(menu?bar.top:0))+'px';
       if(side!=='top')margins[side]=Math.max(margins[side],(horizontal?bh:bw)+2);
@@ -481,24 +482,28 @@
   for(const el of [host,corner,rail,fieldTitle,...movable,...panels])dockObserver.observe(el);
   host.addEventListener('railchange',layoutButtons);
   // Четыре возможных угла. Предпочитаем сторону, где группа помещается целиком.
-  function attachPanel(panel,b){
+  function attachPanel(panel,b,preferred){
     const r=b.getBoundingClientRect(),w=host.clientWidth,h=host.clientHeight;
     if(!r.width||panel.hidden)return;
     const left=r.left-railWidth('left'),right=w-r.right-railWidth('right');
     const above=r.top-Math.max(topRail(),corner.offsetHeight),below=h-r.bottom-bottomRail();
-    const maxWidth=Math.max(left,right),maxHeight=Math.max(above,below);
+    const maxWidth=Math.max(0,left,right),maxHeight=Math.max(0,above,below);
     panel.setAttribute('data-attached','');
+    panel.removeAttribute('data-docked');
     panel.removeAttribute('data-up');
     panel.style.maxWidth=maxWidth+'px';
     panel.style.maxHeight=maxHeight+'px';
     panel.style.setProperty('--attached-width',maxWidth+'px');
-    const width=panel.offsetWidth,height=panel.offsetHeight;
-    let x=right>=left?r.right:r.left-width,y=below>=above?r.bottom:r.top-height;
+    const {width,height}=panel.getBoundingClientRect();
+    // Удерживаем значок под указателем, пока сама панель меняет сторону.
+    const toLeft=preferred?.right!=null&&Math.min(left,right)>=width?preferred.right:left>right;
+    const toTop=preferred?.below!=null&&Math.min(above,below)>=height?preferred.below:above>below;
+    let x=toLeft?r.left-width:r.right,y=toTop?r.top-height:r.bottom;
     if(panel===rotation){
       const other=views.getBoundingClientRect();
       const free=(a,b)=>a+width<=other.left||a>=other.right||b+height<=other.top||b>=other.bottom;
       if(!free(x,y)){
-        const otherX=right>=left?r.left-width:r.right,otherY=below>=above?r.top-height:r.bottom;
+        const otherX=toLeft?r.right:r.left-width,otherY=toTop?r.bottom:r.top-height;
         if(otherX>=0&&otherX+width<=w&&free(otherX,y))x=otherX;
         else if(Math.min(above,below)>=height&&free(x,otherY))y=otherY;
       }
@@ -519,7 +524,12 @@
   // Наведение не меняет сохранённое состояние. Даём пройти через общий угол.
   let dismissPreview=null;
   function previewGroup(button,panel,layout){
-    let timer=0;
+    let timer=0,unlinkTimer=0;
+    function link(on){
+      clearTimeout(unlinkTimer);
+      button.toggleAttribute('data-linked',on);
+      panel.toggleAttribute('data-linked',on);
+    }
     function finish(close){
       clearTimeout(timer);
       if(!panel.hasAttribute('data-preview'))return;
@@ -528,8 +538,7 @@
       if(close){
         panel.hidden=true;
         button.setAttribute('aria-expanded','false');
-        panel.removeAttribute('data-linked');
-        button.removeAttribute('data-linked');
+        link(false);
         refreshInsets();
       }
     }
@@ -546,12 +555,17 @@
       layout();hideName();
     });
     for(const el of [button,panel]){
-      el.addEventListener('pointerenter',()=>clearTimeout(timer));
+      el.addEventListener('pointerenter',e=>{
+        clearTimeout(timer);
+        if(e.pointerType!=='touch')link(true);
+      });
       el.addEventListener('pointerleave',()=>{
+        unlinkTimer=setTimeout(()=>link(false),100);
         if(panel.hasAttribute('data-preview'))timer=setTimeout(dismiss,170);
       });
-      el.addEventListener('pointercancel',dismiss);
+      el.addEventListener('pointercancel',()=>{link(false);dismiss()});
     }
+    window.addEventListener('blur',()=>link(false));
     button.addEventListener('click',()=>finish(false),true);
     button.addEventListener('dockchange',dismiss);
     panel.addEventListener('pointerdown',e=>{
@@ -576,18 +590,6 @@
     if(anchor){
       relayout.set(anchor,layout);
       previewGroup(anchor,panel,layout);
-    }
-    if(visibility){
-      // Рамку получает только связанный элемент, а не тот, под которым указатель.
-      for(const [source,target] of [[visibility,panel],[panel,visibility]]){
-        const clear=()=>target.removeAttribute('data-linked');
-        source.addEventListener('pointerenter',e=>{
-          if(e.pointerType!=='touch')target.setAttribute('data-linked','');
-        });
-        source.addEventListener('pointerleave',clear);
-        source.addEventListener('pointercancel',clear);
-        window.addEventListener('blur',clear);
-      }
     }
     const toggle=panel.querySelector('.sq-toggle');
     const tray=panel.querySelector('.sq-tray');
@@ -667,25 +669,6 @@
       panel.toggleAttribute('data-from-right',right);
       panel.toggleAttribute('data-from-bottom',below);
     }
-    // При переносе за значок оставляем всю группу в окне. Если она уже
-    // не помещается с прежней стороны, пробуем противоположную.
-    function followButton(){
-      const bw=anchor.offsetWidth,bh=anchor.offsetHeight;
-      const w=host.clientWidth-bw,h=host.clientHeight-bh;
-      const x=w*pos.bx,y=h*pos.by;
-      const width=panel.offsetWidth,height=panel.offsetHeight;
-      function origin(p,available,size,button,after){
-        if(p<size&&available-p>=size)after=false;
-        else if(available-p<size&&p>=size)after=true;
-        const start=after?0:button;
-        return [Math.max(start,Math.min(available-size+start,after?p-size:p+button)),after];
-      }
-      const [left,right]=origin(x,w,width,bw,pos.right);
-      const [top,below]=origin(y,h,height,bh,pos.below);
-      panel.style.left=left+'px';panel.style.top=top+'px';
-      panel.style.right=panel.style.bottom='auto';
-      pos.right=right;pos.below=below;
-    }
     function layout(){
       if(panel===fieldPanel)refreshInsets();
       if(panel.hidden){
@@ -700,11 +683,28 @@
       if(anchor&&(anchor.dataset.dockEdge||id==='settings'&&!pos.detached)){
         attachPanel(panel,anchor);refreshInsets();return;
       }
+      if(visibility&&(pos.follow||panel.hasAttribute('data-preview'))){
+        if(!pos.follow){
+          const r=anchor.getBoundingClientRect();
+          pos.bx=limit(r.left/Math.max(1,host.clientWidth-r.width));
+          pos.by=limit(r.top/Math.max(1,host.clientHeight-r.height));
+        }
+        placeButton(pos.bx*(host.clientWidth-anchor.offsetWidth),pos.by*(host.clientHeight-anchor.offsetHeight));
+        attachPanel(panel,anchor,pos);refreshInsets();return;
+      }
       layoutPanel();
       if(!anchor||anchor.hidden)return;
-      if(pos.follow)followButton();
       const bw=anchor.offsetWidth,bh=anchor.offsetHeight,w=host.clientWidth,h=host.clientHeight;
       let r=panel.getBoundingClientRect();
+      // При переносе самой группы оставляем у края место для её значка.
+      if(visibility&&pos.detached){
+        if(w>=r.width+bw)panel.style.left=Math.max(pos.right?0:bw,Math.min(r.left,w-r.width-(pos.right?bw:0)))+'px';
+        if(h>=r.height+bh){
+          panel.style.bottom='auto';
+          panel.style.top=Math.max(pos.below?0:bh,Math.min(r.top,h-r.height-(pos.below?bh:0)))+'px';
+        }
+        r=panel.getBoundingClientRect();
+      }
       if(panel===fieldPanel&&!pos.detached&&r.right+bw>w){
         panel.style.left=Math.max(0,w-r.width-bw)+'px';r=panel.getBoundingClientRect();
       }
@@ -732,11 +732,6 @@
         refreshInsets();
       }
       if(pos.docked){dock();return}
-      if(pos.follow){
-        panel.style.maxHeight=Math.max(0,host.clientHeight-anchor.offsetHeight)+'px';
-        panel.removeAttribute('data-up');
-        return;
-      }
       if(headerless){
         const [w,,top]=area();
         panel.style.maxHeight='calc(100% - '+(top+bottomRail())+'px)';
@@ -769,8 +764,7 @@
           panel.toggleAttribute('data-cut-folded',foldedCut);
           panel.toggleAttribute('data-collapsed',!cutOn||foldedCut);
           cut.setAttribute('aria-expanded',String(cutOn&&!hidden));
-          cut.setAttribute('aria-label',foldedCut?'Выключить сечение':cutOn?
-            'Сечение включено. Выключить крестиком на плоскости или Esc':'Включить сечение');
+          cut.setAttribute('aria-label',cutOn?'Выключить сечение':'Включить сечение');
           if(!cutOn||foldedCut)tray.scrollLeft=tray.scrollTop=0;
         }
         panel.hidden=hidden&&!foldedCut;
@@ -848,39 +842,37 @@
       },true);
     }else if(toggle)toggle.onclick=()=>{pos.closed=!pos.closed;fold();save()};
     if(visibility){
-      visibility.setAttribute('aria-description','Перетащить вместе с группой. Двойное нажатие переносит значок к верхнему или нижнему углу.');
+      visibility.setAttribute('aria-description','Перетащить вместе с группой. Двойное нажатие закрепляет у ближайшего края окна, следующее переносит по часовой стрелке.');
       visibility.onclick=()=>{
         if(panel.hidden||panel.hasAttribute('data-cut-folded'))raise();
+        if((headerless?pos.closed:pos.hidden)&&!anchor.dataset.dockEdge){
+          const r=anchor.getBoundingClientRect();
+          moveByButton(r.left,r.top);
+        }
         if(headerless)pos.closed=!pos.closed;
         else pos.hidden=!pos.hidden;
         fold();save();
       };
       function moveByButton(x,y){
-        if(!pos.follow){
+        if(!pos.follow||anchor.dataset.dockEdge){
           detach();pos.follow=true;
         }
         pos.bx=limit(x/Math.max(1,host.clientWidth-anchor.offsetWidth));
         pos.by=limit(y/Math.max(1,host.clientHeight-anchor.offsetHeight));
         raise();layout();
       }
-      function flipCorner(){
-        if(panel.hidden)return;
-        const r=panel.getBoundingClientRect(),b=anchor.getBoundingClientRect();
-        const below=b.top<r.top,right=b.left>r.left;
-        const y=below?r.bottom:r.top-b.height;
-        if(y<topRail()||y+b.height>host.clientHeight-bottomRail())return;
-        const obstacles=[rail,fieldTitle,...movable,...panels].filter(el=>el!==anchor&&el!==panel&&!el.hidden)
-          .map(el=>(el.hasAttribute('data-collapsed')?el.querySelector('#sq-cut'):el).getBoundingClientRect());
-        for(const side of [right,!right]){
-          const x=side?r.right:r.left-b.width;
-          if(x<0||x+b.width>host.clientWidth)continue;
-          if(obstacles.some(q=>q.width&&q.height&&x<q.right&&x+b.width>q.left&&y<q.bottom&&y+b.height>q.top))continue;
-          if(anchor.dataset.dockEdge){detach();pos.follow=true}
-          pos.below=below;pos.right=side;
-          pos.bx=limit(x/Math.max(1,host.clientWidth-b.width));
-          pos.by=limit(y/Math.max(1,host.clientHeight-b.height));
-          layout();save();return;
-        }
+      const borderOrder=['top','right','bottom','left'];
+      function pinGroup(cycle){
+        const r=anchor.getBoundingClientRect(),w=host.clientWidth,h=host.clientHeight;
+        const gap={left:r.left,right:w-r.right,top:r.top,bottom:h-r.bottom};
+        let side=borderOrder.reduce((best,s)=>gap[s]<gap[best]?s:best);
+        if(!cycle&&gap[side]>8)return;
+        const current=anchor.dataset.dockEdge;
+        if(cycle&&current)side=borderOrder[(borderOrder.indexOf(current)+1)%borderOrder.length];
+        const horizontal=side==='top'||side==='bottom';
+        const at=cycle&&current?docks[buttonId(anchor)].at:
+          horizontal?r.left/Math.max(1,w-r.width):r.top/Math.max(1,h-r.height);
+        saveDock(anchor,{edge:side,at:limit(at)});
       }
       let hideTimer=0,lastOpen=-Infinity;
       function cancelHide(){clearTimeout(hideTimer);hideTimer=0}
@@ -890,16 +882,19 @@
           moveByButton(x,y);
         },
         finish(g,e){
-          if(g.dragged){save();return}
+          if(g.dragged){
+            if(e.type==='pointerup')pinGroup(false);
+            save();return;
+          }
           if(e.type!=='pointerup')return;
           if(hideTimer||e.timeStamp-lastOpen<300){
             cancelHide();lastOpen=-Infinity;
-            flipCorner();return;
+            pinGroup(true);return;
           }
           if(panel.hidden||panel.hasAttribute('data-preview')||panel.hasAttribute('data-cut-folded')){
             lastOpen=e.timeStamp;visibility.click();
           }else{
-            // Двойное нажатие меняет угол без промежуточного сворачивания.
+            // Двойное нажатие закрепляет пару без промежуточного сворачивания.
             hideTimer=setTimeout(()=>{
               hideTimer=0;
               if(!panel.hidden&&!visibility.hidden)visibility.click();

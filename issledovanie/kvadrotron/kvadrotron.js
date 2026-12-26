@@ -1,4 +1,4 @@
-// Кватроскоп v0.061 · таблица и пространственные проекции.
+// Кватроскоп v0.062 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -72,7 +72,7 @@ directionGroup('iso','Изо XYZ',[-1,1].flatMap(y=>signs.map(([x,z])=>[x,y,z]))
 directionGroup('x','Икс XYZ',[2,-2].flatMap(y=>signs.map(([x,z])=>[x,y,z])));
 const activeView=()=>exactView?.kind||mode;
 let diamondTurn=0,diamondBelow=false,viewTurn=0;
-const diamondAngle=()=>(45+90*diamondTurn)+'°';
+const diamondAngle=()=>((45+Math.round(90*diamondTurn))%360)+'°';
 const diamondLabel=()=>(diamondBelow?'Ромб снизу ':'Ромб сверху ')+diamondAngle();
 const directions={
  diamond:[Math.PI/4,Math.PI/2,'Вид сверху под 45°'],
@@ -81,18 +81,29 @@ const directions={
  top:[0,Math.PI/2,'Сверху'],bottom:[0,-Math.PI/2,'Снизу']
 };
 const validMode=v=>v==='space'||(typeof v==='string'&&Object.hasOwn(directions,v))?v:'grid';
-// Четверть оборота переставляет экранные координаты, глубина не меняется.
+// В сохранённых видах единица равна четверти оборота. Шаг задаётся в градусах.
+function turnTrig(turn){
+ const i=(Math.round(turn*90)%360+360)%360;
+ if(i%45===0){
+  const h=Math.SQRT1_2,s=[0,h,1,h,0,-h,-1,-h];
+  return [s[(i/45+2)%8],s[i/45]];
+ }
+ const a=i*Math.PI/180;
+ return [Math.cos(a),Math.sin(a)];
+}
 function turnBasis(basis,turn){
  if(!turn)return basis;
- return basis.map(([x,y,z])=>turn===1?[-y,x,z]:turn===2?[-x,-y,z]:[y,-x,z]);
+ const [c,s]=turnTrig(turn);
+ return basis.map(([x,y,z])=>[c*x-s*y,s*x+c*y,z]);
 }
 function cameraState(){
  const turn=mode==='diamond'?0:viewTurn;
  let view=exactView;
  if(view&&turn){
   const {u,v,basis}=view;
-  const negU=(x,y,z)=>-u(x,y,z),negV=(x,y,z)=>-v(x,y,z);
-  view={...view,basis:turnBasis(basis,turn),u:[u,negV,negU,v][turn],v:[v,u,negV,negU][turn]};
+  const [c,s]=turnTrig(turn);
+  view={...view,basis:turnBasis(basis,turn),
+   u:(x,y,z)=>c*u(x,y,z)-s*v(x,y,z),v:(x,y,z)=>s*u(x,y,z)+c*v(x,y,z)};
  }
  return {mode,exactView:view,magnify,pan3,turn,spinBasis};
 }
@@ -103,10 +114,9 @@ function camera(state=cameraState()){
  // У ортогональных видов координаты должны совпадать точно при суммировании битов.
  if(mode==='diamond'){
   // Снизу меняется глубина и направление экранной вертикали.
-  // Компенсируем отражение, чтобы кнопка 90° всегда крутила по часовой стрелке.
+  // Компенсируем отражение, чтобы положительный угол давал поворот по часовой стрелке.
   const se=diamondBelow?-1:1,turn=(4+se*diamondTurn)%4;
-  const ca=turn===1||turn===2?-Math.SQRT1_2:Math.SQRT1_2;
-  const sa=turn>=2?-Math.SQRT1_2:Math.SQRT1_2;
+  const [ca,sa]=turnTrig(turn+.5);
   return {a:a+turn*Math.PI/2,e:se*e,ca,sa,ce:0,se};
  }
  const exact=v=>mode==='space'&&(a%(Math.PI/2)||e%(Math.PI/2))?v:Math.round(v);
@@ -467,11 +477,13 @@ const sectionToggle=host.querySelector('#sq-section-toggle');
 const cutButton=cutBar.querySelector('#sq-cut'),byFace=cutBar.querySelector('#sq-cut-face');
 const cutStep=cutBar.querySelector('#sq-cut-step'),cutFlip=cutBar.querySelector('#sq-cut-flip');
 const spinButton=host.querySelector('#sq-spin'),spinSpeed=host.querySelector('#sq-spin-speed');
-const speedScale=host.querySelector('#sq-speed-scale'),speedValue=host.querySelector('#sq-speed-value');
+const speedScale=host.querySelector('#sq-speed-scale');
 let speedDrag=null,suppressSpeedClick=false;
 const spinUnit=host.querySelector('#sq-spin-unit'),spinStep=host.querySelector('#sq-spin-step');
 const waves=[...host.querySelectorAll('[data-wave]')];
-let spin=null,quarterCycle=null,degreesPerSecond=30,frameSteps=0,period=360,periodCache=null;
+const turnButton=host.querySelector('#sq-diamond-turn');
+let turnDegrees=90,turnDrag=null;
+let spin=null,turnCycle=null,degreesPerSecond=30,frameSteps=0,period=360,periodCache=null;
 const facePlanes=['YZ','XZ','XY'];
 let cutOn=false,cutName='XZ',cutBase=0,cutShift=0,cutSide=1,fromFace=false;
 let section=null;
@@ -496,10 +508,7 @@ function syncCut(){
 function changeCut(on=true){
  cutOn=on;clearFace();syncCut();scheduleSpace();save();
 }
-cutButton.onclick=()=>{
- if(!cutOn)changeCut();
- else if(cutButton.closest('[data-cut-folded]'))changeCut(false);
-};
+cutButton.onclick=()=>changeCut(!cutOn);
 for(const name of Object.keys(planes)){
  const button=addTool(cutPlanes,name,'Сечение через центр · '+name,()=>{
   cutName=name;cutBase=cutShift=0;fromFace=false;changeCut();
@@ -680,6 +689,7 @@ function restoreTools(m){
  cutSide=m.cutSide===-1?-1:1;fromFace=m.fromFace===true;cutOn=m.cutOn===true;
  degreesPerSecond=Number.isInteger(m.degreesPerSecond)&&Math.abs(m.degreesPerSecond)<=43200?m.degreesPerSecond:30;
  frameSteps=[-2,-1,1,2].includes(m.frameSteps)?m.frameSteps:0;
+ setTurnDegrees(Number.isInteger(m.turnDegrees)?m.turnDegrees:90);
  period=360;periodCache=null;syncSpeed();syncCut();
  growDown=m.growDown===true;reflect=m.reflect===true;
  planeName=typeof m.planeName==='string'&&Object.hasOwn(planes,m.planeName)?m.planeName:'XZ';
@@ -693,7 +703,7 @@ function restoreTools(m){
  assembly=null;
 }
 function toolState(){
- return {placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
+ return {placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
   mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2]};
 }
 function copyLevels(){
@@ -1434,6 +1444,9 @@ overviewButton.onclick=()=>{setOverview(overview.hidden);renderFrames();save()};
 host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
 // В полноэкранном режиме первый Esc оставляем браузеру, сохраняя панели и выделение.
 window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&turnDrag){
+  e.preventDefault();e.stopImmediatePropagation();finishTurn(e);return;
+ }
  if(e.key==='Escape'&&speedDrag){
   e.preventDefault();e.stopImmediatePropagation();finishSpeed(e);return;
  }
@@ -1983,7 +1996,6 @@ function displaySpeed(value){
  const max=Number(spinSpeed.max);
  const speed=Number.isFinite(value)?Math.max(-max,Math.min(max,value)):0;
  speedScale.style.setProperty('--mark',(50+50*speed/max)+'%');
- speedValue.textContent=String(speed);
 }
 function syncSpeed(){
  const discrete=speedDrag?.discrete??!!frameSteps;
@@ -2022,7 +2034,7 @@ function spinTick(now){
  if(!spin)return;
  const g=spin;
  const step=g.single||frameSteps;
- if(g.quarter)g.turn=(g.turn+90)%360;
+ if(g.degrees)g.turn=(g.turn+g.degrees+360)%360;
  else if(step)g.turn=(g.turn+step*period)%360;
  else{
   const delta=Math.max(0,now-g.time)*degreesPerSecond/1000;
@@ -2031,15 +2043,15 @@ function spinTick(now){
  g.time=now;
  // Поворачиваем исходный базис вокруг нормали в координатах модели.
  // Счёт от начального положения исключает накопление ошибки при полных оборотах.
- // На диагональной грани среза четверть оборота не сводится к перестановке осей.
- const diagonal=g.quarter&&g.turn%180!==0&&scalar(g.normal,g.normal)>1;
- const c=diagonal?0:Math.cos(g.angle),s=diagonal?(g.turn===90?1:-1):Math.sin(g.angle),n=g.axis;
+ // Для произвольного угла и диагональной нормали нужна полная формула вращения.
+ const general=g.degrees&&g.turn%(scalar(g.normal,g.normal)>1?180:90)!==0;
+ const [c,s]=general?turnTrig(g.turn/90):[Math.cos(g.angle),Math.sin(g.angle)],n=g.axis;
  const rotated=g.basis.map((row,i)=>{
   const j=(i+1)%3,k=(i+2)%3;
   return row.map((v,d)=>c*v+s*(n[k]*g.basis[j][d]-n[j]*g.basis[k][d])+(1-c)*n[i]*g.projected[d]);
  });
  // В дискретном режиме меняем знаки и переставляем оси без накопления погрешности.
- if(g.turn&&!diagonal){
+ if(g.turn&&!general){
   // Базис камеры поворачивается обратно относительно точек модели.
   const dir=g.turn===90||g.turn===-270?g.normal.map(x=>-x):g.normal;
   for(let j=0;j<3;j++){
@@ -2048,7 +2060,7 @@ function spinTick(now){
   }
  }
  spinBasis=rotated;
- quarterCycle=g.quarter&&g.turn?{normal:g.normal,basis:g.basis,turn:g.turn,output:rotated}:null;
+ turnCycle=g.degrees&&g.turn?{normal:g.normal,basis:g.basis,turn:g.turn,output:rotated}:null;
  const [X,Y,Z]=rotated,h=Math.hypot(X[2],Z[2]);
  pitch=Math.atan2(-Y[2],h);
  yaw=h<1e-10?0:Math.atan2(X[2],Z[2]);
@@ -2079,18 +2091,17 @@ function spinScale({axis,projected,anchor,pivot}){
  }
  return scale;
 }
-function startSpin(single=0,quarter=false){
+function startSpin(single=0,degrees=0){
  if(!single&&!frameSteps&&!degreesPerSecond){spinSpeed.focus();spinSpeed.select();return}
  const {normal,pivot}=spinTarget(faceScene?.cutCenter);
  const length=Math.hypot(...normal),axis=normal.map(v=>v/length),current=projectedAxes();
- // Следующую четверть считаем от исходного базиса. Четыре нажатия
- // возвращают его без накопления погрешности даже на диагональном срезе.
- const cycle=quarter&&quarterCycle?.output===current&&normal.every((v,i)=>v===quarterCycle.normal[i])?quarterCycle:null;
+ // Суммируем шаги в целых градусах и всегда вращаем исходный базис.
+ const cycle=degrees&&turnCycle?.output===current&&normal.every((v,i)=>v===turnCycle.normal[i])?turnCycle:null;
  const basis=cycle?.basis??current;
  const scene=shape==='cross'?faceScene:selectedPlane?layerScene:null;
  const anchor=scene&&[0,1].map(i=>(i?scene.oy:scene.ox)+scene.scale*projectPart(pivot,current,i));
  pendingSnap=null;focusFace=false;
- spin={axis,basis,normal,single,quarter,turn:cycle?.turn??0,projected:axis.map((_,i)=>projectPart(axis,basis,i)),angle:0,pivot,anchor};
+ spin={axis,basis,normal,single,degrees,turn:cycle?.turn??0,projected:axis.map((_,i)=>projectPart(axis,basis,i)),angle:0,pivot,anchor};
  if(anchor)spin.scale=single||frameSteps||!faceScene?scene.scale:spinScale(spin);
  spin.time=performance.now();
  exactView=null;viewTurn=0;mode='space';syncSpin();zoomUI();
@@ -2874,9 +2885,15 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
  }
  if(mode!=='space'&&!section){
   const diamond=mode==='diamond';
+  // Суммируем совпадающие клетки до поворота и вращаем вместе с их границами.
+  const angled=!diamond&&!Number.isInteger(state.turn);
+  const [bx,by,bz]=angled?projectedAxes({...state,turn:0}):axes;
   c.save();
   if(diamond){
    c.translate(ox,oy);c.transform(ca,sa*se,-sa,ca*se,0,0);c.translate(-ox,-oy);
+  }else if(angled){
+   const [cos,sin]=turnTrig(state.turn);
+   c.translate(ox,oy);c.transform(cos,sin,-sin,cos,0,0);c.translate(-ox,-oy);
   }
   // Совпавшие проекции одного размера показывают долю единиц.
   // Младшие размеры рисуем поверх старших, сохраняя их контур.
@@ -2885,8 +2902,8 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
    for(const d of layer.cubes){
     if(!shownPoint(d))continue;
     // Для ромба объединяем клетки до поворота, в целых координатах XZ.
-    const u=diamond?d.x:d.x*X[0]+d.y*Y[0]+d.z*Z[0];
-    const v=diamond?d.z:d.x*X[1]+d.y*Y[1]+d.z*Z[1];
+    const u=diamond?d.x:d.x*bx[0]+d.y*by[0]+d.z*bz[0];
+    const v=diamond?d.z:d.x*bx[1]+d.y*by[1]+d.z*bz[1];
     // Продолжение и копия могут выходить далеко за исходные габариты.
     const key=u+','+v;
     if(!bins.has(key))bins.set(key,{u,v,total:0,ones:0,odd:0,lower:0});
@@ -2895,7 +2912,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
    }
    for(const b of bins.values()){
     const x=ox+b.u*scale-edge/2,y=oy+b.v*scale-edge/2;
-    if(!diamond&&(x>w||y>h||x+edge<0||y+edge<0))continue;
+    if(!diamond&&!angled&&(x>w||y>h||x+edge<0||y+edge<0))continue;
     const phase=b.odd*2>=b.total?1:2,custom=kvPalette.get(layer.size,phase);
     const tint=constructionTint(layer.mirrored,b.lower*2>b.total,phase,layer.branch);
     const color=tint??palette[phase];
@@ -3095,8 +3112,7 @@ function paintSpace(state=cameraState()){
  for(const [x,y] of corners)line(pt(x,y,-deep/2),pt(x,y,deep/2));
  c.setLineDash([]);
  if(flat){
-  const turn=state.turn||0;
-  const cos=[1,0,-1,0][turn],sin=[0,1,0,-1][turn];
+  const [cos,sin]=turnTrig(state.turn||0);
   const length=side?rowLimit+1:units;
   const breadth=Math.max(2,Math.min(20,gap*scale*.34));
   for(const {dots,size,z} of layers){
@@ -3134,7 +3150,7 @@ function paintSpace(state=cameraState()){
    tag('×'+size,p[0]+(side?20*sin:-24*cos),p[1]-(side?20*cos:24*sin));
   }
   c.fillStyle=muted;c.font=kvFonts.canvas(12,400);
-  const arrow=['→','↓','←','↑'][(turn+(mode==='right'?2:0))%4];
+  const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round((state.turn||0)*2)+(mode==='right'?4:0))%8];
   if(!preview)c.fillText((side?'Глубина слоёв':'Ширина пирамиды')+' '+arrow,w/2,h-13);
   if(!preview)paintAxes(c,w,h,ox,oy,scale);return;
  }
@@ -3269,14 +3285,62 @@ function updateDiamond(){
  if(mode!=='diamond'){switchMode('diamond');return}
  syncModeButtons();scheduleSpace();showViewIcon();save();
 }
-host.querySelector('#sq-diamond-turn').onclick=()=>{
+function setTurnDegrees(degrees){
+ turnDegrees=Math.max(-360,Math.min(360,degrees));
+ turnButton.textContent=turnDegrees+'°';
+ turnButton.dataset.digits=turnButton.textContent.length;
+ turnButton.setAttribute('aria-label','Повернуть на '+turnDegrees+'° · Протяжка меняет угол. Ось перпендикулярна выбранной грани или плоскости. Без выделения поворачивается вид.');
+}
+let suppressTurnClick=false;
+turnButton.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0||e.altKey||turnDrag)return;
+ e.stopPropagation();
+ suppressTurnClick=false;
+ turnDrag={id:e.pointerId,x:e.clientX,y:e.clientY,start:turnDegrees,threshold:e.pointerType==='touch'?7:4};
+ turnButton.setPointerCapture(e.pointerId);
+};
+function dragTurn(e){
+ const d=turnDrag;
+ if(!d||e.pointerId!==d.id)return;
+ const dx=e.clientX-d.x,dy=d.y-e.clientY;
+ if(!d.axis){
+  if(Math.max(Math.abs(dx),Math.abs(dy))<d.threshold)return;
+  d.axis=Math.abs(dx)>=Math.abs(dy)?'x':'y';
+ }
+ const delta=d.axis==='x'?dx:dy;
+ const amount=Math.max(0,Math.floor(Math.abs(delta))-d.threshold+1);
+ setTurnDegrees(d.start+Math.sign(delta)*amount);
+}
+function finishTurn(e){
+ const d=turnDrag;
+ if(!d||e.pointerId!=null&&e.pointerId!==d.id)return;
+ if(e.type==='pointerup')dragTurn(e);
+ turnDrag=null;
+ suppressTurnClick=!!d.axis||e.type!=='pointerup';
+ if(turnButton.hasPointerCapture(d.id))turnButton.releasePointerCapture(d.id);
+ if(e.type!=='pointerup')setTurnDegrees(d.start);
+ else if(turnDegrees!==d.start)save();
+}
+turnButton.onpointermove=dragTurn;
+turnButton.onpointerup=turnButton.onpointercancel=turnButton.onlostpointercapture=finishTurn;
+window.addEventListener('blur',finishTurn);
+turnButton.onkeydown=e=>{
+ const step={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];
+ if(!step||e.altKey)return;
+ e.preventDefault();
+ setTurnDegrees(turnDegrees+step);save();
+};
+turnButton.onclick=e=>{
+ if((e.detail&&suppressTurnClick)||turnDegrees%360===0)return;
  if(!result.hidden)setResult(false);
  if(mode==='grid')return;
+ stopSpin();
  if(selectedFace||selectedPlane){
-  stopSpin();startSpin(1,true);showViewIcon();return;
+  startSpin(1,turnDegrees);showViewIcon();return;
  }
- if(mode==='diamond')diamondTurn=(diamondTurn+1)%4;
- else viewTurn=(viewTurn+1)%4;
+ const next=turn=>((Math.round(turn*90)+turnDegrees+360)%360)/90;
+ if(mode==='diamond')diamondTurn=next(diamondTurn);
+ else viewTurn=next(viewTurn);
  syncModeButtons();scheduleSpace();save();
 };
 for(const b of modeButtons)b.onclick=()=>{
@@ -4180,9 +4244,10 @@ function restore(state,useQuery=true){
  if(exactViews.has(direction))Object.assign(m,{mode:'space',shape:'cross',direction,magnify:1,fold:false,overview:false});
  if(requested)centerField(pan3);
  mode=validMode(m?.mode);
- diamondTurn=Number.isInteger(m.diamondTurn)&&m.diamondTurn>=0&&m.diamondTurn<4?m.diamondTurn:0;
+ const readTurn=t=>Number.isFinite(t)&&t>=0&&t<4?(Math.round(t*90)%360)/90:0;
+ diamondTurn=readTurn(m.diamondTurn);
  diamondBelow=m.diamondBelow===true;
- viewTurn=Number.isInteger(m.viewTurn)&&m.viewTurn>=0&&m.viewTurn<4?m.viewTurn:0;
+ viewTurn=readTurn(m.viewTurn);
  showAxes=m.showAxes!==false;
  shape=m?.shape==='layers'?'layers':'cross';
  yaw=Number.isFinite(m?.yaw)?m.yaw:-.73;

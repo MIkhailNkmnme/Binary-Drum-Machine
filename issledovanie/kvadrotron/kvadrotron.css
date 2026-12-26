@@ -1,4 +1,4 @@
-/* Кватроскоп v0.061 · таблица и пространственные виды. */
+/* Кватроскоп v0.062 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -166,7 +166,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-views-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 28px)/11))}
 #sq-views-panel:not([data-attached]){--attached-width:100vw}
 #sq-rotation-toggle,#sq-rotation-panel{--link-color:#85e1d7}
-#sq-rotation-panel{--button:clamp(16px,calc((var(--attached-width,100vw) - 20px)/7.5),var(--view-size))}
+#sq-rotation-panel{--button:clamp(16px,calc((var(--attached-width,100vw) - 16px)/6),var(--view-size))}
 #sq-rotation-panel:not([data-attached]){--attached-width:100vw}
 #sq-lock svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
 
@@ -312,7 +312,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 .sq-view-pair:nth-child(7){--c:#eda8d6}
 #sq-spin-tools{--c:#85e1d7;align-items:center}
 #sq-speed-scale{
- --mark:50%;--meter-height:clamp(13px,calc(var(--button)*.4),20px);
+ --mark:50%;--meter-height:clamp(16px,calc(var(--button)*.5),22px);
  display:flex;gap:var(--group-gap);position:relative;touch-action:none;
  padding-bottom:var(--meter-height);cursor:ew-resize;background:#0a161f
 }
@@ -329,21 +329,21 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  background:linear-gradient(90deg,transparent calc(50% - .5px),#b9fff685 calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px))
 }
 #sq-speed-value{
- position:absolute;z-index:2;bottom:0;pointer-events:none;white-space:nowrap;
- left:var(--mark);transform:translateX(calc(-1 * var(--mark)));padding:0 3px;
- background:var(--c);color:#091920;font:700 clamp(10px,calc(var(--button)*.32),14px)/var(--meter-height) monospace
+ position:absolute;z-index:2;bottom:0;left:var(--mark);transform:translateX(calc(-1 * var(--mark)));
+ font:700 clamp(10px,calc(var(--button)*.32),14px)/var(--meter-height) monospace
 }
+@media(pointer:coarse){#sq-speed-scale{--meter-height:24px}}
 #sq-speed-value::before{
- content:"";position:absolute;bottom:100%;left:var(--mark);height:var(--button);width:2px;
+ content:"";position:absolute;pointer-events:none;bottom:100%;left:var(--mark);height:var(--button);width:2px;
  transform:translateX(-50%);background:linear-gradient(var(--c) 0 12%,#85e1d73b 12% 88%,var(--c) 88%)
 }
 #sq-speed-scale[data-dragging] *{cursor:ew-resize!important}
 #scale-squares-25 #sq-rotation-panel #sq-spin{font:600 clamp(11px,calc(var(--button)*.7),40px)/1 system-ui}
 #sq-spin-speed{
- box-sizing:border-box;width:calc(var(--button) * 1.5);min-width:0;height:var(--button);min-height:0;margin:0;padding:0;border-radius:0;
- color:var(--c);border:1px solid #45706e;background:#0e1e25;text-align:center;
- font:600 clamp(6px,calc(var(--button)*.33),17px)/1 system-ui;appearance:textfield
+ display:block;box-sizing:border-box;width:7ch;min-width:0;height:var(--meter-height);min-height:0;margin:0;padding:0;
+ color:#091920;border:0;border-radius:0;background:var(--c);text-align:center;font:inherit;appearance:textfield;cursor:text
 }
+#sq-spin-speed:focus-visible{outline:2px solid white;outline-offset:-2px}
 #scale-squares-25 :is(#sq-rotation-panel,#sq-perimeter) :is(#sq-spin-step,#sq-spin-unit,[data-wave]){
  white-space:pre-line;font:600 clamp(6px,calc(var(--button)*.31),15px)/1.1 system-ui
 }
@@ -792,6 +792,8 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-section-toggle,[data-panel="section"]{--link-color:#85e1d7}
 #sq-views-toggle,[data-panel="views"]{--link-color:#aebeff}
 #sq-scale-toggle,[data-panel="scale"]{--link-color:#ffd975}
+#sq-gear,#sq-settings{--link-color:#c6b6ff}
+#sq-parts-toggle,#sq-parts{--link-color:#83dece}
 #sq-views-panel [data-mode="grid"]{--c:#9ed2ff}
 #scale-squares-25[data-table] #sq-views-panel .sq-view-pair:not(.sq-view-shapes),
 #scale-squares-25[data-table] #sq-views-panel .sq-view-shapes [data-shape]{display:none}
@@ -800,7 +802,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-views-panel button span{display:none}
 #scale-squares-25 #sq-views-panel button svg{width:min(55%,32px);height:min(55%,32px)}
 #scale-squares-25 #sq-views-panel button{gap:0}
-#scale-squares-25 #sq-rotation-panel #sq-diamond-turn{color:#ffce80}
+#scale-squares-25 #sq-rotation-panel #sq-diamond-turn{color:#ffce80;cursor:ew-resize;white-space:nowrap}
+#scale-squares-25 #sq-rotation-panel #sq-diamond-turn[data-digits="4"]{font-size:clamp(6px,calc(var(--button)*.3),24px)}
+#scale-squares-25 #sq-rotation-panel #sq-diamond-turn[data-digits="5"]{font-size:clamp(5px,calc(var(--button)*.26),24px)}
 #sq-spin-speed::-webkit-inner-spin-button{appearance:none}
 
 #sq-corner [aria-controls]{--c:var(--link-color)}
@@ -810,8 +814,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 .sq-panel[data-linked]::after{
  z-index:100;box-shadow:inset 0 0 0 2px var(--link-color),inset 0 0 0 3px #080f18
 }
-#sq-corner button[data-linked]{
- outline:2px solid var(--link-color);outline-offset:-2px;box-shadow:inset 0 0 0 2px #080f18
+#scale-squares-25 :is(#sq-corner button,#sq-parts-toggle,#sq-parts)[data-linked]{
+ outline:2px solid var(--link-color);outline-offset:-1px;box-shadow:inset 0 0 0 1px #080f18;
+ border-color:var(--link-color);filter:none
 }
 #sq-corner .fold-arrow{transform-box:fill-box;transform-origin:center}
 #sq-left-toggle[aria-pressed=true] .fold-arrow,#sq-corner [aria-expanded=false] .fold-arrow{transform:rotate(180deg)}
@@ -959,9 +964,6 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
    calc(100% - var(--button) - var(--clip-y,0px)) var(--clip-x,0px))
 }
 #sq-section-panel[data-collapsed]::after{left:var(--clip-x,0px);top:var(--clip-y,0px)}
-#scale-squares-25 #sq-corner #sq-section-toggle[data-cut-on]{
- background:var(--link-color);color:#071728;border-color:var(--link-color)
-}
 @media(max-width:850px){#scale-squares-25 .sq-field-title span{display:none}}
 @media(max-height:450px) and (orientation:landscape){
  #scale-squares-25:is([data-rail=right],[data-rail=left]) #sq-rail{
