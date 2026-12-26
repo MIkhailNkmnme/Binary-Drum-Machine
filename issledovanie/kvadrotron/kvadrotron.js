@@ -1,4 +1,4 @@
-// Кватроскоп v0.047 · таблица и пространственные проекции.
+// Кватроскоп v0.048 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -79,7 +79,7 @@ directionGroup('yz','Ребро YZ',signs.map(([y,z])=>[0,y,z]));
 directionGroup('iso','Изо XYZ',[-1,1].flatMap(y=>signs.map(([x,z])=>[x,y,z])));
 directionGroup('x','Икс XYZ',[2,-2].flatMap(y=>signs.map(([x,z])=>[x,y,z])));
 const activeView=()=>exactView?.kind||mode;
-let diamondTurn=0,diamondBelow=false;
+let diamondTurn=0,diamondBelow=false,viewTurn=0;
 const diamondAngle=()=>(45+90*diamondTurn)+'°';
 const diamondLabel=()=>(diamondBelow?'Ромб снизу ':'Ромб сверху ')+diamondAngle();
 const directions={
@@ -89,7 +89,21 @@ const directions={
  top:[0,Math.PI/2,'Сверху'],bottom:[0,-Math.PI/2,'Снизу']
 };
 const validMode=v=>v==='space'||(typeof v==='string'&&Object.hasOwn(directions,v))?v:'grid';
-function cameraState(){return {mode,exactView,magnify,pan3}}
+// Четверть оборота переставляет экранные координаты, глубина не меняется.
+function turnBasis(basis,turn){
+ if(!turn)return basis;
+ return basis.map(([x,y,z])=>turn===1?[-y,x,z]:turn===2?[-x,-y,z]:[y,-x,z]);
+}
+function cameraState(){
+ const turn=mode==='diamond'?0:viewTurn;
+ let view=exactView;
+ if(view&&turn){
+  const {u,v,basis}=view;
+  const negU=(x,y,z)=>-u(x,y,z),negV=(x,y,z)=>-v(x,y,z);
+  view={...view,basis:turnBasis(basis,turn),u:[u,negV,negU,v][turn],v:[v,u,negV,negU][turn]};
+ }
+ return {mode,exactView:view,magnify,pan3,turn};
+}
 function camera(state=cameraState()){
  const {mode,exactView}=state;
  if(exactView)return exactView;
@@ -1417,7 +1431,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,diamondTurn,diamondBelow,shape,showAxes,yaw,pitch,roll,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceOpacity,...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,diamondTurn,diamondBelow,viewTurn,shape,showAxes,yaw,pitch,roll,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceOpacity,...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),locked:locked?.state,gallery:gallerySnapshot()};
@@ -1450,7 +1464,7 @@ function rememberAction(wheel=false){
  zoomUntil=wheel?now+300:0;
  present=next;future.length=0;historyUI();
 }
-host.addEventListener('controlsready',()=>{present=historyState();historyUI()});
+host.addEventListener('controlsready',()=>{syncModeButtons();present=historyState();historyUI()});
 host.addEventListener('settingchange',()=>rememberAction());
 function replay(forward){
  stopSpin();
@@ -1783,11 +1797,11 @@ function projectedAxes(state=cameraState()){
  if(exactView)return exactView.basis;
  const {ca,sa,ce,se}=camera(state);
  const basis=[[ca,sa*se,sa*ce],[0,ce,-se],[-sa,ca*se,ca*ce]];
- if(mode!=='space'||!roll)return basis;
+ if(mode!=='space'||!roll)return turnBasis(basis,state.turn);
  const quarter=roll/(Math.PI/2),idx=(quarter%4+4)%4;
  const cos=Number.isInteger(quarter)?[1,0,-1,0][idx]:Math.cos(roll);
  const sin=Number.isInteger(quarter)?[0,1,0,-1][idx]:Math.sin(roll);
- return basis.map(([x,y,z])=>[x*cos-y*sin,x*sin+y*cos,z]);
+ return turnBasis(basis.map(([x,y,z])=>[x*cos-y*sin,x*sin+y*cos,z]),state.turn);
 }
 // Сдвиги в пикселях, независимо от вращения камеры и выбранной клетки.
 const pan3={x:0,y:0},pan2={x:0,y:0,left:0};
@@ -1863,7 +1877,7 @@ spinButton.onclick=()=>{
  spin={axis,basis,projected:axis.map((_,i)=>projectPart(axis,basis,i)),angle:0,pivot,anchor};
  if(anchor)spin.scale=spinScale(spin);
  spin.time=performance.now();
- exactView=null;mode='space';syncSpin();zoomUI();spinTick(spin.time);
+ exactView=null;viewTurn=0;mode='space';syncSpin();zoomUI();spinTick(spin.time);
 };
 spinSpeed.onchange=()=>{
  if(spinSpeed.validity.valid&&Number.isInteger(spinSpeed.valueAsNumber))degreesPerSecond=spinSpeed.valueAsNumber;
@@ -1902,7 +1916,7 @@ function layFace(){
  const side=Math.abs(basis[a][2])>=Math.abs(basis[b][2])?a:b;
  const next=normalViews[side][Number(basis[side][2]>=0)];
  clearTimeout(orbitTimer);orbitTimer=0;pendingSnap=null;exactView=null;roll=0;
- mode='space';[yaw,pitch]=directions[next];
+ viewTurn=0;mode='space';[yaw,pitch]=directions[next];
  const [u,v]=projectedAxes()[axis],sign=Math.sign(normal[axis]);
  roll=Math.atan2(sign*u,sign*v);
  face.laid=true;focusFace=true;
@@ -2224,7 +2238,7 @@ function chooseFace(hit){
  const {layer,d,axis,sign}=hit;
  if(selectedFace?.layer===layer&&selectedFace.d===d&&selectedFace.axis===axis&&selectedFace.sign===sign){
   selectPlane(null);clearTimeout(orbitTimer);orbitTimer=0;axisHits.length=0;
-  exactView=null;roll=0;
+  exactView=null;roll=0;viewTurn=0;
   if(axis===3){
    const n=section.n.map(Math.sign);
    const k=n.findIndex(Boolean);
@@ -2303,7 +2317,8 @@ function paintAxes(c,w,h,ox,oy,scale){
  const {mid,halfHeight}=sceneSize(),basis=projectedAxes();
  const mono=document.documentElement.dataset.palette==='gray',placed=[];
  const box=volume.getBoundingClientRect();
- const panels=[...host.querySelectorAll('.sq-panel:not([hidden]),#sq-parts:not([hidden]),#sq-rail,#sq-corner')].map(el=>el.getBoundingClientRect());
+ const panels=[...host.querySelectorAll('.sq-panel:not([hidden]),#sq-parts:not([hidden]),#sq-rail,#sq-corner')]
+  .map(el=>(el.hasAttribute('data-collapsed')?cutButton:el).getBoundingClientRect());
  planeBar.hidden=false;c.save();
  for(const {button,axis,sign} of planeButtons){
   const [u,v,depth]=basis[axis],norm=Math.hypot(u,v),name='XYZ'[axis];
@@ -2529,7 +2544,8 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
    for(const d of layer.cubes){
     if(!shownPoint(d))continue;
     // Для ромба объединяем клетки до поворота, в целых координатах XZ.
-    const u=diamond?d.x:d.x*ca-d.z*sa,v=diamond?d.z:d.y*ce+(d.x*sa+d.z*ca)*se;
+    const u=diamond?d.x:d.x*X[0]+d.y*Y[0]+d.z*Z[0];
+    const v=diamond?d.z:d.x*X[1]+d.y*Y[1]+d.z*Z[1];
     // Продолжение и копия могут выходить далеко за исходные габариты.
     const key=u+','+v;
     if(!bins.has(key))bins.set(key,{u,v,total:0,ones:0,odd:0,lower:0});
@@ -2730,11 +2746,14 @@ function paintSpace(state=cameraState()){
  for(const [x,y] of corners)line(pt(x,y,-deep/2),pt(x,y,deep/2));
  c.setLineDash([]);
  if(flat){
+  const turn=state.turn||0;
+  const cos=[1,0,-1,0][turn],sin=[0,1,0,-1][turn];
   const length=side?rowLimit+1:units;
   const breadth=Math.max(2,Math.min(20,gap*scale*.34));
   for(const {dots,size,z} of layers){
    const p=pt(side?0:-mid,side?-halfHeight:0,z);
    c.strokeStyle=muted;c.globalAlpha=.42;line(p,pt(side?0:mid,side?halfHeight:0,z));
+   c.save();c.transform(cos,sin,-sin,cos,p[0],p[1]);
    for(const phase of [1,2]){
     const sum=new Uint32Array(length),ones=new Uint32Array(length);
     for(const d of dots)if(d.phase===phase&&shownPoint(d)){
@@ -2749,17 +2768,19 @@ function paintSpace(state=cameraState()){
      c.globalAlpha=custom?1:.23+.77*ones[j]/sum[j];
      const reversed=mode==='right'||mode==='bottom';
      const k=(reversed?1-phase:phase-2)*breadth;
-     const x=p[0]+(side?k:j*scale),y=p[1]+(side?j*scale:k);
+     const x=side?k:j*scale,y=side?j*scale:k;
      if(!marksOnly)c.fillRect(x,y,side?breadth:scale+.25,side?scale+.25:breadth);
      if(hasMark(phase)){
       c.save();drawMark(c,x+(side?breadth:scale)/2,y+(side?scale:breadth)/2,scale,palette[phase],bg);c.restore();
      }
     }
    }
-   tag('×'+size,p[0]-(side?0:24),p[1]-(side?20:0));
+   c.restore();
+   tag('×'+size,p[0]+(side?20*sin:-24*cos),p[1]-(side?20*cos:24*sin));
   }
   c.fillStyle=muted;c.font=kvFonts.canvas(12,400);
-  if(!preview)c.fillText(side?(mode==='right'?'← Глубина слоёв':'Глубина слоёв →'):'Ширина пирамиды →',w/2,h-13);
+  const arrow=['→','↓','←','↑'][(turn+(mode==='right'?2:0))%4];
+  if(!preview)c.fillText((side?'Глубина слоёв':'Ширина пирамиды')+' '+arrow,w/2,h-13);
   if(!preview)paintAxes(c,w,h,ox,oy,scale);return;
  }
  if(ca*ce<0)layers.reverse();
@@ -2828,7 +2849,8 @@ function showViewIcon(key=activeView()){
 function setDirection(preset){
  exactView=preset;yaw=preset.a;pitch=preset.e;roll=0;
 }
-function selectDirection(preset){
+function selectDirection(preset,keepTurn=false){
+ if(!keepTurn)viewTurn=0;
  clearFace();
  clearTimeout(orbitTimer);orbitTimer=0;
  axisHits.length=0;
@@ -2836,10 +2858,11 @@ function selectDirection(preset){
  mode='space';centerField(pan3);magnify=1;
  zoomUI();scheduleSpace();showViewIcon();save();
 }
-function switchMode(next,keepDirection=false){
+function switchMode(next,keepDirection=false,keepTurn=keepDirection){
  pendingSnap=null;
  clearFace();
  if(Object.hasOwn(quickViews,next)){selectDirection(exactViews.get(quickViews[next]));return}
+ if(!keepTurn)viewTurn=0;
  if(!keepDirection||next!=='space')exactView=null;
  if(next==='diamond')shape='cross';
  mode=next;magnify=1;zoomUI();
@@ -2848,6 +2871,9 @@ function switchMode(next,keepDirection=false){
  save();
 }
 const pairedNames={grid:'Таблица',space:'3D',xdown:'Икс снизу',xup:'Икс сверху'};
+function oppositeDirection(view){
+ return [...exactViews.values()].find(p=>p.x===-view.x&&p.y===-view.y&&p.z===-view.z);
+}
 function viewName(key){return pairedNames[key]||directions[key][2]}
 function nextMode(b){
  const {mode:first,alternate}=b.dataset;
@@ -2865,6 +2891,12 @@ function syncModeButtons(){
    b.setAttribute('aria-label',diamondLabel()+' · Повторное нажатие меняет сторону');
    (b.querySelector('span')||b).textContent=diamondAngle();
   }
+  if(first==='edge'||first==='iso'){
+   const view=active?exactView:exactViews.get(quickViews[first]);
+   const opposite=first==='iso'?view.y>0:(view.x||view.y)<0;
+   b.querySelector('svg')?.toggleAttribute('data-opposite',opposite);
+   b.setAttribute('aria-label',view.name+(active?' · Антивид · '+oppositeDirection(view).name:''));
+  }
   if(!alternate)continue;
   const flipped=first==='grid'?mode!=='grid':current===alternate;
   b.toggleAttribute('data-flipped',flipped);
@@ -2878,8 +2910,10 @@ function updateDiamond(){
 }
 host.querySelector('#sq-diamond-turn').onclick=()=>{
  if(!result.hidden)setResult(false);
- diamondTurn=(diamondTurn+1)%4;
- updateDiamond();
+ if(mode==='grid')return;
+ if(mode==='diamond')diamondTurn=(diamondTurn+1)%4;
+ else viewTurn=(viewTurn+1)%4;
+ syncModeButtons();scheduleSpace();save();
 };
 for(const b of modeButtons)b.onclick=()=>{
  if(!result.hidden)setResult(false);
@@ -2887,13 +2921,17 @@ for(const b of modeButtons)b.onclick=()=>{
   diamondBelow=!diamondBelow;
   clearFace();updateDiamond();return;
  }
+ if((b.dataset.mode==='edge'||b.dataset.mode==='iso')&&b.dataset.mode===exactView?.kind){
+  pendingSnap=null;selectDirection(oppositeDirection(exactView),true);return;
+ }
  if(b.dataset.mode==='xdown'&&(exactView?.kind==='xdown'||exactView?.kind==='xup')){
   // Меняем сторону по Y, сохраняя знаки X и Z из точного ракурса.
   const {x,y,z}=exactView;
   const key='x'+[x,-y,z].map(n=>n>0?'+':'-').join('');
-  pendingSnap=null;selectDirection(exactViews.get(key));return;
+  pendingSnap=null;selectDirection(exactViews.get(key),true);return;
  }
- switchMode(nextMode(b));
+ const reverse=b.dataset.mode!=='grid'&&b.dataset.alternate&&b.getAttribute('aria-pressed')==='true';
+ switchMode(nextMode(b),false,reverse);
 };
 axesButton.onclick=()=>{
  if(mode==='grid'){showAxes=true;switchMode('top');return}
@@ -2910,7 +2948,7 @@ depth.onchange=()=>{
  layerGap=depth.valueAsNumber;
  scheduleSpace();save();
 };
-home.onclick=()=>{diamondTurn=0;diamondBelow=false;pendingSnap=null;clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
+home.onclick=()=>{viewTurn=diamondTurn=0;diamondBelow=false;pendingSnap=null;clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
 // Для плотной сцены объединяем частые движения пальца в один полный пересчёт.
 let orbitTimer=0,lastTap=null;
 // На узком экране между холстом и панелями также есть свободное поле.
@@ -2948,7 +2986,8 @@ volume.onpointermove=e=>{
  orbit.snapRadius=e.pointerType==='touch'?6:4;
  pendingSnap=marksOnly||markMask||mirrorMarks?orbit:null;
  if(changedView){mode='space';roll=0;zoomUI()}
- const cos=Math.cos(roll),sin=Math.sin(roll);
+ const angle=roll+viewTurn*Math.PI/2;
+ const cos=Math.cos(angle),sin=Math.sin(angle);
  yaw=orbit.yaw+(dx*cos+dy*sin)*.009;
  pitch=Math.max(-1.57,Math.min(1.57,orbit.pitch-(dy*cos-dx*sin)*.009));
  if(e.pointerType==='touch'&&shape==='cross'&&rowLimit>=192){
@@ -3774,6 +3813,7 @@ function restore(state,useQuery=true){
  mode=validMode(m?.mode);
  diamondTurn=Number.isInteger(m.diamondTurn)&&m.diamondTurn>=0&&m.diamondTurn<4?m.diamondTurn:0;
  diamondBelow=m.diamondBelow===true;
+ viewTurn=Number.isInteger(m.viewTurn)&&m.viewTurn>=0&&m.viewTurn<4?m.viewTurn:0;
  showAxes=m.showAxes!==false;
  shape=m?.shape==='layers'?'layers':'cross';
  yaw=Number.isFinite(m?.yaw)?m.yaw:-.73;

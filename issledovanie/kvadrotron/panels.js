@@ -40,6 +40,7 @@
     back:'M8 2L2 8L8 14M2 8H15'
   };
   const halves={
+    edge:'M1 14L8 2V14Z',iso:'M8 1V15L2 11.5V4.5Z',
     front:'M1 1L15 15H1Z',rear:'M1 1H15V15Z',
     side:'M1 1H8V15H1Z',right:'M8 1H15V15H8Z',
     top:'M1 1H15V8H1Z',bottom:'M1 8H15V15H1Z',
@@ -59,6 +60,12 @@
       half.setAttribute('fill','#000');half.setAttribute('stroke','none');
       if(key==='diamond')half.classList.add('sq-diamond-half');
       svg.append(half);
+      if(key==='edge'||key==='iso'){
+        half.classList.add('sq-direction-half');
+        const outline=path.cloneNode();
+        outline.setAttribute('fill','none');
+        svg.append(outline);
+      }
     }
     return svg;
   }
