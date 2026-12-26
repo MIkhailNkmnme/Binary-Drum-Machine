@@ -1,4 +1,4 @@
-/* Кватроскоп v0.095 · таблица и пространственные виды. */
+/* Кватроскоп v0.096 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -1153,7 +1153,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-rings svg{display:block;width:100%;height:auto;filter:drop-shadow(0 1px 2px #000)}
 #sq-rings path{cursor:grab;stroke:currentColor;stroke-width:2;fill:none;pointer-events:stroke;touch-action:none}
 #sq-rings .ring-back path{stroke-dasharray:4 4;opacity:.58}
-#sq-rings .ring-planes path{fill:currentColor;fill-opacity:.28;stroke-width:1;pointer-events:all}
+#sq-rings .ring-planes path{cursor:pointer;fill:currentColor;fill-opacity:.28;stroke-width:1;pointer-events:all}
 #sq-rings path[data-lit]{stroke-width:3.5;opacity:1}
 #sq-rings .ring-planes path[data-lit]{fill-opacity:.65;stroke-width:1.5}
 #sq-rings .ring-keys{display:flex;justify-content:center;gap:2px;max-width:152px;margin:auto}

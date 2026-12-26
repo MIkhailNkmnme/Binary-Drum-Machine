@@ -1,4 +1,4 @@
-// Кватроскоп v0.095 · таблица и пространственные проекции.
+// Кватроскоп v0.096 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -3112,6 +3112,13 @@ function paintRings(axes){
   key.setAttribute('aria-pressed',String(selectedPlane?.axis===i));
  });
 }
+// Угол малого куба обращён к камере. Знак глубины каждой оси
+// определяет, какую из двух противоположных граней видит пользователь.
+function cubeView(target){
+ const i=+target.dataset.ring;
+ if(target!==ringParts[i].plane)return null;
+ return normalViews[i][Number(projectedAxes()[i][2]>0)];
+}
 function lightRing(axis){
  ringParts.forEach((group,i)=>{
   for(const part of Object.values(group))part.toggleAttribute('data-lit',i===axis);
@@ -3137,7 +3144,11 @@ rings.onpointerover=e=>{
  if(ringDrag)return;
  const arrow=e.target.closest('[data-move]');
  if(arrow)moveInfo(+arrow.dataset.move);
- else if(!viewLocked&&e.target.dataset.ring!=null)lightRing(+e.target.dataset.ring);
+ else if(!viewLocked&&e.target.dataset.ring!=null){
+  lightRing(+e.target.dataset.ring);
+  const view=cubeView(e.target);
+  if(view)ringInfo.textContent+=' · '+viewName(view);
+ }
 };
 rings.onpointerout=e=>{if(!ringDrag){lightRing(null);moveInfo(null)}};
 rings.onpointerdown=e=>{
@@ -3155,7 +3166,7 @@ rings.onpointerdown=e=>{
  const along=onArc&&Math.abs(z)<.24;
  const at=(px,py)=>Math.atan2(basis[(axis+1)%3][0]*py-basis[(axis+1)%3][1]*px,
                               basis[(axis+2)%3][1]*px-basis[(axis+2)%3][0]*py);
- ringDrag={id:e.pointerId,axis,basis,x:e.clientX,y:e.clientY,cx,cy,
+ ringDrag={id:e.pointerId,axis,basis,faceView:cubeView(e.target),x:e.clientX,y:e.clientY,cx,cy,
   at:onArc&&!along?at:null,last:at(e.clientX-cx,e.clientY-cy),sum:0,angle:0,
   dx:along?y:1,dy:along?-x:-1,unit:180/(rect.width*144/208),
   anchor:scene&&[scene.ox,scene.oy].map((v,i)=>v-scene.scale*projectPart(figureShift,basis,i)),
@@ -3171,7 +3182,7 @@ rings.onpointermove=e=>{
  if(viewLocked){finishRing();return}
  const dx=e.clientX-g.x,dy=e.clientY-g.y;
  if(!g.moved){
-  if(Math.hypot(dx,dy)<(e.pointerType==='touch'?5:2))return;
+  if(Math.hypot(dx,dy)<(g.faceView?(e.pointerType==='touch'?8:4):(e.pointerType==='touch'?5:2)))return;
   g.moved=true;chooseRing(g.axis);keepViewScale();
   spinBasis=g.basis;exactView=null;viewTurn=0;mode='space';zoomUI();
   rings.toggleAttribute('data-turning',true);
@@ -3199,7 +3210,10 @@ function finishRing(cancel=false){
 rings.onpointerup=e=>{
  if(ringDrag?.id!==e.pointerId)return;
  if(ringDrag.shift&&mode!=='grid')dragFigure(e,ringDrag);
- else if(!ringDrag.shift&&!ringDrag.moved&&!viewLocked&&mode!=='grid')chooseRing(ringDrag.axis);
+ else if(!ringDrag.shift&&!ringDrag.moved&&!viewLocked&&mode!=='grid'){
+  if(ringDrag.faceView)switchMode(ringDrag.faceView);
+  else chooseRing(ringDrag.axis);
+ }
  finishRing();
 };
 rings.onpointercancel=rings.onlostpointercapture=e=>{if(ringDrag?.id===e.pointerId)finishRing(true)};
