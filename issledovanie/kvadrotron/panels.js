@@ -217,6 +217,7 @@
   }
   positionRail();
   const fieldPanel=host.querySelector('[data-panel="scale"]');
+  const space=host.querySelector('#sq-space');
   const portrait=()=>host.clientWidth<=host.clientHeight;
   const bottomViews=()=>portrait()||Number(buttons.value)>32;
   const topPanels=panels.filter(p=>['levels','build','section'].includes(p.dataset.panel));
@@ -227,7 +228,11 @@
     const top=Math.max(topRail(),header,
       ...topPanels.map(p=>docked(p)?p.offsetTop+p.offsetHeight+6:0));
     const dockedViews=!views.hidden&&views.hasAttribute('data-docked');
-    const lower=Math.max(bottomRail(),bottomViews()&&dockedViews?host.clientHeight-views.offsetTop+6:8);
+    const bottomSpace=host.clientHeight-fieldPanel.offsetTop;
+    const fieldAtBottom=space.hidden&&!fieldPanel.hidden
+      &&bottomSpace<=fieldPanel.offsetHeight+bottomRail()+1;
+    const lower=Math.max(bottomRail(),bottomViews()&&dockedViews?host.clientHeight-views.offsetTop+6:8,
+      fieldAtBottom?bottomSpace+4:0);
     const right=!bottomViews()&&dockedViews?host.clientWidth-views.offsetLeft+6:railWidth('right');
     const room=host.clientHeight-top-lower;
     host.style.setProperty('--field-top',(room>=64?top:header)+'px');
@@ -436,6 +441,7 @@
       return [w,Math.max(0,host.clientHeight-bottomRail()-handle.offsetHeight-top),top];
     };
     function layout(){
+      if(panel===fieldPanel)refreshInsets();
       if(panel.hidden)return;
       if(headerless){
         panel.toggleAttribute('data-docked',!!pos.docked);
@@ -562,7 +568,7 @@
     if(!headerless)handle.ondblclick=e=>{if(!toggle.contains(e.target)){pos=initial();fold();save()}};
     if(grip)grip.onclick=e=>{if(e.detail===0)toggle.click()};
     load();
-    if(id==='section')new MutationObserver(fold).observe(visibility,{attributes:true,attributeFilter:['hidden']});
+    if(id==='section'||id==='views')new MutationObserver(fold).observe(visibility,{attributes:true,attributeFilter:['hidden']});
     compact.addEventListener('change',load);
     matchMedia('(orientation:portrait)').addEventListener('change',()=>{if(compact.matches)load()});
     const observer=new ResizeObserver(()=>{
