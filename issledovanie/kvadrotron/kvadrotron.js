@@ -1,4 +1,4 @@
-// Кватроскоп v0.059 · таблица и пространственные проекции.
+// Кватроскоп v0.060 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -467,6 +467,8 @@ const sectionToggle=host.querySelector('#sq-section-toggle');
 const cutButton=cutBar.querySelector('#sq-cut'),byFace=cutBar.querySelector('#sq-cut-face');
 const cutStep=cutBar.querySelector('#sq-cut-step'),cutFlip=cutBar.querySelector('#sq-cut-flip');
 const spinButton=host.querySelector('#sq-spin'),spinSpeed=host.querySelector('#sq-spin-speed');
+const speedScale=host.querySelector('#sq-speed-scale'),speedValue=host.querySelector('#sq-speed-value');
+let speedDrag=null,suppressSpeedClick=false;
 const spinUnit=host.querySelector('#sq-spin-unit'),spinStep=host.querySelector('#sq-spin-step');
 const waves=[...host.querySelectorAll('[data-wave]')];
 let spin=null,quarterCycle=null,degreesPerSecond=30,frameSteps=0,period=360,periodCache=null;
@@ -1435,6 +1437,9 @@ overviewButton.onclick=()=>{setOverview(overview.hidden);renderFrames();save()};
 host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
 // В полноэкранном режиме первый Esc оставляем браузеру, сохраняя панели и выделение.
 window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&speedDrag){
+  e.preventDefault();e.stopImmediatePropagation();finishSpeed(e);return;
+ }
  if(e.key==='Escape'&&spin){
   stopSpin();
   if(!cutOn){e.preventDefault();e.stopImmediatePropagation();return}
@@ -1977,13 +1982,20 @@ function updatePeriod(list,pivot=[0,0,0]){
  period=symmetryPeriod(list,n,center);
  syncSpeed();
 }
+function displaySpeed(value){
+ const max=Number(spinSpeed.max);
+ const speed=Number.isFinite(value)?Math.max(-max,Math.min(max,value)):0;
+ speedScale.style.setProperty('--mark',(50+50*speed/max)+'%');
+ speedValue.textContent=String(speed);
+}
 function syncSpeed(){
- const discrete=!!frameSteps;
+ const discrete=speedDrag?.discrete??!!frameSteps;
  // В режиме °/с шкала рассчитана на 60 кадров/с. Точное совпадение привязано к кадру.
  const max=2*period*(discrete?1:60);
  spinSpeed.min=-max;spinSpeed.max=max;spinSpeed.step=discrete?period:1;
  degreesPerSecond=Math.max(-120*period,Math.min(120*period,degreesPerSecond));
  spinSpeed.value=discrete?frameSteps*period:degreesPerSecond;
+ displaySpeed(spinSpeed.valueAsNumber);
  spinSpeed.setAttribute('aria-label',discrete?'Градусов за кадр, шаг '+period+'°, минус меняет направление':
    'Градусов в секунду, до '+max+' при 60 кадрах/с. Минус меняет направление');
  spinUnit.textContent=discrete?'°/к':'°/с';
@@ -2106,19 +2118,79 @@ function setWave(i){
 }
 spinUnit.onclick=()=>setWave(frameSteps?0:1);
 for(const b of waves)b.onclick=()=>setWave(Number(b.dataset.wave));
+function changeSpeed(value,discrete){
+ if(discrete&&value)frameSteps=Math.sign(value)*(Math.abs(value)>=period*1.5?2:1);
+ else{
+  frameSteps=0;degreesPerSecond=value;
+ }
+}
+spinSpeed.oninput=()=>displaySpeed(spinSpeed.valueAsNumber);
 spinSpeed.onchange=()=>{
  const v=spinSpeed.valueAsNumber;
- if(Number.isInteger(v)){
-  const value=Math.max(Number(spinSpeed.min),Math.min(Number(spinSpeed.max),v));
-  if(frameSteps&&value)frameSteps=Math.sign(value)*(Math.abs(value)>=period*1.5?2:1);
-  else{
-   frameSteps=0;degreesPerSecond=value;
-   if(!value)stopSpin();
-  }
- }
+ if(Number.isInteger(v))changeSpeed(Math.max(Number(spinSpeed.min),Math.min(Number(spinSpeed.max),v)),!!frameSteps);
+ if(!frameSteps&&!degreesPerSecond)stopSpin();
  syncSpeed();save();
 };
 spinSpeed.onkeydown=e=>{if(e.key==='Enter')spinSpeed.blur()};
+// До начала протяжки кнопки сохраняют свои команды. Вся шкала задаёт
+// одно значение, а отпускание записывает ровно один шаг истории.
+speedScale.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0||speedDrag||e.altKey)return;
+ e.stopPropagation();e.preventDefault();
+ suppressSpeedClick=false;
+ const key=e.target.closest('button,input')||speedScale;
+ if(document.activeElement!==key&&host.contains(document.activeElement))document.activeElement.blur();
+ const r=speedScale.getBoundingClientRect();
+ speedDrag={id:e.pointerId,key,x:e.clientX,y:e.clientY,left:r.left,width:r.width,discrete:!!frameSteps,
+  initial:degreesPerSecond,steps:frameSteps,threshold:e.pointerType==='touch'?7:4};
+ key.setPointerCapture(e.pointerId);
+};
+function dragSpeed(e){
+ const d=speedDrag;
+ if(!d||d.id!==e.pointerId)return;
+ const dx=e.clientX-d.x,dy=d.y-e.clientY;
+ if(!d.axis){
+  if(Math.max(Math.abs(dx),Math.abs(dy))<d.threshold)return;
+  d.axis=Math.abs(dy)>Math.abs(dx)?'y':'x';
+ }
+ suppressSpeedClick=true;
+ speedScale.setAttribute('data-dragging','');
+ const delta=e.clientX-d.left-d.width/2;
+ const fraction=Math.max(-1,Math.min(1,2*delta/d.width));
+ const max=2*period*(d.discrete?1:60);
+ const step=d.discrete?period:1;
+ // Горизонталь задаёт позицию на шкале, вертикаль уточняет число по шагам.
+ const start=d.discrete?d.steps*period:d.initial;
+ const value=d.axis==='y'?Math.max(-max,Math.min(max,start+Math.trunc(dy/d.threshold)*step)):
+  Math.abs(delta)<2?0:Math.sign(fraction)*Math.round(Math.abs(fraction)*max/step)*step;
+ if(d.discrete&&value)degreesPerSecond=d.initial;
+ changeSpeed(value,d.discrete);syncSpeed();
+}
+function finishSpeed(e){
+ const d=speedDrag;
+ if(!d||e.pointerId!=null&&d.id!==e.pointerId)return;
+ const commit=e.type==='pointerup';
+ if(commit)dragSpeed(e);
+ speedDrag=null;
+ speedScale.removeAttribute('data-dragging');
+ if(d.key.hasPointerCapture(d.id))d.key.releasePointerCapture(d.id);
+ if(!d.axis){
+  if(commit&&d.key===spinSpeed){spinSpeed.focus({preventScroll:true});spinSpeed.select()}
+  return;
+ }
+ if(!commit){
+  degreesPerSecond=d.initial;frameSteps=d.steps;
+ }else if(!frameSteps&&!degreesPerSecond)stopSpin();
+ syncSpeed();
+ if(commit)save();
+}
+speedScale.onpointermove=dragSpeed;
+speedScale.onpointerup=speedScale.onpointercancel=speedScale.onlostpointercapture=finishSpeed;
+window.addEventListener('blur',finishSpeed);
+speedScale.addEventListener('click',e=>{
+ if(e.detail&&suppressSpeedClick){e.preventDefault();e.stopImmediatePropagation()}
+ suppressSpeedClick=false;
+},true);
 for(const type of ['pointerdown','click','wheel'])host.addEventListener(type,e=>{
  if(spin&&!e.target.closest('#sq-spin-tools,#sq-spin,#sq-spin-unit,[data-wave]'))stopSpin();
 },true);
