@@ -1,4 +1,4 @@
-// Кватроскоп v0.029 · таблица и пространственные проекции.
+// Кватроскоп v0.030 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -335,7 +335,7 @@ function dimensions(n,visibleRows){
  for(let i=0;i<units;i+=64)cols.add(new Option((i+1)+'–'+Math.min(i+64,units),String(i)));
  start=Math.min(start,lastPage());
  if(offset>=units)offset=-1;
- const svg=overview.querySelector('svg');
+ const svg=overview.querySelector('svg[role=img]');
  svg.setAttribute('viewBox','-2 -2 '+(units+4)+' '+(n+5));
  svg.setAttribute('aria-label','Рамки пирамиды, ряды 0–'+n);
  fit.title='Показать все ряды от 0 до '+n;
@@ -497,30 +497,127 @@ function syncMarks(){
  }
 }
 function hasMark(phase,mirror=false){return marksOnly||!!((mirror?mirrorMarks:markMask)&phase)}
-function drawMark(c,x,y,edge,color,bg){
- const r=Math.min(7,Math.max(.65,edge*.23));
+function drawMark(c,x,y,edge,color,bg,hit=false){
+ const r=Math.min(7,Math.max(hit?2:.65,edge*.23));
  c.globalAlpha=1;
  if(r<1.2){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),1,1);return}
  c.beginPath();
  c.moveTo(x-r,y-r);c.lineTo(x+r,y+r);
  c.moveTo(x-r,y+r);c.lineTo(x+r,y-r);
- if(!marksOnly){c.lineWidth=3;c.strokeStyle=bg;c.stroke()}
- c.lineWidth=r>3?1.6:1;c.strokeStyle=color;c.stroke();
+ if(!marksOnly||hit){c.lineWidth=hit?5:3;c.strokeStyle=bg;c.stroke()}
+ c.lineWidth=hit?3:r>3?1.6:1;c.strokeStyle=color;c.stroke();
 }
-function markCubes(c,list,axes,scale,ox,oy,w,h,palette,bg){
- if(!marksOnly&&!markMask&&!mirrorMarks)return;
- c.save();c.setLineDash([]);
+// Поворот вокруг луча сохраняется. У вертикального луча азимут не определён,
+// поэтому оставляем текущий, чтобы при совмещении не разворачивался весь вид.
+let pendingSnap=null;
+function snapDirection(x,y,z){
+ const name='Совмещение центров';
+ let view;
+ if(x||z)view=makeDirection('space',name,x,y,z);
+ else{
+  const ca=Math.cos(yaw),sa=Math.sin(yaw),se=-Math.sign(y);
+  view={kind:'space',name,x,y,z,a:yaw,e:se*Math.PI/2,ca,sa,ce:0,se,
+   basis:[[ca,sa*se,0],[0,0,-se],[-sa,ca*se,0]],
+   u:(i,j,k)=>ca*i-sa*k,v:(i,j,k)=>se*(sa*i+ca*k),depth:(i,j,k)=>-se*j};
+ }
+ if(roll){
+  const cos=Math.cos(roll),sin=Math.sin(roll),{u,v}=view;
+  view.basis=view.basis.map(([a,b,d])=>[a*cos-b*sin,a*sin+b*cos,d]);
+  view.u=(i,j,k)=>u(i,j,k)*cos-v(i,j,k)*sin;
+  view.v=(i,j,k)=>u(i,j,k)*sin+v(i,j,k)*cos;
+ }
+ view.line=[x,y,z];
+ exactView=view;yaw=view.a;pitch=view.e;
+}
+// Одинаковый набор видимых центров для отрисовки и для поиска пары.
+function eachCenter(list,axes,scale,ox,oy,w,h,view,visit){
+ const [X,Y,Z]=axes;
  for(const layer of list){
-  const edge=scale*layer.size/2;
-  for(const d of layer.cubes){
+  const cubes=layer.z===undefined;
+  for(const d of cubes?layer.cubes:layer.dots){
    if(!hasMark(d.phase,layer.mirrored)||!shownPoint(d))continue;
-   if(section&&sectionDepth(d,layer.size)<-1e-9)continue;
-   const x=ox+scale*(d.x*axes[0][0]+d.y*axes[1][0]+d.z*axes[2][0]);
-   const y=oy+scale*(d.x*axes[0][1]+d.y*axes[1][1]+d.z*axes[2][1]);
+   if(cubes&&section&&sectionDepth(d,layer.size)<-1e-9)continue;
+   const z=cubes?d.z:layer.z;
+   const u=view?view.u(d.x,d.y,z):d.x*X[0]+d.y*Y[0]+z*Z[0];
+   const v=view?view.v(d.x,d.y,z):d.x*X[1]+d.y*Y[1]+z*Z[1];
+   const x=ox+scale*u,y=oy+scale*v;
    if(x< -8||x>w+8||y< -8||y>h+8)continue;
-   drawMark(c,x,y,edge,constructionTint(layer.mirrored,d.lower,d.phase,d.branch)??kvPalette.get(layer.size,d.phase)?.frame??palette[d.phase],bg);
+   visit(d,layer,z,x,y,u,v);
   }
  }
+}
+function snapCenters(list,axes,scale,ox,oy,w,h){
+ const gesture=pendingSnap;
+ pendingSnap=null;
+ if(!gesture||mode!=='space'||exactView||!(marksOnly||markMask||mirrorMarks))return false;
+ const radius=gesture.snapRadius,cols=Math.ceil((w+16)/radius)+3;
+ const bins=new Map(),[X,Y,Z]=axes;
+ const hold=gesture.snapLine;
+ if(hold){
+  // Выход из захвата чуть дальше входа. Угол всегда считаем от начала жеста.
+  const gap=Math.hypot(projectPart(hold,axes,0),projectPart(hold,axes,1));
+  if(gap*scale<=radius*1.5&&gap<=.039*projectPart(hold,axes,2)){
+   snapDirection(...hold);
+   if(!orbit)save();
+   return true;
+  }
+  gesture.snapLine=null;
+ }
+ let best=null,score=Infinity;
+ // Ищем только в соседних квадратах экрана. Глубина отличает две точки
+ // на одном луче от двух меток в одной и той же точке пространства.
+ eachCenter(list,axes,scale,ox,oy,w,h,null,(d,layer,z,x,y)=>{
+  const i=Math.floor((x+8)/radius),j=Math.floor((y+8)/radius),key=j*cols+i;
+  const depth=d.x*X[2]+d.y*Y[2]+z*Z[2];
+  for(let row=key-cols;row<=key+cols;row+=cols)for(let k=row-1;k<=row+1;k++){
+   const bin=bins.get(k);
+   if(!bin)continue;
+   for(const p of bin){
+    const dist=(x-p.x)**2+(y-p.y)**2,dz=depth-p.depth;
+    if(!dz||dist>radius*radius)continue;
+    const angle=dist/(scale*scale*dz*dz);
+    if(angle>.026**2)continue;
+    const rank=angle+dist/(radius*radius)*.0001;
+    if(rank>=score)continue;
+    const sign=Math.sign(dz);
+    best=[sign*(d.x-p.d.x),sign*(d.y-p.d.y),sign*(z-p.z)];
+    score=rank;
+   }
+  }
+  const point={d,z,x,y,depth},bin=bins.get(key);
+  if(!bin)bins.set(key,[point]);
+  else if(bin.length<8)bin.push(point);
+  else{
+   // В плотной проекции сохраняем крайние глубины без квадратичного перебора.
+   if(depth<bin[0].depth)bin[0]=point;
+   if(depth>bin[1].depth)bin[1]=point;
+  }
+ });
+ if(!best)return false;
+ gesture.snapLine=best;
+ snapDirection(...best);
+ if(!orbit)save();
+ return true;
+}
+function markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,view){
+ if(!marksOnly&&!markMask&&!mirrorMarks)return;
+ const groups=new Map(),hits=[];
+ c.save();c.setLineDash([]);
+ eachCenter(list,axes,scale,ox,oy,w,h,view,(d,layer,z,x,y,u,v)=>{
+  // Сравниваем координаты проекции до округления до экранных пикселей.
+  const key=u+'/'+v,prior=groups.get(key),edge=scale*layer.size/2;
+  if(prior!==undefined){
+   if(typeof prior==='number'){
+    const hit={x,y,edge:Math.max(edge,prior)};
+    groups.set(key,hit);hits.push(hit);
+   }else prior.edge=Math.max(prior.edge,edge);
+   return;
+  }
+  groups.set(key,edge);
+  const color=layer.z===undefined?constructionTint(layer.mirrored,d.lower,d.phase,d.branch)??kvPalette.get(layer.size,d.phase)?.frame:undefined;
+  drawMark(c,x,y,edge,color??palette[d.phase],bg);
+ });
+ for(const hit of hits)drawMark(c,hit.x,hit.y,hit.edge,'#ffdf00',bg,true);
  c.restore();
 }
 function restoreTools(m){
@@ -868,7 +965,7 @@ function renderFrames(){
  underlay.replaceChildren(fills);
  plane.replaceChildren(batch,digits);
  visibleBand();
- overview.querySelector('svg').replaceChildren(...paths);
+ overview.querySelector('svg[role=img]').replaceChildren(...paths);
 }
 function showEntry(){
  enter.setAttribute('aria-expanded',String(!result.hidden));
@@ -1221,10 +1318,16 @@ function setOverview(on){
 }
 overviewButton.onclick=()=>{setOverview(overview.hidden);renderFrames();save()};
 host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
-host.addEventListener('keydown',e=>{
- if(e.key!=='Escape'||host.querySelector('#sq-catalog').open)return;
+// После клика по canvas фокус может остаться на body. Сначала снимаем
+// выделение видимой грани, сохраняя открытые настройки и выбор рядов.
+window.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||e.isComposing||!selectedFace||!result.hidden||!overview.hidden||
+    host.querySelector('#sq-catalog').open||e.target.matches?.('input[type=text],#color-hex'))return;
+ e.preventDefault();e.stopImmediatePropagation();clearFace();
+},true);
+window.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||e.defaultPrevented||host.querySelector('#sq-catalog').open)return;
  if(!result.hidden&&expanded){setExpanded(false);save();return}
- if(result.hidden&&overview.hidden&&selectedFace){clearFace();return}
  if(!result.hidden||!overview.hidden){setResult(false);setOverview(false);save()}
 });
 function unitBox(cell,k){
@@ -1274,7 +1377,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,showAxes,yaw,pitch,roll,direction:exactView?.key,magnify,depth:layerGap,faceOpacity,...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,showAxes,yaw,pitch,roll,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceOpacity,...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),locked:locked?.state,gallery:gallerySnapshot()};
@@ -1708,8 +1811,10 @@ function alignAxis(hit){
   const angle=Math.atan2(hit.y,hit.x),quarter=Math.PI/2;
   const delta=Math.round(angle/quarter)*quarter-angle;
   if(Math.abs(delta)<1e-12)return;
+  const line=exactView?.line;
   exactView=null;
   roll=Math.atan2(Math.sin(roll+delta),Math.cos(roll+delta));
+  if(line)snapDirection(...line);
   zoomUI();
  }else return;
  clearTimeout(orbitTimer);orbitTimer=0;
@@ -1872,7 +1977,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
    ymin=Math.min(ymin,v-edge*ry);ymax=Math.max(ymax,v+edge*ry);
   }
  }
- if(!(xmax>xmin))return;
+ if(!(xmax>xmin)){if(!preview)pendingSnap=null;return}
  const scale=.9*magnify*Math.min(w/(xmax-xmin),h/(ymax-ymin));
  const baseX=w/2-(xmin+xmax)*scale/2,baseY=h/2-(ymin+ymax)*scale/2;
  if(!preview&&focusFace){
@@ -1883,13 +1988,14 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   }
  }
  const ox=baseX+pan3.x,oy=baseY+pan3.y;
+ if(!preview&&pendingSnap&&snapCenters(list,axes,scale,ox,oy,w,h))return paintSpace();
  if(!preview){
   if(marksOnly&&selectedFace)clearFace();
   faceScene={axes,list,scale,ox,oy};
   drawFaceMarker();
   cubeContours(list,axes,ox,oy,scale);
  }
- const centers=()=>markCubes(c,list,axes,scale,ox,oy,w,h,palette,bg);
+ const centers=()=>markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,exactView);
  if(marksOnly){
   centers();if(!preview)paintAxes(c,w,h,ox,oy,scale);return;
  }
@@ -2089,7 +2195,7 @@ function paintSpace(state=cameraState()){
  volume.setAttribute('aria-label',(exactView?.name||directions[mode]?.[2]||'Объёмная пирамида')+'. '+summary);
  }
  c.textAlign='center';c.textBaseline='middle';c.font=kvFonts.canvas(13,500);
- if(!n){if(!preview&&selectedFace)clearFace();c.fillStyle=fg;c.fillText(preview?'—':'Выберите доступный размер рамки',w/2,h/2);return}
+ if(!n){if(!preview)pendingSnap=null;if(!preview&&selectedFace)clearFace();c.fillStyle=fg;c.fillText(preview?'—':'Выберите доступный размер рамки',w/2,h/2);return}
  if(cross){
   paintCross(c,list,w,h,palette,bg,ratio,state);
   return;
@@ -2107,6 +2213,9 @@ function paintSpace(state=cameraState()){
  const scale=magnify*Math.min(Math.max(1,w-inset)/Math.max(1,xmax-xmin),Math.max(1,h-inset)/Math.max(1,ymax-ymin),flat?4:6);
  const ox=w/2-(xmin+xmax)*scale/2+pan3.x,oy=h/2-(ymin+ymax)*scale/2+pan3.y;
  const pt=(x,y,z)=>{const [u,v]=project(x,y,z);return [ox+u*scale,oy+v*scale]};
+ const layers=list.map((l,i)=>({...l,z:i*gap-deep/2}));
+ const layerAxes=[X,Y,Z];
+ if(!preview&&pendingSnap&&snapCenters(layers,layerAxes,scale,ox,oy,w,h))return paintSpace();
  // Разнесённые слои образуют общий объём от первой до последней плоскости.
  const pad=flat?Math.max(2,Math.min(20,gap*scale*.34)):1;
  const outline=[];
@@ -2125,7 +2234,6 @@ function paintSpace(state=cameraState()){
  c.strokeStyle=muted;c.lineWidth=1;c.globalAlpha=.4;c.setLineDash([3,5]);
  for(const [x,y] of corners)line(pt(x,y,-deep/2),pt(x,y,deep/2));
  c.setLineDash([]);
- const layers=list.map((l,i)=>({...l,z:i*gap-deep/2}));
  if(flat){
   const length=side?rowLimit+1:units;
   const breadth=Math.max(2,Math.min(20,gap*scale*.34));
@@ -2193,13 +2301,9 @@ function paintSpace(state=cameraState()){
    const custom=kvPalette.get(size,phase);
    if(!marksOnly&&custom&&solid&&r>=2&&!edgeOn){c.strokeStyle=custom.frame;c.stroke()}
   }
-  if(marksOnly||markMask)for(const set of groups)for(const d of set){
-   if(!hasMark(d.phase)||!shownPoint(d))continue;
-   const [x,y]=pt(d.x,d.y,z);
-   drawMark(c,x,y,scale*size/2,palette[d.phase],bg);
-  }
   tags.push([size,...vs[1]]);
  }
+ markCenters(c,layers,layerAxes,scale,ox,oy,w,h,palette,bg,exactView);
  if(mode==='space'){
   for(const [size,x,y] of tags)tag('×'+size,x,y-14);
  }else{
@@ -2235,6 +2339,7 @@ function selectDirection(preset){
  zoomUI();scheduleSpace();showViewIcon();save();
 }
 function switchMode(next,keepDirection=false){
+ pendingSnap=null;
  clearFace();
  if(Object.hasOwn(quickViews,next)){selectDirection(exactViews.get(quickViews[next]));return}
  if(!keepDirection||next!=='space')exactView=null;
@@ -2260,7 +2365,7 @@ depth.onchange=()=>{
  layerGap=depth.valueAsNumber;
  scheduleSpace();save();
 };
-home.onclick=()=>{clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
+home.onclick=()=>{pendingSnap=null;clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
 // Для плотной сцены объединяем частые движения пальца в один полный пересчёт.
 let orbitTimer=0,lastTap=null;
 // На узком экране между холстом и панелями также есть свободное поле.
@@ -2293,8 +2398,11 @@ volume.onpointermove=e=>{
  orbit.moved=true;lastTap=null;
  if(orbit.surface){previewPan(orbit,dx,dy);return}
  clearFace();
- const changedView=mode!=='space'||!!exactView;
- if(changedView){exactView=null;mode='space';roll=0;zoomUI()}
+ const changedView=mode!=='space'||(!!exactView&&!exactView.line);
+ exactView=null;
+ orbit.snapRadius=e.pointerType==='touch'?6:4;
+ pendingSnap=marksOnly||markMask||mirrorMarks?orbit:null;
+ if(changedView){mode='space';roll=0;zoomUI()}
  const cos=Math.cos(roll),sin=Math.sin(roll);
  yaw=orbit.yaw+(dx*cos+dy*sin)*.009;
  pitch=Math.max(-1.57,Math.min(1.57,orbit.pitch-(dy*cos-dx*sin)*.009));
@@ -3043,7 +3151,7 @@ function restore(state,useQuery=true){
  leftState(m.hideLeft===true);
  dimensions(Number.isInteger(m.rowLimit)&&m.rowLimit>=1&&m.rowLimit<=512?m.rowLimit:256,m.visibleRows);
  const requested=useQuery?new URLSearchParams(location.search).get('view'):null;
- exactView=null;restoreGallery(state?.gallery);
+ pendingSnap=null;exactView=null;restoreGallery(state?.gallery);
  setOpacity(m.faceOpacity);restoreTools(m);
  for(const [dest,source] of [[pan2,m.pan2],[pan3,m.pan3]]){
   dest.x=Number.isFinite(source?.x)?source.x:0;
@@ -3064,6 +3172,8 @@ function restore(state,useQuery=true){
  pitch=Number.isFinite(m?.pitch)?m.pitch:.47;
  roll=Number.isFinite(m?.roll)?m.roll:0;
  if(mode==='space'&&exactViews.has(m.direction))setDirection(exactViews.get(m.direction));
+ else if(mode==='space'&&Array.isArray(m.snapLine)&&m.snapLine.length===3&&m.snapLine.some(Boolean)&&
+  m.snapLine.every(n=>Number.isFinite(n)&&Math.abs(n)<=1e6))snapDirection(...m.snapLine);
  magnify=m?.magnify>=.45&&m.magnify<=32?m.magnify:1;
  depth.value=m?.depth??64;
  layerGap=depth.valueAsNumber;
