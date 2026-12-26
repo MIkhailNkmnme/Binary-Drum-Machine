@@ -1,4 +1,4 @@
-// Кватроскоп v0.075 · таблица и пространственные проекции.
+// Кватроскоп v0.076 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -25,7 +25,7 @@ function updateLock(){
  updateRail();
 }
 lockButton.onclick=()=>{
- stopSpin();
+ pauseSpin();
  pendingSnap=null;focusFace=false;lastTap=null;
  if(viewLocked){
   // После снятия замка сохраняем видимый размер даже при новой геометрии.
@@ -510,6 +510,8 @@ const waves=[...host.querySelectorAll('[data-wave]')];
 const turnButton=host.querySelector('#sq-diamond-turn');
 let turnDegrees=90,turnDrag=null;
 let spin=null,turnCycle=null,degreesPerSecond=30,frameSteps=0,period=360,periodCache=null;
+// Команда пользователя сохраняется, даже если камера временно занята другим жестом.
+let spinWanted=false,lastSpeed=30;
 const facePlanes=['YZ','XZ','XY'];
 let cutOn=false,cutName='XZ',cutBase=0,cutShift=0,cutSide=1,fromFace=false;
 let section=null;
@@ -532,6 +534,7 @@ function syncCut(){
  for(const b of cutPlanes.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.cutPlane===cutName));
 }
 function changeCut(on=true){
+ pauseSpin();
  cutOn=on;clearFace();syncCut();scheduleSpace();save();
 }
 cutButton.onclick=()=>changeCut(!cutOn);
@@ -719,6 +722,7 @@ function restoreTools(m){
  cutShift=Number.isSafeInteger(m.cutShift)?m.cutShift:0;
  cutSide=m.cutSide===-1?-1:1;fromFace=m.fromFace===true;cutOn=m.cutOn===true;
  degreesPerSecond=Number.isInteger(m.degreesPerSecond)&&Math.abs(m.degreesPerSecond)<=43200?m.degreesPerSecond:30;
+ if(degreesPerSecond)lastSpeed=degreesPerSecond;
  frameSteps=[-2,-1,1,2].includes(m.frameSteps)?m.frameSteps:0;
  setTurnDegrees(Number.isInteger(m.turnDegrees)?m.turnDegrees:90);
  period=360;periodCache=null;syncSpeed();syncCut();
@@ -1151,6 +1155,7 @@ function showEntry(){
 }
 function setResult(open){
  result.hidden=!open;
+ if(open)pauseSpin();else if(spinWanted)scheduleSpace();
  showEntry();
  if(open){
   if(mapKind==='levels'&&mapLayout==='one')focusMap.levels=target;
@@ -1488,6 +1493,7 @@ rule.onchange=()=>{renderFrames();save()};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',paintLevel);
 function setOverview(on){
  overview.hidden=!on;overviewButton.setAttribute('aria-pressed',String(on));
+ if(on)pauseSpin();else if(spinWanted)scheduleSpace();
 }
 overviewButton.onclick=()=>{setOverview(overview.hidden);renderFrames();save()};
 host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
@@ -1501,10 +1507,6 @@ window.addEventListener('keydown',e=>{
  }
  if(e.key==='Escape'&&speedDrag){
   e.preventDefault();e.stopImmediatePropagation();finishSpeed(e);return;
- }
- if(e.key==='Escape'&&spin){
-  stopSpin();
-  if(!cutOn){e.preventDefault();e.stopImmediatePropagation();return}
  }
  if(e.key==='Escape'&&cutOn&&!e.isComposing&&!buildTools.hidden&&result.hidden&&overview.hidden&&
     !host.querySelector('#sq-catalog').open&&!e.target.closest('input,textarea,#sq-settings')){
@@ -1598,7 +1600,7 @@ function historyUI(){
  redo.setAttribute('aria-disabled',String(!future.length));
 }
 function rememberAction(wheel=false){
- if(!present||restoring||spin||cutDrag||gapDrag||focusFace||!result.hidden||!overview.hidden)return;
+ if(!present||restoring||cutDrag||gapDrag||focusFace||!result.hidden||!overview.hidden)return;
  const next=historyState();
  if(next.model===present.model&&next.changes===present.changes&&
     next.palette===present.palette&&next.size===present.size&&next.font.face===present.font.face&&
@@ -1614,9 +1616,9 @@ function rememberAction(wheel=false){
 host.addEventListener('controlsready',()=>{syncModeButtons();present=historyState();historyUI()});
 host.addEventListener('settingchange',()=>rememberAction());
 function replay(forward){
- stopSpin();
  const from=forward?future:past,to=forward?past:future;
  if(!from.length||cutDrag||gapDrag||orbit||pinch||!result.hidden||!overview.hidden)return;
+ pauseSpin();
  const state=from.pop(),focus=Number(document.activeElement?.dataset?.k??-1);
  to.push(present);zoomUntil=0;restoring=true;
  try{
@@ -1920,7 +1922,14 @@ function queueParts(){
 partsList.addEventListener('scroll',queueParts,{passive:true});
 function scheduleSpace(){
  if(!result.hidden&&mapKind==='views')paintLevel();
- if(mode!=='grid'&&!flight)flight=requestAnimationFrame(()=>{flight=0;if(mode!=='grid')paintSpace()});
+ if(mode!=='grid'&&!flight)flight=requestAnimationFrame(()=>{
+  flight=0;
+  if(mode==='grid')return;
+  paintSpace();
+  // Привязываемся к оси и центру уже перерисованной сцены.
+  if(spinWanted&&!spin&&!viewLocked&&!document.hidden&&result.hidden&&overview.hidden&&
+     !cutDrag&&!gapDrag&&!(orbit?.moved&&!orbit.surface))startSpin();
+ });
 }
 // У крестовой сборки ось проходит через центры рамок. Поворот на 90°
 // переводит (x,y,0) в (0,y,-x). Куб на оси принадлежит обеим пирамидам.
@@ -1958,6 +1967,7 @@ const axisHits=[],planeBar=host.querySelector('#sq-axis-planes'),planeButtons=[]
 let selectedPlane=null,selectedFace=null,layerScene=null;
 function selectPlane(p){
  if(selectedPlane===p)return;
+ pauseSpin();
  selectedPlane=p;
  syncSpin();scheduleSpace();
  for(const item of planeButtons)item.button.setAttribute('aria-pressed',String(p===item));
@@ -2037,11 +2047,13 @@ function symmetryPeriod(list,n,pivot){
  return !any?360:quarter?90:180;
 }
 function updatePeriod(list,pivot=[0,0,0]){
- if(spin||cutDrag||gapDrag||mode==='grid')return;
+ if(cutDrag||gapDrag||mode==='grid')return;
  const {normal:n,pivot:center}=spinTarget(pivot);
  const key=[shape,layerGap,...n,...center,cutOn,cutName,cutShift,cutBase,cutSide,marksOnly,markMask,mirrorMarks,...buildTints,...faceFills].join('/');
  if(periodCache?.key===key&&periodCache.rows===rowFilter&&list.length===periodCache.list.length&&
     list.every((l,i)=>l===periodCache.list[i]))return;
+ // Изменение построения может сдвинуть центр сечения.
+ if(spin&&!spin.single&&center.some((v,i)=>v!==spin.pivot[i]))pauseSpin();
  periodCache={key,rows:rowFilter,list};
  period=symmetryPeriod(list,n,center);
  syncSpeed();
@@ -2074,15 +2086,26 @@ function syncSpeed(){
  }
  syncSpin();
 }
+function spinEnabled(){return spinWanted&&!!(frameSteps||degreesPerSecond)}
 function syncSpin(){
+ const active=spinEnabled();
  const name=selectedFace?'выбранной грани':selectedPlane?facePlanes[selectedPlane.axis]:cutName;
- spinButton.setAttribute('aria-label',(spin?'Остановить вращение':'Вращать вокруг нормали к '+name)+(frameSteps?' · Дискретно, градусов за кадр':' · Скорость в градусах в секунду'));
- spinButton.setAttribute('aria-pressed',String(!!spin));
- spinButton.textContent=spin?'Ⅱ':'↻';
+ spinButton.setAttribute('aria-label',(active?'Остановить вращение':'Вращать вокруг нормали к '+name)+(frameSteps?' · Дискретно, градусов за кадр':' · Скорость в градусах в секунду'));
+ spinButton.setAttribute('aria-pressed',String(active));
+ spinButton.textContent=active?'Ⅱ':'↻';
 }
-function stopSpin(){
+function pauseSpin(){
  if(!spin)return;
- cancelAnimationFrame(spin.frame);spin=null;syncSpin();scheduleSpace();save();
+ cancelAnimationFrame(spin.frame);spin=null;scheduleSpace();
+}
+function toggleSpin(){
+ if(viewLocked||mode==='grid')return;
+ spinWanted=!spinEnabled();
+ if(spinWanted){
+  if(!frameSteps&&!degreesPerSecond){degreesPerSecond=lastSpeed;syncSpeed()}
+  scheduleSpace();
+ }else pauseSpin();
+ syncSpin();save();
 }
 function spinTick(now){
  if(!spin)return;
@@ -2120,12 +2143,12 @@ function spinTick(now){
  yaw=h<1e-10?0:Math.atan2(X[2],Z[2]);
  roll=h<1e-10?Math.atan2(X[1],X[0]):Math.atan2(-Y[0],Y[1]);
  if(!flight||g.single)paintSpace();
- if(g.single){stopSpin();return}
- g.frame=requestAnimationFrame(spinTick);
+ if(g.single){pauseSpin();save();return}
+ if(spin===g)g.frame=requestAnimationFrame(spinTick);
 }
 function startSpin(single=0,degrees=0){
  if(viewLocked)return;
- if(!single&&!frameSteps&&!degreesPerSecond){spinSpeed.focus();spinSpeed.select();return}
+ if(!single&&!frameSteps&&!degreesPerSecond)return;
  const {normal,pivot}=spinTarget(faceScene?.cutCenter);
  const length=Math.hypot(...normal),axis=normal.map(v=>v/length),current=projectedAxes();
  // Суммируем шаги в целых градусах и всегда вращаем исходный базис.
@@ -2137,17 +2160,23 @@ function startSpin(single=0,degrees=0){
  spin={axis,basis,normal,single,degrees,turn:cycle?.turn??0,projected:axis.map((_,i)=>projectPart(axis,basis,i)),angle:0,pivot,anchor};
  keepViewScale();
  spin.time=performance.now();
- exactView=null;viewTurn=0;mode='space';syncSpin();zoomUI();
+ spinBasis=current;exactView=null;viewTurn=0;mode='space';syncSpin();zoomUI();
  if(single)spinTick(spin.time);
  else spin.frame=requestAnimationFrame(spinTick);
 }
-spinButton.onclick=()=>spin?stopSpin():startSpin();
+spinButton.onclick=toggleSpin;
 spinUnit.onclick=()=>{
  const sign=Math.sign(frameSteps||degreesPerSecond)||1;
  if(frameSteps)degreesPerSecond=sign*(Math.abs(degreesPerSecond)||30);
  frameSteps=frameSteps?0:sign;
- syncSpeed();save();
+ commitSpeed();
 };
+function commitSpeed(){
+ if(!frameSteps&&degreesPerSecond)lastSpeed=degreesPerSecond;
+ if(!frameSteps&&!degreesPerSecond)pauseSpin();
+ else if(spinWanted&&!spin)scheduleSpace();
+ syncSpeed();save();
+}
 function changeSpeed(value,discrete){
  if(discrete&&value)frameSteps=Math.sign(value)*(Math.abs(value)>=period*1.5?2:1);
  else{
@@ -2158,8 +2187,7 @@ spinSpeed.oninput=()=>displaySpeed(spinSpeed.valueAsNumber);
 spinSpeed.onchange=()=>{
  const v=spinSpeed.valueAsNumber;
  if(Number.isInteger(v))changeSpeed(Math.max(Number(spinSpeed.min),Math.min(Number(spinSpeed.max),v)),!!frameSteps);
- if(!frameSteps&&!degreesPerSecond)stopSpin();
- syncSpeed();save();
+ commitSpeed();
 };
 spinSpeed.onkeydown=e=>{if(e.key==='Enter')spinSpeed.blur()};
 // Показатели шага и волн входят в общую шкалу, у них нет команды по клику.
@@ -2207,11 +2235,8 @@ function finishSpeed(e){
   if(commit&&d.key===spinSpeed){spinSpeed.focus({preventScroll:true});spinSpeed.select()}
   return;
  }
- if(!commit){
-  degreesPerSecond=d.initial;frameSteps=d.steps;
- }else if(!frameSteps&&!degreesPerSecond)stopSpin();
- syncSpeed();
- if(commit)save();
+ if(!commit){degreesPerSecond=d.initial;frameSteps=d.steps;syncSpeed()}
+ else commitSpeed();
 }
 speedScale.onpointermove=dragSpeed;
 speedScale.onpointerup=speedScale.onpointercancel=speedScale.onlostpointercapture=finishSpeed;
@@ -2220,13 +2245,10 @@ speedScale.addEventListener('click',e=>{
  if(e.detail&&suppressSpeedClick){e.preventDefault();e.stopImmediatePropagation()}
  suppressSpeedClick=false;
 },true);
-for(const type of ['pointerdown','click','wheel'])host.addEventListener(type,e=>{
- if(!spin||e.target.closest('#sq-spin-tools,.sq-zoom-keys,#sq-pan'))return;
- // В начале касания ещё нельзя отличить панорамирование или щипок от ручного поворота.
- if(e.target===volume||e.target===space||e.target===spaceMargin||type==='wheel'&&space.contains(e.target))return;
- stopSpin();
-},true);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpin()});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){pauseSpin();if(spinWanted)save()}
+ else if(spinWanted)scheduleSpace();
+});
 for(const [axis,name] of [...'XYZ'].entries())for(const sign of [-1,1]){
  const button=document.createElement('button'),item={axis,sign,button};
  const label=(sign>0?'+':'−')+name;
@@ -2508,6 +2530,7 @@ function finishCut(commit){
 }
 cutHandle.onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0||cutDrag||pinch||orbit||panDrag||!cutMotion||!section)return;
+ pauseSpin();
  e.preventDefault();
  cutDrag={...cutMotion,id:e.pointerId,start:cutShift,left:e.clientX,top:e.clientY};
  cutHandle.setPointerCapture(e.pointerId);
@@ -2544,7 +2567,7 @@ function clearFace(){
  byFace.disabled=true;
  selectedFace=null;focusFace=false;syncBranch();
  faceMarker.style.display='none';
- if(hadFace){syncSpin();scheduleSpace()}
+ if(hadFace){pauseSpin();syncSpin();scheduleSpace()}
 }
 function faceAt(e){
  if(marksOnly||!faceScene||shape!=='cross'||mode==='grid')return null;
@@ -2608,6 +2631,7 @@ function drawFaceMarker(){
 }
 function chooseFace(hit){
  if(!hit){clearFace();return}
+ pauseSpin();
  const {layer,d,axis,sign}=hit;
  if(selectedFace?.layer===layer&&selectedFace.d===d&&selectedFace.axis===axis&&selectedFace.sign===sign){
   if(viewLocked)return;
@@ -2640,15 +2664,22 @@ function clickVolume(e){
  const hit=faceAt(e);
  // По самой линии и наконечнику сохраняется выравнивание осей.
  const axis=pickAxis(e,!!hit);
- if(!axis){
+ const free=!axis&&!hit&&orbit.surface===volume&&!overModel(e);
+ if(!axis&&!free){
   lastTap=null;chooseFace(hit);return;
  }
- const {clientX:x,clientY:y,timeStamp:time}=e;
- if(lastTap&&time-lastTap.time<=440&&lastTap.name===axis.name&&lastTap.mode===mode&&
+ const {clientX:x,clientY:y,timeStamp:time,pointerType}=e,name=axis?.name;
+ if(lastTap&&time-lastTap.time<=440&&lastTap.name===name&&lastTap.mode===mode&&lastTap.pointerType===pointerType&&
     Math.hypot(x-lastTap.x,y-lastTap.y)<=(e.pointerType==='touch'?24:8)){
-  lastTap=null;clearFace();alignAxis(axis);
+  lastTap=null;
+  if(free){toggleSpin();return}
+  pauseSpin();clearFace();alignAxis(axis);
  }else{
-  lastTap={x,y,time,name:axis.name,mode};
+  const tap=lastTap={x,y,time,name,mode,pointerType};
+  // Одиночное нажатие снимает выделение. У пары нажатий сохраняем центр вращения.
+  if(free&&(selectedFace||selectedPlane))setTimeout(()=>{
+   if(lastTap===tap){lastTap=null;clearFace()}
+  },440);
   if(hit)chooseFace(hit);
  }
 }
@@ -3313,6 +3344,7 @@ function setDirection(preset){
 }
 function selectDirection(preset,keepTurn=false){
  if(viewLocked)return;
+ pauseSpin();
  keepViewScale();
  if(!keepTurn)viewTurn=0;
  clearFace();
@@ -3324,6 +3356,7 @@ function selectDirection(preset,keepTurn=false){
 }
 function switchMode(next,keepTurn=false){
  if(viewLocked)return;
+ pauseSpin();
  pendingSnap=null;
  clearFace();
  if(Object.hasOwn(quickViews,next)){selectDirection(exactViews.get(quickViews[next]));return}
@@ -3421,7 +3454,7 @@ turnButton.onclick=e=>{
  if((e.detail&&suppressTurnClick)||turnDegrees%360===0)return;
  if(!result.hidden)setResult(false);
  if(mode==='grid')return;
- stopSpin();
+ pauseSpin();
  if(selectedFace||selectedPlane){
   startSpin(1,turnDegrees);showViewIcon();return;
  }
@@ -3435,7 +3468,7 @@ for(const b of modeButtons)b.onclick=()=>{
  if(!result.hidden)setResult(false);
  if(b.dataset.mode==='grid'){
   if(mode==='grid')return;
-  stopSpin();pendingSnap=null;clearFace();keepViewScale();
+  pauseSpin();pendingSnap=null;lastTap=null;clearFace();keepViewScale();
   lastSpatial=mode;mode='grid';
   zoomUI();positionGrid();showViewIcon();save();return;
  }
@@ -3463,6 +3496,7 @@ for(const b of shapeButtons)b.onclick=()=>{
  if(!result.hidden)setResult(false);
  const fromTable=mode==='grid';
  if(!fromTable&&shape===b.dataset.shape)return;
+ pauseSpin();
  pendingSnap=null;clearFace();
  if(fromTable)mode=lastSpatial;else keepViewScale();
  shape=b.dataset.shape;
@@ -3496,6 +3530,7 @@ function finishGap(commit){
 }
 gapHandle.onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0||gapDrag||pinch||orbit||panDrag||!gapMotion)return;
+ pauseSpin();
  e.preventDefault();e.stopPropagation();
  const {cx,cy,x,y}=gapMotion,box=volume.getBoundingClientRect();
  const along=(e.clientX-box.left-cx)*x+(e.clientY-box.top-cy)*y;
@@ -3515,11 +3550,14 @@ gapHandle.onkeydown=e=>{
  e.preventDefault();e.stopPropagation();
  setGap(next);scheduleSpace();save();
 };
-home.onclick=()=>{viewScale=lastFitScale=0;spinBasis=null;viewTurn=diamondTurn=0;diamondBelow=false;pendingSnap=null;clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;setGap(64);scheduleSpace();save()};
+home.onclick=()=>{pauseSpin();viewScale=lastFitScale=0;spinBasis=null;viewTurn=diamondTurn=0;diamondBelow=false;pendingSnap=null;clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;setGap(64);scheduleSpace();save()};
 // Для плотной сцены объединяем частые движения пальца в один полный пересчёт.
 let orbitTimer=0,lastTap=null;
 // На узком экране между холстом и панелями также есть свободное поле.
 const spaceMargin=host.querySelector('#sq-space-margin');
+host.addEventListener('pointerdown',e=>{
+ if(e.target!==volume&&e.target!==spaceMargin)lastTap=null;
+},true);
 spaceMargin.onpointerdown=e=>mode==='grid'?canvas.onpointerdown(e):volume.onpointerdown(e);
 volume.onpointerdown=e=>{
  if(e.button!==0||!e.isPrimary||orbit||panDrag||cutDrag||gapDrag)return;
@@ -3535,7 +3573,6 @@ volume.onpointerup=e=>{
   if(orbit.moved){finishPan(orbit,true);orbit=null;return}
  }
  if(orbit?.id!==e.pointerId||orbit.moved)return;
- stopSpin();
  clickVolume(e);
 };
 volume.onpointermove=e=>{
@@ -3552,7 +3589,7 @@ volume.onpointermove=e=>{
  if(spin){
   const current=camera();
   orbit.yaw=current.a;orbit.pitch=current.e;
-  stopSpin();
+  pauseSpin();
  }
  clearFace();
  keepViewScale();
@@ -3577,6 +3614,7 @@ volume.onlostpointercapture=e=>{
  if(orbit.surface&&orbit.moved)finishPan(orbit,false);
  if(orbitTimer){clearTimeout(orbitTimer);orbitTimer=0;scheduleSpace()}
  orbit=null;queueParts();save();
+ if(spinWanted&&!spin)scheduleSpace();
 };
 window.addEventListener('blur',()=>{
  if(orbit?.surface){
@@ -3877,6 +3915,7 @@ function startPinch(e){
  if(orbit?.surface&&orbit.moved)finishPan(orbit,true);
  if(grab?.moved&&grab.whole)finishPan(grab,true);
  grab=orbit=lastTap=null;drag=false;
+ if(spatial&&spinWanted&&!spin)scheduleSpace();
  if(spatial&&viewLocked)return;
  if(orbitTimer){clearTimeout(orbitTimer);orbitTimer=0;scheduleSpace()}
  const surface=spatial?volume:editing?scroller:canvas;
