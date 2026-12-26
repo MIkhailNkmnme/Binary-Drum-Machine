@@ -1,4 +1,4 @@
-/* Кватроскоп v0.068 · таблица и пространственные виды. */
+/* Кватроскоп v0.069 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -208,26 +208,25 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 .sq-group .viz-row{flex-wrap:nowrap}
 .sq-group{--c:var(--viz-series-1)}
 .sq-group:last-child{--c:var(--viz-series-3)}
-/* Общие кнопки стоят точно в середине своих столбцов. */
-#controls-levels .sq-options{row-gap:0}
+/* Общий квадрат поровну накрывает края двух кнопок в своём столбце. */
+#controls-levels .sq-options{
+ position:relative;--joint:clamp(7px,calc(var(--button) * .375),24px)
+}
 #sq-solo{
- --c:var(--viz-series-5);--joint:clamp(9px,calc(var(--button) * .375),24px);
+ position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:1;
+ pointer-events:none;--c:var(--viz-series-5);
  display:grid;grid-template-columns:repeat(12,var(--button));gap:var(--group-gap);
- justify-items:center;align-items:center;background:var(--divider)
+ justify-items:center;align-items:center
 }
 #scale-squares-25 #sq-solo button{
- position:relative;width:var(--joint);height:var(--joint);min-height:0;
- background:#101b29;border:1px solid var(--c)
-}
-#scale-squares-25 #sq-solo button::after{
- content:"";position:absolute;top:-1px;bottom:-1px;left:50%;
- width:var(--button);transform:translateX(-50%)
+ pointer-events:auto;width:var(--joint);height:var(--joint);min-height:0;
+ background:#101b29;border:1px solid var(--c);box-shadow:0 0 0 1px var(--divider)
 }
 #scale-squares-25 #sq-solo button[aria-pressed=true]{background:var(--c)}
 #scale-squares-25 #sq-solo button[aria-pressed=mixed]{background:linear-gradient(135deg,var(--c) 50%,#101b29 50%)}
 #scale-squares-25 #sq-solo button:is(:hover,:focus-visible){outline:1px solid white;outline-offset:-2px}
 @media(pointer:coarse){
- #sq-solo{--joint:clamp(16px,calc(var(--button) * .5),24px)}
+ #controls-levels .sq-options{--joint:clamp(8px,calc(var(--button) * .46),24px)}
 }
 #sq-zoom-tools,#sq-space-tools>.viz-row{justify-content:center}
 #sq-pixels,#sq-range{width:100%;text-align:center}
@@ -1000,11 +999,12 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 
 /* Четыре деления под числом показывают заполнение граней этого размера. */
+#controls-levels [data-sizes="1"]{--fill-inset:calc(var(--joint) / 2)}
 #scale-squares-25:not([data-table]) [data-sizes] button[data-size]:enabled[aria-pressed=true]{
- position:relative;padding-bottom:calc(var(--button) * .16);touch-action:none;cursor:pointer
+ position:relative;padding-bottom:calc(var(--button) * .16 + var(--fill-inset,0px));touch-action:none;cursor:pointer
 }
 #scale-squares-25:not([data-table]) [data-sizes] button[data-size]:enabled[aria-pressed=true]::after{
- content:"";position:absolute;inset:auto 0 0;height:19%;pointer-events:none;
+ content:"";position:absolute;inset:auto 0 var(--fill-inset,0px);height:19%;pointer-events:none;
  background:linear-gradient(to right,currentColor var(--face-fill),#ffffff55 var(--face-fill));
  mask:repeating-linear-gradient(to right,#000 0 calc(25% - 1px),transparent calc(25% - 1px) 25%);
  -webkit-mask:repeating-linear-gradient(to right,#000 0 calc(25% - 1px),transparent calc(25% - 1px) 25%)
