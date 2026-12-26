@@ -271,7 +271,7 @@
   function bottomLayout(){
     const w=host.clientWidth,size=Number(buttons.value);
     const fieldWidth=4*size+6+38;
-    const viewWidth=7*size+12,shapeWidth=3*Math.min(size,(w-130)/15)+4,spinWidth=12*size+20;
+    const viewWidth=views.offsetWidth||7*Math.min(size,26)+12,shapeWidth=3*Math.min(size,(w-130)/15)+4,spinWidth=12*size+20;
     const rowWidth=viewWidth+38+shapeWidth;
     const compactRow=w<rowWidth+fieldWidth+72;
     const right=w-34-(compactRow?0:fieldWidth);
@@ -291,7 +291,12 @@
     const bottomSpace=host.clientHeight-fieldPanel.offsetTop;
     const fieldAtBottom=space.hidden&&!fieldPanel.hidden
       &&bottomSpace<=fieldPanel.offsetHeight+bottomRail()+1;
-    const lower=Math.max(bottomRail(),...bottomPanels.map(p=>docked(p)?host.clientHeight-p.offsetTop+6:8),
+    // Кольца лежат над полем. Резервируем только нижнюю строку ракурсов.
+    const lower=Math.max(bottomRail(),...bottomPanels.map(p=>{
+      if(!docked(p))return 8;
+      const top=p===views?p.offsetTop+p.offsetHeight-p.querySelector('.sq-tray').offsetHeight:p.offsetTop;
+      return host.clientHeight-top+6;
+    }),
       fieldAtBottom?bottomSpace+4:0);
     const right=railWidth('right');
     const room=host.clientHeight-top-lower;
@@ -838,6 +843,10 @@
       panel.style.right='auto';
     }
     function fold(){
+      if(panel===views){
+        pos.closed=pos.hidden=false;
+        layout();refreshInsets();return;
+      }
       if(visibility){
         // Меню таблицы можно свернуть до заголовка и отдельно убрать целиком.
         const hidden=visibility.hidden||(headerless?pos.closed:!!pos.hidden)||(id==='section'&&!visibility.hasAttribute('data-cut-on'));

@@ -1,4 +1,4 @@
-// Кватроскоп v0.102 · таблица и пространственные проекции.
+// Кватроскоп v0.103 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -21,61 +21,20 @@ function syncFaceBits(){
  if(textToggle.hidden&&!textPanel.hidden)showText(false);
  faceBitsButton.setAttribute('aria-pressed',String(faceBits));
 }
-const spatialToggles=host.querySelectorAll('#sq-views-toggle,#sq-rotation-toggle');
+const spatialToggles=host.querySelectorAll('#sq-rotation-toggle');
 const fieldToggle=host.querySelector('#sq-scale-toggle');
 let shape='cross',showAxes=true;
 const lockButton=host.querySelector('#sq-lock');
 // Фиксируются камера и размер единицы модели на экране. Сама модель всегда живая.
 let viewLocked=false,fixedScale=0,viewScale=0,lastFitScale=0,lastSpatial='space';
-// Замок вынесен из прокручиваемого ряда, но остаётся внутри группы
-// для переноса панели и перехода указателя с кнопки на замок.
 const viewPanel=lockButton.closest('.sq-panel');
 const presets=[...viewPanel.querySelectorAll('[data-mode]')];
-let lockTarget=null,hoverView=null;
-function placeViewLock(){
- if(viewPanel.hidden||mode==='grid'){
-  hoverView=lockTarget=null;lockButton.hidden=true;return;
- }
- const current=presets.find(b=>b.getAttribute('aria-pressed')==='true');
- // Сохранённая произвольная камера может быть зафиксирована без кнопки ракурса.
- lockTarget=viewLocked?current: hoverView||current;
- const anchor=lockTarget||(viewLocked?presets[0]:null);
- lockButton.hidden=!anchor;
- const p=viewPanel.getBoundingClientRect(),below=host.clientHeight-p.bottom;
- const down=below>p.top,lockRoom=Math.min(p.height,40);
- const sameSide=Math.min(below,p.top)<lockRoom;
- rings.toggleAttribute('data-below',down);
- rings.style.setProperty('--lock-room',(sameSide?lockRoom:0)+'px');
- rings.style.setProperty('--ring-size',Math.max(46,Math.min(208,Math.max(p.top,below)-50-(sameSide?lockRoom:0)))+'px');
- if(!anchor)return;
- const r=anchor.getBoundingClientRect();
- lockButton.style.left=(r.left-p.left+(r.width-lockRoom)/2)+'px';
- lockButton.toggleAttribute('data-below',sameSide?down:!down);
- const name=lockTarget?.getAttribute('aria-label')?.split(' · ')[0]||'Свободный вид';
- lockButton.setAttribute('aria-label',(viewLocked?'Разблокировать':'Зафиксировать')+' ракурс и масштаб · '+name);
-}
-for(const b of presets){
- const show=()=>{if(!viewLocked){hoverView=b;placeViewLock()}};
- b.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch'&&!e.buttons)show()});
- b.addEventListener('focus',()=>{if(b.matches(':focus-visible'))show()});
-}
-viewPanel.addEventListener('pointerleave',()=>{
- if(viewPanel.contains(document.activeElement)&&document.activeElement.matches(':focus-visible'))return;
- hoverView=null;placeViewLock();
-});
-viewPanel.addEventListener('focusout',e=>{
- if(!viewPanel.contains(e.relatedTarget)&&!viewPanel.matches(':hover')){hoverView=null;placeViewLock()}
-});
-viewPanel.querySelector('.sq-tray').addEventListener('scroll',placeViewLock);
-new ResizeObserver(placeViewLock).observe(viewPanel);
-new MutationObserver(placeViewLock).observe(viewPanel,{attributes:true,attributeFilter:['style','hidden']});
-window.addEventListener('resize',placeViewLock);
 function updateLock(){
  const fixed=viewLocked&&mode!=='grid';
- rings.hidden=mode==='grid';
+ viewPanel.hidden=rings.hidden=mode==='grid';
  rings.toggleAttribute('data-locked',fixed);
  lockButton.setAttribute('aria-pressed',String(viewLocked));
- placeViewLock();
+ lockButton.setAttribute('aria-label',(viewLocked?'Разблокировать':'Зафиксировать')+' ракурс и масштаб');
  for(const b of [...modeButtons,...choices.querySelectorAll('button'),home,turnButton,spinButton,factor]){
   if(b.dataset.mode!=='grid')b.disabled=fixed;
  }
@@ -83,8 +42,6 @@ function updateLock(){
 }
 lockButton.onclick=()=>{
  if(mode==='grid')return;
- if(!viewLocked&&lockTarget&&lockTarget.getAttribute('aria-pressed')!=='true')lockTarget.click();
- hoverView=null;
  pauseSpin();
  pendingSnap=null;focusFace=false;lastTap=null;
  if(viewLocked){
@@ -92,7 +49,7 @@ lockButton.onclick=()=>{
   if(fixedScale)viewScale=fixedScale/magnify;
   fixedScale=0;
  }else fixedScale=(shape==='cross'?faceScene:layerScene)?.scale||0;
- viewLocked=!viewLocked;
+ viewLocked=!viewLocked;zoneDirty=true;
  updateLock();scheduleSpace();save();
 };
 // Поворот меняет габариты проекции. Сохраняем размер единицы при 100 %,
@@ -631,6 +588,7 @@ function setFrameMode(on){
 }
 function stopStrobe(){
  if(textRun){endTextRun();cycleInfo.textContent='Проверка остановлена'}
+ if(strobeTimer&&mode!=='grid')scheduleSpace();
  clearInterval(strobeTimer);strobeTimer=0;
 }
 function syncStrobe(){
@@ -2142,7 +2100,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),gallery:gallerySnapshot()};
@@ -2651,7 +2609,21 @@ function projectedAxes(state=cameraState()){
 const figureShift=[0,0,0];
 const originSteps=[0,0,0],originFields=[...host.querySelectorAll('#sq-origin input')];
 const originHandle=host.querySelector('#sq-origin-handle');
-let originStep=.25,originDrag=null;
+const originLock=host.querySelector('#sq-origin-lock'),originControls=host.querySelector('#sq-origin');
+let originStep=.25,originDrag=null,originLocked=true;
+function setOriginLock(locked){
+ originLocked=locked;
+ originHandle.hidden=originControls.hidden=locked;
+ originLock.setAttribute('aria-pressed',String(locked));
+ originLock.setAttribute('aria-expanded',String(!locked));
+ originLock.setAttribute('aria-label',locked?'Разблокировать центр осей · Шаг ½ ребра':'Закрепить центр осей');
+}
+originLock.onclick=()=>{
+ if(originDrag)finishOrigin(false);
+ setOriginLock(!originLocked);
+ if(!originLocked&&!showAxes){showAxes=true;zoomUI();scheduleSpace()}
+ save();
+};
 function validOriginStep(v){
  return Number.isFinite(v)?Math.max(-4096,Math.min(4096,Math.sign(v)*Math.round(Math.abs(v)))):0;
 }
@@ -2681,7 +2653,7 @@ host.querySelector('#sq-origin-reset').onclick=()=>{
 // Сначала выбираем направление по проекции жеста, затем держим одну ось.
 originHandle.onpointerdown=e=>{
  const scene=faceScene||layerScene;
- if(!e.isPrimary||e.button!==0||originDrag||ringDrag||orbit||pinch||!scene)return;
+ if(originLocked||!e.isPrimary||e.button!==0||originDrag||ringDrag||orbit||pinch||!scene)return;
  e.preventDefault();pauseSpin();
  originDrag={id:e.pointerId,x:e.clientX,y:e.clientY,basis:projectedAxes(),scale:scene.scale};
  originHandle.setPointerCapture(e.pointerId);
@@ -2772,7 +2744,7 @@ function centerField(pan,resetShift=true){
  pan.x=pan.y=0;
  if(pan===pan2)pan.left=0;
  else{
-  if(resetShift){figureShift.fill(0);originSteps.fill(0);syncOrigin()}
+  if(resetShift){figureShift.fill(0);if(!originLocked){originSteps.fill(0);syncOrigin()}}
   if(spin?.anchor){spin.pivot=spinTarget(faceScene?.cutCenter).pivot;spin.recenter=true}
  }
 }
@@ -3353,7 +3325,7 @@ rings.onpointerdown=e=>{
                               basis[(axis+2)%3][1]*px-basis[(axis+2)%3][0]*py);
  ringDrag={id:e.pointerId,axis,basis,part:e.target,faceView:ringView(e.target),planeKey:e.target===ringParts[axis].key,x:e.clientX,y:e.clientY,cx,cy,
   at:onArc&&!along?at:null,last:at(e.clientX-cx,e.clientY-cy),sum:0,angle:0,
-  dx:along?y:1,dy:along?-x:-1,unit:180/(rect.width*144/208),
+  dx:along?y:1,dy:along?-x:-1,unit:180/(Math.min(rect.width,rect.height)*144/208),
   anchor:pivotAnchor(scene,basis,pivot),pivot};
  rings.setPointerCapture(e.pointerId);
  pauseSpin();lightRing(axis);
@@ -3403,7 +3375,7 @@ rings.onpointerup=e=>{
 };
 rings.onpointercancel=rings.onlostpointercapture=e=>{if(ringDrag?.id===e.pointerId)finishRing(true)};
 window.addEventListener('blur',()=>{finishRing(true);lightRing(null)});
-for(const node of viewPanel.querySelectorAll('#sq-origin label,#sq-origin-reset,#sq-lock,[data-mode]:not([data-ring])')){
+for(const node of viewPanel.querySelectorAll('#sq-origin label,#sq-origin-reset,#sq-origin-lock,#sq-lock,[data-mode]:not([data-ring])')){
  node.addEventListener('pointerenter',()=>{if(!ringDrag)highlightControl(node)});
  node.addEventListener('pointerleave',()=>{if(!ringDrag)highlightControl(null)});
 }
@@ -3816,7 +3788,7 @@ function clickVolume(e){
  const hit=faceAt(e);
  // По самой линии и наконечнику сохраняется выравнивание осей.
  const axis=pickAxis(e,!!hit);
- const free=!axis&&!hit&&orbit.surface===volume&&!overModel(e);
+ const free=!axis&&!hit&&!overModel(e,false);
  if(!axis&&!free){
   lastTap=null;chooseFace(hit);return;
  }
@@ -4152,8 +4124,102 @@ function cubeContours(list,axes,ox,oy,scale){
  }
  for(const pair of outlines.values())for(const arm of pair)if(arm.length)fieldContours.push(hull(arm));
 }
-function overModel(e){
- const box=volume.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top;
+// Граница жеста хранится в координатах холста. Описываем проекцию
+// окружностью по двум или трём крайним точкам общей выпуклой оболочки.
+const panZone=host.querySelector('#sq-pan-zone');
+let fieldCircle=null,zoneTimer=0,zonePath=null,zoneHover=null,zoneDirty=true;
+let zoneX=0,zoneY=0;
+function enclosingCircle(points){
+ let circle=null;
+ const outside=([x,y])=>!circle||(x-circle.x)**2+(y-circle.y)**2>circle.r2;
+ function diameter([x,y],[u,v]){
+  return {x:(x+u)/2,y:(y+v)/2,r2:((x-u)**2+(y-v)**2)/4};
+ }
+ for(let i=0;i<points.length;i++){
+  const a=points[i];
+  if(!outside(a))continue;
+  circle=diameter(a,a);
+  for(let j=0;j<i;j++){
+   const b=points[j];
+   if(!outside(b))continue;
+   circle=diameter(a,b);
+   for(let k=0;k<j;k++){
+    const c=points[k];
+    if(!outside(c))continue;
+    const u=b[0]-a[0],v=b[1]-a[1],s=c[0]-a[0],t=c[1]-a[1],det=2*(u*t-v*s);
+    if(!det){
+     circle=[diameter(a,b),diameter(a,c),diameter(b,c)].sort((p,q)=>q.r2-p.r2)[0];
+     continue;
+    }
+    const m=u*u+v*v,n=s*s+t*t,dx=(t*m-v*n)/det,dy=(u*n-s*m)/det;
+    circle={x:a[0]+dx,y:a[1]+dy,r2:dx*dx+dy*dy};
+   }
+  }
+ }
+ if(!circle)return null;
+ const {x,y}=circle;
+ return {x,y,r:points.reduce((r,[u,v])=>Math.max(r,Math.hypot(u-x,v-y)),0)};
+}
+function hideZone(){
+ panZone.hidden=true;zoneHover=null;volume.style.removeProperty('cursor');
+}
+function updateZone(e){
+ if(mode==='grid'||e.pointerType==='touch'||e.buttons||orbit?.moved||pinch||!zonePath){
+  hideZone();return;
+ }
+ const outside=viewLocked||e.target===spaceMargin||!overModel(e);
+ zoneHover=e;
+ volume.style.cursor=outside?'move':'grab';
+ if(outside&&zoneDirty)drawZone();
+ panZone.hidden=!outside;
+}
+function refreshZone(w,h,collect){
+ clearTimeout(zoneTimer);
+ const moving=()=>mode==='grid'||spin||strobeTimer||orbit?.moved||ringDrag||
+  pinch||gapDrag||cutDrag||panDrag||originDrag||ctrlGesture?.moved;
+ if(moving())return;
+ const build=()=>{
+  if(moving())return;
+  zoneX=zoneY=0;
+  fieldContours.length=0;collect();
+  fieldCircle=enclosingCircle(hull(fieldContours.flat()));
+  // Когда окружность шире окна, оставляем доступным фон у контуров.
+  const room=Math.min(w,h)/2;
+  if(fieldCircle?.r>room)fieldCircle=null;
+  if(fieldCircle)fieldCircle.r=Math.min(room,fieldCircle.r+6);
+  zonePath=new Path2D();
+  if(fieldCircle){
+   const {x,y,r}=fieldCircle;
+   zonePath.arc(x,y,r,0,Math.PI*2);
+  }else for(const points of fieldContours){
+   zonePath.moveTo(...points[0]);
+   for(const p of points)zonePath.lineTo(...p);
+   zonePath.closePath();
+  }
+  zoneDirty=true;
+  if(zoneHover)updateZone(zoneHover);
+ };
+ if(!zonePath)build();
+ else zoneTimer=setTimeout(build,90);
+}
+function drawZone(){
+ if(!zonePath)return;
+ zoneDirty=false;
+ const w=host.clientWidth,h=host.clientHeight;
+ panZone.width=w;panZone.height=h;
+ const c=panZone.getContext('2d');
+ c.fillStyle='rgba(145,195,231,.095)';c.fillRect(0,0,w,h);
+ if(viewLocked)return;
+ c.beginPath();c.rect(space.offsetLeft,space.offsetTop,space.clientWidth,space.clientHeight);c.clip();
+ c.translate(space.offsetLeft+zoneX,space.offsetTop+zoneY);
+ c.globalCompositeOperation='destination-out';c.fillStyle='#000';c.fill(zonePath);
+ if(fieldCircle){
+  c.globalCompositeOperation='source-over';c.strokeStyle='rgba(156,210,248,.58)';c.stroke(zonePath);
+ }
+}
+function overModel(e,useCircle=true){
+ const box=volume.getBoundingClientRect(),x=e.clientX-box.left-zoneX,y=e.clientY-box.top-zoneY;
+ if(useCircle&&fieldCircle)return Math.hypot(x-fieldCircle.x,y-fieldCircle.y)<=fieldCircle.r;
  return fieldContours.some(points=>points.every(([u,v],i)=>{
   const next=points[(i+1)%points.length],dx=next[0]-u,dy=next[1]-v;
   return dx*(y-v)-dy*(x-u)>=-1e-6;
@@ -4502,7 +4568,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
   if(section)faceScene.cutCenter=drawCutGuide(faceScene,w,h);
   updatePeriod(list,faceScene.cutCenter);
   drawFaceMarker();
-  cubeContours(list,axes,ox,oy,scale);
+  refreshZone(w,h,()=>cubeContours(list,axes,ox,oy,scale));
  }
  const measure=measureAxes(preview,axes,ox,oy,scale,w,h);
  const centers=()=>markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,exactView,measure);
@@ -4910,7 +4976,7 @@ function paintSpace(state=cameraState()){
  const output=preview||volume;
  if(!preview){
   if(!rings.hidden)paintRings(projectedAxes(state));
-  planeBar.hidden=true;axisHits.length=0;fieldContours.length=0;faceScene=layerScene=null;
+  planeBar.hidden=true;axisHits.length=0;faceScene=layerScene=null;
   faceMarker.style.display='none';
  }
  const w=output.clientWidth;if(!w)return;
@@ -4955,7 +5021,7 @@ function paintSpace(state=cameraState()){
  }
  c.textAlign='center';c.textBaseline='middle';c.font=kvFonts.canvas(13,500);
  if(!n){
-  if(!preview){pendingSnap=null;clearFace()}
+  if(!preview){pendingSnap=null;clearFace();refreshZone(w,h,()=>{})}
   if(black&&(source.length||!fieldParts.size))return;
   c.fillStyle=fg;c.fillText(preview?'—':cross&&fieldParts.size?'Все построения скрыты':'Выберите доступный размер рамки',w/2,h/2);
   return;
@@ -4991,7 +5057,7 @@ function paintSpace(state=cameraState()){
  for(const [x,y] of edges)for(const i of [-1,1])for(const j of [-1,1]){
   outline.push([ox+x*scale+i*pad,oy+y*scale+j*pad]);
  }
- if(!preview)fieldContours.push(hull(outline));
+ if(!preview)refreshZone(w,h,()=>fieldContours.push(hull(outline)));
  const line=(p,q)=>{c.beginPath();c.moveTo(...p);c.lineTo(...q);c.stroke()};
  const tag=(text,x,y)=>{
   if(preview)return;
@@ -5322,6 +5388,12 @@ const spaceMargin=host.querySelector('#sq-space-margin');
 host.addEventListener('pointerdown',e=>{
  if(e.target!==volume&&e.target!==spaceMargin)lastTap=null;
 },true);
+for(const el of [spaceMargin,volume]){
+ el.addEventListener('pointerleave',hideZone);
+ el.addEventListener('pointerdown',hideZone);
+}
+window.addEventListener('blur',hideZone);
+spaceMargin.onpointermove=updateZone;
 spaceMargin.onpointerdown=e=>mode==='grid'?canvas.onpointerdown(e):volume.onpointerdown(e);
 volume.onpointerdown=e=>{
  if(e.button!==0||!e.isPrimary||orbit||ringDrag||originDrag||panDrag||cutDrag||gapDrag)return;
@@ -5334,14 +5406,14 @@ volume.onpointerdown=e=>{
 volume.onpointerup=e=>{
  if(orbit?.id===e.pointerId&&orbit.surface){
   volume.onpointermove(e);
-  if(orbit.moved){finishPan(orbit,true);orbit=null;return}
+  if(orbit.moved){finishPan(orbit,true);orbit=null;updateZone(e);return}
  }
  if(orbit?.id!==e.pointerId||orbit.moved)return;
  clickVolume(e);
 };
 volume.onpointermove=e=>{
  if(!orbit){
-  if(e.pointerType==='mouse')volume.style.cursor=!viewLocked&&overModel(e)?'grab':'move';
+  updateZone(e);
   return;
  }
  if(orbit.id!==e.pointerId)return;
@@ -5386,7 +5458,7 @@ volume.onlostpointercapture=e=>{
  if(orbit.surface&&orbit.moved)finishPan(orbit,false);
  if(orbitTimer){clearTimeout(orbitTimer);orbitTimer=0;scheduleSpace()}
  orbit=null;queueParts();save();
- if(spinWanted&&!spin)scheduleSpace();
+ if(!spin)scheduleSpace();
 };
 window.addEventListener('blur',()=>{
  if(orbit?.surface){
@@ -5429,6 +5501,7 @@ factor.onclick=()=>{
 };
 function zoomUI(){
  const spatial=mode!=='grid';
+ if(!spatial){hideZone();clearTimeout(zoneTimer);zonePath=fieldCircle=null;fieldContours.length=0;zoneX=zoneY=0}
  host.toggleAttribute('data-table',!spatial);
  syncSpin();
  leftToggle.hidden=spatial;
@@ -6053,7 +6126,10 @@ function previewPan(g,dx,dy){
   // В движении сдвигаем готовый кадр, полную сцену пересчитываем после отпускания.
   g.dx=dx;g.dy=dy;
   g.surface.style.transform='translate('+dx+'px,'+dy+'px)';
-  if(g.surface===volume)for(const el of [faceMarker,planeBar,cutGuide,gapGuide])el.style.transform=g.surface.style.transform;
+  if(g.surface===volume){
+   hideZone();
+   for(const el of [faceMarker,planeBar,cutGuide,gapGuide])el.style.transform=g.surface.style.transform;
+  }
  }
 }
 // Захват указателя позволяет продолжать движение за границами кнопки.
@@ -6239,6 +6315,9 @@ function finishPan(g,commit){
   if(commit){
    const offset=g.surface===volume?pan3:pan2;
    offset.x+=g.dx;offset.y+=g.dy;
+   if(g.surface===volume){
+    zoneX+=g.dx;zoneY+=g.dy;zoneDirty=true;
+   }
    if(g.surface===volume&&spin?.anchor){
     spin.anchor[0]+=g.dx;spin.anchor[1]+=g.dy;
    }
@@ -6333,7 +6412,7 @@ function restore(state,useQuery=true){
  setGap(m?.depth??64);
  zoom=Number.isFinite(m.zoom)&&m.zoom>=1&&m.zoom<=maxTableZoom?m.zoom:0;
  for(let i=0;i<3;i++)originSteps[i]=validOriginStep(m.originSteps?.[i]);
- syncOrigin();
+ setOriginLock(m.originLocked!==false);syncOrigin();
  pan2.left=Number.isFinite(m.pan2?.left)?m.pan2.left:0;
  zx=Number.isFinite(m?.zx)?m.zx:mid;zy=Number.isFinite(m?.zy)?m.zy:0;
  zoomUI();
