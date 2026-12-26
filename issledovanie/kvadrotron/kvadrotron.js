@@ -1,4 +1,4 @@
-// Кватроскоп v0.034 · таблица и пространственные проекции.
+// Кватроскоп v0.035 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -1325,6 +1325,10 @@ function setOverview(on){
 }
 overviewButton.onclick=()=>{setOverview(overview.hidden);renderFrames();save()};
 host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
+// В полноэкранном режиме первый Esc оставляем браузеру, сохраняя панели и выделение.
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&fullScreen()&&!host.querySelector('#sq-catalog').open)e.stopImmediatePropagation();
+},true);
 // После клика по canvas фокус может остаться на body. Сначала снимаем
 // выделение видимой грани, сохраняя открытые настройки и выбор рядов.
 window.addEventListener('keydown',e=>{
@@ -3207,21 +3211,60 @@ function previewPan(g,dx,dy){
  }
 }
 // Захват указателя позволяет продолжать движение за границами кнопки.
-const zenButton=host.querySelector('#sq-zen');
-function toggleZen(){
- const on=host.toggleAttribute('data-zen');
+const zenButton=host.querySelector('#sq-zen'),screenNotice=host.querySelector('#sq-screen-notice');
+const fullScreen=()=>document.fullscreenElement||document.webkitFullscreenElement;
+let zenTimer=0,zenSource='',noticeTimer=0;
+function syncZen(){
+ const on=host.hasAttribute('data-zen'),full=!!fullScreen();
  zenButton.setAttribute('aria-pressed',String(on));
- zenButton.title=on?'Вернуть панели · Esc или нажатие колёсика':'Дзен · скрыть панели или нажать колёсико';
- if(on)selectPlane(null);
- scheduleSpace();scheduleZoom();
+ zenButton.title='Дзен · одно нажатие — '+(on?'вернуть':'скрыть')+' панели, два — '+
+   (full?'выйти из полноэкранного режима':'на весь экран')+'. Работает и нажатием колёсика';
+ zenButton.setAttribute('aria-label',zenButton.title);
+ zenButton.querySelector('path').setAttribute('d',full?'M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4':'M5 10V5h5m4 0h5v5m0 4v5h-5m-4 0H5v-5');
+ screenNotice.hidden=true;
 }
-zenButton.onclick=toggleZen;
+function toggleZen(){
+ if(host.toggleAttribute('data-zen'))selectPlane(null);
+ syncZen();scheduleSpace();scheduleZoom();
+}
+function screenUnavailable(){
+ clearTimeout(noticeTimer);
+ screenNotice.textContent='Браузер не разрешил переключить полноэкранный режим';
+ screenNotice.hidden=false;
+ noticeTimer=setTimeout(()=>screenNotice.hidden=true,2800);
+}
+async function toggleScreen(){
+ const root=document.documentElement,exit=!!fullScreen();
+ const action=exit?document.exitFullscreen||document.webkitExitFullscreen:
+  root.requestFullscreen||root.webkitRequestFullscreen;
+ if(!action){screenUnavailable();return}
+ try{await action.call(exit?document:root)}catch{screenUnavailable()}
+}
+for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,syncZen);
+for(const type of ['fullscreenerror','webkitfullscreenerror'])document.addEventListener(type,screenUnavailable);
+syncZen();
+// Откладываем только одиночное действие. Запрос полного экрана идёт прямо из второго нажатия.
+function zenPress(source){
+ if(zenTimer){
+  clearTimeout(zenTimer);zenTimer=0;
+  if(zenSource===source){toggleScreen();return}
+  toggleZen();
+ }
+ zenSource=source;
+ zenTimer=setTimeout(()=>{zenTimer=0;toggleZen()},350);
+}
+zenButton.onclick=e=>{
+ if(!e.detail&&!e.pointerType)toggleZen();
+ else zenPress('button');
+};
 host.addEventListener('mousedown',e=>{
  if(e.button!==1||e.target.closest('a,dialog,input,textarea')||!result.hidden||!overview.hidden)return;
- e.preventDefault();toggleZen();
+ e.preventDefault();zenPress('wheel');
 });
 window.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&host.hasAttribute('data-zen')&&!host.querySelector('#sq-catalog').open){
+ if(e.key!=='Escape'||host.querySelector('#sq-catalog').open)return;
+ if(zenTimer){clearTimeout(zenTimer);zenTimer=0}
+ if(host.hasAttribute('data-zen')&&!fullScreen()){
   e.preventDefault();e.stopImmediatePropagation();toggleZen();
  }
 },true);
