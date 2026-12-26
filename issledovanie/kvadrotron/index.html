@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.051</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.052</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=051">
-  <script defer src="catalog.js?v=051"></script>
-  <script defer src="palette.js?v=051"></script>
-  <script defer src="fonts.js?v=051"></script>
-  <script defer src="kvadrotron.js?v=051"></script>
-  <script defer src="panels.js?v=051"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=052">
+  <script defer src="catalog.js?v=052"></script>
+  <script defer src="palette.js?v=052"></script>
+  <script defer src="fonts.js?v=052"></script>
+  <script defer src="kvadrotron.js?v=052"></script>
+  <script defer src="panels.js?v=052"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.051</span></button></h1>
+  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.052</span></button></h1>
   <section class="sq-panel" data-panel="views" id="sq-views-panel" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -313,7 +313,7 @@
     <div class="sq-tray" id="controls-section">
       <div class="sq-options">
         <div class="sq-build-row" id="sq-cut-bar" role="group" aria-label="Сечение">
-          <button class="btn" type="button" id="sq-cut" aria-controls="sq-cut-planes" aria-label="Сечение · показать или скрыть секущую плоскость">Сеч</button>
+          <button class="btn" type="button" id="sq-cut" aria-controls="sq-cut-planes" aria-label="Сечение · включить. Выключить крестиком на плоскости или Esc">Сеч</button>
           <button class="btn wide" type="button" id="sq-cut-face" aria-label="Провести срез по выбранной грани кубика" disabled>По грани</button>
           <button class="btn" type="button" id="sq-cut-less" aria-label="Сместить срез на минус один">−</button>
           <button class="btn" type="button" id="sq-cut-step" aria-label="Обнулить смещение">0</button>
@@ -327,10 +327,12 @@
   <span id="sq-row-readout" hidden></span>
   <div id="sq-rail" role="group" aria-label="Масштаб и вид">
     <button type="button" class="btn gz-hx" id="sq-axes" aria-label="Оси X, Y, Z · Щелчок по плоскости выделяет её, повторный открывает вид. Двойной щелчок по линии выравнивает ось" aria-pressed="true">Оси</button>
-    <button type="button" id="sq-more" aria-label="Увеличить масштаб">+</button>
-    <button type="button" id="sq-factor" aria-live="polite"></button>
-    <button type="button" id="sq-less" aria-label="Уменьшить масштаб">−</button>
-  <button type="button" id="sq-pan" aria-label="Перетащить поле. Для переноса кнопки удерживать 0,4 с или Shift. Нажатие центрирует, двойное перемещает полосу">
+    <div id="sq-zoom-keys" class="sq-zoom-keys" role="group" aria-label="Масштаб">
+      <button type="button" id="sq-more" aria-label="Увеличить масштаб">+</button>
+      <button type="button" id="sq-factor" aria-live="polite"></button>
+      <button type="button" id="sq-less" aria-label="Уменьшить масштаб">−</button>
+    </div>
+  <button type="button" id="sq-pan" aria-label="Протяжка пальцем сдвигает поле, мышью переносит кнопку. Нажатие переносит только кнопку, двойное — полосу. Home центрирует поле">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="3"/>
       <path d="M12 9V2m-3 3 3-3 3 3M12 15v7m-3-3 3 3 3-3M9 12H2m3-3-3 3 3 3M15 12h7m-3-3 3 3-3 3"/>
@@ -370,15 +372,6 @@
     <span class="text-small tabular-nums" id="sq-range"></span>
   </div>
     <div id="sq-space-tools" hidden>
-    <div id="sq-opacity" role="group" aria-label="Плотность заливки граней">
-      <svg aria-hidden="true" viewBox="0 0 132 13" preserveAspectRatio="none">
-        <text x="4" y="10" textLength="124" lengthAdjust="spacing">ЗАЛИВКА ГРАНЕЙ</text>
-      </svg>
-      <button class="btn" type="button" data-opacity="100" aria-label="Полная заливка">100</button>
-      <button class="btn" type="button" data-opacity="50" aria-label="Половина заливки">50</button>
-      <button class="btn" type="button" data-opacity="25" aria-label="Четверть заливки">25</button>
-      <button class="btn" type="button" data-opacity="0" aria-label="Только цветные рёбра">0</button>
-    </div>
     <div class="viz-row">
       <label class="form-label sq-depth-label">
         <span class="sq-depth-caption">Между слоями</span>
@@ -386,12 +379,6 @@
         <span id="sq-depth-value" aria-hidden="true">64</span>
       </label>
       <button type="button" class="btn gz-hx" id="sq-home" aria-label="Исходный вид">Сброс</button>
-      <span id="sq-volume-info" class="text-small tabular-nums" aria-live="polite"></span>
-    </div>
-    <div class="viz-row text-small">
-      <span class="sq-key" data-board="1">Шахматка 1</span>
-      <span class="sq-key" data-board="2">Шахматка 2</span>
-      <span id="sq-view-note"></span>
     </div>
     </div>
     </div>
@@ -444,11 +431,18 @@
       <g id="sq-cut-handle" tabindex="0" role="slider" aria-label="Смещение секущей плоскости" aria-valuenow="0">
         <title>Тяните стрелку для сдвига плоскости. Стрелки клавиатуры меняют смещение на один шаг.</title>
         <g id="sq-cut-normal">
-          <circle r="4" fill="#11202b" stroke="#ffdb88" stroke-width="2"/>
-          <path d="M5 -2H42V-8L60 0L42 8V2H5Z" fill="#ffdb88" stroke="#101820" stroke-width="1.5"/>
-          <path d="M14 0H60" stroke="transparent" stroke-width="30" stroke-linecap="round"/>
+          <path d="M12 -2H44V-8L62 0L44 8V2H12Z" fill="#ffdb88" stroke="#101820" stroke-width="1.5"/>
+          <path d="M19 0H66" stroke="transparent" stroke-width="32"/>
         </g>
         <text fill="#ffdb88" stroke="#101820" stroke-width="3" paint-order="stroke" text-anchor="middle" dy=".35em"></text>
+      </g>
+      <g id="sq-cut-reverse" class="sq-cut-action" tabindex="0" role="button" aria-label="Антивид сечения · сменить сохраняемую сторону">
+        <path d="M0 -17L17 0 0 17 -17 0Z"/>
+        <path d="M0 -14L14 0 -14 0Z" fill="currentColor"/>
+      </g>
+      <g id="sq-cut-close" class="sq-cut-action" tabindex="0" role="button" aria-label="Выключить сечение" aria-keyshortcuts="Escape">
+        <path d="M0 -17L17 0 0 17 -17 0Z"/>
+        <path d="M-5 -5L5 5M-5 5L5 -5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
       </g>
     </svg>
   </section>

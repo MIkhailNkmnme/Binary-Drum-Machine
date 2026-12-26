@@ -5,7 +5,7 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=051';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=052';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example').href=home+'#iso16';
@@ -35,7 +35,7 @@ const kvCatalog=(()=>{
    for(const [k,v] of Object.entries(m)){
     if(['pan2','pan3'].includes(k)){
      if(!Number.isFinite(v?.x)||!Number.isFinite(v?.y))throw Error();
-    }else if(['picked','frameMasks','scroll','mirrorMasks','visibleRows','branches','snapLine','placements','spinBasis'].includes(k)){
+    }else if(['picked','frameMasks','faceFills','scroll','mirrorMasks','visibleRows','branches','snapLine','placements','spinBasis'].includes(k)){
      if(!Array.isArray(v)||!v.every(Number.isFinite))throw Error();
     }else if(!['number','string','boolean'].includes(typeof v))throw Error();
    }
@@ -112,8 +112,8 @@ const kvCatalog=(()=>{
   if(!api.build)return;
   try{
    const state=capture();
-   state.partsOpen=id('sq-parts-toggle').getAttribute('aria-expanded')==='true';
-   state.settingsOpen=!id('sq-settings').hidden;
+   state.partsOpen=id('sq-parts-toggle').getAttribute('aria-expanded')==='true'&&!id('sq-parts').hasAttribute('data-preview');
+   state.settingsOpen=!id('sq-settings').hidden&&!id('sq-settings').hasAttribute('data-preview');
    sessionStorage.setItem(resumeKey,JSON.stringify({url:openedURL,state}));
   }catch{}
  });

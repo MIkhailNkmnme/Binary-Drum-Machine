@@ -1,4 +1,4 @@
-/* Кватроскоп v0.051 · таблица и пространственные виды. */
+/* Кватроскоп v0.052 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -53,7 +53,6 @@ input[type=range]{display:block;width:100%}
 #scale-squares-25 #sq-space{margin-top:12px}
 #scale-squares-25 #sq-volume{width:100%;display:block;cursor:grab;touch-action:none;margin:8px 0;background:var(--background)}
 #scale-squares-25 #sq-volume:active{cursor:grabbing}
-#scale-squares-25 .sq-key{font-weight:500;color:color-mix(in srgb,var(--board) 64%,var(--foreground))}
 #scale-squares-25 #sq-result{margin-top:10px}
 #scale-squares-25 #sq-zoom canvas{display:block;width:100%;margin-top:8px;cursor:grab;touch-action:none}
 #scale-squares-25 #sq-zoom canvas:active{cursor:grabbing}
@@ -213,8 +212,8 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 .sq-solo-label>span{width:var(--button);color:var(--c);font-size:var(--label)}
 #scale-squares-25[data-buttons="32"] .sq-solo-label>span{font-size:7px}
 #sq-zoom-tools,#sq-space-tools>.viz-row{justify-content:center}
-#sq-pixels,#sq-range,#sq-volume-info{width:100%;text-align:center}
-#sq-space-tools :is(.form-label,#sq-volume-info,#sq-view-note){width:100%}
+#sq-pixels,#sq-range{width:100%;text-align:center}
+#sq-space-tools .form-label{width:100%}
 #sq-space-tools .sq-depth-label{
  position:relative;isolation:isolate;display:block;height:var(--cell);font-size:11px;line-height:16px;
  white-space:nowrap;background:#172536;color:var(--foreground);user-select:none;
@@ -243,7 +242,6 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-depth::-moz-range-thumb{width:var(--cell);height:var(--cell);border:0;background:transparent;box-shadow:none}
 #sq-depth:focus-visible{outline:none}
 #sq-depth:focus-visible + :is(#sq-depth-value,#sq-row-input){outline:1px solid white;outline-offset:-4px}
-#sq-view-note{text-align:center;border-top:6px solid transparent}
 @media(max-width:420px){
  .sq-heading .viz-row{justify-content:start}
 }
@@ -300,7 +298,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #controls-settings .sq-setting-name{min-height:var(--cell)}
 #controls-settings .sq-choices{background:var(--divider)}
 .sq-tray{background:var(--divider)}
-.sq-options,#sq-zoom-tools,#sq-opacity+.viz-row{row-gap:var(--group-gap)}
+.sq-options,#sq-zoom-tools,#sq-space-tools>.viz-row{row-gap:var(--group-gap)}
 /* На парной кнопке видны значок и подпись текущего ракурса. */
 #scale-squares-25 button[data-alternate]:not([data-flipped])>.sq-alt,
 #scale-squares-25 button[data-flipped]>:not(.sq-alt){display:none}
@@ -350,14 +348,12 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #color-rgb,#color-parts{
  background:var(--band-light);box-shadow:0 0 0 8px var(--band-light)
 }
-#sq-zoom-tools,#sq-opacity+.viz-row{
+#sq-zoom-tools,#sq-space-tools>.viz-row{
  --group-bg:var(--band-dark);background:var(--divider)
 }
 #sq-space-tools .sq-depth-label{background:#413725;color:var(--foreground)}
-#sq-volume-info,#sq-pixels{background:#20384b;color:var(--foreground)}
-#sq-range,#sq-space-tools>.viz-row+.viz-row{background:#193633}
-#sq-space-tools>.viz-row+.viz-row{margin-top:var(--group-gap);padding-top:0;row-gap:var(--group-gap)}
-#sq-view-note{background:#302943;color:var(--foreground);border:0}
+#sq-pixels{background:#20384b;color:var(--foreground)}
+#sq-range{background:#193633}
 #sq-result>.viz-row{background:var(--band-light);column-gap:var(--group-gap)}
 #sq-result>.viz-row:last-child{background:var(--band-dark)}
 :root[data-palette=gray] #scale-squares-25{--band-light:#343434;--band-dark:#191919}
@@ -468,7 +464,6 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  .sq-group:last-child{--group-bg:#252b2d}
  #controls-settings .sq-setting,#sq-offsets,#controls-settings>.viz-row>.viz-row{--group-bg:#233147}
  #controls-settings .sq-setting-name{color:var(--c)}
- #scale-squares-25 .sq-key{color:var(--board)}
  #controls-levels .sq-row-count{background:#1f354b}
  #scale-squares-25{--rule:#373f48;--edge:#b1bbc5;--side:#9cc8fe;--sq-shade:#3d464e}
  :root[data-palette=gray] #scale-squares-25{--rule:#3a3a3a;--edge:#c0c0c0;--side:#fafafa;--sq-shade:#414141}
@@ -595,13 +590,6 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-return{display:block}
 #sq-saved small{display:block;color:#9aacbf;font-variant-numeric:tabular-nums}
 #sq-catalog .remove{color:#ff978f}
-#sq-opacity{position:relative;--caption:clamp(12px,calc(var(--button) * .375),24px);display:grid;grid-template-columns:repeat(4,1fr);gap:var(--group-gap);background:var(--divider);--group-bg:#1d3447;--c:#88c9ff}
-#sq-opacity svg{
- position:absolute;z-index:1;bottom:0;left:0;width:100%;height:var(--caption);
- background:var(--group-bg);pointer-events:none;user-select:none
-}
-#sq-opacity text{fill:var(--c);font:600 10px system-ui}
-#scale-squares-25 #sq-opacity button{width:100%;height:auto;aspect-ratio:1;padding-bottom:var(--caption)}
 :root[data-palette=gray] :is(#sq-corner,#sq-catalog){filter:grayscale(1)}
 #sq-build-tools,#sq-mirror-config,.sq-build-row{display:grid;gap:var(--group-gap)}
 #sq-build-tools{--c:#ffbb76;--group-bg:#3a302c;background:var(--divider)}
@@ -727,6 +715,11 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25[data-zen] #sq-cut-guide{display:none}
 #sq-cut-handle{pointer-events:visiblePainted;cursor:grab;touch-action:none;user-select:none;font:600 13px/1 system-ui}
 #sq-cut-handle:active{cursor:grabbing}
+.sq-cut-action{color:#83f1dc;cursor:pointer;pointer-events:all;touch-action:manipulation}
+.sq-cut-action path:first-child{fill:#101820;stroke:currentColor;stroke-width:1.8}
+.sq-cut-action:is(:hover,:focus-visible,:active) path:first-child{fill:#344452;stroke-width:3}
+#sq-cut-close{color:#ff8188}
+#sq-cut-reverse[aria-pressed=true] path:last-child{transform:rotate(180deg)}
 #sq-cut-handle:is(:hover,:focus-visible,:active) #sq-cut-normal path:first-of-type{fill:white}
 #scale-squares-25 .sq-bit[data-size="1"]{width:var(--unit)}
 #scale-squares-25 .sq-wash[data-size="1"][data-phase="1"]{background:var(--fill-one)}
@@ -739,7 +732,6 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 #sq-cut-bar .wide{grid-column:span 5;width:100%}
 #scale-squares-25 #sq-section-panel #sq-cut{font-size:clamp(7px,calc(var(--button)*.32),14px)}
 /* Одинаковые размеры для расчёта позиции. В свёрнутом виде кликабелен только квадрат. */
-#sq-section-panel[data-collapsed]{clip-path:inset(0 calc(100% - var(--button)) calc(100% - var(--button)) 0)}
 #sq-section-panel[data-collapsed]::after{width:var(--button);height:var(--button)}
 #sq-section-panel[data-collapsed] #controls-section{overflow:clip}
 #sq-section-panel[data-collapsed] :is(#sq-cut-planes,#sq-cut-bar>:not(#sq-cut)){visibility:hidden}
@@ -801,6 +793,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  #scale-squares-25 .sq-field-title{top:calc(34px + env(safe-area-inset-top,0px))}
 }
 @media(max-width:540px) and (orientation:portrait){
+ #scale-squares-25:is([data-rail=left],[data-rail=right]) #sq-rail button{
+  height:clamp(26px,calc((100vh - var(--field-top,0px) - var(--field-bottom,0px)) / 7),40px)
+ }
  #scale-squares-25:is([data-rail=left],[data-rail=right]):not([data-zen]) #sq-rail{
   top:calc((100% + var(--field-top,0px) - var(--field-bottom,0px)) / 2);
   max-height:max(40px,calc(100% - var(--field-top,0px) - var(--field-bottom,0px)));
@@ -901,3 +896,60 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  --button:clamp(16px,calc((var(--attached-width) - 12 * var(--group-gap)) / 12),32px)
 }
 #scale-squares-25 #sq-build-panel #sq-branch-rows{height:var(--button);min-height:0}
+
+/* Рядом с группой оставляем один квадрат для её переключателя. */
+#sq-corner button[data-paired]{position:absolute}
+#scale-squares-25 :is([data-panel=levels],[data-panel=build],[data-panel=section],#sq-scale-panel):not([data-attached]){
+ max-width:calc(100% - 34px)
+}
+#scale-squares-25[data-buttons="32"] :is([data-panel=levels],[data-panel=build],[data-panel=section]):not([data-attached]){
+ --button:min(32px,calc((100vw - 56px)/12))
+}
+#sq-views-panel:not([data-attached]),#sq-rotation-panel:not([data-attached]){
+ --attached-width:calc(100vw - 66px)
+}
+@media(max-width:568px){
+ #scale-squares-25 .sq-field-title{left:36px}
+}
+#sq-section-panel[data-from-right] #sq-cut{order:1}
+#sq-section-panel[data-from-bottom] #sq-cut-bar{order:1}
+#sq-section-panel[data-from-right][data-collapsed]{--clip-x:calc(100% - var(--button))}
+#sq-section-panel[data-from-bottom][data-collapsed]{--clip-y:calc(100% - var(--button))}
+#sq-section-panel[data-collapsed]{
+ clip-path:inset(var(--clip-y,0px) calc(100% - var(--button) - var(--clip-x,0px))
+   calc(100% - var(--button) - var(--clip-y,0px)) var(--clip-x,0px))
+}
+#sq-section-panel[data-collapsed]::after{left:var(--clip-x,0px);top:var(--clip-y,0px)}
+#scale-squares-25 #sq-corner #sq-section-toggle[data-cut-on]{
+ background:var(--link-color);color:#071728;border-color:var(--link-color)
+}
+@media(max-width:850px){#scale-squares-25 .sq-field-title span{display:none}}
+@media(max-height:450px) and (orientation:landscape){
+ #scale-squares-25:is([data-rail=right],[data-rail=left]) #sq-rail{
+  top:calc(50% - 16px);max-height:calc(100% - 100px);overflow-y:auto
+ }
+ #scale-squares-25:is([data-rail=right],[data-rail=left]) #sq-rail button{
+  height:clamp(24px,calc((100vh - 100px) / 7),40px)
+ }
+}
+
+/* Четыре деления под числом показывают заполнение граней этого размера. */
+#scale-squares-25:not([data-table]) [data-sizes] button[data-size]:enabled[aria-pressed=true]{
+ position:relative;padding-bottom:calc(var(--button) * .16);touch-action:none;cursor:ew-resize
+}
+#scale-squares-25:not([data-table]) [data-sizes] button[data-size]:enabled[aria-pressed=true]::after{
+ content:"";position:absolute;inset:auto 0 0;height:19%;pointer-events:none;
+ background:linear-gradient(to right,currentColor var(--face-fill),#ffffff55 var(--face-fill));
+ mask:repeating-linear-gradient(to right,#000 0 calc(25% - 1px),transparent calc(25% - 1px) 25%);
+ -webkit-mask:repeating-linear-gradient(to right,#000 0 calc(25% - 1px),transparent calc(25% - 1px) 25%)
+}
+
+/* Масштаб переносится целиком и разворачивается вдоль выбранного края. */
+.sq-zoom-keys{display:flex;flex-direction:column;touch-action:none}
+:is([data-rail=top],[data-rail=bottom]) #sq-rail .sq-zoom-keys,
+.sq-zoom-keys:is([data-dock-edge=top],[data-dock-edge=bottom]){flex-direction:row}
+#sq-perimeter .sq-zoom-keys{position:absolute;pointer-events:auto}
+#scale-squares-25 #sq-perimeter .sq-zoom-keys button{position:static}
+#scale-squares-25 #sq-perimeter .sq-zoom-keys.sq-drag-copy button{pointer-events:none}
+#scale-squares-25 #sq-perimeter .sq-zoom-keys :is(#sq-more,#sq-less){color:var(--c);font-size:20px}
+#scale-squares-25[data-zen] #sq-perimeter .sq-zoom-keys{visibility:hidden;pointer-events:none}

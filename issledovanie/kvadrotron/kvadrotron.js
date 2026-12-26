@@ -1,4 +1,4 @@
-// Кватроскоп v0.051 · таблица и пространственные проекции.
+// Кватроскоп v0.052 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -15,17 +15,8 @@ const shapeButtons=[...host.querySelectorAll('[data-shape]')];
 const axesButton=host.querySelector('#sq-axes');
 const viewToggles=host.querySelectorAll('#sq-views-toggle,#sq-rotation-toggle');
 let shape='cross',showAxes=true;
-const opacityGroup=host.querySelector('#sq-opacity'),lockButton=host.querySelector('#sq-lock');
-let faceOpacity=1,locked=null;
-function setOpacity(value){
- faceOpacity=[0,.25,.5,1].includes(value)?value:1;
- for(const b of opacityGroup.querySelectorAll('button')){
-  b.setAttribute('aria-pressed',String(Number(b.dataset.opacity)===faceOpacity*100));
- }
-}
-for(const b of opacityGroup.querySelectorAll('button'))b.onclick=()=>{
- setOpacity(Number(b.dataset.opacity)/100);scheduleSpace();save();
-};
+const lockButton=host.querySelector('#sq-lock');
+let locked=null;
 function updateLock(){
  lockButton.setAttribute('aria-pressed',String(!!locked));
  lockButton.setAttribute('aria-label',locked?'Снять фиксацию и применить изменения':'Зафиксировать построение в пространственных видах');
@@ -454,6 +445,7 @@ let mirrorMasks=null,buildTints=defaultTints.slice(),editingTint=0,assembly=null
 // Сечение относится к виду. Точка отсчёта и шаг сохранены в координатах поля.
 const cutBar=host.querySelector('#sq-cut-bar'),cutPlanes=host.querySelector('#sq-cut-planes');
 const crossToggles=host.querySelectorAll('#sq-build-toggle,#sq-section-toggle');
+const sectionToggle=host.querySelector('#sq-section-toggle');
 const cutButton=cutBar.querySelector('#sq-cut'),byFace=cutBar.querySelector('#sq-cut-face');
 const cutStep=cutBar.querySelector('#sq-cut-step'),cutFlip=cutBar.querySelector('#sq-cut-flip');
 const spinButton=host.querySelector('#sq-spin'),spinSpeed=host.querySelector('#sq-spin-speed');
@@ -470,6 +462,8 @@ function syncCut(){
   span:n.reduce((s,v)=>s+Math.abs(v),0)}:null;
  cutButton.setAttribute('aria-pressed',String(cutOn));
  cutButton.setAttribute('aria-expanded',String(cutOn));
+ sectionToggle.toggleAttribute('data-cut-on',cutOn);
+ sectionToggle.setAttribute('aria-description',cutOn?'Сечение включено':'Сечение выключено');
  cutBar.closest('.sq-panel').toggleAttribute('data-collapsed',!cutOn);
  syncSpin();
  if(!cutOn){
@@ -488,14 +482,15 @@ function syncCut(){
 function changeCut(on=true){
  cutOn=on;clearFace();syncCut();scheduleSpace();save();
 }
-cutButton.onclick=()=>changeCut(!cutOn);
+cutButton.onclick=()=>{if(!cutOn)changeCut()};
 for(const name of Object.keys(planes)){
  const button=addTool(cutPlanes,name,'Сечение через центр · '+name,()=>{
   cutName=name;cutBase=cutShift=0;fromFace=false;changeCut();
  });
  button.dataset.cutPlane=name;
 }
-cutFlip.onclick=()=>{cutSide*=-1;changeCut()};
+function flipSection(){cutSide*=-1;changeCut()}
+cutFlip.onclick=flipSection;
 cutStep.onclick=()=>{cutShift=0;changeCut()};
 cutBar.querySelector('#sq-cut-less').onclick=()=>{cutShift--;changeCut()};
 cutBar.querySelector('#sq-cut-more').onclick=()=>{cutShift++;changeCut()};
@@ -811,6 +806,63 @@ mirrorHex.onkeydown=e=>{
 };
 
 const controls=[];
+// По четыре четверти для каждого размера, независимо для обеих шахматок.
+const faceFills=Array(sizes.length*2).fill(4);
+const faceFill=(size,phase)=>faceFills[(phase-1)*sizes.length+Math.log2(size)]/4;
+function restoreFaceFills(m){
+ const common=[0,.25,.5,.75,1].includes(m.faceOpacity)?m.faceOpacity*4:4;
+ for(const {fill} of controls){
+  const value=m.faceFills?.[fill.index];
+  fill.set(Number.isInteger(value)&&value>=0&&value<=4?value:common);
+ }
+}
+function bindFaceFill(b,size,phase,i){
+ const index=(phase-1)*sizes.length+i;
+ const label='Рамки '+size+'×'+size+', шахматка '+phase;
+ const active=()=>mode!=='grid'&&!b.disabled&&b.getAttribute('aria-pressed')==='true';
+ let drag=null,suppress=false;
+ function set(value){
+  faceFills[index]=value;
+  b.style.setProperty('--face-fill',value*25+'%');
+  b.setAttribute('aria-label',label+' · Заливка граней '+value*25+'%. Потяните вправо или вверх для увеличения, влево или вниз для уменьшения');
+ }
+ const cycle=value=>(value%5+5)%5;
+ b.onpointerdown=e=>{
+  suppress=false;
+  if(!active()||e.altKey||!e.isPrimary||e.button!==0)return;
+  e.stopPropagation();
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:faceFills[index],unit:e.pointerType==='touch'?14:10};
+  b.setPointerCapture(e.pointerId);
+ };
+ b.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x,dy=drag.y-e.clientY;
+  if(!drag.axis){
+   if(Math.max(Math.abs(dx),Math.abs(dy))<drag.unit/2)return;
+   drag.axis=Math.abs(dx)>=Math.abs(dy)?'x':'y';
+   suppress=true;
+  }
+  const offset=drag.axis==='x'?dx:dy;
+  const next=cycle(drag.start+Math.round(offset/drag.unit));
+  if(next!==faceFills[index]){set(next);scheduleSpace()}
+ };
+ function finish(e,cancel){
+  if(drag?.id!==e.pointerId)return;
+  const {start}=drag;drag=null;
+  if(faceFills[index]===start)return;
+  if(cancel){set(start);scheduleSpace()}else save();
+ }
+ b.onpointerup=e=>finish(e,false);
+ b.onpointercancel=b.onlostpointercapture=e=>finish(e,true);
+ b.onkeydown=e=>{
+  if(e.altKey||!active())return;
+  const step={ArrowUp:1,ArrowRight:1,ArrowLeft:-1,ArrowDown:-1}[e.key];
+  if(!step)return;
+  e.preventDefault();e.stopPropagation();
+  set(cycle(faceFills[index]+step));scheduleSpace();save();
+ };
+ return {index,set,consume:e=>e.detail&&suppress};
+}
 for(const row of host.querySelectorAll('[data-sizes]')){
  const phase=Number(row.dataset.sizes);
  addMarksButton(row,phase);
@@ -819,12 +871,13 @@ for(const row of host.querySelectorAll('[data-sizes]')){
   b.type='button';b.className='btn gz-hx';b.textContent=String(size);
   b.dataset.size=size;b.dataset.phase=phase;
   if(size===2)b.dataset.boxes=phase;
-  b.setAttribute('aria-label','Рамки '+size+'×'+size+', шахматка '+phase);
-  b.onclick=()=>{
+  const fill=bindFaceFill(b,size,phase,i);
+  b.onclick=e=>{
+   if(fill.consume(e))return;
    frameMasks[i]^=phase;
    applyFrames();
   };
-  controls.push({b,i,phase});row.append(b);
+  controls.push({b,i,phase,fill});row.append(b);
  });
 }
 let boxMask=3,layerMask=3;
@@ -1436,7 +1489,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,diamondTurn,diamondBelow,viewTurn,shape,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceOpacity,...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,diamondTurn,diamondBelow,viewTurn,shape,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),locked:locked?.state,gallery:gallerySnapshot()};
@@ -1693,6 +1746,7 @@ function openParts(on){
  scheduleSpace();
 }
 partsToggle.onclick=()=>openParts(!partsOpen);
+partsPanel.addEventListener('previewparts',syncPartList);
 host.querySelector('#sq-parts-close').onclick=()=>openParts(false);
 function partAction(id,change){
  partId=id;partStatus.textContent='';
@@ -1872,7 +1926,7 @@ function symmetryPeriod(list,n,pivot){
     }
     const tint=constructionTint(layer.mirrored,d.lower,d.phase,d.branch);
     const mark=hasMark(d.phase,layer.mirrored);
-    const kind=(tint||d.phase)+':'+(marksOnly?'':d.bit)+':'+Number(mark);
+    const kind=(tint||d.phase)+':'+(marksOnly?'':d.bit+':'+faceFill(size,d.phase))+':'+Number(mark);
     add(d.x,d.y,cross?d.z:z0,kind);
    }
   }
@@ -1890,7 +1944,7 @@ function symmetryPeriod(list,n,pivot){
 function updatePeriod(list,pivot=[0,0,0]){
  if(spin||cutDrag||mode==='grid')return;
  const n=spinNormal(),center=selectedPlane?[0,0,0]:pivot;
- const key=[shape,layerGap,...n,...center,cutOn,cutName,cutShift,cutBase,cutSide,marksOnly,markMask,mirrorMarks,...buildTints].join('/');
+ const key=[shape,layerGap,...n,...center,cutOn,cutName,cutShift,cutBase,cutSide,marksOnly,markMask,mirrorMarks,...buildTints,...faceFills].join('/');
  if(periodCache?.key===key&&periodCache.rows===rowFilter&&list.length===periodCache.list.length&&
     list.every((l,i)=>l===periodCache.list[i]))return;
  periodCache={key,rows:rowFilter,list};
@@ -2205,6 +2259,19 @@ function cutSurface(t){
 function projectPart(p,axes,k){return p[0]*axes[0][k]+p[1]*axes[1][k]+p[2]*axes[2][k]}
 const cutGuide=host.querySelector('#sq-cut-guide'),cutHandle=cutGuide.querySelector('#sq-cut-handle');
 const cutNormal=cutGuide.querySelector('#sq-cut-normal'),cutLabel=cutHandle.querySelector('text');
+const cutClose=cutGuide.querySelector('#sq-cut-close'),cutReverse=cutGuide.querySelector('#sq-cut-reverse');
+for(const [button,action] of [[cutClose,()=>changeCut(false)],[cutReverse,flipSection]]){
+ button.onpointerdown=e=>e.stopPropagation();
+ button.onclick=e=>{
+  e.stopPropagation();
+  if(cutOn&&!cutDrag&&!pinch)action();
+ };
+ button.onkeydown=e=>{
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  e.preventDefault();e.stopPropagation();
+  if(!e.repeat)button.onclick(e);
+ };
+}
 const cutBounds=new WeakMap();
 let cutMotion=null,cutDrag=null;
 // Габариты полной сборки в базисе секущей плоскости. Они не меняются при сдвиге среза.
@@ -2238,8 +2305,9 @@ function drawCutGuide({list,axes,scale,ox,oy},w,h){
  const cx=ox+scale*projectPart(center,axes,0),cy=oy+scale*projectPart(center,axes,1);
  const extent=(axis,a)=>[0,1].map(d=>projectPart(axis,axes,d)*((hi[a]-lo[a])*.55*scale/(a===1?length:1)+7));
  const [ux,uy]=extent(u,0),[vx,vy]=extent(v.map(t=>t/length),1);
- const point=(a,b)=>[cx+ux*a+vx*b,cy+uy*a+vy*b].join(',');
- cutGuide.querySelector('polygon').setAttribute('points',[point(-1,-1),point(1,-1),point(1,1),point(-1,1)].join(' '));
+ const point=(a,b)=>[cx+ux*a+vx*b,cy+uy*a+vy*b];
+ const corners=[point(-1,-1),point(1,-1),point(1,1),point(-1,1)];
+ cutGuide.querySelector('polygon').setAttribute('points',corners.join(' '));
  cutGuide.querySelector('#sq-cut-grid').setAttribute('d',[-.5,0,.5].map(t=>
   'M'+point(t,-1)+'L'+point(t,1)+'M'+point(-1,t)+'L'+point(1,t)).join(''));
  const dx=projectPart(section.n,axes,0),dy=projectPart(section.n,axes,1),norm=Math.hypot(dx,dy);
@@ -2250,10 +2318,28 @@ function drawCutGuide({list,axes,scale,ox,oy},w,h){
  const min=Math.min(cutShift,Math.floor(lo[2]-cutBase)-1),max=Math.max(cutShift,Math.ceil(hi[2]-cutBase)+1);
  cutMotion={x,y,unit:cutSide/step,min,max};
  // Оставляем захват доступным, даже когда центр сечения вышел за край поля.
- const fit=(p,size,d)=>Math.max(22+Math.max(0,-62*d),Math.min(size-22-Math.max(0,62*d),p));
+ // Запас в обе стороны, чтобы повторный щелчок по ромбу попадал туда же.
+ const fit=(p,size,d)=>{
+  const gap=Math.min(size/2,Math.max(21,66*Math.abs(d)+5));
+  return Math.max(gap,Math.min(size-gap,p));
+ };
  const ax=fit(cx,w,x),ay=fit(cy,h,y);
  cutGuide.querySelector('#sq-cut-link').setAttribute('d','M'+cx+','+cy+'L'+ax+','+ay);
  cutHandle.setAttribute('transform','translate('+ax+' '+ay+')');
+ cutReverse.setAttribute('transform','translate('+ax+' '+ay+')');
+ cutReverse.setAttribute('aria-pressed',String(cutSide<0));
+ // Красный ромб касается левой вершины. При увеличении оставляем его в поле, вне стрелки.
+ const [left,top]=corners.sort(([a,b],[c,d])=>a-c||b-d)[0];
+ const clamp=(t,size)=>Math.max(20,Math.min(t,size-20));
+ const bx=clamp(left-17,w),by=clamp(top,h);
+ let closeX=bx,closeY=by;
+ const along=Math.max(0,Math.min(64,(bx-ax)*x+(by-ay)*y));
+ if(Math.hypot(bx-ax-along*x,by-ay-along*y)<40){
+  const places=[[ax-44,ay],[ax+44,ay],[ax,ay-44],[ax,ay+44]];
+  const free=places.filter(([a,b])=>a>=20&&a<=w-20&&b>=20&&b<=h-20&&(a-ax)*x+(b-ay)*y<=0);
+  if(free.length)[closeX,closeY]=free[0];
+ }
+ cutClose.setAttribute('transform','translate('+closeX+' '+closeY+')');
  cutNormal.setAttribute('transform','rotate('+(Math.atan2(y,x)*180/Math.PI)+')');
  cutLabel.setAttribute('x',34*x-18*y);cutLabel.setAttribute('y',34*y+18*x);
  cutLabel.textContent=(axial?(depth>0?'⊙ ':'⊗ '):'')+cutStep.textContent;
@@ -2461,8 +2547,12 @@ function paintAxes(c,w,h,ox,oy,scale){
  if(!showAxes||host.hasAttribute('data-zen'))return;
  const {mid,halfHeight}=sceneSize(),basis=projectedAxes();
  const mono=document.documentElement.dataset.palette==='gray',placed=[];
+ if(!cutGuide.hasAttribute('hidden'))for(const el of [cutClose,cutReverse]){
+  const {e,f}=el.transform.baseVal.getItem(0).matrix;
+  placed.push([e,f]);
+ }
  const box=volume.getBoundingClientRect();
- const panels=[...host.querySelectorAll('.sq-panel:not([hidden]),#sq-parts:not([hidden]),#sq-rail,#sq-corner')]
+ const panels=[...host.querySelectorAll('.sq-panel:not([hidden]),#sq-parts:not([hidden]),#sq-rail,#sq-corner,#sq-corner button:is([data-paired],[data-dock-edge]),#sq-perimeter button')]
   .map(el=>(el.hasAttribute('data-collapsed')?cutButton:el).getBoundingClientRect());
  planeBar.hidden=false;c.save();
  for(const {button,axis,sign} of planeButtons){
@@ -2672,7 +2762,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
    const tint=constructionTint(layer.mirrored,d.lower,phase,d.branch);
    const base=tint??custom?.frame??palette[phase];
    c.globalAlpha=bit?1:.35;
-   c.fillStyle=!faceOpacity||tint?base:bitColor(layer.size,phase,bit,base);
+   c.fillStyle=!faceFill(layer.size,phase)||tint?base:bitColor(layer.size,phase,bit,base);
    c.fillRect(i%w,Math.floor(i/w),1,1);
   });
   centers();return;
@@ -2705,6 +2795,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
     const tint=constructionTint(layer.mirrored,b.lower*2>b.total,phase,layer.branch);
     const color=tint??palette[phase];
     c.fillStyle=!tint&&custom?kvPalette.projection(custom,b.ones/b.total):color;
+    const faceOpacity=faceFill(layer.size,phase);
     if(faceOpacity){
      c.globalAlpha=faceOpacity*(!tint&&custom?1:.22+.78*b.ones/b.total);
      c.fillRect(x,y,edge,edge);
@@ -2753,6 +2844,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   const front=mesh?.front??frontLines;
   const custom=tint?null:kvPalette.get(size,phase);
   const frame=tint??custom?.frame??kvPalette.original(size,phase).frame;
+  const faceOpacity=faceFill(size,phase);
   const alpha=faceOpacity*(bit?1:custom ? .42 : .09);
   ctx.lineWidth=Math.min(.21,1/edge);
   ctx.strokeStyle=frame;
@@ -2838,7 +2930,6 @@ function paintSpace(state=cameraState()){
  const fg=resolve('var(--foreground)'),bg=kvPalette.field,muted=resolve('var(--muted-foreground)');
  const palette=[bg,resolve(ink(1,2)),resolve(ink(2,2))];
  const side=mode==='side'||mode==='right',flat=side||mode==='top'||mode==='bottom';
- const combined=flat||(shape==='cross'&&mode!=='space');
  const countShown=points=>rowFilter?points.reduce((n,d)=>n+Number(shownPoint(d)),0):points.length;
  const cross=shape==='cross';
  if(!preview){
@@ -2847,8 +2938,6 @@ function paintSpace(state=cameraState()){
  const summary=cross?'Крест · Уровней '+new Set(list.map(l=>l.size)).size+(marksOnly?' · Центров ':' · Кубиков ')+list.reduce((sum,l)=>sum+(section?crossCells(l).reduce((n,d)=>n+Number(shownPoint(d)&&(marksOnly?sectionDepth(d,l.size)>=-1e-9:keptCube(d,l.size))),0):countShown(crossCells(l))),0).toLocaleString('ru-RU'):
   'Слоёв '+n+' · Битов '+list.reduce((sum,l)=>sum+countShown(l.dots),0).toLocaleString('ru-RU');
  updateRail();
- host.querySelector('#sq-volume-info').textContent=(locked?'Фиксация · ':'')+summary;
- host.querySelector('#sq-view-note').textContent=cross&&section?'Сечение · '+cutName+' · сдвиг '+cutShift:cross&&!faceOpacity?'Цветные рёбра · без заливки':combined?(kvPalette.get(2,1)?'Цвет показывает долю единиц в проекции':'Яркость показывает долю единиц в проекции'):'■ 1   □ 0   ·   Клик — грань, повтор — вид на неё';
  const viewTitle=mode==='diamond'?diamondLabel():exactView?.name||directions[mode]?.[2]||'Объёмная пирамида';
  volume.setAttribute('aria-label',viewTitle+'. '+summary);
  }
@@ -2912,11 +3001,17 @@ function paintSpace(state=cameraState()){
     c.fillStyle=palette[phase];
     for(let j=0;j<length;j++)if(sum[j]){
      if(custom)c.fillStyle=kvPalette.projection(custom,ones[j]/sum[j]);
-     c.globalAlpha=custom?1:.23+.77*ones[j]/sum[j];
+     c.globalAlpha=faceFill(size,phase)*(custom?1:.23+.77*ones[j]/sum[j]);
      const reversed=mode==='right'||mode==='bottom';
      const k=(reversed?1-phase:phase-2)*breadth;
      const x=side?k:j*scale,y=side?j*scale:k;
-     if(!marksOnly)c.fillRect(x,y,side?breadth:scale+.25,side?scale+.25:breadth);
+     if(!marksOnly){
+      const width=side?breadth:scale+.25,height=side?scale+.25:breadth;
+      c.fillRect(x,y,width,height);
+      if(!faceFill(size,phase)){
+       c.strokeStyle=custom?.frame??palette[phase];c.globalAlpha=.7;c.strokeRect(x,y,width,height);
+      }
+     }
      if(hasMark(phase)){
       c.save();drawMark(c,x+(side?breadth:scale)/2,y+(side?scale:breadth)/2,scale,palette[phase],bg);c.restore();
      }
@@ -2960,7 +3055,13 @@ function paintSpace(state=cameraState()){
      c.lineTo(x+rx+dx,y+ry+dy);c.lineTo(x-rx+dx,y-ry+dy);c.closePath();
     }
    }
-   if(!marksOnly){if(solid||r<1.4||edgeOn)c.fill();else c.stroke()}
+   if(!marksOnly){
+    const opacity=faceFill(size,phase);
+    if(solid||r<1.4||edgeOn){
+     c.globalAlpha*=opacity;c.fill();
+     if(opacity<1){c.globalAlpha=.7;c.stroke()}
+    }else c.stroke();
+   }
    const custom=kvPalette.get(size,phase);
    if(!marksOnly&&custom&&solid&&r>=2&&!edgeOn){c.strokeStyle=custom.frame;c.stroke()}
   }
@@ -3200,7 +3301,7 @@ function zoomUI(){
  scroller.hidden=spatial||!!zoom;zoomPane.hidden=spatial||!zoom;
  spaceMargin.hidden=!spatial&&!zoom;space.hidden=!spatial;zoomTools.hidden=spatial;
  host.querySelector('#sq-space-tools').hidden=!spatial;
- opacityGroup.hidden=shape!=='cross';syncTools();
+ syncTools();
  depth.parentElement.hidden=shape==='cross'||mode==='front'||mode==='back';
  for(const b of shapeButtons)b.setAttribute('aria-pressed',String(spatial&&b.dataset.shape===shape));
  syncModeButtons();
@@ -3780,11 +3881,12 @@ let panDrag=null,panMoved=false,panTimer=0;
 function cancelPanClick(){
  clearTimeout(panTimer);panTimer=0;
 }
-panButton.addEventListener('dockpan',()=>{cancelPanClick();endPanButton(false)});
+panButton.addEventListener('dockpan',cancelPanClick);
 panButton.onpointerdown=e=>{
  if(e.button!==0||!e.isPrimary||panDrag||orbit||grab||cutDrag)return;
- const scroll=mode==='grid'&&!zoom?scroller:null;
  panMoved=false;
+ if(e.pointerType!=='touch')return;
+ const scroll=mode==='grid'&&!zoom?scroller:null;
  panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,scroll,left:scroll?.scrollLeft,top:scroll?.scrollTop,
   surface:mode==='grid'?canvas:volume};
  panButton.setPointerCapture(e.pointerId);
@@ -3793,7 +3895,7 @@ panButton.onpointermove=e=>{
  const g=panDrag;
  if(!g||g.id!==e.pointerId)return;
  const dx=e.clientX-g.x,dy=e.clientY-g.y;
- if(!panMoved&&Math.hypot(dx,dy)<(e.pointerType==='touch'?7:4))return;
+ if(!panMoved&&Math.hypot(dx,dy)<7)return;
  if(!panMoved)cancelPanClick();
  panMoved=true;
  previewPan(g,dx,dy);
@@ -3812,13 +3914,16 @@ panButton.onpointercancel=panButton.onlostpointercapture=e=>{
  if(panDrag?.id===e.pointerId)endPanButton(false);
 };
 window.addEventListener('blur',()=>{cancelPanClick();endPanButton(false)});
+panButton.onkeydown=e=>{
+ if(e.key==='Home'&&!e.altKey){e.preventDefault();cancelPanClick();resetFieldPosition()}
+};
 panButton.onclick=e=>{
- if(!e.detail&&!e.pointerType){cancelPanClick();resetFieldPosition();return}
+ if(!e.detail&&!e.pointerType){cancelPanClick();host.dispatchEvent(new Event('cyclepan'));return}
  if(panMoved)return;
  if(panTimer){
   cancelPanClick();
   host.dispatchEvent(new Event('cyclerail'));
- }else panTimer=setTimeout(()=>{panTimer=0;resetFieldPosition()},350);
+ }else panTimer=setTimeout(()=>{panTimer=0;host.dispatchEvent(new Event('cyclepan'))},350);
 };
 function resetFieldPosition(){
  if(mode!=='grid'){centerField(pan3);scheduleSpace();save();return}
@@ -3949,7 +4054,7 @@ function restore(state,useQuery=true){
  dimensions(Number.isInteger(m.rowLimit)&&m.rowLimit>=1&&m.rowLimit<=512?m.rowLimit:256,m.visibleRows);
  const requested=useQuery?new URLSearchParams(location.search).get('view'):null;
  pendingSnap=null;exactView=null;restoreGallery(state?.gallery);
- setOpacity(m.faceOpacity);restoreTools(m);
+ restoreFaceFills(m);restoreTools(m);
  for(const [dest,source] of [[pan2,m.pan2],[pan3,m.pan3]]){
   dest.x=Number.isFinite(source?.x)?source.x:0;
   dest.y=Number.isFinite(source?.y)?source.y:0;
