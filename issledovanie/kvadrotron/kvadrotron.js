@@ -1,4 +1,4 @@
-// Кватроскоп v0.077 · таблица и пространственные проекции.
+// Кватроскоп v0.078 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -602,8 +602,9 @@ function syncMarks(){
  }
 }
 function hasMark(phase,mirror=false){return marksOnly||!!((mirror?mirrorMarks:markMask)&phase)}
+const markRadius=(edge,hit=false)=>Math.min(7,Math.max(hit?2:.65,edge*.23));
 function drawMark(c,x,y,edge,color,bg,hit=false){
- const r=Math.min(7,Math.max(hit?2:.65,edge*.23));
+ const r=markRadius(edge,hit);
  c.globalAlpha=1;
  if(r<1.2){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),1,1);return}
  c.beginPath();
@@ -655,17 +656,29 @@ function snapCenters(list,axes,scale,ox,oy,w,h){
  const gesture=pendingSnap;
  pendingSnap=null;
  if(!gesture||mode!=='space'||exactView||!(marksOnly||markMask||mirrorMarks))return false;
+ const line=centerLine(gesture,list,axes,scale,ox,oy,w,h);
+ if(line){
+  snapDirection(...line);
+  axes=projectedAxes();
+ }
+ // Доворот в плоскости экрана сохраняет уже совмещённые центры.
+ const delta=strokeTurn(gesture,list,axes,scale,ox,oy,w,h);
+ if(delta){
+  roll+=delta;
+  if(line)snapDirection(...line);
+ }
+ if(!line&&!delta)return false;
+ if(!orbit)save();
+ return true;
+}
+function centerLine(gesture,list,axes,scale,ox,oy,w,h){
  const radius=gesture.snapRadius,cols=Math.ceil((w+16)/radius)+3;
  const bins=new Map(),[X,Y,Z]=axes;
  const hold=gesture.snapLine;
  if(hold){
   // Выход из захвата чуть дальше входа. Угол всегда считаем от начала жеста.
   const gap=Math.hypot(projectPart(hold,axes,0),projectPart(hold,axes,1));
-  if(gap*scale<=radius*1.5&&gap<=.039*projectPart(hold,axes,2)){
-   snapDirection(...hold);
-   if(!orbit)save();
-   return true;
-  }
+  if(gap*scale<=radius*1.5&&gap<=.039*projectPart(hold,axes,2))return hold;
   gesture.snapLine=null;
  }
  let best=null,score=Infinity;
@@ -698,11 +711,77 @@ function snapCenters(list,axes,scale,ox,oy,w,h){
    if(depth>bin[1].depth)bin[1]=point;
   }
  });
- if(!best)return false;
  gesture.snapLine=best;
- snapDirection(...best);
- if(!orbit)save();
- return true;
+ return best;
+}
+// Продолжения штрихов × задают прямые x−y=const и x+y=const.
+// Порог нужен только для выбора прямой. Угол вычисляем из самого
+// вектора между центрами, без округления координат и смещения меток.
+function strokeTurn(gesture,list,axes,scale,ox,oy,w,h){
+ const radius=gesture.snapRadius;
+ const visibleCross=layer=>markRadius(scale*layer.size/2)>=1.2;
+ if(!list.some(visibleCross))return 0;
+ const held=gesture.stroke;
+ if(held){
+  const x=scale*projectPart(held.vector,axes,0),y=scale*projectPart(held.vector,axes,1);
+  const along=(x+held.slope*y)*Math.SQRT1_2,across=(held.slope*x-y)*Math.SQRT1_2;
+  const left=ox+scale*projectPart(held.start,axes,0),top=oy+scale*projectPart(held.start,axes,1);
+  const visible=(u,v)=>u>=-8&&u<=w+8&&v>=-8&&v<=h+8;
+  if(visible(left,top)&&visible(left+x,top+y)&&along>=radius&&
+     Math.abs(across)<=Math.min(1.5*radius,.06*along))return Math.atan2(across,along);
+  gesture.stroke=null;
+ }
+ const stripes=[new Map(),new Map()],candidates=new Map();
+ let best=null;
+ eachCenter(list,axes,scale,ox,oy,w,h,null,(d,layer,z,x,y)=>{
+  // На малом масштабе вместо × уже рисуется точка.
+  if(!visibleCross(layer))return;
+  const point={d,z,x,y};
+  for(let i=0;i<2;i++){
+   const slope=i?1:-1,bins=stripes[i];
+   const key=Math.floor((x-slope*y)*Math.SQRT1_2/radius);
+   let nearest=null,distance=Infinity;
+   for(let k=key-1;k<=key+1;k++){
+    const bin=bins.get(k);
+    if(!bin)continue;
+    for(const p of bin){
+     const dx=x-p.x,dy=y-p.y;
+     const along=Math.abs(dx+slope*dy)*Math.SQRT1_2;
+     const across=Math.abs(slope*dx-dy)*Math.SQRT1_2;
+     if(along<radius||along>=distance||across>Math.min(radius,.04*along))continue;
+     nearest=p;distance=along;
+    }
+   }
+   if(nearest){
+    // В ряду повторяется один и тот же пространственный шаг. Пропуски
+    // между крестиками меняют длину шага, но сохраняют направление.
+    const p=nearest,sign=Math.sign(x-p.x);
+    const vector=[sign*(d.x-p.d.x),sign*(d.y-p.d.y),sign*(z-p.z)];
+    const length=Math.max(...vector.map(Math.abs));
+    const id=slope+'/'+vector.map(v=>v/length).join('/');
+    let candidate=candidates.get(id);
+    if(!candidate){
+     const u=projectPart(vector,axes,0),v=projectPart(vector,axes,1);
+     const delta=Math.atan2(slope*u-v,u+slope*v);
+     const start=sign>0?[p.d.x,p.d.y,p.z]:[d.x,d.y,z];
+     candidate={start,vector,slope,delta,score:0};
+     candidates.set(id,candidate);
+    }
+    // Предпочитаем цепочку соседей случайной далёкой паре.
+    candidate.score+=1/(1+Math.abs(candidate.delta)/.04+distance/(8*radius));
+    if(!best||candidate.score>best.score)best=candidate;
+   }
+   const bin=bins.get(key);
+   if(!bin)bins.set(key,[point]);
+   else{
+    // Ограничиваем перебор в плотных рядах независимо от длины диагонали.
+    if(bin.length===8)bin.shift();
+    bin.push(point);
+   }
+  }
+ });
+ gesture.stroke=best;
+ return best?.delta??0;
 }
 function markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,view){
  if(!marksOnly&&!markMask&&!mirrorMarks)return;
@@ -3662,6 +3741,10 @@ volume.onpointermove=e=>{
  orbit.snapRadius=e.pointerType==='touch'?6:4;
  pendingSnap=marksOnly||markMask||mirrorMarks?orbit:null;
  if(changedView){mode='space';roll=0;zoomUI()}
+ // Магнит корректирует только текущий кадр. Мышь и палец продолжают
+ // отсчитывать поворот от исходного положения, без накопления доворотов.
+ orbit.baseRoll??=roll;
+ roll=orbit.baseRoll;
  const angle=roll+viewTurn*Math.PI/2;
  const cos=Math.cos(angle),sin=Math.sin(angle);
  yaw=orbit.yaw+(dx*cos+dy*sin)*.009;
