@@ -47,6 +47,14 @@
     svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');
     const path=document.createElementNS(ns,'path');
     path.setAttribute('d',icons[key]);svg.append(path);
+    if(key==='diamond'){
+      path.setAttribute('fill','#ffdc98');
+      const sector=document.createElementNS(ns,'path');
+      sector.setAttribute('d','M8 1L15 8H8Z M8 8V15 M8 8H1');
+      sector.setAttribute('fill','#000');sector.setAttribute('stroke','#000');
+      sector.setAttribute('stroke-width','1.2');
+      sector.classList.add('sq-diamond-sector');svg.append(sector);
+    }
     return svg;
   }
   for(const b of host.querySelectorAll('button.btn')){
@@ -86,7 +94,6 @@
     const label=(b.getAttribute('aria-label')||b.textContent).trim().replace(/\s+/g,' ');
     if(shortNames[b.id])return shortNames[b.id];
     if(b.dataset.alternate)return label.split(' · ')[0];
-    if(b.dataset.mode==='diamond')return 'Ромб 45°';
     if(b.dataset.shape||b.dataset.mapLayout)return b.textContent.trim();
     if(b.closest('#sq-axis-planes'))return label.split(' · ').slice(0,2).join(' · ');
     if(b.closest('#sq-corner'))return label.match(/«([^»]+)»/)?.[1]||label;

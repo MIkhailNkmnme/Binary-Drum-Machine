@@ -1,4 +1,4 @@
-// Кватроскоп v0.041 · таблица и пространственные проекции.
+// Кватроскоп v0.042 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -78,6 +78,9 @@ directionGroup('yz','Ребро YZ',signs.map(([y,z])=>[0,y,z]));
 directionGroup('iso','Изо XYZ',[-1,1].flatMap(y=>signs.map(([x,z])=>[x,y,z])));
 directionGroup('x','Икс XYZ',[2,-2].flatMap(y=>signs.map(([x,z])=>[x,y,z])));
 const activeView=()=>exactView?.kind||mode;
+let diamondTurn=0;
+const diamondAngle=()=>(45+90*diamondTurn)+'°';
+const diamondLabel=()=>'Ромб '+diamondAngle();
 const directions={
  diamond:[Math.PI/4,Math.PI/2,'Вид сверху под 45°'],
  front:[0,0,'Спереди'],back:[Math.PI,0,'Сзади'],
@@ -91,7 +94,11 @@ function camera(state=cameraState()){
  if(exactView)return exactView;
  const [a,e]=directions[mode]||[yaw,pitch];
  // У ортогональных видов координаты должны совпадать точно при суммировании битов.
- if(mode==='diamond')return {a,e,ca:Math.SQRT1_2,sa:Math.SQRT1_2,ce:0,se:1};
+ if(mode==='diamond'){
+  const ca=diamondTurn===1||diamondTurn===2?-Math.SQRT1_2:Math.SQRT1_2;
+  const sa=diamondTurn>=2?-Math.SQRT1_2:Math.SQRT1_2;
+  return {a:a+diamondTurn*Math.PI/2,e,ca,sa,ce:0,se:1};
+ }
  const exact=v=>mode==='space'&&(a%(Math.PI/2)||e%(Math.PI/2))?v:Math.round(v);
  return {a,e,ca:exact(Math.cos(a)),sa:exact(Math.sin(a)),ce:exact(Math.cos(e)),se:exact(Math.sin(e))};
 }
@@ -1023,7 +1030,7 @@ function toBit(n,size,method=rule.value){
 const strip=host.querySelector('#sq-map-strip'),stage=host.querySelector('#sq-map-stage');
 const details=host.querySelector('#sq-map-details'),expand=host.querySelector('#sq-map-expand');
 const viewKeys=['space','front','back','side','right','top','bottom','diamond',...exactViews.keys()];
-const viewLabels={space:'3D',diamond:'Ромб 45°',xz:'XZ',xy:'XY',yz:'YZ',iso:'Изо',x:'Икс'};
+const viewLabels={space:'3D',xz:'XZ',xy:'XY',yz:'YZ',iso:'Изо',x:'Икс'};
 let mapKind='levels',mapLayout='one',expanded=false;
 const selections={levels:[],views:['space']},focusMap={levels:null,views:'space'};
 const levelMaps=new Map(),cards=new Map(),thumbs=new Map();
@@ -1044,6 +1051,7 @@ function restoreGallery(data){
 }
 function labelFor(key){
  if(typeof key==='number')return key+'×'+key;
+ if(key==='diamond')return diamondLabel();
  if(viewLabels[key])return viewLabels[key];
  if(directions[key])return directions[key][2];
  const id=key.replace(/[+-]/g,'');
@@ -1384,7 +1392,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,showAxes,yaw,pitch,roll,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceOpacity,...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,diamondTurn,shape,showAxes,yaw,pitch,roll,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceOpacity,...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),locked:locked?.state,gallery:gallerySnapshot()};
@@ -2238,7 +2246,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   const diamond=mode==='diamond';
   c.save();
   if(diamond){
-   c.translate(ox,oy);c.rotate(Math.PI/4);c.translate(-ox,-oy);
+   c.translate(ox,oy);c.transform(ca,sa,-sa,ca,0,0);c.translate(-ox,-oy);
   }
   // Совпавшие проекции одного размера показывают долю единиц.
   // Младшие размеры рисуем поверх старших, сохраняя их контур.
@@ -2403,7 +2411,8 @@ function paintSpace(state=cameraState()){
  updateRail();
  host.querySelector('#sq-volume-info').textContent=(locked?'Фиксация · ':'')+summary;
  host.querySelector('#sq-view-note').textContent=cross&&section?'Вырез · '+cutName+' · сдвиг '+cutShift:cross&&!faceOpacity?'Цветные рёбра · без заливки':combined?(kvPalette.get(2,1)?'Цвет показывает долю единиц в проекции':'Яркость показывает долю единиц в проекции'):'■ 1   □ 0   ·   Клик — грань, повтор — вид на неё';
- volume.setAttribute('aria-label',(exactView?.name||directions[mode]?.[2]||'Объёмная пирамида')+'. '+summary);
+ const viewTitle=mode==='diamond'?diamondLabel():exactView?.name||directions[mode]?.[2]||'Объёмная пирамида';
+ volume.setAttribute('aria-label',viewTitle+'. '+summary);
  }
  c.textAlign='center';c.textBaseline='middle';c.font=kvFonts.canvas(13,500);
  if(!n){if(!preview){pendingSnap=null;clearFace()}c.fillStyle=fg;c.fillText(preview?'—':cross&&fieldParts.size?'Все построения скрыты':'Выберите доступный размер рамки',w/2,h/2);return}
@@ -2572,10 +2581,15 @@ function nextMode(b){
 }
 function syncModeButtons(){
  const current=activeView();
+ host.style.setProperty('--diamond-angle',diamondTurn*90+'deg');
  for(const b of modeButtons){
   const {mode:first,alternate}=b.dataset;
   const active=current===first||current===alternate;
   b.setAttribute('aria-pressed',String(active));
+  if(first==='diamond'){
+   b.setAttribute('aria-label',diamondLabel()+' · Повторное нажатие поворачивает вид на 90° по часовой стрелке');
+   (b.querySelector('span')||b).textContent=diamondAngle();
+  }
   if(!alternate)continue;
   const flipped=first==='grid'?mode!=='grid':current===alternate;
   b.toggleAttribute('data-flipped',flipped);
@@ -2585,6 +2599,10 @@ function syncModeButtons(){
 }
 for(const b of modeButtons)b.onclick=()=>{
  if(!result.hidden)setResult(false);
+ if(b.dataset.mode==='diamond'&&mode==='diamond'){
+  diamondTurn=(diamondTurn+1)%4;
+  syncModeButtons();scheduleSpace();showViewIcon();save();return;
+ }
  if(b.dataset.mode==='xdown'&&(exactView?.kind==='xdown'||exactView?.kind==='xup')){
   // Меняем сторону по Y, сохраняя знаки X и Z из точного ракурса.
   const {x,y,z}=exactView;
@@ -2608,7 +2626,7 @@ depth.onchange=()=>{
  layerGap=depth.valueAsNumber;
  scheduleSpace();save();
 };
-home.onclick=()=>{pendingSnap=null;clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
+home.onclick=()=>{diamondTurn=0;pendingSnap=null;clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
 // Для плотной сцены объединяем частые движения пальца в один полный пересчёт.
 let orbitTimer=0,lastTap=null;
 // На узком экране между холстом и панелями также есть свободное поле.
@@ -3475,6 +3493,7 @@ function restore(state,useQuery=true){
  if(exactViews.has(direction))Object.assign(m,{mode:'space',shape:'cross',direction,magnify:1,fold:false,overview:false});
  if(requested)centerField(pan3);
  mode=validMode(m?.mode);
+ diamondTurn=Number.isInteger(m.diamondTurn)&&m.diamondTurn>=0&&m.diamondTurn<4?m.diamondTurn:0;
  showAxes=m.showAxes!==false;
  shape=m?.shape==='layers'?'layers':'cross';
  yaw=Number.isFinite(m?.yaw)?m.yaw:-.73;
