@@ -274,7 +274,7 @@
   function bottomLayout(){
     const w=host.clientWidth,size=Number(buttons.value);
     const fieldWidth=4*size+6+38;
-    const viewWidth=8*size+14,shapeWidth=3*Math.min(size,(w-124)/9)+4,spinWidth=6*size+10;
+    const viewWidth=8*size+14,shapeWidth=3*Math.min(size,(w-126)/11)+4,spinWidth=8*size+12;
     const rowWidth=viewWidth+38+shapeWidth;
     const compactRow=w<rowWidth+fieldWidth+72;
     const right=w-34-(compactRow?0:fieldWidth);

@@ -1,4 +1,4 @@
-/* Кватроскоп v0.065 · таблица и пространственные виды. */
+/* Кватроскоп v0.066 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -167,7 +167,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-shapes-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 6px)/3))}
 #sq-shapes-toggle,#sq-shapes-panel{--link-color:#eda8d6}
 #sq-rotation-toggle,#sq-rotation-panel{--link-color:#85e1d7}
-#sq-rotation-panel{--button:clamp(16px,calc((var(--attached-width,100vw) - 16px)/6),var(--view-size))}
+#sq-rotation-panel{--button:clamp(16px,calc((var(--attached-width,100vw) - 16px)/8),var(--view-size))}
 #sq-lock svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
 
 .sq-panel[data-panel="settings"]{width:calc(10 * var(--cell) + 9 * var(--group-gap));right:0;top:0;--c:#c6b6ff}
@@ -312,9 +312,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-shapes-panel .sq-view-shapes{--c:#eda8d6}
 #sq-spin-tools{--c:#85e1d7;align-items:center}
 #sq-speed-scale{
- --mark:50%;--meter-height:clamp(16px,calc(var(--button)*.5),22px);
+ --mark:50%;
  display:flex;gap:var(--group-gap);position:relative;touch-action:none;
- padding-top:var(--meter-height);cursor:ew-resize;background:#0a161f
+ cursor:ew-resize;background:#0a161f
 }
 /* Одна заливка на весь ряд. Центральная черта всегда обозначает ноль. */
 #sq-speed-scale::before,#sq-speed-scale::after{
@@ -329,19 +329,19 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  background:linear-gradient(90deg,transparent calc(50% - .5px),#b9fff685 calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px))
 }
 #sq-speed-value{
- position:absolute;z-index:2;top:0;left:var(--mark);transform:translateX(calc(-1 * var(--mark)));
- font:700 clamp(10px,calc(var(--button)*.32),14px)/var(--meter-height) monospace
+ flex:none;width:calc(2 * var(--button));height:var(--button);
+ font:700 clamp(7px,calc(var(--button)*.38),20px)/1 monospace
 }
-@media(pointer:coarse){#sq-speed-scale{--meter-height:24px}}
+/* Число между пуском и единицами, по шкале движется только риска. */
 #sq-speed-value::before{
- content:"";position:absolute;pointer-events:none;top:100%;left:var(--mark);height:var(--button);width:2px;
- transform:translateX(-50%);background:linear-gradient(var(--c) 0 12%,#85e1d73b 12% 88%,var(--c) 88%)
+ content:"";position:absolute;z-index:2;pointer-events:none;top:0;left:var(--mark);height:100%;width:2px;
+ transform:translateX(-50%);background:linear-gradient(var(--c) 0 12%,transparent 12% 88%,var(--c) 88%)
 }
 #sq-speed-scale[data-dragging] *{cursor:ew-resize!important}
 #scale-squares-25 #sq-rotation-panel #sq-spin{font:600 clamp(11px,calc(var(--button)*.7),40px)/1 system-ui}
 #sq-spin-speed{
- display:block;box-sizing:border-box;width:7ch;min-width:0;height:var(--meter-height);min-height:0;margin:0;padding:0;
- color:#091920;border:0;border-radius:0;background:var(--c);text-align:center;font:inherit;appearance:textfield;cursor:text
+ display:block;box-sizing:border-box;width:100%;min-width:0;height:100%;min-height:0;margin:0;padding:0;
+ color:var(--c);border:1px solid var(--c);border-radius:0;background:#101820;text-align:center;font:inherit;appearance:textfield;cursor:text
 }
 #sq-spin-speed:focus-visible{outline:2px solid white;outline-offset:-2px}
 #scale-squares-25 :is(#sq-rotation-panel,#sq-perimeter) :is(#sq-spin-step,#sq-spin-unit,[data-wave]){
@@ -965,9 +965,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 @media(max-width:568px){
  #scale-squares-25 .sq-field-title{left:36px}
 }
-/* В узком окне девять кнопок двух групп делят вторую строку. */
+/* В узком окне одиннадцать квадратов двух групп делят вторую строку. */
 :is(#sq-shapes-panel,#sq-rotation-panel)[data-docked]:not([data-attached]){
- --button:min(var(--view-size),calc((100vw - 124px)/9))
+ --button:min(var(--view-size),calc((100vw - 126px)/11))
 }
 #sq-section-panel[data-from-right] #sq-cut{order:1}
 #sq-section-panel[data-from-bottom] #sq-cut-bar{order:1}
