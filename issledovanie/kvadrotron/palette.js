@@ -99,7 +99,7 @@ const kvPalette=(()=>{
  }
  function chip(parent,title){
   const b=document.createElement('button');
-  b.type='button';b.className='color-chip';b.title=title;b.setAttribute('aria-label',title);
+  b.type='button';b.className='color-chip';b.setAttribute('aria-label',title);
   parent.append(b);return b;
  }
  for(const [id,name] of Object.entries(parts)){

@@ -5,7 +5,7 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=036';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=037';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example').href=home+'#iso16';
@@ -126,7 +126,7 @@ const kvCatalog=(()=>{
  }
  function tool(title,action){
   const button=document.createElement('button');
-  button.type='button';button.title=title;button.setAttribute('aria-label',title);
+  button.type='button';button.setAttribute('aria-label',title);
   button.onclick=action;return button;
  }
  function draw(){

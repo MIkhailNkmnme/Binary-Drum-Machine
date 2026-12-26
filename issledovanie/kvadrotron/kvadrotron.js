@@ -1,4 +1,4 @@
-// Кватроскоп v0.036 · таблица и пространственные проекции.
+// Кватроскоп v0.037 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -27,8 +27,7 @@ for(const b of opacityGroup.querySelectorAll('button'))b.onclick=()=>{
 };
 function updateLock(){
  lockButton.setAttribute('aria-pressed',String(!!locked));
- lockButton.title=locked?'Снять фиксацию и применить изменения':'Зафиксировать построение в пространственных видах';
- lockButton.setAttribute('aria-label',lockButton.title);
+ lockButton.setAttribute('aria-label',locked?'Снять фиксацию и применить изменения':'Зафиксировать построение в пространственных видах');
 }
 function freezeBuild(state){
  locked={state,list:spatialData(),layout:frameLayout(),count:sourceCounts(),mid,halfHeight,units,rowLimit};
@@ -66,7 +65,7 @@ function directionGroup(id,label,points){
   preset.key=key;exactViews.set(key,preset);
   const b=document.createElement('button');
   b.type='button';b.className='btn';b.dataset.direction=key;
-  b.title=name;b.setAttribute('aria-label',name);b.setAttribute('aria-pressed','false');
+  b.setAttribute('aria-label',name);b.setAttribute('aria-pressed','false');
   b.textContent=key.slice(id.length).replaceAll('-','−');
   b.onclick=()=>selectDirection(preset);
   row.append(b);
@@ -113,8 +112,7 @@ let hideLeft=false;
 function leftState(hidden){
  hideLeft=hidden;
  host.toggleAttribute('data-no-left',hidden);
- leftToggle.title=hidden?'Показать левую таблицу':'Скрыть левую таблицу';
- leftToggle.setAttribute('aria-label',leftToggle.title);
+ leftToggle.setAttribute('aria-label',hidden?'Показать левую таблицу':'Скрыть левую таблицу');
  leftToggle.setAttribute('aria-pressed',String(hidden));
 }
 leftToggle.onclick=()=>{
@@ -338,8 +336,7 @@ function dimensions(n,visibleRows){
  const svg=overview.querySelector('svg[role=img]');
  svg.setAttribute('viewBox','-2 -2 '+(units+4)+' '+(n+5));
  svg.setAttribute('aria-label','Рамки пирамиды, ряды 0–'+n);
- fit.title='Показать все ряды от 0 до '+n;
- fit.setAttribute('aria-label',fit.title);
+ fit.setAttribute('aria-label','Показать все ряды от 0 до '+n);
  host.dispatchEvent(new Event('rangeschange'));
 }
 function resizeRows(n){
@@ -448,7 +445,7 @@ function syncCut(){
  cutPlanes.firstElementChild.textContent=(cutSide>0?'≤ ':'≥ ')+distance;
  cutPlanes.firstElementChild.title='Координата среза по сетке · один шаг равен одной клетке по оси';
  cutStep.setAttribute('aria-label','Смещение '+cutShift+' · сбросить');
- cutStep.title='Сбросить смещение до 0 · отсчёт '+(fromFace?'от грани':'от центра');
+ cutStep.setAttribute('aria-label','Сбросить смещение до 0 · отсчёт '+(fromFace?'от грани':'от центра'));
  for(const b of cutPlanes.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.cutPlane===cutName));
 }
 function changeCut(on=true){
@@ -687,7 +684,7 @@ function changeConstruction(){
 }
 function addTool(parent,text,title,run){
  const b=document.createElement('button');
- b.className='btn';b.type='button';b.textContent=text;b.title=title;
+ b.className='btn';b.type='button';b.textContent=text;
  b.setAttribute('aria-label',title);b.onclick=run;parent.append(b);return b;
 }
 function toggleTint(p){
@@ -780,7 +777,6 @@ for(const row of host.querySelectorAll('[data-sizes]')){
   b.dataset.size=size;b.dataset.phase=phase;
   if(size===2)b.dataset.boxes=phase;
   b.setAttribute('aria-label','Рамки '+size+'×'+size+', шахматка '+phase);
-  b.setAttribute('title',size+'×'+size+' · шахматка '+phase);
   b.onclick=()=>{
    frameMasks[i]^=phase;
    applyFrames();
@@ -797,7 +793,6 @@ const soloButtons=sizes.map((size,i)=>{
  b.dataset.solo=size;
  const label='Только '+size+'×'+size;
  b.setAttribute('aria-label',label);
- b.setAttribute('title',label);
  b.onclick=()=>{
   marksOnly=false;markMask=mirrorMarks=0;target=size;
   frameMasks=sizes.map((s,j)=>i===j?phasesFor(s):0);
@@ -976,8 +971,7 @@ function renderFrames(){
 }
 function showEntry(){
  enter.setAttribute('aria-expanded',String(!result.hidden));
- enter.title=result.hidden?'Перейти в уровень '+target:'К исходной пирамиде';
- enter.setAttribute('aria-label',enter.title);
+ enter.setAttribute('aria-label',result.hidden?'Перейти в уровень '+target:'К исходной пирамиде');
  const caption=document.createElement('span');
  caption.textContent=result.hidden?'Перейти':'Назад';
  enter.replaceChildren(caption,String(target));
@@ -1232,8 +1226,7 @@ function setExpanded(on){
  result.toggleAttribute('data-expanded',on);
  expand.setAttribute('aria-pressed',String(on));
  expand.textContent=on?'↙':'⛶';
- expand.title=on?'Вернуть миникарты':'Скрыть миникарты';
- expand.setAttribute('aria-label',expand.title);
+ expand.setAttribute('aria-label',on?'Вернуть миникарты':'Скрыть миникарты');
 }
 expand.onclick=()=>{setExpanded(!expanded);save()};
 function enlarge(key){
@@ -1274,7 +1267,7 @@ function showMaps(){
   else{
    const article=document.createElement('article'),title=document.createElement('button');
    const name=document.createElement('strong'),stats=document.createElement('small');
-   title.type='button';title.title='Показать крупно · '+labelFor(key);
+   title.type='button';title.setAttribute('aria-label','Показать крупно · '+labelFor(key));
    title.onclick=()=>enlarge(key);
    name.textContent=labelFor(key)+(mapKind==='levels'?' → 1 бит':'');stats.textContent='⛶';
    title.append(name,stats);article.append(title,canvas);stage.append(article);
@@ -1297,8 +1290,7 @@ function buildStrip(){
  for(const key of availableMaps()){
   const b=document.createElement('button'),caption=document.createElement('span'),canvas=document.createElement('canvas');
   b.type='button';caption.textContent=labelFor(key);
-  b.title=exactViews.get(key)?.name??labelFor(key);
-  b.setAttribute('aria-label',b.title);b.onclick=()=>selectMap(key);
+  b.setAttribute('aria-label',exactViews.get(key)?.name??labelFor(key));b.onclick=()=>selectMap(key);
   b.append(canvas,caption);strip.append(b);
   thumbs.set(key,canvas);watchMap(canvas,key,true);
  }
@@ -1398,6 +1390,7 @@ function save(){
  if(kvCatalog.initial)return;
  try{localStorage.setItem('kvadrotron:v1',JSON.stringify(currentBuild()))}catch{}
 }
+host.querySelector('#sq-reload').onclick=()=>{save();location.reload()};
 function clearHot(){
  hot?.classList.remove('box-start');
  hot=null;
@@ -1588,8 +1581,7 @@ for(const [k,label] of [...'XYZ'].entries()){
  line.append(axis);axisValues.push(value);
  for(const dir of [-1,1]){
   const b=document.createElement('button');b.type='button';b.textContent=dir<0?'−':'+';
-  b.title='Сдвинуть по '+label+' на один шаг '+(dir<0?'назад':'вперёд');
-  b.setAttribute('aria-label',b.title);
+  b.setAttribute('aria-label','Сдвинуть по '+label+' на один шаг '+(dir<0?'назад':'вперёд'));
   b.onclick=()=>partAction(partId,pos=>{
    const next=pos[k]+dir*fieldParts.get(partId).step;
    if(Math.abs(next)<=2000000)pos[k]=next;
@@ -1627,8 +1619,7 @@ function updatePartControls(){
   const hidden=!!placements[id][3];
   row.toggleAttribute('data-off',hidden);
   focus.setAttribute('aria-pressed',String(partId===id));
-  eye.title=(hidden?'Показать':'Скрыть')+' · '+fieldParts.get(id).name;
-  eye.setAttribute('aria-label',eye.title);
+  eye.setAttribute('aria-label',(hidden?'Показать':'Скрыть')+' · '+fieldParts.get(id).name);
  }
  axisValues.forEach((el,i)=>el.textContent=String(placements[partId][i]/2).replace('.',','));
  if(!partStatus.textContent||partStatus.textContent.startsWith('Шаг')||partStatus.textContent==='Нет построений')
@@ -1707,8 +1698,7 @@ for(const [axis,name] of [...'XYZ'].entries())for(const sign of [-1,1]){
  const button=document.createElement('button'),item={axis,sign,button};
  const label=(sign>0?'+':'−')+name;
  button.type='button';button.toggleAttribute('data-negative',sign<0);
- button.title=label+' · '+facePlanes[axis]+' · Выделить, повторно — вид на плоскость. С параллельной гранью — вид сбоку';
- button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed','false');
+ button.setAttribute('aria-label',label+' · '+facePlanes[axis]+' · Выделить, повторно — вид на плоскость. С параллельной гранью — вид сбоку');button.setAttribute('aria-pressed','false');
  button.innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true"><path/></svg><span>'+label+'</span>';
  button.onclick=()=>{
   lastTap=null;
@@ -1794,8 +1784,7 @@ function syncBranch(){
  const max=availableRows(edit);
  const value=edit?branches.at(-1).spec[6]:Math.max(2,Math.min(branchLength,max));
  branchAdd.disabled=!ready||max<2;
- branchAdd.title=!ready?'Выберите грань кубика':max<2?'Недостаточно места для добавления':'Построить от грани '+('XYZ'[selectedFace.axis])+(selectedFace.sign>0?'+':'−');
- branchAdd.setAttribute('aria-label',branchAdd.title);
+ branchAdd.setAttribute('aria-label',!ready?'Выберите грань кубика':max<2?'Недостаточно места для добавления':'Построить от грани '+('XYZ'[selectedFace.axis])+(selectedFace.sign>0?'+':'−'));
  branchUndo.disabled=!branches.length;
  branchRows.title=(edit?'Последняя пирамида':'Новая пирамида')+' · рядов вместе с вершиной';
  branchRows.max=Math.max(2,max);branchRows.value=value;
@@ -2668,8 +2657,7 @@ function updateRail(unit){
  const value=spatial?Math.round(100*magnify)+'%':String(unit??(zoom||parseInt(getComputedStyle(host).getPropertyValue('--unit')))).replace('.',',');
  factor.textContent=spatial?value:value+'\nпикс.';
  factor.toggleAttribute('data-long',value.length>4);
- factor.title=spatial?'Масштаб '+value+' · Вернуть 100%':value+' пикс. / яч. · Показать всю пирамиду';
- factor.setAttribute('aria-label',factor.title);
+ factor.setAttribute('aria-label',spatial?'Масштаб '+value+' · Вернуть 100%':value+' пикс. / яч. · Показать всю пирамиду');
 }
 function fitPyramid(){
  centerField(pan2);
@@ -3217,9 +3205,8 @@ let zenTimer=0,zenSource='',noticeTimer=0;
 function syncZen(){
  const on=host.hasAttribute('data-zen'),full=!!fullScreen();
  zenButton.setAttribute('aria-pressed',String(on));
- zenButton.title='Дзен · одно нажатие — '+(on?'вернуть':'скрыть')+' панели, два — '+
-   (full?'выйти из полноэкранного режима':'на весь экран')+'. Работает и нажатием колёсика';
- zenButton.setAttribute('aria-label',zenButton.title);
+ zenButton.setAttribute('aria-label','Дзен · одно нажатие — '+(on?'вернуть':'скрыть')+' панели, два — '+
+   (full?'выйти из полноэкранного режима':'на весь экран')+'. Работает и нажатием колёсика');
  zenButton.querySelector('path').setAttribute('d',full?'M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4':'M5 10V5h5m4 0h5v5m0 4v5h-5m-4 0H5v-5');
  screenNotice.hidden=true;
 }

@@ -44,8 +44,8 @@
   };
   for(const b of host.querySelectorAll('button.btn')){
     if(b.id==='sq-enter')continue;
-    const label=b.getAttribute('aria-label')||b.title||b.textContent;
-    b.title=label;b.setAttribute('aria-label',label);
+    const label=b.getAttribute('aria-label')||b.textContent;
+    b.setAttribute('aria-label',label);
     const key=b.dataset.mode==='back'?'rear':b.dataset.mode||b.dataset.shape||(b.hasAttribute('data-overview')?'overview':
       ['sq-back','sq-hide-overview'].includes(b.id)?'back':b.id);
     if(!icons[key]&&!b.dataset.layer)continue;
@@ -64,6 +64,62 @@
     }
     b.append(caption);
   }
+  // Одна подпись вне прокручиваемой панели. Длинные пояснения остаются в aria-label.
+  const caption=document.createElement('span');
+  caption.id='sq-button-name';caption.hidden=true;caption.setAttribute('aria-hidden','true');
+  const shortNames={
+    'sq-axes':'Оси X, Y, Z','sq-pan':'Перемещение','sq-zen':'Дзен','sq-factor':'Масштаб',
+    'sq-lock':'Фиксация','sq-branch-add':'Пирамида от куба','sq-branch-undo':'Убрать пирамиду',
+    'sq-part-save':'Сохранить в каталог','sq-part-reset':'Сбросить сдвиг','sq-cut-face':'Срез по грани',
+    'sq-share':'Скопировать ссылку','sq-row-all':'Все ряды','sq-fit':'Целиком','sq-edit':'Правка'
+  };
+  function buttonName(b){
+    const label=(b.getAttribute('aria-label')||b.textContent).trim().replace(/\s+/g,' ');
+    if(shortNames[b.id])return shortNames[b.id];
+    if(b.dataset.mode==='diamond')return 'Ромб 45°';
+    if(b.dataset.shape||b.dataset.mapLayout)return b.textContent.trim();
+    if(b.closest('#sq-axis-planes'))return label.split(' · ').slice(0,2).join(' · ');
+    if(b.closest('#sq-corner'))return label.match(/«([^»]+)»/)?.[1]||label;
+    if(b.dataset.direction||b.dataset.face||b.closest('.sq-choices'))return label;
+    return label.split(' · ')[0];
+  }
+  let namedButton=null;
+  function hideName(){
+    namedButton=null;caption.hidden=true;
+  }
+  function showName(b){
+    if(!b||b===namedButton)return;
+    const text=buttonName(b);
+    if(!text)return;
+    namedButton=b;
+    const parent=b.closest('dialog')||host;
+    if(caption.parentNode!==parent)parent.append(caption);
+    caption.textContent=text;caption.hidden=false;
+    caption.style.borderColor=getComputedStyle(b).getPropertyValue('--c')||'#8fbada';
+    const r=b.getBoundingClientRect(),w=caption.offsetWidth,h=caption.offsetHeight;
+    const width=document.documentElement.clientWidth,height=document.documentElement.clientHeight;
+    // От каждого угла идём наружу. Предпочитаем сторону со свободным местом.
+    const left=r.left-w-4,right=r.right+4,up=r.top-h-3,down=r.bottom+3;
+    const xs=r.left>width-r.right?[left,right]:[right,left];
+    const ys=r.top>height-r.bottom?[up,down]:[down,up];
+    const x=xs.find(v=>v>=3&&v+w<=width-3)??Math.min(width-w-3,Math.max(3,r.left));
+    const y=ys.find(v=>v>=3&&v+h<=height-3)??Math.max(3,Math.min(height-h-3,r.top));
+    caption.style.left=x+'px';caption.style.top=y+'px';
+  }
+  host.addEventListener('pointerover',e=>{
+    if(e.pointerType!=='touch'&&!e.buttons)showName(e.target.closest('button'));
+  },true);
+  host.addEventListener('pointerout',e=>{
+    if(namedButton&&!namedButton.contains(e.relatedTarget))hideName();
+  },true);
+  host.addEventListener('focusin',e=>{
+    if(e.target.matches('button:focus-visible'))showName(e.target);
+  });
+  for(const event of ['pointerdown','pointercancel','focusout','scroll','click','close'])
+    host.addEventListener(event,hideName,true);
+  window.addEventListener('resize',hideName);
+  window.addEventListener('blur',hideName);
+  window.addEventListener('keydown',hideName,true);
   // Списки хранят значения и прежние обработчики. Все варианты видны одновременно.
   const captions={
     'sq-step':['½ стороны','Без перекр.','Свой шаг'],
@@ -93,8 +149,7 @@
      for(const [i,option] of Array.from(field.options).entries()){
       const button=document.createElement('button');
       button.type='button';button.className='btn';
-      button.title=title+' · '+option.text;
-      button.setAttribute('aria-label',button.title);
+      button.setAttribute('aria-label',title+' · '+option.text);
       button.textContent=captions[id]?.[i]??(id==='color-size'?option.value:
         range?option.text.replace('–','–\n'):option.text);
       button.onclick=()=>{
@@ -244,8 +299,7 @@
         const hidden=headerless?pos.closed:!!pos.hidden;
         panel.hidden=hidden;
         visibility.setAttribute('aria-expanded',String(!hidden));
-        visibility.title=(hidden?'Показать':'Скрыть')+' группу «'+panel.getAttribute('aria-label')+'»';
-        visibility.setAttribute('aria-label',visibility.title);
+        visibility.setAttribute('aria-label',(hidden?'Показать':'Скрыть')+' группу «'+panel.getAttribute('aria-label')+'»');
         if(headerless){layout();refreshInsets();return}
       }
       if(id==='settings'){
@@ -256,8 +310,7 @@
       tray.hidden=pos.closed;
       toggle.textContent=pos.closed?'+':'−';
       toggle.setAttribute('aria-expanded',String(!pos.closed));
-      toggle.title=(pos.closed?'Развернуть':'Свернуть')+' группу «'+panel.getAttribute('aria-label')+'»';
-      toggle.setAttribute('aria-label',toggle.title);
+      toggle.setAttribute('aria-label',(pos.closed?'Развернуть':'Свернуть')+' группу «'+panel.getAttribute('aria-label')+'»');
       layout();
     }
     function load(){

@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.036</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.037</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=036">
-  <script defer src="catalog.js?v=036"></script>
-  <script defer src="palette.js?v=036"></script>
-  <script defer src="fonts.js?v=036"></script>
-  <script defer src="kvadrotron.js?v=036"></script>
-  <script defer src="panels.js?v=036"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=037">
+  <script defer src="catalog.js?v=037"></script>
+  <script defer src="palette.js?v=037"></script>
+  <script defer src="fonts.js?v=037"></script>
+  <script defer src="kvadrotron.js?v=037"></script>
+  <script defer src="panels.js?v=037"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title">Кватроскоп <span>· v0.036</span></h1>
+  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.037</span></button></h1>
   <section class="sq-panel" data-panel="views" id="sq-views-panel" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -39,19 +39,19 @@
         <button type="button" class="btn gz-hx" data-mode="bottom" aria-pressed="false">Снизу</button>
       </div>
       <div class="sq-view-pair" role="group" aria-label="Ромб 45°">
-        <button type="button" class="btn gz-hx" data-mode="diamond" title="Ромбический вид сверху под 45°" aria-pressed="false">45°</button>
+        <button type="button" class="btn gz-hx" data-mode="diamond" aria-label="Ромбический вид сверху под 45°" aria-pressed="false">45°</button>
       </div>
       <div class="sq-view-pair" role="group" aria-label="Ребро и изометрия">
-        <button type="button" class="btn gz-hx" data-mode="edge" aria-pressed="false" title="Ребро · X и Z на одной прямой · 45° без наклона">Ребро</button>
-        <button type="button" class="btn gz-hx" data-mode="iso" aria-pressed="false" title="Изометрия · вдоль диагонали куба · сверху">Изо</button>
+        <button type="button" class="btn gz-hx" data-mode="edge" aria-pressed="false" aria-label="Ребро · X и Z на одной прямой · 45° без наклона">Ребро</button>
+        <button type="button" class="btn gz-hx" data-mode="iso" aria-pressed="false" aria-label="Изометрия · вдоль диагонали куба · сверху">Изо</button>
       </div>
       <div class="sq-view-pair" role="group" aria-label="Икс снизу и сверху">
-        <button type="button" class="btn gz-hx" data-mode="xdown" aria-pressed="false" title="Икс снизу · верхние рёбра на одной горизонтали · 1, 2, 1">Икс ↓</button>
-        <button type="button" class="btn gz-hx" data-mode="xup" aria-pressed="false" title="Икс сверху · нижние рёбра на одной горизонтали · 1, −2, 1">Икс ↑</button>
+        <button type="button" class="btn gz-hx" data-mode="xdown" aria-pressed="false" aria-label="Икс снизу · верхние рёбра на одной горизонтали · 1, 2, 1">Икс ↓</button>
+        <button type="button" class="btn gz-hx" data-mode="xup" aria-pressed="false" aria-label="Икс сверху · нижние рёбра на одной горизонтали · 1, −2, 1">Икс ↑</button>
       </div>
       <div class="sq-view-pair" role="group" aria-label="Форма пирамиды">
-        <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" title="Полосы сверху, разнесённые слои в 3D">Полосы</button>
-        <button type="button" class="btn gz-hx" data-shape="cross" aria-pressed="false" title="Две пирамиды из кубиков на общей вертикальной оси">Крест</button>
+        <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
+        <button type="button" class="btn gz-hx" data-shape="cross" aria-pressed="false" aria-label="Две пирамиды из кубиков на общей вертикальной оси">Крест</button>
       </div>
     </div>
   </div>
@@ -60,28 +60,28 @@
   </section>
   <div id="sq-corner" role="group" aria-label="Построение">
     <button type="button" class="btn gz-hx" data-mode="grid" aria-pressed="true">Таблица</button>
-    <button type="button" class="btn" id="sq-left-toggle" aria-label="Скрыть левую таблицу" title="Скрыть левую таблицу" aria-pressed="false">
+    <button type="button" class="btn" id="sq-left-toggle" aria-label="Скрыть левую таблицу" aria-pressed="false">
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14"/><path d="M8 3v14M2 8h6M2 12h6"/><path class="fold-arrow" d="m14.5 7-3 3 3 3"/></svg>
     </button>
-    <button type="button" class="btn" id="sq-levels-toggle" aria-label="Свернуть уровни" title="Свернуть уровни" aria-expanded="true" aria-controls="controls-levels">
+    <button type="button" class="btn" id="sq-levels-toggle" aria-label="Свернуть уровни" aria-expanded="true" aria-controls="controls-levels">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 12h16M2 16h16"/><path class="fold-arrow" d="m5 8 5-5 5 5"/></svg>
     </button>
-    <button type="button" class="btn" id="sq-build-toggle" aria-label="Скрыть группу «Построение и ряды»" title="Скрыть группу «Построение и ряды»" aria-expanded="true" aria-controls="sq-build-panel">
+    <button type="button" class="btn" id="sq-build-toggle" aria-label="Скрыть группу «Построение и ряды»" aria-expanded="true" aria-controls="sq-build-panel">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 11h16L10 2zM6 7h8M10 2v9"/><path class="fold-arrow" d="m5 14 5 4 5-4"/></svg>
     </button>
-    <button type="button" class="btn" id="sq-views-toggle" aria-label="Скрыть группу «Виды»" title="Скрыть группу «Виды»" aria-expanded="true" aria-controls="sq-views-panel">
+    <button type="button" class="btn" id="sq-views-toggle" aria-label="Скрыть группу «Виды»" aria-expanded="true" aria-controls="sq-views-panel">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 2h16v9H2zM2 6.5h16M7 2v9M13 2v9"/><path class="fold-arrow" d="m5 14 5 4 5-4"/></svg>
     </button>
-    <button type="button" class="btn" id="sq-scale-toggle" aria-label="Скрыть группу «Поле»" title="Скрыть группу «Поле»" aria-expanded="true" aria-controls="sq-scale-panel">
+    <button type="button" class="btn" id="sq-scale-toggle" aria-label="Скрыть группу «Поле»" aria-expanded="true" aria-controls="sq-scale-panel">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 2h16v9H2zM2 5h16M13 5v6"/><path class="fold-arrow" d="m5 14 5 4 5-4"/></svg>
     </button>
-    <button type="button" class="btn" id="sq-lock" aria-pressed="false" aria-label="Зафиксировать построение" title="Зафиксировать построение">
+    <button type="button" class="btn" id="sq-lock" aria-pressed="false" aria-label="Зафиксировать построение">
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="9"/><path d="M10 12v3M6 9V6a4 4 0 0 1 8 0"/><path class="locked" d="M14 6v3"/></svg>
     </button>
-    <button type="button" class="btn" id="sq-library" aria-label="Каталог построений" title="Каталог построений" aria-haspopup="dialog" aria-controls="sq-catalog">
+    <button type="button" class="btn" id="sq-library" aria-label="Каталог построений" aria-haspopup="dialog" aria-controls="sq-catalog">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4h6l2 2h8v11H2zM2 9h16"/></svg>
     </button>
-    <button type="button" class="btn" id="sq-gear" title="Настройки" aria-label="Настройки" aria-haspopup="dialog" aria-controls="sq-settings" aria-expanded="false">
+    <button type="button" class="btn" id="sq-gear" aria-label="Настройки" aria-haspopup="dialog" aria-controls="sq-settings" aria-expanded="false">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M8 2h4l.5 2 1.6.9 2-.6 2 3.4-1.6 1.4v1.8l1.6 1.4-2 3.4-2-.6-1.6.9-.5 2H8l-.5-2-1.6-.9-2 .6-2-3.4 1.6-1.4V9.1L1.9 7.7l2-3.4 2 .6L7.5 4Z"/></svg>
     </button>
   </div>
@@ -89,8 +89,8 @@
     <header><strong id="sq-library-title">Каталог построений</strong><button type="button" id="sq-dismiss" aria-label="Закрыть каталог">×</button></header>
     <form id="sq-store">
       <input id="sq-build-name" maxlength="80" placeholder="Название построения" aria-label="Название построения">
-      <button type="submit" title="Сохранить новое построение" aria-label="Сохранить новое построение">+</button>
-      <button id="sq-share" type="button" title="Скопировать ссылку на текущее построение" aria-label="Скопировать ссылку на текущее построение"></button>
+      <button type="submit" aria-label="Сохранить новое построение">+</button>
+      <button id="sq-share" type="button" aria-label="Скопировать ссылку на текущее построение"></button>
     </form>
     <p id="sq-catalog-status" role="status"></p>
     <input id="sq-url" readonly hidden aria-label="Ссылка на построение">
@@ -108,9 +108,9 @@
   </dialog>
   <section class="sq-panel" data-panel="settings" id="sq-settings" role="dialog" aria-label="Настройки" hidden>
     <header class="sq-handle">
-      <button class="sq-grip" type="button" title="Переместить группу «Настройки» мышью или стрелками" aria-label="Переместить группу «Настройки»"><span aria-hidden="true">⠿</span></button>
+      <button class="sq-grip" type="button" aria-label="Переместить группу «Настройки»"><span aria-hidden="true">⠿</span></button>
       <strong>Настройки</strong>
-      <button class="sq-toggle" type="button" aria-label="Закрыть настройки" title="Закрыть настройки">×</button>
+      <button class="sq-toggle" type="button" aria-label="Закрыть настройки">×</button>
     </header>
     <div class="sq-tray" id="controls-settings">
     <nav aria-label="Навигация">
@@ -162,26 +162,26 @@
     <div class="sq-setting" role="group" aria-label="Шрифт">
       <span class="sq-setting-name">Шрифт</span>
       <div class="sq-choices">
-        <button type="button" class="btn" data-face="auto" title="Серп · автоматический подбор по ширине">Авто</button>
-        <button type="button" class="btn" data-face="normal" title="Серп · 14 пикселей">14</button>
-        <button type="button" class="btn" data-face="mini" title="Серп Mini · 10 пикселей">10</button>
-        <button type="button" class="btn" data-face="micro" title="Серп Micro · 6 пикселей">6</button>
-        <button type="button" class="btn" data-face="tele" title="Zerk Teletype">Тел</button>
-        <button type="button" class="btn" data-face="system" title="Исходный системный шрифт">Сист</button>
+        <button type="button" class="btn" data-face="auto" aria-label="Серп · автоматический подбор по ширине">Авто</button>
+        <button type="button" class="btn" data-face="normal" aria-label="Серп · 14 пикселей">14</button>
+        <button type="button" class="btn" data-face="mini" aria-label="Серп Mini · 10 пикселей">10</button>
+        <button type="button" class="btn" data-face="micro" aria-label="Серп Micro · 6 пикселей">6</button>
+        <button type="button" class="btn" data-face="tele" aria-label="Zerk Teletype">Тел</button>
+        <button type="button" class="btn" data-face="system" aria-label="Исходный системный шрифт">Сист</button>
       </div>
     </div>
     <div class="sq-setting" role="group" aria-label="Сжатие шрифта Серп">
       <span class="sq-setting-name">Сжатие Серпа</span>
       <div class="sq-choices">
-        <button type="button" class="btn" data-compress="full" title="Без сжатия">Нет</button>
-        <button type="button" class="btn" data-compress="fold" title="Сжать по высоте">Выс</button>
-        <button type="button" class="btn" data-compress="narrow" title="Сжать по ширине">Шир</button>
-        <button type="button" class="btn" data-compress="both" title="Сжать по обеим осям">Обе</button>
+        <button type="button" class="btn" data-compress="full" aria-label="Без сжатия">Нет</button>
+        <button type="button" class="btn" data-compress="fold" aria-label="Сжать по высоте">Выс</button>
+        <button type="button" class="btn" data-compress="narrow" aria-label="Сжать по ширине">Шир</button>
+        <button type="button" class="btn" data-compress="both" aria-label="Сжать по обеим осям">Обе</button>
       </div>
     </div>
     <div class="viz-row">
       <button type="button" class="btn gz-hx" id="sq-undo" disabled>Отменить</button>
-      <button type="button" class="btn gz-hx" data-overview aria-pressed="false" aria-controls="sq-overview" title="Обзор рамок">Рамки</button>
+      <button type="button" class="btn gz-hx" data-overview aria-pressed="false" aria-controls="sq-overview" aria-label="Обзор рамок">Рамки</button>
     </div>
     <output class="text-small tabular-nums"></output>
   </div>
@@ -206,8 +206,8 @@
       <div class="color-entry">
         <label for="color-hex">HEX</label>
         <input id="color-hex" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Цвет в HEX">
-        <button type="button" id="color-apply" title="Применить цвет" aria-label="Применить цвет">✓</button>
-        <button type="button" id="color-reset" title="Вернуть исходный цвет этого образца" aria-label="Вернуть исходный цвет этого образца">↶</button>
+        <button type="button" id="color-apply" aria-label="Применить цвет">✓</button>
+        <button type="button" id="color-reset" aria-label="Вернуть исходный цвет этого образца">↶</button>
       </div>
       <span class="text-small" id="color-status" aria-live="polite"></span>
     </div>
@@ -219,13 +219,13 @@
     <div class="sq-tray" id="controls-levels">
   <div class="sq-options">
     <div class="sq-group" role="group" aria-label="Первая шахматка в пирамиде">
-      <button type="button" class="btn gz-hx" data-layer="1" aria-pressed="true" title="Шахматка 1 · Нечётные ряды">Нечёт.</button>
-      <button type="button" class="btn gz-hx" data-fill="1" aria-pressed="true" title="Фон шахматки 1">Фон</button>
+      <button type="button" class="btn gz-hx" data-layer="1" aria-pressed="true" aria-label="Шахматка 1 · Нечётные ряды">Нечёт.</button>
+      <button type="button" class="btn gz-hx" data-fill="1" aria-pressed="true" aria-label="Фон шахматки 1">Фон</button>
       <div class="viz-row" data-sizes="1"></div>
     </div>
     <div class="sq-group" role="group" aria-label="Вторая шахматка в пирамиде">
-      <button type="button" class="btn gz-hx" data-layer="2" aria-pressed="true" title="Шахматка 2 · Чётные ряды">Чёт.</button>
-      <button type="button" class="btn gz-hx" data-fill="2" aria-pressed="true" title="Фон шахматки 2">Фон</button>
+      <button type="button" class="btn gz-hx" data-layer="2" aria-pressed="true" aria-label="Шахматка 2 · Чётные ряды">Чёт.</button>
+      <button type="button" class="btn gz-hx" data-fill="2" aria-pressed="true" aria-label="Фон шахматки 2">Фон</button>
       <div class="viz-row" data-sizes="2"></div>
     </div>
     <div class="sq-group" role="group" aria-label="Один размер рамок для обеих шахматок">
@@ -244,46 +244,46 @@
     <div id="sq-build-tools" hidden>
       <div class="sq-build-row">
         <div id="sq-grow-ui">
-        <button class="btn" id="sq-grow" type="button" aria-label="Достроить вниз" title="Достроить вниз до одной клетки, без повтора основания">
+        <button class="btn" id="sq-grow" type="button" aria-label="Достроить вниз">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 7 8 1l7 6H1zm0 2 7 6 7-6" /></svg>
           Достроить вниз
         </button>
-        <button id="sq-grow-tint" type="button" aria-label="Цвет достройки вниз" title="Цвет достройки вниз" aria-controls="sq-m-color" aria-expanded="false"></button>
+        <button id="sq-grow-tint" type="button" aria-label="Цвет достройки вниз" aria-controls="sq-m-color" aria-expanded="false"></button>
         </div>
-        <button class="btn" type="button" id="sq-reflect" aria-controls="sq-mirror-config" title="Отразить по плоскости" aria-label="Отразить по плоскости">
+        <button class="btn" type="button" id="sq-reflect" aria-controls="sq-mirror-config" aria-label="Отразить по плоскости">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0v16M5 3v10H1zm6 0v10h4z"/></svg>
         </button><label for="sq-reflect">Отразить</label>
       </div>
       <div id="sq-branch-bar" class="sq-build-row" role="group" aria-label="Построения от выбранного куба">
         <button type="button" class="btn" id="sq-branch-add" disabled>+ Пирамида от куба</button>
-        <button type="button" class="btn" id="sq-branch-less" title="Убрать один ряд">−</button>
+        <button type="button" class="btn" id="sq-branch-less" aria-label="Убрать один ряд">−</button>
         <input id="sq-branch-rows" type="number" min="2" max="512" step="1" value="5" inputmode="numeric" aria-label="Рядов в добавленной пирамиде">
-        <button type="button" class="btn" id="sq-branch-more" title="Добавить один ряд">+</button>
+        <button type="button" class="btn" id="sq-branch-more" aria-label="Добавить один ряд">+</button>
         <span id="sq-branch-count" title="Добавлено пирамид"></span>
-        <button type="button" class="btn" id="sq-branch-undo" title="Убрать последнюю добавленную пирамиду">↶</button>
+        <button type="button" class="btn" id="sq-branch-undo" aria-label="Убрать последнюю добавленную пирамиду">↶</button>
       </div>
       <div class="sq-build-row" id="sq-cut-bar" role="group" aria-label="Вырез по плоскости">
-        <button class="btn wide" type="button" id="sq-cut" aria-controls="sq-cut-planes" title="Включить или выключить вырез">ВЫРЕЗ</button>
-        <button class="btn wide" type="button" id="sq-cut-face" title="Провести срез по выбранной грани кубика" disabled>По грани</button>
-        <button class="btn" type="button" id="sq-cut-less" aria-label="Сместить срез на минус один" title="Сместить на −1">−</button>
-        <button class="btn" type="button" id="sq-cut-step" title="Обнулить смещение">0</button>
-        <button class="btn" type="button" id="sq-cut-more" aria-label="Сместить срез на плюс один" title="Сместить на +1">+</button>
-        <button class="btn" type="button" id="sq-cut-flip" aria-label="Поменять сторону выреза" title="Оставить другую сторону">⇄</button>
+        <button class="btn wide" type="button" id="sq-cut" aria-controls="sq-cut-planes" aria-label="Включить или выключить вырез">ВЫРЕЗ</button>
+        <button class="btn wide" type="button" id="sq-cut-face" aria-label="Провести срез по выбранной грани кубика" disabled>По грани</button>
+        <button class="btn" type="button" id="sq-cut-less" aria-label="Сместить срез на минус один">−</button>
+        <button class="btn" type="button" id="sq-cut-step" aria-label="Обнулить смещение">0</button>
+        <button class="btn" type="button" id="sq-cut-more" aria-label="Сместить срез на плюс один">+</button>
+        <button class="btn" type="button" id="sq-cut-flip" aria-label="Поменять сторону выреза">⇄</button>
       </div>
       <div class="sq-build-row" id="sq-cut-planes" role="group" aria-label="Плоскость выреза через центр" hidden><span></span></div>
       <div id="sq-mirror-config" hidden>
         <div id="sq-plane" class="sq-build-row" role="group" aria-label="Плоскость отражения"><span title="Плоскость отражения">Пл.</span></div>
         <div id="sq-plane-edge" class="sq-build-row" role="group" aria-label="Положение плоскости">
           <span>Срез</span>
-          <button class="btn" type="button" data-edge="-1" title="У отрицательного края">−</button>
-          <button class="btn" type="button" data-edge="0" title="Через начало координат. Симметричные фигуры могут совпасть">0</button>
-          <button class="btn" type="button" data-edge="1" title="У положительного края">+</button>
+          <button class="btn" type="button" data-edge="-1" aria-label="У отрицательного края">−</button>
+          <button class="btn" type="button" data-edge="0" aria-label="Через начало координат. Симметричные фигуры могут совпасть">0</button>
+          <button class="btn" type="button" data-edge="1" aria-label="У положительного края">+</button>
           <span>Бит</span>
-          <button class="btn" type="button" data-mbit="0" title="Отражать нули">0</button>
-          <button class="btn" type="button" data-mbit="1" title="Отражать единицы">1</button>
-          <button class="btn" type="button" id="sq-m-copy" title="Взять уровни оригинала" aria-label="Взять уровни оригинала">⧉</button>
-          <button class="btn" type="button" id="sq-m-all" title="Все уровни отражения">Все</button>
-          <button class="btn" type="button" id="sq-m-none" title="Снять уровни отражения">Нет</button>
+          <button class="btn" type="button" data-mbit="0" aria-label="Отражать нули">0</button>
+          <button class="btn" type="button" data-mbit="1" aria-label="Отражать единицы">1</button>
+          <button class="btn" type="button" id="sq-m-copy" aria-label="Взять уровни оригинала">⧉</button>
+          <button class="btn" type="button" id="sq-m-all" aria-label="Все уровни отражения">Все</button>
+          <button class="btn" type="button" id="sq-m-none" aria-label="Снять уровни отражения">Нет</button>
         </div>
         <div class="sq-build-row" data-mrow="1" role="group" aria-label="Отражение первой шахматки"></div>
         <div class="sq-build-row" data-mrow="2" role="group" aria-label="Отражение второй шахматки"></div>
@@ -297,7 +297,7 @@
     <label>HEX <input type="text" id="sq-m-hex" maxlength="7" spellcheck="false"></label>
   </div>
     <div class="sq-setting sq-row-count">
-      <button type="button" id="sq-row-all" class="btn" title="Показать все ряды. Потяните для перемещения группы" aria-label="Показать все ряды">Все</button>
+      <button type="button" id="sq-row-all" class="btn" aria-label="Показать все ряды">Все</button>
       <div id="sq-row-slider" role="listbox" tabindex="0" aria-label="Видимые ряды. Нажатие добавляет или снимает ряд. Протяжка выделяет диапазон, с Ctrl добавляет его" aria-multiselectable="true"></div>
       <input id="sq-row-input" class="form-control" type="number" min="1" max="512" step="1" value="256"
         inputmode="numeric" required aria-label="Т — число рядов от 1 до 512" title="Т · максимум рядов от 1 до 512. Потяните вправо или вверх для увеличения, влево или вниз для уменьшения">
@@ -306,20 +306,20 @@
   </section>
   <span id="sq-row-readout" hidden></span>
   <div id="sq-rail" role="group" aria-label="Масштаб и вид">
-    <button type="button" class="btn gz-hx" id="sq-axes" title="Оси X, Y, Z · Щелчок по плоскости выделяет её, повторный открывает вид. Двойной щелчок по линии выравнивает ось" aria-pressed="true">Оси</button>
-    <button type="button" id="sq-more" title="Увеличить масштаб" aria-label="Увеличить масштаб">+</button>
+    <button type="button" class="btn gz-hx" id="sq-axes" aria-label="Оси X, Y, Z · Щелчок по плоскости выделяет её, повторный открывает вид. Двойной щелчок по линии выравнивает ось" aria-pressed="true">Оси</button>
+    <button type="button" id="sq-more" aria-label="Увеличить масштаб">+</button>
     <button type="button" id="sq-factor" aria-live="polite"></button>
-    <button type="button" id="sq-less" title="Уменьшить масштаб" aria-label="Уменьшить масштаб">−</button>
-  <button type="button" id="sq-pan" aria-label="Переместить вид перетаскиванием или вернуть в центр нажатием" title="Потяните, чтобы сдвинуть вид. Нажмите, чтобы вернуть в центр">
+    <button type="button" id="sq-less" aria-label="Уменьшить масштаб">−</button>
+  <button type="button" id="sq-pan" aria-label="Переместить вид перетаскиванием или вернуть в центр нажатием">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="3"/>
       <path d="M12 9V2m-3 3 3-3 3 3M12 15v7m-3-3 3 3 3-3M9 12H2m3-3-3 3 3 3M15 12h7m-3-3 3 3-3 3"/>
     </svg>
   </button>
-    <button type="button" id="sq-parts-toggle" hidden title="Построения на поле" aria-label="Построения на поле" aria-expanded="false" aria-controls="sq-parts">
+    <button type="button" id="sq-parts-toggle" hidden aria-label="Построения на поле" aria-expanded="false" aria-controls="sq-parts">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h5v5H3zM3 15h5v5H3zM12 5h9m-9 4h6m-6 7h9m-9 4h6"/></svg>
     </button>
-    <button type="button" id="sq-zen" aria-label="Дзен" aria-pressed="false" title="Дзен · одно нажатие — скрыть панели, два — на весь экран. Работает и нажатием колёсика">
+    <button type="button" id="sq-zen" aria-label="Дзен" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10V5h5m4 0h5v5m0 4v5h-5m-4 0H5v-5"/><circle cx="12" cy="12" r="3"/></svg>
     </button>
   </div>
@@ -330,22 +330,22 @@
     <div id="sq-parts-edit">
       <div id="sq-parts-axes"></div>
       <div class="sq-part-actions">
-        <button type="button" id="sq-part-reset" title="Вернуть выбранное построение на исходное место">Сброс</button>
-        <button type="button" id="sq-part-save" title="Сохранить выбранное построение отдельно в каталоге">Сохранить</button>
+        <button type="button" id="sq-part-reset" aria-label="Вернуть выбранное построение на исходное место">Сброс</button>
+        <button type="button" id="sq-part-save" aria-label="Сохранить выбранное построение отдельно в каталоге">Сохранить</button>
       </div>
     </div>
     <span id="sq-parts-status" role="status"></span>
   </aside>
   <section class="sq-panel" data-panel="scale" id="sq-scale-panel" aria-label="Поле">
     <header class="sq-handle">
-      <button class="sq-grip" type="button" title="Переместить группу «Поле» мышью или стрелками" aria-label="Переместить группу «Поле»"><span aria-hidden="true">⠿</span></button>
+      <button class="sq-grip" type="button" aria-label="Переместить группу «Поле»"><span aria-hidden="true">⠿</span></button>
       <strong>Поле</strong>
       <button class="sq-toggle" type="button" aria-expanded="true" aria-controls="controls-scale" aria-label="Свернуть группу «Поле»">−</button>
     </header>
     <div class="sq-tray" id="controls-scale">
   <div class="viz-row" id="sq-zoom-tools" role="group" aria-label="Масштаб пирамиды">
-    <button type="button" class="btn gz-hx" title="Показать все ряды" id="sq-fit">Целиком</button>
-    <button type="button" class="btn gz-hx" title="Вернуться к редактированию ячеек" id="sq-edit">Правка</button>
+    <button type="button" class="btn gz-hx" aria-label="Показать все ряды" id="sq-fit">Целиком</button>
+    <button type="button" class="btn gz-hx" aria-label="Вернуться к редактированию ячеек" id="sq-edit">Правка</button>
     <span id="sq-pixels" class="text-small tabular-nums" aria-live="polite"></span>
     <span class="text-small tabular-nums" id="sq-range"></span>
   </div>
@@ -354,10 +354,10 @@
       <svg aria-hidden="true" viewBox="0 0 132 13" preserveAspectRatio="none">
         <text x="4" y="10" textLength="124" lengthAdjust="spacing">ЗАЛИВКА ГРАНЕЙ</text>
       </svg>
-      <button class="btn" type="button" data-opacity="100" title="Полная заливка">100</button>
-      <button class="btn" type="button" data-opacity="50" title="Половина заливки">50</button>
-      <button class="btn" type="button" data-opacity="25" title="Четверть заливки">25</button>
-      <button class="btn" type="button" data-opacity="0" title="Только цветные рёбра">0</button>
+      <button class="btn" type="button" data-opacity="100" aria-label="Полная заливка">100</button>
+      <button class="btn" type="button" data-opacity="50" aria-label="Половина заливки">50</button>
+      <button class="btn" type="button" data-opacity="25" aria-label="Четверть заливки">25</button>
+      <button class="btn" type="button" data-opacity="0" aria-label="Только цветные рёбра">0</button>
     </div>
     <div class="viz-row">
       <label class="form-label sq-depth-label">
@@ -365,7 +365,7 @@
         <input type="range" min="12" max="160" step="4" value="64" id="sq-depth" class="form-range">
         <span id="sq-depth-value" aria-hidden="true">64</span>
       </label>
-      <button type="button" class="btn gz-hx" id="sq-home" title="Исходный вид">Сброс</button>
+      <button type="button" class="btn gz-hx" id="sq-home" aria-label="Исходный вид">Сброс</button>
       <span id="sq-volume-info" class="text-small tabular-nums" aria-live="polite"></span>
     </div>
     <div class="viz-row text-small">
@@ -379,7 +379,7 @@
   <section id="sq-result" hidden aria-label="Пирамида выбранного уровня">
     <div id="sq-map-nav" role="group" aria-label="Возврат и миникарты">
       <button class="btn gz-hx" id="sq-back" type="button">К полю</button>
-      <button type="button" class="btn" id="sq-map-expand" title="Скрыть миникарты" aria-label="Скрыть миникарты" aria-pressed="false">⛶</button>
+      <button type="button" class="btn" id="sq-map-expand" aria-label="Скрыть миникарты" aria-pressed="false">⛶</button>
     </div>
     <div id="sq-map-bar">
       <div role="group" aria-label="Карты">
@@ -387,9 +387,9 @@
         <button type="button" class="btn" data-map-kind="views">Ракурсы</button>
       </div>
       <div role="group" aria-label="Показ миникарт">
-        <button type="button" class="btn" data-map-layout="one" title="Нажмите миникарту, чтобы показать её крупно">Одна</button>
-        <button type="button" class="btn" data-map-layout="many" title="Нажимайте миникарты для сравнения рядом">Рядом</button>
-        <button type="button" class="btn" data-map-layout="all" title="Показать все карты рядом">Все</button>
+        <button type="button" class="btn" data-map-layout="one" aria-label="Нажмите миникарту, чтобы показать её крупно">Одна</button>
+        <button type="button" class="btn" data-map-layout="many" aria-label="Нажимайте миникарты для сравнения рядом">Рядом</button>
+        <button type="button" class="btn" data-map-layout="all" aria-label="Показать все карты рядом">Все</button>
       </div>
     </div>
     <div id="sq-map-strip" role="group" aria-label="Миникарты"></div>
