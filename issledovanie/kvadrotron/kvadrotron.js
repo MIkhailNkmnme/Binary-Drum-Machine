@@ -1,4 +1,4 @@
-// Кватроскоп v0.091 · таблица и пространственные проекции.
+// Кватроскоп v0.092 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -706,6 +706,8 @@ const speedScale=host.querySelector('#sq-speed-scale');
 const speedArrows=host.querySelectorAll('[data-speed-delta]');
 // При переходе через ноль сохраняем выбранную единицу измерения.
 let perFrame=false;
+const stepModeButton=host.querySelector('#sq-symmetry-steps'),stepCount=host.querySelector('#sq-symmetry-count');
+let steppedSpin=false,subdivisions=12;
 let speedDrag=null,suppressSpeedClick=false;
 const spinUnit=host.querySelector('#sq-spin-unit'),spinStep=host.querySelector('#sq-spin-step');
 const waves=[...host.querySelectorAll('[data-wave]')];
@@ -1012,6 +1014,9 @@ function restoreTools(m){
  if(degreesPerSecond)lastSpeed=degreesPerSecond;
  frameSteps=[-2,-1,1,2].includes(m.frameSteps)?m.frameSteps:0;
  perFrame=!!frameSteps||(m.perFrame===true&&degreesPerSecond===0);
+ steppedSpin=!perFrame&&m.steppedSpin===true;
+ subdivisions=Number.isInteger(m.subdivisions)&&m.subdivisions>=1&&m.subdivisions<=360?m.subdivisions:12;
+ stepCount.value=subdivisions;
  setTurnDegrees(Number.isInteger(m.turnDegrees)?m.turnDegrees:90);
  period=360;periodCache=null;syncSpeed();syncCut();
  growDown=m.growDown===true;reflect=m.reflect===true;
@@ -1026,7 +1031,7 @@ function restoreTools(m){
  assembly=null;
 }
 function toolState(){
- return {allFrames,frameStep,frameRange,solidBits,faceBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,perFrame,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
+ return {allFrames,frameStep,frameRange,solidBits,faceBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,perFrame,steppedSpin,subdivisions,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
   mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2]};
 }
 function copyLevels(){
@@ -1427,7 +1432,14 @@ function* squares(size,mask,first,last,raw=false,layout=frameLayout()){
 }
 const frameColor=(size,p)=>kvPalette.get(size,p)?.frame??ink(p,sizes.indexOf(size));
 const bitColor=(size,p,bit,fallback)=>kvPalette.get(size,p)?.[bit?'one':'zero']??fallback;
-host.addEventListener('palettechange',()=>renderFrames());
+function levelColors(){
+ for(const {b,i,phase} of controls){
+  if(kvPalette.rainbow)b.style.setProperty('--c',kvPalette.get(sizes[i],phase).one);
+  else b.style.removeProperty('--c');
+ }
+}
+levelColors();
+host.addEventListener('palettechange',()=>{levelColors();renderFrames()});
 function clipTableRows(){
  const points=[];
  if(rowFilter)for(let i=0;i<=32&&start+i<=rowLimit;i++){
@@ -2651,6 +2663,8 @@ function displaySpeed(value){
  speedScale.style.setProperty('--mark',(50+50*speed/max)+'%');
 }
 function syncSpeed(){
+ stepModeButton.setAttribute('aria-pressed',String(steppedSpin));
+ stepModeButton.setAttribute('aria-label','Равные шаги · '+subdivisions+' на '+period+'° · '+subdivisions*(360/period)+' за оборот');
  const discrete=perFrame;
  // В режиме °/с шкала рассчитана на 60 кадров/с. Точное совпадение привязано к кадру.
  const max=2*period*(discrete?1:60);
@@ -2706,7 +2720,23 @@ function spinTick(now){
  if(!spin)return;
  const g=spin;
  const step=g.single||frameSteps;
- if(g.degrees)g.turn=(g.turn+g.degrees+360)%360;
+ const stepped=steppedSpin&&!g.single&&!g.degrees;
+ if(stepped){
+  // Только целый номер положения. При медленной отрисовке показываем
+  // каждую позицию подряд, даже когда за кадр прошло несколько шагов.
+  const count=subdivisions*(360/period);
+  if(g.count!==count){
+   g.count=count;g.index=0;g.progress=0;
+   g.basis=spinBasis;
+   g.projected=g.axis.map((_,i)=>projectPart(g.axis,g.basis,i));
+  }
+  g.progress+=Math.max(0,now-g.time)*Math.abs(degreesPerSecond)*count/360000;
+  g.time=now;
+  if(g.progress<1){g.frame=requestAnimationFrame(spinTick);return}
+  g.progress%=1;
+  g.index=(g.index+Math.sign(degreesPerSecond)+count)%count;
+  g.turn=g.index*360/count;
+ }else if(g.degrees)g.turn=(g.turn+g.degrees+360)%360;
  else if(step)g.turn=(g.turn+step*period)%360;
  else{
   const delta=Math.max(0,now-g.time)*degreesPerSecond/1000;
@@ -2716,8 +2746,9 @@ function spinTick(now){
  // Поворачиваем исходный базис вокруг нормали в координатах модели.
  // Счёт от начального положения исключает накопление ошибки при полных оборотах.
  // Для произвольного угла и диагональной нормали нужна полная формула вращения.
- const general=g.degrees&&g.turn%(scalar(g.normal,g.normal)>1?180:90)!==0;
- const [c,s]=general?turnTrig(g.turn/90):[Math.cos(g.angle),Math.sin(g.angle)],n=g.axis;
+ const general=(stepped||g.degrees)&&g.turn%(scalar(g.normal,g.normal)>1?180:90)!==0;
+ const angle=general?g.turn*Math.PI/180:g.angle;
+ const [c,s]=general&&Number.isInteger(g.turn)?turnTrig(g.turn/90):[Math.cos(angle),Math.sin(angle)],n=g.axis;
  const rotated=g.basis.map((row,i)=>{
   const j=(i+1)%3,k=(i+2)%3;
   return row.map((v,d)=>c*v+s*(n[k]*g.basis[j][d]-n[j]*g.basis[k][d])+(1-c)*n[i]*g.projected[d]);
@@ -2731,7 +2762,8 @@ function spinTick(now){
    rotated[0][j]=x;rotated[1][j]=y;rotated[2][j]=z;
   }
  }
- spinBasis=rotated;
+ // Начальный ракурс возвращаем непосредственно из базиса начала цикла.
+ spinBasis=stepped&&!g.index?g.basis:rotated;
  turnCycle=g.degrees&&g.turn?{normal:g.normal,basis:g.basis,turn:g.turn,output:rotated}:null;
  const [X,Y,Z]=rotated,h=Math.hypot(X[2],Z[2]);
  pitch=Math.atan2(-Y[2],h);
@@ -2760,7 +2792,27 @@ function startSpin(single=0,degrees=0){
  else spin.frame=requestAnimationFrame(spinTick);
 }
 spinButton.onclick=toggleSpin;
+stepModeButton.onclick=()=>{
+ pauseSpin();
+ steppedSpin=!steppedSpin;
+ if(steppedSpin&&perFrame){
+  degreesPerSecond=Math.sign(frameSteps)*(Math.abs(degreesPerSecond)||30);
+  frameSteps=0;perFrame=false;
+ }
+ commitSpeed();
+};
+stepCount.onchange=()=>{
+ if(stepCount.value&&stepCount.validity.valid&&stepCount.valueAsNumber!==subdivisions){
+  subdivisions=stepCount.valueAsNumber;
+  if(steppedSpin)pauseSpin();
+  commitSpeed();
+ }
+ stepCount.value=subdivisions;
+};
+stepCount.onkeydown=e=>{if(e.key==='Enter')stepCount.blur()};
 spinUnit.onclick=()=>{
+ pauseSpin();
+ steppedSpin=false;
  const sign=Math.sign(frameSteps||degreesPerSecond)||1;
  if(frameSteps)degreesPerSecond=sign*(Math.abs(degreesPerSecond)||30);
  perFrame=!perFrame;
@@ -2801,7 +2853,7 @@ window.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||speedDrag||
     mode==='grid'||!result.hidden||!overview.hidden||host.querySelector('dialog[open]'))return;
  const direction=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;
- if(!direction)return;
+ if(!direction||e.target===stepCount)return;
  const field=e.target===document.body||e.target===volume||e.target===space;
  if(!field&&!e.target.closest?.('#sq-spin-tools,#sq-rotation-toggle'))return;
  if(field&&host.querySelector('#sq-rotation-panel').hidden)return;
@@ -3511,6 +3563,283 @@ function paintFaceDigit(ctx,bit){
  ctx.strokeStyle=bit?'#102334':'#bbd4e6';
  ctx.lineWidth=.08;ctx.stroke(bitGlyphs[bit]);
 }
+// Для сплошных граней используем аппаратный буфер глубины. На одну запись
+// приходится один кубик. Координаты общих вершин вычисляются в мировой сетке.
+let solidRenderer;
+function createSolidRenderer(){
+ const surface=document.createElement('canvas');
+ const gl=surface.getContext('webgl2',{alpha:true,depth:true,antialias:false});
+ if(!gl)return null;
+ const program=gl.createProgram();
+ function shader(type,source){
+  const s=gl.createShader(type);
+  gl.shaderSource(s,'#version 300 es\nprecision highp float;\n'+source);
+  gl.compileShader(s);gl.attachShader(program,s);gl.deleteShader(s);
+ }
+ shader(gl.VERTEX_SHADER,`
+ layout(location=0) in vec4 box;
+ layout(location=1) in vec4 color;
+ layout(location=2) in vec4 line;
+ uniform mat3 basis;
+ uniform vec4 viewport;
+ uniform vec2 pixels;
+ flat out vec4 bounds;
+ flat out vec4 face;
+ flat out vec4 rim;
+ void main(){
+  vec2 corners[6]=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1));
+  vec2 radius=(abs(basis[0].xy)+abs(basis[1].xy)+abs(basis[2].xy))*box.w;
+  vec2 p=(basis*box.xyz).xy+corners[gl_VertexID]*radius;
+  // Берём все пиксели, пересекающие прямоугольник проекции. Принадлежность
+  // центров пикселей кубу решается только в шейдере лучей.
+  vec2 screen=(1.+viewport.xy+p*viewport.zw)*pixels;
+  vec2 side=corners[gl_VertexID]*sign(viewport.zw);
+  gl_Position=vec4((side*ceil(side*screen))/pixels-1.,0.,1.);
+  bounds=box;face=color;rim=line;
+ }`);
+ shader(gl.FRAGMENT_SHADER,`
+ uniform mat3 basis;
+ uniform vec4 ray;
+ uniform float rangeZ;
+ uniform vec3 field;
+ uniform sampler2D digits;
+ uniform float ratio;
+ flat in vec4 bounds;
+ flat in vec4 face;
+ flat in vec4 rim;
+ out vec4 frag;
+ void main(){
+  vec2 screen=(gl_FragCoord.xy-ray.xy)*ray.zw;
+  vec3 origin=transpose(basis)*vec3(screen,0.);
+  vec3 dir=transpose(basis)*vec3(0.,0.,1.);
+  // Пересекаем луч с тремя парами граней. Плоскость задаём до
+  // вычитания начала луча, чтобы общие грани имели одинаковую глубину.
+  float front=1e30,back=-1e30;
+  int nearAxis=0,farAxis=0;
+  for(int a=0;a<3;a++){
+   if(dir[a]==0.){
+    if(abs(origin[a]-bounds[a])>bounds.w)discard;
+   }else{
+    float r=sign(dir[a])*bounds.w;
+    float hi=((bounds[a]+r)-origin[a])/dir[a];
+    float lo=((bounds[a]-r)-origin[a])/dir[a];
+    if(hi<front){front=hi;nearAxis=a;}
+    if(lo>back){back=lo;farAxis=a;}
+   }
+  }
+  if(front<back)discard;
+  bool rear=face.a<0.;
+  float z=rear?back:front;
+  int i=rear?farAxis:nearAxis;
+  gl_FragDepth=.5-.5*z/rangeZ;
+  vec3 local=(origin+z*dir-bounds.xyz)/bounds.w;
+  int j=i==0?2:0,k=i==1?2:1;
+  vec2 u=basis[j].xy,d=basis[k].xy;
+  float down=d.y<0.?-1.:1.;
+  vec2 uv=vec2(local[j]*(u.x*d.y-u.y*d.x<0.?-down:down),local[k]*down);
+  float projected=bounds.w*abs(dir[i])/ray.z;
+  vec2 dist=(1.-abs(uv))*projected/max(vec2(1e-8),vec2(length(d),length(u)));
+  float edge=clamp(.52*ratio+.5-min(dist.x,dist.y),0.,1.);
+  if(face.a<=0.){
+   float a=edge*(rear?.10:.22);
+   if(a==0.)discard;
+   frag=vec4(rim.rgb*a,a);
+   return;
+  }
+  float shade=i==0?.24:(i==1?(dir[i]<0.?0.:.45):.12);
+  vec3 rgb=mix(mix(face.rgb,field,face.a==1.?shade:0.),rim.rgb,edge);
+  if(rim.w>=0.&&2.*projected>=5.*ratio){
+   vec4 mark=textureLod(digits,vec2((uv.x+1.)*.25+rim.w*.5,(uv.y+1.)*.5),max(0.,log2(64./projected)));
+   rgb=mix(rgb,mark.rgb,mark.a);
+  }
+  frag=vec4(rgb,1.);
+ }`);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
+ gl.useProgram(program);
+ const uniform=name=>gl.getUniformLocation(program,name);
+ const texture=document.createElement('canvas');texture.width=256;texture.height=128;
+ const ink=texture.getContext('2d');
+ for(const bit of [0,1]){
+  ink.setTransform(128,0,0,128,64+128*bit,64);paintFaceDigit(ink,bit);
+ }
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,texture);
+ gl.generateMipmap(gl.TEXTURE_2D);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+ for(let i=0;i<3;i++){
+  gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,48,i*16);gl.vertexAttribDivisor(i,1);
+ }
+ const colors=new Map();
+ const probe=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+ function rgb(color){
+  if(!colors.has(color)){
+   probe.fillStyle=color;probe.fillRect(0,0,1,1);
+   colors.set(color,Array.from(probe.getImageData(0,0,1,1).data.slice(0,3),n=>n/255));
+  }
+  return colors.get(color);
+ }
+ let data=new Float32Array(0);
+ return (ctx,visible,axes,ox,oy,scale,ratio,palette,bg,labels)=>{
+  if(gl.isContextLost())return false;
+  const w=ctx.canvas.width,h=ctx.canvas.height;
+  if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
+  if(gl.drawingBufferWidth!==w||gl.drawingBufferHeight!==h)return false;
+  if(data.length<visible.length*36)data=new Float32Array(visible.length*36);
+  const field=rgb(bg);
+  let count=0,wire=0,range=1;
+  // При одинаковой глубине последней рисуем меньшую клетку.
+  visible.sort((a,b)=>b.size-a.size);
+  for(const {d,edge,size,mirrored} of visible){
+   const empty=d.bit===null;
+   const tint=constructionTint(mirrored,d.lower,d.phase,d.branch);
+   const custom=tint?null:kvPalette.get(size,d.phase);
+   const frame=rgb(tint??custom?.frame??kvPalette.original(size,d.phase).frame);
+   const fill=rgb(tint??bitColor(size,d.phase,d.bit,palette[d.phase]));
+   const number=labels&&size===1&&edge>=9&&!empty?d.bit:-1;
+   range=Math.max(range,Math.abs(d.x)+Math.abs(d.y)+Math.abs(d.z)+size);
+   for(let pass=0;pass<=(empty?1:0);pass++){
+    let i=(empty?visible.length+wire++:count++)*12;
+    data[i++]=d.x;data[i++]=d.y;data[i++]=d.z;data[i++]=size/4;
+    const opacity=custom&&!kvPalette.rainbow ? .42 : .09;
+    for(let n=0;n<3;n++)data[i++]=d.bit?fill[n]:field[n]+opacity*(fill[n]-field[n]);
+    data[i++]=empty?-pass:(d.bit?1:2);
+    for(let n=0;n<3;n++)data[i++]=empty?frame[n]:frame[n]*(d.bit ? .46 : .42)+field[n]*(d.bit ? .54 : .58);
+    data[i]=number;
+   }
+  }
+  if(wire)data.copyWithin(count*12,visible.length*12,(visible.length+wire)*12);
+  gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix3fv(uniform('basis'),false,axes.flat());
+  gl.uniform2f(uniform('pixels'),w/2,h/2);
+  gl.uniform4f(uniform('viewport'),2*ox*ratio/w-1,1-2*oy*ratio/h,2*scale*ratio/w,-2*scale*ratio/h);
+  gl.uniform4f(uniform('ray'),ox*ratio,h-oy*ratio,1/(scale*ratio),-1/(scale*ratio));
+  gl.uniform1f(uniform('rangeZ'),range);gl.uniform1f(uniform('ratio'),ratio);
+  gl.uniform3fv(uniform('field'),field);
+  gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,count*12),gl.DYNAMIC_DRAW);
+  gl.drawArraysInstanced(gl.TRIANGLES,0,6,count);
+  if(wire){
+   gl.bufferData(gl.ARRAY_BUFFER,data.subarray(count*12,(count+wire)*12),gl.DYNAMIC_DRAW);
+   gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+   gl.drawArraysInstanced(gl.TRIANGLES,0,6,wire);
+   gl.disable(gl.BLEND);gl.depthMask(true);
+  }
+  ctx.save();ctx.resetTransform();ctx.drawImage(surface,0,0);ctx.restore();
+  return true;
+ };
+}
+// Луч каждого пикселя пересекает три ближние плоскости куба. Ближайшая
+// точка куба на луче ограничена наименьшей из этих трёх глубин.
+// Для прозрачных граней храним упорядоченные фрагменты одной строки.
+const depthCanvas=document.createElement('canvas');
+const depthContext=depthCanvas.getContext('2d');
+function paintDepth(ctx,visible,axes,ox,oy,scale,ratio,draw){
+ const w=ctx.canvas.width,h=ctx.canvas.height;
+ if(!w||!h||!visible.length)return;
+ const plane=([u,v,z])=>Math.abs(z)<1e-8?[0,0,0]:[-u/z,-v/z,1/z];
+ const [A,B,C]=axes.map(plane);
+ const cut=section&&[0,1,2].map(i=>projectPart(section.n,axes,i));
+ const cap=cut&&cut[2]>1e-9?plane(cut):null;
+ const unit=scale*ratio;
+ const front=(a,p,r)=>a[2]?unit*(p+Math.sign(a[2])*r)*a[2]:Infinity;
+ const tiles=[];
+ let left=w,right=0,top=h,bottom=0;
+ for(const {x,y,d,edge,sprites,size,mirrored,mesh} of visible){
+  const cx=x*ratio,cy=y*ratio,r=Math.ceil(edge*ratio+2);
+  const cache=!mesh&&edge<=48;
+  const id=d.phase*3+(d.bit??2)+(d.lower?6:0);
+  const x0=cache?Math.floor(cx)-r:Math.max(0,Math.floor(cx)-r);
+  const y0=cache?Math.floor(cy)-r:Math.max(0,Math.floor(cy)-r);
+  const x1=cache?x0+2*r:Math.min(w,Math.ceil(cx)+r);
+  const y1=cache?y0+2*r:Math.min(h,Math.ceil(cy)+r);
+  if(x1<=0||y1<=0||x0>=w||y0>=h)continue;
+  let image=cache&&sprites[id];
+  if(!image){
+   const tile=document.createElement('canvas');
+   tile.width=x1-x0;tile.height=y1-y0;
+   const c=tile.getContext('2d',{willReadFrequently:true});
+   c.translate(cache?r:cx-x0,cache?r:cy-y0);c.scale(edge*ratio,edge*ratio);
+   draw(c,edge,d.phase,d.bit,size,constructionTint(mirrored,d.lower,d.phase,d.branch),mesh);
+   image=c.getImageData(0,0,tile.width,tile.height);
+   if(cache)sprites[id]=image;
+  }
+  const fx=cache?cx-x0-r:0,fy=cache?cy-y0-r:0;
+  tiles.push({x0,y0,x1:Math.min(w,x1),y1,size,image,
+   w0:(1-fx)*(1-fy),w1:fx*(1-fy),w2:(1-fx)*fy,w3:fx*fy,
+   a:front(A,d.x,size/4),b:front(B,d.y,size/4),c:front(C,d.z,size/4),
+   cap:mesh&&cap?unit*section.limit*cap[2]:Infinity});
+  left=Math.min(left,Math.max(0,x0));right=Math.max(right,Math.min(w,x1));
+  top=Math.min(top,Math.max(0,y0));bottom=Math.max(bottom,Math.min(h,y1));
+ }
+ if(right<=left||bottom<=top)return;
+ tiles.sort((a,b)=>a.y0-b.y0);
+ const width=right-left,height=bottom-top;
+ if(depthCanvas.width!==width||depthCanvas.height!==height){
+  depthCanvas.width=width;depthCanvas.height=height;
+ }
+ const result=depthContext.createImageData(width,height),out=result.data;
+ const heads=new Uint32Array(w),active=[];
+ let next=new Uint32Array(w*4),depth=new Float64Array(w*4),sizes=new Float64Array(w*4),rgba=new Uint32Array(w*4);
+ function grow(a){const b=new a.constructor(a.length*2);b.set(a);return b}
+ let start=0;
+ for(let y=top;y<bottom;y++){
+  while(start<tiles.length&&tiles[start].y0<=y)active.push(tiles[start++]);
+  heads.fill(0);let used=0;
+  const v=y+.5-oy*ratio;
+  for(let j=active.length-1;j>=0;j--){
+   const t=active[j];
+   if(y>=t.y1){active[j]=active[active.length-1];active.pop();continue}
+   const data=t.image.data,first=Math.max(0,t.x0),stride=t.image.width*4;
+   const interpolate=t.w0!==1&&y>t.y0;
+   let k=((y-t.y0)*t.image.width+first-t.x0)*4;
+   const a=t.a+v*A[1],b=t.b+v*B[1],c=t.c+v*C[1];
+   for(let x=first;x<t.x1;x++,k+=4){
+    let alpha=data[k+3],red=data[k],green=data[k+1],blue=data[k+2];
+    // Центры мелких кубов двигаются непрерывно и между соседними пикселями.
+    // Интерполируем с учётом альфа-канала, чтобы не затемнять рёбра.
+    if(interpolate&&x>t.x0){
+     const l=k-stride;
+     const p=alpha*t.w0,q=data[k-1]*t.w1,r=data[l+3]*t.w2,s=data[l-1]*t.w3;
+     const sum=p+q+r+s;
+     alpha=Math.round(sum);
+     if(!alpha)continue;
+     red=Math.round((red*p+data[k-4]*q+data[l]*r+data[l-4]*s)/sum);
+     green=Math.round((green*p+data[k-3]*q+data[l+1]*r+data[l-3]*s)/sum);
+     blue=Math.round((blue*p+data[k-2]*q+data[l+2]*r+data[l-2]*s)/sum);
+    }else if(!alpha)continue;
+    const u=x+.5-ox*ratio;
+    let z=Math.min(a+u*A[0],b+u*B[0],c+u*C[0]);
+    if(cap)z=Math.min(z,t.cap+u*cap[0]+v*cap[1]);
+    let prev=0,i=heads[x];
+    // На общей плоскости сохраняем приоритет меньшей клетки.
+    while(i&&(depth[i]>z||(depth[i]===z&&sizes[i]<=t.size))){
+     prev=i;i=next[i];
+    }
+    if(prev&&(rgba[prev]>>>24)===255)continue;
+    if(++used===next.length){next=grow(next);depth=grow(depth);sizes=grow(sizes);rgba=grow(rgba)}
+    if(prev)next[prev]=used;else heads[x]=used;
+    next[used]=alpha===255?0:i;
+    depth[used]=z;sizes[used]=t.size;
+    rgba[used]=red|green<<8|blue<<16|alpha<<24;
+   }
+  }
+  let offset=(y-top)*width*4;
+  for(let x=left;x<right;x++,offset+=4){
+   if(!heads[x])continue;
+   let r=0,g=0,b=0,a=0;
+   for(let i=heads[x];i;i=next[i]){
+    const color=rgba[i],weight=(color>>>24)*(1-a/255);
+    r+=(color&255)*weight;g+=((color>>>8)&255)*weight;b+=((color>>>16)&255)*weight;a+=weight;
+   }
+   out[offset]=r/a;out[offset+1]=g/a;out[offset+2]=b/a;out[offset+3]=a;
+  }
+ }
+ depthContext.putImageData(result,0,0);
+ ctx.save();ctx.resetTransform();ctx.drawImage(depthCanvas,left,top);ctx.restore();
+}
 function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
  const {mode,exactView,pan3,canvas:preview}=state;
  const {ca,sa,ce,se}=camera(state);
@@ -3632,7 +3961,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
     if(!diamond&&!angled&&(x>w||y>h||x+edge<0||y+edge<0))continue;
     if(!b.total){
      if(edge>=3){
-      c.strokeStyle=palette[b.emptyPhase];c.globalAlpha=.18;c.lineWidth=1;
+      c.strokeStyle=kvPalette.get(layer.size,b.emptyPhase)?.frame??palette[b.emptyPhase];c.globalAlpha=.18;c.lineWidth=1;
       c.strokeRect(x,y,edge,edge);
      }
      continue;
@@ -3702,7 +4031,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
    return;
   }
   const faceOpacity=faceFill(size,phase);
-  const alpha=faceOpacity*(bit?1:custom ? .42 : .09);
+  const alpha=faceOpacity*(bit?1:custom&&!kvPalette.rainbow ? .42 : .09);
   const numbered=labelUnits&&size===1&&edge>=9;
   ctx.lineWidth=Math.min(.21,1/edge);
   ctx.strokeStyle=frame;
@@ -3725,7 +4054,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
   if(bit&&alpha){
    ctx.strokeStyle=bg;ctx.globalAlpha=.94*alpha;ctx.stroke(front);
   }
-  ctx.strokeStyle=frame;ctx.globalAlpha=bit?(custom?1:1-.54*alpha):.42;
+  ctx.strokeStyle=frame;ctx.globalAlpha=bit?(custom&&!kvPalette.rainbow?1:1-.54*alpha):.42;
   ctx.stroke(front);
   if(numbered){
    for(const {path,axis,sign} of mesh?.faces??faces){
@@ -3752,7 +4081,6 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
    if((d.bit===null&&edge<3)||!shownPoint(d))continue;
    const t=section?sectionDepth(d,layer.size):Infinity;
    if(section&&t<=-section.span/2+1e-9)continue;
-   const depth=d.x*X[2]+d.y*Y[2]+d.z*Z[2];
    const x=ox+(exactView?exactView.u(d.x,d.y,d.z):d.x*X[0]+d.y*Y[0]+d.z*Z[0])*scale;
    const y=oy+(exactView?exactView.v(d.x,d.y,d.z):d.x*X[1]+d.y*Y[1]+d.z*Z[1])*scale;
    if(x+edge*rx<0||x-edge*rx>w||y+edge*ry<0||y-edge*ry>h)continue;
@@ -3762,29 +4090,14 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
     if(!sections.has(key))sections.set(key,sectionMesh(t,axes));
     mesh=sections.get(key);
    }
-   visible.push({x,y,depth,edge,sprites,d,size:layer.size,mirrored:layer.mirrored,mesh});
+   visible.push({x,y,edge,sprites,d,size:layer.size,mirrored:layer.mirrored,mesh});
   }
  }
- visible.sort((p,q)=>p.depth-q.depth||q.edge-p.edge);
- for(const {x,y,d,edge,sprites,size,mirrored,mesh} of visible){
-  const tint=constructionTint(mirrored,d.lower,d.phase,d.branch);
-  if(edge>48||mesh||(labelUnits&&size===1&&edge>=16)){
-   c.save();c.translate(x,y);c.scale(edge,edge);
-   cube(c,edge,d.phase,d.bit,size,tint,mesh);c.restore();
-   continue;
-  }
-  const id=d.phase*3+(d.bit??2)+(d.lower?6:0);
-  if(!sprites[id]){
-   const sprite=document.createElement('canvas');
-   const length=2*Math.ceil(edge*ratio+1);
-   sprite.width=sprite.height=length;
-   const ctx=sprite.getContext('2d');
-   ctx.translate(length/2,length/2);ctx.scale(edge*ratio,edge*ratio);
-   cube(ctx,edge,d.phase,d.bit,size,tint);sprites[id]=sprite;
-  }
-  const sprite=sprites[id],length=sprite.width/ratio;
-  c.drawImage(sprite,x-length/2,y-length/2,length,length);
- }
+ const opaque=!section&&!preview&&visible.every(({d,size,edge})=>d.bit===null||
+  faceFill(size,d.phase)===1&&(d.bit||labelUnits&&size===1));
+ if(opaque&&solidRenderer===undefined)solidRenderer=createSolidRenderer();
+ if(!opaque||!solidRenderer?.(c,visible,axes,ox,oy,scale,ratio,palette,bg,labelUnits))
+  paintDepth(c,visible,axes,ox,oy,scale,ratio,cube);
  centers();if(!preview)paintAxes(c,w,h,ox,oy,scale);
 }
 // Размерная стрелка параллельна проекции Z. Выносные линии ведут к двум

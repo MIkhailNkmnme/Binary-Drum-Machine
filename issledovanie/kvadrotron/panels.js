@@ -271,14 +271,14 @@
   function bottomLayout(){
     const w=host.clientWidth,size=Number(buttons.value);
     const fieldWidth=4*size+6+38;
-    const viewWidth=7*size+12,shapeWidth=3*Math.min(size,(w-126)/11)+4,spinWidth=10*size+16;
+    const viewWidth=7*size+12,shapeWidth=3*Math.min(size,(w-130)/15)+4,spinWidth=12*size+20;
     const rowWidth=viewWidth+38+shapeWidth;
     const compactRow=w<rowWidth+fieldWidth+72;
     const right=w-34-(compactRow?0:fieldWidth);
     const separateRow=compactRow||right<rowWidth+38+spinWidth+320+72;
     const bottom=host.clientHeight-bottomRail()-6-(separateRow?38:0);
     const viewHeight=Math.min(size,(w-82)/7);
-    const above=bottom-viewHeight-6;
+    const above=bottom-viewHeight-36;
     const stacked=compactRow||rowWidth+38+spinWidth+34>right;
     return {compactRow,right,bottom,above,stacked,rowWidth,shapeWidth};
   }

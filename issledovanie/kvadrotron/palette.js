@@ -14,8 +14,17 @@ const kvPalette=(()=>{
  }
  const levels=kvCatalog.levels;
  const parts={frame:'Рамка',fill:'Фон',one:'Бит 1',zero:'Бит 0',field:'Поле'};
- const presets={original:{},gray:{},custom:{}};
- const fields={original:'#101820',gray:'#101010'};
+ const presets={rainbow:{},original:{},gray:{},custom:{}};
+ const fields={rainbow:'#101820',original:'#101820',gray:'#101010'};
+ // От красного к фиолетовому. У обеих шахматок одинаковые тон и насыщенность.
+ const hues=[0,26,50,91,146,178,201,229,273];
+ function spectrum(i,phase){
+  const h=hues[i]/30,l=phase===1 ? .73 : .54,a=.84*Math.min(l,1-l);
+  return toHex([0,8,4].map(n=>{
+   const k=(n+h)%12;
+   return 255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)));
+  }));
+ }
  let saved={};
  try{saved=kvCatalog.start?.palette??JSON.parse(localStorage.getItem(storage))??{}}catch{}
 
@@ -26,6 +35,8 @@ const kvPalette=(()=>{
    const key=n+'-'+p,accent=p===1?'#83BAFF':'#83DEAC';
    const tint=t=>mix('#E7F1FC',accent,t);
    presets.original[key]={frame:tint(i<=1 ? .49 : i%2 ? .62 : .85),fill:mix(fields.original,accent,p===1 ? .28 : .16),one:tint(.49),zero:tint(.49)};
+   const color=spectrum(i,p);
+   presets.rainbow[key]={frame:mix(color,'#FFFFFF',.18),fill:mix(fields.rainbow,color,.24),one:color,zero:color};
    presets.gray[key]=p===1
     ?{frame:'#E5E5E5',fill:'#353535',one:'#FFFFFF',zero:'#AAAAAA'}
     :{frame:'#999999',fill:'#232323',one:'#DDDDDD',zero:'#888888'};
@@ -36,7 +47,7 @@ const kvPalette=(()=>{
    }
   }
  }
- mode.value=['original','gray','custom'].includes(saved.mode)?saved.mode:'original';
+ mode.value=Object.hasOwn(presets,saved.mode)?saved.mode:'rainbow';
  size.value=levels.includes(Number(saved.size))?saved.size:2;
  board.value=saved.board==='2'?'2':'1';
  let part=Object.hasOwn(parts,saved.part)?saved.part:'frame';
@@ -168,5 +179,5 @@ const kvPalette=(()=>{
   for(const [k,v] of Object.entries(data.colors||presets.original))presets.custom[k]={...v};
   show();publish();save();
  }
- return {snapshot,restore,get,original,nativeMix,projection,get field(){return fields[mode.value]}};
+ return {snapshot,restore,get,original,nativeMix,projection,get rainbow(){return mode.value==='rainbow'},get field(){return fields[mode.value]}};
 })();

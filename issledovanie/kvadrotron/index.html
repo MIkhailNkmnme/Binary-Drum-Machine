@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.091</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.092</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=091">
-  <script defer src="catalog.js?v=091"></script>
-  <script defer src="palette.js?v=091"></script>
-  <script defer src="fonts.js?v=091"></script>
-  <script defer src="kvadrotron.js?v=091"></script>
-  <script defer src="panels.js?v=091"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=092">
+  <script defer src="catalog.js?v=092"></script>
+  <script defer src="palette.js?v=092"></script>
+  <script defer src="fonts.js?v=092"></script>
+  <script defer src="kvadrotron.js?v=092"></script>
+  <script defer src="panels.js?v=092"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.091</span></button></h1>
+  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.092</span></button></h1>
   <section class="sq-panel" data-panel="views" id="sq-views-panel" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -85,6 +85,8 @@
         <button type="button" class="btn" data-speed-delta="1" aria-label="Увеличить скорость вращения" aria-keyshortcuts="ArrowRight">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12m-5-5 5 5-5 5"/></svg>
         </button>
+        <button type="button" class="btn" id="sq-symmetry-steps" aria-label="Равные шаги между симметричными ракурсами" aria-pressed="false">Шаг</button>
+        <input type="number" id="sq-symmetry-count" min="1" max="360" step="1" value="12" aria-label="Число шагов на один период симметрии">
       </div>
     </div>
   </section>
@@ -165,6 +167,7 @@
       <p>Стрелка указывает угол с единицей. В каждой фазе 384 ряда и девять уровней.</p>
     </details>
     <a id="sq-example-atlas" target="_blank" rel="noopener">Карта всех рамок от 1×1 до 256×256 ↗</a>
+    <a id="sq-example-rainbow" target="_blank" rel="noopener">3D · Радуга · 32 ряда · Равные шаги ↗</a>
     <a id="sq-example-face-bits" target="_blank" rel="noopener">3D · Цифры на гранях 1×1 · 8 рядов ↗</a>
     <a id="sq-example-transfer" target="_blank" rel="noopener">Кадропуск · Четыре положения единицы ↗</a>
     <a id="sq-example-transfer8" target="_blank" rel="noopener">Кадропуск · Восемь шагов со следами нулей ↗</a>
@@ -258,6 +261,7 @@
   <div id="sq-palette">
     <label for="color-mode">Палитра</label>
     <select id="color-mode">
+      <option value="rainbow">Радуга по уровням</option>
       <option value="original">Исходная</option>
       <option value="gray">ЧБ-серая</option>
       <option value="custom">Своя</option>
