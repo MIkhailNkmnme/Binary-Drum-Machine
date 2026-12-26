@@ -1,4 +1,4 @@
-/* Кватроскоп v0.038 · таблица и пространственные виды. */
+/* Кватроскоп v0.039 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -123,8 +123,8 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-map-nav,#sq-hide-overview{
  position:sticky;top:env(safe-area-inset-top,0px);z-index:2;left:env(safe-area-inset-left,0px)
 }
-#sq-map-nav{display:flex;flex:none;gap:2px;align-self:flex-start}
-#scale-squares-25 :is(#sq-map-nav button,#sq-hide-overview){width:32px;height:32px;margin:0}
+#sq-map-nav{display:flex;gap:2px;align-items:center;grid-area:1 / 1 / 2 / -1;justify-self:center}
+#scale-squares-25 :is(#sq-map-nav>button,#sq-hide-overview){width:32px;height:32px;margin:0}
 .sq-panel{
  position:absolute;z-index:10;max-width:100%;max-height:100%;
  display:flex;flex-direction:column;overflow:hidden;color:var(--foreground);
@@ -548,6 +548,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  display:flex;gap:var(--group-gap);z-index:1000003;--c:#c6b6ff;--group-bg:#1c2739
 }
 #scale-squares-25 #sq-corner button,#scale-squares-25 #sq-catalog button{width:32px;height:32px;font:600 17px/1 system-ui}
+#scale-squares-25[data-maps] #sq-corner button:not([data-mode="grid"]):not(#sq-gear){display:none}
 #scale-squares-25 #sq-corner svg,#sq-catalog svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
 #sq-library{--c:#8ccaff}
 #sq-lock{--c:#ffd975}
@@ -632,23 +633,22 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  gap:5px;padding:4px 8px 8px;margin:0;overflow:auto;
  --c:#89c3ff;--group-bg:#1c3145;--card:#17283a
 }
-#sq-map-bar,#sq-map-bar>div{display:flex;gap:2px;align-items:center}
-#sq-map-nav{grid-area:1 / 1;justify-self:start}
-#sq-map-bar{grid-area:1 / 1 / 2 / -1;justify-self:center;max-width:100%;flex-wrap:wrap;column-gap:10px;justify-content:center}
-@media(max-width:1024px){
- #scale-squares-25 #sq-result:not([data-expanded]){grid-template-rows:32px auto minmax(130px,1fr) auto}
- #sq-result:not([data-expanded]) #sq-map-bar{grid-row:2}
-}
+#sq-map-bar{display:flex;gap:2px;margin-left:6px}
 #scale-squares-25 #sq-map-bar button{width:auto;min-width:32px;height:32px;padding:0 9px;font-size:11px}
-#sq-map-bar>div:nth-child(2){--c:#82deae;--group-bg:#193a38}
 #scale-squares-25 #sq-map-nav #sq-map-expand{font:19px/1 system-ui;--c:#ffc774}
-#sq-map-strip{
+#sq-map-side{
  grid-column:2;grid-row:-3 / -1;min-height:0;display:flex;flex-direction:column;
- align-items:center;overflow-y:auto;overflow-x:hidden;gap:4px;width:116px;
+ justify-content:center;gap:4px;width:116px
+}
+#sq-map-layout{
+ display:grid;grid-template-columns:4fr 5fr 3fr;gap:1px;flex:none;
+ --c:#82deae;--group-bg:#193a38
+}
+#scale-squares-25 #sq-map-layout button{width:100%;height:32px;font-size:10px;white-space:nowrap}
+#sq-map-strip{
+ min-height:0;display:flex;flex-direction:column;align-items:center;overflow-y:auto;overflow-x:hidden;gap:4px;
  overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#466581 #121f2e
 }
-#scale-squares-25 #sq-map-strip button:first-child{margin-top:auto}
-#scale-squares-25 #sq-map-strip button:last-child{margin-bottom:auto}
 #scale-squares-25 #sq-map-strip button{
  position:relative;width:104px;height:88px;display:grid;grid-template-rows:minmax(0,1fr) 18px;
  grid-template-columns:minmax(0,1fr);gap:0;overflow:hidden;padding:0;background:var(--card);
@@ -679,12 +679,13 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-map-details input{width:58px}
 #sq-map-details #sq-info{flex:1 1 180px;font-size:11px}
 #sq-result[data-expanded] #sq-map-stage{grid-column:1/-1;grid-row:2/-1}
-#sq-result[data-expanded] #sq-map-bar,#sq-result[data-expanded] #sq-map-strip,
+#sq-result[data-expanded] #sq-map-bar,#sq-result[data-expanded] #sq-map-side,
 #sq-result[data-expanded] #sq-map-details{display:none}
 @media(max-width:560px),(max-height:520px){
  #scale-squares-25 #sq-map-bar button{min-width:26px;height:28px;padding:0 5px;font-size:10px}
- #sq-map-bar{column-gap:4px}
- #sq-map-strip{width:86px}
+ #sq-map-bar{margin-left:2px}
+ #sq-map-side{width:94px}
+ #scale-squares-25 #sq-map-layout button{height:28px;font-size:9px}
  #scale-squares-25 #sq-map-strip button{width:76px;height:62px;font-size:9px}
  #scale-squares-25 #sq-result{padding-inline:4px}
  #sq-map-details{padding:2px}

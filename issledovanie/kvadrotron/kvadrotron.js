@@ -1,4 +1,4 @@
-// Кватроскоп v0.038 · таблица и пространственные проекции.
+// Кватроскоп v0.039 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -970,6 +970,7 @@ function renderFrames(){
  overview.querySelector('svg[role=img]').replaceChildren(...paths);
 }
 function showEntry(){
+ host.toggleAttribute('data-maps',!result.hidden);
  enter.setAttribute('aria-expanded',String(!result.hidden));
  enter.setAttribute('aria-label',result.hidden?'Перейти в уровень '+target:'К исходной пирамиде');
  const caption=document.createElement('span');
@@ -2559,7 +2560,10 @@ function switchMode(next,keepDirection=false){
  showViewIcon();
  save();
 }
-for(const b of modeButtons)b.onclick=()=>switchMode(b.dataset.mode);
+for(const b of modeButtons)b.onclick=()=>{
+ if(!result.hidden)setResult(false);
+ switchMode(b.dataset.mode);
+};
 axesButton.onclick=()=>{
  if(mode==='grid'){showAxes=true;switchMode('top');return}
  showAxes=!showAxes;selectPlane(null);zoomUI();scheduleSpace();save();
