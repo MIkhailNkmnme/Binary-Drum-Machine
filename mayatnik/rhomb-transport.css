@@ -1150,3 +1150,31 @@
   }
 }
 @keyframes romb-pause-bars {50% {opacity:.18}}
+
+/* A single inward-facing half diamond. Rotate the hit area and both
+   sloping edges together about the midpoint of the open base. */
+#romb-field-actions[data-mobile-edges] .romb-field-action-zone { --romb-edge-angle:180deg; }
+#romb-field-actions[data-mobile-edges] [data-upper-zone] { --romb-edge-angle:0deg; }
+#romb-field-actions[data-mobile-edges] [data-lower-zone="back"] { --romb-edge-angle:-90deg; }
+#romb-field-actions[data-mobile-edges] [data-lower-zone="forward"] { --romb-edge-angle:90deg; }
+#romb-field-actions[data-mobile-edges] .romb-field-shade,
+#romb-field-actions[data-mobile-edges] .romb-field-action::before { display:none; }
+#romb-field-actions[data-mobile-edges] .romb-field-action {
+  z-index:8;
+  width:calc(2 * var(--romb-edge-depth)); height:var(--romb-edge-depth);
+  margin:0 0 0 calc(-1 * var(--romb-edge-depth)); box-sizing:border-box;
+  transform-origin:50% 0; transform:rotate(var(--romb-edge-angle));
+  clip-path:polygon(0 0,100% 0,50% 100%);
+  background:rgb(var(--romb-mark-ink,var(--romb-zone-ink)) / 3%);
+  opacity:1; touch-action:var(--romb-touch-drag,pinch-zoom);
+}
+#romb-field-actions[data-mobile-edges] .romb-field-action::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  width:auto; height:auto; border:0; transform:none;
+  background:rgb(var(--romb-mark-ink,var(--romb-zone-ink)) / var(--romb-tint-outline));
+  clip-path:polygon(0 0,var(--romb-edge-rim) 0,50% calc(100% - var(--romb-edge-rim)),
+    calc(100% - var(--romb-edge-rim)) 0,100% 0,50% 100%);
+}
+#romb-field-actions[data-mobile-edges] .romb-field-action:is(:active,:focus-visible) {
+  background:rgb(var(--romb-mark-ink,var(--romb-zone-ink)) / 24%);
+}

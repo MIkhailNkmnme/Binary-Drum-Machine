@@ -62,7 +62,7 @@
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','720');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','721');
     if (!feed && openingSnapshot) {
       const {code,grid}=openingSnapshot;
       openingSnapshot=null;
@@ -613,8 +613,10 @@
   function syncPageZoom() {
     const scene = rhomb.contentDocument?.getElementById('rhomb-pendulum');
     scene?.toggleAttribute('data-romb-page-zoomed', window.visualViewport?.scale > 1);
+    scene?.dispatchEvent(new Event('romb-hub-viewport'));
   }
   window.visualViewport?.addEventListener('resize', syncPageZoom);
+  window.visualViewport?.addEventListener('scroll', syncPageZoom, {passive:true});
   rhomb.addEventListener('load',()=>{syncPageZoom();sync();setZen(zen);syncLens();syncWatermark();window.HubRhombTriangles?.update();});
   triangle.addEventListener('load',()=>{
     triangleReady=true;

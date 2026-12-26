@@ -2536,8 +2536,8 @@ html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene) #rhomb-pendulum {
 }
 
 /* The return-to-unity control fits in the next gap of the zoom rail
-   when the level commands occupy the full phone width beside it. */
-#rhomb-pendulum:has(#romb-parity-strip[data-rail-below]:not([hidden]))
+   beside the level commands or the right-hand step area. */
+#rhomb-pendulum:has(#romb-parity-strip[data-rail-below]:not([hidden]),#romb-field-actions[data-mobile-edges]:not([hidden]))
     #romb-view-group .romb-zoom-rail > #romb-current-average {
   right:var(--rail-half-step);
   bottom:calc(-1 * var(--rail-half-step));

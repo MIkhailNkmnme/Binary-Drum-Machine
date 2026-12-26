@@ -1492,6 +1492,8 @@
   const mobileDraft = draftTwo && mainTab
     ? window.matchMedia?.(tabletCompat ? "all" : "(max-width: 640px), (max-width: 900px) and (pointer: coarse), (max-width: 1024px) and (max-height: 640px) and (pointer: coarse)")
     : null;
+  const edgeScreen = sharedPlayer && !hubFour && !hubTriangleFeed
+    ? matchMedia("(pointer:coarse), (max-width:640px)") : null;
   if (mobileDraft && window.visualViewport) {
     const updatePageZoom = () => root.toggleAttribute("data-romb-page-zoomed", window.visualViewport.scale > 1.01);
     window.visualViewport.addEventListener("resize", updatePageZoom);
@@ -24886,7 +24888,74 @@
     return row ? row.button.getBoundingClientRect().bottom : 0;
   }
 
+  // The Hub's iframe has its own layout viewport, but only the host knows
+  // which part is on screen after a pinch. Work in the field's CSS coordinates.
+  function positionMobileEdges(physical, dock, upper, lower) {
+    const frame = hubPlayer && window.frameElement;
+    const host = frame ? frame.ownerDocument.defaultView : window;
+    const viewport = host.visualViewport;
+    const offset = frame && frame.getBoundingClientRect();
+    const x = (viewport?.offsetLeft ?? 0) - (offset?.left ?? 0);
+    const y = (viewport?.offsetTop ?? 0) - (offset?.top ?? 0);
+    const scale = viewport?.scale || 1;
+    const left = Math.max(0, physical.left, x);
+    const right = Math.min(innerWidth, physical.right, x + (viewport?.width ?? host.innerWidth));
+    const levels = inkLab?.levels && root.querySelector("#romb-parity-strip[data-on-field]:not([hidden]) > .level-rail");
+    const top = Math.max(0, physical.top, y, upper, topTransport?.topPlay.getBoundingClientRect().bottom || 0,
+      levels ? levels.getBoundingClientRect().bottom : 0);
+    const bottom = Math.min(innerHeight, lower, dock.height ? dock.top : innerHeight,
+      y + (viewport?.height ?? host.innerHeight));
+    const cx = (left + right) / 2, cy = (top + bottom) / 2;
+    // The two sides must remain usable next to the zoom rail at normal scale.
+    const rail = frame ? host.document.getElementById("hubSceneViewButtons") : byId("romb-view-group");
+    let stepRight = right;
+    const railY = cy + (offset?.top ?? 0);
+    // The lens and exact-scale diamonds protrude from the main column.
+    for (const control of frame ? [rail] : [rail, byId("romb-lens"), byId("romb-exact")]) {
+      const box = control?.getBoundingClientRect();
+      if (!box?.width || box.top > railY + 44/scale || box.bottom < railY - 44/scale) continue;
+      const edge = box.left - (offset?.left ?? 0);
+      if (edge > left + 132/scale && edge < stepRight) stepRight = edge - 2/scale;
+    }
+    // A half diamond is 88 × 44 screen pixels. Only shrink on a sliver of field.
+    const depth = Math.max(0, Math.min(44/scale, (stepRight-left)/4, (bottom-top)/4));
+    const anchors = {back:[left,cy], forward:[stepRight,cy], upper:[cx,top], play:[cx,bottom]};
+    for (const button of fieldActionButtons) {
+      const zone = button.parentElement;
+      const [px,py] = anchors[zone.hasAttribute("data-upper-zone") ? "upper" : button.dataset.rombFieldAction];
+      if (zone.hidden !== (depth === 0)) zone.hidden = depth === 0;
+      if (!depth) continue;
+      const style = `--romb-zone-left:${px}px;--romb-zone-top:${py}px;--romb-edge-depth:${depth}px;--romb-edge-rim:${5/scale}px`;
+      if (zone.getAttribute("style") !== style) zone.setAttribute("style",style);
+    }
+  }
+
+  if (edgeScreen) {
+    let queued = false;
+    const updateEdges = () => {
+      if (queued || fieldActions.hidden || !fieldActions.hasAttribute("data-mobile-edges")) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        if (fieldActions.hidden || fieldActions.parentElement !== fieldStage ||
+            !fieldActions.hasAttribute("data-mobile-edges")) return;
+        const rect = fieldTurn?.physicalRect() ?? canvas.getBoundingClientRect();
+        positionMobileEdges(rect, play.getBoundingClientRect(), upperPlayerStart(),
+          lowerActionLimit(rect.bottom,innerHeight));
+      });
+    };
+    // Move just the four buttons while panning an enlarged page, even on pause.
+    for (const target of [window,window.visualViewport]) {
+      target?.addEventListener("resize",updateEdges,{passive:true});
+      target?.addEventListener("scroll",updateEdges,{passive:true});
+    }
+    if (hubPlayer) root.addEventListener("romb-hub-viewport",updateEdges);
+    edgeScreen.addEventListener?.("change",redraw);
+  }
+
   function positionFieldActions(rect, field, dimensions, sideWorkspace = false, projection = null, stripBox = null) {
+    const edgeMode = !sideWorkspace && edgeScreen && (edgeScreen.matches || mobileDraft?.matches);
+    fieldActions.toggleAttribute("data-mobile-edges", !!edgeMode);
     const stripTop = stripBox?.playerTop;
     const inStrip = Number.isFinite(stripTop);
     const dock = field && play.getBoundingClientRect();
@@ -24945,7 +25014,7 @@
     // Continue only the two lower edges hidden behind the player strip.
     // Use the same width and stretch as the large play button, in viewport pixels.
     let playEdges = "";
-    if (draftTwo && !sideWorkspace && diameter > 0 && dock?.height && playEnd > dock.top) {
+    if (!edgeMode && draftTwo && !sideWorkspace && diameter > 0 && dock?.height && playEnd > dock.top) {
       const rise = Math.min(lowerHeight / 2, playEnd - dock.top);
       const run = rise * diameter / lowerHeight;
       playEdges = `M${axis-run} ${playEnd-rise} L${axis} ${playEnd} L${axis+run} ${playEnd-rise}`;
@@ -24970,7 +25039,8 @@
       fieldStage.style.setProperty("--strip-frame-clip",stripClip(stripBox,field));
     fieldActions.hidden = false;
     fieldStage.toggleAttribute("data-romb-field-actions", !sideWorkspace);
-    for (const button of fieldActionButtons) {
+    if (edgeMode) positionMobileEdges(physical, dock, rowBottom, sideEnd);
+    else for (const button of fieldActionButtons) {
       const zone = button.parentElement;
       const upper=zone.hasAttribute("data-upper-zone");
       const [x,y,edge,end] = zones[upper ? "upper" : button.dataset.rombFieldAction];
