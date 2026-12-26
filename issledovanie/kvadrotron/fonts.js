@@ -1,7 +1,7 @@
 // Шрифты «Ромба-2». Выбор Кватроскопа хранится отдельно.
 const kvFonts=(()=>{
  const host=document.getElementById('scale-squares-25');
- const key='kvadrotron:type';
+ const key=kvCatalog.namespace+'type';
  const faces=[...host.querySelectorAll('[data-face]')];
  const styles=[...host.querySelectorAll('[data-compress]')];
  const masters={normal:'',mini:' Mini',micro:' Micro'};

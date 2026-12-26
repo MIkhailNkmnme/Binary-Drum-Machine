@@ -4,7 +4,7 @@
   const host=document.getElementById('scale-squares-25');
   // 1 px разделитель, шаг 4, знак 16, ручки 32. Размер включает обе стороны рамки.
   const buttons=host.querySelector('#sq-buttons');
-  const sizeKey='kvadrotron:buttons';
+  const sizeKey=kvCatalog.namespace+'buttons';
   try{
     const side=kvCatalog.start?.buttons??localStorage.getItem(sizeKey);
     if(['16','32','64','128'].includes(side))buttons.value=side;
@@ -102,6 +102,7 @@
     const label=(b.getAttribute('aria-label')||b.textContent).trim().replace(/\s+/g,' ');
     if(shortNames[b.id])return shortNames[b.id];
     if(b.dataset.alternate)return label.split(' · ')[0];
+    if(b.dataset.shape==='single')return '3D из таблицы';
     if(b.dataset.shape||b.dataset.mapLayout)return b.textContent.trim();
     if(b.closest('#sq-axis-planes'))return label.split(' · ').slice(0,2).join(' · ');
     if(b.closest('#sq-corner'))return label.match(/«([^»]+)»/)?.[1]||label;
@@ -240,7 +241,7 @@
   const compact=matchMedia('(max-width: 1080px), (max-height: 530px)');
   const corner=host.querySelector('#sq-corner'),gear=host.querySelector('#sq-gear');
   const rail=host.querySelector('#sq-rail');
-  const edges=['right','left','top','bottom'],edgeKey='kvadrotron:rail-edge';
+  const edges=['right','left','top','bottom'],edgeKey=kvCatalog.namespace+'rail-edge';
   let edge='right';
   try{
     const preferred=kvCatalog.start?.panels?.rail??localStorage.getItem(edgeKey);
@@ -263,24 +264,23 @@
   const space=host.querySelector('#sq-space');
   const portrait=()=>host.clientWidth<=host.clientHeight;
   const views=host.querySelector('#sq-views-panel'),rotation=host.querySelector('#sq-rotation-panel');
-  const shapes=host.querySelector('#sq-shapes-panel');
   const player=host.querySelector('#sq-player-panel');
-  const bottomPanels=[views,shapes,rotation,player];
+  const bottomPanels=[views,rotation,player];
+  const viewKey=views.querySelector('[data-mode="top"]');
   // Резервируем места даже для скрытых групп. Координаты перехода в 3D
   // сохраняются при смене режима и сворачивании соседних панелей.
   function bottomLayout(){
     const w=host.clientWidth,size=Number(buttons.value);
     const fieldWidth=4*size+6+38;
-    const viewWidth=views.offsetWidth||7*Math.min(size,26)+12,shapeWidth=3*Math.min(size,(w-130)/15)+4,spinWidth=12*size+20;
-    const rowWidth=viewWidth+38+shapeWidth;
+    const rowWidth=views.offsetWidth||Math.max(170,7*Math.min(size,26)+6),spinWidth=12*size+20;
     const compactRow=w<rowWidth+fieldWidth+72;
     const right=w-34-(compactRow?0:fieldWidth);
-    const separateRow=compactRow||right<rowWidth+38+spinWidth+320+72;
+    const separateRow=compactRow||right<rowWidth+38+spinWidth+353+72;
     // С учётом второго ряда плеера и места под замок у кнопки ракурса.
     const bottom=host.clientHeight-bottomRail()-6-(separateRow?Math.max(65,player.offsetHeight)+6:0);
     const stacked=compactRow||rowWidth+38+spinWidth+34>right;
-    const above=bottom-Math.min(size,(w-130)/15)-46;
-    return {compactRow,right:stacked?w-40:right,bottom,above,stacked,rowWidth,shapeWidth};
+    const above=bottom-Math.min(size,(w-92)/12)-46;
+    return {compactRow,right:stacked?w-40:right,bottom,above,stacked,rowWidth};
   }
   const topPanels=panels.filter(p=>['levels','build','section'].includes(p.dataset.panel));
   const docked=p=>!p.hidden&&p.hasAttribute('data-docked');
@@ -291,10 +291,10 @@
     const bottomSpace=host.clientHeight-fieldPanel.offsetTop;
     const fieldAtBottom=space.hidden&&!fieldPanel.hidden
       &&bottomSpace<=fieldPanel.offsetHeight+bottomRail()+1;
-    // Кольца лежат над полем. Резервируем только нижнюю строку ракурсов.
+    // Кольца лежат над полем. Резервируем высоту одной кнопки ракурса.
     const lower=Math.max(bottomRail(),...bottomPanels.map(p=>{
       if(!docked(p))return 8;
-      const top=p===views?p.offsetTop+p.offsetHeight-p.querySelector('.sq-tray').offsetHeight:p.offsetTop;
+      const top=p===views?p.offsetTop+p.offsetHeight-viewKey.offsetHeight:p.offsetTop;
       return host.clientHeight-top+6;
     }),
       fieldAtBottom?bottomSpace+4:0);
@@ -351,7 +351,7 @@
   }
   const buttonId=b=>b.id||b.dataset.mode||b.dataset.shape||'wave'+b.dataset.wave;
   const relayout=new Map();
-  const cornerKey='kvadrotron:corner-buttons';
+  const cornerKey=kvCatalog.namespace+'corner-buttons';
   const docks=kvCatalog.positions.corner={};
   let moving=null,skipClick=null;
   function pinButton(b,place){
@@ -530,7 +530,7 @@
     const toTop=preferred?.below!=null&&Math.min(above,below)>=height?preferred.below:above>below;
     let x=toLeft?r.left-width:r.right,y=toTop?r.top-height:r.bottom;
     if(panel===rotation){
-      const others=[views,shapes].filter(p=>!p.hidden).map(p=>p.getBoundingClientRect());
+      const others=[views,fieldTitle].filter(p=>!p.hidden).map(p=>p.getBoundingClientRect());
       const free=(a,b)=>others.every(other=>a+width<=other.left||a>=other.right||b+height<=other.top||b>=other.bottom);
       if(!free(x,y)){
         const otherX=toLeft?r.right:r.left-width,otherY=toTop?r.bottom:r.top-height;
@@ -538,7 +538,7 @@
         else if(Math.min(above,below)>=height&&free(x,otherY))y=otherY;
       }
     }
-    if(panel.dataset.panel==='section'||panel===shapes){
+    if(panel.dataset.panel==='section'){
       panel.toggleAttribute('data-from-right',x<r.left);
       panel.toggleAttribute('data-from-bottom',y<r.top);
     }
@@ -679,7 +679,7 @@
     const toggle=panel.querySelector('.sq-toggle');
     const tray=panel.querySelector('.sq-tray');
     // Прежние координаты остаются в отдельном ключе. Новые запоминаются после перетаскивания.
-    const key=()=> 'kvadrotron:panel:layout2:'+id+(compact.matches?(portrait()?':portrait':':landscape'):':wide');
+    const key=()=> kvCatalog.namespace+'panel:layout2:'+id+(compact.matches?(portrait()?':portrait':':landscape'):':wide');
     const initial=()=>({
       x:1,y:id==='scale'?1:0,docked:headerless,
       closed:!headerless&&compact.matches
@@ -707,19 +707,15 @@
           }
         }
       }else{
-        const {right,bottom,above,stacked,rowWidth,shapeWidth}=bottomLayout();
+        const {right,bottom,above,stacked,rowWidth}=bottomLayout();
         // На узком экране держим объединённую панель выше остальных рядов.
         if(panel===player){
           x=34;y=height-panel.offsetHeight-4;
         }else if(panel===views){
-          x=stacked?Math.max(34,right-panel.offsetWidth):right-shapeWidth-38-panel.offsetWidth;
+          x=Math.max(34,right-panel.offsetWidth);
           y=(stacked?above:bottom)-panel.offsetHeight;
-        }else if(panel===shapes){
-          x=right-panel.offsetWidth;
-          y=bottom-panel.offsetHeight;
         }else{
-          const before=stacked?shapeWidth:rowWidth;
-          x=right-before-38-panel.offsetWidth;
+          x=right-(stacked?0:rowWidth+38)-panel.offsetWidth;
           y=bottom-panel.offsetHeight;
         }
       }
@@ -751,7 +747,7 @@
       anchor.style.left=(x-bar.left)+'px';anchor.style.top=(y-bar.top)+'px';
     }
     function attachCorner(right,below){
-      if(id!=='section'&&panel!==shapes)return;
+      if(id!=='section')return;
       panel.toggleAttribute('data-from-right',right);
       panel.toggleAttribute('data-from-bottom',below);
     }

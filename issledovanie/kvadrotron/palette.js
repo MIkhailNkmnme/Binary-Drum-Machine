@@ -4,7 +4,7 @@ const kvPalette=(()=>{
  const byId=id=>document.getElementById(id);
  const host=byId('scale-squares-25'),mode=byId('color-mode');
  const size=byId('color-size'),board=byId('color-board'),hex=byId('color-hex');
- const storage='kvadrotron:palette:v1';
+ const storage=kvCatalog.namespace+'palette:v1';
  const valid=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
  const rgb=v=>v.slice(1).match(/../g).map(x=>parseInt(x,16));
  const toHex=v=>'#'+v.map(n=>Math.round(n).toString(16).padStart(2,'0')).join('').toUpperCase();
@@ -47,7 +47,7 @@ const kvPalette=(()=>{
    }
   }
  }
- mode.value=Object.hasOwn(presets,saved.mode)?saved.mode:'rainbow';
+ mode.value=Object.hasOwn(presets,saved.mode)?saved.mode:kvCatalog.classic?'original':'rainbow';
  size.value=levels.includes(Number(saved.size))?saved.size:2;
  board.value=saved.board==='2'?'2':'1';
  let part=Object.hasOwn(parts,saved.part)?saved.part:'frame';

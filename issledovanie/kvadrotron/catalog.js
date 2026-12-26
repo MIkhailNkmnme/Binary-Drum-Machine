@@ -2,12 +2,14 @@
 const kvCatalog=(()=>{
  'use strict';
  const id=s=>document.getElementById(s);
- const storage='kvadrotron:catalog:v1',prefix='#kv1=';
+ const classic=document.documentElement.dataset.edition!=='quarters';
+ const namespace=classic?'kvadrotron:classic:':'kvadrotron:';
+ const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=104';
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=139':'?v=138');
  const local=location.href.split(/[?#]/)[0];
- const home=location.protocol==='file:'?local:site;
+ const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
  const phases=new Map();
  for(const board of [1,2]){
@@ -75,11 +77,35 @@ const kvCatalog=(()=>{
   return state;
  }
  let initial=null,badLink=false;
- const examples=['#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const classicStart={mode:'space',shape:'cross',rowLimit:4,level:0,layerMask:3,
+  stepMode:'half',rule:'parity',frameMasks:[0,3,0,0,0,0,0,0,0],target:2,
+  direction:'',yaw:-.42,pitch:.38,showAxes:false,faceOpacity:1,
+  zoom:Math.max(1,Math.min(48,Math.floor((innerWidth-160)/8),Math.floor((innerHeight-160)/5)))};
+ const examples=['#cross2','#table2','#direct2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'rainbow'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
     frameMasks:[3,0,0,0,0,0,0,0],stepMode:'half',rule:'any',showAxes:true,faceOpacity:1}}};
+  if(['#units4','#even4','#cubes4','#front4','#levels4'].includes(location.hash)){
+   const mode=['#cubes4','#levels4'].includes(location.hash)?'space':location.hash==='#front4'?'front':'grid';
+   initial.name=mode==='grid'?'Единицы в рамках 2×2':'3D из таблицы · 4 ряда';
+   Object.assign(initial.build.modelContent,{mode,shape:'single',direction:'',yaw:-.5,pitch:.28,rowLimit:4,layerMask:location.hash==='#even4'?2:3,
+    frameMasks:[3,0,0,0,0,0,0,0,0],target:1,showAxes:false,faceBits:true,
+    zoom:Math.max(1,Math.min(48,Math.floor((innerWidth-160)/8),Math.floor((innerHeight-160)/5))),
+    hideLeft:true,left:false,right:false,rule:'parity'});
+   if(location.hash==='#levels4'){
+    initial.name='3D из таблицы · уровни 1, 2 и 4';
+    Object.assign(initial.build.modelContent,{frameMasks:[3,3,3,0,0,0,0,0,0],target:4,rule:'any'});
+   }
+   initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
+  }
+  if(['#cross2','#table2','#direct2'].includes(location.hash)){
+   initial.name=({'#cross2':'Крест','#table2':'Таблица','#direct2':'3D из таблицы'})[location.hash]+' · Уровень 2';
+   initial.palette.mode='original';
+   initial.build.modelContent={...classicStart,mode:location.hash==='#table2'?'grid':'space',
+    shape:location.hash==='#cross2'?'cross':'single'};
+   initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
+  }
   if(location.hash==='#rainbow32'){
    initial.name='Радуга · 32 ряда · Равные шаги';
    Object.assign(initial.build.modelContent,{rowLimit:32,frameMasks:[3,3,3,3,3,3,0,0,0],target:32,faceBits:true,
@@ -180,11 +206,15 @@ const kvCatalog=(()=>{
    Object.assign(initial.build.modelContent,{growDown:true,reflect:true,planeName:'YZ',planeEdge:1,
     mirrorMasks:[3,0,0,0,0,0,0,0],direction:'xz++'});
   }
+  // Примеры таблицы открываются в прямом 3D. Для демонстраций креста
+  // и разнесённых слоёв сохранены их собственные режимы.
+  const model=initial.build.modelContent;
+  if((model.mode==='grid'&&model.shape==='cross')||location.hash==='#bits8')model.shape='single';
  }else if(location.hash.startsWith(prefix)){
   try{initial=decode(location.hash.slice(prefix.length))}catch{badLink=true}
  }
  // При F5 продолжить работу именно этой вкладки, включая пример из ссылки.
- const resumeKey='kvadrotron:reload',openedURL=location.href;
+ const resumeKey=namespace+'reload',openedURL=location.href;
  let resume=null;
  try{
   const record=JSON.parse(sessionStorage.getItem(resumeKey));
@@ -192,7 +222,7 @@ const kvCatalog=(()=>{
   if(performance.getEntriesByType('navigation')[0]?.type==='reload'&&record?.url===location.href&&record.state?.build)
    resume=record.state;
  }catch{}
- const api={initial,resume,start:resume??initial,positions:{}};
+ const api={classic,classicStart,namespace,initial,resume,start:resume??initial,positions:{}};
  // В отдельной вкладке произвольный размер занимает место следующей степени двойки.
  function levelsFor(n){
   const levels=[1,2,4,8,16,32,64,128,256];
