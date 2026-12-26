@@ -175,6 +175,25 @@
   const compact=matchMedia('(max-width: 1080px), (max-height: 530px)');
   const corner=host.querySelector('#sq-corner'),gear=host.querySelector('#sq-gear');
   const rail=host.querySelector('#sq-rail');
+  const edges=['right','left','top','bottom'],edgeKey='kvadrotron:rail-edge';
+  let edge='right';
+  try{
+    const preferred=kvCatalog.initial?.panels?.rail??localStorage.getItem(edgeKey);
+    if(edges.includes(preferred))edge=preferred;
+  }catch{}
+  const railWidth=side=>edge===side?rail.offsetWidth+6:0;
+  const topRail=()=>edge==='top'?rail.offsetTop+rail.offsetHeight+4:0;
+  const bottomRail=()=>edge==='bottom'?host.clientHeight-rail.offsetTop+4:0;
+  function positionRail(){
+    host.dataset.rail=edge;
+    kvCatalog.positions.rail=edge;
+    const left=(host.clientWidth-rail.offsetWidth)/2;
+    const header=Math.max(left<fieldTitle.offsetLeft+fieldTitle.offsetWidth?fieldTitle.offsetTop+fieldTitle.offsetHeight:0,
+      host.clientWidth-left>corner.offsetLeft?corner.offsetTop+corner.offsetHeight:0);
+    host.style.setProperty('--rail-head',header+'px');
+    host.style.setProperty('--rail-clear',topRail()+'px');
+  }
+  positionRail();
   const fieldPanel=host.querySelector('[data-panel="scale"]');
   const portrait=()=>host.clientWidth<=host.clientHeight;
   const bottomViews=()=>portrait()||Number(buttons.value)>32;
@@ -182,20 +201,33 @@
   const docked=p=>!p.hidden&&p.hasAttribute('data-docked');
   function fieldInsets(){
     const views=panels.find(p=>p.dataset.panel==='views');
-    const top=Math.max(corner.offsetTop+corner.offsetHeight+4,
+    const top=Math.max(topRail(),corner.offsetTop+corner.offsetHeight+4,
       ...[levels,build].map(p=>docked(p)?p.offsetTop+p.offsetHeight+6:0));
     const dockedViews=!views.hidden&&views.hasAttribute('data-docked');
-    const lower=bottomViews()&&dockedViews?host.clientHeight-views.offsetTop+6:8;
-    const right=!bottomViews()&&dockedViews?host.clientWidth-views.offsetLeft+6:rail.offsetWidth+6;
+    const lower=Math.max(bottomRail(),bottomViews()&&dockedViews?host.clientHeight-views.offsetTop+6:8);
+    const right=!bottomViews()&&dockedViews?host.clientWidth-views.offsetLeft+6:railWidth('right');
     const room=host.clientHeight-top-lower;
     host.style.setProperty('--field-top',(room>=64?top:0)+'px');
     host.style.setProperty('--field-bottom',(room>=64?lower:0)+'px');
+    host.style.setProperty('--field-left',railWidth('left')+'px');
     host.style.setProperty('--field-right',(right<host.clientWidth/2?right:38)+'px');
   }
   let insetFrame;
   function refreshInsets(){
     if(!insetFrame)insetFrame=requestAnimationFrame(()=>{insetFrame=0;fieldInsets()});
   }
+  function arrangeRail(){
+    positionRail();
+    host.dispatchEvent(new Event('railchange'));
+    refreshInsets();
+  }
+  host.addEventListener('cyclerail',()=>{
+    edge=edges[(edges.indexOf(edge)+1)%edges.length];
+    if(!kvCatalog.initial)try{localStorage.setItem(edgeKey,edge)}catch{}
+    arrangeRail();
+  });
+  const railObserver=new ResizeObserver(arrangeRail);
+  for(const el of [host,rail,corner,fieldTitle])railObserver.observe(el);
   let front=20;
   for(const panel of panels){
     const id=panel.dataset.panel;
@@ -226,7 +258,7 @@
     });
     function dock(){
       const free=host.clientWidth-panel.offsetWidth;
-      const height=host.clientHeight;
+      const height=host.clientHeight-bottomRail();
       let x,y;
       if(topPanel){
         // Центр поля с учётом полосы сборки слева.
@@ -246,9 +278,10 @@
           ?Math.max(32,Math.min(fieldPanel.offsetHeight,height-fieldPanel.offsetTop)):32;
         y=Math.max(0,height-panel.offsetHeight-bottom-8);
       }else{
-        x=Math.max(0,free-rail.offsetWidth-(compact.matches?6:32));
+        x=Math.max(0,free-railWidth('right')-(compact.matches?0:26));
         y=Math.max(0,Math.round((height-panel.offsetHeight)/2));
       }
+      y=Math.max(topRail(),y);
       panel.style.left=x+'px';
       panel.style.top=y+'px';
       panel.style.right=panel.style.bottom='auto';
@@ -263,9 +296,9 @@
     const area=()=>{
       const w=Math.max(0,host.clientWidth-panel.offsetWidth);
       const x=Math.round(w*pos.x);
-      const top=Math.max(id==='settings'||x+panel.offsetWidth>corner.offsetLeft?corner.offsetTop+corner.offsetHeight+2:0,
+      const top=Math.max(topRail(),id==='settings'||x+panel.offsetWidth>corner.offsetLeft?corner.offsetTop+corner.offsetHeight+2:0,
         x<fieldTitle.offsetLeft+fieldTitle.offsetWidth?fieldTitle.offsetTop+fieldTitle.offsetHeight:0);
-      return [w,Math.max(0,host.clientHeight-handle.offsetHeight-top),top];
+      return [w,Math.max(0,host.clientHeight-bottomRail()-handle.offsetHeight-top),top];
     };
     function layout(){
       if(panel.hidden)return;
@@ -276,9 +309,9 @@
       if(pos.docked){dock();return}
       if(headerless){
         const [w,,top]=area();
-        panel.style.maxHeight='calc(100% - '+top+'px)';
+        panel.style.maxHeight='calc(100% - '+(top+bottomRail())+'px)';
         panel.style.left=Math.round(w*pos.x)+'px';
-        panel.style.top=(top+Math.round(pos.y*Math.max(0,host.clientHeight-panel.offsetHeight-top)))+'px';
+        panel.style.top=(top+Math.round(pos.y*Math.max(0,host.clientHeight-bottomRail()-panel.offsetHeight-top)))+'px';
         panel.style.right=panel.style.bottom='auto';
         return;
       }
@@ -290,7 +323,7 @@
       panel.style.maxHeight=(handle.offsetHeight+(up?above:below))+'px';
       panel.style.left=Math.round(w*pos.x)+'px';
       panel.style.top=up?'auto':(top+above)+'px';
-      panel.style.bottom=up?below+'px':'auto';
+      panel.style.bottom=up?(below+bottomRail())+'px':'auto';
       panel.style.right='auto';
     }
     function fold(){
@@ -404,6 +437,7 @@
     });
     observer.observe(panel);observer.observe(host);observer.observe(fieldTitle);
     if(headerless)observer.observe(tray.firstElementChild);
+    host.addEventListener('railchange',layout);
     if(id==='views')observer.observe(fieldPanel);
     if(topPanel){
       observer.observe(corner);

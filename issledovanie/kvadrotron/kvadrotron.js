@@ -1,4 +1,4 @@
-// Кватроскоп v0.037 · таблица и пространственные проекции.
+// Кватроскоп v0.038 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -3256,7 +3256,10 @@ window.addEventListener('keydown',e=>{
  }
 },true);
 const panButton=host.querySelector('#sq-pan');
-let panDrag=null,panMoved=false;
+let panDrag=null,panMoved=false,panTimer=0;
+function cancelPanClick(){
+ clearTimeout(panTimer);panTimer=0;
+}
 panButton.onpointerdown=e=>{
  if(e.button!==0||!e.isPrimary||panDrag||orbit||grab)return;
  const scroll=mode==='grid'&&!zoom?scroller:null;
@@ -3270,6 +3273,7 @@ panButton.onpointermove=e=>{
  if(!g||g.id!==e.pointerId)return;
  const dx=e.clientX-g.x,dy=e.clientY-g.y;
  if(!panMoved&&Math.hypot(dx,dy)<(e.pointerType==='touch'?7:4))return;
+ if(!panMoved)cancelPanClick();
  panMoved=true;
  previewPan(g,dx,dy);
 };
@@ -3286,9 +3290,16 @@ panButton.onpointerup=e=>{
 panButton.onpointercancel=panButton.onlostpointercapture=e=>{
  if(panDrag?.id===e.pointerId)endPanButton(false);
 };
-window.addEventListener('blur',()=>endPanButton(false));
+window.addEventListener('blur',()=>{cancelPanClick();endPanButton(false)});
 panButton.onclick=e=>{
- if(panMoved&&e.detail)return;
+ if(!e.detail&&!e.pointerType){cancelPanClick();resetFieldPosition();return}
+ if(panMoved)return;
+ if(panTimer){
+  cancelPanClick();
+  host.dispatchEvent(new Event('cyclerail'));
+ }else panTimer=setTimeout(()=>{panTimer=0;resetFieldPosition()},350);
+};
+function resetFieldPosition(){
  if(mode!=='grid'){centerField(pan3);scheduleSpace();save();return}
  centerField(pan2);
  if(zoom){
@@ -3300,7 +3311,7 @@ panButton.onclick=e=>{
   host.dispatchEvent(new Event('positionsync'));positionGrid();
  }
  save();
-};
+}
 // Одиночный Ctrl заменяет щелчок. До отпускания оставляем свободными все сочетания.
 let pointer=null,ctrlGesture=null;
 function underPointer(){
