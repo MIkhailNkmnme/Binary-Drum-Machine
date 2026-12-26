@@ -679,6 +679,8 @@
   const overviewContext = !hubScene && !hubFour ? overviewCanvas?.getContext("2d") : null;
   const salutDemo = draftTwo && query.get("salut")==="1" && window.parent===window;
   const soundDemo = draftTwo && window.parent===window && !location.hash && query.get("sound")==="3550";
+  const kvDemo = draftTwo && window.parent===window && !location.hash &&
+    ["grid","xor","and","xnor"].includes(query.get("kvgrid")) ? query.get("kvgrid") : "";
   const copyDemo = draftTwo && window.parent===window && !location.hash && query.get("copies")==="256-64";
   const triangleDemo = fourTips && window.parent === window && !location.hash && query.has("triangles") &&
     validSize(Number(query.get("triangles"))) && Number(query.get("triangles")) <= tipLimit;
@@ -686,8 +688,8 @@
   let pendingFour=copyDemo;
   const fieldCopy=draftTwo && query.get("fieldCopy")==="1";
   const builderFieldId="@current-field";
-  const storageKey = fieldCopy ? "zerk_mayatnik_rhomb_draft_two.fieldCopy" : walkDemo ? "zerk_mayatnik_rhomb_draft_two.walk512" : hubPreset ? "zerk_hub_preset_"+hubPreset : triangleDemo ? "zerk_mayatnik_rhomb_draft_two.triangles" : copyDemo ? "zerk_mayatnik_rhomb_draft_two.copies256" : soundDemo ? "zerk_mayatnik_rhomb_draft_two.sound3550" : salutDemo ? "zerk_mayatnik_rhomb_draft_two.salut" : draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
-  const reloadKey = fieldCopy || walkDemo || copyDemo || soundDemo || triangleDemo ? storageKey+".reload" : draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
+  const storageKey = kvDemo ? "zerk_mayatnik_rhomb_draft_two.kvgrid."+kvDemo : fieldCopy ? "zerk_mayatnik_rhomb_draft_two.fieldCopy" : walkDemo ? "zerk_mayatnik_rhomb_draft_two.walk512" : hubPreset ? "zerk_hub_preset_"+hubPreset : triangleDemo ? "zerk_mayatnik_rhomb_draft_two.triangles" : copyDemo ? "zerk_mayatnik_rhomb_draft_two.copies256" : soundDemo ? "zerk_mayatnik_rhomb_draft_two.sound3550" : salutDemo ? "zerk_mayatnik_rhomb_draft_two.salut" : draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
+  const reloadKey = kvDemo || fieldCopy || walkDemo || copyDemo || soundDemo || triangleDemo ? storageKey+".reload" : draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
   // Only the dedicated same-origin player needs the full second-draft renderer.
   // Hub layers, comparison panes and the wallpaper engine retain their own modes.
   const stackPane=draftTwo && query.get("player")==="stack" && window.frameElement?.hasAttribute("data-romb-stack-pane");
@@ -1670,7 +1672,7 @@
   let coinFrameInfo, recording;
   let liveRecorder;
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
-  let cellSound;
+  let cellSound, kvGrid;
   let field, depth, frame, column, branches, routeWrap;
   let fieldMask, maskRun=0;
   let builder, beforeBuilder, builderCamera, pendingBuilderScroll;
@@ -14688,6 +14690,13 @@
       if (builder?.active && !raster.unfold && !wholeStudy && !rhombLayout && !view.gifCrop.enabled) {
         builder.paint(context,frame,{x:raster.x,y:raster.y,scale,ratio,square:options.square,originX:fieldColumns().origin,playing:playing || !!pending});
       } else builder?.hideMaps();
+      if (kvGrid?.active && !compare && !wholeStudy && !rhombLayout && !stripBox?.mixOnly &&
+          !raster.unfold && !raster.bounds.rowMap && !view.gifCrop.enabled && !privateRunDepth) {
+        const tips=sourceRhombs(false);
+        const point=tips.find(p=>p.half!=="lower") ?? tips[0];
+        if (point) kvGrid.paint(context,{field,depth,point,raster,origin:fieldColumns().origin,
+          scale,ratio,square:options.square,ink:colorWords});
+      }
       const scanLine=cellSound?.line.active && !privateRunDepth && !recording && !liveRecorder?.active;
       const scanField=scanLine && hasMainField && !stripBox?.column && !view.gifCrop.enabled;
       if (scanLine && !scanField) cellSound.line.scan(null);
@@ -29487,6 +29496,15 @@
           sourceFrame:256,sourceLap:0,sources:[{frame:256,lap:0}],controlSource:null,direction:"down",wrapRows:false}
       });
       restore(sharedScene.settings);
+    } else if (kvDemo && mainTab && !reloadScene) {
+      sharedScene=validateSharedScene({
+        version:2,frame:1,lap:0,fitWindow:true,routes:Array.from({length:5},()=>[[0,false]]),
+        settings:{rows:512,factor:2,heightFactor:2,horizontalMotion:"off",verticalMotion:"off",
+          singleMiddleRow:true,middleRowMode:"single",triangleOnly:false,triangleSide:"both",
+          vertexRoute:"ordinary",buildMode:"xor",step:1,speed:30,showOverview:false,
+          showFieldAxisA:false,showStatistics:false,showFrameInfo:false,plainReducedZoom:true}
+      });
+      restore(sharedScene.settings);
     } else if (soundDemo) {
       // Start before the first rising edge. Only the initial conditions are
       // stored here. The normal engine generates every bit and every interval.
@@ -30647,6 +30665,10 @@
           }
         });
       }
+    }
+    if (draftTwo && mainTab && !scenePlayer && !inline && !hubScene && !hubFour && window.RhombKvadroskop) {
+      kvGrid=window.RhombKvadroskop.mount({group:byId("romb-field-view-group"),storageKey,
+        demo:kvDemo, popup:mountPickerPopup,redraw});
     }
     moveZoomToView(byId("romb-field-view-group"));
     if (draftTwo && mainTab && !scenePlayer && !inline) {
