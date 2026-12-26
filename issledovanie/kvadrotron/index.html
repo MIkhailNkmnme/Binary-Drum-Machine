@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.026</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.027</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=026">
-  <script defer src="catalog.js?v=026"></script>
-  <script defer src="palette.js?v=026"></script>
-  <script defer src="fonts.js?v=026"></script>
-  <script defer src="kvadrotron.js?v=026"></script>
-  <script defer src="panels.js?v=026"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=027">
+  <script defer src="catalog.js?v=027"></script>
+  <script defer src="palette.js?v=027"></script>
+  <script defer src="fonts.js?v=027"></script>
+  <script defer src="kvadrotron.js?v=027"></script>
+  <script defer src="panels.js?v=027"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title">Кватроскоп <span>· v0.026</span></h1>
+  <h1 class="sq-field-title">Кватроскоп <span>· v0.027</span></h1>
   <section class="sq-panel" data-panel="views" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -45,6 +45,12 @@
     </div>
   </section>
   <div id="sq-corner" role="group" aria-label="Построение">
+    <button type="button" class="btn" id="sq-left-toggle" aria-label="Скрыть левую таблицу" title="Скрыть левую таблицу" aria-pressed="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14"/><path d="M8 3v14M2 8h6M2 12h6"/><path class="fold-arrow" d="m14.5 7-3 3 3 3"/></svg>
+    </button>
+    <button type="button" class="btn" id="sq-levels-toggle" aria-label="Свернуть уровни" title="Свернуть уровни" aria-expanded="true" aria-controls="controls-levels">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 12h16M2 16h16"/><path class="fold-arrow" d="m5 8 5-5 5 5"/></svg>
+    </button>
     <button type="button" class="btn" id="sq-lock" aria-pressed="false" aria-label="Зафиксировать построение" title="Зафиксировать построение">
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="9"/><path d="M10 12v3M6 9V6a4 4 0 0 1 8 0"/><path class="locked" d="M14 6v3"/></svg>
     </button>

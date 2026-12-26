@@ -1,4 +1,4 @@
-/* Кватроскоп v0.026 · таблица и пространственные виды. */
+/* Кватроскоп v0.027 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -443,9 +443,11 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 
 #sq-space-margin{position:absolute;inset:0;z-index:0;touch-action:none;cursor:move}
-/* В мобильном обзоре оставляем поле между закреплёнными пультами. */
+#scale-squares-25 :is(#sq-zoom,#sq-space){overflow:hidden;touch-action:none}
+#scale-squares-25 .table-responsive{touch-action:pan-x pan-y}
+/* Размер поля не скачет при переходе от обзора к крупному масштабу. */
 @media (max-width:1080px), (max-height:530px){
- #scale-squares-25 :is(#sq-zoom[data-fit],#sq-space){
+ #scale-squares-25 :is(#sq-zoom,#sq-space){
   inset:var(--field-top,0px) var(--field-right,0px) var(--field-bottom,0px) 0;
   overflow:hidden
  }
@@ -655,3 +657,16 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-branch-rows::-webkit-inner-spin-button,#sq-branch-rows::-webkit-outer-spin-button{appearance:none}
 #sq-branch-count{grid-column:span 2}
 #scale-squares-25 #sq-branch-bar button:not(#sq-branch-add){font-size:min(16px,calc(var(--button) * .68))}
+#sq-left-toggle{--c:#83deac}
+#sq-levels-toggle{--c:#83baff}
+#sq-corner .fold-arrow{transform-box:fill-box;transform-origin:center}
+#sq-left-toggle[aria-pressed=true] .fold-arrow,#sq-levels-toggle[aria-expanded=false] .fold-arrow{transform:rotate(180deg)}
+#scale-squares-25[data-no-left] .sq-grid{width:calc(46px + (var(--units) + 12) * var(--unit))}
+#scale-squares-25[data-no-left] .sq-grid [role=row]{grid-template-columns:0 repeat(var(--cols),0) repeat(var(--units),var(--unit)) repeat(10,var(--unit)) 46px repeat(2,var(--unit))}
+#scale-squares-25[data-no-left] .sq-grid [role=row]>:is(:first-child,[data-pin]){visibility:hidden}
+#scale-squares-25[data-no-left] .sq-frames{left:0}
+@media(max-width:360px){
+ #scale-squares-25 .sq-field-title{font-size:11px;padding:0 3px;left:2px}
+ #scale-squares-25 .sq-field-title span{font-size:10px}
+}
+@media(max-width:310px){#scale-squares-25 .sq-field-title span{display:none}}

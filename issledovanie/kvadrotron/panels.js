@@ -126,7 +126,7 @@
   function fieldInsets(){
     const levels=panels.find(p=>p.dataset.panel==='levels');
     const views=panels.find(p=>p.dataset.panel==='views');
-    const top=levels.hasAttribute('data-docked')?levels.offsetTop+levels.offsetHeight+6:0;
+    const top=levels.hidden?corner.offsetTop+corner.offsetHeight+4:levels.hasAttribute('data-docked')?levels.offsetTop+levels.offsetHeight+6:0;
     const lower=bottomViews()&&views.hasAttribute('data-docked')?host.clientHeight-views.offsetTop+6:8;
     const right=!bottomViews()&&views.hasAttribute('data-docked')?host.clientWidth-views.offsetLeft+6:rail.offsetWidth+6;
     const room=host.clientHeight-top-lower;
@@ -144,7 +144,7 @@
     const headerless=!panel.querySelector('.sq-handle');
     const handle=headerless?panel:panel.querySelector('.sq-handle');
     const grip=panel.querySelector('.sq-grip');
-    const toggle=panel.querySelector('.sq-toggle');
+    const toggle=id==='levels'?host.querySelector('#sq-levels-toggle'):panel.querySelector('.sq-toggle');
     const tray=panel.querySelector('.sq-tray');
     // Прежние координаты остаются в отдельном ключе. Новые запоминаются после перетаскивания.
     const key=()=> 'kvadrotron:panel:layout2:'+id+(compact.matches?(portrait()?':portrait':':landscape'):':wide');
@@ -217,6 +217,14 @@
       panel.style.right='auto';
     }
     function fold(){
+      if(id==='levels'){
+        panel.hidden=pos.closed;
+        toggle.setAttribute('aria-expanded',String(!pos.closed));
+        toggle.setAttribute('aria-pressed',String(pos.closed));
+        toggle.title=pos.closed?'Развернуть уровни':'Свернуть уровни';
+        toggle.setAttribute('aria-label',toggle.title);
+        layout();refreshInsets();return;
+      }
       if(headerless){pos.closed=false;layout();return}
       if(id==='settings'){
         panel.hidden=pos.closed;
