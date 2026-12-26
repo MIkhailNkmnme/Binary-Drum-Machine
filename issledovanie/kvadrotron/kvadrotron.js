@@ -1,4 +1,4 @@
-// Кватроскоп v0.070 · таблица и пространственные проекции.
+// Кватроскоп v0.071 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -557,7 +557,7 @@ let markMask=0,marksOnly=false,mirrorMarks=0;
 const markButtons=[];
 function addMarksButton(row,p,mirror=false){
  const label=mirror?'Центры в отражении · шахматка '+p:p?'Центры кубов · шахматка '+p:'Центры обеих шахматок · Shift для режима «Только центры»';
- const b=addTool(row,p?'0':'',label,e=>{
+ const b=addTool(row,'0',label,e=>{
   if(mirror){if(marksOnly){marksOnly=false;mirrorMarks=3;applyFrames()}mirrorMarks^=p;changeConstruction();return}
   if(p){
    if(marksOnly){markMask=3;marksOnly=false}
@@ -944,7 +944,7 @@ function jointState(mask,available=3){
 }
 addMarksButton(soloRow,0);
 const soloButtons=sizes.map((size,i)=>{
- const b=addTool(soloRow,'',size+'×'+size+' для обеих шахматок · Shift для одного размера',e=>{
+ const b=addTool(soloRow,String(size),size+'×'+size+' для обеих шахматок · Shift для одного размера',e=>{
   const phases=phasesFor(size);
   if(e.shiftKey){
    markMask=mirrorMarks=0;
