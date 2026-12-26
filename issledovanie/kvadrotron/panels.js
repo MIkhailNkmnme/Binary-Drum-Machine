@@ -147,14 +147,15 @@
     const grip=panel.querySelector('.sq-grip');
     const visibility=host.querySelector('#sq-'+id+'-toggle');
     if(visibility){
-      const highlight=on=>{
-        panel.toggleAttribute('data-linked',on);
-        visibility.toggleAttribute('data-linked',on);
-      };
-      for(const el of [visibility,panel]){
-        el.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')highlight(true)});
-        el.addEventListener('pointerleave',()=>highlight(false));
-        el.addEventListener('pointercancel',()=>highlight(false));
+      // Рамку получает только связанный элемент, а не тот, под которым указатель.
+      for(const [source,target] of [[visibility,panel],[panel,visibility]]){
+        const clear=()=>target.removeAttribute('data-linked');
+        source.addEventListener('pointerenter',e=>{
+          if(e.pointerType!=='touch')target.setAttribute('data-linked','');
+        });
+        source.addEventListener('pointerleave',clear);
+        source.addEventListener('pointercancel',clear);
+        window.addEventListener('blur',clear);
       }
     }
     const toggle=panel.querySelector('.sq-toggle');
