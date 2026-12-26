@@ -1,4 +1,4 @@
-/* Кватроскоп v0.082 · таблица и пространственные виды. */
+/* Кватроскоп v0.083 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -643,6 +643,13 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-saved a{min-width:0;flex:1;color:#c2def8;overflow-wrap:anywhere;text-decoration:none}
 #sq-saved img{width:64px;height:48px;object-fit:contain;background:#101820}
 #sq-catalog a[id^="sq-example"]{display:block;padding:7px 9px;color:#a0cfff;background:#203446}
+#sq-phases{padding:0 9px;background:#192d41;color:#a0cfff}
+#sq-phases summary{cursor:pointer;padding:7px 0}
+#sq-phases div{display:grid;grid-template-columns:auto repeat(4,1fr);gap:3px;align-items:center;padding:2px 0}
+#sq-phases-2{color:#9bdcc4}
+#sq-phases a{border:1px solid currentColor;color:inherit;text-align:center;text-decoration:none;line-height:32px}
+#sq-phases a:is(:hover,:focus-visible){color:#ffda86}
+#sq-phases p{margin:0;padding:6px 0;font-size:12px;color:#a9bfd4}
 #sq-saved a:hover,#sq-return{text-decoration:underline;color:#99caff}
 #sq-return{display:block}
 #sq-saved small{display:block;color:#9aacbf;font-variant-numeric:tabular-nums}

@@ -5,9 +5,24 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=082';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=083';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
+ id('sq-example-pyramid').href=home+'#pyramid256';
+ const phases=new Map();
+ for(const board of [1,2]){
+  const row=id('sq-phases-'+board);
+  ['снизу слева','сверху справа','снизу справа','сверху слева'].forEach((corner,step)=>{
+   const hash='#phase-'+board+'-'+(step+1);
+   const label='Шахматка '+board+' · Фаза '+(step+1)+' · Единица '+corner;
+   phases.set(hash,{board,step,label});
+   const link=document.createElement('a');
+   link.href=home+hash;link.target='_blank';link.rel='noopener';
+   link.setAttribute('aria-label',label);
+   link.textContent=(step+1)+' '+['↙','↗','↘','↖'][step];
+   row.append(link);
+  });
+ }
  id('sq-example-atlas').href=home+'#atlas';
  id('sq-atlas-full').href=home+'#atlas';
  id('sq-example-frames').href=home+'#frames';
@@ -53,11 +68,21 @@ const kvCatalog=(()=>{
   return state;
  }
  let initial=null,badLink=false;
- const examples=['#transfer','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const examples=['#pyramid256',...phases.keys(),'#transfer','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'original'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
     frameMasks:[3,0,0,0,0,0,0,0],stepMode:'half',rule:'any',showAxes:true,faceOpacity:1}}};
+  const phase=phases.get(location.hash);
+  if(phase||location.hash==='#pyramid256'){
+   initial.name=phase?.label??'Пирамида · 256 рядов · Проекции девяти уровней';
+   // На второй шахматке первая полная рамка 256 начинается на 129-м ряду.
+   // Для сравнения сохраняем одинаковый размер поля во всех восьми примерах.
+   Object.assign(initial.build.modelContent,{mode:'grid',zoom:1,hideLeft:true,showAxes:false,
+    left:false,right:false,frameMasks:Array(9).fill(3),target:256,layerMask:phase?.board??1,
+    rowLimit:phase?384:256,rule:phase?'any':'parity',solidBits:!!phase,allFrames:!!phase,frameStep:phase?.step??0});
+   initial.panels={levels:{x:1,y:0,docked:true,closed:true},scale:{x:1,y:1,hidden:true}};
+  }
   if(location.hash==='#transfer'){
    initial.name='Кадропуск · Четыре положения единицы';
    const zoom=Math.max(2,Math.min(64,Math.floor((innerWidth-56)/5),Math.floor((innerHeight-200)/5)));
