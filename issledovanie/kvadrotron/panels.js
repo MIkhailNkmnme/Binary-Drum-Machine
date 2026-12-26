@@ -6,7 +6,7 @@
   const buttons=host.querySelector('#sq-buttons');
   const sizeKey='kvadrotron:buttons';
   try{
-    const side=localStorage.getItem(sizeKey);
+    const side=kvCatalog.initial?.buttons??localStorage.getItem(sizeKey);
     if(['16','32','64','128'].includes(side))buttons.value=side;
   }catch{}
   function buttonSize(){
@@ -16,7 +16,7 @@
   buttonSize();
   buttons.onchange=()=>{
     buttonSize();
-    try{localStorage.setItem(sizeKey,buttons.value)}catch{}
+    if(!kvCatalog.initial)try{localStorage.setItem(sizeKey,buttons.value)}catch{}
   };
   const icons={
     edge:'M1 14L8 2L15 14ZM8 2V14',
@@ -118,9 +118,8 @@
   const panels=[...host.querySelectorAll('.sq-panel')];
   const limit=n=>Math.max(0,Math.min(1,n));
   const compact=matchMedia('(max-width: 1080px), (max-height: 530px)');
-  const settings=host.querySelector('[data-panel="settings"]');
+  const corner=host.querySelector('#sq-corner'),gear=host.querySelector('#sq-gear');
   const rail=host.querySelector('#sq-rail');
-  const viewPanel=host.querySelector('[data-panel="views"]');
   const fieldPanel=host.querySelector('[data-panel="scale"]');
   const portrait=()=>host.clientWidth<=host.clientHeight;
   const bottomViews=()=>portrait()||Number(buttons.value)>32;
@@ -159,14 +158,12 @@
       let x,y;
       if(id==='levels'){
         // Центр поля с учётом полосы сборки слева.
-        const right=free-settings.offsetWidth-6;
+        const right=corner.offsetLeft-panel.offsetWidth-6;
         x=Math.max(0,Math.min(Math.round(free/2)+32,right));
         const titleEnd=fieldTitle.offsetLeft+fieldTitle.offsetWidth;
         y=6+(x<titleEnd?fieldTitle.offsetTop+fieldTitle.offsetHeight:0);
-        if(right<0){
-          const settingsTop=host.clientWidth-settings.offsetWidth<titleEnd
-            ?fieldTitle.offsetTop+fieldTitle.offsetHeight:0;
-          y=Math.max(y,settingsTop+32+6);
+        if(right<0||x<titleEnd){
+          y=Math.max(y,corner.offsetTop+corner.offsetHeight+4);
           x=Number(buttons.value)>32?0:Math.max(0,Math.round(free/2));
         }
       }else if(compact.matches&&bottomViews()){
@@ -189,11 +186,12 @@
     const area=()=>{
       const w=Math.max(0,host.clientWidth-panel.offsetWidth);
       const x=Math.round(w*pos.x);
-      const top=x<fieldTitle.offsetLeft+fieldTitle.offsetWidth
+      const top=id==='settings'?corner.offsetTop+corner.offsetHeight+2:x<fieldTitle.offsetLeft+fieldTitle.offsetWidth
         ?fieldTitle.offsetTop+fieldTitle.offsetHeight:0;
       return [w,Math.max(0,host.clientHeight-handle.offsetHeight-top),top];
     };
     function layout(){
+      if(panel.hidden)return;
       if(headerless){
         panel.toggleAttribute('data-docked',!!pos.docked);
         refreshInsets();
@@ -212,12 +210,7 @@
       const above=Math.round(h*pos.y),below=h-above;
       const up=!pos.closed&&above>below&&tray.scrollHeight>below;
       panel.toggleAttribute('data-up',up);
-      let room=handle.offsetHeight+(up?above:below);
-      // По умолчанию сохраняем доступ к видам под настройками. Список можно прокрутить.
-      if(id==='settings'&&!compact.matches&&pos.x===1&&pos.y===0&&viewPanel.hasAttribute('data-docked')){
-        room=Math.min(room,Math.max(144,viewPanel.offsetTop-6));
-      }
-      panel.style.maxHeight=room+'px';
+      panel.style.maxHeight=(handle.offsetHeight+(up?above:below))+'px';
       panel.style.left=Math.round(w*pos.x)+'px';
       panel.style.top=up?'auto':(top+above)+'px';
       panel.style.bottom=up?below+'px':'auto';
@@ -225,6 +218,11 @@
     }
     function fold(){
       if(headerless){pos.closed=false;layout();return}
+      if(id==='settings'){
+        panel.hidden=pos.closed;
+        gear.setAttribute('aria-expanded',String(!pos.closed));
+        layout();return;
+      }
       tray.hidden=pos.closed;
       toggle.textContent=pos.closed?'+':'−';
       toggle.setAttribute('aria-expanded',String(!pos.closed));
@@ -235,13 +233,18 @@
     function load(){
       pos=initial();
       try{
-        const data=JSON.parse(localStorage.getItem(key()));
+        const data=kvCatalog.initial?kvCatalog.initial.panels?.[id]:JSON.parse(localStorage.getItem(key()));
         if(data&&Number.isFinite(data.x)&&Number.isFinite(data.y))
           pos={x:limit(data.x),y:limit(data.y),closed:!!data.closed,docked:headerless&&data.docked===true};
       }catch{}
+      if(id==='settings')pos.closed=panel.hidden;
+      kvCatalog.positions[id]=pos;
       fold();
     }
-    function save(){try{localStorage.setItem(key(),JSON.stringify(pos))}catch{}}
+    function save(){
+      kvCatalog.positions[id]=pos;
+      if(!kvCatalog.initial)try{localStorage.setItem(key(),JSON.stringify(pos))}catch{}
+    }
     function move(x,y){
       pos.docked=false;
       const w=Math.max(0,host.clientWidth-panel.offsetWidth);
@@ -253,7 +256,18 @@
     const raise=()=>panel.style.zIndex=String(++front);
     panel.addEventListener('pointerdown',raise);
     panel.addEventListener('focusin',raise);
-    if(toggle)toggle.onclick=()=>{pos.closed=!pos.closed;fold();save()};
+    if(id==='settings'){
+      gear.onclick=()=>{
+        pos.closed=!pos.closed;fold();
+        (pos.closed?gear:toggle).focus({preventScroll:true});
+      };
+      toggle.onclick=()=>gear.click();
+      window.addEventListener('keydown',e=>{
+        if(e.key==='Escape'&&!panel.hidden&&!host.querySelector('#sq-catalog').open&&e.target.id!=='color-hex'){
+          e.preventDefault();e.stopPropagation();gear.click();
+        }
+      },true);
+    }else if(toggle)toggle.onclick=()=>{pos.closed=!pos.closed;fold();save()};
     let moved=false;
     if(headerless)panel.addEventListener('click',e=>{
       if(moved&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
@@ -303,6 +317,6 @@
     observer.observe(panel);observer.observe(host);observer.observe(fieldTitle);
     if(headerless)observer.observe(tray.firstElementChild);
     if(id==='views')observer.observe(fieldPanel);
-    if(id==='settings')observer.observe(viewPanel);
+    if(id==='levels')observer.observe(corner);
   }
 })();

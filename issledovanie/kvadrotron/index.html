@@ -5,19 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.018</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.019</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=018">
-  <script defer src="palette.js?v=018"></script>
-  <script defer src="fonts.js?v=018"></script>
-  <script defer src="kvadrotron.js?v=018"></script>
-  <script defer src="panels.js?v=018"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=019">
+  <script defer src="catalog.js?v=019"></script>
+  <script defer src="catalog.js?v=019"></script>
+  <script defer src="palette.js?v=019"></script>
+  <script defer src="fonts.js?v=019"></script>
+  <script defer src="kvadrotron.js?v=019"></script>
+  <script defer src="panels.js?v=019"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title">Кватроскоп <span>· v0.018</span></h1>
+  <h1 class="sq-field-title">Кватроскоп <span>· v0.019</span></h1>
   <section class="sq-panel" data-panel="views" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -43,11 +45,35 @@
 
     </div>
   </section>
-  <section class="sq-panel" data-panel="settings" aria-label="Настройки">
+  <div id="sq-corner" role="group" aria-label="Построение">
+    <button type="button" class="btn" id="sq-lock" aria-pressed="false" aria-label="Зафиксировать построение" title="Зафиксировать построение">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="9"/><path d="M10 12v3M6 9V6a4 4 0 0 1 8 0"/><path class="locked" d="M14 6v3"/></svg>
+    </button>
+    <button type="button" class="btn" id="sq-library" aria-label="Каталог построений" title="Каталог построений" aria-haspopup="dialog" aria-controls="sq-catalog">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4h6l2 2h8v11H2zM2 9h16"/></svg>
+    </button>
+    <button type="button" class="btn" id="sq-gear" title="Настройки" aria-label="Настройки" aria-haspopup="dialog" aria-controls="sq-settings" aria-expanded="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M8 2h4l.5 2 1.6.9 2-.6 2 3.4-1.6 1.4v1.8l1.6 1.4-2 3.4-2-.6-1.6.9-.5 2H8l-.5-2-1.6-.9-2 .6-2-3.4 1.6-1.4V9.1L1.9 7.7l2-3.4 2 .6L7.5 4Z"/></svg>
+    </button>
+  </div>
+  <dialog id="sq-catalog" aria-labelledby="sq-library-title">
+    <header><strong id="sq-library-title">Каталог построений</strong><button type="button" id="sq-dismiss" aria-label="Закрыть каталог">×</button></header>
+    <form id="sq-store">
+      <input id="sq-build-name" maxlength="80" placeholder="Название построения" aria-label="Название построения">
+      <button type="submit" title="Сохранить новое построение" aria-label="Сохранить новое построение">+</button>
+      <button id="sq-share" type="button" title="Скопировать ссылку на текущее построение" aria-label="Скопировать ссылку на текущее построение"></button>
+    </form>
+    <p id="sq-catalog-status" role="status"></p>
+    <input id="sq-url" readonly hidden aria-label="Ссылка на построение">
+    <div id="sq-saved"></div>
+    <a id="sq-example" target="_blank" rel="noopener">Пример · Изометрия +−− · 16 рядов ↗</a>
+    <footer>Каталог хранится в этом браузере. Ссылка содержит настройки и правки ячеек.<a id="sq-return" hidden>К своему полю</a></footer>
+  </dialog>
+  <section class="sq-panel" data-panel="settings" id="sq-settings" role="dialog" aria-label="Настройки" hidden>
     <header class="sq-handle">
       <button class="sq-grip" type="button" title="Переместить группу «Настройки» мышью или стрелками" aria-label="Переместить группу «Настройки»"><span aria-hidden="true">⠿</span></button>
       <strong>Настройки</strong>
-      <button class="sq-toggle" type="button" aria-expanded="true" aria-controls="controls-settings" aria-label="Свернуть группу «Настройки»">−</button>
+      <button class="sq-toggle" type="button" aria-label="Закрыть настройки" title="Закрыть настройки">×</button>
     </header>
     <div class="sq-tray" id="controls-settings">
     <nav aria-label="Навигация">
@@ -206,6 +232,13 @@
     <span class="text-small tabular-nums" id="sq-range"></span>
   </div>
     <div id="sq-space-tools" hidden>
+    <div id="sq-opacity" role="group" aria-label="Плотность заливки граней">
+      <span>Заливка граней, %</span>
+      <button class="btn" type="button" data-opacity="100" title="Полная заливка">100</button>
+      <button class="btn" type="button" data-opacity="50" title="Половина заливки">50</button>
+      <button class="btn" type="button" data-opacity="25" title="Четверть заливки">25</button>
+      <button class="btn" type="button" data-opacity="0" title="Только цветные рёбра">0</button>
+    </div>
     <div class="viz-row">
       <label class="form-label sq-depth-label">
         <span class="sq-depth-caption">Между слоями</span>

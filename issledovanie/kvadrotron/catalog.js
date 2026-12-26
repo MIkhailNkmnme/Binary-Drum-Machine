@@ -1,0 +1,146 @@
+// В ссылке хранится самостоятельная копия. Она не пишет в рабочее состояние браузера.
+const kvCatalog=(()=>{
+ 'use strict';
+ const id=s=>document.getElementById(s);
+ const storage='kvadrotron:catalog:v1',prefix='#kv1=';
+ const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
+ const status=id('sq-catalog-status'),list=id('sq-saved');
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=019';
+ const local=location.href.split(/[?#]/)[0];
+ const home=location.protocol==='file:'?local:site;
+ id('sq-example').href=home+'#iso16';
+ const shareIcon='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 6l3-3a4.24 4.24 0 0 1 6 6l-3 3M12 14l-3 3a4.24 4.24 0 0 1-6-6l3-3M6 14l8-8"/></svg>';
+ const encode=data=>{
+  const bytes=new TextEncoder().encode(JSON.stringify(data));
+  let text='';
+  for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(text).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+ };
+ function decode(text){
+  if(!/^[A-Za-z0-9_-]+$/.test(text))throw Error();
+  const bytes=Uint8Array.from(atob(text.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+  const state=JSON.parse(new TextDecoder().decode(bytes));
+  if(typeof state?.name!=='string'||!state.build?.modelContent||!state.type||!state.palette)throw Error();
+  for(const record of [state.build,state.build.locked].filter(Boolean)){
+   const m=record.modelContent;
+   if(!Number.isInteger(m?.rowLimit)||m.rowLimit<1||m.rowLimit>512)throw Error();
+   for(const [k,v] of Object.entries(m)){
+    if(['pan2','pan3'].includes(k)){
+     if(!Number.isFinite(v?.x)||!Number.isFinite(v?.y))throw Error();
+    }else if(['picked','frameMasks','scroll'].includes(k)){
+     if(!Array.isArray(v)||!v.every(Number.isFinite))throw Error();
+    }else if(!['number','string','boolean'].includes(typeof v))throw Error();
+   }
+   for(const v of Object.values(record.privateContent?.changes??{})){
+    if(typeof v!=='string'&&typeof v!=='number')throw Error();
+   }
+  }
+  return state;
+ }
+ let initial=null,badLink=false;
+ if(location.hash==='#iso16'){
+  initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'original'},
+   build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
+    frameMasks:[3,0,0,0,0,0,0,0],stepMode:'half',rule:'any',showAxes:true,faceOpacity:1}}};
+ }else if(location.hash.startsWith(prefix)){
+  try{initial=decode(location.hash.slice(prefix.length))}catch{badLink=true}
+ }
+ const api={initial,positions:{}};
+ function entries(){
+  const saved=JSON.parse(localStorage.getItem(storage)||'[]');
+  if(!Array.isArray(saved))throw Error();
+  return saved;
+ }
+ function capture(){
+  const build=api.build(),m=build.modelContent;
+  const label=name.value.trim()||('Построение · '+m.rowLimit+' ряд. · '+new Date().toLocaleString('ru-RU'));
+  return {name:label,build,type:kvFonts.snapshot(),palette:kvPalette.snapshot(),
+    buttons:id('sq-buttons').value,panels:api.positions};
+ }
+ // Миниатюра остаётся в этом браузере, ссылка содержит только параметры.
+ function preview(){
+  const src=document.querySelector('#sq-result:not([hidden]) canvas, #sq-space:not([hidden]) canvas, #sq-zoom:not([hidden]) canvas');
+  if(!src?.width||!src.height||!id('sq-overview').hidden)return;
+  try{
+   const thumb=document.createElement('canvas');thumb.width=128;thumb.height=96;
+   const ctx=thumb.getContext('2d'),ratio=Math.min(128/src.width,96/src.height);
+   ctx.fillStyle=kvPalette.field;ctx.fillRect(0,0,128,96);
+   const w=src.width*ratio,h=src.height*ratio;
+   ctx.drawImage(src,(128-w)/2,(96-h)/2,w,h);
+   return thumb.toDataURL('image/webp',.78);
+  }catch{return}
+ }
+ function message(text){url.hidden=true;status.textContent=text}
+ async function copy(code){
+  const link=site+prefix+code;
+  try{
+   await navigator.clipboard.writeText(link);
+   message('Ссылка скопирована');
+  }catch{
+   message('Скопируйте выделенную ссылку');
+   url.hidden=false;url.value=link;url.focus();url.select();
+  }
+ }
+ function tool(title,action){
+  const button=document.createElement('button');
+  button.type='button';button.title=title;button.setAttribute('aria-label',title);
+  button.onclick=action;return button;
+ }
+ function draw(){
+  list.replaceChildren();
+  try{
+   const saved=entries();
+   if(!saved.length)message('Введите название и нажмите + для сохранения.');
+   for(const entry of saved){
+    const row=document.createElement('article'),a=document.createElement('a'),meta=document.createElement('small');
+    a.textContent=entry.name;a.href=home+prefix+entry.code;
+    a.title='Открыть в новой вкладке';a.target='_blank';a.rel='noopener';
+    meta.textContent=new Date(entry.date).toLocaleString('ru-RU')+' · '+entry.rows+' ряд.';
+    a.append(meta);
+    const share=tool('Скопировать ссылку · '+entry.name,()=>copy(entry.code));
+    share.innerHTML=shareIcon;
+    const remove=tool('Удалить из каталога · '+entry.name,()=>{
+     if(!remove.dataset.confirm){
+      remove.dataset.confirm='1';remove.textContent='✓';
+      message('Нажмите ✓ для удаления «'+entry.name+'»');
+      setTimeout(()=>{delete remove.dataset.confirm;remove.textContent='×'},4000);return;
+     }
+     try{
+      localStorage.setItem(storage,JSON.stringify(entries().filter(e=>e.date!==entry.date)));
+      draw();message('Удалено из каталога');
+     }catch{message('Не удалось удалить запись.')}
+    });
+    remove.className='remove';remove.textContent='×';
+    if(/^data:image\/(webp|png);base64,/.test(entry.thumb)){
+     const img=new Image();img.alt='';img.src=entry.thumb;row.append(img);
+    }
+    row.append(a,share,remove);list.append(row);
+   }
+  }catch{message('Каталог недоступен. Можно скопировать ссылку на текущее поле.')}
+ }
+ id('sq-store').onsubmit=e=>{
+  e.preventDefault();
+  try{
+   const data=capture(),saved=entries();
+   saved.unshift({name:data.name,rows:data.build.modelContent.rowLimit,date:Date.now(),code:encode(data),thumb:preview()});
+   localStorage.setItem(storage,JSON.stringify(saved));
+   name.value='';draw();message('Сохранено · '+data.name);
+  }catch{message('Сохранить не удалось. Проверьте место в браузере или скопируйте ссылку.')}
+ };
+ id('sq-share').innerHTML=shareIcon;
+ id('sq-share').onclick=()=>copy(encode(capture()));
+ id('sq-dismiss').onclick=()=>dialog.close();
+ id('sq-return').href=home;id('sq-return').hidden=!initial&&!badLink;
+ if(initial)name.value=initial.name;
+ id('sq-library').onclick=()=>{
+  message('');draw();dialog.showModal();
+ };
+ if(badLink)window.addEventListener('load',()=>{
+  id('sq-library').click();message('Ссылка повреждена. Открыто ваше рабочее поле.');
+ });
+ // Ссылка может измениться без загрузки документа, если её вставили в адресную строку.
+ window.addEventListener('hashchange',e=>{
+  if([location.hash,new URL(e.oldURL).hash].some(h=>h.startsWith(prefix)||h==='#iso16'))location.reload();
+ });
+ return api;
+})();

@@ -17,7 +17,7 @@ const kvPalette=(()=>{
  const presets={original:{},gray:{},custom:{}};
  const fields={original:'#101820',gray:'#101010'};
  let saved={};
- try{saved=JSON.parse(localStorage.getItem(storage))||{}}catch{}
+ try{saved=kvCatalog.initial?.palette??JSON.parse(localStorage.getItem(storage))??{}}catch{}
 
  fields.custom=valid(saved.field)?saved.field:fields.original;
  for(const [i,n] of levels.entries()){
@@ -52,10 +52,13 @@ const kvPalette=(()=>{
  }
  const picked=(id,source='custom')=>id==='field'?fields[source]:presets[source][key()][id];
  const chips={},ranges=[],numbers=[];
- function save(){
+ function snapshot(){
   const data={mode:mode.value,size:size.value,board:board.value,part,field:fields.custom};
   if(hasCustom)data.colors=presets.custom;
-  try{localStorage.setItem(storage,JSON.stringify(data))}catch{}
+  return data;
+ }
+ function save(){
+  if(!kvCatalog.initial)try{localStorage.setItem(storage,JSON.stringify(snapshot()))}catch{}
  }
  function publish(){
   document.documentElement.dataset.palette=mode.value;
@@ -158,5 +161,5 @@ const kvPalette=(()=>{
   previous=mode.value;show();save();publish();
  };
  show();publish();
- return {get,original,nativeMix,projection,get field(){return fields[mode.value]}};
+ return {snapshot,get,original,nativeMix,projection,get field(){return fields[mode.value]}};
 })();

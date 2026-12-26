@@ -1,4 +1,4 @@
-// Кватроскоп v0.018 · таблица и пространственные проекции.
+// Кватроскоп v0.019 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -14,6 +14,30 @@ function syncDepth(){
 const shapeButtons=[...host.querySelectorAll('[data-shape]')];
 const axesButton=host.querySelector('#sq-axes');
 let shape='cross',showAxes=true;
+const opacityGroup=host.querySelector('#sq-opacity'),lockButton=host.querySelector('#sq-lock');
+let faceOpacity=1,locked=null;
+function setOpacity(value){
+ faceOpacity=[0,.25,.5,1].includes(value)?value:1;
+ for(const b of opacityGroup.querySelectorAll('button')){
+  b.setAttribute('aria-pressed',String(Number(b.dataset.opacity)===faceOpacity*100));
+ }
+}
+for(const b of opacityGroup.querySelectorAll('button'))b.onclick=()=>{
+ setOpacity(Number(b.dataset.opacity)/100);scheduleSpace();save();
+};
+function updateLock(){
+ lockButton.setAttribute('aria-pressed',String(!!locked));
+ lockButton.title=locked?'Снять фиксацию и применить изменения':'Зафиксировать построение в пространственных видах';
+ lockButton.setAttribute('aria-label',lockButton.title);
+}
+function freezeBuild(state){
+ locked={state,list:spatialData(),mid,halfHeight,units,rowLimit};
+}
+lockButton.onclick=()=>{
+ if(locked)locked=null;
+ else freezeBuild(snapshot());
+ updateLock();scheduleSpace();save();
+};
 // Вектор (x,y,z) направлен от центра к камере. Ось Y в поле идёт вниз.
 // Сначала складываем целые компоненты направлений и только потом делим на их длины.
 const exactViews=new Map(),quickViews={edge:'xz++',iso:'iso+-+',xdown:'x+++',xup:'x+-+'};
@@ -61,7 +85,7 @@ const directions={
  side:[-Math.PI/2,0,'Слева'],right:[Math.PI/2,0,'Справа'],
  top:[0,Math.PI/2,'Сверху'],bottom:[0,-Math.PI/2,'Снизу']
 };
-const validMode=v=>v==='space'||Object.hasOwn(directions,v)?v:'grid';
+const validMode=v=>v==='space'||(typeof v==='string'&&Object.hasOwn(directions,v))?v:'grid';
 function camera(){
  if(exactView)return exactView;
  const [a,e]=directions[mode]||[yaw,pitch];
@@ -538,7 +562,7 @@ function setOverview(on){
 overviewButton.onclick=()=>{setOverview(overview.hidden);renderFrames();save()};
 host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
 host.addEventListener('keydown',e=>{
- if(e.key!=='Escape')return;
+ if(e.key!=='Escape'||host.querySelector('#sq-catalog').open)return;
  if(!result.hidden||!overview.hidden){setResult(false);setOverview(false);save()}
 });
 function unitBox(cell,k){
@@ -587,9 +611,15 @@ function value(k){
  if(k%N<width)return value(k+main);
  return base[k]??'';
 }
+function snapshot(){
+ return {modelContent:{level,rowLimit,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,showAxes,yaw,pitch,roll,direction:exactView?.key,magnify,depth:layerGap,faceOpacity,pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+}
+function currentBuild(){
+ return {...snapshot(),locked:locked?.state};
+}
 function save(){
- const snapshot={modelContent:{level,rowLimit,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,showAxes,yaw,pitch,roll,direction:exactView?.key,magnify,depth:layerGap},privateContent:{changes}};
- try{localStorage.setItem('kvadrotron:v1',JSON.stringify(snapshot))}catch{}
+ if(kvCatalog.initial)return;
+ try{localStorage.setItem('kvadrotron:v1',JSON.stringify(currentBuild()))}catch{}
 }
 function clearHot(){
  hot?.classList.remove('box-start');
@@ -705,7 +735,9 @@ function alignAxis(hit){
  axisHits.length=0;
  scheduleSpace();save();
 }
+function sceneSize(){return locked||{mid,halfHeight,units,rowLimit}}
 function paintAxes(c,w,h,ox,oy,scale){
+ const {mid,halfHeight}=sceneSize();
  if(!showAxes)return;
  const [X,Y,Z]=projectedAxes();
  const mono=document.documentElement.dataset.palette==='gray';
@@ -748,6 +780,7 @@ function paintAxes(c,w,h,ox,oy,scale){
  c.beginPath();c.arc(ox,oy,3,0,Math.PI*2);c.fill();c.stroke();c.restore();
 }
 function paintCross(c,list,w,h,palette,bg,ratio){
+ const {mid,units}=sceneSize();
  const {ca,sa,ce,se}=camera();
  // Три ортонормированных направления в координатах экрана и глубины.
  const axes=projectedAxes(),[X,Y,Z]=axes;
@@ -790,11 +823,14 @@ function paintCross(c,list,w,h,palette,bg,ratio){
     const phase=b.odd*2>=b.total?1:2,custom=kvPalette.get(layer.size,phase);
     const color=palette[phase];
     c.fillStyle=custom?kvPalette.projection(custom,b.ones/b.total):color;
-    c.globalAlpha=custom?1:.22+.78*b.ones/b.total;
-    c.fillRect(x,y,edge,edge);
-    if(edge>=3){
-     c.lineWidth=Math.min(1.5,edge*.14);
-     c.strokeStyle=custom?.frame??(b.ones?bg:color);c.globalAlpha=.78;
+    if(faceOpacity){
+     c.globalAlpha=faceOpacity*(custom?1:.22+.78*b.ones/b.total);
+     c.fillRect(x,y,edge,edge);
+    }
+    if(edge>=3||faceOpacity<1){
+     c.lineWidth=Math.min(1.5,edge*.38);
+     c.strokeStyle=custom?.frame??kvPalette.original(layer.size,phase).frame;
+     c.globalAlpha=.30+.6*b.ones/b.total;
      c.strokeRect(x+c.lineWidth/2,y+c.lineWidth/2,edge-c.lineWidth,edge-c.lineWidth);
     }
    }
@@ -816,15 +852,42 @@ function paintCross(c,list,w,h,palette,bg,ratio){
   path.closePath();
   faces.push({path,shade:[.24,sign<0?0:.45,.12][i]});
  }
+ // Три семейства по четыре ребра. Задние видны сквозь заливку.
+ const frontLines=new Path2D(),backLines=new Path2D();
+ const tilted=axes.every(a=>Math.abs(a[2])>1e-8);
+ for(let i=0;i<3;i++){
+  const a=axes[i],b=axes[(i+1)%3],d=axes[(i+2)%3];
+  for(const j of [-1,1])for(const k of [-1,1]){
+   const rear=j*b[2]<=0&&k*d[2]<=0;
+   if(rear&&!tilted)continue;
+   const path=rear?backLines:frontLines;
+   const x=j*b[0]+k*d[0],y=j*b[1]+k*d[1];
+   path.moveTo((x-a[0])/2,(y-a[1])/2);
+   path.lineTo((x+a[0])/2,(y+a[1])/2);
+  }
+ }
  function cube(ctx,edge,phase,bit,size){
   const custom=kvPalette.get(size,phase);
-  ctx.lineWidth=Math.min(.15,1/edge);
-  ctx.strokeStyle=custom?.frame??(bit?bg:palette[phase]);
-  for(const {path,shade} of faces){
-   ctx.fillStyle=bitColor(size,phase,bit,palette[phase]);ctx.globalAlpha=bit?1:custom ? .42 : .09;ctx.fill(path);
-   if(bit&&shade){ctx.fillStyle=bg;ctx.globalAlpha=shade;ctx.fill(path)}
-   ctx.globalAlpha=bit ? .82 : .62;ctx.stroke(path);
+  const frame=custom?.frame??kvPalette.original(size,phase).frame;
+  const alpha=faceOpacity*(bit?1:custom ? .42 : .09);
+  ctx.lineWidth=Math.min(.21,1/edge);
+  ctx.strokeStyle=frame;
+  if(tilted&&faceOpacity<1){
+   ctx.globalAlpha=bit ? .6 : .25;ctx.stroke(backLines);
   }
+  if(alpha){
+   const fill=bitColor(size,phase,bit,palette[phase]);
+   for(const {path,shade} of faces){
+    ctx.fillStyle=fill;ctx.globalAlpha=alpha;ctx.fill(path);
+    if(bit&&shade){ctx.fillStyle=bg;ctx.globalAlpha=shade*alpha;ctx.fill(path)}
+   }
+  }
+  // Тёмная подложка отделяет цветную линию от грани близкого оттенка.
+  if(bit&&alpha){
+   ctx.strokeStyle=bg;ctx.globalAlpha=.94*alpha;ctx.stroke(frontLines);
+  }
+  ctx.strokeStyle=frame;ctx.globalAlpha=bit?(custom?1:1-.54*alpha):.42;
+  ctx.stroke(frontLines);
  }
  const visible=[];
  for(const layer of list){
@@ -861,7 +924,8 @@ function paintCross(c,list,w,h,palette,bg,ratio){
 function paintSpace(){
  axisHits.length=0;
  const w=volume.clientWidth;if(!w)return;
- const list=spatialData(),gap=layerGap,n=list.length;
+ const {mid,halfHeight,rowLimit,units}=sceneSize();
+ const list=locked?.list??spatialData(),gap=layerGap,n=list.length;
  const h=space.clientHeight;
  if(!h)return;
  const ratio=Math.min(2,devicePixelRatio||1);
@@ -878,8 +942,8 @@ function paintSpace(){
  const summary=cross?'Крест · Уровней '+n+' · Кубиков '+list.reduce((sum,l)=>sum+crossCells(l).length,0).toLocaleString('ru-RU'):
   'Слоёв '+n+' · Битов '+total.toLocaleString('ru-RU');
  updateRail();
- host.querySelector('#sq-volume-info').textContent=summary;
- host.querySelector('#sq-view-note').textContent=combined?(kvPalette.get(2,1)?'Цвет показывает долю единиц в проекции':'Яркость показывает долю единиц в проекции'):'■ 1   □ 0   ·   Вращение мышью, масштаб колёсиком';
+ host.querySelector('#sq-volume-info').textContent=(locked?'Фиксация · ':'')+summary;
+ host.querySelector('#sq-view-note').textContent=cross&&!faceOpacity?'Цветные рёбра · без заливки':combined?(kvPalette.get(2,1)?'Цвет показывает долю единиц в проекции':'Яркость показывает долю единиц в проекции'):'■ 1   □ 0   ·   Вращение мышью, масштаб колёсиком';
  volume.setAttribute('aria-label',(exactView?.name||directions[mode]?.[2]||'Объёмная пирамида')+'. '+summary);
  c.textAlign='center';c.textBaseline='middle';c.font=kvFonts.canvas(13,500);
  if(!n){c.fillStyle=fg;c.fillText('Выберите доступный размер рамки',w/2,h/2);return}
@@ -1116,6 +1180,7 @@ function zoomUI(){
  scroller.hidden=spatial||!!zoom;zoomPane.hidden=spatial||!zoom;
  space.hidden=!spatial;zoomTools.hidden=spatial;
  host.querySelector('#sq-space-tools').hidden=!spatial;
+ opacityGroup.hidden=shape!=='cross';
  depth.parentElement.hidden=shape==='cross'||mode==='front'||mode==='back';
  for(const b of shapeButtons)b.setAttribute('aria-pressed',String(spatial&&b.dataset.shape===shape));
  for(const b of modeButtons)b.setAttribute('aria-pressed',String(b.dataset.mode===activeView()));
@@ -1623,7 +1688,7 @@ window.addEventListener('keydown',e=>{
  if(e.key!=='Control'||e.altKey||e.metaKey||e.shiftKey||e.isComposing){cancelCtrl();return}
  if(e.repeat)return;
  if(ctrlGesture){cancelCtrl();return}
- if(!pointer||drag||grab||orbit||rowDrag||panDrag)return;
+ if(!pointer||drag||grab||orbit||rowDrag||panDrag||host.querySelector('#sq-catalog').open)return;
  const el=underPointer();
  if(!el)return;
  const scroll=el.closest('.table-responsive,#sq-result,#sq-overview');
@@ -1638,17 +1703,26 @@ for(const type of ['wheel','pointerdown','pointercancel','contextmenu'])
 window.addEventListener('blur',()=>{pointer=null;cancelCtrl()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pointer=null;cancelCtrl()}});
 document.documentElement.addEventListener('pointerleave',()=>{pointer=null;cancelCtrl()});
-function restore(state){
+function restore(state,useQuery=true){
  const n=state?.modelContent?.level,data=state?.privateContent?.changes;
  level=Number.isInteger(n)&&n>=0&&n<=5?n:0;
  const m={...state?.modelContent};
  dimensions(Number.isInteger(m.rowLimit)&&m.rowLimit>=1&&m.rowLimit<=512?m.rowLimit:256);
- const requested=new URLSearchParams(location.search).get('view');
+ const requested=useQuery?new URLSearchParams(location.search).get('view'):null;
+ exactView=null;
+ setOpacity(m.faceOpacity);
+ for(const [dest,source] of [[pan2,m.pan2],[pan3,m.pan3]]){
+  dest.x=Number.isFinite(source?.x)?source.x:0;
+  dest.y=Number.isFinite(source?.y)?source.y:0;
+ }
+ picked=[0,1].map(i=>Number.isInteger(m.picked?.[i])?m.picked[i]:1);
  if(requested==='cross'||requested==='layers'){
   Object.assign(m,{mode:'top',shape:requested,magnify:1,fold:false,overview:false});
  }
  if(requested==='diamond')Object.assign(m,{mode:'diamond',shape:'cross',showAxes:true,magnify:1,fold:false,overview:false});
- if(Object.hasOwn(quickViews,requested))Object.assign(m,{mode:'space',shape:'cross',direction:quickViews[requested],magnify:1,fold:false,overview:false});
+ const direction=Object.hasOwn(quickViews,requested)?quickViews[requested]:requested?.replaceAll(' ','+');
+ if(exactViews.has(direction))Object.assign(m,{mode:'space',shape:'cross',direction,magnify:1,fold:false,overview:false});
+ if(requested)centerField(pan3);
  mode=validMode(m?.mode);
  showAxes=m.showAxes!==false;
  shape=m?.shape==='layers'?'layers':'cross';
@@ -1680,7 +1754,18 @@ function restore(state){
 host.addEventListener('typechange',()=>{scheduleZoom();scheduleSpace();paintLevel()});
 // При первом открытии показываем всю пирамиду, оставляя место для панели уровней.
 const initialZoom=[3,2].find(u=>host.clientWidth>=36+521*u && host.clientHeight>=2*144+257*u)??1;
-restore(savedState()??{modelContent:{level:0,zoom:initialZoom,right:false,frameMasks:[3,3,3,3,3,0,0,0],target:32,rule:'parity'}});
+const initialState=kvCatalog.initial?.build??savedState()??{modelContent:{level:0,zoom:initialZoom,right:false,frameMasks:[3,3,3,3,3,0,0,0],target:32,rule:'parity'}};
+if(initialState.locked){
+ restore(initialState.locked,false);
+ freezeBuild(snapshot());
+}
+restore(initialState,!kvCatalog.initial);
+updateLock();
+kvCatalog.build=currentBuild;
 let lastWidth=scroller.clientWidth;
+if(kvCatalog.initial&&mode==='grid'&&!zoom){
+ const point=initialState.modelContent.scroll;
+ if(Array.isArray(point))requestAnimationFrame(()=>scroller.scrollTo(...point.slice(0,2)));
+}
 new ResizeObserver(()=>{if(lastWidth!==scroller.clientWidth){lastWidth=scroller.clientWidth;positionGrid()}}).observe(scroller);
 })();
