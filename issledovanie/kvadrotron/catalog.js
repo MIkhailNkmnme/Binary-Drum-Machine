@@ -5,7 +5,7 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=056';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=057';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example').href=home+'#iso16';
@@ -196,6 +196,22 @@ const kvCatalog=(()=>{
  id('sq-share').innerHTML=shareIcon;
  id('sq-share').onclick=()=>copy(encode(capture()));
  id('sq-dismiss').onclick=()=>dialog.close();
+ // Подложка модального окна и его внутренние отступы имеют одну цель события.
+ function onBackdrop(e){
+  if(e.target!==dialog)return false;
+  const box=dialog.getBoundingClientRect();
+  return e.clientX<box.left||e.clientX>=box.right||e.clientY<box.top||e.clientY>=box.bottom;
+ }
+ let startedOutside=false;
+ dialog.addEventListener('pointerdown',e=>{
+  startedOutside=e.isPrimary&&e.button===0&&onBackdrop(e);
+ },true);
+ dialog.addEventListener('pointercancel',()=>{startedOutside=false});
+ dialog.addEventListener('click',e=>{
+  const dismiss=startedOutside&&onBackdrop(e);
+  startedOutside=false;
+  if(dismiss)dialog.close();
+ });
  id('sq-return').href=home;id('sq-return').hidden=!initial&&!badLink;
  if(initial)name.value=initial.name;
  id('sq-library').onclick=()=>{
