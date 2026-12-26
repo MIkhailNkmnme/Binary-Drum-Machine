@@ -1,4 +1,4 @@
-/* Кватроскоп v0.062 · таблица и пространственные виды. */
+/* Кватроскоп v0.063 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -314,7 +314,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-speed-scale{
  --mark:50%;--meter-height:clamp(16px,calc(var(--button)*.5),22px);
  display:flex;gap:var(--group-gap);position:relative;touch-action:none;
- padding-bottom:var(--meter-height);cursor:ew-resize;background:#0a161f
+ padding-top:var(--meter-height);cursor:ew-resize;background:#0a161f
 }
 /* Одна заливка на весь ряд. Центральная черта всегда обозначает ноль. */
 #sq-speed-scale::before,#sq-speed-scale::after{
@@ -329,12 +329,12 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  background:linear-gradient(90deg,transparent calc(50% - .5px),#b9fff685 calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px))
 }
 #sq-speed-value{
- position:absolute;z-index:2;bottom:0;left:var(--mark);transform:translateX(calc(-1 * var(--mark)));
+ position:absolute;z-index:2;top:0;left:var(--mark);transform:translateX(calc(-1 * var(--mark)));
  font:700 clamp(10px,calc(var(--button)*.32),14px)/var(--meter-height) monospace
 }
 @media(pointer:coarse){#sq-speed-scale{--meter-height:24px}}
 #sq-speed-value::before{
- content:"";position:absolute;pointer-events:none;bottom:100%;left:var(--mark);height:var(--button);width:2px;
+ content:"";position:absolute;pointer-events:none;top:100%;left:var(--mark);height:var(--button);width:2px;
  transform:translateX(-50%);background:linear-gradient(var(--c) 0 12%,#85e1d73b 12% 88%,var(--c) 88%)
 }
 #sq-speed-scale[data-dragging] *{cursor:ew-resize!important}
@@ -600,7 +600,8 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-library{--c:#8ccaff}
 #sq-lock{--c:#ffd975}
 #sq-lock[aria-pressed=false] .locked{display:none}
-#scale-squares-25 #sq-settings{z-index:1000002!important}
+#scale-squares-25 #sq-settings{z-index:1000002}
+#scale-squares-25[data-maps] #sq-settings{z-index:1000002!important}
 #scale-squares-25 #sq-catalog{
  box-sizing:border-box;width:min(400px,96vw);max-height:90vh;max-height:90dvh;overflow:auto;
  padding:0;margin:auto;position:fixed;inset:0;overscroll-behavior:contain;--c:#90caff;
@@ -795,14 +796,23 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-gear,#sq-settings{--link-color:#c6b6ff}
 #sq-parts-toggle,#sq-parts{--link-color:#83dece}
 #sq-views-panel [data-mode="grid"]{--c:#9ed2ff}
-#scale-squares-25[data-table] #sq-views-panel .sq-view-pair:not(.sq-view-shapes),
-#scale-squares-25[data-table] #sq-views-panel .sq-view-shapes [data-shape]{display:none}
+/* Переход в таблицу остаётся у значка группы. Скрытая часть не ловит нажатия. */
+.sq-switch-view{order:-1}
+#sq-views-panel[data-from-right] .sq-switch-view{order:1}
+#scale-squares-25[data-table] #sq-views-panel .sq-view-pair:not(.sq-switch-view){visibility:hidden}
+#scale-squares-25[data-table] #sq-views-panel{clip-path:inset(0 calc(100% - var(--button)) 0 0)}
+#scale-squares-25[data-table] #sq-views-panel[data-from-right]{clip-path:inset(0 0 0 calc(100% - var(--button)))}
+#scale-squares-25[data-table] #sq-views-panel::after{width:var(--button)}
+#scale-squares-25[data-table] #sq-views-panel[data-from-right]::after{left:auto}
+#scale-squares-25 #sq-views-panel #sq-lock[aria-pressed=true]{border-color:#ffd975;color:#ffd975;box-shadow:inset 0 0 0 1px #ffd975}
+#scale-squares-25 #sq-views-panel [data-shape][aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--c)}
+#scale-squares-25 #sq-views-panel button:disabled,#scale-squares-25 #sq-rotation-panel button:disabled{cursor:default}
 #sq-corner button span{display:none}
 #sq-views-panel .sq-view-pair{gap:var(--group-gap)}
 #sq-views-panel button span{display:none}
 #scale-squares-25 #sq-views-panel button svg{width:min(55%,32px);height:min(55%,32px)}
 #scale-squares-25 #sq-views-panel button{gap:0}
-#scale-squares-25 #sq-rotation-panel #sq-diamond-turn{color:#ffce80;cursor:ew-resize;white-space:nowrap}
+#scale-squares-25 #sq-rotation-panel #sq-diamond-turn{color:#ffce80;cursor:pointer;white-space:nowrap}
 #scale-squares-25 #sq-rotation-panel #sq-diamond-turn[data-digits="4"]{font-size:clamp(6px,calc(var(--button)*.3),24px)}
 #scale-squares-25 #sq-rotation-panel #sq-diamond-turn[data-digits="5"]{font-size:clamp(5px,calc(var(--button)*.26),24px)}
 #sq-spin-speed::-webkit-inner-spin-button{appearance:none}

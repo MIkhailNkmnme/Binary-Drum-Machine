@@ -99,7 +99,7 @@
   caption.id='sq-button-name';caption.hidden=true;caption.setAttribute('aria-hidden','true');
   const shortNames={
     'sq-scale-toggle':'Поле','sq-axes':'Оси X, Y, Z','sq-pan':'Перемещение','sq-zen':'Дзен','sq-factor':'Масштаб',
-    'sq-lock':'Фиксация','sq-branch-add':'Пирамида от куба','sq-branch-undo':'Убрать пирамиду',
+    'sq-branch-add':'Пирамида от куба','sq-branch-undo':'Убрать пирамиду',
     'sq-part-save':'Сохранить в каталог','sq-part-reset':'Сбросить сдвиг','sq-cut-face':'Срез по грани',
     'sq-share':'Скопировать ссылку','sq-row-all':'Все ряды','sq-fit':'Целиком','sq-edit':'Правка'
   };
@@ -508,7 +508,7 @@
         else if(Math.min(above,below)>=height&&free(x,otherY))y=otherY;
       }
     }
-    if(panel.dataset.panel==='section'){
+    if(panel.dataset.panel==='section'||panel===views){
       panel.toggleAttribute('data-from-right',x<r.left);
       panel.toggleAttribute('data-from-bottom',y<r.top);
     }
@@ -546,6 +546,7 @@
     button.addEventListener('pointerenter',e=>{
       clearTimeout(timer);
       if(e.pointerType==='touch'||e.buttons||moving||button.hidden||!panel.hidden)return;
+      if(panel.dataset.panel==='section'&&!button.hasAttribute('data-cut-on'))return;
       dismissPreview?.();dismissPreview=dismiss;
       panel.setAttribute('data-preview','');
       panel.hidden=false;
@@ -557,7 +558,10 @@
     for(const el of [button,panel]){
       el.addEventListener('pointerenter',e=>{
         clearTimeout(timer);
-        if(e.pointerType!=='touch')link(true);
+        if(e.pointerType!=='touch'){
+          link(true);
+          if(!moving&&!e.buttons&&!panel.hidden)panel.style.zIndex=String(++front);
+        }
       });
       el.addEventListener('pointerleave',()=>{
         unlinkTimer=setTimeout(()=>link(false),100);
@@ -622,19 +626,18 @@
           }
         }
       }else{
-        // Виды и вращение стоят рядом. На узком экране вращение поднимается на строку.
-        const widthOf=p=>p.hasAttribute('data-docked')?p.offsetWidth||lastSize.get(p)?.width||0:0;
-        const vw=widthOf(views),rw=widthOf(rotation);
-        const gap=vw&&rw?38:0,total=vw+rw+gap,w=host.clientWidth;
-        const stacked=total>w-70;
-        const oldField=host.querySelector('#sq-scale-toggle').hidden?null:lastSize.get(fieldPanel);
-        const fieldEdge=fieldPanel.hidden?oldField?.left??w:fieldPanel.offsetLeft;
-        const beside=!stacked&&total<=fieldEdge-72;
-        const right=beside?fieldEdge-38:w-34;
-        const fieldTop=fieldPanel.hidden?oldField?.top??height:fieldPanel.offsetTop;
-        const bottom=beside?height-6:Math.min(height-6,fieldTop-6);
-        x=Math.max(32,right-panel.offsetWidth-(panel===rotation&&!stacked?vw+gap:0));
-        const viewHeight=views.offsetHeight||lastSize.get(views)?.height||0;
+        // Место под «Поле» сохраняется и при скрытой панели. Ряд видов не зависит
+        // от формы построения, открытой таблицы и видимости группы вращения.
+        const w=host.clientWidth,size=Number(buttons.value);
+        const fieldWidth=4*size+6+38;
+        const vw=views.offsetWidth||lastSize.get(views)?.width||Math.min(11*size+20,w-74);
+        const rw=rotation.offsetWidth||lastSize.get(rotation)?.width||Math.min(6*size+10,w-72);
+        const beside=w>=vw+fieldWidth+72;
+        const right=beside?w-fieldWidth-34:w-34;
+        const stacked=vw+rw+72>right;
+        const bottom=height-6-(beside?0:38);
+        const viewHeight=views.offsetHeight||lastSize.get(views)?.height||size;
+        x=Math.max(32,right-panel.offsetWidth-(panel===rotation&&!stacked?vw+38:0));
         y=Math.max(0,bottom-panel.offsetHeight-(panel===rotation&&stacked?viewHeight+6:0));
       }
       y=Math.max(topRail(),y);
@@ -665,7 +668,7 @@
       anchor.style.left=(x-bar.left)+'px';anchor.style.top=(y-bar.top)+'px';
     }
     function attachCorner(right,below){
-      if(id!=='section')return;
+      if(id!=='section'&&panel!==views)return;
       panel.toggleAttribute('data-from-right',right);
       panel.toggleAttribute('data-from-bottom',below);
     }
@@ -703,6 +706,11 @@
           panel.style.bottom='auto';
           panel.style.top=Math.max(pos.below?0:bh,Math.min(r.top,h-r.height-(pos.below?bh:0)))+'px';
         }
+        r=panel.getBoundingClientRect();
+      }
+      if(panel===fieldPanel&&!pos.detached&&w<(views.offsetWidth||lastSize.get(views)?.width||0)+4*Number(buttons.value)+116&&r.height>32){
+        const upper=Math.min(...[views,rotation].filter(docked).map(p=>p.offsetTop),h);
+        panel.style.top=Math.max(bh,upper-r.height-36)+'px';panel.style.bottom='auto';
         r=panel.getBoundingClientRect();
       }
       if(panel===fieldPanel&&!pos.detached&&r.right+bw>w){
@@ -754,7 +762,7 @@
     function fold(){
       if(visibility){
         // Поле можно свернуть до заголовка и отдельно убрать целиком.
-        const hidden=visibility.hidden||(headerless?pos.closed:!!pos.hidden);
+        const hidden=visibility.hidden||(headerless?pos.closed:!!pos.hidden)||(id==='section'&&!visibility.hasAttribute('data-cut-on'));
         // При активном сечении оставляем «Сеч» у того же угла для выключения.
         const cutOn=id==='section'&&visibility.hasAttribute('data-cut-on');
         const foldedCut=cutOn&&pos.closed&&!visibility.hidden;
@@ -762,7 +770,7 @@
           if(foldedCut&&panel.hasAttribute('data-preview'))dismissPreview?.();
           const cut=panel.querySelector('#sq-cut');
           panel.toggleAttribute('data-cut-folded',foldedCut);
-          panel.toggleAttribute('data-collapsed',!cutOn||foldedCut);
+          panel.toggleAttribute('data-collapsed',foldedCut);
           cut.setAttribute('aria-expanded',String(cutOn&&!hidden));
           cut.setAttribute('aria-label',cutOn?'Выключить сечение':'Включить сечение');
           if(!cutOn||foldedCut)tray.scrollLeft=tray.scrollTop=0;
@@ -844,6 +852,15 @@
     if(visibility){
       visibility.setAttribute('aria-description','Перетащить вместе с группой. Двойное нажатие закрепляет у ближайшего края окна, следующее переносит по часовой стрелке.');
       visibility.onclick=()=>{
+        if(id==='section'&&!visibility.hasAttribute('data-cut-on')){
+          if(!anchor.dataset.dockEdge){
+            const r=anchor.getBoundingClientRect();
+            moveByButton(r.left,r.top);
+          }
+          pos.closed=false;
+          panel.querySelector('#sq-cut').click();
+          raise();fold();save();return;
+        }
         if(panel.hidden||panel.hasAttribute('data-cut-folded'))raise();
         if((headerless?pos.closed:pos.hidden)&&!anchor.dataset.dockEdge){
           const r=anchor.getBoundingClientRect();
@@ -891,7 +908,13 @@
             cancelHide();lastOpen=-Infinity;
             pinGroup(true);return;
           }
-          if(panel.hidden||panel.hasAttribute('data-preview')||panel.hasAttribute('data-cut-folded')){
+          if(id==='section'&&!visibility.hasAttribute('data-cut-on')){
+            // Двойное нажатие на выключенном сечении только закрепляет значок.
+            hideTimer=setTimeout(()=>{
+              hideTimer=0;
+              if(!visibility.hidden&&!visibility.hasAttribute('data-cut-on'))visibility.click();
+            },300);
+          }else if(panel.hidden||panel.hasAttribute('data-preview')||panel.hasAttribute('data-cut-folded')){
             lastOpen=e.timeStamp;visibility.click();
           }else{
             // Двойное нажатие закрепляет пару без промежуточного сворачивания.
