@@ -1,4 +1,4 @@
-/* Кватроскоп v0.067 · таблица и пространственные виды. */
+/* Кватроскоп v0.068 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -812,14 +812,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-gear,#sq-settings{--link-color:#c6b6ff}
 #sq-parts-toggle,#sq-parts{--link-color:#83dece}
 #sq-shapes-panel [data-mode="grid"]{--c:#9ed2ff}
-/* Переход в таблицу остаётся у значка группы. Скрытая часть не ловит нажатия. */
+/* Все три кнопки остаются на месте и в таблице, и в 3D. */
 .sq-switch-view{order:-1}
 #sq-shapes-panel[data-from-right] .sq-switch-view{order:1}
-#scale-squares-25[data-table] #sq-shapes-panel .sq-view-pair:not(.sq-switch-view){visibility:hidden}
-#scale-squares-25[data-table] #sq-shapes-panel{clip-path:inset(0 calc(100% - var(--button)) 0 0)}
-#scale-squares-25[data-table] #sq-shapes-panel[data-from-right]{clip-path:inset(0 0 0 calc(100% - var(--button)))}
-#scale-squares-25[data-table] #sq-shapes-panel::after{width:var(--button)}
-#scale-squares-25[data-table] #sq-shapes-panel[data-from-right]::after{left:auto}
 #scale-squares-25 #sq-views-panel #sq-lock[aria-pressed=true]{border-color:#ffd975;color:#ffd975;box-shadow:inset 0 0 0 1px #ffd975}
 #scale-squares-25 #sq-shapes-panel [data-shape][aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--c)}
 #scale-squares-25 #sq-views-panel button:disabled,#scale-squares-25 #sq-rotation-panel button:disabled{cursor:default}

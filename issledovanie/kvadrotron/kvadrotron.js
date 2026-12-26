@@ -1,4 +1,4 @@
-// Кватроскоп v0.067 · таблица и пространственные проекции.
+// Кватроскоп v0.068 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -3380,17 +3380,18 @@ turnButton.onclick=e=>{
  else viewTurn=next(viewTurn);
  syncModeButtons();scheduleSpace();save();
 };
+function toggleTable(nextShape=shape){
+ // Оба пути из таблицы возвращают прежнюю камеру, включая масштаб и сдвиг.
+ stopSpin();pendingSnap=null;clearFace();
+ if(mode==='grid'){shape=nextShape;mode=lastSpatial}
+ else{keepViewScale();lastSpatial=mode;mode='grid'}
+ zoomUI();
+ if(mode==='grid')positionGrid();else scheduleSpace();
+ showViewIcon();save();
+}
 for(const b of modeButtons)b.onclick=()=>{
  if(!result.hidden)setResult(false);
- if(b.dataset.mode==='grid'){
-  // Таблица временно скрывает камеру. Не сбрасываем её ориентацию, масштаб и сдвиг.
-  stopSpin();pendingSnap=null;clearFace();
-  if(mode==='grid')mode=lastSpatial;
-  else{keepViewScale();lastSpatial=mode;mode='grid'}
-  zoomUI();
-  if(mode==='grid')positionGrid();else scheduleSpace();
-  showViewIcon();save();return;
- }
+ if(b.dataset.mode==='grid'){toggleTable();return}
  if(b.dataset.mode==='diamond'&&mode==='diamond'){
   keepViewScale();diamondBelow=!diamondBelow;
   clearFace();updateDiamond();return;
@@ -3412,6 +3413,8 @@ axesButton.onclick=()=>{
  showAxes=!showAxes;selectPlane(null);zoomUI();scheduleSpace();save();
 };
 for(const b of shapeButtons)b.onclick=()=>{
+ if(!result.hidden)setResult(false);
+ if(mode==='grid'){toggleTable(b.dataset.shape);return}
  if(shape===b.dataset.shape)return;
  pendingSnap=null;clearFace();
  keepViewScale();shape=b.dataset.shape;
