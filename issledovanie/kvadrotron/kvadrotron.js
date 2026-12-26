@@ -1,4 +1,4 @@
-// Кватроскоп v0.078 · таблица и пространственные проекции.
+// Кватроскоп v0.079 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -484,14 +484,14 @@ function levelMasks(values,defaults=[]){
 }
 const readMasks=m=>levelMasks(m?.frameMasks,[0,validMask(m?.boxMask,3),3]);
 let frameMasks=readMasks(null);
-// Кадр меняет только место знака. Исходные биты и центры кубов остаются на месте.
+// Два положения единицы внутри рамки 4×4. Содержимое исходной таблицы неизменно.
 const strobe=host.querySelector('#sq-strobe');
 let antiFour=false;
 const oppositeOne=(size,bit)=>antiFour&&size===4&&bit===1;
 function syncStrobe(){
  strobe.disabled=!phasesFor(4);
  strobe.setAttribute('aria-pressed',String(antiFour));
- strobe.setAttribute('aria-label','Кадрозапускатор 4×4 · Стробоскоп · Перенести единицы '+
+ strobe.setAttribute('aria-label','Кадропускатор 4×4 · Стробоскоп · Перенести единицы '+
   (antiFour?'вниз влево':'вверх вправо')+' на один кадр');
 }
 strobe.onclick=()=>{
@@ -1817,6 +1817,13 @@ function spatialData(){
  if(!volumeData)volumeData=makeLayers(frameLayout(),sourceCounts(),rule.value,frameMasks,layerMask);
  return volumeData;
 }
+// В рамке [0,4]×[0,4] центры четвертей (1,3) и (3,1), ребро куба 2.
+// crossCells даёт опорную точку (2,3). Две пирамиды имеют общую ось:
+// вправо в первой означает +X, во второй −Z.
+function frameShift(lower,anti){
+ const dx=anti?1:-1;
+ return [dx,anti?(lower?2:-2):0,-dx];
+}
 // Отражение относительно n·p = offset. Все выбранные нормали сохраняют
 // направления рёбер, поэтому после отражения куб остаётся осевым.
 function reflectionFor(layers){
@@ -1827,7 +1834,13 @@ function reflectionFor(layers){
   for(const layer of layers){
    const radius=layer.size*(Math.abs(a)+Math.abs(b)+Math.abs(c))/4;
    for(const p of layer.cubes){
-    extreme=Math.max(extreme,planeEdge*(a*p.x+b*p.y+c*p.z)+radius);
+    let edge=planeEdge*(a*p.x+b*p.y+c*p.z)+radius;
+    if(layer.size===4){
+     // Плоскость отражения охватывает оба кадра и не ходит за кубами.
+     const dy=p.lower?1:-1;
+     edge+=planeEdge*b*dy+Math.abs(a+b*dy-c);
+    }
+    extreme=Math.max(extreme,edge);
    }
   }
   if(Number.isFinite(extreme))offset=planeEdge*extreme;
@@ -1881,23 +1894,38 @@ let placements=[],fieldParts=new Map(),partId=0,partsOpen=false;
 const placedCache=new WeakMap();
 function placedLayer(source,id){
  const [ix,iy,iz]=placements[id],lower=id===2||id===3;
+ const moving=source.size===4&&!source.branch;
+ const frame=moving&&antiFour;
  let cache=placedCache.get(source);
  if(!cache){cache=new Map();placedCache.set(source,cache)}
  const old=cache.get(id);
- if(old&&old.ix===ix&&old.iy===iy&&old.iz===iz)return old.layer;
+ if(old&&old.ix===ix&&old.iy===iy&&old.iz===iz&&old.frame===frame)return old.layer;
  const split=growDown&&!source.branch;
- const keep=d=>!!d.lower===lower;
- const dots=split?source.dots.filter(keep):source.dots;
+ const keep=d=>(!split||!!d.lower===lower)&&(!moving||d.bit);
+ const dots=split||moving?source.dots.filter(keep):source.dots;
  let cubes=crossCells(source);
  if(split)cubes=cubes.filter(keep);
  let transform=source.transform;
- if(ix||iy||iz){
-  const add=(x,y,z)=>[x+ix/2,y+iy/2,z+iz/2];
-  cubes=cubes.map(d=>({...d,x:d.x+ix/2,y:d.y+iy/2,z:d.z+iz/2}));
+ let otherFrame=null;
+ if(ix||iy||iz||moving){
+  const shift=[ix/2,iy/2,iz/2];
+  if(moving){
+   const origin=source.transform?.(0,0,0);
+   const offset=anti=>{
+    const v=frameShift(lower,anti);
+    return origin?source.transform(...v).map((n,i)=>n-origin[i]):v;
+   };
+   const here=offset(frame);
+   otherFrame=offset(!frame).map((n,i)=>n-here[i]);
+   for(let i=0;i<3;i++)shift[i]+=here[i];
+  }
+  const [dx,dy,dz]=shift;
+  const add=(x,y,z)=>[x+dx,y+dy,z+dz];
+  cubes=cubes.map(d=>({...d,x:d.x+dx,y:d.y+dy,z:d.z+dz}));
   transform=source.transform?(x,y,z)=>add(...source.transform(x,y,z)):add;
  }
- const layer={size:source.size,branch:source.branch,mirrored:source.mirrored,dots,cubes,transform,partId:id};
- cache.set(id,{ix,iy,iz,layer});
+ const layer={size:source.size,branch:source.branch,mirrored:source.mirrored,dots,cubes,transform,otherFrame,partId:id};
+ cache.set(id,{ix,iy,iz,frame,layer});
  return layer;
 }
 function placedLayers(original,main){
@@ -1922,6 +1950,39 @@ function placedLayers(original,main){
   if(partsOpen)syncPartList();
  }
  return list;
+}
+// На уровне 4×4 складываем единицы по модулю 2 после отражений и
+// перемещений, до проекции. Совпадение на экране не меняет биты.
+const parityCache=new WeakMap(),partParityCache=new WeakMap();
+const cell3D=(x,y,z)=>x+','+y+','+z;
+function xorFour(layers,cache){
+ const first=layers.find(l=>l.size===4);
+ if(!first)return layers;
+ const cached=cache.get(first);
+ if(cached&&cached.filter===rowFilter&&cached.layers.length===layers.length&&
+    layers.every((l,i)=>l===cached.layers[i]))return cached.result;
+ const odd=new Map();
+ for(const layer of layers)if(layer.size===4){
+  for(const d of layer.cubes){
+   if(!d.bit||!shownPoint(d))continue;
+   const key=cell3D(d.x,d.y,d.z);
+   if(!odd.delete(key))odd.set(key,d);
+  }
+ }
+ const result=[];
+ for(const layer of layers){
+  if(layer.size!==4){result.push(layer);continue}
+  const live=new Set();
+  const cubes=layer.cubes.filter(d=>{
+   const key=cell3D(d.x,d.y,d.z);
+   if(odd.get(key)!==d)return false;
+   live.add(key);
+   return true;
+  });
+  if(cubes.length)result.push({...layer,cubes,live});
+ }
+ cache.set(first,{filter:rowFilter,layers,result});
+ return result;
 }
 const partRows=new Map(),axisValues=[];
 function openParts(on){
@@ -2032,14 +2093,15 @@ function scheduleSpace(){
  });
 }
 // У крестовой сборки ось проходит через центры рамок. Поворот на 90°
-// переводит (x,y,0) в (0,y,-x). Куб на оси принадлежит обеим пирамидам.
+// переводит (x,y,0) в (0,y,-x). Для 4×4 на оси учитываем оба вклада.
 function crossCells(layer){
  if(layer.cubes)return layer.cubes;
  const cubes=[];
  for(const d of layer.dots){
+  if(layer.size===4&&!d.bit)continue;
   const x=d.x+(layer.size===1?0:layer.size/4);
   cubes.push({x,y:d.y,z:0,phase:d.phase,bit:d.bit,band:d.band,lower:d.lower});
-  if(x!==0)cubes.push({x:0,y:d.y,z:-x,phase:d.phase,bit:d.bit,band:d.band,lower:d.lower});
+  if(x!==0||layer.size===4)cubes.push({x:0,y:d.y,z:-x,phase:d.phase,bit:d.bit,band:d.band,lower:d.lower});
  }
  return layer.cubes=cubes;
 }
@@ -2413,7 +2475,7 @@ function branchLayer(spec){
    const a=j*step;
    dots.push({x:a-(size===1?0:size/4),y:b,phase,bit:1,band});
    place(a,b,0,phase);
-   if(j)place(0,b,-a,phase);
+   if(j||size===4)place(0,b,-a,phase);
   }
  }
  return {size,spec,dots,cubes,transform,branch:true};
@@ -2657,7 +2719,7 @@ function sectionMesh(t,axes){
   if(depth<0){mesh.back.addPath(path);continue}
   mesh.front.addPath(path);
   if(axis===3)mesh.cap=path;
-  mesh.faces.push({path,axis,shade:[.24,sign<0?0:.45,.12,0][axis]});
+  mesh.faces.push({path,shade:[.24,sign<0?0:.45,.12,0][axis]});
  }
  return mesh;
 }
@@ -2910,7 +2972,7 @@ function cubeContours(list,axes,ox,oy,scale){
  for(const layer of list){
   if(!outlines.has(layer.partId))outlines.set(layer.partId,[[],[]]);
   const arms=outlines.get(layer.partId);
-  if(section){
+  if(section||layer.live){
    // Для каждой ветви берём крайние оставшиеся кубы ряда. Контур
    // пересчитывается при сдвиге среза, а не при каждом движении мыши.
    if(layer.cutCache?.section!==section||layer.cutCache.filter!==rowFilter||layer.cutCache.only!==marksOnly){
@@ -2921,8 +2983,9 @@ function cubeContours(list,axes,ox,oy,scale){
      for(let arm=0;arm<2;arm++){
       const src=arm?[0,d.y,-x]:[x,d.y,0];
       const p=layer.transform?layer.transform(...src):src;
-      const t=2*(section.limit-scalar(section.n,p))/layer.size;
-      if(marksOnly?t< -1e-9:t<=-section.span/2+1e-9)continue;
+      if(layer.live&&!layer.live.has(cell3D(...p)))continue;
+      const t=section?2*(section.limit-scalar(section.n,p))/layer.size:Infinity;
+      if(section&&(marksOnly?t< -1e-9:t<=-section.span/2+1e-9))continue;
       if(rows[arm]!==d.y){
        if(last[arm])ends[arm].push(last[arm]);
        ends[arm].push({p,t});rows[arm]=d.y;
@@ -2937,7 +3000,7 @@ function cubeContours(list,axes,ox,oy,scale){
    for(const [arm,ends] of layer.cutCache.ends.entries())for(const {p,t} of ends){
     const u=projectPart(p,axes,0),v=projectPart(p,axes,1);
     let outline=corners;
-    if(t<section.span/2-1e-9){
+    if(section&&t<section.span/2-1e-9){
      if(!shapes.has(t))shapes.set(t,cutSurface(t).flatMap(f=>f.points.map(q=>[2*projectPart(q,axes,0),2*projectPart(q,axes,1)])));
      outline=shapes.get(t);
     }
@@ -2977,40 +3040,7 @@ function constructionTint(mirrored,lower,phase,branch){
  if(branch)return phase===1?'#D2A2FF':'#FFBA78';
  return mirrored?buildTints[phase-1]:lower?buildTints[2]:null;
 }
-// Локальные оси каждой грани соответствуют прямому виду на неё. На ребре
-// знак сжимается вместе с гранью. Центры четвертей в единичном квадрате
-// относительно его центра равны (−¼, +¼) и (+¼, −¼).
-function fourDigits(axes,edge){
- const offset=antiFour ? .25 : -.25;
- return axes.map((normal,axis)=>{
-  const sign=Math.sign(normal[2]);
-  if(Math.abs(normal[2])*edge<1)return null;
-  const right=axes[axis===0?2:0],down=axes[axis===1?2:1];
-  const sx=axis===0?-sign:axis===2?sign:1,sy=axis===1?-sign:1;
-  const digit=new Path2D();
-  function point(x,y,move=false){
-   const at=k=>normal[k]*sign/2+right[k]*sx*(x+offset)+down[k]*sy*(y-offset);
-   if(move)digit.moveTo(at(0),at(1));else digit.lineTo(at(0),at(1));
-  }
-  if(edge<10){
-   point(0,-.05,true);point(0,.05);
-  }else{
-   point(-.09,-.09,true);point(.01,-.16);point(.01,.16);
-   point(-.09,.16,true);point(.1,.16);
-  }
-  return digit;
- });
-}
-function strokeOne(ctx,path,edge,clip){
- if(!path)return;
- ctx.save();
- if(clip)ctx.clip(clip);
- ctx.globalAlpha=1;ctx.lineCap='round';ctx.lineJoin='round';
- ctx.strokeStyle='#0a1520';ctx.lineWidth=Math.max(.13,1.6/edge);ctx.stroke(path);
- ctx.strokeStyle='#f4fbff';ctx.lineWidth=Math.max(.065,.9/edge);ctx.stroke(path);
- ctx.restore();
-}
-function paintCross(c,list,w,h,palette,bg,ratio,state){
+function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
  const {mode,exactView,pan3,canvas:preview}=state;
  const {ca,sa,ce,se}=camera(state);
  // Три ортонормированных направления в координатах экрана и глубины.
@@ -3018,13 +3048,18 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
  const extent=i=>axes.reduce((v,a)=>v+Math.abs(a[i]),0)/2;
  const rx=extent(0),ry=extent(1);
  let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
- for(const layer of list){
+ for(const layer of boundsLayers){
   const edge=layer.size/2;
+  // Одинаковые границы для двух кадров, иначе автоцентрирование скроет шаг.
+  const du=layer.otherFrame?projectPart(layer.otherFrame,axes,0):0;
+  const dv=layer.otherFrame?projectPart(layer.otherFrame,axes,1):0;
+  const left=Math.min(0,du)-edge*rx,right=Math.max(0,du)+edge*rx;
+  const top=Math.min(0,dv)-edge*ry,bottom=Math.max(0,dv)+edge*ry;
   for(const d of crossCells(layer)){
    const u=exactView?exactView.u(d.x,d.y,d.z):d.x*X[0]+d.y*Y[0]+d.z*Z[0];
    const v=exactView?exactView.v(d.x,d.y,d.z):d.x*X[1]+d.y*Y[1]+d.z*Z[1];
-   xmin=Math.min(xmin,u-edge*rx);xmax=Math.max(xmax,u+edge*rx);
-   ymin=Math.min(ymin,v-edge*ry);ymax=Math.max(ymax,v+edge*ry);
+   xmin=Math.min(xmin,u+left);xmax=Math.max(xmax,u+right);
+   ymin=Math.min(ymin,v+top);ymax=Math.max(ymax,v+bottom);
   }
  }
  if(!(xmax>xmin)){if(!preview){pendingSnap=null;cutGuide.setAttribute('hidden','')}return}
@@ -3091,7 +3126,6 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   // Суммируем совпадающие клетки до поворота и вращаем вместе с их границами.
   const angled=!diamond&&!Number.isInteger(state.turn);
   const [bx,by,bz]=angled?projectedAxes({...state,turn:0}):axes;
-  const flatAxes=diamond?[[1,0,0],[0,0,-se],[0,1,0]]:[bx,by,bz];
   c.save();
   if(diamond){
    c.translate(ox,oy);c.transform(ca,sa*se,-sa,ca*se,0,0);c.translate(-ox,-oy);
@@ -3103,7 +3137,6 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   // Младшие размеры рисуем поверх старших, сохраняя их контур.
   for(const layer of [...list].sort((a,b)=>b.size-a.size)){
    const bins=new Map(),edge=scale*layer.size/2;
-   const one=layer.size===4&&edge>=2&&fourDigits(flatAxes,edge).find(Boolean);
    for(const d of layer.cubes){
     if(!shownPoint(d))continue;
     // Для ромба объединяем клетки до поворота, в целых координатах XZ.
@@ -3133,10 +3166,6 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
      c.globalAlpha=.30+.6*b.ones/b.total;
      c.strokeRect(x+c.lineWidth/2,y+c.lineWidth/2,edge-c.lineWidth,edge-c.lineWidth);
     }
-    if(one&&b.ones){
-     c.save();c.translate(x+edge/2,y+edge/2);c.scale(edge,edge);
-     strokeOne(c,one,edge);c.restore();
-    }
    }
   }
   c.restore();centers();if(!preview)paintAxes(c,w,h,ox,oy,scale);return;
@@ -3144,7 +3173,6 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
  // Для одинаковых кубов проекции видимых граней совпадают с точностью до переноса.
  // На малых масштабах сохраняем рисунок одного куба на кадр и тип бита.
  const faces=[];
- const digits=scale>=1&&list.some(layer=>layer.size===4)?fourDigits(axes,2*scale):null;
  for(let i=0;i<3;i++){
   const a=axes[i],b=axes[(i+1)%3],d=axes[(i+2)%3];
   if(Math.abs(a[2])<1e-8)continue;
@@ -3155,7 +3183,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
    path.lineTo(coord(0),coord(1));
   }
   path.closePath();
-  faces.push({path,axis:i,shade:[.24,sign<0?0:.45,.12][i]});
+  faces.push({path,shade:[.24,sign<0?0:.45,.12][i]});
  }
  // Три семейства по четыре ребра. Задние видны сквозь заливку.
  const frontLines=new Path2D(),backLines=new Path2D();
@@ -3196,9 +3224,6 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   }
   ctx.strokeStyle=frame;ctx.globalAlpha=bit?(custom?1:1-.54*alpha):.42;
   ctx.stroke(front);
-  if(size===4&&bit&&digits){
-   for(const face of (mesh?.faces??faces))strokeOne(ctx,digits[face.axis],edge,face.path);
-  }
   if(mesh?.cap){ctx.strokeStyle='#ffda86';ctx.globalAlpha=.95;ctx.stroke(mesh.cap)}
  }
  const visible=[];
@@ -3293,7 +3318,9 @@ function paintSpace(state=cameraState()){
  }
  const w=output.clientWidth;if(!w)return;
  const original=spatialData();
- const list=state.partLayers??(shape==='cross'?placedLayers(original,!preview):original),gap=layerGap,n=list.length;
+ const cross=shape==='cross';
+ const source=state.partLayers??(cross?placedLayers(original,!preview):original);
+ const list=cross?xorFour(source,state.partLayers?partParityCache:parityCache):source,gap=layerGap,n=list.length;
  const h=preview?preview.clientHeight:space.clientHeight;
  if(!h)return;
  const ratio=Math.min(2,devicePixelRatio||1);
@@ -3302,11 +3329,12 @@ function paintSpace(state=cameraState()){
  const c=output.getContext('2d');c.scale(ratio,ratio);
  const probe=host.querySelector('.sq-result-color');
  const resolve=v=>{probe.style.color=v;return getComputedStyle(probe).color};
- const fg=resolve('var(--foreground)'),bg=kvPalette.field,muted=resolve('var(--muted-foreground)');
+ const black=cross&&(source.some(l=>l.size===4)||(!state.partLayers&&visibleMask(sizes.indexOf(4))));
+ const fg=resolve('var(--foreground)'),bg=black?'#000000':kvPalette.field,muted=resolve('var(--muted-foreground)');
+ if(black){c.fillStyle=bg;c.fillRect(0,0,w,h)}
  const palette=[bg,resolve(ink(1,2)),resolve(ink(2,2))];
  const side=mode==='side'||mode==='right',flat=side||mode==='top'||mode==='bottom'||mode==='diamond';
  const countShown=points=>rowFilter?points.reduce((n,d)=>n+Number(shownPoint(d)),0):points.length;
- const cross=shape==='cross';
  if(!preview){
  if(cross||n<2){gapMotion=null;gapGuide.setAttribute('hidden','')}
  if(!cross||!n)updatePeriod(list);
@@ -3318,9 +3346,14 @@ function paintSpace(state=cameraState()){
  volume.setAttribute('aria-label',viewTitle+'. '+summary);
  }
  c.textAlign='center';c.textBaseline='middle';c.font=kvFonts.canvas(13,500);
- if(!n){if(!preview){pendingSnap=null;clearFace()}c.fillStyle=fg;c.fillText(preview?'—':cross&&fieldParts.size?'Все построения скрыты':'Выберите доступный размер рамки',w/2,h/2);return}
+ if(!n){
+  if(!preview){pendingSnap=null;clearFace()}
+  if(black&&(source.length||!fieldParts.size))return;
+  c.fillStyle=fg;c.fillText(preview?'—':cross&&fieldParts.size?'Все построения скрыты':'Выберите доступный размер рамки',w/2,h/2);
+  return;
+ }
  if(cross){
-  paintCross(c,list,w,h,palette,bg,ratio,state);
+  paintCross(c,list,w,h,palette,bg,ratio,state,source);
   return;
  }
  const {ca,sa,ce,se}=camera(state);

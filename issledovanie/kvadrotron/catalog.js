@@ -5,7 +5,7 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=078';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=079';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example').href=home+'#iso16';
@@ -61,8 +61,8 @@ const kvCatalog=(()=>{
     focusMap:{levels:4,views:'iso+--'}};
   }
   if(location.hash==='#strobe4'){
-   initial.name='Кадрозапускатор · 4×4';
-   Object.assign(initial.build.modelContent,{frameMasks:[0,0,3,0,0,0,0,0,0],target:4,showAxes:false});
+   initial.name='Кадропускатор · 4×4';
+   Object.assign(initial.build.modelContent,{direction:'iso+-+',frameMasks:[0,0,3,0,0,0,0,0,0],target:4,showAxes:false});
   }
   if(location.hash==='#branch16'){
    initial.name='Пирамида от куба · X+';
