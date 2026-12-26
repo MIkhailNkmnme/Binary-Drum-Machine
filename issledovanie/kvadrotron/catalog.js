@@ -5,12 +5,13 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=081';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=082';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example-atlas').href=home+'#atlas';
  id('sq-atlas-full').href=home+'#atlas';
  id('sq-example-frames').href=home+'#frames';
+ id('sq-example-transfer').href=home+'#transfer';
  id('sq-example').href=home+'#iso16';
  id('sq-example-strobe').href=home+'#strobe4';
  id('sq-example-solid').href=home+'#solid4';
@@ -52,11 +53,17 @@ const kvCatalog=(()=>{
   return state;
  }
  let initial=null,badLink=false;
- const examples=['#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const examples=['#transfer','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'original'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
     frameMasks:[3,0,0,0,0,0,0,0],stepMode:'half',rule:'any',showAxes:true,faceOpacity:1}}};
+  if(location.hash==='#transfer'){
+   initial.name='Кадропуск · Четыре положения единицы';
+   const zoom=Math.max(2,Math.min(64,Math.floor((innerWidth-56)/5),Math.floor((innerHeight-200)/5)));
+   Object.assign(initial.build.modelContent,{mode:'grid',shape:'layers',zoom,rowLimit:4,allFrames:true,
+    hideLeft:true,left:false,right:false,frameMasks:[0,0,1,0,0,0,0,0,0],target:4,showAxes:false});
+  }
   if(location.hash==='#atlas'||location.hash==='#frames'){
    const atlas=location.hash==='#atlas';
    initial.name=atlas?'Карта рамок 1–256':'Кадропуск · Все уровни';
@@ -133,10 +140,10 @@ const kvCatalog=(()=>{
   return levels;
  }
  api.levels=levelsFor(api.start?.build.modelContent.atlasSize);
- api.frameLink=(n,antiFrame)=>{
+ api.frameLink=(n,frameStep)=>{
   const data=capture(),m=data.build.modelContent;
   data.name='Рамка '+n+'×'+n;
-  Object.assign(m,{mode:'grid',fold:false,overview:false,atlasSize:n,target:n,allFrames:true,antiFrame,solidBits:true,
+  Object.assign(m,{mode:'grid',fold:false,overview:false,atlasSize:n,target:n,allFrames:true,frameStep,solidBits:true,
    frameMasks:levelsFor(n).map(s=>s===n?3:0),zoom:1,zx:m.rowLimit,zy:0,pan2:{x:0,y:0,left:0},
    marksOnly:false,markMask:0,viewLocked:false,reflect:false,growDown:false,cutOn:false,branches:[],placements:[]});
   return home+prefix+encode(data);
