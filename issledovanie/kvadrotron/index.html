@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.098</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.099</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=098">
-  <script defer src="catalog.js?v=098"></script>
-  <script defer src="palette.js?v=098"></script>
-  <script defer src="fonts.js?v=098"></script>
-  <script defer src="kvadrotron.js?v=098"></script>
-  <script defer src="panels.js?v=098"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=099">
+  <script defer src="catalog.js?v=099"></script>
+  <script defer src="palette.js?v=099"></script>
+  <script defer src="fonts.js?v=099"></script>
+  <script defer src="kvadrotron.js?v=099"></script>
+  <script defer src="panels.js?v=099"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.098</span></button></h1>
+  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.099</span></button></h1>
   <section class="sq-panel" data-panel="views" id="sq-views-panel" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -110,6 +110,13 @@
       </div>
       <button type="button" class="btn" data-cycle="4" aria-pressed="true" aria-label="Четыре положения единицы по кругу">4</button>
       <button type="button" class="btn" data-cycle="8" aria-pressed="false" aria-label="Восемь шагов · первый и повторный проходы">8</button>
+      <div id="sq-walk" role="group" aria-label="Ход шахматок">
+        <button type="button" class="btn" data-walk="together" aria-pressed="true" aria-label="Вместе · Обе шахматки идут вперёд">Вместе</button>
+        <button type="button" class="btn" data-walk="alternate" aria-pressed="false" aria-label="По очереди · Сначала первая, затем вторая · Восемь шагов">По очереди</button>
+        <button type="button" class="btn" data-walk="first" aria-pressed="false" aria-label="Только первая · Вторая остаётся на месте">Только 1</button>
+        <button type="button" class="btn" data-walk="second" aria-pressed="false" aria-label="Только вторая · Первая остаётся на месте">Только 2</button>
+        <button type="button" class="btn" data-walk="opposite" aria-pressed="false" aria-label="Встречный ход · Первая вперёд, вторая назад">Встречный</button>
+      </div>
     </div>
   </section>
   <div id="sq-corner" role="group" aria-label="Построение">
@@ -169,6 +176,7 @@
     <a id="sq-example-atlas" target="_blank" rel="noopener">Карта всех рамок от 1×1 до 256×256 ↗</a>
     <a id="sq-example-rainbow" target="_blank" rel="noopener">3D · Радуга · 32 ряда · Равные шаги ↗</a>
     <a id="sq-example-origin" target="_blank" rel="noopener">Вид сверху · Начало осей в первом ряду ↗</a>
+    <a id="sq-example-alternate" target="_blank" rel="noopener">Ход шахматок · По очереди ↗</a>
     <a id="sq-example-text" target="_blank" rel="noopener">Текст · Восемь рядов и проверка цикла ↗</a>
     <a id="sq-example-xor" target="_blank" rel="noopener">3D · Первый ряд · Совпадение 1 ⊕ 1 ↗</a>
     <a id="sq-example-face-bits" target="_blank" rel="noopener">3D · Цифры на гранях 1×1 · 8 рядов ↗</a>

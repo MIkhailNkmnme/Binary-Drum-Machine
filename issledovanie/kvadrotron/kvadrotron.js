@@ -1,4 +1,4 @@
-// Кватроскоп v0.098 · таблица и пространственные проекции.
+// Кватроскоп v0.099 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -555,24 +555,38 @@ const readFrame=(n,legacy)=>Number.isInteger(n)&&n>=0&&n<8?n:Number(legacy===tru
 const nextFrame=n=>n===7?4:n+1;
 let textRun=null,textCache=null;
 let allFrames=false,frameStep=0,frameRange=4,solidBits=false,strobeTimer=0;
+const walkButtons=Array.from(host.querySelectorAll('#sq-walk [data-walk]'));
+let walk='together',preferredRange=4;
 const frameSlider=host.querySelector('#sq-frame-slider'),frameTicks=host.querySelector('#sq-frame-ticks');
 const frameReset=host.querySelector('#sq-frame-reset');
 const framePrev=host.querySelector('#sq-frame-prev'),frameNext=host.querySelector('#sq-frame-next');
 const framePlay=host.querySelector('#sq-frame-play'),cycleButtons=host.querySelectorAll('#controls-player [data-cycle]');
 // Четыре положения продолжают обход с накопленными нулями.
 // Восемь шагов включают и начало с ещё не посещёнными четвертями.
-const advanceFrame=()=>frameRange===8?(frameStep+1)%8:nextFrame(frameStep);
+const advanceFrame=(step=frameStep)=>frameRange===8?(step+1)%8:nextFrame(step);
 const phaseOffset=()=>frameRange===4&&frameStep>=4?4:0;
 const frameLevel=size=>allFrames||size===4;
-const framePosition=size=>frameLevel(size)?frameStep%4:0;
+// Номер общего шага однозначно задаёт обе позиции даже при перемотке.
+function boardStep(phase,step=frameStep){
+ if(walk==='alternate')return Math.floor((step+2-phase)/2);
+ if(walk==='first'&&phase===2||walk==='second'&&phase===1)return 0;
+ return walk==='opposite'&&phase===2?-step:step;
+}
+const quarterAt=step=>(step%4+4)%4;
+const framePosition=(size,phase)=>frameLevel(size)?quarterAt(boardStep(phase)):0;
+const framePair=size=>framePosition(size,1)+4*framePosition(size,2);
 const bitSpan=size=>size===1&&!allFrames?1:size/2;
 // Начало координат — нижняя левая четверть. У единицы справа исходный
 // ноль, сверху пусто. После ухода в каждой посещённой четверти остаётся 0.
 // Сначала собираем все назначения одного уровня, затем выводим результат.
 function frameWriter(size,span,showZeros,draw){
  const active=frameLevel(size)&&(allFrames||frameStep>0);
- const position=framePosition(size),to=quarters[position];
- const trail=active&&showZeros?quarters.filter((q,i)=>i!==position&&(i===2||i<frameStep)):[];
+ const plans=[null,...[1,2].map(phase=>{
+  const position=framePosition(size,phase),step=boardStep(phase);
+  const trail=active&&showZeros?quarters.filter((q,i)=>i!==position&&
+   (i===2||quarterAt(step<0?-i:i)<Math.abs(step))):[];
+  return {to:quarters[position],trail};
+ })];
  // У размера 1 рамки не перекрываются. Координаты остальных кратны ½.
  const destinations=active&&size>1?new Map():null;
  function put(x,y,phase,bit){
@@ -584,6 +598,7 @@ function frameWriter(size,span,showZeros,draw){
  return {
   add(x,y,phase,bit){
    if(!bit){if(showZeros)put(x,y,phase,0);return}
+   const {to,trail}=plans[phase];
    for(const q of trail)put(x+q.x*span,y+q.y*span,phase,0);
    put(x+to.x*span,y+to.y*span,phase,1);
   },
@@ -620,9 +635,11 @@ function syncStrobe(){
  }
  for(const control of [strobePlay,framePlay,framePrev,frameNext,frameSlider])control.disabled=strobe.disabled;
  frameReset.disabled=!strobeTimer&&frameStep===0&&allFrames===initialFrameMode;
- const i=frameStep%4,q=quarters[i],number=frameStep-phaseOffset()+1;
- const description='Кадр '+number+' из '+frameRange+' · Единица '+q.name+
-  (frameRange===8?(frameStep<4?' · Первый проход':' · Повторный проход'):'');
+ const a=quarterAt(boardStep(1)),b=quarterAt(boardStep(2));
+ const q=quarters[walk==='second'||walk==='alternate'&&frameStep%2?b:a];
+ const number=frameStep-phaseOffset()+1;
+ const description='Кадр '+number+' из '+frameRange+' · Шахматка 1 '+quarters[a].name+' · Шахматка 2 '+quarters[b].name;
+ for(const button of walkButtons)button.setAttribute('aria-pressed',String(walk===button.dataset.walk));
  if(frameTicks.childElementCount!==frameRange){
   frameSlider.max=frameRange;
   frameSlider.parentElement.style.setProperty('--steps',frameRange);
@@ -632,13 +649,18 @@ function syncStrobe(){
    tick.textContent=k;frameTicks.append(tick);
   }
  }
- for(const b of cycleButtons)b.setAttribute('aria-pressed',String(Number(b.dataset.cycle)===frameRange));
+ for(const button of cycleButtons){
+  const range=Number(button.dataset.cycle);
+  button.setAttribute('aria-pressed',String(range===frameRange));
+  button.disabled=walk==='alternate'&&range===4;
+  if(range===8)button.setAttribute('aria-label',walk==='alternate'?'Восемь шагов по очереди':'Восемь шагов · первый и повторный проходы');
+ }
  frameSlider.value=number;
  frameSlider.setAttribute('aria-valuetext',description);
  for(const tick of frameTicks.children)tick.toggleAttribute('data-current',Number(tick.textContent)===number);
  strobe.querySelector('.sq-one').setAttribute('transform','translate('+9*q.x+' '+9*q.y+')');
  strobe.querySelector('.sq-next').setAttribute('d',q.arrow);
- strobe.setAttribute('aria-pressed',String(i!==0));
+ strobe.setAttribute('aria-pressed',String(a!==0||b!==0));
  strobe.setAttribute('aria-label','Кадропускатор · '+description+' · Перейти на один кадр');
 }
 function displayFrame(first=false){
@@ -668,7 +690,15 @@ frameSlider.onpointerdown=()=>{
 };
 frameSlider.oninput=()=>seekFrame(phaseOffset()+Number(frameSlider.value)-1,true);
 for(const button of cycleButtons)button.onclick=()=>{
- frameRange=Number(button.dataset.cycle);syncStrobe();save();
+ preferredRange=frameRange=Number(button.dataset.cycle);syncStrobe();save();
+};
+for(const button of walkButtons)button.onclick=()=>{
+ if(walk===button.dataset.walk)return;
+ cancelTextRun();
+ walk=button.dataset.walk;
+ frameRange=walk==='alternate'?8:preferredRange;
+ frameStep=0;
+ displayFrame(true);save();
 };
 solidButton.onclick=()=>{
  solidBits=!solidBits;
@@ -1003,7 +1033,9 @@ function markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,view){
 function restoreTools(m){
  stopStrobe();
  allFrames=m.allFrames===true;
- frameRange=m.frameRange===8?8:4;
+ walk=walkButtons.some(b=>b.dataset.walk===m.walk)?m.walk:'together';
+ preferredRange=(m.preferredRange??m.frameRange)===8?8:4;
+ frameRange=walk==='alternate'?8:preferredRange;
  frameStep=readFrame(m.frameStep,m.antiFrame??m.antiFour);
  solidBits=m.solidBits===true;
  faceBits=m.faceBits===true;
@@ -1039,7 +1071,7 @@ function restoreTools(m){
  assembly=null;
 }
 function toolState(){
- return {allFrames,frameStep,frameRange,solidBits,faceBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,perFrame,steppedSpin,subdivisions,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
+ return {allFrames,frameStep,frameRange,preferredRange,walk,solidBits,faceBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,perFrame,steppedSpin,subdivisions,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
   mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2]};
 }
 function copyLevels(){
@@ -2267,7 +2299,7 @@ function reflectionFor(layers){
 // В кадропуске исходная точка уже в нижней левой четверти, вне его — в центре.
 // Сначала возвращаемся к центру клетки, затем раскладываем обе строки блока.
 function unitBlockLayer(source){
- const dots=[],active=framePosition(1),shift=allFrames?1/4:0;
+ const dots=[],shift=allFrames?1/4:0;
  const row=source.dots;
  for(let start=0,end;start<row.length;start=end){
   end=start+1;
@@ -2282,7 +2314,7 @@ function unitBlockLayer(source){
      const y=d.y-shift+(lower?-1:1)*(2*q.y+1)/4;
      // Двигается только единица. Исходный ноль остаётся внизу слева.
      // null обозначает свободное место, у него есть только каркас.
-     const bit=slot===(d.bit?active:0)?d.bit:null;
+     const bit=slot===(d.bit?framePosition(1,d.phase):0)?d.bit:null;
      if(faceBits||bit===1)dots.push({x,y,bit,sourceBit:d.bit,phase:d.phase,band:d.band,lower});
     }
    }
@@ -2308,7 +2340,7 @@ function extendDown(layer){
  return {size:layer.size,dots};
 }
 function construct(original){
- const slot=faceBits||allFrames?framePosition(1):-1;
+ const slot=faceBits||allFrames?framePair(1):-1;
  if(!reflect&&!growDown&&slot<0){assembly=null;return original}
  if(assembly?.source===original&&assembly.slot===slot&&assembly.faceBits===faceBits)return assembly.list;
  const list=original.map(extendLayer);
@@ -2337,19 +2369,19 @@ const partsList=host.querySelector('#sq-parts-list'),partStatus=host.querySelect
 const partNames=['Основа','Отражение','Достройка вниз','Отражение низа'];
 let placements=[],fieldParts=new Map(),partId=0,partsOpen=false;
 const placedCache=new WeakMap();
-function placedLayer(source,id){
+function placedLayer(source,id,phase){
  const [ix,iy,iz]=placements[id],lower=id===2||id===3;
  const moving=frameLevel(source.size)&&!source.branch&&!source.unitBlock;
- const frame=moving?framePosition(source.size):0;
+ const frame=moving?framePosition(source.size,phase||1):0;
  let cache=placedCache.get(source);
  if(!cache){cache=new Map();placedCache.set(source,cache)}
- const key=4*id+frame,old=cache.get(key);
+ const key=4*(3*id+phase)+frame,old=cache.get(key);
  if(old&&old.ix===ix&&old.iy===iy&&old.iz===iz)return old.layer;
  const split=growDown&&!source.branch;
- const keep=d=>(!split||!!d.lower===lower)&&(!moving||d.bit);
+ const keep=d=>(!split||!!d.lower===lower)&&(!moving||d.bit)&&(!phase||d.phase===phase);
  const dots=split||moving?source.dots.filter(keep):source.dots;
  let cubes=crossCells(source);
- if(split)cubes=cubes.filter(keep);
+ if(split||phase)cubes=cubes.filter(keep);
  let transform=source.transform;
  let frameOffsets=null;
  if(ix||iy||iz||moving){
@@ -2375,8 +2407,13 @@ function placedLayer(source,id){
 }
 function placedLayers(original,main){
  const items=new Map(),list=[];
- function add(source,id){
-  const layer=placedLayer(source,id);
+ function add(source,id,phase=0){
+  // Каждой шахматке нужен свой перенос только при разных позициях.
+  // Гашение общих ячеек происходит после обоих переносов в xorFrames.
+  if(!phase&&!source.branch&&!source.unitBlock&&framePosition(source.size,1)!==framePosition(source.size,2)){
+   add(source,id,1);add(source,id,2);return;
+  }
+  const layer=placedLayer(source,id,phase);
   if(!layer.cubes.length)return;
   if(!items.has(id))items.set(id,{id,name:partNames[id]||'Пирамида '+(id-3),layers:[],step:layer.size});
   const item=items.get(id);
@@ -4491,9 +4528,9 @@ function paintStrip(c,{sum,ones},size,phase,side,k,breadth,scale,color,bg){
 }
 // Исходные слои остаются для расчёта масштаба. В «Кресте» кадр уже сдвинут
 // до XOR, в разнесённых слоях сдвигаем центр единицы в плоскости XY.
-const displayLayers=Array.from({length:8},(_,i)=>i?new WeakMap():null);
+const displayLayers=Array.from({length:32},(_,i)=>i?new WeakMap():null);
 function displayLayer(layer,cross){
- const move=cross?0:framePosition(layer.size);
+ const move=cross?0:framePair(layer.size);
  const onesOnly=solidBits||cross&&!!layer.unitBlock&&!faceBits;
  const cache=displayLayers[Number(onesOnly)+2*Number(move)];
  if(!cache)return layer;
@@ -4503,8 +4540,11 @@ function displayLayer(layer,cross){
  if(cross){
   visible={...layer,dots,cubes:layer.cubes.filter(d=>d.bit),cutCache:null,outline:null};
  }else{
-  const q=quarters[move];
-  const points=move?dots.map(d=>d.bit?{...d,x:d.x+q.x*layer.size/2,y:d.y+q.y*layer.size/2}:d):dots;
+  const points=move?dots.map(d=>{
+   if(!d.bit)return d;
+   const q=quarters[framePosition(layer.size,d.phase)];
+   return {...d,x:d.x+q.x*layer.size/2,y:d.y+q.y*layer.size/2};
+  }):dots;
   const groups=[[],[],[],[]];
   for(const d of points)groups[2*(d.phase-1)+d.bit].push(d);
   visible={...layer,dots:points,groups};
@@ -4555,20 +4595,20 @@ function recordTextFrame(text){
  const run=textRun;
  if(!run)return;
  if(run.last===frameStep)return;
- if(run.last!=null&&frameStep%4!==(run.last+1)%4){
+ if(run.last!=null&&frameStep!==advanceFrame(run.last)){
   cancelTextRun();cycleInfo.textContent='Пропущен кадр. Повторите проверку.';return;
  }
  run.last=frameStep;
  run.frames.push(text);
  // Два полных прохода и возврат к исходной фазе. Сравниваем сами
  // строки, включая переносы, без сокращения до числа единиц или хеша.
- const a=run.frames;
- if(a.length<9){cycleInfo.textContent='Сравнение кадров · '+(a.length-1)+' / 8';return}
- const period=[1,2,3,4].find(n=>a.slice(n).every((value,i)=>value===a[i]));
+ const a=run.frames,limit=walk==='alternate'?8:4,steps=2*limit;
+ if(a.length<=steps){cycleInfo.textContent='Сравнение кадров · '+(a.length-1)+' / '+steps;return}
+ const period=Array.from({length:limit},(_,i)=>i+1).find(n=>a.slice(n).every((value,i)=>value===a[i]));
  cancelTextRun();
  cycleInfo.textContent=a.every(v=>!v)?'Во всех кадрах пусто':
   period===1?'Текст не меняется · период 1':
-  period?'Период · '+period+' кадра · проверено 8 шагов':'Повтора до 4 шагов нет';
+  period?'Период · '+period+(period<5?' кадра':' кадров')+' · проверено '+steps+' шагов':'Повтора до '+limit+' шагов нет';
 }
 function updateText(list,state,original){
  if(textPanel.hidden)return;
@@ -4584,7 +4624,7 @@ function updateText(list,state,original){
   cancelTextRun();textCache=null;textRows.value='';copyText.disabled=true;
   textInfo.textContent=reason;cycleInfo.textContent='';return;
  }
- const context=JSON.stringify([name,frameRange,rowFilter&&[...rowFilter],placements,cutOn,cutName,cutShift,cutBase,cutSide,
+ const context=JSON.stringify([name,walk,frameRange,rowFilter&&[...rowFilter],placements,cutOn,cutName,cutShift,cutBase,cutSide,
   growDown,reflect,mirrorBits,mirrorBoards,mirrorMasks,planeName,planeEdge,branches.map(b=>b.spec)]);
  if(textCache&&(textCache.context!==context||textCache.original!==original)){
   cycleInfo.textContent=textRun?'Вид или построение изменились. Повторите проверку.':'Сравнение целых кадров с переносами строк';
@@ -6050,7 +6090,7 @@ host.addEventListener('typechange',()=>{scheduleZoom();scheduleSpace();paintLeve
 const initialZoom=[3,2].find(u=>host.clientWidth>=36+521*u && host.clientHeight>=2*144+257*u)??1;
 const initialState=kvCatalog.start?.build??savedState()??{modelContent:{level:0,zoom:initialZoom,right:false,frameMasks:[3,3,3,3,3,0,0,0],target:32,rule:'parity'}};
 restore(initialState,!kvCatalog.start);
-if(location.hash==='#text8')showText(true);
+if(location.hash==='#text8'||location.hash==='#alternate8')showText(true);
 if(kvCatalog.resume?.partsOpen)openParts(true);
 kvCatalog.build=currentBuild;
 let lastWidth=scroller.clientWidth;
