@@ -273,7 +273,7 @@
     origins.set(b,{parent,marker});
     b.dataset.origin=parent===rail?'rail':parent===corner?'menu':'view';
   }
-  const buttonId=b=>b.id||b.dataset.mode||b.dataset.shape;
+  const buttonId=b=>b.id||b.dataset.mode||b.dataset.shape||'wave'+b.dataset.wave;
   const relayout=new Map();
   const cornerKey='kvadrotron:corner-buttons';
   const docks=kvCatalog.positions.corner={};
@@ -431,6 +431,8 @@
         const otherX=right>=left?r.left-width:r.right,otherY=below>=above?r.top-height:r.bottom;
         if(otherX>=0&&otherX+width<=w&&free(otherX,y))x=otherX;
         else if(Math.min(above,below)>=height&&free(x,otherY))y=otherY;
+        else if(y+height<=other.bottom&&other.bottom+height<=h)y=other.bottom+2;
+        else if(other.top>=height+2)y=other.top-height-2;
       }
     }
     panel.style.left=Math.max(0,x)+'px';panel.style.top=Math.max(0,y)+'px';
@@ -524,7 +526,8 @@
       if(panel===fieldPanel)refreshInsets();
       if(panel.hidden)return;
       const bottomRow=(panel===views||panel===rotation)&&host.clientWidth<=1080;
-      if(anchor&&!pos.detached&&(anchor.dataset.dockEdge||pos.attached&&!bottomRow)){
+      // Кнопки в общей строке стоят вплотную. Оставляем их широкие панели друг под другом.
+      if(anchor&&!pos.detached&&(anchor.dataset.dockEdge||pos.attached&&!bottomRow&&!topPanel)){
         panel.removeAttribute('data-docked');
         attachPanel(panel,anchor);refreshInsets();return;
       }
@@ -666,7 +669,7 @@
     if(!headerless)handle.ondblclick=e=>{if(!toggle.contains(e.target)){pos=initial();fold();save()}};
     if(grip)grip.onclick=e=>{if(e.detail===0)toggle.click()};
     load();
-    if(id==='section'||id==='views'||id==='rotation')new MutationObserver(fold).observe(visibility,{attributes:true,attributeFilter:['hidden']});
+    if(['build','section','views','rotation'].includes(id))new MutationObserver(fold).observe(visibility,{attributes:true,attributeFilter:['hidden']});
     compact.addEventListener('change',load);
     matchMedia('(orientation:portrait)').addEventListener('change',()=>{if(compact.matches)load()});
     const observer=new ResizeObserver(()=>{
@@ -678,7 +681,7 @@
     });
     observer.observe(panel);observer.observe(host);observer.observe(fieldTitle);
     if(anchor)observer.observe(corner);
-    if(headerless)observer.observe(tray.firstElementChild);
+    if(headerless)for(const child of tray.children)observer.observe(child);
     host.addEventListener('railchange',layout);
     if(panel===views||panel===rotation){
       observer.observe(fieldPanel);

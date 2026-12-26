@@ -1,4 +1,4 @@
-/* Кватроскоп v0.050 · таблица и пространственные виды. */
+/* Кватроскоп v0.051 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -167,7 +167,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-views-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 26px)/10))}
 #sq-views-panel:not([data-attached]){--attached-width:100vw}
 #sq-rotation-toggle,#sq-rotation-panel{--link-color:#85e1d7}
-#sq-rotation-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 8px)/3))}
+#sq-rotation-panel{--button:clamp(16px,calc((var(--attached-width,100vw) - 20px)/7.5),var(--view-size))}
 #sq-rotation-panel:not([data-attached]){--attached-width:100vw}
 #sq-lock svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
 
@@ -315,9 +315,12 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-spin-tools{--c:#85e1d7}
 #scale-squares-25 #sq-rotation-panel #sq-spin{font:600 clamp(11px,calc(var(--button)*.7),40px)/1 system-ui}
 #sq-spin-speed{
- box-sizing:border-box;width:var(--button);min-width:0;height:var(--button);min-height:0;margin:0;padding:0;border-radius:0;
+ box-sizing:border-box;width:calc(var(--button) * 1.5);min-width:0;height:var(--button);min-height:0;margin:0;padding:0;border-radius:0;
  color:var(--c);border:1px solid #45706e;background:#0e1e25;text-align:center;
  font:600 clamp(6px,calc(var(--button)*.33),17px)/1 system-ui;appearance:textfield
+}
+#scale-squares-25 :is(#sq-rotation-panel,#sq-perimeter) :is(#sq-spin-step,#sq-spin-unit,[data-wave]){
+ white-space:pre-line;font:600 clamp(6px,calc(var(--button)*.31),15px)/1.1 system-ui
 }
 .sq-tray nav a{background:var(--band-light)}
 .sq-group{--group-bg:color-mix(in srgb,var(--c) 10%,#0d1825);background:var(--divider)}
@@ -414,9 +417,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 #sq-rail #sq-factor[data-long]{font-size:8px}
 :root[data-palette=gray] #sq-rail{filter:grayscale(1)}
 #sq-row-all,:is(#controls-levels,#controls-build,#controls-section) .sq-options{touch-action:none;user-select:none}
-#controls-build .sq-row-count{
+#controls-levels .sq-row-count{
  position:sticky;left:0;display:grid;grid-template-columns:32px minmax(0,1fr) 32px auto;
- align-items:center;gap:2px;margin-top:var(--group-gap);user-select:none;
+ align-items:center;gap:2px;margin-bottom:var(--group-gap);user-select:none;
  --c:#81c9ff;background:#142638
 }
 #sq-row-slider{
@@ -466,7 +469,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  #controls-settings .sq-setting,#sq-offsets,#controls-settings>.viz-row>.viz-row{--group-bg:#233147}
  #controls-settings .sq-setting-name{color:var(--c)}
  #scale-squares-25 .sq-key{color:var(--board)}
- #controls-build .sq-row-count{background:#1f354b}
+ #controls-levels .sq-row-count{background:#1f354b}
  #scale-squares-25{--rule:#373f48;--edge:#b1bbc5;--side:#9cc8fe;--sq-shade:#3d464e}
  :root[data-palette=gray] #scale-squares-25{--rule:#3a3a3a;--edge:#c0c0c0;--side:#fafafa;--sq-shade:#414141}
  #scale-squares-25 [role=row]:nth-child(even){--bg:var(--secondary)}
@@ -497,7 +500,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 :is(#controls-levels,#controls-build,#controls-section)[data-scroll-y] .sq-options,#controls-views[data-scroll-y] .viz-row{touch-action:pan-y;justify-content:start}
 :is(#controls-levels,#controls-build,#controls-section)[data-scroll-y][data-scroll-x] .sq-options,#controls-views[data-scroll-y][data-scroll-x] .viz-row{touch-action:pan-x pan-y}
 @media (max-width:1080px), (max-height:530px){
- #controls-build[data-scroll-y] .sq-row-count{bottom:0}
+ #controls-levels[data-scroll-y] .sq-row-count{top:0;z-index:2}
  #scale-squares-25:is([data-buttons="64"],[data-buttons="128"]) :is([data-panel="levels"],[data-panel="build"],[data-panel="section"]){max-width:calc(100% - 38px)}
 }
 #scale-squares-25[data-ctrl-pan],#scale-squares-25[data-ctrl-pan] *{cursor:grabbing!important;user-select:none}
@@ -611,16 +614,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 .sq-build-row label{grid-column:span 5;text-transform:uppercase;cursor:pointer}
 #sq-build-tools label[for="sq-reflect"]{grid-column:span 11}
-#controls-build{container-type:inline-size}
 #sq-grow-ui{display:flex;--c:#82cbf7;--group-bg:#1c364b}
-#scale-squares-25 #sq-grow{
- width:32px;height:32px;flex-direction:row;text-transform:uppercase;font:600 10px/1 system-ui
-}
-#scale-squares-25 #sq-grow span{display:none}
-@container (min-width:390px){
- #scale-squares-25 #sq-grow{width:132px}
- #scale-squares-25 #sq-grow span{display:inline}
-}
+#scale-squares-25 #sq-grow{width:32px;height:32px}
+#scale-squares-25 #sq-grow svg{width:16px;height:16px}
 #scale-squares-25 #sq-grow-tint{
  width:30px;height:32px;background:var(--grow-tint);
  border:1px solid #0c1d2a;box-shadow:inset 0 0 0 4px var(--group-bg)
