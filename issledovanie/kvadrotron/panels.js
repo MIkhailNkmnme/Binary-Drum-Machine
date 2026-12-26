@@ -217,12 +217,12 @@
   const fieldPanel=host.querySelector('[data-panel="scale"]');
   const portrait=()=>host.clientWidth<=host.clientHeight;
   const bottomViews=()=>portrait()||Number(buttons.value)>32;
-  const levels=host.querySelector('[data-panel="levels"]'),build=host.querySelector('#sq-build-panel');
+  const topPanels=panels.filter(p=>['levels','build','section'].includes(p.dataset.panel));
   const docked=p=>!p.hidden&&p.hasAttribute('data-docked');
   function fieldInsets(){
     const views=panels.find(p=>p.dataset.panel==='views');
     const top=Math.max(topRail(),corner.offsetTop+corner.offsetHeight+4,
-      ...[levels,build].map(p=>docked(p)?p.offsetTop+p.offsetHeight+6:0));
+      ...topPanels.map(p=>docked(p)?p.offsetTop+p.offsetHeight+6:0));
     const dockedViews=!views.hidden&&views.hasAttribute('data-docked');
     const lower=Math.max(bottomRail(),bottomViews()&&dockedViews?host.clientHeight-views.offsetTop+6:8);
     const right=!bottomViews()&&dockedViews?host.clientWidth-views.offsetLeft+6:railWidth('right');
@@ -251,7 +251,7 @@
   let front=20;
   for(const panel of panels){
     const id=panel.dataset.panel;
-    const topPanel=panel===levels||panel===build;
+    const topIndex=topPanels.indexOf(panel),topPanel=topIndex>=0;
     const headerless=!panel.querySelector('.sq-handle');
     const handle=headerless?panel:panel.querySelector('.sq-handle');
     const grip=panel.querySelector('.sq-grip');
@@ -290,7 +290,9 @@
           y=Math.max(y,corner.offsetTop+corner.offsetHeight+4);
           x=Number(buttons.value)>32?0:Math.max(0,Math.round(free/2));
         }
-        if(panel===build&&docked(levels))y=levels.offsetTop+levels.offsetHeight+4;
+        for(const previous of topPanels.slice(0,topIndex)){
+          if(docked(previous))y=Math.max(y,previous.offsetTop+previous.offsetHeight+4);
+        }
       }else if(compact.matches&&bottomViews()){
         x=Math.max(0,free-(Number(buttons.value)>32?38:6));
         const overlaps=fieldPanel.offsetLeft+fieldPanel.offsetWidth>=x&&fieldPanel.offsetLeft<x+panel.offsetWidth;
@@ -308,7 +310,8 @@
       let maxH=height-y;
       if(topPanel){
         if(compact.matches)maxH=Math.min(maxH,Math.max(72,maxH-Math.min(height*.32,Number(buttons.value)+148)));
-        if(panel===levels&&docked(build))maxH=Math.floor((maxH-4)/2);
+        const below=topPanels.slice(topIndex+1).filter(docked).length;
+        if(below)maxH=Math.floor((maxH-4*below)/(1+below));
       }
       panel.style.maxHeight=Math.max(0,maxH)+'px';
     }
@@ -349,7 +352,7 @@
     function fold(){
       if(visibility){
         // Поле можно свернуть до заголовка и отдельно убрать целиком.
-        const hidden=headerless?pos.closed:!!pos.hidden;
+        const hidden=visibility.hidden||(headerless?pos.closed:!!pos.hidden);
         panel.hidden=hidden;
         visibility.setAttribute('aria-expanded',String(!hidden));
         visibility.setAttribute('aria-label',(hidden?'Показать':'Скрыть')+' группу «'+panel.getAttribute('aria-label')+'»');
@@ -446,6 +449,7 @@
     if(!headerless)handle.ondblclick=e=>{if(!toggle.contains(e.target)){pos=initial();fold();save()}};
     if(grip)grip.onclick=e=>{if(e.detail===0)toggle.click()};
     load();
+    if(id==='section')new MutationObserver(fold).observe(visibility,{attributes:true,attributeFilter:['hidden']});
     compact.addEventListener('change',load);
     matchMedia('(orientation:portrait)').addEventListener('change',()=>{if(compact.matches)load()});
     const observer=new ResizeObserver(()=>{
@@ -461,9 +465,12 @@
     if(id==='views')observer.observe(fieldPanel);
     if(topPanel){
       observer.observe(corner);
-      const sibling=panel===build?levels:build;
-      if(panel===build)observer.observe(levels);
-      new MutationObserver(layout).observe(sibling,{attributes:true,attributeFilter:['hidden','data-docked']});
+      const watchDock=new MutationObserver(layout);
+      for(const [index,sibling] of topPanels.entries()){
+        if(index===topIndex)continue;
+        if(index<topIndex)observer.observe(sibling);
+        watchDock.observe(sibling,{attributes:true,attributeFilter:['hidden','data-docked']});
+      }
     }
   }
 })();

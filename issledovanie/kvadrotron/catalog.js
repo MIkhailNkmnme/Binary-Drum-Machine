@@ -5,7 +5,7 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=043';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=044';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example').href=home+'#iso16';
@@ -68,7 +68,7 @@ const kvCatalog=(()=>{
    Object.assign(initial.build.modelContent,{marksOnly:true,frameMasks:[0,3,3,0,0,0,0,0,0]});
   }
   if(location.hash==='#cut16'){
-   initial.name='Вырез · уровни 1 и 4';
+   initial.name='Сечение · уровни 1 и 4';
    Object.assign(initial.build.modelContent,{cutOn:true,cutName:'X=Z',cutShift:1,frameMasks:[3,0,3,0,0,0,0,0,0]});
   }
   if(location.hash==='#rows16'){

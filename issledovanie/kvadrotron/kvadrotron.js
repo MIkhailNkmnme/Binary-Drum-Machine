@@ -1,4 +1,4 @@
-// Кватроскоп v0.043 · таблица и пространственные проекции.
+// Кватроскоп v0.044 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -438,6 +438,7 @@ let growDown=false,reflect=false,planeName='XZ',planeEdge=1,mirrorBits=3,mirrorB
 let mirrorMasks=null,buildTints=defaultTints.slice(),editingTint=0,assembly=null;
 // Сечение относится к виду. Точка отсчёта и шаг сохранены в координатах поля.
 const cutBar=host.querySelector('#sq-cut-bar'),cutPlanes=host.querySelector('#sq-cut-planes');
+const sectionToggle=host.querySelector('#sq-section-toggle');
 const cutButton=cutBar.querySelector('#sq-cut'),byFace=cutBar.querySelector('#sq-cut-face');
 const cutStep=cutBar.querySelector('#sq-cut-step'),cutFlip=cutBar.querySelector('#sq-cut-flip');
 const facePlanes=['YZ','XZ','XY'];
@@ -456,8 +457,7 @@ function syncCut(){
  const distance=Number((cutBase+cutShift).toFixed(3));
  cutPlanes.firstElementChild.textContent=(cutSide>0?'≤ ':'≥ ')+distance;
  cutPlanes.firstElementChild.title='Координата среза по сетке · один шаг равен одной клетке по оси';
- cutStep.setAttribute('aria-label','Смещение '+cutShift+' · сбросить');
- cutStep.setAttribute('aria-label','Сбросить смещение до 0 · отсчёт '+(fromFace?'от грани':'от центра'));
+ cutStep.setAttribute('aria-label','Смещение '+cutShift+' · сбросить до 0 · отсчёт '+(fromFace?'от грани':'от центра'));
  for(const b of cutPlanes.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.cutPlane===cutName));
 }
 function changeCut(on=true){
@@ -465,7 +465,7 @@ function changeCut(on=true){
 }
 cutButton.onclick=()=>changeCut(!cutOn);
 for(const name of Object.keys(planes)){
- const button=addTool(cutPlanes,name,'Вырез через центр · '+name,()=>{
+ const button=addTool(cutPlanes,name,'Сечение через центр · '+name,()=>{
   cutName=name;cutBase=cutShift=0;fromFace=false;changeCut();
  });
  button.dataset.cutPlane=name;
@@ -665,6 +665,7 @@ function copyLevels(){
 function syncTools(){
  syncMarks();
  buildTools.hidden=mode==='grid'||shape!=='cross';
+ if(sectionToggle.hidden!==buildTools.hidden)sectionToggle.hidden=buildTools.hidden;
  partsToggle.hidden=buildTools.hidden;
  partsPanel.hidden=buildTools.hidden||!partsOpen;
  growButton.setAttribute('aria-pressed',String(growDown));
@@ -1333,6 +1334,7 @@ overviewButton.onclick=()=>{setOverview(overview.hidden);renderFrames();save()};
 host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
 // В полноэкранном режиме первый Esc оставляем браузеру, сохраняя панели и выделение.
 window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&cutDrag){e.preventDefault();e.stopImmediatePropagation();finishCut(false);return}
  if(e.key==='Escape'&&fullScreen()&&!host.querySelector('#sq-catalog').open)e.stopImmediatePropagation();
 },true);
 // После клика по canvas фокус может остаться на body. Сначала снимаем
@@ -1876,6 +1878,99 @@ function cutSurface(t){
  return faces;
 }
 function projectPart(p,axes,k){return p[0]*axes[0][k]+p[1]*axes[1][k]+p[2]*axes[2][k]}
+const cutGuide=host.querySelector('#sq-cut-guide'),cutHandle=cutGuide.querySelector('#sq-cut-handle');
+const cutNormal=cutGuide.querySelector('#sq-cut-normal'),cutLabel=cutHandle.querySelector('text');
+const cutBounds=new WeakMap();
+let cutMotion=null,cutDrag=null;
+// Габариты полной сборки в базисе секущей плоскости. Они не меняются при сдвиге среза.
+function guideBounds(list,u,v,n){
+ const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ for(const layer of list){
+  let cache=cutBounds.get(layer);
+  if(cache?.name!==cutName){
+   const ranges=[u,v,n].map(([x,y,z])=>{
+    const r=(Math.abs(x)+Math.abs(y)+Math.abs(z))*layer.size/4;
+    let min=Infinity,max=-Infinity;
+    for(const d of layer.cubes){
+     const t=x*d.x+y*d.y+z*d.z;
+     min=Math.min(min,t);max=Math.max(max,t);
+    }
+    return [min-r,max+r];
+   });
+   cache={name:cutName,ranges};cutBounds.set(layer,cache);
+  }
+  cache.ranges.forEach(([a,b],i)=>{lo[i]=Math.min(lo[i],a);hi[i]=Math.max(hi[i],b)});
+ }
+ return {lo,hi};
+}
+function drawCutGuide({list,axes,scale,ox,oy},w,h){
+ const n=planes[cutName],nn=scalar(n,n),length=Math.sqrt(nn);
+ // У всех девяти плоскостей хотя бы одна из осей лежит в плоскости.
+ const i=n.indexOf(0),j=(i+1)%3,k=(i+2)%3,u=[0,0,0],v=[0,0,0];
+ u[i]=1;v[j]=n[k]/length;v[k]=-n[j]/length;
+ const {lo,hi}=guideBounds(list,u,v,n);
+ const center=n.map((t,a)=>t*(cutBase+cutShift)/nn+u[a]*(lo[0]+hi[0])/2+v[a]*(lo[1]+hi[1])/2);
+ const cx=ox+scale*projectPart(center,axes,0),cy=oy+scale*projectPart(center,axes,1);
+ const extent=(axis,a)=>[0,1].map(d=>projectPart(axis,axes,d)*((hi[a]-lo[a])*.55*scale+7));
+ const [ux,uy]=extent(u,0),[vx,vy]=extent(v,1);
+ const point=(a,b)=>[cx+ux*a+vx*b,cy+uy*a+vy*b].join(',');
+ cutGuide.querySelector('polygon').setAttribute('points',[point(-1,-1),point(1,-1),point(1,1),point(-1,1)].join(' '));
+ cutGuide.querySelector('#sq-cut-grid').setAttribute('d',[-.5,0,.5].map(t=>
+  'M'+point(t,-1)+'L'+point(t,1)+'M'+point(-1,t)+'L'+point(1,t)).join(''));
+ const dx=projectPart(section.n,axes,0),dy=projectPart(section.n,axes,1),norm=Math.hypot(dx,dy);
+ // В торцевом виде нормаль направлена в экран или из экрана. Высоту меняем вертикальным жестом.
+ const axial=norm<.08*length,depth=projectPart(section.n,axes,2);
+ const x=axial?0:dx/norm,y=axial?-Math.sign(depth):dy/norm;
+ const step=axial?Math.min(12,Math.max(2,scale/length)):scale*norm/nn;
+ const min=Math.min(cutShift,Math.floor(lo[2]-cutBase)-1),max=Math.max(cutShift,Math.ceil(hi[2]-cutBase)+1);
+ cutMotion={x,y,unit:cutSide/step,min,max};
+ // Оставляем захват доступным, даже когда центр сечения вышел за край поля.
+ const fit=(p,size,d)=>Math.max(22+Math.max(0,-62*d),Math.min(size-22-Math.max(0,62*d),p));
+ const ax=fit(cx,w,x),ay=fit(cy,h,y);
+ cutGuide.querySelector('#sq-cut-link').setAttribute('d','M'+cx+','+cy+'L'+ax+','+ay);
+ cutHandle.setAttribute('transform','translate('+ax+' '+ay+')');
+ cutNormal.setAttribute('transform','rotate('+(Math.atan2(y,x)*180/Math.PI)+')');
+ cutLabel.setAttribute('x',34*x-18*y);cutLabel.setAttribute('y',34*y+18*x);
+ cutLabel.textContent=(axial?(depth>0?'⊙ ':'⊗ '):'')+cutStep.textContent;
+ cutHandle.setAttribute('aria-valuemin',min);cutHandle.setAttribute('aria-valuemax',max);
+ cutHandle.setAttribute('aria-valuenow',cutShift);
+ cutHandle.setAttribute('aria-valuetext',cutName+' · сдвиг '+cutShift);
+ cutGuide.removeAttribute('hidden');
+}
+function moveCut(e){
+ const g=cutDrag;
+ if(!g||g.id!==e.pointerId)return;
+ const distance=(e.clientX-g.left)*g.x+(e.clientY-g.top)*g.y;
+ const next=Math.max(g.min,Math.min(g.max,g.start+Math.round(distance*g.unit)));
+ if(next===cutShift)return;
+ if(selectedFace||selectedPlane)clearFace();
+ cutShift=next;syncCut();scheduleSpace();
+}
+function finishCut(commit){
+ const g=cutDrag;
+ if(!g)return;
+ cutDrag=null;
+ if(cutHandle.hasPointerCapture(g.id))cutHandle.releasePointerCapture(g.id);
+ if(commit)save();
+ else{cutShift=g.start;syncCut();scheduleSpace()}
+}
+cutHandle.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0||cutDrag||pinch||orbit||panDrag||!cutMotion||!section)return;
+ e.preventDefault();
+ cutDrag={...cutMotion,id:e.pointerId,start:cutShift,left:e.clientX,top:e.clientY};
+ cutHandle.setPointerCapture(e.pointerId);
+};
+cutHandle.onpointermove=moveCut;
+cutHandle.onpointerup=e=>{if(cutDrag?.id===e.pointerId){moveCut(e);finishCut(true)}};
+cutHandle.onpointercancel=cutHandle.onlostpointercapture=e=>{if(cutDrag?.id===e.pointerId)finishCut(false)};
+window.addEventListener('blur',()=>finishCut(false));
+cutHandle.onkeydown=e=>{
+ if(cutDrag||!cutMotion)return;
+ const delta={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1,Home:-cutShift}[e.key];
+ if(delta===undefined)return;
+ e.preventDefault();e.stopPropagation();
+ cutShift=Math.max(cutMotion.min,Math.min(cutMotion.max,cutShift+delta));changeCut();
+};
 function sectionMesh(t,axes){
  const mesh={faces:[],front:new Path2D(),back:new Path2D()};
  for(const {points,axis,sign} of cutSurface(t)){
@@ -2199,7 +2294,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
    ymin=Math.min(ymin,v-edge*ry);ymax=Math.max(ymax,v+edge*ry);
   }
  }
- if(!(xmax>xmin)){if(!preview)pendingSnap=null;return}
+ if(!(xmax>xmin)){if(!preview){pendingSnap=null;cutGuide.setAttribute('hidden','')}return}
  const scale=.9*magnify*Math.min(w/(xmax-xmin),h/(ymax-ymin));
  const baseX=w/2-(xmin+xmax)*scale/2,baseY=h/2-(ymin+ymax)*scale/2;
  if(!preview&&focusFace){
@@ -2214,6 +2309,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
  if(!preview){
   if(marksOnly&&selectedFace)clearFace();
   faceScene={axes,list,scale,ox,oy};
+  if(section)drawCutGuide(faceScene,w,h);
   drawFaceMarker();
   cubeContours(list,axes,ox,oy,scale);
  }
@@ -2409,11 +2505,12 @@ function paintSpace(state=cameraState()){
  const countShown=points=>rowFilter?points.reduce((n,d)=>n+Number(shownPoint(d)),0):points.length;
  const cross=shape==='cross';
  if(!preview){
+ if(!cross||!section||!n)cutGuide.setAttribute('hidden','');
  const summary=cross?'Крест · Уровней '+new Set(list.map(l=>l.size)).size+(marksOnly?' · Центров ':' · Кубиков ')+list.reduce((sum,l)=>sum+(section?crossCells(l).reduce((n,d)=>n+Number(shownPoint(d)&&(marksOnly?sectionDepth(d,l.size)>=-1e-9:keptCube(d,l.size))),0):countShown(crossCells(l))),0).toLocaleString('ru-RU'):
   'Слоёв '+n+' · Битов '+list.reduce((sum,l)=>sum+countShown(l.dots),0).toLocaleString('ru-RU');
  updateRail();
  host.querySelector('#sq-volume-info').textContent=(locked?'Фиксация · ':'')+summary;
- host.querySelector('#sq-view-note').textContent=cross&&section?'Вырез · '+cutName+' · сдвиг '+cutShift:cross&&!faceOpacity?'Цветные рёбра · без заливки':combined?(kvPalette.get(2,1)?'Цвет показывает долю единиц в проекции':'Яркость показывает долю единиц в проекции'):'■ 1   □ 0   ·   Клик — грань, повтор — вид на неё';
+ host.querySelector('#sq-view-note').textContent=cross&&section?'Сечение · '+cutName+' · сдвиг '+cutShift:cross&&!faceOpacity?'Цветные рёбра · без заливки':combined?(kvPalette.get(2,1)?'Цвет показывает долю единиц в проекции':'Яркость показывает долю единиц в проекции'):'■ 1   □ 0   ·   Клик — грань, повтор — вид на неё';
  const viewTitle=mode==='diamond'?diamondLabel():exactView?.name||directions[mode]?.[2]||'Объёмная пирамида';
  volume.setAttribute('aria-label',viewTitle+'. '+summary);
  }
@@ -2645,7 +2742,7 @@ let orbitTimer=0,lastTap=null;
 const spaceMargin=host.querySelector('#sq-space-margin');
 spaceMargin.onpointerdown=e=>mode==='grid'?canvas.onpointerdown(e):volume.onpointerdown(e);
 volume.onpointerdown=e=>{
- if(e.button!==0||!e.isPrimary||orbit||panDrag)return;
+ if(e.button!==0||!e.isPrimary||orbit||panDrag||cutDrag)return;
  volume.setPointerCapture(e.pointerId);
  const {a,e:tilt}=camera();
  // Начало жеста определяет его смысл до отпускания, даже при пересечении контура.
@@ -2703,8 +2800,8 @@ function magnifyBy(factor){
  scheduleSpace();save();
 }
 
-volume.addEventListener('wheel',e=>{
- if(e.ctrlKey||e.metaKey)return;
+space.addEventListener('wheel',e=>{
+ if(e.ctrlKey||e.metaKey||cutDrag)return;
  e.preventDefault();magnifyBy(Math.exp(-e.deltaY*.0015));
 },{passive:false});
 new ResizeObserver(scheduleSpace).observe(space);
@@ -2979,7 +3076,7 @@ function resetPreview(surface){
  surface.style.removeProperty('transform-origin');
 }
 function startPinch(e){
- if(pinch||panDrag||rowDrag||e.touches.length!==2||!Array.from(e.touches).every(fieldTouch))return;
+ if(pinch||panDrag||rowDrag||cutDrag||e.touches.length!==2||!Array.from(e.touches).every(fieldTouch))return;
  const spatial=mode!=='grid',editing=!spatial&&!zoom;
  if(!editing&&!spatial&&!view)return;
  if(e.cancelable)e.preventDefault();
@@ -2991,7 +3088,7 @@ function startPinch(e){
  const rect=surface.getBoundingClientRect(),at=touchPair(e.touches);
  const x=at.x-rect.left,y=at.y-rect.top;
  const g=pinch={spatial,editing,surface,rect,at,x,y,ratio:1,dx:0,dy:0,
-  previews:spatial?[volume,faceMarker,planeBar]:[surface]};
+  previews:spatial?[volume,faceMarker,planeBar,cutGuide]:[surface]};
  if(!spatial){
   if(editing){
    const base=cells[width+mid].getBoundingClientRect();
@@ -3258,7 +3355,7 @@ function previewPan(g,dx,dy){
   // В движении сдвигаем готовый кадр, полную сцену пересчитываем после отпускания.
   g.dx=dx;g.dy=dy;
   g.surface.style.transform='translate('+dx+'px,'+dy+'px)';
-  if(g.surface===volume)faceMarker.style.transform=planeBar.style.transform=g.surface.style.transform;
+  if(g.surface===volume)for(const el of [faceMarker,planeBar,cutGuide])el.style.transform=g.surface.style.transform;
  }
 }
 // Захват указателя позволяет продолжать движение за границами кнопки.
@@ -3324,7 +3421,7 @@ function cancelPanClick(){
  clearTimeout(panTimer);panTimer=0;
 }
 panButton.onpointerdown=e=>{
- if(e.button!==0||!e.isPrimary||panDrag||orbit||grab)return;
+ if(e.button!==0||!e.isPrimary||panDrag||orbit||grab||cutDrag)return;
  const scroll=mode==='grid'&&!zoom?scroller:null;
  panMoved=false;
  panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,scroll,left:scroll?.scrollLeft,top:scroll?.scrollTop,
@@ -3436,7 +3533,7 @@ function finishPan(g,commit){
   if(!commit)g.scroll.scrollTo(g.left,g.top);
  }else if(g.surface){
   g.surface.style.removeProperty('transform');
-  if(g.surface===volume)for(const el of [faceMarker,planeBar])el.style.removeProperty('transform');
+  if(g.surface===volume)for(const el of [faceMarker,planeBar,cutGuide])el.style.removeProperty('transform');
   if(commit){
    const offset=g.surface===volume?pan3:pan2;
    offset.x+=g.dx;offset.y+=g.dy;
@@ -3468,7 +3565,7 @@ window.addEventListener('keydown',e=>{
  if(e.key!=='Control'||e.altKey||e.metaKey||e.shiftKey||e.isComposing){cancelCtrl();return}
  if(e.repeat)return;
  if(ctrlGesture){cancelCtrl();return}
- if(!pointer||drag||grab||orbit||rowDrag||numberDrag||panDrag||host.querySelector('#sq-catalog').open)return;
+ if(!pointer||drag||grab||orbit||rowDrag||numberDrag||panDrag||cutDrag||host.querySelector('#sq-catalog').open)return;
  const el=underPointer();
  if(!el)return;
  const scroll=el.closest('.table-responsive,#sq-result,#sq-overview');
