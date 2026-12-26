@@ -1,4 +1,4 @@
-// Кватроскоп v0.092 · таблица и пространственные проекции.
+// Кватроскоп v0.093 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -66,6 +66,7 @@ new MutationObserver(placeViewLock).observe(viewPanel,{attributes:true,attribute
 window.addEventListener('resize',placeViewLock);
 function updateLock(){
  const fixed=viewLocked&&mode!=='grid';
+ rings.hidden=fixed||mode==='grid';
  lockButton.setAttribute('aria-pressed',String(viewLocked));
  placeViewLock();
  for(const b of [...modeButtons,...choices.querySelectorAll('button'),home,turnButton,spinButton,factor]){
@@ -1984,6 +1985,14 @@ overviewButton.onclick=()=>{setOverview(overview.hidden);renderFrames();save()};
 host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
 // В полноэкранном режиме первый Esc оставляем браузеру, сохраняя панели и выделение.
 window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!e.isComposing&&!host.querySelector('#sq-catalog').open){
+  if(ringDrag){
+   e.preventDefault();e.stopImmediatePropagation();finishRing();return;
+  }
+  if(!scroller.hidden&&result.hidden&&overview.hidden&&anchor>=0&&!e.target.closest('input,textarea,select,#sq-settings')){
+   e.preventDefault();e.stopImmediatePropagation();clearTableSelection();return;
+  }
+ }
  if(e.key==='Escape'&&gapDrag){
   e.preventDefault();e.stopImmediatePropagation();finishGap(false);return;
  }
@@ -2042,9 +2051,15 @@ function setLayers(mask){
  boards();
  syncFrames();
 }
-function applyLayers(mask){
+function clearTableSelection(){
  clearHot();drag=false;anchor=end=-1;out.value='';
  grid.querySelectorAll('.marked').forEach(c=>c.classList.remove('marked'));
+ const selection=window.getSelection();
+ if(selection&&grid.contains(selection.anchorNode))selection.removeAllRanges();
+ if(grid.contains(document.activeElement))document.activeElement.blur();
+}
+function applyLayers(mask){
+ clearTableSelection();
  setLayers(mask);
  cells.forEach((cell,k)=>{if(k%N>=width&&k%N<main)draw(k)});
  renderFrames();
@@ -2258,7 +2273,7 @@ function unitBlockLayer(source){
      // Двигается только единица. Исходный ноль остаётся внизу слева.
      // null обозначает свободное место, у него есть только каркас.
      const bit=slot===(d.bit?active:0)?d.bit:null;
-     dots.push({x,y,bit,sourceBit:d.bit,phase:d.phase,band:d.band,lower});
+     if(faceBits||bit===1)dots.push({x,y,bit,sourceBit:d.bit,phase:d.phase,band:d.band,lower});
     }
    }
   }
@@ -2267,7 +2282,7 @@ function unitBlockLayer(source){
 }
 function extendLayer(layer){
  if(growDown&&layer.dots.length)layer=extendDown(layer);
- if(faceBits&&layer.size===1)layer=unitBlockLayer(layer);
+ if((faceBits||allFrames)&&layer.size===1)layer=unitBlockLayer(layer);
  crossCells(layer);
  return layer;
 }
@@ -2283,9 +2298,9 @@ function extendDown(layer){
  return {size:layer.size,dots};
 }
 function construct(original){
- const slot=faceBits?framePosition(1):-1;
+ const slot=faceBits||allFrames?framePosition(1):-1;
  if(!reflect&&!growDown&&slot<0){assembly=null;return original}
- if(assembly?.source===original&&assembly.slot===slot)return assembly.list;
+ if(assembly?.source===original&&assembly.slot===slot&&assembly.faceBits===faceBits)return assembly.list;
  const list=original.map(extendLayer);
  if(reflect&&mirrorBits&&mirrorBoards){
   const layout=frameLayout();
@@ -2302,7 +2317,7 @@ function construct(original){
    if(cubes.length)list.push({size:layer.size,dots:layer.dots,cubes,transform,mirrored:true,unitBlock:layer.unitBlock});
   }
  }
- assembly={source:original,slot,list};
+ assembly={source:original,slot,faceBits,list};
  return list;
 }
 // Первые четыре места — исходная часть, отражение и две достройки вниз.
@@ -2374,21 +2389,22 @@ function placedLayers(original,main){
 // На уровнях кадропуска складываем единицы по модулю 2 после отражений и
 // перемещений, до проекции. Совпадение на экране не меняет биты.
 const parityCache=new WeakMap(),partParityCache=new WeakMap();
-const cell3D=(x,y,z)=>x+','+y+','+z;
+const cell3D=(size,x,y,z)=>size+':'+x+','+y+','+z;
+const xorLayer=layer=>layer.unitBlock||frameLevel(layer.size);
 function xorFrames(layers,cache){
- const first=layers.find(l=>frameLevel(l.size));
+ const first=layers.find(xorLayer);
  if(!first)return layers;
- // Центры четвертей одной пирамиды имеют ненулевую поперечную
- // координату и не совпадают с центрами перпендикулярной пирамиды.
+ // Общий столбец одной пары уже объединён в crossCells. После переноса
+ // и отражения проверяем также совпадения между разными построениями.
  if(first.unitBlock&&layers.length===1)return layers;
  const cached=cache.get(first);
  if(cached&&cached.filter===rowFilter&&cached.layers.length===layers.length&&
     layers.every((l,i)=>l===cached.layers[i]))return cached.result;
  const odd=new Map(),occupied=new Set();
- for(const layer of layers)if(frameLevel(layer.size)){
+ for(const layer of layers)if(xorLayer(layer)){
   for(const d of layer.cubes){
    if(d.bit===null||!shownPoint(d))continue;
-   const key=cell3D(d.x,d.y,d.z);
+   const key=cell3D(layer.size,d.x,d.y,d.z);
    if(layer.unitBlock)occupied.add(key);
    if(!d.bit)continue;
    if(!odd.delete(key))odd.set(key,d);
@@ -2397,12 +2413,12 @@ function xorFrames(layers,cache){
  const placed=new Set();
  const result=[];
  for(const layer of layers){
-  if(!frameLevel(layer.size)){result.push(layer);continue}
+  if(!xorLayer(layer)){result.push(layer);continue}
   const live=new Set();
   const cubes=[];
   for(const d of layer.cubes){
    if(!shownPoint(d))continue;
-   const key=cell3D(d.x,d.y,d.z);
+   const key=cell3D(layer.size,d.x,d.y,d.z);
    if(odd.get(key)===d)cubes.push(d);
    else if(layer.unitBlock&&!odd.has(key)&&!placed.has(key)){
     if(d.bit===null&&occupied.has(key))continue;
@@ -2522,23 +2538,34 @@ function scheduleSpace(){
   paintSpace();
   // Привязываемся к оси и центру уже перерисованной сцены.
   if(spinWanted&&!spin&&!viewLocked&&!document.hidden&&result.hidden&&overview.hidden&&
-     !cutDrag&&!gapDrag&&!(orbit?.moved&&!orbit.surface))startSpin();
+     !cutDrag&&!gapDrag&&!ringDrag&&!(orbit?.moved&&!orbit.surface))startSpin();
  });
 }
 // У четвертей «01» координаты уже относятся к центрам кубиков.
 function crossX(layer,d){
  return d.x+(layer.size===1&&(!allFrames||layer.branch||layer.unitBlock)?0:layer.size/4);
 }
-// У крестовой сборки ось проходит через центры рамок. Поворот на 90°
-// переводит (x,y,0) в (0,y,-x). В кадропуске на оси учитываем оба вклада.
+// Вдоль X и −Z у четвертей одна сетка с границами k/2 и центрами (2k+1)/4.
+// Середина ряда 0 — граница. Обе стенки проходят через внутренний
+// столбец левой стартовой клетки [−1/2,0), по толщине это одна ячейка.
+const crossColumn=layer=>layer.unitBlock?-1/4:0;
+function crossPoint(layer,arm,x,y){
+ const column=crossColumn(layer);
+ return arm?[column,y,-x]:[x,y,-column];
+}
 function crossCells(layer){
  if(layer.cubes)return layer.cubes;
  const cubes=[];
+ const column=crossColumn(layer);
  for(const d of layer.dots){
   if(frameLevel(layer.size)&&!layer.unitBlock&&!d.bit)continue;
   const x=crossX(layer,d);
-  cubes.push({x,y:d.y,z:0,phase:d.phase,bit:d.bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower});
-  if(x!==0||frameLevel(layer.size))cubes.push({x:0,y:d.y,z:-x,phase:d.phase,bit:d.bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower});
+  // В общем столбце обе копии одной точки дают один результат XOR.
+  // Пустая четверть остаётся каркасом, 0 ⊕ 0 и 1 ⊕ 1 дают ноль.
+  const shared=layer.unitBlock&&x===column;
+  const bit=shared&&d.bit!==null?0:d.bit;
+  cubes.push({x,y:d.y,z:-column,phase:d.phase,bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower});
+  if(!shared&&(x!==0||frameLevel(layer.size)))cubes.push({x:column,y:d.y,z:-x,phase:d.phase,bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower});
  }
  return layer.cubes=cubes;
 }
@@ -2716,6 +2743,12 @@ function toggleSpin(){
  }else pauseSpin();
  syncSpin();save();
 }
+function syncBasisAngles(rotated){
+ const [X,Y,Z]=rotated,h=Math.hypot(X[2],Z[2]);
+ pitch=Math.atan2(-Y[2],h);
+ yaw=h<1e-10?0:Math.atan2(X[2],Z[2]);
+ roll=h<1e-10?Math.atan2(X[1],X[0]):Math.atan2(-Y[0],Y[1]);
+}
 function spinTick(now){
  if(!spin)return;
  const g=spin;
@@ -2765,10 +2798,7 @@ function spinTick(now){
  // Начальный ракурс возвращаем непосредственно из базиса начала цикла.
  spinBasis=stepped&&!g.index?g.basis:rotated;
  turnCycle=g.degrees&&g.turn?{normal:g.normal,basis:g.basis,turn:g.turn,output:rotated}:null;
- const [X,Y,Z]=rotated,h=Math.hypot(X[2],Z[2]);
- pitch=Math.atan2(-Y[2],h);
- yaw=h<1e-10?0:Math.atan2(X[2],Z[2]);
- roll=h<1e-10?Math.atan2(X[1],X[0]):Math.atan2(-Y[0],Y[1]);
+ syncBasisAngles(spinBasis);
  if(!flight||g.single)paintSpace();
  if(g.single){pauseSpin();save();return}
  if(spin===g)g.frame=requestAnimationFrame(spinTick);
@@ -2936,6 +2966,134 @@ for(const [axis,name] of [...'XYZ'].entries())for(const sign of [-1,1]){
  };
  planeBar.append(button);planeButtons.push(item);
 }
+// Три больших круга единичной сферы. У каждого своя нормаль и своя
+// координатная плоскость. Проекция та же, что у основной модели.
+const rings=host.querySelector('#sq-rings'),ringSvg=rings.querySelector('svg');
+const ringInfo=rings.querySelector('.ring-info');
+let ringDrag=null;
+const ringParts=[...'XYZ'].map((name,i)=>{
+ const color=['#ff897e','#82e3a8','#7cc6ff'][i];
+ function path(group){
+  const p=document.createElementNS(ringSvg.namespaceURI,'path');
+  p.style.color=color;p.dataset.ring=i;
+  ringSvg.querySelector('.ring-'+group).append(p);
+  return p;
+ }
+ const key=document.createElement('button');
+ key.type='button';key.style.color=color;key.dataset.ring=i;
+ key.setAttribute('aria-label',name+' · Плоскость '+facePlanes[i]+' · Тянуть для вращения или выбрать ось щелчком');
+ key.innerHTML=name+'<small>'+facePlanes[i]+'</small>';
+ rings.querySelector('.ring-keys').append(key);
+ const back=path('back'),front=path('front');
+ function hit(arc){
+  const area=arc.cloneNode();
+  area.classList.add('ring-hit');arc.parentNode.prepend(area);
+  return area;
+ }
+ return {back,front,backHit:hit(back),frontHit:hit(front),plane:path('planes'),key};
+});
+function paintRings(axes){
+ const r=62;
+ // Три грани у ближайшего угла. При виде вдоль оси две видны с ребра.
+ const corners=axes.map(([x,y,z])=>[x,y].map(v=>(z>0?-27:27)*v));
+ ringParts.forEach(({back,front,backHit,frontHit,plane,key},i)=>{
+  const j=(i+1)%3,k=(i+2)%3;
+  const [x,y,z]=axes[i],len=Math.hypot(x,y);
+  // Большая ось эллипса — линия пересечения его плоскости с экраном.
+  const u=len?y/len:1,v=len?-x/len:0;
+  const d='M'+r*u+' '+r*v,tail=' '+(-r*u)+' '+(-r*v);
+  const arc='A'+r+' '+r*Math.abs(z)+' '+Math.atan2(v,u)*180/Math.PI+' 0 ';
+  const frontSweep=Number(z<0);
+  for(const path of [front,frontHit])path.setAttribute('d',d+(z?arc+frontSweep:'L')+tail);
+  for(const path of [back,backHit])path.setAttribute('d',z?d+arc+(1-frontSweep)+tail:'');
+  const p=corners[j],q=corners[k];
+  plane.setAttribute('d','M0 0L'+p+' '+[p[0]+q[0],p[1]+q[1]]+' '+q+'Z');
+  key.setAttribute('aria-pressed',String(selectedPlane?.axis===i));
+ });
+}
+function lightRing(axis){
+ ringParts.forEach((group,i)=>{
+  for(const part of Object.values(group))part.toggleAttribute('data-lit',i===axis);
+ });
+ ringInfo.textContent=axis==null?'':'XYZ'[axis]+' · '+facePlanes[axis]+(ringDrag?.moved?' · '+ringDrag.angle+'°':'');
+}
+function chooseRing(axis){
+ pauseSpin();clearFace();pendingSnap=null;
+ selectPlane(planeButtons.find(p=>p.axis===axis&&p.sign===1));
+}
+function turnRing(g){
+ const {basis,axis,angle}=g,j=(axis+1)%3,k=(axis+2)%3;
+ const [c,s]=turnTrig(angle/90);
+ // Ось захвата и начало координат неподвижны. Каждый шаг считаем от
+ // исходного базиса, в том числе при возврате на полный оборот.
+ const rotated=basis.slice();
+ rotated[j]=basis[j].map((v,i)=>c*v+s*basis[k][i]);
+ rotated[k]=basis[k].map((v,i)=>c*v-s*basis[j][i]);
+ spinBasis=rotated;turnCycle=null;syncBasisAngles(rotated);
+ scheduleSpace();
+}
+rings.onpointerover=e=>{
+ if(!ringDrag&&e.target.dataset.ring!=null)lightRing(+e.target.dataset.ring);
+};
+rings.onpointerout=e=>{if(!ringDrag)lightRing(null)};
+rings.onpointerdown=e=>{
+ if(viewLocked||mode==='grid'||ringDrag||orbit||pinch||panDrag||gapDrag||cutDrag||
+    !e.isPrimary||e.button!==0||e.target.dataset.ring==null)return;
+ e.preventDefault();
+ const axis=+e.target.dataset.ring,basis=projectedAxes(),[x,y,z]=basis[axis];
+ const rect=ringSvg.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+ const scene=shape==='cross'?faceScene:layerScene;
+ const onArc=e.target.parentElement.matches('.ring-back,.ring-front');
+ // При взгляде с ребра угол на экране неопределён. Тогда тянем
+ // вдоль видимого диаметра, а за подпись или грань — вправо / вверх.
+ const along=onArc&&Math.abs(z)<.24;
+ const at=(px,py)=>Math.atan2(basis[(axis+1)%3][0]*py-basis[(axis+1)%3][1]*px,
+                              basis[(axis+2)%3][1]*px-basis[(axis+2)%3][0]*py);
+ ringDrag={id:e.pointerId,axis,basis,x:e.clientX,y:e.clientY,cx,cy,
+  at:onArc&&!along?at:null,last:at(e.clientX-cx,e.clientY-cy),sum:0,angle:0,
+  dx:along?y:1,dy:along?-x:-1,unit:180/rect.width,
+  anchor:scene&&[scene.ox,scene.oy],pivot:[0,0,0]};
+ rings.setPointerCapture(e.pointerId);
+ pauseSpin();lightRing(axis);
+};
+rings.onpointermove=e=>{
+ const g=ringDrag;
+ if(!g||g.id!==e.pointerId)return;
+ if(viewLocked||mode==='grid'){finishRing();return}
+ const dx=e.clientX-g.x,dy=e.clientY-g.y;
+ if(!g.moved){
+  if(Math.hypot(dx,dy)<(e.pointerType==='touch'?5:2))return;
+  g.moved=true;chooseRing(g.axis);keepViewScale();
+  spinBasis=g.basis;exactView=null;viewTurn=0;mode='space';zoomUI();
+  rings.toggleAttribute('data-turning',true);
+ }
+ if(g.at){
+  const x=e.clientX-g.cx,y=e.clientY-g.cy;
+  if(Math.hypot(x,y)<5)return;
+  const next=g.at(x,y),delta=next-g.last;
+  g.sum+=Math.atan2(Math.sin(delta),Math.cos(delta));g.last=next;
+  g.angle=Math.round(g.sum*180/Math.PI);
+ }else g.angle=Math.round((dx*g.dx+dy*g.dy)*g.unit);
+ turnRing(g);lightRing(g.axis);
+};
+function finishRing(){
+ const g=ringDrag;if(!g)return;
+ if(g.moved&&flight&&mode!=='grid'&&!viewLocked){cancelAnimationFrame(flight);flight=0;paintSpace()}
+ ringDrag=null;
+ if(rings.hasPointerCapture(g.id))rings.releasePointerCapture(g.id);
+ rings.removeAttribute('data-turning');lightRing(null);
+ scheduleSpace();queueParts();save();
+}
+rings.onpointerup=e=>{
+ if(ringDrag?.id!==e.pointerId)return;
+ if(!ringDrag.moved&&!viewLocked&&mode!=='grid')chooseRing(ringDrag.axis);
+ finishRing();
+};
+rings.onpointercancel=rings.onlostpointercapture=e=>{if(ringDrag?.id===e.pointerId)finishRing()};
+window.addEventListener('blur',finishRing);
+for(const {key} of ringParts)key.onclick=e=>{
+ if(!e.detail&&!viewLocked&&mode!=='grid'){chooseRing(+key.dataset.ring);save()}
+};
 // Плоскость параллельна грани только при совпадении осей нормалей.
 // Выбираем ближайшую из четырёх боковых камер. Внешняя нормаль смотрит вниз.
 function layFace(){
@@ -3490,9 +3648,9 @@ function cubeContours(list,axes,ox,oy,scale){
      if(!shownPoint(d)||layer.mirrored&&!(mirrorBits&(1<<(d.sourceBit??d.bit))))continue;
      const x=crossX(layer,d);
      for(let arm=0;arm<2;arm++){
-      const src=arm?[0,d.y,-x]:[x,d.y,0];
+      const src=crossPoint(layer,arm,x,d.y);
       const p=layer.transform?layer.transform(...src):src;
-      if(layer.live&&!layer.live.has(cell3D(...p)))continue;
+      if(layer.live&&!layer.live.has(cell3D(layer.size,...p)))continue;
       const t=section?2*(section.limit-scalar(section.n,p))/layer.size:Infinity;
       if(section&&(marksOnly?t< -1e-9:t<=-section.span/2+1e-9))continue;
       if(rows[arm]!==d.y){
@@ -3528,9 +3686,9 @@ function cubeContours(list,axes,ox,oy,scale){
    layer.outline=hull(ends);
   }
   for(const [x,y] of layer.outline){
-   const points=[[x,y,0],[0,y,-x]];
    for(let arm=0;arm<2;arm++){
-    const [a,b,c]=layer.transform?layer.transform(...points[arm]):points[arm];
+    const point=crossPoint(layer,arm,x,y);
+    const [a,b,c]=layer.transform?layer.transform(...point):point;
     const u=a*X[0]+b*Y[0]+c*Z[0],v=a*X[1]+b*Y[1]+c*Z[1];
     for(const [dx,dy] of corners)arms[arm].push([ox+scale*(u+dx*layer.size/4),oy+scale*(v+dy*layer.size/4)]);
    }
@@ -3865,17 +4023,17 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
  }
  if(!(xmax>xmin)){if(!preview){pendingSnap=null;cutGuide.setAttribute('hidden','')}return}
  const fitScale=.9*Math.min(w/(xmax-xmin),h/(ymax-ymin));
- const turning=!preview&&spin?.anchor;
+ const motion=ringDrag||spin,turning=!preview&&motion?.anchor;
  const scale=projectionScale(state,fitScale);
  const baseX=w/2-(xmin+xmax)*scale/2,baseY=h/2-(ymin+ymax)*scale/2;
  if(turning){
-  if(spin.recenter){
-   spin.anchor=[baseX+scale*projectPart(spin.pivot,axes,0),baseY+scale*projectPart(spin.pivot,axes,1)];
-   spin.recenter=false;
+  if(motion.recenter){
+   motion.anchor=[baseX+scale*projectPart(motion.pivot,axes,0),baseY+scale*projectPart(motion.pivot,axes,1)];
+   motion.recenter=false;
   }
   // Во время оборота ось остаётся на месте, масштаб не зависит от текущей ширины проекции.
-  pan3.x=spin.anchor[0]-baseX-scale*projectPart(spin.pivot,axes,0);
-  pan3.y=spin.anchor[1]-baseY-scale*projectPart(spin.pivot,axes,1);
+  pan3.x=motion.anchor[0]-baseX-scale*projectPart(motion.pivot,axes,0);
+  pan3.y=motion.anchor[1]-baseY-scale*projectPart(motion.pivot,axes,1);
  }
  if(!preview&&focusFace){
   focusFace=false;
@@ -4168,10 +4326,11 @@ function paintStrip(c,{sum,ones},size,phase,side,k,breadth,scale,color,bg){
 const displayLayers=Array.from({length:8},(_,i)=>i?new WeakMap():null);
 function displayLayer(layer,cross){
  const move=cross?0:framePosition(layer.size);
- const cache=displayLayers[Number(solidBits)+2*Number(move)];
+ const onesOnly=solidBits||cross&&!!layer.unitBlock&&!faceBits;
+ const cache=displayLayers[Number(onesOnly)+2*Number(move)];
  if(!cache)return layer;
  if(cache.has(layer))return cache.get(layer);
- const dots=solidBits?layer.dots.filter(d=>d.bit):layer.dots;
+ const dots=onesOnly?layer.dots.filter(d=>d.bit&&(!layer.unitBlock||d.x!==crossColumn(layer))):layer.dots;
  let visible;
  if(cross){
   visible={...layer,dots,cubes:layer.cubes.filter(d=>d.bit),cutCache:null,outline:null};
@@ -4189,6 +4348,7 @@ function paintSpace(state=cameraState()){
  const {mode,exactView,pan3,canvas:preview}=state;
  const output=preview||volume;
  if(!preview){
+  if(!rings.hidden)paintRings(projectedAxes(state));
   planeBar.hidden=true;axisHits.length=0;fieldContours.length=0;faceScene=layerScene=null;
   faceMarker.style.display='none';
  }
@@ -4252,15 +4412,15 @@ function paintSpace(state=cameraState()){
  const xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys);
  const inset=preview?Math.min(35,Math.min(w,h)*.12):100;
  const fitScale=Math.min(Math.max(1,w-inset)/Math.max(1,xmax-xmin),Math.max(1,h-inset)/Math.max(1,ymax-ymin),flat?4:6);
- const turning=!preview&&spin?.anchor;
+ const motion=ringDrag||spin,turning=!preview&&motion?.anchor;
  const scale=projectionScale(state,fitScale);
  if(turning){
-  if(spin.recenter){
-   spin.anchor=[w/2-(xmin+xmax)*scale/2,h/2-(ymin+ymax)*scale/2];
-   spin.recenter=false;
+  if(motion.recenter){
+   motion.anchor=[w/2-(xmin+xmax)*scale/2,h/2-(ymin+ymax)*scale/2];
+   motion.recenter=false;
   }
-  pan3.x=spin.anchor[0]-w/2+(xmin+xmax)*scale/2;
-  pan3.y=spin.anchor[1]-h/2+(ymin+ymax)*scale/2;
+  pan3.x=motion.anchor[0]-w/2+(xmin+xmax)*scale/2;
+  pan3.y=motion.anchor[1]-h/2+(ymin+ymax)*scale/2;
  }
  const ox=w/2-(xmin+xmax)*scale/2+pan3.x,oy=h/2-(ymin+ymax)*scale/2+pan3.y;
  if(!preview)layerScene={ox,oy,scale};
@@ -4605,7 +4765,7 @@ host.addEventListener('pointerdown',e=>{
 },true);
 spaceMargin.onpointerdown=e=>mode==='grid'?canvas.onpointerdown(e):volume.onpointerdown(e);
 volume.onpointerdown=e=>{
- if(e.button!==0||!e.isPrimary||orbit||panDrag||cutDrag||gapDrag)return;
+ if(e.button!==0||!e.isPrimary||orbit||ringDrag||panDrag||cutDrag||gapDrag)return;
  volume.setPointerCapture(e.pointerId);
  const {a,e:tilt}=camera();
  // Начало жеста определяет его смысл до отпускания, даже при пересечении контура.
