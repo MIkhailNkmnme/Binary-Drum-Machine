@@ -492,6 +492,15 @@
   const dockObserver=new ResizeObserver(layoutButtons);
   for(const el of [host,corner,rail,fieldTitle,...movable,...panels])dockObserver.observe(el);
   host.addEventListener('railchange',layoutButtons);
+  // В месте касания продолжаем внешние стороны рамки вокруг общего угла.
+  // Стык лежит вне прокручиваемых областей панели и боковой полосы.
+  const joints=new WeakMap();
+  function joinFrame(panel,x,y,flip){
+    const joint=joints.get(panel);
+    joint.style.left=Math.round(x)+'px';
+    joint.style.top=Math.round(y)+'px';
+    joint.toggleAttribute('data-flip',flip);
+  }
   // Четыре возможных угла. Предпочитаем сторону, где группа помещается целиком.
   function attachPanel(panel,b,preferred){
     const r=b.getBoundingClientRect(),w=host.clientWidth,h=host.clientHeight;
@@ -525,6 +534,8 @@
     }
     panel.style.left=Math.max(0,x)+'px';panel.style.top=Math.max(0,y)+'px';
     panel.style.right=panel.style.bottom='auto';
+    const rightCorner=x<r.left,bottomCorner=y<r.top;
+    joinFrame(panel,rightCorner?r.left:r.right,bottomCorner?r.top:r.bottom,rightCorner!==bottomCorner);
   }
   const parts=host.querySelector('#sq-parts'),partsButton=host.querySelector('#sq-parts-toggle');
   const layoutParts=()=>attachPanel(parts,partsButton);
@@ -535,12 +546,13 @@
   // Наведение не меняет сохранённое состояние. Даём пройти через общий угол.
   let dismissPreview=null;
   function previewGroup(button,panel,layout){
-    let timer=0,unlinkTimer=0;
-    function link(on){
-      clearTimeout(unlinkTimer);
-      button.toggleAttribute('data-linked',on);
-      panel.toggleAttribute('data-linked',on);
-    }
+    const joint=document.createElement('span');
+    joint.className='sq-frame-joint';
+    joint.setAttribute('aria-hidden','true');
+    panel.after(joint);
+    joints.set(panel,joint);
+    button.classList.add('sq-group-toggle');
+    let timer=0;
     function finish(close){
       clearTimeout(timer);
       if(!panel.hasAttribute('data-preview'))return;
@@ -549,7 +561,6 @@
       if(close){
         panel.hidden=true;
         button.setAttribute('aria-expanded','false');
-        link(false);
         refreshInsets();
       }
     }
@@ -569,18 +580,13 @@
     for(const el of [button,panel]){
       el.addEventListener('pointerenter',e=>{
         clearTimeout(timer);
-        if(e.pointerType!=='touch'){
-          link(true);
-          if(!moving&&!e.buttons&&!panel.hidden)panel.style.zIndex=String(++front);
-        }
+        if(e.pointerType!=='touch'&&!moving&&!e.buttons&&!panel.hidden)panel.style.zIndex=String(++front);
       });
       el.addEventListener('pointerleave',()=>{
-        unlinkTimer=setTimeout(()=>link(false),100);
         if(panel.hasAttribute('data-preview'))timer=setTimeout(dismiss,170);
       });
-      el.addEventListener('pointercancel',()=>{link(false);dismiss()});
+      el.addEventListener('pointercancel',dismiss);
     }
-    window.addEventListener('blur',()=>link(false));
     button.addEventListener('click',()=>finish(false),true);
     button.addEventListener('dockchange',dismiss);
     panel.addEventListener('pointerdown',e=>{
@@ -737,6 +743,7 @@
       const x=atRight?r.right:r.left-bw,y=below?r.bottom:r.top-bh;
       attachCorner(atRight,below);
       placeButton(x,y);
+      joinFrame(panel,atRight?r.right:r.left,below?r.bottom:r.top,atRight!==below);
       pos.bx=limit(x/Math.max(1,w-bw));pos.by=limit(y/Math.max(1,h-bh));
     }
     function layoutPanel(){

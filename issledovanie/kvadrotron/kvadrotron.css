@@ -1,4 +1,4 @@
-/* Кватроскоп v0.074 · таблица и пространственные виды. */
+/* Кватроскоп v0.075 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -113,7 +113,7 @@ input[type=range]{display:block;width:100%}
 
 /* Поле не меняет размер при перемещении и сворачивании панелей. */
 html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidden}
-#scale-squares-25{position:fixed;inset:0;isolation:isolate}
+#scale-squares-25{position:fixed;inset:0;isolation:isolate;--panel-edge:#526d84}
 #scale-squares-25 :is(.table-responsive,#sq-zoom,#sq-space){position:absolute;inset:0;max-width:none;margin:0;z-index:0}
 #scale-squares-25 .table-responsive{overflow:auto;overscroll-behavior:contain}
 #scale-squares-25:not([data-zen]) :is(.table-responsive,#sq-zoom){
@@ -136,7 +136,10 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  border:0;background:#101b27f5;box-shadow:0 5px 20px #0005;
  border-radius:0;--c:var(--viz-series-1);--cell:32px
 }
-.sq-panel::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px #48627c}
+.sq-panel::after{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:100;
+ box-shadow:inset 0 0 0 1px var(--panel-edge)
+}
 /* Размеры заданы по внешней стороне. Фокус и обводка всегда внутри. */
 #scale-squares-25{--button:32px;--label:11px}
 #scale-squares-25[data-buttons="128"]{--label:15px}
@@ -153,7 +156,6 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 :is(.btn[aria-pressed=true],.btn[aria-expanded=true]){
  border-color:var(--c);color:#071728;background:color-mix(in srgb,var(--c) 90%,#102536)
 }
-#scale-squares-25 button:hover{border-color:var(--c);filter:brightness(1.12)}
 #scale-squares-25 button:disabled{opacity:.4;cursor:default}
 #scale-squares-25 button:focus-visible{outline:2px solid white;outline-offset:-4px}
 #scale-squares-25 button:active{filter:brightness(.78)}
@@ -231,7 +233,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 #sq-solo button[aria-pressed=mixed]{
  background:linear-gradient(135deg,#765218 50%,#101b29 50%);color:#fff
 }
-#scale-squares-25 #sq-solo button:is(:hover,:focus-visible){outline:1px solid white;outline-offset:-2px}
+#scale-squares-25 #sq-solo button:focus-visible{outline:1px solid white;outline-offset:-2px}
 #scale-squares-25:not([data-table]) #sq-solo [data-solo]:enabled:not([aria-pressed=false]){touch-action:none}
 @media(pointer:coarse){
  #controls-levels .sq-options{--joint-base:clamp(8px,calc(var(--button) * .46),24px)}
@@ -652,7 +654,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  #scale-squares-25 #sq-grow-tint{position:fixed;z-index:5;visibility:hidden}
  #scale-squares-25 #sq-grow-ui[data-swatch] #sq-grow-tint{visibility:visible}
 }
-#scale-squares-25 #sq-grow-tint:is(:hover,[aria-expanded=true]){border-color:white}
+#scale-squares-25 #sq-grow-tint[aria-expanded=true]{border-color:white}
 #sq-m-color strong{font:600 10px/14px system-ui;color:var(--foreground);text-transform:uppercase}
 :is(#sq-build-tools,#controls-section) button{font:600 10px/1 system-ui}
 #sq-build-tools #sq-plane button{font-size:9px}
@@ -826,15 +828,8 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-spin-speed::-webkit-inner-spin-button{appearance:none}
 
 #sq-corner [aria-controls]{--c:var(--link-color)}
-#scale-squares-25 :is(#sq-views-panel,#sq-shapes-panel):not([data-linked]) .sq-view-pair button[aria-pressed=false]{
+#scale-squares-25 :is(#sq-views-panel,#sq-shapes-panel) .sq-view-pair button[aria-pressed=false]{
  border-color:#34485c
-}
-.sq-panel[data-linked]::after{
- z-index:100;box-shadow:inset 0 0 0 2px var(--link-color),inset 0 0 0 3px #080f18
-}
-#scale-squares-25 :is(#sq-corner button,#sq-parts-toggle,#sq-parts)[data-linked]{
- outline:2px solid var(--link-color);outline-offset:-1px;box-shadow:inset 0 0 0 1px #080f18;
- border-color:var(--link-color);filter:none
 }
 :is(#sq-corner,#sq-left-toggle) .fold-arrow{transform-box:fill-box;transform-origin:center}
 #sq-left-toggle[aria-pressed=true] .fold-arrow,#sq-corner [aria-expanded=false] .fold-arrow{transform:rotate(180deg)}
@@ -867,12 +862,11 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 
 /* Отдельные построения используют мировые координаты, не экранные пиксели. */
 #scale-squares-25 #sq-rail #sq-parts-toggle{--c:#83dece}
-#scale-squares-25 #sq-rail #sq-parts-toggle[aria-expanded=true]{background:var(--c);color:#101820}
 #sq-parts{
  position:absolute;z-index:999999;right:46px;top:50%;transform:translateY(-50%);
  width:min(262px,calc(100% - 52px));max-height:calc(100% - 82px);overflow:auto;
  display:flex;flex-direction:column;gap:4px;padding:4px;box-sizing:border-box;
- color:var(--foreground);background:#0b1520;border:1px solid #537488;--c:#83dece;
+ color:var(--foreground);background:#0b1520;border:1px solid var(--panel-edge);--c:#83dece;
  box-shadow:0 4px 18px #0006;font:12px/1.2 system-ui
 }
 #scale-squares-25[data-zen] #sq-parts{display:none}
@@ -943,14 +937,28 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25[data-zen] #sq-perimeter #sq-zen{opacity:.48}
 @media(pointer:coarse){#scale-squares-25 #sq-perimeter button[data-origin=rail]{width:40px;height:40px}}
 #scale-squares-25 :is(#sq-corner,#sq-views-panel,#sq-shapes-panel,#sq-rotation-panel,#sq-rail,#sq-perimeter) button[data-origin],
-#scale-squares-25 #sq-rail #sq-axes[aria-pressed],
-#scale-squares-25 #sq-rail #sq-parts-toggle[aria-expanded]{
+#scale-squares-25 #sq-rail #sq-axes[aria-pressed]{
  background:#101820;color:var(--foreground);border-color:#34485c
 }
-#scale-squares-25 :is(#sq-corner,#sq-views-panel,#sq-shapes-panel,#sq-rotation-panel,#sq-rail,#sq-perimeter) button[data-origin]:is([aria-pressed=true],[aria-expanded=true],:hover),
-#scale-squares-25 #sq-rail :is(#sq-axes,#sq-parts-toggle):is([aria-pressed=true],[aria-expanded=true],:hover){
+#scale-squares-25 :is(#sq-corner,#sq-views-panel,#sq-shapes-panel,#sq-rotation-panel,#sq-rail,#sq-perimeter) button[data-origin]:is([aria-pressed=true],[aria-expanded=true]),
+#scale-squares-25 #sq-rail #sq-axes[aria-pressed=true]{
  background:#101820;color:var(--c);border-color:var(--c)
 }
+/* Кнопка и панель соединены одним контуром без изменения цвета при наведении. */
+#scale-squares-25 :is(.sq-panel,#sq-parts,#sq-corner,#sq-rail,#sq-perimeter) button{border-width:1px}
+#scale-squares-25 :is(#sq-corner,#sq-rail,#sq-perimeter) button.sq-group-toggle[aria-expanded]{
+ border:1px solid var(--panel-edge);background:#101820;color:var(--c)
+}
+.sq-frame-joint{
+ position:absolute;z-index:1000004;pointer-events:none;width:8px;height:8px;
+ transform:translate(-50%,-50%);background:#101820;border:1px solid var(--panel-edge);
+ /* Заменяем пересечение линий двумя наружными уголками. */
+ clip-path:polygon(0 3px,3px 3px,3px 0,100% 0,100% 5px,5px 5px,5px 100%,0 100%)
+}
+.sq-frame-joint[data-flip]{transform:translate(-50%,-50%) scaleX(-1)}
+[hidden]+.sq-frame-joint,[data-zen] .sq-frame-joint,
+[data-maps] :not(#sq-settings)+.sq-frame-joint{display:none}
+#scale-squares-25:has(#sq-overview:not([hidden])) :not(#sq-settings)+.sq-frame-joint{display:none}
 #scale-squares-25 #sq-perimeter button[aria-disabled=true],#sq-rail button[aria-disabled=true]{opacity:.45}
 #scale-squares-25 #sq-rail button:is(#sq-more,#sq-less){color:var(--c)}
 #scale-squares-25 #sq-parts[data-attached]{transform:none;right:auto;bottom:auto}
