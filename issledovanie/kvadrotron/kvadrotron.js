@@ -1,4 +1,4 @@
-// Кватроскоп v0.072 · таблица и пространственные проекции.
+// Кватроскоп v0.073 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -23,7 +23,7 @@ function updateLock(){
  const fixed=viewLocked&&mode!=='grid';
  lockButton.setAttribute('aria-pressed',String(viewLocked));
  lockButton.setAttribute('aria-label',viewLocked?'Разблокировать ракурс и масштаб':'Зафиксировать ракурс и масштаб');
- for(const b of [...modeButtons,...choices.querySelectorAll('button'),home,turnButton,spinButton,spinStep,factor]){
+ for(const b of [...modeButtons,...choices.querySelectorAll('button'),home,turnButton,spinButton,factor]){
   if(b.dataset.mode!=='grid')b.disabled=fixed;
  }
  updateRail();
@@ -875,19 +875,31 @@ function restoreFaceFills(m){
 function bindFaceFill(b,size,phase,i){
  const index=(phase-1)*sizes.length+i;
  const label='Рамки '+size+'×'+size+', шахматка '+phase;
- const active=()=>mode!=='grid'&&!b.disabled&&b.getAttribute('aria-pressed')==='true';
- let drag=null,suppress=false;
  function set(value){
   faceFills[index]=value;
   b.style.setProperty('--face-fill',value*25+'%');
   b.setAttribute('aria-label',label+' · Заливка граней '+value*25+'%. Потяните вправо или вверх для увеличения, влево или вниз для уменьшения');
  }
+ const fill={index,set};
+ fill.consume=bindFillGesture(b,[fill]);
+ return fill;
+}
+// У общей кнопки первой идёт верхняя шахматка. Для отмены храним оба исходных значения.
+function bindFillGesture(b,fills){
+ const active=()=>mode!=='grid'&&!b.disabled&&b.getAttribute('aria-pressed')!=='false';
+ const values=()=>fills.map(f=>faceFills[f.index]);
+ let drag=null,suppress=false;
  const cycle=value=>(value%5+5)%5;
+ function apply(value){
+  if(fills.every(f=>faceFills[f.index]===value))return;
+  for(const f of fills)f.set(value);
+  scheduleSpace();
+ }
  b.onpointerdown=e=>{
   suppress=false;
   if(!active()||e.altKey||!e.isPrimary||e.button!==0)return;
   e.stopPropagation();
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:faceFills[index],unit:e.pointerType==='touch'?14:10};
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:values(),unit:e.pointerType==='touch'?14:10};
   b.setPointerCapture(e.pointerId);
  };
  b.onpointermove=e=>{
@@ -899,14 +911,14 @@ function bindFaceFill(b,size,phase,i){
    suppress=true;
   }
   const offset=drag.axis==='x'?dx:dy;
-  const next=cycle(drag.start+Math.round(offset/drag.unit));
-  if(next!==faceFills[index]){set(next);scheduleSpace()}
+  apply(cycle(drag.start[0]+Math.sign(offset)*Math.round(Math.abs(offset)/drag.unit)));
  };
  function finish(e,cancel){
   if(drag?.id!==e.pointerId)return;
+  if(!cancel)b.onpointermove(e);
   const {start}=drag;drag=null;
-  if(faceFills[index]===start)return;
-  if(cancel){set(start);scheduleSpace()}else save();
+  if(fills.every((f,i)=>faceFills[f.index]===start[i]))return;
+  if(cancel){fills.forEach((f,i)=>f.set(start[i]));scheduleSpace()}else save();
  }
  b.onpointerup=e=>finish(e,false);
  b.onpointercancel=b.onlostpointercapture=e=>finish(e,true);
@@ -915,9 +927,9 @@ function bindFaceFill(b,size,phase,i){
   const step={ArrowUp:1,ArrowRight:1,ArrowLeft:-1,ArrowDown:-1}[e.key];
   if(!step)return;
   e.preventDefault();e.stopPropagation();
-  set(cycle(faceFills[index]+step));scheduleSpace();save();
+  apply(cycle(faceFills[fills[0].index]+step));save();
  };
- return {index,set,consume:e=>e.detail&&suppress};
+ return e=>e.detail&&suppress;
 }
 for(const row of host.querySelectorAll('[data-sizes]')){
  const phase=Number(row.dataset.sizes);
@@ -944,7 +956,8 @@ function jointState(mask,available=3){
 }
 addMarksButton(soloRow,0);
 const soloButtons=sizes.map((size,i)=>{
- const b=addTool(soloRow,String(size),size+'×'+size+' для обеих шахматок · Shift для одного размера',e=>{
+ const b=addTool(soloRow,String(size),size+'×'+size+' для обеих шахматок · Протяжка меняет обе заливки от верхней. Shift для одного размера',e=>{
+  if(consume(e))return;
   const phases=phasesFor(size);
   if(e.shiftKey){
    markMask=mirrorMarks=0;
@@ -955,6 +968,8 @@ const soloButtons=sizes.map((size,i)=>{
   if(layerMask!==3)applyLayers(3);
   else applyFrames();
  });
+ const pair=[1,2].map(phase=>controls.find(c=>c.i===i&&c.phase===phase).fill);
+ const consume=bindFillGesture(b,pair);
  b.dataset.solo=size;
  return b;
 });
@@ -2050,7 +2065,7 @@ function syncSpeed(){
  for(const b of waves){
   const i=Number(b.dataset.wave);
   b.textContent=(i===1?'I':'II')+'\n'+i*period+'°';
-  b.setAttribute('aria-pressed',String(Math.abs(frameSteps)===i));
+  b.toggleAttribute('data-current',Math.abs(frameSteps)===i);
   b.setAttribute('aria-label',(i===1?'Первая':'Вторая')+' стоячая волна · '+i*period+'° за кадр');
  }
  syncSpin();
@@ -2123,23 +2138,12 @@ function startSpin(single=0,degrees=0){
  else spin.frame=requestAnimationFrame(spinTick);
 }
 spinButton.onclick=()=>spin?stopSpin():startSpin();
-const spinSign=()=>Math.sign(frameSteps||degreesPerSecond)||1;
-spinStep.onclick=()=>{
- stopSpin();
- if(period!==360){startSpin(spinSign());return}
- clearTimeout(noticeTimer);
- screenNotice.textContent='Совпадение только после полного оборота · 360°';
- screenNotice.hidden=false;
- noticeTimer=setTimeout(()=>screenNotice.hidden=true,1600);
-};
-function setWave(i){
- const sign=spinSign();
- if(!i)degreesPerSecond=sign*(Math.abs(degreesPerSecond)||30);
- frameSteps=i*sign;
+spinUnit.onclick=()=>{
+ const sign=Math.sign(frameSteps||degreesPerSecond)||1;
+ if(frameSteps)degreesPerSecond=sign*(Math.abs(degreesPerSecond)||30);
+ frameSteps=frameSteps?0:sign;
  syncSpeed();save();
-}
-spinUnit.onclick=()=>setWave(frameSteps?0:1);
-for(const b of waves)b.onclick=()=>setWave(Number(b.dataset.wave));
+};
 function changeSpeed(value,discrete){
  if(discrete&&value)frameSteps=Math.sign(value)*(Math.abs(value)>=period*1.5?2:1);
  else{
@@ -2154,8 +2158,7 @@ spinSpeed.onchange=()=>{
  syncSpeed();save();
 };
 spinSpeed.onkeydown=e=>{if(e.key==='Enter')spinSpeed.blur()};
-// До начала протяжки кнопки сохраняют свои команды. Вся шкала задаёт
-// одно значение, а отпускание записывает ровно один шаг истории.
+// Показатели шага и волн входят в общую шкалу, у них нет команды по клику.
 speedScale.onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0||speedDrag||e.altKey)return;
  e.stopPropagation();e.preventDefault();
@@ -2214,7 +2217,7 @@ speedScale.addEventListener('click',e=>{
  suppressSpeedClick=false;
 },true);
 for(const type of ['pointerdown','click','wheel'])host.addEventListener(type,e=>{
- if(!spin||e.target.closest('#sq-spin-tools,#sq-spin,#sq-spin-unit,[data-wave],.sq-zoom-keys,#sq-pan'))return;
+ if(!spin||e.target.closest('#sq-spin-tools,.sq-zoom-keys,#sq-pan'))return;
  // В начале касания ещё нельзя отличить панорамирование или щипок от ручного поворота.
  if(e.target===volume||e.target===space||e.target===spaceMargin||type==='wheel'&&space.contains(e.target))return;
  stopSpin();

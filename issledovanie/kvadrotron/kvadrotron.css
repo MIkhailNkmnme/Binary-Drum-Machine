@@ -1,4 +1,4 @@
-/* Кватроскоп v0.072 · таблица и пространственные виды. */
+/* Кватроскоп v0.073 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -167,7 +167,8 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-shapes-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 6px)/3))}
 #sq-shapes-toggle,#sq-shapes-panel{--link-color:#eda8d6}
 #sq-rotation-toggle,#sq-rotation-panel{--link-color:#85e1d7}
-#sq-rotation-panel{--button:clamp(16px,calc((var(--attached-width,100vw) - 16px)/8),var(--view-size))}
+#sq-rotation-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 12px)/8))}
+#controls-rotation{overflow:hidden}
 #sq-lock svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
 
 .sq-panel[data-panel="settings"]{width:calc(10 * var(--cell) + 9 * var(--group-gap));right:0;top:0;--c:#c6b6ff}
@@ -231,6 +232,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  background:linear-gradient(135deg,#765218 50%,#101b29 50%);color:#fff
 }
 #scale-squares-25 #sq-solo button:is(:hover,:focus-visible){outline:1px solid white;outline-offset:-2px}
+#scale-squares-25:not([data-table]) #sq-solo [data-solo]:enabled:not([aria-pressed=false]){touch-action:none}
 @media(pointer:coarse){
  #controls-levels .sq-options{--joint-base:clamp(8px,calc(var(--button) * .46),24px)}
 }
@@ -356,8 +358,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 /* Число между пуском и единицами, по шкале движется только риска. */
 #sq-speed-value::before{
- content:"";position:absolute;z-index:2;pointer-events:none;top:0;left:var(--mark);height:100%;width:2px;
- transform:translateX(-50%);background:linear-gradient(var(--c) 0 12%,transparent 12% 88%,var(--c) 88%)
+ content:"";position:absolute;z-index:2;pointer-events:none;top:0;height:100%;width:2px;
+ left:clamp(0px,calc(var(--mark) - 1px),calc(100% - 2px));
+ background:linear-gradient(var(--c) 0 12%,transparent 12% 88%,var(--c) 88%)
 }
 #sq-speed-scale[data-dragging] *{cursor:ew-resize!important}
 #scale-squares-25 #sq-rotation-panel #sq-spin{font:600 clamp(11px,calc(var(--button)*.7),40px)/1 system-ui}
@@ -369,6 +372,11 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 :is(#sq-rotation-panel,#sq-perimeter) :is(#sq-spin-step,#sq-spin-unit,[data-wave]){
  white-space:pre-line;font:600 clamp(6px,calc(var(--button)*.31),15px)/1.1 system-ui
 }
+#sq-speed-scale :is(#sq-spin-step,[data-wave]){
+ flex:none;display:grid;place-content:center;width:var(--button);height:var(--button);
+ text-align:center;color:#a2becb;pointer-events:none
+}
+#sq-speed-scale [data-wave][data-current]{color:#fff3ad}
 .sq-tray nav a{background:var(--band-light)}
 .sq-group{--group-bg:color-mix(in srgb,var(--c) 10%,#0d1825);background:var(--divider)}
 .sq-group:last-child{--group-bg:color-mix(in srgb,var(--c) 19%,#0d1825)}
