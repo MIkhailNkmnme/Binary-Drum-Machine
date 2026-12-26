@@ -123,10 +123,12 @@
   const fieldPanel=host.querySelector('[data-panel="scale"]');
   const portrait=()=>host.clientWidth<=host.clientHeight;
   const bottomViews=()=>portrait()||Number(buttons.value)>32;
+  const levels=host.querySelector('[data-panel="levels"]'),build=host.querySelector('#sq-build-panel');
+  const docked=p=>!p.hidden&&p.hasAttribute('data-docked');
   function fieldInsets(){
-    const levels=panels.find(p=>p.dataset.panel==='levels');
     const views=panels.find(p=>p.dataset.panel==='views');
-    const top=levels.hidden?corner.offsetTop+corner.offsetHeight+4:levels.hasAttribute('data-docked')?levels.offsetTop+levels.offsetHeight+6:0;
+    const top=Math.max(corner.offsetTop+corner.offsetHeight+4,
+      ...[levels,build].map(p=>docked(p)?p.offsetTop+p.offsetHeight+6:0));
     const dockedViews=!views.hidden&&views.hasAttribute('data-docked');
     const lower=bottomViews()&&dockedViews?host.clientHeight-views.offsetTop+6:8;
     const right=!bottomViews()&&dockedViews?host.clientWidth-views.offsetLeft+6:rail.offsetWidth+6;
@@ -142,6 +144,7 @@
   let front=20;
   for(const panel of panels){
     const id=panel.dataset.panel;
+    const topPanel=panel===levels||panel===build;
     const headerless=!panel.querySelector('.sq-handle');
     const handle=headerless?panel:panel.querySelector('.sq-handle');
     const grip=panel.querySelector('.sq-grip');
@@ -170,7 +173,7 @@
       const free=host.clientWidth-panel.offsetWidth;
       const height=host.clientHeight;
       let x,y;
-      if(id==='levels'){
+      if(topPanel){
         // Центр поля с учётом полосы сборки слева.
         const right=corner.offsetLeft-panel.offsetWidth-6;
         x=Math.max(0,Math.min(Math.round(free/2)+32,right));
@@ -180,6 +183,7 @@
           y=Math.max(y,corner.offsetTop+corner.offsetHeight+4);
           x=Number(buttons.value)>32?0:Math.max(0,Math.round(free/2));
         }
+        if(panel===build&&docked(levels))y=levels.offsetTop+levels.offsetHeight+4;
       }else if(compact.matches&&bottomViews()){
         x=Math.max(0,free-(Number(buttons.value)>32?38:6));
         const overlaps=fieldPanel.offsetLeft+fieldPanel.offsetWidth>=x&&fieldPanel.offsetLeft<x+panel.offsetWidth;
@@ -193,16 +197,19 @@
       panel.style.left=x+'px';
       panel.style.top=y+'px';
       panel.style.right=panel.style.bottom='auto';
-      const maxH=compact.matches&&id==='levels'&&Number(buttons.value)>32
-        ?Math.max(80,height-y-Number(buttons.value)-168):height-y;
+      let maxH=height-y;
+      if(topPanel){
+        if(compact.matches)maxH=Math.min(maxH,Math.max(72,maxH-Math.min(height*.32,Number(buttons.value)+148)));
+        if(panel===levels&&docked(build))maxH=Math.floor((maxH-4)/2);
+      }
       panel.style.maxHeight=Math.max(0,maxH)+'px';
     }
     let pos,drag;
     const area=()=>{
       const w=Math.max(0,host.clientWidth-panel.offsetWidth);
       const x=Math.round(w*pos.x);
-      const top=id==='settings'?corner.offsetTop+corner.offsetHeight+2:x<fieldTitle.offsetLeft+fieldTitle.offsetWidth
-        ?fieldTitle.offsetTop+fieldTitle.offsetHeight:0;
+      const top=Math.max(id==='settings'||x+panel.offsetWidth>corner.offsetLeft?corner.offsetTop+corner.offsetHeight+2:0,
+        x<fieldTitle.offsetLeft+fieldTitle.offsetWidth?fieldTitle.offsetTop+fieldTitle.offsetHeight:0);
       return [w,Math.max(0,host.clientHeight-handle.offsetHeight-top),top];
     };
     function layout(){
@@ -302,7 +309,7 @@
       moved=false;
     },true);
     handle.onpointerdown=e=>{
-      if(id==='levels'&&(!e.target.closest('.sq-options')||e.target.closest('input'))){moved=false;return}
+      if(topPanel&&(!e.target.closest('.sq-options,#sq-row-all')||e.target.closest('input'))){moved=false;return}
 
       if(toggle?.contains(e.target)||e.target.closest('a'))return;
       if(e.button!==0||drag)return;
@@ -315,7 +322,7 @@
       if(drag?.id!==e.pointerId)return;
       if(headerless&&e.pointerType==='touch'&&!moved){
         const horizontal=Math.abs(e.clientX-drag.startX)>=Math.abs(e.clientY-drag.startY);
-        if(tray.hasAttribute(horizontal?'data-scroll-x':'data-scroll-y'))return;
+        if(e.target.id!=='sq-row-all'&&tray.hasAttribute(horizontal?'data-scroll-x':'data-scroll-y'))return;
       }
       if(headerless&&!moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return;
       moved=true;
@@ -345,6 +352,11 @@
     observer.observe(panel);observer.observe(host);observer.observe(fieldTitle);
     if(headerless)observer.observe(tray.firstElementChild);
     if(id==='views')observer.observe(fieldPanel);
-    if(id==='levels')observer.observe(corner);
+    if(topPanel){
+      observer.observe(corner);
+      const sibling=panel===build?levels:build;
+      if(panel===build)observer.observe(levels);
+      new MutationObserver(layout).observe(sibling,{attributes:true,attributeFilter:['hidden','data-docked']});
+    }
   }
 })();

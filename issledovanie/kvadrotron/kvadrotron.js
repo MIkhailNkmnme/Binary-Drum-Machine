@@ -1,4 +1,4 @@
-// Кватроскоп v0.031 · таблица и пространственные проекции.
+// Кватроскоп v0.032 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -1067,7 +1067,7 @@ function levelMap(size){
 }
 function setMapFocus(key){
  focusMap[mapKind]=key;
- for(const [k,canvas] of cards)canvas.parentElement.toggleAttribute('data-current',k===key);
+ for(const [k,canvas] of cards)if(canvas.parentElement!==stage)canvas.parentElement.toggleAttribute('data-current',k===key);
  if(mapKind==='levels'){
   folded=levelMap(key).rows;
   pickRow.max=folded.length;chooseBit(...picked);
@@ -1099,7 +1099,7 @@ function paintBits(canvas,key,mini){
  canvas.bitView={u,top};
  canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
  const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.translate(w/2,top);
- if(!mini)canvas.parentElement.querySelector('small').textContent='Рядов '+rows+' · Битов '+total+' · Единиц '+ones;
+ if(!mini&&canvas.parentElement!==stage)canvas.parentElement.querySelector('small').textContent='Рядов '+rows+' · Битов '+total+' · Единиц '+ones;
  const probe=host.querySelector('.sq-result-color');
  const resolve=css=>{probe.style.color=css;return getComputedStyle(probe).color};
  const palette=[null,resolve(ink(1,0)),resolve(ink(2,0))];
@@ -1262,12 +1262,16 @@ function showMaps(){
  details.hidden=mapKind!=='levels';
  clearMaps(cards);stage.replaceChildren();
  for(const key of list){
-  const article=document.createElement('article'),title=document.createElement('button');
-  const name=document.createElement('strong'),stats=document.createElement('small'),canvas=document.createElement('canvas');
-  title.type='button';title.title='Показать крупно · '+labelFor(key);
-  title.onclick=()=>enlarge(key);
-  name.textContent=labelFor(key)+(mapKind==='levels'?' → 1 бит':'');stats.textContent='⛶';
-  title.append(name,stats);article.append(title,canvas);stage.append(article);
+  const canvas=document.createElement('canvas');
+  if(list.length===1)stage.append(canvas);
+  else{
+   const article=document.createElement('article'),title=document.createElement('button');
+   const name=document.createElement('strong'),stats=document.createElement('small');
+   title.type='button';title.title='Показать крупно · '+labelFor(key);
+   title.onclick=()=>enlarge(key);
+   name.textContent=labelFor(key)+(mapKind==='levels'?' → 1 бит':'');stats.textContent='⛶';
+   title.append(name,stats);article.append(title,canvas);stage.append(article);
+  }
   cards.set(key,canvas);watchMap(canvas,key,false);
   canvas.onclick=e=>mapActivated(canvas,e);
   if(mapKind==='levels')canvas.ondblclick=()=>enlarge(key);
@@ -1277,11 +1281,11 @@ function showMaps(){
  const active=thumbs.get(current)?.parentElement;
  if(active&&mapLayout==='one'&&!expanded){
   const rect=active.getBoundingClientRect(),bar=strip.getBoundingClientRect();
-  if(rect.left<bar.left||rect.right>bar.right)strip.scrollLeft+=rect.left-bar.left-(bar.width-rect.width)/2;
+  if(rect.top<bar.top||rect.bottom>bar.bottom)strip.scrollTop+=rect.top-bar.top-(bar.height-rect.height)/2;
  }
 }
 function buildStrip(){
- const left=strip.scrollLeft;
+ const top=strip.scrollTop;
  clearMaps(thumbs);strip.replaceChildren();
  for(const key of availableMaps()){
   const b=document.createElement('button'),caption=document.createElement('span'),canvas=document.createElement('canvas');
@@ -1291,16 +1295,12 @@ function buildStrip(){
   b.append(canvas,caption);strip.append(b);
   thumbs.set(key,canvas);watchMap(canvas,key,true);
  }
- strip.scrollLeft=left;
+ strip.scrollTop=top;
  showMaps();
 }
-strip.addEventListener('wheel',e=>{
- if(e.ctrlKey||e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)||strip.scrollWidth<=strip.clientWidth)return;
- e.preventDefault();strip.scrollLeft+=e.deltaY*(e.deltaMode?30:1);
-},{passive:false});
 for(const b of result.querySelectorAll('[data-map-kind]'))b.onclick=()=>{
  if(mapKind===b.dataset.mapKind)return;
- mapKind=b.dataset.mapKind;strip.scrollLeft=0;buildStrip();save();
+ mapKind=b.dataset.mapKind;strip.scrollTop=0;buildStrip();save();
 };
 for(const b of result.querySelectorAll('[data-map-layout]'))b.onclick=()=>{
  mapLayout=b.dataset.mapLayout;showMaps();save();
