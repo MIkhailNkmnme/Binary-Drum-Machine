@@ -1,4 +1,4 @@
-// Кватроскоп v0.069 · таблица и пространственные проекции.
+// Кватроскоп v0.070 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -3245,7 +3245,7 @@ function showViewIcon(key=activeView()){
   icon.classList.add('sq-view-icon');
   const field=mode!=='grid'?space:zoom?zoomPane:scroller;
   const box=field.getBoundingClientRect();
-  icon.style.left=(box.left+box.width/2)+'px';icon.style.top=(box.top+box.height/2)+'px';
+  icon.style.left=(box.left+box.width/2)+'px';
   host.append(icon);
   iconTimer=setTimeout(()=>icon.remove(),1000);
  });
