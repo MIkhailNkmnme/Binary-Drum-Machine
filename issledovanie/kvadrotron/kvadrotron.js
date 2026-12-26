@@ -1,4 +1,4 @@
-// Кватроскоп v0.028 · таблица и пространственные проекции.
+// Кватроскоп v0.029 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -210,19 +210,25 @@ function intervalRows(a,b,add=false){
  for(let i=Math.min(a,b);i<=Math.max(a,b);i++)set.add(i);
  return set;
 }
+function toggledRow(r){
+ const next=new Set(rowFilter);
+ if(!next.delete(r))next.add(r);
+ return next.size?next:null;
+}
 function updateDrag(e){
  if(rowDrag?.id!==e.pointerId)return;
- const to=rowsAt(e.clientX,e.clientY);
+ const tap=!rowDrag.extend&&e.pointerType==='touch'&&Math.hypot(e.clientX-rowDrag.x,e.clientY-rowDrag.y)<5;
+ const to=tap?rowDrag.start:rowsAt(e.clientX,e.clientY);
  if(rowDrag.end===to)return;
  rowCursor=rowDrag.end=to;
- rowDrag.next=intervalRows(rowDrag.start,to,rowDrag.add);
+ rowDrag.next=!rowDrag.extend&&rowDrag.start===to?toggledRow(to):intervalRows(rowDrag.start,to,rowDrag.add);
  paintSelection(rowDrag.next);showPointerRow(to,rowDrag.start);
 }
 rowSlider.onpointerdown=e=>{
  if(e.button!==0||rowDrag||!e.isPrimary)return;
  e.preventDefault();rowSlider.focus({preventScroll:true});
  if(!e.shiftKey)rowAnchor=rowsAt(e.clientX,e.clientY);
- rowDrag={id:e.pointerId,start:rowAnchor,add:e.ctrlKey||e.metaKey};
+ rowDrag={id:e.pointerId,start:rowAnchor,x:e.clientX,y:e.clientY,extend:e.shiftKey,add:e.ctrlKey||e.metaKey};
  rowSlider.setPointerCapture(e.pointerId);updateDrag(e);
 };
 rowSlider.onpointermove=e=>{
@@ -250,18 +256,76 @@ rowSlider.onkeydown=e=>{
  e.preventDefault();rowCursor=Math.min(rowLimit,Math.max(1,rowCursor+step));
  if(!e.shiftKey)rowAnchor=rowCursor;
  showPointerRow(rowCursor,rowAnchor);
- commitRows(intervalRows(rowAnchor,rowCursor,e.ctrlKey||e.metaKey));
+ commitRows(e.key===' '&&!e.shiftKey?toggledRow(rowCursor):intervalRows(rowAnchor,rowCursor,e.ctrlKey||e.metaKey));
 };
 rowAll.onclick=()=>{cancelRows();commitRows(null)};
 function editRowCount(){
  rowInput.focus({preventScroll:true});rowInput.select();
 }
 rowInput.onfocus=()=>rowInput.select();
-rowInput.onblur=()=>resizeRows(rowInput.valueAsNumber);
+rowInput.onchange=rowInput.onblur=()=>resizeRows(rowInput.valueAsNumber);
 rowInput.onkeydown=e=>{
  if(e.key==='Escape')rowInput.value=rowLimit;
  if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();rowInput.blur()}
 };
+// Один жест для чисел, включая создаваемые палитрами поля RGB.
+// До отпускания меняется только число, без промежуточных перестроений поля.
+let numberDrag=null,draggedNumber=null;
+host.addEventListener('click',e=>{
+ if(e.detail&&e.target===draggedNumber){e.preventDefault();e.stopPropagation()}
+ draggedNumber=null;
+},true);
+host.addEventListener('pointerdown',e=>{
+ draggedNumber=null;
+ const field=e.target.closest('input[type=number]:enabled');
+ if(!field||field.readOnly||numberDrag||e.button!==0||!e.isPrimary)return;
+ e.preventDefault();
+ if(document.activeElement!==field&&host.contains(document.activeElement))document.activeElement.blur();
+ const min=Number(field.min),max=Number(field.max),step=Number(field.step)||1;
+ const value=Number.isFinite(field.valueAsNumber)?field.valueAsNumber:min;
+ numberDrag={field,id:e.pointerId,x:e.clientX,y:e.clientY,axis:null,unit:e.pointerType==='touch'?8:5,
+  original:field.value,min,max,step,start:Math.min(max,Math.max(min,Math.round(value)))};
+ field.setPointerCapture(e.pointerId);
+});
+function moveNumber(e){
+ const d=numberDrag;
+ if(d?.id!==e.pointerId)return;
+ const x=e.clientX-d.x,y=d.y-e.clientY;
+ if(!d.axis){
+  if(Math.max(Math.abs(x),Math.abs(y))<d.unit)return;
+  d.axis=Math.abs(x)>=Math.abs(y)?'x':'y';
+  draggedNumber=d.field;
+  d.field.setAttribute('data-number-drag','');
+ }
+ const delta=d.axis==='x'?x:y;
+ const ticks=Math.floor(Math.abs(delta)/d.unit);
+ // Короткая протяжка по единице, длинная быстрее проходит большие диапазоны.
+ const steps=ticks+Math.floor(Math.max(0,ticks-10)**2/4);
+ d.field.value=Math.max(d.min,Math.min(d.max,d.start+Math.sign(delta)*steps*d.step));
+}
+function finishNumber(e){
+ const d=numberDrag;
+ if(!d||e.pointerId!=null&&e.pointerId!==d.id)return;
+ if(e.type==='pointerup')moveNumber(e);
+ numberDrag=null;
+ const field=d.field;
+ field.removeAttribute('data-number-drag');
+ if(field.hasPointerCapture(d.id))field.releasePointerCapture(d.id);
+ if(e.type!=='pointerup'){
+  field.value=d.original;
+ }else if(!d.axis){
+  field.focus({preventScroll:true});field.select();
+ }else if(field.value!==d.original){
+  for(const name of ['input','change'])field.dispatchEvent(new Event(name,{bubbles:true}));
+ }
+}
+host.addEventListener('pointermove',moveNumber);
+for(const type of ['pointerup','pointercancel','lostpointercapture'])host.addEventListener(type,finishNumber);
+window.addEventListener('blur',finishNumber);
+window.addEventListener('keydown',e=>{
+ if(!numberDrag||e.key!=='Escape')return;
+ e.preventDefault();e.stopImmediatePropagation();finishNumber(e);
+},true);
 function dimensions(n,visibleRows){
  rowLimit=n;rowFilter=readRows(visibleRows);mid=n;units=2*n;halfHeight=(n+1)/2;
  grid.style.setProperty('--units',units);
@@ -283,7 +347,7 @@ function resizeRows(n){
   showRowCount(rowLimit);return;
  }
  zx+=n-mid;
- dimensions(n);
+ dimensions(n,rowFilter?[...rowFilter]:null);
  syncFrames();build();save();
 }
 // Старые ключи 256-рядной пирамиды сохраняются. Новые столбцы адресуем от оси.
@@ -2890,7 +2954,7 @@ function activateAt(el,pt){
   if(pt.clientX>=b.left&&pt.clientX<=b.right)editRowCount();
   else{
    rowSlider.focus({preventScroll:true});rowCursor=rowAnchor=rowsAt(pt.clientX,pt.clientY);
-   commitRows(new Set([rowCursor]));
+   commitRows(toggledRow(rowCursor));
   }
   return;
  }
@@ -2957,7 +3021,7 @@ window.addEventListener('keydown',e=>{
  if(e.key!=='Control'||e.altKey||e.metaKey||e.shiftKey||e.isComposing){cancelCtrl();return}
  if(e.repeat)return;
  if(ctrlGesture){cancelCtrl();return}
- if(!pointer||drag||grab||orbit||rowDrag||panDrag||host.querySelector('#sq-catalog').open)return;
+ if(!pointer||drag||grab||orbit||rowDrag||numberDrag||panDrag||host.querySelector('#sq-catalog').open)return;
  const el=underPointer();
  if(!el)return;
  const scroll=el.closest('.table-responsive,#sq-result,#sq-overview');

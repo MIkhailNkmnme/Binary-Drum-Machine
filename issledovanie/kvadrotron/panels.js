@@ -146,6 +146,17 @@
     const handle=headerless?panel:panel.querySelector('.sq-handle');
     const grip=panel.querySelector('.sq-grip');
     const visibility=host.querySelector('#sq-'+id+'-toggle');
+    if(visibility){
+      const highlight=on=>{
+        panel.toggleAttribute('data-linked',on);
+        visibility.toggleAttribute('data-linked',on);
+      };
+      for(const el of [visibility,panel]){
+        el.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')highlight(true)});
+        el.addEventListener('pointerleave',()=>highlight(false));
+        el.addEventListener('pointercancel',()=>highlight(false));
+      }
+    }
     const toggle=panel.querySelector('.sq-toggle');
     const tray=panel.querySelector('.sq-tray');
     // Прежние координаты остаются в отдельном ключе. Новые запоминаются после перетаскивания.
