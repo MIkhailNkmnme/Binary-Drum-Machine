@@ -93,7 +93,7 @@
   const caption=document.createElement('span');
   caption.id='sq-button-name';caption.hidden=true;caption.setAttribute('aria-hidden','true');
   const shortNames={
-    'sq-scale-toggle':'Поле','sq-axes':'Оси X, Y, Z','sq-pan':'Перемещение','sq-zen':'Дзен','sq-factor':'Масштаб',
+    'sq-scale-toggle':'Таблица','sq-axes':'Оси X, Y, Z','sq-pan':'Перемещение','sq-zen':'Дзен','sq-factor':'Масштаб',
     'sq-branch-add':'Пирамида от куба','sq-branch-undo':'Убрать пирамиду',
     'sq-part-save':'Сохранить в каталог','sq-part-reset':'Сбросить сдвиг','sq-cut-face':'Срез по грани',
     'sq-share':'Скопировать ссылку','sq-row-all':'Все ряды','sq-fit':'Целиком','sq-edit':'Правка'
@@ -191,7 +191,7 @@
     'color-mode':['Исходная','ЧБ-серая','Своя'],
     'color-board':['1 · Нечёт.','2 · Чёт.']
   };
-  for(const field of host.querySelectorAll('#controls-settings select')){
+  for(const field of host.querySelectorAll('#controls-settings select,#sq-table-ranges select')){
     const label=field.labels[0],id=field.id;
     const title=id==='columns-256'?'Столбцы':label.firstChild.textContent.trim();
     const group=document.createElement('div'),heading=document.createElement('span');
@@ -771,7 +771,7 @@
     }
     function fold(){
       if(visibility){
-        // Поле можно свернуть до заголовка и отдельно убрать целиком.
+        // Меню таблицы можно свернуть до заголовка и отдельно убрать целиком.
         const hidden=visibility.hidden||(headerless?pos.closed:!!pos.hidden)||(id==='section'&&!visibility.hasAttribute('data-cut-on'));
         // При активном сечении оставляем «Сеч» у того же угла для выключения.
         const cutOn=id==='section'&&visibility.hasAttribute('data-cut-on');

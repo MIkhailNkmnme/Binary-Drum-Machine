@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.073</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.074</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=073">
-  <script defer src="catalog.js?v=073"></script>
-  <script defer src="palette.js?v=073"></script>
-  <script defer src="fonts.js?v=073"></script>
-  <script defer src="kvadrotron.js?v=073"></script>
-  <script defer src="panels.js?v=073"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=074">
+  <script defer src="catalog.js?v=074"></script>
+  <script defer src="palette.js?v=074"></script>
+  <script defer src="fonts.js?v=074"></script>
+  <script defer src="kvadrotron.js?v=074"></script>
+  <script defer src="panels.js?v=074"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.073</span></button></h1>
+  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.074</span></button></h1>
   <section class="sq-panel" data-panel="views" id="sq-views-panel" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -59,8 +59,8 @@
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
         <button type="button" class="btn gz-hx" data-shape="cross" aria-pressed="false" aria-label="Две пирамиды из кубиков на общей вертикальной оси">Крест</button>
       </div>
-      <div class="sq-view-pair sq-switch-view" role="group" aria-label="Таблица и 3D">
-        <button type="button" class="btn gz-hx" data-mode="grid" data-alternate="space" data-alt-text="3D" aria-pressed="true">Таблица</button>
+      <div class="sq-view-pair sq-switch-view">
+        <button type="button" class="btn gz-hx" data-mode="grid" aria-label="Таблица" aria-pressed="true">Таблица</button>
       </div>
     </div>
   </div>
@@ -90,9 +90,6 @@
       <button type="button" class="btn gz-hx" id="sq-home" aria-label="Исходный вид">Сброс</button>
       <button type="button" class="btn" id="sq-redo" aria-disabled="true" aria-keyshortcuts="Control+y Control+Shift+z Meta+Shift+z">Повтор</button>
     </div>
-    <button type="button" class="btn" id="sq-left-toggle" aria-label="Скрыть левую таблицу" aria-pressed="false">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14"/><path d="M8 3v14M2 8h6M2 12h6"/><path class="fold-arrow" d="m14.5 7-3 3 3 3"/></svg>
-    </button>
     <button type="button" class="btn" id="sq-levels-toggle" aria-label="Свернуть уровни" aria-expanded="true" aria-controls="controls-levels">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 12h16M2 16h16"/><path class="fold-arrow" d="m5 8 5-5 5 5"/></svg>
     </button>
@@ -111,7 +108,7 @@
     <button type="button" class="btn" id="sq-rotation-toggle" aria-label="Скрыть группу «Вращение»" aria-expanded="true" aria-controls="sq-rotation-panel">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 8a6 6 0 1 0-2 4M16 2v6h-6"/><path class="fold-arrow" d="m6 15 4 4 4-4"/></svg>
     </button>
-    <button type="button" class="btn" id="sq-scale-toggle" aria-label="Скрыть группу «Поле»" aria-expanded="true" aria-controls="sq-scale-panel">
+    <button type="button" class="btn" id="sq-scale-toggle" aria-label="Скрыть группу «Таблица»" aria-expanded="true" aria-controls="sq-scale-panel">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 2h16v9H2zM2 5h16M13 5v6"/><path class="fold-arrow" d="m5 14 5 4 5-4"/></svg>
     </button>
     <button type="button" class="btn" id="sq-library" aria-label="Каталог построений" aria-haspopup="dialog" aria-controls="sq-catalog">
@@ -159,12 +156,6 @@
         <option selected>0</option><option>1</option><option>2</option>
         <option>3</option><option>4</option><option>5</option>
       </select>
-    </label>
-    <label class="form-label">Ряды
-      <select class="form-select" aria-label="Ряды" id="rows-256"></select>
-    </label>
-    <label class="form-label">Перейти к
-      <select class="form-select" aria-label="Позиции" id="columns-256"></select>
     </label>
     <label class="form-label">Шаг рамок
       <select class="form-select" id="sq-step">
@@ -376,28 +367,33 @@
     </div>
     <span id="sq-parts-status" role="status"></span>
   </aside>
-  <section class="sq-panel" data-panel="scale" id="sq-scale-panel" aria-label="Поле">
+  <section class="sq-panel" data-panel="scale" id="sq-scale-panel" aria-label="Таблица">
     <header class="sq-handle">
-      <button class="sq-grip" type="button" aria-label="Переместить группу «Поле»"><span aria-hidden="true">⠿</span></button>
-      <strong>Поле</strong>
-      <button class="sq-toggle" type="button" aria-expanded="true" aria-controls="controls-scale" aria-label="Свернуть группу «Поле»">−</button>
+      <button class="sq-grip" type="button" aria-label="Переместить группу «Таблица»"><span aria-hidden="true">⠿</span></button>
+      <strong>Таблица</strong>
+      <button class="sq-toggle" type="button" aria-expanded="true" aria-controls="controls-scale" aria-label="Свернуть группу «Таблица»">−</button>
     </header>
     <div class="sq-tray" id="controls-scale">
-  <div class="viz-row" id="sq-zoom-tools" role="group" aria-label="Масштаб пирамиды">
+  <div class="viz-row" id="sq-zoom-tools" role="group" aria-label="Команды таблицы">
+    <button type="button" class="btn" id="sq-left-toggle" aria-label="Скрыть левую таблицу" aria-pressed="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14"/><path d="M8 3v14M2 8h6M2 12h6"/><path class="fold-arrow" d="m14.5 7-3 3 3 3"/></svg>
+    </button>
     <button type="button" class="btn gz-hx" aria-label="Показать все ряды" id="sq-fit">Целиком</button>
     <button type="button" class="btn gz-hx" aria-label="Вернуться к редактированию ячеек" id="sq-edit">Правка</button>
+    <button type="button" class="btn" id="sq-table-jump" aria-label="Ряды и столбцы" aria-expanded="false" aria-controls="sq-table-ranges">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h14v14H1ZM6 1v14M1 6h14M11 1v14M1 11h14"/><path d="M6 6h5v5H6Z" fill="currentColor"/></svg>
+    </button>
+    <div id="sq-table-ranges" hidden>
+    <label class="form-label">Ряды
+      <select class="form-select" aria-label="Ряды" id="rows-256"></select>
+    </label>
+    <label class="form-label">Перейти к
+      <select class="form-select" aria-label="Позиции" id="columns-256"></select>
+    </label>
+    </div>
     <span id="sq-pixels" class="text-small tabular-nums" aria-live="polite"></span>
     <span class="text-small tabular-nums" id="sq-range"></span>
   </div>
-    <div id="sq-space-tools" hidden>
-    <div class="viz-row">
-      <label class="form-label sq-depth-label">
-        <span class="sq-depth-caption">Между слоями</span>
-        <input type="range" min="12" max="160" step="4" value="64" id="sq-depth" class="form-range">
-        <span id="sq-depth-value" aria-hidden="true">64</span>
-      </label>
-    </div>
-    </div>
     </div>
   </section>
   <section id="sq-result" hidden aria-label="Пирамида выбранного уровня">
@@ -441,6 +437,18 @@
       <polygon stroke="#ffe47a" stroke-width="2" fill="#ffdb4b" fill-opacity=".36"/>
     </svg>
     <div id="sq-axis-planes" role="group" aria-label="Плоскости на концах осей" hidden></div>
+    <svg id="sq-gap-guide" width="100%" height="100%" hidden>
+      <path class="sq-gap-links" fill="none" stroke="currentColor" stroke-dasharray="3 4" opacity=".7"/>
+      <g id="sq-gap-handle" role="slider" tabindex="0" aria-label="Между слоями" aria-valuemin="12" aria-valuemax="160" aria-valuenow="64">
+        <title>Потяните за конец стрелки от числа, чтобы раздвинуть слои, или к числу, чтобы сблизить.</title>
+        <g class="sq-gap-arrow">
+          <path fill="currentColor" stroke="#0a1623" stroke-width="1.2"/>
+          <path fill="none" stroke="transparent" stroke-width="40"/>
+        </g>
+        <rect x="-17" y="-12" width="34" height="24" rx="2" fill="#101820" stroke="currentColor"/>
+        <text text-anchor="middle" dy=".35em" fill="currentColor">64</text>
+      </g>
+    </svg>
     <svg id="sq-cut-guide" width="100%" height="100%" hidden>
       <polygon fill="#58e4d0" fill-opacity=".10" stroke="#83f1dc" stroke-width="1.5"/>
       <path id="sq-cut-grid" fill="none" stroke="#9cfff0" stroke-opacity=".48" stroke-dasharray="4 5"/>

@@ -20,7 +20,7 @@ const kvFonts=(()=>{
   if(face==='system')return;
   const choices=face==='auto'?classic:[family];
   const changes=[];
-  for(const b of host.querySelectorAll('.sq-panel .btn, .sq-handle strong, .sq-setting-name, #sq-depth-value')){
+  for(const b of host.querySelectorAll('.sq-panel .btn, .sq-handle strong, .sq-setting-name')){
    if(!b.clientWidth)continue;
    const parts=b.innerText.trim().split(/\n/);
    if(!parts[0])continue;

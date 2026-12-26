@@ -1,16 +1,12 @@
-// Кватроскоп v0.073 · таблица и пространственные проекции.
+// Кватроскоп v0.074 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
 const modeButtons=[...host.querySelectorAll('[data-mode]')],space=host.querySelector('#sq-space'),volume=host.querySelector('#sq-volume');
-const depth=host.querySelector('#sq-depth'),home=host.querySelector('#sq-home'),zoomTools=host.querySelector('#sq-zoom-tools');
-const depthValue=host.querySelector('#sq-depth-value');
-let layerGap=depth.valueAsNumber;
-function syncDepth(){
- const fraction=(depth.valueAsNumber-Number(depth.min))/(Number(depth.max)-Number(depth.min));
- depthValue.textContent=depth.value;
- depthValue.style.setProperty('--position',fraction*100+'%');
-}
+const home=host.querySelector('#sq-home'),zoomTools=host.querySelector('#sq-zoom-tools');
+const gapGuide=host.querySelector('#sq-gap-guide'),gapHandle=gapGuide.querySelector('#sq-gap-handle');
+const gapMin=Number(gapHandle.getAttribute('aria-valuemin')),gapMax=Number(gapHandle.getAttribute('aria-valuemax')),gapStep=4;
+let layerGap=64,gapMotion=null,gapDrag=null;
 const shapeButtons=[...host.querySelectorAll('[data-shape]')];
 const axesButton=host.querySelector('#sq-axes');
 const spatialToggles=host.querySelectorAll('#sq-views-toggle,#sq-rotation-toggle');
@@ -159,6 +155,11 @@ const less=host.querySelector('#sq-less'),more=host.querySelector('#sq-more'),fi
 const pixels=host.querySelector('#sq-pixels'),extent=host.querySelector('#sq-range');
 const scales=[1,2,3,4,6,8,10,13,16,20,24,32,48,64];
 const leftToggle=host.querySelector('#sq-left-toggle');
+const tableJump=host.querySelector('#sq-table-jump'),tableRanges=host.querySelector('#sq-table-ranges');
+tableJump.onclick=()=>{
+ tableRanges.hidden=!tableRanges.hidden;
+ tableJump.setAttribute('aria-expanded',String(!tableRanges.hidden));
+};
 let hideLeft=false;
 function leftState(hidden){
  hideLeft=hidden;
@@ -1492,6 +1493,9 @@ overviewButton.onclick=()=>{setOverview(overview.hidden);renderFrames();save()};
 host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
 // В полноэкранном режиме первый Esc оставляем браузеру, сохраняя панели и выделение.
 window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&gapDrag){
+  e.preventDefault();e.stopImmediatePropagation();finishGap(false);return;
+ }
  if(e.key==='Escape'&&turnDrag){
   e.preventDefault();e.stopImmediatePropagation();finishTurn(e);return;
  }
@@ -1594,7 +1598,7 @@ function historyUI(){
  redo.setAttribute('aria-disabled',String(!future.length));
 }
 function rememberAction(wheel=false){
- if(!present||restoring||spin||cutDrag||focusFace||!result.hidden||!overview.hidden)return;
+ if(!present||restoring||spin||cutDrag||gapDrag||focusFace||!result.hidden||!overview.hidden)return;
  const next=historyState();
  if(next.model===present.model&&next.changes===present.changes&&
     next.palette===present.palette&&next.size===present.size&&next.font.face===present.font.face&&
@@ -1612,7 +1616,7 @@ host.addEventListener('settingchange',()=>rememberAction());
 function replay(forward){
  stopSpin();
  const from=forward?future:past,to=forward?past:future;
- if(!from.length||cutDrag||orbit||pinch||!result.hidden||!overview.hidden)return;
+ if(!from.length||cutDrag||gapDrag||orbit||pinch||!result.hidden||!overview.hidden)return;
  const state=from.pop(),focus=Number(document.activeElement?.dataset?.k??-1);
  to.push(present);zoomUntil=0;restoring=true;
  try{
@@ -2033,7 +2037,7 @@ function symmetryPeriod(list,n,pivot){
  return !any?360:quarter?90:180;
 }
 function updatePeriod(list,pivot=[0,0,0]){
- if(spin||cutDrag||mode==='grid')return;
+ if(spin||cutDrag||gapDrag||mode==='grid')return;
  const {normal:n,pivot:center}=spinTarget(pivot);
  const key=[shape,layerGap,...n,...center,cutOn,cutName,cutShift,cutBase,cutSide,marksOnly,markMask,mirrorMarks,...buildTints,...faceFills].join('/');
  if(periodCache?.key===key&&periodCache.rows===rowFilter&&list.length===periodCache.list.length&&
@@ -2683,7 +2687,13 @@ function alignAxis(hit){
  axisHits.length=0;
  scheduleSpace();save();
 }
-function paintAxes(c,w,h,ox,oy,scale){
+function fieldObstacles(){
+ const box=volume.getBoundingClientRect();
+ const panels=[...host.querySelectorAll('.sq-panel:not([hidden]),#sq-parts:not([hidden]),#sq-rail,#sq-corner,#sq-corner :is([data-paired],[data-dock-edge]),#sq-perimeter button')]
+  .map(el=>(el.hasAttribute('data-collapsed')?cutButton:el).getBoundingClientRect());
+ return (x,y,rx,ry)=>panels.some(r=>x+box.left>r.left-rx&&x+box.left<r.right+rx&&y+box.top>r.top-ry&&y+box.top<r.bottom+ry);
+}
+function paintAxes(c,w,h,ox,oy,scale,coveredByPanel){
  if(!showAxes||host.hasAttribute('data-zen'))return;
  const basis=projectedAxes();
  const mono=document.documentElement.dataset.palette==='gray',placed=[];
@@ -2691,9 +2701,11 @@ function paintAxes(c,w,h,ox,oy,scale){
   const {e,f}=el.transform.baseVal.getItem(0).matrix;
   placed.push([e,f]);
  }
- const box=volume.getBoundingClientRect();
- const panels=[...host.querySelectorAll('.sq-panel:not([hidden]),#sq-parts:not([hidden]),#sq-rail,#sq-corner,#sq-corner :is([data-paired],[data-dock-edge]),#sq-perimeter button')]
-  .map(el=>(el.hasAttribute('data-collapsed')?cutButton:el).getBoundingClientRect());
+ if(!coveredByPanel)coveredByPanel=fieldObstacles();
+ if(gapMotion){
+  const {cx,cy,x,y,len}=gapMotion;
+  for(let t=-len;t<=len;t+=len/3)placed.push([cx+t*x,cy+t*y]);
+ }
  planeBar.hidden=false;c.save();
  for(const {button,axis,sign} of planeButtons){
   const [u,v,depth]=basis[axis],norm=Math.hypot(u,v),name='XYZ'[axis];
@@ -2708,7 +2720,7 @@ function paintAxes(c,w,h,ox,oy,scale){
   for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
    const a=Math.max(21,Math.min(w-21,px+i*42)),b=Math.max(21,Math.min(h-21,py+j*42));
    const overlap=placed.some(([s,t])=>Math.abs(a-s)<40&&Math.abs(b-t)<40);
-   const covered=panels.some(r=>a+box.left>r.left-20&&a+box.left<r.right+20&&b+box.top>r.top-20&&b+box.top<r.bottom+20);
+   const covered=coveredByPanel(a,b,20,20);
    const score=(a-px)**2+(b-py)**2+(overlap?1e7:0)+(covered?1e6:0);
    if(score<cost){cost=score;tx=a;ty=b}
   }
@@ -3057,6 +3069,47 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
  }
  centers();if(!preview)paintAxes(c,w,h,ox,oy,scale);
 }
+// Размерная стрелка параллельна проекции Z. Выносные линии ведут к двум
+// соседним слоям даже при слишком малом расстоянии для числа и наконечников.
+function drawGap(w,h,scale,[u,v],points,count){
+ const norm=Math.hypot(u,v);
+ if(count<2||norm<1e-8){
+  gapMotion=null;gapGuide.setAttribute('hidden','');return;
+ }
+ const x=u/norm,y=v/norm,step=norm*scale,spacing=layerGap*step;
+ const len=Math.max(42,Math.min(100,spacing/2));
+ const rx=22+len*Math.abs(x),ry=22+len*Math.abs(y);
+ const fit=(p,r,size)=>size<2*r?size/2:Math.max(r,Math.min(size-r,p));
+ const covered=fieldObstacles();
+ let best=null;
+ // Выбираем наружную сторону стопки и промежуток, не закрытый меню.
+ for(const side of [1,-1]){
+  const nx=side*y,ny=-side*x;
+  const [a,b]=points.reduce((p,q)=>p[0]*nx+p[1]*ny>=q[0]*nx+q[1]*ny?p:q);
+  for(let i=0;i<count-1;i++){
+   if(gapDrag&&(gapDrag.side!==side||gapDrag.i!==i))continue;
+   const offset=(i+1-count/2)*spacing;
+   const px=a+x*offset,py=b+y*offset,tx=px+nx*34,ty=py+ny*34;
+   const cx=fit(tx,rx,w),cy=fit(ty,ry,h);
+   const score=(covered(cx,cy,rx,ry)?1e8:0)+(cx-tx)**2+(cy-ty)**2+offset**2*.02;
+   if(!best||score<best.score)best={score,side,i,cx,cy,px,py};
+  }
+ }
+ if(!best)return covered;
+ const {cx,cy,px,py}=best;
+ gapMotion={...best,x,y,len,unit:Math.max(1,Math.min(3,step/2))};
+ const link=s=>'M'+(px+s*x*spacing/2)+' '+(py+s*y*spacing/2)+'L'+(cx+s*x*len)+' '+(cy+s*y*len);
+ gapGuide.querySelector('.sq-gap-links').setAttribute('d',link(-1)+link(1));
+ gapHandle.setAttribute('transform','translate('+cx+' '+cy+')');
+ gapHandle.setAttribute('aria-orientation',Math.abs(x)>Math.abs(y)?'horizontal':'vertical');
+ const arrow=gapHandle.querySelector('.sq-gap-arrow');
+ arrow.setAttribute('transform','rotate('+(Math.atan2(y,x)*180/Math.PI)+')');
+ const neck=len-12;
+ arrow.firstElementChild.setAttribute('d','M-'+len+' 0l12 -7v5H'+neck+'v-5l12 7 -12 7v-5H-'+neck+'v5Z');
+ arrow.lastElementChild.setAttribute('d','M-'+len+' 0H'+len);
+ gapGuide.removeAttribute('hidden');
+ return covered;
+}
 function paintSpace(state=cameraState()){
  const {mode,exactView,pan3,canvas:preview}=state;
  const output=preview||volume;
@@ -3081,6 +3134,7 @@ function paintSpace(state=cameraState()){
  const countShown=points=>rowFilter?points.reduce((n,d)=>n+Number(shownPoint(d)),0):points.length;
  const cross=shape==='cross';
  if(!preview){
+ if(cross||n<2){gapMotion=null;gapGuide.setAttribute('hidden','')}
  if(!cross||!n)updatePeriod(list);
  if(!cross||!section||!n)cutGuide.setAttribute('hidden','');
  const summary=cross?'Крест · Уровней '+new Set(list.map(l=>l.size)).size+(marksOnly?' · Центров ':' · Кубиков ')+list.reduce((sum,l)=>sum+(section?crossCells(l).reduce((n,d)=>n+Number(shownPoint(d)&&(marksOnly?sectionDepth(d,l.size)>=-1e-9:keptCube(d,l.size))),0):countShown(crossCells(l))),0).toLocaleString('ru-RU'):
@@ -3122,6 +3176,7 @@ function paintSpace(state=cameraState()){
  const layers=list.map((l,i)=>({...l,z:i*gap-deep/2}));
  const layerAxes=[X,Y,Z];
  if(!preview&&pendingSnap&&snapCenters(layers,layerAxes,scale,ox,oy,w,h))return paintSpace();
+ const obstacles=!preview&&n>=2?drawGap(w,h,scale,Z,corners.map(([x,y])=>pt(x,y,0)),n):null;
  // Разнесённые слои образуют общий объём от первой до последней плоскости.
  const pad=flat?Math.max(2,Math.min(20,gap*scale*.34)):1;
  const outline=[];
@@ -3182,7 +3237,7 @@ function paintSpace(state=cameraState()){
   c.fillStyle=muted;c.font=kvFonts.canvas(12,400);
   const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round((flatTurn+4)*2)+(mode==='right'?4:0))%8];
   if(!preview)c.fillText((side?'Глубина слоёв':'Ширина пирамиды')+' '+arrow,w/2,h-13);
-  if(!preview)paintAxes(c,w,h,ox,oy,scale);return;
+  if(!preview)paintAxes(c,w,h,ox,oy,scale,obstacles);return;
  }
  if(ca*ce<0)layers.reverse();
  const tags=[];
@@ -3232,7 +3287,7 @@ function paintSpace(state=cameraState()){
  }else{
   tag(tags.map(([size])=>'×'+size).join(' · '),w/2,tags[0][2]-14);
  }
- if(!preview)paintAxes(c,w,h,ox,oy,scale);
+ if(!preview)paintAxes(c,w,h,ox,oy,scale,obstacles);
 }
 // Даём тяжёлому 3D-кадру отрисоваться до начала отсчёта секунды.
 let iconFrame=0,iconTimer=0;
@@ -3241,8 +3296,8 @@ function showViewIcon(key=activeView()){
  clearTimeout(iconTimer);
  host.querySelector('.sq-view-icon')?.remove();
  iconFrame=requestAnimationFrame(()=>{
-  const button=modeButtons.find(b=>b.dataset.mode===key||b.dataset.alternate===key);
-  const source=button?.querySelector(button.dataset.mode===key?'svg':'svg.sq-alt');
+  const button=key==='space'?shapeButtons.find(b=>b.dataset.shape===shape):modeButtons.find(b=>b.dataset.mode===key||b.dataset.alternate===key);
+  const source=button?.querySelector(button.dataset.alternate===key?'svg.sq-alt':'svg');
   if(!source)return;
   const icon=source.cloneNode(true);
   icon.classList.add('sq-view-icon');
@@ -3294,13 +3349,6 @@ function syncModeButtons(){
  host.toggleAttribute('data-diamond-below',diamondBelow);
  for(const b of modeButtons){
   const {mode:first,alternate}=b.dataset;
-  if(first==='grid'){
-   // Значок показывает, куда ведёт кнопка, и остаётся на одном месте.
-   b.toggleAttribute('data-flipped',mode==='grid');
-   b.removeAttribute('aria-pressed');
-   b.setAttribute('aria-label',mode==='grid'?'Вернуться в 3D':'Перейти в таблицу');
-   continue;
-  }
   const active=current===first||current===alternate;
   b.setAttribute('aria-pressed',String(active));
   if(first==='diamond'){
@@ -3383,18 +3431,14 @@ turnButton.onclick=e=>{
  else viewTurn=next(viewTurn);
  syncModeButtons();scheduleSpace();save();
 };
-function toggleTable(nextShape=shape){
- // Оба пути из таблицы возвращают прежнюю камеру, включая масштаб и сдвиг.
- stopSpin();pendingSnap=null;clearFace();
- if(mode==='grid'){shape=nextShape;mode=lastSpatial}
- else{keepViewScale();lastSpatial=mode;mode='grid'}
- zoomUI();
- if(mode==='grid')positionGrid();else scheduleSpace();
- showViewIcon();save();
-}
 for(const b of modeButtons)b.onclick=()=>{
  if(!result.hidden)setResult(false);
- if(b.dataset.mode==='grid'){toggleTable();return}
+ if(b.dataset.mode==='grid'){
+  if(mode==='grid')return;
+  stopSpin();pendingSnap=null;clearFace();keepViewScale();
+  lastSpatial=mode;mode='grid';
+  zoomUI();positionGrid();showViewIcon();save();return;
+ }
  if(b.dataset.mode==='diamond'&&mode==='diamond'){
   keepViewScale();diamondBelow=!diamondBelow;
   clearFace();updateDiamond();return;
@@ -3408,7 +3452,7 @@ for(const b of modeButtons)b.onclick=()=>{
   const key='x'+[x,-y,z].map(n=>n>0?'+':'-').join('');
   pendingSnap=null;selectDirection(exactViews.get(key),true);return;
  }
- const reverse=b.dataset.mode!=='grid'&&b.dataset.alternate&&b.getAttribute('aria-pressed')==='true';
+ const reverse=b.dataset.alternate&&b.getAttribute('aria-pressed')==='true';
  switchMode(nextMode(b),reverse);
 };
 axesButton.onclick=()=>{
@@ -3417,27 +3461,68 @@ axesButton.onclick=()=>{
 };
 for(const b of shapeButtons)b.onclick=()=>{
  if(!result.hidden)setResult(false);
- if(mode==='grid'){toggleTable(b.dataset.shape);return}
- if(shape===b.dataset.shape)return;
+ const fromTable=mode==='grid';
+ if(!fromTable&&shape===b.dataset.shape)return;
  pendingSnap=null;clearFace();
- keepViewScale();shape=b.dataset.shape;
- zoomUI();scheduleSpace();save();
+ if(fromTable)mode=lastSpatial;else keepViewScale();
+ shape=b.dataset.shape;
+ zoomUI();scheduleSpace();
+ if(fromTable)showViewIcon();
+ save();
 };
-// Во время перетаскивания обновляем только бегунок. Сцена использует последнее принятое значение.
-depth.oninput=syncDepth;
-depth.onchange=()=>{
- if(layerGap===depth.valueAsNumber)return;
- layerGap=depth.valueAsNumber;
- scheduleSpace();save();
+function setGap(value){
+ const n=Number(value);
+ const steps=Number.isFinite(n)?Math.round((n-gapMin)/gapStep):0;
+ layerGap=Math.max(gapMin,Math.min(gapMax,gapMin+steps*gapStep));
+ gapHandle.setAttribute('aria-valuenow',layerGap);
+ gapHandle.querySelector('text').textContent=layerGap;
+}
+function moveGap(e){
+ const g=gapDrag;
+ if(!g||g.id!==e.pointerId)return;
+ const distance=((e.clientX-g.left)*g.x+(e.clientY-g.top)*g.y)*g.sign;
+ const next=g.start+Math.round(distance/(g.unit*gapStep))*gapStep;
+ if(next===layerGap)return;
+ setGap(next);scheduleSpace();
+}
+function finishGap(commit){
+ const g=gapDrag;
+ if(!g)return;
+ gapDrag=null;
+ if(gapHandle.hasPointerCapture(g.id))gapHandle.releasePointerCapture(g.id);
+ if(!commit)setGap(g.start);
+ scheduleSpace();
+ if(commit&&g.start!==layerGap)save();
+}
+gapHandle.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0||gapDrag||pinch||orbit||panDrag||!gapMotion)return;
+ e.preventDefault();e.stopPropagation();
+ const {cx,cy,x,y}=gapMotion,box=volume.getBoundingClientRect();
+ const along=(e.clientX-box.left-cx)*x+(e.clientY-box.top-cy)*y;
+ // За наконечник тянем наружу. На самом числе вправо или вниз увеличивает шаг.
+ const sign=Math.abs(along)>16?Math.sign(along):Math.sign(Math.abs(x)>Math.abs(y)?x:y);
+ gapDrag={...gapMotion,id:e.pointerId,sign,start:layerGap,left:e.clientX,top:e.clientY};
+ gapHandle.setPointerCapture(e.pointerId);
 };
-home.onclick=()=>{viewScale=lastFitScale=0;spinBasis=null;viewTurn=diamondTurn=0;diamondBelow=false;pendingSnap=null;clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
+gapHandle.onpointermove=moveGap;
+gapHandle.onpointerup=e=>{if(gapDrag?.id===e.pointerId){moveGap(e);finishGap(true)}};
+gapHandle.onpointercancel=gapHandle.onlostpointercapture=e=>{if(gapDrag?.id===e.pointerId)finishGap(false)};
+window.addEventListener('blur',()=>finishGap(false));
+gapHandle.onkeydown=e=>{
+ if(e.altKey||gapDrag||!gapMotion)return;
+ const next={ArrowLeft:layerGap-gapStep,ArrowDown:layerGap-gapStep,ArrowRight:layerGap+gapStep,ArrowUp:layerGap+gapStep,Home:gapMin,End:gapMax}[e.key];
+ if(next===undefined)return;
+ e.preventDefault();e.stopPropagation();
+ setGap(next);scheduleSpace();save();
+};
+home.onclick=()=>{viewScale=lastFitScale=0;spinBasis=null;viewTurn=diamondTurn=0;diamondBelow=false;pendingSnap=null;clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;setGap(64);scheduleSpace();save()};
 // Для плотной сцены объединяем частые движения пальца в один полный пересчёт.
 let orbitTimer=0,lastTap=null;
 // На узком экране между холстом и панелями также есть свободное поле.
 const spaceMargin=host.querySelector('#sq-space-margin');
 spaceMargin.onpointerdown=e=>mode==='grid'?canvas.onpointerdown(e):volume.onpointerdown(e);
 volume.onpointerdown=e=>{
- if(e.button!==0||!e.isPrimary||orbit||panDrag||cutDrag)return;
+ if(e.button!==0||!e.isPrimary||orbit||panDrag||cutDrag||gapDrag)return;
  volume.setPointerCapture(e.pointerId);
  const {a,e:tilt}=camera();
  // Начало жеста определяет его смысл до отпускания, даже при пересечении контура.
@@ -3506,7 +3591,7 @@ function magnifyBy(factor,wheel=false){
 }
 
 space.addEventListener('wheel',e=>{
- if(e.ctrlKey||e.metaKey||cutDrag)return;
+ if(e.ctrlKey||e.metaKey||cutDrag||gapDrag)return;
  e.preventDefault();magnifyBy(Math.exp(-e.deltaY*.0015),true);
 },{passive:false});
 new ResizeObserver(scheduleSpace).observe(space);
@@ -3544,13 +3629,12 @@ function zoomUI(){
  scroller.hidden=spatial||!!zoom;zoomPane.hidden=spatial||!zoom;
  spaceMargin.hidden=!spatial&&!zoom;space.hidden=!spatial;zoomTools.hidden=spatial;
  syncTools();
- const hasDepth=spatial&&shape==='layers'&&mode!=='front'&&mode!=='back';
- host.querySelector('#sq-space-tools').hidden=!hasDepth;
- fieldToggle.toggleAttribute('hidden',spatial&&!hasDepth);
+ fieldToggle.toggleAttribute('hidden',spatial);
  for(const b of shapeButtons)b.setAttribute('aria-pressed',String(spatial&&b.dataset.shape===shape));
  syncModeButtons();
  for(const b of choices.querySelectorAll('[data-direction]'))b.setAttribute('aria-pressed',String(b.dataset.direction===exactView?.key));
- rows.parentElement.hidden=cols.parentElement.hidden=spatial||!!zoom;
+ tableJump.hidden=!!zoom;
+ tableRanges.hidden=!!zoom||tableJump.getAttribute('aria-expanded')!=='true';
  edit.disabled=!zoom;updateLock();
  fit.setAttribute('aria-pressed',String(zoom===1));
  pixels.textContent=(zoom||parseInt(getComputedStyle(host).getPropertyValue('--unit')))+' пикс. / яч.';
@@ -3786,7 +3870,7 @@ function resetPreview(surface){
  surface.style.removeProperty('transform-origin');
 }
 function startPinch(e){
- if(pinch||panDrag||rowDrag||cutDrag||e.touches.length!==2||!Array.from(e.touches).every(fieldTouch))return;
+ if(pinch||panDrag||rowDrag||cutDrag||gapDrag||e.touches.length!==2||!Array.from(e.touches).every(fieldTouch))return;
  const spatial=mode!=='grid',editing=!spatial&&!zoom;
  if(!editing&&!spatial&&!view)return;
  if(e.cancelable)e.preventDefault();
@@ -3799,7 +3883,7 @@ function startPinch(e){
  const rect=surface.getBoundingClientRect(),at=touchPair(e.touches);
  const x=at.x-rect.left,y=at.y-rect.top;
  const g=pinch={spatial,editing,surface,rect,at,x,y,ratio:1,dx:0,dy:0,
-  previews:spatial?[volume,faceMarker,planeBar,cutGuide]:[surface]};
+  previews:spatial?[volume,faceMarker,planeBar,cutGuide,gapGuide]:[surface]};
  if(!spatial){
   if(editing){
    const base=cells[width+mid].getBoundingClientRect();
@@ -4061,7 +4145,7 @@ function previewPan(g,dx,dy){
   // В движении сдвигаем готовый кадр, полную сцену пересчитываем после отпускания.
   g.dx=dx;g.dy=dy;
   g.surface.style.transform='translate('+dx+'px,'+dy+'px)';
-  if(g.surface===volume)for(const el of [faceMarker,planeBar,cutGuide])el.style.transform=g.surface.style.transform;
+  if(g.surface===volume)for(const el of [faceMarker,planeBar,cutGuide,gapGuide])el.style.transform=g.surface.style.transform;
  }
 }
 // Захват указателя позволяет продолжать движение за границами кнопки.
@@ -4127,7 +4211,7 @@ function cancelPanClick(){
 }
 panButton.addEventListener('dockpan',cancelPanClick);
 panButton.onpointerdown=e=>{
- if(e.button!==0||!e.isPrimary||panDrag||orbit||grab||cutDrag)return;
+ if(e.button!==0||!e.isPrimary||panDrag||orbit||grab||cutDrag||gapDrag)return;
  panMoved=false;
  if(e.pointerType!=='touch')return;
  const scroll=mode==='grid'&&!zoom?scroller:null;
@@ -4215,7 +4299,7 @@ function activateAt(el,pt){
  if(el.matches('input')){
   el.focus({preventScroll:true});
   if(el.type==='range'){
-   const box=el.getBoundingClientRect(),thumb=el===depth?box.height:16;
+   const box=el.getBoundingClientRect(),thumb=16;
    const f=Math.max(0,Math.min(1,(pt.clientX-box.left-thumb/2)/Math.max(1,box.width-thumb)));
    el.valueAsNumber=Number(el.min)+f*(Number(el.max)-Number(el.min));
    for(const name of ['input','change'])el.dispatchEvent(new Event(name,{bubbles:true}));
@@ -4243,7 +4327,7 @@ function finishPan(g,commit){
   if(!commit)g.scroll.scrollTo(g.left,g.top);
  }else if(g.surface){
   g.surface.style.removeProperty('transform');
-  if(g.surface===volume)for(const el of [faceMarker,planeBar,cutGuide])el.style.removeProperty('transform');
+  if(g.surface===volume)for(const el of [faceMarker,planeBar,cutGuide,gapGuide])el.style.removeProperty('transform');
   if(commit){
    const offset=g.surface===volume?pan3:pan2;
    offset.x+=g.dx;offset.y+=g.dy;
@@ -4278,7 +4362,7 @@ window.addEventListener('keydown',e=>{
  if(e.key!=='Control'||e.altKey||e.metaKey||e.shiftKey||e.isComposing){cancelCtrl();return}
  if(e.repeat)return;
  if(ctrlGesture){cancelCtrl();return}
- if(!pointer||drag||grab||orbit||rowDrag||numberDrag||panDrag||cutDrag||host.querySelector('#sq-catalog').open)return;
+ if(!pointer||drag||grab||orbit||rowDrag||numberDrag||panDrag||cutDrag||gapDrag||host.querySelector('#sq-catalog').open)return;
  const el=underPointer();
  if(!el)return;
  const scroll=el.closest('.table-responsive,#sq-result,#sq-overview');
@@ -4337,9 +4421,7 @@ function restore(state,useQuery=true){
  else if(lastSpatial==='space'&&Array.isArray(m.snapLine)&&m.snapLine.length===3&&m.snapLine.some(Boolean)&&
   m.snapLine.every(n=>Number.isFinite(n)&&Math.abs(n)<=1e6))snapDirection(...m.snapLine);
  magnify=Number.isFinite(m.magnify)&&m.magnify>0?m.magnify:1;
- depth.value=m?.depth??64;
- layerGap=depth.valueAsNumber;
- syncDepth();
+ setGap(m?.depth??64);
  zoom=Number.isFinite(m.zoom)&&m.zoom>=1&&m.zoom<=64?m.zoom:0;
  pan2.left=Number.isFinite(m.pan2?.left)?m.pan2.left:0;
  zx=Number.isFinite(m?.zx)?m.zx:mid;zy=Number.isFinite(m?.zy)?m.zy:0;
