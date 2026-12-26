@@ -1,4 +1,4 @@
-// Кватроскоп v0.076 · таблица и пространственные проекции.
+// Кватроскоп v0.077 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -186,6 +186,7 @@ function visibleBandRow(low,high){
  return false;
 }
 function arrangeRows(){
+ rowTrack.toggleAttribute('data-tight',rowTrack.clientWidth<280);
  const width=rowSlider.clientWidth;
  if(!width)return;
  const max=Math.max(1,Math.floor(width/2));
@@ -197,7 +198,8 @@ function arrangeRows(){
  rowSlider.style.setProperty('--row-edge',slotWidth<5?'0px':slotWidth<12?'1px':'2px');
  rowSlider.toggleAttribute('data-labels',slotWidth>=21);
 }
-new ResizeObserver(arrangeRows).observe(rowSlider);
+const rowObserver=new ResizeObserver(arrangeRows);
+rowObserver.observe(rowSlider);rowObserver.observe(rowTrack);
 function paintSelection(selected){
  rowAll.setAttribute('aria-pressed',String(!selected||selected.size===rowLimit));
  rowSlider.setAttribute('aria-activedescendant','sq-slot-'+rowCursor);
@@ -482,6 +484,20 @@ function levelMasks(values,defaults=[]){
 }
 const readMasks=m=>levelMasks(m?.frameMasks,[0,validMask(m?.boxMask,3),3]);
 let frameMasks=readMasks(null);
+// Кадр меняет только место знака. Исходные биты и центры кубов остаются на месте.
+const strobe=host.querySelector('#sq-strobe');
+let antiFour=false;
+const oppositeOne=(size,bit)=>antiFour&&size===4&&bit===1;
+function syncStrobe(){
+ strobe.disabled=!phasesFor(4);
+ strobe.setAttribute('aria-pressed',String(antiFour));
+ strobe.setAttribute('aria-label','Кадрозапускатор 4×4 · Стробоскоп · Перенести единицы '+
+  (antiFour?'вниз влево':'вверх вправо')+' на один кадр');
+}
+strobe.onclick=()=>{
+ antiFour=!antiFour;
+ syncStrobe();renderFrames(true);save();
+};
 // В координатах поля положительный Y направлен вниз. Нормали задают
 // координатные и диагональные плоскости, сохраняющие кубическую решётку.
 const planes={
@@ -710,6 +726,7 @@ function markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,view){
  c.restore();
 }
 function restoreTools(m){
+ antiFour=m.antiFour===true;
  restoreBranches(m);
  const savedParts=Array.isArray(m.placements)?m.placements:[];
  placements=Array.from({length:4+branches.length},(_,id)=>[0,1,2,3].map(k=>{
@@ -738,7 +755,7 @@ function restoreTools(m){
  assembly=null;
 }
 function toolState(){
- return {placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
+ return {antiFour,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
   mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2]};
 }
 function copyLevels(){
@@ -985,6 +1002,7 @@ function applyFrames(){
  renderFrames();save();
 }
 function syncFrames(){
+ syncStrobe();
  syncTools();
  boxMask=marksOnly?0:frameMasks[1]&phasesFor(2);
  for(const {b,i,phase} of controls){
@@ -1071,10 +1089,9 @@ function clipTableRows(){
  const clip=!rowFilter?'':points.length?'polygon('+points.join(',')+')':'inset(100%)';
  plane.style.clipPath=underlay.style.clipPath=clip;
 }
-function renderFrames(){
+function renderFrames(keepGeometry=false){
  clipTableRows();
- assembly=null;
- volumeData=null;
+ if(!keepGeometry){assembly=null;volumeData=null}
  scheduleSpace();
  if(zoom)scheduleZoom();
  const topIndex=topFrame();
@@ -1106,14 +1123,16 @@ function renderFrames(){
     wash.style.cssText='--x:'+x+';--y:'+(y-start)+';--size:'+size;
     fills.append(wash);
    }
-   const high=Math.min(start+33,rowLimit+1,y+size);
-   const low=size===1?y:size>=64&&y===1&&high<=y+size/2?Math.max(start,y):Math.max(start,y+size/2);
+   const bit=toBit(count(x,y,size),size);
+   const shift=oppositeOne(size,bit)?size/2:0;
+   const high=Math.min(start+33,rowLimit+1,y+size-shift);
+   const low=size===1?y:size>=64&&y===1&&high<=y+size/2?Math.max(start,y):Math.max(start,y+size/2-shift);
    if(high<=low)continue;
    const glyph=size===1?1:stepMode==='custom'?Math.min(size/2,stepX,stepY):size/2;
    const digit=document.createElement('span');
    digit.className=size>=16?'sq-bit wide-bit':'sq-bit';digit.dataset.size=size;digit.dataset.phase=phase;
-   digit.textContent=toBit(count(x,y,size),size);
-   digit.style.cssText='--x:'+x+';--y:'+(low-start)+';--size:'+size+';--h:'+(high-low)+';--glyph:'+Math.min(glyph,high-low)+';--ink:'+bitColor(size,phase,Number(digit.textContent),ink(phase,0));
+   digit.textContent=bit;
+   digit.style.cssText='--x:'+(x+shift)+';--y:'+(low-start)+';--size:'+size+';--h:'+(high-low)+';--glyph:'+Math.min(glyph,high-low)+';--ink:'+bitColor(size,phase,bit,ink(phase,0));
    digits.append(digit);
   }
  }
@@ -1291,7 +1310,8 @@ function paintBits(canvas,key,mini){
    if(!(layerMask&a.phase))continue;
    ctx.globalAlpha=a.bit?1:.26;
    ctx.fillStyle=bitColor(target,a.phase,a.bit,palette[a.phase]);
-   ctx.fillRect(a.col*u,i*u,Math.max(u,.8),Math.max(u,.8));
+   const shift=oppositeOne(target,a.bit)?1:0;
+   ctx.fillRect((a.col+shift)*u,(i+(target===4?1:0)-shift)*u,Math.max(u,.8),Math.max(u,.8));
   }
   return;
  }
@@ -1315,8 +1335,9 @@ function paintBits(canvas,key,mini){
   ctx.setLineDash(p===2?[Math.min(4,u*.28),Math.min(3,u*.2)]:[]);
   ctx.globalAlpha=u<10?.6:1;ctx.strokeRect(x+pad,y+pad,span-2*pad,span-2*pad);
   ctx.globalAlpha=(a.bit||kvPalette.get(target,p))?1:.56;ctx.fillStyle=bitColor(target,p,a.bit,palette[p]);
-  if(!mini&&u>=7)ctx.fillText(String(a.bit),x+u*.5,y+dy+u*.5);
-  else if(a.bit)ctx.fillRect(x+u*.14,y+dy+u*.14,u*.72,u*.72);
+  const shift=oppositeOne(target,a.bit)?u:0;
+  if(!mini&&u>=7)ctx.fillText(String(a.bit),x+shift+u*.5,y+dy-shift+u*.5);
+  else if(a.bit)ctx.fillRect(x+shift+u*.14,y+dy-shift+u*.14,u*.72,u*.72);
   else{ctx.setLineDash([]);ctx.strokeStyle=ctx.fillStyle;ctx.strokeRect(x+u*.23,y+dy+u*.23,u*.54,u*.54)}
   ctx.globalAlpha=1;
  }
@@ -2557,7 +2578,7 @@ function sectionMesh(t,axes){
   if(depth<0){mesh.back.addPath(path);continue}
   mesh.front.addPath(path);
   if(axis===3)mesh.cap=path;
-  mesh.faces.push({path,shade:[.24,sign<0?0:.45,.12,0][axis]});
+  mesh.faces.push({path,axis,shade:[.24,sign<0?0:.45,.12,0][axis]});
  }
  return mesh;
 }
@@ -2877,6 +2898,39 @@ function constructionTint(mirrored,lower,phase,branch){
  if(branch)return phase===1?'#D2A2FF':'#FFBA78';
  return mirrored?buildTints[phase-1]:lower?buildTints[2]:null;
 }
+// Локальные оси каждой грани соответствуют прямому виду на неё. На ребре
+// знак сжимается вместе с гранью. Центры четвертей в единичном квадрате
+// относительно его центра равны (−¼, +¼) и (+¼, −¼).
+function fourDigits(axes,edge){
+ const offset=antiFour ? .25 : -.25;
+ return axes.map((normal,axis)=>{
+  const sign=Math.sign(normal[2]);
+  if(Math.abs(normal[2])*edge<1)return null;
+  const right=axes[axis===0?2:0],down=axes[axis===1?2:1];
+  const sx=axis===0?-sign:axis===2?sign:1,sy=axis===1?-sign:1;
+  const digit=new Path2D();
+  function point(x,y,move=false){
+   const at=k=>normal[k]*sign/2+right[k]*sx*(x+offset)+down[k]*sy*(y-offset);
+   if(move)digit.moveTo(at(0),at(1));else digit.lineTo(at(0),at(1));
+  }
+  if(edge<10){
+   point(0,-.05,true);point(0,.05);
+  }else{
+   point(-.09,-.09,true);point(.01,-.16);point(.01,.16);
+   point(-.09,.16,true);point(.1,.16);
+  }
+  return digit;
+ });
+}
+function strokeOne(ctx,path,edge,clip){
+ if(!path)return;
+ ctx.save();
+ if(clip)ctx.clip(clip);
+ ctx.globalAlpha=1;ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.strokeStyle='#0a1520';ctx.lineWidth=Math.max(.13,1.6/edge);ctx.stroke(path);
+ ctx.strokeStyle='#f4fbff';ctx.lineWidth=Math.max(.065,.9/edge);ctx.stroke(path);
+ ctx.restore();
+}
 function paintCross(c,list,w,h,palette,bg,ratio,state){
  const {mode,exactView,pan3,canvas:preview}=state;
  const {ca,sa,ce,se}=camera(state);
@@ -2958,6 +3012,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   // Суммируем совпадающие клетки до поворота и вращаем вместе с их границами.
   const angled=!diamond&&!Number.isInteger(state.turn);
   const [bx,by,bz]=angled?projectedAxes({...state,turn:0}):axes;
+  const flatAxes=diamond?[[1,0,0],[0,0,-se],[0,1,0]]:[bx,by,bz];
   c.save();
   if(diamond){
    c.translate(ox,oy);c.transform(ca,sa*se,-sa,ca*se,0,0);c.translate(-ox,-oy);
@@ -2969,6 +3024,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   // Младшие размеры рисуем поверх старших, сохраняя их контур.
   for(const layer of [...list].sort((a,b)=>b.size-a.size)){
    const bins=new Map(),edge=scale*layer.size/2;
+   const one=layer.size===4&&edge>=2&&fourDigits(flatAxes,edge).find(Boolean);
    for(const d of layer.cubes){
     if(!shownPoint(d))continue;
     // Для ромба объединяем клетки до поворота, в целых координатах XZ.
@@ -2998,6 +3054,10 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
      c.globalAlpha=.30+.6*b.ones/b.total;
      c.strokeRect(x+c.lineWidth/2,y+c.lineWidth/2,edge-c.lineWidth,edge-c.lineWidth);
     }
+    if(one&&b.ones){
+     c.save();c.translate(x+edge/2,y+edge/2);c.scale(edge,edge);
+     strokeOne(c,one,edge);c.restore();
+    }
    }
   }
   c.restore();centers();if(!preview)paintAxes(c,w,h,ox,oy,scale);return;
@@ -3005,6 +3065,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
  // Для одинаковых кубов проекции видимых граней совпадают с точностью до переноса.
  // На малых масштабах сохраняем рисунок одного куба на кадр и тип бита.
  const faces=[];
+ const digits=scale>=1&&list.some(layer=>layer.size===4)?fourDigits(axes,2*scale):null;
  for(let i=0;i<3;i++){
   const a=axes[i],b=axes[(i+1)%3],d=axes[(i+2)%3];
   if(Math.abs(a[2])<1e-8)continue;
@@ -3015,7 +3076,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
    path.lineTo(coord(0),coord(1));
   }
   path.closePath();
-  faces.push({path,shade:[.24,sign<0?0:.45,.12][i]});
+  faces.push({path,axis:i,shade:[.24,sign<0?0:.45,.12][i]});
  }
  // Три семейства по четыре ребра. Задние видны сквозь заливку.
  const frontLines=new Path2D(),backLines=new Path2D();
@@ -3056,6 +3117,9 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   }
   ctx.strokeStyle=frame;ctx.globalAlpha=bit?(custom?1:1-.54*alpha):.42;
   ctx.stroke(front);
+  if(size===4&&bit&&digits){
+   for(const face of (mesh?.faces??faces))strokeOne(ctx,digits[face.axis],edge,face.path);
+  }
   if(mesh?.cap){ctx.strokeStyle='#ffda86';ctx.globalAlpha=.95;ctx.stroke(mesh.cap)}
  }
  const visible=[];
@@ -3796,8 +3860,9 @@ function drawZoom(){
   const font=Math.min(120,(stepMode==='custom'?Math.min(t,u*stepX,u*stepY):t)*(layers.length>1 ? .46 : .62));
   ctx.font=kvFonts.canvas(Math.max(7,font),650);
   for(const a of boxes){
-   const x=a.x*u+t/2,y=a.y*u+t*(size===1 ? .5 : 1.5);
    const bit=toBit(count(a.x,a.y,size),size);
+   const shift=oppositeOne(size,bit)?t:0;
+   const x=a.x*u+t/2+shift,y=a.y*u+t*(size===1 ? .5 : 1.5)-shift;
    ctx.fillStyle=bitColor(size,a.phase,bit,colors[a.phase]);
    if(font<7){
     const dot=Math.max(1,Math.floor(font*.7));

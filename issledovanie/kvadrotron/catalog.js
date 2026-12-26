@@ -5,10 +5,11 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=076';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=077';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example').href=home+'#iso16';
+ id('sq-example-strobe').href=home+'#strobe4';
  id('sq-example-branch').href=home+'#branch16';
  id('sq-example-centers').href=home+'#centers16';
  id('sq-example-cut').href=home+'#cut16';
@@ -46,7 +47,7 @@ const kvCatalog=(()=>{
   return state;
  }
  let initial=null,badLink=false;
- const examples=['#iso16','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const examples=['#iso16','#strobe4','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'original'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
@@ -58,6 +59,10 @@ const kvCatalog=(()=>{
    initial.build.gallery={mapKind:views?'views':'levels',mapLayout:'many',
     selections:{levels:[2,4,8,16],views:['front','top','side','iso+--']},
     focusMap:{levels:4,views:'iso+--'}};
+  }
+  if(location.hash==='#strobe4'){
+   initial.name='Кадрозапускатор · 4×4';
+   Object.assign(initial.build.modelContent,{frameMasks:[0,0,3,0,0,0,0,0,0],target:4,showAxes:false});
   }
   if(location.hash==='#branch16'){
    initial.name='Пирамида от куба · X+';
