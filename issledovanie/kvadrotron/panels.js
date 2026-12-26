@@ -760,7 +760,20 @@
       if(visibility){
         // Поле можно свернуть до заголовка и отдельно убрать целиком.
         const hidden=visibility.hidden||(headerless?pos.closed:!!pos.hidden);
-        panel.hidden=hidden;
+        // При активном сечении оставляем «Сеч» у того же угла для выключения.
+        const cutOn=id==='section'&&visibility.hasAttribute('data-cut-on');
+        const foldedCut=cutOn&&pos.closed&&!visibility.hidden;
+        if(id==='section'){
+          if(foldedCut&&panel.hasAttribute('data-preview'))dismissPreview?.();
+          const cut=panel.querySelector('#sq-cut');
+          panel.toggleAttribute('data-cut-folded',foldedCut);
+          panel.toggleAttribute('data-collapsed',!cutOn||foldedCut);
+          cut.setAttribute('aria-expanded',String(cutOn&&!hidden));
+          cut.setAttribute('aria-label',foldedCut?'Выключить сечение':cutOn?
+            'Сечение включено. Выключить крестиком на плоскости или Esc':'Включить сечение');
+          if(!cutOn||foldedCut)tray.scrollLeft=tray.scrollTop=0;
+        }
+        panel.hidden=hidden&&!foldedCut;
         visibility.setAttribute('aria-expanded',String(!hidden));
         visibility.setAttribute('aria-label',(hidden?'Показать':'Скрыть')+' группу «'+panel.getAttribute('aria-label')+'»');
         if(headerless){layout();refreshInsets();return}
@@ -837,7 +850,7 @@
     if(visibility){
       visibility.setAttribute('aria-description','Перетащить вместе с группой. Двойное нажатие переносит значок к верхнему или нижнему углу.');
       visibility.onclick=()=>{
-        if(panel.hidden)raise();
+        if(panel.hidden||panel.hasAttribute('data-cut-folded'))raise();
         if(headerless)pos.closed=!pos.closed;
         else pos.hidden=!pos.hidden;
         fold();save();
@@ -883,7 +896,7 @@
             cancelHide();lastOpen=-Infinity;
             flipCorner();return;
           }
-          if(panel.hidden||panel.hasAttribute('data-preview')){
+          if(panel.hidden||panel.hasAttribute('data-preview')||panel.hasAttribute('data-cut-folded')){
             lastOpen=e.timeStamp;visibility.click();
           }else{
             // Двойное нажатие меняет угол без промежуточного сворачивания.
@@ -935,7 +948,9 @@
     if(!headerless)handle.ondblclick=e=>{if(!toggle.contains(e.target)){pos=initial();fold();save()}};
     if(grip)grip.onclick=e=>{if(e.detail===0)toggle.click()};
     load();
-    if(visibility)new MutationObserver(fold).observe(visibility,{attributes:true,attributeFilter:['hidden']});
+    if(visibility)new MutationObserver(fold).observe(visibility,{
+      attributes:true,attributeFilter:id==='section'?['hidden','data-cut-on']:['hidden']
+    });
     compact.addEventListener('change',load);
     matchMedia('(orientation:portrait)').addEventListener('change',()=>{if(compact.matches)load()});
     const observer=new ResizeObserver(()=>{

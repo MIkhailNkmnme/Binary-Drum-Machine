@@ -1,4 +1,4 @@
-// Кватроскоп v0.060 · таблица и пространственные проекции.
+// Кватроскоп v0.061 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -481,15 +481,9 @@ function syncCut(){
  section=cutOn?{n:n.map(v=>cutSide*v),limit:cutSide*(cutBase+cutShift),
   span:n.reduce((s,v)=>s+Math.abs(v),0)}:null;
  cutButton.setAttribute('aria-pressed',String(cutOn));
- cutButton.setAttribute('aria-expanded',String(cutOn));
  sectionToggle.toggleAttribute('data-cut-on',cutOn);
  sectionToggle.setAttribute('aria-description',cutOn?'Сечение включено':'Сечение выключено');
- cutBar.closest('.sq-panel').toggleAttribute('data-collapsed',!cutOn);
  syncSpin();
- if(!cutOn){
-  const tray=cutBar.closest('.sq-tray');
-  tray.scrollLeft=tray.scrollTop=0;
- }
  byFace.setAttribute('aria-pressed',String(cutOn&&fromFace));
  cutFlip.setAttribute('aria-pressed',String(cutOn&&cutSide<0));
  cutStep.textContent=(cutShift>0?'+':'')+cutShift;
@@ -502,7 +496,10 @@ function syncCut(){
 function changeCut(on=true){
  cutOn=on;clearFace();syncCut();scheduleSpace();save();
 }
-cutButton.onclick=()=>{if(!cutOn)changeCut()};
+cutButton.onclick=()=>{
+ if(!cutOn)changeCut();
+ else if(cutButton.closest('[data-cut-folded]'))changeCut(false);
+};
 for(const name of Object.keys(planes)){
  const button=addTool(cutPlanes,name,'Сечение через центр · '+name,()=>{
   cutName=name;cutBase=cutShift=0;fromFace=false;changeCut();
