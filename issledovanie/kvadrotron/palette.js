@@ -17,7 +17,7 @@ const kvPalette=(()=>{
  const presets={original:{},gray:{},custom:{}};
  const fields={original:'#101820',gray:'#101010'};
  let saved={};
- try{saved=kvCatalog.initial?.palette??JSON.parse(localStorage.getItem(storage))??{}}catch{}
+ try{saved=kvCatalog.start?.palette??JSON.parse(localStorage.getItem(storage))??{}}catch{}
 
  fields.custom=valid(saved.field)?saved.field:fields.original;
  for(const [i,n] of levels.entries()){

@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.048</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.049</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=048">
-  <script defer src="catalog.js?v=048"></script>
-  <script defer src="palette.js?v=048"></script>
-  <script defer src="fonts.js?v=048"></script>
-  <script defer src="kvadrotron.js?v=048"></script>
-  <script defer src="panels.js?v=048"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=049">
+  <script defer src="catalog.js?v=049"></script>
+  <script defer src="palette.js?v=049"></script>
+  <script defer src="fonts.js?v=049"></script>
+  <script defer src="kvadrotron.js?v=049"></script>
+  <script defer src="panels.js?v=049"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.048</span></button></h1>
+  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.049</span></button></h1>
   <section class="sq-panel" data-panel="views" id="sq-views-panel" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -245,13 +245,6 @@
   <div class="sq-options">
     <div id="sq-build-tools" hidden>
       <div class="sq-build-row">
-        <div id="sq-grow-ui">
-        <button class="btn" id="sq-grow" type="button" aria-label="Достроить вниз">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 7 8 1l7 6H1zm0 2 7 6 7-6" /></svg>
-          Достроить вниз
-        </button>
-        <button id="sq-grow-tint" type="button" aria-label="Цвет достройки вниз" aria-controls="sq-m-color" aria-expanded="false"></button>
-        </div>
         <button class="btn" type="button" id="sq-reflect" aria-controls="sq-mirror-config" aria-label="Отразить по плоскости">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0v16M5 3v10H1zm6 0v10h4z"/></svg>
         </button><label for="sq-reflect">Отразить</label>
@@ -294,6 +287,13 @@
       <div id="sq-row-slider" role="listbox" tabindex="0" aria-label="Видимые ряды. Нажатие добавляет или снимает ряд. Протяжка выделяет диапазон, с Ctrl добавляет его" aria-multiselectable="true"></div>
       <input id="sq-row-input" class="form-control" type="number" min="1" max="512" step="1" value="256"
         inputmode="numeric" required aria-label="Т — число рядов от 1 до 512" title="Т · максимум рядов от 1 до 512. Потяните вправо или вверх для увеличения, влево или вниз для уменьшения">
+        <div id="sq-grow-ui" hidden>
+        <button class="btn" id="sq-grow" type="button" aria-label="Достроить вниз">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 7 8 1l7 6H1zm0 2 7 6 7-6" /></svg>
+          <span>Достроить вниз</span>
+        </button>
+        <button id="sq-grow-tint" type="button" aria-label="Цвет достройки вниз" aria-controls="sq-m-color" aria-expanded="false"></button>
+        </div>
     </div>
     </div>
   </section>
@@ -318,7 +318,7 @@
     <button type="button" id="sq-more" aria-label="Увеличить масштаб">+</button>
     <button type="button" id="sq-factor" aria-live="polite"></button>
     <button type="button" id="sq-less" aria-label="Уменьшить масштаб">−</button>
-  <button type="button" id="sq-pan" aria-label="Перетаскивание сдвигает поле, нажатие возвращает его в центр, двойное нажатие перемещает всю полосу">
+  <button type="button" id="sq-pan" aria-label="Перетащить поле. Для переноса кнопки удерживать 0,4 с или Shift. Нажатие центрирует, двойное перемещает полосу">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="3"/>
       <path d="M12 9V2m-3 3 3-3 3 3M12 15v7m-3-3 3 3 3-3M9 12H2m3-3-3 3 3 3M15 12h7m-3-3 3 3-3 3"/>

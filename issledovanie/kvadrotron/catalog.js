@@ -5,7 +5,7 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=048';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=049';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example').href=home+'#iso16';
@@ -87,7 +87,16 @@ const kvCatalog=(()=>{
  }else if(location.hash.startsWith(prefix)){
   try{initial=decode(location.hash.slice(prefix.length))}catch{badLink=true}
  }
- const api={initial,positions:{}};
+ // При F5 продолжить работу именно этой вкладки, включая пример из ссылки.
+ const resumeKey='kvadrotron:reload',openedURL=location.href;
+ let resume=null;
+ try{
+  const record=JSON.parse(sessionStorage.getItem(resumeKey));
+  sessionStorage.removeItem(resumeKey);
+  if(performance.getEntriesByType('navigation')[0]?.type==='reload'&&record?.url===location.href&&record.state?.build)
+   resume=record.state;
+ }catch{}
+ const api={initial,resume,start:resume??initial,positions:{}};
  function entries(){
   const saved=JSON.parse(localStorage.getItem(storage)||'[]');
   if(!Array.isArray(saved))throw Error();
@@ -99,6 +108,15 @@ const kvCatalog=(()=>{
   return {name:label,build,type:kvFonts.snapshot(),palette:kvPalette.snapshot(),
     buttons:id('sq-buttons').value,panels:api.positions};
  }
+ window.addEventListener('pagehide',()=>{
+  if(!api.build)return;
+  try{
+   const state=capture();
+   state.partsOpen=id('sq-parts-toggle').getAttribute('aria-expanded')==='true';
+   state.settingsOpen=!id('sq-settings').hidden;
+   sessionStorage.setItem(resumeKey,JSON.stringify({url:openedURL,state}));
+  }catch{}
+ });
  // Миниатюра остаётся в этом браузере, ссылка содержит только параметры.
  function preview(){
   const src=document.querySelector('#sq-result:not([hidden]) #sq-map-stage article[data-current] canvas, #sq-result:not([hidden]) #sq-map-stage>canvas')||

@@ -8,7 +8,7 @@ const kvFonts=(()=>{
  const suffix={full:'',fold:' Fold',narrow:' Narrow',both:' Both'};
  let face='system',style='full',family='system-ui';
  try{
-  const saved=kvCatalog.initial?.type??JSON.parse(localStorage.getItem(key));
+  const saved=kvCatalog.start?.type??JSON.parse(localStorage.getItem(key));
   if(faces.some(b=>b.dataset.face===saved?.face))face=saved.face;
   if(Object.hasOwn(suffix,saved?.style))style=saved.style;
  }catch{}

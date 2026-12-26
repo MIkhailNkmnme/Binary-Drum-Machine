@@ -1,4 +1,4 @@
-// Кватроскоп v0.048 · таблица и пространственные проекции.
+// Кватроскоп v0.049 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -691,6 +691,7 @@ function syncTools(){
  syncMarks();
  buildTools.hidden=mode==='grid'||shape!=='cross';
  if(sectionToggle.hidden!==buildTools.hidden)sectionToggle.hidden=buildTools.hidden;
+ growButton.parentElement.hidden=buildTools.hidden;
  partsToggle.hidden=buildTools.hidden;
  partsPanel.hidden=buildTools.hidden||!partsOpen;
  growButton.setAttribute('aria-pressed',String(growDown));
@@ -3026,8 +3027,8 @@ function scheduleZoom(){
 const factor=host.querySelector('#sq-factor');
 function updateRail(unit){
  const spatial=mode!=='grid';
- less.disabled=spatial?magnify<=.45:zoom===1;
- more.disabled=spatial?magnify>=32:!zoom;
+ less.setAttribute('aria-disabled',String(spatial?magnify<=.45:zoom===1));
+ more.setAttribute('aria-disabled',String(spatial?magnify>=32:!zoom));
  const value=spatial?Math.round(100*magnify)+'%':String(unit??(zoom||parseInt(getComputedStyle(host).getPropertyValue('--unit')))).replace('.',',');
  factor.textContent=spatial?value:value+'\nпикс.';
  factor.toggleAttribute('data-long',value.length>4);
@@ -3043,7 +3044,8 @@ factor.onclick=()=>{
 };
 function zoomUI(){
  const spatial=mode!=='grid';
- spinButton.parentElement.hidden=!spatial;
+ host.querySelector('#sq-spin-tools').hidden=!spatial;
+ host.toggleAttribute('data-table',!spatial);
  syncSpin();
  leftToggle.hidden=spatial;
  axesButton.hidden=lockButton.hidden=choices.hidden=!spatial;
@@ -3232,8 +3234,8 @@ function shiftZoom(direction,point){
  const next=direction<0?scales.findLast(v=>!zoom||v<zoom):scales.find(v=>v>zoom);
  setZoom(next??(direction<0?1:0),point);
 }
-less.onclick=()=>mode==='grid'?shiftZoom(-1):magnifyBy(.5);
-more.onclick=()=>mode==='grid'?shiftZoom(1):magnifyBy(2);
+less.onclick=()=>{if(less.getAttribute('aria-disabled')==='true')return;mode==='grid'?shiftZoom(-1):magnifyBy(.5)};
+more.onclick=()=>{if(more.getAttribute('aria-disabled')==='true')return;mode==='grid'?shiftZoom(1):magnifyBy(2)};
 edit.onclick=()=>setZoom(0);fit.onclick=fitPyramid;
 let wheelSum=0,wheelTime=0;
 for(const place of [scroller,canvas])place.addEventListener('wheel',e=>{
@@ -3629,6 +3631,7 @@ let panDrag=null,panMoved=false,panTimer=0;
 function cancelPanClick(){
  clearTimeout(panTimer);panTimer=0;
 }
+panButton.addEventListener('dockpan',()=>{cancelPanClick();endPanButton(false)});
 panButton.onpointerdown=e=>{
  if(e.button!==0||!e.isPrimary||panDrag||orbit||grab||cutDrag)return;
  const scroll=mode==='grid'&&!zoom?scroller:null;
@@ -3847,16 +3850,17 @@ function restore(state,useQuery=true){
 host.addEventListener('typechange',()=>{scheduleZoom();scheduleSpace();paintLevel()});
 // При первом открытии показываем всю пирамиду, оставляя место для панели уровней.
 const initialZoom=[3,2].find(u=>host.clientWidth>=36+521*u && host.clientHeight>=2*144+257*u)??1;
-const initialState=kvCatalog.initial?.build??savedState()??{modelContent:{level:0,zoom:initialZoom,right:false,frameMasks:[3,3,3,3,3,0,0,0],target:32,rule:'parity'}};
+const initialState=kvCatalog.start?.build??savedState()??{modelContent:{level:0,zoom:initialZoom,right:false,frameMasks:[3,3,3,3,3,0,0,0],target:32,rule:'parity'}};
 if(initialState.locked){
  restore(initialState.locked,false);
  freezeBuild(snapshot());
 }
-restore(initialState,!kvCatalog.initial);
+restore(initialState,!kvCatalog.start);
+if(kvCatalog.resume?.partsOpen)openParts(true);
 updateLock();
 kvCatalog.build=currentBuild;
 let lastWidth=scroller.clientWidth;
-if(kvCatalog.initial&&mode==='grid'&&!zoom){
+if(kvCatalog.start&&mode==='grid'&&!zoom){
  const point=initialState.modelContent.scroll;
  if(Array.isArray(point))requestAnimationFrame(()=>scroller.scrollTo(...point.slice(0,2)));
 }
