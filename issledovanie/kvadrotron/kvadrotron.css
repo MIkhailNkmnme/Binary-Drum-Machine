@@ -1,4 +1,4 @@
-/* Кватроскоп v0.100 · таблица и пространственные виды. */
+/* Кватроскоп v0.101 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -26,14 +26,8 @@ nav span{margin-left:auto;color:var(--muted-foreground)}
 .sq-field-title,.sq-handle strong,.sq-setting-name,#sq-result-name{
  text-transform:uppercase;text-align:left
 }
-#scale-squares-25 .sq-view-icon{
- position:absolute;top:80%;top:80dvh;z-index:999998;transform:translate(-50%,-50%);width:clamp(64px,16vmin,144px);height:auto;
- fill:none;stroke:var(--foreground);stroke-width:1;opacity:.46;pointer-events:none;
- filter:drop-shadow(0 1px 3px #001528);animation:sq-view-flash 1s ease-out forwards
-}
 #scale-squares-25[data-diamond-below] .sq-diamond-half{transform-origin:8px 8px;transform:scaleY(-1)}
 svg[data-opposite] .sq-direction-half{transform-origin:8px 8px;transform:scaleX(-1)}
-@keyframes sq-view-flash{0%,35%{opacity:.46}100%{opacity:0}}
 .sq-field-title span{text-transform:none;font-size:12px;color:var(--viz-series-1);font-variant-numeric:tabular-nums}
 .text-small,.form-label{color:var(--muted-foreground);font-size:12px}
 .tabular-nums{font-variant-numeric:tabular-nums}
@@ -461,11 +455,16 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-row-all,:is(#controls-levels,#controls-build,#controls-section) .sq-options{touch-action:none;user-select:none}
 #controls-levels .sq-row-count{
  position:sticky;left:0;display:grid;grid-template-columns:66px 32px minmax(0,1fr) 32px auto;
- align-items:center;gap:2px;margin-bottom:var(--group-gap);user-select:none;
+ align-items:start;gap:2px;margin-bottom:var(--group-gap);user-select:none;
  --c:#81c9ff;background:#142638
 }
 .sq-row-count[data-tight] #sq-row-slider{grid-area:2/1/3/-1}
 .sq-row-count[data-tight] #sq-row-input{grid-column:4}
+#controls-levels .sq-row-count,#sq-frame-keys,.sq-panel button,#sq-parts button,#sq-parts header,
+.sq-tray:not([data-scroll-x],[data-scroll-y]){touch-action:none}
+.sq-panel button:disabled,#sq-parts button:disabled{pointer-events:none}
+#controls-levels .sq-row-count,#sq-frame-keys{cursor:grab}
+#controls-levels .sq-row-count:active{cursor:grabbing}
 #sq-frame-keys{display:grid;grid-template-columns:repeat(2,32px);gap:2px}
 :is(#sq-strobe-play,#sq-frame-play)[aria-pressed=false] .sq-pause,
 :is(#sq-strobe-play,#sq-frame-play)[aria-pressed=true] .sq-play{display:none}

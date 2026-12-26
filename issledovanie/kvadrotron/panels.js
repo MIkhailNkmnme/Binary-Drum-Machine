@@ -373,6 +373,8 @@
       if(!place&&b===historyKeys)place=saved?.['sq-undo']||saved?.['sq-redo'];
       if(edges.includes(place?.edge)&&Number.isFinite(place.at))
         pinButton(b,{edge:place.edge,at:limit(place.at)});
+      else if(b.id==='sq-parts-toggle'&&place?.edge==='free'&&Number.isFinite(place.x)&&Number.isFinite(place.y))
+        pinButton(b,{edge:'free',x:limit(place.x),y:limit(place.y),right:!!place.right,below:!!place.below});
     }
   }catch{}
   function layoutButtons(){
@@ -385,7 +387,7 @@
     const margins={left:0,right:0,bottom:0};
     for(const b of movable){
       const place=docks[buttonId(b)];
-      if(!place||!b.offsetWidth)continue;
+      if(!place||place.edge==='free'||!b.offsetWidth)continue;
       const bw=b.offsetWidth,bh=b.offsetHeight,side=place.edge;
       const horizontal=side==='top'||side==='bottom';
       const end=Math.max(0,horizontal?w-bw:h-bh),target=Math.round(place.at*end);
@@ -541,7 +543,17 @@
     joinFrame(panel,rightCorner?r.left:r.right,bottomCorner?r.top:r.bottom,rightCorner!==bottomCorner);
   }
   const parts=host.querySelector('#sq-parts'),partsButton=host.querySelector('#sq-parts-toggle');
-  const layoutParts=()=>attachPanel(parts,partsButton);
+  // Этот список открывается с боковой полосы. При переносе списка за ним
+  // идёт и кнопка. Её можно снова пристыковать обычной протяжкой к краю.
+  function layoutParts(){
+    const pos=docks[partsButton.id];
+    if(pos?.edge!=='free')return attachPanel(parts,partsButton);
+    const w=host.clientWidth,h=host.clientHeight,bw=partsButton.offsetWidth,bh=partsButton.offsetHeight;
+    if(!bw||!bh)return;
+    const x=Math.round(pos.x*(w-bw)),y=Math.round(pos.y*(h-bh));
+    partsButton.style.left=x+'px';partsButton.style.top=y+'px';
+    attachPanel(parts,partsButton,pos);
+  }
   relayout.set(partsButton,layoutParts);
   const partsObserver=new ResizeObserver(layoutParts);
   for(const el of [parts,partsButton,host,rail])partsObserver.observe(el);
@@ -603,7 +615,49 @@
   window.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&dismissPreview){dismissPreview();e.stopImmediatePropagation()}
   },true);
+  function bindPanelDrag(panel,handle,tray,move,save){
+    let drag,moved=false;
+    // Хватаем всю группу за пустое место или обычную кнопку. Ползунки,
+    // числовые поля и манипуляторы вращения оставляют жест себе.
+    panel.addEventListener('click',e=>{
+      if(moved&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+      moved=false;
+    },true);
+    panel.addEventListener('pointerdown',e=>{if(e.isPrimary&&!drag)moved=false},true);
+    panel.onpointerdown=e=>{
+      if(drag||e.button!==0||!e.isPrimary)return;
+      if(moving?.id===e.pointerId||e.defaultPrevented)return;
+      if(e.target.closest('a,input,select,textarea,[role=slider],#sq-row-slider,[data-ring],[data-move]'))return;
+      const target=e.target.closest('button,label')||panel;
+      drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX-panel.offsetLeft,
+        y:e.clientY-handle.getBoundingClientRect().top,scroll:!target.closest('button')&&!e.target.closest('.sq-row-count')};
+      target.setPointerCapture(e.pointerId);
+    };
+    panel.onpointermove=e=>{
+      if(drag?.id!==e.pointerId)return;
+      const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
+      if(!moved&&Math.hypot(dx,dy)<5)return;
+      if(!moved&&drag.scroll&&e.pointerType==='touch'&&tray.hasAttribute(Math.abs(dx)>=Math.abs(dy)?'data-scroll-x':'data-scroll-y'))return;
+      moved=true;
+      move(e.clientX-drag.x,e.clientY-drag.y);
+    };
+    panel.onlostpointercapture=e=>{
+      if(drag?.id!==e.pointerId)return;
+      drag=null;if(moved)save();
+    };
+  }
   previewGroup(partsButton,parts,layoutParts);
+  bindPanelDrag(parts,parts,parts,(x,y)=>{
+    const a=partsButton.getBoundingClientRect(),r=parts.getBoundingClientRect();
+    const right=a.left>r.left,below=a.top>r.top;
+    const w=Math.max(1,host.clientWidth-a.width),h=Math.max(1,host.clientHeight-a.height);
+    const bx=right?Math.max(r.width,x+r.width):Math.min(w-r.width,x-a.width);
+    const by=below?Math.max(r.height,y+r.height):Math.min(h-r.height,y-a.height);
+    pinButton(partsButton,{edge:'free',x:limit(bx/w),y:limit(by/h),right,below});
+    layoutParts();
+  },()=>{
+    if(!kvCatalog.initial)try{localStorage.setItem(cornerKey,JSON.stringify(docks))}catch{}
+  });
   for(const panel of panels){
     const id=panel.dataset.panel;
     const topIndex=topPanels.indexOf(panel),topPanel=topIndex>=0;
@@ -676,7 +730,7 @@
       }
       panel.style.maxHeight=Math.max(0,maxH)+'px';
     }
-    let pos,drag;
+    let pos;
     const area=()=>{
       const w=Math.max(0,host.clientWidth-panel.offsetWidth);
       const x=Math.round(w*pos.x);
@@ -951,34 +1005,7 @@
       });
       panel.addEventListener('pointerdown',cancelHide);
     }
-    let moved=false;
-    if(headerless)panel.addEventListener('click',e=>{
-      if(moved&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
-      moved=false;
-    },true);
-    handle.onpointerdown=e=>{
-      if(moving?.id===e.pointerId){moved=false;return}
-      if(e.target.closest('input,#sq-rings,button[data-ring]')){moved=false;return}
-      if(topPanel&&(!e.target.closest('.sq-options,#sq-row-all')||e.target.closest('input'))){moved=false;return}
-
-      if(toggle?.contains(e.target)||e.target.closest('a'))return;
-      if(e.button!==0||drag)return;
-      moved=false;
-      drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX-panel.offsetLeft,y:e.clientY-handle.getBoundingClientRect().top};
-      const target=headerless?e.target.closest('button,label')||panel:handle;
-      target.setPointerCapture(e.pointerId);
-    };
-    handle.onpointermove=e=>{
-      if(drag?.id!==e.pointerId)return;
-      if(headerless&&e.pointerType==='touch'&&!moved&&!panel.hasAttribute('data-collapsed')){
-        const horizontal=Math.abs(e.clientX-drag.startX)>=Math.abs(e.clientY-drag.startY);
-        if(e.target.id!=='sq-row-all'&&tray.hasAttribute(horizontal?'data-scroll-x':'data-scroll-y'))return;
-      }
-      if(headerless&&!moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return;
-      moved=true;
-      move(e.clientX-drag.x,e.clientY-drag.y);
-    };
-    handle.onlostpointercapture=()=>{drag=null;if(moved)save()};
+    bindPanelDrag(panel,handle,tray,move,save);
     (grip||panel).onkeydown=e=>{
       if(headerless&&(!e.altKey||e.target.closest('input')))return;
       const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];

@@ -1,4 +1,4 @@
-// Кватроскоп v0.100 · таблица и пространственные проекции.
+// Кватроскоп v0.101 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -1017,13 +1017,18 @@ function strokeTurn(gesture,list,axes,scale,ox,oy,w,h){
  gesture.stroke=best;
  return best?.delta??0;
 }
-function markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,view){
+function markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,view,measure){
  if(!marksOnly&&!markMask&&!mirrorMarks)return;
  const groups=new Map(),hits=[];
  c.save();c.setLineDash([]);
  eachCenter(list,axes,scale,ox,oy,w,h,view,(d,layer,z,x,y,u,v)=>{
   // Сравниваем координаты проекции до округления до экранных пикселей.
   const key=u+'/'+v,prior=groups.get(key),edge=scale*layer.size/2;
+  if(measure){
+   const r=markRadius(edge);
+   measure.shape(0,0,0,[[x-r,y-r],[x+r,y+r]]);
+   measure.shape(0,0,0,[[x-r,y+r],[x+r,y-r]]);
+  }
   if(prior!==undefined){
    if(typeof prior==='number'){
     const hit={x,y,edge:Math.max(edge,prior)};
@@ -3424,7 +3429,7 @@ function layFace(){
  const [u,v]=projectedAxes()[axis],sign=Math.sign(normal[axis]);
  roll=Math.atan2(sign*u,sign*v);
  face.laid=true;focusFace=true;
- zoomUI();scheduleSpace();showViewIcon(next);save();
+ zoomUI();scheduleSpace();save();
 }
 // Выбор выполняется по геометрии последнего кадра основной камеры.
 // Координаты миникарт не меняют этот снимок.
@@ -3690,18 +3695,22 @@ cutHandle.onkeydown=e=>{
  cutShift=Math.max(cutMotion.min,Math.min(cutMotion.max,cutShift+delta));changeCut();
 };
 function sectionMesh(t,axes){
- const mesh={faces:[],front:new Path2D(),back:new Path2D()};
+ const mesh={faces:[],front:new Path2D(),back:new Path2D(),points:[]};
  for(const {points,axis,sign} of cutSurface(t)){
   const depth=axis===3?projectPart(section.n,axes,2):sign*axes[axis][2];
   if(Math.abs(depth)<1e-9)continue;
   const path=new Path2D();
-  for(const point of points)path.lineTo(projectPart(point,axes,0),projectPart(point,axes,1));
+  for(const point of points){
+   const x=projectPart(point,axes,0),y=projectPart(point,axes,1);
+   path.lineTo(x,y);mesh.points.push([x,y]);
+  }
   path.closePath();
   if(depth<0){mesh.back.addPath(path);continue}
   mesh.front.addPath(path);
   if(axis===3)mesh.cap=path;
   mesh.faces.push({path,axis,sign,shade:[.24,sign<0?0:.45,.12,0][axis]});
  }
+ mesh.outline=hull(mesh.points);
  return mesh;
 }
 function clearFace(){
@@ -3790,7 +3799,7 @@ function chooseFace(hit){
     setDirection(preset);mode='space';
    }
   }else mode=normalViews[axis][Number(sign>0)];
-  focusFace=true;zoomUI();scheduleSpace();showViewIcon();
+  focusFace=true;zoomUI();scheduleSpace();
  }else{
   selectedFace=hit;
   if(fieldParts.has(layer.partId)){
@@ -3845,7 +3854,7 @@ function alignAxis(hit){
  if(viewLocked||!hit||!showAxes||mode!==hit.mode)return;
  keepViewScale();
  if(mode==='diamond'){
-  mode=diamondBelow?'bottom':'top';zoomUI();showViewIcon();
+  mode=diamondBelow?'bottom':'top';zoomUI();
  }else if(mode==='space'){
   // Вращаем всю проекцию кратчайшим путём, не меняя наклон и глубину.
   const angle=Math.atan2(hit.y,hit.x),quarter=Math.PI/2;
@@ -3867,12 +3876,48 @@ function fieldObstacles(){
   .map(el=>(el.hasAttribute('data-collapsed')?cutButton:el).getBoundingClientRect());
  return (x,y,rx,ry)=>panels.some(r=>x+box.left>r.left-rx&&x+box.left<r.right+rx&&y+box.top>r.top-ry&&y+box.top<r.bottom+ry);
 }
-function paintAxes(c,w,h,ox,oy,scale,coveredByPanel){
- if(!showAxes||host.hasAttribute('data-zen'))return;
- const basis=projectedAxes();
+// Длина пары определяется последним пересечением в проекции. Проверяем
+// отдельные силуэты, чтобы не соединять пустые промежутки выпуклой оболочкой.
+function measureAxes(preview,basis,ox,oy,scale){
+ if(preview||!showAxes||host.hasAttribute('data-zen'))return null;
  const origin=pyramidOrigin();
- ox+=originStep*scale*projectPart(originSteps,basis,0);
- oy+=originStep*scale*projectPart(originSteps,basis,1);
+ ox+=scale*projectPart(origin,basis,0);
+ oy+=scale*projectPart(origin,basis,1);
+ const lines=basis.map(([u,v])=>{
+  const norm=Math.hypot(u,v);
+  return {x:u/(norm||1),y:v/(norm||1),norm,far:0};
+ });
+ const points=[];
+ for(const x of [-.5,.5])for(const y of [-.5,.5])for(const z of [-.5,.5]){
+  const pt=[x,y,z];
+  points.push([projectPart(pt,basis,0),projectPart(pt,basis,1)]);
+ }
+ const cube=hull(points);
+ function shape(x,y,size,poly=cube){
+  if(!poly.length)return;
+  x-=ox;y-=oy;
+  for(const ray of lines){
+   if(ray.norm<.01)continue;
+   // Координаты вдоль оси и поперёк неё. Все вершины шаблона
+   // лежат в пределах size от его центра, кроме абсолютных контуров.
+   const v=ray.x*y-ray.y*x,u=ray.x*x+ray.y*y;
+   if(size>0&&(Math.abs(v)>size||Math.abs(u)+size<ray.far))continue;
+   const k=size||1;
+   let a=poly[poly.length-1];
+   let va=v+k*(ray.x*a[1]-ray.y*a[0]),ua=u+k*(ray.x*a[0]+ray.y*a[1]);
+   for(const b of poly){
+    const vb=v+k*(ray.x*b[1]-ray.y*b[0]),ub=u+k*(ray.x*b[0]+ray.y*b[1]);
+    if(Math.abs(vb)<1e-7)ray.far=Math.max(ray.far,Math.abs(ub));
+    else if(va*vb<0)ray.far=Math.max(ray.far,Math.abs(ua+(ub-ua)*va/(va-vb)));
+    va=vb;ua=ub;
+   }
+  }
+ }
+ return {shape,lines,ox,oy,basis,scale};
+}
+function paintAxes(c,w,h,measure,coveredByPanel){
+ if(!measure)return;
+ const {lines,ox,oy,basis,scale}=measure;
  originHandle.style.left=ox+'px';originHandle.style.top=oy+'px';
  const mono=document.documentElement.dataset.palette==='gray',placed=[];
  if(!cutGuide.hasAttribute('hidden'))for(const el of [cutClose,cutReverse]){
@@ -3886,14 +3931,14 @@ function paintAxes(c,w,h,ox,oy,scale,coveredByPanel){
  }
  planeBar.hidden=false;c.save();
  for(const {button,axis,sign} of planeButtons){
-  const [u,v,depth]=basis[axis],norm=Math.hypot(u,v),name='XYZ'[axis];
+  const {x:dx,y:dy,norm,far}=lines[axis],depth=basis[axis][2],name='XYZ'[axis];
   const color=mono?'#eee':['#ff9285','#8bea9b','#84c8ff'][axis];
-  const x=norm?sign*u/norm:sign,y=norm?sign*v/norm:0;
-  const extent=axis===1?halfHeight:mid;
-  const reachUnits=shape==='cross'?extent-sign*origin[axis]:extent;
-  const length=Math.max(56,reachUnits*scale*norm+42);
-  const end=Math.max(0,Math.min(length,x>0?(w-23-ox)/x:x<0?(23-ox)/x:Infinity,
-   y>0?(h-23-oy)/y:y<0?(23-oy)/y:Infinity));
+  const x=norm?sign*dx:sign,y=norm?sign*dy:0;
+  // В одном ребре два шага центра. Для обоих знаков общий запас
+  // в два ребра и общий предел, если ось упирается в границу окна.
+  const roomX=dx?Math.min(ox-21,w-21-ox)/Math.abs(dx):Infinity;
+  const roomY=dy?Math.min(oy-21,h-21-oy)/Math.abs(dy):Infinity;
+  const end=Math.max(0,Math.min(far+4*originStep*scale*norm+19,roomX,roomY));
   // В торцевом виде две метки оси, направленной в камеру, разводим у начала.
   const px=norm<.01?ox+sign*24:ox+x*end,py=norm<.01?oy+28:oy+y*end;
   let tx,ty,cost=Infinity;
@@ -3922,7 +3967,7 @@ function paintAxes(c,w,h,ox,oy,scale,coveredByPanel){
   c.setLineDash(sign<0?[3,5]:[]);c.beginPath();c.moveTo(ox,oy);c.lineTo(ex,ey);c.stroke();
   c.setLineDash([]);
   if(Math.hypot(tx-px,ty-py)>2){
-   c.globalAlpha=.55;c.beginPath();c.moveTo(ex,ey);c.lineTo(tx,ty);c.stroke();
+   c.globalAlpha=.55;c.setLineDash([2,3]);c.beginPath();c.moveTo(ex,ey);c.lineTo(tx,ty);c.stroke();c.setLineDash([]);
   }
   if(sign<0||reach<8)continue;
   c.globalAlpha=1;c.beginPath();c.moveTo(ex,ey);c.lineTo(ex-8*x+3*y,ey-8*y-3*x);
@@ -4368,9 +4413,10 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
   drawFaceMarker();
   cubeContours(list,axes,ox,oy,scale);
  }
- const centers=()=>markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,exactView);
+ const measure=measureAxes(preview,axes,ox,oy,scale);
+ const centers=()=>markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,exactView,measure);
  if(marksOnly){
-  centers();if(!preview)paintAxes(c,w,h,ox+px*scale,oy+py*scale,scale);return;
+  centers();paintAxes(c,w,h,measure);return;
  }
  // Для плотной миниатюры выбираем ближайшую ячейку в каждом пикселе.
  // Полноразмерные карты используют обычный рендерер граней.
@@ -4415,6 +4461,9 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
    const labels=labelUnits&&layer.size===1&&edge>=9;
    for(const d of layer.cubes){
     if(!shownPoint(d))continue;
+    if(measure&&(d.bit!==null||edge>=3)){
+     measure.shape(ox+(d.x*X[0]+d.y*Y[0]+d.z*Z[0])*scale,oy+(d.x*X[1]+d.y*Y[1]+d.z*Z[1])*scale,edge);
+    }
     // Для ромба объединяем клетки до поворота, в целых координатах XZ.
     const u=diamond?d.x:d.x*bx[0]+d.y*by[0]+d.z*bz[0];
     const v=diamond?d.z:d.x*bx[1]+d.y*by[1]+d.z*bz[1];
@@ -4462,7 +4511,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
     }
    }
   }
-  c.restore();centers();if(!preview)paintAxes(c,w,h,ox+px*scale,oy+py*scale,scale);return;
+  c.restore();centers();paintAxes(c,w,h,measure);return;
  }
  // Для одинаковых кубов проекции видимых граней совпадают с точностью до переноса.
  // На малых масштабах сохраняем рисунок одного куба на кадр и тип бита.
@@ -4564,6 +4613,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
     if(!sections.has(key))sections.set(key,sectionMesh(t,axes));
     mesh=sections.get(key);
    }
+   measure?.shape(x,y,edge,mesh?.outline);
    visible.push({x,y,edge,sprites,d,size:layer.size,mirrored:layer.mirrored,mesh});
   }
  }
@@ -4572,7 +4622,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
  if(opaque&&solidRenderer===undefined)solidRenderer=createSolidRenderer();
  if(!opaque||!solidRenderer?.(c,visible,axes,ox,oy,scale,ratio,palette,bg,labelUnits))
   paintDepth(c,visible,axes,ox,oy,scale,ratio,cube);
- centers();if(!preview)paintAxes(c,w,h,ox+px*scale,oy+py*scale,scale);
+ centers();paintAxes(c,w,h,measure);
 }
 // Размерная стрелка параллельна проекции Z. Выносные линии ведут к двум
 // соседним слоям даже при слишком малом расстоянии для числа и наконечников.
@@ -4836,9 +4886,10 @@ function paintSpace(state=cameraState()){
  const fitScale=Math.min(Math.max(1,w-inset)/Math.max(1,xmax-xmin),Math.max(1,h-inset)/Math.max(1,ymax-ymin),flat?4:6);
  const scale=projectionScale(state,fitScale);
  const layerAxes=[X,Y,Z];
- const {sx,sy,baseX,baseY}=placeFigure(state,layerAxes,scale,w/2-(xmin+xmax)*scale/2,h/2-(ymin+ymax)*scale/2);
+ const {baseX,baseY}=placeFigure(state,layerAxes,scale,w/2-(xmin+xmax)*scale/2,h/2-(ymin+ymax)*scale/2);
  const ox=baseX+pan3.x,oy=baseY+pan3.y;
  if(!preview)layerScene={ox,oy,scale,shiftStep:figureStep(list)};
+ const measure=measureAxes(preview,layerAxes,ox,oy,scale);
  const pt=(x,y,z)=>{const [u,v]=project(x,y,z);return [ox+u*scale,oy+v*scale]};
  const layers=list.map((l,i)=>({...l,z:i*gap-deep/2}));
  if(!preview&&pendingSnap&&snapCenters(layers,layerAxes,scale,ox,oy,w,h))return paintSpace();
@@ -4879,6 +4930,17 @@ function paintSpace(state=cameraState()){
     }
     const reversed=mode==='right'||mode==='bottom'||(mode==='diamond'&&diamondBelow);
     const k=(reversed?1-phase:phase-2)*breadth;
+    if(measure){
+     const point=(u,v)=>[p[0]+u*cos-v*sin,p[1]+u*sin+v*cos];
+     const at=(u,v)=>side?point(v,u):point(u,v);
+     for(let j=0;j<length;){
+      if(!sum[j]){j++;continue}
+      const from=j*scale;
+      while(j<length&&sum[j])j++;
+      const to=j*scale;
+      measure.shape(0,0,0,[at(from,k),at(to,k),at(to,k+breadth),at(from,k+breadth)]);
+     }
+    }
     paintStrip(c,{sum,ones},size,phase,side,k,breadth,scale,palette[phase],bg);
    }
    c.restore();
@@ -4887,13 +4949,14 @@ function paintSpace(state=cameraState()){
   c.fillStyle=muted;c.font=kvFonts.canvas(12,400);
   const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round((flatTurn+4)*2)+(mode==='right'?4:0))%8];
   if(!preview)c.fillText((side?'Глубина слоёв':'Ширина пирамиды')+' '+arrow,w/2,h-13);
-  if(!preview)paintAxes(c,w,h,ox-sx,oy-sy,scale,obstacles);return;
+  paintAxes(c,w,h,measure,obstacles);return;
  }
  if(ca*ce<0)layers.reverse();
  const tags=[];
  for(const {size,groups,z} of layers){
   const [x0,y0]=pt(0,0,z);
   const vs=corners.map(([x,y])=>pt(x,y,z));
+  measure?.shape(0,0,0,vs);
   c.beginPath();for(const v of vs)c.lineTo(...v);c.closePath();
   c.fillStyle=bg;c.globalAlpha=.36;c.fill();
   c.strokeStyle=fg;c.lineWidth=1;c.globalAlpha=.5;c.stroke();
@@ -4931,32 +4994,13 @@ function paintSpace(state=cameraState()){
   }
   tags.push([size,...vs[1]]);
  }
- markCenters(c,layers,layerAxes,scale,ox,oy,w,h,palette,bg,exactView);
+ markCenters(c,layers,layerAxes,scale,ox,oy,w,h,palette,bg,exactView,measure);
  if(mode==='space'){
   for(const [size,x,y] of tags)tag('×'+size,x,y-14);
  }else{
   tag(tags.map(([size])=>'×'+size).join(' · '),w/2,tags[0][2]-14);
  }
- if(!preview)paintAxes(c,w,h,ox-sx,oy-sy,scale,obstacles);
-}
-// Даём тяжёлому 3D-кадру отрисоваться до начала отсчёта секунды.
-let iconFrame=0,iconTimer=0;
-function showViewIcon(key=activeView()){
- cancelAnimationFrame(iconFrame);
- clearTimeout(iconTimer);
- host.querySelector('.sq-view-icon')?.remove();
- iconFrame=requestAnimationFrame(()=>{
-  const button=key==='space'?shapeButtons.find(b=>b.dataset.shape===shape):modeButtons.find(b=>b.dataset.mode===key||b.dataset.alternate===key);
-  const source=button?.querySelector(button.dataset.alternate===key?'svg.sq-alt':'svg');
-  if(!source)return;
-  const icon=source.cloneNode(true);
-  icon.classList.add('sq-view-icon');
-  const field=mode!=='grid'?space:zoom?zoomPane:scroller;
-  const box=field.getBoundingClientRect();
-  icon.style.left=(box.left+box.width/2)+'px';
-  host.append(icon);
-  iconTimer=setTimeout(()=>icon.remove(),1000);
- });
+ paintAxes(c,w,h,measure,obstacles);
 }
 function setDirection(preset){
  spinBasis=null;exactView=preset;yaw=preset.a;pitch=preset.e;roll=0;
@@ -4971,7 +5015,7 @@ function selectDirection(preset,keepTurn=false){
  axisHits.length=0;
  setDirection(preset);
  mode='space';
- zoomUI();scheduleSpace();showViewIcon();save();
+ zoomUI();scheduleSpace();save();
 }
 function switchMode(next,keepTurn=false,plane=null){
  if(viewLocked)return;
@@ -4986,7 +5030,6 @@ function switchMode(next,keepTurn=false,plane=null){
  if(plane)selectPlane(plane);
  zoomUI();
  if(mode==='grid')positionGrid();else scheduleSpace();
- showViewIcon();
  save();
 }
 const pairedNames={grid:'Таблица',space:'3D',xdown:'Икс снизу',xup:'Икс сверху'};
@@ -5025,7 +5068,7 @@ function syncModeButtons(){
 }
 function updateDiamond(){
  if(mode!=='diamond'){switchMode('diamond');return}
- syncModeButtons();scheduleSpace();showViewIcon();save();
+ syncModeButtons();scheduleSpace();save();
 }
 function setTurnDegrees(degrees){
  turnDegrees=Math.max(-360,Math.min(360,degrees));
@@ -5078,7 +5121,7 @@ turnButton.onclick=e=>{
  if(mode==='grid')return;
  pauseSpin();
  if(selectedFace||selectedPlane){
-  startSpin(1,turnDegrees);showViewIcon();return;
+  startSpin(1,turnDegrees);return;
  }
  keepViewScale();
  const next=turn=>((Math.round(turn*90)+turnDegrees+360)%360)/90;
@@ -5097,7 +5140,7 @@ for(const b of modeButtons)b.onclick=e=>{
   if(mode==='grid')return;
   pauseSpin();pendingSnap=null;lastTap=null;clearFace();keepViewScale();
   lastSpatial=mode;mode='grid';
-  zoomUI();positionGrid();showViewIcon();save();return;
+  zoomUI();positionGrid();save();return;
  }
  if(b.dataset.mode==='diamond'&&mode==='diamond'){
   keepViewScale();diamondBelow=!diamondBelow;
@@ -5128,7 +5171,6 @@ for(const b of shapeButtons)b.onclick=()=>{
  if(fromTable)mode=lastSpatial;else keepViewScale();
  shape=b.dataset.shape;
  zoomUI();scheduleSpace();
- if(fromTable)showViewIcon();
  save();
 };
 function setGap(value){
@@ -5242,7 +5284,6 @@ volume.onpointermove=e=>{
   clearTimeout(orbitTimer);
   orbitTimer=setTimeout(()=>{orbitTimer=0;scheduleSpace()},120);
  }else scheduleSpace();
- if(changedView)showViewIcon();
 };
 volume.onlostpointercapture=e=>{
  volume.style.removeProperty('cursor');
