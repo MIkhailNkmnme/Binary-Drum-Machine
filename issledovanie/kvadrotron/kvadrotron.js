@@ -1,4 +1,4 @@
-// Кватроскоп v0.039 · таблица и пространственные проекции.
+// Кватроскоп v0.040 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -141,7 +141,9 @@ function arrangeRows(){
  rowColumns=Math.ceil(rowLimit/lines);
  rowSlider.style.setProperty('--slots',rowColumns);
  rowSlider.style.setProperty('--slot-height',lines===1?'32px':'16px');
- rowSlider.toggleAttribute('data-labels',width/rowColumns>=21);
+ const slotWidth=width/rowColumns;
+ rowSlider.style.setProperty('--row-edge',slotWidth<5?'0px':slotWidth<12?'1px':'2px');
+ rowSlider.toggleAttribute('data-labels',slotWidth>=21);
 }
 new ResizeObserver(arrangeRows).observe(rowSlider);
 function paintSelection(selected){
