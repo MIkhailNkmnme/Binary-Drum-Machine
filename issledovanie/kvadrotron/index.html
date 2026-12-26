@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.094</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.095</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=094">
-  <script defer src="catalog.js?v=094"></script>
-  <script defer src="palette.js?v=094"></script>
-  <script defer src="fonts.js?v=094"></script>
-  <script defer src="kvadrotron.js?v=094"></script>
-  <script defer src="panels.js?v=094"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=095">
+  <script defer src="catalog.js?v=095"></script>
+  <script defer src="palette.js?v=095"></script>
+  <script defer src="fonts.js?v=095"></script>
+  <script defer src="kvadrotron.js?v=095"></script>
+  <script defer src="panels.js?v=095"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.094</span></button></h1>
+  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.095</span></button></h1>
   <section class="sq-panel" data-panel="views" id="sq-views-panel" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -168,6 +168,7 @@
     </details>
     <a id="sq-example-atlas" target="_blank" rel="noopener">Карта всех рамок от 1×1 до 256×256 ↗</a>
     <a id="sq-example-rainbow" target="_blank" rel="noopener">3D · Радуга · 32 ряда · Равные шаги ↗</a>
+    <a id="sq-example-text" target="_blank" rel="noopener">Текст · Восемь рядов и проверка цикла ↗</a>
     <a id="sq-example-xor" target="_blank" rel="noopener">3D · Первый ряд · Совпадение 1 ⊕ 1 ↗</a>
     <a id="sq-example-face-bits" target="_blank" rel="noopener">3D · Цифры на гранях 1×1 · 8 рядов ↗</a>
     <a id="sq-example-transfer" target="_blank" rel="noopener">Кадропуск · Четыре положения единицы ↗</a>
@@ -411,6 +412,7 @@
   </div>
   <div id="sq-rail" role="group" aria-label="Масштаб и вид">
     <button type="button" id="sq-face-bits" hidden aria-label="Цифры на гранях 1×1 · Четыре позиции в блоке 2×2" aria-pressed="false">01</button>
+    <button type="button" id="sq-text-toggle" hidden aria-controls="sq-text-panel" aria-expanded="false" aria-label="Текст · Строки 1×1 без пустот и проверка цикла кадров">Текст</button>
     <button type="button" class="btn gz-hx" id="sq-axes" aria-label="Оси X, Y, Z · Щелчок по плоскости выделяет её, повторный открывает вид. Двойной щелчок по линии выравнивает ось" aria-pressed="true">Оси</button>
     <div id="sq-zoom-keys" class="sq-zoom-keys" role="group" aria-label="Масштаб">
       <button type="button" id="sq-more" aria-label="Увеличить масштаб">+</button>
@@ -431,6 +433,13 @@
     </button>
   </div>
   <span id="sq-screen-notice" role="status" hidden></span>
+  <aside id="sq-text-panel" hidden aria-label="Текст проекции 1×1">
+    <header><strong>ТЕКСТ · 1×1</strong><button type="button" id="sq-text-close" aria-label="Закрыть текст">×</button></header>
+    <div id="sq-text-info"></div>
+    <textarea id="sq-text-rows" aria-label="Цифры кадра по строкам без пустот" readonly wrap="off" spellcheck="false"></textarea>
+    <div id="sq-text-cycle" role="status"></div>
+    <footer><button type="button" id="sq-text-check">Проверить цикл</button><button type="button" id="sq-text-copy">Копировать</button></footer>
+  </aside>
   <aside id="sq-parts" aria-label="Построения на поле" hidden>
     <header><strong>Построения на поле</strong><button type="button" id="sq-parts-close" aria-label="Закрыть список">×</button></header>
     <div id="sq-parts-list"></div>

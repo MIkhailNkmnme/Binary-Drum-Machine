@@ -1,4 +1,4 @@
-// Кватроскоп v0.094 · таблица и пространственные проекции.
+// Кватроскоп v0.095 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -17,7 +17,8 @@ faceBitsButton.onclick=()=>{
  syncFaceBits();scheduleSpace();save();
 };
 function syncFaceBits(){
- faceBitsButton.hidden=mode==='grid'||shape!=='cross';
+ textToggle.hidden=faceBitsButton.hidden=mode==='grid'||shape!=='cross';
+ if(textToggle.hidden&&!textPanel.hidden)showText(false);
  faceBitsButton.setAttribute('aria-pressed',String(faceBits));
 }
 const spatialToggles=host.querySelectorAll('#sq-views-toggle,#sq-rotation-toggle');
@@ -552,6 +553,7 @@ const quarters=[
 ];
 const readFrame=(n,legacy)=>Number.isInteger(n)&&n>=0&&n<8?n:Number(legacy===true);
 const nextFrame=n=>n===7?4:n+1;
+let textRun=null,textCache=null;
 let allFrames=false,frameStep=0,frameRange=4,solidBits=false,strobeTimer=0;
 const frameSlider=host.querySelector('#sq-frame-slider'),frameTicks=host.querySelector('#sq-frame-ticks');
 const frameReset=host.querySelector('#sq-frame-reset');
@@ -604,6 +606,7 @@ function setFrameMode(on){
  volumeData=null;assembly=null;
 }
 function stopStrobe(){
+ if(textRun){endTextRun();cycleInfo.textContent='Проверка остановлена'}
  clearInterval(strobeTimer);strobeTimer=0;
 }
 function syncStrobe(){
@@ -680,6 +683,7 @@ framePlay.onclick=strobePlay.onclick=()=>{
  // Смена кадров не заполняет историю отмены и не перестраивает скрытую таблицу.
  strobeTimer=setInterval(()=>{
   if(document.hidden||!overview.hidden||!result.hidden)return;
+  if(textRun&&textRun.last!==frameStep)return;
   frameStep=advanceFrame();displayFrame();
  },500);
  syncStrobe();
@@ -1990,6 +1994,9 @@ window.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!e.isComposing&&!host.querySelector('#sq-catalog').open){
   if(ringDrag){
    e.preventDefault();e.stopImmediatePropagation();finishRing(true);return;
+  }
+  if(!textPanel.hidden&&result.hidden&&overview.hidden&&!e.target.closest('input,#sq-settings')){
+   e.preventDefault();e.stopImmediatePropagation();showText(false);return;
   }
   if(!scroller.hidden&&result.hidden&&overview.hidden&&anchor>=0&&!e.target.closest('input,textarea,select,#sq-settings')){
    e.preventDefault();e.stopImmediatePropagation();clearTableSelection();return;
@@ -4440,6 +4447,107 @@ function displayLayer(layer,cross){
  cache.set(layer,visible);
  return visible;
 }
+// В текст входит единственная цифра с ближайшей непустой грани 1×1.
+// Строки упорядочены по координатам проекции, независимо от размера пикселя.
+const textToggle=host.querySelector('#sq-text-toggle'),textPanel=host.querySelector('#sq-text-panel');
+const textRows=host.querySelector('#sq-text-rows'),textInfo=host.querySelector('#sq-text-info');
+const cycleCheck=host.querySelector('#sq-text-check'),cycleInfo=host.querySelector('#sq-text-cycle');
+const copyText=host.querySelector('#sq-text-copy');
+function endTextRun(){
+ textRun=null;
+ cycleCheck.textContent='Проверить цикл';
+}
+function cancelTextRun(){
+ if(!textRun)return;
+ const pause=textRun.pause;
+ endTextRun();
+ if(pause){stopStrobe();syncStrobe();save()}
+}
+function showText(on){
+ if(!on)cancelTextRun();
+ textToggle.setAttribute('aria-expanded',String(on));
+ textPanel.hidden=!on;textCache=null;
+ if(on){cycleInfo.textContent='Сравнение целых кадров с переносами строк';scheduleSpace()}
+}
+textToggle.onclick=()=>showText(textPanel.hidden);
+host.querySelector('#sq-text-close').onclick=()=>showText(false);
+copyText.onclick=async()=>{
+ textRows.focus({preventScroll:true});textRows.select();
+ try{await navigator.clipboard.writeText(textRows.value);copyText.textContent='Скопировано'}
+ catch{copyText.textContent='Ctrl+C'}
+ setTimeout(()=>copyText.textContent='Копировать',1500);
+};
+cycleCheck.onclick=()=>{
+ if(textRun){cancelTextRun();cycleInfo.textContent='Проверка остановлена';return}
+ const pause=!strobeTimer;
+ if(pause)framePlay.click();
+ if(!strobeTimer)return;
+ textRun={pause,frames:[]};
+ cycleCheck.textContent='Остановить';
+ textCache=null;scheduleSpace();
+};
+function recordTextFrame(text){
+ const run=textRun;
+ if(!run)return;
+ if(run.last===frameStep)return;
+ if(run.last!=null&&frameStep%4!==(run.last+1)%4){
+  cancelTextRun();cycleInfo.textContent='Пропущен кадр. Повторите проверку.';return;
+ }
+ run.last=frameStep;
+ run.frames.push(text);
+ // Два полных прохода и возврат к исходной фазе. Сравниваем сами
+ // строки, включая переносы, без сокращения до числа единиц или хеша.
+ const a=run.frames;
+ if(a.length<9){cycleInfo.textContent='Сравнение кадров · '+(a.length-1)+' / 8';return}
+ const period=[1,2,3,4].find(n=>a.slice(n).every((value,i)=>value===a[i]));
+ cancelTextRun();
+ cycleInfo.textContent=a.every(v=>!v)?'Во всех кадрах пусто':
+  period===1?'Текст не меняется · период 1':
+  period?'Период · '+period+' кадра · проверено 8 шагов':'Повтора до 4 шагов нет';
+}
+function updateText(list,state,original){
+ if(textPanel.hidden)return;
+ const units=list.filter(l=>l.size===1);
+ const straight=mode!=='space'&&mode!=='diamond'&&Number.isInteger(state.turn);
+ // У наклонного ракурса нет общей сетки экранных строк. Явно указываем
+ // фронтальную проекцию, не поворачивая саму модель.
+ const axes=straight?projectedAxes(state):[[1,0,0],[0,1,0],[0,0,1]];
+ const name=straight?directions[mode][2]+(state.turn?' · '+state.turn*90+'°':''):'Спереди';
+ const reason=faceBitsButton.disabled?'Включите кубики 1×1':!faceBits?'Включите «01»':solidBits?'Отключите «Только единицы»':'';
+ cycleCheck.disabled=!!reason||strobe.disabled;
+ if(reason){
+  cancelTextRun();textCache=null;textRows.value='';copyText.disabled=true;
+  textInfo.textContent=reason;cycleInfo.textContent='';return;
+ }
+ const context=JSON.stringify([name,frameRange,rowFilter&&[...rowFilter],placements,cutOn,cutName,cutShift,cutBase,cutSide,
+  growDown,reflect,mirrorBits,mirrorBoards,mirrorMasks,planeName,planeEdge,branches.map(b=>b.spec)]);
+ if(textCache&&(textCache.context!==context||textCache.original!==original)){
+  cycleInfo.textContent=textRun?'Вид или построение изменились. Повторите проверку.':'Сравнение целых кадров с переносами строк';
+  cancelTextRun();
+ }
+ if(textCache&&textCache.context===context&&textCache.step===frameStep&&textCache.original===original&&
+    textCache.units.length===units.length&&units.every((l,i)=>l===textCache.units[i]))return;
+ textCache={context,step:frameStep,original,units};
+ const lines=new Map();
+ for(const layer of units){
+  for(const d of layer.cubes){
+   if(d.bit===null||!shownPoint(d)||!keptCube(d,1))continue;
+   const u=d.x*axes[0][0]+d.y*axes[1][0]+d.z*axes[2][0];
+   const v=d.x*axes[0][1]+d.y*axes[1][1]+d.z*axes[2][1];
+   const depth=d.x*axes[0][2]+d.y*axes[1][2]+d.z*axes[2][2];
+   if(!lines.has(v))lines.set(v,new Map());
+   const line=lines.get(v),old=line.get(u);
+   if(!old||old.layer!==layer||depth>old.depth)line.set(u,{layer,depth,bit:d.bit});
+  }
+ }
+ const rows=[...lines].sort(([a],[b])=>a-b).map(([,line])=>
+  [...line].sort(([a],[b])=>a-b).map(([,cell])=>cell.bit).join(''));
+ const text=rows.join('\n'),count=rows.reduce((total,row)=>total+row.length,0);
+ if(textRows.value!==text)textRows.value=text;
+ copyText.disabled=!text;
+ textInfo.textContent=name+' · Кадр '+(frameStep-phaseOffset()+1)+' · Строк '+rows.length+' · Бит '+count;
+ recordTextFrame(text);
+}
 function paintSpace(state=cameraState()){
  const {mode,exactView,pan3,canvas:preview}=state;
  const output=preview||volume;
@@ -4476,6 +4584,7 @@ function paintSpace(state=cameraState()){
  };
  if(!preview){
  faceBitsButton.disabled=marksOnly||!source.some(layer=>layer.size===1);
+ if(cross)updateText(list,state,original);
  faceBitsButton.setAttribute('aria-label',marksOnly?'Покажите кубики для цифр':faceBitsButton.disabled?'Включите уровень 1×1 для цифр':'Цифры на гранях 1×1 · Четыре позиции в блоке 2×2');
  if(cross||n<2){gapMotion=null;gapGuide.setAttribute('hidden','')}
  if(!cross||!n)updatePeriod(list);
@@ -5870,6 +5979,7 @@ host.addEventListener('typechange',()=>{scheduleZoom();scheduleSpace();paintLeve
 const initialZoom=[3,2].find(u=>host.clientWidth>=36+521*u && host.clientHeight>=2*144+257*u)??1;
 const initialState=kvCatalog.start?.build??savedState()??{modelContent:{level:0,zoom:initialZoom,right:false,frameMasks:[3,3,3,3,3,0,0,0],target:32,rule:'parity'}};
 restore(initialState,!kvCatalog.start);
+if(location.hash==='#text8')showText(true);
 if(kvCatalog.resume?.partsOpen)openParts(true);
 kvCatalog.build=currentBuild;
 let lastWidth=scroller.clientWidth;
