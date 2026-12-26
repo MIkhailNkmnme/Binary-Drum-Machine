@@ -1,4 +1,4 @@
-// Кватроскоп v0.088 · таблица и пространственные проекции.
+// Кватроскоп v0.089 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -588,9 +588,14 @@ function frameWriter(size,span,showZeros,draw){
   }
  };
 }
-function useAllFrames(){
- if(allFrames)return;
- allFrames=true;
+// У примеров с фазами исходное построение уже разбито на четверти.
+// Восстановленный по F5 текущий шаг не меняет исходное состояние примера.
+const initialFrameMode=kvCatalog.initial?.build.modelContent.allFrames===true;
+function setFrameMode(on){
+ if(allFrames===on)return;
+ allFrames=on;
+ // Число кубов на оси достроенной пирамиды зависит от режима XOR.
+ branches=branches.map(layer=>branchLayer(layer.spec));
  if(selectedFace)clearFace();
  volumeData=null;assembly=null;
 }
@@ -605,7 +610,8 @@ function syncStrobe(){
   button.setAttribute('aria-pressed',String(!!strobeTimer));
   button.setAttribute('aria-label',strobeTimer?'Пауза кадров':'Пуск кадров · Все включённые уровни, два кадра в секунду');
  }
- for(const control of [strobePlay,framePlay,frameReset,framePrev,frameNext,frameSlider])control.disabled=strobe.disabled;
+ for(const control of [strobePlay,framePlay,framePrev,frameNext,frameSlider])control.disabled=strobe.disabled;
+ frameReset.disabled=!strobeTimer&&frameStep===0&&allFrames===initialFrameMode;
  const i=frameStep%4,q=quarters[i],number=frameStep-phaseOffset()+1;
  const description='Кадр '+number+' из '+frameRange+' · Единица '+q.name+
   (frameRange===8?(frameStep<4?' · Первый проход':' · Повторный проход'):'');
@@ -636,10 +642,17 @@ function displayFrame(first=false){
 function seekFrame(step,drag=false){
  stopStrobe();
  const first=!allFrames;
- useAllFrames();frameStep=step;displayFrame(first);save(drag);
+ setFrameMode(true);frameStep=step;displayFrame(first);save(drag);
 }
-// В цикле из четырёх фаз отметка 1 бывает и на повторном проходе. Сброс всегда возвращает к началу первого.
-frameReset.onclick=()=>{if(frameStep||strobeTimer)seekFrame(0)};
+// Перемотка на отметку 1 остаётся в кадропуске. Сброс возвращает
+// исходную геометрию и нулевые кубики даже на этой же отметке.
+frameReset.onclick=()=>{
+ stopStrobe();
+ frameStep=0;
+ setFrameMode(initialFrameMode);
+ displayFrame(true);
+ save();
+};
 strobe.onclick=frameNext.onclick=()=>seekFrame(advanceFrame());
 framePrev.onclick=()=>seekFrame(phaseOffset()+(frameStep+frameRange-1)%frameRange);
 frameSlider.onpointerdown=()=>{
@@ -659,7 +672,7 @@ framePlay.onclick=strobePlay.onclick=()=>{
  if(strobeTimer){
   stopStrobe();syncStrobe();save();return;
  }
- if(!allFrames){useAllFrames();renderFrames(true);save()}
+ if(!allFrames){setFrameMode(true);renderFrames(true);save()}
  // Смена кадров не заполняет историю отмены и не перестраивает скрытую таблицу.
  strobeTimer=setInterval(()=>{
   if(document.hidden||!overview.hidden||!result.hidden)return;
