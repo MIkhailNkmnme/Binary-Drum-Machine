@@ -1802,6 +1802,12 @@
       save();
     }
   }
+  function leaveBuilderProject() {
+    if (!builder?.projectId || recording || liveRecorder?.active || fieldResize || libraryRestoring) return;
+    builder.leave();
+    if (mainTab) saveReloadScene();
+  }
+
   function switchBuilderScene(enter,mode) {
     const key = storageKey + "_before_builder";
     if (enter === null) {
@@ -3006,10 +3012,8 @@
           launch.append(label);
           launch.addEventListener("click", () => {
             if (applying || recording || liveRecorder?.active || fieldResize || libraryRestoring) return;
-            if (builder.projectId === preset.id) {
-              builder.leave();
-              if (mainTab) saveReloadScene();
-            } else applyPreset(true);
+            if (builder.projectId === preset.id) leaveBuilderProject();
+            else applyPreset(true);
           });
           projects.hidden = false;
           (projects.querySelector(".romb-group-content") || projects).append(launch);
@@ -19246,8 +19250,15 @@
             const y=edge==="top" ? box.bottom : edge==="bottom" ? box.top-30 : (box.top+box.bottom)/2-15;
             exit.dataset.edge=edge;
             const side=edge==="left" || edge==="right";
-            exit.style.left=clamp(x-15,side?0:32,width-(side?30:62))+"px";
-            exit.style.top=clamp(y,side?32:0,innerHeight-(side?62:30))+"px";
+            // In preview only the cross remains. Align it with the painted tip,
+            // including the transparent padding of the mobile touch target.
+            const tip=rows/ratio;
+            const soloX=edge==="left" ? box.left+tip : edge==="right" ? box.right-tip-30 : x-15;
+            const soloY=edge==="top" ? box.top+tip : edge==="bottom" ? box.bottom-tip-30 : y;
+            exit.style.setProperty("--rb-solo-x",clamp(soloX,0,width-30)+"px");
+            exit.style.setProperty("--rb-solo-y",clamp(soloY,0,innerHeight-30)+"px");
+            exit.style.setProperty("--rb-tools-x",clamp(x-15,side?0:32,width-(side?30:62))+"px");
+            exit.style.setProperty("--rb-tools-y",clamp(y,side?32:0,innerHeight-(side?62:30))+"px");
           }
         }
       }
@@ -24901,7 +24912,11 @@
     const left = Math.max(0, physical.left, x);
     const right = Math.min(innerWidth, physical.right, x + (viewport?.width ?? host.innerWidth));
     const levels = inkLab?.levels && root.querySelector("#romb-parity-strip[data-on-field]:not([hidden]) > .level-rail");
-    const top = Math.max(0, physical.top, y, upper, topTransport?.topPlay.getBoundingClientRect().bottom || 0,
+    const exit = builder?.projectId && byId("romb-builder-exit");
+    const cross = exit && !exit.hidden && exit.dataset.edge==="top" && exit.getBoundingClientRect();
+    const underCross = cross && cross.left < (left+right)/2 + 44/scale && cross.right > (left+right)/2 - 44/scale;
+    const top = Math.max(0, physical.top, y, upper, underCross ? cross.bottom : 0,
+      topTransport?.topPlay.getBoundingClientRect().bottom || 0,
       levels ? levels.getBoundingClientRect().bottom : 0);
     const bottom = Math.min(innerHeight, lower, dock.height ? dock.top : innerHeight,
       y + (viewport?.height ?? host.innerHeight));
@@ -24950,6 +24965,7 @@
       target?.addEventListener("scroll",updateEdges,{passive:true});
     }
     if (hubPlayer) root.addEventListener("romb-hub-viewport",updateEdges);
+    else byId("romb-controls")?.addEventListener("romb-top-tabs-moved",updateEdges);
     edgeScreen.addEventListener?.("change",redraw);
   }
 
@@ -26133,7 +26149,7 @@
       root, board:fieldBoard, canvas, toggle:byId("romb-builder"), field:()=>field, readOnly:scenePlayer,
       storageSuffix:walkDemo?".walk512":fieldCopy?".fieldCopy":"",
       motion:{
-        fieldId:builderFieldId,openWindow:openMotionWindow,
+        fieldId:builderFieldId,openWindow:openMotionWindow,leaveProject:leaveBuilderProject,
         active:constructionActive, select:selectMotionMode, remember:rememberMotion, resume:resumeMotion,
         leave:()=>switchBuilderScene(false), button:constructionButton, moves:tipMoves,
         controls:[constructionView,constructionSource,constructionFlip,constructionReset,tipPresets,tipRebuild,tipDistance,

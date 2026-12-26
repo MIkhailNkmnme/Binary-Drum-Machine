@@ -191,7 +191,10 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
   & .romb-draft-hub, & .romb-draft-caption > * {pointer-events:auto!important}
 }
 #rhomb-pendulum #romb-builder-exit {
-  position:fixed; z-index:85; top:32px; left:calc(50% - 15px); width:30px; height:30px;
+  position:fixed; z-index:85; width:30px; height:30px;
+  top:var(--rb-tools-y,32px); left:var(--rb-tools-x,calc(50% - 15px));
+  &[data-project] {top:var(--rb-solo-y);left:var(--rb-solo-x)}
+  & .rb-diamond[hidden] {display:none!important}
   &[hidden] {display:none!important}
   & .rb-diamond {
     position:absolute; top:0; left:-32px; height:30px; width:30px; margin:0; padding:0;
@@ -217,6 +220,10 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
     &::before {content:""; position:absolute; inset:1px; z-index:-1; background:#17232f; clip-path:inherit}
     &:is(:hover,:focus-visible) {color:white}
     &:is(:hover,:focus-visible)::before {background:#7a2934}
+    &:is(:active,[data-romb-press])::after {
+      content:"";position:absolute;inset:6px;transform:rotate(45deg);
+      border:1px solid currentColor;pointer-events:none;
+    }
   }
 }
 #rhomb-pendulum #romb-builder-tools.rb-folded:not(.rb-compact) {display:none!important}

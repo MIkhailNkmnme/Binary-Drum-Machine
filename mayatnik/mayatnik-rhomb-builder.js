@@ -696,7 +696,15 @@
       const opened=visible && !panel.classList.contains("rb-folded");
       free.setAttribute("aria-expanded",String(!assembly && opened));
       four.setAttribute("aria-expanded",String(assembly && opened));
-      exit.hidden=!visible;
+      const preview=!!projectId && (active || assembly) && !readOnly;
+      exit.hidden=!visible && !preview;
+      exit.toggleAttribute("data-project",preview);
+      free.hidden=four.hidden=!visible;
+      const hint=preview ? "Выйти из проекта и вернуться к полю Маятника" : closeEditorLabel;
+      if (buttons.close.title!==hint) {
+        buttons.close.title=hint;
+        buttons.close.setAttribute("aria-label",hint);
+      }
       projects.hidden=!assembly;
       mapsButton.hidden=assembly;
       mapsButton.disabled=!items.length;
@@ -1231,7 +1239,8 @@
     button("redo","Повторить","Вернуть изменение",()=>history(redo,undo));
     button("guides","Разметка","Показать или скрыть разметку",()=>view(()=>guides=!guides));
     button("center","По центру","Совместить центр осей с центром ромба",()=>edit(p=>{p.ox=p.x;p.oy=p.y;}));
-    button("close","×","Закрыть конструктор и оставить построение на поле",keepOnField);
+    const closeEditorLabel="Закрыть конструктор и оставить построение на поле";
+    button("close","×",closeEditorLabel,()=>projectId ? motion.leaveProject() : keepOnField());
 
     // The settings follow the selected odd/even path. Changes use the same undo
     // stack and scene snapshots as dragging the arrow on the board.
@@ -1451,7 +1460,6 @@
     exit.id="romb-builder-exit";
     exit.hidden=true;
     buttons.close.className="gz-hx rb-close";
-    buttons.close.setAttribute("aria-label","Закрыть конструктор и оставить построение на поле");
     for(const el of [four,free]) {
       el.className="rb-diamond";
       el.setAttribute("aria-controls",panel.id);
