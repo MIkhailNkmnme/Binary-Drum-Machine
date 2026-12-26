@@ -99,9 +99,9 @@
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=003"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=1203"></script>
-  <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=1232">
+  <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=1233">
   <script defer src="rhomb-free-maps.js?v=1123"></script>
-  <script defer src="mayatnik-rhomb-builder.js?v=1232"></script>
+  <script defer src="mayatnik-rhomb-builder.js?v=1233"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
   <script defer src="rhomb-transport.js?v=1204"></script>
   <script defer src="rhomb-parity-strip.js?v=1230"></script>
@@ -144,7 +144,7 @@
   <script defer src="rhomb-bit-tape.js?v=1194"></script>
   <script defer src="rhomb-rank-tape.js?v=1199"></script>
   <script defer src="rhomb-ranks.js?v=1201"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1232"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1233"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -4070,7 +4070,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=1232">Инструкция</a>
+      <a href="romb-instruction.html?v=1233">Инструкция</a>
       <a href="level-scale.html?v=1227&amp;n=256&amp;fit=1">Шкала вложенной чётности</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
@@ -5628,6 +5628,13 @@
           <use class="romb-zoom-wings" href="#romb-zoom-extension"/>
           <use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/>
           <path class="romb-zoom-bars" d="M15 22H29"/>
+        </svg>
+      </button>
+      <button type="button" class="romb-view-mode" id="romb-project-exit" hidden
+        title="Выйти из проекта и вернуться к полю Маятника" aria-label="Выйти из проекта и вернуться к полю Маятника">
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/>
+          <path class="romb-zoom-bars" d="M16 16L28 28 M16 28L28 16"/>
         </svg>
       </button>
       <button type="button" class="romb-view-mode" id="romb-exact" aria-pressed="true" aria-controls="romb-field"

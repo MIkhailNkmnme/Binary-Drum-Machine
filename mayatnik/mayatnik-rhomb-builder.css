@@ -191,10 +191,7 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
   & .romb-draft-hub, & .romb-draft-caption > * {pointer-events:auto!important}
 }
 #rhomb-pendulum #romb-builder-exit {
-  position:fixed; z-index:85; width:30px; height:30px;
-  top:var(--rb-tools-y,32px); left:var(--rb-tools-x,calc(50% - 15px));
-  &[data-project] {top:var(--rb-solo-y);left:var(--rb-solo-x)}
-  & .rb-diamond[hidden] {display:none!important}
+  position:fixed; z-index:85; top:32px; left:calc(50% - 15px); width:30px; height:30px;
   &[hidden] {display:none!important}
   & .rb-diamond {
     position:absolute; top:0; left:-32px; height:30px; width:30px; margin:0; padding:0;
@@ -490,4 +487,40 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
     width:calc(var(--rb-pair) + 16px);
     max-height:calc(100dvh - 135px);
   }
+}
+
+/* Project preview keeps the zoom fraction around + and −. Zen and the
+   project exit follow it in the same rail, including in fullscreen. */
+#romb-project-exit[hidden] {display:none!important}
+#rhomb-pendulum #romb-view-group[data-project] {
+  --romb-rail-recess:0px;
+  & .romb-zoom-rail {
+    --project-step:calc(var(--romb-mode-size) + var(--zoom-gap));
+    margin-bottom:0;
+    &::before {content:none}
+    & > #romb-zoom-out {
+      --below:var(--zoom-gap);
+      margin-bottom:calc(var(--zoom-number) + var(--zoom-gap));
+    }
+    & > #romb-zoom-readout {bottom:calc(2 * var(--project-step))}
+    & > #romb-exact {
+      bottom:auto; top:calc(3 * var(--rail-half-step)); right:var(--project-step);
+    }
+    & > #romb-current-average {bottom:var(--rail-half-step)}
+    & > #romb-zen {margin:0; height:var(--romb-mode-size)}
+    & > #romb-project-exit {
+      color:#ffaaa8; touch-action:manipulation;
+      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+      &:is(:hover,:focus-visible,:active) {color:white; --romb-view-face:#7a2934}
+    }
+  }
+}
+@media (max-height:460px) {
+  #rhomb-pendulum[data-workspace="motion"] #romb-view-group[data-project] {
+    flex-direction:row-reverse; align-items:center; gap:26px;
+    & #romb-workspace {align-items:center}
+  }
+}
+@media (max-height:360px) {
+  #rhomb-pendulum #romb-view-group[data-project] {--romb-mode-size:36px}
 }
