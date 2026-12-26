@@ -17,6 +17,7 @@
   buttons.onchange=()=>{
     buttonSize();
     if(!kvCatalog.initial)try{localStorage.setItem(sizeKey,buttons.value)}catch{}
+    host.dispatchEvent(new Event('settingchange'));
   };
   const square='M1 1H15V15H1Z',hourglass='M1 2H15L1 14H15Z';
   const icons={
@@ -32,6 +33,7 @@
     cross:'M6 1H10V6H15V10H10V15H6V10H1V6H6Z',
     'sq-home':'M3 7A6 6 0 1 1 4 13M3 2V7H8',
     'sq-undo':'M1 6H10A5 5 0 0 1 10 16M6 1L1 6L6 11',
+    'sq-redo':'M15 6H6A5 5 0 0 0 6 16M10 1L15 6L10 11',
     'sq-fit':'M1 6V1H6M10 1H15V6M15 10V15H10M6 15H1V10M5 11L8 5L11 11Z',
     'sq-edit':'M2 10L11 1L15 5L6 14L1 15Z M9 3L13 7',
     overview:'M1 1H10V10H1Z M6 6H15V15H6Z',
@@ -186,7 +188,7 @@
       button.setAttribute('aria-pressed',String(i===field.selectedIndex));
     });
     field.addEventListener('change',sync);
-    if(range)host.addEventListener('positionsync',sync);
+    host.addEventListener('positionsync',sync);
     sync();
   }
   const fieldTitle=host.querySelector('.sq-field-title');
@@ -221,13 +223,14 @@
   const docked=p=>!p.hidden&&p.hasAttribute('data-docked');
   function fieldInsets(){
     const views=panels.find(p=>p.dataset.panel==='views');
-    const top=Math.max(topRail(),corner.offsetTop+corner.offsetHeight+4,
+    const header=Math.max(fieldTitle.offsetTop+fieldTitle.offsetHeight,corner.offsetTop+corner.offsetHeight)+4;
+    const top=Math.max(topRail(),header,
       ...topPanels.map(p=>docked(p)?p.offsetTop+p.offsetHeight+6:0));
     const dockedViews=!views.hidden&&views.hasAttribute('data-docked');
     const lower=Math.max(bottomRail(),bottomViews()&&dockedViews?host.clientHeight-views.offsetTop+6:8);
     const right=!bottomViews()&&dockedViews?host.clientWidth-views.offsetLeft+6:railWidth('right');
     const room=host.clientHeight-top-lower;
-    host.style.setProperty('--field-top',(room>=64?top:0)+'px');
+    host.style.setProperty('--field-top',(room>=64?top:header)+'px');
     host.style.setProperty('--field-bottom',(room>=64?lower:0)+'px');
     host.style.setProperty('--field-left',railWidth('left')+'px');
     host.style.setProperty('--field-right',(right<host.clientWidth/2?right:38)+'px');
@@ -248,6 +251,115 @@
   });
   const railObserver=new ResizeObserver(arrangeRail);
   for(const el of [host,rail,corner,fieldTitle])railObserver.observe(el);
+  // Перемещённые кнопки остаются в меню, но не занимают место в его строке.
+  const cornerButtons=[...corner.querySelectorAll('button')];
+  const buttonId=b=>b.id||b.dataset.mode;
+  const cornerKey='kvadrotron:corner-buttons';
+  const docks=kvCatalog.positions.corner={};
+  let moving=null,skipClick=null;
+  function pinButton(b,place){
+    const id=buttonId(b);
+    if(place){
+      docks[id]=place;b.dataset.dockEdge=place.edge;
+    }else{
+      delete docks[id];delete b.dataset.dockEdge;
+      b.style.removeProperty('left');b.style.removeProperty('top');
+    }
+  }
+  try{
+    const saved=kvCatalog.initial?kvCatalog.initial.panels?.corner:JSON.parse(localStorage.getItem(cornerKey));
+    for(const b of cornerButtons){
+      const place=saved?.[buttonId(b)];
+      if(edges.includes(place?.edge)&&Number.isFinite(place.at))
+        pinButton(b,{edge:place.edge,at:limit(place.at)});
+    }
+  }catch{}
+  function layoutButtons(){
+    if(!corner.offsetHeight)return;
+    const w=host.clientWidth,h=host.clientHeight,bar=corner.getBoundingClientRect();
+    const taken=[bar,rail.getBoundingClientRect(),fieldTitle.getBoundingClientRect()];
+    const avoid=[...panels,host.querySelector('#sq-map-nav')].map(p=>p.getBoundingClientRect());
+    const margins={left:0,right:0,bottom:0};
+    for(const b of cornerButtons){
+      const place=docks[buttonId(b)];
+      if(!place||!b.offsetWidth)continue;
+      const bw=b.offsetWidth,bh=b.offsetHeight,side=place.edge;
+      const horizontal=side==='top'||side==='bottom';
+      const end=Math.max(0,horizontal?w-bw:h-bh),target=Math.round(place.at*end);
+      const box=t=>{
+        const left=horizontal?t:side==='left'?0:w-bw,top=horizontal?(side==='top'?0:h-bh):t;
+        return {left,top,right:left+bw,bottom:top+bh,width:bw,height:bh};
+      };
+      // Ближайшее свободное место на выбранной стороне, включая углы.
+      function free(blocks){
+        const rects=blocks.filter(r=>r.width&&r.height);
+        const spots=[target,0,end];
+        for(const r of rects)spots.push(horizontal?r.left-bw-2:r.top-bh-2,horizontal?r.right+2:r.bottom+2);
+        return spots.filter(t=>t>=0&&t<=end).sort((a,b)=>Math.abs(a-target)-Math.abs(b-target))
+          .map(box).find(q=>rects.every(r=>q.right<=r.left||q.left>=r.right||q.bottom<=r.top||q.top>=r.bottom));
+      }
+      const rect=free(taken.concat(avoid))||free(taken)||box(target);
+      b.style.left=(rect.left-bar.left)+'px';b.style.top=(rect.top-bar.top)+'px';
+      if(side!=='top')margins[side]=(horizontal?bh:bw)+2;
+      taken.push(rect);
+    }
+    for(const [side,px] of Object.entries(margins))host.style.setProperty('--dock-'+side,px+'px');
+  }
+  function saveDock(b,place){
+    pinButton(b,place);
+    if(!kvCatalog.initial)try{localStorage.setItem(cornerKey,JSON.stringify(docks))}catch{}
+    layoutButtons();
+  }
+  function finishButton(e){
+    const g=moving;
+    if(!g||e.pointerId!==g.id)return;
+    moving=null;
+    const b=g.button;
+    if(!b.hasAttribute('data-moving')){
+      if(e.type==='pointerup'&&e.pointerType==='touch'){b.click();skipClick=b}
+      return;
+    }
+    b.removeAttribute('data-moving');b.style.removeProperty('transform');
+    skipClick=b;
+    if(e.type!=='pointerup'){layoutButtons();return}
+    const x=e.clientX,y=e.clientY,w=host.clientWidth,h=host.clientHeight;
+    const bar=corner.getBoundingClientRect();
+    // Возврат в исходную строку при сбросе на её оставшиеся кнопки.
+    if(g.pinned&&x>=bar.left-4&&y<=bar.bottom){saveDock(b,null);return}
+    const distance={left:x,right:w-x,top:y,bottom:h-y};
+    const side=edges.reduce((a,c)=>distance[a]<=distance[c]?a:c);
+    const horizontal=side==='top'||side==='bottom';
+    const size=horizontal?b.offsetWidth:b.offsetHeight;
+    const at=limit(((horizontal?x:y)-size/2)/Math.max(1,(horizontal?w:h)-size));
+    saveDock(b,{edge:side,at});
+  }
+  corner.addEventListener('pointerdown',e=>{
+    const button=e.target.closest('button');
+    if(!button||e.button!==0||!e.isPrimary||moving)return;
+    skipClick=null;
+    moving={button,id:e.pointerId,x:e.clientX,y:e.clientY,pinned:!!button.dataset.dockEdge};
+    button.setPointerCapture(e.pointerId);
+  });
+  corner.addEventListener('pointermove',e=>{
+    if(moving?.id!==e.pointerId)return;
+    const {button,x,y}=moving,dx=e.clientX-x,dy=e.clientY-y;
+    if(!button.hasAttribute('data-moving')&&Math.hypot(dx,dy)<6)return;
+    button.setAttribute('data-moving','');
+    button.style.transform='translate('+dx+'px,'+dy+'px)';
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])corner.addEventListener(type,finishButton);
+  corner.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+  corner.addEventListener('click',e=>{
+    if(e.detail&&skipClick===e.target.closest('button')){e.preventDefault();e.stopImmediatePropagation()}
+    skipClick=null;
+  },true);
+  corner.addEventListener('keydown',e=>{
+    const b=e.target.closest('button[data-dock-edge]');
+    if(b&&e.altKey&&e.key==='Home'){e.preventDefault();saveDock(b,null)}
+  });
+  const dockObserver=new ResizeObserver(layoutButtons);
+  for(const el of [host,corner,rail,fieldTitle,...cornerButtons,...panels])dockObserver.observe(el);
+  host.addEventListener('railchange',layoutButtons);
   let front=20;
   for(const panel of panels){
     const id=panel.dataset.panel;
@@ -418,6 +530,7 @@
       moved=false;
     },true);
     handle.onpointerdown=e=>{
+      if(e.target.closest('input')){moved=false;return}
       if(topPanel&&(!e.target.closest('.sq-options,#sq-row-all')||e.target.closest('input'))){moved=false;return}
 
       if(toggle?.contains(e.target)||e.target.closest('a'))return;
@@ -473,4 +586,5 @@
       }
     }
   }
+  host.dispatchEvent(new Event('controlsready'));
 })();

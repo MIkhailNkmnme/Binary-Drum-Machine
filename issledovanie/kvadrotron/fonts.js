@@ -53,6 +53,7 @@ const kvFonts=(()=>{
   host.toggleAttribute('data-serp',face!=='system');
   if(!kvCatalog.initial)try{localStorage.setItem(key,JSON.stringify({face,style}))}catch{}
   refresh();
+  host.dispatchEvent(new Event('settingchange'));
   if(face!=='system'){
    const needed=face==='auto'?classic:[family];
    Promise.allSettled(needed.map(f=>document.fonts.load('16px '+f))).then(refresh);
@@ -74,6 +75,6 @@ const kvFonts=(()=>{
  host.addEventListener('click',schedule);
  host.addEventListener('change',schedule);
  apply();
- return {snapshot:()=>({face,style}),canvas:(pixels,weight=400)=>face==='system'?weight+' '+pixels+'px system-ui':
+ return {snapshot:()=>({face,style}),restore(data){face=data.face;style=data.style;apply()},canvas:(pixels,weight=400)=>face==='system'?weight+' '+pixels+'px system-ui':
    '400 '+pixels+'px '+family+',monospace'};
 })();

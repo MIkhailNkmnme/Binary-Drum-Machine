@@ -59,6 +59,7 @@ const kvPalette=(()=>{
  }
  function save(){
   if(!kvCatalog.initial)try{localStorage.setItem(storage,JSON.stringify(snapshot()))}catch{}
+  host.dispatchEvent(new Event('settingchange'));
  }
  function publish(){
   document.documentElement.dataset.palette=mode.value;
@@ -161,5 +162,11 @@ const kvPalette=(()=>{
   previous=mode.value;show();save();publish();
  };
  show();publish();
- return {snapshot,get,original,nativeMix,projection,get field(){return fields[mode.value]}};
+ function restore(data){
+  previous=mode.value=data.mode;size.value=data.size;board.value=data.board;part=data.part;
+  fields.custom=data.field;hasCustom=!!data.colors;
+  for(const [k,v] of Object.entries(data.colors||presets.original))presets.custom[k]={...v};
+  show();publish();save();
+ }
+ return {snapshot,restore,get,original,nativeMix,projection,get field(){return fields[mode.value]}};
 })();

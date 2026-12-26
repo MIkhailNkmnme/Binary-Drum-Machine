@@ -1,4 +1,4 @@
-// Кватроскоп v0.044 · таблица и пространственные проекции.
+// Кватроскоп v0.045 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -367,7 +367,7 @@ function centerPrefix(j){
 const originalColumn=c=>c<width?c:c+10-width;
 const label=k=>letter(originalColumn(k%N))+(3+start+Math.floor(k/N));
 const tones=['var(--muted-foreground)','var(--viz-series-1)','var(--viz-series-2)','var(--viz-series-3)','var(--viz-series-4)','var(--viz-series-5)'];
-let level=0,changes={},cells=[],base=[],frames=[],hot=null,history=[],anchor=-1,end=-1,drag=false,replace=false;
+let level=0,changes={},cells=[],base=[],frames=[],hot=null,anchor=-1,end=-1,drag=false,replace=false;
 const fillButtons=[...host.querySelectorAll('button[data-fill]')];
 const fillEnabled=[false,true,true];
 const layerButtons=[...host.querySelectorAll('[data-layer]')];
@@ -441,6 +441,8 @@ const cutBar=host.querySelector('#sq-cut-bar'),cutPlanes=host.querySelector('#sq
 const sectionToggle=host.querySelector('#sq-section-toggle');
 const cutButton=cutBar.querySelector('#sq-cut'),byFace=cutBar.querySelector('#sq-cut-face');
 const cutStep=cutBar.querySelector('#sq-cut-step'),cutFlip=cutBar.querySelector('#sq-cut-flip');
+const spinButton=host.querySelector('#sq-spin'),spinSpeed=host.querySelector('#sq-spin-speed');
+let spin=null,degreesPerSecond=30;
 const facePlanes=['YZ','XZ','XY'];
 let cutOn=false,cutName='XZ',cutBase=0,cutShift=0,cutSide=1,fromFace=false;
 let section=null;
@@ -450,6 +452,10 @@ function syncCut(){
  section=cutOn?{n:n.map(v=>cutSide*v),limit:cutSide*(cutBase+cutShift),
   span:n.reduce((s,v)=>s+Math.abs(v),0)}:null;
  cutButton.setAttribute('aria-pressed',String(cutOn));
+ cutButton.setAttribute('aria-expanded',String(cutOn));
+ cutButton.textContent=cutOn?'СЕЧЕНИЕ':'Сеч';
+ cutBar.closest('.sq-panel').toggleAttribute('data-collapsed',!cutOn);
+ syncSpin();
  cutPlanes.hidden=!cutOn;
  byFace.setAttribute('aria-pressed',String(cutOn&&fromFace));
  cutFlip.setAttribute('aria-pressed',String(cutOn&&cutSide<0));
@@ -641,6 +647,8 @@ function restoreTools(m){
  cutBase=Number.isFinite(m.cutBase)?m.cutBase:0;
  cutShift=Number.isSafeInteger(m.cutShift)?m.cutShift:0;
  cutSide=m.cutSide===-1?-1:1;fromFace=m.fromFace===true;cutOn=m.cutOn===true;
+ degreesPerSecond=Number.isInteger(m.degreesPerSecond)&&Math.abs(m.degreesPerSecond)<=720?m.degreesPerSecond:30;
+ spinSpeed.value=degreesPerSecond;
  syncCut();
  growDown=m.growDown===true;reflect=m.reflect===true;
  planeName=typeof m.planeName==='string'&&Object.hasOwn(planes,m.planeName)?m.planeName:'XZ';
@@ -654,7 +662,7 @@ function restoreTools(m){
  assembly=null;
 }
 function toolState(){
- return {placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
+ return {placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
   mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2]};
 }
 function copyLevels(){
@@ -1334,7 +1342,16 @@ overviewButton.onclick=()=>{setOverview(overview.hidden);renderFrames();save()};
 host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
 // В полноэкранном режиме первый Esc оставляем браузеру, сохраняя панели и выделение.
 window.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&cutDrag){e.preventDefault();e.stopImmediatePropagation();finishCut(false);return}
+ if(e.key==='Escape'&&spin){
+  stopSpin();
+  if(!cutOn){e.preventDefault();e.stopImmediatePropagation();return}
+ }
+ if(e.key==='Escape'&&cutOn&&!e.isComposing&&!buildTools.hidden&&result.hidden&&overview.hidden&&
+    !host.querySelector('#sq-catalog').open&&!e.target.closest('input,textarea,#sq-settings')){
+  e.preventDefault();e.stopImmediatePropagation();
+  if(cutDrag)finishCut(false);
+  changeCut(false);return;
+ }
  if(e.key==='Escape'&&fullScreen()&&!host.querySelector('#sq-catalog').open)e.stopImmediatePropagation();
 },true);
 // После клика по canvas фокус может остаться на body. Сначала снимаем
@@ -1402,7 +1419,76 @@ function snapshot(){
 function currentBuild(){
  return {...snapshot(),locked:locked?.state,gallery:gallerySnapshot()};
 }
-function save(){
+// Запоминаем параметры, без холстов и расчётных массивов. Правка таблицы
+// создаёт новый объект changes, поэтому старый можно хранить по ссылке.
+const redo=host.querySelector('#sq-redo'),buttonSizeField=host.querySelector('#sq-buttons');
+const past=[],future=[];
+let present=null,restoring=false,zoomUntil=0;
+function historyState(){
+ const {scroll,fold,overview,picked,...model}=snapshot().modelContent;
+ return {model:JSON.stringify(model),scroll,changes,locked:locked?.state,
+  palette:JSON.stringify(kvPalette.snapshot()),font:kvFonts.snapshot(),size:buttonSizeField.value};
+}
+function historyUI(){
+ undo.setAttribute('aria-disabled',String(!past.length));
+ redo.setAttribute('aria-disabled',String(!future.length));
+}
+function rememberAction(wheel=false){
+ if(!present||restoring||spin||cutDrag||focusFace||!result.hidden||!overview.hidden)return;
+ const next=historyState();
+ if(next.model===present.model&&next.locked===present.locked&&next.changes===present.changes&&
+    next.palette===present.palette&&next.size===present.size&&next.font.face===present.font.face&&
+    next.font.style===present.font.style){present.scroll=next.scroll;return}
+ const now=performance.now();
+ if(!wheel||now>=zoomUntil){
+  past.push(present);
+  if(past.length>20)past.shift();
+ }
+ zoomUntil=wheel?now+300:0;
+ present=next;future.length=0;historyUI();
+}
+host.addEventListener('controlsready',()=>{present=historyState();historyUI()});
+host.addEventListener('settingchange',()=>rememberAction());
+function replay(forward){
+ stopSpin();
+ const from=forward?future:past,to=forward?past:future;
+ if(!from.length||cutDrag||orbit||pinch||!result.hidden||!overview.hidden)return;
+ const state=from.pop(),focus=Number(document.activeElement?.dataset?.k??-1);
+ to.push(present);zoomUntil=0;restoring=true;
+ try{
+  if(state.size!==present.size){
+   buttonSizeField.value=state.size;
+   buttonSizeField.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  if(state.font.face!==present.font.face||state.font.style!==present.font.style)kvFonts.restore(state.font);
+  if(state.palette!==present.palette)kvPalette.restore(JSON.parse(state.palette));
+  if(state.model!==present.model||state.changes!==present.changes||state.locked!==present.locked){
+   clearFace();clearTimeout(orbitTimer);orbitTimer=0;
+   const gallery=gallerySnapshot(),selection=picked.slice();
+   if(state.locked!==locked?.state){
+    locked=null;
+    if(state.locked){restore(state.locked,false);freezeBuild(state.locked)}
+    updateLock();
+   }
+   restore({modelContent:{...JSON.parse(state.model),picked:selection},privateContent:{changes:state.changes},gallery},false);
+   if(mode==='grid'&&!zoom){
+    scroller.scrollTo(...state.scroll);
+    if(focus>=0&&cells[focus]&&available(focus))cells[focus].focus({preventScroll:true});
+   }
+  }
+  host.dispatchEvent(new Event('positionsync'));
+  present=historyState();historyUI();save();
+ }finally{restoring=false}
+}
+undo.onclick=()=>replay(false);
+redo.onclick=()=>replay(true);
+window.addEventListener('keydown',e=>{
+ if(!(e.ctrlKey||e.metaKey)||e.altKey||!['KeyZ','KeyY'].includes(e.code)||e.isComposing||
+    e.target.closest?.('input,textarea,dialog')||!result.hidden||!overview.hidden)return;
+ e.preventDefault();replay(e.code==='KeyY'||e.shiftKey);
+});
+function save(wheel=false){
+ rememberAction(wheel===true);
  if(kvCatalog.initial)return;
  try{localStorage.setItem('kvadrotron:v1',JSON.stringify(currentBuild()))}catch{}
 }
@@ -1708,8 +1794,85 @@ let selectedPlane=null;
 function selectPlane(p){
  if(selectedPlane===p)return;
  selectedPlane=p;
+ syncSpin();
  for(const item of planeButtons)item.button.setAttribute('aria-pressed',String(p===item));
 }
+function syncSpin(){
+ const name=selectedPlane?facePlanes[selectedPlane.axis]:cutName;
+ spinButton.setAttribute('aria-label',(spin?'Остановить вращение':'Вращать вокруг нормали к '+name)+' · Скорость в градусах в секунду');
+ spinButton.setAttribute('aria-pressed',String(!!spin));
+ spinButton.textContent=spin?'Ⅱ':'↻';
+}
+function stopSpin(){
+ if(!spin)return;
+ cancelAnimationFrame(spin.frame);spin=null;syncSpin();scheduleSpace();save();
+}
+function spinTick(now){
+ if(!spin)return;
+ const g=spin;
+ g.angle=(g.angle+Math.max(0,now-g.time)*degreesPerSecond*Math.PI/180000)%(2*Math.PI);
+ g.time=now;
+ // Поворачиваем исходный базис вокруг нормали в координатах модели.
+ // Счёт от начального положения исключает накопление ошибки при полных оборотах.
+ const c=Math.cos(g.angle),s=Math.sin(g.angle),n=g.axis;
+ const rotated=g.basis.map((row,i)=>{
+  const j=(i+1)%3,k=(i+2)%3;
+  return row.map((v,d)=>c*v+s*(n[k]*g.basis[j][d]-n[j]*g.basis[k][d])+(1-c)*n[i]*g.projected[d]);
+ });
+ const [X,Y,Z]=rotated,h=Math.hypot(X[2],Z[2]);
+ pitch=Math.atan2(-Y[2],h);
+ yaw=h<1e-10?0:Math.atan2(X[2],Z[2]);
+ roll=h<1e-10?Math.atan2(X[1],X[0]):Math.atan2(-Y[0],Y[1]);
+ if(!flight)paintSpace();
+ g.frame=requestAnimationFrame(spinTick);
+}
+// Проекция окружности каждого центра даёт запас места на весь оборот.
+// Подбираем его один раз и только при исходном масштабе и центрировании.
+function spinScale({axis,projected,anchor,pivot}){
+ let scale=faceScene.scale;
+ if(magnify!==1||pan3.x||pan3.y)return scale;
+ const room=[volume.clientWidth,volume.clientHeight];
+ if(anchor.some((v,k)=>v<=0||v>=room[k]))return scale;
+ const reach=projected.map(v=>Math.sqrt(Math.max(0,1-v*v)));
+ for(const layer of faceScene.list){
+  const margin=layer.size*Math.sqrt(3)/4;
+  for(const d of layer.cubes){
+   const x=d.x-pivot[0],y=d.y-pivot[1],z=d.z-pivot[2];
+   const t=x*axis[0]+y*axis[1]+z*axis[2],r=Math.sqrt(Math.max(0,x*x+y*y+z*z-t*t));
+   for(let k=0;k<2;k++){
+    const c=t*projected[k],half=r*reach[k]+margin;
+    if(half>c)scale=Math.min(scale,.95*anchor[k]/(half-c));
+    if(half>-c)scale=Math.min(scale,.95*(room[k]-anchor[k])/(half+c));
+   }
+  }
+ }
+ return scale;
+}
+spinButton.onclick=()=>{
+ if(spin){stopSpin();return}
+ if(!degreesPerSecond){spinSpeed.focus();spinSpeed.select();return}
+ const plane=selectedPlane;
+ const normal=plane?planes[facePlanes[plane.axis]].map(t=>t*plane.sign):section?.n||planes[cutName];
+ const length=Math.hypot(...normal),axis=normal.map(v=>v/length),basis=projectedAxes();
+ const pivot=(!plane&&faceScene?.cutCenter)||[0,0,0];
+ const anchor=faceScene&&[0,1].map(i=>(i?faceScene.oy:faceScene.ox)+faceScene.scale*projectPart(pivot,basis,i));
+ pendingSnap=null;clearFace();selectPlane(plane);
+ spin={axis,basis,projected:axis.map((_,i)=>projectPart(axis,basis,i)),angle:0,pivot,anchor};
+ if(anchor)spin.scale=spinScale(spin);
+ spin.time=performance.now();
+ exactView=null;mode='space';syncSpin();zoomUI();spinTick(spin.time);
+};
+spinSpeed.onchange=()=>{
+ if(spinSpeed.validity.valid&&Number.isInteger(spinSpeed.valueAsNumber))degreesPerSecond=spinSpeed.valueAsNumber;
+ spinSpeed.value=degreesPerSecond;
+ if(!degreesPerSecond)stopSpin();
+ save();
+};
+spinSpeed.onkeydown=e=>{if(e.key==='Enter')spinSpeed.blur()};
+for(const type of ['pointerdown','click','wheel'])host.addEventListener(type,e=>{
+ if(spin&&!e.target.closest('#sq-spin-tools'))stopSpin();
+},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpin()});
 for(const [axis,name] of [...'XYZ'].entries())for(const sign of [-1,1]){
  const button=document.createElement('button'),item={axis,sign,button};
  const label=(sign>0?'+':'−')+name;
@@ -1936,6 +2099,7 @@ function drawCutGuide({list,axes,scale,ox,oy},w,h){
  cutHandle.setAttribute('aria-valuenow',cutShift);
  cutHandle.setAttribute('aria-valuetext',cutName+' · сдвиг '+cutShift);
  cutGuide.removeAttribute('hidden');
+ return center;
 }
 function moveCut(e){
  const g=cutDrag;
@@ -2278,7 +2442,7 @@ function constructionTint(mirrored,lower,phase,branch){
  return mirrored?buildTints[phase-1]:lower?buildTints[2]:null;
 }
 function paintCross(c,list,w,h,palette,bg,ratio,state){
- const {mode,exactView,magnify,pan3,canvas:preview}=state;
+ const {mode,exactView,pan3,canvas:preview}=state;
  const {ca,sa,ce,se}=camera(state);
  // Три ортонормированных направления в координатах экрана и глубины.
  const axes=projectedAxes(state),[X,Y,Z]=axes;
@@ -2295,8 +2459,16 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   }
  }
  if(!(xmax>xmin)){if(!preview){pendingSnap=null;cutGuide.setAttribute('hidden','')}return}
- const scale=.9*magnify*Math.min(w/(xmax-xmin),h/(ymax-ymin));
+ const fitScale=.9*Math.min(w/(xmax-xmin),h/(ymax-ymin));
+ const turning=!preview&&spin?.anchor;
+ if(turning)magnify=Math.max(.45,Math.min(32,spin.scale/fitScale));
+ const scale=fitScale*(turning?magnify:state.magnify);
  const baseX=w/2-(xmin+xmax)*scale/2,baseY=h/2-(ymin+ymax)*scale/2;
+ if(turning){
+  // Во время оборота ось остаётся на месте, масштаб не зависит от текущей ширины проекции.
+  pan3.x=spin.anchor[0]-baseX-scale*projectPart(spin.pivot,axes,0);
+  pan3.y=spin.anchor[1]-baseY-scale*projectPart(spin.pivot,axes,1);
+ }
  if(!preview&&focusFace){
   focusFace=false;
   if(selectedFace&&list.includes(selectedFace.layer)){
@@ -2309,7 +2481,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
  if(!preview){
   if(marksOnly&&selectedFace)clearFace();
   faceScene={axes,list,scale,ox,oy};
-  if(section)drawCutGuide(faceScene,w,h);
+  if(section)faceScene.cutCenter=drawCutGuide(faceScene,w,h);
   drawFaceMarker();
   cubeContours(list,axes,ox,oy,scale);
  }
@@ -2795,14 +2967,14 @@ window.addEventListener('blur',()=>{
   orbit=null;volume.style.removeProperty('cursor');
  }
 });
-function magnifyBy(factor){
+function magnifyBy(factor,wheel=false){
  magnify=Math.max(.45,Math.min(32,magnify*factor));
- scheduleSpace();save();
+ scheduleSpace();save(wheel);
 }
 
 space.addEventListener('wheel',e=>{
  if(e.ctrlKey||e.metaKey||cutDrag)return;
- e.preventDefault();magnifyBy(Math.exp(-e.deltaY*.0015));
+ e.preventDefault();magnifyBy(Math.exp(-e.deltaY*.0015),true);
 },{passive:false});
 new ResizeObserver(scheduleSpace).observe(space);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',scheduleSpace);
@@ -2829,6 +3001,8 @@ factor.onclick=()=>{
 };
 function zoomUI(){
  const spatial=mode!=='grid';
+ spinButton.parentElement.hidden=!spatial;
+ syncSpin();
  leftToggle.hidden=spatial;
  zoomPane.toggleAttribute('data-fit',zoom===1);
  axesButton.setAttribute('aria-pressed',String(spatial&&showAxes));
@@ -3272,21 +3446,13 @@ function mark(k,extend=false){
 function update(pairs){
  pairs=pairs.filter(([k])=>available(k));
  if(!pairs.length)return;
- history.push([level,changes,start,offset,rowLimit]);if(history.length>60)history.shift();undo.disabled=false;
+ if(present)present.scroll=[scroller.scrollLeft,scroller.scrollTop];
  changes={...changes};
  for(const [k,v] of pairs)changes[key(k)]=v;
  for(const [k] of pairs){draw(k);if(k%N>=main&&k%N<main+width)draw(k-main)}
  renderFrames();
  save();
 }
-function back(){
- if(!history.length)return;
- const previous=history.pop();
- [level,changes,start,offset]=previous;
- if(previous[4]!==rowLimit){zx+=previous[4]-mid;dimensions(previous[4]);syncFrames()}
- undo.disabled=!history.length;build();save();
-}
-undo.onclick=back;
 select.onchange=()=>{level=Number(select.value);build();save()};
 rows.onchange=()=>{start=Number(rows.value);build();save()};
 cols.onchange=()=>{offset=Number(cols.value);positionGrid();save()};
@@ -3332,7 +3498,6 @@ grid.onpaste=e=>{
 };
 grid.onkeydown=e=>{
  const k=index(e);if(k<0)return;
- if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();back();return}
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.key==='Delete'||e.key==='Backspace'){if(!replace&&anchor===end)return;e.preventDefault();readRange(true);return}
  const step={ArrowLeft:-1,ArrowRight:1,ArrowDown:N,ArrowUp:-N,Enter:e.shiftKey?-N:N}[e.key];
