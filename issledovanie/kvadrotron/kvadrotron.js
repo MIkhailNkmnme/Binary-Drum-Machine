@@ -1,4 +1,4 @@
-// Кватроскоп v0.012 · таблица и пространственные проекции.
+// Кватроскоп v0.018 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -14,6 +14,47 @@ function syncDepth(){
 const shapeButtons=[...host.querySelectorAll('[data-shape]')];
 const axesButton=host.querySelector('#sq-axes');
 let shape='cross',showAxes=true;
+// Вектор (x,y,z) направлен от центра к камере. Ось Y в поле идёт вниз.
+// Сначала складываем целые компоненты направлений и только потом делим на их длины.
+const exactViews=new Map(),quickViews={edge:'xz++',iso:'iso+-+',xdown:'x+++',xup:'x+-+'};
+let exactView=null;
+function makeDirection(kind,name,x,y,z){
+ const h2=x*x+z*z,n2=h2+y*y,h=Math.sqrt(h2),n=Math.sqrt(n2),v=Math.sqrt(h2*n2);
+ const basis=[[z/h,-x*y/v,x/n],[0,h2/v,y/n],[-x/h,-z*y/v,z/n]];
+ return {kind,name,x,y,z,basis,a:Math.atan2(x,z),e:Math.atan2(-y,h),
+  ca:z/h,sa:x/h,ce:h/n,se:-y/n,
+  u:(i,j,k)=>(z*i-x*k)/h, v:(i,j,k)=>(h2*j-y*(x*i+z*k))/v,
+  depth:(i,j,k)=>(x*i+y*j+z*k)/n};
+}
+const signs=[[1,1],[-1,1],[-1,-1],[1,-1]];
+const choices=host.querySelector('#sq-directions');
+function directionGroup(id,label,points){
+ const group=document.createElement('div'),caption=document.createElement('span'),row=document.createElement('div');
+ group.className='sq-setting';group.setAttribute('role','group');group.setAttribute('aria-label',label);
+ caption.className='sq-setting-name';caption.textContent=label;
+ row.className='sq-choices';
+ for(const [x,y,z] of points){
+  const key=id+[x,y,z].filter(Boolean).map(i=>i>0?'+':'-').join('');
+  const kind=id==='iso'?'iso':id==='x'?(y>0?'xdown':'xup'):'edge';
+  const name=(kind==='iso'?'Изометрия':kind==='edge'?'Вид на ребро':'Икс')+
+    (y>0?' снизу':y<0?' сверху':'')+' · X '+x+', Y '+y+', Z '+z;
+  const preset=makeDirection(kind,name,x,y,z);
+  preset.key=key;exactViews.set(key,preset);
+  const b=document.createElement('button');
+  b.type='button';b.className='btn';b.dataset.direction=key;
+  b.title=name;b.setAttribute('aria-label',name);b.setAttribute('aria-pressed','false');
+  b.textContent=key.slice(id.length).replaceAll('-','−');
+  b.onclick=()=>selectDirection(preset);
+  row.append(b);
+ }
+ group.append(caption,row);choices.append(group);
+}
+directionGroup('xz','Ребро XZ',signs.map(([x,z])=>[x,0,z]));
+directionGroup('xy','Ребро XY',signs.map(([x,y])=>[x,y,0]));
+directionGroup('yz','Ребро YZ',signs.map(([y,z])=>[0,y,z]));
+directionGroup('iso','Изо XYZ',[-1,1].flatMap(y=>signs.map(([x,z])=>[x,y,z])));
+directionGroup('x','Икс XYZ',[2,-2].flatMap(y=>signs.map(([x,z])=>[x,y,z])));
+const activeView=()=>exactView?.kind||mode;
 const directions={
  diamond:[Math.PI/4,Math.PI/2,'Вид сверху под 45°'],
  front:[0,0,'Спереди'],back:[Math.PI,0,'Сзади'],
@@ -22,13 +63,14 @@ const directions={
 };
 const validMode=v=>v==='space'||Object.hasOwn(directions,v)?v:'grid';
 function camera(){
+ if(exactView)return exactView;
  const [a,e]=directions[mode]||[yaw,pitch];
  // У ортогональных видов координаты должны совпадать точно при суммировании битов.
  if(mode==='diamond')return {a,e,ca:Math.SQRT1_2,sa:Math.SQRT1_2,ce:0,se:1};
  const exact=v=>mode==='space'?v:Math.round(v);
  return {a,e,ca:exact(Math.cos(a)),sa:exact(Math.sin(a)),ce:exact(Math.cos(e)),se:exact(Math.sin(e))};
 }
-let mode='grid',yaw=-.73,pitch=.47,magnify=1,volumeData=null,orbit=null,flight=0;
+let mode='grid',yaw=-.73,pitch=.47,roll=0,magnify=1,volumeData=null,orbit=null,flight=0;
 const rowInput=host.querySelector('#sq-row-input'),rowSlider=host.querySelector('#sq-row-slider');
 let rowLimit=256,units=512,mid=256,halfHeight=257/2;
 const tab=String.fromCharCode(9),lf=String.fromCharCode(10);
@@ -546,7 +588,7 @@ function value(k){
  return base[k]??'';
 }
 function save(){
- const snapshot={modelContent:{level,rowLimit,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,showAxes,yaw,pitch,magnify,depth:layerGap},privateContent:{changes}};
+ const snapshot={modelContent:{level,rowLimit,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,shape,showAxes,yaw,pitch,roll,direction:exactView?.key,magnify,depth:layerGap},privateContent:{changes}};
  try{localStorage.setItem('kvadrotron:v1',JSON.stringify(snapshot))}catch{}
 }
 function clearHot(){
@@ -619,15 +661,58 @@ function crossCells(layer){
  }
  return layer.cubes=cubes;
 }
-// Начало осей и направления берутся из той же проекции, что и клетки.
+// Поворот вокруг луча зрения одинаков для кубов, слоёв и подписей.
+function projectedAxes(){
+ if(exactView)return exactView.basis;
+ const {ca,sa,ce,se}=camera();
+ const basis=[[ca,sa*se,sa*ce],[0,ce,-se],[-sa,ca*se,ca*ce]];
+ if(mode!=='space'||!roll)return basis;
+ const cos=Math.cos(roll),sin=Math.sin(roll);
+ return basis.map(([x,y,z])=>[x*cos-y*sin,x*sin+y*cos,z]);
+}
+// Сдвиги в пикселях, независимо от вращения камеры и выбранной клетки.
+const pan3={x:0,y:0},pan2={x:0,y:0};
+function centerField(pan){pan.x=pan.y=0}
+const axisHits=[];
+function pickAxis(e){
+ if(!showAxes||!axisHits.length)return null;
+ const box=volume.getBoundingClientRect();
+ const x=e.clientX-box.left,y=e.clientY-box.top;
+ let closest=null,dist=e.pointerType==='touch'?18:9;
+ for(const hit of axisHits){
+  const dx=x-hit.ox,dy=y-hit.oy;
+  if(Math.hypot(dx,dy)<7)continue;
+  const t=Math.max(0,Math.min(hit.length,dx*hit.x+dy*hit.y));
+  const d=Math.hypot(dx-t*hit.x,dy-t*hit.y);
+  if(d<=dist){closest=hit;dist=d}
+ }
+ return closest;
+}
+function alignAxis(hit){
+ if(!hit||!showAxes||mode!==hit.mode)return;
+ if(mode==='diamond'){
+  mode='top';zoomUI();showViewIcon();
+ }else if(mode==='space'){
+  // Вращаем всю проекцию кратчайшим путём, не меняя наклон и глубину.
+  const angle=Math.atan2(hit.y,hit.x),quarter=Math.PI/2;
+  const delta=Math.round(angle/quarter)*quarter-angle;
+  if(Math.abs(delta)<1e-12)return;
+  exactView=null;
+  roll=Math.atan2(Math.sin(roll+delta),Math.cos(roll+delta));
+  zoomUI();
+ }else return;
+ clearTimeout(orbitTimer);orbitTimer=0;
+ axisHits.length=0;
+ scheduleSpace();save();
+}
 function paintAxes(c,w,h,ox,oy,scale){
  if(!showAxes)return;
- const {ca,sa,ce,se}=camera();
+ const [X,Y,Z]=projectedAxes();
  const mono=document.documentElement.dataset.palette==='gray';
  const axes=[
-  ['X',ca,sa*se,mid,'#ff9285'],
-  ['Y',0,ce,halfHeight,'#8bea9b'],
-  ['Z',-sa,ca*se,mid,'#84c8ff']
+  ['X',X[0],X[1],mid,'#ff9285'],
+  ['Y',Y[0],Y[1],halfHeight,'#8bea9b'],
+  ['Z',Z[0],Z[1],mid,'#84c8ff']
  ];
  c.save();c.font=kvFonts.canvas(14,700);c.textAlign='center';c.textBaseline='middle';
  for(const [name,u,v,extent,color] of axes){
@@ -639,10 +724,15 @@ function paintAxes(c,w,h,ox,oy,scale){
   c.lineWidth=1;
   for(const sign of [-1,1]){
    const x=dx*sign,y=dy*sign;
+   // Совпадающие лучи не перекрываем чужим пунктиром, буквы разводим поперёк оси.
+   const same=exactView?.kind==='edge'&&axes.find(([id,s,t])=>id!==name&&s===u&&t===v);
+   if(sign<0&&exactView?.kind==='edge'&&axes.some(([id,s,t])=>id!==name&&s===-u&&t===-v))continue;
+   const shift=same?(name<same[0]?-8:8):0;
    const end=Math.min(length,x>0?(w-18-ox)/x:x<0?(18-ox)/x:Infinity,
      y>0?(h-18-oy)/y:y<0?(18-oy)/y:Infinity);
    if(end<=0)continue;
    const px=ox+x*end,py=oy+y*end;
+   axisHits.push({mode,name,ox,oy,x,y,length:end+(sign>0?12:0)});
    c.globalAlpha=.78;c.setLineDash(sign<0?[3,5]:[]);
    c.beginPath();c.moveTo(ox,oy);c.lineTo(px,py);c.stroke();
    if(sign<0)continue;
@@ -650,7 +740,8 @@ function paintAxes(c,w,h,ox,oy,scale){
    c.beginPath();c.moveTo(px,py);c.lineTo(px-8*x+3*y,py-8*y-3*x);
    c.lineTo(px-8*x-3*y,py-8*y+3*x);c.closePath();c.fill();
    c.save();c.strokeStyle='#111923';c.lineWidth=3;
-   c.strokeText(name,px+10*x,py+10*y);c.fillText(name,px+10*x,py+10*y);c.restore();
+   const tx=px+10*x-shift*y,ty=py+10*y+shift*x;
+   c.strokeText(name,tx,ty);c.fillText(name,tx,ty);c.restore();
   }
  }
  c.setLineDash([]);c.globalAlpha=1;c.fillStyle='#101820';c.strokeStyle='#fff';
@@ -659,21 +750,22 @@ function paintAxes(c,w,h,ox,oy,scale){
 function paintCross(c,list,w,h,palette,bg,ratio){
  const {ca,sa,ce,se}=camera();
  // Три ортонормированных направления в координатах экрана и глубины.
- const axes=[[ca,sa*se,sa*ce],[0,ce,-se],[-sa,ca*se,ca*ce]];
+ const axes=projectedAxes(),[X,Y,Z]=axes;
  const extent=i=>axes.reduce((v,a)=>v+Math.abs(a[i]),0)/2;
  const rx=extent(0),ry=extent(1);
- let xmax=0,ymin=Infinity,ymax=-Infinity;
+ let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
  for(const layer of list){
   const edge=layer.size/2;
   for(const d of crossCells(layer)){
-   const u=d.x*ca-d.z*sa,v=d.y*ce+(d.x*sa+d.z*ca)*se;
-   xmax=Math.max(xmax,Math.abs(u)+edge*rx);
+   const u=exactView?exactView.u(d.x,d.y,d.z):d.x*X[0]+d.y*Y[0]+d.z*Z[0];
+   const v=exactView?exactView.v(d.x,d.y,d.z):d.x*X[1]+d.y*Y[1]+d.z*Z[1];
+   xmin=Math.min(xmin,u-edge*rx);xmax=Math.max(xmax,u+edge*rx);
    ymin=Math.min(ymin,v-edge*ry);ymax=Math.max(ymax,v+edge*ry);
   }
  }
- if(!xmax)return;
- const scale=.9*magnify*Math.min(w/(2*xmax),h/(ymax-ymin));
- const ox=w/2,oy=h/2-(ymin+ymax)*scale/2;
+ if(!(xmax>xmin))return;
+ const scale=.9*magnify*Math.min(w/(xmax-xmin),h/(ymax-ymin));
+ const ox=w/2-(xmin+xmax)*scale/2+pan3.x,oy=h/2-(ymin+ymax)*scale/2+pan3.y;
  if(mode!=='space'){
   const diamond=mode==='diamond';
   c.save();
@@ -738,10 +830,11 @@ function paintCross(c,list,w,h,palette,bg,ratio){
  for(const layer of list){
   const edge=scale*layer.size/2,sprites=[];
   for(const d of layer.cubes){
-   const z=d.x*sa+d.z*ca;
-   const x=ox+(d.x*ca-d.z*sa)*scale,y=oy+(d.y*ce+z*se)*scale;
+   const depth=exactView?exactView.depth(d.x,d.y,d.z):(d.x*sa+d.z*ca)*ce-d.y*se;
+   const x=ox+(exactView?exactView.u(d.x,d.y,d.z):d.x*X[0]+d.y*Y[0]+d.z*Z[0])*scale;
+   const y=oy+(exactView?exactView.v(d.x,d.y,d.z):d.x*X[1]+d.y*Y[1]+d.z*Z[1])*scale;
    if(x+edge*rx<0||x-edge*rx>w||y+edge*ry<0||y-edge*ry>h)continue;
-   visible.push({x,y,depth:z*ce-d.y*se,edge,sprites,d,size:layer.size});
+   visible.push({x,y,depth,edge,sprites,d,size:layer.size});
   }
  }
  visible.sort((p,q)=>p.depth-q.depth||q.edge-p.edge);
@@ -766,6 +859,7 @@ function paintCross(c,list,w,h,palette,bg,ratio){
  paintAxes(c,w,h,ox,oy,scale);
 }
 function paintSpace(){
+ axisHits.length=0;
  const w=volume.clientWidth;if(!w)return;
  const list=spatialData(),gap=layerGap,n=list.length;
  const h=space.clientHeight;
@@ -786,7 +880,7 @@ function paintSpace(){
  updateRail();
  host.querySelector('#sq-volume-info').textContent=summary;
  host.querySelector('#sq-view-note').textContent=combined?(kvPalette.get(2,1)?'Цвет показывает долю единиц в проекции':'Яркость показывает долю единиц в проекции'):'■ 1   □ 0   ·   Вращение мышью, масштаб колёсиком';
- volume.setAttribute('aria-label',(directions[mode]?.[2]||'Объёмная пирамида')+'. '+summary);
+ volume.setAttribute('aria-label',(exactView?.name||directions[mode]?.[2]||'Объёмная пирамида')+'. '+summary);
  c.textAlign='center';c.textBaseline='middle';c.font=kvFonts.canvas(13,500);
  if(!n){c.fillStyle=fg;c.fillText('Выберите доступный размер рамки',w/2,h/2);return}
  if(cross){
@@ -796,12 +890,14 @@ function paintSpace(){
  const {ca,sa,ce,se}=camera();
  const deep=(n-1)*gap;
  const corners=[[-mid,halfHeight],[0,-halfHeight],[mid,halfHeight]];
- const project=(x,y,z)=>[x*ca-z*sa,y*ce+(x*sa+z*ca)*se];
+ const [X,Y,Z]=projectedAxes();
+ const project=(x,y,z)=>exactView?[exactView.u(x,y,z),exactView.v(x,y,z)]:
+  [x*X[0]+y*Y[0]+z*Z[0],x*X[1]+y*Y[1]+z*Z[1]];
  const edges=[-deep/2,deep/2].flatMap(z=>corners.map(([x,y])=>project(x,y,z)));
  const xs=edges.map(p=>p[0]),ys=edges.map(p=>p[1]);
  const xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys);
  const scale=magnify*Math.min((w-100)/Math.max(1,xmax-xmin),(h-100)/Math.max(1,ymax-ymin),flat?4:6);
- const ox=w/2-(xmin+xmax)*scale/2,oy=h/2-(ymin+ymax)*scale/2;
+ const ox=w/2-(xmin+xmax)*scale/2+pan3.x,oy=h/2-(ymin+ymax)*scale/2+pan3.y;
  const pt=(x,y,z)=>{const [u,v]=project(x,y,z);return [ox+u*scale,oy+v*scale]};
  const line=(p,q)=>{c.beginPath();c.moveTo(...p);c.lineTo(...q);c.stroke()};
  const tag=(text,x,y)=>{
@@ -863,13 +959,14 @@ function paintSpace(){
    const r=Math.max(.68,radius*scale);
    c.lineWidth=Math.min(2,Math.max(.65,r*.19));
    for(const d of set){
-    const x=x0+d.x*ca*scale,y=y0+(d.y*ce+d.x*sa*se)*scale;
+    const x=exactView?ox+exactView.u(d.x,d.y,z)*scale:x0+(d.x*X[0]+d.y*Y[0])*scale;
+    const y=exactView?oy+exactView.v(d.x,d.y,z)*scale:y0+(d.x*X[1]+d.y*Y[1])*scale;
     if(x<-r||y<-r||x>w+r||y>h+r)continue;
     if(r<1.4||edgeOn)c.rect(x-r,y-r,2*r,2*r);
     else{
-     const rx=r*ca,ry=r*sa*se,dy=r*ce;
-     c.moveTo(x-rx,y-ry-dy);c.lineTo(x+rx,y+ry-dy);
-     c.lineTo(x+rx,y+ry+dy);c.lineTo(x-rx,y-ry+dy);c.closePath();
+     const rx=r*X[0],ry=r*X[1],dx=r*Y[0],dy=r*Y[1];
+     c.moveTo(x-rx-dx,y-ry-dy);c.lineTo(x+rx-dx,y+ry-dy);
+     c.lineTo(x+rx+dx,y+ry+dy);c.lineTo(x-rx+dx,y-ry+dy);c.closePath();
     }
    }
    if(solid||r<1.4||edgeOn)c.fill();else c.stroke();
@@ -885,10 +982,39 @@ function paintSpace(){
  }
  paintAxes(c,w,h,ox,oy,scale);
 }
-function switchMode(next){
+// Даём тяжёлому 3D-кадру отрисоваться до начала отсчёта секунды.
+const viewTitle=host.querySelector('.sq-field-title');
+let iconFrame=0,iconTimer=0;
+function showViewIcon(){
+ cancelAnimationFrame(iconFrame);
+ clearTimeout(iconTimer);
+ viewTitle.querySelector('.sq-view-icon')?.remove();
+ iconFrame=requestAnimationFrame(()=>{
+  const source=modeButtons.find(button=>button.dataset.mode===activeView())?.querySelector('svg');
+  if(!source)return;
+  const icon=source.cloneNode(true);
+  icon.classList.add('sq-view-icon');
+  viewTitle.append(icon);
+  iconTimer=setTimeout(()=>icon.remove(),1000);
+ });
+}
+function setDirection(preset){
+ exactView=preset;yaw=preset.a;pitch=preset.e;roll=0;
+}
+function selectDirection(preset){
+ clearTimeout(orbitTimer);orbitTimer=0;
+ axisHits.length=0;
+ setDirection(preset);
+ mode='space';centerField(pan3);magnify=1;
+ zoomUI();scheduleSpace();showViewIcon();save();
+}
+function switchMode(next,keepDirection=false){
+ if(Object.hasOwn(quickViews,next)){selectDirection(exactViews.get(quickViews[next]));return}
+ if(!keepDirection||next!=='space')exactView=null;
  if(next==='diamond')shape='cross';
  mode=next;magnify=1;zoomUI();
  if(mode==='grid')positionGrid();else scheduleSpace();
+ showViewIcon();
  save();
 }
 for(const b of modeButtons)b.onclick=()=>switchMode(b.dataset.mode);
@@ -898,7 +1024,7 @@ axesButton.onclick=()=>{
 };
 for(const b of shapeButtons)b.onclick=()=>{
  shape=b.dataset.shape;
- switchMode(mode==='grid'||(mode==='diamond'&&shape==='layers')?'top':mode);
+ switchMode(mode==='grid'||(mode==='diamond'&&shape==='layers')?'top':mode,true);
 };
 // Во время перетаскивания обновляем только бегунок. Сцена использует последнее принятое значение.
 depth.oninput=syncDepth;
@@ -907,26 +1033,46 @@ depth.onchange=()=>{
  layerGap=depth.valueAsNumber;
  scheduleSpace();save();
 };
-home.onclick=()=>{yaw=-.73;pitch=.47;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
+home.onclick=()=>{exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
 // Для плотной сцены объединяем частые движения пальца в один полный пересчёт.
-let orbitTimer=0;
+let orbitTimer=0,lastTap=null;
+volume.ondblclick=e=>{
+ if(e.pointerType!=='touch')alignAxis(pickAxis(e));
+};
 volume.onpointerdown=e=>{
- if(e.button!==0)return;
+ if(e.button!==0||!e.isPrimary)return;
  volume.setPointerCapture(e.pointerId);
  const {a,e:tilt}=camera();
- orbit={x:e.clientX,y:e.clientY,yaw:a,pitch:tilt};
+ orbit={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:a,pitch:tilt,moved:false};
+};
+volume.onpointerup=e=>{
+ if(e.pointerType!=='touch'||orbit?.id!==e.pointerId||orbit.moved)return;
+ const hit=pickAxis(e);
+ if(!hit){lastTap=null;return}
+ const {clientX:x,clientY:y,timeStamp:time}=e;
+ if(lastTap&&time-lastTap.time<=360&&lastTap.name===hit.name&&lastTap.mode===mode&&
+    Math.hypot(x-lastTap.x,y-lastTap.y)<=24){
+  lastTap=null;alignAxis(hit);
+ }else lastTap={x,y,time,name:hit.name,mode};
 };
 volume.onpointermove=e=>{
- if(!orbit)return;
- if(mode!=='space'){mode='space';zoomUI()}
- yaw=orbit.yaw+(e.clientX-orbit.x)*.009;
- pitch=Math.max(-1.57,Math.min(1.57,orbit.pitch-(e.clientY-orbit.y)*.009));
+ if(orbit?.id!==e.pointerId)return;
+ const dx=e.clientX-orbit.x,dy=e.clientY-orbit.y;
+ if(!orbit.moved&&Math.hypot(dx,dy)<(e.pointerType==='touch'?8:3))return;
+ orbit.moved=true;lastTap=null;
+ const changedView=mode!=='space'||!!exactView;
+ if(changedView){exactView=null;mode='space';roll=0;zoomUI()}
+ const cos=Math.cos(roll),sin=Math.sin(roll);
+ yaw=orbit.yaw+(dx*cos+dy*sin)*.009;
+ pitch=Math.max(-1.57,Math.min(1.57,orbit.pitch-(dy*cos-dx*sin)*.009));
  if(e.pointerType==='touch'&&shape==='cross'&&rowLimit>=192){
   clearTimeout(orbitTimer);
   orbitTimer=setTimeout(()=>{orbitTimer=0;scheduleSpace()},120);
  }else scheduleSpace();
+ if(changedView)showViewIcon();
 };
-volume.onlostpointercapture=()=>{
+volume.onlostpointercapture=e=>{
+ if(orbit?.id!==e.pointerId)return;
  if(orbitTimer){clearTimeout(orbitTimer);orbitTimer=0;scheduleSpace()}
  orbit=null;save();
 };
@@ -955,9 +1101,13 @@ function updateRail(unit){
  factor.title=spatial?'Масштаб '+value+' · Вернуть 100%':value+' пикс. / яч. · Показать всю пирамиду';
  factor.setAttribute('aria-label',factor.title);
 }
+function fitPyramid(){
+ centerField(pan2);
+ if(zoom===1)scheduleZoom();else setZoom(1);
+}
 factor.onclick=()=>{
- if(mode==='grid')setZoom(1);
- else{magnify=1;updateRail();scheduleSpace();save()}
+ if(mode==='grid')fitPyramid();
+ else{centerField(pan3);magnify=1;updateRail();scheduleSpace();save()}
 };
 function zoomUI(){
  const spatial=mode!=='grid';
@@ -968,7 +1118,8 @@ function zoomUI(){
  host.querySelector('#sq-space-tools').hidden=!spatial;
  depth.parentElement.hidden=shape==='cross'||mode==='front'||mode==='back';
  for(const b of shapeButtons)b.setAttribute('aria-pressed',String(spatial&&b.dataset.shape===shape));
- for(const b of modeButtons)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+ for(const b of modeButtons)b.setAttribute('aria-pressed',String(b.dataset.mode===activeView()));
+ for(const b of choices.querySelectorAll('[data-direction]'))b.setAttribute('aria-pressed',String(b.dataset.direction===exactView?.key));
  rows.parentElement.hidden=cols.parentElement.hidden=spatial||!!zoom;
  edit.disabled=!zoom;updateRail();
  fit.setAttribute('aria-pressed',String(zoom===1));
@@ -990,7 +1141,8 @@ function drawZoom(){
  const W=w-bar,half=W/(2*u);
  zx=half>=mid?mid:Math.min(units-half,Math.max(half,zx));
  zy=Math.min(Math.max(0,rowLimit+1-h/u),Math.max(0,zy));
- const x0=Math.round(bar+W/2-zx*u),y0=h>=(rowLimit+1)*u?Math.floor((h-(rowLimit+1)*u)/2):-Math.round(zy*u);
+ const x0=Math.round(bar+W/2-zx*u+pan2.x);
+ const y0=(h>=(rowLimit+1)*u?Math.floor((h-(rowLimit+1)*u)/2):-Math.round(zy*u))+Math.round(pan2.y);
  view={x0,y0,u,w,h,bar};
  canvas.style.height=h+'px';canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
  const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
@@ -1101,11 +1253,11 @@ function setZoom(next,point){
   const row=old?(Y-old.y0)/old.u:start+Math.max(0,(Y+rect.top-source.top)/source.height);
   zoom=next;zoomUI();
   const {bar,w,u}=bounds(next);
-  zx=point?col-(X-(bar+w)/2)/u:previous?zx:mid;
-  zy=point?row-Y/u:previous?zy:start;
+  zx=point?col-(X-(bar+w)/2-pan2.x)/u:previous?zx:mid;
+  zy=point?row-(Y-pan2.y)/u:previous?zy:start;
   drawZoom();
  }else{
-  zoom=0;zoomUI();
+  centerField(pan2);zoom=0;zoomUI();
   if(point&&old){
   const row=Math.min(rowLimit,Math.max(0,(point.y-old.y0)/old.u));
   const col=Math.min(units,Math.max(0,(point.x-old.x0)/old.u));
@@ -1125,7 +1277,7 @@ function shiftZoom(direction,point){
 }
 less.onclick=()=>mode==='grid'?shiftZoom(-1):magnifyBy(.5);
 more.onclick=()=>mode==='grid'?shiftZoom(1):magnifyBy(2);
-edit.onclick=()=>setZoom(0);fit.onclick=()=>setZoom(1);
+edit.onclick=()=>setZoom(0);fit.onclick=fitPyramid;
 let wheelSum=0,wheelTime=0;
 for(const place of [scroller,canvas])place.addEventListener('wheel',e=>{
  if(e.ctrlKey||e.metaKey||e.shiftKey||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;
@@ -1332,6 +1484,160 @@ grid.onkeydown=e=>{
  if(e.shiftKey&&e.key!=='Enter')mark(to,true);else cells[to].focus();
  }
 };
+function previewPan(g,dx,dy){
+ if(g.scroll){
+  g.scroll.scrollLeft=g.left-dx;g.scroll.scrollTop=g.top-dy;
+ }else{
+  // В движении сдвигаем готовый кадр, полную сцену пересчитываем после отпускания.
+  g.dx=dx;g.dy=dy;
+  g.surface.style.transform='translate('+dx+'px,'+dy+'px)';
+ }
+}
+// Захват указателя позволяет продолжать движение за границами кнопки.
+const panButton=host.querySelector('#sq-pan');
+let panDrag=null,panMoved=false;
+panButton.onpointerdown=e=>{
+ if(e.button!==0||!e.isPrimary||panDrag||orbit||grab)return;
+ const scroll=mode==='grid'&&!zoom?scroller:null;
+ panMoved=false;
+ panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,scroll,left:scroll?.scrollLeft,top:scroll?.scrollTop,
+  surface:mode==='grid'?canvas:volume};
+ panButton.setPointerCapture(e.pointerId);
+};
+panButton.onpointermove=e=>{
+ const g=panDrag;
+ if(!g||g.id!==e.pointerId)return;
+ const dx=e.clientX-g.x,dy=e.clientY-g.y;
+ if(!panMoved&&Math.hypot(dx,dy)<(e.pointerType==='touch'?7:4))return;
+ panMoved=true;
+ previewPan(g,dx,dy);
+};
+function endPanButton(commit){
+ const g=panDrag;
+ panDrag=null;
+ if(g&&panMoved)finishPan(g,commit);
+}
+panButton.onpointerup=e=>{
+ if(panDrag?.id!==e.pointerId)return;
+ panButton.onpointermove(e);
+ endPanButton(true);
+};
+panButton.onpointercancel=panButton.onlostpointercapture=e=>{
+ if(panDrag?.id===e.pointerId)endPanButton(false);
+};
+window.addEventListener('blur',()=>endPanButton(false));
+panButton.onclick=e=>{
+ if(panMoved&&e.detail)return;
+ if(mode!=='grid'){centerField(pan3);scheduleSpace();return}
+ centerField(pan2);
+ if(zoom){
+  const {h,u}=bounds(zoom);
+  zx=mid;zy=Math.max(0,halfHeight-h/(2*u));
+  scheduleZoom();
+ }else{
+  offset=-1;cols.value='-1';scroller.scrollTop=0;
+  host.dispatchEvent(new Event('positionsync'));positionGrid();
+ }
+ save();
+};
+// Одиночный Ctrl заменяет щелчок. До отпускания оставляем свободными все сочетания.
+let pointer=null,ctrlGesture=null;
+function underPointer(){
+ if(!pointer)return null;
+ const el=document.elementFromPoint(pointer.clientX,pointer.clientY);
+ if(!el||!host.contains(el))return null;
+ return el.closest('button,[role="gridcell"],.sq-row-count,input,canvas')||el;
+}
+function activateAt(el,pt){
+ if(el.matches('button')){
+  if(el.disabled)return;
+  el.focus({preventScroll:true});el.click();return;
+ }
+ if(el===volume){alignAxis(pickAxis(pt));return}
+ if(el===map){
+  map.dispatchEvent(new MouseEvent('click',{...pt,bubbles:true,view:window}));return;
+ }
+ if(rowTrack.contains(el)){
+  const b=rowInput.getBoundingClientRect();
+  if(pt.clientX>=b.left&&pt.clientX<=b.right)editRowCount();
+  else{rowSlider.focus({preventScroll:true});resizeRows(rowsAt(pt.clientX,9))}
+  return;
+ }
+ if(el.matches('input')){
+  el.focus({preventScroll:true});
+  if(el.type==='range'){
+   const box=el.getBoundingClientRect(),thumb=el===depth?box.height:16;
+   const f=Math.max(0,Math.min(1,(pt.clientX-box.left-thumb/2)/Math.max(1,box.width-thumb)));
+   el.valueAsNumber=Number(el.min)+f*(Number(el.max)-Number(el.min));
+   for(const name of ['input','change'])el.dispatchEvent(new Event(name,{bubbles:true}));
+  }
+  return;
+ }
+ if(grid.contains(el)&&el.hasAttribute('data-k')){
+  const k=Number(el.dataset.k);
+  if(available(k)){el.focus({preventScroll:true});mark(k);show(k)}
+ }
+}
+function endCtrl(commit=false){
+ const g=ctrlGesture;
+ if(!g)return;
+ ctrlGesture=null;
+ host.removeAttribute('data-ctrl-pan');
+ if(!g.moved){
+  if(commit&&underPointer()===g.el)activateAt(g.el,g.pt);
+  return;
+ }
+ finishPan(g,commit);
+}
+function finishPan(g,commit){
+ if(g.scroll){
+  if(!commit)g.scroll.scrollTo(g.left,g.top);
+ }else if(g.surface){
+  g.surface.style.removeProperty('transform');
+  if(commit){
+   const offset=g.surface===volume?pan3:pan2;
+   offset.x+=g.dx;offset.y+=g.dy;
+   if(g.surface===volume)scheduleSpace();else scheduleZoom();
+  }
+ }
+}
+function cancelCtrl(){endCtrl(false)}
+function rememberPointer(e){
+ if(e.pointerType==='mouse'||e.pointerType==='pen')
+  pointer={clientX:e.clientX,clientY:e.clientY};
+}
+window.addEventListener('pointerover',rememberPointer,true);
+window.addEventListener('pointermove',e=>{
+ rememberPointer(e);
+ const g=ctrlGesture;
+ if(!g)return;
+ if(!e.ctrlKey||e.buttons){cancelCtrl();return}
+ const dx=e.clientX-g.pt.clientX,dy=e.clientY-g.pt.clientY;
+ if(!g.moved&&Math.hypot(dx,dy)<5)return;
+ if(!g.surface&&!g.scroll){cancelCtrl();return}
+ g.moved=true;
+ host.setAttribute('data-ctrl-pan','');
+ previewPan(g,dx,dy);
+},true);
+window.addEventListener('keydown',e=>{
+ if(e.key!=='Control'||e.altKey||e.metaKey||e.shiftKey||e.isComposing){cancelCtrl();return}
+ if(e.repeat)return;
+ if(ctrlGesture){cancelCtrl();return}
+ if(!pointer||drag||grab||orbit||rowDrag||panDrag)return;
+ const el=underPointer();
+ if(!el)return;
+ const scroll=el.closest('.table-responsive,#sq-result,#sq-overview');
+ const surface=el===volume||el===canvas?el:null;
+ ctrlGesture={el,pt:pointer,scroll,surface,left:scroll?.scrollLeft,top:scroll?.scrollTop,moved:false};
+},true);
+window.addEventListener('keyup',e=>{
+ if(e.key==='Control')endCtrl(!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.metaKey);
+},true);
+for(const type of ['wheel','pointerdown','pointercancel','contextmenu'])
+ window.addEventListener(type,cancelCtrl,{capture:true,passive:true});
+window.addEventListener('blur',()=>{pointer=null;cancelCtrl()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pointer=null;cancelCtrl()}});
+document.documentElement.addEventListener('pointerleave',()=>{pointer=null;cancelCtrl()});
 function restore(state){
  const n=state?.modelContent?.level,data=state?.privateContent?.changes;
  level=Number.isInteger(n)&&n>=0&&n<=5?n:0;
@@ -1342,11 +1648,14 @@ function restore(state){
   Object.assign(m,{mode:'top',shape:requested,magnify:1,fold:false,overview:false});
  }
  if(requested==='diamond')Object.assign(m,{mode:'diamond',shape:'cross',showAxes:true,magnify:1,fold:false,overview:false});
+ if(Object.hasOwn(quickViews,requested))Object.assign(m,{mode:'space',shape:'cross',direction:quickViews[requested],magnify:1,fold:false,overview:false});
  mode=validMode(m?.mode);
  showAxes=m.showAxes!==false;
  shape=m?.shape==='layers'?'layers':'cross';
  yaw=Number.isFinite(m?.yaw)?m.yaw:-.73;
  pitch=Number.isFinite(m?.pitch)?m.pitch:.47;
+ roll=Number.isFinite(m?.roll)?m.roll:0;
+ if(mode==='space'&&exactViews.has(m.direction))setDirection(exactViews.get(m.direction));
  magnify=m?.magnify>=.45&&m.magnify<=32?m.magnify:1;
  depth.value=m?.depth??64;
  layerGap=depth.valueAsNumber;

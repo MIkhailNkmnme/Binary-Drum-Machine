@@ -19,6 +19,10 @@
     try{localStorage.setItem(sizeKey,buttons.value)}catch{}
   };
   const icons={
+    edge:'M1 14L8 2L15 14ZM8 2V14',
+    iso:'M8 1L14 4.5V11.5L8 15L2 11.5V4.5ZM2 4.5L8 8L14 4.5M8 8V15',
+    xdown:'M1 2H15L1 14M1 2L15 14',
+    xup:'M1 14H15L1 2M1 14L15 2',
     diamond:'M8 1L15 8L8 15L1 8Z',
     'sq-axes':'M1 15L8 8H15M13 6L15 8L13 10M8 8V1M6 3L8 1L10 3M1 12V15H4',
     grid:'M1 1H15V15H1Z M1 6H15M1 10H15M6 1V15M10 1V15',
@@ -116,6 +120,7 @@
   const compact=matchMedia('(max-width: 1080px), (max-height: 530px)');
   const settings=host.querySelector('[data-panel="settings"]');
   const rail=host.querySelector('#sq-rail');
+  const viewPanel=host.querySelector('[data-panel="views"]');
   const fieldPanel=host.querySelector('[data-panel="scale"]');
   const portrait=()=>host.clientWidth<=host.clientHeight;
   const bottomViews=()=>portrait()||Number(buttons.value)>32;
@@ -207,7 +212,12 @@
       const above=Math.round(h*pos.y),below=h-above;
       const up=!pos.closed&&above>below&&tray.scrollHeight>below;
       panel.toggleAttribute('data-up',up);
-      panel.style.maxHeight=(handle.offsetHeight+(up?above:below))+'px';
+      let room=handle.offsetHeight+(up?above:below);
+      // По умолчанию сохраняем доступ к видам под настройками. Список можно прокрутить.
+      if(id==='settings'&&!compact.matches&&pos.x===1&&pos.y===0&&viewPanel.hasAttribute('data-docked')){
+        room=Math.min(room,Math.max(144,viewPanel.offsetTop-6));
+      }
+      panel.style.maxHeight=room+'px';
       panel.style.left=Math.round(w*pos.x)+'px';
       panel.style.top=up?'auto':(top+above)+'px';
       panel.style.bottom=up?below+'px':'auto';
@@ -293,5 +303,6 @@
     observer.observe(panel);observer.observe(host);observer.observe(fieldTitle);
     if(headerless)observer.observe(tray.firstElementChild);
     if(id==='views')observer.observe(fieldPanel);
+    if(id==='settings')observer.observe(viewPanel);
   }
 })();

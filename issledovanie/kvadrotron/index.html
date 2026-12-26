@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.012</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.018</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=012">
-  <script defer src="palette.js?v=012"></script>
-  <script defer src="fonts.js?v=012"></script>
-  <script defer src="kvadrotron.js?v=012"></script>
-  <script defer src="panels.js?v=012"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=018">
+  <script defer src="palette.js?v=018"></script>
+  <script defer src="fonts.js?v=018"></script>
+  <script defer src="kvadrotron.js?v=018"></script>
+  <script defer src="panels.js?v=018"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title">Кватроскоп <span>· v0.012</span></h1>
+  <h1 class="sq-field-title">Кватроскоп <span>· v0.018</span></h1>
   <section class="sq-panel" data-panel="views" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -31,7 +31,11 @@
       <button type="button" class="btn gz-hx" data-mode="top" aria-pressed="false">Сверху</button>
       <button type="button" class="btn gz-hx" data-mode="bottom" aria-pressed="false">Снизу</button>
       <button type="button" class="btn gz-hx" data-mode="diamond" title="Ромбический вид сверху под 45°" aria-pressed="false">45°</button>
-      <button type="button" class="btn gz-hx" id="sq-axes" title="Оси координат X, Y, Z" aria-pressed="true">Оси</button>
+      <button type="button" class="btn gz-hx" id="sq-axes" title="Оси X, Y, Z · Двойной щелчок по оси или её букве выравнивает вид" aria-pressed="true">Оси</button>
+      <button type="button" class="btn gz-hx" data-mode="edge" aria-pressed="false" title="Ребро · X и Z на одной прямой · 45° без наклона">Ребро</button>
+      <button type="button" class="btn gz-hx" data-mode="iso" aria-pressed="false" title="Изометрия · вдоль диагонали куба · сверху">Изо</button>
+      <button type="button" class="btn gz-hx" data-mode="xdown" aria-pressed="false" title="Икс снизу · верхние рёбра на одной горизонтали · 1, 2, 1">Икс ↓</button>
+      <button type="button" class="btn gz-hx" data-mode="xup" aria-pressed="false" title="Икс сверху · нижние рёбра на одной горизонтали · 1, −2, 1">Икс ↑</button>
       <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" title="Полосы сверху, разнесённые слои в 3D">Полосы</button>
       <button type="button" class="btn gz-hx" data-shape="cross" aria-pressed="false" title="Две пирамиды из кубиков на общей вертикальной оси">Крест</button>
     </div>
@@ -145,6 +149,7 @@
       <span class="text-small" id="color-status" aria-live="polite"></span>
     </div>
   </div>
+  <div id="sq-directions" role="group" aria-label="Точные направления камеры"></div>
     </div>
   </section>
   <section class="sq-panel" data-panel="levels" aria-label="Уровни">
@@ -176,6 +181,12 @@
     </div>
     </div>
   </section>
+  <button type="button" id="sq-pan" aria-label="Переместить вид перетаскиванием или вернуть в центр нажатием" title="Потяните, чтобы сдвинуть вид. Нажмите, чтобы вернуть в центр">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M12 9V2m-3 3 3-3 3 3M12 15v7m-3-3 3 3 3-3M9 12H2m3-3-3 3 3 3M15 12h7m-3-3 3 3-3 3"/>
+    </svg>
+  </button>
   <div id="sq-rail" role="group" aria-label="Масштаб">
     <button type="button" id="sq-more" title="Увеличить масштаб" aria-label="Увеличить масштаб">+</button>
     <button type="button" id="sq-factor" aria-live="polite"></button>

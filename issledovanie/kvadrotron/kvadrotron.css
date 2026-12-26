@@ -1,4 +1,4 @@
-/* Кватроскоп v0.012 · таблица и пространственные виды. */
+/* Кватроскоп v0.018 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -20,6 +20,11 @@ nav span{margin-left:auto;color:var(--muted-foreground)}
 }
 .sq-field-title,.sq-handle strong,.sq-setting-name,.sq-solo-label>span,#sq-result-name{
  text-transform:uppercase;text-align:left
+}
+.sq-field-title .sq-view-icon{
+ position:absolute;top:0;left:calc(100% + 4px);width:24px;height:24px;
+ padding:2px;fill:none;stroke:var(--foreground);stroke-width:1.5;
+ background:var(--background);opacity:.68;pointer-events:none
 }
 .sq-field-title span{text-transform:none;font-size:12px;color:var(--viz-series-1);font-variant-numeric:tabular-nums}
 .text-small,.form-label{color:var(--muted-foreground);font-size:12px}
@@ -434,7 +439,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  #sq-row-input,#sq-row-slider{touch-action:pan-y}
 }
 @media (max-width:1080px) and (orientation:portrait){
- #scale-squares-25:is([data-buttons="16"],[data-buttons="32"]) [data-panel="views"]{--view-cols:6}
+ #scale-squares-25:is([data-buttons="16"],[data-buttons="32"]) [data-panel="views"]{--view-cols:8}
 }
 @media (max-width:337px){
  #scale-squares-25[data-buttons="32"] [data-panel="levels"]{--button:calc((100vw - 18px) / 10)}
@@ -445,7 +450,34 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #controls-levels[data-scroll-y] .sq-options,#controls-views[data-scroll-y] .viz-row{touch-action:pan-y;justify-content:start}
 #controls-levels[data-scroll-y][data-scroll-x] .sq-options,#controls-views[data-scroll-y][data-scroll-x] .viz-row{touch-action:pan-x pan-y}
 @media (max-width:1080px), (max-height:530px){
- #scale-squares-25:is([data-buttons="64"],[data-buttons="128"]) [data-panel="views"]{--view-cols:12}
+ #scale-squares-25:is([data-buttons="64"],[data-buttons="128"]) [data-panel="views"]{--view-cols:16}
  #controls-levels[data-scroll-y] .sq-row-count{bottom:0}
  #scale-squares-25:is([data-buttons="64"],[data-buttons="128"]) :is([data-panel="levels"],[data-panel="views"]){max-width:calc(100% - 38px)}
 }
+#scale-squares-25[data-ctrl-pan],#scale-squares-25[data-ctrl-pan] *{cursor:grabbing!important;user-select:none}
+/* Точные проекции. Пары знаков задают сторону наблюдения. */
+.sq-heading [data-mode="edge"],.sq-heading [data-mode="iso"]{--group-bg:#263247;--c:#9ed2ff}
+.sq-heading [data-mode="xdown"],.sq-heading [data-mode="xup"]{--group-bg:#193938;--c:#83deac}
+#sq-directions{display:grid;gap:var(--group-gap)}
+#sq-directions .sq-setting{--c:#9ed2ff}
+#sq-directions .sq-setting:nth-last-child(2){--c:#c5a7ff}
+#sq-directions .sq-setting:last-child{--c:#83deac}
+#sq-directions .sq-setting-name{font-size:10px;line-height:1.15}
+#scale-squares-25 #sq-directions .sq-choices button{font:600 12px/1 monospace;text-transform:none}
+@media(max-width:335px){
+ #scale-squares-25 #sq-directions .sq-choices button{width:calc((100vw - 80px)/8);font-size:10px}
+}
+@media(max-height:345px) and (orientation:landscape){
+ #scale-squares-25[data-buttons="32"] [data-panel="views"]{--view-cols:4}
+}
+/* Рукоятка сдвига остаётся на месте, пока перемещается поле. */
+#scale-squares-25 #sq-pan{
+ position:absolute;z-index:9;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));
+ width:32px;height:32px;--c:#a9d7ff;color:var(--c);background:#172536;
+ cursor:grab;opacity:.58;touch-action:none;user-select:none;-webkit-touch-callout:none
+}
+#sq-pan svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.5;fill:none;pointer-events:none}
+#scale-squares-25 #sq-pan:is(:hover,:focus-visible,:active){opacity:.95}
+#scale-squares-25 #sq-pan:active{cursor:grabbing}
+:root[data-palette=gray] #sq-pan{filter:grayscale(1)}
+@media(pointer:coarse){#scale-squares-25 #sq-pan{width:44px;height:44px}}
