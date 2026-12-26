@@ -18,20 +18,15 @@
     buttonSize();
     if(!kvCatalog.initial)try{localStorage.setItem(sizeKey,buttons.value)}catch{}
   };
+  const square='M1 1H15V15H1Z',hourglass='M1 2H15L1 14H15Z';
   const icons={
     edge:'M1 14L8 2L15 14ZM8 2V14',
     iso:'M8 1L14 4.5V11.5L8 15L2 11.5V4.5ZM2 4.5L8 8L14 4.5M8 8V15',
-    xdown:'M1 2H15L1 14M1 2L15 14',
-    xup:'M1 14H15L1 2M1 14L15 2',
+    xdown:hourglass,xup:hourglass,
     diamond:'M8 1L15 8L8 15L1 8Z',
     'sq-axes':'M1 15L8 8H15M13 6L15 8L13 10M8 8V1M6 3L8 1L10 3M1 12V15H4',
     grid:'M1 1H15V15H1Z M1 6H15M1 10H15M6 1V15M10 1V15',
-    top:'M2 7H14V15H2Z M8 0V5M5 2L8 5L11 2',
-    side:'M7 2H15V14H7Z M0 8H5M2 5L5 8L2 11',
-    right:'M1 2H9V14H1Z M16 8H11M14 5L11 8L14 11',
-    bottom:'M2 1H14V9H2Z M8 16V11M5 14L8 11L11 14',
-    front:'M1 1H15V15H1Z M5 8H11M8 5V11',
-    rear:'M1 1H15V15H1Z M5 5L11 11M11 5L5 11',
+    top:square,bottom:square,side:square,right:square,front:square,rear:square,
     space:'M8 1L15 5V12L8 15L1 12V5Z M1 5L8 8L15 5M8 8V15',
     layers:'M1 2H15M1 6H15M1 10H15M1 14H15',
     cross:'M6 1H10V6H15V10H10V15H6V10H1V6H6Z',
@@ -42,18 +37,26 @@
     overview:'M1 1H10V10H1Z M6 6H15V15H6Z',
     back:'M8 2L2 8L8 14M2 8H15'
   };
+  const halves={
+    front:'M1 1L15 15H1Z',rear:'M1 1H15V15Z',
+    side:'M1 1H8V15H1Z',right:'M8 1H15V15H8Z',
+    top:'M1 1H15V8H1Z',bottom:'M1 8H15V15H1Z',
+    diamond:'M1 8L8 1L15 8Z',
+    xdown:'M1 14L8 8L15 14Z',xup:'M1 2H15L8 8Z'
+  };
   function buttonIcon(key){
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
     svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');
     const path=document.createElementNS(ns,'path');
     path.setAttribute('d',icons[key]);svg.append(path);
-    if(key==='diamond'){
-      path.setAttribute('fill','#ffdc98');
-      const sector=document.createElementNS(ns,'path');
-      sector.setAttribute('d','M8 1L15 8H8Z M8 8V15 M8 8H1');
-      sector.setAttribute('fill','#000');sector.setAttribute('stroke','#000');
-      sector.setAttribute('stroke-width','1.2');
-      sector.classList.add('sq-diamond-sector');svg.append(sector);
+    if(halves[key]){
+      path.setAttribute('fill',key==='diamond'?'#ffdc98':'var(--c,#c6e1ff)');
+      path.setAttribute('stroke-linejoin','round');
+      const half=document.createElementNS(ns,'path');
+      half.setAttribute('d',halves[key]);
+      half.setAttribute('fill','#000');half.setAttribute('stroke','none');
+      if(key==='diamond')half.classList.add('sq-diamond-half');
+      svg.append(half);
     }
     return svg;
   }

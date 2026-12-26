@@ -1,4 +1,4 @@
-// Кватроскоп v0.042 · таблица и пространственные проекции.
+// Кватроскоп v0.043 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -78,9 +78,9 @@ directionGroup('yz','Ребро YZ',signs.map(([y,z])=>[0,y,z]));
 directionGroup('iso','Изо XYZ',[-1,1].flatMap(y=>signs.map(([x,z])=>[x,y,z])));
 directionGroup('x','Икс XYZ',[2,-2].flatMap(y=>signs.map(([x,z])=>[x,y,z])));
 const activeView=()=>exactView?.kind||mode;
-let diamondTurn=0;
+let diamondTurn=0,diamondBelow=false;
 const diamondAngle=()=>(45+90*diamondTurn)+'°';
-const diamondLabel=()=>'Ромб '+diamondAngle();
+const diamondLabel=()=>(diamondBelow?'Ромб снизу ':'Ромб сверху ')+diamondAngle();
 const directions={
  diamond:[Math.PI/4,Math.PI/2,'Вид сверху под 45°'],
  front:[0,0,'Спереди'],back:[Math.PI,0,'Сзади'],
@@ -95,9 +95,12 @@ function camera(state=cameraState()){
  const [a,e]=directions[mode]||[yaw,pitch];
  // У ортогональных видов координаты должны совпадать точно при суммировании битов.
  if(mode==='diamond'){
-  const ca=diamondTurn===1||diamondTurn===2?-Math.SQRT1_2:Math.SQRT1_2;
-  const sa=diamondTurn>=2?-Math.SQRT1_2:Math.SQRT1_2;
-  return {a:a+diamondTurn*Math.PI/2,e,ca,sa,ce:0,se:1};
+  // Снизу меняется глубина и направление экранной вертикали.
+  // Компенсируем отражение, чтобы кнопка 90° всегда крутила по часовой стрелке.
+  const se=diamondBelow?-1:1,turn=(4+se*diamondTurn)%4;
+  const ca=turn===1||turn===2?-Math.SQRT1_2:Math.SQRT1_2;
+  const sa=turn>=2?-Math.SQRT1_2:Math.SQRT1_2;
+  return {a:a+turn*Math.PI/2,e:se*e,ca,sa,ce:0,se};
  }
  const exact=v=>mode==='space'&&(a%(Math.PI/2)||e%(Math.PI/2))?v:Math.round(v);
  return {a,e,ca:exact(Math.cos(a)),sa:exact(Math.sin(a)),ce:exact(Math.cos(e)),se:exact(Math.sin(e))};
@@ -1392,7 +1395,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,diamondTurn,shape,showAxes,yaw,pitch,roll,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceOpacity,...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,diamondTurn,diamondBelow,shape,showAxes,yaw,pitch,roll,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceOpacity,...toolState(),pan2:{...pan2},pan3:{...pan3},picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),locked:locked?.state,gallery:gallerySnapshot()};
@@ -2016,7 +2019,7 @@ function pickAxis(e,precise=false){
 function alignAxis(hit){
  if(!hit||!showAxes||mode!==hit.mode)return;
  if(mode==='diamond'){
-  mode='top';zoomUI();showViewIcon();
+  mode=diamondBelow?'bottom':'top';zoomUI();showViewIcon();
  }else if(mode==='space'){
   // Вращаем всю проекцию кратчайшим путём, не меняя наклон и глубину.
   const angle=Math.atan2(hit.y,hit.x),quarter=Math.PI/2;
@@ -2246,7 +2249,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
   const diamond=mode==='diamond';
   c.save();
   if(diamond){
-   c.translate(ox,oy);c.transform(ca,sa,-sa,ca,0,0);c.translate(-ox,-oy);
+   c.translate(ox,oy);c.transform(ca,sa*se,-sa,ca*se,0,0);c.translate(-ox,-oy);
   }
   // Совпавшие проекции одного размера показывают долю единиц.
   // Младшие размеры рисуем поверх старших, сохраняя их контур.
@@ -2581,13 +2584,13 @@ function nextMode(b){
 }
 function syncModeButtons(){
  const current=activeView();
- host.style.setProperty('--diamond-angle',diamondTurn*90+'deg');
+ host.toggleAttribute('data-diamond-below',diamondBelow);
  for(const b of modeButtons){
   const {mode:first,alternate}=b.dataset;
   const active=current===first||current===alternate;
   b.setAttribute('aria-pressed',String(active));
   if(first==='diamond'){
-   b.setAttribute('aria-label',diamondLabel()+' · Повторное нажатие поворачивает вид на 90° по часовой стрелке');
+   b.setAttribute('aria-label',diamondLabel()+' · Повторное нажатие меняет сторону');
    (b.querySelector('span')||b).textContent=diamondAngle();
   }
   if(!alternate)continue;
@@ -2597,11 +2600,20 @@ function syncModeButtons(){
   b.setAttribute('aria-label',viewName(shown)+' · Перейти к виду «'+viewName(nextMode(b))+'»');
  }
 }
+function updateDiamond(){
+ if(mode!=='diamond'){switchMode('diamond');return}
+ syncModeButtons();scheduleSpace();showViewIcon();save();
+}
+host.querySelector('#sq-diamond-turn').onclick=()=>{
+ if(!result.hidden)setResult(false);
+ diamondTurn=(diamondTurn+1)%4;
+ updateDiamond();
+};
 for(const b of modeButtons)b.onclick=()=>{
  if(!result.hidden)setResult(false);
  if(b.dataset.mode==='diamond'&&mode==='diamond'){
-  diamondTurn=(diamondTurn+1)%4;
-  syncModeButtons();scheduleSpace();showViewIcon();save();return;
+  diamondBelow=!diamondBelow;
+  clearFace();updateDiamond();return;
  }
  if(b.dataset.mode==='xdown'&&(exactView?.kind==='xdown'||exactView?.kind==='xup')){
   // Меняем сторону по Y, сохраняя знаки X и Z из точного ракурса.
@@ -2626,7 +2638,7 @@ depth.onchange=()=>{
  layerGap=depth.valueAsNumber;
  scheduleSpace();save();
 };
-home.onclick=()=>{diamondTurn=0;pendingSnap=null;clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
+home.onclick=()=>{diamondTurn=0;diamondBelow=false;pendingSnap=null;clearFace();exactView=null;zoomUI();centerField(pan3);yaw=-.73;pitch=.47;roll=0;magnify=1;depth.value=layerGap=64;syncDepth();scheduleSpace();save()};
 // Для плотной сцены объединяем частые движения пальца в один полный пересчёт.
 let orbitTimer=0,lastTap=null;
 // На узком экране между холстом и панелями также есть свободное поле.
@@ -3494,6 +3506,7 @@ function restore(state,useQuery=true){
  if(requested)centerField(pan3);
  mode=validMode(m?.mode);
  diamondTurn=Number.isInteger(m.diamondTurn)&&m.diamondTurn>=0&&m.diamondTurn<4?m.diamondTurn:0;
+ diamondBelow=m.diamondBelow===true;
  showAxes=m.showAxes!==false;
  shape=m?.shape==='layers'?'layers':'cross';
  yaw=Number.isFinite(m?.yaw)?m.yaw:-.73;
