@@ -5,7 +5,7 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=096';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=097';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -27,6 +27,7 @@ const kvCatalog=(()=>{
  id('sq-atlas-full').href=home+'#atlas';
  id('sq-example-frames').href=home+'#frames';
  id('sq-example-rainbow').href=home+'#rainbow32';
+ id('sq-example-origin').href=home+'#origin8';
  id('sq-example-text').href=home+'#text8';
  id('sq-example-xor').href=home+'#xor1';
  id('sq-example-face-bits').href=home+'#bits8';
@@ -73,7 +74,7 @@ const kvCatalog=(()=>{
   return state;
  }
  let initial=null,badLink=false;
- const examples=['#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const examples=['#origin8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'rainbow'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
@@ -84,10 +85,14 @@ const kvCatalog=(()=>{
     showAxes:false,steppedSpin:true,subdivisions:12,degreesPerSecond:90});
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
-  if(['#bits8','#xor1','#text8'].includes(location.hash)){
+  if(['#bits8','#xor1','#text8','#origin8'].includes(location.hash)){
    initial.name='3D · Цифры на гранях 1×1 · 8 рядов';
    Object.assign(initial.build.modelContent,{rowLimit:8,frameMasks:[3,0,0,0,0,0,0,0,0],target:1,faceBits:true,showAxes:false});
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
+  }
+  if(location.hash==='#origin8'){
+   initial.name='Вид сверху · Начало осей в первом ряду';
+   Object.assign(initial.build.modelContent,{mode:'top',showAxes:true,frameRange:8,allFrames:true});
   }
   if(location.hash==='#text8'){
    initial.name='Текст · Восемь рядов и проверка цикла';

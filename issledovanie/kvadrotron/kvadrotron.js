@@ -1,4 +1,4 @@
-// Кватроскоп v0.096 · таблица и пространственные проекции.
+// Кватроскоп v0.097 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -599,6 +599,7 @@ function frameWriter(size,span,showZeros,draw){
 const initialFrameMode=kvCatalog.initial?.build.modelContent.allFrames===true;
 function setFrameMode(on){
  if(allFrames===on)return;
+ if(on&&mode!=='grid'&&shape==='cross')keepViewScale();
  allFrames=on;
  // Число кубов на оси достроенной пирамиды зависит от режима XOR.
  branches=branches.map(layer=>branchLayer(layer.spec));
@@ -2595,11 +2596,25 @@ function projectedAxes(state=cameraState()){
 // Сдвиг всей фигуры в единицах сетки, отдельно от прокрутки экрана
 // и координат отдельных построений. Экватор — XZ, вверх по рядам идёт −Y.
 const figureShift=[0,0,0];
+// Первая ячейка исходной стенки XY занимает [−1,0) × [1,2).
+// В «01» и кадропуске её начальный бит в нижней левой четверти.
+// Даже при фильтре рядов, отражении и гашении XOR начало не ищем
+// среди оставшихся кубиков и не пересчитываем по текущей фазе.
+function pyramidOrigin(){
+ if(shape!=='cross')return figureShift.map(v=>-v);
+ const quartersOn=faceBits||allFrames;
+ const half=quartersOn?1/4:1/2;
+ const point=crossPoint({unitBlock:quartersOn},0,-1+half,2-half-halfHeight);
+ return point.map((v,i)=>v+(placements[0]?.[i]??0)/2);
+}
+function pivotAnchor(scene,basis,pivot){
+ return scene&&[scene.ox,scene.oy].map((v,i)=>v+scene.scale*projectPart(pivot,basis,i));
+}
 function placeFigure(state,axes,scale,x,y){
  const [sx,sy]=state.canvas?[0,0]:[0,1].map(i=>scale*projectPart(figureShift,axes,i));
  const baseX=x+sx,baseY=y+sy;
  // При переносе не перехватываем якорь текущего автоматического вращения.
- const motion=ringDrag?.shift?spin:ringDrag||spin;
+ const motion=orbit?.anchor?orbit:(ringDrag?.shift?spin:ringDrag||spin);
  if(!state.canvas&&motion?.anchor){
   const px=baseX+scale*projectPart(motion.pivot,axes,0);
   const py=baseY+scale*projectPart(motion.pivot,axes,1);
@@ -2613,8 +2628,8 @@ function setFigureCoord(axis,value){
  if(!delta)return;
  figureShift[axis]=value;
  if(spin?.anchor){
-  // Если вращение привязано к грани или сечению, ось едет вместе с фигурой.
-  if(selectedFace||(!selectedPlane&&faceScene?.cutCenter)){
+  // Начало на верхнем бите перемещается вместе с исходной пирамидой.
+  if(shape==='cross'){
    const basis=projectedAxes(),scene=faceScene||layerScene;
    if(scene)for(let i=0;i<2;i++)spin.anchor[i]+=delta*scene.scale*basis[axis][i];
   }else spin.pivot[axis]=-value;
@@ -2648,7 +2663,7 @@ function spinTarget(cutCenter){
   const pivot=[d.x,d.y,d.z].map((v,i)=>v+layer.size*center[i]/2);
   return {normal:faceNormal(selectedFace),pivot};
  }
- const origin=figureShift.map(v=>-v);
+ const origin=pyramidOrigin();
  if(selectedPlane)return {normal:faceNormal(selectedPlane),pivot:origin};
  return {normal:shape==='cross'&&section?section.n:planes[cutName],pivot:cutCenter||origin};
 }
@@ -2854,7 +2869,7 @@ function startSpin(single=0,degrees=0){
  const cycle=degrees&&turnCycle?.output===current&&normal.every((v,i)=>v===turnCycle.normal[i])?turnCycle:null;
  const basis=cycle?.basis??current;
  const scene=shape==='cross'?faceScene:layerScene;
- const anchor=scene&&[0,1].map(i=>(i?scene.oy:scene.ox)+scene.scale*projectPart(pivot,current,i));
+ const anchor=pivotAnchor(scene,current,pivot);
  pendingSnap=null;focusFace=false;
  spin={axis,basis,normal,single,degrees,turn:cycle?.turn??0,projected:axis.map((_,i)=>projectPart(axis,basis,i)),angle:0,pivot,anchor};
  keepViewScale();
@@ -3160,6 +3175,7 @@ rings.onpointerdown=e=>{
  const axis=+e.target.dataset.ring,basis=projectedAxes(),[x,y,z]=basis[axis];
  const rect=ringSvg.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
  const scene=shape==='cross'?faceScene:layerScene;
+ const pivot=pyramidOrigin();
  const onArc=e.target.parentElement.matches('.ring-back,.ring-front');
  // При взгляде с ребра угол на экране неопределён. Тогда тянем
  // вдоль видимого диаметра, а за подпись или грань — вправо / вверх.
@@ -3169,8 +3185,7 @@ rings.onpointerdown=e=>{
  ringDrag={id:e.pointerId,axis,basis,faceView:cubeView(e.target),x:e.clientX,y:e.clientY,cx,cy,
   at:onArc&&!along?at:null,last:at(e.clientX-cx,e.clientY-cy),sum:0,angle:0,
   dx:along?y:1,dy:along?-x:-1,unit:180/(rect.width*144/208),
-  anchor:scene&&[scene.ox,scene.oy].map((v,i)=>v-scene.scale*projectPart(figureShift,basis,i)),
-  pivot:figureShift.map(v=>-v)};
+  anchor:pivotAnchor(scene,basis,pivot),pivot};
  rings.setPointerCapture(e.pointerId);
  pauseSpin();lightRing(axis);
 };
@@ -3683,6 +3698,7 @@ function fieldObstacles(){
 function paintAxes(c,w,h,ox,oy,scale,coveredByPanel){
  if(!showAxes||host.hasAttribute('data-zen'))return;
  const basis=projectedAxes();
+ const origin=pyramidOrigin();
  const mono=document.documentElement.dataset.palette==='gray',placed=[];
  if(!cutGuide.hasAttribute('hidden'))for(const el of [cutClose,cutReverse]){
   const {e,f}=el.transform.baseVal.getItem(0).matrix;
@@ -3698,7 +3714,9 @@ function paintAxes(c,w,h,ox,oy,scale,coveredByPanel){
   const [u,v,depth]=basis[axis],norm=Math.hypot(u,v),name='XYZ'[axis];
   const color=mono?'#eee':['#ff9285','#8bea9b','#84c8ff'][axis];
   const x=norm?sign*u/norm:sign,y=norm?sign*v/norm:0;
-  const length=Math.max(56,(axis===1?halfHeight:mid)*scale*norm+42);
+  const extent=axis===1?halfHeight:mid;
+  const reachUnits=shape==='cross'?extent-sign*origin[axis]:extent;
+  const length=Math.max(56,reachUnits*scale*norm+42);
   const end=Math.max(0,Math.min(length,x>0?(w-23-ox)/x:x<0?(23-ox)/x:Infinity,
    y>0?(h-23-oy)/y:y<0?(23-oy)/y:Infinity));
   // В торцевом виде две метки оси, направленной в камеру, разводим у начала.
@@ -4149,9 +4167,15 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
   }
  }
  if(!(xmax>xmin)){if(!preview){pendingSnap=null;cutGuide.setAttribute('hidden','')}return}
- const fitScale=.9*Math.min(w/(xmax-xmin),h/(ymax-ymin));
+ // В рабочем поле совмещаем середину верхнего бита с центром вида.
+ // Габариты нужны для вписывания и миниатюр, не для выбора точки вращения.
+ const pivot=pyramidOrigin();
+ const px=preview?(xmin+xmax)/2:projectPart(pivot,axes,0);
+ const py=preview?(ymin+ymax)/2:projectPart(pivot,axes,1);
+ const fitScale=.45*Math.min(w/Math.max(px-xmin,xmax-px),h/Math.max(py-ymin,ymax-py));
  const scale=projectionScale(state,fitScale);
- const {sx,sy,baseX,baseY}=placeFigure(state,axes,scale,w/2-(xmin+xmax)*scale/2,h/2-(ymin+ymax)*scale/2);
+ if(!preview&&allFrames)keepViewScale();
+ const {baseX,baseY}=placeFigure(state,axes,scale,w/2-px*scale,h/2-py*scale);
  if(!preview&&focusFace){
   focusFace=false;
   if(selectedFace&&list.includes(selectedFace.layer)){
@@ -4171,7 +4195,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
  }
  const centers=()=>markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,exactView);
  if(marksOnly){
-  centers();if(!preview)paintAxes(c,w,h,ox-sx,oy-sy,scale);return;
+  centers();if(!preview)paintAxes(c,w,h,ox+px*scale,oy+py*scale,scale);return;
  }
  // Для плотной миниатюры выбираем ближайшую ячейку в каждом пикселе.
  // Полноразмерные карты используют обычный рендерер граней.
@@ -4263,7 +4287,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
     }
    }
   }
-  c.restore();centers();if(!preview)paintAxes(c,w,h,ox-sx,oy-sy,scale);return;
+  c.restore();centers();if(!preview)paintAxes(c,w,h,ox+px*scale,oy+py*scale,scale);return;
  }
  // Для одинаковых кубов проекции видимых граней совпадают с точностью до переноса.
  // На малых масштабах сохраняем рисунок одного куба на кадр и тип бита.
@@ -4373,7 +4397,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
  if(opaque&&solidRenderer===undefined)solidRenderer=createSolidRenderer();
  if(!opaque||!solidRenderer?.(c,visible,axes,ox,oy,scale,ratio,palette,bg,labelUnits))
   paintDepth(c,visible,axes,ox,oy,scale,ratio,cube);
- centers();if(!preview)paintAxes(c,w,h,ox-sx,oy-sy,scale);
+ centers();if(!preview)paintAxes(c,w,h,ox+px*scale,oy+py*scale,scale);
 }
 // Размерная стрелка параллельна проекции Z. Выносные линии ведут к двум
 // соседним слоям даже при слишком малом расстоянии для числа и наконечников.
@@ -5002,6 +5026,10 @@ volume.onpointermove=e=>{
  orbit.moved=true;lastTap=null;
  if(orbit.surface){previewPan(orbit,dx,dy);return}
  if(viewLocked)return;
+ if(shape==='cross'&&!orbit.anchor&&faceScene){
+  orbit.pivot=pyramidOrigin();
+  orbit.anchor=pivotAnchor(faceScene,faceScene.axes,orbit.pivot);
+ }
  if(spin){
   const current=camera();
   orbit.yaw=current.a;orbit.pitch=current.e;
