@@ -432,7 +432,7 @@ window.RhombTransport = (() => {
   }
 
   function mountBrand({host, byId, draftTwo, branded, controls, mountStrobeShortcuts,
-                       onAnchor, onFrameGuide, getFrames, syncFrameSlider, fieldBoard}) {
+                       onAnchor, onFrameGuide, getFrames, syncFrameSlider, fieldBoard, frameToolsMedia}) {
     const {transport,playCell,loopMenu,footerSpeed}=controls;
     const frameControl=byId("romb-frame-control"), frameSlider=byId("romb-frame-slider");
     const frameLabel=byId("romb-frame"), speed=byId("romb-speed"), play=byId("romb-play");
@@ -539,6 +539,34 @@ window.RhombTransport = (() => {
     }
     brandLeft.append(frameControl, brandName);
     brandAnchor.append(brandLeft, playCell, brandRight);
+    // Reuse both live buttons so playback, disabled states and keyboard
+    // activation still have one owner when the phone rotates.
+    const passSlot=stepCounter.querySelector(".romb-pass-slot");
+    if (handset && passSlot && frameToolsMedia) {
+      const [manual,loop]=loopMenu.children;
+      const title=loop.firstElementChild;
+      const syncTools=()=>{
+        const mobile=frameToolsMedia.matches;
+        if (mobile===brandAnchor.hasAttribute("data-frame-tools")) return;
+        brandAnchor.toggleAttribute("data-frame-tools",mobile);
+        if (mobile) {
+          loopMenu.className="romb-step-pair";
+          manual.className="gz-hx";
+          loop.className="romb-frame-alternate";
+          loop.innerHTML='<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M10 15H25L21 11 M26 21H11L15 25"/></svg>';
+          brandAnchor.append(loop,passSlot);
+        } else {
+          loopMenu.className="gz-hx gz-pair gz-split romb-step-pair";
+          manual.className="gz-half gz-h0";
+          loop.className="gz-half gz-h1";
+          loop.replaceChildren(title);
+          loopMenu.append(loop);
+          stepCounter.append(passSlot);
+        }
+      };
+      syncTools();
+      frameToolsMedia.addEventListener("change",syncTools);
+    }
     onAnchor?.(brandAnchor);
     frameControl.querySelector(".romb-run-steps").remove();
     transport.remove();
@@ -848,6 +876,11 @@ window.RhombTransport = (() => {
         const end = stepRect?.width && stepRect.left >= Math.max(playRect.right, domain.right)
           ? stepRect.left + hubSliderThumbHalf : Math.max(name.right, domain.right);
         frameControl.style.width = end - start + "px";
+        if (brandAnchor.hasAttribute("data-frame-tools")) {
+          const origin=anchor.left+brandAnchor.clientLeft;
+          brandAnchor.style.setProperty("--frame-tool-start",start-origin+"px");
+          brandAnchor.style.setProperty("--frame-tool-end",end-origin+"px");
+        }
         frameControl.style.height = Math.max(name.bottom, domain.bottom, playRect.bottom) - top + "px";
         // The mobile anchor has a border and the labels can be taller than Play.
         if (serpBrand) {

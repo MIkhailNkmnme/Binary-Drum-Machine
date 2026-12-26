@@ -19164,24 +19164,48 @@
     const readout=zoomRail?.querySelector("#romb-zoom-readout");
     const fractionBox=readout?.firstElementChild ? readout.getBoundingClientRect() : zoomBox;
     const zoomInset=zoomBox?.width ? Math.max(0,width-Math.min(zoomBox.left,fractionBox.left)+4) : 0;
-    const dockBoxes = topTabs.some(t => t.edge === "bottom")
+    const mobileTabs=flushTabs && root.classList.contains("romb-draft-mobile") && matchMedia("(pointer:coarse)").matches;
+    const target=44;
+    // Recompute overflow without changing the edge or position saved by a drag.
+    for (const tab of topTabs) tab.layoutEdge=tab.edge;
+    const leftStart=Math.max(compact ? 76 : 40,cornerBottom);
+    const leftEndY=innerHeight/2-52;
+    const freeLeft=topTabs.some(t=>t.edge==="left") ? 0 : Math.max(0,Math.floor((leftEndY-leftStart)/target));
+    const dockBoxes = (mobileTabs || topTabs.some(t => t.edge === "bottom"))
       ? dockParts.map(part => part.getBoundingClientRect()).filter(box => box.width && box.height) : [];
+    const toolTop=mobileTabs && root.querySelector("#romb-hub-brand-anchor[data-frame-tools] > .romb-frame-alternate")?.getBoundingClientRect().top;
+    const bottomInset=Math.max(40,toolTop ? innerHeight-toolTop+2 : 0,...dockBoxes.map(box=>innerHeight-box.top));
     for(const edge of tabEdges){
-      const tabs=topTabs.filter(t=>t.edge===edge && (!rankPlayer?.focused || t.name==="levels" || t.name==="frames"));
+      let tabs=topTabs.filter(t=>t.layoutEdge===edge && (!rankPlayer?.focused || t.name==="levels" || t.name==="frames"));
       if(!tabs.length)continue;
       const side=sideEdge(edge), length=side?innerHeight:width;
       const pad=side?Math.min(40,length/6):0;
       // On narrow phones the tabs have a row below the title and transport.
-      const mobileTop=edge==="top" && root.classList.contains("romb-draft-mobile") && matchMedia("(pointer:coarse)").matches;
+      const mobileTop=edge==="top" && mobileTabs;
+      const spillLeft=edge==="left" && tabs.some(t=>t.edge!==edge);
+      const spillBottom=edge==="bottom" && tabs.some(t=>t.edge!==edge);
       const separateRow=mobileTop && compact;
       const spacing=flushTabs ? 0 : separateRow ? 1 : 3;
       const reserveJump=edge==="top" && !separateRow && (compact || mobileTop);
-      const end=length-pad-(reserveJump ? 52 : 0);
+      const end=spillLeft ? leftEndY : length-pad-(reserveJump ? 52 : spillBottom ? 40 : 0);
       const gap=edge==="top" && !separateRow ? editHistory?.bar.offsetWidth || 0 : 0;
       const leftEnd=(length-gap)/2-clearance, rightStart=length-leftEnd;
       const start=gap && !hubBox && !compact && !mobileTop ? Math.min(203,Math.floor(width*.22)) : pad;
-      const firstSlot=edge==="top" && !separateRow ? Math.max(start,titleEnd) :
+      const firstSlot=spillLeft ? leftStart : spillBottom ? 40 :
+        edge==="top" && !separateRow ? Math.max(start,titleEnd) :
         edge==="left" ? Math.max(start,Math.min(cornerBottom,length/2)) : start;
+      if (mobileTop) {
+        const capacity=gap ? Math.max(0,Math.floor((leftEnd-firstSlot)/target))+
+          Math.max(0,Math.floor((end-rightStart)/target)) : Math.floor((end-firstSlot)/target);
+        if (tabs.length>capacity) {
+          // Honour explicit positions before distributing the default tabs.
+          tabs.sort((a,b)=>Number(a.position===null)-Number(b.position===null) ||
+            topTabOrder.indexOf(a.name)-topTabOrder.indexOf(b.name));
+          const overflow=tabs.splice(Math.max(0,capacity));
+          overflow.forEach((tab,i)=>{ tab.layoutEdge=i<freeLeft ? "left" : "bottom"; });
+          if (!tabs.length) continue;
+        }
+      }
       let limit=Math.floor((end-firstSlot+spacing)/tabs.length)-spacing;
       if (gap) {
         // Leave room for the centred controls even if tabs have been moved by hand.
@@ -19193,21 +19217,25 @@
         }
       }
       // Only reduce when this edge lacks room. Keep one centre pixel.
-      const rows=clamp(Math.floor((limit*ratio+1)/2),1,depth);
+      const available=mobileTabs ? clamp(limit,1,target) : limit;
+      const rows=clamp(Math.floor((available*ratio+1)/2),1,depth);
       // The touch target is measured in CSS pixels, independently of the ink.
-      const span=mobileTop ? Math.min(44,limit) : (2*rows-1)/ratio;
+      const span=mobileTabs ? available : (2*rows-1)/ratio;
       for(const {button} of tabs){
         button.dataset.tabEdge=edge;
         button.style.setProperty("--tab-width",span+"px");
         button.style.setProperty("--tab-depth",rows/ratio+"px");
       }
       const pitch=span+spacing;
-      const rowWidth=pitch*topTabOrder.length-spacing, phaseOffset=topTabOrder.indexOf("phase")*pitch;
+      const order=mobileTabs ? topTabOrder.filter(name=>tabs.some(t=>t.name===name)) : topTabOrder;
+      const rowWidth=pitch*order.length-spacing, phaseOffset=order.indexOf("phase")*pitch;
       const phaseLeft=separateRow ? (width-rowWidth)/2+phaseOffset : compact ? end-rowWidth+phaseOffset : Math.max(203+phaseOffset,Math.round((width-pitch+spacing)*.4));
       for(const t of tabs) {
         t.width=span;
-        const offset=topTabOrder.indexOf(t.name)*pitch-phaseOffset;
-        t.left=t.position===null ? (hubPlayer ? Math.round(width/2-span-42) : phaseLeft+offset)
+        const slot=order.indexOf(t.name);
+        const offset=slot*pitch-phaseOffset;
+        const overflow=t.edge!==edge;
+        t.left=overflow ? firstSlot+slot*pitch : t.position===null ? (hubPlayer ? Math.round(width/2-span-42) : phaseLeft+offset)
           : Math.round(t.position*(length-t.width));
         if (rankPlayer?.focused && t.position===null) t.left=Math.round(256/ratio-span/2+(t.name==="frames" ? pitch : 0));
       }
@@ -19240,7 +19268,8 @@
         const atPlayer=edge==="bottom" && dockBoxes.some(box =>
           t.left < box.right && t.left + t.width > box.left &&
           box.bottom > innerHeight - rows/ratio && box.top < innerHeight);
-        const inset=atZoom?zoomInset:atPlayer?Math.max(35,depth/ratio):0;
+        const inset=atZoom?zoomInset:spillBottom ? bottomInset :
+          atPlayer?Math.max(35,depth/ratio):0;
         t.button.style.setProperty("--tab-inset",inset+"px");
         if (t.name==="builder") {
           const box=t.button.getBoundingClientRect();
@@ -19265,13 +19294,13 @@
     if(phaseTabGrid && phase){
       const w=phaseTabGrid.offsetWidth||90,h=phaseTabGrid.offsetHeight||90;
       const pos=dockTabPanel(phase.button,w,h);
-      if(!sideEdge(phase.edge) && workspace?.parentElement===phaseTabGrid){
+      if(!sideEdge(phase.layoutEdge) && workspace?.parentElement===phaseTabGrid){
         const tab=phase.button.getBoundingClientRect();
         const four=byId("romb-phases-4");
         if(four.offsetWidth)pos.x=clamp(tab.left+tab.width/2-four.offsetLeft-four.offsetWidth/2,
           0,Math.max(0,width-w));
       }
-      phaseTabGrid.dataset.tabEdge=phase.edge;
+      phaseTabGrid.dataset.tabEdge=phase.layoutEdge;
       phaseTabGrid.style.left=(pos.x+w/2)+"px";
       phaseTabGrid.style.top=pos.y+"px";
     }
@@ -19449,7 +19478,7 @@
     handle.addEventListener("pointerdown",event=>{
       if(event.button!==0 || !event.isPrimary || drag)return;
       moved=false;
-      drag={id:event.pointerId,x:event.clientX,y:event.clientY,start:tab.left,edge:tab.edge,position:tab.position};
+      drag={id:event.pointerId,x:event.clientX,y:event.clientY,start:tab.left,edge:tab.layoutEdge,preferred:tab.edge,position:tab.position};
       button.setPointerCapture(event.pointerId);
     });
     handle.addEventListener("pointermove",event=>{
@@ -19462,13 +19491,13 @@
       const distance={left:x,right:document.documentElement.clientWidth-x,top:y,bottom:innerHeight-y};
       // Keep the chosen edge at a corner until the pointer clears it.
       const nearest=tabEdges.reduce((a,b)=>distance[b]<distance[a]?b:a);
-      const edge=distance[nearest]+10<distance[tab.edge]?nearest:tab.edge;
+      const edge=distance[nearest]+10<distance[tab.layoutEdge]?nearest:tab.layoutEdge;
       const side=sideEdge(edge);
       move(edge,edge===drag.edge?drag.start+(side?dy:dx):(side?y:x)-tab.width/2);
     });
     handle.addEventListener("pointercancel",event=>{
       if(event.pointerId!==drag?.id)return;
-      tab.edge=drag.edge;tab.position=drag.position;drag=null;moved=false;placeTopTabs();
+      tab.edge=drag.preferred;tab.position=drag.position;drag=null;moved=false;placeTopTabs();
     });
     handle.addEventListener("lostpointercapture",event=>{
       if(event.pointerId!==drag?.id)return;
@@ -19480,9 +19509,9 @@
       if(!event.altKey || !direction)return;
       event.preventDefault();
       event.stopPropagation();
-      if(sideEdge(direction)!==sideEdge(tab.edge))
-        move(tab.edge,tab.left+(["left","top"].includes(direction)?-12:12));
-      else if(direction!==tab.edge)move(direction,tab.left);
+      if(sideEdge(direction)!==sideEdge(tab.layoutEdge))
+        move(tab.layoutEdge,tab.left+(["left","top"].includes(direction)?-12:12));
+      else if(direction!==tab.layoutEdge)move(direction,tab.left);
       else return;
       savePosition();
     });
@@ -24888,7 +24917,7 @@
   }
 
   function upperPlayerStart() {
-    const row=root.classList.contains("romb-draft-mobile") && topTabs.find(tab=>tab.edge==="top");
+    const row=root.classList.contains("romb-draft-mobile") && topTabs.find(tab=>tab.layoutEdge==="top");
     return row ? row.button.getBoundingClientRect().bottom : 0;
   }
 
@@ -24909,24 +24938,33 @@
       levels ? levels.getBoundingClientRect().bottom : 0);
     const bottom = Math.min(innerHeight, lower, dock.height ? dock.top : innerHeight,
       y + (viewport?.height ?? host.innerHeight));
-    const cx = (left + right) / 2, cy = (top + bottom) / 2;
-    // The two sides must remain usable next to the zoom rail at normal scale.
-    const rail = frame ? host.document.getElementById("hubSceneViewButtons") : byId("romb-view-group");
-    let stepRight = right;
-    const railY = cy + (offset?.top ?? 0);
-    // The lens and exact-scale diamonds protrude from the main column.
-    for (const control of frame ? [rail] : [rail, byId("romb-lens"), byId("romb-exact")]) {
-      const box = control?.getBoundingClientRect();
-      if (!box?.width || box.top > railY + 44/scale || box.bottom < railY - 44/scale) continue;
-      const edge = box.left - (offset?.left ?? 0);
-      if (edge > left + 132/scale && edge < stepRight) stepRight = edge - 2/scale;
+    const cy=(top+bottom)/2;
+    const base=Math.max(0,Math.min(44/scale,(right-left)/4,(bottom-top)/4));
+    // The rail floats above the step target. Extend the triangle behind
+    // the visible controls so their transparent corners are usable too.
+    let forwardY=cy, forwardDepth=base;
+    const lens=frame ? host.document.querySelector('#hubSceneViewButtons [data-hub-view="lens"]') : byId("romb-lens");
+    const minus=frame ? host.document.querySelector('#hubSceneViewButtons [data-hub-view="minus"]') : byId("romb-zoom-out");
+    const boxes=[];
+    for (const control of [lens,minus]) {
+      const box=control?.getBoundingClientRect();
+      if (!box?.width || !box.height) continue;
+      const px=box.left-(offset?.left ?? 0), py=(box.top+box.bottom)/2-(offset?.top ?? 0);
+      if (px>=right || px+box.width<=left || py<top || py>bottom) continue;
+      if (host.getComputedStyle(control).visibility==="visible") boxes.push({px,py});
     }
-    // A half diamond is 88 × 44 screen pixels. Only shrink on a sliver of field.
-    const depth = Math.max(0, Math.min(44/scale, (stepRight-left)/4, (bottom-top)/4));
-    const anchors = {back:[left,cy], forward:[stepRight,cy], upper:[cx,top], play:[cx,bottom]};
+    if (base && boxes.length) {
+      const limit=Math.min((right-left)*.4,(bottom-top)/2,128/scale);
+      const mid=boxes.reduce((sum,box)=>sum+box.py,0)/boxes.length;
+      forwardY=clamp(mid,top+limit,bottom-limit);
+      forwardDepth=Math.min(limit,Math.max(base,...boxes.map(({px,py})=>
+        right-px+Math.abs(py-forwardY)+16/scale)));
+    }
     for (const button of fieldActionButtons) {
-      const zone = button.parentElement;
-      const [px,py] = anchors[zone.hasAttribute("data-upper-zone") ? "upper" : button.dataset.rombFieldAction];
+      const zone=button.parentElement;
+      const side=zone.dataset.lowerZone;
+      if (!side) continue;
+      const [px,py,depth]=side==="back" ? [left,cy,base] : [right,forwardY,forwardDepth];
       if (zone.hidden !== (depth === 0)) zone.hidden = depth === 0;
       if (!depth) continue;
       const style = `--romb-zone-left:${px}px;--romb-zone-top:${py}px;--romb-edge-depth:${depth}px;--romb-edge-rim:${5/scale}px`;
@@ -24948,7 +24986,7 @@
           lowerActionLimit(rect.bottom,innerHeight));
       });
     };
-    // Move just the four buttons while panning an enlarged page, even on pause.
+    // Only step areas follow a pinch or pan. Play diamonds stay with the drawing.
     for (const target of [window,window.visualViewport]) {
       target?.addEventListener("resize",updateEdges,{passive:true});
       target?.addEventListener("scroll",updateEdges,{passive:true});
@@ -25018,7 +25056,7 @@
     // Continue only the two lower edges hidden behind the player strip.
     // Use the same width and stretch as the large play button, in viewport pixels.
     let playEdges = "";
-    if (!edgeMode && draftTwo && !sideWorkspace && diameter > 0 && dock?.height && playEnd > dock.top) {
+    if (draftTwo && !sideWorkspace && diameter > 0 && dock?.height && playEnd > dock.top) {
       const rise = Math.min(lowerHeight / 2, playEnd - dock.top);
       const run = rise * diameter / lowerHeight;
       playEdges = `M${axis-run} ${playEnd-rise} L${axis} ${playEnd} L${axis+run} ${playEnd-rise}`;
@@ -25044,8 +25082,9 @@
     fieldActions.hidden = false;
     fieldStage.toggleAttribute("data-romb-field-actions", !sideWorkspace);
     if (edgeMode) positionMobileEdges(physical, dock, rowBottom, sideEnd);
-    else for (const button of fieldActionButtons) {
+    for (const button of fieldActionButtons) {
       const zone = button.parentElement;
+      if (edgeMode && zone.dataset.lowerZone) continue;
       const upper=zone.hasAttribute("data-upper-zone");
       const [x,y,edge,end] = zones[upper ? "upper" : button.dataset.rombFieldAction];
       const width = edge - x, height = end - y;
@@ -25622,6 +25661,7 @@
       new ResizeObserver(() => {
         railTop = preferredTop;
         keepRailPosition();
+        if (fieldActions?.hasAttribute("data-mobile-edges")) redraw();
       }).observe(rail);
     }
     window.addEventListener("resize", keepRailPosition);
@@ -30203,7 +30243,7 @@
     frameFillEnabled=draftTwo && mainTab && !hubFour && !hubScene && !scenePlayer && !inline;
     updateBrandFramePresentation = RhombTransport.mountBrand({
       host, byId, draftTwo:modernTransport, branded:mainTab || modernTransport,
-      controls:mountRhombTransport(), mountStrobeShortcuts, syncFrameSlider,
+      controls:mountRhombTransport(), mountStrobeShortcuts, syncFrameSlider, frameToolsMedia:mobileDraft,
       onFrameGuide(setBottom) { setFrameGuideBottom = setBottom; },
       fieldBoard:mainTab || hubPlayer ? fieldBoard : null,
       getFrames() {
@@ -30216,7 +30256,7 @@
           // The two wings extend outside the centre anchor on wide screens.
           dockParts.push(brandAnchor, ...brandAnchor.querySelectorAll("#romb-hub-brand-left,#romb-hub-brand-right"));
           const dockResize = new ResizeObserver(() => {
-            if (topTabs.some(t => t.edge === "bottom")) placeTopTabs();
+            if (topTabs.some(t => t.layoutEdge === "bottom")) placeTopTabs();
           });
           dockParts.forEach(part => dockResize.observe(part));
         }
@@ -30229,6 +30269,7 @@
           groupsJump.setAttribute("aria-label", groupsJump.title);
           groupsJump.addEventListener("click", () => {
             if (zen) leaveZen?.();
+            if (root.dataset.workspace==="motion" && !root.hasAttribute("data-main-groups")) toggleWorkspaceGroups();
             root.querySelector(".romb-draft-controls")?.scrollIntoView({block:"start", behavior:"instant"});
           });
           brandAnchor.append(groupsJump);
@@ -30731,7 +30772,10 @@
         fieldJump.type = "button";
         fieldJump.className = "romb-mobile-field-jump";
         fieldJump.textContent = "Поле";
-        fieldJump.addEventListener("click", () => fieldBoard.scrollIntoView({block:"start", behavior:"instant"}));
+        fieldJump.addEventListener("click", () => {
+          if (root.dataset.workspace==="motion" && root.hasAttribute("data-main-groups")) toggleWorkspaceGroups();
+          fieldBoard.scrollIntoView({block:"start", behavior:"instant"});
+        });
         title.after(fieldJump);
         placeDraftControls = () => {
           const inFlow = mobileDraft.matches && !zen;

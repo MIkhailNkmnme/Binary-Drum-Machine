@@ -174,3 +174,9 @@ body.hubShardUI:not(.hubSidebarCollapsed) #hubSidebarMenu .hubShardControl > .hu
 #hubSceneViewButtons button[data-hub-view]:not([data-hub-view="digits"]):is(:hover,:focus-visible,:active,[aria-pressed="true"]) polygon:first-child { stroke:#fff; }
 #hubSceneViewButtons button[data-hub-view]:not([data-hub-view="digits"]):is(:active,[aria-pressed="true"]) polygon + polygon { visibility:visible; }
 #hubSceneViewButtons button[data-hub-view]:not([data-hub-view="digits"]):focus-visible polygon:first-child { stroke-dasharray:4 2; }
+
+/* The gaps between diamonds belong to the step area in the scene below. */
+@media (pointer:coarse), (max-width:640px) {
+  #hubSceneViewButtons {pointer-events:none}
+  #hubSceneViewButtons button {pointer-events:auto}
+}

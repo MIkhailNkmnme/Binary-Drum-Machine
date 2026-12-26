@@ -1151,15 +1151,12 @@
 }
 @keyframes romb-pause-bars {50% {opacity:.18}}
 
-/* A single inward-facing half diamond. Rotate the hit area and both
-   sloping edges together about the midpoint of the open base. */
-#romb-field-actions[data-mobile-edges] .romb-field-action-zone { --romb-edge-angle:180deg; }
-#romb-field-actions[data-mobile-edges] [data-upper-zone] { --romb-edge-angle:0deg; }
+/* Only the side steps are half diamonds. Play uses the space up to the field. */
 #romb-field-actions[data-mobile-edges] [data-lower-zone="back"] { --romb-edge-angle:-90deg; }
 #romb-field-actions[data-mobile-edges] [data-lower-zone="forward"] { --romb-edge-angle:90deg; }
-#romb-field-actions[data-mobile-edges] .romb-field-shade,
-#romb-field-actions[data-mobile-edges] .romb-field-action::before { display:none; }
-#romb-field-actions[data-mobile-edges] .romb-field-action {
+#romb-field-actions[data-mobile-edges] [data-lower-zone] .romb-field-shade,
+#romb-field-actions[data-mobile-edges] [data-lower-zone] .romb-field-action::before { display:none; }
+#romb-field-actions[data-mobile-edges] [data-lower-zone] .romb-field-action {
   z-index:8;
   width:calc(2 * var(--romb-edge-depth)); height:var(--romb-edge-depth);
   margin:0 0 0 calc(-1 * var(--romb-edge-depth)); box-sizing:border-box;
@@ -1168,13 +1165,63 @@
   background:rgb(var(--romb-mark-ink,var(--romb-zone-ink)) / 3%);
   opacity:1; touch-action:var(--romb-touch-drag,pinch-zoom);
 }
-#romb-field-actions[data-mobile-edges] .romb-field-action::after {
+#romb-field-actions[data-mobile-edges] [data-lower-zone] .romb-field-action::after {
   content:""; position:absolute; inset:0; pointer-events:none;
   width:auto; height:auto; border:0; transform:none;
   background:rgb(var(--romb-mark-ink,var(--romb-zone-ink)) / var(--romb-tint-outline));
   clip-path:polygon(0 0,var(--romb-edge-rim) 0,50% calc(100% - var(--romb-edge-rim)),
     calc(100% - var(--romb-edge-rim)) 0,100% 0,50% 100%);
 }
-#romb-field-actions[data-mobile-edges] .romb-field-action:is(:active,:focus-visible) {
+#romb-field-actions[data-mobile-edges] [data-lower-zone] .romb-field-action:is(:active,:focus-visible) {
   background:rgb(var(--romb-mark-ink,var(--romb-zone-ink)) / 24%);
+}
+
+/* Leave the space between the zoom diamonds open for stepping. */
+@media (pointer:coarse), (max-width:640px) {
+  #rhomb-pendulum #romb-view-group .romb-zoom-rail > [data-romb-zoom] {
+    clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  }
+  #rhomb-pendulum.romb-draft-mobile[data-workspace="motion"] #romb-main-groups {display:none}
+}
+
+@media (pointer:coarse) {
+  #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge="bottom"]::after {
+    width:calc(2 * var(--tab-depth) - var(--serp-dot));
+    margin-inline:auto;
+  }
+  #rhomb-pendulum.romb-draft-mobile .romb-top-tab:is([data-tab-edge="left"],[data-tab-edge="right"])::after {
+    height:calc(2 * var(--tab-depth) - var(--serp-dot));
+    margin-block:auto;
+  }
+}
+
+/* Outside the measured frame track, above the step and speed controls. */
+#rhomb-pendulum #romb-hub-brand-anchor[data-frame-tools] {
+  --frame-tool-size:36px;
+  & > :is(.romb-frame-alternate,.romb-pass-slot) {
+    position:absolute; z-index:8; bottom:calc(100% + 16px);
+    width:var(--frame-tool-size); height:var(--frame-tool-size);
+    display:grid; margin:0; padding:0; border:0; box-sizing:border-box;
+    pointer-events:auto; touch-action:manipulation;
+    clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  }
+  & > .romb-pass-slot {
+    left:min(calc(100% - var(--frame-tool-size)),calc(var(--frame-tool-end) + 2px));
+  }
+  & > #romb-adjacent-loop {
+    left:max(0px,calc(var(--frame-tool-start) - var(--frame-tool-size) - 2px));
+    isolation:isolate; visibility:inherit; background:#90bbd3; color:#d4efff; cursor:pointer;
+    &::before {
+      content:""; position:absolute; inset:1.5px; z-index:-1;
+      background:#101a24; clip-path:inherit;
+    }
+    & svg {width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:1.7; pointer-events:none}
+    &:is(:hover,:focus-visible) {background:white}
+    &:is([aria-pressed=true],:active) {background:#ffe45e; color:#ffe45e}
+    &:disabled {opacity:.4; cursor:default}
+  }
+  & :is(#romb-adjacent-loop,#romb-pass-diamond):is([aria-pressed=true],:active)::after {
+    content:""; position:absolute; inset:8px; transform:rotate(45deg);
+    border:1px solid currentColor; pointer-events:none;
+  }
 }
