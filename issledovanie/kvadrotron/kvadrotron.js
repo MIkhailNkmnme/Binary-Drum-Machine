@@ -1,4 +1,4 @@
-// Кватроскоп v0.055 · таблица и пространственные проекции.
+// Кватроскоп v0.056 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -275,7 +275,17 @@ rowSlider.onkeydown=e=>{
  commitRows(e.key===' '&&!e.shiftKey?toggledRow(rowCursor):intervalRows(rowAnchor,rowCursor,e.ctrlKey||e.metaKey));
 };
 rowAll.onclick=()=>{cancelRows();commitRows(null)};
+const rowPresets=[4,8,16,32,64,128,256];
+let rowClickTimer=0;
+function cancelRowClick(){
+ clearTimeout(rowClickTimer);rowClickTimer=0;
+}
+function cycleRowCount(){
+ cancelRowClick();
+ resizeRows(rowPresets.find(n=>n>rowLimit)??rowPresets[0]);
+}
 function editRowCount(){
+ cancelRowClick();
  rowInput.focus({preventScroll:true});rowInput.select();
 }
 rowInput.onfocus=()=>rowInput.select();
@@ -294,13 +304,16 @@ host.addEventListener('click',e=>{
 host.addEventListener('pointerdown',e=>{
  draggedNumber=null;
  const field=e.target.closest('input[type=number]:enabled');
+ const secondTap=!!rowClickTimer&&field===rowInput;
+ if(rowClickTimer&&field!==rowInput)cycleRowCount();
  if(!field||field.readOnly||numberDrag||e.button!==0||!e.isPrimary)return;
  e.preventDefault();
+ if(secondTap)cancelRowClick();
  if(document.activeElement!==field&&host.contains(document.activeElement))document.activeElement.blur();
- const min=Number(field.min),max=Number(field.max),step=Number(field.step)||1;
+ const min=Number(field.min),max=field===rowInput?rowPresets[rowPresets.length-1]:Number(field.max),step=Number(field.step)||1;
  const value=Number.isFinite(field.valueAsNumber)?field.valueAsNumber:min;
  numberDrag={field,id:e.pointerId,x:e.clientX,y:e.clientY,axis:null,unit:e.pointerType==='touch'?8:5,
-  original:field.value,min,max,step,start:Math.min(max,Math.max(min,Math.round(value)))};
+  original:field.value,min,max,step,secondTap,start:Math.min(max,Math.max(min,Math.round(value)))};
  field.setPointerCapture(e.pointerId);
 });
 function moveNumber(e){
@@ -329,6 +342,9 @@ function finishNumber(e){
  if(field.hasPointerCapture(d.id))field.releasePointerCapture(d.id);
  if(e.type!=='pointerup'){
   field.value=d.original;
+ }else if(!d.axis&&field===rowInput){
+  if(d.secondTap)editRowCount();
+  else rowClickTimer=setTimeout(cycleRowCount,280);
  }else if(!d.axis){
   field.focus({preventScroll:true});field.select();
  }else if(field.value!==d.original){
@@ -339,6 +355,7 @@ host.addEventListener('pointermove',moveNumber);
 for(const type of ['pointerup','pointercancel','lostpointercapture'])host.addEventListener(type,finishNumber);
 window.addEventListener('blur',finishNumber);
 window.addEventListener('keydown',e=>{
+ if(rowClickTimer)cancelRowClick();
  if(!numberDrag||e.key!=='Escape')return;
  e.preventDefault();e.stopImmediatePropagation();finishNumber(e);
 },true);
@@ -3961,7 +3978,7 @@ function activateAt(el,pt){
  }
  if(rowTrack.contains(el)&&!el.closest('button')){
   const b=rowInput.getBoundingClientRect();
-  if(pt.clientX>=b.left&&pt.clientX<=b.right)editRowCount();
+  if(pt.clientX>=b.left&&pt.clientX<=b.right)cycleRowCount();
   else{
    rowSlider.focus({preventScroll:true});rowCursor=rowAnchor=rowsAt(pt.clientX,pt.clientY);
    commitRows(toggledRow(rowCursor));
