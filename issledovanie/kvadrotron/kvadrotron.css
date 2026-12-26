@@ -1,4 +1,4 @@
-/* Кватроскоп v0.063 · таблица и пространственные виды. */
+/* Кватроскоп v0.064 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -162,12 +162,12 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25[data-buttons="32"] .btn{font-size:10px}
 #scale-squares-25[data-buttons="32"] .btn>span{display:none}
 #scale-squares-25[data-buttons="128"] .btn svg{width:32px;height:32px}
-#sq-views-panel,#sq-rotation-panel{width:max-content;left:0;top:0}
-#sq-views-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 28px)/11))}
-#sq-views-panel:not([data-attached]){--attached-width:100vw}
+#sq-views-panel,#sq-shapes-panel,#sq-rotation-panel{width:max-content;left:0;top:0}
+#sq-views-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 18px)/8))}
+#sq-shapes-panel{--button:min(var(--view-size),calc((var(--attached-width,100vw) - 6px)/3))}
+#sq-shapes-toggle,#sq-shapes-panel{--link-color:#eda8d6}
 #sq-rotation-toggle,#sq-rotation-panel{--link-color:#85e1d7}
 #sq-rotation-panel{--button:clamp(16px,calc((var(--attached-width,100vw) - 16px)/6),var(--view-size))}
-#sq-rotation-panel:not([data-attached]){--attached-width:100vw}
 #sq-lock svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
 
 .sq-panel[data-panel="settings"]{width:calc(10 * var(--cell) + 9 * var(--group-gap));right:0;top:0;--c:#c6b6ff}
@@ -309,7 +309,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 .sq-view-pair:nth-child(4){--c:#ffce80}
 #scale-squares-25 #sq-diamond-turn{font:600 clamp(7px,calc(var(--button) * .36),24px)/1 system-ui;color:var(--c)}
 .sq-view-pair:nth-child(6){--c:#83deac}
-.sq-view-pair:nth-child(7){--c:#eda8d6}
+#sq-shapes-panel .sq-view-shapes{--c:#eda8d6}
 #sq-spin-tools{--c:#85e1d7;align-items:center}
 #sq-speed-scale{
  --mark:50%;--meter-height:clamp(16px,calc(var(--button)*.5),22px);
@@ -519,9 +519,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  #scale-squares-25[data-buttons="32"] .btn:is([data-size],[data-solo],#sq-enter){font-size:9px}
 }
 /* Если кнопки не помещаются, свайп прокручивает ряд. */
-:is(#controls-levels,#controls-build,#controls-section)[data-scroll-x] .sq-options,#controls-views[data-scroll-x] .viz-row{touch-action:pan-x;justify-content:start}
-:is(#controls-levels,#controls-build,#controls-section)[data-scroll-y] .sq-options,#controls-views[data-scroll-y] .viz-row{touch-action:pan-y;justify-content:start}
-:is(#controls-levels,#controls-build,#controls-section)[data-scroll-y][data-scroll-x] .sq-options,#controls-views[data-scroll-y][data-scroll-x] .viz-row{touch-action:pan-x pan-y}
+:is(#controls-levels,#controls-build,#controls-section)[data-scroll-x] .sq-options,:is(#controls-views,#controls-shapes)[data-scroll-x] .viz-row{touch-action:pan-x;justify-content:start}
+:is(#controls-levels,#controls-build,#controls-section)[data-scroll-y] .sq-options,:is(#controls-views,#controls-shapes)[data-scroll-y] .viz-row{touch-action:pan-y;justify-content:start}
+:is(#controls-levels,#controls-build,#controls-section)[data-scroll-y][data-scroll-x] .sq-options,:is(#controls-views,#controls-shapes)[data-scroll-y][data-scroll-x] .viz-row{touch-action:pan-x pan-y}
 @media (max-width:1080px), (max-height:530px){
  #controls-levels[data-scroll-y] .sq-row-count{top:0;z-index:2}
  #scale-squares-25:is([data-buttons="64"],[data-buttons="128"]) :is([data-panel="levels"],[data-panel="build"],[data-panel="section"]){max-width:calc(100% - 38px)}
@@ -795,30 +795,30 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-scale-toggle,[data-panel="scale"]{--link-color:#ffd975}
 #sq-gear,#sq-settings{--link-color:#c6b6ff}
 #sq-parts-toggle,#sq-parts{--link-color:#83dece}
-#sq-views-panel [data-mode="grid"]{--c:#9ed2ff}
+#sq-shapes-panel [data-mode="grid"]{--c:#9ed2ff}
 /* Переход в таблицу остаётся у значка группы. Скрытая часть не ловит нажатия. */
 .sq-switch-view{order:-1}
-#sq-views-panel[data-from-right] .sq-switch-view{order:1}
-#scale-squares-25[data-table] #sq-views-panel .sq-view-pair:not(.sq-switch-view){visibility:hidden}
-#scale-squares-25[data-table] #sq-views-panel{clip-path:inset(0 calc(100% - var(--button)) 0 0)}
-#scale-squares-25[data-table] #sq-views-panel[data-from-right]{clip-path:inset(0 0 0 calc(100% - var(--button)))}
-#scale-squares-25[data-table] #sq-views-panel::after{width:var(--button)}
-#scale-squares-25[data-table] #sq-views-panel[data-from-right]::after{left:auto}
+#sq-shapes-panel[data-from-right] .sq-switch-view{order:1}
+#scale-squares-25[data-table] #sq-shapes-panel .sq-view-pair:not(.sq-switch-view){visibility:hidden}
+#scale-squares-25[data-table] #sq-shapes-panel{clip-path:inset(0 calc(100% - var(--button)) 0 0)}
+#scale-squares-25[data-table] #sq-shapes-panel[data-from-right]{clip-path:inset(0 0 0 calc(100% - var(--button)))}
+#scale-squares-25[data-table] #sq-shapes-panel::after{width:var(--button)}
+#scale-squares-25[data-table] #sq-shapes-panel[data-from-right]::after{left:auto}
 #scale-squares-25 #sq-views-panel #sq-lock[aria-pressed=true]{border-color:#ffd975;color:#ffd975;box-shadow:inset 0 0 0 1px #ffd975}
-#scale-squares-25 #sq-views-panel [data-shape][aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--c)}
+#scale-squares-25 #sq-shapes-panel [data-shape][aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--c)}
 #scale-squares-25 #sq-views-panel button:disabled,#scale-squares-25 #sq-rotation-panel button:disabled{cursor:default}
 #sq-corner button span{display:none}
-#sq-views-panel .sq-view-pair{gap:var(--group-gap)}
-#sq-views-panel button span{display:none}
-#scale-squares-25 #sq-views-panel button svg{width:min(55%,32px);height:min(55%,32px)}
-#scale-squares-25 #sq-views-panel button{gap:0}
+:is(#sq-views-panel,#sq-shapes-panel) .sq-view-pair{gap:var(--group-gap)}
+:is(#sq-views-panel,#sq-shapes-panel) button span{display:none}
+#scale-squares-25 :is(#sq-views-panel,#sq-shapes-panel) button svg{width:min(55%,32px);height:min(55%,32px)}
+#scale-squares-25 :is(#sq-views-panel,#sq-shapes-panel) button{gap:0}
 #scale-squares-25 #sq-rotation-panel #sq-diamond-turn{color:#ffce80;cursor:pointer;white-space:nowrap}
 #scale-squares-25 #sq-rotation-panel #sq-diamond-turn[data-digits="4"]{font-size:clamp(6px,calc(var(--button)*.3),24px)}
 #scale-squares-25 #sq-rotation-panel #sq-diamond-turn[data-digits="5"]{font-size:clamp(5px,calc(var(--button)*.26),24px)}
 #sq-spin-speed::-webkit-inner-spin-button{appearance:none}
 
 #sq-corner [aria-controls]{--c:var(--link-color)}
-#scale-squares-25 #sq-views-panel:not([data-linked]) .sq-view-pair button[aria-pressed=false]{
+#scale-squares-25 :is(#sq-views-panel,#sq-shapes-panel):not([data-linked]) .sq-view-pair button[aria-pressed=false]{
  border-color:#34485c
 }
 .sq-panel[data-linked]::after{
@@ -934,12 +934,12 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 .sq-view-pair:empty{display:none}
 #scale-squares-25[data-zen] #sq-perimeter #sq-zen{opacity:.48}
 @media(pointer:coarse){#scale-squares-25 #sq-perimeter button[data-origin=rail]{width:40px;height:40px}}
-#scale-squares-25 :is(#sq-corner,#sq-views-panel,#sq-rotation-panel,#sq-rail,#sq-perimeter) button[data-origin],
+#scale-squares-25 :is(#sq-corner,#sq-views-panel,#sq-shapes-panel,#sq-rotation-panel,#sq-rail,#sq-perimeter) button[data-origin],
 #scale-squares-25 #sq-rail #sq-axes[aria-pressed],
 #scale-squares-25 #sq-rail #sq-parts-toggle[aria-expanded]{
  background:#101820;color:var(--foreground);border-color:#34485c
 }
-#scale-squares-25 :is(#sq-corner,#sq-views-panel,#sq-rotation-panel,#sq-rail,#sq-perimeter) button[data-origin]:is([aria-pressed=true],[aria-expanded=true],:hover),
+#scale-squares-25 :is(#sq-corner,#sq-views-panel,#sq-shapes-panel,#sq-rotation-panel,#sq-rail,#sq-perimeter) button[data-origin]:is([aria-pressed=true],[aria-expanded=true],:hover),
 #scale-squares-25 #sq-rail :is(#sq-axes,#sq-parts-toggle):is([aria-pressed=true],[aria-expanded=true],:hover){
  background:#101820;color:var(--c);border-color:var(--c)
 }
@@ -959,11 +959,15 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25[data-buttons="32"] :is([data-panel=levels],[data-panel=build],[data-panel=section]):not([data-attached]){
  --button:min(32px,calc((100vw - 56px)/12))
 }
-#sq-views-panel:not([data-attached]),#sq-rotation-panel:not([data-attached]){
+:is(#sq-views-panel,#sq-shapes-panel,#sq-rotation-panel):not([data-attached]){
  --attached-width:calc(100vw - 66px)
 }
 @media(max-width:568px){
  #scale-squares-25 .sq-field-title{left:36px}
+}
+/* В узком окне девять кнопок двух групп делят вторую строку. */
+:is(#sq-shapes-panel,#sq-rotation-panel)[data-docked]:not([data-attached]){
+ --button:min(var(--view-size),calc((100vw - 124px)/9))
 }
 #sq-section-panel[data-from-right] #sq-cut{order:1}
 #sq-section-panel[data-from-bottom] #sq-cut-bar{order:1}

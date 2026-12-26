@@ -1,4 +1,4 @@
-// Кватроскоп v0.063 · таблица и пространственные проекции.
+// Кватроскоп v0.064 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -13,7 +13,7 @@ function syncDepth(){
 }
 const shapeButtons=[...host.querySelectorAll('[data-shape]')];
 const axesButton=host.querySelector('#sq-axes');
-const rotationToggle=host.querySelector('#sq-rotation-toggle');
+const spatialToggles=host.querySelectorAll('#sq-views-toggle,#sq-rotation-toggle');
 const fieldToggle=host.querySelector('#sq-scale-toggle');
 let shape='cross',showAxes=true;
 const lockButton=host.querySelector('#sq-lock');
@@ -3508,7 +3508,7 @@ function zoomUI(){
  syncSpin();
  leftToggle.hidden=spatial;
  home.hidden=axesButton.hidden=choices.hidden=!spatial;
- if(rotationToggle.hidden===spatial)rotationToggle.hidden=!spatial;
+ for(const toggle of spatialToggles)if(toggle.hidden===spatial)toggle.hidden=!spatial;
  zoomPane.toggleAttribute('data-fit',zoom===1);
  axesButton.setAttribute('aria-pressed',String(spatial&&showAxes));
  scroller.hidden=spatial||!!zoom;zoomPane.hidden=spatial||!zoom;
