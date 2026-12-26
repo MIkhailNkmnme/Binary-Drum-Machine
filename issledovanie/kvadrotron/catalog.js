@@ -5,9 +5,12 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=080';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=081';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
+ id('sq-example-atlas').href=home+'#atlas';
+ id('sq-atlas-full').href=home+'#atlas';
+ id('sq-example-frames').href=home+'#frames';
  id('sq-example').href=home+'#iso16';
  id('sq-example-strobe').href=home+'#strobe4';
  id('sq-example-solid').href=home+'#solid4';
@@ -49,11 +52,19 @@ const kvCatalog=(()=>{
   return state;
  }
  let initial=null,badLink=false;
- const examples=['#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const examples=['#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'original'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
     frameMasks:[3,0,0,0,0,0,0,0],stepMode:'half',rule:'any',showAxes:true,faceOpacity:1}}};
+  if(location.hash==='#atlas'||location.hash==='#frames'){
+   const atlas=location.hash==='#atlas';
+   initial.name=atlas?'Карта рамок 1–256':'Кадропуск · Все уровни';
+   const zoom=innerWidth>=1200&&innerHeight>=800?2:1;
+   Object.assign(initial.build.modelContent,{mode:'grid',zoom,rowLimit:256,solidBits:true,allFrames:true,
+    fold:atlas,frameMasks:Array(9).fill(3),target:256,showAxes:false});
+   if(atlas)initial.build.gallery={mapKind:'atlas',mapLayout:'all'};
+  }
   if(location.hash==='#maps16'||location.hash==='#views16'){
    const views=location.hash==='#views16';
    initial.name=views?'Ракурсы · 16 рядов':'Уровни · 16 рядов';
@@ -115,6 +126,21 @@ const kvCatalog=(()=>{
    resume=record.state;
  }catch{}
  const api={initial,resume,start:resume??initial,positions:{}};
+ // В отдельной вкладке произвольный размер занимает место следующей степени двойки.
+ function levelsFor(n){
+  const levels=[1,2,4,8,16,32,64,128,256];
+  if(Number.isInteger(n)&&n>=1&&n<=256)levels[levels.findIndex(s=>s>=n)]=n;
+  return levels;
+ }
+ api.levels=levelsFor(api.start?.build.modelContent.atlasSize);
+ api.frameLink=(n,antiFrame)=>{
+  const data=capture(),m=data.build.modelContent;
+  data.name='Рамка '+n+'×'+n;
+  Object.assign(m,{mode:'grid',fold:false,overview:false,atlasSize:n,target:n,allFrames:true,antiFrame,solidBits:true,
+   frameMasks:levelsFor(n).map(s=>s===n?3:0),zoom:1,zx:m.rowLimit,zy:0,pan2:{x:0,y:0,left:0},
+   marksOnly:false,markMask:0,viewLocked:false,reflect:false,growDown:false,cutOn:false,branches:[],placements:[]});
+  return home+prefix+encode(data);
+ };
  function entries(){
   const saved=JSON.parse(localStorage.getItem(storage)||'[]');
   if(!Array.isArray(saved))throw Error();

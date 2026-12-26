@@ -12,7 +12,7 @@ const kvPalette=(()=>{
   const end=rgb(b);
   return toHex(rgb(a).map((n,i)=>n+(end[i]-n)*t));
  }
- const levels=[1,2,4,8,16,32,64,128,256];
+ const levels=kvCatalog.levels;
  const parts={frame:'Рамка',fill:'Фон',one:'Бит 1',zero:'Бит 0',field:'Поле'};
  const presets={original:{},gray:{},custom:{}};
  const fields={original:'#101820',gray:'#101010'};

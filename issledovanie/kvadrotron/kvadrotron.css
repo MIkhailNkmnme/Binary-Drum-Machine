@@ -1,4 +1,4 @@
-/* Кватроскоп v0.080 · таблица и пространственные виды. */
+/* Кватроскоп v0.081 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -742,6 +742,28 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-map-details label{display:flex;align-items:center;gap:5px}
 #sq-map-details input{width:58px}
 #sq-map-details #sq-info{flex:1 1 180px;font-size:11px}
+#sq-atlas-tools{display:flex;gap:2px;margin-left:4px;--c:#8cd5b1}
+#scale-squares-25 #sq-atlas-tools button{width:32px;height:32px;font-size:14px}
+#sq-atlas-details{
+ display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;grid-column:1;grid-row:-2;
+ padding:5px 8px;color:#afc6dc;background:var(--card);font:11px/1.4 system-ui;font-variant-numeric:tabular-nums
+}
+#sq-atlas-details strong{color:#8cd5b1}
+#sq-atlas-details a{color:#aed7ff;margin-left:auto}
+#sq-result[data-expanded] #sq-atlas-details{display:none}
+#sq-result[data-atlas-all] #sq-map-stage{grid-auto-rows:minmax(44px,1fr);gap:2px}
+#scale-squares-25 #sq-result[data-atlas-all] #sq-map-stage button{
+ justify-content:center;height:15px;padding:0 1px;font:10px/1 system-ui;font-variant-numeric:tabular-nums
+}
+#sq-result[data-atlas-all] #sq-map-stage small{display:none}
+#sq-result[data-atlas-all] #sq-map-stage article:hover{border-color:#8cd5b1}
+@media(max-width:680px){
+ #scale-squares-25 #sq-atlas-tools button{height:26px;width:26px}
+ #sq-atlas-tools{margin-left:0}
+ #sq-atlas-details{grid-column:1/-1;padding:3px 4px;gap:2px 7px}
+ #sq-result[data-atlas] #sq-map-side{grid-row:2}
+ #sq-result[data-atlas] #sq-map-nav{max-width:100%;overflow-x:auto}
+}
 #sq-result[data-expanded] #sq-map-stage{grid-column:1/-1;grid-row:2/-1}
 #sq-result[data-expanded] #sq-map-bar,#sq-result[data-expanded] #sq-map-side,
 #sq-result[data-expanded] #sq-map-details{display:none}
@@ -792,7 +814,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-cut-close{color:#ff8188}
 #sq-cut-reverse[aria-pressed=true] path:last-child{transform:rotate(180deg)}
 #sq-cut-handle:is(:hover,:focus-visible,:active) #sq-cut-normal path:first-of-type{fill:white}
-#scale-squares-25 .sq-bit[data-size="1"]{width:var(--unit)}
+#scale-squares-25 .sq-grid:not([data-frames]) .sq-bit[data-size="1"]{width:var(--unit)}
 #scale-squares-25 .sq-wash[data-size="1"][data-phase="1"]{background:var(--fill-one)}
 #scale-squares-25 .sq-wash[data-size="1"][data-phase="2"]{background:var(--fill-two)}
 #sq-plane span,#sq-cut-planes span{grid-column:span 3}

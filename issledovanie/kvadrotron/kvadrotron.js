@@ -1,4 +1,4 @@
-// Кватроскоп v0.080 · таблица и пространственные проекции.
+// Кватроскоп v0.081 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -460,7 +460,7 @@ for(const field of [dx,dy]){
  field.onblur=showSteps;
 }
 const anchoredUnits=()=>stepMode==='half'||(stepMode==='custom'&&stepX===1&&stepY===1);
-const sizes=[1,2,4,8,16,32,64,128,256];
+const sizes=kvCatalog.levels;
 const enter=host.querySelector('#sq-enter'),result=host.querySelector('#sq-result');
 const rule=host.querySelector('#sq-rule'),pickRow=host.querySelector('#sq-pick-row'),pickCol=host.querySelector('#sq-pick-col');
 const validRule=v=>['any','parity','half'].includes(v)?v:'any';
@@ -484,28 +484,36 @@ function levelMasks(values,defaults=[]){
 }
 const readMasks=m=>levelMasks(m?.frameMasks,[0,validMask(m?.boxMask,3),3]);
 let frameMasks=readMasks(null);
-// Два положения единицы внутри рамки 4×4. Содержимое исходной таблицы неизменно.
+// Для прежних построений до первого запуска остаётся геометрия версии 0.080.
 const strobe=host.querySelector('#sq-strobe');
 const strobePlay=host.querySelector('#sq-strobe-play'),solidButton=host.querySelector('#sq-solid');
-let antiFour=false,solidBits=false,strobeTimer=0;
-const oppositeOne=(size,bit)=>antiFour&&size===4&&bit===1;
+let allFrames=false,antiFrame=false,solidBits=false,strobeTimer=0;
+const frameLevel=size=>allFrames||size===4;
+const oppositeOne=(size,bit)=>antiFrame&&frameLevel(size)&&bit===1;
+const bitSpan=size=>size===1&&!allFrames?1:size/2;
+function useAllFrames(){
+ if(allFrames)return;
+ allFrames=true;
+ if(selectedFace)clearFace();
+ volumeData=null;assembly=null;
+}
 function stopStrobe(){
  clearInterval(strobeTimer);strobeTimer=0;
 }
 function syncStrobe(){
- strobe.disabled=!phasesFor(4);
- if(!visibleMask(sizes.indexOf(4)))stopStrobe();
+ strobe.disabled=topFrame()<0;
+ if(strobe.disabled)stopStrobe();
  solidButton.setAttribute('aria-pressed',String(solidBits));
  strobePlay.disabled=strobe.disabled;
  strobePlay.setAttribute('aria-pressed',String(!!strobeTimer));
- strobePlay.setAttribute('aria-label',strobeTimer?'Пауза кадров 4×4':'Пуск кадров 4×4 · Два кадра в секунду');
- strobe.setAttribute('aria-pressed',String(antiFour));
- strobe.setAttribute('aria-label','Кадропускатор 4×4 · Стробоскоп · Перенести единицы '+
-  (antiFour?'вниз влево':'вверх вправо')+' на один кадр');
+ strobePlay.setAttribute('aria-label',strobeTimer?'Пауза кадров':'Пуск кадров · Все включённые уровни, два кадра в секунду');
+ strobe.setAttribute('aria-pressed',String(antiFrame));
+ strobe.setAttribute('aria-label','Кадропускатор · На всех включённых уровнях перенести единицы '+
+  (antiFrame?'вниз влево':'вверх вправо')+' на один кадр');
 }
 strobe.onclick=()=>{
- stopStrobe();
- antiFour=!antiFour;
+ stopStrobe();useAllFrames();
+ antiFrame=!antiFrame;
  syncStrobe();renderFrames(true);save();
 };
 solidButton.onclick=()=>{
@@ -518,16 +526,11 @@ strobePlay.onclick=()=>{
  if(strobeTimer){
   stopStrobe();syncStrobe();save();return;
  }
- const i=sizes.indexOf(4);
- if(!visibleMask(i)){
-  frameMasks[i]=phasesFor(4);
-  if(!(layerMask&frameMasks[i]))applyLayers(layerMask|frameMasks[i]);
-  else applyFrames();
- }
+ if(!allFrames){useAllFrames();renderFrames(true);save()}
  // Смена кадров не заполняет историю отмены и не перестраивает скрытую таблицу.
  strobeTimer=setInterval(()=>{
   if(document.hidden||!overview.hidden||!result.hidden)return;
-  antiFour=!antiFour;syncStrobe();
+  antiFrame=!antiFrame;syncStrobe();
   if(mode==='grid'&&!zoom)renderFrames(true);
   else if(mode==='grid')scheduleZoom();
   else scheduleSpace();
@@ -842,7 +845,8 @@ function markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,view){
 }
 function restoreTools(m){
  stopStrobe();
- antiFour=m.antiFour===true;
+ allFrames=m.allFrames===true;
+ antiFrame=(m.antiFrame??m.antiFour)===true;
  solidBits=m.solidBits===true;
  restoreBranches(m);
  const savedParts=Array.isArray(m.placements)?m.placements:[];
@@ -872,7 +876,7 @@ function restoreTools(m){
  assembly=null;
 }
 function toolState(){
- return {antiFour,solidBits,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
+ return {allFrames,antiFrame,solidBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
   mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2]};
 }
 function copyLevels(){
@@ -1003,7 +1007,7 @@ mirrorHex.onkeydown=e=>{
 const controls=[];
 // По четыре четверти для каждого размера, независимо для обеих шахматок.
 const faceFills=Array(sizes.length*2).fill(4);
-const faceFill=(size,phase)=>faceFills[(phase-1)*sizes.length+Math.log2(size)]/4;
+const faceFill=(size,phase)=>faceFills[(phase-1)*sizes.length+sizes.indexOf(size)]/4;
 function restoreFaceFills(m){
  const common=[0,.25,.5,.75,1].includes(m.faceOpacity)?m.faceOpacity*4:4;
  for(const {fill} of controls){
@@ -1175,12 +1179,12 @@ function* squares(size,mask,first,last,raw=false,layout=frameLayout()){
  for(let block=1;block<=rowLimit;block++){
   const phase=block%2?1:2;
   const y=top+(block-1)*down;
-  if(y>last||y+size>rowLimit+1)break;
+  if(y>=last+1||y+size>rowLimit+1)break;
   if(y+size<=first||!(mask&phase))continue;
   // Уровень 2 соответствует одному ряду. Старшие уровни охватывают
   // ряды от предыдущего шага до нижней границы текущей рамки.
   const bottom=y+size-1;
-  const band={first:block===1?1:bottom-down+1,last:bottom+down>rowLimit?rowLimit:bottom};
+  const band={first:block===1?1:firstCenter(bottom-down+1),last:bottom+down>rowLimit?rowLimit:firstCenter(bottom)};
   if(!raw&&!visibleBandRow(band.first,band.last))continue;
   const leftEdge=mid-size/2-(block-1)*across;
   const pitch=anchored?1:2*across;
@@ -1208,8 +1212,9 @@ function clipTableRows(){
 }
 let tableStrips=[],editorFrame=false;
 function renderFrames(keepGeometry=false){
- tableStrips=[];editorFrame=antiFour;
+ tableStrips=[];editorFrame=antiFrame;
  grid.toggleAttribute('data-solid',solidBits);
+ grid.toggleAttribute('data-frames',allFrames);
  clipTableRows();
  if(!keepGeometry){assembly=null;volumeData=null}
  scheduleSpace();
@@ -1245,11 +1250,11 @@ function renderFrames(keepGeometry=false){
     wash.style.cssText='--x:'+x+';--y:'+(y-start)+';--size:'+size;
     fills.append(wash);
    }
-   const shift=oppositeOne(size,bit)?size/2:0;
+   const span=bitSpan(size),shift=oppositeOne(size,bit)?span:0;
    const high=Math.min(start+33,rowLimit+1,y+size-shift);
-   const low=size===1?y:!solidBits&&size>=64&&y===1&&high<=y+size/2?Math.max(start,y):Math.max(start,y+size/2-shift);
+   const low=!solidBits&&size>=64&&y===1&&high<=y+span?Math.max(start,y):Math.max(start,y+size-span-shift);
    if(high<=low)continue;
-   const glyph=size===1?1:stepMode==='custom'?Math.min(size/2,stepX,stepY):size/2;
+   const glyph=stepMode==='custom'?Math.min(span,stepX,stepY):span;
    const digit=document.createElement('span');
    digit.className=!solidBits&&size>=16?'sq-bit wide-bit':'sq-bit';digit.dataset.size=size;digit.dataset.phase=phase;
    if(!solidBits)digit.textContent=bit;
@@ -1295,6 +1300,7 @@ function showEntry(){
 }
 function setResult(open){
  result.hidden=!open;
+ if(!open)stopAtlas();
  if(open)pauseSpin();else if(spinWanted)scheduleSpace();
  showEntry();
  if(open){
@@ -1308,6 +1314,9 @@ function setResult(open){
 enter.onclick=()=>{setResult(result.hidden);save()};
 host.querySelector('#sq-back').onclick=()=>{setResult(false);save()};
 let countCache;
+// Клетка j имеет центр j + ½. В [x,x+N) попадают центры начиная с
+// ceil(x − ½) и заканчивая ceil(x − ½) + N − 1. Рамка остаётся на своей оси.
+const firstCenter=x=>Math.ceil(x-.5);
 function sourceCounts(){
  if(countCache?.level===level&&countCache.rowLimit===rowLimit&&countCache.changes===changes)return countCache.count;
  const stride=units+1,sums=new Uint32Array(stride*(rowLimit+2));
@@ -1325,7 +1334,7 @@ function sourceCounts(){
   }
  }
  const count=(x,y,s)=>{
-  const a=y*stride+x,b=a+s*stride;
+  const a=firstCenter(y)*stride+firstCenter(x),b=a+s*stride;
   return sums[b+s]-sums[b]-sums[a+s]+sums[a];
  };
  countCache={level,rowLimit,changes,count};
@@ -1340,19 +1349,45 @@ const details=host.querySelector('#sq-map-details'),expand=host.querySelector('#
 const viewKeys=['space','front','back','side','right','top','bottom','diamond',...exactViews.keys()];
 const viewLabels={space:'3D',xz:'XZ',xy:'XY',yz:'YZ',iso:'Изо',x:'Икс'};
 let mapKind='levels',mapLayout='one',expanded=false;
-const selections={levels:[],views:['space']},focusMap={levels:null,views:'space'};
+const atlasSizes=Array.from({length:256},(_,i)=>i+1);
+const atlasTools=host.querySelector('#sq-atlas-tools'),atlasDetails=host.querySelector('#sq-atlas-details');
+const atlasOpen=host.querySelector('#sq-atlas-open'),atlasPlay=host.querySelector('#sq-atlas-play');
+const selections={levels:[],views:['space'],atlas:[]},focusMap={levels:null,views:'space',atlas:1};
 const levelMaps=new Map(),cards=new Map(),thumbs=new Map();
 let mapCount,queuedFrame=0;
 const visibleCards=new Set(),waiting=new Set();
+let atlasTimer=0,atlasAnti=false;
+const atlasStep=host.querySelector('#sq-atlas-step');
+function syncAtlas(){
+ if(mapKind!=='atlas')stopAtlas();
+ atlasPlay.setAttribute('aria-label',atlasTimer?'Пауза кадров карты':'Пуск кадров карты');
+ atlasPlay.setAttribute('aria-pressed',String(!!atlasTimer));
+ atlasPlay.textContent=atlasTimer?'Ⅱ':'▶';
+ atlasStep.setAttribute('aria-pressed',String(atlasAnti));
+}
+function stopAtlas(){
+ clearInterval(atlasTimer);atlasTimer=0;
+}
+function advanceAtlas(){
+ if(document.hidden||result.hidden||mapKind!=='atlas')return;
+ atlasAnti=!atlasAnti;syncAtlas();paintLevel();
+}
+atlasStep.onclick=()=>{stopAtlas();advanceAtlas();save()};
+atlasPlay.onclick=()=>{
+ if(atlasTimer)stopAtlas();else atlasTimer=setInterval(advanceAtlas,500);
+ syncAtlas();
+};
+atlasOpen.onclick=()=>{atlasOpen.href=kvCatalog.frameLink(focusMap.atlas,atlasAnti)};
 function gallerySnapshot(){
- return {mapKind,mapLayout,expanded,selections,focusMap};
+ return {mapKind,mapLayout,expanded,selections,focusMap,atlasAnti};
 }
 function restoreGallery(data){
- mapKind=data?.mapKind==='views'?'views':'levels';
+ stopAtlas();atlasAnti=data?.atlasAnti===true;
+ mapKind=['atlas','views'].includes(data?.mapKind)?data.mapKind:'levels';
  mapLayout=['one','many','all'].includes(data?.mapLayout)?data.mapLayout:'one';
  expanded=data?.expanded===true;
- for(const kind of ['levels','views']){
-  const keys=kind==='levels'?sizes:viewKeys,items=data?.selections?.[kind];
+ for(const kind of ['levels','views','atlas']){
+  const keys=kind==='atlas'?atlasSizes:kind==='levels'?sizes:viewKeys,items=data?.selections?.[kind];
   selections[kind]=Array.isArray(items)?keys.filter(k=>items.includes(k)):[];
   focusMap[kind]=keys.includes(data?.focusMap?.[kind])?data.focusMap[kind]:null;
  }
@@ -1366,14 +1401,15 @@ function labelFor(key){
  return viewLabels[id]+' '+key.slice(id.length).replaceAll('-','−');
 }
 function availableMaps(){
- return mapKind==='views'?viewKeys:sizes.filter(s=>phasesFor(s));
+ return mapKind==='views'?viewKeys:(mapKind==='atlas'?atlasSizes:sizes).filter(s=>phasesFor(s));
 }
 function shownPoint(d){return !rowFilter||visibleBandRow(d.band.first,d.band.last)}
 function levelMap(size){
  if(levelMaps.has(size))return levelMaps.get(size);
  const rows=[];
  let total=0,ones=0;
- for(const {block,phase,x,y,slot,band} of squares(size,3,0,rowLimit,true)){
+ const atlas=mapKind==='atlas';
+ for(const {block,phase,x,y,slot,band} of squares(size,atlas?layerMask:3,0,rowLimit,!atlas)){
   const n=mapCount(x,y,size),bit=toBit(n,size);
   const row=rows[block-1]??=[];
   if(visibleBandRow(band.first,band.last)){
@@ -1388,6 +1424,13 @@ function levelMap(size){
 function setMapFocus(key){
  focusMap[mapKind]=key;
  for(const [k,canvas] of cards)if(canvas.parentElement!==stage)canvas.parentElement.toggleAttribute('data-current',k===key);
+ if(mapKind==='atlas'){
+  const {total,ones}=levelMap(key);
+  host.querySelector('#sq-atlas-full').hidden=rowLimit>=256;
+  atlasDetails.querySelector('strong').textContent=key+'×'+key;
+  atlasDetails.querySelector('span').textContent='Единиц '+ones+' из '+total+' · '+(cards.size===1?'Центры на левой и верхней границе входят в рамку':'Размеров '+cards.size);
+  atlasOpen.textContent='Открыть '+key+'×'+key+' в поле ↗';
+ }
  if(mapKind==='levels'){
   folded=levelMap(key).rows;
   pickRow.max=folded.length;chooseBit(...picked);
@@ -1401,8 +1444,8 @@ function chooseBit(r,j){
  j=Math.max(1,Math.min(row.length,j));
  picked=[r,j];pickCol.max=row.length;
  pickRow.value=r;pickCol.value=j;
- const a=row[j-1],size=focusMap.levels;
- host.querySelector('#sq-info').textContent=size+'×'+size+' · Шахматка '+a.phase+' · Ряды '+a.y+'–'+(a.y+size-1)+' · Столбцы '+(a.x+1)+'–'+(a.x+size)+' · '+a.n+' из '+size*size+' → '+a.bit;
+ const a=row[j-1],size=focusMap.levels,x=firstCenter(a.x),y=firstCenter(a.y);
+ host.querySelector('#sq-info').textContent=size+'×'+size+' · Шахматка '+a.phase+' · Ряды '+y+'–'+(y+size-1)+' · Столбцы '+(x+1)+'–'+(x+size)+' · '+a.n+' из '+size*size+' → '+a.bit;
  queueMap(cards.get(size));
 }
 for(const field of [pickRow,pickCol])field.onchange=()=>{
@@ -1431,8 +1474,8 @@ function paintBits(canvas,key,mini){
    if(!(layerMask&a.phase))continue;
    ctx.globalAlpha=a.bit?1:.26;
    ctx.fillStyle=bitColor(target,a.phase,a.bit,palette[a.phase]);
-   const shift=oppositeOne(target,a.bit)?1:0;
-   ctx.fillRect((a.col+shift)*u,(i+(target===4?1:0)-shift)*u,Math.max(u,.8),Math.max(u,.8));
+   const side=target===1?bitSpan(1):1,shift=oppositeOne(target,a.bit)?side:0;
+   ctx.fillRect((a.col+shift)*u,(i+(target===1?1:2)-side-shift)*u,side*u,side*u);
   }
   return;
  }
@@ -1451,14 +1494,14 @@ function paintBits(canvas,key,mini){
  const dark=resolve('var(--foreground)');
  for(const [i,row] of folded.entries())for(const a of row||[]){
   if(!(layerMask&a.phase))continue;
-  const x=a.col*u,y=i*u,p=a.phase,span=target===1?u:2*u,dy=span-u,pad=target!==1&&p===2&&layerMask===3?Math.min(1.5,u*.09):0;
+  const x=a.col*u,y=i*u,p=a.phase,span=target===1?u:2*u,cell=target===1?bitSpan(1)*u:u,dy=span-cell,pad=target!==1&&p===2&&layerMask===3?Math.min(1.5,u*.09):0;
   ctx.strokeStyle=kvPalette.get(target,p)?.frame??palette[p];ctx.lineWidth=Math.min(1.4,u*.075);
   ctx.setLineDash(p===2?[Math.min(4,u*.28),Math.min(3,u*.2)]:[]);
   ctx.globalAlpha=u<10?.6:1;ctx.strokeRect(x+pad,y+pad,span-2*pad,span-2*pad);
   ctx.globalAlpha=(a.bit||kvPalette.get(target,p))?1:.56;ctx.fillStyle=bitColor(target,p,a.bit,palette[p]);
-  const shift=oppositeOne(target,a.bit)?u:0;
-  if(!mini&&u>=7)ctx.fillText(String(a.bit),x+shift+u*.5,y+dy-shift+u*.5);
-  else if(a.bit)ctx.fillRect(x+shift+u*.14,y+dy-shift+u*.14,u*.72,u*.72);
+  const shift=oppositeOne(target,a.bit)?cell:0;
+  if(!mini&&cell>=7)ctx.fillText(String(a.bit),x+shift+cell*.5,y+dy-shift+cell*.5,cell);
+  else if(a.bit)ctx.fillRect(x+shift+cell*.14,y+dy-shift+cell*.14,cell*.72,cell*.72);
   else{ctx.setLineDash([]);ctx.strokeStyle=ctx.fillStyle;ctx.strokeRect(x+u*.23,y+dy+u*.23,u*.54,u*.54)}
   ctx.globalAlpha=1;
  }
@@ -1471,6 +1514,7 @@ function paintBits(canvas,key,mini){
 }
 function mapActivated(canvas,e){
  const key=canvas.mapKey;
+ if(mapKind==='atlas'){selectMap(key,true);return}
  if(mapKind==='views'){enlarge(key);return}
  const view=canvas.bitView;if(!view)return;
  const {u,top}=view,r=Math.floor((e.offsetY-top)/u);
@@ -1481,8 +1525,38 @@ function mapActivated(canvas,e){
  const old=cards.get(focusMap.levels);
  setMapFocus(key);chooseBit(r+1,j+1);queueMap(old);save();
 }
+// Все размеры сравниваются в одних координатах исходной пирамиды.
+// Для каждой шахматки оба кадра используют один путь со сдвигом.
+function paintAtlas(canvas,size){
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ const data=levelMap(size),half=size/2;
+ const ratio=Math.min(2,devicePixelRatio||1);
+ const u=Math.min((w-4)/units,(h-4)/(rowLimit+1));
+ if(u<=0)return;
+ canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+ const c=canvas.getContext('2d');
+ c.scale(ratio,ratio);
+ c.translate((w-units*u)/2,(h-(rowLimit+1)*u)/2);c.scale(u,u);
+ if(!data.paths){
+  data.paths=[null,new Path2D(),new Path2D()];
+  for(const row of data.rows)for(const a of row||[]){
+   if(a.bit)data.paths[a.phase].rect(a.x,a.y+half,half,half);
+  }
+ }
+ if(rowFilter){
+  c.beginPath();
+  for(const row of rowFilter)c.rect(0,row,units,1);
+  c.clip();
+ }
+ if(atlasAnti)c.translate(half,-half);
+ for(const p of [1,2])if(layerMask&p){
+  c.fillStyle=bitColor(size,p,1,bitColor(2,p,1,p===1?'#b5d7ff':'#afe5d1'));
+  c.fill(data.paths[p]);
+ }
+}
 function paintCard(canvas){
  const key=canvas.mapKey;
+ if(mapKind==='atlas'){paintAtlas(canvas,key);return}
  if(typeof key==='number'){paintBits(canvas,key,canvas.mini);return}
  const exact=exactViews.get(key);
  const opts={canvas,mode:exact?'space':key,exactView:exact,magnify:1,pan3:{x:0,y:0}};
@@ -1531,6 +1605,9 @@ function clearMaps(collection){
 }
 function layoutMaps(){
  const w=stage.clientWidth,h=stage.clientHeight,n=cards.size;
+ if(mapKind==='atlas'&&mapLayout==='all'){
+  stage.style.setProperty('--cols',Math.min(16,Math.max(1,Math.floor(w/64))));return;
+ }
  const max=Math.min(n,Math.max(1,Math.floor(w/155)));
  let best=1,area=0;
  for(let cols=1;cols<=max;cols++){
@@ -1551,11 +1628,14 @@ function setExpanded(on){
 }
 expand.onclick=()=>{setExpanded(!expanded);save()};
 function enlarge(key){
+ if(mapKind==='atlas'){selectMap(key,true);return}
  if(expanded){setExpanded(false);save();return}
  if(cards.size===1){setExpanded(true);save();return}
  selectMap(key,true);
 }
 function selectMap(key,only=false){
+ if(mapKind==='atlas'&&mapLayout==='all')only=true;
+ if(mapKind==='atlas'&&only)expanded=false;
  const list=mapLayout==='all'?availableMaps():selections[mapKind];
  if(only||mapLayout==='one'){
   mapLayout='one';
@@ -1581,6 +1661,10 @@ function showMaps(){
  for(const b of result.querySelectorAll('[data-map-layout]'))b.setAttribute('aria-pressed',String(mapLayout===b.dataset.mapLayout));
  for(const b of result.querySelectorAll('[data-map-kind]'))b.setAttribute('aria-pressed',String(mapKind===b.dataset.mapKind));
  details.hidden=mapKind!=='levels';
+ atlasTools.hidden=atlasDetails.hidden=mapKind!=='atlas';
+ result.toggleAttribute('data-atlas',mapKind==='atlas');
+ result.toggleAttribute('data-atlas-all',mapKind==='atlas'&&mapLayout==='all');
+ syncAtlas();
  clearMaps(cards);stage.replaceChildren();
  for(const key of list){
   const canvas=document.createElement('canvas');
@@ -1598,6 +1682,14 @@ function showMaps(){
   if(mapKind==='levels')canvas.ondblclick=()=>enlarge(key);
  }
  layoutMaps();setMapFocus(current);
+ if(mapKind==='atlas'){
+  const card=cards.get(current).parentElement;
+  if(mapLayout==='one')stage.scrollTop=0;
+  else if(mapLayout==='all'){
+   const r=card.getBoundingClientRect(),area=stage.getBoundingClientRect();
+   if(r.top<area.top||r.bottom>area.bottom)stage.scrollTop+=r.top-area.top-(area.height-r.height)/2;
+  }
+ }
  for(const [key,thumb] of thumbs)thumb.parentElement.setAttribute('aria-pressed',String(list.includes(key)));
  const active=thumbs.get(current)?.parentElement;
  if(active&&mapLayout==='one'&&!expanded){
@@ -1620,7 +1712,10 @@ function buildStrip(){
 }
 for(const b of result.querySelectorAll('[data-map-kind]'))b.onclick=()=>{
  if(mapKind===b.dataset.mapKind)return;
- mapKind=b.dataset.mapKind;strip.scrollTop=0;buildStrip();save();
+ if(mapKind==='atlas'&&mapLayout==='all')mapLayout='one';
+ mapKind=b.dataset.mapKind;levelMaps.clear();
+ if(mapKind==='atlas')mapLayout='all';
+ strip.scrollTop=0;stage.scrollTop=0;buildStrip();save();
 };
 for(const b of result.querySelectorAll('[data-map-layout]'))b.onclick=()=>{
  mapLayout=b.dataset.mapLayout;showMaps();save();
@@ -1848,7 +1943,7 @@ function makeLayers(layout,count,method,masks,boards){
   const dots=[],groups=[[],[],[],[]];
   for(const {x,y,phase,band} of squares(size,mask,0,rowLimit,true,layout)){
    const bit=toBit(count(x,y,size),size,method);
-   const dot={x:x+(size===1 ? .5 : size/4)-mid,y:y+(size===1 ? .5 : size*.75)-halfHeight,bit,phase,band};
+   const dot={x:x+bitSpan(size)/2-mid,y:y+size-bitSpan(size)/2-halfHeight,bit,phase,band};
    dots.push(dot);groups[2*(phase-1)+bit].push(dot);
   }
   if(dots.length)list.push({size,dots,groups});
@@ -1859,12 +1954,11 @@ function spatialData(){
  if(!volumeData)volumeData=makeLayers(frameLayout(),sourceCounts(),rule.value,frameMasks,layerMask);
  return volumeData;
 }
-// В рамке [0,4]×[0,4] центры четвертей (1,3) и (3,1), ребро куба 2.
-// crossCells даёт опорную точку (2,3). Две пирамиды имеют общую ось:
-// вправо в первой означает +X, во второй −Z.
-function frameShift(lower,anti){
- const dx=anti?1:-1;
- return [dx,anti?(lower?2:-2):0,-dx];
+// В рамке [0,N)² центры четвертей равны (N/4,3N/4) и (3N/4,N/4).
+// На кресте вправо в первой пирамиде означает +X, во второй −Z.
+function frameShift(size,lower,anti){
+ const dx=(anti?1:-1)*size/4;
+ return [dx,anti?(lower?size/2:-size/2):0,-dx];
 }
 // Отражение относительно n·p = offset. Все выбранные нормали сохраняют
 // направления рёбер, поэтому после отражения куб остаётся осевым.
@@ -1877,10 +1971,10 @@ function reflectionFor(layers){
    const radius=layer.size*(Math.abs(a)+Math.abs(b)+Math.abs(c))/4;
    for(const p of layer.cubes){
     let edge=planeEdge*(a*p.x+b*p.y+c*p.z)+radius;
-    if(layer.size===4){
+    if(frameLevel(layer.size)){
      // Плоскость отражения охватывает оба кадра и не ходит за кубами.
      const dy=p.lower?1:-1;
-     edge+=planeEdge*b*dy+Math.abs(a+b*dy-c);
+     edge+=layer.size/4*(planeEdge*b*dy+Math.abs(a+b*dy-c));
     }
     extreme=Math.max(extreme,edge);
    }
@@ -1936,12 +2030,12 @@ let placements=[],fieldParts=new Map(),partId=0,partsOpen=false;
 const placedCache=new WeakMap();
 function placedLayer(source,id){
  const [ix,iy,iz]=placements[id],lower=id===2||id===3;
- const moving=source.size===4&&!source.branch;
- const frame=moving&&antiFour;
+ const moving=frameLevel(source.size)&&!source.branch;
+ const frame=moving&&antiFrame;
  let cache=placedCache.get(source);
  if(!cache){cache=new Map();placedCache.set(source,cache)}
- const old=cache.get(id);
- if(old&&old.ix===ix&&old.iy===iy&&old.iz===iz&&old.frame===frame)return old.layer;
+ const key=2*id+Number(frame),old=cache.get(key);
+ if(old&&old.ix===ix&&old.iy===iy&&old.iz===iz)return old.layer;
  const split=growDown&&!source.branch;
  const keep=d=>(!split||!!d.lower===lower)&&(!moving||d.bit);
  const dots=split||moving?source.dots.filter(keep):source.dots;
@@ -1954,7 +2048,7 @@ function placedLayer(source,id){
   if(moving){
    const origin=source.transform?.(0,0,0);
    const offset=anti=>{
-    const v=frameShift(lower,anti);
+    const v=frameShift(source.size,lower,anti);
     return origin?source.transform(...v).map((n,i)=>n-origin[i]):v;
    };
    const here=offset(frame);
@@ -1967,7 +2061,7 @@ function placedLayer(source,id){
   transform=source.transform?(x,y,z)=>add(...source.transform(x,y,z)):add;
  }
  const layer={size:source.size,branch:source.branch,mirrored:source.mirrored,dots,cubes,transform,otherFrame,partId:id};
- cache.set(id,{ix,iy,iz,frame,layer});
+ cache.set(key,{ix,iy,iz,layer});
  return layer;
 }
 function placedLayers(original,main){
@@ -1993,18 +2087,18 @@ function placedLayers(original,main){
  }
  return list;
 }
-// На уровне 4×4 складываем единицы по модулю 2 после отражений и
+// На уровнях кадропуска складываем единицы по модулю 2 после отражений и
 // перемещений, до проекции. Совпадение на экране не меняет биты.
 const parityCache=new WeakMap(),partParityCache=new WeakMap();
 const cell3D=(x,y,z)=>x+','+y+','+z;
-function xorFour(layers,cache){
- const first=layers.find(l=>l.size===4);
+function xorFrames(layers,cache){
+ const first=layers.find(l=>frameLevel(l.size));
  if(!first)return layers;
  const cached=cache.get(first);
  if(cached&&cached.filter===rowFilter&&cached.layers.length===layers.length&&
     layers.every((l,i)=>l===cached.layers[i]))return cached.result;
  const odd=new Map();
- for(const layer of layers)if(layer.size===4){
+ for(const layer of layers)if(frameLevel(layer.size)){
   for(const d of layer.cubes){
    if(!d.bit||!shownPoint(d))continue;
    const key=cell3D(d.x,d.y,d.z);
@@ -2013,7 +2107,7 @@ function xorFour(layers,cache){
  }
  const result=[];
  for(const layer of layers){
-  if(layer.size!==4){result.push(layer);continue}
+  if(!frameLevel(layer.size)){result.push(layer);continue}
   const live=new Set();
   const cubes=layer.cubes.filter(d=>{
    const key=cell3D(d.x,d.y,d.z);
@@ -2135,15 +2229,15 @@ function scheduleSpace(){
  });
 }
 // У крестовой сборки ось проходит через центры рамок. Поворот на 90°
-// переводит (x,y,0) в (0,y,-x). Для 4×4 на оси учитываем оба вклада.
+// переводит (x,y,0) в (0,y,-x). В кадропуске на оси учитываем оба вклада.
 function crossCells(layer){
  if(layer.cubes)return layer.cubes;
  const cubes=[];
  for(const d of layer.dots){
-  if(layer.size===4&&!d.bit)continue;
-  const x=d.x+(layer.size===1?0:layer.size/4);
+  if(frameLevel(layer.size)&&!d.bit)continue;
+  const x=d.x+(layer.size===1&&(!allFrames||layer.branch)?0:layer.size/4);
   cubes.push({x,y:d.y,z:0,phase:d.phase,bit:d.bit,band:d.band,lower:d.lower});
-  if(x!==0||layer.size===4)cubes.push({x:0,y:d.y,z:-x,phase:d.phase,bit:d.bit,band:d.band,lower:d.lower});
+  if(x!==0||frameLevel(layer.size))cubes.push({x:0,y:d.y,z:-x,phase:d.phase,bit:d.bit,band:d.band,lower:d.lower});
  }
  return layer.cubes=cubes;
 }
@@ -2517,7 +2611,7 @@ function branchLayer(spec){
    const a=j*step;
    dots.push({x:a-(size===1?0:size/4),y:b,phase,bit:1,band});
    place(a,b,0,phase);
-   if(j||size===4)place(0,b,-a,phase);
+   if(j||frameLevel(size))place(0,b,-a,phase);
   }
  }
  return {size,spec,dots,cubes,transform,branch:true};
@@ -3021,7 +3115,7 @@ function cubeContours(list,axes,ox,oy,scale){
     const ends=[[],[]],last=[null,null],rows=[null,null];
     for(const d of layer.dots){
      if(!shownPoint(d)||layer.mirrored&&!(mirrorBits&(1<<d.bit)))continue;
-     const x=d.x+(layer.size===1?0:layer.size/4);
+     const x=d.x+(layer.size===1&&(!allFrames||layer.branch)?0:layer.size/4);
      for(let arm=0;arm<2;arm++){
       const src=arm?[0,d.y,-x]:[x,d.y,0];
       const p=layer.transform?layer.transform(...src):src;
@@ -3056,7 +3150,7 @@ function cubeContours(list,axes,ox,oy,scale){
    const ends=[];
    const dots=layer.dots.filter(d=>shownPoint(d)&&(!layer.mirrored||mirrorBits&(1<<d.bit)));
    dots.forEach((d,i,row)=>{
-    if(row[i-1]?.y!==d.y||row[i+1]?.y!==d.y)ends.push([d.x+(layer.size===1?0:layer.size/4),d.y]);
+    if(row[i-1]?.y!==d.y||row[i+1]?.y!==d.y)ends.push([d.x+(layer.size===1&&(!allFrames||layer.branch)?0:layer.size/4),d.y]);
    });
    layer.outline=hull(ends);
   }
@@ -3378,7 +3472,7 @@ function paintStrip(c,{sum,ones},size,phase,side,k,breadth,scale,color,bg){
 const displayFill=(size,p)=>solidBits?1:faceFill(size,p);
 const displayLayers=[null,new WeakMap(),new WeakMap(),new WeakMap()];
 function displayLayer(layer,cross){
- const move=!cross&&layer.size===4&&antiFour;
+ const move=!cross&&oppositeOne(layer.size,1);
  const cache=displayLayers[Number(solidBits)+2*Number(move)];
  if(!cache)return layer;
  if(cache.has(layer))return cache.get(layer);
@@ -3387,7 +3481,7 @@ function displayLayer(layer,cross){
  if(cross){
   visible={...layer,dots,cubes:layer.cubes.filter(d=>d.bit),cutCache:null,outline:null};
  }else{
-  const points=move?dots.map(d=>d.bit?{...d,x:d.x+2,y:d.y-2}:d):dots;
+  const points=move?dots.map(d=>d.bit?{...d,x:d.x+layer.size/2,y:d.y-layer.size/2}:d):dots;
   const groups=[[],[],[],[]];
   for(const d of points)groups[2*(d.phase-1)+d.bit].push(d);
   visible={...layer,dots:points,groups};
@@ -3406,7 +3500,7 @@ function paintSpace(state=cameraState()){
  const original=spatialData();
  const cross=shape==='cross';
  const source=state.partLayers??(cross?placedLayers(original,!preview):original);
- const model=cross?xorFour(source,state.partLayers?partParityCache:parityCache):source;
+ const model=cross?xorFrames(source,state.partLayers?partParityCache:parityCache):source;
  const list=model.map(layer=>displayLayer(layer,cross)),gap=layerGap,n=list.length;
  const h=preview?preview.clientHeight:space.clientHeight;
  if(!h)return;
@@ -3416,7 +3510,7 @@ function paintSpace(state=cameraState()){
  const c=output.getContext('2d');c.scale(ratio,ratio);
  const probe=host.querySelector('.sq-result-color');
  const resolve=v=>{probe.style.color=v;return getComputedStyle(probe).color};
- const black=solidBits||cross&&(source.some(l=>l.size===4)||(!state.partLayers&&visibleMask(sizes.indexOf(4))));
+ const black=solidBits||cross&&(source.some(l=>frameLevel(l.size))||(!state.partLayers&&sizes.some((s,i)=>frameLevel(s)&&visibleMask(i))));
  const fg=resolve('var(--foreground)'),bg=black?'#000000':kvPalette.field,muted=resolve('var(--muted-foreground)');
  if(black){c.fillStyle=bg;c.fillRect(0,0,w,h)}
  const palette=[bg,resolve(ink(1,2)),resolve(ink(2,2))];
@@ -3942,28 +4036,28 @@ function projectTable(levels,count){
   sum[a]++;ones[a]+=bit;
   if(b<sum.length){sum[b]--;ones[b]-=bit}
  }
- function finish({sum,ones},side){
+ function finish({sum,ones},side,factor){
   let total=0,on=0;
   for(let j=0;j<sum.length;j++){
    total+=sum[j];on+=ones[j];
-   sum[j]=side&&!rowSelected(j)?0:total;ones[j]=on;
+   sum[j]=side&&!rowSelected(Math.floor(j/factor))?0:total;ones[j]=on;
   }
  }
  const strips=[];
  for(const size of levels){
-  const mask=visibleMask(sizes.indexOf(size)),span=size===1?1:size/2;
+  const mask=visibleMask(sizes.indexOf(size)),span=bitSpan(size),factor=Number.isInteger(span)?1:2;
   const phases=[null];
-  for(const p of [1,2])if(mask&p)phases[p]={top:bins(units),right:bins(rowLimit+1)};
+  for(const p of [1,2])if(mask&p)phases[p]={top:bins(units*factor),right:bins((rowLimit+1)*factor)};
   for(const {x,y,phase} of squares(size,mask,0,lastRow)){
    endX=Math.max(endX,x+size);
    const bit=toBit(count(x,y,size),size),shift=oppositeOne(size,bit)?span:0;
    const col=x+shift,row=y+size-span-shift;
-   if(rows[row+span]===rows[row])continue;
-   add(phases[phase].top,col,col+span,bit);
-   add(phases[phase].right,row,row+span,bit);
+   if(rows[Math.ceil(row+span)]===rows[Math.floor(row)])continue;
+   add(phases[phase].top,col*factor,(col+span)*factor,bit);
+   add(phases[phase].right,row*factor,(row+span)*factor,bit);
   }
-  for(const p of phases)if(p){finish(p.top,false);finish(p.right,true)}
-  strips.push({size,phases});
+  for(const p of phases)if(p){finish(p.top,false,factor);finish(p.right,true,factor)}
+  strips.push({size,phases,factor});
  }
  return {strips,endX,endY:lastRow+1};
 }
@@ -3977,11 +4071,11 @@ function drawTableStrips(c,{strips,endX,endY},pitch,colors,bg,muted){
   if(side)c.rect(right+gap,0,pitch*strips.length,bottom);
   else c.rect(edge,bottom+gap,right-edge,pitch*strips.length);
   c.clip();c.translate(side?right+gap:x0,side?y0:bottom+gap);
-  strips.forEach(({size,phases},i)=>{
+  strips.forEach(({size,phases,factor},i)=>{
    const breadth=phases[1]&&phases[2]?band/2:band;
    let k=i*pitch;
    for(const p of (side?[2,1]:[1,2]))if(phases[p]){
-    paintStrip(c,side?phases[p].right:phases[p].top,size,p,side,k,breadth,u,colors[p],bg);
+    paintStrip(c,side?phases[p].right:phases[p].top,size,p,side,k,breadth,u/factor,colors[p],bg);
     k+=breadth;
    }
   });
@@ -4119,14 +4213,14 @@ function drawZoom(){
  ctx.setLineDash([]);ctx.globalAlpha=1;
  for(const {size,boxes} of layers.reverse()){
   if(marksOnly)continue;
-  const t=size===1?u:size*u/2;
+  const t=bitSpan(size)*u;
   const font=Math.min(120,(stepMode==='custom'?Math.min(t,u*stepX,u*stepY):t)*(layers.length>1 ? .46 : .62));
   ctx.font=kvFonts.canvas(Math.max(7,font),650);
   for(const a of boxes){
    const bit=toBit(count(a.x,a.y,size),size);
    if(solidBits&&!bit)continue;
    const shift=oppositeOne(size,bit)?t:0;
-   const x=a.x*u+t/2+shift,y=a.y*u+t*(size===1 ? .5 : 1.5)-shift;
+   const x=a.x*u+t/2+shift,y=(a.y+size)*u-t/2-shift;
    ctx.fillStyle=bitColor(size,a.phase,bit,colors[a.phase]);
    if(solidBits)ctx.fillRect(x-t/2,y-t/2,t,t);
    else if(font<7){
@@ -4145,7 +4239,7 @@ function drawZoom(){
  ctx.restore();
  ctx.restore();
  if(levels.length){
-  const frame=Number(antiFour);
+  const frame=Number(antiFrame);
   if(!tableStrips[frame])tableStrips[frame]=projectTable(levels,count);
   drawTableStrips(ctx,tableStrips[frame],pitch,colors,bg,muted);
  }
@@ -4342,7 +4436,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',scheduleZoo
 function positionGrid(){
  if(mode!=='grid'){scheduleSpace();return}
  if(zoom){scheduleZoom();return}
- if(editorFrame!==antiFour)renderFrames(true);
+ if(editorFrame!==antiFrame)renderFrames(true);
  const unit=cells[width+mid].getBoundingClientRect().width;
  const pin=!hideLeft&&scroller.clientWidth>34+(width+10)*unit;
  const panel=pin?width*unit:0;

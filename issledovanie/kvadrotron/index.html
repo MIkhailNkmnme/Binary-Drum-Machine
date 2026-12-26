@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.080</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.081</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=080">
-  <script defer src="catalog.js?v=080"></script>
-  <script defer src="palette.js?v=080"></script>
-  <script defer src="fonts.js?v=080"></script>
-  <script defer src="kvadrotron.js?v=080"></script>
-  <script defer src="panels.js?v=080"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=081">
+  <script defer src="catalog.js?v=081"></script>
+  <script defer src="palette.js?v=081"></script>
+  <script defer src="fonts.js?v=081"></script>
+  <script defer src="kvadrotron.js?v=081"></script>
+  <script defer src="panels.js?v=081"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.080</span></button></h1>
+  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.081</span></button></h1>
   <section class="sq-panel" data-panel="views" id="sq-views-panel" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -128,6 +128,8 @@
     <p id="sq-catalog-status" role="status"></p>
     <input id="sq-url" readonly hidden aria-label="Ссылка на построение">
     <div id="sq-saved"></div>
+    <a id="sq-example-atlas" target="_blank" rel="noopener">Карта всех рамок от 1×1 до 256×256 ↗</a>
+    <a id="sq-example-frames" target="_blank" rel="noopener">Кадропуск · Все девять уровней ↗</a>
     <a id="sq-example" target="_blank" rel="noopener">Пример · Изометрия +−− · 16 рядов ↗</a>
     <a id="sq-example-strobe" target="_blank" rel="noopener">Кадропускатор · 4×4 ↗</a>
     <a id="sq-example-solid" target="_blank" rel="noopener">Кадропуск · только единицы 4×4 ↗</a>
@@ -249,7 +251,7 @@
     <div class="sq-setting sq-row-count">
       <div id="sq-frame-keys" role="group" aria-label="Уровень и кадропуск">
       <button type="button" class="btn gz-hx" id="sq-enter" aria-expanded="false" aria-controls="sq-result">Перейти в уровень</button>
-      <button type="button" class="btn" id="sq-strobe" aria-label="Кадропускатор 4×4 · Стробоскоп" aria-pressed="false">
+      <button type="button" class="btn" id="sq-strobe" aria-label="Кадропускатор · Все включённые уровни" aria-pressed="false">
         <svg viewBox="0 0 20 20" aria-hidden="true">
           <path d="M1 1H19V19H1Z M10 1V19M1 10H19" stroke-width="1" opacity=".65"/>
           <path class="sq-one" d="M3 12H8V17H3Z" fill="currentColor" stroke="none"/>
@@ -259,7 +261,7 @@
       <button type="button" class="btn" id="sq-solid" aria-label="Только единицы · Закрасить единицы, оставить нули пустыми" aria-pressed="false">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" stroke="none" d="M1 1h6v6H1zM9 9h6v6H9z"/></svg>
       </button>
-      <button type="button" class="btn" id="sq-strobe-play" aria-label="Пуск кадров 4×4" aria-pressed="false">
+      <button type="button" class="btn" id="sq-strobe-play" aria-label="Пуск кадров на включённых уровнях" aria-pressed="false">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path class="sq-play" fill="currentColor" stroke="none" d="M3 1l11 7L3 15z"/><path class="sq-pause" fill="currentColor" stroke="none" d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>
       </button>
       </div>
@@ -421,6 +423,11 @@
       <div id="sq-map-bar" role="group" aria-label="Карты">
         <button type="button" class="btn" data-map-kind="levels">Уровни</button>
         <button type="button" class="btn" data-map-kind="views">Ракурсы</button>
+        <button type="button" class="btn" data-map-kind="atlas" aria-label="Карта всех размеров рамок от 1 до 256">1–256</button>
+      </div>
+      <div id="sq-atlas-tools" role="group" aria-label="Кадропуск карты" hidden>
+        <button type="button" class="btn" id="sq-atlas-step" aria-label="Следующий кадр карты">▸Ⅰ</button>
+        <button type="button" class="btn" id="sq-atlas-play" aria-label="Пуск кадров карты">▶</button>
       </div>
     </div>
     <div id="sq-map-side">
@@ -433,6 +440,11 @@
     </div>
     <span class="sq-result-color" hidden></span>
     <div id="sq-map-stage"></div>
+    <div id="sq-atlas-details" hidden>
+      <strong></strong><span></span>
+      <a id="sq-atlas-full" target="_blank" rel="noopener" hidden>Все 256 размеров ↗</a>
+      <a id="sq-atlas-open" target="_blank" rel="noopener" href="#atlas">Открыть в поле ↗</a>
+    </div>
     <div class="viz-row text-small tabular-nums" id="sq-map-details">
       <label class="form-label">Ряд
         <input type="number" min="1" max="512" step="1" value="1" class="form-control" id="sq-pick-row">
