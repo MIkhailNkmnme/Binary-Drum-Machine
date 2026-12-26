@@ -1,4 +1,4 @@
-// Кватроскоп v0.033 · таблица и пространственные проекции.
+// Кватроскоп v0.034 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -622,6 +622,11 @@ function markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,view){
 }
 function restoreTools(m){
  restoreBranches(m);
+ const savedParts=Array.isArray(m.placements)?m.placements:[];
+ placements=Array.from({length:4+branches.length},(_,id)=>[0,1,2,3].map(k=>{
+  const value=savedParts[4*id+k];
+  return k===3?Number(value===1):Number.isSafeInteger(value)&&Math.abs(value)<=2000000?value:0;
+ }));
  markMask=validMask(m.markMask,0);marksOnly=m.marksOnly===true;mirrorMarks=validMask(m.mirrorMarks,0);
  cutName=typeof m.cutName==='string'&&Object.hasOwn(planes,m.cutName)?m.cutName:'XZ';
  cutBase=Number.isFinite(m.cutBase)?m.cutBase:0;
@@ -640,7 +645,7 @@ function restoreTools(m){
  assembly=null;
 }
 function toolState(){
- return {branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
+ return {placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
   mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2]};
 }
 function copyLevels(){
@@ -651,6 +656,8 @@ function copyLevels(){
 function syncTools(){
  syncMarks();
  buildTools.hidden=mode==='grid'||shape!=='cross';
+ partsToggle.hidden=buildTools.hidden;
+ partsPanel.hidden=buildTools.hidden||!partsOpen;
  growButton.setAttribute('aria-pressed',String(growDown));
  reflectButton.setAttribute('aria-pressed',String(reflect));
  mirrorConfig.hidden=!reflect;
@@ -1327,6 +1334,7 @@ window.addEventListener('keydown',e=>{
 },true);
 window.addEventListener('keydown',e=>{
  if(e.key!=='Escape'||e.defaultPrevented||host.querySelector('#sq-catalog').open)return;
+ if(!partsPanel.hidden&&result.hidden&&overview.hidden){openParts(false);return}
  if(!result.hidden&&expanded){setExpanded(false);save();return}
  if(!result.hidden||!overview.hidden){setResult(false);setOverview(false);save()}
 });
@@ -1504,6 +1512,155 @@ function construct(original){
  assembly={source:original,list};
  return list;
 }
+// Первые четыре места — исходная часть, отражение и две достройки вниз.
+// Далее идут пирамиды в порядке добавления. Сдвиг хранится в половинах клетки.
+const partsToggle=host.querySelector('#sq-parts-toggle'),partsPanel=host.querySelector('#sq-parts');
+const partsList=host.querySelector('#sq-parts-list'),partStatus=host.querySelector('#sq-parts-status');
+const partNames=['Основа','Отражение','Достройка вниз','Отражение низа'];
+let placements=[],fieldParts=new Map(),partId=0,partsOpen=false;
+const placedCache=new WeakMap();
+function placedLayer(source,id){
+ const [ix,iy,iz]=placements[id],lower=id===2||id===3;
+ let cache=placedCache.get(source);
+ if(!cache){cache=new Map();placedCache.set(source,cache)}
+ const old=cache.get(id);
+ if(old&&old.ix===ix&&old.iy===iy&&old.iz===iz)return old.layer;
+ const split=growDown&&!source.branch;
+ const keep=d=>!!d.lower===lower;
+ const dots=split?source.dots.filter(keep):source.dots;
+ let cubes=crossCells(source);
+ if(split)cubes=cubes.filter(keep);
+ let transform=source.transform;
+ if(ix||iy||iz){
+  const add=(x,y,z)=>[x+ix/2,y+iy/2,z+iz/2];
+  cubes=cubes.map(d=>({...d,x:d.x+ix/2,y:d.y+iy/2,z:d.z+iz/2}));
+  transform=source.transform?(x,y,z)=>add(...source.transform(x,y,z)):add;
+ }
+ const layer={size:source.size,branch:source.branch,mirrored:source.mirrored,dots,cubes,transform,partId:id};
+ cache.set(id,{ix,iy,iz,layer});
+ return layer;
+}
+function placedLayers(original,main){
+ const items=new Map(),list=[];
+ function add(source,id){
+  const layer=placedLayer(source,id);
+  if(!layer.cubes.length)return;
+  if(!items.has(id))items.set(id,{id,name:partNames[id]||'Пирамида '+(id-3),layers:[],step:layer.size});
+  const item=items.get(id);
+  item.layers.push(layer);item.step=Math.min(item.step,layer.size);
+  if(!placements[id][3])list.push(layer);
+ }
+ for(const layer of construct(original)){
+  const id=layer.mirrored?1:0;
+  add(layer,id);
+  if(growDown)add(layer,id+2);
+ }
+ branches.forEach((layer,i)=>add(layer,i+4));
+ if(main){
+  fieldParts=items;
+  if(!items.has(partId))partId=items.keys().next().value??0;
+  if(partsOpen)syncPartList();
+ }
+ return list;
+}
+const partRows=new Map(),axisValues=[];
+function openParts(on){
+ partsOpen=on;
+ partsToggle.setAttribute('aria-expanded',String(on));
+ partsPanel.hidden=!on||partsToggle.hidden;
+ if(on)partStatus.textContent='';
+ scheduleSpace();
+}
+partsToggle.onclick=()=>openParts(!partsOpen);
+host.querySelector('#sq-parts-close').onclick=()=>openParts(false);
+function partAction(id,change){
+ partId=id;partStatus.textContent='';
+ change(placements[id]);
+ clearFace();updatePartControls();scheduleSpace();save();
+}
+for(const [k,label] of [...'XYZ'].entries()){
+ const line=document.createElement('div'),axis=document.createElement('b'),value=document.createElement('span');
+ axis.textContent=label;line.style.setProperty('--c',['#ff9285','#8bea9b','#84c8ff'][k]);
+ line.append(axis);axisValues.push(value);
+ for(const dir of [-1,1]){
+  const b=document.createElement('button');b.type='button';b.textContent=dir<0?'−':'+';
+  b.title='Сдвинуть по '+label+' на один шаг '+(dir<0?'назад':'вперёд');
+  b.setAttribute('aria-label',b.title);
+  b.onclick=()=>partAction(partId,pos=>{
+   const next=pos[k]+dir*fieldParts.get(partId).step;
+   if(Math.abs(next)<=2000000)pos[k]=next;
+  });
+  if(dir>0)line.append(value);
+  line.append(b);
+ }
+ host.querySelector('#sq-parts-axes').append(line);
+}
+host.querySelector('#sq-part-reset').onclick=()=>partAction(partId,p=>p.fill(0,0,3));
+host.querySelector('#sq-part-save').onclick=()=>{
+ const item=fieldParts.get(partId);
+ if(!item)return;
+ try{
+  const build=currentBuild(),m=build.modelContent;
+  const slots=placements.slice(0,4).map((p,id)=>[...p.slice(0,3),Number(id!==partId)]);
+  // Сохраняем исходные параметры для зависимых отражений и только выбранную ветвь.
+  m.branches=partId>=4?branches[partId-4].spec.slice():[];
+  if(partId>=4)slots.push([...placements[partId].slice(0,3),0]);
+  m.placements=slots.flat();m.magnify=1;m.pan3={x:0,y:0};
+  const thumb=partRows.get(partId).canvas;
+  paintPart(item,thumb);
+  kvCatalog.savePart(item.name,build,thumb.toDataURL('image/webp',.8));
+  partStatus.textContent='В каталоге · '+item.name;
+ }catch{partStatus.textContent='Не удалось сохранить в каталоге'}
+};
+function paintPart(item,canvas){
+ paintSpace({...cameraState(),canvas,partLayers:item.layers,pan3:{x:0,y:0},magnify:1});
+}
+function updatePartControls(){
+ const selected=fieldParts.get(partId);
+ host.querySelector('#sq-parts-edit').hidden=!selected;
+ if(!selected){partStatus.textContent='Нет построений';return}
+ for(const [id,{row,focus,eye}] of partRows){
+  const hidden=!!placements[id][3];
+  row.toggleAttribute('data-off',hidden);
+  focus.setAttribute('aria-pressed',String(partId===id));
+  eye.title=(hidden?'Показать':'Скрыть')+' · '+fieldParts.get(id).name;
+  eye.setAttribute('aria-label',eye.title);
+ }
+ axisValues.forEach((el,i)=>el.textContent=String(placements[partId][i]/2).replace('.',','));
+ if(!partStatus.textContent||partStatus.textContent.startsWith('Шаг')||partStatus.textContent==='Нет построений')
+  partStatus.textContent='Шаг · '+String(selected.step/2).replace('.',',')+' · ребро меньшего куба';
+}
+function syncPartList(){
+ for(const [id,entry] of partRows)if(!fieldParts.has(id)){entry.row.remove();partRows.delete(id)}
+ for(const [id,item] of fieldParts){
+  if(partRows.has(id))continue;
+  const row=document.createElement('div'),canvas=document.createElement('canvas');
+  const focus=document.createElement('button'),eye=document.createElement('button');
+  focus.type=eye.type='button';canvas.mini=true;
+  focus.append(canvas,item.name);
+  focus.onclick=()=>{partId=id;partStatus.textContent='';updatePartControls()};
+  eye.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="sq-part-slash" d="M3 3L21 21"/></svg>';
+  eye.onclick=()=>partAction(id,p=>p[3]=1-p[3]);
+  row.append(focus,eye);partsList.append(row);
+  partRows.set(id,{row,canvas,focus,eye});
+ }
+ updatePartControls();
+ if(!orbit?.moved)queueParts();
+}
+let partFrame=0;
+function queueParts(){
+ if(partFrame||partsPanel.hidden||host.hasAttribute('data-zen'))return;
+ partFrame=requestAnimationFrame(()=>{
+  partFrame=0;
+  if(partsPanel.hidden)return;
+  const box=partsList.getBoundingClientRect();
+  for(const [id,{canvas}] of partRows){
+   const r=canvas.getBoundingClientRect();
+   if(r.bottom>=box.top&&r.top<=box.bottom&&fieldParts.has(id))paintPart(fieldParts.get(id),canvas);
+  }
+ });
+}
+partsList.addEventListener('scroll',queueParts,{passive:true});
 function scheduleSpace(){
  if(!result.hidden&&mapKind==='views')paintLevel();
  if(mode!=='grid'&&!flight)flight=requestAnimationFrame(()=>{flight=0;if(mode!=='grid')paintSpace()});
@@ -1660,12 +1817,12 @@ branchAdd.onclick=()=>{
  if(!branchRows.validity.valid||!Number.isInteger(branchRows.valueAsNumber))syncBranch();
  const {d,axis,sign,layer}=selectedFace;
  const spec=[d.x,d.y,d.z,axis,sign,layer.size,branchRows.valueAsNumber,d.band.first,d.band.last];
- branches.push(branchLayer(spec));
+ branches.push(branchLayer(spec));placements.push([0,0,0,0]);partId=3+branches.length;
  clearFace();scheduleSpace();save();
 };
 branchUndo.onclick=()=>{
  if(!branches.length)return;
- branches.pop();clearFace();scheduleSpace();save();
+ branches.pop();placements.pop();clearFace();scheduleSpace();save();
 };
 const normalViews=[['side','right'],['top','bottom'],['back','front']];
 // Куб в локальных координатах [-½,½]. Ограничение одно для геометрии и луча.
@@ -1810,7 +1967,15 @@ function chooseFace(hit){
   }else mode=normalViews[axis][Number(sign>0)];
   focusFace=true;zoomUI();scheduleSpace();showViewIcon();
  }else{
-  selectedFace=hit;syncBranch();byFace.disabled=axis===3;drawFaceMarker();layFace();
+  selectedFace=hit;
+  if(fieldParts.has(layer.partId)){
+   partId=layer.partId;partStatus.textContent='';
+   if(partsOpen){
+    updatePartControls();
+    partRows.get(partId)?.row.scrollIntoView({block:'nearest'});
+   }
+  }
+  syncBranch();byFace.disabled=axis===3;drawFaceMarker();layFace();
  }
 }
 function clickVolume(e){
@@ -1869,7 +2034,7 @@ function paintAxes(c,w,h,ox,oy,scale){
  const {mid,halfHeight}=sceneSize(),basis=projectedAxes();
  const mono=document.documentElement.dataset.palette==='gray',placed=[];
  const box=volume.getBoundingClientRect();
- const panels=[...host.querySelectorAll('.sq-panel:not([hidden]),#sq-rail,#sq-corner')].map(el=>el.getBoundingClientRect());
+ const panels=[...host.querySelectorAll('.sq-panel:not([hidden]),#sq-parts:not([hidden]),#sq-rail,#sq-corner')].map(el=>el.getBoundingClientRect());
  planeBar.hidden=false;c.save();
  for(const {button,axis,sign} of planeButtons){
   const [u,v,depth]=basis[axis],norm=Math.hypot(u,v),name='XYZ'[axis];
@@ -1939,10 +2104,10 @@ function cubeContours(list,axes,ox,oy,scale){
  for(const i of [-1,1])for(const j of [-1,1])for(const k of [-1,1]){
   corners.push([i*X[0]+j*Y[0]+k*Z[0],i*X[1]+j*Y[1]+k*Z[1]]);
  }
- const outlines=[[[],[]],[[],[]]];
+ const outlines=new Map();
  for(const layer of list){
-  const arms=layer.branch?[[],[]]:outlines[layer.mirrored?1:0];
-  if(layer.branch)outlines.push(arms);
+  if(!outlines.has(layer.partId))outlines.set(layer.partId,[[],[]]);
+  const arms=outlines.get(layer.partId);
   if(section){
    // Для каждой ветви берём крайние оставшиеся кубы ряда. Контур
    // пересчитывается при сдвиге среза, а не при каждом движении мыши.
@@ -1997,7 +2162,7 @@ function cubeContours(list,axes,ox,oy,scale){
    }
   }
  }
- for(const pair of outlines)for(const arm of pair)if(arm.length)fieldContours.push(hull(arm));
+ for(const pair of outlines.values())for(const arm of pair)if(arm.length)fieldContours.push(hull(arm));
 }
 function overModel(e){
  const box=volume.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top;
@@ -2221,7 +2386,7 @@ function paintSpace(state=cameraState()){
  const w=output.clientWidth;if(!w)return;
  const {mid,halfHeight,rowLimit,units}=sceneSize();
  const original=locked?.list??spatialData();
- const list=shape==='cross'?construct(original).concat(branches):original,gap=layerGap,n=list.length;
+ const list=state.partLayers??(shape==='cross'?placedLayers(original,!preview):original),gap=layerGap,n=list.length;
  const h=preview?preview.clientHeight:space.clientHeight;
  if(!h)return;
  const ratio=Math.min(2,devicePixelRatio||1);
@@ -2245,7 +2410,7 @@ function paintSpace(state=cameraState()){
  volume.setAttribute('aria-label',(exactView?.name||directions[mode]?.[2]||'Объёмная пирамида')+'. '+summary);
  }
  c.textAlign='center';c.textBaseline='middle';c.font=kvFonts.canvas(13,500);
- if(!n){if(!preview)pendingSnap=null;if(!preview&&selectedFace)clearFace();c.fillStyle=fg;c.fillText(preview?'—':'Выберите доступный размер рамки',w/2,h/2);return}
+ if(!n){if(!preview){pendingSnap=null;clearFace()}c.fillStyle=fg;c.fillText(preview?'—':cross&&fieldParts.size?'Все построения скрыты':'Выберите доступный размер рамки',w/2,h/2);return}
  if(cross){
   paintCross(c,list,w,h,palette,bg,ratio,state);
   return;
@@ -2469,7 +2634,7 @@ volume.onlostpointercapture=e=>{
  if(orbit?.id!==e.pointerId)return;
  if(orbit.surface&&orbit.moved)finishPan(orbit,false);
  if(orbitTimer){clearTimeout(orbitTimer);orbitTimer=0;scheduleSpace()}
- orbit=null;save();
+ orbit=null;queueParts();save();
 };
 window.addEventListener('blur',()=>{
  if(orbit?.surface){

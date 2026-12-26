@@ -5,7 +5,7 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=033';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=034';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example').href=home+'#iso16';
@@ -35,7 +35,7 @@ const kvCatalog=(()=>{
    for(const [k,v] of Object.entries(m)){
     if(['pan2','pan3'].includes(k)){
      if(!Number.isFinite(v?.x)||!Number.isFinite(v?.y))throw Error();
-    }else if(['picked','frameMasks','scroll','mirrorMasks','visibleRows','branches','snapLine'].includes(k)){
+    }else if(['picked','frameMasks','scroll','mirrorMasks','visibleRows','branches','snapLine','placements'].includes(k)){
      if(!Array.isArray(v)||!v.every(Number.isFinite))throw Error();
     }else if(!['number','string','boolean'].includes(typeof v))throw Error();
    }
@@ -101,7 +101,7 @@ const kvCatalog=(()=>{
  }
  // Миниатюра остаётся в этом браузере, ссылка содержит только параметры.
  function preview(){
-  const src=document.querySelector('#sq-result:not([hidden]) #sq-map-stage article[data-current] canvas')||
+  const src=document.querySelector('#sq-result:not([hidden]) #sq-map-stage article[data-current] canvas, #sq-result:not([hidden]) #sq-map-stage>canvas')||
    document.querySelector('#sq-space:not([hidden]) canvas, #sq-zoom:not([hidden]) canvas');
   if(!src?.width||!src.height||!id('sq-overview').hidden)return;
   try{
@@ -161,12 +161,17 @@ const kvCatalog=(()=>{
    }
   }catch{message('Каталог недоступен. Можно скопировать ссылку на текущее поле.')}
  }
+ function storeEntry(data,thumb){
+  const saved=entries();
+  saved.unshift({name:data.name,rows:data.build.modelContent.rowLimit,date:Date.now(),code:encode(data),thumb});
+  localStorage.setItem(storage,JSON.stringify(saved));
+ }
+ api.savePart=(label,build,thumb)=>storeEntry({...capture(),name:label,build},thumb);
  id('sq-store').onsubmit=e=>{
   e.preventDefault();
   try{
-   const data=capture(),saved=entries();
-   saved.unshift({name:data.name,rows:data.build.modelContent.rowLimit,date:Date.now(),code:encode(data),thumb:preview()});
-   localStorage.setItem(storage,JSON.stringify(saved));
+   const data=capture();
+   storeEntry(data,preview());
    name.value='';draw();message('Сохранено · '+data.name);
   }catch{message('Сохранить не удалось. Проверьте место в браузере или скопируйте ссылку.')}
  };
