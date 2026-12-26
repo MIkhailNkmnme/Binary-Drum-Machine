@@ -1,4 +1,4 @@
-// Кватроскоп v0.097 · таблица и пространственные проекции.
+// Кватроскоп v0.098 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -3038,7 +3038,7 @@ const ringParts=[...'XYZ'].map((name,i)=>{
  }
  const key=document.createElement('button');
  key.type='button';key.style.color=color;key.dataset.ring=i;
- key.setAttribute('aria-label',name+' · Плоскость '+facePlanes[i]+' · Тянуть для вращения или выбрать ось щелчком');
+ key.setAttribute('aria-label',name+' · Плоскость '+facePlanes[i]+' · Вид прямо на плоскость, повторно — с обратной стороны. Тянуть для вращения');
  key.innerHTML=name+'<small>'+facePlanes[i]+'</small>';
  rings.querySelector('.ring-keys').append(key);
  const back=path('back'),front=path('front');
@@ -3083,28 +3083,45 @@ function paintMoveArrows(axes){
   arrow.dragVector=depth?[0,-sign]:[x/len,y/len];
  }
 }
+// Ребро кубика равно size/2. Номер остановки целый: чётный —
+// центр, нечётный — граница. Уровень берём до гашения единиц.
+function figureStep(layers){
+ return layers.reduce((step,l)=>Math.min(step,l.size/4),Infinity);
+}
 function moveInfo(axis){
  for(const [i,a] of moveArrows.entries())a.toggleAttribute('data-lit',i===axis);
  if(axis==null){ringInfo.textContent='';return}
- const value=Number(figureShift[axis].toFixed(2)).toLocaleString('ru-RU');
- ringInfo.textContent='Сдвиг '+'XYZ'[axis]+' · '+value+(moveArrows[axis].hasAttribute('data-depth')?' · ↕':'');
+ const scene=shape==='cross'?faceScene:layerScene;
+ const step=ringDrag?.shift?ringDrag.step:scene?.shiftStep;
+ const position=figureShift[axis],index=position/step;
+ const stop=Number.isInteger(index)?(index%2?'граница':'центр'):'сдвиг';
+ const value=position.toLocaleString('ru-RU',{maximumFractionDigits:2});
+ ringInfo.textContent='XYZ'[axis]+' · '+value+' · '+stop+(moveArrows[axis].hasAttribute('data-depth')?' ↕':'');
 }
 function startFigureDrag(e,arrow){
  const scene=shape==='cross'?faceScene:layerScene;
- if(!scene?.scale||!arrow.dragVector)return;
+ if(!scene?.scale||!Number.isFinite(scene.shiftStep)||!arrow.dragVector)return;
  const axis=+arrow.dataset.move,[u,v]=arrow.dragVector;
  const length=Math.hypot(...projectedAxes()[axis].slice(0,2));
- const unit=scene.scale*(length<.01?1:length);
- ringDrag={shift:true,axis,id:e.pointerId,x:e.clientX,y:e.clientY,u,v,unit,start:figureShift[axis]};
+ const step=scene.shiftStep;
+ // На мелком масштабе и при виде почти вдоль оси оставляем место
+ // для выбора каждой остановки пальцем или мышью.
+ const pixels=Math.max(e.pointerType==='touch'?8:4,step*scene.scale*(length<.01?1:length));
+ ringDrag={shift:true,axis,id:e.pointerId,x:e.clientX,y:e.clientY,u,v,pixels,step,start:figureShift[axis]};
  rings.setPointerCapture(e.pointerId);
  lightRing(null);moveInfo(axis);
 }
 function dragFigure(e,g){
- const dx=e.clientX-g.x,dy=e.clientY-g.y;
- const distance=dx*g.u+dy*g.v;
+ const distance=(e.clientX-g.x)*g.u+(e.clientY-g.y)*g.v;
  if(!g.moved&&Math.abs(distance)<(e.pointerType==='touch'?4:2))return;
  g.moved=true;pendingSnap=null;focusFace=false;
- setFigureCoord(g.axis,Math.max(-1e6,Math.min(1e6,g.start+distance/g.unit)));
+ // Считаем от места захвата, не складывая дробные сдвиги по событиям.
+ // Старый свободный сдвиг выравниваем только на захваченной оси.
+ const start=Math.sign(g.start)*Math.round(Math.abs(g.start)/g.step);
+ const steps=Math.sign(distance)*Math.round(Math.abs(distance)/g.pixels);
+ const limit=Math.floor(1e6/g.step);
+ const index=Math.max(-limit,Math.min(limit,start+steps));
+ setFigureCoord(g.axis,index*g.step);
  moveInfo(g.axis);
 }
 function paintRings(axes){
@@ -3129,10 +3146,19 @@ function paintRings(axes){
 }
 // Угол малого куба обращён к камере. Знак глубины каждой оси
 // определяет, какую из двух противоположных граней видит пользователь.
-function cubeView(target){
- const i=+target.dataset.ring;
- if(target!==ringParts[i].plane)return null;
- return normalViews[i][Number(projectedAxes()[i][2]>0)];
+function ringView(target){
+ const i=+target.dataset.ring,{plane,key}=ringParts[i];
+ const depth=projectedAxes()[i][2],views=normalViews[i];
+ if(target===plane)return views[Number(depth>0)];
+ if(target!==key)return null;
+ // При взгляде с ребра выбираем +X, −Y либо +Z. После выравнивания
+ // каждый следующий щелчок меняет только сторону этой же плоскости.
+ if(views.includes(mode)||Math.abs(depth)===1)return views[Number(depth<0)];
+ return views[Number(depth===0?i!==1:depth>0)];
+}
+function openRingView(axis,view){
+ const sign=normalViews[axis][1]===view?1:-1;
+ switchMode(view,false,planeButtons.find(p=>p.axis===axis&&p.sign===sign));
 }
 function lightRing(axis){
  ringParts.forEach((group,i)=>{
@@ -3161,7 +3187,7 @@ rings.onpointerover=e=>{
  if(arrow)moveInfo(+arrow.dataset.move);
  else if(!viewLocked&&e.target.dataset.ring!=null){
   lightRing(+e.target.dataset.ring);
-  const view=cubeView(e.target);
+  const view=ringView(e.target);
   if(view)ringInfo.textContent+=' · '+viewName(view);
  }
 };
@@ -3182,7 +3208,7 @@ rings.onpointerdown=e=>{
  const along=onArc&&Math.abs(z)<.24;
  const at=(px,py)=>Math.atan2(basis[(axis+1)%3][0]*py-basis[(axis+1)%3][1]*px,
                               basis[(axis+2)%3][1]*px-basis[(axis+2)%3][0]*py);
- ringDrag={id:e.pointerId,axis,basis,faceView:cubeView(e.target),x:e.clientX,y:e.clientY,cx,cy,
+ ringDrag={id:e.pointerId,axis,basis,faceView:ringView(e.target),planeKey:e.target===ringParts[axis].key,x:e.clientX,y:e.clientY,cx,cy,
   at:onArc&&!along?at:null,last:at(e.clientX-cx,e.clientY-cy),sum:0,angle:0,
   dx:along?y:1,dy:along?-x:-1,unit:180/(rect.width*144/208),
   anchor:pivotAnchor(scene,basis,pivot),pivot};
@@ -3226,7 +3252,8 @@ rings.onpointerup=e=>{
  if(ringDrag?.id!==e.pointerId)return;
  if(ringDrag.shift&&mode!=='grid')dragFigure(e,ringDrag);
  else if(!ringDrag.shift&&!ringDrag.moved&&!viewLocked&&mode!=='grid'){
-  if(ringDrag.faceView)switchMode(ringDrag.faceView);
+  if(ringDrag.planeKey)openRingView(ringDrag.axis,ringDrag.faceView);
+  else if(ringDrag.faceView)switchMode(ringDrag.faceView);
   else chooseRing(ringDrag.axis);
  }
  finishRing();
@@ -3234,7 +3261,7 @@ rings.onpointerup=e=>{
 rings.onpointercancel=rings.onlostpointercapture=e=>{if(ringDrag?.id===e.pointerId)finishRing(true)};
 window.addEventListener('blur',()=>finishRing(true));
 for(const {key} of ringParts)key.onclick=e=>{
- if(!e.detail&&!viewLocked&&mode!=='grid'){chooseRing(+key.dataset.ring);save()}
+ if(!e.detail&&!e.pointerType&&!viewLocked&&mode!=='grid')openRingView(+key.dataset.ring,ringView(key));
 };
 // Плоскость параллельна грани только при совпадении осей нормалей.
 // Выбираем ближайшую из четырёх боковых камер. Внешняя нормаль смотрит вниз.
@@ -4187,7 +4214,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
  if(!preview&&pendingSnap&&snapCenters(list,axes,scale,ox,oy,w,h))return paintSpace();
  if(!preview){
   if(marksOnly&&selectedFace)clearFace();
-  faceScene={axes,list,scale,ox,oy};
+  faceScene={axes,list,scale,ox,oy,shiftStep:figureStep(boundsLayers)};
   if(section)faceScene.cutCenter=drawCutGuide(faceScene,w,h);
   updatePeriod(list,faceScene.cutCenter);
   drawFaceMarker();
@@ -4659,7 +4686,7 @@ function paintSpace(state=cameraState()){
  const layerAxes=[X,Y,Z];
  const {sx,sy,baseX,baseY}=placeFigure(state,layerAxes,scale,w/2-(xmin+xmax)*scale/2,h/2-(ymin+ymax)*scale/2);
  const ox=baseX+pan3.x,oy=baseY+pan3.y;
- if(!preview)layerScene={ox,oy,scale};
+ if(!preview)layerScene={ox,oy,scale,shiftStep:figureStep(list)};
  const pt=(x,y,z)=>{const [u,v]=project(x,y,z);return [ox+u*scale,oy+v*scale]};
  const layers=list.map((l,i)=>({...l,z:i*gap-deep/2}));
  if(!preview&&pendingSnap&&snapCenters(layers,layerAxes,scale,ox,oy,w,h))return paintSpace();
@@ -4794,7 +4821,7 @@ function selectDirection(preset,keepTurn=false){
  mode='space';
  zoomUI();scheduleSpace();showViewIcon();save();
 }
-function switchMode(next,keepTurn=false){
+function switchMode(next,keepTurn=false,plane=null){
  if(viewLocked)return;
  pauseSpin();
  pendingSnap=null;
@@ -4803,7 +4830,9 @@ function switchMode(next,keepTurn=false){
  if(!keepTurn)viewTurn=0;
  exactView=null;spinBasis=null;
  keepViewScale();
- mode=next;zoomUI();
+ mode=next;
+ if(plane)selectPlane(plane);
+ zoomUI();
  if(mode==='grid')positionGrid();else scheduleSpace();
  showViewIcon();
  save();
