@@ -283,7 +283,8 @@
     if(!corner.offsetHeight)return;
     const w=host.clientWidth,h=host.clientHeight,bar=corner.getBoundingClientRect();
     const taken=[bar,rail.getBoundingClientRect(),fieldTitle.getBoundingClientRect()];
-    const avoid=[...panels,host.querySelector('#sq-map-nav')].map(p=>p.getBoundingClientRect());
+    const avoid=[...panels,host.querySelector('#sq-map-nav')].map(p=>
+      (p.hasAttribute('data-collapsed')?p.querySelector('#sq-cut'):p).getBoundingClientRect());
     const margins={left:0,right:0,bottom:0};
     for(const b of cornerButtons){
       const place=docks[buttonId(b)];
@@ -548,7 +549,7 @@
     };
     handle.onpointermove=e=>{
       if(drag?.id!==e.pointerId)return;
-      if(headerless&&e.pointerType==='touch'&&!moved){
+      if(headerless&&e.pointerType==='touch'&&!moved&&!panel.hasAttribute('data-collapsed')){
         const horizontal=Math.abs(e.clientX-drag.startX)>=Math.abs(e.clientY-drag.startY);
         if(e.target.id!=='sq-row-all'&&tray.hasAttribute(horizontal?'data-scroll-x':'data-scroll-y'))return;
       }

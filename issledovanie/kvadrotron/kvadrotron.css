@@ -1,4 +1,4 @@
-/* Кватроскоп v0.046 · таблица и пространственные виды. */
+/* Кватроскоп v0.047 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -744,11 +744,13 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 #sq-cut-step{grid-column:span 3}
 #scale-squares-25 .sq-center-mark{position:absolute;transform:translate(-50%,-50%);font:700 14px/1 system-ui;text-shadow:0 0 2px var(--background),0 0 3px var(--background);z-index:1}
 #sq-cut-bar,#sq-cut-planes{--c:#85e1d7;--group-bg:#173637}
-#scale-squares-25 #sq-cut-bar .wide{grid-column:span 3;width:100%}
-#sq-section-panel[data-collapsed]{width:var(--button)}
-#sq-section-panel[data-collapsed] #sq-cut-bar{grid-template-columns:var(--button)}
-#sq-section-panel[data-collapsed] #sq-cut-bar>:not(#sq-cut){display:none}
-#scale-squares-25 #sq-section-panel[data-collapsed] #sq-cut{grid-column:1;font-size:clamp(7px,calc(var(--button)*.32),14px)}
+#scale-squares-25 #sq-cut-bar .wide{grid-column:span 5;width:100%}
+#scale-squares-25 #sq-section-panel #sq-cut{font-size:clamp(7px,calc(var(--button)*.32),14px)}
+/* Одинаковые размеры для расчёта позиции. В свёрнутом виде кликабелен только квадрат. */
+#sq-section-panel[data-collapsed]{clip-path:inset(0 calc(100% - var(--button)) calc(100% - var(--button)) 0)}
+#sq-section-panel[data-collapsed]::after{width:var(--button);height:var(--button)}
+#sq-section-panel[data-collapsed] #controls-section{overflow:clip}
+#sq-section-panel[data-collapsed] :is(#sq-cut-planes,#sq-cut-bar>:not(#sq-cut)){visibility:hidden}
 #scale-squares-25 #sq-cut-step{width:100%;font-variant-numeric:tabular-nums}
 #scale-squares-25 #sq-cut-bar button:is(#sq-cut-less,#sq-cut-more,#sq-cut-flip){font-size:min(16px,calc(var(--button) * .68))}
 #controls-section #sq-cut-planes button{font-size:clamp(6px,calc(var(--button)*.29),11px)}

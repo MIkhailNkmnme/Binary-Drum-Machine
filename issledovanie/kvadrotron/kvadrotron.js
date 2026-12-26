@@ -1,4 +1,4 @@
-// Кватроскоп v0.046 · таблица и пространственные проекции.
+// Кватроскоп v0.047 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -454,10 +454,12 @@ function syncCut(){
   span:n.reduce((s,v)=>s+Math.abs(v),0)}:null;
  cutButton.setAttribute('aria-pressed',String(cutOn));
  cutButton.setAttribute('aria-expanded',String(cutOn));
- cutButton.textContent=cutOn?'СЕЧЕНИЕ':'Сеч';
  cutBar.closest('.sq-panel').toggleAttribute('data-collapsed',!cutOn);
  syncSpin();
- cutPlanes.hidden=!cutOn;
+ if(!cutOn){
+  const tray=cutBar.closest('.sq-tray');
+  tray.scrollLeft=tray.scrollTop=0;
+ }
  byFace.setAttribute('aria-pressed',String(cutOn&&fromFace));
  cutFlip.setAttribute('aria-pressed',String(cutOn&&cutSide<0));
  cutStep.textContent=(cutShift>0?'+':'')+cutShift;
