@@ -1,4 +1,4 @@
-// Кватроскоп v0.083 · таблица и пространственные проекции.
+// Кватроскоп v0.084 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -15,16 +15,57 @@ let shape='cross',showAxes=true;
 const lockButton=host.querySelector('#sq-lock');
 // Фиксируются камера и размер единицы модели на экране. Сама модель всегда живая.
 let viewLocked=false,fixedScale=0,viewScale=0,lastFitScale=0,lastSpatial='space';
+// Замок вынесен из прокручиваемого ряда, но остаётся внутри группы
+// для переноса панели и перехода указателя с кнопки на замок.
+const viewPanel=lockButton.closest('.sq-panel');
+const presets=[...viewPanel.querySelectorAll('[data-mode]')];
+let lockTarget=null,hoverView=null;
+function placeViewLock(){
+ if(viewPanel.hidden||mode==='grid'){
+  hoverView=lockTarget=null;lockButton.hidden=true;return;
+ }
+ const current=presets.find(b=>b.getAttribute('aria-pressed')==='true');
+ // Сохранённая произвольная камера может быть зафиксирована без кнопки ракурса.
+ lockTarget=viewLocked?current: hoverView||current;
+ const anchor=lockTarget||(viewLocked?presets[0]:null);
+ lockButton.hidden=!anchor;
+ if(!anchor)return;
+ const r=anchor.getBoundingClientRect(),p=viewPanel.getBoundingClientRect();
+ lockButton.style.left=(r.left-p.left)+'px';
+ const below=host.clientHeight-p.bottom;
+ lockButton.toggleAttribute('data-below',p.top<r.height || (below>=r.height&&below>p.top));
+ const name=lockTarget?.getAttribute('aria-label')?.split(' · ')[0]||'Свободный вид';
+ lockButton.setAttribute('aria-label',(viewLocked?'Разблокировать':'Зафиксировать')+' ракурс и масштаб · '+name);
+}
+for(const b of presets){
+ const show=()=>{if(!viewLocked){hoverView=b;placeViewLock()}};
+ b.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch'&&!e.buttons)show()});
+ b.addEventListener('focus',()=>{if(b.matches(':focus-visible'))show()});
+}
+viewPanel.addEventListener('pointerleave',()=>{
+ if(viewPanel.contains(document.activeElement)&&document.activeElement.matches(':focus-visible'))return;
+ hoverView=null;placeViewLock();
+});
+viewPanel.addEventListener('focusout',e=>{
+ if(!viewPanel.contains(e.relatedTarget)&&!viewPanel.matches(':hover')){hoverView=null;placeViewLock()}
+});
+viewPanel.querySelector('.sq-tray').addEventListener('scroll',placeViewLock);
+new ResizeObserver(placeViewLock).observe(viewPanel);
+new MutationObserver(placeViewLock).observe(viewPanel,{attributes:true,attributeFilter:['style','hidden']});
+window.addEventListener('resize',placeViewLock);
 function updateLock(){
  const fixed=viewLocked&&mode!=='grid';
  lockButton.setAttribute('aria-pressed',String(viewLocked));
- lockButton.setAttribute('aria-label',viewLocked?'Разблокировать ракурс и масштаб':'Зафиксировать ракурс и масштаб');
+ placeViewLock();
  for(const b of [...modeButtons,...choices.querySelectorAll('button'),home,turnButton,spinButton,factor]){
   if(b.dataset.mode!=='grid')b.disabled=fixed;
  }
  updateRail();
 }
 lockButton.onclick=()=>{
+ if(mode==='grid')return;
+ if(!viewLocked&&lockTarget&&lockTarget.getAttribute('aria-pressed')!=='true')lockTarget.click();
+ hoverView=null;
  pauseSpin();
  pendingSnap=null;focusFace=false;lastTap=null;
  if(viewLocked){
@@ -497,7 +538,14 @@ const quarters=[
 ];
 const readFrame=(n,legacy)=>Number.isInteger(n)&&n>=0&&n<8?n:Number(legacy===true);
 const nextFrame=n=>n===7?4:n+1;
-let allFrames=false,frameStep=0,solidBits=false,strobeTimer=0;
+let allFrames=false,frameStep=0,frameRange=4,solidBits=false,strobeTimer=0;
+const frameSlider=host.querySelector('#sq-frame-slider'),frameTicks=host.querySelector('#sq-frame-ticks');
+const framePrev=host.querySelector('#sq-frame-prev'),frameNext=host.querySelector('#sq-frame-next');
+const framePlay=host.querySelector('#sq-frame-play'),cycleButtons=host.querySelectorAll('#controls-player [data-cycle]');
+// Четыре положения продолжают обход с накопленными нулями.
+// Восемь шагов включают и начало с ещё не посещёнными четвертями.
+const advanceFrame=()=>frameRange===8?(frameStep+1)%8:nextFrame(frameStep);
+const phaseOffset=()=>frameRange===4&&frameStep>=4?4:0;
 const frameLevel=size=>allFrames||size===4;
 const framePosition=size=>frameLevel(size)?frameStep%4:0;
 const bitSpan=size=>size===1&&!allFrames?1:size/2;
@@ -542,19 +590,51 @@ function syncStrobe(){
  strobe.disabled=topFrame()<0;
  if(strobe.disabled)stopStrobe();
  solidButton.setAttribute('aria-pressed',String(solidBits));
- strobePlay.disabled=strobe.disabled;
- strobePlay.setAttribute('aria-pressed',String(!!strobeTimer));
- strobePlay.setAttribute('aria-label',strobeTimer?'Пауза кадров':'Пуск кадров · Все включённые уровни, два кадра в секунду');
- const i=frameStep%4,q=quarters[i];
+ for(const button of [strobePlay,framePlay]){
+  button.setAttribute('aria-pressed',String(!!strobeTimer));
+  button.setAttribute('aria-label',strobeTimer?'Пауза кадров':'Пуск кадров · Все включённые уровни, два кадра в секунду');
+ }
+ for(const control of [strobePlay,framePlay,framePrev,frameNext,frameSlider])control.disabled=strobe.disabled;
+ const i=frameStep%4,q=quarters[i],number=frameStep-phaseOffset()+1;
+ const description='Кадр '+number+' из '+frameRange+' · Единица '+q.name+
+  (frameRange===8?(frameStep<4?' · Первый проход':' · Повторный проход'):'');
+ if(frameTicks.childElementCount!==frameRange){
+  frameSlider.max=frameRange;
+  frameSlider.parentElement.style.setProperty('--steps',frameRange);
+  frameTicks.replaceChildren();
+  for(let k=1;k<=frameRange;k++){
+   const tick=document.createElement('span');
+   tick.textContent=k;frameTicks.append(tick);
+  }
+ }
+ for(const b of cycleButtons)b.setAttribute('aria-pressed',String(Number(b.dataset.cycle)===frameRange));
+ frameSlider.value=number;
+ frameSlider.setAttribute('aria-valuetext',description);
+ for(const tick of frameTicks.children)tick.toggleAttribute('data-current',Number(tick.textContent)===number);
  strobe.querySelector('.sq-one').setAttribute('transform','translate('+9*q.x+' '+9*q.y+')');
  strobe.querySelector('.sq-next').setAttribute('d',q.arrow);
  strobe.setAttribute('aria-pressed',String(i!==0));
- strobe.setAttribute('aria-label','Кадропускатор · Кадр '+(i+1)+' из 4 · Единица '+q.name+' · Перейти на один кадр');
+ strobe.setAttribute('aria-label','Кадропускатор · '+description+' · Перейти на один кадр');
 }
-strobe.onclick=()=>{
- stopStrobe();useAllFrames();
- frameStep=nextFrame(frameStep);
- syncStrobe();renderFrames(true);save();
+function displayFrame(first=false){
+ syncStrobe();
+ if(first||mode==='grid'&&!zoom)renderFrames(true);
+ else if(mode==='grid')scheduleZoom();
+ else scheduleSpace();
+}
+function seekFrame(step,drag=false){
+ stopStrobe();
+ const first=!allFrames;
+ useAllFrames();frameStep=step;displayFrame(first);save(drag);
+}
+strobe.onclick=frameNext.onclick=()=>seekFrame(advanceFrame());
+framePrev.onclick=()=>seekFrame(phaseOffset()+(frameStep+frameRange-1)%frameRange);
+frameSlider.onpointerdown=()=>{
+ if(strobeTimer){stopStrobe();syncStrobe();save()}
+};
+frameSlider.oninput=()=>seekFrame(phaseOffset()+Number(frameSlider.value)-1,true);
+for(const button of cycleButtons)button.onclick=()=>{
+ frameRange=Number(button.dataset.cycle);syncStrobe();save();
 };
 solidButton.onclick=()=>{
  solidBits=!solidBits;
@@ -562,7 +642,7 @@ solidButton.onclick=()=>{
  if(selectedFace)clearFace();
  syncFrames();renderFrames(true);save();
 };
-strobePlay.onclick=()=>{
+framePlay.onclick=strobePlay.onclick=()=>{
  if(strobeTimer){
   stopStrobe();syncStrobe();save();return;
  }
@@ -570,10 +650,7 @@ strobePlay.onclick=()=>{
  // Смена кадров не заполняет историю отмены и не перестраивает скрытую таблицу.
  strobeTimer=setInterval(()=>{
   if(document.hidden||!overview.hidden||!result.hidden)return;
-  frameStep=nextFrame(frameStep);syncStrobe();
-  if(mode==='grid'&&!zoom)renderFrames(true);
-  else if(mode==='grid')scheduleZoom();
-  else scheduleSpace();
+  frameStep=advanceFrame();displayFrame();
  },500);
  syncStrobe();
 };
@@ -886,6 +963,7 @@ function markCenters(c,list,axes,scale,ox,oy,w,h,palette,bg,view){
 function restoreTools(m){
  stopStrobe();
  allFrames=m.allFrames===true;
+ frameRange=m.frameRange===8?8:4;
  frameStep=readFrame(m.frameStep,m.antiFrame??m.antiFour);
  solidBits=m.solidBits===true;
  restoreBranches(m);
@@ -916,7 +994,7 @@ function restoreTools(m){
  assembly=null;
 }
 function toolState(){
- return {allFrames,frameStep,solidBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
+ return {allFrames,frameStep,frameRange,solidBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
   mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2]};
 }
 function copyLevels(){
@@ -3955,7 +4033,7 @@ volume.onpointerdown=e=>{
  const {a,e:tilt}=camera();
  // Начало жеста определяет его смысл до отпускания, даже при пересечении контура.
  orbit={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:a,pitch:tilt,moved:false,
-   surface:e.target===volume&&overModel(e)?null:volume};
+   surface:!viewLocked&&e.target===volume&&overModel(e)?null:volume};
 };
 volume.onpointerup=e=>{
  if(orbit?.id===e.pointerId&&orbit.surface){
@@ -3967,7 +4045,7 @@ volume.onpointerup=e=>{
 };
 volume.onpointermove=e=>{
  if(!orbit){
-  if(e.pointerType==='mouse')volume.style.cursor=overModel(e)?(viewLocked?'pointer':'grab'):'move';
+  if(e.pointerType==='mouse')volume.style.cursor=!viewLocked&&overModel(e)?'grab':'move';
   return;
  }
  if(orbit.id!==e.pointerId)return;
@@ -4398,7 +4476,6 @@ function startPinch(e){
  if(grab?.moved&&grab.whole)finishPan(grab,true);
  grab=orbit=lastTap=null;drag=false;
  if(spatial&&spinWanted&&!spin)scheduleSpace();
- if(spatial&&viewLocked)return;
  if(orbitTimer){clearTimeout(orbitTimer);orbitTimer=0;scheduleSpace()}
  const surface=spatial?volume:editing?scroller:canvas;
  const rect=surface.getBoundingClientRect(),at=touchPair(e.touches);
@@ -4423,7 +4500,7 @@ function movePinch(e){
  if(e.cancelable)e.preventDefault();
  const now=touchPair(e.touches),initial=g.spatial?magnify:g.unit;
  const min=g.spatial ? .45 : g.min,max=g.spatial?32:64;
- const value=Math.min(max,Math.max(min,initial*now.distance/g.at.distance));
+ const value=g.spatial&&viewLocked?initial:Math.min(max,Math.max(min,initial*now.distance/g.at.distance));
  const k=g.ratio=value/initial;
  g.dx=now.x-g.at.x;g.dy=now.y-g.at.y;
  g.changed=true;

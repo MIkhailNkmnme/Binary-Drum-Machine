@@ -5,7 +5,7 @@ const kvCatalog=(()=>{
  const storage='kvadrotron:catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site='https://1001100.online/issledovanie/kvadrotron/?v=083';
+ const site='https://1001100.online/issledovanie/kvadrotron/?v=084';
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -27,6 +27,7 @@ const kvCatalog=(()=>{
  id('sq-atlas-full').href=home+'#atlas';
  id('sq-example-frames').href=home+'#frames';
  id('sq-example-transfer').href=home+'#transfer';
+ id('sq-example-transfer8').href=home+'#transfer8';
  id('sq-example').href=home+'#iso16';
  id('sq-example-strobe').href=home+'#strobe4';
  id('sq-example-solid').href=home+'#solid4';
@@ -68,7 +69,7 @@ const kvCatalog=(()=>{
   return state;
  }
  let initial=null,badLink=false;
- const examples=['#pyramid256',...phases.keys(),'#transfer','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const examples=['#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'original'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
@@ -83,10 +84,11 @@ const kvCatalog=(()=>{
     rowLimit:phase?384:256,rule:phase?'any':'parity',solidBits:!!phase,allFrames:!!phase,frameStep:phase?.step??0});
    initial.panels={levels:{x:1,y:0,docked:true,closed:true},scale:{x:1,y:1,hidden:true}};
   }
-  if(location.hash==='#transfer'){
-   initial.name='Кадропуск · Четыре положения единицы';
+  if(location.hash==='#transfer'||location.hash==='#transfer8'){
+   const frameRange=location.hash==='#transfer8'?8:4;
+   initial.name=frameRange===8?'Кадропуск · Два прохода':'Кадропуск · Четыре положения единицы';
    const zoom=Math.max(2,Math.min(64,Math.floor((innerWidth-56)/5),Math.floor((innerHeight-200)/5)));
-   Object.assign(initial.build.modelContent,{mode:'grid',shape:'layers',zoom,rowLimit:4,allFrames:true,
+   Object.assign(initial.build.modelContent,{mode:'grid',shape:'layers',zoom,rowLimit:4,allFrames:true,frameRange,
     hideLeft:true,left:false,right:false,frameMasks:[0,0,1,0,0,0,0,0,0],target:4,showAxes:false});
   }
   if(location.hash==='#atlas'||location.hash==='#frames'){

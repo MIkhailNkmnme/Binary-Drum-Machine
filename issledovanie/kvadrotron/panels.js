@@ -263,18 +263,20 @@
   const portrait=()=>host.clientWidth<=host.clientHeight;
   const views=host.querySelector('#sq-views-panel'),rotation=host.querySelector('#sq-rotation-panel');
   const shapes=host.querySelector('#sq-shapes-panel');
-  const bottomPanels=[views,shapes,rotation];
+  const player=host.querySelector('#sq-player-panel');
+  const bottomPanels=[views,shapes,rotation,player];
   // Резервируем места даже для скрытых групп. Координаты перехода в 3D
   // сохраняются при смене режима и сворачивании соседних панелей.
   function bottomLayout(){
     const w=host.clientWidth,size=Number(buttons.value);
     const fieldWidth=4*size+6+38;
-    const viewWidth=8*size+14,shapeWidth=3*Math.min(size,(w-126)/11)+4,spinWidth=8*size+12;
+    const viewWidth=7*size+12,shapeWidth=3*Math.min(size,(w-126)/11)+4,spinWidth=8*size+12;
     const rowWidth=viewWidth+38+shapeWidth;
     const compactRow=w<rowWidth+fieldWidth+72;
     const right=w-34-(compactRow?0:fieldWidth);
-    const bottom=host.clientHeight-bottomRail()-6-(compactRow?38:0);
-    const viewHeight=Math.min(size,(w-84)/8);
+    const separateRow=compactRow||right<rowWidth+38+spinWidth+320+72;
+    const bottom=host.clientHeight-bottomRail()-6-(separateRow?38:0);
+    const viewHeight=Math.min(size,(w-82)/7);
     const above=bottom-viewHeight-6;
     const stacked=compactRow||rowWidth+38+spinWidth+34>right;
     return {compactRow,right,bottom,above,stacked,rowWidth,shapeWidth};
@@ -645,7 +647,9 @@
       }else{
         const {compactRow,right,bottom,above,stacked,rowWidth,shapeWidth}=bottomLayout();
         // На узком экране ракурсы занимают нижнюю строку целиком.
-        if(panel===views){
+        if(panel===player){
+          x=34;y=height-panel.offsetHeight-4;
+        }else if(panel===views){
           x=compactRow?34:right-shapeWidth-38-panel.offsetWidth;
           y=bottom-panel.offsetHeight;
         }else if(panel===shapes){
