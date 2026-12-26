@@ -1,4 +1,4 @@
-// Кватроскоп v0.086 · таблица и пространственные проекции.
+// Кватроскоп v0.087 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -3508,6 +3508,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
   const frame=tint??custom?.frame??kvPalette.original(size,phase).frame;
   const faceOpacity=displayFill(size,phase);
   const alpha=faceOpacity*(bit?1:custom ? .42 : .09);
+  const numbered=labelUnits&&size===1&&edge>=9;
   ctx.lineWidth=Math.min(.21,1/edge);
   ctx.strokeStyle=frame;
   if((tilted||mesh)&&faceOpacity<1){
@@ -3516,6 +3517,11 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
   if(alpha){
    const fill=tint??bitColor(size,phase,bit,palette[phase]);
    for(const {path,shade} of (mesh?.faces??faces)){
+    // У нуля слабый оттенок даже при полной заливке. В режиме «01»
+    // под ним закрываем дальние цифры, сохраняя выбранную прозрачность.
+    if(numbered&&!bit){
+     ctx.fillStyle=bg;ctx.globalAlpha=faceOpacity;ctx.fill(path);
+    }
     ctx.fillStyle=fill;ctx.globalAlpha=alpha;ctx.fill(path);
     if(bit&&shade){ctx.fillStyle=bg;ctx.globalAlpha=shade*alpha;ctx.fill(path)}
    }
@@ -3526,7 +3532,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
   }
   ctx.strokeStyle=frame;ctx.globalAlpha=bit?(custom?1:1-.54*alpha):.42;
   ctx.stroke(front);
-  if(labelUnits&&size===1&&edge>=9){
+  if(numbered){
    for(const {path,axis,sign} of mesh?.faces??faces){
     if(axis===3)continue;
     const normal=axes[axis];
@@ -3567,7 +3573,7 @@ function paintCross(c,list,w,h,palette,bg,ratio,state,boundsLayers){
  visible.sort((p,q)=>p.depth-q.depth||q.edge-p.edge);
  for(const {x,y,d,edge,sprites,size,mirrored,mesh} of visible){
   const tint=constructionTint(mirrored,d.lower,d.phase,d.branch);
-  if(edge>48||mesh){
+  if(edge>48||mesh||(labelUnits&&size===1&&edge>=16)){
    c.save();c.translate(x,y);c.scale(edge,edge);
    cube(c,edge,d.phase,d.bit,size,tint,mesh);c.restore();
    continue;
