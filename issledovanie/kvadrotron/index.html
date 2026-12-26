@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, свёртка битов и две пересекающиеся пирамиды из кубиков. Уровни от 2×2 до 256×256.">
-  <title>Кватроскоп · Исследования Зеркалиуса · v0.066</title>
+  <title>Кватроскоп · Исследования Зеркалиуса · v0.067</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=066">
-  <script defer src="catalog.js?v=066"></script>
-  <script defer src="palette.js?v=066"></script>
-  <script defer src="fonts.js?v=066"></script>
-  <script defer src="kvadrotron.js?v=066"></script>
-  <script defer src="panels.js?v=066"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=067">
+  <script defer src="catalog.js?v=067"></script>
+  <script defer src="palette.js?v=067"></script>
+  <script defer src="fonts.js?v=067"></script>
+  <script defer src="kvadrotron.js?v=067"></script>
+  <script defer src="panels.js?v=067"></script>
 </head>
 <body>
 <main id="scale-squares-25">
-  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.066</span></button></h1>
+  <h1 class="sq-field-title"><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп <span>· v0.067</span></button></h1>
   <section class="sq-panel" data-panel="views" id="sq-views-panel" aria-label="Виды">
     <div class="sq-tray" id="controls-views">
   <div class="sq-heading">
@@ -253,6 +253,7 @@
   <section class="sq-panel" data-panel="levels" aria-label="Уровни и ряды">
     <div class="sq-tray" id="controls-levels">
     <div class="sq-setting sq-row-count">
+      <button type="button" class="btn gz-hx" id="sq-enter" aria-expanded="false" aria-controls="sq-result">Перейти в уровень</button>
       <button type="button" id="sq-row-all" class="btn" aria-label="Показать все ряды">Все</button>
       <div id="sq-row-slider" role="listbox" tabindex="0" aria-label="Видимые ряды. Нажатие добавляет или снимает ряд. Протяжка выделяет диапазон, с Ctrl добавляет его" aria-multiselectable="true"></div>
       <input id="sq-row-input" class="form-control" type="number" min="1" max="512" step="1" value="256"
@@ -270,17 +271,14 @@
       <button type="button" class="btn gz-hx" data-fill="1" aria-pressed="true" aria-label="Фон шахматки 1">Фон</button>
       <div class="viz-row" data-sizes="1"></div>
     </div>
+    <div id="sq-solo" role="group" aria-label="Обе шахматки">
+      <button type="button" class="btn" id="sq-both-layers" aria-label="Обе шахматки"></button>
+      <button type="button" class="btn" id="sq-both-fill" aria-label="Фон обеих шахматок"></button>
+    </div>
     <div class="sq-group" role="group" aria-label="Вторая шахматка в пирамиде">
       <button type="button" class="btn gz-hx" data-layer="2" aria-pressed="true" aria-label="Шахматка 2 · Чётные ряды">Чёт.</button>
       <button type="button" class="btn gz-hx" data-fill="2" aria-pressed="true" aria-label="Фон шахматки 2">Фон</button>
       <div class="viz-row" data-sizes="2"></div>
-    </div>
-    <div class="sq-group" role="group" aria-label="Один размер рамок для обеих шахматок">
-      <div class="sq-solo-label">
-        <button type="button" class="btn gz-hx" id="sq-enter" aria-expanded="false" aria-controls="sq-result">Перейти в уровень</button>
-        <span>Один<br>размер</span>
-      </div>
-      <div class="viz-row" id="sq-solo"></div>
     </div>
   </div>
     </div>

@@ -1,4 +1,4 @@
-/* Кватроскоп v0.066 · таблица и пространственные виды. */
+/* Кватроскоп v0.067 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -23,7 +23,7 @@ nav span{margin-left:auto;color:var(--muted-foreground)}
  color:inherit;text-transform:inherit;font:inherit;white-space:nowrap
 }
 #scale-squares-25 #sq-reload:is(:hover,:focus-visible){outline:1px solid var(--viz-series-1);outline-offset:-1px}
-.sq-field-title,.sq-handle strong,.sq-setting-name,.sq-solo-label>span,#sq-result-name{
+.sq-field-title,.sq-handle strong,.sq-setting-name,#sq-result-name{
  text-transform:uppercase;text-align:left
 }
 #scale-squares-25 .sq-view-icon{
@@ -157,7 +157,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 button:disabled{opacity:.4;cursor:default}
 #scale-squares-25 button:focus-visible{outline:2px solid white;outline-offset:-4px}
 #scale-squares-25 button:active{filter:brightness(.78)}
-#scale-squares-25 .btn:is([data-size],[data-solo],#sq-enter){font-size:calc(var(--label) + 2px)}
+#scale-squares-25 .btn:is([data-size],#sq-enter){font-size:calc(var(--label) + 2px)}
 #scale-squares-25 .btn:is(#sq-less,#sq-more,#sq-out,#sq-in){font-size:22px}
 #scale-squares-25[data-buttons="32"] .btn{font-size:10px}
 #scale-squares-25[data-buttons="32"] .btn>span{display:none}
@@ -204,13 +204,31 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #controls-settings #sq-offsets label{background:var(--group-bg)}
 #controls-settings output{overflow-wrap:anywhere}
 .sq-options{display:grid;gap:0;width:max-content}
-.sq-group,.sq-solo-label{display:flex;gap:var(--group-gap);align-items:center}
+.sq-group{display:flex;gap:var(--group-gap);align-items:center}
 .sq-group .viz-row{flex-wrap:nowrap}
 .sq-group{--c:var(--viz-series-1)}
-.sq-group:nth-child(2){--c:var(--viz-series-3)}
-.sq-group:last-child{--c:var(--viz-series-5)}
-.sq-solo-label>span{width:var(--button);color:var(--c);font-size:var(--label)}
-#scale-squares-25[data-buttons="32"] .sq-solo-label>span{font-size:7px}
+.sq-group:last-child{--c:var(--viz-series-3)}
+/* Общие кнопки стоят точно в середине своих столбцов. */
+#controls-levels .sq-options{row-gap:0}
+#sq-solo{
+ --c:var(--viz-series-5);--joint:clamp(9px,calc(var(--button) * .375),24px);
+ display:grid;grid-template-columns:repeat(12,var(--button));gap:var(--group-gap);
+ justify-items:center;align-items:center;background:var(--divider)
+}
+#scale-squares-25 #sq-solo button{
+ position:relative;width:var(--joint);height:var(--joint);min-height:0;
+ background:#101b29;border:1px solid var(--c)
+}
+#scale-squares-25 #sq-solo button::after{
+ content:"";position:absolute;top:-1px;bottom:-1px;left:50%;
+ width:var(--button);transform:translateX(-50%)
+}
+#scale-squares-25 #sq-solo button[aria-pressed=true]{background:var(--c)}
+#scale-squares-25 #sq-solo button[aria-pressed=mixed]{background:linear-gradient(135deg,var(--c) 50%,#101b29 50%)}
+#scale-squares-25 #sq-solo button:is(:hover,:focus-visible){outline:1px solid white;outline-offset:-2px}
+@media(pointer:coarse){
+ #sq-solo{--joint:clamp(16px,calc(var(--button) * .5),24px)}
+}
 #sq-zoom-tools,#sq-space-tools>.viz-row{justify-content:center}
 #sq-pixels,#sq-range{width:100%;text-align:center}
 #sq-space-tools .form-label{width:100%}
@@ -288,11 +306,10 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25{--band-dark:#101b29;--band-light:#27394e;--group-gap:2px;--divider:#080f18}
 .sq-panel{--group-bg:var(--band-dark);background:var(--group-bg)}
 .sq-handle{--group-bg:var(--divider);background:var(--divider)}
-.sq-handle strong,.sq-solo-label>span,#controls-settings .sq-setting-name{
+.sq-handle strong,#controls-settings .sq-setting-name{
  display:flex;align-items:center;justify-content:flex-start;align-self:stretch;
  box-sizing:border-box;padding-inline:4px;text-align:left;background:var(--group-bg)
 }
-.sq-solo-label>span{padding-inline:clamp(1px,calc(var(--button) / 16),4px)}
 #controls-settings .sq-choices button{text-transform:lowercase;text-align:center;align-items:center;justify-content:center}
 #controls-settings .sq-setting,#controls-settings .sq-choices{gap:var(--group-gap)}
 #controls-settings .sq-setting-name{min-height:var(--cell)}
@@ -349,7 +366,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 .sq-tray nav a{background:var(--band-light)}
 .sq-group{--group-bg:color-mix(in srgb,var(--c) 10%,#0d1825);background:var(--divider)}
-.sq-group:nth-child(2){--group-bg:color-mix(in srgb,var(--c) 19%,#0d1825)}
+.sq-group:last-child{--group-bg:color-mix(in srgb,var(--c) 19%,#0d1825)}
 #controls-settings{padding:var(--group-gap)}
 #controls-settings>.viz-row,.color-selectors{row-gap:var(--group-gap)}
 #controls-settings output:empty{display:none}
@@ -411,14 +428,12 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 #scale-squares-25[data-serp] .sq-panel .btn>span{font-size:inherit}
 #scale-squares-25[data-buttons="16"] .btn{border-width:1px}
-#scale-squares-25[data-buttons="16"] .btn:is([data-size],[data-solo],[data-fill],#sq-enter){font-size:7px;letter-spacing:-.25px}
-#scale-squares-25[data-buttons="32"] .btn:is([data-size],[data-solo],#sq-enter){font-size:10px}
+#scale-squares-25[data-buttons="16"] .btn:is([data-size],[data-fill],#sq-enter){font-size:7px;letter-spacing:-.25px}
+#scale-squares-25[data-buttons="32"] .btn:is([data-size],#sq-enter){font-size:10px}
 #scale-squares-25[data-buttons="16"] .btn>span{display:none}
 #scale-squares-25[data-buttons="16"] .btn svg{width:12px;height:12px}
 #scale-squares-25[data-buttons="16"] .btn b{font-size:10px}
 #scale-squares-25[data-buttons="16"] .btn:is(#sq-less,#sq-more,#sq-in,#sq-out){font-size:12px}
-#scale-squares-25[data-buttons="16"] .sq-solo-label>span{font-size:0}
-#scale-squares-25[data-buttons="16"] .sq-solo-label>span::before{content:"1×";font-size:9px}
 #scale-squares-25[data-buttons="16"] [data-panel="scale"]{width:128px}
 
 
@@ -441,7 +456,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 :root[data-palette=gray] #sq-rail{filter:grayscale(1)}
 #sq-row-all,:is(#controls-levels,#controls-build,#controls-section) .sq-options{touch-action:none;user-select:none}
 #controls-levels .sq-row-count{
- position:sticky;left:0;display:grid;grid-template-columns:32px minmax(0,1fr) 32px auto;
+ position:sticky;left:0;display:grid;grid-template-columns:32px 32px minmax(0,1fr) 32px auto;
  align-items:center;gap:2px;margin-bottom:var(--group-gap);user-select:none;
  --c:#81c9ff;background:#142638
 }
@@ -466,7 +481,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  min-width:32px;padding:3px 6px;text-align:center;font:600 12px/16px system-ui;
  background:#18293a;color:#ffda80;border:1px solid #8ca7bf
 }
-#scale-squares-25 #sq-row-all,#scale-squares-25 #sq-row-input{
+#scale-squares-25 #sq-enter{--c:var(--viz-series-5)}
+#scale-squares-25 #sq-enter[aria-expanded=false]{color:var(--c)}
+#scale-squares-25 #sq-enter,#scale-squares-25 #sq-row-all,#scale-squares-25 #sq-row-input{
  box-sizing:border-box;width:32px;height:32px;min-width:32px;min-height:32px;
  margin:0;padding:0;border-radius:0;font:600 11px/1 system-ui
 }
@@ -488,8 +505,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
   background:var(--c);color:#071728;border-color:var(--c)
  }
  .sq-group{--group-bg:#19283b}
- .sq-group:nth-child(2){--group-bg:#233e3f}
- .sq-group:last-child{--group-bg:#252b2d}
+ .sq-group:last-child{--group-bg:#233e3f}
  #controls-settings .sq-setting,#sq-offsets,#controls-settings>.viz-row>.viz-row{--group-bg:#233147}
  #controls-settings .sq-setting-name{color:var(--c)}
  #controls-levels .sq-row-count{background:#1f354b}
@@ -516,7 +532,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 @media (max-width:410px){
  #scale-squares-25[data-buttons="32"] :is([data-panel="levels"],[data-panel="build"],[data-panel="section"]){--button:min(32px,calc((100vw - 26px) / 12))}
- #scale-squares-25[data-buttons="32"] .btn:is([data-size],[data-solo],#sq-enter){font-size:9px}
+ #scale-squares-25[data-buttons="32"] .btn:is([data-size],#sq-enter){font-size:9px}
 }
 /* Если кнопки не помещаются, свайп прокручивает ряд. */
 :is(#controls-levels,#controls-build,#controls-section)[data-scroll-x] .sq-options,:is(#controls-views,#controls-shapes)[data-scroll-x] .viz-row{touch-action:pan-x;justify-content:start}

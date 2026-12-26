@@ -1,4 +1,4 @@
-// Кватроскоп v0.066 · таблица и пространственные проекции.
+// Кватроскоп v0.067 · таблица и пространственные проекции.
 (()=>{
 function savedState(){try{return JSON.parse(localStorage.getItem('kvadrotron:v1')??localStorage.getItem('kvatrotron:v1'))}catch{return null}}
 const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
@@ -46,6 +46,7 @@ function keepViewScale(){
 }
 function projectionScale(state,fitScale){
  if(state.canvas)return fitScale*state.magnify;
+ if(spin&&!viewScale)viewScale=fitScale;
  lastFitScale=viewScale||fitScale;
  if(viewLocked){
   if(!fixedScale)fixedScale=lastFitScale*magnify;
@@ -555,15 +556,20 @@ byFace.onclick=()=>{
 let markMask=0,marksOnly=false,mirrorMarks=0;
 const markButtons=[];
 function addMarksButton(row,p,mirror=false){
- const label=mirror?'Центры в отражении · шахматка '+p:p?'Центры кубов · шахматка '+p:'Только центры выбранных уровней · повторно для возврата';
- const b=addTool(row,'0',label,()=>{
+ const label=mirror?'Центры в отражении · шахматка '+p:p?'Центры кубов · шахматка '+p:'Центры обеих шахматок · Shift для режима «Только центры»';
+ const b=addTool(row,p?'0':'',label,e=>{
   if(mirror){if(marksOnly){marksOnly=false;mirrorMarks=3;applyFrames()}mirrorMarks^=p;changeConstruction();return}
   if(p){
    if(marksOnly){markMask=3;marksOnly=false}
    markMask^=p;
-  }else marksOnly=!marksOnly;
-  if((marksOnly||(markMask&p))&&!frameMasks.some((m,i)=>m&phasesFor(sizes[i])&(p||layerMask)))frameMasks[1]|=p||3;
-  if(!layerMask)applyLayers(3);else applyFrames();
+  }else if(e.shiftKey)marksOnly=!marksOnly;
+  else{
+   markMask=marksOnly||markMask===3?0:3;
+   marksOnly=false;
+  }
+  const phases=p||3;
+  if((marksOnly||(markMask&phases))&&!frameMasks.some((m,i)=>m&phasesFor(sizes[i])&phases))frameMasks[1]|=phases;
+  if(!p&&layerMask!==3)applyLayers(3);else applyFrames();
  });
  b.dataset.centers=String(p);
  markButtons.push({b,p,mirror});
@@ -572,7 +578,7 @@ function syncMarks(){
  for(const {b,p,mirror} of markButtons){
   const mask=mirror?mirrorBoards:layerMask;
   b.disabled=!!p&&!(mask&p);
-  b.setAttribute('aria-pressed',String(p?!!(marksOnly||(mirror?mirrorMarks:markMask)&p):marksOnly));
+  b.setAttribute('aria-pressed',p?String(!!(marksOnly||(mirror?mirrorMarks:markMask)&p)):jointState(marksOnly?3:markMask));
  }
 }
 function hasMark(phase,mirror=false){return marksOnly||!!((mirror?mirrorMarks:markMask)&phase)}
@@ -932,20 +938,24 @@ for(const row of host.querySelectorAll('[data-sizes]')){
 }
 let boxMask=3,layerMask=3;
 const soloRow=host.querySelector('#sq-solo');
+const bothLayers=host.querySelector('#sq-both-layers'),bothFill=host.querySelector('#sq-both-fill');
+function jointState(mask,available=3){
+ return !mask?'false':mask===available?'true':'mixed';
+}
 addMarksButton(soloRow,0);
 const soloButtons=sizes.map((size,i)=>{
- const b=document.createElement('button');
- b.type='button';b.className='btn gz-hx';b.textContent=String(size);
- b.dataset.solo=size;
- const label='Только '+size+'×'+size;
- b.setAttribute('aria-label',label);
- b.onclick=()=>{
-  marksOnly=false;markMask=mirrorMarks=0;target=size;
-  frameMasks=sizes.map((s,j)=>i===j?phasesFor(s):0);
+ const b=addTool(soloRow,'',size+'×'+size+' для обеих шахматок · Shift для одного размера',e=>{
+  const phases=phasesFor(size);
+  if(e.shiftKey){
+   markMask=mirrorMarks=0;
+   frameMasks.fill(0);
+  }
+  frameMasks[i]=visibleMask(i)===phases?0:phases;
+  marksOnly=false;
   if(layerMask!==3)applyLayers(3);
   else applyFrames();
- };
- soloRow.append(b);
+ });
+ b.dataset.solo=size;
  return b;
 });
 function applyFrames(){
@@ -963,13 +973,15 @@ function syncFrames(){
   b.disabled=!available||!(layerMask&phase);
   b.hidden=phase===2&&sizes[i]===256&&!available;
  }
- const active=sizes.filter((size,i)=>visibleMask(i)).length;
  const tallest=topFrame();
  if(tallest>=0)target=sizes[tallest];
  else if(!phasesFor(target))target=2;
- soloButtons.forEach((b,i)=>{b.disabled=!phasesFor(sizes[i])});
+ soloButtons.forEach((b,i)=>{
+  const phases=phasesFor(sizes[i]);
+  b.disabled=!phases;
+  b.setAttribute('aria-pressed',jointState(visibleMask(i),phases));
+ });
  showEntry();
- soloButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(!marksOnly&&layerMask===3&&active===1&&visibleMask(i)!==0&&visibleMask(i)===phasesFor(sizes[i]))));
  grid.classList.toggle('both-boxes',(boxMask&layerMask)===3);
 }
 const plane=document.createElement('div');
@@ -1119,9 +1131,7 @@ function showEntry(){
  host.toggleAttribute('data-maps',!result.hidden);
  enter.setAttribute('aria-expanded',String(!result.hidden));
  enter.setAttribute('aria-label',result.hidden?'Перейти в уровень '+target:'К исходной пирамиде');
- const caption=document.createElement('span');
- caption.textContent=result.hidden?'Перейти':'Назад';
- enter.replaceChildren(caption,String(target));
+ enter.textContent=String(target);
 }
 function setResult(open){
  result.hidden=!open;
@@ -1504,17 +1514,20 @@ function unitBox(cell,k){
  cell.classList.toggle('unit-box',enabled);
 }
 function boards(){
+ bothFill.setAttribute('aria-pressed',jointState((fillEnabled[1]?1:0)|(fillEnabled[2]?2:0)));
  for(const b of fillButtons)b.setAttribute('aria-pressed',String(fillEnabled[b.dataset.fill]));
  grid.classList.toggle('left-on',fillEnabled[1]&&!!(layerMask&1));
  grid.classList.toggle('right-on',fillEnabled[2]&&!!(layerMask&2));
 }
-for(const b of fillButtons)b.onclick=()=>{
- const p=Number(b.dataset.fill);
- fillEnabled[p]=!fillEnabled[p];
+for(const b of [...fillButtons,bothFill])b.onclick=()=>{
+ if(b===bothFill)fillEnabled[1]=fillEnabled[2]=!(fillEnabled[1]&&fillEnabled[2]);
+ else fillEnabled[b.dataset.fill]=!fillEnabled[b.dataset.fill];
  boards();paintLevel();scheduleZoom();scheduleSpace();save();
 };
 function setLayers(mask){
  layerMask=Number.isInteger(mask)&&mask>=0&&mask<=3?mask:3;
+ bothLayers.setAttribute('aria-pressed',jointState(layerMask));
+ bothFill.disabled=!layerMask;
  layerButtons.forEach((button,i)=>{
   const on=!!(layerMask&(1<<i));
   button.setAttribute('aria-pressed',String(on));
@@ -1532,6 +1545,7 @@ function applyLayers(mask){
  save();
 }
 layerButtons.forEach((button,i)=>button.onclick=()=>applyLayers(layerMask^(1<<i)));
+bothLayers.onclick=()=>applyLayers(layerMask===3?0:3);
 function key(k){
  const r=start+Math.floor(k/N),j=k%N;
  if(j>=width&&j<main)return centerPrefix(j-width)+(r+3);
@@ -1916,7 +1930,11 @@ function projectedAxes(state=cameraState()){
 }
 // Сдвиги в пикселях, независимо от вращения камеры и выбранной клетки.
 const pan3={x:0,y:0},pan2={x:0,y:0,left:0};
-function centerField(pan){pan.x=pan.y=0;if(pan===pan2)pan.left=0}
+function centerField(pan){
+ pan.x=pan.y=0;
+ if(pan===pan2)pan.left=0;
+ else if(spin?.anchor)spin.recenter=true;
+}
 const axisHits=[],planeBar=host.querySelector('#sq-axis-planes'),planeButtons=[];
 let selectedPlane=null,selectedFace=null,layerScene=null;
 function selectPlane(p){
@@ -2196,7 +2214,10 @@ speedScale.addEventListener('click',e=>{
  suppressSpeedClick=false;
 },true);
 for(const type of ['pointerdown','click','wheel'])host.addEventListener(type,e=>{
- if(spin&&!e.target.closest('#sq-spin-tools,#sq-spin,#sq-spin-unit,[data-wave]'))stopSpin();
+ if(!spin||e.target.closest('#sq-spin-tools,#sq-spin,#sq-spin-unit,[data-wave],.sq-zoom-keys,#sq-pan'))return;
+ // В начале касания ещё нельзя отличить панорамирование или щипок от ручного поворота.
+ if(e.target===volume||e.target===space||e.target===spaceMargin||type==='wheel'&&space.contains(e.target))return;
+ stopSpin();
 },true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpin()});
 for(const [axis,name] of [...'XYZ'].entries())for(const sign of [-1,1]){
@@ -2833,6 +2854,10 @@ function paintCross(c,list,w,h,palette,bg,ratio,state){
  const scale=projectionScale(state,fitScale);
  const baseX=w/2-(xmin+xmax)*scale/2,baseY=h/2-(ymin+ymax)*scale/2;
  if(turning){
+  if(spin.recenter){
+   spin.anchor=[baseX+scale*projectPart(spin.pivot,axes,0),baseY+scale*projectPart(spin.pivot,axes,1)];
+   spin.recenter=false;
+  }
   // Во время оборота ось остаётся на месте, масштаб не зависит от текущей ширины проекции.
   pan3.x=spin.anchor[0]-baseX-scale*projectPart(spin.pivot,axes,0);
   pan3.y=spin.anchor[1]-baseY-scale*projectPart(spin.pivot,axes,1);
@@ -3057,7 +3082,7 @@ function paintSpace(state=cameraState()){
  if(!cross||!section||!n)cutGuide.setAttribute('hidden','');
  const summary=cross?'Крест · Уровней '+new Set(list.map(l=>l.size)).size+(marksOnly?' · Центров ':' · Кубиков ')+list.reduce((sum,l)=>sum+(section?crossCells(l).reduce((n,d)=>n+Number(shownPoint(d)&&(marksOnly?sectionDepth(d,l.size)>=-1e-9:keptCube(d,l.size))),0):countShown(crossCells(l))),0).toLocaleString('ru-RU'):
   'Слоёв '+n+' · Битов '+list.reduce((sum,l)=>sum+countShown(l.dots),0).toLocaleString('ru-RU');
- updateRail();
+ if(!pinch?.spatial)updateRail();
  const viewTitle=mode==='diamond'?diamondLabel():exactView?.name||directions[mode]?.[2]||'Объёмная пирамида';
  volume.setAttribute('aria-label',viewTitle+'. '+summary);
  }
@@ -3081,6 +3106,10 @@ function paintSpace(state=cameraState()){
  const turning=!preview&&spin?.anchor;
  const scale=projectionScale(state,fitScale);
  if(turning){
+  if(spin.recenter){
+   spin.anchor=[w/2-(xmin+xmax)*scale/2,h/2-(ymin+ymax)*scale/2];
+   spin.recenter=false;
+  }
   pan3.x=spin.anchor[0]-w/2+(xmin+xmax)*scale/2;
   pan3.y=spin.anchor[1]-h/2+(ymin+ymax)*scale/2;
  }
@@ -3415,6 +3444,7 @@ volume.onpointerup=e=>{
   if(orbit.moved){finishPan(orbit,true);orbit=null;return}
  }
  if(orbit?.id!==e.pointerId||orbit.moved)return;
+ stopSpin();
  clickVolume(e);
 };
 volume.onpointermove=e=>{
@@ -3428,6 +3458,11 @@ volume.onpointermove=e=>{
  orbit.moved=true;lastTap=null;
  if(orbit.surface){previewPan(orbit,dx,dy);return}
  if(viewLocked)return;
+ if(spin){
+  const current=camera();
+  orbit.yaw=current.a;orbit.pitch=current.e;
+  stopSpin();
+ }
  clearFace();
  keepViewScale();
  const changedView=mode!=='space'||(!!exactView&&!exactView.line);
@@ -3795,6 +3830,10 @@ function finishPinch(commit){
  }
  if(g.spatial){
   const k=g.ratio;
+  if(spin?.anchor){
+   spin.anchor[0]=g.dx+g.x+(spin.anchor[0]-g.x)*k;
+   spin.anchor[1]=g.dy+g.y+(spin.anchor[1]-g.y)*k;
+  }
   pan3.x=g.dx+(g.x-g.rect.width/2)*(1-k)+pan3.x*k;
   pan3.y=g.dy+(g.y-g.rect.height/2)*(1-k)+pan3.y*k;
   magnify=Math.max(.45,Math.min(32,magnify*k));
@@ -4202,6 +4241,9 @@ function finishPan(g,commit){
   if(commit){
    const offset=g.surface===volume?pan3:pan2;
    offset.x+=g.dx;offset.y+=g.dy;
+   if(g.surface===volume&&spin?.anchor){
+    spin.anchor[0]+=g.dx;spin.anchor[1]+=g.dy;
+   }
    if(g.surface===canvas&&g.whole&&!hideLeft)pan2.left+=g.dx;
    if(g.surface===volume)scheduleSpace();else scheduleZoom();
    save();
