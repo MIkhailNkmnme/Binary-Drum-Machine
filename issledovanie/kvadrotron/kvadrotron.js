@@ -1,4 +1,4 @@
-// Кватроскоп v0.163 · таблица и пространственные проекции.
+// Кватроскоп v0.164 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -617,12 +617,18 @@ const tableHeight=()=>tableRhomb?2*rowLimit+1:rowLimit+1;
 const sourceRow=r=>tableRhomb&&r>rowLimit?2*rowLimit-r:r;
 function syncTableRhomb(){
  if(!rhombButton)return;
+ const direct=shapeButtons.find(b=>b.dataset.shape==='single');
+ direct.title=tableRhomb?'Ромб в 3D · Вращайте мышью или пальцем':'3D · Центры битов таблицы, Z = 0';
+ direct.setAttribute('aria-label',tableRhomb?'Ромб в 3D · Уровни по глубине':'3D из таблицы · одна пирамида, все уровни в плоскости XY');
  rhombButton.hidden=mode!=='grid';
  rhombButton.setAttribute('aria-pressed',String(tableRhomb&&!!zoom));
  rhombButton.setAttribute('aria-label',tableRhomb&&zoom?'Вернуть верхнюю пирамиду':'Достроить таблицу до ромба');
 }
 if(rhombButton)rhombButton.onclick=()=>{
  tableRhomb=!zoom||!tableRhomb;tableStrips=[];syncTableRhomb();
+ if(shape==='single'&&!viewLocked){
+  pan3.x=pan3.y=0;viewScale=lastFitScale=0;magnify=1;
+ }
  centerField(pan2);zx=mid;zy=0;
  if(zoom===1)scheduleZoom();else setZoom(1);
  save();
@@ -2549,12 +2555,13 @@ if(periodButton)periodButton.onclick=()=>{
  periodResult.textContent=!any?'Нет видимых битов':period===1?'Без изменений'+(lead?' после '+lead+' шагов':''):
   'T = '+period+' '+(period===8?'кадров':'кадра')+' · '+period/2+' с'+(lead?' · с шага '+(lead+1):'');
 };
-function tableLayers(masks,boards,last=rowLimit){
+function tableLayers(masks,boards,last=rowLimit,rhomb=false){
  const count=sourceCounts(),layers=[],numbering=tableCross()&&!comparisonEdition?{last:0}:null;
  for(const [i,size] of sizes.entries()){
   const mask=masks[i]&boards&phasesFor(size);
   if(!(mask&~tableHidden[i]))continue;
   const span=bitSpan(size),cubes=[];
+  const rows=rhomb?new Map():null;
   const frameBox=numbering?{l:Infinity,r:-Infinity,t:Infinity,b:-Infinity}:null;
   writeTableBits(size,squares(size,mask,0,last),count,tableHidden[i],(x,y,phase,bit,move,hit)=>{
    if(y>=last+1)return;
@@ -2565,21 +2572,58 @@ function tableLayers(masks,boards,last=rowLimit){
    if(classic&&band.first<=5)d.cell={x,y};
    cubes.push(d);
   },frameBox?(x,y)=>{
+   if(rows){
+    const row=rows.get(y);
+    if(row){row.l=Math.min(row.l,x);row.r=Math.max(row.r,x+size)}
+    else rows.set(y,{l:x,r:x+size});
+   }
    frameBox.l=Math.min(frameBox.l,x-mid);frameBox.r=Math.max(frameBox.r,x+size-mid);
    frameBox.t=Math.min(frameBox.t,y-halfHeight);frameBox.b=Math.max(frameBox.b,y+size-halfHeight);
   }:null,numbering);
-  if(cubes.length)layers.push({size,dots:cubes,cubes,partId:0,single:true,frameBox});
+  if(!cubes.length)continue;
+  const layer={size,dots:cubes,cubes,partId:0,single:true,frameBox};
+  if(rows){
+   // Контур для вращения определяется рамками, включая все положения единиц.
+   const points=[];
+   for(const [y,{l,r}] of rows)for(const x of [l-mid,r-mid]){
+    for(const v of [y-tableHeight()/2,y+size-tableHeight()/2])points.push([x,v],[x,-v]);
+   }
+   layer.rhombOutline=hull(points);
+  }
+  layers.push(layer);
  }
  return layers;
 }
-function volumeFromTable(){
- const key=[allFrames,frameStep,walk,solidBits,markMask,marksOnly,...tableHidden].join('/');
+// Общая середина таблицы проходит через центр ряда N. Позиции верхней
+// половины уже рассчитаны с учётом хода и XOR, как в drawZoom.
+function completeRhomb({layers,centers}){
+ const edges=sizes.map((size,i)=>(visibleMask(i)&~tableHidden[i])?bitSpan(size):0);
+ let front=edges.reduce((sum,edge)=>sum+edge,0)/2;
+ const depths=edges.map(edge=>{front-=edge;return front+edge/2});
+ for(const layer of [...layers,...centers]){
+  // Уровни уложены вплотную. Со стороны +Z порядок перекрытия как в таблице.
+  const z=layer.rhombZ=depths[sizes.indexOf(layer.size)];
+  const box=layer.frameBox;
+  if(box){box.t-=rowLimit/2;box.b=-box.t}
+  const dots=layer.dots,n=dots.length;
+  for(let i=0;i<n;i++){
+   const d=dots[i];
+   d.y-=rowLimit/2;d.z=z;
+   // Обе четверти внутри общего ряда остаются на месте, как в 2D.
+   if(d.band.first<rowLimit)dots.push({x:d.x,y:-d.y,z,phase:d.phase,bit:d.bit,band:d.band,
+    move:d.move,hit:d.hit,cell:d.cell,reflectedRow:true});
+  }
+ }
+}
+function volumeFromTable(rhomb=false){
+ const key=[rhomb,allFrames,frameStep,walk,solidBits,markMask,marksOnly,...tableHidden].join('/');
  if(tableVolume?.key===key)return tableVolume;
- tableVolume={key,...tableSlice(rowLimit)};
+ tableVolume={key,...tableSlice(rowLimit,rhomb)};
+ if(rhomb)completeRhomb(tableVolume);
  return tableVolume;
 }
-function tableSlice(last){
- const layers=tableLayers(frameMasks,layerMask,last);
+function tableSlice(last,rhomb=false){
+ const layers=tableLayers(frameMasks,layerMask,last,rhomb);
  // «0» отмечает все исходные ячейки, включая пустые. Эти точки
  // остаются отдельными от кубиков и не участвуют в подсчёте битов.
  const centers=[],mask=tableMarkMask();
@@ -3155,6 +3199,7 @@ function crossColumn(layer){
  return layer.unitBlock?-1/4:0;
 }
 function crossPoint(layer,arm,x,y){
+ if(layer.single)return [x,y,layer.rhombZ??0];
  const column=crossColumn(layer);
  return arm?[column,y,-x]:[x,y,-column];
 }
@@ -3387,7 +3432,7 @@ window.addEventListener('blur',()=>finishOrigin(true));
 // среди оставшихся кубиков и не пересчитываем по текущей фазе.
 function baseOrigin(){
  if(!cubeView())return figureShift.map(v=>-v);
- if(abcShape(shape))return [0,0,0];
+ if(abcShape(shape)||shape==='single'&&tableRhomb)return [0,0,0];
  if(shape==='single')return [-1+bitSpan(1)/2,2-bitSpan(1)/2-halfHeight,0];
  const half=legacy103()&&unitQuarters()?1/4:bitSpan(1)/2;
  const point=crossPoint({size:1,unitBlock:unitQuarters()},0,-1+half,2-half-halfHeight);
@@ -3483,7 +3528,9 @@ function symmetryPeriod(list,n,pivot){
   if(!groups.has(layer.size))groups.set(layer.size,[]);
   groups.get(layer.size).push({layer,z0:(i-(list.length-1)/2)*layerGap});
  });
- for(const [size,layers] of groups){
+ // У ромба начинаем проверку симметрии с самых редких крупных кубиков.
+ const bySize=list[0].rhombZ===undefined?groups:[...groups].reverse();
+ for(const [size,layers] of bySize){
   const counts=new Map();
   const key=(x,y,z,kind)=>x+','+y+','+z+','+kind;
   function add(x,y,z,kind){
@@ -4770,6 +4817,13 @@ function cubeContours(list,axes,ox,oy,scale){
   }
   if(!outlines.has(layer.partId))outlines.set(layer.partId,[[],[]]);
   const arms=outlines.get(layer.partId),armCount=layer.single?1:2;
+  if(layer.rhombOutline&&!section){
+   for(const [x,y] of layer.rhombOutline)for(const side of [-1,1]){
+    const p=[x,y,layer.rhombZ+side*cubeEdge(layer.size)/2];
+    arms[0].push([ox+scale*projectPart(p,axes,0),oy+scale*projectPart(p,axes,1)]);
+   }
+   continue;
+  }
   if(section||layer.live){
    // Для каждой ветви берём крайние оставшиеся кубы ряда. Контур
    // пересчитывается при сдвиге среза, а не при каждом движении мыши.
@@ -4878,7 +4932,7 @@ function updateZone(e){
 }
 function refreshZone(w,h,collect){
  clearTimeout(zoneTimer);
- const moving=()=>mode==='grid'||spin||strobeTimer||orbit?.moved||ringDrag||
+ const moving=()=>mode==='grid'||spin||(strobeTimer&&!(shape==='single'&&tableRhomb))||orbit?.moved||ringDrag||
   pinch||gapDrag||cutDrag||panDrag||originDrag||ctrlGesture?.moved;
  if(moving())return;
  const build=()=>{
@@ -4989,6 +5043,7 @@ function createSolidRenderer(){
  uniform vec3 field;
  uniform sampler2D digits;
  uniform float ratio;
+ uniform bool rhomb;
  flat in vec4 bounds;
  flat in vec4 face;
  flat in vec4 rim;
@@ -5032,6 +5087,10 @@ function createSolidRenderer(){
    return;
   }
   float shade=i==0?.24:(i==1?(dir[i]<0.?0.:.45):.12);
+  if(rhomb){
+   if(i==2)shade=0.;
+   edge*=smoothstep(0.,2.,bounds.w/(ray.z*ratio));
+  }
   vec3 rgb=mix(mix(face.rgb,field,face.a==1.?shade:0.),rim.rgb,edge);
   if(rim.w>=0.&&2.*projected>=5.*ratio){
    vec4 mark=textureLod(digits,vec2((uv.x+1.)*.25+rim.w*.5,(uv.y+1.)*.5),max(0.,log2(64./projected)));
@@ -5066,12 +5125,40 @@ function createSolidRenderer(){
   }
   return colors.get(color);
  }
- let data=new Float32Array(0);
- return (ctx,visible,axes,ox,oy,scale,ratio,palette,bg,labels)=>{
+ let data=new Float32Array(0),uploaded=null;
+ // При вращении плотного ромба на видеокарту достаточно передавать
+ // новую матрицу. Цвет общий для всех единиц одной шахматки на уровне.
+ function uploadRhomb(layers,palette,bg){
+  const field=rgb(bg),colors=layers.map(({size})=>[null,...[1,2].map(phase=>[
+   bitColor(size,phase,1,palette[phase]),kvPalette.get(size,phase)?.frame??kvPalette.original(size,phase).frame
+  ])]);
+  const key=bg+JSON.stringify(colors);
+  if(uploaded?.layers===layers&&uploaded.key===key)return uploaded;
+  const count=layers.reduce((n,l)=>n+l.cubes.length,0);
+  if(data.length<count*12)data=new Float32Array(count*12);
+  let i=0,range=1;
+  for(let k=layers.length-1;k>=0;k--){
+   const {size,cubes}=layers[k],half=cubeEdge(size)/2;
+   const materials=colors[k].map(pair=>{
+    if(!pair)return null;
+    const rim=rgb(pair[1]).map((v,j)=>v*.46+field[j]*.54);
+    return [...rgb(pair[0]),1,...rim,-1];
+   });
+   for(const {x,y,z,phase} of cubes){
+    range=Math.max(range,Math.abs(x)+Math.abs(y)+Math.abs(z)+size);
+    data[i++]=x;data[i++]=y;data[i++]=z;data[i++]=half;
+    data.set(materials[phase],i);i+=8;
+   }
+  }
+  gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,i),gl.DYNAMIC_DRAW);
+  return uploaded={layers,key,count,range};
+ }
+ return (ctx,visible,axes,ox,oy,scale,ratio,palette,bg,labels,rhomb=false,batch=null)=>{
   if(gl.isContextLost())return false;
   const w=ctx.canvas.width,h=ctx.canvas.height;
   if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
   if(gl.drawingBufferWidth!==w||gl.drawingBufferHeight!==h)return false;
+  if(!batch)uploaded=null;
   if(data.length<visible.length*36)data=new Float32Array(visible.length*36);
   const field=rgb(bg);
   let count=0,wire=0,range=1;
@@ -5096,6 +5183,8 @@ function createSolidRenderer(){
    }
   }
   if(wire)data.copyWithin(count*12,visible.length*12,(visible.length+wire)*12);
+  if(batch)({count,range}=uploadRhomb(batch,palette,bg));
+  gl.uniform1i(uniform('rhomb'),rhomb?1:0);
   gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix3fv(uniform('basis'),false,axes.flat());
@@ -5104,7 +5193,7 @@ function createSolidRenderer(){
   gl.uniform4f(uniform('ray'),ox*ratio,h-oy*ratio,1/(scale*ratio),-1/(scale*ratio));
   gl.uniform1f(uniform('rangeZ'),range);gl.uniform1f(uniform('ratio'),ratio);
   gl.uniform3fv(uniform('field'),field);
-  gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,count*12),gl.DYNAMIC_DRAW);
+  if(!batch)gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,count*12),gl.DYNAMIC_DRAW);
   gl.drawArraysInstanced(gl.TRIANGLES,0,6,count);
   if(wire){
    gl.bufferData(gl.ARRAY_BUFFER,data.subarray(count*12,(count+wire)*12),gl.DYNAMIC_DRAW);
@@ -5286,7 +5375,7 @@ function paintMoveNumbers(c,visible,axes){
   const now=quarters[framePosition(1,phase)];
   const prev=previousStep==null?now:quarters[boardCorner(phase,previousStep)];
   const pos=q=>[0,1].map(i=>(i?y:x)+edge*((q.x-now.x)*(d.arm?-axes[2][i]:axes[0][i])+
-   (q.y-now.y)*(d.lower?-1:1)*axes[1][i]));
+   (q.y-now.y)*(d.lower||d.reflectedRow?-1:1)*axes[1][i]));
   c.setLineDash([3,3]);c.lineWidth=1.5;c.strokeStyle=color;c.beginPath();
   for(const index of [0,2,1,3])c.lineTo(...pos(quarters[index]));
   c.closePath();c.stroke();c.setLineDash([]);
@@ -5337,7 +5426,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
   if(layer.frameBox&&!preview){
    const {l,r,t,b}=layer.frameBox,half=edge/2;
    for(const arm of layer.single?[0]:[0,1])for(const x of [l+half,r-half])for(const y of [t+half,b-half]){
-    let p=layer.single?[x,y,0]:crossPoint(layer,arm,x,y);
+    let p=crossPoint(layer,arm,x,y);
     if(layer.transform)p=layer.transform(...p);
     const u=projectPart(p,axes,0),v=projectPart(p,axes,1);
     xmin=Math.min(xmin,u-edge*rx);xmax=Math.max(xmax,u+edge*rx);
@@ -5397,6 +5486,14 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
  const centers=()=>markCenters(c,centerLayers,axes,scale,ox,oy,w,h,palette,bg,exactView,measure);
  if(marksOnly||list[0].centersOnly){
   centers();paintAxes(c,w,h,measure);return;
+ }
+ const rhomb=list[0].rhombZ!==undefined;
+ if(rhomb&&solidBits&&!section&&!measure&&!numbered&&!labelUnits&&mode==='space'&&
+    list.every(l=>[1,2].every(phase=>faceFill(l.size,phase)===1))){
+  if(solidRenderer===undefined)solidRenderer=createSolidRenderer();
+  if(solidRenderer?.(c,[],axes,ox,oy,scale,ratio,palette,bg,false,true,list)){
+   centers();return;
+  }
  }
  // Для плотной миниатюры выбираем ближайшую ячейку в каждом пикселе.
  // Полноразмерные карты используют обычный рендерер граней.
@@ -5547,14 +5644,14 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
   }
   if(alpha){
    const fill=tint??bitColor(size,phase,bit,palette[phase]);
-   for(const {path,shade} of (mesh?.faces??faces)){
+   for(const {path,shade,axis} of (mesh?.faces??faces)){
     // У нуля слабый оттенок даже при полной заливке. В режиме «01»
     // под ним закрываем дальние цифры, сохраняя выбранную прозрачность.
     if(numbered&&!bit){
      ctx.fillStyle=bg;ctx.globalAlpha=faceOpacity;ctx.fill(path);
     }
     ctx.fillStyle=fill;ctx.globalAlpha=alpha;ctx.fill(path);
-    if(bit&&shade){ctx.fillStyle=bg;ctx.globalAlpha=shade*alpha;ctx.fill(path)}
+    if(bit&&shade&&!(rhomb&&axis===2)){ctx.fillStyle=bg;ctx.globalAlpha=shade*alpha;ctx.fill(path)}
    }
   }
   // Тёмная подложка отделяет цветную линию от грани близкого оттенка.
@@ -5605,7 +5702,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
  const opaque=!section&&!preview&&visible.every(({d,size,edge})=>d.bit===null||
   faceFill(size,d.phase)===1&&(d.bit||labelUnits&&size===1));
  if(opaque&&solidRenderer===undefined)solidRenderer=createSolidRenderer();
- if(!opaque||!solidRenderer?.(c,visible,axes,ox,oy,scale,ratio,palette,bg,labelUnits))
+ if(!opaque||!solidRenderer?.(c,visible,axes,ox,oy,scale,ratio,palette,bg,labelUnits,rhomb))
   paintDepth(c,visible,axes,ox,oy,scale,ratio,cube);
  if(numbered)paintMoveNumbers(c,visible,axes);
  if(pathOn)numberPath.paint(c,visible,axes,cube,p=>{
@@ -5819,7 +5916,7 @@ function paintSpace(state=cameraState()){
  const limit=state.firstRows;
  const single=(shape==='single'||limit&&shape==='layers')&&!state.partLayers;
  const cross=!!limit||cubeView()||!!state.partLayers;
- const table=single?(limit?tableSlice(limit):volumeFromTable()):null;
+ const table=single?(limit?tableSlice(limit):volumeFromTable(tableRhomb)):null;
  const justCenters=single&&(marksOnly||!table.layers.length);
  // Положение отражения и нижней половины зависит от всей фигуры.
  // Для обычной таблицы достаточно рассчитать верхние рамки на исходной сетке.
@@ -5895,7 +5992,7 @@ function paintSpace(state=cameraState()){
   if(abcCount.textContent!==info)abcCount.textContent=info;
   if(numberPath.enabled&&rowLimit<=64)numberPath.update(abcCache.route,rowLimit,d=>shownPoint(d)&&keptCube(d,2));
  }
- const modelName=abc?(shape==='six'?'ABCDEF · Шесть направлений':'ABCDEF · Пирамида'):single?'3D из таблицы':legacy103()?'Квадротрон 0.103':'Крест';
+ const modelName=abc?(shape==='six'?'ABCDEF · Шесть направлений':'ABCDEF · Пирамида'):single?(tableRhomb?'Ромб в 3D':'3D из таблицы'):legacy103()?'Квадротрон 0.103':'Крест';
  const summary=cross?modelName+' · Уровней '+new Set(list.map(l=>l.size)).size+(marksOnly||justCenters?' · Центров ':' · Кубиков ')+count.toLocaleString('ru-RU'):
   'Слоёв '+n+' · Битов '+list.reduce((sum,l)=>sum+countShown(l.dots),0).toLocaleString('ru-RU');
  if(!pinch?.spatial)updateRail();
@@ -7670,6 +7767,7 @@ const initialState=kvCatalog.start?.build??savedState()??{
  }
 };
 restore(initialState,!kvCatalog.start);
+if(kvCatalog.rhombSpace&&!kvCatalog.resume)framePlay.click();
 if(location.hash==='#text8'||location.hash==='#alternate8')showText(true);
 if(kvCatalog.resume?.partsOpen)openParts(true);
 // Независимый снимок исходного креста. Положение частей, достройки и срез

@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const id=name=>document.getElementById(name);
- const first='kvadrotron/index.html?v=162',second='kvadrotron-quarters/index.html?v=161';
+ const first='kvadrotron/index.html?v=164',second='kvadrotron-quarters/index.html?v=164';
  const rows=n=>n+(n%10===1&&n%100!==11?' ряд':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?' ряда':' рядов');
  const left=id('left'),right=id('right'),pair=document.querySelector('.pair-link'),scene=document.querySelector('.scene');
  // Заполненный ромб 1t4 и квадрат 1×4 из шести шахматок.
@@ -113,6 +113,10 @@
   ['#branch16','Пирамида от выбранного кубика'],['#down16','Достройка вниз'],['#mirror16','Достройка и отражение'],
   ['#centers16','Центры кубиков · Уровень 0'],['#cut16','Сечение · Уровни 1 и 4'],
   ['#rainbow32','Радуга · Вращение на 32 рядах'],['#bits8','Цифры на гранях 1×1']
+ ]);
+ group('Ромб · 3D','',[
+  ['kvadrotron-rhomb.html?v=1','Вращать ромб · 384 + 383 ряда · Ходы единиц'],
+  [first+'#rhomb3d','Открыть в Кватроскопе I']
  ]);
  group('Ромб · Таблица',first,[
   ['#rhomb256','256 + 255 рядов · Девять уровней'],['#cycle256','256 + 255 рядов · Вместе · Кадр 4']
