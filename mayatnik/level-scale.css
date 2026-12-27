@@ -1540,7 +1540,6 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     & .ls-direction button { height:28px; padding:0 8px; font-size:12px; white-space:nowrap; }
     & .ls-direction button:hover { box-shadow:inset 0 0 0 1px #a6dcf9; }
     & :is([data-back],[data-play],[data-next]) { width:32px; }
-    & [data-twist]:disabled { color:#738696; cursor:default; }
     /* Both modes reserve the same space, including wrapped step buttons. */
     & [data-count-label] { display:inline-block; width:3.3em; }
     & .ls-depth-progress {
@@ -1559,10 +1558,24 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     & section {
       display:flex; flex-direction:column; text-align:center; padding:5px 0 0; min-height:0;
       background:#0d1b27; color:#91d3fa;
-      &:last-child { background:#0b1720; color:#9ae5c9; }
+      min-width:0;
+      &:nth-child(even) { background:#0b1720; color:#9ae5c9; }
       & canvas { display:block; width:100%; height:0; flex:1; min-height:0; touch-action:none; cursor:crosshair; }
-      &:last-child canvas { cursor:grab; }
-      &:last-child canvas:active { cursor:grabbing; }
+      &:nth-child(2) canvas { cursor:grab; }
+      &:nth-child(2) canvas:active { cursor:grabbing; }
+    }
+    & .ls-depth-body.ls-depth-all {
+      grid-template-columns:repeat(4,minmax(0,1fr));
+      & section { padding-top:8px; }
+      & section:nth-child(3) { color:#ffc881; }
+      & section:nth-child(4) { color:#d4b6ff; }
+      & small { color:#a5c0d1; font-size:11px; font-variant-numeric:tabular-nums; }
+      & canvas { cursor:grab; }
+      & canvas:active { cursor:grabbing; }
+      @media (max-width:680px) {
+        & strong, & small { font-size:clamp(9px,2.25vw,11px); }
+        & small { min-height:2.8em; }
+      }
     }
     & .ls-round {
       display:flex; align-items:center; gap:6px; font-variant-numeric:tabular-nums;

@@ -646,7 +646,9 @@
       }
       q.set('widths',weights.map(w=>Number(w.toFixed(6))).join(','));
       q.delete('powers');
-      if(team.excelDepth?.twisted()) q.set('twist','1');
+      const excelMode=team.excelDepth?.mode();
+      if(excelMode)q.set('excelMode',excelMode);
+      if(excelMode==='twist') q.set('twist','1');
       else q.delete('twist');
       const turn=team.excelDepth?.turn();
       if(turn){
@@ -830,58 +832,95 @@
           <button type="button" data-view="front">Спереди</button>
           <button type="button" data-view="side">Сбоку</button>
           <button type="button" data-view="top">Сверху</button></div>
-        <div class="ls-direction"><button type="button" data-by-turn aria-pressed="false"
-            title="Захват +1 за ход. Из 1 получаем 01, затем 011, 0111…">По очереди</button>
-          <button type="button" data-twist aria-pressed="false"
-            title="Повернуть ход внутрь на шагах 3 и 4. Повторять маршрут каждые четыре шага">Закрутка</button>
+        <div class="ls-direction" role="group" aria-label="Построение">
+          <button type="button" data-depth-mode="all">Все рядом</button>
+          <button type="button" data-depth-mode="xz">X/Z</button>
+          <button type="button" data-depth-mode="twist">Закрутка</button>
+          <button type="button" data-depth-mode="queue">По очереди</button>
+          <button type="button" data-depth-mode="chain">Захват +1</button>
+        </div>
+        <div class="ls-direction">
           <button type="button" data-trace>След 0</button>
           <button type="button" data-fit-depth>Вписать</button></div>
       </div>
-      <div class="ls-depth-body">
-        <section><strong>Excel · X</strong><canvas role="img" aria-label="Числа в исходной плоской шкале"></canvas></section>
-        <section><strong data-depth-title></strong><canvas role="img" aria-label="Числа в объёме, поворот мышью"></canvas></section>
-      </div>
+      <div class="ls-depth-body"></div>
       <div class="ls-depth-status"><strong aria-live="polite"></strong><span></span></div>
       <div class="ls-depth-help">Тяните для поворота · Колесо меняет масштаб · Наведите на число для сравнения</div>`;
     root.append(panel);
     const get=s=>panel.querySelector(s),steps=get('.ls-depth-steps'),input=get('[data-numbers]');
     const prev=get('[data-back]'),next=get('[data-next]'),play=get('[data-play]'),trace=get('[data-trace]');
-    const canvases=[...panel.querySelectorAll('canvas')],views={iso:[-.82,.22],front:[0,0],side:[-Math.PI/2,0],top:[0,Math.PI/2]};
-    const twistButton=get('[data-twist]'),turnButton=get('[data-by-turn]');
+    const modeButtons=[...panel.querySelectorAll('[data-depth-mode]')];
+    const body=get('.ls-depth-body');
+    const columns=modeButtons.slice(1).map(button=>{
+      const section=document.createElement('section');
+      section.innerHTML='<strong></strong><small></small><canvas role="img"></canvas>';
+      body.append(section);
+      return {kind:button.dataset.depthMode,title:button.textContent,section,
+        heading:section.firstElementChild,note:section.querySelector('small'),canvas:section.lastElementChild};
+    });
+    const canvases=columns.map(col=>col.canvas),views={iso:[-.82,.22],front:[0,0],side:[-Math.PI/2,0],top:[0,Math.PI/2]};
     const turnInput=get('[data-turn]'),slider=get('[data-turn-slider]');
-    let byTurn=query?.has('excelTurn')??false;
+    const initial=query?.get('excelMode');
+    let mode=modeButtons.some(button=>button.dataset.depthMode===initial)?initial:
+      query?.has('excelTurn')?'chain':query?.get('twist')==='1'?'twist':query?.get('excel3d')==='1'?'xz':'all';
     const maxTurns=Number(input.max);
-    let turn=clamp(Math.trunc(Number(query?.get('excelTurn'))||0),0,maxTurns);
+    let turn=clamp(Math.trunc(Number(query?.get('excelTurn')??scale.settings().stage)||0),0,maxTurns);
     let turns=clamp(Math.trunc(Number(query?.get('excelTurns'))||scale.settings().n),Math.max(1,turn),maxTurns);
-    const currentStep=()=>byTurn?turn:scale.settings().stage;
-    const lastStep=()=>byTurn?turns:scale.maxStage();
-    // Cell zero holds the seed until it moves. Each turn adds one cell at +X.
+    const useTurns=()=>mode==='all'||mode==='chain'||mode==='queue';
+    const currentStep=()=>useTurns()?turn:scale.settings().stage;
+    const lastStep=()=>mode==='queue'?scale.settings().n:useTurns()?turns:scale.maxStage();
     const chainBit=i=>turn>0&&i===0?'0':'1';
-    let twist=query?.get('twist')==='1';
+    const queueX=i=>i>0&&i<=turn?(i%2?-1:1):0;
+    const rowAt=(i,stage)=>mode==='all'?clamp(branch(i||2),-stage,stage):scale.excelRow(i||2);
+    const kindAt=index=>mode==='all'?columns[index].kind:mode;
+    function describeColumns(n,stage,limit){
+      const all=mode==='all';
+      body.classList.toggle('ls-depth-all',all);
+      for(const [index,col] of columns.entries()){
+        col.section.hidden=!all&&index>1;
+        if(col.section.hidden)continue;
+        const kind=kindAt(index);
+        const title=columns.find(item=>item.kind===kind).title;
+        const label=all?title:index===0?'Excel · X':'3D · '+title;
+        col.heading.textContent=label;
+        col.canvas.setAttribute('aria-label',label);
+        col.note.hidden=!all;
+        if(!all)continue;
+        const total=kind==='queue'?n:limit;
+        const reached=kind==='queue'?Math.min(turn,n):stage;
+        col.note.textContent=kind==='chain'?'Единиц '+Math.max(1,turn):
+          (kind==='queue'?'Ход ':'Шаг ')+reached+' / '+total+(turn>=total?' · готово':'');
+      }
+    }
     const [a,b,q,t,f]=String(query?.get('excelCamera')||'').split(',').map(Number);
     let [yaw,pitch]=Number.isFinite(a)&&Number.isFinite(b)?[a,clamp(b,-Math.PI/2,Math.PI/2)]:views.iso;
     let zoom=q>=1&&q<=20?q:1,showTrace=t!==0,focus=f>=0&&f<=1?f:.5,hover=null,drag=null,frame=0,timer=0;
-    const picks=[[],[]];
-    let turnTrace=byTurn?showTrace:true;
-    const traceVisible=()=>byTurn?turnTrace:showTrace;
-    const snapshot=()=>panel.open?[yaw,pitch,zoom,+traceVisible(),focus].join(','):'';
+    // A finished column may show a smaller step than the shared counter.
+    // Keep the shared step when expanding and collapsing that column.
+    let sharedStep=turn;
+    const picks=columns.map(()=>[]);
+    let hoverIndex=0;
+    const snapshot=()=>panel.open?[yaw,pitch,zoom,+showTrace,focus].join(','):'';
     function stop(){
       clearInterval(timer);timer=0;
       play.textContent='▶';play.setAttribute('aria-label','Пуск по шагам');
     }
     function refresh(){
       const {n,stage}=scale.settings(),limit=scale.maxStage();
-      get('[data-count-label]').textContent=byTurn?'Ходов':'Чисел';
-      input.value=byTurn?turns:n;
-      steps.inert=twistButton.disabled=byTurn;
-      slider.parentElement.inert=!byTurn;
-      turnButton.setAttribute('aria-pressed',String(byTurn));
-      if(byTurn){
-        slider.max=turns;turnInput.max=maxTurns;
+      const progress=useTurns(),extend=mode==='all'||mode==='chain';
+      if(mode==='queue')turn=Math.min(turn,n);
+      get('[data-count-label]').textContent=mode==='chain'?'Ходов':'Чисел';
+      input.value=mode==='chain'?turns:n;
+      steps.inert=progress;
+      slider.parentElement.inert=!progress;
+      for(const button of modeButtons)button.setAttribute('aria-pressed',String(button.dataset.depthMode===mode));
+      describeColumns(n,Math.min(turn,limit),limit);
+      if(progress){
+        slider.max=lastStep();turnInput.max=extend?maxTurns:n;
         slider.value=turnInput.value=turn;
-        get('.ls-round output').textContent='/ '+turns;
+        get('.ls-round output').textContent='/ '+lastStep();
       }
-      prev.disabled=currentStep()===0;next.disabled=byTurn?turn===maxTurns:stage===limit;
+      prev.disabled=currentStep()===0;next.disabled=currentStep()>=(extend?maxTurns:lastStep());
       if(steps.childElementCount!==limit+1){
         steps.replaceChildren();
         for(let k=0;k<=limit;k++){
@@ -893,15 +932,15 @@
         }
       }
       for(const [k,button] of [...steps.children].entries())button.setAttribute('aria-pressed',String(k===stage));
-      trace.setAttribute('aria-pressed',String(traceVisible()));
-      twistButton.setAttribute('aria-pressed',String(!byTurn&&twist));
-      if(byTurn){
-        get('[data-depth-title]').textContent='3D · Захват +1';
-        const bits=turn===0?'1':(turnTrace?'0':'')+(turn<=32?'1'.repeat(turn):'1111…1111');
-        get('.ls-depth-status strong').textContent='Ход '+turn+' · '+bits;
+      trace.setAttribute('aria-pressed',String(showTrace));
+      if(progress){
+        const bits=turn===0?'1':(showTrace?'0':'')+(turn<=32?'1'.repeat(turn):'1111…1111');
+        const status=mode==='all'?'Общий ход '+turn:mode==='chain'?'Ход '+turn+' · '+bits:
+          turn?'Ход '+turn+' · '+turn+(turn%2?' ← влево':' → вправо'):'Ход 0 · все числа в центре';
+        get('.ls-depth-status strong').textContent=status;
         hover=null;schedule();return;
       }
-      get('[data-depth-title]').textContent=twist?'3D · Закрутка · цикл 4':'3D · X → Z → X → Z';
+      const twist=mode==='twist';
       const inward=twist&&stage>0&&(stage-1)%4>=2;
       const direction=stage%2
         ? inward?'X · нечётные вправо, чётные влево':'X · нечётные влево, чётные вправо'
@@ -910,25 +949,29 @@
       hover=null;schedule();
     }
     function step(k){
-      if(byTurn){
-        turn=clamp(k,0,maxTurns);
+      if(useTurns()){
+        turn=clamp(k,0,mode==='queue'?scale.settings().n:maxTurns);
         turns=Math.max(turns,turn);
-        refresh();save();
-      }else{
-        scale.setStage(k);refresh();
-      }
+      }else scale.setStage(k);
+      sharedStep=currentStep();
+      refresh();save();
     }
     function draw(){
       frame=0;
       if(!panel.open)return;
-      const {n,stage}=scale.settings(),half=Math.max(1,stage);
-      const origin=byTurn?turn*focus:(stage ? .5 : 0);
+      const {n,stage:scaleStage}=scale.settings();
+      const all=mode==='all',stage=all?Math.min(turn,scale.maxStage()):scaleStage;
+      const half=Math.max(1,stage);
       for(const button of panel.querySelectorAll('[data-view]')){
         const [a,b]=views[button.dataset.view];
         button.setAttribute('aria-pressed',String(yaw===a&&pitch===b));
       }
       for(const [index,canvas] of canvases.entries()){
-        const flat=index===0,w=canvas.clientWidth,h=canvas.clientHeight;
+        if(columns[index].section.hidden)continue;
+        const flat=!all&&index===0,w=canvas.clientWidth,h=canvas.clientHeight;
+        const kind=kindAt(index),chain=kind==='chain',queue=kind==='queue',twist=kind==='twist';
+        const origin=chain?turn*focus:queue||!stage?0:.5;
+        const highlight=hover!==null&&(kindAt(hoverIndex)==='chain')===chain?hover:null;
         if(!w||!h)continue;
         const ctx=canvas.getContext('2d'),ratio=Math.min(2,window.devicePixelRatio||1);
         if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
@@ -939,10 +982,10 @@
         const angle=flat?0:yaw,tilt=flat?0:pitch;
         const c=Math.cos(angle),s=Math.sin(angle),sp=Math.sin(tilt),cp=Math.cos(tilt);
         const axes=[[c,s*sp,s*cp],[0,cp,-sp],[-s,c*sp,c*cp]];
-        const rx=byTurn?(turn+1)/2:flat?half:Math.ceil(half/2);
-        const rz=flat?0:byTurn ? .5:Math.floor(half/2)+.5;
+        const rx=chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
+        const rz=flat?0:chain||queue ? .5:Math.floor(half/2)+.5;
         const width=2*(rx*Math.abs(c)+rz*Math.abs(s));
-        const height=(byTurn?1:n+1)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
+        const height=(chain?1:n+1)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
         const unit=Math.min(70,Math.max(.001,(w-20)/width),Math.max(.001,(h-14)/height))*zoom;
         const offset=focus*n;
         const faces=cubeFaces(axes,unit);
@@ -955,24 +998,26 @@
         const rays=!flat&&(alongY||alongZ||alongX)?new Map():null;
         const radius=cp<.001?n:Math.ceil((h/(2*unit)+2*half+2)/cp);
         function add(i,row,zero){
-          const {x,z}=byTurn?{x:i,z:0}:excelPoint(row,flat,twist);
-          const u=x-origin,v=byTurn?0:i-offset;
+          const {x,z}=chain?{x:i,z:0}:queue?{x:row,z:0}:excelPoint(row,flat,twist);
+          const u=x-origin,v=chain?0:i-offset;
           const px=w/2+(c*u-s*z)*unit,py=h/2+(v*cp+(s*u+c*z)*sp)*unit;
           if(px<-unit||px>w+unit||py<-unit||py>h+unit)return;
           const point={px,py,d:(s*u+c*z)*cp-v*sp,i,zero};
           if(!rays){points.push(point);return;}
-          const key=alongY?x+','+z:(byTurn?0:i)+','+(alongZ?x:z);
+          const key=alongY?x+','+z:(chain?0:i)+','+(alongZ?x:z);
           const old=rays.get(key);
           if(!old||(old.zero!==zero?old.zero:point.d>old.d))rays.set(key,point);
         }
-        if(byTurn){
-          const start=turn&&!turnTrace?1:0;
+        if(chain){
+          const start=turn&&!showTrace?1:0;
           if(alongX)add(s>0?turn:start,0,false);
           else for(let i=start;i<=turn;i++)add(i,0,false);
         }else for(let i=Math.max(n>=2?0:1,Math.floor(offset-radius));i<=Math.min(n,offset+radius);i++){
           // Number 0 follows 2, as in addScaleZeros. A trail is a vacated cell.
-          const row=scale.excelRow(i||2);
-          if(i&&showTrace&&unit>=3){
+          const row=queue?queueX(i):rowAt(i,stage);
+          if(queue){
+            if(row&&showTrace&&unit>=3)add(i,0,true);
+          }else if(i&&showTrace&&unit>=3){
             // After a full turn, the number occupies one of the four
             // visited cells again. Only the other three can hold a zero.
             const start=row<0?0:1;
@@ -985,9 +1030,9 @@
         points.sort((a,b)=>a.d-b.d);
         ctx.font='bold '+clamp(Math.floor(unit*.54),7,22)+'px monospace';
         for(const {px,py,i,zero} of points){
-          const active=i===hover||(byTurn&&turn>0&&hover===null&&i===turn);
-          const base=byTurn?chainBit(i)==='0':!i;
-          const color=active?'#ffe48c':base?'#91a6b2':levelColors[byTurn?0:Math.abs(branch(i))-1];
+          const active=i===highlight||((chain||queue)&&turn>0&&highlight===null&&i===turn);
+          const base=chain?chainBit(i)==='0':!i;
+          const color=active?'#ffe48c':base?'#91a6b2':levelColors[chain?0:Math.abs(branch(i))-1];
           if(unit<3){
             ctx.fillStyle=color;ctx.fillRect(px,py,Math.max(1,unit),Math.max(1,unit));continue;
           }
@@ -1008,26 +1053,33 @@
           }
           if(unit>=10){
             ctx.fillStyle=zero?'#9eb9ca':active||base?'#101820':'#ffffff';
-            ctx.fillText(byTurn?chainBit(i):zero?'0':String(i),px+tx,py+ty,unit*.83);
+            ctx.fillText(chain?chainBit(i):zero?'0':String(i),px+tx,py+ty,unit*.83);
           }
           ctx.globalAlpha=1;
           pick.push({i,path});
         }
       }
-      if(byTurn){
-        get('.ls-depth-status span').textContent=hover===null
-          ? 'Единиц '+Math.max(1,turn)+' · Клеток '+(turn+1)
-          : 'X '+hover+' · Бит '+chainBit(hover);
-        return;
+      const info=get('.ls-depth-status span'),kind=kindAt(hoverIndex);
+      if(hover===null){
+        info.textContent=all?'Поворот и масштаб общие':kind==='chain'
+          ? 'Единиц '+Math.max(1,turn)+' · Клеток '+(turn+1):'Y · номер строки сверху вниз';
+      }else if(kind==='chain'){
+        info.textContent='X '+hover+' · Бит '+chainBit(hover);
+      }else{
+        const row=rowAt(hover,stage);
+        const coords=k=>{
+          const p=k==='queue'?{x:queueX(hover),z:0}:excelPoint(row,false,k==='twist');
+          return 'X '+p.x+' · Z '+p.z;
+        };
+        info.textContent='№ '+hover+' · Y '+hover+' · '+(all
+          ? columns.slice(0,3).map(col=>col.title+' ('+coords(col.kind)+')').join(' · '):coords(kind));
       }
-      const p=excelPoint(hover===null?0:scale.excelRow(hover||2),false,twist);
-      get('.ls-depth-status span').textContent=hover===null?'Y · номер строки сверху вниз':
-        '№ '+hover+' · X '+p.x+' · Y '+hover+' · Z '+p.z;
     }
     function schedule(){if(!frame&&panel.open)frame=requestAnimationFrame(draw);}
     function open(){
       if(panel.open)return;
       scale.enableExcel();
+      if(!useTurns())sharedStep=currentStep();
       panel.showModal();refresh();
     }
     trigger.onclick=()=>{open();save();};
@@ -1042,10 +1094,11 @@
     input.onchange=()=>{
       if(!input.value||!input.validity.valid){refresh();return;}
       stop();
-      if(byTurn){
-        turns=input.valueAsNumber;
-        turn=Math.min(turn,turns);
-      }else scale.setDepthCount(input.valueAsNumber);
+      const count=input.valueAsNumber;
+      if(mode!=='chain')scale.setDepthCount(count);
+      turns=count;
+      turn=Math.min(turn,turns);
+      sharedStep=currentStep();
       focus=.5;zoom=1;refresh();save();
     };
     prev.onclick=()=>{stop();step(currentStep()-1);};
@@ -1060,29 +1113,30 @@
         if(currentStep()>=lastStep())stop();
       },1000);
     };
-    turnButton.onclick=()=>{
-      stop();byTurn=!byTurn;
+    for(const button of modeButtons)button.onclick=()=>{
+      stop();
+      if(mode==='all')sharedStep=turn;
+      mode=button.dataset.depthMode;
+      if(useTurns()){
+        turn=mode==='queue'?Math.min(sharedStep,scale.settings().n):sharedStep;
+        turns=Math.max(turns,turn);
+      }else scale.setStage(Math.min(sharedStep,scale.maxStage()));
       refresh();save();
     };
-    slider.oninput=()=>{stop();turn=slider.valueAsNumber;refresh();};
+    slider.oninput=()=>{stop();sharedStep=turn=slider.valueAsNumber;refresh();};
     slider.onchange=save;
     turnInput.onchange=()=>{
       if(!turnInput.value||!turnInput.validity.valid){turnInput.value=turn;return;}
       stop();step(turnInput.valueAsNumber);
     };
-    twistButton.onclick=()=>{twist=!twist;refresh();save();};
-    trace.onclick=()=>{
-      if(byTurn)turnTrace=!turnTrace;
-      else showTrace=!showTrace;
-      refresh();save();
-    };
+    trace.onclick=()=>{showTrace=!showTrace;refresh();save();};
     for(const button of panel.querySelectorAll('[data-view]'))button.onclick=()=>{
       [yaw,pitch]=views[button.dataset.view];schedule();save();
     };
     get('[data-fit-depth]').onclick=()=>{zoom=1;focus=.5;schedule();save();};
     for(const [index,canvas] of canvases.entries()){
       canvas.onpointerdown=e=>{
-        if(!index||e.button!==0||!e.isPrimary)return;
+        if((!index&&mode!=='all')||e.button!==0||!e.isPrimary)return;
         drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};hover=null;
         canvas.setPointerCapture(e.pointerId);
       };
@@ -1095,8 +1149,8 @@
           const ctx=canvas.getContext('2d'),rect=canvas.getBoundingClientRect();
           const x=(e.clientX-rect.left)*canvas.width/rect.width,y=(e.clientY-rect.top)*canvas.height/rect.height;
           const hit=picks[index].findLast(t=>ctx.isPointInPath(t.path,x,y))?.i??null;
-          if(hit===hover)return;
-          hover=hit;
+          if(hit===hover&&index===hoverIndex)return;
+          hoverIndex=index;hover=hit;
         }
         schedule();
       };
@@ -1107,7 +1161,7 @@
         e.preventDefault();e.stopPropagation();
         const nextZoom=clamp(zoom*(e.deltaY<0?1.2:1/1.2),1,20);
         const rect=canvas.getBoundingClientRect();
-        const v=byTurn?((e.clientX-rect.left)/rect.width-.5)*(index?Math.sign(Math.cos(yaw)):1)
+        const v=kindAt(index)==='chain'?((e.clientX-rect.left)/rect.width-.5)*(index?Math.sign(Math.cos(yaw)):1)
           :(e.clientY-rect.top)/rect.height-.5;
         focus=clamp(focus+v*(1/zoom-1/nextZoom),.5/nextZoom,1-.5/nextZoom);
         zoom=nextZoom;hover=null;schedule();save();
@@ -1117,7 +1171,7 @@
     observer.observe(panel);
     root.closest('dialog')?.addEventListener('close',()=>{stop();observer.disconnect();},{once:true});
     if(query?.get('excel3d')==='1')open();
-    return {snapshot,twisted:()=>twist,turn:()=>byTurn?{index:turn,limit:turns}:null};
+    return {snapshot,mode:()=>mode,turn:()=>useTurns()?{index:turn,limit:turns}:null};
   }
 
   // X points right and Z down in the existing top view. Store physical cells,
@@ -2100,7 +2154,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1241" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1242" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
