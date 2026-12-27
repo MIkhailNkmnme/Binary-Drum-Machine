@@ -837,6 +837,7 @@
           <button type="button" data-depth-mode="xz">X/Z</button>
           <button type="button" data-depth-mode="twist">Закрутка</button>
           <button type="button" data-depth-mode="queue">По очереди</button>
+          <button type="button" data-depth-mode="parity" title="Чётное число оставляет 0, нечётное — 1">Закрутка 0/1</button>
           <button type="button" data-depth-mode="chain" title="Прежний захват +1 · 1 → 01 → 011 → 0111">Цепочка</button>
         </div>
         <div class="ls-direction">
@@ -853,7 +854,7 @@
     const body=get('.ls-depth-body');
     const variants=modeButtons.slice(1).map(button=>({kind:button.dataset.depthMode,title:button.textContent}));
     const layout=[{kind:'flat',title:'Исходное · Excel X'},
-      ...variants.filter(item=>item.kind!=='chain'),{kind:'even',title:'Чётные'}];
+      ...variants.filter(item=>item.kind!=='chain')];
     const columns=layout.map(({kind,title})=>{
       const section=document.createElement('section');
       section.innerHTML='<strong></strong><small></small><canvas role="img"></canvas>';
@@ -874,6 +875,7 @@
     const lastStep=()=>mode==='chain'?turns:useTurns()?scale.settings().n:scale.maxStage();
     const chainBit=i=>turn>0&&i===0?'0':'1';
     const queueX=i=>i>0&&i<=turn?(i%2?-1:1):0;
+    const twisted=kind=>kind==='twist'||kind==='parity';
     const rowAt=(i,stage)=>mode==='all'?clamp(branch(i||2),-stage,stage):scale.excelRow(i||2);
     const kindAt=index=>mode==='all'?columns[index].kind:mode;
     function describeColumns(n,stage,limit){
@@ -891,8 +893,7 @@
         if(!all)continue;
         const total=kind==='queue'?n:limit;
         const reached=kind==='queue'?Math.min(turn,n):stage;
-        col.note.textContent=kind==='even'?'Чисел '+Math.floor(n/2):
-          (kind==='queue'?'Ход ':'Шаг ')+reached+' / '+total+(turn>=total?' · готово':'');
+        col.note.textContent=(kind==='queue'?'Ход ':'Шаг ')+reached+' / '+total+(turn>=total?' · готово':'');
       }
     }
     const [a,b,q,t,f]=String(query?.get('excelCamera')||'').split(',').map(Number);
@@ -936,6 +937,8 @@
       }
       for(const [k,button] of [...steps.children].entries())button.setAttribute('aria-pressed',String(k===stage));
       trace.setAttribute('aria-pressed',String(showTrace));
+      trace.textContent=mode==='parity'||mode==='all'?'След 0/1':'След 0';
+      trace.title='Показать или скрыть следы в освобождённых клетках';
       if(progress){
         const bits=turn===0?'1':(showTrace?'0':'')+(turn<=32?'1'.repeat(turn):'1111…1111');
         const status=mode==='all'?'Общий ход '+turn:mode==='chain'?'Ход '+turn+' · '+bits:
@@ -943,7 +946,7 @@
         get('.ls-depth-status strong').textContent=status;
         hover=null;schedule();return;
       }
-      const twist=mode==='twist';
+      const twist=twisted(mode);
       const inward=twist&&stage>0&&(stage-1)%4>=2;
       const direction=stage%2
         ? inward?'X · нечётные вправо, чётные влево':'X · нечётные влево, чётные вправо'
@@ -972,9 +975,9 @@
       for(const [index,canvas] of canvases.entries()){
         if(columns[index].section.hidden)continue;
         const flat=index===0,w=canvas.clientWidth,h=canvas.clientHeight;
-        const kind=kindAt(index),chain=kind==='chain',queue=kind==='queue',twist=kind==='twist';
-        const even=kind==='even',rows=even?Math.floor(n/2):chain?1:n+1;
-        const origin=chain?turn*focus:even||queue||!stage?0:.5;
+        const kind=kindAt(index),chain=kind==='chain',queue=kind==='queue',twist=twisted(kind);
+        const rows=chain?1:n+1;
+        const origin=chain?turn*focus:queue||!stage?0:.5;
         const highlight=hover!==null&&(kindAt(hoverIndex)==='chain')===chain?hover:null;
         if(!w||!h)continue;
         const ctx=canvas.getContext('2d'),ratio=Math.min(2,window.devicePixelRatio||1);
@@ -986,8 +989,8 @@
         const angle=flat?0:yaw,tilt=flat?0:pitch;
         const c=Math.cos(angle),s=Math.sin(angle),sp=Math.sin(tilt),cp=Math.cos(tilt);
         const axes=[[c,s*sp,s*cp],[0,cp,-sp],[-s,c*sp,c*cp]];
-        const rx=chain?(turn+1)/2:even ? .5:queue?1.5:flat?half:Math.ceil(half/2);
-        const rz=flat?0:chain||queue||even ? .5:Math.floor(half/2)+.5;
+        const rx=chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
+        const rz=flat?0:chain||queue ? .5:Math.floor(half/2)+.5;
         const width=2*(rx*Math.abs(c)+rz*Math.abs(s));
         const height=Math.max(1,rows)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
         const unit=Math.min(70,Math.max(.001,(w-20)/width),Math.max(.001,(h-14)/height))*zoom;
@@ -995,27 +998,24 @@
         const faces=cubeFaces(axes,unit);
         const points=[],pick=picks[index]=[];
         // On an axial view a trail and a number may share the entire face.
-        // Keep the nearest number, or a zero if only trails occupy this ray.
+        // Keep the nearest number, or a bit if only trails occupy this ray.
         const alongY=Math.abs(cp)<1e-8;
         const alongZ=Math.abs(sp)<1e-8&&Math.abs(s)<1e-8;
         const alongX=Math.abs(sp)<1e-8&&Math.abs(c)<1e-8;
         const rays=!flat&&(alongY||alongZ||alongX)?new Map():null;
         const radius=cp<.001?n:Math.ceil((h/(2*unit)+2*half+2)/cp);
-        function add(i,row,zero){
-          const {x,z}=chain?{x:i,z:0}:queue||even?{x:row,z:0}:excelPoint(row,flat,twist);
-          const u=x-origin,v=chain?0:(even?i/2-1:i)-offset;
+        function add(i,row,trail){
+          const {x,z}=chain?{x:i,z:0}:queue?{x:row,z:0}:excelPoint(row,flat,twist);
+          const u=x-origin,v=chain?0:i-offset;
           const px=w/2+(c*u-s*z)*unit,py=h/2+(v*cp+(s*u+c*z)*sp)*unit;
           if(px<-unit||px>w+unit||py<-unit||py>h+unit)return;
-          const point={px,py,d:(s*u+c*z)*cp-v*sp,i,zero};
+          const point={px,py,d:(s*u+c*z)*cp-v*sp,i,trail};
           if(!rays){points.push(point);return;}
           const key=alongY?x+','+z:(chain?0:i)+','+(alongZ?x:z);
           const old=rays.get(key);
-          if(!old||(old.zero!==zero?old.zero:point.d>old.d))rays.set(key,point);
+          if(!old||(old.trail!==trail?old.trail:point.d>old.d))rays.set(key,point);
         }
-        if(even){
-          // Pack 2, 4, ... into adjacent cells while keeping each number as its hover ID.
-          for(let j=Math.max(0,Math.floor(offset-radius));j<rows&&j<=offset+radius;j++)add(2*(j+1),0,false);
-        }else if(chain){
+        if(chain){
           const start=turn&&!showTrace?1:0;
           if(alongX)add(s>0?turn:start,0,false);
           else for(let i=start;i<=turn;i++)add(i,0,false);
@@ -1026,7 +1026,7 @@
             if(row&&showTrace&&unit>=3)add(i,0,true);
           }else if(i&&showTrace&&unit>=3){
             // After a full turn, the number occupies one of the four
-            // visited cells again. Only the other three can hold a zero.
+            // visited cells again. Only the other three can hold a trail bit.
             const start=row<0?0:1;
             const first=twist&&!flat?Math.max(start,Math.abs(row)-3):start;
             for(let k=first;k<Math.abs(row);k++)add(i,Math.sign(row)*k,true);
@@ -1036,7 +1036,9 @@
         if(rays)for(const point of rays.values())points.push(point);
         points.sort((a,b)=>a.d-b.d);
         ctx.font='bold '+clamp(Math.floor(unit*.54),7,22)+'px monospace';
-        for(const {px,py,i,zero} of points){
+        for(const {px,py,i,trail} of points){
+          // Both twists use exactly the same path. Only the vacated cell's bit varies.
+          const one=trail&&kind==='parity'&&i%2===1;
           const active=i===highlight||((chain||queue)&&turn>0&&highlight===null&&i===turn);
           const base=chain?chainBit(i)==='0':!i;
           const color=active?'#ffe48c':base?'#91a6b2':levelColors[chain?0:Math.abs(branch(i))-1];
@@ -1044,7 +1046,7 @@
             ctx.fillStyle=color;ctx.fillRect(px,py,Math.max(1,unit),Math.max(1,unit));continue;
           }
           const path=new Path2D();
-          ctx.globalAlpha=zero&&!flat ? .45 : 1;
+          ctx.globalAlpha=trail&&!flat ? (kind==='parity' ? .78:.45) : 1;
           let tx=0,ty=0;
           for(const face of faces){
             const poly=new Path2D();
@@ -1053,14 +1055,14 @@
               if(face.label){tx+=x/4;ty+=y/4;}
             }
             poly.closePath();path.addPath(poly);
-            ctx.fillStyle=zero?'#193042':color;ctx.fill(poly);
+            ctx.fillStyle=one?'#155746':trail?'#193042':color;ctx.fill(poly);
             ctx.fillStyle='rgba(0,8,18,'+(flat?0:1-face.light)+')';ctx.fill(poly);
-            ctx.strokeStyle=active?'#fff2bd':zero?'#3d6175':'#081824';
+            ctx.strokeStyle=active?'#fff2bd':one?'#66d4a6':trail?'#3d6175':'#081824';
             ctx.lineWidth=active?1.6:.75;ctx.stroke(poly);
           }
           if(unit>=10){
-            ctx.fillStyle=zero?'#9eb9ca':active||base?'#101820':'#ffffff';
-            ctx.fillText(chain?chainBit(i):zero?'0':String(i),px+tx,py+ty,unit*.83);
+            ctx.fillStyle=one?'#d0ffe0':trail?'#9eb9ca':active||base?'#101820':'#ffffff';
+            ctx.fillText(chain?chainBit(i):trail?String(+one):String(i),px+tx,py+ty,unit*.83);
           }
           ctx.globalAlpha=1;
           pick.push({i,path});
@@ -1068,16 +1070,15 @@
       }
       const info=get('.ls-depth-status span'),kind=kindAt(hoverIndex);
       if(hover===null){
-        info.textContent=all?'Слева исходная шкала · Поворот общий для 3D':kind==='chain'
+        info.textContent=all||mode==='parity'?'Закрутка 0/1 · чётные оставляют 0, нечётные — 1':kind==='chain'
           ? 'Единиц '+Math.max(1,turn)+' · Клеток '+(turn+1):'Y · номер строки сверху вниз';
       }else if(kind==='chain'){
         info.textContent='X '+hover+' · Бит '+chainBit(hover);
       }else{
         const row=rowAt(hover,stage);
         const coords=k=>{
-          if(k==='even')return hover>0&&hover%2===0?'ряд '+hover/2:'—';
           if(k==='flat')return 'X '+excelPoint(row,true,false).x;
-          const p=k==='queue'?{x:queueX(hover),z:0}:excelPoint(row,false,k==='twist');
+          const p=k==='queue'?{x:queueX(hover),z:0}:excelPoint(row,false,twisted(k));
           return 'X '+p.x+' · Z '+p.z;
         };
         info.textContent='№ '+hover+' · Y '+hover+' · '+(all
@@ -2163,7 +2164,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1244" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1245" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">

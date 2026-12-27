@@ -1542,6 +1542,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     & :is([data-back],[data-play],[data-next]) { width:32px; }
     /* Both modes reserve the same space, including wrapped step buttons. */
     & [data-count-label] { display:inline-block; width:3.3em; }
+    & [data-trace] { min-width:78px; }
     & .ls-depth-progress {
       display:grid; grid-template-columns:minmax(0,1fr); place-items:center;
       max-width:100%; min-width:0;
