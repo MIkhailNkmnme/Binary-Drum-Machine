@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Впрямление и углы кубов · Зеркалиус · v0.001</title>
+<link rel="icon" href="../../favicon.svg">
+<link rel="stylesheet" href="../../_js/grozd.css">
+<style>
+:root{color-scheme:dark;background:#091219;color:#e4eff9;font:15px/1.5 system-ui,sans-serif;--line:#2b4555;--c:#90dbff;--gz-h:34px;--gz-n:7px;--gz-bg:#10212b}
+*{box-sizing:border-box}body{max-width:1320px;margin:auto;padding:24px clamp(12px,3vw,48px) 50px}
+nav,.row,header{display:flex;align-items:center;flex-wrap:wrap;gap:9px}nav{gap:20px;font-size:14px}
+a{color:#92d9ff;text-underline-offset:4px}nav span{margin-left:auto;color:#95aebd}
+h1{font-size:clamp(27px,4vw,44px);line-height:1.1;letter-spacing:-.03em;margin:28px 0 10px}
+h2{font-size:21px;margin:24px 0 8px}p{max-width:90ch;color:#b8cedd;margin:8px 0 14px}
+b,strong,output{color:#ffd77e}strong{font-size:18px}button,select,input{font:inherit;accent-color:#80efc8}
+button.gz-hx{padding:0 13px}button.gz-hx:is(:hover,:focus-visible,.gz-on){--c:#7af5c5;color:#a2ffda;background:var(--c)}
+select{background:#11212d;border:1px solid #45738c;border-radius:3px;padding:6px}
+.row{padding:7px 0}.row label{display:flex;align-items:center;gap:6px}
+input[type=range]{flex:1;min-width:120px}output{min-width:104px;font-variant-numeric:tabular-nums}
+section{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+article{background:#060b11;border:1px solid var(--line);min-width:0}header{padding:9px 14px;background:#11212d}
+article output{margin-left:auto;text-align:right}canvas{width:100%;display:block;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:5px 15px;margin:10px 0;font-size:14px}
+.table{overflow:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{padding:8px 14px;border-bottom:1px solid var(--line);text-align:right}th{color:#96b9cd;font-weight:500}
+td:first-child,th:first-child{text-align:left}tr.sel{background:#14322f;color:#99ffdc}
+#plot{display:flex;align-items:end;height:65px;gap:2px;margin:8px 0;border-bottom:1px solid var(--line)}
+#plot button{border:0;cursor:pointer;background:linear-gradient(to top,#63cdb7 var(--v),#12232e var(--v));padding:0;flex:1;height:100%}
+#plot button:is(:hover,:focus-visible,.active){background:linear-gradient(to top,#ffdb85 var(--v),#5a4530 var(--v))}
+#plot button.active{outline:1px solid #ffdb85}details{margin-top:20px}summary{color:#94d8ff;cursor:pointer}
+@media(max-width:730px){section{grid-template-columns:1fr}body{font-size:14px}nav span{display:none}td,th{padding:6px}#plot{gap:1px}}
+</style>
+<script defer src="data.js?v=1"></script><script defer src="main.js?v=1"></script>
+</head>
+<body>
+<nav><a href="../Zerkalius-issledovanie.html#kv-unfold">← Исследования</a><a href="../kvadrotron/?v=172#dock">Стыковка</a><a href="../kvadrotron/?v=172#four45">Вместе 4</a><span>Зеркалиус · v0.001</span></nav>
+<h1>Впрямление и углы кубов</h1>
+<p>Когда сдвигаем столбцы или строки, где углы дыр попадают в вершины кубов? Слева исходный кадр, справа результат. Координаты кубов на обоих полях одинаковы.</p>
+<div class="row">
+<select id="source" aria-label="Исходное поле"><option>Маятник · 64 ряда</option><option>Ромб-2 · 64 + 63 ряда</option></select>
+<select id="side" aria-label="Направление хода"><option>ЛевПрав · +К</option><option>ПравЛев · −К</option></select>
+<label><input id="points" type="checkbox"> Все углы кубов</label><label><input id="only" type="checkbox" checked> Только 4 из 4</label>
+</div>
+<div class="row" id="modes"></div>
+<div class="row">
+<button class="gz-hx" id="prev" aria-label="Назад"><span>‹</span></button>
+<button class="gz-hx" id="play"><span>▶ Пуск</span></button>
+<button class="gz-hx" id="next" aria-label="Вперёд"><span>›</span></button>
+<output id="frame">Кадр 3 / 64</output><input type="range" id="step" min="1" max="64" value="3" aria-label="Кадр">
+<button class="gz-hx" id="peak"><span>Максимум</span></button>
+</div>
+<section>
+<article><header>Оригинал <output id="left"></output></header><canvas id="a" aria-label="Дыры исходного кадра"></canvas></article>
+<article><header><strong id="name"></strong><output id="right"></output></header><canvas id="b" aria-label="Дыры после впрямления"></canvas></article>
+</section>
+<div class="legend"><span style="color:#78b5ec">■ единица</span><span style="color:#8595ae">■ ноль</span><span style="color:#68ffc0">◇ все четыре угла</span><span style="color:#ffb579">◇ часть или ни одного</span><span style="color:#fff">· угол куба</span></div>
+<h2>Совпадения по кадрам</h2>
+<div id="plot"></div>
+<p id="focus" aria-live="polite"></p>
+<h2>Сумма за 64 кадра</h2>
+<div class="table"><table><thead><tr><th>Впрямление</th><th>Дыр</th><th>Все 4 угла</th><th>Доля</th><th>Кадров с совпадением</th></tr></thead><tbody id="stats"></tbody></table></div>
+<p id="summary"></p>
+<p>У обычного Маятника основания столбцов уже внизу. Прижатие вниз сохраняет поле. В Ромбе-2 нижняя половина сужается, поэтому тот же приём меняет результат. Сравнивайте и число попаданий, и их долю среди всех дыр.</p>
+<details open><summary>Что именно совпадает</summary>
+<p>Здесь «Впрямление» действует на месте. Прижатие двигает строку или столбец целиком до первой записи, включая ноль. «▼ Вверх» поднимает рисунок из-под чёрных треугольников. Зеркало, поворот, дополнительный XOR и упаковка строк выключены.</p>
+<p>Сетка Маятника 190 × 64, Ромба-2 255 × 127 при N = 128. Обе ветви начинаются с пустого поля. Для Маятника знаки обозначают порядок старта. Поиск идёт заново после каждого преобразования. Берём максимальные треугольники записанных нулей высотой от 4 рядов остриём вниз. Касающиеся последнего ряда пропускаем. Добавляем четвёртую вершину отражением конца через основание.</p>
+<p>В Кватроскопе I выбраны 64 ряда, первая шахматка, шаг в половину рамки, правило «хотя бы 1», ход «Вместе» по четырём фазам. Фаза К совпадает с номером кадра по модулю четырёх, первый кадр начинает первую фазу. Начало координат в первой единице. Сравниваем центры крайних нулей с проекциями всех углов активных кубов на XY в половинах клетки без округления.</p>
+<p>Разные углы могут принадлежать разным кубам на разной глубине. Четыре попадания ещё не доказывают совпадение с одной гранью в 3D. Повторение дыры на двух кадрах даёт два наблюдения. <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/kv-unfold/build.cjs">Исходный расчёт</a></p></details>
+<h2>Сколько узоров видно в окне 3 × 3</h2>
+<p>В первых 64 кадрах обычного Маятника на 64 рядах в порядке ЛевПрав встретились <b>все 512 двоичных узоров</b>. В тех же окнах по трём состояниям «Мерцания» получаются <b>1 877</b> узоров. Учитываем только полностью записанные окна. Наличие всех картинок размером 3 × 3 оставляет открытым вопрос о больших размерах.</p>
+</body></html>
