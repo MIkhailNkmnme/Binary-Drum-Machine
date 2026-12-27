@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const id=name=>document.getElementById(name);
- const first='kvadrotron/index.html?v=160',second='kvadrotron-quarters/index.html?v=160';
+ const first='kvadrotron/index.html?v=161',second='kvadrotron-quarters/index.html?v=161';
  const rows=n=>n+(n%10===1&&n%100!==11?' ряд':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?' ряда':' рядов');
  const left=id('left'),right=id('right'),pair=document.querySelector('.pair-link'),scene=document.querySelector('.scene');
  // Заполненный ромб 1t4 и квадрат 1×4 из шести шахматок.
@@ -109,15 +109,20 @@
   ['#centers16','Центры кубиков · Уровень 0'],['#cut16','Сечение · Уровни 1 и 4'],
   ['#rainbow32','Радуга · Вращение на 32 рядах'],['#bits8','Цифры на гранях 1×1']
  ]);
- group('Две шахматки · Фазы',first,[1,2].flatMap(board=>['↙','↗','↘','↖'].map((arrow,i)=>
+ group('Ромб · Таблица',first,[
+  ['#rhomb256','256 + 255 рядов · Девять уровней'],['#cycle256','256 + 255 рядов · Вместе · Кадр 4']
+ ]);
+ group('Ромб · 384 + 383 ряда · Две шахматки · Фазы',first,[1,2].flatMap(board=>['↙','↗','↘','↖'].map((arrow,i)=>
   ['#phase-'+board+'-'+(i+1),'Шахматка '+board+' · Фаза '+(i+1)+' '+arrow])));
  group('Кадропуск',first,[
-  ['#moves4','Номера единиц в 3D · 4 ряда'],['#anti4','Антиход · Противоположные четверти'],['#cycle256','Период таблицы на 256 рядах'],
+  ['#moves4','Номера единиц в 3D · 4 ряда'],['#anti4','Антиход · Противоположные четверти'],
   ['#transfer','Четыре положения единицы'],['#transfer8','Восемь шагов со следами нулей'],['#frames','Все девять уровней'],
   ['#alternate8','Ход шахматок по очереди'],['#text8','Текст из восьми рядов'],['#strobe4','Кадропускатор · 4×4'],['#solid4','Только единицы · 4×4']
  ]);
  group('Обычный Маятник · Заготовки','../mayatnik/Zerkalius-mayatnik.html?',[
-  ['v=1110&chisto=1&preset=kv256&n=256&s=256&k=4&mode=pend&zerkalo=0&anim=0','Кватроскоп I · 256 рядов · Кадр 4 · Вместе']
+  ['v=1111&chisto=1&preset=kv256&n=256&s=256&k=4&mode=pend&zerkalo=0&anim=0','Кватроскоп I · Ромб 256 · Кадр 4 · Вместе'],
+  ...[1,2].map(board=>['v=1111&chisto=1&preset=kv384&n=384&s=384&k=2&mode=pend&zerkalo=0&anim=0&board='+board,
+    'Кватроскоп I · Ромб 384 · Шахматка '+board+' · Кадр 2'])
  ]);
  group('Кватроскоп в Ромбе‑2','../mayatnik/romb-2.html?v=1251&kvgrid=',[
   ['grid','Сетка в Маятнике'],['xor','XOR · различия'],['and','AND · общие единицы'],['xnor','XNOR · совпадения']

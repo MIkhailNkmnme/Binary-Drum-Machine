@@ -1,4 +1,4 @@
-// Кватроскоп v0.160 · таблица и пространственные проекции.
+// Кватроскоп v0.161 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -610,6 +610,23 @@ if(toPendulum)toPendulum.onclick=()=>{
 // Для прежних построений до первого запуска остаётся геометрия версии 0.080.
 const strobe=host.querySelector('#sq-strobe');
 const solidButton=host.querySelector('#sq-solid');
+const rhombButton=host.querySelector('#sq-table-rhomb');
+let tableRhomb=false;
+// Нумерация 1…N…1. Служебная строка 0 для рамок 2×2 есть у обеих вершин.
+const tableHeight=()=>tableRhomb?2*rowLimit+1:rowLimit+1;
+const sourceRow=r=>tableRhomb&&r>rowLimit?2*rowLimit-r:r;
+function syncTableRhomb(){
+ if(!rhombButton)return;
+ rhombButton.hidden=mode!=='grid';
+ rhombButton.setAttribute('aria-pressed',String(tableRhomb&&!!zoom));
+ rhombButton.setAttribute('aria-label',tableRhomb&&zoom?'Вернуть верхнюю пирамиду':'Достроить таблицу до ромба');
+}
+if(rhombButton)rhombButton.onclick=()=>{
+ tableRhomb=!zoom||!tableRhomb;tableStrips=[];syncTableRhomb();
+ centerField(pan2);zx=mid;zy=0;
+ if(zoom===1)scheduleZoom();else setZoom(1);
+ save();
+};
 const fixedButton=host.querySelector('#sq-fixed-frames');
 let fixedFrames=true;
 if(fixedButton)fixedButton.onclick=()=>{
@@ -1187,6 +1204,7 @@ function restoreTools(m){
  frameStep=readFrame(m.frameStep,m.antiFrame??m.antiFour);
  solidBits=m.solidBits===true;
  fixedFrames=m.fixedFrames!==false;
+ tableRhomb=classic&&(m.tableRhomb??kvCatalog.initial?.build.modelContent.tableRhomb)===true;
  faceBits=m.faceBits===true;
  restoreBranches(m);
  const savedParts=Array.isArray(m.placements)?m.placements:[];
@@ -1223,7 +1241,7 @@ function restoreTools(m){
 }
 function toolState(){
  return {allFrames,frameStep,frameRange,preferredRange,walk,solidBits,faceBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,perFrame,steppedSpin,subdivisions,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
-  moveNumbers,moveFocus,fixedFrames:fixedFrames?undefined:false,tableHidden:tableHidden.some(Boolean)?tableHidden.slice():undefined,
+  moveNumbers,moveFocus,tableRhomb,fixedFrames:fixedFrames?undefined:false,tableHidden:tableHidden.some(Boolean)?tableHidden.slice():undefined,
   mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2],growSingle};
 }
 function copyLevels(){
@@ -6427,7 +6445,7 @@ function tableFitZoom(){
  // Резервируем место и для шкал проекций при выбранных уровнях.
  return scales.findLast(u=>{
   const b=bounds(u);
-  return b.bar+units*b.u<=b.w && (rowLimit+1)*b.u<=b.h;
+  return b.bar+units*b.u<=b.w && tableHeight()*b.u<=b.h;
  })??1;
 }
 function fitPyramid(){
@@ -6440,6 +6458,7 @@ factor.onclick=()=>{
  else if(!viewLocked){viewScale=lastFitScale=0;centerField(pan3);magnify=1;updateRail();scheduleSpace();save()}
 };
 function zoomUI(){
+ syncTableRhomb();
  const spatial=mode!=='grid';
  if(spatial||!zoom)tableHighlight=null;
  if(!spatial){hideZone();clearTimeout(zoneTimer);zonePath=fieldCircle=null;fieldContours.length=0;zoneX=zoneY=0}
@@ -6489,25 +6508,35 @@ function projectTable(levels,count){
   }
  }
  const strips=[];
+ const height=tableHeight();
  for(const size of levels){
   const mask=visibleMask(sizes.indexOf(size)),span=bitSpan(size),factor=Number.isInteger(span)?1:2;
   const phases=[null];
-  for(const p of [1,2])if(mask&p)phases[p]={top:bins(units*factor),right:bins((rowLimit+1)*factor)};
+  for(const p of [1,2])if(mask&p)phases[p]={top:bins(units*factor),right:bins(height*factor)};
   const projection=frameWriter(size,span,true,(col,row,phase,bit)=>{
    if(rows[Math.ceil(row+span)]===rows[Math.floor(row)])return;
    add(phases[phase].top,col*factor,(col+span)*factor,bit);
    add(phases[phase].right,row*factor,(row+span)*factor,bit);
+   // В проекции по столбцам учитываем второе вхождение. Бит,
+   // пересекающий общий ряд, в этом столбце остаётся одним.
+   if(tableRhomb && row+span<=rowLimit)add(phases[phase].top,col*factor,(col+span)*factor,bit);
   });
   for(const {x,y,phase} of squares(size,mask,0,lastRow)){
    startX=Math.min(startX,x);endX=Math.max(endX,x+size);
    projection.add(x,y+size-span,phase,toBit(count(x,y,size),size));
   }
   projection.finish();
-  for(const p of phases)if(p){finish(p.top,false,factor);finish(p.right,true,factor)}
+  for(const p of phases)if(p){
+   finish(p.top,false,factor);finish(p.right,true,factor);
+   if(tableRhomb)for(const values of [p.right.sum,p.right.ones]){
+    for(let j=(rowLimit+1)*factor;j<values.length;j++)values[j]=values[values.length-1-j];
+   }
+  }
   strips.push({size,phases,factor});
  }
  const above=unitFramesOn()&&!solidBits&&!marksOnly&&levels.includes(1)?1:0;
- return {strips,startX,endX,startY:rowFilter?Math.min(...rowFilter)-above:0,endY:lastRow+1};
+ const startY=rowFilter?Math.min(...rowFilter)-above:0;
+ return {strips,startX,endX,startY,endY:tableRhomb?height-startY:lastRow+1};
 }
 const stripKeys=zoomPane.querySelector('#sq-projection-keys');
 const stripGap=6;
@@ -6641,7 +6670,7 @@ function bounds(scale){
  // Зарезервированная полоса не зависит от содержимого кадра.
  const heading=scale>=4&&side*width>=36&&showRowCrosses()?22:0;
  const h=fullH-depth-heading;
- const minimum=Math.max(.01,Math.min(1,(w-2-(hideLeft?0:36+width))/units,h/(rowLimit+1)));
+ const minimum=Math.max(.01,Math.min(1,(w-2-(hideLeft?0:36+width))/units,h/tableHeight()));
  const u=scale<2?minimum+(scale-1)*(2-minimum):scale;
  return {w,h,heading,bar,u,side,fullW,fullH,levels,pitch};
 }
@@ -6651,7 +6680,7 @@ function anchorTable(col,row,x,y){
  const {bar,w,h,u,heading}=bounds(zoom);
  zx=mid;zy=0;
  pan2.x=x-col*u-((bar+w)/2-mid*u);
- pan2.y=y-heading-row*u-Math.max(0,h/2-halfHeight*u);
+ pan2.y=y-heading-row*u-Math.max(0,h/2-tableHeight()*u/2);
 }
 // Если поле с полосами помещается по этой оси, ограничиваем только сдвиг.
 // Для крупного поля сохраняем точку зума и используем весь холст до края.
@@ -6700,7 +6729,7 @@ function drawFixedFrames(ctx,layers,u,first,last){
     ctx.lineTo((mid+sign*r)*u,(r+1)*u);
    }
   }
-  if(last===rowLimit){
+  if(last===rowLimit&&!tableRhomb){
    ctx.moveTo((mid-last)*u,(last+1)*u);ctx.lineTo((mid+last)*u,(last+1)*u);
   }
   ctx.lineWidth=1;ctx.strokeStyle='#b7d2e4';ctx.globalAlpha=.65;ctx.stroke();
@@ -6732,13 +6761,13 @@ function tableViewport(layout,projection){
  const {w:fitW,h:fitH,heading,bar,u,fullW:w,fullH:h}=layout;
  const W=fitW-bar,half=W/(2*u);
  zx=half>=mid?mid:Math.min(units-half,Math.max(half,zx));
- zy=Math.min(Math.max(0,rowLimit+1-fitH/u),Math.max(0,zy));
+ zy=Math.min(Math.max(0,tableHeight()-fitH/u),Math.max(0,zy));
  if(projection?.endX&&!hideLeft){
   const room=W-(projection.endX-projection.startX)*u;
   if(room>=0)pan2.left=Math.min(pan2.left,Math.floor(room));
  }
  const left=hideLeft?0:Math.round(pan2.left),edge=Math.max(0,Math.min(w,bar+left));
- const baseX=bar+W/2-zx*u,baseY=heading+Math.max(0,fitH/2-halfHeight*u)-zy*u;
+ const baseX=bar+W/2-zx*u,baseY=heading+Math.max(0,fitH/2-tableHeight()*u/2)-zy*u;
  const {origin:originX,pixel:x0}=projection?.endX
   ?tableAxis('x',baseX,edge-projection.startX*u,fitW-projection.endX*u)
   :tableAxis('x',baseX);
@@ -6779,13 +6808,15 @@ function drawZoom(previousLayout){
  for(const p of [1,2])if((layerMask&p)&&fillEnabled[p]){
   fills[p]=fillColor(sizes[high]||2,p);
  }
- const first=Math.max(0,Math.floor(-y0/u)),last=Math.min(rowLimit,Math.ceil((h-y0)/u)-1);
+ const height=tableHeight();
+ const first=Math.max(0,Math.floor(-y0/u)),last=Math.min(height-1,Math.ceil((h-y0)/u)-1);
  pixels.textContent=Number(u.toFixed(2)).toLocaleString('ru-RU')+' пикс. / яч.';
  updateRail(Number(u.toFixed(2)));
  if(classic)fit.setAttribute('aria-pressed',String(zoom===tableFitZoom()));
  extent.textContent=rowFilter?'Выбрано '+rowFilter.size+' из '+rowLimit:'Ряды '+first+'–'+last;
  const projections=levels.length?'. Под таблицей вид сверху по столбцам, справа вид по строкам. Уровни '+levels.join(', '):'';
- canvas.setAttribute('aria-label','Пирамида. '+extent.textContent+', '+pixels.textContent+projections);
+ if(tableRhomb)extent.textContent='1…'+rowLimit+'…1 · '+(rowLimit*2-1)+(rowFilter?' · выбрано '+rowFilter.size:'');
+ canvas.setAttribute('aria-label',(tableRhomb?'Ромб. ':'Пирамида. ')+extent.textContent+', '+pixels.textContent+projections);
  ctx.textAlign='center';ctx.textBaseline='middle';
  ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
  const shade=css('var(--sq-shade)');
@@ -6800,9 +6831,10 @@ function drawZoom(previousLayout){
   ctx.beginPath();ctx.rect(0,top+heading,bar,h);ctx.clip();
  }
  const labelStep=[1,2,4,8,16,32,64].find(k=>k*u>=15)||64;
- for(let r=first;r<=last;r++){
+ for(let line=first;line<=last;line++){
+  const r=sourceRow(line);
   if(!rowSelected(r)||(rowCrosses&&r===0&&!rowCrosses.has(0)))continue;
-  const y=y0+r*u,n=r+r%2,d=31-Math.clz32(n&-n),s=Math.min(d,level);
+  const y=y0+line*u,n=r+r%2,d=31-Math.clz32(n&-n),s=Math.min(d,level);
   const col=r===0?5:!s?4:r%2?5-s:4+s;
   ctx.fillStyle=shade;
   for(let j=(r+width+1)%2;j<width;j+=2)ctx.fillRect(32+j*side,y,side,u);
@@ -6827,82 +6859,97 @@ function drawZoom(previousLayout){
  }
  ctx.restore();
  }
- ctx.save();ctx.beginPath();
- if(rowFilter){
-  for(let r=first;r<=last;r++)if(rowSelected(r))ctx.rect(edge,y0+r*u,w-edge,u);
- }else ctx.rect(edge,0,w-edge,h);
- ctx.clip();ctx.translate(x0,y0);
- const layers=[];
- for(let i=0;i<sizes.length;i++){
-  const mask=visibleMask(i);
-  if(!mask)continue;
-  const size=sizes[i],boxes=[];
-  for(const a of squares(size,mask,first,last)){
-   if((a.x+size)*u+x0<edge||a.x*u+x0>=w)continue;
-   boxes.push(a);
-   if(solidBits||marksOnly||i!==high||(tableHidden[i]&a.phase))continue;
-   const x=a.x*u,y=a.y*u,t=size*u/2;
-   if(size===1){ctx.fillStyle=fills[a.phase];ctx.fillRect(x,y,u,u);continue}
-   ctx.fillStyle=fills[1];ctx.fillRect(x,y,t,t);ctx.fillRect(x+t,y+t,t,t);
-   ctx.fillStyle=fills[2];ctx.fillRect(x+t,y,t,t);ctx.fillRect(x,y+t,t,t);
+ // Отражаем координаты исходных рамок. Нижняя часть начинается после
+ // общего ряда N. Даже при крупном масштабе рисуем только видимые ряды.
+ function drawHalf(first,last,lower){
+  if(first>last)return;
+  ctx.save();
+  if(lower){
+   ctx.beginPath();ctx.rect(edge,y0+(rowLimit+1)*u,w-edge,rowLimit*u);ctx.clip();
+   ctx.translate(0,2*y0+height*u);ctx.scale(1,-1);
   }
-  const lit=highlighting&&focus===i?tableHighlight.mask:0;
-  layers.push({size,boxes,hidden:tableHidden[i],lit});
- }
- if(high<0&&!solidBits&&(fillEnabled[1]||fillEnabled[2])){
-  for(let r=first;r<=last;r++){
-   const phase=r%2?1:2;
-   if(!(phase&layerMask))continue;
-   for(let j=mid-r;j<mid+r;j++){
-    ctx.fillStyle=fills[(r+j+mid)%2?1:2];
-    ctx.fillRect(j*u,r*u,u,u);
+  ctx.beginPath();
+  if(rowFilter){
+   for(let r=first;r<=last;r++)if(rowSelected(r))ctx.rect(edge,y0+r*u,w-edge,u);
+  }else if(!lower)ctx.rect(edge,0,w-edge,h);
+  if(rowFilter||!lower)ctx.clip();
+  ctx.translate(x0,y0);
+  const layers=[];
+  for(let i=0;i<sizes.length;i++){
+   const mask=visibleMask(i);
+   if(!mask)continue;
+   const size=sizes[i],boxes=[];
+   for(const a of squares(size,mask,first,last)){
+    if((a.x+size)*u+x0<edge||a.x*u+x0>=w)continue;
+    boxes.push(a);
+    if(solidBits||marksOnly||i!==high||(tableHidden[i]&a.phase))continue;
+    const x=a.x*u,y=a.y*u,t=size*u/2;
+    if(size===1){ctx.fillStyle=fills[a.phase];ctx.fillRect(x,y,u,u);continue}
+    ctx.fillStyle=fills[1];ctx.fillRect(x,y,t,t);ctx.fillRect(x+t,y+t,t,t);
+    ctx.fillStyle=fills[2];ctx.fillRect(x+t,y,t,t);ctx.fillRect(x,y+t,t,t);
+   }
+   const lit=highlighting&&focus===i?tableHighlight.mask:0;
+   layers.push({size,boxes,hidden:tableHidden[i],lit});
+  }
+  if(high<0&&!solidBits&&(fillEnabled[1]||fillEnabled[2])){
+   for(let r=first;r<=last;r++){
+    const phase=r%2?1:2;
+    if(!(phase&layerMask))continue;
+    for(let j=mid-r;j<mid+r;j++){
+     ctx.fillStyle=fills[(r+j+mid)%2?1:2];
+     ctx.fillRect(j*u,r*u,u,u);
+    }
    }
   }
- }
- for(const {size,boxes,hidden,lit} of layers){
-  const t=size*u;
-  if(solidBits||marksOnly||t<4||size===1&&unitFramesOn())continue;
-  for(const phase of [1,2]){
-   if(hidden&phase)continue;
-   const selected=lit&phase;
-   ctx.globalAlpha=highlighting?(selected?1:.12):(size===sizes[high] ? .92 : .38);
-   ctx.lineWidth=selected?2:Math.min(2,t*.07);
-   ctx.strokeStyle=selected?'#ffdf6a':kvPalette.get(size,phase)?.frame??colors[phase];
-   ctx.setLineDash(phase===1?[]:[Math.min(4,t*.23),Math.min(3,t*.14)]);
-   ctx.beginPath();
-   for(const a of boxes)if(a.phase===phase)ctx.rect(a.x*u,a.y*u,t,t);
-   ctx.stroke();
+  for(const {size,boxes,hidden,lit} of layers){
+   const t=size*u;
+   if(solidBits||marksOnly||t<4||size===1&&unitFramesOn())continue;
+   for(const phase of [1,2]){
+    if(hidden&phase)continue;
+    const selected=lit&phase;
+    ctx.globalAlpha=highlighting?(selected?1:.12):(size===sizes[high] ? .92 : .38);
+    ctx.lineWidth=selected?2:Math.min(2,t*.07);
+    ctx.strokeStyle=selected?'#ffdf6a':kvPalette.get(size,phase)?.frame??colors[phase];
+    ctx.setLineDash(phase===1?[]:[Math.min(4,t*.23),Math.min(3,t*.14)]);
+    ctx.beginPath();
+    for(const a of boxes)if(a.phase===phase)ctx.rect(a.x*u,a.y*u,t,t);
+    ctx.stroke();
+   }
   }
+  ctx.setLineDash([]);ctx.globalAlpha=1;
+  for(const {size,boxes,hidden,lit} of layers.reverse()){
+   if(marksOnly)continue;
+   const t=bitSpan(size)*u;
+   const font=Math.min(120,(stepMode==='custom'?Math.min(t,u*stepX,u*stepY):t)*(layers.length>1 ? .46 : .62));
+   ctx.font=kvFonts.canvas(Math.max(7,font),650);
+   writeTableBits(size,boxes,count,hidden,(col,row,phase,bit)=>{
+    const x=col*u+t/2,y=row*u+t/2;
+    if(!lower&&classic&&row<6&&x+x0>=edge&&x+x0<fitW&&y+y0>=0&&y+y0<fitH+heading){
+     fiveZoomCells.push({key:cellKey(size,col,row),size,bit,x:x+x0,y:y+y0,t});
+    }
+    ctx.globalAlpha=highlighting&&!(lit&phase) ? .16 : 1;
+    ctx.fillStyle=bitColor(size,phase,bit,colors[phase]);
+    if(solidBits)ctx.fillRect(x-t/2,y-t/2,t,t);
+    else if(font<7){
+     const dot=Math.max(1,Math.floor(font*.7));
+     if(!bit&&!kvPalette.get(size,phase))ctx.globalAlpha*=.27;
+     ctx.fillRect(Math.floor(x-dot/2),Math.floor(y-dot/2),dot,dot);
+    }else{
+     if(lower){
+      ctx.save();ctx.scale(1,-1);ctx.fillText(bit,x,-y);ctx.restore();
+     }else ctx.fillText(bit,x,y);
+    }
+   });
+  }
+  if(fixedFrames&&tableCross()&&solidBits&&!marksOnly)drawFixedFrames(ctx,layers,u,first,last);
+  if(centers)for(const {x,y,phase} of squares(1,centers,first,last)){
+   if((x+1)*u+x0<edge||x*u+x0>=w)continue;
+   drawMark(ctx,(x+.5)*u,(y+.5)*u,u/2,colors[phase],bg);
+  }
+  ctx.restore();
  }
- ctx.setLineDash([]);ctx.globalAlpha=1;
- for(const {size,boxes,hidden,lit} of layers.reverse()){
-  if(marksOnly)continue;
-  const t=bitSpan(size)*u;
-  const font=Math.min(120,(stepMode==='custom'?Math.min(t,u*stepX,u*stepY):t)*(layers.length>1 ? .46 : .62));
-  ctx.font=kvFonts.canvas(Math.max(7,font),650);
-  writeTableBits(size,boxes,count,hidden,(col,row,phase,bit)=>{
-   const x=col*u+t/2,y=row*u+t/2;
-   if(classic&&row<6&&x+x0>=edge&&x+x0<fitW&&y+y0>=0&&y+y0<fitH+heading){
-    fiveZoomCells.push({key:cellKey(size,col,row),size,bit,x:x+x0,y:y+y0,t});
-   }
-   ctx.globalAlpha=highlighting&&!(lit&phase) ? .16 : 1;
-   ctx.fillStyle=bitColor(size,phase,bit,colors[phase]);
-   if(solidBits)ctx.fillRect(x-t/2,y-t/2,t,t);
-   else if(font<7){
-    const dot=Math.max(1,Math.floor(font*.7));
-    if(!bit&&!kvPalette.get(size,phase))ctx.globalAlpha*=.27;
-    ctx.fillRect(Math.floor(x-dot/2),Math.floor(y-dot/2),dot,dot);
-   }else{
-    ctx.fillText(bit,x,y);
-   }
-  });
- }
- if(fixedFrames&&tableCross()&&solidBits&&!marksOnly)drawFixedFrames(ctx,layers,u,first,last);
- if(centers)for(const {x,y,phase} of squares(1,centers,first,last)){
-  if((x+1)*u+x0<edge||x*u+x0>=w)continue;
-  drawMark(ctx,(x+.5)*u,(y+.5)*u,u/2,colors[phase],bg);
- }
- ctx.restore();
+ drawHalf(first,Math.min(last,rowLimit),false);
+ if(tableRhomb)drawHalf(height-1-last,Math.min(rowLimit-1,height-1-first),true);
  const initialUnits=visibleMask(0)&~tableHidden[0];
  if(initialUnits&&unitFramesOn()&&!solidBits&&!marksOnly&&u>=2){
   ctx.save();ctx.beginPath();ctx.rect(edge,0,w-edge,h);ctx.clip();ctx.translate(x0,y0);
@@ -6915,8 +6962,9 @@ function drawZoom(previousLayout){
  }
  ctx.restore();
  if(levels.length)drawTableStrips(ctx,projection,pitch,colors,bg,muted);
- if(five&&!five.hidden&&fiveRow&&fiveRow>=first&&fiveRow<=last){
-  const top=y0+fiveRow*u;
+ if(five&&!five.hidden&&fiveRow)for(const line of tableRhomb&&fiveRow!==rowLimit?[fiveRow,2*rowLimit-fiveRow]:[fiveRow]){
+  if(line<first||line>last)continue;
+  const top=y0+line*u;
   ctx.save();ctx.fillStyle='#ffca7626';ctx.fillRect(0,top,w,u);
   ctx.strokeStyle='#ffca76';ctx.lineWidth=1.5;
   ctx.strokeRect(.75,top+.75,w-1.5,Math.max(1,u-1.5));ctx.restore();
@@ -6935,7 +6983,8 @@ function setZoom(next,point){
  }else{
   centerField(pan2);zoom=0;zoomUI();
   if(point&&old){
-  const row=Math.min(rowLimit,Math.max(0,(point.y-old.y0)/old.u));
+  const y=(point.y-old.y0)/old.u;
+  const row=Math.min(rowLimit,Math.max(0,tableRhomb&&y>rowLimit+1?tableHeight()-y:y));
   const col=Math.min(units,Math.max(0,(point.x-old.x0)/old.u));
    const unit=parseInt(getComputedStyle(host).getPropertyValue('--unit'));
    start=Math.min(lastPage(),Math.max(0,Math.floor((row-Math.max(0,point.y/unit-2)+16)/32)*32));
@@ -6955,7 +7004,7 @@ function shiftZoom(direction,point){
  if(!point&&view){
   // Для кнопок держим середину выбранных рядов, пока она видна.
   const x=view.originX+mid*view.u;
-  const middle=rowFilter?(Math.min(...rowFilter)+Math.max(...rowFilter)+1)/2:halfHeight;
+  const middle=rowFilter&&!tableRhomb?(Math.min(...rowFilter)+Math.max(...rowFilter)+1)/2:tableHeight()/2;
   const y=view.originY+middle*view.u;
   point={x:x>=view.edge&&x<=view.w?x:(view.edge+view.w)/2,
          y:y>=0&&y<=view.h?y:view.h/2};
@@ -6980,7 +7029,7 @@ canvas.addEventListener('wheel',e=>{
 canvas.onpointerdown=e=>{
  if(!view||e.button!==0||!e.isPrimary||panDrag||pinch)return;
  const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
- const row=Math.floor((y-view.y0)/view.u);
+ const row=sourceRow(Math.floor((y-view.y0)/view.u));
  const inRow=row>=0&&row<=rowLimit&&rowSelected(row);
  const inPyramid=x>=view.edge&&Math.abs((x-view.x0)/view.u-mid)<=row+1;
  const inAssembly=x>=view.left&&x<view.edge;
@@ -7413,7 +7462,7 @@ function resetFieldPosition(){
  centerField(pan2);
  if(zoom){
   const {h,u}=bounds(zoom);
-  zx=mid;zy=Math.max(0,halfHeight-h/(2*u));
+  zx=mid;zy=Math.max(0,tableHeight()/2-h/(2*u));
   scheduleZoom();
  }else{
   offset=-1;cols.value='-1';scroller.scrollTop=0;

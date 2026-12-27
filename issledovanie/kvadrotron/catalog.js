@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=160':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=161':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -16,7 +16,7 @@ const kvCatalog=(()=>{
   const row=id('sq-phases-'+board);
   ['снизу слева','сверху справа','снизу справа','сверху слева'].forEach((corner,step)=>{
    const hash='#phase-'+board+'-'+(step+1);
-   const label='Шахматка '+board+' · Фаза '+(step+1)+' · Единица '+corner;
+   const label=(classic?'Ромб · ':'')+'Шахматка '+board+' · Фаза '+(step+1)+' · Единица '+corner;
    phases.set(hash,{board,step,label});
    const link=document.createElement('a');
    link.href=home+hash;link.target='_blank';link.rel='noopener';
@@ -86,7 +86,7 @@ const kvCatalog=(()=>{
   right:false,left:true,target:32,showAxes:true,yaw:-.73,pitch:.47,
   zoom:Math.max(1,Math.min(48,Math.floor((innerWidth-36)/521),Math.floor((innerHeight-144)/257)))};
  const fiveStart={...start103,mode:'grid',fiveOpen:true,zoom:innerWidth<680?13:innerWidth<1060?24:32};
- const examples=[...(classic?['#compare','#abcdef','#abcdef-six','#k103','#k103-table','#k103-5','#k103-match','#k103-7']:[]),'#cross2','#table2','#direct2','#rowCross2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const examples=[...(classic?['#rhomb256','#compare','#abcdef','#abcdef-six','#k103','#k103-table','#k103-5','#k103-match','#k103-7']:[]),'#cross2','#table2','#direct2','#rowCross2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  const comparisonStart=classic&&(location.hash==='#compare'||
   (!location.hash&&!location.search&&document.documentElement.hasAttribute('data-compare')));
  const rhombStart=classic&&(location.hash==='#rhomb4'||
@@ -193,17 +193,18 @@ const kvCatalog=(()=>{
    Object.assign(initial.build.modelContent,{rowLimit:1,allFrames:true,frameStep:2,frameRange:4,magnify:.72});
   }
   const phase=phases.get(location.hash);
-  if(phase||location.hash==='#pyramid256'||cycleStart){
-   initial.name=phase?.label??'Пирамида · 256 рядов · Проекции девяти уровней';
+  const rhombTable=classic&&(!!phase||location.hash==='#rhomb256'||cycleStart);
+  if(phase||location.hash==='#pyramid256'||rhombTable){
+   initial.name=phase?.label??((rhombTable?'Ромб':'Пирамида')+' · 256 рядов · Проекции девяти уровней');
    // На второй шахматке первая полная рамка 256 начинается на 129-м ряду.
    // Для сравнения сохраняем одинаковый размер поля во всех восьми примерах.
    Object.assign(initial.build.modelContent,{mode:'grid',zoom:1,hideLeft:true,showAxes:false,
     left:false,right:false,frameMasks:Array(9).fill(3),target:256,layerMask:phase?.board??1,
-    rowLimit:phase?384:256,rule:phase?'any':'parity',solidBits:!!phase,allFrames:!!phase,frameStep:phase?.step??0});
+    tableRhomb:rhombTable,rowLimit:phase?384:256,rule:phase?'any':'parity',solidBits:!!phase,allFrames:!!phase,frameStep:phase?.step??0});
    if(cycleStart){
-    initial.name='Цикл таблицы · 256 рядов';
+    initial.name='Ромб · Цикл таблицы · 256 рядов';
     Object.assign(initial.build.modelContent,{allFrames:true,frameStep:3,frameRange:4,walk:'together',
-     zoom:Math.max(1,Math.min(20,Math.floor(innerWidth/52))),zx:256,zy:0});
+     zoom:1,zx:256,zy:0});
    }
    initial.panels={levels:{x:1,y:0,docked:true,closed:true},scale:{x:1,y:1,hidden:true}};
   }
@@ -305,7 +306,7 @@ const kvCatalog=(()=>{
   data.name='Рамка '+n+'×'+n;
   Object.assign(m,{mode:'grid',fold:false,overview:false,atlasSize:n,target:n,allFrames:true,frameStep,solidBits:true,
    frameMasks:levelsFor(n).map(s=>s===n?3:0),zoom:1,zx:m.rowLimit,zy:0,pan2:{x:0,y:0,left:0},
-   marksOnly:false,markMask:0,viewLocked:false,reflect:false,growDown:false,cutOn:false,branches:[],placements:[],figureShift:[0,0,0],originSteps:[0,0,0]});
+   marksOnly:false,markMask:0,viewLocked:false,reflect:false,tableRhomb:false,growDown:false,cutOn:false,branches:[],placements:[],figureShift:[0,0,0],originSteps:[0,0,0]});
   return home+prefix+encode(data);
  };
  function entries(){

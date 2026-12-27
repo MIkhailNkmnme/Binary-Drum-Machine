@@ -1,3 +1,4 @@
+<!-- v0.334 · 27.12.2026 · Ромб Кватроскопа I в таблице и заготовках. -->
 <!-- v0.333 · 27.12.2026 · Кватроскоп I, неподвижные рамки при пуске и цвета кубиков по уровням. -->
 <!-- v0.332 · 27.12.2026 · Кватроскоп I в обычном Маятнике. -->
 <!-- v0.331 · 27.12.2026 · Кватроскоп I, нумерация ходов, антиход и период таблицы. -->
@@ -209,7 +210,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.333</title>
+<title>Zerkalius Исследования · v0.334</title>
 <style>
   :root{ --bg:#12141a; --panel:#1a1d26; --line:#2b3040; --fg:#d8dce6; --dim:#7d8598;
     --up:#7cd4ff; --dn:#ffcf6b; --mem:#ff5d5d; --pink:#ff8a8a; --gold:#ffcc00; }
@@ -390,9 +391,9 @@
 <section class="novoe" id="recent" aria-labelledby="recent-title">
   <div><h2 class="sub nv-h" id="recent-title">Новые публикации</h2>
   <ol>
-    <li><span class="nv-title"><a href="kvadrotron.html?v=4"><img class="nv-thumb" src="kvadrotron/preview.svg" width="60" height="39" alt="">Квадротрон · Все Кватроскопы и построения</a> · <a href="kvadrotron/?v=160&amp;nest=pyramids&amp;left=9&amp;right=5&amp;sample=1">Сравнить 9 и 5 рядов</a> · <a href="kvadrotron/?v=160#cross2">I · Крест</a> · <a href="kvadrotron-quarters/?v=138">II · Четверти</a></span> <time datetime="2026-12-27">27.12.2026</time></li>
-    <li><span class="nv-title"><a href="kvadrotron/?v=160#pyramid256"><img class="nv-thumb" src="kvadrotron/pyramid-256.png" width="60" height="39" alt="">Кватроскоп · Пирамида на 256 рядах и две проекции</a> · <a href="kvadrotron-guide.html#kvadrotron-phases">Фазы обеих шахматок</a> · <a href="kvadrotron-guide.html">Справка</a></span> <time datetime="2026-12-26">26.12.2026</time></li>
-    <li><span class="nv-title"><a href="kvadrotron/?v=160#atlas"><img class="nv-thumb" src="kvadrotron/preview.svg" width="60" height="39" loading="lazy" alt="">Кватроскоп · Карта всех рамок от 1×1 до 256×256</a></span> <time datetime="2026-12-26">26.12.2026</time></li>
+    <li><span class="nv-title"><a href="kvadrotron/?v=161#phase-1-2">Кватроскоп I · Ромб из 767 рядов</a> · <a href="kvadrotron.html?v=5"><img class="nv-thumb" src="kvadrotron/preview.svg" width="60" height="39" alt="">Квадротрон · Все Кватроскопы и построения</a> · <a href="kvadrotron/?v=161&amp;nest=pyramids&amp;left=9&amp;right=5&amp;sample=1">Сравнить 9 и 5 рядов</a> · <a href="kvadrotron/?v=161#cross2">I · Крест</a> · <a href="kvadrotron-quarters/?v=138">II · Четверти</a></span> <time datetime="2026-12-27">27.12.2026</time></li>
+    <li><span class="nv-title"><a href="kvadrotron/?v=161#pyramid256"><img class="nv-thumb" src="kvadrotron/pyramid-256.png" width="60" height="39" alt="">Кватроскоп · Пирамида на 256 рядах и две проекции</a> · <a href="kvadrotron-guide.html#kvadrotron-phases">Фазы обеих шахматок</a> · <a href="kvadrotron-guide.html">Справка</a></span> <time datetime="2026-12-26">26.12.2026</time></li>
+    <li><span class="nv-title"><a href="kvadrotron/?v=161#atlas"><img class="nv-thumb" src="kvadrotron/preview.svg" width="60" height="39" loading="lazy" alt="">Кватроскоп · Карта всех рамок от 1×1 до 256×256</a></span> <time datetime="2026-12-26">26.12.2026</time></li>
     <li><span class="nv-title"><a href="kvadrotron/"><img class="nv-thumb" src="kvadrotron/preview.svg" width="60" height="39" loading="lazy" alt="">Кватроскоп · Две шахматки и слои пирамиды в 3D</a></span> <time datetime="2026-12-25">25.12.2026</time></li>
     <li><span class="nv-title"><a href="rhomb-palette/"><img class="nv-thumb" src="rhomb-palette/palette.png" width="60" height="39" loading="lazy" alt="">Палитра Бит-маятника · Уровни, разряды и «Микс»</a></span> <time datetime="2026-12-24">24.12.2026</time></li>
     <li><span class="nv-title"><a href="../mayatnik/level-scale.html?v=1166&amp;lockRows=1&amp;display=excel&amp;n=256&amp;stage=7&amp;vertical=1&amp;up=1&amp;binary=1&amp;ones=1&amp;fit=0&amp;h=16&amp;bands=single&amp;checker=1&amp;flow=up&amp;first=msb&amp;colors=1&amp;topRow=1">Шкала вложенной чётности · Шахматка и XOR</a></span> <time datetime="2026-12-24">24.12.2026</time></li>
@@ -475,7 +476,7 @@
     <li><span class="nv-title"><a href="#mayatnik-boka"><img class="nv-thumb" src="mayatnik-boka-povtor.png" width="60" height="39" loading="lazy" decoding="async" alt="">7.5. Маятник: одинаковые узоры по бокам по всей длине</a></span> <time datetime="2026-10-20">20.10.2026</time></li>
     <li><span class="nv-title"><a href="#mayatnik-zerkala"><img class="nv-thumb" src="mayatnik-podsvetka-2.png" width="60" height="39" loading="lazy" decoding="async" alt="">7.4. Маятник: подсветка, зеркало в чёрных треугольниках и застывшая зона</a></span> <time datetime="2026-10-17">17.10.2026</time></li>
   </ol></div>
-  <div class="nv-pic"><a class="nv-image-link" href="kvadrotron/?v=160#pyramid256"><img src="kvadrotron/pyramid-256.png" alt="Пирамида на 256 рядах с проекциями девяти уровней"></a><video class="nv-video" controls playsinline muted loop preload="metadata" hidden></video></div>
+  <div class="nv-pic"><a class="nv-image-link" href="kvadrotron/?v=161#pyramid256"><img src="kvadrotron/pyramid-256.png" alt="Пирамида на 256 рядах с проекциями девяти уровней"></a><video class="nv-video" controls playsinline muted loop preload="metadata" hidden></video></div>
 </section>
 
 <nav id="toc" aria-labelledby="toc-title">
@@ -512,61 +513,68 @@
     <li id="zero-pair-paint"><b><a href="zero-pair-one/paint.html">Чёткая раскраска обычного маятника</a></b> <time datetime="2026-12-18">18.12.2026</time>. На кадре 160 два правила пустоты убирают 45 402 нуля. Все 126 506 единиц остаются на месте. Сравнение четырёх вариантов.</li>
     <li id="zero-pair-one"><b><a href="zero-pair-one/">0 на 0 → 1 · другой маятник</a></b> <time datetime="2026-12-18">18.12.2026</time>. На кадре 5 первые 138 встреч нулей меняют 9 062 клетки. Карта отличий, баланс и график до кадра 2 049.</li>
     <li id="kvadrotron-pyramids">
-      <b><a href="kvadrotron.html?v=4">Квадротрон · Все Кватроскопы</a></b> ·
-      <a href="../mayatnik/Zerkalius-mayatnik.html?v=1110&amp;chisto=1&amp;preset=kv256&amp;n=256&amp;s=256&amp;k=4&amp;mode=pend&amp;zerkalo=0&amp;anim=0">Обычный Маятник · 256 рядов · Кадр 4</a> · <a href="kvadrotron.html?v=4#create">Создать</a> · <a href="kvadrotron.html?v=4#catalog">Готовые построения</a> ·
-      <a href="kvadrotron.html?v=4#saved">Мои работы</a> <time datetime="2026-12-27">27.12.2026</time> · Черновик.
-      <p><b><a href="kvadrotron/?v=160#moves4">Номера ходов в 3D</a></b> ·
-      <a href="kvadrotron/?v=160#anti4">Антиход</a> ·
-      <a href="kvadrotron/?v=160#cycle256">Период таблицы на 256 рядах</a>.
+      <b><a href="kvadrotron.html?v=5">Квадротрон · Все Кватроскопы</a></b> ·
+      <a href="../mayatnik/Zerkalius-mayatnik.html?v=1111&amp;chisto=1&amp;preset=kv256&amp;n=256&amp;s=256&amp;k=4&amp;mode=pend&amp;zerkalo=0&amp;anim=0">Обычный Маятник · 256 рядов · Кадр 4</a> · <a href="kvadrotron.html?v=5#create">Создать</a> · <a href="kvadrotron.html?v=5#catalog">Готовые построения</a> ·
+      <a href="kvadrotron.html?v=5#saved">Мои работы</a> <time datetime="2026-12-27">27.12.2026</time> · Черновик.
+      <p id="kvatro-rhomb"><b><a href="kvadrotron/?v=161#phase-1-2">Ромб · 384 + 383 ряда</a></b> ·
+      <a href="kvadrotron/?v=161#phase-2-2">Вторая шахматка</a> ·
+      <a href="kvadrotron-guide.html#kvadrotron-phases">Все восемь фаз</a> ·
+      <a href="kvadrotron/?v=161#rhomb256">Ромб · 256 + 255 рядов</a>.
+      Кнопка ◇ рядом с числом рядов переключает пирамиду и ромб. Верх и низ меняются в одном кадре на всех девяти уровнях.
+      Ряд 384 общий. Под нижней вершиной видны проекции по столбцам, справа по строкам.</p>
+      <p>Заготовки обычного Маятника · <a href="../mayatnik/Zerkalius-mayatnik.html?v=1111&amp;chisto=1&amp;preset=kv384&amp;n=384&amp;s=384&amp;k=2&amp;mode=pend&amp;zerkalo=0&amp;anim=0&amp;board=1">Ромб 384 · Шахматка 1</a> · <a href="../mayatnik/Zerkalius-mayatnik.html?v=1111&amp;chisto=1&amp;preset=kv384&amp;n=384&amp;s=384&amp;k=2&amp;mode=pend&amp;zerkalo=0&amp;anim=0&amp;board=2">Ромб 384 · Шахматка 2</a>.</p>
+      <p><b><a href="kvadrotron/?v=161#moves4">Номера ходов в 3D</a></b> ·
+      <a href="kvadrotron/?v=161#anti4">Антиход</a> ·
+      <a href="kvadrotron/?v=161#cycle256">Период таблицы на 256 рядах</a>.
       Нажмите № и введите номер единицы для слежения. Кнопка T вычисляет период, цепочка копирует ссылку на кадр.</p>
-      <p><b><a href="kvadrotron/?v=160#rhomb4">Ромб в цветах верхней половины · 4 ряда</a></b>.
+      <p><b><a href="kvadrotron/?v=161#rhomb4">Ромб в цветах верхней половины · 4 ряда</a></b>.
       Нижние ряды повторяют цвета уровней 1 и 2 и обеих шахматок. Самый широкий ряд общий.
       В палитре достройки можно выбрать «Как сверху» или «Один цвет».</p>
-      <p><b><a href="kvadrotron/?v=160#compare">Три креста рядом · I, II и 0.103</a></b>.
+      <p><b><a href="kvadrotron/?v=161#compare">Три креста рядом · I, II и 0.103</a></b>.
       Восемь рядов, уровни 1, 2, 4 и 8, правило «Хотя бы одна 1». Над каждым крестом показана пирамида с цветными рамками и цифрами уровней. Приблизьте вершину колесом или выберите проекцию XZ, XY или YZ. Потяните любой нижний крест, чтобы повернуть все три. Под моделями сравниваются размеры рёбер, положение осей и высота центра единицы в рамке.
       Наведите на кубик, чтобы увидеть то же место в остальных окнах. Пунктир отмечает пустое место.
       Число у пары показывает, сколько позиций различается. Сравниваются уровень, точный центр, ребро, бит и шахматка.
       Для сравнения II с 0.103 выберите эту пару и перейдите от «Старта» к первому кадру.</p>
-      <p><b><a href="kvadrotron/?v=160&amp;rows=17&amp;path=1#abcdef">Путь чисел 1–16 внутри ABCDEF</a></b> ·
-      <a href="kvadrotron/?v=160&amp;rows=8&amp;path=1&amp;bits=1001100#abcdef">Зеркальные пары 1001100</a> ·
-      <a href="kvadrotron/?v=160&amp;rows=8&amp;path=1&amp;bits=1001100#abcdef-six">Те же позиции в шести направлениях</a>.
+      <p><b><a href="kvadrotron/?v=161&amp;rows=17&amp;path=1#abcdef">Путь чисел 1–16 внутри ABCDEF</a></b> ·
+      <a href="kvadrotron/?v=161&amp;rows=8&amp;path=1&amp;bits=1001100#abcdef">Зеркальные пары 1001100</a> ·
+      <a href="kvadrotron/?v=161&amp;rows=8&amp;path=1&amp;bits=1001100#abcdef-six">Те же позиции в шести направлениях</a>.
       Путь берёт X и Z из <a href="../mayatnik/level-scale.html?v=1230&amp;display=excel&amp;n=16&amp;excel3d=1&amp;twist=1&amp;stage=4">«Закрутки»</a> при достижении числом своего уровня. Y равен самому числу. Вершина A занимает Y=0.
       Введите биты слева направо и нажмите номер. Зелёный обозначает совпадение с зеркальным битом, розовый — противоположные биты, жёлтый — центр нечётной записи. В 1001100 совпадают позиции 2 и 6, противоположны 1 и 7, 3 и 5. Точка в записи оставляет пропуск, крестик в объёме показывает отсутствие кубика в выбранной сборке.</p>
-      <p><a href="kvadrotron/?v=160#k103-match"><b>Какому кубику соответствует цифра в таблице?</b></a>
+      <p><a href="kvadrotron/?v=161#k103-match"><b>Какому кубику соответствует цифра в таблице?</b></a>
       Наведите указатель на цифру или кубик в первых пяти рядах. Бирюзовая обводка свяжет ячейку с обеими стенками.
       В этом примере верхняя единица уровня 2×2 даёт две копии на общей оси. В 3D они гасят друг друга по XOR. Жёлтый пунктир показывает место совпадения.</p>
-      <p><a href="kvadrotron/?v=160#k103-5"><b>Первые пять рядов в таблице и 3D</b></a>.
+      <p><a href="kvadrotron/?v=161#k103-5"><b>Первые пять рядов в таблице и 3D</b></a>.
       Справа от таблицы на 256 рядов можно вращать её верхушку. Цифра «1» на грани показывает единичный бит текущего кадра. Кнопки 1–5 выделяют строку в таблице и показывают её в объёме.
       Нажмите «1–5», чтобы снова видеть все пять рядов. На узком вертикальном экране объём расположен под таблицей.</p>
-      <p><b>Квадротрон 0.103 в Кватроскопе I</b> · <a href="kvadrotron/?v=160#k103">Крест в 3D</a> ·
-      <a href="kvadrotron/?v=160#k103-table">Таблица на 256 рядов</a> · <a href="kvadrotron/?v=160#k103-7">Сравнение на 7 рядах</a>.
+      <p><b>Квадротрон 0.103 в Кватроскопе I</b> · <a href="kvadrotron/?v=161#k103">Крест в 3D</a> ·
+      <a href="kvadrotron/?v=161#k103-table">Таблица на 256 рядов</a> · <a href="kvadrotron/?v=161#k103-7">Сравнение на 7 рядах</a>.
       Кнопки «0.103» и «Крест» меняют расположение двух стенок. Ряды, уровни и кадр остаются общими.
       При высоте более 64 рядов обе сборки ABCDEF временно открываются на 7 рядах. При выходе из ABCDEF прежняя высота возвращается.</p>
-      <p><b>ABCDEF в основном 3D Кватроскопа I</b> · <a href="kvadrotron/?v=160#abcdef">Пирамида</a> ·
-      <a href="kvadrotron/?v=160#abcdef-six">Шесть направлений</a>. На семи рядах у пирамиды 455 кубиков, у второй сборки 595. Переключайте формы кнопками с треугольником и кубом рядом с «Началом». Цветные буквы включают и скрывают шахматки.
+      <p><b>ABCDEF в основном 3D Кватроскопа I</b> · <a href="kvadrotron/?v=161#abcdef">Пирамида</a> ·
+      <a href="kvadrotron/?v=161#abcdef-six">Шесть направлений</a>. На семи рядах у пирамиды 455 кубиков, у второй сборки 595. Переключайте формы кнопками с треугольником и кубом рядом с «Началом». Цветные буквы включают и скрывают шахматки.
       Строка 1 соответствует вершине A. Начиная со строки 2 добавляются ряды B–F. В шести направлениях номер показывает шаг роста от центра.
       Доступны от 1 до 64 рядов, поворот, ракурсы, масштаб и срезы. Кадропуск таблицы к этим двум сборкам не применяется.
       Из редактора «Начало» ссылка «Кватроскоп I · 3D» переносит стандартную сборку с выбранными буквами и числом рядов.</p>
-      <p><a href="kvadrotron/?v=160#cross2"><b>I · Крест</b></a> · <a href="kvadrotron/?v=160#table2">Таблица</a> · <a href="kvadrotron/?v=160#direct2">3D из таблицы</a>.
-      <a href="kvadrotron/?v=160#levels4">Радуга · Уровни 1, 2 и 4</a>. В палитре «Радуга» цвет задаёт уровень, яркость различает две шахматки. На нулевом шаге видны только единицы. Прямой 3D ставит куб в центр каждого видимого бита на плоскости XY.
+      <p><a href="kvadrotron/?v=161#cross2"><b>I · Крест</b></a> · <a href="kvadrotron/?v=161#table2">Таблица</a> · <a href="kvadrotron/?v=161#direct2">3D из таблицы</a>.
+      <a href="kvadrotron/?v=161#levels4">Радуга · Уровни 1, 2 и 4</a>. В палитре «Радуга» цвет задаёт уровень, яркость различает две шахматки. На нулевом шаге видны только единицы. Прямой 3D ставит куб в центр каждого видимого бита на плоскости XY.
       На каждом уровне бит начинает в нижнем левом углу рамки. Единица обходит четыре угла в порядке ↙ ↗ ↘ ↖. Обе стенки «Креста» повторяют строки таблицы. Общий кубик учитывается один раз.</p>
-      <p><a href="kvadrotron/?v=160#rowCross2">Уровень 2 · Крест сверху по рядам · X и Z</a>. В этом примере выбрано правило «Хотя бы 1». Номер слева задаёт ряд, X читается вправо, Z вниз. В первых четырёх рядах 1, 4, 5 и 8 кубиков. Число рядов меняется рядом с кнопкой «Начало».</p>
+      <p><a href="kvadrotron/?v=161#rowCross2">Уровень 2 · Крест сверху по рядам · X и Z</a>. В этом примере выбрано правило «Хотя бы 1». Номер слева задаёт ряд, X читается вправо, Z вниз. В первых четырёх рядах 1, 4, 5 и 8 кубиков. Число рядов меняется рядом с кнопкой «Начало».</p>
       <p><a href="kvadrotron-quarters/?v=138"><b>II · Четверти</b></a> · <a href="kvadrotron-quarters/?v=138#units4">Единицы в рамках 2×2</a> ·
       <a href="kvadrotron-quarters/?v=138#cubes4">Кубы 2×2×2</a> · <a href="kvadrotron-quarters/?v=138#front4">Спереди</a> ·
       <a href="kvadrotron-quarters/?v=138#levels4">Уровни 1, 2 и 4</a>. Вариант v0.138 с отдельными сохранениями.</p>
-      <p><b><a href="kvadrotron/?v=160&amp;nest=pyramids&amp;left=9&amp;right=5&amp;sample=1">Две пирамиды со статистикой</a></b>.
+      <p><b><a href="kvadrotron/?v=161&amp;nest=pyramids&amp;left=9&amp;right=5&amp;sample=1">Две пирамиды со статистикой</a></b>.
       Слева 1t4 на 9 рядов, справа 1×4 на 5. Кнопки A–F включают отдельные шахматки, галочки в таблице выделяют кубики. A — основа, B — чётная, C и D расположены по оси X, E и F по оси Z.
       Нажмите «Оси», чтобы увидеть направления. Счётчик общей фигуры учитывает каждый совпавший центр один раз.
       Для этих высот слева получается 285 + 204 = 489 кубиков. Справа основа даёт 55, чётная — 30, четыре боковые — по 30.
       У C и D совпадают 20 центров, у E и F ещё 20. Итого 55 + 30 + 4 × 30 − 40 = 165.</p>
-      <p><a href="kvadrotron/?v=160&amp;nest=1">Ручная сборка от точки</a> · <a href="kvadrotron/?v=160&amp;nest=pyramids&amp;right=5">Редактор A–F</a>.
+      <p><a href="kvadrotron/?v=161&amp;nest=1">Ручная сборка от точки</a> · <a href="kvadrotron/?v=161&amp;nest=pyramids&amp;right=5">Редактор A–F</a>.
       Эти два поля сохраняют изменения в браузере. Примеры ниже каждый раз открываются в исходном виде.</p>
-      <p><a href="kvadrotron/?v=160&amp;sample=1&amp;nest=pyramids&amp;right=7&amp;layout=cube&amp;angle=xz-1&amp;join=ABCDEF"><b>Собранная пирамида ABCDEF · 7 рядов</b></a> ·
-      <a href="kvadrotron/?v=160&amp;sample=1&amp;nest=pyramids&amp;right=7&amp;layout=cube&amp;angle=xz-1">Разворот C–F</a>.
+      <p><a href="kvadrotron/?v=161&amp;sample=1&amp;nest=pyramids&amp;right=7&amp;layout=cube&amp;angle=xz-1&amp;join=ABCDEF"><b>Собранная пирамида ABCDEF · 7 рядов</b></a> ·
+      <a href="kvadrotron/?v=161&amp;sample=1&amp;nest=pyramids&amp;right=7&amp;layout=cube&amp;angle=xz-1">Разворот C–F</a>.
       Выбирайте шаги AB → ABC → ABCD → ABCDE → ABCDEF. У первых двух шахматок вместе 231 кубик. Пара C и D добавляет 112 мест по X, затем E и F добавляют 112 по Z.
       В каждой паре совпадают 70 центров. В семи квадратных слоях получается 1 + 9 + 25 + 49 + 81 + 121 + 169 = 455 мест.
       Кнопка ∩ показывает подписи общих кубиков, ↶ возвращает раскладку до сборки. Счётчик сверяет центры видимых кубиков с сеткой пирамиды от исходной вершины A.</p>
-      <p><a href="kvadrotron/?v=160&amp;sample=1&amp;nest=pyramids&amp;right=7&amp;layout=cube&amp;angle=xz-1&amp;join=six"><b>ABCDEF без пересечений в кубе 13 × 13 × 13</b></a>.
+      <p><a href="kvadrotron/?v=161&amp;sample=1&amp;nest=pyramids&amp;right=7&amp;layout=cube&amp;angle=xz-1&amp;join=six"><b>ABCDEF без пересечений в кубе 13 × 13 × 13</b></a>.
       Шесть целых шахматок занимают 595 мест из 2197. Остаются свободными 1602 места, включая наружные слои. Наведите указатель на ряд, чтобы увидеть границу сечения. В графе «Осталось» свободные места считаются во всём квадрате 13 × 13.</p>
       <details><summary>Почему сплошной куб невозможен и как разделены шахматки</summary>
       <p>Единица длины равна ребру кубика. Центр A в начале координат. Центры ячеек по каждой оси идут от −6 до 6, грани объёма лежат в −6½ и +6½.
@@ -577,22 +585,22 @@
       Каждое из пяти направлений имеет свой знак и ось, поэтому пересечений нет. Все центры целочисленные.</p>
       <p>При N ≥ 2 рядах в A и N − 1 в B–F всего N(2N² − 2N + 1) кубиков. Минимальный объём равен (2N − 1)³.
       Разность (N − 1)(6N² − 4N + 1) положительна. Изменение числа рядов сохраняет дефицит.</p></details>
-      <p><a href="kvadrotron/?v=160&amp;nest=pyramids&amp;right=7&amp;layout=cube&amp;angle=xz-1&amp;voids=1&amp;sample=1"><b>Шесть карт пустот</b></a>.
+      <p><a href="kvadrotron/?v=161&amp;nest=pyramids&amp;right=7&amp;layout=cube&amp;angle=xz-1&amp;voids=1&amp;sample=1"><b>Шесть карт пустот</b></a>.
       Каждая цифра на грани показывает, сколько пустых клеток встретится после первого кубика на пути к центру.
       Кнопки ±X, ±Y и ±Z показывают сумму по каждой карте и открывают её прямо перед вами.
       При нечётной глубине центральный слой входит в обе встречные карты. В общем итоге каждая пустая клетка учтена один раз.
       Когда сетки смещены друг относительно друга на полребра, шаг всех карт уменьшен до ½ ребра.</p>
-      <div data-kv-examples="kvadrotron/?v=160"></div>
-      <script defer src="kvadrotron/pyramid-examples.js?v=160"></script>
+      <div data-kv-examples="kvadrotron/?v=161"></div>
+      <script defer src="kvadrotron/pyramid-examples.js?v=161"></script>
     </li>
     <li id="kvadrotron">
       <b><a href="kvadrotron-guide.html">Кватроскоп · Пирамида, кадропуск и управление в 3D</a></b>
       <time datetime="2026-12-26">26.12.2026</time> · Черновик.
-      <span id="kvadrotron-phases"><a href="kvadrotron-guide.html#kvadrotron-phases">Четыре фазы двух шахматок</a></span> ·
+      <span id="kvadrotron-phases"><a href="kvadrotron-guide.html#kvadrotron-phases">Ромб · Четыре фазы двух шахматок</a></span> ·
       <a href="kvadrotron-guide.html#playback">Кадры и циклы</a> ·
       <a href="kvadrotron-guide.html#view">Управление</a> ·
       <a href="kvadrotron-guide.html#atlas">Карта рамок</a> ·
-      <a href="kvadrotron/?v=160">Открыть Кватроскоп</a>. Кнопка «В Маятник ↗» передаёт выбранные ряды и уровни в Ромб‑2.
+      <a href="kvadrotron/?v=161">Открыть Кватроскоп</a>. Кнопка «В Маятник ↗» передаёт выбранные ряды и уровни в Ромб‑2.
     </li>
     <li id="rhomb-palette"><b><a href="rhomb-palette/">Палитра Бит-маятника</a></b> <time datetime="2026-12-24">24.12.2026</time>. Как выбрать уровни и разряды в ленте, сохранить цвета и собрать <a href="rhomb-palette/#mix">«Микс» на 16 уровнях</a>.</li>
     <li id="level-scale"><b><a href="../mayatnik/level-scale.html?v=1244">Шкала вложенной чётности</a></b> <time datetime="2026-12-27">27.12.2026</time>. <a href="../mayatnik/level-scale.html?v=1244&amp;display=excel&amp;n=26&amp;excel3d=1&amp;excelMode=all&amp;excelTurn=3">Все рядом · восемь столбцов</a>. Заголовок сворачивает и раскрывает окно. В сравнении доступны <a href="../mayatnik/level-scale.html?v=1244&amp;display=excel&amp;n=32&amp;excel3d=1&amp;excelMode=flat&amp;stage=3">исходная шкала Excel</a>, X/Z, закрутка и <a href="../mayatnik/level-scale.html?v=1244&amp;display=excel&amp;n=26&amp;excel3d=1&amp;excelMode=parity&amp;stage=2">закрутка 0/1</a> со следом по чётности числа. В <a href="../mayatnik/level-scale.html?v=1244&amp;display=excel&amp;n=26&amp;excel3d=1&amp;excelMode=decrement&amp;excelTurn=1">«−1»</a> все числа одновременно уменьшаются до нуля с поворотами на 90°. В <a href="../mayatnik/level-scale.html?v=1244&amp;display=excel&amp;n=32&amp;excel3d=1&amp;excelMode=split&amp;excelPhase=2">«Делении 0»</a> нижняя единица уходит влево, а из верхнего нуля получаются две единицы. Ещё два хода — <a href="../mayatnik/level-scale.html?v=1244&amp;display=excel&amp;n=32&amp;excel3d=1&amp;excelMode=right&amp;excelPhase=0">«1 вправо»</a> и <a href="../mayatnik/level-scale.html?v=1244&amp;display=excel&amp;n=32&amp;excel3d=1&amp;excelMode=down&amp;excelPhase=0">«1 вниз»</a>. <a href="../mayatnik/level-scale.html?v=1244&amp;display=excel&amp;n=32&amp;excel3d=1&amp;excelMode=decrement&amp;excelTurn=4&amp;excelMoves=1">Ходы каждого числа</a> — направление, след и результат по шагам. <a href="../mayatnik/level-scale.html?v=1244&amp;display=excel&amp;n=26&amp;excel3d=1&amp;excelTurn=3">Excel → 3D · Цепочка +1</a> — 1 → 01 → 011 → 0111. <a href="../mayatnik/level-scale.html?v=1244&amp;display=excel&amp;n=26&amp;excel3d=1&amp;excelTurn=0">С начала</a>. <a href="../mayatnik/level-scale.html?v=1230&amp;display=excel&amp;n=32&amp;vertical=1&amp;bands=single&amp;binary=0&amp;colors=1&amp;excel3d=1&amp;twist=1&amp;stage=3">Excel в 3D · Закрутка</a>. <a href="../mayatnik/level-scale.html?v=1229&amp;display=excel&amp;n=30&amp;vertical=1&amp;bands=single&amp;binary=0&amp;colors=1&amp;excel3d=1&amp;stage=2">Excel в 3D · шаги по X и Z</a>. <a href="../mayatnik/level-scale.html?v=1228&amp;display=numbers&amp;n=16&amp;binary=1&amp;checker=1&amp;flow=down&amp;first=lsb&amp;topRow=16&amp;topMode=volume&amp;topCamera=-0.56,0.49,1,1,1,0">Крест в 3D по строкам и по оборотам</a> · <a href="../mayatnik/level-scale.html?v=1228&amp;display=numbers&amp;n=16&amp;binary=1&amp;checker=1&amp;flow=down&amp;first=lsb&amp;topRow=16&amp;topMode=volume&amp;topCamera=-0.56,0.49,1,1,1,1">XOR по глубине</a>. <a href="../mayatnik/level-scale.html?v=1166&amp;lockRows=1&amp;display=excel&amp;n=256&amp;stage=7&amp;vertical=1&amp;up=1&amp;binary=1&amp;ones=1&amp;fit=0&amp;h=16&amp;bands=single&amp;checker=1&amp;flow=up&amp;first=msb&amp;colors=1&amp;topRow=1">Вид сверху</a>, сложение строк XOR и поиск по диагоналям.</li>

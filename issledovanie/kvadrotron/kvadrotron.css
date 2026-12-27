@@ -1643,6 +1643,9 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 #sq-five-rows button:first-child{width:48px}
 #scale-squares-25 #sq-five button:is([aria-pressed=true],:hover){color:#ffdb93;border-color:#ffca76;background:#382d20}
 #scale-squares-25 #sq-five button:disabled{opacity:.4}
+#scale-squares-25 #sq-table-rhomb{
+ --c:#8de4cd;width:min(32px,var(--view-size));height:min(32px,var(--view-size))
+}
 #scale-squares-25 #sq-five-toggle{--c:#ffca76}
 #scale-squares-25 .sq-grid [data-five-row] .unit-cell{box-shadow:inset 0 2px #ffca76,inset 0 -2px #ffca76}
 @media(max-width:720px) and (orientation:portrait){

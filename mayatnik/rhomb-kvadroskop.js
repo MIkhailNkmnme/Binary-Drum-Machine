@@ -30,9 +30,10 @@ window.RhombKvadroskop = (() => {
         sums[(r+1)*stride+x+1]=sums[r*stride+x+1]+count;
       }
     }
-    function parity(x,y,size) {
+    function frameBit(x,y,size) {
       const a=firstCenter(y)*stride+firstCenter(x), b=a+size*stride;
-      return (sums[b+size]-sums[b]-sums[a+size]+sums[a])&1;
+      const count=sums[b+size]-sums[b]-sums[a+size]+sums[a];
+      return layout?.rule==='any' ? Number(count>0) : count&1;
     }
     const mask=new Uint8Array(width*n), layers=[];
     function bins(length) {
@@ -74,7 +75,7 @@ window.RhombKvadroskop = (() => {
         let show=false;
         for (let j=firstCenter(low);j<firstCenter(low+span);j++) if (visible(j+1)) show=true;
         for (let i=0;i<count;i++) {
-          const x=start+i*pitch, bit=parity(x,y,size);
+          const x=start+i*pitch, bit=frameBit(x,y,size);
           bits[i]=bit;
           if (!show) continue;
           add(strip.top,x,span,bit);
