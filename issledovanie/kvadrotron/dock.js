@@ -27,14 +27,14 @@ const kvDock=(()=>{
  }
  // Размер окна не влияет на координаты. При перемотке назад повторяем
  // ходы от пустого поля. Кэш содержит только кадры рядом с окном.
- function pendulum(rows,limit){
-  const {W,anchor}=MAYATNIK.geometry('pend',limit,rows),cache=new Map();
+ function pendulum(rows,limit,direction='pend'){
+  const {W,anchor}=MAYATNIK.geometry(direction,limit,rows),cache=new Map();
   let f,at=0;
   return n=>{
    if(cache.has(n))return cache.get(n);
    if(!f||n<at){f=MAYATNIK.field(W,rows,'empty');at=0}
-   while(at<n)MAYATNIK.cone(f,anchor+MAYATNIK.offset('pend',at++),rows);
-   const frame={n,W,anchor,H:rows,val:f.val.slice(),holes:triangles(f,anchor)};
+   while(at<n)MAYATNIK.cone(f,anchor+MAYATNIK.offset(direction,at++),rows);
+   const frame={n,direction,W,anchor,H:rows,val:f.val.slice(),holes:triangles(f,anchor)};
    cache.set(n,frame);
    if(cache.size>12)cache.delete(cache.keys().next().value);
    return frame;
@@ -90,7 +90,7 @@ const kvDock=(()=>{
  function mount(dialog,source){
   const el=k=>dialog.querySelector('[data-'+k+']'),strip=el('strip'),scene=el('scene');
   const {rows,cycle}=source,limit=Math.max(6,2*rows-1);
-  const at=pendulum(rows,limit),models=new Map(),stop=new AbortController();
+  const streams={pend:pendulum(rows,limit),pendR:pendulum(rows,limit,'pendR')},models=new Map(),stop=new AbortController();
   const listen=(o,t,fn)=>o.addEventListener(t,fn,{signal:stop.signal});
   const size=el('size'),start=el('start'),length=el('length'),min=el('min'),pick=el('hole');
   const fromLevels=document.getElementById('kv-levels').open;
@@ -98,7 +98,10 @@ const kvDock=(()=>{
   if(fromLevels&&parent.querySelector('[data-play]').getAttribute('aria-pressed')==='true')
    parent.querySelector('[data-play]').click();
   const number=(field,lo,hi)=>Math.trunc(clamp(field.valueAsNumber||lo,lo,hi));
-  el('source').textContent=rows+' ряд. · '+source.walk+' · '+cycle+' фазы · XY';
+  const direction=el('direction'),pairMode=()=>el('pair').getAttribute('aria-pressed')==='true';
+  const orderName=d=>d==='pendR'?'ПравЛев':'ЛевПрав';
+  let singleStart,singleOrder;
+  direction.value='pend';
   size.replaceChildren(new Option('Все ('+source.levels.length+')','0'));
   for(const s of source.levels)size.add(new Option(s,s));
   start.max=limit;min.max=Math.max(2,rows);
@@ -110,36 +113,83 @@ const kvDock=(()=>{
   let results=[],active=0,chosen=0,only=false,bottom=false,playing=false,timer=0,focus=null,hover=-1;
   let yaw=0,pitch=0,zoom=1,detail=-1,drag=null,selectedCubes=[],version=0;
   const press=(k,v)=>{el(k).setAttribute('aria-pressed',v);el(k).classList.toggle('gz-on',v)};
+  function togglePair(enabled){
+   if(enabled){
+    singleStart=start.value;singleOrder=direction.value;
+    start.value=5;direction.value='both';
+   }else if(singleStart!==undefined){
+    start.value=singleStart;direction.value=singleOrder;
+   }
+   press('pair',enabled);
+   length.parentElement.hidden=enabled;
+   el('caption').textContent=enabled?'Маятник у К5':'С кадра';
+   el('source').textContent=enabled?rows+' ряд. · К — кубы, М — Маятник · '+source.walk:
+    rows+' ряд. · '+source.walk+' · '+cycle+' фазы · XY';
+   active=0;focus=null;
+  }
   function pause(){
-   clearTimeout(timer);playing=false;press('play',false);el('play').firstChild.textContent='▶ Пуск';
+   clearTimeout(timer);playing=0;
+   press('play',false);press('reverse',false);
+   el('play').firstChild.textContent='▶ Пуск';el('reverse').firstChild.textContent='◀ Назад';
   }
   function move(d){
-   const next=clamp(+start.value+d,1,limit-Number(length.value)+1);
+   const next=clamp(+start.value+d,0,+start.max);
    if(next===+start.value){pause();return}
    start.value=next;run();
   }
+  function play(d){
+   const running=playing===d;pause();
+   if(running)return;
+   playing=d;
+   const k=d===1?'play':'reverse';
+   press(k,true);el(k).firstChild.textContent='Ⅱ Пауза';
+   if(d===1&&el('next').disabled){start.value=0;run()}
+   else if(d===-1&&el('prev').disabled){start.value=pairMode()?5:Math.min(5,+start.max);run()}
+   else move(d);
+  }
   async function run(){
    clearTimeout(timer);
-   const seq=++version;
-   const span=number(length,1,6),first=number(start,1,limit-span+1),low=number(min,2,Math.max(2,rows));
-   start.value=first;length.value=span;min.value=low;
-   el('prev').disabled=first===1;el('next').disabled=first+span>limit;
+   const seq=++version,paired=pairMode(),both=direction.value==='both';
+   length.max=both?3:6;
+   const span=paired?2:number(length,1,+length.max),low=number(min,2,Math.max(2,rows));
+   start.max=paired?5:limit-span+1;
+   const first=number(start,0,+start.max);
+   start.value=first;if(!paired)length.value=span;min.value=low;
+   el('prev').disabled=first===0;el('next').disabled=first===+start.max;
    const batch=[],filter=+size.value,outer=el('rule').value==='outer';
-   el('status').textContent='Расчёт кадров '+first+'–'+(first+span-1);
+   el('status').textContent='Расчёт Маятника…';
+   // В паре движется только Маятник. Отступ от 3 и от 5 один
+   // и тот же. После достижения пустого поля остаёмся на нуле.
    for(let i=0;i<span;i++){
     await new Promise(resolve=>setTimeout(resolve,0));
     if(!dialog.open||seq!==version)return;
-    const n=first+i,k=(n-1)%cycle;
-    if(!models.has(k))models.set(k,source.cubes(k));
-    const layers=models.get(k).filter(l=>!filter||l.size===filter);
-    batch.push(match(at(n),layers,low,outer,bottom));
+    const cube=paired?(i===0?3:5):first+i;
+    const n=paired?Math.max(0,cube-(5-first)):cube,k=(cube-1)%cycle;
+    if(cube&&!models.has(k))models.set(k,source.cubes(k));
+    const layers=cube?models.get(k).filter(l=>!filter||l.size===filter):[];
+    for(const mode of both?['pend','pendR']:[direction.value]){
+     const result=match(streams[mode](n),layers,low,outer,bottom);
+     result.cube=cube;batch.push(result);
+    }
    }
-   results=batch;active=Math.min(active,span-1);
-   const same=[...batch[0].links].filter(link=>batch.every(r=>r.links.has(link)));
-   el('common').textContent=span>1?'Одна и та же вершина и куб во всех кадрах · '+same.length:'';
+   results=batch;active=Math.min(active,batch.length-1);
+   if(both){
+    const labels=[];
+    for(let i=0;i<batch.length;i+=2){
+     const l=batch[i],r=batch[i+1],id=o=>[o.x,o.top,o.h].join('/');
+     const right=new Set(r.holes.map(id));
+     const shared=l.holes.filter(o=>right.has(id(o))).length;
+     labels.push('К'+l.cube+' · '+shared+' / '+l.holes.length);
+    }
+    el('common').textContent='Треугольники на тех же местах · '+labels.join('   |   ');
+   }else{
+    const same=[...batch[0].links].filter(link=>batch.every(r=>r.links.has(link)));
+    el('common').textContent=span>1?'Одна и та же вершина и куб во всех кадрах · '+same.length:'';
+   }
    el('status').textContent='';
    cards();selectFrame(active,focus);
-   if(playing)timer=setTimeout(()=>move(1),850);
+   if(playing&&(playing<0?first===0:first===+start.max))pause();
+   if(playing)timer=setTimeout(()=>move(playing),950);
   }
   function surface(canvas){
    const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio||1,2);
@@ -181,7 +231,8 @@ const kvDock=(()=>{
    for(const [i,r] of results.entries()){
     const b=document.createElement('button'),n=r.frame.n;
     b.className='dock-frame';
-    b.innerHTML='<b>Кадр '+n+' <small>Фаза '+((n-1)%cycle+1)+'</small></b><canvas></canvas>'+
+    const address=pairMode()?'К'+r.cube+' · М'+n:'Кадр '+n+(n?' · Ф'+((n-1)%cycle+1):'');
+    b.innerHTML='<b>'+address+' <small>'+orderName(r.frame.direction)+'</small></b><canvas></canvas>'+
      '<span>Треуг. со связью <em>'+r.linked+' / '+r.holes.length+'</em></span>'+
      '<span>Вершин <em>'+r.corners+' / '+(4*r.holes.length)+'</em></span>'+
      '<span>Все 4 угла <em>'+r.all+'</em></span><span>Рёбер '+r.edges+' · Граней '+r.faces+'</span>';
@@ -196,7 +247,10 @@ const kvDock=(()=>{
   function drawMap(i){
    const b=strip.children[i],r=results[i],c=b.querySelector('canvas'),{ctx,w,h}=surface(c);
    b.setAttribute('aria-pressed',String(i===active));
-   const {frame}=r,z=Math.min((w-12)/(2*rows+results.at(-1).frame.n),(h-14)/rows);
+   const {frame}=r,z=Math.min((w-12)/(2*rows+(pairMode()?5:results.at(-1).frame.n)),(h-14)/rows);
+   if(!frame.n){
+    ctx.fillStyle=blue;ctx.textAlign='center';ctx.fillText('0 · Пустое поле',w/2,h/2);
+   }
    const project=p=>[w/2+p.x*z/2,h/2+(p.y+1-rows)*z/2];
    ctx.imageSmoothingEnabled=z<1;
    ctx.drawImage(raster(frame),w/2-(frame.anchor+.5)*z,(h-rows*z)/2,frame.W*z,rows*z);
@@ -241,10 +295,10 @@ const kvDock=(()=>{
    chosen=list.length?(index+list.length)%list.length:0;
    pick.selectedIndex=chosen;focus=list[chosen]||null;hover=-1;detail=-1;zoom=1;
    results.forEach((_,i)=>drawMap(i));
-   el('title').textContent='Кадр '+r.frame.n+' · Все четыре угла у '+r.all+' из '+r.holes.length;
+   el('title').textContent='К'+r.cube+' · М'+r.frame.n+' · '+orderName(r.frame.direction)+' · Все углы у '+r.all+' из '+r.holes.length;
    const tbody=dialog.querySelector('tbody');tbody.replaceChildren();
    el('geometry').textContent=focus?'Дыра № '+(chosen+1)+' · '+(2*focus.h-1)+' × '+focus.h+' клеток · '+focus.hits+' из 4 углов':
-    only?'Среди выбранных дыр совпадений нет.':'Нет треугольников такой высоты. Уменьшите порог или выберите другой кадр.';
+    !r.frame.n?'Нулевой кадр Маятника. Конусы ещё не построены.':only?'Среди выбранных дыр совпадений нет.':'Нет треугольников такой высоты. Уменьшите порог или выберите другой кадр.';
    el('result').textContent='Совпадения в кадре · рёбра '+r.edges+' · диагонали '+r.diagonals+' · грани '+r.faces;
    selectedCubes=[];
    if(focus){
@@ -337,12 +391,11 @@ const kvDock=(()=>{
   listen(el('back'),'click',()=>dialog.close());
   listen(el('prev'),'click',()=>{pause();move(-1)});
   listen(el('next'),'click',()=>{pause();move(1)});
-  listen(el('play'),'click',()=>{
-   if(playing){pause();return}
-   playing=true;press('play',true);el('play').firstChild.textContent='Ⅱ Пауза';
-   if(el('next').disabled){start.value=1;run()}else move(1);
-  });
-  for(const input of [start,length,min,size,el('rule')])listen(input,'change',()=>{pause();run()});
+  listen(el('play'),'click',()=>play(1));
+  listen(el('reverse'),'click',()=>play(-1));
+  listen(el('zero'),'click',()=>{pause();start.value=0;run()});
+  listen(el('pair'),'click',()=>{pause();togglePair(!pairMode());run()});
+  for(const input of [start,length,min,size,direction,el('rule')])listen(input,'change',()=>{pause();run()});
   listen(el('bottom'),'click',()=>{pause();bottom=!bottom;press('bottom',bottom);run()});
   listen(el('only'),'click',()=>{only=!only;press('only',only);if(results.length)selectFrame(active,focus)});
   listen(el('left'),'click',()=>{pause();if(results.length)selectHole(chosen-1)});
@@ -372,6 +425,7 @@ const kvDock=(()=>{
    pause();version++;observer.disconnect();stop.abort();strip.replaceChildren();
    dialog.querySelector('tbody').replaceChildren();scene.width=1;
   });
+  togglePair(location.hash==='#dock35');pause();
   press('bottom',false);press('only',false);press('turn',false);dialog.showModal();observer.observe(scene);observer.observe(strip);
   run();
  }

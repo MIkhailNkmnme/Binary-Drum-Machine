@@ -63,3 +63,7 @@
 }
 #kv-dock tbody .gz-hx{--gz-h:24px;--c:currentColor;font-size:12px}
 #kv-dock tbody td{padding:2px 3px}
+#kv-dock label[hidden]{display:none}
+#kv-dock [data-pair]{--c:#ffda84}
+#kv-dock [data-reverse]{--c:#ffb9a6;min-width:84px}
+#kv-dock [data-common]{white-space:pre-wrap}

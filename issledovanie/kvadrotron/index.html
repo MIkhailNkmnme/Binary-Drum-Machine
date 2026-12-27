@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.170</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.171</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
   <link rel="stylesheet" href="kvadrotron.css?v=167">
-  <script defer src="catalog.js?v=170"></script>
+  <script defer src="catalog.js?v=171"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -21,9 +21,9 @@
   <script defer src="premiere.js?v=168"></script>
   <link rel="stylesheet" href="levels.css?v=169">
   <script defer src="levels.js?v=169"></script>
-  <link rel="stylesheet" href="dock.css?v=170">
+  <link rel="stylesheet" href="dock.css?v=171">
   <script defer src="../../mayatnik/mayatnik-core.js?v=170"></script>
-  <script defer src="dock.js?v=170"></script>
+  <script defer src="dock.js?v=171"></script>
   <script defer src="kvadrotron.js?v=170"></script>
   <script defer src="panels.js?v=167"></script>
   <link rel="stylesheet" href="spiral.css?v=167">
@@ -33,7 +33,7 @@
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.170</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.171</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
       <button type="button" class="btn gz-hx" data-mode="grid" aria-label="Таблица" aria-pressed="true">Таблица</button>
@@ -272,7 +272,8 @@
     </details>
     <a href="?v=167#spiral/serp/40/820/both/0" target="_blank" rel="noopener">Спираль · Своя последовательность и шесть заготовок Серпинского ↗</a>
     <a href="../filmoskop/index.html?v=1" target="_blank" rel="noopener">Зеркалиус · Фильмоскоп · 01 · Девять уровней ромба ♫ ↗</a>
-    <a href="?v=170#dock" target="_blank" rel="noopener">Стыковка · Дыры Маятника и кубы ромба ↗</a>
+    <a href="?v=171#dock35" target="_blank" rel="noopener">Кадры 3 и 5 · ЛевПрав и ПравЛев до нуля ↗</a>
+    <a href="?v=171#dock" target="_blank" rel="noopener">Стыковка · Дыры Маятника и кубы ромба ↗</a>
     <a href="?v=169#levels9" target="_blank" rel="noopener">9 уровней · Окно кадров и высота единиц ↗</a>
     <a href="?v=168#premiere" target="_blank" rel="noopener">♫ Премьера · Девять уровней ромба · 36 секунд ↗</a>
     <a href="../kvadrotron-rhomb.html?v=3" target="_blank" rel="noopener">Ромб в 3D · 384 + 383 ряда · Ходы единиц ↗</a>
@@ -974,14 +975,18 @@
     <button class="gz-hx" data-back title="Вернуться к построению (Esc)"><span>← Назад</span></button>
     <strong>Стыковка</strong>
     <output data-source></output>
-    <a href="index.html?v=170#dock" target="_blank" rel="noopener">Все 9 · 384 ряда ↗</a>
+    <a href="index.html?v=171#dock" target="_blank" rel="noopener">Все 9 · 384 ряда ↗</a>
     <a href="../kvadrotron-guide.html#dock" target="_blank" rel="noopener">Как считаем ↗</a>
   </header>
   <div data-controls>
+    <button class="gz-hx" data-pair aria-pressed="false" title="Фиксировать кубы кадров 3 и 5, двигать только Маятник"><span>К3 и К5</span></button>
+    <select data-direction aria-label="Порядок хода Маятника"><option value="pend">ЛевПрав</option><option value="pendR">ПравЛев</option><option value="both">Оба порядка</option></select>
+    <button class="gz-hx" data-zero title="Вернуть Маятник на пустое поле"><span>↤ 0</span></button>
+    <button class="gz-hx" data-reverse title="Крутить Маятник назад до нулевого кадра"><span>◀ Назад</span></button>
     <button class="gz-hx" data-prev title="Предыдущий кадр (←)"><span>‹</span></button>
     <button class="gz-hx" data-play title="Сдвигать окно по кадру (пробел)"><span>▶ Пуск</span></button>
     <button class="gz-hx" data-next title="Следующий кадр (→)"><span>›</span></button>
-    <label>С кадра <input data-start type="number" min="1" step="1" value="2"></label>
+    <label><span data-caption>С кадра</span> <input data-start type="number" min="0" step="1" value="2"></label>
     <label>Окно <input data-length type="number" min="1" max="6" step="1" value="4"></label>
     <label>Высота от <input data-min type="number" min="2" step="1" value="8"></label>
     <label>Уровень <select data-size></select></label>
