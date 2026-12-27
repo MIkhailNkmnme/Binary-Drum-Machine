@@ -1,4 +1,4 @@
-// Кватроскоп v0.164 · таблица и пространственные проекции.
+// Кватроскоп v0.165 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -3176,6 +3176,7 @@ if(five){
  new ResizeObserver(scheduleFive).observe(fiveCanvas);
 }
 function scheduleSpace(){
+ if(kvCatalog.premiere)return;
  if(mode==='grid')scheduleFive();
  if(!result.hidden&&mapKind==='views')paintLevel();
  if(mode!=='grid'&&!flight)flight=requestAnimationFrame(()=>{
@@ -5005,7 +5006,7 @@ function paintFaceDigit(ctx,bit){
 // Для сплошных граней используем аппаратный буфер глубины. На одну запись
 // приходится один кубик. Координаты общих вершин вычисляются в мировой сетке.
 let solidRenderer;
-function createSolidRenderer(){
+function createSolidRenderer(stage=false){
  const surface=document.createElement('canvas');
  const gl=surface.getContext('webgl2',{alpha:true,depth:true,antialias:false});
  if(!gl)return null;
@@ -5022,19 +5023,28 @@ function createSolidRenderer(){
  uniform mat3 basis;
  uniform vec4 viewport;
  uniform vec2 pixels;
+ ${stage?'uniform vec4 poses[9];':''}
  flat out vec4 bounds;
  flat out vec4 face;
  flat out vec4 rim;
  void main(){
   vec2 corners[6]=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1));
-  vec2 radius=(abs(basis[0].xy)+abs(basis[1].xy)+abs(basis[2].xy))*box.w;
-  vec2 p=(basis*box.xyz).xy+corners[gl_VertexID]*radius;
+  bounds=box;face=color;rim=line;
+  ${stage?`
+  // Полуребро равно четверти размера рамки. Каждый уровень получает
+  // один сдвиг от исходного кадра, в нижней половине ход по Y обратный.
+  int level=int(round(log2(4.*box.w)));
+  vec4 pose=poses[level];
+  if(pose.w<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+  bounds.xyz+=vec3(pose.x,box.y>0.?-pose.y:pose.y,pose.z);
+  bounds.w*=pose.w;`:''}
+  vec2 radius=(abs(basis[0].xy)+abs(basis[1].xy)+abs(basis[2].xy))*bounds.w;
+  vec2 p=(basis*bounds.xyz).xy+corners[gl_VertexID]*radius;
   // Берём все пиксели, пересекающие прямоугольник проекции. Принадлежность
   // центров пикселей кубу решается только в шейдере лучей.
   vec2 screen=(1.+viewport.xy+p*viewport.zw)*pixels;
   vec2 side=corners[gl_VertexID]*sign(viewport.zw);
   gl_Position=vec4((side*ceil(side*screen))/pixels-1.,0.,1.);
-  bounds=box;face=color;rim=line;
  }`);
  shader(gl.FRAGMENT_SHADER,`
  uniform mat3 basis;
@@ -5153,7 +5163,7 @@ function createSolidRenderer(){
   gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,i),gl.DYNAMIC_DRAW);
   return uploaded={layers,key,count,range};
  }
- return (ctx,visible,axes,ox,oy,scale,ratio,palette,bg,labels,rhomb=false,batch=null)=>{
+ return (ctx,visible,axes,ox,oy,scale,ratio,palette,bg,labels,rhomb=false,batch=null,poses=null)=>{
   if(gl.isContextLost())return false;
   const w=ctx.canvas.width,h=ctx.canvas.height;
   if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h}
@@ -5184,6 +5194,10 @@ function createSolidRenderer(){
   }
   if(wire)data.copyWithin(count*12,visible.length*12,(visible.length+wire)*12);
   if(batch)({count,range}=uploadRhomb(batch,palette,bg));
+  if(stage){
+   gl.uniform4fv(uniform('poses[0]'),poses);
+   for(let i=0;i<poses.length;i+=4)range=Math.max(range,uploaded.range+Math.abs(poses[i])+Math.abs(poses[i+1])+Math.abs(poses[i+2]));
+  }
   gl.uniform1i(uniform('rhomb'),rhomb?1:0);
   gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -7767,7 +7781,17 @@ const initialState=kvCatalog.start?.build??savedState()??{
  }
 };
 restore(initialState,!kvCatalog.start);
-if(kvCatalog.rhombSpace&&!kvCatalog.resume)framePlay.click();
+if(kvCatalog.premiere){
+ // В показе одна шахматка и только единицы. На каждом уровне все биты
+ // получают одну и ту же четверть. Сдвиг сохраняет результат XOR.
+ const layers=volumeFromTable(true).layers;
+ const renderer=createSolidRenderer(true);
+ kvPremiere({
+  layers,sizes,rows:rowLimit,quarters,corner:step=>boardCorner(1,step),
+  color:size=>kvPalette.get(size,1).one,
+  render:(c,axes,x,y,scale,ratio,poses)=>renderer?.(c,[],axes,x,y,scale,ratio,[], '#000000',false,true,layers,poses)
+ });
+}else if(kvCatalog.rhombSpace&&!kvCatalog.resume)framePlay.click();
 if(location.hash==='#text8'||location.hash==='#alternate8')showText(true);
 if(kvCatalog.resume?.partsOpen)openParts(true);
 // Независимый снимок исходного креста. Положение частей, достройки и срез
