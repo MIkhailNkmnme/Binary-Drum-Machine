@@ -646,6 +646,8 @@
       }
       q.set('widths',weights.map(w=>Number(w.toFixed(6))).join(','));
       q.delete('powers');
+      if(team.excelDepth?.twisted()) q.set('twist','1');
+      else q.delete('twist');
       const camera=team.excelDepth?.snapshot();
       if(camera){q.set('excel3d','1');q.set('excelCamera',camera);}
       else {q.delete('excel3d');q.delete('excelCamera');}
@@ -785,8 +787,15 @@
   }
 
   // Excel starts in the future +1 column. Even numbers move right on step 1.
-  function excelPoint(row,flat) {
+  function excelPoint(row,flat,twist) {
     const d=Math.abs(row),sign=Math.sign(-row);
+    if(twist&&!flat&&d){
+      // Use each number's reached level, not the global slider. The two
+      // squares share the edge from (0,0) to (1,0) in the XZ plane.
+      const corner=(d-1)%4;
+      const x=corner<2?Number(row<0):Number(row>0);
+      return {x,z:corner===1||corner===2?sign:0};
+    }
     return {x:sign*(flat?d:Math.ceil(d/2))+Number(row>0),z:flat?0:sign*Math.floor(d/2)};
   }
   function mountExcelDepth(root,scale,query,save) {
@@ -807,12 +816,14 @@
           <button type="button" data-view="front">Спереди</button>
           <button type="button" data-view="side">Сбоку</button>
           <button type="button" data-view="top">Сверху</button></div>
-        <div class="ls-direction"><button type="button" data-trace>След 0</button>
+        <div class="ls-direction"><button type="button" data-twist aria-pressed="false"
+            title="Повернуть ход внутрь на шагах 3 и 4. Повторять маршрут каждые четыре шага">Закрутка</button>
+          <button type="button" data-trace>След 0</button>
           <button type="button" data-fit-depth>Вписать</button></div>
       </div>
       <div class="ls-depth-body">
         <section><strong>Excel · X</strong><canvas role="img" aria-label="Числа в исходной плоской шкале"></canvas></section>
-        <section><strong>3D · X → Z → X → Z</strong><canvas role="img" aria-label="Числа в объёме, поворот мышью"></canvas></section>
+        <section><strong data-depth-title></strong><canvas role="img" aria-label="Числа в объёме, поворот мышью"></canvas></section>
       </div>
       <div class="ls-depth-status"><strong aria-live="polite"></strong><span></span></div>
       <div class="ls-depth-help">Тяните для поворота · Колесо меняет масштаб · Наведите на число для сравнения</div>`;
@@ -820,6 +831,8 @@
     const get=s=>panel.querySelector(s),steps=get('.ls-depth-steps'),input=get('[data-numbers]');
     const prev=get('[data-back]'),next=get('[data-next]'),play=get('[data-play]'),trace=get('[data-trace]');
     const canvases=[...panel.querySelectorAll('canvas')],views={iso:[-.82,.22],front:[0,0],side:[-Math.PI/2,0],top:[0,Math.PI/2]};
+    const twistButton=get('[data-twist]');
+    let twist=query?.get('twist')==='1';
     const [a,b,q,t,f]=String(query?.get('excelCamera')||'').split(',').map(Number);
     let [yaw,pitch]=Number.isFinite(a)&&Number.isFinite(b)?[a,clamp(b,-Math.PI/2,Math.PI/2)]:views.iso;
     let zoom=q>=1&&q<=20?q:1,showTrace=t!==0,focus=f>=0&&f<=1?f:.5,hover=null,drag=null,frame=0,timer=0;
@@ -845,8 +858,13 @@
       }
       for(const [k,button] of [...steps.children].entries())button.setAttribute('aria-pressed',String(k===stage));
       trace.setAttribute('aria-pressed',String(showTrace));
-      get('.ls-depth-status strong').textContent='Шаг '+stage+' · '+(stage===0?'Исходный ряд':
-        stage%2?'X · нечётные слева, чётные справа':'Z · чётные к нам (+Z), нечётные от нас (−Z)');
+      twistButton.setAttribute('aria-pressed',String(twist));
+      get('[data-depth-title]').textContent=twist?'3D · Закрутка · цикл 4':'3D · X → Z → X → Z';
+      const inward=twist&&stage>0&&(stage-1)%4>=2;
+      const direction=stage%2
+        ? inward?'X · нечётные вправо, чётные влево':'X · нечётные влево, чётные вправо'
+        : inward?'Z · чётные от нас (−Z), нечётные к нам (+Z)':'Z · чётные к нам (+Z), нечётные от нас (−Z)';
+      get('.ls-depth-status strong').textContent='Шаг '+stage+' · '+(stage?direction:'Исходный ряд');
       hover=null;schedule();
     }
     function step(k){scale.setStage(k);refresh();}
@@ -885,7 +903,7 @@
         const rays=!flat&&(alongY||alongZ||alongX)?new Map():null;
         const radius=cp<.001?n:Math.ceil((h/(2*unit)+2*half+2)/cp);
         function add(i,row,zero){
-          const {x,z}=excelPoint(row,flat),u=x-origin,v=i-offset;
+          const {x,z}=excelPoint(row,flat,twist),u=x-origin,v=i-offset;
           const px=w/2+(c*u-s*z)*unit,py=h/2+(v*cp+(s*u+c*z)*sp)*unit;
           if(px<-unit||px>w+unit||py<-unit||py>h+unit)return;
           const point={px,py,d:(s*u+c*z)*cp-v*sp,i,zero};
@@ -898,7 +916,11 @@
         for(let i=Math.max(n>=2?0:1,Math.floor(offset-radius));i<=Math.min(n,offset+radius);i++){
           const row=scale.excelRow(i||2);
           if(i&&showTrace&&unit>=3){
-            for(let k=row<0?0:1;k<Math.abs(row);k++)add(i,Math.sign(row)*k,true);
+            // After a full turn, the number occupies one of the four
+            // visited cells again. Only the other three can hold a zero.
+            const start=row<0?0:1;
+            const first=twist&&!flat?Math.max(start,Math.abs(row)-3):start;
+            for(let k=first;k<Math.abs(row);k++)add(i,Math.sign(row)*k,true);
           }
           add(i,row,false);
         }
@@ -934,7 +956,7 @@
           pick.push({i,path});
         }
       }
-      const p=excelPoint(hover===null?0:scale.excelRow(hover||2),false);
+      const p=excelPoint(hover===null?0:scale.excelRow(hover||2),false,twist);
       get('.ls-depth-status span').textContent=hover===null?'Y · номер строки сверху вниз':
         '№ '+hover+' · X '+p.x+' · Y '+hover+' · Z '+p.z;
     }
@@ -969,6 +991,7 @@
         if(scale.settings().stage>=scale.maxStage())stop();
       },1000);
     };
+    twistButton.onclick=()=>{twist=!twist;refresh();save();};
     trace.onclick=()=>{showTrace=!showTrace;refresh();save();};
     for(const button of panel.querySelectorAll('[data-view]'))button.onclick=()=>{
       [yaw,pitch]=views[button.dataset.view];schedule();save();
@@ -1009,7 +1032,7 @@
     observer.observe(panel);
     root.closest('dialog')?.addEventListener('close',()=>{stop();observer.disconnect();},{once:true});
     if(query?.get('excel3d')==='1')open();
-    return {snapshot};
+    return {snapshot,twisted:()=>twist};
   }
 
   // X points right and Z down in the existing top view. Store physical cells,
@@ -1992,7 +2015,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1237" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1238" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
