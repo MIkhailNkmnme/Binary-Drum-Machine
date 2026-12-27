@@ -1,4 +1,4 @@
-// Кватроскоп v0.161 · таблица и пространственные проекции.
+// Кватроскоп v0.163 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -912,10 +912,10 @@ let spin=null,turnCycle=null,degreesPerSecond=30,frameSteps=0,period=360,periodC
 // Команда пользователя сохраняется, даже если камера временно занята другим жестом.
 let spinWanted=false,lastSpeed=30;
 const facePlanes=['YZ','XZ','XY'];
+const cutIncrement=1/2; // Шаг свободного члена уравнения плоскости в клетках по оси.
 let cutOn=false,cutName='XZ',cutBase=0,cutShift=0,cutSide=1,fromFace=false;
 let section=null;
 function syncCut(){
- // Целые коэффициенты дают шаг в одну клетку по оси и для X±Y, X±Z, Y±Z.
  const n=planes[cutName];
  section=cutOn?{n:n.map(v=>cutSide*v),limit:cutSide*(cutBase+cutShift),
   span:n.reduce((s,v)=>s+Math.abs(v),0)}:null;
@@ -928,7 +928,7 @@ function syncCut(){
  cutStep.textContent=(cutShift>0?'+':'')+cutShift;
  const distance=Number((cutBase+cutShift).toFixed(3));
  cutPlanes.firstElementChild.textContent=(cutSide>0?'≤ ':'≥ ')+distance;
- cutPlanes.firstElementChild.title='Координата среза по сетке · один шаг равен одной клетке по оси';
+ cutPlanes.firstElementChild.title='Координата среза по сетке · один шаг равен ½ клетки по оси';
  cutStep.setAttribute('aria-label','Смещение '+cutShift+' · сбросить до 0 · отсчёт '+(fromFace?'от грани':'от центра'));
  for(const b of cutPlanes.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.cutPlane===cutName));
 }
@@ -946,8 +946,8 @@ for(const name of Object.keys(planes)){
 function flipSection(){cutSide*=-1;changeCut()}
 cutFlip.onclick=flipSection;
 cutStep.onclick=()=>{cutShift=0;changeCut()};
-cutBar.querySelector('#sq-cut-less').onclick=()=>{cutShift--;changeCut()};
-cutBar.querySelector('#sq-cut-more').onclick=()=>{cutShift++;changeCut()};
+cutBar.querySelector('#sq-cut-less').onclick=()=>{cutShift-=cutIncrement;changeCut()};
+cutBar.querySelector('#sq-cut-more').onclick=()=>{cutShift+=cutIncrement;changeCut()};
 byFace.onclick=()=>{
  if(!selectedFace||selectedFace.axis===3)return;
  const {axis,sign,layer,d}=selectedFace;
@@ -1215,7 +1215,7 @@ function restoreTools(m){
  markMask=validMask(m.markMask,0);marksOnly=m.marksOnly===true;mirrorMarks=validMask(m.mirrorMarks,0);
  cutName=typeof m.cutName==='string'&&Object.hasOwn(planes,m.cutName)?m.cutName:'XZ';
  cutBase=Number.isFinite(m.cutBase)?m.cutBase:0;
- cutShift=Number.isSafeInteger(m.cutShift)?m.cutShift:0;
+ cutShift=Number.isFinite(m.cutShift)&&Number.isSafeInteger(m.cutShift/cutIncrement)?m.cutShift:0;
  cutSide=m.cutSide===-1?-1:1;fromFace=m.fromFace===true;cutOn=m.cutOn===true;
  degreesPerSecond=Number.isInteger(m.degreesPerSecond)&&Math.abs(m.degreesPerSecond)<=43200?m.degreesPerSecond:30;
  if(degreesPerSecond)lastSpeed=degreesPerSecond;
@@ -4321,7 +4321,7 @@ function moveCut(e){
  const g=cutDrag;
  if(!g||g.id!==e.pointerId)return;
  const distance=(e.clientX-g.left)*g.x+(e.clientY-g.top)*g.y;
- const next=Math.max(g.min,Math.min(g.max,g.start+Math.round(distance*g.unit)));
+ const next=Math.max(g.min,Math.min(g.max,g.start+Math.round(distance*g.unit/cutIncrement)*cutIncrement));
  if(next===cutShift)return;
  if(selectedFace||selectedPlane)clearFace();
  cutShift=next;syncCut();scheduleSpace();
@@ -4347,7 +4347,7 @@ cutHandle.onpointercancel=cutHandle.onlostpointercapture=e=>{if(cutDrag?.id===e.
 window.addEventListener('blur',()=>finishCut(false));
 cutHandle.onkeydown=e=>{
  if(cutDrag||!cutMotion)return;
- const delta={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1,Home:-cutShift}[e.key];
+ const delta={ArrowLeft:-cutIncrement,ArrowDown:-cutIncrement,ArrowRight:cutIncrement,ArrowUp:cutIncrement,Home:-cutShift}[e.key];
  if(delta===undefined)return;
  e.preventDefault();e.stopPropagation();
  cutShift=Math.max(cutMotion.min,Math.min(cutMotion.max,cutShift+delta));changeCut();
@@ -4908,14 +4908,17 @@ function refreshZone(w,h,collect){
 function drawZone(){
  if(!zonePath)return;
  zoneDirty=false;
- const w=host.clientWidth,h=host.clientHeight;
- panZone.width=w;panZone.height=h;
+ panZone.width=space.clientWidth;panZone.height=space.clientHeight;
  const c=panZone.getContext('2d');
- c.fillStyle='rgba(145,195,231,.0475)';c.fillRect(0,0,w,h);
- if(viewLocked)return;
- c.beginPath();c.rect(space.offsetLeft,space.offsetTop,space.clientWidth,space.clientHeight);c.clip();
- c.translate(space.offsetLeft+zoneX,space.offsetTop+zoneY);
- c.globalCompositeOperation='destination-out';c.fillStyle='#000';c.fill(zonePath);
+ // Половина прежней разницы каналов, теперь внутрь и в сторону тёмного.
+ // Слой под кубиками сохраняет исходные цвета граней и цифр.
+ const base=parseInt(kvPalette.field.slice(1),16);
+ const shade=[145,195,231].map((tint,i)=>{
+  const channel=(base>>(16-i*8))&255;
+  return Math.max(0,channel-Math.abs(tint-channel)*.0475/2);
+ });
+ c.translate(zoneX,zoneY);
+ c.fillStyle='rgb('+shade.join(',')+')';c.fill(zonePath);
 }
 function overModel(e,useCircle=true){
  const box=volume.getBoundingClientRect(),x=e.clientX-box.left-zoneX,y=e.clientY-box.top-zoneY;
