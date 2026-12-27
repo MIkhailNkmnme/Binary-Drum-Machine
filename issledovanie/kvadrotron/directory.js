@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const id=name=>document.getElementById(name);
- const first='kvadrotron/index.html?v=158',second='kvadrotron-quarters/index.html?v=158';
+ const first='kvadrotron/index.html?v=159',second='kvadrotron-quarters/index.html?v=159';
  const rows=n=>n+(n%10===1&&n%100!==11?' ряд':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?' ряда':' рядов');
  const left=id('left'),right=id('right'),pair=document.querySelector('.pair-link'),scene=document.querySelector('.scene');
  // Заполненный ромб 1t4 и квадрат 1×4 из шести шахматок.
@@ -112,6 +112,7 @@
  group('Две шахматки · Фазы',first,[1,2].flatMap(board=>['↙','↗','↘','↖'].map((arrow,i)=>
   ['#phase-'+board+'-'+(i+1),'Шахматка '+board+' · Фаза '+(i+1)+' '+arrow])));
  group('Кадропуск',first,[
+  ['#moves4','Номера единиц в 3D · 4 ряда'],['#anti4','Антиход · Противоположные четверти'],['#cycle256','Период таблицы на 256 рядах'],
   ['#transfer','Четыре положения единицы'],['#transfer8','Восемь шагов со следами нулей'],['#frames','Все девять уровней'],
   ['#alternate8','Ход шахматок по очереди'],['#text8','Текст из восьми рядов'],['#strobe4','Кадропускатор · 4×4'],['#solid4','Только единицы · 4×4']
  ]);

@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=158':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=159':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -92,10 +92,18 @@ const kvCatalog=(()=>{
  const rhombStart=classic&&(location.hash==='#rhomb4'||
   (!location.hash&&!location.search&&document.documentElement.hasAttribute('data-rhomb')));
  const fresh=location.hash==='#new'||(classic&&location.hash==='#new103');
- if(fresh||rhombStart||comparisonStart||examples.includes(location.hash)){
+ const movesStart=classic&&['#moves4','#anti4'].includes(location.hash);
+ const cycleStart=classic&&location.hash==='#cycle256';
+ if(cycleStart||movesStart||fresh||rhombStart||comparisonStart||examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'rainbow'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
     frameMasks:[3,0,0,0,0,0,0,0],stepMode:'half',rule:'any',showAxes:true,faceOpacity:1}}};
+  if(movesStart){
+   initial.name='Ходы единиц · 4 ряда';
+   initial.build.modelContent={...classicStart,rule:'any',frameMasks:[3,3,0,0,0,0,0,0,0],
+    allFrames:true,moveNumbers:true,walk:location.hash==='#anti4'?'anti':'first',yaw:-.54,pitch:.36};
+   initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
+  }
   if(fresh){
    const old=location.hash==='#new103';
    initial.name=old?'Квадротрон 0.103':classic?'Кватроскоп I':'Кватроскоп II';
@@ -185,13 +193,18 @@ const kvCatalog=(()=>{
    Object.assign(initial.build.modelContent,{rowLimit:1,allFrames:true,frameStep:2,frameRange:4,magnify:.72});
   }
   const phase=phases.get(location.hash);
-  if(phase||location.hash==='#pyramid256'){
+  if(phase||location.hash==='#pyramid256'||cycleStart){
    initial.name=phase?.label??'Пирамида · 256 рядов · Проекции девяти уровней';
    // На второй шахматке первая полная рамка 256 начинается на 129-м ряду.
    // Для сравнения сохраняем одинаковый размер поля во всех восьми примерах.
    Object.assign(initial.build.modelContent,{mode:'grid',zoom:1,hideLeft:true,showAxes:false,
     left:false,right:false,frameMasks:Array(9).fill(3),target:256,layerMask:phase?.board??1,
     rowLimit:phase?384:256,rule:phase?'any':'parity',solidBits:!!phase,allFrames:!!phase,frameStep:phase?.step??0});
+   if(cycleStart){
+    initial.name='Цикл таблицы · 256 рядов';
+    Object.assign(initial.build.modelContent,{allFrames:true,frameStep:3,frameRange:4,walk:'together',
+     zoom:Math.max(1,Math.min(20,Math.floor(innerWidth/52))),zx:256,zy:0});
+   }
    initial.panels={levels:{x:1,y:0,docked:true,closed:true},scale:{x:1,y:1,hidden:true}};
   }
   if(location.hash==='#transfer'||location.hash==='#transfer8'){
@@ -393,6 +406,13 @@ const kvCatalog=(()=>{
  };
  id('sq-share').innerHTML=shareIcon;
  id('sq-share').onclick=()=>copy(encode(capture()));
+ if(id('sq-copy-frame')){
+  id('sq-copy-frame').innerHTML=shareIcon;
+  id('sq-copy-frame').onclick=()=>{
+   id('sq-library').click();
+   id('sq-share').click();
+  };
+ }
  id('sq-dismiss').onclick=()=>dialog.close();
  // Подложка модального окна и его внутренние отступы имеют одну цель события.
  function onBackdrop(e){
@@ -420,7 +440,7 @@ const kvCatalog=(()=>{
  });
  // Ссылка может измениться без загрузки документа, если её вставили в адресную строку.
  window.addEventListener('hashchange',e=>{
-  if([location.hash,new URL(e.oldURL).hash].some(h=>h.startsWith(prefix)||examples.includes(h)||['#new','#new103','#rhomb4'].includes(h)))location.reload();
+  if([location.hash,new URL(e.oldURL).hash].some(h=>h.startsWith(prefix)||examples.includes(h)||['#new','#new103','#rhomb4','#moves4','#anti4','#cycle256'].includes(h)))location.reload();
  });
  return api;
 })();
