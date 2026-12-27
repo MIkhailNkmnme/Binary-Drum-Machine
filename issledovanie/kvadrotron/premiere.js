@@ -1,6 +1,7 @@
 // Кватроскоп I · автономный показ одной шахматки, без записи в редактор.
-function kvPremiere({layers,sizes,rows,quarters,corner,color,render}){
+function kvPremiere(options){
  'use strict';
+ const {layers,sizes,rows,quarters,corner,color,render}=options;
  document.title='Премьера · Девять уровней ромба · Кватроскоп I';
  const stage=document.getElementById('kv-show'),get=s=>stage.querySelector(s);
  const canvas=get('canvas'),c=canvas.getContext('2d'),timeline=get('input');
