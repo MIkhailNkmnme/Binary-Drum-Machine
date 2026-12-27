@@ -115,6 +115,8 @@ function createPane(pane,prefix,storage){
   syncDisplayMode();syncCommon(true);paint();
  };
  const cubeExample=manual&&params.get('layout')==='cube';
+ const joinSteps=['AB','ABC','ABCD','ABCDE','ABCDEF'];
+ const initialJoin=manual&&sample?joinSteps.indexOf(params.get('join')):-1;
  if(cubeExample)storage+=':cube';
  const canvas=pane.querySelector('canvas'),ctx=canvas.getContext('2d');
  const choice=get('choice'),axesPanel=get('axes');
@@ -419,13 +421,16 @@ function createPane(pane,prefix,storage){
  const editTabs=[],coordinates=[];
  // Четыре поворота из исходного положения. Высота (+Y) переходит в −X, +X, −Z и +Z.
  const outward=[[-2,1,3],[2,-1,3],[1,3,-2],[1,-3,2]];
- let beforeCube=null;
+ let beforeCube=null,beforeJoin=null,showLabels=true;
+ const joinButtons=[];
+ let joinCount,joinDelta,undoJoin,labelButton;
  function turnSidesOut(){
   beforeCube={orders:poses.slice(2).map(t=>t.order.slice()),enabled,editIndex};
   outward.forEach((order,i)=>poses[i+2].order=order.slice());
   enabled=ALL;
  }
  function toggleCube(){
+  beforeJoin=null;
   if(beforeCube){
    beforeCube.orders.forEach((order,i)=>poses[i+2].order=order.slice());
    enabled=beforeCube.enabled;editIndex=beforeCube.editIndex;
@@ -614,33 +619,82 @@ function createPane(pane,prefix,storage){
  function positionChanged(){
   return manual&&poses.some(t=>t.shift.some(Boolean)||t.order.some((v,i)=>v!==i+1));
  }
+ function editorState(){
+  return {poses,editIndex,enabled,sceneCenter,beforeCube,showLabels};
+ }
  function saveEditor(){
   if(!manual||sample)return;
-  try{localStorage.setItem(storage+':poses',JSON.stringify({poses,editIndex,enabled,sceneCenter,beforeCube}))}catch{}
+  try{localStorage.setItem(storage+':poses',JSON.stringify({...editorState(),beforeJoin}))}catch{}
+ }
+ function restoreEditor(data){
+  const triple=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isSafeInteger);
+  const validOrder=a=>triple(a)&&a.map(Math.abs).sort().join()==='1,2,3';
+  for(const [i,t] of poses.entries()){
+   const saved=data.poses?.[i];
+   if(triple(saved?.shift)&&validOrder(saved.order)){
+    t.shift=saved.shift;t.order=saved.order;
+   }
+  }
+  if(Number.isInteger(data.enabled))enabled=data.enabled&ALL;
+  const previous=data.beforeCube;
+  beforeCube=Array.isArray(previous?.orders)&&previous.orders.length===4&&
+   previous.orders.every(validOrder)&&Number.isInteger(previous.enabled)&&
+   Number.isInteger(previous.editIndex)&&poses[previous.editIndex]?previous:null;
+  if(Number.isInteger(data.editIndex)&&poses[data.editIndex])editIndex=data.editIndex;
+  if(Array.isArray(data.sceneCenter)&&data.sceneCenter.length===3&&data.sceneCenter.every(Number.isFinite))sceneCenter=data.sceneCenter;
+  showLabels=data.showLabels!==false;
+ }
+ // От вершины A все шесть шахматок растут по +Y. Их исходные вершины
+ // уже заданы в growBranches. На каждом шаге открываем следующую часть.
+ function joinPyramid(step,keepView=false){
+  if(!beforeJoin){
+   beforeJoin=structuredClone({...editorState(),onlyVoids,depthOn});
+   showLabels=false;
+  }
+  beforeCube=null;
+  for(let i=0;i<poses.length;i++)poses[i]=neutral();
+  enabled=(1<<joinSteps[step].length)-1;
+  editIndex=joinSteps[step].length-1;
+  if(!keepView)onlyVoids=depthOn=false;
+ }
+ function refreshAssembly(){
+  rowChoices.length=0;previewRow=0;
+  syncDisplayMode();syncCommon(true);fit();paint();save();saveEditor();
+ }
+ function syncAssembly(){
+  const {root,rows}=active,edge=2*root.size;
+  const [x,y,z]=root.p;
+  // Ряд r от 0 до N−1 имеет центр (x, y+r·edge, z).
+  // Центры по X и Z идут от −r до +r относительно оси с шагом в ребро.
+  let target=0,inside=0;
+  for(let r=0;r<rows.length;r++)target+=(2*r+1)**2;
+  for(const {size,p} of subset.keys()){
+   const dx=p[0]-x,dy=p[1]-y,dz=p[2]-z;
+   if(size===root.size&&dy>=0&&dy<rows.length*edge&&
+      dx%edge===0&&dy%edge===0&&dz%edge===0&&Math.abs(dx)<=dy&&Math.abs(dz)<=dy)inside++;
+  }
+  const missing=target-inside,outside=subset.size-inside;
+  joinCount.textContent='Пирамида · '+inside+' / '+target;
+  joinDelta.textContent='Осталось '+missing+' · Вне сетки '+outside;
+  joinDelta.toggleAttribute('data-complete',!missing&&!outside);
+  const aligned=!positionChanged();
+  joinButtons.forEach((button,i)=>{
+   button.disabled=!pieces[1];
+   button.setAttribute('aria-pressed',String(aligned&&!!pieces[1]&&enabled===(1<<joinSteps[i].length)-1));
+  });
+  undoJoin.disabled=!beforeJoin;
+  labelButton.setAttribute('aria-pressed',String(showLabels));
  }
  function mountEditor(){
   let data;
   try{if(!sample)data=JSON.parse(localStorage.getItem(storage+':poses'))}catch{}
   if(data){
-   const triple=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isSafeInteger);
-   for(const [i,t] of poses.entries()){
-    const saved=data.poses?.[i];
-    if(triple(saved?.shift)&&triple(saved.order)&&saved.order.map(Math.abs).sort().join()==='1,2,3'){
-     t.shift=saved.shift;t.order=saved.order;
-    }
-   }
-   if(Number.isInteger(data.enabled))enabled=data.enabled&ALL;
-   const previous=data.beforeCube;
-   if(Array.isArray(previous?.orders)&&previous.orders.length===4&&
-      previous.orders.every(order=>triple(order)&&order.map(Math.abs).sort().join()==='1,2,3')&&
-      Number.isInteger(previous.enabled)&&Number.isInteger(previous.editIndex)&&poses[previous.editIndex]){
-    beforeCube=previous;
-   }
-   if(Number.isInteger(data.editIndex)&&poses[data.editIndex])editIndex=data.editIndex;
-   if(Array.isArray(data.sceneCenter)&&data.sceneCenter.length===3&&data.sceneCenter.every(Number.isFinite))sceneCenter=data.sceneCenter;
+   restoreEditor(data);
+   if(Array.isArray(data.beforeJoin?.poses)&&data.beforeJoin.poses.length===poses.length)beforeJoin=data.beforeJoin;
   }else{
    editIndex=Math.max(0,poses.findIndex((_,i)=>enabled&(1<<i)));
    if(cubeExample){editIndex=4;turnSidesOut()}
+   if(initialJoin>=0&&active.rows.length>1)joinPyramid(initialJoin,true);
   }
   editor.querySelector('#nest-cube').onclick=toggleCube;
   const control=(text,action,label)=>{
@@ -648,6 +702,28 @@ function createPane(pane,prefix,storage){
    b.type='button';b.textContent=text;b.onclick=action;b.setAttribute('aria-label',label);
    return b;
   };
+  const assembly=document.createElement('div'),steps=document.createElement('div'),status=document.createElement('div');
+  assembly.id='nest-assembly';
+  joinCount=document.createElement('output');
+  joinCount.title='Сколько мест в квадратной пирамиде занимают видимые кубики';
+  steps.setAttribute('role','group');steps.setAttribute('aria-label','Собрать пирамиду по шагам');
+  for(const [i,letters] of joinSteps.entries()){
+   const label='Собрать '+letters+' в исходных координатах'+(i===4?'':' и скрыть остальные шахматки');
+   const button=control(letters,()=>{joinPyramid(i);refreshAssembly()},label);
+   button.title=label;button.style.setProperty('--c',pieceColors[i+1]);
+   joinButtons.push(button);steps.append(button);
+  }
+  labelButton=control('∩',()=>{showLabels=!showLabels;syncAssembly();paint();saveEditor()},'Подписи общих кубиков');
+  joinDelta=document.createElement('output');
+  undoJoin=control('↶',()=>{
+   restoreEditor(beforeJoin);
+   onlyVoids=!!beforeJoin.onlyVoids;depthOn=!!beforeJoin.depthOn;
+   beforeJoin=null;refreshAssembly();
+  },'Вернуть положение и видимость шахматок до сборки');
+  for(const b of [labelButton,undoJoin])b.title=b.getAttribute('aria-label');
+  status.append(labelButton,joinDelta,undoJoin);
+  assembly.append(joinCount,steps,status);
+  editor.querySelector('#nest-cube').before(assembly);
   for(const [i,color] of pieceColors.entries()){
    const button=control(pieceLetters[i],()=>{
     editIndex=i;enabled|=1<<i;
@@ -699,12 +775,14 @@ function createPane(pane,prefix,storage){
   editor.querySelector('#nest-edit-fit').onclick=()=>{fit();paint();save();saveEditor()};
  }
  function applyPose(){
+  beforeJoin=null;
   enabled|=1<<editIndex;
   syncCommon(true);paint();saveEditor();
  }
  function syncEditor(){
   if(!manual)return;
   if(!pieces[editIndex])editIndex=0;
+  syncAssembly();
   const currentPiece=pieces[editIndex];
   const cubeButton=editor.querySelector('#nest-cube');
   cubeButton.disabled=!beforeCube&&!pieces[2];
@@ -1078,7 +1156,7 @@ function createPane(pane,prefix,storage){
   }
   drawCubeFaces();
   if(pyramids){
-   drawIntersections();
+   if(showLabels)drawIntersections();
    if(manual&&shownPieces.includes(pieces[editIndex])){
     const [x,y]=scene.project(pieces[editIndex].root.p);
     dot(x,y,5,pieceColors[editIndex]);
@@ -1123,7 +1201,7 @@ function createPane(pane,prefix,storage){
   if(pyramids){
    previewRow=0;
    syncBoards();syncCommon(true);
-   if(cubeExample&&!sceneCenter)fit();
+   if((cubeExample||initialJoin>=0)&&!sceneCenter)fit();
    paint();
    return;
   }
@@ -1437,6 +1515,8 @@ function createPane(pane,prefix,storage){
    }
   }
   for(const label of ['Общие','В ряду','Всего'])cell(head,label,null,'col');
+  const countMissing=manual&&!spatialLayers&&!onlyVoids;
+  if(countMissing)cell(head,'Осталось','#ffce85','col').title='Сколько мест свободно в квадрате этого ряда';
   const rows=document.createDocumentFragment();
   let total=0,sharedCount=0;
   for(let r=0;r<count;r++){
@@ -1470,6 +1550,10 @@ function createPane(pane,prefix,storage){
    cell(tr,sharedCount,'#ffddac');
    cell(tr,total-previous,'#cddceb');
    cell(tr,total,'#ffffff');
+   if(countMissing){
+    const free=(2*r+1)**2-unique[r];
+    cell(tr,free,free?'#ffce85':'#98e5c2');
+   }
    rows.append(tr);
   }
   if(onlyVoids){

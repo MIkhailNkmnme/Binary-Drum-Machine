@@ -1,4 +1,4 @@
-/* Кватроскоп v0.144 · таблица и пространственные виды. */
+/* Кватроскоп v0.145 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -1347,6 +1347,14 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  display:grid;align-items:center;gap:3px;margin-bottom:4px
 }
 #nest-edit-pieces{grid-template-columns:repeat(6,1fr)}
+#nest-assembly{display:grid;gap:4px;margin-top:8px;text-align:center;font-variant-numeric:tabular-nums}
+#nest-assembly>output{font-weight:650;color:#dbe7f4}
+#nest-assembly>div{display:grid;grid-template-columns:32px 1fr 32px;align-items:center;gap:2px}
+#nest-assembly>div[role=group]{grid-template-columns:32fr 39fr 47fr 56fr 66fr}
+#scale-squares-25 #sq-nesting #nest-assembly button{width:100%;min-width:0;padding:0;font:650 12px/1 system-ui}
+#scale-squares-25 #sq-nesting #nest-assembly>div:last-child button{font-size:18px}
+#nest-assembly>div output{font-size:11px;color:#ffce85}
+#nest-assembly>div output[data-complete]{color:#98e5c2}
 #scale-squares-25 #sq-nesting #nest-cube{--c:#98e5c2;width:100%;margin-top:8px}
 #scale-squares-25 #sq-nesting .nest-voids{--c:#ffd078}
 #scale-squares-25 #sq-nesting .nest-depth{--c:#8be4c2}
