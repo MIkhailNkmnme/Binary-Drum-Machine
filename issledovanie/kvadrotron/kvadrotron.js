@@ -1,4 +1,4 @@
-// Кватроскоп v0.170 · таблица и пространственные проекции.
+// Кватроскоп v0.174 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -537,6 +537,7 @@ function centerPrefix(j){
  const x=j-mid;
  return 'center-'+level+'-'+(x>=-256&&x<256?letter(266+x):'x'+x+':');
 }
+const initialUnit=(x,r)=>x>=mid-r&&x<mid+r&&(x-mid+r)%2===0;
 const originalColumn=c=>c<width?c:c+10-width;
 const label=k=>letter(originalColumn(k%N))+(3+start+Math.floor(k/N));
 const tones=['var(--muted-foreground)','var(--viz-series-1)','var(--viz-series-2)','var(--viz-series-3)','var(--viz-series-4)','var(--viz-series-5)'];
@@ -617,6 +618,78 @@ let tableRhomb=false;
 // Нумерация 1…N…1. Служебная строка 0 для рамок 2×2 есть у обеих вершин.
 const tableHeight=()=>tableRhomb?2*rowLimit+1:rowLimit+1;
 const sourceRow=r=>tableRhomb&&r>rowLimit?2*rowLimit-r:r;
+// В редакторе смонтированы только 33 ряда. Читаем всю исходную сетку
+// обеих шахматок по адресам правок, без боковых шкал и служебного ряда 0.
+function continuousLine(diagonal){
+ const rhomb=tableRhomb&&(mode!=='grid'||!!zoom);
+ const groups=Array.from({length:diagonal?units:1},()=>[]);
+ const prefixes=Array.from({length:units},(_,x)=>centerPrefix(x));
+ for(let y=rhomb?tableHeight()-2:rowLimit;y>=1;y--){
+  const r=sourceRow(y);
+  for(let x=mid-r;x<mid+r;x++){
+   const id=prefixes[x]+(r+3);
+   // В Кватроскопе I пустая ячейка внутри ряда даёт бит 0 на уровне 1×1.
+   const text=Object.hasOwn(changes,id)
+    ?String(changes[id]).replace(/\s+/g,'')||'0'
+    :initialUnit(x,r)?'1':'0';
+   // На диагонали ↗ сумма x+y постоянна. При обходе снизу вверх
+   // каждая группа уже упорядочена, в том числе через середину ромба.
+   groups[diagonal?x+y-mid:0].push(text);
+  }
+ }
+ return groups.map(group=>group.join('')).join('');
+}
+const copyLine=host.querySelector('#sq-copy-line');
+if(copyLine){
+ const note=host.querySelector('#sq-line-note'),message=note.querySelector('span');
+ const manual=note.querySelector('input'),dismiss=note.querySelector('button');
+ let pending=null,hideTimer,request=0;
+ function hideNote(){
+  clearTimeout(hideTimer);
+  note.hidden=true;manual.value='';
+ }
+ dismiss.onclick=()=>{hideNote();copyLine.focus({preventScroll:true})};
+ manual.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();dismiss.click()}};
+ manual.onclick=()=>manual.select();
+ async function copyOrder(order){
+  const token=++request;
+  hideNote();copyLine.setAttribute('aria-busy','true');
+  const result=order.then(diagonal=>({diagonal,text:continuousLine(diagonal)}));
+  // Запрашиваем доступ в самом нажатии, пока действует жест пользователя.
+  // У двойного клика только одна запись в буфер, сразу в нужном порядке.
+  let copied=false;
+  if(navigator.clipboard?.write&&window.ClipboardItem){
+   try{
+    const data=result.then(({text})=>new Blob([text],{type:'text/plain'}));
+    await navigator.clipboard.write([new ClipboardItem({'text/plain':data})]);
+    copied=true;
+   }catch{}
+  }
+  const {diagonal,text}=await result;
+  if(token!==request)return;
+  if(!copied){
+   try{await navigator.clipboard.writeText(text);copied=true}catch{}
+  }
+  if(token!==request)return;
+  copyLine.removeAttribute('aria-busy');
+  const label=(diagonal?'Диагонали ↗':'Горизонтали →')+' · '+text.length.toLocaleString('ru-RU')+' зн.';
+  message.textContent=label+(copied?' · Скопировано':' · Скопируйте выделенную строку');
+  manual.hidden=dismiss.hidden=copied;
+  note.hidden=false;
+  if(copied)hideTimer=setTimeout(hideNote,2600);
+  else{manual.value=text;manual.focus({preventScroll:true});manual.select()}
+ }
+ copyLine.onclick=e=>{
+  if(pending){pending(true);return}
+  if(e.shiftKey||e.detail===2||e.detail===0){
+   copyOrder(Promise.resolve(e.shiftKey||e.detail===2));return;
+  }
+  copyOrder(new Promise(resolve=>{
+   const timer=setTimeout(()=>pending(false),420);
+   pending=diagonal=>{clearTimeout(timer);pending=null;resolve(diagonal)};
+  }));
+ };
+}
 function syncTableRhomb(){
  if(!rhombButton)return;
  const direct=shapeButtons.find(b=>b.dataset.shape==='single');
@@ -1831,7 +1904,7 @@ function sourceCounts(){
      const value=String(changes[id]).trim();
      if(value==='1')sum++;
      else if(value==='0')zeros.add(r*stride+j);
-    }else if(j>=mid-r&&j<mid+r&&(j-mid+r)%2===0)sum++;
+    }else if(initialUnit(j,r))sum++;
    }
    sums[(r+1)*stride+j+1]=sums[r*stride+j+1]+sum;
   }
@@ -7340,8 +7413,7 @@ function build(){
  if(j===mid-1)cell.classList.add('pivot');
  cell.style.setProperty('--ink',board===1?'var(--viz-series-1)':'var(--viz-series-3)');
  cell.setAttribute('aria-label','Ряд '+r+', позиция '+(j+1)+', шахматка '+board);
- const first=mid-r;
- if(j>=first&&j<mid+r&&(j-first)%2===0)base[k]=1;
+ if(initialUnit(j,r))base[k]=1;
  }
  if(c<width)cell.classList.add((r+width-c)%2?'left-dark':'left-light');
  if(c>=main&&c<parity)cell.classList.add((r+c-main)%2?'right-dark':'right-light');

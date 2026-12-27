@@ -1,4 +1,4 @@
-/* Кватроскоп v0.163 · таблица и пространственные виды. */
+/* Кватроскоп v0.174 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -1643,9 +1643,20 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 #sq-five-rows button:first-child{width:48px}
 #scale-squares-25 #sq-five button:is([aria-pressed=true],:hover){color:#ffdb93;border-color:#ffca76;background:#382d20}
 #scale-squares-25 #sq-five button:disabled{opacity:.4}
-#scale-squares-25 #sq-table-rhomb{
+#scale-squares-25 :is(#sq-table-rhomb,#sq-copy-line){
  --c:#8de4cd;width:min(32px,var(--view-size));height:min(32px,var(--view-size))
 }
+#scale-squares-25 #sq-copy-line{color:var(--c);touch-action:manipulation;user-select:none}
+#scale-squares-25 #sq-copy-line svg{width:78%;height:78%;pointer-events:none}
+#scale-squares-25 #sq-copy-line:is(:hover,:focus-visible,[aria-busy=true]){border-color:var(--c)}
+#sq-line-note{
+ position:absolute;top:calc(100% + 3px);right:0;max-width:min(100%,410px);
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;
+ padding:6px 9px;border:1px solid #48736f;background:#0d1d2a;text-transform:none;white-space:normal
+}
+#sq-line-note span{color:#95efda;font:12px/1.4 system-ui}
+#sq-line-note input{grid-row:2;grid-column:1/-1;min-width:0;width:100%;padding:5px;color:white;background:#101820;border:1px solid #537a94;user-select:text}
+#scale-squares-25 #sq-line-note button{width:26px;height:26px;font:16px/1 system-ui}
 #scale-squares-25 #sq-five-toggle{--c:#ffca76}
 #scale-squares-25 .sq-grid [data-five-row] .unit-cell{box-shadow:inset 0 2px #ffca76,inset 0 -2px #ffca76}
 @media(max-width:720px) and (orientation:portrait){
