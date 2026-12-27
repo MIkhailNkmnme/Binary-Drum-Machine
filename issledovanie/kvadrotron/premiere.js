@@ -17,7 +17,7 @@ function kvPremiere(options){
   const b=document.createElement('button');
   b.type='button';b.textContent=size;b.style.setProperty('--tone',color(size));
   b.title='Показать уровни от 1 до '+size;b.setAttribute('aria-label',b.title);
-  b.onclick=()=>seek(2*i+1);
+  b.onclick=()=>seek(solo?order.indexOf(i)/hz:2*i+1);
   get('[data-levels]').append(b);return b;
  });
  // Семь ступеней Хаба. Партия строится по активному уровню и углу
@@ -50,14 +50,13 @@ function kvPremiere(options){
   osc.onended=()=>{notes.delete(note);osc.disconnect();env.disconnect();stereo.disconnect()};
   notes.add(note);osc.start(now);osc.stop(now+duration+.01);
  }
- function score(q){
-  const k=Math.floor(time*2);
+ function score(q,k,idx){
   if(!sounding||!playing||document.hidden||beat===k)return;
   beat=k;
-  const bar=Math.floor(k/4),i=Math.min(bar,17-bar);
+  const bar=Math.floor(time/2),i=idx>=0?idx:Math.min(bar,17-bar);
   if(!density[i])return;
-  const root=i*4%7,gain=.075+.06*density[i],pan=(2*q.x-1)*.38;
-  if(k%4===0)tone(root,-1,.105,0,1.96);
+  const root=i*4%7,gain=(.075+.06*density[i])*Math.min(1,2/rate),pan=(2*q.x-1)*.38;
+  if(k%4===0)tone(root,-1,.105*Math.min(1,2/rate),0,1.96);
   const degree=root+2*q.x-4*q.y;
   tone(degree,0,gain,pan,.63);
   tone(degree,1,gain*.17,-pan,.29);
@@ -93,9 +92,74 @@ function kvPremiere(options){
   stage.scrollTop=0;get('[data-notice]').hidden=true;
   (on?get('[data-watch]'):canvas).focus({preventScroll:true});
  }
+ // Для Фильмоскопа две шкалы. time — секунды сюжета либо круга,
+ // pulse — непрерывный счётчик шагов, в том числе на стыке кругов.
+ let held='',solo=false,loop=true,strobe=false,hz=1,rate=2,pulse=0,elapsed=0,view='film',lastView='front';
+ const orders={up:[0,1,2,3,4,5,6,7,8],down:[8,7,6,5,4,3,2,1,0],
+  bounce:[0,1,2,3,4,5,6,7,8,7,6,5,4,3,2,1],swap:[0,8,1,7,2,6,3,5,4]};
+ let order=orders.up;
+ const period=()=>solo?order.length/hz:duration;
+ const frontView=()=>{yaw=pitch=0;zoom=1;stamp='';request()};
+ const pointers=new Map();
+ function newTime(t){
+  time=Math.max(0,Math.min(period()-.00001,t));
+  elapsed=time;pulse=time*rate;stamp='';last=null;
+ }
+ function refresh(){
+  if(!film)return;
+  for(const [k,v] of Object.entries({solo,loop,strobe,auto:view==='auto'}))get('[data-'+k+']').setAttribute('aria-pressed',v);
+  get('[data-view]').value=view;
+  timeline.max=period();
+  levels.forEach((b,i)=>{b.title=(solo?'Остановиться на уровне ':'Показать уровни от 1 до ')+sizes[i];b.setAttribute('aria-label',b.title)});
+  stamp='';request();
+ }
+ function chooseSolo(on){
+  solo=on;view=on?'front':'film';newTime(0);frontView();refresh();
+ }
+ function startFilm(mode,sound){
+  showPoster(false);chooseSolo(mode);
+  if(sound)music.onclick();else play(true);
+ }
+ function changeZoom(z){
+  zoom=Math.max(.4,Math.min(8,z));
+  if(film)get('[data-fit]').textContent=Number(zoom.toFixed(1))+'×';
+  request();
+ }
  if(film){
-  get('[data-watch]').onclick=()=>{showPoster(false);music.onclick()};
-  get('[data-silent]').onclick=()=>{showPoster(false);play(true)};
+  const select=get('[data-view]'),rhythm=get('[data-hz]'),speed=get('[data-rate]');
+  for(const o of [rhythm,speed]){
+   for(const v of (o===rhythm?[.125,.25,.5,1,1.5,2,2.5]:[.25,.5,1,1.5,2,3,4,6,8,12,16]))
+    o.add(new Option(String(v).replace('.',','),v));
+   o.value=o===rhythm?hz:rate;
+  }
+  get('[data-solo]').onclick=()=>{chooseSolo(!solo);play(true)};
+  get('[data-loop]').onclick=()=>{loop=!loop;refresh()};
+  get('[data-strobe]').onclick=()=>{strobe=!strobe;refresh();if(!playing)play(true)};
+  get('[data-auto]').onclick=()=>{
+   if(view==='auto')view=lastView;
+   else{lastView=view;view='auto';elapsed=0}
+   frontView();refresh();if(!playing)play(true);
+  };
+  select.onchange=()=>{
+   if(view!=='auto')lastView=view;
+   view=select.value;elapsed=0;frontView();refresh();
+  };
+  get('[data-order]').onchange=e=>{
+   order=orders[e.target.value];if(!solo)chooseSolo(true);else newTime(0);
+   refresh();play(true);
+  };
+  rhythm.onchange=()=>{
+   const at=solo?time*hz:0;hz=+rhythm.value;
+   if(!solo)chooseSolo(true);else time=at/hz;
+   refresh();if(!playing)play(true);
+  };
+  speed.onchange=()=>{rate=+speed.value;refresh()};
+  get('[data-minus]').onclick=()=>changeZoom(zoom/1.25);
+  get('[data-plus]').onclick=()=>changeZoom(zoom*1.25);
+  get('[data-fit]').onclick=()=>{frontView();changeZoom(1)};
+  get('[data-watch]').onclick=()=>startFilm(false,true);
+  get('[data-silent]').onclick=()=>startFilm(false,false);
+  get('[data-nine]').onclick=()=>startFilm(true,false);
   get('[data-return]').onclick=()=>showPoster(true);
  }
  function draw(){
@@ -104,27 +168,54 @@ function kvPremiere(options){
   const ratio=Math.min(devicePixelRatio||1,2);
   if(canvas.width!==Math.round(w*ratio))canvas.width=Math.round(w*ratio);
   if(canvas.height!==Math.round(h*ratio))canvas.height=Math.round(h*ratio);
-  c.resetTransform();c.clearRect(0,0,canvas.width,canvas.height);
-  const step=Math.floor(time*2)%4,q=quarters[corner(step)],base=quarters[corner(0)];
-  score(q);
-  const gap=48*ease((time-18)/4)*ease((30-time)/4);
-  // Девять двухсекундных тактов. На обратном пути остаётся первый слой.
-  const level=Math.min(9,1+Math.floor(time/2),1+Math.ceil(8*clamp((36-time)/4)));
+  const tickNo=poster?Math.floor(time*2):Math.floor(pulse);
+  const step=tickNo%4,q=quarters[corner(step)],base=quarters[corner(0)];
+  const single=solo&&!poster;
+  const slot=single?Math.min(order.length-1,Math.floor(time*hz+1e-9)):0;
+  const idx=single?order[slot]:-1;
+  score(q,tickNo,idx);
+  const sampled=strobe&&!poster?rate:0;
+  const sample=t=>sampled?Math.floor(t*sampled)/sampled:t;
+  const t=sample(time),clock=sample(elapsed);
+  const level=single?idx+1:Math.min(9,1+Math.floor(t/2),1+Math.ceil(8*clamp((36-t)/4)));
+  const gap=single?0:48*ease((t-18)/4)*ease((30-t)/4);
   for(const [i,size] of sizes.entries()){
    const j=4*i;
    poses[j]=(q.x-base.x)*size/2;
    poses[j+1]=(q.y-base.y)*size/2;
    poses[j+2]=(4-i)*gap;
-   poses[j+3]=i?ease((time-2*i)/.65)*ease((36-time-(i-1)*.5)/.5):1;
+   poses[j+3]=single?Number(i===idx):i?ease((t-2*i)/.65)*ease((36-t-(i-1)*.5)/.5):1;
   }
-  // Равные позиции камеры на концах цикла. В разнесённом виде центр
-  // вращения остаётся в середине объёма, отдельно от хода битов.
-  const turn=2*Math.PI*time/duration;
-  const a=poster?2.13:yaw-.42+.83*Math.sin(turn)+2*Math.PI*ease((time-16)/16);
-  const e=poster ? .34 : pitch+.22+.16*Math.sin(2*turn);
+  const turn=2*Math.PI*(single?clock:t)/duration;
+  let a=yaw,e=pitch,magnify=1;
+  if(poster){a=2.13;e=.34}
+  else if(view==='film'){
+   a+=-.42+.83*Math.sin(turn)+2*Math.PI*ease(((single?clock%36:t)-16)/16);
+   e+=.22+.16*Math.sin(2*turn);
+  }else if(view==='rear')a+=Math.PI;
+  else if(view==='turn'){a+=clock*Math.PI/5;e+=.14*Math.sin(clock*Math.PI/5)}
+  else if(view==='auto'){
+   // В каждом 18-секундном круге девять секунд прямо перед зрителем.
+   const s=clock%18;
+   a+=Math.PI*(ease((s-6)/3)+ease((s-12)/3));
+   e+=.24*Math.sin(a-yaw);
+   magnify=1-.24*Math.sin(Math.PI*s/9)**2;
+  }else if(view!=='front'){
+   const p=single?t*hz%1:(t%4)/4;
+   magnify=view==='wave'?.84+.16*Math.cos(clock*Math.PI/2):.58+.42*ease(view==='in'?p:1-p);
+  }
   const ca=Math.cos(a),sa=Math.sin(a),ce=Math.cos(e),se=Math.sin(e);
   const axes=[[ca,sa*se,sa*ce],[0,ce,-se],[-sa,ca*se,ca*ce]];
-  let scale=zoom*.46*Math.min(w,h)/Math.hypot(rows+.5,128+4*gap),cx=w/2,cy=h/2;
+  let scale=zoom*magnify*.46*Math.min(w,h)/Math.hypot(rows+.5,128+4*gap),cx=w/2,cy=h/2;
+  if(single){
+   // Удаляем сдвиг отдельной плоскости по Z при повороте.
+   // Общая рамка для всех четырёх фаз уровня сохраняет видимый ход.
+   const planes=layers[idx],s=planes.size,z=planes.rhombZ;
+   const radius=Math.max(rows+.5,3*s/4+Math.abs(planes.cubes[0].y));
+   scale=zoom*magnify*.476*Math.min(w,h)/radius;
+   cx-=scale*axes[2][0]*z;cy-=scale*axes[2][1]*z;
+  }
+  if(film&&get('[data-fit]').textContent!==Number(zoom.toFixed(1))+'×')get('[data-fit]').textContent=Number(zoom.toFixed(1))+'×';
   if(poster){
    // Центрируем афишу по проекции крайних граней, включая толщину слоёв.
    const [X,Y,Z]=axes;
@@ -142,23 +233,31 @@ function kvPremiere(options){
    scale=Math.min(.9*w/(r-l),Math.max(1,h-72)/(b-t));
    cx-=scale*(l+r)/2;cy-=scale*(t+b)/2;
   }
-  if(!render?.(c,axes,cx,cy,scale,ratio,poses)){
-   c.setTransform(ratio,0,0,ratio,ratio*cx,ratio*cy);
-   software(axes,scale);
+  // Стробоскоп удерживает снимок между шагами. Изменение уровня,
+  // поворот рукой, масштаб и размер окна обновляют картинку немедленно.
+  const snapshot=[w,h,ratio,zoom,yaw,pitch,idx,step,t,clock,view,poster].join('/');
+  if(!strobe||snapshot!==held){
+   held=snapshot;
+   c.resetTransform();c.clearRect(0,0,canvas.width,canvas.height);
+   if(!render?.(c,axes,cx,cy,scale,ratio,poses)){
+    c.setTransform(ratio,0,0,ratio,ratio*cx,ratio*cy);
+    software(axes,scale);
+   }
   }
-  const key=[level,step,Math.floor(time),playing].join('/');
+  const key=[level,step,Math.floor(time),playing,single].join('/');
   if(key!==stamp){
    stamp=key;
    const chapter=time<18?'Построение':time<22?'Раскрытие':time<26?'Вращение':time<30?'Сборка':time<32?'Ромб':'Возврат';
-   readout.textContent=chapter+' · '+level+'/9 · '+(step+1)+' '+['↙','↗','↘','↖'][step];
-   get('time').textContent='0:'+String(Math.floor(time)).padStart(2,'0')+' / 0:36';
+   readout.textContent=(single?'Ромб '+sizes[idx]:chapter)+' · '+level+'/9 · '+(step+1)+' '+['↙','↗','↘','↖'][step];
+   const format=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+   get('time').textContent=single?(slot+1)+' / '+order.length:format(time)+' / 0:36';
    levels.forEach((b,i)=>{
-    b.toggleAttribute('data-lit',i<level);
+    b.toggleAttribute('data-lit',single?i===idx:i<level);
     b.setAttribute('aria-pressed',String(i===level-1));
    });
   }
   // Не округлять последнюю сотую до начала следующего цикла.
-  timeline.value=Math.floor(time*100)/100;timeline.style.setProperty('--progress',time/duration*100+'%');
+  timeline.value=Math.floor(time*100)/100;timeline.style.setProperty('--progress',time/period()*100+'%');
  }
  // Без WebGL рисуем видимые грани от дальних плоскостей к ближним.
  // Для кубиков меньше двух пикселей достаточно цветной точки.
@@ -245,19 +344,27 @@ function kvPremiere(options){
  }
  function tick(now){
   raf=0;
-  if(playing&&last!==null)time=(time+(now-last)/1000)%duration;
+  if(playing&&last!==null){
+   const delta=(now-last)/1000;
+   time+=delta;elapsed+=delta;pulse+=delta*rate;
+   if(time>=period()){
+    if(loop)time%=period();
+    else{newTime(period());play(false)}
+   }
+  }
   last=now;draw();
   if(playing)request();
  }
  function request(){if(!raf&&!document.hidden)raf=requestAnimationFrame(tick)}
  function play(value){
+  if(value&&!loop&&time>=period()-.000011)newTime(0);
   quiet();playing=value;last=null;
   toggle.setAttribute('aria-label',toggle.title=playing?'Пауза':'Продолжить');
   toggle.textContent=playing?'Ⅱ':'▶';request();
  }
- function seek(t){time=Math.min(35.999,Math.max(0,t));play(false)}
+ function seek(t){newTime(t);play(false)}
  toggle.onclick=()=>play(!playing);
- get('[data-restart]').onclick=()=>{time=yaw=pitch=0;zoom=1;play(true)};
+ get('[data-restart]').onclick=()=>{newTime(0);frontView();play(true)};
  timeline.oninput=()=>seek(+timeline.value);
  screen.hidden=!document.fullscreenEnabled;
  screen.onclick=async()=>{
@@ -267,23 +374,32 @@ function kvPremiere(options){
  document.addEventListener('fullscreenchange',()=>{
   screen.setAttribute('aria-pressed',String(!!document.fullscreenElement));request();
  });
+ function gesture(){
+  const [a,b]=pointers.values();
+  drag=b?{span:Math.max(1,Math.hypot(b.x-a.x,b.y-a.y)),zoom}:a?{...a,yaw,pitch}:null;
+ }
  canvas.onpointerdown=e=>{
-  if(poster||!e.isPrimary||e.button!==0)return;
+  if(poster||e.button!==0||pointers.size>=2)return;
   canvas.setPointerCapture(e.pointerId);
-  drag={x:e.clientX,y:e.clientY,yaw,pitch};
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});gesture();
  };
  canvas.onpointermove=e=>{
-  if(!drag||!canvas.hasPointerCapture(e.pointerId))return;
-  yaw=drag.yaw+(e.clientX-drag.x)*.008;pitch=drag.pitch+(e.clientY-drag.y)*.008;request();
+  if(!drag||!pointers.has(e.pointerId))return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const [a,b]=pointers.values();
+  if(b){changeZoom(drag.zoom*Math.hypot(a.x-b.x,a.y-b.y)/drag.span);return}
+  yaw=drag.yaw+(a.x-drag.x)*.008;pitch=drag.pitch+(a.y-drag.y)*.008;request();
  };
- canvas.onlostpointercapture=()=>{drag=null};
- canvas.onwheel=e=>{if(poster)return;e.preventDefault();zoom=Math.max(.4,Math.min(8,zoom*Math.exp(-e.deltaY*.001)));request()};
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(pointers.delete(e.pointerId))gesture();
+ };
+ canvas.onwheel=e=>{if(poster)return;e.preventDefault();changeZoom(zoom*Math.exp(-e.deltaY*.001))};
  window.addEventListener('keydown',e=>{
-  if(poster||e.altKey||e.metaKey||e.ctrlKey||e.isComposing)return;
+  if(poster||e.target.closest("select")||e.altKey||e.metaKey||e.ctrlKey||e.isComposing)return;
   e.stopImmediatePropagation();
-  if(e.code==='Space'&&!e.target.closest('[data-screen],[data-restart],[data-music]')){e.preventDefault();play(!playing)}
+  if(e.code==='Space'&&!e.target.closest('button:not([data-play])')){e.preventDefault();play(!playing)}
   if(['ArrowLeft','ArrowRight'].includes(e.key)){
-   e.preventDefault();seek((Math.floor(time*2)+(e.key==='ArrowRight'?1:-1)+72)%72/2);
+   e.preventDefault();const dt=1/(solo?hz:rate);seek((time+(e.key==='ArrowRight'?dt:-dt)+period())%period());
   }
  },true);
  document.addEventListener('visibilitychange',()=>{
@@ -298,6 +414,6 @@ function kvPremiere(options){
   else if(!poster)showPoster(true);
  };
  stage.showModal();
- if(film)showPoster(true);
+ if(film){showPoster(true);if(location.hash==='#nine')startFilm(true,false)}
  else{canvas.focus();play(playing)}
 }

@@ -86,3 +86,43 @@ body{margin:0;background:#080e17;color:#e8edf4}
  #kv-show aside{margin-top:12px}
  #kv-show button.gz-hx{min-height:34px;font-size:12px}
 }
+#kv-show .yt{margin:15px 0 0;font-size:13px;color:#99aaba}
+#kv-show .yt a{color:var(--ice);font-size:inherit;white-space:nowrap}
+#kv-show[data-poster] [data-scale]{display:none}
+#kv-show [data-scale]{position:absolute;bottom:6px;right:9px;z-index:1;background:#07111c99;border-radius:4px}
+#kv-show [data-fit]{width:52px;font-size:12px}
+#kv-show footer{flex-wrap:wrap;gap:6px 10px;padding:7px max(8px,env(safe-area-inset-left)) max(7px,env(safe-area-inset-bottom))}
+#kv-show [data-strip],#kv-show [data-options]{background:transparent;gap:3px;padding:0;min-width:0;align-items:center;order:2}
+#kv-show [data-strip] .gz-hx{--gz-n:6px;--gz-bg:#122434;padding:0 10px;min-height:33px;font:600 13px system-ui;white-space:nowrap}
+#kv-show [data-strip] .gz-hx[aria-pressed=true]{color:#051a20;--gz-bg:var(--ice);background:var(--ice)}
+#kv-show [data-options] label{display:flex;align-items:center;gap:5px;color:#b7cfdb;margin-left:5px;font:12px system-ui;white-space:nowrap}
+#kv-show select{min-width:0;max-width:120px;background:#102334;color:#d6ebfa;border:1px solid #415b71;padding:3px;border-radius:2px;height:33px;font:600 13px system-ui}
+#kv-show [data-hz],#kv-show [data-rate]{color:#ffd982}
+#kv-show [data-levels]{order:1}
+#kv-show [data-options]{order:3}
+@media(min-width:901px){
+ #kv-show [data-strip]{margin-left:auto}
+ #kv-show [data-options]{margin-right:auto}
+ #kv-show [data-strip]{flex-basis:auto}
+}
+@media(max-width:900px){
+ #kv-show [data-strip],#kv-show [data-options]{width:100%;justify-content:center}
+ #kv-show [data-strip] button{flex:1;padding:0 4px!important;font-size:12px!important}
+ #kv-show [data-options] label{flex-direction:column;gap:1px;margin:0;font-size:10px}
+ #kv-show [data-options] select{font-size:12px;flex:1;max-width:140px}
+ #kv-show [data-options] label select{width:56px;flex:none}
+ #kv-show [data-options]{align-items:end}
+ #kv-show time{font-size:10px;letter-spacing:0}
+ #kv-show output{font-size:11px;letter-spacing:0}
+ #kv-show [data-levels]{width:100%;margin:0}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #kv-show:not([data-poster]) header{padding-block:2px}
+ #kv-show footer{padding-block:3px;gap:3px}
+ #kv-show [data-strip]{width:43%}
+ #kv-show [data-options]{width:56%}
+ #kv-show [data-options] label{font-size:9px}
+ #kv-show [data-strip] .gz-hx{min-height:28px}
+ #kv-show [data-options] select{height:27px}
+ #kv-show [data-levels]{width:47%}
+}

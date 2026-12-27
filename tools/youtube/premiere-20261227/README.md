@@ -3,3 +3,7 @@
 Запись [первого фильма](https://1001100.online/issledovanie/filmoskop/) без кнопок плеера. 36 секунд, 1920 × 1080, 30 кадров/с, 72 шага. Рендер использует геометрию film-01.js и проекцию, программную отрисовку и партию premiere.js. Звуковые события привязаны к кадрам. Синусоидальные голоса с огибающими сводятся в стерео 48 кГц.
 
 Для сборки нужны Node.js, @napi-rs/canvas, шрифт DejaVu Sans и FFmpeg с libx264 и AAC. Из корня проекта запустить `bash tools/youtube/premiere-20261227/encode.sh ../outputs/premiere-20261227` в пустой каталог. Файл с музыкой называется premiere.mp4.
+
+Вторая версия premiere-gray.mp4 сохраняет яркость BT.709 без цветности. Звуковая дорожка скопирована без повторного кодирования.
+
+YouTube · [Mikhail Nikname · цвет](https://youtu.be/dprZ0KqhHyE) · [Binary Drum Machine · оттенки серого](https://youtu.be/Q9qIHyRMB1g). Для повторной записи требуется история Git с исходной версией плеера deffefab0.

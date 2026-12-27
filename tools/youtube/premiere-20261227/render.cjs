@@ -2,7 +2,9 @@
 'use strict';
 const {createCanvas,Path2D}=require('@napi-rs/canvas');
 const fs=require('node:fs'),path=require('node:path'),{once}=require('node:events');
-const read=file=>fs.readFileSync(path.resolve(__dirname,'../../../issledovanie',file),'utf8');
+// Зафиксирована опубликованная постановка до расширения интерактивного плеера.
+const read=file=>require('node:child_process').execFileSync('git',
+ ['show','deffefab0b24459de27f60541170216b2e3c54af:issledovanie/'+file],{cwd:__dirname,encoding:'utf8'});
 const film=read('filmoskop/film-01.js'),source=read('kvadrotron/premiere.js');
 const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i+1);if(i<0||j<0)throw Error(a);return source.slice(i,j)};
 const w=1920,h=1080,fps=30,length=36,rate=48000;

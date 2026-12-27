@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080e17">
 <meta name="description" content="Фильм 01 · Девять уровней ромба. Музыкальный 3D-фильм Зеркалиуса. 36 секунд, 72 хода. Смотрите с музыкой, вращайте ромб и переходите между уровнями.">
-<title>Зеркалиус · Фильмоскоп</title>
+<title>Зеркалиус · Фильмоскоп · v0.002</title>
 <link rel="canonical" href="https://1001100.online/issledovanie/filmoskop/">
 <link rel="icon" href="../../favicon.svg">
 <link rel="stylesheet" href="../../_js/grozd.css">
 <link rel="stylesheet" href="../kvadrotron/premiere.css?v=167">
-<link rel="stylesheet" href="filmoskop.css?v=1">
-<script defer src="../kvadrotron/premiere.js?v=168"></script>
+<link rel="stylesheet" href="filmoskop.css?v=2">
+<script defer src="../kvadrotron/premiere.js?v=173"></script>
 <script defer src="film-01.js?v=1"></script>
 </head>
 <body>
@@ -33,9 +33,12 @@
    <aside aria-label="Запустить фильм">
     <button class="gz-hx" type="button" data-watch><span>▶ &nbsp;Смотреть с музыкой</span></button>
     <button class="gz-hx" type="button" data-silent><span>Без звука</span></button>
+    <button class="gz-hx" type="button" data-nine><span>9 по кругу</span></button>
    </aside>
+   <p class="yt">YouTube · <a href="https://youtu.be/dprZ0KqhHyE">Цвет</a> / <a href="https://youtu.be/Q9qIHyRMB1g">Оттенки серого</a></p>
   </section>
-  <canvas tabindex="0" aria-label="Девять уровней ромба. Потяните для поворота, колесо меняет масштаб. Пробел ставит на паузу, стрелки меняют кадр."></canvas>
+  <div data-scale><button type="button" data-minus aria-label="Уменьшить">−</button><button type="button" data-fit aria-label="Вернуть масштаб и ракурс">1×</button><button type="button" data-plus aria-label="Увеличить">+</button></div>
+  <canvas tabindex="0" aria-label="Девять уровней ромба. Потяните для поворота, масштаб меняется колесом или двумя пальцами. Пробел ставит на паузу, стрелки меняют кадр."></canvas>
  </main>
  <section class="credits" aria-label="О фильме"><span>Кватроскоп I &nbsp; / &nbsp; 767 рядов &nbsp; / &nbsp; 72 хода</span><span>Зеркалиус · 2026</span></section>
  <footer>
@@ -48,6 +51,23 @@
   <input type="range" min="0" max="36" step="0.01" value="0" aria-label="Положение в фильме, секунды">
   <time>0:00 / 0:36</time>
   <div data-levels role="group" aria-label="Остановиться на уровне"></div>
+  <div data-strip role="group" aria-label="Движение">
+   <button type="button" class="gz-hx" data-solo aria-pressed="false"><span>9 по кругу</span></button>
+   <button type="button" class="gz-hx" data-strobe aria-pressed="false" title="Показывать движение по шагам без вспышек"><span>Стробоскоп</span></button>
+   <button type="button" class="gz-hx" data-auto aria-pressed="false" title="Чередовать виды с задержкой анфас"><span>Авто</span></button>
+   <button type="button" class="gz-hx" data-loop aria-pressed="true" title="Повторять с начала"><span>Цикл</span></button>
+  </div>
+  <div data-options role="group" aria-label="Ракурс и частота">
+   <select data-view aria-label="Вид и движение">
+    <option value="film">Фильм</option><option value="front">Анфас</option><option value="in">К нам</option><option value="out">От нас</option>
+    <option value="wave">К нам ↔ от нас</option><option value="turn">Оборот</option><option value="rear">Сзади</option><option value="auto">Авто</option>
+   </select>
+   <select data-order aria-label="Порядок девяти уровней" title="Выбор включает девять уровней по одному">
+    <option value="up">1 → 256</option><option value="down">256 → 1</option><option value="bounce">1 ⇄ 256</option><option value="swap">Края → центр</option>
+   </select>
+   <label title="Частота смены одиночных ромбов">Ромб/с<select data-hz aria-label="Ромбов в секунду"></select></label>
+   <label title="Частота движения единиц и стробоскопа">Шаг/с<select data-rate aria-label="Шагов в секунду"></select></label>
+  </div>
  </footer>
  <p data-notice role="status" hidden></p>
 </dialog>
