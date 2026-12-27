@@ -1791,6 +1791,12 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 html:not([data-edition=quarters]) #scale-squares-25 {
  & .sq-field-title {
    gap:3px 6px;background:#1c1931f5;color:#eee9ff;border-left-color:#b6a0fc;
+   & #sq-hub{
+     display:flex;align-items:center;height:32px;padding-inline:5px;
+     font:600 12px/1 system-ui;text-transform:none;text-decoration:none;
+     color:#d8ccff;background:#292444;border-right:1px solid #766baa
+   }
+   & #sq-hub:is(:hover,:focus-visible){color:#fff;outline:1px solid #c6b8ff;outline-offset:-1px}
    & h1 span{color:#c6b8ff}
    & #sq-shapes-panel{display:contents}
    & .kv-band{
@@ -1870,7 +1876,7 @@ html:not([data-edition=quarters]) #scale-squares-25 {
 }
 @media(max-width:1580px){
  html:not([data-edition=quarters]) #scale-squares-25 .sq-field-title {
-   column-gap:4px;font-size:12px;
+   column-gap:3px;font-size:12px;
    & #sq-reload{padding-inline:4px}
    & :is(#sq-shapes-panel #levels-open,#sq-shapes-panel #dock-open,#sq-shapes-panel #cmp-open,
        #sq-shapes-panel #spiral-open,#sq-abcdef button:first-child,#sq-line-spiral,#sq-nest-open,#sq-to-pendulum){
@@ -1881,6 +1887,7 @@ html:not([data-edition=quarters]) #scale-squares-25 {
 }
 @media(max-width:560px){
  html:not([data-edition=quarters]) #scale-squares-25 .sq-field-title {
+   & h1{font-size:11px}
    & .kv-level{order:1}
    & .kv-forms,& .kv-cross{order:2}
    & #spiral-open,& .kv-build{order:3}
