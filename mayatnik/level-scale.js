@@ -827,7 +827,7 @@
           <div class="ls-direction ls-depth-steps" role="group" aria-label="Шаг шкалы"></div>
           <div class="ls-round" inert>
             <label>Ход <input data-turn type="number" min="0" step="1"></label><output></output>
-            <input data-turn-slider type="range" min="0" step="1" aria-label="Ход по очереди">
+            <input data-turn-slider type="range" min="0" step="1" aria-label="Номер хода">
           </div>
         </div>
         <div class="ls-direction"><button type="button" data-view="iso">Объём</button>
@@ -838,7 +838,6 @@
           <button type="button" data-depth-mode="all">Все рядом</button>
           <button type="button" data-depth-mode="xz">X/Z</button>
           <button type="button" data-depth-mode="twist">Закрутка</button>
-          <button type="button" data-depth-mode="queue">По очереди</button>
           <button type="button" data-depth-mode="parity" title="Чётное число оставляет 0, нечётное — 1">Закрутка 0/1</button>
           <button type="button" data-depth-mode="decrement" title="При выходе число уменьшается на 1. В клетке остаётся бит его чётности">−1</button>
           <button type="button" data-depth-mode="chain" title="Прежний захват +1 · 1 → 01 → 011 → 0111">Цепочка</button>
@@ -859,6 +858,9 @@
     const variants=modeButtons.slice(1).map(button=>({kind:button.dataset.depthMode,title:button.textContent}));
     const layout=[{kind:'flat',title:'Исходное · Excel X'},
       ...variants.filter(item=>item.kind!=='chain')];
+    // Keep old excelMode=queue links readable without adding a panel or a button.
+    variants.push({kind:'queue',title:'По очереди'});
+    body.style.setProperty('--depth-columns',layout.length);
     const columns=layout.map(({kind,title})=>{
       const section=document.createElement('section');
       section.innerHTML='<strong></strong><small></small><canvas role="img"></canvas>';
@@ -869,7 +871,7 @@
     const canvases=columns.map(col=>col.canvas),views={iso:[-.82,.22],front:[0,0],side:[-Math.PI/2,0],top:[0,Math.PI/2]};
     const turnInput=get('[data-turn]'),slider=get('[data-turn-slider]');
     const initial=query?.get('excelMode');
-    let mode=modeButtons.some(button=>button.dataset.depthMode===initial)?initial:
+    let mode=initial==='all'||variants.some(item=>item.kind===initial)?initial:
       query?.has('excelTurn')?'chain':query?.get('twist')==='1'?'twist':query?.get('excel3d')==='1'?'xz':'all';
     const maxTurns=Number(input.max);
     let turn=clamp(Math.trunc(Number(query?.get('excelTurn')??scale.settings().stage)||0),0,maxTurns);
@@ -901,7 +903,7 @@
         col.canvas.setAttribute('aria-label',label);
         col.note.hidden=!all;
         if(!all)continue;
-        const perTurn=kind==='queue'||kind==='decrement';
+        const perTurn=kind==='decrement';
         const total=perTurn?n:limit;
         const reached=perTurn?Math.min(turn,n):stage;
         col.note.textContent=(perTurn?'Ход ':'Шаг ')+reached+' / '+total+(turn>=total?' · готово':'');
@@ -2306,7 +2308,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1247" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1248" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">

@@ -1566,12 +1566,11 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       &:nth-child(2) canvas:active { cursor:grabbing; }
     }
     & .ls-depth-body.ls-depth-all {
-      grid-template-columns:repeat(6,minmax(0,1fr));
+      grid-template-columns:repeat(var(--depth-columns),minmax(0,1fr));
       & section { padding-top:8px; }
       & section:first-child { background:#112331; color:#e1ebf4; box-shadow:inset -1px 0 #577b94; }
-      & section:nth-child(4) { color:#ffc881; }
-      & section:nth-child(5) { color:#d4b6ff; }
-      & section:nth-child(6) { color:#ffacbe; }
+      & section:nth-child(4) { color:#d4b6ff; }
+      & section:nth-child(5) { color:#ffacbe; }
       & small { color:#a5c0d1; font-size:11px; font-variant-numeric:tabular-nums; }
       & section:not(:first-child) canvas { cursor:grab; }
       & section:not(:first-child) canvas:active { cursor:grabbing; }
@@ -1584,13 +1583,13 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     & [data-motion]:disabled { color:#778998; cursor:default; }
     & .ls-depth-body.ls-with-motion {
       grid-template-columns:minmax(0,2fr) minmax(0,3fr) minmax(0,6fr);
-      &.ls-depth-all { grid-template-columns:repeat(6,minmax(0,1fr)) minmax(0,2.9fr); }
+      &.ls-depth-all { grid-template-columns:repeat(var(--depth-columns),minmax(0,1fr)) minmax(0,2.9fr); }
       @media(max-width:900px) {
-        &.ls-depth-all { grid-template-columns:repeat(6,minmax(0,1fr)) minmax(0,3.8fr); }
+        &.ls-depth-all { grid-template-columns:repeat(var(--depth-columns),minmax(0,1fr)) minmax(0,3.8fr); }
         & section strong { overflow-wrap:anywhere; font-size:11px; }
       }
       @media(max-width:620px) {
-        &.ls-depth-all { grid-template-columns:repeat(6,minmax(0,1fr)); }
+        &.ls-depth-all { grid-template-columns:repeat(var(--depth-columns),minmax(0,1fr)); }
         &, &.ls-depth-all { grid-template-rows:minmax(0,1.15fr) minmax(0,1fr); }
         &:not(.ls-depth-all) { grid-template-columns:minmax(0,2fr) minmax(0,3fr); }
         & .ls-motion { grid-column:1/-1; }
