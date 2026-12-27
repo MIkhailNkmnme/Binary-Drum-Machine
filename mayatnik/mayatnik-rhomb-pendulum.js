@@ -3162,13 +3162,41 @@
     if(draftTwo && window.RhombThreeFilm) {
       for(const preset of window.RhombThreeFilm.cards()) addCard(preset);
     }
+    if (draftTwo && mainTab && !scenePlayer && !hubScene && !hubFour && typeof kvFour!=="undefined") {
+      const preset={id:kvFour.presetId,theme:"motion",name:"Вместе 4 · ±127",rows:512};
+      const button=document.createElement("button"), caption=document.createElement("span");
+      button.type="button";
+      button.className="romb-preset-card";
+      button.dataset.videoPreset=preset.id;
+      button.title="Ромб-2 · N = 512 · ось 255 · кадры +127 и −127 · поворот 45°";
+      caption.className="romb-preset-caption";
+      caption.textContent=preset.name;
+      const thumb=document.createElement("canvas");
+      thumb.width=thumb.height=256;
+      thumb.className="romb-preset-preview";
+      thumb.setAttribute("aria-hidden","true");
+      button.append(thumb,caption);
+      button.addEventListener("click",()=>{
+        if (applying) return;
+        gallery.close("preset");
+        openFourLayers(kvFour.example());
+      });
+      panel.prepend(button);
+      cards.push({button,preset});
+      const watch=new IntersectionObserver(entries=>{
+        if (!entries.some(entry=>entry.isIntersecting)) return;
+        watch.disconnect();
+        kvFour.preview(thumb);
+      });
+      watch.observe(thumb);
+    }
     const themes = [
       ["serps","Три серпа"], ["motion", "Движение"], ["color", "Раскраска"], ["fractal", "Фракталы"],
       ["phases", "Фазы"], ["animatrix", "Аниматрица"], ["binoculars", "Бинокли"], ["axes", "Оси"]
     ];
     const filters = [
       ["all", "Все", () => true],
-      ...(draftTwo ? [["n512","512",preset=>preset.scene?.settings?.rows===512]] : []),
+      ...(draftTwo ? [["n512","512",preset=>(preset.rows ?? preset.scene?.settings?.rows)===512]] : []),
       ["builder","Конструктор",preset=>!!motionMode(preset.scene?.settings)],
       ["puzzles","Битовые пазлы",preset=>preset.theme==="puzzles"],
       ["films","Видео · 23.12",preset=>draftTwo && (preset.theme==="films" || preset.theme==="serps")],
@@ -3231,7 +3259,7 @@
     for(const button of tipPresets?.querySelectorAll("[data-four-gallery]") ?? [])
       button.hidden=!tabOptions.some(t=>t.id===button.dataset.fourGallery);
     const requested=draftTwo && mainTab && !location.hash && query.get("presets");
-    const direct=["puzzles","films"].includes(requested) && tabOptions.some(t=>t.id===requested);
+    const direct=["puzzles","films","n512"].includes(requested) && tabOptions.some(t=>t.id===requested);
     selectTab(direct ? requested : savedTab);
     group.hidden = false;
     if(direct) requestAnimationFrame(()=>{
@@ -17313,7 +17341,7 @@
       track.style.setProperty("--frame-actual", actual + "%");
       track.style.setProperty("--frame-pending-from", Math.min(actual, target) + "%");
       track.style.setProperty("--frame-pending-to", Math.max(actual, target) + "%");
-      const unit = constructionFrames?.draw ? "Ход Серпа " : constructionFrames ? "Строка XOR " : wave && wave.sourceControl === null ? "Проход " : "Кадр ";
+      const unit = constructionFrames?.first===0 ? "Кадр К " : constructionFrames?.draw ? "Ход Серпа " : constructionFrames ? "Строка XOR " : wave && wave.sourceControl === null ? "Проход " : "Кадр ";
       frameSlider.setAttribute("aria-valuetext", unit + actualFrame + (targetFrame === null ? "" : ", намечен " + targetFrame));
     }
     if (wave||constructionFrames) return end;
@@ -23509,29 +23537,60 @@
     announcement.textContent = "Кадр " + formatter.format(signedFrame(frame)) + positionText() + contactText();
   }
 
-  // The shared transport presents either XOR growth or the square walk
-  // while the Pendulum stays paused at its original frame.
-  function setConstruction(last, draw = null, at = 1){
+  // The four-layer editor owns the draft's transport until the user returns
+  // to the previous field. Keep that field and its camera intact.
+  let fourLayerView=null;
+  function openFourLayers(state) {
+    if (fourLayerView) fourLayerView.close();
+    liveRelief?.close();
+    const host=document.createElement("div");
+    host.id="kv-four";
+    host.setAttribute("open","");
+    host.tabIndex=-1;
+    host.setAttribute("role","region");
+    host.setAttribute("aria-label","Черновик 2 · Вместе 4");
+    fieldStage.setAttribute("data-four-layers","");
+    fieldStage.append(host);
+    const release=()=>{
+      fourLayerView=null;
+      fieldStage.removeAttribute("data-four-layers");
+      host.remove();
+      setConstruction(0);
+      const url=new URL(location.href);
+      url.searchParams.delete("four");
+      if (url.hash==="#preset="+kvFour.presetId) url.hash="";
+      if (url.href!==location.href) history.replaceState(history.state,"",url);
+      redraw();
+    };
+    fourLayerView=kvFour(host,{state,transport:{
+      bind:(last,k,draw)=>setConstruction(last,draw,k,0),
+      pause:()=>moveConstruction(constructionFrames.at),play:togglePlay,release
+    }});
+    host.focus({preventScroll:true});
+  }
+
+  // The Serp and XOR players start at 1. The four layers also have an empty frame 0.
+  function setConstruction(last, draw = null, at = 1, first = 1){
     if(!last&&!constructionFrames)return;
     if(last&&!constructionFrames){
       if(fieldWave?.values)fieldWave.pause();
       pauseForPicker();
     }
-    constructionFrames=last?{at,last,running:false,next:0,draw}:null;
+    constructionFrames=last?{at,first,last,running:false,next:0,draw}:null;
     fieldStage.toggleAttribute("data-xor-rows",!!last);
     stepSize.disabled=!!last;
-    frameSlider.setAttribute("aria-label",draw?"Ход квадратов Серпа":last?"Кадр роста XOR":"Кадр Маятника");
-    frameSlider.min=last?"1":"0";
+    frameSlider.setAttribute("aria-label",first===0?"Вместе 4 · Кадр К":draw?"Ход квадратов Серпа":last?"Кадр роста XOR":"Кадр Маятника");
+    frameSlider.min=String(last?first:0);
     syncTransport();syncFrameSlider();
-    if (draw) draw(at);
+    if (draw) draw(at,false);
     else liveRelief?.update();
   }
   function moveConstruction(at,running=false){
-    constructionFrames.at=clamp(at,1,constructionFrames.last);
+    constructionFrames.at=clamp(at,constructionFrames.first,constructionFrames.last);
     constructionFrames.running=running&&constructionFrames.at<constructionFrames.last;
     constructionFrames.next=performance.now()+delay;
     syncTransport();syncFrameSlider();
-    if (constructionFrames.draw) constructionFrames.draw(constructionFrames.at);
+    if (constructionFrames.draw) constructionFrames.draw(constructionFrames.at,constructionFrames.running);
     else liveRelief?.update();
     if(constructionFrames.running)schedule();
   }
@@ -23598,7 +23657,7 @@
     }
     if(constructionFrames){
       stepButton.disabled=constructionFrames.at===constructionFrames.last;
-      backButton.disabled=constructionFrames.at===1;
+      backButton.disabled=constructionFrames.at===constructionFrames.first;
       if(loopButton)loopButton.disabled=true;
       if(manualButton)manualButton.disabled=true;
     }
@@ -26386,7 +26445,7 @@
 
   function togglePlay() {
     if (hubPlayer) resumeHubScene = false;
-    if(constructionFrames)return moveConstruction(constructionFrames.at===constructionFrames.last?1:constructionFrames.at,!constructionFrames.running);
+    if(constructionFrames)return moveConstruction(constructionFrames.at===constructionFrames.last?constructionFrames.first:constructionFrames.at,!constructionFrames.running);
     if (fieldWave?.values) {
       fieldWave.togglePlayback();
       if (fieldWave.playbackState().running) revealPlaybackGroups();
@@ -26629,7 +26688,7 @@
     }
   });
   byId("romb-reset").addEventListener("click", () => {
-    if(constructionFrames)return moveConstruction(1);
+    if(constructionFrames)return moveConstruction(constructionFrames.first);
     if (fieldWave?.values) {
       fieldWave.manualSeek(0);
       if (draftTwo) { sequenceSearch?.restart(0); redraw(); }
@@ -31592,6 +31651,11 @@
   } else if (mainTab) window.addEventListener("pagehide", saveReloadScene);
   if (hubScene) syncFrameSlider();
   if (hubFour && window.parent === window) togglePlay();
+  if (draftTwo && mainTab && !scenePlayer && !hubScene && !hubFour && typeof kvFour!=="undefined") {
+    const state=location.hash==="#preset="+kvFour.presetId ? kvFour.example() : kvFour.decode(query.get("four"));
+    if (state) requestAnimationFrame(()=>openFourLayers(state));
+    else if (query.has("four")) showShareStatus("Не удалось прочитать параметры «Вместе 4».");
+  }
   if (squareWalk && query.has("serp")) requestAnimationFrame(() => squareWalk.open(query));
   if (draftTwo) requestAnimationFrame(() => root.setAttribute("data-controls-ready",""));
   if (sharedPlayer && fieldActions && query.get("arrows") === "1") {

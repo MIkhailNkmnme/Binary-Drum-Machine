@@ -1,6 +1,131 @@
 // Четыре четверти. Все расчёты до экранного поворота, в центрах клеток.
 const kvFour=(()=>{
  'use strict';
+ // h(r,c) — наибольшее число нулевых рядов с концом в (r,c).
+ // Если треугольник вложен в больший, он вложен и в один из трёх
+ // треугольников с концом на следующей строке. Пропускаем эти копии.
+ function triangles({W,H,val},anchor){
+  let prev=new Uint16Array(W+2),line=new Uint16Array(W+2);
+  const holes=[];
+  for(let r=0;r<=H;r++){
+   line.fill(0);
+   if(r<H)for(let c=1;c<=W;c++)if(val[r*W+c-1]===0)
+    line[c]=1+Math.min(prev[c-1],prev[c],prev[c+1]);
+   for(let c=1;c<=W;c++){
+    const h=prev[c];
+    if(h<2||Math.max(line[c-1],line[c],line[c+1])>h)continue;
+    holes.push({x:c-1-anchor,top:r-h,h});
+   }
+   [line,prev]=[prev,line];
+  }
+  return holes.sort((a,b)=>b.h-a.h||a.top-b.top||a.x-b.x);
+ }
+ // Размер окна не влияет на координаты. При перемотке назад повторяем
+ // ходы от пустого поля. Кэш содержит только кадры рядом с окном.
+ function pendulum(rows,limit,direction='pend'){
+  const {W,anchor}=MAYATNIK.geometry(direction,limit,rows),cache=new Map();
+  let f,at=0;
+  return n=>{
+   if(cache.has(n))return cache.get(n);
+   if(!f||n<at){f=MAYATNIK.field(W,rows,'empty');at=0}
+   while(at<n)MAYATNIK.cone(f,anchor+MAYATNIK.offset(direction,at++),rows);
+   const frame={n,direction,W,anchor,H:rows,val:f.val.slice(),holes:triangles(f,anchor)};
+   cache.set(n,frame);
+   if(cache.size>12)cache.delete(cache.keys().next().value);
+   return frame;
+  };
+ }
+ // Единственная разметка редактора для обеих страниц.
+ const layout=`
+  <header>
+    <button class="gz-hx" data-back><span>← Стыковка</span></button>
+    <strong>Вместе 4</strong>
+    <button class="gz-hx" data-first><span>Первая дырка</span></button>
+    <button class="gz-hx" data-pm><span>Ромб-2 · +3 / −3</span></button>
+    <button class="gz-hx" data-pair title="Только два кадра Ромба-2 на одной оси"><span>+К / −К без поворота слоёв</span></button>
+    <button class="gz-hx" data-prevset><span>Серп · К и К−1</span></button>
+    <button class="gz-hx" data-same><span>Один кадр × 4</span></button>
+    <button class="gz-hx" data-example title="Ромб-2, N = 512, ряд оси 255"><span>±127</span></button>
+    <button class="gz-hx" data-transfer title="Перенести текущий кадр, четыре слоя и ряд оси в Ромб-2"><span>В Черновик 2 ↗</span></button>
+    <a data-guide href="../kvadrotron-guide.html#four" target="_blank" rel="noopener">Как считаем ↗</a>
+  </header>
+  <section>
+    <canvas aria-label="Четыре слоя и углы треугольных дыр"></canvas>
+    <output data-hover></output>
+    <div data-tools>
+      <button class="gz-hx" data-turn aria-pressed="true" title="Повернуть всю сборку на 45°"><span>+45°</span></button>
+      <button class="gz-hx" data-out aria-label="Уменьшить"><span>−</span></button>
+      <button class="gz-hx" data-fit><span>Вписать</span></button>
+      <button class="gz-hx" data-in aria-label="Увеличить"><span>+</span></button>
+    </div>
+  </section>
+  <aside>
+    <div class="fk-row">
+      <select data-src aria-label="Построение"><option value="pend">Маятник · ЛевПрав</option><option value="pendR">Маятник · ПравЛев</option><option value="romb">Ромб-2 · N = 512</option></select>
+      <label>Ряд оси <input type="number" data-pivot min="0" title="Ряд центра поворота от нуля"></label>
+    </div>
+    <div class="fk-row">
+      <button class="gz-hx" data-zero title="Вернуться на пустое поле"><span>↤ 0</span></button>
+      <button class="gz-hx" data-minus aria-label="Шаг назад"><span>‹</span></button>
+      <label>К <input type="number" data-n min="0" aria-label="Текущий кадр"></label>
+      <button class="gz-hx" data-plus aria-label="Шаг вперёд"><span>›</span></button>
+      <button class="gz-hx" data-play><span>▶ Пуск</span></button>
+    </div>
+    <div data-layers></div>
+    <div data-counts></div>
+    <div class="fk-row">
+      <label><input type="checkbox" data-holes checked> Дыры от</label>
+      <input type="number" min="2" data-min aria-label="Минимальная высота дыры">
+      <select data-kind aria-label="Тип дыры"><option value="gap">Просветы</option><option value="bits">Только нули</option></select>
+    </div>
+    <output data-report></output>
+    <div class="fk-row">
+      <button class="gz-hx" data-left aria-label="Предыдущий квадрат"><span>‹</span></button>
+      <select data-pick aria-label="Выделить квадрат"></select>
+      <button class="gz-hx" data-right aria-label="Следующий квадрат"><span>›</span></button>
+    </div>
+    <output data-detail></output>
+    <p>Цвет клетки показывает число единиц. Серый — только нули, чёрный — пусто. Линии соединяют концы дыр четырёх направлений. Зелёный контур означает сплошную границу из единиц, жёлтый — с пропусками.</p>
+    <p>Углы слоёв заданы до общего поворота. Колесо меняет масштаб, перетаскивание двигает поле.</p>
+  </aside>
+`;
+ const colors=['#263644','#64bfff','#ffcc66','#ff7694','#84ffbd'];
+ const palette=colors.map(c=>parseInt(c.slice(1),16));
+ const presetId='four-512-127';
+ function example(){
+  return {rows:512,src:'romb',k:127,pivot:255,min:8,kind:'gap',holes:true,turn:true,pick:0,
+   layers:[0,1,2,3].map(q=>({on:true,q,n:q%2?-127:127,follow:q%2?'anti':'now'}))};
+ }
+ function decode(text){
+  if(text==='127')return example();
+  if(!text||text.length>2048)return null;
+  try{
+   const v=JSON.parse(text);
+   const integer=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
+   if(!integer(v.rows,1,512)||!['romb','pend','pendR'].includes(v.src))return null;
+   const r=v.src==='romb',height=r?511:v.rows,last=r?512:Math.max(6,2*v.rows-1);
+   if(!integer(v.k,0,last)||!integer(v.pivot,0,height-1)||!integer(v.min,2,Math.max(2,height))||
+     !['gap','bits'].includes(v.kind)||typeof v.turn!=='boolean'||typeof v.holes!=='boolean'||
+     !integer(v.pick,0,10000000)||!Array.isArray(v.layers)||v.layers.length!==4)return null;
+   if(v.view!==undefined&&(!Array.isArray(v.view)||v.view.length!==3||
+     !v.view.every(Number.isFinite)||v.view[0]<.25||v.view[0]>128))return null;
+   for(const l of v.layers){
+    if(typeof l.on!=='boolean'||!integer(l.q,0,3)||!integer(l.n,r?-512:0,last)||
+      !['now','last','fixed','anti'].includes(l.follow)||(!r&&l.follow==='anti'))return null;
+   }
+   return v;
+  }catch{return null}
+ }
+ function raster(image,{w,mask,ink}){
+  image.width=image.height=w;
+  const ic=image.getContext('2d');
+  const pixels=ic.createImageData(w,w),rgba=pixels.data;
+  for(let i=0;i<ink.length;i++)if(ink[i]){
+   const m=mask[i],c=palette[(m&1)+(m>>1&1)+(m>>2&1)+(m>>3)];
+   rgba[4*i]=c>>16;rgba[4*i+1]=c>>8&255;rgba[4*i+2]=c&255;rgba[4*i+3]=255;
+  }
+  ic.putImageData(pixels,0,0);
+ }
  // Горизонтальный совместный ход Ромба-2, N=512, ширина 2N−1.
  // Частный случай initializeMotion, moveBranch, drawPass и drawLowerPass
  // mayatnik-rhomb-pendulum.js. Две независимые истории от пустого поля.
@@ -108,14 +233,22 @@ const kvFour=(()=>{
   }
   return {mask,ink,counts,w,radius,tips,squares,max};
  }
- function mount(dialog,{rows,streams,triangles,limit,preset,n,direction}){
+ function mount(dialog,{rows,streams,limit,preset,n,direction,transport,state}){
+  const draft=!!transport;
+  const initial=state || (preset && decode(new URLSearchParams(location.search).get('four')));
+  if(initial){
+   if(rows!==initial.rows)streams=null;
+   rows=initial.rows;limit=Math.max(6,2*rows-1);
+   direction=initial.src==='pendR'?'pendR':'pend';
+  }
+  if(!streams)streams={pend:pendulum(rows,limit),pendR:pendulum(rows,limit,'pendR')};
+  dialog.innerHTML=layout;
   const el=k=>dialog.querySelector('[data-'+k+']'),canvas=dialog.querySelector('canvas');
-  const ctx=canvas.getContext('2d'),image=document.createElement('canvas'),ic=image.getContext('2d');
+  const ctx=canvas.getContext('2d'),image=document.createElement('canvas');
   const src=el('src'),num=el('n'),pivot=el('pivot'),min=el('min'),pick=el('pick');
   const ctrl=new AbortController(),listen=(a,k,fn)=>a.addEventListener(k,fn,{signal:ctrl.signal});
   const click=(k,fn)=>listen(el(k),'click',fn);
-  const colors=['#263644','#64bfff','#ffcc66','#ff7694','#84ffbd'],fmt=n=>n.toLocaleString('ru-RU');
-  const palette=colors.map(c=>parseInt(c.slice(1),16));
+  const fmt=n=>n.toLocaleString('ru-RU');
   const plus=rhomb(1,triangles),minus=rhomb(-1,triangles),isR=()=>src.value==='romb';
   const read=i=>Math.max(+i.min,Math.min(+i.max,Math.trunc(i.valueAsNumber||0)));
   let model,zoom=1,dx=0,dy=0,drag=null,turn=true,timer=0;
@@ -133,6 +266,29 @@ const kvFour=(()=>{
    listen(value,'change',()=>{follow.value='fixed'});
    return {on,follow,value,angle};
   });
+  // Store the camera offset in cells so a different viewport keeps the same centre.
+  function pixelScale(){
+   const room=Math.max(1,Math.min(canvas.clientWidth-26,canvas.clientHeight-68));
+   return room*zoom/(turn&&(!isR()||+pivot.value!==255)?model.w*Math.SQRT2:model.w);
+  }
+  function snapshot(){
+   return {rows,src:src.value,k:+num.value,pivot:+pivot.value,min:+min.value,kind:el('kind').value,
+    holes:el('holes').checked,turn,pick:pick.selectedIndex,view:[zoom,dx/pixelScale(),dy/pixelScale()],
+    layers:layers.map(l=>({on:l.on.checked,follow:l.follow.value,n:+l.value.value,q:+l.angle.value}))};
+  }
+  function restore(v){
+   src.value=v.src;num.value=v.k;pivot.value=v.pivot;min.value=v.min;
+   el('kind').value=v.kind;el('holes').checked=v.holes;turn=v.turn;
+   layers.forEach((l,i)=>{
+    const item=v.layers[i];
+    l.on.checked=item.on;l.follow.value=item.follow;l.value.value=item.n;l.angle.value=item.q;
+   });
+   zoom=v.view?.[0]??1;dx=dy=0;
+   build(v.pick);
+   if(v.view){
+    dx=v.view[1]*pixelScale();dy=v.view[2]*pixelScale();draw();
+   }
+  }
   function stop(){
    clearInterval(timer);timer=0;
    el('play').firstChild.textContent='▶ Пуск';
@@ -153,7 +309,19 @@ const kvFour=(()=>{
    turn=true;el('kind').value='gap';el('holes').checked=true;
    zoom=1;dx=dy=0;build();
   }
-  function build(){
+  function build(index=0,fromPlayer=false){
+   if(draft&&!fromPlayer){
+    const end=isR()?512:limit;
+    num.max=end;
+    let lastDrawn;
+    transport.bind(end,read(num),(k,running)=>{
+     num.value=k;
+     el('play').firstChild.textContent=running?'Ⅱ Пауза':'▶ Пуск';
+     if(lastDrawn!==k)build(index,true);
+     lastDrawn=k;index=0;
+    });
+    return;
+   }
    const r=isR(),height=r?511:rows;
    num.max=r?512:limit;num.value=read(num);
    pivot.max=height-1;pivot.value=read(pivot);
@@ -172,13 +340,7 @@ const kvFour=(()=>{
    });
    model=combine(frames,+pivot.value,+min.value);
    const {mask,ink,counts,w,tips,squares,max}=model;
-   image.width=image.height=w;
-   const pixels=ic.createImageData(w,w),rgba=pixels.data;
-   for(let i=0;i<ink.length;i++)if(ink[i]){
-    const m=mask[i],c=palette[(m&1)+(m>>1&1)+(m>>2&1)+(m>>3)];
-    rgba[4*i]=c>>16;rgba[4*i+1]=c>>8&255;rgba[4*i+2]=c&255;rgba[4*i+3]=255;
-   }
-   ic.putImageData(pixels,0,0);
+   raster(image,model);
    el('counts').replaceChildren(...colors.slice(1).map((color,i)=>{
     const s=document.createElement('span');s.style.color=color;
     s.textContent=(i+1)+' × 1  ·  '+fmt(counts[i+1]);return s;
@@ -192,7 +354,7 @@ const kvFour=(()=>{
    squares.forEach(({boundary,d},i)=>pick.add(new Option('№ '+(i+1)+'  ·  '+boundary+' / '+4*Math.abs(d)+' узлов',i)));
    pick.disabled=el('left').disabled=el('right').disabled=!squares.length;
    el('hover').textContent='';
-   select(0);
+   select(index);
   }
   function select(index){
    const s=model.squares;
@@ -207,7 +369,7 @@ const kvFour=(()=>{
    const width=canvas.clientWidth,height=canvas.clientHeight,dpr=window.devicePixelRatio||1;
    canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
    const {w,tips,squares}=model;
-   const scale=Math.max(1,Math.min(width-26,height-68))*zoom/(turn&&(!isR()||+pivot.value!==255)?w*Math.SQRT2:w);
+   const scale=pixelScale();
    ctx.scale(dpr,dpr);ctx.translate(width/2+dx,height/2-14+dy);
    if(turn)ctx.rotate(Math.PI/4);
    el('turn').setAttribute('aria-pressed',turn);
@@ -258,6 +420,7 @@ const kvFour=(()=>{
   click('minus',()=>{stop();step(-1)});click('plus',()=>{stop();step(1)});
   click('zero',()=>{stop();num.value=0;build()});
   click('play',()=>{
+   if(draft)return transport.play();
    if(timer)return stop();
    if(+num.value===+num.max){num.value=0;build()}
    el('play').firstChild.textContent='Ⅱ Пауза';timer=setInterval(()=>step(1),800);
@@ -271,7 +434,14 @@ const kvFour=(()=>{
   });
   click('prevset',()=>setup('prev'));
   click('turn',()=>{turn=!turn;draw()});
-  click('back',()=>dialog.close());click('in',()=>magnify(1.5));click('out',()=>magnify(1/1.5));click('fit',fit);
+  click('example',()=>{stop();restore({...example(),rows})});
+  click('transfer',()=>{
+   if(draft)transport.pause();else stop();
+   const url=new URL(draft?'../issledovanie/kvadrotron/index.html?v=173#four45':'../../mayatnik/romb-2.html?v=1255',location.href);
+   url.searchParams.set('four',JSON.stringify(snapshot()));
+   window.open(url.href,'_blank','noopener');
+  });
+  click('back',()=>draft?close():dialog.close());click('in',()=>magnify(1.5));click('out',()=>magnify(1/1.5));click('fit',fit);
   click('left',()=>select(pick.selectedIndex-1));click('right',()=>select(pick.selectedIndex+1));
   listen(pick,'change',()=>select(pick.selectedIndex));
   listen(el('holes'),'change',draw);
@@ -294,16 +464,45 @@ const kvFour=(()=>{
   });
   listen(dialog,'keydown',e=>{
    e.stopPropagation();
+   if(draft&&e.key==='Escape'){e.preventDefault();close();return}
    if(e.key==='Enter'&&e.target.matches('input'))e.target.blur();
    if(!e.target.matches('input,select')&&['ArrowLeft','ArrowRight'].includes(e.key)){
     e.preventDefault();stop();step(e.key==='ArrowLeft'?-1:1);
    }
   });
   const observer=new ResizeObserver(draw);
-  listen(dialog,'close',()=>{stop();observer.disconnect();ctrl.abort();canvas.width=1;controls.replaceChildren()});
-  dialog.showModal();src.value=direction;num.value=n;
-  setup(preset==='#four45'?'first':preset==='#fourpm'?'pm':'prev');
+  function close(){
+   stop();observer.disconnect();ctrl.abort();canvas.width=1;dialog.replaceChildren();
+   if(draft)transport.release();
+  }
+  if(draft){
+   listen(dialog,'keydown',e=>{
+    if(e.code==='Space'&&!e.target.matches('button,select,input,a')){
+     e.preventDefault();transport.play();
+    }
+   });
+   el('back').querySelector('span').textContent='← К полю';
+   el('transfer').querySelector('span').textContent='В Кватроскоп ↗';
+   el('transfer').title='Продолжить работу с этими слоями в Кватроскопе';
+   el('guide').href='../issledovanie/kvadrotron-guide.html#four';
+  }else{
+   listen(dialog,'close',close);
+   dialog.showModal();
+  }
+  src.value=direction;num.value=n;
+  if(initial)restore(initial);
+  else setup(preset==='#four45'?'first':preset==='#fourpm'?'pm':'prev');
   observer.observe(canvas);
+  return {close};
  }
- return mount;
+ // Растр заготовки строится из тех же знаковых кадров, только при показе карточки.
+ function preview(canvas){
+  const v=example(),a=rhomb(1,triangles)(v.k),b=rhomb(-1,triangles)(v.k);
+  const model=combine(v.layers.map(l=>({...l,f:l.n<0?b:a})),v.pivot,v.min);
+  const image=document.createElement('canvas');raster(image,model);
+  const ctx=canvas.getContext('2d'),w=canvas.width;
+  ctx.fillStyle='#04090e';ctx.fillRect(0,0,w,w);
+  ctx.translate(w/2,w/2);ctx.rotate(Math.PI/4);ctx.drawImage(image,-w/2,-w/2,w,w);
+ }
+ return Object.assign(mount,{pendulum,decode,example,preview,presetId});
 })();

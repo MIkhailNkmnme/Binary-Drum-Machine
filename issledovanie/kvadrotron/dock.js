@@ -6,40 +6,7 @@ const kvDock=(()=>{
  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const key=(x,y)=>y*16384+x;
  const names=['Слева','Снизу','Справа','Отражение'];
- // h(r,c) — наибольшее число нулевых рядов с концом в (r,c).
- // Если треугольник вложен в больший, он вложен и в один из трёх
- // треугольников с концом на следующей строке. Пропускаем эти копии.
- function triangles({W,H,val},anchor){
-  let prev=new Uint16Array(W+2),line=new Uint16Array(W+2);
-  const holes=[];
-  for(let r=0;r<=H;r++){
-   line.fill(0);
-   if(r<H)for(let c=1;c<=W;c++)if(val[r*W+c-1]===0)
-    line[c]=1+Math.min(prev[c-1],prev[c],prev[c+1]);
-   for(let c=1;c<=W;c++){
-    const h=prev[c];
-    if(h<2||Math.max(line[c-1],line[c],line[c+1])>h)continue;
-    holes.push({x:c-1-anchor,top:r-h,h});
-   }
-   [line,prev]=[prev,line];
-  }
-  return holes.sort((a,b)=>b.h-a.h||a.top-b.top||a.x-b.x);
- }
- // Размер окна не влияет на координаты. При перемотке назад повторяем
- // ходы от пустого поля. Кэш содержит только кадры рядом с окном.
- function pendulum(rows,limit,direction='pend'){
-  const {W,anchor}=MAYATNIK.geometry(direction,limit,rows),cache=new Map();
-  let f,at=0;
-  return n=>{
-   if(cache.has(n))return cache.get(n);
-   if(!f||n<at){f=MAYATNIK.field(W,rows,'empty');at=0}
-   while(at<n)MAYATNIK.cone(f,anchor+MAYATNIK.offset(direction,at++),rows);
-   const frame={n,direction,W,anchor,H:rows,val:f.val.slice(),holes:triangles(f,anchor)};
-   cache.set(n,frame);
-   if(cache.size>12)cache.delete(cache.keys().next().value);
-   return frame;
-  };
- }
+ const {pendulum}=kvFour;
  function match(frame,layers,min,outer,bottom){
   const points=new Map(),links=new Set();
   const holes=frame.holes.filter(h=>h.h>=min&&(bottom||h.top+h.h<frame.H)).map(({x,top,h})=>{
@@ -391,7 +358,7 @@ const kvDock=(()=>{
   function openFour(preset){
    pause();
    const f=results[active]?.frame;
-   kvFour(document.getElementById('kv-four'),{rows,streams,triangles,limit,preset,
+   kvFour(document.getElementById('kv-four'),{rows,streams,limit,preset,
     n:preset?3:(f?.n??+start.value),direction:f?.direction||(direction.value==='pendR'?'pendR':'pend')});
   }
   listen(el('four'),'click',()=>openFour());

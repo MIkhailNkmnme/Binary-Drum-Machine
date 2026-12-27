@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.172</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.173</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
   <link rel="stylesheet" href="kvadrotron.css?v=167">
-  <script defer src="catalog.js?v=172"></script>
+  <script defer src="catalog.js?v=173"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -21,11 +21,11 @@
   <script defer src="premiere.js?v=168"></script>
   <link rel="stylesheet" href="levels.css?v=169">
   <script defer src="levels.js?v=169"></script>
-  <link rel="stylesheet" href="dock.css?v=172">
+  <link rel="stylesheet" href="dock.css?v=173">
   <script defer src="../../mayatnik/mayatnik-core.js?v=170"></script>
-  <link rel="stylesheet" href="four.css?v=172">
-  <script defer src="four.js?v=172"></script>
-  <script defer src="dock.js?v=172"></script>
+  <link rel="stylesheet" href="four.css?v=173">
+  <script defer src="four.js?v=173"></script>
+  <script defer src="dock.js?v=173"></script>
   <script defer src="kvadrotron.js?v=170"></script>
   <script defer src="panels.js?v=167"></script>
   <link rel="stylesheet" href="spiral.css?v=167">
@@ -35,7 +35,7 @@
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.172</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.173</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
       <button type="button" class="btn gz-hx" data-mode="grid" aria-label="Таблица" aria-pressed="true">Таблица</button>
@@ -274,10 +274,10 @@
     </details>
     <a href="?v=167#spiral/serp/40/820/both/0" target="_blank" rel="noopener">Спираль · Своя последовательность и шесть заготовок Серпинского ↗</a>
     <a href="../filmoskop/index.html?v=1" target="_blank" rel="noopener">Зеркалиус · Фильмоскоп · 01 · Девять уровней ромба ♫ ↗</a>
-    <a href="?v=172#four45" target="_blank" rel="noopener">Вместе 4 · Квадрат из дыр ↗</a>
-    <a href="?v=172#fourpm" target="_blank" rel="noopener">Ромб-2 · +3 и −3 ↗</a>
-    <a href="?v=172#dock35" target="_blank" rel="noopener">Кадры 3 и 5 · ЛевПрав и ПравЛев до нуля ↗</a>
-    <a href="?v=172#dock" target="_blank" rel="noopener">Стыковка · Дыры Маятника и кубы ромба ↗</a>
+    <a href="?v=173#four45" target="_blank" rel="noopener">Вместе 4 · Квадрат из дыр ↗</a>
+    <a href="?v=173#fourpm" target="_blank" rel="noopener">Ромб-2 · +3 и −3 ↗</a>
+    <a href="?v=173#dock35" target="_blank" rel="noopener">Кадры 3 и 5 · ЛевПрав и ПравЛев до нуля ↗</a>
+    <a href="?v=173#dock" target="_blank" rel="noopener">Стыковка · Дыры Маятника и кубы ромба ↗</a>
     <a href="?v=169#levels9" target="_blank" rel="noopener">9 уровней · Окно кадров и высота единиц ↗</a>
     <a href="?v=168#premiere" target="_blank" rel="noopener">♫ Премьера · Девять уровней ромба · 36 секунд ↗</a>
     <a href="../kvadrotron-rhomb.html?v=3" target="_blank" rel="noopener">Ромб в 3D · 384 + 383 ряда · Ходы единиц ↗</a>
@@ -974,64 +974,14 @@
     <div data-tracks></div>
   </footer>
 </dialog>
-<dialog id="kv-four" aria-label="Вместе 4 · Углы квадратов">
-  <header>
-    <button class="gz-hx" data-back><span>← Стыковка</span></button>
-    <strong>Вместе 4</strong>
-    <button class="gz-hx" data-first><span>Первая дырка</span></button>
-    <button class="gz-hx" data-pm><span>Ромб-2 · +3 / −3</span></button>
-    <button class="gz-hx" data-pair title="Только два кадра Ромба-2 на одной оси"><span>+К / −К без поворота слоёв</span></button>
-    <button class="gz-hx" data-prevset><span>Серп · К и К−1</span></button>
-    <button class="gz-hx" data-same><span>Один кадр × 4</span></button>
-    <a href="../kvadrotron-guide.html#four" target="_blank" rel="noopener">Как считаем ↗</a>
-  </header>
-  <section>
-    <canvas aria-label="Четыре слоя и углы треугольных дыр"></canvas>
-    <output data-hover></output>
-    <div data-tools>
-      <button class="gz-hx" data-turn aria-pressed="true" title="Повернуть всю сборку на 45°"><span>+45°</span></button>
-      <button class="gz-hx" data-out aria-label="Уменьшить"><span>−</span></button>
-      <button class="gz-hx" data-fit><span>Вписать</span></button>
-      <button class="gz-hx" data-in aria-label="Увеличить"><span>+</span></button>
-    </div>
-  </section>
-  <aside>
-    <div class="fk-row">
-      <select data-src aria-label="Построение"><option value="pend">Маятник · ЛевПрав</option><option value="pendR">Маятник · ПравЛев</option><option value="romb">Ромб-2 · N = 512</option></select>
-      <label>Ряд оси <input type="number" data-pivot min="0" title="Ряд центра поворота от нуля"></label>
-    </div>
-    <div class="fk-row">
-      <button class="gz-hx" data-zero title="Вернуться на пустое поле"><span>↤ 0</span></button>
-      <button class="gz-hx" data-minus aria-label="Шаг назад"><span>‹</span></button>
-      <label>К <input type="number" data-n min="0" aria-label="Текущий кадр"></label>
-      <button class="gz-hx" data-plus aria-label="Шаг вперёд"><span>›</span></button>
-      <button class="gz-hx" data-play><span>▶ Пуск</span></button>
-    </div>
-    <div data-layers></div>
-    <div data-counts></div>
-    <div class="fk-row">
-      <label><input type="checkbox" data-holes checked> Дыры от</label>
-      <input type="number" min="2" data-min aria-label="Минимальная высота дыры">
-      <select data-kind aria-label="Тип дыры"><option value="gap">Просветы</option><option value="bits">Только нули</option></select>
-    </div>
-    <output data-report></output>
-    <div class="fk-row">
-      <button class="gz-hx" data-left aria-label="Предыдущий квадрат"><span>‹</span></button>
-      <select data-pick aria-label="Выделить квадрат"></select>
-      <button class="gz-hx" data-right aria-label="Следующий квадрат"><span>›</span></button>
-    </div>
-    <output data-detail></output>
-    <p>Цвет клетки показывает число единиц. Серый — только нули, чёрный — пусто. Линии соединяют концы дыр четырёх направлений. Зелёный контур означает сплошную границу из единиц, жёлтый — с пропусками.</p>
-    <p>Углы слоёв заданы до общего поворота. Колесо меняет масштаб, перетаскивание двигает поле.</p>
-  </aside>
-</dialog>
+<dialog id="kv-four" aria-label="Вместе 4 · Углы квадратов"></dialog>
 <dialog id="kv-dock" aria-label="Стыковка Маятника и Кватроскопа">
   <header>
     <button class="gz-hx" data-back title="Вернуться к построению (Esc)"><span>← Назад</span></button>
     <strong>Стыковка</strong>
     <button class="gz-hx" data-four aria-haspopup="dialog" aria-controls="kv-four"><span>Вместе 4</span></button>
     <output data-source></output>
-    <a href="index.html?v=172#dock" target="_blank" rel="noopener">Все 9 · 384 ряда ↗</a>
+    <a href="index.html?v=173#dock" target="_blank" rel="noopener">Все 9 · 384 ряда ↗</a>
     <a href="../kvadrotron-guide.html#dock" target="_blank" rel="noopener">Как считаем ↗</a>
   </header>
   <div data-controls>
