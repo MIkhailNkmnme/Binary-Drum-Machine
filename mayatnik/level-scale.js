@@ -848,7 +848,7 @@
           <button type="button" data-depth-mode="decrement" title="При выходе число уменьшается на 1. В клетке остаётся бит его чётности">−1</button>
           <button type="button" data-depth-mode="split" title="Нижняя 1 уходит влево, верхний 0 даёт две единицы">Деление 0</button>
           <button type="button" data-depth-mode="right" title="Если прямо над 1 стоит 0, единица уходит вправо, ноль спускается на её место">1 вправо</button>
-          <button type="button" data-depth-mode="down" title="Если над 1 стоит 1, нижняя единица уходит вниз и оставляет 0">1 вниз</button>
+          <button type="button" data-depth-mode="down" title="При двух единицах нижняя идёт вниз, оставляет 0 и на следующем ходу идёт вправо">1 вниз</button>
           <button type="button" data-depth-mode="chain" title="Прежний захват +1 · 1 → 01 → 011 → 0111">Цепочка</button>
         </div>
         <div class="ls-direction">
@@ -905,22 +905,48 @@
     let turns=clamp(Math.trunc(Number(query?.get('excelTurns'))||scale.settings().n),Math.max(1,turn),maxTurns);
     const useTurns=()=>mode==='all'||mode==='chain'||mode==='queue'||mode==='decrement';
     const pairMode=kind=>kind==='split'||kind==='right'||kind==='down';
-    const phaseNames=()=>['До хода','Выход 1',mode==='right'?'0 вниз':mode==='down'?'След 0':'Деление 0'];
-    // Один ход пары. Пустое место не создаёт кубик с числом 0.
-    function movePair(upper,lower,phase){
-      if(lower===1&&phase){
-        if(upper===0)return [[0,0,phase===2?1:0,0],[1,1,1,1]];
-        if(upper===1){
-          const cells=[[0,0,0,1],[1,0,2,1]];
-          if(phase===2)cells.push([2,0,1,0]);
-          return cells;
-        }
+    const phaseNames=()=>mode==='down'?['Старт','1 ↓','След 0','1 →','0 ↓']:
+      ['До хода','Выход 1',mode==='right'?'0 вниз':'Деление 0'];
+    // [идентификатор, X, Y, бит]. Свободная клетка не входит в массив.
+    function pairFrames(upper){
+      let cells=[[0,0,0,upper],[1,0,1,1]];
+      const frames=[cells];
+      for(;;){
+        const [,x,y]=cells.find(([id])=>id===1);
+        const above=cells.find(([,u,v])=>u===x&&v===y-1);
+        if(!above)break;
+        const down=above[3]===1,tx=x+Number(!down),ty=y+Number(down);
+        if(cells.some(([,u,v])=>u===tx&&v===ty))break;
+        cells=cells.map(p=>p[0]===1?[1,tx,ty,1]:p);
+        frames.push(cells);
+        cells=down?[...cells,[cells.length,x,y,0]]:cells.map(p=>p===above?[p[0],x,y,0]:p);
+        frames.push(cells);
       }
-      return [[0,0,0,upper],[1,0,1,lower]];
+      return frames;
     }
-    let splitPhase=clamp(Math.trunc(Number(query?.get('excelPhase')??2)||0),0,2);
+    const paths={down:pairFrames(1),right:pairFrames(0)};
+    const pairEnd=()=>paths[mode]?paths[mode].length-1:2;
+    let splitPhase=clamp(Math.trunc(Number(query?.get('excelPhase')??(paths[mode]?0:2))||0),0,pairEnd());
+    let transition=null;
+    function visiblePhase(){
+      if(!transition)return splitPhase;
+      const {from,to,start}=transition;
+      const t=clamp((performance.now()-start)/(370*Math.abs(to-from)),0,1);
+      if(t>=1){transition=null;return to;}
+      schedule();
+      return from+(to-from)*t;
+    }
+    function pairAt(kind,phase){
+      const frames=paths[kind],lo=Math.floor(phase),t=phase-lo;
+      if(!t)return frames[lo];
+      // Между фазами смещаются только существующие кубики. След возникает в конце фазы.
+      return frames[lo].map(([id,x,y,bit])=>{
+        const [,u,v]=frames[lo+1].find(p=>p[0]===id);
+        return [id,x+(u-x)*t,y+(v-y)*t,bit];
+      });
+    }
     const currentStep=()=>pairMode(mode)?splitPhase:useTurns()?turn:scale.settings().stage;
-    const lastStep=()=>pairMode(mode)?2:mode==='chain'?turns:useTurns()?scale.settings().n:scale.maxStage();
+    const lastStep=()=>pairMode(mode)?pairEnd():mode==='chain'?turns:useTurns()?scale.settings().n:scale.maxStage();
     const chainBit=i=>turn>0&&i===0?'0':'1';
     const queueX=i=>i>0&&i<=turn?(i%2?-1:1):0;
     function decrementPoint(i,k,flat){
@@ -940,11 +966,11 @@
       const tracks=[];
       for(const [index,col] of columns.entries()){
         col.section.hidden=!all&&index>=(split?3:mode==='flat'?1:2);
-        col.section.classList.toggle('ls-phase-current',split&&index===splitPhase);
+        col.section.classList.toggle('ls-phase-current',split&&index===(paths[mode]?1:splitPhase));
         if(col.section.hidden)continue;
         const kind=kindAt(index);
         const title=all?col.title:variants.find(item=>item.kind===kind).title;
-        const label=split?phases[index]:kind==='flat'?'Исходная · X':all?title:index===0?'Excel · X':'3D · '+title;
+        const label=paths[mode]?['Старт','Ход','Итог'][index]:split?phases[index]:kind==='flat'?'Исходная · X':all?title:index===0?'Excel · X':'3D · '+title;
         const key=mode+index,open=!folded.has(key);
         col.section.dataset.window=key;
         col.section.classList.toggle('ls-collapsed',!open);
@@ -956,12 +982,15 @@
         col.canvas.setAttribute('aria-label',label);
         col.note.hidden=!open||(!all&&!split);
         if(split){
-          col.note.textContent=(mode==='down'?['1 над 1','Нижняя 1 ушла вниз','1 · 0 · 1']:mode==='right'?['0 над 1','1 ушла вправо','Сверху пусто']:['0 над 1','1 ушла влево','Две новые 1'])[index];
+          const notes=mode==='down'?['1 над 1',Math.ceil(splitPhase/2)+' / 2 · '+phases[splitPhase],'Внизу 0 и 1']:
+            mode==='right'?['0 над 1',phases[splitPhase],'Сверху пусто']:['0 над 1','1 ушла влево','Две новые 1'];
+          col.note.textContent=notes[index];
           continue;
         }
         if(!all)continue;
         if(pairMode(kind)){
-          col.note.textContent=turn?'Ход 1 / 1 · готово':'Ход 0 / 1';
+          const count=kind==='down'?2:1;
+          col.note.textContent='Ход '+Math.min(turn,count)+' / '+count+(turn>=count?' · готово':'');
           continue;
         }
         const perTurn=kind==='decrement';
@@ -1104,7 +1133,7 @@
       input.disabled=trace.disabled=split;
       for(const button of panel.querySelectorAll('[data-view]'))button.disabled=mode==='flat';
       get('.ls-depth-help').textContent=mode==='flat'?'Колесо меняет масштаб · Стрелки меняют шаг':
-        mode==='down'?'Если над 1 стоит 1, нижняя единица уходит вниз и оставляет 0':
+        mode==='down'?'Ход 1 · Единица вниз, остаётся 0. Ход 2 · Единица вправо, ноль вниз. Кнопки фаз показывают части хода.':
         mode==='right'?'Только если 0 прямо над 1 · Единица вправо, ноль вниз · Сверху пусто':
         split?'Синяя 1 уходит влево · Зелёные единицы получены из 0 · Тяните для поворота':
         'Тяните для поворота · Колесо меняет масштаб · Наведите на число для сравнения';
@@ -1162,7 +1191,13 @@
     }
     function step(k){
       if(pairMode(mode)){
-        splitPhase=clamp(k,0,2);
+        const nextPhase=clamp(k,0,pairEnd());
+        if(paths[mode]){
+          folded.delete(mode+'1');
+          transition=nextPhase!==splitPhase&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+            ?{from:splitPhase,to:nextPhase,start:performance.now()}:null;
+        }
+        splitPhase=nextPhase;
         refresh();save();return;
       }
       if(useTurns()){
@@ -1173,12 +1208,37 @@
       followTurn=true;
       refresh();save();
     }
+    // Вдоль оси Y один верхний куб перекрывает колонку. Внизу те же клетки в плоскости XY.
+    function drawFront(ctx,cells,rows,w,h,top,pick,highlight){
+      const height=h-top;
+      const unit=Math.min(82,(height-30)/rows,(w-10)/2);
+      if(unit<4)return;
+      const left=w/2-unit,base=top+22+(height-22-unit*rows)/2;
+      ctx.save();
+      ctx.fillStyle='#0a1721';ctx.fillRect(0,top,w,height);
+      ctx.fillStyle='#a6c6da';ctx.font='600 11px system-ui';
+      ctx.fillText('Спереди',w/2,top+12,w-4);
+      ctx.strokeStyle='#426071';ctx.setLineDash([3,3]);ctx.lineWidth=1;
+      for(let r=0;r<rows;r++)for(let x=0;x<2;x++)ctx.strokeRect(left+x*unit,base+r*unit,unit,unit);
+      ctx.setLineDash([]);ctx.font='bold '+clamp(Math.floor(unit*.45),7,20)+'px monospace';
+      for(const [i,x,y,value] of cells){
+        const u=left+x*unit,v=base+y*unit,path=new Path2D();
+        path.rect(u,v,unit,unit);
+        ctx.fillStyle=i===highlight?'#ffe48c':!value?'#91a6b2':i===0?'#008a61':levelColors[0];
+        ctx.fill(path);ctx.strokeStyle='#081824';ctx.stroke(path);
+        ctx.fillStyle=i===highlight||!value?'#101820':'#fff';
+        ctx.fillText(String(value),u+unit/2,v+unit/2,unit*.85);
+        pick.push({i,path});
+      }
+      ctx.restore();
+    }
     function draw(){
       frame=0;
       if(!panel.open)return;
       const {n,stage:scaleStage}=scale.settings();
       const all=mode==='all',stage=all?Math.min(turn,scale.maxStage()):scaleStage;
       const half=Math.max(1,stage);
+      const live=paths[mode]?visiblePhase():0;
       for(const button of panel.querySelectorAll('[data-view]')){
         const [a,b]=views[button.dataset.view];
         button.setAttribute('aria-pressed',String(yaw===a&&pitch===b));
@@ -1189,7 +1249,7 @@
         const kind=kindAt(index),chain=kind==='chain',queue=kind==='queue',twist=twisted(kind);
         const decrement=kind==='decrement',split=pairMode(kind);
         const rows=kind==='down'?3:split?2:chain?1:n+1;
-        const origin=kind==='down'?0:kind==='right'? .5:split?-.5:chain?turn*focus:queue||decrement||!stage?0:.5;
+        const origin=paths[kind]?0.5:split?-0.5:chain?turn*focus:queue||decrement||!stage?0:.5;
         const hoveredKind=kindAt(hoverIndex);
         const highlight=hover!==null&&(hoveredKind==='chain')===chain&&(pairMode(hoveredKind))===split?hover:null;
         if(!w||!h)continue;
@@ -1200,13 +1260,17 @@
         ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
         ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
         const angle=flat?0:yaw,tilt=flat?0:pitch;
+        const frontInset=paths[kind]&&Math.abs(Math.cos(tilt))<1e-8;
+        const mainH=frontInset?h*.4:h;
+        const phase=paths[kind]?(all?Math.min(2*turn,paths[kind].length-1):[0,live,pairEnd()][index]):0;
+        const cells=paths[kind]?pairAt(kind,phase):null;
         const c=Math.cos(angle),s=Math.sin(angle),sp=Math.sin(tilt),cp=Math.cos(tilt);
         const axes=[[c,s*sp,s*cp],[0,cp,-sp],[-s,c*sp,c*cp]];
         const rx=split?1:decrement?(flat?turn+.5:1.5):chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
         const rz=flat?0:decrement?1.5:chain||queue||split ? .5:Math.floor(half/2)+.5;
         const width=2*(rx*Math.abs(c)+rz*Math.abs(s));
         const height=Math.max(1,rows)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
-        const unit=Math.min(split?120:70,Math.max(.001,(w-20)/width),Math.max(.001,(h-14)/height))*zoom;
+        const unit=Math.min(split?120:70,Math.max(.001,(w-20)/width),Math.max(.001,(mainH-14)/height))*zoom;
         const offset=split?(rows-1)/2:focus*(rows-1);
         const faces=cubeFaces(axes,unit);
         const points=[],pick=picks[index]=[];
@@ -1221,7 +1285,7 @@
           const {x,z}=decrement?decrementPoint(i,row,flat):
             chain?{x:i,z:0}:queue||split?{x:row,z:0}:excelPoint(row,flat,twist);
           const u=x-origin,v=chain?0:y-offset;
-          const px=w/2+(c*u-s*z)*unit,py=h/2+(v*cp+(s*u+c*z)*sp)*unit;
+          const px=w/2+(c*u-s*z)*unit,py=mainH/2+(v*cp+(s*u+c*z)*sp)*unit;
           if(px<-unit||px>w+unit||py<-unit||py>h+unit)return;
           const point={px,py,d:(s*u+c*z)*cp-v*sp,i,trail,value};
           if(!rays){points.push(point);return;}
@@ -1229,11 +1293,8 @@
           const old=rays.get(key);
           if(!old||(old.trail!==trail?old.trail:point.d>old.d))rays.set(key,point);
         }
-        if(kind==='right'||kind==='down'){
-          const phase=all?(turn?2:0):index;
-          for(const [id,x,y,value] of movePair(Number(kind==='down'),1,phase)){
-            if(value!=null)add(id,x,false,value,y);
-          }
+        if(cells){
+          for(const [id,x,y,value] of cells)add(id,x,false,value,y);
         }else if(split){
           // Both daughters share the upper zero's ID, but occupy different rows.
           const phase=all?(turn?2:0):index;
@@ -1303,12 +1364,13 @@
           ctx.globalAlpha=1;
           pick.push({i,path});
         }
+        if(frontInset)drawFront(ctx,cells,rows,w,h,mainH,pick,highlight);
       }
       drawMotion();
       const info=get('.ls-depth-status span'),kind=kindAt(hoverIndex);
       if(mode==='down'||(hover!==null&&kind==='down')){
-        info.textContent=hover===0?'Верхняя 1 остаётся на месте':hover===1?'Нижняя 1 уходит вниз':hover===2?'След 0':
-          ['Сверху 1, под ней 1','Между единицами пусто','Сверху вниз · 1 0 1'][splitPhase];
+        info.textContent=hover===0?'Верхняя 1 остаётся на месте':hover===1?'Нижняя 1 идёт вниз, затем вправо':hover===2?'0 спускается на место единицы':
+          ['Сверху 1, под ней 1','Между единицами пусто','Сверху вниз · 1 0 1','Нижняя 1 справа','Средняя клетка пуста · Внизу 0 и 1'][splitPhase];
       }else if(mode==='right'||(hover!==null&&kind==='right')){
         info.textContent=hover===1?'1 уходит на клетку вправо':hover===0?'0 опускается на место единицы':
           ['Сверху 0, снизу 1','1 справа, под нулём пусто','Сверху пусто · Снизу 0 и 1'][splitPhase];
@@ -1351,7 +1413,7 @@
     panel.onkeydown=e=>{
       if(e.target.tagName==='INPUT')return;
       if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
-        e.preventDefault();e.stopPropagation();stop();step(currentStep()+(e.key==='ArrowRight'?1:-1));
+        e.preventDefault();e.stopPropagation();stop();moveStep(e.key==='ArrowRight'?1:-1);
       }
     };
     input.onchange=()=>{
@@ -1364,11 +1426,18 @@
       sharedStep=currentStep();
       focus=.5;zoom=1;refresh();save();
     };
-    prev.onclick=()=>{stop();step(currentStep()-1);};
-    next.onclick=()=>{stop();step(currentStep()+1);};
+    function moveStep(direction){
+      const k=currentStep();
+      step(k+direction*(paths[mode]&&k%2===0?2:1));
+    }
+    prev.onclick=()=>{stop();moveStep(-1);};
+    next.onclick=()=>{stop();moveStep(1);};
     play.onclick=()=>{
       if(timer){stop();return;}
-      if(currentStep()===lastStep())step(0);
+      if(currentStep()===lastStep()){
+        step(0);
+        transition=null;
+      }
       play.textContent='Ⅱ';play.setAttribute('aria-label','Пауза');
       timer=setInterval(()=>{
         if(document.hidden)return;
@@ -1382,6 +1451,10 @@
       if(mode==='all'&&button.dataset.depthMode==='all'){
         columns.forEach((_,index)=>folded.delete('all'+index));
         motionEnabled=true;
+      }
+      transition=null;
+      if(button.dataset.depthMode!==mode&&pairMode(button.dataset.depthMode)){
+        splitPhase=button.dataset.depthMode==='split'?2:0;
       }
       mode=button.dataset.depthMode;
       if(useTurns()){
