@@ -1554,7 +1554,12 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       &:last-child canvas { cursor:grab; }
       &:last-child canvas:active { cursor:grabbing; }
     }
-    & .ls-depth-status { font-variant-numeric:tabular-nums; }
+    & .ls-round {
+      display:flex; align-items:center; gap:6px; font-variant-numeric:tabular-nums;
+      & input[type=range] { width:clamp(100px,18vw,260px); accent-color:var(--gold); }
+      & output { color:var(--gold); }
+    }
+    & .ls-depth-status { font-variant-numeric:tabular-nums; text-align:center; }
     & .ls-depth-status strong { color:var(--gold); }
     & .ls-depth-help { text-align:center; color:#9dbbcd; padding:4px; font-size:12px; }
     @media (max-width:680px) {
