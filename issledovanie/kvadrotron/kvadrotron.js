@@ -1,4 +1,4 @@
-// Кватроскоп v0.147 · таблица и пространственные проекции.
+// Кватроскоп v0.148 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -32,11 +32,18 @@ const spatialToggles=host.querySelectorAll('#sq-rotation-toggle');
 const fieldToggle=host.querySelector('#sq-scale-toggle');
 let shape=classic?'cross':'single',showAxes=true;
 const cubeView=()=>shape!=='layers';
+// Вариант 0.103 хранится как форма той же модели. У таблицы и 3D
+// остаются общими исходные биты, уровни, ряды, камера и текущий кадр.
+const legacy103=()=>shape==='cross103';
+const tableCross=()=>classic&&!legacy103();
+const crossShape=value=>value==='cross'||classic&&value==='cross103';
 const abcBar=host.querySelector('#sq-abcdef-pieces'),abcCount=host.querySelector('#sq-abcdef-count');
 const abcShape=value=>classic&&(value==='pyramid6'||value==='six');
 const abcActive=()=>abcShape(shape)&&mode!=='grid';
 const abcButtons=[];
 let abcMask=63,abcCache=null;
+// После просмотра ABCDEF вернуть высокую таблицу и её выбранные ряды.
+let tallRows=0,tallFilter=null;
 if(abcBar){
  const {pieceLetters,pieceColors}=kvCatalog.abcdef;
  for(const [i,letter] of [...pieceLetters].entries()){
@@ -602,7 +609,11 @@ const framePlay=host.querySelector('#sq-frame-play'),cycleButtons=host.querySele
 const advanceFrame=(step=frameStep)=>frameRange===8?(step+1)%8:nextFrame(step);
 const phaseOffset=()=>frameRange===4&&frameStep>=4?4:0;
 // Чёрный фон и показ одних единиц у 4×4 не меняют координаты уровня.
-const showOnesOnBlack=size=>allFrames||(!classic&&size===4);
+const showOnesOnBlack=size=>allFrames||(!tableCross()&&size===4);
+// В 0.103 уровень 4×4 с самого начала занимает четверть рамки
+// и гасит совпадения. Другие уровни начинают движение только при пуске.
+const movingLevel=size=>allFrames||legacy103()&&size===4;
+const unitQuarters=()=>allFrames||legacy103()&&faceBits;
 // Номер общего шага однозначно задаёт обе позиции даже при перемотке.
 function boardStep(phase,step=frameStep){
  if(walk==='alternate')return Math.floor((step+2-phase)/2);
@@ -610,28 +621,31 @@ function boardStep(phase,step=frameStep){
  return walk==='opposite'&&phase===2?-step:step;
 }
 const quarterAt=step=>(step%4+4)%4;
-const framePosition=phase=>allFrames?quarterAt(boardStep(phase)):0;
-const framePair=()=>framePosition(1)+4*framePosition(2);
+const framePosition=(size,phase)=>movingLevel(size)?quarterAt(boardStep(phase)):0;
+const framePair=size=>framePosition(size,1)+4*framePosition(size,2);
 // В Кватроскопе I бит с первого показа занимает одну из четырёх четвертей.
 // У Кватроскопа II осталась исходная целая единица до запуска кадров.
-const bitSpan=size=>!classic&&size===1&&!allFrames?1:size/2;
-const crossEdge=bitSpan;
-const cubeEdge=bitSpan;
+const bitSpan=size=>!tableCross()&&size===1&&!allFrames?1:size/2;
+// В исходном Квадротроне центр 1×1 берётся из целой ячейки,
+// а само ребро кубика в кресте всегда равно половине рамки.
+const cubeEdge=size=>legacy103()?size/2:bitSpan(size);
+const crossEdge=cubeEdge;
 const unitFramesOn=()=>!classic&&!allFrames;
 // В модели «Четверти» вначале есть только единица в нижней левой четверти.
 // Нули следа появляются лишь в посещённых четвертях.
 // Сначала собираем все назначения одного уровня, затем выводим результат.
 function frameWriter(size,span,showZeros,draw){
  // Шаг 0 в I содержит только единицы. Значения исходной таблицы не стираем.
- if(classic&&(!allFrames||frameStep===0))showZeros=false;
+ if(tableCross()&&(!allFrames||frameStep===0))showZeros=false;
+ const active=allFrames||movingLevel(size)&&frameStep>0;
  const plans=[null,...[1,2].map(phase=>{
-  const position=framePosition(phase),step=boardStep(phase);
-  const trail=allFrames&&showZeros?quarters.filter((q,i)=>i!==position&&
-   ((size>1&&i===2)||quarterAt(step<0?-i:i)<Math.abs(step))):[];
+  const position=framePosition(size,phase),step=boardStep(phase);
+  const trail=active&&showZeros?quarters.filter((q,i)=>i!==position&&
+   (((legacy103()||size>1)&&i===2)||quarterAt(step<0?-i:i)<Math.abs(step))):[];
   return {to:quarters[position],trail};
  })];
  // У размера 1 рамки не перекрываются. Координаты остальных кратны ½.
- const destinations=allFrames&&size>1?new Map():null;
+ const destinations=active&&size>1?new Map():null;
  function put(x,y,phase,bit){
   if(!destinations){draw(x,y,phase,bit);return}
   const key=2*y*4096+2*x,cell=destinations.get(key);
@@ -1133,7 +1147,7 @@ function copyLevels(){
 function syncTools(){
  syncMarks();syncFaceBits();
  fillPanel.toggleAttribute('data-no-fill',mode!=='grid'||solidBits||marksOnly);
- buildTools.hidden=mode==='grid'||shape!=='cross';
+ buildTools.hidden=mode==='grid'||!crossShape(shape);
  if(buildToggle.hidden!==buildTools.hidden)buildToggle.hidden=buildTools.hidden;
  const hideSection=mode==='grid'||!cubeView();
  if(sectionToggle.hidden!==hideSection)sectionToggle.hidden=hideSection;
@@ -1510,7 +1524,7 @@ function* squares(size,mask,first,last,raw=false,layout=frameLayout()){
  // Keep the first frame centred. Each tier grows symmetrically about that axis.
  const across=stepMode==='custom'?stepX:size/2;
  const down=stepMode==='custom'?stepY:stepMode==='full'?size:size/2;
- const top=size===2?0:1,anchored=(!raw||classic)&&size===2&&anchoredUnits();
+ const top=size===2?0:1,anchored=(!raw||tableCross())&&size===2&&anchoredUnits();
  for(let block=1;block<=rowLimit;block++){
   const phase=block%2?1:2;
   const y=top+(block-1)*down;
@@ -2217,7 +2231,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),gallery:gallerySnapshot()};
@@ -2407,7 +2421,7 @@ function wallsFromTable(layers){
  });
 }
 function spatialData(){
- if(classic){
+ if(tableCross()){
   const table=volumeFromTable();
   return table.walls??=wallsFromTable(table.layers);
  }
@@ -2431,7 +2445,7 @@ function reflectionFor(layers){
    const radius=cubeEdge(layer.size)*(Math.abs(a)+Math.abs(b)+Math.abs(c))/2;
    for(const p of layer.cubes){
     let edge=planeEdge*(a*p.x+b*p.y+c*p.z)+radius;
-    if(!classic&&allFrames&&!layer.unitBlock){
+    if(!tableCross()&&movingLevel(layer.size)&&!layer.unitBlock){
      // По горизонтали и вертикали берём границы всех четырёх положений.
      const dy=p.lower?1:-1;
      edge+=layer.size/4*(planeEdge*b*dy+Math.abs(b)+Math.abs(a-c));
@@ -2449,7 +2463,7 @@ function reflectionFor(layers){
 // Кадропуск делит исходную клетку на четыре позиции с ребром 1/2.
 // Сначала возвращаемся к центру клетки, затем раскладываем обе строки блока.
 function unitBlockLayer(source){
- const dots=[],shift=1/4;
+ const dots=[],shift=allFrames?1/4:0;
  const row=source.dots;
  for(let start=0,end;start<row.length;start=end){
   end=start+1;
@@ -2464,7 +2478,7 @@ function unitBlockLayer(source){
      const y=d.y-shift+(lower?-1:1)*(2*q.y+1)/4;
      // Двигается только единица. Введённый вручную ноль остаётся внизу слева.
      // null обозначает свободное место, у него есть только каркас.
-     const bit=slot===(d.bit?framePosition(d.phase):0)?d.bit:null;
+     const bit=slot===(d.bit?framePosition(1,d.phase):0)?d.bit:null;
      if(faceBits||bit===1)dots.push({x,y,bit,sourceBit:d.bit,phase:d.phase,band:d.band,lower});
     }
    }
@@ -2474,7 +2488,7 @@ function unitBlockLayer(source){
 }
 function extendLayer(layer){
  if(growDown&&layer.dots.length)layer=extendDown(layer);
- if(!classic&&allFrames&&layer.size===1)layer=unitBlockLayer(layer);
+ if(!tableCross()&&unitQuarters()&&layer.size===1)layer=unitBlockLayer(layer);
  crossCells(layer);
  return layer;
 }
@@ -2490,12 +2504,12 @@ function extendDown(layer){
  return {size:layer.size,dots};
 }
 function construct(original){
- const slot=allFrames?framePair():-1;
+ const slot=unitQuarters()?framePair(1):-1;
  if(!reflect&&!growDown&&slot<0){assembly=null;return original}
  if(assembly?.source===original&&assembly.slot===slot&&assembly.faceBits===faceBits)return assembly.list;
  const list=original.map(extendLayer);
  if(reflect&&mirrorBits&&mirrorBoards){
-  const mirror=classic?wallsFromTable(tableLayers(mirrorMasks,mirrorBoards)):
+  const mirror=tableCross()?wallsFromTable(tableLayers(mirrorMasks,mirrorBoards)):
    makeLayers(frameLayout(),sourceCounts(),rule.value,mirrorMasks,mirrorBoards);
   const copies=mirror.map(extendLayer);
   const transform=reflectionFor(list.concat(copies));
@@ -2521,8 +2535,8 @@ let placements=[],fieldParts=new Map(),partId=0,partsOpen=false;
 const placedCache=new WeakMap();
 function placedLayer(source,id,phase){
  const [ix,iy,iz]=placements[id],lower=id===2||id===3;
- const moving=!classic&&allFrames&&!source.branch&&!source.unitBlock;
- const frame=moving?framePosition(phase||1):0;
+ const moving=!tableCross()&&movingLevel(source.size)&&!source.branch&&!source.unitBlock;
+ const frame=moving?framePosition(source.size,phase||1):0;
  let cache=placedCache.get(source);
  if(!cache){cache=new Map();placedCache.set(source,cache)}
  const key=4*(3*id+phase)+frame,old=cache.get(key);
@@ -2560,7 +2574,7 @@ function placedLayers(original,main){
  function add(source,id,phase=0){
   // Каждой шахматке нужен свой перенос только при разных позициях.
   // Гашение общих ячеек происходит после обоих переносов в xorFrames.
-  if(!classic&&!phase&&!source.branch&&!source.unitBlock&&framePosition(1)!==framePosition(2)){
+  if(!tableCross()&&!phase&&!source.branch&&!source.unitBlock&&framePosition(source.size,1)!==framePosition(source.size,2)){
    add(source,id,1);add(source,id,2);return;
   }
   const layer=placedLayer(source,id,phase);
@@ -2588,10 +2602,12 @@ function placedLayers(original,main){
 const parityCache=new WeakMap(),partParityCache=new WeakMap();
 const cell3D=(size,x,y,z)=>size+':'+x+','+y+','+z;
 function xorFrames(layers,cache){
- if(!allFrames||!layers.length||classic&&frameStep===0)return layers;
+ const usesXor=layer=>movingLevel(layer.size)||layer.unitBlock;
+ if(!layers.length||tableCross()&&frameStep===0)return layers;
+ const first=layers.find(usesXor);
+ if(!first)return layers;
  // Между двумя стенками одной исходной пирамиды повторного XOR нет.
- if(classic&&layers.every(layer=>layer.partId===0))return layers;
- const first=layers[0];
+ if(tableCross()&&layers.every(layer=>layer.partId===0))return layers;
  // Общий столбец одной пары уже объединён в crossCells. После переноса
  // и отражения проверяем также совпадения между разными построениями.
  if(first.unitBlock&&layers.length===1)return layers;
@@ -2599,7 +2615,7 @@ function xorFrames(layers,cache){
  if(cached&&cached.filter===rowFilter&&cached.layers.length===layers.length&&
     layers.every((l,i)=>l===cached.layers[i]))return cached.result;
  const odd=new Map(),occupied=new Set();
- for(const layer of layers){
+ for(const layer of layers)if(usesXor(layer)){
   for(const d of layer.cubes){
    if(d.bit===null||!shownPoint(d))continue;
    const key=cell3D(layer.size,d.x,d.y,d.z);
@@ -2611,13 +2627,14 @@ function xorFrames(layers,cache){
  const placed=new Set();
  const result=[];
  for(const layer of layers){
+  if(!usesXor(layer)){result.push(layer);continue}
   const live=new Set();
   const cubes=[];
   for(const d of layer.cubes){
    if(!shownPoint(d))continue;
    const key=cell3D(layer.size,d.x,d.y,d.z);
    if(odd.get(key)===d)cubes.push(d);
-   else if((classic||layer.unitBlock)&&!odd.has(key)&&!placed.has(key)){
+   else if((tableCross()||layer.unitBlock)&&!odd.has(key)&&!placed.has(key)){
     if(d.bit===null&&occupied.has(key))continue;
     // Ноль на месте погашенных единиц, пустота остаётся пустотой.
     placed.add(key);
@@ -2740,13 +2757,13 @@ function scheduleSpace(){
 }
 // На уровне 1×1 координаты уже относятся к центрам кубиков.
 function crossX(layer,d){
- if(layer.single||classic&&!layer.branch)return d.x;
+ if(layer.single||tableCross()&&!layer.branch)return d.x;
  return d.x+(layer.size===1&&(!allFrames||layer.branch||layer.unitBlock)?0:layer.size/4);
 }
 // Обе стенки проходят через центр нижней левой четверти своей рамки.
 // Меняются координаты бита в стенке, сами плоскости остаются неподвижными.
 function crossColumn(layer){
- if(classic&&!layer.single&&!layer.branch)return -layer.size/4;
+ if(tableCross()&&!layer.single&&!layer.branch)return -layer.size/4;
  return layer.unitBlock?-1/4:0;
 }
 function crossPoint(layer,arm,x,y){
@@ -2758,21 +2775,21 @@ function crossCells(layer){
  const cubes=[];
  const column=crossColumn(layer);
  for(const d of layer.dots){
-  if(!classic&&showOnesOnBlack(layer.size)&&!layer.unitBlock&&!d.bit)continue;
+  if(!tableCross()&&showOnesOnBlack(layer.size)&&!layer.unitBlock&&!d.bit)continue;
   const x=crossX(layer,d);
   // В I общий бит уже взят из строки таблицы. В II действует XOR общих четвертей.
   // Пустая четверть остаётся каркасом, 0 ⊕ 0 и 1 ⊕ 1 дают ноль.
   const shared=layer.unitBlock&&x===column;
   const bit=shared&&d.bit!==null?0:d.bit;
   cubes.push({x,y:d.y,z:-column,phase:d.phase,bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower});
-  if(x!==column||(!classic&&!layer.unitBlock&&allFrames))cubes.push({x:column,y:d.y,z:-x,phase:d.phase,bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower});
+  if(x!==column||(!tableCross()&&!layer.unitBlock&&movingLevel(layer.size)))cubes.push({x:column,y:d.y,z:-x,phase:d.phase,bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower});
  }
  return layer.cubes=cubes;
 }
 // Сечения исходного креста уровня 2. Как в камере «Сверху», +X идёт
 // вправо, +Z вниз. Одна общая ячейка входит в обе строки осей.
 function showRowCrosses(){
- return classic&&!hideLeft&&!marksOnly&&!!(visibleMask(1)&~tableHidden[1]);
+ return tableCross()&&!hideLeft&&!marksOnly&&!!(visibleMask(1)&~tableHidden[1]);
 }
 function crossRows(){
  if(rowCrossCache?.step===frameStep)return rowCrossCache.rows;
@@ -2984,8 +3001,8 @@ function baseOrigin(){
  if(!cubeView())return figureShift.map(v=>-v);
  if(abcShape(shape))return [0,0,0];
  if(shape==='single')return [-1+bitSpan(1)/2,2-bitSpan(1)/2-halfHeight,0];
- const half=bitSpan(1)/2;
- const point=crossPoint({size:1,unitBlock:allFrames},0,-1+half,2-half-halfHeight);
+ const half=legacy103()&&unitQuarters()?1/4:bitSpan(1)/2;
+ const point=crossPoint({size:1,unitBlock:unitQuarters()},0,-1+half,2-half-halfHeight);
  return point.map((v,i)=>v+(placements[0]?.[i]??0)/2);
 }
 function pyramidOrigin(){
@@ -3714,7 +3731,7 @@ function branchLayer(spec){
    const a=j*step;
    dots.push({x:a-(size===1?0:size/4),y:b,phase,bit:1,band});
    place(a,b,0,phase);
-   if(j||allFrames)place(0,b,-a,phase);
+   if(j||movingLevel(size))place(0,b,-a,phase);
   }
  }
  return {size,spec,dots,cubes,transform,branch:true};
@@ -4055,7 +4072,7 @@ function chooseFace(hit){
   focusFace=true;zoomUI();scheduleSpace();
  }else{
   selectedFace=hit;
-  if(shape==='cross'&&fieldParts.has(layer.partId)){
+  if(crossShape(shape)&&fieldParts.has(layer.partId)){
    partId=layer.partId;partStatus.textContent='';
    if(partsOpen){
     updatePartControls();
@@ -5190,8 +5207,8 @@ function paintStrip(c,{sum,ones},size,phase,side,k,breadth,scale,color,bg){
 // до XOR, в разнесённых слоях сдвигаем центр единицы в плоскости XY.
 const displayLayers=Array.from({length:32},(_,i)=>i?new WeakMap():null);
 function displayLayer(layer,cross){
- if(classic)return layer;
- const move=cross?0:framePair();
+ if(tableCross())return layer;
+ const move=cross?0:framePair(layer.size);
  const onesOnly=solidBits||cross&&!!layer.unitBlock&&!faceBits;
  const cache=displayLayers[Number(onesOnly)+2*Number(move)];
  if(!cache)return layer;
@@ -5203,7 +5220,7 @@ function displayLayer(layer,cross){
  }else{
   const points=move?dots.map(d=>{
    if(!d.bit)return d;
-   const q=quarters[framePosition(d.phase)];
+   const q=quarters[framePosition(layer.size,d.phase)];
    return {...d,x:d.x+q.x*layer.size/2,y:d.y+q.y*layer.size/2};
   }):dots;
   const groups=[[],[],[],[]];
@@ -5367,8 +5384,8 @@ function paintSpace(state=cameraState()){
  if(!preview){
  if(source.length)originStep=figureStep(source);
  faceBitsButton.disabled=marksOnly||justCenters||!source.some(layer=>layer.size===1);
- if(cross&&!abc)updateText(justCenters?[]:list,state,classic?sourceCounts():original);
- faceBitsButton.setAttribute('aria-label',marksOnly?'Покажите кубики для цифр':faceBitsButton.disabled?'Включите уровень 1×1 для цифр' :classic?'Цифры на гранях 1×1':'Цифры на гранях 1×1 · Единица в блоке 2×2×2');
+ if(cross&&!abc)updateText(justCenters?[]:list,state,tableCross()?sourceCounts():original);
+ faceBitsButton.setAttribute('aria-label',marksOnly?'Покажите кубики для цифр':faceBitsButton.disabled?'Включите уровень 1×1 для цифр' :tableCross()?'Цифры на гранях 1×1':'Цифры на гранях 1×1 · Единица в блоке 2×2×2');
  if(cross||n<2){gapMotion=null;gapGuide.setAttribute('hidden','')}
  if(!cross||!n)updatePeriod(list);
  if(!cross||!section||!n)cutGuide.setAttribute('hidden','');
@@ -5377,7 +5394,7 @@ function paintSpace(state=cameraState()){
   const info=rowLimit>64?'ABCDEF · от 1 до 64 рядов':'Кубиков '+count+' · Общих '+abcShared;
   if(abcCount.textContent!==info)abcCount.textContent=info;
  }
- const modelName=abc?(shape==='six'?'ABCDEF · Шесть направлений':'ABCDEF · Пирамида'):single?'3D из таблицы':'Крест';
+ const modelName=abc?(shape==='six'?'ABCDEF · Шесть направлений':'ABCDEF · Пирамида'):single?'3D из таблицы':legacy103()?'Квадротрон 0.103':'Крест';
  const summary=cross?modelName+' · Уровней '+new Set(list.map(l=>l.size)).size+(marksOnly||justCenters?' · Центров ':' · Кубиков ')+count.toLocaleString('ru-RU'):
   'Слоёв '+n+' · Битов '+list.reduce((sum,l)=>sum+countShown(l.dots),0).toLocaleString('ru-RU');
  if(!pinch?.spatial)updateRail();
@@ -5697,12 +5714,13 @@ for(const b of shapeButtons)b.onclick=()=>{
  if(!result.hidden)setResult(false);
  const fromTable=mode==='grid';
  if(!fromTable&&shape===b.dataset.shape)return;
+ const changeModel=legacy103()!==(b.dataset.shape==='cross103');
  pauseSpin();
  pendingSnap=null;clearFace();
  if(fromTable)mode=lastSpatial;else keepViewScale();
  // Плоские ряды и обе стенки креста занимают разные габариты.
  // При смене геометрии заново вписываем её, если масштаб не закреплён.
- if(!viewLocked&&shape!==b.dataset.shape&&(abcShape(b.dataset.shape)||abcShape(shape)||b.dataset.shape==='single'||classic&&b.dataset.shape==='cross')){
+ if(!viewLocked&&shape!==b.dataset.shape&&(abcShape(b.dataset.shape)||abcShape(shape)||b.dataset.shape==='single'||changeModel||classic&&b.dataset.shape==='cross')){
   if(abcShape(b.dataset.shape)&&!abcShape(shape)&&mode!=='space'){
    mode='space';viewTurn=0;setDirection(exactViews.get('iso+-+'));
   }
@@ -5711,7 +5729,25 @@ for(const b of shapeButtons)b.onclick=()=>{
   }
   viewScale=lastFitScale=0;pan3.x=pan3.y=0;magnify=1;
  }
+ const enteringABC=abcShape(b.dataset.shape)&&!abcShape(shape);
+ const leavingABC=!abcShape(b.dataset.shape)&&abcShape(shape);
  shape=b.dataset.shape;
+ let resized=false;
+ if(enteringABC&&rowLimit>64){
+  tallRows=rowLimit;tallFilter=rowFilter?[...rowFilter]:null;
+  dimensions(7,null);resized=true;
+ }else if(leavingABC&&tallRows){
+  dimensions(tallRows,tallFilter);tallRows=0;tallFilter=null;resized=true;
+ }
+ if(changeModel){
+  branches=branches.map(layer=>branchLayer(layer.spec));
+  periodCache=textCache=null;
+ }
+ if(resized){
+  zx=mid;zy=0;
+  if(zoom)zoom=tableFitZoom();
+  syncFrames();build();
+ }else if(changeModel){syncFrames();renderFrames()}
  zoomUI();scheduleSpace();
  save();
 };
@@ -5922,7 +5958,7 @@ function zoomUI(){
  spaceMargin.hidden=!spatial&&!zoom;space.hidden=!spatial;zoomTools.hidden=spatial;
  syncTools();
  fieldToggle.toggleAttribute('hidden',spatial);
- for(const b of shapeButtons)b.setAttribute('aria-pressed',String(spatial&&b.dataset.shape===shape));
+ for(const b of shapeButtons)b.setAttribute('aria-pressed',String((spatial||legacy103())&&b.dataset.shape===shape));
  syncModeButtons();
  for(const b of choices.querySelectorAll('[data-direction]'))b.setAttribute('aria-pressed',String(b.dataset.direction===exactView?.key));
  tableJump.hidden=!!zoom;
@@ -6937,9 +6973,18 @@ function restore(state,useQuery=true){
  const n=state?.modelContent?.level,data=state?.privateContent?.changes;
  level=Number.isInteger(n)&&n>=0&&n<=5?n:0;
  const m={...state?.modelContent};
+ const requested=useQuery?new URLSearchParams(location.search).get('view'):null;
+ if(requested==='single')Object.assign(m,{mode:'space',shape:'single',magnify:1,fold:false,overview:false});
+ if(crossShape(requested)||requested==='layers'){
+  Object.assign(m,{mode:'top',shape:requested,magnify:1,fold:false,overview:false});
+ }
+ if(requested==='diamond')Object.assign(m,{mode:'diamond',shape:abcShape(m.shape)||crossShape(m.shape)?m.shape:'single',showAxes:true,magnify:1,fold:false,overview:false});
+ const direction=Object.hasOwn(quickViews,requested)?quickViews[requested]:requested?.replaceAll(' ','+');
+ if(exactViews.has(direction))Object.assign(m,{mode:'space',shape:abcShape(m.shape)||crossShape(m.shape)?m.shape:'single',direction,magnify:1,fold:false,overview:false});
+ // Восстанавливаем геометрию до расчёта добавленных пирамид и среза.
+ shape=abcShape(m.shape)||crossShape(m.shape)||['single','layers'].includes(m.shape)?m.shape:classic?'cross':'single';
  leftState(m.hideLeft===true);
  dimensions(Number.isInteger(m.rowLimit)&&m.rowLimit>=1&&m.rowLimit<=512?m.rowLimit:256,m.visibleRows);
- const requested=useQuery?new URLSearchParams(location.search).get('view'):null;
  pendingSnap=null;exactView=null;restoreGallery(state?.gallery);
  restoreFaceFills(m);restoreTools(m);
  for(let i=0;i<3;i++)figureShift[i]=Number.isFinite(m.figureShift?.[i])&&Math.abs(m.figureShift[i])<=1e6?m.figureShift[i]:0;
@@ -6948,13 +6993,6 @@ function restore(state,useQuery=true){
   dest.y=Number.isFinite(source?.y)?source.y:0;
  }
  picked=[0,1].map(i=>Number.isInteger(m.picked?.[i])?m.picked[i]:1);
- if(requested==='single')Object.assign(m,{mode:'space',shape:'single',magnify:1,fold:false,overview:false});
- if(requested==='cross'||requested==='layers'){
-  Object.assign(m,{mode:'top',shape:requested,magnify:1,fold:false,overview:false});
- }
- if(requested==='diamond')Object.assign(m,{mode:'diamond',shape:abcShape(m.shape)?m.shape:m.shape==='cross'?'cross':'single',showAxes:true,magnify:1,fold:false,overview:false});
- const direction=Object.hasOwn(quickViews,requested)?quickViews[requested]:requested?.replaceAll(' ','+');
- if(exactViews.has(direction))Object.assign(m,{mode:'space',shape:abcShape(m.shape)?m.shape:m.shape==='cross'?'cross':'single',direction,magnify:1,fold:false,overview:false});
  if(requested)centerField(pan3);
  mode=validMode(m?.mode);
  lastSpatial=mode==='grid'?validMode(m.lastSpatial):mode;
@@ -6968,7 +7006,8 @@ function restore(state,useQuery=true){
  diamondBelow=m.diamondBelow===true;
  viewTurn=readTurn(m.viewTurn);
  showAxes=m.showAxes!==false;
- shape=abcShape(m.shape)||['single','layers','cross'].includes(m.shape)?m.shape:classic?'cross':'single';
+ tallRows=abcShape(shape)&&Number.isInteger(m.tallRows)&&m.tallRows>64&&m.tallRows<=512?m.tallRows:0;
+ tallFilter=tallRows&&Array.isArray(m.tallFilter)?m.tallFilter.filter(r=>Number.isInteger(r)&&r>0&&r<=tallRows):null;
  abcMask=Number.isInteger(m.abcMask)&&m.abcMask>=0&&m.abcMask<=63?m.abcMask:63;
  yaw=Number.isFinite(m?.yaw)?m.yaw:-.73;
  pitch=Number.isFinite(m?.pitch)?m.pitch:.47;

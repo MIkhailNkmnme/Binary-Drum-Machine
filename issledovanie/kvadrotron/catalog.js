@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=147':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=148':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -66,7 +66,7 @@ const kvCatalog=(()=>{
    for(const [k,v] of Object.entries(m)){
     if(['pan2','pan3'].includes(k)){
      if(!Number.isFinite(v?.x)||!Number.isFinite(v?.y))throw Error();
-    }else if(['picked','frameMasks','faceFills','scroll','mirrorMasks','visibleRows','branches','snapLine','placements','spinBasis','figureShift','originSteps'].includes(k)){
+    }else if(['picked','frameMasks','faceFills','scroll','mirrorMasks','visibleRows','tallFilter','branches','snapLine','placements','spinBasis','figureShift','originSteps'].includes(k)){
      if(!Array.isArray(v)||!v.every(Number.isFinite))throw Error();
     }else if(!['number','string','boolean'].includes(typeof v))throw Error();
    }
@@ -81,11 +81,22 @@ const kvCatalog=(()=>{
   stepMode:'half',rule:'parity',frameMasks:[0,3,0,0,0,0,0,0,0],target:2,
   direction:'',yaw:-.42,pitch:.38,showAxes:false,faceOpacity:1,
   zoom:Math.max(1,Math.min(48,Math.floor((innerWidth-160)/8),Math.floor((innerHeight-160)/5)))};
- const examples=[...(classic?['#abcdef','#abcdef-six']:[]),'#cross2','#table2','#direct2','#rowCross2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ // В восьми масках старого файла первый размер 2×2. Сейчас начинаем с 1×1.
+ const start103={...classicStart,shape:'cross103',rowLimit:256,frameMasks:[0,3,3,3,3,3,0,0,0],
+  right:false,left:true,target:32,showAxes:true,yaw:-.73,pitch:.47,
+  zoom:Math.max(1,Math.min(48,Math.floor((innerWidth-36)/521),Math.floor((innerHeight-144)/257)))};
+ const examples=[...(classic?['#abcdef','#abcdef-six','#k103','#k103-table','#k103-7']:[]),'#cross2','#table2','#direct2','#rowCross2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'rainbow'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
     frameMasks:[3,0,0,0,0,0,0,0],stepMode:'half',rule:'any',showAxes:true,faceOpacity:1}}};
+  if(['#k103','#k103-table','#k103-7'].includes(location.hash)){
+   const small=location.hash==='#k103-7',table=location.hash==='#k103-table';
+   initial.name='Квадротрон 0.103 · '+(table?'Таблица':'Крест')+' · '+(small?7:256);
+   initial.build.modelContent=small?{...start103,rowLimit:7,frameMasks:classicStart.frameMasks,target:2,zoom:classicStart.zoom}
+    :{...start103,mode:table?'grid':'space'};
+   initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
+  }
   if(location.hash==='#abcdef'||location.hash==='#abcdef-six'){
    const six=location.hash==='#abcdef-six',params=new URLSearchParams(location.search);
    const rows=Number(params.get('rows')),letters=params.get('pieces')||'ABCDEF';
@@ -236,7 +247,7 @@ const kvCatalog=(()=>{
   if(performance.getEntriesByType('navigation')[0]?.type==='reload'&&record?.url===location.href&&record.state?.build)
    resume=record.state;
  }catch{}
- const api={classic,classicStart,namespace,initial,resume,start:resume??initial,positions:{}};
+ const api={classic,classicStart:document.documentElement.hasAttribute('data-start103')?start103:classicStart,namespace,initial,resume,start:resume??initial,positions:{}};
  // В отдельной вкладке произвольный размер занимает место следующей степени двойки.
  function levelsFor(n){
   const levels=[1,2,4,8,16,32,64,128,256];

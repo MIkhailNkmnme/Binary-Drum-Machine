@@ -103,6 +103,7 @@
     if(shortNames[b.id])return shortNames[b.id];
     if(b.dataset.alternate)return label.split(' · ')[0];
     if(b.dataset.shape==='single')return '3D из таблицы';
+    if(b.dataset.shape==='cross103')return 'Квадротрон 0.103 · Крест на центральных осях';
     if(b.dataset.shape||b.dataset.mapLayout)return b.textContent.trim();
     if(b.closest('#sq-axis-planes'))return label.split(' · ').slice(0,2).join(' · ');
     if(b.closest('#sq-corner'))return label.match(/«([^»]+)»/)?.[1]||label;
