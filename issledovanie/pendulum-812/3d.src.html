@@ -134,7 +134,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 #opacity-box{display:flex;align-items:center;gap:7px;font:12px var(--mono);color:var(--muted)}
 #opacity-box output{min-width:4ch;color:var(--mint)}
 #opacity{width:min(18vw,200px)}
-#facets.pattern polygon{fill:#122331;fill:color-mix(in srgb,currentColor 10%,#08121e);stroke:currentColor;stroke-width:1}
+#facets.pattern polygon{fill:#122331;fill:color-mix(in srgb,currentColor 18%,#08121e)}
 #facets.pattern text{font-weight:bold;paint-order:stroke;stroke:#08101a;stroke-width:3px}
 #facets:not(.pattern) use{display:none}
 @media(max-width:820px) and (orientation:portrait){
@@ -429,7 +429,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </div>
 <button class="gz-hx" id="direction" title="Направление высоты" aria-label="Направление высоты"><span>↑ Вверх</span></button>
 <div class="height-control"><label for="lift">Высота</label><input type="range" id="lift" min="0" max="200" value="100"><input id="lift-value" type="number" min="0" step="any" value="100" aria-label="Высота в процентах" title="Введите высоту в процентах, например 500">%</div>
-<div class="group"><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
+<div class="group"><button class="gz-hx" id="face-bg" aria-label="Цветной фон граней" aria-pressed="true" hidden><span>Фон</span></button><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
 <span id="guide">Поворот мышью · Колесо для масштаба · Щелчок по клетке</span>
 <a href="3d.html" download="Маятник-3D.html" id="download">Скачать HTML</a>
 <a id="film" href="https://1001100.online/issledovanie/pendulum-812/#fold-film">К фильму ↗</a>
@@ -460,7 +460,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </dialog>
 <dialog id="manual">
 <h2>Как читать рельеф</h2>
-<p><strong>Серпинский на четырёх гранях.</strong> Верхняя кнопка «Серпинский» открывает 64 строки. Один и тот же треугольник занимает каждую грань целиком. Плеер показывает рост от четырёх вершин. Счётчики указаны для одной грани. Кнопки I–IV поворачивают соответствующую грань к вам. Ползунок меняет прозрачность рисунка и граней.</p>
+<p><strong>Серпинский на четырёх гранях.</strong> Верхняя кнопка «Серпинский» открывает 64 строки. Один и тот же треугольник занимает каждую грань целиком. Плеер показывает рост от четырёх вершин. Счётчики указаны для одной грани. Кнопки I–IV поворачивают соответствующую грань к вам. «Фон» скрывает и возвращает заливку граней. Сквозь пустые места без фона виден рисунок обратных граней. Ползунок меняет прозрачность рисунка и включённой заливки.</p>
 <p><strong>Сдвиг.</strong> Стрелки на экране или Shift со стрелками перемещают вид без поворота. Удерживайте стрелку для непрерывного движения. Кнопка ◎ возвращает фигуру в центр с текущим масштабом и углом.</p>
 <p id="extend-help" hidden><strong>Продолжение хода.</strong> С выключенным «Повтором» пуск и шаг вперёд продлевают шкалу Маятника. Можно сразу ввести номер кадра до 1 048 576. «Повтор» возвращает к началу шкалы. <span id="current-help">В списке слева выберите «Текущее поле» для возврата к своему построению.</span></p>
 <p><strong>Высота.</strong> Введите процент рядом с ползунком. При достижении правого края шкала расширится. Колесо и жест двумя пальцами меняют масштаб, кнопка ⌖ возвращает исходный ракурс.</p>

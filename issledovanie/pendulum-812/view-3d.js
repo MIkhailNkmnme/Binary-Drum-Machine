@@ -41,6 +41,7 @@ if(!live&&source!=='original'){
  if(prefs.zero===undefined)zero=false;
  if(!qs.has('layer'))layer=source==='rows'?'centres':'all';
 }
+let faceBackground=prefs.faceBg!=='0';
 let placement=prefs.placement==='vertices'?'vertices':'faces';
 let panX=0,panY=0,transparency=num(prefs.transparency??preferences('rows').transparency,35,0,100);
 let cubeTransparency=num(prefs.cubeTransparency,0,0,100);
@@ -216,7 +217,7 @@ const geo=new Float32Array(capacity*12);
 let used=0,redraw=true,pendingPick=null,clock=0,previous=0;
 let scaleY,lines=[],extent,place,peak=0,topLevel=0,bottomLevel=0,axis=1,spanX=1,spanY=1;
 function store(){
- const v={mode,layer,placement,frame:target,zero:zero?'1':'0',loop:loop?'1':'0',lift,speed:$('speed').value,direction:directions[direction][0]};
+ const v={mode,layer,placement,faceBg:faceBackground?'1':'0',frame:target,zero:zero?'1':'0',loop:loop?'1':'0',lift,speed:$('speed').value,direction:directions[direction][0]};
  if(inline||source==='rows')v.transparency=transparency;
  if(inline){
    v.flatCubes=flatCubes?'1':'0';
@@ -303,7 +304,7 @@ function geometry(){
  extent=plain?1.08:mode==='tips'?1.78:mode==='bi'?1.16:placement==='faces'?.70:.97;
  if(mode==='tetra'){
    if(placement==='vertices')shell.push(...triangleFaces.map(face=>face.points));
-   for(let i=0;i<4;i++)for(let j=0;j<i;j++)edge(vertices[i],vertices[j]);
+   if(placement==='vertices')for(let i=0;i<4;i++)for(let j=0;j<i;j++)edge(vertices[i],vertices[j]);
  }
  if(plain){
    axis=Math.max(W,rows);
@@ -706,8 +707,7 @@ function drawPattern(project,z){
    const polygon=g.firstElementChild;
    polygon.setAttribute('points',xy.map(p=>p.join(',')).join(' '));
    const alpha=1-transparency/100;
-   polygon.style.fillOpacity=alpha;
-   polygon.style.strokeOpacity=facing>0?.85:.32;
+   polygon.style.fillOpacity=faceBackground?alpha:0;
    for(const path of patterns[i]){
      path.setAttribute('transform','matrix('+[a,b,c,d,x,y].join(' ')+')');
      path.style.opacity=alpha;
@@ -718,7 +718,7 @@ function drawPattern(project,z){
    const l=(dx*d-dy*c)/det,r=(dy*a-dx*b)/det;
    const col=Math.floor(r),row=Math.floor(l)+col;
    if(l<0||r<0||l+r>H)return;
-   if(transparency===0)hit=-1;
+   if(faceBackground&&transparency===0)hit=-1;
    if(row>=H||l+r>row+1)return;
    const index=row*W+(W-1)/2-row+2*col;
    if(scene.val[index]===1||zero&&scene.val[index]===0){hit=index;face=i}
@@ -757,7 +757,7 @@ function drawLiveFaces(project,z,w,h,cw,ch){
    const g=facetNodes[i],{points}=triangleFaces[i];
    const xy=points.map(project),polygon=g.firstElementChild;
    polygon.setAttribute('points',xy.map(p=>p.join(',')).join(' '));
-   polygon.style.fillOpacity=0;polygon.style.strokeOpacity=facing>0?.85:.32;
+   polygon.style.fillOpacity=0;
    g.style.display=facing===0?'none':'';
    const [[x,y],[lx,ly],[rx,ry]]=xy.map(([a,b])=>[a*w/cw,b*h/ch]);
    const a=lx-x,b=ly-y,c=rx-x,d=ry-y,det=a*d-b*c;
@@ -768,7 +768,7 @@ function drawLiveFaces(project,z,w,h,cw,ch){
      const l=dx*dl+dy*el,r=dx*dr+dy*er;
      if(l>=0&&r>=0&&l+r<=size){
        const index=faceCell(l,r);
-       if(index>=0||alpha===1){hit=index;face=i}
+       if(index>=0||(faceBackground&&alpha===1)){hit=index;face=i}
      }
    }
    const tint=parseInt(g.getAttribute('color').slice(1),16);
@@ -781,8 +781,10 @@ function drawLiveFaces(project,z,w,h,cw,ch){
        const l=(u+.5-x)*dl+l0,r=(u+.5-x)*dr+r0;
        if(l<0||r<0||l+r>size)continue;
        const idx=faceCell(l,r),j=4*(v*w+u);
+       // Without a fill, an empty cell leaves the rear face visible even at 0% transparency.
+       if(idx<0&&!faceBackground)continue;
        const ink=idx>=0&&scene.color?.(idx);
-       const light=idx<0?.12:scene.val[idx]?1:.35;
+       const light=idx<0?.21:scene.val[idx]?1:.35;
        const R=ink?ink&255:red*light,G=ink?(ink>>8)&255:green*light,B=ink?(ink>>16)&255:blue*light;
        pixels[j]+=(R-pixels[j])*alpha;
        pixels[j+1]+=(G-pixels[j+1])*alpha;
@@ -1118,18 +1120,12 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  }
 }
 // A visible face may share an internal edge with another visible face.
-// Use only silhouette edges so neither the number nor its leader covers a cell.
-const leaders=facetNodes.map(g=>{
- const line=document.createElementNS(g.namespaceURI,'line');
- line.setAttribute('stroke','currentColor');
- g.insertBefore(line,g.lastElementChild);
- return line;
-});
+// Keep the coloured number just outside a silhouette edge.
 function labelFaces(project,z,cw,ch,top,bottom){
  const hull=vertices.map(project),used=[];
  faceMaps.forEach(({normal,points},i)=>{
-   const text=facetNodes[i].lastElementChild,line=leaders[i];
-   text.style.display=line.style.display='none';
+   const text=facetNodes[i].lastElementChild;
+   text.style.display='none';
    if(dot(normal,z)<=.23)return;
    const xy=points.map(project);
    let best;
@@ -1142,21 +1138,19 @@ function labelFaces(project,z,cw,ch,top,bottom){
      if(hull.some(([u,v])=>(u-x)*nx+(v-y)*ny>.01))continue;
      // Slide along the same edge when panning or when the toolbar is near.
      const gap=14*Math.abs(nx)+9*Math.abs(ny);
-     for(const t of [.5,.35,.65,.2,.8,.08,.92])for(const reach of [20,12,6]){
+     for(const t of [.5,.35,.65,.2,.8,.08,.92])for(const reach of [8,4]){
        const ax=x+t*dx,ay=y+t*dy;
        const tx=ax+nx*(gap+reach),ty=ay+ny*(gap+reach);
        if(tx<16||tx>cw-16||ty<top+10||ty>ch-bottom-10)continue;
        if(used.some(p=>Math.abs(p.tx-tx)<32&&Math.abs(p.ty-ty)<20))continue;
        const score=len*(1-Math.abs(t-.5))+reach;
-       if(!best||score>best.score)best={score,tx,ty,ax,ay,ex:ax+nx*reach,ey:ay+ny*reach};
+       if(!best||score>best.score)best={score,tx,ty};
      }
    }
    if(!best)return;
    used.push(best);
-   text.style.display=line.style.display='';
+   text.style.display='';
    text.setAttribute('x',best.tx);text.setAttribute('y',best.ty);
-   line.setAttribute('x1',best.ax);line.setAttribute('y1',best.ay);
-   line.setAttribute('x2',best.ex);line.setAttribute('y2',best.ey);
  });
 }
 function drawFaces(camera,cw,ch,above,below){
@@ -1185,8 +1179,7 @@ function drawFaces(camera,cw,ch,above,below){
  }
  faceMaps.forEach(({normal,points},i)=>{
    const g=facetNodes[i],facing=dot(normal,z);
-   g.firstElementChild.style.fillOpacity='';
-   g.firstElementChild.style.strokeOpacity='';
+   g.firstElementChild.style.fillOpacity=faceBackground?'.16':'0';
    g.style.display=facing>0?'':'none';
    if(facing<=0)return;
    g.firstElementChild.setAttribute('points',points.map(p=>project(p).join(',')).join(' '));
@@ -1285,6 +1278,9 @@ function sync(){
  $('mode-title').textContent=forms[mode];
  $('phase').hidden=flat()||pattern();pressed('spin',spin);pressed('zero',zero);pressed('loop',loop);
  $('opacity-box').hidden=!pattern();
+ $('face-bg').hidden=!(pattern()&&!growingFaces()||mode==='tetra'&&placement==='faces');
+ pressed('face-bg',faceBackground);
+ $('face-bg').title=faceBackground?'Скрыть цветной фон граней':'Показать цветной фон граней';
  $('look').hidden=!(pattern()||inline&&mode==='tetra'&&placement==='faces');
  if(inline){
    $('growth').hidden=!pattern();
@@ -1401,6 +1397,11 @@ faceButtons.forEach((button,i)=>button.onclick=()=>{
  const [x,y,z]=growingFaces()?cubeNormal(i):triangleFaces[i].normal;
  lookFrom(button,Math.atan2(x,z),Math.asin(y));
 });
+$('face-bg').onclick=()=>{
+ faceBackground=!faceBackground;
+ pendingPick=null;
+ sync();store();cameraChange();
+};
 $('opacity').oninput=e=>{
  if(growingFaces())cubeTransparency=+e.target.value;
  else transparency=+e.target.value;
