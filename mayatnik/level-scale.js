@@ -838,6 +838,7 @@
           <button type="button" data-depth-mode="twist">Закрутка</button>
           <button type="button" data-depth-mode="queue">По очереди</button>
           <button type="button" data-depth-mode="parity" title="Чётное число оставляет 0, нечётное — 1">Закрутка 0/1</button>
+          <button type="button" data-depth-mode="decrement" title="При выходе число уменьшается на 1. В клетке остаётся бит его чётности">−1</button>
           <button type="button" data-depth-mode="chain" title="Прежний захват +1 · 1 → 01 → 011 → 0111">Цепочка</button>
         </div>
         <div class="ls-direction">
@@ -870,11 +871,17 @@
     const maxTurns=Number(input.max);
     let turn=clamp(Math.trunc(Number(query?.get('excelTurn')??scale.settings().stage)||0),0,maxTurns);
     let turns=clamp(Math.trunc(Number(query?.get('excelTurns'))||scale.settings().n),Math.max(1,turn),maxTurns);
-    const useTurns=()=>mode==='all'||mode==='chain'||mode==='queue';
+    const useTurns=()=>mode==='all'||mode==='chain'||mode==='queue'||mode==='decrement';
     const currentStep=()=>useTurns()?turn:scale.settings().stage;
     const lastStep=()=>mode==='chain'?turns:useTurns()?scale.settings().n:scale.maxStage();
     const chainBit=i=>turn>0&&i===0?'0':'1';
     const queueX=i=>i>0&&i<=turn?(i%2?-1:1):0;
+    function decrementPoint(i,k,flat){
+      const side=i%2?-1:1;
+      if(flat)return {x:side*k,z:0};
+      const corner=k%4;
+      return {x:corner===1||corner===2?side:0,z:corner>=2?side:0};
+    }
     const twisted=kind=>kind==='twist'||kind==='parity';
     const rowAt=(i,stage)=>mode==='all'?clamp(branch(i||2),-stage,stage):scale.excelRow(i||2);
     const kindAt=index=>mode==='all'?columns[index].kind:mode;
@@ -891,9 +898,10 @@
         col.canvas.setAttribute('aria-label',label);
         col.note.hidden=!all;
         if(!all)continue;
-        const total=kind==='queue'?n:limit;
-        const reached=kind==='queue'?Math.min(turn,n):stage;
-        col.note.textContent=(kind==='queue'?'Ход ':'Шаг ')+reached+' / '+total+(turn>=total?' · готово':'');
+        const perTurn=kind==='queue'||kind==='decrement';
+        const total=perTurn?n:limit;
+        const reached=perTurn?Math.min(turn,n):stage;
+        col.note.textContent=(perTurn?'Ход ':'Шаг ')+reached+' / '+total+(turn>=total?' · готово':'');
       }
     }
     const [a,b,q,t,f]=String(query?.get('excelCamera')||'').split(',').map(Number);
@@ -937,11 +945,12 @@
       }
       for(const [k,button] of [...steps.children].entries())button.setAttribute('aria-pressed',String(k===stage));
       trace.setAttribute('aria-pressed',String(showTrace));
-      trace.textContent=mode==='parity'||mode==='all'?'След 0/1':'След 0';
+      trace.textContent=mode==='parity'||mode==='decrement'||mode==='all'?'След 0/1':'След 0';
       trace.title='Показать или скрыть следы в освобождённых клетках';
       if(progress){
         const bits=turn===0?'1':(showTrace?'0':'')+(turn<=32?'1'.repeat(turn):'1111…1111');
         const status=mode==='all'?'Общий ход '+turn:mode==='chain'?'Ход '+turn+' · '+bits:
+          mode==='decrement'?'Ход '+turn+' · −1 до нуля':
           turn?'Ход '+turn+' · '+turn+(turn%2?' ← влево':' → вправо'):'Ход 0 · все числа в центре';
         get('.ls-depth-status strong').textContent=status;
         hover=null;schedule();return;
@@ -976,8 +985,9 @@
         if(columns[index].section.hidden)continue;
         const flat=index===0,w=canvas.clientWidth,h=canvas.clientHeight;
         const kind=kindAt(index),chain=kind==='chain',queue=kind==='queue',twist=twisted(kind);
+        const decrement=kind==='decrement';
         const rows=chain?1:n+1;
-        const origin=chain?turn*focus:queue||!stage?0:.5;
+        const origin=chain?turn*focus:queue||decrement||!stage?0:.5;
         const highlight=hover!==null&&(kindAt(hoverIndex)==='chain')===chain?hover:null;
         if(!w||!h)continue;
         const ctx=canvas.getContext('2d'),ratio=Math.min(2,window.devicePixelRatio||1);
@@ -989,8 +999,8 @@
         const angle=flat?0:yaw,tilt=flat?0:pitch;
         const c=Math.cos(angle),s=Math.sin(angle),sp=Math.sin(tilt),cp=Math.cos(tilt);
         const axes=[[c,s*sp,s*cp],[0,cp,-sp],[-s,c*sp,c*cp]];
-        const rx=chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
-        const rz=flat?0:chain||queue ? .5:Math.floor(half/2)+.5;
+        const rx=decrement?(flat?turn+.5:1.5):chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
+        const rz=flat?0:decrement?1.5:chain||queue ? .5:Math.floor(half/2)+.5;
         const width=2*(rx*Math.abs(c)+rz*Math.abs(s));
         const height=Math.max(1,rows)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
         const unit=Math.min(70,Math.max(.001,(w-20)/width),Math.max(.001,(h-14)/height))*zoom;
@@ -1004,12 +1014,13 @@
         const alongX=Math.abs(sp)<1e-8&&Math.abs(c)<1e-8;
         const rays=!flat&&(alongY||alongZ||alongX)?new Map():null;
         const radius=cp<.001?n:Math.ceil((h/(2*unit)+2*half+2)/cp);
-        function add(i,row,trail){
-          const {x,z}=chain?{x:i,z:0}:queue?{x:row,z:0}:excelPoint(row,flat,twist);
+        function add(i,row,trail,value=i){
+          const {x,z}=decrement?decrementPoint(i,row,flat):
+            chain?{x:i,z:0}:queue?{x:row,z:0}:excelPoint(row,flat,twist);
           const u=x-origin,v=chain?0:i-offset;
           const px=w/2+(c*u-s*z)*unit,py=h/2+(v*cp+(s*u+c*z)*sp)*unit;
           if(px<-unit||px>w+unit||py<-unit||py>h+unit)return;
-          const point={px,py,d:(s*u+c*z)*cp-v*sp,i,trail};
+          const point={px,py,d:(s*u+c*z)*cp-v*sp,i,trail,value};
           if(!rays){points.push(point);return;}
           const key=alongY?x+','+z:(chain?0:i)+','+(alongZ?x:z);
           const old=rays.get(key);
@@ -1020,6 +1031,17 @@
           if(alongX)add(s>0?turn:start,0,false);
           else for(let i=start;i<=turn;i++)add(i,0,false);
         }else for(let i=Math.max(n>=2?0:1,Math.floor(offset-radius));i<=Math.min(n,offset+radius);i++){
+          if(decrement){
+            const moved=Math.min(turn,i);
+            if(showTrace&&unit>=3){
+              // The unfolded row keeps the full trace. In 3D a new lap
+              // replaces the old occupant of each of the four cells.
+              const first=flat?0:Math.max(0,moved-3);
+              for(let k=first;k<moved;k++)add(i,k,true,i-k);
+            }
+            add(i,moved,false,i-moved);
+            continue;
+          }
           // Number 0 follows 2, as in addScaleZeros. A trail is a vacated cell.
           const row=queue?queueX(i):rowAt(i,stage);
           if(queue){
@@ -1036,17 +1058,17 @@
         if(rays)for(const point of rays.values())points.push(point);
         points.sort((a,b)=>a.d-b.d);
         ctx.font='bold '+clamp(Math.floor(unit*.54),7,22)+'px monospace';
-        for(const {px,py,i,trail} of points){
-          // Both twists use exactly the same path. Only the vacated cell's bit varies.
-          const one=trail&&kind==='parity'&&i%2===1;
+        for(const {px,py,i,trail,value} of points){
+          // Keep the source row for selection and the pre-move value for its trail.
+          const one=trail&&(kind==='parity'||decrement)&&value%2===1;
           const active=i===highlight||((chain||queue)&&turn>0&&highlight===null&&i===turn);
-          const base=chain?chainBit(i)==='0':!i;
+          const base=chain?chainBit(i)==='0':!value;
           const color=active?'#ffe48c':base?'#91a6b2':levelColors[chain?0:Math.abs(branch(i))-1];
           if(unit<3){
             ctx.fillStyle=color;ctx.fillRect(px,py,Math.max(1,unit),Math.max(1,unit));continue;
           }
           const path=new Path2D();
-          ctx.globalAlpha=trail&&!flat ? (kind==='parity' ? .78:.45) : 1;
+          ctx.globalAlpha=trail&&!flat ? (kind==='parity'||decrement ? .78:.45) : 1;
           let tx=0,ty=0;
           for(const face of faces){
             const poly=new Path2D();
@@ -1062,7 +1084,7 @@
           }
           if(unit>=10){
             ctx.fillStyle=one?'#d0ffe0':trail?'#9eb9ca':active||base?'#101820':'#ffffff';
-            ctx.fillText(chain?chainBit(i):trail?String(+one):String(i),px+tx,py+ty,unit*.83);
+            ctx.fillText(chain?chainBit(i):trail?String(+one):String(value),px+tx,py+ty,unit*.83);
           }
           ctx.globalAlpha=1;
           pick.push({i,path});
@@ -1070,13 +1092,20 @@
       }
       const info=get('.ls-depth-status span'),kind=kindAt(hoverIndex);
       if(hover===null){
-        info.textContent=all||mode==='parity'?'Закрутка 0/1 · чётные оставляют 0, нечётные — 1':kind==='chain'
+        info.textContent=all||mode==='decrement'?'−1 · остаётся бит чётности, выходит число на 1 меньше':
+          mode==='parity'?'Закрутка 0/1 · чётные оставляют 0, нечётные — 1':kind==='chain'
           ? 'Единиц '+Math.max(1,turn)+' · Клеток '+(turn+1):'Y · номер строки сверху вниз';
       }else if(kind==='chain'){
         info.textContent='X '+hover+' · Бит '+chainBit(hover);
       }else{
         const row=rowAt(hover,stage);
         const coords=k=>{
+          if(k==='decrement'){
+            const value=Math.max(0,hover-turn);
+            if(!turn||!hover)return 'число '+value;
+            if(turn>hover)return '0 · остановка';
+            return (value+1)+' → '+value+' · след '+((value+1)%2);
+          }
           if(k==='flat')return 'X '+excelPoint(row,true,false).x;
           const p=k==='queue'?{x:queueX(hover),z:0}:excelPoint(row,false,twisted(k));
           return 'X '+p.x+' · Z '+p.z;
@@ -2164,7 +2193,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1245" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1246" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
