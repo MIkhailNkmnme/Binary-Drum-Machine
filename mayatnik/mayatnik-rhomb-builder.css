@@ -210,6 +210,8 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
     & .rb-diamond {left:0;top:-32px}
     & .rb-diamond:last-child {top:32px}
   }
+  &[data-project] .rb-diamond {display:none}
+  &[data-project] .rb-close {color:#ff807c}
   & .rb-close {
     position:relative; width:30px; height:30px; padding:0; margin:0; display:grid; place-items:center;
     isolation:isolate; cursor:pointer; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
@@ -438,8 +440,17 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
   & .rb-map[aria-pressed=true] { box-shadow:inset 0 0 0 2px #ffda64; background:#563f16; }
 }
 
-#rhomb-pendulum .rb-free-maps {
+#rhomb-pendulum .rb-map-table.rb-free-maps {
   overflow-x:hidden; scrollbar-width:none;
+  left:var(--auto-left); top:var(--auto-top);
+  &[data-positioned] {
+    left:var(--romb-placement-left); top:var(--romb-placement-top); z-index:81;
+    & .rb-map-grip {color:#ffd083}
+  }
+  & .rb-map-head {height:var(--grip-height)}
+  & .rb-map-head button {height:100%}
+  & .rb-map-head .rb-map-grip {min-width:24px}
+  &:not([data-positioned]) .rb-map-home, &[data-narrow] .rb-map-home {display:none}
   & .rb-map canvas {image-rendering:pixelated}
   & .rb-map:disabled {cursor:default;filter:grayscale(1);opacity:.48}
 }
@@ -490,40 +501,4 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
     width:calc(var(--rb-pair) + 16px);
     max-height:calc(100dvh - 135px);
   }
-}
-
-/* Project preview keeps the zoom fraction around + and −. Zen and the
-   project exit follow it in the same rail, including in fullscreen. */
-#romb-project-exit[hidden] {display:none!important}
-#rhomb-pendulum #romb-view-group[data-project] {
-  --romb-rail-recess:0px;
-  & .romb-zoom-rail {
-    --project-step:calc(var(--romb-mode-size) + var(--zoom-gap));
-    margin-bottom:0;
-    &::before {content:none}
-    & > #romb-zoom-out {
-      --below:var(--zoom-gap);
-      margin-bottom:calc(var(--zoom-number) + var(--zoom-gap));
-    }
-    & > #romb-zoom-readout {bottom:calc(2 * var(--project-step))}
-    & > #romb-exact {
-      bottom:auto; top:calc(3 * var(--rail-half-step)); right:var(--project-step);
-    }
-    & > #romb-current-average {bottom:var(--rail-half-step)}
-    & > #romb-zen {margin:0; height:var(--romb-mode-size)}
-    & > #romb-project-exit {
-      color:#ffaaa8; touch-action:manipulation;
-      clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
-      &:is(:hover,:focus-visible,:active) {color:white; --romb-view-face:#7a2934}
-    }
-  }
-}
-@media (max-height:460px) {
-  #rhomb-pendulum[data-workspace="motion"] #romb-view-group[data-project] {
-    flex-direction:row-reverse; align-items:center; gap:26px;
-    & #romb-workspace {align-items:center}
-  }
-}
-@media (max-height:360px) {
-  #rhomb-pendulum #romb-view-group[data-project] {--romb-mode-size:36px}
 }

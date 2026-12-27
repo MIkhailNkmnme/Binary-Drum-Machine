@@ -1,10 +1,11 @@
 /* Free builder. Columns are headings, rows are crops of the same first pass. */
 "use strict";
-window.RhombFreeMaps=function({root,panel,sample,normalize,choose}) {
+window.RhombFreeMaps=function({root,board,panel,sample,normalize,choose}) {
   const shapes={full:"Ромб",top:"Верх",bottom:"Низ",left:"Слева",right:"Справа"};
   const headings=[[1,0,"вправо"],[0,1,"вниз"],[-1,0,"влево"],[0,-1,"вверх"],
     [1,1,"вправо вниз"],[-1,1,"влево вниз"],[-1,-1,"влево вверх"],[1,-1,"вправо вверх"]];
-  const cards=[];
+  const cards=[],placements=[];
+  const gripHeight=matchMedia("(pointer:coarse)").matches ? 36 : 24;
   const tables=["Прямые ходы","Диагональные ходы"].map((label,i)=>{
     const table=document.createElement("div");
     table.className="rb-map-table rb-all-maps rb-free-maps";
@@ -12,6 +13,25 @@ window.RhombFreeMaps=function({root,panel,sample,normalize,choose}) {
     table.setAttribute("aria-label",label);
     table.hidden=true;
     root.append(table);
+    const head=document.createElement("div"), grip=document.createElement("button"), reset=document.createElement("button");
+    head.className="rb-map-head";
+    grip.type=reset.type="button";
+    grip.className="rb-map-grip";
+    reset.className="rb-map-home";
+    reset.textContent="↺";
+    grip.title=label+" · потяните для переноса, дважды нажмите для возврата";
+    grip.setAttribute("aria-label",grip.title);
+    grip.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Home");
+    reset.title="Вернуть панель «"+label+"» на место";
+    reset.setAttribute("aria-label",reset.title);
+    head.append(grip,reset);
+    table.append(head);
+    table.style.setProperty("--grip-height",gripHeight+"px");
+    table.style.scrollPaddingTop=gripHeight+"px";
+    const floating=window.MayatnikRhombZenLayout.mountFloating(board,table,grip,
+      "romb-free-maps-"+i,null,{surface:head,ignore:".rb-map-home"});
+    placements.push(floating);
+    reset.onclick=grip.ondblclick=()=>floating.reset();
     for(const cut of Object.keys(shapes)) for(const [x,y,name] of headings.slice(4*i,4*i+4)) {
       const b=document.createElement("button"), image=document.createElement("canvas");
       b.type="button";
@@ -78,11 +98,11 @@ window.RhombFreeMaps=function({root,panel,sample,normalize,choose}) {
         spaces=spaces.flatMap(([a,c,d,e])=>{
           if(a>=box.right || d<=box.left || c>=box.bottom || e<=box.top) return [[a,c,d,e]];
           return [[a,c,d,box.top-4],[a,box.bottom+4,d,e],[a,c,box.left-4,e],[box.right+4,c,d,e]];
-        }).filter(([a,c,d,e])=>d-a>=24 && e-c>=24);
+        }).filter(([a,c,d,e])=>d-a>=24 && e-c>=24+gripHeight);
       }
       let best={size:0};
       for(const [a,c,d,e] of spaces) for(const cols of [4,5,2,10,1]) {
-        const size=Math.floor(Math.min(76,(d-a)/cols,(e-c)/(20/cols)));
+        const size=Math.floor(Math.min(76,(d-a)/cols,(e-c-gripHeight)/(20/cols)));
         if(size>best.size) best={size,cols,a,c,d,e,edge};
       }
       return best;
@@ -98,19 +118,27 @@ window.RhombFreeMaps=function({root,panel,sample,normalize,choose}) {
         // At high zoom keep a scrollable rail at the edge of the viewport.
         size=32;cols=1;a=i?r-size:l;d=a+size;c=t;e=b;edge=i?"right":"left";
       }
-      const width=size*cols,height=Math.min(20/cols*size,Math.max(size,e-c));
+      const width=size*cols,height=Math.min(20/cols*size+gripHeight,Math.max(size+gripHeight,e-c));
       const left=edge==="left" ? d-width : edge==="right" ? a : clamp(x-width/2,a,d-width);
       const top=edge==="top" ? e-height : edge==="bottom" ? c : clamp(y-height/2,c,e-height);
       table.style.setProperty("--cells",cols);
       table.style.setProperty("--card",size+"px");
-      Object.assign(table.style,{left:Math.round(left)+"px",top:Math.round(top)+"px",width:width+"px",height:height+"px"});
+      table.style.setProperty("--auto-left",Math.round(left)+"px");
+      table.style.setProperty("--auto-top",Math.round(top)+"px");
+      table.style.width=width+"px";
+      table.style.height=height+"px";
+      table.toggleAttribute("data-narrow",width<64);
       table.hidden=false;
+      placements[i].update();
     }
   }
 
   let previous="",placement="";
   function hide() {
-    for(const table of tables) if(!table.hidden) table.hidden=true;
+    for(const [i,table] of tables.entries()) if(!table.hidden) {
+      placements[i].cancel();
+      table.hidden=true;
+    }
     placement="";
   }
   function paint(p,field,project,unit,square,mode,poses,dock) {

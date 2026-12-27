@@ -19356,8 +19356,9 @@
             const y=edge==="top" ? box.bottom : edge==="bottom" ? box.top-30 : (box.top+box.bottom)/2-15;
             exit.dataset.edge=edge;
             const side=edge==="left" || edge==="right";
-            exit.style.left=clamp(x-15,side?0:32,width-(side?30:62))+"px";
-            exit.style.top=clamp(y,side?32:0,innerHeight-(side?62:30))+"px";
+            const margin=exit.hasAttribute("data-project") ? 0 : 32;
+            exit.style.left=clamp(x-15,side?0:margin,width-30-(side?0:margin))+"px";
+            exit.style.top=clamp(y,side?margin:0,innerHeight-30-(side?margin:0))+"px";
           }
         }
       }
@@ -26286,22 +26287,11 @@
   }
 
   if (draftTwo && !hubScene && !hubFour && !inline && window.MayatnikRhombBuilder && byId("romb-builder")) {
-    const projectExit = byId("romb-project-exit");
-    const zenControl = byId("romb-zen"), zoomOut = byId("romb-zoom-out");
-    projectExit.addEventListener("click",leaveBuilderProject);
-    function showProjectExit(show) {
-      if (projectExit.hidden === !show) return;
-      projectExit.hidden = !show;
-      byId("romb-view-group").toggleAttribute("data-project",show);
-      // Keep keyboard and touch navigation in the same order.
-      if (show) zoomOut.after(zenControl);
-      else zoomOut.before(zenControl);
-    }
     builder = window.MayatnikRhombBuilder.mount({
       root, board:fieldBoard, canvas, toggle:byId("romb-builder"), field:()=>field, readOnly:scenePlayer,
       storageSuffix:walkDemo?".walk512":fieldCopy?".fieldCopy":"",
       motion:{
-        fieldId:builderFieldId,openWindow:openMotionWindow,showProjectExit,
+        fieldId:builderFieldId,openWindow:openMotionWindow,leaveProject:leaveBuilderProject,
         active:constructionActive, select:selectMotionMode, remember:rememberMotion, resume:resumeMotion,
         leave:()=>switchBuilderScene(false), button:constructionButton, moves:tipMoves,
         controls:[constructionView,constructionSource,constructionFlip,constructionReset,tipPresets,tipRebuild,tipDistance,

@@ -658,7 +658,7 @@
       sync();refresh();
     });
     command("В новом окне ↗","Открыть построение в новом окне",motion.openWindow);
-    const maps=window.RhombFreeMaps({root,panel,sample,normalize:normalizeRoute,choose:({cut,x,y})=>{
+    const maps=window.RhombFreeMaps({root,board,panel,sample,normalize:normalizeRoute,choose:({cut,x,y})=>{
       if(!active || !current() || locked() || drag || readOnly || projectId || phases() || inWave()) return;
       edit(p=>{
         const n=length(p)||Math.max(1,radius(p));
@@ -696,8 +696,14 @@
       const opened=visible && !panel.classList.contains("rb-folded");
       free.setAttribute("aria-expanded",String(!assembly && opened));
       four.setAttribute("aria-expanded",String(assembly && opened));
-      exit.hidden=!visible;
-      motion.showProjectExit(!!projectId && (active || assembly) && !readOnly);
+      const project=!!projectId && (active || assembly) && !readOnly;
+      exit.hidden=!(visible || project);
+      exit.toggleAttribute("data-project",project);
+      const label=project ? "Выйти из проекта и вернуться к полю Маятника" : closeEditor;
+      if(buttons.close.title!==label) {
+        buttons.close.title=label;
+        buttons.close.setAttribute("aria-label",label);
+      }
       projects.hidden=!assembly;
       mapsButton.hidden=assembly;
       mapsButton.disabled=!items.length;
@@ -1232,7 +1238,8 @@
     button("redo","Повторить","Вернуть изменение",()=>history(redo,undo));
     button("guides","Разметка","Показать или скрыть разметку",()=>view(()=>guides=!guides));
     button("center","По центру","Совместить центр осей с центром ромба",()=>edit(p=>{p.ox=p.x;p.oy=p.y;}));
-    button("close","×","Закрыть конструктор и оставить построение на поле",keepOnField);
+    const closeEditor="Закрыть конструктор и оставить построение на поле";
+    button("close","×",closeEditor,()=>projectId ? motion.leaveProject() : keepOnField());
 
     // The settings follow the selected odd/even path. Changes use the same undo
     // stack and scene snapshots as dragging the arrow on the board.

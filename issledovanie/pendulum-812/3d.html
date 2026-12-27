@@ -2232,7 +2232,7 @@ const altitude=Math.sqrt(2/3),radius=1/Math.sqrt(3);
 const vertices=[[0,3*altitude/4,0],[-.5,-altitude/4,radius/2],[.5,-altitude/4,radius/2],[0,-altitude/4,-radius]];
 const triangleFaces=[[0,1,2,3],[2,3,0,1],[1,0,3,2],[3,2,1,0]].map(order=>{
  const [tip,L,R,opposite]=order.map(i=>vertices[i]);
- return {points:[tip,L,R],normal:unit(mul(opposite,-1)),caption:mul(plus(tip,plus(L,R)),1/3)};
+ return {points:[tip,L,R],normal:unit(mul(opposite,-1))};
 });
 // For row r, c=0…r, X=(W−1)/2−r+2c. In edge coordinates
 // (r−c,c) is the apex of a triangle with side 1/H. No phase subdivision.
@@ -2259,7 +2259,7 @@ function tetraGrid(vertices,p,nx,ny){
    for(let a=0;a<3;a++)geo[i+a]=center[a]+x*dx[a]+y*dy[a];
    geo.set(halfX,i+3);geo.set(halfY,i+6);geo.set(normal,i+9);
  }
- return {points:[tip,L,R],normal,caption:plus(mul(tip,.76),mul(center,.24)),placeCell};
+ return {points:[tip,L,R],normal,placeCell};
 }
 let faceMaps=[],shell=[],figureContains=()=>false;
 const hitContext=document.createElement('canvas').getContext('2d');
@@ -2672,12 +2672,12 @@ function drawPattern(project,z){
  const svg=$('facets');
  let hit=-1,face;
  order.forEach(({i,facing},slot)=>{
-   const g=facetNodes[i],{points,caption}=triangleFaces[i];
+   const g=facetNodes[i],{points}=triangleFaces[i];
    if(svg.children[slot+1]!==g)svg.insertBefore(g,svg.children[slot+1]);
    g.style.display=facing===0?'none':'';
    const xy=points.map(project),[[x,y],[lx,ly],[rx,ry]]=xy;
    const a=(lx-x)/H,b=(ly-y)/H,c=(rx-x)/H,d=(ry-y)/H;
-   const polygon=g.firstElementChild,text=g.lastElementChild;
+   const polygon=g.firstElementChild;
    polygon.setAttribute('points',xy.map(p=>p.join(',')).join(' '));
    const alpha=1-transparency/100;
    polygon.style.fillOpacity=alpha;
@@ -2686,9 +2686,6 @@ function drawPattern(project,z){
      path.setAttribute('transform','matrix('+[a,b,c,d,x,y].join(' ')+')');
      path.style.opacity=alpha;
    }
-   const [tx,ty]=project(caption);
-   text.style.display=facing>.23?'':'none';
-   text.setAttribute('x',tx);text.setAttribute('y',ty);
    const det=a*d-b*c;
    if(!pendingPick||!det||transparency===100)return;
    const dx=pendingPick.left-x,dy=pendingPick.top-y;
@@ -2731,14 +2728,11 @@ function drawLiveFaces(project,z,w,h,cw,ch){
  const order=triangleFaces.map(({normal},i)=>({i,facing:dot(normal,z)})).sort((a,b)=>a.facing-b.facing);
  let hit=-1,face;
  for(const {i,facing} of order){
-   const g=facetNodes[i],{points,caption}=triangleFaces[i];
-   const xy=points.map(project),polygon=g.firstElementChild,text=g.lastElementChild;
+   const g=facetNodes[i],{points}=triangleFaces[i];
+   const xy=points.map(project),polygon=g.firstElementChild;
    polygon.setAttribute('points',xy.map(p=>p.join(',')).join(' '));
    polygon.style.fillOpacity=0;polygon.style.strokeOpacity=facing>0?.85:.32;
    g.style.display=facing===0?'none':'';
-   text.style.display=facing>.23?'':'none';
-   const [tx,ty]=project(caption);
-   text.setAttribute('x',tx);text.setAttribute('y',ty);
    const [[x,y],[lx,ly],[rx,ry]]=xy.map(([a,b])=>[a*w/cw,b*h/ch]);
    const a=lx-x,b=ly-y,c=rx-x,d=ry-y,det=a*d-b*c;
    if(!det||!alpha)continue;
@@ -3097,7 +3091,49 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
    tip.style.top=clamp(pendingPick.top-48,3,ch-tip.offsetHeight-3)+'px';
  }
 }
-function drawFaces(camera,cw,ch){
+// A visible face may share an internal edge with another visible face.
+// Use only silhouette edges so neither the number nor its leader covers a cell.
+const leaders=facetNodes.map(g=>{
+ const line=document.createElementNS(g.namespaceURI,'line');
+ line.setAttribute('stroke','currentColor');
+ g.insertBefore(line,g.lastElementChild);
+ return line;
+});
+function labelFaces(project,z,cw,ch,top,bottom){
+ const hull=vertices.map(project),used=[];
+ faceMaps.forEach(({normal,points},i)=>{
+   const text=facetNodes[i].lastElementChild,line=leaders[i];
+   text.style.display=line.style.display='none';
+   if(dot(normal,z)<=.23)return;
+   const xy=points.map(project);
+   let best;
+   for(let j=0;j<3;j++){
+     const [x,y]=xy[j],[bx,by]=xy[(j+1)%3],[cx,cy]=xy[(j+2)%3];
+     const dx=bx-x,dy=by-y,len=Math.hypot(dx,dy);
+     if(len<1)continue;
+     const sign=Math.sign(dy*(cx-x)-dx*(cy-y));
+     const nx=-sign*dy/len,ny=sign*dx/len;
+     if(hull.some(([u,v])=>(u-x)*nx+(v-y)*ny>.01))continue;
+     // Slide along the same edge when panning or when the toolbar is near.
+     const gap=14*Math.abs(nx)+9*Math.abs(ny);
+     for(const t of [.5,.35,.65,.2,.8,.08,.92])for(const reach of [20,12,6]){
+       const ax=x+t*dx,ay=y+t*dy;
+       const tx=ax+nx*(gap+reach),ty=ay+ny*(gap+reach);
+       if(tx<16||tx>cw-16||ty<top+10||ty>ch-bottom-10)continue;
+       if(used.some(p=>Math.abs(p.tx-tx)<32&&Math.abs(p.ty-ty)<20))continue;
+       const score=len*(1-Math.abs(t-.5))+reach;
+       if(!best||score>best.score)best={score,tx,ty,ax,ay,ex:ax+nx*reach,ey:ay+ny*reach};
+     }
+   }
+   if(!best)return;
+   used.push(best);
+   text.style.display=line.style.display='';
+   text.setAttribute('x',best.tx);text.setAttribute('y',best.ty);
+   line.setAttribute('x1',best.ax);line.setAttribute('y1',best.ay);
+   line.setAttribute('x2',best.ex);line.setAttribute('y2',best.ey);
+ });
+}
+function drawFaces(camera,cw,ch,above,below){
  const {w,h,k,r,u,z,offset,shiftX}=camera;
  const project=p=>[(w/2+shiftX+dot(p,r)*k)*cw/w,(h/2-(dot(p,u)-offset)*k)*ch/h];
  // Test each face independently so overlapping projections cannot cancel.
@@ -3115,21 +3151,19 @@ function drawFaces(camera,cw,ch){
  svg.removeAttribute('hidden');
  // Share the canvas coordinate system, including while the viewport is resizing.
  svg.setAttribute('viewBox','0 0 '+cw+' '+ch);
+ labelFaces(project,z,cw,ch,above,below);
  if(pattern()){
    if(inline)drawLiveFaces(project,z,w,h,cw,ch);
    else drawPattern(project,z);
    return;
  }
- faceMaps.forEach(({normal,points,caption},i)=>{
+ faceMaps.forEach(({normal,points},i)=>{
    const g=facetNodes[i],facing=dot(normal,z);
    g.firstElementChild.style.fillOpacity='';
    g.firstElementChild.style.strokeOpacity='';
    g.style.display=facing>0?'':'none';
    if(facing<=0)return;
-   const [x,y]=project(caption),text=g.lastElementChild;
    g.firstElementChild.setAttribute('points',points.map(p=>project(p).join(',')).join(' '));
-   text.style.display=facing>.23?'':'none';
-   text.setAttribute('x',x);text.setAttribute('y',y);
  });
 }
 function draw(){
@@ -3156,6 +3190,10 @@ function draw(){
    redraw=false;pendingPick=null;return;
  }
  let k=Math.min(w/(2.12*extent),(h-pad*q)/(2.05*extent));
+ if(inline&&faceMaps.length){
+   // The centred projection spans at most one edge. Reserve a label on either side.
+   k=Math.min(k,Math.max(40,w-90*q),Math.max(40,h-(pad+68)*q));
+ }
  if(flat()){
    const w0=spanX,d=spanY;
    k=Math.min(.92*w/(2*(Math.abs(c)*w0+Math.abs(s)*d)),Math.max(60*q,h-pad*q)/(2.04*Math.abs(a)*(Math.abs(s)*w0+d*Math.abs(c))+Math.abs(b)*unit*(topLevel+bottomLevel)+.02));
@@ -3171,7 +3209,7 @@ function draw(){
    camera.shiftX-=scale*mid(r);
    camera.offset+=mid(u)-offset;
  }
- drawFaces(camera,cw,ch);
+ drawFaces(camera,cw,ch,above,below);
  if(!pattern())renderer.draw(camera);
  redraw=false;pendingPick=null;
 }

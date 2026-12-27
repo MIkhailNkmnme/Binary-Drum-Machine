@@ -21,7 +21,7 @@
   <script src="../_js/hub-rhomb-settings.js?v=002"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Опыт Зеркалиуса с ромбовым Маятником: рост по XOR, сужение до одной клетки и накопление на общем поле.">
-  <title>Ромбовый Маятник · Черновик 2 v0.1255</title>
+  <title>Ромбовый Маятник · Черновик 2 v0.1256</title>
   <script>
     // Apply the embedded layout before the first paint, while deferred scripts load.
     (() => {
@@ -99,9 +99,9 @@
   <link rel="stylesheet" href="mayatnik-rhomb-view-turn.css?v=001">
   <script defer src="mayatnik-rhomb-view-turn.js?v=003"></script>
   <script defer src="mayatnik-rhomb-loupe.js?v=1203"></script>
-  <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=1251">
-  <script defer src="rhomb-free-maps.js?v=1123"></script>
-  <script defer src="mayatnik-rhomb-builder.js?v=1233"></script>
+  <link rel="stylesheet" href="mayatnik-rhomb-builder.css?v=1256">
+  <script defer src="rhomb-free-maps.js?v=1256"></script>
+  <script defer src="mayatnik-rhomb-builder.js?v=1256"></script>
   <script defer src="../issledovanie/romb-motion-cycles/results.js?v=002"></script>
   <script defer src="rhomb-transport.js?v=1234"></script>
   <script defer src="rhomb-parity-strip.js?v=1230"></script>
@@ -132,7 +132,7 @@
   <script defer src="rhomb-phase-fit.js?v=706"></script>
   <script defer src="rhomb-phase-history.js?v=706"></script>
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
-  <script defer src="rhomb-3d.js?v=759"></script>
+  <script defer src="rhomb-3d.js?v=1256"></script>
   <script defer src="rhomb-serp-squares.js?v=839"></script>
   <script defer src="rhomb-four-triangles.js?v=1251"></script>
   <script defer src="rhomb-four-maps.js?v=1251"></script>
@@ -147,7 +147,7 @@
   <script defer src="rhomb-kvadroskop.js?v=1250"></script>
   <link rel="stylesheet" href="../issledovanie/kvadrotron/four.css?v=173">
   <script defer src="../issledovanie/kvadrotron/four.js?v=173"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1255"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1256"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -2015,7 +2015,7 @@
     }
     #rhomb-pendulum.romb-draft-mobile > #romb-phase-tabs > #romb-phases-original {order:-1}
     #rhomb-pendulum.romb-draft-mobile > #romb-phase-tabs > #romb-workspace[hidden] {display:none}
-    #rhomb-pendulum.romb-draft-mobile #romb-view-group:not([data-project]) {
+    #rhomb-pendulum.romb-draft-mobile #romb-view-group {
       --romb-rail-recess:0px; right:env(safe-area-inset-right,0px);
     }
     #romb-phase-tabs[hidden],
@@ -4092,7 +4092,7 @@
     <nav class="site-nav" aria-label="Разделы Зеркалиуса">
       <a href="../index.html">Хаб</a>
       <a href="Zerkalius-mayatnik.html">Маятник</a>
-      <a href="romb-instruction.html?v=1255">Инструкция</a>
+      <a href="romb-instruction.html?v=1256">Инструкция</a>
       <a href="level-scale.html?v=1244&amp;n=256&amp;fit=1">Шкала вложенной чётности</a>
       <a href="romb-2.html" id="romb-draft-two-link">Черновик 2</a>
       <a href="#scale-example">Пример масштаба</a>
@@ -4109,7 +4109,7 @@
     <template id="romb-draft-name-template">
       <h1 class="romb-draft-name">
         <a class="romb-draft-hub" href="../index.html" target="_blank" rel="noopener" aria-label="Открыть Хаб в новом окне" title="Открыть Хаб в новом окне"><span aria-hidden="true">⌂</span></a>
-        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label><span>Бит-маятник</span> <small data-romb-draft-version>0.1255</small></span></button>
+        <button type="button" class="romb-draft-reload" title="Обновить страницу"><span class="romb-draft-caption" data-user-label><span>Бит-маятник</span> <small data-romb-draft-version>0.1256</small></span></button>
       </h1>
     </template>
     <fieldset id="romb-controls" class="commands romb-controls" aria-label="Управление ромбовым Маятником">
@@ -5650,13 +5650,6 @@
           <use class="romb-zoom-wings" href="#romb-zoom-extension"/>
           <use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/>
           <path class="romb-zoom-bars" d="M15 22H29"/>
-        </svg>
-      </button>
-      <button type="button" class="romb-view-mode" id="romb-project-exit" hidden
-        title="Выйти из проекта и вернуться к полю Маятника" aria-label="Выйти из проекта и вернуться к полю Маятника">
-        <svg viewBox="0 0 44 44" aria-hidden="true">
-          <use href="#romb-view-frame"/><use class="romb-view-inner" href="#romb-view-frame-inner"/>
-          <path class="romb-zoom-bars" d="M16 16L28 28 M16 28L28 16"/>
         </svg>
       </button>
       <button type="button" class="romb-view-mode" id="romb-exact" aria-pressed="true" aria-controls="romb-field"
