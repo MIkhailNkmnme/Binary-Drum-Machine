@@ -1,4 +1,4 @@
-// Кватроскоп v0.156 · таблица и пространственные проекции.
+// Кватроскоп v0.157 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -595,6 +595,18 @@ const readMasks=m=>levelMasks(m?.frameMasks,[0,validMask(m?.boxMask,3),3]);
 let frameMasks=readMasks(null);
 // Локальная видимость на поле не меняет исходные рамки, XOR и проекции.
 let tableHidden=levelMasks(),tableHighlight=null;
+const toPendulum=host.querySelector('#sq-to-pendulum');
+if(toPendulum)toPendulum.onclick=()=>{
+ const url=new URL('../../mayatnik/romb-2.html?v=1250&kvgrid=grid',location.href);
+ const q=url.searchParams;
+ q.set('kvrows',rowLimit);
+ q.set('kvlevels',sizes.map((_,i)=>visibleMask(i)&~tableHidden[i]).join(''));
+ if(rowFilter)q.set('kvselect',[...rowFilter].sort((a,b)=>a-b).join('.'));
+ const atlas=sizes.find((s,i)=>s!==2**i);
+ if(atlas)q.set('kvsize',atlas);
+ if(stepMode!=='half')q.set('kvstep',stepMode==='full'?'full':stepX+'.'+stepY);
+ window.open(url.href,'_blank','noopener');
+};
 // Для прежних построений до первого запуска остаётся геометрия версии 0.080.
 const strobe=host.querySelector('#sq-strobe');
 const solidButton=host.querySelector('#sq-solid');

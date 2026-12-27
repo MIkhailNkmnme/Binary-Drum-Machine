@@ -648,7 +648,7 @@
       q.delete('powers');
       const excelMode=team.excelDepth?.mode();
       if(excelMode)q.set('excelMode',excelMode);
-      if(excelMode==='split')q.set('excelPhase',team.excelDepth.phase());
+      if(excelMode==='split'||excelMode==='right'||excelMode==='down')q.set('excelPhase',team.excelDepth.phase());
       else q.delete('excelPhase');
       if(excelMode==='twist') q.set('twist','1');
       else q.delete('twist');
@@ -844,6 +844,8 @@
           <button type="button" data-depth-mode="parity" title="Чётное число оставляет 0, нечётное — 1">Закрутка 0/1</button>
           <button type="button" data-depth-mode="decrement" title="При выходе число уменьшается на 1. В клетке остаётся бит его чётности">−1</button>
           <button type="button" data-depth-mode="split" title="Нижняя 1 уходит влево, верхний 0 даёт две единицы">Деление 0</button>
+          <button type="button" data-depth-mode="right" title="Если прямо над 1 стоит 0, единица уходит вправо, ноль спускается на её место">1 вправо</button>
+          <button type="button" data-depth-mode="down" title="Если над 1 стоит 1, нижняя единица уходит вниз и оставляет 0">1 вниз</button>
           <button type="button" data-depth-mode="chain" title="Прежний захват +1 · 1 → 01 → 011 → 0111">Цепочка</button>
         </div>
         <div class="ls-direction">
@@ -880,10 +882,23 @@
     let turn=clamp(Math.trunc(Number(query?.get('excelTurn')??scale.settings().stage)||0),0,maxTurns);
     let turns=clamp(Math.trunc(Number(query?.get('excelTurns'))||scale.settings().n),Math.max(1,turn),maxTurns);
     const useTurns=()=>mode==='all'||mode==='chain'||mode==='queue'||mode==='decrement';
-    const phases=['До хода','Выход 1','Деление 0'];
+    const pairMode=kind=>kind==='split'||kind==='right'||kind==='down';
+    const phaseNames=()=>['До хода','Выход 1',mode==='right'?'0 вниз':mode==='down'?'След 0':'Деление 0'];
+    // Один ход пары. Пустое место не создаёт кубик с числом 0.
+    function movePair(upper,lower,phase){
+      if(lower===1&&phase){
+        if(upper===0)return [[0,0,phase===2?1:0,0],[1,1,1,1]];
+        if(upper===1){
+          const cells=[[0,0,0,1],[1,0,2,1]];
+          if(phase===2)cells.push([2,0,1,0]);
+          return cells;
+        }
+      }
+      return [[0,0,0,upper],[1,0,1,lower]];
+    }
     let splitPhase=clamp(Math.trunc(Number(query?.get('excelPhase')??2)||0),0,2);
-    const currentStep=()=>mode==='split'?splitPhase:useTurns()?turn:scale.settings().stage;
-    const lastStep=()=>mode==='split'?2:mode==='chain'?turns:useTurns()?scale.settings().n:scale.maxStage();
+    const currentStep=()=>pairMode(mode)?splitPhase:useTurns()?turn:scale.settings().stage;
+    const lastStep=()=>pairMode(mode)?2:mode==='chain'?turns:useTurns()?scale.settings().n:scale.maxStage();
     const chainBit=i=>turn>0&&i===0?'0':'1';
     const queueX=i=>i>0&&i<=turn?(i%2?-1:1):0;
     function decrementPoint(i,k,flat){
@@ -896,7 +911,7 @@
     const rowAt=(i,stage)=>mode==='all'?clamp(branch(i||2),-stage,stage):scale.excelRow(i||2);
     const kindAt=index=>mode==='all'?columns[index].kind:mode;
     function describeColumns(n,stage,limit){
-      const all=mode==='all',split=mode==='split';
+      const all=mode==='all',split=pairMode(mode),phases=phaseNames();
       body.classList.toggle('ls-depth-all',all);
       body.classList.toggle('ls-depth-flat',mode==='flat');
       body.classList.toggle('ls-depth-split',split);
@@ -911,11 +926,11 @@
         col.canvas.setAttribute('aria-label',label);
         col.note.hidden=!all&&!split;
         if(split){
-          col.note.textContent=['0 над 1','1 ушла влево','Две новые 1'][index];
+          col.note.textContent=(mode==='down'?['1 над 1','Нижняя 1 ушла вниз','1 · 0 · 1']:mode==='right'?['0 над 1','1 ушла вправо','Сверху пусто']:['0 над 1','1 ушла влево','Две новые 1'])[index];
           continue;
         }
         if(!all)continue;
-        if(kind==='split'){
+        if(pairMode(kind)){
           col.note.textContent=turn?'Ход 1 / 1 · готово':'Ход 0 / 1';
           continue;
         }
@@ -1005,7 +1020,7 @@
         grid.innerHTML=html;
       }
       const previous=grid.querySelector('[data-source].selected');
-      const current=hover===null||kindAt(hoverIndex)==='split'?null:grid.querySelector('[data-source="'+hover+'"]');
+      const current=hover===null||pairMode(kindAt(hoverIndex))?null:grid.querySelector('[data-source="'+hover+'"]');
       if(previous!==current){
         previous?.classList.remove('selected');
         current?.classList.add('selected');
@@ -1047,10 +1062,12 @@
     }
     function refresh(){
       const {n,stage}=scale.settings(),limit=scale.maxStage();
-      const progress=useTurns(),extend=mode==='chain',split=mode==='split';
+      const progress=useTurns(),extend=mode==='chain',split=pairMode(mode),phases=phaseNames();
       input.disabled=trace.disabled=split;
       for(const button of panel.querySelectorAll('[data-view]'))button.disabled=mode==='flat';
       get('.ls-depth-help').textContent=mode==='flat'?'Колесо меняет масштаб · Стрелки меняют шаг':
+        mode==='down'?'Если над 1 стоит 1, нижняя единица уходит вниз и оставляет 0':
+        mode==='right'?'Только если 0 прямо над 1 · Единица вправо, ноль вниз · Сверху пусто':
         split?'Синяя 1 уходит влево · Зелёные единицы получены из 0 · Тяните для поворота':
         'Тяните для поворота · Колесо меняет масштаб · Наведите на число для сравнения';
       if(progress&&!extend)turn=Math.min(turn,n);
@@ -1068,7 +1085,7 @@
       }
       prev.disabled=currentStep()===0;next.disabled=currentStep()>=(extend?maxTurns:lastStep());
       const count=split?phases.length:limit+1;
-      const labels=split?'split':mode==='flat'?'flat':'xz';
+      const labels=split?mode:mode==='flat'?'flat':'xz';
       if(steps.childElementCount!==count||steps.dataset.labels!==labels){
         steps.dataset.labels=labels;
         steps.replaceChildren();
@@ -1106,7 +1123,7 @@
       hover=null;schedule();
     }
     function step(k){
-      if(mode==='split'){
+      if(pairMode(mode)){
         splitPhase=clamp(k,0,2);
         refresh();save();return;
       }
@@ -1130,13 +1147,13 @@
       }
       for(const [index,canvas] of canvases.entries()){
         if(columns[index].section.hidden)continue;
-        const flat=index===0&&mode!=='split',w=canvas.clientWidth,h=canvas.clientHeight;
+        const flat=index===0&&!pairMode(mode),w=canvas.clientWidth,h=canvas.clientHeight;
         const kind=kindAt(index),chain=kind==='chain',queue=kind==='queue',twist=twisted(kind);
-        const decrement=kind==='decrement',split=kind==='split';
-        const rows=split?2:chain?1:n+1;
-        const origin=split?-.5:chain?turn*focus:queue||decrement||!stage?0:.5;
+        const decrement=kind==='decrement',split=pairMode(kind);
+        const rows=kind==='down'?3:split?2:chain?1:n+1;
+        const origin=kind==='down'?0:kind==='right'? .5:split?-.5:chain?turn*focus:queue||decrement||!stage?0:.5;
         const hoveredKind=kindAt(hoverIndex);
-        const highlight=hover!==null&&(hoveredKind==='chain')===chain&&(hoveredKind==='split')===split?hover:null;
+        const highlight=hover!==null&&(hoveredKind==='chain')===chain&&(pairMode(hoveredKind))===split?hover:null;
         if(!w||!h)continue;
         const ctx=canvas.getContext('2d'),ratio=Math.min(2,window.devicePixelRatio||1);
         if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
@@ -1152,7 +1169,7 @@
         const width=2*(rx*Math.abs(c)+rz*Math.abs(s));
         const height=Math.max(1,rows)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
         const unit=Math.min(split?120:70,Math.max(.001,(w-20)/width),Math.max(.001,(h-14)/height))*zoom;
-        const offset=split ? .5:focus*(rows-1);
+        const offset=split?(rows-1)/2:focus*(rows-1);
         const faces=cubeFaces(axes,unit);
         const points=[],pick=picks[index]=[];
         // On an axial view a trail and a number may share the entire face.
@@ -1174,7 +1191,12 @@
           const old=rays.get(key);
           if(!old||(old.trail!==trail?old.trail:point.d>old.d))rays.set(key,point);
         }
-        if(split){
+        if(kind==='right'||kind==='down'){
+          const phase=all?(turn?2:0):index;
+          for(const [id,x,y,value] of movePair(Number(kind==='down'),1,phase)){
+            if(value!=null)add(id,x,false,value,y);
+          }
+        }else if(split){
           // Both daughters share the upper zero's ID, but occupy different rows.
           const phase=all?(turn?2:0):index;
           add(1,phase?-1:0,false);
@@ -1246,7 +1268,13 @@
       }
       drawMotion();
       const info=get('.ls-depth-status span'),kind=kindAt(hoverIndex);
-      if(mode==='split'||(hover!==null&&kind==='split')){
+      if(mode==='down'||(hover!==null&&kind==='down')){
+        info.textContent=hover===0?'Верхняя 1 остаётся на месте':hover===1?'Нижняя 1 уходит вниз':hover===2?'След 0':
+          ['Сверху 1, под ней 1','Между единицами пусто','Сверху вниз · 1 0 1'][splitPhase];
+      }else if(mode==='right'||(hover!==null&&kind==='right')){
+        info.textContent=hover===1?'1 уходит на клетку вправо':hover===0?'0 опускается на место единицы':
+          ['Сверху 0, снизу 1','1 справа, под нулём пусто','Сверху пусто · Снизу 0 и 1'][splitPhase];
+      }else if(mode==='split'||(hover!==null&&kind==='split')){
         info.textContent=hover===1?'Исходная единица':hover===0?'Верхний 0 и две единицы из него':
           ['Сверху 0, снизу 1','Под нулём освободилась клетка','Одна 1 сверху и две снизу · XOR = 1'][splitPhase];
       }else if(hover===null){
@@ -1269,14 +1297,14 @@
           return 'X '+p.x+' · Z '+p.z;
         };
         info.textContent='№ '+hover+' · Y '+hover+' · '+(all
-          ? columns.filter(col=>col.kind!=='split').map(col=>col.title+' ('+coords(col.kind)+')').join(' · '):coords(kind));
+          ? columns.filter(col=>!pairMode(col.kind)).map(col=>col.title+' ('+coords(col.kind)+')').join(' · '):coords(kind));
       }
     }
     function schedule(){if(!frame&&panel.open)frame=requestAnimationFrame(draw);}
     function open(){
       if(panel.open)return;
       scale.enableExcel();
-      if(!useTurns()&&mode!=='split')sharedStep=currentStep();
+      if(!useTurns()&&!pairMode(mode))sharedStep=currentStep();
       panel.showModal();refresh();
     }
     trigger.onclick=()=>{open();save();};
@@ -1317,7 +1345,7 @@
       if(useTurns()){
         turn=mode==='chain'?sharedStep:Math.min(sharedStep,scale.settings().n);
         turns=Math.max(turns,turn);
-      }else if(mode!=='split')scale.setStage(Math.min(sharedStep,scale.maxStage()));
+      }else if(!pairMode(mode))scale.setStage(Math.min(sharedStep,scale.maxStage()));
       refresh();save();
     };
     slider.oninput=()=>{stop();sharedStep=turn=slider.valueAsNumber;followTurn=true;refresh();};
@@ -1333,7 +1361,7 @@
     get('[data-fit-depth]').onclick=()=>{zoom=1;focus=.5;schedule();save();};
     for(const [index,canvas] of canvases.entries()){
       canvas.onpointerdown=e=>{
-        if((!index&&mode!=='split')||e.button!==0||!e.isPrimary)return;
+        if((!index&&!pairMode(mode))||e.button!==0||!e.isPrimary)return;
         drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};hover=null;
         canvas.setPointerCapture(e.pointerId);
       };
@@ -1348,7 +1376,7 @@
           const hit=picks[index].findLast(t=>ctx.isPointInPath(t.path,x,y))?.i??null;
           if(hit===hover&&index===hoverIndex)return;
           hoverIndex=index;hover=hit;
-          if(kindAt(index)!=='split')revealMotionRow(hit);
+          if(!pairMode(kindAt(index)))revealMotionRow(hit);
         }
         schedule();
       };
