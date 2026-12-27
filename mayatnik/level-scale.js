@@ -649,8 +649,13 @@
       if(team.excelDepth?.twisted()) q.set('twist','1');
       else q.delete('twist');
       const turn=team.excelDepth?.turn();
-      if(turn!=null)q.set('excelTurn',turn);
-      else q.delete('excelTurn');
+      if(turn){
+        q.set('excelTurn',turn.index);
+        q.set('excelTurns',turn.limit);
+      }else{
+        q.delete('excelTurn');
+        q.delete('excelTurns');
+      }
       const camera=team.excelDepth?.snapshot();
       if(camera){q.set('excel3d','1');q.set('excelCamera',camera);}
       else {q.delete('excel3d');q.delete('excelCamera');}
@@ -810,7 +815,7 @@
       <div class="ls-depth-tools">
         <div class="ls-direction"><button type="button" data-return>← К шкале</button></div>
         <strong>Excel · 3D</strong>
-        <label>Чисел <input data-numbers type="number" min="1" max="65536" step="1"></label>
+        <label><span data-count-label>Чисел</span> <input data-numbers type="number" min="1" max="65536" step="1"></label>
         <div class="ls-direction"><button type="button" data-back aria-label="Предыдущий шаг">−</button>
           <button type="button" data-play aria-label="Пуск по шагам">▶</button>
           <button type="button" data-next aria-label="Следующий шаг">+</button></div>
@@ -826,7 +831,7 @@
           <button type="button" data-view="side">Сбоку</button>
           <button type="button" data-view="top">Сверху</button></div>
         <div class="ls-direction"><button type="button" data-by-turn aria-pressed="false"
-            title="За ход одно число сдвигается в соседнюю клетку и оставляет 0">По очереди</button>
+            title="Захват +1 за ход. Из 1 получаем 01, затем 011, 0111…">По очереди</button>
           <button type="button" data-twist aria-pressed="false"
             title="Повернуть ход внутрь на шагах 3 и 4. Повторять маршрут каждые четыре шага">Закрутка</button>
           <button type="button" data-trace>След 0</button>
@@ -845,16 +850,13 @@
     const twistButton=get('[data-twist]'),turnButton=get('[data-by-turn]');
     const turnInput=get('[data-turn]'),slider=get('[data-turn-slider]');
     let byTurn=query?.has('excelTurn')??false;
-    let turn=Math.trunc(Number(query?.get('excelTurn'))||0);
+    const maxTurns=Number(input.max);
+    let turn=clamp(Math.trunc(Number(query?.get('excelTurn'))||0),0,maxTurns);
+    let turns=clamp(Math.trunc(Number(query?.get('excelTurns'))||scale.settings().n),Math.max(1,turn),maxTurns);
     const currentStep=()=>byTurn?turn:scale.settings().stage;
-    const lastStep=()=>byTurn?scale.settings().n:scale.maxStage();
-    // The original Excel split shares X=0 with odd numbers. Here both
-    // neighbours must be empty and the source column stays at X=0.
-    function targetRow(i){
-      if(!byTurn)return scale.excelRow(i||2);
-      return i>0&&i<=turn?(i%2?-1:1):0;
-    }
-    const position=(row,flat)=>byTurn?{x:row,z:0}:excelPoint(row,flat,twist);
+    const lastStep=()=>byTurn?turns:scale.maxStage();
+    // Cell zero holds the seed until it moves. Each turn adds one cell at +X.
+    const chainBit=i=>turn>0&&i===0?'0':'1';
     let twist=query?.get('twist')==='1';
     const [a,b,q,t,f]=String(query?.get('excelCamera')||'').split(',').map(Number);
     let [yaw,pitch]=Number.isFinite(a)&&Number.isFinite(b)?[a,clamp(b,-Math.PI/2,Math.PI/2)]:views.iso;
@@ -869,17 +871,17 @@
     }
     function refresh(){
       const {n,stage}=scale.settings(),limit=scale.maxStage();
-      input.value=n;
-      turn=clamp(turn,0,n);
+      get('[data-count-label]').textContent=byTurn?'Ходов':'Чисел';
+      input.value=byTurn?turns:n;
       steps.inert=twistButton.disabled=byTurn;
       slider.parentElement.inert=!byTurn;
       turnButton.setAttribute('aria-pressed',String(byTurn));
       if(byTurn){
-        slider.max=turnInput.max=n;
+        slider.max=turns;turnInput.max=maxTurns;
         slider.value=turnInput.value=turn;
-        get('.ls-round output').textContent='/ '+n;
+        get('.ls-round output').textContent='/ '+turns;
       }
-      prev.disabled=currentStep()===0;next.disabled=currentStep()===lastStep();
+      prev.disabled=currentStep()===0;next.disabled=byTurn?turn===maxTurns:stage===limit;
       if(steps.childElementCount!==limit+1){
         steps.replaceChildren();
         for(let k=0;k<=limit;k++){
@@ -894,10 +896,9 @@
       trace.setAttribute('aria-pressed',String(traceVisible()));
       twistButton.setAttribute('aria-pressed',String(!byTurn&&twist));
       if(byTurn){
-        get('[data-depth-title]').textContent='3D · По очереди';
-        get('.ls-depth-status strong').textContent=turn
-          ? 'Ход '+turn+' · '+turn+(turn%2?' ← влево':' → вправо')+(turnTrace?' · в центре 0':'')
-          : 'Ход 0 · все числа в центре';
+        get('[data-depth-title]').textContent='3D · Захват +1';
+        const bits=turn===0?'1':(turnTrace?'0':'')+(turn<=32?'1'.repeat(turn):'1111…1111');
+        get('.ls-depth-status strong').textContent='Ход '+turn+' · '+bits;
         hover=null;schedule();return;
       }
       get('[data-depth-title]').textContent=twist?'3D · Закрутка · цикл 4':'3D · X → Z → X → Z';
@@ -910,7 +911,8 @@
     }
     function step(k){
       if(byTurn){
-        turn=clamp(k,0,lastStep());
+        turn=clamp(k,0,maxTurns);
+        turns=Math.max(turns,turn);
         refresh();save();
       }else{
         scale.setStage(k);refresh();
@@ -919,7 +921,8 @@
     function draw(){
       frame=0;
       if(!panel.open)return;
-      const {n,stage}=scale.settings(),half=byTurn?1.5:Math.max(1,stage),origin=stage&&!byTurn ? .5 : 0;
+      const {n,stage}=scale.settings(),half=Math.max(1,stage);
+      const origin=byTurn?turn*focus:(stage ? .5 : 0);
       for(const button of panel.querySelectorAll('[data-view]')){
         const [a,b]=views[button.dataset.view];
         button.setAttribute('aria-pressed',String(yaw===a&&pitch===b));
@@ -936,9 +939,10 @@
         const angle=flat?0:yaw,tilt=flat?0:pitch;
         const c=Math.cos(angle),s=Math.sin(angle),sp=Math.sin(tilt),cp=Math.cos(tilt);
         const axes=[[c,s*sp,s*cp],[0,cp,-sp],[-s,c*sp,c*cp]];
-        const rx=flat||byTurn?half:Math.ceil(half/2),rz=flat?0:Math.floor(half/2)+.5;
+        const rx=byTurn?(turn+1)/2:flat?half:Math.ceil(half/2);
+        const rz=flat?0:byTurn ? .5:Math.floor(half/2)+.5;
         const width=2*(rx*Math.abs(c)+rz*Math.abs(s));
-        const height=(n+1)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
+        const height=(byTurn?1:n+1)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
         const unit=Math.min(70,Math.max(.001,(w-20)/width),Math.max(.001,(h-14)/height))*zoom;
         const offset=focus*n;
         const faces=cubeFaces(axes,unit);
@@ -951,21 +955,24 @@
         const rays=!flat&&(alongY||alongZ||alongX)?new Map():null;
         const radius=cp<.001?n:Math.ceil((h/(2*unit)+2*half+2)/cp);
         function add(i,row,zero){
-          const {x,z}=position(row,flat),u=x-origin,v=i-offset;
+          const {x,z}=byTurn?{x:i,z:0}:excelPoint(row,flat,twist);
+          const u=x-origin,v=byTurn?0:i-offset;
           const px=w/2+(c*u-s*z)*unit,py=h/2+(v*cp+(s*u+c*z)*sp)*unit;
           if(px<-unit||px>w+unit||py<-unit||py>h+unit)return;
           const point={px,py,d:(s*u+c*z)*cp-v*sp,i,zero};
           if(!rays){points.push(point);return;}
-          const key=alongY?x+','+z:i+','+(alongZ?x:z);
+          const key=alongY?x+','+z:(byTurn?0:i)+','+(alongZ?x:z);
           const old=rays.get(key);
           if(!old||(old.zero!==zero?old.zero:point.d>old.d))rays.set(key,point);
         }
-        // Number 0 follows 2, as in addScaleZeros. A trail is a vacated cell.
-        for(let i=Math.max(n>=2?0:1,Math.floor(offset-radius));i<=Math.min(n,offset+radius);i++){
-          const row=targetRow(i);
-          if(byTurn){
-            if(row&&turnTrace&&unit>=3)add(i,0,true);
-          }else if(i&&showTrace&&unit>=3){
+        if(byTurn){
+          const start=turn&&!turnTrace?1:0;
+          if(alongX)add(s>0?turn:start,0,false);
+          else for(let i=start;i<=turn;i++)add(i,0,false);
+        }else for(let i=Math.max(n>=2?0:1,Math.floor(offset-radius));i<=Math.min(n,offset+radius);i++){
+          // Number 0 follows 2, as in addScaleZeros. A trail is a vacated cell.
+          const row=scale.excelRow(i||2);
+          if(i&&showTrace&&unit>=3){
             // After a full turn, the number occupies one of the four
             // visited cells again. Only the other three can hold a zero.
             const start=row<0?0:1;
@@ -979,7 +986,8 @@
         ctx.font='bold '+clamp(Math.floor(unit*.54),7,22)+'px monospace';
         for(const {px,py,i,zero} of points){
           const active=i===hover||(byTurn&&turn>0&&hover===null&&i===turn);
-          const color=active?'#ffe48c':!i?'#91a6b2':levelColors[Math.abs(branch(i))-1];
+          const base=byTurn?chainBit(i)==='0':!i;
+          const color=active?'#ffe48c':base?'#91a6b2':levelColors[byTurn?0:Math.abs(branch(i))-1];
           if(unit<3){
             ctx.fillStyle=color;ctx.fillRect(px,py,Math.max(1,unit),Math.max(1,unit));continue;
           }
@@ -999,14 +1007,20 @@
             ctx.lineWidth=active?1.6:.75;ctx.stroke(poly);
           }
           if(unit>=10){
-            ctx.fillStyle=zero?'#9eb9ca':active||!i?'#101820':'#ffffff';
-            ctx.fillText(zero?'0':String(i),px+tx,py+ty,unit*.83);
+            ctx.fillStyle=zero?'#9eb9ca':active||base?'#101820':'#ffffff';
+            ctx.fillText(byTurn?chainBit(i):zero?'0':String(i),px+tx,py+ty,unit*.83);
           }
           ctx.globalAlpha=1;
           pick.push({i,path});
         }
       }
-      const p=position(hover===null?0:targetRow(hover),false);
+      if(byTurn){
+        get('.ls-depth-status span').textContent=hover===null
+          ? 'Единиц '+Math.max(1,turn)+' · Клеток '+(turn+1)
+          : 'X '+hover+' · Бит '+chainBit(hover);
+        return;
+      }
+      const p=excelPoint(hover===null?0:scale.excelRow(hover||2),false,twist);
       get('.ls-depth-status span').textContent=hover===null?'Y · номер строки сверху вниз':
         '№ '+hover+' · X '+p.x+' · Y '+hover+' · Z '+p.z;
     }
@@ -1027,7 +1041,12 @@
     };
     input.onchange=()=>{
       if(!input.value||!input.validity.valid){refresh();return;}
-      stop();scale.setDepthCount(input.valueAsNumber);focus=.5;zoom=1;refresh();save();
+      stop();
+      if(byTurn){
+        turns=input.valueAsNumber;
+        turn=Math.min(turn,turns);
+      }else scale.setDepthCount(input.valueAsNumber);
+      focus=.5;zoom=1;refresh();save();
     };
     prev.onclick=()=>{stop();step(currentStep()-1);};
     next.onclick=()=>{stop();step(currentStep()+1);};
@@ -1087,7 +1106,9 @@
         if(e.ctrlKey||e.metaKey||!e.deltaY)return;
         e.preventDefault();e.stopPropagation();
         const nextZoom=clamp(zoom*(e.deltaY<0?1.2:1/1.2),1,20);
-        const v=(e.clientY-canvas.getBoundingClientRect().top)/canvas.clientHeight-.5;
+        const rect=canvas.getBoundingClientRect();
+        const v=byTurn?((e.clientX-rect.left)/rect.width-.5)*(index?Math.sign(Math.cos(yaw)):1)
+          :(e.clientY-rect.top)/rect.height-.5;
         focus=clamp(focus+v*(1/zoom-1/nextZoom),.5/nextZoom,1-.5/nextZoom);
         zoom=nextZoom;hover=null;schedule();save();
       },{passive:false});
@@ -1096,7 +1117,7 @@
     observer.observe(panel);
     root.closest('dialog')?.addEventListener('close',()=>{stop();observer.disconnect();},{once:true});
     if(query?.get('excel3d')==='1')open();
-    return {snapshot,twisted:()=>twist,turn:()=>byTurn?turn:null};
+    return {snapshot,twisted:()=>twist,turn:()=>byTurn?{index:turn,limit:turns}:null};
   }
 
   // X points right and Z down in the existing top view. Store physical cells,
@@ -2079,7 +2100,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1240" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1241" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
