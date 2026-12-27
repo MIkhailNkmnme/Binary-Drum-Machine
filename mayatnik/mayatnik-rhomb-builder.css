@@ -386,6 +386,9 @@ html:not(.romb-draft-two) #romb-builder, #romb-builder-tools[hidden],
 #rhomb-pendulum.rb-focus #romb-builder-tools:not(.rb-compact) { z-index:80!important; }
 #rhomb-pendulum .rb-map-table:has(> .rb-map-head) {
   user-select:none; scroll-padding-top:24px; overflow-x:hidden; scrollbar-width:none;
+  max-width:calc(100vw - 4px); max-height:calc(100dvh - 4px);
+  & .rb-map[data-motion-card] {cursor:grab;touch-action:pan-y;}
+  & .rb-map[data-motion-card]:active {cursor:grabbing;}
   &[data-folded] { display:block; overflow:hidden; }
   &[data-folded] > :not(.rb-map-head) { display:none; }
   &[data-manual] { z-index:81; }

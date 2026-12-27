@@ -14417,8 +14417,10 @@
           y:Math.round(rect.top*ratio+y+(field.H-1)/2*scale)
         } : null;
       if (mapScene && constructionOrigin) {
-        const radius=field.W*scale/(2*ratio);
-        constructionMaps?.paint(options,activeBank(),constructionOrigin.x/ratio,constructionOrigin.y/ratio,radius);
+        constructionMaps?.paint(options,activeBank(),{
+          canvas,originX:x/ratio,originY:y/ratio,unit:scale/ratio,
+          parts:()=>fourTips.shapes(depth,Math.max(1,frame),options,field)
+        });
       } else constructionMaps?.hide();
       const grid = {x,y,scale,width:w,height:h,center,square:options.square};
       const gridKey = JSON.stringify(grid);
@@ -28221,7 +28223,16 @@
       }
       tipMoves.append(row);
     }
-    constructionMaps=window.RhombFourMaps?.({root,menu:tipMoves,tips:fourTips,core:MAYATNIK,choose:chooseConstructionMap,redraw});
+    constructionMaps=window.RhombFourMaps?.({root,menu:tipMoves,tips:fourTips,core:MAYATNIK,
+      choose:chooseConstructionMap,redraw,stop,assign(side,arrow,bank) {
+        if (!constructionActive() || !builder?.motionEditing) return;
+        if (fourTips.paired(options) && bank!==editBank) {
+          editBank=bank;
+          syncEdgeButtons();
+        }
+        constructionEditor.select(side);
+        applyConstruction({side,arrow});
+      }});
     constructionEditor=fourTips.createEditor(byId("romb-construction-editor"),canvas,tipMoves,
       {apply:applyConstruction,stop,redraw,moveCenter:moveConstructionCenter,activeBank});
     tipOrder.addEventListener("focus",()=>{pauseForPicker();tipOrder.select();});

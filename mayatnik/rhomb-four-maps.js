@@ -1,5 +1,5 @@
 // Two compact tables of diagrams beside the editable four-figure scene.
-window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw}) {
+window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw,stop,assign}) {
   const cw="→↓←↑",ccw="←↑→↓",out="↑→↓←",inside="↓←↑→";
   const preset=(name,moves,extra={})=>({name,moves,layout:"full",forms:"TTTT",pace:"together",order:"1234",...extra});
   const basics=[
@@ -64,6 +64,76 @@ window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw})
     lastPosition="";
     redraw();
   }
+  let fieldView,transfer;
+  const preview=document.createElement("canvas");
+  preview.setAttribute("aria-hidden","true");
+  preview.style.cssText="position:fixed;inset:0;z-index:2147483646;pointer-events:none;width:100%;height:100%;";
+  const pen=preview.getContext("2d");
+  function sector(button,event) {
+    const rect=button.querySelector("canvas").getBoundingClientRect();
+    const x=event.clientX-rect.left-rect.width/2,y=event.clientY-rect.top-rect.height/2;
+    if(Math.abs(y)>rect.height/2 || Math.abs(x)>rect.width/2) return null;
+    const side=Math.abs(x)>Math.abs(y)?(x>0?1:3):(y>0?2:0);
+    const item=buttons.find(entry=>entry.b===button).item;
+    const second=item.other && [x,y,-x,-y][side]>0;
+    return {side,arrow:(second?item.other:item.moves)[side]};
+  }
+  function highlight(event) {
+    const x=event.clientX,y=event.clientY;
+    const {arrow,side}=transfer;
+    const w=document.documentElement.clientWidth,h=innerHeight;
+    if(preview.width!==w || preview.height!==h) {preview.width=w;preview.height=h;}
+    pen.clearRect(0,0,w,h);
+    const under=document.elementFromPoint(x,y);
+    const label=under?.closest("[data-motion-side]");
+    let target=null,best=Infinity;
+    if(fieldView && (label || under===fieldView.canvas || under?.closest("#romb-construction-editor"))) {
+      const {canvas,parts,bank,originX,originY,unit}=fieldView;
+      const rect=canvas.getBoundingClientRect();
+      for(const [i,{points}] of parts().entries()) {
+        const route=i%4,group=Math.floor(i/4);
+        const path=new Path2D();
+        let mx=0,my=0;
+        for(const [u,v] of points) {
+          const px=rect.left+originX+u*unit,py=rect.top+originY+v*unit;
+          path.lineTo(px,py);
+          mx+=px;my+=py;
+        }
+        path.closePath();
+        if(label ? group!==bank||route!==Number(label.dataset.motionSide) : !pen.isPointInPath(path,x,y)) continue;
+        const score=Math.hypot(mx/points.length-x,my/points.length-y)+(bank===group?0:1);
+        if(score<best) {target={route,group,path};best=score;}
+      }
+      if(target) {
+        pen.save();pen.beginPath();pen.rect(rect.left,rect.top,rect.width,rect.height);pen.clip();
+        pen.fillStyle=tips.colors[target.route]+"44";pen.strokeStyle=tips.colors[target.route];
+        pen.lineWidth=2;pen.fill(target.path);pen.stroke(target.path);pen.restore();
+      }
+    }
+    const px=clamp(x,33,w-33),py=y>58?y-32:y+32;
+    pen.save();pen.translate(px,py);pen.rotate(side*Math.PI/2);
+    pen.beginPath();pen.moveTo(-23,-17);pen.lineTo(23,-17);pen.lineTo(0,22);pen.closePath();
+    pen.fillStyle="#071a27";pen.fill();pen.strokeStyle=tips.colors[side];pen.lineWidth=2;pen.stroke();pen.restore();
+    pen.fillStyle=tips.colors[side];pen.font="bold 19px system-ui";pen.textAlign="center";pen.textBaseline="middle";
+    pen.fillText(arrow,px,py);
+    if(target) {
+      const name=(fieldView.pair?(target.group?"Б":"А"):"")+(target.route+1);
+      const tx=clamp(px+28,14,w-14);
+      pen.fillStyle=tips.colors[target.route];pen.fillRect(tx-13,py-11,26,22);
+      pen.fillStyle="#071a27";pen.font="bold 13px system-ui";pen.fillText(name,tx,py);
+    }
+    return target;
+  }
+  function cancelTransfer() {
+    if(!transfer)return;
+    const old=transfer;transfer=null;
+    preview.remove();
+    if(old.button.hasPointerCapture(old.id)) old.button.releasePointerCapture(old.id);
+  }
+  window.addEventListener("blur",cancelTransfer);
+  window.addEventListener("keydown",e=>{
+    if(transfer && e.key==="Escape"){e.preventDefault();e.stopPropagation();transfer.block();cancelTransfer();}
+  },true);
   const handles=tables.map((box,i)=>{
     const head=document.createElement("div"),grip=document.createElement("button"),reset=document.createElement("button");
     head.className="rb-map-head";
@@ -92,23 +162,49 @@ window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw})
     box.addEventListener("pointerdown",e=>{
       if(e.button!==0 || !e.isPrimary || e.target===reset) return;
       blockClick=false;
-      if(e.target!==grip && (e.pointerType!=="mouse" || !e.target.closest(".rb-map"))) return;
+      if(e.target!==grip) {
+        const button=e.target.closest(".rb-map");
+        if(!button || mode==="patterns" || transfer || !fieldView) return;
+        const source=sector(button,e);
+        if(!source)return;
+        e.stopPropagation();
+        transfer={...source,id:e.pointerId,x:e.clientX,y:e.clientY,button,block:()=>{blockClick=true;}};
+        button.setPointerCapture(e.pointerId);
+        return;
+      }
       const rect=box.getBoundingClientRect();
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:rect.left,top:rect.top,old:{...layout(i)},mode};
-      if(e.target===grip) grip.setPointerCapture(e.pointerId);
+      grip.setPointerCapture(e.pointerId);
     });
     box.addEventListener("pointermove",e=>{
+      if(transfer?.id===e.pointerId) {
+        if(!transfer.moved) {
+          if(Math.hypot(e.clientX-transfer.x,e.clientY-transfer.y)<5) return;
+          transfer.moved=blockClick=true;
+          stop();
+          if(!transfer)return;
+          document.body.append(preview);
+        }
+        highlight(e);
+        return;
+      }
       if(!drag || drag.id!==e.pointerId || drag.mode!==mode || !e.buttons) return;
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
       if(!drag.moved && Math.hypot(dx,dy)<5) return;
       if(!drag.moved) {
         drag.moved=blockClick=true;
         box.toggleAttribute("data-moving",true);
-        if(!grip.hasPointerCapture(e.pointerId)) box.setPointerCapture(e.pointerId);
       }
       move(drag.left+dx,drag.top+dy);
     });
     function end(e) {
+      if(transfer?.id===e.pointerId) {
+        const {arrow,moved}=transfer;
+        const target=moved && e.type==="pointerup" && highlight(e);
+        cancelTransfer();
+        if(target) assign(target.route,arrow,target.group);
+        return;
+      }
       if(!drag || drag.id!==e.pointerId) return;
       const old=drag;drag=null;
       box.removeAttribute("data-moving");
@@ -156,6 +252,7 @@ window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw})
     b.append(span);
     b.setAttribute("aria-pressed",String(mode===id));
     b.addEventListener("click",()=>{
+      cancelTransfer();
       mode=id;
       try {localStorage.setItem("romb-four-maps-mode",mode);} catch {}
       for(const tab of bar.children) tab.setAttribute("aria-pressed",String(tab===b));
@@ -243,6 +340,10 @@ window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw})
           const figures=Array.from(item.forms,(form,i)=>sides[i]+(form==="D" ? " ромб" : " треугольник"));
           b.title=[type,orientation+" узор",figures.join(", ")].join(" · ");
         } else b.title=[type,item.name,item.moves,item.other].filter(Boolean).join(" · ");
+        if(mode!=="patterns") {
+          b.dataset.motionCard="";
+          b.title+=" · Потяните треугольник со стрелкой на фигуру поля, чтобы задать ей направление";
+        }
         b.setAttribute("aria-label",b.title);
         b.setAttribute("aria-pressed","false");
         b.append(diagram(item,images));
@@ -259,9 +360,16 @@ window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw})
     }
   }
   function hide() {
+    fieldView=null;
+    cancelTransfer();
     for(const box of tables) if(!box.hidden) box.hidden=true;
   }
   const panel=menu.closest("#romb-builder-tools");
+  // Размеры панелей зависят от окна, а не от положения и масштаба поля.
+  function panelRoom(width) {
+    const target=mode==="basic"?160:mode==="patterns"?148:208;
+    return Math.min(target,Math.max(mode==="basic"?42:28,Math.floor(width*.18)));
+  }
   function available() {
     if (mode==="off" || !panel || panel.hidden ||
         !root.classList.contains("rb-focus")) return null;
@@ -271,10 +379,11 @@ window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw})
     const start=above ? Math.max(72,Math.ceil(box.bottom)+6) : 72;
     const end=innerHeight-84;
     if(end-start<115) return null;
-    return {start,end,width:Math.max(80,width-2*(mode==="basic" ? 68 : 128))};
+    return {start,end,width:Math.max(80,width-2*(panelRoom(width)+12))};
   }
-  function paint(options,bank,cx,cy,radius) {
+  function paint(options,bank,scene) {
     if(mode==="off" || !panel || !root.classList.contains("rb-focus")) return hide();
+    fieldView={...scene,bank,pair:tips.paired(options)};
     const moves=tips.movement(options,bank);
     const grid=mode!=="all" ? mode : [mode,options.fourLayout,options.fourForms,options.fourFlip].join("/");
     if(lastGrid!==grid) {
@@ -298,30 +407,27 @@ window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw})
       lastSelection=current;
     }
     const width=document.documentElement.clientWidth,h=innerHeight;
-    const tools=panel.getBoundingClientRect();
-    const gap=width<760 ? 3 : 8;
-    const dock=document.getElementById("romb-builder-exit")?.getBoundingClientRect();
-    const top=Math.max(40,Math.ceil(dock?.bottom<h/3 ? dock.bottom+6 : 0));
-    const rail=root.querySelector("#romb-view-group .romb-zoom-rail");
-    const zoom=rail && getComputedStyle(rail).visibility!=="hidden" ? rail.getBoundingClientRect() : null;
-    const lens=zoom?.width && document.getElementById("romb-current-average")?.getBoundingClientRect();
-    const railLeft=lens?.width ? Math.min(lens.left,zoom.left) : zoom?.left;
-    const pos=[width,h,Math.round(cx),Math.round(cy),Math.ceil(radius),top,tools.left,tools.top,tools.width,tools.height,
-      railLeft,zoom?.width,zoom?.top,zoom?.bottom,mode].join("/");
+    const pos=[width,h,mode].join("/");
     const moved=lastPosition!==pos;
     if(moved) {
       lastPosition=pos;
+      const tools=panel.getBoundingClientRect();
+      const gap=width<760 ? 3 : 8;
+      const dock=document.getElementById("romb-builder-exit")?.getBoundingClientRect();
+      const top=Math.max(40,Math.ceil(dock?.bottom<h/3 ? dock.bottom+6 : 0));
+      const rail=root.querySelector("#romb-view-group .romb-zoom-rail");
+      const zoom=rail && getComputedStyle(rail).visibility!=="hidden" ? rail.getBoundingClientRect() : null;
+      const lens=zoom?.width && document.getElementById("romb-current-average")?.getBoundingClientRect();
+      const railLeft=lens?.width ? Math.min(lens.left,zoom.left) : zoom?.left;
       const full=mode==="all",pattern=mode==="patterns";
       const minCard=full ? 24 : pattern ? 26 : 42, count=buttons.length/2, label=mode==="basic" ? 17 : 0;
       const headings=pattern ? 3*16 : 0;
       for(const [i,box] of tables.entries()) {
         const state=layout(i),manual=Number.isFinite(state.x) && Number.isFinite(state.y);
-        const free=Math.floor((i ? width-cx : cx)-radius-2*gap);
+        const room=panelRoom(width);
+        const folded=state.fold ?? (width<480 && !manual);
         const reserve=i && zoom?.width && railLeft>width/2 ? Math.ceil(width-railLeft)+gap : 0;
-        const inset=free>=reserve+minCard ? reserve : 0;
-        const room=clamp(free-inset,minCard,Math.max(minCard,Math.min(248,Math.floor(width*.23))));
-        const folded=state.fold ?? (free<minCard && !manual);
-        // Reserve the entire sweep. The two panels can have different widths after panning.
+        const inset=reserve+room<width/3 ? reserve : 0;
         const edge=i ? width-gap-inset-room : gap;
         let start=top,end=Math.max(top+gripHeight+minCard+label,h-76);
         if(!manual && reserve && !inset) {
@@ -352,14 +458,14 @@ window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw})
         if(full && room>=8*minCard && height>=16*minCard) {
           cols=8;cell=Math.min(52,Math.floor(room/cols),Math.floor(height/16));
         }
-        const block=folded ? Math.min(62,Math.max(30,free)) : cols*cell;
+        const block=Math.min(Math.max(1,width-4),folded?56:cols*cell);
         const contentHeight=Math.ceil(count/cols)*(cell+label)+headings;
-        const tall=gripHeight+(folded ? 0 : Math.min(height,contentHeight));
+        const tall=Math.min(Math.max(1,h-4),gripHeight+(folded ? 0 : Math.min(height,contentHeight)));
         const x=manual ? 2+state.x*(width-block-4) : i ? width-block-gap-inset : gap;
-        const y=manual ? 2+state.y*(h-tall-4) : folded ? start : clamp(cy-tall/2,start,end-tall);
+        const y=manual ? 2+state.y*(h-tall-4) : folded ? start : (start+end-tall)/2;
         box.style.cssText="--cells:"+cols+";--card:"+cell+"px;width:"+block+"px;height:"+tall+
           "px;left:"+clamp(Math.round(x),2,width-block-2)+"px;top:"+clamp(Math.round(y),2,h-tall-2)+"px";
-        box.classList.toggle("rb-map-dock",height<contentHeight);
+        box.classList.toggle("rb-map-dock",tall<contentHeight+gripHeight);
         box.toggleAttribute("data-folded",folded);
         box.toggleAttribute("data-manual",manual);
         const {grip,reset}=handles[i];
@@ -376,5 +482,8 @@ window.RhombFourMaps=function mountFourMaps({root,menu,tips,core,choose,redraw})
         parent.scrollTop=selected.offsetTop-gripHeight;
     }
   }
+  window.addEventListener("resize",()=>{
+    if(tables.some(box=>!box.hidden)) redraw();
+  });
   return {paint,hide,available};
 };

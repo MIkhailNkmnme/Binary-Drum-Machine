@@ -386,6 +386,7 @@
       const button=document.createElement("button");
       button.type="button";
       if (end) button.dataset.end=arrows[i];
+      else button.dataset.motionSide=String(i);
       layer.append(button);
       button.addEventListener("keydown",event=>{
         event.stopPropagation();
