@@ -12,18 +12,29 @@ kvCatalog.mountComparison=function(dialog,engine){
   const b=document.createElement('button');
   b.type='button';b.textContent=text;b.title=title;b.onclick=fn;parent.append(b);return b;
  }
+ const outline='<svg hidden aria-hidden="true"><path stroke="#06121a" stroke-width="4"/><path stroke="#fff" stroke-width="2"/></svg>';
+ const planes={
+  XZ:[[1,0,0],[0,0,-1],[0,1,0]],
+  XY:[[1,0,0],[0,1,0],[0,0,1]],
+  YZ:[[0,0,1],[0,1,0],[-1,0,0]]
+ };
  const panes=names.map((name,i)=>{
   const el=document.createElement('section');
-  el.innerHTML='<div class="cmp-title"><b></b><span></span></div><div class="cmp-area"><canvas tabindex="0"></canvas><svg aria-hidden="true"><path stroke="#06121a" stroke-width="4"/><path stroke="#fff" stroke-width="2"/></svg><em hidden></em></div><div class="cmp-detail"></div>';
-  const find=s=>el.querySelector(s),canvas=find('canvas');
+  el.innerHTML='<div class="cmp-title"><b></b><span></span></div>'+
+   '<div class="cmp-area cmp-plan"><canvas></canvas>'+outline+'<em hidden></em></div>'+
+   '<div class="cmp-area cmp-space" data-label="3D"><canvas tabindex="0"></canvas>'+outline+'<em hidden></em></div><div class="cmp-detail"></div>';
+  const find=s=>el.querySelector(s),canvas=find('.cmp-space canvas'),plan=find('.cmp-plan canvas');
   find('b').textContent=name;
   canvas.setAttribute('aria-label',name+' · Вращение всех трёх видов');
   get('panes').append(el);
-  return {el,i,canvas,svg:find('svg'),count:find('span'),detail:find('.cmp-detail'),empty:find('em'),ctx:canvas.getContext('2d'),items:[]};
+  const method=document.createElement('article');get('methods').append(method);
+  return {el,i,canvas,svg:find('.cmp-space svg'),plan,planSvg:find('.cmp-plan svg'),method,
+   count:find('span'),detail:find('.cmp-detail'),empty:el.querySelectorAll('em'),ctx:canvas.getContext('2d'),items:[]};
  });
  let options,step=-1,level=0,limit=8,pair=0,zeros=true,only=false,plain=false;
  let yaw=-.61,pitch=.54,zoom=1,panX=0,panY=0,spin=false,animation=0,lastTime=0;
  let models=[],drag=null,hover=null,center=[0,0,0],diameter=1,camera=null;
+ let plane='XZ',span=[1,1,1],planCamera=null,planDirty=true,planZoom=1;
  const pairButtons=labels.map((label,i)=>button(get('pairs'),label,'Число несовпавших позиций · '+label,()=>{pair=i;classify()}));
  const same=(a,b)=>a&&b&&a.bit===b.bit&&a.phase===b.phase&&a.compareEdge===b.compareEdge;
  const key=d=>[d.size,d.x,d.y,d.z].join('/');
@@ -38,10 +49,36 @@ kvCatalog.mountComparison=function(dialog,engine){
   }
   return n===0?'aside':n===group.length?'same':n===1?'unique':'pair';
  }
+ function describe(p,geometry,all){
+  const start=step<0,quarters=options.faceBits||!start;
+  const methods=[
+   'Готовые биты таблицы образуют две стенки. Их общая ось смещена на ¼ рамки по −X и +Z. При смене кадра ось стоит на месте. Общий бит берётся один раз.',
+   start?'Центры берутся из рамок. Все уровни пересекаются на оси Y. На уровне 1 куб занимает целую клетку.':
+    'На уровне 1 ребро уменьшилось с 1 до ½. На старших уровнях сдвигаются обе стенки. Две единицы в одной позиции гасятся (XOR).',
+   start?(quarters?'Уровень 1 разбит на четверти. ':'На уровне 1 центр целой клетки сохранён, ребро равно ½. ')+
+    'Уровень 4 уже сдвинут по X на −1 и по Z на +1. Совпавшие на нём единицы гасятся (XOR).':
+    'С пуском кадров положение стенок и рёбра рассчитываются так же, как у II. На уровне 4 сдвиг действовал уже на старте.'
+  ];
+  const fmt=v=>num(v||0).replace('-','−');
+  const rows=geometry.map(row=>{
+   const {size,phase}=row;
+   const peers=all.filter(r=>r.size===size&&(!phase||!r.phase||r.phase===phase));
+   const values=['edge','x','z','up'].map(k=>{
+    const diff=peers.some(r=>r[k]!==row[k]);
+    return '<td'+(diff?' class="cmp-diff"':'')+'>'+fmt(row[k])+'</td>';
+   });
+   return '<tr><td>'+size+'×'+size+(phase?' · ш'+phase:'')+'</td>'+values.join('')+'</tr>';
+  });
+  p.method.innerHTML='<b>'+names[p.i]+'</b> · '+(start?'Старт':'Кадр '+(step+1))+
+   '<table><thead><tr><th>Рамка</th><th>Ребро</th><th>X</th><th>Z</th><th>↑ от низа</th></tr></thead><tbody>'+
+   rows.join('')+'</tbody></table>'+methods[p.i];
+ }
  function load(){
   hover=null;
-  models=[];
-  for(const edition of variants)models.push(engine.read(edition,step,level,limit));
+  const snapshots=variants.map(v=>engine.read(v,step,level,limit));
+  models=snapshots.map(s=>s.cells);
+  const all=snapshots.flatMap(s=>s.geometry);
+  for(const p of panes)describe(p,snapshots[p.i].geometry,all);
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   for(const cells of models)for(const d of cells){
    const r=d.compareEdge/2;
@@ -50,6 +87,7 @@ kvCatalog.mountComparison=function(dialog,engine){
    }
   }
   center=lo.map((v,i)=>isFinite(v)?(v+hi[i])/2:0);
+  span=lo.map((v,i)=>isFinite(v)?hi[i]-v:1);
   diameter=1;
   for(const cells of models)for(const d of cells){
    const r=d.compareEdge/2;
@@ -61,7 +99,7 @@ kvCatalog.mountComparison=function(dialog,engine){
   classify();
  }
  function classify(){
-  hover=null;
+  hover=null;planDirty=true;
   const positions=new Map(),diffs=[0,0,0,0],group=groups[pair];
   models.forEach((cells,i)=>{
    for(const d of cells){
@@ -99,8 +137,10 @@ kvCatalog.mountComparison=function(dialog,engine){
    p.el.toggleAttribute('data-muted',!active);
    p.count.textContent=num(one+zero)+' куб.';
    p.summary='Единиц '+num(one)+(zeros?' · Нулей '+num(zero):'')+(active?' · Отличий '+num(diff):' · Вне пары');
-   p.empty.hidden=!!p.items.length;
-   p.empty.textContent=only&&active&&!diffs[pair]?'Совпадают':!active?'Вне пары':one+zero?'Нет отличий в этом окне':'Нет кубиков';
+   for(const empty of p.empty){
+    empty.hidden=!!p.items.length;
+    empty.textContent=only&&active&&!diffs[pair]?'Совпадают':!active?'Вне пары':one+zero?'Нет отличий в этом окне':'Нет кубиков';
+   }
   }
   pairButtons.forEach((b,i)=>{
    press(b,i===pair);b.textContent=labels[i]+' · '+num(diffs[i]);
@@ -158,6 +198,48 @@ kvCatalog.mountComparison=function(dialog,engine){
   }
   return paths;
  }
+ // Сортируем по ближней грани. При равной глубине, как в pick,
+ // на переднем плане меньшая рамка. Поворот 3D на этот вид не влияет.
+ function drawPlans(ratio){
+  const w=Math.min(...panes.map(p=>p.plan.clientWidth)),h=Math.min(...panes.map(p=>p.plan.clientHeight));
+  if(!w||!h)return;
+  const a=planes[plane];
+  const scale=.91*planZoom*Math.min(w/Math.abs(project(a,...span,0)),h/Math.abs(project(a,...span,1)));
+  const ox=w/2-scale*project(a,...center,0),oy=h/2-scale*project(a,...center,1);
+  planCamera={a,ox,oy,scale};
+  const depth=d=>project(a,d.x,d.y,d.z,2)+d.compareEdge/2;
+  for(const p of panes){
+   const c=p.plan,ctx=c.getContext('2d');
+   c.parentElement.dataset.label='2D · '+({XZ:'X →  Z ↓',XY:'X →  Y ↓',YZ:'Z ←  Y ↓'})[plane];
+   c.setAttribute('aria-label',names[p.i]+' · Проекция '+plane);
+   c.width=Math.round(w*ratio);c.height=Math.round(h*ratio);
+   ctx.setTransform(ratio,0,0,ratio,0,0);
+   ctx.textAlign='center';ctx.textBaseline='middle';
+   const sorted=p.items.slice().sort((u,v)=>depth(u.d)-depth(v.d)||v.size-u.size);
+   for(const {d} of sorted){
+    const x=ox+scale*project(a,d.x,d.y,d.z,0),y=oy+scale*project(a,d.x,d.y,d.z,1);
+    const edge=d.compareEdge*scale,r=edge/2;
+    if(x+r<0||x-r>w||y+r<0||y-r>h)continue;
+    ctx.fillStyle=d.bit?d.tint:field;
+    ctx.fillRect(x-r,y-r,edge,edge);
+    ctx.lineWidth=Math.min(.9,edge*.15);
+    ctx.strokeStyle=d.bit?field:d.tint;
+    ctx.strokeRect(x-r,y-r,edge,edge);
+    if(edge>=13){
+     ctx.font='bold '+Math.min(20,Math.floor(.6*edge))+'px monospace';
+     ctx.fillStyle=d.bit?field:d.tint;ctx.fillText(String(d.bit),x,y);
+    }
+   }
+  }
+  planDirty=false;
+ }
+ function refreshPlans(){planDirty=true;hover=null;invalidate()}
+ const planeButtons=get('plane').querySelectorAll('button');
+ for(const b of planeButtons)b.onclick=()=>{
+  plane=b.dataset.plane;planZoom=1;
+  for(const button of planeButtons)press(button,button===b);
+  refreshPlans();
+ };
  function draw(time){
   animation=0;
   if(!dialog.open)return;
@@ -166,6 +248,7 @@ kvCatalog.mountComparison=function(dialog,engine){
   const w=Math.min(...panes.map(p=>p.canvas.clientWidth)),h=Math.min(...panes.map(p=>p.canvas.clientHeight));
   if(!w||!h)return;
   const a=basis(),ratio=Math.min(devicePixelRatio||1,1.75),scale=.94*Math.min(w,h)*zoom/diameter;
+  if(planDirty)drawPlans(ratio);
   const ox=w/2+panX-scale*project(a,...center,0),oy=h/2+panY-scale*project(a,...center,1);
   const paths=facePaths(a);camera={a,ox,oy,scale,paths};
   // Та же глубина и запасная программная отрисовка, что в основном 3D.
@@ -199,9 +282,9 @@ kvCatalog.mountComparison=function(dialog,engine){
   if(spin)invalidate();
  }
  function invalidate(){if(dialog.open&&!animation)animation=requestAnimationFrame(draw)}
- function pick(p,e){
-  if(!camera)return null;
-  const {a,ox,oy,scale}=camera,r=p.canvas.getBoundingClientRect();
+ function pick(p,e,view=camera){
+  if(!view||!camera)return null;
+  const {a,ox,oy,scale}=view,r=e.currentTarget.getBoundingClientRect();
   const x=(e.clientX-r.left-ox)/scale,y=(e.clientY-r.top-oy)/scale;
   const origin=a.map(v=>x*v[0]+y*v[1]);
   let best=null,z=-Infinity;
@@ -219,9 +302,15 @@ kvCatalog.mountComparison=function(dialog,engine){
   }
   return best;
  }
+ function trace(svg,lines,match){
+  for(const path of svg.children){
+   path.setAttribute('d',lines);path.setAttribute('stroke-dasharray',match?'none':'4 4');
+  }
+ }
  function mark(){
   for(const p of panes){
    p.svg.toggleAttribute('hidden',!hover);
+   p.planSvg.toggleAttribute('hidden',!hover||!planCamera);
    if(!hover){if(p.detail.textContent!==p.summary)p.detail.textContent=p.summary;continue}
    const {d,cells}=hover,match=cells[p.i],{a,ox,oy,scale}=camera;
    const x=ox+scale*project(a,d.x,d.y,d.z,0),y=oy+scale*project(a,d.x,d.y,d.z,1);
@@ -235,14 +324,18 @@ kvCatalog.mountComparison=function(dialog,engine){
      return (index?'L':'M')+(x+offset(0))+','+(y+offset(1));
     }).join(''));
    }
-   for(const path of p.svg.children){
-    path.setAttribute('d',lines.join(''));path.setAttribute('stroke-dasharray',match?'none':'4 4');
+   trace(p.svg,lines.join(''),match);
+   if(planCamera){
+    const {a,ox,oy,scale}=planCamera;
+    const x=ox+scale*project(a,d.x,d.y,d.z,0),y=oy+scale*project(a,d.x,d.y,d.z,1);
+    const r=(match||d).compareEdge*scale/2;
+    trace(p.planSvg,'M'+(x-r)+','+(y-r)+'H'+(x+r)+'V'+(y+r)+'H'+(x-r)+'Z',match);
    }
    p.detail.textContent=match?'Бит '+match.bit+' · Шахматка '+match.phase+' · Ребро '+match.compareEdge:'Здесь нет кубика';
   }
   const d=hover?.d;
   const note=d?'Уровень '+d.size+'×'+d.size+'    X '+d.x+'    Y '+d.y+'    Z '+d.z+'    ·    Пунктир — пустое место':
-   'Вращайте любой крест · Колесо — масштаб · Shift и перетаскивание — сдвиг · Наведите на кубик для сравнения';
+   'Наведите на 2D или 3D для сравнения · Тяните 3D для вращения, с Shift для сдвига · Колесо меняет масштаб ряда · Двойной щелчок сбрасывает его';
   if(get('readout').textContent!==note)get('readout').textContent=note;
  }
  function rotate(on){spin=on;lastTime=0;press(get('spin'),on);if(on){hover=null;invalidate()}}
@@ -255,6 +348,12 @@ kvCatalog.mountComparison=function(dialog,engine){
  };
  for(const p of panes){
   const c=p.canvas;
+  p.plan.onpointermove=p.plan.onpointerdown=e=>{if(!drag){hover=pick(p,e,planCamera);mark()}};
+  p.plan.onpointerleave=()=>{hover=null;mark()};
+  p.plan.ondblclick=()=>{planZoom=1;refreshPlans()};
+  p.plan.addEventListener('wheel',e=>{
+   e.preventDefault();planZoom=Math.max(.5,Math.min(8,planZoom*(e.deltaY>0?1/1.12:1.12)));refreshPlans();
+  },{passive:false});
   c.onpointerdown=e=>{
    if(drag||e.button!==0)return;
    rotate(false);hover=null;mark();
@@ -286,16 +385,17 @@ kvCatalog.mountComparison=function(dialog,engine){
   if(dialog.open)return;
   options=engine.open();step=options.frame;level=0;limit=options.rowLimit>64?32:options.rowLimit;
   get('rule').textContent='Рядов '+options.rowLimit+' · '+options.rule+(options.filtered?' · Выбор рядов':'');
-  dialog.showModal();reset();levels();load();
+  planZoom=1;dialog.showModal();reset();levels();load();
  }
  get('open').onclick=show;
  get('close').onclick=()=>dialog.close();
  dialog.onclose=()=>{
-  rotate(false);drag=hover=camera=null;models=[];
+  rotate(false);drag=hover=camera=planCamera=null;models=[];
   for(const p of panes)p.items=[];
   engine.close();
  };
  dialog.addEventListener('keydown',e=>e.stopPropagation());
- new ResizeObserver(invalidate).observe(get('panes'));
+ const resize=new ResizeObserver(refreshPlans);
+ for(const p of panes){resize.observe(p.plan);resize.observe(p.canvas)}
  if(kvCatalog.comparisonStart)requestAnimationFrame(show);
 };

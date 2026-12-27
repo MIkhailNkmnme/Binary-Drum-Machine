@@ -1,4 +1,4 @@
-/* Кватроскоп v0.153 · таблица и пространственные виды. */
+/* Кватроскоп v0.154 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -1644,7 +1644,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  font:500 13px/1.35 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;user-select:none
 }
 #cmp::backdrop{background:#0b131d}
-#cmp[open]{display:grid;grid-template-rows:auto auto minmax(180px,1fr) auto auto;grid-template-columns:minmax(0,1fr)}
+#cmp[open]{display:grid;grid-template-rows:auto auto minmax(340px,1fr) auto auto auto;grid-template-columns:minmax(0,1fr)}
 #cmp :is(.cmp-head,.cmp-tools,.cmp-summary,.cmp-group,#cmp-legend,.cmp-title){
  display:flex;align-items:center;flex-wrap:wrap;gap:6px
 }
@@ -1656,6 +1656,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #cmp-rule{color:#a8c2d8}
 #cmp-camera,#cmp-filters{margin-left:auto}
 #cmp .cmp-group{gap:3px}
+#cmp .cmp-group b{margin-right:4px;color:var(--cmp-accent)}
 #scale-squares-25 #cmp :is(button,select){
  display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
  color:#c5d9ed;background:#122435;border:1px solid #3c5770;
@@ -1672,7 +1673,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);
  gap:1px;background:var(--cmp-line);overflow:hidden;min-height:0
 }
-#cmp-panes section{background:#0b131d;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#cmp-panes section{background:#0b131d;min-width:0;display:grid;grid-template-rows:auto minmax(0,2fr) minmax(0,3fr) auto}
 #cmp-panes .cmp-title{
  padding:10px 15px;background:#101c29;border-bottom:1px solid #213346;
  justify-content:space-between;color:#b8cbdd;font-size:13px
@@ -1680,6 +1681,13 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #cmp-panes .cmp-title b{font-size:16px;color:#fff}
 #cmp-panes [data-muted] .cmp-title b{color:#88a2bb}
 #cmp-panes .cmp-area{position:relative;min-width:0;min-height:0;overflow:hidden}
+#cmp-panes .cmp-plan{border-bottom:1px solid var(--cmp-line)}
+#cmp-panes .cmp-area::after{
+ content:attr(data-label);position:absolute;top:4px;left:5px;font-size:11px;
+ padding:1px 4px;background:#0b131dd9;color:#9dcbeb;pointer-events:none
+}
+#cmp-panes svg[hidden]{display:none}
+#cmp-panes .cmp-plan canvas{cursor:crosshair}
 #cmp-panes :is(canvas,svg){position:absolute;inset:0;display:block;width:100%;height:100%}
 #cmp-panes svg{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #cmp-panes canvas{cursor:grab;touch-action:none;outline-offset:-2px}
@@ -1690,6 +1698,20 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #cmp #cmp-legend{gap:6px 14px;font-size:12px}
 #cmp-legend span:before{display:inline-block;content:"";width:9px;height:9px;background:var(--swatch);margin-right:6px}
 #cmp-readout{text-align:center;color:#aac3db;white-space:pre-wrap;min-height:30px;padding:6px 10px;font-size:12px}
+#cmp-build{background:#101c29;border-top:1px solid var(--cmp-line);font-size:12px}
+#cmp-build summary{cursor:pointer;color:var(--cmp-accent);padding:6px 12px;font-weight:600}
+#cmp-build .cmp-notes{overflow:auto}
+#cmp-build p{margin:0;padding:0 12px 6px;color:#b5ccde;line-height:1.4}
+#cmp-methods{display:grid;grid-template-columns:repeat(3,minmax(268px,1fr));min-width:804px}
+#cmp-methods article{padding:6px 12px 9px;border-top:1px solid var(--cmp-line)}
+#cmp-methods article+article{border-left:1px solid var(--cmp-line)}
+#cmp-methods b{color:#8ce7d6}
+#cmp-methods table{width:100%;font:inherit;color:inherit;border-collapse:collapse;margin:4px 0}
+#cmp-methods :is(th,td){padding:1px 3px;text-align:right;border:none;background:none}
+#cmp-methods :is(th,td):first-child{text-align:left}
+#cmp-methods th{color:#a8c2d8;font-weight:500}
+#cmp-methods tr:nth-child(even){background:#152636}
+#cmp-methods td.cmp-diff{color:#ffc265;background:#ffc2650c}
 @media(max-width:940px),(max-height:520px){
  #cmp :is(.cmp-head,.cmp-tools,.cmp-summary){padding:4px 6px;gap:5px 9px}
  #scale-squares-25 #cmp :is(button,select){height:28px;font-size:11px;min-width:26px;padding:0 5px}

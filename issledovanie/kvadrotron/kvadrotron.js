@@ -1,4 +1,4 @@
-// Кватроскоп v0.153 · таблица и пространственные проекции.
+// Кватроскоп v0.154 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -7346,10 +7346,22 @@ function comparisonCubes(edition,frame,levelSize,last){
   const masks=frameMasks.map((m,i)=>!levelSize||sizes[i]===levelSize?m:0);
   const raw=tableCross()?wallsFromTable(tableLayers(masks,layerMask,last)):
    makeLayers(frameLayout(),sourceCounts(),rule.value,masks,layerMask,last);
-  const placed=[];
+  const placed=[],geometry=[];
   for(let source of raw){
    if(!tableCross()&&unitQuarters()&&source.size===1)source=unitBlockLayer(source);
-   const split=!tableCross()&&!source.unitBlock&&framePosition(source.size,1)!==framePosition(source.size,2);
+   // Отдельно от видимых кубиков записываем положение стенок и центра
+   // единицы. Нули следа могут оставаться в других четвертях.
+   const {size,unitBlock}=source;
+   const both=framePosition(size,1)!==framePosition(size,2);
+   const split=!tableCross()&&!unitBlock&&both;
+   for(const phase of both?[1,2]:[0]){
+    if(phase&&!source.dots.some(d=>d.phase===phase))continue;
+    const q=quarters[framePosition(size,phase||1)];
+    const moving=!tableCross()&&!unitBlock&&movingLevel(size);
+    const x=crossColumn(source)+(moving?frameShift(size,false,q)[0]:0);
+    const up=(unitBlock ? 1/4 : bitSpan(size)/2)-q.y*size/2;
+    geometry.push({size,phase,edge:cubeEdge(size),x,z:-x,up});
+   }
    for(const phase of split?[1,2]:[0])placed.push(placedLayer(source,0,phase,true));
   }
   const cells=[];
@@ -7360,7 +7372,7 @@ function comparisonCubes(edition,frame,levelSize,last){
     cells.push({size,compareEdge,x:d.x,y:d.y,z:d.z,bit:d.bit,phase:d.phase});
    }
   }
-  return cells;
+  return {cells,geometry};
  }finally{
   comparisonEdition=null;allFrames=savedAll;frameStep=savedStep;
  }
@@ -7368,7 +7380,7 @@ function comparisonCubes(edition,frame,levelSize,last){
 if(comparison)kvCatalog.mountComparison(comparison,{
  open(){
   pauseSpin();clearFiveHover();
-  return {rowLimit,frame:allFrames?frameStep:-1,rule:rule.selectedOptions[0].textContent,
+  return {rowLimit,frame:allFrames?frameStep:-1,rule:rule.selectedOptions[0].textContent,faceBits,
    levels:sizes.filter((s,i)=>visibleMask(i)&~tableHidden[i]),filtered:!!rowFilter};
  },
  close:scheduleSpace,read:comparisonCubes,
