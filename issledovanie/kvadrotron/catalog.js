@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=146':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=147':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -81,11 +81,20 @@ const kvCatalog=(()=>{
   stepMode:'half',rule:'parity',frameMasks:[0,3,0,0,0,0,0,0,0],target:2,
   direction:'',yaw:-.42,pitch:.38,showAxes:false,faceOpacity:1,
   zoom:Math.max(1,Math.min(48,Math.floor((innerWidth-160)/8),Math.floor((innerHeight-160)/5)))};
- const examples=['#cross2','#table2','#direct2','#rowCross2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const examples=[...(classic?['#abcdef','#abcdef-six']:[]),'#cross2','#table2','#direct2','#rowCross2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'rainbow'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
     frameMasks:[3,0,0,0,0,0,0,0],stepMode:'half',rule:'any',showAxes:true,faceOpacity:1}}};
+  if(location.hash==='#abcdef'||location.hash==='#abcdef-six'){
+   const six=location.hash==='#abcdef-six',params=new URLSearchParams(location.search);
+   const rows=Number(params.get('rows')),letters=params.get('pieces')||'ABCDEF';
+   const abcMask=/^[A-F]+$/.test(letters)?[...letters].reduce((mask,c)=>mask|(1<<'ABCDEF'.indexOf(c)),0):63;
+   initial.name=six?'ABCDEF · Шесть направлений':'ABCDEF · Пирамида';
+   initial.build.modelContent={...classicStart,shape:six?'six':'pyramid6',direction:'iso+-+',abcMask,
+    rowLimit:Number.isInteger(rows)&&rows>0&&rows<=64?rows:7};
+   initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
+  }
   if(['#units4','#even4','#cubes4','#front4','#levels4'].includes(location.hash)){
    const mode=['#cubes4','#levels4'].includes(location.hash)?'space':location.hash==='#front4'?'front':'grid';
    initial.name=mode==='grid'?'Единицы в рамках 2×2':'3D из таблицы · 4 ряда';

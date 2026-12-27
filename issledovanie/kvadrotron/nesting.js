@@ -89,6 +89,64 @@ function scanVoidFaces(cubes,{low,high}){
  return {faces,step,low,high,strides,flags,layers,total,maximum};
 }
 
+const offsets=[['Центр',0,0],['−X',-1,0],['+X',1,0],['−Z',0,-1],['+Z',0,1]];
+// Координаты задаются в полурёбрах. Ориентация хранится как перестановка
+// осей со знаками, поэтому четверть оборота не вносит ошибок округления.
+const neutral=()=>({shift:[0,0,0],order:[1,2,3]});
+// Четыре поворота из исходного положения. Высота (+Y) переходит в −X, +X, −Z и +Z.
+const outward=[[-2,1,3],[2,-1,3],[1,3,-2],[1,-3,2]];
+// Вершины относительно центра A в рёбрах. B смотрит вверх, остальные
+// четыре боковые — наружу из плоскости Y=0. Порядок осей задаёт поворот.
+function sixPoses(edge){
+ return [neutral(),{shift:[0,-2*edge,0],order:[1,-2,-3]},
+  ...outward.map(order=>({shift:[0,-edge,0],order:order.slice()}))];
+}
+// Вершина — первый ряд. Координаты заданы в полурёбрах малого кубика.
+function* rowPoints(board,r,solid=false){
+ const {kind,root:{size,p:[x,y,z]}}=board;
+ const edge=2*size,shift=kind==='half'?size:edge;
+ const diamond=kind==='diamond';
+ const depth=diamond||kind==='quad'?r:0;
+ const rowY=y+r*edge;
+ // У 1t4 от каждой точки идём на ребро по ±X или ±Z и на ребро вниз.
+ // Обходим ромб по строкам Z, чтобы общие точки соседей учесть один раз.
+ const dx=solid?1:2,dz=diamond||solid?1:2;
+ for(let k=-depth;k<=depth;k+=dz){
+  const span=diamond?r-Math.abs(k):r;
+  for(let j=-span;j<=span;j+=dx)yield [x+j*shift,rowY,z+k*edge];
+ }
+}
+function orient({shift,order},p,origin){
+ return order.map((axis,i)=>{
+  const j=Math.abs(axis)-1;
+  return origin[i]+shift[i]+Math.sign(axis)*(p[j]-origin[j]);
+ });
+}
+// Обе сцены используют одни и те же вершины, ряды и повороты.
+// Вершина A — центр (0,0,0). Единица основного поля равна целому ребру.
+function fieldCubes(height,six,mask){
+ const poses=six?sixPoses(2):pieceColors.map(neutral);
+ const points=new Map();
+ for(const [i,pose] of poses.entries()){
+  if(!(mask&(1<<i)))continue;
+  const [,dx,dz]=offsets[Math.max(0,i-1)],start=i?1:0;
+  const origin=[2*dx,2*start,2*dz],board={kind:'quad',root:cube(1,origin)};
+  for(let r=0;r<height-start;r++){
+   const row=r+start+1,band={first:row,last:row};
+   for(const p of rowPoints(board,r)){
+    const [x,y,z]=orient(pose,p,origin).map(v=>v/2);
+    const key=x+','+y+','+z,other=points.get(key);
+    if(other){
+     other.tint=crossings.find(pair=>pair.first===i-1).color;
+     other.shared=true;
+    }else points.set(key,{x,y,z,phase:row%2?1:2,bit:1,band,tint:pieceColors[i]});
+   }
+  }
+ }
+ return [...points.values()];
+}
+kvCatalog.abcdef={fieldCubes,pieceColors,pieceLetters};
+
 // У каждого поля свой холст, набор кубиков, камера, жесты и хранилище.
 function createPane(pane,prefix,storage){
  const get=id=>pane.querySelector('#'+prefix+id);
@@ -413,25 +471,13 @@ function createPane(pane,prefix,storage){
  const evenColors=[null,'#86edaa','#ff8eb1'];
  const seedColors=[null,'#ffcf69','#cda1ff'];
  const tint=c=>c?(c.seed?seedColors:c.even?evenColors:colors)[c.size]:'#9ed2ff';
- const offsets=[['Центр',0,0],['−X',-1,0],['+X',1,0],['−Z',0,-1],['+Z',0,1]];
- // Координаты задаются в полурёбрах. Ориентация хранится как перестановка
- // осей со знаками, поэтому четверть оборота не вносит ошибок округления.
- const neutral=()=>({shift:[0,0,0],order:[1,2,3]});
  const poses=pieceColors.map(neutral);
  let editIndex=0,sceneCenter=null;
  const editTabs=[],coordinates=[];
- // Четыре поворота из исходного положения. Высота (+Y) переходит в −X, +X, −Z и +Z.
- const outward=[[-2,1,3],[2,-1,3],[1,3,-2],[1,-3,2]];
  let beforeCube=null,beforeJoin=null,showLabels=true;
  const joinButtons=[];
- let joinCount,joinDelta,undoJoin,labelButton,sixButton;
+ let joinCount,joinDelta,undoJoin,labelButton,sixButton,fieldLink;
  let sixFaces=false;
- // Вершины относительно центра A в рёбрах. B смотрит вверх, остальные
- // четыре боковые — наружу из плоскости Y=0. Порядок осей задаёт поворот.
- function sixPoses(edge){
-  return [neutral(),{shift:[0,-2*edge,0],order:[1,-2,-3]},
-   ...outward.map(order=>({shift:[0,-edge,0],order:order.slice()}))];
- }
  function turnSidesOut(){
   beforeCube={orders:poses.slice(2).map(t=>t.order.slice()),enabled,editIndex};
   outward.forEach((order,i)=>poses[i+2].order=order.slice());
@@ -617,13 +663,7 @@ function createPane(pane,prefix,storage){
   }
   return {low,high};
  }
- function transform(index,p,origin){
-  const {shift,order}=poses[index];
-  return order.map((axis,i)=>{
-   const j=Math.abs(axis)-1;
-   return origin[i]+shift[i]+Math.sign(axis)*(p[j]-origin[j]);
-  });
- }
+ const transform=(index,p,origin)=>orient(poses[index],p,origin);
  function positionChanged(){
   return manual&&poses.some(t=>t.shift.some(Boolean)||t.order.some((v,i)=>v!==i+1));
  }
@@ -705,6 +745,16 @@ function createPane(pane,prefix,storage){
    button.disabled=!pieces[1];
    button.setAttribute('aria-pressed',String(aligned&&!!pieces[1]&&enabled===(1<<joinSteps[i].length)-1));
   });
+  // В основное поле передаются только две стандартные раскладки.
+  // Произвольные ручные сдвиги и повороты остаются в редакторе.
+  fieldLink.hidden=(!aligned&&!sixFaces)||!shownPieces.length;
+  if(!fieldLink.hidden){
+   const url=new URL(editor.dataset.field,document.baseURI);
+   url.searchParams.set('rows',rows.length);
+   url.searchParams.set('pieces',shownPieces.map(g=>pieceLetters[g.index]).join(''));
+   url.hash=sixFaces?'abcdef-six':'abcdef';
+   fieldLink.href=url.href;
+  }
   undoJoin.disabled=!beforeJoin;
   labelButton.setAttribute('aria-pressed',String(showLabels));
  }
@@ -746,7 +796,10 @@ function createPane(pane,prefix,storage){
   },'Вернуть положение и видимость шахматок до сборки');
   for(const b of [labelButton,undoJoin])b.title=b.getAttribute('aria-label');
   status.append(labelButton,joinDelta,undoJoin);
-  assembly.append(steps,sixButton,joinCount,status);
+  fieldLink=document.createElement('a');
+  fieldLink.target='_blank';fieldLink.rel='noopener';fieldLink.textContent='Кватроскоп I · 3D ↗';
+  fieldLink.title='Открыть эту сборку в основном поле с теми же рядами и шахматками';
+  assembly.append(steps,sixButton,joinCount,status,fieldLink);
   editor.querySelector('#nest-cube').before(assembly);
   for(const [i,color] of pieceColors.entries()){
    const button=control(pieceLetters[i],()=>{
@@ -1331,21 +1384,6 @@ function createPane(pane,prefix,storage){
   shown.push(selected);
   fit();commit();
  };
- // Вершина — первый ряд. Координаты заданы в полурёбрах малого кубика.
- function* rowPoints(board,r,solid=false){
-  const {kind,root:{size,p:[x,y,z]}}=board;
-  const edge=2*size,shift=kind==='half'?size:edge;
-  const diamond=kind==='diamond';
-  const depth=diamond||kind==='quad'?r:0;
-  const rowY=y+r*edge;
-  // У 1t4 от каждой точки идём на ребро по ±X или ±Z и на ребро вниз.
-  // Обходим ромб по строкам Z, чтобы общие точки соседей учесть один раз.
-  const dx=solid?1:2,dz=diamond||solid?1:2;
-  for(let k=-depth;k<=depth;k+=dz){
-   const span=diamond?r-Math.abs(k):r;
-   for(let j=-span;j<=span;j+=dx)yield [x+j*shift,rowY,z+k*edge];
-  }
- }
  // Заполнение принадлежит тому же построению, но хранится отдельно от основы.
  function layers(b){return b.fill?b.rows.concat(b.fill):b.rows}
  // В сборке ссылки остаются привязаны к кубикам при смене индексов.

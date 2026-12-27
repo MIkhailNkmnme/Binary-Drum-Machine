@@ -5,28 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.146</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.147</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=146">
-  <script defer src="catalog.js?v=146"></script>
-  <script defer src="pyramid-examples.js?v=146"></script>
-  <script defer src="palette.js?v=146"></script>
-  <script defer src="fonts.js?v=146"></script>
-  <script defer src="nesting.js?v=146"></script>
-  <script defer src="kvadrotron.js?v=146"></script>
-  <script defer src="panels.js?v=146"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=147">
+  <script defer src="catalog.js?v=147"></script>
+  <script defer src="pyramid-examples.js?v=147"></script>
+  <script defer src="palette.js?v=147"></script>
+  <script defer src="fonts.js?v=147"></script>
+  <script defer src="nesting.js?v=147"></script>
+  <script defer src="kvadrotron.js?v=147"></script>
+  <script defer src="panels.js?v=147"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.146</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.147</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
       <button type="button" class="btn gz-hx" data-mode="grid" aria-label="Таблица" aria-pressed="true">Таблица</button>
       <button type="button" class="btn gz-hx" data-shape="single" title="3D · Центры битов таблицы, Z = 0" aria-pressed="false" aria-label="3D из таблицы · одна пирамида, все уровни в плоскости XY">3D</button>
       <button type="button" class="btn gz-hx" data-shape="cross" title="Крест · Две стенки из строк таблицы. Бит начинает в нижнем левом углу. Общий кубик учитывается один раз" aria-pressed="false" aria-label="Две пирамиды из кубиков на общей вертикальной оси">Крест</button>
+    </div>
+    <div id="sq-abcdef" role="group" aria-label="Сборки ABCDEF">
+      <button type="button" data-shape="pyramid6" aria-pressed="false" title="ABCDEF · Сплошная пирамида с общими кубиками" aria-label="Пирамида ABCDEF">△ ABCDEF</button>
+      <button type="button" data-shape="six" aria-pressed="false" title="ABCDEF · Шесть направлений без общих кубиков, с пустотами" aria-label="ABCDEF по шести направлениям">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 2 22 7v10l-10 5-10-5V7ZM2 7l10 5 10-5M12 12v10"/></svg>
+      </button>
     </div>
     <button type="button" id="sq-nest-open" aria-haspopup="dialog" aria-controls="sq-nesting">Начало</button>
     <div id="sq-quick-rows" role="group" aria-label="Число рядов пирамиды">
@@ -34,6 +40,9 @@
       <button type="button" class="btn" id="sq-row-minus" aria-label="Убрать один ряд">−</button>
       <input type="number" id="sq-quick-count" min="1" max="512" step="1" inputmode="numeric" required aria-label="Рядов в пирамиде, от 1 до 512">
       <button type="button" class="btn" id="sq-row-plus" aria-label="Добавить один ряд">+</button>
+    </div>
+    <div id="sq-abcdef-pieces" role="group" aria-label="Видимые шахматки ABCDEF" hidden>
+      <span id="sq-abcdef-count" aria-live="polite"></span>
     </div>
   </header>
   <section class="sq-panel" data-panel="views" id="sq-views-panel" aria-label="Виды">
@@ -180,17 +189,19 @@
     <p id="sq-catalog-status" role="status"></p>
     <input id="sq-url" readonly hidden aria-label="Ссылка на построение">
     <div id="sq-saved"></div>
-    <a id="sq-example-classic" href="../kvadrotron/index.html?v=146#cross2" target="_blank" rel="noopener">Кватроскоп I · Крест · Уровень 2 ↗</a>
-    <a id="sq-example-table2" href="../kvadrotron/index.html?v=146#table2" target="_blank" rel="noopener">Уровень 2 · Таблица ↗</a>
-    <a href="?v=146#rowCross2" target="_blank" rel="noopener">Уровень 2 · Крест сверху по рядам · X и Z ↗</a>
-    <a id="sq-example-direct2" href="../kvadrotron/index.html?v=146#direct2" target="_blank" rel="noopener">Уровень 2 · 3D из таблицы ↗</a>
+    <a id="sq-example-classic" href="../kvadrotron/index.html?v=147#cross2" target="_blank" rel="noopener">Кватроскоп I · Крест · Уровень 2 ↗</a>
+    <a id="sq-example-table2" href="../kvadrotron/index.html?v=147#table2" target="_blank" rel="noopener">Уровень 2 · Таблица ↗</a>
+    <a href="?v=147#rowCross2" target="_blank" rel="noopener">Уровень 2 · Крест сверху по рядам · X и Z ↗</a>
+    <a id="sq-example-direct2" href="../kvadrotron/index.html?v=147#direct2" target="_blank" rel="noopener">Уровень 2 · 3D из таблицы ↗</a>
     <a id="sq-example-quarters" href="../kvadrotron-quarters/index.html?v=138" target="_blank" rel="noopener">Кватроскоп II · Четверти ↗</a>
-    <a id="sq-example-pair" href="?v=146&amp;nest=pyramids&amp;left=9&amp;right=5&amp;sample=1" target="_blank" rel="noopener">Две пирамиды · 9 и 5 рядов ↗</a>
-    <a id="sq-example-assembly" href="?v=146&amp;nest=pyramids&amp;right=5" target="_blank" rel="noopener">Редактор A–F · Сохранение в браузере ↗</a>
+    <a href="?v=147#abcdef" target="_blank" rel="noopener">ABCDEF · Пирамида в основном 3D · 7 рядов ↗</a>
+    <a href="?v=147#abcdef-six" target="_blank" rel="noopener">ABCDEF · Шесть направлений в основном 3D · 7 рядов ↗</a>
+    <a id="sq-example-pair" href="?v=147&amp;nest=pyramids&amp;left=9&amp;right=5&amp;sample=1" target="_blank" rel="noopener">Две пирамиды · 9 и 5 рядов ↗</a>
+    <a id="sq-example-assembly" href="?v=147&amp;nest=pyramids&amp;right=5" target="_blank" rel="noopener">Редактор A–F · Сохранение в браузере ↗</a>
     <details class="sq-pyramid-samples">
       <summary>Все построения пирамид</summary>
       <p>Примеры открываются с исходными параметрами. Изменения остаются в открытой вкладке.</p>
-      <div data-kv-examples="?v=146"></div>
+      <div data-kv-examples="?v=147"></div>
     </details>
     <a id="sq-example-pyramid" target="_blank" rel="noopener">Пирамида · 256 рядов · Виды сверху и справа ↗</a>
     <details id="sq-phases">
@@ -599,7 +610,7 @@
       <button type="button" id="nest-split" aria-expanded="false" aria-controls="nest-right">+ Окно</button>
     </div>
     <div id="nest-panes">
-      <aside id="nest-editor" aria-label="Положение шахматок" hidden>
+      <aside id="nest-editor" data-field="../kvadrotron/?v=147" aria-label="Положение шахматок" hidden>
         <h2>Положение шахматки</h2>
         <div id="nest-edit-pieces" role="group" aria-label="Выбрать шахматку для перемещения"></div>
         <button type="button" id="nest-cube" aria-pressed="false" title="Направить C и D по оси X, E и F по оси Z">Куб · Развернуть C–F</button>
