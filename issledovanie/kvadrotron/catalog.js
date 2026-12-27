@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=151':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=152':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -86,17 +86,23 @@ const kvCatalog=(()=>{
   right:false,left:true,target:32,showAxes:true,yaw:-.73,pitch:.47,
   zoom:Math.max(1,Math.min(48,Math.floor((innerWidth-36)/521),Math.floor((innerHeight-144)/257)))};
  const fiveStart={...start103,mode:'grid',fiveOpen:true,zoom:innerWidth<680?13:innerWidth<1060?24:32};
- const examples=[...(classic?['#abcdef','#abcdef-six','#k103','#k103-table','#k103-5','#k103-7']:[]),'#cross2','#table2','#direct2','#rowCross2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const examples=[...(classic?['#abcdef','#abcdef-six','#k103','#k103-table','#k103-5','#k103-match','#k103-7']:[]),'#cross2','#table2','#direct2','#rowCross2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  if(examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'rainbow'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
     frameMasks:[3,0,0,0,0,0,0,0],stepMode:'half',rule:'any',showAxes:true,faceOpacity:1}}};
-  if(['#k103','#k103-table','#k103-5','#k103-7'].includes(location.hash)){
-   const small=location.hash==='#k103-7',five=location.hash==='#k103-5',table=five||location.hash==='#k103-table';
+  if(['#k103','#k103-table','#k103-5','#k103-match','#k103-7'].includes(location.hash)){
+   const small=location.hash==='#k103-7',match=location.hash==='#k103-match';
+   const five=match||location.hash==='#k103-5',table=five||location.hash==='#k103-table';
    initial.name='Квадротрон 0.103 · '+(table?'Таблица':'Крест')+' · '+(small?7:256);
    initial.build.modelContent=small?{...start103,rowLimit:7,frameMasks:classicStart.frameMasks,target:2,zoom:classicStart.zoom}
     :{...start103,mode:table?'grid':'space'};
    if(five)initial.build.modelContent={...fiveStart};
+   if(match){
+    initial.name='Квадротрон 0.103 · Соответствие битов и кубиков';
+    Object.assign(initial.build.modelContent,{allFrames:true,frameStep:0,target:4,
+     frameMasks:[3,3,3,0,0,0,0,0,0],zoom:innerWidth>=1080?48:fiveStart.zoom});
+   }
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
    if(five)initial.panels.levels={x:1,y:0,docked:true,closed:true};
   }

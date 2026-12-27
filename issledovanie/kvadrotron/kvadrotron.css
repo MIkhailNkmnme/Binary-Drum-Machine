@@ -1,4 +1,4 @@
-/* Кватроскоп v0.151 · таблица и пространственные виды. */
+/* Кватроскоп v0.152 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -1618,4 +1618,15 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
   top:auto;left:max(var(--field-left,0px),var(--dock-left,0px));width:auto;height:var(--five-h);
   border-left:0;border-top:1px solid var(--panel-edge)
  }
+}
+
+/* Общий контур поверх таблицы и 3D не перехватывает ввод и вращение. */
+#scale-squares-25 #sq-five-outline{
+ position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;
+ fill:none;stroke-linejoin:round
+}
+#scale-squares-25 #sq-five-info{
+ position:absolute;left:50%;bottom:46px;transform:translateX(-50%);max-width:92%;
+ padding:4px 8px;color:#98fff4;background:#071823ef;border:1px solid #63dcd3;
+ font:600 12px/1.3 system-ui;white-space:nowrap;pointer-events:none
 }

@@ -1,4 +1,4 @@
-// Кватроскоп v0.151 · таблица и пространственные проекции.
+// Кватроскоп v0.152 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -1600,6 +1600,7 @@ function renderFrames(keepGeometry=false){
  const batch=document.createDocumentFragment(),paths=[],fills=document.createDocumentFragment(),digits=document.createDocumentFragment();
  const centers=tableMarkMask();
  const unitBoxes=document.createDocumentFragment();
+ fiveEditorCells.length=0;
  const initialUnits=unitFramesOn()&&!solidBits&&!marksOnly&&visibleMask(0);
  if(initialUnits)for(const {phase,x,y} of unitFrames(initialUnits,start,Math.min(rowLimit,start+32),count)){
   const box=document.createElement('div');
@@ -1626,6 +1627,7 @@ function renderFrames(keepGeometry=false){
    digit.className=!solidBits&&size>=16?'sq-bit wide-bit':'sq-bit';digit.dataset.size=size;digit.dataset.phase=phase;
    if(!solidBits)digit.textContent=bit;
    digit.style.cssText='--x:'+x+';--y:'+(low-start)+';--size:'+size+';--h:'+(high-low)+';--glyph:'+Math.min(glyph,high-low)+';--ink:'+bitColor(size,phase,bit,ink(phase,0));
+   if(classic&&y<6)fiveEditorCells.push({size,bit,key:cellKey(size,x,y),digit});
    digits.append(digit);
   },i===topIndex&&!solidBits?(x,y)=>{
    const wash=document.createElement('div');
@@ -2369,6 +2371,8 @@ function makeLayers(layout,count,method,masks,boards,last=layout.rowLimit){
    const bit=toBit(count(x,y,size),size,method);
    if(bit===null)continue;
    const dot={x:x+bitSpan(size)/2-mid,y:y+size-bitSpan(size)/2-halfHeight,bit,phase,band};
+   // Храним место бита до сдвига кадра и до разворота второй стенки.
+   if(classic&&band.first<=5)dot.cell={x,y:y+size-bitSpan(size)};
    dots.push(dot);groups[2*(phase-1)+bit].push(dot);
   }
   if(dots.length)list.push({size,dots,groups});
@@ -2399,7 +2403,9 @@ function tableLayers(masks,boards,last=rowLimit){
    if(y>=last+1)return;
    const band={first:Math.floor(y),last:Math.ceil(y+span)-1};
    if(rowFilter&&!visibleBandRow(band.first,band.last))return;
-   cubes.push({x:x+span/2-mid,y:y+span/2-halfHeight,z:0,phase,bit,band});
+   const d={x:x+span/2-mid,y:y+span/2-halfHeight,z:0,phase,bit,band};
+   if(classic&&band.first<=5)d.cell={x,y};
+   cubes.push(d);
   });
   if(cubes.length)layers.push({size,dots:cubes,cubes,partId:0,single:true});
  }
@@ -2493,7 +2499,7 @@ function unitBlockLayer(source){
      // Двигается только единица. Введённый вручную ноль остаётся внизу слева.
      // null обозначает свободное место, у него есть только каркас.
      const bit=slot===(d.bit?framePosition(1,d.phase):0)?d.bit:null;
-     if(faceBits||bit===1)dots.push({x,y,bit,sourceBit:d.bit,phase:d.phase,band:d.band,lower});
+     if(faceBits||bit===1)dots.push({x,y,bit,sourceBit:d.bit,phase:d.phase,band:d.band,lower,cell:d.cell});
     }
    }
   }
@@ -2532,7 +2538,7 @@ function construct(original){
    for(const d of layer.cubes){
     if(!(mirrorBits&(1<<(d.sourceBit??d.bit))))continue;
     const [x,y,z]=transform(d.x,d.y,d.z);
-    cubes.push({x,y,z,phase:d.phase,bit:d.bit,band:d.band,lower:d.lower});
+    cubes.push({x,y,z,phase:d.phase,bit:d.bit,band:d.band,lower:d.lower,cell:d.cell,sourceBit:d.sourceBit});
    }
    if(cubes.length)list.push({size:layer.size,dots:layer.dots,cubes,transform,mirrored:true,unitBlock:layer.unitBlock});
   }
@@ -2764,6 +2770,114 @@ const five=host.querySelector('#sq-five'),fiveToggle=host.querySelector('#sq-fiv
 const fiveCanvas=five?.querySelector('canvas'),fiveLabel=host.querySelector('#sq-five-label');
 let fiveOpen,fiveRow=0,fiveFrame=0,fiveYaw=-.66,fivePitch=.52;
 const fiveButtons=[];
+// Адрес задают размер и угол выведенной ячейки, а не пиксель проекции.
+// Обе стенки, переносы и отражения сохраняют ссылку на исходное место.
+const fiveEditorCells=[],fiveZoomCells=[],fiveCancelled=new Map();
+const fiveOutline=host.querySelector('#sq-five-outline'),fiveInfo=host.querySelector('#sq-five-info');
+let fiveScene=null,fivePointer=null,fiveHoverFrame=0;
+const cellKey=(size,x,y)=>size+'/'+x+'/'+y;
+function fiveCellKey(layer,d){
+ if(!d.cell)return null;
+ const {size}=layer,{x,y}=d.cell;
+ // У обычного креста и прямого 3D сдвиг уже сделан при выводе таблицы.
+ if(!legacy103()||!movingLevel(size)||!(d.sourceBit??d.bit))return cellKey(size,x,y);
+ const q=quarters[framePosition(size,d.phase)];
+ return cellKey(size,x+q.x*bitSpan(size),y+q.y*bitSpan(size));
+}
+function clearFiveHover(){
+ fivePointer=null;
+ if(fiveOutline)fiveOutline.setAttribute('hidden','');
+ if(fiveInfo)fiveInfo.hidden=true;
+}
+function refreshFiveHover(){
+ if(!fivePointer||fiveHoverFrame)return;
+ fiveHoverFrame=requestAnimationFrame(()=>{
+  fiveHoverFrame=0;
+  if(fivePointer)paintFiveHover(fivePointer);
+ });
+}
+function fiveCubePath(layer,d,rect){
+ const {ox,oy,scale,axes}=fiveScene;
+ const edge=cubeEdge(layer.size)*scale;
+ const x=rect.left+ox+scale*(d.x*axes[0][0]+d.y*axes[1][0]+d.z*axes[2][0]);
+ const y=rect.top+oy+scale*(d.x*axes[0][1]+d.y*axes[1][1]+d.z*axes[2][1]);
+ const t=section?sectionDepth(d,layer.size):Infinity;
+ const border=section&&t<section.span/2-1e-9?sectionMesh(t,axes).outline:
+  hull([-1,1].flatMap(sign=>squareFace(2,sign).map(p=>[projectPart(p,axes,0),projectPart(p,axes,1)])));
+ return border.length?'M'+border.map(([u,v])=>(x+edge*u)+','+(y+edge*v)).join('L')+'Z':'';
+}
+function paintFiveHover(e){
+ fiveOutline.setAttribute('hidden','');
+ fiveInfo.hidden=true;
+ if(mode!=='grid'||five.hidden||marksOnly||abcShape(shape)||host.hasAttribute('data-zen'))return;
+ const fromCube=e.current===fiveCanvas;
+ const surface=zoom?canvas:scroller;
+ if(!fromCube&&surface!==e.current)return;
+ const area=surface.getBoundingClientRect(),right=fiveCanvas.getBoundingClientRect();
+ const cells=zoom?fiveZoomCells:fiveEditorCells;
+ let key,bit,size,cell,best=Infinity;
+ if(fromCube){
+  const hit=fiveScene&&pickCubeFace(e,fiveCanvas,fiveScene);
+  if(!hit||!hit.d.cell)return;
+  key=fiveCellKey(hit.layer,hit.d);bit=hit.d.bit;size=hit.layer.size;
+ }
+ // При наложении уровней выбираем ближайший центр нарисованной цифры.
+ for(const item of cells){
+  if(fromCube&&key!==item.key)continue;
+  const rect=item.digit?.getBoundingClientRect();
+  const x=rect?rect.left+rect.width/2:area.left+item.x;
+  const y=rect?rect.top+rect.height/2:area.top+item.y;
+  const t=rect?Math.min(rect.width,rect.height):item.t;
+  if(!t||x<area.left||x>area.right||y<area.top||y>area.bottom)continue;
+  const dx=Math.abs(x-e.clientX),dy=Math.abs(y-e.clientY);
+  if(!fromCube&&Math.max(dx,dy)>Math.max(3,t/2))continue;
+  const score=dx*dx+dy*dy;
+  if(score>best||score===best&&cell&&cell.t<=t)continue;
+  best=score;cell={x,y,t,bit:item.bit};
+  if(!fromCube){key=item.key;bit=item.bit;size=item.size}
+ }
+ if(!key)return;
+ let path='',count=0,other;
+ if(cell){
+  const {x,y,t}=cell,r=Math.max(4,t/2);
+  const left=Math.max(area.left,x-r),top=Math.max(area.top,y-r);
+  path='M'+left+','+top+'H'+Math.min(area.right,x+r)+'V'+Math.min(area.bottom,y+r)+'H'+left+'Z';
+ }
+ if(fiveScene)for(const layer of fiveScene.list){
+  if(layer.size!==size)continue;
+  for(const d of layer.cubes){
+   if(d.bit===null||fiveCellKey(layer,d)!==key||!keptCube(d,size))continue;
+   path+=fiveCubePath(layer,d,right);count++;other=d.bit;
+  }
+ }
+ if(!path)return;
+ const cancelled=!count&&bit===1&&fiveCancelled.get(key);
+ const ghost=cancelled&&fiveScene&&keptCube(cancelled.d,size)?
+  fiveCubePath(cancelled.layer,cancelled.d,right):'';
+ for(const stroke of fiveOutline.children){
+  const dashed=stroke.hasAttribute('stroke-dasharray');
+  stroke.setAttribute('d',dashed?ghost:path);
+  if(dashed&&ghost)stroke.style.clipPath='inset('+right.top+'px '+(innerWidth-right.right)+'px '+(innerHeight-right.bottom)+'px '+right.left+'px)';
+ }
+ fiveOutline.removeAttribute('hidden');
+ const status=cancelled?'1 ⊕ 1 = 0':
+  !count?'Нет кубика в этом виде':!cell?'Ячейка вне видимой таблицы':
+  cell.bit!==other?cell.bit+' → '+other:cell.bit+' · Кубиков в 3D '+count;
+ fiveInfo.textContent=size+'×'+size+' · '+status;
+ fiveInfo.hidden=false;
+}
+if(five){
+ for(const surface of [canvas,scroller,fiveCanvas]){
+  surface.addEventListener('pointermove',e=>{
+   if(five.hidden||e.buttons||e.pointerType==='touch'){clearFiveHover();return}
+   fivePointer={current:surface,clientX:e.clientX,clientY:e.clientY};
+   refreshFiveHover();
+  });
+  for(const event of ['pointerleave','pointerdown','pointercancel'])surface.addEventListener(event,clearFiveHover);
+ }
+ scroller.addEventListener('scroll',refreshFiveHover,{passive:true});
+ window.addEventListener('blur',clearFiveHover);
+}
 function syncFive(){
  if(!five)return;
  fiveToggle.hidden=mode!=='grid';
@@ -2774,7 +2888,7 @@ function syncFive(){
  for(const node of grid.querySelectorAll('[data-source-row]')){
   node.toggleAttribute('data-five-row',!five.hidden&&fiveRow>0&&Number(node.dataset.sourceRow)===fiveRow);
  }
- if(five.hidden)return;
+ if(five.hidden){clearFiveHover();return}
  const limit=Math.min(5,rowLimit);
  for(const [i,b] of fiveButtons.entries()){
   b.hidden=i>limit;
@@ -2798,6 +2912,7 @@ function scheduleFive(){
   const ca=Math.cos(fiveYaw),sa=Math.sin(fiveYaw),ce=Math.cos(fivePitch),se=Math.sin(fivePitch);
   paintSpace({canvas:fiveCanvas,firstRows:Math.min(5,rowLimit),mode:'space',turn:0,
    spinBasis:[[ca,sa*se,sa*ce],[0,ce,-se],[-sa,ca*se,ca*ce]],pan3:{x:0,y:0},magnify:1});
+  refreshFiveHover();
  });
 }
 if(five){
@@ -2888,8 +3003,8 @@ function crossCells(layer){
   // Пустая четверть остаётся каркасом, 0 ⊕ 0 и 1 ⊕ 1 дают ноль.
   const shared=layer.unitBlock&&x===column;
   const bit=shared&&d.bit!==null?0:d.bit;
-  cubes.push({x,y:d.y,z:-column,phase:d.phase,bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower});
-  if(x!==column||(!tableCross()&&!layer.unitBlock&&movingLevel(layer.size)))cubes.push({x:column,y:d.y,z:-x,phase:d.phase,bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower});
+  cubes.push({x,y:d.y,z:-column,phase:d.phase,bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower,cell:d.cell});
+  if(x!==column||(!tableCross()&&!layer.unitBlock&&movingLevel(layer.size)))cubes.push({x:column,y:d.y,z:-x,phase:d.phase,bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower,cell:d.cell});
  }
  return layer.cubes=cubes;
 }
@@ -4100,8 +4215,11 @@ function clearFace(){
 }
 function faceAt(e){
  if(marksOnly||!faceScene||faceScene.list[0]?.centersOnly||!cubeView()||mode==='grid')return null;
- const rect=volume.getBoundingClientRect();
- const {ox,oy,axes,scale,list}=faceScene;
+ return pickCubeFace(e,volume,faceScene);
+}
+function pickCubeFace(e,surface,scene){
+ const rect=surface.getBoundingClientRect();
+ const {ox,oy,axes,scale,list}=scene;
  const x=(e.clientX-rect.left-ox)/scale,y=(e.clientY-rect.top-oy)/scale;
  // Луч в мировых координатах проходит от экрана к сцене вдоль минус Z камеры.
  const origin=axes.map(a=>x*a[0]+y*a[1]),dir=axes.map(a=>a[2]);
@@ -5026,6 +5144,9 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
   }
  }
  const ox=baseX+pan3.x,oy=baseY+pan3.y;
+ if(state.firstRows&&!marksOnly&&!list[0].centersOnly&&!list[0].abcdef){
+  fiveScene={ox,oy,axes,scale,list};
+ }
  if(!preview&&pendingSnap&&snapCenters(centerLayers,axes,scale,ox,oy,w,h))return paintSpace();
  if(!preview){
   if(marksOnly&&selectedFace)clearFace();
@@ -5476,6 +5597,21 @@ function paintSpace(state=cameraState()){
  const subset=layers=>layers.map(layer=>({...layer,cubes:layer.cubes.filter(inRows)})).filter(layer=>layer.cubes.length);
  const displayed=single?source:model.map(layer=>displayLayer(layer,cross));
  const list=limit?subset(displayed):displayed,gap=layerGap,n=list.length;
+ if(limit){
+  fiveScene=null;
+  // Только реально погашенные пары исходного креста, до проекции на экран.
+  fiveCancelled.clear();
+  if(legacy103())for(const layer of source){
+   if(!movingLevel(layer.size)||layer.unitBlock||layer.branch)continue;
+   const seen=new Set();
+   for(const d of layer.cubes){
+    if(!d.bit||!d.cell||!inRows(d))continue;
+    const key=fiveCellKey(layer,d),place=cell3D(layer.size,d.x,d.y,d.z)+'/'+key;
+    if(seen.has(place))fiveCancelled.set(key,{layer,d});
+    seen.add(place);
+   }
+  }
+ }
  const h=preview?preview.clientHeight:space.clientHeight;
  if(!h)return;
  const ratio=Math.min(2,devicePixelRatio||1);
@@ -6345,6 +6481,7 @@ function drawZoom(){
   ?tableAxis('y',baseY,heading-projection.startY*u,heading+fitH-projection.endY*u)
   :tableAxis('y',baseY);
  view={x0,y0,originX,originY,u,w,h,bar,edge,left};
+ fiveZoomCells.length=0;
  canvas.style.height=h+'px';canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
  const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
  const probe=host.querySelector('.sq-result-color');
@@ -6459,6 +6596,9 @@ function drawZoom(){
   ctx.font=kvFonts.canvas(Math.max(7,font),650);
   writeTableBits(size,boxes,count,hidden,(col,row,phase,bit)=>{
    const x=col*u+t/2,y=row*u+t/2;
+   if(classic&&row<6&&x+x0>=edge&&x+x0<fitW&&y+y0>=0&&y+y0<fitH+heading){
+    fiveZoomCells.push({key:cellKey(size,col,row),size,bit,x:x+x0,y:y+y0,t});
+   }
    ctx.globalAlpha=highlighting&&!(lit&phase) ? .16 : 1;
    ctx.fillStyle=bitColor(size,phase,bit,colors[phase]);
    if(solidBits)ctx.fillRect(x-t/2,y-t/2,t,t);
@@ -6494,6 +6634,7 @@ function drawZoom(){
   ctx.strokeStyle='#ffca76';ctx.lineWidth=1.5;
   ctx.strokeRect(.75,top+.75,w-1.5,Math.max(1,u-1.5));ctx.restore();
  }
+ refreshFiveHover();
 }
 function setZoom(next,point){
  if(next===zoom)return;
