@@ -20,6 +20,12 @@ nav span{margin-left:auto;color:var(--muted-foreground)}
  user-select:none
 }
 .sq-field-title h1{margin:0;font:inherit}
+#sq-hub{
+  display:flex;align-items:center;height:32px;padding-inline:5px;
+  font:600 12px/1 system-ui;text-transform:none;text-decoration:none;
+  color:#d8ccff;background:#292444;border-right:1px solid #766baa
+}
+#sq-hub:is(:hover,:focus-visible){color:#fff;outline:1px solid #c6b8ff;outline-offset:-1px}
 #sq-quick-rows{
  --c:#9ed2ff;display:flex;align-items:center;gap:var(--group-gap);
  font:600 11px/1 system-ui;text-transform:none;color:var(--c)
@@ -1791,12 +1797,6 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 html:not([data-edition=quarters]) #scale-squares-25 {
  & .sq-field-title {
    gap:3px 6px;background:#1c1931f5;color:#eee9ff;border-left-color:#b6a0fc;
-   & #sq-hub{
-     display:flex;align-items:center;height:32px;padding-inline:5px;
-     font:600 12px/1 system-ui;text-transform:none;text-decoration:none;
-     color:#d8ccff;background:#292444;border-right:1px solid #766baa
-   }
-   & #sq-hub:is(:hover,:focus-visible){color:#fff;outline:1px solid #c6b8ff;outline-offset:-1px}
    & h1 span{color:#c6b8ff}
    & #sq-shapes-panel{display:contents}
    & .kv-band{
