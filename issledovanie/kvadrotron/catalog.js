@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=157':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=158':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -91,10 +91,17 @@ const kvCatalog=(()=>{
   (!location.hash&&!location.search&&document.documentElement.hasAttribute('data-compare')));
  const rhombStart=classic&&(location.hash==='#rhomb4'||
   (!location.hash&&!location.search&&document.documentElement.hasAttribute('data-rhomb')));
- if(rhombStart||comparisonStart||examples.includes(location.hash)){
+ const fresh=location.hash==='#new'||(classic&&location.hash==='#new103');
+ if(fresh||rhombStart||comparisonStart||examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'rainbow'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
     frameMasks:[3,0,0,0,0,0,0,0],stepMode:'half',rule:'any',showAxes:true,faceOpacity:1}}};
+  if(fresh){
+   const old=location.hash==='#new103';
+   initial.name=old?'Квадротрон 0.103':classic?'Кватроскоп I':'Кватроскоп II';
+   initial.build.modelContent={...classicStart,shape:old?'cross103':'cross',rowLimit:8,
+    frameMasks:[3,3,0,0,0,0,0,0,0],target:2,rule:'any'};
+  }
   if(comparisonStart){
    initial.name='Три креста · 8 рядов';
    initial.build.modelContent={...classicStart,rowLimit:8,rule:'any',target:8,
@@ -413,7 +420,7 @@ const kvCatalog=(()=>{
  });
  // Ссылка может измениться без загрузки документа, если её вставили в адресную строку.
  window.addEventListener('hashchange',e=>{
-  if([location.hash,new URL(e.oldURL).hash].some(h=>h.startsWith(prefix)||examples.includes(h)))location.reload();
+  if([location.hash,new URL(e.oldURL).hash].some(h=>h.startsWith(prefix)||examples.includes(h)||['#new','#new103','#rhomb4'].includes(h)))location.reload();
  });
  return api;
 })();

@@ -36,7 +36,7 @@ def standalone(compare=False, rhomb=False):
     html = re.sub(tag, '', html).replace('</body>', '\n'.join(scripts) + '\n</body>')
     html = html.replace('../kvadrotron/index.html?', '?').replace('../kvadrotron/?', '?')
     html = html.replace('href="../../"', 'href="' + SITE + '"')
-    for name in ('kvadrotron-quarters/', 'Zerkalius-issledovanie.html'):
+    for name in ('kvadrotron-quarters/', 'kvadrotron.html', 'Zerkalius-issledovanie.html'):
         html = html.replace('../' + name, SITE + 'issledovanie/' + name)
     return html
 
