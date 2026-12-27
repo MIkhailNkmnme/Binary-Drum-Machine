@@ -563,6 +563,27 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  #ray-body{grid-template-columns:194px minmax(300px,1fr);grid-template-rows:minmax(0,1fr)}
  #rays p{display:none}
 }
+#mirror-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+#mirror-overlay g{touch-action:none}
+#mirror-overlay .shaft{stroke:currentColor;stroke-width:1.8;stroke-dasharray:6 3;filter:drop-shadow(0 1px 1px #040911)}
+#mirror-overlay .handle{fill:#0b1824;stroke:currentColor;stroke-width:2}
+#mirror-overlay .hit{pointer-events:all;fill:transparent;touch-action:none;cursor:move}
+#mirror-overlay .turn{cursor:crosshair}
+#mirror-overlay .track{pointer-events:stroke;stroke:transparent;stroke-width:14;cursor:move;touch-action:none}
+#mirror-panel{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;user-select:none;color:var(--mint);font:12px var(--mono)}
+#mirror-panel button{--gz-h:28px;--gz-n:9px;padding:0 11px;font-size:12px}
+#mirror-faces button{width:35px;padding:0;color:var(--face)}
+#mirror-faces [aria-pressed=true]{background:var(--face);color:white}
+#mirror-faces [aria-pressed=true]::before{inset:2px}
+#mirror-panel label{display:flex;align-items:center;gap:3px}
+#mirror-angle{width:58px;color:#fff;background:#101e2a;border:1px solid #436473;height:26px;text-align:center}
+@media(max-width:550px){
+ #mirror-panel{gap:2px}
+ #mirror-panel button{padding:0 7px;font-size:11px}
+ #mirror-faces button{width:29px;padding:0}
+ #mirror-angle{width:44px}
+ .tools .group:has(#mirror-toggle){max-width:100%;flex-wrap:wrap;justify-content:center}
+}
 </style>
 </head>
 <body>
@@ -593,6 +614,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <g color="#dfaae8"><polygon/><text>IV</text></g>
 </svg>
 <canvas id="canvas" aria-label="Трёхмерный Маятник. Тяните за фигуру для поворота, за фон для сдвига. Колесо меняет масштаб" tabindex="0"></canvas>
+<svg id="mirror-overlay" aria-hidden="true" hidden></svg>
 <div class="info">
 <select id="source" aria-label="Исходное построение" title="Выберите исходное построение">
 <option value="original">Маятник · 812</option>
@@ -649,6 +671,13 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <div class="camera" id="camera"></div><div id="hint" hidden></div><div id="calculating" hidden>Расчёт кадра</div>
 </div>
 <footer>
+<div id="mirror-panel" role="group" aria-label="Оси зеркал на гранях" hidden>
+<div class="group" id="mirror-faces" aria-label="Редактируемая грань"></div>
+<button class="gz-hx" id="reflect-face" data-user-label title="Отразить узор выбранной грани" aria-pressed="false"><span>Отразить</span></button>
+<label title="Угол относительно медианы грани">∠ <input id="mirror-angle" type="number" step="0.1" min="-360" max="360" aria-label="Угол оси в градусах">°</label>
+<button class="gz-hx" id="mirror-center" title="Вернуть ось в центр грани"><span>Центр</span></button>
+<button class="gz-hx" id="mirror-reset" data-user-label title="Вернуть исходную ось и рисунок выбранной грани"><span>Сброс</span></button>
+</div>
 <div class="row"><div class="group">
 <button class="gz-hx icon" id="prev" aria-label="Предыдущий кадр" title="Предыдущий кадр (←)"><span>‹</span></button>
 <button class="gz-hx" id="play" title="Пуск и пауза (пробел)"><span>▶ Пуск</span></button>
@@ -670,7 +699,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </div>
 <button class="gz-hx" id="direction" title="Направление высоты" aria-label="Направление высоты"><span>↑ Вверх</span></button>
 <div class="height-control"><label for="lift">Высота</label><input type="range" id="lift" min="0" max="200" value="100"><input id="lift-value" type="number" min="0" step="any" value="100" aria-label="Высота в процентах" title="Введите высоту в процентах, например 500">%</div>
-<div class="group"><button class="gz-hx" id="face-bg" aria-label="Цветной фон граней" aria-pressed="true" hidden><span>Фон</span></button><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
+<div class="group"><button class="gz-hx" id="mirror-toggle" aria-controls="mirror-panel" title="Оси зеркал · за середину перемещайте, за конец поворачивайте" hidden><span>Оси</span></button><button class="gz-hx" id="face-bg" aria-label="Цветной фон граней" aria-pressed="true" hidden><span>Фон</span></button><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
 <span id="guide">Поворот мышью · Колесо для масштаба · Щелчок по клетке</span>
 <a href="3d.html" download="Маятник-3D.html" id="download">Скачать HTML</a>
 <a id="film" href="https://1001100.online/issledovanie/pendulum-812/#fold-film">К фильму ↗</a>
@@ -701,6 +730,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </dialog>
 <dialog id="manual">
 <h2>Как читать рельеф</h2>
+<p><strong>Оси зеркал.</strong> Нажмите «Оси», выберите грань I–IV и включите «Отразить». Потяните середину оси для переноса или один из концов для поворота. Shift задаёт шаг 15°. Угол 0° соответствует медиане от вершины к основанию. «Центр» возвращает ось в центр, «Сброс» убирает отражение выбранной грани и возвращает её исходную ось. Скрытие осей сохраняет отражения. Двойной щелчок или двойное касание поля переключает пуск и паузу.</p>
 <p><strong>Серпинский на четырёх гранях.</strong> Верхняя кнопка «Серпинский» открывает 64 строки. Один и тот же треугольник занимает каждую грань целиком. Плеер показывает рост от четырёх вершин. Счётчики указаны для одной грани. Кнопки I–IV поворачивают соответствующую грань к вам. «Фон» скрывает и возвращает заливку граней. Сквозь пустые места без фона виден рисунок обратных граней. Ползунок меняет прозрачность рисунка и включённой заливки.</p>
 <p><strong>Сдвиг.</strong> Стрелки на экране или Shift со стрелками перемещают вид без поворота. Удерживайте стрелку для непрерывного движения. Кнопка ◎ возвращает фигуру в центр с текущим масштабом и углом.</p>
 <p id="extend-help" hidden><strong>Продолжение хода.</strong> С выключенным «Повтором» пуск и шаг вперёд продлевают шкалу Маятника. Можно сразу ввести номер кадра до 1 048 576. «Повтор» возвращает к началу шкалы. <span id="current-help">В списке слева выберите «Текущее поле» для возврата к своему построению.</span></p>
@@ -2191,7 +2221,8 @@ const geo=new Float32Array(capacity*12);
 let used=0,redraw=true,pendingPick=null,clock=0,previous=0;
 let scaleY,lines=[],extent,place,peak=0,topLevel=0,bottomLevel=0,axis=1,spanX=1,spanY=1;
 function store(){
- const v={mode,layer,placement,faceBg:faceBackground?'1':'0',frame:target,zero:zero?'1':'0',loop:loop?'1':'0',lift,speed:$('speed').value,direction:directions[direction][0]};
+ const v={mode,layer,placement,axes:showAxes?'1':'0',faceNo:activeFace,faceBg:faceBackground?'1':'0',frame:target,zero:zero?'1':'0',loop:loop?'1':'0',lift,speed:$('speed').value,direction:directions[direction][0]};
+ if(mirrors.some(a=>a.on||a.angle||a.x||a.y))v.mirrors=JSON.stringify(mirrors.map(a=>[+a.x.toFixed(6),+a.y.toFixed(6),a.angle,+a.on]));
  if(inline||source==='rows')v.transparency=transparency;
  if(inline){
    v.flatCubes=flatCubes?'1':'0';
@@ -2207,6 +2238,7 @@ function store(){
  try{localStorage.setItem(storageKey(),JSON.stringify(v))}catch{}
  if(!bridge&&location.protocol!=='file:'){
    const url=new URL(location.href);
+   if(!v.mirrors)url.searchParams.delete('mirrors');
    for(const [name,value] of Object.entries({...v,source}))url.searchParams.set(name,value);
    try{history.replaceState(null,'',url)}catch{}
  }
@@ -2225,6 +2257,56 @@ function resetCamera(){
  redraw=true;
 }
 const indices=['I','II','III','IV'];
+// Unit equilateral face, centroid at (0,0), positive y towards the base.
+// The mirror lives in this frame, independently of the viewport and camera.
+const faceHeight=Math.sqrt(3)/2,faceBase=faceHeight/3;
+const defaultAxis=()=>({x:0,y:0,angle:0,on:false});
+function insideFace(x,y){
+ return Math.max(y,faceHeight*Math.abs(x)-y/2)<=faceBase+1e-9;
+}
+function boundPivot(x,y){
+ const k=Math.max(1,Math.max(y,faceHeight*Math.abs(x)-y/2)/(.94*faceBase));
+ return [x/k,y/k];
+}
+let showAxes=prefs.axes==='1',activeFace=Math.round(num(prefs.faceNo,0,0,3));
+const mirrors=indices.map(defaultAxis);
+try{
+ const savedAxes=JSON.parse(prefs.mirrors||'[]');
+ mirrors.forEach((axis,i)=>{
+   const a=savedAxes?.[i];
+   if(!Array.isArray(a)||!a.slice(0,3).every(Number.isFinite)||a.length!==4)return;
+   [axis.x,axis.y]=boundPivot(clamp(a[0],-.5,.5),clamp(a[1],-.6,.3));
+   axis.angle=a[2]%360;axis.on=a[3]===1;
+ });
+}catch{}
+function plane(axis){
+ const angle=axis.angle*Math.PI/180,nx=Math.cos(angle),ny=Math.sin(angle);
+ const p=2*(axis.x*nx+axis.y*ny);
+ return {nx,ny,a:1-2*nx*nx,b:-2*nx*ny,d:1-2*ny*ny,x:p*nx,y:p*ny};
+}
+// A reflection is its own inverse. Express it in the two edge coordinates
+// used by both texture sampling and picking. Do this once per face.
+function edgeReflection(i,size){
+ const axis=mirrors[i];
+ if(!axis.on)return null;
+ const m=plane(axis);
+ function reflect(l,r){
+   const x=(r-l)/2,y=(r+l)*faceHeight-2*faceBase;
+   const u=m.a*x+m.b*y+m.x,v=(m.b*x+m.d*y+m.y+2*faceBase)/(2*faceHeight);
+   return [v-u,v+u];
+ }
+ const [l,r]=reflect(0,0),[a,b]=reflect(1,0),[c,d]=reflect(0,1);
+ return {a:a-l,b:b-r,c:c-l,d:d-r,l:l*size,r:r*size};
+}
+function sampleMirror(m,l,r,size){
+ if(m){
+   const u=m.a*l+m.c*r+m.l;
+   r=m.b*l+m.d*r+m.r;l=u;
+   if(l<0||r<0||l+r>size)return -1;
+ }
+ return faceCell(l,r);
+}
+
 // One orthonormal grid per face, with the grid centre at the face centroid.
 // Each edge is one display unit. The projection never changes cell coordinates.
 const faceOrder=[[0,1,2,3],[0,2,3,1],[0,3,1,2],[3,2,1,0]];
@@ -2254,10 +2336,15 @@ function tetraGrid(vertices,p,nx,ny){
  const normal=unit(mul(opposite,-1)),right=unit(sub(R,L)),down=unit(sub(base,tip));
  // At the centroid the distance to each edge is √3/6. Allow for the full cell footprint.
  const step=Math.min(1/(ny*Math.sqrt(3)),2/(3*(nx+ny/Math.sqrt(3))));
- const dx=mul(right,step),dy=mul(down,step),halfX=mul(dx,.49),halfY=mul(dy,.49);
+ const m=mirrors[p].on?plane(mirrors[p]):null;
+ const vec=(x,y)=>plus(mul(right,x),mul(down,y));
+ const origin=m?plus(center,vec(m.x,m.y)):center;
+ const dx=mul(m?vec(m.a,m.b):right,step),dy=mul(m?vec(m.b,m.d):down,step);
+ const halfX=mul(dx,.49),halfY=mul(dy,.49);
  function placeCell(u,v,i){
    const x=u-(nx-1)/2,y=v-(ny-1)/2;
-   for(let a=0;a<3;a++)geo[i+a]=center[a]+x*dx[a]+y*dy[a];
+   if(m&&!insideFace((m.a*x+m.b*y)*step+m.x,(m.b*x+m.d*y)*step+m.y))return false;
+   for(let a=0;a<3;a++)geo[i+a]=origin[a]+x*dx[a]+y*dy[a];
    geo.set(halfX,i+3);geo.set(halfY,i+6);geo.set(normal,i+9);
  }
  return {points:[tip,L,R],normal,placeCell};
@@ -2327,10 +2414,12 @@ function geometry(){
  }
  place=(index,i)=>{
    const x=index%W,y=Math.floor(index/W);
-   if(live)facets[scene.phase(x,y)]((scene.u?scene.u(x,y):x)>>1,(scene.v?scene.v(x,y):y)>>1,i);
-   else facets[Math.floor(y/rows)](x,y%rows,i);
+   if(live)return facets[scene.phase(x,y)]((scene.u?scene.u(x,y):x)>>1,(scene.v?scene.v(x,y):y)>>1,i);
+   return facets[Math.floor(y/rows)](x,y%rows,i);
  };
 }
+// Apply the parent strobe once to visible colours, never to the bit model.
+const flashMask=()=>inline?bridge.flash||0:0;
 let visible=0;
 function pack(from){
  const {val,ink}=scene;
@@ -2340,16 +2429,21 @@ function pack(from){
  for(;i<val.length&&used<capacity;i++){
    const b=val[i];if(b<0||!b&&!zero)continue;
    const t=ink?.[i]??b,j=used*4;
-   place(i,12*used);sites[used++]=i;
+   if(place(i,12*used)===false)continue;
+   sites[used++]=i;
    values[j+3]=direction===2&&!b?-t:t;
    const paint=scene.color?.(i);
+   const mask=flashMask(),bit=paint?b:(b^(mask&1));
    if(paint){
      values[j]=(paint&255)/255;values[j+1]=((paint>>8)&255)/255;values[j+2]=((paint>>16)&255)/255;
-   }else if(b||live?.colors?.[t]){
-     const color=colorAt(t);values[j]=color[0];values[j+1]=color[1];values[j+2]=color[2];
+   }else if(bit||live?.colors?.[t]){
+     const color=colorAt(bit===b?t:1);values[j]=color[0];values[j+1]=color[1];values[j+2]=color[2];
    }else{
-     const g=t===0?.095:.25+.18*(t/Math.max(1,Math.max(peak,live?1:812)));
+     const g=(bit!==b||t===0)?.095:.25+.18*(t/Math.max(1,Math.max(peak,live?1:812)));
      values[j]=g*.72;values[j+1]=g*.94;values[j+2]=g*1.15;
+   }
+   if((mask&2)&&(paint||!(mask&1))){
+     for(let k=j;k<j+3;k++)values[k]=1-values[k];
    }
  }
  return i;
@@ -2665,6 +2759,136 @@ const patterns=facetNodes.map(g=>['zeros','ones'].map(bit=>{
  g.insertBefore(use,g.lastElementChild);
  return use;
 }));
+const canMirror=()=>pattern()?!growingFaces():mode==='tetra'&&placement==='faces';
+const axisLayer=$('mirror-overlay');
+let axisDrag=null;
+const handles=facetNodes.map((g,i)=>{
+ const group=document.createElementNS(g.namespaceURI,'g');
+ group.style.color=g.getAttribute('color');
+ group.innerHTML='<line class="shaft"/><line class="track" data-action="move"/>'+
+   ['turn','turn','move'].map((action,j)=>'<g><circle class="handle" r="'+(j===2?6:4)+'"/><circle class="hit '+action+'" data-action="'+action+'" r="14"/></g>').join('');
+ axisLayer.append(group);
+ const choice=document.createElement('button');
+ choice.className='gz-hx';choice.type='button';
+ choice.style.setProperty('--face',g.getAttribute('color'));
+ choice.innerHTML='<span>'+indices[i]+'</span>';choice.title='Настроить ось грани '+indices[i]+' прямо перед собой';
+ choice.onclick=()=>{activeFace=i;faceButtons[i].click();store()};
+ $('mirror-faces').append(choice);
+ group.onpointerdown=e=>beginAxis(e,i);
+ return {group,choice};
+});
+function syncAxes(){
+ const available=canMirror(),open=available&&showAxes;
+ $('mirror-toggle').hidden=!available;
+ $('mirror-toggle').setAttribute('aria-expanded',String(open));
+ pressed('mirror-toggle',open);
+ axisLayer.toggleAttribute('hidden',!open);
+ $('mirror-panel').hidden=!open;
+ if(!open)return;
+ const axis=mirrors[activeFace];
+ handles.forEach(({choice},i)=>choice.setAttribute('aria-pressed',String(i===activeFace)));
+ pressed('reflect-face',axis.on);
+ if(document.activeElement!==$('mirror-angle')||axisDrag)$('mirror-angle').value=Math.round(axis.angle*10)/10;
+}
+function changeAxis(rebuild=true,save=true){
+ if(rebuild&&mode==='tetra')scene=null;
+ pendingPick=null;syncAxes();cameraChange();
+ if(save)store();
+}
+$('mirror-toggle').onclick=()=>{
+ showAxes=!showAxes;
+ if(showAxes){spin=false;pressed('spin',false)}
+ changeAxis(false);
+};
+$('reflect-face').onclick=()=>{
+ const axis=mirrors[activeFace];axis.on=!axis.on;changeAxis();
+};
+$('mirror-center').onclick=()=>{
+ const axis=mirrors[activeFace];axis.x=axis.y=0;changeAxis(axis.on);
+};
+$('mirror-reset').onclick=()=>{mirrors[activeFace]=defaultAxis();changeAxis()};
+$('mirror-angle').oninput=e=>{
+ const angle=e.target.valueAsNumber;
+ if(!Number.isFinite(angle)||Math.abs(angle)>360)return;
+ const axis=mirrors[activeFace];axis.angle=angle;changeAxis(axis.on,false);
+};
+$('mirror-angle').onchange=e=>{e.target.value=mirrors[activeFace].angle;store()};
+$('mirror-angle').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+function drawAxes(project,z,cw,ch){
+ if(!showAxes||!canMirror())return;
+ axisLayer.setAttribute('viewBox','0 0 '+cw+' '+ch);
+ faceMaps.forEach(({normal,points},i)=>{
+   const h=handles[i],g=h.group,axis=mirrors[i];
+   const facing=dot(normal,z);
+   g.style.display=facing>.06?'':'none';
+   if(facing<=.06)return;
+   const [[tx,ty],[lx,ly],[rx,ry]]=points.map(project);
+   const cx=(tx+lx+rx)/3,cy=(ty+ly+ry)/3;
+   const a=rx-lx,b=ry-ly,c=((lx+rx)/2-tx)/faceHeight,d=((ly+ry)/2-ty)/faceHeight;
+   const det=a*d-b*c;
+   if(Math.abs(det)<1e-6){g.style.display='none';return}
+   h.inverse=(x,y)=>[((x-cx)*d-(y-cy)*c)/det,((y-cy)*a-(x-cx)*b)/det];
+   const {nx,ny}=plane(axis);
+   // Intersect the line with all three bounding half-planes.
+   let lo=-Infinity,hi=Infinity;
+   for(const [u,v] of [[0,1],[faceHeight,-.5],[-faceHeight,-.5]]){
+     const den=v*nx-u*ny;
+     if(Math.abs(den)<1e-10)continue;
+     const t=(faceBase-axis.x*u-axis.y*v)/den;
+     if(den>0)hi=Math.min(hi,t);else lo=Math.max(lo,t);
+   }
+   const point=t=>[cx+a*(axis.x-t*ny)+c*(axis.y+t*nx),cy+b*(axis.x-t*ny)+d*(axis.y+t*nx)];
+   const p=point(lo),q=point(hi),pivot=point(0);
+   g.style.color=i===activeFace?'#ffe080':facetNodes[i].getAttribute('color');
+   for(const line of g.querySelectorAll('line')){
+     line.setAttribute('x1',p[0]);line.setAttribute('y1',p[1]);
+     line.setAttribute('x2',q[0]);line.setAttribute('y2',q[1]);
+   }
+   [p,q,pivot].forEach(([x,y],j)=>g.children[j+2].setAttribute('transform','translate('+x+' '+y+')'));
+ });
+}
+function beginAxis(e,i){
+ if(e.button!==0||!e.isPrimary||axisDrag||!e.target.dataset.action)return;
+ e.preventDefault();
+ const {inverse,group}=handles[i],box=axisLayer.getBoundingClientRect();
+ const local=ev=>inverse(ev.clientX-box.left,ev.clientY-box.top);
+ const start=local(e);
+ activeFace=i;spin=false;pressed('spin',false);
+ axisDrag={id:e.pointerId,local,start,i,old:{...mirrors[i]},turn:e.target.dataset.action==='turn'};
+ group.setPointerCapture(e.pointerId);syncAxes();cameraChange();
+}
+axisLayer.onpointermove=e=>{
+ const drag=axisDrag;
+ if(!drag||drag.id!==e.pointerId)return;
+ const axis=mirrors[drag.i],[x,y]=drag.local(e);
+ if(drag.turn){
+   if(Math.hypot(x-axis.x,y-axis.y)<.01)return;
+   // Both ends control the same unoriented line. Take the nearest equivalent angle.
+   const raw=Math.atan2(axis.x-x,y-axis.y)*180/Math.PI;
+   axis.angle=Math.round((raw+180*Math.round((axis.angle-raw)/180))*10)/10;
+   if(Math.abs(axis.angle)>360)axis.angle%=360;
+   if(e.shiftKey)axis.angle=Math.round(axis.angle/15)*15;
+ }else [axis.x,axis.y]=boundPivot(drag.old.x+x-drag.start[0],drag.old.y+y-drag.start[1]);
+ changeAxis(axis.on,false);
+};
+function finishAxis(e){
+ if(!axisDrag||axisDrag.id!==e.pointerId)return;
+ const {old,i}=axisDrag;
+ axisDrag=null;
+ if(e.type==='pointercancel')mirrors[i]=old;
+ changeAxis(mirrors[i].on);
+}
+axisLayer.onpointerup=axisLayer.onpointercancel=axisLayer.onlostpointercapture=finishAxis;
+
+// Clip transformed SVG cells to their original face in screen coordinates.
+const clips=facetNodes.map((g,i)=>{
+ const node=tag=>document.createElementNS(g.namespaceURI,tag);
+ const clip=node('clipPath'),polygon=node('polygon'),group=node('g');
+ clip.id='mirror-clip-'+i;clip.append(polygon);
+ $('facets').querySelector('defs').append(clip);
+ g.insertBefore(group,g.lastElementChild);group.append(...patterns[i]);
+ return {polygon,group,clip};
+});
 function drawPattern(project,z){
  const {W,H}=scene;
  // A convex shell has one rear and one front intersection per sightline.
@@ -2682,17 +2906,27 @@ function drawPattern(project,z){
    polygon.setAttribute('points',xy.map(p=>p.join(',')).join(' '));
    const alpha=1-transparency/100;
    polygon.style.fillOpacity=faceBackground?alpha:0;
+   const m=edgeReflection(i,H),clip=clips[i];
+   const matrix=m?[a*m.a+c*m.b,b*m.a+d*m.b,a*m.c+c*m.d,b*m.c+d*m.d,x+a*m.l+c*m.r,y+b*m.l+d*m.r]:[a,b,c,d,x,y];
+   if(m){
+     clip.polygon.setAttribute('points',polygon.getAttribute('points'));
+     clip.group.setAttribute('clip-path','url(#'+clip.clip.id+')');
+   }else clip.group.removeAttribute('clip-path');
    for(const path of patterns[i]){
-     path.setAttribute('transform','matrix('+[a,b,c,d,x,y].join(' ')+')');
+     path.setAttribute('transform','matrix('+matrix.join(' ')+')');
      path.style.opacity=alpha;
    }
    const det=a*d-b*c;
    if(!pendingPick||!det||transparency===100)return;
    const dx=pendingPick.left-x,dy=pendingPick.top-y;
-   const l=(dx*d-dy*c)/det,r=(dy*a-dx*b)/det;
-   const col=Math.floor(r),row=Math.floor(l)+col;
+   let l=(dx*d-dy*c)/det,r=(dy*a-dx*b)/det;
    if(l<0||r<0||l+r>H)return;
    if(faceBackground&&transparency===0)hit=-1;
+   if(m){
+     [l,r]=[m.a*l+m.c*r+m.l,m.b*l+m.d*r+m.r];
+     if(l<0||r<0||l+r>H)return;
+   }
+   const col=Math.floor(r),row=Math.floor(l)+col;
    if(row>=H||l+r>row+1)return;
    const index=row*W+(W-1)/2-row+2*col;
    if(scene.val[index]===1||zero&&scene.val[index]===0){hit=index;face=i}
@@ -2724,7 +2958,7 @@ function drawLiveFaces(project,z,w,h,cw,ch){
  for(let j=0;j<pixels.length;j+=4){
    pixels[j]=8;pixels[j+1]=15;pixels[j+2]=24;pixels[j+3]=255;
  }
- const size=scene.margin+scene.H,alpha=1-transparency/100;
+ const size=scene.margin+scene.H,alpha=1-transparency/100,mask=flashMask();
  const order=triangleFaces.map(({normal},i)=>({i,facing:dot(normal,z)})).sort((a,b)=>a.facing-b.facing);
  let hit=-1,face;
  for(const {i,facing} of order){
@@ -2736,12 +2970,13 @@ function drawLiveFaces(project,z,w,h,cw,ch){
    const [[x,y],[lx,ly],[rx,ry]]=xy.map(([a,b])=>[a*w/cw,b*h/ch]);
    const a=lx-x,b=ly-y,c=rx-x,d=ry-y,det=a*d-b*c;
    if(!det||!alpha)continue;
+   const mirror=edgeReflection(i,size);
    const dl=d*size/det,dr=-b*size/det,el=-c*size/det,er=a*size/det;
    if(pendingPick){
      const dx=pendingPick.left*w/cw-x,dy=pendingPick.top*h/ch-y;
      const l=dx*dl+dy*el,r=dx*dr+dy*er;
      if(l>=0&&r>=0&&l+r<=size){
-       const index=faceCell(l,r);
+       const index=sampleMirror(mirror,l,r,size);
        if(index>=0||(faceBackground&&alpha===1)){hit=index;face=i}
      }
    }
@@ -2754,12 +2989,13 @@ function drawLiveFaces(project,z,w,h,cw,ch){
      for(let u=from;u<to;u++){
        const l=(u+.5-x)*dl+l0,r=(u+.5-x)*dr+r0;
        if(l<0||r<0||l+r>size)continue;
-       const idx=faceCell(l,r),j=4*(v*w+u);
+       const idx=sampleMirror(mirror,l,r,size),j=4*(v*w+u);
        // Without a fill, an empty cell leaves the rear face visible even at 0% transparency.
        if(idx<0&&!faceBackground)continue;
        const ink=idx>=0&&scene.color?.(idx);
-       const light=idx<0?.21:scene.val[idx]?1:.35;
-       const R=ink?ink&255:red*light,G=ink?(ink>>8)&255:green*light,B=ink?(ink>>16)&255:blue*light;
+       const light=idx<0?.21:(scene.val[idx]^(mask&1))?1:.35;
+       let R=ink?ink&255:red*light,G=ink?(ink>>8)&255:green*light,B=ink?(ink>>16)&255:blue*light;
+       if(idx>=0&&(mask&2)&&(ink||!(mask&1))){R=255-R;G=255-G;B=255-B}
        pixels[j]+=(R-pixels[j])*alpha;
        pixels[j+1]+=(G-pixels[j+1])*alpha;
        pixels[j+2]+=(B-pixels[j+2])*alpha;
@@ -3029,6 +3265,14 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
    ['#b9f9ff','#6ec5ea','#367ead'], // new one
    ['#afc0cf','#778ba0','#52677e']  // new zero
  ];
+ const mask=flashMask();
+ if(mask&1){
+   [palettes[1],palettes[2]]=[palettes[2],palettes[1]];
+   [palettes[3],palettes[4]]=[palettes[4],palettes[3]];
+   palettes[0]=palettes[1];
+ }else if(mask&2){
+   for(const shades of palettes)for(let j=0;j<shades.length;j++)shades[j]='#'+(parseInt(shades[j].slice(1),16)^0xffffff).toString(16).padStart(6,'0');
+ }
  const cubes=[];
  for(let row=0;row<target;row++)for(const original of growth.rows[row]){
    const cell=whole?CubeRays.wholeCell(original,flatCubes,divisions()):original;
@@ -3146,6 +3390,7 @@ function drawFaces(camera,cw,ch,above,below){
  // Share the canvas coordinate system, including while the viewport is resizing.
  svg.setAttribute('viewBox','0 0 '+cw+' '+ch);
  labelFaces(project,z,cw,ch,above,below);
+ drawAxes(project,z,cw,ch);
  if(pattern()){
    if(inline)drawLiveFaces(project,z,w,h,cw,ch);
    else drawPattern(project,z);
@@ -3241,6 +3486,7 @@ function syncViews(){
  }
 }
 function sync(){
+ syncAxes();
  pressed('growth',growingFaces());
  pressed('flat-cubes',flatCubes);
  $('row-settings').hidden=!growingFaces();
@@ -3368,6 +3614,7 @@ for(const b of all('[data-mode]'))b.onclick=()=>{
  mode=b.dataset.mode;resetCamera();scene=null;sync();store();schedule();
 };
 faceButtons.forEach((button,i)=>button.onclick=()=>{
+ if(canMirror())activeFace=i;
  const [x,y,z]=growingFaces()?cubeNormal(i):triangleFaces[i].normal;
  lookFrom(button,Math.atan2(x,z),Math.asin(y));
 });
@@ -3456,10 +3703,11 @@ function scaleZoom(factor){
  const value=zoom*factor;
  if(Math.fround(value)>0&&Number.isFinite(Math.fround(value)))zoom=value;
 }
-const touches=new Map();let drag=null,dist=0;
+const touches=new Map();let drag=null,dist=0,lastTap=null;
 const gap=()=>{const [a,b]=Array.from(touches.values());return Math.hypot(a.x-b.x,a.y-b.y)};
 canvas.onpointerdown=e=>{
- if(e.button!==0)return;
+ if(e.button!==0||axisDrag)return;
+ if(touches.size)lastTap=null;
  canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
  // Lock the gesture to the displayed projection at press time. A pinch
  // cancels both the single-pointer drag and the pending click.
@@ -3493,7 +3741,18 @@ function releasePointer(e){
 }
 canvas.onpointerup=e=>{
  if(!touches.has(e.pointerId))return;
- if(drag&&!drag.moved&&scene&&activeModel().frame===target){
+ const click=drag&&!drag.moved;
+ const pair=click&&lastTap&&lastTap.kind===e.pointerType&&e.timeStamp-lastTap.time<400&&
+   Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<(e.pointerType==='mouse'?8:24);
+ const previousTap=lastTap;
+ lastTap=click&&!pair?{kind:e.pointerType,time:e.timeStamp,x:e.clientX,y:e.clientY,playing}:null;
+ if(pair){
+   pendingPick=null;spin=false;
+   if(inline)bridge.transport('Space');
+   else if(!previousTap.playing)toggle();
+   else playing=false;
+   sync();cameraChange();
+ }else if(click&&scene&&activeModel().frame===target){
    const left=clamp(e.offsetX,0,canvas.clientWidth-1),top=clamp(e.offsetY,0,canvas.clientHeight-1);
    pendingPick={left,top,x:Math.floor(left*canvas.width/canvas.clientWidth),y:Math.floor(top*canvas.height/canvas.clientHeight)};
    playing=spin=false;sync();cameraChange();

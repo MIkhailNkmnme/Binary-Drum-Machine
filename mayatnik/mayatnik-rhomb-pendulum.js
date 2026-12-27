@@ -30795,7 +30795,9 @@
           else if(key==="Space")togglePlay();
         },
         read(folded){
-          if(constructionFrames && !constructionFrames.draw)return {at:constructionFrames.at,name:"Серпинский"};
+          // The iframe samples source bits, never the already strobed 2D raster.
+          const flash=phaseStrobe() ? Number(strobeBits)+2*Number(strobePaint) : 0;
+          if(constructionFrames && !constructionFrames.draw)return {at:constructionFrames.at,name:"Серпинский",flash};
           if(!field||fieldResize||libraryRestoring||fieldWave?.partial)return null;
           const wave=fieldWave?.values ? fieldWave : null;
           const block=wave?.displayBlocks?.[wave.sourceControl??0]?.source;
@@ -30804,7 +30806,7 @@
           const f=block??projection?.view??field;
           const levels=inkLab?.levels&&f.ink;
           return {
-            at:wave?.transportFrame??frame,n:Number(size.value),fold:false,
+            at:wave?.transportFrame??frame,n:Number(size.value),fold:false,flash,
             name:wave?"Аниматрица":folded||projection?"Углы и XOR":"Маятник",
             field:{W:f.W,H:f.H,val:f.val,ink:levels||null,
               margin:wave||folded||projection ? 0 : Math.max(0,(f.W-1)/2-(depth-1)),
