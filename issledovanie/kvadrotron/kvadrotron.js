@@ -1,4 +1,4 @@
-// Кватроскоп v0.178 · таблица и пространственные проекции.
+// Кватроскоп v0.179 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -4733,6 +4733,7 @@ function axisLabelSpace(w,h){
   }
  }
  function occupied(x,y){
+  if(x+20<=0||x-20>=w||y+20<=0||y-20>=h)return 0;
   const a=Math.max(0,Math.floor((x-20)/step)),b=Math.min(cols,Math.ceil((x+20)/step));
   const t=Math.max(0,Math.floor((y-20)/step))*stride,d=Math.min(rows,Math.ceil((y+20)/step))*stride;
   return mask[d+b]-mask[t+b]-mask[d+a]+mask[t+a];
@@ -5525,7 +5526,33 @@ function paintMoveNumbers(c,visible,axes){
  }
  c.restore();
 }
-function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers){
+// При переносе статичной 3D-сцены глубина и проекции кубов не меняются.
+// Сохраняем только полностью попавший в холст слой, до рисования осей.
+// Если кадр обрезан или строится заново, используем обычную отрисовку.
+let panImage=null;
+function shiftCubeImage(dx,dy){
+ const frame=panImage;
+ if(!frame||flight||spin||strobeTimer||mode!=='space'||faceScene!==frame.scene||
+    volume.clientWidth!==frame.w||space.clientHeight!==frame.h)return false;
+ const {image,ratio,w,h,measure,scene}=frame;
+ frame.x+=dx;frame.y+=dy;
+ const c=volume.getContext('2d');
+ c.save();c.resetTransform();
+ c.clearRect(0,0,image.width,image.height);
+ if(frame.black){c.fillStyle='#000';c.fillRect(0,0,image.width,image.height)}
+ c.drawImage(image,frame.x*ratio,frame.y*ratio);c.restore();
+ scene.ox=frame.ox+frame.x;scene.oy=frame.oy+frame.y;
+ drawFaceMarker();
+ if(measure){
+  axisHits.length=0;
+  const {x,y}=frame;
+  // Карта занятых ячеек остаётся в координатах исходного снимка.
+  const space={step:measure.space.step,prepare(){},occupied:(u,v)=>measure.space.occupied(u-x,v-y)};
+  paintAxes(c,w,h,{...measure,ox:measure.ox+x,oy:measure.oy+y,space});
+ }
+ return true;
+}
+function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,black){
  const {mode,exactView,pan3,canvas:preview}=state;
  const {ca,sa,ce,se}=camera(state);
  // Три ортонормированных направления в координатах экрана и глубины.
@@ -5596,7 +5623,8 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
   if(section)faceScene.cutCenter=drawCutGuide(faceScene,w,h);
   updatePeriod(list,faceScene.cutCenter);
   drawFaceMarker();
-  refreshZone(w,h,()=>cubeContours(list,axes,ox,oy,scale));
+  const scene=faceScene;
+  refreshZone(w,h,()=>cubeContours(list,axes,scene.ox,scene.oy,scale));
  }
  const measure=measureAxes(preview,axes,ox,oy,scale,w,h);
  const centers=()=>markCenters(c,centerLayers,axes,scale,ox,oy,w,h,palette,bg,exactView,measure);
@@ -5794,6 +5822,9 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
   }
   if(mesh?.cap){ctx.strokeStyle='#ffda86';ctx.globalAlpha=.95;ctx.stroke(mesh.cap)}
  }
+ let cacheable=classic&&!preview&&mode==='space'&&!spin&&!strobeTimer&&!section&&!pathOn&&
+  !markMask&&!mirrorMarks&&!moveFocus&&!orbit?.moved&&!ringDrag&&!originDrag&&!pinch&&
+  !list.some(layer=>unitBlockOffset(layer));
  const visible=[];
  for(const layer of list){
   const edge=scale*cubeEdge(layer.size),sprites=[];
@@ -5803,6 +5834,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
    if(section&&t<=-section.span/2+1e-9)continue;
    const x=ox+(exactView?exactView.u(d.x,d.y,d.z):d.x*X[0]+d.y*Y[0]+d.z*Z[0])*scale;
    const y=oy+(exactView?exactView.v(d.x,d.y,d.z):d.x*X[1]+d.y*Y[1]+d.z*Z[1])*scale;
+   if(cacheable&&(x-edge*rx<2||x+edge*rx>w-2||y-edge*ry<2||y+edge*ry>h-2))cacheable=false;
    if(x+edge*rx<0||x-edge*rx>w||y+edge*ry<0||y-edge*ry>h)continue;
    let mesh;
    if(section&&t<section.span/2-1e-9){
@@ -5826,7 +5858,14 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
   const u=p.x*X[0]+p.y*Y[0]+p.z*Z[0],v=p.x*X[1]+p.y*Y[1]+p.z*Z[1];
   return [ox+u*scale,oy+v*scale,Math.min(8,Math.max(2,scale*.18))];
  });
- centers();paintAxes(c,w,h,measure);
+ centers();
+ if(cacheable&&visible.length>=1024){
+  const image=document.createElement('canvas');
+  image.width=volume.width;image.height=volume.height;
+  image.getContext('2d').drawImage(volume,0,0);
+  panImage={image,w,h,ratio,black,measure,scene:faceScene,ox,oy,x:0,y:0};
+ }
+ paintAxes(c,w,h,measure);
 }
 // Размерная стрелка параллельна проекции Z. Выносные линии ведут к двум
 // соседним слоям даже при слишком малом расстоянии для числа и наконечников.
@@ -6023,6 +6062,7 @@ function paintSpace(state=cameraState()){
  const {mode,exactView,pan3,canvas:preview}=state;
  const output=preview||volume;
  if(!preview){
+  panImage=null;
   if(!rings.hidden)paintRings(projectedAxes(state));
   planeBar.hidden=true;axisHits.length=0;faceScene=layerScene=null;
   faceMarker.style.display='none';
@@ -6132,7 +6172,7 @@ function paintSpace(state=cameraState()){
  }
  if(cross){
   const centers=table?(limit?subset(table.centers):table.centers):list;
-  paintCubes(c,list,w,h,palette,bg,ratio,state,limit?list:source,centers);
+  paintCubes(c,list,w,h,palette,bg,ratio,state,limit?list:source,centers,black);
   return;
  }
  const {ca,sa,ce,se}=camera(state);
@@ -6553,7 +6593,7 @@ volume.onpointermove=e=>{
  }
  if(orbit.id!==e.pointerId)return;
  const dx=e.clientX-orbit.x,dy=e.clientY-orbit.y;
- if(!orbit.moved&&Math.hypot(dx,dy)<(e.pointerType==='touch'?8:3))return;
+ if(!orbit.moved&&Math.hypot(dx,dy)<(e.pointerType==='touch'?8:orbit.surface?1:3))return;
  orbit.moved=true;lastTap=null;
  if(orbit.surface){previewPan(orbit,dx,dy);return}
  if(viewLocked)return;
@@ -7560,7 +7600,7 @@ function previewPan(g,dx,dy){
  }else{
   // В движении сдвигаем готовый кадр, полную сцену пересчитываем после отпускания.
   g.dx=dx;g.dy=dy;
-  g.surface.style.transform='translate('+dx+'px,'+dy+'px)';
+  g.surface.style.transform='translate3d('+dx+'px,'+dy+'px,0)';
   if(g.surface===volume){
    hideZone();
    for(const el of [faceMarker,planeBar,cutGuide,gapGuide])el.style.transform=g.surface.style.transform;
@@ -7757,7 +7797,9 @@ function finishPan(g,commit){
     spin.anchor[0]+=g.dx;spin.anchor[1]+=g.dy;
    }
    if(g.surface===canvas&&g.whole&&!hideLeft)pan2.left+=g.dx;
-   if(g.surface===volume)scheduleSpace();else scheduleZoom();
+   if(g.surface===volume){
+    if(!shiftCubeImage(g.dx,g.dy))scheduleSpace();
+   }else scheduleZoom();
    save();
   }
  }

@@ -529,6 +529,7 @@
   host.addEventListener('railchange',layoutButtons);
   // В месте касания продолжаем внешние стороны рамки вокруг общего угла.
   // Стык лежит вне прокручиваемых областей панели и боковой полосы.
+  const inlineRotation=p=>kvCatalog.classic&&p===rotation;
   const joints=new WeakMap();
   function joinFrame(panel,x,y,flip){
     const joint=joints.get(panel);
@@ -554,7 +555,23 @@
     const toLeft=preferred?.right!=null&&Math.min(left,right)>=width?preferred.right:left>right;
     const toTop=preferred?.below!=null&&Math.min(above,below)>=height?preferred.below:above>below;
     let x=toLeft?r.left-width:r.right,y=toTop?r.top-height:r.bottom;
-    if(panel===rotation){
+    if(inlineRotation(panel)){
+      // Значок и пульт остаются в одной строке при переносе за значок.
+      const header=Math.max(fieldTitle.getBoundingClientRect().bottom,corner.getBoundingClientRect().bottom,topRail());
+      const rowHeight=Math.max(height,r.height);
+      let row=Math.max(header,Math.min(h-rowHeight,r.top));
+      // В верхней полосе могут уже находиться переключатели уровней.
+      const occupied=movable.filter(el=>el!==b&&el.hasAttribute('data-paired'))
+        .map(el=>el.getBoundingClientRect()).filter(a=>a.width&&a.right>Math.min(x,r.left)&&a.left<Math.max(x+width,r.right));
+      if(row<header+rowHeight){
+        for(const a of occupied.sort((a,b)=>a.top-b.top)){
+          if(row<a.bottom&&row+rowHeight>a.top&&a.bottom+rowHeight<=h)row=a.bottom;
+        }
+      }
+      y=row+Math.max(0,(r.height-height)/2);
+      const top=row+Math.max(0,(height-r.height)/2);
+      if(top!==r.top)b.style.top=(top-b.offsetParent.getBoundingClientRect().top)+'px';
+    }else if(panel===rotation){
       const others=[views,fieldTitle].filter(p=>!p.hidden).map(p=>p.getBoundingClientRect());
       const free=(a,b)=>others.every(other=>a+width<=other.left||a>=other.right||b+height<=other.top||b>=other.bottom);
       if(!free(x,y)){
@@ -593,6 +610,7 @@
   function previewGroup(button,panel,layout){
     const joint=document.createElement('span');
     joint.className='sq-frame-joint';
+    joint.hidden=inlineRotation(panel);
     joint.setAttribute('aria-hidden','true');
     panel.after(joint);
     joints.set(panel,joint);
@@ -657,6 +675,7 @@
     panel.onpointerdown=e=>{
       if(drag||e.button!==0||!e.isPrimary)return;
       if(moving?.id===e.pointerId||e.defaultPrevented)return;
+      if(panel===views&&e.target.closest('#sq-pan'))return;
       if(e.target.closest('a,input,select,textarea,[role=slider],#sq-row-slider,[data-ring],[data-move]'))return;
       const target=e.target.closest('button,label')||panel;
       drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX-panel.offsetLeft,
@@ -816,7 +835,7 @@
       // При переносе самой группы оставляем у края место для её значка.
       if(visibility&&pos.detached){
         if(w>=r.width+bw)panel.style.left=Math.max(pos.right?0:bw,Math.min(r.left,w-r.width-(pos.right?bw:0)))+'px';
-        if(h>=r.height+bh){
+        if(!inlineRotation(panel)&&h>=r.height+bh){
           panel.style.bottom='auto';
           panel.style.top=Math.max(pos.below?0:bh,Math.min(r.top,h-r.height-(pos.below?bh:0)))+'px';
         }
@@ -833,11 +852,12 @@
       const atRight=((pos.right??(panel===fieldPanel&&!pos.detached))||r.left<bw)&&r.right+bw<=w;
       const below=(pos.below||r.top<bh)&&r.bottom+bh<=h;
       if(!atRight&&r.left<bw){panel.style.left=bw+'px';r=panel.getBoundingClientRect()}
-      if(!below&&r.top<bh){
+      if(!inlineRotation(panel)&&!below&&r.top<bh){
         panel.style.bottom='auto';panel.style.top=bh+'px';panel.style.maxHeight=(h-bh)+'px';
         r=panel.getBoundingClientRect();
       }
-      const x=atRight?r.right:r.left-bw,y=below?r.bottom:r.top-bh;
+      const x=atRight?r.right:r.left-bw;
+      const y=inlineRotation(panel)?Math.max(0,Math.min(h-bh,r.top+(r.height-bh)/2)):below?r.bottom:r.top-bh;
       attachCorner(atRight,below);
       placeButton(x,y);
       joinFrame(panel,atRight?r.right:r.left,below?r.bottom:r.top,atRight!==below);
@@ -999,7 +1019,8 @@
       const borderOrder=['top','right','bottom','left'];
       function pinGroup(cycle){
         const r=anchor.getBoundingClientRect(),w=host.clientWidth,h=host.clientHeight;
-        const gap={left:r.left,right:w-r.right,top:r.top,bottom:h-r.bottom};
+        const top=inlineRotation(panel)&&pos.follow&&!cycle?pos.by*(h-r.height):r.top;
+        const gap={left:r.left,right:w-r.right,top,bottom:h-r.bottom};
         let side=borderOrder.reduce((best,s)=>gap[s]<gap[best]?s:best);
         if(!cycle&&gap[side]>8)return;
         const current=anchor.dataset.dockEdge;

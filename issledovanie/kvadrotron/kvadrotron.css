@@ -1818,9 +1818,23 @@ html:not([data-edition=quarters]) #scale-squares-25 {
      color:#fff;border-color:var(--band);box-shadow:inset 0 0 0 1px var(--band)
    }
  }
+ & #sq-rotation-panel #sq-symmetry-count{min-height:0;margin:0}
+ & #sq-rotation-panel #sq-spin-tools :is(button,input,#sq-speed-value,#sq-spin-step,[data-wave]){
+   height:max(32px,var(--button))
+ }
  & #sq-views-panel {
    --button:clamp(26px,var(--view-size),30px);
    width:calc(5 * var(--button) + 12px);min-width:0;
+   @media (hover:hover) and (pointer:fine){
+     &:not(:hover,:active,:has(:focus-visible,#sq-origin input:focus)){
+       background:transparent;box-shadow:none;
+       &::after{box-shadow:none}
+       & :is(#controls-views,#sq-lock,#sq-origin-lock,#sq-axes,#sq-pan,#sq-origin){
+         opacity:0;pointer-events:none
+       }
+       & #controls-views button{pointer-events:none}
+     }
+   }
    --origin-row:0px;
    &:has(#sq-origin:not([hidden])){--origin-row:28px}
    & #sq-rings{height:calc(3 * var(--button) + 68px + var(--origin-row));padding-block:calc(var(--button) + 2px)}
