@@ -662,6 +662,9 @@
       }
       if(team.excelDepth?.motionEnabled()===false)q.set('excelMoves','0');
       else q.delete('excelMoves');
+      const folds=team.excelDepth?.folds();
+      if(folds)q.set('excelFold',folds);
+      else q.delete('excelFold');
       const camera=team.excelDepth?.snapshot();
       if(camera){q.set('excel3d','1');q.set('excelCamera',camera);}
       else {q.delete('excel3d');q.delete('excelCamera');}
@@ -862,13 +865,32 @@
     const modeButtons=[...panel.querySelectorAll('[data-depth-mode]')];
     const body=get('.ls-depth-body');
     const variants=modeButtons.slice(1).map(button=>({kind:button.dataset.depthMode,title:button.textContent}));
+    const short={all:'Все',flat:'Исх.',xz:'X/Z',twist:'Закр.',parity:'Закр. 01',decrement:'−1',
+      split:'0→11',right:'1→',down:'1↓',chain:'Цепь'};
+    for(const button of modeButtons){
+      const full=button.textContent;
+      button.title=button.title?full+' · '+button.title:full;
+      button.setAttribute('aria-label',full);
+      button.textContent=short[button.dataset.depthMode];
+    }
     const layout=variants.filter(item=>item.kind!=='chain');
     // Keep old excelMode=queue links readable without adding a panel or a button.
     variants.push({kind:'queue',title:'По очереди'});
-    body.style.setProperty('--depth-columns',layout.length);
+    const folded=new Set((query?.get('excelFold')||'').split('.').filter(key=>/^[a-z]+[0-7]$/.test(key)));
+    function titleState(button,label,open){
+      button.setAttribute('aria-expanded',String(open));
+      button.title=(open?'Свернуть':'Развернуть')+' · '+label;
+      button.setAttribute('aria-label',button.title);
+    }
     const columns=layout.map(({kind,title})=>{
       const section=document.createElement('section');
-      section.innerHTML='<strong></strong><small></small><canvas role="img"></canvas>';
+      section.innerHTML='<button type="button" class="ls-window-title"></button><small></small><canvas role="img"></canvas>';
+      section.firstElementChild.onclick=()=>{
+        const key=section.dataset.window;
+        if(folded.has(key))folded.delete(key);
+        else folded.add(key);
+        refresh();save();
+      };
       body.append(section);
       return {kind,title,section,
         heading:section.firstElementChild,note:section.querySelector('small'),canvas:section.lastElementChild};
@@ -915,6 +937,7 @@
       body.classList.toggle('ls-depth-all',all);
       body.classList.toggle('ls-depth-flat',mode==='flat');
       body.classList.toggle('ls-depth-split',split);
+      const tracks=[];
       for(const [index,col] of columns.entries()){
         col.section.hidden=!all&&index>=(split?3:mode==='flat'?1:2);
         col.section.classList.toggle('ls-phase-current',split&&index===splitPhase);
@@ -922,9 +945,16 @@
         const kind=kindAt(index);
         const title=all?col.title:variants.find(item=>item.kind===kind).title;
         const label=split?phases[index]:kind==='flat'?'Исходная · X':all?title:index===0?'Excel · X':'3D · '+title;
-        col.heading.textContent=label;
+        const key=mode+index,open=!folded.has(key);
+        col.section.dataset.window=key;
+        col.section.classList.toggle('ls-collapsed',!open);
+        const weight=all||split||mode==='flat'?1:index===0?2:3;
+        tracks.push(open?'minmax(0,'+weight+'fr)':'var(--fold-size)');
+        col.heading.textContent=all?short[kind]:split?label:kind==='flat'||index===0?'Исх. X':'3D · '+(short[kind]||title);
+        titleState(col.heading,label,open);
+        col.canvas.hidden=!open;
         col.canvas.setAttribute('aria-label',label);
-        col.note.hidden=!all&&!split;
+        col.note.hidden=!open||(!all&&!split);
         if(split){
           col.note.textContent=(mode==='down'?['1 над 1','Нижняя 1 ушла вниз','1 · 0 · 1']:mode==='right'?['0 над 1','1 ушла вправо','Сверху пусто']:['0 над 1','1 ушла влево','Две новые 1'])[index];
           continue;
@@ -939,6 +969,7 @@
         const reached=perTurn?Math.min(turn,n):stage;
         col.note.textContent=(perTurn?'Ход ':'Шаг ')+reached+' / '+total+(turn>=total?' · готово':'');
       }
+      body.style.setProperty('--depth-tracks',tracks.join(' '));
     }
     const [a,b,q,t,f]=String(query?.get('excelCamera')||'').split(',').map(Number);
     let [yaw,pitch]=Number.isFinite(a)&&Number.isFinite(b)?[a,clamp(b,-Math.PI/2,Math.PI/2)]:views.iso;
@@ -947,11 +978,14 @@
     const motionButton=get('[data-motion]');
     const motion=document.createElement('aside');
     motion.className='ls-motion';
-    motion.innerHTML='<div class="ls-motion-title"><strong>Ходы −1</strong>'+
+    motion.innerHTML='<div class="ls-motion-title"><button type="button" class="ls-window-title">Ходы −1</button>'+
       '<span>Направление · след · результат</span></div>'+
       '<div class="ls-motion-scroll" tabindex="0" aria-label="Ходы каждого числа">'+
       '<div class="ls-motion-grid" role="table" aria-label="Движение чисел до нуля"></div></div>';
     body.append(motion);
+    const motionTitle=motion.querySelector('.ls-window-title');
+    motionButton.textContent='Ходы';
+    motionButton.setAttribute('aria-label','Ходы −1');
     const viewport=motion.querySelector('.ls-motion-scroll'),grid=viewport.firstElementChild;
     let motionEnabled=query?.get('excelMoves')!=='0';
     let motionKey='',motionCount=0,followTurn=false;
@@ -969,9 +1003,13 @@
     function refreshMotion(n){
       const available=mode==='all'||mode==='decrement';
       motionButton.disabled=!available;
-      motion.hidden=!available||!motionEnabled;
-      motionButton.setAttribute('aria-pressed',String(!motion.hidden));
-      body.classList.toggle('ls-with-motion',!motion.hidden);
+      motion.hidden=!available;
+      motionButton.setAttribute('aria-pressed',String(available&&motionEnabled));
+      titleState(motionTitle,'Ходы −1',motionEnabled);
+      motion.classList.toggle('ls-collapsed',!motionEnabled);
+      viewport.hidden=!motionEnabled;
+      body.classList.toggle('ls-with-motion',available);
+      body.classList.toggle('ls-fold-motion',!motionEnabled);
       motionCount=n;
     }
     function motionDirection(i,k){
@@ -980,7 +1018,7 @@
       return to.z>from.z?'+Z':'−Z';
     }
     function drawMotion(){
-      if(motion.hidden||!panel.open||!viewport.clientWidth)return;
+      if(motion.hidden||!motionEnabled||!panel.open||!viewport.clientWidth)return;
       const {height,width,pinned,start,rows}=motionLayout(),n=motionCount;
       grid.style.width=(pinned+n*width)+'px';
       grid.style.height=(headerHeight+rows*height)+'px';
@@ -1027,7 +1065,7 @@
       }
     }
     function revealMotionRow(i){
-      if(motion.hidden||i===null)return;
+      if(motion.hidden||!motionEnabled||i===null)return;
       const {height,start}=motionLayout();
       const first=(i-start)*height,last=first+height+headerHeight;
       if(first<viewport.scrollTop)viewport.scrollTop=first;
@@ -1046,7 +1084,7 @@
       const cell=e.target.closest('[data-k]');
       if(cell){stop();step(Number(cell.dataset.k));}
     };
-    motionButton.onclick=()=>{
+    motionTitle.onclick=motionButton.onclick=()=>{
       motionEnabled=!motionEnabled;
       refresh();save();
     };
@@ -1146,7 +1184,7 @@
         button.setAttribute('aria-pressed',String(yaw===a&&pitch===b));
       }
       for(const [index,canvas] of canvases.entries()){
-        if(columns[index].section.hidden)continue;
+        if(columns[index].section.hidden||canvas.hidden)continue;
         const flat=index===0&&!pairMode(mode),w=canvas.clientWidth,h=canvas.clientHeight;
         const kind=kindAt(index),chain=kind==='chain',queue=kind==='queue',twist=twisted(kind);
         const decrement=kind==='decrement',split=pairMode(kind);
@@ -1341,6 +1379,10 @@
     for(const button of modeButtons)button.onclick=()=>{
       stop();
       if(mode==='all')sharedStep=turn;
+      if(mode==='all'&&button.dataset.depthMode==='all'){
+        columns.forEach((_,index)=>folded.delete('all'+index));
+        motionEnabled=true;
+      }
       mode=button.dataset.depthMode;
       if(useTurns()){
         turn=mode==='chain'?sharedStep:Math.min(sharedStep,scale.settings().n);
@@ -1397,7 +1439,7 @@
     observer.observe(panel);
     root.closest('dialog')?.addEventListener('close',()=>{stop();observer.disconnect();},{once:true});
     if(query?.get('excel3d')==='1')open();
-    return {snapshot,mode:()=>mode,phase:()=>splitPhase,motionEnabled:()=>motionEnabled,turn:()=>useTurns()?{index:turn,limit:turns}:null};
+    return {snapshot,folds:()=>[...folded].join("."),mode:()=>mode,phase:()=>splitPhase,motionEnabled:()=>motionEnabled,turn:()=>useTurns()?{index:turn,limit:turns}:null};
   }
 
   // X points right and Z down in the existing top view. Store physical cells,
