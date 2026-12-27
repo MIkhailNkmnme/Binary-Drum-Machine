@@ -1,4 +1,4 @@
-// Кватроскоп v0.149 · таблица и пространственные проекции.
+// Кватроскоп v0.150 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -2778,7 +2778,7 @@ function syncFive(){
  const label='3D · '+name+' · '+(fiveRow?'Ряд '+fiveRow:limit===1?'Ряд 1':'Ряды 1–'+limit);
  if(fiveLabel.textContent===label)return;
  fiveLabel.textContent=label;
- fiveCanvas.setAttribute('aria-label',label+'. Вращайте мышью или стрелками');
+ fiveCanvas.setAttribute('aria-label',label+'. Единицы отмечены на гранях. Вращайте мышью или стрелками');
 }
 function scheduleFive(){
  if(!five||five.hidden||fiveFrame)return;
@@ -5169,7 +5169,9 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
   }
   const faceOpacity=faceFill(size,phase);
   const alpha=faceOpacity*(bit?1:custom&&!kvPalette.rainbow ? .42 : .09);
-  const numbered=labelUnits&&size===1&&edge>=9;
+  // В окне первых рядов помечаем единицы всех уровней после расчёта XOR.
+  // В основном объёме «01» по-прежнему относится только к уровню 1×1.
+  const numbered=edge>=9&&(state.firstRows?bit===1:labelUnits&&size===1);
   ctx.lineWidth=Math.min(.21,1/edge);
   ctx.strokeStyle=frame;
   if((tilted||mesh)&&faceOpacity<1){
