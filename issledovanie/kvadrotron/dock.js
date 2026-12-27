@@ -388,6 +388,13 @@ const kvDock=(()=>{
    detail=-1;yaw=space?-.64:0;pitch=space ? .35 : 0;zoom=1;
    press('turn',space);drawScene();
   }
+  function openFour(preset){
+   pause();
+   const f=results[active]?.frame;
+   kvFour(document.getElementById('kv-four'),{rows,streams,triangles,limit,preset,
+    n:preset?3:(f?.n??+start.value),direction:f?.direction||(direction.value==='pendR'?'pendR':'pend')});
+  }
+  listen(el('four'),'click',()=>openFour());
   listen(el('back'),'click',()=>dialog.close());
   listen(el('prev'),'click',()=>{pause();move(-1)});
   listen(el('next'),'click',()=>{pause();move(1)});
@@ -428,6 +435,7 @@ const kvDock=(()=>{
   togglePair(location.hash==='#dock35');pause();
   press('bottom',false);press('only',false);press('turn',false);dialog.showModal();observer.observe(scene);observer.observe(strip);
   run();
+  if(['#four','#four45','#fourpm'].includes(location.hash))openFour(location.hash);
  }
  return mount;
 })();
