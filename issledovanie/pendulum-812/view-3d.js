@@ -43,7 +43,7 @@ if(!live&&source!=='original'){
 }
 let faceBackground=prefs.faceBg!=='0';
 let placement=prefs.placement==='vertices'?'vertices':'faces';
-let panX=0,panY=0,transparency=num(prefs.transparency??preferences('rows').transparency,35,0,100);
+let panX=0,panY=0,transparency=num(prefs.transparency??preferences('rows').transparency,inline?40:35,0,100);
 let cubeTransparency=num(prefs.cubeTransparency,0,0,100);
 let zeroTransparency=num(prefs.zeroTransparency,cubeTransparency,0,100);
 let lastZeroTransparency=zeroTransparency===100?num(prefs.lastZeroTransparency,0,0,99):zeroTransparency;
@@ -115,7 +115,8 @@ if(inline){
  document.querySelector('[data-mode=sierpinski]').title='Серпинский · целый Маятник на четырёх гранях или построчный XOR из одной вершины';
  document.querySelector('[data-layer=xor]').title='XOR четырёх соседей текущего кадра';
  const pad=$('view-pad');
- $('look').before($('growth'));
+ $('examples').after($('growth'));
+ mountViewIcons();
  $('pan').dataset.caption='Сдвиг поля';
  $('look').dataset.caption='Грани';
  $('look').setAttribute('aria-label','Прямые виды на грани тетраэдра');
@@ -239,7 +240,41 @@ function store(){
    try{history.replaceState(null,'',url)}catch{}
  }
 }
+// Кольца могут повернуть и саму плоскость экрана. Сохраняем строки
+// проекции без обратного пересчёта, а углы — для мыши и автоповорота.
+let manualBasis=null,roll=0,keyTurn=null;
+function basis(){
+ if(manualBasis)return manualBasis;
+ const exact=v=>Math.abs(v)<1e-14?0:v;
+ const s=exact(Math.sin(yaw)),c=exact(Math.cos(yaw)),a=exact(Math.sin(tilt)),b=exact(Math.cos(tilt));
+ const r=[c,0,-s],u=[-a*s,b,-a*c],z=[s*b,a,c*b];
+ if(!roll)return [r,u,z];
+ const cr=Math.cos(roll),sr=Math.sin(roll);
+ return [r.map((v,i)=>cr*v+sr*u[i]),u.map((v,i)=>cr*v-sr*r[i]),z];
+}
+function stopSpin(){
+ spin=false;pressed('spin',false);pendingPick=null;
+}
+function clearManual(){
+ manualBasis=keyTurn=null;
+ orbit.clear();
+}
+function leavePreset(){
+ if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null}
+ if(inspectRays){inspectRays=false;syncRayControls()}
+}
+function orient(rows){
+ stopSpin();leavePreset();
+ const [r,u,z]=rows,side=Math.hypot(z[0],z[2]);
+ const angle=side?Math.atan2(z[0],z[2]):0,elevation=Math.atan2(z[1],side);
+ const horizontal=[Math.cos(angle),0,-Math.sin(angle)];
+ roll=Math.atan2(-dot(u,horizontal),dot(r,horizontal));
+ alignRays(angle,elevation);
+ if(yaw===angle&&tilt===elevation)manualBasis=rows;
+ cameraChange();
+}
 function resetCamera(){
+ clearManual();roll=0;
  selectedView=null;onlyRay=null;rayIndex=0;extraRay=null;inspectRays=false;
  panX=panY=0;
  yaw={field:-.45,fold:-.35,bi:.44,tips:-.43,tetra:placement==='faces' ? Math.PI/3 : .29,sierpinski:.72}[mode];
@@ -627,7 +662,7 @@ function software(){
      for(let i=0;i<8;i++){
        const a=i&1?1:-1,b=i&2?1:-1,c=base+((i&4)?level:0);
        const x=g[s]+g[s+3]*a+g[s+6]*b+g[s+9]*c,y=g[s+1]+g[s+4]*a+g[s+7]*b+g[s+10]*c,v=g[s+2]+g[s+5]*a+g[s+8]*b+g[s+11]*c;
-       X[i]=w/2+shiftX+k*(r[0]*x+r[2]*v);Y[i]=h/2-k*(u[0]*x+u[1]*y+u[2]*v-offset);Z[i]=z[0]*x+z[1]*y+z[2]*v;
+       X[i]=w/2+shiftX+k*(r[0]*x+r[1]*y+r[2]*v);Y[i]=h/2-k*(u[0]*x+u[1]*y+u[2]*v-offset);Z[i]=z[0]*x+z[1]*y+z[2]*v;
      }
      const du=Z[1]-Z[0],dv=Z[2]-Z[0],cos=mode==='bi'||mode==='tips'?.5:0;
      const a=du>cos*dv?1:0,b=dv>cos*du?2:0,t=Z[4]>=Z[0]?4:0;
@@ -1443,6 +1478,7 @@ function faceRay(dir,angle,elevation){
 // Drag and spin accumulate unsnapped angles so even a slow movement can
 // cross the boundary to the next pair. Only the camera is quantised.
 function alignRays(angle,elevation,withVertices=vertexViews){
+ clearManual();
  yaw=angle;tilt=elevation;
  if(!growingFaces()||!(showDigits||showLines||withVertices))return;
  const eye=[Math.sin(angle)*Math.cos(elevation),Math.sin(elevation),Math.cos(angle)*Math.cos(elevation)];
@@ -1459,6 +1495,7 @@ function alignRays(angle,elevation,withVertices=vertexViews){
  syncRayControls();
 }
 function setRayView(index,id,oblique){
+ clearManual();roll=0;
  const button=rayButtons()[index];
  if(button)button.click();
  else{spin=false;selectedView=null;faceRay(extraRay.dir,yaw,tilt)}
@@ -1732,10 +1769,11 @@ function draw(){
  const q=Math.min(devicePixelRatio||1,2,Math.sqrt(pixelLimit/(cw*ch)));
  const w=Math.round(cw*q),h=Math.round(ch*q);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
- const exact=v=>Math.abs(v)<1e-14?0:v;
- const s=exact(Math.sin(yaw)),c=exact(Math.cos(yaw)),a=exact(Math.sin(tilt)),b=exact(Math.cos(tilt));
- const r=[c,0,-s],u=[-a*s,b,-a*c],z=[s*b,a,c*b];
- const unit=scaleY*lift/100,offset=flat()?b*unit*(topLevel-bottomLevel)/2:mode==='tips'?-b*.1:mode==='tetra'?b*(faceMaps.length ? .07 : .19):0;
+ const rows=basis(),[r,u,z]=rows;
+ orbit.paint(rows);
+ const unit=scaleY*lift/100;
+ const centerY=flat()?unit*(topLevel-bottomLevel)/2:mode==='tips'?-.1:mode==='tetra'?(faceMaps.length ? .07 : .19):0;
+ const offset=u[1]*centerY;
  // Reserve the actual controls and legend in portrait. Keep picking, labels
  // and both renderers on the same projection after a rotation.
  const mobile=inline||cw<=820&&innerHeight>510&&innerHeight>innerWidth;
@@ -1756,17 +1794,18 @@ function draw(){
  }
  if(flat()){
    const w0=spanX,d=spanY;
-   k=Math.min(.92*w/(2*(Math.abs(c)*w0+Math.abs(s)*d)),Math.max(60*q,h-pad*q)/(2.04*Math.abs(a)*(Math.abs(s)*w0+d*Math.abs(c))+Math.abs(b)*unit*(topLevel+bottomLevel)+.02));
+   const span=(v,f)=>f*(Math.abs(v[0])*w0+Math.abs(v[2])*d)+Math.abs(v[1])*unit*(topLevel+bottomLevel);
+   k=Math.min(.92*w/span(r,2),Math.max(60*q,h-pad*q)/(span(u,2.04)+.02));
  }
  const scale=Math.max(Number.EPSILON,k)*zoom;
- const camera={w,h,k:scale,r,u,z,offset:offset+((above-below)/2+panY)*h/(ch*scale),shiftX:panX*w/cw,unit};
+ const camera={w,h,k:scale,r,u,z,offset:offset+((above-below)/2+panY)*h/(ch*scale),shiftX:panX*w/cw-scale*r[1]*centerY,unit};
  if(inline&&faceMaps.length){
    // The centre of a tetrahedron's silhouette differs from its centroid.
    const mid=axis=>{
      const coords=vertices.map(p=>dot(p,axis));
      return (Math.min(...coords)+Math.max(...coords))/2;
    };
-   camera.shiftX-=scale*mid(r);
+   camera.shiftX-=scale*(mid(r)-r[1]*centerY);
    camera.offset+=mid(u)-offset;
  }
  drawFaces(camera,cw,ch,above,below);
@@ -1775,6 +1814,7 @@ function draw(){
 }
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value))}
 function lookFrom(button,angle,elevation){
+ clearManual();roll=0;
  spin=false;panX=panY=0;pendingPick=null;
  yaw=angle;tilt=elevation;
  if(inline){zoom=1;selectedView=button}
@@ -1835,6 +1875,7 @@ function sync(){
  canvas.style.opacity=pattern()?'0':'';
  const opacity=growingFaces()?cubeTransparency:transparency;
  $('opacity').value=opacity;$('opacity-value').value=opacity+'%';
+ if(inline)syncOpacityStep();
  $('ones-label').textContent=pattern()?'1 на грани':'Единицы';
  $('zeros-label').textContent=pattern()?'0 на грани':'Нули';
  $('peak-label').textContent=pattern()?'Строки':'Макс. высота';
@@ -1926,6 +1967,7 @@ function selectSource(next,requestedMode){
 }
 $('source').onchange=()=>selectSource($('source').value);
 for(const b of all('[data-mode]'))b.onclick=()=>{
+ if(inline)bridge.changeMode();
  if(mode===b.dataset.mode)return;
  if(growth)setGrowth(false);
  if(!inline&&b.dataset.mode==='sierpinski'){
@@ -1945,10 +1987,18 @@ $('face-bg').onclick=()=>{
  pendingPick=null;
  sync();store();cameraChange();
 };
+function syncOpacityStep(){
+ const button=$('opacity-step'),value=$('opacity').value+'%';
+ button.hidden=!pattern();
+ button.firstElementChild.textContent=value;
+ const name=(growingFaces()?'Прозрачность единиц':'Прозрачность граней')+' · '+value;
+ button.setAttribute('aria-label',name);
+ button.title=name+' · шаг 20%';
+}
 $('opacity').oninput=e=>{
  if(growingFaces())cubeTransparency=+e.target.value;
  else transparency=+e.target.value;
- $('opacity-value').value=e.target.value+'%';cameraChange();
+ $('opacity-value').value=e.target.value+'%';if(inline)syncOpacityStep();cameraChange();
 };
 $('opacity').onchange=store;
 function pan(dx,dy){
@@ -2004,21 +2054,39 @@ $('lift-value').onchange=e=>{
  heightScale();store();cameraChange();
 };
 $('lift-value').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+// Вращение вокруг осей экрана, в том числе после поворота кольцом Z.
+// Для серии шагов считаем один угол от исходного положения.
+function turnKey(dx,dy){
+ const i=dx?0:1;
+ const turn=keyTurn?.i===i?keyTurn:{i,start:basis(),degrees:0};
+ turn.degrees=(turn.degrees+5*(dx||-dy))%360;
+ const [c,s]=orbitTrig(turn.degrees),start=turn.start,next=start.slice();
+ next[i]=start[i].map((v,k)=>c*v+s*start[2][k]);
+ next[2]=start[2].map((v,k)=>c*v-s*start[i][k]);
+ orient(next);keyTurn=turn;
+}
+function viewKey(e){
+ if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||$('rays').open||$('manual').open||
+    e.target.isContentEditable||e.target.closest?.('input,select,textarea,dialog,.romb-route-picker[open]'))return false;
+ const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+ if(move){
+   if(!orbit.busy&&!touches.size&&!axisDrag){
+     if(e.shiftKey)pan(...move);
+     else turnKey(...move);
+   }
+ }else if(!e.shiftKey&&(e.key==='PageUp'||e.key==='PageDown')){
+   const previous=e.key==='PageUp';
+   if(inline)bridge.transport(previous?'ArrowLeft':'ArrowRight');
+   else setFrame(target+(previous?-1:1));
+ }else return false;
+ e.preventDefault();return true;
+}
 window.addEventListener('keydown',e=>{
  if($('rays').open)return;
  if(bridge&&e.key==='Escape'&&!$('manual').open){e.preventDefault();bridge.close();return}
- if($('manual').open||/INPUT|SELECT/.test(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;
- const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
- if(e.shiftKey&&move)pan(...move);
- else if(inline){
-   if(e.key==='ArrowLeft'||e.key==='ArrowRight')bridge.transport(e.key);
-   else if(e.code==='Space'&&e.target.tagName!=='BUTTON'){if(!e.repeat)bridge.transport('Space')}
-   else return;
- }
- else if(e.key==='ArrowLeft')setFrame(target-1);
- else if(e.key==='ArrowRight')setFrame(target+1);
- else if(e.code==='Space'&&e.target.tagName!=='BUTTON')toggle();
- else return;
+ if(viewKey(e)||$('manual').open||/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)||
+    e.defaultPrevented||e.target.isContentEditable||e.altKey||e.ctrlKey||e.metaKey||e.code!=='Space')return;
+ if(!e.repeat){if(inline)bridge.transport('Space');else toggle()}
  e.preventDefault();
 });
 function scaleZoom(factor){
@@ -2026,9 +2094,10 @@ function scaleZoom(factor){
  if(Math.fround(value)>0&&Number.isFinite(Math.fround(value)))zoom=value;
 }
 const touches=new Map();let drag=null,dist=0,lastTap=null;
+const orbit=mountOrbit({basis,orient,stopSpin,blocked:()=>axisDrag||touches.size>0});
 const gap=()=>{const [a,b]=Array.from(touches.values());return Math.hypot(a.x-b.x,a.y-b.y)};
 canvas.onpointerdown=e=>{
- if(e.button!==0||axisDrag)return;
+ if(e.button!==0||axisDrag||orbit.busy)return;
  if(touches.size)lastTap=null;
  canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
  // Lock the gesture to the displayed projection at press time. A pinch
@@ -2046,8 +2115,7 @@ canvas.onpointermove=e=>{
  else if(drag){
    drag.moved=true;
    if(drag.rotate){
-     if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null}
-     if(inspectRays){inspectRays=false;syncRayControls()}
+     leavePreset();
      drag.angle-=dx*.009;drag.elevation+=dy*.009;
      alignRays(drag.angle,drag.elevation);
    }else{
@@ -2093,9 +2161,10 @@ if(editor.open()){showAxes=false;faceButtons[activeFace].click()}
 sync();schedule();
 if(inline)bridge.ready(()=>{
  target=bridge.at;
+ $('frame').value=target;
  scene=null;pendingPick=null;
  schedule();
-});
+},viewKey,factor=>{scaleZoom(factor);cameraChange()});
 else if(bridge)bridge.ready();
 if(inline&&bridge.startRows){
  if(bridge.wholeChecker==='1'||bridge.wholeChecker==='0'){

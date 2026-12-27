@@ -1,4 +1,4 @@
-/* Кватроскоп v0.176 · таблица и пространственные виды. */
+/* Кватроскоп v0.177 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -565,7 +565,7 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 #sq-frame-track{position:relative;background:#12202e;--steps:4}
 #sq-moves:not([hidden]){
- grid-column:1/-1;display:grid;grid-template-columns:var(--key) 1fr 1.65fr 1.5fr 1.3fr;
+ display:grid;
  align-items:stretch;gap:1px;min-width:0;container-type:inline-size
 }
 #sq-moves input,#sq-moves [data-board],#scale-squares-25 #controls-player #sq-anti{
@@ -579,16 +579,18 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #sq-moves b{display:grid;grid-template-columns:1fr 1fr;width:var(--key);height:var(--key);background:#07121c}
 #sq-moves i{display:grid;place-items:center;font:600 min(10px,calc(var(--key)*.4))/1 monospace}
 #sq-moves i[data-on]{background:var(--phase);color:#0c1825}
-#sq-moves #sq-anti{--c:#e6b5ff}
-#sq-moves[data-flat]{grid-template-columns:1fr 1fr .85fr}
-#sq-moves[data-flat] :is(button#sq-move-numbers,input){display:none}
+#sq-track-selection{display:flex;align-items:stretch}
+#sq-moves[data-flat] #sq-track-selection{display:none}
+#sq-track-selection #sq-move-numbers{flex:none}
+#sq-track-selection #sq-move-pick{flex:1;border-left:0;border-color:#527493}
+#sq-track-selection #sq-move-pick::placeholder{color:#b6c5d4;opacity:1}
 #sq-cycle-row{
  grid-column:1/-1;display:flex;align-items:center;gap:2px;background:#12202e;
  --c:#9ed2ff;min-width:0
 }
 #sq-period-result{flex:1;text-align:center;font:600 11px/1.2 system-ui;color:#c5e8ff}
 #sq-copy-frame svg{stroke:currentColor;fill:none;stroke-width:1.6;stroke-linejoin:round}
-@container(max-width:290px){#sq-moves span{display:none}}
+
 #sq-frame-ticks{display:grid;grid-template-columns:repeat(var(--steps),1fr);height:100%}
 #sq-frame-ticks span{
  display:grid;place-items:center;box-shadow:inset 1px 0 #344757;
@@ -1783,4 +1785,91 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  #cmp-panes .cmp-detail{min-height:54px}
  #cmp #cmp-legend{gap:3px 7px}
  #cmp :is(.cmp-head,.cmp-tools,.cmp-summary){justify-content:center}
+}
+
+/* Кватроскоп I. Каждая группа верхней строки переносится целиком. */
+html:not([data-edition=quarters]) #scale-squares-25 {
+ & .sq-field-title {
+   gap:3px 6px;background:#1c1931f5;color:#eee9ff;border-left-color:#b6a0fc;
+   & h1 span{color:#c6b8ff}
+   & #sq-shapes-panel{display:contents}
+   & .kv-band{
+     display:flex;align-items:center;gap:1px;max-width:100%;flex-wrap:wrap;
+     background:color-mix(in srgb,var(--band) 14%,#110f20);
+   }
+   & .kv-forms{--band:#a4d7ff}
+   & .kv-level{--band:#85efd6}
+   & .kv-cross{--band:#ffc683}
+   & .kv-build{--band:#cbb5ff}
+   & .kv-count{--band:#ffe296}
+   & .kv-send{--band:#8ce4c8}
+   & #spiral-open{--band:#ffabd3}
+   & .kv-band :is(#sq-abcdef,#sq-quick-rows){gap:1px;color:var(--band)}
+   & :is(.kv-band button,.kv-band input,#spiral-open){
+     --c:var(--band);--gz-bg:color-mix(in srgb,var(--band) 11%,#121326);
+     color:var(--band);border-color:color-mix(in srgb,var(--band) 42%,#101124);background:var(--gz-bg)
+   }
+   & :is(.kv-band button,#spiral-open):is([aria-pressed=true],[aria-expanded=true]):enabled{
+     color:#101520;background:var(--band);border-color:var(--band);box-shadow:none;
+     &::before{background:var(--band)}
+     & svg{color:inherit}
+   }
+   & :is(.kv-band button,.kv-band input,#spiral-open):is(:focus-visible,:hover):enabled{
+     color:#fff;border-color:var(--band);box-shadow:inset 0 0 0 1px var(--band)
+   }
+ }
+ & #sq-views-panel {
+   --button:clamp(26px,var(--view-size),30px);
+   width:calc(5 * var(--button) + 12px);min-width:0;
+   --origin-row:0px;
+   &:has(#sq-origin:not([hidden])){--origin-row:28px}
+   & #sq-rings{height:calc(3 * var(--button) + 68px + var(--origin-row));padding-block:calc(var(--button) + 2px)}
+   & :is(#sq-origin-lock,#sq-lock,#sq-axes,#sq-pan){width:var(--button);height:var(--button)}
+   & #sq-origin-lock{left:auto;right:calc(var(--button) + 3px)}
+   & :is(#sq-axes,#sq-pan){position:absolute;z-index:2;bottom:1px;top:auto;right:1px}
+   & #sq-axes{--c:#ffce80;bottom:calc(var(--button) + 4px + var(--origin-row))}
+   & #sq-axes span{display:none}
+   & #controls-views{
+     grid-template-rows:var(--button) 1fr var(--button) 1fr var(--origin-row) var(--button);
+     grid-template-areas:". . top . ." ". . . . iso" ". . . . front" "side . . . ." ". . . . ." "edge diamond . xdown .";
+   }
+ }
+ & #controls-player {
+   & #sq-walk:has(#sq-anti:not([hidden])){grid-template-columns:1fr 1.42fr 1.12fr 1.12fr 1.38fr 1.12fr}
+   & #sq-walk:has(#sq-anti:not([hidden])) button{font-size:clamp(7px,2.7cqw,10px)}
+   & #sq-walk #sq-anti{--c:#e6b5ff}
+   & #sq-cycle-row{gap:1px;container-type:inline-size}
+   & #sq-moves:not([hidden]){
+     flex:1.9;grid-template-columns:calc(var(--key) + 40px) repeat(2,1fr);
+     min-width:calc(3 * var(--key) + 43px);
+   }
+   & #sq-moves[data-flat]{grid-template-columns:1fr 1fr;min-width:calc(2 * var(--key) + 1px)}
+   & #sq-moves input{appearance:textfield;font-size:10px;min-height:0;margin:0;border-radius:0}
+   & #sq-moves input::-webkit-inner-spin-button{display:none}
+   & #sq-moves [data-board] span{display:inline;font-size:10px}
+   & #sq-period-result{min-width:0;font:600 clamp(9px,3.3cqw,11px)/1.1 system-ui;text-wrap:balance}
+   @container (max-width:192px){ & #sq-moves:not([data-flat]) [data-board] span{display:none} }
+   @container (max-width:120px){ & #sq-moves[data-flat] [data-board] span{display:none} }
+ }
+ &[data-zen] #sq-perimeter .sq-zoom-keys #sq-zen{visibility:visible;pointer-events:auto}
+}
+@media(max-width:1580px){
+ html:not([data-edition=quarters]) #scale-squares-25 .sq-field-title {
+   column-gap:4px;font-size:12px;
+   & #sq-reload{padding-inline:4px}
+   & :is(#sq-shapes-panel #levels-open,#sq-shapes-panel #dock-open,#sq-shapes-panel #cmp-open,
+       #sq-shapes-panel #spiral-open,#sq-abcdef button:first-child,#sq-line-spiral,#sq-nest-open,#sq-to-pendulum){
+     padding-inline:4px;font-size:10px
+   }
+   & #sq-quick-rows input{min-height:0}
+ }
+}
+@media(max-width:560px){
+ html:not([data-edition=quarters]) #scale-squares-25 .sq-field-title {
+   & .kv-level{order:1}
+   & .kv-forms,& .kv-cross{order:2}
+   & #spiral-open,& .kv-build{order:3}
+   & .kv-count,& .kv-send{order:4}
+   & #sq-abcdef-pieces,& #sq-path-bar{order:5}
+ }
 }

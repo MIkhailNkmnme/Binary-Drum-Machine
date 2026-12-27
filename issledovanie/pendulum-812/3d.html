@@ -413,7 +413,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 .on-field #live-faces{position:absolute;inset:0;pointer-events:none}
 .on-field footer{padding-bottom:7px}
 .on-field #facets use{display:none}
-.on-field #growth{pointer-events:auto;display:flex;margin:3px auto 0;font:12px var(--mono);padding:0 11px}
+.on-field #dims{display:none}
 #row-settings{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;align-items:center;pointer-events:auto;font:12px var(--mono);margin-top:3px}
 #row-settings input{width:58px;padding:3px;color:var(--mint);background:#101d28;border:1px solid #476773}
 #row-settings #parts{width:48px}
@@ -435,7 +435,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 }
 .on-field.low #dims{display:block;font-size:11px}
 @media(min-width:440px){
- .on-field.low #growth,.on-field.low #row-settings{display:inline-flex;vertical-align:middle}
+ .on-field.low #row-settings{display:inline-flex;vertical-align:middle}
 }
 .on-field nav{width:auto;order:0}
 @media(max-width:1050px){
@@ -516,7 +516,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  #view-pad > div::before{display:none}
  #view-pad button{font-size:16px}
 }
-.on-field.low :is(#opacity-box,#zero-opacity-box){display:flex;gap:4px;align-items:center;font:12px var(--mono)}
+.on-field.low #zero-opacity-box{display:flex;gap:4px;align-items:center;font:12px var(--mono)}
 .on-field.low :is(#opacity,#zero-opacity){width:clamp(56px,10vw,150px);flex:none}
 .on-field.low #opacity-title{color:var(--mint)}
 #zero-opacity-box{color:#b6cee2}
@@ -606,6 +606,119 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  #edit-faces button{min-width:29px}
  #edit-status{font-size:11px}
 }
+/* Независимая от размеров поля панель ракурсов. */
+#orbit{
+ --pad:172px;--key:23px;
+ position:absolute;z-index:3;width:var(--pad);height:calc(var(--pad) + var(--key));
+ background:#02070de0;color:#d5edfb;
+ touch-action:none;user-select:none;cursor:grab;font:10px/1 var(--mono)
+}
+#orbit[data-collapsed]{width:68px;height:var(--key);background:none;border:none}
+#orbit[data-collapsed]>:not(:first-child){display:none}
+#orbit button{
+ --gz-n:8px;--gz-h:var(--key);--c:#acd6fc;
+ position:absolute;width:33%;padding:0;font:inherit;color:var(--c);touch-action:none
+}
+#orbit button span{pointer-events:none}
+#orbit button:first-child{width:100%;top:0;cursor:grab;--c:#94e6da}
+#orbit button[data-ring]{cursor:grab}
+#orbit button:is([aria-pressed=true],[data-lit],:focus-visible){background:var(--c);color:white}
+#orbit button:is([aria-pressed=true],[data-lit],:focus-visible)::before{inset:2px;background:#21364a}
+#orbit [data-view="0"]{bottom:0;left:0}
+#orbit [data-view="1"]{bottom:0;left:33.5%}
+#orbit [data-view="2"]{bottom:0;right:0}
+#orbit [data-view="3"]{top:var(--key);left:0}
+#orbit [data-view="4"]{top:var(--key);left:33.5%}
+#orbit [data-view="5"]{top:var(--key);right:0}
+#orbit [data-view="6"]{bottom:calc(var(--key) + 2px);right:0;width:26%;--c:#ffd183}
+#orbit svg{
+ position:absolute;left:50%;top:calc(2 * var(--key));height:calc(100% - 3 * var(--key));
+ aspect-ratio:1;transform:translateX(-50%);overflow:visible
+}
+#orbit path{cursor:grab;stroke:currentColor;stroke-width:2;fill:none;pointer-events:stroke;touch-action:none}
+#orbit .back path{stroke-dasharray:4 4;opacity:.6}
+#orbit .planes path{cursor:pointer;fill:currentColor;fill-opacity:.3;stroke-width:1;pointer-events:all}
+#orbit path[data-lit]{stroke-width:3.5;opacity:1}
+#orbit .planes path[data-lit]{fill-opacity:.68;stroke-width:1.5}
+#orbit path.hit{stroke:transparent;stroke-width:11;stroke-dasharray:none}
+#orbit output{position:absolute;bottom:calc(var(--key) + 2px);left:2px;max-width:71%;background:#0b1825d9;
+ font:10px/1.2 var(--mono);pointer-events:none}
+@media(pointer:coarse){#orbit path.hit{stroke-width:17}}
+@media(max-height:460px){#orbit{--key:24px;--pad:174px}}
+/* Ромбы режима и инструментов. */
+.on-field #app{--tool:min(42px,calc((100vw - 64px)/8))}
+.on-field header,.on-field header :is(nav,.group),.on-field .tools .group{gap:0}
+.on-field header{flex-wrap:nowrap}
+.on-field header nav.live{display:flex;width:auto;flex-wrap:nowrap}
+.on-field .view-icon{
+ position:relative;display:grid;place-items:center;width:var(--tool);height:var(--tool);
+ flex:none;color:#afcde0;background:#47647c;isolation:isolate;
+ clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);border:0;
+ font:14px/1 var(--mono);padding:0!important
+}
+.on-field .view-icon::before{content:"";position:absolute;inset:1.5px;clip-path:inherit;z-index:-1;background:#0d1b28}
+.on-field .view-icon svg{width:52%;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.on-field .view-icon[aria-pressed=true]{color:#92fff0;background:var(--mint)}
+.on-field .view-icon[aria-pressed=true]::before{background:#123e47;inset:2.5px}
+.on-field .view-icon:is(:hover,:focus-visible){color:white;background:white}
+.on-field :is(#back,#growth,#examples){color:#ffd184}
+.on-field #examples{font-size:19px}
+.on-field #opacity-box,#opacity-step{display:none}
+.on-field #opacity-step{color:#91f3df;font-size:clamp(9px,2.7vw,11px)}
+.on-field #opacity-step:not([hidden]){display:grid}
+#control-tip{
+ position:fixed;z-index:9;font:12px/1.4 var(--mono);color:#d6f9ff;
+ background:#0e2534;padding:3px 8px;pointer-events:none
+}
+/* Крест сдвига. Порядок в DOM сохраняет клавиатурный обход. */
+#view-pad #pan{
+ --key:30px;display:grid;grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(3,var(--key));gap:0
+}
+#view-pad #pan [data-pan="-1,0"]{grid-area:2/1}
+#view-pad #pan [data-pan="0,-1"]{grid-area:1/2}
+#view-pad #pan [data-pan="0,0"]{grid-area:2/2}
+#view-pad #pan [data-pan="0,1"]{grid-area:3/2}
+#view-pad #pan [data-pan="1,0"]{grid-area:2/3}
+#view-pad{align-items:center}
+@media(max-width:740px) and (orientation:portrait){
+ .on-field #view-pad{
+   --key:min(40px,calc((100vw - 20px)/8));width:calc(8 * var(--key));height:calc(3 * var(--key) + 13px);
+   justify-self:center;display:block;position:relative
+ }
+ .on-field #view-pad>div{pointer-events:none;position:absolute;gap:0;padding:0;top:12px}
+ .on-field #view-pad>div button{pointer-events:auto}
+ .on-field #view-pad>div::before{top:-12px;font-size:9px}
+ .on-field #view-pad #pan{--key:inherit;left:0}
+ .on-field #view-pad #sides{left:calc(3 * var(--key));display:grid;grid-template-columns:repeat(4,var(--key));grid-template-rows:repeat(2,calc(.5 * var(--key)))}
+ .on-field #sides button:nth-child(n+5){translate:calc(.5 * var(--key)) 0}
+ .on-field #view-pad :is(#poles,#motion){top:calc(12px + var(--key))}
+ .on-field #view-pad #poles{left:calc(3 * var(--key))}
+ .on-field #view-pad #motion{left:calc(5 * var(--key))}
+ .on-field #view-pad #look{top:calc(12px + 1.5 * var(--key));left:calc(3.5 * var(--key))}
+ .on-field #view-pad :is(#poles,#motion)::before{display:none}
+ .on-field #view-pad #look::before{top:100%}
+ .on-field #view-pad #open-orbit{font-size:9px;--face:#94e6da}
+ .on-field #orbit[data-collapsed]{display:none}
+ .on-field #app:has(#edit-panel:not([hidden])) #orbit[data-collapsed]{display:block}
+ .on-field #orbit:not([data-collapsed]){
+   position:fixed;top:auto!important;bottom:6px;left:50%!important;transform:translateX(-50%);
+   width:min(290px,100vw - 16px);height:132px;--key:32px;font-size:11px
+ }
+ .on-field #orbit button{width:25%;left:0}
+ .on-field #orbit button:first-child{left:auto;right:0;cursor:pointer}
+ .on-field #orbit [data-view="0"]{top:0}
+ .on-field #orbit [data-view="1"]{top:33px}
+ .on-field #orbit [data-view="2"]{top:66px}
+ .on-field #orbit [data-view="3"]{top:99px}
+ .on-field #orbit :is([data-view="4"],[data-view="5"],[data-view="6"]){left:auto;right:0;top:33px}
+ .on-field #orbit [data-view="5"]{top:66px}
+ .on-field #orbit [data-view="6"]{top:99px}
+ .on-field #orbit svg{top:0;height:118px}
+ .on-field #orbit output{bottom:0;left:25%;width:50%;text-align:center}
+ .on-field #app:has(#orbit:not([data-collapsed])) footer{padding-bottom:140px}
+ .on-field #app:has(#orbit:not([data-collapsed])) #view-pad{display:none}
+}
+@media(min-width:741px),(orientation:landscape){#open-orbit{display:none}}
 </style>
 </head>
 <body>
@@ -627,6 +740,13 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx icon" id="help" aria-label="Как читать рельеф" title="О расчёте и управлении"><span>?</span></button></div>
 </header>
 <div id="space">
+<section id="orbit" data-user-label aria-label="Виды и кольца вращения Кватроскопа" data-collapsed>
+<button class="gz-hx" type="button" aria-expanded="false" title="Открыть или свернуть виды. Потяните для переноса панели"><span>Виды ＋</span></button>
+<svg viewBox="-74 -74 148 148" aria-label="Кольца X, Y, Z. Потяните кольцо для поворота или нажмите грань куба">
+<g class="back"></g><g class="planes"></g><g class="front"></g>
+</svg>
+<output></output>
+</section>
 <canvas id="live-faces" hidden aria-hidden="true"></canvas>
 <svg id="facets" preserveAspectRatio="none" aria-hidden="true" hidden>
 <defs><path id="ones-path"/><path id="zeros-path"/></defs>
@@ -635,7 +755,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <g color="#e4b880"><polygon/><text>III</text></g>
 <g color="#dfaae8"><polygon/><text>IV</text></g>
 </svg>
-<canvas id="canvas" aria-label="Трёхмерный Маятник. Тяните за фигуру для поворота, за фон для сдвига. Колесо меняет масштаб" tabindex="0"></canvas>
+<canvas id="canvas" aria-label="Трёхмерный Маятник. Тяните за фигуру для поворота, за фон для сдвига. Стрелки поворачивают, Shift со стрелками сдвигает. Колесо меняет масштаб" tabindex="0"></canvas>
 <canvas id="face-ink" aria-hidden="true" hidden></canvas>
 <svg id="mirror-overlay" aria-hidden="true" hidden></svg>
 <div class="info">
@@ -717,9 +837,9 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" id="mirror-reset" data-user-label title="Вернуть исходную ось и рисунок выбранной грани"><span>Сброс</span></button>
 </div>
 <div class="row"><div class="group">
-<button class="gz-hx icon" id="prev" aria-label="Предыдущий кадр" title="Предыдущий кадр (←)"><span>‹</span></button>
+<button class="gz-hx icon" id="prev" aria-label="Предыдущий кадр" title="Предыдущий кадр (Page Up)"><span>‹</span></button>
 <button class="gz-hx" id="play" title="Пуск и пауза (пробел)"><span>▶ Пуск</span></button>
-<button class="gz-hx icon" id="next" aria-label="Следующий кадр" title="Следующий кадр (→)"><span>›</span></button></div>
+<button class="gz-hx icon" id="next" aria-label="Следующий кадр" title="Следующий кадр (Page Down)"><span>›</span></button></div>
 <input id="at" type="range" min="1" max="812" value="812" aria-label="Перемотка">
 <div class="frame-box"><input type="number" min="1" max="812" id="frame" value="812" aria-label="Кадр"><span>/ 812</span></div>
 <select id="speed" aria-label="Скорость в кадрах за секунду"><option value="1">1 к/с</option><option value="2">2 к/с</option><option value="4">4 к/с</option><option value="8" selected>8 к/с</option><option value="16">16 к/с</option></select></div>
@@ -737,7 +857,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </div>
 <button class="gz-hx" id="direction" title="Направление высоты" aria-label="Направление высоты"><span>↑ Вверх</span></button>
 <div class="height-control"><label for="lift">Высота</label><input type="range" id="lift" min="0" max="200" value="100"><input id="lift-value" type="number" min="0" step="any" value="100" aria-label="Высота в процентах" title="Введите высоту в процентах, например 500">%</div>
-<div class="group"><button class="gz-hx" id="edit-toggle" data-user-label aria-controls="edit-panel" title="Линии, выделение и копирование между гранями" hidden><span>Разметка</span></button><button class="gz-hx" id="mirror-toggle" aria-controls="mirror-panel" title="Оси зеркал · за середину перемещайте, за конец поворачивайте" hidden><span>Оси</span></button><button class="gz-hx" id="face-bg" aria-label="Цветной фон граней" aria-pressed="true" hidden><span>Фон</span></button><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
+<div class="group"><button type="button" id="opacity-step" hidden title="Прозрачность · шаг 20%"></button><button class="gz-hx" id="edit-toggle" data-user-label aria-controls="edit-panel" title="Линии, выделение и копирование между гранями" hidden><span>Разметка</span></button><button class="gz-hx" id="mirror-toggle" aria-controls="mirror-panel" title="Оси зеркал · за середину перемещайте, за конец поворачивайте" hidden><span>Оси</span></button><button class="gz-hx" id="face-bg" aria-label="Цветной фон граней" aria-pressed="true" hidden><span>Фон</span></button><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
 <span id="guide">Поворот мышью · Колесо для масштаба · Щелчок по клетке</span>
 <a href="3d.html" download="Маятник-3D.html" id="download">Скачать HTML</a>
 <a id="film" href="https://1001100.online/issledovanie/pendulum-812/#fold-film">К фильму ↗</a>
@@ -771,6 +891,8 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <p><b>3D → Разметка.</b> В «Серпинском» или «Тетраэдр → Грани» выберите I–IV. Включайте сетку, привязку к пикселям и рёбрам независимо. При увеличении видны более мелкие деления. Ставьте точки касаниями. Потяните для поворота. «Новая» оставляет линию и начинает следующую. Нажмите на первую точку или «Замкнуть», затем «Копировать». Выберите грань и коснитесь места для первой точки. Вставку можно повторять. «Отмена» убирает последний шаг. Копия хранит плоский цветной рисунок кадра, включая прежние вставки. Разметка остаётся в этом браузере, не меняет расчёт и не передаётся по ссылке.</p>
 <p><strong>Оси зеркал.</strong> Нажмите «Оси», выберите грань I–IV и включите «Отразить». Потяните середину оси для переноса или один из концов для поворота. Shift задаёт шаг 15°. Угол 0° соответствует медиане от вершины к основанию. «Центр» возвращает ось в центр, «Сброс» убирает отражение выбранной грани и возвращает её исходную ось. Скрытие осей сохраняет отражения. Двойной щелчок или двойное касание поля переключает пуск и паузу.</p>
 <p><strong>Серпинский на четырёх гранях.</strong> Верхняя кнопка «Серпинский» открывает 64 строки. Один и тот же треугольник занимает каждую грань целиком. Плеер показывает рост от четырёх вершин. Счётчики указаны для одной грани. Кнопки I–IV поворачивают соответствующую грань к вам. «Фон» скрывает и возвращает заливку граней. Сквозь пустые места без фона виден рисунок обратных граней. Ползунок меняет прозрачность рисунка и включённой заливки.</p>
+<p><strong>Виды.</strong> Потяните красное, зелёное или голубое кольцо для поворота вокруг X, Y или Z. За грань куба и подпись оси можно тянуть так же. Щелчок по грани даёт прямой вид. Повторное нажатие кнопки ракурса меняет сторону. За заголовок панель можно перемещать, нажатием свернуть.</p>
+<p><strong>Клавиатура.</strong> ← → поворачивают фигуру, ↑ ↓ наклоняют. Шаг 5°. Удерживайте клавишу для продолжения поворота.</p>
 <p><strong>Сдвиг.</strong> Стрелки на экране или Shift со стрелками перемещают вид без поворота. Удерживайте стрелку для непрерывного движения. Кнопка ◎ возвращает фигуру в центр с текущим масштабом и углом.</p>
 <p id="extend-help" hidden><strong>Продолжение хода.</strong> С выключенным «Повтором» пуск и шаг вперёд продлевают шкалу Маятника. Можно сразу ввести номер кадра до 1 048 576. «Повтор» возвращает к началу шкалы. <span id="current-help">В списке слева выберите «Текущее поле» для возврата к своему построению.</span></p>
 <p><strong>Высота.</strong> Введите процент рядом с ползунком. При достижении правого края шкала расширится. Колесо и жест двумя пальцами меняют масштаб, кнопка ⌖ возвращает исходный ракурс.</p>
@@ -781,7 +903,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <p id="fold-help"><strong>Углы и XOR.</strong> Значения с нижнего треугольника переходят вместе с цветом и высотой в свободные углы. Лишние клетки идут рядами под прямоугольником. Обратная связь выключена.</p>
 <p><strong>Четыре фазы исходника.</strong> «Все биты» распределяет каждую клетку по чётности X и Y. <span id="research-layers">«Центры V» берут только центры диагональной сетки. В обоих случаях высота переносится из исходника. В XOR берутся четыре соседа каждой клетки, высота растёт при каждом изменении их общей чётности.</span> Бирамида складывает фазы по диагонали, общая вершина сводит их концами.</p>
 <p><strong>Тетраэдр.</strong> На каждой треугольной грани лежит своя фаза. Верх столбика направлен наружу, низ внутрь. Поверните тетраэдр, чтобы увидеть нижнюю грань IV. Кнопка «Вершины» возвращает четыре горизонтальные площадки.</p>
-<p>Тяните за фигуру, чтобы повернуть её, или за фон, чтобы сдвинуть весь вид. Действие сохраняется до отпускания, даже если пересечь контур. Масштаб меняется колесом или двумя пальцами. Щёлкните по клетке, чтобы увидеть её уровень. Пробел управляет пуском, ← и → меняют кадр. Кнопка ⌖ возвращает начальный вид.</p>
+<p>Тяните за фигуру, чтобы повернуть её, или за фон, чтобы сдвинуть весь вид. Действие сохраняется до отпускания, даже если пересечь контур. Масштаб меняется колесом или двумя пальцами. Щёлкните по клетке, чтобы увидеть её уровень. Пробел управляет пуском, Page Up и Page Down меняют кадр. Кнопка ⌖ возвращает начальный вид.</p>
 <form method="dialog"><button class="gz-hx"><span>Закрыть</span></button></form>
 </dialog>
 <script>/* XOR-маятник: общее ядро страницы и зеркал. v2: + пара вершин одним проходом (conePair, tintPair).
@@ -1344,7 +1466,7 @@ function makePendulum(source='original'){
     finishMiddleAndLower(field, depth, upperColumn, lowerColumn, upperTop, lowerTop, passOptions, counts);
   }
   function moveBranch(branch, positions, first, wrap) {
-    if (!frame || positions === 1) return false;
+    if (!motionStep() || positions === 1) return false;
     const previous = branch.column;
     const next = previous + branch.direction;
     branch.column = positions === null ? next : first + MayatnikEdgeFlow.mapColumn(next - first, positions, !wrap);
@@ -2041,6 +2163,281 @@ const CubeRays=(()=>{
 })();
 
 ;
+// Кольца Кватроскопа I. Строки матрицы — вправо, вверх, к наблюдателю.
+// В проекции SVG только вторая координата меняет знак.
+function mountOrbit({basis,orient,stopSpin,blocked}){
+ const panel=document.getElementById('orbit'),svg=panel.querySelector('svg');
+ const handle=panel.querySelector('button'),tip=panel.querySelector('output');
+ const names=['X / YZ','Y / XZ','Z / XY'],colors=['#ff897e','#82e3a8','#7cc6ff'];
+ const root=panel.parentElement;
+ let drag,active=null,position,painted;
+ const short=matchMedia('(max-width:760px), (max-height:520px)');
+ const dock=matchMedia('(max-width:740px) and (orientation:portrait)');
+ const inline=document.documentElement.classList.contains('on-field');
+ const docked=()=>inline&&dock.matches;
+ if(inline){
+   const open=document.createElement('button');
+   open.type='button';open.id='open-orbit';open.title='Кольца вращения и выбор ракурса';
+   open.innerHTML='<span>Виды</span>';
+   open.onclick=()=>handle.click();
+   document.getElementById('motion').append(open);
+ }
+ const key='zerk.romb2.3d.orbit.v1';
+ let saved;
+ try{saved=JSON.parse(localStorage.getItem(key))}catch{}
+ if([saved?.x,saved?.y].every(v=>Number.isFinite(v)&&v>=0&&v<=1))position=saved;
+ let collapsed=typeof saved?.collapsed==='boolean'?saved.collapsed:short.matches;
+ function place(){
+   const w=Math.max(0,root.clientWidth-panel.offsetWidth),h=Math.max(0,root.clientHeight-panel.offsetHeight);
+   const inset=inline?(short.matches?70:86):12;
+   const x=position?position.x*w:Math.max(0,w-inset);
+   const y=position?position.y*h:h*.52;
+   panel.style.left=x+'px';panel.style.top=y+'px';
+ }
+ function save(){
+   try{localStorage.setItem(key,JSON.stringify({...position,collapsed}))}catch{}
+ }
+ function fold(){
+   panel.toggleAttribute('data-collapsed',collapsed);
+   handle.setAttribute('aria-expanded',String(!collapsed));
+   handle.firstElementChild.textContent=collapsed?'Виды ＋':docked()?'Виды −':'⠿ Виды −';
+   place();
+ }
+ handle.onclick=()=>{collapsed=!collapsed;fold();save()};
+ fold();
+ dock.addEventListener("change",fold);
+ new ResizeObserver(place).observe(root);
+ // В Кватроскопе Y направлен вниз. В Маятнике Y — высота.
+ const views=[
+   ['X / YZ','Слева','Справа',[-1,0,0],[1,0,0]],
+   ['Y / XZ','Сверху','Снизу',[0,1,0],[0,-1,0]],
+   ['Z / XY','Спереди','Сзади',[0,0,1],[0,0,-1]],
+   ['45°','Ромб сверху','Ромб снизу',[0,1,0],[0,-1,0]],
+   ['Ребро','Ребро XZ','Ребро с противоположной стороны',[1,0,1],[-1,0,-1]],
+   ['Изо','Изометрия сверху','Изометрия снизу',[1,1,1],[-1,-1,-1]],
+   ['Икс','Икс снизу','Икс сверху',[1,-2,1],[1,2,1]]
+ ];
+ function direction(i,reverse){
+   const [x,y,z]=views[i][reverse?4:3],d=Math.hypot(x,z),n=Math.hypot(x,y,z);
+   if(!d){
+     const a=i===3?Math.SQRT1_2:1,b=i===3?Math.SQRT1_2:0;
+     return [[a,0,-b],[-b*y,0,-a*y],[0,y,0]];
+   }
+   const v=d*n;
+   return [[z/d,0,-x/d],[-x*y/v,d/n,-z*y/v],[x/n,y/n,z/n]];
+ }
+ function choose(i,reverse=active?.i===i&&!active.reverse){
+   if(blocked())return;
+   orient(direction(i,reverse));
+   active={i,reverse};sync();
+ }
+ const buttons=views.map(([text,a,b],i)=>{
+   const button=document.createElement('button');
+   button.type='button';button.className='gz-hx';button.dataset.view=i;
+   button.append(document.createElement('span'));button.firstChild.textContent=text;
+   button.title=a+' / '+b+' · повторное нажатие меняет сторону';
+   button.setAttribute('aria-label',text+' · '+button.title);
+   if(i<3){button.dataset.ring=i;button.style.setProperty('--c',colors[i])}
+   button.onclick=()=>choose(i);
+   panel.append(button);return button;
+ });
+ function sync(){
+   buttons.forEach((b,i)=>{
+     const on=active?.i===i;
+     b.setAttribute('aria-pressed',String(on));
+     b.firstChild.textContent=views[i][0]+(on?(active.reverse?' −':' +'):'');
+   });
+   if(!drag)tip.textContent=active?views[active.i][active.reverse?2:1]:'';
+ }
+ sync();
+ function clear(){if(active){active=null;sync()}}
+ const parts=colors.map((color,i)=>{
+   function path(group,hit=false){
+     const p=document.createElementNS(svg.namespaceURI,'path');
+     p.style.color=color;p.dataset.ring=i;
+     if(hit)p.classList.add('hit');
+     svg.querySelector('.'+group).append(p);
+     return p;
+   }
+   return {back:[path('back',true),path('back')],front:[path('front',true),path('front')],face:path('planes')};
+ });
+ function paint(rows){
+   const stamp=rows.join(';');
+   if(stamp===painted)return;
+   painted=stamp;
+   const [r,u,z]=rows;
+   const corners=r.map((x,i)=>{const s=z[i]>0?-27:27;return [s*x,-s*u[i]]});
+   parts.forEach(({front,back,face},i)=>{
+     const x=r[i],y=-u[i],len=Math.hypot(x,y);
+     const a=len?y/len:1,b=len?-x/len:0;
+     const start='M'+62*a+' '+62*b,end=' '+(-62*a)+' '+(-62*b);
+     const arc='A62 '+62*Math.abs(z[i])+' '+Math.atan2(b,a)*180/Math.PI+' 0 ';
+     const sweep=Number(z[i]<0);
+     for(const path of front)path.setAttribute('d',start+(z[i]?arc+sweep:'L')+end);
+     for(const path of back)path.setAttribute('d',z[i]?start+arc+(1-sweep)+end:'');
+     const p=corners[(i+1)%3],q=corners[(i+2)%3];
+     face.setAttribute('d','M0 0L'+p+' '+[p[0]+q[0],p[1]+q[1]]+' '+q+'Z');
+   });
+ }
+ function light(i,angle){
+   panel.querySelectorAll('[data-ring]').forEach(p=>p.toggleAttribute('data-lit',+p.dataset.ring===i));
+   tip.textContent=names[i]+(angle==null?'':' · '+angle+'°');
+ }
+ panel.onpointerover=e=>{
+   const ring=e.target.closest('[data-ring]');
+   if(!drag&&ring)light(+ring.dataset.ring);
+ };
+ panel.onpointerout=()=>{
+   if(drag)return;
+   panel.querySelectorAll('[data-lit]').forEach(p=>p.removeAttribute('data-lit'));sync();
+ };
+ panel.onpointerdown=e=>{
+   if(drag||!e.isPrimary||e.button!==0||blocked())return;
+   skipClick=null;
+   const part=e.target.closest('[data-ring]'),button=e.target.closest('button');
+   if(!part&&button!==handle&&(docked()||button))return;
+   const g=drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:panel.offsetLeft,top:panel.offsetTop,button};
+   if(part){
+     stopSpin();
+     const axis=g.axis=+part.dataset.ring;
+     const [r,u,z]=g.start=basis(),j=(axis+1)%3,k=(axis+2)%3;
+     const rect=svg.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+     g.face=part===parts[axis].face;
+     if(!button&&!g.face&&Math.abs(z[axis])>=.24){
+       g.at=(x,y)=>Math.atan2(r[j]*(cy-y)-u[j]*(x-cx),u[k]*(x-cx)-r[k]*(cy-y));
+       g.last=g.at(e.clientX,e.clientY);g.sum=0;
+     }else{
+       const pixels=180/(rect.width*144/208);
+       g.dx=button||g.face?pixels:-u[axis]*pixels;
+       g.dy=button||g.face?-pixels:-r[axis]*pixels;
+     }
+     light(axis);
+   }
+   (button||panel).setPointerCapture(e.pointerId);
+ };
+ panel.onpointermove=e=>{
+   const g=drag;if(!g||g.id!==e.pointerId)return;
+   const dx=e.clientX-g.x,dy=e.clientY-g.y;
+   if(!g.moved&&Math.hypot(dx,dy)<(e.pointerType==='touch'?6:3))return;
+   g.moved=true;
+   if(g.axis==null){
+     if(docked())return;
+     const fraction=(d,length)=>Math.max(0,Math.min(1,d/Math.max(1,length)));
+     position={x:fraction(g.left+dx,root.clientWidth-panel.offsetWidth),y:fraction(g.top+dy,root.clientHeight-panel.offsetHeight)};
+     place();return;
+   }
+   if(g.at){
+     const next=g.at(e.clientX,e.clientY),delta=next-g.last;
+     g.sum+=Math.atan2(Math.sin(delta),Math.cos(delta));g.last=next;
+   }
+   const angle=Math.round(g.at?g.sum*180/Math.PI:g.dx*dx+g.dy*dy);
+   if(g.angle===angle)return;
+   g.angle=angle;
+   const i=g.axis,j=(i+1)%3,k=(i+2)%3;
+   const [c,s]=orbitTrig(angle);
+   // Полный оборот возвращает ровно исходный базис.
+   orient(g.start.map(row=>{
+     const next=row.slice();
+     next[j]=c*row[j]+s*row[k];next[k]=c*row[k]-s*row[j];
+     return next;
+   }));
+   light(i,angle);
+ };
+ // A drag on a key must not also activate its click shortcut on release.
+ let skipClick=null;
+ panel.addEventListener('click',e=>{
+   if(e.detail&&skipClick&&skipClick.contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}
+   skipClick=null;
+ },true);
+ function finish(e){
+   if(!drag||e.pointerId!==drag.id)return;
+   const g=drag;drag=null;
+   skipClick=g.moved?g.button:null;
+   if(e.type==='pointerup'){
+     if(g.moved&&g.axis==null&&!docked())save();
+     // После вращения пальцем Chrome иногда не даёт click при следующем касании.
+     if(!g.moved&&g.button===handle&&e.pointerType==='touch'){
+       handle.click();skipClick=handle;
+     }
+     if(g.face&&!g.moved)choose(g.axis,g.axis===0?g.start[2][0]>0:g.start[2][g.axis]<0);
+   }
+   panel.onpointerout();
+ }
+ panel.onpointerup=panel.onpointercancel=panel.onlostpointercapture=finish;
+ return {paint,clear,get busy(){return !!drag}};
+}
+function orbitTrig(degrees){
+ const d=(degrees%360+360)%360;
+ if(d%45===0){
+   const h=Math.SQRT1_2,s=[0,h,1,h,0,-h,-1,-h];
+   return [s[(d/45+2)%8],s[d/45]];
+ }
+ const a=degrees*Math.PI/180;
+ return [Math.cos(a),Math.sin(a)];
+}
+// Общий пульт встроенного поля. Названия остаются доступны с клавиатуры
+// и на сенсорном экране, где штатная подсказка title не открывается.
+function mountViewIcons(){
+ const tip=document.createElement('output');
+ tip.id='control-tip';tip.hidden=true;
+ document.body.append(tip);
+ let timeout;
+ const paths={
+   field:'M3 3H21V21H3Z M9 3V21 M15 3V21 M3 9H21 M3 15H21',
+   bi:'M12 1L22 12 12 23 2 12Z M2 12L12 15 22 12 12 9Z M12 1V9 M12 15V23',
+   tips:'M3 3H21L12 12Z M3 21H21L12 12Z M12 3V21',
+   tetra:'M12 2L22 17 9 22 2 16Z M12 2L9 22 M2 16L22 17',
+   sierpinski:'M12 2L23 21H1Z M6.5 11.5H17.5L12 21Z M9.25 6.75H14.75L12 11.5Z M3.75 16.25H9.25L6.5 21Z M14.75 16.25H20.25L17.5 21Z',
+   'edit-toggle':'M3 21L5 15 17 3 21 7 9 19Z M5 15L9 19 M14 6L18 10',
+   'mirror-toggle':'M12 1V23 M8 5L2 18H8Z M16 5L22 18H16Z',
+   'face-bg':'M2 10L12 4 22 10 12 16Z M2 15L12 21 22 15 M8 13L18 7 M5 11L15 5'
+ };
+ function icon(button,name,text){
+   const path=paths[button.dataset.mode||button.id];
+   const description=button.title;
+   button.classList.remove('gz-hx','icon');
+   button.classList.add('view-icon');
+   button.dataset.userLabel='';
+   button.setAttribute('aria-label',name);
+   button.title=name+(description?' · '+description:'');
+   if(path)button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
+   else{const label=document.createElement('span');label.textContent=text;button.replaceChildren(label)}
+   const show=()=>{
+     clearTimeout(timeout);
+     tip.textContent=button.getAttribute('aria-label');
+     tip.hidden=false;
+     const r=button.getBoundingClientRect();
+     tip.style.left=Math.max(2,Math.min(innerWidth-tip.offsetWidth-2,r.left+(r.width-tip.offsetWidth)/2))+'px';
+     tip.style.top=(r.top<innerHeight/2?r.bottom+3:r.top-tip.offsetHeight-3)+'px';
+   };
+   const hide=()=>{clearTimeout(timeout);tip.hidden=true};
+   button.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')show()});
+   button.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hide()});
+   button.addEventListener('focus',()=>{if(button.matches(':focus-visible'))show()});
+   button.addEventListener('blur',hide);
+   button.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){show();timeout=setTimeout(hide,1200)}});
+ }
+ const get=id=>document.getElementById(id);
+ const names={field:'Исходник',bi:'Бирамида',tips:'Общая вершина',tetra:'Тетраэдр',sierpinski:'Серпинский'};
+ for(const b of document.querySelectorAll('nav [data-mode]'))if(names[b.dataset.mode])icon(b,names[b.dataset.mode]);
+ icon(get('back'),'Вернуться в 2D','2D');
+ icon(get('examples'),'Открыть отдельное окно 3D','↗');
+ icon(get('growth'),'Построчный XOR','⊕↓');
+ icon(get('edit-toggle'),'Разметка');
+ icon(get('mirror-toggle'),'Оси зеркал');
+ icon(get('face-bg'),'Фон граней');
+ icon(get('zero'),'Нули','0');
+ const opacity=get('opacity-step');
+ icon(opacity,'Прозрачность','');
+ opacity.onclick=()=>{
+   const slider=get('opacity');
+   slider.value=(Math.floor(slider.valueAsNumber/20)+1)*20%120;
+   slider.dispatchEvent(new Event('input'));
+   slider.dispatchEvent(new Event('change'));
+ };
+}
+
+;
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id),all=q=>Array.from(document.querySelectorAll(q));
@@ -2086,7 +2483,7 @@ if(!live&&source!=='original'){
 }
 let faceBackground=prefs.faceBg!=='0';
 let placement=prefs.placement==='vertices'?'vertices':'faces';
-let panX=0,panY=0,transparency=num(prefs.transparency??preferences('rows').transparency,35,0,100);
+let panX=0,panY=0,transparency=num(prefs.transparency??preferences('rows').transparency,inline?40:35,0,100);
 let cubeTransparency=num(prefs.cubeTransparency,0,0,100);
 let zeroTransparency=num(prefs.zeroTransparency,cubeTransparency,0,100);
 let lastZeroTransparency=zeroTransparency===100?num(prefs.lastZeroTransparency,0,0,99):zeroTransparency;
@@ -2158,7 +2555,8 @@ if(inline){
  document.querySelector('[data-mode=sierpinski]').title='Серпинский · целый Маятник на четырёх гранях или построчный XOR из одной вершины';
  document.querySelector('[data-layer=xor]').title='XOR четырёх соседей текущего кадра';
  const pad=$('view-pad');
- $('look').before($('growth'));
+ $('examples').after($('growth'));
+ mountViewIcons();
  $('pan').dataset.caption='Сдвиг поля';
  $('look').dataset.caption='Грани';
  $('look').setAttribute('aria-label','Прямые виды на грани тетраэдра');
@@ -2282,7 +2680,41 @@ function store(){
    try{history.replaceState(null,'',url)}catch{}
  }
 }
+// Кольца могут повернуть и саму плоскость экрана. Сохраняем строки
+// проекции без обратного пересчёта, а углы — для мыши и автоповорота.
+let manualBasis=null,roll=0,keyTurn=null;
+function basis(){
+ if(manualBasis)return manualBasis;
+ const exact=v=>Math.abs(v)<1e-14?0:v;
+ const s=exact(Math.sin(yaw)),c=exact(Math.cos(yaw)),a=exact(Math.sin(tilt)),b=exact(Math.cos(tilt));
+ const r=[c,0,-s],u=[-a*s,b,-a*c],z=[s*b,a,c*b];
+ if(!roll)return [r,u,z];
+ const cr=Math.cos(roll),sr=Math.sin(roll);
+ return [r.map((v,i)=>cr*v+sr*u[i]),u.map((v,i)=>cr*v-sr*r[i]),z];
+}
+function stopSpin(){
+ spin=false;pressed('spin',false);pendingPick=null;
+}
+function clearManual(){
+ manualBasis=keyTurn=null;
+ orbit.clear();
+}
+function leavePreset(){
+ if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null}
+ if(inspectRays){inspectRays=false;syncRayControls()}
+}
+function orient(rows){
+ stopSpin();leavePreset();
+ const [r,u,z]=rows,side=Math.hypot(z[0],z[2]);
+ const angle=side?Math.atan2(z[0],z[2]):0,elevation=Math.atan2(z[1],side);
+ const horizontal=[Math.cos(angle),0,-Math.sin(angle)];
+ roll=Math.atan2(-dot(u,horizontal),dot(r,horizontal));
+ alignRays(angle,elevation);
+ if(yaw===angle&&tilt===elevation)manualBasis=rows;
+ cameraChange();
+}
 function resetCamera(){
+ clearManual();roll=0;
  selectedView=null;onlyRay=null;rayIndex=0;extraRay=null;inspectRays=false;
  panX=panY=0;
  yaw={field:-.45,fold:-.35,bi:.44,tips:-.43,tetra:placement==='faces' ? Math.PI/3 : .29,sierpinski:.72}[mode];
@@ -2670,7 +3102,7 @@ function software(){
      for(let i=0;i<8;i++){
        const a=i&1?1:-1,b=i&2?1:-1,c=base+((i&4)?level:0);
        const x=g[s]+g[s+3]*a+g[s+6]*b+g[s+9]*c,y=g[s+1]+g[s+4]*a+g[s+7]*b+g[s+10]*c,v=g[s+2]+g[s+5]*a+g[s+8]*b+g[s+11]*c;
-       X[i]=w/2+shiftX+k*(r[0]*x+r[2]*v);Y[i]=h/2-k*(u[0]*x+u[1]*y+u[2]*v-offset);Z[i]=z[0]*x+z[1]*y+z[2]*v;
+       X[i]=w/2+shiftX+k*(r[0]*x+r[1]*y+r[2]*v);Y[i]=h/2-k*(u[0]*x+u[1]*y+u[2]*v-offset);Z[i]=z[0]*x+z[1]*y+z[2]*v;
      }
      const du=Z[1]-Z[0],dv=Z[2]-Z[0],cos=mode==='bi'||mode==='tips'?.5:0;
      const a=du>cos*dv?1:0,b=dv>cos*du?2:0,t=Z[4]>=Z[0]?4:0;
@@ -3486,6 +3918,7 @@ function faceRay(dir,angle,elevation){
 // Drag and spin accumulate unsnapped angles so even a slow movement can
 // cross the boundary to the next pair. Only the camera is quantised.
 function alignRays(angle,elevation,withVertices=vertexViews){
+ clearManual();
  yaw=angle;tilt=elevation;
  if(!growingFaces()||!(showDigits||showLines||withVertices))return;
  const eye=[Math.sin(angle)*Math.cos(elevation),Math.sin(elevation),Math.cos(angle)*Math.cos(elevation)];
@@ -3502,6 +3935,7 @@ function alignRays(angle,elevation,withVertices=vertexViews){
  syncRayControls();
 }
 function setRayView(index,id,oblique){
+ clearManual();roll=0;
  const button=rayButtons()[index];
  if(button)button.click();
  else{spin=false;selectedView=null;faceRay(extraRay.dir,yaw,tilt)}
@@ -3775,10 +4209,11 @@ function draw(){
  const q=Math.min(devicePixelRatio||1,2,Math.sqrt(pixelLimit/(cw*ch)));
  const w=Math.round(cw*q),h=Math.round(ch*q);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
- const exact=v=>Math.abs(v)<1e-14?0:v;
- const s=exact(Math.sin(yaw)),c=exact(Math.cos(yaw)),a=exact(Math.sin(tilt)),b=exact(Math.cos(tilt));
- const r=[c,0,-s],u=[-a*s,b,-a*c],z=[s*b,a,c*b];
- const unit=scaleY*lift/100,offset=flat()?b*unit*(topLevel-bottomLevel)/2:mode==='tips'?-b*.1:mode==='tetra'?b*(faceMaps.length ? .07 : .19):0;
+ const rows=basis(),[r,u,z]=rows;
+ orbit.paint(rows);
+ const unit=scaleY*lift/100;
+ const centerY=flat()?unit*(topLevel-bottomLevel)/2:mode==='tips'?-.1:mode==='tetra'?(faceMaps.length ? .07 : .19):0;
+ const offset=u[1]*centerY;
  // Reserve the actual controls and legend in portrait. Keep picking, labels
  // and both renderers on the same projection after a rotation.
  const mobile=inline||cw<=820&&innerHeight>510&&innerHeight>innerWidth;
@@ -3799,17 +4234,18 @@ function draw(){
  }
  if(flat()){
    const w0=spanX,d=spanY;
-   k=Math.min(.92*w/(2*(Math.abs(c)*w0+Math.abs(s)*d)),Math.max(60*q,h-pad*q)/(2.04*Math.abs(a)*(Math.abs(s)*w0+d*Math.abs(c))+Math.abs(b)*unit*(topLevel+bottomLevel)+.02));
+   const span=(v,f)=>f*(Math.abs(v[0])*w0+Math.abs(v[2])*d)+Math.abs(v[1])*unit*(topLevel+bottomLevel);
+   k=Math.min(.92*w/span(r,2),Math.max(60*q,h-pad*q)/(span(u,2.04)+.02));
  }
  const scale=Math.max(Number.EPSILON,k)*zoom;
- const camera={w,h,k:scale,r,u,z,offset:offset+((above-below)/2+panY)*h/(ch*scale),shiftX:panX*w/cw,unit};
+ const camera={w,h,k:scale,r,u,z,offset:offset+((above-below)/2+panY)*h/(ch*scale),shiftX:panX*w/cw-scale*r[1]*centerY,unit};
  if(inline&&faceMaps.length){
    // The centre of a tetrahedron's silhouette differs from its centroid.
    const mid=axis=>{
      const coords=vertices.map(p=>dot(p,axis));
      return (Math.min(...coords)+Math.max(...coords))/2;
    };
-   camera.shiftX-=scale*mid(r);
+   camera.shiftX-=scale*(mid(r)-r[1]*centerY);
    camera.offset+=mid(u)-offset;
  }
  drawFaces(camera,cw,ch,above,below);
@@ -3818,6 +4254,7 @@ function draw(){
 }
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value))}
 function lookFrom(button,angle,elevation){
+ clearManual();roll=0;
  spin=false;panX=panY=0;pendingPick=null;
  yaw=angle;tilt=elevation;
  if(inline){zoom=1;selectedView=button}
@@ -3878,6 +4315,7 @@ function sync(){
  canvas.style.opacity=pattern()?'0':'';
  const opacity=growingFaces()?cubeTransparency:transparency;
  $('opacity').value=opacity;$('opacity-value').value=opacity+'%';
+ if(inline)syncOpacityStep();
  $('ones-label').textContent=pattern()?'1 на грани':'Единицы';
  $('zeros-label').textContent=pattern()?'0 на грани':'Нули';
  $('peak-label').textContent=pattern()?'Строки':'Макс. высота';
@@ -3969,6 +4407,7 @@ function selectSource(next,requestedMode){
 }
 $('source').onchange=()=>selectSource($('source').value);
 for(const b of all('[data-mode]'))b.onclick=()=>{
+ if(inline)bridge.changeMode();
  if(mode===b.dataset.mode)return;
  if(growth)setGrowth(false);
  if(!inline&&b.dataset.mode==='sierpinski'){
@@ -3988,10 +4427,18 @@ $('face-bg').onclick=()=>{
  pendingPick=null;
  sync();store();cameraChange();
 };
+function syncOpacityStep(){
+ const button=$('opacity-step'),value=$('opacity').value+'%';
+ button.hidden=!pattern();
+ button.firstElementChild.textContent=value;
+ const name=(growingFaces()?'Прозрачность единиц':'Прозрачность граней')+' · '+value;
+ button.setAttribute('aria-label',name);
+ button.title=name+' · шаг 20%';
+}
 $('opacity').oninput=e=>{
  if(growingFaces())cubeTransparency=+e.target.value;
  else transparency=+e.target.value;
- $('opacity-value').value=e.target.value+'%';cameraChange();
+ $('opacity-value').value=e.target.value+'%';if(inline)syncOpacityStep();cameraChange();
 };
 $('opacity').onchange=store;
 function pan(dx,dy){
@@ -4047,21 +4494,39 @@ $('lift-value').onchange=e=>{
  heightScale();store();cameraChange();
 };
 $('lift-value').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+// Вращение вокруг осей экрана, в том числе после поворота кольцом Z.
+// Для серии шагов считаем один угол от исходного положения.
+function turnKey(dx,dy){
+ const i=dx?0:1;
+ const turn=keyTurn?.i===i?keyTurn:{i,start:basis(),degrees:0};
+ turn.degrees=(turn.degrees+5*(dx||-dy))%360;
+ const [c,s]=orbitTrig(turn.degrees),start=turn.start,next=start.slice();
+ next[i]=start[i].map((v,k)=>c*v+s*start[2][k]);
+ next[2]=start[2].map((v,k)=>c*v-s*start[i][k]);
+ orient(next);keyTurn=turn;
+}
+function viewKey(e){
+ if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||$('rays').open||$('manual').open||
+    e.target.isContentEditable||e.target.closest?.('input,select,textarea,dialog,.romb-route-picker[open]'))return false;
+ const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+ if(move){
+   if(!orbit.busy&&!touches.size&&!axisDrag){
+     if(e.shiftKey)pan(...move);
+     else turnKey(...move);
+   }
+ }else if(!e.shiftKey&&(e.key==='PageUp'||e.key==='PageDown')){
+   const previous=e.key==='PageUp';
+   if(inline)bridge.transport(previous?'ArrowLeft':'ArrowRight');
+   else setFrame(target+(previous?-1:1));
+ }else return false;
+ e.preventDefault();return true;
+}
 window.addEventListener('keydown',e=>{
  if($('rays').open)return;
  if(bridge&&e.key==='Escape'&&!$('manual').open){e.preventDefault();bridge.close();return}
- if($('manual').open||/INPUT|SELECT/.test(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;
- const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
- if(e.shiftKey&&move)pan(...move);
- else if(inline){
-   if(e.key==='ArrowLeft'||e.key==='ArrowRight')bridge.transport(e.key);
-   else if(e.code==='Space'&&e.target.tagName!=='BUTTON'){if(!e.repeat)bridge.transport('Space')}
-   else return;
- }
- else if(e.key==='ArrowLeft')setFrame(target-1);
- else if(e.key==='ArrowRight')setFrame(target+1);
- else if(e.code==='Space'&&e.target.tagName!=='BUTTON')toggle();
- else return;
+ if(viewKey(e)||$('manual').open||/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)||
+    e.defaultPrevented||e.target.isContentEditable||e.altKey||e.ctrlKey||e.metaKey||e.code!=='Space')return;
+ if(!e.repeat){if(inline)bridge.transport('Space');else toggle()}
  e.preventDefault();
 });
 function scaleZoom(factor){
@@ -4069,9 +4534,10 @@ function scaleZoom(factor){
  if(Math.fround(value)>0&&Number.isFinite(Math.fround(value)))zoom=value;
 }
 const touches=new Map();let drag=null,dist=0,lastTap=null;
+const orbit=mountOrbit({basis,orient,stopSpin,blocked:()=>axisDrag||touches.size>0});
 const gap=()=>{const [a,b]=Array.from(touches.values());return Math.hypot(a.x-b.x,a.y-b.y)};
 canvas.onpointerdown=e=>{
- if(e.button!==0||axisDrag)return;
+ if(e.button!==0||axisDrag||orbit.busy)return;
  if(touches.size)lastTap=null;
  canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
  // Lock the gesture to the displayed projection at press time. A pinch
@@ -4089,8 +4555,7 @@ canvas.onpointermove=e=>{
  else if(drag){
    drag.moved=true;
    if(drag.rotate){
-     if(selectedView){selectedView.setAttribute('aria-pressed','false');selectedView=null}
-     if(inspectRays){inspectRays=false;syncRayControls()}
+     leavePreset();
      drag.angle-=dx*.009;drag.elevation+=dy*.009;
      alignRays(drag.angle,drag.elevation);
    }else{
@@ -4136,9 +4601,10 @@ if(editor.open()){showAxes=false;faceButtons[activeFace].click()}
 sync();schedule();
 if(inline)bridge.ready(()=>{
  target=bridge.at;
+ $('frame').value=target;
  scene=null;pendingPick=null;
  schedule();
-});
+},viewKey,factor=>{scaleZoom(factor);cameraChange()});
 else if(bridge)bridge.ready();
 if(inline&&bridge.startRows){
  if(bridge.wholeChecker==='1'||bridge.wholeChecker==='0'){
@@ -4215,7 +4681,10 @@ if(inline&&bridge.startRows){
     const removedEnding=vowel.test(letters.at(-1)||'')&&!keep.has(letters.length-1);
     return !removedEnding&&consonant.test(compact.at(-1)||'')?compact+(word!=='С'&&word===word.toLocaleUpperCase('ru')?'Ъ':'ъ'):compact;
   };
-  const shortCaption=text=>text.replace(/https?:\/\/\S+|[\p{L}\p{N}_-]+\.[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)?|Шрна по Оси|С засечками|С нуля|[\p{L}\p{N}_]+/giu,shortWord);
+  // The standalone Romb-2 fits full words at display time. Still supply
+  // titles and accessible names for buttons without their own descriptions.
+  const plain=typeof document!=='undefined' && document.documentElement.matches('html.romb-draft-two:not(.romb-hub-four,.romb-hub-scene)');
+  const shortCaption=text=>plain?text:text.replace(/https?:\/\/\S+|[\p{L}\p{N}_-]+\.[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)?|Шрна по Оси|С засечками|С нуля|[\p{L}\p{N}_]+/giu,shortWord);
   function observe(doc){
     const sources=new WeakMap(),managedAria=new WeakMap(),managedTitle=new WeakMap();
     const ownerOf=node=>{const p=node.parentElement;return p&&!p.closest(excluded)?p.closest(controls):null;};
@@ -4260,7 +4729,7 @@ if(inline&&bridge.startRows){
     observer.observe(doc.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title']});
     return {disconnect:()=>observer.disconnect(),apply};
   }
-  return {shortCaption,observe};
+  return {shortCaption,observe,plain};
 });
 </script>
 </body>

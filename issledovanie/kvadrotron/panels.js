@@ -383,7 +383,7 @@
     const saved=kvCatalog.start?kvCatalog.start.panels?.corner:JSON.parse(localStorage.getItem(cornerKey));
     for(const b of movable){
       let place=saved?.[buttonId(b)];
-      if(!place&&b===zoomKeys)place=saved?.['sq-factor']||saved?.['sq-more']||saved?.['sq-less'];
+      if(!place&&b===zoomKeys)place=saved?.['sq-factor']||saved?.['sq-more']||saved?.['sq-less']||saved?.['sq-face-bits']||saved?.['sq-text-toggle']||saved?.['sq-zen'];
       if(!place&&b===historyKeys)place=saved?.['sq-undo']||saved?.['sq-redo'];
       if(edges.includes(place?.edge)&&Number.isFinite(place.at))
         pinButton(b,{edge:place.edge,at:limit(place.at)});
@@ -391,6 +391,22 @@
         pinButton(b,{edge:'free',x:limit(place.x),y:limit(place.y),right:!!place.right,below:!!place.below});
     }
   }catch{}
+  // В 3D свободные кнопки идут к правому краю панели, в таблице
+  // возвращаются на полосу. Закрепление вручную имеет приоритет.
+  if(kvCatalog.classic){
+    const tools=[host.querySelector('#sq-axes'),panKey];
+    const placeTools=()=>{
+      for(const b of tools){
+        if(b.dataset.dockEdge)continue;
+        if(!views.hidden){
+          if(b.parentNode!==views)views.append(b);
+        }else if(b.parentNode===views)origins.get(b).marker.after(b);
+      }
+    };
+    for(const b of tools)b.addEventListener('dockchange',placeTools);
+    new MutationObserver(placeTools).observe(views,{attributeFilter:['hidden']});
+    placeTools();
+  }
   function layoutButtons(){
     if(!host.clientWidth)return;
     const w=host.clientWidth,h=host.clientHeight,bar=corner.getBoundingClientRect();

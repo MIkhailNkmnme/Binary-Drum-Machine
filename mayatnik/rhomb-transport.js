@@ -1006,6 +1006,6 @@ window.RhombTransport = (() => {
       : Math.round(115 * (position <= 0 ? 16 ** -position : (16 / 115) ** position));
   }
 
-  return {delayAt,speedPosition,hubSliderThumbWidth,hubSliderThumbHalf,sliderThumbX,syncSliderOutline,
+  return {delayAt,nextSpeed:step=>speedStops.find(value=>value>step)??(step===116?117:0),speedPosition,hubSliderThumbWidth,hubSliderThumbHalf,sliderThumbX,syncSliderOutline,
           mountControls,mountStrobe,mountBrand,mountStepEditor,bindSpeed};
 })();

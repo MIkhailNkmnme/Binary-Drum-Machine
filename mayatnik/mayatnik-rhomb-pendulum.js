@@ -2076,11 +2076,17 @@
   const validFps=value=>value>0 && Number.isFinite(value) && Number.isFinite(1000/value);
   const speedDelay = step => soundDemo && step===65 ? 1000/16 : RhombTransport.delayAt(step);
   const speedRate = (step,ms) => step===117 ? "макс." : ms>0 ? rateFormat.format(1000/ms) : clickMax ? "Кадр" : "экран";
+  let phoneSpeed;
   function showSpeedRate(step,rate) {
     const number=speedValue.firstElementChild || speedValue.appendChild(document.createElement("span"));
     const text=step===117 && sharedPlayer ? (clickMax ? "max" : "М") : rate;
     number.toggleAttribute("data-speed-max", clickMax && step===117);
     if (number.textContent!==text) number.textContent=text;
+    if (phoneSpeed) {
+      phoneSpeed.textContent=text;
+      phoneSpeed.disabled=speed.disabled;
+      phoneSpeed.setAttribute("aria-label","Скорость · "+text+(step<116?" кадр/с":"")+" · нажмите для следующей скорости");
+    }
   }
   function placeSpeedPointer(x) {
     speedValue.style.left=x+"px";
@@ -19229,14 +19235,10 @@
     const zoomInset=zoomBox?.width ? Math.max(0,width-Math.min(zoomBox.left,fractionBox.left)+4) : 0;
     const mobileTabs=flushTabs && root.classList.contains("romb-draft-mobile") && matchMedia("(pointer:coarse)").matches;
     const target=44;
-    // Wrap only the phone's top row. Keep the saved edges for the user's own tabs.
-    const perRow=Math.max(1,Math.floor(width/target));
-    const topCount=topTabs.filter(t=>t.edge==="top").length;
-    const extraRows=mobileTabs && compact ? Math.max(0,Math.ceil(topCount/perRow)-1) : 0;
-    root.style.setProperty("--extra-tab-rows",String(extraRows));
+    const phone=mobileTabs && compact;
     // Recompute overflow without changing the edge or position saved by a drag.
     for (const tab of topTabs) tab.layoutEdge=tab.edge;
-    const leftStart=Math.max(compact ? 76 : 40,cornerBottom);
+    const leftStart=Math.max(phone ? 36 : compact ? 76 : 40,cornerBottom);
     const leftEndY=innerHeight/2-52;
     const freeLeft=topTabs.some(t=>t.edge==="left") ? 0 : Math.max(0,Math.floor((leftEndY-leftStart)/target));
     const dockBoxes = (mobileTabs || topTabs.some(t => t.edge === "bottom"))
@@ -19248,21 +19250,20 @@
       if(!tabs.length)continue;
       const side=sideEdge(edge), length=side?innerHeight:width;
       const pad=side?Math.min(40,length/6):0;
-      // On narrow phones the tabs have a row below the title and transport.
+      // A single top row flanks the transport. Overflow on phones goes down the left edge.
       const mobileTop=edge==="top" && mobileTabs;
       const spillLeft=edge==="left" && tabs.some(t=>t.edge!==edge);
       const spillBottom=edge==="bottom" && tabs.some(t=>t.edge!==edge);
-      const separateRow=mobileTop && compact;
-      const spacing=flushTabs ? 0 : separateRow ? 1 : 3;
-      const reserveJump=edge==="top" && !separateRow && (compact || mobileTop);
-      const end=spillLeft ? leftEndY : length-pad-(reserveJump ? 52 : spillBottom ? 40 : 0);
-      const gap=edge==="top" && !separateRow ? editHistory?.bar.offsetWidth || 0 : 0;
+      const spacing=flushTabs ? 0 : 3;
+      const reserveJump=edge==="top" && !phone && (compact || mobileTop);
+      const end=spillLeft ? (phone ? length-bottomInset : leftEndY) : length-pad-(reserveJump ? 52 : spillBottom ? 40 : 0);
+      const gap=edge==="top" ? editHistory?.bar.offsetWidth || 0 : 0;
       const leftEnd=(length-gap)/2-clearance, rightStart=length-leftEnd;
       const start=gap && !hubBox && !compact && !mobileTop ? Math.min(203,Math.floor(width*.22)) : pad;
       const firstSlot=spillLeft ? leftStart : spillBottom ? 40 :
-        edge==="top" && !separateRow ? Math.max(start,titleEnd) :
+        edge==="top" ? (phone ? 0 : Math.max(start,titleEnd)) :
         edge==="left" ? Math.max(start,Math.min(cornerBottom,length/2)) : start;
-      if (mobileTop && !separateRow) {
+      if (mobileTop) {
         const capacity=gap ? Math.max(0,Math.floor((leftEnd-firstSlot)/target))+
           Math.max(0,Math.floor((end-rightStart)/target)) : Math.floor((end-firstSlot)/target);
         if (tabs.length>capacity) {
@@ -19270,7 +19271,7 @@
           tabs.sort((a,b)=>Number(a.position===null)-Number(b.position===null) ||
             topTabOrder.indexOf(a.name)-topTabOrder.indexOf(b.name));
           const overflow=tabs.splice(Math.max(0,capacity));
-          overflow.forEach((tab,i)=>{ tab.layoutEdge=i<freeLeft ? "left" : "bottom"; });
+          overflow.forEach((tab,i)=>{ tab.layoutEdge=phone || i<freeLeft ? "left" : "bottom"; });
           if (!tabs.length) continue;
         }
       }
@@ -19285,7 +19286,7 @@
         }
       }
       // Only reduce when this edge lacks room. Keep one centre pixel.
-      const available=separateRow ? Math.min(width,target) : mobileTabs ? clamp(limit,1,target) : limit;
+      const available=mobileTabs ? clamp(limit,1,target) : limit;
       const rows=clamp(Math.floor((available*ratio+1)/2),1,depth);
       // The touch target is measured in CSS pixels, independently of the ink.
       const span=mobileTabs ? available : (2*rows-1)/ratio;
@@ -19297,7 +19298,7 @@
       const pitch=span+spacing;
       const order=mobileTabs ? topTabOrder.filter(name=>tabs.some(t=>t.name===name)) : topTabOrder;
       const rowWidth=pitch*order.length-spacing, phaseOffset=order.indexOf("phase")*pitch;
-      const phaseLeft=separateRow ? (width-rowWidth)/2+phaseOffset : compact ? end-rowWidth+phaseOffset : Math.max(203+phaseOffset,Math.round((width-pitch+spacing)*.4));
+      const phaseLeft=phone ? (width-rowWidth)/2+phaseOffset : compact ? end-rowWidth+phaseOffset : Math.max(203+phaseOffset,Math.round((width-pitch+spacing)*.4));
       for(const t of tabs) {
         t.width=span;
         const slot=order.indexOf(t.name);
@@ -19323,23 +19324,14 @@
           hi=t.left-spacing;
         }
       }
-      if (separateRow && extraRows) {
-        const columns=Math.ceil(tabs.length/(extraRows+1));
-        for (const [index,t] of tabs.entries()) {
-          const row=Math.floor(index/columns);
-          const count=Math.min(columns,tabs.length-row*columns);
-          t.left=(width-count*pitch)/2+(index%columns)*pitch;
-          t.button.style.setProperty("--tab-row",String(row));
-        }
-      } else if (gap) {
+      if (gap) {
         const desired=tabs.filter(t=>t.left+t.width/2<width/2).length;
         const split=clamp(desired,Math.max(0,tabs.length-Math.floor((end-rightStart+spacing)/pitch)),
           Math.min(tabs.length,Math.floor((leftEnd-firstSlot+spacing)/pitch)));
         pack(tabs.slice(0,split),firstSlot,leftEnd);
         pack(tabs.slice(split),rightStart,end);
-      } else pack(tabs,edge==="top" && compact && !separateRow ? Math.max(firstSlot,clamp(end-rowWidth,0,203)) : firstSlot,end);
+      } else pack(tabs,edge==="top" && compact && !phone ? Math.max(firstSlot,clamp(end-rowWidth,0,203)) : firstSlot,end);
       for(const t of tabs){
-        if (!separateRow || !extraRows) t.button.style.removeProperty("--tab-row");
         t.button.style.setProperty("--tab-at",t.left+"px");
         const atZoom=edge==="right" && zoomInset && fractionBox.top<t.left+t.width && fractionBox.bottom>t.left;
         const atPlayer=edge==="bottom" && dockBoxes.some(box =>
@@ -26374,6 +26366,7 @@
   root.querySelectorAll("[data-romb-zoom]").forEach(button => {
     button.addEventListener("click", () => {
       const factor = Number(button.dataset.rombZoom);
+      if (fieldStage.hasAttribute("data-live-3d")) { liveRelief.zoom(factor); return; }
       // Only the rail changes the reduction setting. Wheel and pinch just zoom.
       if (separateHalfPhases && zoomMode !== "compare" && !fieldStack?.active && !zoomWorkspace()) {
         offerReducedZoom = factor < 1;
@@ -26614,6 +26607,8 @@
   stepButton.addEventListener("click", () => stepForward());
   document.addEventListener("keydown", event => {
     const target = event.target;
+    if (fieldStage.hasAttribute("data-live-3d") && !assemblyFormat && !variantDialog?.open &&
+        !document.querySelector("dialog[open]") && liveRelief?.handleKey(event)) return;
     const stepKey = draftTwo && mainTab && !scenePlayer && !builder?.editing &&
       (event.key === "ArrowUp" || event.key === "ArrowDown") && !target.closest?.("dialog");
     const frameKey = target===frameSlider && (
@@ -29863,6 +29858,20 @@
     byId("romb-zen").querySelector("span").textContent = "Д";
     const rail=byId("romb-zen").closest(".romb-view-buttons");
     rail.classList.add("romb-zoom-rail");
+    if (clickMax && mobileDraft) {
+      phoneSpeed=document.createElement("button");
+      phoneSpeed.id="romb-phone-speed";
+      phoneSpeed.type="button";
+      phoneSpeed.title="Скорость по кругу · после max снова минимум";
+      phoneSpeed.addEventListener("click",()=>{
+        if (speed.disabled) return;
+        speed.valueAsNumber=RhombTransport.nextSpeed(speed.valueAsNumber);
+        speed.dispatchEvent(new Event("input",{bubbles:true}));
+        speed.dispatchEvent(new Event("change",{bubbles:true}));
+      });
+      rail.append(phoneSpeed);
+      updateSpeed();
+    }
     rail.append(byId("romb-zoom-readout"));
     if (hubOptics && !hubScene && !hubFour) {
       const lensButton=document.createElement("button");
@@ -30387,7 +30396,7 @@
           const groupsJump = document.createElement("button");
           groupsJump.type = "button";
           groupsJump.className = "romb-mobile-groups-jump";
-          groupsJump.textContent = "≡";
+          groupsJump.innerHTML = "<span data-user-label>Группы</span>";
           groupsJump.title = "Группы настроек";
           groupsJump.setAttribute("aria-label", groupsJump.title);
           groupsJump.addEventListener("click", () => {

@@ -1,4 +1,4 @@
-// Кватроскоп v0.176 · таблица и пространственные проекции.
+// Кватроскоп v0.177 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -860,6 +860,7 @@ function syncStrobe(){
  const a=framePosition(1,1),b=framePosition(1,2);
  if(movePanel){
   movePanel.hidden=!tableCross()||abcActive();
+  if(classic)host.querySelector('#sq-anti').hidden=movePanel.hidden;
   movePanel.toggleAttribute('data-flat',mode==='grid'||!cubeView()||mode==='diamond');
   if(fixedButton){
    fixedButton.hidden=mode!=='grid'||!zoom||!solidBits||marksOnly;
@@ -867,13 +868,14 @@ function syncStrobe(){
   }
   periodButton.disabled=strobe.disabled||marksOnly;
   if(checkedPeriod&&checkedPeriod!==periodKey()){
-   checkedPeriod=null;periodResult.textContent='Период таблицы';
+   checkedPeriod=null;periodResult.textContent='Период';periodResult.title='Период таблицы';
   }
   moveToggle.setAttribute('aria-pressed',String(traceMoves()));
   if(document.activeElement!==movePick)movePick.value=moveFocus||'';
   for(const el of movePanel.querySelectorAll('[data-board]')){
    const phase=Number(el.dataset.board),pos=phase===1?a:b;
-   el.querySelector('span').textContent=(phase===1?'Нечёт':'Чёт')+' · '+(pos+1);
+   el.querySelector('span').textContent=phase===1?'Неч':'Чёт';
+   el.title=(phase===1?'Нечётная':'Чётная')+' шахматка · Четверть '+(pos+1);
    for(const cell of el.querySelectorAll('i'))cell.toggleAttribute('data-on',Number(cell.textContent)===pos+1);
   }
  }
@@ -2644,7 +2646,9 @@ if(periodButton)periodButton.onclick=()=>{
  stopStrobe();syncStrobe();
  const {period,lead,any}=tablePeriod();
  checkedPeriod=periodKey();
- periodResult.textContent=!any?'Нет видимых битов':period===1?'Без изменений'+(lead?' после '+lead+' шагов':''):
+ periodResult.textContent=!any?'Пусто':period===1?'Без изм.'+(lead?' от '+(lead+1):''):
+  period+'к · '+period/2+'с'+(lead?' · от '+(lead+1):'');
+ periodResult.title=!any?'Нет видимых битов':period===1?'Без изменений'+(lead?' после '+lead+' шагов':''):
   'T = '+period+' '+(period===8?'кадров':'кадра')+' · '+period/2+' с'+(lead?' · с шага '+(lead+1):'');
 };
 function tableLayers(masks,boards,last=rowLimit,rhomb=false){

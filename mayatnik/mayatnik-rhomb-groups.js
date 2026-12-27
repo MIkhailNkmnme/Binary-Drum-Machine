@@ -47,12 +47,19 @@
       order.splice(order.indexOf("view") + 1, 0, "thinning");
     }
     const draft = (key === "romb-groups-draft-two" || key === "romb-groups-salut") && tabGrid;
+    const closeLoose = key === "romb-groups-draft-two" && tabGrid;
     // Сохранённые изменения владельца важнее начальной раскладки.
     if (!draft && !startCollapsed && stored?.version !== layoutVersion) {
       shut.clear();
       for (const id of byId.keys()) pinned.add(id);
     }
     for (const id of byId.keys()) {
+      if (closeLoose) {
+        // У новых групп нет автоматической булавки. Сохранённое закрепление
+        // и явное сворачивание закреплённой группы оставляем без изменений.
+        if (!pinned.has(id)) shut.add(id);
+        continue;
+      }
       if (savedOrder.has(id)) continue;
       pinned.add(id);
       if (startCollapsed || (draft && !draftHome.get(id)?.[2])) shut.add(id);
@@ -110,7 +117,18 @@
       save();
     }
 
+    function collapseUnpinned(except) {
+      let changed = false;
+      for (const {id,group} of entries) {
+        if (group === except || pinned.has(id)) continue;
+        group.removeAttribute("data-romb-stack-open");
+        if (!shut.has(id)) { shut.add(id); changed = true; }
+      }
+      if (changed) sync();
+    }
+
     function toggle(entry, closeOnly = false) {
+      if (closeLoose) collapseUnpinned(entry.group);
       const {id, body} = entry;
       if (preview.delete(entry.group) && shut.has(id)) {
         sync();
@@ -251,6 +269,19 @@
       if (!flowTabs) mountPackedTabs(grid, byGroup, reorderTabs, draft, key === "romb-groups-draft-two");
       if (reorderTabs) bindTabReordering(grid, byGroup, moveToTab);
     }
+    if (closeLoose) {
+      const root = document.getElementById("rhomb-pendulum");
+      const close = () => collapseUnpinned();
+      const changes = new MutationObserver(close);
+      changes.observe(root, {attributeFilter:["data-workspace","data-romb-wave"]});
+      changes.observe(document.getElementById("romb-board"), {attributeFilter:["data-romb-stack","data-manual-film"]});
+      changes.observe(document.getElementById("romb-field-stage"), {attributeFilter:["data-live-3d"]});
+      root.addEventListener("romb-3d-mode", close);
+      root.addEventListener("click", event => {
+        if (event.target.closest(".romb-top-tab,#romb-field-stage,.romb-mobile-field-jump")) close();
+      }, true);
+      window.addEventListener("pageshow", event => { if (event.persisted) close(); });
+    }
     // The wave tab is also the entry point when its group is hidden.
     const waveTab = draft && fullHeaders && document.getElementById("romb-wave-tab");
     const waveGroup = byId.get("animatrix");
@@ -258,7 +289,7 @@
       function syncWaveGroup() {
         const active = waveTab.getAttribute("aria-pressed") === "true";
         waveGroup.hidden = !active;
-        if (active && shut.delete("animatrix")) sync();
+        if (active && !closeLoose && shut.delete("animatrix")) sync();
       }
       syncWaveGroup();
       new MutationObserver(syncWaveGroup).observe(waveTab, {attributeFilter:["aria-pressed"]});

@@ -78,7 +78,7 @@
       ready(){close.remove();viewer.focus()},
       close(){dialog.close()}
     };
-    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=1259";
+    viewer.src="../issledovanie/pendulum-812/3d.html?from=romb&v=1260";
     dialog.addEventListener("close",()=>{
       dialog.remove();
       delete viewer.rhombView;
@@ -140,13 +140,15 @@
         get frame(){return this.at},
         read(){return this.field},
         seek(){return this.at},
-        ready(render){
+        ready(render,handleKey,zoom){
           if(frame!==viewer)return;
+          Object.assign(frame.rhombView,{handleKey,zoom});
           refresh=render;
           state(true);
           update();
         },
         transport,close,growth,
+        changeMode(){stage.dispatchEvent(new Event("romb-3d-mode",{bubbles:true}))},
         openViewer(){openViewer(buttons[0])}
       };
       frame.onload=()=>{
@@ -154,7 +156,7 @@
           close();report("Не удалось открыть поле 3D. Обновите страницу.");
         }
       };
-      frame.src="../issledovanie/pendulum-812/3d.html?from=romb&inline=1&v=1259";
+      frame.src="../issledovanie/pendulum-812/3d.html?from=romb&inline=1&v=1260";
       panel.append(frame);
       stage.append(panel);
       const rect=stage.getBoundingClientRect();
@@ -170,7 +172,7 @@
     }
     buttons.forEach(button=>button.addEventListener("click",()=>toggle()));
     state(false);
-    return {update,close};
+    return {update,close,zoom:factor=>viewer?.rhombView.zoom?.(factor),handleKey:event=>viewer?.rhombView.handleKey?.(event)};
   }
   window.RhombRelief={open,mount};
 })();

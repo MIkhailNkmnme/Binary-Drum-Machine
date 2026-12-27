@@ -172,7 +172,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 .on-field #live-faces{position:absolute;inset:0;pointer-events:none}
 .on-field footer{padding-bottom:7px}
 .on-field #facets use{display:none}
-.on-field #growth{pointer-events:auto;display:flex;margin:3px auto 0;font:12px var(--mono);padding:0 11px}
+.on-field #dims{display:none}
 #row-settings{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;align-items:center;pointer-events:auto;font:12px var(--mono);margin-top:3px}
 #row-settings input{width:58px;padding:3px;color:var(--mint);background:#101d28;border:1px solid #476773}
 #row-settings #parts{width:48px}
@@ -194,7 +194,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 }
 .on-field.low #dims{display:block;font-size:11px}
 @media(min-width:440px){
- .on-field.low #growth,.on-field.low #row-settings{display:inline-flex;vertical-align:middle}
+ .on-field.low #row-settings{display:inline-flex;vertical-align:middle}
 }
 .on-field nav{width:auto;order:0}
 @media(max-width:1050px){
@@ -275,7 +275,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  #view-pad > div::before{display:none}
  #view-pad button{font-size:16px}
 }
-.on-field.low :is(#opacity-box,#zero-opacity-box){display:flex;gap:4px;align-items:center;font:12px var(--mono)}
+.on-field.low #zero-opacity-box{display:flex;gap:4px;align-items:center;font:12px var(--mono)}
 .on-field.low :is(#opacity,#zero-opacity){width:clamp(56px,10vw,150px);flex:none}
 .on-field.low #opacity-title{color:var(--mint)}
 #zero-opacity-box{color:#b6cee2}
@@ -365,6 +365,119 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  #edit-faces button{min-width:29px}
  #edit-status{font-size:11px}
 }
+/* Независимая от размеров поля панель ракурсов. */
+#orbit{
+ --pad:172px;--key:23px;
+ position:absolute;z-index:3;width:var(--pad);height:calc(var(--pad) + var(--key));
+ background:#02070de0;color:#d5edfb;
+ touch-action:none;user-select:none;cursor:grab;font:10px/1 var(--mono)
+}
+#orbit[data-collapsed]{width:68px;height:var(--key);background:none;border:none}
+#orbit[data-collapsed]>:not(:first-child){display:none}
+#orbit button{
+ --gz-n:8px;--gz-h:var(--key);--c:#acd6fc;
+ position:absolute;width:33%;padding:0;font:inherit;color:var(--c);touch-action:none
+}
+#orbit button span{pointer-events:none}
+#orbit button:first-child{width:100%;top:0;cursor:grab;--c:#94e6da}
+#orbit button[data-ring]{cursor:grab}
+#orbit button:is([aria-pressed=true],[data-lit],:focus-visible){background:var(--c);color:white}
+#orbit button:is([aria-pressed=true],[data-lit],:focus-visible)::before{inset:2px;background:#21364a}
+#orbit [data-view="0"]{bottom:0;left:0}
+#orbit [data-view="1"]{bottom:0;left:33.5%}
+#orbit [data-view="2"]{bottom:0;right:0}
+#orbit [data-view="3"]{top:var(--key);left:0}
+#orbit [data-view="4"]{top:var(--key);left:33.5%}
+#orbit [data-view="5"]{top:var(--key);right:0}
+#orbit [data-view="6"]{bottom:calc(var(--key) + 2px);right:0;width:26%;--c:#ffd183}
+#orbit svg{
+ position:absolute;left:50%;top:calc(2 * var(--key));height:calc(100% - 3 * var(--key));
+ aspect-ratio:1;transform:translateX(-50%);overflow:visible
+}
+#orbit path{cursor:grab;stroke:currentColor;stroke-width:2;fill:none;pointer-events:stroke;touch-action:none}
+#orbit .back path{stroke-dasharray:4 4;opacity:.6}
+#orbit .planes path{cursor:pointer;fill:currentColor;fill-opacity:.3;stroke-width:1;pointer-events:all}
+#orbit path[data-lit]{stroke-width:3.5;opacity:1}
+#orbit .planes path[data-lit]{fill-opacity:.68;stroke-width:1.5}
+#orbit path.hit{stroke:transparent;stroke-width:11;stroke-dasharray:none}
+#orbit output{position:absolute;bottom:calc(var(--key) + 2px);left:2px;max-width:71%;background:#0b1825d9;
+ font:10px/1.2 var(--mono);pointer-events:none}
+@media(pointer:coarse){#orbit path.hit{stroke-width:17}}
+@media(max-height:460px){#orbit{--key:24px;--pad:174px}}
+/* Ромбы режима и инструментов. */
+.on-field #app{--tool:min(42px,calc((100vw - 64px)/8))}
+.on-field header,.on-field header :is(nav,.group),.on-field .tools .group{gap:0}
+.on-field header{flex-wrap:nowrap}
+.on-field header nav.live{display:flex;width:auto;flex-wrap:nowrap}
+.on-field .view-icon{
+ position:relative;display:grid;place-items:center;width:var(--tool);height:var(--tool);
+ flex:none;color:#afcde0;background:#47647c;isolation:isolate;
+ clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);border:0;
+ font:14px/1 var(--mono);padding:0!important
+}
+.on-field .view-icon::before{content:"";position:absolute;inset:1.5px;clip-path:inherit;z-index:-1;background:#0d1b28}
+.on-field .view-icon svg{width:52%;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.on-field .view-icon[aria-pressed=true]{color:#92fff0;background:var(--mint)}
+.on-field .view-icon[aria-pressed=true]::before{background:#123e47;inset:2.5px}
+.on-field .view-icon:is(:hover,:focus-visible){color:white;background:white}
+.on-field :is(#back,#growth,#examples){color:#ffd184}
+.on-field #examples{font-size:19px}
+.on-field #opacity-box,#opacity-step{display:none}
+.on-field #opacity-step{color:#91f3df;font-size:clamp(9px,2.7vw,11px)}
+.on-field #opacity-step:not([hidden]){display:grid}
+#control-tip{
+ position:fixed;z-index:9;font:12px/1.4 var(--mono);color:#d6f9ff;
+ background:#0e2534;padding:3px 8px;pointer-events:none
+}
+/* Крест сдвига. Порядок в DOM сохраняет клавиатурный обход. */
+#view-pad #pan{
+ --key:30px;display:grid;grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(3,var(--key));gap:0
+}
+#view-pad #pan [data-pan="-1,0"]{grid-area:2/1}
+#view-pad #pan [data-pan="0,-1"]{grid-area:1/2}
+#view-pad #pan [data-pan="0,0"]{grid-area:2/2}
+#view-pad #pan [data-pan="0,1"]{grid-area:3/2}
+#view-pad #pan [data-pan="1,0"]{grid-area:2/3}
+#view-pad{align-items:center}
+@media(max-width:740px) and (orientation:portrait){
+ .on-field #view-pad{
+   --key:min(40px,calc((100vw - 20px)/8));width:calc(8 * var(--key));height:calc(3 * var(--key) + 13px);
+   justify-self:center;display:block;position:relative
+ }
+ .on-field #view-pad>div{pointer-events:none;position:absolute;gap:0;padding:0;top:12px}
+ .on-field #view-pad>div button{pointer-events:auto}
+ .on-field #view-pad>div::before{top:-12px;font-size:9px}
+ .on-field #view-pad #pan{--key:inherit;left:0}
+ .on-field #view-pad #sides{left:calc(3 * var(--key));display:grid;grid-template-columns:repeat(4,var(--key));grid-template-rows:repeat(2,calc(.5 * var(--key)))}
+ .on-field #sides button:nth-child(n+5){translate:calc(.5 * var(--key)) 0}
+ .on-field #view-pad :is(#poles,#motion){top:calc(12px + var(--key))}
+ .on-field #view-pad #poles{left:calc(3 * var(--key))}
+ .on-field #view-pad #motion{left:calc(5 * var(--key))}
+ .on-field #view-pad #look{top:calc(12px + 1.5 * var(--key));left:calc(3.5 * var(--key))}
+ .on-field #view-pad :is(#poles,#motion)::before{display:none}
+ .on-field #view-pad #look::before{top:100%}
+ .on-field #view-pad #open-orbit{font-size:9px;--face:#94e6da}
+ .on-field #orbit[data-collapsed]{display:none}
+ .on-field #app:has(#edit-panel:not([hidden])) #orbit[data-collapsed]{display:block}
+ .on-field #orbit:not([data-collapsed]){
+   position:fixed;top:auto!important;bottom:6px;left:50%!important;transform:translateX(-50%);
+   width:min(290px,100vw - 16px);height:132px;--key:32px;font-size:11px
+ }
+ .on-field #orbit button{width:25%;left:0}
+ .on-field #orbit button:first-child{left:auto;right:0;cursor:pointer}
+ .on-field #orbit [data-view="0"]{top:0}
+ .on-field #orbit [data-view="1"]{top:33px}
+ .on-field #orbit [data-view="2"]{top:66px}
+ .on-field #orbit [data-view="3"]{top:99px}
+ .on-field #orbit :is([data-view="4"],[data-view="5"],[data-view="6"]){left:auto;right:0;top:33px}
+ .on-field #orbit [data-view="5"]{top:66px}
+ .on-field #orbit [data-view="6"]{top:99px}
+ .on-field #orbit svg{top:0;height:118px}
+ .on-field #orbit output{bottom:0;left:25%;width:50%;text-align:center}
+ .on-field #app:has(#orbit:not([data-collapsed])) footer{padding-bottom:140px}
+ .on-field #app:has(#orbit:not([data-collapsed])) #view-pad{display:none}
+}
+@media(min-width:741px),(orientation:landscape){#open-orbit{display:none}}
 </style>
 </head>
 <body>
@@ -386,6 +499,13 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx icon" id="help" aria-label="Как читать рельеф" title="О расчёте и управлении"><span>?</span></button></div>
 </header>
 <div id="space">
+<section id="orbit" data-user-label aria-label="Виды и кольца вращения Кватроскопа" data-collapsed>
+<button class="gz-hx" type="button" aria-expanded="false" title="Открыть или свернуть виды. Потяните для переноса панели"><span>Виды ＋</span></button>
+<svg viewBox="-74 -74 148 148" aria-label="Кольца X, Y, Z. Потяните кольцо для поворота или нажмите грань куба">
+<g class="back"></g><g class="planes"></g><g class="front"></g>
+</svg>
+<output></output>
+</section>
 <canvas id="live-faces" hidden aria-hidden="true"></canvas>
 <svg id="facets" preserveAspectRatio="none" aria-hidden="true" hidden>
 <defs><path id="ones-path"/><path id="zeros-path"/></defs>
@@ -394,7 +514,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <g color="#e4b880"><polygon/><text>III</text></g>
 <g color="#dfaae8"><polygon/><text>IV</text></g>
 </svg>
-<canvas id="canvas" aria-label="Трёхмерный Маятник. Тяните за фигуру для поворота, за фон для сдвига. Колесо меняет масштаб" tabindex="0"></canvas>
+<canvas id="canvas" aria-label="Трёхмерный Маятник. Тяните за фигуру для поворота, за фон для сдвига. Стрелки поворачивают, Shift со стрелками сдвигает. Колесо меняет масштаб" tabindex="0"></canvas>
 <canvas id="face-ink" aria-hidden="true" hidden></canvas>
 <svg id="mirror-overlay" aria-hidden="true" hidden></svg>
 <div class="info">
@@ -476,9 +596,9 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <button class="gz-hx" id="mirror-reset" data-user-label title="Вернуть исходную ось и рисунок выбранной грани"><span>Сброс</span></button>
 </div>
 <div class="row"><div class="group">
-<button class="gz-hx icon" id="prev" aria-label="Предыдущий кадр" title="Предыдущий кадр (←)"><span>‹</span></button>
+<button class="gz-hx icon" id="prev" aria-label="Предыдущий кадр" title="Предыдущий кадр (Page Up)"><span>‹</span></button>
 <button class="gz-hx" id="play" title="Пуск и пауза (пробел)"><span>▶ Пуск</span></button>
-<button class="gz-hx icon" id="next" aria-label="Следующий кадр" title="Следующий кадр (→)"><span>›</span></button></div>
+<button class="gz-hx icon" id="next" aria-label="Следующий кадр" title="Следующий кадр (Page Down)"><span>›</span></button></div>
 <input id="at" type="range" min="1" max="812" value="812" aria-label="Перемотка">
 <div class="frame-box"><input type="number" min="1" max="812" id="frame" value="812" aria-label="Кадр"><span>/ 812</span></div>
 <select id="speed" aria-label="Скорость в кадрах за секунду"><option value="1">1 к/с</option><option value="2">2 к/с</option><option value="4">4 к/с</option><option value="8" selected>8 к/с</option><option value="16">16 к/с</option></select></div>
@@ -496,7 +616,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </div>
 <button class="gz-hx" id="direction" title="Направление высоты" aria-label="Направление высоты"><span>↑ Вверх</span></button>
 <div class="height-control"><label for="lift">Высота</label><input type="range" id="lift" min="0" max="200" value="100"><input id="lift-value" type="number" min="0" step="any" value="100" aria-label="Высота в процентах" title="Введите высоту в процентах, например 500">%</div>
-<div class="group"><button class="gz-hx" id="edit-toggle" data-user-label aria-controls="edit-panel" title="Линии, выделение и копирование между гранями" hidden><span>Разметка</span></button><button class="gz-hx" id="mirror-toggle" aria-controls="mirror-panel" title="Оси зеркал · за середину перемещайте, за конец поворачивайте" hidden><span>Оси</span></button><button class="gz-hx" id="face-bg" aria-label="Цветной фон граней" aria-pressed="true" hidden><span>Фон</span></button><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
+<div class="group"><button type="button" id="opacity-step" hidden title="Прозрачность · шаг 20%"></button><button class="gz-hx" id="edit-toggle" data-user-label aria-controls="edit-panel" title="Линии, выделение и копирование между гранями" hidden><span>Разметка</span></button><button class="gz-hx" id="mirror-toggle" aria-controls="mirror-panel" title="Оси зеркал · за середину перемещайте, за конец поворачивайте" hidden><span>Оси</span></button><button class="gz-hx" id="face-bg" aria-label="Цветной фон граней" aria-pressed="true" hidden><span>Фон</span></button><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
 <span id="guide">Поворот мышью · Колесо для масштаба · Щелчок по клетке</span>
 <a href="3d.html" download="Маятник-3D.html" id="download">Скачать HTML</a>
 <a id="film" href="https://1001100.online/issledovanie/pendulum-812/#fold-film">К фильму ↗</a>
@@ -530,6 +650,8 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <p><b>3D → Разметка.</b> В «Серпинском» или «Тетраэдр → Грани» выберите I–IV. Включайте сетку, привязку к пикселям и рёбрам независимо. При увеличении видны более мелкие деления. Ставьте точки касаниями. Потяните для поворота. «Новая» оставляет линию и начинает следующую. Нажмите на первую точку или «Замкнуть», затем «Копировать». Выберите грань и коснитесь места для первой точки. Вставку можно повторять. «Отмена» убирает последний шаг. Копия хранит плоский цветной рисунок кадра, включая прежние вставки. Разметка остаётся в этом браузере, не меняет расчёт и не передаётся по ссылке.</p>
 <p><strong>Оси зеркал.</strong> Нажмите «Оси», выберите грань I–IV и включите «Отразить». Потяните середину оси для переноса или один из концов для поворота. Shift задаёт шаг 15°. Угол 0° соответствует медиане от вершины к основанию. «Центр» возвращает ось в центр, «Сброс» убирает отражение выбранной грани и возвращает её исходную ось. Скрытие осей сохраняет отражения. Двойной щелчок или двойное касание поля переключает пуск и паузу.</p>
 <p><strong>Серпинский на четырёх гранях.</strong> Верхняя кнопка «Серпинский» открывает 64 строки. Один и тот же треугольник занимает каждую грань целиком. Плеер показывает рост от четырёх вершин. Счётчики указаны для одной грани. Кнопки I–IV поворачивают соответствующую грань к вам. «Фон» скрывает и возвращает заливку граней. Сквозь пустые места без фона виден рисунок обратных граней. Ползунок меняет прозрачность рисунка и включённой заливки.</p>
+<p><strong>Виды.</strong> Потяните красное, зелёное или голубое кольцо для поворота вокруг X, Y или Z. За грань куба и подпись оси можно тянуть так же. Щелчок по грани даёт прямой вид. Повторное нажатие кнопки ракурса меняет сторону. За заголовок панель можно перемещать, нажатием свернуть.</p>
+<p><strong>Клавиатура.</strong> ← → поворачивают фигуру, ↑ ↓ наклоняют. Шаг 5°. Удерживайте клавишу для продолжения поворота.</p>
 <p><strong>Сдвиг.</strong> Стрелки на экране или Shift со стрелками перемещают вид без поворота. Удерживайте стрелку для непрерывного движения. Кнопка ◎ возвращает фигуру в центр с текущим масштабом и углом.</p>
 <p id="extend-help" hidden><strong>Продолжение хода.</strong> С выключенным «Повтором» пуск и шаг вперёд продлевают шкалу Маятника. Можно сразу ввести номер кадра до 1 048 576. «Повтор» возвращает к началу шкалы. <span id="current-help">В списке слева выберите «Текущее поле» для возврата к своему построению.</span></p>
 <p><strong>Высота.</strong> Введите процент рядом с ползунком. При достижении правого края шкала расширится. Колесо и жест двумя пальцами меняют масштаб, кнопка ⌖ возвращает исходный ракурс.</p>
@@ -540,7 +662,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <p id="fold-help"><strong>Углы и XOR.</strong> Значения с нижнего треугольника переходят вместе с цветом и высотой в свободные углы. Лишние клетки идут рядами под прямоугольником. Обратная связь выключена.</p>
 <p><strong>Четыре фазы исходника.</strong> «Все биты» распределяет каждую клетку по чётности X и Y. <span id="research-layers">«Центры V» берут только центры диагональной сетки. В обоих случаях высота переносится из исходника. В XOR берутся четыре соседа каждой клетки, высота растёт при каждом изменении их общей чётности.</span> Бирамида складывает фазы по диагонали, общая вершина сводит их концами.</p>
 <p><strong>Тетраэдр.</strong> На каждой треугольной грани лежит своя фаза. Верх столбика направлен наружу, низ внутрь. Поверните тетраэдр, чтобы увидеть нижнюю грань IV. Кнопка «Вершины» возвращает четыре горизонтальные площадки.</p>
-<p>Тяните за фигуру, чтобы повернуть её, или за фон, чтобы сдвинуть весь вид. Действие сохраняется до отпускания, даже если пересечь контур. Масштаб меняется колесом или двумя пальцами. Щёлкните по клетке, чтобы увидеть её уровень. Пробел управляет пуском, ← и → меняют кадр. Кнопка ⌖ возвращает начальный вид.</p>
+<p>Тяните за фигуру, чтобы повернуть её, или за фон, чтобы сдвинуть весь вид. Действие сохраняется до отпускания, даже если пересечь контур. Масштаб меняется колесом или двумя пальцами. Щёлкните по клетке, чтобы увидеть её уровень. Пробел управляет пуском, Page Up и Page Down меняют кадр. Кнопка ⌖ возвращает начальный вид.</p>
 <form method="dialog"><button class="gz-hx"><span>Закрыть</span></button></form>
 </dialog>
 <script>/* player */</script>
