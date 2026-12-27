@@ -584,6 +584,28 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
  #mirror-angle{width:44px}
  .tools .group:has(#mirror-toggle){max-width:100%;flex-wrap:wrap;justify-content:center}
 }
+#face-ink{position:absolute;inset:0;pointer-events:none}
+#edit-panel{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;font:12px var(--mono);user-select:none}
+#edit-panel button{--gz-h:29px;--gz-n:9px;padding:0 11px}
+#edit-panel .group{gap:2px;flex:none}
+#edit-faces button{min-width:34px;padding:0;color:var(--face)}
+#edit-faces button[aria-pressed=true]{background:var(--face);color:white}
+#edit-status{flex:1 0 100%;text-align:center;color:#ffdf90;font-size:12px;line-height:1.3}
+.on-field #edit-panel{justify-self:center;width:min(100%,390px)}
+#edit-panel .group{max-width:100%;flex-wrap:wrap;justify-content:center}
+.on-field #edit-status{min-height:2.6em;text-wrap:balance}
+.on-field footer:has(#edit-panel:not([hidden])) #view-pad{display:none}
+@media(max-width:1100px){.tools{flex-wrap:wrap;justify-content:center}}
+@media(max-height:520px){
+ .on-field #edit-status{min-height:1.3em}
+ .on-field #edit-panel{width:100%}
+}
+@media(max-width:730px),(max-height:560px){
+ #edit-panel{gap:2px;font-size:11px}
+ #edit-panel button{padding:0 8px}
+ #edit-faces button{min-width:29px}
+ #edit-status{font-size:11px}
+}
 </style>
 </head>
 <body>
@@ -614,6 +636,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <g color="#dfaae8"><polygon/><text>IV</text></g>
 </svg>
 <canvas id="canvas" aria-label="Трёхмерный Маятник. Тяните за фигуру для поворота, за фон для сдвига. Колесо меняет масштаб" tabindex="0"></canvas>
+<canvas id="face-ink" aria-hidden="true" hidden></canvas>
 <svg id="mirror-overlay" aria-hidden="true" hidden></svg>
 <div class="info">
 <select id="source" aria-label="Исходное построение" title="Выберите исходное построение">
@@ -671,6 +694,21 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 <div class="camera" id="camera"></div><div id="hint" hidden></div><div id="calculating" hidden>Расчёт кадра</div>
 </div>
 <footer>
+<div id="edit-panel" data-user-label role="group" aria-label="Разметка грани" hidden>
+<div id="edit-faces" class="group" aria-label="Выбор грани"></div>
+<div class="group">
+<button class="gz-hx" id="edit-grid" title="Показать треугольную сетку"><span>Сетка</span></button>
+<button class="gz-hx" id="edit-pixel" title="Привязать точки к шагу ячейки"><span>Пиксель</span></button>
+<button class="gz-hx" id="edit-edge" title="Притягивать к ближайшему ребру грани"><span>Рёбра</span></button>
+</div>
+<div class="group">
+<button class="gz-hx" id="edit-next" title="Оставить линию или вставки и начать новую"><span>Новая</span></button>
+<button class="gz-hx" id="edit-close" title="Соединить последнюю точку с первой"><span>Замкнуть</span></button>
+<button class="gz-hx" id="edit-copy" title="Снять копию узора внутри контура и выбрать место вставки"><span>Копировать</span></button>
+<button class="gz-hx" id="edit-undo" title="Убрать последнюю точку, замыкание или вставку"><span>Отмена</span></button>
+</div>
+<output id="edit-status" aria-live="polite"></output>
+</div>
 <div id="mirror-panel" role="group" aria-label="Оси зеркал на гранях" hidden>
 <div class="group" id="mirror-faces" aria-label="Редактируемая грань"></div>
 <button class="gz-hx" id="reflect-face" data-user-label title="Отразить узор выбранной грани" aria-pressed="false"><span>Отразить</span></button>
@@ -699,7 +737,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </div>
 <button class="gz-hx" id="direction" title="Направление высоты" aria-label="Направление высоты"><span>↑ Вверх</span></button>
 <div class="height-control"><label for="lift">Высота</label><input type="range" id="lift" min="0" max="200" value="100"><input id="lift-value" type="number" min="0" step="any" value="100" aria-label="Высота в процентах" title="Введите высоту в процентах, например 500">%</div>
-<div class="group"><button class="gz-hx" id="mirror-toggle" aria-controls="mirror-panel" title="Оси зеркал · за середину перемещайте, за конец поворачивайте" hidden><span>Оси</span></button><button class="gz-hx" id="face-bg" aria-label="Цветной фон граней" aria-pressed="true" hidden><span>Фон</span></button><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
+<div class="group"><button class="gz-hx" id="edit-toggle" data-user-label aria-controls="edit-panel" title="Линии, выделение и копирование между гранями" hidden><span>Разметка</span></button><button class="gz-hx" id="mirror-toggle" aria-controls="mirror-panel" title="Оси зеркал · за середину перемещайте, за конец поворачивайте" hidden><span>Оси</span></button><button class="gz-hx" id="face-bg" aria-label="Цветной фон граней" aria-pressed="true" hidden><span>Фон</span></button><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
 <span id="guide">Поворот мышью · Колесо для масштаба · Щелчок по клетке</span>
 <a href="3d.html" download="Маятник-3D.html" id="download">Скачать HTML</a>
 <a id="film" href="https://1001100.online/issledovanie/pendulum-812/#fold-film">К фильму ↗</a>
@@ -730,6 +768,7 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </dialog>
 <dialog id="manual">
 <h2>Как читать рельеф</h2>
+<p><b>3D → Разметка.</b> В «Серпинском» или «Тетраэдр → Грани» выберите I–IV. Включайте сетку, привязку к пикселям и рёбрам независимо. При увеличении видны более мелкие деления. Ставьте точки касаниями. Потяните для поворота. «Новая» оставляет линию и начинает следующую. Нажмите на первую точку или «Замкнуть», затем «Копировать». Выберите грань и коснитесь места для первой точки. Вставку можно повторять. «Отмена» убирает последний шаг. Копия хранит плоский цветной рисунок кадра, включая прежние вставки. Разметка остаётся в этом браузере, не меняет расчёт и не передаётся по ссылке.</p>
 <p><strong>Оси зеркал.</strong> Нажмите «Оси», выберите грань I–IV и включите «Отразить». Потяните середину оси для переноса или один из концов для поворота. Shift задаёт шаг 15°. Угол 0° соответствует медиане от вершины к основанию. «Центр» возвращает ось в центр, «Сброс» убирает отражение выбранной грани и возвращает её исходную ось. Скрытие осей сохраняет отражения. Двойной щелчок или двойное касание поля переключает пуск и паузу.</p>
 <p><strong>Серпинский на четырёх гранях.</strong> Верхняя кнопка «Серпинский» открывает 64 строки. Один и тот же треугольник занимает каждую грань целиком. Плеер показывает рост от четырёх вершин. Счётчики указаны для одной грани. Кнопки I–IV поворачивают соответствующую грань к вам. «Фон» скрывает и возвращает заливку граней. Сквозь пустые места без фона виден рисунок обратных граней. Ползунок меняет прозрачность рисунка и включённой заливки.</p>
 <p><strong>Сдвиг.</strong> Стрелки на экране или Shift со стрелками перемещают вид без поворота. Удерживайте стрелку для непрерывного движения. Кнопка ◎ возвращает фигуру в центр с текущим масштабом и углом.</p>
@@ -2221,7 +2260,7 @@ const geo=new Float32Array(capacity*12);
 let used=0,redraw=true,pendingPick=null,clock=0,previous=0;
 let scaleY,lines=[],extent,place,peak=0,topLevel=0,bottomLevel=0,axis=1,spanX=1,spanY=1;
 function store(){
- const v={mode,layer,placement,axes:showAxes?'1':'0',faceNo:activeFace,faceBg:faceBackground?'1':'0',frame:target,zero:zero?'1':'0',loop:loop?'1':'0',lift,speed:$('speed').value,direction:directions[direction][0]};
+ const v={mode,layer,placement,editFace:editor.open()?'1':'0',axes:showAxes?'1':'0',faceNo:activeFace,faceBg:faceBackground?'1':'0',frame:target,zero:zero?'1':'0',loop:loop?'1':'0',lift,speed:$('speed').value,direction:directions[direction][0]};
  if(mirrors.some(a=>a.on||a.angle||a.x||a.y))v.mirrors=JSON.stringify(mirrors.map(a=>[+a.x.toFixed(6),+a.y.toFixed(6),a.angle,+a.on]));
  if(inline||source==='rows')v.transparency=transparency;
  if(inline){
@@ -2347,7 +2386,7 @@ function tetraGrid(vertices,p,nx,ny){
    for(let a=0;a<3;a++)geo[i+a]=origin[a]+x*dx[a]+y*dy[a];
    geo.set(halfX,i+3);geo.set(halfY,i+6);geo.set(normal,i+9);
  }
- return {points:[tip,L,R],normal,placeCell};
+ return {points:[tip,L,R],normal,placeCell,step};
 }
 let faceMaps=[],shell=[],figureContains=()=>false;
 const hitContext=document.createElement('canvas').getContext('2d');
@@ -2778,6 +2817,7 @@ const handles=facetNodes.map((g,i)=>{
  return {group,choice};
 });
 function syncAxes(){
+ editor.syncPanel();
  const available=canMirror(),open=available&&showAxes;
  $('mirror-toggle').hidden=!available;
  $('mirror-toggle').setAttribute('aria-expanded',String(open));
@@ -2797,7 +2837,7 @@ function changeAxis(rebuild=true,save=true){
 }
 $('mirror-toggle').onclick=()=>{
  showAxes=!showAxes;
- if(showAxes){spin=false;pressed('spin',false)}
+ if(showAxes){editor.disable();spin=false;pressed('spin',false)}
  changeAxis(false);
 };
 $('reflect-face').onclick=()=>{
@@ -2879,6 +2919,330 @@ function finishAxis(e){
  changeAxis(mirrors[i].on);
 }
 axisLayer.onpointerup=axisLayer.onpointercancel=axisLayer.onlostpointercapture=finishAxis;
+
+// Markings live in barycentric coordinates (tip, left, right). The camera
+// only projects them. A copy freezes the face texture, never the viewport.
+const editor=(()=>{
+ const ink=$('face-ink'),ctx=ink.getContext('2d'),options={grid:true,pixel:true,edge:true};
+ const faces=handles.map(({choice},i)=>{
+   const button=choice.cloneNode(true);
+   button.title='Разметить грань '+indices[i];
+   button.onclick=()=>{zoom=1;faceButtons[i].click();store()};
+   $('edit-faces').append(button);
+   return button;
+ });
+ let enabled=prefs.editFace==='1',key='',marks=[],draft=null,clip=null,views=[],cursor=null,warning='';
+ const images=new Map(),encoded=new WeakMap();
+ const open=()=>enabled&&canMirror();
+ const inside=([l,r])=>l>=-1e-8&&r>=-1e-8&&l+r<=1+1e-8;
+ const gridSize=()=>pattern()?scene.H+(inline?scene.margin:0):Math.max(scene.nx??scene.W,scene.ny??scene.H);
+ const path=points=>{
+   const p=new Path2D();
+   points.forEach(([x,y])=>p.lineTo(x,y));
+   return p;
+ };
+ function loadBoard(){
+   const name=storageKey()+'.marks.'+mode;
+   if(name===key)return;
+   key=name;marks=[];draft=clip=cursor=null;images.clear();warning='';
+   try{
+     const data=JSON.parse(localStorage.getItem(key));
+     if(!data)return;
+     Object.assign(options,data.options);
+     marks=data.marks;
+     if(data.active&&marks.at(-1)&&!marks.at(-1).patch)draft=marks.at(-1);
+     for(const [id,png] of data.images){
+       const image=new Image();
+       image.onload=cameraChange;image.src=png;images.set(id,image);
+     }
+   }catch{marks=[];images.clear()}
+ }
+ function saveBoard(){
+   const used=new Set(marks.filter(m=>m.patch).map(m=>m.patch.id));
+   const saved=[];
+   for(const [id,image] of images){
+     if(used.has(id)){
+       if(!encoded.has(image))encoded.set(image,image.src||image.toDataURL());
+       saved.push([id,encoded.get(image)]);
+     }
+     else if(clip?.id!==id)images.delete(id);
+   }
+   try{localStorage.setItem(key,JSON.stringify({marks,options,images:saved,active:!!draft&&!clip}));warning=''}
+   catch{warning=' · Нет места для сохранения'}
+ }
+ function status(note){
+   const n=draft?.points.length||0;
+   const text=note||(clip?'Вставка · укажите первую точку или смените грань':
+     draft?.closed?'Контур замкнут · копируйте или начните новую линию':
+     n?'Точек '+n+(n>=3?' · нажмите первую для замыкания':' · добавьте точку'):'Укажите начало линии');
+   $('edit-status').textContent=indices[activeFace]+' · '+text+warning;
+ }
+ function syncPanel(){
+   if(canMirror())loadBoard();
+   $('edit-toggle').hidden=!canMirror();
+   $('edit-panel').hidden=!open();
+   $('edit-toggle').setAttribute('aria-expanded',String(open()));
+   pressed('edit-toggle',open());
+   canvas.style.cursor=open()?'crosshair':'';
+   if(!canMirror()){ink.hidden=true;views=[]}
+   if(!open())return;
+   faces.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===activeFace)));
+   for(const name in options)pressed('edit-'+name,options[name]);
+   $('edit-close').disabled=!draft||draft.closed||draft.points.length<3||draft.face!==activeFace;
+   $('edit-copy').disabled=!draft?.closed||!!clip;
+   $('edit-undo').disabled=!marks.length;
+   $('edit-next').disabled=!draft&&!clip;
+   status();
+ }
+ function changed(note){
+   cursor=null;saveBoard();syncPanel();status(note);paint();
+ }
+ $('edit-toggle').onclick=()=>{
+   enabled=!enabled;cursor=null;
+   if(enabled){showAxes=false;zoom=1;faceButtons[activeFace].click()}
+   syncAxes();cameraChange();store();
+ };
+ for(const name in options)$('edit-'+name).onclick=()=>{
+   options[name]=!options[name];changed();
+ };
+ $('edit-next').onclick=()=>{
+   if(draft?.points.length===1)marks.pop();
+   draft=clip=null;changed();
+ };
+ $('edit-undo').onclick=()=>{
+   const last=marks.at(-1);
+   if(!last)return;
+   if(last.patch)marks.pop();
+   else{
+     clip=null;draft=last;
+     if(last.closed)last.closed=false;
+     else if(last.points.pop()&&last.points.length===0){marks.pop();draft=null}
+   }
+   if(activeFace!==last.face)faces[last.face].click();
+   changed('Шаг отменён');
+ };
+ function close(){
+   const points=draft.points;
+   let area=0;
+   points.forEach(([x,y],i)=>{const [u,v]=points[(i+1)%points.length];area+=x*v-y*u});
+   if(Math.abs(area)<1e-12){status('Выберите точку вне прямой');return}
+   draft.closed=true;changed();
+ }
+ $('edit-close').onclick=close;
+ function patchAt(c,p){
+   const image=images.get(p.id);
+   if(!image||image.complete===false)return;
+   c.drawImage(image,p.x,p.y,p.w,p.h);
+ }
+ // Rebuild the selected face alone, including its mirror, without reverse
+ // faces, camera shading, grid or handles. Clip the image once at capture.
+ function capture(face,points){
+   const l=points.map(p=>p[0]),r=points.map(p=>p[1]);
+   const x=Math.min(...l),y=Math.min(...r),w=Math.max(...l)-x,h=Math.max(...r)-y;
+   const sum=Math.max(...points.map(([a,b])=>a+b));
+   const texture=document.createElement('canvas'),size=gridSize();
+   const scale=Math.min(3072/Math.max(w,h),Math.max(1024,6*size));
+   texture.width=Math.max(1,Math.ceil(w*scale));texture.height=Math.max(1,Math.ceil(h*scale));
+   const c=texture.getContext('2d'),sx=texture.width/w,sy=texture.height/h;
+   c.setTransform(sx,0,0,sy,-x*sx,-y*sy);
+   c.clip(path(points),'evenodd');
+   const tint=facetNodes[face].getAttribute('color');
+   c.fillStyle='#080f18';c.fillRect(x,y,w,h);
+   if(faceBackground){c.fillStyle=tint+'36';c.fillRect(x,y,w,h)}
+   c.save();
+   const m=edgeReflection(face,1);
+   if(m)c.transform(m.a,m.b,m.c,m.d,m.l,m.r);
+   const {val,W,H,margin=0,nx=W,ny=H}=scene,mask=flashMask();
+   const step=faceMaps[face].step;
+   if(pattern())c.scale(1/size,1/size);
+   else c.transform(-step,step,step/(2*faceHeight),step/(2*faceHeight),1/3,1/3);
+   for(let j=0;j<val.length;j++){
+     const bit=val[j];if(bit<0||!bit&&!zero)continue;
+     const col=j%W,row=Math.floor(j/W);
+     if(!pattern()&&(live?scene.phase(col,row):Math.floor(row/H))!==face)continue;
+     const paint=scene.color?.(j),level=scene.ink?.[j]??bit;
+     let rgb;
+     if(paint)rgb=[paint&255,paint>>8&255,paint>>16&255];
+     else if(pattern())rgb=[1,3,5].map(i=>parseInt(tint.slice(i,i+2),16)*((bit^(mask&1))?1:.35));
+     else rgb=colorAt(level).map(v=>v*255);
+     if((mask&2)&&(paint||!(mask&1)))rgb=rgb.map(v=>255-v);
+     c.fillStyle=pattern()&&!inline&&!bit?'#8094a3':'rgb('+rgb.join(',')+')';
+     if(pattern()){
+       const down=(col^row^(W>>1))&1;
+       if(!inline&&down)continue;
+       const dx=col-(W-1)/2,dy=row+margin+down;
+       const a=(dy-dx)/2,b=(dy+dx)/2,s=down?-1:1;
+       c.beginPath();c.moveTo(a,b);c.lineTo(a+s,b);c.lineTo(a,b+s);c.fill();
+     }else{
+       const u=live?(scene.u?scene.u(col,row):col)>>1:col;
+       const v=live?(scene.v?scene.v(col,row):row)>>1:row%H;
+       c.fillRect(u-nx/2,v-ny/2,1,1);
+     }
+   }
+   c.restore();
+   for(const mark of marks){
+     if(mark.face!==face||mark===draft)continue;
+     if(mark.patch)patchAt(c,mark.patch);
+     const p=path(mark.points);if(mark.closed)p.closePath();
+     c.strokeStyle='#ffdf80';c.lineWidth=1.6/size;c.stroke(p);
+   }
+   const id=Date.now().toString(36);
+   images.set(id,texture);
+   return {id,x,y,w,h,sum,points};
+ }
+ $('edit-copy').onclick=()=>{
+   if(!scene||!draft?.closed)return;
+   clip=capture(draft.face,draft.points);
+   changed();
+ };
+ function placementAt([l,r]){
+   // Limit the translation, not the individual vertices, to keep the shape.
+   const a=l-clip.points[0][0],b=r-clip.points[0][1],limit=1-clip.sum;
+   let dx=Math.max(-clip.x,a),dy=Math.max(-clip.y,b);
+   if(dx+dy>limit){
+     dx=clamp((dx-dy+limit)/2,-clip.x,limit+clip.y);dy=limit-dx;
+   }
+   const {id,x,y,w,h}=clip;
+   return {face:activeFace,closed:true,points:clip.points.map(([u,v])=>[u+dx,v+dy]),
+     patch:{id,x:x+dx,y:y+dy,w,h}};
+ }
+ function projectFace({normal,points},project,z){
+   if(dot(normal,z)<.01)return null;
+   const vertices=points.map(project),[[x,y],[lx,ly],[rx,ry]]=vertices;
+   const a=lx-x,b=ly-y,c=rx-x,d=ry-y,det=a*d-b*c;
+   if(Math.abs(det)<1e-6)return null;
+   return {vertices,matrix:[a,b,c,d,x,y],to:([l,r])=>[x+a*l+c*r,y+b*l+d*r],
+     from:(u,v)=>[((u-x)*d-(v-y)*c)/det,((v-y)*a-(u-x)*b)/det]};
+ }
+ function snap(x,y){
+   const view=views[activeFace];if(!view||!scene)return null;
+   const n=gridSize(),distance=([u,v])=>Math.hypot(u-x,v-y);
+   let point=view.from(x,y),edge=false;
+   if(options.edge){
+     let best=9;
+     view.vertices.forEach(([u,v],i)=>{
+       const [endX,endY]=view.vertices[(i+1)%3],dx=endX-u,dy=endY-v;
+       let t=clamp(((x-u)*dx+(y-v)*dy)/(dx*dx+dy*dy),0,1);
+       const dist=distance([u+t*dx,v+t*dy]);
+       if(dist>=best)return;
+       best=dist;edge=true;
+       if(options.pixel)t=Math.round(t*n)/n;
+       point=[[t,0],[1-t,t],[0,1-t]][i];
+     });
+   }
+   if(!inside(point))return null;
+   if(options.pixel&&!edge){
+     // Invert the active mirror before rounding. Tetrahedron relief cells
+     // have a Cartesian footprint inside the triangular construction grid.
+     const m=edgeReflection(activeFace,1);
+     const reflect=([a,b])=>m?[m.a*a+m.c*b+m.l,m.b*a+m.d*b+m.r]:[a,b];
+     const local=reflect(point);
+     const [l,r]=inside(local)?local:point;
+     const useMirror=inside(local);
+     if(!pattern()&&useMirror){
+       const step=faceMaps[activeFace].step,nx=scene.nx??scene.W,ny=scene.ny??scene.H;
+       const u=(r-l)/(2*step)+nx/2,v=((r+l)*faceHeight-2*faceBase)/step+ny/2;
+       if(u>=0&&u<=nx&&v>=0&&v<=ny){
+         const a=(Math.round(u)-nx/2)*step,b=((Math.round(v)-ny/2)*step+2*faceBase)/(2*faceHeight);
+         const node=reflect([b-a,b+a]);
+         if(inside(node))return {point:node,edge};
+       }
+     }
+     let best=Infinity;
+     for(let i=Math.floor(l*n);i<=Math.ceil(l*n);i++)for(let j=Math.floor(r*n);j<=Math.ceil(r*n);j++){
+       const q=useMirror?reflect([i/n,j/n]):[i/n,j/n],dist=distance(view.to(q));
+       if(inside(q)&&dist<best){best=dist;point=q}
+     }
+   }
+   return {point,edge};
+ }
+ function tap(x,y){
+   if(!open())return false;
+   const hit=snap(x,y);
+   if(!hit){status('Выберите грань I–IV или нажмите внутри неё');return true}
+   const {point,edge}=hit;
+   if(clip){
+     marks.push(placementAt(point));
+     changed('Вставлено · ещё касание для повтора · «Новая» для выхода');
+   }else{
+     if(draft&&(draft.closed||draft.face!==activeFace)){
+       if(draft.points.length===1)marks.pop();
+       draft=null;
+     }
+     if(!draft){draft={face:activeFace,points:[],closed:false};marks.push(draft)}
+     const list=draft.points;
+     if(list.length>=3){
+       const [a,b]=views[activeFace].to(list[0]);
+       if(Math.hypot(x-a,y-b)<(options.pixel?3:8)||point.every((v,i)=>Math.abs(v-list[0][i])<1e-9)){close();return true}
+     }
+     if(list.length&&point.every((v,i)=>Math.abs(v-list.at(-1)[i])<1e-9))return true;
+     list.push(point);
+     const coord=point.map(x=>+(x*gridSize()).toFixed(2)).join(' · ');
+     changed((edge?'Ребро · ':'')+coord+' · точек '+list.length+(list.length>=3?' · можно замкнуть':''));
+   }
+   return true;
+ }
+ function stroke(p,color,width,dash=[]){
+   ctx.setLineDash(dash);ctx.strokeStyle='#050f1cc9';ctx.lineWidth=width+1.6;ctx.stroke(p);
+   ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke(p);ctx.setLineDash([]);
+ }
+ function dotAt([x,y],color,r){
+   ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
+   ctx.lineWidth=1.5;ctx.strokeStyle='#091625';ctx.stroke();
+ }
+ function drawMark(mark,preview=false){
+   const view=views[mark.face];if(!view)return;
+   const xy=mark.points.map(view.to),p=path(xy);
+   if(mark.closed)p.closePath();
+   if(mark.patch){
+     ctx.save();ctx.transform(...view.matrix);if(preview)ctx.globalAlpha=.65;
+     patchAt(ctx,mark.patch);ctx.restore();
+   }else if(open()&&mark===draft&&mark.closed&&!clip){
+     ctx.fillStyle='#ffe47730';ctx.fill(p,'evenodd');
+   }
+   if(!mark.patch||open())stroke(p,mark.patch?'#7ffff0':'#ffdf80',1.7,preview?[5,4]:[]);
+   if(open()&&mark===draft&&!clip)xy.forEach((v,i)=>dotAt(v,i?'#ffe080':'#77ffe6',i?3:5));
+ }
+ function paint(){
+   if(ink.hidden)return;
+   const w=canvas.clientWidth,h=canvas.clientHeight;
+   if(!w||!h)return;
+   ctx.setTransform(ink.width/w,0,0,ink.height/h,0,0);ctx.clearRect(0,0,w,h);
+   ctx.lineJoin='round';
+   marks.forEach(m=>drawMark(m));
+   const view=views[activeFace];if(!open()||!view||!scene)return;
+   if(options.grid){
+     const [a,b,c,d]=view.matrix,n=gridSize(),grid=new Path2D();
+     const spacing=Math.min(Math.hypot(a,b),Math.hypot(c,d),Math.hypot(a-c,b-d))/n;
+     const stride=2**Math.max(0,Math.ceil(Math.log2(7/spacing)));
+     for(let j=stride;j<n;j+=stride){
+       const t=j/n;
+       for(const [s,e] of [[[t,0],[t,1-t]],[[0,t],[1-t,t]],[[t,0],[0,t]]]){
+         grid.moveTo(...view.to(s));grid.lineTo(...view.to(e));
+       }
+     }
+     ctx.strokeStyle='#07152359';ctx.lineWidth=1.5;ctx.stroke(grid);
+     ctx.strokeStyle='#bcf6ff66';ctx.lineWidth=.7;ctx.stroke(grid);
+   }
+   const border=path(view.vertices);border.closePath();stroke(border,'#78f2de',1.3);
+   if(!cursor)return;
+   const q=view.to(cursor.point);
+   if(clip)drawMark(placementAt(cursor.point),true);
+   else if(draft&&!draft.closed&&draft.face===activeFace)stroke(path([view.to(draft.points.at(-1)),q]),'#ffe080',1,[4,4]);
+   dotAt(q,cursor.edge?'#ff98bb':'#ffffff',4);
+ }
+ function draw(project,z){
+   ink.hidden=!canMirror()||!open()&&!marks.length;
+   if(ink.hidden)return;
+   if(ink.width!==canvas.width||ink.height!==canvas.height){ink.width=canvas.width;ink.height=canvas.height}
+   views=faceMaps.map(f=>projectFace(f,project,z));cursor=null;paint();
+ }
+ function hover(e){
+   if(!open())return;
+   cursor=e?snap(e.offsetX,e.offsetY):null;paint();
+ }
+ return {syncPanel,draw,hover,tap,disable(){enabled=false},open};
+})();
 
 // Clip transformed SVG cells to their original face in screen coordinates.
 const clips=facetNodes.map((g,i)=>{
@@ -3385,6 +3749,7 @@ function drawFaces(camera,cw,ch,above,below){
  figureContains=(x,y)=>paths.some(p=>hitContext.isPointInPath(p,x,y))||
    (columns&&renderer.contains(camera,clamp(Math.floor(x*w/cw),0,w-1),clamp(Math.floor(y*h/ch),0,h-1)));
  const svg=$('facets');
+ editor.draw(project,z);
  if(!faceMaps.length){svg.setAttribute('hidden','');return}
  svg.removeAttribute('hidden');
  // Share the canvas coordinate system, including while the viewport is resizing.
@@ -3714,8 +4079,9 @@ canvas.onpointerdown=e=>{
  drag=touches.size===1?{rotate:figureContains(e.offsetX,e.offsetY),moved:false,angle:yaw,elevation:tilt}:null;
  if(touches.size===2)dist=gap();
 };
+canvas.onpointerleave=()=>editor.hover(null);
 canvas.onpointermove=e=>{
- const p=touches.get(e.pointerId);if(!p)return;
+ const p=touches.get(e.pointerId);if(!p){editor.hover(e);return}
  const dx=e.clientX-p.x,dy=e.clientY-p.y;
  if(drag&&!drag.moved&&Math.hypot(dx,dy)<3)return;
  p.x=e.clientX;p.y=e.clientY;
@@ -3742,6 +4108,7 @@ function releasePointer(e){
 canvas.onpointerup=e=>{
  if(!touches.has(e.pointerId))return;
  const click=drag&&!drag.moved;
+ if(click&&editor.tap(e.offsetX,e.offsetY)){lastTap=null;releasePointer(e);return}
  const pair=click&&lastTap&&lastTap.kind===e.pointerType&&e.timeStamp-lastTap.time<400&&
    Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<(e.pointerType==='mouse'?8:24);
  const previousTap=lastTap;
@@ -3764,7 +4131,9 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();scaleZoom(Math.exp(-e.del
 new ResizeObserver(cameraChange).observe(canvas);
 window.addEventListener('pagehide',store);
 if(location.protocol==='file:')$('download').hidden=true;
-resetCamera();sync();schedule();
+resetCamera();
+if(editor.open()){showAxes=false;faceButtons[activeFace].click()}
+sync();schedule();
 if(inline)bridge.ready(()=>{
  target=bridge.at;
  scene=null;pendingPick=null;
