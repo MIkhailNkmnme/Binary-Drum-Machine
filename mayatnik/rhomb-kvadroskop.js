@@ -348,5 +348,5 @@ window.RhombKvadroskop = (() => {
       }
     };
   }
-  return {mount,readSelection};
+  return {mount,readSelection,makeGrid};
 })();

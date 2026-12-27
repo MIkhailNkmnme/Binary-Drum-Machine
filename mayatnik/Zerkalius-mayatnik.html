@@ -1,3 +1,4 @@
+<!-- МАЯ-КВТ-256 · v1.110 · Заготовка Кватроскопа I в обычном Маятнике. -->
 <!-- ХАБ-ПУЛЬТ-20261130 · v1.109 · Версия общего модуля записи. -->
 <!-- ХАБ-ТОЧНАЯ-20261130 · v1.108 · Выход из рамок записи кнопкой и Esc. -->
 <!-- ЗАПИСЬ-МЕНЮ-20261130 · v1.107 · Живая запись с двумя подвижными рамками и авторамкой. -->
@@ -107,7 +108,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="logo-horrohorius-circle.svg?v=137">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Маятнкъ — v1.109</title>
+<title>Zerkalius Маятнкъ — v1.110</title>
 <!--
   ═══ МАЯТНИК (заведён 2026-10-11) ═════════════════════════════════════
   Перенос макросов ТРЕУГСЖАТИЯ из _pzl.xlsm (кнопки «Вниз», «вправо», «лево», «лево-право», «Анимация»
@@ -221,8 +222,8 @@ body.may-fold-active #cvGpu{opacity:0}
 #imageStats{display:flex;flex-wrap:wrap;gap:4px 20px;padding:7px 16px;background:var(--panel);border-bottom:1px solid var(--line);font:12px/1.6 var(--mono);color:var(--fg)}
 #ochkiBox{padding:4px 16px 6px;background:var(--panel);border-bottom:1px solid var(--line);font:12px/1.6 var(--mono);color:var(--fg)}
 #ochkiBox[hidden]{display:none}#ochkiBox summary{cursor:pointer;color:#ffb347}#ochkiList{max-height:180px;overflow:auto;white-space:pre;color:var(--mute)}
-#bitDigits{position:fixed;pointer-events:none;margin:0;background:transparent;image-rendering:auto;z-index:2}
-#bitDigits[hidden]{display:none}
+#mayKvField,#bitDigits{position:fixed;pointer-events:none;margin:0;background:transparent;image-rendering:auto;z-index:2}
+#mayKvView[hidden],#mayKvField[hidden],#bitDigits[hidden]{display:none}
 #geomCenterCanvas{position:fixed;pointer-events:none;z-index:4;margin:0;background:transparent;image-rendering:auto}#geomCenterCanvas[hidden]{display:none}
 #cellInkCanvas,#cellLineCanvas{position:fixed;pointer-events:none;z-index:5;background:transparent}#cellInkCanvas[hidden],#cellLineCanvas[hidden],#cellInkBar[hidden]{display:none}
 #cellInkBar{position:fixed;bottom:48px;left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:1040px;max-width:94vw;padding:8px 12px;background:#142232;color:#e8edf5;border:1px solid #5ce1e6;font:12px monospace}
@@ -248,9 +249,9 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 </style>
 <style>
   body.may-zen #mayTestStats{display:none!important}
-  #mayRhombLab{--c:#7cbcff;--gz-h:24px;--gz-n:12px;--gz-bg:#121a30;width:120px;flex:0 0 120px;color:#dfe6f5;text-decoration:none;font:12px 'Segoe UI',sans-serif}
-  #mayRhombLab:is(:focus-visible,:hover){background:var(--c)}
-  #mayRhombLab:is(:focus-visible,:hover)::before{background:var(--gz-bg)}
+  #mayKvPreset,#mayKvView,#mayRhombLab{--c:#7cbcff;--gz-h:24px;--gz-n:12px;--gz-bg:#121a30;width:120px;flex:0 0 120px;color:#dfe6f5;text-decoration:none;font:12px 'Segoe UI',sans-serif}
+  :is(#mayKvPreset,#mayKvView,#mayRhombLab):is(:focus-visible,:hover){background:var(--c)}
+  :is(#mayKvPreset,#mayKvView,#mayRhombLab):is(:focus-visible,:hover)::before{background:var(--gz-bg)}
   /* v0.596: фон-режим для главной — только поле, без панелей. */
   body.may-embed{overflow:hidden;background:#000}
   body.may-embed > :not(#wrap):not(script){display:none!important}
@@ -264,10 +265,15 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 <body data-mi-scope="mayatnik" data-may-number-standard="229" data-may-template-axis-actions data-may-frame-zoom>
 <header>
   <button id="mayMenu" class="gz-hx" aria-expanded="true" aria-controls="mayatnikRail"><span>☰ Меню</span></button>
-  <div class="may-brand"><div id="mayBrandHubSlot"></div><div class="may-brand-title"><h1 id="appTitle">Маятнкъ</h1><span class="ver">1.109</span></div><canvas class="may-logo" width="78" height="78" role="img" aria-label="Хоррохориус: бипирамида со сквозными вырезами" title="Хоррохориус · бипирамида со сквозными вырезами" data-no-rec></canvas></div>
+  <div class="may-brand"><div id="mayBrandHubSlot"></div><div class="may-brand-title"><h1 id="appTitle">Маятнкъ</h1><span class="ver">1.110</span></div><canvas class="may-logo" width="78" height="78" role="img" aria-label="Хоррохориус: бипирамида со сквозными вырезами" title="Хоррохориус · бипирамида со сквозными вырезами" data-no-rec></canvas></div>
   <a id="mayRhombLab" class="gz-hx" href="romb.html" target="_blank" rel="noopener" title="Открыть Ромбовый Маятник в новой вкладке" aria-label="Открыть Ромбовый Маятник">
     <span class="gz-ic" aria-hidden="true">◇</span><span class="gz-nm">Ромбовый</span>
   </a>
+  <a id="mayKvPreset" class="gz-hx" href="Zerkalius-mayatnik.html?v=1110&amp;chisto=1&amp;preset=kv256&amp;n=256&amp;s=256&amp;k=4&amp;mode=pend&amp;zerkalo=0&amp;anim=0" target="_blank" rel="noopener"
+     title="Заготовка · Кватроскоп I · 256 рядов · Кадр 4 · Вместе · Открыть отдельно" aria-label="Заготовка Кватроскопа I на 256 рядов с четвёртого кадра, ход вместе">
+    <span class="gz-ic" aria-hidden="true">▦</span><span class="gz-nm">КВТ I · 256 ↗</span>
+  </a>
+  <button id="mayKvView" type="button" class="gz-hx" aria-controls="mayKvField" hidden><span class="gz-nm"></span></button>
   <button id="mayBuildAnd" type="button" class="gz-hx" aria-pressed="false" aria-label="Накопление AND" title="AND совмещает прежний бит с новым вкладом. Повторное нажатие возвращает XOR.">
     <span class="gz-nm">AND</span>
   </button>
@@ -583,6 +589,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
     <tbody></tbody>
   </table>
 </section></div>
+<canvas id="mayKvField" aria-label="Кватроскоп I · 256 рядов · Вместе" hidden></canvas>
 <canvas id="bitDigits" aria-label="Цифры исходных битов" hidden></canvas>
 <canvas id="fillPreview" aria-label="Область будущей заливки под курсором" hidden></canvas>
 <canvas id="colourTemplate" aria-label="Полупрозрачная копия цветной фигуры" hidden></canvas>
@@ -622,6 +629,8 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 <link rel="stylesheet" href="mayatnik-xorrom-faders.css?v=873">
 <link rel="stylesheet" href="mayatnik-wolfram.css?v=1035">
 <script src="mayatnik-wolfram.js?v=1035"></script>
+<script src="rhomb-kvadroskop.js?v=1110"></script>
+<script src="mayatnik-kvatroskop.js?v=1110"></script>
 <script src="mayatnik-core.js?v=1106"></script>
 <script src="mayatnik-invert.js?v=888"></script>
 <script src="mayatnik-heat.js?v=885"></script>
@@ -969,6 +978,8 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
     const gc = num('geocentr', 0, 1); if (gc != null) st.geomCenter = !!gc;
     const kk = num('k', 0, maxSteps); urlK = kk == null ? maxSteps : kk;
   }
+  const kvPreset=window.MayatnikKvatroskop;
+  if(kvPreset)Object.assign(st,{speed:1,frameT:10});
   if(PHONE_LINK)urlK=Math.max(0,Math.min(phoneScene().maxFrames,Number(st.phoneK??phoneScene().baseFrame)));
   // v0.256: «после F5 сбиваются включённые кнопки»: по ссылке с параметрами память раньше не писалась вовсе — всё включённое пропадало.
   // Теперь пишется всегда, но то, что задала ссылка (строки, вершины, ход…), — пока его не меняли руками — сохраняется прежним значением
@@ -3373,6 +3384,9 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
     ctx.restore();
   }
   function animatrixDisplayHeight(){return animatrixEngine?.copyRowsVisibleHeight??f.H;}
+  function kvGridVisible(){
+    return kvPreset&&f&&geo&&st.rows===256&&rombP()<0&&!joinedOn()&&!staggeredOn()&&!compareOn()&&!animatrixOn()&&!st.sequenceSourceOn;
+  }
   function updWin() {
     if(phoneOn()){if(ZL.length){ZL=new Int32Array(0);ZR=new Int32Array(0);}triangleSides=[];if(VX===0&&VW===f.W&&VH===f.H)return false;VX=0;VW=f.W;VH=f.H;return true;}
     if(MayatnikSequenceField.fixed(st)){
@@ -3400,6 +3414,11 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
       else if(ZL.length){ZL=new Int32Array(0);ZR=new Int32Array(0);}
       if(VX===x0&&VW===x1-x0+1&&VH===R)return false;
       VX=x0;VW=x1-x0+1;VH=R;return true;
+    }
+    // Масштаб заготовки не меняется с размахом очередного хода.
+    if(kvGridVisible()&&!st.vrows&&!st.noband&&!(typeof rowRun!=='undefined'&&rowRun?.r)){
+      if(VX===0&&VW===f.W&&VH===f.H)return false;
+      VX=0; VW=f.W; VH=f.H; return true;
     }
     if (testPattern?.kind === 'xor' && testXorInfo) {   // v0.590: тестовый треугольник шире окна — показываем его целиком
       const n = testPattern.rows | 0, cols = testPattern.cols || (2 * n - 1);
@@ -8666,12 +8685,16 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
   }
   function queueDigits(){
     if(autoAxesSeekPending())return;
-    if(gpuBig?.large){digitCanvas.hidden=true;if(window.mayLayers)layerOriginalDigits(false,false);return;}
+    if(gpuBig?.large){if(kvPreset)$('mayKvField').hidden=true;digitCanvas.hidden=true;if(window.mayLayers)layerOriginalDigits(false,false);return;}
     window.mayTemplateTransient?.sync();joinedBackground();
     if(!digitsRaf)digitsRaf=requestAnimationFrame(()=>{if(gpuBig?.large||autoAxesSeekPending()){digitsRaf=0;return;}drawDigits();drawSymmetry();drawTemplate();drawFillPreview();drawGeomCenter();cellInk.draw();foldTransport?.render();foldTransportV?.render();parityOverlayMask();cellSelectionView?.render();window.mayTemplateTransient?.draw();rowBuildHighlightDraw();window.mayGifStackViewRefresh?.();});
   }
   function drawDigits() {
     digitsRaf=0;
+    if(kvPreset){
+      const compatible=kvGridVisible();
+      kvPreset.draw(wrap,compatible?cv:null,scale(),geo?geo.anchor-VX:0,k,queueDigits);
+    }
     const drawContours=contoursOn()&&!!f&&!gpuDisplay()&&!!contourBits;
     if(contoursOn()){cv.style.opacity='';if(gpuCv)gpuCv.style.opacity='';}
     const rp=rombP(),only=st.view==='digitsOnly';
