@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const id=name=>document.getElementById(name);
- const first='kvadrotron/index.html?v=161',second='kvadrotron-quarters/index.html?v=161';
+ const first='kvadrotron/index.html?v=162',second='kvadrotron-quarters/index.html?v=161';
  const rows=n=>n+(n%10===1&&n%100!==11?' ряд':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?' ряда':' рядов');
  const left=id('left'),right=id('right'),pair=document.querySelector('.pair-link'),scene=document.querySelector('.scene');
  // Заполненный ромб 1t4 и квадрат 1×4 из шести шахматок.
@@ -81,6 +81,11 @@
   }
   groups.append(box);
  }
+ group('Кватроскоп I · Спираль',first,[
+  ['#spiral/triangle/39/820/both/0','Треугольник −1 · 0–39 · Навстречу'],
+  ['#spiral/initial/8/25/mirror/0','Начальная · 5×5 · Зеркало и XOR'],
+  ['#spiral/initial/8/29/both/0','Начальная · 29 бит · Навстречу']
+ ]);
  group('Кватроскоп I · Крест',first,[
   ['#compare','Три креста рядом · I, II и 0.103'],['#cross2','Крест · Уровень 2'],['#table2','Таблица · Уровень 2'],
   ['#direct2','Прямой 3D из таблицы'],['#rowCross2','Крест сверху по рядам · X и Z'],
