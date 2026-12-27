@@ -1,4 +1,4 @@
-// Кватроскоп v0.167 · таблица и пространственные проекции.
+// Кватроскоп v0.169 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -39,6 +39,7 @@ let comparisonEdition=null;
 const legacy103=()=>comparisonEdition?comparisonEdition==='103':shape==='cross103';
 const tableCross=()=>comparisonEdition?comparisonEdition==='I':classic&&!legacy103();
 const comparison=host.querySelector('#cmp');
+const levelsDialog=document.getElementById('kv-levels');
 const crossShape=value=>value==='cross'||classic&&value==='cross103';
 const abcBar=host.querySelector('#sq-abcdef-pieces'),abcCount=host.querySelector('#sq-abcdef-count');
 const abcShape=value=>classic&&(value==='pyramid6'||value==='six');
@@ -875,7 +876,7 @@ framePlay.onclick=()=>{
  if(!allFrames){setFrameMode(true);renderFrames(true);save()}
  // Смена кадров не заполняет историю отмены и не перестраивает скрытую таблицу.
  strobeTimer=setInterval(()=>{
-  if(document.hidden||nesting.open||comparison?.open||!overview.hidden||!result.hidden)return;
+  if(document.hidden||levelsDialog?.open||nesting.open||comparison?.open||!overview.hidden||!result.hidden)return;
   if(textRun&&textRun.last!==frameStep)return;
   previousStep=frameStep;frameStep=advanceFrame();displayFrame();
  },500);
@@ -2252,7 +2253,7 @@ overviewButton.onclick=()=>{setOverview(overview.hidden);renderFrames();save()};
 host.querySelector('#sq-hide-overview').onclick=()=>{setOverview(false);save()};
 // В полноэкранном режиме первый Esc оставляем браузеру, сохраняя панели и выделение.
 window.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&!e.isComposing&&!host.querySelector('#sq-catalog').open){
+ if(!levelsDialog?.open&&e.key==='Escape'&&!e.isComposing&&!host.querySelector('#sq-catalog').open){
   if(originDrag){
    e.preventDefault();e.stopImmediatePropagation();finishOrigin(true);return;
   }
@@ -2286,7 +2287,7 @@ window.addEventListener('keydown',e=>{
 // После клика по canvas фокус может остаться на body. Сначала снимаем
 // выделение видимой грани, сохраняя открытые настройки и выбор рядов.
 window.addEventListener('keydown',e=>{
- if(e.key!=='Escape'||e.isComposing||(!selectedFace&&!selectedPlane)||!result.hidden||!overview.hidden||
+ if(levelsDialog?.open||e.key!=='Escape'||e.isComposing||(!selectedFace&&!selectedPlane)||!result.hidden||!overview.hidden||
     host.querySelector('#sq-catalog').open||e.target.matches?.('input[type=text],#color-hex'))return;
  e.preventDefault();e.stopImmediatePropagation();clearFace();
 },true);
@@ -3176,12 +3177,12 @@ if(five){
  new ResizeObserver(scheduleFive).observe(fiveCanvas);
 }
 function scheduleSpace(){
- if(kvCatalog.premiere)return;
+ if(kvCatalog.premiere||levelsDialog?.open)return;
  if(mode==='grid')scheduleFive();
  if(!result.hidden&&mapKind==='views')paintLevel();
  if(mode!=='grid'&&!flight)flight=requestAnimationFrame(()=>{
   flight=0;
-  if(mode==='grid')return;
+  if(mode==='grid'||levelsDialog?.open)return;
   paintSpace();
   // Привязываемся к оси и центру уже перерисованной сцены.
   if(spinWanted&&!spin&&!viewLocked&&!document.hidden&&!nesting.open&&!comparison?.open&&result.hidden&&overview.hidden&&
@@ -7787,6 +7788,40 @@ const initialState=kvCatalog.start?.build??savedState()??{
  }
 };
 restore(initialState,!kvCatalog.start);
+// Единица засчитывается в точке назначения до гашения совпадений.
+// Исходные маски, выбор рядов, правило рамки и ход берём у таблицы.
+function levelSource(){
+ const count=sourceCounts(),cycle=frameRange;
+ const levels=[];
+ for(const [i,size] of sizes.entries()){
+  const mask=visibleMask(i);
+  if(!(mask&~tableHidden[i]))continue;
+  const boxes=[[],[]],span=size/2;
+  for(const {x,y,phase} of squares(size,mask,0,rowLimit)){
+   if(!toBit(count(x,y,size),size))continue;
+   boxes[phase-1].push(x,y+size-span);
+  }
+  const boards=[1,2].map(phase=>({
+   color:bitColor(size,phase,1,kvPalette.original(size,phase).one),
+   points:Float32Array.from(boxes[phase-1]),
+   path:Array.from({length:cycle},(_,k)=>quarters[boardCorner(phase,k)])
+  }));
+  levels.push({size,boards,hidden:tableHidden[i]});
+ }
+ return {levels,rows:rowLimit,cycle,start:frameStep%cycle,lap:1+Math.floor(frameStep/cycle),visible:rowFilter?visibleBandRow:null,
+  walk:walkButtons.find(b=>b.dataset.walk===walk)?.textContent.trim()||walk};
+}
+if(levelsDialog){
+ const open=()=>{
+  if(levelsDialog.open)return;
+  pauseSpin();
+  kvLevels(levelsDialog,levelSource());
+ };
+ document.getElementById('levels-open').onclick=open;
+ levelsDialog.addEventListener('close',()=>{scheduleSpace();scheduleZoom()});
+ if(kvCatalog.levels9)open();
+}
+
 if(kvCatalog.premiere){
  // В показе одна шахматка и только единицы. На каждом уровне все биты
  // получают одну и ту же четверть. Сдвиг сохраняет результат XOR.
@@ -7797,7 +7832,7 @@ if(kvCatalog.premiere){
   color:size=>kvPalette.get(size,1).one,
   render:(c,axes,x,y,scale,ratio,poses)=>renderer?.(c,[],axes,x,y,scale,ratio,[], '#000000',false,true,layers,poses)
  });
-}else if(kvCatalog.rhombSpace&&!kvCatalog.resume)framePlay.click();
+}else if(kvCatalog.rhombSpace&&!kvCatalog.levels9&&!kvCatalog.resume)framePlay.click();
 if(location.hash==='#text8'||location.hash==='#alternate8')showText(true);
 if(kvCatalog.resume?.partsOpen)openParts(true);
 // Независимый снимок исходного креста. Положение частей, достройки и срез

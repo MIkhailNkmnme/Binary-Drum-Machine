@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.168</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.169</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
   <link rel="stylesheet" href="kvadrotron.css?v=167">
-  <script defer src="catalog.js?v=168"></script>
+  <script defer src="catalog.js?v=169"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -19,7 +19,9 @@
   <script defer src="compare.js?v=167"></script>
   <link rel="stylesheet" href="premiere.css?v=167">
   <script defer src="premiere.js?v=168"></script>
-  <script defer src="kvadrotron.js?v=167"></script>
+  <link rel="stylesheet" href="levels.css?v=169">
+  <script defer src="levels.js?v=169"></script>
+  <script defer src="kvadrotron.js?v=169"></script>
   <script defer src="panels.js?v=167"></script>
   <link rel="stylesheet" href="spiral.css?v=167">
   <script defer src="../../_js/initial-rows.js?v=2"></script>
@@ -28,7 +30,7 @@
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.168</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.169</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
       <button type="button" class="btn gz-hx" data-mode="grid" aria-label="Таблица" aria-pressed="true">Таблица</button>
@@ -36,6 +38,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 3h8v18H1zM1 9h8M1 15h8M5 3v18M12 9l5.5-3 5.5 3v6l-5.5 3-5.5-3zM12 9l5.5 3L23 9m-5.5 3v6"/></svg>
       </button>
       <button type="button" class="btn gz-hx" data-shape="single" title="3D · Центры битов таблицы, Z = 0" aria-pressed="false" aria-label="3D из таблицы · одна пирамида, все уровни в плоскости XY">3D</button>
+      <button id="levels-open" type="button" class="gz-hx" aria-haspopup="dialog" aria-controls="kv-levels" title="Девять уровней ромба · Окно кадров и высота единиц"><span>9 уровней</span></button>
       <button type="button" class="btn gz-hx" data-shape="cross" title="Крест · Две стенки из строк таблицы. Бит начинает в нижнем левом углу. Общий кубик учитывается один раз" aria-pressed="false" aria-label="Две пирамиды из кубиков на общей вертикальной оси">Крест</button>
       <button type="button" data-shape="cross103" aria-pressed="false" aria-label="Квадротрон 0.103 · Крест на центральных осях" title="Квадротрон 0.103 · Две стенки на центральных осях. Ряды, уровни и кадр сохраняются">0.103</button>
       <button type="button" id="cmp-open" aria-haspopup="dialog" aria-controls="cmp" title="Сравнить три креста · I, II и 0.103" aria-label="Сравнить три креста · I, II и 0.103">
@@ -265,6 +268,7 @@
     </details>
     <a href="?v=167#spiral/serp/40/820/both/0" target="_blank" rel="noopener">Спираль · Своя последовательность и шесть заготовок Серпинского ↗</a>
     <a href="../filmoskop/index.html?v=1" target="_blank" rel="noopener">Зеркалиус · Фильмоскоп · 01 · Девять уровней ромба ♫ ↗</a>
+    <a href="?v=169#levels9" target="_blank" rel="noopener">9 уровней · Окно кадров и высота единиц ↗</a>
     <a href="?v=168#premiere" target="_blank" rel="noopener">♫ Премьера · Девять уровней ромба · 36 секунд ↗</a>
     <a href="../kvadrotron-rhomb.html?v=3" target="_blank" rel="noopener">Ромб в 3D · 384 + 383 ряда · Ходы единиц ↗</a>
     <a href="?v=167#rhomb256" target="_blank" rel="noopener">Ромб · 256 + 255 рядов · Девять уровней ↗</a>
@@ -923,6 +927,40 @@
     <div class="sp-key"><b>10 · A</b><b>01 · B</b><b>11 · обе</b><b>00 · нули</b>Контур · один слой</div>
     <output data-stats></output>
     <output data-info></output>
+  </footer>
+</dialog>
+<dialog id="kv-levels" aria-label="Девять уровней ромба">
+  <header>
+    <button class="gz-hx" data-close title="Вернуться к построению (Esc)"><span>← Кватроскоп</span></button>
+    <strong>9 уровней</strong>
+    <output data-source></output>
+    <a href="index.html?v=169#levels9" target="_blank" rel="noopener">Все 9 · 384 ряда ↗</a>
+    <a href="../kvadrotron-guide.html#levels9" target="_blank" rel="noopener">Справка ↗</a>
+  </header>
+  <section>
+    <canvas tabindex="0" aria-label="Ромбы в 3D. Тяните для вращения, колесо меняет масштаб. Укажите ячейку, чтобы увидеть число приходов."></canvas>
+    <div data-labels></div>
+    <output data-read></output>
+  </section>
+  <footer>
+    <div data-tools>
+      <button class="gz-hx" data-play title="Пуск или пауза обоих окон (пробел)"><span>▶ Пуск</span></button>
+      <button class="gz-hx" data-home title="Исходное положение камеры и масштаб"><span>Вписать</span></button>
+      <button class="gz-hx" data-front title="Вид вдоль оси Z"><span>Спереди</span></button>
+      <button class="gz-hx" data-zoom="-1" aria-label="Уменьшить"><span>−</span></button>
+      <button class="gz-hx" data-zoom="1" aria-label="Увеличить"><span>+</span></button>
+      <label>Высота <select data-count aria-label="Как считать единицы в ячейке">
+        <option value="history">С кадра 1</option>
+        <option value="recent" selected>Последние N кадров</option>
+        <option value="window">С начала окна</option>
+        <option value="frame">За один кадр</option>
+      </select></label>
+      <label title="Сколько кадров учитывать в каждой ячейке вместе с текущим">N <input data-recent type="number" value="8" min="1" step="1" max="1048576" aria-label="Последние N кадров"></label>
+      <label>1 приход <select data-unit aria-label="Высота одного прихода"><option value="edge">Ребро куба</option><option value="cell">1 клетка</option></select></label>
+      <select data-form aria-label="Форма каждого кадра"><option>Ромб</option><option>Пирамида</option></select>
+      <select data-order aria-label="Порядок слоёв"><option>Уровни в кадре</option><option>Кадры в уровне</option></select>
+    </div>
+    <div data-tracks></div>
   </footer>
 </dialog>
 <dialog id="kv-show" aria-label="Премьера · Девять уровней ромба">
