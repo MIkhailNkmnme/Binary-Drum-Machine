@@ -1,0 +1,76 @@
+#scale-squares-25 #sq-shapes-panel #stream-open span{display:inline;position:relative}
+#scale-squares-25 #sq-shapes-panel #stream-open{
+ width:auto;height:min(32px,var(--view-size));padding:0 6px;color:#87f4d8;
+ font:700 11px/1 system-ui;white-space:nowrap
+}
+#kv-stream{
+ --line:#345064;--cyan:#70e8ee;--gz-bg:#0d1924;--text:#e0efef;--bg:#101820;
+ position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;
+ background:var(--bg);color:var(--text);color-scheme:dark;font:600 12px/1.25 system-ui;
+ font-variant-numeric:tabular-nums;overflow:hidden;
+}
+#kv-stream[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+#kv-stream :where(header,footer,.stream-settings,#romb-frame-control,.romb-play-reset){
+ display:flex;align-items:center;gap:8px
+}
+#kv-stream :is(header,footer){background:#0b141d;padding:4px 10px;gap:14px}
+#kv-stream header{border-bottom:1px solid #263e50}
+#kv-stream a{color:#93d8ff;text-decoration:none}
+#kv-stream strong{color:#88efd5}
+#stream-rows{color:#a4bfd1;font-size:11px}
+#stream-close{margin-left:auto}
+#kv-stream :where(header,nav,.stream-settings) button,#stream-length{
+ border:1px solid var(--line);background:#111f2b;color:inherit;font:inherit;
+ height:30px;padding:0 9px;cursor:pointer;touch-action:manipulation
+}
+#kv-stream nav{
+ display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;
+ padding:0;border:0;width:min(100%,840px);margin:4px auto
+}
+#kv-stream nav button{
+ color:var(--ink);border:none;border-top:2px solid;display:flex;gap:6px;
+ justify-content:center;align-items:center;padding:0;font:600 12px/1.2 monospace
+}
+#kv-stream nav span{margin:0;color:#ebf5ff;font-size:11px}
+#kv-stream nav [data-empty] span{color:#667988}
+#kv-stream nav button[aria-pressed=true]{background:var(--ink);color:#0a1218}
+#kv-stream nav button[aria-pressed=true] span{color:inherit}
+#kv-stream :where(header,nav,.stream-settings) button:hover,#stream-loop[aria-pressed=true]{
+ box-shadow:inset 0 0 0 1px #89efdf
+}
+#kv-stream section{min-height:0;overflow:hidden}
+#kv-stream canvas{display:block;width:100%;height:100%}
+#kv-stream footer{justify-content:center;flex-wrap:wrap;gap:5px 16px;padding-bottom:max(6px,env(safe-area-inset-bottom));border-top:1px solid #293d4c}
+#kv-stream .stream-settings label{display:flex;align-items:center;gap:4px}
+#kv-stream .stream-settings{color:#a8c8d9;gap:10px;white-space:nowrap}
+#stream-out{display:inline-block;min-width:6ch;color:#a5f3df;font-family:monospace}
+#kv-stream #stream-length{box-sizing:border-box;margin:0;width:70px;padding:0 3px;text-align:center;color:white;cursor:text}
+#kv-stream #romb-frame-control{flex:1 1 460px;max-width:830px;gap:6px}
+#kv-stream .romb-play-reset{gap:0}
+#kv-stream .romb-frame-speed{flex:0 0 clamp(84px,16vw,164px)}
+#kv-stream .romb-frame-scrubber{grid-template-columns:36px minmax(0,1fr) 36px;min-width:0;flex:1}
+#kv-stream .romb-frame-scrubber>.romb-frame-track{grid-column:2}
+#kv-stream :is(#romb-step-back,#romb-step){display:grid!important;grid-row:1}
+#kv-stream #romb-step-back{grid-column:1}
+#kv-stream #romb-step{grid-column:3}
+#kv-stream .romb-slider-value{left:50%;right:auto;transform:translate(-50%,-50%);z-index:4;top:50%;background:#050c12c9;font:600 11px/14px monospace;border-color:#618094}
+#kv-stream #romb-speed-value{color:#a5f69c}
+#kv-stream input[type=range]::-webkit-slider-thumb{appearance:none;height:28px;margin-top:-11px}
+#kv-stream .romb-step-count button{height:14px}
+#kv-stream .romb-step-count{grid-template-rows:14px 18px 14px}
+@media(max-width:720px){
+ #kv-stream nav button{flex-direction:column;height:37px;gap:1px}
+ #kv-stream nav span{font-size:10px}
+ #kv-stream :is(header,footer){gap:5px;padding-inline:5px}
+ #kv-stream header{font-size:11px;white-space:nowrap}
+ #kv-stream #stream-close{padding:0 5px}
+ #kv-stream #romb-frame-control{gap:2px}
+}
+@media(max-width:470px){
+ #kv-stream header{display:grid;grid-template-columns:auto 1fr auto;gap:0 12px}
+ #kv-stream header a,#kv-stream header button{grid-row:1/3}
+ #kv-stream header button{grid-column:3}
+ #kv-stream #romb-frame-control{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:0 10px}
+ #kv-stream .romb-frame-scrubber{grid-column:1/-1;grid-row:2}
+ #kv-stream .stream-settings{width:100%;justify-content:space-between;gap:2px}
+}

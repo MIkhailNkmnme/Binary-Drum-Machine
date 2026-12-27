@@ -1,4 +1,4 @@
-// Кватроскоп v0.180 · таблица и пространственные проекции.
+// Кватроскоп v0.182 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -41,7 +41,8 @@ const tableCross=()=>comparisonEdition?comparisonEdition==='I':classic&&!legacy1
 const comparison=host.querySelector('#cmp');
 const levelsDialog=document.getElementById('kv-levels'),dockDialog=document.getElementById('kv-dock');
 const spiralDialog=document.getElementById('spiral');
-const analysisOpen=()=>levelsDialog?.open||dockDialog?.open||spiralDialog?.open;
+const streamDialog=document.getElementById("kv-stream");
+const analysisOpen=()=>streamDialog?.open||levelsDialog?.open||dockDialog?.open||spiralDialog?.open;
 spiralDialog?.addEventListener('spiralopen',()=>pauseSpin());
 spiralDialog?.addEventListener('close',()=>{scheduleSpace();scheduleZoom()});
 const crossShape=value=>value==='cross'||classic&&value==='cross103';
@@ -7946,6 +7947,29 @@ function levelSource(){
  }
  return {levels,rows:rowLimit,cycle,start:frameStep%cycle,lap:1+Math.floor(frameStep/cycle),visible:rowFilter?visibleBandRow:null,
   walk:walkButtons.find(b=>b.dataset.walk===walk)?.textContent.trim()||walk};
+}
+if(streamDialog){
+ const openStream=kvStream(streamDialog);
+ document.getElementById('stream-open').onclick=()=>{
+  pauseSpin();
+  if(strobeTimer){stopStrobe();syncStrobe()}
+  // Поток проходит все девять ступеней, даже если часть выключена в таблице.
+  const levels=sizes.map(size=>{
+   const mask=(layerMask||3)&phasesFor(size);
+   const boards=[null,...[1,2].map(phase=>({
+    color:bitColor(size,phase,1,kvPalette.original(size,phase).one),
+    corner:quarters[framePosition(size,phase)]
+   }))];
+   return {size,boards,mask,boxes:squares(size,mask,0,rowLimit)};
+  });
+  openStream(rowLimit,levels,toBit);
+ };
+ streamDialog.addEventListener('close',()=>{
+  const url=new URL(location.href);
+  if(url.searchParams.has('stream')){url.searchParams.delete('stream');history.replaceState(history.state,'',url)}
+  scheduleSpace();scheduleZoom();
+ });
+ if(new URLSearchParams(location.search).get('stream')==='1')document.getElementById('stream-open').click();
 }
 if(levelsDialog){
  const open=()=>{
