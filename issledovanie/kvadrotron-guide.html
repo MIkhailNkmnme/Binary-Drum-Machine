@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10151c">
+<title>Кватроскоп · Пирамида, фазы и управление в 3D · Зеркалиус</title>
+<meta name="description" content="Пирамида на 256 рядах, четыре фазы двух шахматок, кадропуск, управление в 3D и карта размеров рамок. Примеры Кватроскопа I и II.">
+<style>
+:root {
+  color-scheme:dark;
+  --bg:#10151c; --panel:#161f2a; --line:#304152; --text:#dce6f0; --muted:#a5b8ca;
+  --blue:#88ceff; --green:#9be4c7; --gold:#ffcf70;
+  font:16px/1.6 "Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text)}
+a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:.22em;text-decoration-color:color-mix(in srgb,currentColor 47%,transparent)}
+a:hover,a:focus-visible{color:var(--gold);text-decoration-color:currentColor}
+a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.wrap{max-width:1150px;margin:auto;padding:0 clamp(16px,4vw,48px)}
+header,footer,.meta,.links{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 22px}
+header,footer{padding:18px 0;font-size:.88rem;color:var(--muted)}
+header{border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line);margin:32px 0 10px}
+.meta{justify-content:flex-start;gap:6px 14px;font-variant-numeric:tabular-nums}
+.meta span{color:var(--gold)}
+.hero{display:grid;grid-template-columns:1fr minmax(0,1.12fr);gap:clamp(22px,4vw,58px);align-items:center;padding:36px 0}
+h1,h2,h3{line-height:1.2;text-wrap:balance;color:#f1f6ff;margin:0}
+h1{font-size:clamp(2.2rem,5vw,3.7rem);font-weight:650;letter-spacing:-.045em}
+.hero p{color:#c2d2e2;font-size:1.06rem;margin:14px 0 23px;max-width:40ch}
+.links{justify-content:flex-start;margin-top:14px;font-weight:600}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--line)}
+figcaption{font-size:.85rem;color:var(--muted);margin-top:6px}
+.layout{display:grid;grid-template-columns:196px minmax(0,1fr);gap:clamp(26px,5vw,64px);align-items:start}
+nav{position:sticky;top:20px;display:grid;font-size:.9rem;padding-top:14px;border-top:1px solid var(--line)}
+nav a{display:block;padding:7px 0;text-decoration:none;color:var(--muted)}
+nav b,h2 span{font:600 .82rem/1.4 Consolas,monospace;color:var(--gold);padding-right:10px}
+section{border-top:1px solid var(--line);padding:25px 0 32px;scroll-margin-top:12px}
+section:target h2{color:var(--gold)}
+h2{font-size:clamp(1.2rem,3.5vw,1.55rem);margin-bottom:16px}
+h2 span{vertical-align:.16em}
+h3{font-size:1.04rem;margin:22px 0 8px}
+p{margin:9px 0}
+strong{color:#f7faff}
+.levels{display:flex;flex-wrap:wrap;gap:4px;margin:16px 0}
+.levels span{background:var(--panel);padding:4px 9px;border-top:2px solid var(--c);font:600 .87rem/1.5 Consolas,monospace}
+table{width:100%;border-collapse:collapse;margin:16px 0;text-align:left;font-size:.94rem;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:9px 12px}
+thead th{background:#1d2b39;color:#dceaf5;font-weight:600}
+tbody th{font-weight:500}
+tbody tr:hover,tbody tr:focus-within{background:var(--panel)}
+.phase{table-layout:fixed}
+.phase th:first-child{width:38%}
+.phase td{padding:0}
+.phase td a{display:flex;align-items:center;gap:9px;min-height:50px;padding:6px 12px;font-weight:600}
+.phase td:last-child a:not(:hover,:focus-visible),.phase thead th:last-child{color:var(--green)}
+.phase thead th:nth-child(2){color:var(--blue)}
+.quad{display:inline-grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:1px;width:24px;height:24px;flex-shrink:0;border:1px solid currentColor;background:#3d5266}
+.quad i{background:#0c131d}
+.quad i.on{background:currentColor}
+.period td{text-align:center;width:25%;font-weight:600;color:var(--gold)}
+.period thead th:last-child{text-align:center}
+dl{display:grid;grid-template-columns:minmax(116px,23%) 1fr;margin:14px 0 0}
+dt,dd{margin:0;padding:10px 0;border-top:1px solid var(--line)}
+dt{font-weight:600;color:var(--green);padding-right:12px}
+kbd{display:inline-block;padding:0 5px;background:#192735;border:1px solid #435a70;font:500 .9em/1.55 Consolas,monospace;color:#fff}
+ul{padding-left:1.3em;margin:10px 0}
+li{margin:5px 0}
+li::marker{color:var(--muted)}
+@media(max-width:830px){
+  .layout{grid-template-columns:1fr;gap:12px}
+  nav{position:static;display:flex;flex-wrap:wrap;gap:0 18px;padding:8px 0}
+  nav b{padding-right:5px}
+  .hero{padding:24px 0}
+}
+@media(max-width:660px){
+  .hero{grid-template-columns:1fr}
+  .hero p{margin-bottom:12px}
+  header,footer{font-size:.82rem}
+  table{font-size:.86rem}
+  th,td{padding:9px 5px}
+  .phase td a{gap:5px;padding:6px 4px;font-size:.84rem}
+  .quad{width:19px;height:19px}
+  .phase th:first-child{width:36%}
+  dl{grid-template-columns:1fr}
+  dt{padding-bottom:2px}
+  dd{padding-top:0;border:0}
+  .period td{width:30%}
+}
+</style>
+</head>
+<body id="top">
+<div class="wrap">
+<header>
+  <a href="Zerkalius-issledovanie.html#kvadrotron">← Исследования</a>
+  <div class="meta"><time datetime="2026-12-26">26.12.2026</time><span>Черновик</span></div>
+</header>
+<main>
+  <div class="hero">
+    <div>
+      <h1>Кватроскоп</h1>
+      <p>Две шахматки, от 1 до 512 рядов. Выберите пример, чтобы рассмотреть пирамиду в таблице, проследить ход единицы по кадрам или повернуть фигуру в 3D.</p>
+      <div class="links">
+        <a href="kvadrotron/?v=156">Открыть Кватроскоп I ↗</a>
+        <a href="kvadrotron-quarters/?v=138#xor1">Кватроскоп II · 1 ⊕ 1 ↗</a>
+      </div>
+    </div>
+    <figure>
+      <a href="kvadrotron/?v=156#pyramid256"><img src="kvadrotron/pyramid-256.png" width="991" height="670" alt="Пирамида на 256 рядах с проекциями снизу и справа"></a>
+      <figcaption><a href="kvadrotron/?v=156#pyramid256">Пирамида на 256 рядах</a> · Девять уровней и две проекции</figcaption>
+    </figure>
+  </div>
+  <div class="layout">
+    <nav aria-label="Разделы справки">
+      <a href="#pyramid"><b>01</b>Пирамида</a>
+      <a href="#kvadrotron-phases"><b>02</b>Фазы кадропуска</a>
+      <a href="#playback"><b>03</b>Кадры и циклы</a>
+      <a href="#view"><b>04</b>Таблица и 3D</a>
+      <a href="#quarters"><b>05</b>Кватроскоп II</a>
+      <a href="#levels"><b>06</b>Цвет и вращение</a>
+      <a href="#atlas"><b>07</b>Карта рамок</a>
+    </nav>
+    <article>
+      <section id="pyramid">
+        <h2><span>01</span>Пирамида на 256 рядах</h2>
+        <p>На <a href="kvadrotron/?v=156#pyramid256">первой шахматке</a> одновременно видны девять уровней. Размер рамки на каждом следующем уровне удваивается.</p>
+        <div class="levels" aria-label="Размеры рамок">
+          <span style="--c:#fa7777">1×1</span>
+          <span style="--c:#ff993f">2×2</span>
+          <span style="--c:#ffce5d">4×4</span>
+          <span style="--c:#b9e477">8×8</span>
+          <span style="--c:#72ddaf">16×16</span>
+          <span style="--c:#63d7e6">32×32</span>
+          <span style="--c:#74aff1">64×64</span>
+          <span style="--c:#ab9bf6">128×128</span>
+          <span style="--c:#de9be7">256×256</span>
+        </div>
+        <p>Полосы снизу показывают вид сверху по столбцам, полосы справа — вид по строкам. Число на пересечении полос обозначает размер рамки.</p>
+        <p><strong>Правило нечётности.</strong> Бит равен 1, если внутри рамки нечётное число единиц. Например, две единицы дают 0, три дают 1.</p>
+        <h3>Сравнение с Ромбом‑2</h3>
+        <p>Откройте <a href="../mayatnik/romb-2.html?v=1235&amp;kvgrid=grid">сетку от верхней вершины</a>. Для сравнения с кадром без разметки выберите операцию.</p>
+        <div class="links">
+          <a href="../mayatnik/romb-2.html?v=1235&amp;kvgrid=xor">XOR</a>
+          <a href="../mayatnik/romb-2.html?v=1235&amp;kvgrid=and">AND</a>
+          <a href="../mayatnik/romb-2.html?v=1235&amp;kvgrid=xnor">XNOR</a>
+        </div>
+      </section>
+      <section id="kvadrotron-phases">
+        <h2><span>02</span>Четыре фазы кадропуска</h2>
+        <p>У обеих шахматок по <strong>384 ряда</strong>. На второй шахматке рамка 256×256 занимает ряды 129–384.</p>
+        <p><strong>Правило «Хотя бы 1».</strong> Здесь достаточно одной единицы в рамке. Цвет показывает её положение, нули остаются пустыми. Выберите фазу в столбце нужной шахматки.</p>
+        <table class="phase" aria-label="Фазы кадропуска по шахматкам">
+          <thead><tr><th scope="col">Положение</th><th scope="col">Шахматка 1</th><th scope="col">Шахматка 2</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">1 · Снизу слева</th>
+              <td><a href="kvadrotron/?v=156#phase-1-1" aria-label="Шахматка 1, фаза 1, снизу слева"><span class="quad" aria-hidden="true"><i></i><i></i><i class="on"></i><i></i></span>Фаза 1</a></td>
+              <td><a href="kvadrotron/?v=156#phase-2-1" aria-label="Шахматка 2, фаза 1, снизу слева"><span class="quad" aria-hidden="true"><i></i><i></i><i class="on"></i><i></i></span>Фаза 1</a></td>
+            </tr>
+            <tr><th scope="row">2 · Сверху справа</th>
+              <td><a href="kvadrotron/?v=156#phase-1-2" aria-label="Шахматка 1, фаза 2, сверху справа"><span class="quad" aria-hidden="true"><i></i><i class="on"></i><i></i><i></i></span>Фаза 2</a></td>
+              <td><a href="kvadrotron/?v=156#phase-2-2" aria-label="Шахматка 2, фаза 2, сверху справа"><span class="quad" aria-hidden="true"><i></i><i class="on"></i><i></i><i></i></span>Фаза 2</a></td>
+            </tr>
+            <tr><th scope="row">3 · Снизу справа</th>
+              <td><a href="kvadrotron/?v=156#phase-1-3" aria-label="Шахматка 1, фаза 3, снизу справа"><span class="quad" aria-hidden="true"><i></i><i></i><i></i><i class="on"></i></span>Фаза 3</a></td>
+              <td><a href="kvadrotron/?v=156#phase-2-3" aria-label="Шахматка 2, фаза 3, снизу справа"><span class="quad" aria-hidden="true"><i></i><i></i><i></i><i class="on"></i></span>Фаза 3</a></td>
+            </tr>
+            <tr><th scope="row">4 · Сверху слева</th>
+              <td><a href="kvadrotron/?v=156#phase-1-4" aria-label="Шахматка 1, фаза 4, сверху слева"><span class="quad" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></span>Фаза 4</a></td>
+              <td><a href="kvadrotron/?v=156#phase-2-4" aria-label="Шахматка 2, фаза 4, сверху слева"><span class="quad" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></span>Фаза 4</a></td>
+            </tr>
+          </tbody>
+        </table>
+        <p>В кадропуске клетка делится на четыре позиции. Единица перемещается между ними, исходный ноль остаётся внизу слева. Тонкие рёбра обозначают три свободные позиции.</p>
+        <div class="links">
+          <a href="kvadrotron/?v=156#transfer">Четыре положения единицы</a>
+          <a href="kvadrotron/?v=156#transfer8">Восемь шагов с нулями на пройденных местах</a>
+        </div>
+      </section>
+      <section id="playback">
+        <h2><span>03</span>Кадры и циклы</h2>
+        <p>Откройте <a href="kvadrotron/?v=156#frames">кадропуск на девяти уровнях</a>. Внизу слева выберите длину цикла и нажмите <kbd>▶</kbd>. При переходе в 3D сохранится текущий кадр.</p>
+        <dl>
+          <dt>Один шаг</dt><dd>Нажмите кнопку слева или справа от <kbd>▶</kbd>, чтобы перейти к предыдущему или следующему кадру.</dd>
+          <dt>Выбор кадра</dt><dd>Перетащите ползунок. Плеер остановится на выбранном кадре.</dd>
+          <dt>Сброс <kbd>↺</kbd></dt><dd>Крайняя левая кнопка останавливает плеер и возвращает исходное построение даже на отметке 1. Выбранные ряды, уровни и заливка сохраняются.</dd>
+        </dl>
+        <h3>Период текста на восьми рядах</h3>
+        <p>В таблице и в 3D выберите <a href="kvadrotron/?v=156#alternate8">ход шахматок</a>. В примере <a href="kvadrotron/?v=156#text8">«Текст · Восемь рядов»</a> включите «Текст» под «01». Кватроскоп соберёт цифры 1×1 по строкам, пропуская пустые ячейки. «Проверить цикл» сравнивает полные тексты вместе с переносами строк.</p>
+        <table class="period" aria-label="Период текста в кадрах для вида спереди на восьми рядах">
+          <thead><tr><th scope="col">Ход шахматок · вид спереди</th><th scope="col">Период в кадрах</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Вместе</th><td>4</td></tr>
+            <tr><th scope="row">По очереди</th><td>8</td></tr>
+            <tr><th scope="row">Только первая</th><td>4</td></tr>
+            <tr><th scope="row">Только вторая</th><td>2</td></tr>
+            <tr><th scope="row">Навстречу друг другу</th><td>4</td></tr>
+          </tbody>
+        </table>
+        <a href="kvadrotron/frames8.txt">Все восемь кадров в TXT · Вместе</a>
+      </section>
+      <section id="view">
+        <h2><span>04</span>Таблица и управление в 3D</h2>
+        <p>В таблице колесо меняет масштаб, сохраняя ячейку под курсором. Для редактирования нажмите «Правка» или дважды щёлкните по ячейке. Клавиша <kbd>Esc</kbd> снимает выделение.</p>
+        <h3><a href="kvadrotron/?v=156#origin8">Вид сверху · Начало осей</a></h3>
+        <p>По умолчанию центр вращения расположен в верхнем бите первого ряда.</p>
+        <dl>
+          <dt>Поворот</dt><dd>Тяните внутри круга. Чтобы вращать вид вокруг одной оси, тяните её значок на панели ракурсов.</dd>
+          <dt>Перенос</dt><dd>Тяните за подсвеченный фон, чтобы сдвинуть фигуру вместе с центром. Панель ракурсов перемещается за свободное место внутри её рамки.</dd>
+          <dt>Левый замок</dt><dd>Открывает настройку центра. Задайте X, Y, Z в половинах ребра или потяните центр вдоль оси. Кнопка <kbd>↺</kbd> на панели возвращает центр в начальную точку.</dd>
+          <dt>Правый замок</dt><dd>Фиксирует ракурс и масштаб.</dd>
+          <dt>Прямой вид</dt><dd>Нажмите значок оси на панели ракурсов. Повторное нажатие показывает обратную сторону.</dd>
+        </dl>
+        <p>У каждой оси два равных плеча. От дальнего пересечения с проекцией фигуры до конца плеча остаётся запас в два ребра самого мелкого включённого кубика. Метки ±X, ±Y и ±Z занимают свободные места рядом с осями, если там помещается кнопка.</p>
+      </section>
+      <section id="quarters">
+        <h2><span>05</span>Кватроскоп II · Первый ряд</h2>
+        <p>Откройте <a href="kvadrotron-quarters/?v=138#xor1">пример 1 ⊕ 1 = 0</a>. В третьем кадре две единицы встречаются в общей ячейке перпендикулярных пирамид.</p>
+        <dl>
+          <dt>Грани и плоскости</dt><dd>Нажмите грань малого куба между кольцами для прямого вида. Кнопки X/YZ, Y/XZ и Z/XY под кольцами открывают вид на плоскость. Повторное нажатие показывает обратную сторону.</dd>
+          <dt>Поворот</dt><dd>Тяните кольцо, грань малого куба или боковую подпись X, Y, Z для поворота вокруг одной оси.</dd>
+          <dt>Сдвиг</dt><dd>Тяните за стрелки за пределами колец вдоль X, Y или Z. Когда ось видна с торца, тяните метку ⊙ по вертикали. Во время сдвига <kbd>Esc</kbd> отменяет его.</dd>
+        </dl>
+        <p>Шаг сдвига равен половине ребра самого маленького включённого кубика. Остановки идут от центра к границе и дальше к следующему центру.</p>
+      </section>
+      <section id="levels">
+        <h2><span>06</span>Цвет, вращение и заливка</h2>
+        <h3><a href="kvadrotron/?v=156#rainbow32">3D · Радуга · 32 ряда · Равные шаги</a></h3>
+        <p>Каждый уровень имеет свой оттенок. Нечётные ряды светлее чётных. В группе вращения включите «Шаг» и задайте справа число делений периода симметрии. По умолчанию их 12.</p>
+        <p>Кнопка <kbd>↻</kbd> запускает вращение. Стрелки по краям шкалы вращения и клавиши <kbd>←</kbd> и <kbd>→</kbd> меняют скорость на 1°/с или на один шаг симметрии за кадр.</p>
+        <h3><a href="kvadrotron/?v=156#bits8">3D · Цифры на гранях 1×1 · 8 рядов</a></h3>
+        <p>Включите «01», чтобы увидеть цифры на гранях первого уровня.</p>
+        <ul>
+          <li>Наведите указатель на «1/2» или удерживайте эту кнопку, чтобы выбрать заливку от 0 до 100% для всех уровней.</li>
+          <li>Жёлтый номер меняет обе шахматки выбранного уровня.</li>
+          <li>Синий и зелёный квадраты позволяют настроить каждую шахматку отдельно.</li>
+        </ul>
+      </section>
+      <section id="atlas">
+        <h2><span>07</span>Карта рамок</h2>
+        <p>Откройте <a href="kvadrotron/?v=156#atlas">карту всех 256 размеров рамок</a>. Выберите миниатюру, чтобы рассмотреть этот размер в таблице и 3D.</p>
+        <p>При подсчёте учитывается центр клетки. Центры на левой и верхней границах входят в рамку. Центры на правой и нижней границах остаются снаружи.</p>
+      </section>
+    </article>
+  </div>
+</main>
+<footer>
+  <a href="Zerkalius-issledovanie.html#kvadrotron-pyramids">Другие исследования пирамид</a>
+  <span>Кватроскоп · Справка v0.001</span>
+  <a href="#top">Наверх ↑</a>
+</footer>
+</div>
+</body>
+</html>
