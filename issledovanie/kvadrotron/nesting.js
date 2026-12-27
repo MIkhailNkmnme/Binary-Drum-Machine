@@ -34,6 +34,61 @@ const colors=[null,css.getPropertyValue('--small').trim(),css.getPropertyValue('
 const names=['Центр','Малый','Большой'],axes='XYZ';
 const cube=(size,p=[0,0,0])=>({size,p});
 
+// Сканируем от каждой грани независимо, в координатах модели, без участия камеры.
+// Все границы заданы в полурёбрах. Для смещённых на полребра шахматок
+// переходим на общую мелкую сетку, чтобы не округлять их положение.
+function scanVoidFaces(cubes,{low,high}){
+ let step=2;
+ for(const {p,size} of cubes.keys()){
+  if(p.some((x,i)=>(x-size-low[i])%2)){step=1;break}
+ }
+ const lengths=high.map((x,i)=>(x-low[i])/step);
+ const [nx,ny,nz]=lengths,volume=nx*ny*nz;
+ if(volume>4000000)return null;
+ const strides=[1,nx,nx*ny],flags=new Uint8Array(volume);
+ const occupied=64;
+ for(const {p,size} of cubes.keys()){
+  const [x,y,z]=p.map((x,i)=>(x-size-low[i])/step),side=2*size/step;
+  for(let k=z;k<z+side;k++)for(let j=y;j<y+side;j++){
+   const start=x+nx*j+nx*ny*k;
+   flags.fill(occupied,start,start+side);
+  }
+ }
+ const faces=[],layers=new Map();
+ let total=0,maximum=0;
+ for(let axis=0;axis<3;axis++){
+  const u=(axis+1)%3,v=(axis+2)%3;
+  const n=lengths[axis],width=lengths[u],height=lengths[v];
+  for(const sign of [-1,1]){
+   const mask=1<<faces.length;
+   const counts=new Uint32Array(width*height);
+   let sum=0;
+   for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+    const base=i*strides[u]+j*strides[v],col=j*width+i;
+    let entered=false;
+    // При нечётной глубине обе встречные карты доходят до центрального слоя.
+    for(let d=0;2*d<n;d++){
+     const depth=sign<0?d:n-1-d;
+     const index=base+depth*strides[axis];
+     if(flags[index]===occupied){entered=true;continue}
+     if(!entered)continue;
+     counts[col]++;sum++;
+     if(!flags[index]){
+      // В общей статистике одна позиция учитывается ровно один раз.
+      const y=low[1]+(Math.floor(index/nx)%ny+.5)*step;
+      layers.set(y,(layers.get(y)||0)+1);
+      total++;
+     }
+     flags[index]|=mask;
+    }
+    maximum=Math.max(maximum,counts[col]);
+   }
+   faces.push({axis,sign,u,v,width,height,mask,counts,sum});
+  }
+ }
+ return {faces,step,low,high,strides,flags,layers,total,maximum};
+}
+
 // У каждого поля свой холст, набор кубиков, камера, жесты и хранилище.
 function createPane(pane,prefix,storage){
  const get=id=>pane.querySelector('#'+prefix+id);
@@ -42,10 +97,10 @@ function createPane(pane,prefix,storage){
  let onlyVoids=pyramids&&params.get('voids')==='1';
  let depthOn=pyramids&&!onlyVoids&&params.get('depth')==='1';
  let depthView=null;
- let emptyLayers=new Map(),emptyCount=0,emptyError='',emptyView='';
+ let emptyLayers=new Map(),emptyCount=0,emptyError='',voidGrid=null;
  voidToggle.hidden=depthToggle.hidden=!pyramids;
  if(manual)editor.querySelector('#nest-bounds').after(voidToggle,depthToggle);
- voidToggle.title='Свободные места между первым и последним кубиком по направлению взгляда';
+ voidToggle.title='Шесть карт · пустые клетки после первого кубика до центра с каждой стороны';
  function syncDisplayMode(){
   voidToggle.setAttribute('aria-pressed',String(onlyVoids));
   depthToggle.setAttribute('aria-pressed',String(depthOn));
@@ -441,101 +496,102 @@ function createPane(pane,prefix,storage){
   }
   return [from,to];
  }
- // Луч через центр свободной клетки должен пересекать занятые кубики
- // по обе стороны от неё. Ось с наибольшей компонентой задаёт шаг обхода.
- function calculateVoids(force=false){
-  const direction=basis().map(v=>v[2]);
-  const magnitude=direction.map(Math.abs);
-  const axis=magnitude.indexOf(Math.max(...magnitude)),u=(axis+1)%3,v=(axis+2)%3;
-  const du=direction[u]/direction[axis],dv=direction[v]/direction[axis];
-  const view=[axis,du.toFixed(10),dv.toFixed(10)].join('/');
-  if(!force&&emptyView===view)return false;
-  emptyView=view;
-  emptyLayers=new Map();emptyCount=0;emptyError='';
-  if(!subset.size)return true;
-  const {low,high}=visibleBounds();
-  const origin=shownPieces[0].root.p;
-  const start=low.map((x,i)=>origin[i]+2*Math.ceil((x+1-origin[i])/2));
-  const lengths=high.map((x,i)=>Math.floor((x-1-start[i])/2)+1);
-  const n=lengths[axis],width=lengths[u],height=lengths[v],area=width*height;
-  if(n*area>4000000){
-   emptyError='Слишком большой объём для показа пустот · Сблизьте шахматки';return true;
+ // Выбор грани меняет только камеру. Карты остаются привязаны к осям сборки.
+ const faceKeys=['left','right','top','bottom','back','front'];
+ const faceNames=['Слева','Справа','Сверху','Снизу','Сзади','Спереди'];
+ const facePicker=document.createElement('div');
+ facePicker.className='nest-void-faces';
+ facePicker.setAttribute('role','group');
+ facePicker.setAttribute('aria-label','Карты пустот по граням');
+ facePicker.hidden=true;
+ if(pyramids)voidToggle.after(facePicker);
+ const faceButtons=faceKeys.map((key,i)=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.style.setProperty('--c',axisColors[i>>1]);
+  button.onclick=()=>{
+   [yaw,pitch]=angles.get(key);
+   syncView();paint();save();
+  };
+  facePicker.append(button);
+  return button;
+ });
+ function updateVoidFaces(){
+  voidGrid=onlyVoids&&subset.size?scanVoidFaces(subset,visibleBounds()):null;
+  emptyError=onlyVoids&&subset.size&&!voidGrid?'Слишком большой объём · Сблизьте шахматки':'';
+  emptyLayers=voidGrid?.layers??new Map();
+  emptyCount=voidGrid?.total??0;
+  facePicker.hidden=!voidGrid;
+  if(!voidGrid)return;
+  for(const [i,{axis,sign,sum}] of voidGrid.faces.entries()){
+   const button=faceButtons[i],label=(sign<0?'−':'+')+axes[axis];
+   button.textContent=label+' · '+sum;
+   button.title=faceNames[i]+' · '+label+' · Пустот на карте '+sum;
+   button.setAttribute('aria-label',button.title);
   }
-  // Биты 1 и 2 — попадание в куб с каждой стороны. Бит 4 исключает
-  // занятые места, включая частичное перекрытие при сдвиге на полребра.
-  const flags=new Uint8Array(n*area);
-  const eps=1e-9,au=Math.abs(du),av=Math.abs(dv);
-  for(const {p} of subset.keys()){
-   const a=(p[axis]-start[axis])/2,b=(p[u]-start[u])/2,c=(p[v]-start[v])/2;
-   for(let k=Math.floor(a);k<=Math.ceil(a);k++){
-    if(k<0||k>=n)continue;
-    for(let y=Math.floor(c);y<=Math.ceil(c);y++)for(let x=Math.floor(b);x<=Math.ceil(b);x++){
-     if(x>=0&&x<width&&y>=0&&y<height)flags[k*area+y*width+x]=4;
-    }
-   }
-   for(let k=0;k<n;k++){
-    if(k===a)continue;
-    const cx=b+(k-a)*du,cy=c+(k-a)*dv;
-    const x0=Math.max(0,Math.floor(cx)),x1=Math.min(width-1,Math.ceil(cx));
-    const y0=Math.max(0,Math.floor(cy)),y1=Math.min(height-1,Math.ceil(cy));
-    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-     // Строго внутри проекции куба. Касание его ребра или угла не закрывает луч.
-     const xDist=2*(x-cx),yDist=2*(y-cy);
-     if(Math.abs(xDist)>=1+au-eps||Math.abs(yDist)>=1+av-eps)continue;
-     if(au+av>eps&&Math.abs(xDist*dv-yDist*du)>=(au+av)*(1-eps))continue;
-     flags[k*area+y*width+x]|=k<a?1:2;
-    }
-   }
-  }
-  for(let index=0;index<flags.length;index++){
-   if(flags[index]!==3)continue;
-   const p=start.slice();
-   p[axis]+=2*Math.floor(index/area);
-   p[u]+=2*(index%width);
-   p[v]+=2*Math.floor((index%area)/width);
-   if(!emptyLayers.has(p[1]))emptyLayers.set(p[1],[]);
-   emptyLayers.get(p[1]).push(p);
-   emptyCount++;
-  }
-  return true;
- }
- // При вращении чаще всего меняются только числа пустот, а сама
- // раскладка слоёв и статистика шахматок остаются прежними.
- function syncVoidCounts(){
-  const known=new Set(layerYs);
-  if([...emptyLayers.keys()].some(y=>!known.has(y))||
-     (spatialLayers&&layerYs.some((y,i)=>!rowAvailable[i+1]&&!emptyLayers.has(y)))){
-   syncPyramidStats(active);
-   return;
-  }
-  for(const [i,y] of layerYs.entries()){
-   const cell=statsBody.rows[i].lastElementChild;
-   const value=String(emptyLayers.get(y)?.length||0);
-   if(cell.textContent!==value)cell.textContent=value;
-  }
-  stats.querySelector('[data-void-total]').textContent=emptyError?'':' · Пустот '+emptyCount;
  }
  function drawVoids(layerY){
-  const {project,vectors,w,h,unit}=scene,blocks=[];
-  for(const [y,layer] of emptyLayers){
-   if(layerY!==undefined&&y!==layerY)continue;
-   for(const p of layer){
-    const [x,sy,depth]=project(p);
-    if(x<-2*unit||sy<-2*unit||x>w+2*unit||sy>h+2*unit)continue;
-    blocks.push({p,depth});
+  if(!voidGrid)return;
+  const {project,vectors,unit,w,h}=scene;
+  const {faces,low,high,step,maximum,flags,strides}=voidGrid;
+  const slice=layerY===undefined?null:(layerY-low[1])/step-.5;
+  const size=step*unit;
+  const colors=['#203040','#694322','#945521','#bb6c20','#da8d31','#f4b64f','#ffdc83'];
+  ctx.save();
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const [faceIndex,face] of faces.entries()){
+   const {axis,sign,u,v,width,height,counts,mask}=face;
+   const facing=sign*vectors[axis][2]/unit;
+   faceButtons[faceIndex].setAttribute('aria-pressed',String(facing>1-1e-8));
+   if(facing<=1e-8)continue;
+   const origin=low.slice();
+   origin[axis]=sign>0?high[axis]:low[axis];
+   const [ox,oy]=project(origin);
+   const ux=step*vectors[u][0],uy=step*vectors[u][1];
+   const vx=step*vectors[v][0],vy=step*vectors[v][1];
+   // При наведении на строку статистики показываем только вклад её слоя Y.
+   const value=(i,j)=>{
+    if(slice===null)return counts[j*width+i];
+    if(!Number.isInteger(slice))return 0;
+    if(axis!==1)return (u===1?i:j)===slice?counts[j*width+i]:0;
+    if(slice<0||slice>=(high[1]-low[1])/step)return 0;
+    const index=i*strides[u]+j*strides[v]+slice*strides[1];
+    return flags[index]&mask?1:0;
+   };
+   ctx.save();
+   ctx.transform(ux,uy,vx,vy,ox,oy);
+   ctx.fillStyle=colors[0];ctx.fillRect(0,0,width,height);
+   for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+    const count=value(i,j);
+    if(!count)continue;
+    ctx.fillStyle=colors[1+Math.round(5*count/maximum)];
+    ctx.fillRect(i,j,1,1);
    }
-  }
-  blocks.sort((a,b)=>a.depth-b.depth);
-  ctx.save();ctx.lineJoin='round';ctx.strokeStyle='#392914';ctx.lineWidth=clamp(unit*.08,.35,1.4);
-  for(const {p} of blocks){
-   const vertices=Array.from({length:8},(_,m)=>project(p.map((v,i)=>v+(m&(1<<i)?1:-1))));
-   for(let i=0;i<3;i++){
-    const depth=vectors[i][2];
-    if(Math.abs(depth)<1e-8)continue;
-    const side=depth>0?1<<i:0,j=1<<((i+1)%3),k=1<<((i+2)%3);
-    const face=path([side,side|j,side|j|k,side|k].map(n=>vertices[n]),true);
-    ctx.fillStyle=['#e6a04b','#ffe29a','#ffbf61'][i];
-    ctx.fill(face);ctx.stroke(face);
+   ctx.restore();
+   const corners=[[ox,oy],[ox+ux*width,oy+uy*width],
+    [ox+ux*width+vx*height,oy+uy*width+vy*height],[ox+vx*height,oy+vy*height]];
+   if(size*facing>=4){
+    ctx.beginPath();
+    for(let i=1;i<width;i++){
+     ctx.moveTo(ox+ux*i,oy+uy*i);ctx.lineTo(ox+ux*i+vx*height,oy+uy*i+vy*height);
+    }
+    for(let j=1;j<height;j++){
+     ctx.moveTo(ox+vx*j,oy+vy*j);ctx.lineTo(ox+vx*j+ux*width,oy+vy*j+uy*width);
+    }
+    ctx.strokeStyle='#0b151f';ctx.lineWidth=1;ctx.stroke();
+   }
+   ctx.strokeStyle=axisColors[axis];ctx.lineWidth=1.5;ctx.stroke(path(corners,true));
+   // Подписи остаются горизонтальными даже при повороте карты.
+   const room=Math.abs(ux*vy-uy*vx)/Math.max(Math.hypot(ux,uy),Math.hypot(vx,vy));
+   const font=Math.min(26,Math.floor(room*Math.min(.8,1.16/String(maximum).length)));
+   if(font<7)continue;
+   ctx.font='bold '+font+'px "Segoe UI",sans-serif';
+   for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+    const x=ox+(i+.5)*ux+(j+.5)*vx,y=oy+(i+.5)*uy+(j+.5)*vy;
+    if(x<-size||x>w+size||y<-size||y>h+size)continue;
+    const count=value(i,j);
+    ctx.fillStyle=!count?'#92aaba':count/maximum>.45?'#211a0b':'#fff4df';
+    ctx.fillText(String(count),x,y);
    }
   }
   ctx.restore();
@@ -1000,13 +1056,13 @@ function createPane(pane,prefix,storage){
   }
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   if(onlyVoids){
-   if(calculateVoids())syncVoidCounts();
    const y=layerYs[previewRow-1];
    drawVoids(y);
    if(axesOn)drawPyramidAxes();
+   const units=voidGrid?.step===1?' · Шаг ½ ребра':'';
    buildInfo.textContent=' · '+(emptyError||(previewRow?
-    'Y '+half(y)+' · Внутренних пустот '+(emptyLayers.get(y)?.length||0)+' из '+emptyCount:
-    emptyCount?'Внутренних пустот '+emptyCount:'Внутренних пустот нет'));
+    'Y '+half(y)+' · Пустот '+(emptyLayers.get(y)||0)+' из '+emptyCount:
+    'Пустот без повторов '+emptyCount)+units);
    canvas.setAttribute('aria-label',get('info').textContent);
    return;
   }
@@ -1417,8 +1473,8 @@ function createPane(pane,prefix,storage){
    rows.append(tr);
   }
   if(onlyVoids){
-   cell(head,'Пустоты','#ffd078','col');
-   [...rows.children].forEach((tr,i)=>cell(tr,emptyLayers.get(layerYs[i])?.length||0,'#ffd078'));
+   cell(head,voidGrid?.step===1?'Пустоты ½':'Пустоты','#ffd078','col');
+   [...rows.children].forEach((tr,i)=>cell(tr,emptyLayers.get(layerYs[i])||0,'#ffd078'));
   }
   const changed=statsBody.rows.length!==count;
   statsBody.replaceChildren(rows);
@@ -1429,9 +1485,8 @@ function createPane(pane,prefix,storage){
   summary.textContent='Статистика '+buildTitle.textContent+' · '+total+' куб. · Пересечений '+sharedCount;
   if(onlyVoids){
    const totalVoids=document.createElement('span');
-   totalVoids.dataset.voidTotal='';
    totalVoids.style.color='#ffd078';
-   totalVoids.textContent=emptyError?'':' · Пустот '+emptyCount;
+   totalVoids.textContent=emptyError?'':' · Пустот без повторов '+emptyCount+(voidGrid?.step===1?' · Шаг ½':'');
    summary.append(totalVoids);
   }
   for(const p of pairs){
@@ -1600,11 +1655,11 @@ function createPane(pane,prefix,storage){
   common.hidden=base?.kind!=='quad'||(!base.fill&&base.branches!==5)||
    ![[2,3],[4,5]].some(([a,b])=>shownPieces.includes(pieces[a])&&shownPieces.includes(pieces[b]));
   if(pyramids){
-   hint.textContent=onlyVoids?'Между первым и последним кубиком по направлению взгляда · Наведите на строку для просмотра слоя':
+   hint.textContent=onlyVoids?'От первого кубика до центра · Число в ячейке — пустоты по глубине · Наведите на ряд для среза':
     'Галочки выделяют слои и шахматки · Тяните для поворота · Колесо для масштаба';
    depthView=null;
    if(depthOn)hint.textContent='0/1 работает только с шести сторон · Голубые кнопки переключают прямые виды';
-   if(onlyVoids)calculateVoids(true);
+   updateVoidFaces();
    syncPyramidStats(base);
    return;
   }

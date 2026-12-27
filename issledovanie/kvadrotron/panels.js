@@ -190,7 +190,7 @@
   const captions={
     'sq-step':['½ стороны','Без перекр.','Свой шаг'],
     'sq-rule':['Хотя бы 1','Нечёт.','≥ ½'],
-    'color-mode':['Исходная','ЧБ-серая','Своя'],
+    'color-mode':{rainbow:'Радуга'},
     'color-board':['1 · Нечёт.','2 · Чёт.']
   };
   for(const field of host.querySelectorAll('#controls-settings select,#sq-table-ranges select')){
@@ -216,7 +216,7 @@
       const button=document.createElement('button');
       button.type='button';button.className='btn';
       button.setAttribute('aria-label',title+' · '+option.text);
-      button.textContent=captions[id]?.[i]??(id==='color-size'?option.value:
+      button.textContent=captions[id]?.[id==='color-mode'?option.value:i]??(id==='color-size'?option.value:
         range?option.text.replace('–','–\n'):option.text);
       button.onclick=()=>{
         if(field.selectedIndex===i)return;
@@ -300,7 +300,9 @@
       fieldAtBottom?bottomSpace+4:0);
     const right=railWidth('right');
     const room=host.clientHeight-top-lower;
-    host.style.setProperty('--field-top',(room>=64?top:header)+'px');
+    // Если места мало, сначала освобождаем нижний отступ, сохраняя вершину под панелью.
+    const keepTop=room>=64||kvCatalog.classic&&host.clientHeight-top>=64;
+    host.style.setProperty('--field-top',(keepTop?top:header)+'px');
     host.style.setProperty('--field-bottom',(room>=64?lower:0)+'px');
     host.style.setProperty('--field-left',railWidth('left')+'px');
     host.style.setProperty('--field-right',(right<host.clientWidth/2?right:38)+'px');
@@ -699,6 +701,10 @@
           x=Number(buttons.value)>32?0:Math.max(0,Math.round(free/2));
         }
         x=Math.max(34,x);y=Math.max(32,y);
+        // Кнопка примыкает к панели сверху слева и тоже занимает место.
+        if(kvCatalog.classic&&anchor&&!anchor.hidden&&x-anchor.offsetWidth<titleEnd){
+          y=Math.max(y,fieldTitle.offsetTop+fieldTitle.offsetHeight+anchor.offsetHeight+4);
+        }
         for(const previous of topPanels.slice(0,topIndex)){
           if(docked(previous))y=Math.max(y,previous.offsetTop+previous.offsetHeight+4);
           else if(previous.hidden){
@@ -758,7 +764,13 @@
           const w=host.clientWidth-anchor.offsetWidth,h=host.clientHeight-anchor.offsetHeight;
           // В старых раскладках у скрытых групп ещё нет координат кнопок.
           const slot=panels.indexOf(panel);
-          placeButton(w*(pos.bx??0),pos.by==null?Math.min(h,34+slot*(anchor.offsetHeight+2)):h*pos.by);
+          const x=w*(pos.bx??0);
+          let y=pos.by==null?Math.min(h,34+slot*(anchor.offsetHeight+2)):h*pos.by;
+          // После сужения окна старая позиция свёрнутой кнопки может попасть на заголовок.
+          if(kvCatalog.classic&&topPanel&&x<fieldTitle.offsetLeft+fieldTitle.offsetWidth&&y+anchor.offsetHeight>fieldTitle.offsetTop){
+            y=Math.min(h,Math.max(y,fieldTitle.offsetTop+fieldTitle.offsetHeight+4));
+          }
+          placeButton(x,y);
         }
         return;
       }

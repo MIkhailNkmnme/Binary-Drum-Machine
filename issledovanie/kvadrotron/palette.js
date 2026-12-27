@@ -47,7 +47,7 @@ const kvPalette=(()=>{
    }
   }
  }
- mode.value=Object.hasOwn(presets,saved.mode)?saved.mode:kvCatalog.classic?'original':'rainbow';
+ mode.value=Object.hasOwn(presets,saved.mode)?saved.mode:'rainbow';
  size.value=levels.includes(Number(saved.size))?saved.size:2;
  board.value=saved.board==='2'?'2':'1';
  let part=Object.hasOwn(parts,saved.part)?saved.part:'frame';

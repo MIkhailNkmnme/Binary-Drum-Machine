@@ -1,4 +1,4 @@
-// Кватроскоп v0.139 · таблица и пространственные проекции.
+// Кватроскоп v0.144 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -235,8 +235,24 @@ function paintSelection(selected){
   el.toggleAttribute('data-cursor',rowCursor===i+1);
  }
 }
+const quickRows=host.querySelector('#sq-quick-count');
+const rowMinus=host.querySelector('#sq-row-minus'),rowPlus=host.querySelector('#sq-row-plus');
+if(quickRows){
+ rowMinus.onclick=()=>resizeRows(rowLimit-1);
+ rowPlus.onclick=()=>resizeRows(rowLimit+1);
+ quickRows.onfocus=()=>quickRows.select();
+ quickRows.onchange=()=>resizeRows(quickRows.valueAsNumber);
+ quickRows.onkeydown=e=>{
+  if(e.key==='Escape')quickRows.value=rowLimit;
+  if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();quickRows.blur()}
+ };
+ quickRows.onblur=()=>{quickRows.value=rowLimit};
+}
 function showRowCount(n){
  rowInput.value=n;
+ if(quickRows){
+  quickRows.value=n;rowMinus.disabled=n<=1;rowPlus.disabled=n>=512;
+ }
  if(rowSlider.children.length!==n){
   const batch=document.createDocumentFragment();
   for(let i=1;i<=n;i++){
@@ -374,7 +390,7 @@ host.addEventListener('pointerdown',e=>{
  e.preventDefault();
  if(secondTap)cancelRowClick();
  if(document.activeElement!==field&&host.contains(document.activeElement))document.activeElement.blur();
- const min=Number(field.min),max=field===rowInput?rowPresets[rowPresets.length-1]:Number(field.max),step=Number(field.step)||1;
+ const min=Number(field.min),max=!classic&&field===rowInput?rowPresets.at(-1):Number(field.max),step=Number(field.step)||1;
  const value=Number.isFinite(field.valueAsNumber)?field.valueAsNumber:min;
  numberDrag={field,id:e.pointerId,x:e.clientX,y:e.clientY,axis:null,unit:e.pointerType==='touch'?8:5,
   original:field.value,min,max,step,secondTap,start:Math.min(max,Math.max(min,Math.round(value)))};
@@ -445,9 +461,16 @@ function resizeRows(n){
  if(!Number.isInteger(n)||n<1||n>512||n===rowLimit){
   showRowCount(rowLimit);return;
  }
- if(!viewLocked)viewScale=lastFitScale=0;
+ if(!viewLocked){
+  viewScale=lastFitScale=0;
+  if(classic){magnify=1;centerField(pan3,false)}
+ }
  zx+=n-mid;
  dimensions(n,rowFilter?[...rowFilter]:null);
+ if(classic&&zoom){
+  centerField(pan2);zx=mid;zy=0;
+  zoom=tableFitZoom();zoomUI();
+ }
  syncFrames();build();save();
 }
 // Старые ключи 256-рядной пирамиды сохраняются. Новые столбцы адресуем от оси.
@@ -551,16 +574,18 @@ function boardStep(phase,step=frameStep){
 const quarterAt=step=>(step%4+4)%4;
 const framePosition=phase=>allFrames?quarterAt(boardStep(phase)):0;
 const framePair=()=>framePosition(1)+4*framePosition(2);
-const bitSpan=size=>size===1&&!allFrames?1:size/2;
-// В исходном «Кресте» v0.076 ребро равно половине размера рамки на всех уровнях.
-// Прямой вид XY всегда повторяет квадрат бита, включая целую исходную ячейку.
-const crossEdge=size=>classic?size/2:bitSpan(size);
-const cubeEdge=size=>shape==='single'?bitSpan(size):crossEdge(size);
+// В Кватроскопе I бит с первого показа занимает одну из четырёх четвертей.
+// У Кватроскопа II осталась исходная целая единица до запуска кадров.
+const bitSpan=size=>!classic&&size===1&&!allFrames?1:size/2;
+const crossEdge=bitSpan;
+const cubeEdge=bitSpan;
 const unitFramesOn=()=>!classic&&!allFrames;
 // В модели «Четверти» вначале есть только единица в нижней левой четверти.
 // Нули следа появляются лишь в посещённых четвертях.
 // Сначала собираем все назначения одного уровня, затем выводим результат.
 function frameWriter(size,span,showZeros,draw){
+ // Шаг 0 в I содержит только единицы. Значения исходной таблицы не стираем.
+ if(classic&&(!allFrames||frameStep===0))showZeros=false;
  const plans=[null,...[1,2].map(phase=>{
   const position=framePosition(phase),step=boardStep(phase);
   const trail=allFrames&&showZeros?quarters.filter((q,i)=>i!==position&&
@@ -595,7 +620,10 @@ function frameWriter(size,span,showZeros,draw){
 const initialFrameMode=kvCatalog.initial?.build.modelContent.allFrames===true;
 function setFrameMode(on){
  if(allFrames===on)return;
- if(on&&mode!=='grid'&&cubeView())keepViewScale();
+ if(on&&mode!=='grid'&&cubeView()){
+  if(!classic)keepViewScale();
+  else if(!viewLocked&&!spin&&magnify===1)viewScale=0;
+ }
  allFrames=on;
  // Число кубов на оси достроенной пирамиды зависит от режима XOR.
  branches=branches.map(layer=>branchLayer(layer.spec));
@@ -655,7 +683,7 @@ function seekFrame(step,drag=false){
  setFrameMode(true);frameStep=step;displayFrame(first);save(drag);
 }
 // Перемотка на отметку 1 остаётся в кадропуске. Сброс возвращает
-// исходную геометрию и нулевые кубики даже на этой же отметке.
+// начальное состояние. В I на нулевом шаге остаются только единицы.
 frameReset.onclick=()=>{
  stopStrobe();
  frameStep=0;
@@ -1413,13 +1441,16 @@ plane.className='sq-frames';plane.setAttribute('aria-hidden','true');
 const unitPlane=plane.cloneNode(false);
 const underlay=document.createElement('div');
 underlay.className='sq-frames sq-underlay';underlay.setAttribute('aria-hidden','true');
+function gridHeaderWidth(){
+ return hideLeft?0:34+Number(grid.dataset.crossWidth||0);
+}
 function visibleBand(){
  if(!plane.isConnected||!plane.querySelector('.wide-bit'))return;
  const panel=grid.children[0].children[1];
  const unit=cells[width+mid].getBoundingClientRect().width;
  const x=scroller.scrollLeft-(hideLeft||panel.classList.contains('pinned')?0:width*unit);
  plane.style.setProperty('--view-l',x+'px');
- plane.style.setProperty('--view-r',(scroller.scrollLeft+scroller.clientWidth-(hideLeft?0:34+width*unit))+'px');
+ plane.style.setProperty('--view-r',(scroller.scrollLeft+scroller.clientWidth-(hideLeft?0:gridHeaderWidth()+width*unit))+'px');
 }
 scroller.addEventListener('scroll',visibleBand,{passive:true});
 // Use the same sRGB values as the palette editor when CSS cannot mix colours.
@@ -1490,9 +1521,9 @@ function clipTableRows(){
  const clip=!rowFilter?'':points.length?'polygon('+points.join(',')+')':'inset(100%)';
  plane.style.clipPath=underlay.style.clipPath=clip;
 }
-let tableStrips=[],editorFrame=0,tableVolume=null;
+let tableStrips=[],editorFrame=0,tableVolume=null,rowCrossCache=null;
 function renderFrames(keepGeometry=false){
- tableStrips=[];editorFrame=frameStep;tableVolume=null;
+ tableStrips=[];editorFrame=frameStep;tableVolume=rowCrossCache=null;
  grid.toggleAttribute('data-solid',solidBits);
  grid.toggleAttribute('data-frames',allFrames);
  clipTableRows();
@@ -1577,6 +1608,7 @@ function renderFrames(keepGeometry=false){
  }
  underlay.replaceChildren(fills);
  plane.replaceChildren(batch,digits);
+ if(classic&&mode==='grid'&&!zoom)renderRowCrosses();
  visibleBand();
  overview.querySelector('svg[role=img]').replaceChildren(...paths);
 }
@@ -2282,7 +2314,7 @@ function makeLayers(layout,count,method,masks,boards){
  return list;
 }
 // Та же выборка рамок и тот же вывод битов, что в таблице. Для каждого
-// квадрата [x,x+s) × [y,y+s) берём его центр, у всех уровней Z=0.
+// выведенного бита берём центр его четверти. В прямом 3D у всех уровней Z=0.
 // Пустые места не порождают кубы. Совпадения разных размеров сохраняем.
 function writeTableBits(size,boxes,count,hidden,draw,wash){
  const span=bitSpan(size);
@@ -2295,12 +2327,10 @@ function writeTableBits(size,boxes,count,hidden,draw,wash){
  }
  output.finish();
 }
-function volumeFromTable(){
- const key=[allFrames,frameStep,walk,solidBits,markMask,marksOnly,...tableHidden].join('/');
- if(tableVolume?.key===key)return tableVolume;
+function tableLayers(masks,boards){
  const count=sourceCounts(),layers=[];
  for(const [i,size] of sizes.entries()){
-  const mask=visibleMask(i);
+  const mask=masks[i]&boards&phasesFor(size);
   if(!(mask&~tableHidden[i]))continue;
   const span=bitSpan(size),cubes=[];
   writeTableBits(size,squares(size,mask,0,rowLimit),count,tableHidden[i],(x,y,phase,bit)=>{
@@ -2310,6 +2340,12 @@ function volumeFromTable(){
   });
   if(cubes.length)layers.push({size,dots:cubes,cubes,partId:0,single:true});
  }
+ return layers;
+}
+function volumeFromTable(){
+ const key=[allFrames,frameStep,walk,solidBits,markMask,marksOnly,...tableHidden].join('/');
+ if(tableVolume?.key===key)return tableVolume;
+ const layers=tableLayers(frameMasks,layerMask);
  // «0» отмечает все исходные ячейки, включая пустые. Эти точки
  // остаются отдельными от кубиков и не участвуют в подсчёте битов.
  const centers=[],mask=tableMarkMask();
@@ -2323,7 +2359,20 @@ function volumeFromTable(){
  tableVolume={key,layers,centers};
  return tableVolume;
 }
+// Для креста используем те же готовые строки, включая следы и совпадения
+// кадропуска. Стенки получают общий бит на пересечении ровно один раз.
+function wallsFromTable(layers){
+ return layers.map(({size,dots})=>{
+  const groups=[[],[],[],[]];
+  for(const d of dots)groups[2*(d.phase-1)+d.bit].push(d);
+  return {size,dots,groups};
+ });
+}
 function spatialData(){
+ if(classic){
+  const table=volumeFromTable();
+  return table.walls??=wallsFromTable(table.layers);
+ }
  if(!volumeData)volumeData=makeLayers(frameLayout(),sourceCounts(),rule.value,frameMasks,layerMask);
  return volumeData;
 }
@@ -2344,7 +2393,7 @@ function reflectionFor(layers){
    const radius=cubeEdge(layer.size)*(Math.abs(a)+Math.abs(b)+Math.abs(c))/2;
    for(const p of layer.cubes){
     let edge=planeEdge*(a*p.x+b*p.y+c*p.z)+radius;
-    if(allFrames&&!layer.unitBlock){
+    if(!classic&&allFrames&&!layer.unitBlock){
      // По горизонтали и вертикали берём границы всех четырёх положений.
      const dy=p.lower?1:-1;
      edge+=layer.size/4*(planeEdge*b*dy+Math.abs(b)+Math.abs(a-c));
@@ -2387,7 +2436,7 @@ function unitBlockLayer(source){
 }
 function extendLayer(layer){
  if(growDown&&layer.dots.length)layer=extendDown(layer);
- if(allFrames&&layer.size===1)layer=unitBlockLayer(layer);
+ if(!classic&&allFrames&&layer.size===1)layer=unitBlockLayer(layer);
  crossCells(layer);
  return layer;
 }
@@ -2408,9 +2457,9 @@ function construct(original){
  if(assembly?.source===original&&assembly.slot===slot&&assembly.faceBits===faceBits)return assembly.list;
  const list=original.map(extendLayer);
  if(reflect&&mirrorBits&&mirrorBoards){
-  const layout=frameLayout();
-  const copies=makeLayers(layout,sourceCounts(),rule.value,
-    mirrorMasks,mirrorBoards).map(extendLayer);
+  const mirror=classic?wallsFromTable(tableLayers(mirrorMasks,mirrorBoards)):
+   makeLayers(frameLayout(),sourceCounts(),rule.value,mirrorMasks,mirrorBoards);
+  const copies=mirror.map(extendLayer);
   const transform=reflectionFor(list.concat(copies));
   for(const layer of copies){
    const cubes=[];
@@ -2434,7 +2483,7 @@ let placements=[],fieldParts=new Map(),partId=0,partsOpen=false;
 const placedCache=new WeakMap();
 function placedLayer(source,id,phase){
  const [ix,iy,iz]=placements[id],lower=id===2||id===3;
- const moving=allFrames&&!source.branch&&!source.unitBlock;
+ const moving=!classic&&allFrames&&!source.branch&&!source.unitBlock;
  const frame=moving?framePosition(phase||1):0;
  let cache=placedCache.get(source);
  if(!cache){cache=new Map();placedCache.set(source,cache)}
@@ -2473,7 +2522,7 @@ function placedLayers(original,main){
  function add(source,id,phase=0){
   // Каждой шахматке нужен свой перенос только при разных позициях.
   // Гашение общих ячеек происходит после обоих переносов в xorFrames.
-  if(!phase&&!source.branch&&!source.unitBlock&&framePosition(1)!==framePosition(2)){
+  if(!classic&&!phase&&!source.branch&&!source.unitBlock&&framePosition(1)!==framePosition(2)){
    add(source,id,1);add(source,id,2);return;
   }
   const layer=placedLayer(source,id,phase);
@@ -2501,7 +2550,9 @@ function placedLayers(original,main){
 const parityCache=new WeakMap(),partParityCache=new WeakMap();
 const cell3D=(size,x,y,z)=>size+':'+x+','+y+','+z;
 function xorFrames(layers,cache){
- if(!allFrames||!layers.length)return layers;
+ if(!allFrames||!layers.length||classic&&frameStep===0)return layers;
+ // Между двумя стенками одной исходной пирамиды повторного XOR нет.
+ if(classic&&layers.every(layer=>layer.partId===0))return layers;
  const first=layers[0];
  // Общий столбец одной пары уже объединён в crossCells. После переноса
  // и отражения проверяем также совпадения между разными построениями.
@@ -2528,7 +2579,7 @@ function xorFrames(layers,cache){
    if(!shownPoint(d))continue;
    const key=cell3D(layer.size,d.x,d.y,d.z);
    if(odd.get(key)===d)cubes.push(d);
-   else if(layer.unitBlock&&!odd.has(key)&&!placed.has(key)){
+   else if((classic||layer.unitBlock)&&!odd.has(key)&&!placed.has(key)){
     if(d.bit===null&&occupied.has(key))continue;
     // Ноль на месте погашенных единиц, пустота остаётся пустотой.
     placed.add(key);
@@ -2651,12 +2702,15 @@ function scheduleSpace(){
 }
 // На уровне 1×1 координаты уже относятся к центрам кубиков.
 function crossX(layer,d){
- if(layer.single)return d.x;
+ if(layer.single||classic&&!layer.branch)return d.x;
  return d.x+(layer.size===1&&(!allFrames||layer.branch||layer.unitBlock)?0:layer.size/4);
 }
-// Исходные стенки всех уровней лежат на Z=0 и X=0.
-// Четверти первого уровня получают свою ось только в кадропуске.
-const crossColumn=layer=>layer.unitBlock?-1/4:0;
+// Обе стенки проходят через центр нижней левой четверти своей рамки.
+// Меняются координаты бита в стенке, сами плоскости остаются неподвижными.
+function crossColumn(layer){
+ if(classic&&!layer.single&&!layer.branch)return -layer.size/4;
+ return layer.unitBlock?-1/4:0;
+}
 function crossPoint(layer,arm,x,y){
  const column=crossColumn(layer);
  return arm?[column,y,-x]:[x,y,-column];
@@ -2666,16 +2720,117 @@ function crossCells(layer){
  const cubes=[];
  const column=crossColumn(layer);
  for(const d of layer.dots){
-  if(showOnesOnBlack(layer.size)&&!layer.unitBlock&&!d.bit)continue;
+  if(!classic&&showOnesOnBlack(layer.size)&&!layer.unitBlock&&!d.bit)continue;
   const x=crossX(layer,d);
-  // Исходную единицу на двух стенках берём один раз. При кадропуске действует XOR.
+  // В I общий бит уже взят из строки таблицы. В II действует XOR общих четвертей.
   // Пустая четверть остаётся каркасом, 0 ⊕ 0 и 1 ⊕ 1 дают ноль.
   const shared=layer.unitBlock&&x===column;
   const bit=shared&&d.bit!==null?0:d.bit;
   cubes.push({x,y:d.y,z:-column,phase:d.phase,bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower});
-  if(x!==column||(!layer.unitBlock&&allFrames))cubes.push({x:column,y:d.y,z:-x,phase:d.phase,bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower});
+  if(x!==column||(!classic&&!layer.unitBlock&&allFrames))cubes.push({x:column,y:d.y,z:-x,phase:d.phase,bit,sourceBit:d.sourceBit,band:d.band,lower:d.lower});
  }
  return layer.cubes=cubes;
+}
+// Сечения исходного креста уровня 2. Как в камере «Сверху», +X идёт
+// вправо, +Z вниз. Одна общая ячейка входит в обе строки осей.
+function showRowCrosses(){
+ return classic&&!hideLeft&&!marksOnly&&!!(visibleMask(1)&~tableHidden[1]);
+}
+function crossRows(){
+ if(rowCrossCache?.step===frameStep)return rowCrossCache.rows;
+ const rows=new Map();
+ const [layer]=tableLayers([0,frameMasks[1]],layerMask);
+ if(layer){
+  const origin=crossColumn({size:2});
+  for(const d of crossCells({size:2,dots:layer.dots})){
+   const r=d.band.first;
+   let row=rows.get(r);
+   if(!row)rows.set(r,row={radius:0,x:new Map(),z:new Map()});
+   const x=d.x-origin,z=d.z+origin;
+   row.radius=Math.max(row.radius,Math.abs(x),Math.abs(z));
+   if(z===0)row.x.set(x,d);
+   if(x===0)row.z.set(z,d);
+  }
+ }
+ rowCrossCache={step:frameStep,rows};
+ return rows;
+}
+function paintRowCross(ctx,row,x,y,w,h,rowHeight=h){
+ const icon=Math.min(w*.25,rowHeight),col=(w-icon)/2,cy=y+h/2;
+ ctx.save();
+ ctx.fillStyle='#172635';ctx.fillRect(x,y,w,h);
+ ctx.fillStyle='#304556';
+ for(const dx of [icon,icon+col])ctx.fillRect(x+dx,y,1,h);
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ if(!row){
+  ctx.fillStyle='#afd6f5';ctx.font=kvFonts.canvas(Math.max(1,Math.min(12,h*.55)),600);
+  for(const [i,label] of ['X →','Z ↓'].entries())ctx.fillText(label,x+icon+(i+.5)*col,cy,col-2);
+  ctx.fillText(icon>=36?'2 · XZ':'2',x+icon/2,cy,icon);
+  ctx.restore();return;
+ }
+ // В первых рядах сохраняем общий шаг, чтобы был виден рост креста.
+ const radius=Math.max(row.radius,Math.min(rowLimit-1,5)),n=2*radius+1,cx=x+icon/2;
+ const unit=Math.max(1,icon-4)/n,slot=(col-4)/n;
+ ctx.fillStyle='#476175';
+ const length=unit*(2*row.radius+1);
+ ctx.fillRect(cx-length/2,cy-.5,length,1);
+ ctx.fillRect(cx-.5,cy-length/2,1,length);
+ for(const [i,axis] of [row.x,row.z].entries()){
+  const start=x+icon+col*i+2;
+  if(slot>=6&&h>=10){
+   ctx.fillStyle='#647b91';
+   for(let k=-row.radius;k<=row.radius;k++){
+    if(!axis.has(k))ctx.fillRect(start+(radius+k+.5)*slot-1,cy-1,2,2);
+   }
+  }
+  for(const [k,d] of axis){
+   ctx.fillStyle=bitColor(2,d.phase,d.bit,kvPalette.original(2,d.phase).one);
+   if(!i||k!==0){
+    const side=Math.max(.6,unit*(d.bit ? .89 : .42));
+    ctx.fillRect(cx+(i?0:k*unit)-side/2,cy+(i?k*unit:0)-side/2,side,side);
+   }
+   const pos=start+(radius+k+.5)*slot;
+   if(slot>=6&&h>=10){
+    ctx.font=kvFonts.canvas(Math.min(14,h*.65,slot*1.3),600);
+    ctx.fillText(String(d.bit),pos,cy,slot);
+   }else{
+    const size=Math.min(h*.6,Math.max(.6,slot*.8));
+    ctx.globalAlpha=d.bit?1:.35;
+    ctx.fillRect(pos-size/2,cy-size/2,size,size);
+    ctx.globalAlpha=1;
+   }
+  }
+ }
+ ctx.restore();
+}
+function renderRowCrosses(){
+ const w=showRowCrosses()?Math.min(216,Math.floor(scroller.clientWidth*.34)):0;
+ const h=parseFloat(getComputedStyle(host).getPropertyValue('--unit'));
+ if(grid.dataset.crossWidth===String(w)&&grid.crossSource===rowCrossCache&&rowCrossCache?.step===frameStep)return;
+ grid.dataset.crossWidth=w;
+ grid.style.setProperty('--cross-width',w+'px');
+ for(const old of grid.querySelectorAll('.sq-cross-row'))old.remove();
+ if(!w||!h){grid.crossSource=null;return}
+ const rows=crossRows(),ratio=Math.min(2,devicePixelRatio||1);
+ grid.crossSource=rowCrossCache;
+ // Заголовки осей живут в строке имён столбцов, даже если в ряду 0 уже есть биты.
+ function addCross(cell,r,row){
+  const item=document.createElement('canvas');
+  item.className='sq-cross-row';item.width=w*ratio;item.height=h*ratio;
+  const ctx=item.getContext('2d');ctx.scale(ratio,ratio);
+  if(row){
+   const text=axis=>Array.from({length:2*row.radius+1},(_,i)=>axis.get(i-row.radius)?.bit??'·').join('');
+   item.title='Ряд '+r+' · X → '+text(row.x)+' · Z ↓ '+text(row.z);
+   item.setAttribute('aria-label',item.title);
+  }else item.setAttribute('aria-label','Уровень 2 · Вид сверху и биты X, Z');
+  paintRowCross(ctx,row,0,0,w,h);
+  cell.append(item);
+ }
+ addCross(grid.children[1].firstElementChild,null,null);
+ for(const line of grid.querySelectorAll('[data-source-row]')){
+  const r=Number(line.dataset.sourceRow),row=rows.get(r);
+  if(row)addCross(line.firstElementChild,r,row);
+ }
 }
 // Поворот вокруг луча зрения одинаков для кубов, слоёв и подписей.
 function projectedAxes(state=cameraState()){
@@ -2791,7 +2946,7 @@ function baseOrigin(){
  if(!cubeView())return figureShift.map(v=>-v);
  if(shape==='single')return [-1+bitSpan(1)/2,2-bitSpan(1)/2-halfHeight,0];
  const half=bitSpan(1)/2;
- const point=crossPoint({unitBlock:allFrames},0,-1+half,2-half-halfHeight);
+ const point=crossPoint({size:1,unitBlock:allFrames},0,-1+half,2-half-halfHeight);
  return point.map((v,i)=>v+(placements[0]?.[i]??0)/2);
 }
 function pyramidOrigin(){
@@ -4678,14 +4833,13 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
   }
  }
  if(!(xmax>xmin)){if(!preview){pendingSnap=null;cutGuide.setAttribute('hidden','')}return}
- // В «Кресте» совмещаем середину верхнего бита с центром вида.
- // Габариты нужны для вписывания и миниатюр, не для выбора точки вращения.
- const pivot=baseOrigin(),fitWhole=preview||list[0].single;
+ // В I вписываем обе стенки по крайним граням. Ось вращения остаётся на месте.
+ const pivot=baseOrigin(),fitWhole=classic||preview||list[0].single;
  const px=fitWhole?(xmin+xmax)/2:projectPart(pivot,axes,0);
  const py=fitWhole?(ymin+ymax)/2:projectPart(pivot,axes,1);
  const fitScale=.45*Math.min(w/Math.max(px-xmin,xmax-px),h/Math.max(py-ymin,ymax-py));
  const scale=projectionScale(state,fitScale);
- if(!preview&&allFrames)keepViewScale();
+ if(!classic&&!preview&&allFrames)keepViewScale();
  const {baseX,baseY}=placeFigure(state,axes,scale,w/2-px*scale,h/2-py*scale);
  if(!preview&&focusFace){
   focusFace=false;
@@ -4983,6 +5137,7 @@ function paintStrip(c,{sum,ones},size,phase,side,k,breadth,scale,color,bg){
 // до XOR, в разнесённых слоях сдвигаем центр единицы в плоскости XY.
 const displayLayers=Array.from({length:32},(_,i)=>i?new WeakMap():null);
 function displayLayer(layer,cross){
+ if(classic)return layer;
  const move=cross?0:framePair();
  const onesOnly=solidBits||cross&&!!layer.unitBlock&&!faceBits;
  const cache=displayLayers[Number(onesOnly)+2*Number(move)];
@@ -5147,7 +5302,7 @@ function paintSpace(state=cameraState()){
  if(!preview){
  if(source.length)originStep=figureStep(source);
  faceBitsButton.disabled=marksOnly||justCenters||!source.some(layer=>layer.size===1);
- if(cross)updateText(justCenters?[]:list,state,original);
+ if(cross)updateText(justCenters?[]:list,state,classic?sourceCounts():original);
  faceBitsButton.setAttribute('aria-label',marksOnly?'Покажите кубики для цифр':faceBitsButton.disabled?'Включите уровень 1×1 для цифр' :classic?'Цифры на гранях 1×1':'Цифры на гранях 1×1 · Единица в блоке 2×2×2');
  if(cross||n<2){gapMotion=null;gapGuide.setAttribute('hidden','')}
  if(!cross||!n)updatePeriod(list);
@@ -5469,9 +5624,10 @@ for(const b of shapeButtons)b.onclick=()=>{
  pauseSpin();
  pendingSnap=null;clearFace();
  if(fromTable)mode=lastSpatial;else keepViewScale();
- if(b.dataset.shape==='single'&&!viewLocked&&shape!=='single'){
-  // Из таблицы показываем объём, даже если другой вид оставался торцом.
-  if(mode!=='space'){
+ // Плоские ряды и обе стенки креста занимают разные габариты.
+ // При смене геометрии заново вписываем её, если масштаб не закреплён.
+ if(!viewLocked&&shape!==b.dataset.shape&&(b.dataset.shape==='single'||classic&&b.dataset.shape==='cross')){
+  if(b.dataset.shape==='single'&&mode!=='space'){
    mode='space';exactView=null;spinBasis=null;viewTurn=roll=0;yaw=-.5;pitch=.28;
   }
   viewScale=lastFitScale=0;pan3.x=pan3.y=0;magnify=1;
@@ -5612,17 +5768,35 @@ window.addEventListener('blur',()=>{
   orbit=null;volume.style.removeProperty('cursor');
  }
 });
-function magnifyBy(factor,wheel=false){
+const minMagnify=classic ? .125 : .45,maxMagnify=32;
+function magnifyBy(factor,event){
  if(viewLocked)return;
- magnify=Math.max(.45,Math.min(32,magnify*factor));
- scheduleSpace();save(wheel);
+ const next=Math.max(minMagnify,Math.min(maxMagnify,magnify*factor));
+ if(next===magnify)return;
+ if(classic&&event){
+  // Сохраняем точку под курсором, в том числе при достижении предела.
+  const box=volume.getBoundingClientRect(),k=next/magnify;
+  const x=event.clientX-box.left,y=event.clientY-box.top;
+  pan3.x=(x-box.width/2)*(1-k)+pan3.x*k;
+  pan3.y=(y-box.height/2)*(1-k)+pan3.y*k;
+  if(spin?.anchor)spin.anchor=[x+(spin.anchor[0]-x)*k,y+(spin.anchor[1]-y)*k];
+ }
+ magnify=next;
+ scheduleSpace();save(!!event);
 }
 
 space.addEventListener('wheel',e=>{
  if(e.ctrlKey||e.metaKey||cutDrag||gapDrag)return;
- e.preventDefault();magnifyBy(Math.exp(-e.deltaY*.0015),true);
+ e.preventDefault();
+ const unit=e.deltaMode===1?16:e.deltaMode===2?space.clientHeight:1;
+ magnifyBy(Math.exp(-e.deltaY*unit*.0015),e);
 },{passive:false});
-new ResizeObserver(scheduleSpace).observe(space);
+// Смена высоты закреплённых панелей меняет доступную высоту 3D.
+// При 100% заново вписываем габариты, сохраняя ручной масштаб и замок.
+new ResizeObserver(()=>{
+ if(classic&&!space.hidden&&!viewLocked&&!spin&&magnify===1)viewScale=0;
+ scheduleSpace();
+}).observe(space);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',scheduleSpace);
 function scheduleZoom(){
  if(mode==='grid'&&zoom&&!paintId)paintId=requestAnimationFrame(()=>{paintId=0;if(mode==='grid'&&zoom)drawZoom()});
@@ -5630,20 +5804,28 @@ function scheduleZoom(){
 const factor=host.querySelector('#sq-factor');
 function updateRail(unit){
  const spatial=mode!=='grid';
- less.setAttribute('aria-disabled',String(spatial?viewLocked||magnify<=.45:zoom===1));
- more.setAttribute('aria-disabled',String(spatial?viewLocked||magnify>=32:!zoom||zoom>=maxTableZoom));
+ less.setAttribute('aria-disabled',String(spatial?viewLocked||magnify<=minMagnify:zoom===1));
+ more.setAttribute('aria-disabled',String(spatial?viewLocked||magnify>=maxMagnify:(!classic&&!zoom)||zoom>=maxTableZoom));
  const value=spatial?Math.round(100*magnify)+'%':String(unit??(zoom||parseInt(getComputedStyle(host).getPropertyValue('--unit')))).replace('.',',');
  factor.textContent=spatial?value:value+'\nпикс.';
  factor.toggleAttribute('data-long',value.length>4);
  factor.setAttribute('aria-label',spatial?'Масштаб '+value+' · Вернуть 100%':value+' пикс. / яч. · Показать всю пирамиду');
 }
+function tableFitZoom(){
+ // Резервируем место и для шкал проекций при выбранных уровнях.
+ return scales.findLast(u=>{
+  const b=bounds(u);
+  return b.bar+units*b.u<=b.w && (rowLimit+1)*b.u<=b.h;
+ })??1;
+}
 function fitPyramid(){
  centerField(pan2);zx=mid;zy=0;
- if(zoom===1){scheduleZoom();save()}else setZoom(1);
+ const fitted=classic?tableFitZoom():1;
+ if(zoom===fitted){scheduleZoom();save()}else setZoom(fitted);
 }
 factor.onclick=()=>{
  if(mode==='grid')fitPyramid();
- else{viewScale=lastFitScale=0;centerField(pan3);magnify=1;updateRail();scheduleSpace();save()}
+ else if(!viewLocked){viewScale=lastFitScale=0;centerField(pan3);magnify=1;updateRail();scheduleSpace();save()}
 };
 function zoomUI(){
  const spatial=mode!=='grid';
@@ -5837,22 +6019,25 @@ function bounds(scale){
  const slots=levels.length+Number(tableMarkMask()&&!levels.includes(1));
  const pitch=slots?Math.min(26,Math.max(3,Math.floor((budget-6)/slots))):0;
  const depth=pitch?stripGap+pitch*slots:0;
- const w=fullW-depth-(pitch?stripLayout(pitch).width:0),h=fullH-depth;
+ const w=fullW-depth-(pitch?stripLayout(pitch).width:0);
  // На телефоне оставляем не меньше двух третей ширины для самой пирамиды.
  const maxSide=w<640?Math.floor((w/3-36)/width):Math.floor((w-160)/width);
  const side=Math.min(scale,Math.max(1,maxSide));
  const bar=hideLeft?0:32+side*width+4;
+ // Зарезервированная полоса не зависит от содержимого кадра.
+ const heading=scale>=4&&side*width>=36&&showRowCrosses()?22:0;
+ const h=fullH-depth-heading;
  const minimum=Math.max(.01,Math.min(1,(w-2-(hideLeft?0:36+width))/units,h/(rowLimit+1)));
  const u=scale<2?minimum+(scale-1)*(2-minimum):scale;
- return {w,h,bar,u,side,fullW,fullH,levels,pitch};
+ return {w,h,heading,bar,u,side,fullW,fullH,levels,pitch};
 }
 // Привязка к точке поля работает и когда вся таблица помещается в окне.
 // Оставляем дробную часть до отрисовки, иначе повторный зум накапливает сдвиг.
 function anchorTable(col,row,x,y){
- const {bar,w,h,u}=bounds(zoom);
+ const {bar,w,h,u,heading}=bounds(zoom);
  zx=mid;zy=0;
  pan2.x=x-col*u-((bar+w)/2-mid*u);
- pan2.y=y-row*u-Math.max(0,h/2-halfHeight*u);
+ pan2.y=y-heading-row*u-Math.max(0,h/2-halfHeight*u);
 }
 // Если поле с полосами помещается по этой оси, ограничиваем только сдвиг.
 // Для крупного поля сохраняем точку зума и используем весь холст до края.
@@ -5888,7 +6073,7 @@ function drawUnitFrames(ctx,boxes,u,lit,highlighting,top){
  ctx.restore();
 }
 function drawZoom(){
- const {w:fitW,h:fitH,bar,u,side,fullW:w,fullH:h,levels,pitch}=bounds(zoom);
+ const {w:fitW,h:fitH,heading,bar,u,side,fullW:w,fullH:h,levels,pitch}=bounds(zoom);
  if(fitW<=0||fitH<=0)return;
  const ratio=Math.min(2,window.devicePixelRatio||1);
  const count=sourceCounts();
@@ -5905,12 +6090,12 @@ function drawZoom(){
   if(room>=0)pan2.left=Math.min(pan2.left,Math.floor(room));
  }
  const left=hideLeft?0:Math.round(pan2.left),edge=Math.max(0,Math.min(w,bar+left));
- const baseX=bar+W/2-zx*u,baseY=Math.max(0,fitH/2-halfHeight*u)-zy*u;
+ const baseX=bar+W/2-zx*u,baseY=heading+Math.max(0,fitH/2-halfHeight*u)-zy*u;
  const {origin:originX,pixel:x0}=projection?.endX
   ?tableAxis('x',baseX,edge-projection.startX*u,fitW-projection.endX*u)
   :tableAxis('x',baseX);
  const {origin:originY,pixel:y0}=projection?.endX
-  ?tableAxis('y',baseY,-projection.startY*u,fitH-projection.endY*u)
+  ?tableAxis('y',baseY,heading-projection.startY*u,heading+fitH-projection.endY*u)
   :tableAxis('y',baseY);
  view={x0,y0,originX,originY,u,w,h,bar,edge,left};
  canvas.style.height=h+'px';canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
@@ -5927,6 +6112,7 @@ function drawZoom(){
  const first=Math.max(0,Math.floor(-y0/u)),last=Math.min(rowLimit,Math.ceil((h-y0)/u)-1);
  pixels.textContent=Number(u.toFixed(2)).toLocaleString('ru-RU')+' пикс. / яч.';
  updateRail(Number(u.toFixed(2)));
+ if(classic)fit.setAttribute('aria-pressed',String(zoom===tableFitZoom()));
  extent.textContent=rowFilter?'Выбрано '+rowFilter.size+' из '+rowLimit:'Ряды '+first+'–'+last;
  const projections=levels.length?'. Под таблицей вид сверху по столбцам, справа вид по строкам. Уровни '+levels.join(', '):'';
  canvas.setAttribute('aria-label','Пирамида. '+extent.textContent+', '+pixels.textContent+projections);
@@ -5935,9 +6121,17 @@ function drawZoom(){
  const shade=css('var(--sq-shade)');
  if(!hideLeft){
  ctx.save();ctx.translate(left,0);
+ const rowCrosses=heading?crossRows():null;
+ if(rowCrosses){
+  const top=Math.max(0,y0-heading);
+  ctx.fillStyle=muted;ctx.font=kvFonts.canvas(11,500);
+  ctx.fillText('Ряд',15,top+heading/2);
+  paintRowCross(ctx,null,32,top,side*width,heading,u);
+  ctx.beginPath();ctx.rect(0,top+heading,bar,h);ctx.clip();
+ }
  const labelStep=[1,2,4,8,16,32,64].find(k=>k*u>=15)||64;
  for(let r=first;r<=last;r++){
-  if(!rowSelected(r))continue;
+  if(!rowSelected(r)||(rowCrosses&&r===0&&!rowCrosses.has(0)))continue;
   const y=y0+r*u,n=r+r%2,d=31-Math.clz32(n&-n),s=Math.min(d,level);
   const col=r===0?5:!s?4:r%2?5-s:4+s;
   ctx.fillStyle=shade;
@@ -5945,6 +6139,11 @@ function drawZoom(){
   if(r%labelStep===0||r===rowLimit){
    ctx.fillStyle=muted;ctx.font=kvFonts.canvas(11,400);
    ctx.fillText(r,15,Math.max(6,Math.min(h-6,y+u/2)));
+  }
+  if(rowCrosses){
+   const row=rowCrosses.get(r);
+   if(row)paintRowCross(ctx,row,32,y,side*width,u);
+   continue;
   }
   ctx.fillStyle=colors[r%2?1:2];
   if(side>=14||side>=6&&u>=14){
@@ -6060,7 +6259,7 @@ function setZoom(next,point){
    start=Math.min(lastPage(),Math.max(0,Math.floor((row-Math.max(0,point.y/unit-2)+16)/32)*32));
    if(row<start||row>=start+33)start=Math.min(lastPage(),Math.floor(row/32)*32);
    build();
-   scroller.scrollLeft=(hideLeft?0:34+width*unit)+col*unit-point.x;
+   scroller.scrollLeft=(hideLeft?0:gridHeaderWidth()+width*unit)+col*unit-point.x;
    scroller.scrollTop=(row-start+2)*unit-point.y;
   }else positionGrid();
  }
@@ -6081,8 +6280,8 @@ function shiftZoom(direction,point){
  }
  setZoom(next,point);
 }
-less.onclick=()=>{if(less.getAttribute('aria-disabled')==='true')return;mode==='grid'?shiftZoom(-1):magnifyBy(.5)};
-more.onclick=()=>{if(more.getAttribute('aria-disabled')==='true')return;mode==='grid'?shiftZoom(1):magnifyBy(2)};
+less.onclick=()=>{if(less.getAttribute('aria-disabled')==='true')return;mode==='grid'?shiftZoom(-1):magnifyBy(classic ? .8 : .5)};
+more.onclick=()=>{if(more.getAttribute('aria-disabled')==='true')return;mode==='grid'?shiftZoom(1):magnifyBy(classic?1.25:2)};
 edit.onclick=()=>setZoom(0);fit.onclick=fitPyramid;
 let wheelSum=0,wheelTime=0;
 canvas.addEventListener('wheel',e=>{
@@ -6174,7 +6373,7 @@ function movePinch(e){
  if(!g||e.touches.length!==2)return;
  if(e.cancelable)e.preventDefault();
  const now=touchPair(e.touches),initial=g.spatial?magnify:g.unit;
- const min=g.spatial ? .45 : g.min,max=g.spatial?32:maxTableZoom;
+ const min=g.spatial?minMagnify:g.min,max=g.spatial?maxMagnify:maxTableZoom;
  const value=g.spatial&&viewLocked?initial:Math.min(max,Math.max(min,initial*now.distance/g.at.distance));
  const k=g.ratio=value/initial;
  g.dx=now.x-g.at.x;g.dy=now.y-g.at.y;
@@ -6199,7 +6398,7 @@ function finishPinch(commit){
   }
   pan3.x=g.dx+(g.x-g.rect.width/2)*(1-k)+pan3.x*k;
   pan3.y=g.dy+(g.y-g.rect.height/2)*(1-k)+pan3.y*k;
-  magnify=Math.max(.45,Math.min(32,magnify*k));
+  magnify=Math.max(minMagnify,Math.min(maxMagnify,magnify*k));
   updateRail();scheduleSpace();
  }else{
   if(g.editing){
@@ -6235,11 +6434,13 @@ function positionGrid(){
  if(mode!=='grid'){scheduleSpace();return}
  if(zoom){scheduleZoom();return}
  if(editorFrame!==frameStep)renderFrames(true);
+ else if(classic)renderRowCrosses();
  const unit=cells[width+mid].getBoundingClientRect().width;
- const pin=!hideLeft&&scroller.clientWidth>34+(width+10)*unit;
+ const header=gridHeaderWidth();
+ const pin=!hideLeft&&scroller.clientWidth>header+(width+10)*unit;
  const panel=pin?width*unit:0;
  for(const cell of grid.querySelectorAll('[data-pin]'))cell.classList.toggle('pinned',pin);
- const x=offset===-1?mid*unit-(scroller.clientWidth-(hideLeft?0:34)-panel)/2:offset*unit;
+ const x=offset===-1?mid*unit-(scroller.clientWidth-header-panel)/2:offset*unit;
  scroller.style.scrollBehavior='auto';
  scroller.scrollLeft=(hideLeft?0:width*unit)-panel+x;
  visibleBand();

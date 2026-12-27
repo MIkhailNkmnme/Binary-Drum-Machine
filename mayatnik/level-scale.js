@@ -619,7 +619,7 @@
       sync(source);
       const s=scale.settings(),b=bits.settings(),o=ones.settings();
       const {binary,serial,padZeros,checker,lift,flow,packed,funnel,crossAxis,msb}=b;
-      const state={...s,cycle:unitTrace.settings().cycle,swing:trace.settings().swing,parityMode:parity.settings().parityMode,unitStep:unitTrace.settings().unitStep,lockRows:team.lockRows,topRow:b.topRow,topMode:b.topMode,binary,serial,padZeros,checker,lift,flow,packed,funnel,crossAxis,msb,ones:o.ones,
+      const state={...s,cycle:unitTrace.settings().cycle,swing:trace.settings().swing,parityMode:parity.settings().parityMode,unitStep:unitTrace.settings().unitStep,lockRows:team.lockRows,topRow:b.topRow,topMode:b.topMode,topCamera:b.topCamera,binary,serial,padZeros,checker,lift,flow,packed,funnel,crossAxis,msb,ones:o.ones,
         oddRows:o.oddRows,byBits:o.byBits,onesStep:o.onesStep,
         widths:weights,folded,alignments:Object.fromEntries(panels.map(p=>[p.board.dataset.pane,p.settings().align]))};
       for(const pane of panels.slice(1)) {
@@ -646,6 +646,8 @@
       }
       q.set('widths',weights.map(w=>Number(w.toFixed(6))).join(','));
       q.delete('powers');
+      if(b.topMode==='volume') q.set('topCamera',b.topCamera);
+      else q.delete('topCamera');
       for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,swing:+state.swing,cycle:+state.cycle,unitTrace:+s.unitTrace,unitStep:state.unitStep,topRow:b.topRow,topMode:b.topMode,bitParity:+s.bitParity,parityMode:state.parityMode,accumulate:+s.accumulate,binary:+binary,
         serial:+serial,padZeros:+padZeros,checker:+checker,lift:+lift,flow,pack:+packed,funnel:+funnel,cross:+crossAxis,first:msb?'msb':'lsb',
         ones:+o.ones,oddRows:+o.oddRows,byBits:+o.byBits,onesStep:o.onesStep,
@@ -764,9 +766,202 @@
     else el.style.removeProperty('--match');
   }
 
+  // X points right and Z down in the existing top view. Store physical cells,
+  // never a padded rectangle: a missing entry is different from a zero.
+  function mountCrossComparison(panel,arms,initial,changeZoom,save) {
+    const root=panel.querySelector('.ls-volumes');
+    const panes=[...root.querySelectorAll('.ls-volume')];
+    const canvases=panes.map(p=>p.querySelector('canvas'));
+    const status=root.querySelector('.ls-volume-result');
+    const detail=root.querySelector('.ls-volume-detail');
+    const equalButton=root.querySelector('[data-equal]');
+    const xorButton=root.querySelector('[data-depth-xor]');
+    const home=[-.56,.49];
+    const [a,b,z,e,f,depth]=String(initial||'').split(',').map(Number);
+    let yaw=Number.isFinite(a)&&initial?a:home[0],pitch=Number.isFinite(b)?clamp(b,-Math.PI/2,Math.PI/2):home[1];
+    let zoom=z>=.5&&z<=4?z:1,equal=e!==0,xor=depth===1;
+    let scenes=[],selected=1,hover=null,drag=null,frame=0;
+    const snapshot=()=>[yaw,pitch,zoom,+equal,+panel.hasAttribute('data-full'),+xor].join(',');
+    const key=(x,z)=>x+','+z;
+    const cellKey=p=>key(p.x,p.z);
+    function build(rows,group,hit) {
+      const layers=[],projection=new Map(),points=[];
+      let ones=0;
+      for(let r=1;r<=selected;r++) {
+        const y=Math.floor((r-1)/group);
+        const layer=layers[y]??=new Map();
+        for(const [position,{bit,id}] of rows[r]) {
+          const [dx,dz]=arms[position%4],distance=1+Math.floor(position/4);
+          const p={x:dx*distance,y,z:dz*distance,bit,id,r,hit:hit(id)};
+          layer.set(cellKey(p),p);
+          points.push(p);
+          ones+=bit;
+        }
+      }
+      // Fold the actual layers independently, including cells whose XOR is zero.
+      for(const layer of layers) for(const [k,p] of layer) {
+        let out=projection.get(k);
+        if(!out) {
+          out={x:p.x,y:0,z:p.z,bit:0,terms:[]};
+          projection.set(k,out);
+        }
+        out.bit^=p.bit;
+        out.terms.push(p);
+      }
+      return {layers,points,ones,projection};
+    }
+    function update(rows,n,reference,hit) {
+      selected=n;
+      scenes=[build(rows,1,hit),build(rows,4,hit)];
+      const expected=new Map();
+      for(const [pos,entry] of reference) {
+        const [x,z]=arms[pos%4],d=1+Math.floor(pos/4);
+        expected.set(key(x*d,z*d),entry.bit);
+      }
+      const keys=new Set([...expected.keys(),...scenes[0].projection.keys(),...scenes[1].projection.keys()]);
+      let different=0;
+      for(const k of keys) if(scenes.some(s=>s.projection.get(k)?.bit!==expected.get(k))) different++;
+      const ones=[...expected.values()].reduce((a,v)=>a+v,0);
+      status.textContent=different?'XOR · различий с крестом '+different:
+        'XOR совпадает · '+keys.size+' поз. · 1 × '+ones+' · 0 × '+(keys.size-ones);
+      status.toggleAttribute('data-error',different>0);
+      hover=null;
+      draw();
+    }
+    function draw() {
+      if(root.hidden||!scenes.length||panel.hidden) return;
+      equalButton.setAttribute('aria-pressed',String(equal));
+      xorButton.setAttribute('aria-pressed',String(xor));
+      for(const button of root.querySelectorAll('[data-camera]'))button.disabled=xor;
+      const c=xor?1:Math.cos(yaw),s=xor?0:Math.sin(yaw);
+      const sp=xor?1:Math.sin(pitch),cp=xor?0:Math.abs(pitch)===Math.PI/2?0:Math.cos(pitch);
+      const axes=[[c,s*sp,s*cp],[0,cp,-sp],[-s,c*sp,c*cp]];
+      const project=(x,y,z)=>[c*x-s*z,(s*x+c*z)*sp+y*cp,(s*x+c*z)*cp-y*sp];
+      const extent=i=>axes.reduce((v,t)=>v+Math.abs(t[i]),0)/2;
+      const boxes=scenes.map((scene,i)=>{
+        const canvas=canvases[i],w=canvas.clientWidth,h=canvas.clientHeight;
+        let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+        const cells=[];
+        for(const p of xor?scene.projection.values():scene.points) {
+          const [x,y,d]=project(p.x,p.y,p.z);
+          x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+          cells.push({p,x,y,d});
+        }
+        cells.sort((l,r)=>l.d-r.d);
+        const fit=cells.length?Math.max(.1,Math.min((w-26)/(x1-x0+2*extent(0)),(h-22)/(y1-y0+2*extent(1)))):Infinity;
+        return {w,h,cells,fit,mx:(x0+x1)/2,my:(y0+y1)/2};
+      });
+      const shared=Math.min(...boxes.map(t=>t.fit));
+      for(const [i,{w,h,cells,fit,mx,my}] of boxes.entries()) {
+        const scene=scenes[i],canvas=canvases[i],ctx=canvas.getContext('2d');
+        const count=scene.points.length;
+        const total=xor?scene.projection.size:count;
+        const ones=xor?[...scene.projection.values()].reduce((n,p)=>n+p.bit,0):scene.ones;
+        const stats='Слоёв '+scene.layers.length+(xor?' · Позиций ':' · Битов ')+total+' · 1 × '+ones+' · 0 × '+(total-ones);
+        panes[i].querySelector('small').textContent=stats;
+        canvas.setAttribute('aria-label',panes[i].querySelector('strong').textContent+' · '+stats);
+        if(!w||!h)continue;
+        const ratio=Math.min(2,window.devicePixelRatio||1);
+        const width=Math.round(w*ratio),height=Math.round(h*ratio);
+        if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+        ctx.setTransform(ratio,0,0,ratio,0,0);
+        ctx.clearRect(0,0,w,h);
+        ctx.textAlign='center';ctx.textBaseline='middle';
+        const unit=Math.min(66,equal?shared:fit)*zoom;
+        const originX=w/2-mx*unit,originY=h/2-my*unit;
+        scene.pick=[];
+        if(!cells.length) {
+          ctx.fillStyle='#9bbac8';ctx.font='13px system-ui';ctx.fillText('Пусто',w/2,h/2);
+          continue;
+        }
+        const faces=[];
+        for(let j=0;j<3;j++) {
+          const normal=axes[j],u=axes[(j+1)%3],v=axes[(j+2)%3];
+          if(Math.abs(normal[2])<1e-8) continue;
+          const sign=Math.sign(normal[2]);
+          const points=[[1,1],[-1,1],[-1,-1],[1,-1]].map(([a,b])=>
+            [0,1].map(k=>unit*(sign*normal[k]+a*u[k]+b*v[k])/2));
+          faces.push({points,light:[.68,1,.85][j],label:false,weight:Math.abs(normal[2])});
+        }
+        faces.reduce((a,b)=>a.weight>b.weight?a:b).label=true;
+        ctx.font='bold '+Math.max(1,Math.min(23,Math.floor(unit*.49)))+'px monospace';
+        ctx.lineJoin='round';
+        for(const {p,x,y} of cells) {
+          const px=originX+x*unit,py=originY+y*unit;
+          if(px<-unit||px>w+unit||py<-unit||py>h+unit)continue;
+          const active=hover?(xor?cellKey(p)===cellKey(hover):p.id===hover.id):!xor&&p.r===selected;
+          const color=active?'#ffdf70':p.hit?'#93f5bc':p.bit?'#77d9fa':'#e09770';
+          if(unit<3) {
+            ctx.fillStyle=color;ctx.fillRect(px-unit/2,py-unit/2,Math.max(1,unit),Math.max(1,unit));
+            continue;
+          }
+          const path=new Path2D();
+          for(const face of faces) {
+            const poly=new Path2D();
+            let tx=0,ty=0;
+            for(const [x,y] of face.points){poly.lineTo(px+x,py+y);tx+=x;ty+=y;}
+            poly.closePath();path.addPath(poly);
+            ctx.fillStyle=color;ctx.fill(poly);
+            ctx.fillStyle='rgba(0,10,25,'+(1-face.light)+')';ctx.fill(poly);
+            ctx.lineWidth=unit>9 ? .85 : .45;ctx.strokeStyle='#0b2536';ctx.stroke(poly);
+            if(unit>=17&&face.label){
+              ctx.fillStyle='#082032';ctx.fillText(p.bit,px+tx/4,py+ty/4);
+            }
+          }
+          scene.pick.push({path,p});
+        }
+      }
+      detail.textContent=hover?(xor?'X '+hover.x+' · Z '+hover.z+' · '+hover.terms.map(p=>p.bit).join(' ⊕ ')+' = '+hover.bit:
+        'Строка '+hover.r+' · бит '+hover.bit+' · X '+hover.x+' · Z '+hover.z+' · Y '+(hover.r-1)+' / '+Math.floor((hover.r-1)/4)):
+        xor?'Вид сверху · XOR по Y · пустые клетки пропущены':
+        'Строка '+selected+' '+arms[(selected-1)%4][2]+' · Y '+(selected-1)+' / '+Math.floor((selected-1)/4);
+    }
+    function schedule(){
+      if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw();});
+    }
+    function clear(){if(hover){hover=null;schedule();}}
+    canvases.forEach((canvas,i)=>{
+      canvas.onpointerdown=event=>{
+        if(xor||event.button!==0||!event.isPrimary)return;
+        clear();drag={x:event.clientX,y:event.clientY,yaw,pitch,id:event.pointerId};
+        canvas.setPointerCapture(event.pointerId);
+      };
+      canvas.onpointermove=event=>{
+        if(drag){
+          if(event.pointerId!==drag.id)return;
+          yaw=drag.yaw+(event.clientX-drag.x)*.012;
+          pitch=clamp(drag.pitch+(event.clientY-drag.y)*.012,-Math.PI/2,Math.PI/2);
+          schedule();return;
+        }
+        const ctx=canvas.getContext('2d'),rect=canvas.getBoundingClientRect();
+        const x=(event.clientX-rect.left)*canvas.width/rect.width,y=(event.clientY-rect.top)*canvas.height/rect.height;
+        const p=scenes[i]?.pick?.findLast(t=>ctx.isPointInPath(t.path,x,y))?.p??null;
+        if(p!==hover){hover=p;schedule();}
+      };
+      canvas.onlostpointercapture=()=>{if(drag){drag=null;save();}};
+      canvas.onpointerleave=clear;
+      canvas.addEventListener('wheel',event=>{
+        if(event.ctrlKey||event.metaKey||!event.deltaY)return;
+        event.preventDefault();event.stopPropagation();
+        changeZoom(zoom*(event.deltaY<0?1.2:1/1.2));save();
+      },{passive:false});
+    });
+    for(const button of root.querySelectorAll('[data-camera]'))button.onclick=()=>{
+      const view=button.dataset.camera;
+      [yaw,pitch]=view==='top'?[0,Math.PI/2]:view==='front'?[0,0]:home;
+      hover=null;draw();save();
+    };
+    equalButton.onclick=()=>{equal=!equal;draw();save();};
+    xorButton.onclick=()=>{xor=!xor;hover=null;draw();save();};
+    const observer=new ResizeObserver(schedule);
+    for(const canvas of canvases)observer.observe(canvas);
+    panel.closest('dialog')?.addEventListener('close',()=>observer.disconnect(),{once:true});
+    return {update,snapshot,initialZoom:zoom,full:f===1,resize(value){zoom=value;schedule();}};
+  }
+
   // Read the same occupied cells as the projection. Empty slots are distinct
   // from zero, including where two ones have cancelled each other.
-  function mountTopView(strip,initial,jump,save,initialMode) {
+  function mountTopView(strip,initial,jump,save,initialMode,initialCamera) {
     const panel=document.createElement('section');
     panel.className='ls-top-view';
     panel.hidden=true;
@@ -782,6 +977,7 @@
         <div class="ls-direction ls-top-mode">
           <button type="button" data-mode="triangle" title="Единицы через клетку, внизу XOR по столбцам">Треугольник</button>
           <button type="button" data-mode="cross" title="Биты по четырём лучам от центра">Крест</button>
+          <button type="button" data-mode="volume" title="Сравнить в 3D по строкам и по оборотам" aria-label="3D · Сравнить по строкам и по оборотам">3D</button>
         </div>
         <div class="ls-direction">
           <button type="button" data-prev title="Предыдущая строка" aria-label="Предыдущая строка">‹</button>
@@ -803,7 +999,31 @@
       <div class="ls-crosses">
       <div class="ls-top-line"><strong></strong><div></div></div>
       <div class="ls-top-line" title="XOR по каждому лучу на одинаковом расстоянии от центра. Пустые клетки пропускаются."><strong></strong><div></div></div>
-      </div></div>`;
+      </div>
+      <section class="ls-volumes" aria-label="Сравнение двух построений креста" hidden>
+        <div class="ls-volume-tools">
+          <div class="ls-direction">
+            <button type="button" data-camera="iso" title="Вернуть исходный ракурс">Объём</button>
+            <button type="button" data-camera="top" title="Вид по оси Y">Сверху</button>
+            <button type="button" data-camera="front" title="Вид вдоль оси Z">Спереди</button>
+          </div>
+          <div class="ls-direction">
+            <button type="button" data-equal aria-pressed="true" title="Одинаковый размер кубика в обоих окнах. Выключите, чтобы вписать каждую фигуру отдельно">Один масштаб</button>
+            <button type="button" data-depth-xor aria-pressed="false" title="Сложить биты по глубине Y для каждой позиции X и Z. Пустые клетки пропускаются">XOR по Y</button>
+          </div>
+          <span class="ls-volume-result"></span>
+        </div>
+        <div class="ls-volume-pair">
+          <div class="ls-volume"><strong>По строкам · 1 луч в слое</strong><small></small>
+            <canvas role="img" aria-label="По строкам"></canvas></div>
+          <div class="ls-volume"><strong>По оборотам · до 4 лучей в слое</strong><small></small>
+            <canvas role="img" aria-label="По оборотам"></canvas></div>
+        </div>
+        <div class="ls-volume-foot">
+          <span class="ls-volume-detail"></span><span><b>1</b> единица · <b>0</b> ноль · <b>■</b> выбор</span>
+          <span>Тяните для поворота · Колесо для масштаба</span>
+        </div>
+      </section></div>`;
     strip.after(panel);
     const slider=panel.querySelector('input'), counter=panel.querySelector('output');
     const lines=panel.querySelectorAll('.ls-top-line');
@@ -811,7 +1031,7 @@
     let selected=initial, rows=[],radius=0, matches, current;
     const triangle=panel.querySelector('.ls-triangle'), canvas=triangle.querySelector('canvas');
     const modes=panel.querySelectorAll('.ls-top-mode button');
-    let mode=initialMode==='cross' ? 'cross' : 'triangle';
+    let mode=['cross','volume'].includes(initialMode)?initialMode:'triangle';
     let zoom=1, collapsed=false;
     const restore=document.createElement('button');
     restore.type='button';
@@ -819,6 +1039,8 @@
     restore.hidden=true;
     const floating=()=>panel.hasAttribute('data-floating') || panel.hasAttribute('data-full');
     const availableHeight=()=>floating() ? Math.max(32,scroll.clientHeight-22) : window.innerHeight*.32;
+    const volumes=panel.querySelector('.ls-volumes');
+    const comparison=mountCrossComparison(panel,arms,initialCamera,setZoom,save);
     function drawTriangle() {
       const width=2*selected-1, xor=new Uint8Array(width);
       const fit=Math.max(1,Math.min(floating()?32:18,Math.floor((scroll.clientWidth-144)/width),
@@ -865,6 +1087,8 @@
     function draw() {
       counter.textContent=selected+' / '+slider.max;
       panel.dataset.topMode=mode;
+      volumes.hidden=mode!=='volume';
+      title.textContent=mode==='volume'?'Шахматка · 3D':'Шахматка · Вид сверху';
       for(const button of modes) button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
       if(mode==='triangle') { drawTriangle(); return; }
       const sum=new Map();
@@ -877,6 +1101,10 @@
           if(match && (!entry.match || match===current)) entry.match=match;
           sum.set(position,entry);
         }
+      }
+      if(mode==='volume') {
+        comparison.update(rows,selected,sum,id=>!!matchOf(id));
+        return;
       }
       function line(el,label,values) {
         el.firstElementChild.textContent=label;
@@ -914,6 +1142,7 @@
         Math.floor((scroll.clientWidth-68)/(2*(2*radius+1))));
       panel.style.setProperty('--cross-size',Math.max(3,Math.round(Math.max(9,unit)*zoom))+'px');
       if(mode==='triangle') drawTriangle();
+      if(mode==='volume') comparison.resize(zoom);
       if(center) {
         scroll.scrollLeft=(scroll.scrollWidth-scroll.clientWidth)/2;
         scroll.scrollTop=mode==='cross' ? (scroll.scrollHeight-scroll.clientHeight)/2 : 0;
@@ -926,9 +1155,9 @@
       auto.textContent=zoom===1?'Авто':Math.round(zoom*100)+'%';
       resizeDrawing(true);
     }
-    smaller.onclick=()=>setZoom(zoom/2);
-    larger.onclick=()=>setZoom(zoom*2);
-    auto.onclick=()=>setZoom(1);
+    smaller.onclick=()=>{setZoom(zoom/2);save();};
+    larger.onclick=()=>{setZoom(zoom*2);save();};
+    auto.onclick=()=>{setZoom(1);save();};
     function fullScreen(full) {
       panel.toggleAttribute('data-full',full);
       expand.textContent=full?'❐':'□';
@@ -936,10 +1165,14 @@
       expand.setAttribute('aria-label',expand.title);
       resizeDrawing(true);
     }
-    expand.onclick=()=>fullScreen(!panel.hasAttribute('data-full'));
+    if(mode==='volume'){
+      setZoom(comparison.initialZoom);
+      if(comparison.full)fullScreen(true);
+    }
+    expand.onclick=()=>{fullScreen(!panel.hasAttribute('data-full'));save();};
     title.ondblclick=pin.onclick=()=>{
       panel.removeAttribute('data-floating');
-      fullScreen(false);
+      fullScreen(false);save();
     };
     panel.querySelector('[data-close-top]').onclick=()=>{
       pause();
@@ -1054,6 +1287,7 @@
       restore,
       selected:()=>selected,
       mode:()=>mode,
+      camera:comparison.snapshot,
       highlight(bits,hit) {
         matches=bits;
         current=hit;
@@ -1432,7 +1666,7 @@
       const s=resume.settings;
       for(const [name,value] of Object.entries({
         n:s.n,h:s.h,fit:+s.fit,vertical:+s.vertical,up:+s.upward,display:s.display,stage:s.stage,swing:+!!s.swing,cycle:+(s.cycle!==false),
-        topRow:s.topRow||1,topMode:s.topMode||'triangle',unitTrace:+!!s.unitTrace,unitStep:s.unitStep||0,bitParity:+!!s.bitParity,parityMode:s.parityMode || 'both',accumulate:+!!s.accumulate,
+        topRow:s.topRow||1,topMode:s.topMode||'triangle',topCamera:s.topCamera||'',unitTrace:+!!s.unitTrace,unitStep:s.unitStep||0,bitParity:+!!s.bitParity,parityMode:s.parityMode || 'both',accumulate:+!!s.accumulate,
         binary:+s.binary,serial:+!!s.serial,padZeros:+!!s.padZeros,checker:+!!s.checker,lift:+!!s.lift,ones:+!!s.ones,byBits:+!!s.byBits,oddRows:+!!(s.oddRows ?? s.powers),onesStep:s.onesStep||0,trail:+s.trail,flow:s.flow,first:s.msb?'msb':'lsb',cross:+s.crossAxis,
         funnel:+s.funnel,pack:+s.packed,added:+s.added,stair:+s.stair,colors:+s.colors,
         bands:s.bands,step:s.step
@@ -1521,7 +1755,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1227" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1236" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1999,7 +2233,8 @@
     let serial=query?.has('serial') ? query.get('serial')==='1' : !query?.has('display') && !!saved.serial;
     const topView=bitPane ? mountTopView(strip,
       integer(query?.get('topRow') ?? (query?.has('display') ? 1 : saved.topRow),1,256,1),team.jump,save,
-      query?.get('topMode') ?? (query?.has('display') ? 'triangle' : saved.topMode)) : null;
+      query?.get('topMode') ?? (query?.has('display') ? 'triangle' : saved.topMode),
+      query?.get('topCamera') ?? (query?.has('display') ? '' : saved.topCamera)) : null;
     const checkerButton=get('[data-checker]');
     const diagonalButton=document.createElement('button');
     checkerButton.hidden=!bitPane;
@@ -2445,7 +2680,7 @@
       };
     }
     function settings() {
-      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,swing,unitTrace,unitStep,cycle,bitParity,parityMode,accumulate:accumulationOpen,topRow:topView?.selected(),topMode:topView?.mode(),binary,serial,padZeros,checker,lift,ones,byBits,oddRows,onesStep,flow,crossAxis,
+      return {n,h:height,fit:fit.checked,vertical,upward,display,stage,trail,swing,unitTrace,unitStep,cycle,bitParity,parityMode,accumulate:accumulationOpen,topRow:topView?.selected(),topMode:topView?.mode(),topCamera:topView?.camera(),binary,serial,padZeros,checker,lift,ones,byBits,oddRows,onesStep,flow,crossAxis,
         msb,packed,funnel,added:added.checked,stair:showStair,colors:board.hasAttribute('data-colored'),
         bands:mode,step:stride,align,building,currentStep};
     }

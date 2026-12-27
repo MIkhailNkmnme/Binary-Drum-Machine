@@ -30,9 +30,9 @@
    ['pyramids&right=3&rightPieces=BF&angle=top','BF · 3 ряда сверху'],
    ['pyramids&right=7&rightPieces=ABE&axes=1','ABE · положение по осям'],
    [cube+'&angle=xz-1','Разворот C–F наружу'],
-   [cube+'&angle=xz-1&voids=1','Пустоты по направлению взгляда'],
+   [cube+'&angle=xz-1&voids=1','Шесть карт пустот · 7 рядов'],
    [cube+'&angle=front&depth=1','Глубина 0/1 · спереди'],
-   ['pyramids&right=4&layout=cube&angle=front&voids=1','Внутренние пустоты · 4 ряда спереди']
+   ['pyramids&right=4&layout=cube&angle=front&voids=1','Карта пустот +Z · 4 ряда спереди']
   ]]
  ];
  for(const [title,items] of sections){
