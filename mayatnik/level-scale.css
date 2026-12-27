@@ -1525,3 +1525,42 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   & [data-pane=scale] .ls-excel-pair button { padding:0; font-size:11px; }
   @media (max-height:680px) { --line:16px; }
 }
+
+.level-scale-view.ls-workspace {
+  & [data-pane=scale] .ls-excel-pair button[data-excel-depth] { min-width:26px; color:#79e7fa; font-weight:700; }
+  & dialog.ls-depth {
+    position:fixed; inset:0; margin:0; width:100vw; height:100dvh; max-width:none; max-height:none;
+    padding:0; background:#09151e; color:#c1d9e8; border:0; font:13px/1.4 system-ui,sans-serif;
+    &[open] { display:flex; flex-direction:column; }
+    & .ls-depth-tools, & .ls-depth-status {
+      display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:5px 12px;
+      padding:6px; background:#142736;
+    }
+    & .ls-direction { display:flex; flex-wrap:wrap; gap:1px; border-radius:0; background:#3a5265; }
+    & .ls-direction button { height:28px; padding:0 8px; font-size:12px; white-space:nowrap; }
+    & .ls-direction button:hover { box-shadow:inset 0 0 0 1px #a6dcf9; }
+    & .ls-depth-steps button:nth-child(even):not([aria-pressed=true]) { color:#7cdbff; }
+    & .ls-depth-steps button:nth-child(odd):not([aria-pressed=true]) { color:#9ae5c9; }
+    & input[type=number] { height:28px; width:70px; }
+    & .ls-depth-body {
+      display:grid; flex:1; min-height:140px; gap:1px; background:#37526a;
+      grid-template-columns:minmax(0,2fr) minmax(0,3fr); grid-template-rows:minmax(0,1fr);
+    }
+    & section {
+      display:flex; flex-direction:column; text-align:center; padding:5px 0 0; min-height:0;
+      background:#0d1b27; color:#91d3fa;
+      &:last-child { background:#0b1720; color:#9ae5c9; }
+      & canvas { display:block; width:100%; height:0; flex:1; min-height:0; touch-action:none; cursor:crosshair; }
+      &:last-child canvas { cursor:grab; }
+      &:last-child canvas:active { cursor:grabbing; }
+    }
+    & .ls-depth-status { font-variant-numeric:tabular-nums; }
+    & .ls-depth-status strong { color:var(--gold); }
+    & .ls-depth-help { text-align:center; color:#9dbbcd; padding:4px; font-size:12px; }
+    @media (max-width:680px) {
+      & .ls-direction button { height:25px; padding:0 5px; font-size:11px; }
+      & .ls-depth-tools, & .ls-depth-status { gap:3px 6px; font-size:11px; padding:4px; }
+      & .ls-depth-help { display:none; }
+    }
+  }
+}

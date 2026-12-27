@@ -646,6 +646,9 @@
       }
       q.set('widths',weights.map(w=>Number(w.toFixed(6))).join(','));
       q.delete('powers');
+      const camera=team.excelDepth?.snapshot();
+      if(camera){q.set('excel3d','1');q.set('excelCamera',camera);}
+      else {q.delete('excel3d');q.delete('excelCamera');}
       if(b.topMode==='volume') q.set('topCamera',b.topCamera);
       else q.delete('topCamera');
       for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,swing:+state.swing,cycle:+state.cycle,unitTrace:+s.unitTrace,unitStep:state.unitStep,topRow:b.topRow,topMode:b.topMode,bitParity:+s.bitParity,parityMode:state.parityMode,accumulate:+s.accumulate,binary:+binary,
@@ -659,6 +662,7 @@
     sync();
     panels.forEach(p=>p.layout());
     bits.updateHighlights();
+    team.excelDepth=mountExcelDepth(root,scale,query,()=>save(scale.board));
   }
 
   const defaultSearchRows=256;
@@ -764,6 +768,248 @@
     el.toggleAttribute('data-current-hit',!!row && row===current);
     if(row) el.style.setProperty('--match',row.color);
     else el.style.removeProperty('--match');
+  }
+
+  function cubeFaces(axes,unit) {
+    const faces=[];
+    for(let j=0;j<3;j++) {
+      const normal=axes[j],u=axes[(j+1)%3],v=axes[(j+2)%3];
+      if(Math.abs(normal[2])<1e-8) continue;
+      const sign=Math.sign(normal[2]);
+      const points=[[1,1],[-1,1],[-1,-1],[1,-1]].map(([a,b])=>
+        [0,1].map(k=>unit*(sign*normal[k]+a*u[k]+b*v[k])/2));
+      faces.push({points,light:[.68,1,.85][j],label:false,weight:Math.abs(normal[2])});
+    }
+    faces.reduce((a,b)=>a.weight>b.weight?a:b).label=true;
+    return faces;
+  }
+
+  // Excel starts in the future +1 column. Even numbers move right on step 1.
+  function excelPoint(row,flat) {
+    const d=Math.abs(row),sign=Math.sign(-row);
+    return {x:sign*(flat?d:Math.ceil(d/2))+Number(row>0),z:flat?0:sign*Math.floor(d/2)};
+  }
+  function mountExcelDepth(root,scale,query,save) {
+    const trigger=scale.board.querySelector('[data-excel-depth]');
+    const panel=document.createElement('dialog');
+    panel.className='ls-depth';
+    panel.setAttribute('aria-label','Excel · чередование шагов по X и Z');
+    panel.innerHTML=`
+      <div class="ls-depth-tools">
+        <div class="ls-direction"><button type="button" data-return>← К шкале</button></div>
+        <strong>Excel · 3D</strong>
+        <label>Чисел <input data-numbers type="number" min="1" max="65536" step="1"></label>
+        <div class="ls-direction"><button type="button" data-back aria-label="Предыдущий шаг">−</button>
+          <button type="button" data-play aria-label="Пуск по шагам">▶</button>
+          <button type="button" data-next aria-label="Следующий шаг">+</button></div>
+        <div class="ls-direction ls-depth-steps" role="group" aria-label="Шаг шкалы"></div>
+        <div class="ls-direction"><button type="button" data-view="iso">Объём</button>
+          <button type="button" data-view="front">Спереди</button>
+          <button type="button" data-view="side">Сбоку</button>
+          <button type="button" data-view="top">Сверху</button></div>
+        <div class="ls-direction"><button type="button" data-trace>След 0</button>
+          <button type="button" data-fit-depth>Вписать</button></div>
+      </div>
+      <div class="ls-depth-body">
+        <section><strong>Excel · X</strong><canvas role="img" aria-label="Числа в исходной плоской шкале"></canvas></section>
+        <section><strong>3D · X → Z → X → Z</strong><canvas role="img" aria-label="Числа в объёме, поворот мышью"></canvas></section>
+      </div>
+      <div class="ls-depth-status"><strong aria-live="polite"></strong><span></span></div>
+      <div class="ls-depth-help">Тяните для поворота · Колесо меняет масштаб · Наведите на число для сравнения</div>`;
+    root.append(panel);
+    const get=s=>panel.querySelector(s),steps=get('.ls-depth-steps'),input=get('[data-numbers]');
+    const prev=get('[data-back]'),next=get('[data-next]'),play=get('[data-play]'),trace=get('[data-trace]');
+    const canvases=[...panel.querySelectorAll('canvas')],views={iso:[-.82,.22],front:[0,0],side:[-Math.PI/2,0],top:[0,Math.PI/2]};
+    const [a,b,q,t,f]=String(query?.get('excelCamera')||'').split(',').map(Number);
+    let [yaw,pitch]=Number.isFinite(a)&&Number.isFinite(b)?[a,clamp(b,-Math.PI/2,Math.PI/2)]:views.iso;
+    let zoom=q>=1&&q<=20?q:1,showTrace=t!==0,focus=f>=0&&f<=1?f:.5,hover=null,drag=null,frame=0,timer=0;
+    const picks=[[],[]];
+    const snapshot=()=>panel.open?[yaw,pitch,zoom,+showTrace,focus].join(','):'';
+    function stop(){
+      clearInterval(timer);timer=0;
+      play.textContent='▶';play.setAttribute('aria-label','Пуск по шагам');
+    }
+    function refresh(){
+      const {n,stage}=scale.settings(),limit=scale.maxStage();
+      input.value=n;
+      prev.disabled=stage===0;next.disabled=stage===limit;
+      if(steps.childElementCount!==limit+1){
+        steps.replaceChildren();
+        for(let k=0;k<=limit;k++){
+          const button=document.createElement('button');
+          button.type='button';button.textContent=k===0?'0':k+(k%2?' X':' Z');
+          button.title=k===0?'Исходный ряд':k%2?'По горизонтали':'По глубине';
+          button.onclick=()=>{stop();step(k);};
+          steps.append(button);
+        }
+      }
+      for(const [k,button] of [...steps.children].entries())button.setAttribute('aria-pressed',String(k===stage));
+      trace.setAttribute('aria-pressed',String(showTrace));
+      get('.ls-depth-status strong').textContent='Шаг '+stage+' · '+(stage===0?'Исходный ряд':
+        stage%2?'X · нечётные слева, чётные справа':'Z · чётные к нам (+Z), нечётные от нас (−Z)');
+      hover=null;schedule();
+    }
+    function step(k){scale.setStage(k);refresh();}
+    function draw(){
+      frame=0;
+      if(!panel.open)return;
+      const {n,stage}=scale.settings(),half=Math.max(1,stage),origin=stage ? .5 : 0;
+      for(const button of panel.querySelectorAll('[data-view]')){
+        const [a,b]=views[button.dataset.view];
+        button.setAttribute('aria-pressed',String(yaw===a&&pitch===b));
+      }
+      for(const [index,canvas] of canvases.entries()){
+        const flat=index===0,w=canvas.clientWidth,h=canvas.clientHeight;
+        if(!w||!h)continue;
+        const ctx=canvas.getContext('2d'),ratio=Math.min(2,window.devicePixelRatio||1);
+        if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
+          canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+        }
+        ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
+        ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+        const angle=flat?0:yaw,tilt=flat?0:pitch;
+        const c=Math.cos(angle),s=Math.sin(angle),sp=Math.sin(tilt),cp=Math.cos(tilt);
+        const axes=[[c,s*sp,s*cp],[0,cp,-sp],[-s,c*sp,c*cp]];
+        const rx=flat?half:Math.ceil(half/2),rz=flat?0:Math.floor(half/2)+.5;
+        const width=2*(rx*Math.abs(c)+rz*Math.abs(s));
+        const height=(n+1)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
+        const unit=Math.min(70,Math.max(.001,(w-20)/width),Math.max(.001,(h-14)/height))*zoom;
+        const offset=focus*n;
+        const faces=cubeFaces(axes,unit);
+        const points=[],pick=picks[index]=[];
+        // On an axial view a trail and a number may share the entire face.
+        // Keep the nearest number, or a zero if only trails occupy this ray.
+        const alongY=Math.abs(cp)<1e-8;
+        const alongZ=Math.abs(sp)<1e-8&&Math.abs(s)<1e-8;
+        const alongX=Math.abs(sp)<1e-8&&Math.abs(c)<1e-8;
+        const rays=!flat&&(alongY||alongZ||alongX)?new Map():null;
+        const radius=cp<.001?n:Math.ceil((h/(2*unit)+2*half+2)/cp);
+        function add(i,row,zero){
+          const {x,z}=excelPoint(row,flat),u=x-origin,v=i-offset;
+          const px=w/2+(c*u-s*z)*unit,py=h/2+(v*cp+(s*u+c*z)*sp)*unit;
+          if(px<-unit||px>w+unit||py<-unit||py>h+unit)return;
+          const point={px,py,d:(s*u+c*z)*cp-v*sp,i,zero};
+          if(!rays){points.push(point);return;}
+          const key=alongY?x+','+z:i+','+(alongZ?x:z);
+          const old=rays.get(key);
+          if(!old||(old.zero!==zero?old.zero:point.d>old.d))rays.set(key,point);
+        }
+        // Number 0 follows 2, as in addScaleZeros. A trail is a vacated cell.
+        for(let i=Math.max(n>=2?0:1,Math.floor(offset-radius));i<=Math.min(n,offset+radius);i++){
+          const row=scale.excelRow(i||2);
+          if(i&&showTrace&&unit>=3){
+            for(let k=row<0?0:1;k<Math.abs(row);k++)add(i,Math.sign(row)*k,true);
+          }
+          add(i,row,false);
+        }
+        if(rays)for(const point of rays.values())points.push(point);
+        points.sort((a,b)=>a.d-b.d);
+        ctx.font='bold '+clamp(Math.floor(unit*.54),7,22)+'px monospace';
+        for(const {px,py,i,zero} of points){
+          const active=i===hover;
+          const color=active?'#ffe48c':!i?'#91a6b2':levelColors[Math.abs(branch(i))-1];
+          if(unit<3){
+            ctx.fillStyle=color;ctx.fillRect(px,py,Math.max(1,unit),Math.max(1,unit));continue;
+          }
+          const path=new Path2D();
+          ctx.globalAlpha=zero&&!flat ? .45 : 1;
+          let tx=0,ty=0;
+          for(const face of faces){
+            const poly=new Path2D();
+            for(const [x,y] of face.points){
+              poly.lineTo(px+x,py+y);
+              if(face.label){tx+=x/4;ty+=y/4;}
+            }
+            poly.closePath();path.addPath(poly);
+            ctx.fillStyle=zero?'#193042':color;ctx.fill(poly);
+            ctx.fillStyle='rgba(0,8,18,'+(flat?0:1-face.light)+')';ctx.fill(poly);
+            ctx.strokeStyle=active?'#fff2bd':zero?'#3d6175':'#081824';
+            ctx.lineWidth=active?1.6:.75;ctx.stroke(poly);
+          }
+          if(unit>=10){
+            ctx.fillStyle=zero?'#9eb9ca':active||!i?'#101820':'#ffffff';
+            ctx.fillText(zero?'0':String(i),px+tx,py+ty,unit*.83);
+          }
+          ctx.globalAlpha=1;
+          pick.push({i,path});
+        }
+      }
+      const p=excelPoint(hover===null?0:scale.excelRow(hover||2),false);
+      get('.ls-depth-status span').textContent=hover===null?'Y · номер строки сверху вниз':
+        '№ '+hover+' · X '+p.x+' · Y '+hover+' · Z '+p.z;
+    }
+    function schedule(){if(!frame&&panel.open)frame=requestAnimationFrame(draw);}
+    function open(){
+      if(panel.open)return;
+      scale.enableExcel();
+      panel.showModal();refresh();
+    }
+    trigger.onclick=()=>{open();save();};
+    get('[data-return]').onclick=()=>panel.close();
+    panel.onclose=()=>{stop();drag=null;save();};
+    panel.onkeydown=e=>{
+      if(e.target===input)return;
+      if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+        e.preventDefault();e.stopPropagation();stop();step(scale.settings().stage+(e.key==='ArrowRight'?1:-1));
+      }
+    };
+    input.onchange=()=>{
+      if(!input.value||!input.validity.valid){refresh();return;}
+      stop();scale.setDepthCount(input.valueAsNumber);focus=.5;zoom=1;refresh();save();
+    };
+    prev.onclick=()=>{stop();step(scale.settings().stage-1);};
+    next.onclick=()=>{stop();step(scale.settings().stage+1);};
+    play.onclick=()=>{
+      if(timer){stop();return;}
+      if(scale.settings().stage===scale.maxStage())step(0);
+      play.textContent='Ⅱ';play.setAttribute('aria-label','Пауза');
+      timer=setInterval(()=>{
+        if(document.hidden)return;
+        step(scale.settings().stage+1);
+        if(scale.settings().stage>=scale.maxStage())stop();
+      },1000);
+    };
+    trace.onclick=()=>{showTrace=!showTrace;refresh();save();};
+    for(const button of panel.querySelectorAll('[data-view]'))button.onclick=()=>{
+      [yaw,pitch]=views[button.dataset.view];schedule();save();
+    };
+    get('[data-fit-depth]').onclick=()=>{zoom=1;focus=.5;schedule();save();};
+    for(const [index,canvas] of canvases.entries()){
+      canvas.onpointerdown=e=>{
+        if(!index||e.button!==0||!e.isPrimary)return;
+        drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};hover=null;
+        canvas.setPointerCapture(e.pointerId);
+      };
+      canvas.onpointermove=e=>{
+        if(drag){
+          if(e.pointerId!==drag.id)return;
+          yaw=drag.yaw+(e.clientX-drag.x)*.012;
+          pitch=clamp(drag.pitch+(e.clientY-drag.y)*.012,-Math.PI/2,Math.PI/2);
+        }else{
+          const ctx=canvas.getContext('2d'),rect=canvas.getBoundingClientRect();
+          const x=(e.clientX-rect.left)*canvas.width/rect.width,y=(e.clientY-rect.top)*canvas.height/rect.height;
+          const hit=picks[index].findLast(t=>ctx.isPointInPath(t.path,x,y))?.i??null;
+          if(hit===hover)return;
+          hover=hit;
+        }
+        schedule();
+      };
+      canvas.onpointerleave=()=>{hover=null;schedule();};
+      canvas.onlostpointercapture=()=>{drag=null;save();};
+      canvas.addEventListener('wheel',e=>{
+        if(e.ctrlKey||e.metaKey||!e.deltaY)return;
+        e.preventDefault();e.stopPropagation();
+        const nextZoom=clamp(zoom*(e.deltaY<0?1.2:1/1.2),1,20);
+        const v=(e.clientY-canvas.getBoundingClientRect().top)/canvas.clientHeight-.5;
+        focus=clamp(focus+v*(1/zoom-1/nextZoom),.5/nextZoom,1-.5/nextZoom);
+        zoom=nextZoom;hover=null;schedule();save();
+      },{passive:false});
+    }
+    const observer=new ResizeObserver(schedule);
+    observer.observe(panel);
+    root.closest('dialog')?.addEventListener('close',()=>{stop();observer.disconnect();},{once:true});
+    if(query?.get('excel3d')==='1')open();
+    return {snapshot};
   }
 
   // X points right and Z down in the existing top view. Store physical cells,
@@ -874,16 +1120,7 @@
           ctx.fillStyle='#9bbac8';ctx.font='13px system-ui';ctx.fillText('Пусто',w/2,h/2);
           continue;
         }
-        const faces=[];
-        for(let j=0;j<3;j++) {
-          const normal=axes[j],u=axes[(j+1)%3],v=axes[(j+2)%3];
-          if(Math.abs(normal[2])<1e-8) continue;
-          const sign=Math.sign(normal[2]);
-          const points=[[1,1],[-1,1],[-1,-1],[1,-1]].map(([a,b])=>
-            [0,1].map(k=>unit*(sign*normal[k]+a*u[k]+b*v[k])/2));
-          faces.push({points,light:[.68,1,.85][j],label:false,weight:Math.abs(normal[2])});
-        }
-        faces.reduce((a,b)=>a.weight>b.weight?a:b).label=true;
+        const faces=cubeFaces(axes,unit);
         ctx.font='bold '+Math.max(1,Math.min(23,Math.floor(unit*.49)))+'px monospace';
         ctx.lineJoin='round';
         for(const {p,x,y} of cells) {
@@ -1755,7 +1992,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1236" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1237" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
@@ -1924,7 +2161,17 @@
       const pair=document.createElement('div');
       pair.className='ls-excel-pair';
       excel.before(pair);
-      pair.append(excel,get('[data-trail]'),get('[data-unit-trace]'));
+      pair.append(excel);
+      if(primary){
+        const depth=document.createElement('button');
+        depth.type='button';
+        depth.dataset.excelDepth='';
+        depth.textContent='3D';
+        depth.title='Excel в 3D · шаги по горизонтали и в глубину';
+        depth.setAttribute('aria-label',depth.title);
+        pair.append(depth);
+      }
+      pair.append(get('[data-trail]'),get('[data-unit-trace]'));
       bitControls.querySelector('strong').textContent='Порядок битов';
       get('[data-binary]').hidden=true;
       get('[data-serial]').hidden=true;
@@ -5403,6 +5650,7 @@
     },{once:true});
     return {
       board,name,settings,layout,sizeBox,viewBox,jumpBox,searchBox,searchToggle,toggleSearch,setStage,topRestore:topView?.restore,
+      maxStage,excelRow:i=>rowOf[i],setDepthCount:value=>resize(value),
       setTraceProgress(tick,traceCycle) {
         if(traceTick===tick && cycle===traceCycle) return;
         const previousRing=rotating();
