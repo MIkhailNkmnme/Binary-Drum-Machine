@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.167</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.168</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
   <link rel="stylesheet" href="kvadrotron.css?v=167">
-  <script defer src="catalog.js?v=167"></script>
+  <script defer src="catalog.js?v=168"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -18,7 +18,7 @@
   <script defer src="number-path.js?v=167"></script>
   <script defer src="compare.js?v=167"></script>
   <link rel="stylesheet" href="premiere.css?v=167">
-  <script defer src="premiere.js?v=167"></script>
+  <script defer src="premiere.js?v=168"></script>
   <script defer src="kvadrotron.js?v=167"></script>
   <script defer src="panels.js?v=167"></script>
   <link rel="stylesheet" href="spiral.css?v=167">
@@ -28,7 +28,7 @@
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.167</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.168</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
       <button type="button" class="btn gz-hx" data-mode="grid" aria-label="Таблица" aria-pressed="true">Таблица</button>
@@ -240,7 +240,7 @@
     <a href="?v=167#anti4" target="_blank" rel="noopener">Антиход · Противоположные четверти ↗</a>
     <a href="../../mayatnik/Zerkalius-mayatnik.html?v=1111&amp;chisto=1&amp;preset=kv256&amp;n=256&amp;s=256&amp;k=4&amp;mode=pend&amp;zerkalo=0&amp;anim=0" target="_blank" rel="noopener">Заготовка · Обычный Маятник · Ромб 256 · Кадр 4 · Вместе ↗</a>
     <a href="?v=167#cycle256" target="_blank" rel="noopener">Период таблицы · 256 рядов · Кадр 4 ↗</a>
-    <a href="../kvadrotron.html?v=9#catalog" target="_blank" rel="noopener">Квадротрон · Все Кватроскопы и построения ↗</a>
+    <a href="../kvadrotron.html?v=10#catalog" target="_blank" rel="noopener">Квадротрон · Все Кватроскопы и построения ↗</a>
     <a href="?v=167#compare" target="_blank" rel="noopener">Три креста рядом · I, II и 0.103 · Пирамиды, 3D и отличия в построении ↗</a>
     <a href="?v=167#k103" target="_blank" rel="noopener">Квадротрон 0.103 · Крест в 3D · 256 рядов ↗</a>
     <a href="?v=167#k103-match" target="_blank" rel="noopener">Квадротрон 0.103 · Наведите на бит или кубик · 1×1, 2×2 и 4×4 ↗</a>
@@ -264,8 +264,9 @@
       <div data-kv-examples="?v=167"></div>
     </details>
     <a href="?v=167#spiral/serp/40/820/both/0" target="_blank" rel="noopener">Спираль · Своя последовательность и шесть заготовок Серпинского ↗</a>
-    <a href="?v=167#premiere" target="_blank" rel="noopener">♫ Премьера · Девять уровней ромба · 36 секунд ↗</a>
-    <a href="../kvadrotron-rhomb.html?v=2" target="_blank" rel="noopener">Ромб в 3D · 384 + 383 ряда · Ходы единиц ↗</a>
+    <a href="../filmoskop/index.html?v=1" target="_blank" rel="noopener">Зеркалиус · Фильмоскоп · 01 · Девять уровней ромба ♫ ↗</a>
+    <a href="?v=168#premiere" target="_blank" rel="noopener">♫ Премьера · Девять уровней ромба · 36 секунд ↗</a>
+    <a href="../kvadrotron-rhomb.html?v=3" target="_blank" rel="noopener">Ромб в 3D · 384 + 383 ряда · Ходы единиц ↗</a>
     <a href="?v=167#rhomb256" target="_blank" rel="noopener">Ромб · 256 + 255 рядов · Девять уровней ↗</a>
     <a href="?v=167#phase-1-2" target="_blank" rel="noopener">Ромб · 384 + 383 ряда · Шахматка 1 · Фаза 2 ↗</a>
     <a id="sq-example-pyramid" target="_blank" rel="noopener">Пирамида · 256 рядов · Виды сверху и справа ↗</a>
@@ -311,7 +312,7 @@
     <div class="sq-tray" id="controls-settings">
     <nav aria-label="Навигация">
   <a href="../../">← Хаб</a>
-  <a href="../kvadrotron.html?v=9" target="_blank" rel="noopener">Квадротрон</a>
+  <a href="../kvadrotron.html?v=10" target="_blank" rel="noopener">Квадротрон</a>
   <a href="../Zerkalius-issledovanie.html#kvadrotron-pyramids">Исследования</a>
   <a href="../kvadrotron-quarters/index.html?v=138">Кватроскоп II</a>
 </nav>
@@ -694,7 +695,7 @@
     <div id="nest-top">
       <button type="button" id="nest-return" aria-label="Вернуться к пирамиде">← К пирамиде</button>
       <strong id="nest-title">Начало · 3D</strong>
-      <a href="../kvadrotron.html?v=9" target="_blank" rel="noopener">Квадротрон ↗</a>
+      <a href="../kvadrotron.html?v=10" target="_blank" rel="noopener">Квадротрон ↗</a>
       <button type="button" id="nest-split" aria-expanded="false" aria-controls="nest-right">+ Окно</button>
     </div>
     <div id="nest-panes">
@@ -928,7 +929,8 @@
   <header>
     <h1>Ромб <b>· Премьера</b></h1>
     <output aria-live="off"></output>
-    <a href="?v=167#rhomb3d">Кватроскоп ↗</a>
+    <a href="?v=168#rhomb3d">Кватроскоп ↗</a>
+    <a href="../filmoskop/index.html?v=1">Фильмоскоп ↗</a>
   </header>
   <canvas tabindex="0" aria-label="Ромб из 767 рядов. Тяните для вращения, колесо меняет масштаб. Пробел ставит на паузу, стрелки меняют кадр."></canvas>
   <footer>

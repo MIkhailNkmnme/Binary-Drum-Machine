@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080e17">
+<meta name="description" content="Фильм 01 · Девять уровней ромба. Музыкальный 3D-фильм Зеркалиуса. 36 секунд, 72 хода. Смотрите с музыкой, вращайте ромб и переходите между уровнями.">
+<title>Зеркалиус · Фильмоскоп</title>
+<link rel="canonical" href="https://1001100.online/issledovanie/filmoskop/">
+<link rel="icon" href="../../favicon.svg">
+<link rel="stylesheet" href="../../_js/grozd.css">
+<link rel="stylesheet" href="../kvadrotron/premiere.css?v=167">
+<link rel="stylesheet" href="filmoskop.css?v=1">
+<script defer src="../kvadrotron/premiere.js?v=168"></script>
+<script defer src="film-01.js?v=1"></script>
+</head>
+<body>
+<dialog id="kv-show" data-filmoskop data-poster aria-labelledby="brand">
+ <header>
+  <h1 id="brand"><svg viewBox="0 0 42 34" aria-hidden="true" fill="none" stroke-width="1.8"><path d="M1 17 13 2 25 17 13 32Z" stroke="#f4b280"/><path d="M9 17 21 2 33 17 21 32Z" stroke="#80f4d2"/><path d="M17 17 29 2 41 17 29 32Z" stroke="#a695ff"/></svg>Зеркалиус <span>· Фильмоскоп</span></h1>
+  <nav aria-label="Зеркалиус">
+   <a href="../Zerkalius-issledovanie.html#filmoskop">Исследования</a>
+   <a href="../kvadrotron/index.html?v=168#rhomb3d">Кватроскоп ↗</a>
+  </nav>
+  <output aria-live="off"></output>
+  <button type="button" class="gz-hx" data-return><span>← Афиша</span></button>
+ </header>
+ <main>
+  <section aria-labelledby="film-title">
+   <p class="number">Фильм 01 <i></i> 00:36</p>
+   <h2 id="film-title">Девять <br>уровней<br><em>ромба</em></h2>
+   <p class="synopsis">Ромб раскрывается в девять цветных слоёв. Из движения единиц рождается музыка.</p>
+   <aside aria-label="Запустить фильм">
+    <button class="gz-hx" type="button" data-watch><span>▶ &nbsp;Смотреть с музыкой</span></button>
+    <button class="gz-hx" type="button" data-silent><span>Без звука</span></button>
+   </aside>
+  </section>
+  <canvas tabindex="0" aria-label="Девять уровней ромба. Потяните для поворота, колесо меняет масштаб. Пробел ставит на паузу, стрелки меняют кадр."></canvas>
+ </main>
+ <section class="credits" aria-label="О фильме"><span>Кватроскоп I &nbsp; / &nbsp; 767 рядов &nbsp; / &nbsp; 72 хода</span><span>Зеркалиус · 2026</span></section>
+ <footer>
+  <div role="group" aria-label="Плеер">
+   <button type="button" data-restart aria-label="С начала" title="С начала">↺</button>
+   <button type="button" data-play aria-label="Продолжить">▶</button>
+   <button type="button" data-music title="Включить музыку" aria-label="Включить музыку" aria-pressed="false">♫</button>
+   <button type="button" data-screen aria-label="Полный экран" title="Полный экран" aria-pressed="false">⛶</button>
+  </div>
+  <input type="range" min="0" max="36" step="0.01" value="0" aria-label="Положение в фильме, секунды">
+  <time>0:00 / 0:36</time>
+  <div data-levels role="group" aria-label="Остановиться на уровне"></div>
+ </footer>
+ <p data-notice role="status" hidden></p>
+</dialog>
+<noscript>Для показа фильма и звука нужен JavaScript.</noscript>
+</body>
+</html>
