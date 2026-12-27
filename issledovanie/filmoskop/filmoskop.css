@@ -126,3 +126,26 @@ body{margin:0;background:#080e17;color:#e8edf4}
  #kv-show [data-options] select{height:27px}
  #kv-show [data-levels]{width:47%}
 }
+/* Не позволяем собственной ширине выпадающих списков и нижнего ряда
+   расширять колонку диалога за границу экрана. */
+#kv-show[open]{grid-template-columns:minmax(0,1fr)}
+#kv-show footer,#kv-show [data-levels],#kv-show [data-options] label{min-width:0}
+#kv-show [data-options]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;width:min(100%,486px)}
+#kv-show [data-options] select{width:100%;max-width:none}
+#kv-show [data-options] label select{width:60px}
+#kv-show [data-strip] .gz-hx{min-width:0}
+@media(max-width:900px){
+ #kv-show [data-options]{width:100%}
+ #kv-show [data-options] label select{width:54px}
+ #kv-show [data-strip]{display:grid;grid-template-columns:1.1fr 1.3fr .77fr .77fr}
+ #kv-show [data-strip] .gz-hx{width:100%;--gz-n:4px}
+}
+@media(max-width:350px){
+ #kv-show [data-strip] .gz-hx{font-size:11px!important}
+ #kv-show [data-options] label select{width:50px}
+ #kv-show [data-options] select{font-size:11px;padding-inline:1px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #kv-show [data-options]{width:55%}
+ #kv-show [data-strip] .gz-hx{font-size:11px!important}
+}
