@@ -1565,14 +1565,16 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       &:nth-child(2) canvas:active { cursor:grabbing; }
     }
     & .ls-depth-body.ls-depth-all {
-      grid-template-columns:repeat(4,minmax(0,1fr));
+      grid-template-columns:repeat(5,minmax(0,1fr));
       & section { padding-top:8px; }
-      & section:nth-child(3) { color:#ffc881; }
-      & section:nth-child(4) { color:#d4b6ff; }
+      & section:first-child { background:#112331; color:#e1ebf4; box-shadow:inset -1px 0 #577b94; }
+      & section:nth-child(4) { color:#ffc881; }
+      & section:nth-child(5) { color:#d4b6ff; }
       & small { color:#a5c0d1; font-size:11px; font-variant-numeric:tabular-nums; }
-      & canvas { cursor:grab; }
-      & canvas:active { cursor:grabbing; }
-      @media (max-width:680px) {
+      & section:not(:first-child) canvas { cursor:grab; }
+      & section:not(:first-child) canvas:active { cursor:grabbing; }
+      @media (max-width:720px) {
+        & strong { min-height:2.8em; overflow-wrap:anywhere; }
         & strong, & small { font-size:clamp(9px,2.25vw,11px); }
         & small { min-height:2.8em; }
       }

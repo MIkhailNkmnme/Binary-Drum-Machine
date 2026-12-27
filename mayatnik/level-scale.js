@@ -837,7 +837,7 @@
           <button type="button" data-depth-mode="xz">X/Z</button>
           <button type="button" data-depth-mode="twist">Закрутка</button>
           <button type="button" data-depth-mode="queue">По очереди</button>
-          <button type="button" data-depth-mode="chain">Захват +1</button>
+          <button type="button" data-depth-mode="chain" title="Прежний захват +1 · 1 → 01 → 011 → 0111">Цепочка</button>
         </div>
         <div class="ls-direction">
           <button type="button" data-trace>След 0</button>
@@ -851,11 +851,14 @@
     const prev=get('[data-back]'),next=get('[data-next]'),play=get('[data-play]'),trace=get('[data-trace]');
     const modeButtons=[...panel.querySelectorAll('[data-depth-mode]')];
     const body=get('.ls-depth-body');
-    const columns=modeButtons.slice(1).map(button=>{
+    const variants=modeButtons.slice(1).map(button=>({kind:button.dataset.depthMode,title:button.textContent}));
+    const layout=[{kind:'flat',title:'Исходное · Excel X'},
+      ...variants.filter(item=>item.kind!=='chain'),{kind:'even',title:'Чётные'}];
+    const columns=layout.map(({kind,title})=>{
       const section=document.createElement('section');
       section.innerHTML='<strong></strong><small></small><canvas role="img"></canvas>';
       body.append(section);
-      return {kind:button.dataset.depthMode,title:button.textContent,section,
+      return {kind,title,section,
         heading:section.firstElementChild,note:section.querySelector('small'),canvas:section.lastElementChild};
     });
     const canvases=columns.map(col=>col.canvas),views={iso:[-.82,.22],front:[0,0],side:[-Math.PI/2,0],top:[0,Math.PI/2]};
@@ -868,7 +871,7 @@
     let turns=clamp(Math.trunc(Number(query?.get('excelTurns'))||scale.settings().n),Math.max(1,turn),maxTurns);
     const useTurns=()=>mode==='all'||mode==='chain'||mode==='queue';
     const currentStep=()=>useTurns()?turn:scale.settings().stage;
-    const lastStep=()=>mode==='queue'?scale.settings().n:useTurns()?turns:scale.maxStage();
+    const lastStep=()=>mode==='chain'?turns:useTurns()?scale.settings().n:scale.maxStage();
     const chainBit=i=>turn>0&&i===0?'0':'1';
     const queueX=i=>i>0&&i<=turn?(i%2?-1:1):0;
     const rowAt=(i,stage)=>mode==='all'?clamp(branch(i||2),-stage,stage):scale.excelRow(i||2);
@@ -880,7 +883,7 @@
         col.section.hidden=!all&&index>1;
         if(col.section.hidden)continue;
         const kind=kindAt(index);
-        const title=columns.find(item=>item.kind===kind).title;
+        const title=all?col.title:variants.find(item=>item.kind===kind).title;
         const label=all?title:index===0?'Excel · X':'3D · '+title;
         col.heading.textContent=label;
         col.canvas.setAttribute('aria-label',label);
@@ -888,7 +891,7 @@
         if(!all)continue;
         const total=kind==='queue'?n:limit;
         const reached=kind==='queue'?Math.min(turn,n):stage;
-        col.note.textContent=kind==='chain'?'Единиц '+Math.max(1,turn):
+        col.note.textContent=kind==='even'?'Чисел '+Math.floor(n/2):
           (kind==='queue'?'Ход ':'Шаг ')+reached+' / '+total+(turn>=total?' · готово':'');
       }
     }
@@ -907,8 +910,8 @@
     }
     function refresh(){
       const {n,stage}=scale.settings(),limit=scale.maxStage();
-      const progress=useTurns(),extend=mode==='all'||mode==='chain';
-      if(mode==='queue')turn=Math.min(turn,n);
+      const progress=useTurns(),extend=mode==='chain';
+      if(progress&&!extend)turn=Math.min(turn,n);
       get('[data-count-label]').textContent=mode==='chain'?'Ходов':'Чисел';
       input.value=mode==='chain'?turns:n;
       steps.inert=progress;
@@ -950,7 +953,7 @@
     }
     function step(k){
       if(useTurns()){
-        turn=clamp(k,0,mode==='queue'?scale.settings().n:maxTurns);
+        turn=clamp(k,0,mode==='chain'?maxTurns:scale.settings().n);
         turns=Math.max(turns,turn);
       }else scale.setStage(k);
       sharedStep=currentStep();
@@ -968,9 +971,10 @@
       }
       for(const [index,canvas] of canvases.entries()){
         if(columns[index].section.hidden)continue;
-        const flat=!all&&index===0,w=canvas.clientWidth,h=canvas.clientHeight;
+        const flat=index===0,w=canvas.clientWidth,h=canvas.clientHeight;
         const kind=kindAt(index),chain=kind==='chain',queue=kind==='queue',twist=kind==='twist';
-        const origin=chain?turn*focus:queue||!stage?0:.5;
+        const even=kind==='even',rows=even?Math.floor(n/2):chain?1:n+1;
+        const origin=chain?turn*focus:even||queue||!stage?0:.5;
         const highlight=hover!==null&&(kindAt(hoverIndex)==='chain')===chain?hover:null;
         if(!w||!h)continue;
         const ctx=canvas.getContext('2d'),ratio=Math.min(2,window.devicePixelRatio||1);
@@ -982,12 +986,12 @@
         const angle=flat?0:yaw,tilt=flat?0:pitch;
         const c=Math.cos(angle),s=Math.sin(angle),sp=Math.sin(tilt),cp=Math.cos(tilt);
         const axes=[[c,s*sp,s*cp],[0,cp,-sp],[-s,c*sp,c*cp]];
-        const rx=chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
-        const rz=flat?0:chain||queue ? .5:Math.floor(half/2)+.5;
+        const rx=chain?(turn+1)/2:even ? .5:queue?1.5:flat?half:Math.ceil(half/2);
+        const rz=flat?0:chain||queue||even ? .5:Math.floor(half/2)+.5;
         const width=2*(rx*Math.abs(c)+rz*Math.abs(s));
-        const height=(chain?1:n+1)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
+        const height=Math.max(1,rows)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
         const unit=Math.min(70,Math.max(.001,(w-20)/width),Math.max(.001,(h-14)/height))*zoom;
-        const offset=focus*n;
+        const offset=focus*(rows-1);
         const faces=cubeFaces(axes,unit);
         const points=[],pick=picks[index]=[];
         // On an axial view a trail and a number may share the entire face.
@@ -998,8 +1002,8 @@
         const rays=!flat&&(alongY||alongZ||alongX)?new Map():null;
         const radius=cp<.001?n:Math.ceil((h/(2*unit)+2*half+2)/cp);
         function add(i,row,zero){
-          const {x,z}=chain?{x:i,z:0}:queue?{x:row,z:0}:excelPoint(row,flat,twist);
-          const u=x-origin,v=chain?0:i-offset;
+          const {x,z}=chain?{x:i,z:0}:queue||even?{x:row,z:0}:excelPoint(row,flat,twist);
+          const u=x-origin,v=chain?0:(even?i/2-1:i)-offset;
           const px=w/2+(c*u-s*z)*unit,py=h/2+(v*cp+(s*u+c*z)*sp)*unit;
           if(px<-unit||px>w+unit||py<-unit||py>h+unit)return;
           const point={px,py,d:(s*u+c*z)*cp-v*sp,i,zero};
@@ -1008,7 +1012,10 @@
           const old=rays.get(key);
           if(!old||(old.zero!==zero?old.zero:point.d>old.d))rays.set(key,point);
         }
-        if(chain){
+        if(even){
+          // Pack 2, 4, ... into adjacent cells while keeping each number as its hover ID.
+          for(let j=Math.max(0,Math.floor(offset-radius));j<rows&&j<=offset+radius;j++)add(2*(j+1),0,false);
+        }else if(chain){
           const start=turn&&!showTrace?1:0;
           if(alongX)add(s>0?turn:start,0,false);
           else for(let i=start;i<=turn;i++)add(i,0,false);
@@ -1061,18 +1068,20 @@
       }
       const info=get('.ls-depth-status span'),kind=kindAt(hoverIndex);
       if(hover===null){
-        info.textContent=all?'Поворот и масштаб общие':kind==='chain'
+        info.textContent=all?'Слева исходная шкала · Поворот общий для 3D':kind==='chain'
           ? 'Единиц '+Math.max(1,turn)+' · Клеток '+(turn+1):'Y · номер строки сверху вниз';
       }else if(kind==='chain'){
         info.textContent='X '+hover+' · Бит '+chainBit(hover);
       }else{
         const row=rowAt(hover,stage);
         const coords=k=>{
+          if(k==='even')return hover>0&&hover%2===0?'ряд '+hover/2:'—';
+          if(k==='flat')return 'X '+excelPoint(row,true,false).x;
           const p=k==='queue'?{x:queueX(hover),z:0}:excelPoint(row,false,k==='twist');
           return 'X '+p.x+' · Z '+p.z;
         };
         info.textContent='№ '+hover+' · Y '+hover+' · '+(all
-          ? columns.slice(0,3).map(col=>col.title+' ('+coords(col.kind)+')').join(' · '):coords(kind));
+          ? columns.map(col=>col.title+' ('+coords(col.kind)+')').join(' · '):coords(kind));
       }
     }
     function schedule(){if(!frame&&panel.open)frame=requestAnimationFrame(draw);}
@@ -1118,7 +1127,7 @@
       if(mode==='all')sharedStep=turn;
       mode=button.dataset.depthMode;
       if(useTurns()){
-        turn=mode==='queue'?Math.min(sharedStep,scale.settings().n):sharedStep;
+        turn=mode==='chain'?sharedStep:Math.min(sharedStep,scale.settings().n);
         turns=Math.max(turns,turn);
       }else scale.setStage(Math.min(sharedStep,scale.maxStage()));
       refresh();save();
@@ -1136,7 +1145,7 @@
     get('[data-fit-depth]').onclick=()=>{zoom=1;focus=.5;schedule();save();};
     for(const [index,canvas] of canvases.entries()){
       canvas.onpointerdown=e=>{
-        if((!index&&mode!=='all')||e.button!==0||!e.isPrimary)return;
+        if(!index||e.button!==0||!e.isPrimary)return;
         drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};hover=null;
         canvas.setPointerCapture(e.pointerId);
       };
@@ -2154,7 +2163,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1242" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1244" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
