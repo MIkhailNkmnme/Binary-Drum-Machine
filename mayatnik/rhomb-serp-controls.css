@@ -660,11 +660,13 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     }
     @media (max-width:640px) {
       #rhomb-pendulum.romb-draft-mobile {
-        --tab-row-top:calc(36px + env(safe-area-inset-top,0px));
-        &:not(.romb-zen) > .romb-draft-controls[data-romb-draft-flow] { row-gap:40px; }
+        --tab-first-top:calc(36px + env(safe-area-inset-top,0px));
+        --tab-extra:calc(36px * var(--extra-tab-rows,0));
+        --tab-row-top:calc(var(--tab-first-top) + var(--tab-extra));
+        &:not(.romb-zen) > .romb-draft-controls[data-romb-draft-flow] { row-gap:calc(40px + var(--tab-extra)); }
         &:has(.romb-top-tab[data-tab-edge="top"])::before {
           content:""; position:fixed; z-index:61; pointer-events:none;
-          inset:var(--tab-row-top) 0 auto; height:36px; background:rgb(16 25 35 / 88%);
+          inset:var(--tab-first-top) 0 auto; height:calc(36px + var(--tab-extra)); background:rgb(16 25 35 / 88%);
         }
         &:has(#romb-builder.romb-top-tab) #romb-builder-tools:not(.rb-compact) {
           top:calc(var(--tab-row-top) + 36px) !important;
@@ -672,7 +674,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
       }
     }
     #rhomb-pendulum.romb-draft-mobile .romb-top-tab[data-tab-edge="top"] {
-      top:var(--tab-row-top,env(safe-area-inset-top,0px));
+      top:calc(var(--tab-first-top,env(safe-area-inset-top,0px)) + 36px * var(--tab-row,0));
       height:34px; --tab-align:flex-end; align-items:flex-end; padding:0;
       &::after {
         width:calc(2 * var(--tab-depth) - var(--serp-dot));

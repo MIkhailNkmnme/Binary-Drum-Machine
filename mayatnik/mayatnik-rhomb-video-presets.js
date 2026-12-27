@@ -1,4 +1,4 @@
-// Ромбовый Маятник · видеозаготовки v0.035 · 2026-12-25
+// Ромбовый Маятник · видеозаготовки v0.036 · 2026-12-27
 // Источники, адаптации и исключения: tools/mayatnik-journal/romb-video-presets.md
 // Только данные. Применение выполняет текущий движок. У записей restoreView сохраняется вид автора.
 window.MayatnikRhombVideoPresets = [
@@ -1020,6 +1020,56 @@ window.MayatnikRhombVideoPresets = [
       "overrides": {
         "frame": 1
       }
+    }
+  },
+  {
+    "id": "pinwheel-512-center",
+    "theme": "motion",
+    "name": "Вертушка 512 · вершины в центре",
+    "shortName": "Вертушка 512 · центр",
+    "description": "Четыре треугольника Серпинского с общей вершиной. Кадр 1, шаг 1. Движение по очереди 1 → 2 → 3 → 4, стрелки ←↑↑←.",
+    "sharedSnapshot": true,
+    "width": 2045,
+    "height": 2045,
+    "scene": {
+      "version": 2,
+      "frame": 1,
+      "lap": 0,
+      "routes": [[[0,false]],[[0,false]],[[0,false]],[[0,false]],[[0,false]]],
+      "settings": {
+        "rows": 512,
+        "factor": 2,
+        "heightFactor": 1,
+        "horizontalMotion": "off",
+        "verticalMotion": "off",
+        "step": 1,
+        "speed": 30,
+        "vertexRoute": "construction",
+        "constructionProjectId": "@current-field",
+        "constructionBounds": false,
+        "fourLayout": "pin",
+        "fourPath": "vertical",
+        "fourForms": "TTTT",
+        "fourRebuild": "tip",
+        "fourFlip": false,
+        "fourPace": "turns",
+        "fourDirections": "←↑↑←",
+        "fourOrder": "1234",
+        "singleMiddleRow": true,
+        "buildMode": "xor",
+        "bitPalette": ["#21627e","#e1f2ec"],
+        "patternColors": false,
+        "fillHoles": false,
+        "showOverview": false,
+        "plainReducedZoom": true,
+        "allowReducedZoom": false
+      },
+      "ink": {"mode":"off"},
+      "scrollTop": 0
+    },
+    "provenance": {
+      "kind": "adaptation",
+      "notes": "По снимку владельца 1909. Вершины в центре, N512, без сдвига камеры. Порядок и стрелки взяты из pinwheel-512-luul."
     }
   },
   {

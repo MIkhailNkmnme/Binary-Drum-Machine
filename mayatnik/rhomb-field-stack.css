@@ -48,3 +48,74 @@
   #romb-stack-tools :is(button,select) {width:102px;font-size:11px}
   #romb-stack-active:not([hidden]) {gap:3px;padding:0 3px}
 }
+
+/* Ромб‑2. В портрете варианты идут сверху вниз, в альбомном окне слева
+   направо. Холст и iframe получают одинаковый прямоугольник без пультов. */
+#rhomb-pendulum.romb-draft-mobile #romb-board[data-romb-stack] {
+  --tabs-height:calc(var(--tab-row-top,env(safe-area-inset-top,0px)) + 38px);
+  --player-height:max(var(--romb-bottom-space),calc(88px + env(safe-area-inset-bottom,0px)));
+  --rail-width:calc(74px + env(safe-area-inset-right,0px));
+  --stack-width:calc(100% - var(--rail-width));
+  --stack-height:max(calc(128px * var(--rows)),calc(100dvh - var(--tabs-height) - var(--player-height)));
+  --columns:1;
+  --rows:var(--stack-count);
+  --slot-width:calc(var(--stack-width) / var(--columns));
+  --stack-row:calc(var(--stack-height) / var(--rows));
+  --stride-x:0px;
+  --stride-y:var(--stack-row);
+  --bar:34px;
+  --foot:30px;
+  --picture:calc(var(--stack-row) - var(--bar) - var(--foot));
+  height:var(--stack-height) !important;
+  margin-bottom:var(--player-height) !important;
+  scroll-margin-top:var(--tabs-height);
+  @media (orientation:landscape) and (min-width:560px) {
+    --columns:var(--stack-count);
+    --rows:1;
+    --stride-x:var(--slot-width);
+    --stride-y:0px;
+  }
+  & #romb-stack:not([hidden]), & #romb-stack-tools:not([hidden]) {
+    inset:0; width:100%; height:100%; display:block;
+  }
+  & > #romb-field-stage, & .romb-stack-row, & .romb-stack-tools,
+  & > .romb-stack-remove, & #romb-stack-active {
+    --x:calc(var(--slot,var(--live-slot)) * var(--stride-x));
+    --y:calc(var(--slot,var(--live-slot)) * var(--stride-y));
+    position:absolute; left:var(--x); width:var(--slot-width); box-sizing:border-box;
+  }
+  & > #romb-field-stage, & .romb-stack-row {
+    top:calc(var(--y) + var(--bar)) !important;
+    height:var(--picture) !important;
+    min-width:0; outline:1px solid #375562;
+  }
+  & .romb-stack-row iframe {height:100%}
+  & .romb-stack-tools {
+    top:var(--y); height:var(--bar); max-height:none;
+    left:calc(var(--x) + 40px); width:calc(var(--slot-width) - 40px);
+    padding:2px 2px 2px 0; flex-flow:row nowrap; align-items:center;
+    overflow-x:auto; overflow-y:hidden; scrollbar-width:thin;
+    pointer-events:auto; touch-action:pan-x pan-y pinch-zoom;
+  }
+  & #romb-stack-tools :is(button,select) {height:28px}
+  & #romb-stack-tools .romb-stack-select {margin:0; width:68px; font-size:11px}
+  & #romb-stack-tools #romb-stack-all {width:78px}
+  & .romb-stack-remove:not([hidden]) {
+    width:36px; height:28px; left:2px; top:calc(3px - var(--bar)); transform:none;
+  }
+  & > .romb-stack-remove:not([hidden]) {left:calc(var(--x) + 2px); top:calc(var(--y) + 3px)}
+  & #romb-stack-active, & .romb-stack-row output {
+    bottom:auto; height:var(--foot); padding:2px; font:11px/26px monospace;
+    color:#a2d8eb; background:#101923; white-space:nowrap; box-sizing:border-box;
+  }
+  & .romb-stack-row output {
+    top:100%; left:0; width:100%; text-align:center; overflow:hidden; text-overflow:ellipsis;
+  }
+  & #romb-stack-active:not([hidden]) {
+    top:calc(var(--y) + var(--stack-row) - var(--foot)); color:#ffcc70;
+    justify-content:center; gap:2px;
+  }
+  & #romb-stack-active output {overflow:hidden; text-overflow:ellipsis; min-width:0}
+  & #romb-stack-quick {width:62px; font-size:11px; flex:none}
+  & #romb-stack-fit {width:32px; flex:none}
+}

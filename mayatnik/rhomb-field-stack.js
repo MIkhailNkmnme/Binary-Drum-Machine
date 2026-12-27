@@ -307,6 +307,7 @@ window.RhombFieldStack=(()=>{
       ordered().forEach((row,i)=>{
         if (!row) return;
         row.tile.style.gridRow=i+1;
+        row.tile.style.setProperty("--slot",i);
         row.number=i+1;
         row.pane.title="Поле "+row.number;
         if (!row.player && !row.error) row.mark.textContent=row.number+" · Загрузка…";
@@ -388,7 +389,7 @@ window.RhombFieldStack=(()=>{
       pane.tabIndex=-1;
       pane.dataset.rombStackPane="";
       pane.onload=()=>openRow(row);
-      pane.src="romb-2.html?player=stack&v=604";
+      pane.src="romb-2.html?player=stack&v=1254";
       tile.append(pane,mark);
       row.remove=removeButton(tile,row);
       stack.append(tile);
@@ -421,6 +422,9 @@ window.RhombFieldStack=(()=>{
           live=rows.length+1;
           add(old,index);
           layout();
+          if (board.closest(".romb-draft-mobile")) {
+            board.scrollIntoView({block:"start",inline:"nearest",behavior:"instant"});
+          }
         } else renderTools();
         move(at);
         sync(at);

@@ -3026,6 +3026,27 @@
         const scene=preset.scene, shapes=scene.settings.rhombBuilder?.items;
         const meta=document.createElement("small");
         if (shapes) button.append(window.MayatnikRhombBuilder.preview(shapes,preset.width,preset.height));
+        else if (fourTips && scene.settings.fourLayout==="pin" && !scene.settings.fourSource &&
+            scene.settings.fourForms==="TTTT" && !scene.settings.fourHeights?.some(Boolean) && scene.frame===1) {
+          // A smaller construction keeps the same four orientations and the common centre.
+          const n=64, side=2*n-1;
+          const config=scene.settings;
+          const {columns:W,height:H}=fourTips.dimensions(n,n-1,config.fourDirections,config);
+          const val=new Int8Array(W*H).fill(-1);
+          fourTips.advance({W,H,val},0,config,null,MAYATNIK.accumulateBit,n);
+          const thumb=document.createElement("canvas");
+          thumb.width=thumb.height=side;
+          thumb.className="romb-preset-preview";
+          thumb.setAttribute("aria-hidden","true");
+          const ctx=thumb.getContext("2d");
+          for(let y=0;y<side;y++) for(let x=0;x<side;x++) {
+            const bit=val[(y+(H-side)/2)*W+x+(W-side)/2];
+            if(bit<0) continue;
+            ctx.fillStyle=config.bitPalette?.[bit] || (bit ? "#e1f2ec" : "#21627e");
+            ctx.fillRect(x,y,1,1);
+          }
+          button.append(thumb);
+        }
         else {
           const symbols=document.createElement("span");
           symbols.className="rb-symbols";
@@ -3147,6 +3168,7 @@
     ];
     const filters = [
       ["all", "Все", () => true],
+      ...(draftTwo ? [["n512","512",preset=>preset.scene?.settings?.rows===512]] : []),
       ["builder","Конструктор",preset=>!!motionMode(preset.scene?.settings)],
       ["puzzles","Битовые пазлы",preset=>preset.theme==="puzzles"],
       ["films","Видео · 23.12",preset=>draftTwo && (preset.theme==="films" || preset.theme==="serps")],
@@ -3181,6 +3203,7 @@
       form.hidden=!sidePresetDraft && !builder?.motionEditing && selected.id!=="builder";
       name.hidden=submitPreset.hidden=!sidePresetDraft && (selected.id!=="builder" || !builder?.motionEditing);
       hint.textContent=sidePresetDraft ? "Заготовка сохранится в этом браузере, во вкладке «Движение»."
+        : selected.id==="n512" ? "Заготовки на 512 рядов. У вертушки «Центр» четыре вершины сходятся в одной клетке."
         : selected.id==="all" && draftTwo
           ? "Пазлы и фильмы открываются на указанном кадре. Из остальных заготовок в конструктор загружается начальная схема."
         : ["puzzles","films","serps"].includes(selected.id)
@@ -19178,6 +19201,11 @@
     const zoomInset=zoomBox?.width ? Math.max(0,width-Math.min(zoomBox.left,fractionBox.left)+4) : 0;
     const mobileTabs=flushTabs && root.classList.contains("romb-draft-mobile") && matchMedia("(pointer:coarse)").matches;
     const target=44;
+    // Wrap only the phone's top row. Keep the saved edges for the user's own tabs.
+    const perRow=Math.max(1,Math.floor(width/target));
+    const topCount=topTabs.filter(t=>t.edge==="top").length;
+    const extraRows=mobileTabs && compact ? Math.max(0,Math.ceil(topCount/perRow)-1) : 0;
+    root.style.setProperty("--extra-tab-rows",String(extraRows));
     // Recompute overflow without changing the edge or position saved by a drag.
     for (const tab of topTabs) tab.layoutEdge=tab.edge;
     const leftStart=Math.max(compact ? 76 : 40,cornerBottom);
@@ -19206,7 +19234,7 @@
       const firstSlot=spillLeft ? leftStart : spillBottom ? 40 :
         edge==="top" && !separateRow ? Math.max(start,titleEnd) :
         edge==="left" ? Math.max(start,Math.min(cornerBottom,length/2)) : start;
-      if (mobileTop) {
+      if (mobileTop && !separateRow) {
         const capacity=gap ? Math.max(0,Math.floor((leftEnd-firstSlot)/target))+
           Math.max(0,Math.floor((end-rightStart)/target)) : Math.floor((end-firstSlot)/target);
         if (tabs.length>capacity) {
@@ -19229,7 +19257,7 @@
         }
       }
       // Only reduce when this edge lacks room. Keep one centre pixel.
-      const available=mobileTabs ? clamp(limit,1,target) : limit;
+      const available=separateRow ? Math.min(width,target) : mobileTabs ? clamp(limit,1,target) : limit;
       const rows=clamp(Math.floor((available*ratio+1)/2),1,depth);
       // The touch target is measured in CSS pixels, independently of the ink.
       const span=mobileTabs ? available : (2*rows-1)/ratio;
@@ -19267,7 +19295,15 @@
           hi=t.left-spacing;
         }
       }
-      if (gap) {
+      if (separateRow && extraRows) {
+        const columns=Math.ceil(tabs.length/(extraRows+1));
+        for (const [index,t] of tabs.entries()) {
+          const row=Math.floor(index/columns);
+          const count=Math.min(columns,tabs.length-row*columns);
+          t.left=(width-count*pitch)/2+(index%columns)*pitch;
+          t.button.style.setProperty("--tab-row",String(row));
+        }
+      } else if (gap) {
         const desired=tabs.filter(t=>t.left+t.width/2<width/2).length;
         const split=clamp(desired,Math.max(0,tabs.length-Math.floor((end-rightStart+spacing)/pitch)),
           Math.min(tabs.length,Math.floor((leftEnd-firstSlot+spacing)/pitch)));
@@ -19275,6 +19311,7 @@
         pack(tabs.slice(split),rightStart,end);
       } else pack(tabs,edge==="top" && compact && !separateRow ? Math.max(firstSlot,clamp(end-rowWidth,0,203)) : firstSlot,end);
       for(const t of tabs){
+        if (!separateRow || !extraRows) t.button.style.removeProperty("--tab-row");
         t.button.style.setProperty("--tab-at",t.left+"px");
         const atZoom=edge==="right" && zoomInset && fractionBox.top<t.left+t.width && fractionBox.bottom>t.left;
         const atPlayer=edge==="bottom" && dockBoxes.some(box =>
@@ -19303,7 +19340,11 @@
       waveTabDock.style.left=pos.x+"px";
       waveTabDock.style.top=pos.y+"px";
     }
-    if(phaseTabGrid && phase){
+    const flowPhases=flushTabs && root.classList.contains("romb-draft-mobile");
+    if (phaseTabGrid && flowPhases && phaseTabGrid.nextElementSibling!==fieldBoard) {
+      fieldBoard.before(phaseTabGrid);
+    }
+    if(phaseTabGrid && phase && !flowPhases){
       const w=phaseTabGrid.offsetWidth||90,h=phaseTabGrid.offsetHeight||90;
       const pos=dockTabPanel(phase.button,w,h);
       if(!sideEdge(phase.layoutEdge) && workspace?.parentElement===phaseTabGrid){
@@ -24929,8 +24970,9 @@
   }
 
   function upperPlayerStart() {
-    const row=root.classList.contains("romb-draft-mobile") && topTabs.find(tab=>tab.layoutEdge==="top");
-    return row ? row.button.getBoundingClientRect().bottom : 0;
+    if (!root.classList.contains("romb-draft-mobile")) return 0;
+    return Math.max(0,...topTabs.filter(tab=>tab.layoutEdge==="top")
+      .map(tab=>tab.button.getBoundingClientRect().bottom));
   }
 
   // The Hub's iframe has its own layout viewport, but only the host knows
