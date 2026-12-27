@@ -1,4 +1,4 @@
-// Кватроскоп v0.154 · таблица и пространственные проекции.
+// Кватроскоп v0.155 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -7367,9 +7367,16 @@ function comparisonCubes(edition,frame,levelSize,last){
   const cells=[];
   for(const layer of xorFrames(placed,new WeakMap())){
    const size=layer.size,compareEdge=cubeEdge(size);
+   // Обратное преобразование crossCells и crossX. На старте II и
+   // 0.103 прибавка N/4 у неподвижных старших рамок есть только в 3D.
+   const offset=!tableCross()&&size>1&&!movingLevel(size)?size/4:0;
+   const column=crossColumn(layer);
    for(const d of displayLayer(layer,true).cubes){
     if(d.bit===null||!shownPoint(d)||d.band.last>last)continue;
-    cells.push({size,compareEdge,x:d.x,y:d.y,z:d.z,bit:d.bit,phase:d.phase});
+    const axis=column+(!tableCross()&&!layer.unitBlock&&movingLevel(size)?
+     frameShift(size,false,quarters[framePosition(size,d.phase)])[0]:0);
+    const tableX=(d.x===axis?-d.z:d.x)-offset;
+    cells.push({size,compareEdge,x:d.x,y:d.y,z:d.z,bit:d.bit,phase:d.phase,tableX});
    }
   }
   return {cells,geometry};
@@ -7384,6 +7391,17 @@ if(comparison)kvCatalog.mountComparison(comparison,{
    levels:sizes.filter((s,i)=>visibleMask(i)&~tableHidden[i]),filtered:!!rowFilter};
  },
  close:scheduleSpace,read:comparisonCubes,
+ pyramidFrames(edition,size,last,draw){
+  const i=sizes.indexOf(size),mask=visibleMask(i)&~tableHidden[i];
+  comparisonEdition=edition;
+  try{
+   for(const box of squares(size,mask,0,last,edition!=='I')){
+    if(box.band.last<=last&&shownPoint(box))draw(box.x-mid,box.y-halfHeight,box.phase);
+   }
+  }finally{comparisonEdition=null}
+ },
+ palette:(size,phase)=>kvPalette.get(size,phase)??kvPalette.original(size,phase),
+ font:px=>kvFonts.canvas(px,650),
  color:(size,phase)=>bitColor(size,phase,1,kvPalette.original(size,phase).one),
  render(c,items,axes,ox,oy,scale,ratio,bg,draw){
   if(!items.length)return;

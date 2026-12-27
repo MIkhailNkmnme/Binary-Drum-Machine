@@ -34,7 +34,7 @@ kvCatalog.mountComparison=function(dialog,engine){
  let options,step=-1,level=0,limit=8,pair=0,zeros=true,only=false,plain=false;
  let yaw=-.61,pitch=.54,zoom=1,panX=0,panY=0,spin=false,animation=0,lastTime=0;
  let models=[],drag=null,hover=null,center=[0,0,0],diameter=1,camera=null;
- let plane='XZ',span=[1,1,1],planCamera=null,planDirty=true,planZoom=1;
+ let plane='pyramid',span=[1,1,1],planCamera=null,planDirty=true,planZoom=1,planX=0,planY=0;
  const pairButtons=labels.map((label,i)=>button(get('pairs'),label,'Число несовпавших позиций · '+label,()=>{pair=i;classify()}));
  const same=(a,b)=>a&&b&&a.bit===b.bit&&a.phase===b.phase&&a.compareEdge===b.compareEdge;
  const key=d=>[d.size,d.x,d.y,d.z].join('/');
@@ -198,14 +198,71 @@ kvCatalog.mountComparison=function(dialog,engine){
   }
   return paths;
  }
+ // В развёртке обе стенки дают одну цифру в одной и той же клетке.
+ // Сохраняем связь с исходным кубом для обводки, не меняя счётчики 3D.
+ function drawPyramids(w,h,ratio){
+  const scale=.94*planZoom*Math.min(w/(2*limit),h/(limit+1));
+  const ox=w/2+planX,oy=h/2+planY+scale*(options.rowLimit-limit)/2;
+  planCamera={pyramid:true,ox,oy,scale};
+  const sizes=options.levels.filter(n=>n<=limit&&(!level||level===n));
+  for(const p of panes){
+   const c=p.plan,ctx=c.getContext('2d');
+   c.parentElement.dataset.label='2D · Пирамида';
+   c.setAttribute('aria-label',names[p.i]+' · Пирамида по уровням');
+   c.width=Math.round(w*ratio);c.height=Math.round(h*ratio);
+   ctx.setTransform(ratio,0,0,ratio,0,0);
+   ctx.textAlign='center';ctx.textBaseline='middle';
+   if(!p.items.length)continue;
+   for(const size of sizes){
+    const side=scale*size;
+    if(side<4)continue;
+    const paths=[null,new Path2D(),new Path2D()];
+    engine.pyramidFrames(variants[p.i],size,limit,(x,y,phase)=>{
+     const left=ox+x*scale,top=oy+y*scale;
+     if(left<=w&&left+side>=0&&top<=h&&top+side>=0)paths[phase].rect(left,top,side,side);
+    });
+    ctx.globalAlpha=size===sizes[sizes.length-1] ? .92 : .38;
+    ctx.lineWidth=Math.min(2,side*.07);
+    for(const phase of [1,2]){
+     ctx.strokeStyle=engine.palette(size,phase).frame;
+     ctx.setLineDash(phase===1?[]:[Math.min(4,side*.23),Math.min(3,side*.14)]);
+     ctx.stroke(paths[phase]);
+    }
+   }
+   ctx.setLineDash([]);ctx.globalAlpha=p.el.hasAttribute('data-muted') ? .45 : 1;
+   const byLevel=new Map();
+   for(const {d} of p.items){
+    const x=ox+d.tableX*scale,y=oy+d.y*scale,t=d.compareEdge*scale;
+    if(x+t<0||x-t>w||y+t<0||y-t>h)continue;
+    if(!byLevel.has(d.size))byLevel.set(d.size,new Map());
+    byLevel.get(d.size).set(d.tableX+'/'+d.y,d);
+   }
+   for(const size of sizes.slice().reverse()){
+    const dots=byLevel.get(size);if(!dots)continue;
+    const t=dots.values().next().value.compareEdge*scale;
+    const font=Math.min(120,Math.max(7,t*(sizes.length>1 ? .46 : .62)));
+    ctx.font=engine.font(font);
+    for(const d of dots.values()){
+     const x=ox+d.tableX*scale,y=oy+d.y*scale;
+     const palette=engine.palette(size,d.phase);
+     ctx.fillStyle=d.bit?palette.one:palette.zero;
+     if(t>=5)ctx.fillText(String(d.bit),x,y);
+     else if(d.bit)ctx.fillRect(x-1,y-1,2,2);
+     else{ctx.lineWidth=.7;ctx.strokeStyle=ctx.fillStyle;ctx.strokeRect(x-1,y-1,2,2)}
+    }
+   }
+  }
+  planDirty=false;
+ }
  // Сортируем по ближней грани. При равной глубине, как в pick,
  // на переднем плане меньшая рамка. Поворот 3D на этот вид не влияет.
  function drawPlans(ratio){
   const w=Math.min(...panes.map(p=>p.plan.clientWidth)),h=Math.min(...panes.map(p=>p.plan.clientHeight));
   if(!w||!h)return;
+  if(plane==='pyramid')return drawPyramids(w,h,ratio);
   const a=planes[plane];
   const scale=.91*planZoom*Math.min(w/Math.abs(project(a,...span,0)),h/Math.abs(project(a,...span,1)));
-  const ox=w/2-scale*project(a,...center,0),oy=h/2-scale*project(a,...center,1);
+  const ox=w/2+planX-scale*project(a,...center,0),oy=h/2+planY-scale*project(a,...center,1);
   planCamera={a,ox,oy,scale};
   const depth=d=>project(a,d.x,d.y,d.z,2)+d.compareEdge/2;
   for(const p of panes){
@@ -234,11 +291,12 @@ kvCatalog.mountComparison=function(dialog,engine){
   planDirty=false;
  }
  function refreshPlans(){planDirty=true;hover=null;invalidate()}
+ function resetPlans(){planZoom=1;planX=planY=0;refreshPlans()}
  const planeButtons=get('plane').querySelectorAll('button');
  for(const b of planeButtons)b.onclick=()=>{
-  plane=b.dataset.plane;planZoom=1;
+  plane=b.dataset.plane;
   for(const button of planeButtons)press(button,button===b);
-  refreshPlans();
+  resetPlans();
  };
  function draw(time){
   animation=0;
@@ -286,6 +344,16 @@ kvCatalog.mountComparison=function(dialog,engine){
   if(!view||!camera)return null;
   const {a,ox,oy,scale}=view,r=e.currentTarget.getBoundingClientRect();
   const x=(e.clientX-r.left-ox)/scale,y=(e.clientY-r.top-oy)/scale;
+  if(view.pyramid){
+   let closest=null,distance=Infinity;
+   for(const item of p.items){
+    const {d}=item,dx=x-d.tableX,dy=y-d.y;
+    if(Math.max(Math.abs(dx),Math.abs(dy))>d.compareEdge/2)continue;
+    const score=dx*dx+dy*dy;
+    if(score<distance||score===distance&&d.size<closest.d.size){closest=item;distance=score}
+   }
+   return closest;
+  }
   const origin=a.map(v=>x*v[0]+y*v[1]);
   let best=null,z=-Infinity;
   cubes:for(const item of p.items){
@@ -327,7 +395,8 @@ kvCatalog.mountComparison=function(dialog,engine){
    trace(p.svg,lines.join(''),match);
    if(planCamera){
     const {a,ox,oy,scale}=planCamera;
-    const x=ox+scale*project(a,d.x,d.y,d.z,0),y=oy+scale*project(a,d.x,d.y,d.z,1);
+    const x=ox+scale*(planCamera.pyramid?(match||d).tableX:project(a,d.x,d.y,d.z,0));
+    const y=oy+scale*(planCamera.pyramid?d.y:project(a,d.x,d.y,d.z,1));
     const r=(match||d).compareEdge*scale/2;
     trace(p.planSvg,'M'+(x-r)+','+(y-r)+'H'+(x+r)+'V'+(y+r)+'H'+(x-r)+'Z',match);
    }
@@ -335,7 +404,8 @@ kvCatalog.mountComparison=function(dialog,engine){
   }
   const d=hover?.d;
   const note=d?'Уровень '+d.size+'×'+d.size+'    X '+d.x+'    Y '+d.y+'    Z '+d.z+'    ·    Пунктир — пустое место':
-   'Наведите на 2D или 3D для сравнения · Тяните 3D для вращения, с Shift для сдвига · Колесо меняет масштаб ряда · Двойной щелчок сбрасывает его';
+   (plane==='pyramid'?'В пирамиде цвет обозначает уровень · ':'')+
+   'Тяните 2D для сдвига, 3D для вращения · Колесо — масштаб · Двойной щелчок — сброс · Наведите для сравнения';
   if(get('readout').textContent!==note)get('readout').textContent=note;
  }
  function rotate(on){spin=on;lastTime=0;press(get('spin'),on);if(on){hover=null;invalidate()}}
@@ -348,11 +418,28 @@ kvCatalog.mountComparison=function(dialog,engine){
  };
  for(const p of panes){
   const c=p.canvas;
-  p.plan.onpointermove=p.plan.onpointerdown=e=>{if(!drag){hover=pick(p,e,planCamera);mark()}};
+  p.plan.onpointerdown=e=>{
+   if(drag||e.button!==0)return;
+   hover=pick(p,e,planCamera);mark();
+   drag={id:e.pointerId,plan:true,x:e.clientX,y:e.clientY,planX,planY};
+   p.plan.setPointerCapture(e.pointerId);
+  };
+  p.plan.onpointermove=e=>{
+   if(!drag){hover=pick(p,e,planCamera);mark();return}
+   if(!drag.plan||drag.id!==e.pointerId)return;
+   planX=drag.planX+e.clientX-drag.x;planY=drag.planY+e.clientY-drag.y;
+   refreshPlans();
+  };
+  p.plan.onlostpointercapture=()=>{drag=null};
   p.plan.onpointerleave=()=>{hover=null;mark()};
-  p.plan.ondblclick=()=>{planZoom=1;refreshPlans()};
+  p.plan.ondblclick=resetPlans;
   p.plan.addEventListener('wheel',e=>{
-   e.preventDefault();planZoom=Math.max(.5,Math.min(8,planZoom*(e.deltaY>0?1/1.12:1.12)));refreshPlans();
+   e.preventDefault();
+   const next=Math.max(.5,Math.min(32,planZoom*(e.deltaY>0?1/1.12:1.12)));
+   const f=next/planZoom,r=p.plan.getBoundingClientRect();
+   planX=f*planX+(1-f)*(e.clientX-r.left-r.width/2);
+   planY=f*planY+(1-f)*(e.clientY-r.top-r.height/2);
+   planZoom=next;refreshPlans();
   },{passive:false});
   c.onpointerdown=e=>{
    if(drag||e.button!==0)return;
@@ -385,7 +472,7 @@ kvCatalog.mountComparison=function(dialog,engine){
   if(dialog.open)return;
   options=engine.open();step=options.frame;level=0;limit=options.rowLimit>64?32:options.rowLimit;
   get('rule').textContent='Рядов '+options.rowLimit+' · '+options.rule+(options.filtered?' · Выбор рядов':'');
-  planZoom=1;dialog.showModal();reset();levels();load();
+  resetPlans();dialog.showModal();reset();levels();load();
  }
  get('open').onclick=show;
  get('close').onclick=()=>dialog.close();
