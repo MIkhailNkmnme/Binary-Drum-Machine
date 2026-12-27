@@ -1,5 +1,5 @@
 // Кватроскоп I · Две укладки одного и того же потока битов.
-(()=>{
+const kvSpiral=(()=>{
  'use strict';
  const dialog=document.getElementById('spiral');
  const get=name=>dialog.querySelector('[data-'+name+']');
@@ -9,6 +9,8 @@
  const editor=get('sequence'),edit=dialog.querySelector('#sp-edit'),presets=dialog.querySelector('#sp-serpi');
  const choices=[...dialog.querySelectorAll('[data-source]')];
  const kinds=new Map(choices.map(b=>[b.dataset.source,b.textContent]));
+ const tableKinds=new Map([['table-rows','Таблица · горизонтали →'],['table-diagonal','Таблица · диагонали ↗']]);
+ let tableLine='';
  const colors=['#526977','#ff8fb6','#62d4ff','#ffdb75'];
  const fields=['Источник','A · Спираль','B · Зеркало ↘','A + B · Вместе','A ⊕ B · XOR'].map((title,i)=>{
   const section=document.createElement('section'),button=document.createElement('button'),canvas=document.createElement('canvas');
@@ -25,7 +27,7 @@
  const number=(v,min,max,fallback)=>Number.isSafeInteger(+v)&&v!==''?Math.min(max,Math.max(min,+v)):fallback;
  const direct=()=>/^#spiral(?:\/|$)/.test(location.hash);
  const key='kvadrotron:classic:spiral:v1';
- const customKey=key+':custom';
+ const customKey=key+':custom',maxBits=524288;
  let custom=['1001100'];
  try{custom=parseRows(localStorage.getItem(customKey)||'1001100')}catch{}
  let source,rows,bits,starts,width,axis,count,side,slots,step,motion,focused=-1;
@@ -58,7 +60,7 @@
    if(!row)continue;
    if(/[^01]/.test(row))throw Error('Строка '+(i+1)+' · Введите только 0 и 1.');
    total+=row.length;
-   if(total>524288)throw Error('Допустимо до 524 288 бит.');
+   if(total>maxBits)throw Error('Допустимо до 524 288 бит.');
    if(out.length>=2048)throw Error('Допустимо до 2 048 строк.');
    out.push(row);
   }
@@ -82,12 +84,13 @@
   return kind==='serp90'?full:full.concat(full.slice(0,-1).reverse());
  }
  function readSource(kind,n,take){
-  stop();source=kind==='custom'||kinds.has(kind)?kind:'triangle';
+  stop();source=kind==='custom'||kinds.has(kind)||tableKinds.has(kind)?kind:'triangle';
+  const fromTable=tableKinds.has(source);
   const carpet=source==='serp-carpet',serpi=source.startsWith('serp');
   size.max=carpet?5:512;
   const dim=number(n,1,+size.max,carpet?3:serpi?32:source==='initial'?8:39);
   size.value=dim;
-  get('dimension').hidden=source==='custom';
+  get('dimension').hidden=source==='custom'||fromTable;
   get('size-label').textContent=carpet?'Порядок':source==='triangle'?'До числа':source==='serp-rhomb'?'До середины':'Рядов';
   if(source==='triangle')rows=unfold(dim);
   else if(source==='initial')rows=extend(ZZ_INITIAL_ROWS.slice(0,dim),dim);
@@ -95,14 +98,15 @@
   else{
    // Длинную строку переносим только в левом окне. В ссылке и редакторе
    // сохраняются все исходные строки, в том числе ведущие нули.
-   const wrap=Math.max(64,Math.ceil(Math.sqrt(custom.join('').length)));
-   rows=custom.flatMap(line=>Array.from({length:Math.ceil(line.length/wrap)},(_,i)=>line.slice(i*wrap,(i+1)*wrap)));
+   const input=fromTable?[tableLine]:custom;
+   const wrap=Math.max(64,Math.ceil(Math.sqrt(input.join('').length)));
+   rows=input.flatMap(line=>Array.from({length:Math.ceil(line.length/wrap)},(_,i)=>line.slice(i*wrap,(i+1)*wrap)));
   }
   width=source==='triangle'?2*dim:rows.reduce((w,line)=>Math.max(w,line.length),0);
   axis=dim%2?dim:dim-1;
   get('custom').setAttribute('aria-pressed',source==='custom');
   get('serpi').setAttribute('aria-pressed',serpi);
-  const title='Источник · '+(source==='custom'?'Своя':kinds.get(source));
+  const title='Источник · '+(source==='custom'?'Своя':tableKinds.get(source)||kinds.get(source));
   fields[0].button.textContent=title;fields[0].canvas.setAttribute('aria-label',title);
   starts=[];let start=0;
   for(const row of rows){starts.push(start);start+=row.length}
@@ -258,16 +262,22 @@
  function save(){
   const state=[source,+size.value,count,motion,step];
   if(source==='custom')state.push(custom.join('.'));
+  if(tableKinds.has(source))state.push(tableLine);
   try{localStorage.setItem(key,JSON.stringify(state))}catch{}
   if(direct()||dialog.open)history.replaceState(history.state,'','#spiral/'+state.join('/'));
  }
- function open(){
+ function open(transfer){
   let state=[];
-  if(direct())state=location.hash.split('/').slice(1);
+  if(transfer)state=transfer;
+  else if(direct())state=location.hash.split('/').slice(1);
   else try{state=JSON.parse(localStorage.getItem(key))||[]}catch{}
   const [src,n,take,mode,at,text]=Array.isArray(state)?state:[];
   showPanel(null);
   let error='';
+  if(tableKinds.has(src)){
+   if(typeof text!=='string'||!text.length||text.length>maxBits||/[^01]/.test(text))error='В ссылке неверная строка таблицы.';
+   else tableLine=text;
+  }
   if(src==='custom'&&text){
    try{custom=parseRows(text.replaceAll('.','\n'))}catch{error='В ссылке неверная последовательность.'}
   }
@@ -301,7 +311,7 @@
  get('cancel').onclick=()=>{showPanel(null);get('custom').focus()};
  editor.oninput=check;
  get('import').onclick=()=>{
-  editor.value=(source==='custom'?custom:rows).join('\n');check();editor.focus();
+  editor.value=tableKinds.has(source)?tableLine:(source==='custom'?custom:rows).join('\n');check();editor.focus();
  };
  for(const b of edit.querySelectorAll('[data-sample]'))b.onclick=()=>{
   editor.value=b.dataset.sample;check();editor.focus();editor.select();
@@ -317,7 +327,7 @@
   showPanel(null);
   if(kind===source)return;
   // Для сравнения −1 и сжатого Серпинского оставляем столько же строк.
-  const n=kind.startsWith('serp')&&kind!=='serp-carpet'&&source!=='serp-carpet'&&source!=='custom'
+  const n=kind.startsWith('serp')&&kind!=='serp-carpet'&&source!=='serp-carpet'&&source!=='custom'&&!tableKinds.has(source)
    ?(source==='triangle'?rows.length:+size.value):undefined;
   readSource(kind,n);save();
  };
@@ -371,4 +381,12 @@
  });
  new ResizeObserver(schedule).observe(panes);
  if(direct())open();
+ // Передаём весь поток напрямую. Ранее записанная «Своя» остаётся отдельной.
+ return (text,diagonal)=>{
+  if(!text||/[^01]/.test(text))return 'Для Спирали нужны только 0 и 1. Проверьте значения ячеек.';
+  if(text.length>maxBits)return 'Для Спирали допустимо до 524 288 бит. Уменьшите число рядов.';
+  returnHash=location.hash;
+  open([diagonal?'table-diagonal':'table-rows',1,text.length,motion,0,text]);
+  save();
+ };
 })();

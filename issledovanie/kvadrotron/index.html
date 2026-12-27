@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.174</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.175</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=174">
-  <script defer src="catalog.js?v=174"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=175">
+  <script defer src="catalog.js?v=175"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -26,16 +26,16 @@
   <link rel="stylesheet" href="four.css?v=173">
   <script defer src="four.js?v=173"></script>
   <script defer src="dock.js?v=173"></script>
-  <script defer src="kvadrotron.js?v=174"></script>
+  <script defer src="kvadrotron.js?v=175"></script>
   <script defer src="panels.js?v=167"></script>
   <link rel="stylesheet" href="spiral.css?v=167">
   <script defer src="../../_js/initial-rows.js?v=2"></script>
-  <script defer src="spiral.js?v=167"></script>
+  <script defer src="spiral.js?v=175"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.174</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.175</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
       <button type="button" class="btn gz-hx" data-mode="grid" aria-label="Таблица" aria-pressed="true">Таблица</button>
@@ -75,6 +75,7 @@
         <path d="M6 5H3v17h15v-3M7 2h14v16H7zM10 7h3v6h-3zM15 9l2-2v6"/>
       </svg>
     </button>
+    <button type="button" id="sq-line-spiral" class="btn" aria-haspopup="dialog" aria-controls="spiral" aria-label="Отправить строку в Спираль. Один клик по горизонталям, двойной по диагоналям" title="Сразу в Спираль · Снизу вверх · Клик по горизонталям → · Двойной клик или Shift по диагоналям ↗">→ Спираль</button>
     <div id="sq-line-note" hidden>
       <span role="status"></span>
       <input type="text" readonly hidden spellcheck="false" aria-label="Строка для ручного копирования">

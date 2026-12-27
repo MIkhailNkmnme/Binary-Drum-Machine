@@ -1,4 +1,4 @@
-// Кватроскоп v0.174 · таблица и пространственные проекции.
+// Кватроскоп v0.175 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -643,7 +643,7 @@ const copyLine=host.querySelector('#sq-copy-line');
 if(copyLine){
  const note=host.querySelector('#sq-line-note'),message=note.querySelector('span');
  const manual=note.querySelector('input'),dismiss=note.querySelector('button');
- let pending=null,hideTimer,request=0;
+ let hideTimer,request=0;
  function hideNote(){
   clearTimeout(hideTimer);
   note.hidden=true;manual.value='';
@@ -679,16 +679,30 @@ if(copyLine){
   if(copied)hideTimer=setTimeout(hideNote,2600);
   else{manual.value=text;manual.focus({preventScroll:true});manual.select()}
  }
- copyLine.onclick=e=>{
-  if(pending){pending(true);return}
-  if(e.shiftKey||e.detail===2||e.detail===0){
-   copyOrder(Promise.resolve(e.shiftKey||e.detail===2));return;
+ // У каждой кнопки свой таймер. Для записи в буфер запускаем обработчик уже при первом клике.
+ function bindLineOrder(button,run){
+  if(!button)return;
+  let pending=null;
+  button.onclick=e=>{
+   if(pending){pending(true);return}
+   const diagonal=e.shiftKey||e.detail===2;
+   if(diagonal||e.detail===0){run(Promise.resolve(diagonal));return}
+   run(new Promise(resolve=>{
+    const timer=setTimeout(()=>pending(false),420);
+    pending=value=>{clearTimeout(timer);pending=null;resolve(value)};
+   }));
+  };
+ }
+ bindLineOrder(copyLine,copyOrder);
+ bindLineOrder(host.querySelector('#sq-line-spiral'),async order=>{
+  const diagonal=await order;
+  if(document.querySelector('dialog[open]'))return;
+  hideNote();
+  const error=kvSpiral(continuousLine(diagonal),diagonal);
+  if(error){
+   message.textContent=error;manual.hidden=true;dismiss.hidden=note.hidden=false;
   }
-  copyOrder(new Promise(resolve=>{
-   const timer=setTimeout(()=>pending(false),420);
-   pending=diagonal=>{clearTimeout(timer);pending=null;resolve(diagonal)};
-  }));
- };
+ });
 }
 function syncTableRhomb(){
  if(!rhombButton)return;
