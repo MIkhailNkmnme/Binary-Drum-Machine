@@ -32,6 +32,7 @@
    [cube+'&angle=xz-1','Разворот C–F наружу'],
    [cube+'&angle=xz-1&join=ABCD','ABCD · соединение по X'],
    [cube+'&angle=xz-1&join=ABCDEF','ABCDEF · пирамида из 455 кубиков'],
+   [cube+'&angle=xz-1&join=six','ABCDEF · 595 кубиков без пересечений в объёме 13³'],
    [cube+'&angle=xz-1&voids=1','Шесть карт пустот · 7 рядов'],
    [cube+'&angle=front&depth=1','Глубина 0/1 · спереди'],
    ['pyramids&right=4&layout=cube&angle=front&voids=1','Карта пустот +Z · 4 ряда спереди']

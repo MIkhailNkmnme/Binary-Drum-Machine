@@ -116,7 +116,8 @@ function createPane(pane,prefix,storage){
  };
  const cubeExample=manual&&params.get('layout')==='cube';
  const joinSteps=['AB','ABC','ABCD','ABCDE','ABCDEF'];
- const initialJoin=manual&&sample?joinSteps.indexOf(params.get('join')):-1;
+ const sixStep=joinSteps.length;
+ const initialJoin=manual&&sample?[...joinSteps,'six'].indexOf(params.get('join')):-1;
  if(cubeExample)storage+=':cube';
  const canvas=pane.querySelector('canvas'),ctx=canvas.getContext('2d');
  const choice=get('choice'),axesPanel=get('axes');
@@ -423,7 +424,14 @@ function createPane(pane,prefix,storage){
  const outward=[[-2,1,3],[2,-1,3],[1,3,-2],[1,-3,2]];
  let beforeCube=null,beforeJoin=null,showLabels=true;
  const joinButtons=[];
- let joinCount,joinDelta,undoJoin,labelButton;
+ let joinCount,joinDelta,undoJoin,labelButton,sixButton;
+ let sixFaces=false;
+ // Вершины относительно центра A в рёбрах. B смотрит вверх, остальные
+ // четыре боковые — наружу из плоскости Y=0. Порядок осей задаёт поворот.
+ function sixPoses(edge){
+  return [neutral(),{shift:[0,-2*edge,0],order:[1,-2,-3]},
+   ...outward.map(order=>({shift:[0,-edge,0],order:order.slice()}))];
+ }
  function turnSidesOut(){
   beforeCube={orders:poses.slice(2).map(t=>t.order.slice()),enabled,editIndex};
   outward.forEach((order,i)=>poses[i+2].order=order.slice());
@@ -644,17 +652,22 @@ function createPane(pane,prefix,storage){
   if(Array.isArray(data.sceneCenter)&&data.sceneCenter.length===3&&data.sceneCenter.every(Number.isFinite))sceneCenter=data.sceneCenter;
   showLabels=data.showLabels!==false;
  }
- // От вершины A все шесть шахматок растут по +Y. Их исходные вершины
- // уже заданы в growBranches. На каждом шаге открываем следующую часть.
- function joinPyramid(step,keepView=false){
+ // Шаги пирамиды используют исходные вершины из growBranches, рост по +Y.
+ // Отдельная раскладка направляет шахматки к шести граням куба.
+ function setAssembly(step,keepView=false){
   if(!beforeJoin){
    beforeJoin=structuredClone({...editorState(),onlyVoids,depthOn});
    showLabels=false;
   }
   beforeCube=null;
-  for(let i=0;i<poses.length;i++)poses[i]=neutral();
-  enabled=(1<<joinSteps[step].length)-1;
-  editIndex=joinSteps[step].length-1;
+  if(step===sixStep){
+   poses.splice(0,poses.length,...sixPoses(2*active.root.size));
+   enabled=ALL;editIndex=0;
+  }else{
+   for(let i=0;i<poses.length;i++)poses[i]=neutral();
+   enabled=(1<<joinSteps[step].length)-1;
+   editIndex=joinSteps[step].length-1;
+  }
   if(!keepView)onlyVoids=depthOn=false;
  }
  function refreshAssembly(){
@@ -664,18 +677,28 @@ function createPane(pane,prefix,storage){
  function syncAssembly(){
   const {root,rows}=active,edge=2*root.size;
   const [x,y,z]=root.p;
+  const side=2*rows.length-1,limit=(rows.length-1)*edge;
+  sixFaces=rows.length>1&&sixPoses(edge).every(({order,shift},i)=>
+   order.every((v,j)=>poses[i].order[j]===v&&poses[i].shift[j]===shift[j]));
+  sixButton.disabled=!pieces[1];
+  sixButton.setAttribute('aria-pressed',String(sixFaces&&enabled===ALL));
+  sixButton.textContent='ABCDEF → '+side+' × '+side+' × '+side;
   // Ряд r от 0 до N−1 имеет центр (x, y+r·edge, z).
   // Центры по X и Z идут от −r до +r относительно оси с шагом в ребро.
   let target=0,inside=0;
-  for(let r=0;r<rows.length;r++)target+=(2*r+1)**2;
+  if(sixFaces)target=side**3;
+  else for(let r=0;r<rows.length;r++)target+=(2*r+1)**2;
   for(const {size,p} of subset.keys()){
    const dx=p[0]-x,dy=p[1]-y,dz=p[2]-z;
-   if(size===root.size&&dy>=0&&dy<rows.length*edge&&
-      dx%edge===0&&dy%edge===0&&dz%edge===0&&Math.abs(dx)<=dy&&Math.abs(dz)<=dy)inside++;
+   if(size!==root.size||dx%edge||dy%edge||dz%edge)continue;
+   const radius=sixFaces?limit:dy;
+   if(Math.abs(dy)<=limit&&Math.abs(dx)<=radius&&Math.abs(dz)<=radius)inside++;
   }
   const missing=target-inside,outside=subset.size-inside;
-  joinCount.textContent='Пирамида · '+inside+' / '+target;
-  joinDelta.textContent='Осталось '+missing+' · Вне сетки '+outside;
+  joinCount.textContent=(sixFaces?'Куб · ':'Пирамида · ')+inside+' / '+target;
+  joinCount.title=sixFaces?'Занятые позиции во всём кубе, включая наружные слои':'Сколько мест в квадратной пирамиде занимают видимые кубики';
+  joinDelta.textContent=sixFaces?'Свободно '+missing+' · Общих '+(shownPieces.reduce((sum,g)=>sum+g.members.size,0)-subset.size):
+   'Осталось '+missing+' · Вне сетки '+outside;
   joinDelta.toggleAttribute('data-complete',!missing&&!outside);
   const aligned=!positionChanged();
   joinButtons.forEach((button,i)=>{
@@ -694,7 +717,7 @@ function createPane(pane,prefix,storage){
   }else{
    editIndex=Math.max(0,poses.findIndex((_,i)=>enabled&(1<<i)));
    if(cubeExample){editIndex=4;turnSidesOut()}
-   if(initialJoin>=0&&active.rows.length>1)joinPyramid(initialJoin,true);
+   if(initialJoin>=0&&active.rows.length>1)setAssembly(initialJoin,true);
   }
   editor.querySelector('#nest-cube').onclick=toggleCube;
   const control=(text,action,label)=>{
@@ -705,11 +728,12 @@ function createPane(pane,prefix,storage){
   const assembly=document.createElement('div'),steps=document.createElement('div'),status=document.createElement('div');
   assembly.id='nest-assembly';
   joinCount=document.createElement('output');
-  joinCount.title='Сколько мест в квадратной пирамиде занимают видимые кубики';
+  sixButton=control('',()=>{setAssembly(sixStep);refreshAssembly()},'Направить шесть шахматок к граням куба без пересечений. Часть мест останется свободной');
+  sixButton.title=sixButton.getAttribute('aria-label');
   steps.setAttribute('role','group');steps.setAttribute('aria-label','Собрать пирамиду по шагам');
   for(const [i,letters] of joinSteps.entries()){
    const label='Собрать '+letters+' в исходных координатах'+(i===4?'':' и скрыть остальные шахматки');
-   const button=control(letters,()=>{joinPyramid(i);refreshAssembly()},label);
+   const button=control(letters,()=>{setAssembly(i);refreshAssembly()},label);
    button.title=label;button.style.setProperty('--c',pieceColors[i+1]);
    joinButtons.push(button);steps.append(button);
   }
@@ -722,7 +746,7 @@ function createPane(pane,prefix,storage){
   },'Вернуть положение и видимость шахматок до сборки');
   for(const b of [labelButton,undoJoin])b.title=b.getAttribute('aria-label');
   status.append(labelButton,joinDelta,undoJoin);
-  assembly.append(joinCount,steps,status);
+  assembly.append(steps,sixButton,joinCount,status);
   editor.querySelector('#nest-cube').before(assembly);
   for(const [i,color] of pieceColors.entries()){
    const button=control(pieceLetters[i],()=>{
@@ -785,10 +809,10 @@ function createPane(pane,prefix,storage){
   syncAssembly();
   const currentPiece=pieces[editIndex];
   const cubeButton=editor.querySelector('#nest-cube');
-  cubeButton.disabled=!beforeCube&&!pieces[2];
+  cubeButton.disabled=sixFaces||(!beforeCube&&!pieces[2]);
   cubeButton.setAttribute('aria-pressed',String(!!beforeCube));
   cubeButton.textContent=beforeCube?'Куб · Вернуть C–F':'Куб · Развернуть C–F';
-  cubeButton.title=beforeCube?'Вернуть прежние повороты и набор шахматок':'Направить C и D по оси X, E и F по оси Z';
+  cubeButton.title=sixFaces?'Боковые шахматки уже развёрнуты наружу':beforeCube?'Вернуть прежние повороты и набор шахматок':'Направить C и D по оси X, E и F по оси Z';
   const bounds=visibleBounds();
   editor.querySelector('#nest-bounds').textContent=bounds?
    'Габариты X × Y × Z · '+bounds.high.map((v,i)=>half(v-bounds.low[i])).join(' × '):'';
@@ -991,6 +1015,25 @@ function createPane(pane,prefix,storage){
   }
   ctx.restore();
  }
+ // Контур габаритного куба не добавляет ячеек. При просмотре ряда
+ // показываем его сечение через центры на соответствующей высоте.
+ function drawSixBounds(){
+  const {root,rows}=active;
+  const radius=(2*rows.length-1)*root.size;
+  const corners=Array.from({length:8},(_,mask)=>scene.project(root.p.map((v,i)=>
+   i===1&&previewRow?layerYs[previewRow-1]:v+((mask>>i)&1?radius:-radius))));
+  ctx.save();
+  ctx.strokeStyle=previewRow?'#ffce85':'#bbdcffb0';
+  ctx.lineWidth=1.25;ctx.setLineDash([5,4]);
+  for(let m=0;m<8;m++){
+   if(previewRow&&(m&2))continue;
+   for(const bit of [1,2,4]){
+    if((m&bit)||(previewRow&&bit===2))continue;
+    ctx.stroke(path([corners[m],corners[m|bit]]));
+   }
+  }
+  ctx.restore();
+ }
  function drawCubeFaces(){
   const {project,vectors,hits}=scene,faces=[],edges=[];
   const top=peak&&pieces[topIndex];
@@ -1155,6 +1198,7 @@ function createPane(pane,prefix,storage){
    }
   }
   drawCubeFaces();
+  if(sixFaces)drawSixBounds();
   if(pyramids){
    if(showLabels)drawIntersections();
    if(manual&&shownPieces.includes(pieces[editIndex])){
@@ -1250,6 +1294,10 @@ function createPane(pane,prefix,storage){
  function fit(){
   if(manual&&subset?.size){
    const {low,high}=visibleBounds();
+   if(sixFaces){
+    const radius=(2*active.rows.length-1)*active.root.size;
+    active.root.p.forEach((v,i)=>{low[i]=v-radius;high[i]=v+radius});
+   }
    sceneCenter=low.map((v,i)=>(high[i]+v)/2);
    zoom=4/Math.max(3,Math.hypot(...low.map((v,i)=>sceneCenter[i]-v)));
    return;
@@ -1450,6 +1498,7 @@ function createPane(pane,prefix,storage){
   spatialLayers=positionChanged();
   // После поворота один исходный ряд может попасть на несколько высот Y.
   const heights=new Set();
+  if(sixFaces)for(let i=1-base.rows.length;i<base.rows.length;i++)heights.add(base.root.p[1]+2*base.root.size*i);
   for(const c of subset.keys()){
    heights.add(c.p[1]);
    if((c.p[1]-base.root.p[1])%(2*base.root.size)!==0)spatialLayers=true;
@@ -1515,7 +1564,7 @@ function createPane(pane,prefix,storage){
    }
   }
   for(const label of ['Общие','В ряду','Всего'])cell(head,label,null,'col');
-  const countMissing=manual&&!spatialLayers&&!onlyVoids;
+  const countMissing=manual&&(sixFaces||!spatialLayers)&&!onlyVoids;
   if(countMissing)cell(head,'Осталось','#ffce85','col').title='Сколько мест свободно в квадрате этого ряда';
   const rows=document.createDocumentFragment();
   let total=0,sharedCount=0;
@@ -1551,7 +1600,7 @@ function createPane(pane,prefix,storage){
    cell(tr,total-previous,'#cddceb');
    cell(tr,total,'#ffffff');
    if(countMissing){
-    const free=(2*r+1)**2-unique[r];
+    const free=(sixFaces?2*base.rows.length-1:2*r+1)**2-unique[r];
     cell(tr,free,free?'#ffce85':'#98e5c2');
    }
    rows.append(tr);
