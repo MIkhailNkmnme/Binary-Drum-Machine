@@ -252,6 +252,12 @@
   const topRail=()=>edge==='top'?rail.offsetTop+rail.offsetHeight+4:0;
   const bottomRail=()=>edge==='bottom'?host.clientHeight-rail.offsetTop+4:0;
   function positionRail(){
+    // Оставляем место под фактическую ширину истории и настроек.
+    if(kvCatalog.classic){
+      const free=corner.offsetLeft-fieldTitle.offsetLeft-4;
+      const below=fieldTitle.offsetTop>=corner.offsetTop+corner.offsetHeight;
+      fieldTitle.style.setProperty('--header-room',(below?host.clientWidth-fieldTitle.offsetLeft-6:Math.max(0,free))+'px');
+    }
     host.dataset.rail=edge;
     kvCatalog.positions.rail=edge;
     const left=(host.clientWidth-rail.offsetWidth)/2;

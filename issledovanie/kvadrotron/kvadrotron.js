@@ -1,4 +1,4 @@
-// Кватроскоп v0.175 · таблица и пространственные проекции.
+// Кватроскоп v0.176 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -40,7 +40,10 @@ const legacy103=()=>comparisonEdition?comparisonEdition==='103':shape==='cross10
 const tableCross=()=>comparisonEdition?comparisonEdition==='I':classic&&!legacy103();
 const comparison=host.querySelector('#cmp');
 const levelsDialog=document.getElementById('kv-levels'),dockDialog=document.getElementById('kv-dock');
-const analysisOpen=()=>levelsDialog?.open||dockDialog?.open;
+const spiralDialog=document.getElementById('spiral');
+const analysisOpen=()=>levelsDialog?.open||dockDialog?.open||spiralDialog?.open;
+spiralDialog?.addEventListener('spiralopen',()=>pauseSpin());
+spiralDialog?.addEventListener('close',()=>{scheduleSpace();scheduleZoom()});
 const crossShape=value=>value==='cross'||classic&&value==='cross103';
 const abcBar=host.querySelector('#sq-abcdef-pieces'),abcCount=host.querySelector('#sq-abcdef-count');
 const abcShape=value=>classic&&(value==='pyramid6'||value==='six');
