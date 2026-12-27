@@ -1,4 +1,4 @@
-/* Кватроскоп v0.150 · таблица и пространственные виды. */
+/* Кватроскоп v0.151 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -1332,6 +1332,32 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25 #sq-abcdef button:first-child{width:auto;padding-inline:6px}
 #scale-squares-25 :is(#sq-abcdef,#sq-abcdef-pieces) button[aria-pressed=true]{color:#09141e;background:var(--c);border-color:var(--c)}
 #sq-abcdef-count{margin-inline:5px;font:600 12px/1.4 system-ui;font-variant-numeric:tabular-nums}
+#scale-squares-25 #sq-abcdef-pieces #sq-path-toggle{width:auto;padding-inline:7px;--c:#84d6ff}
+#sq-path-bar{
+ flex:1 0 100%;min-width:0;max-width:min(1020px,calc(100vw - 54px));box-sizing:border-box;
+ padding:4px 6px;line-height:1.4;font:12px/1.4 system-ui,sans-serif;color:#c3d7e3;white-space:normal
+}
+#sq-path-bar[hidden]{display:none}
+#sq-path-tools,#sq-path-pairs,#sq-path-tools label{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap}
+#sq-path-bits{
+ color:#fff;background:#0a1722;border:1px solid #4c728a;width:124px;
+ height:25px;font:600 14px monospace;padding:0 5px;user-select:text
+}
+#sq-path-pairs{min-width:0}
+#sq-path-pairs b{overflow-wrap:anywhere}
+#sq-path-strip{display:flex;overflow:auto;gap:2px;padding:4px 0;scrollbar-width:thin}
+#scale-squares-25 #sq-path-strip button{
+ display:grid;flex:none;grid-template-rows:13px 16px 13px;align-items:center;
+ width:33px;height:46px;padding:1px;background:#101c28;border:1px solid #3e586c;
+ font:11px/1 monospace;color:var(--path-color);text-align:center
+}
+#sq-path-strip b:nth-child(2){font-size:15px}
+#scale-squares-25 #sq-path-strip button:is(:hover,:focus-visible){border-color:var(--path-color)}
+#scale-squares-25 #sq-path-strip button[aria-pressed=true]{background:var(--path-color);color:#0d1a26}
+#scale-squares-25 #sq-path-strip button[data-missing]{border-style:dashed}
+#sq-path-strip [data-missing] b:last-child{color:#ff7766}
+#sq-path-strip [data-clipped] b:last-child{text-decoration:line-through}
+#sq-path-detail{display:block;color:#b6d2e2;font-size:12px;line-height:1.4}
 /* Отдельное поле «Начало». Размеры кубиков заданы в половинах малого ребра. */
 #scale-squares-25 #sq-nest-open{
  width:auto;height:min(32px,var(--view-size));padding:0 8px;border:1px solid #466478;

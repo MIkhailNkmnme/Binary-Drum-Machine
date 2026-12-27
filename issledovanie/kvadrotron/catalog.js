@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=150':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=151':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -105,7 +105,8 @@ const kvCatalog=(()=>{
    const rows=Number(params.get('rows')),letters=params.get('pieces')||'ABCDEF';
    const abcMask=/^[A-F]+$/.test(letters)?[...letters].reduce((mask,c)=>mask|(1<<'ABCDEF'.indexOf(c)),0):63;
    initial.name=six?'ABCDEF · Шесть направлений':'ABCDEF · Пирамида';
-   initial.build.modelContent={...classicStart,shape:six?'six':'pyramid6',direction:'iso+-+',abcMask,
+   initial.build.modelContent={...classicStart,shape:six?'six':'pyramid6',direction:params.get('path')==='1'?'':'iso+-+',abcMask,
+    numberPath:params.get('path')==='1',pathBits:params.get('bits')||'',
     rowLimit:Number.isInteger(rows)&&rows>0&&rows<=64?rows:7};
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }

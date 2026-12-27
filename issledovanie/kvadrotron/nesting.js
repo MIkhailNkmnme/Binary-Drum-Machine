@@ -138,8 +138,8 @@ function fieldCubes(height,six,mask){
     const key=x+','+y+','+z,other=points.get(key);
     if(other){
      other.tint=crossings.find(pair=>pair.first===i-1).color;
-     other.shared=true;
-    }else points.set(key,{x,y,z,phase:row%2?1:2,bit:1,band,tint:pieceColors[i]});
+     other.shared=true;other.members+=pieceLetters[i];
+    }else points.set(key,{x,y,z,phase:row%2?1:2,bit:1,band,tint:pieceColors[i],members:pieceLetters[i]});
    }
   }
  }

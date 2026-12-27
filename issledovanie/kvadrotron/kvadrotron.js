@@ -1,4 +1,4 @@
-// Кватроскоп v0.150 · таблица и пространственные проекции.
+// Кватроскоп v0.151 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -41,6 +41,9 @@ const abcBar=host.querySelector('#sq-abcdef-pieces'),abcCount=host.querySelector
 const abcShape=value=>classic&&(value==='pyramid6'||value==='six');
 const abcActive=()=>abcShape(shape)&&mode!=='grid';
 const abcButtons=[];
+const numberPath=abcBar?kvCatalog.mountNumberPath(host,persist=>{
+ scheduleSpace();if(persist)save();
+}):null;
 let abcMask=63,abcCache=null;
 // После просмотра ABCDEF вернуть высокую таблицу и её выбранные ряды.
 let tallRows=0,tallFilter=null;
@@ -61,6 +64,7 @@ if(abcBar){
 function syncABC(){
  if(!abcBar)return;
  abcBar.hidden=!abcActive();
+ numberPath.setActive(!abcBar.hidden);
  if(abcBar.hidden)return;
  abcButtons.forEach((button,i)=>{
   button.disabled=i>0&&rowLimit===1;
@@ -72,7 +76,12 @@ function abcLayers(){
  if(abcCache?.key!==key){
   const cubes=rowLimit<=64?kvCatalog.abcdef.fieldCubes(rowLimit,shape==='six',abcMask):[];
   // Уровень 2 даёт ребро 1. Координаты уже относятся к центрам готовых кубиков.
-  abcCache={key,list:cubes.length?[{size:2,cubes,dots:[],single:true,abcdef:true}]:[]};
+  const route=cubes.filter(d=>{
+   if(d.y<1||d.y>=rowLimit||d.x<0||d.x>1||Math.abs(d.z)>1)return false;
+   const p=numberPath.target(d.y);
+   return d.x===p.x&&d.z===p.z;
+  });
+  abcCache={key,route,list:cubes.length?[{size:2,cubes,dots:[],single:true,abcdef:true}]:[]};
  }
  return abcCache.list;
 }
@@ -2231,7 +2240,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,fiveOpen,fiveRow:fiveRow||undefined,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,...numberPath?.snapshot(),fiveOpen,fiveRow:fiveRow||undefined,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),gallery:gallerySnapshot()};
@@ -5056,7 +5065,8 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
   centers();return;
  }
  drawUnitBlocks(c,list,axes,scale,ox,oy,w,h);
- if(mode!=='space'&&!section){
+ const pathOn=!preview&&list[0].abcdef&&numberPath?.enabled;
+ if(mode!=='space'&&!section&&!pathOn){
   const diamond=mode==='diamond';
   // Суммируем совпадающие клетки до поворота и вращаем вместе с их границами.
   const angled=!diamond&&!Number.isInteger(state.turn);
@@ -5157,7 +5167,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
   }
  }
  const sections=new Map();
- function cube(ctx,edge,phase,bit,size,tint,mesh){
+ function cube(ctx,edge,phase,bit,size,tint,mesh,pathCell=false){
   const front=mesh?.front??frontLines;
   const custom=tint?null:kvPalette.get(size,phase);
   const frame=tint??custom?.frame??kvPalette.original(size,phase).frame;
@@ -5167,7 +5177,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
    ctx.globalAlpha=.22;ctx.stroke(front);
    return;
   }
-  const faceOpacity=faceFill(size,phase);
+  const faceOpacity=pathCell?1:faceFill(size,phase);
   const alpha=faceOpacity*(bit?1:custom&&!kvPalette.rainbow ? .42 : .09);
   // В окне первых рядов помечаем единицы всех уровней после расчёта XOR.
   // В основном объёме «01» по-прежнему относится только к уровню 1×1.
@@ -5238,6 +5248,11 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
  if(opaque&&solidRenderer===undefined)solidRenderer=createSolidRenderer();
  if(!opaque||!solidRenderer?.(c,visible,axes,ox,oy,scale,ratio,palette,bg,labelUnits))
   paintDepth(c,visible,axes,ox,oy,scale,ratio,cube);
+ if(pathOn)numberPath.paint(c,visible,axes,cube,p=>{
+  if(!rowSelected(p.y+1)||!keptCube(p,2))return null;
+  const u=p.x*X[0]+p.y*Y[0]+p.z*Z[0],v=p.x*X[1]+p.y*Y[1]+p.z*Z[1];
+  return [ox+u*scale,oy+v*scale,Math.min(8,Math.max(2,scale*.18))];
+ });
  centers();paintAxes(c,w,h,measure);
 }
 // Размерная стрелка параллельна проекции Z. Выносные линии ведут к двум
@@ -5503,6 +5518,7 @@ function paintSpace(state=cameraState()){
  if(abc){
   const info=rowLimit>64?'ABCDEF · от 1 до 64 рядов':'Кубиков '+count+' · Общих '+abcShared;
   if(abcCount.textContent!==info)abcCount.textContent=info;
+  if(numberPath.enabled&&rowLimit<=64)numberPath.update(abcCache.route,rowLimit,d=>shownPoint(d)&&keptCube(d,2));
  }
  const modelName=abc?(shape==='six'?'ABCDEF · Шесть направлений':'ABCDEF · Пирамида'):single?'3D из таблицы':legacy103()?'Квадротрон 0.103':'Крест';
  const summary=cross?modelName+' · Уровней '+new Set(list.map(l=>l.size)).size+(marksOnly||justCenters?' · Центров ':' · Кубиков ')+count.toLocaleString('ru-RU'):
@@ -7131,6 +7147,7 @@ function restore(state,useQuery=true){
  showAxes=m.showAxes!==false;
  tallRows=abcShape(shape)&&Number.isInteger(m.tallRows)&&m.tallRows>64&&m.tallRows<=512?m.tallRows:0;
  tallFilter=tallRows&&Array.isArray(m.tallFilter)?m.tallFilter.filter(r=>Number.isInteger(r)&&r>0&&r<=tallRows):null;
+ numberPath?.restore(m);
  abcMask=Number.isInteger(m.abcMask)&&m.abcMask>=0&&m.abcMask<=63?m.abcMask:63;
  yaw=Number.isFinite(m?.yaw)?m.yaw:-.73;
  pitch=Number.isFinite(m?.pitch)?m.pitch:.47;
