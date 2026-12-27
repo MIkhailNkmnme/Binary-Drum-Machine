@@ -1,4 +1,4 @@
-"""Собрать Кватроскоп I в один HTML с начальной формой Квадротрона 0.103."""
+"""Собрать Кватроскоп I в один HTML с выбранным начальным видом."""
 import argparse
 from base64 import b64encode
 from pathlib import Path
@@ -21,9 +21,9 @@ def stylesheet(match):
     return '<style>\n' + css + '\n</style>'
 
 
-def standalone(compare=False):
+def standalone(compare=False, rhomb=False):
     html = (APP / 'index.html').read_text(encoding='utf-8')
-    start = 'data-compare' if compare else 'data-start103'
+    start = 'data-rhomb' if rhomb else 'data-compare' if compare else 'data-start103'
     html = html.replace('<html lang="ru">', f'<html lang="ru" {start}>')
     html = html.replace('../../favicon.svg', data_uri(ROOT / 'favicon.svg', 'image/svg+xml'))
     html = re.sub(r'<link rel="stylesheet" href="([^"]+)">', stylesheet, html)
@@ -44,8 +44,10 @@ def standalone(compare=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path, help='Новый файл .html')
-    parser.add_argument('--compare', action='store_true', help='Открыть три креста рядом')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--compare', action='store_true', help='Открыть три креста рядом')
+    modes.add_argument('--rhomb', action='store_true', help='Открыть ромб в цветах верхней половины')
     args = parser.parse_args()
-    page = standalone(args.compare)
+    page = standalone(args.compare, args.rhomb)
     with args.output.open('x', encoding='utf-8') as output:
         output.write(page)

@@ -1,4 +1,4 @@
-// Кватроскоп v0.155 · таблица и пространственные проекции.
+// Кватроскоп v0.156 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -802,8 +802,9 @@ const buildTools=host.querySelector('#sq-build-tools'),growButton=host.querySele
 const reflectButton=host.querySelector('#sq-reflect'),mirrorConfig=host.querySelector('#sq-mirror-config');
 const mirrorEditor=host.querySelector('#sq-m-color'),mirrorHex=host.querySelector('#sq-m-hex');
 const growTintButton=host.querySelector('#sq-grow-tint');
+const growColors=host.querySelector('#sq-grow-colors');
 const defaultTints=['#FFAA62','#DA91FF','#FF8195'];
-let growDown=false,reflect=false,planeName='XZ',planeEdge=1,mirrorBits=3,mirrorBoards=3;
+let growDown=false,growSingle=false,reflect=false,planeName='XZ',planeEdge=1,mirrorBits=3,mirrorBoards=3;
 let mirrorMasks=null,buildTints=defaultTints.slice(),editingTint=0,assembly=null;
 // Сечение относится к виду. Точка отсчёта и шаг сохранены в координатах поля.
 const cutBar=host.querySelector('#sq-cut-bar'),cutPlanes=host.querySelector('#sq-cut-planes');
@@ -1145,16 +1146,26 @@ function restoreTools(m){
   const saved=i===2?m.growColor:m['mirrorColor'+i];
   return validTint(saved)?saved:value;
  });
+ // Раньше стандартный розовый записывался даже без выбора цвета.
+ growSingle=typeof m.growSingle==='boolean'?m.growSingle:buildTints[2].toUpperCase()!==defaultTints[2];
  assembly=null;
 }
 function toolState(){
  return {allFrames,frameStep,frameRange,preferredRange,walk,solidBits,faceBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,perFrame,steppedSpin,subdivisions,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
   tableHidden:tableHidden.some(Boolean)?tableHidden.slice():undefined,
-  mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2]};
+  mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2],growSingle};
 }
 function copyLevels(){
  mirrorMasks=[...frameMasks];
  mirrorBoards=layerMask;mirrorMarks=markMask;
+}
+function syncGrowColor(){
+ const swatch=growSingle?buildTints[2]:'linear-gradient(135deg,'+
+  [1,2].flatMap(size=>[1,2].map(phase=>(kvPalette.get(size,phase)??kvPalette.original(size,phase)).one)).join(',')+')';
+ growTintButton.style.setProperty('--grow-tint',swatch);
+ growTintButton.setAttribute('aria-label',growSingle?'Достройка ромба · Один цвет':'Достройка ромба · Как сверху');
+ growColors.hidden=editingTint!==3;
+ for(const b of growColors.children)b.setAttribute('aria-pressed',String((b.value==='single')===growSingle));
 }
 function syncTools(){
  syncMarks();syncFaceBits();
@@ -1169,7 +1180,7 @@ function syncTools(){
  growButton.setAttribute('aria-pressed',String(growDown));
  reflectButton.setAttribute('aria-pressed',String(reflect));
  mirrorConfig.hidden=!reflect;
- growTintButton.style.setProperty('--grow-tint',buildTints[2]);
+ syncGrowColor();
  growTintButton.setAttribute('aria-expanded',String(editingTint===3));
  mirrorEditor.hidden=buildTools.hidden||!editingTint||(editingTint!==3&&!reflect);
  if(!reflect)return;
@@ -1209,6 +1220,9 @@ function toggleTint(p){
  mirrorEditor.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 growTintButton.onclick=()=>toggleTint(3);
+for(const b of growColors.children)b.onclick=()=>{
+ growSingle=b.value==='single';syncTools();scheduleSpace();save();
+};
 growButton.onclick=()=>{growDown=!growDown;changeConstruction()};
 reflectButton.onclick=()=>{
  reflect=!reflect;editingTint=0;
@@ -1248,6 +1262,7 @@ function showTint(v){
 }
 function commitTint(v){
  if(!editingTint||!validTint(v))return;
+ if(editingTint===3)growSingle=true;
  buildTints[editingTint-1]=v;showTint(v);syncTools();scheduleSpace();save();
 }
 for(const tint of [...defaultTints,'#FF6688','#FFD860','#94E890','#70CCFF','#F3F8FF','#999999']){
@@ -1574,7 +1589,7 @@ function levelColors(){
  }
 }
 levelColors();
-host.addEventListener('palettechange',()=>{levelColors();renderFrames()});
+host.addEventListener('palettechange',()=>{levelColors();syncGrowColor();renderFrames()});
 function clipTableRows(){
  const points=[];
  if(rowFilter)for(let i=0;i<=32&&start+i<=rowLimit;i++){
@@ -3358,7 +3373,7 @@ function symmetryPeriod(list,n,pivot){
 function updatePeriod(list,pivot){
  if(cutDrag||gapDrag||ringDrag?.shift||mode==='grid')return;
  const {normal:n,pivot:center}=spinTarget(pivot);
- const key=[shape,layerGap,...n,...center,cutOn,cutName,cutShift,cutBase,cutSide,marksOnly,markMask,mirrorMarks,...buildTints,...faceFills].join('/');
+ const key=[shape,layerGap,...n,...center,cutOn,cutName,cutShift,cutBase,cutSide,marksOnly,markMask,mirrorMarks,growSingle,...buildTints,...faceFills].join('/');
  if(periodCache?.key===key&&periodCache.rows===rowFilter&&list.length===periodCache.list.length&&
     list.every((l,i)=>l===periodCache.list[i]))return;
  // Изменение построения может сдвинуть центр сечения.
@@ -4764,7 +4779,9 @@ function overModel(e,useCircle=true){
 }
 function constructionTint(mirrored,lower,phase,branch){
  if(branch)return phase===1?'#D2A2FF':'#FFBA78';
- return mirrored?buildTints[phase-1]:lower?buildTints[2]:null;
+ // Без переопределения обе половины получают цвет из одной палитры
+ // по размеру рамки, фазе и биту, в том числе после смены палитры.
+ return mirrored?buildTints[phase-1]:lower&&growSingle?buildTints[2]:null;
 }
 // Контуры в координатах грани со стороной 1. Тонкая обводка сохраняет
 // контраст на прозрачном нуле и при пользовательской заливке.

@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=155':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=156':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -89,7 +89,9 @@ const kvCatalog=(()=>{
  const examples=[...(classic?['#compare','#abcdef','#abcdef-six','#k103','#k103-table','#k103-5','#k103-match','#k103-7']:[]),'#cross2','#table2','#direct2','#rowCross2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  const comparisonStart=classic&&(location.hash==='#compare'||
   (!location.hash&&!location.search&&document.documentElement.hasAttribute('data-compare')));
- if(comparisonStart||examples.includes(location.hash)){
+ const rhombStart=classic&&(location.hash==='#rhomb4'||
+  (!location.hash&&!location.search&&document.documentElement.hasAttribute('data-rhomb')));
+ if(rhombStart||comparisonStart||examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'rainbow'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
     frameMasks:[3,0,0,0,0,0,0,0],stepMode:'half',rule:'any',showAxes:true,faceOpacity:1}}};
@@ -238,6 +240,12 @@ const kvCatalog=(()=>{
   if(location.hash==='#rows16'){
    initial.name='Ряды 4–8 из 16';
    initial.build.modelContent.visibleRows=[4,5,6,7,8];
+  }
+  if(rhombStart){
+   initial.name='Ромб · Цвета верхней половины';
+   initial.build.modelContent={...classicStart,rule:'any',frameMasks:[3,3,0,0,0,0,0,0,0],
+    growDown:true,growSingle:false,yaw:-.10,pitch:.035};
+   initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
   if(location.hash==='#down16'){
    initial.name='Достройка вниз · 16 рядов';
