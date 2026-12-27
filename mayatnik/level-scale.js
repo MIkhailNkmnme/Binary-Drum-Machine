@@ -658,6 +658,8 @@
         q.delete('excelTurn');
         q.delete('excelTurns');
       }
+      if(team.excelDepth?.motionEnabled()===false)q.set('excelMoves','0');
+      else q.delete('excelMoves');
       const camera=team.excelDepth?.snapshot();
       if(camera){q.set('excel3d','1');q.set('excelCamera',camera);}
       else {q.delete('excel3d');q.delete('excelCamera');}
@@ -842,6 +844,7 @@
           <button type="button" data-depth-mode="chain" title="Прежний захват +1 · 1 → 01 → 011 → 0111">Цепочка</button>
         </div>
         <div class="ls-direction">
+          <button type="button" data-motion title="Показать или скрыть строки движения в −1">Ходы −1</button>
           <button type="button" data-trace>След 0</button>
           <button type="button" data-fit-depth>Вписать</button></div>
       </div>
@@ -907,6 +910,113 @@
     const [a,b,q,t,f]=String(query?.get('excelCamera')||'').split(',').map(Number);
     let [yaw,pitch]=Number.isFinite(a)&&Number.isFinite(b)?[a,clamp(b,-Math.PI/2,Math.PI/2)]:views.iso;
     let zoom=q>=1&&q<=20?q:1,showTrace=t!==0,focus=f>=0&&f<=1?f:.5,hover=null,drag=null,frame=0,timer=0;
+    // Show the unfolded history even after the 3D path revisits a cell.
+    const motionButton=get('[data-motion]');
+    const motion=document.createElement('aside');
+    motion.className='ls-motion';
+    motion.innerHTML='<div class="ls-motion-title"><strong>Ходы −1</strong>'+
+      '<span>Направление · след · результат</span></div>'+
+      '<div class="ls-motion-scroll" tabindex="0" aria-label="Ходы каждого числа">'+
+      '<div class="ls-motion-grid" role="table" aria-label="Движение чисел до нуля"></div></div>';
+    body.append(motion);
+    const viewport=motion.querySelector('.ls-motion-scroll'),grid=viewport.firstElementChild;
+    let motionEnabled=query?.get('excelMoves')!=='0';
+    let motionKey='',motionCount=0,followTurn=false;
+    const headerHeight=26;
+    function motionLayout(){
+      const digits=String(motionCount).length;
+      const start=motionCount>=2?0:1,rows=motionCount+1-start;
+      return {
+        start,rows,
+        height:clamp(Math.floor((viewport.clientHeight-headerHeight)/rows),19,28),
+        width:58+digits*8,
+        pinned:48+digits*16
+      };
+    }
+    function refreshMotion(n){
+      const available=mode==='all'||mode==='decrement';
+      motionButton.disabled=!available;
+      motion.hidden=!available||!motionEnabled;
+      motionButton.setAttribute('aria-pressed',String(!motion.hidden));
+      body.classList.toggle('ls-with-motion',!motion.hidden);
+      motionCount=n;
+    }
+    function motionDirection(i,k){
+      const from=decrementPoint(i,k-1,false),to=decrementPoint(i,k,false);
+      if(from.x!==to.x)return to.x>from.x?'+X':'−X';
+      return to.z>from.z?'+Z':'−Z';
+    }
+    function drawMotion(){
+      if(motion.hidden||!panel.open||!viewport.clientWidth)return;
+      const {height,width,pinned,start,rows}=motionLayout(),n=motionCount;
+      grid.style.width=(pinned+n*width)+'px';
+      grid.style.height=(headerHeight+rows*height)+'px';
+      grid.style.setProperty('--row-h',height+'px');
+      grid.style.setProperty('--move-w',width+'px');
+      grid.style.setProperty('--pin-w',pinned+'px');
+      if(followTurn){
+        const right=turn*width,visible=viewport.clientWidth-pinned;
+        if(!turn||right-width<viewport.scrollLeft)viewport.scrollLeft=Math.max(0,right-width);
+        else if(right>viewport.scrollLeft+visible)viewport.scrollLeft=right-visible;
+        followTurn=false;
+      }
+      // Only mount visible cells. N can be 65536, so a full table is quadratic.
+      const first=Math.max(1,Math.floor(viewport.scrollLeft/width));
+      const last=Math.min(n,first+Math.ceil(viewport.clientWidth/width)+1);
+      const top=Math.max(start,start+Math.floor(viewport.scrollTop/height)-1);
+      const bottom=Math.min(n,top+Math.ceil(viewport.clientHeight/height)+1);
+      const key=[n,turn,height,first,last,top,bottom].join('/');
+      if(motionKey!==key){
+        motionKey=key;
+        const gap='<i aria-hidden="true" style="flex:0 0 '+(first-1)*width+'px"></i>';
+        const attrs=k=>' data-k="'+k+'" class="'+(k===turn?'now':k>turn?'future':'')+'"';
+        let html='<div role="row" class="ls-m-head"><b role="columnheader">№ → сейчас</b>'+gap;
+        for(let k=first;k<=last;k++)html+='<button type="button"'+attrs(k)+'>Ход '+k+'</button>';
+        html+='</div>';
+        for(let i=top;i<=bottom;i++){
+          html+='<div role="row" data-source="'+i+'" style="top:'+(headerHeight+(i-start)*height)+'px">'+
+            '<b role="rowheader">'+i+' → '+Math.max(0,i-turn)+'</b>'+gap;
+          for(let k=first;k<=Math.min(i,last);k++){
+            const value=i-k,bit=(value+1)%2,direction=motionDirection(i,k);
+            const tip='Ход '+k+' · '+(value+1)+' → '+value+' · '+direction+' · след '+bit;
+            html+='<span role="cell"'+attrs(k)+' title="'+tip+'"><em>'+direction+
+              '</em><b data-bit="'+bit+'">'+bit+'</b><strong>'+value+'</strong></span>';
+          }
+          html+='</div>';
+        }
+        grid.innerHTML=html;
+      }
+      const previous=grid.querySelector('[data-source].selected');
+      const current=hover===null?null:grid.querySelector('[data-source="'+hover+'"]');
+      if(previous!==current){
+        previous?.classList.remove('selected');
+        current?.classList.add('selected');
+      }
+    }
+    function revealMotionRow(i){
+      if(motion.hidden||i===null)return;
+      const {height,start}=motionLayout();
+      const first=(i-start)*height,last=first+height+headerHeight;
+      if(first<viewport.scrollTop)viewport.scrollTop=first;
+      else if(last>viewport.scrollTop+viewport.clientHeight)viewport.scrollTop=last-viewport.clientHeight;
+    }
+    viewport.onscroll=drawMotion;
+    grid.onpointermove=e=>{
+      const row=e.target.closest('[data-source]');
+      const value=row?Number(row.dataset.source):null;
+      if(value===hover)return;
+      hover=value;hoverIndex=mode==='all'?columns.length-1:1;
+      schedule();
+    };
+    viewport.onpointerleave=()=>{hover=null;schedule();};
+    grid.onclick=e=>{
+      const cell=e.target.closest('[data-k]');
+      if(cell){stop();step(Number(cell.dataset.k));}
+    };
+    motionButton.onclick=()=>{
+      motionEnabled=!motionEnabled;
+      refresh();save();
+    };
     // A finished column may show a smaller step than the shared counter.
     // Keep the shared step when expanding and collapsing that column.
     let sharedStep=turn;
@@ -927,6 +1037,7 @@
       slider.parentElement.inert=!progress;
       for(const button of modeButtons)button.setAttribute('aria-pressed',String(button.dataset.depthMode===mode));
       describeColumns(n,Math.min(turn,limit),limit);
+      refreshMotion(n);
       if(progress){
         slider.max=lastStep();turnInput.max=extend?maxTurns:n;
         slider.value=turnInput.value=turn;
@@ -969,6 +1080,7 @@
         turns=Math.max(turns,turn);
       }else scale.setStage(k);
       sharedStep=currentStep();
+      followTurn=true;
       refresh();save();
     }
     function draw(){
@@ -1090,6 +1202,7 @@
           pick.push({i,path});
         }
       }
+      drawMotion();
       const info=get('.ls-depth-status span'),kind=kindAt(hoverIndex);
       if(hover===null){
         info.textContent=all||mode==='decrement'?'−1 · остаётся бит чётности, выходит число на 1 меньше':
@@ -1162,7 +1275,7 @@
       }else scale.setStage(Math.min(sharedStep,scale.maxStage()));
       refresh();save();
     };
-    slider.oninput=()=>{stop();sharedStep=turn=slider.valueAsNumber;refresh();};
+    slider.oninput=()=>{stop();sharedStep=turn=slider.valueAsNumber;followTurn=true;refresh();};
     slider.onchange=save;
     turnInput.onchange=()=>{
       if(!turnInput.value||!turnInput.validity.valid){turnInput.value=turn;return;}
@@ -1189,7 +1302,7 @@
           const x=(e.clientX-rect.left)*canvas.width/rect.width,y=(e.clientY-rect.top)*canvas.height/rect.height;
           const hit=picks[index].findLast(t=>ctx.isPointInPath(t.path,x,y))?.i??null;
           if(hit===hover&&index===hoverIndex)return;
-          hoverIndex=index;hover=hit;
+          hoverIndex=index;hover=hit;revealMotionRow(hit);
         }
         schedule();
       };
@@ -1210,7 +1323,7 @@
     observer.observe(panel);
     root.closest('dialog')?.addEventListener('close',()=>{stop();observer.disconnect();},{once:true});
     if(query?.get('excel3d')==='1')open();
-    return {snapshot,mode:()=>mode,turn:()=>useTurns()?{index:turn,limit:turns}:null};
+    return {snapshot,mode:()=>mode,motionEnabled:()=>motionEnabled,turn:()=>useTurns()?{index:turn,limit:turns}:null};
   }
 
   // X points right and Z down in the existing top view. Store physical cells,
@@ -2193,7 +2306,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1246" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1247" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
