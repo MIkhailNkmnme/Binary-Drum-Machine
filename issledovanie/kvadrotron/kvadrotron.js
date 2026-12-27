@@ -1,4 +1,4 @@
-// Кватроскоп v0.148 · таблица и пространственные проекции.
+// Кватроскоп v0.149 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -726,7 +726,7 @@ function syncStrobe(){
 function displayFrame(first=false){
  syncStrobe();
  if(first||mode==='grid'&&!zoom)renderFrames(true);
- else if(mode==='grid')scheduleZoom();
+ else if(mode==='grid'){scheduleZoom();scheduleFive()}
  else scheduleSpace();
 }
 function seekFrame(step,drag=false){
@@ -2231,7 +2231,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,fiveOpen,fiveRow:fiveRow||undefined,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),gallery:gallerySnapshot()};
@@ -2349,13 +2349,14 @@ function frame(p){
 function frameLayout(){
  return {mid,units,rowLimit,stepMode,stepX,stepY,halfHeight};
 }
-function makeLayers(layout,count,method,masks,boards){
- const {mid,halfHeight,rowLimit}=layout,list=[];
+function makeLayers(layout,count,method,masks,boards,last=layout.rowLimit){
+ const {mid,halfHeight}=layout,list=[];
  sizes.forEach((size,i)=>{
   const mask=masks[i]&boards&phasesFor(size,layout)&~(classic?tableHidden[i]:0);
   if(!mask)return;
   const dots=[],groups=[[],[],[],[]];
-  for(const {x,y,phase,band} of squares(size,mask,0,rowLimit,true,layout)){
+  for(const {x,y,phase,band} of squares(size,mask,0,last,true,layout)){
+   if(band.last>last)continue;
    const bit=toBit(count(x,y,size),size,method);
    if(bit===null)continue;
    const dot={x:x+bitSpan(size)/2-mid,y:y+size-bitSpan(size)/2-halfHeight,bit,phase,band};
@@ -2379,13 +2380,14 @@ function writeTableBits(size,boxes,count,hidden,draw,wash){
  }
  output.finish();
 }
-function tableLayers(masks,boards){
+function tableLayers(masks,boards,last=rowLimit){
  const count=sourceCounts(),layers=[];
  for(const [i,size] of sizes.entries()){
   const mask=masks[i]&boards&phasesFor(size);
   if(!(mask&~tableHidden[i]))continue;
   const span=bitSpan(size),cubes=[];
-  writeTableBits(size,squares(size,mask,0,rowLimit),count,tableHidden[i],(x,y,phase,bit)=>{
+  writeTableBits(size,squares(size,mask,0,last),count,tableHidden[i],(x,y,phase,bit)=>{
+   if(y>=last+1)return;
    const band={first:Math.floor(y),last:Math.ceil(y+span)-1};
    if(rowFilter&&!visibleBandRow(band.first,band.last))return;
    cubes.push({x:x+span/2-mid,y:y+span/2-halfHeight,z:0,phase,bit,band});
@@ -2397,19 +2399,22 @@ function tableLayers(masks,boards){
 function volumeFromTable(){
  const key=[allFrames,frameStep,walk,solidBits,markMask,marksOnly,...tableHidden].join('/');
  if(tableVolume?.key===key)return tableVolume;
- const layers=tableLayers(frameMasks,layerMask);
+ tableVolume={key,...tableSlice(rowLimit)};
+ return tableVolume;
+}
+function tableSlice(last){
+ const layers=tableLayers(frameMasks,layerMask,last);
  // «0» отмечает все исходные ячейки, включая пустые. Эти точки
  // остаются отдельными от кубиков и не участвуют в подсчёте битов.
  const centers=[],mask=tableMarkMask();
  if(mask){
   const points=[];
-  for(const {x,y,phase,band} of squares(1,mask,0,rowLimit)){
+  for(const {x,y,phase,band} of squares(1,mask,0,last)){
    points.push({x:x+.5-mid,y:y+.5-halfHeight,z:0,phase,band});
   }
   if(points.length)centers.push({size:1,cubes:points,dots:points,single:true,centersOnly:true,partId:0});
  }
- tableVolume={key,layers,centers};
- return tableVolume;
+ return {layers,centers};
 }
 // Для креста используем те же готовые строки, включая следы и совпадения
 // кадропуска. Стенки получают общий бит на пересечении ровно один раз.
@@ -2744,7 +2749,100 @@ function queueParts(){
  });
 }
 partsList.addEventListener('scroll',queueParts,{passive:true});
+// Первые пять рядов используют те же биты и координаты, что и полное поле.
+// Ракурс и выбор отдельного ряда в миниатюре не меняют основной фильтр.
+const five=host.querySelector('#sq-five'),fiveToggle=host.querySelector('#sq-five-toggle');
+const fiveCanvas=five?.querySelector('canvas'),fiveLabel=host.querySelector('#sq-five-label');
+let fiveOpen,fiveRow=0,fiveFrame=0,fiveYaw=-.66,fivePitch=.52;
+const fiveButtons=[];
+function syncFive(){
+ if(!five)return;
+ fiveToggle.hidden=mode!=='grid';
+ five.hidden=mode!=='grid'||!(fiveOpen??legacy103());
+ host.toggleAttribute('data-five',!five.hidden);
+ fiveToggle.setAttribute('aria-pressed',String(!five.hidden));
+ if(fiveRow>rowLimit||fiveRow&&!rowSelected(fiveRow))fiveRow=0;
+ for(const node of grid.querySelectorAll('[data-source-row]')){
+  node.toggleAttribute('data-five-row',!five.hidden&&fiveRow>0&&Number(node.dataset.sourceRow)===fiveRow);
+ }
+ if(five.hidden)return;
+ const limit=Math.min(5,rowLimit);
+ for(const [i,b] of fiveButtons.entries()){
+  b.hidden=i>limit;
+  b.disabled=i>0&&!rowSelected(i);
+  b.setAttribute('aria-pressed',String(i===fiveRow));
+ }
+ const range=limit===1?'Все':'1–'+limit;
+ if(fiveButtons[0].textContent!==range)fiveButtons[0].textContent=range;
+ const name=legacy103()?'0.103':shape==='cross'?'Крест':shape==='six'?'ABCDEF · 6':shape==='pyramid6'?'ABCDEF':'Таблица';
+ const label='3D · '+name+' · '+(fiveRow?'Ряд '+fiveRow:limit===1?'Ряд 1':'Ряды 1–'+limit);
+ if(fiveLabel.textContent===label)return;
+ fiveLabel.textContent=label;
+ fiveCanvas.setAttribute('aria-label',label+'. Вращайте мышью или стрелками');
+}
+function scheduleFive(){
+ if(!five||five.hidden||fiveFrame)return;
+ fiveFrame=requestAnimationFrame(()=>{
+  fiveFrame=0;
+  if(mode!=='grid'||five.hidden||!fiveCanvas.clientWidth)return;
+  syncFive();
+  const ca=Math.cos(fiveYaw),sa=Math.sin(fiveYaw),ce=Math.cos(fivePitch),se=Math.sin(fivePitch);
+  paintSpace({canvas:fiveCanvas,firstRows:Math.min(5,rowLimit),mode:'space',turn:0,
+   spinBasis:[[ca,sa*se,sa*ce],[0,ce,-se],[-sa,ca*se,ca*ce]],pan3:{x:0,y:0},magnify:1});
+ });
+}
+if(five){
+ const chooseRow=r=>{
+  fiveRow=r===fiveRow?0:r;
+  if(fiveRow&&zoom&&view){
+   const {x0,y0,u,edge}=view,{w,h,heading}=bounds(zoom);
+   const x=x0+mid*u,y=y0+(fiveRow+.5)*u;
+   if(x<edge||x>w||y-u/2<heading||y+u/2>h+heading){
+    anchorTable(mid,fiveRow+.5,(edge+w)/2,heading+h/2);
+   }
+  }else if(fiveRow&&!zoom){
+   if(start){start=0;build()}
+   grid.querySelector('[data-source-row="'+fiveRow+'"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  syncFive();scheduleZoom();scheduleFive();save();
+ };
+ for(let i=0;i<=5;i++){
+  const b=document.createElement('button');
+  b.type='button';b.textContent=String(i);
+  b.title=i?'Сопоставить ряд '+i+' с таблицей':'Все первые ряды';
+  b.setAttribute('aria-label',b.title);
+  b.onclick=()=>chooseRow(i);
+  host.querySelector('#sq-five-rows').append(b);fiveButtons.push(b);
+ }
+ fiveToggle.onclick=host.querySelector('#sq-five-close').onclick=()=>{
+  fiveOpen=five.hidden;syncFive();scheduleFive();scheduleZoom();save();
+ };
+ const reset=()=>{fiveYaw=-.66;fivePitch=.52;scheduleFive()};
+ host.querySelector('#sq-five-reset').onclick=reset;
+ fiveCanvas.ondblclick=reset;
+ let dragFive=null;
+ fiveCanvas.onpointerdown=e=>{
+  if(e.button!==0||dragFive)return;
+  dragFive={id:e.pointerId,x:e.clientX,y:e.clientY,a:fiveYaw,b:fivePitch};
+  fiveCanvas.setPointerCapture(e.pointerId);
+ };
+ fiveCanvas.onpointermove=e=>{
+  if(dragFive?.id!==e.pointerId)return;
+  fiveYaw=dragFive.a+(e.clientX-dragFive.x)*.009;
+  fivePitch=Math.max(-1.57,Math.min(1.57,dragFive.b-(e.clientY-dragFive.y)*.009));
+  scheduleFive();
+ };
+ fiveCanvas.onlostpointercapture=()=>{dragFive=null};
+ fiveCanvas.onkeydown=e=>{
+  const delta={ArrowLeft:[-.14,0],ArrowRight:[.14,0],ArrowUp:[0,.14],ArrowDown:[0,-.14]}[e.key];
+  if(!delta)return;
+  e.preventDefault();e.stopPropagation();
+  fiveYaw+=delta[0];fivePitch=Math.max(-1.57,Math.min(1.57,fivePitch+delta[1]));scheduleFive();
+ };
+ new ResizeObserver(scheduleFive).observe(fiveCanvas);
+}
 function scheduleSpace(){
+ if(mode==='grid')scheduleFive();
  if(!result.hidden&&mapKind==='views')paintLevel();
  if(mode!=='grid'&&!flight)flight=requestAnimationFrame(()=>{
   flight=0;
@@ -5341,16 +5439,26 @@ function paintSpace(state=cameraState()){
  }
  const w=output.clientWidth;if(!w)return;
  const abc=abcShape(shape)&&!state.partLayers;
- const single=shape==='single'&&!state.partLayers;
- const cross=cubeView()||!!state.partLayers;
- const table=single?volumeFromTable():null;
+ const limit=state.firstRows;
+ const single=(shape==='single'||limit&&shape==='layers')&&!state.partLayers;
+ const cross=!!limit||cubeView()||!!state.partLayers;
+ const table=single?(limit?tableSlice(limit):volumeFromTable()):null;
  const justCenters=single&&(marksOnly||!table.layers.length);
- const original=abc?abcLayers():single?sourceCounts():spatialData();
+ // Положение отражения и нижней половины зависит от всей фигуры.
+ // Для обычной таблицы достаточно рассчитать верхние рамки на исходной сетке.
+ const partial=limit&&!reflect&&!growDown;
+ const original=abc?abcLayers():single?sourceCounts():!partial?spatialData():
+  tableCross()?wallsFromTable(tableLayers(frameMasks,layerMask,limit)):
+  makeLayers(frameLayout(),sourceCounts(),rule.value,frameMasks,layerMask,limit);
  const source=state.partLayers??(single?(justCenters?table.centers:table.layers):
   cross&&!abc?placedLayers(original,!preview):original);
  // В прямом 3D кадр уже рассчитан при выводе таблицы.
  const model=cross&&!single&&!abc?xorFrames(source,state.partLayers?partParityCache:parityCache):source;
- const list=single?source:model.map(layer=>displayLayer(layer,cross)),gap=layerGap,n=list.length;
+ const inRows=d=>d.band&&d.band.last>=1&&d.band.last<=limit&&shownPoint(d)&&
+  (!fiveRow||d.band.first<=fiveRow&&fiveRow<=d.band.last);
+ const subset=layers=>layers.map(layer=>({...layer,cubes:layer.cubes.filter(inRows)})).filter(layer=>layer.cubes.length);
+ const displayed=single?source:model.map(layer=>displayLayer(layer,cross));
+ const list=limit?subset(displayed):displayed,gap=layerGap,n=list.length;
  const h=preview?preview.clientHeight:space.clientHeight;
  if(!h)return;
  const ratio=Math.min(2,devicePixelRatio||1);
@@ -5404,6 +5512,9 @@ function paintSpace(state=cameraState()){
  c.textAlign='center';c.textBaseline='middle';c.font=kvFonts.canvas(13,500);
  if(!n){
   if(!preview){pendingSnap=null;clearFace();refreshZone(w,h,()=>{})}
+  if(limit){
+   c.fillStyle=fg;c.fillText('Нет видимых битов в выбранных рядах',w/2,h/2,w-16);return;
+  }
   if(abc){
    c.fillStyle=fg;
    c.fillText(rowLimit>64?'ABCDEF · выберите от 1 до 64 рядов':'Включите шахматку A–F',w/2,h/2);
@@ -5414,7 +5525,8 @@ function paintSpace(state=cameraState()){
   return;
  }
  if(cross){
-  paintCubes(c,list,w,h,palette,bg,ratio,state,source,table?.centers??list);
+  const centers=table?(limit?subset(table.centers):table.centers):list;
+  paintCubes(c,list,w,h,palette,bg,ratio,state,limit?list:source,centers);
   return;
  }
  const {ca,sa,ce,se}=camera(state);
@@ -5947,6 +6059,7 @@ function zoomUI(){
  if(spatial||!zoom)tableHighlight=null;
  if(!spatial){hideZone();clearTimeout(zoneTimer);zonePath=fieldCircle=null;fieldContours.length=0;zoneX=zoneY=0}
  host.toggleAttribute('data-table',!spatial);
+ syncFive();scheduleFive();
  syncABC();syncStrobe();
  syncSpin();
  leftToggle.hidden=spatial;
@@ -6357,6 +6470,12 @@ function drawZoom(){
  }
  ctx.restore();
  if(levels.length)drawTableStrips(ctx,projection,pitch,colors,bg,muted);
+ if(five&&!five.hidden&&fiveRow&&fiveRow>=first&&fiveRow<=last){
+  const top=y0+fiveRow*u;
+  ctx.save();ctx.fillStyle='#ffca7626';ctx.fillRect(0,top,w,u);
+  ctx.strokeStyle='#ffca76';ctx.lineWidth=1.5;
+  ctx.strokeRect(.75,top+.75,w-1.5,Math.max(1,u-1.5));ctx.restore();
+ }
 }
 function setZoom(next,point){
  if(next===zoom)return;
@@ -6983,6 +7102,8 @@ function restore(state,useQuery=true){
  if(exactViews.has(direction))Object.assign(m,{mode:'space',shape:abcShape(m.shape)||crossShape(m.shape)?m.shape:'single',direction,magnify:1,fold:false,overview:false});
  // Восстанавливаем геометрию до расчёта добавленных пирамид и среза.
  shape=abcShape(m.shape)||crossShape(m.shape)||['single','layers'].includes(m.shape)?m.shape:classic?'cross':'single';
+ fiveOpen=typeof m.fiveOpen==='boolean'?m.fiveOpen:undefined;
+ fiveRow=Number.isInteger(m.fiveRow)&&m.fiveRow>=1&&m.fiveRow<=5?m.fiveRow:0;
  leftState(m.hideLeft===true);
  dimensions(Number.isInteger(m.rowLimit)&&m.rowLimit>=1&&m.rowLimit<=512?m.rowLimit:256,m.visibleRows);
  pendingSnap=null;exactView=null;restoreGallery(state?.gallery);

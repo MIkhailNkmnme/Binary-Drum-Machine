@@ -1,4 +1,4 @@
-/* Кватроскоп v0.148 · таблица и пространственные виды. */
+/* Кватроскоп v0.149 · таблица и пространственные виды. */
 :root{
   color-scheme:dark;
   --background:#101820;--foreground:#e7f1fc;--muted-foreground:#a3b6cb;
@@ -1550,4 +1550,46 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
  .nest-axes output{min-width:38px}
  #scale-squares-25 #sq-nesting .nest-axes button{min-width:28px;padding:0 4px}
  .nest-hint{font-size:10px}
+}
+
+/* Для сравнения сохраняем все шкалы проекций внутри левой части поля. */
+#scale-squares-25[data-five]{
+ --five-w:clamp(260px,30vw,560px);
+ --five-right:max(var(--field-right,0px),var(--dock-right,0px));
+ --five-bottom:max(var(--field-bottom,0px),var(--dock-bottom,0px))
+}
+#scale-squares-25[data-five]:not([data-zen]) :is(.table-responsive,#sq-zoom){right:calc(var(--five-right) + var(--five-w))}
+#scale-squares-25 #sq-five{
+ position:absolute;right:var(--five-right);width:var(--five-w);top:var(--field-top,36px);
+ bottom:var(--five-bottom);box-sizing:border-box;z-index:1;overflow:hidden;isolation:isolate;
+ border-left:1px solid var(--panel-edge);background:var(--background);color:var(--foreground);
+ font:600 13px/1.2 system-ui;font-variant-numeric:tabular-nums;user-select:none
+}
+#scale-squares-25:not([data-zen]) #sq-five:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+#scale-squares-25[data-zen] #sq-five{display:none}
+#sq-five canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab;min-height:0;min-width:0}
+#sq-five canvas:active{cursor:grabbing}
+#sq-five .sq-five-title,#sq-five-rows{display:flex;align-items:center;gap:3px;padding:4px;background:var(--band-dark)}
+#sq-five-label{flex:1;min-width:0;padding-left:6px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#a9ddff}
+#sq-five-rows{justify-content:center}
+#scale-squares-25 #sq-five button{
+ background:#101b27;color:#b8dcf8;min-width:0;width:32px;height:32px;padding:0;line-height:1;
+ border:1px solid var(--panel-edge);font-size:14px;touch-action:manipulation
+}
+#scale-squares-25 #sq-five .sq-five-title button{font-size:20px}
+#scale-squares-25 #sq-five-rows button{flex-shrink:1}
+#scale-squares-25 #sq-five-rows button:first-child{width:48px}
+#scale-squares-25 #sq-five button:is([aria-pressed=true],:hover){color:#ffdb93;border-color:#ffca76;background:#382d20}
+#scale-squares-25 #sq-five button:disabled{opacity:.4}
+#scale-squares-25 #sq-five-toggle{--c:#ffca76}
+#scale-squares-25 .sq-grid [data-five-row] .unit-cell{box-shadow:inset 0 2px #ffca76,inset 0 -2px #ffca76}
+@media(max-width:720px) and (orientation:portrait){
+ #scale-squares-25[data-five]{--five-h:32vh}
+ #scale-squares-25[data-five]:not([data-zen]) :is(.table-responsive,#sq-zoom){
+  right:var(--five-right);bottom:calc(var(--five-bottom) + var(--five-h))
+ }
+ #scale-squares-25[data-five] #sq-five{
+  top:auto;left:max(var(--field-left,0px),var(--dock-left,0px));width:auto;height:var(--five-h);
+  border-left:0;border-top:1px solid var(--panel-edge)
+ }
 }
