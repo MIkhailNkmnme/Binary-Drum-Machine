@@ -1,4 +1,4 @@
-// Кватроскоп v0.152 · таблица и пространственные проекции.
+// Кватроскоп v0.153 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -34,8 +34,11 @@ let shape=classic?'cross':'single',showAxes=true;
 const cubeView=()=>shape!=='layers';
 // Вариант 0.103 хранится как форма той же модели. У таблицы и 3D
 // остаются общими исходные биты, уровни, ряды, камера и текущий кадр.
-const legacy103=()=>shape==='cross103';
-const tableCross=()=>classic&&!legacy103();
+// При сравнении один и тот же расчёт последовательно получает три геометрии.
+let comparisonEdition=null;
+const legacy103=()=>comparisonEdition?comparisonEdition==='103':shape==='cross103';
+const tableCross=()=>comparisonEdition?comparisonEdition==='I':classic&&!legacy103();
+const comparison=host.querySelector('#cmp');
 const crossShape=value=>value==='cross'||classic&&value==='cross103';
 const abcBar=host.querySelector('#sq-abcdef-pieces'),abcCount=host.querySelector('#sq-abcdef-count');
 const abcShape=value=>classic&&(value==='pyramid6'||value==='six');
@@ -782,7 +785,7 @@ framePlay.onclick=()=>{
  if(!allFrames){setFrameMode(true);renderFrames(true);save()}
  // Смена кадров не заполняет историю отмены и не перестраивает скрытую таблицу.
  strobeTimer=setInterval(()=>{
-  if(document.hidden||nesting.open||!overview.hidden||!result.hidden)return;
+  if(document.hidden||nesting.open||comparison?.open||!overview.hidden||!result.hidden)return;
   if(textRun&&textRun.last!==frameStep)return;
   frameStep=advanceFrame();displayFrame();
  },500);
@@ -1723,7 +1726,7 @@ function sourceCounts(){
   const a=firstCenter(y)*stride+firstCenter(x),b=a+s*stride;
   const ones=sums[b+s]-sums[b]-sums[a+s]+sums[a];
   // В исходной модели пустая клетка 1×1 даёт 0. В «Четвертях» учитываем только введённые нули.
-  return !classic&&s===1&&!ones&&!zeros.has(a)?null:ones;
+  return (!classic||comparisonEdition==='II')&&s===1&&!ones&&!zeros.has(a)?null:ones;
  };
  countCache={level,rowLimit,changes,count};
  return count;
@@ -2553,15 +2556,15 @@ const partsList=host.querySelector('#sq-parts-list'),partStatus=host.querySelect
 const partNames=['Основа','Отражение','Достройка вниз','Отражение низа'];
 let placements=[],fieldParts=new Map(),partId=0,partsOpen=false;
 const placedCache=new WeakMap();
-function placedLayer(source,id,phase){
- const [ix,iy,iz]=placements[id],lower=id===2||id===3;
+function placedLayer(source,id,phase,baseOnly=false){
+ const [ix,iy,iz]=baseOnly?[0,0,0]:placements[id],lower=id===2||id===3;
  const moving=!tableCross()&&movingLevel(source.size)&&!source.branch&&!source.unitBlock;
  const frame=moving?framePosition(source.size,phase||1):0;
  let cache=placedCache.get(source);
  if(!cache){cache=new Map();placedCache.set(source,cache)}
  const key=4*(3*id+phase)+frame,old=cache.get(key);
  if(old&&old.ix===ix&&old.iy===iy&&old.iz===iz)return old.layer;
- const split=growDown&&!source.branch;
+ const split=!baseOnly&&growDown&&!source.branch;
  const keep=d=>(!split||!!d.lower===lower)&&(!moving||d.bit)&&(!phase||d.phase===phase);
  const dots=split||moving?source.dots.filter(keep):source.dots;
  let cubes=crossCells(source);
@@ -2973,7 +2976,7 @@ function scheduleSpace(){
   if(mode==='grid')return;
   paintSpace();
   // Привязываемся к оси и центру уже перерисованной сцены.
-  if(spinWanted&&!spin&&!viewLocked&&!document.hidden&&!nesting.open&&result.hidden&&overview.hidden&&
+  if(spinWanted&&!spin&&!viewLocked&&!document.hidden&&!nesting.open&&!comparison?.open&&result.hidden&&overview.hidden&&
      !cutDrag&&!gapDrag&&!ringDrag&&!originDrag&&!numberDrag?.field.closest('#sq-origin')&&!(orbit?.moved&&!orbit.surface))startSpin();
  });
 }
@@ -4916,7 +4919,7 @@ function createSolidRenderer(){
    range=Math.max(range,Math.abs(d.x)+Math.abs(d.y)+Math.abs(d.z)+size);
    for(let pass=0;pass<=(empty?1:0);pass++){
     let i=(empty?visible.length+wire++:count++)*12;
-    data[i++]=d.x;data[i++]=d.y;data[i++]=d.z;data[i++]=cubeEdge(size)/2;
+    data[i++]=d.x;data[i++]=d.y;data[i++]=d.z;data[i++]=(d.compareEdge??cubeEdge(size))/2;
     const opacity=custom&&!kvPalette.rainbow ? .42 : .09;
     for(let n=0;n<3;n++)data[i++]=d.bit?fill[n]:field[n]+opacity*(fill[n]-field[n]);
     data[i++]=empty?-pass:(d.bit?1:2);
@@ -4955,7 +4958,7 @@ function paintDepth(ctx,visible,axes,ox,oy,scale,ratio,draw){
  if(!w||!h||!visible.length)return;
  const plane=([u,v,z])=>Math.abs(z)<1e-8?[0,0,0]:[-u/z,-v/z,1/z];
  const [A,B,C]=axes.map(plane);
- const cut=section&&[0,1,2].map(i=>projectPart(section.n,axes,i));
+ const cut=!visible[0].d.compareEdge&&section&&[0,1,2].map(i=>projectPart(section.n,axes,i));
  const cap=cut&&cut[2]>1e-9?plane(cut):null;
  const unit=scale*ratio;
  const front=(a,p,r)=>a[2]?unit*(p+Math.sign(a[2])*r)*a[2]:Infinity;
@@ -4981,9 +4984,10 @@ function paintDepth(ctx,visible,axes,ox,oy,scale,ratio,draw){
    if(cache)sprites[id]=image;
   }
   const fx=cache?cx-x0-r:0,fy=cache?cy-y0-r:0;
+  const radius=(d.compareEdge??cubeEdge(size))/2;
   tiles.push({x0,y0,x1:Math.min(w,x1),y1,size,image,
    w0:(1-fx)*(1-fy),w1:fx*(1-fy),w2:(1-fx)*fy,w3:fx*fy,
-   a:front(A,d.x,cubeEdge(size)/2),b:front(B,d.y,cubeEdge(size)/2),c:front(C,d.z,cubeEdge(size)/2),
+   a:front(A,d.x,radius),b:front(B,d.y,radius),c:front(C,d.z,radius),
    cap:mesh&&cap?unit*section.limit*cap[2]:Infinity});
   left=Math.min(left,Math.max(0,x0));right=Math.max(right,Math.min(w,x1));
   top=Math.min(top,Math.max(0,y0));bottom=Math.max(bottom,Math.min(h,y1));
@@ -7332,6 +7336,50 @@ const initialState=kvCatalog.start?.build??savedState()??{
 restore(initialState,!kvCatalog.start);
 if(location.hash==='#text8'||location.hash==='#alternate8')showText(true);
 if(kvCatalog.resume?.partsOpen)openParts(true);
+// Независимый снимок исходного креста. Положение частей, достройки и срез
+// основного поля в сравнение не входят. Новые слои имеют собственные кэши.
+function comparisonCubes(edition,frame,levelSize,last){
+ const savedAll=allFrames,savedStep=frameStep;
+ comparisonEdition=edition;
+ try{
+  allFrames=frame>=0;frameStep=allFrames?frame:0;
+  const masks=frameMasks.map((m,i)=>!levelSize||sizes[i]===levelSize?m:0);
+  const raw=tableCross()?wallsFromTable(tableLayers(masks,layerMask,last)):
+   makeLayers(frameLayout(),sourceCounts(),rule.value,masks,layerMask,last);
+  const placed=[];
+  for(let source of raw){
+   if(!tableCross()&&unitQuarters()&&source.size===1)source=unitBlockLayer(source);
+   const split=!tableCross()&&!source.unitBlock&&framePosition(source.size,1)!==framePosition(source.size,2);
+   for(const phase of split?[1,2]:[0])placed.push(placedLayer(source,0,phase,true));
+  }
+  const cells=[];
+  for(const layer of xorFrames(placed,new WeakMap())){
+   const size=layer.size,compareEdge=cubeEdge(size);
+   for(const d of displayLayer(layer,true).cubes){
+    if(d.bit===null||!shownPoint(d)||d.band.last>last)continue;
+    cells.push({size,compareEdge,x:d.x,y:d.y,z:d.z,bit:d.bit,phase:d.phase});
+   }
+  }
+  return cells;
+ }finally{
+  comparisonEdition=null;allFrames=savedAll;frameStep=savedStep;
+ }
+}
+if(comparison)kvCatalog.mountComparison(comparison,{
+ open(){
+  pauseSpin();clearFiveHover();
+  return {rowLimit,frame:allFrames?frameStep:-1,rule:rule.selectedOptions[0].textContent,
+   levels:sizes.filter((s,i)=>visibleMask(i)&~tableHidden[i]),filtered:!!rowFilter};
+ },
+ close:scheduleSpace,read:comparisonCubes,
+ color:(size,phase)=>bitColor(size,phase,1,kvPalette.original(size,phase).one),
+ render(c,items,axes,ox,oy,scale,ratio,bg,draw){
+  if(!items.length)return;
+  if(solidRenderer===undefined)solidRenderer=createSolidRenderer();
+  if(!solidRenderer?.(c,items,axes,ox,oy,scale,ratio,[],bg,false))
+   paintDepth(c,items,axes,ox,oy,scale,ratio,draw);
+ }
+});
 kvCatalog.build=currentBuild;
 let lastWidth=scroller.clientWidth;
 if(kvCatalog.start&&mode==='grid'&&!zoom){

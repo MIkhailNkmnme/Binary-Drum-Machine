@@ -21,9 +21,10 @@ def stylesheet(match):
     return '<style>\n' + css + '\n</style>'
 
 
-def standalone():
+def standalone(compare=False):
     html = (APP / 'index.html').read_text(encoding='utf-8')
-    html = html.replace('<html lang="ru">', '<html lang="ru" data-start103>')
+    start = 'data-compare' if compare else 'data-start103'
+    html = html.replace('<html lang="ru">', f'<html lang="ru" {start}>')
     html = html.replace('../../favicon.svg', data_uri(ROOT / 'favicon.svg', 'image/svg+xml'))
     html = re.sub(r'<link rel="stylesheet" href="([^"]+)">', stylesheet, html)
     # Как и defer, скрипты получают готовую разметку в порядке исходной страницы.
@@ -43,7 +44,8 @@ def standalone():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path, help='Новый файл .html')
+    parser.add_argument('--compare', action='store_true', help='Открыть три креста рядом')
     args = parser.parse_args()
-    page = standalone()
+    page = standalone(args.compare)
     with args.output.open('x', encoding='utf-8') as output:
         output.write(page)
