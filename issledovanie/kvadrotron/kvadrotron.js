@@ -1,4 +1,4 @@
-// Кватроскоп v0.165 · таблица и пространственные проекции.
+// Кватроскоп v0.167 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -5010,6 +5010,12 @@ function createSolidRenderer(stage=false){
  const surface=document.createElement('canvas');
  const gl=surface.getContext('webgl2',{alpha:true,depth:true,antialias:false});
  if(!gl)return null;
+ // Программный WebGL пересекает сотни тысяч кубиков на каждом повороте.
+ // Для показа в этом случае быстрее прямое рисование на холсте.
+ if(stage){
+  const info=gl.getExtension('WEBGL_debug_renderer_info');
+  if(info&&/SwiftShader|llvmpipe|softpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))return null;
+ }
  const program=gl.createProgram();
  function shader(type,source){
   const s=gl.createShader(type);
@@ -7787,7 +7793,7 @@ if(kvCatalog.premiere){
  const layers=volumeFromTable(true).layers;
  const renderer=createSolidRenderer(true);
  kvPremiere({
-  layers,sizes,rows:rowLimit,quarters,corner:step=>boardCorner(1,step),
+  layers,sizes,rows:rowLimit,quarters,hardware:!!renderer,corner:step=>boardCorner(1,step),
   color:size=>kvPalette.get(size,1).one,
   render:(c,axes,x,y,scale,ratio,poses)=>renderer?.(c,[],axes,x,y,scale,ratio,[], '#000000',false,true,layers,poses)
  });

@@ -6,6 +6,9 @@
  const panes=dialog.querySelector('.sp-panes');
  const size=get('size'),length=get('length'),limit=get('length-slider');
  const frame=get('step'),slider=get('slider'),play=get('play');
+ const editor=get('sequence'),edit=dialog.querySelector('#sp-edit'),presets=dialog.querySelector('#sp-serpi');
+ const choices=[...dialog.querySelectorAll('[data-source]')];
+ const kinds=new Map(choices.map(b=>[b.dataset.source,b.textContent]));
  const colors=['#526977','#ff8fb6','#62d4ff','#ffdb75'];
  const fields=['Источник','A · Спираль','B · Зеркало ↘','A + B · Вместе','A ⊕ B · XOR'].map((title,i)=>{
   const section=document.createElement('section'),button=document.createElement('button'),canvas=document.createElement('canvas');
@@ -22,6 +25,9 @@
  const number=(v,min,max,fallback)=>Number.isSafeInteger(+v)&&v!==''?Math.min(max,Math.max(min,+v)):fallback;
  const direct=()=>/^#spiral(?:\/|$)/.test(location.hash);
  const key='kvadrotron:classic:spiral:v1';
+ const customKey=key+':custom';
+ let custom=['1001100'];
+ try{custom=parseRows(localStorage.getItem(customKey)||'1001100')}catch{}
  let source,rows,bits,starts,width,axis,count,side,slots,step,motion,focused=-1;
  let timer=null,pending=false,hover=null,returnHash='';
 
@@ -34,8 +40,7 @@
    return line;
   });
  }
- function initial(n){
-  const result=ZZ_INITIAL_ROWS.slice(0,n);
+ function extend(result,n){
   while(result.length<n){
    const prev=result.at(-1);
    let line='';
@@ -44,20 +49,67 @@
   }
   return result;
  }
+ function parseRows(text){
+  if(text.length>2100000)throw Error('Слишком длинная запись.');
+  const lines=text.split(/\r?\n/),out=[];
+  let total=0;
+  for(const [i,line] of lines.entries()){
+   const row=line.replace(/[\s,;]+/g,'');
+   if(!row)continue;
+   if(/[^01]/.test(row))throw Error('Строка '+(i+1)+' · Введите только 0 и 1.');
+   total+=row.length;
+   if(total>524288)throw Error('Допустимо до 524 288 бит.');
+   if(out.length>=2048)throw Error('Допустимо до 2 048 строк.');
+   out.push(row);
+  }
+  if(!total)throw Error('Введите нули и единицы.');
+  return out;
+ }
+ function sierpinski(kind,n){
+  if(kind==='serp-carpet'){
+   let grid=['1'];
+   for(let i=0;i<n;i++){
+    const full=grid.map(r=>r.repeat(3));
+    grid=full.concat(grid.map(r=>r+'0'.repeat(r.length)+r),full);
+   }
+   return grid;
+  }
+  const compact=extend(['1'],n);
+  if(kind==='serp-up')return compact.reverse();
+  if(kind==='serp-not')return compact.map(line=>line.replace(/[01]/g,b=>b==='0'?'1':'0'));
+  if(kind==='serp')return compact;
+  const full=compact.map(line=>line.split('').join('0'));
+  return kind==='serp90'?full:full.concat(full.slice(0,-1).reverse());
+ }
  function readSource(kind,n,take){
-  stop();source=kind==='initial'?'initial':'triangle';
-  const raw=source==='initial';
-  size.value=number(n,1,512,raw?8:39);
-  get('size-label').textContent=raw?'Рядов':'До числа';
-  rows=raw?initial(+size.value):unfold(+size.value);
-  width=raw?Math.max(...rows.map(row=>row.length)):2*+size.value;
-  axis=+size.value%2?+size.value:+size.value-1;
+  stop();source=kind==='custom'||kinds.has(kind)?kind:'triangle';
+  const carpet=source==='serp-carpet',serpi=source.startsWith('serp');
+  size.max=carpet?5:512;
+  const dim=number(n,1,+size.max,carpet?3:serpi?32:source==='initial'?8:39);
+  size.value=dim;
+  get('dimension').hidden=source==='custom';
+  get('size-label').textContent=carpet?'Порядок':source==='triangle'?'До числа':source==='serp-rhomb'?'До середины':'Рядов';
+  if(source==='triangle')rows=unfold(dim);
+  else if(source==='initial')rows=extend(ZZ_INITIAL_ROWS.slice(0,dim),dim);
+  else if(serpi)rows=sierpinski(source,dim);
+  else{
+   // Длинную строку переносим только в левом окне. В ссылке и редакторе
+   // сохраняются все исходные строки, в том числе ведущие нули.
+   const wrap=Math.max(64,Math.ceil(Math.sqrt(custom.join('').length)));
+   rows=custom.flatMap(line=>Array.from({length:Math.ceil(line.length/wrap)},(_,i)=>line.slice(i*wrap,(i+1)*wrap)));
+  }
+  width=source==='triangle'?2*dim:rows.reduce((w,line)=>Math.max(w,line.length),0);
+  axis=dim%2?dim:dim-1;
+  get('custom').setAttribute('aria-pressed',source==='custom');
+  get('serpi').setAttribute('aria-pressed',serpi);
+  const title='Источник · '+(source==='custom'?'Своя':kinds.get(source));
+  fields[0].button.textContent=title;fields[0].canvas.setAttribute('aria-label',title);
   starts=[];let start=0;
   for(const row of rows){starts.push(start);start+=row.length}
   bits=rows.join('');
   length.max=limit.max=bits.length;
   get('full').textContent='Все '+bits.length;
-  for(const b of dialog.querySelectorAll('[data-source]'))b.setAttribute('aria-pressed',b.dataset.source===source);
+  for(const b of choices)b.setAttribute('aria-pressed',b.dataset.source===source);
   build(number(take,1,bits.length,bits.length));
  }
  // Оси экрана: X вправо, Y вниз. Начало (0,0), границы от −r до +r.
@@ -205,6 +257,7 @@
 
  function save(){
   const state=[source,+size.value,count,motion,step];
+  if(source==='custom')state.push(custom.join('.'));
   try{localStorage.setItem(key,JSON.stringify(state))}catch{}
   if(direct()||dialog.open)history.replaceState(history.state,'','#spiral/'+state.join('/'));
  }
@@ -212,13 +265,61 @@
   let state=[];
   if(direct())state=location.hash.split('/').slice(1);
   else try{state=JSON.parse(localStorage.getItem(key))||[]}catch{}
-  const [src,n,take,mode,at]=Array.isArray(state)?state:[];
-  setMotion(mode);readSource(src,n,take);move(number(at,0,count-1,0));
+  const [src,n,take,mode,at,text]=Array.isArray(state)?state:[];
+  showPanel(null);
+  let error='';
+  if(src==='custom'&&text){
+   try{custom=parseRows(text.replaceAll('.','\n'))}catch{error='В ссылке неверная последовательность.'}
+  }
+  setMotion(mode);readSource(error?'triangle':src,n,take);move(number(at,0,count-1,0));
   if(!dialog.open)dialog.showModal();
   focus(-1);
+  if(error){showPanel(edit);get('feedback').textContent=error}
  }
- for(const b of dialog.querySelectorAll('[data-source]'))b.onclick=()=>{
-  if(b.dataset.source!==source){readSource(b.dataset.source);save()}
+ function check(){
+  try{
+   const value=parseRows(editor.value);
+   get('feedback').textContent='Битов · '+value.join('').length+' · Строк · '+value.length+' · Войдут в ссылку';
+   editor.setAttribute('aria-invalid','false');get('apply').disabled=false;
+   return value;
+  }catch(e){
+   get('feedback').textContent=e.message;editor.setAttribute('aria-invalid','true');get('apply').disabled=true;
+  }
+ }
+ function showPanel(panel){
+  edit.hidden=panel!==edit;presets.hidden=panel!==presets;
+  get('custom').setAttribute('aria-expanded',!edit.hidden);
+  get('serpi').setAttribute('aria-expanded',!presets.hidden);
+  if(!panel)return;
+  stop();
+  if(panel===edit){
+   editor.value=custom.join('\n');check();editor.focus();editor.select();
+  }
+ }
+ get('custom').onclick=()=>showPanel(edit.hidden?edit:null);
+ get('serpi').onclick=()=>showPanel(presets.hidden?presets:null);
+ get('cancel').onclick=()=>{showPanel(null);get('custom').focus()};
+ editor.oninput=check;
+ get('import').onclick=()=>{
+  editor.value=(source==='custom'?custom:rows).join('\n');check();editor.focus();
+ };
+ for(const b of edit.querySelectorAll('[data-sample]'))b.onclick=()=>{
+  editor.value=b.dataset.sample;check();editor.focus();editor.select();
+ };
+ get('apply').onclick=()=>{
+  const value=check();if(!value)return;
+  custom=value;
+  try{localStorage.setItem(customKey,custom.join('\n'))}catch{}
+  showPanel(null);readSource('custom',1);save();get('custom').focus();
+ };
+ for(const b of choices)b.onclick=()=>{
+  const kind=b.dataset.source;
+  showPanel(null);
+  if(kind===source)return;
+  // Для сравнения −1 и сжатого Серпинского оставляем столько же строк.
+  const n=kind.startsWith('serp')&&kind!=='serp-carpet'&&source!=='serp-carpet'&&source!=='custom'
+   ?(source==='triangle'?rows.length:+size.value):undefined;
+  readSource(kind,n);save();
  };
  for(const b of dialog.querySelectorAll('[data-motion]'))b.onclick=()=>{
   stop();setMotion(b.dataset.motion);move(step);save();
@@ -241,6 +342,13 @@
  };
  dialog.onkeydown=e=>{
   e.stopPropagation();
+  if(e.key==='Escape'&&(!edit.hidden||!presets.hidden)){
+   e.preventDefault();showPanel(null);return;
+  }
+  if(e.target===editor){
+   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();get('apply').click()}
+   return;
+  }
   if(e.target.tagName==='INPUT')return;
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
    e.preventDefault();jump(step+(e.key==='ArrowRight'?1:-1));
