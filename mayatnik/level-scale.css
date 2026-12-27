@@ -1539,6 +1539,15 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     & .ls-direction { display:flex; flex-wrap:wrap; gap:1px; border-radius:0; background:#3a5265; }
     & .ls-direction button { height:28px; padding:0 8px; font-size:12px; white-space:nowrap; }
     & .ls-direction button:hover { box-shadow:inset 0 0 0 1px #a6dcf9; }
+    & :is([data-back],[data-play],[data-next]) { width:32px; }
+    & [data-twist]:disabled { color:#738696; cursor:default; }
+    /* Both modes reserve the same space, including wrapped step buttons. */
+    & .ls-depth-progress {
+      display:grid; grid-template-columns:minmax(0,1fr); place-items:center;
+      max-width:100%; min-width:0;
+      & > * { grid-area:1 / 1; }
+      & > [inert] { visibility:hidden; }
+    }
     & .ls-depth-steps button:nth-child(even):not([aria-pressed=true]) { color:#7cdbff; }
     & .ls-depth-steps button:nth-child(odd):not([aria-pressed=true]) { color:#9ae5c9; }
     & input[type=number] { height:28px; width:70px; }
@@ -1556,8 +1565,9 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     }
     & .ls-round {
       display:flex; align-items:center; gap:6px; font-variant-numeric:tabular-nums;
-      & input[type=range] { width:clamp(100px,18vw,260px); accent-color:var(--gold); }
-      & output { color:var(--gold); }
+      max-width:100%; white-space:nowrap;
+      & input[type=range] { width:clamp(100px,15vw,220px); min-width:0; accent-color:var(--gold); }
+      & output { color:var(--gold); min-width:7ch; text-align:left; }
     }
     & .ls-depth-status { font-variant-numeric:tabular-nums; text-align:center; }
     & .ls-depth-status strong { color:var(--gold); }

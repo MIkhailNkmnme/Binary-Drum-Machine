@@ -814,10 +814,12 @@
         <div class="ls-direction"><button type="button" data-back aria-label="Предыдущий шаг">−</button>
           <button type="button" data-play aria-label="Пуск по шагам">▶</button>
           <button type="button" data-next aria-label="Следующий шаг">+</button></div>
-        <div class="ls-direction ls-depth-steps" role="group" aria-label="Шаг шкалы"></div>
-        <div class="ls-round" hidden>
-          <label>Ход <input data-turn type="number" min="0" step="1"></label><output></output>
-          <input data-turn-slider type="range" min="0" step="1" aria-label="Ход по очереди">
+        <div class="ls-depth-progress">
+          <div class="ls-direction ls-depth-steps" role="group" aria-label="Шаг шкалы"></div>
+          <div class="ls-round" inert>
+            <label>Ход <input data-turn type="number" min="0" step="1"></label><output></output>
+            <input data-turn-slider type="range" min="0" step="1" aria-label="Ход по очереди">
+          </div>
         </div>
         <div class="ls-direction"><button type="button" data-view="iso">Объём</button>
           <button type="button" data-view="front">Спереди</button>
@@ -869,8 +871,8 @@
       const {n,stage}=scale.settings(),limit=scale.maxStage();
       input.value=n;
       turn=clamp(turn,0,n);
-      steps.hidden=twistButton.hidden=byTurn;
-      slider.parentElement.hidden=!byTurn;
+      steps.inert=twistButton.disabled=byTurn;
+      slider.parentElement.inert=!byTurn;
       turnButton.setAttribute('aria-pressed',String(byTurn));
       if(byTurn){
         slider.max=turnInput.max=n;
@@ -890,7 +892,7 @@
       }
       for(const [k,button] of [...steps.children].entries())button.setAttribute('aria-pressed',String(k===stage));
       trace.setAttribute('aria-pressed',String(traceVisible()));
-      twistButton.setAttribute('aria-pressed',String(twist));
+      twistButton.setAttribute('aria-pressed',String(!byTurn&&twist));
       if(byTurn){
         get('[data-depth-title]').textContent='3D · По очереди';
         get('.ls-depth-status strong').textContent=turn
@@ -2077,7 +2079,7 @@
           <button class="gz-hx" data-all type="button"><span>ВСЕ</span></button>
         </div>
         <button class="gz-hx" data-peak type="button"><span></span></button>
-        <a class="gz-hx" href="romb-2.html?v=1239" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
+        <a class="gz-hx" href="romb-2.html?v=1240" title="Открыть Бит-маятник" aria-label="Открыть Бит-маятник"><span>↗ Маятник</span></a>
         <button type="button" class="gz-hx" data-close title="Закрыть без применения" aria-label="Закрыть без применения"><span>×</span></button>
       </header>
       <div class="ls-tools">
