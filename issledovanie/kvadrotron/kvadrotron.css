@@ -1238,6 +1238,10 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 #scale-squares-25:not([data-table]) [data-fill-source]:not([aria-pressed=false]){
  touch-action:none;-webkit-touch-callout:none
 }
+/* Образец уровня показывает цвет единицы до освещения граней. */
+#scale-squares-25 [data-sizes] button[data-size]:enabled[aria-pressed=true]{
+ background:var(--c);color:var(--sample-ink,#071728)
+}
 /* Деления заливки остаются у внешних краёв пары. */
 #scale-squares-25:not([data-table]) [data-sizes] button[data-size]:enabled[aria-pressed=true]{
  position:relative;touch-action:none;cursor:pointer

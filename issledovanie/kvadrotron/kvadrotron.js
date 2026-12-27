@@ -1,11 +1,11 @@
-// Кватроскоп v0.159 · таблица и пространственные проекции.
+// Кватроскоп v0.160 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
 function savedState(){
  try{return JSON.parse(localStorage.getItem(stateKey)??(classic?null:localStorage.getItem('kvatrotron:v1')))}catch{return null}
 }
-const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output');
+const host=document.getElementById('scale-squares-25'),grid=host.querySelector('[role=grid]'),select=host.querySelector('select'),undo=host.querySelector('#sq-undo'),out=host.querySelector('output.tabular-nums');
 const modeButtons=[...host.querySelectorAll('[data-mode]')],space=host.querySelector('#sq-space'),volume=host.querySelector('#sq-volume');
 const home=host.querySelector('#sq-home'),zoomTools=host.querySelector('#sq-zoom-tools');
 const gapGuide=host.querySelector('#sq-gap-guide'),gapHandle=gapGuide.querySelector('#sq-gap-handle');
@@ -610,6 +610,13 @@ if(toPendulum)toPendulum.onclick=()=>{
 // Для прежних построений до первого запуска остаётся геометрия версии 0.080.
 const strobe=host.querySelector('#sq-strobe');
 const solidButton=host.querySelector('#sq-solid');
+const fixedButton=host.querySelector('#sq-fixed-frames');
+let fixedFrames=true;
+if(fixedButton)fixedButton.onclick=()=>{
+ fixedFrames=!fixedFrames;
+ fixedButton.setAttribute('aria-pressed',String(fixedFrames));
+ scheduleZoom();save();
+};
 // Первый обход отличает ещё не посещённую пустоту от оставленного нуля.
 // С шага 4 все четыре четверти уже посещены, дальше повторяем шаги 4…7.
 const quarters=[
@@ -739,6 +746,10 @@ function syncStrobe(){
  if(movePanel){
   movePanel.hidden=!tableCross()||abcActive();
   movePanel.toggleAttribute('data-flat',mode==='grid'||!cubeView()||mode==='diamond');
+  if(fixedButton){
+   fixedButton.hidden=mode!=='grid'||!zoom||!solidBits||marksOnly;
+   fixedButton.setAttribute('aria-pressed',String(fixedFrames));
+  }
   periodButton.disabled=strobe.disabled||marksOnly;
   if(checkedPeriod&&checkedPeriod!==periodKey()){
    checkedPeriod=null;periodResult.textContent='Период таблицы';
@@ -781,7 +792,7 @@ function syncStrobe(){
 function displayFrame(first=false){
  syncStrobe();
  if(first||mode==='grid'&&!zoom)renderFrames(true);
- else if(mode==='grid'){scheduleZoom();scheduleFive()}
+ else if(mode==='grid'){scheduleZoomFrame();scheduleFive()}
  else scheduleSpace();
 }
 function seekFrame(step,drag=false){
@@ -1175,6 +1186,7 @@ function restoreTools(m){
  frameRange=walk==='alternate'?8:preferredRange;
  frameStep=readFrame(m.frameStep,m.antiFrame??m.antiFour);
  solidBits=m.solidBits===true;
+ fixedFrames=m.fixedFrames!==false;
  faceBits=m.faceBits===true;
  restoreBranches(m);
  const savedParts=Array.isArray(m.placements)?m.placements:[];
@@ -1211,7 +1223,7 @@ function restoreTools(m){
 }
 function toolState(){
  return {allFrames,frameStep,frameRange,preferredRange,walk,solidBits,faceBits,atlasSize:kvCatalog.start?.build.modelContent.atlasSize,placements:placements.flat(),branches:branches.flatMap(b=>b.spec),branchLength,markMask,marksOnly,mirrorMarks,cutOn,cutName,cutBase,cutShift,cutSide,fromFace,degreesPerSecond,frameSteps,perFrame,steppedSpin,subdivisions,turnDegrees,growDown,reflect,planeName,planeEdge,mirrorBits,mirrorBoards,mirrorMasks:mirrorMasks?.slice(),
-  moveNumbers,moveFocus,tableHidden:tableHidden.some(Boolean)?tableHidden.slice():undefined,
+  moveNumbers,moveFocus,fixedFrames:fixedFrames?undefined:false,tableHidden:tableHidden.some(Boolean)?tableHidden.slice():undefined,
   mirrorColor0:buildTints[0],mirrorColor1:buildTints[1],growColor:buildTints[2],growSingle};
 }
 function copyLevels(){
@@ -1643,8 +1655,10 @@ const frameColor=(size,p)=>kvPalette.get(size,p)?.frame??ink(p,sizes.indexOf(siz
 const bitColor=(size,p,bit,fallback)=>kvPalette.get(size,p)?.[bit?'one':'zero']??fallback;
 function levelColors(){
  for(const {b,i,phase} of controls){
-  if(kvPalette.rainbow)b.style.setProperty('--c',kvPalette.get(sizes[i],phase).one);
-  else b.style.removeProperty('--c');
+  const level=kvPalette.get(sizes[i],phase);
+  b.style.setProperty('--c',level?.one??ink(phase,2));
+  const [r,g,blue]=(level?.one??'#ffffff').slice(1).match(/../g).map(v=>parseInt(v,16));
+  b.style.setProperty('--sample-ink',299*r+587*g+114*blue<128000?'#fff':'#071728');
  }
 }
 levelColors();
@@ -5239,13 +5253,14 @@ function drawUnitBlocks(c,list,axes,scale,ox,oy,w,h){
 function paintMoveNumbers(c,visible,axes){
  const labels=[],used=new Set();
  c.save();c.textBaseline='middle';c.textAlign='center';c.lineJoin='round';
- for(const {d,x,y,edge} of visible){
+ for(const {d,x,y,edge,size} of visible){
   if(!d.move||moveFocus&&d.move!==moveFocus&&d.hit!==moveFocus||!moveFocus&&edge<13)continue;
   const phase=d.hit&&moveFocus===d.hit?3-d.phase:d.phase;
   const color=moveColors[phase];
-  const text=d.hit?d.hit+'⊕'+d.move:String(d.move);
+  const number=d.hit?d.hit+'⊕'+d.move:String(d.move);
+  const text=moveFocus?'№'+number+' · '+size+'×'+size+' · ребро '+String(cubeEdge(size)).replace('.',','):number;
   const depth=projectPart([d.x,d.y,d.z],axes,2);
-  labels.push({x,y,edge,text,color,depth});
+  labels.push({x,y,text,color,depth});
   if(!moveFocus)continue;
   const now=quarters[framePosition(1,phase)];
   const prev=previousStep==null?now:quarters[boardCorner(phase,previousStep)];
@@ -5268,9 +5283,10 @@ function paintMoveNumbers(c,visible,axes){
  }
  // При наложении подписей преимущество у ближайшего по глубине кубика.
  labels.sort((a,b)=>b.depth-a.depth);
- for(const {x,y,edge,text,color} of labels){
-  const font=moveFocus?16:Math.max(9,Math.min(16,edge*.38,edge/(text.length*.65)));
-  c.font='bold '+font+'px monospace';
+ // Номер читается в экранных пикселях. Размер кубика задаёт только рамка.
+ const font=moveFocus?15:13;
+ c.font='bold '+font+'px monospace';
+ for(const {x,y,text,color} of labels){
   const w=Math.ceil(c.measureText(text).width/2)+4,h=Math.ceil(font*.55)+2;
   const slots=[];
   for(let i=Math.floor((x-w)/6);i<=Math.floor((x+w)/6);i++)
@@ -5561,8 +5577,8 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers)
     mesh=sections.get(key);
    }
    measure?.shape(x,y,edge,mesh?.outline,d.bit!==null);
-   const point=numbered&&d.move&&d.bit?{...d,tint:moveColors[d.phase]}:d;
-   visible.push({x,y,edge,sprites,d:point,size:layer.size,mirrored:layer.mirrored,mesh});
+   // Цвет шахматки у номера и стрелки. Нумерация не меняет материал куба.
+   visible.push({x,y,edge,sprites,d,size:layer.size,mirrored:layer.mirrored,mesh});
   }
  }
  const opaque=!section&&!preview&&visible.every(({d,size,edge})=>d.bit===null||
@@ -6381,8 +6397,21 @@ new ResizeObserver(()=>{
  scheduleSpace();
 }).observe(space);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',scheduleSpace);
+// При совместном запросе от плеера и от пользователя приоритет у нового вида.
+let zoomLayoutDirty=false;
 function scheduleZoom(){
- if(mode==='grid'&&zoom&&!paintId)paintId=requestAnimationFrame(()=>{paintId=0;if(mode==='grid'&&zoom)drawZoom()});
+ zoomLayoutDirty=true;
+ scheduleZoomFrame();
+}
+function scheduleZoomFrame(){
+ if(mode!=='grid'||!zoom||paintId)return;
+ paintId=requestAnimationFrame(()=>{
+  paintId=0;
+  if(mode!=='grid'||!zoom)return;
+  const reuse=!zoomLayoutDirty&&view?.layout;
+  zoomLayoutDirty=false;
+  drawZoom(reuse);
+ });
 }
 const factor=host.querySelector('#sq-factor');
 function updateRail(unit){
@@ -6657,16 +6686,50 @@ function drawUnitFrames(ctx,boxes,u,lit,highlighting,top){
  }
  ctx.restore();
 }
-function drawZoom(){
- const {w:fitW,h:fitH,heading,bar,u,side,fullW:w,fullH:h,levels,pitch}=bounds(zoom);
- if(fitW<=0||fitH<=0)return;
- const ratio=Math.min(2,window.devicePixelRatio||1);
- const count=sourceCounts();
- const centers=tableMarkMask();
- const projection=(levels.length||centers)?(tableStrips[frameStep]??=projectTable(levels,count)):null;
- if(!levels.length)stripKeys.hidden=true;
- const focus=tableHighlight?sizes.indexOf(tableHighlight.size):-1;
- const highlighting=focus>=0&&(visibleMask(focus)&tableHighlight.mask&~tableHidden[focus]);
+// Только неподвижная геометрия. Заполненные четверти и результат XOR
+// не определяют ни границы рамок, ни положение исходной пирамиды.
+function drawFixedFrames(ctx,layers,u,first,last){
+ ctx.save();
+ if(visibleMask(0)&~tableHidden[0]){
+  ctx.beginPath();
+  for(const sign of [-1,1]){
+   const start=Math.max(1,first);
+   ctx.moveTo((mid+sign*start)*u,start*u);
+   for(let r=start;r<=last;r++){
+    ctx.lineTo((mid+sign*r)*u,r*u);
+    ctx.lineTo((mid+sign*r)*u,(r+1)*u);
+   }
+  }
+  if(last===rowLimit){
+   ctx.moveTo((mid-last)*u,(last+1)*u);ctx.lineTo((mid+last)*u,(last+1)*u);
+  }
+  ctx.lineWidth=1;ctx.strokeStyle='#b7d2e4';ctx.globalAlpha=.65;ctx.stroke();
+ }
+ for(const {size,boxes,hidden,lit} of layers){
+  const side=size*u;
+  if(side<10)continue;
+  for(const phase of [1,2]){
+   if(hidden&phase)continue;
+   ctx.beginPath();
+   for(const box of boxes)if(box.phase===phase){
+    const x=box.x*u,y=box.y*u;
+    ctx.rect(x,y,side,side);
+    if(side>=48){
+     ctx.moveTo(x+side/2,y);ctx.lineTo(x+side/2,y+side);
+     ctx.moveTo(x,y+side/2);ctx.lineTo(x+side,y+side/2);
+    }
+   }
+   ctx.lineWidth=lit&phase?2:1;
+   ctx.globalAlpha=lit&phase ? 1 : side>=48 ? .75 : .32;
+   ctx.strokeStyle=lit&phase?'#ffdf6a':frameColor(size,phase);
+   ctx.setLineDash(phase===1?[]:[4,3]);
+   ctx.stroke();
+  }
+ }
+ ctx.restore();
+}
+function tableViewport(layout,projection){
+ const {w:fitW,h:fitH,heading,bar,u,fullW:w,fullH:h}=layout;
  const W=fitW-bar,half=W/(2*u);
  zx=half>=mid?mid:Math.min(units-half,Math.max(half,zx));
  zy=Math.min(Math.max(0,rowLimit+1-fitH/u),Math.max(0,zy));
@@ -6682,10 +6745,31 @@ function drawZoom(){
  const {origin:originY,pixel:y0}=projection?.endX
   ?tableAxis('y',baseY,heading-projection.startY*u,heading+fitH-projection.endY*u)
   :tableAxis('y',baseY);
- view={x0,y0,originX,originY,u,w,h,bar,edge,left};
+ return {x0,y0,originX,originY,u,w,h,bar,edge,left,layout};
+}
+function drawZoom(previousLayout){
+ const layout=previousLayout||bounds(zoom);
+ const {w:fitW,h:fitH,heading,bar,u,side,fullW:w,fullH:h,levels,pitch}=layout;
+ if(fitW<=0||fitH<=0)return;
+ const ratio=Math.min(2,window.devicePixelRatio||1);
+ const count=sourceCounts();
+ const centers=tableMarkMask();
+ const projection=(levels.length||centers)?(tableStrips[frameStep]??=projectTable(levels,count)):null;
+ if(!levels.length)stripKeys.hidden=true;
+ const focus=tableHighlight?sizes.indexOf(tableHighlight.size):-1;
+ const highlighting=focus>=0&&(visibleMask(focus)&tableHighlight.mask&~tableHidden[focus]);
+ // При шаге или перемотке не пересчитываем центр, масштаб и поля.
+ if(!previousLayout)view=tableViewport(layout,projection);
+ const {x0,y0,edge,left}=view;
+ view.stripHit=null;
  fiveZoomCells.length=0;
- canvas.style.height=h+'px';canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
- const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
+ const bw=Math.round(w*ratio),bh=Math.round(h*ratio);
+ if(canvas.style.height!==h+'px')canvas.style.height=h+'px';
+ if(canvas.width!==bw)canvas.width=bw;
+ if(canvas.height!==bh)canvas.height=bh;
+ const ctx=canvas.getContext('2d');
+ ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,bw,bh);
+ ctx.save();ctx.scale(ratio,ratio);
  const probe=host.querySelector('.sq-result-color');
  const css=value=>{probe.style.color=value;return getComputedStyle(probe).color};
  const fg=css('var(--foreground)'),bg=kvPalette.field,muted=css('var(--muted-foreground)');
@@ -6813,6 +6897,7 @@ function drawZoom(){
    }
   });
  }
+ if(fixedFrames&&tableCross()&&solidBits&&!marksOnly)drawFixedFrames(ctx,layers,u,first,last);
  if(centers)for(const {x,y,phase} of squares(1,centers,first,last)){
   if((x+1)*u+x0<edge||x*u+x0>=w)continue;
   drawMark(ctx,(x+.5)*u,(y+.5)*u,u/2,colors[phase],bg);
@@ -6836,6 +6921,7 @@ function drawZoom(){
   ctx.strokeStyle='#ffca76';ctx.lineWidth=1.5;
   ctx.strokeRect(.75,top+.75,w-1.5,Math.max(1,u-1.5));ctx.restore();
  }
+ ctx.restore();
  refreshFiveHover();
 }
 function setZoom(next,point){
