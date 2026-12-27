@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=169':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=170':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -86,7 +86,7 @@ const kvCatalog=(()=>{
   right:false,left:true,target:32,showAxes:true,yaw:-.73,pitch:.47,
   zoom:Math.max(1,Math.min(48,Math.floor((innerWidth-36)/521),Math.floor((innerHeight-144)/257)))};
  const fiveStart={...start103,mode:'grid',fiveOpen:true,zoom:innerWidth<680?13:innerWidth<1060?24:32};
- const examples=[...(classic?['#levels9','#premiere','#rhomb3d','#rhomb256','#compare','#abcdef','#abcdef-six','#k103','#k103-table','#k103-5','#k103-match','#k103-7']:[]),'#cross2','#table2','#direct2','#rowCross2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const examples=[...(classic?['#dock','#levels9','#premiere','#rhomb3d','#rhomb256','#compare','#abcdef','#abcdef-six','#k103','#k103-table','#k103-5','#k103-match','#k103-7']:[]),'#cross2','#table2','#direct2','#rowCross2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
  const comparisonStart=classic&&(location.hash==='#compare'||
   (!location.hash&&!location.search&&document.documentElement.hasAttribute('data-compare')));
  const rhombStart=classic&&(location.hash==='#rhomb4'||
@@ -95,7 +95,8 @@ const kvCatalog=(()=>{
  const movesStart=classic&&['#moves4','#anti4'].includes(location.hash);
  const premiere=classic&&location.hash==='#premiere';
  const levels9=classic&&location.hash==='#levels9';
- const rhombSpace=levels9||premiere||classic&&location.hash==='#rhomb3d';
+ const dock=classic&&location.hash==='#dock';
+ const rhombSpace=dock||levels9||premiere||classic&&location.hash==='#rhomb3d';
  const cycleStart=classic&&location.hash==='#cycle256';
  if(cycleStart||movesStart||fresh||rhombStart||comparisonStart||examples.includes(location.hash)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'rainbow'},
@@ -209,7 +210,7 @@ const kvCatalog=(()=>{
     initial.name='Ромб в 3D · 384 + 383 ряда · Шахматка 1';
     Object.assign(initial.build.modelContent,{mode:'space',frameRange:4,walk:'together'});
    }
-   if(premiere||levels9)initial.build.modelContent.frameStep=0;
+   if(premiere||levels9||dock)initial.build.modelContent.frameStep=0;
    if(cycleStart){
     initial.name='Ромб · Цикл таблицы · 256 рядов';
     Object.assign(initial.build.modelContent,{allFrames:true,frameStep:3,frameRange:4,walk:'together',
@@ -302,7 +303,7 @@ const kvCatalog=(()=>{
   if(!premiere&&performance.getEntriesByType('navigation')[0]?.type==='reload'&&record?.url===location.href&&record.state?.build)
    resume=record.state;
  }catch{}
- const api={classic,comparisonStart,premiere,levels9,rhombSpace,classicStart:document.documentElement.hasAttribute('data-start103')?fiveStart:classicStart,namespace,initial,resume,start:resume??initial,positions:{}};
+ const api={classic,comparisonStart,premiere,levels9,dock,rhombSpace,classicStart:document.documentElement.hasAttribute('data-start103')?fiveStart:classicStart,namespace,initial,resume,start:resume??initial,positions:{}};
  // В отдельной вкладке произвольный размер занимает место следующей степени двойки.
  function levelsFor(n){
   const levels=[1,2,4,8,16,32,64,128,256];
