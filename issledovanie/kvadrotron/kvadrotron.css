@@ -1830,8 +1830,9 @@ html:not([data-edition=quarters]) #scale-squares-25 {
    & #sq-axes{--c:#ffce80;bottom:calc(var(--button) + 4px + var(--origin-row))}
    & #sq-axes span{display:none}
    & #controls-views{
+     inset:0 1px 1px;grid-template-columns:repeat(5,var(--button));justify-content:space-between;
      grid-template-rows:var(--button) 1fr var(--button) 1fr var(--origin-row) var(--button);
-     grid-template-areas:". . top . ." ". . . . iso" ". . . . front" "side . . . ." ". . . . ." "edge diamond . xdown .";
+     grid-template-areas:". . top . ." ". . . . iso" ". . . . front" ". . . . ." ". . . . ." "side edge diamond xdown .";
    }
  }
  & #controls-player {
