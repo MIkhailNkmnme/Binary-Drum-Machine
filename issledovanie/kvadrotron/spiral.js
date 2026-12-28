@@ -264,7 +264,6 @@ const kvSpiral=(()=>{
  const header=dialog.querySelector('header');
  const assembly=createSpiralAssembly(dialog,byId('sp-assemble'),()=>{
   hover=null;positionOverlays();schedule();
-  compactPlayer(assembly.active()||zen&&sideLayout());
  });
  function positionOverlays(){
   const height=assembly.active()?assembly.tools.offsetHeight:zen?0:(wide?nav:header).offsetHeight;
@@ -410,7 +409,6 @@ const kvSpiral=(()=>{
   dialog.classList.toggle('sp-zen',zen);
   bar.toggleAttribute('data-floating',true);
   bar.toggleAttribute('data-drag-area',!zen);
-  compactPlayer(zen&&(sideLayout()||levels.length>1));
   groups.wide(!!wide);syncViewHints();positionOverlays();
   get('zen').setAttribute('aria-pressed',String(zen));
   panes.classList.toggle('sides',sideLayout());
@@ -534,7 +532,7 @@ const kvSpiral=(()=>{
  function fitSize(f){
   const fit=rawFit(f);
   if(f===fields[0])return fit;
-  if(overview&&fit<1)return fit;
+  if(overview&&(fit<1||levels.length))return fit;
   return Math.min(96,Math.max(1,Math.floor(fit)));
  }
  function origin(span,n,u,center){
@@ -686,32 +684,76 @@ const kvSpiral=(()=>{
    dy:top?vertical.span-side:0,left,top,nx,ny,tilesX:left?0:side+2,
    xs:horizontal.starts,ys:vertical.starts};
  }
- // Place the original nearest the common centre. On wide screens,
- // additional levels grow outward first. A tall window favours rows.
+ // Compare intact levels with layouts in which whole phase tiles can
+ // occupy unused rows and columns. Only screen positions change.
+ const levelCache=new Map();
  function levelBox(i,W,H){
+  const key=[side,i,W,H,...levels].join('/');
+  if(levelCache.has(key))return levelCache.get(key);
+  const left=i===1||i===3,top=i<=2;
   const groups=levels.map(n=>{
    const nx=n===128?8:Math.sqrt(n),ny=n/nx;
    const x=phaseAxis(nx),y=phaseAxis(ny);
    return {nx,ny,xs:x.starts,ys:y.starts,width:x.span,height:y.span};
   });
-  const gap=Math.max(3,Math.ceil(side/32));
-  const w=Math.max(...groups.map(g=>g.width))+gap,h=Math.max(...groups.map(g=>g.height))+gap;
-  let cols=1,best=0;
-  for(let c=1;c<=groups.length;c++){
-   const fit=Math.min(W/(c*w-gap),H/(Math.ceil(groups.length/c)*h-gap));
-   if(fit>best||fit===best&&W>=H){best=fit;cols=c}
+  let best=0,result;
+  for(const div of [1,2,4]){
+   if(div>Math.max(...groups.map(g=>g.nx)))break;
+   const chunks=[];
+   let unit=0;
+   for(const g of groups){
+    const d=Math.min(div,g.nx),span=div/d;
+    const xs=g.xs.map((_,r)=>r).sort((a,b)=>g.xs[a]-g.xs[b]);
+    const ys=g.ys.map((_,r)=>r).sort((a,b)=>g.ys[a]-g.ys[b]);
+    for(let j=0;j<d*d;j++){
+     const col=j%d,row=Math.floor(j/d);
+     const a=xs.slice(col*g.nx/d,(col+1)*g.nx/d),b=ys.slice(row*g.ny/d,(row+1)*g.ny/d);
+     const x=g.xs[a[0]],y=g.ys[b[0]],rx=a.at(-1),ry=b.at(-1);
+     const w=g.xs[rx]-x+offset(rx+1,g.nx)-offset(rx,g.nx);
+     const h=g.ys[ry]-y+offset(ry+1,g.ny)-offset(ry,g.ny);
+     unit=Math.max(unit,Math.ceil(Math.max(w,h)/span));
+     chunks.push({g,a,b,x,y,w,h,span});
+    }
+   }
+   const gap=Math.max(2,Math.ceil(side/(64*div))),step=unit+gap;
+   const area=groups.length*div*div;
+   for(let cols=chunks[0].span;cols<=area;cols++){
+    if(W/(cols*step-gap)<=best)break;
+    const rows=Math.ceil(area/cols),width=cols*step-gap,height=rows*step-gap;
+    const fit=Math.min(W/width,H/height);
+    if(fit<=best)continue;
+    // Scan outwards from the common centre. Keep larger groups together.
+    const occupied=new Uint8Array(cols*rows),places=[];
+    let cursor=0,prev=0;
+    for(const {span} of chunks){
+     if(prev!==span){cursor=0;prev=span}
+     for(;cursor<occupied.length;cursor++){
+      const x=W>=H?Math.floor(cursor/rows):cursor%cols,y=W>=H?cursor%rows:Math.floor(cursor/cols);
+      if(x+span>cols||y+span>rows)continue;
+      let free=true;
+      for(let r=0;r<span;r++)for(let c=0;c<span;c++)if(occupied[(y+r)*cols+x+c])free=false;
+      if(!free)continue;
+      for(let r=0;r<span;r++)occupied.fill(1,(y+r)*cols+x,(y+r)*cols+x+span);
+      places.push([x*step,y*step]);break;
+     }
+    }
+    if(places.length!==chunks.length)continue;
+    const blocks=groups.map(g=>({...g,positions:[]}));
+    chunks.forEach(({g,a,b,x,y,w,h},j)=>{
+     const [u,v]=places[j],positions=blocks[groups.indexOf(g)].positions;
+     for(const ry of b)for(const rx of a){
+      positions[ry*g.nx+rx]=[(left?width-u-w:u)+g.xs[rx]-x,(top?height-v-h:v)+g.ys[ry]-y];
+     }
+    });
+    const base=blocks[0].nx===1?blocks.shift():null;
+    const [dx,dy]=base?base.positions[0]:[0,0];
+    result={cols:width,rows:height,dx,dy,noBase:!base,blocks,left,top};
+    best=fit;
+   }
   }
-  const rows=Math.ceil(groups.length/cols),left=i===1||i===3,top=i<=2;
-  const blocks=[];
-  groups.forEach((g,k)=>{
-   const col=k%cols,row=Math.floor(k/cols);
-   g.tilesX=(left?cols-1-col:col)*w+(left?w-gap-g.width:0);
-   g.tilesY=(top?rows-1-row:row)*h+(top?h-gap-g.height:0);
-   if(g.nx>1)blocks.push(g);
-  });
-  const base=groups[0].nx===1?groups[0]:null;
-  return {cols:cols*w-gap,rows:rows*h-gap,dx:base?.tilesX||0,dy:base?.tilesY||0,
-   noBase:!base,blocks,left,top};
+  if(levelCache.size>=32)levelCache.clear();
+  levelCache.set(key,result);
+  return result;
  }
  function mountTiles(field,box){
   field.noBase=!!box.noBase;
@@ -724,13 +766,13 @@ const kvSpiral=(()=>{
   }
  }
  function corners(f,box){
-  if(!box.dx&&box.tilesX===undefined)return null;
+  if(!box.dx&&box.tilesX===undefined&&!box.positions)return null;
   const {nx=2,ny=2}=box;
   return Array.from({length:nx*ny},(_,id)=>{
    const rx=id%nx,ry=Math.floor(id/nx),sx=offset(rx,nx),sy=offset(ry,ny);
    const cols=offset(rx+1,nx)-sx,rows=offset(ry+1,ny)-sy;
-   const x=box.xs?box.tilesX+box.xs[rx]:(rx?box.cols-cols:0);
-   const y=box.ys?(box.tilesY||0)+box.ys[ry]:(ry?box.rows-rows:0);
+   const x=box.positions?box.positions[id][0]:box.xs?box.tilesX+box.xs[rx]:(rx?box.cols-cols:0);
+   const y=box.positions?box.positions[id][1]:box.ys?(box.tilesY||0)+box.ys[ry]:(ry?box.rows-rows:0);
    return {rx,ry,nx,ny,sx,sy,cols,rows,u:f.u,ctx:f.ctx,W:f.W,H:f.H,
     x:f.x+(x-box.dx)*f.u,y:f.y+(y-box.dy)*f.u};
   });

@@ -16,6 +16,8 @@ function createSpiralAssembly(dialog,button,refresh){
  let order=sequence(),chosen=0,layout='split',poses=[],drag=null,over=-1,anchor=null;
  let size=0,ox=0,oy=0,unit=1,levels=sequence(),ready=false;
  const hint=tools.querySelector('[data-hint]'),defaultHint=hint.textContent;
+ let magnet=true,snapped=false,pan=null,baseUnit=0,padX=0,padY=0;
+ const magnetButton=tools.querySelector('[data-act=magnet]');
  const active=()=>!board.hidden;
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const point=(x,y,q)=>[x*cos[q]-y*sin[q],x*sin[q]+y*cos[q]];
@@ -104,11 +106,12 @@ function createSpiralAssembly(dialog,button,refresh){
    const x=(f%2)*stride+r+gap,y=(f>>1)*stride+r+gap;
    poses[id]={x:x+sin[q]*gap,y:y-cos[q]*gap,q};
   });
-  levels=sequence();anchor=null;
+  levels=sequence();anchor=null;baseUnit=0;snapped=false;
  }
  function rect(){
   const b=canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;
   const w=Math.max(1,Math.round(b.width*ratio)),h=Math.max(1,Math.round(b.height*ratio));
+  if(baseUnit&&canvas.width===w&&canvas.height===h)return;
   if(canvas.width!==w)canvas.width=w;
   if(canvas.height!==h)canvas.height=h;
   // Free pieces can occupy the margins. On a narrower screen keep their
@@ -123,6 +126,9 @@ function createSpiralAssembly(dialog,button,refresh){
   const fit=Math.min(w/spanX,h/spanY);
   unit=fit>=1?Math.floor(fit):fit;
   ox=(w-size*unit)/2;oy=(h-size*unit)/2;
+  // The camera never changes the limits of the underlying board.
+  baseUnit=unit;
+  padX=Math.max(0,Math.floor(ox/unit));padY=Math.max(0,Math.floor(oy/unit));
  }
  function outline(id,color){
   const {x,y,q}=poses[id];
@@ -135,7 +141,7 @@ function createSpiralAssembly(dialog,button,refresh){
  function draw(){
   if(!active()||!ready)return;
   if(new Set(order).size!==16||new Set(levels).size!==16)throw Error('Повтор детали');
-  const guidance=layout==='free'?'Тяните за клетку · ПКМ поворачивает · «Сомкнуть» вернёт детали в гнёзда':defaultHint;
+  const guidance=layout==='free'?'Стрелки · 1 клетка · Колесо · масштаб · ПКМ · поворот':defaultHint;
   if(hint.textContent!==guidance)hint.textContent=guidance;
   rect();ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.imageSmoothingEnabled=false;
@@ -161,8 +167,10 @@ function createSpiralAssembly(dialog,button,refresh){
   }
   if(r&&layout!=='joined')outline(chosen,tints[chosen>>2]);
   if(over>=0&&over!==chosen)outline(over,'#fff');
-  readout.textContent=r?pieceName(chosen):'Только центры';
+  const p=poses[chosen];
+  readout.textContent=r?pieceName(chosen)+(layout==='free'?' · '+p.x+', '+p.y+(snapped?' ✓':''):''):'Только центры';
   readout.style.color=tints[chosen>>2];
+  magnetButton.setAttribute('aria-pressed',String(layout==='free'&&magnet));
   for(const b of actions)if(['split','joined','free'].includes(b.dataset.act))b.setAttribute('aria-pressed',String(b.dataset.act===layout));
  }
 
@@ -182,7 +190,7 @@ function createSpiralAssembly(dialog,button,refresh){
  function set(on){
   board.hidden=!on;dialog.classList.toggle('sp-assembling',on);
   button.setAttribute('aria-pressed',String(on));
-  drag=null;over=-1;
+  drag=null;over=-1;pan=null;snapped=false;
   if(on)canvas.focus({preventScroll:true});
   refresh();
  }
@@ -199,6 +207,7 @@ function createSpiralAssembly(dialog,button,refresh){
   arrange();chosen=order[0];
   if(mode==='mix')mosaic();
   if(mode==='free'){
+   layout='free';
    const points=(params.get('poses')||'').split('_');
    if(points.length===16&&points.every(p=>/^-?\d{1,5}\.-?\d{1,5}\.[0-3]$/.test(p))){
     layout='free';
@@ -231,9 +240,34 @@ function createSpiralAssembly(dialog,button,refresh){
   for(const [key,i] of [['x',0],['y',1]]){
    const coords=corners.map(v=>v[i]);
    if(!r){p[key]=clamp(p[key],0,size-1);continue}
-   const pad=Math.max(0,Math.floor((i?oy:ox)/unit));
+   const pad=i?padY:padX;
    p[key]=clamp(p[key],-pad-Math.min(...coords),size+pad-1-Math.max(...coords));
   }
+ }
+ // All four complementary sectors share one exact lattice origin.
+ // Across a base the half-open edge [-r,r) needs a one-cell offset.
+ function dock(p){
+  if(!magnet)return false;
+  let best=null,distance=(12*devicePixelRatio/unit)**2;
+  function consider(x,y){
+   const d=(p.x-x)**2+(p.y-y)**2;
+   if(d>distance||poses.some(t=>t!==p&&t.x===x&&t.y===y&&t.q===p.q))return;
+   const dest={x,y,q:p.q};contain(dest);
+   if(dest.x!==x||dest.y!==y)return;
+   best=dest;distance=d;
+  }
+  const gap=Math.max(2,Math.ceil(side/10)),stride=size/2;
+  for(let f=0;f<4;f++)consider((f%2)*stride+r+gap,(f>>1)*stride+r+gap);
+  for(const t of poses){
+   if(t===p||t.q===p.q)continue;
+   consider(t.x,t.y);
+   if((t.q+2)%4===p.q){
+    const [x,y]=point(-1,-side,t.q);
+    consider(t.x+x,t.y+y);
+   }
+  }
+  if(best)Object.assign(p,best);
+  return !!best;
  }
  function turn(delta){
   if(layout==='free'){
@@ -249,6 +283,12 @@ function createSpiralAssembly(dialog,button,refresh){
  }
  function command(action){
   if(action==='exit'){toggle();return}
+  snapped=false;
+  if(action==='magnet'){
+   magnet=layout!=='free'||!magnet;magnetButton.setAttribute('aria-pressed',String(magnet));
+   if(layout!=='free'&&magnet){layout='free';arrange()}
+  }
+  if(action==='fit')baseUnit=0;
   if(action==='reset'){order=sequence();chosen=0;layout='joined';arrange()}
   if(action==='mix')mosaic();
   if(action==='left'||action==='right')turn(action==='left'?-1:1);
@@ -261,13 +301,37 @@ function createSpiralAssembly(dialog,button,refresh){
   if(['split','joined','free'].includes(action)&&layout!==action){
    layout=action;arrange();
   }
-  over=-1;drag=null;draw();store();
+  over=-1;drag=null;pan=null;draw();store();
+  canvas.focus({preventScroll:true});
  }
  for(const b of actions)b.onclick=()=>command(b.dataset.act);
- const coords=e=>{
+ function cursor(e){
   const b=canvas.getBoundingClientRect();
-  return {x:Math.floor(((e.clientX-b.left)*canvas.width/b.width-ox)/unit),
-          y:Math.floor(((e.clientY-b.top)*canvas.height/b.height-oy)/unit)};
+  return {x:(e.clientX-b.left)*canvas.width/b.width,y:(e.clientY-b.top)*canvas.height/b.height};
+ }
+ function coords(e){
+  const p=cursor(e);
+  return {x:Math.floor((p.x-ox)/unit),y:Math.floor((p.y-oy)/unit)};
+ }
+ canvas.addEventListener('wheel',e=>{
+  e.preventDefault();e.stopPropagation();
+  if(!ready||drag||pan||!e.deltaY||!baseUnit)return;
+  const p=cursor(e),max=Math.max(128*devicePixelRatio,baseUnit);
+  const next=e.deltaY<0?Math.min(max,unit<1?Math.min(1,unit*1.25):Math.ceil(unit*1.25)):
+   Math.max(baseUnit,unit<=1?unit/1.25:Math.floor(unit/1.25));
+  // Keep the board coordinate under the cursor, including its fractional part.
+  ox=p.x-(p.x-ox)*next/unit;oy=p.y-(p.y-oy)*next/unit;
+  unit=next;over=hit(coords(e));draw();
+ },{passive:false});
+ canvas.onkeydown=e=>{
+  if(layout!=='free'||!r||drag||pan||e.ctrlKey||e.altKey||e.metaKey)return;
+  const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(!delta)return;
+  e.preventDefault();e.stopPropagation();
+  const p=poses[chosen],{x,y}=p;
+  p.x+=delta[0];p.y+=delta[1];contain(p);
+  if(anchor){anchor.x+=p.x-x;anchor.y+=p.y-y}
+  snapped=false;over=-1;draw();store();
  };
  function hit(pos){
   for(let k=15;k>=0;k--){
@@ -278,31 +342,42 @@ function createSpiralAssembly(dialog,button,refresh){
   return -1;
  }
  canvas.onpointerdown=e=>{
-  if(e.button!==0||drag||!ready)return;
-  const pos=coords(e),id=hit(pos);if(id<0)return;
-  chosen=id;anchor=pos;over=-1;
+  if(e.button>1||drag||pan||!ready)return;
+  const pos=coords(e),id=hit(pos);
+  canvas.focus({preventScroll:true});
+  if(e.button===1||id<0){
+   e.preventDefault();pan={id:e.pointerId,...cursor(e),ox,oy};
+   canvas.setPointerCapture(e.pointerId);return;
+  }
+  chosen=id;anchor=pos;over=-1;snapped=false;
   levels=levels.filter(i=>i!==id);levels.push(id);
   drag={id:e.pointerId,x:pos.x,y:pos.y,start:{...poses[id]}};
   canvas.setPointerCapture(e.pointerId);draw();
  };
  canvas.onpointermove=e=>{
   if(!ready)return;
+  if(pan&&pan.id===e.pointerId){
+   const p=cursor(e);ox=pan.ox+p.x-pan.x;oy=pan.oy+p.y-pan.y;
+   over=-1;draw();return;
+  }
   const pos=coords(e);
   if(drag&&drag.id===e.pointerId&&layout==='free'){
    const p=poses[chosen],{start,x,y}=drag;
    p.x=start.x+pos.x-x;p.y=start.y+pos.y-y;contain(p);
+   snapped=(pos.x!==x||pos.y!==y)&&dock(p);
    anchor={x:x+p.x-start.x,y:y+p.y-start.y};draw();return;
   }
   const id=hit(pos);
   if(id!==over){over=id;draw()}
  };
  canvas.onpointerup=e=>{
+  if(pan?.id===e.pointerId){pan=null;return}
   if(drag?.id!==e.pointerId)return;
   const target=hit(coords(e));
   if(layout!=='free'&&target>=0&&target!==chosen)swap(chosen,target);
   drag=null;over=-1;draw();store();
  };
- canvas.onlostpointercapture=()=>{if(drag){drag=null;store()}};
+ canvas.onlostpointercapture=()=>{pan=null;if(drag){drag=null;store()}};
  canvas.onpointerleave=()=>{over=-1;draw()};
  canvas.oncontextmenu=e=>{
   e.preventDefault();

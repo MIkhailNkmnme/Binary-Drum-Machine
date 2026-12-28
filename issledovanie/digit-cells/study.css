@@ -55,3 +55,47 @@ td button,th button{min-width:44px}
   .scales{font-size:14px;gap:6px}
   table{overflow-wrap:anywhere}
 }
+
+#atlas{--mint:#8cebd1;--gold:#ffe266;scroll-margin:18px}
+#atlas :is(a,b),.atlas-kicker,#totals,#hits{color:var(--mint)}
+.atlas-kicker,.atlas-note,.atlas-top span{font-size:14px;color:#bccad3}
+.atlas-kicker{margin-bottom:12px}
+#atlas h3{font-size:1.6rem;margin:22px 0 8px}
+#atlas canvas{outline:1px solid #46616a}
+.stamps,.atlas-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.stamps{background:#0b1923;padding:22px 8px}
+.stamps canvas{width:min(100%,156px)}
+.atlas-controls{grid-template-columns:1fr 2fr 1.6fr}
+.atlas-controls label{display:grid;gap:4px;min-width:0}
+.atlas-top,.atlas-nav,.atlas-preview{display:flex;align-items:center;gap:12px;justify-content:center}
+.atlas-top{justify-content:space-between;align-items:baseline}
+#atlas :is(input,button,select){border-color:#566d77}
+#atlas button:disabled{opacity:.42;cursor:default}
+#atlas button[aria-pressed=true],#atlas button:enabled:hover{background:var(--gold);color:#07131e}
+.atlas-detail{display:grid;grid-template-columns:minmax(0,402px) minmax(0,1fr);gap:24px;border-block:1px solid #415259;padding:20px 0 8px}
+#atlas #lens-map{width:100%;cursor:crosshair}
+.atlas-focus{text-align:center;min-width:0}
+.atlas-preview{margin:18px 0;gap:24px}
+#atlas #motif{width:min(48%,216px);cursor:pointer}
+#digits{font-size:clamp(18px,3vw,32px);line-height:1.25;margin:0}
+#backCode{white-space:pre-wrap;font-size:14px}
+#backs{color:var(--gold);margin-bottom:12px}
+#code{width:18ch}
+#patterns{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:18px 0}
+#patterns button{display:grid;justify-items:center;gap:8px;font-size:12px;overflow-wrap:anywhere;padding:10px 4px}
+#patterns canvas{width:min(100%,72px)}
+.atlas-info{padding:14px 0;border-block:1px solid #415259}
+.atlas-info summary{cursor:pointer;color:var(--mint)}
+.atlas-table{overflow-x:auto}
+.atlas-table table{min-width:565px}
+#states{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:8px;font:14px monospace}
+#states canvas{width:24px;display:inline-block;vertical-align:middle;margin-right:8px}
+@media(max-width:850px){
+ .atlas-detail,.atlas-controls{grid-template-columns:1fr}
+ .atlas-detail>div{width:min(100%,402px);margin:auto}
+ #patterns{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .atlas-nav,.atlas-preview{gap:6px}
+ .atlas-nav button{padding-inline:5px}
+ .atlas-nav output,#backCode,.stamps figcaption{font-size:12px}
+ .atlas-top span{display:none}
+}

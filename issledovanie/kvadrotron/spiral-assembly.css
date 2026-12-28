@@ -9,7 +9,9 @@
 #spiral .sa-tools button{min-width:0;font:inherit;height:26px;border-radius:3px}
 #spiral .sa-tools [data-act=exit]{color:#bceaff;margin-right:8px}
 #spiral .sa-tools [data-act=mix]{color:#ffda83}
-#spiral .sa-tools [data-piece]{min-width:86px;padding-left:8px}
+#spiral .sa-tools [data-piece]{min-width:165px;padding-left:4px;font-variant-numeric:tabular-nums}
+#spiral .sa-tools [data-act=magnet][aria-pressed=true]{background:#8fefce;border-color:#8fefce}
+@media(max-width:1450px){#spiral .sa-tools [data-hint]{display:none}}
 #spiral .sa-tools [data-check]{color:#8fefce}
 #spiral .sa-tools [data-hint]{color:#9eb6cb;font:500 11px/1.3 system-ui}
 #spiral .sa-tools [aria-pressed=true]{background:#94def0;border-color:#94def0;color:#0b1721}

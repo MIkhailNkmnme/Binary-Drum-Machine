@@ -253,4 +253,5 @@
     $("observed").append(row(label,totals));
   }
   draw();
+  mountDigitAtlas(mask);
 })();
